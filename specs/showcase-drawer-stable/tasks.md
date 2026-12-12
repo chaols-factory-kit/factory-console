@@ -10,8 +10,8 @@
   - _Requirements: 1.1, 1.2, 2.1, 4.1, 4.2_
   - _Boundary: 展示版時鐘凍結_
 
-- [ ] 2. 容許清單加 `.mc-age`
-- [ ] 2.1 合約宣告加 `.mc-age`
+- [x] 2. 容許清單加 `.mc-age`
+- [x] 2.1 合約宣告加 `.mc-age`
   - 任務內文要寫明「改 `.factory/contract.json` 的 `allowance`」，實作站才准改那一份
   - `.factory/contract.json`：`allowance` 加 `{kind: selector, value: ".mc-age", why: 見 design 第 6 節 B}`，`allowance_why` 的「八項」改「九項」並補一句
   - `src/server/contract.test.ts`、`src/web/poll/contract.test.ts`：項目數與清單斷言跟著改，加 `.mc-age` 那一項的斷言
