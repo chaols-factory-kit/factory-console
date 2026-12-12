@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { EventResult, GateCell, GateSettings } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { LoosenDialog } from "./LoosenDialog.tsx";
 import { stationOf, type StationIcon } from "./stationOf.ts";
@@ -112,11 +113,14 @@ export function SettingsContent(props: {
   }, [load]);
 
   useEffect(() => {
+    if (SHOWCASE) return;
     void reload();
     // 只在掛上時讀一次。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 展示版沒有設定，也不能改設定（/api/settings 不收進快照）。
+  if (SHOWCASE) return null;
   if (loadError !== null) return <p role="alert" className="settings-error">設定讀不到：{loadError}</p>;
   if (settings === null) return <SettingsSkeleton />;
   if (settings.status !== "ok") {

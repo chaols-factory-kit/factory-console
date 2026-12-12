@@ -1,6 +1,7 @@
 import { Text } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import { sendAction } from "../api.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 // 成功才重讀畫面。預設是整頁重讀，因為控制台不存狀態。
 export const reloadPage = (): void => window.location.reload();
@@ -14,6 +15,7 @@ export function useSend(onDone: () => void = reloadPage): {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async (path: string, body: unknown): Promise<void> => {
+    if (SHOWCASE) return;
     setError(null);
     const r = await sendAction(path, body, { onPending: setPending });
     if (r.ok) onDone();

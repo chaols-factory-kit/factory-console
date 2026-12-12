@@ -2,6 +2,7 @@ import { Button, Code, Group, Stack, Text, Textarea } from "@mantine/core";
 import { useState } from "react";
 import type { SpecFeature } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 // 只有這三個檔可以改。spec.json 不在裡面。
 export type EditableFile = "requirements.md" | "design.md" | "tasks.md";
@@ -44,6 +45,7 @@ export function SpecEditor({ feature, file, onSaved }: { feature: SpecFeature; f
   const [error, setError] = useState<string | null>(null);
   const [latest, setLatest] = useState<string | null>(null);
 
+  if (SHOWCASE) return null;
   if (!opened) return <Text role="alert">{file} 讀不到，不能改</Text>;
 
   const save = async () => {

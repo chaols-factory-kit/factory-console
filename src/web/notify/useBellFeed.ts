@@ -5,6 +5,7 @@ import type { Console } from "../../shared/model.ts";
 import type { NotificationItem, NotificationPage, ReadState } from "../../shared/notify.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
 import { usePageVisible } from "../poll/visibility.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { markAllRead, markRead, readState, writeState } from "./readStore.ts";
 
 export type PageState =
@@ -142,7 +143,7 @@ export function useBellFeed(input: { info: Console | null; search?: string }): B
 
   // 關著時每個間隔問一次筆數。打開就停；分頁看不見也停（同 /api/poll）。
   useEffect(() => {
-    if (!inited || isOpen || !visible) return;
+    if (SHOWCASE || !inited || isOpen || !visible) return;
     let stopped = false;
     let timer: number | undefined;
     let ctl: AbortController | null = null;

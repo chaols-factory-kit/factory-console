@@ -1,6 +1,7 @@
 import { Button, Group, Text as MText } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 // 讀到現在過了幾分鐘。時間讀不懂或在未來就當 0。
 function minutesAgo(cachedAt: string, now: string): number {
@@ -14,7 +15,7 @@ function minutesAgo(cachedAt: string, now: string): number {
 export function CacheNote({ task, now, onReloaded }: { task: Task; now: string; onReloaded: (t: Task) => void }): ReactNode {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!task.cached_at) return null;
+  if (SHOWCASE || !task.cached_at) return null;
 
   const reload = async (): Promise<void> => {
     setPending(true);

@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 
@@ -207,6 +210,52 @@ describe("路由", () => {
   it("表外的路徑回 404", async () => {
     const { app } = make();
     expect((await get(app, "/api/unknown")).status).toBe(404);
+  });
+});
+
+describe("展示版靜態檔（只在 seed 模式）", () => {
+  function withShowcase(source: "seed" | "github") {
+    const dir = mkdtempSync(join(tmpdir(), "showcase-"));
+    mkdirSync(join(dir, "api"));
+    writeFileSync(join(dir, "index.html"), "<html>showcase</html>");
+    writeFileSync(join(dir, "manifest.json"), "{}");
+    const app = createApp({
+      port: PORT,
+      repo: "a/b",
+      source,
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      showcaseRoot: dir,
+    });
+    return app;
+  }
+
+  it("seed 模式：/showcase/ 與 /showcase/manifest.json 從 showcaseRoot 送出", async () => {
+    const app = withShowcase("seed");
+    const index = await get(app, "/showcase/");
+    expect(index.status).toBe(200);
+    expect(await index.text()).toContain("showcase");
+    const m = await get(app, "/showcase/manifest.json");
+    expect(m.status).toBe(200);
+    expect(m.headers.get("Content-Type")).toContain("application/json");
+  });
+
+  it("seed 模式：/showcase 轉到 /showcase/，讓相對路徑的資產找得到", async () => {
+    const app = withShowcase("seed");
+    const res = await get(app, "/showcase");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/showcase/");
+  });
+
+  it("seed 模式：不能用 .. 跳出 showcaseRoot", async () => {
+    const app = withShowcase("seed");
+    expect((await get(app, "/showcase/..%2f..%2fetc%2fpasswd")).status).toBe(404);
+  });
+
+  it("不是 seed 模式：/showcase/ 是 404，就算給了 showcaseRoot", async () => {
+    const app = withShowcase("github");
+    expect((await get(app, "/showcase/")).status).toBe(404);
+    expect((await get(app, "/showcase/manifest.json")).status).toBe(404);
   });
 });
 

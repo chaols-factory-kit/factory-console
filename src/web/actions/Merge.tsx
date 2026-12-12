@@ -1,6 +1,7 @@
 import { Button } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { SendStatus, useSend } from "./common.tsx";
 
 // 審查做過了的狀態標籤。fac-evidence 是審查之後的狀態。跟 server 的 writer 同一組。
@@ -19,7 +20,7 @@ export function mergeBlockers(task: Task, pull: PullRequest): string[] {
 
 export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; onDone?: () => void }): ReactNode {
   const { pending, error, send } = useSend(onDone);
-  if (!canMerge(pull)) return null;
+  if (SHOWCASE || !canMerge(pull)) return null;
   const blockers = mergeBlockers(task, pull);
   if (blockers.length > 0) {
     return (

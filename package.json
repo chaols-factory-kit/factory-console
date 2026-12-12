@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
+    "build:showcase": "VITE_SHOWCASE=1 vite build",
     "start": "node dist/server/main.js",
     "test": "tsc --noEmit && vitest run",
     "seed:verify": "node scripts/seed-verify.mjs",

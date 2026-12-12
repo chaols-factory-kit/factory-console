@@ -11,6 +11,16 @@ import { Trial } from "./Trial.tsx";
 // #trial 是 U1 試跑用的暫時入口，U3 換版面時拿掉。
 const trial = window.location.hash === "#trial";
 
-createRoot(document.getElementById("root")!).render(
-  <Providers>{trial ? <Trial /> : <App />}</Providers>,
-);
+// 展示版：先裝 shim（fetch 只回快照），再渲染。旗標沒開時整段被樹搖掉，不進建置輸出。
+async function start(): Promise<void> {
+  // 這裡直接寫比較式，不用 SHOWCASE：建置時才能折成字面值，把動態載入的 shim 整段拿掉。
+  if (import.meta.env.VITE_SHOWCASE === "1") {
+    const { installShim } = await import("./showcase/shim.ts");
+    await installShim();
+  }
+  createRoot(document.getElementById("root")!).render(
+    <Providers>{trial ? <Trial /> : <App />}</Providers>,
+  );
+}
+
+void start();

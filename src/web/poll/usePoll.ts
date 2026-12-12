@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Console, PollResponse, Task } from "../../shared/model.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
 import type { RateInfo } from "../../shared/rate.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { mergePoll, openNumbers } from "./mergePoll.ts";
 import { asPollStamp, type PollStamp } from "./stamps.ts";
 import { usePageVisible } from "./visibility.ts";
@@ -91,7 +92,8 @@ export function usePoll(input: {
   const controls = useRef<{ pause: () => void; resume: () => void } | null>(null);
 
   useEffect(() => {
-    if (!active || !ready) return;
+    // 展示版：快照 15 分鐘才變，不輪詢，頁面載入時讀一次就夠。
+    if (SHOWCASE || !active || !ready) return;
     let stopped = false;
     let timer: number | undefined;
     let ctl: AbortController | null = null;

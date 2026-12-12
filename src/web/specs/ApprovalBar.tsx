@@ -3,6 +3,7 @@ import { useState } from "react";
 import { DOC_STALE, type EventResult, type SpecFeature } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 export const GATES = ["requirements", "design", "tasks"] as const;
 export type Gate = (typeof GATES)[number];
@@ -51,6 +52,7 @@ export function ApprovalBar({ feature, onDone }: { feature: SpecFeature; onDone:
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (SHOWCASE) return null;
   const gate = approvableGate(feature);
   if (!gate) return null;
 

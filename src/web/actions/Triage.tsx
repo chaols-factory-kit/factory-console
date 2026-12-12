@@ -1,6 +1,7 @@
 import { Button, NativeSelect, Textarea } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { Text } from "../Text.tsx";
 import { SendStatus, useSend } from "./common.tsx";
 
@@ -101,7 +102,7 @@ function Decide({ task, onDone }: { task: Task; onDone: (() => void) | undefined
 
 // 分辨站的面板：回答、決定、改判。只有開著的任務有。
 export function Triage({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
-  if (task.state !== "open" || task.line.anomaly || task.status_labels.length !== 1) return null;
+  if (SHOWCASE || task.state !== "open" || task.line.anomaly || task.status_labels.length !== 1) return null;
   const current = task.status_labels[0];
   return (
     <div className="triage">

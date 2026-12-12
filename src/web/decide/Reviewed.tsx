@@ -4,6 +4,7 @@ import { effective, REVIEW_GATE } from "../../shared/effective.ts";
 import type { EventResult, GateSettings, Task } from "../../shared/model.ts";
 import { reloadPage } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 const REVIEW_STATES = ["fac-review-clean", "fac-review-flagged"];
 
@@ -27,7 +28,7 @@ export function Reviewed(props: {
   const onDone = props.onDone ?? reloadPage;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!needsReviewed(props.task, props.settings, props.parent) || props.settings === null) return null;
+  if (SHOWCASE || !needsReviewed(props.task, props.settings, props.parent) || props.settings === null) return null;
   const label = props.settings.reviewed_label;
 
   const press = async (): Promise<void> => {

@@ -4,6 +4,7 @@ import { effective, releasedGates } from "../../shared/effective.ts";
 import type { EventResult, GateCell, GateSettings, Task } from "../../shared/model.ts";
 import { reloadPage } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { LoosenDialog } from "./LoosenDialog.tsx";
 
 export type SendFn = (path: string, body: unknown) => Promise<EventResult>;
@@ -28,6 +29,7 @@ export function GateCard(props: {
   const [done, setDone] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ add: string | null; name: string; to: Record<string, GateCell> } | null>(null);
 
+  if (SHOWCASE) return null;
   if (settings === null) return null;
   if (settings.status !== "ok") return null;
 
