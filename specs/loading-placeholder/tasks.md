@@ -1,7 +1,7 @@
 # 實作任務 — loading-placeholder
 
-- [ ] 1. 共用 skeleton
-- [ ] 1.1 新增 `Skel` 元件與 `.skel` 樣式
+- [x] 1. 共用 skeleton
+- [x] 1.1 新增 `Skel` 元件與 `.skel` 樣式
   - 新增 `src/web/skeleton/Skel.tsx`：`<span className="skel" aria-hidden="true">`，接選用的 `w`、`h`、`round`
   - `src/web/styles.css` 檔尾加 `.skel`（淡色底、圓角）與由左向右掃過的亮光 keyframes
   - 檔尾加 `@media (prefers-reduced-motion: reduce)`：`.skel` 不播動畫、維持淡色。不要排在檔裡第一條 reduced-motion 前面

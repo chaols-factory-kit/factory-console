@@ -4107,3 +4107,32 @@ svg.tabler-icon {
     transition: none;
   }
 }
+/* 讀取中的占位塊。淡色底，亮光由左向右掃過。 */
+.skel {
+  display: inline-block;
+  min-width: 8px;
+  min-height: 1em;
+  border-radius: 4px;
+  background: var(--bell-chip, rgba(128, 128, 128, 0.18))
+    linear-gradient(90deg, transparent 0, rgba(255, 255, 255, 0.35) 50%, transparent 100%) no-repeat;
+  background-size: 60% 100%;
+  background-position: -100% 0;
+  animation: skel-sweep 1.4s ease-in-out infinite;
+}
+.skel.round {
+  border-radius: 50%;
+}
+@keyframes skel-sweep {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+/* 放在檔尾。loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}
