@@ -1,13 +1,13 @@
 # 實作任務 — settings-zones
 
-- [ ] 1. 設定分開存（server）
-- [ ] 1.1 `patch` 與 `commitFactoryJson` 可以只改一個欄位
+- [x] 1. 設定分開存（server）
+- [x] 1.1 `patch` 與 `commitFactoryJson` 可以只改一個欄位
   - `patch` 的 `cells`、`parallel` 各自可省略，至少一個；沒送的欄位原文一字不動，重新解析後與「原檔只改有送的欄位」深度比對
   - `commitFactoryJson` 只驗有送的欄位；commit 訊息照改了哪個寫（只五格、只工人數、兩個）
   - 可觀察完成狀態：`factoryJson.test.ts` 只給五格時 `parallel` 與 `autopilot` 的原文不變、只給工人數時 `gates` 不變、兩個都不給回失敗；`factoryJson.event.test.ts` 看得到只改一個欄位時的 PUT 內容與三種 commit 訊息
   - _Requirements: 4.5, 4.6_
   - _Boundary: 設定分開存（server）_
-- [ ] 1.2 `/api/settings` 收兩種請求
+- [x] 1.2 `/api/settings` 收兩種請求
   - 只有 `cells` + `sha`、只有 `parallel` + `sha`、兩個都有（舊行為）都收；兩個都沒有回「缺少五格或工人數」
   - 可觀察完成狀態：路由測試對四種請求各有一個斷言，只有 `parallel` 的請求不會觸發讀 `gates.json`
   - _Requirements: 4.5, 4.6, 2.4_

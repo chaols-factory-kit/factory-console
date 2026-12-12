@@ -243,11 +243,18 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   // 8. 存設定：只改 factory.json 的兩個欄位，commit 到預設分支。路徑與分支由 writer 寫死。
   route("/api/settings", async (_c, body, events) => {
     const cells = body.cells;
-    if (typeof cells !== "object" || cells === null || Array.isArray(cells)) return fail("缺少五格");
-    if (typeof body.parallel !== "number") return fail("缺少工人數");
+    const hasCells = cells !== undefined && cells !== null;
+    const hasParallel = body.parallel !== undefined && body.parallel !== null;
+    if (!hasCells && !hasParallel) return fail("缺少五格或工人數");
+    if (hasCells && (typeof cells !== "object" || Array.isArray(cells))) return fail("五格要是一個物件");
+    if (hasParallel && typeof body.parallel !== "number") return fail("工人數要是數字");
     const sha = str(body.sha);
     if (!sha) return fail("缺少打開時 factory.json 的 sha");
-    return writer.commitFactoryJson(events, { cells: cells as Record<string, string>, parallel: body.parallel, sha });
+    return writer.commitFactoryJson(events, {
+      ...(hasCells ? { cells: cells as Record<string, string> } : {}),
+      ...(hasParallel ? { parallel: body.parallel as number } : {}),
+      sha,
+    });
   });
 
   // 規格的三條（B6）。每一條的路徑上只有一個目標；請求內容不收 repo。
