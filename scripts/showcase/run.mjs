@@ -71,6 +71,11 @@ export async function runOnce({
       return { status: "rate-limited" };
     }
     const p = await publish({ snapshotDir: outDir, siteDir, remote, tokenFile });
+    if (!p.ok && p.kind === "scan-hit") {
+      for (const line of p.log ?? []) log(line);
+      log("不發布，上一次的狀態不動");
+      return { status: "scan-hit" };
+    }
     if (!p.ok) {
       log(`推送失敗 ${p.kind}，下一輪重試`);
       return { status: "push-failed", kind: p.kind };

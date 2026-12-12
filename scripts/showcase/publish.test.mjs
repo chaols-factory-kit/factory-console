@@ -115,6 +115,29 @@ describe("publishSnapshot", () => {
     expect(ran).toBe(0);
   });
 
+  it("要推的整個目錄掃到機密就不推，回 scan-hit，log 只有前綴與檔", async () => {
+    const s = setup();
+    const SECRET = "ghp_abcDEF0123456789";
+    writeFileSync(join(s.site, "app.js"), `var t="${SECRET}"`);
+    let ran = 0;
+    const r = await publishSnapshot({
+      snapshotDir: s.snap,
+      siteDir: s.site,
+      remote: s.remote,
+      tokenFile: s.tokenFile,
+      exec: () => {
+        ran += 1;
+        return "";
+      },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.kind).toBe("scan-hit");
+    expect(ran).toBe(0);
+    expect(r.log.join("\n")).toContain("前綴 ghp_");
+    expect(r.log.join("\n")).toContain("app.js");
+    expect(JSON.stringify(r)).not.toContain(SECRET);
+  });
+
   it("remote 不是 factory-console-snapshot 就不推", async () => {
     const s = setup();
     const r = await publishSnapshot({

@@ -129,6 +129,38 @@ describe("runOnce", () => {
     expect(h.log()).not.toContain(TOKEN);
   });
 
+  it("siteDir 裡有 ghp_：真的 publish 不推，狀態檔不變，日誌不含命中的字串", async () => {
+    const SECRET = "ghp_abcDEF0123456789";
+    let pushed = 0;
+    const real = (await import("./publish.mjs")).publishSnapshot;
+    const h = harness({
+      publish: (a) =>
+        real({
+          ...a,
+          tokenFile: join(h.state, "token"),
+          exec: () => {
+            pushed += 1;
+            return "";
+          },
+        }),
+    });
+    writeFileSync(join(h.state, "token"), `${TOKEN}\n`);
+    writeFileSync(join(h.opts.siteDir, "app.js"), `var t="${SECRET}"`);
+    writeFileSync(join(h.state, "last.json"), JSON.stringify({ pushes: [5], manifest: { files: {} } }));
+    const before = readFileSync(join(h.state, "last.json"), "utf8");
+    const r = await runOnce({ ...h.opts, snapshotDir: undefined, snapshot: async (a) => {
+      mkdirSync(a.outDir, { recursive: true });
+      writeFileSync(join(a.outDir, "manifest.json"), "{}");
+      return { status: "changed", manifest: { files: { "/api/x": { file: "x.json", sha256: "v1" } } }, requests: 1, cache: new Map() };
+    } });
+    expect(r.status).toBe("scan-hit");
+    expect(pushed).toBe(0);
+    expect(readFileSync(join(h.state, "last.json"), "utf8")).toBe(before);
+    expect(h.log()).toContain("前綴 ghp_");
+    expect(h.log()).toContain("app.js");
+    expect(h.log()).not.toContain(SECRET);
+  });
+
   it("讀取失敗：不發布，狀態檔不動", async () => {
     const h = harness({
       snapshot: async () => {

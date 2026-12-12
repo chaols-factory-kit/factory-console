@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { describeHits, scanSnapshot } from "./scan.mjs";
 
 export const REPO_NAME = "factory-console-snapshot";
 export const BRANCH = "gh-pages";
@@ -93,6 +94,9 @@ export async function publishSnapshot({ snapshotDir, siteDir, remote, tokenFile,
     cpSync(siteDir, work, { recursive: true });
     cpSync(snapshotDir, work, { recursive: true });
     writeFileSync(join(work, ".nojekyll"), "");
+    // 整個要推的目錄再掃一次：siteDir 是這台機器上的那一份，快照掃描沒碰到它。
+    const scan = scanSnapshot(work);
+    if (!scan.ok) return { ok: false, kind: "scan-hit", log: describeHits(scan.hits, work) };
     const askpass = join(mkdtempSync(join(tmpdir(), "showcase-askpass-")), "askpass.sh");
     // 權杖在憑證檔裡，腳本只在被問密碼時讀它。
     writeFileSync(askpass, '#!/bin/sh\ncase "$1" in\n  Username*) echo x-access-token ;;\n  *) cat "$SHOWCASE_TOKEN_FILE" ;;\nesac\n', { mode: 0o700 });
