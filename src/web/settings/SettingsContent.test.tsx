@@ -372,4 +372,47 @@ describe("SettingsContent", () => {
     expect((q('input[aria-label="最大工人數量"]') as HTMLInputElement).value).toBe("9");
     expect(text()).toContain("別人先改了");
   });
+
+  describe("讀取中占位", () => {
+    const pendingLoad = (): Promise<GateSettings> => new Promise(() => {});
+    const skels = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".skel")];
+
+    it("load 未回來：1 列工人數、4 塊模式、3 組 3／1／1，沒有舊文字，所有 .skel 都 aria-hidden", async () => {
+      await render(settings(), undefined, pendingLoad);
+      const root = q(".settings-content");
+      expect(root.getAttribute("role")).toBe("status");
+      expect(root.getAttribute("aria-label")).toBe("讀取中");
+      expect(text()).not.toContain("讀取設定中");
+      expect(root.querySelectorAll(".settings-parallel-row")).toHaveLength(1);
+      expect(root.querySelectorAll(".settings-parallel-row .skel")).toHaveLength(2);
+      expect(root.querySelectorAll(".settings-presets .skel")).toHaveLength(4);
+      const groups = [...root.querySelectorAll(".settings-station")];
+      expect(groups).toHaveLength(3);
+      const rows = groups.map((g) => g.querySelectorAll("[data-skel-row]").length);
+      expect(rows).toEqual([3, 1, 1]);
+      expect(skels().length).toBeGreaterThan(0);
+      expect(skels().every((s) => s.getAttribute("aria-hidden") === "true")).toBe(true);
+      expect(document.querySelector(".settings-save")).toBeNull();
+    });
+
+    it("load 失敗：沒有 .skel，畫失敗訊息", async () => {
+      await render(settings(), undefined, async () => {
+        throw new Error("boom");
+      });
+      expect(skels()).toHaveLength(0);
+      expect(text()).toContain("設定讀不到：boom");
+    });
+
+    it("status 不是 ok：沒有 .skel", async () => {
+      await render(settings({ status: "unreadable", error: "壞了" }));
+      expect(skels()).toHaveLength(0);
+      expect(text()).toContain("設定讀不到");
+    });
+
+    it("load 回來後 .skel 為 0 並出現內容", async () => {
+      await render(settings());
+      expect(skels()).toHaveLength(0);
+      expect(q('input[aria-label="最大工人數量"]')).not.toBeNull();
+    });
+  });
 });

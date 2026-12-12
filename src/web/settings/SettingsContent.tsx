@@ -5,6 +5,7 @@ import type { EventResult, GateCell, GateSettings } from "../../shared/model.ts"
 import { sendAction } from "../api.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import { LoosenDialog } from "./LoosenDialog.tsx";
 import { stationOf, type StationIcon } from "./stationOf.ts";
 
@@ -29,6 +30,58 @@ export function parseParallel(text: string): { value: number | null; reason: str
 }
 
 type Save = (body: unknown) => Promise<EventResult>;
+
+// 讀取中的占位。數量寫死，不讀 settings：1 列工人數、4 塊模式、站分組 3／1／1 列。
+const SKELETON_PRESETS = 4;
+const SKELETON_GROUPS = [3, 1, 1];
+
+function SettingsSkeleton(): ReactNode {
+  return (
+    <div className="settings-content" role="status" aria-label="讀取中">
+      <div className="settings-row settings-parallel-row">
+        <Skel w={96} h={16} />
+        <Skel w={120} h={36} />
+      </div>
+
+      <hr className="settings-divider" />
+
+      <div className="settings-presets settings-presets-skeleton" style={{ display: "flex", gap: 8 }}>
+        {Array.from({ length: SKELETON_PRESETS }, (_, i) => (
+          <span key={i} style={{ flex: 1 }}>
+            <Skel w="100%" h={44} />
+          </span>
+        ))}
+      </div>
+
+      {SKELETON_GROUPS.map((rows, gi) => (
+        <section key={gi} className="settings-station">
+          {rows === 1 ? (
+            // 一站一格：一列「站名、開關」。
+            <div className="settings-station-row" data-skel-row>
+              <Skel w={72} h={18} />
+              <Skel w={36} h={20} round />
+            </div>
+          ) : (
+            <>
+              <div className="settings-station-row">
+                <Skel w={72} h={18} />
+                <Skel w={36} h={20} round />
+              </div>
+              <div className="settings-gates settings-subgates">
+              {Array.from({ length: rows }, (_, ri) => (
+                <div key={ri} className="settings-subgate" data-skel-row>
+                  <Skel w={96} h={16} />
+                  <Skel w={36} h={20} round />
+                </div>
+              ))}
+              </div>
+            </>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}
 
 export function SettingsContent(props: {
   load?: () => Promise<GateSettings>;
@@ -69,7 +122,7 @@ export function SettingsContent(props: {
   // 展示版沒有設定，也不能改設定（/api/settings 不收進快照）。
   if (SHOWCASE) return null;
   if (loadError !== null) return <p role="alert" className="settings-error">設定讀不到：{loadError}</p>;
-  if (settings === null) return <p role="status">讀取設定中</p>;
+  if (settings === null) return <SettingsSkeleton />;
   if (settings.status !== "ok") {
     return <p role="alert" className="settings-error">設定讀不到：{settings.error ?? "原因不明"}</p>;
   }
