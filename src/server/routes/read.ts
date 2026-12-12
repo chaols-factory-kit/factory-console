@@ -256,11 +256,12 @@ export function registerReadRoutes(
     }
     let issues: IssueRef[];
     try {
-      issues = await reader.listTasks();
+      issues = await reader.listOpenTasks();
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
-    return c.json(await readRelations(reader, issues));
+    // 輪詢只讀開著的：清單外（已關）的參照照樣算「有」，畫面端合併手上已關的那幾筆。
+    return c.json(await readRelations(reader, issues, undefined, { partial: true }));
   });
 
   app.get("/api/tasks/:number", async (c) => {
