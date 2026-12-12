@@ -37,6 +37,43 @@
 3. `journalctl --user -u factory-console-update`：多了一輪紀錄。
 4. 再看 `status.json`：`at` 變了。`at` 沒變，就是 `AUTO_UPDATE_FACTORY` 沒設或目錄不在。
 
+## 展示版快照（factory-console-snapshot）
+
+timer 每 15 分鐘叫起 `factory-console-snapshot`，由 `scripts/showcase/run.mjs` 讀本機控制台、過濾、掃機密，有變才 force-push 單一 commit 到公開 repo `factory-console-snapshot` 的 `gh-pages` 分支。
+
+**這一節的前置沒做完之前，不要啟用 timer。** 下面第 1 到 3 步是帳號操作，工人做不到，要廠主自己做：
+
+1. 建公開 repo `factory-console-snapshot`。
+2. 在那個 repo 開 Pages，來源選 `gh-pages` 分支。
+3. 建 fine-grained 權杖：只授權 `factory-console-snapshot` 這一個 repo，權限只有 Contents 寫入。
+
+### 權杖放置
+
+權杖放在 `~/.config/factory-console-snapshot/token`，權限 `600`：
+
+1. `mkdir -p ~/.config/factory-console-snapshot`
+2. 把權杖貼進 `~/.config/factory-console-snapshot/token`，只有權杖，不要別的字。
+3. `chmod 600 ~/.config/factory-console-snapshot/token`
+
+權杖不進 `factory-console` repo，不進 `.factory/`，不放在工人讀得到的路徑，不寫進 remote 網址或命令列。`.service` 用 `LoadCredential=` 把它交給服務；推送時 `GIT_ASKPASS` 腳本讀這個憑證檔。
+
+### 安裝
+
+1. 在跑著的那一版（`<根目錄>/current`）建展示版：`npm run build:showcase`。第 2 塊推出去的 commit 要放 `dist/showcase`。
+2. 改 `factory-console-snapshot.service` 的 `SHOWCASE_REMOTE`，把 `<owner>` 換成自己的帳號。
+3. 把 `factory-console-snapshot.service` 與 `factory-console-snapshot.timer` 複製到 `~/.config/systemd/user/`，然後 `systemctl --user daemon-reload`。
+4. 手動跑一次：`systemctl --user start factory-console-snapshot`，再 `journalctl --user -u factory-console-snapshot` 與 `~/.local/state/factory-console-snapshot/run.log` 看結果。
+5. 沒問題再 `systemctl --user enable --now factory-console-snapshot.timer`。
+
+### 日誌與狀態
+
+| 檔 | 內容 |
+|---|---|
+| `~/.local/state/factory-console-snapshot/run.log` | 每一輪的結果。推送失敗只寫種類：`auth`、`network`、`rejected`、`other`。掃描命中只寫前綴與檔，不寫命中的內容 |
+| `~/.local/state/factory-console-snapshot/last.json` | 上次推出去的內容雜湊與最近一小時的推送時間。推送失敗不更新，下一輪自然重試 |
+
+一小時內推送達 8 次就跳過那一輪。
+
 ## node 換版之後
 
 node 換了版本（例如用 nvm 升級），重跑同一行：
