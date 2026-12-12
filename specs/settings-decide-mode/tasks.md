@@ -27,8 +27,8 @@
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: B. 說法一致_
 
-- [ ] 3. C. 詞彙
-- [ ] 3.1 CONTEXT.md 加兩條
+- [x] 3. C. 詞彙
+- [x] 3.1 CONTEXT.md 加兩條
   - 「這個產品」那一節加「決定模式」與「子關卡」，文字照 requirements 的 Requirement 7
   - 可觀察完成狀態：`CONTEXT.md` 的「這個產品」那一節含「決定模式」與「子關卡」兩條，各有定義
   - _Requirements: 7.1, 7.2_
