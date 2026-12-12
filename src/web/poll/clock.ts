@@ -36,8 +36,9 @@ export function useClock(serverNow: string | null, enabled: boolean, speed: numb
   const [now, setNow] = useState<ClockTick>(asClockTick(serverNow ?? ""));
   useEffect(() => {
     if (serverNow === null) return;
-    clock.sync(serverNow, performance.now());
-    setNow(asClockTick(clock.read(performance.now()) ?? ""));
+    const at = performance.now();
+    clock.sync(serverNow, at);
+    setNow(asClockTick(clock.read(at) ?? ""));
   }, [clock, serverNow]);
   useEffect(() => {
     if (!enabled) return;

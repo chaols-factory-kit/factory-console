@@ -1,7 +1,7 @@
 # 實作任務 — showcase-drawer-stable
 
-- [ ] 1. 展示版時鐘凍結
-- [ ] 1.1 先重現，再讓展示版的時鐘不前進
+- [x] 1. 展示版時鐘凍結
+- [x] 1.1 先重現，再讓展示版的時鐘不前進
   - 在 `src/web/poll/useClock.test.tsx` 先寫重現測試：`enabled` 為真、`performance.now()` 往前 90 秒，`ageShort` 跨過分鐘邊界字會變。重現不出來就停下來回報，不要硬修
   - `src/web/poll/clock.ts`：第一個 effect 只取一次 `performance.now()`，`sync` 與 `read` 共用
   - `src/web/App.tsx`：`useClock(poll.lastOk, polling && !SHOWCASE, speed)`，從 `src/web/showcase/flag.ts` import `SHOWCASE`
