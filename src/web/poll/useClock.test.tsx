@@ -2,6 +2,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ageShort } from "../state/AgeBadge.tsx";
 import { useClock } from "./clock.ts";
 
 beforeAll(() => {
@@ -31,6 +32,48 @@ function Probe(p: { speed: number }): ReactNode {
   seen = useClock("2026-01-01T00:00:00.000Z", true, p.speed);
   return null;
 }
+
+function Frozen(p: { enabled: boolean }): ReactNode {
+  seen = useClock(SERVER_NOW, p.enabled, 1);
+  return null;
+}
+
+const SERVER_NOW = "2026-01-01T00:00:00.000Z";
+const SINCE = "2025-12-31T23:59:30.000Z";
+
+describe("展示版時鐘凍結", () => {
+  it("重現：enabled 為真、往前 90 秒，ageShort 的字會變", () => {
+    host = document.createElement("div");
+    root = createRoot(host);
+    act(() => root!.render(<Frozen enabled={true} />));
+    const first = ageShort(seen, SINCE);
+    perf = 90_000;
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(ageShort(seen, SINCE)).not.toBe(first);
+  });
+
+  it("enabled 為假：走過 90 秒，clockNow 仍等於 serverNow", () => {
+    host = document.createElement("div");
+    root = createRoot(host);
+    act(() => root!.render(<Frozen enabled={false} />));
+    perf = 90_000;
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
+    expect(seen).toBe(SERVER_NOW);
+  });
+
+  it("第一次對齊後讀出的字串等於 serverNow，即使 performance.now() 每次呼叫都會前進", () => {
+    let calls = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => calls++ * 5);
+    host = document.createElement("div");
+    root = createRoot(host);
+    act(() => root!.render(<Frozen enabled={false} />));
+    expect(seen).toBe(SERVER_NOW);
+  });
+});
 
 describe("useClock 的速度在 ready 之後才定", () => {
   it("先用 1 建好、之後變 60：之後過 60 秒，多 3600 秒", () => {

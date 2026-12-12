@@ -28,6 +28,7 @@ import { useBellFeed } from "./notify/useBellFeed.ts";
 import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx } from "./state/useHandlingCtx.ts";
 import { Shell } from "./Shell.tsx";
+import { SHOWCASE } from "./showcase/flag.ts";
 import { SpecIndex } from "./specs/SpecIndex.tsx";
 import { SpecPage } from "./specs/SpecPage.tsx";
 import { MobileAnswer } from "./mobile/MobileAnswer.tsx";
@@ -179,7 +180,7 @@ function AppBody(): ReactNode {
   const menuUsage = useUsage(menuOpen);
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
-  const clockNow = useClock(poll.lastOk, polling, speed);
+  const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
   const pageTasks = poll.tasks ?? ready?.tasks ?? [];
   // 網址的編號不是正整數的，重讀也不會讓它出現，直接寫找不到。
   const pageLoading = !poll.polled && poll.stale === null && (route.page === "task" || route.page === "decide") && route.number !== null;
