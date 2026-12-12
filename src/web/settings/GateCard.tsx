@@ -68,7 +68,7 @@ export function GateCard(props: {
       <List className="gate-cells" listStyleType="none">
         {settings.gates.map((g) => (
           <List.Item key={g.id} data-gate={g.id}>
-            {g.name}：{eff.cells[g.id] === "auto" ? "自動" : eff.cells[g.id] === "stop" ? "停" : "讀不懂"}
+            {g.name}：{eff.cells[g.id] === "auto" ? "自動決定" : eff.cells[g.id] === "stop" ? "人決定" : "讀不懂"}
           </List.Item>
         ))}
       </List>

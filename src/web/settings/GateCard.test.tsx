@@ -31,7 +31,16 @@ describe("GateCard", () => {
     await mount(<GateCard task={task(1, { gate_labels: ["fac-gate-autopilot"] })} settings={settings()} />);
     const t = text();
     for (const id of ["requirements", "design", "tasks", "review", "verify"]) expect(t).toContain(`格-${id}`);
-    expect(t).toContain("自動");
+    expect(t).toContain("自動決定");
+  });
+
+  it("三種值各寫對的字", async () => {
+    const s = settings();
+    const cells = { requirements: "auto", design: "stop", tasks: "unreadable" } as unknown as typeof s.cells;
+    await mount(<GateCard task={task(1)} settings={{ ...s, cells }} />);
+    expect(document.querySelector('[data-gate="requirements"]')!.textContent).toContain("：自動決定");
+    expect(document.querySelector('[data-gate="design"]')!.textContent).toContain("：人決定");
+    expect(document.querySelector('[data-gate="tasks"]')!.textContent).toContain("：讀不懂");
   });
 
   it("子任務沿用時沒有可按的鈕", async () => {
