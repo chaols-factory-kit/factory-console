@@ -26,8 +26,11 @@ async function load() {
   });
   const get = (path: string) => app.request(path, { headers: { Host: HOST } });
   const { tasks } = (await (await get("/api/tasks")).json()) as { tasks: Task[] };
+  // 輪詢只回開著的。已關的照畫面的做法，用 numbers 另讀（blocks 沿用手上的，這裡手上沒有）。
   const rel = (await (await get("/api/relations")).json()) as RelationsResponse;
-  const input = { phase: "loaded" as const, status: rel.status, relations: rel.relations };
+  const closed = tasks.filter((t) => t.state === "closed").map((t) => t.number);
+  const closedRel = (await (await get(`/api/relations?numbers=${closed.join(",")}`)).json()) as RelationsResponse;
+  const input = { phase: "loaded" as const, status: rel.status, relations: { ...closedRel.relations, ...rel.relations } };
   const views = tasks.map((t) => ({ task: t, view: subtaskView(t, tasks, input) }));
   const subs = views.filter((v) => v.view.of !== null);
   const byNumber = new Map(tasks.map((t) => [t.number, t]));
