@@ -2,6 +2,7 @@ import { Card } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { Heading } from "../heading/Heading.tsx";
+import { REMOVED_TEXT } from "../showcase/Removed.tsx";
 import { ContainerCard } from "./ContainerCard.tsx";
 import { useContainers, type ContainersState } from "./useContainers.ts";
 
@@ -36,7 +37,14 @@ export function ContainerSlotView({ task, state }: { task: Task; state: Containe
       <div className="container-name">正在讀容器</div>
     </Notice>
   );
-  if (state.phase === "loaded") {
+  if (state.phase === "removed") {
+    sub = REMOVED_TEXT;
+    body = (
+      <Notice glyph="–" tone="none">
+        <div className="container-name">{REMOVED_TEXT}</div>
+      </Notice>
+    );
+  } else if (state.phase === "loaded") {
     const r = state.result;
     if (r.status === "unreadable") {
       sub = "讀不到 Docker";
