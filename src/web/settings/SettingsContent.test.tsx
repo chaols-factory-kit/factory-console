@@ -88,7 +88,7 @@ const stationSw = (station: string): HTMLInputElement =>
 const SPEC_IDS = ["requirements", "design", "tasks"];
 const named = (): GateSettings["gates"] => IDS.map((id, i) => ({ id, name: GATE_NAMES[i]! }));
 async function typeParallel(v: string): Promise<void> {
-  const input = q('input[aria-label="最大工人數量"]') as HTMLInputElement;
+  const input = q('input[aria-label="工人數"]') as HTMLInputElement;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, v);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -131,7 +131,7 @@ describe("SettingsContent", () => {
 
   it("parallel 為 null：「沒有設定」只在數字框裡，只出現一次", async () => {
     await render(settings({ parallel: null }));
-    const input = q('input[aria-label="最大工人數量"]') as HTMLInputElement;
+    const input = q('input[aria-label="工人數"]') as HTMLInputElement;
     expect(input.value).toBe("");
     expect(input.getAttribute("placeholder")).toBe("沒有設定");
     expect(text()).not.toContain("沒有設定");
@@ -140,7 +140,7 @@ describe("SettingsContent", () => {
 
   it("數字框：1 到 32", async () => {
     await render(settings());
-    const input = q('input[aria-label="最大工人數量"]') as HTMLInputElement;
+    const input = q('input[aria-label="工人數"]') as HTMLInputElement;
     const press = async (dir: "up" | "down"): Promise<void> => {
       await act(async () => {
         input.dispatchEvent(new KeyboardEvent("keydown", { key: dir === "up" ? "ArrowUp" : "ArrowDown", bubbles: true }));
@@ -269,7 +269,7 @@ describe("SettingsContent", () => {
     expect(content.contains(findBtn("儲存")!)).toBe(true);
     await click(findBtn("還原")!);
     expect(isStop("review")).toBe(true);
-    expect((q('input[aria-label="最大工人數量"]') as HTMLInputElement).value).toBe("3");
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("3");
     expect(findBtn("儲存")).toBeUndefined();
   });
 
@@ -369,7 +369,7 @@ describe("SettingsContent", () => {
     await typeParallel("4");
     await click(saveBtn());
     expect(load).toHaveBeenCalledTimes(2);
-    expect((q('input[aria-label="最大工人數量"]') as HTMLInputElement).value).toBe("9");
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("9");
     expect(text()).toContain("別人先改了");
   });
 
@@ -412,7 +412,7 @@ describe("SettingsContent", () => {
     it("load 回來後 .skel 為 0 並出現內容", async () => {
       await render(settings());
       expect(skels()).toHaveLength(0);
-      expect(q('input[aria-label="最大工人數量"]')).not.toBeNull();
+      expect(q('input[aria-label="工人數"]')).not.toBeNull();
     });
   });
 });

@@ -65,14 +65,14 @@ const open = async (): Promise<void> => {
 };
 
 describe("SettingsMenu", () => {
-  it("浮層分段：色彩列、可捲的中間段（放設定內容）、沒有「工廠」；沒有儲存列時不留空位", async () => {
+  it("浮層分段：外觀列、可捲的中間段（放設定內容）、沒有「工廠」；沒有儲存列時不留空位", async () => {
     await render();
     await open();
     const pop = document.querySelector(".settings-popover")!;
     expect(pop.textContent).not.toContain("工廠");
     const head = pop.querySelector(".settings-popover-head")!;
     const body = pop.querySelector(".settings-popover-body")!;
-    expect(head.textContent).toContain("色彩");
+    expect(head.textContent).toContain("外觀");
     expect(body).not.toBeNull();
     expect(head.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const slot = pop.querySelector(".settings-popover-foot");
@@ -82,7 +82,7 @@ describe("SettingsMenu", () => {
     }
   });
 
-  it("分隔線：色彩與最大工人數量之間一條，最大工人數量與決定模式之間一條", async () => {
+  it("分隔線：外觀與工人數之間一條，工人數與決定模式之間一條", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(settings())));
     await render();
     await open();
@@ -104,7 +104,7 @@ describe("SettingsMenu", () => {
     expect(second.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("樣式：寬 400px 且有 max-width；中間段 overflow-y: auto；色彩列與儲存列位置 flex: none", () => {
+  it("樣式：寬 400px 且有 max-width；中間段 overflow-y: auto；外觀列與儲存列位置 flex: none", () => {
     const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     const rule = (sel: string): string => {
       const m = css.match(new RegExp(`(?:^|\\n|,\\s*)${sel.replace(/[.]/g, "\\.")}\\s*(?:,[^{]*)?\\{([^}]*)\\}`));
@@ -117,7 +117,7 @@ describe("SettingsMenu", () => {
     expect(rule(".settings-popover-foot")).toMatch(/flex:\s*none/);
   });
 
-  it("按鈕 aria-label「設定」、aria-expanded 隨開關；浮層有「色彩」一列", async () => {
+  it("按鈕 aria-label「設定」、aria-expanded 隨開關；浮層有「外觀」一列", async () => {
     await render();
     expect(trigger().getAttribute("aria-haspopup")).toBe("dialog");
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
@@ -125,7 +125,7 @@ describe("SettingsMenu", () => {
     await open();
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
     const rows = [...document.querySelectorAll(".settings-row")];
-    expect(rows.map((r) => r.querySelector(".settings-row-label")?.textContent)).toEqual(["色彩"]);
+    expect(rows.map((r) => r.querySelector(".settings-row-label")?.textContent)).toEqual(["外觀"]);
   });
 
   it("三個選項各有 aria-label、沒有可見文字、有 icon", async () => {
@@ -139,7 +139,7 @@ describe("SettingsMenu", () => {
     }
   });
 
-  it("選了立刻改色彩並寫 localStorage，浮層不收；aria-checked 跟著變", async () => {
+  it("選了立刻改外觀並寫 localStorage，浮層不收；aria-checked 跟著變", async () => {
     await render();
     await open();
     for (const [label, value] of [["暗", "dark"], ["亮", "light"], ["跟著系統", "auto"]] as const) {

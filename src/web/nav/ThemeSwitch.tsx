@@ -30,7 +30,7 @@ export function ThemeSwitch(): ReactNode {
   };
 
   return (
-    <div className="theme-switch" role="radiogroup" aria-label="色彩" ref={group} onKeyDown={onKey}>
+    <div className="theme-switch" role="radiogroup" aria-label="外觀" ref={group} onKeyDown={onKey}>
       {OPTIONS.map((o) => (
         <UnstyledButton
           key={o.value}

@@ -49,7 +49,7 @@ async function render(): Promise<HTMLElement> {
   return host;
 }
 
-const trigger = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('button[aria-label="色彩"]')!;
+const trigger = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('button[aria-label="外觀"]')!;
 const items = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
 const key = async (el: Element, k: string): Promise<void> => {
   await act(async () => {
@@ -89,7 +89,7 @@ describe("ThemeMenu", () => {
     await open();
     await act(async () => items()[1]!.click());
     expect(btn()).toBe(shapes[1]);
-    expect(trigger().getAttribute("aria-label")).toBe("色彩");
+    expect(trigger().getAttribute("aria-label")).toBe("外觀");
     expect(readFileSync(join(import.meta.dirname, "ThemeMenu.tsx"), "utf8")).not.toContain("<svg");
   });
 
