@@ -27,6 +27,22 @@ export function simulatedReader(
   return { fail: false, reader: closeSpecGates(applyChange(reader, sim.change), gatesToClose(sim.change)) };
 }
 
+// open 查詢參數最多收幾個編號。
+export const MAX_OPEN = 500;
+
+// 逗號分隔的正整數。非正整數、重複的丟掉，不報錯；最多收 MAX_OPEN 個。
+export function parseOpen(raw: string): number[] {
+  const out = new Set<number>();
+  for (const part of raw.split(",")) {
+    if (!/^[1-9]\d*$/.test(part)) continue;
+    const n = Number(part);
+    if (!Number.isSafeInteger(n)) continue;
+    out.add(n);
+    if (out.size >= MAX_OPEN) break;
+  }
+  return [...out];
+}
+
 // 首頁每 10 秒重讀。只有 GET，不送任何 GitHub 事件，不寫檔。
 // 暫存只在這個行程的記憶體裡；seed 模式讀檔，不暫存。見 specs/pipeline-standing/design.md 6.1。
 export function registerPollRoutes(
@@ -55,12 +71,13 @@ export function registerPollRoutes(
     try {
       const now = opts.now();
       const source = sim.reader;
-      const read = await lightRead(source, line, now, opts.source === "seed" ? undefined : memo);
+      const useMemo = opts.source === "seed" ? undefined : memo;
+      // 只讀開著的。沒有 open 參數等於空的。
+      const read = await lightRead(source, line, now, useMemo, parseOpen(c.req.query("open") ?? ""));
       // 額度在讀完之後才問：這一次讀的標頭才算數。沒有就不放這個欄位。
       const rate = reader.rateLimit?.();
       const body: PollResponse = { now, ...read, ...(rate ? { rate } : {}) };
-      // 模擬過的來源（seed-script）讀到的是假的變化，不餵。
-      if (source === reader) opts.cache?.feed({ now, tasks: read.tasks });
+      // 不餵通知暫存：這一輪只有開著的，通知的「完成了」要已關的任務，通知路由自己讀全部。
       c.header("Cache-Control", "no-store");
       return c.json(body);
     } catch (e) {

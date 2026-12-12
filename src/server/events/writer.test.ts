@@ -56,11 +56,12 @@ const issueLabels = (names: string[]) => () => ({ labels: names.map((name) => ({
 const STALE = "畫面上的狀態已經舊了，請重新整理";
 
 describe("writer 的介面", () => {
-  it("匯出十個事件函式加一個 STALE 文字", () => {
+  it("匯出十一個事件函式加一個 STALE 文字", () => {
     const { FACTORY_STALE, ...fns } = writer;
     expect(typeof FACTORY_STALE).toBe("string");
     expect(Object.keys(fns).sort()).toEqual(
       [
+        "closeTask",
         "commitFactoryJson",
         "commitFile",
         "createTask",
@@ -74,6 +75,26 @@ describe("writer 的介面", () => {
       ].sort(),
     );
     for (const fn of Object.values(fns)) expect(typeof fn).toBe("function");
+  });
+
+  it("closeTask：PATCH 的內容只有 state 與 state_reason", async () => {
+    const f = fake({
+      "GET /repos/{owner}/{repo}/issues/{issue_number}": () => ({ state: "open", labels: [] }),
+      "PATCH /repos/{owner}/{repo}/issues/{issue_number}": () => ({}),
+    });
+    expect(await writer.closeTask(ctxOf(f.octokit), { issue: 7 })).toEqual({ ok: true });
+    expect(f.writes()).toHaveLength(1);
+    expect(f.writes()[0]!.route).toBe("PATCH /repos/{owner}/{repo}/issues/{issue_number}");
+    const { owner, repo, ...rest } = f.writes()[0]!.params;
+    expect([owner, repo]).toEqual(["o", "r"]);
+    expect(rest).toEqual({ issue_number: 7, state: "closed", state_reason: "not_planned" });
+  });
+
+  it("closeTask：已經關掉的任務不送 PATCH", async () => {
+    const f = fake({ "GET /repos/{owner}/{repo}/issues/{issue_number}": () => ({ state: "closed", labels: [] }) });
+    const r = await writer.closeTask(ctxOf(f.octokit), { issue: 7 });
+    expect(r.ok).toBe(false);
+    expect(f.writes()).toHaveLength(0);
   });
 
   it("writer.ts 與 labels.ts 的原始碼沒有 repo 參數、沒有匯入憑證", () => {

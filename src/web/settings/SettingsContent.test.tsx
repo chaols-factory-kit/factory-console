@@ -74,14 +74,18 @@ const saveBtn = (): HTMLButtonElement => findBtn("儲存")!;
 const click = (el: Element): Promise<void> => act(async () => (el as HTMLElement).click());
 const presetInput = (id: string): HTMLInputElement => q(`.settings-presets input[value="${id}"]`) as HTMLInputElement;
 const preset = (id: string): HTMLInputElement => presetInput(id);
-// 開關：停 = 打開。click 一下就翻面。
+// 開關：自動決定 = 打開。click 一下就翻面。
 const sw = (id: string): HTMLInputElement => q(`[data-gate="${id}"] input[type="checkbox"]`) as HTMLInputElement;
 const cell = (id: string, label: "停" | "自動"): HTMLInputElement => {
   const el = sw(id);
   // 要的狀態跟現在一樣就什麼都不做：回傳的元素 click 之後不翻面。
-  return (el.checked === (label === "停") ? ({ click: () => {} } as unknown as HTMLInputElement) : el);
+  return (el.checked === (label === "自動") ? ({ click: () => {} } as unknown as HTMLInputElement) : el);
 };
-const isStop = (id: string): boolean => sw(id).checked;
+const isStop = (id: string): boolean => !sw(id).checked;
+// 站列的開關（審查、驗證一列；規格站列）。
+const stationSw = (station: string): HTMLInputElement =>
+  q(`section[aria-label="${station}"] .settings-station-row input[type="checkbox"]`) as HTMLInputElement;
+const SPEC_IDS = ["requirements", "design", "tasks"];
 const named = (): GateSettings["gates"] => IDS.map((id, i) => ({ id, name: GATE_NAMES[i]! }));
 async function typeParallel(v: string): Promise<void> {
   const input = q('input[aria-label="最大工人數量"]') as HTMLInputElement;
@@ -115,12 +119,14 @@ describe("SettingsContent", () => {
     expect(text()).not.toContain("自訂");
   });
 
-  it("模式一條四選一：名字下一行步數；五格全自動寫「不停」", async () => {
+  it("模式一條四選一：名字下一行「N 關人決定」；沒有停的寫「全自動」", async () => {
     await render(settings());
     const bar = q(".settings-presets");
     expect(bar.querySelectorAll('input[type="radio"]')).toHaveLength(PRESETS.length);
-    expect(bar.textContent).toContain(`停 ${IDS.length} 步`);
-    expect(bar.textContent).toContain("不停");
+    expect(bar.textContent).toContain(`${IDS.length} 關人決定`);
+    expect(bar.textContent).toContain("全自動");
+    expect(bar.textContent).not.toMatch(/停 /);
+    expect(bar.textContent).not.toContain("不停");
   });
 
   it("parallel 為 null：「沒有設定」只在數字框裡，只出現一次", async () => {
@@ -153,13 +159,17 @@ describe("SettingsContent", () => {
     expect(input.value).toBe("1");
   });
 
-  it("拿掉的字不在頁面上；有「關卡」沒有「工廠」", async () => {
+  it("拿掉的字不在頁面上；標題是「決定模式」，有副標與說明，沒有暫停區", async () => {
     await render(settings({ legacy: { when: ["fac-kind-copy"] } }));
-    for (const gone of ["現在用的是舊的", "不論怎麼設", "下一次排任務起生效", "工廠"]) expect(text()).not.toContain(gone);
-    expect(text()).toContain("關卡");
+    for (const gone of ["現在用的是舊的", "不論怎麼設", "下一次排任務起生效", "工廠", "暫停", "外迴圈"]) {
+      expect(text()).not.toContain(gone);
+    }
+    expect(q(".settings-title").textContent).toBe("決定模式");
+    expect(text()).toContain("開啟=自動決定");
+    expect(text()).toContain("任務貼了模式的標籤，會蓋過這裡的設定");
   });
 
-  it("五格按站分組：站名順序跟 gates 一致、站名旁有圖示、開關左邊寫停或自動", async () => {
+  it("五格按站分組：站名順序跟 gates 一致、站名旁有圖示；審查、驗證一列沒有格名；開關旁沒有停或自動", async () => {
     await render(settings({ gates: named() }));
     const stations = [...document.querySelectorAll(".settings-station-title")];
     const expected: string[] = [];
@@ -169,12 +179,76 @@ describe("SettingsContent", () => {
     }
     expect(stations.map((s) => s.textContent)).toEqual(expected);
     for (const s of stations) expect(s.querySelector("svg")).not.toBeNull();
-    for (const id of IDS) {
-      expect(sw(id)).not.toBeNull();
-      expect(q(`[data-gate="${id}"]`).textContent).toContain("停");
+    for (const id of IDS) expect(sw(id)).not.toBeNull();
+    expect(text()).not.toContain("看風險說明");
+    expect(text()).not.toContain("看證據後合併");
+    for (const station of ["審查", "驗證"]) {
+      const row = q(`section[aria-label="${station}"]`);
+      expect(row.textContent).toBe(station);
+      expect(row.querySelector("input")!.getAttribute("aria-label")).toBe(station);
     }
-    await click(cell("review", "自動"));
-    expect(q('[data-gate="review"]').textContent).toContain("自動");
+    for (const s of document.querySelectorAll(".settings-station")) expect(s.textContent).not.toMatch(/停|自動/);
+    expect(document.querySelectorAll(".settings-switch-text")).toHaveLength(0);
+  });
+
+  it("規格一列加三個縮排的子關卡；審查、驗證沒有子關卡", async () => {
+    await render(settings({ gates: named() }));
+    const spec = q('section[aria-label="規格"]');
+    expect(spec.querySelectorAll(".settings-subgate")).toHaveLength(3);
+    expect(spec.textContent).toContain("需求與畫面");
+    expect(spec.textContent).toContain("技術設計");
+    expect(spec.textContent).toContain("拆任務");
+    expect(q('section[aria-label="審查"]').querySelectorAll(".settings-subgate")).toHaveLength(0);
+    expect(q('section[aria-label="驗證"]').querySelectorAll(".settings-subgate")).toHaveLength(0);
+  });
+
+  it("開關：auto 打開、stop 關掉；切換存成 auto／stop", async () => {
+    const save = vi.fn(async () => ({ ok: true }) as EventResult);
+    await render(settings({ cells: { ...all("stop"), review: "auto" } }), save);
+    expect(sw("review").checked).toBe(true);
+    expect(sw("verify").checked).toBe(false);
+    await click(sw("verify"));
+    await click(sw("review"));
+    await click(saveBtn());
+    await click(findBtn("我了解")!);
+    expect(save).toHaveBeenCalledWith({ cells: { ...all("stop"), verify: "auto" }, parallel: 3, sha: "sha1" });
+  });
+
+  it("規格開關：三格全 auto 打開、全 stop 關掉、其餘混合", async () => {
+    await render(settings({ gates: named(), cells: all("auto") }));
+    expect(stationSw("規格").checked).toBe(true);
+    expect(stationSw("規格").getAttribute("aria-checked")).toBeNull();
+    await click(sw("design"));
+    expect(stationSw("規格").getAttribute("aria-checked")).toBe("mixed");
+    await click(sw("requirements"));
+    await click(sw("tasks"));
+    expect(stationSw("規格").checked).toBe(false);
+    expect(stationSw("規格").getAttribute("aria-checked")).toBeNull();
+  });
+
+  it("規格開關：混合切成三格全 auto；全 auto 切成三格全 stop", async () => {
+    await render(settings({ gates: named(), cells: { ...all("stop"), design: "auto" } }));
+    expect(stationSw("規格").getAttribute("aria-checked")).toBe("mixed");
+    await click(stationSw("規格"));
+    for (const id of SPEC_IDS) expect(isStop(id)).toBe(false);
+    await click(stationSw("規格"));
+    for (const id of SPEC_IDS) expect(isStop(id)).toBe(true);
+  });
+
+  it("規格有一格讀不懂：規格列寫讀不懂、沒有開關，子關卡各自照舊", async () => {
+    await render(settings({ gates: named(), cells: { ...all("stop"), design: "unreadable" }, saveable: false }));
+    const row = q('section[aria-label="規格"] .settings-station-row');
+    expect(row.textContent).toContain("讀不懂");
+    expect(row.querySelector("input")).toBeNull();
+    expect(q('[data-gate="design"]').textContent).toContain("讀不懂");
+    expect(q('[data-gate="requirements"] input[type="checkbox"]')).not.toBeNull();
+  });
+
+  it("gates 為空：只有標題與模式排", async () => {
+    await render(settings({ gates: [], cells: {}, presets: PRESETS.map((p) => ({ ...p, gates: {} })) }));
+    expect(q(".settings-title").textContent).toBe("決定模式");
+    expect(q(".settings-presets")).not.toBeNull();
+    expect(document.querySelectorAll(".settings-station")).toHaveLength(0);
   });
 
   it("沒有冒號的格名：不分組標題，整個名字當格名", async () => {

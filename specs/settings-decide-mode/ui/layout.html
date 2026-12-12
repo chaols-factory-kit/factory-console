@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>設定選單：決定模式（草圖）</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f4f4; color: #161616; margin: 24px; }
+  .menu { width: 360px; background: #fff; border: 1px solid #c6c6c6; padding: 16px; }
+  .domain + .domain { border-top: 1px solid #c6c6c6; margin-top: 16px; padding-top: 16px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0; }              /* 領域標題 */
+  .sub { font-size: 13px; color: #6f6f6f; margin: 4px 0 0; }        /* 副標、說明 */
+  .modes { display: flex; gap: 4px; margin: 12px 0 8px; }
+  .mode { flex: 1; border: 1px solid #8d8d8d; background: #fff; padding: 6px 4px; text-align: center; font-size: 13px; cursor: pointer; }
+  .mode small { display: block; color: #6f6f6f; font-size: 11px; }
+  .mode.on { background: #0f62fe; border-color: #0f62fe; color: #fff; }
+  .mode.on small { color: #e0e0e0; }
+  .gate { margin-top: 12px; }                                         /* 關卡：第三層 */
+  .gate .name { font-size: 14px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .subgates { margin: 8px 0 0 22px; padding-left: 12px; border-left: 2px solid #e0e0e0; }  /* 子關卡：第四層 */
+  .subgate { font-size: 13px; font-weight: 400; color: #393939; padding: 4px 0; }
+  .hint { font-size: 12px; color: #6f6f6f; margin: 12px 0 0; }
+  .sw { width: 36px; height: 20px; border-radius: 10px; background: #8d8d8d; position: relative; cursor: pointer; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .sw.on { background: #0f62fe; } .sw.on::after { left: 18px; }
+  .sw.mixed { background: #0f62fe; opacity: .55; } .sw.mixed::after { left: 10px; }
+  .ico { width: 16px; height: 16px; background: #8d8d8d; border-radius: 3px; display: inline-block; }
+  input { width: 120px; }
+</style>
+</head>
+<body>
+<div class="menu">
+  <section class="domain">
+    <h2>色彩</h2>
+    <p class="sub">（現有的色彩設定，不動）</p>
+  </section>
+  <section class="domain">
+    <div class="row"><h2>最大工人數量</h2><input value="4"></div>
+  </section>
+  <section class="domain" aria-label="決定模式">
+    <h2>決定模式</h2>
+    <p class="sub">開啟=自動決定。任務貼了模式的標籤，會蓋過這裡的設定。</p>
+    <div class="modes" id="modes"></div>
+    <div class="gate">
+      <div class="row">
+        <span class="name"><span class="ico"></span>規格</span>
+        <span class="sw" id="sw-spec" role="switch" tabindex="0" aria-label="規格"></span>
+      </div>
+      <div class="subgates" id="subs"></div>
+    </div>
+    <div class="gate row">
+      <span class="name"><span class="ico"></span>審查</span>
+      <span class="sw" id="sw-review" role="switch" tabindex="0" aria-label="審查"></span>
+    </div>
+    <div class="gate row">
+      <span class="name"><span class="ico"></span>驗證</span>
+      <span class="sw" id="sw-verify" role="switch" tabindex="0" aria-label="驗證"></span>
+    </div>
+  </section>
+</div>
+<script>
+  const presets = {
+    "工程師": { req: 0, des: 0, tsk: 0, rev: 0, ver: 0 },
+    "PM": { req: 0, des: 1, tsk: 1, rev: 1, ver: 0 },
+    "一般人": { req: 1, des: 1, tsk: 1, rev: 1, ver: 0 },
+    "autopilot": { req: 1, des: 1, tsk: 1, rev: 1, ver: 1 },
+  };
+  const subNames = { req: "需求與畫面", des: "技術設計", tsk: "拆任務" };
+  let cells = { ...presets["PM"] };
+  const $ = (id) => document.getElementById(id);
+  function render() {
+    $("modes").innerHTML = Object.entries(presets).map(([n, p]) => {
+      const stops = Object.values(p).filter((v) => !v).length;
+      const on = Object.keys(p).every((k) => p[k] === cells[k]);
+      return `<div class="mode${on ? " on" : ""}" data-m="${n}">${n}<small>${stops ? `${stops} 關人決定` : "全自動"}</small></div>`;
+    }).join("");
+    document.querySelectorAll(".mode").forEach((el) => el.onclick = () => { cells = { ...presets[el.dataset.m] }; render(); });
+    $("subs").innerHTML = Object.entries(subNames).map(([k, n]) =>
+      `<div class="row subgate"><span>${n}</span><span class="sw${cells[k] ? " on" : ""}" data-k="${k}" role="switch" aria-label="${n}"></span></div>`).join("");
+    document.querySelectorAll("#subs .sw").forEach((el) => el.onclick = () => { cells[el.dataset.k] ^= 1; render(); });
+    const s = cells.req + cells.des + cells.tsk;
+    $("sw-spec").className = "sw" + (s === 3 ? " on" : s === 0 ? "" : " mixed");
+    $("sw-spec").onclick = () => { const v = s === 3 ? 0 : 1; cells.req = cells.des = cells.tsk = v; render(); };
+    $("sw-review").className = "sw" + (cells.rev ? " on" : "");
+    $("sw-review").onclick = () => { cells.rev ^= 1; render(); };
+    $("sw-verify").className = "sw" + (cells.ver ? " on" : "");
+    $("sw-verify").onclick = () => { cells.ver ^= 1; render(); };
+  }
+  render();
+</script>
+</body>
+</html>

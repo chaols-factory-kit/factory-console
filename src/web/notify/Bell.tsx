@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { BellIcon, Close, MarkAllRead } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { createClock } from "../poll/clock.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import { BellRow } from "./BellRow.tsx";
 import { dayKey, dayLabel } from "./groupByDay.ts";
 import { OPEN_BELL_EVENT } from "./openBell.ts";
@@ -81,7 +82,23 @@ function List({
       <div className="bell-scroll" data-pages="0" ref={ref}>
         <div className="bell-skeleton" role="status" aria-label="讀取中">
           {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-            <div key={i} className="bell-skel-row" aria-hidden="true" />
+            <div key={i} className="bell-skel-row">
+              <span className="bell-kind">
+                <Skel w={28} h={28} round />
+              </span>
+              <span className="bell-mid">
+                <span className="bell-route">
+                  <Skel w={52} h={18} round />
+                  <Skel w={64} h={18} round />
+                </span>
+                <span className="bell-line">
+                  <Skel w="70%" h={12} />
+                </span>
+              </span>
+              <span className="bell-end">
+                <Skel w={44} h={12} />
+              </span>
+            </div>
           ))}
         </div>
       </div>

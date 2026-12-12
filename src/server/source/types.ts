@@ -119,11 +119,18 @@ export interface DefaultBranchFile {
   sha: string;
 }
 
+// 讀單筆任務的結果。404 與編號其實是 PR 是 deleted；轉址是 moved；其他錯誤丟例外。
+export type GetTaskResult = { kind: "found"; issue: IssueRef } | { kind: "deleted" } | { kind: "moved" };
+
 export interface ReadSource {
   // 預設分支上的 gates.json 或 factory.json。讀不到丟例外。
   // variant 只有 seed 來源看：預覽選哪一種 factory.json（seed/factory/factory-<variant>.json）。真實來源忽略它。
   readDefaultBranchFile?(path: SettingsPath, variant?: string): Promise<DefaultBranchFile>;
   listTasks(): Promise<IssueRef[]>;
+  // 輪詢用。state=open 的任務，排掉 PR。形狀同 listTasks。
+  listOpenTasks(): Promise<IssueRef[]>;
+  // 輪詢用。讀單筆。
+  getTask(number: number): Promise<GetTaskResult>;
   // 預覽用。seed 來源讀的時候略過的那幾筆（hidden_until）。變化檔的 reveal 從這裡把它加回來。真實來源沒有。
   listHiddenTasks?(): Promise<IssueRef[]>;
   // 其中一次讀取失敗就丟例外，不回一半。沒有關係是空陣列，父任務沒有就不帶 parent。
@@ -138,6 +145,8 @@ export interface ReadSource {
   listSpecFilesLight?(known: ReadonlyMap<string, string>): Promise<SpecFile[]>;
   // 輪詢用。PR 清單照打，細節交給 memo 決定要不要重讀。
   listPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
+  // 輪詢用。同 listPullsLight，只讀 state=open。
+  listOpenPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
   // PR head commit 上 .factory/evidence/pr-<編號>/ 底下的檔案
   listEvidence(number: number): Promise<EvidenceFile[]>;
   readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined>;

@@ -7,6 +7,7 @@ import type {
   DefaultBranchFile,
   EvidenceBlob,
   EvidenceFile,
+  GetTaskResult,
   IssueRef,
   OnProgress,
   PullInfo,
@@ -215,6 +216,32 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
     };
   }
 
+  function toIssueRef(i: Json): IssueRef {
+    return {
+      number: i.number as number,
+      title: String(i.title ?? ""),
+      body: i.body ?? "",
+      state: i.state === "open" ? "open" : "closed",
+      labels: ((i.labels ?? []) as (string | Json)[]).map((l) => (typeof l === "string" ? l : String(l.name))),
+      created_at: String(i.created_at),
+      ...(i.closed_at ? { closed_at: String(i.closed_at) } : {}),
+      ...(i.updated_at ? { updated_at: String(i.updated_at) } : {}),
+    };
+  }
+
+  function pullsViaMemo(pulls: Json[], memo: PullMemo): Promise<PullInfo[]> {
+    return Promise.all(
+      pulls.map((p) =>
+        memo.pull(
+          p.number as number,
+          p.updated_at ? String(p.updated_at) : undefined,
+          p.merged_at ? "merged" : p.state === "open" ? "open" : "closed",
+          () => toPull(p),
+        ),
+      ),
+    );
+  }
+
   async function getPullRaw(number: number): Promise<Json | undefined> {
     try {
       return (await get("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number })) as Json;
@@ -358,18 +385,30 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
 
     async listTasks(): Promise<IssueRef[]> {
       const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "all" });
-      return issues
-        .filter((i) => i.pull_request === undefined)
-        .map((i) => ({
-          number: i.number as number,
-          title: String(i.title ?? ""),
-          body: i.body ?? "",
-          state: i.state === "open" ? "open" : "closed",
-          labels: ((i.labels ?? []) as (string | Json)[]).map((l) => (typeof l === "string" ? l : String(l.name))),
-          created_at: String(i.created_at),
-          ...(i.closed_at ? { closed_at: String(i.closed_at) } : {}),
-          ...(i.updated_at ? { updated_at: String(i.updated_at) } : {}),
-        }));
+      return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
+    },
+
+    // 輪詢用：只讀 state=open，排掉 PR。
+    async listOpenTasks(): Promise<IssueRef[]> {
+      const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "open" });
+      return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
+    },
+
+    // 輪詢用：讀單筆。404 或 410 是 deleted；轉址（含轉到別的 repo）是 moved；編號其實是 PR 也是 deleted。其他錯誤丟例外。
+    async getTask(number: number): Promise<GetTaskResult> {
+      let data: Json;
+      try {
+        data = (await get("GET /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: number })) as Json;
+      } catch (e) {
+        const status = (e as { status?: number } | null)?.status;
+        if (status === 404 || status === 410) return { kind: "deleted" };
+        if (status === 301 || status === 302 || status === 307 || status === 308) return { kind: "moved" };
+        throw e;
+      }
+      if (typeof data.repository_url === "string" && !sameRepo(data.repository_url)) return { kind: "moved" };
+      if (data.number !== undefined && data.number !== number) return { kind: "moved" };
+      if (data.pull_request !== undefined) return { kind: "deleted" };
+      return { kind: "found", issue: toIssueRef(data) };
     },
 
     // 四組讀取，同時發，全是 GET。任何一組失敗就整筆丟例外。只取 GitHub 的欄位，不看內文。
@@ -461,17 +500,12 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
 
     // 輪詢用：清單照打，細節問 memo。開著的 PR 的細節 memo 不存（CI 狀態不會動 updated_at）。
     async listPullsLight(memo: PullMemo): Promise<PullInfo[]> {
-      const pulls = await getPaged("GET /repos/{owner}/{repo}/pulls", { state: "all" });
-      return Promise.all(
-        pulls.map((p) =>
-          memo.pull(
-            p.number as number,
-            p.updated_at ? String(p.updated_at) : undefined,
-            p.merged_at ? "merged" : p.state === "open" ? "open" : "closed",
-            () => toPull(p),
-          ),
-        ),
-      );
+      return pullsViaMemo(await getPaged("GET /repos/{owner}/{repo}/pulls", { state: "all" }), memo);
+    },
+
+    // 輪詢用：同 listPullsLight，只讀 state=open。
+    async listOpenPullsLight(memo: PullMemo): Promise<PullInfo[]> {
+      return pullsViaMemo(await getPaged("GET /repos/{owner}/{repo}/pulls", { state: "open" }), memo);
     },
 
     async getPull(number: number): Promise<PullInfo | undefined> {

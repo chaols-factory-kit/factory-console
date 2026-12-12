@@ -1,7 +1,10 @@
+// @vitest-environment jsdom
 import { join, resolve } from "node:path";
-import type { ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { WontDoActions, wontDoReason } from "./WontDo.tsx";
 import type { Task } from "../../shared/model.ts";
 import { createApp } from "../../server/app.ts";
 import { loadDispatchTable } from "../../server/line/table.ts";
@@ -192,5 +195,153 @@ describe("7.2 審查與驗證", () => {
     const html = render(<Review pull={task(110).pulls[0]!} diff="" />);
     expect(buttons(html)).toEqual(["送出評論"]);
     expect(html).not.toMatch(/核准|要求修改|APPROVE|REQUEST_CHANGES|<select|type="radio"/);
+  });
+});
+
+describe("wont-do-box 3.1 WontDoActions", () => {
+  beforeAll(() => {
+    window.matchMedia ??= ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+    document.body.innerHTML = "";
+    document.head.innerHTML = "";
+  });
+
+  const comment = (body: string, at: string, station: "分辨" | "實作" | null) => ({
+    body,
+    at,
+    station,
+    presumed: false,
+    impersonated: false,
+  });
+  const wontDo = (n: number, over: Partial<Task> = {}): Task => {
+    const base = task(102);
+    return {
+      ...base,
+      number: n,
+      state: "open",
+      status_labels: ["fac-wont-do"],
+      line: {
+        ...base.line,
+        stations: base.line.stations.map((s) => ({
+          ...s,
+          comments: s.station === "分辨" ? [comment("舊的", "2026-01-01T00:00:00Z", "分辨"), comment("不做，因為重複", "2026-01-02T00:00:00Z", "分辨")] : [],
+        })),
+      },
+      ...over,
+    };
+  };
+
+  async function mount(t: Task, fetchImpl: (url: string, init: RequestInit) => Promise<Response>, onDone = vi.fn()) {
+    const fetchMock = vi.fn(fetchImpl);
+    vi.stubGlobal("fetch", fetchMock);
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <TestShell>
+          <WontDoActions task={t} onDone={onDone} />
+        </TestShell>,
+      );
+    });
+    return { host, fetchMock, onDone };
+  }
+  const ok = async (): Promise<Response> => new Response(JSON.stringify({ ok: true }), { status: 200 });
+  const click = async (host: HTMLElement, label: string): Promise<void> => {
+    const b = [...host.querySelectorAll("button")].find((x) => x.textContent === label);
+    expect(b, label).toBeDefined();
+    await act(async () => {
+      b!.click();
+    });
+  };
+
+  it("理由取分辨站最後一則；沒有就取所有站最後一則；都沒有回 null", () => {
+    expect(wontDoReason(wontDo(1))).toBe("不做，因為重複");
+    const noTriage = wontDo(2);
+    noTriage.line.stations = noTriage.line.stations.map((s) => ({
+      ...s,
+      comments:
+        s.station === "實作"
+          ? [comment("較晚", "2026-02-02T00:00:00Z", "實作"), comment("較早", "2026-02-01T00:00:00Z", "實作")]
+          : [],
+    }));
+    expect(wontDoReason(noTriage)).toBe("較晚");
+    noTriage.line.stations = noTriage.line.stations.map((s) => ({ ...s, comments: [] }));
+    expect(wontDoReason(noTriage)).toBeNull();
+  });
+
+  it("畫出理由，沒有留言時寫「沒有留言」，沒有 checkbox", async () => {
+    const a = await mount(wontDo(7), ok);
+    expect(a.host.textContent).toContain("不做，因為重複");
+    expect(a.host.querySelector('input[type="checkbox"]')).toBeNull();
+    const bare = wontDo(8);
+    bare.line.stations = bare.line.stations.map((s) => ({ ...s, comments: [] }));
+    const b = await mount(bare, ok);
+    expect(b.host.textContent).toContain("沒有留言");
+  });
+
+  it("按「關掉」只送這一筆的 /close", async () => {
+    const { host, fetchMock, onDone } = await mount(wontDo(7), ok);
+    await click(host, "關掉");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/tasks/7/close");
+    expect(JSON.parse(init.body as string)).toEqual({ seen: ["fac-wont-do"] });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("按「送回分辨」送 /retriage；欄位空的時候不帶 reason", async () => {
+    const { host, fetchMock } = await mount(wontDo(7), ok);
+    await click(host, "送回分辨");
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/tasks/7/retriage");
+    expect(JSON.parse(init.body as string)).toEqual({ seen: ["fac-wont-do"] });
+  });
+
+  it("輸入欄有字就帶 reason", async () => {
+    const { host, fetchMock } = await mount(wontDo(7), ok);
+    const ta = host.querySelector("textarea")!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      set.call(ta, "其實要做");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(host, "送回分辨");
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string)).toEqual({ seen: ["fac-wont-do"], reason: "其實要做" });
+  });
+
+  it("送出失敗時顯示原因、不呼叫 onDone", async () => {
+    const { host, onDone } = await mount(
+      wontDo(7),
+      async () => new Response(JSON.stringify({ ok: false, error: "標籤已經變了" }), { status: 409 }),
+    );
+    await click(host, "關掉");
+    expect(host.textContent).toContain("標籤已經變了");
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("狀態標籤不是剛好 fac-wont-do，或任務已關掉，什麼都不畫", async () => {
+    for (const over of [
+      { status_labels: ["fac-ready"] },
+      { status_labels: ["fac-wont-do", "fac-ready"] },
+      { status_labels: [] },
+      { state: "closed" as const },
+    ]) {
+      const { host } = await mount(wontDo(7, over), ok);
+      expect(host.innerHTML, JSON.stringify(over)).toBe("");
+    }
   });
 });

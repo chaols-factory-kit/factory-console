@@ -43,6 +43,15 @@ const btn = (t: string): HTMLButtonElement =>
   [...document.querySelectorAll("button")].find((b) => b.textContent === t)!;
 
 describe("LoosenDialog", () => {
+  it("標題與 aria-label 寫「改成自動決定」，不寫「放掉」", async () => {
+    await render([{ id: "review", name: "審查" }]);
+    const d = document.querySelector('[role="alertdialog"]')!;
+    expect(d.getAttribute("aria-label")).toContain("改成自動決定");
+    expect(d.querySelector(".loosen-title")!.textContent).toContain("改成自動決定");
+    expect(d.getAttribute("aria-label")).not.toContain("放掉");
+    expect(d.querySelector(".loosen-title")!.textContent).not.toContain("放掉");
+  });
+
   it("規格三格合成一條：格名用「、」接，代價只出現一次", async () => {
     await render([
       { id: "requirements", name: "規格：需求與畫面" },

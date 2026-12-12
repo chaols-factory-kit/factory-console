@@ -392,9 +392,57 @@
   padding-left: 0;
   padding-right: 0;
 }
+.settings-divider {
+  flex: none;
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.settings-popover-body .settings-divider {
+  margin: 12px 0 4px;
+}
+/* 決定模式四層：標題最大最粗，模式中粗，關卡中，子關卡小而淡、縮排。 */
 .settings-title {
   margin: 0;
+  font-size: var(--mantine-font-size-md);
+  font-weight: 700;
+}
+.settings-sub {
+  margin: 0;
   font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+.settings-note {
+  margin: 2px 0 8px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+.settings-presets {
+  font-weight: 600;
+}
+.settings-station-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.settings-station-row .settings-station-title {
+  font-weight: 400;
+}
+.settings-subgates {
+  margin: 4px 0 0 22px;
+  padding-left: 12px;
+  border-left: 2px solid var(--mantine-color-default-border);
+}
+.settings-subgate {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+.settings-subgates li {
+  padding: 1px 0;
+}
+.settings-switch[data-mixed="true"] {
+  opacity: 0.6;
 }
 .settings-preset-label {
   display: flex;
@@ -810,10 +858,16 @@
 }
 .bell-skel-row {
   box-sizing: border-box;
+  display: flex;
+  gap: 12px;
   height: var(--bell-row-h);
+  padding: 6px 16px 6px 12px;
+  overflow: hidden;
   border-bottom: 1px solid var(--bell-line);
-  background: var(--bell-chip);
-  opacity: 0.5;
+  border-left: 4px solid transparent;
+}
+.bell-skel-row .bell-end {
+  justify-content: flex-end;
 }
 .bell-empty,
 .bell-fail {
@@ -3467,6 +3521,9 @@ svg.tabler-icon {
   border-radius: 8px;
   color: var(--bell-dim);
 }
+.gate-tip-rows {
+  padding: 4px 16px;
+}
 .gate-tip-more {
   display: block;
   width: 100%;
@@ -4105,5 +4162,34 @@ svg.tabler-icon {
 @media (prefers-reduced-motion: reduce) {
   .station-drawer {
     transition: none;
+  }
+}
+/* 讀取中的占位塊。淡色底，亮光由左向右掃過。 */
+.skel {
+  display: inline-block;
+  min-width: 8px;
+  min-height: 1em;
+  border-radius: 4px;
+  background: var(--bell-chip, rgba(128, 128, 128, 0.18))
+    linear-gradient(90deg, transparent 0, rgba(255, 255, 255, 0.35) 50%, transparent 100%) no-repeat;
+  background-size: 60% 100%;
+  background-position: -100% 0;
+  animation: skel-sweep 1.4s ease-in-out infinite;
+}
+.skel.round {
+  border-radius: 50%;
+}
+@keyframes skel-sweep {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+/* 放在檔尾。loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
   }
 }

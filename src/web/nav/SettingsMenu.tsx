@@ -60,6 +60,7 @@ export function SettingsMenu(): ReactNode {
             <span className="settings-row-label">色彩</span>
             <ThemeSwitch />
           </div>
+          <hr className="settings-divider" />
           <div className="settings-popover-body">
             <SettingsContent saveSlot={slot} />
           </div>

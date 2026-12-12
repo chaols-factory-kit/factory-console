@@ -164,6 +164,37 @@ describe("空、骨架、失敗", () => {
     expect(panel()!.textContent).not.toContain("沒有");
   });
 
+  it("讀取中：5 列，每列 4 種位置的 .skel，全部 aria-hidden，只有一個 role=status", async () => {
+    await render(makeFeed({ tabs: { unread: { phase: "loading" }, all: { phase: "loading" } } }));
+    await open();
+    const rows = document.querySelectorAll(".bell-skel-row");
+    expect(rows).toHaveLength(5);
+    for (const r of rows) {
+      expect(r.querySelectorAll(".bell-kind .skel")).toHaveLength(1);
+      expect(r.querySelectorAll(".bell-route .skel")).toHaveLength(2);
+      expect(r.querySelectorAll(".bell-line .skel")).toHaveLength(1);
+      expect(r.querySelectorAll(".bell-end .skel")).toHaveLength(1);
+      expect(r.querySelector(".bell-unread-dot")).toBeNull();
+    }
+    expect(document.querySelector(".bell-day")).toBeNull();
+    const skels = document.querySelectorAll(".skel");
+    expect(skels).toHaveLength(25);
+    for (const s of skels) expect(s.getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelectorAll(".bell-skeleton")).toHaveLength(1);
+    expect(panel()!.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(document.querySelector(".bell-skeleton")!.getAttribute("aria-label")).toBe("讀取中");
+  });
+
+  it("失敗沒有 .skel；第一頁回來後 .skel 為 0", async () => {
+    await render(makeFeed({ tabs: { unread: { phase: "failed", reason: "" }, all: EMPTY } }));
+    await open();
+    expect(document.querySelectorAll(".skel")).toHaveLength(0);
+    expect(byText("button", "重試")).toBeDefined();
+    await render(makeFeed({ tabs: { unread: ready([item(1)]), all: EMPTY } }));
+    expect(document.querySelectorAll(".skel")).toHaveLength(0);
+    expect(document.querySelectorAll(".bell-row")).toHaveLength(1);
+  });
+
   it("第一頁失敗：寫失敗與「重試」，按了呼叫 retry(first)", async () => {
     const feed = makeFeed({ tabs: { unread: { phase: "failed", reason: "讀取失敗（502）" }, all: EMPTY } });
     await render(feed);

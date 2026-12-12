@@ -2,6 +2,7 @@ import type {
   CacheControl,
   DiskSnapshot,
   DiskStore,
+  GetTaskResult,
   IssueRef,
   OnProgress,
   PullInfo,
@@ -166,6 +167,33 @@ export function createCachedSource(
       return list;
     },
 
+    // 只有開著的。已關的 states 不動（它們來自 listTasks 或 getTask）；之前算開著、這一輪不在清單裡的，狀態未知，先拿掉。
+    async listOpenTasks(): Promise<IssueRef[]> {
+      await ready;
+      const list = await inner.listOpenTasks();
+      const open = new Set(list.map((t) => t.number));
+      for (const [n, s] of states) if (s === "open" && !open.has(n)) states.delete(n);
+      for (const t of list) {
+        states.set(t.number, "open");
+        const a = timelines.delete(t.number);
+        const b = relations.delete(t.number);
+        if (a || b) markDirty();
+      }
+      return list;
+    },
+
+    async getTask(number: number): Promise<GetTaskResult> {
+      await ready;
+      const r = await inner.getTask(number);
+      if (r.kind === "found") {
+        states.set(number, r.issue.state);
+        if (r.issue.state === "open" && (timelines.delete(number) || relations.delete(number))) markDirty();
+      } else {
+        states.delete(number);
+      }
+      return r;
+    },
+
     async getRelations(number: number): Promise<RawRelations> {
       await ready;
       return readPerTask(number, relations, forcedRelations, () => inner.getRelations(number));
@@ -199,6 +227,13 @@ export function createCachedSource(
       : undefined,
 
     // 設定的兩個檔不在這一層存：檔有沒有變由請求層的條件式請求判，沒變時不耗額度。
+    listOpenPullsLight: inner.listOpenPullsLight
+      ? async (memo: PullMemo) => {
+          await ready;
+          return inner.listOpenPullsLight!(pullMemo(memo));
+        }
+      : undefined,
+
     readDefaultBranchFile: inner.readDefaultBranchFile ? (path, variant) => inner.readDefaultBranchFile!(path, variant) : undefined,
 
     getPull: (number) => inner.getPull(number),
@@ -236,6 +271,7 @@ export function createCachedSource(
   if (inner.rateLimit) source.rateLimit = () => inner.rateLimit!();
   if (!source.readDefaultBranchFile) delete source.readDefaultBranchFile;
   if (!source.listPullsLight) delete source.listPullsLight;
+  if (!source.listOpenPullsLight) delete source.listOpenPullsLight;
   if (!source.listSpecFilesLight) delete source.listSpecFilesLight;
   return source;
 }

@@ -125,6 +125,25 @@ describe("懸浮視窗", () => {
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["關閉"]);
   });
 
+  it("「不處理」抽屜：每一筆各有「關掉」與「送回分辨」，沒有 checkbox；別的站沒有；0 筆顯示沒有任務", async () => {
+    const wont = (n: number): Task => {
+      const t = task(n, "不處理", "queued");
+      t.status_labels = ["fac-wont-do"];
+      t.line = { stations: [{ station: "分辨", comments: [{ at: NOW, body: `理由${n}` }] }] } as never;
+      return t;
+    };
+    const host = await mount([wont(11), wont(12), ...TASKS]);
+    await click(head(host, "不處理"));
+    const d = drawer(host)!;
+    const labels = [...d.querySelectorAll("button")].map((b) => b.textContent);    expect(labels.filter((l) => l === "關掉")).toHaveLength(2);
+    expect(labels.filter((l) => l === "送回分辨")).toHaveLength(2);
+    expect(d.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(d.textContent).toContain("理由11");
+    expect(d.textContent).toContain("理由12");
+    await click(head(host, "實作"));
+    expect([...drawer(host)!.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("關掉");
+  });
+
   it("history.state 記著一站：直接開在那一站；收起後那一格是空的", async () => {
     window.history.replaceState({ other: 1, stationDrawer: { name: "審查關卡", scroll: 0 } }, "");
     const host = await mount();

@@ -56,9 +56,11 @@ describe("GET /api/poll（A 輪詢讀取 1.4）", () => {
     const app = make(createSeedSource(seedDir));
     const poll = (await (await get(app, "/api/poll")).json()) as PollResponse;
     const all = (await (await get(app, "/api/tasks")).json()) as { tasks: Task[] };
-    expect(poll.tasks.map((t) => t.place)).toEqual(all.tasks.map((t) => t.place));
-    // 已關掉的任務在 /api/poll 是瘦的版本，其餘一樣
-    expect(poll.tasks).toEqual(slimClosed(all.tasks));
+    // /api/poll 只有開著的；開著的每一筆與 /api/tasks 的同一筆相同
+    const open = all.tasks.filter((t) => t.state === "open");
+    expect(poll.tasks.length).toBeGreaterThan(0);
+    expect(poll.tasks.map((t) => t.place)).toEqual(open.map((t) => t.place));
+    expect(poll.tasks).toEqual(slimClosed(open));
   });
 
   it("規格讀失敗：gaps 含 specs，tasks 仍在", async () => {
@@ -85,7 +87,7 @@ describe("GET /api/poll（A 輪詢讀取 1.4）", () => {
     expect(body.tasks.length).toBeGreaterThan(0);
   });
 
-  it.each(["listTasks", "listPulls", "getTimeline"] as const)("%s 失敗：502「讀取失敗：…」", async (name) => {
+  it.each(["listOpenTasks", "listPulls", "getTimeline"] as const)("%s 失敗：502「讀取失敗：…」", async (name) => {
     const seed = createSeedSource(seedDir);
     const reader = {
       ...seed,
@@ -174,7 +176,7 @@ describe("GET /api/poll 的額度（github-budget 2）", () => {
     const reader = {
       ...seed,
       rateLimit: () => RATE,
-      listTasks: async () => {
+      listOpenTasks: async () => {
         throw new Error("斷線");
       },
     } as ReadSource;

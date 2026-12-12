@@ -18,8 +18,9 @@ export const GAP_EFFECT: Record<GapKey, string> = {
 const isGapKey = (k: string): k is GapKey => k in GAP_EFFECT;
 
 // 重讀回來的缺口（key 與 reason），補上名稱與影響，畫成跟打開那一次同一種標示。
-export function pollGaps(gaps: { key: GapKey; reason: string }[]): LoadGap[] {
-  return gaps.map((g) => ({ key: g.key, name: TEXT[g.key].name, reason: g.reason, effect: GAP_EFFECT[g.key] }));
+// "gone" 是 poll 才有的缺口，這裡不畫（第 2 塊接用戶端）。
+export function pollGaps(gaps: { key: GapKey | "gone"; reason: string }[]): LoadGap[] {
+  return gaps.filter((g): g is { key: GapKey; reason: string } => g.key !== "gone").map((g) => ({ key: g.key, name: TEXT[g.key].name, reason: g.reason, effect: GAP_EFFECT[g.key] }));
 }
 
 // 規格檔案與動作紀錄裡讀失敗的那幾類，照 LOAD_KEYS 的順序。其他類與其他狀態都不算。

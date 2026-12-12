@@ -163,10 +163,14 @@ export function SettingsContent(props: {
       </div>
       {parallelReasonShown !== null ? <p className="settings-error" role="alert">{parallelReasonShown}</p> : null}
 
+      <hr className="settings-divider" />
+
       <div className="settings-row settings-gates-head">
-        <h3 className="settings-title">關卡</h3>
+        <h3 className="settings-title">決定模式</h3>
         {currentPreset === "custom" ? <Badge variant="light" className="settings-custom">自訂</Badge> : null}
       </div>
+      <p className="settings-sub">開啟=自動決定</p>
+      <p className="settings-note">任務貼了模式的標籤，會蓋過這裡的設定。</p>
 
       <SegmentedControl
         className="settings-presets"
@@ -180,7 +184,7 @@ export function SettingsContent(props: {
             label: (
               <span className="settings-preset-label">
                 <span>{p.name}</span>
-                <small>{n === 0 ? "不停" : `停 ${n} 步`}</small>
+                <small>{n === 0 ? "全自動" : `${n} 關人決定`}</small>
               </span>
             ),
           };
@@ -193,38 +197,85 @@ export function SettingsContent(props: {
         }}
       />
 
-      {groups.map((grp, i) => (
-        <section key={`${grp.station}-${i}`} className="settings-station" aria-label={grp.station || undefined}>
-          {grp.station !== "" ? (
-            <h4 className="settings-station-title">
-              {grp.icon !== null ? <Icon of={grp.icon} size={16} /> : null}
-              <span>{grp.station}</span>
-            </h4>
-          ) : null}
-          <List className="settings-gates" listStyleType="none">
-            {grp.gates.map((g) => (
-              <List.Item key={g.id} data-gate={g.id}>
-                <span>{g.label}</span>
-                {cells[g.id] === "unreadable" ? (
-                  <span className="settings-unreadable">讀不懂</span>
-                ) : (
-                  <span className="settings-switch">
-                    <span className="settings-switch-text">{cells[g.id] === "stop" ? "停" : "自動"}</span>
-                    <Switch
-                      aria-label={g.name}
-                      checked={cells[g.id] === "stop"}
-                      onChange={(e) => {
-                        setCells({ ...cells, [g.id]: e.currentTarget.checked ? "stop" : "auto" });
-                        touch();
-                      }}
-                    />
-                  </span>
-                )}
-              </List.Item>
-            ))}
-          </List>
-        </section>
-      ))}
+      {groups.map((grp, i) => {
+        const title = (
+          <h4 className="settings-station-title">
+            {grp.icon !== null ? <Icon of={grp.icon} size={16} /> : null}
+            <span>{grp.station}</span>
+          </h4>
+        );
+        const gateSwitch = (g: { id: string; name: string }, label: string): ReactNode =>
+          cells[g.id] === "unreadable" ? (
+            <span className="settings-unreadable">讀不懂</span>
+          ) : (
+            <span className="settings-switch">
+              <Switch
+                aria-label={label}
+                checked={cells[g.id] === "auto"}
+                onChange={(e) => {
+                  setCells({ ...cells, [g.id]: e.currentTarget.checked ? "auto" : "stop" });
+                  touch();
+                }}
+              />
+            </span>
+          );
+
+        // 一站只有一格：一列「圖示、站名、開關」，不畫格名。
+        const only = grp.gates[0];
+        if (grp.station !== "" && grp.gates.length === 1 && only !== undefined) {
+          return (
+            <section key={`${grp.station}-${i}`} className="settings-station" aria-label={grp.station}>
+              <div className="settings-station-row" data-gate={only.id}>
+                {title}
+                {gateSwitch(only, grp.station)}
+              </div>
+            </section>
+          );
+        }
+
+        // 一站有多格：站列的開關由底下各格算。全 auto 打開、全 stop 關掉，其餘混合。
+        let stationRow: ReactNode = null;
+        if (grp.station !== "") {
+          const values = grp.gates.map((g) => cells[g.id]);
+          const allAuto = values.every((v) => v === "auto");
+          const allStop = values.every((v) => v === "stop");
+          const mixed = !allAuto && !allStop;
+          stationRow = (
+            <div className="settings-station-row">
+              {title}
+              {values.includes("unreadable") ? (
+                <span className="settings-unreadable">讀不懂</span>
+              ) : (
+                <span className="settings-switch" data-mixed={mixed ? "true" : undefined}>
+                  <Switch
+                    aria-label={grp.station}
+                    aria-checked={mixed ? "mixed" : undefined}
+                    checked={allAuto}
+                    onChange={() => {
+                      const next: GateCell = allAuto ? "stop" : "auto";
+                      setCells({ ...cells, ...Object.fromEntries(grp.gates.map((g) => [g.id, next])) });
+                      touch();
+                    }}
+                  />
+                </span>
+              )}
+            </div>
+          );
+        }
+        return (
+          <section key={`${grp.station}-${i}`} className="settings-station" aria-label={grp.station || undefined}>
+            {stationRow}
+            <List className={grp.station !== "" ? "settings-gates settings-subgates" : "settings-gates"} listStyleType="none">
+              {grp.gates.map((g) => (
+                <List.Item key={g.id} data-gate={g.id} className={grp.station !== "" ? "settings-subgate" : undefined}>
+                  <span>{g.label}</span>
+                  {gateSwitch(g, g.name)}
+                </List.Item>
+              ))}
+            </List>
+          </section>
+        );
+      })}
 
       {props.saveSlot === undefined ? saveRow : props.saveSlot === null ? null : createPortal(saveRow, props.saveSlot)}
 

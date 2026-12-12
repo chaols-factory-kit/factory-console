@@ -13,7 +13,7 @@ export interface DeriveInput {
   handling: HandlingCtx;
 }
 
-type Key = "spec" | "review" | "verify" | "decide" | "info" | "problem" | "done";
+type Key = "spec" | "review" | "verify" | "decide" | "info" | "problem" | "done" | "wontdo";
 
 const STOP_BOX: Record<string, Box> = {
   "fac-needs-info": "待補充",
@@ -52,6 +52,7 @@ function gateOf(label: string, before: readonly string[]): Gate | null {
   if (label === "fac-evidence") return { key: "verify", kind: "decision", to: "驗證關卡", gated: true };
   if (label === "fac-needs-decision") return { key: "decide", kind: "decision", to: "待裁決", gated: false };
   if (label === "fac-needs-info") return { key: "info", kind: "info", to: "待補充", gated: false };
+  if (label === "fac-wont-do") return { key: "wontdo", kind: "info", to: "不處理", gated: false };
   return null;
 }
 

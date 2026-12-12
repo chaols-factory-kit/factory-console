@@ -231,6 +231,7 @@ describe("useGateWatch 接上 mergeSlim", () => {
 // 或寫明它會讀到空陣列時怎麼辦。多一個檔案讀、這份清單沒有，這個測試就紅。
 const READERS: Record<string, string> = {
   "actions/Triage.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；開著的任務才有分辨動作",
+  "actions/WontDo.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；讀到空陣列時理由寫「沒有留言」，只有開著且帶 fac-wont-do 的任務才畫",
   "decide/DecidePage.tsx": "只對完整版：DecideRoute 用 useFullTask 把精簡版換成完整版才傳進來；讀取中與失敗畫面不讀站與時間線",
   "detail/ContainerSlot.tsx": "只對完整版：任務頁，find 得 undefined 時不畫",
   "detail/StationTabs.tsx": "任務頁：已關掉的任務由 mergeSlim 換回完整版（本檔的 usePoll 測試涵蓋）",

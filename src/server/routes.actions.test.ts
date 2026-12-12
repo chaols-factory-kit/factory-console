@@ -19,6 +19,7 @@ const LABELS: Record<number, string[]> = {
   102: ["fac-ready", "fac-kind-copy"],
   104: ["fac-needs-info", "fac-kind-bug"],
   105: ["fac-needs-decision", "fac-kind-chore"],
+  106: ["fac-wont-do", "fac-kind-feature"],
   110: ["fac-evidence", "fac-kind-copy"],
   111: ["fac-ready", "fac-in-pr", "fac-kind-bug"],
   112: ["fac-ready", "fac-kind-feature"],
@@ -325,6 +326,100 @@ describe("POST /api/tasks/:number/step-back", () => {
     const t = make();
     expect((await t.post("/api/tasks/9999/step-back", { from: "a", to: "b" })).json.ok).toBe(false);
     expect(t.writes()).toHaveLength(0);
+  });
+});
+
+const ISSUE_ROUTE = "PATCH /repos/{owner}/{repo}/issues/{issue_number}";
+
+describe("POST /api/tasks/:number/close 與 /retriage", () => {
+  it("關掉：只 PATCH 路徑上那一筆，不動標籤", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/106/close", { seen: ["fac-wont-do"] });
+    expect(r.json.ok).toBe(true);
+    expect(t.writes().map((c) => c.route)).toEqual([ISSUE_ROUTE]);
+    const { owner: _o, repo: _r, ...rest } = t.writes()[0]!.params;
+    expect(rest).toEqual({ issue_number: 106, state: "closed", state_reason: "not_planned" });
+  });
+
+  it("送回分辨（有理由）：先留言，再貼 fac-triage、撕 fac-wont-do，都在這一筆", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/106/retriage", { seen: ["fac-wont-do"], reason: " 再看一次 " });
+    expect(r.json.ok).toBe(true);
+    const w = t.writes();
+    expect(w.map((c) => c.route)).toEqual([COMMENT_ROUTE, LABELS_ROUTE, REMOVE_ROUTE]);
+    expect(w[0]!.params.body).toBe("再看一次");
+    expect(w[1]!.params.labels).toEqual(["fac-triage"]);
+    expect(w[2]!.params.name).toBe("fac-wont-do");
+    expect(w.every((c) => c.params.issue_number === 106)).toBe(true);
+  });
+
+  it("reason 全空白或沒附：沒有留言", async () => {
+    for (const body of [{ seen: ["fac-wont-do"], reason: "  \n " }, { seen: ["fac-wont-do"] }]) {
+      const t = make();
+      expect((await t.post("/api/tasks/106/retriage", body)).json.ok).toBe(true);
+      expect(t.writes().map((c) => c.route)).toEqual([LABELS_ROUTE, REMOVE_ROUTE]);
+    }
+  });
+
+  it("留言失敗就不換標籤", async () => {
+    const t = make({ failRoutes: [COMMENT_ROUTE] });
+    const r = await t.post("/api/tasks/106/retriage", { seen: ["fac-wont-do"], reason: "x" });
+    expect(r.json.ok).toBe(false);
+    expect(t.writes().map((c) => c.route)).toEqual([COMMENT_ROUTE]);
+  });
+
+  it("seen 舊了回 STALE，不送", async () => {
+    for (const path of ["close", "retriage"]) {
+      const t = make();
+      const r = await t.post(`/api/tasks/106/${path}`, { seen: ["fac-triage"] });
+      expect(r.json).toEqual({ ok: false, error: "畫面上的狀態已經舊了，請重新整理" });
+      expect(t.writes()).toHaveLength(0);
+    }
+  });
+
+  it("任務不是 fac-wont-do：被拒，不送", async () => {
+    for (const path of ["close", "retriage"]) {
+      const t = make();
+      const r = await t.post(`/api/tasks/102/${path}`, { seen: ["fac-ready"], reason: "x" });
+      expect(r.json.ok).toBe(false);
+      expect(t.writes()).toHaveLength(0);
+    }
+  });
+
+  it("缺 seen 或編號不合法：被拒，不送", async () => {
+    const t = make();
+    expect((await t.post("/api/tasks/106/close", {})).json.ok).toBe(false);
+    expect((await t.post("/api/tasks/abc/retriage", { seen: ["fac-wont-do"] })).json.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("沒憑證：不呼叫 GitHub", async () => {
+    const calls: string[] = [];
+    const octokit: EventRequester = {
+      request: async (route) => {
+        calls.push(route);
+        return { data: {} };
+      },
+    };
+    const reader = createSeedSource(seedDir);
+    const app = createApp({
+      port: PORT,
+      repo: "o/r",
+      source: "seed",
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      reader,
+      events: createEventContext({ octokit, owner: "o", repo: "r", reader, account: "seed-owner" }),
+    });
+    for (const path of ["close", "retriage"]) {
+      const res = await app.request(`/api/tasks/106/${path}`, {
+        method: "POST",
+        body: JSON.stringify({ seen: ["fac-wont-do"] }),
+        headers: { Host: HOST, Origin: ORIGIN, "Content-Type": "application/json" },
+      });
+      expect(((await res.json()) as { ok: boolean }).ok).toBe(false);
+    }
+    expect(calls).toEqual([]);
   });
 });
 

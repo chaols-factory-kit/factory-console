@@ -11,7 +11,8 @@ import type { Box, Relations, RelationsResponse, Task } from "./model.ts";
 // 與前端的 RelationsState 同形。shared 不能 import 前端，所以在這裡寫結構。
 export type RelationsInput =
   | { phase: "loading" }
-  | { phase: "loaded"; status: RelationsResponse["status"]; relations: Record<number, Relations> }
+  // refreshFailed：手上這一份是舊的，而最近一次重讀失敗了。沒有的那一筆因此是「讀不到」，不是「還沒讀到」。
+  | { phase: "loaded"; status: RelationsResponse["status"]; relations: Record<number, Relations>; refreshFailed?: boolean }
   | { phase: "failed"; reason: string };
 
 export interface Blocker {
@@ -78,12 +79,16 @@ function classify(task: WaitTask, relations: RelationsInput, byNumber: Map<numbe
   if (relations.status === "no-credential") return { kind: "unknown", reason: "沒有憑證，讀不到關係" };
 
   const mine = relations.relations[task.number];
-  if (!mine || mine.status !== "ok") return { kind: "unknown", reason: mine?.reason ?? "這一筆的關係讀不到" };
+  // 每一筆任務 server 都回一筆（成或敗）。沒有這一筆表示關聯比任務舊：還沒讀到，不是讀不到。
+  // 除非重讀失敗過，那就回到讀不到，不能一直停在讀取中。
+  if (!mine) return relations.refreshFailed ? { kind: "unknown", reason: "這一筆的關係讀不到" } : { kind: "pending" };
+  if (mine.status !== "ok") return { kind: "unknown", reason: mine.reason ?? "這一筆的關係讀不到" };
 
   let parent: Relations | undefined;
   if (mine.parent !== null) {
     parent = relations.relations[mine.parent];
-    if (!parent || parent.status !== "ok") return { kind: "unknown", reason: parent?.reason ?? "主任務的關係讀不到" };
+    if (!parent) return relations.refreshFailed ? { kind: "unknown", reason: "主任務的關係讀不到" } : { kind: "pending" };
+    if (parent.status !== "ok") return { kind: "unknown", reason: parent.reason ?? "主任務的關係讀不到" };
   }
 
   const found = new Map<number, Omit<Blocker, "state" | "waitingFor">>();

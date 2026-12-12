@@ -35,6 +35,15 @@ function fake(opts: { tasks?: () => IssueRef[]; pulls?: () => PullInfo[]; specs?
       hit("listTasks");
       return opts.tasks ? opts.tasks() : [];
     },
+    async listOpenTasks() {
+      hit("listOpenTasks");
+      return (opts.tasks ? opts.tasks() : []).filter((t) => t.state === "open");
+    },
+    async getTask(n) {
+      hit("getTask");
+      const found = (opts.tasks ? opts.tasks() : []).find((t) => t.number === n);
+      return found ? { kind: "found", issue: found } : { kind: "deleted" };
+    },
     async getRelations() {
       hit("getRelations");
       if (fail.value) throw fail.value;
@@ -149,6 +158,52 @@ describe("cached：關掉的任務", () => {
     expect(await c.listTasks()).toEqual([]);
     expect(await c.listTasks()).toEqual([]);
     expect(f.calls.listTasks).toBe(2);
+  });
+});
+
+describe("cached：只讀開著的（listOpenTasks、getTask）", () => {
+  it("getTask 讀到已關，之後 getTimeline 第二次不再呼叫 inner", async () => {
+    const f = fake({ tasks: () => [task(1, "closed")] });
+    const c = createCachedSource(f.inner, () => 0);
+    await c.listOpenTasks();
+    expect((await c.getTask(1)).kind).toBe("found");
+    await c.getTimeline(1);
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(1);
+  });
+
+  it("listOpenTasks 回開著的，並清掉它們舊的快取", async () => {
+    let state: "open" | "closed" = "closed";
+    const f = fake({ tasks: () => [task(1, state)] });
+    const c = createCachedSource(f.inner, () => 0);
+    await c.listTasks();
+    await c.getTimeline(1);
+    state = "open";
+    expect((await c.listOpenTasks()).map((t) => t.number)).toEqual([1]);
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(2);
+  });
+
+  it("開著的任務關掉之後從清單消失：狀態未知，不快取，直到 getTask 讀到已關", async () => {
+    let state: "open" | "closed" = "open";
+    const f = fake({ tasks: () => [task(1, state)] });
+    const c = createCachedSource(f.inner, () => 0);
+    await c.listOpenTasks();
+    state = "closed";
+    expect(await c.listOpenTasks()).toEqual([]);
+    await c.getTimeline(1);
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(2);
+    await c.getTask(1);
+    await c.getTimeline(1);
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(3);
+  });
+
+  it("getTask 的 deleted 原樣回", async () => {
+    const f = fake({ tasks: () => [] });
+    const c = createCachedSource(f.inner, () => 0);
+    expect(await c.getTask(9)).toEqual({ kind: "deleted" });
   });
 });
 
