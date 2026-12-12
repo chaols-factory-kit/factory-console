@@ -8,6 +8,31 @@ const raw = (over: Partial<RawRelations> = {}): RawResult => ({
 });
 const tasks = (...nums: number[]) => nums.map((number) => ({ number }));
 
+describe("relate：partial", () => {
+  it("清單只有 A，A 指到清單外的 B：partial 時進 blocked_by，blocked_by_unlisted 是空的", () => {
+    const out = relate(tasks(1), { 1: raw({ blocked_by: [2] }) }, { partial: true });
+    expect(out[1]?.blocked_by).toEqual([2]);
+    expect(out[1]?.blocked_by_unlisted).toEqual([]);
+  });
+
+  it("不給 partial：B 在 blocked_by_unlisted，不在 blocked_by", () => {
+    const out = relate(tasks(1), { 1: raw({ blocked_by: [2] }) });
+    expect(out[1]?.blocked_by).toEqual([]);
+    expect(out[1]?.blocked_by_unlisted).toEqual([2]);
+  });
+
+  it("partial：parent、children、mentioned_by 清單外的也留著，自己不算", () => {
+    const out = relate(tasks(1), { 1: raw({ parent: 9, sub_issues: [7, 1], mentioned_by: [8] }) }, { partial: true });
+    expect(out[1]).toMatchObject({ parent: 9, children: [7], mentioned_by: [8] });
+  });
+
+  it("partial：blocks 只出現在清單內的任務之間", () => {
+    const out = relate(tasks(1, 2), { 1: raw({ blocked_by: [5] }), 2: raw({ blocked_by: [1] }) }, { partial: true });
+    expect(out[1]?.blocks).toEqual([2]);
+    expect(out[5]).toBeUndefined();
+  });
+});
+
 describe("relate", () => {
   it("清單外的編號被丟掉", () => {
     const out = relate(tasks(1, 2), {

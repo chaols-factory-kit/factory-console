@@ -20,11 +20,17 @@ function empty(status: Relations["status"], reason?: string): Relations {
 }
 
 // 純函式：只在清單的任務之間算。一筆失敗就是那一筆 unreadable，不由別筆補。
-export function relate(tasks: { number: number }[], results: Record<number, RawResult | undefined>): Record<number, Relations> {
+// opts.partial：清單只是全部任務的一部分，清單外的參照照樣算「有」（它們是同一個 repo 的 issue）。
+export function relate(
+  tasks: { number: number }[],
+  results: Record<number, RawResult | undefined>,
+  opts: { partial?: boolean } = {},
+): Record<number, Relations> {
   const numbers = tasks.map((t) => t.number).sort(asc);
   const inList = new Set(numbers);
+  const known = (n: number) => opts.partial === true || inList.has(n);
   const keep = (list: number[], self: number) =>
-    [...new Set(list)].filter((n) => inList.has(n) && n !== self).sort(asc);
+    [...new Set(list)].filter((n) => known(n) && n !== self).sort(asc);
 
   const out: Record<number, Relations> = {};
   for (const n of numbers) {
@@ -36,10 +42,10 @@ export function relate(tasks: { number: number }[], results: Record<number, RawR
     } else {
       out[n] = {
         status: "ok",
-        parent: r.raw.parent !== undefined && inList.has(r.raw.parent) && r.raw.parent !== n ? r.raw.parent : null,
+        parent: r.raw.parent !== undefined && known(r.raw.parent) && r.raw.parent !== n ? r.raw.parent : null,
         children: keep(r.raw.sub_issues, n),
         blocked_by: keep(r.raw.blocked_by, n),
-        blocked_by_unlisted: [...new Set(r.raw.blocked_by)].filter((b) => !inList.has(b) && b !== n).sort(asc),
+        blocked_by_unlisted: [...new Set(r.raw.blocked_by)].filter((b) => !known(b) && b !== n).sort(asc),
         blocks: [],
         mentioned_by: keep(r.raw.mentioned_by, n),
       };

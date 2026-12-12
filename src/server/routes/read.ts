@@ -140,6 +140,7 @@ export async function readRelations(
   reader: ReadSource,
   issues: IssueRef[],
   onProgress?: OnProgress,
+  opts?: { partial?: boolean },
 ): Promise<RelationsResponse> {
   const results: Record<number, RawResult> = {};
   onProgress?.(0, issues.length);
@@ -154,7 +155,7 @@ export async function readRelations(
       onProgress?.(++done, issues.length);
     }),
   );
-  return { status: "ok", relations: relate(issues, results) };
+  return { status: "ok", relations: relate(issues, results, opts) };
 }
 
 // 重讀一筆任務現在的樣子。送出動作前 server 用它重算，不信畫面。
@@ -190,6 +191,9 @@ export function isSafeEvidencePath(raw: string): boolean {
   const full = resolve(base, decoded);
   return full.startsWith(base + sep);
 }
+
+// /api/relations?numbers= 一次最多收幾個編號。
+const MAX_NUMBERS = 200;
 
 // 全部 GET 的 API。B2 的兩條加 B3 的兩條。
 export function registerReadRoutes(
@@ -241,6 +245,15 @@ export function registerReadRoutes(
     if (!reader) return c.json({ status: "no-credential", relations: {} });
     // 預覽情境 seed-fail=relations：只有 seed 模式才讀，github 模式連看都不看。
     if (source === "seed" && c.req.query("seed-fail") === "relations") return c.text("讀取失敗：預覽模擬的讀取失敗", 502);
+    // ?numbers=：只讀指定的幾筆，不讀清單。去重、安全正整數、最多 200 個。
+    const rawNumbers = c.req.query("numbers");
+    if (rawNumbers !== undefined) {
+      const numbers = [
+        ...new Set(rawNumbers.split(",").filter((s) => /^\d+$/.test(s)).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0)),
+      ].slice(0, MAX_NUMBERS);
+      if (numbers.length === 0) return c.json({ status: "ok", relations: {} });
+      return c.json(await readRelations(reader, numbers.map((number) => ({ number })) as IssueRef[], undefined, { partial: true }));
+    }
     let issues: IssueRef[];
     try {
       issues = await reader.listTasks();
