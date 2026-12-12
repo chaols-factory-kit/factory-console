@@ -111,7 +111,7 @@ describe("/api/poll 的大小與時間（poll-open-only 3）", () => {
     const withGone = warmOpenPollBudget({ openPulls: SMALL_FIXTURE.openPulls, vanished: 1 });
     const m = await measure(SMALL_FIXTURE, "?open=1", withGone);
     expectLimits(m, withGone);
-    expect(m.body.gone.map((g) => [g.number, g.result])).toEqual([[1, "closed"]]);
+    expect((m.body.gone ?? []).map((g) => [g.number, g.result])).toEqual([[1, "closed"]]);
     expect(MAX_REQUESTS).toBeGreaterThanOrEqual(withGone);
   });
 

@@ -193,7 +193,7 @@ describe("/api/poll 打 GitHub 的次數預算", () => {
     await lightRead(reader, line, NOW, memo, [1]);
     calls.length = 0;
     const read = await lightRead(reader, line, NOW, memo, [1]);
-    expect(read.gone.map((g) => g.number)).toEqual([1]);
+    expect((read.gone ?? []).map((g) => g.number)).toEqual([1]);
     expectWithin(calls, warmOpenPollBudget({ openPulls: SMALL_FIXTURE.openPulls, vanished: 1 }));
   });
 
