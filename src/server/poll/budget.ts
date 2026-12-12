@@ -38,6 +38,33 @@ export function warmPollBudgetForIssues(issues: number): number {
   return WARM_BASE + pages(issues) - 1;
 }
 
+// 開著的版本（poll-open-only 6.3）。暖的一輪：
+//   兩份開著的清單（任務、PR 各一頁）
+//   規格 3 次（repo、tree、branches）
+//   開著的 PR 的細節每個 4 次
+//   消失的每筆任務：單筆 1、時間線 1，它的每個 PR 5 次（單筆 1 加細節 4）
+// 開著的與消失的都不超過一頁（100 筆）。已關的筆數不在公式裡，這就是「不隨歷史長」。
+export const OPEN_LISTS = 2;
+export const OPEN_SPEC_READS = 3;
+export const GONE_TASK_READS = 2;
+export const GONE_PULL_READS = 5;
+
+export interface OpenPollSize {
+  openPulls: number;
+  vanished?: number;
+  vanishedPulls?: number;
+}
+
+// 只算清單與消失的任務的讀取（需求 3.1 的「4 個」那一種算法）。
+export function openListBudget(size: Pick<OpenPollSize, "vanished" | "vanishedPulls">): number {
+  return OPEN_LISTS + (size.vanished ?? 0) * GONE_TASK_READS + (size.vanishedPulls ?? 0) * GONE_PULL_READS;
+}
+
+// 整輪：清單、消失的，加上規格與開著的 PR 細節（沿用既有的數字）。
+export function warmOpenPollBudget(size: OpenPollSize): number {
+  return openListBudget(size) + OPEN_SPEC_READS + 4 * size.openPulls;
+}
+
 export interface OverBudget {
   count: number;
   budget: number;

@@ -3,9 +3,18 @@ import { describe, expect, it } from "vitest";
 import { createLineContext } from "../main.ts";
 import { createGithubSource, type OctokitLike } from "../source/github.ts";
 import type { ReadSource } from "../source/types.ts";
-import { coldPollBudget, overPollBudget, WARM_POLL_BUDGET, warmPollBudgetWithOpen, type OverBudget } from "./budget.ts";
-import { lightRead } from "./light-read.ts";
+import {
+  coldPollBudget,
+  openListBudget,
+  overPollBudget,
+  WARM_POLL_BUDGET,
+  warmOpenPollBudget,
+  warmPollBudgetWithOpen,
+  type OverBudget,
+} from "./budget.ts";
+import { lightRead, lightReadAll } from "./light-read.ts";
 import { createMemo } from "./memo.ts";
+import { fixtureCounts, LARGE_FIXTURE, openFixture, SMALL_FIXTURE } from "./open-fixture.ts";
 
 // 測試資料大小。這是穩定的計次基準，不從 seed/ 讀。
 const FIXTURE = { issues: 3, pulls: 2, specBlobs: 2 };
@@ -137,6 +146,65 @@ describe("/api/poll 打 GitHub 的次數預算", () => {
     const { octokit: o2, calls: c2 } = fakeOctokit();
     await pollOnce(doubled(createGithubSource({ octokit: o2, owner: "o", repo: "r" })), createMemo());
     expect(overPollBudget(c2, coldPollBudget(FIXTURE))).not.toBeNull();
+  });
+
+  it("開著的版本：預算函式的算法", () => {
+    expect(openListBudget({})).toBe(2);
+    expect(openListBudget({ vanished: 3 })).toBe(2 + 3 * 2);
+    expect(openListBudget({ vanished: 1, vanishedPulls: 1 })).toBe(2 + 2 + 5);
+    expect(warmOpenPollBudget({ openPulls: 2 })).toBe(13);
+    expect(warmOpenPollBudget({ openPulls: 0, vanished: 2 })).toBe(2 + 4 + 3);
+  });
+
+  it("開著的版本：夾具對兩種大小各產出指定的開著與已關筆數", () => {
+    expect(fixtureCounts(SMALL_FIXTURE)).toEqual({ openTasks: 10, closedTasks: 486, openPulls: 2, closedPulls: 541 });
+    expect(fixtureCounts(LARGE_FIXTURE)).toEqual({ openTasks: 10, closedTasks: 2000, openPulls: 2, closedPulls: 541 });
+  });
+
+  it("開著的版本：夾具的清單真的只回指定筆數", async () => {
+    for (const size of [SMALL_FIXTURE, LARGE_FIXTURE]) {
+      const { octokit } = openFixture(size);
+      const c = fixtureCounts(size);
+      const open = await octokit.request("GET /repos/{owner}/{repo}/issues", { state: "open" });
+      expect(open.data as unknown[]).toHaveLength(c.openTasks);
+      const openPulls = await octokit.request("GET /repos/{owner}/{repo}/pulls", { state: "open" });
+      expect(openPulls.data as unknown[]).toHaveLength(c.openPulls);
+    }
+  });
+
+  it("開著的版本：暖的一輪在預算內，不隨已關的筆數", async () => {
+    for (const size of [SMALL_FIXTURE, LARGE_FIXTURE]) {
+      const { octokit, calls } = openFixture(size);
+      const reader = createGithubSource({ octokit, owner: "o", repo: "r" });
+      const memo = createMemo();
+      await lightRead(reader, line, NOW, memo);
+      calls.length = 0;
+      await lightRead(reader, line, NOW, memo);
+      expectWithin(calls, warmOpenPollBudget({ openPulls: size.openPulls }));
+      // 公式與實測要對得上：少算會紅，多算（放寬）也會紅。
+      expect(calls.length).toBe(warmOpenPollBudget({ openPulls: size.openPulls }));
+    }
+  });
+
+  it("開著的版本：一筆消失的任務多讀單筆與時間線", async () => {
+    const { octokit, calls } = openFixture(SMALL_FIXTURE);
+    const reader = createGithubSource({ octokit, owner: "o", repo: "r" });
+    const memo = createMemo();
+    await lightRead(reader, line, NOW, memo, [1]);
+    calls.length = 0;
+    const read = await lightRead(reader, line, NOW, memo, [1]);
+    expect(read.gone.map((g) => g.number)).toEqual([1]);
+    expectWithin(calls, warmOpenPollBudget({ openPulls: SMALL_FIXTURE.openPulls, vanished: 1 }));
+  });
+
+  it("違規對照：改回讀全部的實作超過開著的預算", async () => {
+    const { octokit, calls } = openFixture(SMALL_FIXTURE);
+    const reader = createGithubSource({ octokit, owner: "o", repo: "r" });
+    const memo = createMemo();
+    await lightReadAll(reader, line, NOW, memo);
+    calls.length = 0;
+    await lightReadAll(reader, line, NOW, memo);
+    expect(overPollBudget(calls, warmOpenPollBudget({ openPulls: SMALL_FIXTURE.openPulls }))).not.toBeNull();
   });
 
   it("overPollBudget：沒超標回 null，超標列出每條 route", () => {
