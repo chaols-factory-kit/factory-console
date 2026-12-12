@@ -96,7 +96,7 @@ export function ThemeMenu(): ReactNode {
         ref={button}
         type="button"
         className="theme-menu-button"
-        aria-label="色彩"
+        aria-label="外觀"
         aria-haspopup="menu"
         aria-expanded={opened}
         data-icon={colorScheme}
@@ -106,7 +106,7 @@ export function ThemeMenu(): ReactNode {
         <SchemeIcon scheme={colorScheme} />
       </UnstyledButton>
       {opened ? (
-        <div className="theme-menu-list" role="menu" aria-label="色彩" ref={list} onKeyDown={onListKey}>
+        <div className="theme-menu-list" role="menu" aria-label="外觀" ref={list} onKeyDown={onListKey}>
           {OPTIONS.map((o) => (
             <UnstyledButton
               key={o.value}

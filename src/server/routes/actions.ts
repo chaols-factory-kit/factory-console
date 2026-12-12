@@ -244,7 +244,7 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   route("/api/settings", async (_c, body, events) => {
     const cells = body.cells;
     if (typeof cells !== "object" || cells === null || Array.isArray(cells)) return fail("缺少五格");
-    if (typeof body.parallel !== "number") return fail("缺少最大工人數量");
+    if (typeof body.parallel !== "number") return fail("缺少工人數");
     const sha = str(body.sha);
     if (!sha) return fail("缺少打開時 factory.json 的 sha");
     return writer.commitFactoryJson(events, { cells: cells as Record<string, string>, parallel: body.parallel, sha });

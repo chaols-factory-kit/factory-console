@@ -22,7 +22,7 @@ export async function fetchSettings(): Promise<GateSettings> {
 
 export function parseParallel(text: string): { value: number | null; reason: string | null } {
   const t = text.trim();
-  if (t === "") return { value: null, reason: "請填最大工人數量，1 到 32 的整數" };
+  if (t === "") return { value: null, reason: "請填工人數，1 到 32 的整數" };
   if (!/^\d+$/.test(t)) return { value: null, reason: "要是 1 到 32 的整數" };
   const n = Number(t);
   if (n < 1 || n > 32) return { value: null, reason: "要在 1 到 32 之間" };
@@ -201,11 +201,11 @@ export function SettingsContent(props: {
   return (
     <div className="settings-content">
       <div className="settings-row settings-parallel-row">
-        <label htmlFor="settings-parallel-input" className="settings-row-label">最大工人數量</label>
+        <label htmlFor="settings-parallel-input" className="settings-row-label">工人數</label>
         <NumberInput
           id="settings-parallel-input"
           className="settings-parallel"
-          aria-label="最大工人數量"
+          aria-label="工人數"
           aria-invalid={parallelReasonShown !== null}
           min={1}
           max={32}

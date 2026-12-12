@@ -20,7 +20,7 @@ import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
 import { parseRoute, type Route } from "./route.ts";
-import { relationOf, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
+import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
 import { RelationsRetryContext } from "./relations/RelationsRetryContext.ts";
 import { pageTitle } from "./notify/title.ts";
@@ -139,6 +139,21 @@ function mobileFailure(load: LoadState): string | null {
 }
 
 // 設定讀一次，任務頁、新任務視窗、決定頁共用。
+// 這一頁打開時要讀哪些已關任務的關係。key 是 null 就不讀；key 換了才讀一次（輪詢不會換它）。
+function closedToRead(route: Route, tasks: Task[] | null): { numbers: number[]; key: string | null } {
+  if (tasks === null) return { numbers: [], key: null };
+  if (route.page === "task" || route.page === "decide") {
+    const n = route.number;
+    if (n === null || !tasks.some((t) => t.number === n && t.state === "closed")) return { numbers: [], key: null };
+    return { numbers: [n], key: `${route.page}:${n}` };
+  }
+  if (route.page === "done" || route.page === "m-done") {
+    const numbers = tasks.filter((t) => t.state === "closed").map((t) => t.number);
+    return { numbers, key: numbers.length === 0 ? null : "done" };
+  }
+  return { numbers: [], key: null };
+}
+
 export function App(): ReactNode {
   return (
     <GateSettingsProvider>
@@ -168,7 +183,22 @@ function AppBody(): ReactNode {
     ready !== null && (route.page === "task" || route.page === "decide") && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
   const poll = usePoll({ active: polling, info: ready?.info ?? null, readAtOnce: needsPoll, tasks: ready?.tasks ?? null });
   // 每次重讀成功，關係也重讀；沒重讀過就用打開那一次的。
-  const { state: relations, retry: relationsRetry } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null);
+  const { state: polledRelations, retry: pollRetry } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null);
+  // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
+  // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
+  const closed = closedToRead(rawRoute, ready?.tasks ?? null);
+  const { state: relations, retry: closedRetry } = useClosedRelations(polledRelations, closed.numbers, closed.key);
+  const relationsRetry = useMemo(
+    () => ({
+      failed: pollRetry.failed || closedRetry.failed,
+      retrying: pollRetry.retrying || closedRetry.retrying,
+      retry: (): void => {
+        if (pollRetry.failed || !closedRetry.failed) pollRetry.retry();
+        if (closedRetry.failed) closedRetry.retry();
+      },
+    }),
+    [pollRetry, closedRetry],
+  );
   // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
   // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
   const fetchedQuota = useQuota(onHome && poll.status !== "reading", `${poll.status}|${poll.lastOk ?? ""}`);

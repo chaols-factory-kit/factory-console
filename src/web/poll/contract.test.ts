@@ -41,6 +41,13 @@ describe("合約宣告登記了重讀與時鐘的預覽情境", () => {
     expect(a?.why).toContain("等了多久每秒會變");
   });
 
+  it("容許清單有 .mc-age，說明產線卡片的等待時間", () => {
+    const a = contract.allowance.find((x) => x.value === ".mc-age");
+    expect(a?.kind).toBe("selector");
+    expect(a?.why).toContain("N分");
+    expect(contract.allowance_why).toContain("產線卡片");
+  });
+
   it("allowance_why 不再寫「畫面其他地方只顯示絕對時間」，而且提到 .age-badge 那一項", () => {
     expect(contract.allowance_why).not.toContain("畫面其他地方只顯示絕對時間");
     expect(contract.allowance_why).toContain("等了多久");

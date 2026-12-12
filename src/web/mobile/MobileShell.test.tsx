@@ -65,7 +65,7 @@ describe("手機頂端", () => {
     expect(header.querySelector(".m-repo")!.textContent).toBe("Fac Console");
     for (const bad of ["工廠控制台", "widgets", "acme", "派工", "新任務"]) expect(text, bad).not.toContain(bad);
     expect(header.querySelector('button[aria-label="通知"]')).not.toBeNull();
-    expect(header.querySelector('button[aria-label="色彩"]')).toBeNull();
+    expect(header.querySelector('button[aria-label="外觀"]')).toBeNull();
     expect(header.querySelector("h1")).toBeNull();
   });
 
@@ -255,7 +255,7 @@ describe("更多頁", () => {
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     const host = await renderMore();
-    await act(async () => host.querySelector<HTMLElement>('button[aria-label="色彩"]')!.click());
+    await act(async () => host.querySelector<HTMLElement>('button[aria-label="外觀"]')!.click());
     const items = [...host.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
     expect(items).toHaveLength(3);
     await act(async () => items[1]!.click());

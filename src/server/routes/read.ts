@@ -216,7 +216,7 @@ export function registerReadRoutes(
     return c.json(await readBlockHelp(glossaryDir));
   });
 
-  // 設定：現在實際的關卡與最大工人數量。每一次請求問來源，不在這裡快取。
+  // 設定：現在實際的關卡與工人數。每一次請求問來源，不在這裡快取。
   // 讀失敗不丟 502：失敗的原因在 GateSettings 裡，畫面要寫出來。
   // seed 模式才看 ?seed-factory=，選哪一種 factory.json；github 模式不看。
   app.get("/api/settings", async (c) => {
@@ -256,11 +256,12 @@ export function registerReadRoutes(
     }
     let issues: IssueRef[];
     try {
-      issues = await reader.listTasks();
+      issues = await reader.listOpenTasks();
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
-    return c.json(await readRelations(reader, issues));
+    // 輪詢只讀開著的：清單外（已關）的參照照樣算「有」，畫面端合併手上已關的那幾筆。
+    return c.json(await readRelations(reader, issues, undefined, { partial: true }));
   });
 
   app.get("/api/tasks/:number", async (c) => {
