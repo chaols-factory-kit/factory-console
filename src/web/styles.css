@@ -3467,6 +3467,9 @@ svg.tabler-icon {
   border-radius: 8px;
   color: var(--bell-dim);
 }
+.gate-tip-rows {
+  padding: 4px 16px;
+}
 .gate-tip-more {
   display: block;
   width: 100%;

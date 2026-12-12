@@ -294,6 +294,13 @@ describe("GateTip 樣式與原始碼", () => {
     expect(dark).toMatch(/box-shadow:[^;]*0 1px 2px[^;]*0 18px 44px/);
   });
 
+  it(".gate-tip-rows 四邊有內距，左右 16px，亮暗不各自覆寫", () => {
+    const rule = /(?:^|\})\s*\.gate-tip-rows\s*\{([^}]*)\}/m.exec(css);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/padding:\s*4px 16px\s*;/);
+    expect(css).not.toMatch(/data-mantine-color-scheme="dark"\]\s+\.gate-tip-rows/);
+  });
+
   it("窄螢幕寬度上限，z-index 比鈴鐺下拉低", () => {
     const light = lightBlock();
     expect(light).toContain("width: min(420px, calc(100vw - 24px))");
