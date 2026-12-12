@@ -1,10 +1,22 @@
 import type { ContainersResult, EventResult, StandingRuns } from "../shared/model.ts";
+import { isRemoved } from "./showcase/Removed.tsx";
+
+// 展示版的快照沒收這一條路徑：404，內容是 {removed}。不是讀 Docker 失敗。
+export class ContainersRemovedError extends Error {
+  constructor() {
+    super("展示版不提供");
+  }
+}
 
 // 取一筆任務的容器。只送任務編號，不送任何別的東西。
 // 讀不到（網路、HTTP 錯誤、回應讀不懂）一律丟錯，由呼叫端決定畫面怎麼標。
 export async function fetchContainers(number: number, opts: { fetch?: typeof fetch } = {}): Promise<ContainersResult> {
   const doFetch = opts.fetch ?? fetch;
   const res = await doFetch(`/api/tasks/${number}/containers`);
+  if (res.status === 404) {
+    const body: unknown = await res.json().catch(() => null);
+    if (isRemoved(body)) throw new ContainersRemovedError();
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = (await res.json()) as Partial<ContainersResult> | null;
   if (body?.status === "ok" && Array.isArray(body.containers)) return body as ContainersResult;

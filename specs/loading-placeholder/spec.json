@@ -3,7 +3,7 @@
   "issue": 1094,
   "language": "zh-TW",
   "created_at": "2026-12-12T15:10:00Z",
-  "phase": "implementing",
+  "phase": "done",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -18,7 +18,7 @@
       "approved": true
     }
   },
-  "updated_at": "2026-12-12T14:59:36Z",
+  "updated_at": "2026-12-12T16:34:36Z",
   "preapproved": {
     "quote": "整座工廠都開",
     "source": "factory.json 的 dispatch.autopilot（Claude Code 對話，2026-12-08，回答 autopilot 的嚴重性提醒（之前定的：「難撤銷又大範圍 => 這個繼續卡住」「都合併」））",

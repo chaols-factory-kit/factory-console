@@ -1,12 +1,12 @@
 # 實作任務 — relations-open-only
 
-- [ ] 1. 伺服器只讀開著的
-- [ ] 1.1 `relate` 加 `partial` 模式
+- [x] 1. 伺服器只讀開著的
+- [x] 1.1 `relate` 加 `partial` 模式
   - `relate(tasks, results, opts?)` 多收 `opts.partial`；`readRelations` 多收 `opts.partial` 並交給它。不給時行為與現在完全一樣
   - 可觀察完成狀態：測試中，清單只有 A，A 的 `blocked_by` 指到不在清單的 B：`partial` 時 A 的 `blocked_by` 含 B、`blocked_by_unlisted` 是空的；不給 `partial` 時 B 在 `blocked_by_unlisted`、不在 `blocked_by`。`blocks` 只出現在清單內的任務之間
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
   - _Boundary: 伺服器只讀開著的_
-- [ ] 1.2 `/api/relations` 加 `numbers` 路徑
+- [x] 1.2 `/api/relations` 加 `numbers` 路徑
   - `?numbers=1,2,3`：去重、只收 `Number.isSafeInteger` 且大於 0 的編號、最多 200 個，不讀任何清單，對每個編號 `getRelations`，用 `partial`。解析後是空的回 `{ status: "ok", relations: {} }`
   - 不帶參數的路徑照舊（這一塊不動它，由第 2 塊切換）
   - 可觀察完成狀態：路由測試中，帶 `numbers=5,5,abc,-1,7` 只讀 5 與 7 各一次，且 `listTasks`、`listOpenTasks` 都零次；一筆 `getRelations` 丟例外時只那一筆是 `unreadable`；對已關且已快取的編號第二次請求，內層來源的 `getRelations` 零次

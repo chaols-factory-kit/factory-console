@@ -206,6 +206,14 @@ describe("ContainerSlot 六種狀態（R1、R5）", () => {
     expect(html).toContain("這不等於沒有容器在跑");
     expect(html.replace("這不等於沒有容器在跑", "")).not.toContain("沒有容器在跑");
   });
+  it("展示版不提供：只寫「展示版不提供」，沒有讀不到 Docker、沒有紅色 !、沒有「沒有容器在跑」", () => {
+    const html = slot({ phase: "removed" });
+    expect(html).toContain("展示版不提供");
+    expect(html).not.toContain("讀不到 Docker");
+    expect(html).not.toContain("container-icon bad");
+    expect(html).not.toContain("沒有容器在跑");
+    expect(html).not.toContain("HTTP");
+  });
   it("輪詢失敗：舊的卡還在，標題標讀不到 Docker，沒有「沒有容器在跑」", () => {
     const html = slot(loaded({ status: "ok", containers: [view({ name: "old-card" })] }, "boom"));
     expect(html).toContain("old-card");

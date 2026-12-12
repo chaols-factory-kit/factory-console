@@ -240,6 +240,88 @@ describe("GET /api/relations：請求預算", () => {
   });
 });
 
+describe("GET /api/relations?numbers=", () => {
+  function counting(raws: Record<number, RawRelations | Error>) {
+    const base = fakeReader(raws);
+    const reads: number[] = [];
+    const lists = { listTasks: 0, listOpenTasks: 0 };
+    const reader = {
+      ...base,
+      listTasks: async () => {
+        lists.listTasks++;
+        return [];
+      },
+      listOpenTasks: async () => {
+        lists.listOpenTasks++;
+        return [];
+      },
+      getRelations: async (n: number) => {
+        reads.push(n);
+        return base.getRelations(n);
+      },
+    } as ReadSource;
+    return { reader, reads, lists };
+  }
+
+  it("5,5,abc,-1,7：只讀 5 與 7 各一次，不讀任何清單", async () => {
+    const c = counting({ 5: none, 7: none });
+    const res = await get(make(c.reader), "/api/relations?numbers=5,5,abc,-1,7");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as RelationsResponse;
+    expect(Object.keys(body.relations).sort()).toEqual(["5", "7"]);
+    expect(c.reads.sort()).toEqual([5, 7]);
+    expect(c.lists).toEqual({ listTasks: 0, listOpenTasks: 0 });
+  });
+
+  it("清單外的參照算有，blocked_by_unlisted 是空的", async () => {
+    const c = counting({ 5: { ...none, blocked_by: [99] } });
+    const body = (await (await get(make(c.reader), "/api/relations?numbers=5")).json()) as RelationsResponse;
+    expect(body.relations[5]).toMatchObject({ blocked_by: [99], blocked_by_unlisted: [] });
+  });
+
+  it("0、小數、超出安全整數都丟掉；最多 200 個", async () => {
+    const c = counting({});
+    const nums = Array.from({ length: 250 }, (_, i) => i + 1).join(",");
+    await get(make(c.reader), `/api/relations?numbers=0,1.5,9007199254740993,${nums}`);
+    expect(c.reads.length).toBe(200);
+    expect(c.reads).not.toContain(0);
+  });
+
+  it("解析後是空的：ok 與空的 relations，不讀任何東西", async () => {
+    const c = counting({});
+    const res = await get(make(c.reader), "/api/relations?numbers=");
+    expect(await res.json()).toEqual({ status: "ok", relations: {} });
+    expect(c.reads).toEqual([]);
+    expect(c.lists).toEqual({ listTasks: 0, listOpenTasks: 0 });
+  });
+
+  it("一筆丟例外：只那一筆 unreadable", async () => {
+    const c = counting({ 5: new Error("壞了"), 7: none });
+    const body = (await (await get(make(c.reader), "/api/relations?numbers=5,7")).json()) as RelationsResponse;
+    expect(body.relations[5]).toMatchObject({ status: "unreadable", reason: "壞了" });
+    expect(body.relations[7]?.status).toBe("ok");
+  });
+
+  it("沒有 reader：no-credential", async () => {
+    const res = await get(make(undefined), "/api/relations?numbers=5");
+    expect(await res.json()).toEqual({ status: "no-credential", relations: {} });
+  });
+
+  it("已關且已快取的編號第二次請求：內層來源 getRelations 零次", async () => {
+    const inner = counting({ 5: none });
+    const closed = { ...issue(5), state: "closed" as const, closed_at: "2026-01-02T00:00:00Z" };
+    const base = { ...inner.reader, listTasks: async () => [closed] } as ReadSource;
+    const cached = createCachedSource(base, () => 0);
+    await cached.listTasks(); // 讓快取知道 5 已關
+    const app = make(cached);
+    await get(app, "/api/relations?numbers=5");
+    const first = inner.reads.length;
+    await get(app, "/api/relations?numbers=5");
+    expect(first).toBe(1);
+    expect(inner.reads.length).toBe(first);
+  });
+});
+
 describe("GET /api/relations", () => {
   it("成功：200，關係算好", async () => {
     const reader = fakeReader({

@@ -1,5 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
-import { sendAction } from "./api.ts";
+import { ContainersRemovedError, fetchContainers, sendAction } from "./api.ts";
+
+describe("fetchContainers 展示版", () => {
+  const reply = (status: number, body: unknown): typeof fetch =>
+    (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+  it("404 加 {removed} 丟 ContainersRemovedError", async () => {
+    await expect(fetchContainers(1, { fetch: reply(404, { removed: "展示版不提供" }) })).rejects.toBeInstanceOf(ContainersRemovedError);
+  });
+  it("404 但內容不是 removed，照舊丟 HTTP 404", async () => {
+    const e = await fetchContainers(1, { fetch: reply(404, { error: "x" }) }).catch((x: unknown) => x);
+    expect(e).not.toBeInstanceOf(ContainersRemovedError);
+    expect((e as Error).message).toBe("HTTP 404");
+  });
+  it("500 帶 removed 也不算，照舊丟 HTTP 500", async () => {
+    const e = await fetchContainers(1, { fetch: reply(500, { removed: "展示版不提供" }) }).catch((x: unknown) => x);
+    expect(e).not.toBeInstanceOf(ContainersRemovedError);
+    expect((e as Error).message).toBe("HTTP 500");
+  });
+});
 
 function run(fetchImpl: typeof fetch) {
   const states: boolean[] = [];
