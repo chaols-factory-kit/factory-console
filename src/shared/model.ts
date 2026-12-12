@@ -557,11 +557,21 @@ export type LoadEvent =
   | { type: "relations"; body: RelationsResponse };
 
 // /api/poll 的回應。首頁每 10 秒重讀一次。
+export interface GoneEntry {
+  number: number;
+  result: "closed" | "deleted" | "moved";
+  task?: Task;
+}
+
 export interface PollResponse {
   now: string;
+  // 開著的任務（過渡期沒帶 open 參數時是全部）。
   tasks: Task[];
-  // 這一次沒讀到的兩類。空的就是都讀到。
-  gaps: { key: "specs" | "traces"; reason: string }[];
+  // 用戶端說算開著、這一輪從開著的清單消失的那幾筆。closed 帶瘦的任務；deleted、moved 不帶。
+  // 沒有這個欄位（舊的回應）當成空的。
+  gone?: GoneEntry[];
+  // 這一次沒讀到的幾類。空的就是都讀到。
+  gaps: { key: "specs" | "traces" | "gone"; reason: string }[];
   // GitHub 最後一次回應給的額度。沒有就不帶這個欄位（seed 模式）。
   rate?: RateInfo;
 }

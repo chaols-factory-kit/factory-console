@@ -91,7 +91,7 @@ describe("重讀狀態機", () => {
     answers.push(ok(okBody("2026-01-01T00:00:30Z")));
     await advance(1);
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("/api/poll");
+    expect(calls[0]!.url).toBe("/api/poll?open=");
   });
 
   it("沒有任何請求用 POST", async () => {
@@ -210,7 +210,8 @@ describe("重讀狀態機", () => {
     answers.push(ok(okBody("2026-01-01T00:02:30Z", T0)));
     await advance(POLL_INTERVAL_MS);
     expect(view.stale).toBeNull();
-    expect(view.tasks).toEqual(T0);
+    // 合併：開著的沒提到的留著（#2），新的加進來（#1）。
+    expect(view.tasks).toEqual([...T1, ...T0]);
   });
 
   it("第一次就失敗：stale 的時間是打開時的 now", async () => {
@@ -272,7 +273,7 @@ describe("readAtOnce 與 polled", () => {
     await mount({ info: ghInfo, readAtOnce: true });
     await advance(0);
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("/api/poll");
+    expect(calls[0]!.url).toBe("/api/poll?open=");
     document.body.innerHTML = "";
     act(() => root?.unmount());
     calls = [];
@@ -331,7 +332,7 @@ describe("預覽模擬參數", () => {
     await advance(2_000);
     expect(calls).toHaveLength(0);
     await advance(POLL_INTERVAL_MS - 2_000);
-    expect(calls[0]!.url).toBe("/api/poll");
+    expect(calls[0]!.url).toBe("/api/poll?open=");
     expect(calls[0]!.url).not.toContain("step");
     expect(calls[0]!.url).not.toContain("seed-script");
   });
@@ -491,5 +492,52 @@ describe("背景分頁暫停", () => {
     await advance(120_000);
     expect(view.stale).toBeNull();
     expect(view.lastOk).toBe(before);
+  });
+});
+
+describe("open 與合併", () => {
+  const closedTask = (n: number): Task => ({ number: n, title: `t${n}`, state: "closed" }) as Task;
+  function LoadedProbe(p: { initial: Task[] }): ReactNode {
+    view = usePoll({ active: true, info: ghInfo, search: "", tasks: p.initial });
+    return null;
+  }
+  async function mountLoaded(initial: Task[]): Promise<void> {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(<LoadedProbe initial={initial} />);
+    });
+  }
+
+  it("請求網址帶 open= 與手上開著的編號", async () => {
+    await mountLoaded([task(1), closedTask(2), task(3)]);
+    answers.push(ok(okBody("2026-01-01T00:00:30Z", [task(1), task(3)])));
+    await advance(POLL_INTERVAL_MS);
+    expect(calls[0]!.url).toBe("/api/poll?open=1,3");
+  });
+
+  it("一筆關掉：已完成加一，其他任務沒有消失；下一輪 open 不再帶它", async () => {
+    await mountLoaded([task(1), closedTask(2), task(3)]);
+    answers.push(
+      ok({ now: "2026-01-01T00:00:30Z", tasks: [task(3)], gone: [{ number: 1, result: "closed", task: closedTask(1) }], gaps: [] }),
+    );
+    await advance(POLL_INTERVAL_MS);
+    expect(view.tasks!.filter((t) => t.state === "closed").map((t) => t.number).sort()).toEqual([1, 2]);
+    expect(view.tasks!.map((t) => t.number).sort()).toEqual([1, 2, 3]);
+    answers.push(ok(okBody("2026-01-01T00:01:00Z", [task(3)])));
+    await advance(POLL_INTERVAL_MS);
+    expect(calls[1]!.url).toBe("/api/poll?open=3");
+  });
+
+  it("gaps 的 gone 收得下；刪掉的從清單拿掉", async () => {
+    await mountLoaded([task(1), task(3)]);
+    answers.push(
+      ok({ now: "2026-01-01T00:00:30Z", tasks: [task(3)], gone: [{ number: 1, result: "deleted" }], gaps: [{ key: "gone", reason: "x" }] }),
+    );
+    await advance(POLL_INTERVAL_MS);
+    expect(view.stale).toBeNull();
+    expect(view.gaps).toEqual([{ key: "gone", reason: "x" }]);
+    expect(view.tasks!.map((t) => t.number)).toEqual([3]);
   });
 });

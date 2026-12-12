@@ -105,6 +105,13 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async listTasks() {
       return issues().filter((i) => i.hidden_until === undefined).map(toRef);
     },
+    async listOpenTasks() {
+      return issues().filter((i) => i.hidden_until === undefined && i.state === "open").map(toRef);
+    },
+    async getTask(number) {
+      const found = issues().find((i) => i.number === number && i.hidden_until === undefined);
+      return found ? { kind: "found", issue: toRef(found) } : { kind: "deleted" };
+    },
     async listHiddenTasks() {
       return issues().filter((i) => i.hidden_until !== undefined).map(toRef);
     },

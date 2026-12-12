@@ -4,7 +4,7 @@ import type { DispatchRecord, Task } from "../../shared/model.ts";
 import { createLineContext } from "../main.ts";
 import type { LineContext } from "../routes/read.ts";
 import type { PullInfo, ReadSource } from "../source/types.ts";
-import { lightRead } from "./light-read.ts";
+import { lightReadAll as lightRead } from "./light-read.ts";
 import { createMemo } from "./memo.ts";
 import { slimClosed } from "./slim.ts";
 

@@ -29,6 +29,8 @@ export const ACTION_ROUTES = [
   "/api/tasks/:number/gate",
   "/api/tasks/:number/reviewed",
   "/api/tasks/:number/step-back",
+  "/api/tasks/:number/close",
+  "/api/tasks/:number/retriage",
   "/api/pulls/:number/review",
   "/api/pulls/:number/merge",
   "/api/settings",
@@ -181,6 +183,43 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     if (previous === null) return fail("這筆任務沒有上一個狀態標籤");
     if (from !== current || to !== previous) return fail(STALE);
     return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add: previous, remove: current });
+  });
+
+  // 5a. 不處理的任務：現在的狀態標籤要剛好是 fac-wont-do。只作用在路徑上這一筆。
+  async function wontDoTask(c: Context, body: Record<string, unknown>): Promise<Task | EventResult> {
+    const seen = strList(body.seen);
+    if (!seen) return fail("缺少畫面上的狀態標籤");
+    const task = await freshTask(c, seen);
+    if (!isTask(task)) return task;
+    if (!sameSet(task.status_labels, ["fac-wont-do"])) {
+      return fail(`這筆任務現在的狀態標籤是 ${task.status_labels.join("、") || "（沒有）"}，不是 fac-wont-do`);
+    }
+    return task;
+  }
+
+  // 關掉。fac-wont-do 留在關掉的任務上。
+  route("/api/tasks/:number/close", async (c, body, events) => {
+    const task = await wontDoTask(c, body);
+    if (!isTask(task)) return task;
+    return writer.closeTask(events, { issue: task.number });
+  });
+
+  // 送回分辨。reason 去掉空白後有字才先留言，留言失敗就不換標籤。
+  route("/api/tasks/:number/retriage", async (c, body, events) => {
+    if (body.reason !== undefined && typeof body.reason !== "string") return fail("reason 要是字串");
+    const reason = (body.reason as string | undefined)?.trim() ?? "";
+    const task = await wontDoTask(c, body);
+    if (!isTask(task)) return task;
+    if (reason !== "") {
+      const commented = await writer.postComment(events, { issue: task.number, body: reason });
+      if (!commented.ok) return commented;
+    }
+    return writer.swapStatusLabel(events, {
+      issue: task.number,
+      seen: ["fac-wont-do"],
+      add: "fac-triage",
+      remove: "fac-wont-do",
+    });
   });
 
   // 6. 送 PR review。只送評論，event 是 writer 固定的，請求帶什麼都不看。

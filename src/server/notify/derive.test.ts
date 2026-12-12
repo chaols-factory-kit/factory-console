@@ -122,6 +122,30 @@ describe("四類各一筆", () => {
   });
 });
 
+describe("不處理", () => {
+  it("貼上 fac-wont-do 產生一則，to 是不處理", () => {
+    const [n] = run([task({ events: [ev("fac-wont-do", ago(1000))] })]);
+    expect(n).toMatchObject({ kind: "info", to: { type: "box", box: "不處理" }, handled: null });
+    expect(n.id).toBe(`1.wontdo.${Math.floor((Date.parse(NOW) - 1000) / 1000)}`);
+  });
+  it("沒有自動通過的模式也照樣產生", () => {
+    const out = run([task({ events: [ev("fac-wont-do", ago(1000))] })], { handling: autoHandling });
+    expect(out).toHaveLength(1);
+  });
+  it("標籤被撕掉之後 handled 有值", () => {
+    const [n] = run([
+      task({ events: [ev("fac-wont-do", ago(5000)), ev("fac-wont-do", ago(3000), "unlabeled"), ev("fac-triage", ago(2000))] }),
+    ]);
+    expect(n.handled).toEqual({ to: { type: "box", box: "分辨" }, at: ago(3000) });
+  });
+  it("超過通知窗口的不產生", () => {
+    expect(run([task({ events: [ev("fac-wont-do", ago(30 * DAY + 1000))] })])).toEqual([]);
+  });
+  it("沒有 fac-wont-do 事件的任務輸出照舊", () => {
+    expect(run([task({ events: [ev("fac-ready", ago(1000))] })])).toEqual([]);
+  });
+});
+
 describe("不產生", () => {
   it("換站", () => {
     const ts = [task({ events: [ev("fac-triage", ago(3000)), ev("fac-ready", ago(2000)), ev("fac-in-pr", ago(1000))] })];

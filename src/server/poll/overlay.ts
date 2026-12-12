@@ -1,6 +1,6 @@
 import { readJsonCached } from "../local/fs-cache.ts";
 import { join } from "node:path";
-import type { ReadSource, TimelineEvent } from "../source/types.ts";
+import type { IssueRef, ReadSource, TimelineEvent } from "../source/types.ts";
 
 // 預覽用：seed 模式的 /api/poll 照 step 與 seed-script 造「變了」「讀不到」。
 // 規則見 specs/pipeline-standing/design.md 6.1。只有 source 是 seed 時才會被呼叫。
@@ -80,17 +80,33 @@ export function gatesToClose(change: Change): Set<number> {
 // 照 seed 讀，再套變化：labels 取代標籤，timeline_add 接在時間線最後，reveal 把 hidden_until 的任務加回清單尾端。沒列到的任務不動。
 export function applyChange(reader: ReadSource, change: Change): ReadSource {
   const byNumber = new Map(change.issues.map((i) => [i.number, i]));
+  const relabel = (t: IssueRef): IssueRef => {
+    const c = byNumber.get(t.number);
+    return c?.labels ? { ...t, labels: [...c.labels] } : t;
+  };
+  const revealedFrom = async (base: IssueRef[]): Promise<IssueRef[]> => {
+    const hidden = change.issues.some((i) => i.reveal) ? ((await reader.listHiddenTasks?.()) ?? []) : [];
+    const have = new Set(base.map((t) => t.number));
+    return hidden.filter((t) => byNumber.get(t.number)?.reveal === true && !have.has(t.number));
+  };
   return {
     ...reader,
     async listTasks() {
       const base = await reader.listTasks();
-      const hidden = change.issues.some((i) => i.reveal) ? ((await reader.listHiddenTasks?.()) ?? []) : [];
-      const have = new Set(base.map((t) => t.number));
-      const revealed = hidden.filter((t) => byNumber.get(t.number)?.reveal === true && !have.has(t.number));
-      return [...base, ...revealed].map((t) => {
-        const c = byNumber.get(t.number);
-        return c?.labels ? { ...t, labels: [...c.labels] } : t;
-      });
+      return [...base, ...(await revealedFrom(base))].map(relabel);
+    },
+    async listOpenTasks() {
+      const base = await reader.listOpenTasks();
+      // 被 reveal 的是 hidden_until 的任務，只有開著的才算進開著的清單
+      const revealed = (await revealedFrom(base)).filter((t) => t.state === "open");
+      return [...base, ...revealed].map(relabel);
+    },
+    async getTask(number) {
+      const r = await reader.getTask(number);
+      if (r.kind === "found") return { kind: "found", issue: relabel(r.issue) };
+      // 被 reveal 的隱藏任務，單筆讀也要讀得到
+      const hidden = byNumber.get(number)?.reveal ? ((await reader.listHiddenTasks?.()) ?? []).find((t) => t.number === number) : undefined;
+      return hidden ? { kind: "found", issue: relabel(hidden) } : r;
     },
     async getTimeline(number) {
       const base = await reader.getTimeline(number);

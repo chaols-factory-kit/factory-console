@@ -317,11 +317,17 @@ describe("首頁是一張產線圖（seed 模式）", () => {
       expect(boxEl(h, "實作").querySelector("button.more")?.textContent).toBe("＋1 筆");
     });
 
-    it("不處理不畫卡；按「＋N 筆」仍呼叫 onPick", async () => {
+    it("不處理畫卡；放不下的收成「＋N 筆」，按它呼叫 onPick", async () => {
       stubInnerWidth(265);
       const onPick = vi.fn();
-      const h = await mountOnly([mk(9400, "不處理"), ...Array.from({ length: 7 }, (_, i) => mk(9300 + i))], onPick);
-      expect(boxEl(h, "不處理").querySelectorAll(".map-card")).toHaveLength(0);
+      const h = await mountOnly(
+        [...Array.from({ length: 5 }, (_, i) => mk(9400 + i, "不處理")), ...Array.from({ length: 7 }, (_, i) => mk(9300 + i))],
+        onPick,
+      );
+      expect(boxEl(h, "不處理").querySelectorAll(".map-card")).toHaveLength(4);
+      expect(boxEl(h, "不處理").querySelector("button.more")?.textContent).toBe("＋1 筆");
+      await clickNav(boxEl(h, "不處理"), "＋");
+      expect(onPick).toHaveBeenCalledWith("不處理");
       await clickNav(boxEl(h, "實作"), "＋");
       expect(onPick).toHaveBeenCalledWith("實作");
     });
@@ -780,7 +786,7 @@ describe("換框的卡片閃", () => {
     const picked: Array<[number, Box]> = [];
     for (const t of open) {
       for (const c of CELLS) {
-        if (c.rows === 0 || c.box === t.place!.box) continue;
+        if (c.box === t.place!.box) continue;
         const trial = [...picked, [t.number, c.box] as [number, Box]];
         if (visibleNumbers(moveTo(tasks, trial)).has(t.number) && trial.every(([n]) => visibleNumbers(moveTo(tasks, trial)).has(n))) {
           picked.push([t.number, c.box]);

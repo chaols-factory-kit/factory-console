@@ -5,6 +5,7 @@ import { Merge } from "../actions/Merge.tsx";
 import { ReviewPanel } from "../actions/Review.tsx";
 import { StepBack } from "../actions/StepBack.tsx";
 import { Triage } from "../actions/Triage.tsx";
+import { WontDoActions } from "../actions/WontDo.tsx";
 import { Heading } from "../heading/Heading.tsx";
 import { Notes } from "../line/StationPanel.tsx";
 import { ApprovalBar } from "../specs/ApprovalBar.tsx";
@@ -89,6 +90,13 @@ export function Now({
       <>
         {from === null ? null : <MText className="stopped-from">{from === "待開工" ? from : `來源：${from}`}</MText>}
         <Triage task={task} {...done} />
+      </>
+    );
+  } else if (box === "不處理") {
+    body = (
+      <>
+        <Sentence task={task} />
+        <WontDoActions task={task} {...done} />
       </>
     );
   } else {

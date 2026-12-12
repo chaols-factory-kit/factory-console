@@ -3,7 +3,7 @@ import type { Console, PollResponse, Task } from "../../shared/model.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
-import { mergeSlim } from "./mergeSlim.ts";
+import { mergePoll, openNumbers } from "./mergePoll.ts";
 import { asPollStamp, type PollStamp } from "./stamps.ts";
 import { usePageVisible } from "./visibility.ts";
 
@@ -45,20 +45,20 @@ function parseBody(raw: unknown): PollResponse {
   const b = raw as Partial<PollResponse> | null;
   const gapsOk =
     Array.isArray(b?.gaps) &&
-    b.gaps.every((g) => g !== null && typeof g === "object" && (g.key === "specs" || g.key === "traces") && typeof g.reason === "string");
+    b.gaps.every((g) => g !== null && typeof g === "object" && (g.key === "specs" || g.key === "traces" || g.key === "gone") && typeof g.reason === "string");
   if (b === null || typeof b !== "object" || typeof b.now !== "string" || !Array.isArray(b.tasks) || !gapsOk) {
     throw new Error("回應讀不懂");
   }
   const { rate: rawRate, ...rest } = b as PollResponse;
   const rate = parseRate(rawRate);
-  return { ...rest, ...(rate ? { rate } : {}) };
+  return { ...rest, gone: Array.isArray(rest.gone) ? rest.gone : [], ...(rate ? { rate } : {}) };
 }
 
 // 首頁每 10 秒重讀一次 /api/poll。只在首頁（active）而且已經 ready（info 不是 null）時跑。
 // 請求結束才排下一次；同時只有一個請求；離開首頁中止並取消排程；回首頁立刻發一次。
 // 失敗不動 tasks，只記 stale。seed 模式才讀網址的 seed-poll-ms 與 seed-poll-script，GitHub 模式連看都不看。
 // readAtOnce 只在 effect 起頭用：為真就馬上讀，不等一個間隔。它不是 effect 的依賴，改它不會取消也不會重排排程。
-// tasks 是 /api/load 的完整版，瘦的任務換回去時的起點（mergeSlim）。
+// tasks 是 /api/load 的全部任務，合併的起點（mergePoll）。請求帶 open= 手上算開著的編號。
 export function usePoll(input: {
   active: boolean;
   info: Console | null;
@@ -109,8 +109,10 @@ export function usePoll(input: {
       step.current += 1;
       setReading(true);
       try {
-        const query = seed ? `step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
-        const url = seed ? `/api/poll?${query}` : "/api/poll";
+        known.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
+        const seedQ = seed ? `&step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
+        const url = `/api/poll?open=${openNumbers(known.current).join(",")}${seedQ}`;
+        const query = seedQ.slice(1);
         const res = await fetch(url, { signal: mine.signal });
         if (!res.ok) {
           const reset = res.headers.get("X-GitHub-Reset");
@@ -130,8 +132,7 @@ export function usePoll(input: {
         if (stopped) return;
         const stamp = asPollStamp(body.now);
         lastOk.current = stamp;
-        known.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
-        setData({ tasks: mergeSlim(body.tasks, known.current), gaps: body.gaps, now: stamp, seedQuery: query });
+        setData({ tasks: mergePoll(body, known.current), gaps: body.gaps, now: stamp, seedQuery: query });
         setRate(body.rate ?? null);
         setStale(null);
       } catch (e) {

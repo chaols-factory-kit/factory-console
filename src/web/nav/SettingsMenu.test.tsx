@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { COLOR_SCHEME_KEY } from "../colorScheme.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { settings } from "../settings/gateTestKit.tsx";
 import { SettingsMenu } from "./SettingsMenu.tsx";
 
 beforeAll(() => {
@@ -79,6 +80,28 @@ describe("SettingsMenu", () => {
       expect(slot.childElementCount).toBe(0);
       expect(body.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
+  });
+
+  it("分隔線：色彩與最大工人數量之間一條，最大工人數量與決定模式之間一條", async () => {
+    vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(settings())));
+    await render();
+    await open();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    const pop = document.querySelector(".settings-popover")!;
+    const head = pop.querySelector(".settings-popover-head")!;
+    const body = pop.querySelector(".settings-popover-body")!;
+    const first = pop.querySelector(":scope > hr.settings-divider")!;
+    const second = body.querySelector("hr.settings-divider")!;
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(head.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(first.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const parallel = body.querySelector(".settings-parallel-row")!;
+    const title = body.querySelector(".settings-title")!;
+    expect(parallel.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(second.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("樣式：寬 400px 且有 max-width；中間段 overflow-y: auto；色彩列與儲存列位置 flex: none", () => {

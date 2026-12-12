@@ -276,6 +276,104 @@ describe("GateTip 叉、取代、點擊", () => {
   });
 });
 
+describe("GateTip 自動關閉", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const advance = (ms: number): Promise<void> => act(async () => void vi.advanceTimersByTime(ms));
+  const tip = (host: HTMLElement): Element | null => host.querySelector(".gate-tip");
+  const fire = (el: Element, type: string, init: FocusEventInit & MouseEventInit = {}): Promise<void> =>
+    act(async () => {
+      el.dispatchEvent(
+        type.startsWith("focus")
+          ? new FocusEvent(type, { bubbles: true, ...init })
+          : new MouseEvent(type, { bubbles: true, ...init }),
+      );
+    });
+  const setup = async (feed: BellFeed = feedWith([item(1)])) => {
+    vi.useFakeTimers();
+    return { feed, ...(await mount(toastOf(1), feed)) };
+  };
+
+  it("4999ms 還在，5000ms 關；不呼叫 mark，latest 只一次", async () => {
+    const mark = vi.fn();
+    const { host, feed } = await setup(feedWith([item(1)], { mark }));
+    await advance(4999);
+    expect(tip(host)).not.toBeNull();
+    await advance(1);
+    expect(tip(host)).toBeNull();
+    expect(mark).not.toHaveBeenCalled();
+    expect(feed.latest).toHaveBeenCalledTimes(1);
+  });
+
+  it("游標在上面 10 秒仍在；移出 999ms 還在，1000ms 關", async () => {
+    const { host } = await setup();
+    await fire(tip(host)!, "mouseover");
+    await advance(10_000);
+    expect(tip(host)).not.toBeNull();
+    await fire(tip(host)!, "mouseout");
+    await advance(999);
+    expect(tip(host)).not.toBeNull();
+    await advance(1);
+    expect(tip(host)).toBeNull();
+  });
+
+  it("焦點在提示內按鈕 10 秒仍在；失焦 1 秒關；焦點移到提示內另一處不算離開", async () => {
+    const { host } = await setup();
+    const btn = host.querySelector<HTMLElement>(".gate-tip button")!;
+    const other = host.querySelector<HTMLElement>(".gate-tip .bell-row")!;
+    await fire(btn, "focusin");
+    await advance(10_000);
+    expect(tip(host)).not.toBeNull();
+    await fire(btn, "focusout", { relatedTarget: other });
+    await advance(5000);
+    expect(tip(host)).not.toBeNull();
+    await fire(other, "focusout", { relatedTarget: null });
+    await advance(999);
+    expect(tip(host)).not.toBeNull();
+    await advance(1);
+    expect(tip(host)).toBeNull();
+  });
+
+  it("移出 500ms 又移入不關", async () => {
+    const { host } = await setup();
+    await fire(tip(host)!, "mouseover");
+    await fire(tip(host)!, "mouseout");
+    await advance(500);
+    await fire(tip(host)!, "mouseover");
+    await advance(10_000);
+    expect(tip(host)).not.toBeNull();
+  });
+
+  it("換批從 5 秒重算", async () => {
+    const { host, rerender } = await setup(feedWith([item(1), item(2)]));
+    await advance(4000);
+    await rerender(toastOf(2));
+    await advance(4999);
+    expect(tip(host)).not.toBeNull();
+    await advance(1);
+    expect(tip(host)).toBeNull();
+  });
+
+  it("游標停在上面時被關掉，下一批仍是 5 秒", async () => {
+    const { host, rerender } = await setup(feedWith([item(1), item(2)]));
+    await fire(tip(host)!, "mouseover");
+    await click(host.querySelector('.gate-tip button[aria-label="關閉"]')!);
+    expect(tip(host)).toBeNull();
+    await rerender(toastOf(2));
+    await advance(4999);
+    expect(tip(host)).not.toBeNull();
+    await advance(1);
+    expect(tip(host)).toBeNull();
+  });
+
+  it("按叉立刻關", async () => {
+    const { host } = await setup();
+    await click(host.querySelector('.gate-tip button[aria-label="關閉"]')!);
+    expect(tip(host)).toBeNull();
+  });
+});
+
 describe("GateTip 樣式與原始碼", () => {
   const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
   const tipBlocks = css.match(/[^{}]*\.gate-tip[^{}]*\{[^}]*\}/g) ?? [];
@@ -292,6 +390,13 @@ describe("GateTip 樣式與原始碼", () => {
     const dark = tipBlocks.find((b) => /data-mantine-color-scheme="dark"\]\s+\.gate-tip\s*\{/.test(b))!;
     expect(light).toMatch(/box-shadow:[^;]*0 1px 2px[^;]*0 6px 16px[^;]*0 18px 44px/);
     expect(dark).toMatch(/box-shadow:[^;]*0 1px 2px[^;]*0 18px 44px/);
+  });
+
+  it(".gate-tip-rows 四邊有內距，左右 16px，亮暗不各自覆寫", () => {
+    const rule = /(?:^|\})\s*\.gate-tip-rows\s*\{([^}]*)\}/m.exec(css);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/padding:\s*4px 16px\s*;/);
+    expect(css).not.toMatch(/data-mantine-color-scheme="dark"\]\s+\.gate-tip-rows/);
   });
 
   it("窄螢幕寬度上限，z-index 比鈴鐺下拉低", () => {

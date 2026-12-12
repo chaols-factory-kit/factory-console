@@ -52,6 +52,7 @@
       "labels": ["fac-wont-do", "fac-kind-feature"], "created_at": "2026-01-07T10:00:00Z",
       "timeline": [
         { "type": "labeled", "label": "fac-triage", "at": "2026-01-07T10:00:00Z", "actor": "seed-owner" },
+        { "type": "commented", "body": "合成留言：彈跳廣告會擋住使用者的操作，與產品目標衝突，判斷不做。", "at": "2026-01-07T10:05:00Z", "actor": "seed-owner" },
         { "type": "labeled", "label": "fac-wont-do", "at": "2026-01-07T10:10:00Z", "actor": "seed-owner" },
         { "type": "unlabeled", "label": "fac-triage", "at": "2026-01-07T10:10:02Z", "actor": "seed-owner" }
       ]

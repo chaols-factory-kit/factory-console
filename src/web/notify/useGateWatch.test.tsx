@@ -295,7 +295,7 @@ describe("非首頁：自己讀 /api/poll", () => {
     expect(calls).toHaveLength(0);
     answers.push(ok([mk(1, null)]));
     await advance(POLL_INTERVAL_MS);
-    expect(calls).toEqual(["/api/poll"]);
+    expect(calls).toEqual(["/api/poll?open="]);
     let release: (r: Response) => void = () => {};
     answers.push(() => new Promise<Response>((r) => (release = r)));
     await advance(POLL_INTERVAL_MS);
@@ -371,7 +371,7 @@ describe("非首頁：自己讀 /api/poll", () => {
     answers.push(ok([]));
     await advance(2000);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain("/api/poll?step=1");
+    expect(calls[0]).toContain("&step=1");
     expect(calls[0]).toContain("seed-script=change%3Achange");
   });
 

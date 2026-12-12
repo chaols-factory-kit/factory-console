@@ -11,7 +11,7 @@ export interface Cell {
   // 空帶用的八欄格線：起始欄（1 到 8）與跨幾欄。有任務的帶不看它。
   col: number;
   span: number;
-  // 框裡卡片放幾排。0 表示框裡不放任務，只放數量，點框名才列出來。
+  // 框裡卡片放幾排。
   rows: number;
   // 這一框是廠主手上的（關卡、停下來），不是工人在做的。
   owner: boolean;
@@ -36,7 +36,7 @@ export const CELLS: readonly Cell[] = [
   { box: "監控", row: "mid", col: 8, span: 1, rows: 2, owner: false, note: "新任務", noteIcon: "back" },
   { box: "待補充", row: "bottom", col: 1, span: 2, rows: 2, owner: true },
   { box: "待裁決", row: "bottom", col: 3, span: 2, rows: 2, owner: true },
-  { box: "不處理", row: "bottom", col: 5, span: 1, rows: 0, owner: false, note: "任務留著" },
+  { box: "不處理", row: "bottom", col: 5, span: 1, rows: 2, owner: false, note: "任務留著" },
   { box: "異常", row: "bottom", col: 6, span: 2, rows: 2, owner: false },
 ];
 

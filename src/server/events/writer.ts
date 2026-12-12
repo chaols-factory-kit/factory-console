@@ -1,6 +1,7 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十個。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共十一個。表外的不送。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
-// 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊）。
+// 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
+// 再加 closeTask（wont-do-box 第 1 塊）。
 // 沒有一個收陣列。簽名裡沒有 repo，repo 綁在 EventContext 裡。
 import type { EventResult } from "../../shared/model.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
@@ -107,6 +108,22 @@ export async function markReviewed(ctx: EventContext, a: { issue: number }): Pro
     const now = await issueNow(ctx, a.issue);
     if (now.labels.includes(known.reviewed)) return { ok: true };
     await ctx.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", { issue_number: a.issue, labels: [known.reviewed] });
+    return { ok: true };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// 10. 關掉單一任務：state_reason 固定 not_planned，不動標籤。已經關掉就回失敗，不重送。
+export async function closeTask(ctx: EventContext, a: { issue: number }): Promise<EventResult> {
+  try {
+    const now = await issueNow(ctx, a.issue);
+    if (now.state !== "open") return { ok: false, error: `任務 #${a.issue} 已經關掉` };
+    await ctx.request("PATCH /repos/{owner}/{repo}/issues/{issue_number}", {
+      issue_number: a.issue,
+      state: "closed",
+      state_reason: "not_planned",
+    });
     return { ok: true };
   } catch (e) {
     return failure(e);

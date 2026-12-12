@@ -1,0 +1,52 @@
+# 實作任務 — wont-do-box
+
+- [x] 1. 事件與路由
+- [x] 1.1 `writer.closeTask`
+  - 在 `src/server/events/writer.ts` 加 `closeTask(ctx, { issue })`：先讀這一筆，已關掉回失敗；沒關才 PATCH `state: "closed"`、`state_reason: "not_planned"`。不動標籤
+  - 開頭註解的事件數與 `writer.test.ts` 的「十個」改十一
+  - 可觀察完成狀態：`writer.test.ts` 看得到 PATCH 的內容只有 `state` 與 `state_reason`；已關掉的任務不送 PATCH；匯出的事件函式數是十一個
+  - _Requirements: 2.1_
+  - _Boundary: 事件與路由_
+- [x] 1.2 兩個路由
+  - 在 `src/server/routes/actions.ts` 加 `POST /api/tasks/:number/close` 與 `POST /api/tasks/:number/retriage`，兩個都進 `ACTION_ROUTES`
+  - 兩個都用 `freshTask`，現在的狀態標籤不是剛好 `["fac-wont-do"]` 就拒絕
+  - `retriage`：`reason` 去掉空白後有字才先 `postComment`，留言失敗不換標籤；然後 `swapStatusLabel` 把 `fac-wont-do` 換成 `fac-triage`
+  - 可觀察完成狀態：`routes.actions.test.ts` 看得到：`seen` 舊了回 `STALE`；任務不是 `fac-wont-do` 被拒；沒憑證不呼叫 GitHub；`reason` 全空白時沒有留言事件；留言失敗時沒有換標籤事件；兩個路由各只作用在路徑上那一筆
+  - _Requirements: 2.1, 2.2, 2.3_
+  - _Boundary: 事件與路由_
+  - 驗證：沒有可操作的畫面，證據指向測試
+
+- [x] 2. 通知
+- [x] 2.1 `gateOf` 認得 `fac-wont-do`
+  - 在 `src/server/notify/derive.ts` 的 `Key` 加 `"wontdo"`，`gateOf` 加 `fac-wont-do` → `{ kind: "info", to: "不處理", gated: false }`
+  - 可觀察完成狀態：`derive.test.ts` 看得到：貼上 `fac-wont-do` 的任務產生一則通知，`to` 是「不處理」；沒有自動通過的模式也照樣產生；標籤被撕掉之後那一則的 `handled` 有值；超過通知窗口的不產生。沒有任何帶 `fac-wont-do` 事件的任務時，輸出跟改之前一樣
+  - _Requirements: 1.2_
+  - _Boundary: 通知_
+  - 驗證：沒有可操作的畫面，證據指向測試
+
+- [x] 3. 動作元件
+- [x] 3.1 `WontDoActions`
+  - 新增 `src/web/actions/WontDo.tsx`：顯示理由、「關掉」、「送回分辨」與選填的理由輸入欄
+  - 理由取法照 design 6.3：「分辨」站最後一則留言，沒有就取所有站最後一則，都沒有寫「沒有留言」
+  - 只對傳進來的那一筆送；用 `useSend` 與 `SendStatus`；任務不是開著且只帶 `fac-wont-do` 時回 `null`
+  - 沒有勾選，沒有作用在兩筆以上的按鈕
+  - 可觀察完成狀態：`actions.test.tsx` 看得到：按「關掉」只送 `/api/tasks/<這一筆>/close`；按「送回分辨」送 `/retriage` 並帶輸入欄的字，欄位空的時候不帶 `reason`；送出失敗時顯示原因、不呼叫 `onDone`；狀態標籤不是 `fac-wont-do` 或任務已關掉時什麼都不畫；元件沒有 checkbox
+  - _Requirements: 2.4, 2.5, 2.6, 3.2, 3.3_
+  - _Boundary: 動作元件_
+  - 驗證：沒有可操作的畫面（還沒接到任何頁面），證據指向測試
+
+- [x] 4. 畫卡與接上
+- [x] 4.1 框畫卡
+  - `src/web/map/layout.ts` 的「不處理」`rows` 改 2；`PipelineMap.tsx` 拿掉 `rows === 0` 的分支與註解
+  - `layout.test.ts` 跟著改
+  - 可觀察完成狀態：`layout.test.ts` 看得到「不處理」`rows` 是 2；`Home.test.tsx` 第 320 行改成「不處理畫卡；超過一框放得下的筆數，剩下的收成「＋N 筆」」並通過；沒有任務的「不處理」框仍是空框
+  - _Requirements: 1.1, 1.3_
+  - _Boundary: 畫卡與接上_
+- [x] 4.2 抽屜與任務頁接上
+  - `StationDrawer.tsx`：`name === "不處理"` 時，每張卡在 `<a>` 外面接 `WontDoActions`；其他站不變
+  - `src/web/detail/Now.tsx`：`box === "不處理"` 接 `WontDoActions`
+  - `scripts/seed-verify.mjs` 的 `fac-wont-do` 任務若沒有分辨站或裁決的留言，補一則，驗證站才錄得到理由
+  - 可觀察完成狀態：`Home.test.tsx` 看得到：開「不處理」抽屜，每一筆各有「關掉」與「送回分辨」，沒有 checkbox；開別的站的抽屜沒有這兩個按鈕；按一筆不影響別筆。任務頁測試看得到帶 `fac-wont-do` 的任務有兩個按鈕與理由，別的狀態沒有。抽屜裡 0 筆時顯示既有的「這一站現在沒有任務」
+  - 驗證站證據：「不處理」抽屜有多筆卡各帶按鈕與理由，含很長的理由；任務頁的兩個按鈕；送回分辨之後那一筆從框消失
+  - _Requirements: 2.5, 2.7, 3.1, 3.2_
+  - _Boundary: 畫卡與接上_

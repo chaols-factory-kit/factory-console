@@ -13,7 +13,8 @@ import type { NotifyCache, NotifySnapshot } from "../notify/cache.ts";
 import { createNotifyContext } from "../notify/context.ts";
 import { deriveNotifications } from "../notify/derive.ts";
 import { applySeedNotify, seedNotifyFails, seedNotifyMode } from "../notify/seed-scenario.ts";
-import { lightRead } from "../poll/light-read.ts";
+// 通知讀全部：「完成了」那一類來自已關的任務（notify/derive.ts），只讀開著的會少掉它。見 PR 內文「偏離規格」。
+import { lightReadAll } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import type { ReadSource } from "../source/types.ts";
 import { SIM_FAIL, simulatedReader } from "./poll.ts";
@@ -76,9 +77,9 @@ export function registerNotificationRoutes(
       // 模擬過的來源讀到的是假的變化：不讀暫存，也不餵暫存。
       const snap: NotifySnapshot =
         simulated !== null
-          ? { now, tasks: (await lightRead(simulated, line, now)).tasks }
+          ? { now, tasks: (await lightReadAll(simulated, line, now)).tasks }
           : await opts.cache.load(now, async () => {
-              const read = await lightRead(reader, line, now, opts.source === "seed" ? undefined : memo);
+              const read = await lightReadAll(reader, line, now, opts.source === "seed" ? undefined : memo);
               return { now, tasks: read.tasks };
             });
       const [parentOf, handling] = await Promise.all([

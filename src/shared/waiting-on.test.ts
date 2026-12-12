@@ -179,8 +179,18 @@ describe("讀不到", () => {
     expect(v).toEqual({ kind: "unknown", reason: "GitHub 說不行" });
   });
 
-  it("回應裡沒有這一筆：unknown", () => {
-    expect(waitingOn(t, loaded({}), all).kind).toBe("unknown");
+  it("回應裡沒有這一筆（關聯比任務舊）：pending", () => {
+    expect(waitingOn(t, loaded({}), all)).toEqual({ kind: "pending" });
+  });
+
+  it("沒有這一筆，而重讀失敗過：unknown", () => {
+    const stale: RelationsInput = { phase: "loaded", status: "ok", relations: {}, refreshFailed: true };
+    expect(waitingOn(t, stale, all).kind).toBe("unknown");
+  });
+
+  it("這一筆有，主任務不在，而重讀失敗過：unknown", () => {
+    const stale: RelationsInput = { phase: "loaded", status: "ok", relations: { 7: rel({ parent: 5 }) }, refreshFailed: true };
+    expect(waitingOn(t, stale, all).kind).toBe("unknown");
   });
 
   it("主任務的關係讀不到：unknown，就算自己有擋住者", () => {
@@ -188,8 +198,8 @@ describe("讀不到", () => {
     expect(v.kind).toBe("unknown");
   });
 
-  it("主任務不在回應裡：unknown", () => {
-    expect(waitingOn(t, loaded({ 7: rel({ parent: 5 }) }), all).kind).toBe("unknown");
+  it("主任務不在回應裡：pending", () => {
+    expect(waitingOn(t, loaded({ 7: rel({ parent: 5 }) }), all)).toEqual({ kind: "pending" });
   });
 });
 

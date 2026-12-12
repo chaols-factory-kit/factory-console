@@ -3,7 +3,7 @@ import { arrivals, pendingGates, type PendingGate } from "../../shared/gate-noti
 import { type HandlingCtx, isParked, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import type { Console, PollResponse, Task } from "../../shared/model.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
-import { mergeSlim } from "../poll/mergeSlim.ts";
+import { mergePoll, openNumbers } from "../poll/mergePoll.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { sendDesktop } from "./desktop.ts";
 import type { ToastBatch } from "./matchToast.ts";
@@ -64,15 +64,14 @@ export function useGateWatch(input: {
       ctl = mine;
       step.current += 1;
       try {
-        const url = seed
-          ? `/api/poll?step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}`
-          : "/api/poll";
+        knownTasks.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
+        const seedQ = seed ? `&step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
+        const url = `/api/poll?open=${openNumbers(knownTasks.current).join(",")}${seedQ}`;
         const res = await fetch(url, { signal: mine.signal });
         if (!res.ok) return;
         const body = (await res.json()) as Partial<PollResponse> | null;
         if (stopped || body === null || !Array.isArray(body.tasks)) return;
-        knownTasks.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
-        setOwn(mergeSlim(body.tasks, knownTasks.current));
+        setOwn(mergePoll({ tasks: body.tasks, gone: Array.isArray(body.gone) ? body.gone : [] }, knownTasks.current));
         setReads((n) => n + 1);
       } catch {
         // 讀取失敗：不通知，標題與提示照舊，下一輪再試。

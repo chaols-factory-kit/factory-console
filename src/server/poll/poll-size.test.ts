@@ -64,7 +64,8 @@ function fakeGithub() {
           return { data: { default_branch: "main" } };
         case "GET /repos/{owner}/{repo}/issues": {
           const page = Number(params.page ?? 1);
-          return { data: issues.slice((page - 1) * 100, page * 100) };
+          const list = params.state === "open" ? issues.filter((x) => x.state === "open") : issues;
+          return { data: list.slice((page - 1) * 100, page * 100) };
         }
         case "GET /repos/{owner}/{repo}/issues/{issue_number}/timeline":
           return { data: Number(params.page ?? 1) > 1 ? [] : closedTimeline(Number(params.issue_number)) };
@@ -129,8 +130,9 @@ describe("/api/poll 的大小與時間（poll-slim 2）", () => {
     }
 
     const body = JSON.parse(await (await poll(app)).text()) as PollResponse;
-    expect(body.tasks).toHaveLength(TOTAL);
-    expect(body.tasks.filter((t) => t.state === "closed")).toHaveLength(CLOSED);
+    // 只讀開著的：已關的不在回應裡（上限測試由 poll-open-only 第 3 塊改寫）
+    expect(body.tasks).toHaveLength(TOTAL - CLOSED);
+    expect(body.tasks.filter((t) => t.state === "closed")).toHaveLength(0);
 
     expect(bytes, `回應 ${bytes} 位元組，上限 ${MAX_BYTES}`).toBeLessThanOrEqual(MAX_BYTES);
     expect(fastest, `暖的最快一次 ${Math.round(fastest)} ms，上限 ${MAX_WARM_MS} ms`).toBeLessThanOrEqual(MAX_WARM_MS);

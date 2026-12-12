@@ -8,6 +8,9 @@ import type { PullInfo, PullMemo, SpecFile, TimelineEvent } from "../source/type
 // 所以距這次讀取的 now 不到這麼久的，一律重讀。
 export const SETTLE_MS = 10_000;
 
+// pullByNumber 的暫存時間。
+export const PULL_BY_NUMBER_TTL_MS = 5 * 60_000;
+
 // 這個 updated_at 夠舊、可以信它當鍵嗎。沒有或讀不懂都不信。
 function settled(updatedAt: string | undefined, now: string): boolean {
   if (!updatedAt) return false;
@@ -32,6 +35,9 @@ export interface Memo {
   ): Promise<TimelineEvent[]>;
   // 一次讀取用的 PR 暫存。鍵：PR 編號與 updated_at，而且 PR 不是開著的。
   forRead(now: string): PullMemo;
+  // 開著的清單看不到的 PR（已合併、已關）按編號讀一次。沒開著的才暫存，PULL_BY_NUMBER_TTL_MS 內不再讀。
+  // 開著的任務對應的 PR 合併了，站位還要用它；這種 PR 合併之後幾乎不變。
+  pullByNumber(number: number, now: string, read: () => Promise<PullInfo | undefined>): Promise<PullInfo | undefined>;
   // 已關掉任務的整理結果。鍵：任務編號。
   // updated_at 不夠舊、或 fingerprint 與上次不同，就重算。fingerprint 由呼叫端組，
   // 內容是會影響整理結果的其他輸入（state、動作紀錄、派工紀錄、PR、規格）。
@@ -65,7 +71,18 @@ export function createMemo(): Memo {
     return value;
   }
 
+  const byNumber = new Map<number, { at: number; value: PullInfo }>();
+
   return {
+    async pullByNumber(number, now, read) {
+      const t = Date.parse(now);
+      const hit = byNumber.get(number);
+      if (hit && !Number.isNaN(t) && t - hit.at >= 0 && t - hit.at < PULL_BY_NUMBER_TTL_MS) return hit.value;
+      const value = await read();
+      if (value && value.state !== "open" && !Number.isNaN(t)) byNumber.set(number, { at: t, value });
+      else byNumber.delete(number);
+      return value;
+    },
     timeline: (number, updatedAt, now, read) => cached(timelines, number, updatedAt, now, true, read),
     forRead: (now) => ({
       pull: (number, updatedAt, state, read) => cached(pulls, number, updatedAt, now, state !== "open", read),

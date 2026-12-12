@@ -1225,10 +1225,10 @@ const threeGroupsCases = [];
 }
 
 // bell-notifications（Requirement 8.1）：用 seed/ 算出的通知，四類各至少一筆。
-// 算法與 /api/notifications 同一條：lightRead 讀任務，createNotifyContext 補設定與主任務，deriveNotifications 算。
+// 算法與 /api/notifications 同一條：lightReadAll 讀任務，createNotifyContext 補設定與主任務，deriveNotifications 算。
 if (nowOk) {
   try {
-    const [{ createSeedSource }, { lightRead }, { loadDispatchTable }, { dispatchStatePath, readDispatchState }, { createNotifyContext }, { deriveNotifications }] =
+    const [{ createSeedSource }, { lightReadAll }, { loadDispatchTable }, { dispatchStatePath, readDispatchState }, { createNotifyContext }, { deriveNotifications }] =
       await Promise.all([
         import("../src/server/source/seed.ts"),
         import("../src/server/poll/light-read.ts"),
@@ -1245,7 +1245,7 @@ if (nowOk) {
       dispatchRecords: () => readDispatchState(dispatchStatePath({ source: "seed", local_path: root, seedDir: seed })),
       traces: () => ({ get: () => [] }),
     };
-    const { tasks } = await lightRead(source, line, nowText);
+    const { tasks } = await lightReadAll(source, line, nowText);
     const ctx = createNotifyContext(source);
     const items = deriveNotifications({
       tasks,

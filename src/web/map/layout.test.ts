@@ -41,11 +41,11 @@ describe("產線圖的版面：三條帶", () => {
     }
   });
 
-  it("每一框放兩排，「不處理」是 0", () => {
+  it("每一框放兩排，含「不處理」", () => {
     expect(cellOf("實作").rows).toBe(2);
-    expect(cellOf("不處理").rows).toBe(0);
+    expect(cellOf("不處理").rows).toBe(2);
     for (const c of CELLS) {
-      if (c.box !== "不處理") expect(c.rows, c.box).toBe(2);
+      expect(c.rows, c.box).toBe(2);
     }
   });
 });
