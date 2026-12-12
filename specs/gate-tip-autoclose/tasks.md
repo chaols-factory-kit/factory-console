@@ -1,7 +1,7 @@
 # 實作任務 — gate-tip-autoclose
 
-- [ ] 1. 內距
-- [ ] 1.1 `.gate-tip-rows` 加內距
+- [x] 1. 內距
+- [x] 1.1 `.gate-tip-rows` 加內距
   - `src/web/styles.css` 加 `.gate-tip-rows` 規則，左右 16px、上下 4px，與標題列對齊；`BellRow` 自帶內距疊加時調整數值
   - 可觀察完成狀態：`styles.css` 含 `.gate-tip-rows` 規則且有四邊 `padding`，左右為 16px；測試讀 `styles.css` 文字斷言這一條；亮暗主題沒有各自覆寫它
   - _Requirements: 1.1, 1.2, 1.3_
