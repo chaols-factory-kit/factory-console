@@ -135,7 +135,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 | `PullRequest` | 編號、分支、狀態、CI 狀態、head commit、風險說明、風險說明看的 commit、證據、證據算不算數 |
 | `SpecFeature` | 功能名稱、來源任務、`spec.json` 內容與 sha、三份文件各自的內容與 sha |
 | `Relations` | `status`（`ok`、`unreadable`、`no-credential`）、父任務、子任務、擋住它的、它擋住的、提到它的、失敗時的原文。`status` 不是 `ok` 時其他欄位全空 |
-| `GateSettings` | `status`（`ok` 或 `unreadable`）、失敗原文、五格（`gates`）、模式（`presets`）、五格現在的值（`cells`，每格 `stop`、`auto` 或 `unreadable`）、目前模式名（`preset`）、最大工人數量（`parallel`，沒設是 `null`）、舊 autopilot 提示（`legacy`）、`factory.json` 的 sha、能不能存（`saveable`）。從 `gates.json` 與 `factory.json` 算出，不存任何狀態。另有 `EffectiveGates`：一筆任務實際用的五格、來源（自己、主任務、預設）、是不是多個 |
+| `GateSettings` | `status`（`ok` 或 `unreadable`）、失敗原文、五格（`gates`）、模式（`presets`）、五格現在的值（`cells`，每格 `stop`、`auto` 或 `unreadable`）、目前模式名（`preset`）、工人數（`parallel`，沒設是 `null`）、舊 autopilot 提示（`legacy`）、`factory.json` 的 sha、能不能存（`saveable`）。從 `gates.json` 與 `factory.json` 算出，不存任何狀態。另有 `EffectiveGates`：一筆任務實際用的五格、來源（自己、主任務、預設）、是不是多個 |
 | `EventResult` | 成功與連結，或失敗與 GitHub 的狀態碼與原文 |
 | `DispatchRun` | 正在跑沒、上一輪的派工清單、上一輪的原始輸出與錯誤輸出 |
 | `ContainersResult` | `status`（`ok` 或 `unreadable`）；`ok` 時是 `ContainerView` 清單（名稱、站、`running` 或 `failed`、跑了多久、最後 200 行 log），`unreadable` 時是原因。不含容器 id |

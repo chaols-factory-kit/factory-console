@@ -13,18 +13,19 @@
   - _Requirements: 1.5, 3.7_
   - _Boundary: 伺服器只讀開著的_
 
-- [ ] 2. 畫面合併與頁面打開時讀
-- [ ] 2.1 輪詢那一條改用 `listOpenTasks`，畫面改成合併
+- [x] 2. 畫面合併與頁面打開時讀
+- [x] 2.1 輪詢那一條改用 `listOpenTasks`，畫面改成合併
   - `/api/relations` 不帶參數：`reader.listOpenTasks()` 取清單，失敗整個 502；`readRelations` 用 `partial`
   - `useRelationsFollowPoll` 收到新的一份時，新的有的編號換掉手上那一筆，手上有、新的沒有的留著；手上是 `loading` 或 `failed`、最上層 `no-credential`、整個請求失敗，行為照 design 6.2 那張表
   - 可觀察完成狀態：測試中，手上有開著的 A 與已關的 B，輪詢回來只有 A：合併後 `relationOf` 對 A 是新的、對 B 是原來的；輪詢失敗時 B 與 A 都留著並標 `refreshFailed`；路由測試中不帶參數的請求 `listTasks` 零次、`listOpenTasks` 一次，`listOpenTasks` 失敗時回 502
   - _Requirements: 1.1, 1.2, 1.4, 3.6_
   - _Boundary: 畫面合併與頁面打開時讀_
-- [ ] 2.2 三個頁面打開時讀已關任務的關係
+- [x] 2.2 三個頁面打開時讀已關任務的關係
   - 新增 `useClosedRelations`，`loadRelations` 可帶編號；任務頁與決定頁讀路由的那一筆、已完成頁（含手機 `m-done`）讀全部已關、規格頁讀 `feature.issue` 那一筆（各自限已關的）。每 200 個一批，依序發。一個頁面只在打開時讀一次，輪詢不觸發。成功換進手上那幾筆，`blocks` 保留手上原本的
   - 失敗時手上沒有那一筆就是讀不到，接上既有的 `RelationsRetry`；手上有就留著。讀取中手上沒有就是 `loading`
   - 可觀察完成狀態：畫面測試中，打開已完成頁，請求網址是 `/api/relations?numbers=…` 且帶全部已關編號（496 個分 3 批）；打開已關任務的任務頁，請求只含那一筆；輪詢一輪之後沒有新的 `numbers` 請求；請求未回時 `relationOf` 是 `loading`，回 502 時是 `unreadable` 且重試按鈕在；已關任務原本有 `blocks` 時，換進新的之後 `blocks` 不變
   - 驗證站證據：已完成頁打開後脈絡串照舊（沒有退成平面清單），任務頁開一筆已關任務看得到它的關係
+  - _偏離原計畫：畫面測試寫成 hook 層級（`useRelations.test.tsx`），沒有掛整個 App 數請求；「輪詢不觸發」由鍵沒變就不再讀的案例守住_
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
   - _Boundary: 畫面合併與頁面打開時讀_
 

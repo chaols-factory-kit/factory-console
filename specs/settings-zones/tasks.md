@@ -13,8 +13,9 @@
   - _Requirements: 4.5, 4.6, 2.4_
   - _Boundary: 設定分開存（server）_
 
-- [ ] 2. 外觀改名
-- [ ] 2.1 「色彩」改「外觀」，「最大工人數量」改「工人數」
+- [x] 2. 外觀改名
+- [x] 2.1 「色彩」改「外觀」，「最大工人數量」改「工人數」
+  - _偏離原計畫：完成狀態要求 `src` 搜不到「最大工人數量」，所以另外改了 `SettingsContent.tsx` 的標題、`aria-label`、空白原因字，與 `writer.ts`、`actions.ts` 的錯誤訊息，以及 `SettingsContent.test.tsx` 的選擇器。_
   - `SettingsMenu.tsx` 頂端標題、`ThemeMenu.tsx` 與 `ThemeSwitch.tsx` 的 `aria-label`；對應測試（`SettingsMenu.test.tsx`、`ThemeMenu.test.tsx`、`MobileShell.test.tsx`）
   - `SPEC.md` 第 54、98 行與 `docs/tech-spec.md` 第 138 行、`src/shared/model.ts` 註解的「最大工人數量」改「工人數」；不動 `SPEC.md` 任何一條不變量
   - 可觀察完成狀態：`src` 與 `SPEC.md`、`docs/tech-spec.md` 搜不到「最大工人數量」，`src/web` 的畫面字與 `aria-label` 搜不到「色彩」（`colorScheme` 的測試描述與程式註解不算）；`specs/` 底下舊的不動

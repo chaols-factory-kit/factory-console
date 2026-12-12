@@ -53,13 +53,22 @@ describe(".factory/contract.json：讀取畫面", () => {
     // 第六項 .bell-foot-loading 是 bell-notifications 4.1 加的（清單底端「讀取中」）。
     // 第七項 .box-count 是 blocked-by-who 3.2 加的（產線圖框標題的筆數）。
     // 第八項 .of-parent 是 subtask-of-parent 2.2 加的（子任務編號旁的 of #N）。
-    expect(contract.allowance).toHaveLength(8);
+    // 第九項 .mc-age 是 showcase-drawer-stable 2.1 加的（產線卡片上的等待時間）。
+    expect(contract.allowance).toHaveLength(9);
+    const mcAge = contract.allowance.find((a) => a.value === ".mc-age");
+    expect(mcAge?.kind).toBe("selector");
+    expect(mcAge?.why).not.toBe("");
+    // 不遮編號與標題
+    for (const a of contract.allowance) {
+      expect(a.value).not.toContain(".mc-no");
+      expect(a.value).not.toContain("data-title");
+    }
     expect(contract.allowance.map((a) => a.value)).toContain(".bell-time");
     expect(contract.allowance.map((a) => a.value)).toContain(".bell-foot-loading");
     expect(contract.allowance.map((a) => a.value)).toContain(".box-count");
     expect(contract.allowance.map((a) => a.value)).toContain(".of-parent");
     for (const a of contract.allowance) expect(a.why).not.toBe("");
-    expect(contract.allowance_why).toContain("八項");
+    expect(contract.allowance_why).toContain("九項");
   });
 
   it("preview.scenarios：舊的「鈴鐺：紀錄有幾筆」沒了，換成 bell-notifications 的三列", () => {

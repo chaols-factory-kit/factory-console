@@ -55,6 +55,7 @@ function fakeReader(f: Fake = {}): ReadSource {
   return {
     ...base,
     listTasks: async () => tasks,
+    listOpenTasks: async () => tasks.filter((t) => t.state === "open"),
     listPulls:
       f.listPulls ??
       (async (onProgress) => {

@@ -267,7 +267,7 @@ export async function commitFactoryJson(
     }
   }
   if (a.parallel !== undefined && (typeof a.parallel !== "number" || !Number.isInteger(a.parallel) || a.parallel < 1 || a.parallel > 32)) {
-    return { ok: false, error: "最大工人數量要是 1 到 32 的整數，不送" };
+    return { ok: false, error: "工人數要是 1 到 32 的整數，不送" };
   }
   if (typeof a.sha !== "string" || a.sha === "") return { ok: false, error: "缺少打開時 factory.json 的 sha，不送" };
 

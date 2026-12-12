@@ -5,7 +5,8 @@ import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { RetryBar } from "../retry/RetryBar.tsx";
-import { relationOf, type RelationsState } from "../relations/useRelations.ts";
+import { RelationsRetryContext, useRelationsRetry } from "../relations/RelationsRetryContext.ts";
+import { relationOf, useClosedRelations, type RelationsState } from "../relations/useRelations.ts";
 import { GATES, GATE_LABEL, approvableGate, gateRequest, gateStates, isDocStale, type Gate } from "../specs/ApprovalBar.tsx";
 
 // 每個畫面最上面一行的返回連結。
@@ -58,6 +59,12 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState(false);
 
+  // 規格對到的那一筆已關，打開時讀它的關係一次。輪詢不觸發。
+  const issue = feature?.issue ?? null;
+  const issueClosed = issue !== null && tasks?.some((t) => t.number === issue && t.state === "closed") === true;
+  const closedRel = useClosedRelations(relations, issueClosed && issue !== null ? [issue] : [], issueClosed ? `spec:${name}:${issue}` : null);
+  const outerRetry = useRelationsRetry();
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/specs/${encodeURIComponent(name)}`);
@@ -97,7 +104,22 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
 
   const head = (
     <header className="m-spec-head">
-      <RetryBar />
+      <RelationsRetryContext.Provider
+        value={
+          outerRetry === null
+            ? closedRel.retry
+            : {
+                failed: outerRetry.failed || closedRel.retry.failed,
+                retrying: outerRetry.retrying || closedRel.retry.retrying,
+                retry: () => {
+                  if (outerRetry.failed || !closedRel.retry.failed) outerRetry.retry();
+                  if (closedRel.retry.failed) closedRel.retry.retry();
+                },
+              }
+        }
+      >
+        <RetryBar />
+      </RelationsRetryContext.Provider>
       <div className="heading-row">
         <h2>{feature.issue === null ? feature.name : `#${feature.issue}　${task?.title ?? "找不到來源任務"}`}</h2>
         <HelpButton block="手機規格" />
@@ -114,7 +136,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
           ))}
         </div>
       )}
-      <RelationBlock rel={feature.issue === null ? { status: "loading" } : relationOf(relations, feature.issue)} />
+      <RelationBlock rel={feature.issue === null ? { status: "loading" } : relationOf(closedRel.state, feature.issue)} />
     </header>
   );
 

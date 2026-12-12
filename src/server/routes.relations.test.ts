@@ -27,6 +27,8 @@ function fakeReader(raws: Record<number, RawRelations | Error>, listTasks?: () =
   return {
     ...base,
     listTasks: listTasks ?? (async () => [issue(1), issue(2), issue(3)]),
+    // 輪詢那一條讀 listOpenTasks。夾具裡的任務都開著，所以兩個回同一份。
+    listOpenTasks: listTasks ?? (async () => [issue(1), issue(2), issue(3)]),
     listPulls: async () => [],
     listSpecFiles: async () => [],
     getTimeline: async () => [],
@@ -132,7 +134,8 @@ describe("GET /api/relations：請求預算", () => {
           await tick();
           if (isList) {
             if (params.page === 1) listFirstDone = true;
-            return { data: params.page === 1 ? issues : [], headers: params.page === 1 ? linkLast(LIST_PAGES) : {} };
+            const listed = params.state === "open" ? issues.filter((i) => i.state === "open") : issues;
+            return { data: params.page === 1 ? listed : [], headers: params.page === 1 ? linkLast(LIST_PAGES) : {} };
           }
           if (route === ISSUE) {
             // 每一筆的父任務是前一筆，這樣回應有內容可以比
@@ -181,10 +184,11 @@ describe("GET /api/relations：請求預算", () => {
     expect(w.log.length).toBeLessThanOrEqual(23);
   });
 
-  it("第一次呼叫（快取是空的）：每一筆都讀，總請求數 = 4 × (N + M) + 清單頁數", async () => {
+  it("第一次呼叫（快取是空的）：只讀開著的，總請求數 = 4N + 清單頁數，與已關筆數無關", async () => {
     const w = world(5, 4);
     await get(w.app);
-    expect(w.log.length).toBe(4 * 9 + LIST_PAGES);
+    expect(w.log.length).toBe(4 * 5 + LIST_PAGES);
+    expect(w.relationCalls((n) => n > 5)).toEqual([]);
   });
 
   it("清單：第一頁回來之後其餘頁同時在飛", async () => {
@@ -233,8 +237,10 @@ describe("GET /api/relations：請求預算", () => {
     expect(body.relations[1]).toMatchObject({ status: "ok", children: [2], blocked_by: [], blocks: [] });
     expect(body.relations[2]).toMatchObject({ status: "ok", parent: 1, children: [3] });
     expect(body.relations[3]).toMatchObject({ status: "ok", parent: 2, children: [4] });
-    expect(body.relations[4]).toMatchObject({ status: "ok", parent: 3, children: [] });
-    // 第二次（關掉的走快取）回應不變
+    // 已關的 4 不在輪詢的回應裡（畫面端合併手上那一筆），但 3 指向它照樣算「有」
+    expect(body.relations[4]).toBeUndefined();
+    expect(body.relations[3]?.blocked_by_unlisted).toEqual([]);
+    // 第二次回應不變
     const again = (await (await get(w.app)).json()) as RelationsResponse;
     expect(again).toEqual(body);
   });
@@ -357,6 +363,24 @@ describe("GET /api/relations", () => {
     const res = await get(make(fakeReader({ 1: none, 2: none, 3: none })));
     const body = (await res.json()) as RelationsResponse;
     expect(body.status).toBe("ok");
+  });
+
+  it("不帶參數：listTasks 零次、listOpenTasks 一次", async () => {
+    const base = fakeReader({ 1: none, 2: none, 3: none });
+    const lists = { listTasks: 0, listOpenTasks: 0 };
+    const reader = {
+      ...base,
+      listTasks: async () => {
+        lists.listTasks++;
+        return base.listTasks();
+      },
+      listOpenTasks: async () => {
+        lists.listOpenTasks++;
+        return base.listOpenTasks();
+      },
+    } as ReadSource;
+    await get(make(reader));
+    expect(lists).toEqual({ listTasks: 0, listOpenTasks: 1 });
   });
 
   it("列任務失敗：502 帶原文", async () => {

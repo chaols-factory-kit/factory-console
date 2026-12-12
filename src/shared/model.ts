@@ -611,7 +611,7 @@ export type ContainersResult =
   | { status: "ok"; containers: ContainerView[] }
   | { status: "unreadable"; reason: string };
 
-// 設定：現在實際的關卡與最大工人數量。server 讀 gates.json 與 factory.json 算出來，前端只拿這一份。
+// 設定：現在實際的關卡與工人數。server 讀 gates.json 與 factory.json 算出來，前端只拿這一份。
 // 五格的 id、模式的 id 都是 gates.json 的值，這裡與 server 的 code 都不寫死。
 export type GateCell = "stop" | "auto" | "unreadable";
 
