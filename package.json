@@ -14,6 +14,7 @@
     "seed:verify": "node scripts/seed-verify.mjs",
     "seed:timeline": "node scripts/seed-timeline.mjs",
     "showcase:seed": "node scripts/showcase/seed-snapshot.mjs",
+    "showcase:run": "node scripts/showcase/run.mjs",
     "check:secrets": "node scripts/check-secrets.mjs dist",
     "check:node": "node scripts/check-node.mjs",
     "check:lockfile": "node scripts/check-lockfile.mjs",

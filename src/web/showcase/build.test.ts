@@ -8,6 +8,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error 腳本是 .mjs，沒有型別宣告
 import { scanDir as scanDirUntyped } from "../../../scripts/check-secrets.mjs";
 
+// @ts-expect-error 腳本是 .mjs，沒有型別宣告
+import { scanAddresses as scanAddressesUntyped } from "../../../scripts/showcase/scan.mjs";
+
+const scanAddresses = scanAddressesUntyped as (dir: string) => unknown[];
 const scanDir = scanDirUntyped as (dir: string) => { file: string; prefix: string }[];
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
@@ -34,23 +38,9 @@ function files(dir: string): string[] {
   return out;
 }
 
-// 本機位址：127.0.0.1、localhost、/home/。
-// 例外只有一個：相依套件（檔案網址轉路徑）的錯誤訊息文字 `"localhost" or empty`，它不是位址。
-// 要掃出 `http://localhost:4870` 這類真的位址，所以例外只吃那一句，不吃整個詞。
-const LOCAL = /127\.0\.0\.1|localhost|\/home\//g;
-const KNOWN_LIBRARY_TEXT = '"localhost" or empty';
-
-function localHits(dir: string): string[] {
-  const hits: string[] = [];
-  for (const f of files(dir)) {
-    const text = readFileSync(f, "latin1");
-    for (const m of text.matchAll(LOCAL)) {
-      const around = text.slice(Math.max(0, m.index - 1), m.index + m[0].length + 10);
-      if (m[0] === "localhost" && around.startsWith(KNOWN_LIBRARY_TEXT)) continue;
-      hits.push(`${f}：${m[0]}`);
-    }
-  }
-  return hits;
+// 位址掃描與執行時用同一份（scripts/showcase/scan.mjs），不在這裡再寫一次。
+function localHits(dir: string): unknown[] {
+  return scanAddresses(dir);
 }
 
 // 樣本快照：manifest 加一個 API 檔。格式照 snapshot.mjs 的輸出。
