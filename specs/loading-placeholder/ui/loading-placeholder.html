@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>loading-placeholder 方案</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; background: #f4f4f6; color: #222; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .wrap { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+  .panel { width: 380px; background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 12px; }
+  .toggle { margin-bottom: 10px; }
+  .toggle button { padding: 4px 12px; border: 1px solid #aaa; background: #fff; cursor: pointer; }
+  .toggle button.on { background: #6b4fd8; color: #fff; border-color: #6b4fd8; }
+  .sk { display: block; border-radius: 4px; background: #e6e6ea; position: relative; overflow: hidden; }
+  .sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent);
+    animation: sweep 1.4s infinite; }
+  @keyframes sweep { to { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { .sk::after { animation: none; display: none; } }
+  .circle { border-radius: 50%; }
+  /* 鈴鐺 */
+  .brow { display: flex; gap: 10px; height: 58px; box-sizing: border-box; padding: 8px 6px; border-bottom: 1px solid #eee; align-items: stretch; }
+  .brow .mid { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .brow .end { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
+  .route { display: flex; gap: 6px; align-items: center; }
+  .real { display: flex; gap: 10px; height: 58px; box-sizing: border-box; padding: 8px 6px; border-bottom: 1px solid #eee; }
+  .real .mid { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .real small { color: #888; }
+  /* 設定 */
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
+  .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 12px; }
+  .grp { margin-top: 12px; }
+  .grp .item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0 6px 20px; }
+  .set-real .item { display: flex; justify-content: space-between; padding: 6px 0 6px 20px; }
+  .set-real .pre { border: 1px solid #ccc; border-radius: 6px; padding: 6px; text-align: center; font-size: 12px; }
+  .note { color: #666; font-size: 12px; margin-top: 12px; max-width: 800px; }
+</style>
+</head>
+<body>
+<p class="note">假資料。各按鈕切「讀取中」（占位）與「讀好了」，對照每一塊 skeleton 的位置。滑鼠點下去即可切換。</p>
+<div class="wrap">
+  <section class="panel" id="bell">
+    <h2>鈴鐺</h2>
+    <div class="toggle"><button class="on" data-m="load">讀取中</button> <button data-m="real">讀好了</button></div>
+    <div data-pane="load" role="status" aria-label="讀取中"></div>
+    <div data-pane="real" hidden></div>
+  </section>
+  <section class="panel" id="set">
+    <h2>設定</h2>
+    <div class="toggle"><button class="on" data-m="load">讀取中</button> <button data-m="real">讀好了</button></div>
+    <div data-pane="load" role="status" aria-label="讀取中"></div>
+    <div data-pane="real" class="set-real" hidden></div>
+  </section>
+</div>
+<p class="note">規則：每一塊 skeleton 的位置與大小照讀好之後的元素；動畫是同一道亮光；減少動態時不動。設定的站分組為 規格 3 格、審查 1 格、驗證 1 格（代表數量，與資料無關）。</p>
+<script>
+  const sk = (w, h, extra = "") => `<span class="sk ${extra}" style="width:${w};height:${h}"></span>`;
+  // 鈴鐺
+  const bell = document.querySelector('#bell');
+  bell.querySelector('[data-pane=load]').innerHTML = Array.from({ length: 5 }, () =>
+    `<div class="brow">${sk("16px","16px","circle")}
+      <div class="mid"><div class="route">${sk("56px","13px")}${sk("12px","12px")}${sk("56px","13px")}</div>${sk("78%","13px")}</div>
+      <div class="end">${sk("8px","8px","circle")}${sk("44px","11px")}</div></div>`).join("");
+  bell.querySelector('[data-pane=real]').innerHTML = [
+    ["#1094 鈴鐺選單與設定選單打開時畫占位", "規格 → 實作", "3 分鐘前"],
+    ["#1095 設定選單關卡區排版", "分辨 → 規格", "1 小時前"],
+    ["#1081 一個很長很長很長很長很長很長很長很長很長很長的標題用來測截斷", "驗證 → 上線", "2 天前"],
+  ].map(([t, r, a]) => `<div class="real"><span>●</span><div class="mid"><span><b>${r}</b></span><span>${t.slice(0,32)}…</span></div><small>${a}</small></div>`).join("");
+  // 設定
+  const set = document.querySelector('#set');
+  const grp = (n) => `<div class="grp"><div class="row" style="padding:0">${sk("16px","16px")}&nbsp;${sk("56px","14px")}<span style="flex:1"></span></div>` +
+    Array.from({ length: n }, () => `<div class="item">${sk("90px","13px")}${sk("36px","20px","")}</div>`).join("") + `</div>`;
+  set.querySelector('[data-pane=load]').innerHTML =
+    `<div class="row">${sk("90px","14px")}${sk("120px","32px")}</div>
+     <div class="row" style="padding:0">${sk("50px","15px")}</div>
+     <div class="presets">${[0,1,2,3].map(() => sk("100%","46px")).join("")}</div>` +
+    grp(3) + grp(1) + grp(1);
+  set.querySelector('[data-pane=real]').innerHTML =
+    `<div class="row"><span>最大工人數量</span><input value="4" style="width:120px"></div>
+     <div class="row"><b>關卡</b></div>
+     <div class="presets">${["工程師","PM","一般","autopilot"].map(n => `<div class="pre">${n}<br><small>停 3 步</small></div>`).join("")}</div>
+     <div class="grp"><b>規格</b><div class="item"><span>需求與畫面</span><span>○</span></div><div class="item"><span>技術設計</span><span>○</span></div><div class="item"><span>拆任務</span><span>○</span></div></div>
+     <div class="grp"><b>審查</b><div class="item"><span>看風險說明</span><span>○</span></div></div>
+     <div class="grp"><b>驗證</b><div class="item"><span>看證據後合併</span><span>○</span></div></div>`;
+  for (const p of document.querySelectorAll('.panel')) {
+    p.querySelectorAll('button').forEach(b => b.onclick = () => {
+      p.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      p.querySelectorAll('[data-pane]').forEach(d => d.hidden = d.dataset.pane !== b.dataset.m);
+    });
+  }
+</script>
+</body>
+</html>
