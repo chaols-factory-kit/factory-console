@@ -1,7 +1,7 @@
 // 頁內提示。新批一到向既有的 GET 取一次第一頁，配出這一批，每一筆用鈴鐺的 BellRow 畫。
 // 設計見 specs/toast-bell-style/design.md 6.2。叉、「還有 N 筆」、「允許桌面通知」只動這個畫面，不改任務。
 import { UnstyledButton } from "@mantine/core";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NotificationItem } from "../../shared/notify.ts";
 import { Close } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -14,6 +14,8 @@ import type { BellFeed } from "./useBellFeed.ts";
 
 const MAX_SHOWN = 3;
 const TICK_MS = 30_000;
+const FIRST_MS = 5000;
+const LEAVE_MS = 1000;
 
 interface Shown {
   toast: ToastBatch;
@@ -61,6 +63,20 @@ export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permi
     const id = window.setInterval(() => setTick((t) => t + 1), TICK_MS);
     return () => window.clearInterval(id);
   }, [open]);
+  // 自動關閉：游標或焦點在提示上就不計時。狀態記的是哪一批，換批自然失效，從 5 秒重算。
+  const [hoverOf, setHoverOf] = useState<ToastBatch | null>(null);
+  const [focusOf, setFocusOf] = useState<ToastBatch | null>(null);
+  const leftOnce = useRef<ToastBatch | null>(null);
+  const stay = toast !== null && (hoverOf === toast || focusOf === toast);
+  useEffect(() => {
+    if (!open || toast === null) return;
+    if (stay) {
+      leftOnce.current = toast;
+      return;
+    }
+    const id = window.setTimeout(() => setDismissed(toast), leftOnce.current === toast ? LEAVE_MS : FIRST_MS);
+    return () => window.clearTimeout(id);
+  }, [open, toast, stay]);
   const now = useMemo(
     () => clock.read(performance.now()) ?? serverNow ?? "",
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,7 +92,16 @@ export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permi
   };
 
   return (
-    <div className="gate-tip" role="status">
+    <div
+      className="gate-tip"
+      role="status"
+      onMouseEnter={() => setHoverOf(toast)}
+      onMouseLeave={() => setHoverOf(null)}
+      onFocus={() => setFocusOf(toast)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusOf(null);
+      }}
+    >
       <div className="gate-tip-head">
         <b>新通知</b>
         {items.length >= 2 ? <span className="gate-tip-count">{items.length} 筆</span> : null}
