@@ -69,9 +69,9 @@ function SettingsSkeleton(): ReactNode {
             </div>
           ) : (
             <>
+              {/* 多格的站：標題列只有站名，沒有開關位置。 */}
               <div className="settings-station-row">
                 <Skel w={72} h={18} />
-                <Skel w={36} h={20} round />
               </div>
               <div className="settings-gates settings-subgates">
               {Array.from({ length: rows }, (_, ri) => (

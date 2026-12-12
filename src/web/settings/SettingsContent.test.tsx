@@ -476,6 +476,19 @@ describe("SettingsContent", () => {
       expect(document.querySelector(".settings-save")).toBeNull();
     });
 
+    it("load 未回來：規格標題列沒有開關位置，子關卡、審查、驗證各有開關位置", async () => {
+      await render(settings(), undefined, pendingLoad);
+      const root = q(".settings-content");
+      const groups = [...root.querySelectorAll(".settings-station")];
+      // 多格的站：標題列只有站名，沒有開關位置。
+      const head = groups[0]?.querySelector(".settings-station-row");
+      expect(head?.querySelectorAll(".skel")).toHaveLength(1);
+      // 每個子關卡、審查、驗證列：名字加開關兩塊。
+      const rows = root.querySelectorAll("[data-skel-row]");
+      expect(rows).toHaveLength(5);
+      for (const r of rows) expect(r.querySelectorAll(".skel")).toHaveLength(2);
+    });
+
     it("load 失敗：沒有 .skel，畫失敗訊息", async () => {
       await render(settings(), undefined, async () => {
         throw new Error("boom");
