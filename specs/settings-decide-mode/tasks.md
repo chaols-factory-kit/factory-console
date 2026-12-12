@@ -19,8 +19,8 @@
   - _Requirements: 4.6, 4.7, 4.8_
   - _Boundary: A. 決定模式區_
 
-- [ ] 2. B. 說法一致
-- [ ] 2.1 模式排、確認對話框、GateCard
+- [x] 2. B. 說法一致
+- [x] 2.1 模式排、確認對話框、GateCard
   - `SettingsContent.tsx` 模式排小字：0 個停寫「全自動」，否則「N 關人決定」
   - `LoosenDialog.tsx` 標題與 `aria-label` 的「放掉」改「改成自動決定」
   - `GateCard.tsx`：`auto` 寫「自動決定」，`stop` 寫「人決定」，`unreadable` 照舊

@@ -184,7 +184,7 @@ export function SettingsContent(props: {
             label: (
               <span className="settings-preset-label">
                 <span>{p.name}</span>
-                <small>{n === 0 ? "不停" : `停 ${n} 步`}</small>
+                <small>{n === 0 ? "全自動" : `${n} 關人決定`}</small>
               </span>
             ),
           };

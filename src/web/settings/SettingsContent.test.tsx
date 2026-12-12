@@ -119,12 +119,14 @@ describe("SettingsContent", () => {
     expect(text()).not.toContain("自訂");
   });
 
-  it("模式一條四選一：名字下一行步數；五格全自動寫「不停」", async () => {
+  it("模式一條四選一：名字下一行「N 關人決定」；沒有停的寫「全自動」", async () => {
     await render(settings());
     const bar = q(".settings-presets");
     expect(bar.querySelectorAll('input[type="radio"]')).toHaveLength(PRESETS.length);
-    expect(bar.textContent).toContain(`停 ${IDS.length} 步`);
-    expect(bar.textContent).toContain("不停");
+    expect(bar.textContent).toContain(`${IDS.length} 關人決定`);
+    expect(bar.textContent).toContain("全自動");
+    expect(bar.textContent).not.toMatch(/停 /);
+    expect(bar.textContent).not.toContain("不停");
   });
 
   it("parallel 為 null：「沒有設定」只在數字框裡，只出現一次", async () => {

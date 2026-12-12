@@ -38,8 +38,8 @@ export function LoosenDialog(props: {
 
   return (
     <div className="loosen-backdrop">
-      <div className="loosen-dialog" role="alertdialog" aria-modal="true" aria-label="放掉關卡之前先看">
-        <p className="loosen-title">你要放掉這幾格：</p>
+      <div className="loosen-dialog" role="alertdialog" aria-modal="true" aria-label="改成自動決定之前先看">
+        <p className="loosen-title">你要把這幾格改成自動決定：</p>
         <List className="loosen-list">
           {groups.map((g) => (
             <List.Item key={g.cost} data-gate={g.ids.join(" ")}>
