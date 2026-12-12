@@ -170,8 +170,9 @@ describe("GET /api/notifications：分頁與計數", () => {
     const p1 = await page(app, "tab=all");
     expect(p1.next).not.toBeNull();
     state.extra = true;
-    clock.ms = T + 40_000; // 暫存過期，會重讀
+    clock.ms = T + 40_000; // 暫存過期：先回舊的，背景重讀
     const p2 = await page(app, `tab=all&after=${encodeURIComponent(p1.next!)}`);
+    await new Promise((r) => setTimeout(r, 50)); // 等背景重讀完
     const fresh1 = await page(app, "tab=all");
     expect(fresh1.total).toBe(46);
     expect(fresh1.items[0].number).toBe(2000);

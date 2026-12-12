@@ -155,7 +155,7 @@ export function createApp(opts: AppOptions): Hono {
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir);
   registerRefreshRoutes(app, { reader: opts.reader, cache: opts.cache });
   registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
-  // 通知：poll 餵暫存，通知路由讀它；兩條共用一份輪詢暫存。
+  // 通知：通知路由用自己的暫存；與 poll 共用一份輪詢暫存。
   const notifyCache = createNotifyCache();
   const pollMemo = createMemo();
   const nowFn = () => (opts.now ? opts.now() : new Date().toISOString());
@@ -165,7 +165,6 @@ export function createApp(opts: AppOptions): Hono {
     source: opts.source,
     now: nowFn,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
-    cache: notifyCache,
     memo: pollMemo,
   });
   registerNotificationRoutes(app, {
