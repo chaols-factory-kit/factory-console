@@ -1,0 +1,22 @@
+{
+  "feature_name": "gate-tip-autoclose",
+  "issue": 1093,
+  "language": "zh-TW",
+  "created_at": "2026-12-12T15:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-12T14:57:14Z"
+}
