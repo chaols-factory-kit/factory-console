@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>設定選單：外觀、工人數、決定模式（草圖）</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f4f4; color: #161616; margin: 24px; }
+  .bar { margin: 0 0 12px; font-size: 13px; }
+  .bar label { margin-right: 12px; }
+  .menu { width: 400px; background: #fff; border: 1px solid #c6c6c6; padding: 8px 16px 16px; }
+  .zone + .zone { border-top: 1px solid #c6c6c6; margin-top: 12px; padding-top: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .theme { display: inline-flex; border: 1px solid #8d8d8d; font-size: 13px; }
+  .theme span { padding: 2px 10px; } .theme .on { background: #0f62fe; color: #fff; }
+  /* 工人數：輸入框兩位數寬，靠右；還原與儲存在它正下方，小一號、靠右 */
+  .num { width: 40px; text-align: center; padding: 3px 4px; box-sizing: border-box; }
+  .mini { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+  .mini button { font-size: 12px; padding: 2px 8px; }
+  .mini[hidden], .save[hidden] { display: none; }
+  .hint { font-size: 12px; color: #da1e28; margin: 4px 0 0; text-align: right; }
+  /* 決定模式 */
+  .modes { display: flex; gap: 4px; margin: 10px 0 8px; }
+  .mode { flex: 1; border: 1px solid #8d8d8d; background: #fff; padding: 6px 4px; text-align: center; font-size: 13px; cursor: pointer; }
+  .mode small { display: block; color: #6f6f6f; font-size: 11px; }
+  .mode.on { background: #0f62fe; border-color: #0f62fe; color: #fff; }
+  .mode.on small { color: #e0e0e0; }
+  .gate { margin-top: 10px; }
+  .gate .name { font-size: 14px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .subgates { margin: 6px 0 0 22px; padding-left: 12px; border-left: 2px solid #e0e0e0; }
+  .subgate { font-size: 13px; color: #393939; padding: 3px 0; }
+  .ico { width: 16px; height: 16px; background: #8d8d8d; border-radius: 3px; display: inline-block; }
+  /* 開關：寬 52、高 24，字在裡面。所有開關右緣同一條線 */
+  .sw { width: 52px; height: 24px; border-radius: 12px; background: #8d8d8d; position: relative; cursor: pointer; flex: none; color: #fff; font-size: 11px; line-height: 24px; }
+  .sw span { position: absolute; top: 0; }
+  .sw .t-off { right: 7px; } .sw .t-on { left: 7px; display: none; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .sw.on { background: #0f62fe; } .sw.on::after { left: 31px; }
+  .sw.on .t-on { display: inline; } .sw.on .t-off { display: none; }
+  /* 決定模式自己的存檔列：在這一區裡面，上緣一條線，字寫出是哪一區，按鈕比工人數那組大一號 */
+  .save { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #c6c6c6; }
+  .save .label { font-size: 12px; color: #6f6f6f; margin-bottom: 6px; }
+  .save .btns { display: flex; justify-content: flex-end; gap: 8px; }
+  .save button { font-size: 13px; padding: 4px 14px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <label>讀取中占位版面見 #1106，這一張只畫讀好之後。</label>
+</div>
+<div class="menu">
+  <section class="zone">
+    <div class="row"><h2>外觀</h2><span class="theme"><span>亮</span><span class="on">暗</span><span>跟隨</span></span></div>
+  </section>
+
+  <section class="zone" aria-label="工人數">
+    <div class="row"><h2>工人數</h2><input class="num" id="num" value="4" inputmode="numeric" maxlength="2"></div>
+    <p class="hint" id="numhint" hidden>要在 1 到 32 之間</p>
+    <div class="mini" id="numsave" hidden><button id="numrevert">還原</button><button id="numok">儲存</button></div>
+  </section>
+
+  <section class="zone" aria-label="決定模式">
+    <h2>決定模式</h2>
+    <div class="modes" id="modes"></div>
+    <div class="gate">
+      <div class="name"><span class="ico"></span>規格</div>
+      <div class="subgates" id="subs"></div>
+    </div>
+    <div class="gate row">
+      <span class="name"><span class="ico"></span>審查</span>
+      <span class="sw" id="sw-rev" role="switch" aria-label="審查"><span class="t-on">自動</span><span class="t-off">親自</span></span>
+    </div>
+    <div class="gate row">
+      <span class="name"><span class="ico"></span>驗證</span>
+      <span class="sw" id="sw-ver" role="switch" aria-label="驗證"><span class="t-on">自動</span><span class="t-off">親自</span></span>
+    </div>
+    <div class="save" id="save" hidden>
+      <div class="label">決定模式有改動，還沒存</div>
+      <div class="btns"><button id="revert">還原</button><button id="ok">儲存</button></div>
+    </div>
+  </section>
+</div>
+<script>
+  const presets = {
+    "工程師": { req: 0, des: 0, tsk: 0, rev: 0, ver: 0 },
+    "PM": { req: 0, des: 1, tsk: 1, rev: 1, ver: 0 },
+    "一般人": { req: 1, des: 1, tsk: 1, rev: 1, ver: 0 },
+    "autopilot": { req: 1, des: 1, tsk: 1, rev: 1, ver: 1 },
+  };
+  const subNames = { req: "需求與畫面", des: "技術設計", tsk: "拆任務" };
+  const saved = { ...presets["PM"] }, savedNum = "4";
+  let cells = { ...saved };
+  const $ = (id) => document.getElementById(id);
+  const sw = (k, n) => `<span class="sw${cells[k] ? " on" : ""}" data-k="${k}" role="switch" aria-label="${n}"><span class="t-on">自動</span><span class="t-off">親自</span></span>`;
+  function render() {
+    $("modes").innerHTML = Object.entries(presets).map(([n, p]) => {
+      const manual = Object.values(p).filter((v) => !v).length;
+      const on = Object.keys(p).every((k) => p[k] === cells[k]);
+      const note = manual === 0 ? "全自動" : manual === 5 ? "全親自" : `${manual} 關自動`.replace(String(manual), String(5 - manual));
+      return `<div class="mode${on ? " on" : ""}" data-m="${n}">${n}<small>${note}</small></div>`;
+    }).join("");
+    document.querySelectorAll(".mode").forEach((el) => el.onclick = () => { cells = { ...presets[el.dataset.m] }; render(); });
+    $("subs").innerHTML = Object.entries(subNames).map(([k, n]) => `<div class="row subgate"><span>${n}</span>${sw(k, n)}</div>`).join("");
+    document.querySelectorAll("#subs .sw").forEach((el) => el.onclick = () => { cells[el.dataset.k] ^= 1; render(); });
+    for (const [id, k] of [["sw-rev", "rev"], ["sw-ver", "ver"]]) {
+      $(id).className = "sw" + (cells[k] ? " on" : "");
+      $(id).onclick = () => { cells[k] ^= 1; render(); };
+    }
+    $("save").hidden = Object.keys(saved).every((k) => saved[k] === cells[k]);
+  }
+  $("revert").onclick = () => { cells = { ...saved }; render(); };
+  $("ok").onclick = () => { Object.assign(saved, cells); render(); };
+  const numCheck = () => {
+    const v = $("num").value.trim(), ok = /^\d+$/.test(v) && +v >= 1 && +v <= 32;
+    $("numsave").hidden = v === savedNum;
+    $("numhint").hidden = ok || v === savedNum;
+    $("numok").disabled = !ok;
+  };
+  $("num").oninput = numCheck;
+  $("numrevert").onclick = () => { $("num").value = savedNum; numCheck(); };
+  render();
+</script>
+</body>
+</html>
