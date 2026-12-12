@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { CONTAINER_LIST_POLL_MS, CONTAINER_POLL_MS } from "../../shared/container-rules.ts";
 import type { ContainersResult } from "../../shared/model.ts";
-import { fetchContainers } from "../api.ts";
+import { ContainersRemovedError, fetchContainers } from "../api.ts";
 
 export type ContainersState =
   | { phase: "loading" }
+  // 展示版沒有這一份資料。不是讀失敗，不再輪詢。
+  | { phase: "removed" }
   // stale 不是 null：最近一次讀失敗，result 是更早讀到的。
   | { phase: "loaded"; result: ContainersResult; stale: string | null };
 
@@ -32,6 +34,10 @@ export function useContainers(number: number): ContainersState {
         if (anyRunning(result)) wait = CONTAINER_POLL_MS;
       } catch (e) {
         if (!alive) return;
+        if (e instanceof ContainersRemovedError) {
+          setHeld({ number, state: { phase: "removed" } });
+          return;
+        }
         const reason = e instanceof Error ? e.message : String(e);
         setHeld((prev) =>
           prev.number === number && prev.state.phase === "loaded"
