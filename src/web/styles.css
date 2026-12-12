@@ -347,8 +347,7 @@
   background: var(--mantine-color-body);
   box-shadow: var(--mantine-shadow-md);
 }
-.settings-popover-head,
-.settings-popover-foot {
+.settings-popover-head {
   flex: none;
 }
 .settings-popover-body {
@@ -356,9 +355,6 @@
   min-height: 0;
   overflow-y: auto;
   padding: 6px 8px;
-}
-.settings-popover-foot:empty {
-  display: none;
 }
 .settings-row {
   display: flex;
@@ -407,16 +403,6 @@
   font-size: var(--mantine-font-size-md);
   font-weight: 700;
 }
-.settings-sub {
-  margin: 0;
-  font-size: var(--mantine-font-size-sm);
-  color: var(--mantine-color-dimmed);
-}
-.settings-note {
-  margin: 2px 0 8px;
-  font-size: var(--mantine-font-size-xs);
-  color: var(--mantine-color-dimmed);
-}
 .settings-presets {
   font-weight: 600;
 }
@@ -441,9 +427,6 @@
 .settings-subgates li {
   padding: 1px 0;
 }
-.settings-switch[data-mixed="true"] {
-  opacity: 0.6;
-}
 .settings-preset-label {
   display: flex;
   flex-direction: column;
@@ -466,21 +449,51 @@
 .settings-gates li {
   align-items: center;
 }
+/* 每一列右邊的固定寬度欄：所有開關（與「讀不懂」）右緣在同一條線上。 */
+.settings-switch-col {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  width: 52px;
+}
 .settings-switch {
+  display: inline-flex;
+  align-items: center;
+  width: 52px;
+  height: 24px;
+}
+.settings-switch-track {
+  width: 52px;
+  min-width: 52px;
+  height: 24px;
+}
+.settings-parallel-field {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.settings-switch-text {
-  font-size: var(--mantine-font-size-sm);
+.settings-parallel-input {
+  text-align: right;
 }
 .settings-save {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px;
-  border-top: 1px solid var(--mantine-color-default-border);
+}
+/* 工人數：輸入框正下方，靠右，小一號。 */
+.settings-save-small {
+  justify-content: flex-end;
+  padding: 0 0 6px;
+  font-size: var(--mantine-font-size-xs);
+}
+/* 決定模式：區內底部，虛線，按鈕較大。 */
+.settings-save-large {
+  margin-top: 12px;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--mantine-color-default-border);
+  font-size: var(--mantine-font-size-sm);
 }
 .settings-save-actions {
   display: inline-flex;

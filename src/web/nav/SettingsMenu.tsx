@@ -5,11 +5,10 @@ import { Icon } from "../icons/Icon.tsx";
 import { SettingsContent } from "../settings/SettingsContent.tsx";
 import { ThemeSwitch } from "./ThemeSwitch.tsx";
 
-// 設定按鈕與浮層。浮層外框分三段：外觀列固定在頂端，中間（設定內容）可捲，
-// 底下留一個放儲存列的位置（沒有內容時不佔空間）。設定內容才送事件（儲存設定）。
+// 設定按鈕與浮層。浮層外框分兩段：外觀列固定在頂端，下面（設定內容）可捲。
+// 工人數與決定模式各自的還原、儲存在設定內容裡。關掉就卸載，沒存的草稿隨之消失。
 export function SettingsMenu(): ReactNode {
   const [opened, setOpened] = useState(false);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -62,9 +61,8 @@ export function SettingsMenu(): ReactNode {
           </div>
           <hr className="settings-divider" />
           <div className="settings-popover-body">
-            <SettingsContent saveSlot={slot} />
+            <SettingsContent />
           </div>
-          <div className="settings-popover-foot" ref={setSlot} />
         </div>
       ) : null}
     </div>
