@@ -1,6 +1,7 @@
 import { Button, Textarea } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import type { PullRequest } from "../../shared/model.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { Text } from "../Text.tsx";
 import { SendStatus, useSend } from "./common.tsx";
 
@@ -19,6 +20,7 @@ export function riskCell(pull: PullRequest): string | null {
 export function Review({ pull, diff, onDone }: { pull: PullRequest; diff: string | null; onDone?: () => void }): ReactNode {
   const [text, setText] = useState("");
   const { pending, error, send } = useSend(onDone);
+  if (SHOWCASE) return null;
   const cell = riskCell(pull);
   const lines = riskLines(pull);
   const at = lines.findIndex((l) => l.trim() !== "");
@@ -47,6 +49,7 @@ export function Review({ pull, diff, onDone }: { pull: PullRequest; diff: string
 export function ReviewPanel({ pull, onDone }: { pull: PullRequest; onDone?: () => void }): ReactNode {
   const [diff, setDiff] = useState<string | null>(null);
   useEffect(() => {
+    if (SHOWCASE) return;
     let live = true;
     fetch(`/api/pulls/${pull.number}/diff`)
       .then(async (r) => (r.ok ? await r.text() : `讀 diff 失敗：${r.status} ${await r.text()}`))
@@ -58,5 +61,6 @@ export function ReviewPanel({ pull, onDone }: { pull: PullRequest; onDone?: () =
       live = false;
     };
   }, [pull.number]);
+  if (SHOWCASE) return null;
   return <Review pull={pull} diff={diff} {...(onDone ? { onDone } : {})} />;
 }

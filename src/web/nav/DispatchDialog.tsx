@@ -1,6 +1,7 @@
 import { Modal } from "@mantine/core";
 import type { ReactNode } from "react";
 import { DispatchResult, type DispatchState } from "../dispatch/DispatchButton.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 // 跑派工的置中視窗。進行中寫進行中，回應回來換成回應，失敗顯示原因。
 // 關掉只是不看，派工照跑（重讀在 useDispatch，與視窗開不開無關）。
@@ -15,6 +16,7 @@ export function DispatchDialog({
   dispatch: DispatchState;
 }): ReactNode {
   const running = dispatch.run?.running ?? false;
+  if (SHOWCASE) return null;
   return (
     <Modal
       opened={opened}

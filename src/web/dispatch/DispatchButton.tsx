@@ -5,6 +5,7 @@ import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { GoTo } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 // 按鈕：正在跑時關掉。expanded 給頂端用：它帶 aria-expanded，指向結果面板。
 export function DispatchTrigger({
@@ -16,6 +17,7 @@ export function DispatchTrigger({
   onRun: () => void;
   expanded?: boolean;
 }): ReactNode {
+  if (SHOWCASE) return null;
   return (
     <Button
       type="button"
@@ -69,6 +71,7 @@ export function DispatchView({
   error?: string | undefined;
   onRun: () => void;
 }): ReactNode {
+  if (SHOWCASE) return null;
   return (
     <section className="dispatch" aria-label="派工">
       <DispatchTrigger running={run?.running ?? false} onRun={onRun} />
@@ -109,6 +112,7 @@ export function useDispatch(): DispatchState {
   }, [run?.running, refresh]);
 
   const onRun = (): void => {
+    if (SHOWCASE) return;
     setError(undefined);
     void sendAction("/api/dispatch/run", {}).then((r) => {
       if (!r.ok) setError(r.error);

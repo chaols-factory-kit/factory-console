@@ -11,6 +11,7 @@ import { MainNav } from "./NavBar.tsx";
 import { navModel } from "./navModel.ts";
 import { RepoChip } from "./RepoChip.tsx";
 import { SettingsMenu } from "./SettingsMenu.tsx";
+import { SnapshotTime } from "../showcase/SnapshotTime.tsx";
 import { useUsageMenuContext } from "../usage/UsageMenuContext.tsx";
 import { useVersionContext } from "../version/VersionContext.tsx";
 
@@ -61,6 +62,7 @@ export function TopBar({
           <MainNav current={v.current} tasks={tasks} />
         </div>
         <div className="top-right">
+          <SnapshotTime />
           <span data-top="bell">
             <Bell feed={feed} />
           </span>

@@ -320,6 +320,7 @@ async function main(): Promise<void> {
     source: config.source,
     hasCredential,
     webRoot: join(root, "dist", "web"),
+    showcaseRoot: join(root, "dist", "showcase"),
   });
   const lanAddress = addresses[1];
   for (const line of startupLines({

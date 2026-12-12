@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { DispatchState } from "../dispatch/DispatchButton.tsx";
 import { Action, ActionDispatch, ActionNewTask, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { DispatchDialog } from "./DispatchDialog.tsx";
 import { NewTaskDialog } from "./NewTaskDialog.tsx";
 
@@ -91,6 +92,7 @@ export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode
 
   const close = (): void => setDialog(null);
 
+  if (SHOWCASE) return null;
   return (
     <div className="action-menu" ref={root}>
       <UnstyledButton

@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { releasedGates } from "../../shared/effective.ts";
 import type { EventResult, GateSettings } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { LoosenDialog } from "../settings/LoosenDialog.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { reloadPage, SendStatus } from "./common.tsx";
@@ -57,6 +58,7 @@ export function NewTask({
   };
 
   const needsChoice = own && chosen === null;
+  if (SHOWCASE) return null;
   return (
     <section className="new-task" aria-label="新任務">
       <h2>新任務</h2>

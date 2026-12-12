@@ -4,6 +4,7 @@ import type { EventResult, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { formatTime } from "../time.ts";
 
@@ -59,6 +60,7 @@ export function MobileAnswer({ task, failure, number }: { task: Task | null; fai
   const [to, setTo] = useState<string>("");
   const chosen = options.includes(to) ? to : (options[0] ?? "");
 
+  if (SHOWCASE) return null;
   if (failure !== null) {
     return (
       <section>

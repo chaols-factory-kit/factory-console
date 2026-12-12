@@ -1,6 +1,7 @@
 import { Modal } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import { NewTask } from "../actions/NewTask.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 
 // 開任務的置中視窗，裡面是現在的標題加內文表單。
 // 成功就關；失敗保持開著（NewTask 自己顯示原因、不清欄位）。
@@ -8,6 +9,7 @@ import { NewTask } from "../actions/NewTask.tsx";
 // 焦點還給動作按鈕由 ActionMenu 做。
 export function NewTaskDialog({ opened, onClose }: { opened: boolean; onClose: () => void }): ReactNode {
   const [dirty, setDirty] = useState(false);
+  if (SHOWCASE) return null;
   return (
     <Modal
       opened={opened}

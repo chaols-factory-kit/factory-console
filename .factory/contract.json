@@ -3,10 +3,11 @@
   "product_form": "web",
   "design": { "system": "docs/design-system.md" },
   "preview": {
-    "up_command": "npm ci && npm run build && node scripts/showcase/start.mjs && CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start",
+    "up_command": "npm ci && npm run build && node scripts/showcase/start.mjs && npm run showcase:seed && npm run build:showcase && cp -r .factory/tmp/showcase-seed/. dist/showcase/ && CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start",
     "address": "http://127.0.0.1:4870",
     "ready_timeout_seconds": 600,
     "scenarios": [
+      {"name": "展示版", "how": "seed 模式，開 http://127.0.0.1:4870/showcase/（網址要有結尾的斜線）。純靜態檔，資料讀的是用 seed 產的樣本快照（up_command 建好放進 dist/showcase），server 只在 seed 模式送這個路徑。看頂端列的快照時間，以及產線地圖、站的抽屜、任務頁、動作紀錄頁都沒有動作控制項", "from": "specs/showcase-snapshot/"},
       {"name": "一類資料讀取失敗：規格", "how": "seed 模式，網址加 ?seed-fail=specs", "from": "specs/home-load-failed/"},
       {"name": "一類資料讀取失敗：動作紀錄", "how": "seed 模式，網址加 ?seed-fail=traces", "from": "specs/home-load-failed/"},
       {"name": "兩類都讀取失敗", "how": "seed 模式，網址加 ?seed-fail=specs,traces", "from": "specs/home-load-failed/"},

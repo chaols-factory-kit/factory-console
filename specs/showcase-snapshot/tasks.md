@@ -27,26 +27,32 @@
   - _Requirements: 5.5_
   - _Boundary: 快照核心_
 
-- [ ] 3. 展示版前端
-- [ ] 3.1 旗標、shim 與快照時間
+- [x] 3. 展示版前端
+- [x] 3.1 旗標、shim 與快照時間
   - `vite.config.ts` 加 `VITE_SHOWCASE` 輸出到 `dist/showcase` 與 `base`；新增 `flag.ts`、`shim.ts`、`SnapshotTime.tsx`、`Removed.tsx`；`main.tsx` 旗標時先裝 shim；`App.tsx` 頂端列放快照時間，旗標時不起輪詢計時器
   - `package.json` 加 `build:showcase`
   - 可觀察完成狀態：shim 對非 `GET` 丟錯且不發出請求；`GET` 找不到檔回 404 與 `Removed` 形狀，畫面顯示「展示版不提供」；不帶旗標的建置輸出不含 `shim`，既有測試全過
   - 驗證站證據：展示版頂端列每個畫面都看得到快照時間
   - _Requirements: 5.1, 5.3, 5.6, 5.7, 5.8_
   - _Boundary: 展示版前端_
-- [ ] 3.2 拿掉所有動作控制項
+  - _偏離原計畫：design 第 5 節寫 `base` 設為 repo 子路徑。實際用相對路徑 `./`：放在 Pages 的 repo 子路徑或本機任何目錄都找得到資產與快照，驗證站不用把預覽掛在固定子路徑。_
+  - _偏離原計畫：快照時間放在 `TopBar.tsx`（每一頁同一條頂端），不在 `App.tsx`；`App.tsx` 沒改，不起計時器是在 `usePoll`、`useBellFeed`、`useGateWatch` 三個 hook 裡檢查旗標。快照時間存在 `snapshotTime.ts`，shim 與 `SnapshotTime.tsx` 都從那裡讀，這樣不帶旗標的建置不會把 shim 帶進來。_
+  - _偏離原計畫：`main.tsx` 的動態載入直接寫 `import.meta.env.VITE_SHOWCASE === "1"`，不用 `SHOWCASE`，並在 `vite.config.ts` 用 `define` 把它內聯成字面值。跨模組的常數折不掉，shim 的 chunk 會留在一般建置裡。_
+  - _偏離原計畫（退回一輪，併入 #1049）：預覽要看得到展示版，design 沒寫。改了三處。一，`.factory/contract.json` 的 `preview.up_command` 在 `npm run build` 後接 `npm run showcase:seed`、`npm run build:showcase`，再把 `.factory/tmp/showcase-seed/` 複製進 `dist/showcase/`（建置 `emptyOutDir` 會清掉輸出目錄，所以快照要建完才放），最後才起 seed server。二，server 在 seed 模式把 `dist/showcase` 掛在同一個位址的 `/showcase/` 底下（`createApp` 的 `showcaseRoot`，`/showcase` 轉到 `/showcase/`）；github 模式不送，生產行為不變。驗證站只連得到 `preview.address`，另開埠連不到，所以不另起一個靜態 server。三，`scenarios` 加一條「展示版」。_
+- [x] 3.2 拿掉所有動作控制項
   - design 第 5 節列的元件在 `SHOWCASE` 為真時回傳 `null`：核准、退回、貼標籤、派工、重新整理、開任務、合併、審查按鈕
   - 可觀察完成狀態：以 `VITE_SHOWCASE=1` 渲染每一個列出的元件，斷言輸出為空；用 grep 式測試確認 `src/web/` 沒有第 5 節以外、直接發 `POST` 的元件漏掉旗標檢查
   - 驗證站證據：展示版四個畫面（產線地圖、站的抽屜、任務頁、動作紀錄頁）逐頁錄到沒有任何動作控制項
   - _Requirements: 5.2, 5.5_
   - _Boundary: 展示版前端_
-- [ ] 3.3 建置產物不含憑證與本機位址
+  - _偏離原計畫：grep 式測試找出第 5 節沒列、但直接發 `POST` 的三處，一併加旗標：`SettingsContent.tsx`（設定存檔，展示版也沒有 `/api/settings`）、`MobileSpec.tsx`（手機規格頁的核准與退回，只拿掉「你的決定」那一段，文件全文照看）、`actions/common.tsx` 的 `useSend`。另外 `DispatchTrigger`、`DispatchView`、`DispatchDialog`、`NewTaskDialog`、`ReviewPanel` 也回傳 `null`。`MobileAnswer` 照第 5 節整頁回傳 `null`，所以展示版在手機寬度的 `#/m-answer` 是空白頁。_
+- [x] 3.3 建置產物不含憑證與本機位址
   - 測試對 `dist/showcase` 跑 `check-secrets.mjs`，並掃 `127.0.0.1`、`localhost`、`/home/`
   - 可觀察完成狀態：樣本快照建出的 `dist/showcase` 掃描全過；塞一個 `ghp_` 字串時測試變紅
   - 驗證：沒有可操作的畫面（本項只有掃描測試）
   - _Requirements: 5.4_
   - _Boundary: 展示版前端_
+  - _偏離原計畫：建置產物裡有一處 `localhost`，是相依套件（檔案網址轉路徑）的錯誤訊息文字 `"localhost" or empty`，不是位址。位址掃描只例外這一句；測試另外塞 `http://localhost:4870`、`127.0.0.1`、`/home/` 各一個，確認會變紅。測試用的樣本快照是測試自己寫的一份最小快照，不是 `showcase:seed` 的輸出（那個要先 `npm run build` 起 seed 控制台，`npm test` 在 build 之前跑）。_
 
 - [ ] 2. 發布與排程
 - [ ] 2.1 發布與頻率上限

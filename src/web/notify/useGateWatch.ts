@@ -4,6 +4,7 @@ import { type HandlingCtx, isParked, NO_HANDLING_CTX, taskHandling } from "../..
 import type { Console, PollResponse, Task } from "../../shared/model.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
 import { mergePoll, openNumbers } from "../poll/mergePoll.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { sendDesktop } from "./desktop.ts";
 import type { ToastBatch } from "./matchToast.ts";
 
@@ -49,7 +50,7 @@ export function useGateWatch(input: {
   const step = useRef(0);
 
   useEffect(() => {
-    if (onHome || !ready) return;
+    if (SHOWCASE || onHome || !ready) return;
     let stopped = false;
     let timer: number | undefined;
     let ctl: AbortController | null = null;

@@ -39,6 +39,8 @@ export interface AppOptions {
   // 由 main.ts 注入。app 不匯入 credential，拿不到憑證本身。
   hasCredential: () => boolean;
   webRoot: string;
+  // 展示版的建置產物（dist/showcase）。只有 seed 模式才會用它，掛在 /showcase/。
+  showcaseRoot?: string;
   // 「現在」。seed 模式由 main.ts 注入固定的時間；沒給就是處理請求的時間。
   now?: () => string;
   // server 啟動的時間（ISO）。由 main.ts 記一次；seed 模式用固定時間。
@@ -280,9 +282,15 @@ export function createApp(opts: AppOptions): Hono {
   // 靜態檔：dist/web。其他一律 404。
   app.get("*", async (c) => {
     if (c.req.path.startsWith("/api/")) return c.text("找不到", 404);
-    const rel = c.req.path === "/" ? "index.html" : decodeURIComponentSafe(c.req.path.slice(1));
+    // 展示版（dist/showcase）只在 seed 模式、掛在 /showcase/ 底下送出，給預覽與驗證站看。
+    // 生產（github 模式）不送它。
+    const inShowcase = opts.source === "seed" && opts.showcaseRoot !== undefined && c.req.path.startsWith("/showcase");
+    if (inShowcase && c.req.path === "/showcase") return c.redirect("/showcase/", 302);
+    if (inShowcase && !c.req.path.startsWith("/showcase/")) return c.text("找不到", 404);
+    const path = inShowcase ? c.req.path.slice("/showcase".length) : c.req.path;
+    const rel = path === "/" ? "index.html" : decodeURIComponentSafe(path.slice(1));
     if (rel === undefined) return c.text("找不到", 404);
-    const root = resolve(opts.webRoot);
+    const root = resolve(inShowcase ? (opts.showcaseRoot as string) : opts.webRoot);
     const full = resolve(join(root, rel));
     if (!full.startsWith(root + sep)) return c.text("找不到", 404);
     try {

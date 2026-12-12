@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { RetryBar } from "../retry/RetryBar.tsx";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import { GATES, GATE_LABEL, approvableGate, gateRequest, gateStates, isDocStale, type Gate } from "../specs/ApprovalBar.tsx";
@@ -177,8 +178,8 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
           {doc.content}
         </pre>
       </article>
-      <section aria-label="你的決定" className="m-decide">
-        {done ? (
+      <section aria-label="你的決定" className="m-decide" hidden={SHOWCASE}>
+        {SHOWCASE ? null : done ? (
           <p role="status">成功：已送出</p>
         ) : (
           <>
