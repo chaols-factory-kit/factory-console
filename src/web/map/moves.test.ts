@@ -32,9 +32,9 @@ describe("positionsOf", () => {
 });
 
 describe("visibleNumbers", () => {
-  it("每一框只收前 rows 張（量不到一排幾張，取每排一張的下限）；rows 是 0 的框不收", () => {
+  it("每一框只收前 rows 張（量不到一排幾張，取每排一張的下限）；「不處理」也一樣", () => {
     const ts = [task(1, "實作"), task(2, "實作"), task(3, "實作"), task(4, "實作"), task(5, "不處理")];
-    expect([...visibleNumbers(ts)].sort()).toEqual([1, 2]);
+    expect([...visibleNumbers(ts)].sort()).toEqual([1, 2, 5]);
   });
 });
 
@@ -91,8 +91,8 @@ describe("diffMoves", () => {
     expect(diffMoves(prev, ts).moved).toEqual([]);
   });
 
-  it("換進 cap 是 0 的框：不閃", () => {
-    expect(diffMoves(new Map([[1, "實作" as Box]]), [task(1, "不處理")]).moved).toEqual([]);
+  it("換進「不處理」：看得到就閃", () => {
+    expect(diffMoves(new Map([[1, "實作" as Box]]), [task(1, "不處理")]).moved).toEqual([1]);
   });
 
   it("多筆由小到大", () => {

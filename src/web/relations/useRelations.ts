@@ -6,7 +6,7 @@ import type { RelationsRetry } from "./RelationsRetryContext.ts";
 // failed：整個請求失敗（網路、502、回應讀不懂），每一筆都當 unreadable。
 export type RelationsState =
   | { phase: "loading" }
-  | { phase: "loaded"; status: RelationsResponse["status"]; relations: Record<number, Relations> }
+  | { phase: "loaded"; status: RelationsResponse["status"]; relations: Record<number, Relations>; refreshFailed?: boolean }
   | { phase: "failed"; reason: string };
 
 // 畫面上一筆任務的關係：讀取中，或一份 Relations。
@@ -74,6 +74,8 @@ export function useRelations(enabled: boolean): RelationsState {
 export function useRelationsFollowPoll(base: RelationsState, stamp: string | null): { state: RelationsState; retry: RelationsRetry } {
   const [latest, setLatest] = useState<RelationsState | null>(null);
   const [retrying, setRetrying] = useState(false);
+  // 最近一次輪詢重讀失敗：手上那一份是舊的。沒有的那一筆要回到「讀取失敗」，不能一直停在「讀取中」。
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const busy = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -86,7 +88,13 @@ export function useRelationsFollowPoll(base: RelationsState, stamp: string | nul
     if (stamp === null) return;
     let alive = true;
     void loadRelations().then((s) => {
-      if (alive && s.phase === "loaded") setLatest(s);
+      if (!alive) return;
+      if (s.phase === "loaded") {
+        setLatest(s);
+        setRefreshFailed(false);
+      } else {
+        setRefreshFailed(true);
+      }
     });
     return () => {
       alive = false;
@@ -99,12 +107,16 @@ export function useRelationsFollowPoll(base: RelationsState, stamp: string | nul
     void loadRelations().then((s) => {
       busy.current = false;
       if (!mounted.current) return;
-      if (s.phase === "loaded") setLatest(s);
+      if (s.phase === "loaded") {
+        setLatest(s);
+        setRefreshFailed(false);
+      }
       setRetrying(false);
     });
   }, []);
-  const state = latest ?? base;
-  return { state, retry: { failed: state.phase === "failed", retrying, retry } };
+  const held = latest ?? base;
+  const state: RelationsState = refreshFailed && held.phase === "loaded" ? { ...held, refreshFailed: true } : held;
+  return { state, retry: { failed: state.phase === "failed" || refreshFailed, retrying, retry } };
 }
 
 // 取某一筆任務的關係。整個請求失敗，或最上層 ok 卻沒有這一筆，都是 unreadable。
@@ -112,5 +124,6 @@ export function relationOf(state: RelationsState, number: number): RelationView 
   if (state.phase === "loading") return { status: "loading" };
   if (state.phase === "failed") return empty("unreadable", state.reason);
   if (state.status === "no-credential") return empty("no-credential");
-  return state.relations[number] ?? empty("unreadable", "回應裡沒有這一筆");
+  // 沒有這一筆：關聯比任務舊（還沒讀到）。重讀失敗過才算讀不到。
+  return state.relations[number] ?? (state.refreshFailed ? empty("unreadable", "回應裡沒有這一筆") : { status: "loading" });
 }

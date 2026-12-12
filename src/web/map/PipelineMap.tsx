@@ -61,7 +61,6 @@ export function bandIsEmpty(tasks: Task[], row: Row): boolean {
 }
 
 // 框裡的卡片橫著排。一排幾張看 box-cards 的內寬（useCardsPerRow），畫前 perRow × rows 張，其餘收成「＋N 筆」。
-// rows 是 0（不處理）不畫卡，只留「＋N 筆」（N 是全部），點它或框名才列出來。
 function BoxCards({
   cell,
   tasks,
@@ -87,13 +86,11 @@ function BoxCards({
   const more = tasks.length - shown.length;
   return (
     <>
-      {cell.rows === 0 ? null : (
-        <div ref={ref} className="box-cards">
-          {shown.map((t) => (
-            <MapCard key={t.number} task={t} now={now} flash={flashing.has(t.number)} view={kinds.get(t.number)} relations={relations} />
-          ))}
-        </div>
-      )}
+      <div ref={ref} className="box-cards">
+        {shown.map((t) => (
+          <MapCard key={t.number} task={t} now={now} flash={flashing.has(t.number)} view={kinds.get(t.number)} relations={relations} />
+        ))}
+      </div>
       {more > 0 ? (
         <UnstyledButton type="button" data-nav="" className="more" onClick={() => onPick(cell.box)}>
           ＋<span className="tabular-nums">{more}</span> 筆

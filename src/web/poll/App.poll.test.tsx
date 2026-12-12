@@ -222,7 +222,8 @@ describe("首頁重讀時關係一起重讀（#682）", () => {
     const host = await mount();
     await act(async () => box(host, "實作").querySelector<HTMLButtonElement>(".box-head")!.click());
     const unknown = (): number => host.querySelectorAll('.mc-block[data-block="unknown"]').length;
-    expect(unknown()).toBe(1); // 7 的關係是空的
+    expect(unknown()).toBe(0); // 7 的關係是空的：還沒讀到，不是讀不到
+    expect(host.querySelectorAll('.mc-block[data-block="pending"]').length).toBe(1);
     await wait(700);
     expect(relationCalls).toBeGreaterThanOrEqual(1);
     expect(host.textContent).toContain("任務8");

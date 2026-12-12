@@ -24,8 +24,8 @@
   - _Boundary: 通知_
   - 驗證：沒有可操作的畫面，證據指向測試
 
-- [ ] 3. 動作元件
-- [ ] 3.1 `WontDoActions`
+- [x] 3. 動作元件
+- [x] 3.1 `WontDoActions`
   - 新增 `src/web/actions/WontDo.tsx`：顯示理由、「關掉」、「送回分辨」與選填的理由輸入欄
   - 理由取法照 design 6.3：「分辨」站最後一則留言，沒有就取所有站最後一則，都沒有寫「沒有留言」
   - 只對傳進來的那一筆送；用 `useSend` 與 `SendStatus`；任務不是開著且只帶 `fac-wont-do` 時回 `null`
@@ -35,14 +35,14 @@
   - _Boundary: 動作元件_
   - 驗證：沒有可操作的畫面（還沒接到任何頁面），證據指向測試
 
-- [ ] 4. 畫卡與接上
-- [ ] 4.1 框畫卡
+- [x] 4. 畫卡與接上
+- [x] 4.1 框畫卡
   - `src/web/map/layout.ts` 的「不處理」`rows` 改 2；`PipelineMap.tsx` 拿掉 `rows === 0` 的分支與註解
   - `layout.test.ts` 跟著改
   - 可觀察完成狀態：`layout.test.ts` 看得到「不處理」`rows` 是 2；`Home.test.tsx` 第 320 行改成「不處理畫卡；超過一框放得下的筆數，剩下的收成「＋N 筆」」並通過；沒有任務的「不處理」框仍是空框
   - _Requirements: 1.1, 1.3_
   - _Boundary: 畫卡與接上_
-- [ ] 4.2 抽屜與任務頁接上
+- [x] 4.2 抽屜與任務頁接上
   - `StationDrawer.tsx`：`name === "不處理"` 時，每張卡在 `<a>` 外面接 `WontDoActions`；其他站不變
   - `src/web/detail/Now.tsx`：`box === "不處理"` 接 `WontDoActions`
   - `scripts/seed-verify.mjs` 的 `fac-wont-do` 任務若沒有分辨站或裁決的留言，補一則，驗證站才錄得到理由

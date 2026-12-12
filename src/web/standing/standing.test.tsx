@@ -583,7 +583,7 @@ describe("StatusRow", () => {
       expect(top(host)).not.toContain("關聯未知");
     });
     it("讀不到擋住者：同一行加寫「關聯未知 U」", async () => {
-      const host = await mountWith(tasks(), loaded({ 5: rel([]) }));
+      const host = await mountWith(tasks(), { phase: "loaded", status: "ok", relations: { 5: rel([]) }, refreshFailed: true });
       expect(top(host)).toContain("等待中 0・關聯未知 1");
     });
     it("待派工 0、等待中大於 0：沒有 is-zero；兩者都 0：有 is-zero", async () => {
