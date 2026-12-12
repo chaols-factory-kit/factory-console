@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EventResult, GateSettings } from "../../shared/model.ts";
@@ -82,10 +84,8 @@ const cell = (id: string, label: "停" | "自動"): HTMLInputElement => {
   return (el.checked === (label === "自動") ? ({ click: () => {} } as unknown as HTMLInputElement) : el);
 };
 const isStop = (id: string): boolean => !sw(id).checked;
-// 站列的開關（審查、驗證一列；規格站列）。
-const stationSw = (station: string): HTMLInputElement =>
-  q(`section[aria-label="${station}"] .settings-station-row input[type="checkbox"]`) as HTMLInputElement;
-const SPEC_IDS = ["requirements", "design", "tasks"];
+const saveBtnIn = (name: "parallel" | "gates"): HTMLButtonElement =>
+  [...q(`.settings-zone-${name}`).querySelectorAll("button")].find((b) => b.textContent === "儲存")!;
 const named = (): GateSettings["gates"] => IDS.map((id, i) => ({ id, name: GATE_NAMES[i]! }));
 async function typeParallel(v: string): Promise<void> {
   const input = q('input[aria-label="工人數"]') as HTMLInputElement;
@@ -119,23 +119,33 @@ describe("SettingsContent", () => {
     expect(text()).not.toContain("自訂");
   });
 
-  it("模式一條四選一：名字下一行「N 關人決定」；沒有停的寫「全自動」", async () => {
-    await render(settings());
+  it("模式一條四選一：名字下一行「n 關自動」；全 auto 寫「全自動」，全 stop 寫「全親自」", async () => {
+    const mid = { ...all("stop"), review: "auto" as const, verify: "auto" as const };
+    await render(settings({ presets: [...PRESETS, { id: "mid", name: "中間", label: "fac-gate-pm", gates: mid }] }));
     const bar = q(".settings-presets");
-    expect(bar.querySelectorAll('input[type="radio"]')).toHaveLength(PRESETS.length);
-    expect(bar.textContent).toContain(`${IDS.length} 關人決定`);
-    expect(bar.textContent).toContain("全自動");
-    expect(bar.textContent).not.toMatch(/停 /);
-    expect(bar.textContent).not.toContain("不停");
+    expect(bar.querySelectorAll('input[type="radio"]')).toHaveLength(PRESETS.length + 1);
+    const smalls = [...bar.querySelectorAll("small")].map((s) => s.textContent);
+    expect(smalls).toEqual(["全親自", "全自動", "2 關自動"]);
+    expect(bar.textContent).not.toContain("關人決定");
   });
 
-  it("parallel 為 null：「沒有設定」只在數字框裡，只出現一次", async () => {
+  it("parallel 為 null：輸入框空白，沒有「沒有設定」", async () => {
     await render(settings({ parallel: null }));
     const input = q('input[aria-label="工人數"]') as HTMLInputElement;
     expect(input.value).toBe("");
-    expect(input.getAttribute("placeholder")).toBe("沒有設定");
-    expect(text()).not.toContain("沒有設定");
-    expect(document.body.innerHTML.split("沒有設定")).toHaveLength(2);
+    expect(input.getAttribute("placeholder")).toBeNull();
+    expect(document.body.innerHTML).not.toContain("沒有設定");
+    expect(text()).not.toContain("請填工人數");
+  });
+
+  it("工人數清成空白：寫原因「請填工人數，1 到 32 的整數」，不開放儲存", async () => {
+    await render(settings());
+    await typeParallel("");
+    expect(text()).toContain("請填工人數，1 到 32 的整數");
+    expect(saveBtn().disabled).toBe(true);
+    await typeParallel("0");
+    expect(text()).toContain("要在 1 到 32 之間");
+    expect(saveBtn().disabled).toBe(true);
   });
 
   it("數字框：1 到 32", async () => {
@@ -159,14 +169,12 @@ describe("SettingsContent", () => {
     expect(input.value).toBe("1");
   });
 
-  it("拿掉的字不在頁面上；標題是「決定模式」，有副標與說明，沒有暫停區", async () => {
+  it("拿掉的字不在頁面上；標題是「決定模式」，沒有副標與說明，沒有暫停區", async () => {
     await render(settings({ legacy: { when: ["fac-kind-copy"] } }));
-    for (const gone of ["現在用的是舊的", "不論怎麼設", "下一次排任務起生效", "工廠", "暫停", "外迴圈"]) {
+    for (const gone of ["現在用的是舊的", "不論怎麼設", "下一次排任務起生效", "工廠", "暫停", "外迴圈", "開啟=自動決定", "任務貼了模式的標籤", "沒有設定"]) {
       expect(text()).not.toContain(gone);
     }
     expect(q(".settings-title").textContent).toBe("決定模式");
-    expect(text()).toContain("開啟=自動決定");
-    expect(text()).toContain("任務貼了模式的標籤，會蓋過這裡的設定");
   });
 
   it("五格按站分組：站名順序跟 gates 一致、站名旁有圖示；審查、驗證一列沒有格名；開關旁沒有停或自動", async () => {
@@ -184,11 +192,41 @@ describe("SettingsContent", () => {
     expect(text()).not.toContain("看證據後合併");
     for (const station of ["審查", "驗證"]) {
       const row = q(`section[aria-label="${station}"]`);
-      expect(row.textContent).toBe(station);
+      expect(row.querySelector(".settings-station-title")!.textContent).toBe(station);
       expect(row.querySelector("input")!.getAttribute("aria-label")).toBe(station);
     }
-    for (const s of document.querySelectorAll(".settings-station")) expect(s.textContent).not.toMatch(/停|自動/);
+    for (const s of document.querySelectorAll(".settings-station")) expect(s.textContent).not.toContain("停");
     expect(document.querySelectorAll(".settings-switch-text")).toHaveLength(0);
+  });
+
+  it("規格那一列沒有開關，它底下三個子關卡各一個；審查、驗證各一個", async () => {
+    await render(settings({ gates: named() }));
+    const spec = q('section[aria-label="規格"]');
+    expect(spec.querySelector(".settings-station-row [role=switch]")).toBeNull();
+    expect(spec.querySelector(".settings-station-row input")).toBeNull();
+    expect(spec.querySelectorAll(".settings-subgate [role=switch]")).toHaveLength(3);
+    for (const station of ["審查", "驗證"]) expect(q(`section[aria-label="${station}"]`).querySelectorAll("[role=switch]")).toHaveLength(1);
+    expect(document.querySelectorAll("[role=switch]")).toHaveLength(5);
+    expect(document.querySelector('[aria-checked="mixed"],[data-mixed]')).toBeNull();
+  });
+
+  it("開關標字：stop 標「親自」、auto 標「自動」；開關在固定右欄", async () => {
+    await render(settings({ cells: { ...all("stop"), review: "auto" } }));
+    const label = (id: string): string => q(`[data-gate="${id}"] .settings-switch`).textContent ?? "";
+    expect(label("review")).toContain("自動");
+    expect(label("review")).not.toContain("親自");
+    expect(label("verify")).toContain("親自");
+    expect(label("verify")).not.toContain("自動");
+    for (const id of IDS) expect(q(`[data-gate="${id}"] .settings-switch`).closest(".settings-switch-col")).not.toBeNull();
+  });
+
+  it("樣式：.settings-switch 寬 52 高 24；右側欄固定寬度", () => {
+    const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    const rule = (sel: string): string => css.match(new RegExp(`(?:^|\\n)${sel.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+    expect(rule(".settings-switch")).toMatch(/width:\s*52px/);
+    expect(rule(".settings-switch")).toMatch(/height:\s*24px/);
+    expect(rule(".settings-switch-col")).toMatch(/width:\s*52px/);
+    expect(css).not.toContain("settings-popover-foot");
   });
 
   it("規格一列加三個縮排的子關卡；審查、驗證沒有子關卡", async () => {
@@ -211,36 +249,16 @@ describe("SettingsContent", () => {
     await click(sw("review"));
     await click(saveBtn());
     await click(findBtn("我了解")!);
-    expect(save).toHaveBeenCalledWith({ cells: { ...all("stop"), verify: "auto" }, parallel: 3, sha: "sha1" });
+    expect(save).toHaveBeenCalledWith({ cells: { ...all("stop"), verify: "auto" }, sha: "sha1" });
   });
 
-  it("規格開關：三格全 auto 打開、全 stop 關掉、其餘混合", async () => {
-    await render(settings({ gates: named(), cells: all("auto") }));
-    expect(stationSw("規格").checked).toBe(true);
-    expect(stationSw("規格").getAttribute("aria-checked")).toBeNull();
-    await click(sw("design"));
-    expect(stationSw("規格").getAttribute("aria-checked")).toBe("mixed");
-    await click(sw("requirements"));
-    await click(sw("tasks"));
-    expect(stationSw("規格").checked).toBe(false);
-    expect(stationSw("規格").getAttribute("aria-checked")).toBeNull();
-  });
-
-  it("規格開關：混合切成三格全 auto；全 auto 切成三格全 stop", async () => {
-    await render(settings({ gates: named(), cells: { ...all("stop"), design: "auto" } }));
-    expect(stationSw("規格").getAttribute("aria-checked")).toBe("mixed");
-    await click(stationSw("規格"));
-    for (const id of SPEC_IDS) expect(isStop(id)).toBe(false);
-    await click(stationSw("規格"));
-    for (const id of SPEC_IDS) expect(isStop(id)).toBe(true);
-  });
-
-  it("規格有一格讀不懂：規格列寫讀不懂、沒有開關，子關卡各自照舊", async () => {
+  it("規格有一格讀不懂：只有那一格寫讀不懂、不畫開關，其他格照舊", async () => {
     await render(settings({ gates: named(), cells: { ...all("stop"), design: "unreadable" }, saveable: false }));
     const row = q('section[aria-label="規格"] .settings-station-row');
-    expect(row.textContent).toContain("讀不懂");
     expect(row.querySelector("input")).toBeNull();
     expect(q('[data-gate="design"]').textContent).toContain("讀不懂");
+    expect(q('[data-gate="design"] .settings-switch-col').textContent).toBe("讀不懂");
+    expect(q('[data-gate="design"] input')).toBeNull();
     expect(q('[data-gate="requirements"] input[type="checkbox"]')).not.toBeNull();
   });
 
@@ -257,38 +275,101 @@ describe("SettingsContent", () => {
     expect(q('[data-gate="review"]').textContent).toContain("格-review");
   });
 
-  it("剛打開沒有儲存列；改一格後有「還原」與「儲存」，還原回原值並收起；列在中間之後", async () => {
+  const zone = (name: "parallel" | "gates"): HTMLElement => q(`.settings-zone-${name}`);
+  const after = (a: Element, b: Element): boolean => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("剛打開沒有還原與儲存；工人數改了才出現，在輸入框正下方；還原回原值並收起", async () => {
     await render(settings());
     expect(findBtn("儲存")).toBeUndefined();
     expect(findBtn("還原")).toBeUndefined();
-    await click(cell("review", "自動"));
     await typeParallel("5");
     expect(findBtn("儲存")).toBeDefined();
     expect(findBtn("還原")).toBeDefined();
-    const content = q(".settings-content");
-    expect(content.contains(findBtn("儲存")!)).toBe(true);
+    expect(zone("parallel").contains(findBtn("儲存")!)).toBe(true);
+    expect(zone("gates").contains(findBtn("儲存")!)).toBe(false);
+    expect(after(q('input[aria-label="工人數"]'), findBtn("儲存")!)).toBe(true);
+    expect(after(findBtn("儲存")!, q(".settings-title"))).toBe(true);
+    expect(q(".settings-zone-parallel .settings-save").previousElementSibling).toBe(q(".settings-parallel-row"));
     await click(findBtn("還原")!);
-    expect(isStop("review")).toBe(true);
     expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("3");
     expect(findBtn("儲存")).toBeUndefined();
   });
 
-  it("儲存列畫進外框給的位置（portal），在中間之後", async () => {
-    const slot = document.createElement("div");
-    const host = document.createElement("div");
-    document.body.append(host, slot);
-    await act(async () => {
-      createTestRoot(host).render(
-        <Providers>
-          <SettingsContent load={async () => settings()} save={async () => ({ ok: true }) as EventResult} saveSlot={slot} />
-        </Providers>,
-      );
-    });
-    expect(slot.childElementCount).toBe(0);
+  it("決定模式改了才有存檔列：在區內底部，寫「決定模式有改動，還沒存」；還原回原值並收起", async () => {
+    await render(settings());
+    expect(text()).not.toContain("決定模式有改動，還沒存");
     await click(cell("review", "自動"));
-    expect(slot.textContent).toContain("儲存");
-    expect(host.textContent).not.toContain("儲存");
-    expect(host.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const g = zone("gates");
+    expect(g.contains(findBtn("儲存")!)).toBe(true);
+    expect(g.querySelector(".settings-save")!.textContent).toContain("決定模式有改動，還沒存");
+    expect(g.lastElementChild).toBe(g.querySelector(".settings-save"));
+    expect(zone("parallel").querySelector(".settings-save")).toBeNull();
+    await click(findBtn("還原")!);
+    expect(isStop("review")).toBe(true);
+    expect(findBtn("儲存")).toBeUndefined();
+  });
+
+  it("外觀沒有還原與儲存：內容裡沒有外觀區", async () => {
+    await render(settings());
+    expect(q(".settings-content").textContent).not.toContain("外觀");
+  });
+
+  it("工人數的儲存只送 parallel 與 sha，不跳對話框，成功只換工人數草稿", async () => {
+    const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
+    const load = vi.fn().mockResolvedValueOnce(settings()).mockResolvedValue(settings({ parallel: 5, factory_sha: "sha2" }));
+    await render(settings(), save, load);
+    await typeParallel("5");
+    await click(cell("verify", "自動"));
+    await click(saveBtnIn("parallel"));
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(save).toHaveBeenCalledWith({ parallel: 5, sha: "sha1" });
+    expect(Object.keys(save.mock.calls[0]![0] as object)).not.toContain("cells");
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("5");
+    expect(zone("parallel").querySelector(".settings-save-actions")).toBeNull();
+    // 決定模式的草稿與存檔列還在。
+    expect(isStop("verify")).toBe(false);
+    expect(zone("gates").textContent).toContain("決定模式有改動，還沒存");
+  });
+
+  it("決定模式的儲存只送 cells 與 sha；存完另一區草稿與存檔列還在", async () => {
+    const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(settings())
+      .mockResolvedValue(settings({ cells: { ...all("stop"), review: "auto" }, factory_sha: "sha2" }));
+    await render(settings(), save, load);
+    await typeParallel("7");
+    await click(cell("review", "自動"));
+    await click(saveBtnIn("gates"));
+    await click(findBtn("我了解")!);
+    expect(save).toHaveBeenCalledWith({ cells: { ...all("stop"), review: "auto" }, sha: "sha1" });
+    expect(Object.keys(save.mock.calls[0]![0] as object)).not.toContain("parallel");
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("7");
+    expect(zone("parallel").contains(findBtn("儲存")!)).toBe(true);
+    expect(zone("gates").querySelector(".settings-save-actions")).toBeNull();
+    expect(zone("gates").textContent).toContain("已儲存");
+  });
+
+  it("一區在送時，另一區的儲存不開放", async () => {
+    let release: (r: EventResult) => void = () => {};
+    const save = () => new Promise<EventResult>((res) => (release = res));
+    await render(settings(), save);
+    await typeParallel("4");
+    await click(cell("review", "自動"));
+    await click(saveBtnIn("parallel"));
+    expect(saveBtnIn("gates").disabled).toBe(true);
+    await act(async () => release({ ok: true }));
+  });
+
+  it("「別人先改了」只換那一區：另一區草稿不動", async () => {
+    const load = vi.fn().mockResolvedValueOnce(settings()).mockResolvedValue(settings({ parallel: 9, factory_sha: "sha2" }));
+    await render(settings(), async () => ({ ok: false, error: "別人先改了 factory.json，請重新整理後再存" }), load);
+    await click(cell("review", "自動"));
+    await typeParallel("4");
+    await click(saveBtnIn("parallel"));
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("9");
+    expect(isStop("review")).toBe(false);
+    expect(zone("gates").textContent).toContain("決定模式有改動，還沒存");
   });
 
   it("送出中有狀態字", async () => {
@@ -337,7 +418,7 @@ describe("SettingsContent", () => {
     await click(cell("review", "停"));
     await click(saveBtn());
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(save).toHaveBeenCalledWith({ cells: { ...all("auto"), review: "stop" }, parallel: 3, sha: "sha1" });
+    expect(save).toHaveBeenCalledWith({ cells: { ...all("auto"), review: "stop" }, sha: "sha1" });
     expect(q(".settings-save").textContent).toContain("已儲存");
     expect(text()).not.toContain("生效");
   });
