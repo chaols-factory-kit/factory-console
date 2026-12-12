@@ -10,8 +10,8 @@
   - _Boundary: 共用 skeleton_
   - 驗證：沒有可操作的畫面（還沒有人用它）
 
-- [ ] 2. 鈴鐺占位
-- [ ] 2.1 鈴鐺讀取中畫照 `BellRow` 的列
+- [x] 2. 鈴鐺占位
+- [x] 2.1 鈴鐺讀取中畫照 `BellRow` 的列
   - `Bell.tsx` 的 loading 分支：保留外層 `bell-skeleton`（`role="status"`、`aria-label="讀取中"`）與 5 列
   - 每列高度 `--bell-row-h`，列內在圖示、路線（兩塊）、標題、時間的位置各放一個 `Skel`；不畫未讀點與日期標題
   - 拿掉 `.bell-skel-row` 的灰色整列樣式，換成列的版面樣式
