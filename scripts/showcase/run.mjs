@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_BASE } from "./allowlist.mjs";
 import { MAX_PER_HOUR, acquireLock, publishSnapshot, readState, recentPushes, writeState, HOUR_MS } from "./publish.mjs";
+import { liveFailed, runLiveCheck } from "./live-check.mjs";
 import { makeCtx } from "./seed-snapshot.mjs";
 import { runSnapshot } from "./snapshot.mjs";
 
@@ -30,6 +31,7 @@ export async function runOnce({
   now = () => Date.now(),
   snapshot = runSnapshot,
   publish = publishSnapshot,
+  fetchImpl = globalThis.fetch,
 } = {}) {
   mkdirSync(stateDir, { recursive: true });
   const logFile = join(stateDir, "run.log");
@@ -43,6 +45,25 @@ export async function runOnce({
     return { status: "busy" };
   }
   try {
+    const result = await round();
+    // 檢查在原本流程之後、鎖放掉之前：每輪最多一次。例外一律轉成 check-failed，不改原結果。
+    let live;
+    try {
+      live = await runLiveCheck({ remote, stateDir, log, fetchImpl });
+    } catch {
+      live = { state: "check-failed", kind: "other" };
+      try {
+        log("線上檢查失敗 other");
+      } catch {
+        // 日誌寫不了也不改原結果
+      }
+    }
+    return { ...result, live };
+  } finally {
+    lock.release();
+  }
+
+  async function round() {
     if (!existsSync(join(siteDir, "index.html"))) {
       log(`失敗 other：${siteDir} 沒有 index.html，先 npm run build:showcase`);
       return { status: "no-site" };
@@ -84,15 +105,18 @@ export async function runOnce({
     writeState(stateFile, { manifest: { files: r.manifest.files }, pushes });
     log(`已推送，${Object.keys(r.manifest.files).length} 個檔`);
     return { status: "published" };
-  } finally {
-    lock.release();
   }
+}
+
+// main() 的結束碼：原本的失敗狀態，或線上是空白。檢查失敗與 ok 不影響。
+export function shouldFail(r) {
+  const failed = ["snapshot-failed", "scan-hit", "push-failed", "no-site"].includes(r.status);
+  return failed || liveFailed(r.live);
 }
 
 async function main() {
   const r = await runOnce();
-  const failed = ["snapshot-failed", "scan-hit", "push-failed", "no-site"].includes(r.status);
-  process.exit(failed ? 1 : 0);
+  process.exit(shouldFail(r) ? 1 : 0);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
