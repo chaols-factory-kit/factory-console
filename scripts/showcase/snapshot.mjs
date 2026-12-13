@@ -11,6 +11,9 @@ export const MANIFEST_VERSION = 1;
 
 export class SnapshotError extends Error {}
 
+const SETTINGS_KEYS = ["status", "error", "gates", "presets", "cells", "preset", "parallel", "legacy", "saveable", "always_stop", "reviewed_label"];
+const SETTINGS_ERROR = "設定讀不到";
+
 function assertLocal(base) {
   let u;
   try {
@@ -115,6 +118,15 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
   const pollBody = raw.get("/api/poll");
   if (pollBody && Array.isArray(pollBody.tasks)) {
     raw.set("/api/poll", { ...pollBody, tasks: pollBody.tasks.filter((t) => inWindow.has(t?.number)) });
+  }
+  // 設定只留白名單欄位（不用黑名單：後端多一個欄位不會自己漏出去）。
+  // status 不是 ok 時 error 是帶路徑與狀態碼的原文，換成固定字。
+  const settingsBody = raw.get("/api/settings");
+  if (settingsBody && typeof settingsBody === "object" && !Array.isArray(settingsBody)) {
+    const kept = {};
+    for (const k of SETTINGS_KEYS) if (k in settingsBody) kept[k] = settingsBody[k];
+    if (kept.status !== "ok") kept.error = SETTINGS_ERROR;
+    raw.set("/api/settings", kept);
   }
   const specs = raw.get("/api/specs")?.specs;
   if (!Array.isArray(specs)) throw new SnapshotError("/api/specs 沒有 specs 陣列");

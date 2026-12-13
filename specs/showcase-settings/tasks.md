@@ -1,7 +1,7 @@
 # 實作任務 — showcase-settings
 
-- [ ] 1. 快照收進設定
-- [ ] 1.1 快照讀 `/api/settings`，裁欄位，換掉 `error`
+- [x] 1. 快照收進設定
+- [x] 1.1 快照讀 `/api/settings`，裁欄位，換掉 `error`
   - `allowlist.mjs`：`FIXED_PATHS` 加 `/api/settings`，`DENY_RULES` 拿掉設定那一條，註解寫新的理由
   - `snapshot.mjs`：讀到設定後只留 `status`、`error`、`gates`、`presets`、`cells`、`preset`、`parallel`、`legacy`、`saveable`、`always_stop`、`reviewed_label`；`status` 不是 `ok` 時 `error` 換成固定字 `設定讀不到`；再進既有的 `filterValue`
   - `snapshot.test.mjs`：加設定相關案例，請求預算上限加一

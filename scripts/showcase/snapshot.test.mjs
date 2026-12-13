@@ -51,11 +51,13 @@ function fakeConsole({ tasks = [{ number: 1, state: "open" }], specs = [{ name: 
 }
 
 describe("allowlist", () => {
-  it("settings、證據、diff、health 不收，每一項有理由", () => {
-    for (const p of ["/api/settings", "/api/pulls/3/evidence/a.png", "/api/pulls/3/diff", "/api/health"]) {
+  it("證據、diff、health 不收，每一項有理由；settings 收", () => {
+    for (const p of ["/api/pulls/3/evidence/a.png", "/api/pulls/3/diff", "/api/health"]) {
       expect(isDenied(p)).toBe(true);
       expect(reasonFor(p)).toMatch(/\S/);
     }
+    expect(isDenied("/api/settings")).toBe(false);
+    expect(FIXED_PATHS).toContain("/api/settings");
     expect(isDenied("/api/load")).toBe(false);
   });
 
@@ -165,7 +167,57 @@ describe("takeSnapshot", () => {
     expect(c.calls.filter((x) => /^\/api\/(notifications|version)/.test(x.path))).toEqual([]);
     expect(paths).toContain("/api/specs/a");
     expect(paths).toContain("/api/specs/b");
-    expect(paths).not.toContain("/api/settings");
+    expect(paths).toContain("/api/settings");
+  });
+
+  describe("設定", () => {
+    const settings = {
+      status: "ok",
+      error: null,
+      gates: { spec: true },
+      presets: [{ id: "a" }],
+      cells: { normal: "auto" },
+      preset: "a",
+      parallel: 2,
+      legacy: false,
+      saveable: true,
+      always_stop: ["x"],
+      reviewed_label: "fac-gate-reviewed",
+      factory_sha: "abc123",
+      surprise: "多塞的欄位",
+    };
+
+    it("只留白名單欄位，沒有 factory_sha 與未知欄位，寫出 api/settings.json", async () => {
+      const c = fakeConsole({ override: { "/api/settings": settings } });
+      const out = join(tmp(), "out");
+      const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out });
+      expect(r.manifest.files["/api/settings"].file).toBe("settings.json");
+      const text = readFileSync(join(out, "api", "settings.json"), "utf8");
+      expect(text).not.toContain("factory_sha");
+      expect(text).not.toContain("surprise");
+      const v = JSON.parse(text);
+      expect(v.parallel).toBe(2);
+      expect(v.reviewed_label).toBe("fac-gate-reviewed");
+      expect(Object.keys(v).sort()).toEqual(
+        ["status", "error", "gates", "presets", "cells", "preset", "parallel", "legacy", "saveable", "always_stop", "reviewed_label"].sort(),
+      );
+    });
+
+    it("status 不是 ok 時 error 只剩固定字", async () => {
+      const c = fakeConsole({
+        override: { "/api/settings": { ...settings, status: "unreadable", error: "讀不到 /home/alice/x/factory.json：404" } },
+      });
+      const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
+      expect(r.files.get("/api/settings").error).toBe("設定讀不到");
+      expect(r.files.get("/api/settings").status).toBe("unreadable");
+    });
+
+    it("設定裡塞 ghp_ 字串，那個欄位變成 Removed", async () => {
+      const c = fakeConsole({ override: { "/api/settings": { ...settings, preset: "ghp_abcDEF0123456789" } } });
+      const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
+      expect(r.files.get("/api/settings").preset).toEqual(REMOVED);
+      expect(r.removed).toContain("/api/settings#preset");
+    });
   });
 
   it("帶 If-None-Match，收到 304 沿用上次的內容", async () => {
@@ -209,7 +261,7 @@ describe("takeSnapshot", () => {
     await expect(takeSnapshot({ base: BASE, fetch, ctx: CTX })).rejects.toThrow();
   });
 
-  it("請求數不隨任務數增加，且不超過寫死的上限（16 + 規格數）", async () => {
+  it("請求數不隨任務數增加，且不超過寫死的上限（17 + 規格數）", async () => {
     const specs = Array.from({ length: 6 }, (_, i) => ({ name: `s${i}` }));
     const counts = [];
     for (const N of [3, 300]) {
@@ -217,7 +269,7 @@ describe("takeSnapshot", () => {
       const c = fakeConsole({ tasks, specs });
       const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
       expect(r.requests).toBe(c.calls.length);
-      expect(c.calls.length).toBeLessThanOrEqual(16 + specs.length);
+      expect(c.calls.length).toBeLessThanOrEqual(17 + specs.length);
       counts.push(c.calls.length);
     }
     expect(counts[0]).toBe(counts[1]);
