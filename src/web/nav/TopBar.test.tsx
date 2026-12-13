@@ -70,7 +70,7 @@ async function render(
     info?: Console | null;
     route?: Route;
     tasks?: Task[];
-    poll?: { lastOk: string | null; intervalMs: number; stale: null; status: "fresh" };
+    poll?: { lastOk: string | null; intervalMs: number; stale: null };
     // 不鎖色彩：切換才寫得進 localStorage。
     free?: boolean;
     children?: React.ReactNode;
@@ -240,7 +240,7 @@ describe("2.1 頂端一條", () => {
     stubFetch();
     for (const route of [{ page: "home" }, { page: "specs" }, { page: "done" }] as Route[]) {
       document.body.innerHTML = "";
-      const host = await render({ route, poll: { lastOk: "2026-01-01T03:20:30Z", intervalMs: POLL_INTERVAL_MS, stale: null, status: "fresh" } });
+      const host = await render({ route, poll: { lastOk: "2026-01-01T03:20:30Z", intervalMs: POLL_INTERVAL_MS, stale: null } });
       await act(async () => part(host, "repo").click());
       expect(host.querySelector(".repo-popover")!.textContent).not.toContain("更新");
     }

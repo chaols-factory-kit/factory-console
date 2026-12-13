@@ -297,7 +297,7 @@ function AppBody(): ReactNode {
         tasks={homeTasks}
         toast={watch.toast}
         feed={feed}
-        poll={{ lastOk: poll.lastOk, intervalMs: poll.intervalMs, stale: poll.stale, status: poll.status }}
+        poll={{ lastOk: poll.lastOk, intervalMs: poll.intervalMs, stale: poll.stale }}
       >
         <Home
           tasks={homeTasks}
