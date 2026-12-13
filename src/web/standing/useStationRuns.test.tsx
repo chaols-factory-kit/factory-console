@@ -154,10 +154,10 @@ describe("狀態那一格的站內時間仍每秒走", () => {
     expect(subText(host)).toContain("1時");
   });
 
-  it("沒有進行中任務：空狀態寫「沒有」，筆數是 0", async () => {
+  it("沒有進行中任務：空狀態寫「沒有任務」，筆數是 0", async () => {
     stubFetch(() => new Response(JSON.stringify({ ok: true, runs: [], typical: {} })));
     const { host } = await mountRow([], T0, "p1");
-    expect(subText(host)).toBe("沒有");
+    expect(subText(host)).toBe("沒有任務");
     expect(host.querySelector('[data-cell="running"] [data-count]')!.textContent).toBe("0");
   });
 });

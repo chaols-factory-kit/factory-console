@@ -92,11 +92,11 @@ describe("HandlingTabs", () => {
     expect(host.querySelectorAll('[role="tabpanel"]')).toHaveLength(1);
   });
 
-  it("選中 0 筆寫「0 筆」", async () => {
+  it("選中 0 筆寫「沒有待開工的任務」", async () => {
     const { host } = await mount(G);
     await click(tabs(host)[1]!);
     expect(cards(host)).toEqual([]);
-    expect(host.querySelector('[role="tabpanel"]')!.textContent).toBe("0 筆");
+    expect(host.querySelector('[role="tabpanel"]')!.textContent).toBe("沒有待開工的任務");
   });
 
   it("重新給 groups 後選中不變", async () => {

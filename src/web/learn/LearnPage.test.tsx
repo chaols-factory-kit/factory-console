@@ -160,10 +160,10 @@ describe("前情知識頁", () => {
     expect(host.textContent).toContain("連不上");
   });
 
-  it("lessons 為空：寫「沒有課」", async () => {
+  it("lessons 為空：寫「沒有前情知識」", async () => {
     stub({ status: "ok", blocks: [], lessons: [] });
     const host = await mount();
-    expect(host.textContent).toContain("沒有課");
+    expect(host.textContent).toContain("沒有前情知識");
   });
 
   it("讀取中先寫讀取中", async () => {
