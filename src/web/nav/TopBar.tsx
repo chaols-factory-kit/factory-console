@@ -56,7 +56,7 @@ export function TopBar({
     <div className="top-wrap">
       <header className="top-bar" ref={headerRef}>
         <Title order={1} size="h3" className="wordmark" data-top="title">
-          Fac Console
+          Fac Console 123
         </Title>
         <div data-top="nav">
           <MainNav current={v.current} tasks={tasks} />
