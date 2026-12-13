@@ -220,17 +220,21 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 設定檔 `.factory/tmp/playwright.config.cjs`，只要這兩格。Playwright 收集測試時跳過以點開頭的資料夾，不指定 `testDir` 就找不到 `.factory/tmp/` 裡的腳本：
 
 ```
-module.exports = { testDir: __dirname, testMatch: '**/*.spec.cjs' };
+module.exports = { testDir: __dirname, testMatch: '**/*.spec.cjs', snapshotPathTemplate: '{testDir}/snapshots/{arg}{ext}' };
 ```
+
+第三格是 5.1 比對用的基準圖放哪。不寫的話它落在腳本旁邊一個以腳本命名的資料夾，兩次跑找得到，但你在留言裡指不清楚。
 
 **輸出目錄不寫在設定檔裡，每一次跑用 `--output` 給。** 設定檔裡的相對路徑以設定檔所在的 `.factory/tmp/` 為基準，錄影會落到 `.factory/tmp/.factory/evidence/`，證據留言指向空目錄（腳手架 #71）。`--output` 以 worktree 的根目錄為基準。
 
 3.5 與 3.6 各跑一次，各一個目錄：
 
 ```
-playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-<編號>/run1
+playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-<編號>/run1 --update-snapshots
 playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-<編號>/run2
 ```
+
+第一次帶 `--update-snapshots`，寫下 5.1 的基準圖。第二次不帶，拿同一批基準比。第二次紅了不是腳本壞了，是兩次不一致，照 5.1。
 
 兩次之間不用改設定檔，也不要用環境變數切 —— 指令前面帶變數會被擋。跑完確認錄影真的在那兩個目錄裡，再寫留言。
 
@@ -270,12 +274,16 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 
 比對之前跳過 `allowance` 列的那些區域。它們是畫面上本來就會變的東西：時間、動畫、隨機排序。
 
-**塗掉的那一份只用來比對。** 例如用 Playwright 的 `mask`，另外截一份比對用的圖。給廠主看的截圖與錄影留原樣：塗掉的區域常常正是他要看的那一格，例如時間與狀態（腳手架 #83）。
+**比對一律用 Playwright 的 `expect(page).toHaveScreenshot('<名字>.png', { fullPage: true, mask: [...] })`**（腳手架 #239）。`mask` 填容許清單的選擇器。不要用 `cmp` 或自己寫比對：那樣只知道不一樣，產不出差異圖，廠主分不出是哪一塊。工具就是映像裡的 Playwright，不裝別的。
+
+第一次跑寫下基準圖，第二次跑比對（3.7）。不一致時，第二次的輸出目錄裡有三張：`-expected.png`、`-actual.png`、`-diff.png`。`-diff.png` 就是差異圖，紅色是不同的像素。
+
+**塗掉的那一份只用來比對。** `toHaveScreenshot` 的 `mask` 只影響比對。給廠主看的截圖與錄影另外截、留原樣：塗掉的區域常常正是他要看的那一格，例如時間與狀態（腳手架 #83）。
 
 | 比對的樣子 | 怎麼辦 |
 |---|---|
 | 跳過容許清單之後一致 | 證據成立。把比對圖附進證據 |
-| 還有差異 | **附上那張差異圖，不要重跑到一致為止。** 照第 9 節回報 |
+| 還有差異 | **附上 `-diff.png`，不要重跑到一致為止。** 照第 9 節回報，照 7.1 換標籤 |
 
 差異的兩個常見來源：容許清單漏了一塊，或者初始資料重置得不乾淨。兩個都要回報，因為處理方式不同。
 
@@ -364,6 +372,7 @@ gh issue edit <任務編號> --remove-label <原來那一個> --add-label fac-ev
 | 沒有可操作的畫面，照 3.4.1 貼了 | 換 |
 | diff 不碰產品，照 3.4.2 貼了 | 換 |
 | 只產出一部分，照第 9 節貼了缺口 | 換。缺口在留言裡看得見，要不要合併由廠主決定 |
+| 證據產出了，但兩次比對不一致 | **換，並在留言裡單獨一行寫 `兩次比對不一致：是`**，一個字都不要改。派工讀它：看證據那一格不分模式一律停，autopilot 也不合併（腳手架 #240）。不換的話任務被當成工人失敗，廠主要讀一整段輸出才知道證據其實產出了 |
 | 預覽是好的，產品走不到任務寫的畫面 | **不換。** 照 9.1，派工會退回實作站 |
 | 什麼都沒產出，例如預覽起不來 | 不換。只貼回報，派工會看到狀態沒變並停下來 |
 
