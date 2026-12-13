@@ -219,12 +219,12 @@ describe("現況列", () => {
     expect(card.items.map((i) => i.number)).toEqual([8, 9, 7, 3]);
   });
 
-  it("沒有重大與重要、tasks 為空：數字是 0、下段寫「沒有」，卡還在", async () => {
+  it("沒有重大與重要、tasks 為空：數字是 0、下段寫「沒有任務」，卡還在", async () => {
     expect(computeCards([task(1, "normal")], NOW, null)[1]).toMatchObject({ count: 0, items: [] });
     for (const tasks of [[task(1, "normal")], []]) {
       const host = await mount(row(tasks));
       expect(cell(host).querySelector("[data-count]")?.textContent).toBe("0");
-      expect(cell(host).querySelector(".status-lower")?.textContent).toBe("沒有");
+      expect(cell(host).querySelector(".status-lower")?.textContent).toBe("沒有任務");
       document.body.innerHTML = "";
     }
   });

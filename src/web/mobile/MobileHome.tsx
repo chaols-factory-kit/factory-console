@@ -100,7 +100,7 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
   }
   if (tasks === null) return <p>讀取中</p>;
   const list = waitingCards(tasks, ctx);
-  if (list.length === 0) return <p>沒有待決定的</p>;
+  if (list.length === 0) return <p>沒有任務待決定</p>;
   const groups = groupWaiting(list, ctx);
   return (
     <section aria-label="待決定">

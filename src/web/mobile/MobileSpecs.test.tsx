@@ -73,10 +73,10 @@ describe("手機規格書清單", () => {
     expect(host.textContent).toContain("讀不到：HTTP 500");
   });
 
-  it("空清單寫沒有什麼", async () => {
+  it("空清單寫沒有規格", async () => {
     stub(() => new Response(JSON.stringify({ specs: [] }), { status: 200 }));
     const host = await mount(<MobileSpecs />);
-    expect(host.textContent).toContain("沒有什麼");
+    expect(host.textContent).toContain("沒有規格");
   });
 });
 

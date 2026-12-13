@@ -2,7 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Handling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
-import { SECTIONS } from "./AutoMark.tsx";
+import { HANDLING_NAME, SECTIONS } from "./AutoMark.tsx";
 
 // 三段一條 tab 列，一次只畫選中那一段。選中是元件內 state，不進網址、不存檔。
 // 三段合計 0 筆時由呼叫端寫「沒有」，不畫這個元件。
@@ -61,7 +61,7 @@ export function HandlingTabs({
         aria-labelledby={`handling-tab-${label}-${selected}`}
         className="handling-tabpanel"
       >
-        {list.length === 0 ? "0 筆" : list.map((t) => render(t, selected))}
+        {list.length === 0 ? `沒有${HANDLING_NAME[selected]}的任務` : list.map((t) => render(t, selected))}
       </div>
     </div>
   );

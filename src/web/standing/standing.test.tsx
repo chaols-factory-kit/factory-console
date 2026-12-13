@@ -245,9 +245,9 @@ describe("WaitingList", () => {
     expect(host.querySelector("b")).toBeNull();
   });
 
-  it("沒有任務在等：外框裡寫「沒有」，不寫舊句；標題與「0 筆」仍在", async () => {
+  it("沒有任務在等：外框裡寫「沒有任務待決定」，不寫舊句；標題與「0 筆」仍在", async () => {
     const host = await mount(<WaitingList tasks={[]} now={NOW} />);
-    expect(host.querySelector(".waiting-empty")?.textContent).toBe("沒有");
+    expect(host.querySelector(".waiting-empty")?.textContent).toBe("沒有任務待決定");
     expect(host.textContent).not.toContain("沒有任務在等你");
     expect(host.querySelector("[data-card]")).toBeNull();
     expect(host.querySelector(".heading-title")?.textContent).toBe("待決定");
@@ -518,12 +518,12 @@ describe("StatusRow", () => {
     }
   });
 
-  it("0 筆的卡有變淡的 class，下段寫「沒有」；有筆數的卡沒有", async () => {
+  it("0 筆的卡有變淡的 class，下段寫「沒有任務」；有筆數的卡沒有", async () => {
     const host = await mountMany([], { ok: true, runs: [], typical: {} });
     for (const k of KEYS) {
       expect(cell(host, k), k).not.toBeNull();
       expect(cell(host, k).classList.contains("is-zero"), k).toBe(true);
-      expect(lower(host, k).textContent, k).toBe("沒有");
+      expect(lower(host, k).textContent, k).toBe("沒有任務");
       expect(links(host, k), k).toEqual([]);
       expect(count(host, k), k).toBe("0");
     }
