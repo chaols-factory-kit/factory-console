@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { scanDir } from "../check-secrets.mjs";
 import { FIXED_PATHS, isDenied, reasonFor, SECRET_PATTERN, FIELD_PATTERNS } from "./allowlist.mjs";
 import { filterValue, REMOVED } from "./filter.mjs";
-import { runSnapshot, takeSnapshot, writeSnapshot, sameContent, fileNameFor } from "./snapshot.mjs";
+import { runSnapshot, takeSnapshot, writeSnapshot, sameContent, fileNameFor, stableSha256, STABLE_SKIP } from "./snapshot.mjs";
 import { scanSnapshot, describeHits } from "./scan.mjs";
 import { buildSeedSnapshot, checkSeed, freePort, makeCtx } from "./seed-snapshot.mjs";
 
@@ -469,6 +469,107 @@ describe("writeSnapshot 與 runSnapshot", () => {
     }
     expect(r.manifest.files["/api/tasks"]).toBeUndefined();
     expect(total).toBeLessThan(LIMIT);
+  });
+});
+
+describe("穩定比對", () => {
+  const T1 = "2026-12-13T12:00:00.000Z";
+  const T2 = "2026-12-13T12:15:00.000Z";
+  const usage = (o = {}) => ({ machine: { cpu: 1 }, quota: { graphql: { as_of: T1, remaining: 10 } }, ...o });
+  const base = (o = {}) => ({
+    "/api/console": { now: T1, stations: [1] },
+    "/api/poll": { now: T1, tasks: [{ number: 1, status_labels: ["fac-ready"] }] },
+    "/api/usage": usage(),
+    "/api/usage/timeline": { points: [{ machine: { cpu: 1 } }] },
+    ...o,
+  });
+  async function round(override, previous, cache) {
+    const c = fakeConsole({ override });
+    const out = join(tmp(), "out");
+    const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out, previous, cache, clock });
+    return { r, out, c };
+  }
+
+  it("跳過清單只有一處，穩定雜湊用它", () => {
+    expect(STABLE_SKIP.topLevel["/api/usage"]).toEqual(["machine"]);
+    expect(stableSha256("/api/x", { now: T1 })).toBe(stableSha256("/api/x", { now: T2 }));
+  });
+
+  it("只有 now、as_of、/api/usage 的 machine 不同：穩定雜湊相同", () => {
+    expect(stableSha256("/api/console", { now: T1, a: 1 })).toBe(stableSha256("/api/console", { now: T2, a: 1 }));
+    expect(stableSha256("/api/usage", usage())).toBe(
+      stableSha256("/api/usage", usage({ machine: { cpu: 9 }, quota: { graphql: { as_of: T2, remaining: 10 } } })),
+    );
+    expect(stableSha256("/api/load", [{ now: T1, a: 1 }, { b: 2 }], true)).toBe(stableSha256("/api/load", [{ now: T2, a: 1 }, { b: 2 }], true));
+  });
+
+  it("now 不是時間字串時不跳過；timeline 的 machine 不跳過", () => {
+    expect(stableSha256("/api/x", { now: 1 })).not.toBe(stableSha256("/api/x", { now: 2 }));
+    expect(stableSha256("/api/x", { now: "abc" })).not.toBe(stableSha256("/api/x", { now: "abd" }));
+    expect(stableSha256("/api/usage/timeline", { machine: 1 })).not.toBe(stableSha256("/api/usage/timeline", { machine: 2 }));
+  });
+
+  it("兩輪只有被跳過的欄位不同：unchanged，檔案仍帶當下的值", async () => {
+    const a = await round(base());
+    const b = await round(
+      base({
+        "/api/console": { now: T2, stations: [1] },
+        "/api/poll": { now: T2, tasks: [{ number: 1, status_labels: ["fac-ready"] }] },
+        "/api/usage": usage({ machine: { cpu: 50 }, quota: { graphql: { as_of: T2, remaining: 10 } } }),
+      }),
+      a.r.manifest,
+    );
+    expect(b.r.status).toBe("unchanged");
+    const file = readFileSync(join(b.out, "api", b.r.manifest.files["/api/console"].file), "utf8");
+    expect(JSON.parse(file).now).toBe(T2);
+    expect(b.r.manifest.files["/api/console"].sha256).not.toBe(a.r.manifest.files["/api/console"].sha256);
+  });
+
+  it("真的資料變了回 changed，含與跳過欄位同時變", async () => {
+    const a = await round(base());
+    const cases = [
+      { "/api/poll": { now: T1, tasks: [{ number: 1, status_labels: ["fac-in-pr"] }] } },
+      { "/api/usage": usage({ quota: { graphql: { as_of: T1, remaining: 9 } } }) },
+      { "/api/usage/timeline": { points: [{ machine: { cpu: 2 } }] } },
+      { "/api/poll": { now: T2, tasks: [] } },
+    ];
+    for (const o of cases) {
+      const b = await round(base(o), a.r.manifest);
+      expect(b.r.status).toBe("changed");
+    }
+  });
+
+  it("任務移出窗口回 changed", async () => {
+    const open = { number: 1, state: "closed", closed_at: RECENT };
+    const a = await round({});
+    const withTask = fakeConsole({ tasks: [open] });
+    const out1 = join(tmp(), "out");
+    const first = await runSnapshot({ base: BASE, fetch: withTask.fetch, ctx: CTX, outDir: out1, clock });
+    const later = () => NOW + 25 * 60 * 60 * 1000;
+    const second = await runSnapshot({ base: BASE, fetch: withTask.fetch, ctx: CTX, outDir: join(tmp(), "out"), previous: first.manifest, clock: later });
+    expect(a.r.status).toBe("changed");
+    expect(second.status).toBe("changed");
+  });
+
+  it("舊格式的 previous（沒有 stable_sha256）回 changed；空檔案集合兩邊相同", async () => {
+    const a = await round(base());
+    const old = JSON.parse(JSON.stringify(a.r.manifest));
+    for (const e of Object.values(old.files)) delete e.stable_sha256;
+    const b = await round(base(), old);
+    expect(b.r.status).toBe("changed");
+    expect(sameContent({ files: {} }, { files: {} })).toBe(true);
+  });
+
+  it("沒變的輪植入機密仍回 scan-hit", async () => {
+    const a = await round(base());
+    const b = await round(base({ "/api/quota": { ["ghp_abcDEF0123456789"]: 1 } }), a.r.manifest);
+    expect(b.r.status).toBe("scan-hit");
+  });
+
+  it("請求數與沒有 previous 時相同", async () => {
+    const a = await round(base());
+    const b = await round(base(), a.r.manifest);
+    expect(b.c.calls.length).toBe(a.c.calls.length);
   });
 });
 
