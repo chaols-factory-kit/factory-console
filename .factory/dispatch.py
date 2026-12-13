@@ -115,6 +115,8 @@ ASK_RE = re.compile(r"^#*\s*要廠主決定\s*$")
 BROKEN_RE = re.compile(r"^#+\s*產品走不到任務寫的畫面\s*$")
 # 證據留言裡單獨一行，整筆都沒有可操作的畫面才寫（fac-verify 3.4.1）。派工靠它認出關卡上沒有東西可看的那一筆（腳手架 #220）。
 NO_SCREEN_RE = re.compile(r"^整筆沒有可操作的畫面：是\s*$", re.M)
+# 驗證站兩次比對不一致時單獨寫這一行（fac-verify 7.1，腳手架 #240）。有它，看證據那一格不分模式一律停。
+MISMATCH_RE = re.compile(r"^兩次比對不一致：是\s*$", re.M)
 # 替實作站推、開 PR，GitHub 暫時出錯時隔幾秒再試。factory-console #763 連試三次都失敗，隔一段時間就成功。
 RESCUE_WAITS = (10, 60, 180)
 # 上一輪跑到一半被砍掉、重派的那一筆，派工在工人的目錄放這個檔案（腳手架 #203）。
@@ -2118,6 +2120,8 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
+    if MISMATCH_RE.search(evidence):
+        return None, "兩次比對不一致，要你看差異圖"
     if not NO_SCREEN_RE.search(evidence):
         return None, ""
     m = QUADRANT_RE.search(risk)
@@ -2419,30 +2423,34 @@ def send_to_implement(factory: Path, outcomes, held, number: int, head: str, rea
     return "reworked", reason
 
 
-def autopilot_conflict(factory: Path, outcomes, held, number: int, d):
-    """PR 跟 base 衝突。規格拆出的兄弟塊，派工自己走回頭的箭頭（腳手架 #130）。回 (結果, 理由)：reworked 或 stop。
+def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool = True):
+    """PR 跟 base 衝突，派工自己走回頭的箭頭（腳手架 #130）。回 (結果, 理由)：reworked 或 stop。
 
     同一個功能的幾塊並行做、碰同一批檔案，先合併一塊，後面的幾乎一定衝突。
     解衝突是實作站的事，不是要廠主判斷的事。所以派工在任務上寫明哪幾個檔案衝突、換回 fac-ready，
     下一輪實作站在同一個 PR 上解，審查與驗證照常對新的 head 重跑。關卡不少一個。
 
-    不是兄弟塊的照樣停：衝突的對象不是同一個功能，兩邊誰該讓是廠主的事。
-    同一個 head 退回過一次還衝突，也停 —— 實作站沒解掉，再退回只是繞圈。計數跟 CI 紅共用。"""
+    不是兄弟塊的原本照樣停，2026-12-13 起也退回（腳手架 #238）：base 上的那一邊已經過了關卡，該讓的是這一邊。
+    同一個 head 退回過一次還衝突，也停 —— 實作站沒解掉，再退回只是繞圈。計數跟 CI 紅共用。
+
+    auto 是 False 時，是關卡停在看證據的那一筆（腳手架 #238）。不退回的話廠主說合併才發現排不進隊列。"""
     head = d.get("headRefOid") or ""
     pr = str(d["number"])
     base = d.get("baseRefName") or ""
     files = conflict_files(factory, base, number)
     reason = "PR 有衝突" + (f"：{'、'.join(files[:4])}" + ("……" if len(files) > 4 else "") if files else "")
-    parent = parent_of(factory, number)
-    if not parent:
-        return "stop", f"{reason}。它不是規格拆出的子任務，autopilot 不退回"
+    parent = parent_of(factory, number) if auto else ""
     if head and reworked_on(held, number) == head:
         return "stop", f"{reason}。對 {head[:7]} 退回過一次了，還是不行"
     listed = "\n".join(f"- `{f}`" for f in files[:20]) if files else \
         f"- 派工算不出來。自己把 `{base}` 合進來看"
-    body = (f"## autopilot 退回實作：PR #{pr} 跟 `{base}` 衝突\n\n"
-            f"這一筆是母任務 #{parent} 拆出的一塊。並行的幾塊碰同一批檔案時，先合併的會讓後面的衝突。"
-            "autopilot 開著，所以派工自己走回頭的箭頭，不停下來等廠主（腳手架 #130）。\n\n"
+    why = ((f"這一筆是母任務 #{parent} 拆出的一塊。並行的幾塊碰同一批檔案時，先合併的會讓後面的衝突。" if parent else
+            f"`{base}` 上先合併的那一邊已經過了關卡，要讓的是還沒合併的這一邊（腳手架 #238）。")
+           + "autopilot 開著，所以派工自己走回頭的箭頭，不停下來等廠主（腳手架 #130）。") if auto else \
+        (f"這一筆停在看證據等廠主，這段時間 `{base}` 往前了。衝突的 PR 合併不了，廠主在關卡上也只能退回，"
+         "所以派工先走回頭的箭頭，讓廠主看到的證據是在最新的 base 上產的（腳手架 #238）。修好之後照樣停在看證據等廠主。")
+    body = (f"## {'autopilot' if auto else '派工'}退回實作：PR #{pr} 跟 `{base}` 衝突\n\n"
+            f"{why}\n\n"
             f"衝突的檔案：\n\n{listed}\n\n"
             f"實作站：在同一個 PR 分支上把 `{base}` 合進來，解掉衝突，推上去，換回 `fac-in-pr`。"
             f"**範圍只有解衝突**：讓這一塊在新的 `{base}` 上照原本的樣子動，同時不弄壞先合併的那一塊。不加別的。\n\n"
@@ -2542,13 +2550,16 @@ def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: b
     return send_to_implement(factory, outcomes, held, number, head, reason, body)
 
 
-def evidence_ci_red(factory: Path, outcomes, number: int):
-    """關卡停在看證據，而 PR 的 CI 紅了：退回實作站（腳手架 #233）。回 (結果, 理由)：reworked、stop，或 (None, "") 表示不是這種情況。
+def evidence_rework(factory: Path, outcomes, number: int):
+    """關卡停在看證據，而 PR 合併不了：CI 紅了（腳手架 #233）或跟 base 衝突（腳手架 #238），退回實作站。
+    回 (結果, 理由)：reworked、stop，或 (None, "") 表示不是這種情況。
 
-    紅的 PR 合併不了，廠主在關卡上能做的也只有退回。停在那裡就是空關卡，而且派工印「等 CI 全綠」，看起來像在跑。
+    兩種 PR 都合併不了，廠主在關卡上能做的也只有退回。停在那裡就是空關卡。
     不分關卡怎麼設，跟 #219 同一條：退回不放行任何東西，修好之後照樣停在看證據。
-    只認 CI_RED。還在跑的是等；被取消、要人按的照舊停。同一個 head 退回過一次還紅就停，計數跟衝突、CI 紅共用。"""
-    done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json", "number,headRefOid,statusCheckRollup"],
+    CI 只認 CI_RED。還在跑的是等；被取消、要人按的照舊停。衝突只認 GitHub 算好的 CONFLICTING。
+    同一個 head 退回過一次還不行就停，計數跟衝突、CI 紅共用。"""
+    done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json",
+                           "number,state,headRefOid,baseRefName,mergeable,statusCheckRollup"],
                           cwd=factory, capture_output=True, text=True)
     if done.returncode != 0:
         return None, ""
@@ -2561,12 +2572,16 @@ def evidence_ci_red(factory: Path, outcomes, number: int):
         if (c.get("status") or "COMPLETED").upper() != "COMPLETED" or \
                 (c.get("state") or "").upper() in ("PENDING", "EXPECTED"):
             return None, ""
-    if not any((c.get("conclusion") or "").upper() in CI_RED for c in checks):
+    if d.get("state") != "OPEN":
         return None, ""
-    bad = [c.get("name") or c.get("context") or "?" for c in checks
-           if (c.get("conclusion") or c.get("state") or "").upper() not in CI_OK]
     held = outcomes.setdefault(AUTOPILOT_KEY, {})
-    return autopilot_ci_red(factory, outcomes, held, number, d, bad, auto=False)
+    if any((c.get("conclusion") or "").upper() in CI_RED for c in checks):
+        bad = [c.get("name") or c.get("context") or "?" for c in checks
+               if (c.get("conclusion") or c.get("state") or "").upper() not in CI_OK]
+        return autopilot_ci_red(factory, outcomes, held, number, d, bad, auto=False)
+    if d.get("mergeable") == "CONFLICTING":
+        return autopilot_conflict(factory, outcomes, held, number, d, auto=False)
+    return None, ""
 
 
 def autopilot_source(ap):
@@ -2880,6 +2895,9 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
+    if MISMATCH_RE.search(evidence):
+        # 不分模式一律停：可能是產品不穩定，也可能是容許清單漏了，兩種處理不同，要人看差異圖（腳手架 #240）。
+        return "stop", "驗證站兩次比對不一致，要你看差異圖"
     seen = reviewed_head(factory, head_full, risk, evidence, held.get(str(number)) or {})
     if seen is None:
         if not first_line_has(risk, head):
@@ -3652,8 +3670,8 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if said:
                 note = f"{said}。{note}"
             if pr == "OPEN" and not passing and action == "run":
-                # 關卡停著，但 CI 紅了：廠主在那裡也只能退回（腳手架 #233）。
-                back, why = evidence_ci_red(factory, outcomes, number)
+                # 關卡停著，但 CI 紅了或衝突了：廠主在那裡也只能退回（腳手架 #233 #238）。
+                back, why = evidence_rework(factory, outcomes, number)
                 if back == "reworked":
                     note = f"派工退回實作站：{why}。換成 fac-ready，下一次重排派它"
                 elif back:
