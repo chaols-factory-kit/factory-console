@@ -4204,8 +4204,9 @@ svg.tabler-icon {
   background-position: -100% 0;
   animation: skel-sweep 1.4s ease-in-out infinite;
 }
+/* 開關那種圓角：正方形是正圓，長方形兩端半圓，不會變橢圓。 */
 .skel.round {
-  border-radius: 50%;
+  border-radius: 9999px;
 }
 @keyframes skel-sweep {
   from {

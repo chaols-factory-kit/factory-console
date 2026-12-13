@@ -37,6 +37,11 @@ describe("skel 樣式（3.1、3.2、3.4）", () => {
     expect(b).toMatch(/border-radius:/);
     expect(b).toMatch(/animation:\s*skel-sweep\b/);
   });
+  it(".skel.round 是開關那種圓角，不用 50%（長方形會變橢圓）", () => {
+    const b = rule(".skel.round");
+    expect(b).toMatch(/border-radius:\s*9999px/);
+    expect(b).not.toMatch(/50%/);
+  });
   it("有 skel-sweep keyframes", () => {
     expect(css).toMatch(/@keyframes\s+skel-sweep\s*\{/);
   });
