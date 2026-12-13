@@ -27,6 +27,14 @@ describe("名詞提示樣式（4.2）", () => {
   });
 });
 
+describe("圓形讀取占位不變橢圓", () => {
+  it(".skel.round 的圓角用 9999px，不用百分比", () => {
+    const b = block(".skel.round");
+    expect(b).toMatch(/border-radius:\s*9999px;/);
+    expect(b).not.toMatch(/border-radius:[^;]*%/);
+  });
+});
+
 describe("讀取畫面展開後不跑版（3.3）", () => {
   it("列表容器有 max-height 與 overflow: auto", () => {
     const b = block(".loading-screen .load-list");
