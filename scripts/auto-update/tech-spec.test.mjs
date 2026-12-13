@@ -127,9 +127,13 @@ describe("deploy/README.md", () => {
   });
 
   it("不含 token、secret、key=", () => {
-    expect(readme).not.toMatch(/token/i);
-    expect(readme).not.toMatch(/secret/i);
-    expect(readme).not.toContain("key=");
+    // 「展示版快照」那一節要寫權杖的放置路徑（只有路徑，沒有值），所以那一節不在這條的範圍。其餘照舊。
+    const snap = readme.indexOf("## 展示版快照");
+    const after = snap === -1 ? -1 : readme.indexOf("\n## ", snap + 3);
+    const rest = snap === -1 ? readme : readme.slice(0, snap) + (after === -1 ? "" : readme.slice(after));
+    expect(rest).not.toMatch(/token/i);
+    expect(rest).not.toMatch(/secret/i);
+    expect(rest).not.toContain("key=");
   });
 });
 

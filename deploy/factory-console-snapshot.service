@@ -1,0 +1,14 @@
+[Unit]
+Description=factory-console snapshot (one round)
+
+[Service]
+Type=oneshot
+# 公開 repo 的網址，廠主要改成自己的。只准是 factory-console-snapshot，網址裡不要帶帳密。
+Environment=SHOWCASE_REMOTE=https://github.com/<owner>/factory-console-snapshot.git
+# node 從固定連結找，跟 factory-console-update 同一個。
+Environment=PATH=%h/.local/lib/factory-console-node:/usr/local/bin:/usr/bin:/bin
+# 工作目錄是跑著的那一版（<根目錄>/current）。dist/showcase 要先 npm run build:showcase。
+WorkingDirectory=%h/.local/share/factory-console/current
+# 權杖由 systemd 交給服務，放在 $CREDENTIALS_DIRECTORY/token。檔案本身不進任何 repo。
+LoadCredential=token:%h/.config/factory-console-snapshot/token
+ExecStart=/usr/bin/env node scripts/showcase/run.mjs
