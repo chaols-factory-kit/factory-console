@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { scanDir } from "../check-secrets.mjs";
 import { FIXED_PATHS, isDenied, reasonFor, SECRET_PATTERN, FIELD_PATTERNS } from "./allowlist.mjs";
 import { filterValue, REMOVED } from "./filter.mjs";
-import { runSnapshot, takeSnapshot, writeSnapshot, sameContent } from "./snapshot.mjs";
+import { runSnapshot, takeSnapshot, writeSnapshot, sameContent, fileNameFor } from "./snapshot.mjs";
 import { scanSnapshot, describeHits } from "./scan.mjs";
 import { buildSeedSnapshot, checkSeed, freePort, makeCtx } from "./seed-snapshot.mjs";
 
@@ -30,8 +30,6 @@ function fakeConsole({ tasks = [{ number: 1, state: "open" }], specs = [{ name: 
   const body = {
     "/api/tasks": { tasks },
     "/api/specs": { specs },
-    ...Object.fromEntries(tasks.map((t) => [`/api/tasks/${t.number}`, { number: t.number, title: `t${t.number}`, body: "x" }])),
-    ...Object.fromEntries(tasks.filter((t) => t.state === "open").map((t) => [`/api/tasks/${t.number}/containers`, { status: "ok", containers: [] }])),
     ...Object.fromEntries(specs.map((s) => [`/api/specs/${s.name}`, { name: s.name }])),
     ...override,
   };
@@ -149,14 +147,18 @@ describe("takeSnapshot", () => {
     expect(c.calls).toHaveLength(0);
   });
 
-  it("任務詳情與規格各自一支；容器只讀開著的任務", async () => {
+  it("任務詳情從 /api/tasks 拆出，不逐筆讀；規格各自一支", async () => {
     const c = fakeConsole({ tasks: [{ number: 1, state: "open" }, { number: 2, state: "closed" }], specs: [{ name: "a" }, { name: "b" }] });
     const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
     const paths = [...r.files.keys()];
     expect(paths).toContain("/api/tasks/1");
     expect(paths).toContain("/api/tasks/2");
-    expect(paths).toContain("/api/tasks/1/containers");
-    expect(paths).not.toContain("/api/tasks/2/containers");
+    expect(paths.filter((p) => /\/containers$/.test(p))).toEqual([]);
+    expect(paths).not.toContain("/api/version");
+    expect(paths).not.toContain("/api/notifications?tab=all");
+    expect(c.calls.filter((x) => x.path === "/api/tasks")).toHaveLength(1);
+    expect(c.calls.filter((x) => /^\/api\/tasks\/\d+/.test(x.path))).toEqual([]);
+    expect(c.calls.filter((x) => /^\/api\/(notifications|version)/.test(x.path))).toEqual([]);
     expect(paths).toContain("/api/specs/a");
     expect(paths).toContain("/api/specs/b");
     expect(paths).not.toContain("/api/settings");
@@ -203,26 +205,76 @@ describe("takeSnapshot", () => {
     await expect(takeSnapshot({ base: BASE, fetch, ctx: CTX })).rejects.toThrow();
   });
 
-  it("任務全開著時，容器讀到預算用完為止，總請求數仍不超過 N + 40", async () => {
-    const N = 120;
-    const tasks = Array.from({ length: N }, (_, i) => ({ number: i + 1, state: "open", place: { state: i === 0 ? "running" : "queued" } }));
-    const c = fakeConsole({ tasks, specs: [{ name: "a" }] });
-    const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
-    expect(c.calls.length).toBeLessThanOrEqual(N + 40);
-    expect(r.skippedContainers).toBeGreaterThan(0);
-    // 跑中的先讀，其餘編號大的先讀。
-    expect(r.files.has("/api/tasks/1/containers")).toBe(true);
-    expect(r.files.has(`/api/tasks/${N}/containers`)).toBe(true);
-    expect(r.files.has("/api/tasks/2/containers")).toBe(false);
+  it("請求數不隨任務數增加，且不超過寫死的上限（16 + 規格數）", async () => {
+    const specs = Array.from({ length: 6 }, (_, i) => ({ name: `s${i}` }));
+    const counts = [];
+    for (const N of [3, 300]) {
+      const tasks = Array.from({ length: N }, (_, i) => ({ number: i + 1, state: i < 8 ? "open" : "closed" }));
+      const c = fakeConsole({ tasks, specs });
+      const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
+      expect(r.requests).toBe(c.calls.length);
+      expect(c.calls.length).toBeLessThanOrEqual(16 + specs.length);
+      counts.push(c.calls.length);
+    }
+    expect(counts[0]).toBe(counts[1]);
   });
 
-  it("請求數不超過 N + 40", async () => {
-    const N = 60;
-    const tasks = Array.from({ length: N }, (_, i) => ({ number: i + 1, state: i < 8 ? "open" : "closed" }));
-    const c = fakeConsole({ tasks, specs: Array.from({ length: 6 }, (_, i) => ({ name: `s${i}` })) });
+  it("缺 number 的任務丟 SnapshotError，輸出目錄沒被寫", async () => {
+    const c = fakeConsole({ tasks: [{ number: 1, state: "open" }, { title: "no number", state: "open" }] });
+    const out = join(tmp(), "out");
+    await expect(runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out })).rejects.toThrow(/任務編號/);
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it("已關掉與一般任務的檔都帶 line；沒有 line 的任務不報錯", async () => {
+    const line = { stations: [{ id: "intake" }, { id: "spec" }], edges: [{ from: "intake", to: "spec" }] };
+    const tasks = [
+      { number: 1, state: "open", line },
+      { number: 2, state: "closed", line },
+      { number: 3, state: "closed" },
+    ];
+    const c = fakeConsole({ tasks });
     const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
-    expect(r.requests).toBe(c.calls.length);
-    expect(c.calls.length).toBeLessThanOrEqual(N + 40);
+    for (const n of [1, 2]) {
+      expect(r.files.get(`/api/tasks/${n}`).line.stations).toEqual(line.stations);
+      expect(r.files.get(`/api/tasks/${n}`).line.edges).toEqual(line.edges);
+    }
+    expect(r.files.get("/api/tasks/3").line).toBeUndefined();
+  });
+
+  it("manifest.files 有每筆任務的鍵、檔名同 fileNameFor，沒有容器、通知、版本的鍵", async () => {
+    const c = fakeConsole({ tasks: [{ number: 1, state: "open" }, { number: 2, state: "closed" }] });
+    const out = join(tmp(), "out");
+    const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out });
+    const keys = Object.keys(r.manifest.files);
+    for (const n of [1, 2]) expect(r.manifest.files[`/api/tasks/${n}`].file).toBe(fileNameFor(`/api/tasks/${n}`));
+    expect(keys.filter((k) => /containers|notifications|version/.test(k))).toEqual([]);
+  });
+
+  it("六支用量與額度都被讀；其中一支回 500 整輪中止", async () => {
+    const paths = ["/api/usage", "/api/usage/reports", "/api/usage/timeline", "/api/usage/weekly", "/api/usage/where", "/api/quota"];
+    const ok = fakeConsole();
+    await takeSnapshot({ base: BASE, fetch: ok.fetch, ctx: CTX });
+    for (const p of paths) expect(ok.calls.map((x) => x.path)).toContain(p);
+    for (const p of paths) {
+      const c = fakeConsole({ fail: { [p]: 500 } });
+      await expect(takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX })).rejects.toThrow();
+    }
+  });
+
+  it("拆出的任務檔與用量檔塞 ghp_ 字串，被欄位級掃描換成 Removed", async () => {
+    const secret = "ghp_abcDEF0123456789";
+    const c = fakeConsole({
+      tasks: [{ number: 1, state: "open", body: `x ${secret}` }],
+      override: { "/api/usage": { note: `y ${secret}` } },
+    });
+    const out = join(tmp(), "out");
+    const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out });
+    expect(r.manifest.removed).toContain("/api/tasks/1#body");
+    expect(r.manifest.removed).toContain("/api/usage#note");
+    for (const p of ["/api/tasks/1", "/api/usage"]) {
+      expect(readFileSync(join(out, "api", r.manifest.files[p].file), "utf8")).not.toContain("ghp_");
+    }
   });
 });
 
@@ -244,7 +296,7 @@ describe("writeSnapshot 與 runSnapshot", () => {
   });
 
   it("一支 API 回 500 時輸出目錄沒有被寫入", async () => {
-    const c = fakeConsole({ fail: { "/api/version": 500 } });
+    const c = fakeConsole({ fail: { "/api/quota": 500 } });
     const out = join(tmp(), "out");
     await expect(runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out })).rejects.toThrow();
     expect(existsSync(out)).toBe(false);
@@ -279,17 +331,17 @@ describe("writeSnapshot 與 runSnapshot", () => {
     const a = fakeConsole();
     const out = join(tmp(), "out");
     const first = await runSnapshot({ base: BASE, fetch: a.fetch, ctx: CTX, outDir: out });
-    const b = fakeConsole({ override: { "/api/version": { v: 2 } } });
+    const b = fakeConsole({ override: { "/api/quota": { v: 2 } } });
     const second = await runSnapshot({ base: BASE, fetch: b.fetch, ctx: CTX, outDir: out, previous: first.manifest });
     expect(second.status).toBe("changed");
   });
 
   it("欄位級過濾：塞 ghp_ 的欄位被換掉並列在 manifest.removed", async () => {
-    const c = fakeConsole({ override: { "/api/tasks/1": { number: 1, body: "secret ghp_abcDEF0123456789" } } });
+    const c = fakeConsole({ tasks: [{ number: 1, state: "open", body: "secret ghp_abcDEF0123456789" }] });
     const out = join(tmp(), "out");
     const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out });
     expect(r.status).toBe("changed");
-    expect(r.manifest.removed).toEqual(["/api/tasks/1#body"]);
+    expect(r.manifest.removed).toEqual(["/api/tasks#tasks[0].body", "/api/tasks/1#body"]);
     const file = readFileSync(join(out, "api", r.manifest.files["/api/tasks/1"].file), "utf8");
     expect(JSON.parse(file).body).toEqual(REMOVED);
   });
@@ -297,7 +349,7 @@ describe("writeSnapshot 與 runSnapshot", () => {
   it("整份掃描命中時回傳失敗，輸出目錄被清掉，日誌文字不含命中的字串", async () => {
     // 欄位名稱不被欄位級過濾看到，只剩整份掃描這道網。
     const secret = "ghp_abcDEF0123456789";
-    const c = fakeConsole({ override: { "/api/version": { [secret]: 1 } } });
+    const c = fakeConsole({ override: { "/api/quota": { [secret]: 1 } } });
     const out = join(tmp(), "out");
     const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out });
     expect(r.status).toBe("scan-hit");

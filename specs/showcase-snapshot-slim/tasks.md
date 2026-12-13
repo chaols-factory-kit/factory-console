@@ -2,13 +2,14 @@
 
 順序：1 快照讀取改版 → 2 展示版前端對照。第 2 塊要用第 1 塊改過的快照格式驗，所以掛在第 1 塊後面。
 
-- [ ] 1. 快照讀取改版
-- [ ] 1.1 拆檔取代逐筆讀，拿掉容器、通知、版本
+- [x] 1. 快照讀取改版
+- [x] 1.1 拆檔取代逐筆讀，拿掉容器、通知、版本
   - 第一步：用本機控制台實際回應，比對 `/api/tasks` 的一筆與 `/api/tasks/<編號>` 是否相同；不同就停下來回報，不要自己補欄位
   - `allowlist.mjs` 的 `FIXED_PATHS` 拿掉 `/api/version` 與 `/api/notifications?tab=all`，用量與額度那幾支保留
   - `snapshot.mjs` 拿掉逐筆 `/api/tasks/<n>` 讀取、容器讀取、`REQUEST_SLACK` 預算與 `skippedContainers`；從 `/api/tasks` 的 `tasks` 陣列每一筆放進 `/api/tasks/<n>`，過濾照舊
   - 缺編號的那一筆照舊丟 `SnapshotError`
   - 對齊 `seed-snapshot.mjs`、`seed-verify.mjs` 中依賴逐筆讀或容器的部分
+    - _偏離原計畫：兩支都沒有依賴快照的逐筆讀或容器（`seed-verify.mjs` 的容器是控制台種子資料，不是快照），所以沒改_
   - 改寫 `snapshot.test.mjs` 依賴逐筆讀、容器預算的案例
   - 可觀察完成狀態：測試的假 `fetch` 看到 `/api/tasks` 恰一次、沒有符合 `/api/tasks/<數字>` 或 `/containers`、`/api/notifications`、`/api/version` 的請求；任務數為 3 與 300 時一輪的請求數相同且不超過測試裡寫死的上限（超過就紅）；`manifest.files` 有每筆任務的 `/api/tasks/<n>` 鍵、檔名同 `fileNameFor`，沒有容器、通知、版本的鍵；有一筆缺 `number` 時丟錯且輸出目錄沒被寫；已關掉的任務與一般任務的檔都含 `line.stations`、`line.edges`，沒有 `line` 的任務不報錯；六支用量與額度都被讀，其中一支回 500 時整輪中止；拆出的任務檔與用量檔塞 `ghp_` 字串會被欄位級掃描換成 `Removed`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 3.1, 3.2, 3.3, 3.5, 4.1, 4.2, 4.3, 5.1_

@@ -9,9 +9,6 @@ import { describeHits, scanSnapshot } from "./scan.mjs";
 
 export const MANIFEST_VERSION = 1;
 
-// 一輪的請求數上限是 N + REQUEST_SLACK（N 是任務數）。design 第 8 節。
-export const REQUEST_SLACK = 40;
-
 export class SnapshotError extends Error {}
 
 function assertLocal(base) {
@@ -81,23 +78,14 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
   if (!Array.isArray(tasks)) throw new SnapshotError("/api/tasks 沒有 tasks 陣列");
   for (const t of tasks) {
     if (!Number.isInteger(t?.number)) throw new SnapshotError("/api/tasks 有一筆沒有任務編號");
-    raw.set(`/api/tasks/${t.number}`, await get(`/api/tasks/${t.number}`));
+    // 列表的那一筆就是完整版（含 line.stations、line.edges），不再逐筆讀。
+    raw.set(`/api/tasks/${t.number}`, t);
   }
   const specs = raw.get("/api/specs")?.specs;
   if (!Array.isArray(specs)) throw new SnapshotError("/api/specs 沒有 specs 陣列");
   for (const s of specs) {
     if (typeof s?.name !== "string") throw new SnapshotError("/api/specs 有一筆沒有名稱");
     raw.set(`/api/specs/${s.name}`, await get(`/api/specs/${encodeURIComponent(s.name)}`));
-  }
-
-  // 容器只讀開著的任務（關掉的沒有容器），而且一輪的請求數壓在 N + 40 內：
-  // 預算用完就不讀了，跑中的先讀，其餘編號大的先讀。沒讀的在展示版顯示「展示版不提供」。
-  const budget = Math.max(0, tasks.length + REQUEST_SLACK - requests);
-  const rank = (t) => (t.place?.state === "running" ? 0 : 1);
-  const open = tasks.filter((t) => t.state === "open").sort((a, b) => rank(a) - rank(b) || b.number - a.number);
-  const skippedContainers = Math.max(0, open.length - budget);
-  for (const t of open.slice(0, budget)) {
-    raw.set(`/api/tasks/${t.number}/containers`, await get(`/api/tasks/${t.number}/containers`));
   }
 
   const files = new Map();
@@ -107,7 +95,7 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
     files.set(path, f.value);
     removed.push(...f.removed);
   }
-  return { files, removed, requests, cache: nextCache, ndjson, skippedContainers };
+  return { files, removed, requests, cache: nextCache, ndjson };
 }
 
 // /api/tasks/5 → tasks~5.json。單層檔名，Pages 好供應。
