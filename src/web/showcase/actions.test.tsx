@@ -69,6 +69,7 @@ const CASES: [string, ReactNode][] = [
   ["StepBack", <StepBack key="d" task={openOne} />],
   ["Triage", <Triage key="e" task={openOne} />],
   ["NewTask", <NewTask key="f" settings={null} />],
+  ["NewTask（有設定）", <NewTask key="f2" settings={{ ...settings, gates: [], presets: [], cells: {}, saveable: true } as unknown as GateSettings} />],
   ["Reviewed", <Reviewed key="g" task={openOne} settings={settings} />],
   ["DispatchTrigger", <DispatchTrigger key="h" running={false} onRun={noop} />],
   ["DispatchView", <DispatchView key="i" run={null} onRun={noop} />],

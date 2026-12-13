@@ -2,12 +2,20 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventResult, GateSettings } from "../../shared/model.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Providers } from "../Providers.tsx";
 import { GATE_NAMES } from "./gateTestKit.tsx";
 import { SettingsContent } from "./SettingsContent.tsx";
+
+// 展示版案例只開這一個旗標；其他案例照本機版。
+const flag = vi.hoisted(() => ({ on: false }));
+vi.mock("../showcase/flag.ts", () => ({
+  get SHOWCASE() {
+    return flag.on;
+  },
+}));
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -464,6 +472,74 @@ describe("SettingsContent", () => {
     expect(load).toHaveBeenCalledTimes(2);
     expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("9");
     expect(text()).toContain("別人先改了");
+  });
+
+  describe("展示版：唯讀", () => {
+    beforeEach(() => {
+      flag.on = true;
+    });
+    afterEach(() => {
+      flag.on = false;
+    });
+
+    it("畫出工人數、模式、各站開關，值等於快照；模式標選取", async () => {
+      await render(settings({ gates: named(), cells: { ...all("stop"), review: "auto" }, parallel: 4 }));
+      expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("4");
+      expect(document.querySelectorAll(".settings-presets input[type=radio]")).toHaveLength(PRESETS.length);
+      expect(document.querySelectorAll("[role=switch]")).toHaveLength(5);
+      expect(sw("review").checked).toBe(true);
+      expect(sw("verify").checked).toBe(false);
+    });
+
+    it("模式對得上就標選取，對不到標自訂", async () => {
+      await render(settings());
+      expect(preset("engineer").checked).toBe(true);
+      expect(text()).not.toContain("自訂");
+      document.body.innerHTML = "";
+      await render(settings({ cells: { ...all("stop"), review: "auto" } }));
+      expect(preset("engineer").checked).toBe(false);
+      expect(text()).toContain("自訂");
+    });
+
+    it("status 為 unreadable：畫出設定讀不到加固定原因字", async () => {
+      await render(settings({ status: "unreadable", error: "設定讀不到" }));
+      expect(text()).toContain("設定讀不到：設定讀不到");
+    });
+
+    it("工人數、模式、每個開關都 disabled；沒有儲存與還原", async () => {
+      await render(settings());
+      expect((q('input[aria-label="工人數"]') as HTMLInputElement).disabled).toBe(true);
+      for (const r of document.querySelectorAll<HTMLInputElement>(".settings-presets input")) expect(r.disabled).toBe(true);
+      for (const id of IDS) expect(sw(id).disabled).toBe(true);
+      expect(findBtn("儲存")).toBeUndefined();
+      expect(findBtn("還原")).toBeUndefined();
+    });
+
+    it("嘗試操作後 save 沒被叫、沒有確認視窗、畫面不變", async () => {
+      const save = vi.fn(async () => ({ ok: true }) as EventResult);
+      await render(settings(), save);
+      await click(sw("verify"));
+      await click(preset("autopilot"));
+      await typeParallel("9");
+      expect(save).not.toHaveBeenCalled();
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(findBtn("儲存")).toBeUndefined();
+      expect(sw("verify").checked).toBe(false);
+    });
+
+    it("推進計時器後 load 仍只呼叫一次", async () => {
+      vi.useFakeTimers();
+      try {
+        const load = vi.fn(async () => settings());
+        await render(settings(), undefined, load);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(120_000);
+        });
+        expect(load).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe("讀取中占位", () => {

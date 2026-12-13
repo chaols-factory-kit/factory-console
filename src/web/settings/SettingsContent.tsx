@@ -121,14 +121,12 @@ export function SettingsContent(props: {
   );
 
   useEffect(() => {
-    if (SHOWCASE) return;
     void reload("all");
     // 只在掛上時讀一次。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 展示版沒有設定，也不能改設定（/api/settings 不收進快照）。
-  if (SHOWCASE) return null;
+  // 展示版：畫快照裡的設定，全部唯讀，不畫存檔列、不掛確認視窗。
   if (loadError !== null) return <p role="alert" className="settings-error">設定讀不到：{loadError}</p>;
   if (settings === null) return <SettingsSkeleton />;
   if (settings.status !== "ok") {
@@ -244,14 +242,17 @@ export function SettingsContent(props: {
               max={32}
               w={72}
               value={parallelText}
+              readOnly={SHOWCASE}
+              disabled={SHOWCASE}
               onChange={(v) => {
+                if (SHOWCASE) return;
                 setParallelText(String(v));
                 touch("parallel");
               }}
             />
           </span>
         </div>
-        {saveRow("parallel", parallelDirty, canSaveParallel, () => void doSave("parallel"), "settings-save-small", null)}
+        {SHOWCASE ? null : saveRow("parallel", parallelDirty, canSaveParallel, () => void doSave("parallel"), "settings-save-small", null)}
       </div>
 
       <hr className="settings-divider" />
@@ -265,6 +266,7 @@ export function SettingsContent(props: {
       <SegmentedControl
         className="settings-presets"
         fullWidth
+        disabled={SHOWCASE}
         aria-label="模式"
         value={currentPreset === "custom" || currentPreset === "unreadable" ? "" : currentPreset}
         data={settings.presets.map((p) => {
@@ -279,6 +281,7 @@ export function SettingsContent(props: {
           };
         })}
         onChange={(id) => {
+          if (SHOWCASE) return;
           const p = settings.presets.find((x) => x.id === id);
           if (p === undefined) return;
           setCells({ ...p.gates });
@@ -306,7 +309,9 @@ export function SettingsContent(props: {
                   withThumbIndicator={false}
                   classNames={{ root: "settings-switch-root", track: "settings-switch-track" }}
                   checked={cells[g.id] === "auto"}
+                  disabled={SHOWCASE}
                   onChange={(e) => {
+                    if (SHOWCASE) return;
                     setCells({ ...cells, [g.id]: e.currentTarget.checked ? "auto" : "stop" });
                     touch("cells");
                   }}
@@ -346,10 +351,10 @@ export function SettingsContent(props: {
         );
       })}
 
-      {saveRow("cells", cellsDirty, canSaveCells, onSaveCells, "settings-save-large", "決定模式有改動，還沒存")}
+      {SHOWCASE ? null : saveRow("cells", cellsDirty, canSaveCells, onSaveCells, "settings-save-large", "決定模式有改動，還沒存")}
       </div>
 
-      {confirming ? (
+      {!SHOWCASE && confirming ? (
         <LoosenDialog
           released={released}
           alwaysStop={settings.always_stop}
