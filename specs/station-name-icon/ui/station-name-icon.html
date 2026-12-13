@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>站名一律「圖示＋站名」— 草圖</title>
+<style>
+  body { font: 14px/1.6 system-ui, sans-serif; margin: 24px; max-width: 920px; color: #222; }
+  h2 { font-size: 15px; margin: 28px 0 8px; border-bottom: 1px solid #ccc; }
+  .note { color: #666; font-size: 12px; }
+  .box { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .ic { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #555; border-radius: 3px; flex: none; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #999; border-radius: 12px; padding: 0 8px; font-size: 12px; }
+  .card { border: 1px solid #bbb; border-radius: 6px; padding: 8px 12px; width: 320px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
+  .row .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ddd; padding: 4px 8px; text-align: left; }
+  .tabs button { border: 1px solid #aaa; background: #fff; padding: 4px 10px; margin-right: 4px; display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .tabs button.on { background: #eef; }
+  .walked span.sep { margin: 0 6px; color: #888; }
+  .cap { color: #b00; }
+</style>
+</head>
+<body>
+<p class="note">草圖。圖示只表示位置（方框），實際用 <code>src/web/icons/index.ts</code> 的 <code>BoxIcon</code>。資料是寫死的假資料，含很多筆、很長的字。</p>
+
+<h2>1. 首頁：重大與重要卡（下段膠囊）</h2>
+<div class="card">
+  <div class="row"><span class="t">#1200 顯示站名的地方一律圖示加站名顯示站名的地方一律圖示加站名</span><span class="pill"><span class="ic"></span>決定</span></div>
+  <div class="row"><span class="t">#1188 用量頁改版</span><span class="pill"><span class="ic"></span>審查</span></div>
+  <div class="row"><span class="t">#1170 關卡的提示</span><span class="pill"><span class="ic"></span>規格關卡</span></div>
+  <div class="row"><span class="t">#1101 已關掉但還重大</span><span class="pill">—</span></div>
+</div>
+<p class="note">待決定那一筆寫「決定」，圖示同待決定卡上段（人形）。沒有位置的「—」不加圖示。</p>
+
+<h2>2. 任務頁／決定頁：「目前」</h2>
+<div class="card" style="width:520px">
+  <div class="row"><b>目前</b><span class="box"><span class="ic"></span>審查 · 進行中</span></div>
+  <p>在「<span class="box"><span class="ic"></span>審查</span>」，進行中。</p>
+  <p><span class="box"><span class="ic"></span>上線</span>站：待派工。</p>
+</div>
+
+<h2>3. 「經過」</h2>
+<div class="walked">
+  <span class="box"><span class="ic"></span>入口</span><span class="sep">›</span>
+  <span class="box"><span class="ic"></span>分辨</span><span class="sep">›</span>
+  <span class="box"><span class="ic"></span>規格</span><span class="sep">›</span>
+  <span class="box"><span class="ic"></span>實作</span><span class="sep">›</span>
+  <span class="box"><span class="ic"></span>審查（退回後）</span><span class="sep">›</span>
+  <span class="box"><span class="ic"></span>驗證（現在）</span>
+</div>
+
+<h2>4. 「各站紀錄」分頁與面板標題</h2>
+<div class="tabs" id="tabs">
+  <button class="on" data-p="審查站（現在）"><span class="ic"></span>審查</button>
+  <button data-p="實作站"><span class="ic"></span>實作</button>
+  <button data-p="規格站"><span class="ic"></span>規格</button>
+  <button data-p="驗證站"><span class="ic"></span>驗證</button>
+</div>
+<div class="card" style="width:520px; margin-top:8px"><b class="box" id="ph"><span class="ic"></span><span id="pt">審查站（現在）</span></b></div>
+<script>
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      document.getElementById('pt').textContent = b.dataset.p;
+    };
+  });
+</script>
+
+<h2>5. 關聯卡</h2>
+<div class="card"><span class="box"><span class="ic"></span>實作</span> #1198 一筆很長很長很長很長很長很長很長很長的標題會被截斷</div>
+
+<h2>6. 用量頁</h2>
+<table>
+  <tr><th>站</th><th>輪數</th><th>token</th></tr>
+  <tr><td><span class="box"><span class="ic"></span>實作</span></td><td>128</td><td>1,204,331,009</td></tr>
+  <tr><td><span class="box"><span class="ic"></span>審查</span></td><td>71</td><td>388,102</td></tr>
+  <tr><td><span class="box"><span class="ic"></span>驗證</span></td><td>0</td><td>—</td></tr>
+  <tr><td>（沒有站別的輪）</td><td>3</td><td>—</td></tr>
+</table>
+
+<h2>7. 空的情況</h2>
+<p class="note">沒有任何站名的畫面（例如沒有重大任務）：不畫圖示，也不留空位。<span class="cap">圖示是裝飾，站名那兩個字讀螢幕的人照舊讀得到。</span></p>
+</body>
+</html>
