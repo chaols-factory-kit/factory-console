@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acquireLock, readState } from "./publish.mjs";
-import { runOnce } from "./run.mjs";
+import { runOnce, shouldFail } from "./run.mjs";
 
 const dirs = [];
 function tmp() {
@@ -19,14 +19,21 @@ const TOKEN = "github_pat_TESTTOKEN0123456789";
 const HOUR = 3_600_000;
 
 // 假的一輪：snapshot 回 changed（manifest 帶 sha），publish 記次數。
-function harness({ snapshot, publish, now = () => 1_000_000_000_000 } = {}) {
+function harness({ snapshot, publish, fetchImpl, now = () => 1_000_000_000_000 } = {}) {
   const state = tmp();
   const site = join(tmp(), "site");
   mkdirSync(site, { recursive: true });
   writeFileSync(join(site, "index.html"), "x");
   let n = 0;
   const published = [];
+  const fetched = [];
   const opts = {
+    fetchImpl:
+      fetchImpl ??
+      (async (url) => {
+        fetched.push(url);
+        return { status: 200, arrayBuffer: async () => new TextEncoder().encode("<html>").buffer };
+      }),
     stateDir: state,
     siteDir: site,
     remote: "https://github.com/o/factory-console-snapshot.git",
@@ -47,7 +54,7 @@ function harness({ snapshot, publish, now = () => 1_000_000_000_000 } = {}) {
       }),
   };
   const log = () => (existsSync(join(state, "run.log")) ? readFileSync(join(state, "run.log"), "utf8") : "");
-  return { opts, state, published, log };
+  return { opts, state, published, log, fetched };
 }
 
 describe("runOnce", () => {
@@ -213,6 +220,109 @@ describe("runOnce", () => {
     const r = await runOnce(h.opts);
     expect(r.status).toBe("no-site");
     expect(h.published).toHaveLength(0);
+  });
+
+  describe("線上檢查", () => {
+    const LIVE = "https://o.github.io/factory-console-snapshot/";
+    const blankFetch = (calls) => async (url) => {
+      calls.push(url);
+      return { status: 200, arrayBuffer: async () => new ArrayBuffer(0) };
+    };
+    const unchangedSnap = async () => ({ status: "unchanged", manifest: { files: {} }, requests: 1, cache: new Map() });
+
+    it("unchanged 那一輪恰好檢查 1 次，網址是推出的那一個", async () => {
+      const h = harness({ snapshot: unchangedSnap });
+      const r = await runOnce(h.opts);
+      expect(r.status).toBe("unchanged");
+      expect(h.fetched).toEqual([LIVE]);
+      expect(r.live.state).toBe("ok");
+    });
+
+    it("published 那一輪恰好檢查 1 次", async () => {
+      const h = harness();
+      const r = await runOnce(h.opts);
+      expect(r.status).toBe("published");
+      expect(h.fetched).toEqual([LIVE]);
+    });
+
+    it("rate-limited、push-failed、no-site、snapshot-failed、scan-hit 也各檢查 1 次", async () => {
+      const st = { status: "scan-hit", log: [], requests: 1, cache: new Map() };
+      const cases = [
+        harness({ publish: async () => ({ ok: false, kind: "auth" }) }),
+        harness({ snapshot: async () => { throw new Error("x"); } }),
+        harness({ snapshot: async () => st }),
+      ];
+      const lim = harness();
+      writeFileSync(join(lim.state, "last.json"), JSON.stringify({ pushes: Array(8).fill(lim.opts.now()), manifest: { files: {} } }));
+      cases.push(lim);
+      const nos = harness();
+      rmSync(join(nos.opts.siteDir, "index.html"));
+      cases.push(nos);
+      for (const h of cases) {
+        await runOnce(h.opts);
+        expect(h.fetched).toEqual([LIVE]);
+      }
+    });
+
+    it("busy 不檢查", async () => {
+      const h = harness();
+      const held = acquireLock(join(h.state, "run.lock"));
+      const r = await runOnce(h.opts);
+      held.release();
+      expect(r.status).toBe("busy");
+      expect(h.fetched).toHaveLength(0);
+      expect(r.live).toBeUndefined();
+    });
+
+    it("空白：回傳 live blank，寫日誌，publish 沒因此被呼叫，結束碼判失敗", async () => {
+      const calls = [];
+      const h = harness({ snapshot: unchangedSnap, fetchImpl: blankFetch(calls) });
+      const r = await runOnce(h.opts);
+      expect(r.status).toBe("unchanged");
+      expect(r.live.state).toBe("blank");
+      expect(h.published).toHaveLength(0);
+      expect(h.log()).toContain("線上 index.html 是空的（0 位元組）");
+      expect(shouldFail(r)).toBe(true);
+    });
+
+    it("檢查失敗：status 不變、結束碼不失敗", async () => {
+      const h = harness({ fetchImpl: async () => { throw new TypeError("down"); } });
+      const r = await runOnce(h.opts);
+      expect(r.status).toBe("published");
+      expect(r.live).toEqual({ state: "check-failed", kind: "network" });
+      expect(shouldFail(r)).toBe(false);
+      expect(h.log()).toContain("線上檢查失敗 network");
+    });
+
+    it("檢查丟例外：轉成 check-failed，原結果不變", async () => {
+      const h = harness({ fetchImpl: () => { throw new Error("sync boom"); } });
+      const r = await runOnce(h.opts);
+      expect(r.status).toBe("published");
+      expect(r.live.state).toBe("check-failed");
+    });
+
+    it("snapshot 的請求數與沒加檢查時相同；請求總數有上限", async () => {
+      let seenCtx;
+      const h = harness({ snapshot: async (a) => { seenCtx = a; return { status: "unchanged", manifest: { files: {} }, requests: 1, cache: new Map() }; } });
+      await runOnce(h.opts);
+      expect(Object.keys(seenCtx).sort()).toEqual(["base", "ctx", "outDir", "previous"]);
+      expect(h.fetched.length).toBeLessThanOrEqual(1);
+    });
+
+    it("last.json 不因檢查結果而變", async () => {
+      const a = harness();
+      const b = harness({ fetchImpl: blankFetch([]) });
+      await runOnce(a.opts);
+      await runOnce(b.opts);
+      expect(readFileSync(join(b.state, "last.json"), "utf8")).toBe(readFileSync(join(a.state, "last.json"), "utf8"));
+    });
+  });
+
+  it("shouldFail：原本的失敗狀態照舊，blank 失敗，ok 與 check-failed 不失敗", () => {
+    for (const status of ["snapshot-failed", "scan-hit", "push-failed", "no-site"]) expect(shouldFail({ status, live: { state: "ok" } })).toBe(true);
+    for (const status of ["unchanged", "published", "rate-limited", "busy"]) expect(shouldFail({ status, live: { state: "ok" } })).toBe(false);
+    expect(shouldFail({ status: "unchanged", live: { state: "blank" } })).toBe(true);
+    expect(shouldFail({ status: "unchanged", live: { state: "check-failed", kind: "http" } })).toBe(false);
   });
 
   it("跑完放掉鎖", async () => {
