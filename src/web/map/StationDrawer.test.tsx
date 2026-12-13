@@ -125,7 +125,7 @@ describe("懸浮視窗", () => {
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["關閉"]);
   });
 
-  it("「不處理」抽屜：每一筆各有「關掉」與「送回分辨」，沒有 checkbox；別的站沒有；0 筆顯示沒有任務", async () => {
+  it("「不處理」抽屜：每一筆只有卡片，沒有「關掉」「送回分辨」、輸入欄、理由；別的站也沒有；0 筆顯示沒有任務", async () => {
     const wont = (n: number): Task => {
       const t = task(n, "不處理", "queued");
       t.status_labels = ["fac-wont-do"];
@@ -135,13 +135,19 @@ describe("懸浮視窗", () => {
     const host = await mount([wont(11), wont(12), ...TASKS]);
     await click(head(host, "不處理"));
     const d = drawer(host)!;
-    const labels = [...d.querySelectorAll("button")].map((b) => b.textContent);    expect(labels.filter((l) => l === "關掉")).toHaveLength(2);
-    expect(labels.filter((l) => l === "送回分辨")).toHaveLength(2);
-    expect(d.querySelector('input[type="checkbox"]')).toBeNull();
-    expect(d.textContent).toContain("理由11");
-    expect(d.textContent).toContain("理由12");
+    expect(d.querySelectorAll(".station-card")).toHaveLength(2);
+    expect(d.querySelector(".station-card-wrap")).toBeNull();
+    const labels = [...d.querySelectorAll("button")].map((b) => b.textContent);
+    expect(labels).not.toContain("關掉");
+    expect(labels).not.toContain("送回分辨");
+    expect(d.querySelector("input, textarea")).toBeNull();
+    expect(d.textContent).not.toContain("理由11");
+    expect(d.textContent).not.toContain("理由12");
     await click(head(host, "實作"));
     expect([...drawer(host)!.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("關掉");
+    const empty = await mount(TASKS);
+    await click(head(empty, "不處理"));
+    expect(drawer(empty)!.textContent).toContain("這一站現在沒有任務");
   });
 
   it("history.state 記著一站：直接開在那一站；收起後那一格是空的", async () => {
