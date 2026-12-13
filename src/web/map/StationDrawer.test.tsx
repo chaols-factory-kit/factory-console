@@ -179,16 +179,20 @@ describe("StationCard", () => {
     expect(w.textContent).toContain("#1");
     expect(w.textContent).toContain("重要");
     expect(w.querySelector(".age-badge")!.textContent).toContain("已等 12 小時");
-    expect(w.querySelector("a")!.getAttribute("href")).toBe("#/task/1");
+    expect(w.querySelector("a")!.getAttribute("href")).toBe("#/decide/1");
     expect(w.querySelector("button")).toBeNull();
+    expect(w.querySelectorAll("a")).toHaveLength(1);
 
     const r = await card(task(2, "實作", "running"));
     expect(r.textContent).toContain("進行中");
     expect(r.querySelector(".age-badge")).toBeNull();
+    expect(r.querySelector("a")!.getAttribute("href")).toBe("#/task/2");
     const q = await card(task(3, "實作", "queued"));
     expect(q.textContent).toContain("待派工");
+    expect(q.querySelector("a")!.getAttribute("href")).toBe("#/task/3");
     const h = await card(task(3, "實作", "queued"), { kind: "waiting", blockers: [] } as never);
     expect(h.textContent).toContain("等待中");
+    expect(h.querySelector("a")!.getAttribute("href")).toBe("#/task/3");
     expect(h.textContent).not.toContain("待派工");
   });
 

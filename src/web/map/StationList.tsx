@@ -5,6 +5,7 @@ import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
+import { taskHref } from "./taskHref.ts";
 
 // 一筆任務就是一個連到詳細頁的連結。沒有別的按鈕。
 // 關掉的任務沒有 place，不畫狀態圖示，寫「已關掉」。
@@ -22,7 +23,7 @@ export function TaskLink({
   return (
     <a
       className={`task-link${place === null ? " closed" : ` ${place.state}`}`}
-      href={`#/task/${task.number}`}
+      href={taskHref(task)}
       title={sub.of === null ? `#${task.number} ${task.title}` : `#${task.number} ${sub.full}（${ofNote(sub.of)}）`}
     >
       {place === null ? (
