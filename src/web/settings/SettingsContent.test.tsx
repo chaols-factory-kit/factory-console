@@ -227,6 +227,18 @@ describe("SettingsContent", () => {
     expect(rule(".settings-switch")).toMatch(/height:\s*24px/);
     expect(rule(".settings-switch-col")).toMatch(/width:\s*52px/);
     expect(css).not.toContain("settings-popover-foot");
+    // Mantine 把 --switch-label-font-size 寫在 root 的 inline style，class 蓋不過；要設在 track 上。
+    expect(rule(".settings-switch-track")).toMatch(/--switch-label-font-size:\s*0\.75rem/);
+    // List.Item 的 wrapper 預設是直排 inline-flex，開關會掉到格名下一行；要橫排撐滿。
+    expect(rule(".settings-gates .mantine-List-itemWrapper")).toMatch(/display:\s*flex/);
+    expect(rule(".settings-gates .mantine-List-itemWrapper")).toMatch(/flex-direction:\s*row/);
+    expect(rule(".settings-gates .mantine-List-itemLabel")).toMatch(/justify-content:\s*space-between/);
+    expect(rule(".settings-parallel-input")).toMatch(/padding-right:\s*32px/);
+  });
+
+  it("開關沒有中間的小圓點", async () => {
+    await render(settings({ gates: named() }));
+    expect(document.querySelectorAll("[data-with-thumb-indicator]")).toHaveLength(0);
   });
 
   it("規格一列加三個縮排的子關卡；審查、驗證沒有子關卡", async () => {
