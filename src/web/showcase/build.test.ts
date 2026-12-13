@@ -110,4 +110,24 @@ describe("3.3 展示版建置不含憑證與本機位址", () => {
       }
     }
   });
+
+  it("搜尋指令當資料：/home/ 那一段不命中，同一份資料另有 127.0.0.1 仍命中", () => {
+    const bad = join(showcaseDir, "api", "planted.json");
+    const command = 'grep -rlE "127\\.0\\.0\\.1|<local>|/home/" dist/showcase';
+    const cases: [string, boolean][] = [
+      [JSON.stringify({ cmd: command }), false],
+      [JSON.stringify({ cmd: command, note: "http://127.0.0.1:4870" }), true],
+      [JSON.stringify({ p: "/home/ucnsa" }), true],
+      [JSON.stringify({ p: "a|/home/|b" }), false],
+      [JSON.stringify({ p: "/home/" }), false],
+    ];
+    for (const [text, hit] of cases) {
+      writeFileSync(bad, text);
+      try {
+        expect(localHits(showcaseDir).length > 0).toBe(hit);
+      } finally {
+        rmSync(bad);
+      }
+    }
+  });
 });

@@ -3,10 +3,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { scanDir } from "../check-secrets.mjs";
 
-// 本機位址：127.0.0.1、localhost、/home/。
+// 本機位址：127.0.0.1、localhost、/home/<使用者名稱>。
+// /home/ 後面要緊接英數或底線，再接英數、.、_、-。搜尋指令文字裡的 `/home/"` 不算。
 // 例外只有一個：相依套件（檔案網址轉路徑）的錯誤訊息文字 `"localhost" or empty`，它不是位址。
 // 要掃出 `http://localhost:4870` 這類真的位址，所以例外只吃那一句，不吃整個詞。
-export const LOCAL_ADDRESS = /127\.0\.0\.1|localhost|\/home\//g;
+export const LOCAL_ADDRESS = /127\.0\.0\.1|localhost|\/home\/[A-Za-z0-9_][A-Za-z0-9._-]*/g;
 export const KNOWN_LIBRARY_TEXT = '"localhost" or empty';
 
 function listFiles(dir) {

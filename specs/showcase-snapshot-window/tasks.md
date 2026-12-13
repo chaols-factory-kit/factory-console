@@ -1,13 +1,13 @@
 # 實作任務 — showcase-snapshot-window
 
-- [ ] 1. 位址掃描放窄
-- [ ] 1.1 改 `LOCAL_ADDRESS` 的 `/home/` 樣式
+- [x] 1. 位址掃描放窄
+- [x] 1.1 改 `LOCAL_ADDRESS` 的 `/home/` 樣式
   - `scripts/showcase/scan.mjs`：`/home/` 後面要緊接英數或底線，再接英數、`.`、`_`、`-`
   - `127.0.0.1`、`localhost` 與 `"localhost" or empty` 的例外不動
   - 可觀察完成狀態：`scanAddresses` 對 `/home/ucnsa`、`/home/someone/x` 命中；對 `/home/` 後面接 `"`、`\`、`|`、字串結尾不命中
   - _Requirements: 3.1, 3.2, 3.6_
   - _Boundary: 位址掃描放窄_
-- [ ] 1.2 測試
+- [x] 1.2 測試
   - `src/web/showcase/build.test.ts`：加 `grep -rlE "127\.0\.0\.1|<local>|/home/" dist/showcase`（JSON 字串形式）當資料的案例
   - 既有三筆植入字串（`http://127.0.0.1:4870/api`、`http://localhost:4870`、`/home/someone/factory`）照樣命中
   - 可觀察完成狀態：搜尋指令那筆資料對 `/home/` 那一段不命中，而同一份資料裡若另有 `127.0.0.1` 仍命中；`build.test.ts` 匯入的仍是 `scan.mjs` 的同一份樣式，檔案裡沒有第二份 `/home/` 正規式
