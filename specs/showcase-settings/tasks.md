@@ -9,8 +9,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 4.1_
   - _Boundary: 快照收進設定_
 
-- [ ] 2. 設定選單唯讀
-- [ ] 2.1 展示版畫出快照裡的設定，全部唯讀
+- [x] 2. 設定選單唯讀
+- [x] 2.1 展示版畫出快照裡的設定，全部唯讀
   - `SettingsContent.tsx`：拿掉展示版的 `return null` 與掛上時 `if (SHOWCASE) return`；展示版讓 `NumberInput`、`SegmentedControl`、每個 `Switch` 不能操作；不畫存檔列，不掛 `LoosenDialog`
   - `SettingsContent.test.tsx`：加展示版案例
   - 這一塊依賴第 1 塊的快照；確認展示版的其他畫面在有設定之後仍不開放寫入，必要時補測試
