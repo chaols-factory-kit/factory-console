@@ -4,7 +4,7 @@ import type { Console, Task } from "../../shared/model.ts";
 import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
 import type { BellFeed } from "../notify/useBellFeed.ts";
 import { useDispatch } from "../dispatch/DispatchButton.tsx";
-import type { Stale } from "../poll/usePoll.ts";
+import type { PollStatus, Stale } from "../poll/usePoll.ts";
 import type { Route } from "../route.ts";
 import { ActionMenu } from "./ActionMenu.tsx";
 import { MainNav } from "./NavBar.tsx";
@@ -19,6 +19,7 @@ export interface PollView {
   lastOk: string | null;
   intervalMs: number;
   stale: Stale | null;
+  status: PollStatus;
 }
 
 // 頂端一條，每一頁同一條（包括讀取中）。依序：標題、主導覽，靠右由左到右是鈴鐺、

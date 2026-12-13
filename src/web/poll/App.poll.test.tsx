@@ -144,6 +144,37 @@ describe("首頁自己重讀（R1）", () => {
     expect(host.querySelector(".stale-banner")).toBeNull();
   });
 
+  it("請求預算：假時鐘跑 3 輪，/api/poll 恰好 3 次；進度條在頂端列後面，沒有多打請求", async () => {
+    stub([task(7, "審查關卡")]);
+    for (let i = 0; i < 5; i++) pollAnswers.push(good([task(7, "審查關卡")], "2026-01-01T03:20:30Z"));
+    const host = document.createElement("div");
+    document.body.append(host);
+    // 先建 root（讓測試的計時器記錄先裝好），再換假時鐘。
+    const root = createTestRoot(host);
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        root.render(
+          <Providers forceColorScheme="light">
+            <App />
+          </Providers>,
+        );
+      });
+      // 等載入完成、進度條出現（每步 10 毫秒，遠小於一個間隔 500）。
+      for (let i = 0; i < 40 && host.querySelector(".top-wrap + .poll-bar") === null; i++) {
+        await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+      }
+      expect(host.querySelector(".top-wrap + .poll-bar")).not.toBeNull();
+      expect(polls).toHaveLength(0);
+      for (let round = 1; round <= 3; round++) {
+        await act(async () => void (await vi.advanceTimersByTimeAsync(520)));
+        expect(polls).toHaveLength(round);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("重讀失敗：圖不動、頂端與橫幅標明；下一次成功就拿掉", async () => {
     stub([task(7, "審查關卡")]);
     pollAnswers.push(() => new Response("讀取失敗：額度用完", { status: 502 }));

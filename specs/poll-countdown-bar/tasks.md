@@ -8,8 +8,8 @@
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: 橫幅文字_
 
-- [ ] 2. 倒數進度條
-- [ ] 2.1 `PollBar` 元件與樣式
+- [x] 2. 倒數進度條
+- [x] 2.1 `PollBar` 元件與樣式
   - 新增 `src/web/poll/PollBar.tsx`：`PollBar({ status, intervalMs })`，輪次用 `status` 離開 `reading` 計數當 key，背景時暫停，展示版與 `off` 回 `null`
   - `src/web/styles.css` 加 `.poll-bar` 與填色動畫，顏色用主題變數；減少動態的規則放檔尾
   - 可觀察完成狀態：`PollBar` 在 `fresh` 時填色元素的 `animationDuration` 等於 `intervalMs`；`reading` 時沒有動畫而且是空的；`reading` → `fresh` 與 `reading` → `stale` 都換成新的元素；`off` 與展示版回 `null`；元素 `aria-hidden="true"` 而且沒有文字；`styles.css` 裡 `.poll-bar` 在 `prefers-reduced-motion: reduce` 是 `display: none`，而且那一條不是檔裡第一條 `prefers-reduced-motion`
@@ -17,7 +17,7 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.1, 3.2, 3.3, 4.1, 1.3_
   - _Boundary: 倒數進度條_
 
-- [ ] 2.2 `Shell` 在首頁畫它
+- [x] 2.2 `Shell` 在首頁畫它
   - `src/web/nav/TopBar.tsx` 的 `PollView` 加 `status: PollStatus`
   - `src/web/App.tsx` 傳給首頁 `Shell` 的 `poll` 加 `status: poll.status`
   - `src/web/Shell.tsx` 在首頁而且有 `poll` 時，`TopBar` 後面畫 `PollBar`
