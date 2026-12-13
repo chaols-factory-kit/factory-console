@@ -1,4 +1,4 @@
-import type { StandingRuns, Station, Task } from "../../shared/model.ts";
+import type { Box, StandingRuns, Station, Task } from "../../shared/model.ts";
 import { compareWaiting, countByHandling, type HandlingCtx, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
@@ -32,7 +32,10 @@ export interface CardItem {
   href: string;
   // 只有待決定卡的項目可能是 true：這一筆是自動決定，要畫標記。
   auto?: boolean;
+  // 只有重大與重要卡的項目有這一格：膠囊要畫的圖示。null 是沒有位置，不畫。
+  mark?: CardMark;
 }
+export type CardMark = { kind: "box"; box: Box } | { kind: "decide" } | null;
 export interface Card {
   key: CellKey;
   label: string;
@@ -81,6 +84,11 @@ function bySince(a: Task, b: Task): number {
 function itemOf(task: Task, pill: string, href: string, alert = false): CardItem {
   const title = typeof task.title === "string" && task.title !== "" ? task.title : null;
   return { number: task.number, title, pill, alert, href };
+}
+
+function markOf(task: Task): CardMark {
+  if (task.place === null) return null;
+  return task.place.state === "waiting" ? { kind: "decide" } : { kind: "box", box: task.place.box };
 }
 
 function sinceSpan(now: number, task: Task): string {
@@ -178,7 +186,10 @@ export function computeCards(
       if (wa !== wb) return wa ? -1 : 1;
       return bySince(a, b);
     })
-    .map((x) => itemOf(x, x.place === null ? "—" : x.place.state === "waiting" ? "決定" : x.place.box, `#/task/${x.number}`));
+    .map((x) => ({
+      ...itemOf(x, x.place === null ? "—" : x.place.state === "waiting" ? "決定" : x.place.box, `#/task/${x.number}`),
+      mark: markOf(x),
+    }));
   const runningList = runningItems(running, t, runs);
   const queuedItems = [...queued].sort(bySince).map((x) => itemOf(x, sinceSpan(t, x), `#/task/${x.number}`));
   const anomalyItems = [...anomaly]
