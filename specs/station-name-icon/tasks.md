@@ -34,15 +34,15 @@
   - _Boundary: 任務頁與決定頁_
   - 驗證站證據：任務頁與決定頁各錄一段，含點分頁
 
-- [ ] 4. 其他畫面
-- [ ] 4.1 關聯卡與用量頁
+- [x] 4. 其他畫面
+- [x] 4.1 關聯卡與用量頁
   - `src/web/related/RelatedCard.tsx`：`placeText` 回傳 `ReactNode`，有框用 `StationName`，「讀不到」「已關掉」照舊
   - `src/web/usage/where/StationShareCard.tsx`、`src/web/usage/where/HeavyRoundsTable.tsx`、`src/web/usage/timeline/CompareTable.tsx`：站名換成 `StationName`；`stationRows` 的 `label` 改成 `ReactNode` 前，先查使用處，有拿它做字串比對的，另留一格字串
   - 可觀察完成狀態：關聯卡在框名前有圖示，任務讀不到時仍寫「讀不到」且沒有圖示；站別佔比、最重的幾輪、前後比較的站名前各有圖示，字不變（「審查站」「審查站一輪的時間（中位數）」）；一列沒有站別時沒有圖示；`CompareTable` 既有測試不改也綠
   - _Requirements: 4.1, 4.2, 4.3_
   - _Boundary: 其他畫面_
   - 驗證站證據：用量頁三處各一張截圖
-- [ ] 4.2 手機版與候選掃描
+- [x] 4.2 手機版與候選掃描
   - `src/web/mobile/MobileAnswer.tsx`、`src/web/mobile/MobileHome.tsx`：「分辨站的提問」進畫面的地方換成 `StationName` 加「站的提問」；只進 `title` 或 `aria-label` 的不改，把位置與原因寫進 PR 內文
   - 掃 `src/web/` 其他畫站名而沒圖示的地方（候選：`relations/Children.tsx`、`history/ThreadTable.tsx`、`line/TraceCard.tsx`、`map/StationList.tsx`、`detail/ContainerCard.tsx`、`detail/BlockedNow.tsx`），確實畫站名的補上；畫的是別人寫的字的不補。PR 內文列出每一個候選：改了、不改、原因
   - 可觀察完成狀態：手機版「分辨站的提問」進畫面的每一處站名前有圖示、字不變；PR 內文的候選清單六個都有交代；有改的檔案各有一條斷言，圖示在字前面

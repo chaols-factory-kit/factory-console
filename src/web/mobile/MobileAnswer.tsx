@@ -4,6 +4,7 @@ import type { EventResult, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
+import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { formatTime } from "../time.ts";
@@ -103,7 +104,9 @@ export function MobileAnswer({ task, failure, number }: { task: Task | null; fai
       </div>
       <h3>廠主原本寫的話</h3>
       <p className="m-text">{task.body}</p>
-      <h3>分辨站的提問</h3>
+      <h3>
+        <StationName box="分辨">站的提問</StationName>
+      </h3>
       {question === null ? (
         <p>讀不到提問</p>
       ) : (

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import type { Task } from "../../shared/model.ts";
+import type { Box, Task } from "../../shared/model.ts";
 import { Heading } from "../heading/Heading.tsx";
+import { BoxIcon } from "../icons/index.ts";
+import { StationName } from "../icons/StationName.tsx";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
@@ -43,7 +45,7 @@ export function TaskLink({
 export function StationList({ name, tasks, now }: { name: string; tasks: Task[]; now: string }): ReactNode {
   return (
     <section data-list={name} aria-label="這一站" className="station-list">
-      <Heading title={name} sub={`${tasks.length} 筆 · 點一筆打開整頁`} help="各站的框" />
+      <Heading title={name in BoxIcon ? <StationName box={name as Box} /> : name} sub={`${tasks.length} 筆 · 點一筆打開整頁`} help="各站的框" />
       <div className="station-list-grid">
         {tasks.map((t) => (
           <TaskLink key={t.number} task={t} now={now} />

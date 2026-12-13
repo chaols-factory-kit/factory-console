@@ -165,6 +165,7 @@ describe("手機首頁", () => {
     const host = await mount();
     const c = cards(host).find((x) => x.textContent!.includes("#2"))!;
     expect(c.querySelector(".m-card-kind")!.textContent).toBe("分辨站的提問");
+    expect(c.querySelector(".m-card-kind")!.firstElementChild!.firstElementChild!.tagName.toLowerCase()).toBe("svg");
     expect(c.querySelector(".m-card-wait")!.textContent).toContain("已等 1 天 3 小時");
     expect(c.querySelector(".m-card-title")!.textContent).toContain("任務 2");
     expect(c.querySelector(".m-card-what")!.textContent).toBe("回答分辨站的提問");

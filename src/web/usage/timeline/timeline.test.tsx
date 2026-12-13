@@ -386,6 +386,8 @@ describe("CompareTable", () => {
     const rows = [...c.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent));
     expect(rows[0]).toEqual(["完成幾筆任務", "4", "6", "變多"]);
     expect(rows.find((r) => r[0] === "停派一共多久")?.[3]).toBe("變長");
+    const stationCell = [...c.querySelectorAll("tbody tr td:first-child")].find((td) => td.textContent?.startsWith("規格"))!;
+    expect(stationCell.querySelector(".station-name")!.firstElementChild!.tagName.toLowerCase()).toBe("svg");
     expect(rows.find((r) => r[0]?.startsWith("規格"))?.[3]).toBe("變短");
     // 每一格變化都帶一個箭頭圖示
     expect(c.querySelectorAll("tbody tr .tl-change svg").length).toBeGreaterThanOrEqual(3);

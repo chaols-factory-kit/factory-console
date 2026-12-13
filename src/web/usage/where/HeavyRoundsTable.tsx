@@ -1,6 +1,7 @@
 import { Card, Code, Table, Text, UnstyledButton } from "@mantine/core";
 import { Fragment, type ReactNode } from "react";
 import type { WhereHeavyRound } from "../../../shared/model.ts";
+import { StationName } from "../../icons/StationName.tsx";
 import { cachePctText, costText, multipleText, tokensText, turnsText } from "./format.ts";
 
 export function HeavyRoundsTable({
@@ -56,7 +57,9 @@ export function HeavyRoundsTable({
                         <Code fz="xs">#{r.task}</Code>
                       </a>
                     </td>
-                    <td>{r.station}站</td>
+                    <td>
+                      <StationName box={r.station}>站</StationName>
+                    </td>
                     <td className="r tabular-nums">{tokensText(r.tokens)}</td>
                     <td className="r tabular-nums">{costText(r.cost)}</td>
                     <td>

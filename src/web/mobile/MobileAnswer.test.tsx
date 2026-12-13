@@ -109,6 +109,8 @@ describe("MobileAnswer 畫面", () => {
     expect(text).toContain("要匯出哪幾欄？");
     expect(text).not.toContain("舊的問題");
     expect(host.querySelector(".m-ask-at")!.textContent).not.toBe("");
+    const h3 = [...host.querySelectorAll("h3")].find((h) => h.textContent === "分辨站的提問")!;
+    expect(h3.querySelector(".station-name")!.firstElementChild!.tagName.toLowerCase()).toBe("svg");
   });
 
   it("第一個內容元素是連到 #/m 的「‹ 待決定」，讀取失敗與找不到時也是", async () => {
