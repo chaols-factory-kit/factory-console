@@ -59,7 +59,7 @@ timer 每 15 分鐘叫起 `factory-console-snapshot`，由 `scripts/showcase/run
 
 ### 安裝
 
-1. 在跑著的那一版（`<根目錄>/current`）建展示版：`npm run build:showcase`。第 2 塊推出去的 commit 要放 `dist/showcase`。
+1. 自動更新會在每一版建展示版，不用每次手動建。只有第一次安裝、還沒經過自動更新時，才在跑著的那一版（`<根目錄>/current`）手動建：`npm run build:showcase`。推出去的 commit 要放 `dist/showcase`。
 2. 改 `factory-console-snapshot.service` 的 `SHOWCASE_REMOTE`，把 `<owner>` 換成自己的帳號。
 3. 把 `factory-console-snapshot.service` 與 `factory-console-snapshot.timer` 複製到 `~/.config/systemd/user/`，然後 `systemctl --user daemon-reload`。
 4. 手動跑一次：`systemctl --user start factory-console-snapshot`，再 `journalctl --user -u factory-console-snapshot` 與 `~/.local/state/factory-console-snapshot/run.log` 看結果。
@@ -73,6 +73,17 @@ timer 每 15 分鐘叫起 `factory-console-snapshot`，由 `scripts/showcase/run
 | `~/.local/state/factory-console-snapshot/last.json` | 上次推出去的內容雜湊與最近一小時的推送時間。推送失敗不更新，下一輪自然重試 |
 
 一小時內推送達 8 次就跳過那一輪。
+
+### 展示版建置失敗
+
+自動更新建展示版失敗或掃描命中時，那一版照樣換上去，但 `dist/showcase` 會被移除。排程因此停在「沒有 index.html」，不會推送。
+
+紀錄在 `journalctl --user -u factory-console-update`，搜：
+
+| 搜什麼 | 意思 |
+|---|---|
+| `showcase-build-failed` | 展示版建置失敗 |
+| `showcase-scan-failed` | 掃描命中，或掃描本身出錯 |
 
 ## node 換版之後
 

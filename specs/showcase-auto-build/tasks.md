@@ -11,8 +11,8 @@
   - _Boundary: 自動更新建展示版_
   - 驗證：沒有可操作的畫面，證據指向測試
 
-- [ ] 2. 部署文件
-- [ ] 2.1 改 `deploy/README.md` 展示版快照那一節
+- [x] 2. 部署文件
+- [x] 2.1 改 `deploy/README.md` 展示版快照那一節
   - 安裝第 1 步改成：自動更新會在每一版建展示版；手動 `npm run build:showcase` 只在第一次安裝、還沒經過自動更新時需要
   - 加一段：展示版建置失敗或掃描命中時，排程停在「沒有 index.html」，紀錄在 `journalctl --user -u factory-console-update`，搜 `showcase-build-failed` 或 `showcase-scan-failed`
   - 可觀察完成狀態：`deploy/README.md` 的「展示版快照」那一節含 `showcase-build-failed` 與 `showcase-scan-failed` 兩個字串、含「第一次安裝」的說明，安裝第 1 步不再把手動建當成每次都要做；既有的 `scripts/auto-update/tech-spec.test.mjs` 仍綠
