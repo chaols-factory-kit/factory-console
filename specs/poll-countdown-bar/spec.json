@@ -1,0 +1,22 @@
+{
+  "feature_name": "poll-countdown-bar",
+  "issue": 1189,
+  "language": "zh-TW",
+  "created_at": "2026-12-13T18:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-13T17:56:55Z"
+}

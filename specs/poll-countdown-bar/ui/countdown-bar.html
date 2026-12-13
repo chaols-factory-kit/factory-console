@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>首頁重讀倒數進度條（草圖）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f4; color: #161616; }
+  .topbar { display: flex; align-items: center; gap: 24px; height: 48px; padding: 0 16px; background: #fff; }
+  .topbar b { font-size: 16px; }
+  .bar { position: relative; height: 3px; background: #e0e0e0; }
+  .bar > i { position: absolute; inset: 0 auto 0 0; width: 100%; background: #0f62fe; transform-origin: left; }
+  .bar.counting > i { animation: drain var(--ms, 10s) linear forwards; }
+  .bar.waiting > i { animation: none; transform: scaleX(0); }
+  @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .stale { margin: 12px 16px; padding: 8px 12px; border: 1px solid #b28600; background: #fcf4d6; display: none; }
+  .stale.on { display: block; }
+  .panel { margin: 16px; padding: 12px; background: #fff; font-size: 14px; }
+  button { margin-right: 8px; }
+  @media (prefers-reduced-motion: reduce) { .bar { display: none; } }
+</style>
+</head>
+<body>
+<div class="topbar"><b>控制台</b><span>產線</span><span>等你決定</span></div>
+<div class="bar counting" id="bar" role="presentation"><i></i></div>
+<div class="stale" id="stale">⚠ 資料於 14:32 更新</div>
+<div class="panel">
+  <p>草圖。進度條在頂端列正下方，從滿縮到空；縮到空就發請求，請求發出去就停在空；回應回來（成功或失敗）才重新填滿再縮。沒有文字，成功與失敗同一個顏色。</p>
+  <p>
+    <button onclick="start(10)">間隔 10 秒</button>
+    <button onclick="start(2)">間隔 2 秒（seed-poll-ms=2000）</button>
+    <button onclick="respond(true)">回應：成功</button>
+    <button onclick="respond(false)">回應：失敗</button>
+  </p>
+  <p id="state"></p>
+  <p>系統設定「減少動態」時，整條不畫（這份草圖有寫對應的 media query）。</p>
+</div>
+<script>
+  var bar = document.getElementById('bar'), st = document.getElementById('state'), stale = document.getElementById('stale');
+  var ms = 10000, t;
+  function fill() { bar.className = 'bar'; void bar.offsetWidth; bar.style.setProperty('--ms', ms + 'ms'); bar.className = 'bar counting'; st.textContent = '倒數中'; clearTimeout(t); t = setTimeout(hold, ms); }
+  function hold() { bar.className = 'bar waiting'; st.textContent = '請求已發出，進度條停住（空的），等回應'; }
+  function start(s) { ms = s * 1000; stale.className = 'stale'; fill(); }
+  function respond(ok) { stale.className = ok ? 'stale' : 'stale on'; fill(); }
+  fill();
+</script>
+</body>
+</html>
