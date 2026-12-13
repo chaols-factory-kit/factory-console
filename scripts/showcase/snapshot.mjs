@@ -156,6 +156,43 @@ export function fileNameFor(path) {
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
+// 比對時跳過的欄位，只寫在這一處。每一輪都會變、但不是新資料。
+// anyDepth：任何層級的鍵名是 now 或以 as_of 結尾，且值是可解析的時間字串。
+// topLevel：只在該檔的頂層跳過（/api/usage/timeline 的 machine 是歷史點，不跳過）。
+export const STABLE_SKIP = {
+  anyDepth: { names: ["now"], suffixes: ["as_of"] },
+  topLevel: { "/api/usage": ["machine"] },
+};
+
+const isTimeString = (v) => typeof v === "string" && Number.isFinite(Date.parse(v));
+
+function skipsKey(key, value, path, depth) {
+  if (depth === 0 && STABLE_SKIP.topLevel[path]?.includes(key)) return true;
+  const named = STABLE_SKIP.anyDepth.names.includes(key) || STABLE_SKIP.anyDepth.suffixes.some((s) => key.endsWith(s));
+  return named && isTimeString(value);
+}
+
+function stripVolatile(value, path, depth = 0) {
+  if (Array.isArray(value)) return value.map((v) => stripVolatile(v, path, depth + 1));
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (skipsKey(k, v, path, depth)) continue;
+      out[k] = stripVolatile(v, path, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+// 穩定雜湊：略過 STABLE_SKIP 的欄位之後算。一行一個事件的檔逐行處理，用換行串接。
+export function stableSha256(path, value, isNdjson = false) {
+  const text = isNdjson
+    ? value.map((v) => JSON.stringify(stripVolatile(v, path))).join("\n")
+    : JSON.stringify(stripVolatile(value, path));
+  return sha256(text);
+}
+
 // 寫到 dir。dir 已存在就整個換掉。
 export function writeSnapshot(result, dir, { now = () => new Date().toISOString() } = {}) {
   const staging = `${dir}.writing`;
@@ -164,10 +201,11 @@ export function writeSnapshot(result, dir, { now = () => new Date().toISOString(
   const files = {};
   for (const [path, value] of [...result.files].sort(([a], [b]) => (a < b ? -1 : 1))) {
     // 一行一個事件的 API 照原格式寫回，展示版原樣重放。
-    const text = result.ndjson?.has(path) ? value.map((v) => JSON.stringify(v)).join("\n") : JSON.stringify(value);
+    const isNdjson = Boolean(result.ndjson?.has(path));
+    const text = isNdjson ? value.map((v) => JSON.stringify(v)).join("\n") : JSON.stringify(value);
     const file = fileNameFor(path);
     writeFileSync(join(staging, "api", file), text);
-    files[path] = { file, sha256: sha256(text) };
+    files[path] = { file, sha256: sha256(text), stable_sha256: stableSha256(path, value, isNdjson) };
   }
   const manifest = { version: MANIFEST_VERSION, generated_at: now(), files, removed: [...result.removed].sort() };
   writeFileSync(join(staging, "manifest.json"), JSON.stringify(manifest, null, 2));
@@ -176,13 +214,18 @@ export function writeSnapshot(result, dir, { now = () => new Date().toISOString(
   return manifest;
 }
 
-// 比內容：檔名與 sha256。generated_at 不參與（Req 1.4）。
+// 比內容：檔名與 stable_sha256。generated_at 不參與（Req 3.3）。
+// 條目沒有 stable_sha256（舊狀態檔）視為不同。
 export function sameContent(a, b) {
   if (!a || !b) return false;
   const ka = Object.keys(a.files).sort();
   const kb = Object.keys(b.files).sort();
   if (ka.length !== kb.length) return false;
-  return ka.every((k, i) => k === kb[i] && a.files[k].file === b.files[k].file && a.files[k].sha256 === b.files[k].sha256);
+  return ka.every((k, i) => {
+    const x = a.files[k];
+    const y = b.files[k];
+    return k === kb[i] && x.file === y.file && typeof x.stable_sha256 === "string" && x.stable_sha256 === y.stable_sha256;
+  });
 }
 
 // 一輪：讀 → 過濾 → 寫（先寫暫存）→ 整份掃描 → 比上次。
