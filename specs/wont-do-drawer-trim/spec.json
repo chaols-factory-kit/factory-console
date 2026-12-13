@@ -1,0 +1,22 @@
+{
+  "feature_name": "wont-do-drawer-trim",
+  "issue": 1237,
+  "language": "zh-TW",
+  "created_at": "2026-12-13T19:40:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-13T19:31:17Z"
+}
