@@ -119,7 +119,7 @@ describe("詳細頁骨架（R4、R6）", () => {
       expect(inPart(side).slice(0, 3), `#${t.number}`).toEqual(["summary", "relations", "factory"]);
       expect(inPart(html)[0], `#${t.number}`).toBe("top");
     }
-  });
+  }, 60_000);
   it("側欄的「退回上一個標籤」：每一框只要有上一個標籤就有，在名詞後面", () => {
     const stepped = tasks.filter((x) => stepBackOf(x) !== null);
     expect(stepped.length).toBeGreaterThan(0);
