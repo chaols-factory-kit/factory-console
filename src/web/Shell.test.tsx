@@ -183,45 +183,6 @@ describe("右上的通知提示（gate-notify）", () => {
   });
 });
 
-describe("倒數進度條在首頁（poll-countdown-bar）", () => {
-  const poll = { lastOk: null, intervalMs: 10000, stale: null, status: "fresh" as const };
-  async function renderPoll(route: Route, p: typeof poll | undefined): Promise<void> {
-    const host = document.createElement("div");
-    document.body.append(host);
-    await act(async () => {
-      createTestRoot(host).render(
-        <Providers forceColorScheme="light">
-          <Shell info={info} route={route} {...(p === undefined ? {} : { poll: p })}>
-            <div />
-          </Shell>
-        </Providers>,
-      );
-    });
-  }
-
-  it("首頁有 poll：頂端列（header.top-bar 的外層）後面有 .poll-bar", async () => {
-    await renderPoll({ page: "home" }, poll);
-    expect(document.querySelector("header.top-bar")!.parentElement!.nextElementSibling!.classList.contains("poll-bar")).toBe(true);
-  });
-
-  it("首頁沒有 poll：不畫", async () => {
-    await renderPoll({ page: "home" }, undefined);
-    expect(document.querySelector(".poll-bar")).toBeNull();
-  });
-
-  it.each<Route>([
-    { page: "task", number: 7, raw: "7" },
-    { page: "decide", number: 7, raw: "7" },
-    { page: "done" },
-    { page: "specs" },
-    { page: "spec", name: "alpha" },
-    { page: "usage" },
-  ])("其他頁不畫：%j", async (route) => {
-    await renderPoll(route, poll);
-    expect(document.querySelector(".poll-bar")).toBeNull();
-  });
-});
-
 describe("版面與頂端一條（R1.1、R1.2、R1.6）", () => {
   it("沒有側欄；頂端一條在內容區上面，有標題、主導覽、設定", async () => {
     await render(info);

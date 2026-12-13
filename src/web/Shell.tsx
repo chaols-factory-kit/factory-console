@@ -6,7 +6,6 @@ import type { BellFeed } from "./notify/useBellFeed.ts";
 import { Breadcrumb } from "./nav/NavBar.tsx";
 import { navModel } from "./nav/navModel.ts";
 import { TopBar, type PollView } from "./nav/TopBar.tsx";
-import { PollBar } from "./poll/PollBar.tsx";
 import { StaleBanner } from "./poll/StaleBanner.tsx";
 import type { Route } from "./route.ts";
 
@@ -33,7 +32,6 @@ export function Shell({
   return (
     <div className="shell">
       <TopBar info={info} route={route} tasks={tasks} feed={feed} />
-      {poll !== undefined && route.page === "home" ? <PollBar status={poll.status} intervalMs={poll.intervalMs} /> : null}
       <main className={route.page === "home" ? "shell-main is-home" : "shell-main"}>
         {toast !== undefined && toast !== null && feed !== undefined ? <GateTip toast={toast} feed={feed} /> : null}
         {poll !== undefined && route.page === "home" ? <StaleBanner stale={poll.stale} /> : null}
