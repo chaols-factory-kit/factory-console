@@ -126,6 +126,19 @@ describe("deploy/README.md", () => {
     expect(readme).toContain("~/.config/systemd/user/");
   });
 
+  it("展示版那一節說明自動建置、第一次安裝與兩個失敗字串", () => {
+    const snap = readme.indexOf("## 展示版快照");
+    expect(snap).toBeGreaterThanOrEqual(0);
+    const rest = readme.slice(snap + 3);
+    const next = rest.search(/\n## /);
+    const sec = next === -1 ? rest : rest.slice(0, next);
+    expect(sec).toContain("showcase-build-failed");
+    expect(sec).toContain("showcase-scan-failed");
+    expect(sec).toContain("第一次安裝");
+    expect(sec).toContain("journalctl --user -u factory-console-update");
+    expect(sec).not.toContain("1. 在跑著的那一版（`<根目錄>/current`）建展示版");
+  });
+
   it("不含 token、secret、key=", () => {
     // 「展示版快照」那一節要寫權杖的放置路徑（只有路徑，沒有值），所以那一節不在這條的範圍。其餘照舊。
     const snap = readme.indexOf("## 展示版快照");
