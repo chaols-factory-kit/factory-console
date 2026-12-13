@@ -34,7 +34,7 @@ export function loadConfig(env, home) {
 }
 
 export async function runOnce({ config, deps }) {
-  const { fs, git, npm, systemctl, health, sleep, now, log } = deps;
+  const { fs, git, npm, showcase, systemctl, health, sleep, now, log } = deps;
   const releases = path.join(config.root, "releases");
   const state = (name) => path.join(config.root, "state", name);
   const currentLink = path.join(config.root, "current");
@@ -148,6 +148,24 @@ export async function runOnce({ config, deps }) {
   if (!(await attempt(() => npm.build(tmpDir)))) {
     await failBuild("build", "build-failed");
     return;
+  }
+  // 6.1 6.2 展示版：建置、掃描。任何失敗只記一筆、只移除 dist/showcase，往下走。
+  // 不寫 last-failed、不 dropTmp、結局照樣報 ok。見 specs/showcase-auto-build/design.md 6.1。
+  const showcaseDir = path.join(tmpDir, "dist", "showcase");
+  const dropShowcase = (kind) => {
+    emit("showcase", kind);
+    return attempt(() => fs.remove(showcaseDir));
+  };
+  if (!(await attempt(() => npm.buildShowcase(tmpDir)))) {
+    await dropShowcase("showcase-build-failed");
+  } else {
+    let clean = false;
+    try {
+      clean = (await showcase.scan(showcaseDir)) === true;
+    } catch {
+      clean = false;
+    }
+    if (!clean) await dropShowcase("showcase-scan-failed");
   }
   // 7. 8. 改名、記下舊的、換 current。
   if (
@@ -275,7 +293,11 @@ export function realDeps(config) {
     npm: {
       ci: (dir) => runQuiet("npm", ["ci"], dir),
       build: (dir) => runQuiet("npm", ["run", "build"], dir),
+      buildShowcase: (dir) => runQuiet("npm", ["run", "build:showcase"], dir),
     },
+    // 只回乾淨與否。命中的檔名與內容不離開這裡。
+    // 用到才載入：run.mjs 本身不因為掃描器不在而起不來。
+    showcase: { scan: async (dir) => (await import("../showcase/scan.mjs")).scanSnapshot(dir).ok },
     systemctl: { restart: () => runQuiet("systemctl", ["--user", "restart", config.service]) },
     health: async () => {
       const res = await fetch(config.healthUrl, { signal: AbortSignal.timeout(2000) });
