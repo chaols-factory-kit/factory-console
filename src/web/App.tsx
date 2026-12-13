@@ -228,10 +228,10 @@ function AppBody(): ReactNode {
   const version = useVersion(ready !== null, `${poll.lastOk ?? ""}|${watch.reads}`);
   // 鈴鐺的資料只在這裡讀一次，電腦與手機外殼共用，不會各打一次請求。
   const feed = useBellFeed({ info: ready?.info ?? null });
-  const { owner: titleOwner, parked: titleParked, auto: titleAuto } = watch.pendingByHandling;
+  const titleOwner = watch.pendingByHandling.owner;
   useEffect(() => {
-    document.title = pageTitle({ owner: titleOwner, parked: titleParked, auto: titleAuto });
-  }, [titleOwner, titleParked, titleAuto]);
+    document.title = pageTitle(titleOwner);
+  }, [titleOwner]);
   // hook 都在這一行前面，順序才不會變。後面各路徑照舊 return，外面統一包 SubtaskProvider。
   const render = (): ReactNode => {
   // 手機外殼。回答畫面（F 塊）還沒有，先放建置中；現有外殼與行為不動。

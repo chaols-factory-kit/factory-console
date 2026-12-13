@@ -4205,7 +4205,7 @@ svg.tabler-icon {
   animation: skel-sweep 1.4s ease-in-out infinite;
 }
 .skel.round {
-  border-radius: 50%;
+  border-radius: 9999px;
 }
 @keyframes skel-sweep {
   from {
@@ -4214,6 +4214,22 @@ svg.tabler-icon {
   to {
     background-position: 200% 0;
   }
+}
+.station-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+.station-name svg {
+  flex: none;
+}
+.station-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* 放在檔尾。loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
 @media (prefers-reduced-motion: reduce) {

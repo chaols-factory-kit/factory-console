@@ -1,6 +1,6 @@
 // 桌面通知的封裝。只帶任務編號、任務標題與關卡名。
 import type { PendingGate } from "../../shared/gate-notify.ts";
-import { HANDLING_NAME } from "../state/AutoMark.tsx";
+import { NOTIFY_AUTO_NAME } from "../state/AutoMark.tsx";
 
 export type DesktopState = "granted" | "default" | "denied" | "unsupported";
 
@@ -17,7 +17,7 @@ export function sendDesktop(batch: PendingGate[]): void {
   try {
     const first = batch[0]!;
     const one = batch.length === 1;
-    const mark = (g: PendingGate): string => (g.handling === "auto" ? `（${HANDLING_NAME.auto}）` : "");
+    const mark = (g: PendingGate): string => (g.handling === "auto" ? `（${NOTIFY_AUTO_NAME}）` : "");
     const title = one ? `#${first.number} 到了${first.gate}${mark(first)}` : `${batch.length} 筆任務在等你`;
     const body = one
       ? first.title

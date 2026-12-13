@@ -147,8 +147,10 @@ const boxEl = (host: HTMLElement, box: string): HTMLElement => {
   if (!el) throw new Error(`找不到 ${box} 那一框`);
   return el;
 };
+// 卡片的去向：待決定到 #/decide/<n>，其他到 #/task/<n>。
+const CARD_LINK = 'a[href^="#/task/"], a[href^="#/decide/"]';
 const numbersIn = (el: Element): number[] =>
-  [...el.querySelectorAll<HTMLAnchorElement>('a[href^="#/task/"]')].map((a) => Number(a.getAttribute("href")!.slice("#/task/".length)));
+  [...el.querySelectorAll<HTMLAnchorElement>(CARD_LINK)].map((a) => Number(a.getAttribute("href")!.split("/").pop()));
 const clickNav = async (el: Element, text: string): Promise<void> => {
   const b = [...el.querySelectorAll<HTMLButtonElement>("button")].find((x) => x.textContent?.includes(text));
   if (!b) throw new Error(`找不到按鈕「${text}」`);
@@ -221,12 +223,12 @@ describe("首頁是一張產線圖（seed 模式）", () => {
       const h = await run(ts);
       for (const c of CELLS) {
         const el = boxEl(h, c.box);
-        expect(el.querySelectorAll('a[href^="#/task/"]').length, c.box).toBeLessThanOrEqual(c.rows * 2);
+        expect(el.querySelectorAll(CARD_LINK).length, c.box).toBeLessThanOrEqual(c.rows * 2);
       }
       expect(h.querySelectorAll("[data-box]")).toHaveLength(CELLS.length);
     }
     const h = await run(crowded);
-    expect(boxEl(h, "實作").querySelectorAll('a[href^="#/task/"]')).toHaveLength(4);
+    expect(boxEl(h, "實作").querySelectorAll(CARD_LINK)).toHaveLength(4);
     expect(boxEl(h, "實作").querySelector("button.more")?.textContent).toBe(`＋${crowded.length - 4} 筆`);
     expect(boxEl(h, "實作").textContent).toContain(long.slice(0, 20));
   });
@@ -245,7 +247,7 @@ describe("首頁是一張產線圖（seed 模式）", () => {
     for (const c of CELLS) {
       const n = open.filter((t) => t.place!.box === c.box).length;
       const el = boxEl(host, c.box);
-      const shown = el.querySelectorAll('a[href^="#/task/"]').length;
+      const shown = el.querySelectorAll(CARD_LINK).length;
       expect(shown, c.box).toBe(Math.min(n, c.rows * 2));
       const more = el.querySelector("button.more");
       if (n > shown) expect(more?.textContent, c.box).toBe(`＋${n - shown} 筆`);
@@ -391,7 +393,7 @@ describe("首頁是一張產線圖（seed 模式）", () => {
   it("等廠主的任務帶等待標籤，跑中與排隊沒有", async () => {
     const host = await mount();
     for (const t of open) {
-      const a = host.querySelector(`section[aria-label="產線圖"] a[href="#/task/${t.number}"]`);
+      const a = host.querySelector(`section[aria-label="產線圖"] :is(a[href="#/task/${t.number}"], a[href="#/decide/${t.number}"])`);
       if (a === null) continue; // 收進「＋N 筆」的不在圖上
       expect(a.querySelector(".mc-age") !== null, `#${t.number}`).toBe(t.place!.state === "waiting");
     }
@@ -401,7 +403,7 @@ describe("首頁是一張產線圖（seed 模式）", () => {
     const host = await mount();
     let seen = 0;
     for (const c of CELLS) {
-      for (const a of boxEl(host, c.box).querySelectorAll('a[href^="#/task/"]')) {
+      for (const a of boxEl(host, c.box).querySelectorAll(CARD_LINK)) {
         seen++;
         expect(a.querySelector("[data-title]"), c.box).not.toBeNull();
         expect(a.querySelector(".state-text"), c.box).toBeNull();
@@ -438,7 +440,7 @@ describe("首頁是一張產線圖（seed 模式）", () => {
     expect(el.querySelector(".map-card")).toBeNull();
     // 待裁決框一次最多畫 cap 張，其餘在「＋N 筆」裡；不論畫了幾張，都只會在待裁決框、最多一張。
     for (const t of stays) {
-      const cards = [...host.querySelectorAll(`.map-card[href="#/task/${t.number}"]`)];
+      const cards = [...host.querySelectorAll(`.map-card[href$="/${t.number}"]`)];
       expect(cards.length, `#${t.number}`).toBeLessThanOrEqual(1);
       for (const c of cards) expect(c.closest("[data-box]")!.getAttribute("data-box"), `#${t.number}`).toBe("待裁決");
     }
@@ -828,7 +830,7 @@ describe("換框的卡片閃", () => {
   }
   const flashed = (host: HTMLElement): number[] =>
     [...host.querySelectorAll<HTMLAnchorElement>("[data-flash]")]
-      .map((a) => Number(a.getAttribute("href")!.slice("#/task/".length)))
+      .map((a) => Number(a.getAttribute("href")!.split("/").pop()))
       .sort((a, b) => a - b);
 
   it("第一次掛上沒有任何卡片閃", async () => {

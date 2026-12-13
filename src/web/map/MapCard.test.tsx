@@ -77,11 +77,37 @@ describe("ageShort", () => {
   });
 });
 
+describe("MapCard 自動標記", () => {
+  const html = (auto?: boolean): HTMLElement => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <MantineProvider withCssVariables={false} withGlobalClasses={false}>
+        <MapCard task={task(1, "normal")} now={NOW} {...(auto === undefined ? {} : { auto })} />
+      </MantineProvider>,
+    );
+    return host;
+  };
+  it("auto 時畫「自動」，沒有圖示", () => {
+    const mark = html(true).querySelector("[data-auto-mark]")!;
+    expect(mark.textContent).toBe("自動");
+    expect(mark.querySelector("svg")).toBeNull();
+  });
+  it("沒給或 false 不畫", () => {
+    expect(html().querySelector("[data-auto-mark]")).toBeNull();
+    expect(html(false).querySelector("[data-auto-mark]")).toBeNull();
+  });
+});
+
 describe("MapCard", () => {
-  it("整張是連到 #/task/<編號> 的連結，卡片上沒有 title 屬性，全文在 aria-label", () => {
+  it("待決定的卡整張連到 #/decide/<編號>，其他連到 #/task/<編號>", () => {
+    expect(card(task(42, "major")).getAttribute("href")).toBe("#/decide/42");
+    expect(card(task(43, "major", { state: "running" })).getAttribute("href")).toBe("#/task/43");
+    expect(card(task(44, "major", { state: "queued" })).getAttribute("href")).toBe("#/task/44");
+  });
+
+  it("整張是連結，卡片上沒有 title 屬性，全文在 aria-label", () => {
     const long = "很長的標題".repeat(30);
     const a = card(task(42, "major", { title: long }));
-    expect(a.getAttribute("href")).toBe("#/task/42");
     expect(a.hasAttribute("title")).toBe(false);
     expect(a.getAttribute("aria-label")).toBe(`#42 ${long}，重大`);
   });

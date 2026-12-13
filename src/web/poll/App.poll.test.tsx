@@ -158,7 +158,7 @@ describe("首頁自己重讀（R1）", () => {
       }
     };
     await until(() => host.querySelector(".stale-banner") !== null, "橫幅出現");
-    expect(host.querySelector(".stale-banner")!.textContent).toContain("資料於 03:20 更新");
+    expect(host.querySelector(".stale-banner")!.textContent).toContain("讀不到，顯示的是 03:20 的資料");
     expect(host.querySelector(".stale-banner")!.textContent).toContain("讀取失敗：額度用完");
     expect(box(host, "審查關卡").textContent).toContain("任務7");
     await until(() => host.querySelector(".stale-banner") === null, "橫幅拿掉");
