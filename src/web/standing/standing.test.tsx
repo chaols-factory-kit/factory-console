@@ -1031,6 +1031,14 @@ describe("StatusRow", () => {
       expect(bare).toMatch(/\.status-card\s*\{[^}]*min-width:\s*0/);
     });
 
+    it("重大卡圖示的 mask 不用 data: 網址（server 的 CSP img-src 'self' 會擋，圖示就空了），建置也不把它內嵌", () => {
+      const rule = bare.match(/\.status-card\.is-major \.status-icon::before\s*\{([^}]*)\}/)![1]!;
+      expect(rule).not.toMatch(/data:/);
+      expect(rule).toMatch(/mask:\s*url\(\s*["']?\.\/[^)"']+\.svg/);
+      const vite = readFileSync(join(ROOT, "vite.config.ts"), "utf8");
+      expect(vite).toMatch(/assetsInlineLimit:\s*0/);
+    });
+
     it(".map-stats-row 是格線，不是依內容撐大的 flex，也不橫向捲動；五張卡一樣高", () => {
       const rule = bare.match(/\.map-stats-row\s*\{([^}]*)\}/)![1]!;
       expect(rule).toMatch(/display:\s*grid/);
