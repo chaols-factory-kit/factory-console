@@ -5,6 +5,7 @@ export const DEFAULT_BASE = "http://127.0.0.1:4870";
 export const LOCAL_HOST = "127.0.0.1";
 
 // 固定要讀的 GET。任務詳情（從 /api/tasks 拆出）與規格另外從清單推出來（snapshot.mjs）。
+// /api/tasks 只讀不寫：讀了拿來拆窗口內的任務檔，本身不寫成 api/tasks.json（展示版沒有頁面讀它）。
 export const FIXED_PATHS = [
   "/api/console", // 展示版的主體
   "/api/load",

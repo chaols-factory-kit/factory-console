@@ -46,10 +46,10 @@ function localHits(dir: string): unknown[] {
 // 樣本快照：manifest 加一個 API 檔。格式照 snapshot.mjs 的輸出。
 function writeSampleSnapshot(dir: string): void {
   mkdirSync(join(dir, "api"), { recursive: true });
-  writeFileSync(join(dir, "api", "tasks.json"), JSON.stringify({ tasks: [] }));
+  writeFileSync(join(dir, "api", "poll.json"), JSON.stringify({ tasks: [] }));
   writeFileSync(
     join(dir, "manifest.json"),
-    JSON.stringify({ version: 1, generated_at: "2026-12-12T03:00:00.000Z", files: { "/api/tasks": { file: "tasks.json", sha256: "x" } }, removed: [] }),
+    JSON.stringify({ version: 1, generated_at: "2026-12-12T03:00:00.000Z", files: { "/api/poll": { file: "poll.json", sha256: "x" } }, removed: [] }),
   );
 }
 

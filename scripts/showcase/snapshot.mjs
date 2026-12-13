@@ -24,7 +24,17 @@ function assertLocal(base) {
 
 // 讀一輪。任何一支失敗就丟錯，什麼都不寫。
 // cache：上一輪回的 cache（路徑 → { etag, body }），沒有就空的。
-export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globalThis.fetch, cache = new Map(), ctx }) {
+// 窗口：開著的放；已關掉且 closed_at 距現在不超過 24 小時的放；其餘不放（沒有或解析不出 closed_at 也不放）。
+export const WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function inSnapshotWindow(task, nowMs) {
+  if (task.state !== "closed") return true;
+  const closed = typeof task.closed_at === "string" ? Date.parse(task.closed_at) : NaN;
+  return Number.isFinite(closed) && nowMs - closed <= WINDOW_MS;
+}
+
+// clock：回現在的毫秒數，測試注入固定時間。
+export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globalThis.fetch, cache = new Map(), ctx, clock = Date.now }) {
   const root = assertLocal(base);
   const nextCache = new Map();
   let requests = 0;
@@ -72,14 +82,39 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
 
   const raw = new Map();
   const ndjson = new Set();
-  for (const p of FIXED_PATHS) raw.set(p, await get(p));
+  // /api/tasks 讀了但不寫出（只拆成窗口內每筆一個檔），所以不進 raw。
+  let allTasks;
+  for (const p of FIXED_PATHS) {
+    const body = await get(p);
+    if (p === "/api/tasks") allTasks = body;
+    else raw.set(p, body);
+  }
 
-  const tasks = raw.get("/api/tasks")?.tasks;
+  const tasks = allTasks?.tasks;
   if (!Array.isArray(tasks)) throw new SnapshotError("/api/tasks 沒有 tasks 陣列");
+  // 先全部檢查編號（窗口外的那一筆沒編號也一樣擋），再取一次現在時間。
   for (const t of tasks) {
     if (!Number.isInteger(t?.number)) throw new SnapshotError("/api/tasks 有一筆沒有任務編號");
+  }
+  const nowMs = clock();
+  const inWindow = new Set();
+  for (const t of tasks) {
+    if (!inSnapshotWindow(t, nowMs)) continue;
+    inWindow.add(t.number);
     // 列表的那一筆就是完整版（含 line.stations、line.edges），不再逐筆讀。
     raw.set(`/api/tasks/${t.number}`, t);
+  }
+  // load、poll 的任務清單只留窗口內的編號。其他欄位不動。
+  const loadBody = raw.get("/api/load");
+  if (Array.isArray(loadBody)) {
+    raw.set(
+      "/api/load",
+      loadBody.map((ev) => (ev && Array.isArray(ev.tasks) ? { ...ev, tasks: ev.tasks.filter((t) => inWindow.has(t?.number)) } : ev)),
+    );
+  }
+  const pollBody = raw.get("/api/poll");
+  if (pollBody && Array.isArray(pollBody.tasks)) {
+    raw.set("/api/poll", { ...pollBody, tasks: pollBody.tasks.filter((t) => inWindow.has(t?.number)) });
   }
   const specs = raw.get("/api/specs")?.specs;
   if (!Array.isArray(specs)) throw new SnapshotError("/api/specs 沒有 specs 陣列");
@@ -140,8 +175,8 @@ export function sameContent(a, b) {
 
 // 一輪：讀 → 過濾 → 寫（先寫暫存）→ 整份掃描 → 比上次。
 // 讀失敗丟錯，不動 outDir。掃描命中回 scan-hit，暫存清掉，outDir 不動。
-export async function runSnapshot({ base, fetch, cache, ctx, outDir, previous, now }) {
-  const result = await takeSnapshot({ base, fetch, cache, ctx });
+export async function runSnapshot({ base, fetch, cache, ctx, outDir, previous, now, clock }) {
+  const result = await takeSnapshot({ base, fetch, cache, ctx, ...(clock ? { clock } : {}) });
   const staging = `${outDir}.staging`;
   const manifest = writeSnapshot(result, staging, now ? { now } : undefined);
   const scan = scanSnapshot(staging);
