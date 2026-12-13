@@ -64,17 +64,17 @@ describe("重讀失敗的橫幅", () => {
     expect(host.querySelector(".repo-popover")!.textContent).not.toContain(`每 ${POLL_INTERVAL_MS / 1000} 秒重讀`);
   });
 
-  it("stale：橫幅有「讀不到，顯示的是」與時間，並有圖示字元", async () => {
+  it("stale：橫幅有「資料於 … 更新」與時間，並有圖示字元", async () => {
     const host = await render({ stale: { at: "2026-01-01T03:20:00Z", reason: "讀取失敗：額度用完" } });
     const banner = host.querySelector(".stale-banner")!;
-    expect(banner.textContent).toContain("讀不到，顯示的是 03:20 的資料");
+    expect(banner.textContent).toContain("資料於 03:20 更新");
     expect(banner.querySelector(".heading-sub svg.tabler-icon")).not.toBeNull();
     expect(banner.textContent).toContain("讀取失敗：額度用完");
   });
 
   it("staleText 只回傳文字，不以 ⚠ 開頭", () => {
     const t = staleText("2026-01-01T03:20:00Z");
-    expect(t).toBe("讀不到，顯示的是 03:20 的資料");
+    expect(t).toBe("資料於 03:20 更新");
     expect(t.startsWith("⚠")).toBe(false);
   });
 
@@ -110,7 +110,7 @@ describe("重讀失敗的橫幅", () => {
       document.body.innerHTML = "";
       const host = await render({ scheme, stale: { at: "2026-01-01T03:20:00Z", reason: "x" } });
       const stale = host.querySelector(".stale-banner")!;
-      expect(stale.textContent).toMatch(/讀不到/);
+      expect(stale.textContent).toMatch(/資料於 03:20 更新/);
       expect(stale.querySelector("svg.tabler-icon")).not.toBeNull();
     }
   });
@@ -118,6 +118,6 @@ describe("重讀失敗的橫幅", () => {
   it("標題主標題只放名字，狀態在副標題", async () => {
     const host = await render({ stale: { at: "2026-01-01T03:20:00Z", reason: "x" } });
     expect(host.querySelector(".stale-banner .heading-title")!.textContent).toBe("重讀");
-    expect(host.querySelector(".stale-banner .heading-sub")!.textContent).toContain("讀不到");
+    expect(host.querySelector(".stale-banner .heading-sub")!.textContent).toContain("資料於 03:20 更新");
   });
 });
