@@ -77,6 +77,27 @@ describe("ageShort", () => {
   });
 });
 
+describe("MapCard 自動標記", () => {
+  const html = (auto?: boolean): HTMLElement => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <MantineProvider withCssVariables={false} withGlobalClasses={false}>
+        <MapCard task={task(1, "normal")} now={NOW} {...(auto === undefined ? {} : { auto })} />
+      </MantineProvider>,
+    );
+    return host;
+  };
+  it("auto 時畫「自動」，沒有圖示", () => {
+    const mark = html(true).querySelector("[data-auto-mark]")!;
+    expect(mark.textContent).toBe("自動");
+    expect(mark.querySelector("svg")).toBeNull();
+  });
+  it("沒給或 false 不畫", () => {
+    expect(html().querySelector("[data-auto-mark]")).toBeNull();
+    expect(html(false).querySelector("[data-auto-mark]")).toBeNull();
+  });
+});
+
 describe("MapCard", () => {
   it("待決定的卡整張連到 #/decide/<編號>，其他連到 #/task/<編號>", () => {
     expect(card(task(42, "major")).getAttribute("href")).toBe("#/decide/42");

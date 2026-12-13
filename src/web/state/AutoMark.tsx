@@ -7,11 +7,15 @@ import { Refresh } from "../icons/index.ts";
 // 每一筆待決定右邊那一句說明：三種都畫。意思靠文字節點，不靠顏色。
 // 樣式的 flex-shrink: 0 在 styles.css 的 .auto-mark，標題截斷時說明不被擠掉，說明自己不截斷。
 // 檔名沿用 AutoMark，元件改名 HandlingNote。判法見 specs/decide-three-groups/design.md 6.3。
+// 這張表只給畫面上已經看得出是「待決定」的地方用，所以自動寫「自動」。桌面通知的標題看不出脈絡，另用 NOTIFY_AUTO_NAME。
 export const HANDLING_NAME: Record<Handling, string> = {
   owner: "親自決定",
   parked: "待開工",
-  auto: "自動決定",
+  auto: "自動",
 };
+
+// 桌面通知標題的標記：通知沒有待決定的脈絡，照舊寫全。
+export const NOTIFY_AUTO_NAME = "自動決定";
 
 // 異常的說明：server 送來的整句是「異常：<名>（<意思>）」，卡上只寫最外層全形括號裡的字。
 // 意思的字由 server 送，前端原始碼不放。開頭是「異常：」而形狀對不上時，顯示整句。
@@ -79,7 +83,7 @@ export function HandlingNote({
       data-handling-note={handling}
       {...(handling === "auto" ? { "data-auto-mark": "" } : {})}
     >
-      {handling === "auto" ? <Icon of={Refresh} size={14} /> : null}
+      {handling === "auto" && label === undefined ? <Icon of={Refresh} size={14} /> : null}
       {text}
     </span>
   );

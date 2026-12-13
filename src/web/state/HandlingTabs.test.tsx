@@ -79,7 +79,7 @@ describe("HandlingTabs", () => {
   it("預設選中親自決定，三個 tab 依序、筆數 0 也寫", async () => {
     const { host } = await mount(G);
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
-    expect(tabs(host).map((x) => x.textContent)).toEqual(["親自決定 2", "待開工 0", "自動決定 1"]);
+    expect(tabs(host).map((x) => x.textContent)).toEqual(["親自決定 2", "待開工 0", "自動 1"]);
     expect(tabs(host).map((x) => x.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     expect(cards(host)).toEqual(["#1", "#2"]);
   });
