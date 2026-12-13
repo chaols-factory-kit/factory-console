@@ -40,7 +40,7 @@ const info: Console = { repo: "o/r", has_credential: true, source: "seed", now: 
 async function render(opts: { route?: Route; stale?: Stale | null; scheme?: "light" | "dark"; poll?: boolean }): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
-  const poll = opts.poll === false ? undefined : { lastOk: "2026-01-01T03:20:00Z", intervalMs: POLL_INTERVAL_MS, stale: opts.stale ?? null };
+  const poll = opts.poll === false ? undefined : { lastOk: "2026-01-01T03:20:00Z", intervalMs: POLL_INTERVAL_MS, stale: opts.stale ?? null, status: opts.stale ? ("stale" as const) : ("fresh" as const) };
   await act(async () => {
     createTestRoot(host).render(
       <Providers forceColorScheme={opts.scheme}>

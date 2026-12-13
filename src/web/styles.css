@@ -4221,3 +4221,37 @@ svg.tabler-icon {
     animation: none;
   }
 }
+/* 首頁頂端列下緣的倒數進度條。軌道淡灰，填色是主題強調色，成功失敗同色。動畫時間由元件用行內樣式給。 */
+.poll-bar {
+  position: relative;
+  height: 3px;
+  background: var(--mantine-color-default-border);
+}
+.poll-bar-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--mantine-primary-color-filled);
+  transform-origin: left;
+  animation: poll-bar-drain linear forwards;
+}
+.poll-bar-fill.is-empty {
+  animation: none;
+  transform: scaleX(0);
+}
+.poll-bar-fill.is-paused {
+  animation-play-state: paused;
+}
+@keyframes poll-bar-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+/* 放在檔尾。減少動態時整條不畫。loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
+@media (prefers-reduced-motion: reduce) {
+  .poll-bar {
+    display: none;
+  }
+}
