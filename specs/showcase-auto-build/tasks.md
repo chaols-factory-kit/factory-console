@@ -1,7 +1,7 @@
 # 實作任務 — showcase-auto-build
 
-- [ ] 1. 自動更新建展示版
-- [ ] 1.1 在 `run.mjs` 加展示版建置與掃描
+- [x] 1. 自動更新建展示版
+- [x] 1.1 在 `run.mjs` 加展示版建置與掃描
   - `realDeps` 加 `npm.buildShowcase(dir)`（`npm run build:showcase`）與 `showcase.scan(dir)`（呼叫 `scripts/showcase/scan.mjs` 的 `scanSnapshot`，回乾淨與否的布林）
   - 在 `npm.build` 成功之後、改名換上去之前，建展示版；失敗就記 `showcase showcase-build-failed` 並移除 `dist/showcase`
   - 建置成功才掃描；命中或掃描丟例外，就記 `showcase showcase-scan-failed` 並移除 `dist/showcase`

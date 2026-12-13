@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig, runOnce } from "./run.mjs";
+import fsp from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { loadConfig, realDeps, runOnce } from "./run.mjs";
 
 const ROOT = "/r";
 const config = {
@@ -91,8 +94,10 @@ function makeDeps(w) {
     },
     npm: {
       ci: op("npm.ci", (dir) => void w.dirs.add(`${dir}/node_modules`)),
-      build: op("npm.build", () => {}),
+      build: op("npm.build", (dir) => void w.dirs.add(`${dir}/dist`)),
+      buildShowcase: op("npm.buildShowcase", (dir) => void w.dirs.add(`${dir}/dist/showcase`)),
     },
+    showcase: { scan: op("showcase.scan", () => w.scanClean !== false) },
     systemctl: { restart: op("systemctl.restart", () => {}) },
     health: op("health", () => w.health()),
     sleep: async () => {
@@ -140,6 +145,90 @@ describe("成功的一輪", () => {
     await run(w);
     expect(w.calls).not.toContain("fs.copyDir");
     expect(w.calls.indexOf("npm.ci")).toBeLessThan(w.calls.indexOf("npm.build"));
+  });
+});
+
+describe("展示版建置與掃描", () => {
+  const showcaseDir = `${ROOT}/releases/bbb/dist/showcase`;
+  const assertSwapped = (w) => {
+    expect(currentDir(w)).toBe(`${ROOT}/releases/bbb`);
+    expect(w.files.has(`${ROOT}/state/last-failed`)).toBe(false);
+    expect(w.dirs.has(showcaseDir)).toBe(false);
+    expect(w.calls).toContain("systemctl.restart");
+    expect(w.calls).not.toContain("git.worktreeRemove");
+  };
+
+  it("順序：build → buildShowcase → scan → rename；乾淨就留著，沒有紀錄行", async () => {
+    const w = makeWorld();
+    await run(w);
+    const i = (name) => w.calls.indexOf(name);
+    expect(i("npm.build")).toBeLessThan(i("npm.buildShowcase"));
+    expect(i("npm.buildShowcase")).toBeLessThan(i("showcase.scan"));
+    expect(i("showcase.scan")).toBeLessThan(i("fs.rename"));
+    expect(w.calls.filter((c) => c === "showcase.scan")).toHaveLength(1);
+    expect(w.dirs.has(showcaseDir)).toBe(true);
+    expect(w.logs).toEqual([]);
+  });
+
+  it("展示版建置失敗：多一行三欄紀錄，移除 dist/showcase，照樣換上去", async () => {
+    const w = makeWorld();
+    w.fail["npm.buildShowcase"] = true;
+    w.dirs.add(`${ROOT}/releases/bbb.tmp/dist/showcase`);
+    await run(w);
+    expect(w.logs).toHaveLength(1);
+    const { step, kind, rest } = parse(w.logs[0]);
+    expect([step, kind, rest]).toEqual(["showcase", "showcase-build-failed", []]);
+    expect(w.calls).not.toContain("showcase.scan");
+    assertSwapped(w);
+    expect(w.logs[0]).not.toContain(LEAK);
+  });
+
+  for (const [name, setup] of [
+    ["掃描命中", (w) => void (w.scanClean = false)],
+    ["掃描丟例外", (w) => void (w.fail["showcase.scan"] = true)],
+  ]) {
+    it(`${name}：多一行三欄紀錄，移除 dist/showcase，照樣換上去`, async () => {
+      const w = makeWorld();
+      setup(w);
+      await run(w);
+      expect(w.logs).toHaveLength(1);
+      const { step, kind, rest } = parse(w.logs[0]);
+      expect([step, kind, rest]).toEqual(["showcase", "showcase-scan-failed", []]);
+      assertSwapped(w);
+      expect(w.logs[0]).not.toContain(LEAK);
+    });
+  }
+
+  it("展示版建置失敗：狀態檔結局仍是 ok", async () => {
+    const w = makeWorld();
+    w.fail["npm.buildShowcase"] = true;
+    expect(status(await runS(w)).result).toBe("ok");
+  });
+
+  it("控制台 build 失敗：不叫 buildShowcase", async () => {
+    const w = makeWorld();
+    w.fail["npm.build"] = true;
+    await run(w);
+    expect(w.calls).not.toContain("npm.buildShowcase");
+    expect(w.calls).not.toContain("showcase.scan");
+  });
+});
+
+describe("showcase.scan 真實作", () => {
+  const scanOf = async (files) => {
+    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), "showcase-scan-"));
+    for (const [name, text] of Object.entries(files)) await fsp.writeFile(path.join(dir, name), text);
+    try {
+      return await realDeps(config).showcase.scan(dir);
+    } finally {
+      await fsp.rm(dir, { recursive: true, force: true });
+    }
+  };
+  it("含 127.0.0.1 回 false", async () => {
+    expect(await scanOf({ "index.html": "<a href='http://127.0.0.1:4870'>x</a>" })).toBe(false);
+  });
+  it("乾淨目錄回 true", async () => {
+    expect(await scanOf({ "index.html": "<p>hello</p>" })).toBe(true);
   });
 });
 
