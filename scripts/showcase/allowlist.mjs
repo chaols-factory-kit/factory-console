@@ -4,7 +4,7 @@
 export const DEFAULT_BASE = "http://127.0.0.1:4870";
 export const LOCAL_HOST = "127.0.0.1";
 
-// 固定要讀的 GET。任務詳情、容器與規格另外從清單推出來（snapshot.mjs）。
+// 固定要讀的 GET。任務詳情（從 /api/tasks 拆出）與規格另外從清單推出來（snapshot.mjs）。
 export const FIXED_PATHS = [
   "/api/console", // 展示版的主體
   "/api/load",
@@ -22,9 +22,7 @@ export const FIXED_PATHS = [
   "/api/usage/where",
   "/api/quota",
   "/api/standing/runs",
-  "/api/version",
-  // 這支要帶 tab。unread 與 count 看每個瀏覽器自己的已讀狀態，快照沒有，所以只收 all。
-  "/api/notifications?tab=all",
+  // 版本與通知不收（廠主 2026-12-13 的決定）：展示版對它們顯示「展示版不提供」。
 ];
 
 // 不收的路徑。每一項附理由。
