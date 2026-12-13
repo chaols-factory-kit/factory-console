@@ -71,6 +71,20 @@ describe("展示版 shim", () => {
     expect(await res.json()).toEqual({ removed: "展示版不提供" });
   });
 
+  it("容器、通知、版本不在快照裡：GET 回 404 與 Removed 形狀", async () => {
+    const { f } = await shim();
+    for (const path of [
+      "/api/tasks/5/containers",
+      "/api/notifications?tab=unread&base=1970-01-01T00%3A00%3A00.000Z",
+      "/api/notifications?tab=count",
+      "/api/version",
+    ]) {
+      const res = await f(path);
+      expect(res.status, path).toBe(404);
+      expect(await res.json(), path).toEqual({ removed: "展示版不提供" });
+    }
+  });
+
   it("非 /api/ 的請求原樣放行", async () => {
     const { f, real } = await shim();
     const res = await f("/asset.js");
