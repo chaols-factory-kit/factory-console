@@ -5,7 +5,7 @@ import { formatClock } from "../time.ts";
 import type { Stale } from "./usePoll.ts";
 
 // 只回傳文字。警告圖示由呼叫端畫。
-export const staleText = (at: string): string => `讀不到，顯示的是 ${formatClock(at)} 的資料`;
+export const staleText = (at: string): string => `資料於 ${formatClock(at)} 更新`;
 
 // 首頁頂端一行：最後一次成功讀到的時間與重讀間隔；讀不到時換成警告。
 // 文字、圖示、框線三樣一起，不只靠顏色。

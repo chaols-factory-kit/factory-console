@@ -1,7 +1,7 @@
 # 實作任務 — poll-countdown-bar
 
-- [ ] 1. 橫幅文字
-- [ ] 1.1 `staleText` 改成「資料於 HH:MM 更新」
+- [x] 1. 橫幅文字
+- [x] 1.1 `staleText` 改成「資料於 HH:MM 更新」
   - 改 `src/web/poll/UpdatedAt.tsx` 的 `staleText`，圖示與框線不動
   - 改 `UpdatedAt.test.tsx`、`App.poll.test.tsx` 裡舊文字的斷言
   - 可觀察完成狀態：`staleText("<ISO 時間>")` 回傳 `資料於 <HH:MM> 更新`；重讀失敗時 `StaleBanner` 的標題含這句與警告圖示；整個程式碼與測試裡找不到「讀不到，顯示的是」
