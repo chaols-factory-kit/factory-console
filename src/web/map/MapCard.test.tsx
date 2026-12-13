@@ -78,10 +78,15 @@ describe("ageShort", () => {
 });
 
 describe("MapCard", () => {
-  it("整張是連到 #/task/<編號> 的連結，卡片上沒有 title 屬性，全文在 aria-label", () => {
+  it("待決定的卡整張連到 #/decide/<編號>，其他連到 #/task/<編號>", () => {
+    expect(card(task(42, "major")).getAttribute("href")).toBe("#/decide/42");
+    expect(card(task(43, "major", { state: "running" })).getAttribute("href")).toBe("#/task/43");
+    expect(card(task(44, "major", { state: "queued" })).getAttribute("href")).toBe("#/task/44");
+  });
+
+  it("整張是連結，卡片上沒有 title 屬性，全文在 aria-label", () => {
     const long = "很長的標題".repeat(30);
     const a = card(task(42, "major", { title: long }));
-    expect(a.getAttribute("href")).toBe("#/task/42");
     expect(a.hasAttribute("title")).toBe(false);
     expect(a.getAttribute("aria-label")).toBe(`#42 ${long}，重大`);
   });

@@ -10,6 +10,7 @@ import { BANDS, CELLS, type Cell, type Row, weightOf } from "./layout.ts";
 import { MapCard } from "./MapCard.tsx";
 import { MapLegend } from "./MapLegend.tsx";
 import { reportPerRow } from "./moves.ts";
+import { isWaitingTask } from "./taskHref.ts";
 import { useCardsPerRow } from "./useCardsPerRow.ts";
 import { useMoveFlash } from "./useMoveFlash.ts";
 
@@ -52,7 +53,7 @@ export function orderInBox(list: Task[], kinds: ReadonlyMap<number, BlockView>):
 // 等廠主的任務：開著、place.state 是 waiting，照 compareSince 排（等最久的在最上，不看等級）。
 // 右欄清單、現況列、圖的標題都用它，筆數因此一定相同。
 export function waitingTasks(tasks: Task[]): Task[] {
-  return tasks.filter((t) => t.state === "open" && t.place?.state === "waiting").sort(compareSince);
+  return tasks.filter(isWaitingTask).sort(compareSince);
 }
 
 // 這一條帶的每一框都沒有開著的任務。

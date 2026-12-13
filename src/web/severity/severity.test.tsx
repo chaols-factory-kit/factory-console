@@ -239,6 +239,14 @@ describe("TaskLink 與產線圖", () => {
     expect(host.querySelector("button")).toBeNull();
   });
 
+  it("TaskLink 的去向：待決定到決定頁，其他（進行中、排隊、關掉）到任務頁", async () => {
+    const href = async (t: Task): Promise<string | null> => (await mount(<TaskLink task={t} now={NOW} />)).querySelector("a")!.getAttribute("href");
+    expect(await href(task(1, "major"))).toBe("#/decide/1");
+    expect(await href(task(2, "major", { state: "running" }))).toBe("#/task/2");
+    expect(await href(task(3, "major", { state: "queued" }))).toBe("#/task/3");
+    expect(await href(task(4, "major", { closed: true }))).toBe("#/task/4");
+  });
+
   it("產線圖：任務卡都沒有等級圖示，還沒分級只靠色條", async () => {
     const host = await mount(<PipelineMap tasks={[task(1, "major", { box: "實作", state: "running" }), task(2, null, { box: "實作", state: "queued" })]} now={NOW} onPick={() => {}} />);
     const chips = [...host.querySelectorAll("[data-box='實作'] .map-card")];
