@@ -4205,7 +4205,7 @@ svg.tabler-icon {
   animation: skel-sweep 1.4s ease-in-out infinite;
 }
 .skel.round {
-  border-radius: 50%;
+  border-radius: 9999px;
 }
 @keyframes skel-sweep {
   from {
