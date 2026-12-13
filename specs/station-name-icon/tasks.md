@@ -1,7 +1,7 @@
 # 實作任務 — station-name-icon
 
-- [ ] 1. 共用元件
-- [ ] 1.1 新增 `StationName` 元件與樣式
+- [x] 1. 共用元件
+- [x] 1.1 新增 `StationName` 元件與樣式
   - 新增 `src/web/icons/StationName.tsx`：props 是 `box`、`children?`；輸出圖示（`BoxIcon[box]`，經 `Icon`，裝飾）加站名的字，同一行
   - 在 `src/web/styles.css` 加 `.station-name` 一組：inline-flex、圖示不縮、文字截斷
   - 新增 `src/web/icons/StationName.test.tsx`
