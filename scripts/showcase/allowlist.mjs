@@ -23,12 +23,12 @@ export const FIXED_PATHS = [
   "/api/usage/where",
   "/api/quota",
   "/api/standing/runs",
+  "/api/settings", // 設定選單唯讀版要讀。snapshot.mjs 只留白名單欄位，factory_sha 與路徑類欄位不進
   // 版本與通知不收（廠主 2026-12-13 的決定）：展示版對它們顯示「展示版不提供」。
 ];
 
 // 不收的路徑。每一項附理由。
 export const DENY_RULES = [
-  { test: (p) => p === "/api/settings", reason: "帶工廠設定與 factory.json sha，廠主明講不收（Req 2.2）" },
   { test: (p) => /^\/api\/pulls\/[^/]+\/evidence(\/|$)/.test(p), reason: "證據檔大且可能帶使用者畫面（Req 2.3）" },
   { test: (p) => /^\/api\/pulls\/[^/]+\/diff$/.test(p), reason: "diff 可能帶未合併的內容（Req 2.3）" },
   { test: (p) => p === "/api/health", reason: "沒有展示價值" },
