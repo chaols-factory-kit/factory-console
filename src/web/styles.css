@@ -463,10 +463,21 @@
   width: 52px;
   height: 24px;
 }
-.settings-switch-root {
-  --switch-label-font-size: 0.75rem;
+.settings-gates .mantine-List-itemWrapper {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+}
+.settings-gates .mantine-List-itemLabel {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
 }
 .settings-switch-track {
+  --switch-label-font-size: 0.75rem;
   width: 52px;
   min-width: 52px;
   height: 24px;
