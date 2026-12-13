@@ -110,8 +110,8 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
         render={(t, handling) => {
           const r = resolve(t, specs);
           const since = t.place?.since ?? null;
-          return (
-            <article key={t.number} className="m-card" data-kind={r.kind}>
+          const body = (
+            <>
               <p className="m-card-kind">{kindText(r)}</p>
               <p className="m-card-wait">
                 {ageOf(now, since).text}
@@ -121,14 +121,17 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
               <TaskHandlingNote task={t} handling={handling} />
               {t.place?.box === "待裁決" ? <p className="m-card-source">{stoppedFromText(t)}</p> : null}
               <p className="m-card-what">{r.item.text}</p>
-              {r.kind === "other" ? (
-                <p className="m-card-desktop">回電腦做</p>
-              ) : (
-                <a className="m-card-go" href={r.href}>
-                  決定
-                </a>
-              )}
+              {r.kind === "other" ? <p className="m-card-desktop">回電腦做</p> : null}
+            </>
+          );
+          return r.kind === "other" ? (
+            <article key={t.number} className="m-card" data-kind={r.kind}>
+              {body}
             </article>
+          ) : (
+            <a key={t.number} className="m-card" data-kind={r.kind} href={r.href}>
+              {body}
+            </a>
           );
         }}
       />

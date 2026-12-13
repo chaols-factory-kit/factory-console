@@ -77,7 +77,7 @@ async function mount(props: Partial<Parameters<typeof MobileHome>[0]> = {}): Pro
   return host;
 }
 
-const cards = (h: HTMLElement): HTMLElement[] => [...h.querySelectorAll<HTMLElement>("article")];
+const cards = (h: HTMLElement): HTMLElement[] => [...h.querySelectorAll<HTMLElement>(".m-card")];
 
 describe("手機首頁的前情知識入口", () => {
   const link = (h: HTMLElement): HTMLAnchorElement | null =>
@@ -170,18 +170,30 @@ describe("手機首頁", () => {
     expect(c.querySelector(".m-card-what")!.textContent).toBe("回答分辨站的提問");
   });
 
-  it("手機首頁的導覽與按鈕用「待決定」「決定」，與桌面首頁同一組詞", async () => {
+  it("手機首頁的導覽用「待決定」；任何卡都沒有「決定」連結與 .m-card-go", async () => {
     const host = await mount();
     expect(host.querySelector("section")!.getAttribute("aria-label")).toBe("待決定");
-    expect(cards(host)[0]!.querySelector("a")!.textContent).toBe("決定");
+    expect(host.querySelector(".m-card-go")).toBeNull();
+    for (const c of cards(host)) {
+      expect([...c.querySelectorAll("a")].some((a) => a.textContent === "決定")).toBe(false);
+      expect(c.querySelector("a")).toBeNull();
+    }
   });
 
-  it("spec-gate 連 #/m/spec/<功能名稱>；triage-question 連 #/m/answer/<編號>", async () => {
+  it("spec-gate 的卡本身是 <a>，連 #/m/spec/<功能名稱>；triage-question 連 #/m/answer/<編號>", async () => {
     const host = await mount();
     const byNo = (n: number): HTMLElement => cards(host).find((x) => x.textContent!.includes(`#${n}　`))!;
     expect(byNo(1).querySelector(".m-card-kind")!.textContent).toBe("規格關卡：design");
-    expect(byNo(1).querySelector("a")!.getAttribute("href")).toBe("#/m/spec/console");
-    expect(byNo(2).querySelector("a")!.getAttribute("href")).toBe("#/m/answer/2");
+    expect(byNo(1).tagName).toBe("A");
+    expect(byNo(1).getAttribute("href")).toBe("#/m/spec/console");
+    expect(byNo(2).tagName).toBe("A");
+    expect(byNo(2).getAttribute("href")).toBe("#/m/answer/2");
+  });
+
+  it("「回電腦做」的卡不是 <a>，是 <article>", async () => {
+    const host = await mount();
+    const c = cards(host).find((x) => x.textContent!.includes("#3　"))!;
+    expect(c.tagName).toBe("ARTICLE");
   });
 
   it("spec-gate 找不到對應的功能就當 other：回電腦做，沒有連結", async () => {
