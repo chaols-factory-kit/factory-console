@@ -65,7 +65,7 @@ const open = async (): Promise<void> => {
 };
 
 describe("SettingsMenu", () => {
-  it("浮層分段：外觀列、可捲的中間段（放設定內容）、沒有「工廠」；沒有儲存列時不留空位", async () => {
+  it("浮層分段：外觀列、可捲的中間段（放設定內容）、沒有「工廠」；外框底部沒有儲存位置", async () => {
     await render();
     await open();
     const pop = document.querySelector(".settings-popover")!;
@@ -75,11 +75,33 @@ describe("SettingsMenu", () => {
     expect(head.textContent).toContain("外觀");
     expect(body).not.toBeNull();
     expect(head.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const slot = pop.querySelector(".settings-popover-foot");
-    if (slot !== null) {
-      expect(slot.childElementCount).toBe(0);
-      expect(body.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    expect(pop.querySelector(".settings-popover-foot")).toBeNull();
+  });
+
+  it("改了沒存，關掉再打開：輸入框與開關是已存值", async () => {
+    vi.spyOn(window, "fetch").mockImplementation(async () => new Response(JSON.stringify(settings())));
+    await render();
+    await open();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    const input = (): HTMLInputElement => document.querySelector<HTMLInputElement>('input[aria-label="工人數"]')!;
+    const sw = (): HTMLInputElement => document.querySelector<HTMLInputElement>('[data-gate="review"] input[type="checkbox"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), "9");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => sw().click());
+    expect(input().value).toBe("9");
+    expect(sw().checked).toBe(true);
+    await act(async () => trigger().click());
+    expect(document.querySelector(".settings-popover")).toBeNull();
+    await open();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(input().value).toBe("3");
+    expect(sw().checked).toBe(false);
   });
 
   it("分隔線：外觀與工人數之間一條，工人數與決定模式之間一條", async () => {
@@ -104,7 +126,7 @@ describe("SettingsMenu", () => {
     expect(second.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("樣式：寬 400px 且有 max-width；中間段 overflow-y: auto；外觀列與儲存列位置 flex: none", () => {
+  it("樣式：寬 400px 且有 max-width；中間段 overflow-y: auto；外觀列 flex: none", () => {
     const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     const rule = (sel: string): string => {
       const m = css.match(new RegExp(`(?:^|\\n|,\\s*)${sel.replace(/[.]/g, "\\.")}\\s*(?:,[^{]*)?\\{([^}]*)\\}`));
@@ -114,7 +136,6 @@ describe("SettingsMenu", () => {
     expect(rule(".settings-popover")).toMatch(/max-width:\s*calc\(100vw - 32px\)/);
     expect(rule(".settings-popover-body")).toMatch(/overflow-y:\s*auto/);
     expect(rule(".settings-popover-head")).toMatch(/flex:\s*none/);
-    expect(rule(".settings-popover-foot")).toMatch(/flex:\s*none/);
   });
 
   it("按鈕 aria-label「設定」、aria-expanded 隨開關；浮層有「外觀」一列", async () => {

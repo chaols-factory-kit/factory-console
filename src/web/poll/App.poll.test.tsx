@@ -147,14 +147,21 @@ describe("首頁自己重讀（R1）", () => {
   it("重讀失敗：圖不動、頂端與橫幅標明；下一次成功就拿掉", async () => {
     stub([task(7, "審查關卡")]);
     pollAnswers.push(() => new Response("讀取失敗：額度用完", { status: 502 }));
-    pollAnswers.push(good([task(7, "驗證關卡")], "2026-01-01T03:21:00Z"));
+    // 成功之後的重讀也回成功：不然機器慢、測試檢查晚到的時候，第三次重讀沒有答案會把橫幅又掛回來。
+    for (let i = 0; i < 20; i++) pollAnswers.push(good([task(7, "驗證關卡")], "2026-01-01T03:21:00Z"));
     const host = await mount();
-    await wait(600);
+    // 等到條件成立，不等貼著重讀間隔（500 毫秒）的固定時間。上限遠大於一個間隔。
+    const until = async (done: () => boolean, what: string): Promise<void> => {
+      for (let waited = 0; !done(); waited += 20) {
+        if (waited >= 5000) throw new Error(`等不到${what}（polls ${polls.length} 筆）`);
+        await wait(20);
+      }
+    };
+    await until(() => host.querySelector(".stale-banner") !== null, "橫幅出現");
     expect(host.querySelector(".stale-banner")!.textContent).toContain("讀不到，顯示的是 03:20 的資料");
     expect(host.querySelector(".stale-banner")!.textContent).toContain("讀取失敗：額度用完");
     expect(box(host, "審查關卡").textContent).toContain("任務7");
-    await wait(600);
-    expect(host.querySelector(".stale-banner")).toBeNull();
+    await until(() => host.querySelector(".stale-banner") === null, "橫幅拿掉");
     expect(box(host, "驗證關卡").textContent).toContain("任務7");
   });
 

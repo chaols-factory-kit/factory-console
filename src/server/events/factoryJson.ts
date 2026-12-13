@@ -92,7 +92,9 @@ function same(a: unknown, b: unknown): boolean {
   return ka.every((k) => k in b && same((a as Json)[k], (b as Json)[k]));
 }
 
-export function patch(text: string, cells: Record<string, string>, parallel: number): PatchResult {
+// cells 與 parallel 各自可省略，至少一個。沒送的欄位原文一字不動。
+export function patch(text: string, cells: Record<string, string> | undefined, parallel: number | undefined): PatchResult {
+  if (cells === undefined && parallel === undefined) return { ok: false, error: "缺少五格或工人數" };
   let doc: unknown;
   try {
     doc = JSON.parse(text);
@@ -109,16 +111,19 @@ export function patch(text: string, cells: Record<string, string>, parallel: num
     const gates = find(inner.list, "gates", "dispatch ");
     const par = find(inner.list, "parallel", "dispatch ");
 
-    const gatesText = `{ ${Object.entries(cells).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(", ")} }`;
-    const parText = String(parallel);
-
     // 從後面往前換，位置才不會錯。
     const edits: { start: number; end: number; with: string }[] = [];
     const added: string[] = [];
-    if (gates) edits.push({ start: gates.valStart, end: gates.valEnd, with: gatesText });
-    else added.push(`"gates": ${gatesText}`);
-    if (par) edits.push({ start: par.valStart, end: par.valEnd, with: parText });
-    else added.push(`"parallel": ${parText}`);
+    if (cells !== undefined) {
+      const gatesText = `{ ${Object.entries(cells).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(", ")} }`;
+      if (gates) edits.push({ start: gates.valStart, end: gates.valEnd, with: gatesText });
+      else added.push(`"gates": ${gatesText}`);
+    }
+    if (parallel !== undefined) {
+      const parText = String(parallel);
+      if (par) edits.push({ start: par.valStart, end: par.valEnd, with: parText });
+      else added.push(`"parallel": ${parText}`);
+    }
 
     if (added.length > 0) {
       const last = inner.list[inner.list.length - 1];
@@ -136,8 +141,8 @@ export function patch(text: string, cells: Record<string, string>, parallel: num
     for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.with + out.slice(e.end);
 
     const expected = JSON.parse(text) as { dispatch: Json };
-    expected.dispatch.gates = cells;
-    expected.dispatch.parallel = parallel;
+    if (cells !== undefined) expected.dispatch.gates = cells;
+    if (parallel !== undefined) expected.dispatch.parallel = parallel;
     let reparsed: unknown;
     try {
       reparsed = JSON.parse(out);

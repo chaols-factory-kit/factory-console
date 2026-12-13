@@ -414,6 +414,26 @@ describe("scan", () => {
     expect(scanSnapshot(d).ok).toBe(true);
   });
 
+  it("本機位址命中：ok 為 false，日誌只寫種類與檔", () => {
+    for (const planted of ["http://127.0.0.1:4870/api", "http://localhost:4870", "/home/someone/x"]) {
+      const d = tmp();
+      writeFileSync(join(d, "a.json"), JSON.stringify({ n: planted }));
+      const r = scanSnapshot(d);
+      expect(r.ok).toBe(false);
+      const text = describeHits(r.hits, d).join("\n");
+      expect(text).toContain("位址掃描命中");
+      expect(text).toContain("a.json");
+      expect(text).not.toContain("someone");
+      expect(text).not.toContain("4870");
+    }
+  });
+
+  it('例外只吃 `"localhost" or empty` 那一句；過濾後的 <local> 不誤判', () => {
+    const d = tmp();
+    writeFileSync(join(d, "a.js"), 'throw new TypeError(\'host must be "localhost" or empty\'); var p="<local>/x"');
+    expect(scanSnapshot(d).ok).toBe(true);
+  });
+
   it("命中時 ok 為 false，只描述前綴與相對路徑", () => {
     const d = tmp();
     mkdirSync(join(d, "api"));

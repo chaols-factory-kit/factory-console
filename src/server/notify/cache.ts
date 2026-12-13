@@ -1,5 +1,6 @@
 // 通知用的任務暫存。只在行程記憶體裡，重啟就沒了。
-// /api/poll 成功時餵它；/api/notifications 先看它新不新鮮，過期才自己讀一次。
+// /api/notifications 讀它；過期時先回舊的，背景重讀一次（stale-while-revalidate）。
+// 只有行程剛起、還沒有任何暫存時才等讀取。
 // 設計見 specs/bell-notifications/design.md 6.2。
 import type { Task } from "../../shared/model.ts";
 
@@ -14,8 +15,8 @@ export interface NotifyCache {
   feed(input: NotifySnapshot): void;
   // 超過 30 秒、或沒餵過回 null。
   fresh(now: string): NotifySnapshot | null;
-  // 新鮮就回暫存；否則跑 read。同時進來的過期請求共用同一個進行中的讀取。
-  // read 失敗就丟出去，不餵，舊的留著。
+  // 新鮮就回暫存。過期但有舊的：回舊的，背景跑一次 read；失敗舊的留著，下次再試。
+  // 沒有任何暫存：跑 read 並等它，同時進來的請求共用同一個進行中的讀取；失敗就丟出去。
   load(now: string, read: () => Promise<NotifySnapshot>): Promise<NotifySnapshot>;
 }
 
@@ -47,8 +48,14 @@ export function createNotifyCache(): NotifyCache {
           .finally(() => {
             inflight = null;
           });
+        // 有舊的就不等：背景讀，失敗吞掉，舊的留著。
+        if (held !== null) {
+          inflight.catch(() => {});
+          return Promise.resolve(held);
+        }
       }
-      return inflight;
+      // 有舊的：回舊的，不等進行中的那一次。沒有舊的：共用進行中的讀取。
+      return held !== null ? Promise.resolve(held) : inflight;
     },
   };
 }

@@ -94,6 +94,45 @@ describe("patch：只改 dispatch.gates 與 dispatch.parallel", () => {
     expect(patch(`[]`, allAuto, 2).ok).toBe(false);
   });
 
+  for (const name of FILES) {
+    it(`${name}：只給五格，parallel 與 autopilot 的原文不變`, () => {
+      const before = seed(name);
+      const r = patch(before, allAuto, undefined);
+      if (!r.ok) throw new Error(r.error);
+      const a = JSON.parse(before) as { dispatch: Json };
+      const b = JSON.parse(r.text) as { dispatch: Json };
+      expect(b.dispatch.gates).toEqual(allAuto);
+      expect(b.dispatch.parallel).toEqual(a.dispatch.parallel);
+      expect(b.dispatch.autopilot).toEqual(a.dispatch.autopilot);
+      const par = before.match(/"parallel":\s*[^,}\n]+/);
+      if (par) expect(r.text).toContain(par[0]);
+    });
+
+    it(`${name}：只給工人數，gates 不變`, () => {
+      const before = seed(name);
+      const r = patch(before, undefined, 9);
+      if (!r.ok) throw new Error(r.error);
+      const a = JSON.parse(before) as { dispatch: Json };
+      const b = JSON.parse(r.text) as { dispatch: Json };
+      expect(b.dispatch.parallel).toBe(9);
+      expect(b.dispatch.gates).toEqual(a.dispatch.gates);
+      expect("gates" in b.dispatch).toBe("gates" in a.dispatch);
+      expect(b.dispatch.autopilot).toEqual(a.dispatch.autopilot);
+    });
+  }
+
+  it("只給工人數：gates 的原文連排版都不變", () => {
+    const text = `{\n  "dispatch": {\n    "gates":   { "a":"stop" },\n    "parallel": 4\n  }\n}\n`;
+    const r = patch(text, undefined, 5);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.text).toBe(`{\n  "dispatch": {\n    "gates":   { "a":"stop" },\n    "parallel": 5\n  }\n}\n`);
+  });
+
+  it("兩個都不給：失敗", () => {
+    const r = patch(seed("factory-custom.json"), undefined, undefined);
+    expect(r.ok).toBe(false);
+  });
+
   it("重複的鍵：無法無損來回，失敗", () => {
     const r = patch(`{"dispatch": {"parallel": 1, "parallel": 2}}`, allAuto, 3);
     expect(r.ok).toBe(false);

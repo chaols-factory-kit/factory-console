@@ -61,6 +61,48 @@ describe("commitFactoryJson", () => {
     expect(t.calls.some((c) => c.route.includes("/pulls") || c.route.includes("/git/refs"))).toBe(false);
   });
 
+  const sentOf = (w: { params: Record<string, unknown> }) =>
+    JSON.parse(Buffer.from(w.params.content as string, "base64").toString("utf8")) as { dispatch: { gates: unknown; parallel: number } };
+  const before = JSON.parse(FILE) as { dispatch: { gates: unknown; parallel: number } };
+
+  it("只給五格：PUT 只改 gates，commit 訊息只寫 dispatch.gates", async () => {
+    const t = make();
+    expect((await commitFactoryJson(t.ctx, { cells: allAuto, sha: SHA })).ok).toBe(true);
+    const w = t.writes()[0]!;
+    expect(w.params.message).toBe("chore(factory): 控制台更新 dispatch.gates");
+    expect(sentOf(w).dispatch.gates).toEqual(allAuto);
+    expect(sentOf(w).dispatch.parallel).toBe(before.dispatch.parallel);
+  });
+
+  it("只給工人數：PUT 只改 parallel，commit 訊息只寫 dispatch.parallel，不讀 gates.json", async () => {
+    const t = make({ noGates: true });
+    expect((await commitFactoryJson(t.ctx, { parallel: 6, sha: SHA })).ok).toBe(true);
+    const w = t.writes()[0]!;
+    expect(w.params.message).toBe("chore(factory): 控制台更新 dispatch.parallel");
+    expect(sentOf(w).dispatch.parallel).toBe(6);
+    expect(sentOf(w).dispatch.gates).toEqual(before.dispatch.gates);
+  });
+
+  it("兩個都給：commit 訊息照舊", async () => {
+    const t = make();
+    await commitFactoryJson(t.ctx, ok);
+    expect(t.writes()[0]!.params.message).toBe("chore(factory): 控制台更新 dispatch.gates 與 dispatch.parallel");
+  });
+
+  it("兩個都沒給：不送", async () => {
+    const t = make();
+    const r = await commitFactoryJson(t.ctx, { sha: SHA });
+    expect(r.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("只給的那個不合法：不送", async () => {
+    const t = make();
+    expect((await commitFactoryJson(t.ctx, { parallel: 0, sha: SHA })).ok).toBe(false);
+    expect((await commitFactoryJson(t.ctx, { cells: { ...allAuto, review: "maybe" }, sha: SHA })).ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
   it("呼叫的 contents 路徑只有 .factory/factory.json", async () => {
     const t = make();
     await commitFactoryJson(t.ctx, ok);
@@ -160,10 +202,41 @@ describe("POST /api/settings", () => {
     expect(x.t.writes()).toHaveLength(1);
   });
 
-  it("缺 sha 或 cells：不送", async () => {
+  it("缺 sha：不送", async () => {
     const x = app(true);
     expect((await x.post({ cells: allAuto, parallel: 3 })).ok).toBe(false);
-    expect((await x.post({ sha: SHA, parallel: 3 })).ok).toBe(false);
+    expect(x.t.calls).toHaveLength(0);
+  });
+
+  it("只有 cells + sha：收", async () => {
+    const x = app(true);
+    expect((await x.post({ cells: allAuto, sha: SHA })).ok).toBe(true);
+    expect(x.t.writes()).toHaveLength(1);
+  });
+
+  it("只有 parallel + sha：收，而且不讀 gates.json", async () => {
+    const t = make({ noGates: true });
+    const a = createApp({
+      port: 4871, repo: "o/r", source: "github", hasCredential: () => true, webRoot: "/nonexistent", events: t.ctx,
+    });
+    const res = await a.request("/api/settings", {
+      method: "POST",
+      body: JSON.stringify({ parallel: 3, sha: SHA }),
+      headers: { Host: "127.0.0.1:4871", Origin: "http://127.0.0.1:4871", "Content-Type": "application/json" },
+    });
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
+    expect(t.writes()).toHaveLength(1);
+  });
+
+  it("兩個都有：收", async () => {
+    const x = app(true);
+    expect((await x.post(ok)).ok).toBe(true);
+  });
+
+  it("兩個都沒有：回缺少五格或工人數，不碰 GitHub", async () => {
+    const x = app(true);
+    const r = await x.post({ sha: SHA });
+    expect(r).toEqual({ ok: false, error: "缺少五格或工人數" });
     expect(x.t.calls).toHaveLength(0);
   });
 });

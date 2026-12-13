@@ -2,7 +2,6 @@ import type { Hono } from "hono";
 import type { PollResponse } from "../../shared/model.ts";
 import type { Source } from "../config.ts";
 import { lightRead } from "../poll/light-read.ts";
-import type { NotifyCache } from "../notify/cache.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { applyChange, gatesToClose, resolveSeedScript } from "../poll/overlay.ts";
 import { closeSpecGates } from "../source/seed.ts";
@@ -53,8 +52,6 @@ export function registerPollRoutes(
     source: Source;
     now: () => string;
     seedDir?: string;
-    // 成功時餵通知暫存；回應不變。
-    cache?: NotifyCache;
     // 與通知路由共用的暫存。沒給就自己建。
     memo?: Memo;
   },
@@ -77,7 +74,6 @@ export function registerPollRoutes(
       // 額度在讀完之後才問：這一次讀的標頭才算數。沒有就不放這個欄位。
       const rate = reader.rateLimit?.();
       const body: PollResponse = { now, ...read, ...(rate ? { rate } : {}) };
-      // 不餵通知暫存：這一輪只有開著的，通知的「完成了」要已關的任務，通知路由自己讀全部。
       c.header("Cache-Control", "no-store");
       return c.json(body);
     } catch (e) {

@@ -50,21 +50,59 @@ describe("NotifyCache", () => {
     expect(reads).toBe(1);
   });
 
-  it("讀取失敗：丟出去，下一次可以再讀，舊的沒被蓋掉", async () => {
+  it("還沒有任何暫存時讀取失敗：丟出去，下一次可以再讀", async () => {
     const c = createNotifyCache();
-    c.feed({ now: T0, tasks });
     await expect(
       c.load(at(100), async () => {
         throw new Error("壞了");
       }),
     ).rejects.toThrow("壞了");
-    expect(c.fresh(at(10))?.now).toBe(T0);
     let reads = 0;
     await c.load(at(100), async () => {
       reads += 1;
       return { now: at(100), tasks };
     });
     expect(reads).toBe(1);
+  });
+
+  it("過期時立刻回舊的，背景只跑一次讀取，讀完之後回新的", async () => {
+    const c = createNotifyCache();
+    c.feed({ now: T0, tasks });
+    const fresher = [{ number: 2 }] as unknown as Task[];
+    let reads = 0;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const read = async () => {
+      reads += 1;
+      await gate;
+      return { now: at(100), tasks: fresher };
+    };
+    const a = await c.load(at(100), read);
+    const b = await c.load(at(100), read);
+    expect(a.now).toBe(T0);
+    expect(b.now).toBe(T0);
+    expect(reads).toBe(1);
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    const d = await c.load(at(101), read);
+    expect(d.tasks).toBe(fresher);
+    expect(reads).toBe(1);
+  });
+
+  it("背景讀取失敗：舊的留著，下次再試", async () => {
+    const c = createNotifyCache();
+    c.feed({ now: T0, tasks });
+    let reads = 0;
+    const bad = async (): Promise<{ now: string; tasks: Task[] }> => {
+      reads += 1;
+      throw new Error("壞了");
+    };
+    const a = await c.load(at(100), bad);
+    expect(a.now).toBe(T0);
+    await new Promise((r) => setTimeout(r, 0));
+    const b = await c.load(at(100), bad);
+    expect(b.now).toBe(T0);
+    expect(reads).toBe(2);
   });
 });
 

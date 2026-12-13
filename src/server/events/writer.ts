@@ -243,27 +243,30 @@ export const FACTORY_STALE = "別人先改了 factory.json，請重新整理後�
 
 export async function commitFactoryJson(
   ctx: EventContext,
-  a: { cells: Record<string, string>; parallel: number; sha: string },
+  a: { cells?: Record<string, string>; parallel?: number; sha: string },
 ): Promise<EventResult> {
-  // 1. 驗值。格名只認 gates.json 的 id，不信前端。
-  if (!ctx.reader.readDefaultBranchFile) return { ok: false, error: "這個讀取來源讀不了 gates.json，不送" };
-  let ids: string[];
-  try {
-    const g = await ctx.reader.readDefaultBranchFile(GATES_JSON);
-    ids = parseGatesFile(g.content).gates.map((x) => x.id);
-  } catch (e) {
-    return { ok: false, error: `讀不到或讀不懂 gates.json，不送：${e instanceof Error ? e.message : String(e)}` };
+  if (a.cells === undefined && a.parallel === undefined) return { ok: false, error: "缺少五格或工人數，不送" };
+  // 1. 驗值。只驗有送的欄位。格名只認 gates.json 的 id，不信前端。
+  if (a.cells !== undefined) {
+    if (!ctx.reader.readDefaultBranchFile) return { ok: false, error: "這個讀取來源讀不了 gates.json，不送" };
+    let ids: string[];
+    try {
+      const g = await ctx.reader.readDefaultBranchFile(GATES_JSON);
+      ids = parseGatesFile(g.content).gates.map((x) => x.id);
+    } catch (e) {
+      return { ok: false, error: `讀不到或讀不懂 gates.json，不送：${e instanceof Error ? e.message : String(e)}` };
+    }
+    const cells = a.cells as unknown;
+    if (typeof cells !== "object" || cells === null || Array.isArray(cells)) return { ok: false, error: "五格要是一個物件，不送" };
+    const keys = Object.keys(cells);
+    if (keys.length !== ids.length || !ids.every((id) => keys.includes(id))) {
+      return { ok: false, error: `五格的名字要恰好等於 gates.json 的 ${ids.join("、")}，不送` };
+    }
+    if (!ids.every((id) => (cells as Record<string, unknown>)[id] === "stop" || (cells as Record<string, unknown>)[id] === "auto")) {
+      return { ok: false, error: "每一格的值只能是 stop 或 auto，不送" };
+    }
   }
-  const cells = a.cells as unknown;
-  if (typeof cells !== "object" || cells === null || Array.isArray(cells)) return { ok: false, error: "五格要是一個物件，不送" };
-  const keys = Object.keys(cells);
-  if (keys.length !== ids.length || !ids.every((id) => keys.includes(id))) {
-    return { ok: false, error: `五格的名字要恰好等於 gates.json 的 ${ids.join("、")}，不送` };
-  }
-  if (!ids.every((id) => (cells as Record<string, unknown>)[id] === "stop" || (cells as Record<string, unknown>)[id] === "auto")) {
-    return { ok: false, error: "每一格的值只能是 stop 或 auto，不送" };
-  }
-  if (typeof a.parallel !== "number" || !Number.isInteger(a.parallel) || a.parallel < 1 || a.parallel > 32) {
+  if (a.parallel !== undefined && (typeof a.parallel !== "number" || !Number.isInteger(a.parallel) || a.parallel < 1 || a.parallel > 32)) {
     return { ok: false, error: "工人數要是 1 到 32 的整數，不送" };
   }
   if (typeof a.sha !== "string" || a.sha === "") return { ok: false, error: "缺少打開時 factory.json 的 sha，不送" };
@@ -284,7 +287,12 @@ export async function commitFactoryJson(
     // 4. 寫預設分支，帶舊 sha。
     const { data } = await ctx.request("PUT /repos/{owner}/{repo}/contents/{path}", {
       path: FACTORY_JSON,
-      message: "chore(factory): 控制台更新 dispatch.gates 與 dispatch.parallel",
+      message:
+        a.cells !== undefined && a.parallel !== undefined
+          ? "chore(factory): 控制台更新 dispatch.gates 與 dispatch.parallel"
+          : a.cells !== undefined
+            ? "chore(factory): 控制台更新 dispatch.gates"
+            : "chore(factory): 控制台更新 dispatch.parallel",
       content: Buffer.from(patched.text, "utf8").toString("base64"),
       sha: now.sha,
       branch,
