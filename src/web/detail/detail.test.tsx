@@ -452,3 +452,22 @@ describe("「現在」與按鈕（R5、R6.2–R6.6）", () => {
     expect(page(q.number)).not.toContain('data-block="now"');
   });
 });
+
+describe("展示版：拆出的任務檔畫詳細頁（showcase-snapshot-slim 4.4）", () => {
+  it("已關掉的任務：有走過的站與退回次數", async () => {
+    const closed = tasks.find((x) => x.state === "closed")!;
+    const full = (await (await get(`/api/tasks/${closed.number}`)).json()) as Task;
+    const html = render(<DetailPage number={full.number} tasks={[full]} now={now} />);
+    expect(html).toContain('data-block="walked"');
+    expect(html).toMatch(/\d+ 站 · 退回 \d+ 次/);
+  });
+
+  it("沒有 line 的任務：寫「展示版不提供」，不是空白也不丟錯", () => {
+    const t = tasks.find((x) => x.state === "closed")!;
+    const noLine = { ...t } as Partial<Task>;
+    delete noLine.line;
+    const html = render(<DetailPage number={t.number} tasks={[noLine as Task]} now={now} />);
+    expect(html).toContain('data-line="removed"');
+    expect(html).toContain("展示版不提供");
+  });
+});

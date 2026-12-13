@@ -20,6 +20,7 @@ import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { BlockedNow } from "./BlockedNow.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
+import { Removed } from "../showcase/Removed.tsx";
 import { CacheNote } from "./CacheNote.tsx";
 import { ContainerSlot } from "./ContainerSlot.tsx";
 import { FactoryPanel } from "./FactoryPanel.tsx";
@@ -187,6 +188,18 @@ export function DetailPage({
     return (
       <article className="detail" data-detail="not-found">
         <MText role="alert">找不到 #{number ?? raw ?? ""}</MText>
+      </article>
+    );
+  }
+  // 展示版的任務檔可能沒有路線圖：頂端照畫，其餘寫「展示版不提供」，不是空白也不丟錯。
+  if ((task as { line?: Task["line"] }).line == null) {
+    return (
+      <article className="detail" data-detail={task.number} data-line="removed">
+        <Top task={task} now={now} onReloaded={setFresh} />
+        <section data-block="walked" aria-label="經過">
+          <Heading title="經過" sub="走過的站與退回次數" help="經過" />
+          <Removed />
+        </section>
       </article>
     );
   }

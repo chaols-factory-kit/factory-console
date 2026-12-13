@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Console } from "../../shared/model.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { External } from "../icons/index.ts";
+import { Removed } from "../showcase/Removed.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { hasNewVersion, type VersionState } from "../version/useVersion.ts";
 import { versionLabel } from "../version/versionLabel.ts";
 import type { UsageState } from "../usage/useUsage.ts";
@@ -105,6 +107,12 @@ export function RepoChip({
           版本 <Code>{versionLabel(cur.merged_at)}</Code>
         </a>
       </Tooltip>
+    );
+  } else if (SHOWCASE) {
+    versionRow = (
+      <span className="repo-popover-version">
+        版本 <Removed />
+      </span>
     );
   } else {
     versionRow = <span className="repo-popover-version">版本未知</span>;
