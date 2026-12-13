@@ -11,6 +11,7 @@ import { MainNav } from "./NavBar.tsx";
 import { navModel } from "./navModel.ts";
 import { RepoChip } from "./RepoChip.tsx";
 import { SettingsMenu } from "./SettingsMenu.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { SnapshotTime } from "../showcase/SnapshotTime.tsx";
 import { useUsageMenuContext } from "../usage/UsageMenuContext.tsx";
 import { useVersionContext } from "../version/VersionContext.tsx";
@@ -64,12 +65,17 @@ export function TopBar({
         </div>
         <div className="top-right">
           <SnapshotTime />
-          <span data-top="bell">
-            <Bell feed={feed} />
-          </span>
-          <span data-top="action">
-            <ActionMenu dispatch={dispatch} />
-          </span>
+          {/* 展示版不收通知也沒有動作：外層一起不畫，flex gap 才不會多算一格。 */}
+          {SHOWCASE ? null : (
+            <span data-top="bell">
+              <Bell feed={feed} />
+            </span>
+          )}
+          {SHOWCASE ? null : (
+            <span data-top="action">
+              <ActionMenu dispatch={dispatch} />
+            </span>
+          )}
           <span data-top="settings">
             <SettingsMenu />
           </span>

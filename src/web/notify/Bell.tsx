@@ -7,7 +7,6 @@ import { BellIcon, Close, MarkAllRead } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { createClock } from "../poll/clock.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
-import { Removed } from "../showcase/Removed.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { BellRow } from "./BellRow.tsx";
 import { dayKey, dayLabel } from "./groupByDay.ts";
@@ -107,16 +106,6 @@ function List({
     );
   }
   if (state.phase === "failed") {
-    // 展示版沒收通知：404 不是讀取失敗，不給重試。
-    if (SHOWCASE) {
-      return (
-        <div className="bell-scroll" data-pages="0" ref={ref}>
-          <div className="bell-empty">
-            <Removed />
-          </div>
-        </div>
-      );
-    }
     return (
       <div className="bell-scroll" data-pages="0" ref={ref}>
         <div className="bell-fail" role="alert">
@@ -274,6 +263,8 @@ export function Bell({ feed }: { feed: BellFeed }): ReactNode {
     </UnstyledButton>
   );
 
+  // 展示版的快照不收通知，鈴鐺沒有東西可看，整個不畫。
+  if (SHOWCASE) return null;
   return (
     <div className="bell" ref={root}>
       <UnstyledButton
