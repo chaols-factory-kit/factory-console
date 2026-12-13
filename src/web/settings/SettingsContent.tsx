@@ -302,7 +302,9 @@ export function SettingsContent(props: {
                 <Switch
                   aria-label={label}
                   {...SWITCH_LABELS}
-                  classNames={{ track: "settings-switch-track" }}
+                  size="md"
+                  withThumbIndicator={false}
+                  classNames={{ root: "settings-switch-root", track: "settings-switch-track" }}
                   checked={cells[g.id] === "auto"}
                   onChange={(e) => {
                     setCells({ ...cells, [g.id]: e.currentTarget.checked ? "auto" : "stop" });

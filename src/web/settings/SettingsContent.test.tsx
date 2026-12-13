@@ -227,6 +227,13 @@ describe("SettingsContent", () => {
     expect(rule(".settings-switch")).toMatch(/height:\s*24px/);
     expect(rule(".settings-switch-col")).toMatch(/width:\s*52px/);
     expect(css).not.toContain("settings-popover-foot");
+    expect(rule(".settings-switch-root")).toMatch(/--switch-label-font-size:\s*0\.75rem/);
+    expect(rule(".settings-parallel-input")).toMatch(/padding-right:\s*32px/);
+  });
+
+  it("開關沒有中間的小圓點", async () => {
+    await render(settings({ gates: named() }));
+    expect(document.querySelectorAll("[data-with-thumb-indicator]")).toHaveLength(0);
   });
 
   it("規格一列加三個縮排的子關卡；審查、驗證沒有子關卡", async () => {
