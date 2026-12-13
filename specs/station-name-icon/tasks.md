@@ -10,12 +10,13 @@
   - _Boundary: 共用元件_
   - 驗證：沒有可操作的畫面
 
-- [ ] 2. 首頁重大卡
-- [ ] 2.1 重大卡膠囊帶圖示
+- [x] 2. 首頁重大卡
+- [x] 2.1 重大卡膠囊帶圖示
   - `src/web/standing/cells.ts`：`CardItem` 加 `mark`，只有 `majorItems` 帶值，其他四張卡的項目沒有這一格；`pill` 不動
   - `src/web/standing/StatusCard.tsx`：`ItemRow` 依 `mark` 畫膠囊
   - 動手前先對 `seed/` 查一遍：重大與重要卡要有待決定、在某一站、沒有位置各至少一筆；缺的才補，並在 PR 內文寫補了什麼
   - 可觀察完成狀態：`computeCards` 的重大卡項目，在某一站的 `mark` 是 `{kind:"box"}` 且 `box` 等於 `place.box`，待決定的是 `{kind:"decide"}` 且 `pill` 仍是「決定」，沒位置的是 `null` 且 `pill` 是「—」；其他四張卡的項目沒有 `mark`；渲染出的重大卡，框名膠囊裡圖示在字前面，決定膠囊含 `StateIcon` 的 waiting 圖示，「—」膠囊沒有圖示；`seed/` 的重大與重要卡三種各至少一筆，`npm test` 全綠
+  - _偏離原計畫：規格要 seed 有「沒有位置」至少一筆，但 `derivePlace` 只有已關掉的任務回 `null`，重大卡只收開著的，seed 造不出來。改成 seed 只查待決定與在某一站，沒有位置那一種由 `cells.test.ts` 與 `StatusCard.mark.test.tsx` 蓋。seed 沒有補任何東西_
   - _Requirements: 2.1, 2.2, 2.3, 6.2_
   - _Boundary: 首頁重大卡_
   - 驗證站證據：首頁重大卡三種膠囊的錄影或截圖，窄寬度也錄一張

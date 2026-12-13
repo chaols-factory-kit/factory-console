@@ -5,6 +5,7 @@ import { HelpButton } from "../help/HelpButton.tsx";
 import { HELP_RETURN_ATTR } from "../help/HelpProvider.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { SeverityMajor, Warn } from "../icons/index.ts";
+import { StationName } from "../icons/StationName.tsx";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
@@ -52,12 +53,25 @@ function Empty({ card }: { card: Card }): ReactNode {
   return <Text fz={13} c="dimmed">沒有可顯示的時間</Text>;
 }
 
+// 膠囊裡的字。重大與重要卡的項目帶 mark：框名配框的圖示，「決定」配待決定的圖示，沒位置不畫圖示。
+function pillOf(item: Card["items"][number]): ReactNode {
+  const mark = item.mark;
+  if (mark === undefined || mark === null) return item.pill;
+  if (mark.kind === "box") return <StationName box={mark.box} />;
+  return (
+    <span className="station-name">
+      <StateIcon state="waiting" compact />
+      <span className="station-name-text">{item.pill}</span>
+    </span>
+  );
+}
+
 // 下段的一列。hook 在這裡面，所以兩列各自讀自己那一筆的子任務關係。
 function ItemRow({ item, animate }: { item: Card["items"][number]; animate: boolean }): ReactNode {
   const sub = useSubtask({ number: item.number, title: item.title ?? "" });
   return (
     <a className={animate ? "status-item is-enter" : "status-item"} href={item.href}>
-      <span className={item.alert ? "status-pill is-alert" : "status-pill"}>{item.pill}</span>
+      <span className={item.alert ? "status-pill is-alert" : "status-pill"}>{pillOf(item)}</span>
       <Code fz="xs" className="status-no">
         #{item.number}
       </Code>

@@ -92,6 +92,20 @@ describe("seed 涵蓋第 2 塊要錄的情境", () => {
     expect(get("running").failed).toBe(false);
   });
 
+  // 「沒有位置」不在這裡：derivePlace 只有已關掉的任務回 null，而重大卡只收開著的，
+  // 所以 seed 造不出來。那一種由 cells.test.ts 與 StatusCard.mark.test.tsx 蓋。見 PR 說明。
+  it("重大與重要卡：待決定、在某一站各至少一筆，膠囊的圖示與位置對得上", async () => {
+    const { tasks, runs, now } = await seedData();
+    const items = computeCards(tasks, now, runs).find((c) => c.key === "major")!.items;
+    const kinds = new Set(items.map((i) => i.mark?.kind));
+    expect([...kinds].sort()).toEqual(["box", "decide"]);
+    for (const i of items) {
+      const place = tasks.find((t) => t.number === i.number)!.place!;
+      if (i.mark?.kind === "box") expect(i.mark.box).toBe(place.box);
+      else expect(i.pill).toBe("決定");
+    }
+  });
+
   it("異常任務的等級不同（至少兩種：含沒標等級的或不同等級）", async () => {
     const { tasks } = await seedData();
     const levels = new Set(tasksInBox(tasks, "異常").map((t) => t.severity.level));

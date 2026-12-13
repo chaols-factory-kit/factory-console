@@ -142,6 +142,25 @@ describe("computeCards", () => {
     expect(c.items.map((i) => i.pill)).toEqual(["決定", "實作", "—", "決定"]);
   });
 
+  it("重大：mark 在某一站是 box、待決定是 decide、沒位置是 null；其他四張卡的項目沒有 mark", () => {
+    const tasks = [
+      task(1, "實作", "running", ago(5), { level: "major" }),
+      task(2, "入口", "waiting", ago(5), { level: "major" }),
+      { ...task(4, "入口", "waiting", null, { level: "major" }), place: null } as Task,
+      task(7, "實作", "running", ago(900)),
+      task(8, "實作", "queued", ago(5)),
+      task(9, "異常", "waiting", null, { labels: ["a", "b"] }),
+    ];
+    const c = card(tasks, "major", runsOf([{ task: 7, ms: 5 * MIN }]));
+    expect(c.items.map((i) => i.mark)).toEqual([{ kind: "decide" }, { kind: "box", box: "實作" }, null]);
+    expect(c.items.map((i) => i.pill)).toEqual(["決定", "實作", "—"]);
+    for (const key of ["waiting", "running", "queued", "anomaly"]) {
+      const items = card(tasks, key, runsOf([{ task: 7, ms: 5 * MIN }])).items;
+      expect(items.length, key).toBeGreaterThan(0);
+      for (const i of items) expect("mark" in i, key).toBe(false);
+    }
+  });
+
   describe("進行中", () => {
     const typical = 10 * MIN;
     const one = (ms: number, tp: StandingRuns["typical"]) =>
