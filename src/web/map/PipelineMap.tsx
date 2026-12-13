@@ -1,7 +1,9 @@
 import { UnstyledButton } from "@mantine/core";
 import { type CSSProperties, type ReactNode, useRef } from "react";
 import type { Box, Task } from "../../shared/model.ts";
+import { taskHandling } from "../../shared/handling.ts";
 import { compareSeverity } from "../../shared/severity.ts";
+import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, GoBack, GoTo } from "../icons/index.ts";
@@ -67,6 +69,7 @@ function BoxCards({
   now,
   flashing,
   kinds,
+  autos,
   relations,
   onPick,
 }: {
@@ -75,6 +78,7 @@ function BoxCards({
   now: string;
   flashing: ReadonlySet<number>;
   kinds: ReadonlyMap<number, BlockView>;
+  autos: ReadonlySet<number>;
   relations: RelationsInput;
   onPick: (box: Box) => void;
 }): ReactNode {
@@ -88,7 +92,7 @@ function BoxCards({
     <>
       <div ref={ref} className="box-cards">
         {shown.map((t) => (
-          <MapCard key={t.number} task={t} now={now} flash={flashing.has(t.number)} view={kinds.get(t.number)} relations={relations} />
+          <MapCard key={t.number} task={t} now={now} flash={flashing.has(t.number)} view={kinds.get(t.number)} auto={autos.has(t.number)} relations={relations} />
         ))}
       </div>
       {more > 0 ? (
@@ -107,6 +111,7 @@ function BoxView({
   resting,
   flashing,
   kinds,
+  autos,
   relations,
   onPick,
 }: {
@@ -116,6 +121,7 @@ function BoxView({
   resting: boolean;
   flashing: ReadonlySet<number>;
   kinds: ReadonlyMap<number, BlockView>;
+  autos: ReadonlySet<number>;
   relations: RelationsInput;
   onPick: (box: Box) => void;
 }): ReactNode {
@@ -178,7 +184,7 @@ function BoxView({
           <span className="box-count">{sub}</span>
         </UnstyledButton>
       </div>
-      <BoxCards cell={cell} tasks={tasks} now={now} flashing={flashing} kinds={kinds} relations={relations} onPick={onPick} />
+      <BoxCards cell={cell} tasks={tasks} now={now} flashing={flashing} kinds={kinds} autos={autos} relations={relations} onPick={onPick} />
       {cell.note === undefined ? null : (
         <span className="box-note">
           {cell.noteIcon === "back" ? <Icon of={GoBack} size={12} /> : null}
@@ -197,13 +203,19 @@ export function PipelineMap({
   tasks,
   now,
   onPick,
-  relations = { phase: "loading" },
+  relations: relationsProp,
 }: {
   tasks: Task[];
   now: string;
   onPick: (box: Box) => void;
   relations?: RelationsInput;
 }): ReactNode {
+  const relations: RelationsInput = relationsProp ?? { phase: "loading" };
+  // 判法與待決定卡同一個來源：taskHandling。
+  const handlingCtx = useHandlingCtx(tasks, relationsProp);
+  const autos = new Set(
+    tasks.filter((t) => t.state === "open" && t.place?.state === "waiting" && taskHandling(t, handlingCtx) === "auto").map((t) => t.number),
+  );
   // 與狀態五格同一份分類。
   const kinds = classifyQueued(tasks, relations);
   const flashing = useMoveFlash(tasks, kinds);
@@ -230,6 +242,7 @@ export function PipelineMap({
                       resting={bandEmpty}
                       flashing={flashing}
                       kinds={kinds}
+                      autos={autos}
                       relations={relations}
                       onPick={onPick}
                     />

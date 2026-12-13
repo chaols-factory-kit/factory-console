@@ -109,7 +109,8 @@ describe("待決定卡的畫面", () => {
     const t = card.querySelector("[data-handling]")?.textContent ?? "";
     expect(t).toContain("親自決定");
     expect(t).toContain("待開工");
-    expect(t).toContain("自動決定");
+    expect(t).toContain("自動");
+    expect(t).not.toContain("自動決定");
     expect(card.querySelector("[data-owner]")?.textContent).toBe("0");
     expect(card.querySelector("[data-parked]")?.textContent).toBe("0");
     expect(card.querySelector("[data-auto]")?.textContent).toBe("1");
@@ -120,7 +121,7 @@ describe("待決定卡的畫面", () => {
     expect(card.querySelector("[data-owner]")?.textContent).toBe("1");
     expect(card.querySelector("[data-parked]")?.textContent).toBe("1");
     expect(card.querySelector("[data-auto]")?.textContent).toBe("2");
-    expect(card.querySelector("[data-handling]")?.textContent).toMatch(/親自決定.*待開工.*自動決定/);
+    expect(card.querySelector("[data-handling]")?.textContent).toMatch(/親自決定.*待開工.*自動/);
     expect(card.querySelector(".status-pos")?.textContent).toBe("1–2/4");
   });
 

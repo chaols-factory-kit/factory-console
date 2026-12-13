@@ -105,8 +105,8 @@ describe("HandlingNote", () => {
   });
 
   it("三段名字一處定義", () => {
-    expect(HANDLING_NAME).toEqual({ owner: "親自決定", parked: "待開工", auto: "自動決定" });
-    expect(SECTIONS.map((s) => s.title)).toEqual(["親自決定", "待開工", "自動決定"]);
+    expect(HANDLING_NAME).toEqual({ owner: "親自決定", parked: "待開工", auto: "自動" });
+    expect(SECTIONS.map((s) => s.title)).toEqual(["親自決定", "待開工", "自動"]);
   });
 });
 
@@ -198,7 +198,7 @@ describe("三處分三段", () => {
 
   it("待決定那一區：三個 tab 與筆數，預設親自決定，點了只列那一段", async () => {
     const host = await mount(<WaitingList tasks={tasks} now={NOW} />);
-    expect(titles(host)).toEqual(["親自決定 1", "待開工 1", "自動決定 1"]);
+    expect(titles(host)).toEqual(["親自決定 1", "待開工 1", "自動 1"]);
     expect(host.querySelectorAll("[data-handling-section]")).toHaveLength(0);
     const of = (): (string | null)[] => [...host.querySelectorAll(".waiting-card")].map((c) => c.getAttribute("data-handling-of"));
     expect(of()).toEqual(["owner"]);
@@ -212,7 +212,7 @@ describe("三處分三段", () => {
 
   it("某一段 0 筆時 tab 與筆數 0 仍在，選中那段寫「0 筆」", async () => {
     const host = await mount(<WaitingList tasks={[task(2, "design")]} now={NOW} />);
-    expect(titles(host)).toEqual(["親自決定 0", "待開工 0", "自動決定 1"]);
+    expect(titles(host)).toEqual(["親自決定 0", "待開工 0", "自動 1"]);
     expect(host.querySelector('[role="tabpanel"]')!.textContent).toBe("0 筆");
   });
 
@@ -261,7 +261,7 @@ describe("三處分三段", () => {
 
   it("手機首頁同樣三段", async () => {
     const host = await mount(<MobileHome tasks={tasks} now={NOW} failure={null} specs={[]} />);
-    expect(titles(host)).toEqual(["親自決定 1", "待開工 1", "自動決定 1"]);
+    expect(titles(host)).toEqual(["親自決定 1", "待開工 1", "自動 1"]);
     expect(host.querySelectorAll(".m-card")).toHaveLength(1);
     await click(tab(host, 1));
     expect(host.querySelectorAll(".m-card")).toHaveLength(1);
@@ -272,12 +272,14 @@ describe("三處分三段", () => {
 
   it("手機首頁 0 筆的 tab 也寫", async () => {
     const host = await mount(<MobileHome tasks={[parked(3)]} now={NOW} failure={null} specs={[]} />);
-    expect(titles(host)).toEqual(["親自決定 0", "待開工 1", "自動決定 0"]);
+    expect(titles(host)).toEqual(["親自決定 0", "待開工 1", "自動 0"]);
   });
 
-  it("待決定卡的輪播：自動決定短標，親自決定不畫", async () => {
+  it("待決定卡的輪播：自動短標，沒有圖示，親自決定不畫", async () => {
     const host = await mount(<StatusRow tasks={[task(2, "design")]} now={NOW} gaps={[]} />);
-    expect(host.querySelector('[data-cell="waiting"] .status-item [data-auto-mark]')?.textContent).toContain("自動決定");
+    const mark = host.querySelector('[data-cell="waiting"] .status-item [data-auto-mark]')!;
+    expect(mark.textContent).toBe("自動");
+    expect(mark.querySelector("svg")).toBeNull();
     const owner = await mount(<StatusRow tasks={[task(1, "requirements")]} now={NOW} gaps={[]} />);
     expect(owner.querySelector('[data-cell="waiting"] [data-auto-mark]')).toBeNull();
   });
@@ -289,7 +291,7 @@ describe("三處分三段", () => {
     expect(head.querySelector("[data-handling-note]")).toBeNull();
     document.body.innerHTML = "";
     const a = await mount(<Header task={task(2, "design")} now={NOW} handling="auto" />);
-    expect(a.querySelector("[data-handling-kind]")?.textContent).toBe("自動決定");
+    expect(a.querySelector("[data-handling-kind]")?.textContent).toBe("自動");
     expect(a.textContent).toContain("停在設計，等派工");
     document.body.innerHTML = "";
     const o = await mount(<Header task={task(1, "requirements")} now={NOW} handling="owner" />);
@@ -302,7 +304,7 @@ describe("長標題", () => {
   it("標記文字仍在 DOM，且標記不被縮（flex-shrink: 0）", async () => {
     const host = await mount(<StatusRow tasks={[task(2, "design", LONG)]} now={NOW} gaps={[]} />);
     const mark = host.querySelector<HTMLElement>("[data-auto-mark]")!;
-    expect(mark.textContent).toContain("自動決定");
+    expect(mark.textContent).toContain("自動");
     // jsdom 不載入 styles.css：標記自己要帶 class，樣式表另由下面這條檢查。
     expect(mark.className).toContain("auto-mark");
   });
