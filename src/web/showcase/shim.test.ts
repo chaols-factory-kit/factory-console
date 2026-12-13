@@ -5,7 +5,6 @@ const MANIFEST = {
   version: 1,
   generated_at: "2026-12-12T03:00:00.000Z",
   files: {
-    "/api/tasks": { file: "tasks.json", sha256: "x" },
     "/api/tasks/5": { file: "tasks~5.json", sha256: "x" },
     "/api/specs/show case": { file: "specs~show%20case.json", sha256: "x" },
     "/api/notifications?tab=all": { file: "notifications%3Ftab%3Dall.json", sha256: "x" },
@@ -17,7 +16,6 @@ function fakeFetch(): ReturnType<typeof vi.fn> {
   return vi.fn(async (input: unknown) => {
     const url = String(input);
     if (url.endsWith("manifest.json")) return new Response(JSON.stringify(MANIFEST));
-    if (url.endsWith("api/tasks.json")) return new Response('{"tasks":[]}');
     if (url.endsWith("api/tasks~5.json")) return new Response('{"number":5}');
     if (url.endsWith("api/specs~show%20case.json")) return new Response('{"name":"show case"}');
     if (url.includes("api/notifications")) return new Response('{"items":[]}');
