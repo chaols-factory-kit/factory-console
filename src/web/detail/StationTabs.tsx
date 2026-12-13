@@ -2,6 +2,7 @@ import { Tabs } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import { STATIONS, type Station, type Task } from "../../shared/model.ts";
 import { Heading } from "../heading/Heading.tsx";
+import { StationName } from "../icons/StationName.tsx";
 import { StationPanel } from "../line/StationPanel.tsx";
 
 // 一站一個分頁。內容是 StationPanel，傳 actions={false}：按鈕只在「現在」。
@@ -18,8 +19,7 @@ export function StationTabs({ task, initial }: { task: Task; initial?: Station }
         <Tabs.List aria-label="站">
           {stations.map((s) => (
             <Tabs.Tab key={s.station} value={s.station} className={s.visited ? "station-tab" : "station-tab not-visited"}>
-              {s.station}
-              {s.visited ? "" : "（沒走過）"}
+              <StationName box={s.station}>{s.visited ? "" : "（沒走過）"}</StationName>
             </Tabs.Tab>
           ))}
         </Tabs.List>
