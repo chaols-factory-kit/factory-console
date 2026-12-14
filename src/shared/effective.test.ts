@@ -67,6 +67,12 @@ describe("isLoosening", () => {
     ["unreadable 不算被放掉", cells("unreadable"), cells("auto"), false],
     ["to 是 unreadable 不算", cells("stop"), cells("unreadable"), false],
     ["from 沒有那一格不算", {}, cells("auto"), false],
+    ["stop → stop-if-ui", cells("stop"), cells("stop-if-ui"), true],
+    ["stop-if-ui → auto", cells("stop-if-ui"), cells("auto"), true],
+    ["stop-if-ui → stop 不算", cells("stop-if-ui"), cells("stop"), false],
+    ["stop-if-ui 維持不算", cells("stop-if-ui"), cells("stop-if-ui"), false],
+    ["auto → stop-if-ui 不算", cells("auto"), cells("stop-if-ui"), false],
+    ["unreadable → stop-if-ui 不算", cells("unreadable"), cells("stop-if-ui"), false],
   ];
   for (const [name, from, to, want] of table) {
     it(name, () => expect(isLoosening(from, to)).toBe(want));
@@ -95,5 +101,7 @@ describe("releasedGates", () => {
     expect(releasedGates(cells("stop", "stop", "auto"), cells("auto", "stop", "auto"))).toEqual(["g0"]);
     expect(releasedGates(cells("stop", "stop"), cells("auto", "auto"))).toEqual(["g0", "g1"]);
     expect(releasedGates(cells("auto"), cells("stop"))).toEqual([]);
+    expect(releasedGates(cells("stop", "stop-if-ui", "auto"), cells("stop-if-ui", "auto", "stop-if-ui"))).toEqual(["g0", "g1"]);
+    expect(releasedGates(cells("stop-if-ui"), cells("stop"))).toEqual([]);
   });
 });

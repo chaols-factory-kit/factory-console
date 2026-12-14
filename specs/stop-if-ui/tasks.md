@@ -1,19 +1,19 @@
 # 實作任務 — stop-if-ui
 
-- [ ] 1. A. 三個值的型別、讀與判斷
-- [ ] 1.1 型別與鬆緊判斷
+- [x] 1. A. 三個值的型別、讀與判斷
+- [x] 1.1 型別與鬆緊判斷
   - `src/shared/model.ts`：`GateCell` 加 `"stop-if-ui"`，`GateSettings.presets[].gates` 的值同步，`WaitingItem` 加 `has_ui?: true`
   - `src/shared/effective.ts`：加 `REQUIREMENTS_GATE = "requirements"`；`isLoosening` 與 `releasedGates` 改成比 stop < stop-if-ui < auto 的鬆緊
   - 可觀察完成狀態：單元測試涵蓋鬆緊表：stop→stop-if-ui、stop→auto、stop-if-ui→auto 是改鬆；stop-if-ui→stop、auto→任何值、unreadable 起頭都不是
   - _Requirements: 3.5, 3.6, 3.7_
   - _Boundary: A. 三個值的型別、讀與判斷_
-- [ ] 1.2 讀設定與存檔驗值
+- [x] 1.2 讀設定與存檔驗值
   - `src/server/settings/gates.ts`：`dispatch.gates` 與 `gates.json` 模式都認三個值；`stop-if-ui` 只准在 `requirements`
   - `src/server/events/writer.ts`：`commitFactoryJson` 驗值認三個值，同一條規則
   - 可觀察完成狀態：測試顯示 `requirements: "stop-if-ui"` 讀得懂、存得進 `dispatch.gates`；`design: "stop-if-ui"` 那一格讀成 `unreadable` 而別格照常；存檔送別格的 `stop-if-ui` 被拒；`gates.json` 模式裡別格出現它整份讀不懂
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
   - _Boundary: A. 三個值的型別、讀與判斷_
-- [ ] 1.3 判停不停與任務頁顯示
+- [x] 1.3 判停不停與任務頁顯示
   - `src/shared/handling.ts`：`handlingOf` 在 `requirements` 格值為 `stop-if-ui` 時，`item.has_ui === true` 回 owner，否則回 auto；其他格出現它回 owner
   - `src/web/settings/GateCard.tsx`：三個值的字（人決定、有畫面才停、自動決定）；`gateTestKit.tsx` 值型別同步
   - 可觀察完成狀態：測試顯示有畫面 → owner、沒有 → auto；任務貼模式標籤時照標籤的值算，蓋過全域；任務頁顯示「有畫面才停」而不是「讀不懂」。這一塊合併後沒有人填 `has_ui`、也沒有人設 `stop-if-ui`，畫面行為不變
