@@ -8,7 +8,7 @@ import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { fetchQuota, hhmm, quotaUrl } from "./api.ts";
 import { QuotaBanner } from "./QuotaBanner.tsx";
-import { useQuota } from "./useQuota.ts";
+import { useQuota, useQuotaState } from "./useQuota.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -124,6 +124,79 @@ describe("useQuota：跟著重讀", () => {
     act(() => root.render(<Providers><Probe tick={2} /></Providers>));
     await flush();
     expect(host.querySelector("[data-quota]")).toBeNull();
+  });
+});
+
+describe("useQuotaState：settled", () => {
+  function Probe({ active, tick }: { active: boolean; tick: number }): ReactNode {
+    const s = useQuotaState(active, tick);
+    return <i id="s" data-settled={String(s.settled)} data-quota={s.quota?.state ?? "none"} />;
+  }
+  const flush = async (): Promise<void> => {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  };
+  const settled = (): string | null | undefined => host.querySelector("#s")?.getAttribute("data-settled");
+
+  it("還沒回是假；回有額度之後為真；換 tick 重讀仍為真", async () => {
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", () => new Promise<Response>((r) => (release = r)));
+    const root = createTestRoot(host);
+    act(() => root.render(<Providers><Probe active tick={1} /></Providers>));
+    await flush();
+    expect(settled()).toBe("false");
+    release(json({ quota: low }));
+    await flush();
+    expect(settled()).toBe("true");
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    act(() => root.render(<Providers><Probe active tick={2} /></Providers>));
+    await flush();
+    expect(settled()).toBe("true");
+  });
+
+  it("回 null 也算結束", async () => {
+    vi.stubGlobal("fetch", async () => json({ quota: null }));
+    const root = createTestRoot(host);
+    act(() => root.render(<Providers><Probe active tick={1} /></Providers>));
+    await flush();
+    expect(settled()).toBe("true");
+  });
+
+  it("拒絕也算結束", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("boom");
+    });
+    const root = createTestRoot(host);
+    act(() => root.render(<Providers><Probe active tick={1} /></Providers>));
+    await flush();
+    expect(settled()).toBe("true");
+  });
+
+  it("active 一直為假時維持假", async () => {
+    const f = vi.fn(async () => json({ quota: low }));
+    vi.stubGlobal("fetch", f);
+    const root = createTestRoot(host);
+    act(() => root.render(<Providers><Probe active={false} tick={1} /></Providers>));
+    await flush();
+    act(() => root.render(<Providers><Probe active={false} tick={2} /></Providers>));
+    await flush();
+    expect(settled()).toBe("false");
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("被 abort 不算結束", async () => {
+    vi.stubGlobal("fetch", (_u: string, init?: RequestInit) =>
+      new Promise<Response>((_r, rej) => init?.signal?.addEventListener("abort", () => rej(new Error("aborted")))),
+    );
+    const root = createTestRoot(host);
+    act(() => root.render(<Providers><Probe active tick={1} /></Providers>));
+    await flush();
+    act(() => root.render(<Providers><Probe active={false} tick={1} /></Providers>));
+    await flush();
+    expect(settled()).toBe("false");
   });
 });
 
