@@ -5,6 +5,7 @@ import type { Task } from "../shared/model.ts";
 import { createApp } from "./app.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
 import { loadDispatchTable } from "./line/table.ts";
+import { readRelations } from "./routes/read.ts";
 import { createSeedSource } from "./source/seed.ts";
 import type { ReadSource } from "./source/types.ts";
 
@@ -13,7 +14,7 @@ const PORT = 4870;
 const HOST = `127.0.0.1:${PORT}`;
 const table = loadDispatchTable(ROOT);
 // 等廠主的任務：原本的 103–106、110、114，加上補的 126、127（決定）、135–138（補資訊）、139–148（決定）、111／258／260（異常框）、259（status-fix）、308–310（blocked-by-who 的待裁決來源）、514／515（subtask-of-parent 的驗證關卡與待決定的子任務）。
-const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803];
+const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 814];
 const seedDir = join(ROOT, "seed");
 
 function make(over: { reader?: ReadSource; withLine?: boolean } = {}) {
@@ -126,6 +127,22 @@ describe("GET /api/tasks", () => {
     expect(Object.keys(waiting).map(Number)).toEqual(WAITING_NUMBERS);
     expect(waiting[103]).toEqual(["核准或退回 requirements"]);
     expect(waiting[114]).toEqual(["核准或退回 design"]);
+  });
+
+  it("parent-demo：母任務 #811 在規格框、在等子任務，塊數等於掛上的子任務筆數", async () => {
+    const reader = createSeedSource(seedDir);
+    const { tasks } = (await (await get(make({ reader }), "/api/tasks")).json()) as { tasks: Task[] };
+    const parent = tasks.find((x) => x.number === 811) as Task;
+    expect(parent.place).toMatchObject({ box: "規格", awaiting_children: true, spec_blocks: 5 });
+    const { relations } = await readRelations(reader, await reader.listTasks());
+    const kids = relations[811]!.children;
+    expect(kids.length).toBe(5);
+    const byN = (n: number) => tasks.find((x) => x.number === n) as Task;
+    // 812 在跑（seed/dispatch-running.json）：這裡沒有注入那個檔案，所以只看開著。
+    expect(kids.map((n) => byN(n).state)).toEqual(["open", "open", "open", "closed", "closed"]);
+    expect(byN(813).place?.state).toBe("queued");
+    expect(byN(814).place?.state).toBe("waiting");
+    expect(byN(814).place).toMatchObject({ box: "待裁決", stopped_from: "實作" });
   });
 
   it("派工紀錄放在它對的那一站", async () => {

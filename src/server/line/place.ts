@@ -110,6 +110,30 @@ function blockerStation(i: PlaceInput, box: Box, label: string | undefined, spec
   return skill !== "fac-spec" || specReadsCode(spec);
 }
 
+// 母任務在等子任務的 phase。照 dispatch.py 的 spec.get("phase") == "implementing"。
+export const AWAITING_CHILDREN_PHASE = "implementing";
+
+// 照 dispatch.py 的 BLOCK_RE。src/shared/waiting-on.dispatch.test.ts 會讀 dispatch.py 比對。
+export const BLOCK_RE = /^- \[[ xX]\] (\d+)\. /gm;
+
+// 這筆任務的 spec.json 所在目錄裡的 tasks.md，數不重複的塊號。讀不到是 null，不是 0。
+function specBlocks(number: number, specs: SpecFile[]): number | null {
+  const files = specs.filter((f) => /^specs\/[^/]+\/spec\.json$/.test(f.path)).sort((a, b) => a.path.localeCompare(b.path));
+  for (const f of files) {
+    let json: unknown;
+    try {
+      json = JSON.parse(f.content);
+    } catch {
+      continue;
+    }
+    if (typeof json !== "object" || json === null || (json as SpecJson).issue !== number) continue;
+    const tasks = specs.find((s) => s.path === f.path.replace(/spec\.json$/, "tasks.md"));
+    if (!tasks) return null;
+    return new Set([...tasks.content.matchAll(BLOCK_RE)].map((m) => m[1])).size;
+  }
+  return null;
+}
+
 // design B1：任務在圖上的位置。關掉的任務是 null。
 export function derivePlace(i: PlaceInput): Place | null {
   if (i.task.state !== "open") return null;
@@ -124,12 +148,17 @@ export function derivePlace(i: PlaceInput): Place | null {
   else if (i.line.waiting.length > 0 || GATE_BOXES.includes(box)) state = "waiting";
   else state = "queued";
 
+  const skill = label === undefined ? undefined : i.table.entries[label]?.[0];
+  const awaitingChildren = box === "規格" && skill === "fac-spec" && spec?.phase === AWAITING_CHILDREN_PHASE;
+
   return {
     box,
     state,
     since: sinceOf(i, box, label, state, spec),
     blocker_station: blockerStation(i, box, label, spec),
     stopped_from: stoppedFrom(i, box),
+    awaiting_children: awaitingChildren,
+    spec_blocks: awaitingChildren ? specBlocks(i.task.number, i.specs) : null,
   };
 }
 
