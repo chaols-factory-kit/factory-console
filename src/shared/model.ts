@@ -489,6 +489,8 @@ export interface PullRequest {
   evidence: PullNote | null;
   evidence_valid: boolean;
   impersonated_notes: ImpersonatedNote[];
+  // 排在合併佇列裡才有值。沒排、佇列沒開、讀不到佇列都是 null 或缺。
+  queue?: { position: number; state: string } | null;
 }
 
 // 派工停手留言算出來的小欄位。reason 是留言「理由：」那一行，最多 80 字；沒有就是 null。

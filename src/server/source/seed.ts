@@ -149,6 +149,13 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async getDiff(number) {
       return pulls().find((x) => x.number === number)?.diff;
     },
+    // 預覽的佇列資料屬於塊 2（seed/merge-queue.json）。在那之前預覽沒開佇列、沒有經過。
+    async getMergeQueue() {
+      return { status: "off" };
+    },
+    async getQueueTrail() {
+      return { status: "ok", events: [], enqueued: 0, removed: 0 };
+    },
     async listSpecFiles(onProgress): Promise<SpecFile[]> {
       const root = join(seedDir, "specs");
       const rels = walk(root);

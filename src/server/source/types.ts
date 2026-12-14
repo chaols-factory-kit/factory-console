@@ -1,4 +1,5 @@
 // 讀取來源的介面。github.ts 與 seed.ts 各實作一份，回一樣的形狀。
+import type { QueueState, QueueTrail } from "../../shared/queue.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 
 export interface IssueRef {
@@ -44,6 +45,8 @@ export interface PullInfo {
   ci: CiState;
   reviews: Review[];
   comments: PullComment[];
+  // mergeable_state 是 behind 才是 true。unknown 當作不落後。github.ts 一律填；沒有的來源（舊的快取、測試）當 false。
+  behind?: boolean;
   updated_at?: string;
 }
 
@@ -150,6 +153,10 @@ export interface ReadSource {
   // PR head commit 上 .factory/evidence/pr-<編號>/ 底下的檔案
   listEvidence(number: number): Promise<EvidenceFile[]>;
   readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined>;
+  // 預設分支的合併佇列。讀不到回 unreadable，不回 off。不進快取。
+  getMergeQueue(): Promise<QueueState>;
+  // 一個 PR 在合併佇列的經過。讀不到回 unreadable。不進快取。
+  getQueueTrail(pull: number): Promise<QueueTrail>;
   // GitHub 最後一次回應（含失敗）給的額度。還沒有、或標頭缺或壞就是 undefined。seed 沒有。
   rateLimit?(): RateInfo | undefined;
 }
