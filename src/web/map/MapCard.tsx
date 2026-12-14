@@ -63,6 +63,45 @@ function Waiting({ view }: { view: Extract<BlockView, { kind: "waiting" }> }): R
   );
 }
 
+// 母任務在等子任務：同一行 mc-block。每筆子任務有狀態圖示與連結，停在待裁決的那一筆旁邊寫「等廠主」與來源。
+// 母任務自己仍是等待中，不因此算成等廠主。超過 BLOCKERS_SHOWN 筆的部分是「另 N 筆」。
+function Children({ view }: { view: Extract<BlockView, { kind: "children" }> }): ReactNode {
+  return (
+    <span className="mc-block" data-block="children">
+      <span className="mc-block-text">
+        在等子任務{" "}
+        {view.open.map((c, i) => (
+          <Fragment key={c.number}>
+            {i > 0 ? " " : null}
+            <span className="mc-blocker-item">
+              <StateIcon state={c.state} compact />
+              <a className="mc-blocker" href={`#/task/${c.number}`} title={`#${c.number} ${stateText(c.state)}`}>
+                #{c.number}
+              </a>
+            </span>
+            {c.state === "waiting" ? (
+              <span className="mc-owner">{c.source === null ? stateText("waiting") : `${stateText("waiting")}・${c.source}`}</span>
+            ) : null}
+          </Fragment>
+        ))}
+        {view.more > 0 ? (
+          <span className="mc-more" data-more="">
+            {" "}
+            另 {view.more} 筆
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+// 補開與等合併是固定字，沒有連結。
+function parentNote(view: BlockView): string | null {
+  if (view.kind === "spawning") return `在等規格站補開子任務 ${view.got}/${view.blocks}`;
+  if (view.kind === "merging") return "子任務都關了，等合併";
+  return null;
+}
+
 // 產線圖框裡的任務卡。整張是連到詳細頁的連結。
 // 左邊 4px 色條是等級（還沒分級是虛線色條，不再有圖示）；第一行：狀態圖示、#編號、等待時間；第二行是標題（Mantine truncate 一行截斷，Tooltip 顯示 #編號 標題 全文）。
 // view 是這一筆排隊任務的分類（classifyQueued）：等待中的多一行「等待中 #N」，擋住者的編號是連結，
@@ -148,20 +187,25 @@ export function MapCard({
       <Icon of={Family} size={14} />
     </UnstyledButton>
   ) : null;
+  const note2 = view === undefined ? null : parentNote(view);
   const unknownLine =
     view?.kind === "unknown" || view?.kind === "pending" ? (
       <span className="mc-block" data-block={view.kind}>
         {unknownNote(view, relations)}
       </span>
+    ) : note2 !== null && view !== undefined ? (
+      <span className="mc-block" data-block={view.kind}>
+        {note2}
+      </span>
     ) : null;
 
-  if (view?.kind === "waiting") {
+  if (view?.kind === "waiting" || view?.kind === "children") {
     return (
       <div className={`${className} holding`} {...flashAttr}>
         <a className="mc-main" href={taskHref(task)} aria-label={label}>
           {body}
         </a>
-        <Waiting view={view} />
+        {view.kind === "waiting" ? <Waiting view={view} /> : <Children view={view} />}
         {famButton}
       </div>
     );

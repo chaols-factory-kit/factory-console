@@ -27,7 +27,7 @@ const MAX_LIST_REQUESTS = 1;
 const MAX_REQUESTS_PER_POLL = MAX_LIST_REQUESTS + 4 * OPEN;
 const BATCH = 200;
 
-function world(open: number, closed: number) {
+function world(open: number, closed: number, parentChildren = 0) {
   const log: { route: string; number?: number; state?: unknown }[] = [];
   const issues = Array.from({ length: open + closed }, (_, i) => ({
     number: i + 1,
@@ -46,6 +46,14 @@ function world(open: number, closed: number) {
         return { data: params.page === 1 ? listed : [], headers: {} };
       }
       if (route === ISSUE) return { data: { number: params.issue_number } };
+      // 第 1 筆是 implementing 的母任務，底下掛 parentChildren 筆子任務（編號 2 起）。
+      if (route === SUBS && params.issue_number === 1 && parentChildren > 0) {
+        const subs = Array.from({ length: parentChildren }, (_, i) => ({
+          number: i + 2,
+          repository_url: "https://api.github.com/repos/o/r",
+        }));
+        return { data: params.page === 1 || params.page === undefined ? subs : [] };
+      }
       if (route === SUBS || route === BLOCKED || route === TIMELINE) return { data: [] };
       throw new Error(`沒有假的 ${route}`);
     },
@@ -98,8 +106,8 @@ function world(open: number, closed: number) {
 
 const get = (app: ReturnType<typeof world>["app"], path: string) => app.request(path, { headers: { Host: HOST } });
 
-async function pollOnce(closed: number) {
-  const w = world(OPEN, closed);
+async function pollOnce(closed: number, parentChildren = 0) {
+  const w = world(OPEN, closed, parentChildren);
   await w.warm();
   w.clear();
   const res = await get(w.app, "/api/relations");
@@ -135,6 +143,18 @@ describe("請求預算：輪詢那一條", () => {
     const large = await pollOnce(2000);
     expect(large.requests, `GitHub 請求：496 是 ${small.requests}，2000 是 ${large.requests}`).toBe(small.requests);
     expect(large.reads, `getRelations：496 是 ${small.reads}，2000 是 ${large.reads}`).toBe(small.reads);
+  });
+});
+
+describe("請求預算：母任務與子任務", () => {
+  it("一筆母任務掛 10 筆子任務：請求數與 getRelations 次數跟沒有它時一樣", async () => {
+    const plain = await pollOnce(496);
+    const withParent = await pollOnce(496, 10);
+    // 母任務的子任務編號來自它自己的 sub_issues，不為每個子任務多發請求。
+    expect(Object.keys(withParent.body.relations).length).toBe(OPEN);
+    expect(withParent.body.relations[1]?.children.length).toBe(10);
+    expect(withParent.requests, `GitHub 請求：沒有母任務 ${plain.requests}，有 ${withParent.requests}`).toBe(plain.requests);
+    expect(withParent.reads, `getRelations：沒有母任務 ${plain.reads}，有 ${withParent.reads}`).toBe(plain.reads);
   });
 });
 
