@@ -45,6 +45,11 @@ function parseBlocks(lines: string[]): BlockHelp[] {
   for (const entry of entries) {
     if (seen.has(entry.name)) continue;
     seen.add(entry.name);
+    if (!entry.lines.some((l) => /^#####\s/.test(l))) {
+      const plain = joinText(entry.lines);
+      if (plain !== "") blocks.push({ name: entry.name, what: "", terms: "", plain });
+      continue;
+    }
     const parts: Record<string, string[]> = {};
     let current: string[] | undefined;
     let learn: string | undefined;

@@ -1,14 +1,14 @@
 # 實作任務 — help-plain-text
 
-- [ ] 1. 說明格式：純文字與三段並存
-- [ ] 1.1 解析認純文字條目
+- [x] 1. 說明格式：純文字與三段並存
+- [x] 1.1 解析認純文字條目
   - `src/shared/model.ts` 的 `BlockHelp` 加 `plain?: string`
   - `src/server/glossary/blockHelp.ts` 的 `parseBlocks`：條目底下沒有任何 `#####` 行，就把底下全文去頭尾空行設成 `plain`，`what` 與 `terms` 是空字串；全文是空的略過；有 `#####` 的照舊三段解析
   - `src/server/glossary/blockHelp.test.ts` 加測試
   - 可觀察完成狀態：測試餵一條沒有小標題、帶項目符號與兩段文字的條目，解析結果的 `plain` 保留項目符號與分段；餵一條沒有小標題也沒有字的條目，`blocks` 裡沒有它；餵一條有「這一區是什麼」的條目，結果與改之前逐欄相同；現有的 `blockHelp.test.ts` 全部照舊通過
   - _Requirements: 3.1, 3.2, 3.5_
   - _Boundary: 說明格式：純文字與三段並存_
-- [ ] 1.2 說明視窗顯示純文字
+- [x] 1.2 說明視窗顯示純文字
   - `src/web/help/HelpDialog.tsx`：`plain` 有值就只畫一個 `Body`，不畫任何小標題，也不畫「這一區是什麼」等標題；沒有就是現在的畫面
   - `src/web/help/HelpDialog.test.tsx` 加測試
   - 可觀察完成狀態：測試開一個 `plain` 條目的視窗，畫面有那段文字與項目符號、沒有「這一區是什麼」「名詞與筆數」「你該怎麼做」；開三段條目的視窗，畫面與改之前相同；視窗標題是問號的名字

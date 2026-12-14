@@ -201,6 +201,23 @@ describe("parseBlockHelp", () => {
     expect(parseBlockHelp("# x\n")).toEqual({ blocks: [], lessons: [] });
   });
 
+  it("沒有小標題的條目：plain 保留項目符號與分段，what 與 terms 是空字串", () => {
+    const t = "### 區塊說明\n\n#### P\n\n第一段。\n\n- 甲\n- 乙\n\n第二段。\n\n";
+    expect(parseBlockHelp(t).blocks).toEqual([
+      { name: "P", what: "", terms: "", plain: "第一段。\n\n- 甲\n- 乙\n\n第二段。" },
+    ]);
+  });
+
+  it("沒有小標題也沒有字的條目不在 blocks", () => {
+    const t = "### 區塊說明\n\n#### P\n\n   \n\n#### Q\n\n##### 這一區是什麼\n\n好\n";
+    expect(parseBlockHelp(t).blocks.map((b) => b.name)).toEqual(["Q"]);
+  });
+
+  it("三段條目沒有 plain 欄位", () => {
+    const b = r.blocks.find((x) => x.name === "待決定")!;
+    expect("plain" in b).toBe(false);
+  });
+
   it("同名區塊先到的算", () => {
     const t = "### 區塊說明\n\n#### A\n\n##### 這一區是什麼\n\n一\n\n#### A\n\n##### 這一區是什麼\n\n二\n";
     expect(parseBlockHelp(t).blocks.map((b) => b.what)).toEqual(["一"]);

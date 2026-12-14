@@ -33,6 +33,7 @@ afterEach(() => {
 const blocks: BlockHelp[] = [
   { name: "待決定", what: "這是**待決定**。", terms: "- 排序：等級\n- 每張卡有編號", todo: "1. 點決定", learn: "待決定" },
   { name: "狀態", what: "五格 <b>總數</b>", terms: "沒有按鈕" },
+  { name: "純文字", what: "", terms: "", plain: "第一段。\n\n- 甲\n- 乙" },
 ];
 
 function stub(res: BlockHelpResponse | "netfail"): ReturnType<typeof vi.fn> {
@@ -60,6 +61,9 @@ async function mount(): Promise<void> {
           </h2>
           <h2>
             沒寫 <HelpButton block="沒寫" />
+          </h2>
+          <h2>
+            純文字 <HelpButton block="純文字" />
           </h2>
         </HelpProvider>
       </MantineProvider>,
@@ -107,6 +111,19 @@ describe("HelpButton 與 HelpDialog", () => {
     const d = document.querySelector('[role="dialog"]')!;
     expect(d.textContent).not.toContain("你該怎麼做");
     expect(d.textContent).not.toContain("想了解更多");
+  });
+
+  it("純文字條目：只畫那段文字與項目符號，沒有任何小標題，視窗標題是問號的名字", async () => {
+    stub(ok);
+    await mount();
+    await click(btn("純文字"));
+    const d = document.querySelector('[role="dialog"]')!;
+    expect(d.textContent).toContain("第一段。");
+    expect([...d.querySelectorAll("li")].map((x) => x.textContent)).toEqual(["甲", "乙"]);
+    expect(d.querySelector("h3")).toBeNull();
+    expect(d.querySelector(".help-section")).toBeNull();
+    for (const t of ["這一區是什麼", "名詞與筆數", "你該怎麼做"]) expect(d.textContent).not.toContain(t);
+    expect(d.querySelector(".mantine-Modal-title")?.textContent).toBe("純文字");
   });
 
   it("說明文字含 <b> 時顯示為字面文字，不當 HTML", async () => {
