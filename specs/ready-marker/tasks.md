@@ -1,7 +1,7 @@
 # 實作任務 — ready-marker
 
-- [ ] 1. 標記登記處與外殼
-- [ ] 1.1 登記處與兩個外殼放屬性
+- [x] 1. 標記登記處與外殼
+- [x] 1.1 登記處與兩個外殼放屬性
   - 新增 `src/web/ready/ReadyRegistry.tsx`：提供者（`routeKey` 變就重設）、`useReadyWhen`、`useReadyNow`、`useIsReady`、閂鎖
   - `src/web/Shell.tsx` 與 `src/web/mobile/MobileShell.tsx` 的 `main` 讀登記處，放 `data-ready="true"`，沒有時整個屬性不存在
   - `src/web/App.tsx` 掛提供者，`routeKey` 用路由的 page 加編號或名字
