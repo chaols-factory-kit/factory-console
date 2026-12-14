@@ -95,7 +95,7 @@ describe("GET /api/tasks 的 place", () => {
     const HOUR = 3600 * 1000;
     expect(waiting.some((p) => (age(p) ?? 0) > 24 * HOUR)).toBe(true);
     expect(waiting.some((p) => (age(p) ?? 0) > 4 * HOUR && (age(p) ?? 0) <= 24 * HOUR)).toBe(true);
-    for (const box of ["規格關卡", "審查關卡", "驗證關卡", "待補充", "畫面稿"]) {
+    for (const box of ["規格關卡", "審查關卡", "驗證關卡", "待補充"]) {
       expect(waiting.some((p) => p.box === box), box).toBe(true);
     }
   });

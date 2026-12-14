@@ -162,7 +162,6 @@ const placeAll = (list) => list
     const spec = specByIssue.get(i.number);
     let box;
     if (sl.length > 1) box = "異常";
-    else if (i.labels.includes("ui-branch")) box = "畫面分支";
     else if (label === undefined) box = "入口";
     else if (label === "fac-needs-spec" && openGate(spec)) box = "規格關卡";
     else if (label === "fac-review-flagged") box = "審查關卡";
@@ -171,7 +170,7 @@ const placeAll = (list) => list
     else if (label === "fac-needs-decision") box = "待決定";
     else if (label === "fac-wont-do") box = "不做";
     else box = { "fac-triage": "分辨", "fac-needs-spec": "規格", "fac-ready": "實作", "fac-in-pr": "審查", "fac-review-clean": "驗證" }[label] ?? "異常";
-    const gateBox = ["規格關卡", "審查關卡", "驗證關卡", "畫面分支"].includes(box);
+    const gateBox = ["規格關卡", "審查關卡", "驗證關卡"].includes(box);
     const waits = sl.some((l) => WAITING_LABELS.includes(l)) || openGate(spec);
     // 照 place.ts 的 derivePlace（status-fix design 6.1）：異常框先判待決定；
     // 進行中只看這筆任務在不在 dispatch-running.json。
@@ -179,7 +178,7 @@ const placeAll = (list) => list
     if (box === "異常") state = "waiting";
     else if (runningNumbers.has(i.number)) state = "running";
     else if (waits || gateBox) state = "waiting";
-    let since = label !== undefined ? lastLabeled(i, label) : lastLabeled(i, "ui-branch");
+    let since = label !== undefined ? lastLabeled(i, label) : null;
     if (state === "waiting" && box === "規格關卡" && spec?.updated_at && !Number.isNaN(Date.parse(spec.updated_at))) {
       since = Math.max(since ?? -Infinity, Date.parse(spec.updated_at));
     }
@@ -217,7 +216,7 @@ need(
 );
 
 const ROWS = {
-  上排: ["規格關卡", "審查關卡", "驗證關卡", "畫面分支"],
+  上排: ["規格關卡", "審查關卡", "驗證關卡"],
   中排: ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"],
   下排: ["補資訊", "待決定", "不做"],
 };
@@ -252,7 +251,7 @@ const age = (p) => (p.since === null ? null : now - p.since);
 const waiting = placed.filter((p) => p.state === "waiting");
 need(waiting.some((p) => age(p) !== null && age(p) > 24 * HOUR), "沒有等超過一天的 waiting");
 need(waiting.some((p) => age(p) !== null && age(p) > 4 * HOUR && age(p) <= 24 * HOUR), "沒有等 4 小時到一天的 waiting");
-for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "審查關卡"], ["驗證關卡", "驗證關卡"], ["補資訊", "補資訊"], ["畫面分支", "畫面分支"]]) {
+for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "審查關卡"], ["驗證關卡", "驗證關卡"], ["補資訊", "補資訊"]]) {
   need(waiting.some((p) => p.box === box), `沒有${name}等廠主的任務`);
 }
 
@@ -263,7 +262,7 @@ for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "�
     Object.values(ROWS).some((boxes) => boxes.some(hasTasks) && boxes.some((b) => !hasTasks(b))),
     "沒有一條帶是「有框有任務、也有框沒任務」",
   );
-  const GATE_BOXES_WIDE = ["規格關卡", "審查關卡", "驗證關卡", "畫面分支"];
+  const GATE_BOXES_WIDE = ["規格關卡", "審查關卡", "驗證關卡"];
   const LONG_WAIT_DAYS = 300;
   need(
     placed.some((p) => GATE_BOXES_WIDE.includes(p.box) && age(p) !== null && age(p) >= LONG_WAIT_DAYS * 24 * HOUR),
