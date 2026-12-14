@@ -154,6 +154,8 @@ describe("首頁（電腦與手機）", () => {
     expect(hasMain()).toBe(true);
     expect(mark()).toBeNull();
     await send(RELATIONS);
+    // 首頁還有額度與讀取缺口兩項登記：第一次輪詢有結果之前不放。
+    await wait(700);
     expect(mark()).toBe("true");
     // 輪詢重讀失敗（500）：標記不收回。
     pollAnswer = () => new Response("壞了", { status: 500 });
@@ -161,9 +163,42 @@ describe("首頁（電腦與手機）", () => {
     expect(mark()).toBe("true");
   });
 
+  it("額度還沒讀完沒有標記，讀完（含沒額度）才有", async () => {
+    const quota = gate();
+    handlers["/api/quota"] = quota.handler;
+    await mount("");
+    await send(READY, RELATIONS);
+    await wait(700);
+    expect(mark()).toBeNull();
+    quota.release(json({ quota: null }));
+    await wait(30);
+    expect(mark()).toBe("true");
+  });
+
+  it("輪詢還沒有結果沒有標記，結果回來才有", async () => {
+    const poll = gate();
+    pollAnswer = poll.handler;
+    await mount("");
+    await send(READY, RELATIONS);
+    await wait(700);
+    expect(mark()).toBeNull();
+    poll.release(json({ now: info.now, tasks: [OPEN, CLOSED, CLOSED_SLIM], gaps: [] } satisfies PollResponse));
+    await wait(30);
+    expect(mark()).toBe("true");
+  });
+
+  it("輪詢失敗也算完成", async () => {
+    pollAnswer = () => new Response("壞了", { status: 500 });
+    await mount("");
+    await send(READY, RELATIONS);
+    await wait(700);
+    expect(mark()).toBe("true");
+  });
+
   it("關係讀失敗也算讀完", async () => {
     await mount("");
     await send(READY, { type: "fail", key: "relations", reason: "壞了" });
+    await wait(700);
     expect(mark()).toBe("true");
   });
 
@@ -284,6 +319,7 @@ describe("任務頁與決定頁", () => {
     handlers["/api/specs"] = specs.handler;
     await mount("");
     await send(READY, RELATIONS, ...SETTLED);
+    await wait(700);
     expect(mark()).toBe("true");
     await goto("#/specs");
     expect(hasMain()).toBe(true);
