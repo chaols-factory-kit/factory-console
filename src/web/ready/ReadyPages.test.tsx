@@ -213,6 +213,27 @@ describe("任務頁與決定頁", () => {
     expect(mark()).toBe("true");
   });
 
+  it("任務頁：佇列經過那兩塊還在讀取中沒有，讀完有", async () => {
+    const queue = gate();
+    handlers[`/api/tasks/${OPEN.number}/queue`] = queue.handler;
+    await mount(`#/task/${OPEN.number}`);
+    await send(READY, RELATIONS, ...SETTLED);
+    await wait(30);
+    expect(document.body.textContent).toContain("讀取中");
+    expect(mark()).toBeNull();
+    queue.release(json({ status: "ok", events: [], enqueued: 0, removed: 0 }));
+    await wait(30);
+    expect(mark()).toBe("true");
+  });
+
+  it("任務頁：佇列經過讀失敗也有", async () => {
+    handlers[`/api/tasks/${OPEN.number}/queue`] = () => new Response("壞了", { status: 500 });
+    await mount(`#/task/${OPEN.number}`);
+    await send(READY, RELATIONS, ...SETTLED);
+    await wait(30);
+    expect(mark()).toBe("true");
+  });
+
   it("任務頁：關係讀失敗不擋，頁面照畫，也有", async () => {
     await mount(`#/task/${OPEN.number}`);
     await send(READY, { type: "done", key: "specs", total: null }, { type: "done", key: "traces", total: null }, { type: "fail", key: "relations", reason: "壞了" });

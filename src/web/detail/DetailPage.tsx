@@ -154,6 +154,8 @@ function QueueBlocks({
   now: string;
 }): ReactNode {
   const trail = useQueueTrail(task.number);
+  // 登記：兩塊共用這一次讀取，讀完（成功或讀失敗）才算完成。
+  useReadyWhen("queue", trail.phase === "loaded");
   return (
     <>
       <MovingNow task={task} tasks={tasks} relations={relations} trail={trail} now={now} />
