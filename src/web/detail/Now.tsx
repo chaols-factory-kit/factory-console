@@ -7,6 +7,7 @@ import { StepBack } from "../actions/StepBack.tsx";
 import { Triage } from "../actions/Triage.tsx";
 import { WontDoActions } from "../actions/WontDo.tsx";
 import { Heading } from "../heading/Heading.tsx";
+import { StationName } from "../icons/StationName.tsx";
 import { Notes } from "../line/StationPanel.tsx";
 import { ApprovalBar } from "../specs/ApprovalBar.tsx";
 import { sourceText } from "./sourceText.ts";
@@ -32,11 +33,15 @@ function Sentence({ task }: { task: Task }): ReactNode {
     return <MText>{place.state === "running" ? "工人正在實作。" : "實作站排隊中，等派工起工人。"}</MText>;
   }
   if (place.box === "上線" || place.box === "監控") {
-    return <MText>{place.box}站：{STATE_TEXT[place.state]}。</MText>;
+    return (
+      <MText>
+        <StationName box={place.box}>站</StationName>：{STATE_TEXT[place.state]}。
+      </MText>
+    );
   }
   return (
     <MText>
-      在「{place.box}」，{STATE_TEXT[place.state]}。
+      在「<StationName box={place.box} />」，{STATE_TEXT[place.state]}。
     </MText>
   );
 }
@@ -102,7 +107,14 @@ export function Now({
   } else {
     body = <Sentence task={task} />;
   }
-  const sub = task.place === null ? "已關掉" : `${task.place.box} · ${STATE_TEXT[task.place.state]}`;
+  const sub =
+    task.place === null ? (
+      "已關掉"
+    ) : (
+      <>
+        <StationName box={task.place.box} /> · {STATE_TEXT[task.place.state]}
+      </>
+    );
   return (
     <section data-block="now" aria-label="目前">
       <Heading title="目前" sub={sub} help="目前" />

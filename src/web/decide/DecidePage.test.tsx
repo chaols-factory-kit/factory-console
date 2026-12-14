@@ -154,7 +154,9 @@ describe("右欄：決定與容器（3.2）", () => {
       const right = column(html, "decision");
       expect(names(right)).toEqual(["從 fac-in-pr 退回 fac-ready"]);
       // 實作站沒有「等廠主」的句子，只有排隊中那一句；上線、監控寫狀態。
-      expect(right).toContain(box === "實作" ? "實作站排隊中，等派工起工人。" : `${box}站：待決定。`);
+      // 站名前面有圖示，標籤夾在字中間，所以比去掉標籤的文字。
+      const text = right.replace(/<[^>]*>/g, "");
+      expect(text).toContain(box === "實作" ? "實作站排隊中，等派工起工人。" : `${box}站：待決定。`);
     });
   }
 

@@ -5,6 +5,7 @@ import { Merge } from "../actions/Merge.tsx";
 import { ReviewPanel } from "../actions/Review.tsx";
 import { StepBack } from "../actions/StepBack.tsx";
 import { Triage } from "../actions/Triage.tsx";
+import { StationName } from "../icons/StationName.tsx";
 import { Text } from "../Text.tsx";
 import { formatTime } from "../time.ts";
 import { TraceCard } from "./TraceCard.tsx";
@@ -128,7 +129,9 @@ export function StationPanel({
     <section className="station-panel" aria-label={`${station.station}站的資訊`}>
       <Card withBorder mt="sm">
       <Title order={3} size="h4">
-        {station.station}站{station.current ? "（現在）" : station.visited ? "（走過）" : "（沒走過）"}
+        <StationName box={station.station}>
+          站{station.current ? "（現在）" : station.visited ? "（走過）" : "（沒走過）"}
+        </StationName>
       </Title>
 
       {task && station.station === "審查" ? openPulls.map((p) => <ReviewPanel key={p.number} pull={p} {...done} />) : null}
