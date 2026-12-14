@@ -64,10 +64,18 @@ describe("區塊說明覆蓋", () => {
   });
 
   it("把某一條區塊說明拿掉就失敗，並指出區塊名稱", () => {
-    const cut = context.replace(/#### 待決定\n[\s\S]*?(?=\n#### )/, "");
-    expect(cut).not.toBe(context);
-    const problems = coverageProblems(used, cut);
-    expect(problems.some((p) => p.includes("待決定") && p.includes("沒有條目"))).toBe(true);
+    for (const name of ["待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "重讀"]) {
+      const cut = context.replace(new RegExp(`#### ${name}\\n[\\s\\S]*?(?=\\n#### )`), "");
+      expect(cut, name).not.toBe(context);
+      const problems = coverageProblems(used, cut);
+      expect(problems.some((p) => p.includes(`區塊「${name}」`) && p.includes("沒有條目")), name).toBe(true);
+    }
+  });
+
+  it("六個問號的名稱，前端都有用到", () => {
+    for (const name of ["待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "重讀"]) {
+      expect(used.has(name), name).toBe(true);
+    }
   });
 
   it("CONTEXT.md 多一條前端沒用的就失敗", () => {

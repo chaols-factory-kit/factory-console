@@ -257,7 +257,8 @@ describe("WaitingList", () => {
     expect(host.querySelector(".waiting-empty")?.textContent).toBe("沒有任務待決定");
     expect(host.textContent).not.toContain("沒有任務在等你");
     expect(host.querySelector("[data-card]")).toBeNull();
-    expect(host.querySelector(".heading-title")?.textContent).toBe("待決定");
+    expect(host.querySelector(".heading-title")?.textContent).toBe("待決定任務");
+    expect(host.querySelector('button[aria-label="說明：待決定任務"]')).not.toBeNull();
     expect(host.querySelector(".heading-sub")?.textContent).toBe("0 筆");
   });
 
@@ -427,14 +428,14 @@ describe("StatusRow", () => {
     expect(host.textContent!).not.toContain("狀態");
   });
 
-  it("四張卡各有一個問號，區塊名依序是待決定卡、重大卡、進行中卡、待派工卡", async () => {
+  it("四張卡各有一個問號，區塊名依序是待決定、重大與重要、進行中、待派工與等待中", async () => {
     const host = await mount(<StatusRow tasks={sample} now={NOW} gaps={[]} />);
     const names = KEYS.map((k) => {
       const btns = cell(host, k).querySelectorAll(".help-button");
       expect(btns, k).toHaveLength(1);
       return btns[0]!.getAttribute("aria-label");
     });
-    expect(names).toEqual(["待決定卡", "重大卡", "進行中卡", "待派工卡"].map((n) => `說明：${n}`));
+    expect(names).toEqual(["待決定", "重大與重要", "進行中", "待派工與等待中"].map((n) => `說明：${n}`));
   });
 
   it("下段兩列：膠囊、號碼、標題、第一筆–第二筆/總數；排序第一、二筆先出現", async () => {
@@ -921,7 +922,7 @@ describe("StatusRow", () => {
     expect(host.querySelector("button.status-pos")).toBeNull();
   });
 
-  it("「可能少算」只在待決定卡；每張卡一個問號，待決定卡的說明讀自 CONTEXT.md", async () => {
+  it("「可能少算」只在待決定卡；每張卡一個問號，待決定的說明讀自 CONTEXT.md", async () => {
     const a = await mount(<StatusRow tasks={sample} now={NOW} gaps={[gap("specs")]} />);
     expect(cell(a, "waiting").textContent).toContain("可能少算");
     for (const k of KEYS.slice(1)) expect(cell(a, k).textContent, k).not.toContain("可能少算");
@@ -942,7 +943,7 @@ describe("StatusRow", () => {
     await act(async () => {
       createTestRoot(host).render(<Providers><StatusRow tasks={sample} now={NOW} gaps={[]} /></Providers>);
     });
-    const btn = cell(host, "waiting").querySelector<HTMLButtonElement>('.status-head button[aria-label="說明：待決定卡"]');
+    const btn = cell(host, "waiting").querySelector<HTMLButtonElement>('.status-head button[aria-label="說明：待決定"]');
     expect(btn).not.toBeNull();
     for (const k of KEYS) expect(cell(host, k).querySelectorAll(".status-head button"), k).toHaveLength(1);
     await act(async () => {
@@ -950,6 +951,8 @@ describe("StatusRow", () => {
     });
     const d = document.querySelector('[role="dialog"]')!;
     expect(d.textContent).not.toContain("異常卡");
+    expect(d.textContent).toContain("任務待決定是指需要廠主介入的任務");
+    expect(d.textContent).not.toContain("這一區是什麼");
   });
 
   it("進行中：站內時間的膠囊；比平常久的警示用 ⚠ 加紅色 class", async () => {

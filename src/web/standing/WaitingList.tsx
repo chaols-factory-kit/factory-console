@@ -69,7 +69,7 @@ export function WaitingList({
   return (
     <section aria-label="待決定" className="waiting-col">
       <div className="waiting-scroll">
-      <Heading title="待決定" sub={`${list.length} 筆`} help="待決定" />
+      <Heading title="待決定任務" sub={`${list.length} 筆`} help="待決定任務" />
       {list.length === 0 ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
       {list.length === 0 ? null : <HandlingTabs groups={groups} label="待決定" render={card} />}
       </div>

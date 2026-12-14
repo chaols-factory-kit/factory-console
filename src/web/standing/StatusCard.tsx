@@ -21,13 +21,13 @@ import { CAROUSEL_SPAN, useCarousel } from "./useCarousel.ts";
 function help(key: CellKey): ReactNode {
   switch (key) {
     case "waiting":
-      return <HelpButton block="待決定卡" />;
+      return <HelpButton block="待決定" />;
     case "major":
-      return <HelpButton block="重大卡" />;
+      return <HelpButton block="重大與重要" />;
     case "running":
-      return <HelpButton block="進行中卡" />;
+      return <HelpButton block="進行中" />;
     case "queued":
-      return <HelpButton block="待派工卡" />;
+      return <HelpButton block="待派工與等待中" />;
   }
 }
 
