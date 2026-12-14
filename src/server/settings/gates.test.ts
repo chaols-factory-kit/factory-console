@@ -64,6 +64,34 @@ describe("interpretSettings：有 dispatch.gates", () => {
     }
   });
 
+  it("requirements 格的 stop-if-ui 讀得懂，別格照常", () => {
+    const s = interpretSettings(GATES, factory({ gates: { ...allStop.gates, requirements: "stop-if-ui" } }));
+    expect(s.cells.requirements).toBe("stop-if-ui");
+    expect(s.saveable).toBe(true);
+  });
+
+  it("別格的 stop-if-ui：那一格 unreadable，別格照常", () => {
+    const s = interpretSettings(GATES, factory({ gates: { ...allStop.gates, design: "stop-if-ui" } }));
+    expect(s.cells.design).toBe("unreadable");
+    expect(s.cells.requirements).toBe("stop");
+    expect(s.saveable).toBe(false);
+  });
+
+  it("gates.json 模式裡別格出現 stop-if-ui：整份讀不懂", () => {
+    const doc = gatesDoc();
+    doc.presets[0]!.gates.design = "stop-if-ui";
+    const s = interpretSettings(ok(JSON.stringify(doc)), factory({ gates: allStop.gates }));
+    expect(s.status).toBe("unreadable");
+  });
+
+  it("gates.json 模式裡 requirements 出現 stop-if-ui：讀得懂", () => {
+    const doc = gatesDoc();
+    doc.presets[0]!.gates.requirements = "stop-if-ui";
+    const s = interpretSettings(ok(JSON.stringify(doc)), factory({ gates: allStop.gates }));
+    expect(s.status).toBe("ok");
+    expect(s.presets[0]!.gates.requirements).toBe("stop-if-ui");
+  });
+
   it("dispatch.gates 不是物件：五格全部讀不懂", () => {
     for (const bad of ["stop", ["stop"], 3, null]) {
       const s = interpretSettings(GATES, factory({ gates: bad }));

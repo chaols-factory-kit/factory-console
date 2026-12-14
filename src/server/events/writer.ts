@@ -7,7 +7,7 @@ import type { EventResult } from "../../shared/model.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
 import type { EventContext } from "./context.ts";
 import { locateSpecBranch } from "../source/spec-branch.ts";
-import { parseGatesFile } from "../settings/gates.ts";
+import { isValue, parseGatesFile } from "../settings/gates.ts";
 import { readSettings } from "../settings/read.ts";
 import { failure,HALF_DONE, KIND_LABELS, STALE, STATUS_LABELS, swapLabel, type SwapArgs } from "./labels.ts";
 import { patch } from "./factoryJson.ts";
@@ -290,8 +290,8 @@ export async function commitFactoryJson(
     if (keys.length !== ids.length || !ids.every((id) => keys.includes(id))) {
       return { ok: false, error: `五格的名字要恰好等於 gates.json 的 ${ids.join("、")}，不送` };
     }
-    if (!ids.every((id) => (cells as Record<string, unknown>)[id] === "stop" || (cells as Record<string, unknown>)[id] === "auto")) {
-      return { ok: false, error: "每一格的值只能是 stop 或 auto，不送" };
+    if (!ids.every((id) => isValue(id, (cells as Record<string, unknown>)[id]))) {
+      return { ok: false, error: "每一格的值只能是 stop 或 auto（需求那一格還可以是 stop-if-ui），不送" };
     }
   }
   if (a.parallel !== undefined && (typeof a.parallel !== "number" || !Number.isInteger(a.parallel) || a.parallel < 1 || a.parallel > 32)) {

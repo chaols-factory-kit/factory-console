@@ -1,6 +1,7 @@
 // 解讀 gates.json 與 factory.json，算出現在實際的設定。
 // 五格的名字與模式只從 gates.json 讀。這個檔案不寫死任何一格或任何一個模式的 id。
-import type { GateCell, GateSettings } from "../../shared/model.ts";
+import { REQUIREMENTS_GATE } from "../../shared/effective.ts";
+import type { GateCell, GateSettings, GateValue } from "../../shared/model.ts";
 
 export type FileResult = { ok: true; content: string; sha: string } | { ok: false; error: string };
 
@@ -9,7 +10,9 @@ type Json = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-const isValue = (v: unknown): v is "stop" | "auto" => v === "stop" || v === "auto";
+// stop-if-ui 只准在需求那一格；別格只認 stop 與 auto。
+export const isValue = (id: string, v: unknown): v is GateValue =>
+  v === "stop" || v === "auto" || (v === "stop-if-ui" && id === REQUIREMENTS_GATE);
 
 interface GatesFile {
   gates: GateSettings["gates"];
@@ -41,10 +44,10 @@ export function parseGatesFile(content: string): GatesFile {
     if (!isObject(p) || typeof p.id !== "string" || typeof p.name !== "string" || typeof p.label !== "string" || !isObject(p.gates)) {
       throw new Error("presets 的某一項沒有字串的 id、name、label 與 gates");
     }
-    const cells: Record<string, "stop" | "auto"> = {};
+    const cells: Record<string, GateValue> = {};
     for (const g of gates) {
       const v = p.gates[g.id];
-      if (!isValue(v)) throw new Error(`模式 ${p.id} 的 ${g.id} 不是 stop 或 auto`);
+      if (!isValue(g.id, v)) throw new Error(`模式 ${p.id} 的 ${g.id} 不是 stop 或 auto`);
       cells[g.id] = v;
     }
     return { id: p.id, name: p.name, label: p.label, gates: cells };
@@ -115,11 +118,11 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
     const raw = dispatch.gates;
     for (const id of ids) {
       const v = isObject(raw) ? raw[id] : undefined;
-      cells[id] = isValue(v) ? v : "unreadable";
+      cells[id] = isValue(id, v) ? v : "unreadable";
     }
   } else {
     // 沒有 dispatch.gates：模式是「全停」或「全自動」那一個，用值找，不用名字。
-    const everyCell = (p: Preset, v: "stop" | "auto") => ids.every((id) => p.gates[id] === v);
+    const everyCell = (p: Preset, v: GateValue) => ids.every((id) => p.gates[id] === v);
     const autopilot = isObject(dispatch.autopilot) ? dispatch.autopilot : undefined;
     const wantAuto = autopilot !== undefined && autopilot.enabled === true && autopilot.when === "all";
     const picked = gates.presets.find((p) => everyCell(p, wantAuto ? "auto" : "stop"));

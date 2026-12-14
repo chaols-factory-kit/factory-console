@@ -220,7 +220,7 @@ describe("SettingsContent", () => {
     }
     expect(stations.map((s) => s.textContent)).toEqual(expected);
     for (const s of stations) expect(s.querySelector("svg")).not.toBeNull();
-    for (const id of IDS) expect(sw(id)).not.toBeNull();
+    for (const id of IDS.filter((i) => i !== "requirements")) expect(sw(id)).not.toBeNull();
     expect(text()).not.toContain("看風險說明");
     expect(text()).not.toContain("看證據後合併");
     for (const station of ["審查", "驗證"]) {
@@ -228,7 +228,8 @@ describe("SettingsContent", () => {
       expect(row.querySelector(".settings-station-title")!.textContent).toBe(station);
       expect(row.querySelector("input")!.getAttribute("aria-label")).toBe(station);
     }
-    for (const s of document.querySelectorAll(".settings-station")) expect(s.textContent).not.toContain("停");
+    // 需求那一格的三段式字裡有「停」，是設計要的；開關那幾格不該有。
+    for (const s of document.querySelectorAll(".settings-station-row .settings-switch, .settings-subgate:not([data-gate=requirements]) .settings-switch")) expect(s.textContent).not.toContain("停");
     expect(document.querySelectorAll(".settings-switch-text")).toHaveLength(0);
   });
 
@@ -237,9 +238,10 @@ describe("SettingsContent", () => {
     const spec = q('section[aria-label="規格"]');
     expect(spec.querySelector(".settings-station-row [role=switch]")).toBeNull();
     expect(spec.querySelector(".settings-station-row input")).toBeNull();
-    expect(spec.querySelectorAll(".settings-subgate [role=switch]")).toHaveLength(3);
+    // 需求那一格是三段式，所以規格底下只剩兩個開關。
+    expect(spec.querySelectorAll(".settings-subgate [role=switch]")).toHaveLength(2);
     for (const station of ["審查", "驗證"]) expect(q(`section[aria-label="${station}"]`).querySelectorAll("[role=switch]")).toHaveLength(1);
-    expect(document.querySelectorAll("[role=switch]")).toHaveLength(5);
+    expect(document.querySelectorAll("[role=switch]")).toHaveLength(4);
     expect(document.querySelector('[aria-checked="mixed"],[data-mixed]')).toBeNull();
   });
 
@@ -250,7 +252,7 @@ describe("SettingsContent", () => {
     expect(label("review")).not.toContain("親自");
     expect(label("verify")).toContain("親自");
     expect(label("verify")).not.toContain("自動");
-    for (const id of IDS) expect(q(`[data-gate="${id}"] .settings-switch`).closest(".settings-switch-col")).not.toBeNull();
+    for (const id of IDS.filter((i) => i !== "requirements")) expect(q(`[data-gate="${id}"] .settings-switch`).closest(".settings-switch-col")).not.toBeNull();
   });
 
   it("樣式：.settings-switch 寬 52 高 24；右側欄固定寬度", () => {
@@ -304,7 +306,58 @@ describe("SettingsContent", () => {
     expect(q('[data-gate="design"]').textContent).toContain("讀不懂");
     expect(q('[data-gate="design"] .settings-switch-col').textContent).toBe("讀不懂");
     expect(q('[data-gate="design"] input')).toBeNull();
-    expect(q('[data-gate="requirements"] input[type="checkbox"]')).not.toBeNull();
+    expect(q('[data-gate="requirements"] input[type="radio"]')).not.toBeNull();
+  });
+
+  describe("需求那一格三段式", () => {
+    const req = (v: string): HTMLInputElement => q(`[data-gate="requirements"] input[value="${v}"]`) as HTMLInputElement;
+
+    it("需求三個選項、其他四格是開關；四個值的說明字", async () => {
+      await render(settings());
+      expect(document.querySelectorAll('[data-gate="requirements"] input[type="radio"]')).toHaveLength(3);
+      expect(q('[data-gate="requirements"]').textContent).toContain("有沒有畫面都停");
+      for (const id of ["design", "tasks", "review", "verify"]) {
+        expect(q(`[data-gate="${id}"] input[type="checkbox"]`)).not.toBeNull();
+        expect(document.querySelector(`[data-gate="${id}"] input[type="radio"]`)).toBeNull();
+      }
+      await click(req("stop-if-ui"));
+      expect(q('[data-gate="requirements"]').textContent).toContain("規格有畫面才停，沒有就自動");
+      await click(req("auto"));
+      expect(q('[data-gate="requirements"]').textContent).toContain("不停，派工替你過");
+    });
+
+    it("選有畫面才停存檔送 stop-if-ui，從人決定換過去會跳嚴重性視窗", async () => {
+      const save = vi.fn(async () => ({ ok: true }) as EventResult);
+      await render(settings(), save);
+      await click(req("stop-if-ui"));
+      await click(saveBtn());
+      expect(findBtn("我了解")).toBeDefined();
+      await click(findBtn("我了解")!);
+      expect(save).toHaveBeenCalledWith({ cells: { ...all("stop"), requirements: "stop-if-ui" }, sha: "sha1" });
+    });
+
+    it("從有畫面才停換到人決定不跳視窗", async () => {
+      const save = vi.fn(async () => ({ ok: true }) as EventResult);
+      await render(settings({ cells: { ...all("stop"), requirements: "stop-if-ui" } }), save);
+      await click(req("stop"));
+      await click(saveBtn());
+      expect(findBtn("我了解")).toBeUndefined();
+      expect(save).toHaveBeenCalledWith({ cells: all("stop"), sha: "sha1" });
+    });
+
+    it("讀不懂照舊顯示讀不懂；展示版唯讀", async () => {
+      await render(settings({ cells: { ...all("stop"), requirements: "unreadable" }, saveable: false }));
+      expect(q('[data-gate="requirements"]').textContent).toContain("讀不懂");
+      expect(document.querySelector('[data-gate="requirements"] input')).toBeNull();
+      document.body.innerHTML = "";
+      flag.on = true;
+      try {
+        await render(settings());
+        expect(req("auto").disabled).toBe(true);
+      } finally {
+        flag.on = false;
+      }
+    });
   });
 
   it("gates 為空：只有標題與模式排", async () => {
@@ -510,7 +563,7 @@ describe("SettingsContent", () => {
       await render(settings({ gates: named(), cells: { ...all("stop"), review: "auto" }, parallel: 4 }));
       expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("4");
       expect(document.querySelectorAll(".settings-presets input[type=radio]")).toHaveLength(PRESETS.length);
-      expect(document.querySelectorAll("[role=switch]")).toHaveLength(5);
+      expect(document.querySelectorAll("[role=switch]")).toHaveLength(4);
       expect(sw("review").checked).toBe(true);
       expect(sw("verify").checked).toBe(false);
     });
@@ -534,7 +587,8 @@ describe("SettingsContent", () => {
       await render(settings());
       expect((q('input[aria-label="工人數"]') as HTMLInputElement).disabled).toBe(true);
       for (const r of document.querySelectorAll<HTMLInputElement>(".settings-presets input")) expect(r.disabled).toBe(true);
-      for (const id of IDS) expect(sw(id).disabled).toBe(true);
+      for (const id of IDS.filter((i) => i !== "requirements")) expect(sw(id).disabled).toBe(true);
+      for (const r of document.querySelectorAll<HTMLInputElement>('[data-gate="requirements"] input')) expect(r.disabled).toBe(true);
       expect(findBtn("儲存")).toBeUndefined();
       expect(findBtn("還原")).toBeUndefined();
     });

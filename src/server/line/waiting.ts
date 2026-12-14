@@ -29,10 +29,20 @@ function specGateWaiting(taskNumber: number, specs: SpecFile[]): WaitingItem[] {
     }
     if (json.issue !== taskNumber || typeof json.approvals !== "object" || json.approvals === null) continue;
     const hold = typeof json.hold === "string" && json.hold !== "";
+    // design 6.2：規格目錄底下有 ui/ 開頭的任何檔案就是有畫面。只掃已經讀進來的路徑。
+    const uiPrefix = f.path.replace(/spec\.json$/, "ui/");
+    const hasUi = specs.some((s) => s.path.startsWith(uiPrefix));
     for (const gate of GATES) {
       const a = json.approvals[gate];
       if (a?.generated === true && a.approved === false) {
-        out.push({ kind: "spec-gate", text: `核准或退回 ${gate}`, gate, cell: gate, ...(hold ? { hold: true as const } : {}) });
+        out.push({
+          kind: "spec-gate",
+          text: `核准或退回 ${gate}`,
+          gate,
+          cell: gate,
+          ...(hold ? { hold: true as const } : {}),
+          ...(hasUi ? { has_ui: true as const } : {}),
+        });
       }
     }
   }

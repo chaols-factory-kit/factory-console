@@ -22,7 +22,6 @@ export interface Cell {
 }
 
 export const CELLS: readonly Cell[] = [
-  { box: "畫面稿", row: "top", col: 1, span: 2, rows: 2, owner: true },
   { box: "規格關卡", row: "top", col: 3, span: 1, rows: 2, owner: true },
   { box: "審查關卡", row: "top", col: 5, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
   { box: "驗證關卡", row: "top", col: 6, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },

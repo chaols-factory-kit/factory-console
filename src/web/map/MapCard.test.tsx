@@ -340,7 +340,7 @@ describe("MapCard 母任務在等子任務", () => {
     expect(render({ kind: "children", open: [child(10, "running")], more: 0 }).querySelector(".mc-more")).toBeNull();
   });
 
-  it("children：停在待裁決的那一筆旁邊寫「待決定」與來源，其他筆不寫", () => {
+  it("children：停在待裁決的那一筆旁邊只寫來源，不重複寫「待決定」，其他筆不寫", () => {
     const el = render({
       kind: "children",
       open: [child(10, "running"), child(11, "waiting", "來源：實作站")],
@@ -348,13 +348,16 @@ describe("MapCard 母任務在等子任務", () => {
     });
     const owners = [...el.querySelectorAll(".mc-owner")];
     expect(owners).toHaveLength(1);
-    expect(owners[0]!.textContent).toBe("待決定・來源：實作站");
+    expect(owners[0]!.textContent).toBe("來源：實作站");
     expect(owners[0]!.previousElementSibling?.textContent).toContain("#11");
   });
 
-  it("children：待決定沒有來源就只寫「待決定」", () => {
+  it("children：待決定沒有來源就不寫字，只留圖示；連結的 title 仍寫狀態文字", () => {
     const el = render({ kind: "children", open: [child(11, "waiting")], more: 0 });
-    expect(el.querySelector(".mc-owner")!.textContent).toBe("待決定");
+    expect(el.querySelector(".mc-owner")).toBeNull();
+    expect(line(el)).toBe("在等子任務 #11");
+    expect(el.querySelector(".mc-block .state-icon")).not.toBeNull();
+    expect(el.querySelector("a.mc-blocker")!.getAttribute("title")).toBe("#11 待決定");
   });
 
   it("children：母任務自己的狀態是等待中，不是待決定", () => {

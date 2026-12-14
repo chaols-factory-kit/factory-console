@@ -16,8 +16,8 @@ import {
 
 // 上限。寫死在這裡，不從別處算。規格：specs/poll-open-only/requirements.md 需求 3。
 const MAX_BYTES = 200 * 1024;
-// 清單 2＋一筆消失的讀取 2，再加規格 3、開著的 PR 細節 4×2。寫死，預算函式算錯放寬時這裡還擋得住。
-const MAX_REQUESTS = 15;
+// 清單 2＋一筆消失的讀取 2，再加規格 3、開著的 PR 細節 4×2、合併佇列 2。寫死，預算函式算錯放寬時這裡還擋得住。
+const MAX_REQUESTS = 17;
 const MAX_WARM_MS = 2000;
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");

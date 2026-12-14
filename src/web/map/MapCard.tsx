@@ -10,7 +10,7 @@ import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
-import { cardState } from "./cardState.ts";
+import { cardState, isMerging } from "./cardState.ts";
 import { unknownNote } from "./classify.ts";
 import { taskHref } from "./taskHref.ts";
 
@@ -63,7 +63,7 @@ function Waiting({ view }: { view: Extract<BlockView, { kind: "waiting" }> }): R
   );
 }
 
-// 母任務在等子任務：同一行 mc-block。每筆子任務有狀態圖示與連結，停在待裁決的那一筆旁邊寫「等廠主」與來源。
+// 母任務在等子任務：同一行 mc-block。每筆子任務有狀態圖示與連結，停在待裁決的那一筆旁邊只寫來源（狀態圖示已表示在等廠主；來源是 null 就不寫字）。
 // 母任務自己仍是等待中，不因此算成等廠主。超過 BLOCKERS_SHOWN 筆的部分是「另 N 筆」。
 function Children({ view }: { view: Extract<BlockView, { kind: "children" }> }): ReactNode {
   return (
@@ -79,9 +79,7 @@ function Children({ view }: { view: Extract<BlockView, { kind: "children" }> }):
                 #{c.number}
               </a>
             </span>
-            {c.state === "waiting" ? (
-              <span className="mc-owner">{c.source === null ? stateText("waiting") : `${stateText("waiting")}・${c.source}`}</span>
-            ) : null}
+            {c.state === "waiting" && c.source !== null ? <span className="mc-owner">{c.source}</span> : null}
           </Fragment>
         ))}
         {view.more > 0 ? (
@@ -167,6 +165,11 @@ export function MapCard({
           <span className={`mc-age tabular-nums age-${ageOf(now, place.since).tone}`}>{ageShort(now, place.since)}</span>
         ) : null}
         {auto ? <HandlingNote handling="auto" label={HANDLING_NAME.auto} /> : null}
+        {isMerging(task) ? (
+          <span className="mc-merging" data-merging="">
+            合併中
+          </span>
+        ) : null}
       </span>
       <Tooltip label={label}>
         <Text span truncate miw={0} fz={13} data-title="">

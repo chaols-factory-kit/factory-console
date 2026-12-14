@@ -267,13 +267,6 @@
       ]
     },
     {
-      "number": 124, "title": "範例：換一套按鈕樣式（畫面分支試做）", "body": "在畫面分支上試做，等廠主看過。", "state": "open",
-      "labels": ["ui-branch", "fac-kind-feature"], "created_at": "2026-12-04T03:00:00Z",
-      "timeline": [
-        { "type": "labeled", "label": "ui-branch", "at": "2026-12-04T03:00:00Z", "actor": "seed-owner" }
-      ]
-    },
-    {
       "number": 163, "title": "範例：排隊中的一筆（重讀後會開始跑）", "body": "預覽的變化檔會讓它從排隊變跑中。", "state": "open",
       "labels": ["fac-ready", "fac-kind-chore"], "created_at": "2026-12-04T10:00:00Z",
       "timeline": [
@@ -353,21 +346,6 @@
         { "type": "labeled", "label": "fac-review-flagged", "at": "2026-12-04T11:40:00Z", "actor": "seed-owner" },
         { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T11:40:02Z", "actor": "seed-owner" }
       ]
-    },
-    {
-      "number": 170, "title": "範例：畫面分支試做（甲）", "body": "合成資料。", "state": "open",
-      "labels": ["ui-branch", "fac-kind-feature"], "created_at": "2026-12-04T09:00:00Z",
-      "timeline": [{ "type": "labeled", "label": "ui-branch", "at": "2026-12-04T09:00:00Z", "actor": "seed-owner" }]
-    },
-    {
-      "number": 171, "title": "範例：畫面分支試做（乙）", "body": "合成資料。", "state": "open",
-      "labels": ["ui-branch", "fac-kind-feature"], "created_at": "2026-12-03T09:00:00Z",
-      "timeline": [{ "type": "labeled", "label": "ui-branch", "at": "2026-12-03T09:00:00Z", "actor": "seed-owner" }]
-    },
-    {
-      "number": 172, "title": "範例：畫面分支試做（丙）", "body": "合成資料。", "state": "open",
-      "labels": ["ui-branch", "fac-kind-copy"], "created_at": "2026-12-04T11:30:00Z",
-      "timeline": [{ "type": "labeled", "label": "ui-branch", "at": "2026-12-04T11:30:00Z", "actor": "seed-owner" }]
     },
     {
       "number": 173, "title": "範例：需求講不清楚（甲）", "body": "合成資料。", "state": "open",

@@ -4,7 +4,7 @@ import type { Source } from "../config.ts";
 import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { applyChange, gatesToClose, resolveSeedScript } from "../poll/overlay.ts";
-import { closeSpecGates } from "../source/seed.ts";
+import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 import type { LineContext } from "./read.ts";
 
@@ -22,8 +22,13 @@ export function simulatedReader(
   if (source !== "seed" || !seedDir) return { fail: false, reader };
   const sim = resolveSeedScript(seedDir, query("seed-script"), query("step"));
   if (sim.fail) return { fail: true };
-  if (!sim.change) return { fail: false, reader };
-  return { fail: false, reader: closeSpecGates(applyChange(reader, sim.change), gatesToClose(sim.change)) };
+  const base = sim.change ? closeSpecGates(applyChange(reader, sim.change), gatesToClose(sim.change)) : reader;
+  return { fail: false, reader: seedFailsQueue(query("seed-fail")) ? failSeedQueue(base) : base };
+}
+
+// ?seed-fail=queue（逗號分隔裡有 queue）。只有 seed 模式才會呼叫。
+export function seedFailsQueue(raw: string | undefined): boolean {
+  return (raw ?? "").split(",").includes("queue");
 }
 
 // open 查詢參數最多收幾個編號。

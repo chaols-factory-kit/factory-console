@@ -259,7 +259,6 @@ describe("seed-verify", () => {
   // #163–#186 是 pipeline-standing 補的初始資料。要測「缺」，同一格補的那幾筆要一起拿掉，編號寫明。
   const ADDED_QUEUED = [163]; // 實作框
   const ADDED_REVIEW = [166, 167, 168, 169]; // 審查關卡
-  const ADDED_UI = [170, 171, 172]; // 畫面分支
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
   const ADDED_STOPPED = [801, 802, 803]; // dispatch-stopped-owner 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
@@ -274,7 +273,7 @@ describe("seed-verify", () => {
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
   // #251–#257 是 layout-overflow-fix 補的極端資料：全在實作框，讓同一站超過 30 筆。
   const ADDED_EXTREME_QUEUED = [251, 252, 253, 254, 255, 256, 257];
-  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_INFO, ...ADDED_STOPPED, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264];
+  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_INFO, ...ADDED_STOPPED, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264];
   // subtask-of-parent 補的主任務與子任務。它們也帶關卡與長標題，各種「缺一種」的測試要把它們一起拿掉。
   // #811–#816 是 parent-waiting-children 補的母任務與五筆子任務（規格框、實作框、待決定框、已關）。
   const ADDED_PARENT_WAITING = [811, 812, 813, 814, 815, 816];
@@ -283,9 +282,9 @@ describe("seed-verify", () => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
   };
-  // 實作框的任務：開著、只帶 fac-ready 一個狀態標籤、不是畫面分支。只留前 n 筆。
+  // 實作框的任務：開著、只帶 fac-ready 一個狀態標籤。只留前 n 筆。
   const isImplementBox = (i) =>
-    i.state === "open" && !i.labels.includes("ui-branch") && i.labels.filter((l) => STATUS.test(l)).length === 1 && i.labels.includes("fac-ready");
+    i.state === "open" && i.labels.filter((l) => STATUS.test(l)).length === 1 && i.labels.includes("fac-ready");
   const keepImplement = (n) => (d) => {
     let seen = 0;
     d.issues = d.issues.filter((i) => !isImplementBox(i) || ++seen <= n);
@@ -305,9 +304,9 @@ describe("seed-verify", () => {
   };
 
   const coverage = [
-    ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 124, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_STOPPED])],
+    ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)) || i.labels.includes("ui-branch"));
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],
@@ -316,7 +315,6 @@ describe("seed-verify", () => {
     ["沒有審查關卡等廠主的任務", dropIssues([109, ...ADDED_REVIEW])],
     ["沒有驗證關卡等廠主的任務", dropIssues([110, 160, 161, 162, ...ADDED_STOPPED])],
     ["沒有補資訊等廠主的任務", dropIssues([104, ...ADDED_INFO])],
-    ["沒有畫面分支等廠主的任務", dropIssues([124, ...ADDED_UI])],
     ["沒有等超過一天的 waiting", dropIssues([103, 104, 105, 106, 109, 110, 114, 160, 161, 162, ...ADDED_ALL])],
     ["關卡上的任務沒有「Docker 回報失敗的容器」這一種", dropIssues([160])],
     ["關卡上的任務沒有「讀不到 Docker」這一種", dropIssues([109])],
@@ -333,7 +331,6 @@ describe("seed-verify", () => {
   it("沒有等 4 小時到一天的 waiting 就失敗，而且只指出這一項", () => {
     const r = failsWith((d) => {
       d.issues = d.issues.filter((i) => !ADDED_ALL.includes(i.number));
-      for (const i of d.issues) for (const e of i.timeline) if (e.label === "ui-branch") e.at = "2026-01-02T00:00:00Z";
       return d;
     }, "沒有等 4 小時到一天的 waiting");
     expect(r.stderr).not.toContain("沒有等超過一天的 waiting");

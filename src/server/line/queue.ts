@@ -1,0 +1,65 @@
+import type { WaitingItem } from "../../shared/model.ts";
+import { kickedWithoutOwner, type QueueEvent, type QueueState } from "../../shared/queue.ts";
+import type { IssueRef, PullInfo, ReadSource } from "../source/types.ts";
+import { matchPulls } from "./pull.ts";
+
+// 組 Task 要用的佇列資料。state 一次讀一份；trails 只有「停在驗證關卡、PR 開著、沒排在佇列裡」的那幾個 PR 才讀。
+export interface QueueInput {
+  state: QueueState;
+  // PR 編號 → 經過的事件。沒讀到（或讀失敗）的 PR 不在裡面。
+  trails: Map<number, QueueEvent[]>;
+  now: number;
+}
+
+export const KICKED_TEXT = "合併佇列把它移出來了，沒有人接手";
+
+// 佇列清單每一次呼叫讀一次。讀不到整份是 unreadable（不是 off）。
+// 經過讀失敗：那個 PR 當作沒有被移出，不新增等待項目，也不丟例外。
+export async function readQueueInput(
+  reader: ReadSource,
+  issues: IssueRef[],
+  pulls: PullInfo[],
+  now: number = Date.now(),
+): Promise<QueueInput | undefined> {
+  if (typeof reader.getMergeQueue !== "function") return undefined;
+  let state: QueueState;
+  try {
+    state = await reader.getMergeQueue();
+  } catch (e) {
+    state = { status: "unreadable", reason: e instanceof Error ? e.message : String(e) };
+  }
+  const trails = new Map<number, QueueEvent[]>();
+  if (state.status === "ok" && typeof reader.getQueueTrail === "function") {
+    const inQueue = new Set(state.entries.map((e) => e.pull));
+    const wanted = new Set<number>();
+    for (const issue of issues) {
+      if (issue.state !== "open" || !issue.labels.includes("fac-evidence")) continue;
+      for (const p of matchPulls(issue.number, pulls)) {
+        if (p.state === "open" && !inQueue.has(p.number)) wanted.add(p.number);
+      }
+    }
+    await Promise.all(
+      [...wanted].map(async (n) => {
+        try {
+          const trail = await reader.getQueueTrail(n);
+          if (trail.status === "ok") trails.set(n, trail.events);
+        } catch {
+          // 讀不到經過：不猜它被踢過。
+        }
+      }),
+    );
+  }
+  return { state, trails, now };
+}
+
+// 這一筆任務有沒有 PR 被移出、超過一輪沒人接手。
+export function kickedItem(matched: PullInfo[], queue: QueueInput | undefined): WaitingItem | undefined {
+  if (!queue) return undefined;
+  for (const p of matched) {
+    const events = queue.trails.get(p.number);
+    if (events && kickedWithoutOwner({ pullOpen: p.state === "open", events }, queue.now)) {
+      return { kind: "other", text: KICKED_TEXT, cell: "verify", hold: true };
+    }
+  }
+  return undefined;
+}

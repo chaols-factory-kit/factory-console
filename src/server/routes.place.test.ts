@@ -84,7 +84,7 @@ describe("GET /api/tasks 的 place", () => {
     const now = Date.parse(readFileSync(join(seedDir, "now.txt"), "utf8").trim());
     const places = tasks.flatMap((t) => (t.place ? [t.place] : []));
     const inBoxes = (boxes: string[]) => places.some((p) => boxes.includes(p.box));
-    expect(inBoxes(["規格關卡", "審查關卡", "驗證關卡", "畫面稿"])).toBe(true);
+    expect(inBoxes(["規格關卡", "審查關卡", "驗證關卡"])).toBe(true);
     expect(inBoxes(["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"])).toBe(true);
     expect(inBoxes(["待補充", "待裁決", "不處理"])).toBe(true);
     expect(places.filter((p) => p.box === "實作").length).toBeGreaterThanOrEqual(7);
@@ -95,7 +95,7 @@ describe("GET /api/tasks 的 place", () => {
     const HOUR = 3600 * 1000;
     expect(waiting.some((p) => (age(p) ?? 0) > 24 * HOUR)).toBe(true);
     expect(waiting.some((p) => (age(p) ?? 0) > 4 * HOUR && (age(p) ?? 0) <= 24 * HOUR)).toBe(true);
-    for (const box of ["規格關卡", "審查關卡", "驗證關卡", "待補充", "畫面稿"]) {
+    for (const box of ["規格關卡", "審查關卡", "驗證關卡", "待補充"]) {
       expect(waiting.some((p) => p.box === box), box).toBe(true);
     }
   });

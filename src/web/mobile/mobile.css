@@ -132,8 +132,8 @@ a.m-card:focus-visible {
   font-size: 13px;
 }
 
-/* 子任務的 of #M：窄螢幕可換行，長字串不撐開版面。 */
-.of-parent {
+/* 子任務的 of #M：窄螢幕可換行，長字串不撐開版面。只限手機外殼，桌面版產線圖卡片照 styles.css 不換行。 */
+.m-shell .of-parent {
   font-size: 11px;
   font-weight: 300;
   color: #868e96;

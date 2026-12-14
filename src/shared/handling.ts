@@ -1,6 +1,6 @@
 // 待決定的處理方式：代處理（auto）或要介入（owner）。前後端同一份，純函式。
 // 判法見 specs/decide-auto-mark/design.md 6.1。
-import { effective } from "./effective.ts";
+import { effective, REQUIREMENTS_GATE } from "./effective.ts";
 import type { GateSettings, Task, WaitingItem } from "./model.ts";
 import { compareSeverity } from "./severity.ts";
 
@@ -31,7 +31,7 @@ export function handlingOf(
   task: Task,
   settings: GateSettings | null,
   parent: Pick<Task, "gate_labels"> | null,
-  item: Pick<WaitingItem, "cell" | "hold">,
+  item: Pick<WaitingItem, "cell" | "hold" | "has_ui">,
 ): Handling {
   if (settings === null || settings.status !== "ok") return "owner";
   if (task.status_labels.some((l) => ALWAYS_OWNER.includes(l))) return "owner";
@@ -39,7 +39,11 @@ export function handlingOf(
   if (task.severity.level === "major") return "owner";
   if (item.hold === true) return "owner";
   if (item.cell === undefined) return "owner";
-  return effective(task, settings, parent).cells[item.cell] === "auto" ? "auto" : "owner";
+  const value = effective(task, settings, parent).cells[item.cell];
+  if (value === "auto") return "auto";
+  // stop-if-ui 只在需求那一格有意思：有畫面才親自，沒有就代處理。別格出現它保底親自。
+  if (value === "stop-if-ui" && item.cell === REQUIREMENTS_GATE) return item.has_ui === true ? "owner" : "auto";
+  return "owner";
 }
 
 // 一筆任務可能有幾條在等：只要有一條是 owner 整筆就是 owner。
@@ -50,7 +54,7 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   if (task.dispatch_stopped !== undefined) return "owner";
   // 舊資料可能沒有 waiting_items，當作沒有。
   const own = task.line?.waiting_items ?? [];
-  const items: Pick<WaitingItem, "cell" | "hold">[] = own.length > 0 ? own : [{ cell: "review" }];
+  const items: Pick<WaitingItem, "cell" | "hold" | "has_ui">[] = own.length > 0 ? own : [{ cell: "review" }];
   const parent = ctx.parent(task);
   for (const item of items) {
     if (handlingOf(task, ctx.settings, parent, item) === "owner") return "owner";
