@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TimelineRange, TimelineResponse } from "../../../shared/model.ts";
 import { fetchTimeline, type TimelineFetcher } from "./api.ts";
 
@@ -21,11 +21,14 @@ export function useTimeline(
   fetcher: TimelineFetcher = fetchTimeline,
 ): TimelineState {
   const [state, setState] = useState<{ timeline: TimelineResponse | null; stale: boolean }>({ timeline: null, stale: false });
+  // 第一次的結果（成功或失敗）出來了沒。沒出來之前 active 為假也讀。
+  const first = useRef(false);
   useEffect(() => {
-    if (!active) return;
+    if (!active && first.current) return;
     const ctl = new AbortController();
     void fetcher(range, compare, { signal: ctl.signal }).then((t) => {
       if (ctl.signal.aborted) return;
+      first.current = true;
       setState((prev) => (t === null ? { timeline: prev.timeline, stale: true } : { timeline: t, stale: false }));
     });
     return () => ctl.abort();

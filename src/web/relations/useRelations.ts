@@ -136,9 +136,15 @@ export const NUMBERS_BATCH = 200;
 // 頁面打開時讀已關任務的關係。key 變成非 null 時讀一次（輪詢不觸發），編號每 200 個一批、依序發。
 // 成功的換進手上那幾筆；blocks 保留手上原本的，因為 numbers 路徑算不出完整的 blocks。
 // 失敗：手上沒有的那幾筆是讀不到（接重試），手上有的留著。讀取中手上沒有就照舊是 loading。
-export function useClosedRelations(base: RelationsState, numbers: number[], key: string | null): { state: RelationsState; retry: RelationsRetry } {
+// settled：這一頁要讀的已經讀完（成功或失敗都算）。key 是 null 或編號是空的就是真；key 換了回到假。
+export function useClosedRelations(
+  base: RelationsState,
+  numbers: number[],
+  key: string | null,
+): { state: RelationsState; retry: RelationsRetry; settled: boolean } {
   const [fetched, setFetched] = useState<Record<number, Relations>>({});
   const [failure, setFailure] = useState<string | null>(null);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const numbersRef = useRef(numbers);
   numbersRef.current = numbers;
@@ -170,7 +176,9 @@ export function useClosedRelations(base: RelationsState, numbers: number[], key:
     let alive = true;
     setFailure(null);
     void readAll().then((reason) => {
-      if (alive) setFailure(reason);
+      if (!alive) return;
+      setFailure(reason);
+      setSettledKey(key);
     });
     return () => {
       alive = false;
@@ -203,7 +211,8 @@ export function useClosedRelations(base: RelationsState, numbers: number[], key:
     state = { phase: "loaded", status: "ok", relations };
   }
   const failed = failure !== null && numbers.some((n) => fetched[n] === undefined && heldRelations[n] === undefined);
-  return { state, retry: { failed, retrying, retry } };
+  const settled = key === null || numbers.length === 0 || settledKey === key;
+  return { state, retry: { failed, retrying, retry }, settled };
 }
 
 // 取某一筆任務的關係。整個請求失敗，或最上層 ok 卻沒有這一筆，都是 unreadable。

@@ -240,14 +240,16 @@ describe("useWhere", () => {
     expect(latest!.stale).toBe(true);
     expect(latest!.updating).toBe(true);
   });
-  it("active 為假不讀", async () => {
-    const fetcher = vi.fn(() => Promise.resolve(null)) as never;
-    function Probe() {
-      useWhere(false, 1, "7d", fetcher);
+  it("active 為假：第一次照讀（標記要等它），結果出來之後 tick 變也不再讀", async () => {
+    const fetcher = vi.fn(() => Promise.resolve(null));
+    function Probe({ tick }: { tick: number }) {
+      useWhere(false, tick, "7d", fetcher as never);
       return null;
     }
-    await mount(createElement(Probe));
-    expect(fetcher).not.toHaveBeenCalled();
+    const m = await mount(createElement(Probe, { tick: 1 }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await m.rerender(createElement(Probe, { tick: 2 }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
 

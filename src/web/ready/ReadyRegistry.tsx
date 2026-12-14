@@ -70,6 +70,12 @@ export function useReadyWhen(key: string, done: boolean): void {
   }, [routeKey, dispatch, key, done]);
 }
 
+// 不畫東西的登記：放在頁面旁邊，頁面卸載它跟著卸載。給 App 這一層替各頁登記用。
+export function ReadyWhen({ k, done }: { k: string; done: boolean }): ReactNode {
+  useReadyWhen(k, done);
+  return null;
+}
+
 // 不讀資料的頁：登記一項並直接完成。
 export function useReadyNow(): void {
   useReadyWhen("now", true);

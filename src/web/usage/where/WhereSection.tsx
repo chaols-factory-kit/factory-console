@@ -1,6 +1,7 @@
 import { Text, UnstyledButton } from "@mantine/core";
 import { useCallback, useState, type ReactNode } from "react";
 import type { Task, WhereMonitor, WhereRange } from "../../../shared/model.ts";
+import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
 import { fetchWhere } from "./api.ts";
 import { absTime, RESULT_TEXT } from "./format.ts";
 import { HeavyRoundsTable } from "./HeavyRoundsTable.tsx";
@@ -36,6 +37,7 @@ export function WhereSection({
   const [range, setRange] = useState<WhereRange>("7d");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const { where, stale, updating } = useWhere(active, tick, range, fetcher);
+  useReadyWhen("where", where !== null || stale);
   const toggle = useCallback((key: string) => {
     setOpen((prev) => {
       const next = new Set(prev);

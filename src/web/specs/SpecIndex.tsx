@@ -1,5 +1,6 @@
 import { List } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 
 export interface SpecItem {
   name: string;
@@ -37,6 +38,7 @@ export function SpecIndex(): ReactNode {
       }
     })();
   }, []);
+  useReadyWhen("specs", specs !== null || error !== null);
   if (error !== null) return <p role="alert">{error}</p>;
   if (specs === null) return <p>讀取中</p>;
   return <SpecList specs={specs} />;

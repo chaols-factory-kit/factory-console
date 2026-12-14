@@ -239,10 +239,14 @@ describe("WeeklySection", () => {
     expect(el.textContent).toContain("重讀失敗");
   });
 
-  it("active 為 false 不讀", async () => {
+  it("active 為 false：第一次照讀（標記要等它），讀完之後 tick 變也不再讀", async () => {
     const fetcher = vi.fn(async () => resp());
-    await mount(createElement(WeeklySection, { active: false, tick: 1, repo: "o/r", fetcher }));
-    expect(fetcher).not.toHaveBeenCalled();
+    const node = (tick: number) => createElement(WeeklySection, { active: false, tick, repo: "o/r", fetcher });
+    const { el, rerender } = await mount(node(1));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(el.textContent).toContain("結論");
+    await rerender(node(2));
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,5 +1,6 @@
 import { Text } from "@mantine/core";
 import { useState, type ReactNode } from "react";
+import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
 import { defaultReportsFetcher, type ReportsFetcher } from "./api.ts";
 import { MetricsCard } from "./MetricsCard.tsx";
 import { NextReportCard } from "./NextReportCard.tsx";
@@ -19,6 +20,7 @@ export function ReportsSection({
   // 使用者選的那一天。不在清單裡就當沒選（回最新一份）。不寫進網址、不存。
   const [picked, setPicked] = useState<string | null>(null);
   const { reports, other, stale } = useReports(active, tick, picked, fetcher);
+  useReadyWhen("reports", reports !== null || stale);
 
   let body: ReactNode;
   if (reports === null || !reports.ok) {
