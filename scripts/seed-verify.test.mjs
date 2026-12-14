@@ -259,6 +259,7 @@ describe("seed-verify", () => {
   const ADDED_REVIEW = [166, 167, 168, 169]; // 審查關卡
   const ADDED_UI = [170, 171, 172]; // 畫面分支
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
+  const ADDED_STOPPED = [801, 802, 803]; // dispatch-stopped-owner 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
   const ADDED_SEV_QUEUED = [204, 205, 206, 208, 209, 210];
   // #259 是 status-fix 補的：只帶 fac-needs-decision，在待決定框。
@@ -271,7 +272,7 @@ describe("seed-verify", () => {
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
   // #251–#257 是 layout-overflow-fix 補的極端資料：全在實作框，讓同一站超過 30 筆。
   const ADDED_EXTREME_QUEUED = [251, 252, 253, 254, 255, 256, 257];
-  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_INFO, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264];
+  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_INFO, ...ADDED_STOPPED, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264];
   // subtask-of-parent 補的主任務與子任務。它們也帶關卡與長標題，各種「缺一種」的測試要把它們一起拿掉。
   const ADDED_SUBTASK = [501, 1201, ...Array.from({ length: 11 }, (_, k) => 511 + k)];
   const dropIssues = (numbers) => (d) => {
@@ -300,7 +301,7 @@ describe("seed-verify", () => {
   };
 
   const coverage = [
-    ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 124, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_UI])],
+    ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 124, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       d.issues = d.issues.filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)) || i.labels.includes("ui-branch"));
       return d;
@@ -309,7 +310,7 @@ describe("seed-verify", () => {
     ["實作框的任務不到 13 筆", keepImplement(12)],
     ["沒有規格關卡等廠主的任務", dropIssues([103, 114, 327])],
     ["沒有審查關卡等廠主的任務", dropIssues([109, ...ADDED_REVIEW])],
-    ["沒有驗證關卡等廠主的任務", dropIssues([110, 160, 161, 162])],
+    ["沒有驗證關卡等廠主的任務", dropIssues([110, 160, 161, 162, ...ADDED_STOPPED])],
     ["沒有補資訊等廠主的任務", dropIssues([104, ...ADDED_INFO])],
     ["沒有畫面分支等廠主的任務", dropIssues([124, ...ADDED_UI])],
     ["沒有等超過一天的 waiting", dropIssues([103, 104, 105, 106, 109, 110, 114, 160, 161, 162, ...ADDED_ALL])],
@@ -317,7 +318,7 @@ describe("seed-verify", () => {
     ["關卡上的任務沒有「讀不到 Docker」這一種", dropIssues([109])],
     ["關卡上的任務沒有「最後一輪失敗而 Docker 上沒有容器」這一種", dropIssues([161])],
     ["關卡上的任務沒有「容器失敗加最後一輪失敗（兩種同時）」這一種", dropIssues([160])],
-    ["關卡上的任務沒有「三種都不成立」這一種", dropIssues([103, 110, 114, 162, 327, ...ADDED_REVIEW])],
+    ["關卡上的任務沒有「三種都不成立」這一種", dropIssues([103, 110, 114, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
   ];
   for (const [message, mutate] of coverage) {
     it(`缺「${message}」就失敗並指出`, () => {
@@ -629,7 +630,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [

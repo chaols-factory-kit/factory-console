@@ -13,7 +13,7 @@ const PORT = 4870;
 const HOST = `127.0.0.1:${PORT}`;
 const table = loadDispatchTable(ROOT);
 // 等廠主的任務：原本的 103–106、110、114，加上補的 126、127（決定）、135–138（補資訊）、139–148（決定）、111／258／260（異常框）、259（status-fix）、308–310（blocked-by-who 的待裁決來源）、514／515（subtask-of-parent 的驗證關卡與待決定的子任務）。
-const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515];
+const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803];
 const seedDir = join(ROOT, "seed");
 
 function make(over: { reader?: ReadSource; withLine?: boolean } = {}) {
@@ -47,6 +47,16 @@ describe("GET /api/tasks", () => {
     const seeded = (JSON.parse(readFileSync(join(seedDir, "issues.json"), "utf8")) as { issues: { number: number; hidden_until?: string }[] }).issues.filter((i) => !i.hidden_until);
     expect(tasks.map((t) => t.number)).toEqual(seeded.map((i) => i.number));
     for (const t of tasks) expect(t.line.stations).toHaveLength(8);
+  });
+
+  it("初始資料的停手任務：801 寫出理由、802 理由被截斷、803 作者不是派工帳號所以沒有", async () => {
+    const { tasks } = (await (await get(make(), "/api/tasks")).json()) as { tasks: Task[] };
+    const by = (n: number) => tasks.find((x) => x.number === n) as Task;
+    expect(by(801).dispatch_stopped?.reason).toBe("驗證站兩次比對不一致，要你看差異圖");
+    const long = by(802).dispatch_stopped?.reason ?? "";
+    expect(long.endsWith("…")).toBe(true);
+    expect([...long]).toHaveLength(81);
+    expect(by(803).dispatch_stopped).toBeUndefined();
   });
 
   it("首頁的圖同時有走過與沒走過的站、現在、異常、表外的路", async () => {

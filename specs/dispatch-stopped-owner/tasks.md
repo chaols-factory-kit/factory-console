@@ -18,10 +18,11 @@
   - _Requirements: 1.1, 1.5, 2.1, 2.2, 2.4_
   - _Boundary: 分法與顯示_
 
-- [ ] 3. 預覽資料
-- [ ] 3.1 初始資料加停手的任務
+- [x] 3. 預覽資料
+- [x] 3.1 初始資料加停手的任務
   - `seed/issues.json` 加三筆開著的任務：停手且理由正常、停手且理由很長、停手留言作者不是派工帳號
   - `seed/timeline/` 底下對應的檔案加留言，第一筆停手留言晚於該任務最近的狀態標籤
+  - _偏離原計畫：規格寫留言加在 `seed/timeline/` 底下，實際任務的時間線存在 `seed/issues.json` 每一筆的 `timeline` 裡，`seed/timeline/` 是用量頁的資料。改成留言直接寫進那三筆（#801–#803）的 `timeline`。另外 `seed/poll/clear.json`、`src/server/routes.tasks.test.ts`、`scripts/seed-verify.test.mjs` 的編號清單跟著加這三筆，否則既有的計數與「缺一種就失敗」測試會失效_
   - 可觀察完成狀態：用初始資料起預覽，第一筆在親自決定、寫出理由；第二筆理由被截斷；第三筆仍在自動決定
   - _Requirements: 2.1, 2.3, 3.2_
   - _Boundary: 預覽資料_
