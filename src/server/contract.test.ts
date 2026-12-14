@@ -4,11 +4,17 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const contract = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8")) as {
-  preview: { up_command: string; scenarios: { name: string; how: string; from: string }[] };
+  preview: { up_command: string; ready_selector: string | null; scenarios: { name: string; how: string; from: string }[] };
   allowance: { kind: string; value: string; why: string }[];
   allowance_why: string;
   design?: { system?: string };
 };
+
+describe(".factory/contract.json：讀完了的訊號", () => {
+  it("ready_selector 是 main[data-ready=\"true\"]（ready-marker）", () => {
+    expect(contract.preview.ready_selector).toBe('main[data-ready="true"]');
+  });
+});
 
 describe(".factory/contract.json：讀取畫面", () => {
   it("up_command 在 seed 模式帶 40 毫秒的延遲，build 之後、start 之前起展示版", () => {

@@ -20,6 +20,7 @@ import { useQuota } from "./quota/useQuota.ts";
 import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
+import { ReadyRegistry, ReadyWhen, useReadyWhen } from "./ready/ReadyRegistry.tsx";
 import { parseRoute, type Route } from "./route.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
@@ -92,6 +93,11 @@ function DecideRoute(props: {
   const spec = useSpec(task, props.pollAt, props.seedQuery);
   // 已關的任務在清單裡是精簡版：讀完整版換進去給決定頁。
   const full = useFullTask(task);
+  // 登記：規格（idle 算完成，但規格關卡的任務在 effect 跑之前還是 idle，那一格不算）、完整版、找不到之前的讀取中。
+  const specPending = spec.phase === "loading" || (task?.place?.box === "規格關卡" && spec.phase === "idle");
+  useReadyWhen("spec", !specPending);
+  useReadyWhen("full", full.state !== "loading");
+  useReadyWhen("found", task !== undefined || !props.loading);
   const tasks = useMemo(
     () => (full.task === undefined || full.task === task ? props.tasks : props.tasks.map((t) => (t.number === full.task!.number ? full.task! : t))),
     [props.tasks, task, full.task],
@@ -155,6 +161,13 @@ function closedToRead(route: Route, tasks: Task[] | null): { numbers: number[]; 
   return { numbers: [], key: null };
 }
 
+// 登記處的換頁 key：路由的 page 加編號或名字。key 一變，整份登記重設。
+function routeKeyOf(route: Route): string {
+  const r = route as { page: string; number?: number | null; name?: string; raw?: string; lesson?: string };
+  const id = r.number ?? r.name ?? r.raw ?? r.lesson ?? "";
+  return `${r.page}:${String(id)}`;
+}
+
 export function App(): ReactNode {
   return (
     <GateSettingsProvider>
@@ -188,7 +201,16 @@ function AppBody(): ReactNode {
   // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
   const closed = closedToRead(rawRoute, ready?.tasks ?? null);
-  const { state: relations, retry: closedRetry } = useClosedRelations(polledRelations, closed.numbers, closed.key);
+  const { state: relations, retry: closedRetry, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key);
+  // 登記用：tasks 那一類讀完（成功或失敗）。relations 不是 loading。
+  const tasksLine = load.lines.find((l) => l.key === "tasks")?.state;
+  // ready 事件要擋住進入的四類（含 tasks）都 done 才送，所以 ready 到手就是 tasks 讀完了。
+  const tasksSettled = tasksLine === "fail" || ready !== null;
+  const relationsSettled = relations.phase !== "loading";
+  const lineSettled = (k: string): boolean => {
+    const s = load.lines.find((l) => l.key === k)?.state;
+    return s === "done" || s === "fail";
+  };
   const relationsRetry = useMemo(
     () => ({
       failed: pollRetry.failed || closedRetry.failed,
@@ -240,10 +262,18 @@ function AppBody(): ReactNode {
     // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就傳 null，不當 0。
     const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
     const pending = ready === null || tasksFailed ? null : waitingCards(ready.tasks).length;
-    const shell = (page: ReactNode): ReactNode => (
+    const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
       <MobileShell info={ready?.info ?? null} route={rawRoute} feed={feed} pending={pending}>
+        {regs}
         {page}
       </MobileShell>
+    );
+    const tasksReg = <ReadyWhen k="tasks" done={tasksSettled} />;
+    const homeRegs = (
+      <>
+        {tasksReg}
+        <ReadyWhen k="relations" done={relationsSettled} />
+      </>
     );
     switch (rawRoute.page) {
       case "m-spec":
@@ -251,19 +281,25 @@ function AppBody(): ReactNode {
       case "m-learn":
         return shell(<LearnPage lesson={rawRoute.lesson} />);
       case "m-answer":
-        return shell(<MobileAnswerRoute load={load} number={rawRoute.number} />);
+        return shell(<MobileAnswerRoute load={load} number={rawRoute.number} />, tasksReg);
       case "m-more":
-        return shell(<MobileMore />);
+        return shell(<MobileMore />, <ReadyWhen k="now" done />);
       case "m-specs":
         return shell(<MobileSpecs />);
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
-        return shell(<MobileLine tasks={ready?.tasks ?? null} now={ready?.info.now ?? ""} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />);
+        return shell(<MobileLine tasks={ready?.tasks ?? null} now={ready?.info.now ?? ""} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />, homeRegs);
       case "m-done":
-        return shell(<MobileDone tasks={ready?.tasks ?? null} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />);
+        return shell(
+          <MobileDone tasks={ready?.tasks ?? null} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />,
+          <>
+            {tasksReg}
+            <ReadyWhen k="closed" done={closedSettled} />
+          </>,
+        );
       default:
-        return shell(<MobileHomeRoute load={load} />);
+        return shell(<MobileHomeRoute load={load} />, homeRegs);
     }
   }
   // 還沒 ready，或讀失敗：停在讀取畫面。
@@ -300,6 +336,8 @@ function AppBody(): ReactNode {
         feed={feed}
         poll={{ lastOk: poll.lastOk, intervalMs: poll.intervalMs, stale: poll.stale }}
       >
+        <ReadyWhen k="tasks" done={tasksSettled} />
+        <ReadyWhen k="relations" done={relationsSettled} />
         <Home
           tasks={homeTasks}
           now={clockNow}
@@ -316,6 +354,7 @@ function AppBody(): ReactNode {
   if (route.page === "done") {
     return (
       <Shell info={state.info} route={route} tasks={state.tasks} toast={watch.toast} feed={feed}>
+        <ReadyWhen k="closed" done={closedSettled} />
         <History tasks={state.tasks} relations={relations} />
       </Shell>
     );
@@ -338,6 +377,10 @@ function AppBody(): ReactNode {
   if (route.page === "decide") {
     return (
       <Shell info={state.info} route={route} tasks={pageTasks} toast={watch.toast} feed={feed}>
+        <ReadyWhen k="load:specs" done={lineSettled("specs")} />
+        <ReadyWhen k="load:traces" done={lineSettled("traces")} />
+        <ReadyWhen k="load:relations" done={lineSettled("relations")} />
+        <ReadyWhen k="closed" done={closedSettled} />
         <DecideRoute number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
       </Shell>
     );
@@ -345,6 +388,10 @@ function AppBody(): ReactNode {
   if (route.page === "task") {
     return (
       <Shell info={state.info} route={route} tasks={pageTasks} toast={watch.toast} feed={feed}>
+        <ReadyWhen k="load:specs" done={lineSettled("specs")} />
+        <ReadyWhen k="load:traces" done={lineSettled("traces")} />
+        <ReadyWhen k="load:relations" done={lineSettled("relations")} />
+        <ReadyWhen k="closed" done={closedSettled} />
         <TaskRoute number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} loading={pageLoading} />
       </Shell>
     );
@@ -360,7 +407,7 @@ function AppBody(): ReactNode {
       <UsageMenuProvider value={usageMenu}>
         <RelationsRetryContext.Provider value={relationsRetry}>
           <SubtaskProvider tasks={pageTasks} relations={relations}>
-            {render()}
+            <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
           </SubtaskProvider>
         </RelationsRetryContext.Provider>
       </UsageMenuProvider>

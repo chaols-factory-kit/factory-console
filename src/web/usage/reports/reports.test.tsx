@@ -280,10 +280,13 @@ describe("失敗", () => {
     await rerender(section(f, 3));
     expect(text(el)).not.toContain("重讀失敗");
   });
-  it("active 為假不讀", async () => {
+  it("active 為假：第一次照讀（標記要等它），讀完之後 tick 變也不再讀", async () => {
     const f = fetcherOf(resp());
-    await mount(createElement(ReportsSection, { active: false, tick: 1, fetcher: f }));
-    expect(f.listFn).not.toHaveBeenCalled();
+    const node = (tick: number) => createElement(ReportsSection, { active: false, tick, fetcher: f });
+    const { rerender } = await mount(node(1));
+    expect(f.listFn).toHaveBeenCalledTimes(1);
+    await rerender(node(2));
+    expect(f.listFn).toHaveBeenCalledTimes(1);
   });
   it("tick 沒變不重讀", async () => {
     const f = fetcherOf(resp());

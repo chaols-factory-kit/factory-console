@@ -4,6 +4,7 @@ import { TabDone, TabLine, TabMore, TabSpecs, TabWaiting, type IconComponent } f
 import { Icon } from "../icons/Icon.tsx";
 import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
 import type { BellFeed } from "../notify/useBellFeed.ts";
+import { useIsReady } from "../ready/ReadyRegistry.tsx";
 import type { Route } from "../route.ts";
 
 export type Tab = "line" | "waiting" | "done" | "specs" | "more";
@@ -60,13 +61,14 @@ export function MobileShell({
 }): ReactNode {
   const current = route === undefined ? null : tabOf(route);
   const badge = badgeText(pending);
+  const ready = useIsReady();
   return (
     <div className="m-shell">
       <header className="m-header">
         <span className="m-repo">Fac Console</span>
         <Bell feed={feed} />
       </header>
-      <main className="m-main">{children ?? <p>手機版建置中</p>}</main>
+      <main className="m-main" data-ready={ready ? "true" : undefined}>{children ?? <p>手機版建置中</p>}</main>
       <nav aria-label="主要" className="m-tabs">
         {TABS.map((t) => (
           <a key={t.key} href={t.href} {...(t.key === current ? { "aria-current": "page" as const } : {})}>

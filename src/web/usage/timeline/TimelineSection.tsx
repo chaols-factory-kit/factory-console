@@ -1,6 +1,7 @@
 import { Text, UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task, TimelineRange, TimelineResponse } from "../../../shared/model.ts";
+import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
 import { fetchTimeline, type TimelineFetcher } from "./api.ts";
 import { CompareTable } from "./CompareTable.tsx";
 import { type Domain } from "./chart.ts";
@@ -63,6 +64,7 @@ export function TimelineSection({
   const [range, setRange] = useState<TimelineRange>("7d");
   const [compare, setCompare] = useState<number | null>(null);
   const { timeline, stale, updating } = useTimeline(active, tick, range, compare, fetcher);
+  useReadyWhen("timeline", timeline !== null || stale);
 
   let body: ReactNode;
   if (timeline === null) {

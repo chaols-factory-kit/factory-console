@@ -16,6 +16,7 @@ import { RelationNotice } from "../relations/RelationNotice.tsx";
 import { TitleLine } from "../relations/TitleLine.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { GateCard } from "../settings/GateCard.tsx";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { BlockedNow } from "./BlockedNow.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
@@ -202,7 +203,10 @@ export function DetailPage({
   const listed = number === null ? undefined : tasks.find((t) => t.number === number);
   // 已關的任務在清單裡是精簡版（沒有站與時間線）：向 /api/tasks/:n 讀完整版。
   const full = useFullTask(listed);
-  const task = listed !== undefined && fresh?.number === number ? fresh : full.task;
+  // 登記：完整版讀完（成功或失敗）；編號不在清單裡時，重讀回來之前還是讀取中，回來之後「找不到」就算完成。
+  useReadyWhen("full", full.state !== "loading");
+  useReadyWhen("found", listed !== undefined || !loading);
+  const task =listed !== undefined && fresh?.number === number ? fresh : full.task;
   if (listed !== undefined && full.state !== "ready" && !(fresh?.number === number)) {
     return (
       <article className="detail" data-detail={full.state}>

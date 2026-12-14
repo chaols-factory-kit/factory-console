@@ -63,12 +63,37 @@ _避免_：作坊
 3. 不存在的名詞
 `;
 
+// #1256 定稿，一字不改。「異常」不做。
+const FINAL: Record<string, string> = {
+  待決定: `任務待決定是指需要廠主介入的任務，也就是產線圖「待核准帶」與「暫停帶」裡的任務。分三種：
+- **親自決定**：廠主自己決定。
+- **待開工**：廠主在對話裡開的任務。它先放在待裁決框，廠主說開始才送進分辨站。
+- **自動決定**：停在設成自動決定的關卡，由派工直接核准，不會退回，不用廠主動手。`,
+  重大與重要: `任務重大是指等級為重大或重要的任務：出事之後很難撤銷。
+- **重大**：難撤銷，影響範圍大。
+- **重要**：難撤銷，影響範圍小。`,
+  進行中: `任務進行中是指有工人正在處理的任務。
+
+排序方式為站內時間長的在前。站內時間是這一站這一輪開始到現在，不是整筆任務的時間。
+
+站內時間達到這一站平常的 2 倍時，會出現 ⚠，表示這一筆比平常久。`,
+  待派工與等待中: `任務待派工是指可以開工、等派工起工人的任務。
+
+而任務等待中，是因為與別的任務有先後關係，要等前面的任務關掉，派工才會派它。`,
+  待決定任務: `列出所有待決定的任務，分成親自決定、待開工與自動決定。
+
+排序方式為等級高的在前，同級的等最久的在前。
+
+點卡片進入決定頁。`,
+  重讀: `控制台這一次沒有讀到新的資料，畫面上的資料停在最後一次讀到的時間。它會自己重試，讀到了這一區就會消失。`,
+};
+
 describe("真實的 CONTEXT.md", () => {
   const text = readFileSync(join(process.cwd(), "CONTEXT.md"), "utf8");
 
   it("解析出的區塊名單與換字之前相同", () => {
     expect(parseBlockHelp(text).blocks.map((b) => b.name)).toEqual([
-      "待決定卡", "重大卡", "進行中卡", "待派工卡", "待決定", "決定模式", "產線圖", "各站的框", "重讀", "摘要", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄", "標籤紀錄",
+      "待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "決定模式", "產線圖", "各站的框", "重讀", "摘要", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄", "標籤紀錄",
       "描述", "PR", "container", "相關", "專有名詞", "任務串（依賴圖）", "決定頁頭", "風險說明", "變更",
       "這一輪派了", "關卡的 container 警示", "規格功能頁", "三份文件", "spec.json", "核准列", "時間線",
       "手機首頁", "手機規格", "手機答覆",
@@ -102,28 +127,29 @@ describe("真實的 CONTEXT.md", () => {
     expect(terms).not.toContain("框內放不下的寫");
   });
 
-  it("四條卡說明取代「狀態」，各條不含別張卡獨有的名詞", () => {
+  it("六條說明與定稿逐字相同，是純文字，不含小標題、「卡」名稱與位置字樣", () => {
     const blocks = parseBlockHelp(text).blocks;
     expect(blocks.find((x) => x.name === "狀態")).toBeUndefined();
-    const body = (n: string) => {
-      const b = blocks.find((x) => x.name === n)!;
-      return `${b.what}\n${b.terms}`;
-    };
-    expect(body("待決定卡")).not.toContain("站內時間");
-    expect(body("重大卡")).not.toContain("站內時間");
-    expect(body("待派工卡")).not.toContain("站內時間");
-    expect(body("待決定卡")).not.toContain("讀取失敗");
-    expect(body("進行中卡")).not.toContain("可能少算");
+    expect(blocks.find((x) => x.name === "異常")).toBeUndefined();
+    for (const [name, final] of Object.entries(FINAL)) {
+      const b = blocks.find((x) => x.name === name);
+      expect(b, name).toBeDefined();
+      expect(b!.plain, name).toBe(final);
+      expect(b!.what, name).toBe("");
+      expect(b!.terms, name).toBe("");
+      expect(b!.learn, name).toBeUndefined();
+      for (const w of ["這一區是什麼", "名詞與筆數", "你該怎麼做", "想了解更多", "上排", "上面", "下面", "右欄", "右邊", "第一張", "最上"]) {
+        expect(b!.plain, `${name} 含「${w}」`).not.toContain(w);
+      }
+      // 「卡片」「關卡」是定稿用字；不准的是「XX卡」這種名稱。
+      expect(b!.plain!.replace(/卡片|關卡/g, ""), name).not.toContain("卡");
+    }
   });
 
-  it("「待派工卡」說明：合計是待派工加等待中，關聯未知不進合計；五格沒有「等待中」那一格", () => {
-    const b = parseBlockHelp(text).blocks.find((x) => x.name === "待派工卡")!;
-    expect(b.terms).toContain("待派工加等待中的合計");
-    expect(b.terms).toContain("待派工 N・等待中 M");
-    expect(b.terms).toContain("關聯未知");
-    expect(b.terms).not.toContain("待派工不含等待中");
-    expect(b.terms).not.toContain("M 是 0 時不寫");
-    expect(b.what).not.toContain("等待中");
+  it("CONTEXT.md 區塊說明沒有舊的四個卡名，也沒有「異常」條目", () => {
+    const names = parseBlockHelp(text).blocks.map((b) => b.name);
+    for (const old of ["待決定卡", "重大卡", "進行中卡", "待派工卡", "異常"]) expect(names).not.toContain(old);
+    expect(text).not.toMatch(/^#### (待決定卡|重大卡|進行中卡|待派工卡|異常)$/m);
   });
 
   it("「產線圖」說明：框標題兩個數字、等待中的卡片、來源", () => {

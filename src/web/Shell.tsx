@@ -7,6 +7,7 @@ import { Breadcrumb } from "./nav/NavBar.tsx";
 import { navModel } from "./nav/navModel.ts";
 import { TopBar, type PollView } from "./nav/TopBar.tsx";
 import { StaleBanner } from "./poll/StaleBanner.tsx";
+import { useIsReady } from "./ready/ReadyRegistry.tsx";
 import type { Route } from "./route.ts";
 
 // 每一頁同一個版面：頂端一條、下面是內容區。沒有側欄。
@@ -29,10 +30,11 @@ export function Shell({
   feed?: BellFeed;
   children: ReactNode;
 }): ReactNode {
+  const ready = useIsReady();
   return (
     <div className="shell">
       <TopBar info={info} route={route} tasks={tasks} feed={feed} />
-      <main className={route.page === "home" ? "shell-main is-home" : "shell-main"}>
+      <main className={route.page === "home" ? "shell-main is-home" : "shell-main"} data-ready={ready ? "true" : undefined}>
         {toast !== undefined && toast !== null && feed !== undefined ? <GateTip toast={toast} feed={feed} /> : null}
         {poll !== undefined && route.page === "home" ? <StaleBanner stale={poll.stale} intervalMs={poll.intervalMs} /> : null}
         <Breadcrumb crumbs={navModel(route, tasks).crumbs} />

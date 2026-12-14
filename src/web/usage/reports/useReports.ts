@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReportBody, ReportsResponse } from "../../../shared/model.ts";
 import { defaultReportsFetcher, type ReportsFetcher } from "./api.ts";
 
@@ -20,13 +20,16 @@ export function useReports(
   fetcher: ReportsFetcher = defaultReportsFetcher,
 ): ReportsState {
   const [state, setState] = useState<ReportsState>({ reports: null, other: null, stale: false });
+  // 第一次的結果（成功或失敗）出來了沒。沒出來之前 active 為假也讀。
+  const first = useRef(false);
   useEffect(() => {
-    if (!active) return;
+    if (!active && first.current) return;
     const ctl = new AbortController();
     const opts = { signal: ctl.signal };
     void (async () => {
       const list = await fetcher.list(opts);
       if (ctl.signal.aborted) return;
+      first.current = true;
       if (list === null) {
         setState((prev) => ({ ...prev, stale: true }));
         return;

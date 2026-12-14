@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WhereRange, WhereResponse } from "../../../shared/model.ts";
 import { fetchWhere } from "./api.ts";
 
@@ -15,11 +15,14 @@ export interface WhereState {
 // 沒有自己的計時器。失敗不清掉上一次的結果。
 export function useWhere(active: boolean, tick: unknown, range: WhereRange, fetcher: typeof fetchWhere = fetchWhere): WhereState {
   const [state, setState] = useState<{ where: WhereResponse | null; stale: boolean }>({ where: null, stale: false });
+  // 第一次的結果（成功或失敗）出來了沒。沒出來之前 active 為假也讀。
+  const first = useRef(false);
   useEffect(() => {
-    if (!active) return;
+    if (!active && first.current) return;
     const ctl = new AbortController();
     void fetcher(range, { signal: ctl.signal }).then((w) => {
       if (ctl.signal.aborted) return;
+      first.current = true;
       setState((prev) => (w === null ? { where: prev.where, stale: true } : { where: w, stale: false }));
     });
     return () => ctl.abort();
