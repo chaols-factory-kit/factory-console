@@ -150,13 +150,13 @@ flowchart LR
 | 位置 | `src/web/icons/station-name-scan.test.ts` |
 | 掃哪裡 | `src/web/` 底下的 `.tsx`，排除 `*.test.tsx` |
 | 抓什麼 | 兩種：(a) JSX 裡直接印框名或站名的運算式：`.box}`、`.station}`、`station.station}`、`s.station}` 這幾種形狀；(b) JSX 文字裡寫死的站名加「站」，例如「分辨站」 |
-| 算有配圖示 | 同一個 JSX 元素裡有 `<StationName`，或在已經手配 `BoxIcon` 或 `CardBoxIcon` 的檔案例外名單裡 |
+| 算有配圖示 | 同一個 JSX 元素裡有 `<StationName`、`<Icon of=`、`BoxIcon` 或 `CardBoxIcon`。`<Icon of=` 讓圖示從變數傳進來的寫法（例如設定頁的 `grp.icon`）也算 |
 | 失敗訊息 | 每一筆列檔案與行號 |
 | 例外名單 | 寫在測試檔裡的一張表，每一條：檔案、行的特徵、原因。原因只准兩種：純文字處（`title`、`aria-label`、分頁標題）、沒人用的元件 |
 | 例外名單自檢 | 名單裡的條目若已經掃不到對應的行，測試也紅，免得名單只增不減 |
 | 跑在哪 | 檔案放在 `src/web/` 底下，`npm test` 就跑到，CI 的 `commands.test` 擋得到 |
 
-已經有圖示的地方（產線圖、抽屜、待決定區、鈴鐺、設定頁）自己直接用 `Icon of={BoxIcon[...]}`，同一個元素裡有 `BoxIcon` 就算配了圖示，不用改成 `StationName`。
+已經有圖示的地方（產線圖、抽屜、待決定區、鈴鐺、設定頁）自己直接用 `Icon of={BoxIcon[...]}`，同一個元素裡有 `BoxIcon`、`CardBoxIcon` 或 `<Icon of=` 就算配了圖示，不用改成 `StationName`。
 
 規則文字寫進 `docs/design-system.md`「資料呈現」之後新加一節「站名」：一律圖示加站名、圖示用 `BoxIcon`、純文字處除外、新畫面用 `StationName`。
 
