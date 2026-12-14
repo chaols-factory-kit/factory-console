@@ -2,7 +2,6 @@ import { UnstyledButton } from "@mantine/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Box as MapBox, Task } from "../../shared/model.ts";
 import type { BlockView } from "../../shared/waiting-on.ts";
-import { WontDoActions } from "../actions/WontDo.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, Close } from "../icons/index.ts";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
@@ -10,6 +9,7 @@ import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
 import { cardState } from "./cardState.ts";
+import { taskHref } from "./taskHref.ts";
 
 // 視窗裡的一張卡：第一行編號、等級、等多久或狀態；第二行完整標題。整張是連到詳細頁的連結，沒有按鈕。
 // 待決定才畫等多久；其他畫狀態。排隊的任務在等別的任務就寫「等待中」。標題當文字節點，不截斷。
@@ -28,7 +28,7 @@ export function StationCard({
   return (
     <a
       className="station-card"
-      href={`#/task/${task.number}`}
+      href={taskHref(task)}
       title={sub.of === null ? undefined : `#${task.number} ${sub.full}（${ofNote(sub.of)}）`}
     >
       <span className="sc-head">
@@ -82,20 +82,18 @@ export function StationDrawer({
           <Icon of={Close} size={16} />
         </UnstyledButton>
       </div>
-      <DrawerList key={name} name={name} tasks={tasks} now={now} kinds={kinds} initialScroll={initialScroll} onScroll={onScroll} />
+      <DrawerList key={name} tasks={tasks} now={now} kinds={kinds} initialScroll={initialScroll} onScroll={onScroll} />
     </aside>
   );
 }
 
 function DrawerList({
-  name,
   tasks,
   now,
   kinds,
   initialScroll,
   onScroll,
 }: {
-  name: MapBox;
   tasks: Task[];
   now: string;
   kinds: ReadonlyMap<number, BlockView> | undefined;
@@ -113,16 +111,7 @@ function DrawerList({
       {tasks.length === 0 ? (
         <p className="sd-empty">這一站現在沒有任務</p>
       ) : (
-        tasks.map((t) =>
-          name === "不處理" ? (
-            <div key={t.number} className="station-card-wrap">
-              <StationCard task={t} now={now} view={kinds?.get(t.number)} />
-              <WontDoActions task={t} />
-            </div>
-          ) : (
-            <StationCard key={t.number} task={t} now={now} view={kinds?.get(t.number)} />
-          ),
-        )
+        tasks.map((t) => <StationCard key={t.number} task={t} now={now} view={kinds?.get(t.number)} />)
       )}
     </div>
   );

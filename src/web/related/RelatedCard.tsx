@@ -65,7 +65,7 @@ function History({ task }: { task: NonNullable<Card["task"]> }): ReactNode {
   return (
     <div className="related-scroll related-history">
       {events.length === 0
-        ? "還沒有標籤事件"
+        ? "沒有標籤事件"
         : events.map((e, i) => (
             <div key={i} className="related-history-row">
               {formatTime(e.at)}　{e.action === "labeled" ? "貼上" : "撕掉"}　{e.label}　{e.actor}

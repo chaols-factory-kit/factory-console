@@ -170,7 +170,7 @@ export function DecidePage({
     if (raw === "" && queue.length === 0) {
       return (
         <article className="decide" data-decide="empty">
-          <MText>無</MText>
+          <MText>沒有任務待決定</MText>
           <a href="#/">回產線</a>
         </article>
       );

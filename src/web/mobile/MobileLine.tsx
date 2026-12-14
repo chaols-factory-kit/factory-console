@@ -20,7 +20,7 @@ export function MobileLine({ tasks, now, repo, failure, relations }: MobileLineP
   const [shown, setShown] = useState<Box | null>(null);
   if (failure !== null) return <p role="alert">讀取失敗：{failure}</p>;
   if (tasks === null) return <p>讀取中</p>;
-  if (tasks.length === 0) return <p>沒有什麼</p>;
+  if (tasks.length === 0) return <p>沒有任務</p>;
   const toggle = (what: Box): void => setShown((cur) => (cur === what ? null : what));
   return (
     <GithubLinks repo={repo}>

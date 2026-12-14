@@ -385,7 +385,7 @@ describe("邊界情況（3.4）", () => {
   it("沒有任務等廠主時 #/decide 寫「無」並連回產線", () => {
     const none = tasks.filter((t) => t.place?.state !== "waiting");
     const html = render(<DecidePage number={null} raw="" tasks={none} now={now} repo={info.repo} />);
-    expect(html).toMatch(/<p[^>]*>無<\/p>/);
+    expect(html).toMatch(/<p[^>]*>沒有任務待決定<\/p>/);
     expect(html).toMatch(/<a [^>]*href="#\/"[^>]*>回產線<\/a>/);
   });
 });

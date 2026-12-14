@@ -82,7 +82,7 @@ describe("RelatedColumn：有卡", () => {
     expect(a).toContain('rel="noopener noreferrer"');
     expect(a).toContain('target="_blank"');
     expect(html).not.toContain("沒有內文");
-    expect(html).not.toContain("還沒有標籤事件");
+    expect(html).not.toContain("沒有標籤事件");
   });
 
   it("已關掉：寫「已關掉」", () => {
@@ -126,12 +126,12 @@ describe("RelatedColumn：有卡", () => {
     expect(html).toContain("撕掉");
     expect(html).toContain("amy");
     expect(html).toContain("bob");
-    expect(html).not.toContain("還沒有標籤事件");
+    expect(html).not.toContain("沒有標籤事件");
   });
 
-  it("沒有標籤事件：寫「還沒有標籤事件」", () => {
+  it("沒有標籤事件：寫「沒有標籤事件」", () => {
     const ts = [task(2)];
-    expect(view(cards([{ number: 2, kinds: ["child"] }], ts), ts)).toContain("還沒有標籤事件");
+    expect(view(cards([{ number: 2, kinds: ["child"] }], ts), ts)).toContain("沒有標籤事件");
   });
 
   it("連結「開任務詳細」連到 #/task/N", () => {

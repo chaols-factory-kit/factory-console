@@ -79,7 +79,7 @@ describe("HandlingTabs", () => {
   it("預設選中親自決定，三個 tab 依序、筆數 0 也寫", async () => {
     const { host } = await mount(G);
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
-    expect(tabs(host).map((x) => x.textContent)).toEqual(["親自決定 2", "待開工 0", "自動決定 1"]);
+    expect(tabs(host).map((x) => x.textContent)).toEqual(["親自決定 2", "待開工 0", "自動 1"]);
     expect(tabs(host).map((x) => x.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     expect(cards(host)).toEqual(["#1", "#2"]);
   });
@@ -92,11 +92,11 @@ describe("HandlingTabs", () => {
     expect(host.querySelectorAll('[role="tabpanel"]')).toHaveLength(1);
   });
 
-  it("選中 0 筆寫「0 筆」", async () => {
+  it("選中 0 筆寫「沒有待開工的任務」", async () => {
     const { host } = await mount(G);
     await click(tabs(host)[1]!);
     expect(cards(host)).toEqual([]);
-    expect(host.querySelector('[role="tabpanel"]')!.textContent).toBe("0 筆");
+    expect(host.querySelector('[role="tabpanel"]')!.textContent).toBe("沒有待開工的任務");
   });
 
   it("重新給 groups 後選中不變", async () => {

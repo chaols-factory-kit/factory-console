@@ -253,6 +253,10 @@ OWN_TREE = {"fac-implement", "fac-verify", "fac-spec"}
 STOPPED_LABEL = "fac-needs-decision"
 # 再派一筆上一輪停下來的任務時，派工把之後的留言與現在的內文抄進工人的目錄。
 ANSWER_FILE = ".factory/tmp/answer-{n}.md"
+# 這筆任務等的那幾筆現在怎樣了。派工查、寫給規格站與實作站，工人不自己推測（腳手架 #242）。
+DEPS_FILE = ".factory/tmp/deps-{n}.md"
+# 規格站上一輪沒推出去的改動。派工存成 patch、重開乾淨的 worktree（腳手架 #244）。
+LEFTOVER_FILE = ".factory/tmp/leftover-{n}.patch"
 # tasks.md 的頂層塊：「- [ ] 1. <Boundary>」。子項目是「1.1」，不算（fac-spec 5）。
 BLOCK_RE = re.compile(r"^- \[[ xX]\] (\d+)\. ", re.M)
 
@@ -1112,10 +1116,17 @@ def make_spec_worktree(factory: Path, base: Path, number: int):
     從舊的預設分支開，收尾的規格站會把做完的塊判成漏做（腳手架 #186）。fetch 失敗回 None，這一輪不派。"""
     tree = base / f"spec-{number}"
     branch = f"spec/{number}"
+    kept = factory / LEFTOVER_FILE.format(n=number)
     if tree.exists():
         if dirty(tree):
-            print("       接著用上一輪留下的 worktree（有沒 commit 的改動）")
-            return tree
+            # 原本接著用（腳手架 #21），但推送被擋下來的改動也留著，下一輪的規格站要還原它們卻拿不到 git（腳手架 #244）。
+            # 存成 patch 再重開：成果不丟，起點乾淨。patch 先放主 checkout，fetch 失敗這一輪不派也不會丟。
+            git(["add", "-A"], tree, check=False)
+            diff = subprocess.run(["git", "diff", "--cached", "--binary", "HEAD"], cwd=tree, capture_output=True)
+            if diff.returncode == 0 and diff.stdout:
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                kept.write_bytes(diff.stdout)
+                print(f"       上一輪留下沒推出去的改動，存到 {LEFTOVER_FILE.format(n=number)}，從 GitHub 上那一版重開")
         git(["worktree", "remove", "--force", str(tree)], factory, check=False)
     if not fetch(factory):
         print("       fetch 失敗。從舊的預設分支開會讀到舊的規格，這一輪不派")
@@ -1137,6 +1148,12 @@ def make_spec_worktree(factory: Path, base: Path, number: int):
             print(f"       推不上 {branch}：{done.stderr.strip()[-200:]}。這一輪不派")
             git(["worktree", "remove", "--force", str(tree)], factory, check=False)
             return None
+    if kept.is_file():
+        # 規格站讀它，要留的自己用 Edit 寫回去。下一輪不再給：寫回去了就在 worktree 裡，沒寫回去就是不要了。
+        dest = tree / LEFTOVER_FILE.format(n=number)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(kept.read_bytes())
+        kept.unlink()
     return tree
 
 
@@ -1758,6 +1775,54 @@ def waiting_on(factory: Path, repo: str, number: int):
         if spec_branch_ref(factory, parent):
             ids.append(f"母任務 #{parent} 的規格 PR（spec/{parent} 還沒合併）")
     return ids
+
+
+def write_deps(factory: Path, cwd: Path, repo: str, number: int):
+    """這筆任務等的那幾筆現在怎樣了，寫給工人（腳手架 #242）。
+
+    派工本來就查 blocked-by 決定派不派，派了之後卻沒告訴工人。規格站拿不到 PR 狀態，只能從預設分支上有沒有那些檔案推測：
+    檔案在不代表合併了，不在也可能是改了名字。母任務掛的也列（跟 waiting_on 一樣往上看一層）。
+    關掉的也列：工人要知道的是它等的東西在不在預設分支上。沒有任何 blocked-by 就不寫，舊的拿掉。"""
+    path = cwd / DEPS_FILE.format(n=number)
+    path.unlink(missing_ok=True)
+    rows, seen = [], set()
+    parent = parent_of(factory, number)
+    for who, by in ((number, ""), (parent, f"（母任務 #{parent} 掛的）")):
+        if not who:
+            continue
+        done = subprocess.run(["gh", "api", f"repos/{repo}/issues/{who}/dependencies/blocked_by",
+                               "--jq", "[.[] | {number, state}]"], cwd=factory, capture_output=True, text=True)
+        if done.returncode != 0:
+            rows.append(f"| #{who} 掛的 | 讀不到 | | |")
+            continue
+        for dep in json.loads(done.stdout or "[]"):
+            n = dep.get("number")
+            if n in seen or n == number:
+                continue
+            seen.add(n)
+            pr = subprocess.run(["gh", "pr", "view", f"task/{n}", "--json", "number,state,mergeCommit",
+                                 "--jq", "[.number, .state, (.mergeCommit.oid // \"\")] | @tsv"],
+                                cwd=factory, capture_output=True, text=True)
+            if pr.returncode != 0 or not pr.stdout.strip():
+                prs = "沒有自己的 PR"
+                inbase = "任務關了" if dep.get("state") == "closed" else "還沒"
+            else:
+                num, state, oid = (pr.stdout.strip().split("\t") + ["", ""])[:3]
+                prs = f"#{num} {state}" + (f"，合併 commit `{oid[:7]}`" if oid else "")
+                base = f"origin/{default_branch(factory)}"
+                inbase = "是" if oid and git(["merge-base", "--is-ancestor", oid, base], factory,
+                                             check=False).returncode == 0 else "還沒"
+            rows.append(f"| #{n}{by} | {dep.get('state')} | {prs} | {inbase} |")
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"# #{number} 等的那幾筆\n\n"
+        "派工寫的，派你之前剛查過 GitHub 的 blocked-by（腳手架 #242）。照這張表判斷它們做完了沒，"
+        "**不要從預設分支上有沒有那些檔案推測。**\n\n"
+        "| 任務 | 任務狀態 | PR | 在預設分支上了 |\n|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
+        "內文寫了要等、這張表卻沒有的那一筆，派工不知道它，也就不會等它。停下來，請廠主在 GitHub 上把它掛成 blocked-by。\n",
+        encoding="utf-8")
 
 
 def spec_reads_code(spec):
@@ -3868,6 +3933,9 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         if skill in SUGGEST_SKILLS:
             write_suggest_note(cwd, number, gates_for(factory, conf, ap, number, labels))
         write_resumed(cwd, number, skill, sig, outcomes)
+        if skill in WAIT_FOR_BLOCKERS:
+            repo = repo or repo_name(factory)
+            write_deps(factory, cwd, repo, number)
         last = outcomes.get(key) or {}
         if last.get("result") == "stopped" or last.get("answers"):
             write_answers(factory, cwd, number)

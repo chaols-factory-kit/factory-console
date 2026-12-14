@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-TW"><meta charset="utf-8"><title>不處理抽屜：拿掉動作</title>
+<style>
+body{font:14px sans-serif;margin:16px}
+.cols{display:flex;gap:24px;align-items:flex-start}
+.col{width:300px}
+.drawer{border:1px solid #888;border-radius:6px;padding:8px;height:420px;overflow:auto}
+.card{border:1px solid #bbb;border-radius:4px;padding:6px;margin-bottom:8px;cursor:pointer}
+.card b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.old{border-top:1px dashed #bbb;margin-top:6px;padding-top:6px;color:#888}
+.old textarea{width:100%}
+.hide-old .old{display:none}
+button{font:inherit}
+#msg{margin-top:8px;color:#555}
+</style>
+<h3>不處理抽屜：左邊現在，右邊這一筆之後（寫死的假資料）</h3>
+<p>資料量：<button data-n="0">0 筆</button> <button data-n="1">1 筆</button> <button data-n="12" id="def">12 筆</button> <button data-n="long">很長的標題</button></p>
+<div class="cols">
+<div class="col"><h4>現在</h4><div class="drawer" id="a"></div></div>
+<div class="col"><h4>之後（只有卡片）</h4><div class="drawer hide-old" id="b"></div></div>
+</div>
+<div id="msg">點右邊的卡片：到決定頁（這裡只顯示一行字）。</div>
+<script>
+function render(n){
+  for (const id of ["a","b"]) {
+    const el=document.getElementById(id); el.innerHTML="";
+    if(n==="0"){el.innerHTML='<p>這一站現在沒有任務</p>';continue;}
+    const count=n==="1"?1:n==="long"?1:12;
+    for(let i=1;i<=count;i++){
+      const t=n==="long"?"這是一個非常非常長的任務標題".repeat(6):"任務 "+(9000+i);
+      const c=document.createElement("div");c.className="card";
+      c.innerHTML="<b title='"+t+"'>#"+(9000+i)+" "+t+"</b>"
+        +"<div class='old'>判斷不做的理由<br>分辨站的留言<br><textarea aria-label='送回分辨的理由'></textarea><br><button>關掉</button> <button>送回分辨</button></div>";
+      c.onclick=()=>{document.getElementById("msg").textContent="到決定頁：#"+(9000+i)};
+      el.appendChild(c);
+    }
+  }
+}
+document.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>render(b.dataset.n));
+render("12");
+</script>
+</html>
