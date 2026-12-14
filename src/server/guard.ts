@@ -4,11 +4,18 @@ import { isLoopbackPeer, peerAllowed, readCookie, SESSION_COOKIE, type Pairing }
 export const CSP =
   "default-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'";
 
+// 有方案 port 時多一條 frame-src，只含方案 port 的兩個 origin（specs/plan-annotate design B1）。
+export function consoleCsp(annotatePort?: number): string {
+  if (annotatePort === undefined) return CSP;
+  return `${CSP}; frame-src http://127.0.0.1:${annotatePort} http://localhost:${annotatePort}`;
+}
+
 // 最外層：每一個回應都帶，包括 403、404。不回任何 Access-Control-Allow-*。
-export function securityHeaders(): MiddlewareHandler {
+export function securityHeaders(annotatePort?: number): MiddlewareHandler {
+  const csp = consoleCsp(annotatePort);
   return async (c, next) => {
     await next();
-    c.res.headers.set("Content-Security-Policy", CSP);
+    c.res.headers.set("Content-Security-Policy", csp);
     c.res.headers.set("X-Content-Type-Options", "nosniff");
     c.res.headers.set("Referrer-Policy", "no-referrer");
   };

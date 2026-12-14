@@ -34,6 +34,8 @@ import type { CacheControl, ReadSource } from "./source/types.ts";
 
 export interface AppOptions {
   port: number;
+  // 方案 port。由 main.ts 注入；有給控制台的 CSP 才多 frame-src。
+  annotatePort?: number;
   repo: string;
   source: Source;
   // 由 main.ts 注入。app 不匯入 credential，拿不到憑證本身。
@@ -120,7 +122,7 @@ export function createApp(opts: AppOptions): Hono {
 
   // 最外層，在 securityHeaders 之前，被 guard 擋下的請求也記一行。
   if (opts.monitorLog) app.use("*", monitorLog(opts.monitorLog));
-  app.use("*", securityHeaders());
+  app.use("*", securityHeaders(opts.annotatePort));
   app.use("*", guard(opts.port, opts.lan));
   if (opts.lan?.pairing) registerPairRoutes(app, opts.lan.pairing);
 

@@ -61,7 +61,7 @@ describe("GET /api/specs", () => {
     const res = await get(app, "/api/specs");
     expect(res.status).toBe(200);
     const { specs } = (await res.json()) as { specs: { name: string; phase: string }[] };
-    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "gamma", "parent-demo", "refresh-demo"]);
+    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "gamma", "parent-demo", "plan-demo", "refresh-demo"]);
   });
 
   it("沒有讀取來源回 404", async () => {
