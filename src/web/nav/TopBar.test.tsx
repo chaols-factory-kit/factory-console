@@ -176,7 +176,7 @@ describe("2.1 頂端一條", () => {
     const tasks = [waiting(1), waiting(2), waiting(3)];
     const host = await render({ tasks, children: <WaitingList tasks={tasks} now={info.now} /> });
     const col = host.querySelector(".waiting-col")!;
-    expect(col.querySelector(".heading-title")!.textContent).toBe("待決定");
+    expect(col.querySelector(".heading-title")!.textContent).toBe("待決定任務");
     expect(navLinks(host)[1]!.querySelector(".nav-count")!.textContent).toBe(String(col.querySelectorAll("[data-card]").length));
   });
 
