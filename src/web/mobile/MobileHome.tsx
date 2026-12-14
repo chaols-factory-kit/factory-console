@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Task, WaitingItem } from "../../shared/model.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
+import { StationName } from "../icons/StationName.tsx";
 import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
@@ -42,9 +43,9 @@ function resolve(task: Task, specs: SpecRef[]): Resolved {
   return { kind: "other", item: { ...first, kind: "other" } };
 }
 
-function kindText(r: Resolved): string {
+function kindText(r: Resolved): ReactNode {
   if (r.kind === "spec-gate") return `規格關卡：${r.item.gate ?? ""}`;
-  if (r.kind === "triage-question") return "分辨站的提問";
+  if (r.kind === "triage-question") return <StationName box="分辨">站的提問</StationName>;
   return r.item.text;
 }
 

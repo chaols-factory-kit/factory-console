@@ -4,6 +4,7 @@ import type { CompareSide, Station, Task, TimelineResponse } from "../../../shar
 import { MIN_COMPLETED } from "../../../shared/timeline.ts";
 import { ChangeDown, ChangeSame, ChangeUp } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
+import { StationName } from "../../icons/StationName.tsx";
 import { Msg } from "./ChartParts.tsx";
 import { absTime, type Change, changeOf, changeText, durationText, NO_RECORD } from "./format.ts";
 
@@ -35,7 +36,7 @@ function earliestClosed(tasks: Task[] | null): number | null {
 
 interface Row {
   key: string;
-  label: string;
+  label: ReactNode;
   before: number | null;
   after: number | null;
   kind: "count" | "time";
@@ -51,7 +52,7 @@ function stationRows(b: CompareSide, a: CompareSide): Row[] {
   const pick = (side: CompareSide, st: Station): number | null => side.stations.find((s) => s.station === st)?.median_ms ?? null;
   return names.map((st) => ({
     key: `st-${st}`,
-    label: `${st}站一輪的時間（中位數）`,
+    label: <StationName box={st}>站一輪的時間（中位數）</StationName>,
     before: pick(b, st),
     after: pick(a, st),
     kind: "time",

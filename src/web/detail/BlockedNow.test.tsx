@@ -54,6 +54,7 @@ describe("詳細頁「目前」段：在等誰與來源", () => {
     expect(out).toContain('href="#/task/10"');
     expect(out).toContain("實作");
     expect(out).not.toContain("主任務掛的");
+    expect(out).toMatch(/class="station-name"><svg[\s\S]*?<\/svg><span class="station-name-text">實作</);
   });
 
   it("主任務擋：標「主任務掛的」", () => {

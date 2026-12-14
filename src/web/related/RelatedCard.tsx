@@ -4,6 +4,7 @@ import type { RelatedCard as Card, RelatedKind } from "../../shared/related.ts";
 import { historyOf } from "../../shared/related.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Blocked, Child, Parent } from "../icons/index.ts";
+import { StationName } from "../icons/StationName.tsx";
 import { formatTime } from "../time.ts";
 
 const KIND_TEXT: Record<RelatedKind, { icon: ReactNode; text: string }> = {
@@ -14,10 +15,11 @@ const KIND_TEXT: Record<RelatedKind, { icon: ReactNode; text: string }> = {
   mentioned_by: { icon: "@", text: "提到這筆" },
 };
 
-function placeText(card: Card): string {
+function placeText(card: Card): ReactNode {
   if (card.task === null) return "讀不到";
   if (card.task.state === "closed") return "已關掉";
-  return card.task.place?.box ?? "讀不到";
+  const box = card.task.place?.box;
+  return box === undefined ? "讀不到" : <StationName box={box} />;
 }
 
 // 一張卡。原生 <details>：預設收起，不產生 button。內文與歷史一律文字節點。

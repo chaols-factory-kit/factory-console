@@ -4,6 +4,7 @@ import { CONTAINER_STATE_TEXT } from "../../shared/container-rules.ts";
 import type { ContainerView } from "../../shared/model.ts";
 import { Failed, Running } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { StationName } from "../icons/StationName.tsx";
 import { LogView } from "./LogView.tsx";
 
 // 整數秒轉成「12 分 40 秒」。零的單位不寫。
@@ -31,7 +32,7 @@ export function ContainerCard({ container: c }: { container: ContainerView }): R
         <div>
           <div className="container-name">{c.name}</div>
           <div className="container-meta">
-            站：{c.station ?? c.skill ?? "不明"}　跑了：{c.elapsed_s === null ? "沒有" : formatElapsed(c.elapsed_s)}
+            站：{c.station === null ? (c.skill ?? "不明") : <StationName box={c.station} />}　跑了：{c.elapsed_s === null ? "沒有" : formatElapsed(c.elapsed_s)}
           </div>
         </div>
       </div>
