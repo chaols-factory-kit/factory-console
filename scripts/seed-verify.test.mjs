@@ -106,8 +106,8 @@ describe("seed-verify", () => {
     try {
       edit(dir, "issues.json", (d) => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、入口之後直接停在待裁決，也是表外的路，一起拿掉。
-        // #804 也是（實作之後直接停在待裁決），一起拿掉。
-        d.issues = d.issues.filter((i) => i.number !== 115 && i.number !== 308 && i.number !== 310 && i.number !== 804);
+        // #814 也是（實作之後直接停在待裁決），一起拿掉。
+        d.issues = d.issues.filter((i) => i.number !== 115 && i.number !== 308 && i.number !== 310 && i.number !== 814);
         return d;
       });
       const r = run(dir);
@@ -218,8 +218,8 @@ describe("seed-verify", () => {
     ["只有一筆的脈絡", [197]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
-    // #805、#806 是 parent-waiting-children 補的：已關的子單，主單 #801 還開著。
-    ["已關的子單而主單還開著", [117, 199, 212, 805, 806, ...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
+    // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
+    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, ...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
   ];
   for (const [name, numbers] of historyCases) {
     it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () => {
@@ -261,6 +261,7 @@ describe("seed-verify", () => {
   const ADDED_REVIEW = [166, 167, 168, 169]; // 審查關卡
   const ADDED_UI = [170, 171, 172]; // 畫面分支
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
+  const ADDED_STOPPED = [801, 802, 803]; // dispatch-stopped-owner 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
   const ADDED_SEV_QUEUED = [204, 205, 206, 208, 209, 210];
   // #259 是 status-fix 補的：只帶 fac-needs-decision，在待決定框。
@@ -273,10 +274,10 @@ describe("seed-verify", () => {
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
   // #251–#257 是 layout-overflow-fix 補的極端資料：全在實作框，讓同一站超過 30 筆。
   const ADDED_EXTREME_QUEUED = [251, 252, 253, 254, 255, 256, 257];
-  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_INFO, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264];
+  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_INFO, ...ADDED_STOPPED, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264];
   // subtask-of-parent 補的主任務與子任務。它們也帶關卡與長標題，各種「缺一種」的測試要把它們一起拿掉。
-  // #801–#806 是 parent-waiting-children 補的母任務與五筆子任務（規格框、實作框、待決定框、已關）。
-  const ADDED_PARENT_WAITING = [801, 802, 803, 804, 805, 806];
+  // #811–#816 是 parent-waiting-children 補的母任務與五筆子任務（規格框、實作框、待決定框、已關）。
+  const ADDED_PARENT_WAITING = [811, 812, 813, 814, 815, 816];
   const ADDED_SUBTASK = [501, 1201, ...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
@@ -304,7 +305,7 @@ describe("seed-verify", () => {
   };
 
   const coverage = [
-    ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 124, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_UI])],
+    ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 124, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_UI, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)) || i.labels.includes("ui-branch"));
       return d;
@@ -313,7 +314,7 @@ describe("seed-verify", () => {
     ["實作框的任務不到 13 筆", keepImplement(12)],
     ["沒有規格關卡等廠主的任務", dropIssues([103, 114, 327])],
     ["沒有審查關卡等廠主的任務", dropIssues([109, ...ADDED_REVIEW])],
-    ["沒有驗證關卡等廠主的任務", dropIssues([110, 160, 161, 162])],
+    ["沒有驗證關卡等廠主的任務", dropIssues([110, 160, 161, 162, ...ADDED_STOPPED])],
     ["沒有補資訊等廠主的任務", dropIssues([104, ...ADDED_INFO])],
     ["沒有畫面分支等廠主的任務", dropIssues([124, ...ADDED_UI])],
     ["沒有等超過一天的 waiting", dropIssues([103, 104, 105, 106, 109, 110, 114, 160, 161, 162, ...ADDED_ALL])],
@@ -321,7 +322,7 @@ describe("seed-verify", () => {
     ["關卡上的任務沒有「讀不到 Docker」這一種", dropIssues([109])],
     ["關卡上的任務沒有「最後一輪失敗而 Docker 上沒有容器」這一種", dropIssues([161])],
     ["關卡上的任務沒有「容器失敗加最後一輪失敗（兩種同時）」這一種", dropIssues([160])],
-    ["關卡上的任務沒有「三種都不成立」這一種", dropIssues([103, 110, 114, 162, 327, ...ADDED_REVIEW])],
+    ["關卡上的任務沒有「三種都不成立」這一種", dropIssues([103, 110, 114, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
   ];
   for (const [message, mutate] of coverage) {
     it(`缺「${message}」就失敗並指出`, () => {
@@ -627,16 +628,16 @@ describe("seed-verify", () => {
         // subtask-of-parent 補的待決定子任務：自己的 parent 與主任務列的 sub_issues 都要拿掉
         delete byNum(d, 515).relations;
         byNum(d, 1201).relations.sub_issues = byNum(d, 1201).relations.sub_issues.filter((n) => n !== 515);
-        // parent-waiting-children 補的待決定子任務 #804，與母任務列的 sub_issues。
-        delete byNum(d, 804).relations;
-        byNum(d, 801).relations.sub_issues = byNum(d, 801).relations.sub_issues.filter((n) => n !== 804);
+        // parent-waiting-children 補的待決定子任務 #814，與母任務列的 sub_issues。
+        delete byNum(d, 814).relations;
+        byNum(d, 811).relations.sub_issues = byNum(d, 811).relations.sub_issues.filter((n) => n !== 814);
       },
     ],
     [
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [

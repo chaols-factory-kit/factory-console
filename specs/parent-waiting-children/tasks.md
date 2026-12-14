@@ -21,7 +21,7 @@
   - `seed/issues.json` 加一筆 `implementing` 的母任務，底下 5 筆子任務：1 筆實作中、1 筆排隊、1 筆停在待裁決、2 筆關了；`seed/specs/parent-demo/spec.json`、`tasks.md` 新增，塊數 5
   - 可觀察完成狀態：seed 模式開首頁，那筆母任務在規格框；`seed/specs/parent-demo/tasks.md` 的塊數等於掛上的子任務筆數；`seed.test.ts` 載入不報錯
   - 驗證：沒有可操作的畫面。證據指向測試（畫面由第 2 塊錄）
-  - _偏離原計畫：新增的 #801–#806 讓幾個既有的 seed 檢查多了符合者，所以一併改了 `seed/poll/clear.json`（#801、#804 換成 fac-ready，否則「套用後待決定要是 0 筆」紅）、`seed/dispatch-running.json`（#802 在跑）、`scripts/seed-verify.test.mjs`（六支「拿掉一種就紅」的測試把 #801–#806 一起拿掉）、`src/server/routes.tasks.test.ts` 與 `routes.specs.test.ts` 的清單。_
+  - _偏離原計畫：新增的 #811–#816 讓幾個既有的 seed 檢查多了符合者，所以一併改了 `seed/poll/clear.json`（#811、#814 換成 fac-ready，否則「套用後待決定要是 0 筆」紅）、`seed/dispatch-running.json`（#812 在跑）、`scripts/seed-verify.test.mjs`（六支「拿掉一種就紅」的測試把 #811–#816 一起拿掉）、`src/server/routes.tasks.test.ts` 與 `routes.specs.test.ts` 的清單。編號原本是 #801–#806，與 main 上 dispatch-stopped-owner 的 #801–#803 撞號，合併時改成 #811–#816。_
   - _Requirements: 1.1, 2.2_
   - _Boundary: 判斷與資料_
 
