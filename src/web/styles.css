@@ -3360,12 +3360,15 @@ svg.tabler-icon {
   border-left-width: 6px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--warn) 12%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.stale-reason {
-  margin: 4px 0 0;
+.stale-line {
+  margin: 0;
+  min-width: 0;
   overflow-wrap: anywhere;
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 13px;
+  font-weight: 700;
 }
 
 /* 已完成頁：兩欄，左脈絡表、右來龍去脈。窄的時候疊起來。顏色走 Mantine 變數，亮暗自動跟。 */
