@@ -1,7 +1,7 @@
 # 實作任務 — queued-and-holding-card
 
-- [ ] 1. 第四張卡
-- [ ] 1.1 `computeCards` 算合計與 free 筆數
+- [x] 1. 第四張卡
+- [x] 1.1 `computeCards` 算合計與 free 筆數
   - 待派工卡的 `label` 改成「待派工與等待中」
   - `count` 是 free 加 waiting；`queuedCounts.pending > 0` 時是 free
   - `Card` 加 `queuedFree`，待派工卡填 free 筆數，其他卡填 0
@@ -9,7 +9,7 @@
   - 可觀察完成狀態：測試裡，3 筆待派工加 2 筆等待中，`count` 是 5、`queuedFree` 是 3、`blocked` 是 2、`items` 有 3 筆；關聯未知的任務不進 `count`；關係還沒讀時 `count` 等於 free；沒有任何排隊任務時 `count` 是 0
   - _Requirements: 1.1, 1.2, 1.4, 1.5, 2.1, 2.2_
   - _Boundary: 第四張卡_
-- [ ] 1.2 `StatusCard` 寫那一行、空狀態與變淡
+- [x] 1.2 `StatusCard` 寫那一行、空狀態與變淡
   - 那一行：「待派工 N・等待中 M」，K 大於 0 才接「・關聯未知 K」
   - 關係還沒讀時寫「待派工 N・關係還沒讀」，不寫等待中的數字
   - 下段 `items` 是空而 `blocked > 0` 時寫「沒有待派工的任務」；`count` 是 0 時寫「沒有任務」
