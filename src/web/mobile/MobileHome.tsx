@@ -5,6 +5,7 @@ import { StationName } from "../icons/StationName.tsx";
 import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
+import { UiTag } from "../state/UiTag.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { ageOf } from "../state/AgeBadge.tsx";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
@@ -76,17 +77,20 @@ export function MobileHome(props: MobileHomeProps): ReactNode {
 function CardTitle({ task }: { task: Task }): ReactNode {
   const v = useSubtask(task);
   return (
-    <p className="m-card-title">
-      #{task.number}
-      {v.of === null ? null : (
-        <>
-          {" "}
-          <OfParent of={v.of} link={false} />
-        </>
-      )}
-      {"　"}
-      {v.shown}
-    </p>
+    <div className="title-row">
+      <p className="m-card-title">
+        #{task.number}
+        {v.of === null ? null : (
+          <>
+            {" "}
+            <OfParent of={v.of} link={false} />
+          </>
+        )}
+        {"　"}
+        {v.shown}
+      </p>
+      <UiTag task={task} />
+    </div>
   );
 }
 

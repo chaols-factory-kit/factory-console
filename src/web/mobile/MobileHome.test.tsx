@@ -92,6 +92,18 @@ describe("手機首頁的前情知識入口", () => {
   });
 });
 
+describe("手機首頁：有畫面標籤", () => {
+  it("帶 has_ui 的 spec-gate 有標籤，沒帶的沒有任何標籤；標題很長標籤仍在", async () => {
+    const withUi = task(21, "規格關卡", "waiting", "2026-01-10T09:00:00Z", [{ ...gate, has_ui: true }], LONG);
+    const without = task(22, "規格關卡", "waiting", "2026-01-10T09:00:00Z", [gate]);
+    const host = await mount({ tasks: [withUi, without] });
+    const [a, b] = cards(host).sort((x, y) => (x.textContent!.includes("#21") ? -1 : y.textContent!.includes("#21") ? 1 : 0));
+    expect(a!.querySelector(".ui-tag")?.textContent).toBe("有畫面");
+    expect(b!.querySelector(".ui-tag")).toBeNull();
+    expect(b!.textContent).not.toContain("沒有畫面");
+  });
+});
+
 describe("手機首頁：待裁決卡片的來源", () => {
   const decided = (n: number, from: Task["place"] extends infer P ? (P extends { stopped_from: infer S } ? S : never) : never, title?: string): Task => {
     const t = task(n, "待裁決", "waiting", "2026-01-10T09:00:00Z", [other], title);

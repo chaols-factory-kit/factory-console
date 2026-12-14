@@ -8,6 +8,7 @@ import { SEVERITY } from "../../shared/severity.ts";
 import { BAR } from "../map/MapCard.tsx";
 import { groupWaiting, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
+import { UiTag } from "../state/UiTag.tsx";
 import { waitingTasks } from "../map/PipelineMap.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
@@ -54,7 +55,10 @@ export function WaitingList({
           {view.of === null ? null : <OfParent of={view.of} link={false} />}
           <AgeBadge now={now} since={place.since} />
         </div>
-        <p className="waiting-title" title={view.shown}>{view.shown}</p>
+        <div className="title-row">
+          <p className="waiting-title" title={view.shown}>{view.shown}</p>
+          <UiTag task={t} />
+        </div>
         {handling === "parked" ? null : (
           <p className="waiting-what">
             <TaskHandlingNote task={t} handling={handling} />
