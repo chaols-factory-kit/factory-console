@@ -20,6 +20,7 @@ import { useQuota } from "./quota/useQuota.ts";
 import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
+import { ReadyRegistry } from "./ready/ReadyRegistry.tsx";
 import { parseRoute, type Route } from "./route.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
@@ -153,6 +154,13 @@ function closedToRead(route: Route, tasks: Task[] | null): { numbers: number[]; 
     return { numbers, key: numbers.length === 0 ? null : "done" };
   }
   return { numbers: [], key: null };
+}
+
+// 登記處的換頁 key：路由的 page 加編號或名字。key 一變，整份登記重設。
+function routeKeyOf(route: Route): string {
+  const r = route as { page: string; number?: number | null; name?: string; raw?: string; lesson?: string };
+  const id = r.number ?? r.name ?? r.raw ?? r.lesson ?? "";
+  return `${r.page}:${String(id)}`;
 }
 
 export function App(): ReactNode {
@@ -360,7 +368,7 @@ function AppBody(): ReactNode {
       <UsageMenuProvider value={usageMenu}>
         <RelationsRetryContext.Provider value={relationsRetry}>
           <SubtaskProvider tasks={pageTasks} relations={relations}>
-            {render()}
+            <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
           </SubtaskProvider>
         </RelationsRetryContext.Provider>
       </UsageMenuProvider>
