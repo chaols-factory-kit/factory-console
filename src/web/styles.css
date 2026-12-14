@@ -461,6 +461,18 @@
   align-items: center;
   width: 52px;
 }
+/* 「需求」那一格的三段式：切換在上，說明字在下。 */
+.settings-three-col {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.settings-three-note {
+  font-size: var(--mantine-font-size-xs);
+  opacity: 0.7;
+}
 .settings-switch {
   display: inline-flex;
   align-items: center;
