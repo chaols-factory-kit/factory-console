@@ -68,4 +68,16 @@ describe("Timeline", () => {
     expect(rows[1]!.textContent).toContain("撕掉");
     expect(rows[1]!.textContent).toContain("fac-ready");
   });
+  it("每一列的站名前面有圖示，字不變", async () => {
+    const host = await mount([view("入口", [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }])]);
+    const name = host.querySelector("[data-row] .station-name")!;
+    expect(name.firstElementChild!.tagName.toLowerCase()).toBe("svg");
+    expect(name.textContent).toBe("入口");
+  });
+  it("沒有站別的那一列不畫圖示", async () => {
+    const host = await mount([view("" as Station, [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }])]);
+    expect(host.querySelectorAll("[data-row]").length).toBe(1);
+    expect(host.querySelector("[data-row] .station-name")).toBeNull();
+    expect(host.querySelector("[data-row] svg")).toBeNull();
+  });
 });
