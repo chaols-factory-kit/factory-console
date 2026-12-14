@@ -1,7 +1,7 @@
 # 實作任務 — card-family-highlight
 
-- [ ] 1. 家族算法
-- [ ] 1.1 新增 `familyOf`
+- [x] 1. 家族算法
+- [x] 1.1 新增 `familyOf`
   - 新增 `src/shared/family.ts`：`familyOf(picked, tasks, relationOf)` 回 `Map<編號, "parent"｜"child"｜"sibling"> | null`，規則照 design 6.1
   - 只讀 `Relations` 的 `status`、`parent`、`children`，不讀 `Task.body`
   - 可觀察完成狀態：`family.test.ts` 通過，涵蓋：點主任務（其他都是子）、點子任務（主任務是父、同主任務的其他子任務是兄）、子任務自己有子任務（它的子任務是子，不追孫）、主任務不在任務清單裡但兄弟仍推得出、點的那筆 `Relations` 不是 `ok` 回 `null`、沒有主任務也沒有子任務回 `null`、一個編號兩種身分取「父」「子」「兄」的第一個、結果不含點的那一筆自己；測試裡沒有 `body` 欄位的讀取
