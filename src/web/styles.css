@@ -2026,6 +2026,29 @@ button.status-pos {
 .waiting-title {
   font-weight: 600;
 }
+/* 標題在左、標籤在右。標題先被截，標籤不被擠掉。 */
+.title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.title-row > p {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-tag {
+  flex-shrink: 0;
+  margin-top: 4px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .waiting-what {
   font-size: 13px;
 }

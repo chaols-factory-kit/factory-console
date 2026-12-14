@@ -43,8 +43,8 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
   - _Boundary: C. 設定頁三段式_
 
-- [ ] 4. D. 卡片標籤（等 A 與 B）
-- [ ] 4.1 待決定卡片與手機首頁的標籤
+- [x] 4. D. 卡片標籤（等 A 與 B）
+- [x] 4.1 待決定卡片與手機首頁的標籤
   - 新增 `src/web/state/UiTag.tsx`，畫「有畫面」；`WaitingList.tsx` 與 `MobileHome.tsx` 的卡片在標題之後畫它，條件是 `line.waiting_items` 有 spec-gate 項目帶 `has_ui`
   - `src/web/styles.css`：標籤 `flex-shrink: 0`，標題照現有樣式截斷
   - 可觀察完成狀態：元件測試顯示帶 `has_ui` 的任務卡片有「有畫面」字，沒帶的沒有任何標籤、也沒有「沒有畫面」；標題很長時標籤節點仍在
