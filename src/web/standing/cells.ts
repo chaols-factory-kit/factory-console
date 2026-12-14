@@ -58,6 +58,8 @@ export interface Card {
   slow?: number | null;
   // 待派工卡：讀不到擋住者的筆數。
   blockedUnknown?: number;
+  // 只有待派工卡有值：待派工（free）的筆數，其他卡是 0。count 是它加等待中。
+  queuedFree: number;
   // 異常卡：三個原因各幾筆。一筆可以同時算兩個，總和可大於 count。
   anomalyReasons?: { multi: number; pr: number; off: number };
 }
@@ -206,6 +208,7 @@ export function computeCards(
       max: null,
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       handling: waitingCount,
     },
     {
@@ -217,6 +220,7 @@ export function computeCards(
       max: null,
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       severity: { major: major.filter(isMajor).length, important: major.filter((x) => !isMajor(x)).length },
     },
     {
@@ -228,12 +232,15 @@ export function computeCards(
       max: validMax(runs?.max),
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       slow: runs === null || !runs.ok ? null : runningList.filter((i) => i.alert).length,
     },
     {
       key: "queued",
-      label: "待派工",
-      count: queued.length,
+      label: "待派工與等待中",
+      // 關係還沒讀時不知道誰在等，只算 free；關聯未知的不進合計。
+      count: queuedCounts.pending > 0 ? queuedCounts.free : queuedCounts.free + queuedCounts.waiting,
+      queuedFree: queuedCounts.free,
       items: queuedItems,
       failed: false,
       max: null,
@@ -250,6 +257,7 @@ export function computeCards(
       max: null,
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       anomalyReasons: countReasons(anomaly),
     },
   ];

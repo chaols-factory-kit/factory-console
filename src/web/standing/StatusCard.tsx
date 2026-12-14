@@ -50,6 +50,7 @@ function Empty({ card }: { card: Card }): ReactNode {
   // 讀取失敗不畫成空狀態：failed 先判，即使讀得到的筆數是 0。
   if (card.failed) return <Text fz={13} c="red.6">讀取失敗</Text>;
   if (card.count === 0) return <Text fz={13} c="dimmed">沒有任務</Text>;
+  if (card.key === "queued" && card.blocked > 0 && !card.blockedPending) return <Text fz={13} c="dimmed">沒有待派工的任務</Text>;
   return <Text fz={13} c="dimmed">沒有可顯示的時間</Text>;
 }
 
@@ -89,7 +90,7 @@ function ItemRow({ item, animate }: { item: Card["items"][number]; animate: bool
 }
 
 // 筆數下方的補充一行，只寫數字。待決定卡有自己的 handling 那一行，不在這裡。
-// 整行不畫：進行中讀取失敗、待派工關係還沒讀、異常沒有任務。
+// 整行不畫：進行中讀取失敗、異常沒有任務。
 function extra(card: Card): ReactNode {
   const num = (n: number, attr: string): ReactNode => (
     <span className="num-tabular" {...{ [attr]: "" }}>
@@ -112,10 +113,16 @@ function extra(card: Card): ReactNode {
         </div>
       );
     case "queued":
-      if (card.blockedPending) return null;
+      if (card.blockedPending) {
+        return (
+          <div className="status-extra" data-extra="">
+            待派工 {num(card.queuedFree, "data-free")}・關係還沒讀
+          </div>
+        );
+      }
       return (
         <div className="status-extra" data-extra="">
-          等待中 {num(card.blocked, "data-blocked")}
+          待派工 {num(card.queuedFree, "data-free")}・等待中 {num(card.blocked, "data-blocked")}
           {card.blockedUnknown === undefined || card.blockedUnknown === 0 ? null : (
             <>
               ・關聯未知 {num(card.blockedUnknown, "data-unknown")}
@@ -162,7 +169,7 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
   const total = card.items.length;
   const pos = `${rangeOf(index, span)}/${total}`;
   const alert = card.items.some((i) => i.alert);
-  const faded = card.count === 0 && card.blocked === 0 && !card.blockedPending;
+  const faded = card.count === 0 && !card.blockedPending;
   const cls = ["status-card", `is-${card.key}`, faded ? "is-zero" : ""].filter(Boolean).join(" ");
 
   return (
