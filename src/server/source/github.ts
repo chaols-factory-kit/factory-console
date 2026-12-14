@@ -1,4 +1,5 @@
 import { Octokit } from "octokit";
+import type { QueueEvent, QueueState, QueueTrail } from "../../shared/queue.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
@@ -51,6 +52,11 @@ const MAX_PAGES = 50;
 const MAX_RELATION_INFLIGHT = 50;
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const QUEUE_LIST_QUERY =
+  "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){defaultBranchRef{name mergeQueue{entries(first:100){nodes{position state pullRequest{number}}}}}}}";
+const QUEUE_TRAIL_QUERY =
+  "query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){timelineItems(first:100,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason}}}}}}";
 
 function isNotFound(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { status?: number }).status === 404;
@@ -165,6 +171,26 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
     return String(r.default_branch);
   }
 
+  // GraphQL。回應裡有 errors 一律丟例外。不帶 owner/repo 的路徑參數，變數自己給。
+  async function graphql(query: string, variables: Record<string, unknown>): Promise<Json> {
+    let res: { data: unknown; headers?: Record<string, unknown> };
+    try {
+      res = await octokit.request("POST /graphql", { query, variables });
+    } catch (e) {
+      lastRate = parseRate((e as { response?: { headers?: unknown } } | null)?.response?.headers) ?? lastRate;
+      throw e;
+    }
+    lastRate = parseRate(res.headers) ?? lastRate;
+    const body = res.data as Json;
+    if (Array.isArray(body?.errors) && body.errors.length > 0) {
+      throw new Error(String(body.errors[0]?.message ?? "GraphQL 回了錯誤"));
+    }
+    if (!body?.data) throw new Error("GraphQL 沒有回 data");
+    return body.data as Json;
+  }
+
+  const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
   async function ciState(sha: string): Promise<CiState> {
     const runs = ((await get("GET /repos/{owner}/{repo}/commits/{ref}/check-runs", { ref: sha })) as Json)
       .check_runs as Json[];
@@ -201,6 +227,8 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
       state: p.merged_at ? "merged" : p.state === "open" ? "open" : "closed",
       head_sha: sha,
       ci,
+      // 清單裡沒有 mergeable_state，單筆才有。unknown 與沒有都當作不落後。
+      behind: p.mergeable_state === "behind",
       reviews: reviews.map((r) => ({
         state: String(r.state),
         body: r.body ?? "",
@@ -483,6 +511,70 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
         }
       }
       return out;
+    },
+
+    // 預設分支的佇列：一次 GraphQL 讀清單，一次 ruleset 判有沒有開。任何一步讀不到都是 unreadable，不是 off。
+    async getMergeQueue(): Promise<QueueState> {
+      try {
+        const data = await graphql(QUEUE_LIST_QUERY, { owner, repo });
+        const ref = data.repository?.defaultBranchRef;
+        const branch = String(ref?.name ?? "");
+        if (!branch) return { status: "unreadable", reason: "讀不到預設分支" };
+        const rules = (await get("GET /repos/{owner}/{repo}/rules/branches/{branch}", { branch })) as Json[];
+        if (!Array.isArray(rules)) return { status: "unreadable", reason: "讀不到分支規則" };
+        if (!rules.some((r) => r?.type === "merge_queue")) return { status: "off" };
+        const nodes = (ref?.mergeQueue?.entries?.nodes ?? []) as Json[];
+        return {
+          status: "ok",
+          entries: nodes
+            .filter((n) => typeof n?.pullRequest?.number === "number")
+            .map((n) => ({
+              pull: n.pullRequest.number as number,
+              position: Number(n.position),
+              state: String(n.state ?? ""),
+            })),
+        };
+      } catch (e) {
+        return { status: "unreadable", reason: errText(e) };
+      }
+    },
+
+    // 一個 PR 的經過：時間線事件一次、merge group 的 run 清單一次。run 讀不到只是不連 CI。
+    async getQueueTrail(pull: number): Promise<QueueTrail> {
+      try {
+        const [data, runs] = await Promise.all([
+          graphql(QUEUE_TRAIL_QUERY, { owner, repo, n: pull }),
+          get("GET /repos/{owner}/{repo}/actions/runs", { event: "merge_group", per_page: PER_PAGE }).then(
+            (r) => ((r as Json).workflow_runs ?? []) as Json[],
+            () => [] as Json[],
+          ),
+        ]);
+        const nodes = (data.repository?.pullRequest?.timelineItems?.nodes ?? []) as Json[];
+        const mark = `/pr-${pull}-`;
+        const mine = runs
+          .filter((r) => String(r.head_branch ?? "").includes(mark))
+          .map((r) => ({ at: String(r.created_at ?? ""), url: String(r.html_url ?? "") }))
+          .filter((r) => r.url !== "")
+          .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+        const events: QueueEvent[] = nodes
+          .map((n): QueueEvent => {
+            const at = String(n.createdAt);
+            const removed = n.__typename === "RemovedFromMergeQueueEvent";
+            const reason = removed && n.reason != null ? String(n.reason) : null;
+            const failed = reason !== null && reason.toLowerCase() === "failed_checks";
+            const run = failed ? mine.find((r) => Date.parse(r.at) >= Date.parse(at)) : undefined;
+            return { at, kind: removed ? "removed" : "enqueued", reason, ci_url: run?.url ?? null };
+          })
+          .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+        return {
+          status: "ok",
+          events,
+          enqueued: events.filter((e) => e.kind === "enqueued").length,
+          removed: events.filter((e) => e.kind === "removed").length,
+        };
+      } catch (e) {
+        return { status: "unreadable", reason: errText(e) };
+      }
     },
 
     async listPulls(onProgress?: OnProgress): Promise<PullInfo[]> {

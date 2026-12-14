@@ -2,20 +2,21 @@
 
 塊的編號以這一份為準（`design.md` 第 3 節的編號不同，名字一樣）。順序：塊 1 先做；塊 2（名詞表與預覽資料）等 1；塊 3（卡片與待決定）、塊 4（詳細頁兩塊）等 1 與 2；塊 5（合併按鈕走佇列）沒有畫面要錄初始資料，只等 1。`design.md` 第 3 節的順序「1 → 5 → 2、3、4」是設計的編號，對到這裡就是「佇列讀取 → 名詞表與預覽資料 → 其餘三塊」。
 
-- [ ] 1. 佇列讀取與型別
-- [ ] 1.1 型別與純函式
+- [x] 1. 佇列讀取與型別
+- [x] 1.1 型別與純函式
   - 新增 `src/shared/queue.ts`：`QueueState`、`QueueTrail`、`isQueued`、`whoIsMoving`、`kickedWithoutOwner`，「一輪」的常數
   - `src/shared/model.ts`：`PullRequest` 加 `queue`
   - 可觀察完成狀態：`queue.test.ts` 對 `whoIsMoving` 有 Requirement 2 第 3 到 12 條各一個案例，並有「同時被移出又落後」的順序案例；`kickedWithoutOwner` 有剛好一輪邊界前後、PR 已關、重新送進去四個案例；沒有任何畫面或路由用到它們，`npm test` 綠
   - _Requirements: 1.3, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 2.12_
   - _Boundary: 佇列讀取與型別_
-- [ ] 1.2 從 GitHub 讀佇列與經過
+- [x] 1.2 從 GitHub 讀佇列與經過
   - `src/server/source/types.ts`：`ReadSource` 加 `getMergeQueue`、`getQueueTrail`；`PullInfo` 加 `behind`
   - `src/server/source/github.ts` 實作；`cached.ts` 透傳，不進快取
   - 可觀察完成狀態：測試用假的 GitHub 回應斷言三種結果：`ok` 帶清單與位置、`off`、讀失敗回 `unreadable` 而不是 `off`；`getQueueTrail` 的 `failed_checks` 那一列帶 `ci_url`，找不到 CI 時是 `null`；`mergeable_state` 為 `unknown` 時 `behind` 是 `false`
+  - _偏離原計畫：`PullInfo.behind` 與 `PullRequest.queue` 做成選填，原本寫必填。必填會讓幾十個既有測試的 PR 物件都要補欄位，而這一塊沒有人讀它們。github.ts 一律填 behind。另外 `seed.ts` 先放兩個空的 `getMergeQueue`（off）與 `getQueueTrail`（空陣列），好讓 `ReadSource` 型別過；真正的 seed 資料是塊 2.1。_
   - _Requirements: 1.2, 2.12, 3.2, 3.6_
   - _Boundary: 佇列讀取與型別_
-- [ ] 1.3 請求預算測試
+- [x] 1.3 請求預算測試
   - 可觀察完成狀態：測試數出輪詢 N 輪對 GitHub 的佇列清單請求恰好 N 次，有寫死的上限，超過就紅；它跑在 `checks.json` 的 `commands.test` 裡
   - _Requirements: 1.1_
   - _Boundary: 佇列讀取與型別_

@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import { createCachedSource } from "./cached.ts";
+import { createGithubSource, type OctokitLike } from "./github.ts";
+
+type Handler = (params: Record<string, unknown>) => unknown;
+
+function fake(handlers: Record<string, Handler>) {
+  const calls: { route: string; params: Record<string, unknown> }[] = [];
+  const octokit: OctokitLike = {
+    request: async (route, params = {}) => {
+      calls.push({ route, params });
+      const h = handlers[route];
+      if (!h) throw Object.assign(new Error(`沒有假的 ${route}`), { status: 404 });
+      return { data: h(params) };
+    },
+  };
+  return { octokit, calls };
+}
+
+const RULES = "GET /repos/{owner}/{repo}/rules/branches/{branch}";
+const GQL = "POST /graphql";
+const RUNS = "GET /repos/{owner}/{repo}/actions/runs";
+
+const queueData = (nodes: unknown[]) => ({
+  data: { repository: { defaultBranchRef: { name: "main", mergeQueue: { entries: { nodes } } } } },
+});
+
+describe("getMergeQueue", () => {
+  it("ok：帶清單與位置", async () => {
+    const { octokit } = fake({
+      [GQL]: () =>
+        queueData([
+          { position: 1, state: "AWAITING_CHECKS", pullRequest: { number: 10 } },
+          { position: 2, state: "QUEUED", pullRequest: { number: 11 } },
+        ]),
+      [RULES]: () => [{ type: "pull_request" }, { type: "merge_queue" }],
+    });
+    const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+    expect(await src.getMergeQueue()).toEqual({
+      status: "ok",
+      entries: [
+        { pull: 10, position: 1, state: "AWAITING_CHECKS" },
+        { pull: 11, position: 2, state: "QUEUED" },
+      ],
+    });
+  });
+
+  it("off：規則裡沒有 merge_queue", async () => {
+    const { octokit } = fake({ [GQL]: () => queueData([]), [RULES]: () => [{ type: "pull_request" }] });
+    const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+    expect(await src.getMergeQueue()).toEqual({ status: "off" });
+  });
+
+  it("讀規則失敗是 unreadable，不是 off", async () => {
+    const { octokit } = fake({
+      [GQL]: () => queueData([]),
+      [RULES]: () => {
+        throw Object.assign(new Error("HTTP 502"), { status: 502 });
+      },
+    });
+    const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+    expect(await src.getMergeQueue()).toEqual({ status: "unreadable", reason: "HTTP 502" });
+  });
+
+  it("GraphQL 失敗或回 errors 是 unreadable", async () => {
+    const a = fake({
+      [GQL]: () => {
+        throw new Error("boom");
+      },
+      [RULES]: () => [{ type: "merge_queue" }],
+    });
+    expect(await createGithubSource({ octokit: a.octokit, owner: "o", repo: "r" }).getMergeQueue()).toEqual({
+      status: "unreadable",
+      reason: "boom",
+    });
+    const b = fake({
+      [GQL]: () => ({ errors: [{ message: "Resource not accessible" }] }),
+      [RULES]: () => [{ type: "merge_queue" }],
+    });
+    expect(await createGithubSource({ octokit: b.octokit, owner: "o", repo: "r" }).getMergeQueue()).toEqual({
+      status: "unreadable",
+      reason: "Resource not accessible",
+    });
+  });
+});
+
+describe("getQueueTrail", () => {
+  const trailData = (nodes: unknown[]) => ({ data: { repository: { pullRequest: { timelineItems: { nodes } } } } });
+  const events = [
+    { __typename: "AddedToMergeQueueEvent", createdAt: "2026-12-14T01:00:00Z" },
+    { __typename: "RemovedFromMergeQueueEvent", createdAt: "2026-12-14T02:02:00Z", reason: "FAILED_CHECKS" },
+    { __typename: "AddedToMergeQueueEvent", createdAt: "2026-12-14T03:00:00Z" },
+    { __typename: "RemovedFromMergeQueueEvent", createdAt: "2026-12-14T03:10:00Z", reason: "MANUAL" },
+  ];
+
+  it("failed_checks 那一列帶 ci_url，其他列不帶", async () => {
+    const { octokit } = fake({
+      [GQL]: () => trailData(events),
+      [RUNS]: () => ({
+        workflow_runs: [
+          { head_branch: "gh-readonly-queue/main/pr-7-abc", created_at: "2026-12-14T01:05:00Z", html_url: "https://ci/1" },
+          { head_branch: "gh-readonly-queue/main/pr-8-abc", created_at: "2026-12-14T02:03:00Z", html_url: "https://ci/other" },
+          { head_branch: "gh-readonly-queue/main/pr-7-def", created_at: "2026-12-14T02:03:30Z", html_url: "https://ci/2" },
+        ],
+      }),
+    });
+    const trail = await createGithubSource({ octokit, owner: "o", repo: "r" }).getQueueTrail(7);
+    expect(trail).toMatchObject({ status: "ok", enqueued: 2, removed: 2 });
+    if (trail.status !== "ok") throw new Error("unreachable");
+    expect(trail.events.map((e) => [e.kind, e.reason, e.ci_url])).toEqual([
+      ["enqueued", null, null],
+      ["removed", "FAILED_CHECKS", "https://ci/2"],
+      ["enqueued", null, null],
+      ["removed", "MANUAL", null],
+    ]);
+  });
+
+  it("找不到 CI 時 ci_url 是 null；run 清單讀不到也一樣，經過照給", async () => {
+    const none = fake({ [GQL]: () => trailData(events), [RUNS]: () => ({ workflow_runs: [] }) });
+    const t1 = await createGithubSource({ octokit: none.octokit, owner: "o", repo: "r" }).getQueueTrail(7);
+    expect(t1.status === "ok" && t1.events[1]?.ci_url).toBeNull();
+    const broken = fake({ [GQL]: () => trailData(events) }); // RUNS 會 404
+    const t2 = await createGithubSource({ octokit: broken.octokit, owner: "o", repo: "r" }).getQueueTrail(7);
+    expect(t2.status).toBe("ok");
+    expect(t2.status === "ok" && t2.events[1]?.ci_url).toBeNull();
+  });
+
+  it("從沒進過是空陣列；時間線讀不到是 unreadable", async () => {
+    const empty = fake({ [GQL]: () => trailData([]), [RUNS]: () => ({ workflow_runs: [] }) });
+    expect(await createGithubSource({ octokit: empty.octokit, owner: "o", repo: "r" }).getQueueTrail(7)).toEqual({
+      status: "ok",
+      events: [],
+      enqueued: 0,
+      removed: 0,
+    });
+    const bad = fake({
+      [GQL]: () => {
+        throw new Error("讀不到");
+      },
+      [RUNS]: () => ({ workflow_runs: [] }),
+    });
+    expect(await createGithubSource({ octokit: bad.octokit, owner: "o", repo: "r" }).getQueueTrail(7)).toEqual({
+      status: "unreadable",
+      reason: "讀不到",
+    });
+  });
+});
+
+describe("PullInfo.behind", () => {
+  function pullWith(state: unknown) {
+    return fake({
+      "GET /repos/{owner}/{repo}/pulls/{pull_number}": () => ({
+        number: 5,
+        title: "t",
+        state: "open",
+        head: { sha: "abc", ref: "task/5" },
+        ...(state === undefined ? {} : { mergeable_state: state }),
+      }),
+      "GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews": () => [],
+      "GET /repos/{owner}/{repo}/issues/{issue_number}/comments": () => [],
+      "GET /repos/{owner}/{repo}/commits/{ref}/check-runs": () => ({ check_runs: [] }),
+      "GET /repos/{owner}/{repo}/commits/{ref}/status": () => ({ statuses: [] }),
+    });
+  }
+  it("behind 才是 true；unknown、clean、沒有都是 false", async () => {
+    for (const [state, want] of [["behind", true], ["unknown", false], ["clean", false], [undefined, false]] as const) {
+      const { octokit } = pullWith(state);
+      const p = await createGithubSource({ octokit, owner: "o", repo: "r" }).getPull(5);
+      expect(p?.behind, String(state)).toBe(want);
+    }
+  });
+});
+
+describe("請求預算：佇列清單", () => {
+  // 輪詢 N 輪，佇列清單的 GraphQL 恰好 N 次，ruleset 恰好 N 次。上限寫死，超過就紅。
+  const ROUNDS = 5;
+  const MAX_GRAPHQL_PER_ROUND = 1;
+  const MAX_REQUESTS_PER_ROUND = 2;
+
+  it("N 輪恰好 N 次，而且走快取層也不多不少", async () => {
+    const { octokit, calls } = fake({
+      [GQL]: () => queueData([{ position: 1, state: "QUEUED", pullRequest: { number: 1 } }]),
+      [RULES]: () => [{ type: "merge_queue" }],
+    });
+    const github = createGithubSource({ octokit, owner: "o", repo: "r" });
+    const cached = createCachedSource(github, () => 0);
+    for (let i = 0; i < ROUNDS; i++) await cached.getMergeQueue();
+    const graphql = calls.filter((c) => c.route === GQL).length;
+    expect(graphql).toBe(ROUNDS);
+    expect(graphql).toBeLessThanOrEqual(ROUNDS * MAX_GRAPHQL_PER_ROUND);
+    expect(calls.filter((c) => c.route === RULES).length).toBe(ROUNDS);
+    expect(calls.length).toBeLessThanOrEqual(ROUNDS * MAX_REQUESTS_PER_ROUND);
+  });
+});
