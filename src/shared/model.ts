@@ -496,6 +496,12 @@ export interface PullRequest {
   impersonated_notes: ImpersonatedNote[];
 }
 
+// 派工停手留言算出來的小欄位。reason 是留言「理由：」那一行，最多 80 字；沒有就是 null。
+export interface DispatchStopped {
+  at: string;
+  reason: string | null;
+}
+
 export interface Task {
   number: number;
   title: string;
@@ -513,6 +519,8 @@ export interface Task {
   // 關掉的任務是 null。
   place: Place | null;
   pulls: PullRequest[];
+  // 派工停手留言（autopilot 沒有合併這一筆）晚於最近一次狀態標籤才有。沒停手就沒有這個欄位。
+  dispatch_stopped?: DispatchStopped;
   // 關掉的任務才有，ISO 字串。開著的任務沒有這個欄位。
   closed_at?: string;
   // 這一筆的時間線是從快取回的才有，值是當初讀 GitHub 的時間（ISO）。讀線上的沒有這個欄位。

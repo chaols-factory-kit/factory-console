@@ -1,7 +1,7 @@
 # 實作任務 — dispatch-stopped-owner
 
-- [ ] 1. 認得停手留言
-- [ ] 1.1 加 `findDispatchStopped` 與 `Task.dispatch_stopped`
+- [x] 1. 認得停手留言
+- [x] 1.1 加 `findDispatchStopped` 與 `Task.dispatch_stopped`
   - 新增 `src/server/line/stopped.ts`，照 design 6.1 的五步驟
   - `src/shared/model.ts` 的 `Task` 加選填的 `dispatch_stopped`
   - `src/server/routes/read.ts` 的 `toTask` 呼叫它並填進 Task，任務已關掉不填
@@ -26,8 +26,8 @@
   - _Requirements: 2.1, 2.3, 3.2_
   - _Boundary: 預覽資料_
 
-- [ ] 4. 名詞表
-- [ ] 4.1 `CONTEXT.md` 補分法
+- [x] 4. 名詞表
+- [x] 4.1 `CONTEXT.md` 補分法
   - 「這個產品」那一節，親自決定與自動決定各一列：派工停手的那一筆算親自決定，自動決定只指派工還會自己處理的那些
   - 可觀察完成狀態：`CONTEXT.md` 該節含上述兩列，且不使用 `_避免_` 列出的詞
   - _Requirements: 4.1_
