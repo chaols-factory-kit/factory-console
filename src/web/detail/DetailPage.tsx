@@ -19,12 +19,13 @@ import { GateCard } from "../settings/GateCard.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { BlockedNow } from "./BlockedNow.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
-import { StateIcon } from "../state/StateIcon.tsx";
+import { StateIcon, stateText } from "../state/StateIcon.tsx";
+import { shownState } from "../map/cardState.ts";
+import { waitingOn } from "../../shared/waiting-on.ts";
 import { Removed } from "../showcase/Removed.tsx";
 import { CacheNote } from "./CacheNote.tsx";
 import { ContainerSlot } from "./ContainerSlot.tsx";
 import { FactoryPanel } from "./FactoryPanel.tsx";
-import { STATE_TEXT } from "./Now.tsx";
 import { JumpBar, type JumpItem } from "./JumpBar.tsx";
 import { PullCard } from "./PullCard.tsx";
 import { StationTabs } from "./StationTabs.tsx";
@@ -35,16 +36,31 @@ import type { GlossaryState } from "./useGlossary.ts";
 import { useFullTask } from "./useFullTask.ts";
 import { Walked } from "./Walked.tsx";
 
-export function Top({ task, now, onReloaded }: { task: Task; now: string; onReloaded?: (t: Task) => void }): ReactNode {
+export function Top({
+  task,
+  now,
+  onReloaded,
+  tasks = [],
+  relations,
+}: {
+  task: Task;
+  now: string;
+  onReloaded?: (t: Task) => void;
+  tasks?: Task[];
+  relations?: RelationsState | undefined;
+}): ReactNode {
   const place = task.place;
   const waiting = task.state === "open" && place?.state === "waiting";
+  const view =
+    task.state === "open" && place?.state === "queued" ? waitingOn(task, relations ?? { phase: "loading" }, tasks) : undefined;
+  const shown = shownState(task, view);
   return (
     <section data-block="top" aria-label="頂端" className="detail-top">
-      {place === null ? null : <StateIcon state={place.state} large />}
+      {shown === null ? null : <StateIcon state={shown} large />}
       <div>
         <Heading
           title={<TitleLine number={task.number} title={task.title} />}
-          sub={place === null ? "已關掉" : `${place.box} · ${STATE_TEXT[place.state]}`}
+          sub={place === null || shown === null ? "已關掉" : `${place.box} · ${stateText(shown)}`}
           help="摘要"
         />
         <CacheNote task={task} now={now} onReloaded={onReloaded ?? (() => {})} />
@@ -195,7 +211,7 @@ export function DetailPage({
   if ((task as { line?: Task["line"] }).line == null) {
     return (
       <article className="detail" data-detail={task.number} data-line="removed">
-        <Top task={task} now={now} onReloaded={setFresh} />
+        <Top task={task} now={now} onReloaded={setFresh} tasks={tasks} relations={relations} />
         <section data-block="walked" aria-label="經過">
           <Heading title="經過" sub="走過的站與退回次數" help="經過" />
           <Removed />
@@ -205,7 +221,7 @@ export function DetailPage({
   }
   return (
     <article className="detail" data-detail={task.number}>
-      <Top task={task} now={now} onReloaded={setFresh} />
+      <Top task={task} now={now} onReloaded={setFresh} tasks={tasks} relations={relations} />
       <JumpBar items={JUMPS} />
       <BlockedNow task={task} tasks={tasks} relations={relations} />
       <div className="detail-columns">
@@ -230,7 +246,7 @@ export function DetailPage({
           </div>
         </div>
         <div className="detail-side" data-column="side">
-          <TaskSummary task={task} />
+          <TaskSummary task={task} tasks={tasks} relations={relations} />
           <GateCard task={task} parent={parentOf(relation, tasks)} settings={gateSettings} />
           <Relations relation={relation} relations={relations} tasks={tasks} />
           <FactoryPanel task={task} glossary={glossary} />

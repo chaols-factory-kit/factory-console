@@ -19,13 +19,13 @@
   - _Boundary: 第四張卡_
   - 驗證站證據：首頁第四張卡有等待中的任務時，標籤是「待派工與等待中」，大數字是合計，下面一行拆開寫
 
-- [ ] 2. 顯示狀態
-- [ ] 2.1 新增 `shownState`
+- [x] 2. 顯示狀態
+- [x] 2.1 新增 `shownState`
   - 在 `src/web/map/cardState.ts` 加 `shownState(task, view)`，條件照 design 6.1
   - 可觀察完成狀態：單元測試裡，`place` 是 null 回 `null`；queued 且 view 是 waiting 回 `"holding"`；queued 且 view 是 unknown、pending、undefined 或 free 回 `"queued"`；running 與 waiting 照 `place.state`
   - _Requirements: 3.4, 3.5_
   - _Boundary: 顯示狀態_
-- [ ] 2.2 任務頁標題列與摘要
+- [x] 2.2 任務頁標題列與摘要
   - `Top`、`TaskSummary` 多收 `tasks`、`relations`；`DetailPage` 兩個 `Top` 呼叫與 `TaskSummary` 呼叫都傳
   - 只有開著而且 `place.state === "queued"` 才算 view
   - 圖示與狀態字、摘要的「所在」都用 `shownState` 與 `stateText`
@@ -34,7 +34,7 @@
   - _Requirements: 3.1, 3.3, 3.4, 3.5_
   - _Boundary: 顯示狀態_
   - 驗證站證據：任務頁開一筆等待中的任務，標題列與摘要寫「等待中」
-- [ ] 2.3 手機版清單
+- [x] 2.3 手機版清單
   - `MobileLine` 對全部 `tasks` 算一次 `classifyQueued`，傳 `kinds` 給 `StationList` 與 `TaskLink`
   - `TaskLink` 的圖示用 `shownState`；`kinds` 沒給就照 `place.state`
   - 可觀察完成狀態：元件測試裡，等待中的一筆畫等待中圖示，同一框的待派工那一筆仍是待派工圖示；沒給 `kinds` 時全部照舊
