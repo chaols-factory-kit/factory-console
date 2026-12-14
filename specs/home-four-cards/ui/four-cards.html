@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-TW"><meta charset="utf-8"><title>首頁四張卡</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:16px;background:#f8f9fa;color:#212529}
+h2{font-size:14px;margin:20px 0 8px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:16px}
+.card{background:#fff;border:1px solid #ced4da;border-radius:12px;padding:12px 14px 8px;min-width:0}
+.card.w{border-bottom:4px solid #7950f2}
+.card.m{border-bottom:4px solid #e8590c}
+.top{display:flex;justify-content:space-between}
+.n{font-size:28px;font-weight:700}
+.low{margin-top:8px;color:#495057;overflow-wrap:anywhere}
+.zero{opacity:.7}
+.wrap{border:1px dashed #adb5bd;padding:8px}
+</style>
+<h2>寬（1440）：四張卡排成一排，右邊沒有空位、也沒有別的東西</h2>
+<div class="wrap"><div class="row">
+<div class="card w"><div class="top"><b>待決定 ?</b></div><div class="n">7</div><div class="low">#1307 · 12 分 · 異常</div></div>
+<div class="card m"><div class="top"><b>重大與重要 ?</b></div><div class="n">2</div><div class="low">#802 · 決定</div></div>
+<div class="card"><div class="top"><b>進行中 ?</b></div><div class="n">3</div><div class="low">#1290 · 4 分</div></div>
+<div class="card"><div class="top"><b>待派工與等待中 ?</b></div><div class="n">5</div><div class="low">待派工 3・等待中 2</div></div>
+</div></div>
+<h2>全空：四張都淡掉，寫「沒有」</h2>
+<div class="wrap"><div class="row">
+<div class="card zero"><b>待決定 ?</b><div class="n">0</div><div class="low">沒有</div></div>
+<div class="card zero"><b>重大與重要 ?</b><div class="n">0</div><div class="low">沒有</div></div>
+<div class="card zero"><b>進行中 ?</b><div class="n">0</div><div class="low">沒有</div></div>
+<div class="card zero"><b>待派工與等待中 ?</b><div class="n">0</div><div class="low">沒有任務</div></div>
+</div></div>
+<h2>窄（容器 &lt; 320）：照舊一欄四張</h2>
+<div class="wrap" style="width:300px"><div class="row" style="grid-template-columns:1fr">
+<div class="card"><b>待決定 ?</b> 7</div><div class="card"><b>重大與重要 ?</b> 2</div>
+<div class="card"><b>進行中 ?</b> 3</div><div class="card"><b>待派工與等待中 ?</b> 5</div>
+</div></div>
+</html>
