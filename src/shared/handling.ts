@@ -46,6 +46,8 @@ export function handlingOf(
 // 沒有等待項目（只靠審查那一格加進來的）用 cell: "review"。
 export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   if (isParked(task)) return "parked";
+  // 派工停手：不論設定都是親自決定。判法見 specs/dispatch-stopped-owner/design.md 6.2。
+  if (task.dispatch_stopped !== undefined) return "owner";
   // 舊資料可能沒有 waiting_items，當作沒有。
   const own = task.line?.waiting_items ?? [];
   const items: Pick<WaitingItem, "cell" | "hold">[] = own.length > 0 ? own : [{ cell: "review" }];

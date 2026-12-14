@@ -163,6 +163,14 @@ describe("noteText（design 6.1 表，每一列）", () => {
   });
 });
 
+describe("noteText：派工停手", () => {
+  const stopped = (reason: string | null): Task =>
+    ({ ...task(1, "design"), status_labels: ["fac-evidence"], dispatch_stopped: { at: NOW, reason } }) as Task;
+  it("有理由寫理由", () => expect(noteText(stopped("驗證站兩次比對不一致")).what).toBe("驗證站兩次比對不一致"));
+  it("沒有理由寫「派工停手，等你」", () => expect(noteText(stopped(null)).what).toBe("派工停手，等你"));
+  it("沒有該欄位照舊", () => expect(noteText({ ...task(1, "design"), status_labels: ["fac-evidence"] } as Task).what).toBe("看證據，合併或退回"));
+});
+
 describe("舊字掃描", () => {
   it("src/web 非測試檔、CONTEXT.md、seed-verify.mjs 沒有舊字", async () => {
     const { readdirSync, readFileSync, statSync } = await import("node:fs");

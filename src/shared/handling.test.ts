@@ -94,6 +94,23 @@ describe("taskHandling：多條取最嚴", () => {
 
 const autoItems: WaitingItem[] = [{ kind: "spec-gate", text: "a", cell: "design" }];
 
+describe("taskHandling：派工停手", () => {
+  const stopped = (o: Over = {}): Task =>
+    ({ ...task({ items: [{ cell: "design" } as WaitingItem], ...o }), dispatch_stopped: { at: "2026-01-02T00:00:00Z", reason: "r" } }) as Task;
+  it("設定自動的那一格，帶 dispatch_stopped 也是 owner", () => {
+    expect(taskHandling(task({ items: [{ cell: "design" } as WaitingItem] }), ctx)).toBe("auto");
+    expect(taskHandling(stopped(), ctx)).toBe("owner");
+  });
+  it("設定讀不到也是 owner；countByHandling 算 owner", () => {
+    expect(taskHandling(stopped(), NO_HANDLING_CTX)).toBe("owner");
+    expect(countByHandling([stopped(), task({ number: 2, items: [{ cell: "design" } as WaitingItem] })], ctx)).toEqual({ owner: 1, parked: 0, auto: 1 });
+  });
+  it("排序：停手的在 owner 段", () => {
+    const a = task({ number: 2, items: [{ cell: "design" } as WaitingItem] });
+    expect([a, stopped({ number: 3 })].sort(compareWaiting(ctx)).map((t) => t.number)).toEqual([3, 2]);
+  });
+});
+
 describe("compareWaiting", () => {
   const sorted = (ts: Task[], c: HandlingCtx = ctx) => [...ts].sort(compareWaiting(c)).map((t) => t.number);
   it("要介入在代處理之前，即使代處理等級較高、等較久", () => {

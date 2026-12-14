@@ -9,8 +9,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.3, 3.1, 3.2, 3.3_
   - _Boundary: 認得停手留言_
 
-- [ ] 2. 分法與顯示
-- [ ] 2.1 `taskHandling` 認 `dispatch_stopped`，說明那一句寫理由
+- [x] 2. 分法與顯示
+- [x] 2.1 `taskHandling` 認 `dispatch_stopped`，說明那一句寫理由
   - `src/shared/handling.ts`：`isParked` 之後，`dispatch_stopped` 有值就回 owner
   - `src/web/state/AutoMark.tsx`：`noteText` 有 `dispatch_stopped` 時 `what` 寫理由，沒有理由寫「派工停手，等你」
   - 可觀察完成狀態：單元測試中，設定為自動、帶 `dispatch_stopped` 的任務被判 owner，畫面不出現「等派工」；首頁待決定卡、待決定頁、分頁標題數字、通知各一條測試，同一筆任務都算親自決定；沒有該欄位的任務判斷與改動前一樣
