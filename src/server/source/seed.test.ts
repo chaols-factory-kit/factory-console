@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
+import { computeWaitingItems } from "../line/waiting.ts";
 import { readRelations } from "../routes/read.ts";
 import { createSeedSource, failSeedQueue } from "./seed.ts";
 
@@ -45,6 +46,25 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
     expect(files.some((f) => f.path.endsWith("/spec.json"))).toBe(true);
     expect(files.some((f) => f.path.endsWith("/design.md"))).toBe(true);
     for (const f of files) expect(f.sha).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("只有 alpha 有 ui/ 檔，對到的任務等待項目帶 has_ui，其他等規格關卡的不帶", async () => {
+    const files = await src.listSpecFiles();
+    expect(files.filter((f) => f.path.includes("/ui/")).map((f) => f.path)).toEqual(["specs/alpha/ui/draft.html"]);
+    const tasks = await src.listTasks();
+    let sawOther = false;
+    for (const t of tasks) {
+      const items = computeWaitingItems({ number: t.number, state: t.state }, [], files).filter((i) => i.kind === "spec-gate");
+      for (const i of items) {
+        if (t.number === 103) expect(i.has_ui).toBe(true);
+        else {
+          sawOther = true;
+          expect(i).not.toHaveProperty("has_ui");
+        }
+      }
+    }
+    expect(tasks.some((t) => t.number === 103 && t.state === "open")).toBe(true);
+    expect(sawOther).toBe(true);
   });
 
   it("證據讀得到，壞路徑讀不到", async () => {

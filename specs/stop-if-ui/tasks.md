@@ -20,14 +20,14 @@
   - _Requirements: 2.5, 2.6, 3.4_
   - _Boundary: A. 三個值的型別、讀與判斷_
 
-- [ ] 2. B. server 標出有畫面（等 A）
-- [ ] 2.1 等待項目填 `has_ui`
+- [x] 2. B. server 標出有畫面（等 A）
+- [x] 2.1 等待項目填 `has_ui`
   - `src/server/line/waiting.ts`：`specGateWaiting` 對到的規格目錄在規格檔案清單裡有 `specs/<feature>/ui/` 開頭的任何檔案，就在該筆每個 spec-gate 項目填 `has_ui: true`
   - 不新增請求，只掃已經讀進來的清單路徑
   - 可觀察完成狀態：測試顯示有 `ui/` 檔 → 帶 `has_ui`；沒有、只有別的目錄、沒有 `ui/` → 不帶；清單是空的 → 沒有項目；一筆任務不在等規格關卡 → 沒有 spec-gate 項目；請求預算測試顯示一輪算等待項目時 reader 的呼叫與讀檔次數不超過改之前的上限
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Boundary: B. server 標出有畫面_
-- [ ] 2.2 初始資料多一個 `ui/` 檔
+- [x] 2.2 初始資料多一個 `ui/` 檔
   - `seed/specs/alpha/ui/draft.html`：一行假內容。其他 seed 規格不加
   - 可觀察完成狀態：seed 來源的規格檔案清單含 `specs/alpha/ui/draft.html`；`alpha` 對到的任務，等待項目帶 `has_ui`；其他在等規格關卡的 seed 任務不帶；全部測試綠（數 seed 檔案數量的測試已跟著改）
   - 驗證：沒有可操作的畫面（卡片的畫面在 D）
