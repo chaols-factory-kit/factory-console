@@ -892,8 +892,9 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   );
 }
 
-// status-cards-kpi 五張卡的情境（specs/status-cards-kpi requirements 3.3、4.1–4.6）：每個集合各至少兩筆。
+// 首頁四張卡的情境（specs/status-cards-kpi requirements 3.3、4.1–4.6；specs/home-four-cards 拿掉第五張）：每個集合各至少兩筆。
 // 判法照 src/web/map/PipelineMap.tsx 的 waitingTasks 與 tasksInBox、重大照 fac-sev-major；數字是下限，不寫死總筆數。
+// 異常框的任務另外檢查：它們在產線圖的異常框，也算在待決定。
 {
   const CARD_MIN = 2;
   const openNums = new Set(issues.filter((i) => i.state === "open").map((i) => i.number));
@@ -908,15 +909,16 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
     重大: majorNums.map((n) => ({ number: n })),
     進行中: open.filter((p) => p.state === "running"),
     待派工: open.filter((p) => p.state === "queued"),
-    異常: open.filter(isAnomaly),
   };
+  const anomalyBox = open.filter(isAnomaly);
   for (const [name, s] of Object.entries(sets)) need(s.length >= CARD_MIN, `卡「${name}」的集合不到 ${CARD_MIN} 筆（現在 ${s.length} 筆）`);
+  need(anomalyBox.length >= CARD_MIN, `異常框的任務不到 ${CARD_MIN} 筆（現在 ${anomalyBox.length} 筆）`);
   const placedByNum = new Map(placed.map((p) => [p.number, p]));
   need(majorNums.some((n) => placedByNum.get(n)?.state === "waiting"), "重大裡沒有在待決定的");
   need(majorNums.some((n) => placedByNum.get(n)?.state !== "waiting"), "重大裡沒有不在待決定的");
   need(
-    sets.異常.some((p) => byNumber.get(p.number).labels.filter(isStatus).length >= 2 && prCount(p.number) >= 2),
-    "異常裡沒有同時多狀態與多PR 的一筆",
+    anomalyBox.some((p) => byNumber.get(p.number).labels.filter(isStatus).length >= 2 && prCount(p.number) >= 2),
+    "異常框裡沒有同時多狀態與多PR 的一筆",
   );
   need(issues.some((i) => i.state === "open" && Array.from(i.title).length > 60), "沒有標題超過 60 個字的開著的任務");
 }

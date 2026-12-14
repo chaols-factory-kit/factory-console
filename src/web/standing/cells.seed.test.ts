@@ -43,15 +43,14 @@ async function seedData(): Promise<{ tasks: Task[]; runs: StandingRuns; now: str
 }
 
 describe("seed 涵蓋第 2 塊要錄的情境", () => {
-  // 「例外」不在這裡：派工表（.factory/dispatch.py，共用零件）的每個標籤都歸得到站或停靠點，
-  // 所以 seed 造不出 unknown_labels 非空的任務。見 PR 說明。
-  it("多狀態與多PR的筆數都大於 0，各自點得到一筆任務", async () => {
+  it("首頁只有四張卡；seed 仍有異常框的任務，而且算在待決定卡裡", async () => {
     const { tasks, runs, now } = await seedData();
-    const anomaly = computeCards(tasks, now, runs).find((c) => c.key === "anomaly")!;
-    const text = anomaly.items.map((i) => i.pill).join(" ");
-    for (const name of ["多狀態", "多PR"]) expect(text, name).toContain(name);
-    expect(anomaly.items.every((i) => /^#\/task\/\d+$/.test(i.href))).toBe(true);
-    expect(tasksInBox(tasks, "異常").length).toBeGreaterThan(0);
+    const cards = computeCards(tasks, now, runs);
+    expect(cards.map((c) => c.key)).toEqual(["waiting", "major", "running", "queued"]);
+    const inBox = tasksInBox(tasks, "異常").filter((t) => t.state === "open");
+    expect(inBox.length).toBeGreaterThan(0);
+    const waiting = cards.find((c) => c.key === "waiting")!;
+    for (const t of inBox) expect(waiting.items.map((i) => i.number), `#${t.number}`).toContain(t.number);
   });
 
   // 進行中只看 dispatch-running.json（status-fix #502），所以進行中的任務都有 run；
@@ -84,7 +83,6 @@ describe("seed 涵蓋第 2 塊要錄的情境", () => {
     const open = tasks.filter((t) => t.state === "open");
     expect(get("waiting").items).toHaveLength(waitingTasks(tasks).length);
     expect(get("major").items).toHaveLength(open.filter((t) => t.severity.level === "major" || t.severity.level === "important").length);
-    expect(get("anomaly").items).toHaveLength(tasksInBox(tasks, "異常").length);
     // 進行中與待派工：items 是 count 的子集（進行中只收有開始時間的）。
     expect(get("running").count).toBe(open.filter((t) => t.place?.state === "running").length);
     expect(get("running").items.length).toBeLessThanOrEqual(get("running").count);

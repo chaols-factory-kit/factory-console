@@ -331,7 +331,7 @@ describe("WaitingList", () => {
 });
 
 describe("StatusRow", () => {
-  const KEYS = ["waiting", "major", "running", "queued", "anomaly"];
+  const KEYS = ["waiting", "major", "running", "queued"];
   const cell = (host: HTMLElement, k: string): HTMLElement => host.querySelector<HTMLElement>(`[data-cell="${k}"]`)!;
   const lower = (host: HTMLElement, k: string): HTMLElement => cell(host, k).querySelector<HTMLElement>(".status-lower")!;
   const links = (host: HTMLElement, k: string): HTMLAnchorElement[] => [...cell(host, k).querySelectorAll("a")];
@@ -339,7 +339,7 @@ describe("StatusRow", () => {
   const pos = (host: HTMLElement, k: string): string => cell(host, k).querySelector(".status-pos")?.textContent ?? "";
 
   const lv = (t: Task, level: "major"): Task => ({ ...t, severity: { level, labels: [], conflict: false } }) as Task;
-  // 每一張卡都有多筆：待決定 5（含異常框的 2 筆）、重大 2、進行中 2、待派工 2、異常 2。
+  // 每一張卡都有多筆：待決定 5（含異常框的 2 筆）、重大 2、進行中 2、待派工 2。
   // 待決定的順序：2、1、3、6、10。
   const many: Task[] = [
     lv(task(1, "審查關卡", "waiting", "2026-01-10T09:00:00Z"), "major"),
@@ -388,15 +388,16 @@ describe("StatusRow", () => {
     }) as typeof window.matchMedia;
   }
 
-  it("五張卡依序是待決定、重大、進行中、待派工、異常；結構相同：上段、分隔線、下段", async () => {
+  it("四張卡依序是待決定、重大、進行中、待派工；結構相同：上段、分隔線、下段", async () => {
     const host = await mount(<StatusRow tasks={sample} now={NOW} gaps={[]} />);
     expect([...host.querySelectorAll("[data-cell]")].map((c) => c.getAttribute("data-cell"))).toEqual(KEYS);
-    expect([...host.querySelectorAll(".map-stats-row > [data-cell]")]).toHaveLength(5);
+    expect([...host.querySelectorAll(".map-stats-row > [data-cell]")]).toHaveLength(4);
+    expect(host.querySelector('[data-cell="anomaly"]')).toBeNull();
     const shape = (k: string): string[] => [...cell(host, k).children].map((c) => c.className.split(" ")[0]!);
     for (const k of KEYS) expect(shape(k), k).toEqual(["status-top", "status-divider", "status-lower"]);
     expect([...host.querySelectorAll(".status-head")].map((h) => h.textContent!.replace("?", ""))).toEqual([
-      "待決定", "重大與重要", "進行中", "待派工與等待中", "異常",
-    ].map((s, i) => (i === 4 ? s : s)));
+      "待決定", "重大與重要", "進行中", "待派工與等待中",
+    ]);
   });
 
   it("上段有標籤、數字、「筆」、圖示；圖示在讀屏上有名稱", async () => {
@@ -404,7 +405,6 @@ describe("StatusRow", () => {
     expect(count(host, "waiting")).toBe("4");
     expect(count(host, "running")).toBe("1");
     expect(count(host, "queued")).toBe("1");
-    expect(count(host, "anomaly")).toBe(String(tasksInBox(sample, "異常").length));
     for (const k of KEYS) {
       const top = cell(host, k).querySelector(".status-top")!;
       expect(top.textContent, k).toContain("筆");
@@ -413,10 +413,9 @@ describe("StatusRow", () => {
       expect(icon.getAttribute("aria-label"), k).toBeTruthy();
     }
     const label = (k: string): string => cell(host, k).querySelector('.status-icon [role="img"]')!.getAttribute("aria-label")!;
-    expect(KEYS.map(label)).toEqual(["待決定", "重大", "進行中", "待派工", "異常"]);
+    expect(KEYS.map(label)).toEqual(["待決定", "重大", "進行中", "待派工"]);
     const major = cell(host, "major").querySelector(".status-icon svg.tabler-icon")!;
     expect(major.getAttribute("class")).toContain("tabler-icon-alert-triangle-filled");
-    expect(cell(host, "anomaly").querySelector(".status-icon svg.tabler-icon")!.getAttribute("class")).toContain("tabler-icon-alert-circle");
     // 漸層圖示是 CSS 畫的，DOM 裡仍然只有一個帶 aria-label 的圖示。
     expect(cell(host, "major").querySelectorAll('[role="img"]').length).toBe(1);
   });
@@ -425,18 +424,17 @@ describe("StatusRow", () => {
     const host = await mount(<StatusRow tasks={sample} now={NOW} gaps={[]} />);
     expect(host.querySelector("section#waiting")?.getAttribute("aria-label")).toBe("待決定");
     expect(host.querySelector(".heading-title")).toBeNull();
-    // 異常卡的補充行有「多狀態」，那不是標題。
-    expect(host.textContent!.replaceAll("多狀態", "")).not.toContain("狀態");
+    expect(host.textContent!).not.toContain("狀態");
   });
 
-  it("五張卡各有一個問號，區塊名依序是待決定卡、重大卡、進行中卡、待派工卡、異常卡", async () => {
+  it("四張卡各有一個問號，區塊名依序是待決定卡、重大卡、進行中卡、待派工卡", async () => {
     const host = await mount(<StatusRow tasks={sample} now={NOW} gaps={[]} />);
     const names = KEYS.map((k) => {
       const btns = cell(host, k).querySelectorAll(".help-button");
       expect(btns, k).toHaveLength(1);
       return btns[0]!.getAttribute("aria-label");
     });
-    expect(names).toEqual(["待決定卡", "重大卡", "進行中卡", "待派工卡", "異常卡"].map((n) => `說明：${n}`));
+    expect(names).toEqual(["待決定卡", "重大卡", "進行中卡", "待派工卡"].map((n) => `說明：${n}`));
   });
 
   it("下段兩列：膠囊、號碼、標題、第一筆–第二筆/總數；排序第一、二筆先出現", async () => {
@@ -642,7 +640,6 @@ describe("StatusRow", () => {
     expect(links(host, "major").map((a) => a.getAttribute("href"))).toEqual(["#/task/2", "#/task/1"]);
     expect(links(host, "running").map((a) => a.getAttribute("href"))).toEqual(["#/task/4", "#/task/8"]);
     expect(links(host, "queued").map((a) => a.getAttribute("href"))).toEqual(["#/task/5", "#/task/9"]);
-    expect(links(host, "anomaly").map((a) => a.getAttribute("href"))).toEqual(["#/task/6", "#/task/10"]);
   });
 
   it("上段與卡的空白處沒有 <a>，也沒有 onClick 造成的導覽；<a> 都在下段裡、可用鍵盤聚焦", async () => {
@@ -666,7 +663,7 @@ describe("StatusRow", () => {
   it("下段容器有「第 範圍 筆，共 N 筆」的 aria-label，整個畫面沒有 aria-live", async () => {
     const host = await mountMany();
     expect(lower(host, "waiting").getAttribute("aria-label")).toBe("第 1–2 筆，共 5 筆");
-    expect(lower(host, "anomaly").getAttribute("aria-label")).toBe("第 1–2 筆，共 2 筆");
+    expect(lower(host, "major").getAttribute("aria-label")).toBe("第 1–2 筆，共 2 筆");
     expect(host.querySelector("[aria-live]")).toBeNull();
     expect(readFileSync(join(ROOT, "src/web/standing/StatusCard.tsx"), "utf8")).not.toContain("aria-live");
   });
@@ -784,7 +781,7 @@ describe("StatusRow", () => {
       await tick(100);
       expect(dialog()).not.toBeNull();
     }
-    // 每張卡都有三筆以上，才會輪播：待決定 6、重大 3、進行中 3、待派工 3、異常 3。
+    // 每張卡都有三筆以上，才會輪播：待決定 6、重大 3、進行中 3、待派工 3。
     const grown: Task[] = [
       ...many,
       lv(task(17, "審查關卡", "waiting", "2026-01-10T12:00:00Z"), "major"),
@@ -924,7 +921,7 @@ describe("StatusRow", () => {
     expect(host.querySelector("button.status-pos")).toBeNull();
   });
 
-  it("「可能少算」只在待決定卡；每張卡一個問號，異常卡的開「異常卡」說明（讀自 CONTEXT.md）", async () => {
+  it("「可能少算」只在待決定卡；每張卡一個問號，待決定卡的說明讀自 CONTEXT.md", async () => {
     const a = await mount(<StatusRow tasks={sample} now={NOW} gaps={[gap("specs")]} />);
     expect(cell(a, "waiting").textContent).toContain("可能少算");
     for (const k of KEYS.slice(1)) expect(cell(a, k).textContent, k).not.toContain("可能少算");
@@ -945,24 +942,14 @@ describe("StatusRow", () => {
     await act(async () => {
       createTestRoot(host).render(<Providers><StatusRow tasks={sample} now={NOW} gaps={[]} /></Providers>);
     });
-    const btn = cell(host, "anomaly").querySelector<HTMLButtonElement>('.status-head button[aria-label="說明：異常卡"]');
+    const btn = cell(host, "waiting").querySelector<HTMLButtonElement>('.status-head button[aria-label="說明：待決定卡"]');
     expect(btn).not.toBeNull();
-    for (const k of KEYS.slice(0, 4)) expect(cell(host, k).querySelectorAll(".status-head button"), k).toHaveLength(1);
+    for (const k of KEYS) expect(cell(host, k).querySelectorAll(".status-head button"), k).toHaveLength(1);
     await act(async () => {
       btn!.click();
     });
     const d = document.querySelector('[role="dialog"]')!;
-    for (const t of ["多狀態", "多PR", "例外"]) expect(d.textContent, t).toContain(t);
-  });
-
-  it("異常有多個原因時，同一張卡的膠囊寫「多狀態、多PR」，重大的排第一", async () => {
-    const a = { ...task(8, "異常", "waiting", NOW), status_labels: ["x", "y"], pulls: [1, 2] } as unknown as Task;
-    const b = lv({ ...task(9, "異常", "waiting", NOW), status_labels: ["x", "y"] } as unknown as Task, "major");
-    const host = await mount(<StatusRow tasks={[a, b]} now={NOW} gaps={[]} />);
-    expect(links(host, "anomaly")[0]!.querySelector(".status-pill")?.textContent).toBe("多狀態");
-    expect(links(host, "anomaly")[0]!.getAttribute("href")).toBe("#/task/9");
-    expect(links(host, "anomaly")[1]!.getAttribute("href")).toBe("#/task/8");
-    expect(pos(host, "anomaly")).toBe(""); // 兩筆，不分組
+    expect(d.textContent).not.toContain("異常卡");
   });
 
   it("進行中：站內時間的膠囊；比平常久的警示用 ⚠ 加紅色 class", async () => {
@@ -978,7 +965,7 @@ describe("StatusRow", () => {
     expect(pill.classList.contains("is-alert")).toBe(true);
   });
 
-  it("整個首頁只對 /api/standing/runs 請求一次，不為五張卡對 /containers 請求", async () => {
+  it("整個首頁只對 /api/standing/runs 請求一次，不為四張卡對 /containers 請求", async () => {
     const two = [task(4, "實作", "running", "2026-01-10T11:00:00Z"), task(8, "實作", "running", "2026-01-10T11:00:00Z")];
     const f = vi.fn(async (url: string) =>
       url === "/api/standing/runs"
@@ -996,7 +983,7 @@ describe("StatusRow", () => {
     expect(urls.filter((u) => u.includes("/containers"))).toEqual([]);
   });
 
-  it("原始碼與畫面找不到「副標」與重大、異常卡的舊彙總字", async () => {
+  it("原始碼與畫面找不到「副標」與重大卡的舊彙總字", async () => {
     for (const f of ["StatusRow.tsx", "StatusCard.tsx", "cells.ts", "useCarousel.ts"]) {
       expect(readFileSync(join(ROOT, "src/web/standing", f), "utf8"), f).not.toContain("副標");
     }
@@ -1035,13 +1022,12 @@ describe("StatusRow", () => {
       expect(bare).toMatch(/data-mantine-color-scheme="dark"\]\s*\.status-card\s*\{[^}]*--card-wait/);
     });
 
-    it("外框：待決定底部橘色條加陰影、重大底部紫色條（跟重大等級同一個顏色）、異常虛線框；下段固定兩列、標題不撐高", () => {
+    it("外框：待決定底部橘色條加陰影、重大底部紫色條（跟重大等級同一個顏色）；下段固定兩列、標題不撐高", () => {
       expect(bare).toMatch(/\.status-card\.is-waiting\s*\{[^}]*border-bottom:\s*4px solid var\(--card-wait\)[^}]*box-shadow:/);
       expect(bare).toMatch(/\.status-card\.is-major\s*\{[^}]*border-bottom:\s*4px solid transparent[^}]*linear-gradient\(90deg,\s*var\(--sev-s3\),\s*var\(--sev-s2\)\)\s*border-box/);
       expect(bare).toMatch(/\.status-card\.is-major \.status-icon > svg\s*\{[^}]*opacity:\s*0/);
       expect(bare).toMatch(/\.status-card\.is-major \.status-icon::before\s*\{[^}]*linear-gradient\(135deg,\s*var\(--sev-s3\),\s*var\(--sev-s2\)\)[^}]*mask:/);
-      expect(bare).toMatch(/\.status-card\.is-anomaly\s*\{[^}]*border:\s*2px dashed var\(--card-red\)/);
-      expect(bare).toMatch(/\.status-card\.is-anomaly \.status-icon\s*\{[^}]*color:\s*var\(--card-red\)/);
+      expect(bare).not.toContain("is-anomaly");
       expect(bare).toMatch(/--card-wait:/);
       expect(bare).toMatch(/\.status-lower\s*\{[^}]*height:\s*56px[^}]*overflow:\s*hidden/);
       expect(bare).toMatch(/\.status-card\s*\{[^}]*min-width:\s*0/);
@@ -1055,7 +1041,7 @@ describe("StatusRow", () => {
       expect(vite).toMatch(/assetsInlineLimit:\s*0/);
     });
 
-    it(".map-stats-row 是格線，不是依內容撐大的 flex，也不橫向捲動；五張卡一樣高", () => {
+    it(".map-stats-row 是格線，不是依內容撐大的 flex，也不橫向捲動；四張卡一樣高", () => {
       const rule = bare.match(/\.map-stats-row\s*\{([^}]*)\}/)![1]!;
       expect(rule).toMatch(/display:\s*grid/);
       expect(rule).toMatch(/grid-template-columns:\s*repeat\(\s*auto-fit\s*,\s*minmax\(/);
