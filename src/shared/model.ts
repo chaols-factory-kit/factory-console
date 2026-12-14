@@ -586,7 +586,7 @@ export interface PollResponse {
   rate?: RateInfo;
 }
 
-export type EventResult = { ok: true; url?: string; note?: string } | { ok: false; status?: number; error: string };
+export type EventResult = { ok: true; url?: string; note?: string; queued?: boolean; position?: number } | { ok: false; status?: number; error: string };
 
 export interface DispatchRun {
   running: boolean;

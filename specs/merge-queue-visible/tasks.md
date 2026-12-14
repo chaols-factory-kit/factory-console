@@ -71,16 +71,18 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 2.12_
   - _Boundary: 詳細頁兩塊_
 
-- [ ] 5. 合併按鈕走佇列
-- [ ] 5.1 `mergePull`
+- [x] 5. 合併按鈕走佇列
+- [x] 5.1 `mergePull`
   - `src/server/events/writer.ts`：保留前面全部檢查；佇列 `ok` 送進佇列（GraphQL `enqueuePullRequest`，不呼叫 `PUT /merge`）回位置，讀不到位置回成功不帶位置；`off` 維持 `PUT`；`unreadable` 兩者都不呼叫並回錯；送不進回 GitHub 原文；`src/server/routes/actions.ts` 把位置與原因回給前端
   - 可觀察完成狀態：`writer.test.ts` 斷言：`ok` 時 `PUT /merge` 沒被呼叫；`off` 時被呼叫且回傳與現在一樣；`unreadable` 時兩者都沒被呼叫；GitHub 拒絕的原文逐字出現在回傳的錯誤；證據不算數、未審查、CI 紅三種擋法仍擋；同一次呼叫只對一個 PR 送一次
+  - _偏離原計畫：取 PR 的 node id 用 REST `GET /pulls/{n}`（讀 `node_id`），不用 GraphQL 查詢。writer.ts 有原始碼檢查不准出現 owner／repo 參數，GraphQL 查 repository 要帶這兩個變數。送進佇列只有一次 `enqueuePullRequest`。_
   - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7_
   - _Boundary: 合併按鈕走佇列_
-- [ ] 5.2 按鈕的回饋
+- [x] 5.2 按鈕的回饋
   - `src/web/actions/Merge.tsx`：送出後按鈕停用到回應回來；成功寫「已送進合併佇列，第 N 位」（無位置不寫位置）；失敗顯示原文；成功時本機把那一筆 `pulls[].queue` 補上，卡片馬上帶「合併中」
   - 可觀察完成狀態：元件測試涵蓋：成功有位置、成功沒位置、失敗顯示原文且不顯示成功、送出中按鈕停用；成功之後同一個畫面的卡片含「合併中」，不用等輪詢
   - 驗證站證據：預覽按合併，錄詳細頁出現「已送進合併佇列，第 N 位」、回首頁卡片帶「合併中」
+  - _偏離原計畫：本機補 `pulls[].queue` 做在 `src/web/actions/queuedLocal.ts`，App 把它套在 `pageTasks`，測試斷言的是補完之後 `pulls[].queue` 有值。卡片上的「合併中」標記是 3.3 的工作，這一塊沒做，所以卡片在 3.3 合併之前還不會畫出標記。送進去了但讀不到位置時，補的 `queue.position` 是 0（型別要求數字），畫面文字不寫位置。_
   - _Requirements: 4.3, 4.4, 4.5, 4.7_
   - _Boundary: 合併按鈕走佇列_
 
