@@ -191,4 +191,24 @@ describe("請求預算：佇列清單", () => {
     expect(calls.filter((c) => c.route === RULES).length).toBe(ROUNDS);
     expect(calls.length).toBeLessThanOrEqual(ROUNDS * MAX_REQUESTS_PER_ROUND);
   });
+
+  it("開一次詳細頁恰好兩次：時間線一次、merge_group 的 run 清單一次", async () => {
+    const MAX_REQUESTS_PER_DETAIL = 2;
+    const { octokit, calls } = fake({
+      [GQL]: () => ({
+        data: {
+          repository: {
+            pullRequest: {
+              timelineItems: { nodes: [{ __typename: "RemovedFromMergeQueueEvent", createdAt: "2026-12-14T02:02:00Z", reason: "FAILED_CHECKS" }] },
+            },
+          },
+        },
+      }),
+      [RUNS]: () => ({ workflow_runs: [] }),
+    });
+    const cached = createCachedSource(createGithubSource({ octokit, owner: "o", repo: "r" }), () => 0);
+    await cached.getQueueTrail(7);
+    expect(calls.map((c) => c.route).sort()).toEqual([GQL, RUNS].sort());
+    expect(calls.length).toBeLessThanOrEqual(MAX_REQUESTS_PER_DETAIL);
+  });
 });

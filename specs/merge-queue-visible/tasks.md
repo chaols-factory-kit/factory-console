@@ -56,22 +56,24 @@
   - _Requirements: 1.1, 1.2_
   - _Boundary: 卡片與待決定_
 
-- [ ] 4. 詳細頁兩塊
-- [ ] 4.1 經過的路由與 hook
+- [x] 4. 詳細頁兩塊
+- [x] 4.1 經過的路由與 hook
   - `src/server/routes/read.ts` 新增 `GET /api/tasks/:n/queue`；`src/web/detail/useQueueTrail.ts` 讀它，只在開詳細頁時打一次
   - 可觀察完成狀態：路由測試斷言回 `QueueTrail` 的 `ok` 與 `unreadable` 兩種；請求預算測試：開一次詳細頁對 GitHub 恰好兩次請求，輪詢不打這條路由
+  - _偏離原計畫：路由收的 `:n` 是任務編號，server 用 `matchPulls` 找那一筆的 PR（開著的優先，都關了取編號最大的），沒有 PR 回空經過、不問 GitHub。`?seed-fail=queue` 在這條路由才接上（seed 模式才讀）。前端的請求預算測試放在 `useQueueTrail.test.tsx`（只讀一次）與 `github.queue.test.ts`（一次詳細頁恰好兩次 GitHub 請求）。_
   - _Requirements: 3.1, 3.6_
   - _Boundary: 詳細頁兩塊_
-- [ ] 4.2 「合併佇列的經過」
+- [x] 4.2 「合併佇列的經過」
   - `src/web/detail/QueueTrail.tsx`，放進 `DetailPage.tsx`：標題旁寫送進幾次、被踢幾次；每列時間、送進或被移出、原因、CI（有 `ci_url` 才連）；超過 6 筆預設 6 筆加總數與「展開全部」；原因過長截斷加 Tooltip
   - 可觀察完成狀態：元件測試涵蓋 0 筆（寫「還沒進過合併佇列」）、1 筆、22 筆（預設 6 列、有總數、按展開後 22 列）、原因 300 字（截斷且 Tooltip 有全文）、`failed_checks` 有連結、`unreadable`（寫讀取失敗與原因）
   - 驗證站證據：預覽「被踢過」情境，錄開詳細頁、展開全部
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
   - _Boundary: 詳細頁兩塊_
-- [ ] 4.3 「現在誰在動」
+- [x] 4.3 「現在誰在動」
   - `src/web/detail/MovingNow.tsx`，放進 `DetailPage.tsx`：只在帶 `fac-evidence`、有開著的 PR 時出現，一次一列，誰、做什麼、絕對起點時間、已多久；「等 #N」重用 `waitingOn`
   - 可觀察完成狀態：元件測試涵蓋 Requirement 2 第 3 到 12 條各一種，不帶 `fac-evidence` 或 PR 已關時整塊不出現；「等廠主」那列寫理由，派工停手時理由取 `dispatch_stopped.reason`；讀不到時寫「讀不到」與原文，不是任何一種正常列
   - 驗證站證據：預覽「在佇列裡」與「讀不到」情境，錄詳細頁的那一列
+  - _偏離原計畫：(1) 第 11 條的「等廠主」畫面寫「待決定」：名詞表把「等廠主」列在 `_避免_`，`wording.test.ts` 禁止 src/web 的字串出現它。(2) 「等 #N」直接讀 `Relations` 的 `blocked_by`（只取還開著的），沒有重用 `waitingOn`：它只分類排隊中的任務，這一塊的任務停在驗證關卡，永遠回 free。(3) 資料讀不到的三種列，畫面不會出現：第 9 條（merge group 的 CI 還沒停）、第 5 條（落後 main，`PullRequest` 沒有 `behind`）、第 3 條（派工下一輪）。`whoIsMoving` 都支援，但前端沒有可信的來源可以餵，不猜。需要的話另開任務讓 server 帶這幾個欄位。(4) 第 10 條「被取消後重新送進」用經過推：最近一次是送進、前一次是被移出、佇列清單裡找不到它。(5) `Task` 沒有 `queue_status`，所以只有經過讀不到時才寫「讀不到」；等 3.1 帶 `queue` 之後，在佇列裡的列才會出現。_
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 2.12_
   - _Boundary: 詳細頁兩塊_
 
