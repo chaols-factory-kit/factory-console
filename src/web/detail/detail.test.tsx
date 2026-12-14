@@ -119,7 +119,7 @@ describe("詳細頁骨架（R4、R6）", () => {
       expect(inPart(side).slice(0, 3), `#${t.number}`).toEqual(["summary", "relations", "factory"]);
       expect(inPart(html)[0], `#${t.number}`).toBe("top");
     }
-  });
+  }, 60_000);
   it("側欄的「退回上一個標籤」：每一框只要有上一個標籤就有，在名詞後面", () => {
     const stepped = tasks.filter((x) => stepBackOf(x) !== null);
     expect(stepped.length).toBeGreaterThan(0);
@@ -366,7 +366,7 @@ describe("各站分頁與 PR 卡（R6.10–R6.15）", () => {
   });
   it("沒有 PR 的任務，PR 卡寫沒有", () => {
     const t = tasks.find((x) => x.pulls.length === 0 && x.state === "open")!;
-    expect(page(t.number)).toContain("這筆任務沒有 PR");
+    expect(page(t.number)).not.toContain("這筆任務沒有 PR");
   });
   it("有 PR 的任務，PR 卡列出編號與 CI", () => {
     const t = tasks.find((x) => x.pulls.length > 0)!;

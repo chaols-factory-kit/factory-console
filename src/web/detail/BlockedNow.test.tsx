@@ -54,6 +54,7 @@ describe("詳細頁「目前」段：在等誰與來源", () => {
     expect(out).toContain('href="#/task/10"');
     expect(out).toContain("實作");
     expect(out).not.toContain("主任務掛的");
+    expect(out).toMatch(/class="station-name"><svg[\s\S]*?<\/svg><span class="station-name-text">實作</);
   });
 
   it("主任務擋：標「主任務掛的」", () => {
@@ -103,6 +104,12 @@ describe("詳細頁「目前」段：在等誰與來源", () => {
     expect(now).toContain("待開工");
     expect(now).not.toContain("來源：待開工");
     expect(now).not.toContain("上線站停下");
+  });
+
+  it("等待中：「目前」的所在寫「<框> · 等待中」", () => {
+    const me = task(1);
+    const out = html(me, [me, blocker], loaded({ 1: rel({ blocked_by: [10] }) }));
+    expect(out).toMatch(/實作<\/span><\/span> · 等待中/);
   });
 
   it("關聯未知", () => {

@@ -5,9 +5,11 @@ import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
 import { type BlockView, type RelationsInput, sourceText } from "../../shared/waiting-on.ts";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
+import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
 import { cardState } from "./cardState.ts";
 import { unknownNote } from "./classify.ts";
+import { taskHref } from "./taskHref.ts";
 
 // 色條的 class。圖例用同一份。
 export const BAR: Record<SeverityLevel | "unrated", string> = {
@@ -65,10 +67,13 @@ export function MapCard({
   flash = false,
   view,
   relations = { phase: "loading" },
+  auto = false,
 }: {
   task: Task;
   now: string;
   flash?: boolean;
+  // 這一筆在等人而且是自動決定（taskHandling 判的，呼叫端算）。要畫「自動」標記。
+  auto?: boolean;
   view?: BlockView | undefined;
   relations?: RelationsInput;
 }): ReactNode {
@@ -96,6 +101,7 @@ export function MapCard({
         {place?.state === "waiting" ? (
           <span className={`mc-age tabular-nums age-${ageOf(now, place.since).tone}`}>{ageShort(now, place.since)}</span>
         ) : null}
+        {auto ? <HandlingNote handling="auto" label={HANDLING_NAME.auto} /> : null}
       </span>
       <Tooltip label={label}>
         <Text span truncate miw={0} fz={13} data-title="">
@@ -113,7 +119,7 @@ export function MapCard({
   if (view?.kind === "waiting") {
     return (
       <div className={`${className} holding`} {...flashAttr}>
-        <a className="mc-main" href={`#/task/${task.number}`} aria-label={label}>
+        <a className="mc-main" href={taskHref(task)} aria-label={label}>
           {body}
         </a>
         <Waiting view={view} />
@@ -121,7 +127,7 @@ export function MapCard({
     );
   }
   return (
-    <a className={className} {...flashAttr} href={`#/task/${task.number}`} aria-label={label}>
+    <a className={className} {...flashAttr} href={taskHref(task)} aria-label={label}>
       {body}
       {view?.kind === "unknown" || view?.kind === "pending" ? (
         <span className="mc-block" data-block={view.kind}>

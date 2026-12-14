@@ -421,6 +421,10 @@
   border-left: 2px solid var(--mantine-color-default-border);
 }
 .settings-subgate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
   font-size: var(--mantine-font-size-xs);
   color: var(--mantine-color-dimmed);
 }
@@ -1690,8 +1694,12 @@
   border-bottom: 4px solid var(--card-wait);
   box-shadow: 0 6px 14px color-mix(in srgb, var(--card-wait) 30%, transparent);
 }
+/* 底部色條：透明的 border 下面畫漸層（background 的 border-box 那一層），圓角照樣保留。 */
 .status-card.is-major {
-  border-bottom: 4px solid var(--sev-s3);
+  border-bottom: 4px solid transparent;
+  background:
+    linear-gradient(var(--mantine-color-body), var(--mantine-color-body)) padding-box,
+    linear-gradient(90deg, var(--sev-s3), var(--sev-s2)) border-box;
 }
 .status-card.is-anomaly {
   border: 2px dashed var(--card-red);
@@ -1726,8 +1734,24 @@
 .status-card.is-waiting .status-icon {
   color: var(--card-wait);
 }
+/* color 放不了漸層：真的 svg 留著給輔助技術（opacity 0），可見的是 ::before，
+   漸層底用同一個三角形（IconAlertTriangleFilled）當 mask 裁出來。
+   mask 不能用 data: 網址：server 的 CSP 是 img-src 'self'，會擋掉，圖示就空了。 */
 .status-card.is-major .status-icon {
+  position: relative;
   color: var(--sev-s3);
+}
+.status-card.is-major .status-icon > svg {
+  opacity: 0;
+}
+.status-card.is-major .status-icon::before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  background: linear-gradient(135deg, var(--sev-s3), var(--sev-s2));
+  -webkit-mask: url("./standing/major-triangle.svg") center / 100% 100% no-repeat;
+  mask: url("./standing/major-triangle.svg") center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 .status-card.is-anomaly .status-icon {
   color: var(--card-red);
@@ -3341,12 +3365,15 @@ svg.tabler-icon {
   border-left-width: 6px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--warn) 12%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.stale-reason {
-  margin: 4px 0 0;
+.stale-line {
+  margin: 0;
+  min-width: 0;
   overflow-wrap: anywhere;
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 13px;
+  font-weight: 700;
 }
 
 /* 已完成頁：兩欄，左脈絡表、右來龍去脈。窄的時候疊起來。顏色走 Mantine 變數，亮暗自動跟。 */

@@ -4,6 +4,7 @@ import { STATIONS, type Line, type PathEdge, type PathNode, type Station } from 
 import { Heading } from "../heading/Heading.tsx";
 import { GoTo } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { StationName } from "../icons/StationName.tsx";
 
 const isStation = (n: PathNode): n is Station => (STATIONS as readonly string[]).includes(n);
 
@@ -66,9 +67,10 @@ export function Walked({ line }: { line: Line }): ReactNode {
               </span>
             ) : null}
             <span className={`walked-box${s.again ? " again" : ""}${i === currentAt ? " current" : ""}`}>
-              {s.station}
-              {s.again ? "（退回後）" : ""}
-              {i === currentAt ? "（現在）" : ""}
+              <StationName box={s.station}>
+                {s.again ? "（退回後）" : ""}
+                {i === currentAt ? "（現在）" : ""}
+              </StationName>
             </span>
           </List.Item>
         ))}

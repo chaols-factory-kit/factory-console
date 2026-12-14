@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>決定模式的問號</title>
+<style>
+  body { font: 14px/1.6 system-ui, sans-serif; margin: 24px; color: #222; background: #fff; }
+  .panel { width: 360px; border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+  .head { display: flex; align-items: center; gap: 6px; }
+  .head h3 { margin: 0; font-size: 16px; }
+  .help { width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; font-size: 15px; color: #555; }
+  .help:hover { background: #eee; }
+  .custom { font-size: 12px; background: #e7f0ff; border-radius: 4px; padding: 0 6px; }
+  .modes { display: flex; gap: 8px; margin: 12px 0; }
+  .modes span { flex: 1; border: 1px solid #ccc; border-radius: 6px; padding: 6px; text-align: center; }
+  .row { display: flex; justify-content: space-between; padding: 4px 0; }
+  dialog { width: 420px; border: 1px solid #ccc; border-radius: 8px; }
+  dialog h4 { margin: 12px 0 4px; font-size: 14px; }
+  dialog ul { margin: 0; padding-left: 20px; }
+  .skeleton { width: 360px; margin-top: 24px; }
+  .skeleton .bar { height: 18px; width: 96px; background: #e5e5e5; border-radius: 4px; }
+  .note { color: #666; font-size: 12px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h2>方案 A：標題旁一個問號，點開跟首頁「待決定」同一種說明視窗</h2>
+
+<div class="panel">
+  <div class="head">
+    <h3>決定模式</h3>
+    <button class="help" aria-label="說明：決定模式" onclick="document.getElementById('d').showModal()">?</button>
+    <span class="custom">自訂</span>
+  </div>
+  <div class="modes"><span>親自</span><span>自動</span><span>…</span></div>
+  <div class="row"><span>規格</span><span>親自／自動</span></div>
+</div>
+
+<dialog id="d">
+  <h3>決定模式</h3>
+  <h4>這一區是什麼</h4>
+  <p>全域設定：每一個關卡，任務到了那一格是停下來等廠主，還是由派工代為核准。個別任務可以貼模式標籤，蓋過這裡的設定。</p>
+  <h4>名詞與筆數</h4>
+  <ul>
+    <li>親自：任務停在這一格，等廠主決定。</li>
+    <li>自動：派工代為核准，不代為拒絕。</li>
+    <li>以下即使自動照樣會停：難撤銷 × 大範圍、待補充、待裁決、工人失敗。</li>
+  </ul>
+  <p><button onclick="document.getElementById('d').close()">關閉</button></p>
+</dialog>
+
+<div class="skeleton">
+  <div class="note">讀取中的占位：不畫問號</div>
+  <div class="bar"></div>
+</div>
+</body>
+</html>

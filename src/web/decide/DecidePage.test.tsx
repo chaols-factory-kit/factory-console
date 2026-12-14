@@ -154,7 +154,9 @@ describe("右欄：決定與容器（3.2）", () => {
       const right = column(html, "decision");
       expect(names(right)).toEqual(["從 fac-in-pr 退回 fac-ready"]);
       // 實作站沒有「等廠主」的句子，只有排隊中那一句；上線、監控寫狀態。
-      expect(right).toContain(box === "實作" ? "實作站排隊中，等派工起工人。" : `${box}站：待決定。`);
+      // 站名前面有圖示，標籤夾在字中間，所以比去掉標籤的文字。
+      const text = right.replace(/<[^>]*>/g, "");
+      expect(text).toContain(box === "實作" ? "實作站排隊中，等派工起工人。" : `${box}站：待決定。`);
     });
   }
 
@@ -385,7 +387,7 @@ describe("邊界情況（3.4）", () => {
   it("沒有任務等廠主時 #/decide 寫「無」並連回產線", () => {
     const none = tasks.filter((t) => t.place?.state !== "waiting");
     const html = render(<DecidePage number={null} raw="" tasks={none} now={now} repo={info.repo} />);
-    expect(html).toMatch(/<p[^>]*>無<\/p>/);
+    expect(html).toMatch(/<p[^>]*>沒有任務待決定<\/p>/);
     expect(html).toMatch(/<a [^>]*href="#\/"[^>]*>回產線<\/a>/);
   });
 });

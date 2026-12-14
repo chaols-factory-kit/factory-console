@@ -196,6 +196,7 @@ describe("ContainerSlot 六種狀態（R1、R5）", () => {
     const html = slot(loaded({ status: "ok", containers: [] }));
     expect(html).toContain('class="heading-sub">沒有容器在跑<');
     expect(html).toContain("–");
+    expect(html).not.toContain("container-name");
     expect(html).toContain("跑完的容器不留 log");
   });
   it("讀不到 Docker：紅色 ! 加原因，說明不等於沒有，而且沒有「沒有容器在跑」", () => {

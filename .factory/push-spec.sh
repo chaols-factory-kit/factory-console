@@ -13,6 +13,7 @@
 #   1. 驗 <feature> 是一個目錄名，不是路徑。specs/<feature>/spec.json 要存在。
 #   2. 確認在 spec/<issue> 上（派工開的 worktree），而且本機沒有還沒推的 commit。有就停。
 #      design 寫出來之後，先跟別的規格比對要改的檔案（spec-overlap.py，腳手架 #223）。有重疊而還沒寫怎麼處理就停。
+#      基準上那一份 spec.json 的 issue 是別的任務，也停：做完的規格再改要另開目錄（腳手架 #243）。
 #   3. 有 --remove 就刪掉 ui/ 底下那幾個檔案。只准 ui/，不准別的。
 #   4. 有改動才蓋 spec.json 的 updated_at。工人沒有時鐘，它寫的時間是猜的。
 #   5. 只 commit specs/<feature>/，連同 ui/ 底下的畫面方案。暫存區裡別的東西原樣留著。
@@ -83,6 +84,20 @@ msg="#$issue 規格：$phase"
 
 spec_git_target "$issue"
 spec_git_on_target
+
+# 別的任務的規格不准接手（腳手架 #243）。基準上那一版的 issue 是別人，就是要改一份已經有主的規格：
+# 它的核准是另一筆任務的、preapproved 是另一次的確認，接手就得把 approved 退回，而那只有廠主能做。
+# 做完之後再改，一律另開一個目錄，requirements 寫明改的是哪一份。
+owner=$(git show "$base:$dir/spec.json" 2>/dev/null | python3 -c '
+import json, sys
+try:
+    print(json.load(sys.stdin).get("issue", ""))
+except ValueError:
+    pass
+' || true)
+if [[ -n $owner && $owner != "$issue" ]]; then
+  fail "$dir 是 #$owner 的規格，這一筆是 #$issue。不接手別的任務的規格：另開一個目錄，requirements 寫明改的是 $dir。沒推，什麼都沒動"
+fi
 
 # 三道核准完，開 PR 到預設分支。已經開著就不開。派工合併它（腳手架 #172）。
 open_pr() {

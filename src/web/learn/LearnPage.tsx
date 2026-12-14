@@ -43,7 +43,7 @@ export function LearnPage({ lesson }: { lesson: string | null }): ReactNode {
   if (state.phase === "loading") return <p>讀取中</p>;
   if (state.phase === "error") return <p role="alert">讀不到說明：{state.reason}</p>;
   const { lessons } = state;
-  if (lessons.length === 0) return <p>沒有課</p>;
+  if (lessons.length === 0) return <p>沒有前情知識</p>;
   return (
     <div className="learn-page">
       <h2>前情知識</h2>

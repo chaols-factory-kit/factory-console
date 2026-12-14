@@ -46,9 +46,9 @@ async function mount(stations: StationView[]): Promise<HTMLElement> {
 }
 
 describe("Timeline", () => {
-  it("沒有任何標籤事件時仍寫原本的「沒有標籤事件」（不在表上），標題是「標籤紀錄」", async () => {
+  it("沒有任何標籤事件時寫「沒有標籤紀錄」，跟標題同一個詞", async () => {
     const host = await mount([view("入口", [])]);
-    expect(host.textContent).toContain("沒有標籤事件");
+    expect(host.textContent).toContain("沒有標籤紀錄");
     expect(host.querySelector("section")?.getAttribute("aria-label")).toBe("標籤紀錄");
     expect(host.querySelectorAll("[data-row]").length).toBe(0);
   });
@@ -67,5 +67,17 @@ describe("Timeline", () => {
     expect(rows[1]!.textContent).toContain("實作");
     expect(rows[1]!.textContent).toContain("撕掉");
     expect(rows[1]!.textContent).toContain("fac-ready");
+  });
+  it("每一列的站名前面有圖示，字不變", async () => {
+    const host = await mount([view("入口", [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }])]);
+    const name = host.querySelector("[data-row] .station-name")!;
+    expect(name.firstElementChild!.tagName.toLowerCase()).toBe("svg");
+    expect(name.textContent).toBe("入口");
+  });
+  it("沒有站別的那一列不畫圖示", async () => {
+    const host = await mount([view("" as Station, [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }])]);
+    expect(host.querySelectorAll("[data-row]").length).toBe(1);
+    expect(host.querySelector("[data-row] .station-name")).toBeNull();
+    expect(host.querySelector("[data-row] svg")).toBeNull();
   });
 });

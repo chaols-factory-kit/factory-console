@@ -199,6 +199,12 @@ describe("HeavyRoundsTable", () => {
     expect(h).toContain('href="#/task/521"');
     expect(h).toContain("2 倍");
   });
+  it("「站」那一欄放得下圖示加三個字的站名", () => {
+    const h = html(createElement(HeavyRoundsTable, { ...props, rows: resp().heavy, ratio: 2 }));
+    const m = /<th style="width:\s*(\d+)(?:px)?">站<\/th>/.exec(h);
+    expect(m).not.toBeNull();
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(100);
+  });
   it("空狀態", () => {
     expect(html(createElement(HeavyRoundsTable, { ...props, rows: [], ratio: 2 }))).toContain("這段時間沒有特別重的輪");
   });

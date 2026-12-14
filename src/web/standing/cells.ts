@@ -1,4 +1,4 @@
-import type { StandingRuns, Station, Task } from "../../shared/model.ts";
+import type { Box, StandingRuns, Station, Task } from "../../shared/model.ts";
 import { compareWaiting, countByHandling, type HandlingCtx, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
@@ -32,7 +32,10 @@ export interface CardItem {
   href: string;
   // 只有待決定卡的項目可能是 true：這一筆是自動決定，要畫標記。
   auto?: boolean;
+  // 只有重大與重要卡的項目有這一格：膠囊要畫的圖示。null 是沒有位置，不畫。
+  mark?: CardMark;
 }
+export type CardMark = { kind: "box"; box: Box } | { kind: "decide" } | null;
 export interface Card {
   key: CellKey;
   label: string;
@@ -55,6 +58,8 @@ export interface Card {
   slow?: number | null;
   // 待派工卡：讀不到擋住者的筆數。
   blockedUnknown?: number;
+  // 只有待派工卡有值：待派工（free）的筆數，其他卡是 0。count 是它加等待中。
+  queuedFree: number;
   // 異常卡：三個原因各幾筆。一筆可以同時算兩個，總和可大於 count。
   anomalyReasons?: { multi: number; pr: number; off: number };
 }
@@ -81,6 +86,11 @@ function bySince(a: Task, b: Task): number {
 function itemOf(task: Task, pill: string, href: string, alert = false): CardItem {
   const title = typeof task.title === "string" && task.title !== "" ? task.title : null;
   return { number: task.number, title, pill, alert, href };
+}
+
+function markOf(task: Task): CardMark {
+  if (task.place === null) return null;
+  return task.place.state === "waiting" ? { kind: "decide" } : { kind: "box", box: task.place.box };
 }
 
 function sinceSpan(now: number, task: Task): string {
@@ -178,7 +188,10 @@ export function computeCards(
       if (wa !== wb) return wa ? -1 : 1;
       return bySince(a, b);
     })
-    .map((x) => itemOf(x, x.place === null ? "—" : x.place.state === "waiting" ? "決定" : x.place.box, `#/task/${x.number}`));
+    .map((x) => ({
+      ...itemOf(x, x.place === null ? "—" : x.place.state === "waiting" ? "決定" : x.place.box, `#/task/${x.number}`),
+      mark: markOf(x),
+    }));
   const runningList = runningItems(running, t, runs);
   const queuedItems = [...queued].sort(bySince).map((x) => itemOf(x, sinceSpan(t, x), `#/task/${x.number}`));
   const anomalyItems = [...anomaly]
@@ -195,6 +208,7 @@ export function computeCards(
       max: null,
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       handling: waitingCount,
     },
     {
@@ -206,6 +220,7 @@ export function computeCards(
       max: null,
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       severity: { major: major.filter(isMajor).length, important: major.filter((x) => !isMajor(x)).length },
     },
     {
@@ -217,12 +232,15 @@ export function computeCards(
       max: validMax(runs?.max),
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       slow: runs === null || !runs.ok ? null : runningList.filter((i) => i.alert).length,
     },
     {
       key: "queued",
-      label: "待派工",
-      count: queued.length,
+      label: "待派工與等待中",
+      // 關係還沒讀時不知道誰在等，只算 free；關聯未知的不進合計。
+      count: queuedCounts.pending > 0 ? queuedCounts.free : queuedCounts.free + queuedCounts.waiting,
+      queuedFree: queuedCounts.free,
       items: queuedItems,
       failed: false,
       max: null,
@@ -239,6 +257,7 @@ export function computeCards(
       max: null,
       blocked: 0,
       blockedPending: false,
+      queuedFree: 0,
       anomalyReasons: countReasons(anomaly),
     },
   ];

@@ -1,14 +1,14 @@
 # 實作任務 — card-open-decide
 
-- [ ] 1. 卡片去向判準與地圖三處
-- [ ] 1.1 新增判準函式，`waitingTasks` 改用它
+- [x] 1. 卡片去向判準與地圖三處
+- [x] 1.1 新增判準函式，`waitingTasks` 改用它
   - 新增 `src/web/map/taskHref.ts`：`isWaitingTask(task)`（`task.state === "open"` 且 `task.place?.state === "waiting"`）與 `taskHref(task)`
   - `src/web/map/PipelineMap.tsx` 的 `waitingTasks` 用 `isWaitingTask` 篩選，排序不動
   - 新增 `src/web/map/taskHref.test.ts`
   - 可觀察完成狀態：測試涵蓋待決定、異常框待決定、關掉（`place` 為 `null`）、「不處理」框、等待中五種任務，待決定的回 `#/decide/<n>`，其他回 `#/task/<n>`；對同一份任務清單，`waitingTasks` 的結果與 `isWaitingTask` 篩出來的是同一批、順序同現在
   - _Requirements: 1.5, 2.1_
   - _Boundary: 卡片去向判準與地圖三處_
-- [ ] 1.2 地圖三處改用 `taskHref`
+- [x] 1.2 地圖三處改用 `taskHref`
   - `src/web/map/MapCard.tsx` 兩處 `href`（主體連結與整張連結）改用 `taskHref`；擋住者編號的連結不動
   - `src/web/map/StationDrawer.tsx` 的 `StationCard`、`src/web/map/StationList.tsx` 的 `TaskLink` 改用 `taskHref`
   - 補上或改寫這三處的測試

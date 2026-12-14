@@ -69,6 +69,13 @@ describe("決定頁的看過了", () => {
     expect(text()).toContain("派工下一次排任務時派驗證站");
   });
 
+  it("說明裡「驗證站」的站名前面有圖示", async () => {
+    await mount(<Reviewed task={flagged()} settings={settings()} />);
+    const name = document.querySelector(".decide-reviewed .station-name")!;
+    expect(name.firstElementChild!.tagName.toLowerCase()).toBe("svg");
+    expect(name.textContent).toBe("驗證站");
+  });
+
   it("按一次只送這一筆一次", async () => {
     const send = mk();
     const onDone = vi.fn();

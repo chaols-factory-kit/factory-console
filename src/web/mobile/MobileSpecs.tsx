@@ -24,7 +24,7 @@ export function MobileSpecs(): ReactNode {
   }, []);
   if (error !== null) return <p role="alert">讀不到：{error}</p>;
   if (specs === null) return <p>讀取中</p>;
-  if (specs.length === 0) return <p>沒有什麼</p>;
+  if (specs.length === 0) return <p>沒有規格</p>;
   return (
     <List className="m-spec-list">
       {specs.map((s) => (

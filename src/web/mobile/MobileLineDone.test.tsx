@@ -92,13 +92,13 @@ describe("手機產線頁", () => {
     noSubmit(line);
   });
 
-  it("讀取失敗寫原因，不畫成空圖；沒有任務寫「沒有什麼」", async () => {
+  it("讀取失敗寫原因，不畫成空圖；沒有任務寫「沒有任務」", async () => {
     const failed = await mount(<MobileLine tasks={null} now={NOW} repo={REPO} failure="壞了" />);
     expect(failed.textContent).toContain("讀取失敗");
     expect(failed.textContent).toContain("壞了");
     expect(failed.querySelector(".pipeline-map")).toBeNull();
     const none = await mount(<MobileLine tasks={[]} now={NOW} repo={REPO} failure={null} />);
-    expect(none.textContent).toContain("沒有什麼");
+    expect(none.textContent).toContain("沒有任務");
   });
 
   it("按一筆任務開 GitHub 新分頁，不進 #/task", async () => {
@@ -137,12 +137,12 @@ describe("手機已完成頁", () => {
     noSubmit(host);
   });
 
-  it("讀取失敗寫原因；沒有已完成的寫「沒有什麼」", async () => {
+  it("讀取失敗寫原因；沒有已完成的寫「還沒有任務」", async () => {
     const failed = await mount(<MobileDone tasks={null} repo={REPO} failure="壞了" relations={FLAT} />);
     expect(failed.textContent).toContain("讀取失敗");
     expect(failed.textContent).toContain("壞了");
     const none = await mount(<MobileDone tasks={[open(1)]} repo={REPO} failure={null} relations={LOADED([open(1)])} />);
-    expect(none.textContent).toContain("沒有什麼");
+    expect(none.textContent).toContain("還沒有任務");
   });
 
   it("按一筆任務開 GitHub 那一筆，兩種畫法都是", async () => {

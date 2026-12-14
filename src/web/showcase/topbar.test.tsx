@@ -10,6 +10,7 @@ vi.mock("./flag.ts", () => ({ SHOWCASE: true }));
 
 const { Bell, IDLE_FEED } = await import("../notify/Bell.tsx");
 const { RepoChip } = await import("../nav/RepoChip.tsx");
+const { TopBar } = await import("../nav/TopBar.tsx");
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -42,14 +43,18 @@ async function mount(el: React.ReactNode): Promise<HTMLElement> {
 }
 
 describe("展示版頂端列", () => {
-  it("鈴鐺打開、第一頁 404：寫「展示版不提供」，沒有讀取失敗與重試", async () => {
-    const feed = { ...IDLE_FEED, tabs: { unread: { phase: "failed" as const, reason: "讀取失敗（404）" }, all: IDLE_FEED.tabs.all } };
-    const host = await mount(<Bell feed={feed} />);
-    await act(async () => host.querySelector<HTMLButtonElement>(".bell-button")!.click());
-    const list = host.querySelector(".bell-list")!;
-    expect(list.textContent).toContain("展示版不提供");
-    expect(list.textContent).not.toContain("讀取失敗");
-    expect(list.querySelector(".bell-retry")).toBeNull();
+  it("展示版不收通知：鈴鐺不畫", async () => {
+    const host = await mount(<Bell feed={IDLE_FEED} />);
+    expect(host.querySelector(".bell")).toBeNull();
+    expect(host.querySelector(".bell-button")).toBeNull();
+  });
+
+  it("頂端列：鈴鐺與動作外層都不留空的 span，間隔不多算", async () => {
+    const host = await mount(<TopBar info={info} route={{ page: "home" } as never} tasks={[]} />);
+    const right = host.querySelector(".top-right")!;
+    expect(right.querySelector('[data-top="bell"]')).toBeNull();
+    expect(right.querySelector('[data-top="action"]')).toBeNull();
+    for (const el of Array.from(right.children)) expect(el.childNodes.length).toBeGreaterThan(0);
   });
 
   it("版本讀不到：寫「展示版不提供」，不是「版本未知」", async () => {

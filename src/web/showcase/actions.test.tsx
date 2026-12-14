@@ -25,6 +25,7 @@ import { ApprovalBar } from "../specs/ApprovalBar.tsx";
 import { SpecEditor } from "../specs/SpecEditor.tsx";
 import { TestShell } from "../testing.tsx";
 import { SnapshotTime } from "./SnapshotTime.tsx";
+import { formatSnapshotTime } from "./snapshotTime.ts";
 
 vi.mock("./flag.ts", () => ({ SHOWCASE: true }));
 
@@ -90,6 +91,19 @@ describe("展示版：動作元件回傳空", () => {
   }
 
   it("快照時間在 SHOWCASE 下畫出來", () => {
-    expect(render(<SnapshotTime at="2026-12-12T03:00:00.000Z" />)).toContain("2026-12-12T03:00:00.000Z");
+    const out = render(<SnapshotTime at="2026-12-12T03:00:00.000Z" />);
+    expect(out).toContain("展示版快照時間：");
+    expect(out).toContain(formatSnapshotTime("2026-12-12T03:00:00.000Z"));
+    expect(out).not.toContain("2026-12-12T03:00:00.000Z");
+  });
+
+  it("快照時間是本地時間，不是 ISO 字串", () => {
+    const at = "2026-12-12T03:00:00.000Z";
+    const s = formatSnapshotTime(at);
+    expect(s).not.toMatch(/T\d\d:\d\d.*Z/);
+    const d = new Date(at);
+    expect(s).toContain(String(d.getFullYear()));
+    expect(s).toContain(String(d.getDate()));
+    expect(formatSnapshotTime("壞掉")).toBe("不明");
   });
 });

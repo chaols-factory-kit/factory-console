@@ -32,7 +32,7 @@ export function History({ tasks, relations }: { tasks: SourceTask[]; relations: 
     return (
       <section className="history">
         {heading}
-        <p>還沒有已完成的任務</p>
+        <p>還沒有任務</p>
       </section>
     );
   }
@@ -92,7 +92,7 @@ export function History({ tasks, relations }: { tasks: SourceTask[]; relations: 
       <div className="history-cols">
         <div className="history-list">
           {shown.length === 0 ? (
-            <p>沒有符合的已完成任務</p>
+            <p>沒有符合的任務</p>
           ) : (
             <ThreadTable threads={shown} query={query} isOpen={isOpen} onPick={pick} />
           )}

@@ -10,3 +10,12 @@ export function cardState(task: Task, view: BlockView | undefined): StateKind | 
   if (place.state === "queued" && view) return QUEUED_STATE[view.kind];
   return place.state;
 }
+
+// 任務頁與手機版清單顯示的狀態。只有等待中改寫；關聯未知與關係還沒讀都照 place.state（待派工），
+// 所以與 cardState 故意不同。
+export function shownState(task: Task, view: BlockView | undefined): StateKind | null {
+  const place = task.place;
+  if (place === null) return null;
+  if (place.state === "queued" && view?.kind === "waiting") return "holding";
+  return place.state;
+}

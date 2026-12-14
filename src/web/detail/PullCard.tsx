@@ -1,4 +1,4 @@
-import { Card, Table, Text as MText } from "@mantine/core";
+import { Card, Table } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest } from "../../shared/model.ts";
 import { Heading } from "../heading/Heading.tsx";
@@ -12,10 +12,9 @@ export function PullCard({ pulls }: { pulls: PullRequest[] }): ReactNode {
     <section data-block="pull" aria-label="PR">
       <Heading title="PR" sub={pulls.length === 0 ? "沒有 PR" : `${pulls.length} 個`} help="PR" />
       <Card withBorder>
-        {pulls.length === 0 ? (
-          <MText>這筆任務沒有 PR</MText>
-        ) : (
-          pulls.map((p) => (
+        {pulls.length === 0
+          ? null
+          : pulls.map((p) => (
             <Table key={p.number} className="pull" withRowBorders={false}>
               <Table.Tbody>
                 <Table.Tr>
@@ -36,8 +35,7 @@ export function PullCard({ pulls }: { pulls: PullRequest[] }): ReactNode {
                 </Table.Tr>
               </Table.Tbody>
             </Table>
-          ))
-        )}
+          ))}
       </Card>
     </section>
   );

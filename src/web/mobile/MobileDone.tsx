@@ -16,7 +16,7 @@ interface MobileDoneProps {
 export function MobileDone({ tasks, repo, failure, relations }: MobileDoneProps): ReactNode {
   if (failure !== null) return <p role="alert">讀取失敗：{failure}</p>;
   if (tasks === null) return <p>讀取中</p>;
-  if (!tasks.some((t) => t.state === "closed")) return <p>沒有什麼</p>;
+  if (!tasks.some((t) => t.state === "closed")) return <p>還沒有任務</p>;
   return (
     <GithubLinks repo={repo}>
       <History tasks={tasks} relations={relations} />

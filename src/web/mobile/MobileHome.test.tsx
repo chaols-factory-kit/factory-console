@@ -165,6 +165,7 @@ describe("手機首頁", () => {
     const host = await mount();
     const c = cards(host).find((x) => x.textContent!.includes("#2"))!;
     expect(c.querySelector(".m-card-kind")!.textContent).toBe("分辨站的提問");
+    expect(c.querySelector(".m-card-kind")!.firstElementChild!.firstElementChild!.tagName.toLowerCase()).toBe("svg");
     expect(c.querySelector(".m-card-wait")!.textContent).toContain("已等 1 天 3 小時");
     expect(c.querySelector(".m-card-title")!.textContent).toContain("任務 2");
     expect(c.querySelector(".m-card-what")!.textContent).toBe("回答分辨站的提問");
@@ -231,11 +232,11 @@ describe("手機首頁", () => {
     expect(host.textContent).toContain(LONG);
   });
 
-  it("沒有任何一筆：寫「沒有待決定的」", async () => {
+  it("沒有任何一筆：寫「沒有任務待決定」", async () => {
     const host = await mount({ tasks: [tasks[3] as Task] });
     // MantineProvider 會在容器裡放一個 <style>，它的文字不算畫面。
     const shown = [...host.querySelectorAll("style")].reduce((t, s) => t.replace(s.textContent ?? "", ""), host.textContent ?? "");
-    expect(shown).toBe("沒有待決定的前情知識");
+    expect(shown).toBe("沒有任務待決定前情知識");
     expect(cards(host)).toHaveLength(0);
   });
 
@@ -243,6 +244,6 @@ describe("手機首頁", () => {
     const host = await mount({ tasks: null, failure: "HTTP 502 讀不到" });
     expect(host.textContent).toContain("讀取失敗");
     expect(host.textContent).toContain("HTTP 502 讀不到");
-    expect(host.textContent).not.toContain("沒有待決定的");
+    expect(host.textContent).not.toContain("沒有任務待決定");
   });
 });

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { Heading } from "../heading/Heading.tsx";
+import { StationName } from "../icons/StationName.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { STATE_TEXT } from "./Now.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
@@ -24,7 +25,11 @@ export function BlockedNow({
   const from = sourceText(task);
   if (view.kind === "free" && from === null) return null;
 
-  const sub = `${place.box} · ${view.kind === "waiting" ? "等待中" : STATE_TEXT[place.state]}`;
+  const sub = (
+    <>
+      <StationName box={place.box} /> · {view.kind === "waiting" ? "等待中" : STATE_TEXT[place.state]}
+    </>
+  );
   return (
     <section data-block="blocked" aria-label="卡住">
       <Heading title="目前" sub={sub} help="目前" />
@@ -35,7 +40,7 @@ export function BlockedNow({
             {view.blockers.map((b) => (
               <div key={b.number} className="blocker">
                 <StateIcon state={b.state} />{" "}
-                <a href={`#/task/${b.number}`}>#{b.number}</a>（{b.box ?? "所在站讀不到"}）
+                <a href={`#/task/${b.number}`}>#{b.number}</a>（{b.box === null ? "所在站讀不到" : <StationName box={b.box} />}）
                 {b.via === "parent" ? <span className="via-parent">　主任務掛的</span> : null}
                 {b.waitingFor.length === 0 ? null : (
                   <div className="also-waiting">

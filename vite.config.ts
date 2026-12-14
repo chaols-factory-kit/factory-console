@@ -16,5 +16,7 @@ export default defineConfig({
   build: {
     outDir: resolve(import.meta.dirname, showcase ? "dist/showcase" : "dist/web"),
     emptyOutDir: true,
+    // server 的 CSP 是 img-src 'self'，data: 網址（包括 CSS mask 的）會被擋。資產一律輸出成檔案。
+    assetsInlineLimit: 0,
   },
 });

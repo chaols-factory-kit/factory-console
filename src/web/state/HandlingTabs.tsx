@@ -61,7 +61,7 @@ export function HandlingTabs({
         aria-labelledby={`handling-tab-${label}-${selected}`}
         className="handling-tabpanel"
       >
-        {list.length === 0 ? "0 筆" : list.map((t) => render(t, selected))}
+        {list.length === 0 ? "沒有任務" : list.map((t) => render(t, selected))}
       </div>
     </div>
   );

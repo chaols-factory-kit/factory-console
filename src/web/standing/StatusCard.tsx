@@ -5,6 +5,7 @@ import { HelpButton } from "../help/HelpButton.tsx";
 import { HELP_RETURN_ATTR } from "../help/HelpProvider.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { SeverityMajor, Warn } from "../icons/index.ts";
+import { StationName } from "../icons/StationName.tsx";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
@@ -48,8 +49,22 @@ function glyph(key: CellKey): ReactNode {
 function Empty({ card }: { card: Card }): ReactNode {
   // 讀取失敗不畫成空狀態：failed 先判，即使讀得到的筆數是 0。
   if (card.failed) return <Text fz={13} c="red.6">讀取失敗</Text>;
-  if (card.count === 0) return <Text fz={13} c="dimmed">沒有</Text>;
+  if (card.count === 0) return <Text fz={13} c="dimmed">沒有任務</Text>;
+  if (card.key === "queued" && card.blocked > 0 && !card.blockedPending) return <Text fz={13} c="dimmed">沒有待派工的任務</Text>;
   return <Text fz={13} c="dimmed">沒有可顯示的時間</Text>;
+}
+
+// 膠囊裡的字。重大與重要卡的項目帶 mark：框名配框的圖示，「決定」配待決定的圖示，沒位置不畫圖示。
+function pillOf(item: Card["items"][number]): ReactNode {
+  const mark = item.mark;
+  if (mark === undefined || mark === null) return item.pill;
+  if (mark.kind === "box") return <StationName box={mark.box} />;
+  return (
+    <span className="station-name">
+      <StateIcon state="waiting" compact />
+      <span className="station-name-text">{item.pill}</span>
+    </span>
+  );
 }
 
 // 下段的一列。hook 在這裡面，所以兩列各自讀自己那一筆的子任務關係。
@@ -57,7 +72,7 @@ function ItemRow({ item, animate }: { item: Card["items"][number]; animate: bool
   const sub = useSubtask({ number: item.number, title: item.title ?? "" });
   return (
     <a className={animate ? "status-item is-enter" : "status-item"} href={item.href}>
-      <span className={item.alert ? "status-pill is-alert" : "status-pill"}>{item.pill}</span>
+      <span className={item.alert ? "status-pill is-alert" : "status-pill"}>{pillOf(item)}</span>
       <Code fz="xs" className="status-no">
         #{item.number}
       </Code>
@@ -75,7 +90,7 @@ function ItemRow({ item, animate }: { item: Card["items"][number]; animate: bool
 }
 
 // 筆數下方的補充一行，只寫數字。待決定卡有自己的 handling 那一行，不在這裡。
-// 整行不畫：進行中讀取失敗、待派工關係還沒讀、異常沒有任務。
+// 整行不畫：進行中讀取失敗、異常沒有任務。
 function extra(card: Card): ReactNode {
   const num = (n: number, attr: string): ReactNode => (
     <span className="num-tabular" {...{ [attr]: "" }}>
@@ -98,10 +113,16 @@ function extra(card: Card): ReactNode {
         </div>
       );
     case "queued":
-      if (card.blockedPending) return null;
+      if (card.blockedPending) {
+        return (
+          <div className="status-extra" data-extra="">
+            待派工 {num(card.queuedFree, "data-free")}・關係還沒讀
+          </div>
+        );
+      }
       return (
         <div className="status-extra" data-extra="">
-          等待中 {num(card.blocked, "data-blocked")}
+          待派工 {num(card.queuedFree, "data-free")}・等待中 {num(card.blocked, "data-blocked")}
           {card.blockedUnknown === undefined || card.blockedUnknown === 0 ? null : (
             <>
               ・關聯未知 {num(card.blockedUnknown, "data-unknown")}
@@ -148,7 +169,7 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
   const total = card.items.length;
   const pos = `${rangeOf(index, span)}/${total}`;
   const alert = card.items.some((i) => i.alert);
-  const faded = card.count === 0 && card.blocked === 0 && !card.blockedPending;
+  const faded = card.count === 0 && !card.blockedPending;
   const cls = ["status-card", `is-${card.key}`, faded ? "is-zero" : ""].filter(Boolean).join(" ");
 
   return (

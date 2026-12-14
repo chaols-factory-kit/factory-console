@@ -34,6 +34,7 @@ const card = (max: number | null): Card => ({
   failed: false,
   blocked: 0,
   blockedPending: false,
+  queuedFree: 0,
   max,
 });
 

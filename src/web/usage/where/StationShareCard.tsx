@@ -1,6 +1,7 @@
 import { Card, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { WhereStation } from "../../../shared/model.ts";
+import { StationName } from "../../icons/StationName.tsx";
 import { NO_RECORD, tokensText } from "./format.ts";
 
 export function StationShareCard({ stations, unknown }: { stations: WhereStation[]; unknown: number }): ReactNode {
@@ -19,7 +20,7 @@ export function StationShareCard({ stations, unknown }: { stations: WhereStation
           {stations.map((s) => (
             <div key={s.station} className="where-bar-row" data-station="">
               <Text span fz="sm">
-                {s.station}站
+                <StationName box={s.station}>站</StationName>
               </Text>
               <div className="where-track" aria-hidden="true">
                 <div className="where-fill" style={{ width: s.share_pct === null ? 0 : `${(s.share_pct / max) * 100}%` }} />
