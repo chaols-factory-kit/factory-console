@@ -245,6 +245,51 @@ describe("blocker_station：派工會不會因擋住者而不派這一站", () =
   });
 });
 
+describe("awaiting_children 與 spec_blocks：母任務在等子任務", () => {
+  const spec = (phase: string) => specFile(7, {}, { phase });
+  const tasksMd = (body: string): SpecFile => ({ path: "specs/f7/tasks.md", content: body, sha: "t" });
+  const five = "- [ ] 1. a\n- [ ] 1.1 x\n- [x] 2. b\n- [ ] 3. c\n- [X] 4. d\n- [ ] 5. e\n";
+
+  it("規格站、implementing：awaiting_children 為真，spec_blocks 數塊號", () => {
+    const p = place({ labels: ["fac-needs-spec"], specs: [spec("implementing"), tasksMd(five)] });
+    expect(p).toMatchObject({ box: "規格", awaiting_children: true, spec_blocks: 5 });
+  });
+
+  it("其他 phase 為假，spec_blocks 是 null", () => {
+    for (const phase of ["design-generated", "initialized", "done", ""]) {
+      const p = place({ labels: ["fac-needs-spec"], specs: [spec(phase), tasksMd(five)] });
+      expect(p).toMatchObject({ awaiting_children: false, spec_blocks: null });
+    }
+  });
+
+  it("不是規格站（實作站）為假，即使 spec.json 是 implementing", () => {
+    const p = place({ labels: ["fac-ready"], specs: [spec("implementing"), tasksMd(five)] });
+    expect(p).toMatchObject({ awaiting_children: false, spec_blocks: null });
+  });
+
+  it("tasks.md 缺：spec_blocks 是 null，不是 0", () => {
+    const p = place({ labels: ["fac-needs-spec"], specs: [spec("implementing")] });
+    expect(p?.awaiting_children).toBe(true);
+    expect(p?.spec_blocks).toBeNull();
+  });
+
+  it("塊號重複只算一塊", () => {
+    const p = place({ labels: ["fac-needs-spec"], specs: [spec("implementing"), tasksMd("- [ ] 1. a\n- [x] 1. a again\n- [ ] 2. b\n")] });
+    expect(p?.spec_blocks).toBe(2);
+  });
+
+  it("別的規格目錄的 tasks.md 不算", () => {
+    const other: SpecFile = { path: "specs/other/tasks.md", content: five, sha: "o" };
+    const p = place({ labels: ["fac-needs-spec"], specs: [spec("implementing"), other] });
+    expect(p?.spec_blocks).toBeNull();
+  });
+
+  it("tasks.md 沒有任何塊：spec_blocks 是 0", () => {
+    const p = place({ labels: ["fac-needs-spec"], specs: [spec("implementing"), tasksMd("# 空\n")] });
+    expect(p?.spec_blocks).toBe(0);
+  });
+});
+
 describe("stopped_from：待裁決的來源", () => {
   const decision = "fac-needs-decision";
   const from = (prev: string | null, extra: Case = {}) =>

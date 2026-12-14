@@ -21,7 +21,11 @@ export interface QueuedCounts {
 
 export function countsOf(kinds: Map<number, BlockView>): QueuedCounts {
   const c: QueuedCounts = { free: 0, waiting: 0, unknown: 0, pending: 0 };
-  for (const v of kinds.values()) c[v.kind === "free" ? "free" : v.kind] += 1;
+  for (const v of kinds.values()) {
+    // 母任務在等子任務的三種，算在「在等」。
+    const key = v.kind === "children" || v.kind === "spawning" || v.kind === "merging" ? "waiting" : v.kind;
+    c[key] += 1;
+  }
   return c;
 }
 

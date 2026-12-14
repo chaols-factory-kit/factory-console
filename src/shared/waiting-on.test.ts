@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Box, Place, Relations, Task, TaskState } from "./model.ts";
-import { blockerState, sourceText, sourceWord, waitingOn, type RelationsInput } from "./waiting-on.ts";
+import { blockerState, QUEUED_STATE, sourceText, sourceWord, waitingOn, type RelationsInput } from "./waiting-on.ts";
 
 const place = (over: Partial<Place> = {}): Place => ({
   box: "實作",
@@ -200,6 +200,172 @@ describe("讀不到", () => {
 
   it("主任務不在回應裡：pending", () => {
     expect(waitingOn(t, loaded({ 7: rel({ parent: 5 }) }), all)).toEqual({ kind: "pending" });
+  });
+});
+
+describe("母任務在等子任務", () => {
+  const parentPlace: Partial<Place> = { box: "規格", blocker_station: false, awaiting_children: true, spec_blocks: null };
+  const parent = (over: Partial<Place> = {}): T => open(1, { ...parentPlace, ...over });
+  // 子任務：關了的、還開著的（預設實作站排隊）。
+  const kid = (n: number, over: Partial<Place> = {}): T => open(n, { blocker_station: false, ...over });
+  const kidsOf = (...ns: number[]) => loaded({ 1: rel({ children: ns }), ...Object.fromEntries(ns.map((n) => [n, rel({ parent: 1 })])) });
+
+  it("0 筆開著（子任務都關了、沒有未合併的 PR）：free", () => {
+    const all = [parent(), closed(2), closed(3)];
+    expect(waitingOn(all[0]!, kidsOf(2, 3), all)).toEqual({ kind: "free" });
+  });
+
+  it("沒有掛任何子任務：free", () => {
+    const all = [parent()];
+    expect(waitingOn(all[0]!, kidsOf(), all)).toEqual({ kind: "free" });
+  });
+
+  it("1 筆開著：children，只列開著的，帶狀態", () => {
+    const all = [parent(), closed(2), kid(3, { state: "running" })];
+    const v = waitingOn(all[0]!, kidsOf(2, 3), all);
+    expect(v).toEqual({ kind: "children", open: [{ number: 3, state: "running", waitingFor: [], source: null }], more: 0 });
+  });
+
+  it("3 筆開著：全列，more 是 0", () => {
+    const all = [parent(), kid(2), kid(3), kid(4)];
+    const v = waitingOn(all[0]!, kidsOf(4, 2, 3), all);
+    expect(v.kind === "children" && v.open.map((c) => c.number)).toEqual([2, 3, 4]);
+    expect(v.kind === "children" && v.more).toBe(0);
+  });
+
+  it("4 筆開著：列編號最小的 3 筆，more 是 1", () => {
+    const all = [parent(), kid(9), kid(5), kid(7), kid(6)];
+    const v = waitingOn(all[0]!, kidsOf(9, 5, 7, 6), all);
+    expect(v.kind === "children" && v.open.map((c) => c.number)).toEqual([5, 6, 7]);
+    expect(v.kind === "children" && v.more).toBe(1);
+  });
+
+  it("關一筆，下次少一筆", () => {
+    const before = [parent(), kid(2), kid(3), kid(4), kid(5)];
+    const after = [parent(), kid(2), kid(3), kid(4), closed(5)];
+    const a = waitingOn(before[0]!, kidsOf(2, 3, 4, 5), before);
+    const b = waitingOn(after[0]!, kidsOf(2, 3, 4, 5), after);
+    expect(a.kind === "children" && a.more).toBe(1);
+    expect(b.kind === "children" && [b.open.length, b.more]).toEqual([3, 0]);
+  });
+
+  it("子任務停在待裁決：那一筆帶來源，母任務不是等廠主", () => {
+    const stopped: T & { status_labels: string[]; body: string } = {
+      ...kid(2, { box: "待裁決", state: "waiting", stopped_from: "實作" }),
+      status_labels: ["fac-needs-decision"],
+      body: "要選",
+    };
+    const all = [parent(), stopped, kid(3)];
+    const v = waitingOn(all[0]!, kidsOf(2, 3), all);
+    expect(v.kind).toBe("children");
+    expect(v.kind === "children" && v.open[0]).toEqual({ number: 2, state: "waiting", waitingFor: [], source: "來源：實作站" });
+    expect(v.kind === "children" && v.open[1]?.source).toBeNull();
+    expect(QUEUED_STATE[v.kind]).toBe("holding");
+  });
+
+  it("子任務停在別的等廠主的框：來源是 null", () => {
+    const all = [parent(), kid(2, { box: "審查關卡", state: "waiting" })];
+    const v = waitingOn(all[0]!, kidsOf(2), all);
+    expect(v.kind === "children" && v.open[0]).toEqual({ number: 2, state: "waiting", waitingFor: [], source: null });
+  });
+
+  it("子任務自己被擋：holding，帶它在等的那幾筆", () => {
+    const all = [parent(), kid(2, { blocker_station: true }), kid(3)];
+    const r = loaded({ 1: rel({ children: [2, 3] }), 2: rel({ parent: 1, blocked_by: [3] }), 3: rel({ parent: 1 }) });
+    const v = waitingOn(all[0]!, r, all);
+    expect(v.kind === "children" && v.open[0]).toMatchObject({ number: 2, state: "holding", waitingFor: [3] });
+  });
+
+  it("子任務不在清單裡：unlinked，沒有被省略", () => {
+    const all = [parent(), kid(2)];
+    const v = waitingOn(all[0]!, kidsOf(2, 40), all);
+    expect(v.kind === "children" && v.open).toEqual([
+      { number: 2, state: "queued", waitingFor: [], source: null },
+      { number: 40, state: "unlinked", waitingFor: [], source: null },
+    ]);
+  });
+
+  it("掛上的筆數少於塊數：spawning，不回 children", () => {
+    const all = [parent({ spec_blocks: 5 }), kid(2), kid(3)];
+    expect(waitingOn(all[0]!, kidsOf(2, 3), all)).toEqual({ kind: "spawning", got: 2, blocks: 5 });
+  });
+
+  it("掛上的筆數等於塊數：children。關掉的也算掛上的", () => {
+    const all = [parent({ spec_blocks: 3 }), closed(2), closed(3), kid(4)];
+    expect(waitingOn(all[0]!, kidsOf(2, 3, 4), all).kind).toBe("children");
+  });
+
+  it("塊數是 null 或 0：不判補開", () => {
+    for (const blocks of [null, 0]) {
+      const all = [parent({ spec_blocks: blocks }), kid(2)];
+      expect(waitingOn(all[0]!, kidsOf(2), all).kind).toBe("children");
+    }
+  });
+
+  it("子任務都關了，其中一筆的 task/N PR 還開著：merging", () => {
+    const withPr = { ...closed(2), pulls: [{ branch: "task/2", state: "open" }] } as unknown as T;
+    const all = [parent(), withPr, closed(3)];
+    expect(waitingOn(all[0]!, kidsOf(2, 3), all)).toEqual({ kind: "merging" });
+  });
+
+  it("子任務都關了，PR 已合併或是別的分支：free", () => {
+    const merged = { ...closed(2), pulls: [{ branch: "task/2", state: "merged" }] } as unknown as T;
+    const other = { ...closed(3), pulls: [{ branch: "spec/3", state: "open" }] } as unknown as T;
+    const all = [parent(), merged, other];
+    expect(waitingOn(all[0]!, kidsOf(2, 3), all)).toEqual({ kind: "free" });
+  });
+
+  it("還有開著的子任務時，未合併的 PR 不算 merging", () => {
+    const withPr = { ...closed(2), pulls: [{ branch: "task/2", state: "open" }] } as unknown as T;
+    const all = [parent(), withPr, kid(3)];
+    expect(waitingOn(all[0]!, kidsOf(2, 3), all).kind).toBe("children");
+  });
+
+  it("補開優先於等合併", () => {
+    const withPr = { ...closed(2), pulls: [{ branch: "task/2", state: "open" }] } as unknown as T;
+    const all = [parent({ spec_blocks: 4 }), withPr];
+    expect(waitingOn(all[0]!, kidsOf(2), all).kind).toBe("spawning");
+  });
+
+  it("關係還在讀：pending", () => {
+    const all = [parent()];
+    expect(waitingOn(all[0]!, { phase: "loading" }, all)).toEqual({ kind: "pending" });
+  });
+
+  it("關係整份失敗、沒有憑證、這一筆讀不到：unknown 帶原因，不畫成沒在等", () => {
+    const all = [parent(), kid(2)];
+    expect(waitingOn(all[0]!, { phase: "failed", reason: "502" }, all)).toEqual({ kind: "unknown", reason: "502" });
+    expect(waitingOn(all[0]!, { phase: "loaded", status: "no-credential", relations: {} }, all).kind).toBe("unknown");
+    expect(waitingOn(all[0]!, loaded({ 1: rel({ status: "unreadable", reason: "GitHub 說不行" }) }), all)).toEqual({ kind: "unknown", reason: "GitHub 說不行" });
+    expect(waitingOn(all[0]!, { phase: "loaded", status: "ok", relations: {}, refreshFailed: true }, all).kind).toBe("unknown");
+  });
+
+  it("不是排隊中的母任務：free（進行中的在跑）", () => {
+    const all = [parent({ state: "running" }), kid(2)];
+    expect(waitingOn(all[0]!, kidsOf(2), all)).toEqual({ kind: "free" });
+  });
+
+  it("awaiting_children 缺（舊快取）：照舊走 blocker 那條", () => {
+    const old = open(1, { box: "規格", blocker_station: false });
+    delete (old.place as Partial<Place>).awaiting_children;
+    expect(waitingOn(old, kidsOf(2), [old, kid(2)])).toEqual({ kind: "free" });
+  });
+
+  it("母任務自己的 blocked-by 不改變母任務這一條的結果", () => {
+    const all = [parent(), kid(2), kid(8)];
+    const r = loaded({ 1: rel({ children: [2], blocked_by: [8] }), 2: rel({ parent: 1 }), 8: rel() });
+    expect(waitingOn(all[0]!, r, all).kind).toBe("children");
+  });
+
+  it("三種新種類在 QUEUED_STATE 都是 holding", () => {
+    expect([QUEUED_STATE.children, QUEUED_STATE.spawning, QUEUED_STATE.merging]).toEqual(["holding", "holding", "holding"]);
+  });
+
+  it("子任務本身也是母任務在等：只算一層，不無限遞迴", () => {
+    const all = [parent(), kid(2, { box: "規格", awaiting_children: true }), kid(3)];
+    const r = loaded({ 1: rel({ children: [2] }), 2: rel({ parent: 1, children: [3] }), 3: rel({ parent: 2 }) });
+    const v = waitingOn(all[0]!, r, all);
+    expect(v.kind === "children" && v.open[0]).toMatchObject({ number: 2, state: "holding", waitingFor: [3] });
   });
 });
 

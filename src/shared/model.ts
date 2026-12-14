@@ -42,6 +42,11 @@ export interface Place {
   blocker_station: boolean;
   // 待裁決的來源：固定站名或「來源不明」。只有 box 是待裁決才不是 null。
   stopped_from: Station | "來源不明" | null;
+  // 規格站、spec.json 的 phase 是 implementing：拆完了，子任務在跑（照 dispatch.py 的 spec.get("phase") == "implementing"）。
+  // 舊的快取沒有這兩個欄位，讀的一側當 false、null。
+  awaiting_children?: boolean;
+  // tasks.md 不重複的塊號個數。tasks.md 讀不到、或 awaiting_children 為假是 null（不是 0）。
+  spec_blocks?: number | null;
 }
 
 export interface GlossaryEntry {

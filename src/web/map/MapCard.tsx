@@ -2,7 +2,7 @@ import { Code, Text, Tooltip } from "@mantine/core";
 import { Fragment, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
-import { type BlockView, type RelationsInput, sourceText } from "../../shared/waiting-on.ts";
+import { BLOCKERS_SHOWN, type BlockView, type RelationsInput, sourceText } from "../../shared/waiting-on.ts";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
@@ -20,8 +20,8 @@ export const BAR: Record<SeverityLevel | "unrated", string> = {
   unrated: "bar-unrated",
 };
 
-// 卡片上最多列幾個擋住者，其餘收成「＋N」。
-export const BLOCKERS_SHOWN = 3;
+// 卡片上最多列幾個擋住者，其餘收成「＋N」。定義在 shared，母任務那一條與卡片用同一個。
+export { BLOCKERS_SHOWN };
 
 function Waiting({ view }: { view: Extract<BlockView, { kind: "waiting" }> }): ReactNode {
   const shown = view.blockers.slice(0, BLOCKERS_SHOWN);
