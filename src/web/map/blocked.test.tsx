@@ -237,11 +237,11 @@ describe("PipelineMap：框標題與來源", () => {
     const host = await mount(ts, { phase: "failed", reason: "x" });
     expect(box(host, "待裁決").textContent).toContain("來源：上線站");
   });
-  it("產線圖沒有標題、副標與問號按鈕，三條帶只有帶名", async () => {
+  it("產線圖沒有標題與問號按鈕，三條帶是帶名加副標", async () => {
     const host = await mount(base, rels);
     expect(host.querySelector(".heading-sub")).toBeNull();
     expect(host.querySelector(".help-button")).toBeNull();
-    expect(host.querySelector(".band-sub")).toBeNull();
-    expect([...host.querySelectorAll(".band-head")].map((e) => e.textContent)).toEqual(["待核准", "產線", "暫停"]);
+    expect([...host.querySelectorAll(".band-name")].map((e) => e.textContent)).toEqual(["待核准", "產線", "暫停"]);
+    expect([...host.querySelectorAll(".band-sub")].map((e) => e.textContent)).toEqual(["0 筆", "5 筆", "0 筆"]);
   });
 });

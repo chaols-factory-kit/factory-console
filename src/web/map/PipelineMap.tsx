@@ -63,6 +63,11 @@ export function bandIsEmpty(tasks: Task[], row: Row): boolean {
   return CELLS.filter((c) => c.row === row).every((c) => tasksInBox(tasks, c.box).length === 0);
 }
 
+// 這一條帶每一框開著的任務數加總。已關掉的 tasksInBox 已經濾掉。
+export function bandCount(tasks: Task[], row: Row): number {
+  return CELLS.filter((c) => c.row === row).reduce((n, c) => n + tasksInBox(tasks, c.box).length, 0);
+}
+
 // 框裡的卡片橫著排。一排幾張看 box-cards 的內寬（useCardsPerRow），畫前 perRow × rows 張，其餘收成「＋N 筆」。
 function BoxCards({
   cell,
@@ -230,6 +235,9 @@ export function PipelineMap({
             <section key={b.row} data-band={b.row} aria-label={b.name} className={`map-band ${b.row}`}>
               <div className="band-head">
                 <h3 className="band-name">{b.name}</h3>
+                <span className="band-sub">
+                  <span className="tabular-nums">{bandCount(tasks, b.row)}</span> 筆
+                </span>
               </div>
               <div className="map-grid" {...(bandEmpty ? { "data-band-empty": "" } : {})}>
                 {CELLS.filter((c) => c.row === b.row).map((c) => {

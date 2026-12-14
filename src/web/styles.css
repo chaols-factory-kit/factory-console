@@ -2090,6 +2090,7 @@ button.status-pos {
 }
 .band-head {
   display: flex;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: 8px;
   margin-bottom: 8px;
@@ -2098,6 +2099,11 @@ button.status-pos {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
+}
+.band-sub {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
 }
 .map-grid {
   display: flex;
