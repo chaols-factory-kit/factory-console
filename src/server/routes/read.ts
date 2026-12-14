@@ -10,6 +10,8 @@ import { derivePlace } from "../line/place.ts";
 import type { DispatchOutcome } from "../local/dispatch-outcome.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
+import { kickedItem, readQueueInput, type QueueInput } from "../line/queue.ts";
+import { isQueued } from "../../shared/queue.ts";
 import type { DispatchTable } from "../line/table.ts";
 import { anomalyWaitingItems, computeWaitingItems } from "../line/waiting.ts";
 import type { Source } from "../config.ts";
@@ -17,7 +19,8 @@ import { relate, type RawResult } from "../relations/relate.ts";
 import { readSettings } from "../settings/read.ts";
 import type { IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
-import { SIM_FAIL, simulatedReader } from "./poll.ts";
+import { failSeedQueue } from "../source/seed.ts";
+import { SIM_FAIL, seedFailsQueue, simulatedReader } from "./poll.ts";
 
 // B3 要的兩樣東西：派工表（啟動時讀好）與派工紀錄（每一次請求重讀）。
 export interface LineContext {
@@ -49,12 +52,18 @@ function toTask(
   specs: SpecFile[],
   line: LineContext,
   traces: TraceIndex,
+  queue?: QueueInput,
 ): Task {
   const matched = matchPulls(issue.number, pulls);
   const cachedAt = line.cachedAt?.(issue.number);
   const statusLabels = issue.labels.filter((l) => line.table.statusLabels.has(l));
   const dispatch = line.dispatchRecords()[issue.number];
-  const waitingItems = computeWaitingItems(issue, statusLabels, specs);
+  const pullViews = matched.map((p) => toPullRequest(p, line.account, queue?.state));
+  // 排在佇列裡不算待決定：不加等廠主的項目。待決定卡、待決定頁、分頁標題、通知都吃這一份。
+  // 被移出超過一輪沒人接手：加一條 hold 的項目，算親自決定。
+  const queued = isQueued({ pulls: pullViews });
+  const kicked = queued || issue.state !== "open" ? undefined : kickedItem(matched, queue);
+  const waitingItems = queued ? [] : [...computeWaitingItems(issue, statusLabels, specs), ...(kicked ? [kicked] : [])];
   const derived = deriveLine({
     task: issue,
     timeline,
@@ -74,6 +83,7 @@ function toTask(
     specs,
     table: line.table,
     running: line.runningTasks?.().has(issue.number) ?? false,
+    queued,
   });
   // design 6.2：異常框、而且沒有要廠主做的標籤（waiting 是空的），才補異常原因。waiting 與 waiting_items 同長同序。
   let finalLine = derived;
@@ -95,11 +105,16 @@ function toTask(
     line: finalLine,
     label_events: taskLabelEvents(timeline, line.table),
     place,
-    pulls: matched.map((p) => toPullRequest(p, line.account)),
+    pulls: pullViews,
     ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(issue.closed_at ? { closed_at: issue.closed_at } : {}),
     ...(cachedAt ? { cached_at: cachedAt } : {}),
   };
+}
+
+// 預覽 ?seed-fail=queue：只有 seed 模式才讀，github 模式連看都不看。
+function queueReader(reader: ReadSource, source: Source | undefined, raw: string | undefined): ReadSource {
+  return source === "seed" && seedFailsQueue(raw) ? failSeedQueue(reader) : reader;
 }
 
 type Timeline = Awaited<ReturnType<ReadSource["getTimeline"]>>;
@@ -131,9 +146,10 @@ export function assembleTasks(
   traces: TraceIndex,
   // 給了就由它決定每一筆怎麼算（輪詢用它暫存已關掉的任務）。build 是現算。
   wrap?: (issue: IssueRef, matched: PullInfo[], build: () => Task) => Task,
+  queue?: QueueInput,
 ): Task[] {
   return issues.map((i, k) => {
-    const build = () => toTask(i, timelines[k] ?? [], pulls, specs, line, traces);
+    const build = () => toTask(i, timelines[k] ?? [], pulls, specs, line, traces, queue);
     return wrap ? wrap(i, matchPulls(i.number, pulls), build) : build();
   });
 }
@@ -166,7 +182,8 @@ export async function loadTask(reader: ReadSource, line: LineContext, number: nu
   const [issues, pulls, specs] = await Promise.all([reader.listTasks(), reader.listPulls(), reader.listSpecFiles()]);
   const issue = issues.find((i) => i.number === number);
   if (!issue) return undefined;
-  return toTask(issue, await reader.getTimeline(number), pulls, specs, line, line.traces());
+  const queue = await readQueueInput(reader, [issue], pulls);
+  return toTask(issue, await reader.getTimeline(number), pulls, specs, line, line.traces(), queue);
 }
 
 // 證據型別：只認 png、jpeg、webm、mp4、md、txt，其他一律當純文字送。
@@ -234,7 +251,8 @@ export function registerReadRoutes(
       const [issues, pulls, specs] = await Promise.all([reader.listTasks(), reader.listPulls(), reader.listSpecFiles()]);
       const traces = line.traces();
       const timelines = await readTimelines(reader, issues);
-      const tasks = assembleTasks(issues, timelines, pulls, specs, line, traces);
+      const queue = await readQueueInput(queueReader(reader, source, c.req.query("seed-fail")), issues, pulls);
+      const tasks = assembleTasks(issues, timelines, pulls, specs, line, traces, undefined, queue);
       const seeded = seedCacheNumber(source, c.req.query("seed-cache"));
       return c.json({ tasks: tasks.map((t) => (t.number === seeded ? { ...t, cached_at: SEED_CACHE_AT } : t)) });
     } catch (e) {
@@ -275,7 +293,8 @@ export function registerReadRoutes(
       const [issues, pulls, specs] = await Promise.all([reader.listTasks(), reader.listPulls(), reader.listSpecFiles()]);
       const issue = issues.find((i) => i.number === number);
       if (!issue) return c.text("找不到", 404);
-      const task = toTask(issue, await reader.getTimeline(number), pulls, specs, line, line.traces());
+      const queue = await readQueueInput(queueReader(reader, source, c.req.query("seed-fail")), [issue], pulls);
+      const task = toTask(issue, await reader.getTimeline(number), pulls, specs, line, line.traces(), queue);
       return c.json(number === seedCacheNumber(source, c.req.query("seed-cache")) ? { ...task, cached_at: SEED_CACHE_AT } : task);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);

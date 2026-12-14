@@ -36,18 +36,20 @@
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: 名詞表與預覽資料_
 
-- [ ] 3. 卡片與待決定
-- [ ] 3.1 server 帶佇列狀態
+- [x] 3. 卡片與待決定
+- [x] 3.1 server 帶佇列狀態
   - `src/server/line/pull.ts` 的 `toPullRequest` 帶 `queue`；`src/server/routes/read.ts` 組 Task 時讀 `getMergeQueue`，讀不到時不帶 `queue` 也不新增等待項目
   - 可觀察完成狀態：測試中，排在佇列的開著的 PR，`/api/tasks` 回的那一筆 `pulls[].queue.position` 有值；`QueueState` 是 `off` 或 `unreadable` 時 `queue` 是 `null`／缺；PR 已合併或關閉時不帶
+  - _偏離原計畫：(1) 佇列清單讀一次放在新檔 `src/server/line/queue.ts` 的 `readQueueInput`，`/api/tasks`、`/api/tasks/:n`、`/api/load`、`/api/poll`、`loadTask` 各自呼叫一次，傳進 `assembleTasks` 新的最後一個參數。(2) 被踢判斷要讀經過，所以同一個函式也對「帶 `fac-evidence`、PR 開著、不在佇列」的 PR 讀 `getQueueTrail`；其他任務不讀。(3) 每一輪輪詢多 2 次請求（GraphQL 清單 1、ruleset 1），`budget.ts` 加 `QUEUE_READS = 2`，算進冷、暖、開著三種預算，三份假 GitHub 補了這兩條 route，`poll.route.test.ts` 的「只收到 GET」放行唯一的 `POST /graphql`（查詢）。(4) `?seed-fail=queue` 在 `/api/tasks`、`/api/load`、`/api/poll` 接上 `failSeedQueue`。_
   - _Requirements: 1.1, 1.2_
   - _Boundary: 卡片與待決定_
-- [ ] 3.2 不算待決定、被踢沒人接手算親自決定
+- [x] 3.2 不算待決定、被踢沒人接手算親自決定
   - 在 `read.ts` 組 `waiting_items` 的地方：`isQueued` 為真就不加等廠主的項目；`kickedWithoutOwner` 為真就加一條 `hold: true` 的項目「合併佇列把它移出來了，沒有人接手」；`src/shared/handling.ts` 對這一條回 owner
   - 可觀察完成狀態：測試中，同一筆任務排在佇列裡時，待決定卡的筆數、待決定頁清單、分頁標題的數字、通知四處都不含它，且四處斷言取自同一個函式；被移出超過一輪且 PR 還開著時 `taskHandling` 回 `owner`；一輪內回原本的分類
+  - _偏離原計畫：(1) 只清空 `waiting_items` 不夠：驗證關卡是關卡框，`derivePlace` 對關卡框一律回 `waiting`，四處又都吃 `place.state`。所以 `derivePlace` 加 `queued` 輸入，排在佇列時回 `queued`。選 `queued` 不選 `running`：`seed-runs.test.ts` 守著「進行中＝派工紀錄有它」。副作用：這一筆在畫面上算「待派工」那一類，不是「進行中」；要藍色進行中得放寬那條不變量，留給廠主決定。(2) `handling.ts` 沒改：被踢那一條帶 `hold: true`，`handlingOf` 原本就回 `owner`。測試用 `/api/tasks` 的結果直接斷言 `taskHandling`；待決定卡、頁、標題、通知四處吃的都是 `place.state`，所以斷言 `place.state` 一處，沒有逐一渲染四個畫面。_
   - _Requirements: 1.3, 1.4, 1.5_
   - _Boundary: 卡片與待決定_
-- [ ] 3.3 卡片標記
+- [x] 3.3 卡片標記
   - `src/web/map/MapCard.tsx`、`cardState.ts`：`isQueued` 為真多一個藍色「合併中」標記，其餘不動
   - 可觀察完成狀態：元件測試中，有 `queue` 的卡片含文字「合併中」、沒有的不含；除標記外卡片的 DOM 與沒有 `queue` 時相同（快照比對）
   - 驗證站證據：預覽「在佇列裡」情境，錄首頁卡片帶「合併中」；讀不到情境卡片不帶標記

@@ -238,6 +238,11 @@ function fakeGithub() {
           return { data: { statuses: [] } };
         case "GET /repos/{owner}/{repo}/branches":
           return { data: [] };
+        // 合併佇列：清單一次、ruleset 一次。
+        case "POST /graphql":
+          return { data: { data: { repository: { defaultBranchRef: { name: "main", mergeQueue: { entries: { nodes: [] } } } } } } };
+        case "GET /repos/{owner}/{repo}/rules/branches/{branch}":
+          return { data: [{ type: "merge_queue" }] };
         case "GET /repos/{owner}/{repo}/git/trees/{tree_sha}":
           return { data: { truncated: false, tree: files.map((path) => ({ path, type: "blob", sha: `sha-${path}` })) } };
         case "GET /repos/{owner}/{repo}/git/blobs/{file_sha}":
@@ -256,7 +261,7 @@ describe("重讀的 GitHub 呼叫數（A 輪詢讀取 1.4）", () => {
     return { app, calls };
   };
 
-  it("穩定狀態每次 18 次（含 spec 分支清單 1 次），每小時 120 次共 2160 次，小於 5000", async () => {
+  it("穩定狀態每次 20 次（含 spec 分支清單 1 次、合併佇列 2 次），每小時 120 次共 2400 次，小於 5000", async () => {
     const { app, calls } = github();
     expect((await get(app, "/api/poll")).status).toBe(200); // 暫存冷的那一次
     calls.length = 0;
@@ -264,8 +269,8 @@ describe("重讀的 GitHub 呼叫數（A 輪詢讀取 1.4）", () => {
     expect(res.status).toBe(200);
     const perRead = calls.length;
     expect(perRead).toBeLessThanOrEqual(25);
-    expect(perRead).toBe(18);
-    expect(perRead * 120).toBe(2160);
+    expect(perRead).toBe(20);
+    expect(perRead * 120).toBe(2400);
     expect(perRead * 120).toBeLessThan(5000);
   });
 
@@ -299,6 +304,8 @@ describe("重讀的 GitHub 呼叫數（A 輪詢讀取 1.4）", () => {
     await get(app, "/api/poll");
     await get(app, "/api/poll");
     expect(calls.length).toBeGreaterThan(0);
-    expect(calls.every((c) => c.startsWith("GET "))).toBe(true);
+    // 唯一的 POST 是讀合併佇列清單的 GraphQL 查詢（query，不是 mutation），每次輪詢恰好一次。
+    expect(calls.every((c) => c.startsWith("GET ") || c === "POST /graphql")).toBe(true);
+    expect(calls.filter((c) => c === "POST /graphql")).toHaveLength(2);
   });
 });

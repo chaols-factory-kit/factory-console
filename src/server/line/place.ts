@@ -11,6 +11,8 @@ export interface PlaceInput {
   table: DispatchTable;
   // 這筆任務在 dispatch-running.json 裡（有工人正在跑）。
   running: boolean;
+  // 這筆任務開著的 PR 排在合併佇列裡（isQueued）。沒給當 false。
+  queued?: boolean;
 }
 
 const UI_BRANCH = "ui-branch";
@@ -145,6 +147,8 @@ export function derivePlace(i: PlaceInput): Place | null {
   let state: TaskState;
   if (box === "異常") state = "waiting";
   else if (i.running) state = "running";
+  // PR 排在合併佇列裡：不是在等廠主，關卡框也不算待決定。不用 running：進行中只看 dispatch-running.json。
+  else if (i.queued === true) state = "queued";
   else if (i.line.waiting.length > 0 || GATE_BOXES.includes(box)) state = "waiting";
   else state = "queued";
 

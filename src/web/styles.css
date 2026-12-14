@@ -2450,6 +2450,14 @@ a.waiting-card:focus-visible {
   font-weight: 700;
   color: var(--mantine-color-blue-6);
 }
+/* 合併中：PR 排在合併佇列裡。藍色是 running，它在跑，不是在等你。 */
+.mc-merging {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mantine-color-blue-6);
+  white-space: nowrap;
+}
 /* 家族以外的卡片變淡。只動透明度，不鎖點擊。 */
 .fam-dim {
   opacity: 0.4;
