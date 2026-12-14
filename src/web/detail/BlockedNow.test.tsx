@@ -106,6 +106,12 @@ describe("詳細頁「目前」段：在等誰與來源", () => {
     expect(now).not.toContain("上線站停下");
   });
 
+  it("等待中：「目前」的所在寫「<框> · 等待中」", () => {
+    const me = task(1);
+    const out = html(me, [me, blocker], loaded({ 1: rel({ blocked_by: [10] }) }));
+    expect(out).toMatch(/實作<\/span><\/span> · 等待中/);
+  });
+
   it("關聯未知", () => {
     const me = task(1);
     const out = html(me, [me], { phase: "failed", reason: "x" });

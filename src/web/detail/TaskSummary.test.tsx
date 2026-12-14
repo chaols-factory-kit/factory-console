@@ -3,6 +3,7 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Station, StationTrace, StationView, Task } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
+import type { RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TaskSummary } from "./TaskSummary.tsx";
 
@@ -111,6 +112,55 @@ describe("TaskSummary", () => {
   it("有 place 時寫站與狀態", async () => {
     const host = await mount(task({ stations: [] }));
     expect(host.querySelector('[data-field="place"]')?.textContent).toContain("實作");
+  });
+  describe("排隊的任務：所在", () => {
+    const queued = (n: number, blockerStation = true): Task =>
+      ({
+        number: n,
+        title: `任務 ${n}`,
+        body: "",
+        state: "open",
+        status_labels: [],
+        kind_labels: [],
+        line: { stations: [] },
+        label_events: [],
+        place: { box: "實作", state: "queued", since: null, blocker_station: blockerStation },
+        pulls: [],
+      }) as unknown as Task;
+    const blocker = { ...queued(10), place: { box: "實作", state: "running", since: null, blocker_station: true } } as unknown as Task;
+    const rels = (over: object): RelationsState => ({
+      phase: "loaded",
+      status: "ok",
+      relations: {
+        1: { status: "ok", parent: null, children: [], blocked_by: [10], blocked_by_unlisted: [], blocks: [], mentioned_by: [], ...over },
+      },
+    });
+    const place = (host: HTMLElement): string => host.querySelector('[data-field="place"]')?.textContent ?? "";
+    const mountWith = async (t: Task, tasks: Task[], relations: RelationsState | undefined): Promise<HTMLElement> => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      await act(async () => {
+        createTestRoot(host).render(
+          <Providers>
+            <TaskSummary task={t} tasks={tasks} {...(relations ? { relations } : {})} />
+          </Providers>,
+        );
+      });
+      return host;
+    };
+
+    it("等待中寫「實作 · 等待中」", async () => {
+      const me = queued(1);
+      expect(place(await mountWith(me, [me, blocker], rels({})))).toContain("實作 · 等待中");
+    });
+    it("關係讀不到寫「待派工」", async () => {
+      const me = queued(1);
+      expect(place(await mountWith(me, [me, blocker], { phase: "failed", reason: "x" }))).toContain("實作 · 待派工");
+    });
+    it("進行中的任務字不變", async () => {
+      const host = await mount(task({ stations: [] }));
+      expect(place(host)).toContain("實作 · 進行中");
+    });
   });
   it("類型標籤是空的時寫「沒有」", async () => {
     const host = await mount(task({ stations: [], kind_labels: [] }));
