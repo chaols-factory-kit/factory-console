@@ -1,6 +1,7 @@
 import { Button, NativeSelect, Textarea } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Text } from "../Text.tsx";
 import { SendStatus, useSend } from "./common.tsx";
@@ -64,8 +65,16 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
   const question = triageQuestion(task);
   return (
     <div className="answer">
-      <h4>分辨站的提問</h4>
-      {question === null ? <p>找不到分辨站的提問</p> : <Text>{question}</Text>}
+      <h4>
+        <StationName box="分辨">站的提問</StationName>
+      </h4>
+      {question === null ? (
+        <p>
+          找不到<StationName box="分辨">站的提問</StationName>
+        </p>
+      ) : (
+        <Text>{question}</Text>
+      )}
       <Textarea aria-label="回答" value={text} onChange={(e) => setText(e.currentTarget.value)} />
       <Button
         type="button"

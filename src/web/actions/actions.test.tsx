@@ -107,6 +107,15 @@ describe("7.1 入口與分辨", () => {
     expect(buttons(html)).toContain("送出回答");
   });
 
+  it("分辨站的提問標題：圖示在站名的字前面", () => {
+    const html = panel(104, "分辨");
+    const h4 = [...html.matchAll(/<h4>([\s\S]*?)<\/h4>/g)].map((m) => m[1] as string).find((s) => s.replace(/<[^>]*>/g, "") === "分辨站的提問") ?? "";
+    expect(h4).toContain("station-name");
+    expect(h4.indexOf("<svg")).toBeGreaterThanOrEqual(0);
+    expect(h4.indexOf("<svg")).toBeLessThan(h4.indexOf("分辨"));
+    expect(h4.replace(/<[^>]*>/g, "")).toBe("分辨站的提問");
+  });
+
   it("fac-needs-decision 只給 fac-triage 與 fac-wont-do 兩個決定，沒有五選一的改判", () => {
     const html = panel(105, "分辨");
     expect(html).toContain("fac-triage");

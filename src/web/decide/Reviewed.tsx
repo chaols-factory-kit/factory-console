@@ -4,6 +4,7 @@ import { effective, REVIEW_GATE } from "../../shared/effective.ts";
 import type { EventResult, GateSettings, Task } from "../../shared/model.ts";
 import { reloadPage } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
+import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 
 const REVIEW_STATES = ["fac-review-clean", "fac-review-flagged"];
@@ -44,7 +45,7 @@ export function Reviewed(props: {
     <div className="decide-reviewed" data-block="reviewed">
       <Button variant="default" disabled={pending} onClick={() => void press()}>看過了</Button>
       <Text size="sm">
-        會在 #{props.task.number} 貼 {label}，不動狀態標籤。派工下一次排任務時派驗證站。
+        會在 #{props.task.number} 貼 {label}，不動狀態標籤。派工下一次排任務時派<StationName box="驗證">站</StationName>。
       </Text>
       {pending ? <Text span role="status">送出中</Text> : null}
       {error !== null ? <Text c="red" role="alert" className="send-error">送出失敗：{error}</Text> : null}
