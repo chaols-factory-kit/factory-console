@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "47c9ff4",
-    "commit": "47c9ff4779f9cb4246d6a4a573df117518a6b894"
+    "version": "dd495f2",
+    "commit": "dd495f2d39aae7b002cab2d8f9efaf760088b4c5"
   },
   "tier": "L3",
   "console": {
@@ -61,7 +61,7 @@
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
-      "sha256": "a5a88c449eb29047021d8b3999cfca14f4ccbdc9104a303d8f448fe97cca13d7"
+      "sha256": "265ff301c73db79f1bcfe503ac551ed8b3188d5ad40659674b5f0d09455b7360"
     },
     ".factory/approve-spec.sh": {
       "mode": "file",
