@@ -34,7 +34,7 @@ export function Shell({
       <TopBar info={info} route={route} tasks={tasks} feed={feed} />
       <main className={route.page === "home" ? "shell-main is-home" : "shell-main"}>
         {toast !== undefined && toast !== null && feed !== undefined ? <GateTip toast={toast} feed={feed} /> : null}
-        {poll !== undefined && route.page === "home" ? <StaleBanner stale={poll.stale} /> : null}
+        {poll !== undefined && route.page === "home" ? <StaleBanner stale={poll.stale} intervalMs={poll.intervalMs} /> : null}
         <Breadcrumb crumbs={navModel(route, tasks).crumbs} />
         {children}
       </main>

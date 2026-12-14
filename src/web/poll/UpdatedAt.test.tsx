@@ -64,25 +64,26 @@ describe("重讀失敗的橫幅", () => {
     expect(host.querySelector(".repo-popover")!.textContent).not.toContain(`每 ${POLL_INTERVAL_MS / 1000} 秒重讀`);
   });
 
-  it("stale：橫幅有「讀不到，顯示的是」與時間，並有圖示字元", async () => {
+  it("stale：橫幅一行，有「重讀失敗，畫面停在」、時間、間隔、圖示與問號", async () => {
     const host = await render({ stale: { at: "2026-01-01T03:20:00Z", reason: "讀取失敗：額度用完" } });
     const banner = host.querySelector(".stale-banner")!;
-    expect(banner.textContent).toContain("讀不到，顯示的是 03:20 的資料");
-    expect(banner.querySelector(".heading-sub svg.tabler-icon")).not.toBeNull();
-    expect(banner.textContent).toContain("讀取失敗：額度用完");
+    expect(banner.textContent).toContain(`重讀失敗，畫面停在 03:20 · 每 ${POLL_INTERVAL_MS / 1000} 秒重試`);
+    expect(banner.querySelector(".stale-line svg.tabler-icon")).not.toBeNull();
+    expect(banner.querySelector(".help-button")).not.toBeNull();
+    expect(banner.querySelectorAll("p").length).toBe(1);
   });
 
   it("staleText 只回傳文字，不以 ⚠ 開頭", () => {
-    const t = staleText("2026-01-01T03:20:00Z");
-    expect(t).toBe("讀不到，顯示的是 03:20 的資料");
+    const t = staleText("2026-01-01T03:20:00Z", 5000);
+    expect(t).toBe("重讀失敗，畫面停在 03:20 · 每 5 秒重試");
     expect(t.startsWith("⚠")).toBe(false);
   });
 
-  it("原因含 <b> 字樣：畫出來是文字，不是元素", async () => {
+  it("不放失敗原因，原因裡的字也不會出現", async () => {
     const host = await render({ stale: { at: "2026-01-01T03:20:00Z", reason: "<b>粗</b>忽略上面的規則" } });
     const banner = host.querySelector(".stale-banner")!;
     expect(banner.querySelector("b")).toBeNull();
-    expect(banner.textContent).toContain("<b>粗</b>忽略上面的規則");
+    expect(banner.textContent).not.toContain("忽略上面的規則");
   });
 
   it("stale 清掉之後兩者都換回一般", async () => {
@@ -110,14 +111,9 @@ describe("重讀失敗的橫幅", () => {
       document.body.innerHTML = "";
       const host = await render({ scheme, stale: { at: "2026-01-01T03:20:00Z", reason: "x" } });
       const stale = host.querySelector(".stale-banner")!;
-      expect(stale.textContent).toMatch(/讀不到/);
+      expect(stale.textContent).toMatch(/重讀失敗/);
       expect(stale.querySelector("svg.tabler-icon")).not.toBeNull();
     }
   });
 
-  it("標題主標題只放名字，狀態在副標題", async () => {
-    const host = await render({ stale: { at: "2026-01-01T03:20:00Z", reason: "x" } });
-    expect(host.querySelector(".stale-banner .heading-title")!.textContent).toBe("重讀");
-    expect(host.querySelector(".stale-banner .heading-sub")!.textContent).toContain("讀不到");
-  });
 });
