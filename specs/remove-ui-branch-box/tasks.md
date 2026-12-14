@@ -16,15 +16,15 @@
   - _Requirements: 3.4_
   - _Boundary: 控制台程式碼與測試_
 
-- [ ] 2. 種子資料、種子檢查、名詞表
-- [ ] 2.1 拿掉種子資料與種子檢查裡的畫面分支
+- [x] 2. 種子資料、種子檢查、名詞表
+- [x] 2.1 拿掉種子資料與種子檢查裡的畫面分支
   - `seed/issues.json`：拿掉 #124、#170、#171、#172
   - `scripts/seed-verify.mjs`：拿掉框名判斷、`gateBox` 列表、上排欄位表、框名對照表裡的畫面分支，`since` 不取 `ui-branch` 的時間
   - `scripts/seed-verify.test.mjs`：拿掉 `ADDED_UI`、`ui-branch` 的篩選與「沒有畫面分支等廠主的任務」案例
   - 可觀察完成狀態：`seed/issues.json` 與 `scripts/` 底下 grep `ui-branch`、`畫面分支`、`畫面稿` 都沒有結果；種子檢查的測試全綠
   - _Requirements: 3.2, 3.3, 3.4_
   - _Boundary: 種子資料、種子檢查、名詞表_
-- [ ] 2.2 拿掉名詞表那一節
+- [x] 2.2 拿掉名詞表那一節
   - `CONTEXT.md`：拿掉「待核准：控制台多算的那一種」整節
   - 可觀察完成狀態：`CONTEXT.md` grep `ui-branch` 沒有結果，也沒有那個標題
   - _Requirements: 3.1_
