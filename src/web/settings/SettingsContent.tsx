@@ -1,6 +1,7 @@
 import { Badge, Button, List, NumberInput, SegmentedControl, Switch } from "@mantine/core";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { EventResult, GateCell, GateSettings } from "../../shared/model.ts";
+import { releasedGates, REQUIREMENTS_GATE } from "../../shared/effective.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -37,6 +38,18 @@ const IDLE: ZoneStatus = { pending: false, error: null, done: false };
 
 // 每一列右邊固定寬度的開關欄。右緣在同一條線上。
 const SWITCH_LABELS = { onLabel: "自動", offLabel: "親自" } as const;
+
+// 「需求」那一格的三段式：順序人決定、有畫面才停、自動決定。
+const REQUIREMENTS_OPTIONS = [
+  { value: "stop", label: "人決定" },
+  { value: "stop-if-ui", label: "有畫面才停" },
+  { value: "auto", label: "自動決定" },
+];
+const REQUIREMENTS_NOTES: Record<string, string> = {
+  stop: "有沒有畫面都停",
+  "stop-if-ui": "規格有畫面才停，沒有就自動",
+  auto: "不停，派工替你過",
+};
 
 // 讀取中的占位。數量寫死，不讀 settings：1 列工人數、4 塊模式、站分組 3／1／1 列。
 const SKELETON_PRESETS = 4;
@@ -150,7 +163,8 @@ export function SettingsContent(props: {
   const matched = settings.presets.find((p) => gates.every((g) => p.gates[g.id] === cells[g.id]));
   const currentPreset = gates.some((g) => cells[g.id] === "unreadable") ? "unreadable" : (matched?.id ?? "custom");
 
-  const released = gates.filter((g) => settings.cells[g.id] === "stop" && cells[g.id] === "auto");
+  const releasedIds = releasedGates(settings.cells, cells);
+  const released = gates.filter((g) => releasedIds.includes(g.id));
 
   const setZone = (zone: Zone, s: ZoneStatus): void => setStatus((prev) => ({ ...prev, [zone]: s }));
   // 廠主下一次改動那一區：清掉那一區上一次的結果，存檔列才會收起來。
@@ -302,9 +316,31 @@ export function SettingsContent(props: {
             <span>{grp.station}</span>
           </h4>
         );
-        const gateSwitch = (g: { id: string; name: string }, label: string): ReactNode => (
+        const gateSwitch = (g: { id: string; name: string }, label: string): ReactNode => {
+          const v = cells[g.id];
+          if (g.id === REQUIREMENTS_GATE && v !== "unreadable") {
+            return (
+              <span className="settings-three-col">
+                <SegmentedControl
+                  className="settings-three"
+                  size="xs"
+                  aria-label={label}
+                  disabled={SHOWCASE}
+                  value={v ?? ""}
+                  data={REQUIREMENTS_OPTIONS}
+                  onChange={(next) => {
+                    if (SHOWCASE) return;
+                    setCells({ ...cells, [g.id]: next as GateCell });
+                    touch("cells");
+                  }}
+                />
+                <small className="settings-three-note">{v !== undefined ? (REQUIREMENTS_NOTES[v] ?? "") : ""}</small>
+              </span>
+            );
+          }
+          return (
           <span className="settings-switch-col">
-            {cells[g.id] === "unreadable" ? (
+            {v === "unreadable" ? (
               <span className="settings-unreadable">讀不懂</span>
             ) : (
               <span className="settings-switch">
@@ -325,7 +361,8 @@ export function SettingsContent(props: {
               </span>
             )}
           </span>
-        );
+          );
+        };
 
         // 一站只有一格：一列「圖示、站名、開關」，不畫格名。
         const only = grp.gates[0];

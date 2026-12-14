@@ -34,8 +34,8 @@
   - _Requirements: 1.1_
   - _Boundary: B. server 標出有畫面_
 
-- [ ] 3. C. 設定頁三段式（等 A）
-- [ ] 3.1 「需求」那一格換三段式
+- [x] 3. C. 設定頁三段式（等 A）
+- [x] 3.1 「需求」那一格換三段式
   - `src/web/settings/SettingsContent.tsx`：`g.id === "requirements"` 那一格用 `SegmentedControl`，順序人決定、有畫面才停、自動決定；底下一行字隨選中的值換（人決定寫明有沒有畫面都停）；其他四格維持開關；`released` 用 A 的 `releasedGates`；值是 `unreadable` 顯示「讀不懂」
   - 展示版（`SHOWCASE`）唯讀
   - 可觀察完成狀態：元件測試顯示需求那一格有三個選項、其他四格是開關、四個值的說明字都在、選中 `stop-if-ui` 存檔送出 `{cells: {requirements: "stop-if-ui", …}}`；從人決定換到有畫面才停會跳嚴重性視窗，從有畫面才停換到人決定不跳
