@@ -1664,7 +1664,7 @@
   align-items: stretch;
 }
 
-/* 狀態五張卡（status-cards-kpi 6.4）。顏色只走 Mantine 色階變數，深色有對應值。 */
+/* 狀態四張卡（status-cards-kpi 6.4）。顏色只走 Mantine 色階變數，深色有對應值。 */
 .map-stats {
   container-type: inline-size;
 }
@@ -1700,9 +1700,6 @@
   background:
     linear-gradient(var(--mantine-color-body), var(--mantine-color-body)) padding-box,
     linear-gradient(90deg, var(--sev-s3), var(--sev-s2)) border-box;
-}
-.status-card.is-anomaly {
-  border: 2px dashed var(--card-red);
 }
 .status-card.is-zero {
   opacity: 0.7;
@@ -1752,9 +1749,6 @@
   -webkit-mask: url("./standing/major-triangle.svg") center / 100% 100% no-repeat;
   mask: url("./standing/major-triangle.svg") center / 100% 100% no-repeat;
   pointer-events: none;
-}
-.status-card.is-anomaly .status-icon {
-  color: var(--card-red);
 }
 .status-divider {
   border: 0;
@@ -1943,7 +1937,7 @@ button.status-pos {
     outline-offset: 1px;
   }
 }
-/* 容器窄到放不下兩張卡：一欄五張，每張壓矮，標題仍一行，沒有橫向捲動。 */
+/* 容器窄到放不下兩張卡：一欄四張，每張壓矮，標題仍一行，沒有橫向捲動。 */
 @container (max-width: 319px) {
   .map-stats-row {
     grid-template-columns: 1fr;

@@ -3,16 +3,11 @@ import { compareWaiting, countByHandling, type HandlingCtx, NO_HANDLING_CTX, tas
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 import { classifyQueued, countsOf } from "../map/classify.ts";
-import { tasksInBox, waitingTasks } from "../map/PipelineMap.tsx";
+import { waitingTasks } from "../map/PipelineMap.tsx";
 
-// 狀態五張卡的筆數與下段清單。純函式：不讀時鐘，時間一律用呼叫的人給的 now。
-// 異常三個縮寫的字串只寫在這一支；意思寫在 CONTEXT.md，前端不放。
+// 狀態四張卡的筆數與下段清單。純函式：不讀時鐘，時間一律用呼叫的人給的 now。
 
-export type CellKey = "waiting" | "major" | "running" | "queued" | "anomaly";
-
-export const MULTI_LABEL = "多狀態";
-export const MULTI_PR = "多PR";
-export const OFF_TABLE = "例外";
+export type CellKey = "waiting" | "major" | "running" | "queued";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -60,8 +55,6 @@ export interface Card {
   blockedUnknown?: number;
   // 只有待派工卡有值：待派工（free）的筆數，其他卡是 0。count 是它加等待中。
   queuedFree: number;
-  // 異常卡：三個原因各幾筆。一筆可以同時算兩個，總和可大於 count。
-  anomalyReasons?: { multi: number; pr: number; off: number };
 }
 
 // 膠囊的時間長度：持續時間，不是時間戳。小於 0 當 0，只寫一個單位，無條件捨去。
@@ -96,34 +89,6 @@ function markOf(task: Task): CardMark {
 function sinceSpan(now: number, task: Task): string {
   const at = parse(task.place?.since);
   return Number.isNaN(now) || Number.isNaN(at) ? "" : shortSpan(now - at);
-}
-
-// 異常原因的判法只寫這一份：下段的字與卡上的計數都從它來。
-function reasonFlags(task: Task): { multi: boolean; pr: boolean; off: boolean } {
-  const multi = task.status_labels.length >= 2;
-  const pr = task.pulls.length >= 2;
-  const off = task.line.unknown_labels.length > 0 || (!multi && !pr);
-  return { multi, pr, off };
-}
-
-function anomalyReasons(task: Task): string {
-  const f = reasonFlags(task);
-  const names: string[] = [];
-  if (f.multi) names.push(MULTI_LABEL);
-  if (f.pr) names.push(MULTI_PR);
-  if (f.off) names.push(OFF_TABLE);
-  return names.join("、");
-}
-
-function countReasons(tasks: Task[]): { multi: number; pr: number; off: number } {
-  const sum = { multi: 0, pr: 0, off: 0 };
-  for (const t of tasks) {
-    const f = reasonFlags(t);
-    if (f.multi) sum.multi += 1;
-    if (f.pr) sum.pr += 1;
-    if (f.off) sum.off += 1;
-  }
-  return sum;
 }
 
 // 有開始時間 ＝ 派工記了目前這一站的開始時間，而且它不早於這一站狀態標籤貼上的時間。
@@ -172,7 +137,6 @@ export function computeCards(
   const queued = open.filter((x) => kinds.get(x.number)?.kind === "free");
   const queuedCounts = countsOf(kinds);
   const major = tasks.filter((x) => x.state === "open" && (x.severity.level === "major" || x.severity.level === "important"));
-  const anomaly = tasksInBox(tasks, "異常");
   const isMajor = (x: Task): boolean => x.severity.level === "major";
 
   const waitingItems = [...waiting].sort(compareWaiting(handling)).map((x) => ({
@@ -194,9 +158,6 @@ export function computeCards(
     }));
   const runningList = runningItems(running, t, runs);
   const queuedItems = [...queued].sort(bySince).map((x) => itemOf(x, sinceSpan(t, x), `#/task/${x.number}`));
-  const anomalyItems = [...anomaly]
-    .sort((a, b) => Number(isMajor(b)) - Number(isMajor(a)) || a.number - b.number)
-    .map((x) => itemOf(x, anomalyReasons(x), `#/task/${x.number}`));
 
   return [
     {
@@ -247,18 +208,6 @@ export function computeCards(
       blocked: queuedCounts.waiting,
       blockedPending: queuedCounts.pending > 0,
       blockedUnknown: queuedCounts.unknown,
-    },
-    {
-      key: "anomaly",
-      label: "異常",
-      count: anomaly.length,
-      items: anomalyItems,
-      failed: false,
-      max: null,
-      blocked: 0,
-      blockedPending: false,
-      queuedFree: 0,
-      anomalyReasons: countReasons(anomaly),
     },
   ];
 }

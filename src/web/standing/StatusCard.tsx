@@ -4,12 +4,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { HELP_RETURN_ATTR } from "../help/HelpProvider.tsx";
 import { Icon } from "../icons/Icon.tsx";
-import { SeverityMajor, Warn } from "../icons/index.ts";
+import { SeverityMajor } from "../icons/index.ts";
 import { StationName } from "../icons/StationName.tsx";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
-import { type Card, type CellKey, MULTI_LABEL, MULTI_PR, OFF_TABLE } from "./cells.ts";
+import type { Card, CellKey } from "./cells.ts";
 import { CAROUSEL_SPAN, useCarousel } from "./useCarousel.ts";
 
 // 一張卡：上段（標籤、數字、圖示）、分隔線、下段（一次兩筆）。
@@ -28,8 +28,6 @@ function help(key: CellKey): ReactNode {
       return <HelpButton block="進行中卡" />;
     case "queued":
       return <HelpButton block="待派工卡" />;
-    case "anomaly":
-      return <HelpButton block="異常卡" />;
   }
 }
 
@@ -41,8 +39,6 @@ function glyph(key: CellKey): ReactNode {
       return <StateIcon state={key} compact />;
     case "major":
       return <Icon of={SeverityMajor} label="重大" />;
-    case "anomaly":
-      return <Icon of={Warn} label="異常" />;
   }
 }
 
@@ -90,7 +86,7 @@ function ItemRow({ item, animate }: { item: Card["items"][number]; animate: bool
 }
 
 // 筆數下方的補充一行，只寫數字。待決定卡有自己的 handling 那一行，不在這裡。
-// 整行不畫：進行中讀取失敗、異常沒有任務。
+// 整行不畫：進行中讀取失敗。
 function extra(card: Card): ReactNode {
   const num = (n: number, attr: string): ReactNode => (
     <span className="num-tabular" {...{ [attr]: "" }}>
@@ -128,14 +124,6 @@ function extra(card: Card): ReactNode {
               ・關聯未知 {num(card.blockedUnknown, "data-unknown")}
             </>
           )}
-        </div>
-      );
-    case "anomaly":
-      if (card.count === 0 || card.anomalyReasons === undefined) return null;
-      return (
-        <div className="status-extra" data-extra="">
-          {MULTI_LABEL} {num(card.anomalyReasons.multi, "data-multi")}・{MULTI_PR} {num(card.anomalyReasons.pr, "data-pr")}・{OFF_TABLE}{" "}
-          {num(card.anomalyReasons.off, "data-off")}
         </div>
       );
     default:
