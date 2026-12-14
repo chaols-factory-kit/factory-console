@@ -282,14 +282,14 @@ describe("wont-do-box 3.1 WontDoActions", () => {
     expect(wontDoReason(noTriage)).toBeNull();
   });
 
-  it("畫出理由，沒有留言時寫「沒有留言」，沒有 checkbox", async () => {
+  it("畫出理由，沒有留言時寫「沒有寫理由」，沒有 checkbox", async () => {
     const a = await mount(wontDo(7), ok);
     expect(a.host.textContent).toContain("不做，因為重複");
     expect(a.host.querySelector('input[type="checkbox"]')).toBeNull();
     const bare = wontDo(8);
     bare.line.stations = bare.line.stations.map((s) => ({ ...s, comments: [] }));
     const b = await mount(bare, ok);
-    expect(b.host.textContent).toContain("沒有留言");
+    expect(b.host.textContent).toContain("沒有寫理由");
   });
 
   it("按「關掉」只送這一筆的 /close", async () => {

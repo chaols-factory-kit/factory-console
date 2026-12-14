@@ -12,7 +12,7 @@ export function Timeline({ task }: { task: Task }): ReactNode {
     <section data-block="timeline" aria-label="標籤紀錄">
       <Heading title="標籤紀錄" sub="由舊到新" help="標籤紀錄" />
       {rows.length === 0 ? (
-        <MText>沒有標籤事件</MText>
+        <MText>沒有標籤紀錄</MText>
       ) : (
         <List type="ordered" listStyleType="none" className="timeline" aria-label="標籤紀錄清單">
           {rows.map((r, i) => (

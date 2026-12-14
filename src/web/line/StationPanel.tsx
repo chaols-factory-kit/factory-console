@@ -89,7 +89,7 @@ export function Notes({ station, pulls }: { station: string; pulls: PullRequest[
                     <Text pull={p.number}>{note.body}</Text>
                   </>
                 ) : (
-                  <MText>沒有{title}</MText>
+                  <MText>沒有</MText>
                 )}
                 {impersonated.map((n) => (
                   <MText key={`${n.at}-${n.actor}`} className="impersonated" c="red">
@@ -147,7 +147,7 @@ export function StationPanel({
       <Divider my="sm" />
       <Title order={4} size="h5">標籤紀錄</Title>
       {station.label_events.length === 0 ? (
-        <MText>沒有標籤事件</MText>
+        <MText>沒有標籤紀錄</MText>
       ) : (
         <List listStyleType="none" spacing={2}>
           {station.label_events.map((e) => (

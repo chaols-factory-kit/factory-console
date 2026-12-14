@@ -273,7 +273,7 @@ describe("脈絡表與時間線欄", () => {
   it("empty：一行字，沒有 table", async () => {
     const tasks = [task(1, { state: "open" })];
     const host = await mount(tasks, loaded({}, tasks));
-    expect(host.textContent).toContain("還沒有已完成的任務");
+    expect(host.textContent).toContain("還沒有任務");
     expect(host.querySelector("table")).toBeNull();
   });
 
@@ -375,7 +375,7 @@ describe("版面：標題列、篩選列、脈絡表、右欄", () => {
     const tasks = [task(1, { state: "open" })];
     const host = await mount(tasks, loaded({}, tasks));
     expect(host.querySelector("h1")!.textContent).toBe("已完成");
-    expect(host.textContent).toContain("還沒有已完成的任務");
+    expect(host.textContent).toContain("還沒有任務");
     expect(host.querySelector("button:not(.help-button)")).toBeNull();
   });
 });
@@ -443,9 +443,9 @@ describe("搜尋與類型篩選", () => {
   it("沒有命中：一行字，沒有 table，時間線欄也是", async () => {
     const host = await mount();
     await type(host, "zzzz不存在");
-    expect(host.textContent).toContain("沒有符合的已完成任務");
+    expect(host.textContent).toContain("沒有符合的任務");
     expect(host.querySelector("table")).toBeNull();
-    expect(aside(host).textContent).toContain("沒有符合的已完成任務");
+    expect(aside(host).textContent).toContain("沒有符合的任務");
   });
 
   it("被選的脈絡被篩掉：時間線欄改畫篩出來的第一條，完整的那條", async () => {

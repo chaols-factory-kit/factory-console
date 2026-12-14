@@ -43,9 +43,9 @@ const lines = (n: number): string =>
   Array.from({ length: n }, (_, i) => `第 ${i + 1} 行`).join("\n");
 
 describe("TaskBody", () => {
-  it("空內文寫「這筆任務沒有內文」，沒有按鈕", async () => {
+  it("空內文寫「沒有描述」，沒有按鈕", async () => {
     const host = await mount("");
-    expect(host.textContent).toContain("這筆任務沒有內文");
+    expect(host.textContent).toContain("沒有描述");
     expect(host.querySelector("button:not(.help-button)")).toBeNull();
   });
   it("8 行沒有展開鈕", async () => {

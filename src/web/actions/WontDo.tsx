@@ -23,7 +23,7 @@ export function WontDoActions({ task, onDone }: { task: Task; onDone?: () => voi
   return (
     <div className="wont-do">
       <h4>判斷不做的理由</h4>
-      {why === null ? <p>沒有留言</p> : <Text>{why}</Text>}
+      {why === null ? <p>沒有寫理由</p> : <Text>{why}</Text>}
       <Textarea aria-label="送回分辨的理由" value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
       <Button
         type="button"

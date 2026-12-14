@@ -118,7 +118,7 @@ describe("懸浮視窗", () => {
   it("空站寫沒有任務；視窗裡只有關閉鈕一個 button，沒有「點一筆打開整頁」", async () => {
     const host = await mount();
     await click(head(host, "驗證關卡"));
-    expect(drawer(host)!.textContent).toContain("這一站現在沒有任務");
+    expect(drawer(host)!.textContent).toContain("現在沒有任務");
     await click(head(host, "實作"));
     expect(drawer(host)!.textContent).not.toContain("點一筆打開整頁");
     const buttons = [...drawer(host)!.querySelectorAll("button")];
@@ -147,7 +147,7 @@ describe("懸浮視窗", () => {
     expect([...drawer(host)!.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("關掉");
     const empty = await mount(TASKS);
     await click(head(empty, "不處理"));
-    expect(drawer(empty)!.textContent).toContain("這一站現在沒有任務");
+    expect(drawer(empty)!.textContent).toContain("現在沒有任務");
   });
 
   it("history.state 記著一站：直接開在那一站；收起後那一格是空的", async () => {

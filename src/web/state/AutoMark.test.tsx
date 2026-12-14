@@ -213,7 +213,7 @@ describe("三處分三段", () => {
   it("某一段 0 筆時 tab 與筆數 0 仍在，選中那段寫「0 筆」", async () => {
     const host = await mount(<WaitingList tasks={[task(2, "design")]} now={NOW} />);
     expect(titles(host)).toEqual(["親自決定 0", "待開工 0", "自動 1"]);
-    expect(host.querySelector('[role="tabpanel"]')!.textContent).toBe("沒有親自決定的任務");
+    expect(host.querySelector('[role="tabpanel"]')!.textContent).toBe("沒有任務");
   });
 
   it("三段合計 0 筆：只有「沒有」，沒有 tablist", async () => {
