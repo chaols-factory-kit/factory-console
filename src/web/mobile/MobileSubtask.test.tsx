@@ -115,8 +115,12 @@ describe("手機回答畫面：子任務", () => {
 describe("手機版樣式", () => {
   it("mobile.css 的 .of-parent 可換行、不撐開", () => {
     const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
-    const block = /\.of-parent\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const block = /\.m-shell \.of-parent\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(block).toContain("overflow-wrap: anywhere");
     expect(block).toContain("white-space: normal");
+  });
+  it("mobile.css 沒有不限定 .m-shell 的 .of-parent（#1361：不蓋掉桌面版產線圖卡片）", () => {
+    const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
+    expect(css).not.toMatch(/(^|[,}\s])(?<!\.m-shell )\.of-parent\s*[,{]/m);
   });
 });
