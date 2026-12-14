@@ -32,7 +32,7 @@ export function HeavyRoundsTable({
           <thead>
             <tr>
               <th style={{ width: 70 }}>任務</th>
-              <th style={{ width: 70 }}>站</th>
+              <th style={{ width: 100 }}>站</th>
               <th className="r" style={{ width: 120 }}>
                 token
               </th>
