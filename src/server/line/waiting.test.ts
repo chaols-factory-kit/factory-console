@@ -131,6 +131,43 @@ describe("等廠主", () => {
     expect(items.map((i) => i.kind)).toEqual(["triage-question", "other", "other", "spec-gate", "spec-gate"]);
   });
 
+  describe("has_ui", () => {
+    const file = (path: string): SpecFile => ({ path, sha: "s", content: "x" });
+    const gates = { requirements: [true, false], design: [true, false] } as Record<string, [boolean, boolean]>;
+
+    it("有 ui/ 檔：該筆每個 spec-gate 項目都帶 has_ui", () => {
+      const specs = [specJson("a", 2, gates), file("specs/a/ui/draft.html")];
+      const items = computeWaitingItems(open(2), [], specs);
+      expect(items).toHaveLength(2);
+      for (const i of items) expect(i).toMatchObject({ kind: "spec-gate", has_ui: true });
+    });
+
+    it("沒有 ui/ 檔、只有別的目錄、檔名只是長得像：不帶", () => {
+      for (const extra of [[], [file("specs/a/design.md")], [file("specs/a/other/x.html")], [file("specs/a/ui")], [file("specs/a/uix/x.html")]]) {
+        const items = computeWaitingItems(open(2), [], [specJson("a", 2, gates), ...extra]);
+        expect(items).toHaveLength(2);
+        for (const i of items) expect(i).not.toHaveProperty("has_ui");
+      }
+    });
+
+    it("別的規格目錄的 ui/ 檔不算", () => {
+      const specs = [specJson("a", 2, gates), file("specs/b/ui/draft.html")];
+      for (const i of computeWaitingItems(open(2), [], specs)) expect(i).not.toHaveProperty("has_ui");
+    });
+
+    it("清單是空的沒有項目；不在等規格關卡沒有 spec-gate 項目", () => {
+      expect(computeWaitingItems(open(2), [], [])).toEqual([]);
+      const done = [specJson("a", 2, { requirements: [true, true] }), file("specs/a/ui/draft.html")];
+      expect(computeWaitingItems(open(2), [], done)).toEqual([]);
+    });
+
+    it("其他種類的項目不帶 has_ui", () => {
+      const specs = [specJson("a", 2, gates), file("specs/a/ui/draft.html")];
+      const items = computeWaitingItems(open(2), ["fac-wont-do"], specs);
+      expect(items[0]).not.toHaveProperty("has_ui");
+    });
+  });
+
   it("關掉的任務不在等廠主", () => {
     const specs = [specJson("a", 2, { requirements: [true, false] })];
     expect(computeWaiting({ number: 2, state: "closed" }, ["fac-wont-do"], specs)).toEqual([]);
