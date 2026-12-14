@@ -1,5 +1,6 @@
 import type { GoneEntry, PollResponse, Task } from "../../shared/model.ts";
 import type { TraceIndex } from "../local/traces.ts";
+import { readQueueInput } from "../line/queue.ts";
 import { assembleTasks, type LineContext } from "../routes/read.ts";
 import type { PullInfo, ReadSource, SpecFile, TimelineEvent } from "../source/types.ts";
 import { STATIONS } from "../../shared/model.ts";
@@ -126,7 +127,8 @@ export async function lightRead(
   };
   await addPulls([...new Set(read.timelines.flatMap(missing))]);
 
-  const tasks: Task[] = assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap);
+  const queue = await readQueueInput(reader, read.issues, pulls);
+  const tasks: Task[] = assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap, queue);
 
   const present = new Set(read.issues.map((i) => i.number));
   const vanished = [...new Set(open)]
@@ -147,7 +149,7 @@ export async function lightRead(
           : await reader.getTimeline(number);
         // 開著的清單裡配得上的，加上時間線提到的、不在開著清單裡的 PR（已合併或已關）。
         await addPulls(missing(timeline));
-        const [task] = assembleTasks([issue], [timeline], pulls, specs, line, traces);
+        const [task] = assembleTasks([issue], [timeline], pulls, specs, line, traces, undefined, queue);
         if (!task) return { failed: "讀不到" };
         // 清單讀的那一刻之後才重新打開：照開著的放，下一輪它會在清單裡。
         if (issue.state === "open") return { reopened: task };
@@ -190,6 +192,7 @@ export async function lightReadAll(
   const traces = readTraces(line, gaps);
   const wrap = closedWrap(line, now, memo, specs, traces);
 
-  const tasks: Task[] = slimClosed(assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap));
+  const queue = await readQueueInput(reader, read.issues, pulls);
+  const tasks: Task[] = slimClosed(assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap, queue));
   return { tasks, gone: [], gaps };
 }

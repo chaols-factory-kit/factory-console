@@ -10,7 +10,7 @@ import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
-import { cardState } from "./cardState.ts";
+import { cardState, isMerging } from "./cardState.ts";
 import { unknownNote } from "./classify.ts";
 import { taskHref } from "./taskHref.ts";
 
@@ -167,6 +167,11 @@ export function MapCard({
           <span className={`mc-age tabular-nums age-${ageOf(now, place.since).tone}`}>{ageShort(now, place.since)}</span>
         ) : null}
         {auto ? <HandlingNote handling="auto" label={HANDLING_NAME.auto} /> : null}
+        {isMerging(task) ? (
+          <span className="mc-merging" data-merging="">
+            合併中
+          </span>
+        ) : null}
       </span>
       <Tooltip label={label}>
         <Text span truncate miw={0} fz={13} data-title="">
