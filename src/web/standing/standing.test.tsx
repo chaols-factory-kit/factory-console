@@ -119,8 +119,8 @@ describe("WaitingList", () => {
     expect(first.textContent).toContain("#2");
     expect(first.textContent).toContain("任務 2");
     expect(first.querySelector(".age-badge")).not.toBeNull();
-    expect(first.querySelector("a")?.getAttribute("href")).toBe("#/decide/2");
-    expect(first.querySelector("a")?.textContent).toBe("決定");
+    expect(first.tagName).toBe("A");
+    expect(first.getAttribute("href")).toBe("#/decide/2");
   });
 
   it("卡頭框名前有 icon（aria-hidden），框名文字還在；關卡卡與一般卡都有", async () => {
@@ -141,16 +141,23 @@ describe("WaitingList", () => {
     expect(byBox("異常").getAttribute("class")).toContain("tabler-icon-circle-x");
   });
 
-  it("每張卡都有「決定」，是 <a>，連到那一筆的決定頁", async () => {
+  it("每張卡本身是 <a>，連到那一筆的決定頁；卡裡沒有第二層 <a>、沒有「決定」連結、沒有 .waiting-go", async () => {
     const host = await mount(<WaitingList tasks={sample} now={NOW} />);
     const cards = [...host.querySelectorAll("[data-card]")];
     expect(cards.length).toBeGreaterThan(0);
     for (const c of cards) {
-      const go = c.querySelector(".waiting-go")!;
-      expect(go.tagName).toBe("A");
-      expect(go.textContent).toBe("決定");
-      expect(go.getAttribute("href")).toBe(`#/decide/${c.querySelector(".task-no")!.textContent!.slice(1)}`);
+      expect(c.tagName).toBe("A");
+      expect(c.getAttribute("href")).toBe(`#/decide/${c.querySelector(".task-no")!.textContent!.slice(1)}`);
+      expect(c.querySelector("a")).toBeNull();
+      expect(c.querySelector(".waiting-go")).toBeNull();
+      expect([...c.querySelectorAll("a")].some((a) => a.textContent === "決定")).toBe(false);
     }
+  });
+
+  it("沒有待決定的任務：這一區寫「沒有任務待決定」，沒有卡", async () => {
+    const host = await mount(<WaitingList tasks={[]} now={NOW} />);
+    expect(host.querySelector(".waiting-empty")!.textContent).toBe("沒有任務待決定");
+    expect(host.querySelector("[data-card]")).toBeNull();
   });
 
   it("關聯那一行取自 Relations：擋住誰；沒擋住不寫字；讀不到、讀取中、沒憑證、沒給寫「擋誰未知」；任何情況不含「關聯」", async () => {
@@ -169,9 +176,9 @@ describe("WaitingList", () => {
     expect(line(1)).toBe("");
     expect(line(6)).toBe("擋誰未知");
     expect(line(3)).toBe("擋誰未知"); // 回應裡沒有這一筆
-    // 沒擋住時「決定」仍在右邊：waiting-rel 在前、waiting-go 在後。
+    // 腳只剩 waiting-rel，沒有「決定」。
     const foot = [...host.querySelectorAll("[data-card]")].find((c) => c.querySelector(".task-no")?.textContent === "#1")!.querySelector(".waiting-foot")!;
-    expect([...foot.children].map((el) => el.className)).toEqual(["waiting-rel", "waiting-go"]);
+    expect([...foot.children].map((el) => el.className)).toEqual(["waiting-rel"]);
     document.body.innerHTML = "";
     const bare = await mount(<WaitingList tasks={sample} now={NOW} />);
     for (const el of bare.querySelectorAll(".waiting-rel")) expect(el.textContent).toBe("擋誰未知");

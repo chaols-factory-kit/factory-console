@@ -154,7 +154,9 @@ describe("待決定列表", () => {
     const cards = host.querySelectorAll("[data-card]");
     const c = [...cards].find((el) => el.textContent?.includes("#101"))!;
     expect(c.querySelector(".of-parent")?.textContent).toBe("of #100");
-    expect(c.querySelector(".of-parent")?.closest("a")).toBeNull();
+    // 整張卡是 <a>，of #M 不是卡裡另一層連結。
+    expect(c.querySelector(".of-parent")?.closest("a")).toBe(c);
+    expect(c.querySelector("a")).toBeNull();
     expect(c.querySelector(".waiting-title")?.textContent).toBe("首頁各處");
     expect(c.getAttribute("title")).toContain(FULL);
     const p = [...cards].find((el) => el.textContent?.includes("#102"))!;

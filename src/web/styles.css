@@ -2023,10 +2023,14 @@ button.status-pos {
 .waiting-what {
   font-size: 13px;
 }
-.waiting-go {
-  display: inline-block;
-  margin-top: 6px;
-  font-weight: 600;
+a.waiting-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+a.waiting-card:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-6);
+  outline-offset: 2px;
 }
 @media (max-width: 1099px) {
   .standing-grid {
@@ -2667,9 +2671,6 @@ button.status-pos {
   gap: 8px;
   margin-top: 6px;
   font-size: 12px;
-}
-.waiting-foot .waiting-go {
-  margin: 0 0 0 auto;
 }
 
 /* 容器那一塊。顏色用 Mantine 的變數，亮暗兩種模式各有對應。 */

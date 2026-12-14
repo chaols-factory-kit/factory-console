@@ -39,9 +39,10 @@ export function WaitingList({
     const level = t.severity.level;
     const levelName = level === null ? "還沒分級" : SEVERITY[level].name;
     return (
-      <article
+      <a
         key={t.number}
         data-card=""
+        href={`#/decide/${t.number}`}
         data-handling-of={handling}
         className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}`}
         title={view.of === null ? levelName : `${levelName}\n${view.full}\n${ofNote(view.of)}`}
@@ -61,11 +62,8 @@ export function WaitingList({
         )}
         <div className="waiting-foot">
           <span className="waiting-rel">{relationLine(t, relations, tasks)}</span>
-          <a className="waiting-go" href={`#/decide/${t.number}`}>
-            決定
-          </a>
         </div>
-      </article>
+      </a>
     );
   };
   return (
