@@ -2,6 +2,7 @@ import { Badge, Button, List, NumberInput, SegmentedControl, Switch } from "@man
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { EventResult, GateCell, GateSettings } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
+import { HelpButton } from "../help/HelpButton.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
@@ -264,6 +265,7 @@ export function SettingsContent(props: {
       <div className="settings-zone-gates">
       <div className="settings-row settings-gates-head">
         <h3 className="settings-title">決定模式</h3>
+        <HelpButton block="決定模式" />
         {currentPreset === "custom" ? <Badge variant="light" className="settings-custom">自訂</Badge> : null}
       </div>
 
