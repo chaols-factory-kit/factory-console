@@ -22,8 +22,8 @@ describe("Icon", () => {
   it("size 改變 width 與 height", () => {
     expect(renderToStaticMarkup(<Icon of={Done} size={20} />)).toContain('width="20"');
   });
-  it("十六個框都有圖示", () => {
-    expect(Object.keys(BoxIcon)).toHaveLength(16);
+  it("十五個框都有圖示", () => {
+    expect(Object.keys(BoxIcon)).toHaveLength(15);
   });
   it("CardBoxIcon：每個框都有值，三個關卡用規格、審查、驗證的圖示，BoxIcon 仍是旗子", () => {
     expect(Object.keys(CardBoxIcon).sort()).toEqual(Object.keys(BoxIcon).sort());

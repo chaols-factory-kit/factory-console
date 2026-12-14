@@ -65,7 +65,7 @@ describe("框決定表：每一列一筆", () => {
   const gate = [specFile(7, { requirements: { generated: true, approved: false } })];
   const rows: [string, Case, Box][] = [
     ["2 異常（兩個狀態標籤）", { labels: ["fac-ready", "fac-in-pr"] }, "異常"],
-    ["3 ui-branch", { labels: ["ui-branch", "fac-ready"] }, "畫面稿"],
+    ["3 ui-branch 加 fac-ready：照 fac-ready 歸框", { labels: ["ui-branch", "fac-ready"] }, "實作"],
     ["4 沒有狀態標籤", { labels: [] }, "入口"],
     ["5 規格關卡", { labels: ["fac-needs-spec"], specs: gate }, "規格關卡"],
     ["6 審查關卡", { labels: ["fac-review-flagged"] }, "審查關卡"],
@@ -97,9 +97,14 @@ describe("框的邊界條件", () => {
     expect(p).toMatchObject({ box: "異常", since: null });
   });
 
-  it("ui-branch 加 fac-needs-spec：畫面分支先", () => {
+  it("ui-branch 加 fac-needs-spec：照 fac-needs-spec 歸框", () => {
     const gate = [specFile(7, { requirements: { generated: true, approved: false } })];
-    expect(place({ labels: ["ui-branch", "fac-needs-spec"], specs: gate })?.box).toBe("畫面稿");
+    expect(place({ labels: ["ui-branch", "fac-needs-spec"], specs: gate })?.box).toBe("規格關卡");
+  });
+
+  it("只有 ui-branch：入口，不是 waiting，since 是 null", () => {
+    expect(place({ labels: ["ui-branch"], timeline: [labeled("ui-branch", T2)] })).toMatchObject({ box: "入口", since: null });
+    expect(place({ labels: ["ui-branch"] })?.state).not.toBe("waiting");
   });
 
   it("派工檔讀不到：不跑中，照等或排隊", () => {
@@ -114,10 +119,9 @@ describe("框的邊界條件", () => {
 });
 
 describe("狀態", () => {
-  it("三個關卡與畫面分支是 waiting", () => {
+  it("三個關卡是 waiting", () => {
     expect(place({ labels: ["fac-review-flagged"] })?.state).toBe("waiting");
     expect(place({ labels: ["fac-evidence"] })?.state).toBe("waiting");
-    expect(place({ labels: ["ui-branch"] })?.state).toBe("waiting");
     const gate = [specFile(7, { requirements: { generated: true, approved: false } })];
     expect(place({ labels: ["fac-needs-spec"], specs: gate })?.state).toBe("waiting");
   });
@@ -373,10 +377,6 @@ describe("since", () => {
     expect(place({ labels: ["fac-needs-spec"], specs: [late], timeline: [labeled("fac-needs-spec", T1)] })?.since).toBe(T3);
     const early = specFile(7, { requirements: { generated: true, approved: false } }, { updated_at: T1 });
     expect(place({ labels: ["fac-needs-spec"], specs: [early], timeline: [labeled("fac-needs-spec", T2)] })?.since).toBe(T2);
-  });
-
-  it("沒有狀態標籤的畫面分支：取 ui-branch 貼上的時間", () => {
-    expect(place({ labels: ["ui-branch"], timeline: [labeled("ui-branch", T2)] })?.since).toBe(T2);
   });
 
   it("找不到標籤事件：null", () => {

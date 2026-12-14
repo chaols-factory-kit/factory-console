@@ -13,7 +13,6 @@ export interface PlaceInput {
   running: boolean;
 }
 
-const UI_BRANCH = "ui-branch";
 const GATES = ["requirements", "design", "tasks"] as const;
 
 interface SpecJson {
@@ -47,7 +46,6 @@ function hasOpenGate(spec: SpecJson | undefined): boolean {
 
 function boxOf(i: PlaceInput, label: string | undefined, spec: SpecJson | undefined): Box {
   if (i.line.anomaly) return "異常";
-  if (i.task.labels.includes(UI_BRANCH)) return "畫面稿";
   if (label === undefined) return "入口";
   if (label === "fac-needs-spec" && hasOpenGate(spec)) return "規格關卡";
   if (label === "fac-review-flagged") return "審查關卡";
@@ -77,7 +75,7 @@ function later(a: string | null, b: string | null): string | null {
 
 function sinceOf(i: PlaceInput, box: Box, label: string | undefined, state: TaskState, spec: SpecJson | undefined): string | null {
   if (box === "異常") return null;
-  const base = label !== undefined ? lastLabeled(i.timeline, label) : lastLabeled(i.timeline, UI_BRANCH);
+  const base = label !== undefined ? lastLabeled(i.timeline, label) : null;
   if (state === "waiting" && box === "規格關卡") {
     const updated = typeof spec?.updated_at === "string" && !Number.isNaN(Date.parse(spec.updated_at)) ? spec.updated_at : null;
     return later(base, updated);
@@ -85,7 +83,7 @@ function sinceOf(i: PlaceInput, box: Box, label: string | undefined, state: Task
   return base;
 }
 
-const GATE_BOXES: Box[] = ["規格關卡", "審查關卡", "驗證關卡", "畫面稿"];
+const GATE_BOXES: Box[] = ["規格關卡", "審查關卡", "驗證關卡"];
 
 // 以下三個常數與 specReadsCode 對照 .factory/dispatch.py 的 WAIT_FOR_BLOCKERS 與 spec_reads_code。
 // src/shared/waiting-on.dispatch.test.ts 會讀 dispatch.py 比對，改一邊要改另一邊。
