@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>標註畫面方案（草圖）</title>
+<style>
+body{font:14px/1.5 system-ui,sans-serif;margin:0;background:#f4f4f4;color:#161616}
+.bar{display:flex;gap:8px;align-items:center;padding:8px 16px;background:#fff;border-bottom:1px solid #ddd;flex-wrap:wrap}
+.bar button,.tab,.tool{border:1px solid #8d8d8d;background:#fff;padding:4px 10px;cursor:pointer}
+.on{background:#0f62fe;color:#fff;border-color:#0f62fe}
+.main{display:flex;gap:12px;padding:12px}
+.stage{flex:1;position:relative;background:#fff;border:1px solid #ccc;min-height:360px;overflow:hidden}
+.stage.box{cursor:crosshair}
+.plan{padding:16px}
+.plan .card{border:1px solid #bbb;padding:8px;margin:6px 0;display:inline-block;min-width:140px;vertical-align:top}
+.plan .card:hover{outline:2px dashed #0f62fe}
+.pin{position:absolute;background:#da1e28;color:#fff;border-radius:50%;width:20px;height:20px;text-align:center;font-size:12px;line-height:20px}
+.rect{position:absolute;border:2px solid #da1e28;background:rgba(218,30,40,.08)}
+.side{width:340px;background:#fff;border:1px solid #ccc;padding:8px;max-height:560px;overflow:auto}
+.ann{border-top:1px solid #eee;padding:6px 0}
+code{background:#eee;padding:0 4px;font-size:12px}
+textarea{width:100%;box-sizing:border-box}
+.dim{color:#6f6f6f;font-size:13px}
+.thumb{width:48px;height:48px;background:#ddd;display:inline-block;margin:2px;font-size:10px}
+.warn{color:#da1e28}
+</style></head><body>
+<div class="bar">
+  <b>規格 plan-demo ・ requirements</b>
+  <span class="dim">方案：</span>
+  <span id="tabs"></span>
+  <span class="dim">｜草圖資料量：</span>
+  <button onclick="setData('few')">一筆</button>
+  <button onclick="setData('none')">沒有標註</button>
+  <button onclick="setData('many')">很多筆</button>
+  <button onclick="setData('long')">很長的字</button>
+</div>
+<div class="main">
+  <div>
+    <div class="bar" style="border:1px solid #ddd">
+      <button class="tool on" id="t-el" onclick="mode('el')">點元素</button>
+      <button class="tool" id="t-box" onclick="mode('box')">框區域</button>
+      <button id="pick" onclick="pick()">選這個方案</button>
+      <span class="dim" id="pickState">還沒選</span>
+    </div>
+    <div class="stage" id="stage"><div class="plan" id="plan"></div></div>
+    <div class="dim">方案在另一個來源的框架裡渲染，只標一打開就看得到的畫面。</div>
+  </div>
+  <div class="side">
+    <b>標註（<span id="n">0</span>）</b>
+    <div id="list"></div>
+    <hr>
+    <div class="dim">整體意見（選填）</div>
+    <textarea rows="2"></textarea>
+    <div style="margin-top:6px"><button id="send" onclick="send()">送出並退回 requirements</button>
+      <div class="dim" id="sendNote">沒選方案也能送，意思是「都不對，照標註重畫」</div></div>
+  </div>
+</div>
+<script>
+const plans=['A.html','B.html'];let cur=0,m='el',picked=null,anns={'A.html':[],'B.html':[]};
+const long='很長的意見'.repeat(40);
+function tabs(){document.getElementById('tabs').innerHTML=plans.map((p,i)=>`<button class="tab ${i==cur?'on':''}" onclick="cur=${i};draw()">${p}</button>`).join('')}
+function setData(k){anns['A.html']=[];anns['B.html']=[];
+ if(k=='few')anns['A.html']=[{k:'el',sel:'main > .card:nth-child(2)',txt:'待決定 3 筆',c:'這塊太小',img:0}];
+ if(k=='many')for(let i=0;i<30;i++)anns['A.html'].push({k:i%2?'box':'el',sel:'main > .card:nth-child('+(i%4+1)+')',txt:'文字'+i,c:'意見 '+i,img:i%3==0?1:0});
+ if(k=='long')anns['A.html']=[{k:'el',sel:'html > body > div.a > div.b > ul > li:nth-child(7) > span.very-long-class-name-that-keeps-going',txt:long,c:long,img:2}];
+ draw()}
+function mode(x){m=x;document.getElementById('stage').className='stage '+(x=='box'?'box':'');
+ document.getElementById('t-el').className='tool '+(x=='el'?'on':'');document.getElementById('t-box').className='tool '+(x=='box'?'on':'')}
+function pick(){picked=plans[cur];document.getElementById('pickState').textContent='已選 '+picked;draw()}
+function draw(){tabs();const p=plans[cur];
+ document.getElementById('plan').innerHTML='<div class="dim">假資料方案 '+p+'</div>'+[1,2,3,4].map(i=>`<div class="card" data-i="${i}"><b>卡片 ${i}</b><br>待決定 ${i} 筆</div>`).join('');
+ const st=document.getElementById('stage');st.querySelectorAll('.pin,.rect').forEach(e=>e.remove());
+ anns[p].forEach((a,i)=>{const d=document.createElement('div');d.className='pin';d.style.left=(20+(i%8)*60)+'px';d.style.top=(60+(i%5)*40)+'px';d.textContent=i+1;st.appendChild(d)});
+ const all=Object.entries(anns).flatMap(([f,l])=>l.map((a,i)=>({f,a,i})));
+ document.getElementById('n').textContent=all.length;
+ document.getElementById('list').innerHTML=all.length?all.map(({f,a,i})=>`<div class="ann"><code>${f}</code> #${i+1} ${a.k=='el'?'元素':'區域'}<br><code style="word-break:break-all">${a.sel}</code><div class="dim" style="overflow:hidden;max-height:40px">${a.txt}</div><div>${a.c}</div>${'<span class="thumb">圖</span>'.repeat(a.img)}<button onclick="anns['${f}'].splice(${i},1);draw()">刪</button></div>`).join(''):'<div class="dim">還沒有標註。點元素或框一塊區域開始。</div>'}
+document.addEventListener('click',e=>{const st=document.getElementById('stage');if(!st.contains(e.target)||m!='el')return;
+ const c=e.target.closest('.card');if(!c)return;
+ const t=prompt('這個元素的意見（可再貼參考圖）');if(t===null)return;
+ anns[plans[cur]].push({k:'el',sel:'main > .card:nth-child('+c.dataset.i+')',txt:c.textContent,c:t,img:0});draw()});
+let sx,sy;const stg=document.getElementById('stage');
+stg.addEventListener('mousedown',e=>{if(m!='box')return;sx=e.offsetX;sy=e.offsetY});
+stg.addEventListener('mouseup',e=>{if(m!='box'||sx==null)return;const w=Math.abs(e.offsetX-sx),h=Math.abs(e.offsetY-sy);
+ if(w>8&&h>8){const t=prompt('這一塊的意見');if(t!==null){anns[plans[cur]].push({k:'box',sel:'區域 '+Math.round(sx)+','+Math.round(sy)+' '+w+'×'+h,txt:'',c:t,img:0});draw()}}sx=null});
+function send(){const n=Object.values(anns).flat().length;
+ if(!n&&!picked){document.getElementById('sendNote').innerHTML='<span class="warn">沒有標註也沒選方案，沒有東西可退回</span>';return}
+ document.getElementById('sendNote').textContent='（草圖）會做：存截圖與參考圖、寫一則留言、退回 requirements。成功才顯示成功。'}
+draw();
+</script></body></html>
