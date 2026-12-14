@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { Box, Task } from "../../shared/model.ts";
+import { classifyQueued } from "../map/classify.ts";
 import { PipelineMap, tasksInBox } from "../map/PipelineMap.tsx";
 import { StationList } from "../map/StationList.tsx";
 import { RetryBar } from "../retry/RetryBar.tsx";
@@ -22,11 +23,12 @@ export function MobileLine({ tasks, now, repo, failure, relations }: MobileLineP
   if (tasks === null) return <p>讀取中</p>;
   if (tasks.length === 0) return <p>沒有任務</p>;
   const toggle = (what: Box): void => setShown((cur) => (cur === what ? null : what));
+  const kinds = classifyQueued(tasks, relations ?? { phase: "loading" });
   return (
     <GithubLinks repo={repo}>
       <RetryBar />
       <PipelineMap tasks={tasks} now={now} onPick={toggle} {...(relations === undefined ? {} : { relations })} />
-      {shown === null ? null : <StationList name={shown} tasks={tasksInBox(tasks, shown)} now={now} />}
+      {shown === null ? null : <StationList name={shown} tasks={tasksInBox(tasks, shown)} now={now} kinds={kinds} />}
     </GithubLinks>
   );
 }

@@ -274,7 +274,15 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 
 比對之前跳過 `allowance` 列的那些區域。它們是畫面上本來就會變的東西：時間、動畫、隨機排序。
 
-**比對一律用 Playwright 的 `expect(page).toHaveScreenshot('<名字>.png', { fullPage: true, mask: [...] })`**（腳手架 #239）。`mask` 填容許清單的選擇器。不要用 `cmp` 或自己寫比對：那樣只知道不一樣，產不出差異圖，廠主分不出是哪一塊。工具就是映像裡的 Playwright，不裝別的。
+**比對一律用 Playwright 的 `expect(page).toHaveScreenshot('<名字>.png', { fullPage: true, mask: [...] })`**（腳手架 #239）。`mask` 填容許清單的選擇器。選項再帶 `maxDiffPixelRatio`，值是 `contract.json` 的 `preview.max_diff_ratio`，沒有這一欄用 `0.01`（腳手架 #250）：不同的像素在這個比例以內算一致，超過才算不一致。不要用 `cmp` 或自己寫比對：那樣只知道不一樣，產不出差異圖，廠主分不出是哪一塊。工具就是映像裡的 Playwright，不裝別的。
+
+**截之前等畫面停下來**（腳手架 #247）。兩次截到的不一樣，常常不是產品不一樣，是其中一次截早了：動畫還在跑、資料分批讀回來還沒讀完、頁面還在長高。那種不一致會讓看證據那一格停下來，而廠主看了差異圖什麼都不用改。每一張 `toHaveScreenshot` 之前：
+
+1. `contract.json` 的 `preview.ready_selector` 不是 `null`，等它出現：`await expect(page.locator(<它>)).toBeVisible()`。
+2. 等網路停下來：`await page.waitForLoadState('networkidle')`。
+3. 選項明寫 `animations: 'disabled'` 與 `caret: 'hide'`。兩次的選項、視窗大小、`fullPage` 一個字都不能差。
+
+基準圖與第二次的尺寸不一樣，是截的範圍不一樣，不是畫面不一樣 —— 多半是第 1、2 步沒等到。照樣照下表回報，但在第 9 節的回報寫「尺寸不同」。`ready_selector` 是 `null`、差異落在讀資料的區域時，建議開任務請產品加一個讀完了的訊號，填進 `ready_selector`。**不要加容許清單蓋過去**：那是把截早了當成本來就會變。
 
 第一次跑寫下基準圖，第二次跑比對（3.7）。不一致時，第二次的輸出目錄裡有三張：`-expected.png`、`-actual.png`、`-diff.png`。`-diff.png` 就是差異圖，紅色是不同的像素。
 
@@ -282,7 +290,7 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 
 | 比對的樣子 | 怎麼辦 |
 |---|---|
-| 跳過容許清單之後一致 | 證據成立。把比對圖附進證據 |
+| 跳過容許清單之後一致，或差異在 `max_diff_ratio` 以內 | 證據成立。把比對圖附進證據 |
 | 還有差異 | **附上 `-diff.png`，不要重跑到一致為止。** 照第 9 節回報，照 7.1 換標籤 |
 
 差異的兩個常見來源：容許清單漏了一塊，或者初始資料重置得不乾淨。兩個都要回報，因為處理方式不同。

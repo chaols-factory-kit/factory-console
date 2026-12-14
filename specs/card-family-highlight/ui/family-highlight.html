@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>產線圖卡片：標出家族（方案，假資料）</title>
+<style>
+  :root {
+    --body: #fff; --text: #1b1f24; --dimmed: #6b7280; --border: #d0d5dd; --waiting-border: #e8b04a;
+    --sev-s3: #c92a2a; --sev-s2: #e8590c; --sev-s1: #f08c00; --sev-sub: #868e96;
+    --mark-bg: #edf2ff; --mark-text: #364fc7; --icon-on: #364fc7;
+    --dim-opacity: .4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --body: #1a1b1e; --text: #e9ecef; --dimmed: #909296; --border: #373a40; --waiting-border: #b8860b;
+      --mark-bg: #25262b; --mark-text: #91a7ff; --icon-on: #91a7ff; }
+  }
+  body { margin: 0; padding: 16px; font: 13px/1.4 system-ui, "Noto Sans TC", sans-serif; background: var(--body); color: var(--text); }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  p.hint { margin: 0 0 12px; color: var(--dimmed); }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .bar button { font: inherit; padding: 2px 8px; border: 1px solid var(--border); background: var(--body); color: var(--text); border-radius: 4px; cursor: pointer; }
+  #status { color: var(--dimmed); }
+  .band { display: flex; flex-wrap: wrap; gap: 10px; }
+  .box { border: 1px solid var(--border); border-radius: 8px; padding: 8px; flex: 1 1 260px; min-width: 0; }
+  .box h3 { margin: 0 0 6px; font-size: 13px; }
+  .box .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  /* 卡片：沿用現有的樣子。底色、框線、左邊色條都不動。 */
+  .card { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 6px;
+    border: 1px solid var(--border); border-left: 4px solid var(--sev-sub); border-radius: 6px;
+    background: var(--body); color: inherit; text-decoration: none; font-size: 12px; transition: opacity .15s; }
+  .card.waiting { border-top-color: var(--waiting-border); border-right-color: var(--waiting-border); border-bottom-color: var(--waiting-border); }
+  .card.major { border-left-color: var(--sev-s3); } .card.important { border-left-color: var(--sev-s2); } .card.notice { border-left-color: var(--sev-s1); }
+  .head { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .no { flex: none; font-weight: 700; font-family: ui-monospace, monospace; }
+  .of { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 11px; font-weight: 300; color: var(--dimmed); }
+  .age { flex: none; margin-left: auto; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  /* 家族標記：文字，不只靠顏色。放在編號後面；放不下時 of #N 先藏（它已經有這個規則）。 */
+  .mark { flex: none; padding: 0 4px; border-radius: 3px; background: var(--mark-bg); color: var(--mark-text); font-size: 11px; font-weight: 700; line-height: 16px; }
+  /* 右上角 icon。flex: none，不擠掉編號與等待時間。 */
+  .fam { flex: none; width: 18px; height: 18px; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--dimmed); cursor: pointer; }
+  .fam:hover, .fam:focus-visible { color: var(--text); outline: 1px solid var(--border); }
+  .fam[aria-pressed="true"] { color: var(--icon-on); outline: 1px solid var(--icon-on); }
+  .age + .fam, .head > .fam:first-of-type { margin-left: 0; }
+  .head .fam.solo { margin-left: auto; }
+  /* 標出家族：其他卡片變淡。只動透明度。 */
+  .picked .card:not(.in-family) { opacity: var(--dim-opacity); }
+  .more { color: var(--dimmed); font-size: 12px; }
+  .legend { margin-top: 12px; color: var(--dimmed); }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<h1>產線圖卡片：標出家族（方案，假資料）</h1>
+<p class="hint">點卡片右上角的 icon：同一家族的卡片保持原樣並帶「父」「子」「兄」，其他卡片變淡。點空白處取消。卡片本身照舊是連到詳細頁的連結（這裡不跳）。</p>
+<div class="bar"><button id="reset" type="button">取消標出</button><span id="status">沒有標出</span></div>
+<div id="app" class="band"></div>
+<p class="legend">假資料的極端量：#100 有 12 個子任務、散在四個框；#120 的主任務已關、不在圖上，只有兩個子任務在；#131 標題很長；#140 沒有任何關係（不顯示 icon）；#150 關係還在讀（不顯示 icon）；#160 是子任務也有自己的子任務。</p>
+<script>
+  // 寫死的假資料。parent: 主任務編號；rel: 'loading' 表示關係還沒讀到。
+  var T = [
+    {n:100, t:'卡片標出家族', box:'規格', sev:'important', age:'3時', wait:true, kids:[101,102,103,104,105,106,107,108,109,110,111,112]},
+    {n:101, t:'共用的標記元件', box:'實作', parent:100, sev:'normal'},
+    {n:102, t:'右上角 icon', box:'實作', parent:100, sev:'normal', age:'20分', wait:true},
+    {n:103, t:'家族的算法', box:'審查', parent:100, sev:'notice'},
+    {n:104, t:'變淡的樣式', box:'審查', parent:100, sev:'normal'},
+    {n:105, t:'初始資料', box:'驗證', parent:100, sev:'normal'},
+    {n:106, t:'詞條', box:'驗證', parent:100, sev:'normal'},
+    {n:107, t:'第 7 塊', box:'實作', parent:100, sev:'normal'},
+    {n:108, t:'第 8 塊', box:'實作', parent:100, sev:'normal'},
+    {n:109, t:'第 9 塊', box:'實作', parent:100, sev:'normal'},
+    {n:110, t:'第 10 塊', box:'審查', parent:100, sev:'normal'},
+    {n:111, t:'第 11 塊', box:'審查', parent:100, sev:'normal'},
+    {n:112, t:'第 12 塊', box:'上線', parent:100, sev:'normal'},
+    {n:121, t:'主任務已經關了的子任務 A', box:'實作', parent:120, sev:'normal'},
+    {n:122, t:'主任務已經關了的子任務 B', box:'審查', parent:120, sev:'normal', age:'2天', wait:true},
+    {n:131, t:'一個標題非常非常長的任務，用來看截斷以後 Tooltip 與標記會不會擠掉編號與等待時間', box:'實作', sev:'major', age:'12天', wait:true},
+    {n:140, t:'沒有任何關係的任務', box:'實作', sev:'normal'},
+    {n:150, t:'關係還在讀', box:'審查', rel:'loading', sev:'normal'},
+    {n:160, t:'子任務，自己也有子任務', box:'驗證', parent:100, sev:'normal', kids:[161]},
+    {n:161, t:'孫任務', box:'驗證', parent:160, sev:'normal'}
+  ];
+  T[T.length-2].parent = 100; // #160 掛在 #100 底下
+  T.forEach(function (x) { x.parent = x.parent || null; });
+  var BOXES = ['規格', '實作', '審查', '驗證', '上線'];
+  var byN = {}; T.forEach(function (x) { byN[x.n] = x; });
+  var picked = null;
+
+  function hasRelation(x) { return x.rel !== 'loading' && (x.parent !== null || (x.kids && x.kids.length > 0) || x.n === 120); }
+  // 家族：這一筆、它的主任務、主任務的其他子任務、它自己的子任務。只往上一層、往下一層。
+  function family(x) {
+    var m = {};
+    if (x.parent !== null) {
+      m[x.parent] = '父';
+      T.forEach(function (y) { if (y.parent === x.parent && y.n !== x.n) m[y.n] = '兄'; });
+    }
+    T.forEach(function (y) { if (y.parent === x.n) m[y.n] = '子'; });
+    return m;
+  }
+  var ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="3" r="1.8"/><circle cx="3" cy="13" r="1.8"/><circle cx="13" cy="13" r="1.8"/><path d="M8 4.8v3.2M8 8H3.5v3.2M8 8h4.5v3.2"/></svg>';
+
+  function render() {
+    var fam = picked === null ? {} : family(byN[picked]);
+    document.getElementById('app').className = 'band' + (picked === null ? '' : ' picked');
+    var html = '';
+    BOXES.forEach(function (b) {
+      var list = T.filter(function (x) { return x.box === b; });
+      html += '<section class="box"><h3>' + b + '・' + list.length + ' 筆</h3><div class="cards">';
+      list.forEach(function (x) {
+        var inFam = picked !== null && (x.n === picked || fam[x.n]);
+        var mk = picked !== null && fam[x.n] ? '<span class="mark" aria-label="' + ({父:'主任務',子:'子任務',兄:'同一個主任務的其他子任務'})[fam[x.n]] + '">' + fam[x.n] + '</span>' : '';
+        var of = x.parent !== null && byN[x.parent] ? '<span class="of">of #' + x.parent + '</span>' : (x.parent !== null ? '<span class="of">of #' + x.parent + '</span>' : '');
+        var age = x.age ? '<span class="age">' + x.age + '</span>' : '';
+        var btn = hasRelation(x)
+          ? '<button type="button" class="fam' + (x.age ? '' : ' solo') + '" data-n="' + x.n + '" aria-pressed="' + (picked === x.n) + '" aria-label="標出 #' + x.n + ' 的家族" title="標出同一家族的任務">' + ICON + '</button>'
+          : '';
+        html += '<a href="#" class="card ' + x.sev + (x.wait ? ' waiting' : '') + (inFam ? ' in-family' : '') + '" data-card="' + x.n + '" title="#' + x.n + ' ' + x.t + '">'
+          + '<span class="head"><span class="no">#' + x.n + '</span>' + mk + of + age + btn + '</span>'
+          + '<span class="title">' + x.t + '</span></a>';
+      });
+      html += '</div></section>';
+    });
+    document.getElementById('app').innerHTML = html;
+    document.getElementById('status').textContent = picked === null ? '沒有標出' : '標出 #' + picked + ' 的家族：' + Object.keys(fam).length + ' 筆（含不在圖上的也算）';
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.fam');
+    if (btn) {
+      e.preventDefault(); e.stopPropagation();
+      var n = Number(btn.getAttribute('data-n'));
+      picked = picked === n ? null : n;
+      render();
+      return;
+    }
+    if (e.target.closest && e.target.closest('.card')) { e.preventDefault(); return; }
+    if (picked !== null) { picked = null; render(); }
+  });
+  document.getElementById('reset').addEventListener('click', function (e) { e.stopPropagation(); picked = null; render(); });
+  render();
+</script>
+</body>
+</html>

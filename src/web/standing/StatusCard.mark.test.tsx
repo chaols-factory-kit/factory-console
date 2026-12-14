@@ -44,6 +44,7 @@ const card = (items: CardItem[]): Card => ({
   max: null,
   blocked: 0,
   blockedPending: false,
+  queuedFree: 0,
 });
 
 async function view(items: CardItem[]): Promise<HTMLElement> {

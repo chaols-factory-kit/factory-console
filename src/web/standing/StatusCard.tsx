@@ -4,12 +4,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { HELP_RETURN_ATTR } from "../help/HelpProvider.tsx";
 import { Icon } from "../icons/Icon.tsx";
-import { SeverityMajor, Warn } from "../icons/index.ts";
+import { SeverityMajor } from "../icons/index.ts";
 import { StationName } from "../icons/StationName.tsx";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
-import { type Card, type CellKey, MULTI_LABEL, MULTI_PR, OFF_TABLE } from "./cells.ts";
+import type { Card, CellKey } from "./cells.ts";
 import { CAROUSEL_SPAN, useCarousel } from "./useCarousel.ts";
 
 // 一張卡：上段（標籤、數字、圖示）、分隔線、下段（一次兩筆）。
@@ -28,8 +28,6 @@ function help(key: CellKey): ReactNode {
       return <HelpButton block="進行中卡" />;
     case "queued":
       return <HelpButton block="待派工卡" />;
-    case "anomaly":
-      return <HelpButton block="異常卡" />;
   }
 }
 
@@ -41,8 +39,6 @@ function glyph(key: CellKey): ReactNode {
       return <StateIcon state={key} compact />;
     case "major":
       return <Icon of={SeverityMajor} label="重大" />;
-    case "anomaly":
-      return <Icon of={Warn} label="異常" />;
   }
 }
 
@@ -50,6 +46,7 @@ function Empty({ card }: { card: Card }): ReactNode {
   // 讀取失敗不畫成空狀態：failed 先判，即使讀得到的筆數是 0。
   if (card.failed) return <Text fz={13} c="red.6">讀取失敗</Text>;
   if (card.count === 0) return <Text fz={13} c="dimmed">沒有任務</Text>;
+  if (card.key === "queued" && card.blocked > 0 && !card.blockedPending) return <Text fz={13} c="dimmed">沒有待派工的任務</Text>;
   return <Text fz={13} c="dimmed">沒有可顯示的時間</Text>;
 }
 
@@ -89,7 +86,7 @@ function ItemRow({ item, animate }: { item: Card["items"][number]; animate: bool
 }
 
 // 筆數下方的補充一行，只寫數字。待決定卡有自己的 handling 那一行，不在這裡。
-// 整行不畫：進行中讀取失敗、待派工關係還沒讀、異常沒有任務。
+// 整行不畫：進行中讀取失敗。
 function extra(card: Card): ReactNode {
   const num = (n: number, attr: string): ReactNode => (
     <span className="num-tabular" {...{ [attr]: "" }}>
@@ -112,23 +109,21 @@ function extra(card: Card): ReactNode {
         </div>
       );
     case "queued":
-      if (card.blockedPending) return null;
+      if (card.blockedPending) {
+        return (
+          <div className="status-extra" data-extra="">
+            待派工 {num(card.queuedFree, "data-free")}・關係還沒讀
+          </div>
+        );
+      }
       return (
         <div className="status-extra" data-extra="">
-          等待中 {num(card.blocked, "data-blocked")}
+          待派工 {num(card.queuedFree, "data-free")}・等待中 {num(card.blocked, "data-blocked")}
           {card.blockedUnknown === undefined || card.blockedUnknown === 0 ? null : (
             <>
               ・關聯未知 {num(card.blockedUnknown, "data-unknown")}
             </>
           )}
-        </div>
-      );
-    case "anomaly":
-      if (card.count === 0 || card.anomalyReasons === undefined) return null;
-      return (
-        <div className="status-extra" data-extra="">
-          {MULTI_LABEL} {num(card.anomalyReasons.multi, "data-multi")}・{MULTI_PR} {num(card.anomalyReasons.pr, "data-pr")}・{OFF_TABLE}{" "}
-          {num(card.anomalyReasons.off, "data-off")}
         </div>
       );
     default:
@@ -162,7 +157,7 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
   const total = card.items.length;
   const pos = `${rangeOf(index, span)}/${total}`;
   const alert = card.items.some((i) => i.alert);
-  const faded = card.count === 0 && card.blocked === 0 && !card.blockedPending;
+  const faded = card.count === 0 && !card.blockedPending;
   const cls = ["status-card", `is-${card.key}`, faded ? "is-zero" : ""].filter(Boolean).join(" ");
 
   return (

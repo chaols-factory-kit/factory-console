@@ -8,7 +8,7 @@ import { computeCards } from "./cells.ts";
 import { StatusCard } from "./StatusCard.tsx";
 import { useStationRuns } from "./useStationRuns.ts";
 
-// 現況五張卡，順序：待決定、重大、進行中、待派工、異常。
+// 現況四張卡，順序：待決定、重大、進行中、待派工。
 // 卡的字都來自 cells.ts 的 computeCards；這裡只排版。
 export function StatusRow({
   tasks,

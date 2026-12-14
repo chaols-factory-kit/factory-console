@@ -245,6 +245,15 @@ IN_QUEUE_QUERY = ("query($owner:String!,$repo:String!,$n:Int!)"
 # 不用 gh pr merge：有 queue 的 repo 它一律走 enablePullRequestAutoMerge，
 # 而 repo 沒開 auto-merge 就被拒，送不進去（factory-console #533 實測）。
 ENQUEUE_MUTATION = "mutation($id:ID!){enqueuePullRequest(input:{pullRequestId:$id}){mergeQueueEntry{position}}}"
+# 人送進 merge queue 的 PR，派工從進出隊列的事件接手（腳手架 #248）。
+QUEUE_EVENTS_QUERY = (
+    "query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){"
+    "isInMergeQueue commits(last:1){nodes{commit{oid committedDate}}} "
+    "timelineItems(last:10,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename "
+    "... on AddedToMergeQueueEvent{createdAt actor{login}} "
+    "... on RemovedFromMergeQueueEvent{createdAt reason actor{login}}}}}}}")
+# 隊列自己把 PR 踢出來時，事件的 actor 是它。是別人的話，是有人手動移出，派工不接手。
+QUEUE_BOT = "github-merge-queue"
 
 # 跑在工廠主 checkout 的站以外的那幾站。它們各有自己的 worktree，不受主 checkout 分岔影響（腳手架 #119）。
 OWN_TREE = {"fac-implement", "fac-verify", "fac-spec"}
@@ -2646,7 +2655,74 @@ def evidence_rework(factory: Path, outcomes, number: int):
         return autopilot_ci_red(factory, outcomes, held, number, d, bad, auto=False)
     if d.get("mergeable") == "CONFLICTING":
         return autopilot_conflict(factory, outcomes, held, number, d, auto=False)
-    return None, ""
+    return human_queue(factory, outcomes, held, number, d)
+
+
+def human_queue(factory: Path, outcomes, held, number: int, d):
+    """關卡停在看證據，而有人自己把 PR 送進 merge queue：派工接手，跟 autopilot 送的一樣管（腳手架 #248）。
+    回 (結果, 理由)：wait、reworked、stop，或 (None, "") 表示不是這種情況。
+
+    廠主在關卡上點頭有兩條路：派工送（autopilot），或人送（控制台的合併按鈕、gh 手動送）。
+    後一條送完沒有人管，被踢出來就一直停在 fac-evidence。被踢不是要廠主判斷的事：
+    CI 被取消就重排，真的紅了就退回實作站，判斷不了才停 —— 全部照 queue_kick。
+
+    不另開一個「交給派工合併」的入口。送進隊列本身就是點頭，而誰送的 GitHub 記在進隊列的事件上。
+    多一個入口，控制台要改、兩條路的判斷會分岔。
+
+    看事件，不只看現在在不在隊列裡：送進去到被踢可能只有幾分鐘，落在兩輪之間也接得到。
+    接手的條件：被踢的是隊列自己（有人手動移出就不管），而現在的 head 在送進去之前就有了 ——
+    之後推的 commit 沒有人點過頭，派工不替它重排。同一次被踢只處理一次。"""
+    pr = str(d["number"])
+    if not merge_queue_on(factory, d.get("baseRefName") or default_branch(factory)):
+        return None, ""
+    done = subprocess.run(
+        ["gh", "api", "graphql", "-f", f"query={QUEUE_EVENTS_QUERY}",
+         "-F", "owner={owner}", "-F", "repo={repo}", "-F", f"n={pr}",
+         "--jq", ".data.repository.pullRequest"],
+        cwd=factory, capture_output=True, text=True,
+    )
+    if done.returncode != 0:
+        return None, ""
+    try:
+        q = json.loads(done.stdout or "{}") or {}
+    except ValueError:
+        return None, ""
+    events = ((q.get("timelineItems") or {}).get("nodes")) or []
+    added = next((e for e in reversed(events) if e.get("__typename") == "AddedToMergeQueueEvent"), None)
+    if not added:
+        return None, ""
+    who = ((added.get("actor") or {}).get("login")) or "有人"
+    head = (d.get("headRefOid") or "")[:7]
+    mine = held.setdefault(str(number), {})
+    if q.get("isInMergeQueue"):
+        if mine.get("queued") != head:
+            mine.update({"queued": head, "queued_at": added.get("createdAt") or "", "by": who})
+            save_json(factory, OUTCOME_FILE, outcomes)
+        return "wait", f"{head} 在 merge queue 裡（{who} 送的），被踢出來派工接手"
+    removed = next((e for e in reversed(events) if e.get("__typename") == "RemovedFromMergeQueueEvent"), None)
+    if not removed or (removed.get("createdAt") or "") < (added.get("createdAt") or ""):
+        return None, ""
+    if mine.get("kick_seen") == removed.get("createdAt"):
+        return None, ""
+    if ((removed.get("actor") or {}).get("login")) != QUEUE_BOT:
+        mine["kick_seen"] = removed.get("createdAt")
+        save_json(factory, OUTCOME_FILE, outcomes)
+        return None, ""
+    last = ((((q.get("commits") or {}).get("nodes")) or [{}])[-1].get("commit")) or {}
+    if last.get("oid") != d.get("headRefOid") or (last.get("committedDate") or "9") > (added.get("createdAt") or ""):
+        mine["kick_seen"] = removed.get("createdAt")
+        save_json(factory, OUTCOME_FILE, outcomes)
+        return "stop", (f"merge queue 把 {who} 送進去的 PR 踢出來了（{removed.get('reason') or '理由沒寫'}），"
+                        f"而 {head} 是送進去之後才推的。沒有人對它點過頭，派工不替它重排")
+    if mine.get("queued") != head:
+        mine.update({"queued": head, "queued_at": added.get("createdAt") or "", "by": who})
+    since = mine.get("queued_at")
+    verdict, why = queue_kick(factory, outcomes, held, number, d, who="派工")
+    if verdict != "wait" or mine.get("queued_at") != since:
+        # 還在等 merge group 的 CI 停下來的話不記，下一輪再看一次。
+        mine["kick_seen"] = removed.get("createdAt")
+    save_json(factory, OUTCOME_FILE, outcomes)
+    return verdict, why
 
 
 def autopilot_source(ap):
@@ -2806,7 +2882,7 @@ def kicked_by_front(factory: Path, run, base: str):
     return git(["merge-base", "--is-ancestor", m.group(1), f"origin/{base}"], factory, check=False).returncode != 0
 
 
-def queue_red(factory: Path, outcomes, held, number: int, d, run):
+def queue_red(factory: Path, outcomes, held, number: int, d, run, who: str = "autopilot"):
     """merge group 上的 CI 真的紅了：比照 autopilot_ci_red 退回實作站（腳手架 #222）。
 
     先合併的那一邊已經在預設分支上、過了關卡，要讓的是還沒合併的這一邊。
@@ -2821,7 +2897,7 @@ def queue_red(factory: Path, outcomes, held, number: int, d, run):
     lines = failed_lines(factory, [{"detailsUrl": url, "conclusion": "FAILURE"}])
     log = ("```\n" + "\n".join(lines) + "\n```") if lines else \
         f"派工讀不到失敗的那幾行。自己跑 `gh run view {run.get('databaseId')} --log-failed`。"
-    body = (f"## autopilot 退回實作：PR #{pr} 在 merge queue 上的 CI 紅了\n\n"
+    body = (f"## {who}退回實作：PR #{pr} 在 merge queue 上的 CI 紅了\n\n"
             f"PR 自己的 CI 是綠的，跟現在的 `{base}` 合起來才紅。head 是 `{head[:7]}`。"
             f"**PR 的 checks 看不到原因**，紅的是這一次：{url}\n\n"
             f"失敗的那幾行：\n\n{log}\n\n"
@@ -2829,11 +2905,12 @@ def queue_red(factory: Path, outcomes, held, number: int, d, run):
             "合完跑 `checks.json` 的指令，重現上面那幾行，修到綠，推上去，換回 `fac-in-pr`。"
             f"`{base}` 上已經有的東西優先：同一個值有兩個名字，就改用先合併的那一個。"
             "**範圍只有讓它綠**，不加別的。**不要刪測試或放寬檢查讓它綠**。\n\n"
-            "審查站與驗證站會對新的 head 重跑。同一個 head 再紅一次，autopilot 就停下來等廠主（腳手架 #222）。\n")
+            f"審查站與驗證站會對新的 head 重跑。同一個 head 再紅一次，{who}就停下來等廠主（腳手架 #222）。"
+            + ("" if who == "autopilot" else "修好之後照樣停在看證據，要你再送一次（腳手架 #248）。") + "\n")
     return send_to_implement(factory, outcomes, held, number, head, reason, body)
 
 
-def queue_kick(factory: Path, outcomes, held, number: int, d):
+def queue_kick(factory: Path, outcomes, held, number: int, d, who: str = "autopilot"):
     """排進去的 head 不在隊列裡、也沒合併：被踢出來了。回 (結果, 理由)。
 
     merge group 上的 CI 是被取消的，不是紅的，就自己再排一次（腳手架 #168）。
@@ -2841,7 +2918,8 @@ def queue_kick(factory: Path, outcomes, held, number: int, d):
     base 一變，隊列裡的 merge group 全部重建，跑到一半的 CI 被取消，GitHub 當成 failed_checks 踢人。
     那不是 code 的問題，也不是要廠主判斷的事。同一個 head 重排 REQUEUE_MAX 次還被踢才停。
     merge group 上真的紅了，退回實作站，見 queue_red（腳手架 #222）。
-    底下疊著沒合併的 PR 時不算這一筆的，跟被取消一樣重排。"""
+    底下疊著沒合併的 PR 時不算這一筆的，跟被取消一樣重排。
+    人送進去的也走這裡，who 是「派工」，見 human_queue（腳手架 #248）。"""
     pr = str(d["number"])
     head = (d.get("headRefOid") or "")[:7]
     mine = held.setdefault(str(number), {})
@@ -2861,7 +2939,7 @@ def queue_kick(factory: Path, outcomes, held, number: int, d):
                   key=lambda r: r.get("createdAt") or "", default=None)
         front = kicked_by_front(factory, red, d.get("baseRefName") or default_branch(factory)) if red else None
         if front is False:
-            return queue_red(factory, outcomes, held, number, d, red)
+            return queue_red(factory, outcomes, held, number, d, red, who)
         if front is None:
             return "stop", (f"merge queue 把 {head} 退回來了：merge group 上的 CI 紅了，"
                             "判斷不了是不是這一筆的問題。推新的 commit，或自己再排一次")
@@ -3145,7 +3223,7 @@ def merge_spec_prs(factory: Path, outcomes):
         save_json(factory, OUTCOME_FILE, outcomes)
 
 
-def autopilot_hold(factory: Path, outcomes, number: int, reason: str):
+def autopilot_hold(factory: Path, outcomes, number: int, reason: str, who: str = "autopilot 沒有合併這一筆"):
     """autopilot 停下來，在任務上說一次為什麼。同一個理由不重貼 —— cron 每五分鐘看一次。"""
     held = outcomes.setdefault(AUTOPILOT_KEY, {})
     key = str(number)
@@ -3154,7 +3232,7 @@ def autopilot_hold(factory: Path, outcomes, number: int, reason: str):
     tmp = factory / ".factory" / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     path = tmp / f"autopilot-{number}.md"
-    path.write_text(f"派工：autopilot 沒有合併這一筆，等你。\n\n理由：{reason}\n", encoding="utf-8")
+    path.write_text(f"派工：{who}，等你。\n\n理由：{reason}\n", encoding="utf-8")
     subprocess.run(["gh", "issue", "comment", key, "--body-file", str(path)],
                    cwd=factory, capture_output=True, text=True)
     held.setdefault(key, {}).update(
@@ -3739,8 +3817,13 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 back, why = evidence_rework(factory, outcomes, number)
                 if back == "reworked":
                     note = f"派工退回實作站：{why}。換成 fac-ready，下一次重排派它"
+                elif back == "wait":
+                    note = f"{why}。{note}"
                 elif back:
                     note = f"{why}。派工沒有退回，等你看。{note}"
+                    if "merge queue" in why:
+                        # 人送進去的被踢出來，派工接不了手（腳手架 #248）。在任務上說一次。
+                        autopilot_hold(factory, outcomes, number, why, "派工沒有接手被踢出 merge queue 的這一筆")
             if passing:
                 if action != "run":
                     note = f"autopilot 會看能不能合併。{note}"

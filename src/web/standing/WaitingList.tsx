@@ -1,3 +1,4 @@
+import { Text } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { Heading } from "../heading/Heading.tsx";
@@ -38,9 +39,10 @@ export function WaitingList({
     const level = t.severity.level;
     const levelName = level === null ? "還沒分級" : SEVERITY[level].name;
     return (
-      <article
+      <a
         key={t.number}
         data-card=""
+        href={`#/decide/${t.number}`}
         data-handling-of={handling}
         className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}`}
         title={view.of === null ? levelName : `${levelName}\n${view.full}\n${ofNote(view.of)}`}
@@ -60,18 +62,15 @@ export function WaitingList({
         )}
         <div className="waiting-foot">
           <span className="waiting-rel">{relationLine(t, relations, tasks)}</span>
-          <a className="waiting-go" href={`#/decide/${t.number}`}>
-            決定
-          </a>
         </div>
-      </article>
+      </a>
     );
   };
   return (
     <section aria-label="待決定" className="waiting-col">
       <div className="waiting-scroll">
       <Heading title="待決定" sub={`${list.length} 筆`} help="待決定" />
-      {list.length === 0 ? <p className="waiting-empty">沒有任務待決定</p> : null}
+      {list.length === 0 ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
       {list.length === 0 ? null : <HandlingTabs groups={groups} label="待決定" render={card} />}
       </div>
     </section>

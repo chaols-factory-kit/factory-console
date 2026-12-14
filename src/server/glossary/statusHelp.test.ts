@@ -8,9 +8,9 @@ import { HIGH_FACTOR, HIGH_MIN_ROUNDS } from "../../shared/trace-rules.ts";
 const ROOT = process.cwd();
 const text = readFileSync(join(ROOT, "CONTEXT.md"), "utf8");
 const help = parseBlockHelp(text);
-const status = help.blocks.find((b) => b.name === "異常卡");
+const status = help.blocks.find((b) => b.name === "待決定");
 const running = help.blocks.find((b) => b.name === "進行中卡");
-// 五條卡說明：從「待決定卡」到右欄「待決定」之前。
+// 四條卡說明：從「待決定卡」到右欄「待決定」之前。
 const cards = text.slice(text.indexOf("#### 待決定卡"), text.indexOf("\n#### 待決定\n"));
 const ABBREVS = ["多狀態", "多PR", "例外"];
 const OLD_WORDS = ["跑中", "多標", "表外"];
@@ -26,9 +26,12 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("CONTEXT.md「區塊說明 › 狀態」", () => {
-  it("terms 含三個縮寫", () => {
+  it("沒有異常卡的說明；「待決定」區塊寫異常原因，想了解更多指向多狀態", () => {
+    expect(help.blocks.find((b) => b.name === "異常卡")).toBeUndefined();
+    expect(text).not.toContain("異常卡");
     expect(status).toBeDefined();
-    for (const a of ABBREVS) expect(status!.terms).toContain(a);
+    expect(status!.terms).toContain("異常原因");
+    expect(status!.learn).toBe("多狀態");
   });
 
   it("what 不含「純顯示」與「跑中」", () => {

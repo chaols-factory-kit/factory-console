@@ -30,7 +30,7 @@ describe("進行中卡的 max（#641）", () => {
   it("server 給了 max，進行中卡帶 max，其他卡是 null", () => {
     const cs = cardsOf(runs(5));
     expect(find(cs, "running").max).toBe(5);
-    for (const k of ["waiting", "major", "queued", "anomaly"]) expect(find(cs, k).max).toBeNull();
+    for (const k of ["waiting", "major", "queued"]) expect(find(cs, k).max).toBeNull();
   });
 
   it("讀不到設定（max 是 null、沒這一欄、整份 runs 讀不到）一律 null，不猜數字", () => {

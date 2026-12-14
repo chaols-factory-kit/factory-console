@@ -16,15 +16,16 @@
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 4.1, 4.2_
   - _Boundary: 卡片去向判準與地圖三處_
 
-- [ ] 2. 待決定區與手機待決定
-- [ ] 2.1 待決定區整張卡是連結
+- [x] 2. 待決定區與手機待決定
+- [x] 2.1 待決定區整張卡是連結
+  - _偏離原計畫：規格寫 `href={taskHref(t)}`，第 1 塊的 `taskHref` 還沒在這個分支上；任務內文寫明 `#/decide/<n>`，直接寫字面值，待決定區一律是決定頁，結果相同_
   - `src/web/standing/WaitingList.tsx`：卡的外層由 `<article>` 改成 `<a data-card href={taskHref(t)}>`，其他屬性照舊；拿掉 `waiting-foot` 裡的「決定」連結，留 `waiting-rel`
   - `src/web/styles.css`：拿掉 `.waiting-go` 與 `.waiting-foot .waiting-go`，補整張卡當連結的樣式（區塊顯示、文字色繼承、無底線、聚焦時有框）
   - 改寫 `src/web/standing/standing.test.tsx` 裡斷言「每張卡都有決定」、`.waiting-go`、「waiting-rel 在前、waiting-go 在後」的那幾處
   - 可觀察完成狀態：待決定那一區每張 `[data-card]` 本身是 `<a>`，`href` 是 `#/decide/<n>`；卡裡沒有第二層 `<a>`，找不到文字為「決定」的連結，也找不到 `.waiting-go`；沒有任何一張待決定卡時，這一區寫「沒有」，不報錯
   - _Requirements: 1.4, 3.1, 3.3, 4.1_
   - _Boundary: 待決定區與手機待決定_
-- [ ] 2.2 手機待決定整張卡是連結
+- [x] 2.2 手機待決定整張卡是連結
   - `src/web/mobile/MobileHome.tsx`：`spec-gate`、`triage-question` 兩種卡的外層改成 `<a className="m-card" href={r.href}>`；`other` 那一種維持 `<article>`，寫「回電腦做」
   - `src/web/mobile/mobile.css`：拿掉 `.m-card-go`，補整張卡當連結的樣式
   - 補上或改寫手機待決定的測試
@@ -32,8 +33,8 @@
   - _Requirements: 3.2, 3.3, 4.1, 5.1, 5.2, 5.3_
   - _Boundary: 待決定區與手機待決定_
 
-- [ ] 3. 名詞表
-- [ ] 3.1 `CONTEXT.md` 三節改寫
+- [x] 3. 名詞表
+- [x] 3.1 `CONTEXT.md` 三節改寫
   - 「待決定」：「你該怎麼做」第 2 點改成點卡片進該任務的決定頁
   - 「各站的框」：寫明待決定的卡片點下去到決定頁，其他到任務頁
   - 「手機待決定」：種類那一行改成前兩種整張卡可點、其他寫「回電腦做」；「你該怎麼做」第 1 點改成點卡片

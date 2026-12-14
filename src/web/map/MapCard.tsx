@@ -1,6 +1,9 @@
-import { Code, Text, Tooltip } from "@mantine/core";
+import { Code, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { Fragment, type ReactNode } from "react";
+import type { FamilyMark } from "../../shared/family.ts";
 import type { Task } from "../../shared/model.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { Family } from "../icons/index.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
 import { type BlockView, type RelationsInput, sourceText } from "../../shared/waiting-on.ts";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
@@ -19,6 +22,10 @@ export const BAR: Record<SeverityLevel | "unrated", string> = {
   normal: "bar-normal",
   unrated: "bar-unrated",
 };
+
+// 家族標記：卡片上是一個字，螢幕報讀讀完整的意思。固定文字。
+const MARK_TEXT: Record<FamilyMark, string> = { parent: "父", child: "子", sibling: "兄" };
+const MARK_READING: Record<FamilyMark, string> = { parent: "主任務", child: "子任務", sibling: "同一個主任務的其他子任務" };
 
 // 卡片上最多列幾個擋住者，其餘收成「＋N」。
 export const BLOCKERS_SHOWN = 3;
@@ -68,10 +75,24 @@ export function MapCard({
   view,
   relations = { phase: "loading" },
   auto = false,
+  hasFamily = false,
+  pressed = false,
+  familyMark,
+  dimmed = false,
+  onFamily,
 }: {
   task: Task;
   now: string;
   flash?: boolean;
+  // 這一筆有主任務或子任務（familyOf 不是 null）：右上角畫 icon。
+  hasFamily?: boolean;
+  // 這一筆就是被點的那張：icon 呈按下狀態。
+  pressed?: boolean;
+  // 相對於被點的那張，這一筆是父、子還是兄。
+  familyMark?: FamilyMark | undefined;
+  // 有標出家族，而這一筆不在家族裡。
+  dimmed?: boolean;
+  onFamily?: (number: number) => void;
   // 這一筆在等人而且是自動決定（taskHandling 判的，呼叫端算）。要畫「自動」標記。
   auto?: boolean;
   view?: BlockView | undefined;
@@ -87,7 +108,7 @@ export function MapCard({
   const note = sub.of === null ? "" : `，${ofNote(sub.of)}`;
   const label = `${full}，${levelName}${suffix}${note}`;
   const source = place?.box === "待裁決" ? sourceText(task) : null;
-  const className = `map-card ${BAR[level]}${place === null ? "" : ` ${place.state}`}${flash ? " flash" : ""}`;
+  const className = `map-card ${BAR[level]}${place === null ? "" : ` ${place.state}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};
 
   const body = (
@@ -97,6 +118,11 @@ export function MapCard({
         <Code className="mc-no" fz="xs" bg="transparent" px={0}>
           #{task.number}
         </Code>
+        {familyMark === undefined ? null : (
+          <span className="fam-mark" aria-label={MARK_READING[familyMark]}>
+            {MARK_TEXT[familyMark]}
+          </span>
+        )}
         {sub.of === null ? null : <OfParent of={sub.of} link={false} />}
         {place?.state === "waiting" ? (
           <span className={`mc-age tabular-nums age-${ageOf(now, place.since).tone}`}>{ageShort(now, place.since)}</span>
@@ -116,6 +142,19 @@ export function MapCard({
     </span>
   );
 
+  // 按鈕不能放在連結裡：有 icon 的卡片外層是 div，主體 a.mc-main，按鈕是它的兄弟。
+  const famButton = hasFamily ? (
+    <UnstyledButton type="button" className="fam-btn" aria-label={`標出 #${task.number} 的家族`} aria-pressed={pressed} onClick={() => onFamily?.(task.number)}>
+      <Icon of={Family} size={14} />
+    </UnstyledButton>
+  ) : null;
+  const unknownLine =
+    view?.kind === "unknown" || view?.kind === "pending" ? (
+      <span className="mc-block" data-block={view.kind}>
+        {unknownNote(view, relations)}
+      </span>
+    ) : null;
+
   if (view?.kind === "waiting") {
     return (
       <div className={`${className} holding`} {...flashAttr}>
@@ -123,17 +162,26 @@ export function MapCard({
           {body}
         </a>
         <Waiting view={view} />
+        {famButton}
+      </div>
+    );
+  }
+  if (hasFamily) {
+    return (
+      <div className={className} {...flashAttr}>
+        <a className="mc-main" href={taskHref(task)} aria-label={label}>
+          {body}
+        </a>
+        {unknownLine}
+        {sourceLine}
+        {famButton}
       </div>
     );
   }
   return (
     <a className={className} {...flashAttr} href={taskHref(task)} aria-label={label}>
       {body}
-      {view?.kind === "unknown" || view?.kind === "pending" ? (
-        <span className="mc-block" data-block={view.kind}>
-          {unknownNote(view, relations)}
-        </span>
-      ) : null}
+      {unknownLine}
       {sourceLine}
     </a>
   );

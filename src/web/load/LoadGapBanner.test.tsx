@@ -168,7 +168,7 @@ describe("Home 的「可能少算」標記", () => {
     const host = await show(<Home tasks={tasks} gaps={[specs]} />);
     expect(mark(host)?.textContent).toBe("可能少算");
     expect(host.querySelector("#waiting .map-stats-row")!.textContent!.replace("可能少算", "")).toBe(plainRow);
-    expect(host.querySelectorAll("#waiting .map-stats-row > [data-cell]")).toHaveLength(5);
+    expect(host.querySelectorAll("#waiting .map-stats-row > [data-cell]")).toHaveLength(4);
     expect(plainMap).toBe(host.querySelector(".pipeline-map, [data-box]") !== null);
   });
 

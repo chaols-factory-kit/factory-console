@@ -2,6 +2,7 @@ import { Badge, Button, List, NumberInput, SegmentedControl, Switch } from "@man
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { EventResult, GateCell, GateSettings } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
+import { HelpButton } from "../help/HelpButton.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
@@ -65,7 +66,9 @@ function SettingsSkeleton(): ReactNode {
             // 一站一格：一列「站名、開關」。
             <div className="settings-station-row" data-skel-row>
               <Skel w={72} h={18} />
-              <Skel w={36} h={20} round />
+              <span className="settings-switch-col">
+                <Skel w={36} h={20} round />
+              </span>
             </div>
           ) : (
             <>
@@ -77,7 +80,9 @@ function SettingsSkeleton(): ReactNode {
               {Array.from({ length: rows }, (_, ri) => (
                 <div key={ri} className="settings-subgate" data-skel-row>
                   <Skel w={96} h={16} />
-                  <Skel w={36} h={20} round />
+                  <span className="settings-switch-col">
+                    <Skel w={36} h={20} round />
+                  </span>
                 </div>
               ))}
               </div>
@@ -260,6 +265,7 @@ export function SettingsContent(props: {
       <div className="settings-zone-gates">
       <div className="settings-row settings-gates-head">
         <h3 className="settings-title">決定模式</h3>
+        <HelpButton block="決定模式" />
         {currentPreset === "custom" ? <Badge variant="light" className="settings-custom">自訂</Badge> : null}
       </div>
 

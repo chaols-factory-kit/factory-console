@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>合併佇列：卡片標記與詳細頁（草圖）</title>
+<style>
+  :root { --fg:#212529; --dim:#868e96; --line:#dee2e6; --blue:#1c7ed6; --blue-bg:#e7f5ff; --yellow:#e67700; --yellow-bg:#fff4e6; --red:#e03131; --red-bg:#fff5f5; --gray-bg:#f1f3f5; }
+  body { font:14px/1.5 system-ui,"Noto Sans TC",sans-serif; color:var(--fg); margin:0; padding:16px; max-width:960px; }
+  h1 { font-size:16px; margin:0 0 4px; } h2 { font-size:15px; margin:20px 0 8px; }
+  .note { color:var(--dim); font-size:13px; margin:0 0 12px; }
+  code, .code { font:12px ui-monospace,monospace; background:var(--gray-bg); padding:1px 5px; border-radius:3px; }
+  .num { font-variant-numeric:tabular-nums; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 14px; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:4px; padding:3px 10px; cursor:pointer; }
+  button.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px; }
+  .card { border:1px solid var(--line); border-radius:6px; padding:8px 10px; background:#fff; }
+  .card .top { display:flex; gap:6px; align-items:center; min-width:0; }
+  .card .title { font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  .card .meta { color:var(--dim); font-size:13px; margin-top:2px; }
+  .badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; border-radius:10px; padding:0 8px; background:var(--blue-bg); color:var(--blue); white-space:nowrap; }
+  .badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+  .badge.warn { background:var(--yellow-bg); color:var(--yellow); }
+  .badge.err { background:var(--red-bg); color:var(--red); }
+  .badge.idle { background:var(--gray-bg); color:var(--dim); }
+  section.block { border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin:10px 0; }
+  section.block h3 { font-size:14px; margin:0 0 6px; display:flex; gap:8px; align-items:baseline; }
+  .who { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .who .what { font-weight:600; }
+  .since { color:var(--dim); font-size:13px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th { text-align:left; color:var(--dim); font-weight:500; font-size:12px; }
+  th, td { padding:4px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.reason { max-width:360px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mergebar { display:flex; gap:10px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+  .mergebar .primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .msg { font-size:13px; }
+  .msg.ok { color:#2b8a3e; } .msg.bad { color:var(--red); }
+  .empty { color:var(--dim); }
+</style>
+</head>
+<body>
+<h1>合併佇列：卡片標記與詳細頁</h1>
+<p class="note">草圖。寫死的假資料，不連任何東西。點下面的情境按鈕看每一種狀態；詳細頁的「合併」鈕可以按。</p>
+
+<h2>一、卡片：只多一個「合併中」標記</h2>
+<div class="cards" id="cards"></div>
+<p class="note">依據：標記只回答「這一筆現在是不是在合併佇列裡」一件事，其餘維持現在的樣子。排在佇列裡的不算待決定，所以第一張卡沒有「決定」。</p>
+
+<h2>二、任務詳細頁（#1262，停在驗證關卡）</h2>
+<div class="tabs" id="tabs"></div>
+
+<section class="block">
+  <h3>現在誰在動</h3>
+  <div class="who" id="who"></div>
+  <div class="mergebar" id="mergebar"></div>
+</section>
+
+<section class="block">
+  <h3>合併佇列的經過 <span class="since" id="qcount"></span></h3>
+  <div id="history"></div>
+</section>
+
+<script>
+const NOW = "2026-12-14 14:30";
+const ST = {
+  ci:        { who:"GitHub CI", what:"跑 PR 的檢查", since:"13:58", ago:"32 分", cardBadge:null },
+  dispatch:  { who:"派工", what:"下一輪處理這一筆", since:"14:11", ago:"19 分", cardBadge:null },
+  rebase:    { who:"派工", what:"讓 PR 跟上 main", since:"14:20", ago:"10 分", cardBadge:null },
+  blocked:   { who:"派工", what:"等 #1259 先合併", since:"13:40", ago:"50 分", cardBadge:null },
+  queued:    { who:"合併佇列", what:"排隊，第 2 位", since:"14:22", ago:"8 分", cardBadge:"合併中" },
+  mgci:      { who:"GitHub CI", what:"在佇列裡拿 main 加上這一筆重跑", since:"14:25", ago:"5 分", cardBadge:"合併中" },
+  kicked:    { who:"派工", what:"被移出佇列，等 CI 停下來", since:"14:26", ago:"4 分", cardBadge:null },
+  requeue:   { who:"派工", what:"CI 被取消，重新送進佇列（第 3 次）", since:"14:28", ago:"2 分", cardBadge:"合併中" },
+  owner:     { who:"等廠主", what:"CI 綠、證據有效，等你按合併", since:"14:05", ago:"25 分", cardBadge:null },
+  ownerkick: { who:"等廠主", what:"被移出佇列，派工沒有接手。原因：failed_checks", since:"14:02", ago:"28 分", cardBadge:null, owner:true },
+  unread:    { who:"讀不到", what:"讀不到合併佇列的狀態：GraphQL 回 502。畫面不猜是哪一種", since:"—", ago:"—", cardBadge:null, bad:true },
+  extreme:   { who:"合併佇列", what:"排隊，第 14 位", since:"14:22", ago:"8 分", cardBadge:"合併中" },
+};
+const LABEL = { ci:"CI 在跑", dispatch:"派工下一輪", rebase:"跟上 main", blocked:"等別筆", queued:"排隊", mgci:"佇列 CI", kicked:"被移出", requeue:"重排", owner:"等廠主", ownerkick:"人送的被踢出", unread:"讀不到", extreme:"極端量" };
+const HIST = {
+  none: [],
+  one:  [["13:30","送進","—","—"]],
+  three:[["13:30","送進","—","—"],["13:52","被移出","failed_checks","CI run 4821（紅）"],["14:03","送進","—","—"],["14:15","被移出","取消（base 變動）","CI run 4833（取消）"],["14:22","送進","—","—"]],
+  many: Array.from({length:22},(_,i)=>i%2===0?["1"+(i/2<10?"0":"")+":"+String(10+i).padStart(2,"0"),"送進","—","—"]:["1"+((i-1)/2<10?"0":"")+":"+String(10+i).padStart(2,"0"),"被移出","failed_checks："+"測試 queue-budget 超過上限；".repeat(i%5+1),"CI run "+(4800+i)+"（紅）"]),
+};
+let cur = "queued", hist = "three", showAll = false;
+
+function renderTabs() {
+  const t = document.getElementById("tabs");
+  t.innerHTML = Object.keys(ST).map(k => `<button class="${k===cur?"on":""}" data-k="${k}">${LABEL[k]}</button>`).join("")
+   + `<span style="width:14px"></span>經過：` + [["none","沒有"],["one","一筆"],["three","被踢兩次"],["many","二十二筆"]].map(([k,n])=>`<button class="${k===hist?"on":""}" data-h="${k}">${n}</button>`).join("");
+  t.onclick = e => { const b=e.target.closest("button"); if(!b) return; if(b.dataset.k) cur=b.dataset.k; if(b.dataset.h){hist=b.dataset.h;showAll=false;} render(); };
+}
+function badgeFor(s) { return s.cardBadge ? `<span class="badge">${s.cardBadge}</span>` : ""; }
+function renderCards() {
+  const s = ST[cur];
+  const decide = (!s.cardBadge && (cur==="owner"||cur==="ownerkick")) ? `<span class="badge warn">決定</span>` : "";
+  const long = "這是一個很長的標題，用來看截斷的樣子：控制台看得到合併佇列，卡片帶合併中，詳細頁寫誰在做什麼";
+  document.getElementById("cards").innerHTML = `
+   <div class="card"><div class="top"><span class="code">#1262</span><span class="title" title="${long}">${long}</span>${badgeFor(s)}${decide}</div><div class="meta">驗證關卡・等 ${s.ago}</div></div>
+   <div class="card"><div class="top"><span class="code">#1259</span><span class="title">規格站：done</span></div><div class="meta">審查・等 2 時（沒有標記，不在佇列）</div></div>`;
+}
+function renderWho() {
+  const s = ST[cur];
+  document.getElementById("who").innerHTML = `<span class="badge ${s.bad?"err":s.who==="等廠主"?"warn":"idle"}">${s.who}</span><span class="what">${s.what}</span><span class="since">自 <span class="code num">${s.since}</span> 起，已 ${s.ago}（現在 <span class="code num">${NOW}</span>）</span>`;
+  const mb = document.getElementById("mergebar");
+  const canMerge = cur==="owner"||cur==="ownerkick";
+  mb.innerHTML = canMerge ? `<button class="primary" id="mg">合併 PR #1263</button><span class="msg" id="msg"></span><button id="mgfail">（草圖：模擬 GitHub 拒絕）</button>` : `<span class="since">${s.cardBadge?"已在佇列裡，沒有合併鈕":"現在不能按合併"}</span>`;
+  if (canMerge) {
+    document.getElementById("mg").onclick = () => { cur="queued"; render(); const m=document.getElementById("msg"); if(m){m.className="msg ok"; m.textContent="已送進合併佇列，第 2 位";} document.getElementById("who").insertAdjacentHTML("afterend",`<div class="msg ok">已送進合併佇列，第 2 位。卡片已帶「合併中」。</div>`); };
+    document.getElementById("mgfail").onclick = () => { const m=document.getElementById("msg"); m.className="msg bad"; m.textContent="送不進合併佇列：Required status check \"factory-checks\" is failing（GitHub 原文）"; };
+  }
+}
+function renderHist() {
+  const h = HIST[hist];
+  const kicks = h.filter(r=>r[1]==="被移出").length;
+  document.getElementById("qcount").textContent = h.length ? `送進 ${h.filter(r=>r[1]==="送進").length} 次・被踢 ${kicks} 次` : "";
+  if (!h.length) { document.getElementById("history").innerHTML = `<p class="empty">還沒進過合併佇列</p>`; return; }
+  const rows = (showAll ? h : h.slice(-6));
+  document.getElementById("history").innerHTML = (h.length>6 && !showAll ? `<p class="note">只列最近 6 筆，共 ${h.length} 筆。<button id="more">展開全部</button></p>` : "")
+   + `<table><tr><th>時間</th><th>發生什麼</th><th>原因（GitHub 寫的）</th><th>那一次 CI</th></tr>`
+   + rows.map(r=>`<tr><td class="code num">${r[0]}</td><td>${r[1]}</td><td class="reason" title="${r[2]}">${r[2]}</td><td>${r[3]==="—"?"—":`<a href="#" onclick="return false">${r[3]}</a>`}</td></tr>`).join("") + `</table>`;
+  const mo = document.getElementById("more"); if (mo) mo.onclick = () => { showAll = true; renderHist(); };
+}
+function render() { renderTabs(); renderCards(); renderWho(); renderHist(); }
+render();
+</script>
+</body>
+</html>

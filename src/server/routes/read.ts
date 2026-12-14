@@ -4,7 +4,8 @@ import type { DispatchRecord, RelationsResponse, Task } from "../../shared/model
 import { deriveSeverity } from "../../shared/severity.ts";
 import { readBlockHelp } from "../glossary/blockHelp.ts";
 import { readGlossary } from "../glossary/glossary.ts";
-import { deriveLine, taskLabelEvents } from "../line/derive.ts";
+import { deriveLine, stateChain, taskLabelEvents } from "../line/derive.ts";
+import { findDispatchStopped } from "../line/stopped.ts";
 import { derivePlace } from "../line/place.ts";
 import type { DispatchOutcome } from "../local/dispatch-outcome.ts";
 import type { TraceIndex } from "../local/traces.ts";
@@ -81,6 +82,7 @@ function toTask(
     const items = anomalyWaitingItems(statusLabels, pullCount, derived.unknown_labels);
     finalLine = { ...derived, waiting: items.map((i) => i.text), waiting_items: items };
   }
+  const stopped = issue.state === "closed" ? null : findDispatchStopped(timeline, stateChain(timeline, line.table), line.account);
   return {
     number: issue.number,
     title: issue.title,
@@ -94,6 +96,7 @@ function toTask(
     label_events: taskLabelEvents(timeline, line.table),
     place,
     pulls: matched.map((p) => toPullRequest(p, line.account)),
+    ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(issue.closed_at ? { closed_at: issue.closed_at } : {}),
     ...(cachedAt ? { cached_at: cachedAt } : {}),
   };

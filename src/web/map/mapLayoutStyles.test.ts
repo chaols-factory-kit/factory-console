@@ -19,7 +19,7 @@ function block(selector: string): string {
   return out;
 }
 
-describe("現況五張卡（3.1）", () => {
+describe("現況四張卡（3.1）", () => {
   it("卡不被內容撐開：min-width 0；下段的標題可縮、號碼與膠囊不縮", () => {
     expect(block(".status-card")).toMatch(/min-width:\s*0;/);
     expect(block(".status-title")).toMatch(/min-width:\s*0;/);
@@ -27,11 +27,11 @@ describe("現況五張卡（3.1）", () => {
     expect(block(".status-no")).toMatch(/flex:\s*none;/);
   });
 
-  it("1024 寬五張卡同排：五張的下限加間距放得進 1024 扣掉邊距", () => {
+  it("1024 寬四張卡同排：四張的下限加間距放得進 1024 扣掉邊距", () => {
     const m = /minmax\(\s*min\(100%,\s*(\d+)px\)\s*,\s*1fr\)/.exec(block(".map-stats-row"));
     expect(m, ".map-stats-row 的 minmax 下限").not.toBeNull();
     const gap = Number(/gap:\s*(\d+)px/.exec(block(".map-stats-row"))![1]);
-    expect(5 * Number(m![1]) + 4 * gap).toBeLessThanOrEqual(1024 - 100);
+    expect(4 * Number(m![1]) + 3 * gap).toBeLessThanOrEqual(1024 - 100);
   });
 
   it("1024 寬右欄清單有明確高度與自己的捲動", () => {

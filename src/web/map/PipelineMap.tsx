@@ -1,6 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
-import { type CSSProperties, type ReactNode, useRef } from "react";
-import type { Box, Task } from "../../shared/model.ts";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FamilyMark, familyOf } from "../../shared/family.ts";
+import type { Box, Relations, Task } from "../../shared/model.ts";
 import { taskHandling } from "../../shared/handling.ts";
 import { compareSeverity } from "../../shared/severity.ts";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
@@ -16,7 +17,15 @@ import { isWaitingTask } from "./taskHref.ts";
 import { useCardsPerRow } from "./useCardsPerRow.ts";
 import { useMoveFlash } from "./useMoveFlash.ts";
 
-const RANK = { running: 0, waiting: 1, queued: 2 } as const;
+// 家族標出的樣子，PipelineMap 算好傳給每張卡。marks 是 null 表示沒有標出。
+interface FamilyView {
+  picked: number | null;
+  marks: ReadonlyMap<number, FamilyMark> | null;
+  has: ReadonlySet<number>;
+  onFamily: (number: number) => void;
+}
+
+const RANK ={ running: 0, waiting: 1, queued: 2 } as const;
 
 // 現有的順序，不看等級：進行中、等廠主、排隊。等廠主照 since 由早到晚，找不到 since 的排最後。
 export function compareSince(a: Task, b: Task): number {
@@ -63,6 +72,11 @@ export function bandIsEmpty(tasks: Task[], row: Row): boolean {
   return CELLS.filter((c) => c.row === row).every((c) => tasksInBox(tasks, c.box).length === 0);
 }
 
+// 這一條帶每一框開著的任務數加總。已關掉的 tasksInBox 已經濾掉。
+export function bandCount(tasks: Task[], row: Row): number {
+  return CELLS.filter((c) => c.row === row).reduce((n, c) => n + tasksInBox(tasks, c.box).length, 0);
+}
+
 // 框裡的卡片橫著排。一排幾張看 box-cards 的內寬（useCardsPerRow），畫前 perRow × rows 張，其餘收成「＋N 筆」。
 function BoxCards({
   cell,
@@ -72,6 +86,7 @@ function BoxCards({
   kinds,
   autos,
   relations,
+  fam,
   onPick,
 }: {
   cell: Cell;
@@ -81,6 +96,7 @@ function BoxCards({
   kinds: ReadonlyMap<number, BlockView>;
   autos: ReadonlySet<number>;
   relations: RelationsInput;
+  fam: FamilyView;
   onPick: (box: Box) => void;
 }): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
@@ -93,7 +109,20 @@ function BoxCards({
     <>
       <div ref={ref} className="box-cards">
         {shown.map((t) => (
-          <MapCard key={t.number} task={t} now={now} flash={flashing.has(t.number)} view={kinds.get(t.number)} auto={autos.has(t.number)} relations={relations} />
+          <MapCard
+            key={t.number}
+            task={t}
+            now={now}
+            flash={flashing.has(t.number)}
+            view={kinds.get(t.number)}
+            auto={autos.has(t.number)}
+            relations={relations}
+            hasFamily={fam.has.has(t.number)}
+            pressed={fam.picked === t.number}
+            familyMark={fam.marks?.get(t.number)}
+            dimmed={fam.marks !== null && fam.picked !== t.number && !fam.marks.has(t.number)}
+            onFamily={fam.onFamily}
+          />
         ))}
       </div>
       {more > 0 ? (
@@ -114,6 +143,7 @@ function BoxView({
   kinds,
   autos,
   relations,
+  fam,
   onPick,
 }: {
   cell: Cell;
@@ -124,6 +154,7 @@ function BoxView({
   kinds: ReadonlyMap<number, BlockView>;
   autos: ReadonlySet<number>;
   relations: RelationsInput;
+  fam: FamilyView;
   onPick: (box: Box) => void;
 }): ReactNode {
   if (resting) {
@@ -185,7 +216,7 @@ function BoxView({
           <span className="box-count">{sub}</span>
         </UnstyledButton>
       </div>
-      <BoxCards cell={cell} tasks={tasks} now={now} flashing={flashing} kinds={kinds} autos={autos} relations={relations} onPick={onPick} />
+      <BoxCards cell={cell} tasks={tasks} now={now} flashing={flashing} kinds={kinds} autos={autos} relations={relations} fam={fam} onPick={onPick} />
       {cell.note === undefined ? null : (
         <span className="box-note">
           {cell.noteIcon === "back" ? <Icon of={GoBack} size={12} /> : null}
@@ -221,6 +252,36 @@ export function PipelineMap({
   const kinds = classifyQueued(tasks, relations);
   const flashing = useMoveFlash(tasks, kinds);
   const closed = tasks.filter((t) => t.state === "closed").length;
+
+  // 標出哪一家：只是這個元件的 state，不存、不送、不寫。卸載就沒了。
+  const [picked, setPicked] = useState<number | null>(null);
+  const relationOf = (n: number): Relations | undefined =>
+    relations.phase === "loaded" && relations.status === "ok" ? relations.relations[n] : undefined;
+  const onMap = picked !== null && tasks.some((t) => t.number === picked && t.state === "open" && t.place !== null);
+  const marks = picked !== null && onMap ? familyOf(picked, tasks, relationOf) : null;
+  const has = new Set(tasks.filter((t) => t.state === "open" && familyOf(t.number, tasks, relationOf) !== null).map((t) => t.number));
+  const alive = marks !== null;
+  // 重讀後被點的那筆不在圖上或沒關係了：取消。
+  useEffect(() => {
+    if (picked !== null && !alive) setPicked(null);
+  }, [picked, alive]);
+  // 有標出時，點的不是 icon 就取消。沒標出時不掛。
+  useEffect(() => {
+    if (picked === null) return;
+    const onDoc = (e: MouseEvent): void => {
+      const t = e.target;
+      if (t instanceof Element && t.closest(".fam-btn") !== null) return;
+      setPicked(null);
+    };
+    document.addEventListener("click", onDoc);
+    return () => document.removeEventListener("click", onDoc);
+  }, [picked]);
+  const fam: FamilyView = {
+    picked: alive ? picked : null,
+    marks,
+    has,
+    onFamily: (n) => setPicked((cur) => (cur === n ? null : n)),
+  };
   return (
     <section id="open" aria-label="產線圖" className="pipeline-map">
       <div className="map-frame">
@@ -230,6 +291,9 @@ export function PipelineMap({
             <section key={b.row} data-band={b.row} aria-label={b.name} className={`map-band ${b.row}`}>
               <div className="band-head">
                 <h3 className="band-name">{b.name}</h3>
+                <span className="band-sub">
+                  <span className="tabular-nums">{bandCount(tasks, b.row)}</span> 筆
+                </span>
               </div>
               <div className="map-grid" {...(bandEmpty ? { "data-band-empty": "" } : {})}>
                 {CELLS.filter((c) => c.row === b.row).map((c) => {
@@ -245,6 +309,7 @@ export function PipelineMap({
                       kinds={kinds}
                       autos={autos}
                       relations={relations}
+                      fam={fam}
                       onPick={onPick}
                     />
                   );

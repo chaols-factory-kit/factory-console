@@ -5,7 +5,6 @@ import type { Box, Relations, StandingRuns, Station, Task, TaskState } from "../
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 import { classifyQueued, countsOf } from "../map/classify.ts";
-import { tasksInBox } from "../map/PipelineMap.tsx";
 import { computeCards, shortSpan } from "./cells.ts";
 
 const NOW = "2026-01-10T12:00:00Z";
@@ -65,18 +64,18 @@ describe("computeCards", () => {
   };
   const nums = (c: { items: { number: number }[] }): number[] => c.items.map((i) => i.number);
 
-  it("五張卡順序固定、標籤照寫、0 筆 items 為空、failed 只有進行中可能是 true", () => {
+  it("四張卡順序固定、標籤照寫、0 筆 items 為空、failed 只有進行中可能是 true", () => {
     const cards = computeCards([], NOW, null);
-    expect(cards.map((c) => c.key)).toEqual(["waiting", "major", "running", "queued", "anomaly"]);
-    expect(cards.map((c) => c.label)).toEqual(["待決定", "重大與重要", "進行中", "待派工", "異常"]);
+    expect(cards.map((c) => c.key)).toEqual(["waiting", "major", "running", "queued"]);
+    expect(cards.map((c) => c.label)).toEqual(["待決定", "重大與重要", "進行中", "待派工與等待中"]);
     for (const c of cards) {
       expect(c.count).toBe(0);
       expect(c.items).toEqual([]);
     }
-    expect(cards.map((c) => c.failed)).toEqual([false, false, true, false, false]);
+    expect(cards.map((c) => c.failed)).toEqual([false, false, true, false]);
   });
 
-  it("各張卡的 count：異常框的任務也算待決定，進行中與待派工不含；一筆多原因只算一次", () => {
+  it("各張卡的 count：異常框的任務也算待決定，進行中與待派工不含", () => {
     const tasks = [
       task(1, "異常", "waiting", null, { labels: ["a", "b"], pulls: 2 }),
       task(2, "入口", "waiting", ago(30)),
@@ -89,8 +88,7 @@ describe("computeCards", () => {
     expect(count("waiting")).toBe(2);
     expect(count("running")).toBe(1);
     expect(count("queued")).toBe(1);
-    expect(count("anomaly")).toBe(tasksInBox(tasks, "異常").length);
-    expect(count("anomaly")).toBe(1);
+    expect(cards.map((c) => c.key)).not.toContain("anomaly");
   });
 
   it("待決定與待派工：等得久的在前、沒有時間的在後、相同編號小的在前；膠囊是 shortSpan", () => {
@@ -124,7 +122,6 @@ describe("computeCards", () => {
     expect(hrefs("major")).toEqual(["#/task/1"]);
     expect(hrefs("running")).toEqual(["#/task/2"]);
     expect(hrefs("queued")).toEqual(["#/task/3"]);
-    expect(hrefs("anomaly")).toEqual(["#/task/4"]);
   });
 
   it("重大：待決定在前，膠囊是框名或「決定」，place 為 null 寫「—」，已關掉的與沒標等級的不收", () => {
@@ -154,7 +151,7 @@ describe("computeCards", () => {
     const c = card(tasks, "major", runsOf([{ task: 7, ms: 5 * MIN }]));
     expect(c.items.map((i) => i.mark)).toEqual([{ kind: "decide" }, { kind: "box", box: "實作" }, null]);
     expect(c.items.map((i) => i.pill)).toEqual(["決定", "實作", "—"]);
-    for (const key of ["waiting", "running", "queued", "anomaly"]) {
+    for (const key of ["waiting", "running", "queued"]) {
       const items = card(tasks, key, runsOf([{ task: 7, ms: 5 * MIN }])).items;
       expect(items.length, key).toBeGreaterThan(0);
       for (const i of items) expect("mark" in i, key).toBe(false);
@@ -230,15 +227,15 @@ describe("computeCards", () => {
     });
     const loaded = (relations: Record<number, Relations>): RelationsInput => ({ phase: "loaded", status: "ok", relations });
 
-    it("在等的不算：5 筆排隊、2 筆在等，待派工 3 筆，清單也只有這 3 筆", () => {
+    it("5 筆排隊、2 筆在等：count 是 5、queuedFree 是 3、blocked 是 2，清單只有那 3 筆待派工", () => {
       const tasks = [queued(1, 10), queued(2, 20), queued(3, 30), queued(4, 90), queued(5, 80), task(8, "實作", "running", ago(1))];
       const c = card(tasks, "queued", NONE, loaded({ 1: rel([]), 2: rel([]), 3: rel([]), 4: rel([8]), 5: rel([8]) }));
-      expect(c.count).toBe(3);
+      expect(c).toMatchObject({ count: 5, queuedFree: 3, blocked: 2 });
       expect(nums(c)).toEqual([3, 2, 1]);
     });
-    it("沒有待派工、有在等：0 筆", () => {
+    it("沒有待派工、有在等：count 是 1、queuedFree 是 0、清單是空的", () => {
       const c = card([queued(4, 600)], "queued", NONE, loaded({ 4: rel([8]) }));
-      expect(c).toMatchObject({ count: 0, items: [] });
+      expect(c).toMatchObject({ count: 1, queuedFree: 0, blocked: 1, items: [] });
     });
     it("關係還沒讀：要等的站不算待派工；站不因擋住者而停的照算", () => {
       const tasks = [queued(1, 10), queued(2, 20, false)];
@@ -252,21 +249,32 @@ describe("computeCards", () => {
     it("沒給關係時與還沒讀相同", () => {
       expect(card([queued(1, 10)], "queued").count).toBe(0);
     });
-    it("跟產線圖是同一份分類：待派工等於 classifyQueued 的 free 筆數", () => {
+    it("跟產線圖是同一份分類：queuedFree 等於 classifyQueued 的 free 筆數", () => {
       const tasks = [queued(1, 10), queued(2, 20), queued(4, 600), queued(5, 5, false)];
       const rels = loaded({ 1: rel([]), 2: rel([]), 4: rel([2]), 5: rel([2]) });
       const free = [...classifyQueued(tasks, rels).values()].filter((v) => v.kind === "free").length;
-      expect(card(tasks, "queued", NONE, rels).count).toBe(free);
+      expect(card(tasks, "queued", NONE, rels).queuedFree).toBe(free);
+    });
+    it("關係還沒讀：count 等於 free，不含等待中", () => {
+      const tasks = [queued(1, 10), queued(2, 20, false)];
+      expect(card(tasks, "queued", NONE, { phase: "loading" })).toMatchObject({ count: 1, queuedFree: 1, blockedPending: true });
+    });
+    it("沒有任何排隊任務：count 與 queuedFree 都是 0", () => {
+      expect(card([], "queued", NONE, loaded({}))).toMatchObject({ count: 0, queuedFree: 0 });
+    });
+    it("其他四張卡的 queuedFree 是 0", () => {
+      const cards = computeCards([queued(1, 10)], NOW, NONE, loaded({ 1: rel([]) }));
+      for (const k of cards.filter((x) => x.key !== "queued")) expect(k.queuedFree).toBe(0);
     });
 
     describe("在等筆數（queued-card-blocked 6.1）", () => {
-      it("blocked 等於產線圖的 waiting；count 不含在等與關聯未知", () => {
+      it("blocked 等於產線圖的 waiting；count 是 free 加在等，不含關聯未知", () => {
         const tasks = [queued(1, 10), queued(4, 90), queued(5, 80), task(8, "實作", "running", ago(1))];
         const rels = loaded({ 1: rel([]), 4: rel([8]), 5: rel([8]) });
         const c = card(tasks, "queued", NONE, rels);
         expect(c.blocked).toBe(2);
         expect(c.blocked).toBe(countsOf(classifyQueued(tasks, rels)).waiting);
-        expect(c.count).toBe(1);
+        expect(c.count).toBe(3);
         expect(c.blockedPending).toBe(false);
       });
       it("關聯未知不進 blocked", () => {
@@ -288,22 +296,6 @@ describe("computeCards", () => {
         for (const k of cards.filter((x) => x.key !== "queued")) expect(k).toMatchObject({ blocked: 0, blockedPending: false });
       });
     });
-  });
-
-  it("異常：重大在前，其次編號小；膠囊依序是多狀態、多PR、例外；已關掉的不收", () => {
-    const tasks = [
-      task(10, "異常", "waiting", null, { labels: ["a", "b"] }),
-      task(11, "異常", "waiting", null, { pulls: 2, level: "major" }),
-      task(12, "異常", "waiting", null, { labels: ["a", "b"], pulls: 2 }),
-      task(13, "異常", "waiting", null, { unknown: ["fac-x"] }),
-      task(14, "異常", "waiting", null),
-      task(15, "異常", "waiting", null, { labels: ["a", "b"], closed: true }),
-      task(16, "實作", "running", ago(5), { labels: ["a", "b"] }),
-    ];
-    const c = card(tasks, "anomaly");
-    expect(c.count).toBe(5);
-    expect(nums(c)).toEqual([11, 10, 12, 13, 14]);
-    expect(c.items.map((i) => i.pill)).toEqual(["多PR", "多狀態", "多狀態、多PR", "例外", "例外"]);
   });
 
   describe("補充行的數字（status-card-lines 6.1）", () => {
@@ -355,25 +347,6 @@ describe("computeCards", () => {
       expect(c.blockedUnknown).toBe(2);
       expect(card([], "queued", NONE, { phase: "loaded", status: "ok", relations: {} }).blockedUnknown).toBe(0);
     });
-
-    it("異常：一筆有兩個原因時兩個都計，總和大於 count", () => {
-      const tasks = [
-        task(10, "異常", "waiting", null, { labels: ["a", "b"] }),
-        task(12, "異常", "waiting", null, { labels: ["a", "b"], pulls: 2 }),
-        task(13, "異常", "waiting", null, { unknown: ["fac-x"] }),
-        task(14, "異常", "waiting", null),
-      ];
-      const c = card(tasks, "anomaly");
-      expect(c.anomalyReasons).toEqual({ multi: 2, pr: 1, off: 2 });
-      const r = c.anomalyReasons!;
-      expect(r.multi + r.pr + r.off).toBeGreaterThan(c.count);
-    });
-    it("異常：判法與下段的字同一份", () => {
-      const tasks = [task(12, "異常", "waiting", null, { labels: ["a", "b"], pulls: 2, unknown: ["x"] })];
-      const c = card(tasks, "anomaly");
-      expect(c.items[0]?.pill).toBe("多狀態、多PR、例外");
-      expect(c.anomalyReasons).toEqual({ multi: 1, pr: 1, off: 1 });
-    });
   });
 
   it("標題空字串是 null，有字就照給", () => {
@@ -382,13 +355,11 @@ describe("computeCards", () => {
     expect(card([task(2, "入口", "waiting", ago(5))], "waiting").items[0]?.title).toBe("任務 2");
   });
 
-  it("原始碼的字串只在 cells.ts 出現「多狀態」「多PR」「例外」，也找不到「副標」與舊的 computeCells", () => {
-    const src = readFileSync(join(import.meta.dirname, "cells.ts"), "utf8");
-    for (const w of ["多狀態", "多PR", "例外"]) expect(src, w).toContain(w);
-    for (const w of ["副標", "computeCells", "SubPart", "StatusCell"]) expect(src, w).not.toContain(w);
-    for (const f of ["StatusRow.tsx", "StatusCard.tsx"]) {
-      const other = readFileSync(join(import.meta.dirname, f), "utf8");
-      for (const w of ["多狀態", "多PR", "例外", "副標"]) expect(other, `${f} ${w}`).not.toContain(w);
+  it("原始碼找不到異常卡的字、「副標」與舊的 computeCells", () => {
+    for (const f of ["cells.ts", "StatusRow.tsx", "StatusCard.tsx"]) {
+      const src = readFileSync(join(import.meta.dirname, f), "utf8");
+      for (const w of ["多狀態", "多PR", "例外", "anomalyReasons", "is-anomaly"]) expect(src, `${f} ${w}`).not.toContain(w);
+      for (const w of ["副標", "computeCells", "SubPart", "StatusCell"]) expect(src, `${f} ${w}`).not.toContain(w);
     }
   });
 });

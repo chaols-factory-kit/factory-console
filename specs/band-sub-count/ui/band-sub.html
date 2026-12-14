@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>帶標題副標草圖</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #f6f6f6; color: #222; }
+  .frame { max-width: 720px; border: 1px solid #ccc; border-radius: 10px; overflow: hidden; background: #fff; margin-bottom: 24px; }
+  .frame.narrow { max-width: 320px; }
+  .band { padding: 14px 16px; border-bottom: 1px solid #ddd; }
+  .band.owner { background: #f1f4fb; }
+  .band-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .band-name { margin: 0; font-size: 15px; font-weight: 700; }
+  .band-sub { font-size: 12px; opacity: 0.75; white-space: nowrap; }
+  .grid { height: 36px; border: 1px dashed #bbb; border-radius: 6px; font-size: 12px; padding: 6px; box-sizing: border-box; }
+  h2 { font-size: 13px; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<h2>一般：每條帶標題旁一個總數</h2>
+<div class="frame">
+  <section class="band owner"><div class="band-head"><h3 class="band-name">待核准</h3><span class="band-sub">3 筆</span></div><div class="grid">（框與卡片）</div></section>
+  <section class="band"><div class="band-head"><h3 class="band-name">產線</h3><span class="band-sub">128 筆</span></div><div class="grid">（框與卡片）</div></section>
+  <section class="band owner"><div class="band-head"><h3 class="band-name">暫停</h3><span class="band-sub">0 筆</span></div><div class="grid">（整條帶都空）</div></section>
+</div>
+<h2>窄螢幕：副標仍與標題同一行</h2>
+<div class="frame narrow">
+  <section class="band owner"><div class="band-head"><h3 class="band-name">待核准</h3><span class="band-sub">1 筆</span></div><div class="grid"></div></section>
+  <section class="band"><div class="band-head"><h3 class="band-name">產線</h3><span class="band-sub">12345 筆</span></div><div class="grid"></div></section>
+</div>
+</body>
+</html>

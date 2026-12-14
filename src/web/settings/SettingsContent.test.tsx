@@ -94,7 +94,8 @@ const cell = (id: string, label: "停" | "自動"): HTMLInputElement => {
 const isStop = (id: string): boolean => !sw(id).checked;
 const saveBtnIn = (name: "parallel" | "gates"): HTMLButtonElement =>
   [...q(`.settings-zone-${name}`).querySelectorAll("button")].find((b) => b.textContent === "儲存")!;
-const named = (): GateSettings["gates"] => IDS.map((id, i) => ({ id, name: GATE_NAMES[i]! }));
+const after = (a: Element, b: Element): boolean => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+const named = ():GateSettings["gates"] => IDS.map((id, i) => ({ id, name: GATE_NAMES[i]! }));
 async function typeParallel(v: string): Promise<void> {
   const input = q('input[aria-label="工人數"]') as HTMLInputElement;
   await act(async () => {
@@ -183,6 +184,30 @@ describe("SettingsContent", () => {
       expect(text()).not.toContain(gone);
     }
     expect(q(".settings-title").textContent).toBe("決定模式");
+  });
+
+  it("決定模式標題旁有問號，標題文字仍是「決定模式」；問號在標題外面、在「自訂」標記之前", async () => {
+    await render(settings({ cells: { ...all("stop"), review: "auto" } }));
+    const help = q('button[aria-label="說明：決定模式"]');
+    expect(help).not.toBeNull();
+    expect(q(".settings-title").textContent).toBe("決定模式");
+    expect(q(".settings-title").contains(help)).toBe(false);
+    expect(after(q(".settings-title"), help)).toBe(true);
+    expect(after(help, q(".settings-custom"))).toBe(true);
+    expect(document.querySelectorAll('button[aria-label="說明：工人數"]')).toHaveLength(0);
+  });
+
+  it("讀取中占位沒有問號；設定讀不到時沒有問號", async () => {
+    await render(settings(), undefined, () => new Promise<GateSettings>(() => {}));
+    expect(document.querySelector(".help-button")).toBeNull();
+    document.body.innerHTML = "";
+    await render(settings({ status: "unreadable", error: "壞了" }));
+    expect(document.querySelector(".help-button")).toBeNull();
+    document.body.innerHTML = "";
+    await render(settings(), undefined, async () => {
+      throw new Error("boom");
+    });
+    expect(document.querySelector(".help-button")).toBeNull();
   });
 
   it("五格按站分組：站名順序跟 gates 一致、站名旁有圖示；審查、驗證一列沒有格名；開關旁沒有停或自動", async () => {
@@ -296,7 +321,6 @@ describe("SettingsContent", () => {
   });
 
   const zone = (name: "parallel" | "gates"): HTMLElement => q(`.settings-zone-${name}`);
-  const after = (a: Element, b: Element): boolean => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
   it("剛打開沒有還原與儲存；工人數改了才出現，在輸入框正下方；還原回原值並收起", async () => {
     await render(settings());
@@ -575,6 +599,21 @@ describe("SettingsContent", () => {
       const rows = root.querySelectorAll("[data-skel-row]");
       expect(rows).toHaveLength(5);
       for (const r of rows) expect(r.querySelectorAll(".skel")).toHaveLength(2);
+    });
+
+    it("占位的開關在固定右欄裡，一列左字右開關，右緣跟真的開關同一條線", async () => {
+      await render(settings(), undefined, () => new Promise<GateSettings>(() => {}));
+      const rows = q(".settings-content").querySelectorAll("[data-skel-row]");
+      for (const r of rows) {
+        const col = r.querySelector(".settings-switch-col");
+        expect(col).not.toBeNull();
+        expect(col?.querySelectorAll(".skel")).toHaveLength(1);
+        expect(r.lastElementChild).toBe(col);
+      }
+      const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+      const m = css.match(/(?:^|\n)\.settings-subgate\s*\{([^}]*)\}/);
+      expect(m?.[1]).toMatch(/display:\s*flex/);
+      expect(m?.[1]).toMatch(/justify-content:\s*space-between/);
     });
 
     it("load 失敗：沒有 .skel，畫失敗訊息", async () => {

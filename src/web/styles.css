@@ -421,6 +421,10 @@
   border-left: 2px solid var(--mantine-color-default-border);
 }
 .settings-subgate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
   font-size: var(--mantine-font-size-xs);
   color: var(--mantine-color-dimmed);
 }
@@ -1660,7 +1664,7 @@
   align-items: stretch;
 }
 
-/* 狀態五張卡（status-cards-kpi 6.4）。顏色只走 Mantine 色階變數，深色有對應值。 */
+/* 狀態四張卡（status-cards-kpi 6.4）。顏色只走 Mantine 色階變數，深色有對應值。 */
 .map-stats {
   container-type: inline-size;
 }
@@ -1696,9 +1700,6 @@
   background:
     linear-gradient(var(--mantine-color-body), var(--mantine-color-body)) padding-box,
     linear-gradient(90deg, var(--sev-s3), var(--sev-s2)) border-box;
-}
-.status-card.is-anomaly {
-  border: 2px dashed var(--card-red);
 }
 .status-card.is-zero {
   opacity: 0.7;
@@ -1748,9 +1749,6 @@
   -webkit-mask: url("./standing/major-triangle.svg") center / 100% 100% no-repeat;
   mask: url("./standing/major-triangle.svg") center / 100% 100% no-repeat;
   pointer-events: none;
-}
-.status-card.is-anomaly .status-icon {
-  color: var(--card-red);
 }
 .status-divider {
   border: 0;
@@ -1939,7 +1937,7 @@ button.status-pos {
     outline-offset: 1px;
   }
 }
-/* 容器窄到放不下兩張卡：一欄五張，每張壓矮，標題仍一行，沒有橫向捲動。 */
+/* 容器窄到放不下兩張卡：一欄四張，每張壓矮，標題仍一行，沒有橫向捲動。 */
 @container (max-width: 319px) {
   .map-stats-row {
     grid-template-columns: 1fr;
@@ -2019,10 +2017,14 @@ button.status-pos {
 .waiting-what {
   font-size: 13px;
 }
-.waiting-go {
-  display: inline-block;
-  margin-top: 6px;
-  font-weight: 600;
+a.waiting-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+a.waiting-card:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-6);
+  outline-offset: 2px;
 }
 @media (max-width: 1099px) {
   .standing-grid {
@@ -2086,6 +2088,7 @@ button.status-pos {
 }
 .band-head {
   display: flex;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: 8px;
   margin-bottom: 8px;
@@ -2094,6 +2097,11 @@ button.status-pos {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
+}
+.band-sub {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
 }
 .map-grid {
   display: flex;
@@ -2401,6 +2409,51 @@ button.status-pos {
   color: inherit;
   text-decoration: none;
 }
+/* 家族標出（card-family-highlight）。不碰底色、框線、陰影與 .flash 的變數：那些是閃爍與等級用的。 */
+.map-card.has-fam {
+  position: relative;
+}
+.map-card.has-fam .mc-head {
+  padding-right: 20px;
+}
+/* icon 在卡片右上角。all: unset 把瀏覽器預設的底色與框線一起拿掉。 */
+.fam-btn {
+  all: unset;
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+}
+.fam-btn:hover {
+  color: inherit;
+}
+.fam-btn:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-6);
+  outline-offset: 1px;
+}
+/* 按下：外框（outline，不是 border）。往內偏移，與閃爍的外圈疊在一起時不互相蓋住。 */
+.fam-btn[aria-pressed="true"] {
+  color: var(--mantine-color-blue-6);
+  outline: 2px solid var(--mantine-color-blue-6);
+  outline-offset: -2px;
+}
+/* 標記：文字父、子、兄，加顏色。放在編號後面，不擠掉編號。 */
+.fam-mark {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mantine-color-blue-6);
+}
+/* 家族以外的卡片變淡。只動透明度，不鎖點擊。 */
+.fam-dim {
+  opacity: 0.4;
+}
 .mc-block {
   display: flex;
   align-items: flex-start;
@@ -2612,9 +2665,6 @@ button.status-pos {
   gap: 8px;
   margin-top: 6px;
   font-size: 12px;
-}
-.waiting-foot .waiting-go {
-  margin: 0 0 0 auto;
 }
 
 /* 容器那一塊。顏色用 Mantine 的變數，亮暗兩種模式各有對應。 */
