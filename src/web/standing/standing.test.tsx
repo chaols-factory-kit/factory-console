@@ -254,6 +254,13 @@ describe("WaitingList", () => {
     expect(host.querySelector(".heading-sub")?.textContent).toBe("0 筆");
   });
 
+  it("沒有任務在等：空狀態的字跟狀態卡一致，字級 13、顏色 dimmed", async () => {
+    const host = await mount(<WaitingList tasks={[]} now={NOW} />);
+    const el = host.querySelector<HTMLElement>(".waiting-empty");
+    expect(el?.getAttribute("style")).toContain("font-size: calc(0.8125rem");
+    expect(el?.getAttribute("style")).toContain("--mantine-color-dimmed");
+  });
+
   it("有任務在等：副標只寫筆數，沒有排序說明；標題旁仍有問號", async () => {
     const host = await mount(<WaitingList tasks={sample} now={NOW} />);
     expect(host.querySelector(".heading-sub")?.textContent).toMatch(/^\d+ 筆$/);
