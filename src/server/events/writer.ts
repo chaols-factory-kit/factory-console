@@ -208,6 +208,27 @@ export async function submitReview(ctx: EventContext, a: { pull: number; body: s
 const REVIEWED: readonly string[] = ["fac-review-clean", "fac-review-flagged", "fac-evidence"];
 const NO_CI = "沒有 CI";
 
+const ENQUEUE_MUTATION =
+  "mutation($pullRequestId:ID!){enqueuePullRequest(input:{pullRequestId:$pullRequestId}){mergeQueueEntry{position}}}";
+
+const gqlErrors = (data: Data): string | undefined => {
+  const errs = data.errors;
+  if (!Array.isArray(errs) || errs.length === 0) return undefined;
+  return errs.map((e: Data) => String(e?.message ?? "")).join("；");
+};
+
+// 送進合併佇列：REST 讀一次 node id、GraphQL 送一次 enqueuePullRequest。GitHub 拒絕的原文逐字回。
+async function enqueue(ctx: EventContext, pull: number): Promise<EventResult> {
+  const info = ((await ctx.request("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: pull })).data ?? {}) as Data;
+  const id = info.node_id;
+  if (typeof id !== "string" || id === "") return { ok: false, error: `找不到 PR #${pull} 的 node id，不送` };
+  const res = ((await ctx.request("POST /graphql", { query: ENQUEUE_MUTATION, variables: { pullRequestId: id } })).data ?? {}) as Data;
+  const err = gqlErrors(res);
+  if (err !== undefined) return { ok: false, error: err };
+  const position = res.data?.enqueuePullRequest?.mergeQueueEntry?.position;
+  return typeof position === "number" ? { ok: true, queued: true, position } : { ok: true, queued: true };
+}
+
 // 7. 合併 PR：重讀、重算證據、查審查與 CI、帶 head sha。
 export async function mergePull(ctx: EventContext, a: { pull: number; headSha: string }): Promise<EventResult> {
   try {
@@ -224,6 +245,13 @@ export async function mergePull(ctx: EventContext, a: { pull: number; headSha: s
       return { ok: false, error: "這個 PR 的任務還沒有審查（狀態標籤要是 fac-review-clean 或 fac-review-flagged）" };
     }
     if (pull.ci === "failure") return { ok: false, error: "這個 PR 的 CI 是紅的" };
+    // 佇列開著送進佇列，沒開維持直接合併，讀不到兩條都不走。
+    const queue = await ctx.reader.getMergeQueue();
+    if (queue.status === "unreadable") return { ok: false, error: `讀不到合併佇列，不送：${queue.reason}` };
+    if (queue.status === "ok") {
+      const sent = await enqueue(ctx, a.pull);
+      return pull.ci === "none" && sent.ok ? { ...sent, note: NO_CI } : sent;
+    }
     const { data } = await ctx.request("PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge", {
       pull_number: a.pull,
       sha: a.headSha,

@@ -1,25 +1,27 @@
 # 實作任務 — parent-waiting-children
 
-- [ ] 1. 判斷與資料
-- [ ] 1.1 `Place` 加 `awaiting_children`、`spec_blocks`
+- [x] 1. 判斷與資料
+- [x] 1.1 `Place` 加 `awaiting_children`、`spec_blocks`
   - `src/shared/model.ts` 的 `Place` 加兩個欄位；`src/server/line/place.ts` 的 `derivePlace` 算它們，`BLOCK_RE` 照 `dispatch.py` 的 `BLOCK_RE`
   - 可觀察完成狀態：`place.test.ts` 看得到：`phase` 是 `implementing` 的規格站任務 `awaiting_children` 為真；其他 phase 為假；`tasks.md` 缺時 `spec_blocks` 是 `null`，不是 0；塊號重複只算一塊
   - _Requirements: 1.6, 3.1_
   - _Boundary: 判斷與資料_
-- [ ] 1.2 `waitingOn` 加三種 `BlockView`
+- [x] 1.2 `waitingOn` 加三種 `BlockView`
   - `src/shared/waiting-on.ts`：加 `children`、`spawning`、`merging`；`classify` 在 blocker 那條之前先判母任務；`QUEUED_STATE` 補三個鍵
   - 可觀察完成狀態：`waiting-on.test.ts` 看得到：0 筆開著回 `free`；1 筆、3 筆各列出；4 筆列編號最小的 3 筆且 `more` 是 1；關一筆下次少一筆；子任務在待裁決時那一筆帶來源且母任務不是等廠主；子任務不在清單裡那一筆是 `unlinked` 且沒有被省略；掛上筆數少於塊數回 `spawning` 且不回 `children`；關係讀不到回 `unknown` 帶原因；關係還在讀回 `pending`
+  - _偏離原計畫：`BLOCKERS_SHOWN` 原本定義在 `src/web/map/MapCard.tsx`，shared 不能 import 前端。改成定義在 `src/shared/waiting-on.ts`，`MapCard.tsx` 改成 import 並 re-export（一行）。`src/web/map/classify.ts` 的 `countsOf` 也補了新三種（算在「在等」），否則 tsc 過不了。兩處都是第 2 塊檔案，只動這幾行。_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3_
   - _Boundary: 判斷與資料_
-- [ ] 1.3 對照派工的測試
+- [x] 1.3 對照派工的測試
   - `src/shared/waiting-on.dispatch.test.ts` 加 `extractChildrenRules`，從 `dispatch.py` 取 `implementing`、`在等子任務`、補開的條件、`子任務都關了，但`、`BLOCK_RE`
   - 可觀察完成狀態：測試對真的 `dispatch.py` 綠；把 `dispatch.py` 文字改掉其中一項（測試內用字串替換，不動檔案）就紅；取不出來丟的錯訊息寫明哪一項
   - _Requirements: 3.4_
   - _Boundary: 判斷與資料_
-- [ ] 1.4 預覽用的初始資料
+- [x] 1.4 預覽用的初始資料
   - `seed/issues.json` 加一筆 `implementing` 的母任務，底下 5 筆子任務：1 筆實作中、1 筆排隊、1 筆停在待裁決、2 筆關了；`seed/specs/parent-demo/spec.json`、`tasks.md` 新增，塊數 5
   - 可觀察完成狀態：seed 模式開首頁，那筆母任務在規格框；`seed/specs/parent-demo/tasks.md` 的塊數等於掛上的子任務筆數；`seed.test.ts` 載入不報錯
   - 驗證：沒有可操作的畫面。證據指向測試（畫面由第 2 塊錄）
+  - _偏離原計畫：新增的 #811–#816 讓幾個既有的 seed 檢查多了符合者，所以一併改了 `seed/poll/clear.json`（#811、#814 換成 fac-ready，否則「套用後待決定要是 0 筆」紅）、`seed/dispatch-running.json`（#812 在跑）、`scripts/seed-verify.test.mjs`（六支「拿掉一種就紅」的測試把 #811–#816 一起拿掉）、`src/server/routes.tasks.test.ts` 與 `routes.specs.test.ts` 的清單。編號原本是 #801–#806，與 main 上 dispatch-stopped-owner 的 #801–#803 撞號，合併時改成 #811–#816。_
   - _Requirements: 1.1, 2.2_
   - _Boundary: 判斷與資料_
 

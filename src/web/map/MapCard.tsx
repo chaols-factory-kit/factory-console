@@ -5,7 +5,7 @@ import type { Task } from "../../shared/model.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Family } from "../icons/index.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
-import { type BlockView, type RelationsInput, sourceText } from "../../shared/waiting-on.ts";
+import { BLOCKERS_SHOWN, type BlockView, type RelationsInput, sourceText } from "../../shared/waiting-on.ts";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
@@ -27,8 +27,8 @@ export const BAR: Record<SeverityLevel | "unrated", string> = {
 const MARK_TEXT: Record<FamilyMark, string> = { parent: "父", child: "子", sibling: "兄" };
 const MARK_READING: Record<FamilyMark, string> = { parent: "主任務", child: "子任務", sibling: "同一個主任務的其他子任務" };
 
-// 卡片上最多列幾個擋住者，其餘收成「＋N」。
-export const BLOCKERS_SHOWN = 3;
+// 卡片上最多列幾個擋住者，其餘收成「＋N」。定義在 shared，母任務那一條與卡片用同一個。
+export { BLOCKERS_SHOWN };
 
 function Waiting({ view }: { view: Extract<BlockView, { kind: "waiting" }> }): ReactNode {
   const shown = view.blockers.slice(0, BLOCKERS_SHOWN);
