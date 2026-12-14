@@ -1,7 +1,7 @@
 # 實作任務 — remove-ui-branch-box
 
-- [ ] 1. 控制台程式碼與測試
-- [ ] 1.1 拿掉 `Box` 的畫面稿與歸框、版面、圖示
+- [x] 1. 控制台程式碼與測試
+- [x] 1.1 拿掉 `Box` 的畫面稿與歸框、版面、圖示
   - `src/shared/model.ts`：`Box` 拿掉 `"畫面稿"`
   - `src/server/line/place.ts`：拿掉 `UI_BRANCH`、`boxOf` 那一行、`GATE_BOXES` 的成員；`sinceOf` 的 `base` 在 `label` 沒有值時是 `null`
   - `src/web/map/layout.ts`：`CELLS` 拿掉畫面稿那一列，其餘三關卡的 `col` 不改
@@ -9,7 +9,7 @@
   - 可觀察完成狀態：`Box` 型別與 `CELLS` 都不含「畫面稿」；`place()` 對 `labels: ["ui-branch", "fac-ready"]` 回 `實作`，對 `["ui-branch"]` 回 `入口`、`state` 不是 `waiting`、`since` 是 `null`；規格關卡、審查關卡、驗證關卡的欄位仍是 3、5、6
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5_
   - _Boundary: 控制台程式碼與測試_
-- [ ] 1.2 同步這一塊旁邊的測試
+- [x] 1.2 同步這一塊旁邊的測試
   - `place.test.ts`、`routes.place.test.ts`、`layout.test.ts`、`detail.test.tsx`：拿掉畫面稿的列舉與案例
   - 保留兩個驗 R2.2、R2.3 的案例，它們必須帶 `ui-branch` 字串當輸入；其餘測試不提 `ui-branch`
   - 可觀察完成狀態：`commands.test` 全綠；grep `畫面稿` 在 `src/` 底下沒有結果；grep `ui-branch` 在 `src/` 底下只剩上述兩個案例

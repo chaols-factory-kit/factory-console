@@ -475,7 +475,7 @@ describe("產線圖的展開鈕", () => {
     expect(host.querySelector("[data-expanded], [data-has-expanded]")).toBeNull();
   });
 
-  it("十六個框各自：有單的框 .box-icon 裡有一個 svg.tabler-icon，零筆時（有任務的帶、空帶）是同一個 icon、沒有 .box-count", async () => {
+  it("十五個框各自：有單的框 .box-icon 裡有一個 svg.tabler-icon，零筆時（有任務的帶、空帶）是同一個 icon、沒有 .box-count", async () => {
     const all = CELLS.map((c) => c.box);
     const ts: Task[] = all.map((box, i) => ({ ...open[0]!, number: 9000 + i, place: { ...open[0]!.place!, box } }));
     const full = await mountMap(ts);
