@@ -403,6 +403,8 @@ describe("StatusRow", () => {
     const major = cell(host, "major").querySelector(".status-icon svg.tabler-icon")!;
     expect(major.getAttribute("class")).toContain("tabler-icon-alert-triangle-filled");
     expect(cell(host, "anomaly").querySelector(".status-icon svg.tabler-icon")!.getAttribute("class")).toContain("tabler-icon-alert-circle");
+    // 漸層圖示是 CSS 畫的，DOM 裡仍然只有一個帶 aria-label 的圖示。
+    expect(cell(host, "major").querySelectorAll('[role="img"]').length).toBe(1);
   });
 
   it("待決定區段的 aria-label 是「待決定」，id 不變，沒有標題列", async () => {
@@ -1019,13 +1021,22 @@ describe("StatusRow", () => {
 
     it("外框：待決定底部橘色條加陰影、重大底部紫色條（跟重大等級同一個顏色）、異常虛線框；下段固定兩列、標題不撐高", () => {
       expect(bare).toMatch(/\.status-card\.is-waiting\s*\{[^}]*border-bottom:\s*4px solid var\(--card-wait\)[^}]*box-shadow:/);
-      expect(bare).toMatch(/\.status-card\.is-major\s*\{[^}]*border-bottom:\s*4px solid var\(--sev-s3\)/);
-      expect(bare).toMatch(/\.status-card\.is-major \.status-icon\s*\{[^}]*color:\s*var\(--sev-s3\)/);
+      expect(bare).toMatch(/\.status-card\.is-major\s*\{[^}]*border-bottom:\s*4px solid transparent[^}]*linear-gradient\(90deg,\s*var\(--sev-s3\),\s*var\(--sev-s2\)\)\s*border-box/);
+      expect(bare).toMatch(/\.status-card\.is-major \.status-icon > svg\s*\{[^}]*opacity:\s*0/);
+      expect(bare).toMatch(/\.status-card\.is-major \.status-icon::before\s*\{[^}]*linear-gradient\(135deg,\s*var\(--sev-s3\),\s*var\(--sev-s2\)\)[^}]*mask:/);
       expect(bare).toMatch(/\.status-card\.is-anomaly\s*\{[^}]*border:\s*2px dashed var\(--card-red\)/);
       expect(bare).toMatch(/\.status-card\.is-anomaly \.status-icon\s*\{[^}]*color:\s*var\(--card-red\)/);
       expect(bare).toMatch(/--card-wait:/);
       expect(bare).toMatch(/\.status-lower\s*\{[^}]*height:\s*56px[^}]*overflow:\s*hidden/);
       expect(bare).toMatch(/\.status-card\s*\{[^}]*min-width:\s*0/);
+    });
+
+    it("重大卡圖示的 mask 不用 data: 網址（server 的 CSP img-src 'self' 會擋，圖示就空了），建置也不把它內嵌", () => {
+      const rule = bare.match(/\.status-card\.is-major \.status-icon::before\s*\{([^}]*)\}/)![1]!;
+      expect(rule).not.toMatch(/data:/);
+      expect(rule).toMatch(/mask:\s*url\(\s*["']?\.\/[^)"']+\.svg/);
+      const vite = readFileSync(join(ROOT, "vite.config.ts"), "utf8");
+      expect(vite).toMatch(/assetsInlineLimit:\s*0/);
     });
 
     it(".map-stats-row 是格線，不是依內容撐大的 flex，也不橫向捲動；五張卡一樣高", () => {
