@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Task } from "../shared/model.ts";
+import { useQueuedLocal } from "./actions/queuedLocal.ts";
 import { DecidePage } from "./decide/DecidePage.tsx";
 import { oldestWaiting } from "./decide/queue.ts";
 import { DetailPage } from "./detail/DetailPage.tsx";
@@ -211,7 +212,7 @@ function AppBody(): ReactNode {
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
-  const pageTasks = poll.tasks ?? ready?.tasks ?? [];
+  const pageTasks = useQueuedLocal(poll.tasks ?? ready?.tasks ?? []);
   // 網址的編號不是正整數的，重讀也不會讓它出現，直接寫找不到。
   const pageLoading = !poll.polled && poll.stale === null && (route.page === "task" || route.page === "decide") && route.number !== null;
   // 待決定的通知。首頁用 usePoll 的輸出；其他頁（含手機）自己讀，不換掉頁面的 tasks。
@@ -289,7 +290,7 @@ function AppBody(): ReactNode {
     );
   }
   if (route.page === "home") {
-    const homeTasks = poll.tasks ?? state.tasks;
+    const homeTasks = pageTasks;
     return (
       <Shell
         info={state.info}

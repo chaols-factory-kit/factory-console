@@ -1,8 +1,10 @@
 import { Button } from "@mantine/core";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
+import { sendAction } from "../api.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
-import { SendStatus, useSend } from "./common.tsx";
+import { reloadPage, SendStatus } from "./common.tsx";
+import { markQueuedLocal } from "./queuedLocal.ts";
 
 // 審查做過了的狀態標籤。fac-evidence 是審查之後的狀態。跟 server 的 writer 同一組。
 const REVIEWED = ["fac-review-clean", "fac-review-flagged", "fac-evidence"];
@@ -18,8 +20,13 @@ export function mergeBlockers(task: Task, pull: PullRequest): string[] {
   return out;
 }
 
+export const queuedText = (position: number | null): string =>
+  position === null ? "已送進合併佇列" : `已送進合併佇列，第 ${position} 位`;
+
 export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; onDone?: () => void }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [queued, setQueued] = useState<{ position: number | null } | null>(null);
   if (SHOWCASE || !canMerge(pull)) return null;
   const blockers = mergeBlockers(task, pull);
   if (blockers.length > 0) {
@@ -29,13 +36,30 @@ export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; o
       </div>
     );
   }
+  // 送出後按鈕停用到回應回來；送進佇列成功就停用到畫面換掉，不能同一個 PR 再按第二次。
+  const send = async (): Promise<void> => {
+    setError(null);
+    const r = await sendAction(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha }, { onPending: setPending });
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    if (r.queued === true) {
+      const position = typeof r.position === "number" ? r.position : null;
+      markQueuedLocal(pull.number, position);
+      setQueued({ position });
+      return;
+    }
+    (onDone ?? reloadPage)();
+  };
   return (
     <div className="merge">
       {pull.ci === "none" ? <p className="no-ci">沒有 CI</p> : null}
-      <Button type="button" disabled={pending} onClick={() => void send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha })}>
+      <Button type="button" disabled={pending || queued !== null} onClick={() => void send()}>
         合併 PR #{pull.number}
       </Button>
       <SendStatus pending={pending} error={error} />
+      {queued !== null ? <p role="status" className="merge-queued">{queuedText(queued.position)}</p> : null}
     </div>
   );
 }

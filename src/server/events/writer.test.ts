@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { QueueState } from "../../shared/queue.ts";
 import type { IssueRef, PullInfo, ReadSource } from "../source/types.ts";
 import { createEventContext, type EventRequester } from "./context.ts";
 import * as writer from "./writer.ts";
@@ -43,12 +44,18 @@ function taskOf(labels: string[]): IssueRef {
   return { number: 10, title: "t", body: "", state: "open", labels, created_at: "2026-01-01T00:00:00Z" };
 }
 
-function reader(p: PullInfo | undefined, tasks: IssueRef[] = [taskOf(["fac-review-clean", "fac-kind-feature"])]): ReadSource {
-  return { getPull: async () => p, listTasks: async () => tasks } as unknown as ReadSource;
+const OFF: QueueState = { status: "off" };
+
+function reader(
+  p: PullInfo | undefined,
+  tasks: IssueRef[] = [taskOf(["fac-review-clean", "fac-kind-feature"])],
+  queue: QueueState = OFF,
+): ReadSource {
+  return { getPull: async () => p, listTasks: async () => tasks, getMergeQueue: async () => queue } as unknown as ReadSource;
 }
 
-function ctxOf(octokit: EventRequester, p: PullInfo | null = pull(), tasks?: IssueRef[]) {
-  return createEventContext({ octokit, owner: "o", repo: "r", reader: reader(p ?? undefined, tasks), account: ACCOUNT });
+function ctxOf(octokit: EventRequester, p: PullInfo | null = pull(), tasks?: IssueRef[], queue: QueueState = OFF) {
+  return createEventContext({ octokit, owner: "o", repo: "r", reader: reader(p ?? undefined, tasks, queue), account: ACCOUNT });
 }
 
 const issueLabels = (names: string[]) => () => ({ labels: names.map((name) => ({ name })) });
@@ -511,5 +518,81 @@ describe("合併", () => {
     const ctx = createEventContext({ octokit: f.octokit, owner: "o", repo: "r", reader: reader(pull()), account: null });
     expect((await writer.mergePull(ctx, { pull: 5, headSha: HEAD })).ok).toBe(false);
     expect(f.calls.length).toBe(0);
+  });
+
+  describe("走合併佇列", () => {
+    const GQL = "POST /graphql";
+    const PULL = "GET /repos/{owner}/{repo}/pulls/{pull_number}";
+    const ON: QueueState = { status: "ok", entries: [] };
+    const isMutation = (p: Record<string, unknown>) => String(p.query).includes("enqueuePullRequest");
+    const queueFake = (mutation: Handler) =>
+      fake({
+        [MERGE]: () => ({ merged: true }),
+        [PULL]: () => ({ node_id: "PR_node" }),
+        [GQL]: (p) => mutation(p),
+      });
+    const mutations = (f: ReturnType<typeof fake>) => f.calls.filter((c) => c.route === GQL && isMutation(c.params));
+
+    it("佇列開著：送進佇列、PUT /merge 沒被呼叫、回位置", async () => {
+      const f = queueFake(() => ({ data: { enqueuePullRequest: { mergeQueueEntry: { position: 3 } } } }));
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, ON), { pull: 5, headSha: HEAD });
+      expect(r).toEqual({ ok: true, queued: true, position: 3 });
+      expect(f.calls.some((c) => c.route === MERGE)).toBe(false);
+      expect(mutations(f)).toHaveLength(1);
+      expect((mutations(f)[0]!.params.variables as Record<string, unknown>).pullRequestId).toBe("PR_node");
+    });
+    it("送進去了但讀不到位置：成功、不帶位置", async () => {
+      const f = queueFake(() => ({ data: { enqueuePullRequest: { mergeQueueEntry: null } } }));
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, ON), { pull: 5, headSha: HEAD });
+      expect(r).toEqual({ ok: true, queued: true });
+    });
+    it("佇列開著、沒有 CI：不寫「沒有 CI」以外的東西，照樣送進佇列", async () => {
+      const f = queueFake(() => ({ data: { enqueuePullRequest: { mergeQueueEntry: { position: 1 } } } }));
+      const r = await writer.mergePull(ctxOf(f.octokit, pull({ ci: "none" }), undefined, ON), { pull: 5, headSha: HEAD });
+      expect(r).toEqual({ ok: true, queued: true, position: 1, note: "沒有 CI" });
+    });
+    it("佇列沒開：維持 PUT /merge、回傳與原本一樣，不打 GraphQL", async () => {
+      const f = queueFake(() => ({}));
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, OFF), { pull: 5, headSha: HEAD });
+      expect(r).toEqual({ ok: true });
+      expect(f.calls.map((c) => c.route)).toEqual([MERGE]);
+    });
+    it("佇列讀不到：兩邊都不呼叫、回錯", async () => {
+      const f = queueFake(() => ({}));
+      const q: QueueState = { status: "unreadable", reason: "boom 原文" };
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, q), { pull: 5, headSha: HEAD });
+      expect(r.ok).toBe(false);
+      expect((r as { error: string }).error).toContain("boom 原文");
+      expect(f.calls).toHaveLength(0);
+    });
+    it("GitHub 拒絕（GraphQL errors）：原文逐字回，不算成功", async () => {
+      const f = queueFake(() => ({ errors: [{ message: "Pull request is not mergeable 原文" }] }));
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, ON), { pull: 5, headSha: HEAD });
+      expect(r).toEqual({ ok: false, error: "Pull request is not mergeable 原文" });
+      expect(f.calls.some((c) => c.route === MERGE)).toBe(false);
+    });
+    it("GitHub 拒絕（丟例外）：原文與狀態碼照回", async () => {
+      const f = queueFake(() => {
+        throw Object.assign(new Error("queue 拒絕 原文"), { status: 422 });
+      });
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, ON), { pull: 5, headSha: HEAD });
+      expect(r).toEqual({ ok: false, status: 422, error: "queue 拒絕 原文" });
+    });
+    it("找不到 PR 的 node id：回錯，不送", async () => {
+      const f = fake({ [PULL]: () => ({}) });
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, ON), { pull: 5, headSha: HEAD });
+      expect(r.ok).toBe(false);
+      expect(mutations(f)).toHaveLength(0);
+    });
+    it.each([
+      ["證據不算數", pull({ comments: [] }), undefined],
+      ["未審查", pull(), [taskOf(["fac-in-pr"])]],
+      ["CI 紅", pull({ ci: "failure" }), undefined],
+    ])("佇列開著，%s 仍擋：什麼都不呼叫", async (_n, p, tasks) => {
+      const f = queueFake(() => ({}));
+      const r = await writer.mergePull(ctxOf(f.octokit, p, tasks as IssueRef[] | undefined, ON), { pull: 5, headSha: HEAD });
+      expect(r.ok).toBe(false);
+      expect(f.calls).toHaveLength(0);
+    });
   });
 });
