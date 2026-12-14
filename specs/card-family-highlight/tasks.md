@@ -24,15 +24,15 @@
   - _Requirements: 7.1, 7.2, 7.3_
   - _Boundary: 初始資料與名詞_
 
-- [ ] 3. 畫面
-- [ ] 3.1 卡片 icon 與標記
+- [x] 3. 畫面
+- [x] 3.1 卡片 icon 與標記
   - `MapCard.tsx` 加 icon 按鈕、標記、變淡的 class；有 icon 的卡片用「`div.map-card` ＋ `a.mc-main` ＋ 兄弟的 `button`」結構，沒有 icon 的維持原來的 `<a>`。以合併當下 code 裡的 `taskHref` 為準
   - 新增 prop：`hasFamily`、`pressed`、`familyMark`、`dimmed`、`onFamily`
   - `styles.css` 加 `.fam-btn`、`.fam-mark`、`.fam-dim`，不用 `background`、`border`、`box-shadow`，不碰 `.flash` 的變數
   - 可觀察完成狀態：`MapCard.test.tsx` 通過，涵蓋：`hasFamily` 才有按鈕；按鈕名稱是「標出 #N 的家族」；`pressed` 時 `aria-pressed="true"`；點按鈕不觸發連到詳細頁（按鈕不在 `<a>` 裡）；標記是文字「父」「子」「兄」，`aria-label` 有完整讀法；閃爍中的卡片照樣有按鈕。樣式測試看得到三個新 class 的規則不含 `background`、`border`、`box-shadow`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.3, 2.4, 2.5, 2.7, 2.8_
   - _Boundary: 畫面_
-- [ ] 3.2 選取狀態與取消
+- [x] 3.2 選取狀態與取消
   - `PipelineMap.tsx` 持有 `pickedFamily`，用 `familyOf` 算家族，把 props 傳給每張卡
   - 有標出時掛 `document` 的點擊監聽：不在 `.fam-btn` 裡就取消；卸載時拆掉。再點同一個 icon 取消，點另一個換一家
   - 重讀後 `familyOf` 回 `null`（被點的那筆不在圖上或沒關係了）就取消；卡片搬框保留標記與變淡

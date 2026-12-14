@@ -335,3 +335,108 @@ describe("MapLegend", () => {
     expect(text).not.toContain("紫色外框");
   });
 });
+
+describe("家族 icon 與標記（card-family-highlight 3.1）", () => {
+  function famHost(t: Task, props: Partial<Parameters<typeof MapCard>[0]> = {}): HTMLElement {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <MantineProvider withCssVariables={false} withGlobalClasses={false}>
+        <MapCard task={t} now={NOW} {...props} />
+      </MantineProvider>,
+    );
+    return host;
+  }
+
+  it("沒有 hasFamily 不畫按鈕，卡片維持 <a>", () => {
+    const host = famHost(task(7, "normal"));
+    expect(host.querySelector("button")).toBeNull();
+    expect(host.querySelector(".map-card")!.tagName).toBe("A");
+  });
+
+  it("hasFamily 才有按鈕，名稱是「標出 #N 的家族」，不在 <a> 裡，與 a.mc-main 是兄弟", () => {
+    const host = famHost(task(7, "normal"), { hasFamily: true });
+    const btn = host.querySelector("button.fam-btn")!;
+    expect(btn.getAttribute("aria-label")).toBe("標出 #7 的家族");
+    expect(btn.closest("a")).toBeNull();
+    expect(host.querySelector(".map-card")!.tagName).toBe("DIV");
+    expect(btn.previousElementSibling?.matches("a.mc-main")).toBe(true);
+    expect(host.querySelector("a.mc-main")!.getAttribute("href")).toContain("7");
+  });
+
+  it("pressed 時 aria-pressed 是 true，否則 false", () => {
+    expect(famHost(task(7, "normal"), { hasFamily: true, pressed: true }).querySelector(".fam-btn")!.getAttribute("aria-pressed")).toBe("true");
+    expect(famHost(task(7, "normal"), { hasFamily: true }).querySelector(".fam-btn")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("標記是文字父、子、兄，aria-label 有完整讀法", () => {
+    const read = (m: "parent" | "child" | "sibling"): [string, string] => {
+      const el = famHost(task(7, "normal"), { familyMark: m }).querySelector(".fam-mark")!;
+      return [el.textContent ?? "", el.getAttribute("aria-label") ?? ""];
+    };
+    expect(read("parent")).toEqual(["父", "主任務"]);
+    expect(read("child")).toEqual(["子", "子任務"]);
+    expect(read("sibling")).toEqual(["兄", "同一個主任務的其他子任務"]);
+    expect(famHost(task(7, "normal")).querySelector(".fam-mark")).toBeNull();
+  });
+
+  it("dimmed 帶 fam-dim，仍是連結", () => {
+    const host = famHost(task(7, "normal"), { dimmed: true });
+    expect(host.querySelector(".map-card")!.classList.contains("fam-dim")).toBe(true);
+    expect(host.querySelector("a")).not.toBeNull();
+  });
+
+  it("閃爍中的卡片照樣有按鈕", () => {
+    const host = famHost(task(7, "normal"), { hasFamily: true, flash: true });
+    expect(host.querySelector(".map-card.flash button.fam-btn")).not.toBeNull();
+  });
+
+  it("等待中的卡片也有按鈕，擋住者仍在", () => {
+    const view: BlockView = { kind: "waiting", blockers: [{ number: 3, via: "self", box: "實作", state: "running", waitingFor: [] }] };
+    const host = famHost(task(7, "normal", { state: "queued" }), { hasFamily: true, view });
+    expect(host.querySelector("button.fam-btn")).not.toBeNull();
+    expect(host.querySelector(".mc-blocker")).not.toBeNull();
+  });
+
+  it("onFamily 被呼叫時帶編號（點按鈕）", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("react");
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }));
+    const calls: number[] = [];
+    const el = document.createElement("div");
+    document.body.append(el);
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(
+        <MantineProvider withCssVariables={false} withGlobalClasses={false}>
+          <MapCard task={task(7, "normal")} now={NOW} hasFamily onFamily={(n) => calls.push(n)} />
+        </MantineProvider>,
+      );
+    });
+    await act(async () => {
+      el.querySelector<HTMLButtonElement>(".fam-btn")!.click();
+    });
+    expect(calls).toEqual([7]);
+    await act(async () => root.unmount());
+    el.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("三個新 class 的規則不含 background、border、box-shadow", () => {
+    for (const sel of [".fam-btn", ".fam-mark", ".fam-dim"]) {
+      const body = block(sel);
+      expect(body, `${sel} 沒有規則`).not.toBe("");
+      expect(body).not.toMatch(/background|border|box-shadow/);
+    }
+    expect(block(".fam-dim")).not.toMatch(/--flash/);
+    expect(block(".fam-dim")).toMatch(/opacity:/);
+    expect(block(".fam-dim")).not.toMatch(/pointer-events/);
+  });
+});
