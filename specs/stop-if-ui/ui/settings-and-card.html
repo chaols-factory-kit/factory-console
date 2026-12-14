@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-TW">
+<meta charset="utf-8">
+<title>stop-if-ui 方案：設定頁「需求」那一格與卡片標籤</title>
+<style>
+  body { font: 15px/1.6 system-ui, sans-serif; margin: 24px; max-width: 560px; color: #222; }
+  h2 { font-size: 16px; margin: 28px 0 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #ddd; }
+  .seg { display: inline-flex; border: 1px solid #888; border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 4px 12px; font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #1d76db; color: #fff; }
+  .hint { color: #666; font-size: 13px; margin: 4px 0 0; }
+  .card { border: 1px solid #ccc; border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: flex; gap: 8px; align-items: baseline; }
+  .num { font-family: ui-monospace, monospace; color: #666; }
+  .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 12px; border: 1px solid #1d76db; color: #1d76db; border-radius: 10px; padding: 0 8px; white-space: nowrap; }
+  .off { opacity: .5 }
+</style>
+<h2>設定頁：規格：需求與畫面</h2>
+<div class="row">
+  <span>規格：需求與畫面</span>
+  <span class="seg" id="seg">
+    <button aria-pressed="false" data-v="stop">人決定</button>
+    <button aria-pressed="true" data-v="stop-if-ui">有畫面才停</button>
+    <button aria-pressed="false" data-v="auto">自動決定</button>
+  </span>
+</div>
+<p class="hint" id="hint"></p>
+<div class="row off"><span>規格：技術設計</span><span>自動決定（兩選一，沒有「有畫面才停」）</span></div>
+
+<h2>任務卡片（規格關卡在等廠主）</h2>
+<div class="card"><span class="num">#1343</span><span class="title">規格關卡標出有畫面，需求那一格可以設「有畫面才停」</span><span class="tag">有畫面</span></div>
+<div class="card"><span class="num">#1</span><span class="title">只改後端的一個很長很長很長很長很長很長很長很長很長很長的任務標題</span></div>
+<div class="card"><span class="num">#2</span><span class="title">畫面很多的任務</span><span class="tag">有畫面</span></div>
+
+<h2>極端：設定讀不懂</h2>
+<div class="row"><span>規格：需求與畫面</span><span style="color:#b00">讀不懂</span></div>
+
+<script>
+  const hints = {
+    "stop": "需求這一關一律停下來等你，有沒有畫面都停。",
+    "stop-if-ui": "規格有畫面（specs/<功能>/ui/ 有檔案）才停下來等你；沒有畫面就自動過。",
+    "auto": "需求這一關自動過，有沒有畫面都過。"
+  };
+  const seg = document.getElementById("seg"), hint = document.getElementById("hint");
+  function pick(v) {
+    seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+    hint.textContent = hints[v];
+  }
+  seg.addEventListener("click", e => { if (e.target.dataset.v) pick(e.target.dataset.v); });
+  pick("stop-if-ui");
+</script>
+</html>
