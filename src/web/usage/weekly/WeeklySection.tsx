@@ -1,5 +1,6 @@
 import { Text } from "@mantine/core";
 import { useCallback, useState, type ReactNode } from "react";
+import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
 import { fetchWeekly } from "./api.ts";
 import { fullTime } from "./format.ts";
 import { Legend } from "./Legend.tsx";
@@ -20,6 +21,7 @@ export function WeeklySection({
   fetcher?: typeof fetchWeekly;
 }): ReactNode {
   const { weekly, stale } = useWeekly(active, tick, fetcher);
+  useReadyWhen("weekly", weekly !== null || stale);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = useCallback((key: string) => {
     setOpen((prev) => {

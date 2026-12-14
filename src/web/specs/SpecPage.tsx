@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SpecFeature } from "../../shared/model.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { Done } from "../icons/index.ts";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Text as MarkdownText } from "../Text.tsx";
 import { ApprovalBar, GATES, GATE_LABEL, gateStates } from "./ApprovalBar.tsx";
@@ -107,6 +108,8 @@ export function SpecPage({ name }: { name: string }) {
     void load();
   }, [load]);
 
+  // 讀到或讀失敗（含 404 找不到）都算完成。
+  useReadyWhen("spec", feature !== null || error !== null);
   if (error !== null) return <Text role="alert">{error}</Text>;
   if (!feature) return <Text>讀取中</Text>;
   return <SpecView feature={feature} reload={() => void load()} />;

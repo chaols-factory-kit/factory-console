@@ -2,6 +2,7 @@ import { List } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import type { BlockHelpResponse, Lesson } from "../../shared/model.ts";
 import { InlineText } from "../detail/inline-text.tsx";
+import { useReadyNow } from "../ready/ReadyRegistry.tsx";
 
 type State = { phase: "loading" } | { phase: "error"; reason: string } | { phase: "ok"; lessons: Lesson[] };
 
@@ -15,6 +16,8 @@ function scrollToLesson(order: number): void {
 // 課文以 InlineText 當文字節點顯示，不當 HTML。
 export function LearnPage({ lesson }: { lesson: string | null }): ReactNode {
   const [state, setState] = useState<State>({ phase: "loading" });
+  // 這一頁一進來就算完成（design 6.3）。
+  useReadyNow();
   useEffect(() => {
     let alive = true;
     void (async () => {

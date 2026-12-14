@@ -1,6 +1,7 @@
 import { List } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import type { SpecFeature } from "../../shared/model.ts";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { GATES, GATE_LABEL, gateStates } from "../specs/ApprovalBar.tsx";
 import type { SpecItem } from "../specs/SpecIndex.tsx";
 import { Text } from "../Text.tsx";
@@ -22,6 +23,7 @@ export function MobileSpecs(): ReactNode {
       }
     })();
   }, []);
+  useReadyWhen("specs", specs !== null || error !== null);
   if (error !== null) return <p role="alert">讀不到：{error}</p>;
   if (specs === null) return <p>讀取中</p>;
   if (specs.length === 0) return <p>沒有規格</p>;
@@ -60,6 +62,7 @@ export function MobileSpecView({ name }: { name: string }): ReactNode {
     })();
   }, [name]);
 
+  useReadyWhen("spec", feature !== null || error !== null);
   if (error !== null) {
     return (
       <section>

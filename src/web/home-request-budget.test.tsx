@@ -163,6 +163,15 @@ describe("首頁 30 秒的請求預算", () => {
   });
 });
 
+describe("ready-marker 上線之後的首頁預算", () => {
+  it("首頁 main 有 data-ready，請求數仍不超過原本的上限", async () => {
+    const counts = await runHome(HOME_SECONDS);
+    expect(document.querySelector('main[data-ready="true"]'), "首頁讀完之後 main 沒有 data-ready").not.toBeNull();
+    const over = overBudget(counts);
+    expect(over, `超過預算的路徑：\n${describeOver(over)}\n全部次數：${JSON.stringify(counts)}`).toEqual([]);
+  });
+});
+
 describe("失敗訊息", () => {
   it("預算被人為壓低時，含路徑與實際次數", () => {
     const path = "/api/standing/runs";

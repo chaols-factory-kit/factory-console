@@ -241,14 +241,15 @@ describe("TimelineSection", () => {
     expect(el.textContent).toContain("讀取失敗");
   });
 
-  it("沒有計時器，不 active 不讀", async () => {
+  it("沒有計時器，不 active：第一次照讀（標記要等它），之後時間再久也不再讀", async () => {
     vi.useFakeTimers();
     const fetcher = ok(resp());
     await mount(createElement(TimelineSection, { active: false, tick: 1, tasks: [], fetcher: fetcher as never }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
     await act(async () => {
       vi.advanceTimersByTime(120_000);
     });
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 

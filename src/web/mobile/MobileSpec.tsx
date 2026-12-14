@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { RetryBar } from "../retry/RetryBar.tsx";
 import { RelationsRetryContext, useRelationsRetry } from "../relations/RelationsRetryContext.ts";
@@ -79,6 +80,10 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 登記：規格讀到或失敗；來源任務已關的話，它的關係也讀完。
+  useReadyWhen("spec", feature !== null || loadError !== null);
+  useReadyWhen("closed", closedRel.settled);
 
   if (loadError !== null) {
     return (
