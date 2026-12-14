@@ -29,10 +29,10 @@ const OK: QueueTrail = {
   removed: 1,
 };
 
-function make(opts: { pulls: PullInfo[]; trail: QueueTrail | Error; source?: "seed" | "github"; asked?: number[] }) {
+function make(opts: { pulls: PullInfo[]; trail: QueueTrail | Error; source?: "seed" | "github"; asked?: number[]; labels?: string[] }) {
   const reader = {
     ...createSeedSource(join(ROOT, "seed")),
-    listTasks: async () => [issue],
+    listTasks: async () => [opts.labels ? { ...issue, labels: opts.labels } : issue],
     listPulls: async () => opts.pulls,
     listSpecFiles: async () => [],
     getTimeline: async () => [],
@@ -97,12 +97,21 @@ describe("GET /api/tasks/:n/queue", () => {
     expect(((await gh.json()) as QueueTrail).status).toBe("ok");
   });
 
-  it("輪詢用的 /api/tasks 不讀經過", async () => {
+  // #1314：停在驗證關卡、PR 開著、沒排在佇列裡的任務，清單要讀經過才判得出「被踢」。其他任務不讀。
+  it("輪詢用的 /api/tasks 不讀經過（任務不在驗證關卡）", async () => {
+    const asked: number[] = [];
+    const app = make({ pulls: [pull(6, "open")], trail: OK, asked, labels: ["fac-in-pr"] });
+    await get(app, "/api/tasks");
+    await get(app, "/api/tasks/20");
+    expect(asked).toEqual([]);
+  });
+
+  it("輪詢用的 /api/tasks 只為驗證關卡的任務讀經過，每一次請求一次", async () => {
     const asked: number[] = [];
     const app = make({ pulls: [pull(6, "open")], trail: OK, asked });
     await get(app, "/api/tasks");
     await get(app, "/api/tasks/20");
-    expect(asked).toEqual([]);
+    expect(asked).toEqual([6, 6]);
   });
 
   it("編號不合法 400；任務不存在 404；不快取", async () => {

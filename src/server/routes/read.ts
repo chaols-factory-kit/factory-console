@@ -21,7 +21,6 @@ import type { QueueTrail } from "../../shared/queue.ts";
 import { failSeedQueue } from "../source/seed.ts";
 import type { IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
-import { failSeedQueue } from "../source/seed.ts";
 import { SIM_FAIL, seedFailsQueue, simulatedReader } from "./poll.ts";
 
 // B3 要的兩樣東西：派工表（啟動時讀好）與派工紀錄（每一次請求重讀）。
