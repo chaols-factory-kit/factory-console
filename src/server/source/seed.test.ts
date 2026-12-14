@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
 import { readRelations } from "../routes/read.ts";
-import { createSeedSource } from "./seed.ts";
+import { createSeedSource, failSeedQueue } from "./seed.ts";
 
 const SEED = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "seed");
 const src = createSeedSource(SEED);
@@ -202,6 +202,54 @@ describe("seed 來源：關係", () => {
       const r = await src.getRelations(t.number);
       expect(Array.isArray(r.sub_issues)).toBe(true);
     }
+  });
+});
+
+describe("seed 來源：合併佇列", () => {
+  it("getMergeQueue 回 ok，清單至少一筆，項目指到 seed 裡真的有的 PR", async () => {
+    const src = createSeedSource(SEED);
+    const q = await src.getMergeQueue();
+    expect(q.status).toBe("ok");
+    if (q.status !== "ok") return;
+    expect(q.entries.length).toBeGreaterThanOrEqual(1);
+    for (const e of q.entries) expect(await src.getPull(e.pull)).toBeDefined();
+  });
+
+  it("getQueueTrail：從沒進過回空陣列", async () => {
+    const t = await createSeedSource(SEED).getQueueTrail(201);
+    expect(t).toEqual({ status: "ok", events: [], enqueued: 0, removed: 0 });
+  });
+
+  it("getQueueTrail：被踢過回 22 筆，依時間排，最後一筆是被移出，含很長的原因與 ci_url", async () => {
+    const t = await createSeedSource(SEED).getQueueTrail(203);
+    expect(t.status).toBe("ok");
+    if (t.status !== "ok") return;
+    expect(t.events).toHaveLength(22);
+    expect(t.enqueued).toBe(11);
+    expect(t.removed).toBe(11);
+    const times = t.events.map((e) => Date.parse(e.at));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(t.events[21]?.kind).toBe("removed");
+    expect(t.events.some((e) => (e.reason ?? "").length >= 300)).toBe(true);
+    expect(t.events.some((e) => e.ci_url !== null)).toBe(true);
+  });
+
+  it("failSeedQueue（?seed-fail=queue）：兩個都回 unreadable，不是 off", async () => {
+    const src = failSeedQueue(createSeedSource(SEED));
+    expect((await src.getMergeQueue()).status).toBe("unreadable");
+    expect((await src.getQueueTrail(203)).status).toBe("unreadable");
+    expect((await src.listPulls()).length).toBeGreaterThan(0);
+  });
+});
+
+describe("contract.json：合併佇列的預覽情境", () => {
+  it("是合法 JSON，三個情境 from 都是 specs/merge-queue-visible/", () => {
+    const path = join(SEED, "..", ".factory", "contract.json");
+    const c = JSON.parse(readFileSync(path, "utf8")) as { preview: { scenarios: { name: string; how: string; from: string }[] } };
+    const mine = c.preview.scenarios.filter((s) => s.from === "specs/merge-queue-visible/");
+    expect(mine).toHaveLength(3);
+    expect(mine.map((s) => s.name).join("|")).toMatch(/在佇列裡.*被踢過.*讀不到/);
+    expect(mine.some((s) => s.how.includes("?seed-fail=queue"))).toBe(true);
   });
 });
 

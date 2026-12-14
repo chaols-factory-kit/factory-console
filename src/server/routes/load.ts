@@ -12,7 +12,7 @@ const STOP = Symbol("stop");
 
 // 預覽用的失敗開關只認這三個值，其他值丟掉。
 // 前端 useLoad.ts 的 SEED_FAIL_VALUES 與 contract.json 的登記要同一組，有測試守。
-export const SEED_FAIL_KEYS = ["specs", "traces", "relations-no-credential", "relations", "relations-once"] as const;
+export const SEED_FAIL_KEYS = ["specs", "traces", "relations-no-credential", "relations", "relations-once", "queue"] as const;
 type SeedFailKey = (typeof SEED_FAIL_KEYS)[number];
 
 function seedFailKeys(raw: string | undefined): Set<SeedFailKey> {

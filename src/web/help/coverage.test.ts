@@ -31,7 +31,8 @@ export function usedBlocks(files: string[]): Set<string> {
 
 // 回傳每一個問題，一條一句，指出是哪一個區塊、哪一課。
 // 容許有說明、但前端沒有入口的區塊。說明留在 CONTEXT.md 給人讀。
-export const NO_ENTRY_OK: ReadonlySet<string> = new Set(["產線圖"]);
+// 「現在誰在動」「合併佇列的經過」的畫面是 merge-queue-visible 塊 4 才做；做完要從這裡拿掉。
+export const NO_ENTRY_OK: ReadonlySet<string> = new Set(["產線圖", "現在誰在動", "合併佇列的經過"]);
 
 export function coverageProblems(used: Set<string>, contextText: string): string[] {
   const { blocks, lessons } = parseBlockHelp(contextText);
