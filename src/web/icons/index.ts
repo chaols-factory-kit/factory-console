@@ -115,6 +115,8 @@ export const GoTo = IconArrowRight;
 // 開到別的網站（新分頁）。
 export const External = IconExternalLink;
 export const GoBack = IconArrowBackUp;
+// 產線圖卡片右上角：標出這一筆的家族。
+export const Family = IconGitFork;
 export const Parent = IconArrowUp;
 export const Child = IconArrowDown;
 
