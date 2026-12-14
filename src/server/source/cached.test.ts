@@ -71,6 +71,14 @@ function fake(opts: { tasks?: () => IssueRef[]; pulls?: () => PullInfo[]; specs?
         ),
       );
     },
+    async getMergeQueue() {
+      hit("getMergeQueue");
+      return { status: "off" };
+    },
+    async getQueueTrail() {
+      hit("getQueueTrail");
+      return { status: "ok", events: [], enqueued: 0, removed: 0 };
+    },
     async getPull() {
       return undefined;
     },
@@ -97,6 +105,19 @@ function fake(opts: { tasks?: () => IssueRef[]; pulls?: () => PullInfo[]; specs?
   };
   return { inner, calls, fail };
 }
+
+describe("cached：合併佇列不進快取", () => {
+  it("getMergeQueue 與 getQueueTrail 每次都透傳到 inner", async () => {
+    const f = fake();
+    const c = createCachedSource(f.inner, () => 0);
+    await c.getMergeQueue();
+    await c.getMergeQueue();
+    await c.getQueueTrail(7);
+    await c.getQueueTrail(7);
+    expect(f.calls.getMergeQueue).toBe(2);
+    expect(f.calls.getQueueTrail).toBe(2);
+  });
+});
 
 describe("cached：關掉的任務", () => {
   it("(a) 清單回 closed，第二次 getTimeline 與 getRelations 不再呼叫 inner", async () => {

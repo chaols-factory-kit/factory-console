@@ -238,6 +238,9 @@ export function createCachedSource(
 
     getPull: (number) => inner.getPull(number),
     getDiff: (number) => inner.getDiff(number),
+    // 佇列變得快，不進快取，直接透傳。
+    getMergeQueue: () => inner.getMergeQueue(),
+    getQueueTrail: (pull) => inner.getQueueTrail(pull),
     listEvidence: (number) => inner.listEvidence(number),
     readEvidence: (number, path) => inner.readEvidence(number, path),
 
