@@ -15,6 +15,8 @@ import { anomalyWaitingItems, computeWaitingItems } from "../line/waiting.ts";
 import type { Source } from "../config.ts";
 import { relate, type RawResult } from "../relations/relate.ts";
 import { readSettings } from "../settings/read.ts";
+import type { QueueTrail } from "../../shared/queue.ts";
+import { failSeedQueue } from "../source/seed.ts";
 import type { IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
 import { SIM_FAIL, simulatedReader } from "./poll.ts";
@@ -279,6 +281,27 @@ export function registerReadRoutes(
       return c.json(number === seedCacheNumber(source, c.req.query("seed-cache")) ? { ...task, cached_at: SEED_CACHE_AT } : task);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
+    }
+  });
+
+  // 合併佇列的經過。只在開詳細頁時打一次，不放進輪詢。讀不到回 unreadable 與原因，不回空陣列。
+  app.get("/api/tasks/:number/queue", async (c) => {
+    if (!/^\d+$/.test(c.req.param("number"))) return c.text("任務編號不合法", 400);
+    if (!reader) return c.text("找不到", 404);
+    const number = Number(c.req.param("number"));
+    c.header("Cache-Control", "no-store");
+    const queueReader =
+      source === "seed" && (c.req.query("seed-fail") ?? "").split(",").includes("queue") ? failSeedQueue(reader) : reader;
+    try {
+      const [issues, pulls] = await Promise.all([reader.listTasks(), reader.listPulls()]);
+      if (!issues.some((i) => i.number === number)) return c.text("找不到", 404);
+      const matched = matchPulls(number, pulls);
+      // 開著的優先；都關了就取編號最大的那一個。
+      const pull = matched.filter((p) => p.state === "open").at(-1) ?? [...matched].sort((a, b) => a.number - b.number).at(-1);
+      if (!pull) return c.json({ status: "ok", events: [], enqueued: 0, removed: 0 } satisfies QueueTrail);
+      return c.json(await queueReader.getQueueTrail(pull.number));
+    } catch (e) {
+      return c.json({ status: "unreadable", reason: e instanceof Error ? e.message : String(e) } satisfies QueueTrail);
     }
   });
 

@@ -1,4 +1,5 @@
 import type { ContainersResult, EventResult, StandingRuns } from "../shared/model.ts";
+import type { QueueTrail } from "../shared/queue.ts";
 import { isRemoved } from "./showcase/Removed.tsx";
 
 // 展示版的快照沒收這一條路徑：404，內容是 {removed}。不是讀 Docker 失敗。
@@ -21,6 +22,19 @@ export async function fetchContainers(number: number, opts: { fetch?: typeof fet
   const body = (await res.json()) as Partial<ContainersResult> | null;
   if (body?.status === "ok" && Array.isArray(body.containers)) return body as ContainersResult;
   if (body?.status === "unreadable" && typeof body.reason === "string") return body as ContainersResult;
+  throw new Error("回應讀不懂");
+}
+
+// 合併佇列的經過。只送任務編號。讀不到（網路、HTTP 錯誤、回應讀不懂）丟錯，由呼叫端標成讀取失敗。
+export async function fetchQueueTrail(number: number, opts: { fetch?: typeof fetch } = {}): Promise<QueueTrail> {
+  const doFetch = opts.fetch ?? fetch;
+  // 預覽情境：網址的 seed-fail 含 queue 才帶開關。server 只在 seed 模式才讀它。
+  const failing = (new URLSearchParams(globalThis.location?.search ?? "").get("seed-fail") ?? "").split(",").includes("queue");
+  const res = await doFetch(`/api/tasks/${number}/queue${failing ? "?seed-fail=queue" : ""}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as Partial<QueueTrail> | null;
+  if (body?.status === "ok" && Array.isArray(body.events)) return body as QueueTrail;
+  if (body?.status === "unreadable" && typeof body.reason === "string") return body as QueueTrail;
   throw new Error("回應讀不懂");
 }
 

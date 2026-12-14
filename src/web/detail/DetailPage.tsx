@@ -27,7 +27,10 @@ import { CacheNote } from "./CacheNote.tsx";
 import { ContainerSlot } from "./ContainerSlot.tsx";
 import { FactoryPanel } from "./FactoryPanel.tsx";
 import { JumpBar, type JumpItem } from "./JumpBar.tsx";
+import { MovingNow } from "./MovingNow.tsx";
 import { PullCard } from "./PullCard.tsx";
+import { QueueTrail } from "./QueueTrail.tsx";
+import { useQueueTrail } from "./useQueueTrail.ts";
 import { StationTabs } from "./StationTabs.tsx";
 import { TaskBody } from "./TaskBody.tsx";
 import { TaskSummary } from "./TaskSummary.tsx";
@@ -137,6 +140,27 @@ function Relations({
   );
 }
 
+// 「現在誰在動」與「合併佇列的經過」吃同一份經過：開詳細頁讀一次，兩塊共用。
+function QueueBlocks({
+  task,
+  tasks,
+  relations,
+  now,
+}: {
+  task: Task;
+  tasks: Task[];
+  relations: RelationsState | undefined;
+  now: string;
+}): ReactNode {
+  const trail = useQueueTrail(task.number);
+  return (
+    <>
+      <MovingNow task={task} tasks={tasks} relations={relations} trail={trail} now={now} />
+      <QueueTrail state={trail} />
+    </>
+  );
+}
+
 // 跳轉的目標都是主欄區塊的外框 id（前綴 detail-，不跟首頁的錨點撞名）。
 const JUMPS: JumpItem[] = [
   { id: "detail-walked", label: "經過" },
@@ -224,6 +248,7 @@ export function DetailPage({
       <Top task={task} now={now} onReloaded={setFresh} tasks={tasks} relations={relations} />
       <JumpBar items={JUMPS} />
       <BlockedNow task={task} tasks={tasks} relations={relations} />
+      <QueueBlocks task={task} tasks={tasks} relations={relations} now={now} />
       <div className="detail-columns">
         <div className="detail-main" data-column="main">
           <div id="detail-walked">
