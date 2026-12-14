@@ -154,9 +154,9 @@ describe("WaitingList", () => {
     }
   });
 
-  it("沒有待決定的任務：這一區寫「沒有」，沒有卡", async () => {
+  it("沒有待決定的任務：這一區寫「沒有任務待決定」，沒有卡", async () => {
     const host = await mount(<WaitingList tasks={[]} now={NOW} />);
-    expect(host.querySelector(".waiting-empty")!.textContent).toBe("沒有");
+    expect(host.querySelector(".waiting-empty")!.textContent).toBe("沒有任務待決定");
     expect(host.querySelector("[data-card]")).toBeNull();
   });
 
