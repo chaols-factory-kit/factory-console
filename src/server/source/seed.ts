@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { listDirCached, readBytesCached, readJsonCached, readTextCached } from "../local/fs-cache.ts";
+import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
 import type {
   DefaultBranchFile,
   EvidenceBlob,
@@ -24,6 +25,27 @@ interface SeedIssue extends IssueRef {
 }
 interface SeedPull extends PullInfo {
   diff: string;
+}
+
+interface SeedQueueFile {
+  entries?: QueueEntry[];
+  // 鍵是 PR 編號。沒有的 PR 從沒進過佇列。
+  trails?: Record<string, QueueEvent[]>;
+}
+
+// 預覽 ?seed-fail=queue：佇列清單與經過都讀不到。只放在 seed 這一側，github.ts 叫不到它。
+// 訊息寫死，不含路徑與憑證。
+export function failSeedQueue(reader: ReadSource): ReadSource {
+  const reason = "預覽模擬的佇列讀取失敗";
+  return {
+    ...reader,
+    async getMergeQueue() {
+      return { status: "unreadable", reason };
+    },
+    async getQueueTrail() {
+      return { status: "unreadable", reason };
+    },
+  };
 }
 
 function readJson<T>(path: string): T {
@@ -88,6 +110,10 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     ...issue,
     updated_at: issue.updated_at ?? issue.created_at,
   });
+  const queueFile = (): SeedQueueFile | undefined => {
+    const path = join(seedDir, "merge-queue.json");
+    return existsSync(path) ? readJson<SeedQueueFile>(path) : undefined;
+  };
   const strip = ({ diff: _diff, ...pull }: SeedPull): PullInfo => pull;
 
   const source: ReadSource = {
@@ -149,12 +175,19 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async getDiff(number) {
       return pulls().find((x) => x.number === number)?.diff;
     },
-    // 預覽的佇列資料屬於塊 2（seed/merge-queue.json）。在那之前預覽沒開佇列、沒有經過。
+    // 預覽的佇列資料在 seed/merge-queue.json。檔不在就當預覽沒開佇列、沒有經過。
     async getMergeQueue() {
-      return { status: "off" };
+      const f = queueFile();
+      return f ? { status: "ok", entries: f.entries ?? [] } : { status: "off" };
     },
-    async getQueueTrail() {
-      return { status: "ok", events: [], enqueued: 0, removed: 0 };
+    async getQueueTrail(pull) {
+      const events = queueFile()?.trails?.[String(pull)] ?? [];
+      return {
+        status: "ok",
+        events,
+        enqueued: events.filter((e) => e.kind === "enqueued").length,
+        removed: events.filter((e) => e.kind === "removed").length,
+      };
     },
     async listSpecFiles(onProgress): Promise<SpecFile[]> {
       const root = join(seedDir, "specs");

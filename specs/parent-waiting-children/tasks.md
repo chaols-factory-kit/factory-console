@@ -25,11 +25,12 @@
   - _Requirements: 1.1, 2.2_
   - _Boundary: 判斷與資料_
 
-- [ ] 2. 畫面
-- [ ] 2.1 卡片與詳細頁畫三種
+- [x] 2. 畫面
+- [x] 2.1 卡片與詳細頁畫三種
   - `src/web/map/MapCard.tsx`、`cardState.ts`、`classify.ts`、`src/web/detail/BlockedNow.tsx`、`TaskSummary.tsx`：照 `ui/plan-a.html`。列出數沿用 `BLOCKERS_SHOWN`
   - 可觀察完成狀態：`MapCard.test.tsx` 看得到：「在等子任務」加編號；超過 3 筆寫「另 N 筆」；停在待裁決的那一筆旁邊寫「等廠主」與來源；`spawning` 寫「在等規格站補開子任務 N/M」；`merging` 寫「子任務都關了，等合併」；`unknown` 寫原因；母任務的卡片狀態是等待中，不是等廠主。`relations-budget.test.ts` 加一筆母任務與 10 筆子任務，請求數與沒有它時一樣
   - 驗證站證據：seed 模式錄首頁規格框那張母任務卡，與它的詳細頁
+  - _偏離原計畫：規格寫子任務停在待裁決時畫「等廠主」，但 `src/web/wording.test.ts` 規定 `src/web/` 的畫面字串不含「等廠主」（已換成「待決定」），而設計第 6.3 節也寫「字由 `stateText` 出，不新寫」。改成「待決定・來源：實作站」，沒有來源就只寫「待決定」，字取自 `stateText("waiting")`。`cardState.ts` 的 `cardState` 已由第 1 塊的 `QUEUED_STATE` 涵蓋三種，只有 `shownState` 補了三種。`TaskSummary.tsx` 讀 `shownState`，沒有另改。_
   - _Requirements: 1.1, 1.4, 2.1, 2.2, 2.4, 3.1, 3.2, 3.3_
   - _Boundary: 畫面_
 

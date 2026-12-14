@@ -28,7 +28,7 @@ const LABELS: Record<number, string[]> = {
   402: ["fac-ready", "fac-gate-pm", "fac-kind-feature"],
 };
 
-function make(opts: { failRoutes?: string[] } = {}) {
+function make(opts: { failRoutes?: string[]; queueOff?: boolean } = {}) {
   const calls: { route: string; params: Record<string, unknown> }[] = [];
   const octokit: EventRequester = {
     request: async (route, params = {}) => {
@@ -40,7 +40,9 @@ function make(opts: { failRoutes?: string[] } = {}) {
       return { data: { html_url: "https://example.test/x" } };
     },
   };
-  const reader = createSeedSource(seedDir);
+  const seedReader = createSeedSource(seedDir);
+  // 預覽資料現在開著合併佇列。要測直接合併就明講佇列沒開。
+  const reader = opts.queueOff ? { ...seedReader, getMergeQueue: async () => ({ status: "off" as const }) } : seedReader;
   const events = createEventContext({ octokit, owner: "o", repo: "r", reader, account: "seed-owner" });
   const app = createApp({
     port: PORT,
@@ -448,7 +450,7 @@ describe("POST /api/pulls/:number/review", () => {
 
 describe("POST /api/pulls/:number/merge", () => {
   it("證據算數、head sha 對得上就合併", async () => {
-    const t = make();
+    const t = make({ queueOff: true });
     const r = await t.post("/api/pulls/203/merge", { headSha: "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f" });
     expect(r.json.ok).toBe(true);
     expect(t.writes()[0]!.route).toBe("PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge");

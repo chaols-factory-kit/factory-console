@@ -21,16 +21,18 @@
   - _Requirements: 1.1_
   - _Boundary: 佇列讀取與型別_
 
-- [ ] 2. 名詞表與預覽資料
-- [ ] 2.1 預覽初始資料與情境
+- [x] 2. 名詞表與預覽資料
+- [x] 2.1 預覽初始資料與情境
   - `seed/` 加三種：在佇列裡（有位置）、被踢過（多筆經過，含 22 筆與很長的原因）、讀不到（網址加 `?seed-fail=queue`）；新增 `seed/merge-queue.json`；`src/server/source/seed.ts` 讀它並回 `QueueState`、`QueueTrail`
   - 改 `contract.json` 的 `preview.scenarios`：加三個情境，`from` 為 `specs/merge-queue-visible/`（任務內文要寫明這句，實作站才准改那一份）
   - 可觀察完成狀態：`contract.json` 是合法 JSON，`scenarios` 多三條且 `from` 為 `specs/merge-queue-visible/`；seed 來源的 `getMergeQueue` 回 `ok` 且清單含至少一筆；加 `?seed-fail=queue` 回 `unreadable`；`getQueueTrail` 對「從沒進過」回空陣列、對「被踢過」回 22 筆；`scripts/seed-verify` 與既有的 seed 計數測試仍綠
+  - _偏離原計畫：`?seed-fail=queue` 在 seed 來源這一層做成 `failSeedQueue(reader)` 包裝（`seed.ts`），不是 `createSeedSource` 看網址。網址在 route 才看得到，route 接上是 3.1。這一塊只把 `queue` 加進 server 與前端 `useLoad.ts` 的 seed-fail 白名單（測試守三處一致）。_
   - _Requirements: 3.3, 3.4, 3.6_
   - _Boundary: 名詞表與預覽資料_
-- [ ] 2.2 名詞表
+- [x] 2.2 名詞表
   - `CONTEXT.md`：「這個產品」新增「合併中」，寫明不算待決定並附 `_避免_`；「區塊說明」新增「現在誰在動」與「合併佇列的經過」；「目前」那條的「合併 PR」改寫成送進合併佇列
   - 可觀察完成狀態：`CONTEXT.md` 有「合併中」一條含 `_避免_`、有兩條區塊說明且名稱同區塊標題；「目前」那一段的文字含「合併佇列」；既有的名詞表檢查（若有）綠
+  - _偏離原計畫：三處跟原本寫的不同。(1) 「現在誰在動」的說明不寫「等廠主」三個字，改寫「輪到廠主，那一列寫理由」，因為 `blockHelp.test.ts` 禁止「這個產品」那一節出現「等廠主」。畫面上那一列要寫什麼字仍以 Requirement 2 第 11 條為準。(2) 兩條區塊說明的「想了解更多」指到既有的「待決定」，不新增學習順序的課，因為 `statusHelp.test.ts` 釘死 20 課。(3) `coverage.test.ts` 的 `NO_ENTRY_OK` 暫時加這兩個區塊，塊 4 做出畫面時要拿掉。`blockHelp.test.ts` 的區塊名單也補了這兩個。_
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: 名詞表與預覽資料_
 

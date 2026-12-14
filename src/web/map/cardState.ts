@@ -16,6 +16,8 @@ export function cardState(task: Task, view: BlockView | undefined): StateKind | 
 export function shownState(task: Task, view: BlockView | undefined): StateKind | null {
   const place = task.place;
   if (place === null) return null;
-  if (place.state === "queued" && view?.kind === "waiting") return "holding";
+  if (place.state === "queued" && (view?.kind === "waiting" || view?.kind === "children" || view?.kind === "spawning" || view?.kind === "merging")) {
+    return "holding";
+  }
   return place.state;
 }

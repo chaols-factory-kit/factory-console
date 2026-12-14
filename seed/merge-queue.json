@@ -1,0 +1,31 @@
+{
+  "entries": [
+    { "pull": 202, "position": 1, "state": "QUEUED" }
+  ],
+  "trails": {
+    "203": [
+      { "at": "2026-01-10T01:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T01:20:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": "https://example.invalid/actions/runs/9001" },
+      { "at": "2026-01-10T03:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T03:25:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": null },
+      { "at": "2026-01-10T05:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T05:10:00Z", "kind": "removed", "reason": "MERGE_CONFLICT", "ci_url": null },
+      { "at": "2026-01-10T07:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T07:30:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": "https://example.invalid/actions/runs/9004" },
+      { "at": "2026-01-10T09:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T09:15:00Z", "kind": "removed", "reason": "QUEUE_CONFIGURATION_CHANGED", "ci_url": null },
+      { "at": "2026-01-10T11:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T11:40:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": "https://example.invalid/actions/runs/9006" },
+      { "at": "2026-01-10T13:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T13:20:00Z", "kind": "removed", "reason": "ALREADY_MERGED_OR_CLOSED_BY_SOMEONE_ELSE", "ci_url": null },
+      { "at": "2026-01-10T15:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T15:35:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": "https://example.invalid/actions/runs/9008" },
+      { "at": "2026-01-10T17:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T17:05:00Z", "kind": "removed", "reason": "MERGE_CONFLICT", "ci_url": null },
+      { "at": "2026-01-10T19:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T19:45:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": "https://example.invalid/actions/runs/9010" },
+      { "at": "2026-01-10T21:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-01-10T21:30:00Z", "kind": "removed", "reason": "合併群組的檢查失敗：整合測試 packages/console/src/server/routes/read.test.ts 在 merge group 裡逾時，重跑三次都在同一個案例卡住。log 顯示它在等一個永遠不會回來的假 GitHub 回應；本機單獨跑會過，所以只有拿 main 加上這一筆一起跑才會重現。需要有人先確認是測試的假回應漏了一條，還是這一筆真的改到了請求順序，再決定要不要重新送進去。這一段是為了預覽「原因很長」的截斷與 Tooltip 而寫的，所以故意寫到超過三百個字：它要長到卡片上一定放不下，才看得出截斷的位置、省略號，以及停上去之後 Tooltip 裡的全文有沒有完整出現，沒有被切掉最後一句。", "ci_url": null }
+    ]
+  }
+}
