@@ -112,6 +112,7 @@ export function HelpDialog({
   if (state.phase === "loading") content = <p>讀取中</p>;
   else if (state.phase === "error") content = <p role="alert">讀不到說明：{state.reason}</p>;
   else if (state.help === null) content = <p>這一區還沒有說明</p>;
+  else if (state.help.plain !== undefined) content = <Body text={state.help.plain} />;
   else {
     const h = state.help;
     const learnBase = mobile ? "#/m/learn/" : "#/learn/";

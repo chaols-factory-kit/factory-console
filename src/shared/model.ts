@@ -65,6 +65,7 @@ export interface BlockHelp {
   name: string;
   what: string;
   terms: string;
+  plain?: string;
   todo?: string;
   learn?: string;
 }
