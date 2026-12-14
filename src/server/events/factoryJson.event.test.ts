@@ -103,6 +103,19 @@ describe("commitFactoryJson", () => {
     expect(t.writes()).toHaveLength(0);
   });
 
+  it("requirements 送 stop-if-ui：寫得進去", async () => {
+    const t = make();
+    const cells = { ...allAuto, requirements: "stop-if-ui" };
+    expect((await commitFactoryJson(t.ctx, { cells, sha: SHA })).ok).toBe(true);
+    expect(sentOf(t.writes()[0]!).dispatch.gates).toEqual(cells);
+  });
+
+  it("別格送 stop-if-ui：不送", async () => {
+    const t = make();
+    expect((await commitFactoryJson(t.ctx, { cells: { ...allAuto, design: "stop-if-ui" }, sha: SHA })).ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
   it("呼叫的 contents 路徑只有 .factory/factory.json", async () => {
     const t = make();
     await commitFactoryJson(t.ctx, ok);

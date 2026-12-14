@@ -1,6 +1,12 @@
 import type { Task } from "../../shared/model.ts";
+import { isQueued } from "../../shared/queue.ts";
 import { QUEUED_STATE, type BlockView } from "../../shared/waiting-on.ts";
 import type { StateKind } from "../state/StateIcon.tsx";
+
+// 卡片的「合併中」標記：PR 還開著、排在合併佇列裡。讀不到佇列時 pulls 沒有 queue，所以不帶。
+export function isMerging(task: Task): boolean {
+  return isQueued(task);
+}
 
 // 卡片左上角的狀態圖示。排隊的任務看分類：等待中是沙漏，關聯未知是斷開的連結，其餘照 place.state。
 // 對照表與擋住者圖示共用（QUEUED_STATE）。

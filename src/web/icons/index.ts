@@ -128,7 +128,7 @@ export const ChangeSame = IconEqual;
 export const Expanded = IconChevronDown;
 export const Collapsed = IconChevronRight;
 
-// 十六個框各自的圖示。
+// 十五個框各自的圖示。
 export const BoxIcon: Record<Box, typeof IconFlag> = {
   異常: IconCircleX,
   入口: IconInbox,
@@ -142,7 +142,6 @@ export const BoxIcon: Record<Box, typeof IconFlag> = {
   待補充: IconInfoCircle,
   待裁決: IconSignRight,
   不處理: IconCircleOff,
-  畫面稿: IconLayoutDashboard,
   規格關卡: IconFlag,
   審查關卡: IconFlag,
   驗證關卡: IconFlag,

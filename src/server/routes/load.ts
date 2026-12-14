@@ -5,6 +5,8 @@ import type { Source } from "../config.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import { slimClosed } from "../poll/slim.ts";
 import type { OnProgress, ReadSource, SpecFile } from "../source/types.ts";
+import { readQueueInput } from "../line/queue.ts";
+import { failSeedQueue } from "../source/seed.ts";
 import { assembleTasks, readRelations, readTimelines, type LineContext } from "./read.ts";
 
 // 擋住進入的某一類失敗後丟這個，讓其他類停手。事件已經送出，不再有第二個。
@@ -172,6 +174,8 @@ export function registerLoadRoutes(
       // 擋住進入的四類都 done 才送 ready。
       const [{ issues, timelines, relationsP }, pulls] = await Promise.all([afterTasks, pullsP]);
 
+      // 佇列讀不到不擋進入：readQueueInput 自己把失敗記成 unreadable。
+      const queue = await readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls);
       const noTraces: TraceIndex = { get: () => [] };
       // 兩類各自決定：成功就用讀到的，失敗或還沒結束就用空的。
       const readySpecs = late.specs?.ok ? late.specs.v : [];
@@ -179,7 +183,7 @@ export function registerLoadRoutes(
       // ready 送出時兩類都已結束：ready 本身就是用成功的那幾類組的那一次，不再組。
       const bothSettled = late.specs !== undefined && late.traces !== undefined;
       try {
-        const tasks = slimClosed(filterBoard(assembleTasks(issues, timelines, pulls, readySpecs, line, readyTraces), board));
+        const tasks = slimClosed(filterBoard(assembleTasks(issues, timelines, pulls, readySpecs, line, readyTraces, undefined, queue), board));
         emit({ type: "ready", info, tasks });
       } catch (e) {
         emit({ type: "fail", key: "tasks", reason: message(e) });
@@ -197,7 +201,7 @@ export function registerLoadRoutes(
                   type: "tasks",
                   tasks: slimClosed(
                     filterBoard(
-                      assembleTasks(issues, timelines, pulls, s.ok ? s.v : [], line, t.ok ? t.v : noTraces),
+                      assembleTasks(issues, timelines, pulls, s.ok ? s.v : [], line, t.ok ? t.v : noTraces, undefined, queue),
                       board,
                     ),
                   ),

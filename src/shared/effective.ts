@@ -4,6 +4,8 @@
 import type { EffectiveGates, GateCell, GateSettings, Task } from "./model.ts";
 
 export const REVIEW_GATE = "review";
+// stop-if-ui 只對這一格有意思。
+export const REQUIREMENTS_GATE = "requirements";
 
 const labelsOf = (t: Pick<Task, "gate_labels"> | undefined): string[] => t?.gate_labels ?? [];
 
@@ -27,13 +29,23 @@ export function effective(
   return { cells: { ...settings.cells }, source: "default", multiple: false };
 }
 
-// 任何一格 stop → auto 就是改鬆。from 沒有的格、不是 stop 的格都不算。
+// 鬆緊：stop < stop-if-ui < auto。unreadable 不在比較裡。
+const LOOSENESS: Record<string, number> = { stop: 0, "stop-if-ui": 1, auto: 2 };
+
+function looser(from: GateCell | undefined, to: GateCell | undefined): boolean {
+  if (from === undefined || to === undefined) return false;
+  const a = LOOSENESS[from];
+  const b = LOOSENESS[to];
+  return a !== undefined && b !== undefined && b > a;
+}
+
+// 任何一格比原來鬆就是改鬆。from 沒有的格、unreadable 都不算。
 // 單一任務與新任務的 from 是該任務現在實際生效的五格（新任務是整座工廠的預設）。
 export function isLoosening(from: Record<string, GateCell>, to: Record<string, GateCell>): boolean {
-  return Object.keys(to).some((id) => from[id] === "stop" && to[id] === "auto");
+  return Object.keys(to).some((id) => looser(from[id], to[id]));
 }
 
 // 被放掉的格，照 to 的順序。
 export function releasedGates(from: Record<string, GateCell>, to: Record<string, GateCell>): string[] {
-  return Object.keys(to).filter((id) => from[id] === "stop" && to[id] === "auto");
+  return Object.keys(to).filter((id) => looser(from[id], to[id]));
 }

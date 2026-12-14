@@ -1,8 +1,12 @@
 // 一次 /api/poll 打 GitHub 的預算。數字只定義在這裡，測試與文件引用這裡。
 // 規格：specs/github-budget/design.md 6.3。
 
-// 暖的一次（memo 已暖、資料不放開著的 PR）：repo、tree、branches、issues 一頁、pulls 一頁。
-export const WARM_POLL_BUDGET = 6;
+// 每一輪讀一次合併佇列：GraphQL 清單 1、預設分支的 ruleset 1（getMergeQueue，specs/merge-queue-visible 1.1）。
+// 經過（getQueueTrail）只在詳細頁與「停在驗證關卡、PR 開著、沒排在佇列」的任務讀，固定資料裡沒有那種任務。
+export const QUEUE_READS = 2;
+
+// 暖的一次（memo 已暖、資料不放開著的 PR）：repo、tree、branches、issues 一頁、pulls 一頁，加佇列。
+export const WARM_POLL_BUDGET = 6 + QUEUE_READS;
 
 // 一頁最多 100 筆（github.ts 的 PER_PAGE）。沒有資料也要讀一頁。
 const PER_PAGE = 100;
@@ -22,12 +26,12 @@ export function coldPollBudget(fixture: PollFixtureSize): number {
   const specs = 1 + 1 + fixture.specBlobs + 1;
   const tasks = pages(fixture.issues) + fixture.issues;
   const pulls = pages(fixture.pulls) + 4 * fixture.pulls;
-  return specs + tasks + pulls;
+  return specs + tasks + pulls + QUEUE_READS;
 }
 
 // 暖的一次，資料裡有開著的 PR：開著的 PR 的細節不進 memo，每次重讀那 4 次。
 // 底數用實測校正：暖的平常次數是 5（repo、tree、branches、issues、pulls），不是設計寫的 4。
-const WARM_BASE = 5;
+const WARM_BASE = 5 + QUEUE_READS;
 export function warmPollBudgetWithOpen(openPulls: number): number {
   return WARM_BASE + 4 * openPulls;
 }
@@ -62,7 +66,7 @@ export function openListBudget(size: Pick<OpenPollSize, "vanished" | "vanishedPu
 
 // 整輪：清單、消失的，加上規格與開著的 PR 細節（沿用既有的數字）。
 export function warmOpenPollBudget(size: OpenPollSize): number {
-  return openListBudget(size) + OPEN_SPEC_READS + 4 * size.openPulls;
+  return openListBudget(size) + OPEN_SPEC_READS + QUEUE_READS + 4 * size.openPulls;
 }
 
 export interface OverBudget {

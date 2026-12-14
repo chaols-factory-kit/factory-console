@@ -1,4 +1,5 @@
 import type { ImpersonatedNote, PullNote, PullRequest } from "../../shared/model.ts";
+import type { QueueState } from "../../shared/queue.ts";
 import type { PullInfo } from "../source/types.ts";
 import { EVIDENCE_TITLE, RISK_TITLE } from "./comments.ts";
 
@@ -47,7 +48,15 @@ function impersonatedOf(pull: PullInfo, account: string | null): ImpersonatedNot
   return out;
 }
 
-export function toPullRequest(pull: PullInfo, account: string | null): PullRequest {
+// 開著的 PR 排在佇列裡才有值。佇列沒開、讀不到、PR 已合併或關閉都是 undefined（不帶欄位）。
+export function queueOf(pull: Pick<PullInfo, "number" | "state">, queue: QueueState | undefined): PullRequest["queue"] {
+  if (pull.state !== "open" || queue?.status !== "ok") return undefined;
+  const entry = queue.entries.find((e) => e.pull === pull.number);
+  return entry ? { position: entry.position, state: entry.state } : undefined;
+}
+
+export function toPullRequest(pull: PullInfo, account: string | null, queue?: QueueState): PullRequest {
+  const inQueue = queueOf(pull, queue);
   const evidenceNotes = notesOf(pull, "## 證據", account);
   const riskNotes = notesOf(pull, "## 風險說明", account);
   // 有對得上 head 的就用它，不然給最新的一則，讓畫面標舊的。
@@ -63,5 +72,6 @@ export function toPullRequest(pull: PullInfo, account: string | null): PullReque
     evidence,
     evidence_valid: valid.length > 0,
     impersonated_notes: impersonatedOf(pull, account),
+    ...(inQueue ? { queue: inQueue } : {}),
   };
 }

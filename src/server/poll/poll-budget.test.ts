@@ -62,6 +62,9 @@ function fakeOctokit(opts: { openPulls?: boolean } = {}) {
     "GET /repos/{owner}/{repo}/issues/{issue_number}/comments": [],
     "GET /repos/{owner}/{repo}/commits/{ref}/check-runs": { check_runs: [] },
     "GET /repos/{owner}/{repo}/commits/{ref}/status": { statuses: [] },
+    // 合併佇列：清單一次、ruleset 一次。
+    "POST /graphql": { data: { repository: { defaultBranchRef: { name: "main", mergeQueue: { entries: { nodes: [] } } } } } },
+    "GET /repos/{owner}/{repo}/rules/branches/{branch}": [{ type: "merge_queue" }],
   };
   const octokit: OctokitLike = {
     async request(route) {
@@ -152,8 +155,9 @@ describe("/api/poll 打 GitHub 的次數預算", () => {
     expect(openListBudget({})).toBe(2);
     expect(openListBudget({ vanished: 3 })).toBe(2 + 3 * 2);
     expect(openListBudget({ vanished: 1, vanishedPulls: 1 })).toBe(2 + 2 + 5);
-    expect(warmOpenPollBudget({ openPulls: 2 })).toBe(13);
-    expect(warmOpenPollBudget({ openPulls: 0, vanished: 2 })).toBe(2 + 4 + 3);
+    // 每一輪多讀一次合併佇列（QUEUE_READS = 2）。
+    expect(warmOpenPollBudget({ openPulls: 2 })).toBe(13 + 2);
+    expect(warmOpenPollBudget({ openPulls: 0, vanished: 2 })).toBe(2 + 4 + 3 + 2);
   });
 
   it("開著的版本：夾具對兩種大小各產出指定的開著與已關筆數", () => {

@@ -72,6 +72,35 @@ describe("handlingOf：design 6.1 八條", () => {
     expect(handlingOf(task(), settings, null, item("requirements"))).toBe("owner");
     expect(handlingOf(task(), settings, null, item("tasks"))).toBe("owner");
   });
+  describe("stop-if-ui", () => {
+    const sui = {
+      ...settings,
+      presets: [
+        { id: "p", name: "全停", label: "fac-gate-p", gates: { design: "stop", requirements: "stop" } },
+        { id: "q", name: "有畫面才停", label: "fac-gate-q", gates: { design: "stop", requirements: "stop-if-ui" } },
+      ],
+      cells: { ...settings.cells, requirements: "stop-if-ui", design: "stop-if-ui" },
+    } as unknown as GateSettings;
+    const req = (has_ui?: true): Pick<WaitingItem, "cell" | "hold" | "has_ui"> => ({ cell: "requirements", ...(has_ui ? { has_ui } : {}) });
+    it("requirements 有畫面回 owner", () => {
+      expect(handlingOf(task(), sui, null, req(true))).toBe("owner");
+    });
+    it("requirements 沒有畫面回 auto", () => {
+      expect(handlingOf(task(), sui, null, req())).toBe("auto");
+    });
+    it("其他格出現它回 owner", () => {
+      expect(handlingOf(task(), sui, null, { cell: "design", has_ui: true })).toBe("owner");
+      expect(handlingOf(task(), sui, null, { cell: "design" })).toBe("owner");
+    });
+    it("任務貼模式標籤時照標籤的值，蓋過全域", () => {
+      expect(handlingOf(task({ gate_labels: ["fac-gate-p"] }), sui, null, req())).toBe("owner");
+      expect(handlingOf(task({ gate_labels: ["fac-gate-q"] }), sui, null, req())).toBe("auto");
+      expect(handlingOf(task({ gate_labels: ["fac-gate-q"] }), sui, null, req(true))).toBe("owner");
+    });
+    it("前面的條件仍先判", () => {
+      expect(handlingOf(task({ level: "major" }), sui, null, req())).toBe("owner");
+    });
+  });
   it("gate_labels 沒有欄位不丟錯", () => {
     expect(handlingOf(task({ gate_labels: undefined }), settings, null, item("design"))).toBe("auto");
   });

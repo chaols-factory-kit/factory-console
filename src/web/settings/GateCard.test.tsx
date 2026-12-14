@@ -43,6 +43,13 @@ describe("GateCard", () => {
     expect(document.querySelector('[data-gate="tasks"]')!.textContent).toContain("：讀不懂");
   });
 
+  it("stop-if-ui 顯示「有畫面才停」而不是讀不懂", async () => {
+    const s = settings();
+    const cells = { requirements: "stop-if-ui", design: "stop" } as unknown as typeof s.cells;
+    await mount(<GateCard task={task(1)} settings={{ ...s, cells }} />);
+    expect(document.querySelector('[data-gate="requirements"]')!.textContent).toContain("：有畫面才停");
+  });
+
   it("子任務沿用時沒有可按的鈕", async () => {
     await mount(<GateCard task={task(2)} parent={task(1, { gate_labels: ["fac-gate-autopilot"] })} settings={settings()} />);
     expect(pressable()).toEqual([]);
