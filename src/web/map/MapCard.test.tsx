@@ -310,6 +310,91 @@ describe("MapCard 擋住者的狀態圖示", () => {
   });
 });
 
+describe("MapCard 母任務在等子任務", () => {
+  const child = (number: number, state: string, source: string | null = null): never =>
+    ({ number, state, waitingFor: [], source }) as never;
+  const render = (view: BlockView): HTMLElement => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <MantineProvider withCssVariables={false} withGlobalClasses={false}>
+        <MapCard task={task(1, "normal", { state: "queued", box: "規格" })} now={NOW} view={view} />
+      </MantineProvider>,
+    );
+    return host.firstElementChild as HTMLElement;
+  };
+  const line = (el: HTMLElement): string => el.querySelector(".mc-block")!.textContent!.replace(/\s+/g, " ").trim();
+
+  it("children：寫「在等子任務」加編號，每個編號是連結，前面有狀態圖示", () => {
+    const el = render({ kind: "children", open: [child(10, "running"), child(11, "queued")], more: 0 });
+    expect(line(el)).toBe("在等子任務 #10 #11");
+    expect(el.querySelector(".mc-block")!.getAttribute("data-block")).toBe("children");
+    const links = [...el.querySelectorAll("a.mc-blocker")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/task/10", "#/task/11"]);
+    const icons = [...el.querySelectorAll(".mc-block .state-icon")].map((i) => i.getAttribute("aria-label"));
+    expect(icons).toEqual(["進行中", "待派工"]);
+  });
+
+  it("children：more 大於 0 寫「另 N 筆」", () => {
+    const el = render({ kind: "children", open: [child(10, "running"), child(11, "queued"), child(12, "queued")], more: 7 });
+    expect(el.querySelector(".mc-more")!.textContent!.trim()).toBe("另 7 筆");
+    expect(render({ kind: "children", open: [child(10, "running")], more: 0 }).querySelector(".mc-more")).toBeNull();
+  });
+
+  it("children：停在待裁決的那一筆旁邊寫「待決定」與來源，其他筆不寫", () => {
+    const el = render({
+      kind: "children",
+      open: [child(10, "running"), child(11, "waiting", "來源：實作站")],
+      more: 0,
+    });
+    const owners = [...el.querySelectorAll(".mc-owner")];
+    expect(owners).toHaveLength(1);
+    expect(owners[0]!.textContent).toBe("待決定・來源：實作站");
+    expect(owners[0]!.previousElementSibling?.textContent).toContain("#11");
+  });
+
+  it("children：待決定沒有來源就只寫「待決定」", () => {
+    const el = render({ kind: "children", open: [child(11, "waiting")], more: 0 });
+    expect(el.querySelector(".mc-owner")!.textContent).toBe("待決定");
+  });
+
+  it("children：母任務自己的狀態是等待中，不是待決定", () => {
+    const el = render({ kind: "children", open: [child(11, "waiting", "待開工")], more: 0 });
+    expect(el.classList.contains("holding")).toBe(true);
+    expect(el.querySelector(".mc-head > .state-icon")!.classList.contains("holding")).toBe(true);
+    expect(el.querySelector("a.mc-main")!.getAttribute("aria-label")!.endsWith("，等待中")).toBe(true);
+    expect(el.querySelector(".mc-age")).toBeNull();
+  });
+
+  it("children：不發請求，行數與擋住者那一種一樣（mc-head、標題、mc-block 各一）", () => {
+    const spy = vi.spyOn(globalThis, "fetch");
+    const el = render({ kind: "children", open: [child(10, "running")], more: 0 });
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    expect(el.querySelectorAll(".mc-head")).toHaveLength(1);
+    expect(el.querySelectorAll(".mc-block")).toHaveLength(1);
+  });
+
+  it("spawning：寫「在等規格站補開子任務 N/M」，不寫「在等子任務」", () => {
+    const el = render({ kind: "spawning", got: 2, blocks: 4 });
+    expect(line(el)).toBe("在等規格站補開子任務 2/4");
+    expect(line(el)).not.toContain("在等子任務");
+  });
+
+  it("merging：寫「子任務都關了，等合併」", () => {
+    expect(line(render({ kind: "merging" }))).toBe("子任務都關了，等合併");
+  });
+
+  it("unknown 寫讀取失敗，不畫成沒有在等", () => {
+    expect(line(render({ kind: "unknown", reason: "x" }))).toBe("關聯讀取失敗");
+  });
+
+  it("spawning 與 merging 的卡片左上角也是沙漏", () => {
+    for (const v of [{ kind: "spawning", got: 1, blocks: 3 }, { kind: "merging" }] as BlockView[]) {
+      expect(render(v).querySelector(".mc-head > .state-icon")!.classList.contains("holding")).toBe(true);
+    }
+  });
+});
+
 describe("MapLegend", () => {
   const host = document.createElement("div");
   host.innerHTML = renderToStaticMarkup(<MapLegend />);

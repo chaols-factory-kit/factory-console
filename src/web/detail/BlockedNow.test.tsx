@@ -44,6 +44,36 @@ const html = (t: Task, all: Task[], relations: RelationsState | undefined): stri
     </TestShell>,
   );
 
+describe("詳細頁「目前」段：母任務在等子任務", () => {
+  const parent = (): Task => {
+    const t = task(1, { box: "規格" });
+    t.place = { ...t.place!, blocker_station: false, awaiting_children: true, spec_blocks: 2 } as never;
+    return t;
+  };
+  const kid = (n: number, ps: "queued" | "waiting" | "running", box: Box = "實作"): Task => task(n, { box, ps });
+
+  it("列出還開著的子任務，各有連結；子任務停在待決定時寫「待決定」與來源，母任務不是待決定", () => {
+    const me = parent();
+    const stuck = kid(11, "waiting", "待裁決");
+    stuck.place = { ...stuck.place!, stopped_from: "實作" } as never;
+    const out = html(me, [me, kid(10, "running"), stuck], loaded({ 1: rel({ children: [10, 11] }) }));
+    expect(out).toContain('data-block="children"');
+    expect(out).toContain("在等子任務");
+    expect(out).toContain('href="#/task/10"');
+    expect(out).toContain('href="#/task/11"');
+    expect(out).toContain("待決定・來源：實作站");
+    expect(out).toContain("等待中");
+  });
+
+  it("補開寫已開筆數與塊數；等合併寫固定字", () => {
+    const me = parent();
+    expect(html(me, [me, kid(10, "running")], loaded({ 1: rel({ children: [10] }) }))).toContain("在等規格站補開子任務 1/2");
+    const done = { ...kid(10, "running"), state: "closed", pulls: [{ number: 5, branch: "task/10", state: "open" }] } as unknown as Task;
+    const done2 = { ...kid(11, "running"), state: "closed" } as unknown as Task;
+    expect(html(me, [me, done, done2], loaded({ 1: rel({ children: [10, 11] }) }))).toContain("子任務都關了，等合併");
+  });
+});
+
 describe("詳細頁「目前」段：在等誰與來源", () => {
   const blocker = task(10, { box: "實作", ps: "running" });
 
