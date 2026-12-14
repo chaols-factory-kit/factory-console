@@ -10,6 +10,13 @@ import { LoosenDialog } from "./LoosenDialog.tsx";
 export type SendFn = (path: string, body: unknown) => Promise<EventResult>;
 const defaultSend: SendFn = (path, body) => sendAction(path, body);
 
+const CELL_TEXT: Record<GateCell, string> = {
+  stop: "人決定",
+  "stop-if-ui": "有畫面才停",
+  auto: "自動決定",
+  unreadable: "讀不懂",
+};
+
 const SOURCE_TEXT = { own: "這一筆另外設的", default: "整座工廠的預設" } as const;
 
 // 任務頁的模式卡。顯示這一筆實際生效的五格與來源，下面四顆模式加「照預設」。
@@ -70,7 +77,7 @@ export function GateCard(props: {
       <List className="gate-cells" listStyleType="none">
         {settings.gates.map((g) => (
           <List.Item key={g.id} data-gate={g.id}>
-            {g.name}：{eff.cells[g.id] === "auto" ? "自動決定" : eff.cells[g.id] === "stop" ? "人決定" : "讀不懂"}
+            {g.name}：{CELL_TEXT[eff.cells[g.id] ?? "unreadable"]}
           </List.Item>
         ))}
       </List>

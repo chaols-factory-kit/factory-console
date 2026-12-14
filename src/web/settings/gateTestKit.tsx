@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act } from "react";
 import { vi } from "vitest";
-import type { GateSettings, Task } from "../../shared/model.ts";
+import type { GateSettings, GateValue, Task } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
 import { createTestRoot } from "../testRoots.ts";
 import type { ReactNode } from "react";
@@ -16,7 +16,7 @@ export const GATE_NAMES: string[] = (
 ).gates.map((g) => g.name);
 
 export const IDS =["requirements", "design", "tasks", "review", "verify"];
-export const all = (v: "stop" | "auto"): Record<string, "stop" | "auto"> => Object.fromEntries(IDS.map((i) => [i, v]));
+export const all = (v: GateValue): Record<string, GateValue> => Object.fromEntries(IDS.map((i) => [i, v]));
 export const PRESETS = [
   { id: "engineer", name: "工程師", label: "fac-gate-engineer", gates: all("stop") },
   { id: "autopilot", name: "autopilot", label: "fac-gate-autopilot", gates: all("auto") },

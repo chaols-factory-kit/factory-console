@@ -468,6 +468,8 @@ export interface WaitingItem {
   cell?: "requirements" | "design" | "tasks" | "review" | "verify";
   // 該筆 spec.json 有非空的 hold 字串。只填在 spec-gate。
   hold?: true;
+  // 該筆規格有畫面稿（specs/<feature>/ui/ 底下有檔案）。只填在 spec-gate。
+  has_ui?: true;
 }
 
 export interface PullNote {
@@ -629,7 +631,8 @@ export type ContainersResult =
 
 // 設定：現在實際的關卡與工人數。server 讀 gates.json 與 factory.json 算出來，前端只拿這一份。
 // 五格的 id、模式的 id 都是 gates.json 的值，這裡與 server 的 code 都不寫死。
-export type GateCell = "stop" | "auto" | "unreadable";
+export type GateValue = "stop" | "auto" | "stop-if-ui";
+export type GateCell = GateValue | "unreadable";
 
 export interface GateSettings {
   // 讀不到或讀不懂 gates.json 或 factory.json 時是 unreadable，error 寫原因原文。
@@ -637,7 +640,7 @@ export interface GateSettings {
   error?: string;
   // 來自 gates.json，順序照檔。
   gates: { id: string; name: string }[];
-  presets: { id: string; name: string; label: string; gates: Record<string, "stop" | "auto"> }[];
+  presets: { id: string; name: string; label: string; gates: Record<string, GateValue> }[];
   // 讀失敗時是空的，不填預設值。
   cells: Record<string, GateCell>;
   // 五格等於哪個模式。有讀不懂的格是 unreadable。
