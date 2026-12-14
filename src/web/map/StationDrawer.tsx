@@ -109,7 +109,7 @@ function DrawerList({
   return (
     <div ref={ref} className="sd-list" onScroll={(e) => onScroll?.(e.currentTarget.scrollTop)}>
       {tasks.length === 0 ? (
-        <p className="sd-empty">這一站現在沒有任務</p>
+        <p className="sd-empty">現在沒有任務</p>
       ) : (
         tasks.map((t) => <StationCard key={t.number} task={t} now={now} view={kinds?.get(t.number)} />)
       )}

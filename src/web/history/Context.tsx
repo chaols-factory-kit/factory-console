@@ -34,7 +34,7 @@ function StepTitle({ t }: { t: { number: number; title: string } }): ReactNode {
 }
 
 export function Context({ thread }: { thread: Thread | null }): ReactNode {
-  if (thread === null) return <p>沒有符合的已完成任務</p>;
+  if (thread === null) return <p>沒有符合的任務</p>;
   const titles = new Map<number, string>();
   for (const e of thread.entries) {
     titles.set(e.task.number, e.task.title);

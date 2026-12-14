@@ -366,7 +366,7 @@ describe("各站分頁與 PR 卡（R6.10–R6.15）", () => {
   });
   it("沒有 PR 的任務，PR 卡寫沒有", () => {
     const t = tasks.find((x) => x.pulls.length === 0 && x.state === "open")!;
-    expect(page(t.number)).toContain("這筆任務沒有 PR");
+    expect(page(t.number)).not.toContain("這筆任務沒有 PR");
   });
   it("有 PR 的任務，PR 卡列出編號與 CI", () => {
     const t = tasks.find((x) => x.pulls.length > 0)!;

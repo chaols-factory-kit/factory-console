@@ -70,7 +70,6 @@ export function ContainerSlotView({ task, state }: { task: Task; state: Containe
           )}
           {r.containers.length === 0 ? (
             <Notice glyph="–" tone="none">
-              <div className="container-name">沒有容器在跑</div>
               {last === null ? null : <div className="container-meta">{last}</div>}
               <div className="container-meta">跑完的容器不留 log。這一輪做了什麼看「各站紀錄」的動作紀錄。</div>
             </Notice>
