@@ -577,6 +577,21 @@ describe("SettingsContent", () => {
       for (const r of rows) expect(r.querySelectorAll(".skel")).toHaveLength(2);
     });
 
+    it("占位的開關在固定右欄裡，一列左字右開關，右緣跟真的開關同一條線", async () => {
+      await render(settings(), undefined, () => new Promise<GateSettings>(() => {}));
+      const rows = q(".settings-content").querySelectorAll("[data-skel-row]");
+      for (const r of rows) {
+        const col = r.querySelector(".settings-switch-col");
+        expect(col).not.toBeNull();
+        expect(col?.querySelectorAll(".skel")).toHaveLength(1);
+        expect(r.lastElementChild).toBe(col);
+      }
+      const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+      const m = css.match(/(?:^|\n)\.settings-subgate\s*\{([^}]*)\}/);
+      expect(m?.[1]).toMatch(/display:\s*flex/);
+      expect(m?.[1]).toMatch(/justify-content:\s*space-between/);
+    });
+
     it("load 失敗：沒有 .skel，畫失敗訊息", async () => {
       await render(settings(), undefined, async () => {
         throw new Error("boom");

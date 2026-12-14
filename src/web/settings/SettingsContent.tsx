@@ -65,7 +65,9 @@ function SettingsSkeleton(): ReactNode {
             // 一站一格：一列「站名、開關」。
             <div className="settings-station-row" data-skel-row>
               <Skel w={72} h={18} />
-              <Skel w={36} h={20} round />
+              <span className="settings-switch-col">
+                <Skel w={36} h={20} round />
+              </span>
             </div>
           ) : (
             <>
@@ -77,7 +79,9 @@ function SettingsSkeleton(): ReactNode {
               {Array.from({ length: rows }, (_, ri) => (
                 <div key={ri} className="settings-subgate" data-skel-row>
                   <Skel w={96} h={16} />
-                  <Skel w={36} h={20} round />
+                  <span className="settings-switch-col">
+                    <Skel w={36} h={20} round />
+                  </span>
                 </div>
               ))}
               </div>
