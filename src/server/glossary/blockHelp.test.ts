@@ -117,10 +117,13 @@ describe("真實的 CONTEXT.md", () => {
     expect(body("進行中卡")).not.toContain("可能少算");
   });
 
-  it("「待派工卡」說明：待派工不含等待中與關聯未知；五格沒有「等待中」那一格", () => {
+  it("「待派工卡」說明：合計是待派工加等待中，關聯未知不進合計；五格沒有「等待中」那一格", () => {
     const b = parseBlockHelp(text).blocks.find((x) => x.name === "待派工卡")!;
-    expect(b.terms).toContain("待派工不含等待中");
+    expect(b.terms).toContain("待派工加等待中的合計");
+    expect(b.terms).toContain("待派工 N・等待中 M");
     expect(b.terms).toContain("關聯未知");
+    expect(b.terms).not.toContain("待派工不含等待中");
+    expect(b.terms).not.toContain("M 是 0 時不寫");
     expect(b.what).not.toContain("等待中");
   });
 
