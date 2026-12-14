@@ -51,14 +51,14 @@
   - _Boundary: 其他畫面_
   - 驗證站證據：手機版寬度錄一段
 
-- [ ] 5. 規則與掃描測試
-- [ ] 5.1 寫進設計規範
+- [x] 5. 規則與掃描測試
+- [x] 5.1 寫進設計規範
   - `docs/design-system.md` 在「資料呈現」之後加一節「站名」：一律圖示加站名、圖示用 `BoxIcon`、純文字處除外、新畫面用 `StationName`
   - 可觀察完成狀態：`docs/design-system.md` 有「站名」這一節，四句都在；文件沒有 ASCII art
   - _Requirements: 5.1_
   - _Boundary: 規則與掃描測試_
-- [ ] 5.2 掃描測試與例外名單
-  - 新增 `src/web/icons/station-name-scan.test.ts`：掃 `src/web/` 底下非測試的 `.tsx`，抓直接印框名或站名的運算式與 JSX 文字裡寫死的「X站」；同一個 JSX 元素有 `<StationName`、`BoxIcon` 或 `CardBoxIcon` 才算配了圖示
+- [x] 5.2 掃描測試與例外名單
+  - 新增 `src/web/icons/station-name-scan.test.ts`：掃 `src/web/` 底下非測試的 `.tsx`，抓直接印框名或站名的運算式與 JSX 文字裡寫死的「X站」；同一個 JSX 元素有 `<StationName`、`<Icon of=`、`BoxIcon` 或 `CardBoxIcon` 才算配了圖示
   - 例外名單寫在測試檔裡，每一條有檔案、行的特徵、原因；原因只准純文字處與沒人用的元件
   - 可觀察完成狀態：測試對現在的 `src/web/` 綠；對一段故意不配圖示的原始碼字串紅，訊息含檔案與行號；把例外名單任一條改成不存在的行，測試紅；名單裡每一條的原因是上述兩種之一；`npm test` 全綠，所以 `commands.test` 擋得到
   - _Requirements: 5.2, 5.3, 5.4, 5.5_
