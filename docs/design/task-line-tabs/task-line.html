@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任務頁：產線圖當分頁（草圖，假資料）</title>
+<style>
+:root{--bg:#fff;--soft:#f8f9fa;--lav:#f8f7ff;--fg:#1a1b1e;--dim:#5f6770;--line:#dee2e6;--p:#7048e8;--pbg:#ebe4ff;--done:#267a35;--run:#1971c2;--runbg:#e7f2fc;--red:#c92a2a;--redbg:#ffe3e3;--warn:#b35900;--warnbg:#fff3e0;--btn:#7048e8;--btnfg:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#1f2023;--soft:#2a2b2f;--lav:#26243a;--fg:#e9ecef;--dim:#a3abb3;--line:#3f4147;--p:#c3adff;--pbg:#43356f;--done:#69db7c;--run:#74c0fc;--runbg:#1c3448;--red:#ffa8a8;--redbg:#5c2327;--warn:#ffc078;--warnbg:#4a3413;--btn:#7950f2}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 system-ui,"Noto Sans CJK TC","Noto Sans TC",sans-serif;background:var(--bg);color:var(--fg)}
+button,textarea,select{font:inherit;color:inherit}
+a{color:var(--run)}
+:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.sk{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 20px;background:var(--warnbg);font-size:13px}
+.sk select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;max-width:100%}
+.sk code{background:var(--bg);padding:2px 8px;border-radius:6px}
+.page{max-width:1080px;margin:0 auto;padding:20px 20px 150px}
+.back{font-size:13px;text-decoration:none}
+h1{font-size:21px;line-height:1.4;margin:6px 0 8px;overflow-wrap:anywhere}
+h1 .no{color:var(--dim);font-weight:500;margin-right:6px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--dim)}
+.tag{padding:1px 10px;border-radius:99px;background:var(--soft);color:var(--fg)}
+.tag.wait{background:var(--pbg);color:var(--p);font-weight:600}.tag.run{background:var(--runbg);color:var(--run);font-weight:600}.tag.done{color:var(--done);font-weight:600}
+.want{margin:12px 0 18px}
+.want summary{cursor:pointer}
+.want b{font-weight:600}
+.want blockquote,.quote{margin:8px 0 0;padding:8px 14px;background:var(--soft);border-radius:8px}
+/* 產線圖 */
+.line{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:4px 2px 0;margin:0 -2px}
+.st{position:relative;display:flex;flex-direction:column;align-items:center;flex:1 0 112px;border:0;background:none;padding:6px 4px 14px;cursor:pointer;text-align:center;border-bottom:3px solid transparent}
+.st::before{content:"";position:absolute;top:23px;left:-50%;width:100%;height:2px;background:var(--line);z-index:0}
+.st:first-child::before{display:none}
+.st.walked::before{background:var(--done)}
+.dot{position:relative;z-index:1;display:flex;margin:0 auto;line-height:1;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--bg);font-weight:700;font-size:14px}
+.done .dot{border-color:var(--done);color:var(--done)}
+.wait .dot{background:var(--btn);border-color:var(--btn);color:#fff;box-shadow:0 0 0 5px var(--pbg)}
+.run .dot{background:var(--run);border-color:var(--run);color:var(--bg)}
+.redo .dot{border-color:var(--warn);color:var(--warn);border-style:dashed}
+.nm{display:block;margin-top:5px;font-weight:600}
+.nt{display:block;font-size:12px;color:var(--dim);min-height:19px}
+.wait .nt{color:var(--p);font-weight:600}.run .nt{color:var(--run);font-weight:600}.redo .nt{color:var(--warn)}
+.st[aria-disabled=true]{cursor:not-allowed}.st[aria-disabled=true] .nm{color:var(--dim);font-weight:400}
+.st[aria-disabled=true] .dot{border-style:dashed;color:var(--dim)}
+.st[aria-selected=true]{border-bottom-color:var(--p);background:var(--lav);border-radius:10px 10px 0 0}
+.st:not([aria-disabled=true]):hover{background:var(--soft);border-radius:10px 10px 0 0}.st[aria-selected=true]:hover{background:var(--lav)}
+.panel{border-top:1px solid var(--line);padding-top:20px}
+.note{padding:8px 14px;border-radius:8px;background:var(--runbg);margin-bottom:16px}
+h2{font-size:18px;margin:0 0 4px}
+h3{font-size:15px;margin:24px 0 8px}
+p{margin:6px 0}.dim{color:var(--dim);font-size:13px}
+.round{margin-top:20px}
+details.r{border:1px solid var(--line);border-radius:10px;margin-top:10px}
+details.r>summary{cursor:pointer;padding:10px 14px}
+details.r>div{padding:0 16px 16px}
+.res{display:inline-flex;gap:6px;align-items:center}
+.av{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--btn);color:#fff;font-size:11px;align-items:center;justify-content:center}
+.auto{padding:0 8px;border-radius:99px;background:var(--soft);font-size:12px}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+figure{margin:0}figure svg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}figcaption{font-size:13px;color:var(--dim);margin-top:4px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;font-weight:400}th{color:var(--dim);white-space:nowrap;width:1%;padding-right:20px}
+ol,ul{margin:6px 0;padding-left:22px}
+.opt{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer}
+.opt:has(:checked){border-color:var(--p);background:var(--lav)}
+.opt input{margin-top:5px;accent-color:var(--btn)}
+.rec{font-size:12px;padding:0 8px;border-radius:99px;background:var(--soft);margin-left:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgb(0 0 0/8%)}
+.bar>div{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar textarea{flex:1 1 260px;min-height:40px;height:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;resize:vertical}
+.b{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:600}
+.b.pri{background:var(--btn);border-color:var(--btn);color:var(--btnfg)}.b:disabled{opacity:.45;cursor:not-allowed}
+.why{flex-basis:100%;font-size:13px;color:var(--dim)}
+.more{position:relative}.more summary{list-style:none;cursor:pointer;font-size:13px;color:var(--dim);padding:8px 4px}.more ul{position:absolute;right:0;bottom:38px;margin:0;padding:8px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;width:150px}.more li{padding:5px 14px}
+</style>
+</head>
+<body>
+<div class="sk"><b>草圖，假資料</b>
+<label>情況 <select id="scene"></select></label>
+<span>網址 <code id="url"></code></span>
+<button class="b" id="move" style="padding:3px 12px" hidden>模擬：任務往下一站走</button>
+</div>
+<div class="page" id="page"></div>
+<div id="bar"></div>
+<script>
+const NAMES={intake:"入口",triage:"分辨",spec:"規格",implement:"實作",review:"審查",verify:"驗證",ship:"上線"};
+const ORDER=Object.keys(NAMES);
+const shot=(t,c)=>`<figure><svg viewBox="0 0 400 225" role="img" aria-label="${t}"><rect width="400" height="225" fill="#f1f3f5"/><rect width="400" height="26" fill="#fff"/><rect x="12" y="9" width="60" height="8" rx="4" fill="#868e96"/><rect x="16" y="42" width="368" height="34" rx="6" fill="${c}"/><rect x="28" y="55" width="180" height="8" rx="4" fill="#fff"/>${[0,1,2,3].map(i=>`<rect x="${16+i*94}" y="92" width="86" height="54" rx="6" fill="#fff"/>`).join("")}<rect x="16" y="160" width="368" height="50" rx="6" fill="#fff"/></svg><figcaption>${t}</figcaption></figure>`;
+const video=t=>`<figure><svg viewBox="0 0 400 225" role="img" aria-label="${t}"><rect width="400" height="225" fill="#343a40"/><circle cx="200" cy="112" r="30" fill="#fff" opacity=".9"/><path d="M191 96l28 16-28 16z" fill="#343a40"/></svg><figcaption>${t}</figcaption></figure>`;
+const trace=(a,c="")=>`<details class="r"><summary>工人怎麼做的 <span class="dim">${a}</span></summary><div><table><tr><th>載入</th><td>這一站的 skill</td></tr><tr><th>動作</th><td>讀 14 個檔案，改 3 個，跑 9 個指令</td></tr>${c}</table></div></details>`;
+const me=`<span class="res"><span class="av">主</span>廠主</span>`, auto=`<span class="auto">自動</span>`;
+const old=(t,b)=>`<details class="r"><summary>${t}</summary><div>${b}</div></details>`;
+const intake=(q,rel)=>`<h2>入口</h2><p class="dim">12-15 09:12 開的任務</p><h3>要什麼</h3><p>${q}</p><h3>不確定的地方</h3><p>沒有</p><h3>相關任務</h3>${rel}`;
+const triage=(a,b,c)=>`<h2>分辨</h2><table><tr><th>類型</th><td>${a}</td></tr><tr><th>等級</th><td>${b}</td></tr><tr><th>路線</th><td>${c}</td></tr></table>${trace("2 輪 · 31 秒")}`;
+const specDoc=`<h3>文件</h3><table><tr><th>需求</th><td><a href="#x">requirements</a></td></tr><tr><th>技術設計</th><td><a href="#x">design</a></td></tr><tr><th>拆任務</th><td><a href="#x">tasks</a>，拆成 2 塊</td></tr></table>`;
+const risk=(sha,pts)=>`<p class="dim">PR #9101 · ${sha}</p><p><b>好撤銷 × 大範圍。</b>看風險說明與證據。</p><ol>${pts.map(p=>`<li>${p}</li>`).join("")}</ol>`;
+const ship=`<h2>上線</h2><p class="dim">12-15 22:41 上線</p><table><tr><th>合併佇列</th><td>排隊 1 分 12 秒，前面 1 筆</td></tr><tr><th>合併</th><td>22:39，合併進 main</td></tr><tr><th>部署</th><td>22:41 完成，現在的版本就是這一筆</td></tr></table>${trace("1 輪 · 1 分 50 秒")}`;
+
+const T={
+9001:{name:"驗證站等你，退回過一次",title:"首頁警示橫幅分成三級",tags:["功能","好撤銷 × 大範圍"],status:["wait","等你決定"],age:"已等 1 小時 36 分",
+ want:"橫幅全部都是紅色，看不出哪個真的要處理",now:"verify",
+ st:{intake:["done"],triage:["done"],spec:["done","自動"],implement:["done","2 輪"],review:["done","2 輪 · 自動"],verify:["wait","等你決定"],ship:["off"]},
+ body:{
+ intake:()=>intake("五條橫幅照嚴重性分成三級，各用不同顏色。",`<p>沒有</p>`),
+ triage:()=>triage("功能","好撤銷 × 大範圍","複雜，先寫規格：要改首頁的版面"),
+ spec:()=>`<h2>規格</h2><p>${auto} 三道都預先核准　<span class="dim">12-15 10:20</span></p>${specDoc}${trace("6 輪 · 9 分 04 秒")}`,
+ implement:()=>`<h2>實作</h2><p class="dim">PR #9101 · CI 通過</p><div class="round"><b>第 2 輪</b>　<span class="dim">12-15 14:02</span><p class="quote">因為你退回：「沒有憑證那一條在手機上被切掉」</p><h3>這一輪改了什麼</h3><ul><li>橫幅文字可以換行，不再固定高度</li><li>補一個窄畫面的測試</li></ul></div>${trace("18 輪 · 7 分 10 秒")}${old("第 1 輪　<span class='dim'>12-15 11:31</span>","<ul><li>五條橫幅換上三級</li><li>顏色放進共用樣式</li></ul>")}`,
+ review:()=>`<h2>審查</h2><div class="round"><b>第 2 輪</b>　${auto} 過　<span class="dim">12-15 14:20</span>${risk("814d0eb",["橫幅在每一頁都會出現。不看的話，換行後可能把下面的內容往下推。"])}</div>${old("第 1 輪　<span class='dim'>自動過 · 12-15 11:58</span>",risk("38da3be",["五條橫幅的顏色都換了。不看的話，重要的警示可能變得不顯眼。","橫幅共用一個元件，改一處會影響全部。"]))}${trace("4 輪 · 1 分 22 秒")}`,
+ verify:()=>`<h2>驗證</h2><h3>問你什麼</h3><p>證據出來了，要合併上線嗎？</p><p class="dim">PR #9101 · 814d0eb · CI 通過 · 審查標了 1 點，<a href="#/task/9001/review">看風險說明</a></p><h3>證據</h3><p>兩次比對一致，沒有缺口。</p><div class="shots">${shot("沒有憑證：紅色，最高一級","#e03131")}${shot("正在重試：橘色，中間一級","#e8590c")}${shot("窄畫面：文字換行，沒有被切掉","#e03131")}${video("錄影：從出錯到恢復，18 秒")}</div><div class="round">${old(`第 1 輪　${me} 退回　<span class='dim'>12-15 12:30</span>`,`<p class="quote">沒有憑證那一條在手機上被切掉</p><h3>當時的證據</h3><div class="shots">${shot("窄畫面：文字被切掉","#e03131")}</div>`)}</div>${trace("11 輪 · 4 分 35 秒")}`},
+ bar:{why:"合併之後會直接上線。只作用在 PR #9101。",ph:"要退回的話，寫哪裡不對",b:[["合併","pri"],["退回實作","need"]]}},
+9002:{name:"規格站等你，有畫面方案",title:"已完成頁可以照月份收合",tags:["功能","好撤銷 × 小範圍"],status:["wait","等你決定"],age:"已等 20 分",want:"已完成的太多了，捲不到底",now:"spec",
+ st:{intake:["done"],triage:["done"],spec:["wait","等你決定"],implement:["off"],review:["off"],verify:["off"],ship:["off"]},
+ body:{intake:()=>intake("已完成頁照月份分組，可以收合。","<p>沒有</p>"),triage:()=>triage("功能","好撤銷 × 小範圍","複雜，先寫規格：要先看過畫面"),
+ spec:()=>`<h2>規格</h2><h3>問你什麼</h3><p>需求和畫面寫好了，照這樣做嗎？</p><h3>已定的事</h3><ul><li>照關掉的月份分組，新的在上</li><li>這個月預設打開，其他收合</li></ul><h3>畫面方案</h3><div class="shots">${shot("方案 A：月份當標題，點了展開","#7048e8")}${shot("方案 B：左邊一排月份","#1971c2")}</div><p><a href="#x">打開方案，可以標註</a>　<a href="#x">看需求全文</a></p>${trace("5 輪 · 6 分 12 秒")}`},
+ bar:{why:"核准之後會接著寫技術設計。",ph:"要退回的話，寫哪裡不對",b:[["核准需求","pri"],["退回","need"]]}},
+9003:{name:"子任務，工人停下來問你",title:"三個分頁第 4 塊：讀取預算",parent:9007,tags:["功能","好撤銷 × 小範圍"],status:["wait","等你決定"],age:"已等 1 小時 36 分",want:"好 先開整合任務頁那一筆 也評估一下這樣API載入會不會變非常吃重",wantNote:"主任務 #9007 的原話",now:"implement",
+ st:{implement:["wait","停下來問你"],review:["off"],verify:["off"],ship:["off"]},
+ body:{implement:()=>`<h2>實作</h2><h3>問你什麼</h3><p>這一塊要確保打開「決定」時不會多讀資料。做到一半發現，畫面上的容器警示會自己定時去讀，跟規格寫的不一樣，所以要你選。</p><div id="opts" role="radiogroup" aria-label="選項">${[["A","拿掉「決定」的容器警示","容器卡住時，要切到別的分頁才看得到。",1],["B","留著，但只在開頁時讀一次","警示可能是舊的，規格也要改一條。"],["C","留著不動，改規格容許它讀","規格改兩條，讀取會多一點點。"],["","自己寫","在下面的格子裡寫你要的做法。"]].map(o=>`<label class="opt"><input type="radio" name="o" value="${o[0]||"自己寫"}"><span><b>${o[0]?o[0]+"　":""}${o[1]}</b>${o[3]?'<span class="rec">工人推薦</span>':""}<br><span class="dim">${o[2]}</span></span></label>`).join("")}</div>${trace("29 輪 · 88 秒")}`},
+ bar:{why:"送出後，實作站會接著做，不會從頭再判一次。",ph:"補充說明，可以不填",b:[["送出","pri pick"]],more:["送回分辨","不做這一筆"]}},
+9004:{name:"簡單任務，實作中",title:"按鈕「送出評論」改成「送出」",tags:["文字","好撤銷 × 小範圍"],status:["run","進行中"],age:"做了 3 分 20 秒",want:"送出評論 太長了 改成送出就好",now:"implement",move:1,
+ st:{intake:["done"],triage:["done"],spec:["skip","不需要"],implement:["run","進行中"],review:["off"],verify:["off"],ship:["off"]},
+ body:{intake:()=>intake("按鈕的字改短。","<p>沒有</p>"),triage:()=>triage("文字","好撤銷 × 小範圍","簡單，直接實作"),
+ implement:()=>`<h2>實作</h2><p>工人正在寫，還沒有 PR。</p><table><tr><th>容器</th><td>跑了 3 分 20 秒，剛才還有動作</td></tr><tr><th>平常</th><td>這一站大約 6 分鐘</td></tr></table>${trace("7 輪，還在跑")}`,
+ review:()=>`<h2>審查</h2><p>審查站正在看這次改了什麼。</p>${trace("1 輪，還在跑")}`}},
+9005:{name:"已經上線",title:"決定頁併進任務頁，改成三個分頁",tags:["功能","好撤銷 × 大範圍"],status:["done","已上線"],age:"12-15 22:41",want:"好 先開整合任務頁那一筆 也評估一下這樣API載入會不會變非常吃重",now:"ship",
+ st:{intake:["done"],triage:["done","2 輪"],spec:["done","拆成 2 塊"],implement:["skip","在子任務"],review:["skip","在子任務"],verify:["skip","在子任務"],ship:["done"]},
+ body:{intake:()=>intake("決定頁併進任務頁，只剩一頁。",`<p>擋住過它的 <a href="#x">#9002 在方案上標註</a>，已上線</p>`),
+ triage:()=>`<h2>分辨</h2><div class="round"><b>第 2 輪</b>　<span class="dim">12-15 11:42</span><table><tr><th>類型</th><td>功能</td></tr><tr><th>等級</th><td>好撤銷 × 大範圍</td></tr><tr><th>路線</th><td>複雜，先寫規格</td></tr></table></div>${old(`第 1 輪　${me} 回答　<span class='dim'>12-15 11:41</span>`,`<h3>問你什麼</h3><p>只動電腦版，手機版不動，是嗎？</p><h3>你的回答</h3><p class="quote">對</p>`)}`,
+ spec:()=>`<h2>規格</h2><p>${auto} 三道都預先核准　<span class="dim">12-15 11:45</span></p>${specDoc}<h3>子任務</h3><p class="dim">每一塊各自走實作到上線，點進去看它自己的產線圖。</p><table><tr><th>第 1 塊</th><td><a href="#x">#9011 外框</a>　已上線</td></tr><tr><th>第 2 塊</th><td><a href="#x">#9012 讀取預算</a>　已上線</td></tr></table>${trace("8 輪 · 14 分 20 秒")}`,
+ ship:()=>ship}}
+};
+const $=i=>document.getElementById(i);
+let cur=null,moved=false;
+const WHY={off:"還沒走到",skip:"這一筆不用走這一站"};
+$("scene").innerHTML=Object.entries(T).map(([n,t])=>`<option value="${n}">${t.name}</option>`).join("");
+const visited=(t,s)=>t.st[s]&&!["off","skip"].includes(t.st[s][0]);
+function go(n,s){location.replace(`#/task/${n}${s?"/"+s:""}`)}
+function render(){
+ const m=/^#\/task\/(\d+)(?:\/([a-z]+))?/.exec(location.hash);
+ if(!m||!T[m[1]])return go(9001);
+ const n=+m[1],t=T[n];let s=m[2],msg="";
+ if(n!==cur){cur=n;moved=false;window.scrollTo(0,0)}
+ if(!s||!visited(t,s)){if(s&&NAMES[s])msg=`還沒走到${NAMES[s]}，先給你看現在這一站。`;s=t.now;history.replaceState(null,"",`#/task/${n}/${s}`)}
+ $("scene").value=n;$("url").textContent=location.hash;$("move").hidden=!t.move||moved;
+ const keys=ORDER.filter(k=>t.st[k]);
+ const jump=moved&&s!==t.now?`已經到${NAMES[t.now]}了。<a href="#/task/${n}/${t.now}">去看</a>`:"";
+ $("page").innerHTML=`<a class="back" href="#x">← 回產線</a>
+ <h1><span class="no">#${n}</span>${t.title}</h1>
+ <div class="meta"><span class="tag ${t.status[0]}">${t.status[1]}</span><span>${t.age}</span>${t.tags.map(x=>`<span class="tag">${x}</span>`).join("")}${t.parent?`<a href="#x">主任務 #${t.parent}</a>`:""}<a href="#x">在 GitHub 看</a></div>
+ <details class="want"><summary><b>你當初要的：</b>${t.want}</summary><blockquote>${t.want}${t.wantNote?`<br><span class="dim">${t.wantNote}</span>`:""}</blockquote></details>
+ <div class="line" role="tablist" aria-label="這一筆走到哪">${keys.map((k,i)=>{const[c,nt]=t.st[k],off=c==="off"||c==="skip";const g={done:"✓",wait:"!",run:"▶",redo:"↺",skip:"–",off:""}[c];
+ return `<button class="st ${c} ${off&&c!=="skip"?"":"walked"}" role="tab" data-s="${k}" aria-selected="${k===s}" aria-disabled="${off}" tabindex="${k===s?0:-1}" title="${off?WHY[c]:""}"><span class="dot">${g}</span><span class="nm">${NAMES[k]}</span><span class="nt">${nt||""}</span></button>`}).join("")}</div>
+ <div class="panel" role="tabpanel" aria-label="${NAMES[s]}">${msg||jump?`<div class="note">${msg||jump}</div>`:""}${t.body[s]()}</div>`;
+ const b=s===t.now&&t.status[0]==="wait"?t.bar:null;
+ $("bar").innerHTML=b?`<div class="bar"><div><span class="why">${b.why}</span><textarea aria-label="${b.ph}" placeholder="${b.ph}"></textarea>${b.b.map(x=>`<button class="b ${x[1]}" ${/need|pick/.test(x[1])?"disabled":""}>${x[0]}</button>`).join("")}${b.more?`<details class="more"><summary>其他動作</summary><ul>${b.more.map(x=>`<li>${x}</li>`).join("")}</ul></details>`:""}</div></div>`:"";
+}
+document.addEventListener("click",e=>{
+ const a=e.target.closest("a");if(a&&a.getAttribute("href")==="#x"){e.preventDefault();return}
+ const b=e.target.closest(".st");if(b&&b.getAttribute("aria-disabled")!=="true")go(cur,b.dataset.s)});
+document.addEventListener("keydown",e=>{const b=e.target.closest?.(".st");if(!b||!/^Arrow(Left|Right)$/.test(e.key))return;
+ const l=[...document.querySelectorAll('.st[aria-disabled=false]')],i=l.indexOf(b),x=l[(i+(e.key==="ArrowRight"?1:-1)+l.length)%l.length];const k=x.dataset.s;go(cur,k);setTimeout(()=>document.querySelector(`[data-s=${k}]`).focus(),30)});
+document.addEventListener("input",e=>{
+ const ta=document.querySelector(".bar textarea"),need=document.querySelector(".need"),pick=document.querySelector(".pick"),o=document.querySelector("input[name=o]:checked");
+ if(need)need.disabled=!ta.value.trim();
+ if(pick)pick.disabled=!o||(o.value==="自己寫"&&!ta.value.trim())});
+$("scene").addEventListener("change",e=>go(e.target.value));
+$("move").addEventListener("click",()=>{const t=T[9004];t.st.implement=["done"];t.st.review=["run","進行中"];t.now="review";moved=true;render()});
+addEventListener("hashchange",render);render();
+</script>
+</body>
+</html>
