@@ -1,0 +1,22 @@
+{
+  "feature_name": "evidence-local-files",
+  "issue": 1436,
+  "language": "zh-TW",
+  "created_at": "2026-12-16T00:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-15T17:53:23Z"
+}
