@@ -38,10 +38,13 @@ describe("控制台 CSP 的 frame-src", () => {
 describe("annotate_port 設定", () => {
   const load = (raw: Record<string, unknown>) =>
     loadConfig({ root: "/x", env: {}, raw: { repo: "a/b", local_path: "/x", ...raw } as never }).annotate_port;
-  it("預設 4871", () => expect(load({})).toBe(4871));
+  it("預設 4879，不跟展示版（4871）撞", () => {
+    expect(load({})).toBe(4879);
+    expect(load({})).not.toBe(4871);
+  });
   it("可以改", () => expect(load({ annotate_port: 5001 })).toBe(5001));
   it("不是 1 到 65535 的整數，或跟控制台 port 一樣，啟動失敗", () => {
     for (const v of [0, -1, 70000, 1.5, "4871"]) expect(() => load({ annotate_port: v }), String(v)).toThrow(/annotate_port/);
-    expect(() => load({ port: 4871 })).toThrow(/annotate_port/);
+    expect(() => load({ port: 4879 })).toThrow(/annotate_port/);
   });
 });

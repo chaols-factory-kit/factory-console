@@ -9,7 +9,7 @@ export interface Config {
   repo: string;
   local_path: string;
   port: number;
-  // 方案 port。只綁 127.0.0.1，跟控制台 port 不同 origin。預設 4871。
+  // 方案 port。只綁 127.0.0.1，跟控制台 port 不同 origin。預設 4879（4871 是展示版）。
   annotate_port: number;
   source: Source;
   // 預覽讀慢一點用。只在 seed 模式生效，github 模式一律是 0。
@@ -93,7 +93,7 @@ export function loadConfig(opts: {
   const pairingOff = env.CONSOLE_LAN_PAIRING === "0" || raw.lan_pairing === false;
 
   const port = raw.port ?? 4870;
-  const annotatePort = raw.annotate_port ?? 4871;
+  const annotatePort = raw.annotate_port ?? 4879;
   if (!Number.isInteger(annotatePort) || annotatePort < 1 || annotatePort > 65535) {
     throw new Error(`設定的 annotate_port 必須是 1 到 65535 的整數，拿到 ${String(annotatePort)}`);
   }
