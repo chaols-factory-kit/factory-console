@@ -204,7 +204,7 @@ function AppBody(): ReactNode {
   );
   // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
   // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
-  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome && poll.status !== "reading", `${poll.status}|${poll.lastOk ?? ""}`);
+  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome, `${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
   const quota = poll.rate ? quotaFromRate(poll.rate, Date.now()) : fetchedQuota;
   // 用量頁的第三區：跟著同一條重讀，每一輪結束讀一次，不另起計時器。
   const usageTick = `${poll.status}|${poll.lastOk ?? ""}`;

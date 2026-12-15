@@ -173,6 +173,25 @@ describe("useQuotaState：settled", () => {
     expect(settled()).toBe("true");
   });
 
+  it("重讀進行中（fetchNow 為假）額度留著，不發請求；回來之後照舊在", async () => {
+    function Hold({ fetchNow, tick }: { fetchNow: boolean; tick: number }): ReactNode {
+      return <QuotaBanner quota={useQuotaState(true, tick, fetchNow).quota} />;
+    }
+    const f = vi.fn(async () => json({ quota: out }));
+    vi.stubGlobal("fetch", f);
+    const root = createTestRoot(host);
+    act(() => root.render(<Providers><Hold fetchNow tick={1} /></Providers>));
+    await flush();
+    expect(host.querySelector('[data-quota="out"]')).not.toBeNull();
+    act(() => root.render(<Providers><Hold fetchNow={false} tick={2} /></Providers>));
+    await flush();
+    expect(host.querySelector('[data-quota="out"]')).not.toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    act(() => root.render(<Providers><Hold fetchNow tick={3} /></Providers>));
+    await flush();
+    expect(host.querySelector('[data-quota="out"]')).not.toBeNull();
+  });
+
   it("回 null 也算結束", async () => {
     vi.stubGlobal("fetch", async () => json({ quota: null }));
     const root = createTestRoot(host);
