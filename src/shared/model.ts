@@ -481,6 +481,11 @@ export interface PullNote {
   commit: string;
 }
 
+// 證據區要畫的檔案。name 相對於證據資料夾，只有 shots/ 與 run1/ 底下的圖片與錄影。
+export interface EvidenceIndexResponse {
+  files: { name: string; kind: "image" | "video" }[];
+}
+
 // 冒充的證據或風險說明：標題對，但寫的人不是設定的帳號。
 export interface ImpersonatedNote {
   kind: "證據" | "風險說明";

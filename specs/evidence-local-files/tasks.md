@@ -11,18 +11,18 @@
   - 可觀察完成狀態：測試顯示 github 來源在本機有檔案時回內容、沒有時回 `undefined`，而且不呼叫 GitHub contents；seed 來源的證據測試照舊通過
   - _Requirements: 1.1, 1.2, 1.3, 5.1_
   - _Boundary: A. 本機證據讀取_
-- [ ] 2. B. 證據檔畫面
-- [ ] 2.1 `evidence-index` 路由與型別
+- [x] 2. B. 證據檔畫面
+- [x] 2.1 `evidence-index` 路由與型別
   - `src/shared/model.ts` 新增 `EvidenceIndexResponse`；`src/server/routes/read.ts` 新增路由，排序與過濾照 design 第 6 節
   - 可觀察完成狀態：路由測試顯示 `-diff.png` 排最前、`shots/` 與 `run1/` 以外的檔案不出現、編號不合法 400、讀取失敗 502 且訊息不含路徑、沒有檔案回空的 `files`
   - _Requirements: 3.1, 3.2, 3.3, 2.4_
   - _Boundary: B. 證據檔畫面_
-- [ ] 2.2 證據區畫出檔案
+- [x] 2.2 證據區畫出檔案
   - 新增 `src/web/line/EvidenceFiles.tsx`，`Notes` 的證據區在文字說明後畫出；單檔失敗與整份失敗各自處理
   - 可觀察完成狀態：元件測試顯示有檔案時畫圖與錄影、沒檔案時寫「檔案沒有留下來」、取列表失敗時只有文字說明且沒有圖、單一檔案載入失敗只那一格寫「檔案沒有留下來」；證據區仍是展開的；`evidence_valid` 的顯示不變
   - _Requirements: 3.1, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3_
   - _Boundary: B. 證據檔畫面_
-- [ ] 2.3 請求預算測試
+- [x] 2.3 請求預算測試
   - 測試：證據區重畫多次，`evidence-index` 只打一次；列表一次最多讀兩個目錄；上限寫死
   - 可觀察完成狀態：超過上限測試會紅，且它在 `.factory/checks.json` 的 `commands.test` 裡跑
   - _Requirements: 3.1_

@@ -1,6 +1,6 @@
 import { extname, resolve, sep } from "node:path";
 import type { Hono } from "hono";
-import type { DispatchRecord, RelationsResponse, Task } from "../../shared/model.ts";
+import type { DispatchRecord, EvidenceIndexResponse, RelationsResponse, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { readBlockHelp } from "../glossary/blockHelp.ts";
 import { readGlossary } from "../glossary/glossary.ts";
@@ -200,6 +200,27 @@ const EVIDENCE_MIME: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+const EVIDENCE_KIND: Record<string, "image" | "video"> = {
+  ".png": "image",
+  ".jpg": "image",
+  ".jpeg": "image",
+  ".webm": "video",
+  ".mp4": "video",
+};
+
+// 證據區要畫的檔案：只留 shots/ 與 run1/ 底下的圖片與錄影，-diff.png 排最前，其餘照名稱。
+export function toEvidenceIndex(files: { name: string }[]): EvidenceIndexResponse {
+  const out: EvidenceIndexResponse["files"] = [];
+  for (const { name } of files) {
+    if (!name.startsWith("shots/") && !name.startsWith("run1/")) continue;
+    const kind = EVIDENCE_KIND[extname(name).toLowerCase()];
+    if (kind) out.push({ name, kind });
+  }
+  const diff = (n: string): number => (n.endsWith("-diff.png") ? 0 : 1);
+  out.sort((a, b) => diff(a.name) - diff(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { files: out };
+}
+
 // 證據路徑：有 ..、反斜線、空位元組、或解析後跑出基底，一律不合法。
 export function isSafeEvidencePath(raw: string): boolean {
   let decoded: string;
@@ -380,6 +401,17 @@ export function registerReadRoutes(
       return c.text(diff);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
+    }
+  });
+
+  app.get("/api/pulls/:number/evidence-index", async (c) => {
+    if (!/^\d+$/.test(c.req.param("number"))) return c.text("PR 編號不合法", 400);
+    if (!reader) return c.json({ files: [] } satisfies EvidenceIndexResponse);
+    try {
+      return c.json(toEvidenceIndex(await reader.listEvidence(Number(c.req.param("number")))));
+    } catch {
+      // 訊息不帶原始錯誤：它可能含本機路徑（Requirement 2.4）。
+      return c.text("讀取失敗：證據檔列表讀不到", 502);
     }
   });
 
