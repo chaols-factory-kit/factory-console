@@ -203,6 +203,7 @@ describe("known 是精簡版時重讀", () => {
 // 或寫明它會讀到空陣列時怎麼辦。多一個檔案讀、這份清單沒有，這個測試就紅。
 const READERS: Record<string, string> = {
   "actions/Triage.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；開著的任務才有分辨動作",
+  "actions/decision.ts": "只對完整版：決定分頁的 task，來自 DecideTab（同下）；讀到空陣列時 source 是 null，不丟錯",
   "actions/WontDo.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；讀到空陣列時理由寫「沒有寫理由」，只有開著且帶 fac-wont-do 的任務才畫",
   "detail/ContainerSlot.tsx": "只對完整版：任務頁，find 得 undefined 時不畫",
   "detail/StationTabs.tsx": "任務頁：已關掉的任務由 mergeSlim 換回完整版（本檔的 usePoll 測試涵蓋）",
