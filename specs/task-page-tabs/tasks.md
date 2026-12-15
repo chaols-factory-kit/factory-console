@@ -53,12 +53,13 @@
   - _Boundary: 任務分頁_
   - _偏離原計畫：`DetailPage.tsx` 在第 1 塊已整檔刪，這一塊刪的是 `TaskPage.tsx` 裡暫放的 `TaskTemp` 與 `Relations`。`GateContainerAlert` 原本在暫放的側欄裡，design 6.5 沒列，但拿掉會少一項已上線的行為（容器警示），所以留在「任務」。`TaskBody` 與 `PullCard` 在第 1 塊暫放的「經過」裡也有，第 2 塊拿掉。「任務」的按鈕只剩說明的問號、專有名詞與內文的展開收起，不會動任務。_
 
-- [ ] 4. 讀取預算
-- [ ] 4.1 請求預算測試
+- [x] 4. 讀取預算
+- [x] 4.1 請求預算測試
   - 新增 `src/web/task/taskPage.budget.test.tsx`，照 `home-request-budget.test.tsx`：30 秒內數每支 API 的次數
   - 可觀察完成狀態：「決定」開著 `/api/tasks/:n/queue` 與 `/containers` 為 0；切到「經過」`/queue` 恰好 1 次、切回再切去仍是 1 次；全頁 `/api/poll` 只有一支且不超過預算；沒有其他新請求；超過上限測試就紅
   - _Requirements: 6.1, 6.2, 6.3, 6.5, 6.6, 6.7_
   - _Boundary: 讀取預算_
+  - _偏離原計畫：完成狀態寫「決定」開著 `/containers` 為 0，但 `GateContainerAlert`（#173 加的，舊決定頁就有）在「決定」輪詢 `/containers`，design 8.1 與第 9 節寫錯。廠主在 #1421 回答照建議：「決定」留警示、間隔不動；「任務」拿掉警示（完整容器區塊在「經過」）。Requirement 6.2、6.6 跟著改。預算測試：「決定」queue 0、containers 不超過 30 秒除以 `CONTAINER_LIST_POLL_MS` 再加 1 次；「任務」兩支都 0。外框本來就打的 `/api/dispatch`、`/api/settings`、`/api/version`、`/api/relations` 列進已知清單。_
 
 ## 跟別的規格重疊
 

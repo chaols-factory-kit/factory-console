@@ -151,11 +151,11 @@
 #### Acceptance Criteria
 
 1. The 任務頁 shall 只掛載選中的分頁，沒開的分頁不掛載、不發請求。
-2. The 合併佇列的經過與容器 shall 只在「經過」開著時讀取。
+2. The 合併佇列的經過 shall 只在「經過」開著時讀取。容器 shall 只在「經過」與「決定」開著時讀取，「決定」讀它是為了「容器有狀況」警示。（#1421 廠主回答改）
 3. When 廠主切回已經開過的「經過」, the 任務頁 shall 不重讀合併佇列的經過。
 4. When 廠主切換分頁再回來, the 任務頁 shall 保留打到一半的字。
 5. The 全頁 shall 仍然只有一個 `/api/poll`，不因為分頁多一個。
-6. When 開著「決定」分頁, the 任務頁 shall 不發 `/api/tasks/:n/queue` 與 `/api/tasks/:n/containers`。
+6. When 開著「決定」分頁, the 任務頁 shall 不發 `/api/tasks/:n/queue`。`/api/tasks/:n/containers` 只有警示那一份輪詢，間隔照 `useContainers` 現有的。（#1421 廠主回答改）
 7. The 任務頁 shall 不新增任何其他請求。
 
 ## Requirement 7: 不變量照樣成立
