@@ -25,8 +25,8 @@
   - _Boundary: 方案伺服器與標註 script_
   - 驗證：沒有可操作的畫面
 
-- [ ] 2. 截圖
-- [ ] 2.1 `Screenshotter` 與 Playwright 實作
+- [x] 2. 截圖
+- [x] 2.1 `Screenshotter` 與 Playwright 實作
   - 新增 `src/server/annotate/screenshot.ts`；`package.json` 加 `playwright` 依賴並更新 `package-lock.json`
   - 可觀察完成狀態：假的 `Screenshotter` 可注入；真實作開的網址是方案 port 的 `/plan/<feature>/<name>`；用 `route` 擋掉非方案 port 的請求（測試：頁面含外部 `<img>`，該請求被擋）；元素標註 selector 找不到時改用送來的 rect；Chromium 沒裝時回 `{ok: false}`，error 含 `npx playwright install chromium`；逾時 30 秒回 `{ok: false}`；一次送出結束後 browser 已關；整合測試在找不到 Chromium 時跳過並印原因
   - _Requirements: 5.3, 5.4, 6.6, 6.9_
