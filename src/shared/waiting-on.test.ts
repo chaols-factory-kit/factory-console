@@ -223,7 +223,7 @@ describe("母任務在等子任務", () => {
   it("1 筆開著：children，只列開著的，帶狀態", () => {
     const all = [parent(), closed(2), kid(3, { state: "running" })];
     const v = waitingOn(all[0]!, kidsOf(2, 3), all);
-    expect(v).toEqual({ kind: "children", open: [{ number: 3, state: "running", waitingFor: [], source: null }], more: 0 });
+    expect(v).toEqual({ kind: "children", open: [{ number: 3, state: "running", waitingFor: [] }], more: 0 });
   });
 
   it("3 筆開著：全列，more 是 0", () => {
@@ -249,7 +249,7 @@ describe("母任務在等子任務", () => {
     expect(b.kind === "children" && [b.open.length, b.more]).toEqual([3, 0]);
   });
 
-  it("子任務停在待裁決：那一筆帶來源，母任務不是等廠主", () => {
+  it("子任務停在待裁決：那一筆不帶來源，母任務不是等廠主", () => {
     const stopped: T & { status_labels: string[]; body: string } = {
       ...kid(2, { box: "待裁決", state: "waiting", stopped_from: "實作" }),
       status_labels: ["fac-needs-decision"],
@@ -258,15 +258,15 @@ describe("母任務在等子任務", () => {
     const all = [parent(), stopped, kid(3)];
     const v = waitingOn(all[0]!, kidsOf(2, 3), all);
     expect(v.kind).toBe("children");
-    expect(v.kind === "children" && v.open[0]).toEqual({ number: 2, state: "waiting", waitingFor: [], source: "來源：實作站" });
-    expect(v.kind === "children" && v.open[1]?.source).toBeNull();
+    expect(v.kind === "children" && v.open[0]).toEqual({ number: 2, state: "waiting", waitingFor: [] });
+    expect(v.kind === "children" && v.open[1]).toEqual({ number: 3, state: "queued", waitingFor: [] });
     expect(QUEUED_STATE[v.kind]).toBe("holding");
   });
 
-  it("子任務停在別的等廠主的框：來源是 null", () => {
+  it("子任務停在別的等廠主的框：一樣只有三個欄位", () => {
     const all = [parent(), kid(2, { box: "審查關卡", state: "waiting" })];
     const v = waitingOn(all[0]!, kidsOf(2), all);
-    expect(v.kind === "children" && v.open[0]).toEqual({ number: 2, state: "waiting", waitingFor: [], source: null });
+    expect(v.kind === "children" && v.open[0]).toEqual({ number: 2, state: "waiting", waitingFor: [] });
   });
 
   it("子任務自己被擋：holding，帶它在等的那幾筆", () => {
@@ -280,8 +280,8 @@ describe("母任務在等子任務", () => {
     const all = [parent(), kid(2)];
     const v = waitingOn(all[0]!, kidsOf(2, 40), all);
     expect(v.kind === "children" && v.open).toEqual([
-      { number: 2, state: "queued", waitingFor: [], source: null },
-      { number: 40, state: "unlinked", waitingFor: [], source: null },
+      { number: 2, state: "queued", waitingFor: [] },
+      { number: 40, state: "unlinked", waitingFor: [] },
     ]);
   });
 
