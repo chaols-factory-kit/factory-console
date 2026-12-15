@@ -31,8 +31,8 @@
   - _Requirements: 3.5, 3.6_
   - _Boundary: 關卡觀察者與鈴鐺筆數（web）_
 
-- [ ] 3. 容器輪詢看不見就停（web）
-- [ ] 3.1 `useContainers` 看不見就停
+- [x] 3. 容器輪詢看不見就停（web）
+- [x] 3.1 `useContainers` 看不見就停
   - 看不見時一次讀完之後不排下一次；變看得見立刻讀一次，之後照 3 秒或 10 秒
   - `usePoll.test.tsx` 補一條鎖住現有的「看不見不排、回來立刻讀」
   - 可觀察完成狀態：測試把 `visibilityState` 設成 `hidden` 後經過多個間隔，容器請求次數不增加；改回可見立刻多一次，之後恢復原間隔；`usePoll` 的同類測試在 `hidden` 時不發 `/api/poll`
