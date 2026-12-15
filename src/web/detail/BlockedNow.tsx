@@ -66,9 +66,7 @@ export function BlockedNow({
             {view.open.map((c) => (
               <div key={c.number} className="blocker">
                 <StateIcon state={c.state} /> <a href={`#/task/${c.number}`}>#{c.number}</a>
-                {c.state === "waiting" ? (
-                  <span className="mc-owner">　{c.source === null ? stateText("waiting") : `${stateText("waiting")}・${c.source}`}</span>
-                ) : null}
+                {c.state === "waiting" ? <span className="mc-owner">　{stateText("waiting")}</span> : null}
               </div>
             ))}
             {view.more > 0 ? <div className="blocker">另 {view.more} 筆</div> : null}
