@@ -147,6 +147,15 @@ describe("memo：規格檔案內容", () => {
     memo.rememberSpecs([files[0] as SpecFile]);
     expect([...memo.knownSpecs().keys()]).toEqual(["s1"]);
   });
+
+  it("檔案連路徑一起留，換成這一次的", () => {
+    const memo = createMemo();
+    expect(memo.knownSpecFiles()).toEqual([]);
+    memo.rememberSpecs(files);
+    expect(memo.knownSpecFiles().map((f) => f.path)).toEqual(["specs/a/x.md", "specs/a/y.md"]);
+    memo.rememberSpecs([files[0] as SpecFile]);
+    expect(memo.knownSpecFiles().map((f) => f.path)).toEqual(["specs/a/x.md"]);
+  });
 });
 
 describe("memo：只在記憶體", () => {

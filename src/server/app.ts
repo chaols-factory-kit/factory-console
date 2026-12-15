@@ -17,6 +17,7 @@ import { registerLoadRoutes } from "./routes/load.ts";
 import { createNotifyCache } from "./notify/cache.ts";
 import { createMemo } from "./poll/memo.ts";
 import { registerNotificationRoutes } from "./routes/notifications.ts";
+import { OPEN_FRESH_MS, registerNotifyWatchRoutes } from "./routes/notify-watch.ts";
 import { registerPollRoutes } from "./routes/poll.ts";
 import { registerQuotaRoutes } from "./routes/quota.ts";
 import type { QuotaTracker } from "./source/quota.ts";
@@ -158,8 +159,20 @@ export function createApp(opts: AppOptions): Hono {
   // 通知：通知路由用自己的暫存；與 poll 共用一份輪詢暫存。
   const notifyCache = createNotifyCache();
   const pollMemo = createMemo();
+  // 開著的任務暫存：/api/poll 餵它，/api/notify-watch 讀它。與 notifyCache 分開（那份含已關的）。
+  const openCache = createNotifyCache(OPEN_FRESH_MS);
   const nowFn = () => (opts.now ? opts.now() : new Date().toISOString());
+  registerNotifyWatchRoutes(app, {
+    reader: opts.reader,
+    line: opts.line,
+    source: opts.source,
+    now: nowFn,
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    cache: openCache,
+    memo: pollMemo,
+  });
   registerPollRoutes(app, {
+    openCache,
     reader: opts.reader,
     line: opts.line,
     source: opts.source,

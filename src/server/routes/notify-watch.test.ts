@@ -1,0 +1,188 @@
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { pendingGates } from "../../shared/gate-notify.ts";
+import type { PollResponse } from "../../shared/model.ts";
+import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
+import { createApp } from "../app.ts";
+import { loadDispatchTable } from "../line/table.ts";
+import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
+import { createSeedSource } from "../source/seed.ts";
+import type { IssueRef, PullInfo, ReadSource, SpecFile, TimelineEvent } from "../source/types.ts";
+
+const ROOT = resolve(import.meta.dirname, "..", "..", "..");
+const PORT = 4872;
+const HOST = `127.0.0.1:${PORT}`;
+const seedDir = join(ROOT, "seed");
+const table = loadDispatchTable(ROOT);
+const SEED_NOW = readFileSync(join(seedDir, "now.txt"), "utf8").trim();
+
+const line = () => ({
+  table,
+  account: "seed-owner",
+  dispatchRecords: () => readDispatchState(dispatchStatePath({ source: "seed", local_path: ROOT, seedDir })),
+  traces: () => ({ get: () => [] as never[] }),
+});
+
+interface Clock {
+  ms: number;
+}
+
+function make(reader: ReadSource | undefined, clock: Clock, source: "seed" | "github" = "seed") {
+  return createApp({
+    port: PORT,
+    repo: "a/b",
+    source,
+    hasCredential: () => false,
+    webRoot: "/nonexistent",
+    now: () => new Date(clock.ms).toISOString(),
+    seedDir,
+    ...(reader ? { reader, line: line() } : {}),
+  });
+}
+
+const get = (app: ReturnType<typeof make>, path: string) => app.request(path, { headers: { Host: HOST } });
+const watch = async (app: ReturnType<typeof make>, qs = ""): Promise<NotifyWatchResponse> =>
+  (await (await get(app, `/api/notify-watch${qs}`)).json()) as NotifyWatchResponse;
+
+// 計數用的假來源：只有開著的版本，讀取次數記在 counts。
+const T = Date.parse("2026-12-11T00:00:00.000Z");
+const SPEC: SpecFile = { path: "specs/x/requirements.md", content: "", sha: "s1" };
+function countingReader(counts: Record<string, number>, state: { fail?: string } = {}): ReadSource {
+  const seed = createSeedSource(seedDir);
+  const mk = (n: number, st: "open" | "closed"): IssueRef => ({
+    number: n,
+    title: `範例：通知 ${n}`,
+    body: "",
+    state: st,
+    labels: st === "open" ? ["fac-needs-decision"] : [],
+    created_at: new Date(T - 86_400_000).toISOString(),
+    updated_at: new Date(T - 3_600_000).toISOString(),
+  });
+  const base = {
+    ...seed,
+    listTasks: async () => [mk(1001, "open"), mk(1002, "open"), mk(1003, "closed")],
+    listOpenTasks: async () => {
+      if (state.fail) throw new Error(state.fail);
+      return [mk(1001, "open"), mk(1002, "open")];
+    },
+    listOpenPullsLight: async (): Promise<PullInfo[]> => [],
+    listSpecFilesLight: async (): Promise<SpecFile[]> => [SPEC],
+    listSpecFiles: async (): Promise<SpecFile[]> => [SPEC],
+    getTimeline: async (n: number): Promise<TimelineEvent[]> => [
+      { type: "labeled", label: "fac-needs-decision", at: new Date(T - 60_000 * (n - 1000)).toISOString(), actor: "x" },
+    ],
+  } as ReadSource;
+  return new Proxy(base, {
+    get(target, prop, recv) {
+      const v = Reflect.get(target, prop, recv);
+      if (typeof v !== "function") return v;
+      return (...args: unknown[]) => {
+        counts[String(prop)] = (counts[String(prop)] ?? 0) + 1;
+        return (v as (...a: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  });
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe("GET /api/notify-watch", () => {
+  it("回 200，tasks 全是開著的，不快取", async () => {
+    const counts: Record<string, number> = {};
+    const app = make(countingReader(counts), { ms: T }, "github");
+    const res = await get(app, "/api/notify-watch");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const body = (await res.json()) as NotifyWatchResponse;
+    expect(body.tasks.map((t) => t.number).sort()).toEqual([1001, 1002]);
+    expect(body.tasks.every((t) => t.state === "open")).toBe(true);
+  });
+
+  it("沒有 reader 回 404；查詢字串超過 8 KB 回 414", async () => {
+    expect((await get(make(undefined, { ms: T }), "/api/notify-watch")).status).toBe(404);
+    const app = make(countingReader({}), { ms: T }, "github");
+    expect((await get(app, `/api/notify-watch?junk=${"a".repeat(8200)}`)).status).toBe(414);
+  });
+
+  it("同一份任務算出的 pendingGates 與 /api/poll 的相同（seed 全部資料）", async () => {
+    const clock = { ms: Date.parse(SEED_NOW) };
+    const app = make(createSeedSource(seedDir), clock);
+    const poll = (await (await get(app, "/api/poll")).json()) as PollResponse;
+    const w = await watch(app);
+    expect(pendingGates(w.tasks)).toEqual(pendingGates(poll.tasks));
+    expect(pendingGates(w.tasks).length).toBeGreaterThan(0);
+  });
+
+  it("讀失敗：沒舊的回 502 且訊息不含路徑；有舊的回舊的", async () => {
+    const state: { fail?: string } = { fail: "ENOENT /home/secret/dir/file.json" };
+    const clock = { ms: T };
+    const app = make(countingReader({}, state), clock, "github");
+    const bad = await get(app, "/api/notify-watch");
+    expect(bad.status).toBe(502);
+    expect(await bad.text()).not.toContain("/home/secret");
+
+    delete state.fail;
+    expect((await watch(app)).tasks.length).toBe(2);
+    state.fail = "boom";
+    clock.ms += 20_000; // 過期：背景重讀失敗，舊的留著
+    const stale = await get(app, "/api/notify-watch");
+    expect(stale.status).toBe(200);
+    expect(((await stale.json()) as NotifyWatchResponse).tasks.length).toBe(2);
+  });
+
+  it("/api/poll 讀完餵暫存：10 秒內打 /api/notify-watch 沒有新增讀取", async () => {
+    const counts: Record<string, number> = {};
+    const clock = { ms: T };
+    const app = make(countingReader(counts), clock, "github");
+    expect((await get(app, "/api/poll")).status).toBe(200);
+    const before = { ...counts };
+    clock.ms += 5_000;
+    const w = await watch(app);
+    expect(w.tasks.map((t) => t.number).sort()).toEqual([1001, 1002]);
+    expect(counts).toEqual(before);
+  });
+
+  it("模擬過的來源不讀也不餵暫存", async () => {
+    const clock = { ms: Date.parse(SEED_NOW) };
+    const app = make(createSeedSource(seedDir), clock);
+    const noSim = await watch(app);
+    await watch(app, "?step=1&seed-script=gate-arrives");
+    // 模擬那一次不污染暫存：之後不帶參數，內容與沒模擬時相同。
+    expect(await watch(app)).toEqual(noSim);
+  });
+});
+
+describe("請求預算", () => {
+  it("60 秒、3 個分頁每 10 秒各打一次：開著的任務與 PR 清單各不超過 8 次，規格與 getPull 為 0", async () => {
+    const counts: Record<string, number> = {};
+    const clock = { ms: T };
+    const app = make(countingReader(counts), clock, "github");
+    // 行程剛起讀一次規格並記住。預算從這之後算。
+    await get(app, "/api/notify-watch");
+    await flush();
+    for (const k of Object.keys(counts)) delete counts[k];
+    clock.ms += 10_000;
+
+    for (let t = 0; t < 60_000; t += 10_000) {
+      await Promise.all([get(app, "/api/notify-watch"), get(app, "/api/notify-watch"), get(app, "/api/notify-watch")]);
+      await flush();
+      clock.ms += 10_000;
+    }
+    expect(counts["listOpenTasks"] ?? 0).toBeLessThanOrEqual(8);
+    expect(counts["listOpenPullsLight"] ?? 0).toBeLessThanOrEqual(8);
+    expect(counts["listSpecFilesLight"] ?? 0).toBe(0);
+    expect(counts["listSpecFiles"] ?? 0).toBe(0);
+    expect(counts["getPull"] ?? 0).toBe(0);
+    expect(counts["listOpenTasks"] ?? 0).toBeGreaterThan(0);
+  });
+
+  it("沒有請求，60 秒內讀取為 0", async () => {
+    const counts: Record<string, number> = {};
+    const clock = { ms: T };
+    make(countingReader(counts), clock, "github");
+    clock.ms += 60_000;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(0);
+  });
+});

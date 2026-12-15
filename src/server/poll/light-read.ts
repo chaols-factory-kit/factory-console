@@ -66,6 +66,13 @@ function closedWrap(
   };
 }
 
+// specs：呼叫端自己給規格來源（通知輕量讀取用，不向 GitHub 讀規格）。
+// skipPullBackfill：不補讀「時間線提到、不在開著清單裡」的 PR（通知輕量讀取不發 getPull）。
+export interface LightReadOptions {
+  specs?: () => Promise<SpecFile[]>;
+  skipPullBackfill?: boolean;
+}
+
 // 輪詢用的輕量讀取，只讀開著的。不讀關係。
 // 開著的任務清單、開著的 PR 清單、時間線讀不到就丟例外（整次失敗，不看哪些消失）；規格與動作紀錄各自成敗，進 gaps。
 // open：用戶端說它手上算開著的編號（已去重）。不在開著清單裡的最多讀 GONE_PER_ROUND 筆，結果放進 gone。
@@ -77,9 +84,10 @@ export async function lightRead(
   now: string,
   memo?: Memo,
   open: readonly number[] = [],
+  opts: LightReadOptions = {},
 ): Promise<Pick<PollResponse, "tasks" | "gone" | "gaps">> {
   const gaps: Gaps = [];
-  const specsP = readSpecs(reader, memo, gaps);
+  const specsP = opts.specs ? opts.specs() : readSpecs(reader, memo, gaps);
 
   // 沒有開著版本的來源（seed）讀全部，反正是讀檔。
   const pullsP: Promise<PullInfo[]> =
@@ -125,7 +133,7 @@ export async function lightRead(
         }),
     );
   };
-  await addPulls([...new Set(read.timelines.flatMap(missing))]);
+  if (!opts.skipPullBackfill) await addPulls([...new Set(read.timelines.flatMap(missing))]);
 
   const queue = await readQueueInput(reader, read.issues, pulls);
   const tasks: Task[] = assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap, queue);
