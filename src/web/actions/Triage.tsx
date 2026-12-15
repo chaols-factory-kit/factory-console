@@ -1,6 +1,8 @@
-import { Button, NativeSelect, Textarea } from "@mantine/core";
-import { useState, type ReactNode } from "react";
+import { Badge, Button, NativeSelect, Radio, Textarea } from "@mantine/core";
+import { useMemo, useState, type ReactNode } from "react";
+import { decisionTarget } from "../../shared/decision-target.ts";
 import type { Task } from "../../shared/model.ts";
+import { parseDecision } from "./decision.ts";
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useDraft } from "../task/DraftStore.tsx";
@@ -89,11 +91,82 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
   );
 }
 
+const OWN = "__own";
+
+// 留言本文的三種形狀：選項（加補充）、自己寫、認不出選項只寫輸入框。
+export function decisionBody(hasOptions: boolean, choice: string | null, text: string | null, extra: string): string {
+  const note = extra.trim();
+  if (!hasOptions || choice === OWN) return note;
+  if (choice === null || text === null) return "";
+  return note === "" ? `選 ${choice}：${text}` : `選 ${choice}：${text}\n\n${note}`;
+}
+
+function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
+  const { pending, error, send } = useSend(onDone);
+  const parsed = useMemo(() => parseDecision(task), [task]);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [extra, setExtra] = useDraft("decide-extra");
+  const hasOptions = parsed.options.length > 0;
+  const picked = parsed.options.find((o) => o.id === choice) ?? null;
+  const body = decisionBody(hasOptions, choice, picked?.text ?? null, extra);
+  const needChoice = hasOptions && choice === null;
+  const shown = parsed.question ?? parsed.source?.body ?? null;
+  const target = decisionTarget(task.line.previous_state ?? null);
+  return (
+    <div className="decide-answer">
+      <h5>工人問的題目</h5>
+      {shown === null ? <p>找不到題目</p> : <Text>{shown}</Text>}
+      {parsed.question !== null && parsed.rest !== "" ? (
+        <details className="decide-rest">
+          <summary>執行紀錄</summary>
+          <Text>{parsed.rest}</Text>
+        </details>
+      ) : null}
+      {hasOptions ? (
+        <Radio.Group value={choice} onChange={setChoice} name={`decide-${task.number}`} aria-label="選項">
+          {parsed.options.map((o) => (
+            <Radio
+              key={o.id}
+              value={o.id}
+              label={
+                <>
+                  {o.id}：{o.text}
+                  {parsed.recommended === o.id ? <Badge ml="xs">工人推薦</Badge> : null}
+                </>
+              }
+              description={o.effect === "" ? undefined : o.effect}
+            />
+          ))}
+          <Radio value={OWN} label="自己寫" />
+        </Radio.Group>
+      ) : null}
+      <Textarea
+        aria-label={hasOptions ? "補充說明（可以不填）" : "回答"}
+        label={hasOptions ? "補充說明（可以不填）" : undefined}
+        value={extra}
+        onChange={(e) => setExtra(e.currentTarget.value)}
+      />
+      <Button
+        type="button"
+        disabled={pending || needChoice || body === ""}
+        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body, seen: task.status_labels })}
+      >
+        送出回答
+      </Button>
+      {needChoice ? <span className="decide-hint">要選一個</span> : null}
+      <p className="decide-target">送出後會換成 {target}</p>
+      <SendStatus pending={pending} error={error} />
+    </div>
+  );
+}
+
 function Decide({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
   const { pending, error, send } = useSend(onDone);
+  const parked = useMemo(() => parseDecision(task).parked, [task]);
   return (
     <div className="decide">
       <h4>待決定</h4>
+      {parked ? null : <DecideAnswer task={task} onDone={onDone} />}
       {DECISION_OPTIONS.map((o) => (
         <Button
           key={o}
