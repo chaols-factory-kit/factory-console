@@ -15,6 +15,24 @@ const states = [
   { label: "fac-in-pr", at: "2026-03-01T11:00:00Z" },
 ];
 
+describe("from_account", () => {
+  const raw = (actor: string, source: "issue" | "pull" = "issue") => ({ body: "x", at: "2026-03-01T09:30:00Z", source, actor });
+
+  it("派工帳號的留言是 true、別人的是 false", () => {
+    const out = attribute([raw("o"), raw("someone")], states, table, "o");
+    expect(out.map((c) => c.from_account)).toEqual([true, false]);
+  });
+
+  it("標題正確的 PR 留言（派工帳號寫的）也是 true", () => {
+    const [c] = attribute([{ ...raw("o", "pull"), body: "## 證據 — abc" }], states, table, "o");
+    expect(c!.from_account).toBe(true);
+  });
+
+  it("認不出設定帳號時一律 false", () => {
+    expect(attribute([raw("o")], states, table, null)[0]!.from_account).toBe(false);
+  });
+});
+
 describe("留言歸屬", () => {
   it("第一行是 `## 風險說明 — ` 的歸審查，不標推定（就算時間落在別的狀態）", () => {
     const [c] = attributeComments(

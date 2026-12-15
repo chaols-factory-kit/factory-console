@@ -28,21 +28,50 @@ const LABELS: Record<number, string[]> = {
   402: ["fac-ready", "fac-gate-pm", "fac-kind-feature"],
 };
 
-function make(opts: { failRoutes?: string[]; queueOff?: boolean } = {}) {
+// 任務 105 的內文與時間線可以蓋掉，測待裁決的三種來源。
+interface Override105 {
+  body?: string;
+  prior?: string;
+}
+
+function make(opts: { failRoutes?: string[]; queueOff?: boolean; t105?: Override105; labels105?: string[] } = {}) {
   const calls: { route: string; params: Record<string, unknown> }[] = [];
   const octokit: EventRequester = {
     request: async (route, params = {}) => {
       calls.push({ route, params });
       if (opts.failRoutes?.includes(route)) throw Object.assign(new Error("GitHub 說不行"), { status: 422 });
       if (route === "GET /repos/{owner}/{repo}/issues/{issue_number}") {
-        return { data: { labels: (LABELS[params.issue_number as number] ?? []).map((name) => ({ name })) } };
+        const n = params.issue_number as number;
+        const names = n === 105 && opts.labels105 ? opts.labels105 : (LABELS[n] ?? []);
+        return { data: { labels: names.map((name) => ({ name })) } };
       }
       return { data: { html_url: "https://example.test/x" } };
     },
   };
   const seedReader = createSeedSource(seedDir);
   // 預覽資料現在開著合併佇列。要測直接合併就明講佇列沒開。
-  const reader = opts.queueOff ? { ...seedReader, getMergeQueue: async () => ({ status: "off" as const }) } : seedReader;
+  const base = opts.queueOff ? { ...seedReader, getMergeQueue: async () => ({ status: "off" as const }) } : seedReader;
+  const o = opts.t105;
+  const reader = o
+    ? {
+        ...base,
+        listTasks: async () =>
+          (await base.listTasks()).map((i) => {
+            if (i.number !== 105) return i;
+            return { ...i, ...(o.body !== undefined ? { body: o.body } : {}), ...(opts.labels105 ? { labels: opts.labels105 } : {}) };
+          }),
+        getTimeline: async (n: number) => {
+          const tl = await base.getTimeline(n);
+          if (n !== 105 || !o.prior) return tl;
+          // 在 fac-triage 之前先放一個來源狀態，讓 previous_state 是它。
+          return [
+            { type: "labeled" as const, label: o.prior, at: "2026-01-07T08:00:00Z", actor: "seed-owner" },
+            { type: "unlabeled" as const, label: o.prior, at: "2026-01-07T09:00:01Z", actor: "seed-owner" },
+            ...tl.filter((e) => !((e.type === "labeled" || e.type === "unlabeled") && e.label === "fac-triage")),
+          ];
+        },
+      }
+    : base;
   const events = createEventContext({ octokit, owner: "o", repo: "r", reader, account: "seed-owner" });
   const app = createApp({
     port: PORT,
@@ -195,6 +224,60 @@ describe("POST /api/tasks/:number/answer", () => {
     const r = await t.post("/api/tasks/104/answer", { body: "x", seen: ["fac-triage"] });
     expect(r.json.ok).toBe(false);
     expect(t.writes()).toHaveLength(0);
+  });
+});
+
+describe("POST /api/tasks/:number/answer（待裁決）", () => {
+  const ask = { body: "選 A", seen: ["fac-needs-decision"] };
+
+  it.each([
+    ["fac-ready", "fac-ready"],
+    ["fac-needs-spec", "fac-needs-spec"],
+    ["fac-triage", "fac-triage"],
+  ])("來源是 %s：留言一則、換成 %s", async (prior, target) => {
+    const t = make({ t105: { prior } });
+    const r = await t.post("/api/tasks/105/answer", ask);
+    expect(r.json.ok).toBe(true);
+    const w = t.writes();
+    expect(w.map((c) => c.route)).toEqual([COMMENT_ROUTE, LABELS_ROUTE, REMOVE_ROUTE]);
+    expect(w[0]!.params.body).toBe("選 A");
+    expect(w[1]!.params.labels).toEqual([target]);
+    expect(w[2]!.params.name).toBe("fac-needs-decision");
+  });
+
+  it("請求帶別的標籤不影響換成哪個", async () => {
+    const t = make({ t105: { prior: "fac-needs-spec" } });
+    const r = await t.post("/api/tasks/105/answer", { ...ask, add: "fac-wont-do", to: "fac-ready", labels: ["fac-ready"] });
+    expect(r.json.ok).toBe(true);
+    expect(t.writes()[1]!.params.labels).toEqual(["fac-needs-spec"]);
+  });
+
+  it("畫面的狀態標籤過期：不送", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/105/answer", { body: "選 A", seen: ["fac-triage"] });
+    expect(r.json.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("待開工（內文第一行以先放著開頭）：不送", async () => {
+    const t = make({ t105: { body: "  先放著，等廠主說開始。\n內文" } });
+    const r = await t.post("/api/tasks/105/answer", ask);
+    expect(r.json.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("同時帶兩個狀態標籤：不送", async () => {
+    const t = make({ t105: {}, labels105: ["fac-needs-decision", "fac-ready"] });
+    const r = await t.post("/api/tasks/105/answer", { body: "選 A", seen: ["fac-needs-decision", "fac-ready"] });
+    expect(r.json.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("留言失敗就不換標籤", async () => {
+    const t = make({ failRoutes: [COMMENT_ROUTE] });
+    const r = await t.post("/api/tasks/105/answer", ask);
+    expect(r.json.ok).toBe(false);
+    expect(t.writes().map((c) => c.route)).toEqual([COMMENT_ROUTE]);
   });
 });
 
