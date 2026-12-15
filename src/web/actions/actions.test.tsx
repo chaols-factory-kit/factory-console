@@ -18,6 +18,7 @@ import { Merge, mergeBlockers } from "./Merge.tsx";
 import { NewTask } from "./NewTask.tsx";
 import { Review, riskCell } from "./Review.tsx";
 import { stepBackOf } from "./StepBack.tsx";
+import { Triage } from "./Triage.tsx";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const seedDir = join(ROOT, "seed");
@@ -352,5 +353,186 @@ describe("wont-do-box 3.1 WontDoActions", () => {
       const { host } = await mount(wontDo(7, over), ok);
       expect(host.innerHTML, JSON.stringify(over)).toBe("");
     }
+  });
+});
+
+describe("decide-answer 4.1 決定分頁", () => {
+  beforeAll(() => {
+    window.matchMedia ??= ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+    document.body.innerHTML = "";
+    document.head.innerHTML = "";
+  });
+
+  const QUESTION = [
+    "## 做了什麼",
+    "跑完了",
+    "## 要廠主決定",
+    "| 代號 | 選項 | 會怎樣 |",
+    "|---|---|---|",
+    "| A | 照舊 | 不動 |",
+    "| B | 改掉 | 會動到畫面 |",
+    "我推薦 B。",
+  ].join("\n");
+  const decide = (n: number, commentBody: string | null, over: Partial<Task> = {}): Task => {
+    const base = task(105);
+    return {
+      ...base,
+      number: n,
+      state: "open",
+      body: "內文",
+      status_labels: ["fac-needs-decision"],
+      line: {
+        ...base.line,
+        anomaly: false,
+        previous_state: "fac-ready",
+        stations: base.line.stations.map((s, i) => ({
+          ...s,
+          comments:
+            i === 0 && commentBody !== null
+              ? [{ body: commentBody, at: "2026-01-01T00:00:00Z", station: null, presumed: false, impersonated: false, from_account: true }]
+              : [],
+        })),
+      } as Task["line"],
+      ...over,
+    };
+  };
+
+  async function mount(t: Task, fetchImpl: (url: string, init: RequestInit) => Promise<Response>) {
+    const fetchMock = vi.fn(fetchImpl);
+    vi.stubGlobal("fetch", fetchMock);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onDone = vi.fn();
+    await act(async () => {
+      createTestRoot(host).render(
+        <TestShell>
+          <Triage task={t} onDone={onDone} />
+        </TestShell>,
+      );
+    });
+    return { host, fetchMock, onDone };
+  }
+  const ok = async (): Promise<Response> => new Response(JSON.stringify({ ok: true }), { status: 200 });
+  const submit = (host: HTMLElement): HTMLButtonElement =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "送出回答") as HTMLButtonElement;
+  const radios = (host: HTMLElement): HTMLInputElement[] => [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+  const pick = async (host: HTMLElement, i: number): Promise<void> => {
+    await act(async () => {
+      radios(host)[i]!.click();
+    });
+  };
+  const type = async (host: HTMLElement, v: string): Promise<void> => {
+    const ta = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, v);
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  it("沒有預選；沒選送出鈕不能按並寫要選一個；兩顆舊按鈕還在", async () => {
+    const { host, fetchMock } = await mount(decide(1, QUESTION), ok);
+    expect(radios(host)).toHaveLength(3);
+    expect(radios(host).some((r) => r.checked)).toBe(false);
+    expect(submit(host).disabled).toBe(true);
+    expect(host.textContent).toContain("要選一個");
+    expect(host.textContent).toContain("工人推薦");
+    expect(host.textContent).toContain("送出後會換成 fac-ready");
+    expect(host.textContent).toContain("送回分辨（fac-triage）");
+    expect(host.textContent).toContain("不做（fac-wont-do）");
+    expect(host.querySelector("details")?.textContent).toContain("跑完了");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("選項送「選 B：改掉」，有補充就空一行接補充", async () => {
+    const a = await mount(decide(1, QUESTION), ok);
+    await pick(a.host, 1);
+    expect(submit(a.host).disabled).toBe(false);
+    await act(async () => {
+      submit(a.host).click();
+    });
+    expect(a.fetchMock.mock.calls[0]![0]).toBe("/api/tasks/1/answer");
+    expect(JSON.parse(a.fetchMock.mock.calls[0]![1].body as string)).toEqual({ body: "選 B：改掉", seen: ["fac-needs-decision"] });
+    const b = await mount(decide(2, QUESTION), ok);
+    await pick(b.host, 0);
+    await type(b.host, "請小心");
+    await act(async () => {
+      submit(b.host).click();
+    });
+    expect(JSON.parse(b.fetchMock.mock.calls[0]![1].body as string).body).toBe("選 A：照舊\n\n請小心");
+  });
+
+  it("自己寫：補充空白不能按，有字只送補充", async () => {
+    const { host, fetchMock } = await mount(decide(1, QUESTION), ok);
+    await pick(host, 2);
+    expect(submit(host).disabled).toBe(true);
+    await type(host, "都不要");
+    expect(submit(host).disabled).toBe(false);
+    await act(async () => {
+      submit(host).click();
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string).body).toBe("都不要");
+  });
+
+  it("認不出選項：顯示原文與輸入框，只送輸入框的字", async () => {
+    const { host, fetchMock } = await mount(decide(1, "## 要廠主決定\n要不要做？"), ok);
+    expect(radios(host)).toHaveLength(0);
+    expect(host.textContent).toContain("要不要做？");
+    expect(submit(host).disabled).toBe(true);
+    await type(host, "做");
+    await act(async () => {
+      submit(host).click();
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string).body).toBe("做");
+  });
+
+  it("沒有留言寫找不到題目", async () => {
+    const { host } = await mount(decide(1, null), ok);
+    expect(host.textContent).toContain("找不到題目");
+  });
+
+  it("失敗顯示原因、不呼叫 onDone", async () => {
+    const { host, onDone } = await mount(
+      decide(1, QUESTION),
+      async () => new Response(JSON.stringify({ ok: false, error: "畫面過期" }), { status: 409 }),
+    );
+    await pick(host, 0);
+    await act(async () => {
+      submit(host).click();
+    });
+    expect(host.textContent).toContain("畫面過期");
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("題目含 <script> 字樣只當文字", async () => {
+    const { host } = await mount(decide(1, "## 要廠主決定\n<script>window.__x=1</script> 要不要？"), ok);
+    expect(host.querySelector("script")).toBeNull();
+    expect((window as unknown as { __x?: number }).__x).toBeUndefined();
+  });
+
+  it("待開工不顯示題目區與輸入框，兩顆舊按鈕還在", async () => {
+    const { host } = await mount(decide(1, QUESTION, { body: "先放著，等廠主說開始。\n其他" }), ok);
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.textContent).not.toContain("找不到題目");
+    expect(host.textContent).not.toContain("工人問的題目");
+    expect(host.textContent).toContain("送回分辨（fac-triage）");
+  });
+
+  it("渲染不新增請求", async () => {
+    const { fetchMock } = await mount(decide(1, QUESTION), ok);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
