@@ -1916,14 +1916,14 @@ button.status-pos {
 }
 /* 卡片自己的寬度不到 279px：標題換第二行，頁碼藏起來；「減少動態效果」改用「›」。 */
 @container (max-width: 279px) {
+  /* 高度固定：每筆兩行（52px），下段兩筆 104px。換組時不隨內容長高，整頁不跳。 */
   .status-lower {
-    height: auto;
-    min-height: 56px;
+    height: 104px;
   }
   .status-item {
     flex-wrap: wrap;
-    height: auto;
-    min-height: 28px;
+    align-content: center;
+    height: 52px;
     row-gap: 2px;
   }
   .status-title {
