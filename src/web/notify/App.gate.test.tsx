@@ -3,6 +3,7 @@ import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Console, LoadEvent, PollResponse, Task } from "../../shared/model.ts";
 import type { NotificationPage } from "../../shared/notify.ts";
+import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
 import { App } from "../App.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -46,7 +47,9 @@ const task = (n: number, label: string | null): Task =>
 
 let polls: string[] = [];
 let notifyCalls: string[] = [];
+let watches: string[] = [];
 let pollAnswers: (() => Response)[] = [];
+let watchAnswers: (() => Response)[] = [];
 
 function stub(initial: Task[]): void {
   const events: LoadEvent[] = [
@@ -58,6 +61,10 @@ function stub(initial: Task[]): void {
   ];
   vi.stubGlobal("fetch", async (url: string) => {
     if (url === "/api/load") return new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
+    if (url.startsWith("/api/notify-watch")) {
+      watches.push(url);
+      return (watchAnswers.shift() ?? (() => new Response("x", { status: 502 })))();
+    }
     if (url.startsWith("/api/poll")) {
       polls.push(url);
       return (pollAnswers.shift() ?? (() => new Response("x", { status: 502 })))();
@@ -95,8 +102,13 @@ function stub(initial: Task[]): void {
 const good = (tasks: Task[]): (() => Response) => () =>
   new Response(JSON.stringify({ now: "2026-01-01T03:20:30Z", tasks, gaps: [] } satisfies PollResponse));
 
+const goodWatch = (tasks: Task[]): (() => Response) => () =>
+  new Response(JSON.stringify({ now: "2026-01-01T03:20:30Z", tasks } satisfies NotifyWatchResponse));
+
 beforeEach(() => {
   polls = [];
+  watches = [];
+  watchAnswers = [];
   notifyCalls = [];
   pollAnswers = [];
   mobile = false;
@@ -160,22 +172,22 @@ describe("通知接線", () => {
     expect(document.title).toBe("(2) Fac Console");
   });
 
-  it("非首頁：只打 /api/poll，讀到新的就更新標題，頁面的 tasks 不被換", async () => {
+  it("非首頁：只打 /api/notify-watch，讀到新的就更新標題，頁面的 tasks 不被換", async () => {
     // 任務頁與決定頁現在自己也重讀（task-page-refresh），所以用不重讀的頁面。
     window.location.hash = "#/specs";
     stub([task(1, null)]);
-    pollAnswers.push(good([task(1, "fac-evidence")]));
+    watchAnswers.push(goodWatch([task(1, "fac-evidence")]));
     await mount();
     expect(document.title).toBe("Fac Console");
     await wait(700);
-    expect(polls.length).toBeGreaterThanOrEqual(1);
-    expect(polls.every((u) => u.startsWith("/api/poll"))).toBe(true);
+    expect(watches.length).toBeGreaterThanOrEqual(1);
+    expect(polls).toHaveLength(0);
     expect(document.title).toBe("(1) Fac Console");
   });
 
   it("首頁讀到新筆數、切到別頁：標題仍是新筆數，不退回打開時的舊值", async () => {
     stub([task(1, "fac-evidence")]);
-    pollAnswers.push(good([task(1, "fac-evidence"), task(2, "fac-needs-spec")]));
+    watchAnswers.push(goodWatch([task(1, "fac-evidence"), task(2, "fac-needs-spec")]));
     await mount();
     await wait(700);
     expect(document.title).toBe("(2) Fac Console");
@@ -196,7 +208,7 @@ describe("通知接線", () => {
     stub([task(1, null)]);
     await mount();
     await wait(700);
-    expect(polls).toHaveLength(1);
+    expect(watches).toHaveLength(1);
     await act(async () => {
       window.location.hash = "#/done";
       await new Promise((r) => setTimeout(r, 50));
@@ -205,7 +217,7 @@ describe("通知接線", () => {
       window.location.hash = "#/task/1";
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(polls).toHaveLength(1);
+    expect(watches).toHaveLength(1);
   });
 
   it("手機版：背景讀取也只有一份", async () => {
@@ -213,6 +225,6 @@ describe("通知接線", () => {
     stub([task(1, null)]);
     await mount();
     await wait(700);
-    expect(polls).toHaveLength(1);
+    expect(watches).toHaveLength(1);
   });
 });

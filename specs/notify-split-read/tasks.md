@@ -18,15 +18,16 @@
   - _Boundary: 通知輕量讀取（server）_
   - 驗證：沒有可操作的畫面，證據指向測試
 
-- [ ] 2. 關卡觀察者與鈴鐺筆數（web）
-- [ ] 2.1 `useGateWatch` 改讀 `/api/notify-watch`
+- [x] 2. 關卡觀察者與鈴鐺筆數（web）
+- [x] 2.1 `useGateWatch` 改讀 `/api/notify-watch`
   - 每一頁（含首頁）每 10 秒讀，不看分頁可見性；不再讀 `/api/poll`；失敗不通知、下一輪再試
   - 結果直接當 `own`，不再 `mergePoll`；`reads` 首頁也算；`App.tsx` 的輸入配合調整
   - 可觀察完成狀態：測試把 `visibilityState` 設成 `hidden`，`useGateWatch` 照常發請求並判出新關卡、送桌面通知；全部請求網址裡沒有 `/api/poll`；首頁也打 `/api/notify-watch`；讀失敗時標題與提示不變、不通知
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7, 5.1, 5.2_
   - _Boundary: 關卡觀察者與鈴鐺筆數（web）_
   - 驗證站證據：預覽把分頁切到看不見，再用 `seed-script` 讓新關卡到，錄到分頁標題數字變了
-- [ ] 2.2 鈴鐺筆數不因看不見而停
+  - _偏離原計畫：`useGateWatch` 的輸入拿掉 `onHome` 與 `tasks`（不再 `mergePoll`，用不到）；首頁也是 `own ?? homeTasks`，原本「首頁讀到的記進 own」的 effect 拿掉。`mergeSlim.test.tsx` 裡兩條鎖 `useGateWatch` 接 `mergeSlim` 的測試隨之刪除；`App.gate.test.tsx`、`App.poll.test.tsx`、`home-request-budget.test.tsx` 改成數 `/api/notify-watch`。_
+- [x] 2.2 鈴鐺筆數不因看不見而停
   - `useBellFeed` 關著時的筆數輪詢拿掉 `visible` 條件；仍打 `/api/notifications?tab=count`（見 design R1）
   - 可觀察完成狀態：測試把 `visibilityState` 設成 `hidden`，筆數仍每 10 秒發請求；打開鈴鐺仍讀全部任務，「完成了」照舊出現
   - _Requirements: 3.5, 3.6_

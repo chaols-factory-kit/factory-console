@@ -3,7 +3,8 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HandlingCtx } from "../../shared/handling.ts";
-import type { Console, GateSettings, PollResponse, Task } from "../../shared/model.ts";
+import type { Console, GateSettings, Task } from "../../shared/model.ts";
+import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
 import { POLL_INTERVAL_MS } from "../../shared/poll.ts";
 import * as desktop from "./desktop.ts";
 import { useGateWatch, type GateWatch } from "./useGateWatch.ts";
@@ -30,7 +31,7 @@ let answers: (() => Promise<Response>)[] = [];
 let sent: unknown[] = [];
 
 const ok = (tasks: Task[]): (() => Promise<Response>) => async () =>
-  new Response(JSON.stringify({ now: "2026-01-01T00:00:30Z", tasks, gaps: [] } satisfies PollResponse));
+  new Response(JSON.stringify({ now: "2026-01-01T00:00:30Z", tasks } satisfies NotifyWatchResponse));
 const bad = (): (() => Promise<Response>) => async () => new Response("x", { status: 502 });
 
 beforeEach(() => {
@@ -148,10 +149,15 @@ describe("首頁：用 usePoll 的輸出", () => {
     expect(view.batch).toBe(b);
   });
 
-  it("首頁自己不發請求", async () => {
+  it("首頁也每個間隔打 /api/notify-watch，不打 /api/poll", async () => {
     await mount({ homeTasks: [mk(1, null)] });
-    await advance(60_000);
     expect(calls).toHaveLength(0);
+    answers.push(ok([mk(1, null)]));
+    await advance(POLL_INTERVAL_MS);
+    expect(calls).toEqual(["/api/notify-watch"]);
+    await advance(POLL_INTERVAL_MS * 3);
+    expect(calls).toHaveLength(4);
+    expect(calls.some((u) => u.includes("/api/poll"))).toBe(false);
   });
 });
 
@@ -289,13 +295,29 @@ describe("出問題的提示（toast）", () => {
   });
 });
 
-describe("非首頁：自己讀 /api/poll", () => {
-  it("每個間隔讀一次，只打 /api/poll、GET，同時只有一個請求", async () => {
+describe("自己讀 /api/notify-watch", () => {
+  it("分頁看不見也照常讀、判出新關卡、送桌面通知", async () => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    try {
+      await mount({ onHome: false, homeTasks: [mk(1, null)] });
+      answers.push(ok([mk(1, null)]));
+      await advance(POLL_INTERVAL_MS);
+      answers.push(ok([mk(1, null), mk(2, "fac-evidence")]));
+      await advance(POLL_INTERVAL_MS);
+      expect(calls).toEqual(["/api/notify-watch", "/api/notify-watch"]);
+      expect(view.batch.map((g) => g.key)).toEqual(["2:驗證關卡"]);
+      expect(sent).toHaveLength(1);
+    } finally {
+      delete (document as unknown as { visibilityState?: unknown }).visibilityState;
+    }
+  });
+
+  it("每個間隔讀一次，只打 /api/notify-watch、GET，同時只有一個請求", async () => {
     await mount({ onHome: false, homeTasks: [mk(1, null)] });
     expect(calls).toHaveLength(0);
     answers.push(ok([mk(1, null)]));
     await advance(POLL_INTERVAL_MS);
-    expect(calls).toEqual(["/api/poll?open="]);
+    expect(calls).toEqual(["/api/notify-watch"]);
     let release: (r: Response) => void = () => {};
     answers.push(() => new Promise<Response>((r) => (release = r)));
     await advance(POLL_INTERVAL_MS);
@@ -345,8 +367,8 @@ describe("非首頁：自己讀 /api/poll", () => {
     expect(calls).toHaveLength(3);
   });
 
-  it("離開（回首頁）就中止請求並停止排程", async () => {
-    const set = await mount({ onHome: false, homeTasks: [mk(1, null)] });
+  it("卸載就中止請求並停止排程", async () => {
+    await mount({ onHome: false, homeTasks: [mk(1, null)] });
     let signal: AbortSignal | undefined;
     vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
       calls.push(url);
@@ -355,7 +377,8 @@ describe("非首頁：自己讀 /api/poll", () => {
     });
     await advance(POLL_INTERVAL_MS);
     expect(signal?.aborted).toBe(false);
-    await set({ onHome: true });
+    act(() => root?.unmount());
+    root = null;
     expect(signal?.aborted).toBe(true);
     await advance(120_000);
     expect(calls).toHaveLength(1);
@@ -371,7 +394,7 @@ describe("非首頁：自己讀 /api/poll", () => {
     answers.push(ok([]));
     await advance(2000);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain("&step=1");
+    expect(calls[0]).toMatch(/^\/api\/notify-watch\?step=1&/);
     expect(calls[0]).toContain("seed-script=change%3Achange");
   });
 
