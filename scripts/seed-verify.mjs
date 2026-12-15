@@ -1230,6 +1230,29 @@ const threeGroupsCases = [];
   }
 }
 
+// decide-answer 3.1：要介入的待裁決任務帶一則派工帳號寫的留言。
+// 有「要廠主決定」段、一張選項表格（至少兩列）、一句推薦，另有執行紀錄段。seed/ 的派工帳號是 seed-owner。
+{
+  const DISPATCH_ACTOR = "seed-owner";
+  const hasQuestion = (i) =>
+    i.state === "open" &&
+    i.labels.filter(isStatus).length === 1 &&
+    i.labels.includes("fac-needs-decision") &&
+    String(i.body ?? "").split("\n")[0] !== PARKED_LINE &&
+    i.timeline.some((e) => {
+      if (e.type !== "commented" || e.actor !== DISPATCH_ACTOR || typeof e.body !== "string") return false;
+      const lines = e.body.split("\n");
+      const optionRows = lines.filter((l) => /^\|\s*[A-Za-z0-9]\s*\|/.test(l)).length;
+      return (
+        lines.some((l) => /^#+\s.*要廠主決定/.test(l)) &&
+        optionRows >= 2 &&
+        lines.some((l) => /推薦\s*[A-Za-z0-9]/.test(l)) &&
+        lines.some((l) => /^#+\s.*執行紀錄/.test(l))
+      );
+    });
+  need(issues.some(hasQuestion), "待裁決任務沒有派工帳號寫的題目留言（要有「要廠主決定」段、至少兩列的選項表格、一句推薦、執行紀錄段）");
+}
+
 // bell-notifications（Requirement 8.1）：用 seed/ 算出的通知，四類各至少一筆。
 // 算法與 /api/notifications 同一條：lightReadAll 讀任務，createNotifyContext 補設定與主任務，deriveNotifications 算。
 if (nowOk) {
