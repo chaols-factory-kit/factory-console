@@ -14,8 +14,8 @@
   - _Requirements: 3.1, 3.2, 3.8, 4.3, 4.4, 4.5_
   - _Boundary: 伺服器回答路徑_
 
-- [ ] 2. 題目與選項解析
-- [ ] 2.1 `parseDecision`
+- [x] 2. 題目與選項解析
+- [x] 2.1 `parseDecision`
   - 新增 `src/web/actions/decision.ts`：`parked`、`source`、`question`、`rest`、`options`、`recommended`，規則照 design 6.2
   - 可觀察完成狀態：`decision.test.ts` 涵蓋表格、條列、兩個「要廠主決定」取最後一個、找不到那一段（回 `question` 為 `null` 而 `source` 有值）、沒有留言（`source` 為 `null`）、待開工、推薦只標一個、認不出選項回空陣列、`from_account` 缺值時退回最後一則
   - _Requirements: 1.1, 1.3, 1.4, 1.5, 2.2, 2.3_
