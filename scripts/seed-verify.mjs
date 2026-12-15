@@ -1638,6 +1638,21 @@ if (nowOk) {
   }
 }
 
+// plan-annotate 1.4（specs/plan-annotate requirements 1.1、1.5）：有一個規格帶兩個 ui/*.html 方案，
+// 一個含很長的文字、一個是空白頁，而且 requirements 在等核准。
+{
+  const planDir = join(specsDir, "plan-demo");
+  const spec = existsSync(join(planDir, "spec.json")) ? JSON.parse(readFileSync(join(planDir, "spec.json"), "utf8")) : null;
+  need(spec !== null, "沒有 specs/plan-demo/（標註畫面的初始資料）");
+  need(spec?.approvals?.requirements?.generated === true && spec.approvals.requirements.approved === false, "specs/plan-demo 的 requirements 不是在等核准");
+  const uiDir = join(planDir, "ui");
+  const htmls = existsSync(uiDir) ? readdirSync(uiDir).filter((f) => f.endsWith(".html")) : [];
+  need(htmls.length >= 2, `specs/plan-demo/ui/ 只有 ${htmls.length} 個 .html 方案（要兩個）`);
+  const sizes = htmls.map((f) => readFileSync(join(uiDir, f), "utf8"));
+  need(sizes.some((t) => (t.match(/[^\s<>]{200,}|[^<>]{200,}/g) ?? []).length > 0), "specs/plan-demo/ui/ 沒有含很長文字的方案");
+  need(sizes.some((t) => (t.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "x").trim() === ""), "specs/plan-demo/ui/ 沒有空白頁方案");
+}
+
 // 全部合成：任務與 PR 的標題都以「範例：」開頭，不會是這個 repo 真實任務的標題。
 // 例外：子任務的標題必須以英文代號開頭（subtask-of-parent），合成的代號一律是 demo-
 const SYNTHETIC_SUBTASK = /^demo-[\w-]+ 第 \d+ 塊：/;

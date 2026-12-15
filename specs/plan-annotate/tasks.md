@@ -2,23 +2,23 @@
 
 順序 1 → 2 → 3 → 4。每一塊合併之後 CI 都是綠的：1 只加方案 port 與型別，沒有前端入口；2 加截圖模組，還沒人呼叫；3 加路由，還沒有畫面；4 接上畫面。
 
-- [ ] 1. 方案伺服器與標註 script
-- [ ] 1.1 共用型別與訊息解析
+- [x] 1. 方案伺服器與標註 script
+- [x] 1.1 共用型別與訊息解析
   - 新增 `src/shared/annotate.ts`：`Rect`、`Annotation`、`AttachedImage`、`SubmitBody`、限制常數、`parseMessage`
   - 可觀察完成狀態：測試餵缺欄位、型別錯、字串過長、rect 含 NaN 的訊息，`parseMessage` 都回 `null`；合法的四種訊息回解析後的物件
   - _Requirements: 6.4, 2.2_
   - _Boundary: 方案伺服器與標註 script_
-- [ ] 1.2 方案清單與方案 port
+- [x] 1.2 方案清單與方案 port
   - 新增 `src/server/annotate/plans.ts`、`plan-server.ts`；`config.ts` 加 `annotate_port`（預設 4871）；`main.ts` 再起一個只綁 `127.0.0.1` 的 listener；`guard.ts` 的控制台 CSP 加 `frame-src` 方案 port 兩個 origin
   - 可觀察完成狀態：`GET /plan/<feature>/<name>.html` 回該方案的 HTML；`../`、`ui/ref/` 底下的檔、非 `.html`、不在清單的名稱都回 404；Host 不是本機的回 403；非 GET 回 405；回應沒有 `Set-Cookie`；CSP 標頭是設計第 6 節 B1 寫的那一串；`listSpecFiles` 丟錯時回 502 並含原文；控制台回應的 CSP 含 `frame-src` 且只含方案 port 兩個 origin
   - _Requirements: 1.4, 1.5, 6.1, 6.5, 6.7, 6.9_
   - _Boundary: 方案伺服器與標註 script_
-- [ ] 1.3 注入的標註 script
+- [x] 1.3 注入的標註 script
   - 新增 `src/server/annotate/inject-script.ts`，由 `plan-server.ts` 注入
   - 可觀察完成狀態：有 `</head>` 時 script 在它前面；沒有 `</head>` 時在 `<body>` 前；兩個都沒有時在最前面；jsdom 測試：標註模式是 element 時點一個元素送出 `annotate:pick`（含 selector、截到 200 字的文字、rect、viewport），空白頁點到的是 `body`；region 模式拖出小於 8 × 8 的框不送訊息；收到 `annotate:pins` 後畫出同編號的釘與框；`postMessage` 的目標 origin 是寫死的控制台 origin、不是 `*`；方案自己的 click 處理在標註模式開著時不被觸發
   - _Requirements: 1.3, 2.1, 2.2, 2.5, 6.3, 6.4_
   - _Boundary: 方案伺服器與標註 script_
-- [ ] 1.4 預覽用的初始資料
+- [x] 1.4 預覽用的初始資料
   - 在 `seed/` 加一個帶 `ui/*.html` 的規格（兩個方案；一個含很長的文字，一個是空白頁），`npm run seed:verify` 涵蓋它
   - 可觀察完成狀態：`npm run seed:verify` 綠；`plans.ts` 對 seed 來源列出那兩個檔；`seed-consistency` 相關測試不因新增規格而紅
   - _Requirements: 1.1, 1.5_

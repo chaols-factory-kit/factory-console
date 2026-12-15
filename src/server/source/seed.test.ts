@@ -48,9 +48,13 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
     for (const f of files) expect(f.sha).toMatch(/^[0-9a-f]{40}$/);
   });
 
-  it("只有 alpha 有 ui/ 檔，對到的任務等待項目帶 has_ui，其他等規格關卡的不帶", async () => {
+  it("只有 alpha 與 plan-demo 有 ui/ 檔，對到的任務等待項目帶 has_ui，其他等規格關卡的不帶", async () => {
     const files = await src.listSpecFiles();
-    expect(files.filter((f) => f.path.includes("/ui/")).map((f) => f.path)).toEqual(["specs/alpha/ui/draft.html"]);
+    expect(files.filter((f) => f.path.includes("/ui/")).map((f) => f.path)).toEqual([
+      "specs/alpha/ui/draft.html",
+      "specs/plan-demo/ui/blank.html",
+      "specs/plan-demo/ui/long-text.html",
+    ]);
     const tasks = await src.listTasks();
     let sawOther = false;
     for (const t of tasks) {

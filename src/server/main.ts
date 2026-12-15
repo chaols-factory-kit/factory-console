@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveAccount } from "./account.ts";
 import { createApp, type AppOptions } from "./app.ts";
+import { createPlanApp } from "./annotate/plan-server.ts";
 import { loadConfig, readConfigFile } from "./config.ts";
 import { hasCredential, initCredential } from "./credential.ts";
 import { createDispatchRunner } from "./dispatch/run.ts";
@@ -76,6 +77,25 @@ export async function startServer(
   } catch (e) {
     local.close();
     throw e;
+  }
+}
+
+// 方案 port：只綁 127.0.0.1，不跟區網模式的第二個綁定走。被占用就失敗，不自動換埠。
+export async function startPlanServer(opts: {
+  port: number;
+  consolePort: number;
+  reader?: ReadSource | undefined;
+}): Promise<{ address: AddressInfo; close: () => void }> {
+  const app = createPlanApp(opts);
+  try {
+    return await new Promise((resolve, reject) => {
+      const server = serve({ fetch: app.fetch, hostname: BIND_HOSTNAME, port: opts.port }, (address) => {
+        resolve({ address, close: () => server.close() });
+      });
+      server.once("error", reject);
+    });
+  } catch (e) {
+    throw new Error(`方案 port ${opts.port} 起不來：${e instanceof Error ? e.message : String(e)}`);
   }
 }
 
@@ -287,7 +307,11 @@ async function main(): Promise<void> {
 
   const machine = planMachineSampler(config.source);
 
+  // 方案 port 先起。起不來整個啟動失敗，這樣控制台 CSP 與 iframe 網址寫的埠一定有人在聽。
+  await startPlanServer({ port: config.annotate_port, consolePort: config.port, reader });
+
   const { address, addresses } = await startServer({
+    annotatePort: config.annotate_port,
     ...(lan ? { lan } : {}),
     ...(machine ? { machine } : {}),
     ...(reader ? { reader } : {}),
