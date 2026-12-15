@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>card-wider 草圖</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 12px; background: #fff; color: #222; }
+  .note { font-size: 12px; opacity: .75; margin-bottom: 8px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; border: 1px solid #ccc; border-radius: 10px; padding: 14px 16px; }
+  .box { box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; padding: 8px; min-width: 150px; min-height: 120px;
+         border: 1px solid #ccc; border-radius: 10px; overflow: hidden; }
+  .head { display: flex; justify-content: space-between; font-weight: 700; min-height: 30px; align-items: center; }
+  .head span { font-size: 12px; font-weight: 400; }
+  .cards { display: grid; gap: 5px; }
+  .card { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border: 1px solid #ccc;
+          border-left: 4px solid #868e96; border-radius: 6px; font-size: 12px; }
+  .card.s2 { border-left-color: #e8590c; }
+  .card.s3 { border-left-color: #c92a2a; }
+  .l1 { display: flex; gap: 4px; align-items: center; }
+  .l1 b:last-child { margin-left: auto; font-size: 11px; }
+  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+  .more { min-height: 28px; border: 1px dashed #999; border-radius: 6px; background: none; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="note">假資料。框寬上限 ＝ 卡片數 × 220 ＋ 留白；欄數 ＝ min(放得下幾欄, 兩排放完需要幾欄)。拉視窗看 1440 與 1280。</div>
+<div class="grid" id="g"></div>
+<script>
+  var CARD_MIN = 130, CARD_MAX = 220, GAP = 5, PAD = 8 * 2 + 2;
+  var titles = ["修正登入頁錯字", "產線圖卡片：框有空位時變寬，最寬 220px，卡片少的框不拉寬", "備份腳本逾時", "新增匯出", "調整等待時間顏色", "規格站退回後重跑", "更新說明文字", "異常框的提示", "合併佇列顯示", "動作紀錄分頁", "首頁載入慢", "設定頁排版", "鈴鐺通知重複", "圖例對齊"];
+  var boxes = [
+    { name: "分辨", n: 2 },
+    { name: "實作", n: 14 },
+    { name: "審查", n: 5 },
+    { name: "驗證", n: 1 }
+  ];
+  var g = document.getElementById("g");
+  boxes.forEach(function (b, i) {
+    var cap = b.n * CARD_MAX + (b.n - 1) * GAP + PAD;
+    var el = document.createElement("div");
+    el.className = "box";
+    el.style.flex = Math.min(b.n, 6) + " 1 0";
+    el.style.maxWidth = b.n >= 9 ? "none" : cap + "px";
+    el.innerHTML = '<div class="head">' + b.name + '<span>' + b.n + ' 筆</span></div><div class="cards"></div>';
+    g.appendChild(el);
+    b.el = el;
+  });
+  function layout() {
+    boxes.forEach(function (b) {
+      var cards = b.el.querySelector(".cards");
+      var inner = cards.clientWidth || b.el.clientWidth - PAD;
+      var fit = Math.max(1, Math.floor((inner + GAP) / (CARD_MIN + GAP)));
+      var need = Math.ceil(Math.min(b.n, 99) / 2);
+      var cols = Math.min(fit, need);
+      var shown = Math.min(b.n, cols * 2);
+      cards.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, " + CARD_MAX + "px))";
+      var h = "";
+      for (var k = 0; k < shown; k++) {
+        var sev = k % 5 === 0 ? " s3" : k % 3 === 0 ? " s2" : "";
+        h += '<div class="card' + sev + '"><div class="l1"><b>◔</b><b>#' + (1300 + k) + '</b><b>' + (k % 4 + 1) + '時</b></div><div class="t">' + titles[k % titles.length] + '</div></div>';
+      }
+      cards.innerHTML = h;
+      if (b.n > shown) {
+        var m = document.createElement("button");
+        m.className = "more";
+        m.textContent = "＋" + (b.n - shown) + " 筆";
+        cards.parentNode.appendChild(m);
+        b.more = m;
+      }
+    });
+  }
+  layout();
+  window.addEventListener("resize", function () {
+    boxes.forEach(function (b) { if (b.more) { b.more.remove(); b.more = null; } });
+    layout();
+  });
+</script>
+</body>
+</html>

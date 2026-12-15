@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CARD_GAP, CARD_MIN } from "./layout.ts";
+import { BOX_PAD, CARD_GAP, CARD_MAX, CARD_MIN } from "./layout.ts";
 import { FLASH_COUNT, FLASH_EACH_MS, FLASH_MS } from "./useMoveFlash.ts";
 
 // 註解先去掉，不然它會被當成下一條規則的選擇器。
@@ -195,13 +195,25 @@ describe("站卡片與任務列（3.2）", () => {
     expect(block(".mc-age")).toMatch(/margin-left:\s*auto;/);
   });
 
-  it("卡片格線：.box-cards 用 auto-fill 與 min(130px, 100%)，間距與 CARD_GAP、130px 與 CARD_MIN 相同", () => {
+  it("卡片格線：.box-cards 固定欄數 repeat(var(--cols), minmax(0, 220px))，不用 auto-fill；220px 與 CARD_MAX、間距與 CARD_GAP 相同", () => {
     const b = block(".box-cards");
     expect(b).toMatch(/display:\s*grid;/);
-    expect(b).toContain("auto-fill");
-    expect(b).toContain("minmax(min(130px, 100%), 1fr)");
+    expect(b).toContain("repeat(var(--cols), minmax(0, 220px))");
+    expect(b).not.toContain("auto-fill");
+    expect(b).toContain(`minmax(0, ${CARD_MAX}px)`);
     expect(b).toContain(`gap: ${CARD_GAP}px`);
-    expect(b).toContain(`min(${CARD_MIN}px, 100%)`);
+    expect(b).toMatch(/justify-content:\s*start;/);
+  });
+
+  it("框寬上限：.map-box 有 max-width 與 var(--need)，數字與 CARD_MAX、CARD_GAP、BOX_PAD 相同；空框與空帶不受限", () => {
+    const b = block(".map-box");
+    expect(b).toContain(
+      `max-width: calc(var(--need) * ${CARD_MAX}px + (var(--need) - 1) * ${CARD_GAP}px + ${BOX_PAD}px);`,
+    );
+    expect(b).toMatch(/min-width:\s*150px;/);
+    expect(block(".map-box[data-empty]")).not.toContain("--need");
+    expect(block(".map-box[data-resting]")).not.toContain("--need");
+    expect(CARD_MIN).toBe(130);
   });
 
   it("等寬數字共用 class 含 tabular-nums", () => {

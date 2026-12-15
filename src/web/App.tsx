@@ -16,7 +16,7 @@ import { loadGaps, pollGaps } from "./load/gaps.ts";
 import { useClock } from "./poll/clock.ts";
 import { usePoll } from "./poll/usePoll.ts";
 import { quotaFromRate } from "./quota/fromRate.ts";
-import { useQuota } from "./quota/useQuota.ts";
+import { useQuotaState } from "./quota/useQuota.ts";
 import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
@@ -224,7 +224,7 @@ function AppBody(): ReactNode {
   );
   // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
   // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
-  const fetchedQuota = useQuota(onHome && poll.status !== "reading", `${poll.status}|${poll.lastOk ?? ""}`);
+  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome && poll.status !== "reading", `${poll.status}|${poll.lastOk ?? ""}`);
   const quota = poll.rate ? quotaFromRate(poll.rate, Date.now()) : fetchedQuota;
   // 用量頁的第三區：跟著同一條重讀，每一輪結束讀一次，不另起計時器。
   const usageTick = `${poll.status}|${poll.lastOk ?? ""}`;
@@ -338,6 +338,8 @@ function AppBody(): ReactNode {
       >
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
+        <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
+        <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
         <Home
           tasks={homeTasks}
           now={clockNow}

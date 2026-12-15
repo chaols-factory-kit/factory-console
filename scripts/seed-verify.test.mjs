@@ -406,6 +406,24 @@ describe("seed-verify", () => {
     }, "沒有任何一框（不含不處理）開著 1 到 2 筆的任務");
   });
 
+  // card-wider 1.1：至少一框（不含不處理）開著 3 到 6 筆，卡片才看得到「變寬但沒到上限」。
+  it("沒有任何一框開著 3 到 6 筆就失敗，並列出各框筆數", () => {
+    // 只留實作框的任務：只剩一框，而且遠多於 6 筆。
+    const r = failsWith((d) => {
+      d.issues = d.issues.filter(isImplementBox);
+      return d;
+    }, "沒有任何一框（不含不處理）開著 3 到 6 筆的任務");
+    expect(r.stderr).toContain("實作 ");
+  });
+
+  it("只有不處理框有 3 到 6 筆不算", () => {
+    failsWith((d) => {
+      const wont = d.issues.filter((i) => i.state === "open" && i.labels.includes("fac-wont-do"));
+      d.issues = [...d.issues.filter(isImplementBox), ...wont.slice(0, 3)];
+      return d;
+    }, "沒有任何一框（不含不處理）開著 3 到 6 筆的任務");
+  });
+
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", () => {
     failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED]), "沒有任何一站開著 30 筆以上");
   });

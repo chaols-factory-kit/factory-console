@@ -77,7 +77,7 @@ export function bandCount(tasks: Task[], row: Row): number {
   return CELLS.filter((c) => c.row === row).reduce((n, c) => n + tasksInBox(tasks, c.box).length, 0);
 }
 
-// 框裡的卡片橫著排。一排幾張看 box-cards 的內寬（useCardsPerRow），畫前 perRow × rows 張，其餘收成「＋N 筆」。
+// 框裡的卡片橫著排。欄數看 box-cards 的內寬與張數（useCardsPerRow），畫前 cols × rows 張，其餘收成「＋N 筆」。
 function BoxCards({
   cell,
   tasks,
@@ -100,14 +100,14 @@ function BoxCards({
   onPick: (box: Box) => void;
 }): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
-  const perRow = useCardsPerRow(ref);
+  const cols = useCardsPerRow(ref, tasks.length, cell.rows);
   // 先回報再讓 useMoveFlash 比對：子層的 layout effect 比父層的 effect 早跑。
-  reportPerRow(cell.box, perRow);
-  const shown = tasks.slice(0, perRow * cell.rows);
+  reportPerRow(cell.box, cols);
+  const shown = tasks.slice(0, cols * cell.rows);
   const more = tasks.length - shown.length;
   return (
     <>
-      <div ref={ref} className="box-cards">
+      <div ref={ref} className="box-cards" style={{ "--cols": cols } as CSSProperties}>
         {shown.map((t) => (
           <MapCard
             key={t.number}
@@ -205,7 +205,7 @@ function BoxView({
       data-box={cell.box}
       {...(anomaly ? { "data-anomaly": "" } : {})}
       className={`map-box ${tone}${cell.owner ? " owner" : ""}${anomaly ? " anomaly" : ""}`}
-      style={{ "--w": weightOf(tasks.length) } as CSSProperties}
+      style={{ "--w": weightOf(tasks.length), "--need": Math.max(1, Math.ceil(tasks.length / cell.rows)) } as CSSProperties}
     >
       <div className="box-top">
         <UnstyledButton type="button" data-nav="" className="box-head" aria-label={`${cell.box}：${tasks.length} 筆`} onClick={() => onPick(cell.box)}>
