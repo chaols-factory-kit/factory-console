@@ -117,7 +117,8 @@ async function mountHome(): Promise<void> {
 describe("首頁頂端非同步區塊都要登記", () => {
   it("Home.tsx 頂端的橫幅與清單一致：多一塊沒列的就紅", () => {
     const src = readFileSync(resolve(import.meta.dirname, "..", "Home.tsx"), "utf8");
-    const rendered = [...src.matchAll(/<(\w+Banner)\b/g)].map((m) => m[1]!);
+    // StaleBanner 由 poll.stale 驅動，那一格已經算在 gaps 的登記裡（App.tsx：poll.stale !== null），不另列。
+    const rendered = [...src.matchAll(/<(\w+Banner)\b/g)].map((m) => m[1]!).filter((c) => c !== "StaleBanner");
     expect([...new Set(rendered)].sort()).toEqual(TOP_BLOCKS.map((b) => b.component).sort());
   });
 

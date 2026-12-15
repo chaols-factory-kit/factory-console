@@ -10,7 +10,11 @@ import { PipelineMap, tasksInBox } from "./map/PipelineMap.tsx";
 import { classifyQueued } from "./map/classify.ts";
 import { type DrawerMemo, readDrawer, writeDrawer } from "./map/drawerHistory.ts";
 import { StationDrawer } from "./map/StationDrawer.tsx";
+import { POLL_INTERVAL_MS } from "../shared/poll.ts";
+import { escalateAfterMs, useStaleLevel } from "./poll/staleLevel.ts";
+import { StaleBanner } from "./poll/StaleBanner.tsx";
 import type { PollStamp } from "./poll/stamps.ts";
+import type { Stale } from "./poll/usePoll.ts";
 import { RetryBar } from "./retry/RetryBar.tsx";
 import type { RelationsState } from "./relations/useRelations.ts";
 import { StatusRow } from "./standing/StatusRow.tsx";
@@ -28,6 +32,8 @@ export function Home({
   tasks,
   now = "",
   pollAt = null,
+  stale = null,
+  intervalMs = POLL_INTERVAL_MS,
   gaps = [],
   relations,
   quota = null,
@@ -40,6 +46,8 @@ export function Home({
   tasks: Task[];
   now?: string;
   pollAt?: PollStamp | null;
+  stale?: Stale | null;
+  intervalMs?: number;
   gaps?: LoadGap[];
   relations?: RelationsState;
 }): ReactNode {
@@ -112,14 +120,17 @@ export function Home({
     };
   }, [shown]);
   const kinds = classifyQueued(tasks, relations ?? { phase: "loading" });
+  const staleLvl = useStaleLevel(stale, escalateAfterMs(info?.source, typeof window === "undefined" ? "" : window.location.search));
 
   return (
     <Stack gap="md" className="home-page">
       <CredentialBanner info={info} version={version} relations={relations} />
       <QuotaBanner quota={quota} readAt={pollAt} />
       <LoadGapBanner gaps={gaps} />
-      <StatusRow tasks={tasks} now={now} pollAt={pollAt} gaps={gaps} {...(relations === undefined ? {} : { relations })} />
       <RetryBar />
+      {/* 重讀失敗只渲染一次：medium 與 light 都在其他橫幅之後、狀態列之前，所以 medium 在其他中級之後。 */}
+      <StaleBanner stale={stale} intervalMs={intervalMs} level={staleLvl ?? "light"} />
+      <StatusRow tasks={tasks} now={now} pollAt={pollAt} gaps={gaps} {...(relations === undefined ? {} : { relations })} />
       <div className="standing-grid">
         <PipelineMap tasks={tasks} now={now} onPick={toggle} {...(relations === undefined ? {} : { relations })} />
         <WaitingList tasks={tasks} now={now} relations={relations} />

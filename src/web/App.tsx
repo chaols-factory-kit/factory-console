@@ -312,7 +312,6 @@ function AppBody(): ReactNode {
         tasks={homeTasks}
         toast={watch.toast}
         feed={feed}
-        poll={{ lastOk: poll.lastOk, intervalMs: poll.intervalMs, stale: poll.stale }}
       >
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
@@ -322,6 +321,8 @@ function AppBody(): ReactNode {
           tasks={homeTasks}
           now={clockNow}
           pollAt={poll.lastOk}
+          stale={poll.stale}
+          intervalMs={poll.intervalMs}
           gaps={poll.gaps === null ? loadGaps(load.lines) : pollGaps(poll.gaps)}
           relations={relations}
           quota={quota}
