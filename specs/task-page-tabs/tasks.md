@@ -41,13 +41,14 @@
   - _Requirements: 3.2, 3.4, 3.5, 6.1, 6.2, 6.3, 6.6_
   - _Boundary: 經過分頁_
 
-- [ ] 3. 任務分頁
-- [ ] 3.1 `TaskTab`
+- [x] 3. 任務分頁
+- [x] 3.1 `TaskTab`
   - 新增 `src/web/task/TaskTab.tsx`：`TaskSummary`、`TaskBody`、`Relations`（從 `DetailPage` 搬來）、`PullCard`、`GateCard`、`FactoryPanel`
   - 不搬舊側欄的「退回上一個標籤」，按鈕只在「決定」
   - 可觀察完成狀態：「任務」裡有內文、相關任務、PR 清單；PR 只列 PR 本身，查不到風險說明與證據；查不到任何按鈕；`DetailPage` 的舊側欄與暫放內容已刪光
   - _Requirements: 3.3, 3.4, 6.1_
   - _Boundary: 任務分頁_
+  - _偏離原計畫：`DetailPage.tsx` 在第 1 塊已整檔刪，這一塊刪的是 `TaskPage.tsx` 裡暫放的 `TaskTemp` 與 `Relations`。`GateContainerAlert` 原本在暫放的側欄裡，design 6.5 沒列，但拿掉會少一項已上線的行為（容器警示），所以留在「任務」。`TaskBody` 與 `PullCard` 在第 1 塊暫放的「經過」裡也有，第 2 塊拿掉。「任務」的按鈕只剩說明的問號、專有名詞與內文的展開收起，不會動任務。_
 
 - [ ] 4. 讀取預算
 - [ ] 4.1 請求預算測試
