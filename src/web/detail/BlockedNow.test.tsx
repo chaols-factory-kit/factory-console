@@ -52,7 +52,7 @@ describe("詳細頁「目前」段：母任務在等子任務", () => {
   };
   const kid = (n: number, ps: "queued" | "waiting" | "running", box: Box = "實作"): Task => task(n, { box, ps });
 
-  it("列出還開著的子任務，各有連結；子任務停在待決定時寫「待決定」與來源，母任務不是待決定", () => {
+  it("列出還開著的子任務，各有連結；子任務停在待決定時只寫「待決定」不寫來源，母任務不是待決定", () => {
     const me = parent();
     const stuck = kid(11, "waiting", "待裁決");
     stuck.place = { ...stuck.place!, stopped_from: "實作" } as never;
@@ -61,7 +61,11 @@ describe("詳細頁「目前」段：母任務在等子任務", () => {
     expect(out).toContain("在等子任務");
     expect(out).toContain('href="#/task/10"');
     expect(out).toContain('href="#/task/11"');
-    expect(out).toContain("待決定・來源：實作站");
+    expect(out).toContain("待決定");
+    expect(out).not.toContain("・");
+    expect(out).not.toContain("來源");
+    expect(out).not.toContain("待開工");
+    expect(out).not.toContain("來源不明");
     expect(out).toContain("等待中");
   });
 

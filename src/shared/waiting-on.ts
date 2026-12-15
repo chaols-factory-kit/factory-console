@@ -35,8 +35,6 @@ export interface ChildItem {
   state: BlockerState;
   // 只有 state === "holding" 時非空，由小到大。
   waitingFor: number[];
-  // 子任務停在待裁決時的來源（sourceText）。其他是 null。
-  source: string | null;
 }
 
 export type BlockView =
@@ -212,19 +210,13 @@ function stateOf(
   return { state: "queued", waitingFor: [], box };
 }
 
-// 子任務停在待裁決時的來源。其他框（審查關卡等）沒有來源。
-function childSource(listed: ListedTask | undefined): string | null {
-  if (!listed?.place || listed.place.box !== "待裁決") return null;
-  return sourceText({ status_labels: [], body: "", ...listed } as Task);
-}
-
 export function waitingOn(task: WaitTask, relations: RelationsInput, all: ListedTask[]): BlockView {
   const byNumber = new Map(all.map((t) => [t.number, t]));
   const view = classify(task, relations, byNumber);
   if (view.kind === "children") {
     const items: ChildItem[] = view.numbers.map((n) => {
       const { state, waitingFor } = stateOf(n, relations, byNumber);
-      return { number: n, state, waitingFor, source: state === "waiting" ? childSource(byNumber.get(n)) : null };
+      return { number: n, state, waitingFor };
     });
     return { kind: "children", open: items.slice(0, BLOCKERS_SHOWN), more: Math.max(0, items.length - BLOCKERS_SHOWN) };
   }
