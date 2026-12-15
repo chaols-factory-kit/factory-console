@@ -3,6 +3,7 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Console } from "../../shared/model.ts";
 import { POLL_INTERVAL_MS } from "../../shared/poll.ts";
+import { Home } from "../Home.tsx";
 import { Providers } from "../Providers.tsx";
 import type { Route } from "../route.ts";
 import { Shell } from "../Shell.tsx";
@@ -41,12 +42,19 @@ const info: Console = { repo: "o/r", has_credential: true, source: "seed", now: 
 async function render(opts: { route?: Route; stale?: Stale | null; scheme?: "light" | "dark"; poll?: boolean }): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
-  const poll = opts.poll === false ? undefined : { lastOk: "2026-01-01T03:20:00Z", intervalMs: POLL_INTERVAL_MS, stale: opts.stale ?? null };
+  const route = opts.route ?? { page: "home" };
+  // 重讀失敗的橫幅在 Home 裡（banner-severity 第 3 塊），其他頁沒有。
+  const body =
+    route.page === "home" && opts.poll !== false ? (
+      <Home tasks={[]} info={info} stale={opts.stale ?? null} intervalMs={POLL_INTERVAL_MS} />
+    ) : (
+      <p>內容</p>
+    );
   await act(async () => {
     createTestRoot(host).render(
       <Providers forceColorScheme={opts.scheme}>
-        <Shell info={info} route={opts.route ?? { page: "home" }} poll={poll}>
-          <p>內容</p>
+        <Shell info={info} route={route}>
+          {body}
         </Shell>
       </Providers>,
     );
