@@ -242,6 +242,11 @@ need(
     [...perBoxCount.values()].some((n) => n >= 1 && n <= 2),
     `沒有任何一框（不含不處理）開著 1 到 2 筆的任務（各框筆數：${[...perBoxCount].map(([b, n]) => `${b} ${n}`).join("、")}），看不到兩排放得下的框`,
   );
+  // card-wider design 6.3：一框 3 到 6 筆，卡片變寬但框沒被上限限住。
+  need(
+    [...perBoxCount.values()].some((n) => n >= 3 && n <= 6),
+    `沒有任何一框（不含不處理）開著 3 到 6 筆的任務（各框筆數：${[...perBoxCount].map(([b, n]) => `${b} ${n}`).join("、")}），看不到卡片變寬但沒到上限的框`,
+  );
 }
 need(placed.some((p) => p.state === "running"), "沒有跑中的任務");
 // 異常框的任務算待決定，不算排隊也不算進行中：它是標籤或 PR 對壞了，要廠主處理，不是在等工人。
