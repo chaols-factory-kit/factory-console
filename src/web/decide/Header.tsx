@@ -1,41 +1,47 @@
-import { Badge, Group } from "@mantine/core";
+import { Badge, Group, Text as MText } from "@mantine/core";
+import { SEVERITY } from "../../shared/severity.ts";
 import type { ReactNode } from "react";
 import type { Handling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
 import { HANDLING_NAME, TaskHandlingNote } from "../state/AutoMark.tsx";
-import { STATE_TEXT } from "../detail/Now.tsx";
-import { Walked } from "../detail/Walked.tsx";
+import { waitingOn } from "../../shared/waiting-on.ts";
 import { Heading } from "../heading/Heading.tsx";
-import { GoTo } from "../icons/index.ts";
-import { Icon } from "../icons/Icon.tsx";
+import { shownState } from "../map/cardState.ts";
 import { TitleLine } from "../relations/TitleLine.tsx";
+import type { RelationsState } from "../relations/useRelations.ts";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
-import { StateIcon } from "../state/StateIcon.tsx";
+import { StateIcon, stateText } from "../state/StateIcon.tsx";
 
 export const NO_DATA = "還沒有資料";
 
-// 決定頁頂端一塊。每個欄位的來源見 design 6.4。pager 放右邊。
+// 任務頁頂端一塊，三個分頁共用，切換時不動。每個欄位的來源見 specs/task-page-tabs design 6.1。
 export function Header({
   task,
   now,
-  pager = null,
   handling = "owner",
+  tasks = [],
+  relations,
 }: {
   task: Task;
   now: string;
-  pager?: ReactNode;
   handling?: Handling;
+  // 等派工的任務要看在等誰才分得出「等待中」與「待派工」（queued-and-holding-card）。
+  tasks?: Task[];
+  relations?: RelationsState | undefined;
 }): ReactNode {
   const place = task.place;
+  const view =
+    task.state === "open" && place?.state === "queued" ? waitingOn(task, relations ?? { phase: "loading" }, tasks) : undefined;
+  const shown = shownState(task, view);
   return (
     <section data-block="decide-header" aria-label="頂端" className="decide-header">
       <div className="decide-header-main">
-        {place === null ? null : <StateIcon state={place.state} large />}
+        {shown === null ? null : <StateIcon state={shown} large />}
         <div className="decide-header-title">
           <Heading
             title={<TitleLine number={task.number} title={task.title} />}
-            sub={place === null ? NO_DATA : `${place.box} · ${STATE_TEXT[place.state]}`}
+            sub={place === null || shown === null ? "已關掉" : `${place.box} · ${stateText(shown)}`}
             help="決定頁頭"
           />
           <Group gap="xs" my="xs" className="labels">
@@ -48,17 +54,23 @@ export function Header({
             <span className="handling-kind" data-handling-kind={handling}>{HANDLING_NAME[handling]}</span>
             <TaskHandlingNote task={task} handling={handling} />
             <SeverityBadge severity={task.severity} />
-            {place === null ? <span className="age-badge age-gray">{NO_DATA}</span> : <AgeBadge now={now} since={place.since} />}
+            {place?.state === "waiting" ? <AgeBadge now={now} since={place.since} /> : null}
+          </Group>
+          <Group gap="xs" my="xs" className="severity-line">
+            {task.severity.level === null ? (
+              task.severity.conflict ? (
+                <MText span size="sm">等級標籤互相矛盾：{task.severity.labels.join("、")}</MText>
+              ) : (
+                <MText span size="sm">還沒有人標等級</MText>
+              )
+            ) : (
+              <MText span size="sm">
+                {SEVERITY[task.severity.level].scope} · {SEVERITY[task.severity.level].reversibility}
+              </MText>
+            )}
           </Group>
         </div>
-        <div className="decide-header-side">
-          {pager}
-          <a href={`#/task/${task.number}`} className="decide-history-link">
-            任務詳情 <Icon of={GoTo} size={14} />
-          </a>
-        </div>
       </div>
-      <Walked line={task.line} />
     </section>
   );
 }

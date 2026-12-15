@@ -204,7 +204,6 @@ describe("known 是精簡版時重讀", () => {
 const READERS: Record<string, string> = {
   "actions/Triage.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；開著的任務才有分辨動作",
   "actions/WontDo.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；讀到空陣列時理由寫「沒有寫理由」，只有開著且帶 fac-wont-do 的任務才畫",
-  "decide/DecidePage.tsx": "只對完整版：DecideRoute 用 useFullTask 把精簡版換成完整版才傳進來；讀取中與失敗畫面不讀站與時間線",
   "detail/ContainerSlot.tsx": "只對完整版：任務頁，find 得 undefined 時不畫",
   "detail/StationTabs.tsx": "任務頁：已關掉的任務由 mergeSlim 換回完整版（本檔的 usePoll 測試涵蓋）",
   "detail/TaskSummary.tsx": "任務頁：同上；traceTotals 對空陣列得 0",
@@ -215,6 +214,7 @@ const READERS: Record<string, string> = {
   "line/LineView.tsx": "任務頁的線：同 StationTabs，由 mergeSlim 換回",
   "line/graph.ts": "任務頁的線：同 StationTabs，空陣列畫出空圖，不丟錯",
   "mobile/MobileAnswer.tsx": "只對完整版：手機不啟動 poll，用 /api/load 的完整版",
+  "task/DecideTab.tsx": "只對完整版：TaskRoute 用 useFullTask 把精簡版換成完整版才傳進來；讀取中與失敗畫面不畫分頁，不讀站與時間線",
 };
 
 function webSources(dir: string, out: string[] = []): string[] {

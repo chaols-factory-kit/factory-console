@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
-import { DecidePage } from "./decide/DecidePage.tsx";
 import { oldestWaiting } from "./decide/queue.ts";
-import { DetailPage } from "./detail/DetailPage.tsx";
+import { TaskPage } from "./task/TaskPage.tsx";
 import { useFullTask } from "./detail/useFullTask.ts";
 import { useGlossary } from "./detail/useGlossary.ts";
 import { useSpec } from "./detail/useSpec.ts";
@@ -48,30 +47,9 @@ import { useUsage } from "./usage/useUsage.ts";
 import { VersionProvider } from "./version/VersionContext.tsx";
 import { useVersion } from "./version/useVersion.ts";
 
+// #/task/<編號> 與 #/decide/<編號> 都是任務頁，只差預設分頁（fromDecide）。
 function TaskRoute(props: {
-  number: number | null;
-  raw: string;
-  tasks: Task[];
-  now: string;
-  relations: RelationsState;
-  loading: boolean;
-}): ReactNode {
-  const glossary = useGlossary();
-  return (
-    <DetailPage
-      number={props.number}
-      raw={props.raw}
-      tasks={props.tasks}
-      now={props.now}
-      loading={props.loading}
-      relation={props.number === null ? undefined : relationOf(props.relations, props.number)}
-      relations={props.relations}
-      glossary={glossary}
-    />
-  );
-}
-
-function DecideRoute(props: {
+  fromDecide: boolean;
   number: number | null;
   raw: string;
   tasks: Task[];
@@ -82,11 +60,12 @@ function DecideRoute(props: {
   pollAt: string | null;
   seedQuery: string;
 }): ReactNode {
+  const glossary = useGlossary();
   // 網址不帶編號而且有任務在等：用等最久那一筆（導覽列連的同一筆），並把網址換成帶編號的。
   const settings = useGateSettingsContext();
   const relationMap = props.relations.phase === "loaded" && props.relations.status === "ok" ? props.relations.relations : undefined;
   const gate = settings === null ? undefined : { settings, parentOf: (n: number) => relationMap?.[n]?.parent ?? null };
-  const oldest = props.raw === "" ? oldestWaiting(props.tasks, gate) : null;
+  const oldest = props.fromDecide && props.raw === "" ? oldestWaiting(props.tasks, gate) : null;
   const number = oldest === null ? props.number : oldest.number;
   const raw = oldest === null ? props.raw : String(oldest.number);
   const task = number === null ? undefined : props.tasks.find((t) => t.number === number);
@@ -97,7 +76,6 @@ function DecideRoute(props: {
   const specPending = spec.phase === "loading" || (task?.place?.box === "規格關卡" && spec.phase === "idle");
   useReadyWhen("spec", !specPending);
   useReadyWhen("full", full.state !== "loading");
-  useReadyWhen("found", task !== undefined || !props.loading);
   const tasks = useMemo(
     () => (full.task === undefined || full.task === task ? props.tasks : props.tasks.map((t) => (t.number === full.task!.number ? full.task! : t))),
     [props.tasks, task, full.task],
@@ -107,7 +85,7 @@ function DecideRoute(props: {
     if (replaceTo !== null) window.location.replace(`#/decide/${replaceTo}`);
   }, [replaceTo]);
   return (
-    <DecidePage
+    <TaskPage
       number={number}
       raw={raw}
       tasks={tasks}
@@ -115,9 +93,11 @@ function DecideRoute(props: {
       now={props.now}
       repo={props.repo}
       relation={number === null ? undefined : relationOf(props.relations, number)}
-      relations={props.relations.phase === "loaded" && props.relations.status === "ok" ? props.relations.relations : undefined}
+      relations={props.relations}
+      glossary={glossary}
       spec={spec}
       loading={props.loading}
+      fromDecide={props.fromDecide}
     />
   );
 }
@@ -381,7 +361,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <DecideRoute number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
+        <TaskRoute fromDecide number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
       </Shell>
     );
   }
@@ -392,7 +372,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} loading={pageLoading} />
+        <TaskRoute fromDecide={false} number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
       </Shell>
     );
   }

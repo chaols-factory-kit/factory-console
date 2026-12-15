@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Relations, Task } from "../../shared/model.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { TestShell } from "../testing.tsx";
-import { Top } from "./DetailPage.tsx";
+import { Header } from "../decide/Header.tsx";
 
 const NOW = "2026-01-10T12:00:00Z";
 
@@ -36,7 +36,7 @@ const loaded = (relations: Record<number, Relations>): RelationsState => ({ phas
 const html = (t: Task, tasks: Task[], relations: RelationsState | undefined): string =>
   renderToStaticMarkup(
     <TestShell>
-      <Top task={t} now={NOW} tasks={tasks} {...(relations ? { relations } : {})} />
+      <Header task={t} now={NOW} tasks={tasks} {...(relations ? { relations } : {})} />
     </TestShell>,
   );
 

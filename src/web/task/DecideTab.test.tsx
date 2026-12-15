@@ -9,11 +9,14 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Now } from "../detail/Now.tsx";
 import { TestShell } from "../testing.tsx";
-import { DecidePage } from "./DecidePage.tsx";
-import { decisionQueue } from "./queue.ts";
-import { Header } from "./Header.tsx";
-import { Pager } from "./Pager.tsx";
-import { RiskMatrix } from "./RiskMatrix.tsx";
+import { decisionQueue } from "../decide/queue.ts";
+import { Header } from "../decide/Header.tsx";
+import { Pager } from "../decide/Pager.tsx";
+import { RiskMatrix } from "../decide/RiskMatrix.tsx";
+import { TaskPage } from "./TaskPage.tsx";
+
+// #/decide/<編號> 進來的任務頁：預設開「決定」。
+const DecideRoute = (p: Parameters<typeof TaskPage>[0]): ReactNode => <TaskPage fromDecide {...p} />;
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const seedDir = join(ROOT, "seed");
@@ -39,8 +42,8 @@ const tasks = ((await (await get("/api/tasks")).json()) as { tasks: Task[] }).ta
 const now = info.now;
 
 const render = (el: ReactNode): string => renderToStaticMarkup(<TestShell>{el}</TestShell>);
-const page = (n: number | null, extra: Partial<Parameters<typeof DecidePage>[0]> = {}): string =>
-  render(<DecidePage number={n} raw={String(n ?? "")} tasks={tasks} now={now} repo={info.repo} {...extra} />);
+const page = (n: number | null, extra: Partial<Parameters<typeof TaskPage>[0]> = {}): string =>
+  render(<DecideRoute number={n} raw={String(n ?? "")} tasks={tasks} now={now} repo={info.repo} {...extra} />);
 const pick = (box: Box): Task => {
   const t = tasks.find((x) => x.state === "open" && x.place?.box === box && x.place.state === "waiting");
   if (!t) throw new Error(`seed 裡沒有在「${box}」等廠主的任務`);
@@ -58,8 +61,8 @@ const synth = (box: Box): Task => {
   return real ?? placed(pick("驗證關卡"), box, "waiting");
 };
 const tasksWith = (t: Task): Task[] => [...tasks.filter((x) => x.number !== t.number), t];
-const pageOf = (t: Task, extra: Partial<Parameters<typeof DecidePage>[0]> = {}): string =>
-  render(<DecidePage number={t.number} raw={String(t.number)} tasks={tasksWith(t)} now={now} repo={info.repo} {...extra} />);
+const pageOf = (t: Task, extra: Partial<Parameters<typeof TaskPage>[0]> = {}): string =>
+  render(<DecideRoute number={t.number} raw={String(t.number)} tasks={tasksWith(t)} now={now} repo={info.repo} {...extra} />);
 
 // 動作按鈕的名字。
 const names = (html: string): string[] =>
@@ -95,7 +98,7 @@ describe("決定頁骨架（3.1）", () => {
     expect(at("related")).toBeLessThan(at("main"));
   });
 
-  it("頂端一塊：圖示、標題、框名與狀態、等了多久、標籤、走過的站、任務詳情連結", () => {
+  it("頂端一塊：圖示、標題、框名與狀態、等了多久、標籤；走過的站與任務詳情連結不在這裡", () => {
     const t = pick("審查關卡");
     const html = page(t.number);
     const top = /data-block="decide-header"[\s\S]*?(?=data-column="decision")/.exec(html)?.[0] ?? "";
@@ -106,19 +109,19 @@ describe("決定頁骨架（3.1）", () => {
     expect(top).toContain("age-badge");
     for (const l of [...t.status_labels, ...t.kind_labels]) expect(top).toContain(l);
     expect(top).toContain("sev");
-    expect(top).toContain('data-block="walked"');
-    expect(top).toMatch(new RegExp(`<a [^>]*href="#/task/${t.number}"[^>]*>任務詳情 <svg[^>]*tabler-icon-arrow-right[^>]*>[\\s\\S]*?</svg></a>`));
-    expect(top).not.toContain("任務詳情 →");
+    expect(top).not.toContain('data-block="walked"');
+    expect(top).not.toContain("任務詳情");
+    expect(top).toContain('role="tablist"');
   });
 
-  it("沒有 place 的欄位寫「還沒有資料」", () => {
+  it("沒有 place：頂端寫「已關掉」，沒有狀態圖示與等待標籤", () => {
     const t = { ...pick("審查關卡"), place: null };
     const html = render(<Header task={t} now={now} />);
-    expect(html).toContain("還沒有資料");
+    expect(html).toContain("已關掉");
     expect(html).not.toContain("state-icon");
-    expect(html).toContain(`href="#/task/${t.number}"`);
+    expect(html).not.toContain("age-badge");
     // 沒有 place 就不在等廠主，頁面寫不在等
-    const full = render(<DecidePage number={t.number} raw={String(t.number)} tasks={[t]} now={now} repo={info.repo} />);
+    const full = render(<DecideRoute number={t.number} raw={String(t.number)} tasks={[t]} now={now} repo={info.repo} />);
     expect(full).toContain("現在沒有要你決定的事");
   });
 });
@@ -150,7 +153,7 @@ describe("右欄：決定與容器（3.2）", () => {
         pulls: [],
         line: { ...base.line, previous_state: "fac-ready", anomaly: false },
       });
-      const html = render(<DecidePage number={t.number} raw="" tasks={[t]} now={now} repo={info.repo} />);
+      const html = render(<DecideRoute number={t.number} raw="" tasks={[t]} now={now} repo={info.repo} />);
       const right = column(html, "decision");
       expect(names(right)).toEqual(["從 fac-in-pr 退回 fac-ready"]);
       // 實作站沒有「等廠主」的句子，只有排隊中那一句；上線、監控寫狀態。
@@ -169,7 +172,7 @@ describe("右欄：決定與容器（3.2）", () => {
     expect(noPr.pulls.filter((p) => p.state === "open")).toEqual([]);
     expect(column(page(noPr.number), "decision")).not.toContain("一次只作用在 PR");
     const closed = placed(review, "審查關卡", "waiting", { pulls: review.pulls.map((p) => ({ ...p, state: "closed" as const })) });
-    const html = render(<DecidePage number={closed.number} raw="" tasks={[closed]} now={now} repo={info.repo} />);
+    const html = render(<DecideRoute number={closed.number} raw="" tasks={[closed]} now={now} repo={info.repo} />);
     expect(html).not.toContain("一次只作用在 PR");
   });
 
@@ -201,7 +204,7 @@ describe("右欄：決定與容器（3.2）", () => {
         ),
       },
     } as unknown as Task;
-    const spent = /花費[\s\S]*?<\/p>/.exec(column(render(<DecidePage number={base.number} raw="" tasks={[withTrace]} now={now} repo={info.repo} />), "decision"))?.[0] ?? "";
+    const spent = /花費[\s\S]*?<\/p>/.exec(column(render(<DecideRoute number={base.number} raw="" tasks={[withTrace]} now={now} repo={info.repo} />), "decision"))?.[0] ?? "";
     expect(spent).toContain("2 輪");
     expect(spent).toContain("1,500");
     expect(spent).toContain("1 分 10 秒");
@@ -237,7 +240,7 @@ describe("中欄與左欄（3.3）", () => {
     const noEvidence = placed(base, "驗證關卡", "waiting", {
       pulls: base.pulls.map((p) => ({ ...p, evidence: null, evidence_valid: false })),
     });
-    const html = render(<DecidePage number={noEvidence.number} raw="" tasks={[noEvidence]} now={now} repo={info.repo} />);
+    const html = render(<DecideRoute number={noEvidence.number} raw="" tasks={[noEvidence]} now={now} repo={info.repo} />);
     expect(names(html).filter((n) => n.includes("合併"))).toEqual([]);
   });
 
@@ -367,14 +370,13 @@ describe("邊界情況（3.4）", () => {
     expect(page(99999)).toContain("找不到 #99999");
   });
 
-  it("任務不在等廠主的框：寫「#N 現在不在等你決定」並連到詳細頁，沒有 Pager", () => {
+  it("任務不在等廠主的框：選了「決定」寫「#N 現在沒有要你決定的事」，沒有 Pager，頂端與分頁照畫", () => {
     const t = tasks.find((x) => x.state === "open" && x.place?.state !== "waiting") as Task;
     const html = page(t.number);
     expect(html).toContain(`#${t.number} 現在沒有要你決定的事`);
-    expect(html).toContain(`href="#/task/${t.number}"`);
-    expect(html).toContain("任務詳情 <svg");
-    expect(html).toContain("tabler-icon-arrow-right");
-    expect(html).not.toContain("→");
+    expect(html).toContain('data-block="decide-header"');
+    expect(html).toContain('role="tablist"');
+    expect(html).not.toContain("任務詳情");
     expect(html).not.toContain("decision-layout");
     expect(html).not.toContain("上一筆");
   });
@@ -386,7 +388,7 @@ describe("邊界情況（3.4）", () => {
 
   it("沒有任務等廠主時 #/decide 寫「無」並連回產線", () => {
     const none = tasks.filter((t) => t.place?.state !== "waiting");
-    const html = render(<DecidePage number={null} raw="" tasks={none} now={now} repo={info.repo} />);
+    const html = render(<DecideRoute number={null} raw="" tasks={none} now={now} repo={info.repo} />);
     expect(html).toMatch(/<p[^>]*>沒有任務待決定<\/p>/);
     expect(html).toMatch(/<a [^>]*href="#\/"[^>]*>回產線<\/a>/);
   });
