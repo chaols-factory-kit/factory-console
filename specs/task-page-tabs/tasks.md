@@ -32,14 +32,17 @@
   - _Boundary: 外框_
   - _偏離原計畫：`DraftProvider` 的 context 值要隨每次寫入換一個新物件，否則 children 沒變、React 跳過重畫，受控欄位打字看不到字（測試抓到）。副作用：任務從在等變成沒在等再變回來，打到一半的字會還在（舊決定頁會清掉）。這與 Requirement 6.4 同方向，舊測試「變回來時先前的字不還原」改成「還在」。_
 
-- [ ] 2. 經過分頁
-- [ ] 2.1 `TraceTab`
+- [x] 2. 經過分頁
+- [x] 2.1 `TraceTab`
   - 新增 `src/web/task/TraceTab.tsx`：`BlockedNow`、`MovingNow`、`QueueTrail`（同一次 `useQueueTrail`）、`Walked`、`Timeline`、`StationTabs`、`ContainerSlot`
   - `StationPanel.tsx` 加 `traceOnly`，`StationTabs.tsx` 傳它：開著時只畫 `Notes` 與動作紀錄，不畫風險說明與證據
   - queue 的讀取結果存在 `TaskPage` 的 `useRef`（key 是編號），`TraceTab` 重掛先拿 ref 裡的；換任務清掉
   - 可觀察完成狀態：「經過」裡查不到 `[data-block="risk-note"]`、證據、任何按鈕；各站面板只有動作紀錄；切到「經過」`/queue` 讀 1 次、切走再切回仍是 1 次、換任務才再讀；「決定」開著時 `/queue` 與 `/containers` 都是 0 次
   - _Requirements: 3.2, 3.4, 3.5, 6.1, 6.2, 6.3, 6.6_
   - _Boundary: 經過分頁_
+  - _偏離原計畫：design 6.4 寫 `traceOnly` 開著時「只畫 `Notes` 與動作紀錄」，但 `Notes` 就是風險說明與證據，與同一句的「不畫風險說明與證據」自相矛盾。照 Requirement 3.5「各站只留動作紀錄」，`traceOnly` 只畫站名與動作紀錄；另留「沒走過」的說明（它在解釋動作紀錄為什麼是空的，舊測試也守它）。_
+  - _偏離原計畫：舊「經過」暫放內容裡的 `PullCard` 與 `TaskBody` 不在 TraceTab 清單裡，搬到 `TaskPage.tsx` 的 `TaskTemp`（「任務」暫放），第 3 塊再整理，免得這兩塊從任務頁消失。`JumpBar` 少了「PR」那顆（目標不在「經過」了）。因此 `detail.test.tsx`、`JumpBar.test.tsx`、`CacheNote.test.tsx`、`useFullTask.test.tsx` 裡指望 PR 與內文在「經過」的斷言改成指向「任務」。_
+  - _偏離原計畫：queue 快取用 `useQueueTrail(number, cache)` 的第二個參數（`TaskPageBody` 的 `useRef`），`TaskPageBody` 以編號當 key，換任務時 ref 跟著重建。_
 
 - [ ] 3. 任務分頁
 - [ ] 3.1 `TaskTab`

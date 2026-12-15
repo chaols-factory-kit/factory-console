@@ -161,6 +161,9 @@ describe("任務頁打開精簡版任務", () => {
     await act(async () => release(new Response(JSON.stringify(fullOf(7)))));
     expect(host!.querySelector("#detail-timeline")).not.toBeNull();
     expect(host!.querySelector("#detail-stations")).not.toBeNull();
+    // 內文在「任務」分頁，不在「經過」。
+    const taskTab = [...host!.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === "任務")!;
+    await act(async () => taskTab.click());
     expect(host!.textContent).toContain("完整內文-7");
     expect(calls.filter((u) => u === "/api/tasks/7")).toHaveLength(1);
   });

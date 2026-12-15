@@ -119,8 +119,9 @@ describe("詳細頁骨架（R4、R6）", () => {
       expect(html, `#${t.number}`).not.toContain('data-block="now"');
       const main = /data-column="main"[\s\S]*?(?=data-column="side")/.exec(html)?.[0] ?? "";
       const side = /data-column="side"[\s\S]*/.exec(html)?.[0] ?? "";
-      expect(inPart(main), `#${t.number}`).toEqual(["walked", "timeline", "stations", "pull", "body", "container"]);
-      expect(inPart(side).slice(0, 3), `#${t.number}`).toEqual(["summary", "relations", "factory"]);
+      // 「經過」只有經過的塊；PR 與內文暫放在「任務」（第 3 塊整理）。
+      expect(inPart(main), `#${t.number}`).toEqual(["walked", "timeline", "stations", "container"]);
+      expect(inPart(side).slice(0, 5), `#${t.number}`).toEqual(["summary", "pull", "body", "relations", "factory"]);
       // 頂端在分頁上面：先於主欄。
       expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeGreaterThanOrEqual(0);
       expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeLessThan(html.indexOf('data-column="main"'));
@@ -165,7 +166,7 @@ describe("詳細頁骨架（R4、R6）", () => {
       expect(html, old).not.toContain(old);
     }
     const jumps = [...html.matchAll(/<button[^>]*data-jump[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]*>/g, ""));
-    expect(jumps).toEqual(["經過", "各站紀錄", "PR", "container"]);
+    expect(jumps).toEqual(["經過", "各站紀錄", "container"]);
   });
   it("頂端沒有「決定 →」也沒有「任務詳情」連結：併成一頁了，分頁取代它們", () => {
     for (const t of tasks) {
@@ -216,7 +217,7 @@ describe("詳細頁骨架（R4、R6）", () => {
   it("頂端有跳轉：都是 type=button，沒有「現在」，每一顆對到主欄一個 id", () => {
     const html = page(107);
     const jumps = [...html.matchAll(/<button([^>]*data-jump[^>]*)>/g)].map((m) => m[1] as string);
-    expect(jumps.length).toBe(4);
+    expect(jumps.length).toBe(3);
     expect(html).not.toContain("detail-now");
     for (const j of jumps) {
       expect(j).toContain('type="button"');
