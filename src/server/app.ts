@@ -11,6 +11,7 @@ import { registerPairRoutes } from "./pairing.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import type { EventContext } from "./events/context.ts";
 import { registerDispatchRoutes } from "./routes/dispatch.ts";
+import { createPlaywrightScreenshotter, type Screenshotter } from "./annotate/screenshot.ts";
 import { ACTION_ROUTES, NO_CREDENTIAL, registerActionRoutes } from "./routes/actions.ts";
 import type { Console } from "../shared/model.ts";
 import { registerLoadRoutes } from "./routes/load.ts";
@@ -37,6 +38,8 @@ export interface AppOptions {
   port: number;
   // 方案 port。由 main.ts 注入；有給控制台的 CSP 才多 frame-src。
   annotatePort?: number;
+  // 標註送出用的截圖器。測試注入假的；沒給就用 Playwright（送出時才啟動瀏覽器）。
+  screenshotter?: Screenshotter;
   repo: string;
   source: Source;
   // 由 main.ts 注入。app 不匯入 credential，拿不到憑證本身。
@@ -98,6 +101,7 @@ const POST_ROUTES = [
   "/api/specs/:feature/files/:file",
   "/api/specs/:feature/approve",
   "/api/specs/:feature/return",
+  "/api/specs/:feature/annotate",
   "/api/pulls/:number/review",
   "/api/pulls/:number/merge",
   "/api/settings",
@@ -155,7 +159,7 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.fetchCommitTime ? { fetchCommitTime: opts.fetchCommitTime } : {}),
   });
 
-  registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir);
+  registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort);
   registerRefreshRoutes(app, { reader: opts.reader, cache: opts.cache });
   registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
   // 通知：通知路由用自己的暫存；與 poll 共用一份輪詢暫存。
@@ -268,6 +272,10 @@ export function createApp(opts: AppOptions): Hono {
     line: opts.line,
     hasCredential: opts.hasCredential,
     noCredential: NO_CREDENTIAL,
+    annotate:
+      opts.annotatePort === undefined
+        ? undefined
+        : { screenshotter: opts.screenshotter ?? createPlaywrightScreenshotter(), port: opts.annotatePort },
   });
 
   if (opts.dispatch) {

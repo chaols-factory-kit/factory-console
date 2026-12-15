@@ -2,7 +2,10 @@
 // 每一個只作用在一筆任務、一個 PR 或一份規格，一律走 events/writer.ts 或 specs.ts，不另開寫入路徑。
 // 跑派工（B8）不在這裡。
 import type { Context, Hono } from "hono";
+import { MAX_BODY_BYTES } from "../../shared/annotate.ts";
 import type { EventResult, Task } from "../../shared/model.ts";
+import type { Screenshotter } from "../annotate/screenshot.ts";
+import { submitAnnotations } from "../annotate/submit.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import type { EventContext } from "../events/context.ts";
 import { KIND_LABELS, STALE } from "../events/labels.ts";
@@ -22,6 +25,7 @@ export const ACTION_ROUTES = [
   "/api/specs/:feature/files/:file",
   "/api/specs/:feature/approve",
   "/api/specs/:feature/return",
+  "/api/specs/:feature/annotate",
   "/api/tasks",
   "/api/tasks/:number/answer",
   "/api/tasks/:number/status",
@@ -42,6 +46,8 @@ export interface ActionDeps {
   line: LineContext | undefined;
   hasCredential: () => boolean;
   noCredential: string;
+  // 標註送出要的截圖器與方案 port。沒給就沒有 /annotate。
+  annotate?: { screenshotter: Screenshotter; port: number } | undefined;
 }
 
 const fail = (error: string): EventResult => ({ ok: false, error });
@@ -305,4 +311,36 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
       );
     }),
   );
+
+  // 標註畫面方案：截圖、一個 commit 放圖、退回 requirements。body 最大 MAX_BODY_BYTES，超過 413。
+  app.post("/api/specs/:feature/annotate", async (c) => {
+    if (!deps.hasCredential()) return c.json({ ok: false, error: deps.noCredential });
+    if (!deps.events) return c.json(fail("這個模式沒有事件送出層"), 501);
+    if (!deps.annotate) return c.json(fail("這個模式沒有標註送出"), 501);
+    const tooBig = () => c.json(fail(`請求超過 ${MAX_BODY_BYTES / 1024 / 1024} MB 的上限，不收`), 413);
+    const declared = Number(c.req.header("content-length") ?? "0");
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return tooBig();
+    const text = await c.req.text();
+    if (Buffer.byteLength(text) > MAX_BODY_BYTES) return tooBig();
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return bad(c, "請求內容要是一個 JSON 物件");
+    }
+    try {
+      const out = await submitAnnotations(
+        {
+          ctx: deps.events,
+          screenshotter: deps.annotate.screenshotter,
+          planOrigin: `http://127.0.0.1:${deps.annotate.port}`,
+        },
+        c.req.param("feature") ?? "",
+        raw,
+      );
+      return c.json(out.result, out.status);
+    } catch (e) {
+      return c.json({ ok: false, error: `送出失敗：${e instanceof Error ? e.message : String(e)}` });
+    }
+  });
 }
