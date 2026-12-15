@@ -1,0 +1,41 @@
+# 實作任務 — notify-split-read
+
+- [ ] 1. 通知輕量讀取（server）
+- [ ] 1.1 新增 `/api/notify-watch` 與開著的暫存
+  - `src/shared/notify-watch.ts` 新增 `NotifyWatchResponse { now, tasks }`
+  - `src/server/notify/cache.ts` 的 `createNotifyCache` 多一個選填的新鮮時間參數，不給就是 30 秒
+  - `src/server/routes/notify-watch.ts` 新增路由與 `readOpenForNotify`；規格只用 `memo.knownSpecs()`，空的才讀一次；`lightRead` 的組裝重用，不複製
+  - `src/server/app.ts` 建 `createNotifyCache(8_000)` 並接上路由
+  - 可觀察完成狀態：打 `/api/notify-watch` 回 200，`tasks` 全是開著的任務；同一份任務用它算出的 `pendingGates` 與 `/api/poll` 的相同；讀失敗有舊的回舊的、沒舊的回 502 且訊息不含路徑；模擬過的來源不讀也不餵暫存
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 5.3, 5.4_
+  - _Boundary: 通知輕量讀取（server）_
+- [ ] 1.2 `/api/poll` 餵暫存與請求預算測試
+  - `src/server/routes/poll.ts` 選填 `openCache`，`lightRead` 成功後只把開著的任務餵進去；模擬過的來源與失敗不餵
+  - `src/server/routes/notify-watch.test.ts` 加請求預算測試：假時鐘 60 秒、3 個分頁每 10 秒各打一次，`listOpenTasks` 與 `listOpenPullsLight` 各不超過 8 次，規格與 `getPull` 為 0；沒有請求時 60 秒內讀取為 0
+  - 可觀察完成狀態：`/api/poll` 成功後 10 秒內打 `/api/notify-watch`，假讀取來源沒有新增任何呼叫；預算測試在 `npm test` 裡，超過上限就紅
+  - _Requirements: 2.1, 2.2, 2.3_
+  - _Boundary: 通知輕量讀取（server）_
+  - 驗證：沒有可操作的畫面，證據指向測試
+
+- [ ] 2. 關卡觀察者與鈴鐺筆數（web）
+- [ ] 2.1 `useGateWatch` 改讀 `/api/notify-watch`
+  - 每一頁（含首頁）每 10 秒讀，不看分頁可見性；不再讀 `/api/poll`；失敗不通知、下一輪再試
+  - 結果直接當 `own`，不再 `mergePoll`；`reads` 首頁也算；`App.tsx` 的輸入配合調整
+  - 可觀察完成狀態：測試把 `visibilityState` 設成 `hidden`，`useGateWatch` 照常發請求並判出新關卡、送桌面通知；全部請求網址裡沒有 `/api/poll`；首頁也打 `/api/notify-watch`；讀失敗時標題與提示不變、不通知
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7, 5.1, 5.2_
+  - _Boundary: 關卡觀察者與鈴鐺筆數（web）_
+  - 驗證站證據：預覽把分頁切到看不見，再用 `seed-script` 讓新關卡到，錄到分頁標題數字變了
+- [ ] 2.2 鈴鐺筆數不因看不見而停
+  - `useBellFeed` 關著時的筆數輪詢拿掉 `visible` 條件；仍打 `/api/notifications?tab=count`（見 design R1）
+  - 可觀察完成狀態：測試把 `visibilityState` 設成 `hidden`，筆數仍每 10 秒發請求；打開鈴鐺仍讀全部任務，「完成了」照舊出現
+  - _Requirements: 3.5, 3.6_
+  - _Boundary: 關卡觀察者與鈴鐺筆數（web）_
+
+- [ ] 3. 容器輪詢看不見就停（web）
+- [ ] 3.1 `useContainers` 看不見就停
+  - 看不見時一次讀完之後不排下一次；變看得見立刻讀一次，之後照 3 秒或 10 秒
+  - `usePoll.test.tsx` 補一條鎖住現有的「看不見不排、回來立刻讀」
+  - 可觀察完成狀態：測試把 `visibilityState` 設成 `hidden` 後經過多個間隔，容器請求次數不增加；改回可見立刻多一次，之後恢復原間隔；`usePoll` 的同類測試在 `hidden` 時不發 `/api/poll`
+  - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
+  - _Boundary: 容器輪詢看不見就停（web）_
+  - 驗證：沒有可操作的畫面，證據指向測試
