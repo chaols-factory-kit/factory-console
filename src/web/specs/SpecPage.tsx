@@ -6,6 +6,7 @@ import { Done } from "../icons/index.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Text as MarkdownText } from "../Text.tsx";
+import { AnnotateEntry } from "./annotate/AnnotatePage.tsx";
 import { ApprovalBar, GATES, GATE_LABEL, gateStates } from "./ApprovalBar.tsx";
 import { SpecEditor, type EditableFile } from "./SpecEditor.tsx";
 
@@ -70,6 +71,7 @@ export function SpecView({ feature, reload }: { feature: SpecFeature; reload: ()
       </Table>
 
       <ApprovalBar feature={feature} onDone={reload} />
+      <AnnotateEntry feature={feature} onDone={reload} />
 
       {DOCS.map((f) => (
         <Stack component="section" key={f} gap="xs">

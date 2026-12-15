@@ -55,7 +55,13 @@ function setup(html: string, scriptOrigin = ORIGIN) {
     target.dispatchEvent(
       new (fw as unknown as { MouseEvent: typeof MouseEvent }).MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }),
     );
-  return { fw, pw, received, toFrame, flush, mouse };
+  // 照真瀏覽器的順序：先 pointer 事件；pointer 事件被 preventDefault，後面的 mouse 事件就不發。
+  const press = (kind: "down" | "up", target: EventTarget, x = 0, y = 0) => {
+    const ev = new (fw as unknown as { Event: typeof Event }).Event(`pointer${kind}`, { bubbles: true, cancelable: true });
+    target.dispatchEvent(ev);
+    if (!ev.defaultPrevented) mouse(`mouse${kind}`, target, x, y);
+  };
+  return { fw, pw, received, toFrame, flush, mouse, press };
 }
 
 const PAGE =
@@ -107,6 +113,18 @@ describe("注入的標註 script（jsdom）", () => {
     t.mouse("mousedown", body, 10, 20);
     t.mouse("mousemove", body, 60, 70);
     t.mouse("mouseup", body, 60, 70);
+    await t.flush();
+    expect(t.received).toEqual([
+      { type: "annotate:region", rect: { x: 10, y: 20, w: 50, h: 50 }, viewport: expect.any(Object) },
+    ]);
+  });
+  it("region 模式在真瀏覽器的事件順序下也拖得出框（pointerdown 不能被取消）", async () => {
+    const t = setup(PAGE);
+    t.toFrame({ type: "annotate:mode", mode: "region" });
+    const body = t.fw.document.body;
+    t.press("down", body, 10, 20);
+    t.mouse("mousemove", body, 60, 70);
+    t.press("up", body, 60, 70);
     await t.flush();
     expect(t.received).toEqual([
       { type: "annotate:region", rect: { x: 10, y: 20, w: 50, h: 50 }, viewport: expect.any(Object) },
