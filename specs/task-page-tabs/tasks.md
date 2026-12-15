@@ -1,0 +1,57 @@
+# 實作任務 — task-page-tabs
+
+來源任務：#1392。需求見 `requirements.md`，設計見 `design.md`。
+
+順序：1 → 2、3（互不依賴）→ 4。
+
+- [ ] 1. 外框
+- [ ] 1.1 `TaskPage`、分頁列、預設規則
+  - 新增 `src/web/task/TaskPage.tsx`、`TaskTabs.tsx`、`defaultTab.ts`。頂端用 `decide/Header.tsx`，拿掉裡面的 `Walked` 與「任務詳情」連結
+  - 選中的分頁是元件內 state，不進網址。預設只在掛載與換任務時算一次
+  - 沒開的分頁不掛載
+  - 可觀察完成狀態：`defaultTab` 的測試涵蓋「路由是 decide」「在待決定清單」「沒在等」「已關」四種；`TaskTabs` 測試看得到三個 `role="tab"`、`aria-selected` 只有一個是 true、左右方向鍵與 Home、End 能切；`TaskPage` 測試在重讀（換一份 `tasks`）之後選中的分頁不變
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5_
+  - _Boundary: 外框_
+- [ ] 1.2 「決定」分頁與舊頁面搬家
+  - 新增 `src/web/task/DecideTab.tsx`，把 `DecidePage.tsx` 的 `Decision`、`Material`、`Related` 與 `Pager` 原樣搬入；刪 `DecidePage.tsx`
+  - 「經過」暫放 `DetailPage` 主欄原樣，「任務」暫放側欄原樣（第 2、3 塊再整理）。刪 `DetailPage` 與 `Top` 的「決定 →」連結
+  - `App.tsx` 的 `TaskRoute` 與 `DecideRoute` 合一，`decide` 路由帶 `fromDecide`；`#/decide` 不帶編號照舊換網址
+  - 可觀察完成狀態：`#/decide/<編號>` 與 `#/task/<編號>` 都渲染 `TaskPage`；`#/decide` 有人在等時換成 `#/decide/<等最久那一筆>`、沒人在等時寫「沒有任務待決定」與回產線連結；編號找不到寫「找不到 #<編號>」；`Pager` 只在任務在待決定清單時出現；沒在等而選了「決定」寫「現在沒有要你決定的事」；`grep` 全 repo 沒有 `DecidePage` 的引用；`src/web/mobile/` 不在 diff 裡
+  - _Requirements: 1.5, 2.6, 3.1, 3.6, 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 5.4, 5.5, 7.1, 7.2, 7.3_
+  - _Boundary: 外框_
+- [ ] 1.3 草稿存放
+  - 新增 `src/web/task/DraftStore.tsx`（`DraftProvider`、`useDraft`）。`Review.tsx`、`Triage.tsx`、`WontDo.tsx` 的輸入字改用 `useDraft`。沒有 provider 時退回 `useState`
+  - `TaskPage` 以編號當 `key` 包一層 `DraftProvider`
+  - 可觀察完成狀態：測試在「決定」的評論框打字、切到「經過」再切回，字還在；換到另一筆任務字清空；沒有 provider 時三個元件的既有測試照舊綠；沒有任何 `localStorage` 寫入
+  - _Requirements: 6.4, 7.2_
+  - _Boundary: 外框_
+
+- [ ] 2. 經過分頁
+- [ ] 2.1 `TraceTab`
+  - 新增 `src/web/task/TraceTab.tsx`：`BlockedNow`、`MovingNow`、`QueueTrail`（同一次 `useQueueTrail`）、`Walked`、`Timeline`、`StationTabs`、`ContainerSlot`
+  - `StationPanel.tsx` 加 `traceOnly`，`StationTabs.tsx` 傳它：開著時只畫 `Notes` 與動作紀錄，不畫風險說明與證據
+  - queue 的讀取結果存在 `TaskPage` 的 `useRef`（key 是編號），`TraceTab` 重掛先拿 ref 裡的；換任務清掉
+  - 可觀察完成狀態：「經過」裡查不到 `[data-block="risk-note"]`、證據、任何按鈕；各站面板只有動作紀錄；切到「經過」`/queue` 讀 1 次、切走再切回仍是 1 次、換任務才再讀；「決定」開著時 `/queue` 與 `/containers` 都是 0 次
+  - _Requirements: 3.2, 3.4, 3.5, 6.1, 6.2, 6.3, 6.6_
+  - _Boundary: 經過分頁_
+
+- [ ] 3. 任務分頁
+- [ ] 3.1 `TaskTab`
+  - 新增 `src/web/task/TaskTab.tsx`：`TaskSummary`、`TaskBody`、`Relations`（從 `DetailPage` 搬來）、`PullCard`、`GateCard`、`FactoryPanel`
+  - 不搬舊側欄的「退回上一個標籤」，按鈕只在「決定」
+  - 可觀察完成狀態：「任務」裡有內文、相關任務、PR 清單；PR 只列 PR 本身，查不到風險說明與證據；查不到任何按鈕；`DetailPage` 的舊側欄與暫放內容已刪光
+  - _Requirements: 3.3, 3.4, 6.1_
+  - _Boundary: 任務分頁_
+
+- [ ] 4. 讀取預算
+- [ ] 4.1 請求預算測試
+  - 新增 `src/web/task/taskPage.budget.test.tsx`，照 `home-request-budget.test.tsx`：30 秒內數每支 API 的次數
+  - 可觀察完成狀態：「決定」開著 `/api/tasks/:n/queue` 與 `/containers` 為 0；切到「經過」`/queue` 恰好 1 次、切回再切去仍是 1 次；全頁 `/api/poll` 只有一支且不超過預算；沒有其他新請求；超過上限測試就紅
+  - _Requirements: 6.1, 6.2, 6.3, 6.5, 6.6, 6.7_
+  - _Boundary: 讀取預算_
+
+## 跟別的規格重疊
+
+| 規格 | 加的是同一個東西嗎 | 怎麼辦 |
+|---|---|---|
+| #1402 banner-severity | 不是，只是改同一個檔案 `src/web/App.tsx`。對方改首頁，這一筆合併 `TaskRoute` 與 `DecideRoute` | 不用等 |
