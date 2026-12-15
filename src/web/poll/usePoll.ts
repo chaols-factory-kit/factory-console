@@ -54,6 +54,12 @@ function parseBody(raw: unknown): PollResponse {
   return { ...rest, gone: Array.isArray(rest.gone) ? rest.gone : [], ...(rate ? { rate } : {}) };
 }
 
+// 預覽造失敗：網址的 seed-fail 只把 specs、traces 帶給重讀，其餘丟掉。重讀不帶它，橫幅會在第一次重讀被換掉。
+function seedFailQuery(search: string): string {
+  const keep = (new URLSearchParams(search).get("seed-fail") ?? "").split(",").filter((v) => v === "specs" || v === "traces");
+  return keep.length === 0 ? "" : `&seed-fail=${keep.join(",")}`;
+}
+
 // 首頁每 10 秒重讀一次 /api/poll。只在首頁（active）而且已經 ready（info 不是 null）時跑。
 // 請求結束才排下一次；同時只有一個請求；離開首頁中止並取消排程；回首頁立刻發一次。
 // 失敗不動 tasks，只記 stale。seed 模式才讀網址的 seed-poll-ms 與 seed-poll-script，GitHub 模式連看都不看。
@@ -111,7 +117,8 @@ export function usePoll(input: {
       try {
         known.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
         const seedQ = seed ? `&step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
-        const url = `/api/poll?open=${openNumbers(known.current).join(",")}${seedQ}`;
+        const failQ = seed ? seedFailQuery(search) : "";
+        const url = `/api/poll?open=${openNumbers(known.current).join(",")}${seedQ}${failQ}`;
         const query = seedQ.slice(1);
         const res = await fetch(url, { signal: mine.signal });
         if (!res.ok) {

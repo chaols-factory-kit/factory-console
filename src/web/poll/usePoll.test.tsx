@@ -358,6 +358,24 @@ describe("預覽模擬參數", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("seed 模式 ?seed-fail=specs,traces,queue：網址帶 specs,traces，其餘丟掉", async () => {
+    await mount({ search: "?seed-poll-ms=2000&seed-fail=specs,traces,queue,junk" });
+    await advance(2_000);
+    expect(new URL(calls[0]!.url, "http://x").searchParams.get("seed-fail")).toBe("specs,traces");
+  });
+
+  it("seed 模式 ?seed-fail=queue：網址沒有 seed-fail", async () => {
+    await mount({ search: "?seed-poll-ms=2000&seed-fail=queue" });
+    await advance(2_000);
+    expect(calls[0]!.url).not.toContain("seed-fail");
+  });
+
+  it("GitHub 模式 ?seed-fail=specs：網址沒有 seed-fail", async () => {
+    await mount({ info: ghInfo, search: "?seed-fail=specs" });
+    await advance(POLL_INTERVAL_MS);
+    expect(calls[0]!.url).not.toContain("seed-fail");
+  });
+
   it("seed 模式沒帶 seed-poll-script：網址沒有 seed-script", async () => {
     await mount({ search: "?seed-poll-ms=2000" });
     await advance(2_000);
