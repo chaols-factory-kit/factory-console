@@ -1,0 +1,254 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Console, LoadEvent, PollResponse, StandingRuns, Task } from "../../shared/model.ts";
+import { CONTAINER_LIST_POLL_MS } from "../../shared/container-rules.ts";
+import { POLL_INTERVAL_MS } from "../../shared/poll.ts";
+import { App } from "../App.tsx";
+import { Providers } from "../Providers.tsx";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+
+// 任務頁在假時間下跑 30 秒，每支 API 被打幾次，對預算。照 home-request-budget.test.tsx。
+// 預算：每支路徑不超過同一段時間 /api/poll 的次數加 1。/api/poll 自己也套。
+
+const POLL_PATH = "/api/poll";
+const SECONDS = 30;
+const N = 7;
+const QUEUE = `/api/tasks/${N}/queue`;
+const CONTAINERS = `/api/tasks/${N}/containers`;
+
+export interface Over {
+  path: string;
+  count: number;
+  budget: number;
+}
+
+export function overBudget(counts: Record<string, number>): Over[] {
+  const budget = (counts[POLL_PATH] ?? 0) + 1;
+  return Object.entries(counts)
+    .filter(([, count]) => count > budget)
+    .map(([path, count]) => ({ path, count, budget }));
+}
+
+const describeOver = (over: Over[]): string =>
+  over.map((o) => `${o.path}：打了 ${o.count} 次，預算 ${o.budget} 次`).join("\n");
+
+beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+});
+
+beforeEach(() => {
+  window.location.hash = "";
+  window.history.replaceState(null, "", "/");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+  document.body.innerHTML = "";
+  document.head.innerHTML = "";
+  window.history.replaceState(null, "", "/");
+});
+
+const info: Console = { repo: "o/r", has_credential: true, source: "seed", now: "2026-01-01T03:20:00Z", started_at: "2026-01-01T00:00:00Z" };
+const task = (n: number): Task =>
+  ({
+    number: n,
+    title: `任務${n}`,
+    body: "",
+    state: "open",
+    status_labels: [],
+    kind_labels: [],
+    line: { current: null, stations: [], edges: [], waiting: [], unknown_labels: [] },
+    label_events: [],
+    place: { box: "審查關卡", state: "waiting", since: "2026-01-01T00:00:00Z" },
+    pulls: [],
+    severity: { level: null, labels: [], conflict: false },
+  }) as unknown as Task;
+
+const tasks = [task(N), task(8)];
+const runs: StandingRuns = { ok: true, runs: [], typical: {} };
+
+const loadEvents: LoadEvent[] = [
+  { type: "ready", info, tasks },
+  { type: "done", key: "specs", total: null },
+  { type: "done", key: "traces", total: null },
+  { type: "relations", body: { status: "ok", relations: {} } },
+];
+
+const pathOf = (url: string): string => url.split("#")[0]!.split("?")[0]!;
+
+function prepared(path: string, pollNo: number): Response | null {
+  if (path === "/api/load") return new Response(loadEvents.map((e) => `${JSON.stringify(e)}\n`).join(""));
+  if (path === POLL_PATH) {
+    const body: PollResponse = { now: new Date(Date.parse(info.now) + pollNo * POLL_INTERVAL_MS).toISOString(), tasks, gaps: [] };
+    return new Response(JSON.stringify(body));
+  }
+  if (path === "/api/standing/runs") return new Response(JSON.stringify(runs));
+  if (path === QUEUE) return new Response(JSON.stringify({ status: "ok", events: [], enqueued: 0, removed: 0 }));
+  if (path === CONTAINERS) return new Response(JSON.stringify({ status: "ok", containers: [] }));
+  return null;
+}
+
+const tabButton = (name: string): HTMLElement =>
+  [...document.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務頁分頁"] [role="tab"]')].find((x) => x.textContent === name)!;
+
+type Step = { tab: string } | { seconds: number } | { snapshot: string };
+
+// 掛 App 在 #/task/<N>，照 steps 依序切分頁或推進秒數。fetch 全被取代，不連網路。
+// 回傳每支路徑的次數。
+async function run(
+  steps: Step[],
+  hash = `#/task/${N}`,
+): Promise<{ counts: Record<string, number>; total: number; snapshots: Record<string, Record<string, number>> }> {
+  window.location.hash = hash;
+  const counts: Record<string, number> = {};
+  const snapshots: Record<string, Record<string, number>> = {};
+  vi.stubGlobal("fetch", async (input: unknown) => {
+    const path = pathOf(String(input));
+    counts[path] = (counts[path] ?? 0) + 1;
+    return prepared(path, counts[POLL_PATH] ?? 0) ?? new Response("沒有預備回應", { status: 404 });
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  await act(async () => {
+    root.render(
+      <Providers forceColorScheme="light">
+        <App />
+      </Providers>,
+    );
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  let total = 0;
+  for (const step of steps) {
+    if ("snapshot" in step) {
+      snapshots[step.snapshot] = { ...counts };
+    } else if ("tab" in step) {
+      const t = tabButton(step.tab);
+      expect(t, `找不到分頁「${step.tab}」`).toBeDefined();
+      await act(async () => t.click());
+    } else {
+      for (let s = 0; s < step.seconds; s++) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+      }
+      total += step.seconds;
+    }
+  }
+  return { counts, total, snapshots };
+}
+
+// 任務頁以外本來就有的請求（外框、鈴鐺、說明），不算分頁新增的。
+// 其餘每支都要有名字：多一支沒列的就紅。
+const KNOWN = new Set([
+  "/api/load",
+  POLL_PATH,
+  "/api/standing/runs",
+  "/api/notify-watch",
+  "/api/notifications",
+  "/api/block-help",
+  "/api/glossary",
+  "/api/specs",
+  "/api/quota",
+  "/api/dispatch",
+  "/api/settings",
+  "/api/version",
+  "/api/relations",
+]);
+
+const unexpected = (counts: Record<string, number>, allowed: string[] = []): string[] =>
+  Object.keys(counts).filter((p) => !KNOWN.has(p) && !allowed.includes(p));
+
+describe("overBudget", () => {
+  it("超過 /api/poll 次數加 1 的路徑列出來，/api/poll 自己也套", () => {
+    expect(overBudget({ "/api/poll": 2, "/api/a": 3, "/api/b": 4 })).toEqual([{ path: "/api/b", count: 4, budget: 3 }]);
+    expect(overBudget({ "/api/poll": 1 })).toEqual([]);
+    expect(overBudget({ "/api/a": 2 })).toEqual([{ path: "/api/a", count: 2, budget: 1 }]);
+  });
+});
+
+describe("任務頁 30 秒的請求預算", () => {
+  it("「決定」開著：queue 是 0，containers 只有警示那一份輪詢，/api/poll 在預算內，沒有其他新請求", async () => {
+    const { counts } = await run([{ seconds: SECONDS }], `#/decide/${N}`);
+    expect(tabButton("決定").getAttribute("aria-selected"), "沒有開在「決定」").toBe("true");
+    const all = JSON.stringify(counts);
+    expect(counts[POLL_PATH] ?? 0, `30 秒內 /api/poll 一次都沒打，計次環境沒有跑起來。${all}`).toBeGreaterThan(0);
+    expect(counts[POLL_PATH] ?? 0, `/api/poll 超過 30 / 間隔 + 1 次。${all}`).toBeLessThanOrEqual((SECONDS * 1000) / POLL_INTERVAL_MS + 1);
+    expect(counts[QUEUE] ?? 0, all).toBe(0);
+    // 警示（#1421）：有打，不超過 30 秒除以 useContainers 的間隔再加 1 次。
+    expect(counts[CONTAINERS] ?? 0, `警示沒有讀 containers。${all}`).toBeGreaterThanOrEqual(1);
+    expect(counts[CONTAINERS] ?? 0, `containers 超過 30 / 間隔 + 1 次。${all}`).toBeLessThanOrEqual((SECONDS * 1000) / CONTAINER_LIST_POLL_MS + 1);
+    expect(unexpected(counts, [CONTAINERS]), all).toEqual([]);
+    const over = overBudget(counts);
+    expect(over, `超過預算的路徑：\n${describeOver(over)}\n${all}`).toEqual([]);
+  });
+
+  it("切到「經過」：queue 恰好 1 次，切回再切去仍是 1 次", async () => {
+    const { counts, total } = await run([
+      { seconds: 2 },
+      { tab: "經過" },
+      { seconds: 5 },
+      { tab: "決定" },
+      { seconds: 5 },
+      { tab: "經過" },
+      { seconds: 5 },
+      { tab: "任務" },
+      { seconds: 5 },
+      { tab: "經過" },
+      { seconds: 8 },
+    ]);
+    const all = JSON.stringify(counts);
+    expect(counts[QUEUE] ?? 0, all).toBe(1);
+    // containers 在「經過」與「決定」開著時輪詢，至少讀過一次，且不超過預算。
+    expect(counts[CONTAINERS] ?? 0, all).toBeGreaterThanOrEqual(1);
+    expect(unexpected(counts, [CONTAINERS, QUEUE]), all).toEqual([]);
+    // containers 每次掛上讀一次（決定、經過、決定、經過、經過 = 5 次），再加每 CONTAINER_LIST_POLL_MS 一次。
+    const mounts = 5;
+    expect(counts[CONTAINERS] ?? 0, `containers 超過 掛上次數 + 總秒數 / 間隔。${all}`).toBeLessThanOrEqual(
+      mounts + Math.floor((total * 1000) / CONTAINER_LIST_POLL_MS),
+    );
+    const { [CONTAINERS]: _skip, ...rest } = counts;
+    const over = overBudget({ ...rest, [POLL_PATH]: counts[POLL_PATH] ?? 0 });
+    expect(over, `超過預算的路徑：\n${describeOver(over)}\n${all}`).toEqual([]);
+  });
+
+  it("沒開過「經過」就沒有 queue，切到「任務」也不讀", async () => {
+    // 預設開在「決定」，警示讀過 containers；切到「任務」之後不再讀。
+    const { counts, snapshots } = await run([{ seconds: 3 }, { tab: "任務" }, { snapshot: "切過去" }, { seconds: 25 }]);
+    const all = JSON.stringify(counts);
+    expect(tabButton("任務").getAttribute("aria-selected"), "沒有開在「任務」").toBe("true");
+    expect(counts[QUEUE] ?? 0, all).toBe(0);
+    expect(counts[CONTAINERS] ?? 0, `「任務」開著不該再讀 containers。${all}`).toBe(snapshots["切過去"]![CONTAINERS] ?? 0);
+    expect(unexpected(counts, [CONTAINERS]), all).toEqual([]);
+  });
+});
+
+describe("失敗訊息", () => {
+  it("超過上限就紅，訊息含路徑與次數", () => {
+    const over = overBudget({ [POLL_PATH]: 0, [QUEUE]: 2 });
+    expect(over.map((o) => o.path)).toEqual([QUEUE]);
+    expect(describeOver(over)).toContain(`${QUEUE}：打了 2 次，預算 1 次`);
+    expect(unexpected({ "/api/new-thing": 1 })).toEqual(["/api/new-thing"]);
+  });
+});

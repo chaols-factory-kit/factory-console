@@ -6,7 +6,6 @@ import { PullCard } from "../detail/PullCard.tsx";
 import { TaskBody } from "../detail/TaskBody.tsx";
 import { TaskSummary } from "../detail/TaskSummary.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
-import { GateContainerAlert } from "../gate/GateContainerAlert.tsx";
 import { Heading } from "../heading/Heading.tsx";
 import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
@@ -80,7 +79,6 @@ export function TaskTab({
         <PullCard pulls={task.pulls} />
         <GateCard task={task} parent={parent} settings={settings} />
         <FactoryPanel task={task} glossary={glossary} />
-        <GateContainerAlert task={task} />
       </div>
     </div>
   );

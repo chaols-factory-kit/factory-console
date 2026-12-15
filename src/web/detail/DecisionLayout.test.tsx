@@ -106,7 +106,7 @@ describe("經過與任務分頁不用決定的三欄", () => {
       expect(task).toContain('data-column="side"');
     });
   }
-  it("容器有狀況：GateContainerAlert 在任務分頁的側欄，沒有決定按鈕", () => {
+  it("容器有狀況：GateContainerAlert 只在決定分頁，任務分頁沒有（#1421）", () => {
     const failing = structuredClone(inBox("審查關卡")!);
     const cur = failing.line.stations.find((s) => s.current);
     expect(cur).toBeDefined();
@@ -123,10 +123,12 @@ describe("經過與任務分頁不用決定的三欄", () => {
         },
       ],
     };
-    const html = render(<TaskPage number={failing.number} raw="x" tasks={[failing, ...tasks.filter((t) => t.number !== failing.number)]} now={info.now} initialTab="task" />);
-    const side = /data-column="side"[\s\S]*/.exec(html)?.[0] ?? "";
-    expect(side).toContain("容器有狀況");
-    expect(html).not.toContain("decision-layout");
+    const all = [failing, ...tasks.filter((t) => t.number !== failing.number)];
+    const taskHtml = render(<TaskPage number={failing.number} raw="x" tasks={all} now={info.now} initialTab="task" />);
+    expect(taskHtml).not.toContain("容器有狀況");
+    expect(taskHtml).not.toContain("decision-layout");
+    const decideHtml = render(<TaskPage number={failing.number} raw="x" tasks={all} now={info.now} initialTab="decide" />);
+    expect(decideHtml).toContain("容器有狀況");
   });
   it("無狀況的任務沒有「容器有狀況」", () => {
     expect(page(inBox("待裁決")!.number, { initialTab: "task" })).not.toContain("容器有狀況");
