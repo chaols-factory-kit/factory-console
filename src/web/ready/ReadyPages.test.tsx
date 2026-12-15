@@ -248,10 +248,28 @@ describe("任務頁與決定頁", () => {
     expect(mark()).toBe("true");
   });
 
-  it("任務頁：佇列經過那兩塊還在讀取中沒有，讀完有", async () => {
+  // 佇列經過只在「經過」分頁開著時讀。等廠主的任務預設開「決定」，不讀，所以不等它；
+  // 沒在等的任務（這裡用已關的）預設開「經過」，才等它。
+  const IDLE = CLOSED;
+
+  it("任務頁：開著「決定」不讀佇列經過，也不等它", async () => {
     const queue = gate();
-    handlers[`/api/tasks/${OPEN.number}/queue`] = queue.handler;
+    let asked = 0;
+    handlers[`/api/tasks/${OPEN.number}/queue`] = () => {
+      asked += 1;
+      return queue.handler();
+    };
     await mount(`#/task/${OPEN.number}`);
+    await send(READY, RELATIONS, ...SETTLED);
+    await wait(30);
+    expect(mark()).toBe("true");
+    expect(asked).toBe(0);
+  });
+
+  it("任務頁：開著「經過」，佇列經過還在讀取中沒有，讀完有", async () => {
+    const queue = gate();
+    handlers[`/api/tasks/${IDLE.number}/queue`] = queue.handler;
+    await mount(`#/task/${IDLE.number}`);
     await send(READY, RELATIONS, ...SETTLED);
     await wait(30);
     expect(document.body.textContent).toContain("讀取中");
@@ -262,8 +280,8 @@ describe("任務頁與決定頁", () => {
   });
 
   it("任務頁：佇列經過讀失敗也有", async () => {
-    handlers[`/api/tasks/${OPEN.number}/queue`] = () => new Response("壞了", { status: 500 });
-    await mount(`#/task/${OPEN.number}`);
+    handlers[`/api/tasks/${IDLE.number}/queue`] = () => new Response("壞了", { status: 500 });
+    await mount(`#/task/${IDLE.number}`);
     await send(READY, RELATIONS, ...SETTLED);
     await wait(30);
     expect(mark()).toBe("true");

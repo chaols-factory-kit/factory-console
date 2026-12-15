@@ -10,7 +10,7 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { DecidePage } from "./DecidePage.tsx";
+import { TaskPage } from "./TaskPage.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -74,7 +74,7 @@ async function mount(list: Task[]): Promise<{ host: HTMLElement; render: (list: 
     await act(async () => {
       root.render(
         <Providers>
-          <DecidePage number={asking.number} raw={String(asking.number)} tasks={l} now="2026-01-01T00:00:00Z" repo="seed/example" />
+          <TaskPage fromDecide number={asking.number} raw={String(asking.number)} tasks={l} now="2026-01-01T00:00:00Z" repo="seed/example" />
         </Providers>,
       );
     });
@@ -93,7 +93,7 @@ const type = async (el: HTMLTextAreaElement, value: string): Promise<void> => {
 const submit = (host: HTMLElement): HTMLButtonElement =>
   [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("送出回答"))!;
 
-describe("決定頁重讀（換 tasks 陣列重畫）", () => {
+describe("任務頁重讀（換 tasks 陣列重畫）", () => {
   it("在輸入框打字後換 tasks 陣列重畫：字與焦點都還在", async () => {
     const { host, render } = await mount(tasks);
     const before = box(host);
@@ -107,16 +107,16 @@ describe("決定頁重讀（換 tasks 陣列重畫）", () => {
     expect(document.activeElement).toBe(after);
   });
 
-  it("任務已不是待決定：輸入框消失，顯示說明與連到任務頁的連結；變回來時先前的字不還原", async () => {
+  it("任務已不是待決定：輸入框消失，「決定」分頁照樣開著並說明；分頁沒有跳走", async () => {
     const { host, render } = await mount(tasks);
-    await type(box(host), "不要還原");
+    await type(box(host), "打到一半");
     await render(reread(cleared()));
     expect(box(host)).toBeNull();
     expect(host.textContent).toContain(`#${asking.number} 現在沒有要你決定的事`);
-    expect(host.querySelector(`a[href="#/task/${asking.number}"]`)).not.toBeNull();
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("決定");
+    // 草稿存在任務頁上（requirements 6.4）：變回待決定時，打到一半的字還在。
     await render(reread(asking));
-    expect(box(host)).not.toBeNull();
-    expect(box(host).value).toBe("");
+    expect(box(host).value).toBe("打到一半");
   });
 
   it("送出中的按鈕狀態在重畫後不被重設", async () => {

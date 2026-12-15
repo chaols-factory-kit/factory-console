@@ -45,13 +45,13 @@
   - _Boundary: 送出_
   - 驗證：沒有可操作的畫面
 
-- [ ] 4. 標註畫面
-- [ ] 4.1 入口與方案分頁
+- [x] 4. 標註畫面
+- [x] 4.1 入口與方案分頁
   - 新增 `src/web/specs/annotate/AnnotatePage.tsx`、`useFrameMessages.ts`；`SpecPage.tsx` 加入口；`api.ts` 加 `getPlans`、`submitAnnotations`
   - 可觀察完成狀態：requirements 在等核准且 `plans` 非空時有「標註畫面方案」按鈕，`plans` 為空時沒有；每個方案一個分頁，讀不到的分頁標紅並寫原因；iframe 的 `sandbox` 屬性剛好是 `allow-scripts`；`useFrameMessages` 只接受 `event.source === iframe.contentWindow` 且 `parseMessage` 通過的訊息，其他丟掉
   - _Requirements: 1.1, 1.2, 1.4, 6.2, 6.4_
   - _Boundary: 標註畫面_
-- [ ] 4.2 標註清單、參考圖與送出
+- [x] 4.2 標註清單、參考圖與送出
   - 新增 `AnnotationList.tsx`
   - 可觀察完成狀態：收到 `annotate:pick` 或 `annotate:region` 多一個標註並送 `annotate:pins`；刪掉一個後編號重排並重送 `annotate:pins`；清單的 selector 與文字截斷且 Tooltip 看得到全文；意見欄貼上圖片與選檔都能附上；第六張、超過 5 MB、非圖片檔被拒並在該標註下寫出原因；已附的圖可移除；「選這個」單選，再按同一個取消；沒有標註且沒選時送出鈕停用並寫原因；只選方案、沒有標註可以送；送出中停用，成功顯示連結，失敗顯示 GitHub 原文；每個標註的資料量用「沒有、一筆、很多筆、很長的字」各一個測試；樣式照 `docs/design-system.md`
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 5.6_

@@ -10,7 +10,7 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { TestShell } from "../testing.tsx";
 import { DecisionLayout } from "./DecisionLayout.tsx";
-import { DetailPage } from "./DetailPage.tsx";
+import { TaskPage } from "../task/TaskPage.tsx";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const HOST = "127.0.0.1:4870";
@@ -33,8 +33,8 @@ const info = (await (await get("/api/console")).json()) as Console;
 const tasks = ((await (await get("/api/tasks")).json()) as { tasks: Task[] }).tasks;
 
 const render = (el: ReactNode): string => renderToStaticMarkup(<TestShell>{el}</TestShell>);
-const page = (n: number, extra: Partial<Parameters<typeof DetailPage>[0]> = {}): string =>
-  render(<DetailPage number={n} raw={String(n)} tasks={tasks} now={info.now} {...extra} />);
+const page = (n: number, extra: Partial<Parameters<typeof TaskPage>[0]> = {}): string =>
+  render(<TaskPage number={n} raw={String(n)} tasks={tasks} now={info.now} {...extra} />);
 const DECISION: Box[] = ["規格關卡", "審查關卡", "驗證關卡", "待補充", "待裁決"];
 const inBox = (box: Box): Task | undefined => tasks.find((t) => t.place?.box === box);
 const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
@@ -90,20 +90,23 @@ describe("DecisionLayout 元件", () => {
   });
 });
 
-// 三欄的決定排法搬到決定頁了（#/decide/<編號>）。詳細頁每一框都是兩欄。
-describe("詳細頁不再用決定的三欄", () => {
+// 三欄的決定排法在任務頁的「決定」分頁。「經過」「任務」兩個分頁各自一欄，沒有三欄。
+describe("經過與任務分頁不用決定的三欄", () => {
   for (const box of DECISION) {
-    it(`${box}：兩欄，沒有 decision-layout 也沒有左欄`, () => {
+    it(`${box}：經過只有主欄、任務只有側欄，沒有 decision-layout 也沒有左欄`, () => {
       const t = inBox(box);
       expect(t, `seed 裡沒有放在「${box}」的任務`).toBeDefined();
-      const html = page(t!.number);
-      expect(html).not.toContain("decision-layout");
-      expect(html).not.toContain('aria-label="關聯的任務"');
-      expect(html).toContain('data-column="main"');
-      expect(html).toContain('data-column="side"');
+      const trace = page(t!.number, { initialTab: "trace" });
+      const task = page(t!.number, { initialTab: "task" });
+      for (const html of [trace, task]) {
+        expect(html).not.toContain("decision-layout");
+        expect(html).not.toContain('aria-label="關聯的任務"');
+      }
+      expect(trace).toContain('data-column="main"');
+      expect(task).toContain('data-column="side"');
     });
   }
-  it("容器有狀況：GateContainerAlert 在側欄，詳細頁沒有決定按鈕", () => {
+  it("容器有狀況：GateContainerAlert 在任務分頁的側欄，沒有決定按鈕", () => {
     const failing = structuredClone(inBox("審查關卡")!);
     const cur = failing.line.stations.find((s) => s.current);
     expect(cur).toBeDefined();
@@ -120,19 +123,20 @@ describe("詳細頁不再用決定的三欄", () => {
         },
       ],
     };
-    const html = render(<DetailPage number={failing.number} raw="x" tasks={[failing, ...tasks.filter((t) => t.number !== failing.number)]} now={info.now} />);
+    const html = render(<TaskPage number={failing.number} raw="x" tasks={[failing, ...tasks.filter((t) => t.number !== failing.number)]} now={info.now} initialTab="task" />);
     const side = /data-column="side"[\s\S]*/.exec(html)?.[0] ?? "";
     expect(side).toContain("容器有狀況");
     expect(html).not.toContain("decision-layout");
   });
   it("無狀況的任務沒有「容器有狀況」", () => {
-    expect(page(inBox("待裁決")!.number)).not.toContain("容器有狀況");
+    expect(page(inBox("待裁決")!.number, { initialTab: "task" })).not.toContain("容器有狀況");
   });
-  it("左欄讀不到時，詳細頁照畫，不報左欄的失敗框", () => {
+  it("關係讀不到時，任務頁照畫，不報左欄的失敗框", () => {
     const t = inBox("審查關卡")!;
-    const html = page(t.number, { relation: { status: "unreadable", reason: "壞了" } as never });
-    expect(html).toContain('data-block="top"');
-    expect(html).toContain('data-block="walked"');
-    expect(html).toContain('data-block="relations"');
+    const relation = { status: "unreadable", reason: "壞了" } as never;
+    const trace = page(t.number, { relation, initialTab: "trace" });
+    expect(trace).toContain('data-block="decide-header"');
+    expect(trace).toContain('data-block="walked"');
+    expect(page(t.number, { relation, initialTab: "task" })).toContain('data-block="relations"');
   });
 });

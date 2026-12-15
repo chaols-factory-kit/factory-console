@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
 import { SendStatus, useSend } from "./common.tsx";
 
@@ -60,7 +61,7 @@ function ChangeKind({ task, onDone }: { task: Task; onDone: (() => void) | undef
 }
 
 function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft("triage-answer");
   const { pending, error, send } = useSend(onDone);
   const question = triageQuestion(task);
   return (

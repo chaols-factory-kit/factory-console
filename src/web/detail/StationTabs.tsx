@@ -25,7 +25,7 @@ export function StationTabs({ task, initial }: { task: Task; initial?: Station }
         </Tabs.List>
         {stations.map((s) => (
           <Tabs.Panel key={s.station} value={s.station}>
-            <StationPanel station={s} pulls={task.pulls} task={task} actions={false} />
+            <StationPanel station={s} pulls={task.pulls} task={task} actions={false} traceOnly />
           </Tabs.Panel>
         ))}
       </Tabs>

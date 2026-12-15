@@ -5,7 +5,7 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Box, Task } from "../../shared/model.ts";
 import { deriveSeverity, type SeverityLevel, type SeverityView } from "../../shared/severity.ts";
-import { Top } from "../detail/DetailPage.tsx";
+import { Header } from "../decide/Header.tsx";
 import { compareSince, PipelineMap, sortInBox } from "../map/PipelineMap.tsx";
 import { TaskLink } from "../map/StationList.tsx";
 import { Providers } from "../Providers.tsx";
@@ -118,7 +118,7 @@ describe("SeverityBadge", () => {
   it("標籤名稱含 <script>：渲染成純文字，DOM 沒有 script 元素", async () => {
     const view: SeverityView = { level: null, labels: ["<script>alert(1)</script>", "fac-sev-major"], conflict: true };
     const t = task(1, null, { severity: view });
-    const host = await mount(<Top task={t} now={NOW} />);
+    const host = await mount(<Header task={t} now={NOW} />);
     expect(host.textContent).toContain("<script>alert(1)</script>");
     expect(host.querySelector("script")).toBeNull();
   });
@@ -284,8 +284,8 @@ describe("TaskLink 與產線圖", () => {
 
 describe("詳細頁", () => {
   it("重大：寫出「大範圍」與「難撤銷」", async () => {
-    const host = await mount(<Top task={task(1, "major")} now={NOW} />);
-    const top = host.querySelector('[data-block="top"]')!.textContent ?? "";
+    const host = await mount(<Header task={task(1, "major")} now={NOW} />);
+    const top = host.querySelector('[data-block="decide-header"]')!.textContent ?? "";
     expect(top).toContain("重大");
     expect(top).toContain("大範圍");
     expect(top).toContain("難撤銷");
@@ -293,8 +293,8 @@ describe("詳細頁", () => {
 
   it("矛盾：寫出矛盾的標籤名稱，顯示「還沒分級」", async () => {
     const t = task(1, null, { severity: deriveSeverity(["fac-sev-normal", "fac-sev-major"]) });
-    const host = await mount(<Top task={t} now={NOW} />);
-    const top = host.querySelector('[data-block="top"]')!.textContent ?? "";
+    const host = await mount(<Header task={t} now={NOW} />);
+    const top = host.querySelector('[data-block="decide-header"]')!.textContent ?? "";
     expect(top).toContain("還沒分級");
     expect(top).toContain("fac-sev-normal");
     expect(top).toContain("fac-sev-major");

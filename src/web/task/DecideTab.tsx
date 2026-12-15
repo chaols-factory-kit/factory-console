@@ -1,28 +1,22 @@
-import { Button, Text as MText } from "@mantine/core";
+import { Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
-import { taskHandling } from "../../shared/handling.ts";
 import type { GateSettings, PullRequest, Task } from "../../shared/model.ts";
-import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
-import { Reviewed } from "./Reviewed.tsx";
-import { reloadPage } from "../actions/common.tsx";
-import { GateContainerAlert } from "../gate/GateContainerAlert.tsx";
 import { Heading } from "../heading/Heading.tsx";
-import { GoTo } from "../icons/index.ts";
-import { Icon } from "../icons/Icon.tsx";
 import { formatDuration, formatTokens } from "../line/TraceCard.tsx";
 import { RelatedColumn } from "../related/RelatedColumn.tsx";
 import { BlockedGraph } from "../relations/BlockedGraph.tsx";
 import { graph } from "../relations/graph.ts";
 import type { RelationView } from "../relations/useRelations.ts";
+import { GateContainerAlert } from "../gate/GateContainerAlert.tsx";
 import { CI_STATE, PullCard } from "../detail/PullCard.tsx";
 import { Now, type SpecState } from "../detail/Now.tsx";
 import { TaskBody } from "../detail/TaskBody.tsx";
 import { DecisionLayout } from "../detail/DecisionLayout.tsx";
+import { NO_DATA } from "../decide/Header.tsx";
+import { Pager } from "../decide/Pager.tsx";
+import { Reviewed } from "../decide/Reviewed.tsx";
+import { RiskMatrix } from "../decide/RiskMatrix.tsx";
 import { Text } from "../Text.tsx";
-import { Header, NO_DATA } from "./Header.tsx";
-import { Pager } from "./Pager.tsx";
-import { decisionQueue } from "./queue.ts";
-import { RiskMatrix } from "./RiskMatrix.tsx";
 
 const openPulls = (t: Task): PullRequest[] => t.pulls.filter((p) => p.state === "open");
 
@@ -125,105 +119,47 @@ function Related({
   );
 }
 
-// 決定頁：#/decide/<編號>。三欄，DOM 順序右、左、中。
-// 按鈕都是現有元件（Now），打現有的動作路由；這一頁不新增任何會改 GitHub 的動作。
-export function DecidePage({
-  number,
-  raw,
+// 「決定」分頁：原樣搬自舊決定頁的三欄。按鈕都是現有元件（Now），打現有的動作路由；不新增任何會改 GitHub 的動作。
+// 任務在待決定清單裡才畫上一筆、下一筆；不在就寫「現在沒有要你決定的事」。
+export function DecideTab({
+  task,
   tasks,
-  now,
-  repo = "",
+  queue,
   relation,
   relations,
-  spec = { phase: "idle" },
-  onSpecDone = reloadPage,
-  loading = false,
-  full = { state: "ready", reason: null, retry: () => {} },
+  repo,
+  parent,
+  settings,
+  spec,
+  onSpecDone,
 }: {
-  // 重讀還沒回來。只在編號不在清單裡時有意義：寫讀取中，不寫找不到。
-  loading?: boolean;
-  // 這一筆是精簡版時，讀完整版的進度（useFullTask）。讀取中與失敗都不畫站與時間線。
-  full?: { state: "ready" | "loading" | "failed"; reason: string | null; retry: () => void };
-  number: number | null;
-  raw: string;
+  task: Task;
   tasks: Task[];
-  now: string;
-  repo?: string;
-  relation?: RelationView;
-  // 全部任務的關係，關係小圖用。沒有就寫「還沒有資料」。
-  relations?: Record<number, RelationView>;
-  spec?: SpecState;
-  onSpecDone?: () => void;
+  queue: Task[];
+  relation: RelationView | undefined;
+  relations: Record<number, RelationView> | undefined;
+  repo: string;
+  parent: Task | null;
+  settings: GateSettings | null;
+  spec: SpecState;
+  onSpecDone: () => void;
 }): ReactNode {
-  const settings = useGateSettingsContext();
-  const parentNumberOf = (n: number): number | null => {
-    const r = relations?.[n];
-    return r?.status === "ok" ? r.parent : null;
-  };
-  const gate = settings === null ? undefined : { settings, parentOf: parentNumberOf };
-  const queue = decisionQueue(tasks, gate);
-  // 審查停的任務被加進待決定時 place 已經改成 waiting，所以從 queue 找。
-  const task = number === null ? undefined : (queue.find((t) => t.number === number) ?? tasks.find((t) => t.number === number));
-  const parentNumber = task === undefined ? null : parentNumberOf(task.number);
-  const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
-  if (task === undefined) {
-    if (raw === "" && queue.length === 0) {
-      return (
-        <article className="decide" data-decide="empty">
-          <MText>沒有任務待決定</MText>
-          <a href="#/">回產線</a>
-        </article>
-      );
-    }
-    if (loading) {
-      return (
-        <article className="decide" data-decide="loading">
-          <MText>讀取中</MText>
-        </article>
-      );
-    }
-    return (
-      <article className="decide" data-decide="not-found">
-        <MText role="alert">{`找不到 #${number ?? raw}`}</MText>
-      </article>
-    );
-  }
-  if (full.state !== "ready") {
-    return (
-      <article className="decide" data-decide={full.state}>
-        {full.state === "loading" ? (
-          <MText>讀取中</MText>
-        ) : (
-          <>
-            <MText role="alert">{full.reason}</MText>
-            <Button type="button" variant="default" onClick={full.retry}>重試</Button>
-          </>
-        )}
-      </article>
-    );
-  }
   if (!queue.some((t) => t.number === task.number)) {
     return (
-      <article className="decide" data-decide="not-waiting">
+      <div data-decide="not-waiting">
         <MText>{`#${task.number} 現在沒有要你決定的事`}</MText>
-        <a href={`#/task/${task.number}`}>任務詳情 <Icon of={GoTo} size={14} /></a>
-      </article>
+      </div>
     );
   }
   return (
-    <article className="decide" data-decide={task.number}>
-      <Header
-        task={task}
-        now={now}
-        pager={<Pager queue={queue} number={task.number} />}
-        handling={taskHandling(task, { settings, parent: () => parent })}
-      />
+    <>
+      <Pager queue={queue} number={task.number} />
       <DecisionLayout
         left={<Related task={task} tasks={tasks} relation={relation} relations={relations} repo={repo} />}
         middle={<Material task={task} repo={repo} parent={parent} settings={settings} />}
         right={<Decision task={task} spec={spec} onSpecDone={onSpecDone} />}
         alert={<GateContainerAlert task={task} />}
       />
-    </article>
+    </>
   );
 }

@@ -13,7 +13,7 @@ import { createSeedSource } from "../../server/source/seed.ts";
 import { parseRoute } from "../route.ts";
 import { Shell } from "../Shell.tsx";
 import { TestShell } from "../testing.tsx";
-import { DetailPage } from "./DetailPage.tsx";
+import { TaskPage } from "../task/TaskPage.tsx";
 import { labelTimeline } from "./summary.ts";
 import { walkOf } from "./Walked.tsx";
 
@@ -41,11 +41,15 @@ const tasks = ((await (await get("/api/tasks")).json()) as { tasks: Task[] }).ta
 const now = info.now;
 
 const render = (el: ReactNode): string => renderToStaticMarkup(<TestShell>{el}</TestShell>);
-const renderPage = (n: number | null, extra: Partial<Parameters<typeof DetailPage>[0]>): string =>
-  render(<DetailPage number={n} raw={String(n)} tasks={tasks} now={now} {...extra} />);
+// 舊的詳細頁現在是任務頁的「經過」（主欄）與「任務」（側欄）兩個分頁。
+// 靜態渲染點不了分頁，所以兩個各畫一次再接起來，順序是主欄在前、側欄在後，跟舊頁面一樣。
+const renderPage = (n: number | null, extra: Partial<Parameters<typeof TaskPage>[0]>): string =>
+  (["trace", "task"] as const)
+    .map((initialTab) => render(<TaskPage number={n} raw={String(n)} tasks={tasks} now={now} initialTab={initialTab} {...extra} />))
+    .join("");
 // 沒帶額外屬性的詳細頁只畫一次：好幾條測試都對每一筆開著的任務各畫一遍，畫的結果一樣。
 const pageCache = new Map<number | null, string>();
-const page = (n: number | null, extra: Partial<Parameters<typeof DetailPage>[0]> = {}): string => {
+const page = (n: number | null, extra: Partial<Parameters<typeof TaskPage>[0]> = {}): string => {
   if (Object.keys(extra).length > 0) return renderPage(n, extra);
   const hit = pageCache.get(n);
   if (hit !== undefined) return hit;
@@ -115,29 +119,27 @@ describe("詳細頁骨架（R4、R6）", () => {
       expect(html, `#${t.number}`).not.toContain('data-block="now"');
       const main = /data-column="main"[\s\S]*?(?=data-column="side")/.exec(html)?.[0] ?? "";
       const side = /data-column="side"[\s\S]*/.exec(html)?.[0] ?? "";
-      expect(inPart(main), `#${t.number}`).toEqual(["walked", "timeline", "stations", "pull", "body", "container"]);
-      expect(inPart(side).slice(0, 3), `#${t.number}`).toEqual(["summary", "relations", "factory"]);
-      expect(inPart(html)[0], `#${t.number}`).toBe("top");
+      // 「經過」只有經過的塊；PR 與內文在「任務」。
+      expect(inPart(main), `#${t.number}`).toEqual(["walked", "timeline", "stations", "container"]);
+      expect(inPart(side).slice(0, 5), `#${t.number}`).toEqual(["summary", "body", "relations", "pull", "factory"]);
+      // 頂端在分頁上面：先於主欄。
+      expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeGreaterThanOrEqual(0);
+      expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeLessThan(html.indexOf('data-column="main"'));
     }
   }, 60_000);
-  it("側欄的「退回上一個標籤」：每一框只要有上一個標籤就有，在名詞後面", () => {
+  it("「退回上一個標籤」不在經過與任務分頁：按鈕只在決定分頁（requirements 3.4）", () => {
     const stepped = tasks.filter((x) => stepBackOf(x) !== null);
     expect(stepped.length).toBeGreaterThan(0);
-    const boxes = new Set(stepped.map((x) => x.place?.box));
-    expect(boxes.size, "seed 裡要有不只一種框").toBeGreaterThan(1);
     for (const t of stepped) {
       const html = page(t.number);
-      const side = /data-column="side"[\s\S]*/.exec(html)?.[0] ?? "";
-      expect(inPart(side), `#${t.number}`).toEqual(expect.arrayContaining(["stepback"]));
-      expect(side.indexOf('data-block="factory"'), `#${t.number}`).toBeLessThan(side.indexOf('data-block="stepback"'));
-      expect(names(side).filter((n) => n.startsWith("從 ")), `#${t.number}`).toHaveLength(1);
+      expect(html, `#${t.number}`).not.toContain('data-block="stepback"');
+      expect(names(html).filter((n) => n.startsWith("從 ")), `#${t.number}`).toEqual([]);
     }
   });
-  it("審查、合併、核准、回答、送評論這些按鈕詳細頁都沒有；按鈕只剩退回", () => {
+  it("審查、合併、核准、回答、送評論、退回這些按鈕經過與任務分頁都沒有", () => {
     for (const t of tasks.filter((x) => x.state === "open")) {
       const n = names(page(t.number));
-      expect(n.every((x) => x.startsWith("從 ")), `#${t.number}：${n.join("、")}`).toBe(true);
-      expect(n.join("")).not.toMatch(/核准|合併|送出評論|送出回答|送回分辨|不做/);
+      expect(n, `#${t.number}：${n.join("、")}`).toEqual([]);
     }
   }, 60_000);
   it("用新區塊名取得每一區：標題與 aria-label 都是表上的新字，舊字不在", () => {
@@ -164,18 +166,15 @@ describe("詳細頁骨架（R4、R6）", () => {
       expect(html, old).not.toContain(old);
     }
     const jumps = [...html.matchAll(/<button[^>]*data-jump[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]*>/g, ""));
-    expect(jumps).toEqual(["經過", "各站紀錄", "PR", "container"]);
+    expect(jumps).toEqual(["經過", "各站紀錄", "container"]);
   });
-  it("「決定 →」：只有 place.state 是 waiting 的任務有，連到決定頁", () => {
-    const waiting = tasks.filter((x) => x.state === "open" && x.place?.state === "waiting");
-    const others = tasks.filter((x) => !(x.state === "open" && x.place?.state === "waiting"));
-    expect(waiting.length).toBeGreaterThan(0);
-    for (const t of waiting) {
+  it("頂端沒有「決定 →」也沒有「任務詳情」連結：併成一頁了，分頁取代它們", () => {
+    for (const t of tasks) {
       const html = page(t.number);
-      expect(html, `#${t.number}`).toMatch(new RegExp(`<a [^>]*href="#/decide/${t.number}"[^>]*>\\s*決定 <svg[^>]*tabler-icon-arrow-right[^>]*>[\\s\\S]*?</svg>\\s*</a>`));
+      expect(html, `#${t.number}`).not.toContain("detail-decide-link");
+      expect(html, `#${t.number}`).not.toContain("decide-history-link");
       expect(html, `#${t.number}`).not.toContain("去做決定");
     }
-    for (const t of others) expect(page(t.number), `#${t.number}`).not.toContain("detail-decide-link");
   }, 60_000);
   it("「經過」站與站之間是 GoTo 圖示，不是「→」", () => {
     const withArrow = tasks
@@ -206,7 +205,7 @@ describe("詳細頁骨架（R4、R6）", () => {
     const shell = renderToStaticMarkup(
       <TestShell>
         <Shell info={info} tasks={tasks} route={{ page: "task", number: t.number, raw: String(t.number) }}>
-          <DetailPage number={t.number} raw={String(t.number)} tasks={tasks} now={now} />
+          <TaskPage number={t.number} raw={String(t.number)} tasks={tasks} now={now} />
         </Shell>
       </TestShell>,
     );
@@ -218,7 +217,7 @@ describe("詳細頁骨架（R4、R6）", () => {
   it("頂端有跳轉：都是 type=button，沒有「現在」，每一顆對到主欄一個 id", () => {
     const html = page(107);
     const jumps = [...html.matchAll(/<button([^>]*data-jump[^>]*)>/g)].map((m) => m[1] as string);
-    expect(jumps.length).toBe(4);
+    expect(jumps.length).toBe(3);
     expect(html).not.toContain("detail-now");
     for (const j of jumps) {
       expect(j).toContain('type="button"');
@@ -230,10 +229,10 @@ describe("詳細頁骨架（R4、R6）", () => {
   });
   it("loading 三種分支：編號在清單裡照畫；不在且 loading 為真寫讀取中；不在且 loading 為假寫找不到", () => {
     const inList = page(tasks[0]!.number, { loading: true });
-    expect(inList).toContain(`data-detail="${tasks[0]!.number}"`);
-    expect(inList).not.toContain('data-detail="loading"');
+    expect(inList).toContain(`data-decide="${tasks[0]!.number}"`);
+    expect(inList).not.toContain('data-decide="loading"');
     const loading = page(99999, { loading: true });
-    expect(loading).toContain('data-detail="loading"');
+    expect(loading).toContain('data-decide="loading"');
     expect(loading).toContain("讀取中");
     expect(loading).not.toContain('role="alert"');
     expect(loading).not.toContain("找不到");
@@ -273,7 +272,7 @@ describe("詳細頁骨架（R4、R6）", () => {
     const shell = renderToStaticMarkup(
       <TestShell>
         <Shell info={info} route={{ page: "task", number: 107, raw: "107" }}>
-          <DetailPage number={107} raw="107" tasks={tasks} now={now} />
+          <TaskPage number={107} raw="107" tasks={tasks} now={now} initialTab="trace" />
         </Shell>
       </TestShell>,
     );
@@ -291,7 +290,7 @@ describe("詳細頁骨架（R4、R6）", () => {
     const shell = renderToStaticMarkup(
       <TestShell>
         <Shell info={info} route={{ page: "task", number: 99999, raw: "99999" }}>
-          <DetailPage number={99999} raw="99999" tasks={tasks} now={now} />
+          <TaskPage number={99999} raw="99999" tasks={tasks} now={now} />
         </Shell>
       </TestShell>,
     );
@@ -315,7 +314,7 @@ describe("走過的路（R6.7–R6.9）", () => {
     );
     const t: Task = { ...base, line: { ...base.line, edges, current: "實作" } };
     expect(walkOf(t.line).map((s) => s.station + (s.again ? "*" : ""))).toEqual(["入口", "分辨", "實作", "審查", "實作*"]);
-    const html = render(<DetailPage number={107} tasks={[t]} now={now} />);
+    const html = render(<TaskPage number={107} raw="107" tasks={[t]} now={now} initialTab="trace" />);
     expect(html.match(/（退回後）/g)).toHaveLength(1);
     expect(html).toContain("4 站 · 退回 1 次");
   });
@@ -383,7 +382,7 @@ describe("「現在」與按鈕（R5、R6.2–R6.6）", () => {
     }
   }, 60_000);
 
-  // 核准、送評論、合併、回答的按鈕搬到決定頁了，它們的測試在 decide/DecidePage.test.tsx。
+  // 核准、送評論、合併、回答的按鈕搬到決定頁了，它們的測試在 task/DecideTab.test.tsx。
   it("驗證關卡的證據照樣在詳細頁的 PR 卡裡展開，但沒有合併按鈕", () => {
     const t = pick("驗證關卡");
     const html = page(t.number);
@@ -391,20 +390,19 @@ describe("「現在」與按鈕（R5、R6.2–R6.6）", () => {
     expect(names(html).join("|")).not.toContain("合併");
   });
 
-  it("實作：只有退回上一個標籤", () => {
+  it("實作：經過與任務分頁沒有按鈕", () => {
     for (const t of inBox("實作")) {
-      const n = names(page(t.number));
-      expect(n.every((x) => x.startsWith("從 ")), `#${t.number}：${n.join("、")}`).toBe(true);
+      expect(names(page(t.number)), `#${t.number}`).toEqual([]);
     }
   });
-  it("上線與監控（seed 裡是空的，用實作那筆改框驗）：只有退回上一個標籤", () => {
+  it("上線與監控（seed 裡是空的，用實作那筆改框驗）：經過與任務分頁沒有按鈕", () => {
     const base = inBox("實作").find((t) => t.line.previous_state !== null)!;
     for (const box of ["上線", "監控"] as const) {
       const fake: Task = { ...base, place: { ...base.place!, box } };
-      const html = render(<DetailPage number={fake.number} tasks={[fake]} now={now} />);
-      const n = names(html);
-      expect(n.length, box).toBe(1);
-      expect(n[0], box).toMatch(/^從 .* 退回 /);
+      for (const initialTab of ["trace", "task"] as const) {
+        const html = render(<TaskPage number={fake.number} raw={String(fake.number)} tasks={[fake]} now={now} initialTab={initialTab} />);
+        expect(names(html), `${box} ${initialTab}`).toEqual([]);
+      }
     }
   });
 
@@ -450,7 +448,7 @@ describe("展示版：拆出的任務檔畫詳細頁（showcase-snapshot-slim 4.
   it("已關掉的任務：有走過的站與退回次數", async () => {
     const closed = tasks.find((x) => x.state === "closed")!;
     const full = (await (await get(`/api/tasks/${closed.number}`)).json()) as Task;
-    const html = render(<DetailPage number={full.number} tasks={[full]} now={now} />);
+    const html = render(<TaskPage number={full.number} raw={String(full.number)} tasks={[full]} now={now} initialTab="trace" />);
     expect(html).toContain('data-block="walked"');
     expect(html).toMatch(/\d+ 站 · 退回 \d+ 次/);
   });
@@ -459,7 +457,7 @@ describe("展示版：拆出的任務檔畫詳細頁（showcase-snapshot-slim 4.
     const t = tasks.find((x) => x.state === "closed")!;
     const noLine = { ...t } as Partial<Task>;
     delete noLine.line;
-    const html = render(<DetailPage number={t.number} tasks={[noLine as Task]} now={now} />);
+    const html = render(<TaskPage number={t.number} raw={String(t.number)} tasks={[noLine as Task]} now={now} initialTab="trace" />);
     expect(html).toContain('data-line="removed"');
     expect(html).toContain("展示版不提供");
   });

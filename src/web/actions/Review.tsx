@@ -2,6 +2,7 @@ import { Button, Textarea } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import type { PullRequest } from "../../shared/model.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
 import { SendStatus, useSend } from "./common.tsx";
 
@@ -18,7 +19,7 @@ export function riskCell(pull: PullRequest): string | null {
 // 審查：風險說明的第一行置頂，下面 diff，再下面只送評論的表單。
 // 表單只有一個「送出評論」。沒有核准，也沒有要求修改。
 export function Review({ pull, diff, onDone }: { pull: PullRequest; diff: string | null; onDone?: () => void }): ReactNode {
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`review:${pull.number}`);
   const { pending, error, send } = useSend(onDone);
   if (SHOWCASE) return null;
   const cell = riskCell(pull);

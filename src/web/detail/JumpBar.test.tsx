@@ -9,7 +9,7 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { DetailPage } from "./DetailPage.tsx";
+import { TaskPage } from "../task/TaskPage.tsx";
 import { JumpBar } from "./JumpBar.tsx";
 
 beforeAll(() => {
@@ -70,13 +70,13 @@ describe("頁內跳轉", () => {
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this.id);
     };
-    const host = await mount(<DetailPage number={107} tasks={tasks} now={now} />);
-    const btn = [...host.querySelectorAll<HTMLButtonElement>("button[data-jump]")].find((b) => b.dataset.jump === "detail-pull");
-    expect(btn, "要有跳到 PR 的那一顆").toBeDefined();
+    const host = await mount(<TaskPage number={107} raw="107" tasks={tasks} now={now} />);
+    const btn = [...host.querySelectorAll<HTMLButtonElement>("button[data-jump]")].find((b) => b.dataset.jump === "detail-stations");
+    expect(btn, "要有跳到各站紀錄的那一顆").toBeDefined();
     await act(async () => {
       btn!.click();
     });
-    expect(scrolled).toEqual(["detail-pull"]);
+    expect(scrolled).toEqual(["detail-stations"]);
     expect(window.location.hash).toBe("#/task/107");
   });
   it("沒有對到 id 的那一顆不畫", async () => {

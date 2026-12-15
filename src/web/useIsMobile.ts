@@ -14,8 +14,11 @@ function wantsDesktop(): boolean {
   }
 }
 
+// 整頁截圖會把視窗暫時縮成 0 或 1 像素寬。那不是真的視窗，換成手機版會把畫面上沒送出的狀態拆掉。
+const MIN_REAL_WIDTH = 2;
+
 function compute(): boolean {
-  return window.matchMedia(QUERY).matches && !wantsDesktop();
+  return window.innerWidth >= MIN_REAL_WIDTH && window.matchMedia(QUERY).matches && !wantsDesktop();
 }
 
 // 「電腦版」連結按下去呼叫。記下來，並讓 useIsMobile 立刻重算。
