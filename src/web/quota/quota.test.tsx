@@ -97,6 +97,22 @@ describe("QuotaBanner", () => {
     expect(text).not.toMatch(/還剩|分鐘/);
     expect(host.querySelector("#task")).not.toBeNull();
   });
+  it("主句與次要的字各在獨立元素；low 橘、out 紅，不用 Mantine Alert", () => {
+    mount(<QuotaBanner quota={low} />);
+    const l = host.querySelector('[data-quota="low"]')!;
+    expect(l.classList.contains("banner-medium")).toBe(true);
+    expect(l.querySelector(".banner-main")?.textContent).toBe("額度不多");
+    expect(l.querySelector(".banner-sub")?.textContent).toContain("412");
+    expect(l.querySelector("svg.tabler-icon")).not.toBeNull();
+    expect(l.querySelector(".mantine-Alert-root")).toBeNull();
+  });
+  it("out 用 banner-out 紅，主句次要分開", () => {
+    mount(<QuotaBanner quota={out} />);
+    const o = host.querySelector('[data-quota="out"]')!;
+    expect(o.classList.contains("banner-out")).toBe(true);
+    expect(o.querySelector(".banner-main")?.textContent).toBe("額度用完");
+    expect(o.querySelector(".banner-sub")?.textContent).toContain(hhmm(RESET));
+  });
   it("null：渲染結果為空", () => {
     mount(<div id="wrap"><QuotaBanner quota={null} /></div>);
     expect(host.querySelector("#wrap")?.innerHTML).toBe("");

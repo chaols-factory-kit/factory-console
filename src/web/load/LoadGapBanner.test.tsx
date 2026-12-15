@@ -75,6 +75,13 @@ describe("LoadGapBanner", () => {
     expect(host.textContent).not.toContain("讀不了");
   });
 
+  it("主句與次要的字各在獨立元素，中級", async () => {
+    const host = await show(<LoadGapBanner gaps={[specs, traces]} />);
+    expect(host.querySelector(".load-gap")!.classList.contains("banner-medium")).toBe(true);
+    expect(btn(host).querySelector(".banner-main")?.textContent).toBe("有 2 類資料沒讀到，");
+    expect(btn(host).querySelector(".banner-sub")?.textContent).toBe("首頁可能不完整");
+  });
+
   it("展開鈕的圖示：aria-expanded 為 false 與 true 時方向不同", async () => {
     const host = await show(<LoadGapBanner gaps={[specs]} />);
     const chev = () => btn(host).querySelector<HTMLElement>(".chev")!;

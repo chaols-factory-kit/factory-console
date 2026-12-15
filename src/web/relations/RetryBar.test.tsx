@@ -104,6 +104,21 @@ describe("RetryBar", () => {
     expect(button(h).disabled).toBe(false);
   });
 
+  it("主句與次要的字各在獨立元素，中級，有圖示，文字不變", async () => {
+    stubRelations([]);
+    const h = await mount(
+      <Harness base={FAILED}>
+        <RetryBar />
+      </Harness>,
+    );
+    const bar = h.querySelector(".retry-bar")!;
+    expect(bar.classList.contains("banner-medium")).toBe(true);
+    expect(bar.querySelector(".banner-main")?.textContent).toBe("關聯讀取失敗。");
+    expect(bar.querySelector(".banner-sub")?.textContent).toBe("卡片上的擋住者可能不完整");
+    expect(bar.querySelector("svg.tabler-icon")).not.toBeNull();
+    expect(bar.textContent).toBe("關聯讀取失敗。卡片上的擋住者可能不完整重試");
+  });
+
   it("no-credential、ok：不畫", async () => {
     stubRelations([]);
     for (const base of [NO_CRED, OK, { phase: "loading" } as RelationsState]) {

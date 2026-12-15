@@ -15,8 +15,8 @@
   - _Requirements: 2.3_
   - _Boundary: 共用橫幅樣式_
 
-- [ ] 2. 五條橫幅換上三級
-- [ ] 2.1 憑證、額度、資料沒讀到、關聯讀取失敗換上共用樣式並分主次
+- [x] 2. 五條橫幅換上三級
+- [x] 2.1 憑證、額度、資料沒讀到、關聯讀取失敗換上共用樣式並分主次
   - `CredentialBanner`（重）、`QuotaBanner`（中，`out` 紅、`low` 橘，不再用 Mantine `Alert` 的顏色）、`LoadGapBanner`（中）、`RetryBar`（中）改用 1 的 class
   - 照 requirements 的對照表切主句與次要的字，文字內容不變；每一條有圖示與文字
   - 舊的 `.retry-bar`、`.cred-banner`、`.load-gap` 的左粗線、各寫一份的框與底拿掉
@@ -25,7 +25,7 @@
   - 驗證站證據：亮暗兩種主題各錄一次憑證、額度用完、額度不多、資料沒讀到、關聯讀取失敗；窄螢幕與長文字各一張
   - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 2.2, 5.1, 5.2_
   - _Boundary: 五條橫幅換上三級_
-- [ ] 2.2 重讀失敗橫幅換上輕級樣式，並接受級別
+- [x] 2.2 重讀失敗橫幅換上輕級樣式，並接受級別
   - `StaleBanner` 加 `level` 屬性（`light` 或 `medium`，預設 `light`）；`light` 是一行小字無框無底，`medium` 是橘框淡橘底、主句 14px 粗體、次要 13px
   - `staleText` 拆成主句（「重讀失敗，畫面停在 12:16」）與次要（「每 10 秒重試」）兩個函式；原本的 `staleText` 保留，回兩半接起來的結果，`UpdatedAt` 不受影響
   - 保留圖示與問號 `HelpButton`
