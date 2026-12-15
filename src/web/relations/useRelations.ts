@@ -31,6 +31,8 @@ export function toRelationsState(body: RelationsResponse): RelationsState {
 // 預覽情境：網址的 seed-fail 含 relations（不是 relations-once）才帶開關，重試一樣失敗。
 export function relationsUrl(search: string = globalThis.location?.search ?? ""): string {
   const values = (new URLSearchParams(search).get("seed-fail") ?? "").split(",");
+  // relations-no-credential：輪詢重讀也要是 no-credential，不然首頁的橫幅在第一次重讀就被換掉。
+  if (values.includes("relations-no-credential")) return "/api/relations?seed-fail=relations-no-credential";
   return values.includes("relations") ? "/api/relations?seed-fail=relations" : "/api/relations";
 }
 

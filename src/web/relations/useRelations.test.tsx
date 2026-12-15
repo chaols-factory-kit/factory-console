@@ -6,6 +6,7 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import {
   mergeRelations,
   relationOf,
+  relationsUrl,
   useClosedRelations,
   useRelationsFollowPoll,
   type RelationsState,
@@ -33,6 +34,22 @@ const rel = (over: Partial<Relations> = {}): Relations => ({
   ...over,
 });
 const loaded = (relations: Record<number, Relations>): RelationsState => ({ phase: "loaded", status: "ok", relations });
+
+describe("relationsUrl：預覽情境", () => {
+  it("沒有 seed-fail：不帶", () => {
+    expect(relationsUrl("")).toBe("/api/relations");
+  });
+  it("relations：帶 relations", () => {
+    expect(relationsUrl("?seed-fail=relations")).toBe("/api/relations?seed-fail=relations");
+  });
+  it("relations-once：不帶", () => {
+    expect(relationsUrl("?seed-fail=relations-once")).toBe("/api/relations");
+  });
+  it("relations-no-credential：每次重讀都帶，可與其他值並存", () => {
+    expect(relationsUrl("?seed-fail=relations-no-credential")).toBe("/api/relations?seed-fail=relations-no-credential");
+    expect(relationsUrl("?seed-fail=specs,relations-no-credential")).toBe("/api/relations?seed-fail=relations-no-credential");
+  });
+});
 
 describe("mergeRelations", () => {
   it("新的有的編號換掉，手上有、新的沒有的留著", () => {

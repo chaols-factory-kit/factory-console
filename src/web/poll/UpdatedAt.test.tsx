@@ -7,7 +7,8 @@ import { Providers } from "../Providers.tsx";
 import type { Route } from "../route.ts";
 import { Shell } from "../Shell.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { staleText } from "./UpdatedAt.tsx";
+import { StaleBanner } from "./StaleBanner.tsx";
+import { staleMain, staleSub, staleText } from "./UpdatedAt.tsx";
 import type { Stale } from "./usePoll.ts";
 
 beforeAll(() => {
@@ -77,6 +78,42 @@ describe("重讀失敗的橫幅", () => {
     const t = staleText("2026-01-01T03:20:00Z", 5000);
     expect(t).toBe("重讀失敗，畫面停在 03:20 · 每 5 秒重試");
     expect(t.startsWith("⚠")).toBe(false);
+  });
+
+  it("staleText 拆成主句與次要，接起來跟原本逐字相同", () => {
+    expect(staleMain("2026-01-01T03:20:00Z")).toBe("重讀失敗，畫面停在 03:20");
+    expect(staleSub(5000)).toBe("每 5 秒重試");
+    expect(`${staleMain("2026-01-01T03:20:00Z")} · ${staleSub(5000)}`).toBe(staleText("2026-01-01T03:20:00Z", 5000));
+  });
+
+  it("StaleBanner 兩種 level：都有圖示、文字與問號；medium 多框與底，預設 light", () => {
+    const stale = { at: "2026-01-01T03:20:00Z", reason: "x" };
+    const text = "重讀失敗，畫面停在 03:20 · 每 5 秒重試";
+    const draw = (level?: "light" | "medium"): HTMLElement => {
+      document.body.innerHTML = "";
+      const h = document.createElement("div");
+      document.body.append(h);
+      act(() => {
+        createTestRoot(h).render(
+          <Providers>
+            <StaleBanner stale={stale} intervalMs={5000} level={level} />
+          </Providers>,
+        );
+      });
+      return h.querySelector<HTMLElement>(".stale-banner")!;
+    };
+    for (const level of [undefined, "light", "medium"] as const) {
+      const b = draw(level);
+      expect(b.textContent?.trim()).toBe(text);
+      expect(b.querySelector("svg.tabler-icon")).not.toBeNull();
+      expect(b.querySelector(".help-button")).not.toBeNull();
+      expect(b.querySelector(".banner-main")?.textContent).toBe("重讀失敗，畫面停在 03:20");
+      expect(b.querySelector(".banner-sub")?.textContent).toBe("每 5 秒重試");
+    }
+    expect(draw().classList.contains("banner-light")).toBe(true);
+    expect(draw("light").classList.contains("banner-light")).toBe(true);
+    expect(draw("medium").classList.contains("banner-medium")).toBe(true);
+    expect(draw("medium").classList.contains("banner-light")).toBe(false);
   });
 
   it("不放失敗原因，原因裡的字也不會出現", async () => {

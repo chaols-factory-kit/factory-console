@@ -83,6 +83,36 @@ describe("GET /api/relations：seed-fail=relations", () => {
   });
 });
 
+describe("GET /api/relations：seed-fail=relations-no-credential", () => {
+  const reader = () => fakeReader({ 1: none, 2: none, 3: none });
+  it("seed 模式：每一次都是最上層 no-credential（輪詢重讀不會把橫幅換掉）", async () => {
+    for (let i = 0; i < 2; i++) {
+      const res = await get(make(reader()), "/api/relations?seed-fail=relations-no-credential");
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: "no-credential", relations: {} });
+    }
+  });
+  it("seed 模式與其他值並存也生效", async () => {
+    const res = await get(make(reader()), "/api/relations?seed-fail=specs,relations-no-credential");
+    expect(await res.json()).toEqual({ status: "no-credential", relations: {} });
+  });
+  it("github 模式帶同一個參數：回應與沒帶完全相同", async () => {
+    const mk = () =>
+      createApp({
+        port: PORT,
+        repo: "a/b",
+        source: "github",
+        hasCredential: () => true,
+        webRoot: "/nonexistent",
+        reader: reader(),
+        line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+      });
+    const withParam = await get(mk(), "/api/relations?seed-fail=relations-no-credential");
+    const without = await get(mk(), "/api/relations");
+    expect(await withParam.text()).toBe(await without.text());
+  });
+});
+
 // 整條路由接真的 createGithubSource 與 createCachedSource，只有 octokit 是假的，數每一個請求。
 describe("GET /api/relations：請求預算", () => {
   const REPO_URL = "https://api.github.com/repos/o/r";

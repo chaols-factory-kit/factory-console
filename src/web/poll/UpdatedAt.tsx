@@ -5,8 +5,10 @@ import { formatClock } from "../time.ts";
 import type { Stale } from "./usePoll.ts";
 
 // 只回傳文字。警告圖示由呼叫端畫。
-export const staleText = (at: string, intervalMs: number): string =>
-  `重讀失敗，畫面停在 ${formatClock(at)} · 每 ${intervalMs / 1000} 秒重試`;
+// 拆成主句與次要兩半給橫幅分主次；staleText 把兩半接起來，文字跟原本逐字相同。
+export const staleMain = (at: string): string => `重讀失敗，畫面停在 ${formatClock(at)}`;
+export const staleSub = (intervalMs: number): string => `每 ${intervalMs / 1000} 秒重試`;
+export const staleText = (at: string, intervalMs: number): string => `${staleMain(at)} · ${staleSub(intervalMs)}`;
 
 // 首頁頂端一行：最後一次成功讀到的時間與重讀間隔；讀不到時換成警告。
 // 文字、圖示、框線三樣一起，不只靠顏色。

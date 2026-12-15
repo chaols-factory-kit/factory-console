@@ -97,6 +97,22 @@ describe("QuotaBanner", () => {
     expect(text).not.toMatch(/還剩|分鐘/);
     expect(host.querySelector("#task")).not.toBeNull();
   });
+  it("主句與次要的字各在獨立元素；low 橘、out 紅，不用 Mantine Alert", () => {
+    mount(<QuotaBanner quota={low} />);
+    const l = host.querySelector('[data-quota="low"]')!;
+    expect(l.classList.contains("banner-medium")).toBe(true);
+    expect(l.querySelector(".banner-main")?.textContent).toBe("額度不多");
+    expect(l.querySelector(".banner-sub")?.textContent).toContain("412");
+    expect(l.querySelector("svg.tabler-icon")).not.toBeNull();
+    expect(l.querySelector(".mantine-Alert-root")).toBeNull();
+  });
+  it("out 用 banner-out 紅，主句次要分開", () => {
+    mount(<QuotaBanner quota={out} />);
+    const o = host.querySelector('[data-quota="out"]')!;
+    expect(o.classList.contains("banner-out")).toBe(true);
+    expect(o.querySelector(".banner-main")?.textContent).toBe("額度用完");
+    expect(o.querySelector(".banner-sub")?.textContent).toContain(hhmm(RESET));
+  });
   it("null：渲染結果為空", () => {
     mount(<div id="wrap"><QuotaBanner quota={null} /></div>);
     expect(host.querySelector("#wrap")?.innerHTML).toBe("");
@@ -155,6 +171,25 @@ describe("useQuotaState：settled", () => {
     act(() => root.render(<Providers><Probe active tick={2} /></Providers>));
     await flush();
     expect(settled()).toBe("true");
+  });
+
+  it("重讀進行中（fetchNow 為假）額度留著，不發請求；回來之後照舊在", async () => {
+    function Hold({ fetchNow, tick }: { fetchNow: boolean; tick: number }): ReactNode {
+      return <QuotaBanner quota={useQuotaState(true, tick, fetchNow).quota} />;
+    }
+    const f = vi.fn(async () => json({ quota: out }));
+    vi.stubGlobal("fetch", f);
+    const root = createTestRoot(host);
+    act(() => root.render(<Providers><Hold fetchNow tick={1} /></Providers>));
+    await flush();
+    expect(host.querySelector('[data-quota="out"]')).not.toBeNull();
+    act(() => root.render(<Providers><Hold fetchNow={false} tick={2} /></Providers>));
+    await flush();
+    expect(host.querySelector('[data-quota="out"]')).not.toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    act(() => root.render(<Providers><Hold fetchNow tick={3} /></Providers>));
+    await flush();
+    expect(host.querySelector('[data-quota="out"]')).not.toBeNull();
   });
 
   it("回 null 也算結束", async () => {

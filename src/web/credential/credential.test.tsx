@@ -117,6 +117,14 @@ describe("CredentialBanner", () => {
     expect(text).toContain("複製給 agent");
     expect(text).not.toMatch(/ghp_|gho_|github_pat_/);
   });
+  it("主句與次要的字各在獨立元素，重級", () => {
+    mount(<CredentialBanner info={github(false)} version={version} relations={undefined} />);
+    const el = banner()!;
+    expect(el.classList.contains("banner-heavy")).toBe(true);
+    expect(el.querySelector(".banner-main")?.textContent).toBe("⚠ 沒有憑證，大部分資料讀不到。先處理這個");
+    expect(el.querySelector(".banner-sub")?.textContent).toContain("gh auth token");
+    expect(el.querySelector(".banner-sub")?.textContent).toContain("修好之後要重啟控制台");
+  });
   it("有憑證：不在", () => {
     mount(<CredentialBanner info={github(true)} version={version} relations={loadedOk} />);
     expect(banner()).toBeNull();

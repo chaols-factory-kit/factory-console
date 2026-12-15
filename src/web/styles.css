@@ -3235,30 +3235,16 @@ svg.tabler-icon {
 }
 
 /* 關聯讀失敗的提示列，一頁一顆。照 specs/relations-retry-credential/ui/a-page-strip.html。 */
-.retry-bar {
-  display: flex;
-  gap: 10px;
+.banner.retry-bar {
   align-items: center;
-  min-width: 0;
-  padding: 8px 14px;
-  border: 1px solid var(--warn);
-  border-left-width: 6px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
 }
-.retry-bar span {
+.retry-bar .banner-text {
   flex: 1;
-  min-width: 0;
 }
 
-/* 首頁最上面的「沒有憑證」標示。照 specs/relations-retry-credential/ui/a-page-strip.html。 */
-.cred-banner {
-  min-width: 0;
-  border: 1px solid var(--mantine-color-red-6, #c92a2a);
-  border-left-width: 6px;
-  border-radius: 8px;
-  padding: 12px 14px;
-  background: color-mix(in srgb, var(--mantine-color-red-6, #c92a2a) 10%, transparent);
+/* 首頁最上面的「沒有憑證」標示。框與底色在橫幅三級（.banner-heavy）。 */
+.banner.cred-banner {
+  display: block;
 }
 .cred-banner p {
   margin: 6px 0 0;
@@ -3283,19 +3269,15 @@ svg.tabler-icon {
 }
 
 /* 首頁最上面的「有資料沒讀到」標示。照 specs/home-load-failed/ui/b-banner-detail.html。 */
-.load-gap {
-  min-width: 0;
-  border: 1px solid var(--warn);
-  border-left-width: 6px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
+.banner.load-gap {
+  display: block;
+  padding: 0;
 }
 .load-gap-toggle {
   display: flex;
   gap: 8px;
   width: 100%;
-  padding: 12px 14px;
-  font-weight: 700;
+  padding: 8px 12px;
   text-align: left;
 }
 .load-gap-toggle .chev {
@@ -3455,23 +3437,14 @@ svg.tabler-icon {
   color: var(--warn);
   font-weight: 700;
 }
-.stale-banner {
-  min-width: 0;
+.banner.stale-banner {
   margin-bottom: 12px;
-  padding: 8px 14px;
-  border: 1px solid var(--warn);
-  border-left-width: 6px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
-  display: flex;
   align-items: center;
-  gap: 8px;
 }
 .stale-line {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-weight: 700;
 }
 
 /* 已完成頁：兩欄，左脈絡表、右來龍去脈。窄的時候疊起來。顏色走 Mantine 變數，亮暗自動跟。 */
@@ -4434,6 +4407,9 @@ svg.tabler-icon {
   border: 0;
   background: none;
   padding: 0;
+}
+.banner-text {
+  min-width: 0;
 }
 .banner-main {
   min-width: 0;

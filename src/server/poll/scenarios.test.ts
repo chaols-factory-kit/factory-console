@@ -89,3 +89,39 @@ describe("seed/poll 的變化檔", () => {
     expect(left.length).toBeGreaterThan(0);
   });
 });
+
+describe("/api/poll 的 seed-fail（首頁橫幅不被重讀蓋掉）", () => {
+  const gapsOf = async (q: string, source: "seed" | "github" = "seed"): Promise<PollResponse["gaps"]> => {
+    const a =
+      source === "seed"
+        ? app()
+        : createApp({
+            port: PORT,
+            repo: "a/b",
+            source: "github",
+            hasCredential: () => false,
+            webRoot: "/nonexistent",
+            reader: createSeedSource(SEED),
+            line: createLineContext({ source: "seed", local_path: ROOT }, ROOT),
+          });
+    const res = await a.request(`/api/poll${q}`, { headers: { Host: HOST } });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as PollResponse).gaps;
+  };
+
+  it("沒帶 seed-fail：沒有缺口", async () => {
+    expect(await gapsOf("")).toEqual([]);
+  });
+  it("seed-fail=specs：gaps 有 specs，原因與 /api/load 同一句", async () => {
+    expect(await gapsOf("?seed-fail=specs")).toEqual([{ key: "specs", reason: "預覽模擬的讀取失敗" }]);
+  });
+  it("seed-fail=specs,traces：兩類都在", async () => {
+    expect((await gapsOf("?seed-fail=traces,specs")).map((g) => g.key).sort()).toEqual(["specs", "traces"]);
+  });
+  it("seed-fail=queue：不產生缺口", async () => {
+    expect(await gapsOf("?seed-fail=queue")).toEqual([]);
+  });
+  it("GitHub 模式連看都不看 seed-fail", async () => {
+    expect(await gapsOf("?seed-fail=specs", "github")).toEqual([]);
+  });
+});

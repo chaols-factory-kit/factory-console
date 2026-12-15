@@ -56,9 +56,9 @@ export function CredentialBanner({
   };
 
   return (
-    <div className="cred-banner" role="region" aria-label="沒有憑證">
-      <b>⚠ 沒有憑證，大部分資料讀不到。先處理這個</b>
-      <p>
+    <div className="cred-banner banner banner-heavy" role="region" aria-label="沒有憑證">
+      <div className="banner-main">⚠ 沒有憑證，大部分資料讀不到。先處理這個</div>
+      <p className="banner-sub">
         憑證在控制台啟動時跑一次 <code>gh auth token</code> 拿。<b>修好之後要重啟控制台</b>，只重新整理頁面不會好。
       </p>
       <div className="cred-row">

@@ -32,6 +32,17 @@ export function seedFailsQueue(raw: string | undefined): boolean {
   return (raw ?? "").split(",").includes("queue");
 }
 
+// ?seed-fail=specs、traces：重讀也要有同樣的缺口，不然首頁的「資料沒讀到」橫幅在第一次重讀就被換掉。
+// 原因與 /api/load 同一句。只有 seed 模式才會呼叫。
+export function withSimulatedGaps(gaps: PollResponse["gaps"], raw: string | undefined): PollResponse["gaps"] {
+  const wanted = (raw ?? "").split(",");
+  const out = [...gaps];
+  for (const key of ["specs", "traces"] as const) {
+    if (wanted.includes(key) && !out.some((g) => g.key === key)) out.push({ key, reason: SIM_FAIL });
+  }
+  return out;
+}
+
 // open 查詢參數最多收幾個編號。
 export const MAX_OPEN = 500;
 
@@ -85,7 +96,8 @@ export function registerPollRoutes(
       }
       // 額度在讀完之後才問：這一次讀的標頭才算數。沒有就不放這個欄位。
       const rate = reader.rateLimit?.();
-      const body: PollResponse = { now, ...read, ...(rate ? { rate } : {}) };
+      const gaps = opts.source === "seed" ? withSimulatedGaps(read.gaps, c.req.query("seed-fail")) : read.gaps;
+      const body: PollResponse = { now, ...read, gaps, ...(rate ? { rate } : {}) };
       c.header("Cache-Control", "no-store");
       return c.json(body);
     } catch (e) {
