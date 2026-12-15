@@ -161,6 +161,111 @@ describe("useContainers：輪詢（R3.3、R3.4）", () => {
   });
 });
 
+describe("useContainers：分頁看不見就停（notify-split-read R4.3、R4.4）", () => {
+  const setVisibility = (state: string): void => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  };
+  const flip = async (state: string): Promise<void> => {
+    setVisibility(state);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  afterEach(() => {
+    delete (document as unknown as { visibilityState?: unknown }).visibilityState;
+  });
+
+  it("看不見：讀完不排下一次，過多個間隔請求次數不增加", async () => {
+    fallback = ok(view("a"));
+    await mount(59);
+    expect(urls).toHaveLength(1);
+    await flip("hidden");
+    await advance(60000);
+    expect(urls).toHaveLength(1);
+  });
+
+  it("一開始就看不見：讀一次就停", async () => {
+    setVisibility("hidden");
+    fallback = ok(view("a"));
+    await mount(59);
+    expect(urls).toHaveLength(1);
+    await advance(60000);
+    expect(urls).toHaveLength(1);
+  });
+
+  it("變回看得見：立刻多讀一次，之後照 3 秒", async () => {
+    fallback = ok(view("a"));
+    await mount(59);
+    await flip("hidden");
+    await advance(60000);
+    await flip("visible");
+    expect(urls).toHaveLength(2);
+    await advance(2999);
+    expect(urls).toHaveLength(2);
+    await advance(1);
+    expect(urls).toHaveLength(3);
+  });
+
+  it("變回看得見之後沒有跑中的：照 10 秒", async () => {
+    fallback = ok();
+    await mount(59);
+    await flip("hidden");
+    await flip("visible");
+    expect(urls).toHaveLength(2);
+    await advance(9999);
+    expect(urls).toHaveLength(2);
+    await advance(1);
+    expect(urls).toHaveLength(3);
+  });
+
+  it("切走時進行中的請求讀完，之後不排下一次", async () => {
+    let release: () => void = () => {};
+    responses.push(
+      () =>
+        new Promise((res) => {
+          release = () => res({ ok: true, status: 200, json: async () => ok(view("a")) });
+        }),
+    );
+    await mount(59);
+    await flip("hidden");
+    await act(async () => {
+      release();
+    });
+    expect(names()).toEqual(["a"]);
+    await advance(60000);
+    expect(urls).toHaveLength(1);
+  });
+
+  it("切走又切回、請求還在進行：不重發", async () => {
+    let release: () => void = () => {};
+    responses.push(
+      () =>
+        new Promise((res) => {
+          release = () => res({ ok: true, status: 200, json: async () => ok(view("a")) });
+        }),
+    );
+    await mount(59);
+    await flip("hidden");
+    await flip("visible");
+    expect(urls).toHaveLength(1);
+    await act(async () => {
+      release();
+    });
+    await advance(3000);
+    expect(urls).toHaveLength(2);
+  });
+
+  it("展示版沒有這份資料：切回來也不再讀", async () => {
+    responses.push(async () => ({ ok: false, status: 404, json: async () => ({ removed: "展示版不提供" }) }));
+    await mount(59);
+    expect(latest.phase).toBe("removed");
+    const before = urls.length;
+    await flip("hidden");
+    await flip("visible");
+    expect(urls).toHaveLength(before);
+  });
+});
+
 describe("useContainers：失敗與換任務（R5.7、R5.8、R6.3）", () => {
   it("輪詢失敗：舊畫面還在，標出讀不到，沒有變成沒有容器", async () => {
     responses.push(reply(ok(view("a"))), reply(new Error("boom")));

@@ -419,6 +419,22 @@ describe("背景分頁暫停", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("讀過一次之後看不見：多個間隔不再發 /api/poll；變看得見立刻多一次，之後照間隔", async () => {
+    await mount({ info: ghInfo });
+    answers.push(ok(okBody("2026-01-01T00:00:30Z")));
+    await advance(POLL_INTERVAL_MS);
+    expect(calls).toHaveLength(1);
+    await flip("hidden");
+    await advance(POLL_INTERVAL_MS * 6);
+    expect(calls).toHaveLength(1);
+    answers.push(ok(okBody("2026-01-01T00:03:30Z")));
+    await flip("visible");
+    expect(calls).toHaveLength(2);
+    answers.push(ok(okBody("2026-01-01T00:04:00Z")));
+    await advance(POLL_INTERVAL_MS);
+    expect(calls).toHaveLength(3);
+  });
+
   it("看得見時開著，切走之後排好的計時器被清掉", async () => {
     await mount({ info: ghInfo });
     await advance(POLL_INTERVAL_MS / 2);
