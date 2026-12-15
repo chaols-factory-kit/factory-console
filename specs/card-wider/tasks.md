@@ -1,0 +1,33 @@
+# 實作任務 — card-wider
+
+- [ ] 1. 初始資料守衛
+- [ ] 1.1 `seed-verify.mjs` 多守一種情況，現有初始資料不夠就補
+  - 加一條：至少一框（不含不處理）開著的任務是 3 到 6 筆
+  - 現有 `seed/issues.json` 不夠才補，補的任務要帶合法的狀態標籤與標題，不碰別的欄位
+  - 既有的「實作框多於 12 筆」與「一框 1 到 2 筆」兩條不動
+  - 可觀察完成狀態：`npm run seed:verify` 通過；把那一框的任務拿到 3 筆以下或 7 筆以上它就失敗，訊息寫出各框現在幾筆
+  - 驗證：沒有可操作的畫面，證據指向 `seed:verify` 與測試
+  - _Requirements: 5.1, 5.2, 5.3_
+  - _Boundary: 初始資料守衛_
+
+- [ ] 2. 卡片變寬
+- [ ] 2.1 欄數與框寬上限的算法、量寬
+  - `layout.ts` 加 `CARD_MAX`（220）、`BOX_PAD`（18）、`colsOf(innerWidth, count, rows)`；`cardsPerRow` 不動
+  - `useCardsPerRow` 簽名多收任務數與排數，回傳 `colsOf` 的結果；沒量到回 1
+  - 可觀察完成狀態：`colsOf(1000, 2, 2)` 是 1、`colsOf(1000, 5, 2)` 是 3、`colsOf(400, 14, 2)` 是 3、`colsOf(100, 5, 2)` 是 1；`cardsPerRow` 既有斷言不變；`layout.test.ts` 通過
+  - _Requirements: 1.1, 1.3, 1.4, 1.5_
+  - _Boundary: 卡片變寬_
+- [ ] 2.2 `BoxView` 與 `BoxCards` 寫出 CSS 變數、畫幾張
+  - `BoxView` 對有任務的框寫 `--need`（`ceil(任務數 / rows)`，至少 1）；沒單、空帶不寫
+  - `BoxCards` 寫 `--cols`，`shown` 是前 `cols × rows` 張，`more` 是差額；順序沿用 `tasksInBox`
+  - 可觀察完成狀態：測試 stub 內寬 1000 時，3 張全畫、沒有「＋N 筆」；stub 內寬 265 時 13 張畫 4 張與「＋9 筆」；內寬改成 1000 後「＋N 筆」的 N 與畫出的張數相加等於 13（以那一框的 `cols` 重算）；沒單與空帶的框沒有 `--need`；按「＋N 筆」仍呼叫 `onPick`
+  - _Requirements: 1.3, 1.4, 1.5, 3.1, 3.2, 3.3, 4.1_
+  - _Boundary: 卡片變寬_
+- [ ] 2.3 CSS：格線固定欄數、框寬上限
+  - `.box-cards` 改為 `repeat(var(--cols), minmax(0, 220px))`，間距 5px，`justify-content: start`；拿掉 `auto-fill`
+  - `.map-box` 對有任務的框加 `max-width: calc(var(--need) * 220px + (var(--need) - 1) * 5px + 18px)`；`[data-empty]`、`[data-resting]` 不受限；`flex`、`min-width: 150px` 不動
+  - 不動卡片的 `of #N` 容器查詢（89px、139px）
+  - 可觀察完成狀態：`mapLayoutStyles.test.ts` 斷言 `.box-cards` 含 `repeat(var(--cols), minmax(0, 220px))`、不含 `auto-fill`，`220px` 與 `CARD_MAX`、間距與 `CARD_GAP` 相同；`.map-box` 含 `max-width` 與 `var(--need)`，`[data-empty]` 與 `[data-resting]` 的規則不含它；`@container (max-width: 89px)` 與 `(max-width: 139px)` 兩條仍在；既有寬度規則斷言（150px、40px、八欄）不變
+  - 驗證站證據：不加參數開預覽，1440、1280、1024 各一張截圖與一段縮放視窗的錄影，錄到：1 到 2 張的框卡片最寬 220px 且框沒被拉寬、3 到 6 張的框卡片變寬但不超過 220px、實作框兩排放不下仍有「＋N 筆」且卡片 130px 起、每條帶靠左、沒有水平捲動
+  - _Requirements: 1.1, 1.2, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 4.2, 4.3, 5.4_
+  - _Boundary: 卡片變寬_
