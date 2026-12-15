@@ -77,6 +77,13 @@ GATE_IDS = ("requirements", "design", "tasks", "review", "verify")
 LEGACY_GATES = {"requirements": "stop", "design": "stop", "tasks": "stop", "review": "auto", "verify": "stop"}
 ALL_STOP = {g: "stop" for g in GATE_IDS}
 ALL_AUTO = {g: "auto" for g in GATE_IDS}
+# 需求那一格多一個值：規格有畫面方案（specs/<feature>/ui/ 底下有檔案）才停，沒有就照 auto（腳手架 #252）。
+# 只准在需求那一格。三個值由鬆到嚴排：一筆帶兩張模式標籤取嚴的，比方向也照這個。
+UI_GATE = "stop-if-ui"
+UI_GATE_ID = "requirements"
+GATE_RANK = {"auto": 0, UI_GATE: 1, "stop": 2}
+# 需求那一格是 stop-if-ui 時，派工放在規格站 worktree 的檔案。規格站看到它、又畫了方案，就設 hold（fac-spec 3.4）。
+UI_GATE_FILE = ".factory/tmp/ui-gate-{n}.md"
 # 審查那一格停過的紀錄，放 dispatch-outcome.json 的這一格。同一個 head 只留言一次。
 REVIEW_HOLD_KEY = "review_gate"
 # 審查站的風險說明對不上 PR 的 head，派工讓它重跑過的那個 head（腳手架 #205）。同一個 head 只重跑一次。
@@ -551,9 +558,10 @@ def gates_problem(gates):
     odd = [k for k in gates if k not in GATE_IDS and k != "note"]
     if odd:
         return f"gates 有不認得的格子：{'、'.join(odd)}"
-    bad = [g for g in GATE_IDS if gates.get(g, "stop") not in ("stop", "auto")]
+    bad = [g for g in GATE_IDS if gates.get(g, "stop") not in ("stop", "auto")
+           and not (g == UI_GATE_ID and gates.get(g) == UI_GATE)]
     if bad:
-        return f"gates 的 {'、'.join(bad)} 只能是 stop 或 auto"
+        return f"gates 的 {'、'.join(bad)} 只能是 stop 或 auto（需求那一格還可以是 {UI_GATE}）"
     return None
 
 
@@ -1578,7 +1586,8 @@ def write_autopilot_note(tree: Path, ap):
 def write_suggest_note(cwd: Path, number: int, rule):
     """需求那一格是自動的就放 SUGGEST_FILE，不是就拿掉 —— 分辨站跑在主 checkout，上一輪的會留著。"""
     path = cwd / SUGGEST_FILE.format(n=number)
-    if rule["gates"]["requirements"] != "auto":
+    # stop-if-ui 也寫：沒有畫面的需求照 auto；有畫面的，廠主看方案時連照建議走的題目一起看。
+    if rule["gates"]["requirements"] not in ("auto", UI_GATE):
         path.unlink(missing_ok=True)
         return
     quote, source = autopilot_source(rule["ap"])
@@ -2154,7 +2163,7 @@ def gates_for(factory: Path, conf, ap, number: int, labels):
     while presets:
         hit = [presets[n] for n in names if n in presets]
         if hit:
-            gates = {g: "stop" if any(p[g] == "stop" for _, p in hit) else "auto" for g in GATE_IDS}
+            gates = {g: max((p[g] for _, p in hit), key=lambda v: GATE_RANK.get(v, 2)) for g in GATE_IDS}
             where = "這一筆" if at == number else f"主任務 #{at}"
             return {**gate_result(conf, gates, f"{where}的模式標籤：{'、'.join(n for n, _ in hit)}"),
                     "inherited": at != number}
@@ -2224,8 +2233,50 @@ def gate_result(conf, gates, where):
     }}
 
 
+def spec_has_ui(factory: Path, number: int) -> bool:
+    """這筆任務的規格畫了方案沒有：specs/<feature>/ui/ 底下有沒有檔案（腳手架 #252）。
+    讀的地方跟 spec.json 同一個：還沒合併的 spec/<n> 優先。找不到規格當成沒有。"""
+    with FETCH_LOCK:
+        loc = spec_locate(factory, number)
+        if not loc:
+            return False
+        ref, feature = loc
+        path = f"specs/{feature}/ui"
+        if ref:
+            return bool(git(["ls-tree", "-r", "--name-only", ref, "--", f"{path}/"], factory, check=False).stdout.strip())
+    d = factory / path
+    return d.is_dir() and any(f.is_file() for f in d.rglob("*"))
+
+
+def gate_at(factory: Path, rule, stage: str, number: int):
+    """這一筆在這一格實際是 stop 還是 auto。stop-if-ui 看規格有沒有畫面方案（腳手架 #252）。"""
+    v = rule["gates"][stage]
+    if v == UI_GATE:
+        return "stop" if spec_has_ui(factory, number) else "auto"
+    return v
+
+
+def write_ui_gate_note(cwd: Path, number: int, rule):
+    """需求那一格是 stop-if-ui 就放 UI_GATE_FILE，不是就拿掉。
+    規格站預先核准時自己設 approved，派工攔不到；有這個檔案又畫了方案，它設 hold，跟偏離原稿同一條（fac-spec 3.4）。"""
+    path = cwd / UI_GATE_FILE.format(n=number)
+    if rule["gates"]["requirements"] != UI_GATE:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"# #{number} 有畫面就停\n\n"
+        "派工寫的。需求那一格設成「有畫面才停」（stop-if-ui）。\n\n"
+        "這一道畫了方案（specs/<feature>/ui/ 有檔案）的話，`spec.json` 設 "
+        "`\"hold\": \"有畫面方案，要廠主看\"`，不設 `approved`，就算有預先核准也一樣。"
+        "沒有畫面就照常，不設 hold。見 fac-spec 3.4。\n",
+        encoding="utf-8")
+    print(f"       需求那一格是有畫面才停，寫了 {UI_GATE_FILE.format(n=number)}")
+
+
 def gates_line(gates):
-    return "，".join(f"{g} {'停' if gates.get(g, 'stop') == 'stop' else '自動'}" for g in GATE_IDS)
+    word = {"stop": "停", "auto": "自動", UI_GATE: "有畫面才停"}
+    return "，".join(f"{g} {word.get(gates.get(g, 'stop'), '停')}" for g in GATE_IDS)
 
 
 def hold_review(factory: Path, outcomes, number: int, label: str):
@@ -2341,8 +2392,9 @@ def gate_shift(factory: Path, conf, number: int, before, after):
     if old.get("unread") or new.get("unread"):
         return "unclear"
     old, new = old["gates"], new["gates"]
-    looser = any(old[g] == "stop" and new[g] == "auto" for g in GATE_IDS)
-    stricter = any(old[g] == "auto" and new[g] == "stop" for g in GATE_IDS)
+    rank = lambda v: GATE_RANK.get(v, 2)
+    looser = any(rank(new[g]) < rank(old[g]) for g in GATE_IDS)
+    stricter = any(rank(new[g]) > rank(old[g]) for g in GATE_IDS)
     return "keep" if not looser else "unclear" if stricter else "looser"
 
 
@@ -3861,17 +3913,17 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         spec = spec_for(factory, number) if skill == "fac-spec" else None
         waiting = spec_waiting(spec) if spec else None
         rule = gates_for(factory, conf, ap, number, labels) if waiting else None
-        if waiting and spec.get("hold") and rule["gates"][waiting] == "auto":
+        if waiting and spec.get("hold") and gate_at(factory, rule, waiting, number) == "auto":
             # 規格站要廠主逐條答的那一道（例如偏離原稿，fac-spec 3.4.1）。autopilot 不替他答（腳手架 #120）。
             print(f"#{number:<5} {label:22} 不派工。待核准 {waiting}：{spec['hold']}。autopilot 不替你答")
             if action == "run":
                 note_waiting(factory, state, key, signature(label, spec))
             continue
-        if waiting and action == "run" and not spec.get("preapproved") and rule["gates"][waiting] == "auto":
+        if waiting and action == "run" and not spec.get("preapproved") and gate_at(factory, rule, waiting, number) == "auto":
             # 這一道由派工替廠主核准。後面每一道也都是自動的，就預先核准，規格站一路寫完（fac-spec 6）；
             # 後面還有要停的，只核准這一道。
             rest = SPEC_STAGES[SPEC_STAGES.index(waiting):]
-            every = all(rule["gates"][s] == "auto" for s in rest)
+            every = all(gate_at(factory, rule, s, number) == "auto" for s in rest)
             print(f"#{number:<5} {label:22} 派工替廠主核准 {waiting}{'與後面的每一道' if every else ''}")
             if autopilot_preapprove(factory, rule["ap"], number, "all" if every else waiting):
                 spec = spec_for(factory, number)
@@ -4014,7 +4066,10 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 continue
             cwd = tree
         if skill in SUGGEST_SKILLS:
-            write_suggest_note(cwd, number, gates_for(factory, conf, ap, number, labels))
+            rule_now = gates_for(factory, conf, ap, number, labels)
+            write_suggest_note(cwd, number, rule_now)
+            if skill == "fac-spec":
+                write_ui_gate_note(cwd, number, rule_now)
         write_resumed(cwd, number, skill, sig, outcomes)
         if skill in WAIT_FOR_BLOCKERS:
             repo = repo or repo_name(factory)

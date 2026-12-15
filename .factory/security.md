@@ -71,6 +71,22 @@
 
 前端從頭到尾沒有 anon key，也沒有 access token。
 
+#### 不是自己寫的 HTML 不跟主畫面同一個 origin
+
+HttpOnly cookie 擋的是「偷走」，擋不了「代用」。同一個 origin 裡跑的 script 讀不到 cookie，但它發出去的請求，瀏覽器照樣帶上 cookie。server 分不出是誰按的。所以讓不是自己寫的 HTML 跟主畫面同一個 origin，等於讓它持有憑證。
+
+不是自己寫的 HTML：工人產出的方案或證據、終端使用者給的內容。畫面要渲染它的時候：
+
+| | |
+|---|---|
+| 必須 | 由另一個 origin 提供（另一個 port 也算）。主畫面的 cookie 不會跟著送 |
+| 必須 | iframe 加 `sandbox`，不給 `allow-same-origin` |
+| 必須 | 那個 origin 只送指定目錄底下的檔案，不轉送外部網址 |
+| 必須 | 要加上去的 script 由 server 注入。跟主畫面只用 `postMessage` 傳資料，主畫面收的時候驗 `event.source` 是那個 iframe |
+| 必須 | 要截圖就在 server 端截，不在主畫面裡截 |
+
+最後一條的理由：在主畫面裡截圖要讀得到 iframe 的內容，那就得同一個 origin。
+
 #### 代價
 
 **沒有 Realtime 訂閱。** 它需要前端持有 token。
