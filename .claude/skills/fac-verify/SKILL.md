@@ -282,7 +282,11 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 2. 等網路停下來：`await page.waitForLoadState('networkidle')`。
 3. 選項明寫 `animations: 'disabled'` 與 `caret: 'hide'`。兩次的選項、視窗大小、`fullPage` 一個字都不能差。
 
-基準圖與第二次的尺寸不一樣，是截的範圍不一樣，不是畫面不一樣 —— 多半是第 1、2 步沒等到。照樣照下表回報，但在第 9 節的回報寫「尺寸不同」。`ready_selector` 是 `null`、差異落在讀資料的區域時，建議開任務請產品加一個讀完了的訊號，填進 `ready_selector`。**不要加容許清單蓋過去**：那是把截早了當成本來就會變。
+**比對用的頁面開「減少動態效果」**（腳手架 #256）。會自己輪播的區域永遠不會停，上面三步等不到它，`animations: 'disabled'` 也只停 CSS 動畫，停不了用計時器換內容的。在 `page.goto` **之前**寫 `await page.emulateMedia({ reducedMotion: 'reduce' })`：照這個設定做的產品，輪播停在第一組。開了頁面才寫，它會停在剛好輪到的那一組，兩次還是不同。
+
+只有比對用的頁面開。錄影與給廠主看的截圖用另一個頁面，不開：這次變更碰到動態的話，開了就錄不到它。
+
+**基準圖與第二次的尺寸不一樣，一律算不一致，差 1 像素也是。** `max_diff_ratio` 這時不生效：Playwright 看到尺寸不同就判失敗，不看比例。不要為了它放寬比例或自己把圖對齊。兩個常見來源：第 1、2 步沒等到，或有一塊開了「減少動態效果」還在換內容、換了就變高。後者是產品的 bug，建議開任務。照樣照下表回報，但在第 9 節的回報寫「尺寸不同」與是哪一塊。`ready_selector` 是 `null`、差異落在讀資料的區域時，建議開任務請產品加一個讀完了的訊號，填進 `ready_selector`。**不要加容許清單蓋過去**：那是把截早了當成本來就會變。
 
 第一次跑寫下基準圖，第二次跑比對（3.7）。不一致時，第二次的輸出目錄裡有三張：`-expected.png`、`-actual.png`、`-diff.png`。`-diff.png` 就是差異圖，紅色是不同的像素。
 
@@ -290,7 +294,7 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 
 | 比對的樣子 | 怎麼辦 |
 |---|---|
-| 跳過容許清單之後一致，或差異在 `max_diff_ratio` 以內 | 證據成立。把比對圖附進證據 |
+| 跳過容許清單之後一致，或尺寸相同而差異在 `max_diff_ratio` 以內 | 證據成立。把比對圖附進證據 |
 | 還有差異 | **附上 `-diff.png`，不要重跑到一致為止。** 照第 9 節回報，照 7.1 換標籤 |
 
 差異的兩個常見來源：容許清單漏了一塊，或者初始資料重置得不乾淨。兩個都要回報，因為處理方式不同。
