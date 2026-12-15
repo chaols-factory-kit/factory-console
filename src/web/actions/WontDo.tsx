@@ -1,6 +1,7 @@
 import { Button, Textarea } from "@mantine/core";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
 import { SendStatus, useSend } from "./common.tsx";
 
@@ -17,7 +18,7 @@ export function wontDoReason(task: Task): string | null {
 // 「不處理」框的動作：對這一筆關掉，或送回分辨。只作用在傳進來的那一筆。
 export function WontDoActions({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
   const { pending, error, send } = useSend(onDone);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useDraft("wontdo-reason");
   if (task.state !== "open" || task.status_labels.length !== 1 || task.status_labels[0] !== "fac-wont-do") return null;
   const why = wontDoReason(task);
   return (

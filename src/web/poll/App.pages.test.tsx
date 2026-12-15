@@ -127,7 +127,7 @@ describe("兩頁接上重讀", () => {
     await wait(700);
     await goto(`#/task/${NEW_N.number}`);
     await wait(20);
-    expect(host.querySelector(`[data-detail="${NEW_N.number}"]`)).not.toBeNull();
+    expect(host.querySelector(`[data-decide="${NEW_N.number}"]`)).not.toBeNull();
     expect(host.textContent).not.toContain(`找不到 #${NEW_N.number}`);
   });
 
@@ -141,21 +141,21 @@ describe("兩頁接上重讀", () => {
       return inner(url, init);
     });
     const host = await mount();
-    expect(host.querySelector('[data-detail="loading"]')).not.toBeNull();
+    expect(host.querySelector('[data-decide="loading"]')).not.toBeNull();
     expect(host.textContent).not.toContain("找不到");
     await act(async () => release());
     await wait(20);
-    expect(host.querySelector(`[data-detail="${NEW_N.number}"]`)).not.toBeNull();
+    expect(host.querySelector(`[data-decide="${NEW_N.number}"]`)).not.toBeNull();
   });
 
   it("已在的任務重讀後換標籤：任務頁顯示新標籤與新的所在框", async () => {
     window.location.hash = `#/task/${CHANGED.number}`;
     stub(seedTasks.filter((t) => t.number !== NEW_N.number));
     const host = await mount();
-    expect(host.querySelector(".detail-top .label.status")!.textContent).toBe(CHANGED.status_labels[0]);
+    expect(host.querySelector(".decide-header .label.status")!.textContent).toBe(CHANGED.status_labels[0]);
     await wait(700);
-    expect(host.querySelector(".detail-top .label.status")!.textContent).toBe("fac-wont-do");
-    expect(host.querySelector(".detail-top .heading-sub")!.textContent).toContain("不處理");
+    expect(host.querySelector(".decide-header .label.status")!.textContent).toBe("fac-wont-do");
+    expect(host.querySelector(".decide-header .heading-sub")!.textContent).toContain("不處理");
   });
 
   it("離開三頁之外後不再發 /api/poll 請求", async () => {
@@ -187,14 +187,12 @@ describe("兩頁接上重讀", () => {
     for (const r of requests) expect(r.method).toBe("GET");
   });
 
-  it("原始碼檢查：兩頁的路由元件沒有隨資料變的 key", () => {
+  it("原始碼檢查：任務頁的路由元件沒有隨資料變的 key，task 與 decide 兩條路由各用一次", () => {
     const src = readFileSync(join(ROOT, "src/web/App.tsx"), "utf8");
-    expect(src).toMatch(/<TaskRoute\b/);
-    expect(src).toMatch(/<DecideRoute\b/);
-    for (const name of ["TaskRoute", "DecideRoute"]) {
-      const tags = [...src.matchAll(new RegExp(`<${name}\\b[^>]*?/>`, "gs"))].map((m) => m[0]);
-      expect(tags.length).toBeGreaterThan(0);
-      for (const tag of tags) expect(tag, `${name} 不該有 key`).not.toMatch(/\bkey=/);
-    }
+    const tags = [...src.matchAll(/<TaskRoute\b[^>]*?\/>/gs)].map((m) => m[0]);
+    expect(tags.length).toBe(2);
+    expect(tags.filter((t) => /\bfromDecide\b(?!=\{false\})/.test(t)).length).toBe(1);
+    for (const tag of tags) expect(tag, "TaskRoute 不該有 key").not.toMatch(/\bkey=/);
+    expect(src).not.toMatch(/<DecideRoute\b/);
   });
 });

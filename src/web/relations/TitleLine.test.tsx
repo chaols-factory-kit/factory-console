@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Relations } from "../../shared/model.ts";
 import { Header } from "../decide/Header.tsx";
-import { Top } from "../detail/DetailPage.tsx";
 import { Providers } from "../Providers.tsx";
 import { SubtaskProvider } from "./SubtaskContext.tsx";
 import type { RelationsState } from "./useRelations.ts";
@@ -42,8 +41,7 @@ const loaded: RelationsState = { phase: "loaded", status: "ok", relations: { 7: 
 
 const NOW = "2026-01-02T00:00:00Z";
 const pages = {
-  任務頁: (t: Task) => <Top task={t} now={NOW} />,
-  決定頁: (t: Task) => <Header task={t} now={NOW} />,
+  任務頁頂端: (t: Task) => <Header task={t} now={NOW} />,
 };
 
 function render(node: (t: Task) => ReactNode, t: Task, tasks: Task[], relations: RelationsState): string {

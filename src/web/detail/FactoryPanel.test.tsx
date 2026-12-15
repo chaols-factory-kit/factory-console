@@ -10,7 +10,7 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { DetailPage } from "./DetailPage.tsx";
+import { TaskPage } from "../task/TaskPage.tsx";
 import { FactoryPanel } from "./FactoryPanel.tsx";
 import type { GlossaryState } from "./useGlossary.ts";
 
@@ -263,7 +263,7 @@ describe("展開、收起、點 i 不打任何請求（R8.9、R9.7）", () => {
     const { useGlossary } = await import("./useGlossary.ts");
     function Page(): React.ReactNode {
       const g = useGlossary();
-      return <DetailPage number={impl.number} tasks={tasks} now={now} glossary={g} />;
+      return <TaskPage number={impl.number} raw={String(impl.number)} tasks={tasks} now={now} glossary={g} initialTab="task" />;
     }
     const host = document.createElement("div");
     document.body.append(host);

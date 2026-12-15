@@ -5,7 +5,7 @@ import type { Task } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { CacheNote } from "./CacheNote.tsx";
-import { DetailPage } from "./DetailPage.tsx";
+import { TaskPage } from "../task/TaskPage.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -123,13 +123,13 @@ describe("CacheNote", () => {
   });
 });
 
-describe("DetailPage 的快取標示", () => {
+describe("任務頁的快取標示", () => {
   it("重讀成功後換成新的那一筆，標示消失；失敗時內文還在", async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === "POST" ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ ...task(5), body: "新內文" }), { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const host = await mount(<DetailPage number={5} tasks={[task(5, "2026-01-01T00:48:00Z"), task(6)]} now={NOW} />);
+    const host = await mount(<TaskPage number={5} raw="5" tasks={[task(5, "2026-01-01T00:48:00Z"), task(6)]} now={NOW} />);
     expect(host.textContent).toContain("12 分鐘前更新");
     expect(host.textContent).toContain("內文還在");
     await act(async () => {
