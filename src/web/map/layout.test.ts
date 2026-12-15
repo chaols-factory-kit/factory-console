@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Box } from "../../shared/model.ts";
-import { BANDS, CARD_GAP, CARD_MIN, cardsPerRow, cellOf, CELLS, weightOf } from "./layout.ts";
+import { BANDS, BOX_PAD, CARD_GAP, CARD_MAX, CARD_MIN, cardsPerRow, cellOf, CELLS, colsOf, weightOf } from "./layout.ts";
 
 const ALL: Box[] = [
   "規格關卡", "審查關卡", "驗證關卡",
@@ -67,6 +67,29 @@ describe("cardsPerRow", () => {
     expect(cardsPerRow(264)).toBe(1);
     expect(cardsPerRow(399)).toBe(2);
     expect(cardsPerRow(400)).toBe(3);
+  });
+});
+
+describe("colsOf", () => {
+  it("常數：最大 220、框內距加邊框 18", () => {
+    expect(CARD_MAX).toBe(220);
+    expect(BOX_PAD).toBe(18);
+  });
+
+  it("放得下的比需要的多，取需要的（卡片變寬）", () => {
+    expect(colsOf(1000, 2, 2)).toBe(1);
+    expect(colsOf(1000, 3, 2)).toBe(2);
+    expect(colsOf(1000, 5, 2)).toBe(3);
+  });
+
+  it("擠：需要的比放得下的多，取放得下的", () => {
+    expect(colsOf(400, 14, 2)).toBe(3);
+    expect(colsOf(265, 13, 2)).toBe(2);
+  });
+
+  it("內寬不到一張也是 1；至少 1", () => {
+    expect(colsOf(100, 5, 2)).toBe(1);
+    expect(colsOf(1000, 1, 2)).toBe(1);
   });
 });
 
