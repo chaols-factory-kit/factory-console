@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { PollResponse } from "../../shared/model.ts";
 import type { Source } from "../config.ts";
+import type { NotifyCache } from "../notify/cache.ts";
 import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { applyChange, gatesToClose, resolveSeedScript } from "../poll/overlay.ts";
@@ -59,6 +60,8 @@ export function registerPollRoutes(
     seedDir?: string;
     // 與通知路由共用的暫存。沒給就自己建。
     memo?: Memo;
+    // 開著的暫存（/api/notify-watch 讀它）。讀完成功就餵它。
+    openCache?: NotifyCache;
   },
 ): void {
   const memo = opts.memo ?? createMemo();
@@ -76,6 +79,10 @@ export function registerPollRoutes(
       const useMemo = opts.source === "seed" ? undefined : memo;
       // 只讀開著的。沒有 open 參數等於空的。
       const read = await lightRead(source, line, now, useMemo, parseOpen(c.req.query("open") ?? ""));
+      // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整（沒有缺口）才餵，只放開著的任務。
+      if (opts.openCache && source === reader && read.gaps.length === 0) {
+        opts.openCache.feed({ now, tasks: read.tasks.filter((t) => t.state === "open") });
+      }
       // 額度在讀完之後才問：這一次讀的標頭才算數。沒有就不放這個欄位。
       const rate = reader.rateLimit?.();
       const body: PollResponse = { now, ...read, ...(rate ? { rate } : {}) };

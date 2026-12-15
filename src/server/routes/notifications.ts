@@ -122,6 +122,6 @@ function isAfter(item: NotificationItem, cursor: { at: string; id: string }): bo
 }
 
 // 錯誤原文不帶路徑。
-function scrub(message: string): string {
+export function scrub(message: string): string {
   return message.replace(/(?:[A-Za-z]:)?[\\/][^\s"'`:;,)]*[\\/][^\s"'`:;,)]*/g, "…");
 }

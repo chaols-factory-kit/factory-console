@@ -44,6 +44,8 @@ export interface Memo {
   closedTask(number: number, updatedAt: string | undefined, now: string, fingerprint: string, build: () => Task): Task;
   // 規格檔案內容。鍵：sha。
   knownSpecs(): ReadonlyMap<string, string>;
+  // 上一次讀到的規格檔案（含路徑）。通知輕量讀取靠它組任務，不再向 GitHub 讀規格。
+  knownSpecFiles(): readonly SpecFile[];
   // 換成這一次讀到的。不在這一次的 sha 丟掉，暫存不會一直長。
   rememberSpecs(files: SpecFile[]): void;
 }
@@ -54,6 +56,7 @@ export function createMemo(): Memo {
   const pulls = new Map<number, Entry<PullInfo>>();
   const closed = new Map<number, { updatedAt: string; fingerprint: string; value: Task }>();
   let specs = new Map<string, string>();
+  let specFiles: readonly SpecFile[] = [];
 
   async function cached<T>(
     store: Map<number, Entry<T>>,
@@ -96,7 +99,9 @@ export function createMemo(): Memo {
       return value;
     },
     knownSpecs: () => specs,
+    knownSpecFiles: () => specFiles,
     rememberSpecs(files) {
+      specFiles = [...files];
       specs = new Map(files.map((f) => [f.sha, f.content]));
     },
   };

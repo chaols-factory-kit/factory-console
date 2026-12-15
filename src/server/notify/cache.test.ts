@@ -22,6 +22,13 @@ describe("NotifyCache", () => {
     expect(c.fresh(at(31))).toBeNull();
   });
 
+  it("給新鮮時間就照它：8 秒的 9 秒回 null，不給仍是 30 秒", () => {
+    const c = createNotifyCache(8_000);
+    c.feed({ now: T0, tasks });
+    expect(c.fresh(at(8))).not.toBeNull();
+    expect(c.fresh(at(9))).toBeNull();
+  });
+
   it("失敗的輪詢不餵：舊的留著", () => {
     const c = createNotifyCache();
     c.feed({ now: T0, tasks });

@@ -1,7 +1,7 @@
 # 實作任務 — notify-split-read
 
-- [ ] 1. 通知輕量讀取（server）
-- [ ] 1.1 新增 `/api/notify-watch` 與開著的暫存
+- [x] 1. 通知輕量讀取（server）
+- [x] 1.1 新增 `/api/notify-watch` 與開著的暫存
   - `src/shared/notify-watch.ts` 新增 `NotifyWatchResponse { now, tasks }`
   - `src/server/notify/cache.ts` 的 `createNotifyCache` 多一個選填的新鮮時間參數，不給就是 30 秒
   - `src/server/routes/notify-watch.ts` 新增路由與 `readOpenForNotify`；規格只用 `memo.knownSpecs()`，空的才讀一次；`lightRead` 的組裝重用，不複製
@@ -9,7 +9,8 @@
   - 可觀察完成狀態：打 `/api/notify-watch` 回 200，`tasks` 全是開著的任務；同一份任務用它算出的 `pendingGates` 與 `/api/poll` 的相同；讀失敗有舊的回舊的、沒舊的回 502 且訊息不含路徑；模擬過的來源不讀也不餵暫存
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 5.3, 5.4_
   - _Boundary: 通知輕量讀取（server）_
-- [ ] 1.2 `/api/poll` 餵暫存與請求預算測試
+  - _偏離原計畫：設計寫「只用 `memo.knownSpecs()`」，但它只有 sha 到內容、沒有路徑，`assembleTasks` 需要路徑。改成 `Memo` 多一個 `knownSpecFiles()`（`rememberSpecs` 時一起存），`lightRead` 多一個選填的 `opts { specs, skipPullBackfill }`，讓通知路徑傳入規格來源並略過 PR 補讀（不發 `getPull`）。_
+- [x] 1.2 `/api/poll` 餵暫存與請求預算測試
   - `src/server/routes/poll.ts` 選填 `openCache`，`lightRead` 成功後只把開著的任務餵進去；模擬過的來源與失敗不餵
   - `src/server/routes/notify-watch.test.ts` 加請求預算測試：假時鐘 60 秒、3 個分頁每 10 秒各打一次，`listOpenTasks` 與 `listOpenPullsLight` 各不超過 8 次，規格與 `getPull` 為 0；沒有請求時 60 秒內讀取為 0
   - 可觀察完成狀態：`/api/poll` 成功後 10 秒內打 `/api/notify-watch`，假讀取來源沒有新增任何呼叫；預算測試在 `npm test` 裡，超過上限就紅

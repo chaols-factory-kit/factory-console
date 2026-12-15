@@ -20,14 +20,15 @@ export interface NotifyCache {
   load(now: string, read: () => Promise<NotifySnapshot>): Promise<NotifySnapshot>;
 }
 
-export function createNotifyCache(): NotifyCache {
+// freshMs：新鮮時間，不給就是 FRESH_MS（30 秒）。
+export function createNotifyCache(freshMs: number = FRESH_MS): NotifyCache {
   let held: NotifySnapshot | null = null;
   let inflight: Promise<NotifySnapshot> | null = null;
 
   const fresh = (now: string): NotifySnapshot | null => {
     if (held === null) return null;
     const age = Date.parse(now) - Date.parse(held.now);
-    if (Number.isNaN(age) || age > FRESH_MS) return null;
+    if (Number.isNaN(age) || age > freshMs) return null;
     return held;
   };
 
