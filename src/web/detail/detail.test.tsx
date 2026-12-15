@@ -120,7 +120,7 @@ describe("詳細頁骨架（R4、R6）", () => {
       const main = /data-column="main"[\s\S]*?(?=data-column="side")/.exec(html)?.[0] ?? "";
       const side = /data-column="side"[\s\S]*/.exec(html)?.[0] ?? "";
       expect(inPart(main), `#${t.number}`).toEqual(["walked", "timeline", "stations", "pull", "body", "container"]);
-      expect(inPart(side).slice(0, 3), `#${t.number}`).toEqual(["summary", "relations", "factory"]);
+      expect(inPart(side).slice(0, 5), `#${t.number}`).toEqual(["summary", "body", "relations", "pull", "factory"]);
       // 頂端在分頁上面：先於主欄。
       expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeGreaterThanOrEqual(0);
       expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeLessThan(html.indexOf('data-column="main"'));

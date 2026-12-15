@@ -1,4 +1,4 @@
-import { Button, Card, Text as MText } from "@mantine/core";
+import { Button, Text as MText } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import { taskHandling } from "../../shared/handling.ts";
 import type { Station, Task } from "../../shared/model.ts";
@@ -8,7 +8,6 @@ import { decisionQueue } from "../decide/queue.ts";
 import { BlockedNow } from "../detail/BlockedNow.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
 import { ContainerSlot } from "../detail/ContainerSlot.tsx";
-import { FactoryPanel } from "../detail/FactoryPanel.tsx";
 import { JumpBar, type JumpItem } from "../detail/JumpBar.tsx";
 import { MovingNow } from "../detail/MovingNow.tsx";
 import type { SpecState } from "../detail/Now.tsx";
@@ -16,62 +15,22 @@ import { PullCard } from "../detail/PullCard.tsx";
 import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { StationTabs } from "../detail/StationTabs.tsx";
 import { TaskBody } from "../detail/TaskBody.tsx";
-import { TaskSummary } from "../detail/TaskSummary.tsx";
 import { Timeline } from "../detail/Timeline.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import { useQueueTrail } from "../detail/useQueueTrail.ts";
 import { Walked } from "../detail/Walked.tsx";
-import { GateContainerAlert } from "../gate/GateContainerAlert.tsx";
 import { Heading } from "../heading/Heading.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
-import { Blocked } from "../relations/Blocked.tsx";
-import { Children } from "../relations/Children.tsx";
-import { MentionedBy } from "../relations/MentionedBy.tsx";
-import { ParentLink } from "../relations/ParentLink.tsx";
-import { RelationNotice } from "../relations/RelationNotice.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
-import { GateCard } from "../settings/GateCard.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { Removed } from "../showcase/Removed.tsx";
 import { DecideTab } from "./DecideTab.tsx";
 import { defaultTab, type TabId } from "./defaultTab.ts";
 import { DraftProvider } from "./DraftStore.tsx";
+import { TaskTab } from "./TaskTab.tsx";
 import { TaskTabs } from "./TaskTabs.tsx";
 
-// ── 第 2、3 塊會把下面兩個暫放的分頁換成 TraceTab 與 TaskTab ──────────────────
-
-function Relations({
-  relation,
-  relations,
-  tasks,
-}: {
-  relation: RelationView | undefined;
-  relations: RelationsState | undefined;
-  tasks: Task[];
-}): ReactNode {
-  return (
-    <section data-block="relations" aria-label="相關">
-      <Heading title="相關" sub="父子關係、先後關係與被提到" help="相關" />
-      <Card withBorder className="relations">
-        {relation === undefined ? (
-          <MText>關係還沒讀</MText>
-        ) : (
-          <>
-            <RelationNotice relation={relation} />
-            {relation.status === "ok" ? (
-              <>
-                <ParentLink parent={relation.parent} />
-                <Blocked blockedBy={relation.blocked_by} tasks={tasks} {...(relations ? { relations } : {})} />
-                <Children children={relation.children} tasks={tasks} />
-                <MentionedBy mentionedBy={relation.mentioned_by} />
-              </>
-            ) : null}
-          </>
-        )}
-      </Card>
-    </section>
-  );
-}
+// ── 第 2 塊會把下面暫放的「經過」換成 TraceTab ──────────────────
 
 // 「現在誰在動」與「合併佇列的經過」吃同一份經過：開「經過」讀一次，兩塊共用。
 function QueueBlocks({
@@ -152,37 +111,6 @@ function TraceTemp({
             <ContainerSlot task={task} />
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-// 暫放：舊詳細頁的側欄原樣（不含「退回上一個標籤」，按鈕只在「決定」）。
-function TaskTemp({
-  task,
-  tasks,
-  relation,
-  relations,
-  glossary,
-  parent,
-}: {
-  task: Task;
-  tasks: Task[];
-  relation: RelationView | undefined;
-  relations: RelationsState | undefined;
-  glossary: GlossaryState;
-  parent: Task | null;
-}): ReactNode {
-  const settings = useGateSettingsContext();
-  if ((task as { line?: Task["line"] }).line == null) return <Removed />;
-  return (
-    <div className="detail">
-      <div className="detail-side" data-column="side">
-        <TaskSummary task={task} tasks={tasks} relations={relations} />
-        <GateCard task={task} parent={parent} settings={settings} />
-        <Relations relation={relation} relations={relations} tasks={tasks} />
-        <FactoryPanel task={task} glossary={glossary} />
-        <GateContainerAlert task={task} />
       </div>
     </div>
   );
@@ -361,7 +289,7 @@ function TaskPageBody({
           ) : tab === "trace" ? (
             <TraceTemp task={task} tasks={tasks} relations={relations} now={now} initialStation={initialStation} />
           ) : (
-            <TaskTemp task={task} tasks={tasks} relation={relation} relations={relations} glossary={glossary} parent={parent} />
+            <TaskTab task={task} tasks={tasks} relation={relation} relations={relations} glossary={glossary} parent={parent} />
           )}
         </TaskTabs>
       </article>
