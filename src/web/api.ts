@@ -1,3 +1,4 @@
+import type { PlansResponse, SubmitBody } from "../shared/annotate.ts";
 import type { ContainersResult, EventResult, StandingRuns } from "../shared/model.ts";
 import type { QueueTrail } from "../shared/queue.ts";
 import { isRemoved } from "./showcase/Removed.tsx";
@@ -48,6 +49,21 @@ export async function fetchStandingRuns(opts: { fetch?: typeof fetch } = {}): Pr
     return body as StandingRuns;
   }
   throw new Error("回應讀不懂");
+}
+
+// 標註畫面的方案清單。讀不到（網路、HTTP 錯誤、回應讀不懂）一律丟錯，由呼叫端標成讀取失敗。
+export async function getPlans(feature: string, opts: { fetch?: typeof fetch } = {}): Promise<PlansResponse> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/specs/${encodeURIComponent(feature)}/plans`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}：${(await res.text().catch(() => "")).slice(0, 300)}`);
+  const body = (await res.json()) as Partial<PlansResponse> | null;
+  if (body && Array.isArray(body.plans) && typeof body.origin === "string") return body as PlansResponse;
+  throw new Error("回應讀不懂");
+}
+
+// 送出標註：截圖、commit 圖、留言、退回 requirements 都在 server。失敗原樣交給畫面。
+export function submitAnnotations(feature: string, body: SubmitBody, opts: SendOptions = {}): Promise<EventResult> {
+  return sendAction(`/api/specs/${encodeURIComponent(feature)}/annotate`, body, opts);
 }
 
 export interface SendOptions {
