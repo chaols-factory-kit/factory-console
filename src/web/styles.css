@@ -2179,6 +2179,9 @@ a.waiting-card:focus-visible {
 .map-box {
   flex: var(--w) 1 0;
   min-width: 150px;
+  /* 有任務的框才有 --need（兩排放完需要幾欄）；沒有它，這一行在計算時無效，等於不設上限。
+     220px 是 CARD_MAX，5px 是 CARD_GAP，18px 是 BOX_PAD。 */
+  max-width: calc(var(--need) * 220px + (var(--need) - 1) * 5px + 18px);
   min-height: 120px;
   box-sizing: border-box;
   display: flex;
@@ -2325,11 +2328,12 @@ a.waiting-card:focus-visible {
 .task-no {
   flex: none;
 }
-/* 框裡的卡片橫著排：每張至少 130px、間距 5px（layout.ts 的 CARD_MIN、CARD_GAP），一排放幾張看框寬。
-   Mantine 沒有 auto-fill 加 min() 的 prop，所以留在這裡。 */
+/* 框裡的卡片橫著排：欄數 --cols 由 JS 量框寬算出（useCardsPerRow），每欄 0 到 220px（layout.ts 的 CARD_MAX），
+   間距 5px（CARD_GAP）。最小 130px 由欄數保證。Mantine 沒有這種格線的 prop，所以留在這裡。 */
 .box-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+  grid-template-columns: repeat(var(--cols), minmax(0, 220px));
+  justify-content: start;
   gap: 5px;
 }
 /* 等寬數字：等待時間與「＋N 筆」的 N。 */

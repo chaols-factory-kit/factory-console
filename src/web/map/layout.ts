@@ -43,8 +43,16 @@ export const CELLS: readonly Cell[] = [
 export const CARD_MIN = 130;
 export const CARD_GAP = 5;
 
-// 一排放幾張。內寬不到一張也回 1（格線欄寬用 min(130px, 100%)，卡縮到內寬）。
+// 卡片最大寬，與框的左右內距加邊框（8px×2 + 1px×2）。styles.css 的 .box-cards 與 .map-box 用同一組數字。
+export const CARD_MAX = 220;
+export const BOX_PAD = 18;
+
+// 一排放得下幾張。內寬不到一張也回 1（格線欄寬 minmax(0, 220px)，卡縮到內寬）。
 export const cardsPerRow = (innerWidth: number): number => Math.max(1, Math.floor((innerWidth + CARD_GAP) / (CARD_MIN + CARD_GAP)));
+
+// 實際欄數：放得下的欄數，與 rows 排放完需要的欄數，取較小的。rows 是 0 的框不畫卡片，不呼叫。
+export const colsOf = (innerWidth: number, count: number, rows: number): number =>
+  Math.min(cardsPerRow(innerWidth), Math.max(1, Math.ceil(count / rows)));
 
 // 一框的份數。沒單是 0（直欄，不分寬度）；其餘 1 到 6。
 export const weightOf = (count: number): number => {

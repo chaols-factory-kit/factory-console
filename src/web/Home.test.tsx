@@ -303,6 +303,33 @@ describe("首頁是一張產線圖（seed 模式）", () => {
       expect(boxEl(h3, "實作").querySelector("button.more")).toBeNull();
     });
 
+    it("內寬 1000：3 張全畫、沒有「＋N 筆」，--cols 是 2、--need 是 2", async () => {
+      stubInnerWidth(1000);
+      const h = await mountOnly(Array.from({ length: 3 }, (_, i) => mk(9300 + i)));
+      expect(cards(h)).toBe(3);
+      expect(boxEl(h, "實作").querySelector("button.more")).toBeNull();
+      expect(boxEl(h, "實作").querySelector<HTMLElement>(".box-cards")!.style.getPropertyValue("--cols")).toBe("2");
+      expect(boxEl(h, "實作").style.getPropertyValue("--need")).toBe("2");
+    });
+
+    it("內寬 265：13 張畫 4 張與「＋9 筆」；改成 1000 後「＋N 筆」的 N 加畫出的張數仍是 13", async () => {
+      stubInnerWidth(265);
+      const h = await mountOnly(Array.from({ length: 13 }, (_, i) => mk(9300 + i)));
+      expect(cards(h)).toBe(4);
+      expect(boxEl(h, "實作").querySelector("button.more")?.textContent).toBe("＋9 筆");
+      await resizeTo(1000);
+      const shown = cards(h);
+      const n = Number(boxEl(h, "實作").querySelector(".more .tabular-nums")?.textContent ?? 0);
+      expect(shown + n).toBe(13);
+    });
+
+    it("沒單與空帶的框沒有 --need", async () => {
+      stubInnerWidth(1000);
+      const h = await mountOnly(Array.from({ length: 3 }, (_, i) => mk(9300 + i)));
+      expect(boxEl(h, "審查").style.getPropertyValue("--need")).toBe("");
+      expect(boxEl(h, "規格關卡").style.getPropertyValue("--need")).toBe("");
+    });
+
     it("沒有 ResizeObserver（量不到）：一排 1 張，畫 2 張", async () => {
       vi.stubGlobal("ResizeObserver", undefined);
       const h = await mountOnly(Array.from({ length: 7 }, (_, i) => mk(9300 + i)));

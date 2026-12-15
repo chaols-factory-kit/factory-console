@@ -10,20 +10,20 @@
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: 初始資料守衛_
 
-- [ ] 2. 卡片變寬
-- [ ] 2.1 欄數與框寬上限的算法、量寬
+- [x] 2. 卡片變寬
+- [x] 2.1 欄數與框寬上限的算法、量寬
   - `layout.ts` 加 `CARD_MAX`（220）、`BOX_PAD`（18）、`colsOf(innerWidth, count, rows)`；`cardsPerRow` 不動
   - `useCardsPerRow` 簽名多收任務數與排數，回傳 `colsOf` 的結果；沒量到回 1
   - 可觀察完成狀態：`colsOf(1000, 2, 2)` 是 1、`colsOf(1000, 5, 2)` 是 3、`colsOf(400, 14, 2)` 是 3、`colsOf(100, 5, 2)` 是 1；`cardsPerRow` 既有斷言不變；`layout.test.ts` 通過
   - _Requirements: 1.1, 1.3, 1.4, 1.5_
   - _Boundary: 卡片變寬_
-- [ ] 2.2 `BoxView` 與 `BoxCards` 寫出 CSS 變數、畫幾張
+- [x] 2.2 `BoxView` 與 `BoxCards` 寫出 CSS 變數、畫幾張
   - `BoxView` 對有任務的框寫 `--need`（`ceil(任務數 / rows)`，至少 1）；沒單、空帶不寫
   - `BoxCards` 寫 `--cols`，`shown` 是前 `cols × rows` 張，`more` 是差額；順序沿用 `tasksInBox`
   - 可觀察完成狀態：測試 stub 內寬 1000 時，3 張全畫、沒有「＋N 筆」；stub 內寬 265 時 13 張畫 4 張與「＋9 筆」；內寬改成 1000 後「＋N 筆」的 N 與畫出的張數相加等於 13（以那一框的 `cols` 重算）；沒單與空帶的框沒有 `--need`；按「＋N 筆」仍呼叫 `onPick`
   - _Requirements: 1.3, 1.4, 1.5, 3.1, 3.2, 3.3, 4.1_
   - _Boundary: 卡片變寬_
-- [ ] 2.3 CSS：格線固定欄數、框寬上限
+- [x] 2.3 CSS：格線固定欄數、框寬上限
   - `.box-cards` 改為 `repeat(var(--cols), minmax(0, 220px))`，間距 5px，`justify-content: start`；拿掉 `auto-fill`
   - `.map-box` 對有任務的框加 `max-width: calc(var(--need) * 220px + (var(--need) - 1) * 5px + 18px)`；`[data-empty]`、`[data-resting]` 不受限；`flex`、`min-width: 150px` 不動
   - 不動卡片的 `of #N` 容器查詢（89px、139px）
