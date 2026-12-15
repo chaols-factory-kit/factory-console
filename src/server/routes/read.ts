@@ -269,6 +269,10 @@ export function registerReadRoutes(
     // 沒有 reader 就沒有任務可以列。最上層 status 讓畫面說「沒有憑證」，不會看起來像「沒有關係」。
     if (!reader) return c.json({ status: "no-credential", relations: {} });
     // 預覽情境 seed-fail=relations：只有 seed 模式才讀，github 模式連看都不看。
+    // seed-fail=relations-no-credential：每一次重讀都是最上層 no-credential，與 /api/load 的那一種一致。
+    if (source === "seed" && (c.req.query("seed-fail") ?? "").split(",").includes("relations-no-credential")) {
+      return c.json({ status: "no-credential", relations: {} });
+    }
     if (source === "seed" && c.req.query("seed-fail") === "relations") return c.text("讀取失敗：預覽模擬的讀取失敗", 502);
     // ?numbers=：只讀指定的幾筆，不讀清單。去重、安全正整數、最多 200 個。
     const rawNumbers = c.req.query("numbers");
