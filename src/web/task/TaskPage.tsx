@@ -1,4 +1,4 @@
-import { Button, Card, Text as MText } from "@mantine/core";
+import { Button, Text as MText } from "@mantine/core";
 import { useRef, useState, type ReactNode } from "react";
 import { taskHandling } from "../../shared/handling.ts";
 import type { Station, Task } from "../../shared/model.ts";
@@ -6,98 +6,18 @@ import { reloadPage } from "../actions/common.tsx";
 import { Header } from "../decide/Header.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import { CacheNote } from "../detail/CacheNote.tsx";
-import { FactoryPanel } from "../detail/FactoryPanel.tsx";
 import type { SpecState } from "../detail/Now.tsx";
-import { PullCard } from "../detail/PullCard.tsx";
-import { TaskBody } from "../detail/TaskBody.tsx";
-import { TaskSummary } from "../detail/TaskSummary.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
-import { GateContainerAlert } from "../gate/GateContainerAlert.tsx";
-import { Heading } from "../heading/Heading.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
-import { Blocked } from "../relations/Blocked.tsx";
-import { Children } from "../relations/Children.tsx";
-import { MentionedBy } from "../relations/MentionedBy.tsx";
-import { ParentLink } from "../relations/ParentLink.tsx";
-import { RelationNotice } from "../relations/RelationNotice.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
-import { GateCard } from "../settings/GateCard.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
-import { Removed } from "../showcase/Removed.tsx";
 import { DecideTab } from "./DecideTab.tsx";
 import { defaultTab, type TabId } from "./defaultTab.ts";
 import { DraftProvider } from "./DraftStore.tsx";
+import { TaskTab } from "./TaskTab.tsx";
 import { TaskTabs } from "./TaskTabs.tsx";
 import { TraceTab } from "./TraceTab.tsx";
-
-// ── 第 2、3 塊會把下面兩個暫放的分頁換成 TraceTab 與 TaskTab ──────────────────
-
-function Relations({
-  relation,
-  relations,
-  tasks,
-}: {
-  relation: RelationView | undefined;
-  relations: RelationsState | undefined;
-  tasks: Task[];
-}): ReactNode {
-  return (
-    <section data-block="relations" aria-label="相關">
-      <Heading title="相關" sub="父子關係、先後關係與被提到" help="相關" />
-      <Card withBorder className="relations">
-        {relation === undefined ? (
-          <MText>關係還沒讀</MText>
-        ) : (
-          <>
-            <RelationNotice relation={relation} />
-            {relation.status === "ok" ? (
-              <>
-                <ParentLink parent={relation.parent} />
-                <Blocked blockedBy={relation.blocked_by} tasks={tasks} {...(relations ? { relations } : {})} />
-                <Children children={relation.children} tasks={tasks} />
-                <MentionedBy mentionedBy={relation.mentioned_by} />
-              </>
-            ) : null}
-          </>
-        )}
-      </Card>
-    </section>
-  );
-}
-
-// 暫放：舊詳細頁的側欄原樣（不含「退回上一個標籤」，按鈕只在「決定」）。
-function TaskTemp({
-  task,
-  tasks,
-  relation,
-  relations,
-  glossary,
-  parent,
-}: {
-  task: Task;
-  tasks: Task[];
-  relation: RelationView | undefined;
-  relations: RelationsState | undefined;
-  glossary: GlossaryState;
-  parent: Task | null;
-}): ReactNode {
-  const settings = useGateSettingsContext();
-  if ((task as { line?: Task["line"] }).line == null) return <Removed />;
-  return (
-    <div className="detail">
-      <div className="detail-side" data-column="side">
-        <TaskSummary task={task} tasks={tasks} relations={relations} />
-        <GateCard task={task} parent={parent} settings={settings} />
-        <PullCard pulls={task.pulls} />
-        <TaskBody body={task.body} />
-        <Relations relation={relation} relations={relations} tasks={tasks} />
-        <FactoryPanel task={task} glossary={glossary} />
-        <GateContainerAlert task={task} />
-      </div>
-    </div>
-  );
-}
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -281,7 +201,7 @@ function TaskPageBody({
               queueCache={queueCache}
             />
           ) : (
-            <TaskTemp task={task} tasks={tasks} relation={relation} relations={relations} glossary={glossary} parent={parent} />
+            <TaskTab task={task} tasks={tasks} relation={relation} relations={relations} glossary={glossary} parent={parent} />
           )}
         </TaskTabs>
       </article>

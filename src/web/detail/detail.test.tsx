@@ -119,9 +119,9 @@ describe("詳細頁骨架（R4、R6）", () => {
       expect(html, `#${t.number}`).not.toContain('data-block="now"');
       const main = /data-column="main"[\s\S]*?(?=data-column="side")/.exec(html)?.[0] ?? "";
       const side = /data-column="side"[\s\S]*/.exec(html)?.[0] ?? "";
-      // 「經過」只有經過的塊；PR 與內文暫放在「任務」（第 3 塊整理）。
+      // 「經過」只有經過的塊；PR 與內文在「任務」。
       expect(inPart(main), `#${t.number}`).toEqual(["walked", "timeline", "stations", "container"]);
-      expect(inPart(side).slice(0, 5), `#${t.number}`).toEqual(["summary", "pull", "body", "relations", "factory"]);
+      expect(inPart(side).slice(0, 5), `#${t.number}`).toEqual(["summary", "body", "relations", "pull", "factory"]);
       // 頂端在分頁上面：先於主欄。
       expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeGreaterThanOrEqual(0);
       expect(html.indexOf('data-block="decide-header"'), `#${t.number}`).toBeLessThan(html.indexOf('data-column="main"'));
