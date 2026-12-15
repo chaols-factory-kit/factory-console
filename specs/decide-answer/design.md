@@ -25,9 +25,10 @@
 |---|---|---|---|
 | 1 | 伺服器回答路徑 | `Comment.from_account`；`answer` 路徑接受待裁決並自己決定換哪個標籤 | R4 全部，R3.1、R3.2、R3.8 |
 | 2 | 題目與選項解析 | 新增純函式：取停下來那則留言、抽「要廠主決定」段、認選項與推薦 | R1.1 至 R1.5、R2.2、R2.3 |
-| 3 | 決定分頁畫面 | `Decide` 畫題目、收起的執行紀錄、單選、補充、送出與標籤說明；兩顆舊按鈕留著 | R1.2 至 R1.7、R2.1、R2.4 至 R2.8、R3.3 至 R3.9、R5 全部 |
+| 3 | 初始資料 | `scripts/seed-verify.mjs` 的待裁決任務帶一則含「要廠主決定」與選項表格的留言 | 讓驗證站錄得到 R1、R2 |
+| 4 | 決定分頁畫面 | `Decide` 畫題目、收起的執行紀錄、單選、補充、送出與標籤說明；兩顆舊按鈕留著 | R1.2 至 R1.7、R2.1、R2.4 至 R2.8、R3.3 至 R3.9、R5 全部 |
 
-依賴：3 讀 1 與 2。1 與 2 互不依賴。3 讀 `Comment.from_account`（1 新增），所以 3 等 1；3 呼叫 2 的函式，所以 3 等 2。
+依賴：4 讀 1、2、3。1、2、3 互不依賴。4 讀 `Comment.from_account`（1 新增），所以等 1；呼叫 2 的函式，所以等 2；要錄的資料由 3 放，所以等 3。
 
 ## 4. Architecture
 
@@ -57,6 +58,7 @@ flowchart LR
 | `src/shared/decision-target.ts` | 新增。`decisionTarget(previous_state)`，伺服器與前端共用 |
 | `src/web/actions/decision.ts` | 新增。`parseDecision` |
 | `src/web/actions/Triage.tsx` | `Decide` 改畫新內容 |
+| `scripts/seed-verify.mjs` | 待裁決任務加一則派工留言（Boundary 3） |
 | `src/web/actions/decision.test.ts` | 新增 |
 | `src/web/actions/actions.test.tsx` | 加待裁決的回答測試 |
 | `src/server/routes/actions.test.ts` | 加伺服器測試 |
@@ -130,7 +132,7 @@ flowchart LR
 
 ## 10. Integration & Migration Notes
 
-先 1、2，再 3。`from_account` 缺值時 `parseDecision` 退回最後一則留言，所以舊快取不會壞。
+先 1、2、3，再 4。`from_account` 缺值時 `parseDecision` 退回最後一則留言，所以舊快取不會壞。
 
 ## 11. Open Questions / Risks
 
@@ -142,6 +144,8 @@ flowchart LR
 | 規格 | 加的是同一個東西嗎 | 怎麼辦 |
 |---|---|---|
 | #1436 | 不是，只是改同一個檔案。它加 `EvidenceIndexResponse`，這一筆只在 `Comment` 加 `from_account` | 不用等 |
+
+（Traceability 與第 6 節裡的「畫面」塊，現在是 Boundary 4。）
 
 ## 12. Requirements Traceability
 
