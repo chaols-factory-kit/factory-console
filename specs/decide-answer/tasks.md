@@ -1,13 +1,13 @@
 # 實作任務 — decide-answer
 
-- [ ] 1. 伺服器回答路徑
-- [ ] 1.1 `Comment.from_account` 與 `decisionTarget`
+- [x] 1. 伺服器回答路徑
+- [x] 1.1 `Comment.from_account` 與 `decisionTarget`
   - `src/shared/model.ts` 的 `Comment` 加 `from_account?: boolean`；`src/server/line/comments.ts` 的 `attributeComments` 填它（`actor === account`）
   - 新增 `src/shared/decision-target.ts`，`decisionTarget(previous_state)`：`fac-ready` 回 `fac-ready`，`fac-needs-spec` 回 `fac-needs-spec`，其他與 `null` 回 `fac-triage`
   - 可觀察完成狀態：測試看得到派工帳號寫的留言 `from_account` 是 true、別人的是 false；`decisionTarget` 對這三種輸入回對的標籤
   - _Requirements: 4.1, 4.2_
   - _Boundary: 伺服器回答路徑_
-- [ ] 1.2 `answer` 路徑接受待裁決
+- [x] 1.2 `answer` 路徑接受待裁決
   - 狀態標籤剛好是 `fac-needs-decision` 時，先留言，成功才換成 `decisionTarget` 的結果；請求帶的標籤不採用
   - 內文第一行以「先放著」開頭就拒絕；待補充照舊；其他組合拒絕；`seen` 不同回 `STALE`
   - 可觀察完成狀態：伺服器測試涵蓋三種來源換對標籤、請求帶別的標籤不影響、`seen` 過期被拒、待開工被拒、同時兩個狀態標籤被拒、留言失敗不換標籤、待補充行為不變

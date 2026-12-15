@@ -96,6 +96,8 @@ export interface Comment {
   presumed: boolean;
   // 第一行長得像風險說明或證據，但不是設定的帳號寫的。不算數，畫面要標出來。
   impersonated: boolean;
+  // 是設定的派工帳號寫的。舊資料沒有這格，當 false。
+  from_account?: boolean;
 }
 
 export interface PathEdge {
