@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arrivals, pendingGates, type PendingGate } from "../../shared/gate-notify.ts";
 import { type HandlingCtx, isParked, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
-import type { Console, PollResponse, Task } from "../../shared/model.ts";
+import type { Console, Task } from "../../shared/model.ts";
+import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
-import { mergePoll, openNumbers } from "../poll/mergePoll.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { sendDesktop } from "./desktop.ts";
 import type { ToastBatch } from "./matchToast.ts";
@@ -15,26 +15,21 @@ export interface GateWatch {
   batch: PendingGate[];
   // 頁內提示用：這一批新到的關卡加新進異常的任務。每一批一個新物件；還沒有新批是 null。
   toast: ToastBatch | null;
-  // 非首頁自己讀成功的次數。首頁不算（首頁有 usePoll）。手機版的版本靠它判斷該重讀了。
+  // 自己讀成功的次數，首頁也算。版本靠它判斷該重讀了。
   reads: number;
 }
 
-// 觀察者。首頁用 usePoll 的輸出（homeTasks）；非首頁自己每 10 秒讀 /api/poll，
-// 結果只拿來算標題與提示，不換掉頁面的 tasks。已知集合只在這個 ref 裡，頁面重載就沒了。
+// 觀察者。每一頁（含首頁）每 10 秒讀 /api/notify-watch，不看分頁看不看得見，
+// 結果只拿來算標題與提示，不換掉頁面的 tasks。第一次讀到之前用 homeTasks 當起點。
+// 已知集合只在這個 ref 裡，頁面重載就沒了。
 export function useGateWatch(input: {
   info: Console | null;
-  onHome: boolean;
   homeTasks: Task[] | null;
   search?: string;
-  // /api/load 的完整版，瘦的任務換回去時的起點（mergeSlim）。
-  tasks?: Task[] | null;
   // 判處理方式用的設定與關係。沒給就全當親自決定。
   handling?: HandlingCtx;
 }): GateWatch {
-  const { info, onHome, homeTasks } = input;
-  const initialRef = useRef<Task[] | null>(null);
-  initialRef.current = input.tasks ?? null;
-  const knownTasks = useRef<Map<number, Task> | null>(null);
+  const { info, homeTasks } = input;
   const search = input.search ?? globalThis.location?.search ?? "";
   const seed = info?.source === "seed";
   const intervalMs = seed ? parseSeedPollMs(search) : POLL_INTERVAL_MS;
@@ -50,7 +45,7 @@ export function useGateWatch(input: {
   const step = useRef(0);
 
   useEffect(() => {
-    if (SHOWCASE || onHome || !ready) return;
+    if (SHOWCASE || !ready) return;
     let stopped = false;
     let timer: number | undefined;
     let ctl: AbortController | null = null;
@@ -64,14 +59,12 @@ export function useGateWatch(input: {
       ctl = mine;
       step.current += 1;
       try {
-        knownTasks.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
-        const seedQ = seed ? `&step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
-        const url = `/api/poll?open=${openNumbers(knownTasks.current).join(",")}${seedQ}`;
-        const res = await fetch(url, { signal: mine.signal });
+        const seedQ = seed ? `?step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
+        const res = await fetch(`/api/notify-watch${seedQ}`, { signal: mine.signal });
         if (!res.ok) return;
-        const body = (await res.json()) as Partial<PollResponse> | null;
+        const body = (await res.json()) as Partial<NotifyWatchResponse> | null;
         if (stopped || body === null || !Array.isArray(body.tasks)) return;
-        setOwn(mergePoll({ tasks: body.tasks, gone: Array.isArray(body.gone) ? body.gone : [] }, knownTasks.current));
+        setOwn(body.tasks);
         setReads((n) => n + 1);
       } catch {
         // 讀取失敗：不通知，標題與提示照舊，下一輪再試。
@@ -87,14 +80,9 @@ export function useGateWatch(input: {
       window.clearTimeout(timer);
       ctl?.abort();
     };
-  }, [onHome, ready, seed, script, intervalMs]);
+  }, [ready, seed, script, intervalMs]);
 
-  // 首頁讀到的也記下來，離開首頁之後筆數不退回打開時的舊值。
-  useEffect(() => {
-    if (onHome && homeTasks !== null) setOwn(homeTasks);
-  }, [onHome, homeTasks]);
-
-  const tasks = onHome ? homeTasks : (own ?? homeTasks);
+  const tasks = own ?? homeTasks;
   const handlingCtx = input.handling ?? NO_HANDLING_CTX;
   const pending = useMemo(() => (tasks === null ? [] : pendingGates(tasks, handlingCtx)), [tasks, handlingCtx]);
   // 分頁標題的三個數字：親自決定與自動決定照關卡項目數，合計等於 pending.length；待開工不進 pending，另外照任務算。

@@ -77,6 +77,13 @@ GATE_IDS = ("requirements", "design", "tasks", "review", "verify")
 LEGACY_GATES = {"requirements": "stop", "design": "stop", "tasks": "stop", "review": "auto", "verify": "stop"}
 ALL_STOP = {g: "stop" for g in GATE_IDS}
 ALL_AUTO = {g: "auto" for g in GATE_IDS}
+# 需求那一格多一個值：規格有畫面方案（specs/<feature>/ui/ 底下有檔案）才停，沒有就照 auto（腳手架 #252）。
+# 只准在需求那一格。三個值由鬆到嚴排：一筆帶兩張模式標籤取嚴的，比方向也照這個。
+UI_GATE = "stop-if-ui"
+UI_GATE_ID = "requirements"
+GATE_RANK = {"auto": 0, UI_GATE: 1, "stop": 2}
+# 需求那一格是 stop-if-ui 時，派工放在規格站 worktree 的檔案。規格站看到它、又畫了方案，就設 hold（fac-spec 3.4）。
+UI_GATE_FILE = ".factory/tmp/ui-gate-{n}.md"
 # 審查那一格停過的紀錄，放 dispatch-outcome.json 的這一格。同一個 head 只留言一次。
 REVIEW_HOLD_KEY = "review_gate"
 # 審查站的風險說明對不上 PR 的 head，派工讓它重跑過的那個 head（腳手架 #205）。同一個 head 只重跑一次。
@@ -128,6 +135,11 @@ REWORK_MARKERS = ("## 風險說明 —", "## 證據 —")
 # 它不寫 code，所以 worktree 停在那個 commit 上，不開分支；跑完證據搬回工廠，worktree 整個丟掉。
 VERIFY_TREE = {"fac-verify"}
 EVIDENCE_DIR = ".factory/evidence"
+# 驗證站的腳本與設定檔寫在它 worktree 的 .factory/tmp/，跑完就丟。派工把它們跟證據一起搬回這裡（腳手架 #259）。
+VERIFY_SCRIPT_DIR = "script"
+VERIFY_SCRIPT_GLOBS = ("*.spec.cjs", "playwright.config.cjs")
+# 退回實作站時，派工把上一輪驗證站的腳本與失敗現場放進實作站 worktree 的這裡（腳手架 #259）。
+VERIFY_HANDOFF_DIR = ".factory/tmp/verify"
 
 # 有 blocked-by 還開著就不派的站。分辨不用等，實作要等。
 # 規格站從 design 那一道起要等：design 照當下的程式寫，讀不到還沒做出來的東西（腳手架 #152）。
@@ -551,9 +563,10 @@ def gates_problem(gates):
     odd = [k for k in gates if k not in GATE_IDS and k != "note"]
     if odd:
         return f"gates 有不認得的格子：{'、'.join(odd)}"
-    bad = [g for g in GATE_IDS if gates.get(g, "stop") not in ("stop", "auto")]
+    bad = [g for g in GATE_IDS if gates.get(g, "stop") not in ("stop", "auto")
+           and not (g == UI_GATE_ID and gates.get(g) == UI_GATE)]
     if bad:
-        return f"gates 的 {'、'.join(bad)} 只能是 stop 或 auto"
+        return f"gates 的 {'、'.join(bad)} 只能是 stop 或 auto（需求那一格還可以是 {UI_GATE}）"
     return None
 
 
@@ -1378,11 +1391,78 @@ def overlay_shared(factory: Path, tree: Path):
         print(f"       PR 分支的共用檔案是舊版，換成 {base} 的 {len(changed)} 個（不 commit）")
 
 
+def keep_verify_script(tree: Path, src: Path):
+    """驗證站的操作腳本、設定檔與基準圖，複製進每一個 pr-<編號>/script/（腳手架 #259）。
+
+    它們在 .factory/tmp/，worktree 一丟就沒了。只在完整連跑時出現的錯，實作站沒有那支腳本就重現不了。
+    設定檔寫 testDir: __dirname，所以三樣放在一起還是跑得起來。tmp 裡別的檔案不搬。"""
+    tmp = tree / ".factory/tmp"
+    files = [f for g in VERIFY_SCRIPT_GLOBS for f in tmp.glob(g) if f.is_file()]
+    snaps = tmp / "snapshots"
+    if not files or not src.is_dir():
+        return
+    for pr in src.glob("pr-*"):
+        if not pr.is_dir():
+            continue
+        dst = pr / VERIFY_SCRIPT_DIR
+        if dst.exists():
+            shutil.rmtree(dst)
+        dst.mkdir(parents=True)
+        for f in files:
+            shutil.copy2(f, dst / f.name)
+        if snaps.is_dir():
+            shutil.copytree(snaps, dst / "snapshots")
+
+
+def verify_handoff(factory: Path, tree: Path, pr: int):
+    """上一輪驗證站的腳本與 error-context.md 放進實作站的 worktree。回放了哪些路徑（腳手架 #259）。
+
+    Playwright 失敗時寫的 error-context.md 有測試原始碼、卡在哪一行、當下的頁面內容。
+    以前它跟著證據搬回工廠，卻沒有人告訴實作站，實作站重現不了就停下來要腳本。"""
+    src = factory / EVIDENCE_DIR / f"pr-{pr}"
+    if not src.is_dir():
+        return []
+    picked = [f for f in (src / VERIFY_SCRIPT_DIR).rglob("*") if f.is_file()] if (src / VERIFY_SCRIPT_DIR).is_dir() else []
+    picked += [f for f in src.rglob("error-context.md") if VERIFY_SCRIPT_DIR not in f.relative_to(src).parts[:1]]
+    if not picked:
+        return []
+    dst = tree / VERIFY_HANDOFF_DIR
+    if dst.exists():
+        shutil.rmtree(dst)
+    out = []
+    for f in picked:
+        rel = f.relative_to(src)
+        (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, dst / rel)
+        out.append(f"{VERIFY_HANDOFF_DIR}/{rel.as_posix()}")
+    return sorted(out)
+
+
+def diff_images(factory: Path, pr) -> int:
+    """工廠的證據目錄裡，這個 PR 有幾張差異圖（toHaveScreenshot 不一致時寫的 -diff.png）。"""
+    src = factory / EVIDENCE_DIR / f"pr-{pr}"
+    return sum(1 for _ in src.rglob("*-diff.png")) if src.is_dir() else 0
+
+
+def mismatch_reason(factory: Path, pr, evidence: str):
+    """驗證站寫了「兩次比對不一致：是」時，停下來的理由。沒寫回空字串。
+
+    有差異圖才叫廠主看差異圖。沒有的話多半是要比的東西在比對頁沒出現，那不是不一致（腳手架 #258）。
+    照樣停：派工分不出是產品壞了還是驗證站的腳本錯了，但理由要照實寫。"""
+    if not MISMATCH_RE.search(evidence):
+        return ""
+    if diff_images(factory, pr):
+        return "驗證站兩次比對不一致，要你看差異圖"
+    return (f"驗證站寫了兩次比對不一致，但 {EVIDENCE_DIR}/pr-{pr}/ 裡沒有差異圖。"
+            "多半是要比的東西沒出現，不是不一致：看證據留言，產品壞了就說退回")
+
+
 def drop_verify_tree(factory: Path, tree: Path):
     """證據搬回工廠的 .factory/evidence/，然後整個 worktree 丟掉。
 
     驗證站只寫得進 .factory/evidence/ 與 .factory/tmp/，所以 --force 丟掉的只有暫存與裝好的依賴。"""
     src = tree / EVIDENCE_DIR
+    keep_verify_script(tree, src)
     if src.is_dir():
         # 好幾筆驗證並行時，一次搬一筆（腳手架 #128）。
         with WRITE_LOCK:
@@ -1458,10 +1538,18 @@ def write_rework(factory: Path, tree: Path, number: int):
         lines += ["**最後一則風險說明或證據之後，沒有任何留言。** 照 3.1.1 停下來問，不要換標籤。"]
     for at, where, body in after:
         lines += [f"## {at}　{where}", "", body.strip(), ""]
+    handed = verify_handoff(factory, tree, pr["number"])
+    if handed:
+        lines += ["## 上一輪驗證站的腳本與失敗現場", "",
+                  "派工放的（腳手架 #259）。`script/` 是驗證站的操作腳本、設定檔與基準圖，"
+                  "`error-context.md` 是 Playwright 失敗時寫的：測試原始碼、卡在哪一行、當下的頁面內容。"
+                  "照 fac-implement 3.1.1.2 重現時從它開始，不要從頭寫。", ""]
+        lines += [f"- `{h}`" for h in handed] + [""]
     path = tree / REWORK_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"       退回的一輪。{len(after)} 則留言抄進 {REWORK_FILE}")
+    print(f"       退回的一輪。{len(after)} 則留言抄進 {REWORK_FILE}"
+          + (f"，驗證站的腳本與失敗現場 {len(handed)} 個檔案放進 {VERIFY_HANDOFF_DIR}/" if handed else ""))
     return pr["number"]
 
 
@@ -1578,7 +1666,8 @@ def write_autopilot_note(tree: Path, ap):
 def write_suggest_note(cwd: Path, number: int, rule):
     """需求那一格是自動的就放 SUGGEST_FILE，不是就拿掉 —— 分辨站跑在主 checkout，上一輪的會留著。"""
     path = cwd / SUGGEST_FILE.format(n=number)
-    if rule["gates"]["requirements"] != "auto":
+    # stop-if-ui 也寫：沒有畫面的需求照 auto；有畫面的，廠主看方案時連照建議走的題目一起看。
+    if rule["gates"]["requirements"] not in ("auto", UI_GATE):
         path.unlink(missing_ok=True)
         return
     quote, source = autopilot_source(rule["ap"])
@@ -2154,7 +2243,7 @@ def gates_for(factory: Path, conf, ap, number: int, labels):
     while presets:
         hit = [presets[n] for n in names if n in presets]
         if hit:
-            gates = {g: "stop" if any(p[g] == "stop" for _, p in hit) else "auto" for g in GATE_IDS}
+            gates = {g: max((p[g] for _, p in hit), key=lambda v: GATE_RANK.get(v, 2)) for g in GATE_IDS}
             where = "這一筆" if at == number else f"主任務 #{at}"
             return {**gate_result(conf, gates, f"{where}的模式標籤：{'、'.join(n for n, _ in hit)}"),
                     "inherited": at != number}
@@ -2186,7 +2275,7 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
     這裡只看要不要放行。能不能合併（衝突、勾選、隊列）照舊由 autopilot_merge 看。"""
     if not rule.get("inherited"):
         return None, ""
-    done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json", "headRefOid,statusCheckRollup,comments"],
+    done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json", "number,headRefOid,statusCheckRollup,comments"],
                           cwd=factory, capture_output=True, text=True)
     if done.returncode != 0:
         return None, ""
@@ -2194,8 +2283,9 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
-    if MISMATCH_RE.search(evidence):
-        return None, "兩次比對不一致，要你看差異圖"
+    why = mismatch_reason(factory, d.get("number") or "", evidence)
+    if why:
+        return None, why
     if not NO_SCREEN_RE.search(evidence):
         return None, ""
     m = QUADRANT_RE.search(risk)
@@ -2224,8 +2314,50 @@ def gate_result(conf, gates, where):
     }}
 
 
+def spec_has_ui(factory: Path, number: int) -> bool:
+    """這筆任務的規格畫了方案沒有：specs/<feature>/ui/ 底下有沒有檔案（腳手架 #252）。
+    讀的地方跟 spec.json 同一個：還沒合併的 spec/<n> 優先。找不到規格當成沒有。"""
+    with FETCH_LOCK:
+        loc = spec_locate(factory, number)
+        if not loc:
+            return False
+        ref, feature = loc
+        path = f"specs/{feature}/ui"
+        if ref:
+            return bool(git(["ls-tree", "-r", "--name-only", ref, "--", f"{path}/"], factory, check=False).stdout.strip())
+    d = factory / path
+    return d.is_dir() and any(f.is_file() for f in d.rglob("*"))
+
+
+def gate_at(factory: Path, rule, stage: str, number: int):
+    """這一筆在這一格實際是 stop 還是 auto。stop-if-ui 看規格有沒有畫面方案（腳手架 #252）。"""
+    v = rule["gates"][stage]
+    if v == UI_GATE:
+        return "stop" if spec_has_ui(factory, number) else "auto"
+    return v
+
+
+def write_ui_gate_note(cwd: Path, number: int, rule):
+    """需求那一格是 stop-if-ui 就放 UI_GATE_FILE，不是就拿掉。
+    規格站預先核准時自己設 approved，派工攔不到；有這個檔案又畫了方案，它設 hold，跟偏離原稿同一條（fac-spec 3.4）。"""
+    path = cwd / UI_GATE_FILE.format(n=number)
+    if rule["gates"]["requirements"] != UI_GATE:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"# #{number} 有畫面就停\n\n"
+        "派工寫的。需求那一格設成「有畫面才停」（stop-if-ui）。\n\n"
+        "這一道畫了方案（specs/<feature>/ui/ 有檔案）的話，`spec.json` 設 "
+        "`\"hold\": \"有畫面方案，要廠主看\"`，不設 `approved`，就算有預先核准也一樣。"
+        "沒有畫面就照常，不設 hold。見 fac-spec 3.4。\n",
+        encoding="utf-8")
+    print(f"       需求那一格是有畫面才停，寫了 {UI_GATE_FILE.format(n=number)}")
+
+
 def gates_line(gates):
-    return "，".join(f"{g} {'停' if gates.get(g, 'stop') == 'stop' else '自動'}" for g in GATE_IDS)
+    word = {"stop": "停", "auto": "自動", UI_GATE: "有畫面才停"}
+    return "，".join(f"{g} {word.get(gates.get(g, 'stop'), '停')}" for g in GATE_IDS)
 
 
 def hold_review(factory: Path, outcomes, number: int, label: str):
@@ -2341,8 +2473,9 @@ def gate_shift(factory: Path, conf, number: int, before, after):
     if old.get("unread") or new.get("unread"):
         return "unclear"
     old, new = old["gates"], new["gates"]
-    looser = any(old[g] == "stop" and new[g] == "auto" for g in GATE_IDS)
-    stricter = any(old[g] == "auto" and new[g] == "stop" for g in GATE_IDS)
+    rank = lambda v: GATE_RANK.get(v, 2)
+    looser = any(rank(new[g]) < rank(old[g]) for g in GATE_IDS)
+    stricter = any(rank(new[g]) > rank(old[g]) for g in GATE_IDS)
     return "keep" if not looser else "unclear" if stricter else "looser"
 
 
@@ -2566,7 +2699,8 @@ def verify_broken(factory: Path, outcomes, number: int, label: str, checked: str
     body = (f"## 派工退回實作：{reason}\n\n"
             f"驗證站對 `{head[:7]}` 起了預覽、重置了初始資料，都成功，但操作之後到不了任務寫的畫面（腳手架 #219）。\n\n"
             f"它看到的：\n\n{seen}\n\n"
-            "操作的步驟在 PR 最後一則「## 證據 —」留言。\n\n"
+            "操作的步驟在 PR 最後一則「## 證據 —」留言。驗證站的腳本與 Playwright 的 `error-context.md`，"
+            f"派工下一次派實作站時放進 worktree 的 `{VERIFY_HANDOFF_DIR}/`，`rework.md` 列出路徑。\n\n"
             "實作站：先照 fac-implement 3.1.1.2 在預覽裡重現，找到原因再改。補一條修之前會紅的測試。"
             "在同一個 PR 分支上修，推上去，換回 `fac-in-pr`。**範圍只有這件事**，不加別的。\n\n"
             "審查站與驗證站會對新的 head 重跑。\n")
@@ -3038,9 +3172,10 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
-    if MISMATCH_RE.search(evidence):
+    why = mismatch_reason(factory, d.get("number") or "", evidence)
+    if why:
         # 不分模式一律停：可能是產品不穩定，也可能是容許清單漏了，兩種處理不同，要人看差異圖（腳手架 #240）。
-        return "stop", "驗證站兩次比對不一致，要你看差異圖"
+        return "stop", why
     seen = reviewed_head(factory, head_full, risk, evidence, held.get(str(number)) or {})
     if seen is None:
         if not first_line_has(risk, head):
@@ -3861,17 +3996,17 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         spec = spec_for(factory, number) if skill == "fac-spec" else None
         waiting = spec_waiting(spec) if spec else None
         rule = gates_for(factory, conf, ap, number, labels) if waiting else None
-        if waiting and spec.get("hold") and rule["gates"][waiting] == "auto":
+        if waiting and spec.get("hold") and gate_at(factory, rule, waiting, number) == "auto":
             # 規格站要廠主逐條答的那一道（例如偏離原稿，fac-spec 3.4.1）。autopilot 不替他答（腳手架 #120）。
             print(f"#{number:<5} {label:22} 不派工。待核准 {waiting}：{spec['hold']}。autopilot 不替你答")
             if action == "run":
                 note_waiting(factory, state, key, signature(label, spec))
             continue
-        if waiting and action == "run" and not spec.get("preapproved") and rule["gates"][waiting] == "auto":
+        if waiting and action == "run" and not spec.get("preapproved") and gate_at(factory, rule, waiting, number) == "auto":
             # 這一道由派工替廠主核准。後面每一道也都是自動的，就預先核准，規格站一路寫完（fac-spec 6）；
             # 後面還有要停的，只核准這一道。
             rest = SPEC_STAGES[SPEC_STAGES.index(waiting):]
-            every = all(rule["gates"][s] == "auto" for s in rest)
+            every = all(gate_at(factory, rule, s, number) == "auto" for s in rest)
             print(f"#{number:<5} {label:22} 派工替廠主核准 {waiting}{'與後面的每一道' if every else ''}")
             if autopilot_preapprove(factory, rule["ap"], number, "all" if every else waiting):
                 spec = spec_for(factory, number)
@@ -4014,7 +4149,10 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 continue
             cwd = tree
         if skill in SUGGEST_SKILLS:
-            write_suggest_note(cwd, number, gates_for(factory, conf, ap, number, labels))
+            rule_now = gates_for(factory, conf, ap, number, labels)
+            write_suggest_note(cwd, number, rule_now)
+            if skill == "fac-spec":
+                write_ui_gate_note(cwd, number, rule_now)
         write_resumed(cwd, number, skill, sig, outcomes)
         if skill in WAIT_FOR_BLOCKERS:
             repo = repo or repo_name(factory)

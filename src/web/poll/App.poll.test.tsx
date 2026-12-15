@@ -42,6 +42,7 @@ const task = (n: number, box: Box, title = `任務${n}`): Task =>
   }) as unknown as Task;
 
 let polls: string[] = [];
+let watches: string[] = [];
 let pollAnswers: (() => Response)[] = [];
 
 function stub(initial: Task[]): void {
@@ -53,6 +54,10 @@ function stub(initial: Task[]): void {
   ];
   vi.stubGlobal("fetch", async (url: string) => {
     if (url === "/api/load") return new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
+    if (url.startsWith("/api/notify-watch")) {
+      watches.push(url);
+      return new Response("x", { status: 502 });
+    }
     if (url.startsWith("/api/poll")) {
       polls.push(url);
       return (pollAnswers.shift() ?? (() => new Response("讀取失敗：沒有答案", { status: 502 })))();
@@ -72,6 +77,7 @@ const good = (tasks: Task[], now: string): (() => Response) => () => new Respons
 
 beforeEach(() => {
   polls = [];
+  watches = [];
   pollAnswers = [];
   relationsAnswer = null;
   relationCalls = 0;
@@ -179,8 +185,9 @@ describe("首頁自己重讀（R1）", () => {
     stub([task(7, "審查關卡")]);
     await mount();
     await wait(700);
-    // 頁面本身不重讀。通知觀察者（useGateWatch）是另一份，只讀一次；多於一次就表示頁面也在讀。
-    expect(polls).toHaveLength(1);
+    // 頁面本身不重讀，也沒有人讀 /api/poll。通知觀察者（useGateWatch）讀 /api/notify-watch，只讀一次。
+    expect(polls).toHaveLength(0);
+    expect(watches).toHaveLength(1);
   });
 
   it("輪詢帶的額度交給同一條額度橫幅：low 換成 out、再恢復，畫面上始終只有一條", async () => {
@@ -208,10 +215,10 @@ describe("首頁自己重讀（R1）", () => {
   it("不在首頁：觀察者讀到的不換掉頁面的 tasks，也沒有更新時間與橫幅", async () => {
     window.location.hash = "#/specs";
     stub([task(7, "審查關卡")]);
-    pollAnswers.push(good([task(7, "驗證關卡")], "2026-01-01T03:20:30Z"));
     const host = await mount();
     await wait(700);
-    expect(polls).toHaveLength(1);
+    expect(polls).toHaveLength(0);
+    expect(watches).toHaveLength(1);
     expect(host.querySelector(".updated-at")).toBeNull();
     expect(host.querySelector(".stale-banner")).toBeNull();
   });

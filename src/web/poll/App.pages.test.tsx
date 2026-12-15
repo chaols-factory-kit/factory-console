@@ -162,7 +162,7 @@ describe("兩頁接上重讀", () => {
     window.location.hash = `#/task/${CHANGED.number}`;
     stub(OPENED);
     await mount();
-    // 非首頁時觀察者（useGateWatch）自己也讀一份。在三頁上有兩份，離開之後只剩觀察者那一份。
+    // 觀察者（useGateWatch）讀 /api/notify-watch，不讀 /api/poll。在三頁上只有頁面自己那一份，離開之後一份都沒有。
     const onPage = polls().length;
     await wait(1_100);
     const rateOnPage = polls().length - onPage;
@@ -171,8 +171,8 @@ describe("兩頁接上重讀", () => {
     const left = polls().length;
     await wait(1_100);
     const rateOff = polls().length - left;
-    expect(rateOnPage).toBeGreaterThanOrEqual(3);
-    expect(rateOff).toBeLessThan(rateOnPage);
+    expect(rateOnPage).toBeGreaterThanOrEqual(1);
+    expect(rateOff).toBe(0);
   });
 
   it("整個過程沒有 POST", async () => {

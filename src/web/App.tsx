@@ -241,9 +241,7 @@ function AppBody(): ReactNode {
   const handling = useHandlingCtx(pageTasks, relations);
   const watch = useGateWatch({
     info: ready?.info ?? null,
-    onHome,
     homeTasks: onHome ? (poll.tasks ?? ready?.tasks ?? null) : (ready?.tasks ?? null),
-    tasks: ready?.tasks ?? null,
     handling,
   });
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；

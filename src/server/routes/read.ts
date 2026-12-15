@@ -20,6 +20,8 @@ import { readSettings } from "../settings/read.ts";
 import type { QueueTrail } from "../../shared/queue.ts";
 import { failSeedQueue } from "../source/seed.ts";
 import type { IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
+import type { PlansResponse } from "../../shared/annotate.ts";
+import { listPlans } from "../annotate/plans.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
 import { SIM_FAIL, seedFailsQueue, simulatedReader } from "./poll.ts";
 
@@ -224,6 +226,7 @@ export function registerReadRoutes(
   glossaryDir?: string,
   source?: Source,
   seedDir?: string,
+  annotatePort?: number,
 ): void {
   // 名詞定義：每一次請求重讀，不快取。檔名固定，不收請求帶來的路徑。
   app.get("/api/glossary", async (c) => {
@@ -342,6 +345,23 @@ export function registerReadRoutes(
     try {
       const feature = await readSpec(sim.reader, c.req.param("feature"));
       return feature ? c.json(feature) : c.text("找不到", 404);
+    } catch (e) {
+      return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
+    }
+  });
+
+  // 標註畫面的方案清單：每個方案是否讀得到，加上方案 port 的 origin。讀一次 listSpecFiles。
+  app.get("/api/specs/:feature/plans", async (c) => {
+    const feature = c.req.param("feature");
+    if (!isValidFeature(feature)) return c.text("功能名稱不合法", 400);
+    if (!reader || annotatePort === undefined) return c.text("找不到", 404);
+    const sim = simulatedReader(reader, source ?? "github", seedDir, (n) => c.req.query(n));
+    if (sim.fail) return c.text(SIM_FAIL, 502);
+    try {
+      const plans = (await listPlans(sim.reader, feature)).map((p) =>
+        p.content === "" ? { name: p.name, ok: false, error: "這個方案檔是空的" } : { name: p.name, ok: true },
+      );
+      return c.json({ plans, origin: `http://127.0.0.1:${annotatePort}` } satisfies PlansResponse);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }

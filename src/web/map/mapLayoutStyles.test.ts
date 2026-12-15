@@ -57,8 +57,10 @@ describe("狀態卡窄版排法", () => {
     expect(inNarrow(".status-next")).toMatch(/display:\s*(inline-flex|block|inline-block|flex);/);
     expect(inNarrow(".status-next")).toMatch(/min-width:\s*24px;/);
     expect(inNarrow(".status-next")).toMatch(/min-height:\s*24px;/);
-    expect(inNarrow(".status-lower")).toMatch(/height:\s*auto;/);
-    expect(inNarrow(".status-lower")).toMatch(/min-height:\s*56px;/);
+    expect(inNarrow(".status-lower")).toMatch(/(^|[\s;])height:\s*104px;/);
+    expect(inNarrow(".status-lower")).not.toMatch(/height:\s*auto/);
+    expect(inNarrow(".status-item")).toMatch(/(^|[\s;])height:\s*52px;/);
+    expect(inNarrow(".status-item")).not.toMatch(/height:\s*auto/);
     expect(inNarrow(".status-item")).toMatch(/flex-wrap:\s*wrap;/);
     expect(inNarrow(".status-title")).toMatch(/flex-basis:\s*100%;/);
   });

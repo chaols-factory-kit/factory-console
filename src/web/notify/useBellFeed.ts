@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Console } from "../../shared/model.ts";
 import type { NotificationItem, NotificationPage, ReadState } from "../../shared/notify.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
-import { usePageVisible } from "../poll/visibility.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { markAllRead, markRead, readState, writeState } from "./readStore.ts";
 
@@ -48,7 +47,6 @@ export function useBellFeed(input: { info: Console | null; search?: string }): B
   const seedNotify = seed ? new URLSearchParams(search).get("seed-notify") : null;
   const infoNow = info?.now ?? null;
 
-  const visible = usePageVisible();
   const [read, setRead] = useState<ReadState>(EMPTY_READ);
   const [inited, setInited] = useState(false);
   const [unread, setUnread] = useState<number | null>(null);
@@ -141,9 +139,9 @@ export function useBellFeed(input: { info: Console | null; search?: string }): B
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 關著時每個間隔問一次筆數。打開就停；分頁看不見也停（同 /api/poll）。
+  // 關著時每個間隔問一次筆數。打開就停；分頁看不見也照常問（設計 R1）。
   useEffect(() => {
-    if (SHOWCASE || !inited || isOpen || !visible) return;
+    if (SHOWCASE || !inited || isOpen) return;
     let stopped = false;
     let timer: number | undefined;
     let ctl: AbortController | null = null;
@@ -177,7 +175,7 @@ export function useBellFeed(input: { info: Console | null; search?: string }): B
       ctl?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inited, isOpen, visible, intervalMs]);
+  }, [inited, isOpen, intervalMs]);
 
   const open = useCallback((): void => {
     if (!inited) {

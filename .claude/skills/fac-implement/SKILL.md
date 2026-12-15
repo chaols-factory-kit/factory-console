@@ -127,10 +127,14 @@ description: 實作站。在隔離的 worktree 裡寫 code，開一個 PR，在�
 
 **先重現，再改。** 單元測試全綠而預覽是壞的，猜一個原因去改，多半要再退回一輪（腳手架 #218）。
 
-瀏覽器在你的映像裡，跟驗證站同一個。照這個順序：
+瀏覽器在你的映像裡，跟驗證站同一個。
+
+**驗證站退回的，先看 `.factory/tmp/verify/`。** `rework.md` 最後一節列了路徑：`script/` 是驗證站的操作腳本、設定檔與基準圖，`error-context.md` 是 Playwright 失敗時寫的，有測試原始碼、卡在哪一行、當下的頁面內容（腳手架 #259）。只在完整連跑時出現的錯，自己從頭寫腳本多半重現不了。
+
+照這個順序：
 
 1. `.factory/preview.sh up`，再 `.factory/preview.sh reset`。**起預覽只用它**，不要自己拼環境變數與啟動指令，那會被擋。
-2. 操作腳本寫在 `.factory/tmp/<名字>.spec.cjs`，用 `playwright test` 跑。設定檔、引用方式與指令照 `fac-verify` 3.7，只有 `--output` 換成 `.factory/tmp/playwright-out`。要什麼情境看 `.factory/contract.json` 的 `preview.scenarios`。
+2. 操作腳本寫在 `.factory/tmp/<名字>.spec.cjs`，用 `playwright test` 跑。有驗證站的腳本就複製過來改，不要從頭寫。設定檔、引用方式與指令照 `fac-verify` 3.7，只有 `--output` 換成 `.factory/tmp/playwright-out`。要什麼情境看 `.factory/contract.json` 的 `preview.scenarios`。
 3. 看到跟退回的理由一樣的畫面，才開始找原因。主控台的錯誤與請求的回應，在腳本裡印出來看。
 4. 補一條測試：修之前紅，修之後綠。
 5. 改完 `.factory/preview.sh down` 再 `up`，跑同一支腳本，確認走到該有的畫面。

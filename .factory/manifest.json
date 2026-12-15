@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "dd495f2",
-    "commit": "dd495f2d39aae7b002cab2d8f9efaf760088b4c5"
+    "version": "4c273a2",
+    "commit": "4c273a2945d512b15d4a4e8a87312a74b41066be"
   },
   "tier": "L3",
   "console": {
@@ -13,7 +13,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "8b01d41d4a9afd3644dc980b8e3bd43a439882337ceac84ae1a7e5bcda570633"
+      "sha256": "b60ba8b7c6d0fc0d2300ab8cce5a1fb54c34c995cda5af23588c2541a768a59d"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -53,7 +53,7 @@
     },
     ".claude/skills/fac-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "60ac42cb521b3878ceb8262f78071b7a77cc2ca8f9bd2d7392597346f8804256"
+      "sha256": "c53447908e7b855d9de0fcc606599f9579b38097075ba8f3029b281e6d7a5d9c"
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
@@ -61,7 +61,7 @@
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
-      "sha256": "265ff301c73db79f1bcfe503ac551ed8b3188d5ad40659674b5f0d09455b7360"
+      "sha256": "cb558747bdd09a9d5eccd2a4bde68e90f0c2732ded8230d760d6e3cc2f3a6bf8"
     },
     ".factory/approve-spec.sh": {
       "mode": "file",
@@ -77,11 +77,11 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "caa226f1dff92a5b2020f449cf9cf567ba4c3dd0ea5c92f61c4c10780b9b3237"
+      "sha256": "f4560546ab0e703f8163c2a2b3174d4f411daf0c4dbb19b8025278d6b49d16e2"
     },
     ".factory/gates.json": {
       "mode": "file",
-      "sha256": "9fab63e3f4f3b8a301f969597122298c751fe7d3137f7a774ca9144d5323a8df"
+      "sha256": "7c56bc8a3aec2554ff76d744c3901046cf6cf066f566064675c960c79d5311b7"
     },
     ".factory/gh-events.py": {
       "mode": "file",
@@ -101,7 +101,7 @@
     },
     ".factory/security.md": {
       "mode": "file",
-      "sha256": "6465e622ec46c9f5283fe80f116262479f04feb8ccdda8e3077bb835e822eefb"
+      "sha256": "aa01f6131ffea318d234bac4f168be20f11b5dd9ea948190b5d3baec6f94a09c"
     },
     ".factory/spec-git.sh": {
       "mode": "file",
@@ -129,7 +129,7 @@
     },
     "CLAUDE.md": {
       "mode": "region",
-      "sha256": "bf0c0bb00373ad6d073476dcd199675e540e58d1e7f582a9c9553304ccd94560"
+      "sha256": "9c9b7a7b280142d4e14ec4a1f1d0a1c1becfd184bd24ed85b5b37892f6818ef8"
     },
     "CONTEXT.md": {
       "mode": "region",

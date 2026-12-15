@@ -1,7 +1,8 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十一個。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共十二個。表外的不送。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
 // 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
-// 再加 closeTask（wont-do-box 第 1 塊）。
+// 再加 closeTask（wont-do-box 第 1 塊），
+// 再加 commitFeedback（plan-annotate 第 3 塊，一個 commit 放標註用的圖）。
 // 沒有一個收陣列。簽名裡沒有 repo，repo 綁在 EventContext 裡。
 import type { EventResult } from "../../shared/model.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
@@ -186,6 +187,66 @@ export async function commitFile(
       branch: specBranch,
     });
     return urlOf(data, (d) => d.commit?.html_url);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// 12. commit 一批標註用的圖：一個 commit 放多個檔，落在 spec/<issue>（plan-annotate B3）。
+// 路徑只收 specs/<feature>/feedback/<yyyymmdd-hhmmss>/<檔名>.(png|jpg|jpeg|gif|webp)，不放 ui/。
+// 用 Git Data API：blob、tree（base 是分支現在的 tree）、commit、ref。ref 不 force，更新失敗不重試。
+const FEEDBACK_DIR = /^\d{8}-\d{6}$/;
+const FEEDBACK_NAME = /^[A-Za-z0-9._-]+\.(png|jpe?g|gif|webp)$/;
+const FEATURE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+export async function commitFeedback(
+  ctx: EventContext,
+  a: { issue: number; feature: string; dir: string; files: { path: string; content: Buffer }[]; message: string },
+): Promise<EventResult> {
+  if (typeof a.issue !== "number" || !Number.isInteger(a.issue) || a.issue <= 0) {
+    return { ok: false, error: "找不到來源任務編號，不送" };
+  }
+  if (!FEATURE_NAME.test(a.feature)) return { ok: false, error: `功能名稱不合法：${a.feature}，不送` };
+  if (!FEEDBACK_DIR.test(a.dir)) return { ok: false, error: `不合法的路徑：時間資料夾 ${a.dir}，不送` };
+  if (a.files.length === 0) return { ok: false, error: "沒有要 commit 的檔案，不送" };
+  const prefix = `specs/${a.feature}/feedback/${a.dir}/`;
+  for (const f of a.files) {
+    if (!f.path.startsWith(prefix) || !FEEDBACK_NAME.test(f.path.slice(prefix.length))) {
+      return { ok: false, error: `不允許的路徑：${f.path}。只收 ${prefix}<檔名>.(png|jpg|jpeg|gif|webp)` };
+    }
+  }
+  try {
+    const state = await locateSpecBranch(ctx.request, a.issue);
+    if (state.kind === "merged") return { ok: false, error: "規格已合併進預設分支，不從這裡改" };
+    const specBranch = `spec/${a.issue}`;
+    let parent: string;
+    if (state.kind === "absent") {
+      await ctx.request("POST /repos/{owner}/{repo}/git/refs", { ref: `refs/heads/${specBranch}`, sha: state.defaultSha });
+      parent = state.defaultSha;
+    } else {
+      parent = state.sha;
+    }
+    const base = (await ctx.request("GET /repos/{owner}/{repo}/git/commits/{commit_sha}", { commit_sha: parent })).data as Data;
+    const baseTree = base.tree?.sha;
+    if (typeof baseTree !== "string" || baseTree === "") return { ok: false, error: `讀不到 ${specBranch} 的 tree，不送` };
+
+    const entries: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
+    for (const f of a.files) {
+      const blob = (
+        await ctx.request("POST /repos/{owner}/{repo}/git/blobs", { content: f.content.toString("base64"), encoding: "base64" })
+      ).data as Data;
+      entries.push({ path: f.path, mode: "100644", type: "blob", sha: String(blob.sha) });
+    }
+    const tree = (await ctx.request("POST /repos/{owner}/{repo}/git/trees", { base_tree: baseTree, tree: entries })).data as Data;
+    const commit = (
+      await ctx.request("POST /repos/{owner}/{repo}/git/commits", { message: a.message, tree: String(tree.sha), parents: [parent] })
+    ).data as Data;
+    await ctx.request("PATCH /repos/{owner}/{repo}/git/refs/{ref}", {
+      ref: `heads/${specBranch}`,
+      sha: String(commit.sha),
+      force: false,
+    });
+    return urlOf(commit, (d) => d.html_url);
   } catch (e) {
     return failure(e);
   }
