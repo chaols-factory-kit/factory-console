@@ -1,12 +1,12 @@
 # 實作任務 — evidence-local-files
 
-- [ ] 1. A. 本機證據讀取
-- [ ] 1.1 本機證據讀取模組
+- [x] 1. A. 本機證據讀取
+- [x] 1.1 本機證據讀取模組
   - 新增 `src/server/local/evidence-files.ts`，提供 `list`、`read`，含 symlink 與資料夾外防護
   - 可觀察完成狀態：單元測試通過：讀得到正常檔；證據資料夾不存在回空；指到資料夾外的 symlink、上層 symlink、目錄都回 `undefined`；錯誤訊息不含本機絕對路徑
   - _Requirements: 1.1, 1.4, 2.2, 2.3, 2.4_
   - _Boundary: A. 本機證據讀取_
-- [ ] 1.2 接進 github 來源與 `buildReader`
+- [x] 1.2 接進 github 來源與 `buildReader`
   - `createGithubSource` 收 `localPath`，`listEvidence`、`readEvidence` 改讀本機；`buildReader` 傳 `config.local_path`；seed 不接
   - 可觀察完成狀態：測試顯示 github 來源在本機有檔案時回內容、沒有時回 `undefined`，而且不呼叫 GitHub contents；seed 來源的證據測試照舊通過
   - _Requirements: 1.1, 1.2, 1.3, 5.1_

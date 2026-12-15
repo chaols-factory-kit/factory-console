@@ -1,0 +1,117 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createLocalEvidence } from "./evidence-files.ts";
+
+let tmp: string;
+let repo: string;
+let outside: string;
+
+const evDir = (n: number) => join(repo, ".factory", "evidence", `pr-${n}`);
+
+beforeEach(() => {
+  tmp = mkdtempSync(join(tmpdir(), "evfiles-"));
+  repo = join(tmp, "repo");
+  outside = join(tmp, "outside");
+  mkdirSync(repo);
+  mkdirSync(outside);
+  writeFileSync(join(outside, "secret.png"), "SECRET");
+});
+
+afterEach(() => {
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+function seed(n: number): void {
+  mkdirSync(join(evDir(n), "shots"), { recursive: true });
+  mkdirSync(join(evDir(n), "run1"), { recursive: true });
+  mkdirSync(join(evDir(n), "other"), { recursive: true });
+  writeFileSync(join(evDir(n), "shots", "a.png"), Buffer.from([1, 2, 3]));
+  writeFileSync(join(evDir(n), "shots", "a-diff.png"), "d");
+  writeFileSync(join(evDir(n), "run1", "v.webm"), "vv");
+  writeFileSync(join(evDir(n), "other", "x.png"), "x");
+  writeFileSync(join(evDir(n), "top.png"), "t");
+}
+
+describe("本機證據讀取", () => {
+  it("讀得到正常檔", () => {
+    seed(7);
+    const ev = createLocalEvidence({ localPath: repo });
+    expect([...(ev.read(7, "shots/a.png")?.data ?? [])]).toEqual([1, 2, 3]);
+    expect(ev.read(7, "shots/a.png")?.name).toBe("a.png");
+  });
+
+  it("列表只含 shots 與 run1 底下的檔案", () => {
+    seed(7);
+    const names = createLocalEvidence({ localPath: repo })
+      .list(7)
+      .map((f) => f.name)
+      .sort();
+    expect(names).toEqual(["run1/v.webm", "shots/a-diff.png", "shots/a.png"]);
+  });
+
+  it("證據資料夾不存在：列表空、讀取 undefined", () => {
+    const ev = createLocalEvidence({ localPath: repo });
+    expect(ev.list(7)).toEqual([]);
+    expect(ev.read(7, "shots/a.png")).toBeUndefined();
+  });
+
+  it("編號不是正整數、路徑含 .. 都回 undefined", () => {
+    seed(7);
+    const ev = createLocalEvidence({ localPath: repo });
+    expect(ev.read(0, "shots/a.png")).toBeUndefined();
+    expect(ev.read(1.5, "shots/a.png")).toBeUndefined();
+    expect(ev.list(-1)).toEqual([]);
+    expect(ev.read(7, "../pr-7/shots/a.png")).toBeUndefined();
+    expect(ev.read(7, "shots//a.png")).toBeUndefined();
+  });
+
+  it("目錄回 undefined", () => {
+    seed(7);
+    expect(createLocalEvidence({ localPath: repo }).read(7, "shots")).toBeUndefined();
+  });
+
+  it("指到資料夾外的 symlink 檔回 undefined，列表也不含", () => {
+    seed(7);
+    symlinkSync(join(outside, "secret.png"), join(evDir(7), "shots", "link.png"));
+    const ev = createLocalEvidence({ localPath: repo });
+    expect(ev.read(7, "shots/link.png")).toBeUndefined();
+    expect(ev.list(7).map((f) => f.name)).not.toContain("shots/link.png");
+  });
+
+  it("上層是 symlink（子資料夾指到外面）回 undefined", () => {
+    mkdirSync(evDir(7), { recursive: true });
+    mkdirSync(join(outside, "shots"));
+    writeFileSync(join(outside, "shots", "b.png"), "B");
+    symlinkSync(join(outside, "shots"), join(evDir(7), "shots"));
+    const ev = createLocalEvidence({ localPath: repo });
+    expect(ev.read(7, "shots/b.png")).toBeUndefined();
+    expect(ev.list(7)).toEqual([]);
+  });
+
+  it("證據資料夾本身是 symlink 回空", () => {
+    mkdirSync(join(repo, ".factory", "evidence"), { recursive: true });
+    mkdirSync(join(outside, "shots"));
+    writeFileSync(join(outside, "shots", "b.png"), "B");
+    symlinkSync(outside, evDir(7));
+    const ev = createLocalEvidence({ localPath: repo });
+    expect(ev.list(7)).toEqual([]);
+    expect(ev.read(7, "shots/b.png")).toBeUndefined();
+  });
+
+  it(".factory 是 symlink 回空", () => {
+    mkdirSync(join(outside, "evidence", "pr-7", "shots"), { recursive: true });
+    writeFileSync(join(outside, "evidence", "pr-7", "shots", "b.png"), "B");
+    symlinkSync(outside, join(repo, ".factory"));
+    const ev = createLocalEvidence({ localPath: repo });
+    expect(ev.list(7)).toEqual([]);
+    expect(ev.read(7, "shots/b.png")).toBeUndefined();
+  });
+
+  it("不丟例外，所以訊息不會帶本機絕對路徑", () => {
+    const ev = createLocalEvidence({ localPath: join(tmp, "nope") });
+    expect(() => ev.list(7)).not.toThrow();
+    expect(() => ev.read(7, "shots/a.png")).not.toThrow();
+  });
+});
