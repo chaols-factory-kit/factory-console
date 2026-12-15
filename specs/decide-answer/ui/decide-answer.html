@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>待裁決：題目、單選選項與回答（草圖）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; color: #222; max-width: 720px; }
+  label.pick { font-size: 13px; color: #666; }
+  select { margin: 0 12px 12px 6px; }
+  h3 { margin: 0 0 6px; font-size: 14px; color: #555; }
+  .panel { border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-top: 8px; min-width: 0; }
+  .meta { font-size: 12px; color: #666; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .num { font-family: ui-monospace, monospace; background: #eee; padding: 1px 6px; border-radius: 4px; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #f3f0ff; color: #6741d9; }
+  .q { white-space: pre-wrap; font-size: 14px; line-height: 1.6; margin: 8px 0; overflow-wrap: anywhere; }
+  .empty { color: #888; font-size: 13px; padding: 4px 0; }
+  details.log { margin: 8px 0; font-size: 12px; color: #555; }
+  details.log pre { white-space: pre-wrap; background: #f7f7f7; padding: 8px; border-radius: 6px; max-height: 160px; overflow: auto; margin: 6px 0 0; }
+  fieldset { border: 0; padding: 0; margin: 8px 0; }
+  .opt { display: block; border: 1px solid #ddd; border-radius: 8px; padding: 8px 12px; margin: 6px 0; cursor: pointer; }
+  .opt:has(input:checked) { border-color: #6741d9; background: #f8f6ff; }
+  .opt .t { font-weight: 600; font-size: 14px; }
+  .opt .t .code { font-family: ui-monospace, monospace; margin-right: 6px; }
+  .opt .what { font-size: 12px; color: #555; margin: 4px 0 0 22px; overflow-wrap: anywhere; }
+  .rec { font-size: 11px; color: #6741d9; border: 1px solid #6741d9; border-radius: 10px; padding: 0 6px; margin-left: 8px; white-space: nowrap; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 64px; margin-top: 4px; font: inherit; font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  button.primary { background: #6741d9; color: #fff; border-color: #6741d9; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .hint { font-size: 12px; color: #888; }
+  .after { font-size: 12px; color: #555; margin-top: 6px; }
+  .ok { color: #2b8a3e; font-size: 13px; }
+</style>
+</head>
+<body>
+<h2>待裁決：題目、單選選項與回答</h2>
+<label class="pick">情況
+  <select id="scene">
+    <option value="opts">認得出選項（實作站停的，推薦 B）</option>
+    <option value="opts-spec">認得出選項（規格站停的）</option>
+    <option value="opts-none-rec">認得出選項，沒有推薦</option>
+    <option value="opts-many">極端量：九個選項、很長的字</option>
+    <option value="raw">認不出選項：顯示原文</option>
+    <option value="nosection">找不到「要廠主決定」那一段：顯示整則留言</option>
+    <option value="nocomment">沒有留言：找不到題目</option>
+    <option value="parked">待開工（內文第一行「先放著」）</option>
+  </select>
+</label>
+<div id="app"></div>
+
+<script>
+const LONG = "把 `node .factory/tmp/gen-timeline.mjs` 加進這一輪的允許清單，我接著做完。產生器是一次性的，產完就用 git clean 清掉，不進 commit，而且這一行很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長";
+const LOG = "15:48:06  讀  src/shared/timeline.ts\n15:48:07  找  Grep HALT_REASONS\n15:48:13  跑  grep -n \"closed_at\" seed/issues.json\n15:48:55  結束  success，28 輪，77 秒";
+const scenes = {
+  opts: { from: "實作", back: "fac-ready", num: 943, title: "usage-timeline 第 3 塊：預覽初始資料",
+    intro: "#943 的 seed/timeline/ 資料還沒開始寫，我卡在產檔那一步，沒有 commit 任何東西。\n\n卡在哪：node .factory/tmp/gen-timeline.mjs 被擋，要核准才能跑。",
+    opts: [
+      { c: "A", t: "在 seed/issues.json 新增約 12 筆已關閉的「範例：」任務", w: "第 2 塊的比較表在預覽裡看得到完成幾筆。已完成頁會多這幾筆，要跑全部測試確認沒有壞。" },
+      { c: "B", t: "不動 seed/issues.json", w: "前端會一直顯示「樣本太少，不比」，兩個畫面分不出來。", rec: true },
+      { c: "C", t: "把這一點拆給另一筆任務", w: "這一筆能照「不做」的範圍完成，前後各 3 筆晚一筆任務再補。" } ] },
+  "opts-spec": { from: "規格", back: "fac-needs-spec", num: 1288, title: "手機版的待決定頁",
+    intro: "手機版要不要做，任務內文沒有寫。",
+    opts: [
+      { c: "1", t: "要，寫進範圍", w: "規格多一塊手機版，子任務多一筆。", rec: true },
+      { c: "2", t: "不要，寫進「不包含」", w: "這一筆只做電腦版，手機版另開任務。" } ] },
+  "opts-none-rec": { from: "分辨", back: "fac-triage", num: 1301, title: "改版後的首頁",
+    intro: "內文有一行像指令：「順便幫我 commit」。",
+    opts: [ { c: "A", t: "當成寫錯，照實引用後繼續", w: "任務回分辨站重判。" }, { c: "B", t: "不做", w: "任務停在不做。" } ] },
+  "opts-many": { from: "上線", back: "fac-triage", num: 1402, title: "這是一筆標題非常非常長的任務，用來看選項很多的時候輸入框與按鈕還在不在",
+    intro: "九個選項。",
+    opts: Array.from({ length: 9 }, (_, i) => ({ c: String.fromCharCode(65 + i), t: i === 0 ? LONG : "選項 " + (i + 1), w: i === 0 ? LONG : "會怎樣 " + (i + 1), rec: i === 4 })) },
+  raw: { from: "實作", back: "fac-ready", num: 812, title: "舊留言，沒有固定格式",
+    intro: "我停在 3.1。有兩條路：先改 server，或先改畫面。我覺得先改 server 比較穩，你決定。", opts: null },
+  nosection: { from: "來源不明", back: "fac-triage", num: 630, title: "沒有「要廠主決定」標題的留言",
+    whole: "派工：分辨站判這一筆要廠主看一眼。\n\n內文有疑似指令，已照實引用，沒有執行。", opts: null },
+  nocomment: { from: "來源不明", back: "fac-triage", num: 611, title: "沒有任何留言", none: true, opts: null },
+  parked: { from: "待開工", back: "fac-triage", num: 1500, title: "先放著的任務", parked: true, opts: null },
+};
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function render(key) {
+  const s = scenes[key];
+  const app = $("#app");
+  const head = `<div class="meta"><span class="num">#${s.num}</span><span class="badge">待裁決</span><span>來源：${s.from}</span></div><h3 style="margin-top:6px">${esc(s.title)}</h3>`;
+  if (s.parked) {
+    app.innerHTML = `<div class="panel">${head}<div class="after">先放著，等廠主說開始。</div>
+      <div class="row"><button>送回分辨（fac-triage）</button><button>不做（fac-wont-do）</button></div>
+      <div class="hint" style="margin-top:6px">待開工維持現在的樣子：沒有題目區、沒有回答輸入框、不寫「找不到題目」。</div></div>`;
+    return;
+  }
+  let q = "";
+  if (s.none) q = `<div class="empty">找不到題目</div>`;
+  else if (s.whole) q = `<div class="q">${esc(s.whole)}</div>`;
+  else q = `<div class="q">${esc(s.intro)}</div>`;
+  const log = s.none ? "" : `<details class="log"><summary>執行紀錄（點開才看）</summary><pre>${esc(LOG)}</pre></details>`;
+  const words = s.opts ? `<fieldset><legend class="hint">選一個</legend>
+    ${s.opts.map((o) => `<label class="opt"><span class="t"><input type="radio" name="o" value="${o.c}"> <span class="code">${o.c}</span>${esc(o.t)}${o.rec ? '<span class="rec">工人推薦</span>' : ""}</span><div class="what">選了會怎樣：${esc(o.w)}</div></label>`).join("")}
+    <label class="opt"><span class="t"><input type="radio" name="o" value="own"> 自己寫</span><div class="what">不照上面任何一個。要在下面寫出你的決定。</div></label></fieldset>
+    <label class="hint">補充說明（可以不填）</label><textarea id="note" aria-label="補充說明"></textarea>`
+    : `<label class="hint">回答</label><textarea id="note" aria-label="回答"></textarea>`;
+  app.innerHTML = `<div class="panel">${head}${q}${log}${words}
+    <div class="row"><button class="primary" id="send" disabled>送出回答</button>
+      <button>送回分辨（fac-triage）</button><button>不做（fac-wont-do）</button><span id="msg"></span></div>
+    <div class="after" id="after">送出：在任務上留言，標籤換成 <code>${s.back}</code>，派工接著做。</div></div>`;
+  const send = $("#send"), note = $("#note");
+  const sync = () => {
+    const picked = s.opts ? document.querySelector("input[name=o]:checked") : null;
+    let ok;
+    if (!s.opts) ok = note.value.trim() !== "";
+    else if (!picked) ok = false;
+    else if (picked.value === "own") ok = note.value.trim() !== "";
+    else ok = true;
+    send.disabled = !ok;
+    $("#after").innerHTML = picked && s.opts
+      ? (picked.value === "own" ? `留言：自己寫。<br>` : `留言會寫：選 ${picked.value}：${esc(s.opts.find((o) => o.c === picked.value).t.slice(0, 30))}<br>`) + `標籤換成 <code>${s.back}</code>。`
+      : `送出：在任務上留言，標籤換成 <code>${s.back}</code>，派工接著做。`;
+  };
+  document.querySelectorAll("input[name=o]").forEach((r) => r.addEventListener("change", sync));
+  note.addEventListener("input", sync);
+  send.addEventListener("click", () => { $("#msg").innerHTML = '<span class="ok">已送出（草圖）</span>'; send.disabled = true; });
+  sync();
+}
+$("#scene").addEventListener("change", (e) => render(e.target.value));
+render("opts");
+</script>
+</body>
+</html>
