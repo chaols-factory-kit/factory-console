@@ -32,13 +32,13 @@
   - _Requirements: 5.3, 5.4, 6.6, 6.9_
   - _Boundary: 截圖_
 
-- [ ] 3. 送出
-- [ ] 3.1 `commitFeedback`
+- [x] 3. 送出
+- [x] 3.1 `commitFeedback`
   - 在 `src/server/events/writer.ts` 新增，用 Git Data API 一個 commit 放多個檔
   - 可觀察完成狀態：路徑不符 `specs/<feature>/feedback/<yyyymmdd-hhmmss>/<檔名>.(png|jpe?g|gif|webp)` 的一律不送（含 `ui/`、`..`、別的 feature）；落點永遠是 `spec/<issue>`；`locateSpecBranch` 回 `merged` 時拒絕；ref 更新失敗時回 GitHub 原文、不重試；成功時只發一次建 commit
   - _Requirements: 5.1, 5.6_
   - _Boundary: 送出_
-- [ ] 3.2 驗證、命名、整理留言與送出路由
+- [x] 3.2 驗證、命名、整理留言與送出路由
   - 新增 `src/server/annotate/submit.ts`；`routes/actions.ts` 加 `POST /api/specs/:feature/annotate`；`routes/read.ts` 加 `GET /api/specs/:feature/plans`（回每個方案的 `ok`／`error` 與方案 port 的 `origin`）
   - 可觀察完成狀態：請求驗證擋下不在清單的方案檔名、第六張圖、5 MB 加一位元組、SVG 與檔頭對不上的圖、body 超過 60 MB（413）、沒標註又沒選的請求；步驟順序是重查 → 截圖 → `commitFeedback` → `returnGate`：截圖失敗時假的 `ctx.request` 一個請求都沒收到；commit 失敗時沒有留言；退回失敗時訊息含「圖已 commit，退回沒成」與原文；成功時 `spec.json` 的 requirements 變 `generated: false`、`phase` 退回，留言含選哪一個（或「都不對，照標註重畫」）、每個標註的方案檔、selector 與文字或框座標、截圖路徑、意見原文、參考圖路徑；意見原文逐字出現；`sha` 對不上回 `STALE`；`GET /plans` 在方案沒有 `.html` 時回空清單；測試數 `listSpecFiles` 的呼叫：`GET /plans` 一次、送出不超過兩次
   - _Requirements: 3.3, 4.3, 4.4, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 1.2, 1.4_

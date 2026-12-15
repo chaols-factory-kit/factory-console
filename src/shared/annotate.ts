@@ -50,6 +50,17 @@ export interface SubmitBody {
   doc_sha: string;
 }
 
+// GET /api/specs/:feature/plans 的回應。origin 是方案 port 的網址。
+export interface PlanEntry {
+  name: string;
+  ok: boolean;
+  error?: string;
+}
+export interface PlansResponse {
+  plans: PlanEntry[];
+  origin: string;
+}
+
 export type AnnotateMode = "element" | "region" | "off";
 
 export interface Pin {

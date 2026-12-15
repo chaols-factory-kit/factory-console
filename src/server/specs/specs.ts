@@ -47,7 +47,7 @@ export interface SpecSummary {
 
 const fail = (error: string): SpecResult => ({ ok: false, error });
 
-interface ParsedSpec {
+export interface ParsedSpec {
   issue: number | null;
   phase: string | null;
   approvals: Record<Gate, GateState> | null;
@@ -155,7 +155,7 @@ export async function editSpecFile(
 
 const stamp = (now: Date) => now.toISOString().replace(/\.\d+Z$/, "Z");
 
-interface Loaded {
+export interface Loaded {
   spec: SpecFile;
   parsed: ParsedSpec & { json: Record<string, unknown>; approvals: Record<Gate, GateState>; issue: number };
   gate: Gate;
@@ -163,16 +163,18 @@ interface Loaded {
 
 // 核准與退回共用的重查：這一道 generated true、approved false，前一道 approved true，
 // spec.json 的 sha 與那一道文件的 sha 兩個都對得上。
-async function recheck(
+// preloaded：呼叫端剛讀過 listSpecFiles 時帶進來，不再讀第二次（標註送出要控制讀的次數）。
+export async function recheck(
   ctx: EventContext,
   feature: string,
   gate: string,
   sha: string,
   docSha: string,
+  preloaded?: SpecFile[],
 ): Promise<Loaded | SpecResult> {
   if (!FEATURE.test(feature)) return fail(`功能名稱不合法：${feature}`);
   if (!isGate(gate)) return fail(`不認得的道：${gate}`);
-  const files = filesOf(await ctx.reader.listSpecFiles(), feature);
+  const files = filesOf(preloaded ?? (await ctx.reader.listSpecFiles()), feature);
   const spec = files.get("spec.json");
   if (!spec) return fail(`找不到 specs/${feature}/spec.json`);
   if (spec.sha !== sha) return { ok: false, error: STALE, latest: { content: spec.content, sha: spec.sha } };
@@ -189,7 +191,7 @@ async function recheck(
   return { spec, parsed: parsed as Loaded["parsed"], gate };
 }
 
-const isLoaded = (x: Loaded | SpecResult): x is Loaded => "spec" in x;
+export const isLoaded = (x: Loaded | SpecResult): x is Loaded => "spec" in x;
 
 function nextSpecJson(l: Loaded, change: (g: GateState, json: Record<string, unknown>) => void, now: Date): string {
   const json = structuredClone(l.parsed.json);
