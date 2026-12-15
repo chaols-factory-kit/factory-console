@@ -183,7 +183,7 @@ describe("失敗訊息", () => {
 });
 
 describe("分頁看不見的 30 秒", () => {
-  it("/api/poll 是 0 次，其他每支 API 都不重複", async () => {
+  it("/api/poll 是 0 次，通知兩支照常輪詢，其他每支 API 都不重複", async () => {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
     try {
       let counting = false;
@@ -217,6 +217,12 @@ describe("分頁看不見的 30 秒", () => {
       const detail = `看不見的 30 秒內打了：${JSON.stringify(after)}`;
       expect(after[POLL_PATH] ?? 0, detail).toBe(0);
       // 其他路徑是首頁一次性的讀取，不是輪詢：照既有預算，不重複。
+      // 通知觀察者與鈴鐺筆數不看分頁看不見，照常每 10 秒一次：30 秒最多 3 次，至少 1 次。
+      for (const path of ["/api/notify-watch", "/api/notifications"]) {
+        expect(after[path] ?? 0, detail).toBeGreaterThanOrEqual(1);
+        expect(after[path] ?? 0, detail).toBeLessThanOrEqual((HOME_SECONDS * 1000) / POLL_INTERVAL_MS);
+        delete after[path];
+      }
       expect(overBudget(after), detail).toEqual([]);
     } finally {
       delete (document as unknown as { visibilityState?: unknown }).visibilityState;

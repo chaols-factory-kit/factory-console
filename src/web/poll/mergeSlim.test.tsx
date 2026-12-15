@@ -5,7 +5,6 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Console, Line, PollResponse, Task } from "../../shared/model.ts";
-import { useGateWatch } from "../notify/useGateWatch.ts";
 import { mergeSlim } from "./mergeSlim.ts";
 import { usePoll, type PollView } from "./usePoll.ts";
 
@@ -152,10 +151,6 @@ function PollProbe(p: { initial: Task[] }): ReactNode {
   view = usePoll({ active: true, info: seedInfo, search: "", tasks: p.initial });
   return null;
 }
-function WatchProbe(p: { initial: Task[] }): ReactNode {
-  useGateWatch({ info: seedInfo, onHome: false, homeTasks: p.initial, search: "", tasks: p.initial });
-  return null;
-}
 async function mount(node: ReactNode): Promise<void> {
   host = document.createElement("div");
   document.body.append(host);
@@ -200,29 +195,6 @@ describe("known 是精簡版時重讀", () => {
     expect(view.tasks![0]!.line.stations).toEqual([]);
   });
 
-  it("useGateWatch：mergeSlim 的輸出仍是精簡版", async () => {
-    answers = [[slim(10)]];
-    const before = merged.length;
-    await mount(<WatchProbe initial={[slim(10)]} />);
-    await tick(60_000);
-    const mine = merged.slice(before).filter((m) => m.incoming.some((t) => t.slim));
-    expect(mine.length).toBeGreaterThan(0);
-    expect(mine[0]!.out[0]!.slim).toBe(true);
-  });
-});
-
-describe("useGateWatch 接上 mergeSlim", () => {
-  it("非首頁自己讀到 slim：換回 ready.tasks 的完整版", async () => {
-    // useGateWatch 的輸出看不到 stations，所以包住 mergeSlim，看它拿到的 known 與回傳的值。
-    answers = [[slim(6)]];
-    const before = merged.length;
-    await mount(<WatchProbe initial={[full(6)]} />);
-    await tick(60_000);
-    const mine = merged.slice(before).filter((m) => m.incoming.some((t) => t.slim));
-    expect(mine.length).toBeGreaterThan(0);
-    expect(mine[0]!.knownHad).toEqual([6]);
-    expect(mine[0]!.out[0]!.line.stations.length).toBe(1);
-  });
 });
 
 // ---- 讀取點清單 ----
