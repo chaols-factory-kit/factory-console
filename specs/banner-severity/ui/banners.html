@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>橫幅分級 — 方案</title>
+<style>
+:root { --bg:#fff; --fg:#1b1f24; --dim:#57606a; --red:#c92a2a; --warn:#b35900; --line:#d0d7de; font-family:system-ui,"Noto Sans TC",sans-serif; }
+body.dark { --bg:#0d1117; --fg:#e6edf3; --dim:#9ba7b4; --red:#ff6b6b; --warn:#d29922; --line:#30363d; }
+body { background:var(--bg); color:var(--fg); margin:0; padding:16px; font-size:14px; }
+.tools { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+.tools button { font:inherit; padding:4px 10px; cursor:pointer; }
+.stack { display:flex; flex-direction:column; gap:12px; max-width:880px; }
+.stack.narrow { max-width:360px; }
+.b { min-width:0; overflow-wrap:anywhere; }
+.b .main { margin:0; }
+.b .sub { margin:4px 0 0; color:var(--dim); font-size:13px; font-weight:400; }
+/* 重 */
+.b-heavy { border:2px solid var(--red); border-radius:8px; padding:12px 14px; background:color-mix(in srgb,var(--red) 10%,transparent); }
+.b-heavy .main { font-size:16px; font-weight:700; }
+.b-heavy button { margin-top:8px; }
+/* 中 */
+.b-mid { border:1px solid var(--tone); border-radius:8px; padding:10px 14px; background:color-mix(in srgb,var(--tone) 8%,transparent); --tone:var(--warn); }
+.b-mid.red { --tone:var(--red); }
+.b-mid .main { font-size:14px; font-weight:700; }
+.b-mid .row { display:flex; gap:10px; align-items:center; }
+.b-mid .row > div { flex:1; min-width:0; }
+/* 輕 */
+.b-light { display:flex; gap:6px; align-items:baseline; padding:0 2px; color:var(--dim); }
+.b-light .main { font-size:13px; font-weight:600; color:var(--fg); }
+.b-light .sub { margin:0; font-size:12px; }
+.q { border:1px solid var(--line); border-radius:50%; width:18px; height:18px; font-size:12px; background:none; color:var(--dim); cursor:pointer; padding:0; }
+.status { border:1px dashed var(--line); padding:14px; border-radius:8px; color:var(--dim); }
+h2 { font-size:13px; color:var(--dim); margin:20px 0 8px; font-weight:500; }
+</style>
+</head>
+<body>
+<div class="tools">
+  <button onclick="document.body.classList.toggle('dark')">亮／暗</button>
+  <button onclick="toggle5()">重讀失敗：<span id="t5">不到 5 分鐘（輕）</span></button>
+  <button onclick="document.getElementById('s').classList.toggle('narrow')">窄螢幕</button>
+  <button onclick="longText()">極端：很長的字</button>
+  <button onclick="document.getElementById('cred').hidden=!document.getElementById('cred').hidden">切換：沒有憑證</button>
+</div>
+
+<div class="stack" id="s">
+  <div class="b b-heavy" id="cred" role="region" aria-label="沒有憑證">
+    <p class="main">⚠ 沒有憑證，大部分資料讀不到。先處理這個</p>
+    <p class="sub">憑證在控制台啟動時跑一次 gh auth token 拿。修好之後要重啟控制台，只重新整理頁面不會好。</p>
+    <button>複製給 agent</button>
+  </div>
+
+  <div class="b b-mid red" role="alert">
+    <p class="main">⚠ 額度用完</p>
+    <p class="sub" id="quota">GitHub 額度用完，12:40 恢復。畫面是 12:16 讀到的，不是最新。</p>
+  </div>
+  <div class="b b-mid" role="status">
+    <p class="main">⚠ 額度不多</p>
+    <p class="sub">GitHub 額度剩 120 次，13:00 重置。派工與工人用同一個帳號。</p>
+  </div>
+  <div class="b b-mid" role="region">
+    <p class="main">⚠ 有 2 類資料沒讀到 <span aria-hidden="true">›</span></p>
+    <p class="sub">首頁可能不完整</p>
+  </div>
+  <div class="b b-mid" role="status">
+    <div class="row">
+      <div>
+        <p class="main">⚠ 關聯讀取失敗</p>
+        <p class="sub">卡片上的擋住者可能不完整</p>
+      </div>
+      <button>重試</button>
+    </div>
+  </div>
+
+  <div id="stale"></div>
+
+  <div class="status">狀態列（橫幅都在它上面）</div>
+</div>
+
+<script>
+let five = false;
+function render() {
+  const el = document.getElementById('stale');
+  if (!five) {
+    el.innerHTML = '<div class="b b-light" role="region" aria-label="重讀失敗"><span>⚠</span><span><span class="main">重讀失敗，畫面停在 12:16</span> <span class="sub" style="display:inline">· 每 10 秒重試</span></span><button class="q" aria-label="說明">?</button></div>';
+  } else {
+    el.innerHTML = '<div class="b b-mid" role="region" aria-label="重讀失敗"><div class="row"><div><p class="main">⚠ 重讀失敗，畫面停在 12:16</p><p class="sub">每 10 秒重試</p></div><button class="q" aria-label="說明">?</button></div></div>';
+  }
+  document.getElementById('t5').textContent = five ? '滿 5 分鐘（中，排在中級最後）' : '不到 5 分鐘（輕，排在最下面）';
+}
+function toggle5() { five = !five; render(); }
+function longText() {
+  document.getElementById('quota').textContent = 'GitHub 額度用完，12:40 恢復。畫面是 12:16 讀到的，不是最新。' + 'a_very_long_unbroken_token_'.repeat(6);
+}
+render();
+</script>
+</body>
+</html>
