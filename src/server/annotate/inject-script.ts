@@ -133,14 +133,21 @@ const BODY = String.raw`
   function onOther(e) {
     if (mode !== "off") block(e);
   }
+  // pointerdown／pointerup 被 preventDefault，瀏覽器就不再發後面的 mousedown／mouseup，
+  // region 模式會拖不出框。這兩個只擋傳遞，不取消預設行為。
+  function onPointer(e) {
+    if (mode === "off") return;
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+  }
 
   // capture 階段、掛在 window：比方案自己的處理早。標註模式開著時方案自己的處理不被觸發。
   window.addEventListener("click", onClick, true);
   window.addEventListener("mousedown", onMouseDown, true);
   window.addEventListener("mousemove", onMouseMove, true);
   window.addEventListener("mouseup", onMouseUp, true);
-  window.addEventListener("pointerdown", onOther, true);
-  window.addEventListener("pointerup", onOther, true);
+  window.addEventListener("pointerdown", onPointer, true);
+  window.addEventListener("pointerup", onPointer, true);
   window.addEventListener("dblclick", onOther, true);
   window.addEventListener("contextmenu", onOther, true);
   window.addEventListener("submit", onOther, true);
