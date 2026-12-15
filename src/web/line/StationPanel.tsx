@@ -115,16 +115,34 @@ export function StationPanel({
   task: taskProp,
   onDone,
   actions = true,
+  traceOnly = false,
 }: {
   station: StationView;
   pulls: PullRequest[];
   task?: Task;
   onDone?: () => void;
   actions?: boolean;
+  // 任務頁的「經過」：只畫站名與動作紀錄，不畫風險說明、證據、PR 與其他紀錄。
+  traceOnly?: boolean;
 }): ReactNode {
   const task = actions ? taskProp : undefined;
   const done = onDone ? { onDone } : {};
   const openPulls = pulls.filter((p) => p.state === "open");
+  if (traceOnly) {
+    return (
+      <section className="station-panel" aria-label={`${station.station}站的資訊`}>
+        <Card withBorder mt="sm">
+          <Title order={3} size="h4">
+            <StationName box={station.station}>
+              站{station.current ? "（現在）" : station.visited ? "（走過）" : "（沒走過）"}
+            </StationName>
+          </Title>
+          {!station.visited && station.not_visited_note ? <MText className="not-visited">{station.not_visited_note}</MText> : null}
+          <TraceCard trace={station.trace ?? null} />
+        </Card>
+      </section>
+    );
+  }
   return (
     <section className="station-panel" aria-label={`${station.station}站的資訊`}>
       <Card withBorder mt="sm">

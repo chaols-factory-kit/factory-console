@@ -129,7 +129,7 @@ describe("任務頁的快取標示", () => {
       init?.method === "POST" ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ ...task(5), body: "新內文" }), { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const host = await mount(<TaskPage number={5} raw="5" tasks={[task(5, "2026-01-01T00:48:00Z"), task(6)]} now={NOW} />);
+    const host = await mount(<TaskPage number={5} raw="5" tasks={[task(5, "2026-01-01T00:48:00Z"), task(6)]} now={NOW} initialTab="task" />);
     expect(host.textContent).toContain("12 分鐘前更新");
     expect(host.textContent).toContain("內文還在");
     await act(async () => {
