@@ -5,6 +5,7 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { UPDATE_LOG_LOAD_KEYS } from "../load/pageNeeds.ts";
 import { initialLoad, type LoadState } from "../load/useLoad.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import {
   EMPTY_FILTER,
@@ -96,16 +97,15 @@ function Row({
   mobile: boolean;
 }): ReactNode {
   // 手機沒有任務頁，沒有規格的一則不放動作；有規格的連手機規格頁。
-  const action =
-    item.spec !== null ? (
-      <a className="ul-go" href={mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter)} aria-label={`看規格：${item.title}`}>
-        看規格
-      </a>
-    ) : mobile ? null : (
-      <a className="ul-go" href={`#/task/${item.issue}`} aria-label={`看任務：${item.title}`}>
-        看任務
-      </a>
-    );
+  const action = SHOWCASE ? null : item.spec !== null ? (
+    <a className="ul-go" href={mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter)} aria-label={`看規格：${item.title}`}>
+      看規格
+    </a>
+  ) : mobile ? null : (
+    <a className="ul-go" href={`#/task/${item.issue}`} aria-label={`看任務：${item.title}`}>
+      看任務
+    </a>
+  );
   const title =
     item.summary === "" ? (
       <div className="ul-x ul-t">
@@ -116,7 +116,7 @@ function Row({
         <span>{item.title}</span>
       </UnstyledButton>
     );
-  const thumbs = (
+  const thumbs = SHOWCASE ? null : (
     <div className="ul-ms">
       <Thumbs evidence={item.evidence} onOpen={onOpen} />
     </div>
@@ -224,7 +224,9 @@ function Loading(): ReactNode {
 }
 
 const initialFilter = (): Filter => {
-  const fromUrl = parseFilter(window.location.hash);
+  const parsed = parseFilter(window.location.hash);
+  // 展示版沒有證據篩選：網址帶 ev 也不套用，否則整份清單會被濾空。
+  const fromUrl = SHOWCASE ? { ...parsed, evidence: [] } : parsed;
   return isFilterActive(fromUrl) ? fromUrl : viewState.filter;
 };
 
@@ -331,13 +333,15 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
           onToggle={(k) => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}
           onClear={() => setFilter({ ...filter, kinds: [] })}
         />
-        <Menu
-          name="證據"
-          options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
-          selected={filter.evidence}
-          onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
-          onClear={() => setFilter({ ...filter, evidence: [] })}
-        />
+        {SHOWCASE ? null : (
+          <Menu
+            name="證據"
+            options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
+            selected={filter.evidence}
+            onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
+            onClear={() => setFilter({ ...filter, evidence: [] })}
+          />
+        )}
         <TextInput
           className="ul-search"
           classNames={{ input: "ul-ctl" }}
@@ -405,7 +409,7 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
           </UnstyledButton>
         </nav>
       ) : null}
-      {box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
+      {SHOWCASE || box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </div>
   );
 }
