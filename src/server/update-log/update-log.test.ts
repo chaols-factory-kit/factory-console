@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IssueRef, PullInfo, SpecFile } from "../source/types.ts";
-import { composeUpdateLog, parseSpecUpdate, parseTaskUpdate } from "./update-log.ts";
+import { composeUpdateLog, evidencePullNumbers, parseSpecUpdate, parseTaskUpdate } from "./update-log.ts";
 
 let n = 0;
 const issue = (number: number, over: Partial<IssueRef> = {}): IssueRef => ({
@@ -115,8 +115,38 @@ describe("composeUpdateLog", () => {
         spec: "a",
         minor: false,
         missing: false,
+        evidence: [],
       },
     ]);
+  });
+
+  it("evidence：主任務與子任務每個已合併 PR 各挑一次，接起來；沒合併的不算；沒有內容回 []", () => {
+    const issues = [issue(1), issue(2, { parent: 1 }), issue(3, { parent: 1 })];
+    const pulls = [
+      pull(1, { head_sha: "aaa1111" }),
+      pull(2, { head_sha: "bbb2222" }),
+      pull(3, { head_sha: "ccc3333", state: "open" }),
+    ];
+    const ev = new Map([
+      [1001, [{ name: "aaa1111/shots/a.png", size: 1 }]],
+      [1002, [{ name: "bbb2222/run1/v.webm", size: 1 }, { name: "bbb2222/shots/b.png", size: 1 }]],
+      [1003, [{ name: "ccc3333/shots/c.png", size: 1 }]],
+    ]);
+    const out = composeUpdateLog(issues, pulls, [], ev);
+    expect(out).toHaveLength(1);
+    expect(out[0]?.evidence.map((e) => e.path)).toEqual([
+      "aaa1111/shots/a.png",
+      "bbb2222/shots/b.png",
+      "bbb2222/run1/v.webm",
+    ]);
+    expect(out[0]?.evidence.map((e) => e.pull)).toEqual([1001, 1002, 1002]);
+    expect(composeUpdateLog(issues, pulls, [], new Map())[0]?.evidence).toEqual([]);
+  });
+
+  it("evidencePullNumbers：只列已關主任務與它子任務的已合併 PR", () => {
+    const issues = [issue(1), issue(2, { parent: 1 }), issue(5, { state: "open", closed_at: undefined })];
+    const pulls = [pull(1), pull(2), pull(5), pull(9, { state: "closed" })];
+    expect(evidencePullNumbers(issues, pulls)).toEqual([1001, 1002]);
   });
 
   it("minor true 進小事：minor、不是漏寫、說明是空的", () => {
