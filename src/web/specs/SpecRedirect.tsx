@@ -8,10 +8,10 @@ import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 export function redirectTarget(
   name: string,
   issue: number | null,
-  openTasks: readonly Pick<Task, "number">[],
+  tasks: readonly Pick<Task, "number" | "state">[],
   shipped: readonly { issue: number; spec: string | null }[],
 ): string {
-  if (issue !== null && openTasks.some((t) => t.number === issue)) return `#/task/${issue}/spec`;
+  if (issue !== null && tasks.some((t) => t.number === issue && t.state === "open")) return `#/task/${issue}/spec`;
   const item = shipped.find((i) => i.spec === name && (issue === null || i.issue === issue)) ?? shipped.find((i) => i.spec === name);
   return item === undefined ? "#/update-log" : `#/update-log/${item.issue}`;
 }
@@ -26,7 +26,7 @@ async function readJson<T>(url: string): Promise<T | null> {
 }
 
 // 讀規格與更新日誌，然後換掉網址。讀不到的當作找不到對應，導到更新日誌。
-export function SpecRedirect({ name, tasks }: { name: string; tasks: readonly Pick<Task, "number">[] }): ReactNode {
+export function SpecRedirect({ name, tasks }: { name: string; tasks: readonly Pick<Task, "number" | "state">[] }): ReactNode {
   const [done, setDone] = useState(false);
   useReadyWhen("spec", done);
   useEffect(() => {
@@ -34,7 +34,7 @@ export function SpecRedirect({ name, tasks }: { name: string; tasks: readonly Pi
     void (async () => {
       const feature = await readJson<SpecFeature>(`/api/specs/${encodeURIComponent(name)}`);
       const issue = feature?.issue ?? null;
-      const open = issue !== null && tasks.some((t) => t.number === issue);
+      const open = issue !== null && tasks.some((t) => t.number === issue && t.state === "open");
       const log = open ? null : await readJson<UpdateLogResponse>("/api/update-log");
       if (!alive) return;
       window.location.replace(redirectTarget(name, issue, tasks, log?.items ?? []));

@@ -11,15 +11,20 @@ const shipped = [
 
 describe("舊網址 #/specs/<名稱> 導向", () => {
   it("來源任務還開著：規格站", () => {
-    expect(redirectTarget("alpha", 9, [{ number: 9 }], shipped)).toBe("#/task/9/spec");
+    expect(redirectTarget("alpha", 9, [{ number: 9, state: "open" }], shipped)).toBe("#/task/9/spec");
   });
 
   it("已上線：那一則的規格頁", () => {
-    expect(redirectTarget("done-one", 5, [{ number: 9 }], shipped)).toBe("#/update-log/5");
+    expect(redirectTarget("done-one", 5, [{ number: 9, state: "open" }], shipped)).toBe("#/update-log/5");
+  });
+
+  it("任務清單帶著已關掉的任務：不當成還開著，導到更新日誌那一則", () => {
+    expect(redirectTarget("done-one", 5, [{ number: 5, state: "closed" }], shipped)).toBe("#/update-log/5");
+    expect(redirectTarget("alpha", 9, [{ number: 9, state: "open" }], shipped)).toBe("#/task/9/spec");
   });
 
   it("找不到對應：更新日誌", () => {
-    expect(redirectTarget("nope", null, [{ number: 9 }], shipped)).toBe("#/update-log");
+    expect(redirectTarget("nope", null, [{ number: 9, state: "open" }], shipped)).toBe("#/update-log");
     expect(redirectTarget("alpha", 9, [], shipped)).toBe("#/update-log");
   });
 
