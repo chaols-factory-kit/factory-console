@@ -12,7 +12,6 @@ export const PENDING: string[] = [];
 // 用量頁第二區的圖（長條、階梯、折線）同理：座標算出來的幾何，不是圖示。設計定了手寫 SVG、不加圖表套件（usage-timeline 6.6）。
 const SVG_EXEMPT = [
   "line/LineView.tsx",
-  "relations/BlockedGraph.tsx",
   "usage/timeline/UsageBars.tsx",
   "usage/timeline/WorkersStep.tsx",
   "usage/timeline/QuotaLine.tsx",
@@ -75,9 +74,8 @@ describe("圖示守門 scan", () => {
     expect(scan("a.tsx", 'import * as T from "@tabler/icons-react";')).toContain("a.tsx 整包或預設匯入 tabler");
     expect(scan("a.tsx", 'import T from "@tabler/icons-react";')).toContain("a.tsx 整包或預設匯入 tabler");
   });
-  it("連線例外：LineView、BlockedGraph 的 <path 不報錯", () => {
+  it("連線例外：LineView 的 <path 不報錯", () => {
     expect(scan("line/LineView.tsx", '<path className="edge-line" d={d} />')).toEqual([]);
-    expect(scan("relations/BlockedGraph.tsx", '<path className="edge-head" d={d} />')).toEqual([]);
     expect(scan("other.tsx", '<path d={d} />')).toHaveLength(1);
   });
   it("註解裡的符號不報錯", () => {

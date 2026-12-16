@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { Providers } from "../Providers.tsx";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Line, Task } from "../../shared/model.ts";
-import { LegacyTaskPage as TaskPage } from "../task/LegacyTaskPage.tsx";
 import { useFullTask, type FullTask } from "./useFullTask.ts";
 
 beforeAll(() => {
@@ -130,51 +129,5 @@ describe("useFullTask", () => {
     expect(last.state).toBe("ready");
     expect(last.task!.title).toBe("poll 二");
     expect(last.task!.body).toBe("完整內文-6");
-  });
-});
-
-// 與 App 的 TaskRoute 一樣：useFullTask 把精簡版換成完整版，再把進度交給任務頁。
-function Route({ task }: { task: Task }): ReactNode {
-  const full = useFullTask(task);
-  const tasks = [full.task ?? task];
-  return (
-    <TaskPage
-      number={task.number}
-      raw={String(task.number)}
-      tasks={tasks}
-      now="2026-01-02T00:00:00Z"
-      full={{ state: full.state, reason: full.reason, retry: full.retry }}
-    />
-  );
-}
-
-describe("任務頁打開精簡版任務", () => {
-  const page = (t: Task): ReactNode => <Route task={t} />;
-
-  it("讀取中沒有站與時間線；成功後有", async () => {
-    let release: (r: Response) => void = () => {};
-    stubFetch(() => new Promise<Response>((r) => (release = r)));
-    await mount(page(make(7)));
-    expect(host!.textContent).toContain("讀取中");
-    expect(host!.querySelector("#detail-timeline")).toBeNull();
-    expect(host!.querySelector("#detail-stations")).toBeNull();
-    await act(async () => release(new Response(JSON.stringify(fullOf(7)))));
-    expect(host!.querySelector("#detail-timeline")).not.toBeNull();
-    expect(host!.querySelector("#detail-stations")).not.toBeNull();
-    // 內文在「任務」分頁，不在「經過」。
-    const taskTab = [...host!.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === "任務")!;
-    await act(async () => taskTab.click());
-    expect(host!.textContent).toContain("完整內文-7");
-    expect(calls.filter((u) => u === "/api/tasks/7")).toHaveLength(1);
-  });
-
-  it("失敗畫回應原文與重試，按了再發一次", async () => {
-    stubFetch(() => new Response("原文錯誤", { status: 500 }));
-    await mount(page(make(8)));
-    expect(host!.textContent).toContain("原文錯誤");
-    expect(host!.querySelector("#detail-timeline")).toBeNull();
-    const btn = [...host!.querySelectorAll("button")].find((b) => b.textContent === "重試")!;
-    await act(async () => btn.click());
-    expect(calls.filter((u) => u === "/api/tasks/8")).toHaveLength(2);
   });
 });
