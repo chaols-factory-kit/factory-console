@@ -4,7 +4,9 @@ import type { Source } from "../config.ts";
 import type { NotifyCache } from "../notify/cache.ts";
 import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
-import { applyChange, gatesToClose, resolveSeedScript } from "../poll/overlay.ts";
+import { join } from "node:path";
+import { readTraceIndex } from "../local/traces.ts";
+import { applyChange, gatesToClose, mergeTraces, resolveSeedScript } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 import type { LineContext } from "./read.ts";
@@ -19,12 +21,13 @@ export function simulatedReader(
   source: Source,
   seedDir: string | undefined,
   query: (name: string) => string | undefined,
-): { fail: true } | { fail: false; reader: ReadSource } {
+): { fail: true } | { fail: false; reader: ReadSource; traces?: string } {
   if (source !== "seed" || !seedDir) return { fail: false, reader };
   const sim = resolveSeedScript(seedDir, query("seed-script"), query("step"));
   if (sim.fail) return { fail: true };
   const base = sim.change ? closeSpecGates(applyChange(reader, sim.change), gatesToClose(sim.change)) : reader;
-  return { fail: false, reader: seedFailsQueue(query("seed-fail")) ? failSeedQueue(base) : base };
+  const out = seedFailsQueue(query("seed-fail")) ? failSeedQueue(base) : base;
+  return sim.change?.traces === undefined ? { fail: false, reader: out } : { fail: false, reader: out, traces: sim.change.traces };
 }
 
 // ?seed-fail=queue（逗號分隔裡有 queue）。只有 seed 模式才會呼叫。
@@ -89,7 +92,10 @@ export function registerPollRoutes(
       const source = sim.reader;
       const useMemo = opts.source === "seed" ? undefined : memo;
       // 只讀開著的。沒有 open 參數等於空的。
-      const read = await lightRead(source, line, now, useMemo, parseOpen(c.req.query("open") ?? ""));
+      // 變化檔帶動作紀錄目錄：這一次的重讀多出那幾輪（opts.seedDir 在 seed 模式才有 traces）。
+      const extra = sim.traces !== undefined && opts.seedDir ? readTraceIndex(join(opts.seedDir, "poll", sim.traces)) : undefined;
+      const seen = extra ? { ...line, traces: () => mergeTraces(line.traces(), extra) } : line;
+      const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""));
       // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整（沒有缺口）才餵，只放開著的任務。
       if (opts.openCache && source === reader && read.gaps.length === 0) {
         opts.openCache.feed({ now, tasks: read.tasks.filter((t) => t.state === "open") });

@@ -528,15 +528,23 @@ describe("seed-verify", () => {
     };
 
     it("拿掉動作紀錄，沒有該補的就失敗並指出檔名與 0 筆", () => {
-      const r = withTraces((dir) => rmSync(join(dir, "traces", "t321-hold-fast-triage.json")), `${NAME} 套用後要有至少 1 筆該補的`);
+      const r = withTraces((dir) => rmSync(join(dir, "poll", "hold-fast-traces", "t321-hold-fast-triage.json")), `${NAME} 套用後要有至少 1 筆該補的`);
       expect(r.stderr).toContain("符合 0 筆");
+    });
+
+    it("那一輪打開頁面時就有（放在 traces/），輪數沒有變多，就不算該補的", () => {
+      withTraces((dir) => {
+        const from = join(dir, "poll", "hold-fast-traces", "t321-hold-fast-triage.json");
+        writeFileSync(join(dir, "traces", "t321-hold-fast-triage.json"), readFileSync(from, "utf8"));
+        rmSync(from);
+      }, `${NAME} 套用後要有至少 1 筆該補的`);
     });
 
     it("兩筆都換成有動作紀錄，沒有不補的就失敗並指出檔名與 0 筆", () => {
       const r = withTraces((dir) => {
-        const from = join(dir, "traces", "t321-hold-fast-triage.json");
+        const from = join(dir, "poll", "hold-fast-traces", "t321-hold-fast-triage.json");
         const text = readFileSync(from, "utf8");
-        writeFileSync(join(dir, "traces", "t322-hold-fast-triage.json"), text.replaceAll("321", "322"));
+        writeFileSync(join(dir, "poll", "hold-fast-traces", "t322-hold-fast-triage.json"), text.replaceAll("321", "322"));
       }, `${NAME} 套用後要有至少 1 筆不補的`);
       expect(r.stderr).toContain("符合 0 筆");
       expect(r.stderr).not.toContain("要有至少 1 筆該補的");
@@ -544,7 +552,7 @@ describe("seed-verify", () => {
 
     it("動作紀錄的開始時間早於 place.since 就不算該補的", () => {
       withTraces((dir) => {
-        const p = join(dir, "traces", "t321-hold-fast-triage.json");
+        const p = join(dir, "poll", "hold-fast-traces", "t321-hold-fast-triage.json");
         writeFileSync(p, readFileSync(p, "utf8").replaceAll("17961993", "17961000"));
       }, `${NAME} 套用後要有至少 1 筆該補的`);
     });
@@ -924,7 +932,7 @@ describe("seed-verify", () => {
 
   // 動作紀錄的十種情況：把那一種的檔案移走，要失敗並指出缺哪一種。
   const traceCases = [
-    ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json", "t321-hold-fast-triage.json"]],
+    ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json"]],
     ["一站至少 12 輪", ["t112-implement-many-rounds.json"]],
     ["失敗至少 2 輪的一站", ["t112-implement-many-rounds.json"]],
     ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json"]],

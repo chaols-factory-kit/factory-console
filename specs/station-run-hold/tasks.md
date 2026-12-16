@@ -10,6 +10,7 @@
   - _Requirements: 4.1, 4.2_
   - _Boundary: 初始資料與預覽情境_
   - _偏離原計畫：「輪數比套用前多」要兩次輪詢才看得到，靜態的 `seed:verify` 查不到，所以檢查只看「開始時間不早於 place.since」。輪數那一條留給預覽與後面的單元測試。_
+  - _偏離原計畫：第 3 塊的預覽證據退回，原因是動作紀錄放在 `seed/traces/`，打開頁面時那一輪就已經有，輪數沒有比套用前多，補顯示永遠不開。改成會補那一筆的動作紀錄放 `seed/poll/hold-fast-traces/`，變化檔 `hold-fast.json` 用 `traces` 指到它，`/api/poll` 套用變化時才把它接進來；`seed:verify` 現在也檢查輪數比打開頁面時多。_
 - [x] 1.2 `seed:verify` 檢查與預覽情境登記
   - `scripts/seed-verify.mjs` 的變化檔清單加 `hold-fast`，加兩條檢查（design 6.3）
   - `scripts/seed-verify.test.mjs` 加對應的失敗案例
