@@ -9,11 +9,11 @@ export function Pager({ queue, number }: { queue: Task[]; number: number }): Rea
   if (n.index === null) return null;
   return (
     <nav className="decide-pager" aria-label="決定清單的前後">
-      {n.prev === null ? null : <a href={`#/decide/${n.prev.number}`}>上一筆 #{n.prev.number}</a>}
+      {n.prev === null ? null : <a href={`#/task/${n.prev.number}`}>上一筆 #{n.prev.number}</a>}
       <span className="decide-pager-count">
         {n.index + 1} / {n.total}
       </span>
-      {n.next === null ? null : <a href={`#/decide/${n.next.number}`}>下一筆 #{n.next.number}</a>}
+      {n.next === null ? null : <a href={`#/task/${n.next.number}`}>下一筆 #{n.next.number}</a>}
     </nav>
   );
 }

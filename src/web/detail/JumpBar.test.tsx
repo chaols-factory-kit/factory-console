@@ -9,7 +9,7 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { TaskPage } from "../task/TaskPage.tsx";
+import { LegacyTaskPage as TaskPage } from "../task/LegacyTaskPage.tsx";
 import { JumpBar } from "./JumpBar.tsx";
 
 beforeAll(() => {

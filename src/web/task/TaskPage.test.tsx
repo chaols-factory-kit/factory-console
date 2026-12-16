@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { join, resolve } from "node:path";
-import { act } from "react";
+import { act, useEffect, useState } from "react";
 import type { Root } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Task } from "../../shared/model.ts";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Station, Task } from "../../shared/model.ts";
+import { keyOfStation, STATION_KEYS, stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { createApp } from "../../server/app.ts";
 import { loadDispatchTable } from "../../server/line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../../server/local/dispatch-state.ts";
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
+import { parseRoute } from "../route.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TaskPage } from "./TaskPage.tsx";
 
@@ -24,6 +26,11 @@ beforeAll(() => {
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  window.location.hash = "";
 });
 
 afterEach(() => {
@@ -52,16 +59,44 @@ const app = createApp({
 });
 const tasks = ((await (await app.request("/api/tasks", { headers: { Host: "127.0.0.1:4870" } })).json()) as { tasks: Task[] }).tasks;
 
-// 一筆在等廠主回答的任務（待補充，「決定」有「回答」輸入框）。
+// 一筆在等廠主回答的任務（待補充，有「回答」輸入框）。
 const asking = tasks.find((x) => x.state === "open" && x.place?.state === "waiting" && x.status_labels.length === 1 && x.status_labels[0] === "fac-needs-info")!;
-// 另一筆在等廠主的。
 const other = tasks.find((x) => x.state === "open" && x.place?.state === "waiting" && x.number !== asking.number)!;
-// 沒在等廠主的開著的任務。
-const idle = tasks.find((x) => x.state === "open" && x.place?.state !== "waiting")!;
+const closedTask = tasks.find((x) => x.state === "closed")!;
 const reread = (): Task[] => tasks.map((x) => ({ ...x }));
 
+// 一筆走過入口到審查、現在在實作、沒在等的任務：入口、分辨、規格以外都看得到「能點」與「不能點」。
+function walking(current: Station, visited: Station[]): Task {
+  const base = structuredClone(tasks.find((x) => x.state === "open" && x.place?.state !== "waiting" && x.line != null)!);
+  base.line.current = current;
+  for (const s of base.line.stations) {
+    s.visited = visited.includes(s.station);
+    s.current = s.station === current;
+  }
+  base.place = { ...base.place!, box: current as never, state: "running" };
+  return base;
+}
+
 let root: Root;
-async function mount(number: number, list: Task[] = tasks, extra: Partial<Parameters<typeof TaskPage>[0]> = {}): Promise<{ host: HTMLElement; render: (n: number, l: Task[]) => Promise<void> }> {
+// 把網址的 hash 接到 TaskPage 的 station，像 App 那樣：hashchange 才換路由。
+function Routed({ list, number, extra }: { list: Task[]; number: number; extra: Partial<Parameters<typeof TaskPage>[0]> }) {
+  const [r, setR] = useState(() => parseRoute(window.location.hash));
+  useEffect(() => {
+    const on = (): void => setR(parseRoute(window.location.hash));
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const station = r.page === "task" ? r.station : null;
+  return <TaskPage number={number} raw={String(number)} tasks={list} now="2026-01-01T00:00:00Z" repo="seed/example" station={station} {...extra} />;
+}
+
+async function mount(
+  number: number,
+  list: Task[] = tasks,
+  hash = `#/task/${number}`,
+  extra: Partial<Parameters<typeof TaskPage>[0]> = {},
+): Promise<{ host: HTMLElement; render: (n: number, l: Task[]) => Promise<void> }> {
+  window.location.hash = hash;
   const host = document.createElement("div");
   document.body.append(host);
   root = createTestRoot(host);
@@ -69,20 +104,26 @@ async function mount(number: number, list: Task[] = tasks, extra: Partial<Parame
     await act(async () => {
       root.render(
         <Providers>
-          <TaskPage number={n} raw={String(n)} tasks={l} now="2026-01-01T00:00:00Z" repo="seed/example" {...extra} />
+          <Routed list={l} number={n} extra={extra} />
         </Providers>,
       );
     });
   };
   await render(number, list);
+  await act(async () => {});
   return { host, render };
 }
-const tab = (host: HTMLElement, name: string): HTMLElement =>
-  [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務頁分頁"] [role="tab"]')].find((t) => t.textContent === name)!;
-const selected = (host: HTMLElement): string[] =>
-  [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務頁分頁"] [role="tab"][aria-selected="true"]')].map((t) => t.textContent ?? "");
-const pick = async (host: HTMLElement, name: string): Promise<void> => {
-  await act(async () => tab(host, name).click());
+
+const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"]')];
+const tabOf = (host: HTMLElement, key: StationKey): HTMLElement => tabs(host).find((t) => t.dataset.station === key)!;
+const selected = (host: HTMLElement): string[] => tabs(host).filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.dataset.station ?? "");
+const click = async (host: HTMLElement, key: StationKey): Promise<void> => {
+  await act(async () => tabOf(host, key).click());
+};
+const keyDown = async (el: HTMLElement, key: string): Promise<void> => {
+  await act(async () => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  });
 };
 const box = (host: HTMLElement): HTMLTextAreaElement | null => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="回答"]');
 const type = async (el: HTMLTextAreaElement, value: string): Promise<void> => {
@@ -93,89 +134,184 @@ const type = async (el: HTMLTextAreaElement, value: string): Promise<void> => {
   });
 };
 
-describe("TaskPage 的分頁", () => {
-  it("等廠主的任務開「決定」，沒在等的開「經過」", async () => {
-    const a = await mount(asking.number);
-    expect(selected(a.host)).toEqual(["決定"]);
-    document.body.innerHTML = "";
-    const b = await mount(idle.number);
-    expect(selected(b.host)).toEqual(["經過"]);
-  });
-
-  it("路由是 decide：沒在等的任務也開「決定」", async () => {
-    const { host } = await mount(idle.number, tasks, { fromDecide: true });
-    expect(selected(host)).toEqual(["決定"]);
-    expect(host.textContent).toContain(`#${idle.number} 現在沒有要你決定的事`);
-  });
-
-  it("分頁不進網址", async () => {
-    const before = window.location.hash;
+describe("分頁列", () => {
+  it("role=tablist，一排七格，選中的 aria-selected 而且只有一個", async () => {
     const { host } = await mount(asking.number);
-    await pick(host, "經過");
-    await pick(host, "任務");
-    expect(window.location.hash).toBe(before);
+    expect(host.querySelectorAll('[role="tablist"][aria-label="任務的站"]')).toHaveLength(1);
+    expect(tabs(host)).toHaveLength(7);
+    expect(tabs(host).map((t) => t.dataset.station)).toEqual([...STATION_KEYS]);
+    expect(selected(host)).toHaveLength(1);
   });
 
-  it("只掛載選中的分頁：「決定」沒有經過的塊，「經過」「任務」沒有風險說明與按鈕", async () => {
+  it("選中的不只靠顏色：前面有符號，class 也不同", async () => {
     const { host } = await mount(asking.number);
-    expect(host.querySelector('[data-block="risk-note"]')).not.toBeNull();
-    expect(host.querySelector('[data-block="walked"]')).toBeNull();
-    expect(host.querySelector('[data-block="relations"]')).toBeNull();
-    for (const name of ["經過", "任務"]) {
-      await pick(host, name);
-      expect(host.querySelector('[data-block="risk-note"]'), name).toBeNull();
-      expect(host.querySelector('[data-block="stepback"]'), name).toBeNull();
-      const buttons = [...host.querySelectorAll("button")].filter(
-        (b) => b.getAttribute("role") !== "tab" && !b.className.includes("help-button") && !b.hasAttribute("data-jump") && !b.hasAttribute("data-factory-toggle") && !b.hasAttribute("data-body-toggle"),
-      );
-      expect(buttons.map((b) => b.textContent), name).toEqual([]);
-    }
+    const sel = tabs(host).find((t) => t.getAttribute("aria-selected") === "true")!;
+    expect(sel.className).toContain("line-tab-selected");
+    // 選中的那一格前面是向右的箭頭圖示，其他格不是。
+    expect(sel.querySelector(".line-tab-mark svg")).not.toBeNull();
+    const arrow = (el: Element): string => el.querySelector(".line-tab-mark svg")?.getAttribute("class") ?? "";
+    for (const t of tabs(host).filter((x) => x !== sel)) expect(arrow(t)).not.toBe(arrow(sel));
   });
 
-  it("重讀（換一份 tasks）之後選中的分頁不變", async () => {
-    const { host, render } = await mount(asking.number);
-    await pick(host, "經過");
-    await render(asking.number, reread());
-    expect(selected(host)).toEqual(["經過"]);
-    await pick(host, "任務");
-    await render(asking.number, reread());
-    expect(selected(host)).toEqual(["任務"]);
+  it("不能點的站 aria-disabled，而且寫原因", async () => {
+    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    const review = tabOf(host, "review");
+    expect(review.getAttribute("aria-disabled")).toBe("true");
+    expect(review.textContent).toContain("還沒走到");
+    expect(tabOf(host, "implement").getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("任務從在等變成沒在等：廠主選的分頁不跳", async () => {
-    const { host, render } = await mount(asking.number);
-    expect(selected(host)).toEqual(["決定"]);
-    const cleared = tasks.map((x) => (x.number === asking.number ? { ...x, place: { ...x.place!, state: "running" as const } } : x));
-    await render(asking.number, cleared);
-    expect(selected(host)).toEqual(["決定"]);
-  });
-
-  it("換任務重算預設", async () => {
-    const { host, render } = await mount(asking.number);
-    await pick(host, "任務");
-    await render(idle.number, tasks);
-    expect(selected(host)).toEqual(["經過"]);
+  it("左右鍵只在能點的站之間移動", async () => {
+    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const states = stationStates(t, null).stations;
+    const enabled = states.filter((s) => s.status === "walked" || s.status === "current" || s.status === "waiting").map((s) => s.key);
+    expect(enabled.length).toBeGreaterThanOrEqual(3);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/${enabled[0]}`);
+    expect(selected(host)).toEqual([enabled[0]]);
+    await keyDown(tabOf(host, enabled[0]!), "ArrowRight");
+    expect(selected(host)).toEqual([enabled[1]]);
+    await keyDown(tabOf(host, enabled[1]!), "ArrowLeft");
+    expect(selected(host)).toEqual([enabled[0]]);
+    // 最後一個再往右回到第一個，不會落到不能點的站。
+    await keyDown(tabOf(host, enabled[0]!), "End");
+    expect(selected(host)).toEqual([enabled[enabled.length - 1]]);
+    await keyDown(tabOf(host, enabled[enabled.length - 1]!), "ArrowRight");
+    expect(selected(host)).toEqual([enabled[0]]);
   });
 });
 
-describe("TaskPage 的草稿", () => {
-  it("在「決定」打字，切到「經過」再切回，字還在；沒有寫 localStorage", async () => {
+describe("網址", () => {
+  it("沒帶站名：開現在的站，網址補成 #/task/<編號>/<站>", async () => {
+    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    expect(selected(host)).toEqual(["implement"]);
+    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+  });
+
+  it("站名認不得：開現在的站，網址補好", async () => {
+    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/nothing`);
+    expect(selected(host)).toEqual(["implement"]);
+    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+  });
+
+  it("點分頁網址跟著變，而且不新增歷史", async () => {
+    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    const before = window.history.length;
+    await click(host, "triage");
+    expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
+    expect(selected(host)).toEqual(["triage"]);
+    await click(host, "intake");
+    expect(window.location.hash).toBe(`#/task/${t.number}/intake`);
+    expect(window.history.length).toBe(before);
+  });
+
+  it("重新整理（重掛）停在同一站", async () => {
+    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    await click(host, "triage");
+    document.body.innerHTML = "";
+    const again = await mount(t.number, [t], window.location.hash);
+    expect(selected(again.host)).toEqual(["triage"]);
+  });
+
+  it("指到還沒走到的站：開現在的站，上方寫「還沒走到…」，網址補成現在的站", async () => {
+    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/verify`);
+    expect(selected(host)).toEqual(["implement"]);
+    expect(host.querySelector(".task-head-notice")?.textContent).toContain("還沒走到");
+    expect(host.querySelector(".task-head-notice")?.textContent).toContain("驗證");
+    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+  });
+
+  it("已關任務開最後走到的站", async () => {
+    const { host } = await mount(closedTask.number);
+    const last = stationStates(closedTask, null).current;
+    expect(selected(host)).toEqual([last]);
+    expect(window.location.hash).toBe(`#/task/${closedTask.number}/${last}`);
+  });
+
+  it("等你決定的任務沒帶站名：開它停下來的那一站", async () => {
+    const review = tasks.find((x) => x.place?.box === "審查關卡" && x.state === "open")!;
+    const { host } = await mount(review.number);
+    expect(selected(host)).toEqual(["review"]);
+  });
+
+  it("等你決定而判不出站（待補充沒有來源）：開現在的站，決定的按鈕照樣在", async () => {
+    const { host } = await mount(asking.number);
+    expect(selected(host)).toEqual([stationStates(asking, null).current]);
+    expect(box(host)).not.toBeNull();
+  });
+});
+
+describe("往下一站的提示", () => {
+  it("輪詢帶來新的現在的站：不跳，只出「已經到…了，去看」附連結", async () => {
+    const t = walking("審查", ["入口", "分辨", "實作", "審查"]);
+    const { host, render } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    expect(selected(host)).toEqual(["triage"]);
+    expect(host.querySelector(".line-moved")).toBeNull();
+    const next = walking("驗證", ["入口", "分辨", "實作", "審查", "驗證"]);
+    next.number = t.number;
+    await render(t.number, [next]);
+    expect(selected(host)).toEqual(["triage"]);
+    const moved = host.querySelector(".line-moved")!;
+    expect(moved.textContent).toContain("已經到驗證了");
+    expect(moved.querySelector("a")?.getAttribute("href")).toBe(`#/task/${t.number}/verify`);
+    expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
+  });
+
+  it("沒有新站就沒有提示", async () => {
+    const { host, render } = await mount(asking.number);
+    await render(asking.number, reread());
+    expect(host.querySelector(".line-moved")).toBeNull();
+  });
+});
+
+describe("草稿與換任務", () => {
+  it("在等的那一站打字，切站再切回，字還在；沒有寫 localStorage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     const { host } = await mount(asking.number);
+    const waitingKey = selected(host)[0] as StationKey;
+    expect(box(host)).not.toBeNull();
     await type(box(host)!, "打到一半");
-    expect(box(host)!.value).toBe("打到一半");
-    await pick(host, "經過");
+    await click(host, "intake");
     expect(box(host)).toBeNull();
-    await pick(host, "決定");
+    await click(host, waitingKey);
     expect(box(host)!.value).toBe("打到一半");
     expect(setItem).not.toHaveBeenCalled();
   });
 
-  it("換到另一筆任務：字清空", async () => {
+  it("輪詢（換一份 tasks）不清草稿", async () => {
+    const { host, render } = await mount(asking.number);
+    await type(box(host)!, "輪詢也不清");
+    await render(asking.number, reread());
+    expect(box(host)!.value).toBe("輪詢也不清");
+  });
+
+  it("換任務重掛：字清空", async () => {
     const { host, render } = await mount(asking.number);
     await type(box(host)!, "這一筆的字");
+    window.location.hash = `#/task/${other.number}`;
     await render(other.number, tasks);
     await render(asking.number, tasks);
+    window.location.hash = `#/task/${asking.number}`;
+    await render(asking.number, tasks);
     expect(box(host)!.value).toBe("");
+  });
+});
+
+describe("沒開的站不掛載", () => {
+  it("開入口時沒有決定的按鈕與回答框", async () => {
+    const { host } = await mount(asking.number, tasks, `#/task/${asking.number}/intake`);
+    expect(box(host)).toBeNull();
+    expect(host.querySelector('[data-block="risk-note"]')).toBeNull();
+  });
+});
+
+describe("站名對照", () => {
+  it("七個網址片段對上七個站", () => {
+    expect(STATION_KEYS.map((k) => keyOfStation(({ intake: "入口", triage: "分辨", spec: "規格", implement: "實作", review: "審查", verify: "驗證", ship: "上線" } as const)[k]))).toEqual([...STATION_KEYS]);
   });
 });

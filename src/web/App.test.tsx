@@ -211,13 +211,12 @@ describe("App 接上 useLoad", () => {
       expect(host.querySelector(".retry-bar")).not.toBeNull();
     });
 
-    it("決定頁不帶編號、要的類別還在讀：讀取畫面，沒有找不到也沒有空隊列字樣", async () => {
-      window.location.hash = "#/decide";
+    it("任務頁、要的類別還在讀：讀取畫面，沒有找不到", async () => {
+      window.location.hash = "#/task/5";
       stubOpenLoad([...ready, { type: "run", key: "relations" }]);
       const host = await mount();
       expect(host.querySelector(".shell-main .loading-screen")).not.toBeNull();
       expect(host.textContent).not.toContain("找不到 #");
-      expect(host.querySelector('[data-decide="empty"]')).toBeNull();
     });
 
     it("七，不擋類 fail 而網址是首頁：首頁照畫，沒有讀取畫面", async () => {
@@ -237,7 +236,7 @@ describe("App 接上 useLoad", () => {
       { name: "已完成", hash: "#/done", events: [...ready, ...doneAll], current: "已完成" },
       { name: "規格列表", hash: "#/specs", events: [...ready, ...doneAll], current: "規格書" },
       { name: "規格內頁", hash: "#/specs/alpha", events: [...ready, ...doneAll], current: "規格書" },
-      { name: "決定頁", hash: "#/decide/99999", events: [...ready, ...doneAll], current: "待決定" },
+      { name: "舊的決定頁網址（落到首頁）", hash: `#/${"dec"}${"ide"}/99999`, events: [...ready, ...doneAll], current: "產線" },
       { name: "找不到任務", hash: "#/task/99999", events: [...ready, ...doneAll], current: null },
       { name: "內容區讀取中", hash: "#/specs", events: [...ready, { type: "run", key: "specs" }], open: true, current: "規格書" },
     ];

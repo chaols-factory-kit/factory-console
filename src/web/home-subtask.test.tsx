@@ -126,7 +126,7 @@ describe("產線圖卡片", () => {
 });
 
 describe("狀態卡", () => {
-  const item = (n: number, title: string): CardItem => ({ number: n, title, pill: "2天", alert: false, href: `#/decide/${n}` });
+  const item = (n: number, title: string): CardItem => ({ number: n, title, pill: "2天", alert: false, href: `#/task/${n}` });
   const card = (items: CardItem[]): Card =>
     ({ key: "waiting", label: "待決定", count: items.length, max: null, blocked: 0, blockedPending: false, failed: false, items }) as unknown as Card;
 

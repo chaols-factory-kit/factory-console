@@ -322,17 +322,17 @@ describe("任務頁與決定頁", () => {
     expect(mark()).toBe("true");
   });
 
-  it("決定頁：讀完有", async () => {
-    await mount(`#/decide/${OPEN.number}`);
+  it("任務頁（帶站名）：讀完有", async () => {
+    await mount(`#/task/${OPEN.number}/intake`);
     await send(READY, RELATIONS, ...SETTLED);
     await wait(30);
     expect(mark()).toBe("true");
   });
 
-  it("決定頁：網址指向不存在的任務，重讀回來之前沒有，找不到顯示後有", async () => {
+  it("任務頁（帶站名）：網址指向不存在的任務，重讀回來之前沒有，找不到顯示後有", async () => {
     const polled = gate();
     pollAnswer = polled.handler;
-    await mount("#/decide/999");
+    await mount("#/task/999/intake");
     await send(READY, RELATIONS, ...SETTLED);
     expect(mark()).toBeNull();
     polled.release(json({ now: info.now, tasks: [OPEN], gaps: [] } satisfies PollResponse));
@@ -341,11 +341,11 @@ describe("任務頁與決定頁", () => {
     expect(mark()).toBe("true");
   });
 
-  it("決定頁：完整版讀回來之前沒有，讀失敗也有", async () => {
+  it("任務頁（帶站名）：完整版讀回來之前沒有，讀失敗也有", async () => {
     const full = gate();
     handlers[`/api/tasks/${SLIM_N}`] = full.handler;
     handlers["/api/relations"] = () => json({ status: "ok", relations: {} });
-    await mount(`#/decide/${SLIM_N}`);
+    await mount(`#/task/${SLIM_N}/intake`);
     await send(READY, RELATIONS, ...SETTLED);
     expect(mark()).toBeNull();
     full.release(new Response("壞了", { status: 500 }));

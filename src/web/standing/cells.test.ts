@@ -118,7 +118,7 @@ describe("computeCards", () => {
     const runs = runsOf([{ task: 2, ms: 5 * MIN }]);
     const cards = computeCards(tasks, NOW, runs);
     const hrefs = (k: string): string[] => cards.find((c) => c.key === k)!.items.map((i) => i.href);
-    expect(hrefs("waiting")).toEqual(["#/decide/1", "#/decide/4"]);
+    expect(hrefs("waiting")).toEqual(["#/task/1", "#/task/4"]);
     expect(hrefs("major")).toEqual(["#/task/1"]);
     expect(hrefs("running")).toEqual(["#/task/2"]);
     expect(hrefs("queued")).toEqual(["#/task/3"]);

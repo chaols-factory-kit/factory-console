@@ -185,7 +185,7 @@ describe("StationCard", () => {
     expect(w.textContent).toContain("#1");
     expect(w.textContent).toContain("重要");
     expect(w.querySelector(".age-badge")!.textContent).toContain("已等 12 小時");
-    expect(w.querySelector("a")!.getAttribute("href")).toBe("#/decide/1");
+    expect(w.querySelector("a")!.getAttribute("href")).toBe("#/task/1");
     expect(w.querySelector("button")).toBeNull();
     expect(w.querySelectorAll("a")).toHaveLength(1);
 

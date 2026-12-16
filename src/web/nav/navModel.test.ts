@@ -17,8 +17,10 @@ const HOME = { label: "產線", href: "#/" };
 describe("navModel：current 四格", () => {
   const cases: [Route, string | null][] = [
     [{ page: "home" }, "home"],
-    [{ page: "decide", number: 12, raw: "12" }, "decide"],
-    [{ page: "task", number: 12, raw: "12" }, null],
+    // 正在看的任務在等你決定：「待決定」亮起。task() 做的是在等的任務。
+    [{ page: "task", number: 12, raw: "12", station: null }, "decide"],
+    [{ page: "task", number: 12, raw: "12", station: "review" }, "decide"],
+    [{ page: "task", number: 99, raw: "99", station: null }, null],
     [{ page: "done" }, "done"],
     [{ page: "specs" }, "specs"],
     [{ page: "spec", name: "alpha" }, "specs"],
@@ -54,36 +56,27 @@ describe("navModel：麵包屑", () => {
   });
 
   it("task：產線 / 框 / #編號", () => {
-    expect(navModel({ page: "task", number: 12, raw: "12" }, [task(12, "審查關卡")]).crumbs).toEqual([
+    expect(navModel({ page: "task", number: 12, raw: "12", station: null }, [task(12, "審查關卡")]).crumbs).toEqual([
       HOME,
       { label: "審查關卡", href: "#/" },
       { label: "#12", href: null },
     ]);
   });
 
-  it("decide：最後一段是「#編號 · 看任務詳細」，連到詳細頁", () => {
-    expect(navModel({ page: "decide", number: 12, raw: "12" }, [task(12, "審查關卡")]).crumbs).toEqual([
-      HOME,
-      { label: "審查關卡", href: "#/" },
-      { label: "#12 · 看任務詳細", href: "#/task/12" },
-    ]);
-  });
-
   it("任務已關掉：只有「產線 / #編號」", () => {
-    expect(navModel({ page: "task", number: 12, raw: "12" }, [task(12, "審查關卡", true)]).crumbs).toEqual([
+    expect(navModel({ page: "task", number: 12, raw: "12", station: null }, [task(12, "審查關卡", true)]).crumbs).toEqual([
       HOME,
       { label: "#12", href: null },
     ]);
   });
 
   it("找不到任務：只有「產線 / #編號」，編號不合法時寫原字", () => {
-    expect(navModel({ page: "task", number: 99, raw: "99" }, []).crumbs).toEqual([HOME, { label: "#99", href: null }]);
-    expect(navModel({ page: "task", number: null, raw: "abc" }).crumbs).toEqual([HOME, { label: "#abc", href: null }]);
-    expect(navModel({ page: "decide", number: null, raw: "abc" }).crumbs).toEqual([HOME, { label: "#abc", href: null }]);
+    expect(navModel({ page: "task", number: 99, raw: "99", station: null }, []).crumbs).toEqual([HOME, { label: "#99", href: null }]);
+    expect(navModel({ page: "task", number: null, raw: "abc", station: null }).crumbs).toEqual([HOME, { label: "#abc", href: null }]);
   });
 
   it("沒有 place：省略框那一段", () => {
-    expect(navModel({ page: "task", number: 12, raw: "12" }, [task(12, null)]).crumbs).toEqual([HOME, { label: "#12", href: null }]);
+    expect(navModel({ page: "task", number: 12, raw: "12", station: null }, [task(12, null)]).crumbs).toEqual([HOME, { label: "#12", href: null }]);
   });
 
   it("名稱很長時原字不被截斷", () => {
