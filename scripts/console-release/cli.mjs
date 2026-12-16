@@ -17,7 +17,7 @@ const VERSION_RE = /^\d+\.\d+\.\d+$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const USAGE = [
   "用法：",
-  "  node cli.mjs install --factory <工廠路徑> --version <版本> [--port N] [--annotate-port N] [--repo <owner/name>]",
+  "  node cli.mjs install --factory <工廠路徑> --version <版本> [--port N] [--annotate-port N] --from <owner/name> [--repo <owner/name>]",
   "  node cli.mjs update --factory <工廠路徑> [--version <版本>]",
   "  node cli.mjs rollback --factory <工廠路徑>",
 ].join("\n");
@@ -93,6 +93,10 @@ async function install(argv, deps) {
   const repo = flags.repo ?? deps.repoFromOrigin(factory);
   if (!repo) throw new Fail("從那座工廠的 origin 推不出 repo。請加 --repo <owner/name>。");
   if (!REPO_RE.test(repo)) throw new Fail(`--repo 必須是 <owner>/<name>，拿到 ${repo}`);
+  // 發 release 的 repo（控制台的）。跟設定檔的 repo（這座工廠的）是兩件事。
+  const from = flags.from;
+  if (!from) throw new Fail(`缺 --from <owner/name>：發 release 的控制台 repo\n${USAGE}`);
+  if (!REPO_RE.test(from)) throw new Fail(`--from 必須是 <owner>/<name>，拿到 ${from}`);
 
   const id = factoryId(factory);
   const base = dataBase(deps.env, deps.home);
@@ -118,7 +122,7 @@ async function install(argv, deps) {
   };
   let step = "download";
   try {
-    const { archive, sha256File } = download({ gh: deps.gh, repo, version, dest: scratch });
+    const { archive, sha256File } = download({ gh: deps.gh, repo: from, version, dest: scratch });
     step = "verify";
     verify(archive, sha256File);
     // 3. 解開、current 指過去
@@ -186,10 +190,21 @@ async function update(argv, deps) {
   const flags = parseFlags(argv);
   const { factory, root, config, restart } = installed(flags, deps);
 
+  // 下載來源是發 release 的控制台 repo：讀裝好那一版的 release.json，不讀 config.repo（那是工廠的）。
+  let source;
+  try {
+    source = JSON.parse(readFileSync(join(root, "current", "release.json"), "utf8")).repo;
+  } catch (e) {
+    throw new Fail(`讀不了裝好那一版的 release.json：${e.message}`);
+  }
+  if (typeof source !== "string" || !REPO_RE.test(source)) {
+    throw new Fail("裝好那一版的 release.json 沒有合法的 repo，不知道從哪裡下載。");
+  }
+
   // 沒給版本：只列版本，不寫任何東西
   if (flags.version === undefined) {
-    const out = deps.gh(["release", "list", "--repo", config.repo]);
-    deps.log(`可用的版本（${config.repo}）：`);
+    const out = deps.gh(["release", "list", "--repo", source]);
+    deps.log(`可用的版本（${source}）：`);
     deps.log(String(out ?? "").trimEnd());
     deps.log("要更新請加 --version <版本>。");
     return;
@@ -206,7 +221,7 @@ async function update(argv, deps) {
   const scratch = mkdtempSync(join(deps.tmpDir, "console-update-"));
   let step = "download";
   try {
-    const { archive, sha256File } = download({ gh: deps.gh, repo: config.repo, version, dest: scratch });
+    const { archive, sha256File } = download({ gh: deps.gh, repo: source, version, dest: scratch });
     step = "verify";
     verify(archive, sha256File);
     step = "extract";

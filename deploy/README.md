@@ -107,11 +107,12 @@ timer 每 15 分鐘叫起 `factory-console-snapshot`，由 `scripts/showcase/run
 ### install
 
 ```
-node <暫存目錄>/pkg/scripts/console-release/cli.mjs install --factory <工廠路徑> --version <版本> [--port N] [--annotate-port N] [--repo <owner>/<name>]
+node <暫存目錄>/pkg/scripts/console-release/cli.mjs install --factory <工廠路徑> --version <版本> --from <owner>/<name> [--port N] [--annotate-port N] [--repo <owner>/<name>]
 ```
 
+- `--from` 必填：發 release 的控制台 repo，下載從這裡拿。
 - 做的事：核對、解開、寫 `console.config.json`、寫 systemd user 服務檔並 `daemon-reload`、寫那座工廠的 `console.version`。
-- `--repo` 不給，就從那座工廠的 `origin` 推。推不出來要自己給。
+- `--repo` 只管設定檔裡「控制台看哪座工廠」，跟下載來源無關。不給，就從那座工廠的 `origin` 推。推不出來要自己給。
 - 已經裝過就停，不覆蓋設定。要換版本用 `update`。
 - 失敗時清掉這一次寫的東西。
 
@@ -140,6 +141,7 @@ systemctl --user enable --now factory-console-<識別>.service
 node <根目錄>/current/scripts/console-release/cli.mjs update --factory <工廠路徑> [--version <版本>]
 ```
 
+- 下載來源讀裝好那一版的 `release.json` 裡的 `repo`（打包時寫的控制台 repo），不讀設定檔的 `repo`。
 - 不給 `--version`：只列出可用的版本，不寫任何東西。
 - 給了：下載、核對、解開、切換、重起，然後最多檢查 30 次 `/api/health`（每次間隔 1 秒）。沒回 `ok` 就自動切回舊版並重起。
 - 下載、核對、解開任何一步失敗，原版本不動，訊息會寫是哪一步。
