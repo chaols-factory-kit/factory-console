@@ -186,6 +186,19 @@ describe("takeSnapshot", () => {
     expect(r.removed).toContain("/api/update-log#items[1].title");
   });
 
+  it("更新日誌的快照丟掉 evidence，證據路由仍在拒絕清單", async () => {
+    const ev = [{ pull: 7, path: "abc1234/shots/a.png", kind: "image", name: "a.png" }];
+    const items = [{ issue: 1, title: "標題", summary: "說明", kind: "feature", shipped_at: RECENT, spec: "a", minor: false, missing: false, evidence: ev }];
+    const c = fakeConsole({ override: { "/api/update-log": { items, built_at: RECENT } } });
+    const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, clock });
+    const body = r.files.get("/api/update-log");
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).not.toHaveProperty("evidence");
+    expect(body.items[0].title).toBe("標題");
+    expect(body.built_at).toBe(RECENT);
+    expect(isDenied("/api/pulls/7/evidence/abc1234/shots/a.png")).toBe(true);
+  });
+
   describe("設定", () => {
     const settings = {
       status: "ok",

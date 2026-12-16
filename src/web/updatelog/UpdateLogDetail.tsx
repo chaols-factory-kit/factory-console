@@ -4,6 +4,7 @@ import type { SpecFeature } from "../../shared/model.ts";
 import { SpecDocs } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import { KIND_LABEL, dayLabel, deskListHref, localDay, parseFilter } from "./model.ts";
 import { Thumbs } from "./Thumbs.tsx";
@@ -83,7 +84,7 @@ export function UpdateLogDetail({ number, raw }: { number: number | null; raw: s
         <span>　{dayLabel(localDay(item.shipped_at))}上線</span>
         <span>　任務 #{item.issue}</span>
       </p>
-      <Thumbs evidence={item.evidence} onOpen={(index, from) => setBox({ item, index, from })} />
+      {SHOWCASE ? null : <Thumbs evidence={item.evidence} onOpen={(index, from) => setBox({ item, index, from })} />}
       {item.spec === null ? (
         <p>
           <a href={`#/task/${item.issue}`}>看任務 #{item.issue}</a>
@@ -91,7 +92,7 @@ export function UpdateLogDetail({ number, raw }: { number: number | null; raw: s
       ) : (
         <ThenSpec name={item.spec} />
       )}
-      {box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
+      {SHOWCASE || box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </article>
   );
 }

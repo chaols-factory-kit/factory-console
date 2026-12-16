@@ -5,6 +5,7 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { UPDATE_LOG_LOAD_KEYS } from "../load/pageNeeds.ts";
 import { initialLoad, type LoadState } from "../load/useLoad.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import {
   EMPTY_FILTER,
@@ -145,10 +146,12 @@ function Row({
           <span>{item.title}</span>
         </UnstyledButton>
       )}
-      <div className="ul-ms">
-        <Thumbs evidence={item.evidence} onOpen={onOpen} />
-      </div>
-      {action}
+      {SHOWCASE ? null : (
+        <div className="ul-ms">
+          <Thumbs evidence={item.evidence} onOpen={onOpen} />
+        </div>
+      )}
+      {SHOWCASE ? null : action}
       {item.summary !== "" && expanded ? (
         <div className="ul-body">
           <p>{item.summary}</p>
@@ -222,7 +225,9 @@ function Loading(): ReactNode {
 }
 
 const initialFilter = (): Filter => {
-  const fromUrl = parseFilter(window.location.hash);
+  const parsed = parseFilter(window.location.hash);
+  // 展示版沒有證據篩選：網址帶 ev 也不套用，否則整份清單會被濾空。
+  const fromUrl = SHOWCASE ? { ...parsed, evidence: [] } : parsed;
   return isFilterActive(fromUrl) ? fromUrl : viewState.filter;
 };
 
@@ -327,13 +332,15 @@ export function UpdateLog(): ReactNode {
           onToggle={(k) => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}
           onClear={() => setFilter({ ...filter, kinds: [] })}
         />
-        <Menu
-          name="證據"
-          options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
-          selected={filter.evidence}
-          onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
-          onClear={() => setFilter({ ...filter, evidence: [] })}
-        />
+        {SHOWCASE ? null : (
+          <Menu
+            name="證據"
+            options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
+            selected={filter.evidence}
+            onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
+            onClear={() => setFilter({ ...filter, evidence: [] })}
+          />
+        )}
         <TextInput
           className="ul-search"
           classNames={{ input: "ul-ctl" }}
@@ -400,7 +407,7 @@ export function UpdateLog(): ReactNode {
           </UnstyledButton>
         </nav>
       ) : null}
-      {box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
+      {SHOWCASE || box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </div>
   );
 }
