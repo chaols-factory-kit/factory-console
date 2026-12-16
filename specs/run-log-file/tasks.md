@@ -18,8 +18,8 @@
   - _Requirements: R2.6, R3.4, R4.8_
   - _Boundary: 遮蔽與存檔_
   - 這一塊改的是工廠自己的零件。廠主確認改工廠零件：「1569 用圖片顯示，1578 確定要改，都照推薦」
-- [ ] 2. 啟動腳本建檔
-- [ ] 2.1 `run-worker.sh` 起工人前建空的 `.log`
+- [x] 2. 啟動腳本建檔
+- [x] 2.1 `run-worker.sh` 起工人前建空的 `.log`
   - 在 `mkdir -p` 之後，把 `run_log` 的 `.jsonl` 換成 `.log`，建一個空檔；建不成印警告，不 `exit`
   - 不動 `docker run`（仍是 `--rm`）、`tools.json`、結束碼、`fac-blocked:`、`finish`
   - 可觀察完成狀態：diff 只多建檔那一小段；`docker run` 那一行與前後沒有變更；建檔失敗的路徑是警告不是 `exit`
