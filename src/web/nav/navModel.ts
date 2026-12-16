@@ -1,4 +1,5 @@
 import type { Task } from "../../shared/model.ts";
+import { isWaitingTask } from "../map/taskHref.ts";
 import type { Route } from "../route.ts";
 
 export type NavKey = "home" | "decide" | "done" | "specs" | "learn" | "usage";
@@ -15,15 +16,12 @@ export interface NavView {
 const HOME: Crumb = { label: "產線", href: "#/" };
 const SPECS: Crumb = { label: "規格", href: "#/specs" };
 
-// 任務頁與決定頁的麵包屑：產線 / 框 / #編號。任務已關掉、找不到、沒有 place，就省略框那一段。
-function taskCrumbs(route: Extract<Route, { page: "task" | "decide" }>, tasks: Task[]): Crumb[] {
+// 任務頁的麵包屑：產線 / 框 / #編號。任務已關掉、找不到、沒有 place，就省略框那一段。
+function taskCrumbs(route: Extract<Route, { page: "task" }>, tasks: Task[]): Crumb[] {
   const label = `#${route.number ?? route.raw}`;
   const task = route.number === null ? undefined : tasks.find((t) => t.number === route.number);
   const box = task?.state === "open" ? task.place?.box : undefined;
-  const last: Crumb =
-    route.page === "decide" && task !== undefined && box !== undefined
-      ? { label: `${label} · 看任務詳細`, href: `#/task/${route.number}` }
-      : { label, href: null };
+  const last: Crumb = { label, href: null };
   return box === undefined ? [HOME, last] : [HOME, { label: box, href: "#/" }, last];
 }
 
@@ -55,9 +53,10 @@ export function navModel(route: Route, tasks: Task[] = []): NavView {
       return { current: "learn", crumbs: [] };
     case "usage":
       return { current: "usage", crumbs: [] };
-    case "decide":
-      return { current: "decide", crumbs: taskCrumbs(route, tasks) };
-    case "task":
-      return { current: null, crumbs: taskCrumbs(route, tasks) };
+    case "task": {
+      // 正在看的任務在等你決定：「待決定」亮起。
+      const task = route.number === null ? undefined : tasks.find((t) => t.number === route.number);
+      return { current: task !== undefined && isWaitingTask(task) ? "decide" : null, crumbs: taskCrumbs(route, tasks) };
+    }
   }
 }

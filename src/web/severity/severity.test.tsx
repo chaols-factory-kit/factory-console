@@ -239,9 +239,9 @@ describe("TaskLink 與產線圖", () => {
     expect(host.querySelector("button")).toBeNull();
   });
 
-  it("TaskLink 的去向：待決定到決定頁，其他（進行中、排隊、關掉）到任務頁", async () => {
+  it("TaskLink 的去向：一律是任務頁，不帶站名", async () => {
     const href = async (t: Task): Promise<string | null> => (await mount(<TaskLink task={t} now={NOW} />)).querySelector("a")!.getAttribute("href");
-    expect(await href(task(1, "major"))).toBe("#/decide/1");
+    expect(await href(task(1, "major"))).toBe("#/task/1");
     expect(await href(task(2, "major", { state: "running" }))).toBe("#/task/2");
     expect(await href(task(3, "major", { state: "queued" }))).toBe("#/task/3");
     expect(await href(task(4, "major", { closed: true }))).toBe("#/task/4");

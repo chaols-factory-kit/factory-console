@@ -30,12 +30,12 @@ const holding = mk(5, "open", { box: "實作", state: "queued", since: null });
 const running = mk(6, "open", { box: "實作", state: "running", since: null });
 
 describe("taskHref", () => {
-  it("待決定的去決定頁", () => {
+  it("待決定的去任務頁，不帶站名", () => {
     expect(isWaitingTask(waiting)).toBe(true);
-    expect(taskHref(waiting)).toBe("#/decide/1");
+    expect(taskHref(waiting)).toBe("#/task/1");
   });
-  it("異常框待決定也去決定頁", () => {
-    expect(taskHref(abnormal)).toBe("#/decide/2");
+  it("異常框待決定也去任務頁", () => {
+    expect(taskHref(abnormal)).toBe("#/task/2");
   });
   it("關掉的去任務頁", () => {
     expect(isWaitingTask(closed)).toBe(false);

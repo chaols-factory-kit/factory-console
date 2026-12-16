@@ -1,33 +1,90 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { verifySeed } from "./seed-verify.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(ROOT, "scripts", "seed-verify.mjs");
+const SEED = join(ROOT, "seed");
 
-const run = (seedDir) =>
-  spawnSync(process.execPath, seedDir ? [SCRIPT, seedDir] : [SCRIPT], { cwd: ROOT, encoding: "utf8" });
+// 同程序呼叫檢查函式，把結果整成命令列外殼會有的 status、stderr、stdout。
+const run = async (seedDir) => {
+  const { problems, report } = await verifySeed(seedDir ?? SEED);
+  return {
+    status: problems.length > 0 ? 1 : 0,
+    stderr: problems.map((p) => `seed 缺：${p}\n`).join(""),
+    stdout: problems.length > 0 ? "" : `${report.join("\n")}\n`,
+  };
+};
 
+// 造改壞的 seed：暫存目錄的每一項都是符號連結指回真的 seed/，
+// 只有被改到的那一條路徑會變成真的檔案（沿路的目錄展開成「其餘項目仍是連結」的真目錄）。
+// 所以改檔案一律走 put、drop、edit，不要直接 writeFileSync 暫存目錄裡的路徑：那會寫穿連結、改到真的 seed/。
 function copySeed() {
   const dir = mkdtempSync(join(tmpdir(), "seed-"));
-  cpSync(join(ROOT, "seed"), dir, { recursive: true });
+  for (const name of readdirSync(SEED)) symlinkSync(join(SEED, name), join(dir, name));
   return dir;
 }
 
+// 讓 rel 沿路的目錄都是真目錄（其餘項目是連結）。
+function open(dir, rel) {
+  const parts = rel.split("/");
+  let cur = "";
+  for (const part of parts.slice(0, -1)) {
+    cur = cur === "" ? part : `${cur}/${part}`;
+    const p = join(dir, cur);
+    if (lstatSync(p).isSymbolicLink()) {
+      rmSync(p);
+      mkdirSync(p);
+      for (const name of readdirSync(join(SEED, cur))) symlinkSync(join(SEED, cur, name), join(p, name));
+    }
+  }
+}
+
+function put(dir, rel, text) {
+  open(dir, rel);
+  rmSync(join(dir, rel), { force: true });
+  writeFileSync(join(dir, rel), text);
+}
+
+// 刪連結本身，不跟進連結指向的內容。
+function drop(dir, rel) {
+  open(dir, rel);
+  rmSync(join(dir, rel), { recursive: true, force: true });
+}
+
+const read = (dir, rel) => readFileSync(join(dir, rel), "utf8");
+
 function edit(dir, file, fn) {
-  const p = join(dir, file);
-  writeFileSync(p, JSON.stringify(fn(JSON.parse(readFileSync(p, "utf8"))), null, 2));
+  put(dir, file, JSON.stringify(fn(JSON.parse(read(dir, file))), null, 2));
+}
+
+const cleanup = (dir) => rmSync(dir, { recursive: true, force: true });
+
+async function withSeed(fn) {
+  const dir = copySeed();
+  try {
+    return await fn(dir);
+  } finally {
+    cleanup(dir);
+  }
 }
 
 describe("seed-verify", () => {
-  it("真的 seed/ 通過", () => {
-    const r = run();
+  // 唯一的子程序案例：命令列外殼對真的 seed/ 的輸出，與同程序呼叫函式的結果一致；同一程序連呼叫兩次結果相同。
+  it("真的 seed/ 通過", async () => {
+    const r = spawnSync(process.execPath, [SCRIPT], { cwd: ROOT, encoding: "utf8" });
     expect(r.stderr).toBe("");
     expect(r.status).toBe(0);
-  });
+    const inProcess = await run();
+    expect(inProcess.status).toBe(0);
+    expect(inProcess.stderr).toBe("");
+    expect(r.stdout).toBe(inProcess.stdout);
+    expect(await run()).toEqual(inProcess);
+  }, 30_000);
 
   // 用量頁第二區的初始資料（usage-timeline 3.1）：每一條檢查改壞一處，要失敗並指出。
   const timelineCases = [
@@ -38,132 +95,98 @@ describe("seed-verify", () => {
     ["seed/dispatch-rounds.jsonl 被改", "dispatch-rounds.jsonl", (t) => t.replace("4893", "4892"), "dispatch-rounds.jsonl 的內容變了"],
   ];
   for (const [name, file, change, message] of timelineCases) {
-    it(`用量頁第二區：${name}就失敗並指出`, () => {
-      const dir = copySeed();
-      try {
-        const p = join(dir, file);
-        writeFileSync(p, change(readFileSync(p, "utf8")));
-        const r = run(dir);
+    it(`用量頁第二區：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        put(dir, file, change(read(dir, file)));
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(message);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
   }
 
-  it("stale 紀錄檔的最後一行壞掉就失敗；最後一行沒有 github.graphql 也失敗", () => {
-    const dir = copySeed();
-    try {
-      const file = join(dir, "dispatch-rounds-stale.jsonl");
-      const good = readFileSync(file, "utf8");
+  it("stale 紀錄檔的最後一行壞掉就失敗；最後一行沒有 github.graphql 也失敗", () =>
+    withSeed(async (dir) => {
+      const file = "dispatch-rounds-stale.jsonl";
+      const good = read(dir, file);
       const lines = good.trim().split("\n");
-      writeFileSync(file, `${lines[0]}\n{壞\n`);
-      let r = run(dir);
+      put(dir, file, `${lines[0]}\n{壞\n`);
+      let r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("seed/dispatch-rounds-stale.jsonl 第 2 行不是合法的 JSON");
-      writeFileSync(file, `${lines[0]}\n${JSON.stringify({ at: "2026-12-04T11:15:00Z", github: {} })}\n`);
-      r = run(dir);
+      put(dir, file, `${lines[0]}\n${JSON.stringify({ at: "2026-12-04T11:15:00Z", github: {} })}\n`);
+      r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("seed/dispatch-rounds-stale.jsonl 的最後一行沒有 github.graphql");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-    // 一次跑兩遍 seed-verify，機器忙的時候預設的 5 秒不夠。
-  }, 30_000);
+    }), 30_000);
 
-  it("通知四類缺一類就失敗（拿掉三十天內關掉的獨立任務，「做完了」就沒了）", () => {
-    const dir = copySeed();
-    try {
+  it("通知四類缺一類就失敗（拿掉三十天內關掉的獨立任務，「做完了」就沒了）", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
         d.issues = d.issues.filter((i) => i.number !== 522);
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("沒有「做完了」這一類");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("刪掉帶兩個狀態標籤的那一筆就失敗", () => {
-    const dir = copySeed();
-    try {
+  it("刪掉帶兩個狀態標籤的那一筆就失敗", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
         d.issues = d.issues.filter((i) => i.labels.filter((l) => /^fac-(?!kind-)/.test(l)).length < 2);
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("兩個狀態標籤");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("沒有走過表外的路的任務就失敗", () => {
-    const dir = copySeed();
-    try {
+  it("沒有走過表外的路的任務就失敗", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、入口之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         d.issues = d.issues.filter((i) => i.number !== 115 && i.number !== 308 && i.number !== 310 && i.number !== 814);
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("表外的路");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("缺一個狀態標籤就失敗", () => {
-    const dir = copySeed();
-    try {
+  it("缺一個狀態標籤就失敗", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
         d.issues = d.issues.filter((i) => !i.labels.includes("fac-wont-do"));
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("fac-wont-do");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("證據 commit 全部都算數（沒有過期的）就失敗", () => {
-    const dir = copySeed();
-    try {
+  it("證據 commit 全部都算數（沒有過期的）就失敗", () =>
+    withSeed(async (dir) => {
       edit(dir, "pulls.json", (d) => {
         for (const p of d.pulls)
           p.comments = p.comments.map((c) => ({ ...c, body: c.body.replace(/證據 — [0-9a-f]{7}/, `證據 — ${p.head_sha.slice(0, 7)}`) }));
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("過期");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("任務標題不是合成的就失敗", () => {
-    const dir = copySeed();
-    try {
+  it("任務標題不是合成的就失敗", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
         d.issues[0].title = "#4 B1：server 骨架與設定";
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("合成");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
   // 關係的五種情況：拿掉一種，要失敗並指出缺哪一種。
   const relationCases = [
@@ -176,38 +199,30 @@ describe("seed-verify", () => {
     ["被別的任務提到", (i) => (i.relations?.mentioned_by ?? []).length > 0],
   ];
   for (const [name, has] of relationCases) {
-    it(`缺「${name}」就失敗並指出`, () => {
-      const dir = copySeed();
-      try {
+    it(`缺「${name}」就失敗並指出`, () =>
+      withSeed(async (dir) => {
         edit(dir, "issues.json", (d) => {
           for (const i of d.issues) if (has(i, d.issues)) delete i.relations;
           return d;
         });
-        const r = run(dir);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(name);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
   }
 
-  it("缺「沒有任何關係」就失敗並指出", () => {
-    const dir = copySeed();
-    try {
+  it("缺「沒有任何關係」就失敗並指出", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
         d.issues.forEach((i, k) => {
           i.relations = { ...(i.relations ?? {}), mentioned_by: [...(i.relations?.mentioned_by ?? []), d.issues[(k + 1) % d.issues.length].number] };
         });
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("沒有任何關係");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
   // 已完成頁的六種脈絡形狀（task-history H3）：拿掉一種，要失敗並指出缺哪一種。
   // 每一種拿掉的是「符合那一種的全部」，編號寫明：別的任務補的資料也可能符合。
@@ -223,36 +238,28 @@ describe("seed-verify", () => {
     ["已關的子單而主單還開著", [117, 199, 212, 815, 816, ...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
   ];
   for (const [name, numbers] of historyCases) {
-    it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () => {
-      const dir = copySeed();
-      try {
+    it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () =>
+      withSeed(async (dir) => {
         edit(dir, "issues.json", (d) => {
           d.issues = d.issues.filter((i) => !numbers.includes(i.number) && i.number !== 516);
           return d;
         });
-        const r = run(dir);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(`已完成頁的初始資料沒有「${name}」這一種`);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
   }
 
-  it("已關閉的任務沒有 closed_at 就失敗並指出編號", () => {
-    const dir = copySeed();
-    try {
+  it("已關閉的任務沒有 closed_at 就失敗並指出編號", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
         delete d.issues.find((i) => i.number === 187).closed_at;
         return d;
       });
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("#187 沒有合法的 closed_at");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
   // Requirement 11：預覽的初始資料涵蓋。每一項拿掉就失敗，訊息寫出缺哪一項。
   // 類型、格、關卡標籤都不是狀態標籤。
@@ -291,18 +298,14 @@ describe("seed-verify", () => {
     d.issues = d.issues.filter((i) => !isImplementBox(i) || ++seen <= n);
     return d;
   };
-  const failsWith = (mutate, expected, file = "issues.json") => {
-    const dir = copySeed();
-    try {
+  const failsWith = (mutate, expected, file = "issues.json") =>
+    withSeed(async (dir) => {
       edit(dir, file, mutate);
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain(expected);
       return r;
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  };
+    });
 
   const coverage = [
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
@@ -325,13 +328,13 @@ describe("seed-verify", () => {
     ["關卡上的任務沒有「三種都不成立」這一種", dropIssues([103, 110, 114, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
   ];
   for (const [message, mutate] of coverage) {
-    it(`缺「${message}」就失敗並指出`, () => {
-      failsWith(mutate, message);
+    it(`缺「${message}」就失敗並指出`, async () => {
+      await failsWith(mutate, message);
     });
   }
 
-  it("沒有等 4 小時到一天的 waiting 就失敗，而且只指出這一項", () => {
-    const r = failsWith((d) => {
+  it("沒有等 4 小時到一天的 waiting 就失敗，而且只指出這一項", async () => {
+    const r = await failsWith((d) => {
       d.issues = d.issues.filter((i) => !ADDED_ALL.includes(i.number));
       return d;
     }, "沒有等 4 小時到一天的 waiting");
@@ -339,69 +342,65 @@ describe("seed-verify", () => {
   });
 
   // pipeline-standing：門檻從 seed/standing.json 讀。
-  it("等廠主的任務不到門檻就失敗，門檻改大也失敗（不是寫死的數字）", () => {
-    failsWith((d) => ({ ...d, waiting_min: 1000 }), "等廠主的任務不到 1000 筆", "standing.json");
+  it("等廠主的任務不到門檻就失敗，門檻改大也失敗（不是寫死的數字）", async () => {
+    await failsWith((d) => ({ ...d, waiting_min: 1000 }), "等廠主的任務不到 1000 筆", "standing.json");
   });
 
-  it("沒有等了 4 小時前 10 秒內的 waiting 就失敗", () => {
-    failsWith(dropIssues([165]), "沒有等了 4 小時前 10 秒內的 waiting");
+  it("沒有等了 4 小時前 10 秒內的 waiting 就失敗", async () => {
+    await failsWith(dropIssues([165]), "沒有等了 4 小時前 10 秒內的 waiting");
   });
 
-  it("沒有含長字串的標題就失敗", () => {
+  it("沒有含長字串的標題就失敗", async () => {
     // #126、#190、#210、#219、#312 是別的任務補的長標題，標題也沒有空格，六筆要一起拿掉。
-    failsWith(dropIssues([126, 164, 190, 210, 219, 312]), "沒有標題含 40 字元以上沒有空格的長字串的任務");
+    await failsWith(dropIssues([126, 164, 190, 210, 219, 312]), "沒有標題含 40 字元以上沒有空格的長字串的任務");
   });
 
   // layout-overflow-fix：三種極端資料。拿掉一種，要失敗並指出缺哪一種。
-  it("沒有等廠主 300 天以上的任務就失敗", () => {
-    failsWith((d) => {
+  it("沒有等廠主 300 天以上的任務就失敗", async () => {
+    await failsWith((d) => {
       const LATE = "2026-11-01T09:00:00Z";
       for (const i of d.issues) for (const e of i.timeline) if (Date.parse(e.at) < Date.parse("2026-03-01T00:00:00Z")) e.at = LATE;
       return d;
     }, "沒有等廠主 300 天以上的任務");
   });
 
-  it("沒有標題 60 字以上的開著的任務就失敗", () => {
-    failsWith((d) => {
+  it("沒有標題 60 字以上的開著的任務就失敗", async () => {
+    await failsWith((d) => {
       for (const i of d.issues) if (Array.from(i.title).length >= 60) i.title = Array.from(i.title).slice(0, 30).join("");
       return d;
     }, "沒有標題 60 字以上的開著的任務");
   });
 
   // pipeline-map-card-row：初始資料守衛（requirements 6.1 到 6.3）。
-  it("實作框剛好 12 筆就失敗，訊息寫出現在幾筆", () => {
-    failsWith(keepImplement(12), "實作框的任務不到 13 筆（現在 12 筆）");
+  it("實作框剛好 12 筆就失敗，訊息寫出現在幾筆", async () => {
+    await failsWith(keepImplement(12), "實作框的任務不到 13 筆（現在 12 筆）");
   });
 
-  it("實作框 13 筆不因這一條失敗", () => {
-    const dir = copySeed();
-    try {
+  it("實作框 13 筆不因這一條失敗", () =>
+    withSeed(async (dir) => {
       edit(dir, "issues.json", keepImplement(13));
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.stderr).not.toContain("實作框的任務不到");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("開著的任務標題都不超過 30 字就失敗並指出", () => {
-    failsWith((d) => {
+  it("開著的任務標題都不超過 30 字就失敗並指出", async () => {
+    await failsWith((d) => {
       for (const i of d.issues) i.title = Array.from(i.title).slice(0, 30).join("");
       return d;
     }, "沒有標題超過 30 字的開著的任務");
   });
 
-  it("沒有任何一框開著 1 到 2 筆就失敗，並列出各框筆數", () => {
+  it("沒有任何一框開著 1 到 2 筆就失敗，並列出各框筆數", async () => {
     // 只留實作框的任務：只剩一框，而且遠多於 2 筆。
-    const r = failsWith((d) => {
+    const r = await failsWith((d) => {
       d.issues = d.issues.filter(isImplementBox);
       return d;
     }, "沒有任何一框（不含不處理）開著 1 到 2 筆的任務");
     expect(r.stderr).toContain("實作 ");
   });
 
-  it("只有不處理框有 1 到 2 筆不算", () => {
-    failsWith((d) => {
+  it("只有不處理框有 1 到 2 筆不算", async () => {
+    await failsWith((d) => {
       const wont = d.issues.filter((i) => i.state === "open" && i.labels.includes("fac-wont-do"));
       d.issues = [...d.issues.filter(isImplementBox), ...wont.slice(0, 2)];
       return d;
@@ -409,25 +408,25 @@ describe("seed-verify", () => {
   });
 
   // card-wider 1.1：至少一框（不含不處理）開著 3 到 6 筆，卡片才看得到「變寬但沒到上限」。
-  it("沒有任何一框開著 3 到 6 筆就失敗，並列出各框筆數", () => {
+  it("沒有任何一框開著 3 到 6 筆就失敗，並列出各框筆數", async () => {
     // 只留實作框的任務：只剩一框，而且遠多於 6 筆。
-    const r = failsWith((d) => {
+    const r = await failsWith((d) => {
       d.issues = d.issues.filter(isImplementBox);
       return d;
     }, "沒有任何一框（不含不處理）開著 3 到 6 筆的任務");
     expect(r.stderr).toContain("實作 ");
   });
 
-  it("只有不處理框有 3 到 6 筆不算", () => {
-    failsWith((d) => {
+  it("只有不處理框有 3 到 6 筆不算", async () => {
+    await failsWith((d) => {
       const wont = d.issues.filter((i) => i.state === "open" && i.labels.includes("fac-wont-do"));
       d.issues = [...d.issues.filter(isImplementBox), ...wont.slice(0, 3)];
       return d;
     }, "沒有任何一框（不含不處理）開著 3 到 6 筆的任務");
   });
 
-  it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", () => {
-    failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED]), "沒有任何一站開著 30 筆以上");
+  it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED]), "沒有任何一站開著 30 筆以上");
   });
 
   // task-severity B2：等級的初始資料。拿掉一種，要失敗並指出缺哪一種。
@@ -451,110 +450,92 @@ describe("seed-verify", () => {
     ["沒有標題很長、含沒有空格的長字串、而且帶 sev-major 的任務", dropIssues([210])],
   ];
   for (const [message, mutate] of sevCases) {
-    it(`缺等級的「${message}」就失敗並指出`, () => {
-      failsWith(mutate, `seed 缺：${message}`);
+    it(`缺等級的「${message}」就失敗並指出`, async () => {
+      await failsWith(mutate, `seed 缺：${message}`);
     });
   }
 
-  it("standing.json 不存在就失敗並指出", () => {
-    const dir = copySeed();
-    try {
-      rmSync(join(dir, "standing.json"));
-      const r = run(dir);
+  it("standing.json 不存在就失敗並指出", () =>
+    withSeed(async (dir) => {
+      drop(dir, "standing.json");
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("standing.json");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
   // task-move-flash：換框三筆的變化檔。
-  it("seed/poll/move-three.json 只換兩筆就失敗，指出檔名與實際換了幾筆", () => {
-    failsWith((d) => ({ issues: d.issues.slice(0, 2) }), "seed/poll/move-three.json 套用後要有至少 3 筆換框、而且排在那一框前 3 位（換框 2 筆、看得到 2 筆）", "poll/move-three.json");
+  it("seed/poll/move-three.json 只換兩筆就失敗，指出檔名與實際換了幾筆", async () => {
+    await failsWith((d) => ({ issues: d.issues.slice(0, 2) }), "seed/poll/move-three.json 套用後要有至少 3 筆換框、而且排在那一框前 3 位（換框 2 筆、看得到 2 筆）", "poll/move-three.json");
   });
 
-  it("seed/poll/move-three.json 換框的任務沒有長標題就失敗，指出檔名", () => {
-    failsWith((d) => ({ issues: d.issues.map((e) => (e.number === 164 ? { number: 101, labels: ["fac-ready"] } : e)) }), "seed/poll/move-three.json 換框的任務裡要有一筆標題超過 80 個字元", "poll/move-three.json");
+  it("seed/poll/move-three.json 換框的任務沒有長標題就失敗，指出檔名", async () => {
+    await failsWith((d) => ({ issues: d.issues.map((e) => (e.number === 164 ? { number: 101, labels: ["fac-ready"] } : e)) }), "seed/poll/move-three.json 換框的任務裡要有一筆標題超過 80 個字元", "poll/move-three.json");
   });
 
   for (const name of ["change", "clear", "move-three"]) {
-    it(`缺 seed/poll/${name}.json 就失敗並指出`, () => {
-      const dir = copySeed();
-      try {
-        rmSync(join(dir, "poll", `${name}.json`));
-        const r = run(dir);
+    it(`缺 seed/poll/${name}.json 就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        drop(dir, `poll/${name}.json`);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(`seed/poll/${name}.json 不存在`);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
 
-    it(`seed/poll/${name}.json 不是合法的 JSON 就失敗`, () => {
-      const dir = copySeed();
-      try {
-        writeFileSync(join(dir, "poll", `${name}.json`), "{壞掉");
-        const r = run(dir);
+    it(`seed/poll/${name}.json 不是合法的 JSON 就失敗`, () =>
+      withSeed(async (dir) => {
+        put(dir, `poll/${name}.json`, "{壞掉");
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(`seed/poll/${name}.json 不是合法的 JSON`);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
+      }));
+
+    it(`seed/poll/${name}.json 有不在 issues.json 的編號就失敗`, async () => {
+      await failsWith((d) => ({ issues: [...d.issues, { number: 99999, labels: ["fac-ready"] }] }), `seed/poll/${name}.json 的 #99999`, `poll/${name}.json`);
     });
 
-    it(`seed/poll/${name}.json 有不在 issues.json 的編號就失敗`, () => {
-      failsWith((d) => ({ issues: [...d.issues, { number: 99999, labels: ["fac-ready"] }] }), `seed/poll/${name}.json 的 #99999`, `poll/${name}.json`);
-    });
-
-    it(`seed/poll/${name}.json 形狀不對就失敗`, () => {
-      failsWith(() => ({ rows: [] }), `seed/poll/${name}.json 的形狀不合法`, `poll/${name}.json`);
+    it(`seed/poll/${name}.json 形狀不對就失敗`, async () => {
+      await failsWith(() => ({ rows: [] }), `seed/poll/${name}.json 的形狀不合法`, `poll/${name}.json`);
     });
   }
 
   // station-run-hold 1.2：seed/poll/hold-fast.json。兩條檢查各自失敗，並指出檔名與實際符合幾筆。
   describe("hold-fast 變化檔", () => {
     const NAME = "seed/poll/hold-fast.json";
-    const withTraces = (mutate, expected) => {
-      const dir = copySeed();
-      try {
+    const withTraces = (mutate, expected) =>
+      withSeed(async (dir) => {
         mutate(dir);
-        const r = run(dir);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(expected);
         return r;
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    };
+      });
 
-    it("拿掉動作紀錄，沒有該補的就失敗並指出檔名與 0 筆", () => {
-      const r = withTraces((dir) => rmSync(join(dir, "traces", "t321-hold-fast-triage.json")), `${NAME} 套用後要有至少 1 筆該補的`);
+    it("拿掉動作紀錄，沒有該補的就失敗並指出檔名與 0 筆", async () => {
+      const r = await withTraces((dir) => drop(dir, "traces/t321-hold-fast-triage.json"), `${NAME} 套用後要有至少 1 筆該補的`);
       expect(r.stderr).toContain("符合 0 筆");
     });
 
-    it("兩筆都換成有動作紀錄，沒有不補的就失敗並指出檔名與 0 筆", () => {
-      const r = withTraces((dir) => {
-        const from = join(dir, "traces", "t321-hold-fast-triage.json");
-        const text = readFileSync(from, "utf8");
-        writeFileSync(join(dir, "traces", "t322-hold-fast-triage.json"), text.replaceAll("321", "322"));
+    it("兩筆都換成有動作紀錄，沒有不補的就失敗並指出檔名與 0 筆", async () => {
+      const r = await withTraces((dir) => {
+        const text = read(dir, "traces/t321-hold-fast-triage.json");
+        put(dir, "traces/t322-hold-fast-triage.json", text.replaceAll("321", "322"));
       }, `${NAME} 套用後要有至少 1 筆不補的`);
       expect(r.stderr).toContain("符合 0 筆");
       expect(r.stderr).not.toContain("要有至少 1 筆該補的");
     });
 
-    it("動作紀錄的開始時間早於 place.since 就不算該補的", () => {
-      withTraces((dir) => {
-        const p = join(dir, "traces", "t321-hold-fast-triage.json");
-        writeFileSync(p, readFileSync(p, "utf8").replaceAll("17961993", "17961000"));
+    it("動作紀錄的開始時間早於 place.since 就不算該補的", async () => {
+      await withTraces((dir) => {
+        const p = "traces/t321-hold-fast-triage.json";
+        put(dir, p, read(dir, p).replaceAll("17961993", "17961000"));
       }, `${NAME} 套用後要有至少 1 筆該補的`);
     });
 
-    it("換框前是進行中就不算該補的", () => {
-      withTraces((dir) => {
-        const p = join(dir, "dispatch-running.json");
-        const d = JSON.parse(readFileSync(p, "utf8"));
+    it("換框前是進行中就不算該補的", async () => {
+      await withTraces((dir) => {
+        const d = JSON.parse(read(dir, "dispatch-running.json"));
         d["321"] = { skill: "fac-triage", signature: "fac-triage", started: "2026-12-04T11:59:50Z" };
-        writeFileSync(p, JSON.stringify(d));
+        put(dir, "dispatch-running.json", JSON.stringify(d));
       }, `${NAME} 套用後要有至少 1 筆該補的`);
     });
   });
@@ -566,113 +547,98 @@ describe("seed-verify", () => {
     const hiddenNumber = () =>
       JSON.parse(readFileSync(join(ROOT, "seed", "issues.json"), "utf8")).issues.find((i) => i.hidden_until === "task-refresh").number;
 
-    it("缺檔就失敗並指出", () => {
-      const dir = copySeed();
-      try {
-        rmSync(join(dir, FILE));
-        const r = run(dir);
+    it("缺檔就失敗並指出", () =>
+      withSeed(async (dir) => {
+        drop(dir, FILE);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(`${NAME} 不存在`);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
 
-    it("不合法（JSON 壞掉、形狀不對、reveal 不是布林）就失敗並指出", () => {
-      const dir = copySeed();
-      try {
-        writeFileSync(join(dir, FILE), "{壞掉");
-        const r = run(dir);
+    it("不合法（JSON 壞掉、形狀不對、reveal 不是布林）就失敗並指出", async () => {
+      await withSeed(async (dir) => {
+        put(dir, FILE, "{壞掉");
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(`${NAME} 不是合法的 JSON`);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-      failsWith(() => ({ rows: [] }), `${NAME} 的形狀不合法`, FILE);
-      failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, reveal: "yes" } : e)) }), `${NAME} 的形狀不合法`, FILE);
+      });
+      await failsWith(() => ({ rows: [] }), `${NAME} 的形狀不合法`, FILE);
+      await failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, reveal: "yes" } : e)) }), `${NAME} 的形狀不合法`, FILE);
       // 一次跑三遍 seed-verify，每遍多了算通知那一步（讀一次 seed/），預設的 5 秒不夠。
     }, 30_000);
 
-    it("reveal 的編號不在 issues.json 就失敗並指出", () => {
-      failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, number: 99999 } : e)) }), `${NAME} 的 reveal #99999 不在 seed/issues.json 裡`, FILE);
+    it("reveal 的編號不在 issues.json 就失敗並指出", async () => {
+      await failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, number: 99999 } : e)) }), `${NAME} 的 reveal #99999 不在 seed/issues.json 裡`, FILE);
     });
 
-    it("reveal 的任務套用前就在清單（沒有 hidden_until）就失敗並指出", () => {
+    it("reveal 的任務套用前就在清單（沒有 hidden_until）就失敗並指出", async () => {
       const n = hiddenNumber();
-      failsWith((d) => {
+      await failsWith((d) => {
         for (const i of d.issues) if (i.number === n) delete i.hidden_until;
         return d;
       }, `${NAME} 的 reveal #${n} 套用前就在清單`);
     });
 
-    it("套用後那一筆不在清單（沒有 reveal 指到它）就失敗並指出", () => {
+    it("套用後那一筆不在清單（沒有 reveal 指到它）就失敗並指出", async () => {
       const n = hiddenNumber();
-      failsWith((d) => ({ issues: d.issues.map((e) => (e.number === n ? { number: n } : e)) }), `${NAME} 套用後 #${n} 不在清單`, FILE);
+      await failsWith((d) => ({ issues: d.issues.map((e) => (e.number === n ? { number: n } : e)) }), `${NAME} 套用後 #${n} 不在清單`, FILE);
     });
 
-    it("沒有換任何一筆既有任務的標籤就失敗並指出", () => {
-      failsWith((d) => ({ issues: d.issues.filter((e) => e.reveal) }), `${NAME} 沒有換任何一筆既有任務的標籤`, FILE);
+    it("沒有換任何一筆既有任務的標籤就失敗並指出", async () => {
+      await failsWith((d) => ({ issues: d.issues.filter((e) => e.reveal) }), `${NAME} 沒有換任何一筆既有任務的標籤`, FILE);
     });
   });
 
   // 進行中只看 dispatch-running.json（status-fix #502）：派工紀錄對得上、結果簽名不同都不算數。
-  it("dispatch-running.json 是空的就沒有跑中的任務，派工紀錄對得上也一樣", () => {
-    failsWith(() => ({}), "沒有跑中的任務", "dispatch-running.json");
+  it("dispatch-running.json 是空的就沒有跑中的任務，派工紀錄對得上也一樣", async () => {
+    await failsWith(() => ({}), "沒有跑中的任務", "dispatch-running.json");
   });
 
-  it("dispatch-running.json 只有異常框的任務：異常先判待決定，不算跑中", () => {
-    const dir = copySeed();
-    try {
-      const issues = JSON.parse(readFileSync(join(dir, "issues.json"), "utf8")).issues;
+  it("dispatch-running.json 只有異常框的任務：異常先判待決定，不算跑中", () =>
+    withSeed(async (dir) => {
+      const issues = JSON.parse(read(dir, "issues.json")).issues;
       const anomaly = issues.filter((i) => i.state === "open" && i.labels.filter((l) => STATUS.test(l)).length >= 2);
       expect(anomaly.length).toBeGreaterThan(0);
       const running = {};
       for (const i of anomaly) running[i.number] = { skill: "fac-implement", signature: "fac-ready", started: "2026-12-04T11:59:50Z" };
-      writeFileSync(join(dir, "dispatch-running.json"), JSON.stringify(running));
-      const r = run(dir);
+      put(dir, "dispatch-running.json", JSON.stringify(running));
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("沒有跑中的任務");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("沒有排隊的任務就失敗", () => {
+  it("沒有排隊的任務就失敗", () =>
     // 每一筆開著的、不是異常框的任務都當成跑中。
-    const dir = copySeed();
-    try {
-      const issues = JSON.parse(readFileSync(join(dir, "issues.json"), "utf8")).issues;
+    withSeed(async (dir) => {
+      const issues = JSON.parse(read(dir, "issues.json")).issues;
       const running = {};
       for (const i of issues) {
         if (i.state !== "open") continue;
         if (i.labels.filter((l) => STATUS.test(l)).length >= 2) continue;
         running[i.number] = { skill: "fac-implement", signature: "fac-ready", started: "2026-12-04T11:59:50Z" };
       }
-      writeFileSync(join(dir, "dispatch-running.json"), JSON.stringify(running));
-      const r = run(dir);
+      put(dir, "dispatch-running.json", JSON.stringify(running));
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("沒有排隊的任務");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("拿掉有 30 個子任務的父任務就失敗並指出", () => {
-    failsWith((d) => {
+  it("拿掉有 30 個子任務的父任務就失敗並指出", async () => {
+    await failsWith((d) => {
       for (const i of d.issues) if ((i.relations?.sub_issues ?? []).length >= 30) delete i.relations.sub_issues;
       return d;
     }, "sub_issues 至少 30 個");
   });
 
-  it("父任務列的子任務編號有一個不在 issues 裡就失敗並指出", () => {
-    failsWith((d) => {
+  it("父任務列的子任務編號有一個不在 issues 裡就失敗並指出", async () => {
+    await failsWith((d) => {
       d.issues = d.issues.filter((i) => i.relations?.parent === undefined || (i.relations.sub_issues ?? []).length > 0 || i.number !== d.issues.find((p) => (p.relations?.sub_issues ?? []).length >= 30).relations.sub_issues[0]);
       return d;
     }, "sub_issues 至少 30 個");
   });
 
-  it("拿掉內文超過 8 行的任務就失敗並指出", () => {
-    failsWith((d) => {
+  it("拿掉內文超過 8 行的任務就失敗並指出", async () => {
+    await failsWith((d) => {
       for (const i of d.issues) if (i.body.split("\n").length > 8) i.body = "一行";
       return d;
     }, "內文超過 8 行");
@@ -747,16 +713,16 @@ describe("seed-verify", () => {
     ["關卡上一筆關係讀不到（relations_fail）", (d) => void delete byNum(d, 167).relations_fail],
   ];
   for (const [name, mutate] of relCases) {
-    it(`缺關卡上關聯的「${name}」就失敗並指出`, () => {
-      failsWith((d) => {
+    it(`缺關卡上關聯的「${name}」就失敗並指出`, async () => {
+      await failsWith((d) => {
         mutate(d);
         return d;
       }, `關卡上的任務的關聯沒有「${name}」這一種`);
     });
   }
 
-  it("通過時輸出列出關卡上關聯的各種情況", () => {
-    const r = run();
+  it("通過時輸出列出關卡上關聯的各種情況", async () => {
+    const r = await run();
     expect(r.status).toBe(0);
     for (const [name] of relCases) expect(r.stdout).toContain(`✓ ${name}`);
   });
@@ -781,16 +747,16 @@ describe("seed-verify", () => {
     ["待裁決：讀不出來源", (d) => void (byNum(d, 310).timeline = [{ type: "labeled", label: "fac-triage", at: "2026-12-03T09:30:00Z", actor: "seed-owner" }, ...byNum(d, 310).timeline])],
   ];
   for (const [name, mutate, file] of bbwCases) {
-    it(`缺 blocked-by-who 的「${name}」就失敗並指出`, () => {
-      failsWith((d) => {
+    it(`缺 blocked-by-who 的「${name}」就失敗並指出`, async () => {
+      await failsWith((d) => {
         mutate(d);
         return d;
       }, `blocked-by-who 的初始資料沒有「${name}」這一種`, file);
     });
   }
 
-  it("通過時輸出列出 blocked-by-who 的各種情況", () => {
-    const r = run();
+  it("通過時輸出列出 blocked-by-who 的各種情況", async () => {
+    const r = await run();
     expect(r.status).toBe(0);
     for (const [name] of bbwCases) expect(r.stdout).toContain(`✓ ${name}`);
   });
@@ -805,23 +771,23 @@ describe("seed-verify", () => {
     ["先放著而且是 fac-sev-major", dropIssues([264])],
   ];
   for (const [name, mutate] of threeCases) {
-    it(`缺待決定三種的「${name}」就失敗並指出`, () => {
-      failsWith(mutate, `待決定的三種初始資料沒有「${name}」這一種`);
+    it(`缺待決定三種的「${name}」就失敗並指出`, async () => {
+      await failsWith(mutate, `待決定的三種初始資料沒有「${name}」這一種`);
     });
   }
 
   // spec-stage-label 1.2：五筆規格框任務各自預期的標籤；#103、#114、#811 是 null；沒有孤兒規格。
   describe("規格標籤的初始資料", () => {
-    it("通過時輸出列出五筆的標籤與三筆 null", () => {
-      const r = run();
+    it("通過時輸出列出五筆的標籤與三筆 null", async () => {
+      const r = await run();
       expect(r.status).toBe(0);
       for (const [n, label] of [[1301, "需求"], [1302, "需求"], [1303, "設計"], [1304, "拆任務"], [1305, "拆任務"], [103, "null"], [114, "null"], [811, "null"]]) {
         expect(r.stdout).toContain(`✓ #${n}：${label}`);
       }
     });
 
-    it("設計那一筆的 design 改成已產出，標籤變了就失敗並指出", () => {
-      failsWith((d) => {
+    it("設計那一筆的 design 改成已產出，標籤變了就失敗並指出", async () => {
+      await failsWith((d) => {
         // 三道都產出而且核准，phase 不變：落在「拆任務」。
         d.approvals.design = { generated: true, approved: true };
         d.approvals.tasks = { generated: false, approved: false };
@@ -829,34 +795,34 @@ describe("seed-verify", () => {
       }, "#1303 的規格標籤要是 設計（現在 拆任務）", "specs/stage-design/spec.json");
     });
 
-    it("需求（有檔）那一筆的 requirements 改成已產出，標籤變了就失敗並指出", () => {
-      failsWith((d) => {
+    it("需求（有檔）那一筆的 requirements 改成已產出，標籤變了就失敗並指出", async () => {
+      await failsWith((d) => {
         d.approvals.requirements = { generated: true, approved: true };
         return d;
       }, "#1301 的規格標籤要是 需求（現在 設計）", "specs/stage-req/spec.json");
     });
 
-    it("拿掉需求（沒檔）那一筆就失敗並指出", () => {
-      failsWith(dropIssues([1302]), "#1302 的規格標籤要是 需求（現在 不在圖上）");
+    it("拿掉需求（沒檔）那一筆就失敗並指出", async () => {
+      await failsWith(dropIssues([1302]), "#1302 的規格標籤要是 需求（現在 不在圖上）");
     });
 
-    it("拆任務那一筆的 phase 改成 implementing，標籤變 null 就失敗並指出", () => {
-      failsWith((d) => {
+    it("拆任務那一筆的 phase 改成 implementing，標籤變 null 就失敗並指出", async () => {
+      await failsWith((d) => {
         d.phase = "implementing";
         return d;
       }, "#1304 的規格標籤要是 拆任務（現在 null）", "specs/stage-tasks/spec.json");
     });
 
-    it("spec.json 的 issue 對不到任務就失敗並指出", () => {
-      failsWith((d) => {
+    it("spec.json 的 issue 對不到任務就失敗並指出", async () => {
+      await failsWith((d) => {
         d.issue = 99998;
         return d;
       }, "issue 99998 對不到任何任務", "specs/stage-long/spec.json");
     });
   });
 
-  it("通過時輸出列出待決定的三種", () => {
-    const r = run();
+  it("通過時輸出列出待決定的三種", async () => {
+    const r = await run();
     expect(r.status).toBe(0);
     for (const [name] of threeCases) expect(r.stdout).toContain(`✓ ${name}`);
   });
@@ -879,48 +845,44 @@ describe("seed-verify", () => {
       expect(c.body).toContain("## 執行紀錄");
     });
 
-    it("留言不是派工帳號寫的就失敗並指出", () => {
-      failsWith((d) => decideComments(d, (e) => ({ ...e, actor: "someone-else" })), MISSING);
+    it("留言不是派工帳號寫的就失敗並指出", async () => {
+      await failsWith((d) => decideComments(d, (e) => ({ ...e, actor: "someone-else" })), MISSING);
     });
 
-    it("拿掉留言就失敗並指出", () => {
-      failsWith((d) => {
+    it("拿掉留言就失敗並指出", async () => {
+      await failsWith((d) => {
         for (const i of d.issues) i.timeline = i.timeline.filter((e) => !(e.type === "commented" && String(e.body).includes("要廠主決定")));
         return d;
       }, MISSING);
     });
 
-    it("選項表格只有一列就失敗並指出", () => {
-      failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace(/\| B \|[^\n]*\n/, "") })), MISSING);
+    it("選項表格只有一列就失敗並指出", async () => {
+      await failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace(/\| B \|[^\n]*\n/, "") })), MISSING);
     });
 
-    it("沒有推薦就失敗並指出", () => {
-      failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace("我推薦 A", "我沒有意見") })), MISSING);
+    it("沒有推薦就失敗並指出", async () => {
+      await failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace("我推薦 A", "我沒有意見") })), MISSING);
     });
 
-    it("沒有執行紀錄段就失敗並指出", () => {
-      failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace("## 執行紀錄", "## 其他") })), MISSING);
+    it("沒有執行紀錄段就失敗並指出", async () => {
+      await failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace("## 執行紀錄", "## 其他") })), MISSING);
     });
   });
 
-  it("relations_fail 放在不是關卡上的任務就失敗", () => {
-    failsWith((d) => {
+  it("relations_fail 放在不是關卡上的任務就失敗", async () => {
+    await failsWith((d) => {
       byNum(d, 102).relations_fail = true;
       return d;
     }, "relations_fail 只能放在關卡上的任務");
   });
 
-  it("seed/now.txt 不是 ISO 8601 就失敗並寫出檔名", () => {
-    const dir = copySeed();
-    try {
-      writeFileSync(join(dir, "now.txt"), "abc\n");
-      const r = run(dir);
+  it("seed/now.txt 不是 ISO 8601 就失敗並寫出檔名", () =>
+    withSeed(async (dir) => {
+      put(dir, "now.txt", "abc\n");
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("now.txt");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
   // 動作紀錄的十種情況：把那一種的檔案移走，要失敗並指出缺哪一種。
   const traceCases = [
@@ -938,27 +900,22 @@ describe("seed-verify", () => {
     ["輸入超過 300 字元並含像 HTML 的字的工具呼叫", ["t105-long-input.json"]],
   ];
   for (const [message, files] of traceCases) {
-    it(`缺動作紀錄「${message}」就失敗並指出`, () => {
-      const dir = copySeed();
-      try {
-        for (const f of files) rmSync(join(dir, "traces", f));
-        const r = run(dir);
+    it(`缺動作紀錄「${message}」就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        for (const f of files) drop(dir, `traces/${f}`);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(message);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
   }
 
-  it("缺動作紀錄「一輪沒有工具呼叫」就失敗並指出（每一輪都補一個工具呼叫）", () => {
-    const dir = copySeed();
-    try {
+  it("缺動作紀錄「一輪沒有工具呼叫」就失敗並指出（每一輪都補一個工具呼叫）", () =>
+    withSeed(async (dir) => {
       for (const f of readdirSync(join(dir, "traces"))) {
-        const p = join(dir, "traces", f);
+        const p = `traces/${f}`;
         let doc;
         try {
-          doc = JSON.parse(readFileSync(p, "utf8"));
+          doc = JSON.parse(read(dir, p));
         } catch {
           continue;
         }
@@ -976,35 +933,27 @@ describe("seed-verify", () => {
             }
           }
         }
-        writeFileSync(p, JSON.stringify(doc));
+        put(dir, p, JSON.stringify(doc));
       }
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("一輪沒有工具呼叫");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("seed/traces/ 不存在就失敗", () => {
-    const dir = copySeed();
-    try {
-      rmSync(join(dir, "traces"), { recursive: true });
-      const r = run(dir);
+  it("seed/traces/ 不存在就失敗", () =>
+    withSeed(async (dir) => {
+      drop(dir, "traces");
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("seed/traces/ 不存在");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("沒有「一站零輪」的任務就失敗", () => {
+  it("沒有「一站零輪」的任務就失敗", () =>
     // 每一筆有紀錄的任務都補齊八站的 span。
-    const dir = copySeed();
-    try {
+    withSeed(async (dir) => {
       const skills = ["fac-intake", "fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
       const spans = [];
-      for (const i of JSON.parse(readFileSync(join(dir, "issues.json"), "utf8")).issues) {
+      for (const i of JSON.parse(read(dir, "issues.json")).issues) {
         skills.forEach((skill, k) => {
           spans.push({
             spanId: `z${i.number}${k}`,
@@ -1016,65 +965,54 @@ describe("seed-verify", () => {
           });
         });
       }
-      writeFileSync(join(dir, "traces", "z-all.json"), JSON.stringify({ resourceSpans: [{ scopeSpans: [{ spans }] }] }));
-      const r = run(dir);
+      put(dir, "traces/z-all.json", JSON.stringify({ resourceSpans: [{ scopeSpans: [{ spans }] }] }));
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("一站零輪");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("任一個動作紀錄檔含 /home/ 就失敗並指出檔名", () => {
-    const dir = copySeed();
-    try {
-      const p = join(dir, "traces", "t106-no-tool-calls.json");
-      writeFileSync(p, readFileSync(p, "utf8").replace('"fac-triage", "kind"', '"/home/someone/x", "kind"'));
-      const r = run(dir);
+  it("任一個動作紀錄檔含 /home/ 就失敗並指出檔名", () =>
+    withSeed(async (dir) => {
+      const p = "traces/t106-no-tool-calls.json";
+      put(dir, p, read(dir, p).replace('"fac-triage", "kind"', '"/home/someone/x", "kind"'));
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("t106-no-tool-calls.json");
       expect(r.stderr).toContain("/home/");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
-  it("任一個動作紀錄檔含 .factory/traces 就失敗", () => {
-    const dir = copySeed();
-    try {
-      const p = join(dir, "traces", "t107-not-a-station-skill.json");
-      writeFileSync(p, readFileSync(p, "utf8").replace('"fac-improve-triage", "kind"', '".factory/traces/x", "kind"'));
-      const r = run(dir);
+  it("任一個動作紀錄檔含 .factory/traces 就失敗", () =>
+    withSeed(async (dir) => {
+      const p = "traces/t107-not-a-station-skill.json";
+      put(dir, p, read(dir, p).replace('"fac-improve-triage", "kind"', '".factory/traces/x", "kind"'));
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain(".factory/traces");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 
   // status-fix 1.1：兩筆初始資料。拿掉哪一筆，就要說出缺的是哪一筆。
-  it("拿掉停在 fac-needs-decision 的那一筆就失敗並指出", () => {
-    failsWith(dropIssues([259]), "沒有停在 fac-needs-decision、派工紀錄對得上而結果簽名不同的任務");
+  it("拿掉停在 fac-needs-decision 的那一筆就失敗並指出", async () => {
+    await failsWith(dropIssues([259]), "沒有停在 fac-needs-decision、派工紀錄對得上而結果簽名不同的任務");
   });
 
-  it("停在 fac-needs-decision 的那一筆，結果簽名等於現在的簽名就失敗並指出", () => {
-    failsWith((d) => ({ ...d, 259: { signature: "fac-needs-decision", result: "advanced" } }), "沒有停在 fac-needs-decision、派工紀錄對得上而結果簽名不同的任務", "dispatch-outcome.json");
+  it("停在 fac-needs-decision 的那一筆，結果簽名等於現在的簽名就失敗並指出", async () => {
+    await failsWith((d) => ({ ...d, 259: { signature: "fac-needs-decision", result: "advanced" } }), "沒有停在 fac-needs-decision、派工紀錄對得上而結果簽名不同的任務", "dispatch-outcome.json");
   });
 
-  it("停在 fac-needs-decision 的那一筆，派工紀錄沒有它就失敗並指出", () => {
-    failsWith((d) => {
+  it("停在 fac-needs-decision 的那一筆，派工紀錄沒有它就失敗並指出", async () => {
+    await failsWith((d) => {
       delete d[259];
       return d;
     }, "沒有停在 fac-needs-decision、派工紀錄對得上而結果簽名不同的任務", "dispatch-state.json");
   });
 
   // #111 本來就同時帶兩個標籤，所以檢查要兩筆；拿掉 #260 要紅，並寫出現在幾筆。
-  it("拿掉同時帶 fac-ready 與 fac-in-pr 的那一筆就失敗並指出", () => {
-    failsWith(dropIssues([260]), "同時帶 fac-ready 與 fac-in-pr、不帶要廠主做的標籤的任務不到 2 筆（現在 1 筆）");
+  it("拿掉同時帶 fac-ready 與 fac-in-pr 的那一筆就失敗並指出", async () => {
+    await failsWith(dropIssues([260]), "同時帶 fac-ready 與 fac-in-pr、不帶要廠主做的標籤的任務不到 2 筆（現在 1 筆）");
   });
 
-  it("同時帶 fac-ready 與 fac-in-pr 的那一筆多帶 fac-evidence 就失敗並指出", () => {
-    failsWith((d) => {
+  it("同時帶 fac-ready 與 fac-in-pr 的那一筆多帶 fac-evidence 就失敗並指出", async () => {
+    await failsWith((d) => {
       d.issues.find((i) => i.number === 260).labels.push("fac-evidence");
       return d;
     }, "同時帶 fac-ready 與 fac-in-pr、不帶要廠主做的標籤的任務不到 2 筆（現在 1 筆）");
@@ -1083,67 +1021,58 @@ describe("seed-verify", () => {
   // factory-settings 1.3：設定的初始資料。拿掉哪一種，就要說出缺的是哪一種。
   describe("factory-settings 的初始資料", () => {
     const missing = (name) => `factory-settings 的初始資料沒有「${name}」這一種`;
-    const withoutFile = (file, expected) => {
-      const dir = copySeed();
-      try {
-        rmSync(join(dir, "factory", file));
-        const r = run(dir);
+    const withoutFile = (file, expected) =>
+      withSeed(async (dir) => {
+        drop(dir, `factory/${file}`);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(expected);
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    };
+      });
 
-    it("拿掉舊的 dispatch.autopilot 那一種 factory.json 就失敗並指出", () => {
-      withoutFile("factory-legacy.json", missing("沒有 dispatch.gates 而有舊的 dispatch.autopilot 的 factory.json"));
+    it("拿掉舊的 dispatch.autopilot 那一種 factory.json 就失敗並指出", async () => {
+      await withoutFile("factory-legacy.json", missing("沒有 dispatch.gates 而有舊的 dispatch.autopilot 的 factory.json"));
     });
 
-    it("拿掉 dispatch.gates 等於某個套餐那一種就失敗並指出", () => {
-      withoutFile("factory-preset.json", missing("dispatch.gates 等於某個套餐的 factory.json"));
+    it("拿掉 dispatch.gates 等於某個套餐那一種就失敗並指出", async () => {
+      await withoutFile("factory-preset.json", missing("dispatch.gates 等於某個套餐的 factory.json"));
     });
 
-    it("拿掉 dispatch.gates 不等於任何套餐那一種就失敗並指出", () => {
-      withoutFile("factory-custom.json", missing("dispatch.gates 不等於任何套餐的 factory.json"));
+    it("拿掉 dispatch.gates 不等於任何套餐那一種就失敗並指出", async () => {
+      await withoutFile("factory-custom.json", missing("dispatch.gates 不等於任何套餐的 factory.json"));
     });
 
-    it("沒有 gates.json 就失敗並指出", () => {
-      withoutFile("gates.json", "seed/factory/gates.json 讀不到或不是合法的 JSON");
+    it("沒有 gates.json 就失敗並指出", async () => {
+      await withoutFile("gates.json", "seed/factory/gates.json 讀不到或不是合法的 JSON");
     });
 
-    it("把自訂那一種改成剛好等於套餐，就沒有不等於任何套餐的了", () => {
-      const dir = copySeed();
-      try {
+    it("把自訂那一種改成剛好等於套餐，就沒有不等於任何套餐的了", () =>
+      withSeed(async (dir) => {
         edit(dir, "factory/factory-custom.json", (d) => {
           d.dispatch.gates = { requirements: "stop", design: "stop", tasks: "stop", review: "stop", verify: "stop" };
           return d;
         });
-        const r = run(dir);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(missing("dispatch.gates 不等於任何套餐的 factory.json"));
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
 
-    it("拿掉審查那一格是停的任務就失敗並指出", () => {
+    it("拿掉審查那一格是停的任務就失敗並指出", async () => {
       // 帶 fac-review-clean 或 fac-review-flagged、開著、沒有 fac-gate-reviewed：全部拿掉。
-      failsWith((d) => {
+      await failsWith((d) => {
         d.issues = d.issues.filter((i) => i.state !== "open" || !(i.labels.includes("fac-review-clean") || i.labels.includes("fac-review-flagged")) || i.labels.includes("fac-gate-reviewed"));
         return d;
       }, missing("審查那一格是「停」的任務（開著、帶 fac-review-clean 或 fac-review-flagged、沒有 fac-gate-reviewed）"));
     });
 
-    it("帶了 fac-gate-reviewed 的不算審查那一格是停的任務", () => {
-      failsWith((d) => {
+    it("帶了 fac-gate-reviewed 的不算審查那一格是停的任務", async () => {
+      await failsWith((d) => {
         for (const i of d.issues) if (i.labels.includes("fac-review-clean") || i.labels.includes("fac-review-flagged")) i.labels.push("fac-gate-reviewed");
         return d;
       }, missing("審查那一格是「停」的任務（開著、帶 fac-review-clean 或 fac-review-flagged、沒有 fac-gate-reviewed）"));
     });
 
-    it("沒有任何一種 factory.json 的審查那一格是停，就算有任務也失敗", () => {
-      const dir = copySeed();
-      try {
+    it("沒有任何一種 factory.json 的審查那一格是停，就算有任務也失敗", () =>
+      withSeed(async (dir) => {
         for (const f of ["factory-preset.json", "factory-custom.json"]) {
           edit(dir, `factory/${f}`, (d) => {
             d.dispatch.gates.review = "auto";
@@ -1154,38 +1083,31 @@ describe("seed-verify", () => {
           d.dispatch.autopilot.when = "all";
           return d;
         });
-        const r = run(dir);
+        const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(missing("審查那一格是「停」的任務（開著、帶 fac-review-clean 或 fac-review-flagged、沒有 fac-gate-reviewed）"));
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
-    });
+      }));
 
-    it("拿掉帶套餐標籤的主任務就失敗並指出", () => {
-      failsWith((d) => {
+    it("拿掉帶套餐標籤的主任務就失敗並指出", async () => {
+      await failsWith((d) => {
         for (const i of d.issues) i.labels = i.labels.filter((l) => !l.startsWith("fac-gate-"));
         return d;
       }, missing("自己帶套餐標籤、有子任務的主任務"));
     });
 
-    it("拿掉沿用主任務套餐的子任務就失敗並指出", () => {
-      failsWith((d) => {
+    it("拿掉沿用主任務套餐的子任務就失敗並指出", async () => {
+      await failsWith((d) => {
         for (const i of d.issues) if (i.relations?.parent === 402) i.labels.push("fac-gate-general");
         return d;
       }, missing("沿用主任務套餐的子任務（自己沒有套餐標籤）"));
     });
   });
 
-  it("只有一種派工簽名格式就失敗", () => {
-    const dir = copySeed();
-    try {
+  it("只有一種派工簽名格式就失敗", () =>
+    withSeed(async (dir) => {
       edit(dir, "dispatch-state.json", (d) => Object.fromEntries(Object.entries(d).filter(([, v]) => !v.includes("|"))));
-      const r = run(dir);
+      const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("簽名");
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
+    }));
 });

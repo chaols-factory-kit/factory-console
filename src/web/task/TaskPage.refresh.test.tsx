@@ -10,7 +10,7 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { TaskPage } from "./TaskPage.tsx";
+import { LegacyTaskPage as TaskPage } from "./LegacyTaskPage.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({

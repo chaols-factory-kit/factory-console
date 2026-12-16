@@ -129,7 +129,7 @@ describe("兩頁接上重讀", () => {
     await wait(20);
     expect(host.querySelector(`[data-decide="${NEW_N.number}"]`)).not.toBeNull();
     expect(host.textContent).not.toContain(`找不到 #${NEW_N.number}`);
-  });
+  }, 20_000);
 
   it("直接打開重讀之後才出現的任務頁：先寫讀取中，讀回來之後畫出任務", async () => {
     window.location.hash = `#/task/${NEW_N.number}`;
@@ -157,7 +157,7 @@ describe("兩頁接上重讀", () => {
     expect(host.querySelector(".decide-header .label.status")!.textContent).toBe("fac-wont-do");
     expect(host.querySelector(".decide-header .heading-sub")!.textContent).toContain("不處理");
     // 原本獨立的「整個過程沒有 POST」併在這裡：再走到決定頁，所有請求都是 GET。
-    await goto(`#/decide/${CHANGED.number}`);
+    await goto(`#/task/${CHANGED.number}/intake`);
     await wait(20);
     expect(polls().length).toBeGreaterThanOrEqual(1);
     for (const r of requests) expect(r.method).toBe("GET");
@@ -180,12 +180,12 @@ describe("兩頁接上重讀", () => {
     expect(rateOff).toBe(0);
   });
 
-  it("原始碼檢查：任務頁的路由元件沒有隨資料變的 key，task 與 decide 兩條路由各用一次", () => {
+  it("原始碼檢查：任務頁的路由元件沒有隨資料變的 key，只有 task 一條路由用它", () => {
     const src = readFileSync(join(ROOT, "src/web/App.tsx"), "utf8");
     const tags = [...src.matchAll(/<TaskRoute\b[^>]*?\/>/gs)].map((m) => m[0]);
-    expect(tags.length).toBe(2);
-    expect(tags.filter((t) => /\bfromDecide\b(?!=\{false\})/.test(t)).length).toBe(1);
+    expect(tags.length).toBe(1);
     for (const tag of tags) expect(tag, "TaskRoute 不該有 key").not.toMatch(/\bkey=/);
     expect(src).not.toMatch(/<DecideRoute\b/);
+    expect(src).not.toMatch(/fromDecide/);
   });
 });

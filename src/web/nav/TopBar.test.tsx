@@ -107,10 +107,9 @@ describe("2.1 頂端一條", () => {
     { page: "done" },
     { page: "specs" },
     { page: "spec", name: "alpha" },
-    { page: "task", number: 7, raw: "7" },
-    { page: "task", number: null, raw: "abc" },
-    { page: "decide", number: 7, raw: "7" },
-    { page: "decide", number: null, raw: "" },
+    { page: "task", number: 7, raw: "7", station: null },
+    { page: "task", number: 7, raw: "7", station: "review" },
+    { page: "task", number: null, raw: "abc", station: null },
   ];
 
   it("任何路由下 DOM 裡都沒有 aside.shell-side，也沒有任何 aside 屬於外殼", async () => {
@@ -150,15 +149,15 @@ describe("2.1 頂端一條", () => {
     stubFetch();
     const host = await render({ tasks: [waiting(1)] });
     const links = navLinks(host);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/decide/1", "#/done", "#/specs", "#/learn", "#/usage"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/task/1", "#/done", "#/specs", "#/learn", "#/usage"]);
     expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "待決定", "已完成", "規格書", "前情知識", "用量"]);
   });
 
-  it("沒有任務在等：「待決定」連到 #/decide，而且沒有筆數標", async () => {
+  it("沒有任務在等：「待決定」連到 #/，而且沒有筆數標", async () => {
     stubFetch();
     const host = await render({ tasks: [] });
     const decide = navLinks(host)[1]!;
-    expect(decide.getAttribute("href")).toBe("#/decide");
+    expect(decide.getAttribute("href")).toBe("#/");
     expect(decide.querySelector(".nav-count")).toBeNull();
   });
 
@@ -184,7 +183,7 @@ describe("2.1 頂端一條", () => {
     stubFetch();
     const early = { ...waiting(9), place: { box: "審查關卡", state: "waiting", since: "2025-12-01T00:00:00Z" } } as unknown as Task;
     const host = await render({ tasks: [waiting(1), early] });
-    expect(navLinks(host)[1]!.getAttribute("href")).toBe("#/decide/9");
+    expect(navLinks(host)[1]!.getAttribute("href")).toBe("#/task/9");
   });
 
   it("aria-current：現在那一格有，任務詳細頁沒有任何一格有", async () => {
@@ -196,8 +195,9 @@ describe("2.1 頂端一條", () => {
       [{ page: "done" }, ["#/done"]],
       [{ page: "specs" }, ["#/specs"]],
       [{ page: "spec", name: "a" }, ["#/specs"]],
-      [{ page: "decide", number: 1, raw: "1" }, ["#/decide/1"]],
-      [{ page: "task", number: 1, raw: "1" }, []],
+      // 正在看的任務在等你決定：「待決定」亮起，它連到等最久那一筆。
+      [{ page: "task", number: 1, raw: "1", station: null }, ["#/task/1"]],
+      [{ page: "task", number: 2, raw: "2", station: null }, []],
     ];
     for (const [route, want] of cases) {
       document.body.innerHTML = "";

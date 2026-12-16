@@ -13,9 +13,9 @@ import { decisionQueue } from "../decide/queue.ts";
 import { Header } from "../decide/Header.tsx";
 import { Pager } from "../decide/Pager.tsx";
 import { RiskMatrix } from "../decide/RiskMatrix.tsx";
-import { TaskPage } from "./TaskPage.tsx";
+import { LegacyTaskPage as TaskPage } from "./LegacyTaskPage.tsx";
 
-// #/decide/<編號> 進來的任務頁：預設開「決定」。
+// 舊的決定頁進來的任務頁：預設開「決定」。
 const DecideRoute = (p: Parameters<typeof TaskPage>[0]): ReactNode => <TaskPage fromDecide {...p} />;
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
@@ -314,7 +314,7 @@ describe("上一筆、下一筆（3.4）", () => {
     const q = [mk(1), mk(2), mk(3)];
     const first = render(<Pager queue={q} number={1} />);
     expect(first).not.toContain("上一筆");
-    expect(first).toContain('href="#/decide/2"');
+    expect(first).toContain('href="#/task/2"');
     expect(first).toContain("1 / 3");
     const last = render(<Pager queue={q} number={3} />);
     expect(last).not.toContain("下一筆");
@@ -324,8 +324,8 @@ describe("上一筆、下一筆（3.4）", () => {
 
   it("中間那一筆兩個都有，並寫第幾筆 / 共幾筆；都是 <a>，沒有按鈕", () => {
     const html = render(<Pager queue={[mk(1), mk(2), mk(3)]} number={2} />);
-    expect(html).toMatch(/<a [^>]*href="#\/decide\/1"[^>]*>上一筆 #1<\/a>/);
-    expect(html).toMatch(/<a [^>]*href="#\/decide\/3"[^>]*>下一筆 #3<\/a>/);
+    expect(html).toMatch(/<a [^>]*href="#\/task\/1"[^>]*>上一筆 #1<\/a>/);
+    expect(html).toMatch(/<a [^>]*href="#\/task\/3"[^>]*>下一筆 #3<\/a>/);
     expect(html).toContain("2 / 3");
     expect(html).not.toContain("<button");
   });
@@ -342,8 +342,8 @@ describe("上一筆、下一筆（3.4）", () => {
     expect(q.length).toBeGreaterThanOrEqual(3);
     const mid = q[1] as Task;
     const html = page(mid.number);
-    expect(html).toContain(`href="#/decide/${(q[0] as Task).number}"`);
-    expect(html).toContain(`href="#/decide/${(q[2] as Task).number}"`);
+    expect(html).toContain(`href="#/task/${(q[0] as Task).number}"`);
+    expect(html).toContain(`href="#/task/${(q[2] as Task).number}"`);
     expect(html).toContain(`2 / ${q.length}`);
   });
 });
@@ -386,7 +386,7 @@ describe("邊界情況（3.4）", () => {
     expect(page(t.number)).toContain(`#${t.number} 現在沒有要你決定的事`);
   });
 
-  it("沒有任務等廠主時 #/decide 寫「無」並連回產線", () => {
+  it("沒有任務等廠主時舊的決定頁寫「無」並連回產線", () => {
     const none = tasks.filter((t) => t.place?.state !== "waiting");
     const html = render(<DecideRoute number={null} raw="" tasks={none} now={now} repo={info.repo} />);
     expect(html).toMatch(/<p[^>]*>沒有任務待決定<\/p>/);

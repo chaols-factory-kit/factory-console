@@ -10,7 +10,7 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { TestShell } from "../testing.tsx";
 import { DecisionLayout } from "./DecisionLayout.tsx";
-import { TaskPage } from "../task/TaskPage.tsx";
+import { LegacyTaskPage as TaskPage } from "../task/LegacyTaskPage.tsx";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const HOST = "127.0.0.1:4870";

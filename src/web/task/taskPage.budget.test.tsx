@@ -75,7 +75,23 @@ const task = (n: number): Task =>
     state: "open",
     status_labels: [],
     kind_labels: [],
-    line: { current: null, stations: [], edges: [], waiting: [], unknown_labels: [] },
+    // 走過入口到上線，現在停在審查：審查在等、上線走得到，一排站裡有能點的各種站。
+    line: {
+      current: "審查",
+      stations: (["入口", "分辨", "實作", "審查", "驗證", "上線"] as const).map((station) => ({
+        station,
+        visited: true,
+        current: station === "審查",
+        skill: "",
+        label_events: [],
+        comments: [],
+        dispatch: null,
+        trace: null,
+      })),
+      edges: [],
+      waiting: [],
+      unknown_labels: [],
+    },
     label_events: [],
     place: { box: "審查關卡", state: "waiting", since: "2026-01-01T00:00:00Z" },
     pulls: [],
@@ -106,12 +122,13 @@ function prepared(path: string, pollNo: number): Response | null {
   return null;
 }
 
-const tabButton = (name: string): HTMLElement =>
-  [...document.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務頁分頁"] [role="tab"]')].find((x) => x.textContent === name)!;
+// 站的分頁。key 是網址片段。
+const tabButton = (key: string): HTMLElement =>
+  document.querySelector<HTMLElement>(`[role="tablist"][aria-label="任務的站"] [role="tab"][data-station="${key}"]`)!;
 
 type Step = { tab: string } | { seconds: number } | { snapshot: string };
 
-// 掛 App 在 #/task/<N>，照 steps 依序切分頁或推進秒數。fetch 全被取代，不連網路。
+// 掛 App 在 #/task/<N>，照 steps 依序切站或推進秒數。fetch 全被取代，不連網路。
 // 回傳每支路徑的次數。
 async function run(
   steps: Step[],
@@ -145,7 +162,7 @@ async function run(
       snapshots[step.snapshot] = { ...counts };
     } else if ("tab" in step) {
       const t = tabButton(step.tab);
-      expect(t, `找不到分頁「${step.tab}」`).toBeDefined();
+      expect(t, `找不到站「${step.tab}」`).toBeTruthy();
       await act(async () => t.click());
     } else {
       for (let s = 0; s < step.seconds; s++) {
@@ -189,9 +206,9 @@ describe("overBudget", () => {
 });
 
 describe("任務頁 30 秒的請求預算", () => {
-  it("「決定」開著：queue 是 0，containers 只有警示那一份輪詢，/api/poll 在預算內，沒有其他新請求", async () => {
-    const { counts } = await run([{ seconds: SECONDS }], `#/decide/${N}`);
-    expect(tabButton("決定").getAttribute("aria-selected"), "沒有開在「決定」").toBe("true");
+  it("等你決定的那一站開著：queue 是 0，containers 只有警示那一份輪詢，/api/poll 在預算內，沒有其他新請求", async () => {
+    const { counts } = await run([{ seconds: SECONDS }], `#/task/${N}/review`);
+    expect(tabButton("review").getAttribute("aria-selected"), "沒有開在審查").toBe("true");
     const all = JSON.stringify(counts);
     expect(counts[POLL_PATH] ?? 0, `30 秒內 /api/poll 一次都沒打，計次環境沒有跑起來。${all}`).toBeGreaterThan(0);
     expect(counts[POLL_PATH] ?? 0, `/api/poll 超過 30 / 間隔 + 1 次。${all}`).toBeLessThanOrEqual((SECONDS * 1000) / POLL_INTERVAL_MS + 1);
@@ -204,26 +221,26 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(over, `超過預算的路徑：\n${describeOver(over)}\n${all}`).toEqual([]);
   });
 
-  it("切到「經過」：queue 恰好 1 次，切回再切去仍是 1 次", async () => {
+  it("切到上線：queue 恰好 1 次，切回再切去仍是 1 次", async () => {
     const { counts, total } = await run([
       { seconds: 2 },
-      { tab: "經過" },
+      { tab: "ship" },
       { seconds: 5 },
-      { tab: "決定" },
+      { tab: "review" },
       { seconds: 5 },
-      { tab: "經過" },
+      { tab: "ship" },
       { seconds: 5 },
-      { tab: "任務" },
+      { tab: "intake" },
       { seconds: 5 },
-      { tab: "經過" },
+      { tab: "ship" },
       { seconds: 8 },
     ]);
     const all = JSON.stringify(counts);
     expect(counts[QUEUE] ?? 0, all).toBe(1);
-    // containers 在「經過」與「決定」開著時輪詢，至少讀過一次，且不超過預算。
+    // containers 在上線與審查開著時輪詢，至少讀過一次，且不超過預算。
     expect(counts[CONTAINERS] ?? 0, all).toBeGreaterThanOrEqual(1);
     expect(unexpected(counts, [CONTAINERS, QUEUE]), all).toEqual([]);
-    // containers 每次掛上讀一次（決定、經過、決定、經過、經過 = 5 次），再加每 CONTAINER_LIST_POLL_MS 一次。
+    // containers 每次掛上讀一次（審查、上線、審查、上線、上線 = 5 次），再加每 CONTAINER_LIST_POLL_MS 一次。
     const mounts = 5;
     expect(counts[CONTAINERS] ?? 0, `containers 超過 掛上次數 + 總秒數 / 間隔。${all}`).toBeLessThanOrEqual(
       mounts + Math.floor((total * 1000) / CONTAINER_LIST_POLL_MS),
@@ -233,13 +250,13 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(over, `超過預算的路徑：\n${describeOver(over)}\n${all}`).toEqual([]);
   });
 
-  it("沒開過「經過」就沒有 queue，切到「任務」也不讀", async () => {
-    // 預設開在「決定」，警示讀過 containers；切到「任務」之後不再讀。
-    const { counts, snapshots } = await run([{ seconds: 3 }, { tab: "任務" }, { snapshot: "切過去" }, { seconds: 25 }]);
+  it("沒開過上線就沒有 queue，切到入口也不讀", async () => {
+    // 預設開在現在的站（審查），警示讀過 containers；切到入口之後不再讀。
+    const { counts, snapshots } = await run([{ seconds: 3 }, { tab: "intake" }, { snapshot: "切過去" }, { seconds: 25 }]);
     const all = JSON.stringify(counts);
-    expect(tabButton("任務").getAttribute("aria-selected"), "沒有開在「任務」").toBe("true");
+    expect(tabButton("intake").getAttribute("aria-selected"), "沒有開在入口").toBe("true");
     expect(counts[QUEUE] ?? 0, all).toBe(0);
-    expect(counts[CONTAINERS] ?? 0, `「任務」開著不該再讀 containers。${all}`).toBe(snapshots["切過去"]![CONTAINERS] ?? 0);
+    expect(counts[CONTAINERS] ?? 0, `入口開著不該再讀 containers。${all}`).toBe(snapshots["切過去"]![CONTAINERS] ?? 0);
     expect(unexpected(counts, [CONTAINERS]), all).toEqual([]);
   });
 });

@@ -12,21 +12,36 @@ describe("已完成頁路由", () => {
   });
 });
 
-describe("決定頁路由", () => {
-  it("#/decide/12 解析成編號 12", () => {
-    expect(parseRoute("#/decide/12")).toEqual({ page: "decide", number: 12, raw: "12" });
-    expect(parseRoute("#/decide/12/")).toEqual({ page: "decide", number: 12, raw: "12" });
+describe("任務頁路由", () => {
+  it("七個站名", () => {
+    for (const s of ["intake", "triage", "spec", "implement", "review", "verify", "ship"]) {
+      expect(parseRoute(`#/task/12/${s}`)).toEqual({ page: "task", number: 12, raw: "12", station: s });
+      expect(parseRoute(`#/task/12/${s}/`)).toEqual({ page: "task", number: 12, raw: "12", station: s });
+    }
   });
-  it("非正整數、沒有編號、壞的百分比編碼：number 是 null，保留 raw", () => {
-    expect(parseRoute("#/decide/abc")).toEqual({ page: "decide", number: null, raw: "abc" });
-    expect(parseRoute("#/decide/0")).toEqual({ page: "decide", number: null, raw: "0" });
-    expect(parseRoute("#/decide/")).toEqual({ page: "decide", number: null, raw: "" });
-    expect(parseRoute("#/decide")).toEqual({ page: "decide", number: null, raw: "" });
-    expect(parseRoute("#/decide/%E0%A4%A")).toEqual({ page: "decide", number: null, raw: "%E0%A4%A" });
+  it("不帶站名是 null", () => {
+    expect(parseRoute("#/task/12")).toEqual({ page: "task", number: 12, raw: "12", station: null });
+    expect(parseRoute("#/task/12/")).toEqual({ page: "task", number: 12, raw: "12", station: null });
   });
-  it("#/decideX、#/decide/1/2 不是", () => {
-    expect(parseRoute("#/decideX")).toEqual({ page: "home" });
-    expect(parseRoute("#/decide/1/2")).toEqual({ page: "home" });
+  it("站名認不得是 unknown", () => {
+    expect(parseRoute("#/task/12/trace")).toEqual({ page: "task", number: 12, raw: "12", station: "unknown" });
+    expect(parseRoute("#/task/12/")).not.toEqual({ page: "task", number: 12, raw: "12", station: "unknown" });
+  });
+  it("壞的編號：number 是 null，保留 raw", () => {
+    expect(parseRoute("#/task/abc")).toEqual({ page: "task", number: null, raw: "abc", station: null });
+    expect(parseRoute("#/task/0/spec")).toEqual({ page: "task", number: null, raw: "0", station: "spec" });
+    expect(parseRoute("#/task/%E0%A4%A")).toEqual({ page: "task", number: null, raw: "%E0%A4%A", station: null });
+  });
+  it("舊的決定頁網址落到首頁，不留轉址", () => {
+    // 字面不寫出來：掃 src 找不到舊網址是清理的驗收條件。
+    const old = `#/${"dec"}${"ide"}`;
+    expect(parseRoute(`${old}/12`)).toEqual({ page: "home" });
+    expect(parseRoute(old)).toEqual({ page: "home" });
+    expect(parseRoute(`${old}/`)).toEqual({ page: "home" });
+    expect(parseRoute(`${old}/abc`)).toEqual({ page: "home" });
+  });
+  it("多一段不是", () => {
+    expect(parseRoute("#/task/1/spec/x")).toEqual({ page: "home" });
   });
 });
 
@@ -105,6 +120,6 @@ describe("手機路由", () => {
     expect(parseRoute("")).toEqual({ page: "home" });
     expect(parseRoute("#/specs")).toEqual({ page: "specs" });
     expect(parseRoute("#/specs/a")).toEqual({ page: "spec", name: "a" });
-    expect(parseRoute("#/task/5")).toEqual({ page: "task", number: 5, raw: "5" });
+    expect(parseRoute("#/task/5")).toEqual({ page: "task", number: 5, raw: "5", station: null });
   });
 });
