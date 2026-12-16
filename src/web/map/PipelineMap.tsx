@@ -16,6 +16,7 @@ import { reportPerRow } from "./moves.ts";
 import { isWaitingTask } from "./taskHref.ts";
 import { useCardsPerRow } from "./useCardsPerRow.ts";
 import { useMoveFlash } from "./useMoveFlash.ts";
+import { useRunHold } from "./useRunHold.ts";
 
 // 家族標出的樣子，PipelineMap 算好傳給每張卡。marks 是 null 表示沒有標出。
 interface FamilyView {
@@ -250,7 +251,9 @@ export function PipelineMap({
   );
   // 與狀態五格同一份分類。
   const kinds = classifyQueued(tasks, relations);
-  const flashing = useMoveFlash(tasks, kinds);
+  // 顯示清單：補顯示的那幾筆留在原站、進行中。只有畫框與換框閃用它，其餘照真實 tasks。
+  const display = useRunHold(tasks, kinds);
+  const flashing = useMoveFlash(display, kinds);
   const closed = tasks.filter((t) => t.state === "closed").length;
 
   // 標出哪一家：只是這個元件的 state，不存、不送、不寫。卸載就沒了。
@@ -286,18 +289,18 @@ export function PipelineMap({
     <section id="open" aria-label="產線圖" className="pipeline-map">
       <div className="map-frame">
         {BANDS.map((b) => {
-          const bandEmpty = bandIsEmpty(tasks, b.row);
+          const bandEmpty = bandIsEmpty(display, b.row);
           return (
             <section key={b.row} data-band={b.row} aria-label={b.name} className={`map-band ${b.row}`}>
               <div className="band-head">
                 <h3 className="band-name">{b.name}</h3>
                 <span className="band-sub">
-                  <span className="tabular-nums">{bandCount(tasks, b.row)}</span> 筆
+                  <span className="tabular-nums">{bandCount(display, b.row)}</span> 筆
                 </span>
               </div>
               <div className="map-grid" {...(bandEmpty ? { "data-band-empty": "" } : {})}>
                 {CELLS.filter((c) => c.row === b.row).map((c) => {
-                  const inBox = orderInBox(tasksInBox(tasks, c.box), kinds);
+                  const inBox = orderInBox(tasksInBox(display, c.box), kinds);
                   return (
                     <BoxView
                       key={c.box}

@@ -921,7 +921,7 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
 // station-run-hold 1.2（specs/station-run-hold design 6.3）：hold-fast 變化檔套用後，
 // 一筆「該補」的（框換了、換框前是待派工、換框前那一站有開始時間不早於 place.since 的動作紀錄）
 // 與一筆「不補」的（框換了、換框前那一站沒有動作紀錄）。編號從 seed/ 讀，不寫死。
-// 動作紀錄的輪數要比套用前多，這一條要兩次輪詢才看得到，由單元測試與預覽覆蓋。
+// 動作紀錄的輪數要比打開頁面時多：變化檔的 traces 指到 seed/poll/ 底下的目錄，那裡的輪輪詢之後才有。
 {
   const rel = "poll/hold-fast.json";
   let doc;
@@ -933,8 +933,10 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   if (Array.isArray(doc?.issues)) {
     const SKILL_OF_BOX = { 入口: "fac-intake", 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
     const HOLD_CAP = 3;
-    const startsOf = new Map(); // `${task}|${skill}` -> 開始時間（毫秒）的陣列
-    const tdir = join(seed, "traces");
+    const startsOf = new Map(); // `${task}|${skill}` -> 套用後的開始時間（毫秒）的陣列
+    const baseCount = new Map(); // `${task}|${skill}` -> 打開頁面時有幾輪（只算 seed/traces）
+    const dirs = [join(seed, "traces"), ...(typeof doc.traces === "string" ? [join(seed, "poll", doc.traces)] : [])];
+    for (const [d, tdir] of dirs.entries())
     for (const f of existsSync(tdir) ? readdirSync(tdir).filter((n) => n.endsWith(".json")).sort() : []) {
       let tdoc;
       try {
@@ -957,6 +959,7 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
         if (!Number.isInteger(attr("fac.task")) || typeof attr("fac.skill") !== "string" || Number.isNaN(at)) continue;
         const key = `${attr("fac.task")}|${attr("fac.skill")}`;
         startsOf.set(key, [...(startsOf.get(key) ?? []), at]);
+        if (d === 0) baseCount.set(key, (baseCount.get(key) ?? 0) + 1);
       }
     }
     const byNum = new Map(doc.issues.map((e) => [e.number, e]));
@@ -982,9 +985,11 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
       return after.filter((q) => q.box === p.box).sort(cmp).findIndex((q) => q.number === p.number) < HOLD_CAP;
     });
     const rounds = (p) => startsOf.get(`${p.number}|${SKILL_OF_BOX[beforeBy.get(p.number).box]}`) ?? [];
+    const roundsBefore = (p) => baseCount.get(`${p.number}|${SKILL_OF_BOX[beforeBy.get(p.number).box]}`) ?? 0;
+    // 輪數要比打開頁面時多：多出來的輪在 poll/ 底下的動作紀錄目錄，輪詢之後才有。
     const holds = eligible.filter((p) => {
       const since = beforeBy.get(p.number).since;
-      return since !== null && rounds(p).some((t) => t >= since);
+      return since !== null && rounds(p).length > roundsBefore(p) && rounds(p).some((t) => t >= since);
     });
     const noHolds = eligible.filter((p) => rounds(p).length === 0);
     need(holds.length >= 1, `seed/${rel} 套用後要有至少 1 筆該補的（框換了、換框前是待派工、換框前那一站有開始時間不早於 place.since 的動作紀錄；符合 ${holds.length} 筆）`);
@@ -1559,7 +1564,7 @@ if (nowOk) {
     return h.digest("hex");
   };
   const PINNED = {
-    traces: "6525d7e145182886837708c10bbc785b4baa9cf0a841fed2061cf1d1b178cd90",
+    traces: "c80644cdfefba090ee6fb1e91895cef8585a97ff0df7cf17b7e7e7a4e6564263",
     "where-traces": "f1edf0cf2ae36dc63b6d712f6e57dc3a76f28503cea9315c86fe05efaa71fa6b",
   };
   for (const [dir, want] of Object.entries(PINNED)) {
