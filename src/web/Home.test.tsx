@@ -147,8 +147,8 @@ const boxEl = (host: HTMLElement, box: string): HTMLElement => {
   if (!el) throw new Error(`找不到 ${box} 那一框`);
   return el;
 };
-// 卡片的去向：待決定到 #/decide/<n>，其他到 #/task/<n>。
-const CARD_LINK = 'a[href^="#/task/"], a[href^="#/decide/"]';
+// 卡片的去向：一律 #/task/<n>，不帶站名。
+const CARD_LINK = 'a[href^="#/task/"]';
 const numbersIn = (el: Element): number[] =>
   [...el.querySelectorAll<HTMLAnchorElement>(CARD_LINK)].map((a) => Number(a.getAttribute("href")!.split("/").pop()));
 const clickNav = async (el: Element, text: string): Promise<void> => {
@@ -420,7 +420,7 @@ describe("首頁是一張產線圖（seed 模式）", () => {
   it("等廠主的任務帶等待標籤，跑中與排隊沒有", async () => {
     const host = await mount();
     for (const t of open) {
-      const a = host.querySelector(`section[aria-label="產線圖"] :is(a[href="#/task/${t.number}"], a[href="#/decide/${t.number}"])`);
+      const a = host.querySelector(`section[aria-label="產線圖"] a[href="#/task/${t.number}"]`);
       if (a === null) continue; // 收進「＋N 筆」的不在圖上
       expect(a.querySelector(".mc-age") !== null, `#${t.number}`).toBe(t.place!.state === "waiting");
     }

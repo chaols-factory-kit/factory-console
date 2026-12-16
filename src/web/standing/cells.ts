@@ -140,7 +140,7 @@ export function computeCards(
   const isMajor = (x: Task): boolean => x.severity.level === "major";
 
   const waitingItems = [...waiting].sort(compareWaiting(handling)).map((x) => ({
-    ...itemOf(x, sinceSpan(t, x), `#/decide/${x.number}`),
+    ...itemOf(x, sinceSpan(t, x), `#/task/${x.number}`),
     auto: taskHandling(x, handling) === "auto",
   }));
   const waitingCount = countByHandling(waiting, handling);

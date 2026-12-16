@@ -48,9 +48,14 @@ export function failSeedQueue(reader: ReadSource): ReadSource {
   };
 }
 
+// 回快取的原物件。回傳值不可改：要交給呼叫端的，在交出去的地方用 copyOut 複製那一筆。
 function readJson<T>(path: string): T {
-  // 呼叫端拿到的物件可能被改，所以每次複製一份。省的是讀檔與解析。
-  return structuredClone(readJsonCached<T>(path)) as T;
+  return readJsonCached<T>(path) as T;
+}
+
+// 交給呼叫端的資料只複製要回傳的那一筆，呼叫端改它不會動到快取。
+function copyOut<T>(value: T): T {
+  return structuredClone(value);
 }
 
 function sha1(text: string): string {
@@ -106,15 +111,16 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
   const pause = (): Promise<void> => (delayMs > 0 ? new Promise((r) => setTimeout(r, delayMs)) : Promise.resolve());
   const issues = () => readJson<{ issues: SeedIssue[] }>(join(seedDir, "issues.json")).issues;
   const pulls = () => readJson<{ pulls: SeedPull[] }>(join(seedDir, "pulls.json")).pulls;
-  const toRef = ({ timeline: _t, relations: _r, relations_fail: _f, hidden_until: _h, ...issue }: SeedIssue): IssueRef => ({
-    ...issue,
-    updated_at: issue.updated_at ?? issue.created_at,
-  });
+  const toRef = ({ timeline: _t, relations: _r, relations_fail: _f, hidden_until: _h, ...issue }: SeedIssue): IssueRef =>
+    copyOut({
+      ...issue,
+      updated_at: issue.updated_at ?? issue.created_at,
+    });
   const queueFile = (): SeedQueueFile | undefined => {
     const path = join(seedDir, "merge-queue.json");
     return existsSync(path) ? readJson<SeedQueueFile>(path) : undefined;
   };
-  const strip = ({ diff: _diff, ...pull }: SeedPull): PullInfo => pull;
+  const strip = ({ diff: _diff, ...pull }: SeedPull): PullInfo => copyOut(pull);
 
   const source: ReadSource = {
     // 預覽：seed/factory/gates.json 與 seed/factory/factory-<variant>.json。variant 只認小寫字母、數字與連字號。
@@ -157,7 +163,8 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     },
     async getTimeline(number) {
       await pause();
-      return issues().find((i) => i.number === number)?.timeline ?? [];
+      const found = issues().find((i) => i.number === number);
+      return found ? copyOut(found.timeline) : [];
     },
     async listPulls(onProgress) {
       const all = pulls().map(strip);
@@ -178,10 +185,10 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     // 預覽的佇列資料在 seed/merge-queue.json。檔不在就當預覽沒開佇列、沒有經過。
     async getMergeQueue() {
       const f = queueFile();
-      return f ? { status: "ok", entries: f.entries ?? [] } : { status: "off" };
+      return f ? { status: "ok", entries: copyOut(f.entries ?? []) } : { status: "off" };
     },
     async getQueueTrail(pull) {
-      const events = queueFile()?.trails?.[String(pull)] ?? [];
+      const events = copyOut(queueFile()?.trails?.[String(pull)] ?? []);
       return {
         status: "ok",
         events,

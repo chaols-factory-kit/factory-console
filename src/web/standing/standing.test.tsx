@@ -120,7 +120,7 @@ describe("WaitingList", () => {
     expect(first.textContent).toContain("任務 2");
     expect(first.querySelector(".age-badge")).not.toBeNull();
     expect(first.tagName).toBe("A");
-    expect(first.getAttribute("href")).toBe("#/decide/2");
+    expect(first.getAttribute("href")).toBe("#/task/2");
   });
 
   it("卡頭框名前有 icon（aria-hidden），框名文字還在；關卡卡與一般卡都有", async () => {
@@ -147,7 +147,7 @@ describe("WaitingList", () => {
     expect(cards.length).toBeGreaterThan(0);
     for (const c of cards) {
       expect(c.tagName).toBe("A");
-      expect(c.getAttribute("href")).toBe(`#/decide/${c.querySelector(".task-no")!.textContent!.slice(1)}`);
+      expect(c.getAttribute("href")).toBe(`#/task/${c.querySelector(".task-no")!.textContent!.slice(1)}`);
       expect(c.querySelector("a")).toBeNull();
       expect(c.querySelector(".waiting-go")).toBeNull();
       expect([...c.querySelectorAll("a")].some((a) => a.textContent === "決定")).toBe(false);
@@ -470,12 +470,12 @@ describe("StatusRow", () => {
       task(2, "規格關卡", "waiting", "2026-01-09T09:00:00Z"),
       task(1, "審查關卡", "waiting", "2026-01-10T09:00:00Z"),
     ]);
-    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/decide/2", "#/decide/1"]);
+    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/task/2", "#/task/1"]);
     expect(lower(host, "waiting").querySelector("[data-blank]")).toBeNull();
     expect(pos(host, "waiting")).toBe("");
     expect(lower(host, "waiting").getAttribute("aria-label")).toBe("第 1–2 筆，共 2 筆");
     await tick(20_000);
-    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/decide/2", "#/decide/1"]);
+    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/task/2", "#/task/1"]);
   });
 
   it("七筆：1–2/7、3–4/7、5–6/7、7/7；最後一組第二列存在而且是空的", async () => {
@@ -485,16 +485,16 @@ describe("StatusRow", () => {
     const hrefs = (): string[] => links(host, "waiting").map((a) => a.getAttribute("href")!);
     const rows = (): number => lower(host, "waiting").querySelectorAll(".status-item").length;
     expect(pos(host, "waiting")).toBe("1–2/7");
-    expect(hrefs()).toEqual(["#/decide/1", "#/decide/2"]);
+    expect(hrefs()).toEqual(["#/task/1", "#/task/2"]);
     await tick(4000);
     expect(pos(host, "waiting")).toBe("3–4/7");
-    expect(hrefs()).toEqual(["#/decide/3", "#/decide/4"]);
+    expect(hrefs()).toEqual(["#/task/3", "#/task/4"]);
     await tick(4000);
     expect(pos(host, "waiting")).toBe("5–6/7");
     expect(rows()).toBe(2);
     await tick(4000);
     expect(pos(host, "waiting")).toBe("7/7");
-    expect(hrefs()).toEqual(["#/decide/7"]);
+    expect(hrefs()).toEqual(["#/task/7"]);
     expect(lower(host, "waiting").getAttribute("aria-label")).toBe("第 7 筆，共 7 筆");
     expect(rows(), "最後一組仍是兩列高").toBe(2);
     const blank = lower(host, "waiting").querySelector("[data-blank]")!;
@@ -637,7 +637,7 @@ describe("StatusRow", () => {
 
   it("下段的 <a>：待決定指向決定頁，其他四張指向任務頁；一張卡只有這一組的 <a>（最多兩個）", async () => {
     const host = await mountMany();
-    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/decide/2", "#/decide/1"]);
+    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/task/2", "#/task/1"]);
     expect(links(host, "major").map((a) => a.getAttribute("href"))).toEqual(["#/task/2", "#/task/1"]);
     expect(links(host, "running").map((a) => a.getAttribute("href"))).toEqual(["#/task/4", "#/task/8"]);
     expect(links(host, "queued").map((a) => a.getAttribute("href"))).toEqual(["#/task/5", "#/task/9"]);
@@ -678,7 +678,7 @@ describe("StatusRow", () => {
     expect(pos(host, "waiting")).toBe("1–2/5");
     await tick(1);
     expect(pos(host, "waiting")).toBe("3–4/5");
-    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/decide/3", "#/decide/6"]);
+    expect(links(host, "waiting").map((a) => a.getAttribute("href"))).toEqual(["#/task/3", "#/task/6"]);
     expect(links(host, "major").map((a) => a.getAttribute("href"))).toEqual(majorHrefs);
     await tick(4000);
     expect(pos(host, "waiting")).toBe("5/5");
@@ -873,7 +873,7 @@ describe("StatusRow", () => {
       btn.click();
     });
     expect(pos(host, "waiting")).toBe("3–4/5");
-    expect(links(host, "waiting")[0]!.getAttribute("href")).toBe("#/decide/3");
+    expect(links(host, "waiting")[0]!.getAttribute("href")).toBe("#/task/3");
     await act(async () => {
       links(host, "waiting")[0]!.addEventListener("click", (e) => e.preventDefault());
       links(host, "waiting")[0]!.click();

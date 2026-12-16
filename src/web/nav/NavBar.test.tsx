@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { MantineProvider } from "@mantine/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { Task } from "../../shared/model.ts";
 import type { Route } from "../route.ts";
 import { Breadcrumb, MainNav } from "./NavBar.tsx";
 import { navModel } from "./navModel.ts";
@@ -13,9 +14,9 @@ const routes: Route[] = [
   { page: "update-log" },
   { page: "update-log-item", number: 7, raw: "7" },
   { page: "spec", name: "alpha" },
-  { page: "task", number: 7, raw: "7" },
-  { page: "task", number: null, raw: "abc" },
-  { page: "decide", number: 7, raw: "7" },
+  { page: "task", number: 7, raw: "7", station: null },
+  { page: "task", number: 7, raw: "7", station: "spec" },
+  { page: "task", number: null, raw: "abc", station: null },
 ];
 
 const mainNav = (r: Route): string =>
@@ -40,7 +41,7 @@ describe("MainNav", () => {
       expect(m).toMatch(/<a [^>]*href="#\/usage"[^>]*><span class="nav-label">用量<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/learn"[^>]*><span class="nav-label">前情知識<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">產線<\/span><\/a>/);
-      expect(m).toMatch(/<a [^>]*href="#\/decide"[^>]*><span class="nav-label">待決定<\/span><\/a>/);
+      expect(m).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">待決定<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/done"[^>]*><span class="nav-label">已完成<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/update-log"[^>]*><span class="nav-label">更新日誌<\/span><\/a>/);
     }
@@ -50,16 +51,47 @@ describe("MainNav", () => {
     for (const r of routes) expect(count(mainNav(r), /aria-current="page"/g)).toBeLessThanOrEqual(1);
   });
 
-  it("產線頁亮產線、規格內頁與更新日誌亮更新日誌、決定頁亮待決定、已完成頁亮已完成", () => {
+  it("產線頁亮產線、規格內頁與更新日誌亮更新日誌、已完成頁亮已完成", () => {
     expect(mainNav({ page: "home" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">產線/);
     expect(mainNav({ page: "spec", name: "a" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">更新日誌/);
     expect(mainNav({ page: "update-log" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">更新日誌/);
-    expect(mainNav({ page: "decide", number: 1, raw: "1" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">待決定/);
     expect(mainNav({ page: "done" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">已完成/);
   });
 
-  it("task 路由下主導覽裡沒有 aria-current", () => {
-    expect(mainNav({ page: "task", number: 7, raw: "7" })).not.toContain("aria-current");
+  it("task 路由下，看的任務不在等：主導覽裡沒有 aria-current", () => {
+    expect(mainNav({ page: "task", number: 7, raw: "7", station: null })).not.toContain("aria-current");
+  });
+
+  const waiting = (number: number, since: string): Task =>
+    ({
+      number,
+      title: `任務 ${number}`,
+      state: "open",
+      status_labels: [],
+      kind_labels: [],
+      severity: { level: null, labels: [], conflict: false },
+      place: { box: "規格關卡", state: "waiting", since },
+    }) as unknown as Task;
+  const withTasks = (r: Route, tasks: Task[]): string =>
+    renderToStaticMarkup(
+      <MantineProvider>
+        <MainNav current={navModel(r, tasks).current} tasks={tasks} />
+      </MantineProvider>,
+    );
+
+  it("「待決定」連到等最久那一筆的任務頁，不帶站名", () => {
+    const m = withTasks({ page: "home" }, [waiting(8, "2026-12-02T00:00:00Z"), waiting(5, "2026-12-01T00:00:00Z")]);
+    expect(m).toMatch(/<a [^>]*href="#\/task\/5"[^>]*><span class="nav-label">待決定/);
+  });
+
+  it("沒有任務在等：「待決定」連 #/", () => {
+    expect(withTasks({ page: "home" }, [])).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">待決定/);
+  });
+
+  it("正在看的任務在等時，「待決定」亮起；不在等就不亮", () => {
+    const tasks = [waiting(5, "2026-12-01T00:00:00Z"), { ...waiting(6, "2026-12-01T00:00:00Z"), place: null, state: "closed" } as unknown as Task];
+    expect(withTasks({ page: "task", number: 5, raw: "5", station: null }, tasks)).toMatch(/aria-current="page"[^>]*><span class="nav-label">待決定/);
+    expect(withTasks({ page: "task", number: 6, raw: "6", station: null }, tasks)).not.toContain("aria-current");
   });
 
   it("輸出裡沒有 button", () => {

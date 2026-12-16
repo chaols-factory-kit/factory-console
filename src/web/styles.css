@@ -1871,6 +1871,44 @@
   border-bottom: 2px solid transparent;
   cursor: pointer;
 }
+/* 任務頁一排七站（task-line-tabs）。選中的另有底線與粗體，不只靠顏色。 */
+.line-tablist {
+  flex-wrap: wrap;
+}
+.line-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.line-tab-selected {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.line-tab[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.line-tab-count,
+.line-tab-redo,
+.line-tab-state,
+.line-tab-why {
+  font-size: 11px;
+  font-weight: 400;
+}
+.line-moved,
+.task-head-notice {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.task-head-extra {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.task-head-body {
+  white-space: pre-wrap;
+  margin: 4px 0;
+  font-family: inherit;
+}
 .handling-tab[aria-selected="true"] {
   font-weight: 600;
   color: #6741d9;
@@ -2208,6 +2246,26 @@ a.waiting-card:focus-visible {
 }
 .map-box[data-empty] .box-name {
   writing-mode: vertical-rl;
+}
+/* 桌面：有任務的框先拿寬度，剩下的才流到零筆的框（成長力千分之一），每框最多一欄寬。
+   56px 是八欄版面七個 8px 間距。 */
+@media (min-width: 520px) {
+  .map-box[data-empty] {
+    flex: 0.001 1 40px;
+    min-width: 40px;
+    max-width: calc((100% - 56px) / 8);
+    container-type: inline-size;
+  }
+}
+/* 框夠寬（內容寬 88px 起）就橫排、框名橫寫。 */
+@container (min-width: 88px) {
+  .map-box[data-empty] .box-head {
+    flex-direction: row;
+  }
+  .map-box[data-empty] .box-name {
+    writing-mode: horizontal-tb;
+    white-space: nowrap;
+  }
 }
 .map-box[data-resting] .box-head {
   flex-direction: row;

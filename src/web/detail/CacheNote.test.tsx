@@ -5,7 +5,7 @@ import type { Task } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { CacheNote } from "./CacheNote.tsx";
-import { TaskPage } from "../task/TaskPage.tsx";
+import { LegacyTaskPage as TaskPage } from "../task/LegacyTaskPage.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({

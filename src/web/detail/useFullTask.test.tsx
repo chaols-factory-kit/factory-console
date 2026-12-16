@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { Providers } from "../Providers.tsx";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Line, Task } from "../../shared/model.ts";
-import { TaskPage } from "../task/TaskPage.tsx";
+import { LegacyTaskPage as TaskPage } from "../task/LegacyTaskPage.tsx";
 import { useFullTask, type FullTask } from "./useFullTask.ts";
 
 beforeAll(() => {

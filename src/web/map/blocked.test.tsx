@@ -226,8 +226,8 @@ describe("PipelineMap：框標題與來源", () => {
     const ts = [task(40, "待裁決", "waiting", { from: "上線" }), task(41, "待裁決", "waiting", { from: "來源不明" })];
     const host = await mount(ts, loaded({}));
     expect(host.textContent).not.toContain("停在這裡");
-    expect(box(host, "待裁決").querySelector('a[href="#/decide/40"]')).not.toBeNull();
-    expect(host.querySelectorAll('.map-card[href="#/decide/40"]').length).toBe(1);
+    expect(box(host, "待裁決").querySelector('a[href="#/task/40"]')).not.toBeNull();
+    expect(host.querySelectorAll('.map-card[href="#/task/40"]').length).toBe(1);
     expect(box(host, "上線").querySelector(".map-card")).toBeNull();
     expect(box(host, "待裁決").textContent).toContain("來源：上線站");
     expect(box(host, "待裁決").textContent).toContain("來源不明");

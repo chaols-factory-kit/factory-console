@@ -24,7 +24,6 @@ export function neededKeys(route: Route): LoadKey[] {
     case "done":
       return ["relations"];
     case "task":
-    case "decide":
       return ["specs", "traces", "relations"];
   }
 }

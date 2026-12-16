@@ -1,11 +1,13 @@
+import { keyOfSegment, type StationKey } from "../shared/task-stations.ts";
+
 // task 的 number 是 null：編號不是正整數。raw 是網址裡原本的字，畫面寫「找不到 #<raw>」。
+// task 的 station：null 沒帶站名，"unknown" 帶了但認不得。
 export type Route =
   | { page: "home" }
   | { page: "update-log" }
   | { page: "update-log-item"; number: number | null; raw: string }
   | { page: "spec"; name: string }
-  | { page: "task"; number: number | null; raw: string }
-  | { page: "decide"; number: number | null; raw: string }
+  | { page: "task"; number: number | null; raw: string; station: StationKey | "unknown" | null }
   | { page: "done" }
   | { page: "usage" }
   | { page: "learn"; lesson: string | null }
@@ -73,17 +75,13 @@ export function parseRoute(hash: string): Route {
   if (/^#\/usage\/?$/.test(hash)) return { page: "usage" };
   const learn = /^#\/learn(?:\/([^/]+))?\/?$/.exec(hash);
   if (learn) return { page: "learn", lesson: learnLesson(learn[1]) };
-  const t = /^#\/task\/([^/]*)\/?$/.exec(hash);
+  // #/task/<編號>[/<站>]。沒帶站名是 null；帶了認不得是 "unknown"。舊的決定頁網址不解析，落到首頁。
+  const t = /^#\/task\/([^/]*)(?:\/([^/]+))?\/?$/.exec(hash);
   if (t) {
     const raw = decoded(t[1] as string) ?? (t[1] as string);
-    return { page: "task", number: taskNumber(raw), raw };
-  }
-  // #/decide 沒有編號走同一條，raw 是空字串。
-  const d = /^#\/decide(?:\/([^/]*))?\/?$/.exec(hash);
-  if (d) {
-    const rawPart = d[1] ?? "";
-    const raw = decoded(rawPart) ?? rawPart;
-    return { page: "decide", number: taskNumber(raw), raw };
+    const seg = t[2];
+    const station = seg === undefined ? null : (keyOfSegment(seg) ?? "unknown");
+    return { page: "task", number: taskNumber(raw), raw, station };
   }
   // 更新日誌。篩選與搜尋放在 ? 後面的查詢參數，路由只看前半。#/specs 是舊網址，導向更新日誌。
   const path = hash.split("?")[0] as string;

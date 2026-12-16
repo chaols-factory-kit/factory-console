@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
-import { oldestWaiting } from "./decide/queue.ts";
 import { TaskPage } from "./task/TaskPage.tsx";
 import { useFullTask } from "./detail/useFullTask.ts";
 import { useGlossary } from "./detail/useGlossary.ts";
 import { useSpec } from "./detail/useSpec.ts";
 import { History } from "./history/History.tsx";
-import { GateSettingsProvider, useGateSettingsContext } from "./settings/GateSettingsContext.tsx";
+import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
 import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
@@ -48,11 +47,11 @@ import { useUsage } from "./usage/useUsage.ts";
 import { VersionProvider } from "./version/VersionContext.tsx";
 import { useVersion } from "./version/useVersion.ts";
 
-// #/task/<編號> 與 #/decide/<編號> 都是任務頁，只差預設分頁（fromDecide）。
+// #/task/<編號>[/<站>]：任務頁。選中的站由網址決定。
 function TaskRoute(props: {
-  fromDecide: boolean;
   number: number | null;
   raw: string;
+  station: Extract<Route, { page: "task" }>["station"];
   tasks: Task[];
   now: string;
   relations: RelationsState;
@@ -62,13 +61,7 @@ function TaskRoute(props: {
   seedQuery: string;
 }): ReactNode {
   const glossary = useGlossary();
-  // 網址不帶編號而且有任務在等：用等最久那一筆（導覽列連的同一筆），並把網址換成帶編號的。
-  const settings = useGateSettingsContext();
-  const relationMap = props.relations.phase === "loaded" && props.relations.status === "ok" ? props.relations.relations : undefined;
-  const gate = settings === null ? undefined : { settings, parentOf: (n: number) => relationMap?.[n]?.parent ?? null };
-  const oldest = props.fromDecide && props.raw === "" ? oldestWaiting(props.tasks, gate) : null;
-  const number = oldest === null ? props.number : oldest.number;
-  const raw = oldest === null ? props.raw : String(oldest.number);
+  const { number, raw } = props;
   const task = number === null ? undefined : props.tasks.find((t) => t.number === number);
   const spec = useSpec(task, props.pollAt, props.seedQuery);
   // 已關的任務在清單裡是精簡版：讀完整版換進去給決定頁。
@@ -81,10 +74,6 @@ function TaskRoute(props: {
     () => (full.task === undefined || full.task === task ? props.tasks : props.tasks.map((t) => (t.number === full.task!.number ? full.task! : t))),
     [props.tasks, task, full.task],
   );
-  const replaceTo = oldest === null ? null : oldest.number;
-  useEffect(() => {
-    if (replaceTo !== null) window.location.replace(`#/decide/${replaceTo}`);
-  }, [replaceTo]);
   return (
     <TaskPage
       number={number}
@@ -98,7 +87,7 @@ function TaskRoute(props: {
       glossary={glossary}
       spec={spec}
       loading={props.loading}
-      fromDecide={props.fromDecide}
+      station={props.station}
     />
   );
 }
@@ -130,10 +119,10 @@ function mobileFailure(load: LoadState): string | null {
 // 這一頁打開時要讀哪些已關任務的關係。key 是 null 就不讀；key 換了才讀一次（輪詢不會換它）。
 function closedToRead(route: Route, tasks: Task[] | null): { numbers: number[]; key: string | null } {
   if (tasks === null) return { numbers: [], key: null };
-  if (route.page === "task" || route.page === "decide") {
+  if (route.page === "task") {
     const n = route.number;
     if (n === null || !tasks.some((t) => t.number === n && t.state === "closed")) return { numbers: [], key: null };
-    return { numbers: [n], key: `${route.page}:${n}` };
+    return { numbers: [n], key: `task:${n}` };
   }
   if (route.page === "done" || route.page === "m-done") {
     const numbers = tasks.filter((t) => t.state === "closed").map((t) => t.number);
@@ -177,9 +166,9 @@ function AppBody(): ReactNode {
   // 首頁、任務頁、決定頁共用同一個重讀，也自己算現在。其他頁不用。
   // 兩頁重讀不會洗掉輸入框的字：頁面不重掛，只是 tasks 換成新陣列。
   const onHome = ready !== null && route.page === "home" && !isMobile;
-  const polling = ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "decide" || route.page === "usage");
+  const polling = ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage");
   const needsPoll =
-    ready !== null && (route.page === "task" || route.page === "decide") && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
+    ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
   const poll = usePoll({ active: polling, info: ready?.info ?? null, readAtOnce: needsPoll, tasks: ready?.tasks ?? null });
   // 每次重讀成功，關係也重讀；沒重讀過就用打開那一次的。
   const { state: polledRelations, retry: pollRetry } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null);
@@ -221,7 +210,7 @@ function AppBody(): ReactNode {
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
   const pageTasks = useQueuedLocal(poll.tasks ?? ready?.tasks ?? []);
   // 網址的編號不是正整數的，重讀也不會讓它出現，直接寫找不到。
-  const pageLoading = !poll.polled && poll.stale === null && (route.page === "task" || route.page === "decide") && route.number !== null;
+  const pageLoading = !poll.polled && poll.stale === null && route.page === "task" && route.number !== null;
   // 待決定的通知。首頁用 usePoll 的輸出；其他頁（含手機）自己讀，不換掉頁面的 tasks。
   const handling = useHandlingCtx(pageTasks, relations);
   const watch = useGateWatch({
@@ -360,17 +349,6 @@ function AppBody(): ReactNode {
       </Shell>
     );
   }
-  if (route.page === "decide") {
-    return (
-      <Shell info={state.info} route={route} tasks={pageTasks} toast={watch.toast} feed={feed}>
-        <ReadyWhen k="load:specs" done={lineSettled("specs")} />
-        <ReadyWhen k="load:traces" done={lineSettled("traces")} />
-        <ReadyWhen k="load:relations" done={lineSettled("relations")} />
-        <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute fromDecide number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
-      </Shell>
-    );
-  }
   if (route.page === "task") {
     return (
       <Shell info={state.info} route={route} tasks={pageTasks} toast={watch.toast} feed={feed}>
@@ -378,7 +356,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute fromDecide={false} number={route.number} raw={route.raw} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
+        <TaskRoute number={route.number} raw={route.raw} station={route.station} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
       </Shell>
     );
   }

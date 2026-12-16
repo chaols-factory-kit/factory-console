@@ -1,7 +1,7 @@
 # 實作任務 — pipeline-map-zero-fill
 
-- [ ] 1. 零筆框的寬度規則
-- [ ] 1.1 改零筆的框的樣式與字串斷言
+- [x] 1. 零筆框的寬度規則
+- [x] 1.1 改零筆的框的樣式與字串斷言
   - `src/web/styles.css`：在 `@media (min-width: 520px)` 裡，`.map-box[data-empty]` 改成 `flex: 0.001 1 40px`、`min-width: 40px`、`max-width: calc((100% - 56px) / 8)`、`container-type: inline-size`。519px 以下維持現有的 40px 規則
   - `src/web/styles.css`：加 `@container (min-width: 88px)`，裡面 `.map-box[data-empty] .box-head` 橫排、`.box-name` 橫寫（`writing-mode: horizontal-tb`）、不斷行
   - `src/web/map/mapLayoutStyles.test.ts`：第 87 到 95 行那幾條斷言換成新規則，加桌面與手機兩邊的斷言；`data-empty` 不含 `--need` 的斷言保留

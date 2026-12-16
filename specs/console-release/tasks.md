@@ -2,8 +2,8 @@
 
 四塊依序做：1 → 2 → 3 → 4。每塊都沒有可操作的畫面，驗證站不錄影，證據指向測試。
 
-- [ ] 1. 發行檔
-- [ ] 1.1 打包腳本
+- [x] 1. 發行檔
+- [x] 1.1 打包腳本
   - 新增 `scripts/console-release/pack.mjs` 與 `pack.test.mjs`。`pack({ root, version, repo, outDir })` 產出 `factory-console-<版本>.tgz`、`.sha256`、檔案清單
   - 放進去：`dist/`、`package.json`、`package-lock.json`、只含 production 的 `node_modules/`、`scripts/console-release/*.mjs`（不含測試檔）、`release.json`
   - 不放：`src/`、任何 `*.test.*`、`console.config.json`、`.env*`、`seed/`、`.factory/`、`specs/`
@@ -11,7 +11,7 @@
   - 可觀察完成狀態：測試打一個假的 root，清單裡找不到 `src/` 與 `*.test.*`、找不到 `console.config.json`，找得到 `dist/` 與 `release.json`；`.sha256` 的雜湊與檔案實際的 SHA-256 一致；對解開後的內容跑 `scripts/check-secrets.mjs` 沒有命中
   - _Requirements: 1.2, 1.3, 1.4, 1.5_
   - _Boundary: 發行檔_
-- [ ] 1.2 CI 發版工作流程
+- [x] 1.2 CI 發版工作流程
   - 新增 `.github/workflows/console-release.yml`：只在 `v*` 標籤上跑，建置、打包、用 `GITHUB_TOKEN` 發 release 並附檔案與 `.sha256`
   - 權限 `contents: write` 只開在這個工作流程；不改 `factory-checks.yml`
   - 標籤不是 `v<數字>.<數字>.<數字>` 就不發
@@ -20,8 +20,8 @@
   - _Requirements: 1.1, 1.2, 1.5_
   - _Boundary: 發行檔_
 
-- [ ] 2. 安裝
-- [ ] 2.1 共用函式庫
+- [x] 2. 安裝
+- [x] 2.1 共用函式庫
   - 新增 `layout.mjs`、`fetch.mjs`、`ports.mjs`、`unit.mjs`、`manifest.mjs` 與各自的測試。外部動作（`gh`、`systemctl`、健康檢查、檔案系統根）由參數注入
   - `pickPorts` 從 4880 起兩個一組找；掃資料基底下全部 `factory-console-*/console.config.json`，加上 4870、4879 算已占用；指定的埠只驗證不替換
   - `renderUnit` 不寫 `User=`、不寫家目錄與使用者名稱
@@ -29,7 +29,7 @@
   - 可觀察完成狀態：測試顯示 `verify` 對不上雜湊會丟 `hash-mismatch`；`pickPorts` 全空時回 4880/4881、4880 被占時回 4882/4883、別份設定占著的略過、指定的撞了就失敗、兩個埠永遠不相等；`renderUnit` 輸出含 `CONSOLE_CONFIG`、`WorkingDirectory=<根目錄>/current`、`Restart=on-failure`、不含 `User=`；`writeManifestVersion` 之後 `manifest.json` 除 `console.version` 外位元組不變
   - _Requirements: 2.2, 2.3, 2.6, 2.7, 3.1, 3.3, 4.1, 4.2, 4.3_
   - _Boundary: 安裝_
-- [ ] 2.2 install 指令
+- [x] 2.2 install 指令
   - 新增 `scripts/console-release/cli.mjs` 的 `install`：實際順序是挑埠或驗證指定的埠、檢查沒裝過、下載核對、解開、寫 `console.config.json`、寫服務檔並 `daemon-reload`、寫 `console.version`、印網址與埠與啟用指令
   - 已裝過就不動任何東西並說明用 `update`
   - 不自己啟用服務

@@ -5,7 +5,7 @@ export function isWaitingTask(task: Task): boolean {
   return task.state === "open" && task.place?.state === "waiting";
 }
 
-// 卡片點下去的去向：待決定的到決定頁，其他到任務頁。
+// 卡片點下去的去向：一律任務頁，不帶站名（任務頁自己開現在的站）。
 export function taskHref(task: Task): string {
-  return isWaitingTask(task) ? `#/decide/${task.number}` : `#/task/${task.number}`;
+  return `#/task/${task.number}`;
 }

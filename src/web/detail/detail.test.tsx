@@ -13,7 +13,7 @@ import { createSeedSource } from "../../server/source/seed.ts";
 import { parseRoute } from "../route.ts";
 import { Shell } from "../Shell.tsx";
 import { TestShell } from "../testing.tsx";
-import { TaskPage } from "../task/TaskPage.tsx";
+import { LegacyTaskPage as TaskPage } from "../task/LegacyTaskPage.tsx";
 import { labelTimeline } from "./summary.ts";
 import { walkOf } from "./Walked.tsx";
 
@@ -95,7 +95,7 @@ describe("擋住者的狀態（blocker-state 4.1、4.2）", () => {
 
 describe("路由（R4.1、R4.2）", () => {
   it("#/task/107 是編號 107；不合法的編號是 null", () => {
-    expect(parseRoute("#/task/107")).toEqual({ page: "task", number: 107, raw: "107" });
+    expect(parseRoute("#/task/107")).toEqual({ page: "task", number: 107, raw: "107", station: null });
     expect(parseRoute("#/task/abc")).toMatchObject({ page: "task", number: null, raw: "abc" });
     expect(parseRoute("#/task/0")).toMatchObject({ number: null });
     expect(parseRoute("#/task/-3")).toMatchObject({ number: null });
@@ -204,7 +204,7 @@ describe("詳細頁骨架（R4、R6）", () => {
     const t = tasks.find((x) => x.place?.state === "waiting")!;
     const shell = renderToStaticMarkup(
       <TestShell>
-        <Shell info={info} tasks={tasks} route={{ page: "task", number: t.number, raw: String(t.number) }}>
+        <Shell info={info} tasks={tasks} route={{ page: "task", number: t.number, raw: String(t.number), station: null }}>
           <TaskPage number={t.number} raw={String(t.number)} tasks={tasks} now={now} />
         </Shell>
       </TestShell>,
@@ -271,7 +271,7 @@ describe("詳細頁骨架（R4、R6）", () => {
     expect(page(107)).not.toContain("回產線");
     const shell = renderToStaticMarkup(
       <TestShell>
-        <Shell info={info} route={{ page: "task", number: 107, raw: "107" }}>
+        <Shell info={info} route={{ page: "task", number: 107, raw: "107", station: null }}>
           <TaskPage number={107} raw="107" tasks={tasks} now={now} initialTab="trace" />
         </Shell>
       </TestShell>,
@@ -289,7 +289,7 @@ describe("詳細頁骨架（R4、R6）", () => {
     expect(missing).not.toContain("回產線");
     const shell = renderToStaticMarkup(
       <TestShell>
-        <Shell info={info} route={{ page: "task", number: 99999, raw: "99999" }}>
+        <Shell info={info} route={{ page: "task", number: 99999, raw: "99999", station: null }}>
           <TaskPage number={99999} raw="99999" tasks={tasks} now={now} />
         </Shell>
       </TestShell>,
