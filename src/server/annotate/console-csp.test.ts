@@ -30,7 +30,7 @@ describe("控制台 CSP 的 frame-src", () => {
   it("沒給方案 port 時 CSP 跟以前一樣", async () => {
     const res = await get(mk(), "/api/health");
     expect(res.headers.get("Content-Security-Policy")).toBe(
-      "default-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'",
     );
   });
 });

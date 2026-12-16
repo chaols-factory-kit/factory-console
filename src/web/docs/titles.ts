@@ -1,0 +1,52 @@
+// 規格範本固定的英文標題，顯示成中文。只改顯示，不改檔案內容。
+export const TITLE_MAP: Record<string, string> = {
+  Overview: "概述",
+  "Goals / Non-Goals": "做與不做",
+  "Boundary Commitments": "邊界承諾",
+  Architecture: "架構",
+  "File Structure Plan": "檔案結構規劃",
+  "Components & Interfaces": "元件與介面",
+  "Data Models": "資料模型",
+  "System Flows": "系統流程",
+  "Testing Strategy": "測試策略",
+  "Integration & Migration Notes": "整合與遷移備註",
+  "Open Questions / Risks": "待決問題與風險",
+  "Requirements Traceability": "需求對照",
+  "Acceptance Criteria": "驗收條件",
+  "User Story": "使用者故事",
+};
+
+const REQUIREMENT = /^Requirement (\d+)(?::\s*(.*))?$/;
+
+// 標題的顯示字。對不上的原樣回傳。
+export function displayTitle(text: string): string {
+  const t = text.trim();
+  const mapped = TITLE_MAP[t];
+  if (mapped !== undefined) return mapped;
+  const m = REQUIREMENT.exec(t);
+  if (m) return m[2] ? `需求 ${m[1]}：${m[2]}` : `需求 ${m[1]}`;
+  return text;
+}
+
+// 標題在頁面內的錨點。目錄與標題用同一個函式算。
+export function headingId(display: string): string {
+  return "doc-" + display.trim().replace(/\s+/g, "-").replace(/[^\p{L}\p{N}_-]/gu, "");
+}
+
+// 目錄：從 markdown 原文的標題行算出，字用顯示字。程式碼區塊裡的 # 不算。
+export function tocOf(markdown: string, spec: boolean): { depth: number; text: string; id: string }[] {
+  const out: { depth: number; text: string; id: string }[] = [];
+  let fence = false;
+  for (const line of markdown.split("\n")) {
+    if (/^\s{0,3}(```|~~~)/.test(line)) {
+      fence = !fence;
+      continue;
+    }
+    if (fence) continue;
+    const m = /^(#{1,4})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!m) continue;
+    const text = spec ? displayTitle(m[2]) : m[2];
+    out.push({ depth: m[1].length, text, id: headingId(text) });
+  }
+  return out;
+}
