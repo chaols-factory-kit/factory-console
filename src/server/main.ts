@@ -246,12 +246,19 @@ export function buildReader(o: {
   quota?: QuotaTracker;
   // 磁碟存放。只有 github 模式用；seed 模式即使給了也不接。
   store?: DiskStore;
+  // 本機的專案資料夾，證據檔從它底下讀。只有 github 模式用。
+  localPath?: string | undefined;
 }): { reader?: ReadSource; cache?: CacheControl } {
   if (o.source === "seed") return { reader: createSeedSource(o.seedDir, { delayMs: o.seedDelayMs }) };
   if (!o.octokit) return {};
   const metered = o.quota ? createQuotaOctokit(o.octokit, o.quota) : o.octokit;
   const cached = createCachedSource(
-    createGithubSource({ octokit: createConditionalOctokit(metered), owner: o.owner, repo: o.repo }),
+    createGithubSource({
+      octokit: createConditionalOctokit(metered),
+      owner: o.owner,
+      repo: o.repo,
+      localPath: o.localPath,
+    }),
     o.now,
     o.store,
   );
@@ -282,6 +289,7 @@ async function main(): Promise<void> {
     owner,
     repo: name,
     now: () => Date.now(),
+    localPath: config.local_path,
   });
 
   // seed 模式的 now 啟動時讀一次，讀不到或不是 ISO 8601 就啟動失敗。

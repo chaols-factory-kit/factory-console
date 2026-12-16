@@ -766,6 +766,48 @@ describe("seed-verify", () => {
     for (const [name] of threeCases) expect(r.stdout).toContain(`✓ ${name}`);
   });
 
+  // decide-answer 3.1：待裁決任務的題目留言。
+  describe("待裁決任務的題目留言", () => {
+    const MISSING = "待裁決任務沒有派工帳號寫的題目留言";
+    const decideComments = (d, fn) => {
+      for (const i of d.issues)
+        if (i.labels.includes("fac-needs-decision")) i.timeline = i.timeline.map((e) => (e.type === "commented" ? fn(e) : e));
+      return d;
+    };
+
+    it("真的 seed/ 有那一則留言", () => {
+      const issues = JSON.parse(readFileSync(join(ROOT, "seed", "issues.json"), "utf8")).issues;
+      const n = issues.find((i) => i.number === 259);
+      const c = n.timeline.find((e) => e.type === "commented");
+      expect(c.actor).toBe("seed-owner");
+      expect(c.body).toContain("## 要廠主決定");
+      expect(c.body).toContain("## 執行紀錄");
+    });
+
+    it("留言不是派工帳號寫的就失敗並指出", () => {
+      failsWith((d) => decideComments(d, (e) => ({ ...e, actor: "someone-else" })), MISSING);
+    });
+
+    it("拿掉留言就失敗並指出", () => {
+      failsWith((d) => {
+        for (const i of d.issues) i.timeline = i.timeline.filter((e) => !(e.type === "commented" && String(e.body).includes("要廠主決定")));
+        return d;
+      }, MISSING);
+    });
+
+    it("選項表格只有一列就失敗並指出", () => {
+      failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace(/\| B \|[^\n]*\n/, "") })), MISSING);
+    });
+
+    it("沒有推薦就失敗並指出", () => {
+      failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace("我推薦 A", "我沒有意見") })), MISSING);
+    });
+
+    it("沒有執行紀錄段就失敗並指出", () => {
+      failsWith((d) => decideComments(d, (e) => ({ ...e, body: e.body.replace("## 執行紀錄", "## 其他") })), MISSING);
+    });
+  });
+
   it("relations_fail 放在不是關卡上的任務就失敗", () => {
     failsWith((d) => {
       byNum(d, 102).relations_fail = true;

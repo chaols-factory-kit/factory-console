@@ -40,7 +40,7 @@ export function attributeComments(
       const titled = line.startsWith(RISK_TITLE) || line.startsWith(EVIDENCE_TITLE);
       if (titled && account !== null && c.actor === account) {
         const station = line.startsWith(RISK_TITLE) ? "審查" : "驗證";
-        return { body: c.body, at: c.at, station, presumed: false, impersonated: false };
+        return { body: c.body, at: c.at, station, presumed: false, impersonated: false, from_account: true };
       }
       impersonated = titled;
     }
@@ -50,6 +50,6 @@ export function attributeComments(
       if (Date.parse(s.at) > t) break;
       station = labelStation(table, s.label);
     }
-    return { body: c.body, at: c.at, station, presumed: true, impersonated };
+    return { body: c.body, at: c.at, station, presumed: true, impersonated, from_account: account !== null && c.actor === account };
   });
 }

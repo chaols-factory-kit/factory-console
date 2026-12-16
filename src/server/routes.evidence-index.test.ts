@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { createApp } from "./app.ts";
+import type { ReadSource } from "./source/types.ts";
+
+const PORT = 4870;
+const HOST = `127.0.0.1:${PORT}`;
+
+function make(listEvidence: ReadSource["listEvidence"]) {
+  const src = { listEvidence } as unknown as ReadSource;
+  return createApp({
+    port: PORT,
+    repo: "a/b",
+    source: "github",
+    hasCredential: () => true,
+    webRoot: "/nonexistent",
+    reader: src,
+  });
+}
+
+const get = (app: ReturnType<typeof make>, path: string) => app.request(path, { headers: { Host: HOST } });
+const f = (name: string) => ({ name, size: 1 });
+
+describe("GET /api/pulls/:number/evidence-index", () => {
+  it("-diff.png 排最前，其餘照名稱，帶種類", async () => {
+    const app = make(async () => [f("run1/b.webm"), f("shots/z.png"), f("shots/a-diff.png"), f("shots/a.png"), f("run1/a.mp4")]);
+    const res = await get(app, "/api/pulls/5/evidence-index");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      files: [
+        { name: "shots/a-diff.png", kind: "image" },
+        { name: "run1/a.mp4", kind: "video" },
+        { name: "run1/b.webm", kind: "video" },
+        { name: "shots/a.png", kind: "image" },
+        { name: "shots/z.png", kind: "image" },
+      ],
+    });
+  });
+
+  it("shots/ 與 run1/ 以外、圖片與錄影以外的檔案不出現", async () => {
+    const app = make(async () => [f("notes.md"), f("shots/a.png"), f("other/b.png"), f("shots/x.txt"), f("run2/c.webm"), f("run1/d.md")]);
+    const body = (await (await get(app, "/api/pulls/5/evidence-index")).json()) as { files: { name: string }[] };
+    expect(body.files.map((x) => x.name)).toEqual(["shots/a.png"]);
+  });
+
+  it("沒有檔案回空的 files", async () => {
+    const app = make(async () => []);
+    const res = await get(app, "/api/pulls/5/evidence-index");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ files: [] });
+  });
+
+  it("編號不合法回 400，而且不碰來源", async () => {
+    let called = 0;
+    const app = make(async () => {
+      called++;
+      return [];
+    });
+    expect((await get(app, "/api/pulls/abc/evidence-index")).status).toBe(400);
+    expect(called).toBe(0);
+  });
+
+  it("讀取失敗回 502，訊息不含路徑", async () => {
+    const app = make(async () => {
+      throw new Error("EACCES: /home/someone/secret/.factory/evidence/pr-5");
+    });
+    const res = await get(app, "/api/pulls/5/evidence-index");
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("/home/");
+  });
+});

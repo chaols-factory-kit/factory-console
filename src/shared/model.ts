@@ -96,6 +96,8 @@ export interface Comment {
   presumed: boolean;
   // 第一行長得像風險說明或證據，但不是設定的帳號寫的。不算數，畫面要標出來。
   impersonated: boolean;
+  // 是設定的派工帳號寫的。舊資料沒有這格，當 false。
+  from_account?: boolean;
 }
 
 export interface PathEdge {
@@ -477,6 +479,11 @@ export interface PullNote {
   at: string;
   // 標題裡的 commit 碼（七碼或更長）。
   commit: string;
+}
+
+// 證據區要畫的檔案。name 相對於證據資料夾，只有 shots/ 與 run1/ 底下的圖片與錄影。
+export interface EvidenceIndexResponse {
+  files: { name: string; kind: "image" | "video" }[];
 }
 
 // 冒充的證據或風險說明：標題對，但寫的人不是設定的帳號。
