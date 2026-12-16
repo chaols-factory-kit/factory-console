@@ -33,8 +33,8 @@
   - _Requirements: 5.1_
   - _Boundary: 卡片_
 
-- [ ] 3. 快取
-- [ ] 3.1 規格檔清單的快取時間隨規格工人縮短
+- [x] 3. 快取
+- [x] 3.1 規格檔清單的快取時間隨規格工人縮短
   - `src/server/source/cached.ts`：`createCachedSource` 加選填第四個參數 `opts?: { specRunning?: () => boolean }`，新增常數 `SPEC_RUNNING_TTL_MS = 10_000`；在跑用它，沒給、丟錯、為假用 `TREE_TTL_MS`；上一次為真、這一次為假時，這一次重讀一次；`blobs` 不動
   - `src/server/main.ts`：傳入 `() => readRuns(<runningFile>).runs.some((r) => r.station === "規格")`
   - 可觀察完成狀態：`cached` 的測試涵蓋：在跑時 10 秒內不重讀、10 秒後重讀；沒在跑維持 5 分鐘；`specRunning` 丟錯維持 5 分鐘；跑完那一次重讀一次；沒給參數時行為與現在相同；`blobs` 內容不因 TTL 改變而重讀
