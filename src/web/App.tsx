@@ -30,7 +30,8 @@ import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx } from "./state/useHandlingCtx.ts";
 import { Shell } from "./Shell.tsx";
 import { SHOWCASE } from "./showcase/flag.ts";
-import { SpecIndex } from "./specs/SpecIndex.tsx";
+import { UpdateLog } from "./updatelog/UpdateLog.tsx";
+import { UpdateLogDetail } from "./updatelog/UpdateLogDetail.tsx";
 import { SpecPage } from "./specs/SpecPage.tsx";
 import { MobileAnswer } from "./mobile/MobileAnswer.tsx";
 import { MobileDone } from "./mobile/MobileDone.tsx";
@@ -165,6 +166,10 @@ function AppBody(): ReactNode {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+  // 舊網址 #/specs 導向更新日誌。#/specs/<名稱> 是規格功能頁，不動。
+  useEffect(() => {
+    if (/^#\/specs\/?$/.test(window.location.hash)) window.location.replace("#/update-log");
+  }, [rawRoute]);
   // 關係從串流來，ready 之後才讀完，慢或壞都不拖住任務。
   const { ready } = load;
   // 手機路由在電腦外殼上當首頁。
@@ -379,7 +384,13 @@ function AppBody(): ReactNode {
   }
   return (
     <Shell info={state.info} route={route} tasks={state.tasks} toast={watch.toast} feed={feed}>
-      {route.page === "spec" ? <SpecPage key={route.name} name={route.name} /> : <SpecIndex />}
+      {route.page === "spec" ? (
+        <SpecPage key={route.name} name={route.name} />
+      ) : route.page === "update-log-item" ? (
+        <UpdateLogDetail key={route.raw} number={route.number} raw={route.raw} />
+      ) : (
+        <UpdateLog />
+      )}
     </Shell>
   );
   };

@@ -355,15 +355,15 @@ describe("任務頁與決定頁", () => {
 
   it("從有標記的頁換頁，新頁讀完之前沒有", async () => {
     const specs = gate();
-    handlers["/api/specs"] = specs.handler;
+    handlers["/api/update-log"] = specs.handler;
     await mount("");
     await send(READY, RELATIONS, ...SETTLED);
     await wait(700);
     expect(mark()).toBe("true");
-    await goto("#/specs");
+    await goto("#/update-log");
     expect(hasMain()).toBe(true);
     expect(mark()).toBeNull();
-    specs.release(json({ specs: [] }));
+    specs.release(json({ items: [] }));
     await wait(30);
     expect(mark()).toBe("true");
   });
@@ -395,21 +395,21 @@ describe("已完成頁", () => {
   });
 });
 
-describe("規格列表與規格頁", () => {
+describe("更新日誌與規格頁", () => {
   it("列表：讀取中沒有，讀完有", async () => {
     const specs = gate();
-    handlers["/api/specs"] = specs.handler;
-    await mount("#/specs");
+    handlers["/api/update-log"] = specs.handler;
+    await mount("#/update-log");
     await send(READY, RELATIONS, ...SETTLED);
     expect(mark()).toBeNull();
-    specs.release(json({ specs: [{ name: "a", issue: 1, phase: null }] }));
+    specs.release(json({ items: [] }));
     await wait(30);
     expect(mark()).toBe("true");
   });
 
   it("列表：讀失敗有", async () => {
-    handlers["/api/specs"] = () => new Response("壞了", { status: 500 });
-    await mount("#/specs");
+    handlers["/api/update-log"] = () => new Response("壞了", { status: 502 });
+    await mount("#/update-log");
     await send(READY, RELATIONS, ...SETTLED);
     await wait(30);
     expect(mark()).toBe("true");

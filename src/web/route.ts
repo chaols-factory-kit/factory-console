@@ -1,7 +1,8 @@
 // task 的 number 是 null：編號不是正整數。raw 是網址裡原本的字，畫面寫「找不到 #<raw>」。
 export type Route =
   | { page: "home" }
-  | { page: "specs" }
+  | { page: "update-log" }
+  | { page: "update-log-item"; number: number | null; raw: string }
   | { page: "spec"; name: string }
   | { page: "task"; number: number | null; raw: string }
   | { page: "decide"; number: number | null; raw: string }
@@ -84,9 +85,16 @@ export function parseRoute(hash: string): Route {
     const raw = decoded(rawPart) ?? rawPart;
     return { page: "decide", number: taskNumber(raw), raw };
   }
+  // 更新日誌。篩選與搜尋放在 ? 後面的查詢參數，路由只看前半。#/specs 是舊網址，導向更新日誌。
+  const path = hash.split("?")[0] as string;
+  if (/^#\/(?:update-log|specs)\/?$/.test(path)) return { page: "update-log" };
+  const u = /^#\/update-log\/([^/]*)\/?$/.exec(path);
+  if (u) {
+    const raw = decoded(u[1] as string) ?? (u[1] as string);
+    return { page: "update-log-item", number: taskNumber(raw), raw };
+  }
   const m = /^#\/specs(?:\/([^/]+))?\/?$/.exec(hash);
-  if (!m) return { page: "home" };
-  if (m[1] === undefined) return { page: "specs" };
+  if (!m || m[1] === undefined) return { page: "home" };
   try {
     return { page: "spec", name: decodeURIComponent(m[1]) };
   } catch {

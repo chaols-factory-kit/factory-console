@@ -21,3 +21,10 @@ export interface UpdateLogItem {
 }
 
 export type UpdateLogResponse = { items: UpdateLogItem[] };
+
+// GET /api/specs 的一筆。手機的規格清單還在用（第 3 塊換掉）。
+export interface SpecItem {
+  name: string;
+  issue: number | null;
+  phase: string | null;
+}

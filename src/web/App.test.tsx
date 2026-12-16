@@ -235,11 +235,13 @@ describe("App 接上 useLoad", () => {
     const cases: { name: string; hash: string; events: LoadEvent[]; open?: boolean; current: string | null }[] = [
       { name: "產線", hash: "", events: [...ready, ...doneAll], current: "產線" },
       { name: "已完成", hash: "#/done", events: [...ready, ...doneAll], current: "已完成" },
-      { name: "規格列表", hash: "#/specs", events: [...ready, ...doneAll], current: "規格書" },
-      { name: "規格內頁", hash: "#/specs/alpha", events: [...ready, ...doneAll], current: "規格書" },
+      { name: "更新日誌", hash: "#/update-log", events: [...ready, ...doneAll], current: "更新日誌" },
+      { name: "更新日誌內頁", hash: "#/update-log/5", events: [...ready, ...doneAll], current: "更新日誌" },
+      { name: "舊網址 #/specs", hash: "#/specs", events: [...ready, ...doneAll], current: "更新日誌" },
+      { name: "規格內頁", hash: "#/specs/alpha", events: [...ready, ...doneAll], current: "更新日誌" },
       { name: "決定頁", hash: "#/decide/99999", events: [...ready, ...doneAll], current: "待決定" },
       { name: "找不到任務", hash: "#/task/99999", events: [...ready, ...doneAll], current: null },
-      { name: "內容區讀取中", hash: "#/specs", events: [...ready, { type: "run", key: "specs" }], open: true, current: "規格書" },
+      { name: "內容區讀取中", hash: "#/specs/alpha", events: [...ready, { type: "run", key: "specs" }], open: true, current: "更新日誌" },
     ];
     for (const c of cases) {
       it(`${c.name}：有主導覽，aria-current 對`, async () => {
