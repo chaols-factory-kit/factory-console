@@ -34,8 +34,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Boundary: 產線圖與任務頁_
 
-- [ ] 3. 初始資料、檢查腳本與說明文字
-- [ ] 3.1 說明文字與名詞對照的收尾
+- [x] 3. 初始資料、檢查腳本與說明文字
+- [x] 3.1 說明文字與名詞對照的收尾
   - `src/web/actions/NewTask.tsx` 與其他畫面、說明文字、週報、用量頁的圖例與欄，不再把入口當成一站
   - `src/server/routes/actions.ts` 的註解改成沒有入口站
   - 名詞對照「入口 | 不是詞」那一列保留，`src/server/glossary/glossary.test.ts` 仍通過
