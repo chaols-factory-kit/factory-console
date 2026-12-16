@@ -1746,18 +1746,8 @@ if (nowOk) {
     need(extChanges.some((c) => (c.items ?? []).some((i) => typeof i.to === "string" && i.to.length > 100)), "seed/timeline/changes-extreme.json 沒有很長的值");
   }
 
-  // 停派原因文字表：dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 同六個 key 與同一組字。
-  const keysOf = (text, re) => {
-    const m = re.exec(text);
-    return m ? [...m[1].matchAll(/"([a-z-]+)":\s*"([^"]*)"/g)].map((x) => `${x[1]}=${x[2]}`).sort() : null;
-  };
-  const py = join(root, ".factory", "dispatch.py");
-  const shared = join(root, "src", "shared", "timeline.ts");
-  if (existsSync(py) && existsSync(shared)) {
-    const a = keysOf(readFileSync(py, "utf8"), /HALT_REASONS\s*=\s*\{([^}]*)\}/);
-    const b = keysOf(readFileSync(shared, "utf8"), /HALT_REASON_TEXT\s*=\s*\{([^}]*)\}/);
-    need(a !== null && b !== null && a.length === 6 && JSON.stringify(a) === JSON.stringify(b), "dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 的 HALT_REASON_TEXT 不是同六個 key 與同一組字");
-  }
+  // 停派原因文字表與 dispatch.py 的比對不在這裡：驗證站會把 PR 分支的 dispatch.py 換成 main 那一版，
+  // 新舊混在一起這裡就會紅。比對在 src/shared/timeline.dispatch.test.ts。
 
   // seed/dispatch-rounds*.jsonl 沒有改：內容的雜湊釘在這裡。seed/traces/、seed/where-traces/ 已在上面釘過。
   const PINNED_FILES = {

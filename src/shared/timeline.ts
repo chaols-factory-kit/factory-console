@@ -1,7 +1,7 @@
 // 用量頁第二區「怎麼變化」前後端共用的常數。
 
-// 與 .factory/dispatch.py 的 HALT_REASONS 同六個 key、同一組字。
-// 控制台讀不到 dispatch.py，所以抄一份；seed-verify 檢查兩邊一致。
+// 與 .factory/dispatch.py 的 HALT_REASONS 同一組 key、同一組字。
+// 控制台讀不到 dispatch.py，所以抄一份；src/shared/timeline.dispatch.test.ts 比對兩邊一致。
 export const HALT_REASON_TEXT = {
   "github-quota": "GitHub 額度低於門檻",
   "usage-limit": "撞到用量上限，冷卻中",
