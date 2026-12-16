@@ -6,7 +6,12 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Text } from "../Text.tsx";
 import { TITLE_MAP } from "./titles.ts";
 
-const mm = vi.hoisted(() => ({ loads: 0, rendered: [] as string[] }));
+const mm = vi.hoisted(() => ({
+  loads: 0,
+  rendered: [] as string[],
+  blobs: [] as Blob[],
+  revoked: [] as string[],
+}));
 vi.mock("mermaid", () => {
   mm.loads++;
   return {
@@ -23,6 +28,13 @@ vi.mock("mermaid", () => {
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  URL.createObjectURL = (b: Blob | MediaSource) => {
+    mm.blobs.push(b as Blob);
+    return "blob:mmd-" + mm.blobs.length;
+  };
+  URL.revokeObjectURL = (u: string) => {
+    mm.revoked.push(u);
+  };
 });
 afterEach(() => {
   expect(cleanupTestRoots()).toBe(0);
@@ -55,11 +67,28 @@ describe("Text：流程圖", () => {
     await mount("# 標題\n\n```ts\nconst a = 1;\n```\n");
     expect(mm.loads).toBe(0);
   });
-  it("有流程圖才載入，並畫出 svg", async () => {
+  it("有流程圖才載入，並用 blob 網址的圖片顯示，不把 svg 插進頁面", async () => {
     const host = await mount("```mermaid\ngraph TD\n  A-->B\n```\n");
     expect(mm.loads).toBe(1);
-    expect(host.querySelector("svg[data-ok]")).not.toBeNull();
+    const img = host.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("blob:mmd-1");
+    expect(img?.getAttribute("alt")).toBeTruthy();
+    expect(host.querySelector("svg")).toBeNull();
     expect(mm.rendered[0]).toContain("A-->B");
+    expect(mm.blobs).toHaveLength(1);
+  });
+  it("離開畫面時釋放網址", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => {
+      root.render(<Text>{"```mermaid\ngraph TD\n  A-->B\n```\n"}</Text>);
+    });
+    await act(async () => {});
+    await act(async () => {
+      root.render(<Text>{"沒有圖"}</Text>);
+    });
+    expect(mm.revoked.length).toBeGreaterThan(0);
   });
   it("畫不出來：顯示原始碼與原因", async () => {
     const host = await mount("```mermaid\nBAD\n```\n");

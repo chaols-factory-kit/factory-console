@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from "hono";
 import { isLoopbackPeer, peerAllowed, readCookie, SESSION_COOKIE, type Pairing } from "./pairing.ts";
 
 export const CSP =
-  "default-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'";
+  "default-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'";
 
 // 有方案 port 時多一條 frame-src，只含方案 port 的兩個 origin（specs/plan-annotate design B1）。
 export function consoleCsp(annotatePort?: number): string {

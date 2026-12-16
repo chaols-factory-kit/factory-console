@@ -35,5 +35,33 @@ export function MermaidBlock({ source }: { source: string }): ReactNode {
     );
   }
   if (result === null) return <div className="mermaid-loading">流程圖載入中</div>;
-  return <div className="mermaid-diagram" dangerouslySetInnerHTML={{ __html: result.svg }} />;
+  return <DiagramImage svg={result.svg} />;
+}
+
+// 圖照原始大小顯示。比欄寬寬時最多縮到這個比例，再小就左右捲動。
+const MIN_SCALE = 0.6;
+
+function naturalWidth(svg: string): number | null {
+  const m = /viewBox="\s*[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+[\d.]+\s*"/.exec(svg);
+  const w = m ? Number(m[1]) : NaN;
+  return Number.isFinite(w) && w > 0 ? w : null;
+}
+
+// SVG 做成 Blob 網址、用 <img> 顯示。不把 SVG 插進頁面：行內樣式會被 CSP 擋掉，插進頁面也要用 HTML 插入。
+function DiagramImage({ svg }: { svg: string }): ReactNode {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [svg]);
+  if (url === null) return <div className="mermaid-loading">流程圖載入中</div>;
+  const w = naturalWidth(svg);
+  const style =
+    w === null ? undefined : { width: `${w}px`, maxWidth: "100%", minWidth: `${Math.round(w * MIN_SCALE)}px` };
+  return (
+    <div className="mermaid-diagram" style={{ overflowX: "auto" }}>
+      <img src={url} alt="流程圖" style={style} />
+    </div>
+  );
 }
