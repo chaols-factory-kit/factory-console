@@ -48,7 +48,7 @@ function hasOpenGate(spec: SpecJson | undefined): boolean {
 
 function boxOf(i: PlaceInput, label: string | undefined, spec: SpecJson | undefined): Box {
   if (i.line.anomaly) return "異常";
-  if (label === undefined) return "入口";
+  if (label === undefined) return "分辨";
   if (label === "fac-needs-spec" && hasOpenGate(spec)) return "規格關卡";
   if (label === "fac-review-flagged") return "審查關卡";
   if (label === "fac-evidence") return "驗證關卡";

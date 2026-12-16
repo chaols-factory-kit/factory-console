@@ -35,6 +35,7 @@ function fakeRelease(version, { tamper = false, corrupt = false } = {}) {
   const src = join(d, "src");
   mkdirSync(join(src, "dist", "server"), { recursive: true });
   writeFileSync(join(src, "dist", "server", "main.js"), "console.log(1)");
+  writeFileSync(join(src, "release.json"), JSON.stringify({ version, repo: "c/console", node: null }) + "\n");
   const name = `factory-console-${version}.tgz`;
   const archive = join(d, name);
   if (corrupt) writeFileSync(archive, "不是 tar");
@@ -95,7 +96,7 @@ function setup({ user = "alice-zq91", tamper = false, version = "1.0.0" } = {}) 
 }
 
 function installArgs(s, extra = []) {
-  return ["install", "--factory", s.factory, "--version", s.version, ...extra];
+  return ["install", "--factory", s.factory, "--version", s.version, "--from", "c/console", ...extra];
 }
 function files(dir) {
   if (!existsSync(dir)) return [];
@@ -212,6 +213,40 @@ describe("install", () => {
     expect(existsSync(s.base)).toBe(false);
   });
 
+  it("下載從 --from，設定檔的 repo 是工廠的 repo，兩者分開", async () => {
+    const s = setup();
+    await main(installArgs(s), s.deps);
+    const download = s.calls.find((c) => c[0] === "release" && c[1] === "download");
+    expect(download[download.indexOf("--repo") + 1]).toBe("c/console");
+    const root = join(s.base, readdirSync(s.base)[0]);
+    expect(JSON.parse(readFileSync(join(root, "console.config.json"), "utf8")).repo).toBe("o/r");
+  });
+
+  it("--repo 照舊只管設定檔，不影響下載來源", async () => {
+    const s = setup();
+    await main(installArgs(s, ["--repo", "x/factory"]), s.deps);
+    const download = s.calls.find((c) => c[0] === "release" && c[1] === "download");
+    expect(download[download.indexOf("--repo") + 1]).toBe("c/console");
+    const root = join(s.base, readdirSync(s.base)[0]);
+    expect(JSON.parse(readFileSync(join(root, "console.config.json"), "utf8")).repo).toBe("x/factory");
+  });
+
+  it("沒給 --from：失敗，什麼都不做", async () => {
+    const s = setup();
+    const code = await main(["install", "--factory", s.factory, "--version", s.version], s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("--from");
+    expect(s.calls).toEqual([]);
+    expect(existsSync(s.base)).toBe(false);
+  });
+
+  it("--from 格式不對：失敗，什麼都不做", async () => {
+    const s = setup();
+    const code = await main(installArgs(s, ["--from", "不是repo"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.calls).toEqual([]);
+  });
+
   it("版本格式不對：失敗，什麼都不做", async () => {
     const s = setup();
     const code = await main(["install", "--factory", s.factory, "--version", "../x"], s.deps);
@@ -266,9 +301,26 @@ describe("update", () => {
     const before = files(s.base).sort();
     const code = await main(updateArgs(s), s.deps);
     expect(code).toBe(0);
-    expect(s.calls).toEqual([["release", "list", "--repo", "o/r"]]);
+    expect(s.calls).toEqual([["release", "list", "--repo", "c/console"]]);
     expect(s.sysCalls).toEqual([]);
     expect(files(s.base).sort()).toEqual(before);
+    expect(s.manifest()).toBe("1.0.0");
+  });
+
+  it("下載來源是裝好那一版 release.json 的 repo，不是 config.repo", async () => {
+    const s = await installed();
+    await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    const download = s.calls.find((c) => c[0] === "release" && c[1] === "download");
+    expect(download[download.indexOf("--repo") + 1]).toBe("c/console");
+  });
+
+  it("裝好的那一版沒有 release.json：失敗，原版本不動", async () => {
+    const s = await installed();
+    rmSync(join(s.root, "current", "release.json"));
+    const code = await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("release.json");
+    expect(s.calls).toEqual([]);
     expect(s.manifest()).toBe("1.0.0");
   });
 

@@ -2101,7 +2101,7 @@ a.waiting-card:focus-visible {
     overflow: visible;
   }
 }
-/* 產線圖：三條帶，每條八欄等寬。欄寬是 minmax(0, 1fr)，內容再長也不撐開。 */
+/* 產線圖：三條帶，每條七欄等寬。欄寬是 minmax(0, 1fr)，內容再長也不撐開。 */
 .map-frame {
   min-width: 0;
   overflow: hidden;
@@ -2205,12 +2205,12 @@ a.waiting-card:focus-visible {
   writing-mode: vertical-rl;
 }
 /* 桌面：有任務的框先拿寬度，剩下的才流到零筆的框（成長力千分之一），每框最多一欄寬。
-   56px 是八欄版面七個 8px 間距。 */
+   48px 是七欄版面六個 8px 間距。 */
 @media (min-width: 520px) {
   .map-box[data-empty] {
     flex: 0.001 1 40px;
     min-width: 40px;
-    max-width: calc((100% - 56px) / 8);
+    max-width: calc((100% - 48px) / 7);
     container-type: inline-size;
   }
 }
@@ -2228,10 +2228,10 @@ a.waiting-card:focus-visible {
   flex-direction: row;
   flex-wrap: nowrap;
 }
-/* 沒有任務的那一條帶：回到八欄等寬，框照欄位放，框名橫寫。 */
+/* 沒有任務的那一條帶：回到七欄等寬，框照欄位放，框名橫寫。 */
 .map-grid[data-band-empty] {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
 }
 .map-box[data-resting] {
@@ -2566,6 +2566,15 @@ a.waiting-card:focus-visible {
   font-size: 11px;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+.mc-waiting-line {
+  display: block;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .legend-bar.bar-major {
   background: var(--sev-s3);

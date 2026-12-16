@@ -144,7 +144,7 @@ describe("seed-verify", () => {
   it("沒有走過表外的路的任務就失敗", () =>
     withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
-        // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、入口之後直接停在待裁決，也是表外的路，一起拿掉。
+        // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         d.issues = d.issues.filter((i) => i.number !== 115 && i.number !== 308 && i.number !== 310 && i.number !== 814);
         return d;
@@ -958,9 +958,9 @@ describe("seed-verify", () => {
     }));
 
   it("沒有「一站零輪」的任務就失敗", () =>
-    // 每一筆有紀錄的任務都補齊八站的 span。
+    // 每一筆有紀錄的任務都補齊七站的 span。
     withSeed(async (dir) => {
-      const skills = ["fac-intake", "fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
+      const skills = ["fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
       const spans = [];
       for (const i of JSON.parse(read(dir, "issues.json")).issues) {
         skills.forEach((skill, k) => {
@@ -1119,4 +1119,29 @@ describe("seed-verify", () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("簽名");
     }));
+
+  // waiting-reason-line 3.1：刪掉任何一種的那一筆都要失敗。
+  for (const [name, pick] of [
+    ["slots-full", (r) => r.code === "slots-full"],
+    ["ci-running", (r) => r.code === "ci-running" && r.number !== 169],
+    ["mergeable-pending", (r) => r.code === "mergeable-pending"],
+    ["merged", (r) => r.code === "merged"],
+    ["main-checkout-busy", (r) => r.code === "main-checkout-busy"],
+    ["worker-failed", (r) => r.code === "worker-failed"],
+    ["pr-missing", (r) => r.code === "pr-missing"],
+    ["held（短）", (r) => r.code === "held" && Array.from(r.reason).length <= 80],
+    ["held（超過 80 字）", (r) => r.code === "held" && Array.from(r.reason).length > 80],
+    ["標籤對不上", (r) => r.number === 169],
+    ["代號不在表上", (r) => r.number === 166],
+    ["human 是 true", (r) => r.human === true],
+    ["已標合併中", (r) => r.number === 108],
+  ]) {
+    it(`等待檔刪掉「${name}」那一筆就失敗`, () =>
+      withSeed(async (dir) => {
+        edit(dir, "dispatch-waiting.json", (d) => ({ ...d, tasks: d.tasks.filter((r) => !pick(r)) }));
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain("dispatch-waiting.json");
+      }));
+  }
 });

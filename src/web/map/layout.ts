@@ -1,14 +1,14 @@
 import type { Box } from "../../shared/model.ts";
 
 // 產線圖的版面。三條帶，每條一排可換行的 flex。
-// 有任務的帶，框寬由份數（weightOf）與 CSS 決定。沒任務的帶用 col／span 排八欄。
+// 有任務的帶，框寬由份數（weightOf）與 CSS 決定。沒任務的帶用 col／span 排七欄。
 
 export type Row = "top" | "mid" | "bottom";
 
 export interface Cell {
   box: Box;
   row: Row;
-  // 空帶用的八欄格線：起始欄（1 到 8）與跨幾欄。有任務的帶不看它。
+  // 空帶用的七欄格線：起始欄（1 到 7）與跨幾欄。有任務的帶不看它。
   col: number;
   span: number;
   // 框裡卡片放幾排。
@@ -22,17 +22,16 @@ export interface Cell {
 }
 
 export const CELLS: readonly Cell[] = [
-  { box: "規格關卡", row: "top", col: 3, span: 1, rows: 2, owner: true },
-  { box: "審查關卡", row: "top", col: 5, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
-  { box: "驗證關卡", row: "top", col: 6, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
-  { box: "入口", row: "mid", col: 1, span: 1, rows: 2, owner: false },
-  { box: "分辨", row: "mid", col: 2, span: 1, rows: 2, owner: false },
-  { box: "規格", row: "mid", col: 3, span: 1, rows: 2, owner: false },
-  { box: "實作", row: "mid", col: 4, span: 1, rows: 2, owner: false },
-  { box: "審查", row: "mid", col: 5, span: 1, rows: 2, owner: false },
-  { box: "驗證", row: "mid", col: 6, span: 1, rows: 2, owner: false },
-  { box: "上線", row: "mid", col: 7, span: 1, rows: 2, owner: false },
-  { box: "監控", row: "mid", col: 8, span: 1, rows: 2, owner: false, note: "新任務", noteIcon: "back" },
+  { box: "規格關卡", row: "top", col: 2, span: 1, rows: 2, owner: true },
+  { box: "審查關卡", row: "top", col: 4, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
+  { box: "驗證關卡", row: "top", col: 5, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
+  { box: "分辨", row: "mid", col: 1, span: 1, rows: 2, owner: false },
+  { box: "規格", row: "mid", col: 2, span: 1, rows: 2, owner: false },
+  { box: "實作", row: "mid", col: 3, span: 1, rows: 2, owner: false },
+  { box: "審查", row: "mid", col: 4, span: 1, rows: 2, owner: false },
+  { box: "驗證", row: "mid", col: 5, span: 1, rows: 2, owner: false },
+  { box: "上線", row: "mid", col: 6, span: 1, rows: 2, owner: false },
+  { box: "監控", row: "mid", col: 7, span: 1, rows: 2, owner: false, note: "新任務", noteIcon: "back" },
   { box: "待補充", row: "bottom", col: 1, span: 2, rows: 2, owner: true },
   { box: "待裁決", row: "bottom", col: 3, span: 2, rows: 2, owner: true },
   { box: "不處理", row: "bottom", col: 5, span: 1, rows: 2, owner: false, note: "任務留著" },

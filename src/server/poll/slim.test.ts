@@ -146,7 +146,7 @@ function fullTask(n: number, state: "open" | "closed"): Task {
     kind_labels: ["fac-kind-bug"],
     severity: { level: "normal" } as never,
     line: {
-      stations: [{ station: "入口" } as never],
+      stations: [{ station: "分辨" } as never],
       edges: [{ from: "a", to: "b" } as never],
       current: null,
       previous_state: null,

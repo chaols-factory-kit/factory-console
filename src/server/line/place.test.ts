@@ -66,7 +66,7 @@ describe("框決定表：每一列一筆", () => {
   const rows: [string, Case, Box][] = [
     ["2 異常（兩個狀態標籤）", { labels: ["fac-ready", "fac-in-pr"] }, "異常"],
     ["3 ui-branch 加 fac-ready：照 fac-ready 歸框", { labels: ["ui-branch", "fac-ready"] }, "實作"],
-    ["4 沒有狀態標籤", { labels: [] }, "入口"],
+    ["4 沒有狀態標籤", { labels: [] }, "分辨"],
     ["5 規格關卡", { labels: ["fac-needs-spec"], specs: gate }, "規格關卡"],
     ["6 審查關卡", { labels: ["fac-review-flagged"] }, "審查關卡"],
     ["7 驗證關卡", { labels: ["fac-evidence"] }, "驗證關卡"],
@@ -103,7 +103,7 @@ describe("框的邊界條件", () => {
   });
 
   it("只有 ui-branch：入口，不是 waiting，since 是 null", () => {
-    expect(place({ labels: ["ui-branch"], timeline: [labeled("ui-branch", T2)] })).toMatchObject({ box: "入口", since: null });
+    expect(place({ labels: ["ui-branch"], timeline: [labeled("ui-branch", T2)] })).toMatchObject({ box: "分辨", since: null });
     expect(place({ labels: ["ui-branch"] })?.state).not.toBe("waiting");
   });
 

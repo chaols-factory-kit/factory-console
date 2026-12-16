@@ -4,7 +4,6 @@ import type { PathEdge, PathNode } from "../../shared/model.ts";
 // 「退回」那一列是依狀態串動態出現的，不是固定的一條，所以不在這裡。
 export const REQUIRED_EDGES: ReadonlyArray<readonly [PathNode, PathNode]> = [
   // 主線
-  ["入口", "分辨"],
   ["分辨", "規格"],
   ["規格", "實作"],
   ["實作", "審查"],
@@ -23,7 +22,7 @@ export const REQUIRED_EDGES: ReadonlyArray<readonly [PathNode, PathNode]> = [
   ["審查", "實作"],
   ["驗證", "實作"],
   // 回頭三
-  ["監控", "入口"],
+  ["監控", "分辨"],
 ];
 
 // 輸入是走過的節點依序排好。同一個節點連著出現不是一條路。

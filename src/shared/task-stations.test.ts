@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "./model.ts";
-import { STATION_KEYS, STATION_META, keyOfStation, stationStates, stationOfKey, type StationKey } from "./task-stations.ts";
+import { STATION_KEYS, STATION_META, keyOfSegment, keyOfStation, stationStates, stationOfKey, type StationKey } from "./task-stations.ts";
 
 const ALL: Array<[string, StationKey]> = [
-  ["入口", "intake"], ["分辨", "triage"], ["規格", "spec"], ["實作", "implement"],
+  ["分辨", "triage"], ["規格", "spec"], ["實作", "implement"],
   ["審查", "review"], ["驗證", "verify"], ["上線", "ship"],
 ];
 
@@ -22,7 +22,7 @@ interface Over {
   closed?: boolean;
 }
 function task(o: Over = {}): Task {
-  const names = ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"];
+  const names = ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"];
   const visited = o.visited ?? [];
   const line = o.noLine
     ? undefined
@@ -68,13 +68,17 @@ const by = (t: Task, k: StationKey, parent: Task | null = null) =>
   stationStates(t, parent).stations.find((s) => s.key === k);
 
 describe("站名與網址片段", () => {
-  it("七個站依序，片段與畫面名對得上", () => {
+  it("六個站依序，片段與畫面名對得上", () => {
+    expect(STATION_KEYS).toHaveLength(6);
     expect(STATION_KEYS).toEqual(ALL.map(([, k]) => k));
     for (const [name, key] of ALL) {
       expect(STATION_META[key]).toEqual({ key, station: name, segment: key, label: name });
       expect(keyOfStation(name as never)).toBe(key);
       expect(stationOfKey(key)).toBe(name);
     }
+  });
+  it("舊網址片段 intake 對到分辨", () => {
+    expect(keyOfSegment("intake")).toBe("triage");
   });
   it("監控沒有分頁", () => {
     expect(keyOfStation("監控")).toBeNull();
@@ -83,18 +87,18 @@ describe("站名與網址片段", () => {
 
 describe("stationStates：走過、現在、還沒走到", () => {
   it("走過的 walked、現在的 current、後面的 ahead 並有原因", () => {
-    const t = task({ visited: ["入口", "分辨", "實作"], current: "實作", box: "實作" });
+    const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
     const r = stationStates(t, null);
     expect(r.current).toBe("implement");
     expect(r.stations.map((s) => s.key)).toEqual(STATION_KEYS);
-    expect(by(t, "intake")?.status).toBe("walked");
+    expect(by(t, "triage")?.status).toBe("walked");
     expect(by(t, "implement")?.status).toBe("current");
     expect(by(t, "review")?.status).toBe("ahead");
     expect(by(t, "review")?.reason).toBeTruthy();
   });
   it("走過幾次：edges 進入該站的 count 加總", () => {
     const t = task({
-      visited: ["入口", "分辨", "規格", "實作", "審查"],
+      visited: ["分辨", "規格", "實作", "審查"],
       current: "審查",
       box: "審查",
       edges: [
@@ -107,22 +111,22 @@ describe("stationStates：走過、現在、還沒走到", () => {
     expect(by(t, "review")?.count).toBe(3);
   });
   it("退回要重走：現在在前面，後面走過的 redo", () => {
-    const t = task({ visited: ["入口", "分辨", "實作", "審查"], current: "實作", box: "實作" });
+    const t = task({ visited: ["分辨", "實作", "審查"], current: "實作", box: "實作" });
     expect(by(t, "review")?.redo).toBe(true);
     expect(by(t, "review")?.status).toBe("walked");
     expect(by(t, "implement")?.redo).toBe(false);
-    expect(by(t, "intake")?.redo).toBe(false);
+    expect(by(t, "triage")?.redo).toBe(false);
   });
   it("沒有退回就沒有 redo", () => {
-    const t = task({ visited: ["入口", "分辨", "實作"], current: "實作", box: "實作" });
+    const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
     expect(stationStates(t, null).stations.some((s) => s.redo)).toBe(false);
   });
   it("現在停在停靠點（標籤名）時，現在是最後走過的那一站", () => {
-    const t = task({ visited: ["入口", "分辨"], current: "fac-needs-info", box: "待補充" });
+    const t = task({ visited: ["分辨"], current: "fac-needs-info", box: "待補充" });
     expect(stationStates(t, null).current).toBe("triage");
   });
   it("已關任務：現在是最後走到的那一站", () => {
-    const t = task({ visited: ["入口", "分辨", "實作", "審查", "驗證", "上線"], current: null, closed: true });
+    const t = task({ visited: ["分辨", "實作", "審查", "驗證", "上線"], current: null, closed: true });
     const r = stationStates(t, null);
     expect(r.current).toBe("ship");
     expect(by(t, "ship")?.status).not.toBe("ahead");
@@ -137,7 +141,7 @@ describe("stationStates：走過、現在、還沒走到", () => {
 });
 
 describe("stationStates：等你決定掛哪一站", () => {
-  const w = (o: Over) => stationStates(task({ state: "waiting", visited: ["入口", "分辨", "規格", "實作", "審查"], current: "審查", ...o }), null);
+  const w = (o: Over) => stationStates(task({ state: "waiting", visited: ["分辨", "規格", "實作", "審查"], current: "審查", ...o }), null);
   it("規格關卡 → spec", () => {
     const r = w({ box: "規格關卡" });
     expect(r.stations.find((s) => s.key === "spec")?.status).toBe("waiting");
@@ -150,7 +154,7 @@ describe("stationStates：等你決定掛哪一站", () => {
     expect(r.stations.find((s) => s.key === "review")?.status).toBe("waiting");
   });
   it("帶 fac-review-flagged 但不在等 → 不是 waiting", () => {
-    const r = stationStates(task({ box: "實作", state: "running", labels: ["fac-review-flagged"], visited: ["入口", "實作"], current: "實作" }), null);
+    const r = stationStates(task({ box: "實作", state: "running", labels: ["fac-review-flagged"], visited: ["分辨", "實作"], current: "實作" }), null);
     expect(r.stations.some((s) => s.status === "waiting")).toBe(false);
   });
   it("驗證關卡 → verify", () => {
@@ -179,17 +183,17 @@ describe("stationStates：等你決定掛哪一站", () => {
 
 describe("stationStates：不用走的站", () => {
   it("簡單任務沒走過規格而已經過了規格 → skipped", () => {
-    const t = task({ visited: ["入口", "分辨", "實作"], current: "實作", box: "實作" });
+    const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
     const s = by(t, "spec");
     expect(s?.status).toBe("skipped");
     expect(s?.reason).toBeTruthy();
   });
   it("還沒到規格時，規格是 ahead，不是 skipped", () => {
-    const t = task({ visited: ["入口", "分辨"], current: "分辨", box: "分辨" });
+    const t = task({ visited: ["分辨"], current: "分辨", box: "分辨" });
     expect(by(t, "spec")?.status).toBe("ahead");
   });
   it("主任務等子任務：實作、審查、驗證 skipped", () => {
-    const t = task({ visited: ["入口", "分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
+    const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
     for (const k of ["implement", "review", "verify"] as const) expect(by(t, k)?.status).toBe("skipped");
     expect(by(t, "ship")?.status).toBe("ahead");
   });
@@ -202,24 +206,24 @@ describe("stationStates：子任務", () => {
     expect(r.stations.map((s) => s.key)).toEqual(["implement", "review", "verify", "ship"]);
     expect(r.stations[1]?.status).toBe("ahead");
   });
-  it("子任務沒有任何一站走過：至少留下入口之後的整排不丟錯", () => {
+  it("子任務沒有任何一站走過：至少留下分辨之後的整排不丟錯", () => {
     const r = stationStates(task({ box: "實作" }), task());
-    expect(r.current).toBe("intake");
+    expect(r.current).toBe("triage");
     expect(r.stations.length).toBeGreaterThan(0);
   });
 });
 
 describe("stationStates：空的時候", () => {
-  it("line 缺：只有入口，其餘 ahead，不丟錯", () => {
+  it("line 缺：只有分辨，其餘 ahead，不丟錯", () => {
     const t = task({ noLine: true });
     const r = stationStates(t, null);
-    expect(r.current).toBe("intake");
+    expect(r.current).toBe("triage");
     expect(r.stations.map((s) => s.key)).toEqual(STATION_KEYS);
     expect(r.stations[0]?.status).toBe("current");
     expect(r.stations.slice(1).every((s) => s.status === "ahead")).toBe(true);
   });
-  it("沒有任何一站走過：current 是 intake", () => {
-    expect(stationStates(task({ visited: [] }), null).current).toBe("intake");
+  it("沒有任何一站走過：current 是 triage", () => {
+    expect(stationStates(task({ visited: [] }), null).current).toBe("triage");
   });
   it("place 是 null（已關）而且 line 缺也不丟錯", () => {
     expect(() => stationStates(task({ noLine: true, closed: true }), null)).not.toThrow();
@@ -230,13 +234,13 @@ describe("stationStates：每一站的輪", () => {
   const note = (commit: string, at: string) => ({ body: "b", at, commit });
   it("審查與驗證：舊快取沒有 rounds，由 risk_note、evidence 組一輪", () => {
     const t = task({
-      visited: ["入口", "實作", "審查", "驗證"],
+      visited: ["分辨", "實作", "審查", "驗證"],
       current: "驗證",
       pulls: [{ number: 5, head_sha: "abc1234", risk_note: note("abc1234", "2026-01-02"), evidence: note("abc1234", "2026-01-03"), evidence_valid: true }],
     });
     expect(by(t, "review")?.rounds).toHaveLength(1);
     expect(by(t, "verify")?.rounds[0]?.commit).toBe("abc1234");
-    expect(by(t, "intake")?.rounds).toEqual([]);
+    expect(by(t, "triage")?.rounds).toEqual([]);
   });
   it("有 rounds 就用它，順序照給的（新的在前）", () => {
     const t = task({
@@ -250,6 +254,6 @@ describe("stationStates：每一站的輪", () => {
     expect(by(t, "review")?.rounds.map((r) => r.commit)).toEqual(["bbbbbbb", "aaaaaaa"]);
   });
   it("沒有 PR：rounds 是空陣列", () => {
-    expect(by(task({ visited: ["入口"], current: "入口" }), "review")?.rounds).toEqual([]);
+    expect(by(task({ visited: ["分辨"], current: "分辨" }), "review")?.rounds).toEqual([]);
   });
 });

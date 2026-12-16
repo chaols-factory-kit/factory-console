@@ -30,7 +30,7 @@ const task = (over: Partial<Task> = {}): Task =>
     kind_labels: ["fac-kind-copy"],
     pulls: [],
     line: {
-      stations: [station("入口")],
+      stations: [station("分辨")],
       edges: [],
       current: null,
       anomaly: true,

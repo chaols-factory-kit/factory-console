@@ -58,7 +58,7 @@ afterEach(() => {
   seen.length = 0;
 });
 
-const task = (number: number, visitedUpTo = 3): Task =>
+const task = (number: number, visitedUpTo = 2): Task =>
   ({
     number,
     title: `任務 ${number}`,
@@ -77,7 +77,7 @@ const task = (number: number, visitedUpTo = 3): Task =>
         dispatch: null,
         trace: null,
       })),
-      edges: [{ from: "入口", to: "分辨", count: 1, required: true }],
+      edges: [{ from: "分辨", to: "規格", count: 1, required: true }],
       current: STATIONS[visitedUpTo]!,
       previous_state: null,
       anomaly: false,
@@ -123,8 +123,8 @@ describe("LineView：唯讀圖（R3.1）", () => {
     expect((p.edges as { animated?: boolean }[]).some((e) => e.animated)).toBe(false);
     expect(host.querySelector(".react-flow__minimap")).toBeNull();
     expect(host.querySelector(".react-flow__controls")).toBeNull();
-    // 八站八個按鈕，外層有固定高度的容器。
-    expect(host.querySelectorAll("[data-station]")).toHaveLength(8);
+    // 七站七個按鈕，外層有固定高度的容器。
+    expect(host.querySelectorAll("[data-station]")).toHaveLength(7);
     expect(host.querySelector(".line-flow")).not.toBeNull();
     // 執行時不插 <style>（CSP）。
     expect(document.querySelectorAll("style")).toHaveLength(0);
@@ -160,9 +160,9 @@ describe("LineView：唯讀圖（R3.1）", () => {
 const withEdges = (n: number): Task => {
   const t = task(n);
   t.line.edges = [
-    { from: "入口", to: "分辨", count: 1, required: true },
     { from: "分辨", to: "規格", count: 2, required: true },
     { from: "規格", to: "實作", count: 0, required: true },
+    { from: "實作", to: "審查", count: 1, required: true },
   ];
   return t;
 };
@@ -172,7 +172,7 @@ const edge = (host: ParentNode, from: string, to: string): Element | null =>
 describe("LineView：箭頭與灰色（R3.4、R3.5、R3.6）", () => {
   it("每個 PathEdge 畫出一條箭頭，帶線與箭頭頭", async () => {
     const host = await mount([withEdges(1)]);
-    for (const [a, b] of [["入口", "分辨"], ["分辨", "規格"], ["規格", "實作"]] as const) {
+    for (const [a, b] of [["分辨", "規格"], ["規格", "實作"], ["實作", "審查"]] as const) {
       const e = edge(host, a, b);
       expect(e, `${a}->${b}`).not.toBeNull();
       expect(e!.querySelector("path.edge-line")!.getAttribute("d")).toMatch(/^M/);
@@ -183,7 +183,7 @@ describe("LineView：箭頭與灰色（R3.4、R3.5、R3.6）", () => {
   it("走過兩次的路看得到次數「2」，走一次與沒走的不標", async () => {
     const host = await mount([withEdges(1)]);
     expect(edge(host, "分辨", "規格")!.querySelector(".edge-count")!.textContent).toBe("2");
-    expect(edge(host, "入口", "分辨")!.querySelector(".edge-count")).toBeNull();
+    expect(edge(host, "實作", "審查")!.querySelector(".edge-count")).toBeNull();
     expect(edge(host, "規格", "實作")!.querySelector(".edge-count")).toBeNull();
   });
 
@@ -192,9 +192,9 @@ describe("LineView：箭頭與灰色（R3.4、R3.5、R3.6）", () => {
     expect(edge(host, "規格", "實作")!.classList.contains("unwalked")).toBe(true);
     expect(edge(host, "規格", "實作")!.classList.contains("walked")).toBe(false);
     expect(edge(host, "分辨", "規格")!.classList.contains("walked")).toBe(true);
-    // 預設走到第四站（實作）：前四站走過，後四站沒走。
-    const done = STATIONS.slice(0, 4);
-    for (const s of STATIONS.slice(4)) expect(box(host, 1, s).classList.contains("unvisited"), s).toBe(true);
+    // 預設走到第三站（實作）：前三站走過，後四站沒走。
+    const done = STATIONS.slice(0, 3);
+    for (const s of STATIONS.slice(3)) expect(box(host, 1, s).classList.contains("unvisited"), s).toBe(true);
     for (const s of done) expect(box(host, 1, s).classList.contains("unvisited"), s).toBe(false);
   });
 });
@@ -265,9 +265,9 @@ describe("LineView：點框展開（R3.8、R3.9）", () => {
   it("一頁多筆任務：每筆一張圖，狀態互不影響", async () => {
     const host = await mount([task(1), task(2)]);
     expect(host.querySelectorAll(".react-flow")).toHaveLength(2);
-    await act(async () => box(host, 1, "入口").click());
+    await act(async () => box(host, 1, "分辨").click());
     expect(panels(host, 1)).toHaveLength(1);
     expect(panels(host, 2)).toHaveLength(0);
-    expect(box(host, 2, "入口").getAttribute("aria-pressed")).toBe("false");
+    expect(box(host, 2, "分辨").getAttribute("aria-pressed")).toBe("false");
   });
 });

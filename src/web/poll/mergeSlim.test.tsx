@@ -27,7 +27,7 @@ beforeAll(() => {
 });
 
 const fullLine = (tag: string): Line =>
-  ({ stations: [{ station: "入口", tag }], edges: [{ from: "入口", to: "分辨", count: 1 }], waiting: [] }) as unknown as Line;
+  ({ stations: [{ station: "分辨", tag }], edges: [{ from: "分辨", to: "規格", count: 1 }], waiting: [] }) as unknown as Line;
 const slimLine = (): Line => ({ stations: [], edges: [], waiting: [] }) as unknown as Line;
 
 const full = (n: number, over: Partial<Task> = {}): Task =>

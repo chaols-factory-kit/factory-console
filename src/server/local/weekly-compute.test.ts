@@ -175,9 +175,9 @@ describe("computeBetter", () => {
     const worse = [...good(1, 1, false, 150, 15 * MIN), ...good(100, -3, false, 100, 10 * MIN)];
     expect(ok(computeBetter(worse, noLog, [], win)).verdict).toBe("over");
   });
-  it("重做率只算實作審查驗證：入口多輪不算", () => {
+  it("重做率只算實作審查驗證：分辨多輪不算", () => {
     const rounds = [...many(1, 5, 1), ...many(100, 5, -3)];
-    const withIntake = rounds.concat(Array.from({ length: 5 }, (_, i) => [rd({ task: 1 + i, station: "入口" }), rd({ task: 1 + i, station: "入口" })]).flat());
+    const withIntake = rounds.concat(Array.from({ length: 5 }, (_, i) => [rd({ task: 1 + i, station: "分辨" }), rd({ task: 1 + i, station: "分辨" })]).flat());
     const q = ok(computeBetter(withIntake, noLog, [], win));
     expect(q.steps[3]!.so.verdict).toBe("plain");
   });

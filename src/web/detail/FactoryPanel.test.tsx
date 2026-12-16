@@ -123,7 +123,7 @@ describe("工廠底層：內容（R8.4–R8.7）", () => {
     expect(rows(host)[3]!.textContent).toContain("待裁決");
   });
   it("沒有狀態標籤那一列寫「沒有」", async () => {
-    const host = await mount(ok, { ...impl, status_labels: [], place: { box: "入口", state: "queued", since: null, blocker_station: false, stopped_from: null } });
+    const host = await mount(ok, { ...impl, status_labels: [], place: { box: "分辨", state: "queued", since: null, blocker_station: false, stopped_from: null } });
     await click(toggle(host));
     expect(rows(host)[0]!.textContent).toContain("沒有");
   });

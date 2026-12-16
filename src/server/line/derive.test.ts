@@ -68,9 +68,9 @@ describe("動作紀錄接進推導", () => {
     const traces: TraceIndex = { get: (t, s) => (asked.push([t, s]), []) };
     const inp = input({ labels: [], timeline: [], traces });
     deriveLine(inp);
-    expect(asked).toHaveLength(8);
+    expect(asked).toHaveLength(7);
     expect(new Set(asked.map(([t]) => t))).toEqual(new Set([inp.task.number]));
-    expect(asked.map(([, s]) => s)).toEqual(["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"]);
+    expect(asked.map(([, s]) => s)).toEqual(["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"]);
   });
 });
 
@@ -125,12 +125,13 @@ describe("狀態串", () => {
 
 describe("一定畫的路：每一條至少一筆合成 timeline", () => {
   const MAIN = [
-    ["入口", "分辨"], ["分辨", "規格"], ["規格", "實作"], ["實作", "審查"],
+    ["分辨", "規格"], ["規格", "實作"], ["實作", "審查"],
     ["審查", "驗證"], ["驗證", "上線"], ["上線", "監控"],
   ] as const;
 
-  it("清單正好是七種：主線七條、跳過規格、停靠三條、回頭三條", () => {
-    expect(REQUIRED_EDGES).toHaveLength(7 + 1 + 3 + 1 + 2 + 1);
+  it("清單正好是六種：主線六條、跳過規格、停靠三條、回頭三條，沒有入口", () => {
+    expect(REQUIRED_EDGES).toHaveLength(6 + 1 + 3 + 1 + 2 + 1);
+    expect(REQUIRED_EDGES.some(([f, t]) => (f as string) === "入口" || (t as string) === "入口")).toBe(false);
   });
 
   it("沒走過的路也在，次數 0，而且都是一定畫的", () => {
@@ -140,18 +141,17 @@ describe("一定畫的路：每一條至少一筆合成 timeline", () => {
       expect(e, `${from}→${to}`).toBeDefined();
       expect(e?.required).toBe(true);
     }
-    expect(edgeCount(line, "入口", "分辨")).toBe(1);
     expect(edgeCount(line, "分辨", "規格")).toBe(0);
   });
 
-  it("主線：入口→分辨→規格→實作→審查→驗證", () => {
+  it("主線：分辨→規格→實作→審查→驗證", () => {
     const tl = [
       ...move(null, "fac-triage", 0), ...move("fac-triage", "fac-needs-spec", 100),
       ...move("fac-needs-spec", "fac-ready", 200), ...move("fac-ready", "fac-in-pr", 300),
       ...move("fac-in-pr", "fac-review-clean", 400), ...move("fac-review-clean", "fac-evidence", 500),
     ];
     const line = deriveLine(input({ labels: ["fac-evidence"], timeline: tl }));
-    for (const [f, t] of MAIN.slice(0, 5)) expect(edgeCount(line, f, t), `${f}→${t}`).toBe(1);
+    for (const [f, t] of MAIN.slice(0, 4)) expect(edgeCount(line, f, t), `${f}→${t}`).toBe(1);
     // review-clean → evidence 都在驗證站，不是一條路。
     expect(line.edges.some((e) => e.from === "驗證" && e.to === "驗證")).toBe(false);
     expect(line.current).toBe("驗證");
@@ -214,9 +214,9 @@ describe("一定畫的路：每一條至少一筆合成 timeline", () => {
     expect(edgeCount(line, "實作", "審查")).toBe(3);
   });
 
-  it("回頭三：監控→入口。B3 不產生監控，但路在", () => {
+  it("回頭三：監控→分辨。B3 不產生監控，但路在", () => {
     const line = deriveLine(input({ labels: [], timeline: [] }));
-    expect(edgeCount(line, "監控", "入口")).toBe(0);
+    expect(edgeCount(line, "監控", "分辨")).toBe(0);
   });
 });
 
@@ -364,10 +364,11 @@ describe("異常", () => {
 });
 
 describe("現在的站", () => {
-  it("剛開、沒有 fac- 標籤：入口", () => {
+  it("剛開、沒有 fac- 標籤：分辨", () => {
     const line = deriveLine(input({ labels: [], timeline: [] }));
-    expect(line.current).toBe("入口");
-    expect(line.stations.find((s) => s.station === "入口")?.visited).toBe(true);
+    expect(line.current).toBe("分辨");
+    expect(line.stations.find((s) => s.station === "分辨")?.visited).toBe(true);
+    expect(line.stations.some((s) => (s.station as string) === "入口")).toBe(false);
   });
 
   it("任務關了但 PR 沒合併：沒有現在的站", () => {
@@ -406,7 +407,7 @@ describe("站的資訊", () => {
         dispatch: { raw: "fac-ready", label: "fac-ready" },
       }),
     );
-    expect(line.stations).toHaveLength(8);
+    expect(line.stations).toHaveLength(7);
     const impl = line.stations.find((s) => s.station === "實作");
     expect(impl).toMatchObject({ skill: "fac-implement", visited: true, current: true, trace: null });
     expect(impl?.label_events.map((e) => `${e.action}:${e.label}`)).toEqual(["labeled:fac-ready"]);

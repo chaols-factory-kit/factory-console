@@ -95,7 +95,7 @@ describe("7.3 退回上一個標籤", () => {
   });
 });
 
-describe("7.1 入口與分辨", () => {
+describe("7.1 新任務與分辨", () => {
   it("首頁有開新任務的表單，表單裡沒有標籤欄位", () => {
     const html = render(<NewTask />);
     expect(html).toContain("開任務");

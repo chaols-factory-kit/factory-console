@@ -157,7 +157,7 @@ describe("兩頁接上重讀", () => {
     expect(host.querySelector(".decide-header .label.status")!.textContent).toBe("fac-wont-do");
     expect(host.querySelector(".decide-header .heading-sub")!.textContent).toContain("不處理");
     // 原本獨立的「整個過程沒有 POST」併在這裡：再走到決定頁，所有請求都是 GET。
-    await goto(`#/task/${CHANGED.number}/intake`);
+    await goto(`#/task/${CHANGED.number}/triage`);
     await wait(20);
     expect(polls().length).toBeGreaterThanOrEqual(1);
     for (const r of requests) expect(r.method).toBe("GET");

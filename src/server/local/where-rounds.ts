@@ -1,6 +1,6 @@
 import { realpathSync, statSync } from "node:fs";
 import type { Station } from "../../shared/model.ts";
-import { STATION_SKILL } from "../line/table.ts";
+import { stationOfSkill } from "../line/table.ts";
 import { listDirCached, readJsonCached, type FsCache } from "./fs-cache.ts";
 import {
   durationOf,
@@ -43,8 +43,6 @@ const SHARED: ReadCache = { listDirCached, readJsonCached };
 // 以讀取用的 cache 物件為鍵，測試換一個 cache 就是一份新的快取。
 const memo = new WeakMap<ReadCache, Map<string, { signature: string; rounds: WhereRound[] }>>();
 
-const STATIONS = Object.keys(STATION_SKILL) as Station[];
-
 function roundOf(root: Json, id: string): WhereRound | null {
   const iso = isoOf(root);
   if (iso === null) return null;
@@ -55,7 +53,7 @@ function roundOf(root: Json, id: string): WhereRound | null {
     at: Date.parse(iso),
     ms: durationOf(root),
     task: taskOf(m),
-    station: STATIONS.find((s) => STATION_SKILL[s] === skill) ?? null,
+    station: skill === null ? null : stationOfSkill(skill),
     skill,
     tokens: num(m, "llm.token_count.total"),
     cost: num(m, "llm.cost.total"),

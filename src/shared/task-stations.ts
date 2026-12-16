@@ -2,7 +2,7 @@
 
 import type { PullNote, PullRequest, Station, Task } from "./model.ts";
 
-export const STATION_KEYS = ["intake", "triage", "spec", "implement", "review", "verify", "ship"] as const;
+export const STATION_KEYS = ["triage", "spec", "implement", "review", "verify", "ship"] as const;
 export type StationKey = (typeof STATION_KEYS)[number];
 
 export interface StationMeta {
@@ -15,7 +15,6 @@ export interface StationMeta {
 }
 
 const NAMES: Record<StationKey, Station> = {
-  intake: "入口",
   triage: "分辨",
   spec: "規格",
   implement: "實作",
@@ -39,6 +38,8 @@ export function keyOfStation(station: Station): StationKey | null {
 
 // 網址片段轉站。認不得回 null。
 export function keyOfSegment(segment: string): StationKey | null {
+  // 舊網址 /intake：那一站已經拿掉，落在分辨。
+  if (segment === "intake") return "triage";
   return STATION_KEYS.find((k) => STATION_META[k].segment === segment) ?? null;
 }
 
@@ -74,7 +75,7 @@ const idx = (k: StationKey): number => STATION_KEYS.indexOf(k);
 
 function lastWalked(task: Task): StationKey {
   const stations = task.line?.stations ?? [];
-  let last: StationKey = "intake";
+  let last: StationKey = "triage";
   for (const s of stations) {
     const k = keyOfStation(s.station);
     if (k && s.visited && idx(k) >= idx(last)) last = k;
@@ -156,7 +157,7 @@ export function stationStates(task: Task, parent: Task | null): StationStates {
     const k = keyOfStation(s.station);
     if (k && s.visited) visited.add(k);
   }
-  const current = visited.size === 0 && !task.line?.current ? "intake" : currentKey(task);
+  const current = visited.size === 0 && !task.line?.current ? "triage" : currentKey(task);
   const waiting = waitingKey(task);
   const maxVisited = Math.max(-1, ...[...visited].map(idx));
   const reach = Math.max(maxVisited, idx(current));

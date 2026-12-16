@@ -12,7 +12,7 @@ const ICON_IN_ELEMENT = /<StationName\b|<Icon\s+of=|\bBoxIcon\b|\bCardBoxIcon\b/
 // (a) 直接印框名或站名的運算式：{x.box}、{s.station}、{station.station}
 const PRINTS_BOX = /^\s*[\w$.?!]*\.(box|station)\s*$/;
 // (b) JSX 文字裡寫死的站名加「站」
-const HARD_STATION = /(入口|分辨|規格|實作|審查|驗證|上線|監控)站/;
+const HARD_STATION = /(分辨|規格|實作|審查|驗證|上線|監控)站/;
 
 type Pending = Finding & { hops: number };
 type Ctx = { kind: "el"; start: number; flagged: Pending[] } | { kind: "brace" };

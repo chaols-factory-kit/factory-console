@@ -114,7 +114,7 @@ describe("四類各一筆", () => {
   });
   it("出問題沒有標籤事件用 now，沒有原因是 null", () => {
     const [n] = run([task({ box: "異常" })]);
-    expect(n).toMatchObject({ at: NOW, reason: null, from: { type: "box", box: "入口" } });
+    expect(n).toMatchObject({ at: NOW, reason: null, from: { type: "box", box: "分辨" } });
   });
   it("做完了", () => {
     const [n] = run([task({ state: "closed", closed_at: ago(1000), events: [ev("fac-evidence", ago(9000))] })]);
@@ -192,15 +192,15 @@ describe("30 天", () => {
 });
 
 describe("from 與 handled", () => {
-  it("from 是事件之前一刻的框，沒有就是入口", () => {
+  it("from 是事件之前一刻的框，沒有就是分辨", () => {
     const [a] = run([task({ events: [ev("fac-needs-decision", ago(1000))] })]);
-    expect(a.from).toEqual({ type: "box", box: "入口" });
+    expect(a.from).toEqual({ type: "box", box: "分辨" });
     const [b] = run([task({ events: [ev("fac-ready", ago(3000)), ev("fac-needs-decision", ago(1000))] })]);
     expect(b.from).toEqual({ type: "box", box: "實作" });
   });
   it("from 不含這個事件自己", () => {
     const [n] = run([task({ events: [ev("fac-needs-info", ago(1000))] })]);
-    expect(n.from).toEqual({ type: "box", box: "入口" });
+    expect(n.from).toEqual({ type: "box", box: "分辨" });
   });
   it("標籤被撕掉：handled.to 是下一個框", () => {
     const [n] = run([
@@ -214,12 +214,12 @@ describe("from 與 handled", () => {
     ]);
     expect(n.handled).toEqual({ to: { type: "box", box: "實作" }, at: ago(3000) });
   });
-  it("撕掉而任務關掉了：closed；沒有下一個又開著：入口", () => {
+  it("撕掉而任務關掉了：closed；沒有下一個又開著：分辨", () => {
     const evs = [ev("fac-evidence", ago(5000)), ev("fac-evidence", ago(3000), "unlabeled")];
     const [closed] = run([task({ state: "closed", events: evs })]);
     expect(closed.handled?.to).toEqual({ type: "closed" });
     const [open] = run([task({ events: evs })]);
-    expect(open.handled?.to).toEqual({ type: "box", box: "入口" });
+    expect(open.handled?.to).toEqual({ type: "box", box: "分辨" });
   });
   it("審查關卡撕掉的是觸發它的審查標籤", () => {
     const [n] = run([

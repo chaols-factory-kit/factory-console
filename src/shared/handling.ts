@@ -52,6 +52,13 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   if (isParked(task)) return "parked";
   // 派工停手：不論設定都是親自決定。判法見 specs/dispatch-stopped-owner/design.md 6.2。
   if (task.dispatch_stopped !== undefined) return "owner";
+  // 派工等待檔的理由改判親自決定。判法見 specs/waiting-reason-line/design.md 6.2。
+  const note = task.waiting_note;
+  if (note !== undefined) {
+    if (note.human === true) return "owner";
+    if (note.code === "worker-failed") return "owner";
+    if (task.status_labels.includes("fac-evidence") && (note.code === "pr-missing" || note.code === "held")) return "owner";
+  }
   // 舊資料可能沒有 waiting_items，當作沒有。
   const own = task.line?.waiting_items ?? [];
   const items: Pick<WaitingItem, "cell" | "hold" | "has_ui">[] = own.length > 0 ? own : [{ cell: "review" }];

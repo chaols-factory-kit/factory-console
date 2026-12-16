@@ -75,10 +75,10 @@ const task = (n: number): Task =>
     state: "open",
     status_labels: [],
     kind_labels: [],
-    // 走過入口到上線，現在停在審查：審查在等、上線走得到，一排站裡有能點的各種站。
+    // 走過分辨到上線，現在停在審查：審查在等、上線走得到，一排站裡有能點的各種站。
     line: {
       current: "審查",
-      stations: (["入口", "分辨", "實作", "審查", "驗證", "上線"] as const).map((station) => ({
+      stations: (["分辨", "實作", "審查", "驗證", "上線"] as const).map((station) => ({
         station,
         visited: true,
         current: station === "審查",
@@ -230,7 +230,7 @@ describe("任務頁 30 秒的請求預算", () => {
       { seconds: 5 },
       { tab: "ship" },
       { seconds: 5 },
-      { tab: "intake" },
+      { tab: "triage" },
       { seconds: 5 },
       { tab: "ship" },
       { seconds: 8 },
@@ -250,13 +250,13 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(over, `超過預算的路徑：\n${describeOver(over)}\n${all}`).toEqual([]);
   });
 
-  it("沒開過上線就沒有 queue，切到入口也不讀", async () => {
-    // 預設開在現在的站（審查），警示讀過 containers；切到入口之後不再讀。
-    const { counts, snapshots } = await run([{ seconds: 3 }, { tab: "intake" }, { snapshot: "切過去" }, { seconds: 25 }]);
+  it("沒開過上線就沒有 queue，切到分辨也不讀", async () => {
+    // 預設開在現在的站（審查），警示讀過 containers；切到分辨之後不再讀。
+    const { counts, snapshots } = await run([{ seconds: 3 }, { tab: "triage" }, { snapshot: "切過去" }, { seconds: 25 }]);
     const all = JSON.stringify(counts);
-    expect(tabButton("intake").getAttribute("aria-selected"), "沒有開在入口").toBe("true");
+    expect(tabButton("triage").getAttribute("aria-selected"), "沒有開在分辨").toBe("true");
     expect(counts[QUEUE] ?? 0, all).toBe(0);
-    expect(counts[CONTAINERS] ?? 0, `入口開著不該再讀 containers。${all}`).toBe(snapshots["切過去"]![CONTAINERS] ?? 0);
+    expect(counts[CONTAINERS] ?? 0, `分辨開著不該再讀 containers。${all}`).toBe(snapshots["切過去"]![CONTAINERS] ?? 0);
     expect(unexpected(counts, [CONTAINERS]), all).toEqual([]);
   });
 });

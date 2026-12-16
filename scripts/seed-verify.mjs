@@ -82,14 +82,14 @@ const NODE = {
 };
 const REQUIRED = new Set(
   [
-    "入口>分辨", "分辨>規格", "規格>實作", "實作>審查", "審查>驗證", "驗證>上線", "上線>監控",
+    "分辨>規格", "規格>實作", "實作>審查", "審查>驗證", "驗證>上線", "上線>監控",
     "分辨>實作", "分辨>fac-needs-info", "分辨>fac-needs-decision", "分辨>fac-wont-do",
-    "fac-needs-info>分辨", "審查>實作", "驗證>實作", "監控>入口",
+    "fac-needs-info>分辨", "審查>實作", "驗證>實作", "監控>分辨",
   ],
 );
 need(
   issues.some((i) => {
-    const nodes = ["入口", ...path(i).map((l) => NODE[l] ?? l)];
+    const nodes = ["分辨", ...path(i).map((l) => NODE[l] ?? l)];
     return nodes.some((n, k) => k > 0 && n !== nodes[k - 1] && !REQUIRED.has(`${nodes[k - 1]}>${n}`));
   }),
   "沒有走過表外的路的任務",
@@ -168,7 +168,7 @@ const placeAll = (list) => list
     const spec = specByIssue.get(i.number);
     let box;
     if (sl.length > 1) box = "異常";
-    else if (label === undefined) box = "入口";
+    else if (label === undefined) box = "分辨";
     else if (label === "fac-needs-spec" && openGate(spec)) box = "規格關卡";
     else if (label === "fac-review-flagged") box = "審查關卡";
     else if (label === "fac-evidence") box = "驗證關卡";
@@ -256,7 +256,7 @@ for (const [n, want] of STAGE_EXPECT) {
 
 const ROWS = {
   上排: ["規格關卡", "審查關卡", "驗證關卡"],
-  中排: ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"],
+  中排: ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"],
   下排: ["補資訊", "待決定", "不做"],
 };
 const ROW_NOTE = { 上排: "上排（關卡）", 中排: "中排（站）", 下排: "下排（等廠主補話或決定）" };
@@ -726,7 +726,7 @@ for (const f of walk(seed)) {
 const tracesDir = join(seed, "traces");
 need(existsSync(tracesDir), "seed/traces/ 不存在");
 {
-  const STATION_SKILLS = ["fac-intake", "fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
+  const STATION_SKILLS = ["fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
   const files = existsSync(tracesDir) ? readdirSync(tracesDir).filter((n) => n.endsWith(".json")).sort() : [];
   const groups = new Map(); // `${task}|${skill}` -> 輪的陣列
   for (const f of files) {
@@ -883,7 +883,7 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   // 站內時間的四種進行中任務（specs/status-cells-revise requirements 第 4 條）：
   // 沒有 log、log 開始時間早於 place.since、有 log 而且正常、有 log 而且站內時間達該站平常的 HIGH_FACTOR 倍。
   // 開始時間讀派工記的 seed/dispatch-running.json（src/server/local/runs.ts 讀的同一份）。
-  const SKILL_OF = { 入口: "fac-intake", 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
+  const SKILL_OF = { 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
   const runningFile = join(seed, "dispatch-running.json");
   need(existsSync(runningFile), "seed/dispatch-running.json 不存在");
   const runLatest = new Map(); // `${task}|${skill}` -> 開始時間（毫秒）
@@ -931,7 +931,7 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
     doc = undefined; // 不存在或不合法，上面已經報過
   }
   if (Array.isArray(doc?.issues)) {
-    const SKILL_OF_BOX = { 入口: "fac-intake", 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
+    const SKILL_OF_BOX = { 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
     const HOLD_CAP = 3;
     const startsOf = new Map(); // `${task}|${skill}` -> 套用後的開始時間（毫秒）的陣列
     const baseCount = new Map(); // `${task}|${skill}` -> 打開頁面時有幾輪（只算 seed/traces）
@@ -1465,7 +1465,7 @@ if (nowOk) {
   need(where.some((r) => age(r) >= 0 && age(r) < NS_DAY), "seed/where-traces/ 沒有 24 小時內的輪");
   need(where.some((r) => age(r) >= NS_DAY && age(r) < 7 * NS_DAY), "seed/where-traces/ 沒有 24 小時到 7 天之間的輪");
   need(where.some((r) => age(r) >= 7 * NS_DAY), "seed/where-traces/ 沒有 7 天以前的輪");
-  const STATIONS_WHERE = ["fac-intake", "fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
+  const STATIONS_WHERE = ["fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
   const skills = new Set(where.map((r) => r.skill));
   need(STATIONS_WHERE.every((s) => skills.has(s)), `seed/where-traces/ 八站沒有都有輪（缺：${STATIONS_WHERE.filter((s) => !skills.has(s)).join("、")}）`);
   need(new Set(where.filter((r) => Number.isInteger(r.task)).map((r) => r.task)).size >= 10, "seed/where-traces/ 的任務不到 10 筆");
@@ -1746,18 +1746,8 @@ if (nowOk) {
     need(extChanges.some((c) => (c.items ?? []).some((i) => typeof i.to === "string" && i.to.length > 100)), "seed/timeline/changes-extreme.json 沒有很長的值");
   }
 
-  // 停派原因文字表：dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 同六個 key 與同一組字。
-  const keysOf = (text, re) => {
-    const m = re.exec(text);
-    return m ? [...m[1].matchAll(/"([a-z-]+)":\s*"([^"]*)"/g)].map((x) => `${x[1]}=${x[2]}`).sort() : null;
-  };
-  const py = join(root, ".factory", "dispatch.py");
-  const shared = join(root, "src", "shared", "timeline.ts");
-  if (existsSync(py) && existsSync(shared)) {
-    const a = keysOf(readFileSync(py, "utf8"), /HALT_REASONS\s*=\s*\{([^}]*)\}/);
-    const b = keysOf(readFileSync(shared, "utf8"), /HALT_REASON_TEXT\s*=\s*\{([^}]*)\}/);
-    need(a !== null && b !== null && a.length === 6 && JSON.stringify(a) === JSON.stringify(b), "dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 的 HALT_REASON_TEXT 不是同六個 key 與同一組字");
-  }
+  // 停派原因文字表與 dispatch.py 的比對不在這裡：驗證站會把 PR 分支的 dispatch.py 換成 main 那一版，
+  // 新舊混在一起這裡就會紅。比對在 src/shared/timeline.dispatch.test.ts。
 
   // seed/dispatch-rounds*.jsonl 沒有改：內容的雜湊釘在這裡。seed/traces/、seed/where-traces/ 已在上面釘過。
   const PINNED_FILES = {
@@ -1802,8 +1792,52 @@ for (const x of [...allIssues, ...pulls]) {
   need(x.title.startsWith("範例：") || SYNTHETIC_SUBTASK.test(x.title),`#${x.number} 的標題不是合成的（要以「範例：」開頭）：${x.title}`);
 }
 
+// waiting-reason-line 3.1（specs/waiting-reason-line design 6.3）：派工等待檔涵蓋每一種代號與五種極端情況。
+// 每一筆都要對到 seed/issues.json 裡開著的任務。
+const waitingCases = [];
+{
+  const WAITING_CODES = ["slots-full", "ci-running", "mergeable-pending", "merged", "main-checkout-busy", "worker-failed", "pr-missing", "held"];
+  const LONG_REASON = 80;
+  let doc;
+  try {
+    doc = readJson("dispatch-waiting.json");
+  } catch {
+    need(false, "seed/dispatch-waiting.json 讀不到或不是合法的 JSON");
+  }
+  const recs = Array.isArray(doc?.tasks) ? doc.tasks : [];
+  need(typeof doc?.at === "string" && !Number.isNaN(Date.parse(doc.at)) && typeof doc?.halt === "string", "seed/dispatch-waiting.json 缺合法的 at 或 halt");
+  const openByNum = new Map(issues.filter((i) => i.state === "open").map((i) => [i.number, i]));
+  const statusOf = (n) => {
+    const sl = (openByNum.get(n)?.labels ?? []).filter(isStatus);
+    return sl.length === 1 ? sl[0] : null;
+  };
+  // 已標「合併中」＝ 任務的 PR 在 seed/merge-queue.json 的 entries 裡（照 src/shared/queue.ts 的 isQueued 的簡化版）。
+  const queuedPulls = new Set((readOptional("merge-queue.json").entries ?? []).map((e) => e.pull));
+  const isMergingNum = (n) => pulls.some((p) => p.branch === `task/${n}` && p.state === "open" && queuedPulls.has(p.number));
+  for (const r of recs) {
+    need(openByNum.has(r?.number), `seed/dispatch-waiting.json 的 #${r?.number} 不在 seed/issues.json 開著的任務裡`);
+    need(
+      ["number", "code", "reason", "at"].every((k) => r?.[k] !== undefined) && typeof r.human === "boolean" && "label" in r,
+      `seed/dispatch-waiting.json 的 #${r?.number} 缺欄位（要有 number、label、code、human、reason、at）`,
+    );
+  }
+  const cases = [
+    ...WAITING_CODES.map((c) => [`代號 ${c}`, recs.some((r) => r.code === c && r.label === statusOf(r.number))]),
+    [`held 而理由超過 ${LONG_REASON} 字`, recs.some((r) => r.code === "held" && r.label === statusOf(r.number) && Array.from(String(r.reason)).length > LONG_REASON)],
+    ["標籤跟任務現在對不上的", recs.some((r) => openByNum.has(r.number) && r.label !== statusOf(r.number))],
+    ["代號不在表上的", recs.some((r) => typeof r.code === "string" && !WAITING_CODES.includes(r.code))],
+    ["human 是 true 的", recs.some((r) => r.human === true)],
+    ["任務已標合併中的", recs.some((r) => isMergingNum(r.number) && r.label === statusOf(r.number))],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `seed/dispatch-waiting.json 沒有「${name}」這一種`);
+    if (ok) waitingCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
   report.push("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");
   report.push(`關卡上的任務的關聯 ${gateRelCases.length} 種各至少一筆：`);
