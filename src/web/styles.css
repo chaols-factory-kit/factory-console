@@ -1916,6 +1916,21 @@
 }
 .handling-tab-count { margin-left: 2px; font-weight: 700; }
 .handling-tabpanel { min-width: 0; }
+/* 關卡站與底部動作列（task-line-tabs 第 5 塊）。底部列固定在畫面底部。 */
+.ask { margin: 8px 0; }
+.ask-items { margin: 4px 0; padding-left: 20px; }
+.action-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--mantine-color-body);
+  border-top: 2px solid var(--mantine-color-default-border);
+}
+.dock-more { margin-top: 8px; }
+.round { margin: 6px 0; }
+.who-avatar { border-radius: 50%; vertical-align: middle; margin: 0 4px; }
 
 /* 不等決定的站（task-line-tabs 第 4 塊）：一輪一段、每一站最下面的收合紀錄。 */
 .station-panel-body { display: grid; gap: 12px; }

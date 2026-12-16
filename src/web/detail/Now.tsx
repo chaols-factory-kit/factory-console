@@ -25,7 +25,7 @@ export const STATE_TEXT: Record<TaskState, string> = {
   queued: "待派工",
 };
 
-function Sentence({ task }: { task: Task }): ReactNode {
+export function Sentence({ task }: { task: Task }): ReactNode {
   const place = task.place;
   if (place === null) return <MText>這筆任務已經關掉。</MText>;
   if (place.box === "異常") return <MText>狀態標籤異常：{task.line.anomaly_reasons.join("；")}</MText>;
