@@ -215,6 +215,7 @@ const READERS: Record<string, string> = {
   "line/LineView.tsx": "任務頁的線：同 StationTabs，由 mergeSlim 換回",
   "line/graph.ts": "任務頁的線：同 StationTabs，空陣列畫出空圖，不丟錯",
   "mobile/MobileAnswer.tsx": "只對完整版：手機不啟動 poll，用 /api/load 的完整版",
+  "map/runHold.ts": "只讀開著的任務（精簡版只有已關掉的）：先判 state 與 place；find 得 undefined 或 trace 是 null 時當沒有證據，不補",
   "task/DecideTab.tsx": "只對完整版：TaskRoute 用 useFullTask 把精簡版換成完整版才傳進來；讀取中與失敗畫面不畫分頁，不讀站與時間線",
 };
 
