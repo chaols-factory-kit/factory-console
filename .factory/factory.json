@@ -8,7 +8,6 @@
       "image": "factory-worker:node26",
       "build": "python3 .factory/ci.py build",
       "skills": [
-        "fac-intake",
         "fac-triage",
         "fac-spec",
         "fac-implement",
