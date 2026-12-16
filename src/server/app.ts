@@ -8,6 +8,7 @@ import { guard, securityHeaders, type LanGuard } from "./guard.ts";
 import { monitorLog } from "./monitor-log/middleware.ts";
 import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
+import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import type { EventContext } from "./events/context.ts";
 import { registerDispatchRoutes } from "./routes/dispatch.ts";
@@ -158,6 +159,9 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.fetchCommitTime ? { fetchCommitTime: opts.fetchCommitTime } : {}),
   });
+
+  // 頭像代抓：只放行設定帳號，不帶憑證。
+  registerAvatarRoutes(app, { account: opts.line?.account ?? null });
 
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort);
   registerRefreshRoutes(app, { reader: opts.reader, cache: opts.cache });

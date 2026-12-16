@@ -124,9 +124,11 @@ describe("slimClosed", () => {
     const { line, ...rest } = fullTask(1, "closed");
     const [slim] = slimClosed([{ ...rest, line }]);
     const s = slim as Task;
-    for (const k of ["number", "title", "state", "status_labels", "kind_labels", "severity", "place", "pulls", "closed_at"] as const) {
+    for (const k of ["number", "title", "state", "status_labels", "kind_labels", "severity", "place", "closed_at"] as const) {
       expect(s[k]).toBe(rest[k]);
     }
+    // pulls：除了 rounds（只在完整版）之外逐欄相同。
+    expect(s.pulls).toEqual(rest.pulls.map(({ rounds: _r, ...p }) => p));
     const { stations: _s, edges: _e, ...keep } = line;
     // summary 是精簡版多帶的（design 6.1），不在「逐欄相同」的範圍
     const { stations: _s2, edges: _e2, summary: _sum, ...kept } = s.line;

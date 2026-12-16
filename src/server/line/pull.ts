@@ -1,4 +1,4 @@
-import type { ImpersonatedNote, PullNote, PullRequest } from "../../shared/model.ts";
+import type { ImpersonatedNote, PullNote, PullRequest, PullRound } from "../../shared/model.ts";
 import type { QueueState } from "../../shared/queue.ts";
 import type { PullInfo } from "../source/types.ts";
 import { EVIDENCE_TITLE, RISK_TITLE } from "./comments.ts";
@@ -55,6 +55,41 @@ export function queueOf(pull: Pick<PullInfo, "number" | "state">, queue: QueueSt
   return entry ? { position: entry.position, state: entry.state } : undefined;
 }
 
+function sameCommit(a: string, b: string): boolean {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return x.startsWith(y) || y.startsWith(x);
+}
+
+// 一輪是一個 commit 上的風險說明與證據。同一個 commit 同一種留言，後來的取代前面的。
+// 輸入由舊到新；輸出新到舊，順序看那一輪最晚的一則留言。
+export function roundsOfNotes(riskNotes: PullNote[], evidenceNotes: PullNote[], head: string): PullRound[] {
+  type Group = { commit: string; risk: PullNote | null; evidence: PullNote | null; last: number };
+  const groups: Group[] = [];
+  const all = [
+    ...riskNotes.map((note) => ({ kind: "risk" as const, note })),
+    ...evidenceNotes.map((note) => ({ kind: "evidence" as const, note })),
+  ].sort((a, b) => Date.parse(a.note.at) - Date.parse(b.note.at));
+  all.forEach(({ kind, note }, i) => {
+    let g = groups.find((x) => sameCommit(x.commit, note.commit));
+    if (!g) {
+      g = { commit: note.commit, risk: null, evidence: null, last: i };
+      groups.push(g);
+    }
+    if (kind === "risk") g.risk = note;
+    else g.evidence = note;
+    g.last = i;
+  });
+  return groups
+    .sort((a, b) => b.last - a.last)
+    .map((g) => ({
+      commit: g.commit,
+      risk_note: g.risk,
+      evidence: g.evidence,
+      evidence_valid: g.evidence !== null && matchesHead(g.evidence, head),
+    }));
+}
+
 export function toPullRequest(pull: PullInfo, account: string | null, queue?: QueueState): PullRequest {
   const inQueue = queueOf(pull, queue);
   const evidenceNotes = notesOf(pull, "## 證據", account);
@@ -71,6 +106,7 @@ export function toPullRequest(pull: PullInfo, account: string | null, queue?: Qu
     risk_note: riskNotes.at(-1) ?? null,
     evidence,
     evidence_valid: valid.length > 0,
+    rounds: roundsOfNotes(riskNotes, evidenceNotes, pull.head_sha),
     impersonated_notes: impersonatedOf(pull, account),
     ...(inQueue ? { queue: inQueue } : {}),
   };

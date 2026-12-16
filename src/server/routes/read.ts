@@ -4,7 +4,7 @@ import type { DispatchRecord, EvidenceIndexResponse, RelationsResponse, Task } f
 import { deriveSeverity } from "../../shared/severity.ts";
 import { readBlockHelp } from "../glossary/blockHelp.ts";
 import { readGlossary } from "../glossary/glossary.ts";
-import { deriveLine, stateChain, taskLabelEvents } from "../line/derive.ts";
+import { deriveLine, deriveTaskDecisions, stateChain, taskLabelEvents } from "../line/derive.ts";
 import { findDispatchStopped } from "../line/stopped.ts";
 import { derivePlace } from "../line/place.ts";
 import type { DispatchOutcome } from "../local/dispatch-outcome.ts";
@@ -109,6 +109,7 @@ function toTask(
     label_events: taskLabelEvents(timeline, line.table),
     place,
     pulls: pullViews,
+    decisions: deriveTaskDecisions(timeline, matched),
     ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(issue.closed_at ? { closed_at: issue.closed_at } : {}),
     ...(cachedAt ? { cached_at: cachedAt } : {}),

@@ -494,6 +494,30 @@ export interface ImpersonatedNote {
   body: string;
 }
 
+// 一輪：一則設定帳號寫的風險說明或證據，加上它的 commit。同一個 commit 後來的取代前面的。
+export interface PullRound {
+  commit: string;
+  risk_note: PullNote | null;
+  evidence: PullNote | null;
+  evidence_valid: boolean;
+}
+
+// 決定掛在哪一站。值是任務頁網址的站名片段。
+export type DecisionStation = "intake" | "triage" | "spec" | "implement" | "review" | "verify" | "ship";
+
+// 誰決定的。看留言內容判，不看帳號；判不出來是 unknown，不猜。
+export type DecisionWho = "auto" | "owner" | "unknown";
+
+export interface Decision {
+  station: DecisionStation;
+  at: string;
+  // 當時問什麼，取自該筆留言。
+  what: string;
+  // 結果，取自留言。
+  result: string;
+  who: DecisionWho;
+}
+
 export interface PullRequest {
   number: number;
   branch: string;
@@ -503,6 +527,9 @@ export interface PullRequest {
   risk_note: PullNote | null;
   evidence: PullNote | null;
   evidence_valid: boolean;
+  // 每一輪，新到舊。rounds[0] 與上面三個欄位同一份。舊快取沒有這個欄位時，讀的一側用 roundsOf 當成一輪。
+  // 已關任務的精簡版（slim）不帶。
+  rounds?: PullRound[];
   impersonated_notes: ImpersonatedNote[];
   // 排在合併佇列裡才有值。沒排、佇列沒開、讀不到佇列都是 null 或缺。
   queue?: { position: number; state: string } | null;
@@ -531,6 +558,8 @@ export interface Task {
   // 關掉的任務是 null。
   place: Place | null;
   pulls: PullRequest[];
+  // 誰在哪一站決定了什麼，由舊到新，每站最近 20 筆。精簡版也帶。舊資料沒有這個欄位時當作 []。
+  decisions?: Decision[];
   // 派工停手留言（autopilot 沒有合併這一筆）晚於最近一次狀態標籤才有。沒停手就沒有這個欄位。
   dispatch_stopped?: DispatchStopped;
   // 關掉的任務才有，ISO 字串。開著的任務沒有這個欄位。
