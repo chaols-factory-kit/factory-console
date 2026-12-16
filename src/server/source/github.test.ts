@@ -267,6 +267,26 @@ describe("github 來源：關係（拆分與先後）", () => {
     expect(await src.getRelations(6)).toEqual({ sub_issues: [], blocked_by: [], mentioned_by: [] });
   });
 
+  it("listTasks 與 getTask 從 parent_issue_url 帶出同 repo 的父任務；別的 repo 與沒有欄位都不帶", async () => {
+    const base = { title: "t", body: "", state: "open", labels: [], created_at: "a" };
+    const { octokit } = fake({
+      ...BASE,
+      "GET /repos/{owner}/{repo}/issues": () => [
+        { ...base, number: 1, parent_issue_url: `${REPO_URL}/issues/9` },
+        { ...base, number: 2, parent_issue_url: `${OTHER_URL}/issues/9` },
+        { ...base, number: 3 },
+      ],
+      [ISSUE]: () => ({ ...base, number: 1, parent_issue_url: `${REPO_URL}/issues/9`, repository_url: REPO_URL }),
+    });
+    const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+    const tasks = await src.listTasks();
+    expect(tasks[0]?.parent).toBe(9);
+    expect(Object.keys(tasks[1] ?? {})).not.toContain("parent");
+    expect(Object.keys(tasks[2] ?? {})).not.toContain("parent");
+    const got = await src.getTask(1);
+    expect(got.kind === "found" && got.issue.parent).toBe(9);
+  });
+
   it("全程只有 GET", async () => {
     const { octokit, calls } = fake(relHandlers());
     const src = createGithubSource({ octokit, owner: "o", repo: "r" });

@@ -248,7 +248,16 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     };
   }
 
+  // 從 parent_issue_url 取同一個 repo 的父任務編號。toIssueRef 與 getRelations 共用。
+  function parentOf(issue: Json): number | undefined {
+    const parentUrl = issue.parent_issue_url;
+    if (typeof parentUrl !== "string" || !sameRepo(parentUrl.replace(/\/issues\/\d+$/, ""))) return undefined;
+    const n = Number(/\/issues\/(\d+)$/.exec(parentUrl)?.[1]);
+    return Number.isInteger(n) ? n : undefined;
+  }
+
   function toIssueRef(i: Json): IssueRef {
+    const parent = parentOf(i);
     return {
       number: i.number as number,
       title: String(i.title ?? ""),
@@ -257,6 +266,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       labels: ((i.labels ?? []) as (string | Json)[]).map((l) => (typeof l === "string" ? l : String(l.name))),
       created_at: String(i.created_at),
       ...(i.closed_at ? { closed_at: String(i.closed_at) } : {}),
+      ...(parent !== undefined ? { parent } : {}),
       ...(i.updated_at ? { updated_at: String(i.updated_at) } : {}),
     };
   }
@@ -462,11 +472,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
         ),
       ]);
 
-      const parentUrl = issue.parent_issue_url;
-      const parent =
-        typeof parentUrl === "string" && sameRepo(parentUrl.replace(/\/issues\/\d+$/, ""))
-          ? Number(/\/issues\/(\d+)$/.exec(parentUrl)?.[1])
-          : undefined;
+      const parent = parentOf(issue);
 
       const mentioned: number[] = [];
       for (const e of timeline) {
@@ -478,7 +484,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       }
 
       return {
-        ...(parent !== undefined && Number.isInteger(parent) ? { parent } : {}),
+        ...(parent !== undefined ? { parent } : {}),
         sub_issues: sortedUnique(subs.filter((s) => sameRepo(s.repository_url)).map((s) => s.number as number)),
         blocked_by: sortedUnique(blockers.filter((b) => sameRepo(b.repository_url)).map((b) => b.number as number)),
         mentioned_by: sortedUnique(mentioned),
