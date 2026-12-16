@@ -2209,6 +2209,26 @@ a.waiting-card:focus-visible {
 .map-box[data-empty] .box-name {
   writing-mode: vertical-rl;
 }
+/* 桌面：有任務的框先拿寬度，剩下的才流到零筆的框（成長力千分之一），每框最多一欄寬。
+   56px 是八欄版面七個 8px 間距。 */
+@media (min-width: 520px) {
+  .map-box[data-empty] {
+    flex: 0.001 1 40px;
+    min-width: 40px;
+    max-width: calc((100% - 56px) / 8);
+    container-type: inline-size;
+  }
+}
+/* 框夠寬（內容寬 88px 起）就橫排、框名橫寫。 */
+@container (min-width: 88px) {
+  .map-box[data-empty] .box-head {
+    flex-direction: row;
+  }
+  .map-box[data-empty] .box-name {
+    writing-mode: horizontal-tb;
+    white-space: nowrap;
+  }
+}
 .map-box[data-resting] .box-head {
   flex-direction: row;
   flex-wrap: nowrap;

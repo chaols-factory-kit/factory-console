@@ -83,10 +83,48 @@ describe("產線圖的寬度與展開", () => {
     expect(block(".map-box")).toMatch(/flex:\s*var\(--w\)\s+1\s+0;/);
   });
 
-  it("沒單的框是 40px 直欄、框名直寫", () => {
-    expect(block(".map-box[data-empty]")).toMatch(/width:\s*40px;/);
-    expect(block(".map-box[data-empty]")).toMatch(/flex:\s*none;/);
+  // 取 @media (min-width: 520px) 或 @container (min-width: 88px) 區塊裡某選擇器的規則內文。
+  const inAt = (at: RegExp, sel: string): string => {
+    const m = at.exec(css);
+    if (!m) return "";
+    const start = m.index + m[0].length;
+    let depth = 1;
+    let i = start;
+    for (; i < css.length && depth > 0; i++) {
+      if (css[i] === "{") depth++;
+      else if (css[i] === "}") depth--;
+    }
+    const inner = css.slice(start, i - 1);
+    const esc = sel.replace(/[.[\]]/g, "\\$&");
+    return new RegExp(`${esc}\\s*\\{([^}]*)\\}`).exec(inner)?.[1] ?? "";
+  };
+
+  it("沒單的框：手機是 40px 直欄（width 40px、flex none）、框名直寫", () => {
+    const m = /@media\s*\(max-width:\s*519px\)/.exec(css);
+    expect(m).not.toBeNull();
+    // 519px 以下沒有另外的規則，沿用最上層那一條。
+    expect(block(".map-box[data-empty]")).toMatch(/(^|[\s;])width:\s*40px;/);
+    expect(block(".map-box[data-empty]")).toMatch(/(^|[\s;])flex:\s*none;/);
     expect(block(".map-box[data-empty] .box-name")).toMatch(/writing-mode:\s*vertical-rl;/);
+    expect(inAt(/@media\s*\(max-width:\s*519px\)\s*\{/, ".map-box[data-empty]")).toBe("");
+  });
+
+  it("沒單的框：桌面（520px 起）拿剩下的寬度，最多一欄寬，是 inline-size 容器", () => {
+    const d = inAt(/@media\s*\(min-width:\s*520px\)\s*\{/, ".map-box[data-empty]");
+    expect(d, "桌面的 data-empty 規則").not.toBe("");
+    expect(d).toMatch(/flex:\s*0\.001 1 40px;/);
+    expect(d).toMatch(/min-width:\s*40px;/);
+    expect(d).toContain("max-width: calc((100% - 56px) / 8);");
+    expect(d).toMatch(/container-type:\s*inline-size;/);
+    expect(d).not.toContain("--need");
+  });
+
+  it("沒單的框：容器內容寬 88px 起框頭橫排、框名橫寫不斷行", () => {
+    const head = inAt(/@container\s*\(min-width:\s*88px\)\s*\{/, ".map-box[data-empty] .box-head");
+    const name = inAt(/@container\s*\(min-width:\s*88px\)\s*\{/, ".map-box[data-empty] .box-name");
+    expect(head).toMatch(/flex-direction:\s*row;/);
+    expect(name).toMatch(/writing-mode:\s*horizontal-tb;/);
+    expect(name).toMatch(/white-space:\s*nowrap;/);
   });
 
   it("沒單的框框頭直排置中不換行，空帶的框頭橫排、icon 與框名不拆開", () => {
