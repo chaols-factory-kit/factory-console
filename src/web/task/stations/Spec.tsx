@@ -1,29 +1,56 @@
 import { List, Text as MText } from "@mantine/core";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { SpecFeature, Task } from "../../../shared/model.ts";
 import type { SpecState } from "../../detail/Now.tsx";
-import { Children } from "../../relations/Children.tsx";
+import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
 import type { RelationView } from "../../relations/useRelations.ts";
-import { approvableGate } from "../../specs/ApprovalBar.tsx";
-import { Text } from "../../Text.tsx";
+import { GATES, approvableGate, gateStates } from "../../specs/ApprovalBar.tsx";
+import { AnnotateEntry } from "../../specs/annotate/AnnotatePage.tsx";
 import { Ask } from "../Ask.tsx";
 import { Decided } from "../Who.tsx";
 import { decisionsFor } from "./rounds.ts";
+import { SpecBar } from "./SpecBar.tsx";
+import { childOfRow, taskRows } from "./taskRows.ts";
 
-const DOCS = ["requirements.md", "design.md", "tasks.md"] as const;
+// 進來先開哪個：等你核准的那一道；沒有就開最後一份寫好的。
+export function defaultTab(feature: SpecFeature): DocTab {
+  const gate = approvableGate(feature);
+  if (gate !== null) return gate;
+  const s = gateStates(feature);
+  if (s === null) return "requirements";
+  const written = GATES.filter((g) => s[g].generated);
+  return written[written.length - 1] ?? "requirements";
+}
 
-function Doc({ feature, file }: { feature: SpecFeature; file: string }): ReactNode {
-  const doc = feature.files[file];
+function TasksView({ feature, children, tasks }: { feature: SpecFeature; children: number[]; tasks: Task[] }): ReactNode {
+  const rows = taskRows(feature.files["tasks.md"]?.content ?? "");
+  const kids = children.flatMap((n) => tasks.find((t) => t.number === n) ?? []);
   return (
-    <div data-doc={file}>
-      <MText fw={600} size="sm">{file}</MText>
-      {doc === undefined ? <MText className="round-none">沒有紀錄</MText> : <Text>{doc.content}</Text>}
-    </div>
+    <List listStyleType="none" data-block="spec-children" aria-label="子任務與進度">
+      {rows.map((r) => {
+        const kid = childOfRow(r, kids);
+        return (
+          <List.Item key={r.n} className="task-row" data-row={r.n}>
+            <MText span fw={600}>{`${r.done ? "✔ " : ""}${r.n}. ${r.title}`}</MText>
+            {kid === undefined ? null : (
+              <MText span className="task-row-child" data-child={kid.number}>
+                {`　#${kid.number}　${kid.state === "closed" ? "已關掉" : "開著"}${kid.line?.current ? `　${kid.line.current}` : ""}`}
+              </MText>
+            )}
+            {r.lines.length === 0 ? null : (
+              <details>
+                <summary>內容</summary>
+                <pre>{r.lines.join("\n")}</pre>
+              </details>
+            )}
+          </List.Item>
+        );
+      })}
+    </List>
   );
 }
 
-// 規格站：三份文件、畫面方案、子任務與進度。
-// 等你時「問你什麼」底下直接展開那一道文件的全文，不放「看全文」連結；其他文件收合。
+// 規格站：文件區（SpecDocs）、底部固定的核准與退回（SpecBar）、決定過的。
 export function Spec({
   task,
   tasks,
@@ -31,6 +58,7 @@ export function Spec({
   relation,
   waiting,
   login,
+  onSpecDone,
 }: {
   task: Task;
   tasks: Task[];
@@ -38,44 +66,37 @@ export function Spec({
   relation: RelationView | undefined;
   waiting: boolean;
   login: string;
+  onSpecDone: () => void;
 }): ReactNode {
+  const [picked, setPicked] = useState<DocTab | null>(null);
   const feature = spec.phase === "loaded" ? spec.feature : null;
-  const gate = feature === null ? null : approvableGate(feature);
-  const open = waiting && gate !== null ? `${gate}.md` : null;
-  const ui = feature === null ? [] : Object.keys(feature.files).filter((f) => f.startsWith("ui/") && f.endsWith(".html"));
   const decisions = decisionsFor(task, "spec");
+  const tab = feature === null ? "requirements" : (picked ?? defaultTab(feature));
+  const children = relation !== undefined && relation.status === "ok" ? relation.children : [];
   return (
     <>
       {waiting ? (
         <Ask task={task}>
-          {open !== null && feature !== null ? <Doc feature={feature} file={open} /> : null}
-          {waiting && spec.phase === "failed" ? <MText role="alert">{`讀不到規格：${spec.reason}`}</MText> : null}
-          {waiting && (spec.phase === "loading" || spec.phase === "idle") ? <MText>讀取規格中</MText> : null}
+          {spec.phase === "failed" ? <MText role="alert">{`讀不到規格：${spec.reason}`}</MText> : null}
+          {spec.phase === "loading" || spec.phase === "idle" ? <MText>讀取規格中</MText> : null}
         </Ask>
       ) : null}
       <section data-block="spec-docs" aria-label="規格文件">
         {feature === null ? (
           <MText className="round-none">{waiting ? "" : "規格文件沒有讀（任務不在規格關卡）"}</MText>
         ) : (
-          DOCS.filter((f) => f !== open).map((f) => (
-            <details key={f} className="spec-doc">
-              <summary>{f}</summary>
-              <Doc feature={feature} file={f} />
-            </details>
-          ))
-        )}
-      </section>
-      {ui.length === 0 ? null : (
-        <section data-block="spec-ui" aria-label="畫面方案">
-          <MText fw={600} size="sm">畫面方案</MText>
-          <List size="sm">{ui.map((f) => <List.Item key={f}>{f}</List.Item>)}</List>
-        </section>
-      )}
-      <section data-block="spec-children" aria-label="子任務與進度">
-        {relation !== undefined && relation.status === "ok" && relation.children.length > 0 ? (
-          <Children children={relation.children} tasks={tasks} />
-        ) : (
-          <MText size="sm" c="dimmed">沒有子任務</MText>
+          <SpecDocs
+            feature={feature}
+            tab={tab}
+            onTab={setPicked}
+            tasksView={<TasksView feature={feature} children={children} tasks={tasks} />}
+            screen={
+              <div data-block="spec-ui" aria-label="畫面方案">
+                <List size="sm">{screenFiles(feature).map((f) => <List.Item key={f}>{f}</List.Item>)}</List>
+                <AnnotateEntry feature={feature} onDone={onSpecDone} />
+              </div>
+            }
+          />
         )}
       </section>
       {decisions.length === 0 ? null : (
@@ -85,6 +106,9 @@ export function Spec({
           ))}
         </section>
       )}
+      {waiting && feature !== null ? (
+        <SpecBar feature={feature} viewing={tab} onView={setPicked} onDone={onSpecDone} />
+      ) : null}
     </>
   );
 }

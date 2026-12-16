@@ -34,6 +34,9 @@ export function SpecDocs({
   screen,
   narrow,
   initial = "requirements",
+  tab: controlledTab,
+  onTab,
+  tasksView,
 }: {
   feature: SpecFeature;
   // 讀取失敗的文件與原因（鍵是分頁）。
@@ -43,13 +46,19 @@ export function SpecDocs({
   // 窄螢幕。不傳就讀視窗寬度。
   narrow?: boolean;
   initial?: DocTab;
+  // 由外面決定開哪個分頁（任務頁規格站）。不傳就自己管。
+  tab?: DocTab;
+  onTab?: (t: DocTab) => void;
+  // 拆單分頁的內容。不傳就是 tasks.md 全文。
+  tasksView?: ReactNode;
 }): ReactNode {
   const mobile = useIsMobile();
   const isNarrow = narrow ?? mobile;
   const screens = screenFiles(feature);
   const tabs: DocTab[] = ["requirements", ...(screens.length > 0 ? (["screen"] as const) : []), "design", "tasks"];
   const [picked, setPicked] = useState<DocTab>(initial);
-  const tab = tabs.includes(picked) ? picked : "requirements";
+  const want = controlledTab ?? picked;
+  const tab = tabs.includes(want) ? want : "requirements";
 
   const label = (t: DocTab): string => (t === "screen" ? "畫面" : GATE_LABEL[t]);
   const file = tab === "screen" ? null : feature.files[FILE[tab]];
@@ -68,6 +77,8 @@ export function SpecDocs({
     body = <p role="alert">讀不到：{errors[tab]}</p>;
   } else if (!file) {
     body = <p role="alert">讀不到：沒有這份文件（{FILE[tab]}）</p>;
+  } else if (tab === "tasks" && tasksView !== undefined) {
+    body = tasksView;
   } else {
     body = <Text spec>{file.content}</Text>;
   }
@@ -90,7 +101,18 @@ export function SpecDocs({
         {tabs.map((t) => {
           const st = t === "screen" ? null : stateOf(feature, t);
           return (
-            <UnstyledButton key={t} role="tab" aria-selected={t === tab} onClick={() => setPicked(t)} px="sm" py="xs">
+            <UnstyledButton
+              key={t}
+              role="tab"
+              aria-selected={t === tab}
+              disabled={st === "unwritten"}
+              onClick={() => {
+                setPicked(t);
+                onTab?.(t);
+              }}
+              px="sm"
+              py="xs"
+            >
               {label(t)}
               {st && <span className="spec-tab-state">{STATE_LABEL[st]}</span>}
             </UnstyledButton>
