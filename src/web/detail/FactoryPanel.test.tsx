@@ -10,7 +10,6 @@ import { dispatchStatePath, readDispatchState } from "../../server/local/dispatc
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { LegacyTaskPage as TaskPage } from "../task/LegacyTaskPage.tsx";
 import { FactoryPanel } from "./FactoryPanel.tsx";
 import type { GlossaryState } from "./useGlossary.ts";
 
@@ -52,7 +51,6 @@ const app = createApp({
   },
 });
 const tasks = ((await (await app.request("/api/tasks", { headers: { Host: "127.0.0.1:4870" } })).json()) as { tasks: Task[] }).tasks;
-const now = (await (await app.request("/api/console", { headers: { Host: "127.0.0.1:4870" } })).json()).now as string;
 const impl = tasks.find((t) => t.place?.box === "實作")!;
 
 const ok: GlossaryState = {
@@ -250,34 +248,5 @@ describe("展開、收起、點 i 不打任何請求（R8.9、R9.7）", () => {
     for (const b of infos(host)) await click(b);
     await click(toggle(host));
     expect(f).not.toHaveBeenCalled();
-  });
-  it("整頁掛起來之後，展開與點 i 攔到的 fetch 只有 /api/glossary", async () => {
-    const calls: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) => {
-        calls.push(String(url));
-        return new Response(JSON.stringify({ status: "ok", entries: ok.phase === "ok" ? ok.entries : [], missing: [] }));
-      }),
-    );
-    const { useGlossary } = await import("./useGlossary.ts");
-    function Page(): React.ReactNode {
-      const g = useGlossary();
-      return <TaskPage number={impl.number} raw={String(impl.number)} tasks={tasks} now={now} glossary={g} initialTab="task" />;
-    }
-    const host = document.createElement("div");
-    document.body.append(host);
-    await act(async () => {
-      createTestRoot(host).render(
-        <Providers>
-          <Page />
-        </Providers>,
-      );
-    });
-    await click(toggle(host));
-    for (const b of infos(host)) await click(b);
-    await click(toggle(host));
-    // 容器那一塊掛上就自己輪詢（#111），合併佇列的經過掛上就讀一次，那都不是展開或點 i 引起的。
-    expect(calls.filter((c) => !c.endsWith("/containers") && !c.endsWith("/queue"))).toEqual(["/api/glossary"]);
   });
 });

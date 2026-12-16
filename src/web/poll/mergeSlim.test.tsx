@@ -203,7 +203,7 @@ describe("known 是精簡版時重讀", () => {
 // 或寫明它會讀到空陣列時怎麼辦。多一個檔案讀、這份清單沒有，這個測試就紅。
 const READERS: Record<string, string> = {
   "actions/Triage.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；開著的任務才有分辨動作",
-  "actions/decision.ts": "只對完整版：決定分頁的 task，來自 DecideTab（同下）；讀到空陣列時 source 是 null，不丟錯",
+  "actions/decision.ts": "只對完整版：決定分頁的 task，來自任務頁（同 TaskPage）；讀到空陣列時 source 是 null，不丟錯",
   "actions/WontDo.tsx": "只對完整版：任務頁的 task，來自 mergeSlim 之後的 tasks；讀到空陣列時理由寫「沒有寫理由」，只有開著且帶 fac-wont-do 的任務才畫",
   "detail/ContainerSlot.tsx": "只對完整版：任務頁，find 得 undefined 時不畫",
   "detail/StationTabs.tsx": "任務頁：已關掉的任務由 mergeSlim 換回完整版（本檔的 usePoll 測試涵蓋）",
@@ -219,7 +219,6 @@ const READERS: Record<string, string> = {
   "task/TaskPage.tsx": "只對完整版：full.state 不是 ready（讀取中與失敗）時不畫分頁，也不讀站；找不到那一站時 StationFoot 當沒有紀錄",
   "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",
   "task/stations/Triage.tsx": "只對完整版：掛在任務頁的分辨站，同 TaskPage；find 得 undefined 或沒有留言時寫沒有留言，不丟錯",
-  "task/DecideTab.tsx":"只對完整版：TaskRoute 用 useFullTask 把精簡版換成完整版才傳進來；讀取中與失敗畫面不畫分頁，不讀站與時間線",
 };
 
 function webSources(dir: string, out: string[] = []): string[] {

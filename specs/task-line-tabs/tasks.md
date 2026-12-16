@@ -106,10 +106,11 @@
   - _Boundary: 關卡站與底部動作列_
   - 驗證站證據：規格站等你時全文在問你什麼底下、底部列固定在畫面底部、決定過的那一輪唯讀並顯示誰決定
 
-- [ ] 6. 清掉舊的
-- [ ] 6.1 刪舊分頁、先後圖、關係小圖與名詞
+- [x] 6. 清掉舊的
+- [x] 6.1 刪舊分頁、先後圖、關係小圖與名詞
   - 刪 `TaskTabs.tsx`、`TaskTab.tsx`、`TraceTab.tsx`、`DecideTab.tsx`、`defaultTab.ts`，以及 `relations/BlockedGraph.tsx` 與測試、`relations/graph.ts` 的 `graph`；`openBlockers` 與 `Blocked.tsx` 留著；`standing/relationLine.ts` 不動
   - 刪對應樣式與測試；`CONTEXT.md` 刪「任務串（依賴圖）」那一條，名詞「任務串」留著
   - 可觀察完成狀態：掃 `src` 與 `CONTEXT.md` 沒有 `BlockedGraph`、`關係小圖`、`任務串（依賴圖）`、`#/decide`；`package.json` 仍有 `@xyflow/react`，別的頁的測試仍綠；`commands.test` 全綠
+  - _偏離原計畫：①舊三分頁的測試掛在 `LegacyTaskPage.tsx`（第 3 塊留的），一起刪。掛在它上面的 `detail/` 底下幾支測試，整支只測舊頁的刪掉（`TaskPage.refresh.test.tsx`），其餘只拿掉掛舊頁的那幾條，元件自己的測試留著（`CacheNote`、`FactoryPanel`、`JumpBar`、`DecisionLayout`、`useFullTask`、`detail.test.tsx` 的路由與走過的路）。②`CONTEXT.md` 的「變更」那一條只有舊決定分頁在用，覆蓋測試要求前端與說明一一對上，所以一起刪。③`FactoryPanel`、`JumpBar`、`DecisionLayout` 現在沒有任何畫面在用，規格沒列要刪，留著，另開任務。④`graph.ts` 只留 `openBlockers`，先後圖的樣式一併刪。_
   - _Requirements: 9.1, 9.2, 9.3, 9.4_
   - _Boundary: 清掉舊的_
