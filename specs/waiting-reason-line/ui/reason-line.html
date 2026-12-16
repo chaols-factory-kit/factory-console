@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>待決定＋自動：第三行（草圖）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; color: #222; max-width: 760px; }
+  h3 { margin: 20px 0 6px; font-size: 14px; color: #555; }
+  select { margin: 0 12px 12px 6px; }
+  label { font-size: 13px; color: #666; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 8px 12px; margin: 6px 0; min-width: 0; }
+  .head { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .num { font-family: ui-monospace, monospace; font-size: 12px; background: #eee; padding: 1px 6px; border-radius: 4px; }
+  .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .mark { font-size: 12px; color: #666; background: #eee; padding: 1px 8px; border-radius: 10px; white-space: nowrap; flex-shrink: 0; }
+  .owner { font-size: 12px; color: #6741d9; background: #f3f0ff; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+  .age { font-size: 12px; color: #666; }
+  .third { margin-top: 4px; font-size: 12px; color: #666; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .narrow { max-width: 220px; }
+  .small { font-size: 13px; color: #666; }
+</style>
+</head>
+<body>
+<h2>待決定＋自動：第三行</h2>
+<label>情況
+  <select id="scene">
+    <option value="slots">審查：工人忙線</option>
+    <option value="ci">驗證：CI 進行中</option>
+    <option value="mergeable">驗證：GitHub 檢查衝突中</option>
+    <option value="merged">驗證：準備上線</option>
+    <option value="none">沒有對應理由（照舊寫停在驗證，等派工）</option>
+    <option value="merging">已標合併中（不寫第三行）</option>
+    <option value="failed">工人失敗（拿掉自動，改親自決定）</option>
+    <option value="pr-missing">PR 不見了（拿掉自動）</option>
+    <option value="held">廠主退回後同一理由停手（拿掉自動）</option>
+  </select>
+</label>
+<div class="small">字都是寫死的假資料。</div>
+
+<h3>產線圖卡片（窄）</h3><div id="map" class="narrow"></div>
+<h3>待決定清單</h3><div id="list"></div>
+<h3>決定頁頭</h3><div id="decide"></div>
+<h3>手機首頁</h3><div id="mobile" class="narrow"></div>
+
+<script>
+const S = {
+  slots:     { gate: "審查", line: "工人忙線", auto: true },
+  ci:        { gate: "驗證", line: "CI 進行中", auto: true },
+  mergeable: { gate: "驗證", line: "GitHub 檢查衝突中", auto: true },
+  merged:    { gate: "驗證", line: "準備上線", auto: true },
+  none:      { gate: "驗證", line: null, auto: true },
+  merging:   { gate: "驗證", line: null, auto: true, merging: true },
+  failed:    { gate: "驗證", line: "工人失敗，看留言", auto: false },
+  "pr-missing": { gate: "驗證", line: "PR 不見了，看要重做還是關掉", auto: false },
+  held:      { gate: "驗證", line: "兩次比對不一致，要你看差異圖", auto: false },
+};
+const long = "標題很長很長很長很長很長很長的任務，用來看第三行與標題各自截斷";
+function card(s, title) {
+  const mark = s.auto ? `<span class="mark">自動</span>` : `<span class="owner">親自決定</span>`;
+  const merging = s.merging ? `<span class="mark">合併中</span>` : "";
+  const third = s.auto
+    ? (s.merging ? "" : `<div class="third">${s.line ?? "停在" + s.gate + "，等派工"}</div>`)
+    : `<div class="third">${s.line}</div>`;
+  return `<div class="card"><div class="head"><span class="num">#1521</span><span class="title">${title}</span>${mark}${merging}<span class="age">3 小時</span></div>${third}</div>`;
+}
+function render() {
+  const s = S[document.getElementById("scene").value];
+  document.getElementById("map").innerHTML = card(s, long);
+  document.getElementById("list").innerHTML = card(s, "待決定＋自動的卡片寫出理由") + card(s, long);
+  document.getElementById("decide").innerHTML = card(s, "待決定＋自動的卡片寫出理由");
+  document.getElementById("mobile").innerHTML = card(s, long);
+}
+document.getElementById("scene").onchange = render;
+render();
+</script>
+</body>
+</html>
