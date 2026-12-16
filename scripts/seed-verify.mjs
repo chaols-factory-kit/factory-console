@@ -357,7 +357,7 @@ for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "�
 
   // 兩個變化檔：存在、合法、每個編號都在 issues.json 裡。
   const numbers = new Set(allIssues.map((i) => i.number));
-  for (const name of ["change", "clear", "arrivals", "move-three", "task-refresh", "single", "problem"]) {
+  for (const name of ["change", "clear", "arrivals", "move-three", "task-refresh", "single", "problem", "hold-fast"]) {
     const rel = `poll/${name}.json`;
     if (!existsSync(join(seed, rel))) {
       need(false, `seed/${rel} 不存在`);
@@ -908,6 +908,80 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   // 進行中只看 dispatch-running.json（status-fix #502），所以不會有「沒有 log」的進行中任務。
   for (const [name, key] of [["有 log 但開始時間早於 place.since", "stale"], ["有 log 而且正常", "normal"], ["有 log 而且站內時間超過該站平常的 2 倍", "high"]]) {
     need(standingCases.some((c) => c[key]), `進行中的任務沒有「${name}」這一種（seed/dispatch-running.json）`);
+  }
+}
+
+// station-run-hold 1.2（specs/station-run-hold design 6.3）：hold-fast 變化檔套用後，
+// 一筆「該補」的（框換了、換框前是待派工、換框前那一站有開始時間不早於 place.since 的動作紀錄）
+// 與一筆「不補」的（框換了、換框前那一站沒有動作紀錄）。編號從 seed/ 讀，不寫死。
+// 動作紀錄的輪數要比套用前多，這一條要兩次輪詢才看得到，由單元測試與預覽覆蓋。
+{
+  const rel = "poll/hold-fast.json";
+  let doc;
+  try {
+    doc = readJson(rel);
+  } catch {
+    doc = undefined; // 不存在或不合法，上面已經報過
+  }
+  if (Array.isArray(doc?.issues)) {
+    const SKILL_OF_BOX = { 入口: "fac-intake", 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
+    const HOLD_CAP = 3;
+    const startsOf = new Map(); // `${task}|${skill}` -> 開始時間（毫秒）的陣列
+    const tdir = join(seed, "traces");
+    for (const f of existsSync(tdir) ? readdirSync(tdir).filter((n) => n.endsWith(".json")).sort() : []) {
+      let tdoc;
+      try {
+        tdoc = JSON.parse(readFileSync(join(tdir, f), "utf8"));
+      } catch {
+        continue;
+      }
+      for (const s of (tdoc?.resourceSpans ?? []).flatMap((rs) => (rs.scopeSpans ?? []).flatMap((ss) => ss.spans ?? []))) {
+        if (s.parentSpanId) continue;
+        const attr = (k) => {
+          const v = (s.attributes ?? []).find((a) => a.key === k)?.value ?? {};
+          return v.stringValue ?? (v.intValue !== undefined ? Number(v.intValue) : undefined);
+        };
+        let at = NaN;
+        try {
+          at = Number(BigInt(s.startTimeUnixNano) / 1000000n);
+        } catch {
+          // 沒有開始時間的輪略過
+        }
+        if (!Number.isInteger(attr("fac.task")) || typeof attr("fac.skill") !== "string" || Number.isNaN(at)) continue;
+        const key = `${attr("fac.task")}|${attr("fac.skill")}`;
+        startsOf.set(key, [...(startsOf.get(key) ?? []), at]);
+      }
+    }
+    const byNum = new Map(doc.issues.map((e) => [e.number, e]));
+    const after = placeAll(issues.map((i) => ({ ...i, labels: byNum.get(i.number)?.labels ?? i.labels })));
+    const beforeBy = new Map(placed.map((p) => [p.number, p]));
+    const moved = after.filter((p) => beforeBy.has(p.number) && beforeBy.get(p.number).box !== p.box);
+    const SEV_ORDER = ["fac-sev-major", "fac-sev-important", "fac-sev-notice", "fac-sev-normal"];
+    const labelsAfter = (n) => byNum.get(n)?.labels ?? issues.find((i) => i.number === n)?.labels ?? [];
+    const sevRank = (n) => {
+      const l = labelsAfter(n).find((x) => SEV_ORDER.includes(x));
+      return l === undefined ? 4 : SEV_ORDER.indexOf(l);
+    };
+    const RANK = { running: 0, waiting: 1, queued: 2 };
+    const cmp = (a, b) =>
+      sevRank(a.number) - sevRank(b.number) ||
+      RANK[a.state] - RANK[b.state] ||
+      (a.state === "waiting" ? (a.since ?? Infinity) - (b.since ?? Infinity) || 0 : 0) ||
+      a.number - b.number;
+    const eligible = moved.filter((p) => {
+      const b = beforeBy.get(p.number);
+      if (b.state !== "queued" || SKILL_OF_BOX[b.box] === undefined) return false;
+      if (["待決定", "補資訊"].includes(p.box)) return false;
+      return after.filter((q) => q.box === p.box).sort(cmp).findIndex((q) => q.number === p.number) < HOLD_CAP;
+    });
+    const rounds = (p) => startsOf.get(`${p.number}|${SKILL_OF_BOX[beforeBy.get(p.number).box]}`) ?? [];
+    const holds = eligible.filter((p) => {
+      const since = beforeBy.get(p.number).since;
+      return since !== null && rounds(p).some((t) => t >= since);
+    });
+    const noHolds = eligible.filter((p) => rounds(p).length === 0);
+    need(holds.length >= 1, `seed/${rel} 套用後要有至少 1 筆該補的（框換了、換框前是待派工、換框前那一站有開始時間不早於 place.since 的動作紀錄；符合 ${holds.length} 筆）`);
+    need(noHolds.length >= 1, `seed/${rel} 套用後要有至少 1 筆不補的（框換了、換框前那一站沒有動作紀錄；符合 ${noHolds.length} 筆）`);
   }
 }
 
@@ -1478,7 +1552,7 @@ if (nowOk) {
     return h.digest("hex");
   };
   const PINNED = {
-    traces: "c80644cdfefba090ee6fb1e91895cef8585a97ff0df7cf17b7e7e7a4e6564263",
+    traces: "6525d7e145182886837708c10bbc785b4baa9cf0a841fed2061cf1d1b178cd90",
     "where-traces": "f1edf0cf2ae36dc63b6d712f6e57dc3a76f28503cea9315c86fe05efaa71fa6b",
   };
   for (const [dir, want] of Object.entries(PINNED)) {

@@ -69,7 +69,8 @@ describe("seed-verify", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+    // 一次跑兩遍 seed-verify，機器忙的時候預設的 5 秒不夠。
+  }, 30_000);
 
   it("通知四類缺一類就失敗（拿掉三十天內關掉的獨立任務，「做完了」就沒了）", () => {
     const dir = copySeed();
@@ -510,6 +511,54 @@ describe("seed-verify", () => {
     });
   }
 
+  // station-run-hold 1.2：seed/poll/hold-fast.json。兩條檢查各自失敗，並指出檔名與實際符合幾筆。
+  describe("hold-fast 變化檔", () => {
+    const NAME = "seed/poll/hold-fast.json";
+    const withTraces = (mutate, expected) => {
+      const dir = copySeed();
+      try {
+        mutate(dir);
+        const r = run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(expected);
+        return r;
+      } finally {
+        rmSync(dir, { recursive: true });
+      }
+    };
+
+    it("拿掉動作紀錄，沒有該補的就失敗並指出檔名與 0 筆", () => {
+      const r = withTraces((dir) => rmSync(join(dir, "traces", "t321-hold-fast-triage.json")), `${NAME} 套用後要有至少 1 筆該補的`);
+      expect(r.stderr).toContain("符合 0 筆");
+    });
+
+    it("兩筆都換成有動作紀錄，沒有不補的就失敗並指出檔名與 0 筆", () => {
+      const r = withTraces((dir) => {
+        const from = join(dir, "traces", "t321-hold-fast-triage.json");
+        const text = readFileSync(from, "utf8");
+        writeFileSync(join(dir, "traces", "t322-hold-fast-triage.json"), text.replaceAll("321", "322"));
+      }, `${NAME} 套用後要有至少 1 筆不補的`);
+      expect(r.stderr).toContain("符合 0 筆");
+      expect(r.stderr).not.toContain("要有至少 1 筆該補的");
+    });
+
+    it("動作紀錄的開始時間早於 place.since 就不算該補的", () => {
+      withTraces((dir) => {
+        const p = join(dir, "traces", "t321-hold-fast-triage.json");
+        writeFileSync(p, readFileSync(p, "utf8").replaceAll("17961993", "17961000"));
+      }, `${NAME} 套用後要有至少 1 筆該補的`);
+    });
+
+    it("換框前是進行中就不算該補的", () => {
+      withTraces((dir) => {
+        const p = join(dir, "dispatch-running.json");
+        const d = JSON.parse(readFileSync(p, "utf8"));
+        d["321"] = { skill: "fac-triage", signature: "fac-triage", started: "2026-12-04T11:59:50Z" };
+        writeFileSync(p, JSON.stringify(d));
+      }, `${NAME} 套用後要有至少 1 筆該補的`);
+    });
+  });
+
   // task-page-refresh：seed/poll/task-refresh.json。五種情況各自失敗並說明原因。
   describe("task-refresh 變化檔", () => {
     const FILE = "poll/task-refresh.json";
@@ -875,7 +924,7 @@ describe("seed-verify", () => {
 
   // 動作紀錄的十種情況：把那一種的檔案移走，要失敗並指出缺哪一種。
   const traceCases = [
-    ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json"]],
+    ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json", "t321-hold-fast-triage.json"]],
     ["一站至少 12 輪", ["t112-implement-many-rounds.json"]],
     ["失敗至少 2 輪的一站", ["t112-implement-many-rounds.json"]],
     ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json"]],
