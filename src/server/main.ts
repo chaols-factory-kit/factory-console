@@ -15,6 +15,7 @@ import { monitorLogPath, RETENTION_DAYS } from "./monitor-log/record.ts";
 import { createMonitorLogWriter } from "./monitor-log/writer.ts";
 import { createPairing, pickLanAddress } from "./pairing.ts";
 import { dispatchOutcomePath, readDispatchOutcome } from "./local/dispatch-outcome.ts";
+import { dispatchWaitingPath, readDispatchWaiting } from "./local/dispatch-waiting.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
 import { createMachineSampler, type MachineSampler } from "./local/machine-sampler.ts";
 import { readSeedNow } from "./local/now.ts";
@@ -164,6 +165,10 @@ export function createLineContext(
     dispatchOutcomes: () =>
       readDispatchOutcome(
         dispatchOutcomePath({ source: config.source, local_path: config.local_path, seedDir: join(root, "seed") }),
+      ),
+    waitingRecords: () =>
+      readDispatchWaiting(
+        dispatchWaitingPath({ source: config.source, local_path: config.local_path, seedDir: join(root, "seed") }),
       ),
     traces: () => readTraceIndex(traceDir),
     runningTasks: () => new Set(readRuns(standingDirs(config, root).runningFile).runs.map((r) => r.task)),
