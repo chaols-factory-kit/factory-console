@@ -85,6 +85,76 @@ timer 每 15 分鐘叫起 `factory-console-snapshot`，由 `scripts/showcase/run
 | `showcase-build-failed` | 展示版建置失敗 |
 | `showcase-scan-failed` | 掃描命中，或掃描本身出錯 |
 
+## 掛到別座工廠
+
+把控制台裝到另一座工廠上，讓它看那座工廠。每座工廠一份獨立的根目錄、設定、埠與服務。
+
+**這座工廠自己的控制台走自動更新，不走這一節。** 這一節只給別座工廠用。
+
+前置：這台機器有 `gh`（已登入，讀得到發行檔所在的 repo）、`node`、`tar`，而且 `<工廠路徑>` 底下已經有 `.factory/manifest.json`。
+
+### 第一次取得 cli.mjs
+
+第一次還沒有 `cli.mjs`，要先從發行檔手動取一次：
+
+1. 下載到一個空的暫存目錄：`gh release download v<版本> --repo <owner>/<name> --dir <暫存目錄> --pattern "factory-console-<版本>.tgz" --pattern "factory-console-<版本>.tgz.sha256"`
+2. 核對雜湊，要印出 OK：`cd <暫存目錄> && sha256sum -c factory-console-<版本>.tgz.sha256`。對不上就停，不要解開。
+3. 解開：`mkdir <暫存目錄>/pkg && tar -xzf <暫存目錄>/factory-console-<版本>.tgz -C <暫存目錄>/pkg`。
+4. 執行解開後的 `cli.mjs`，見下面的 `install`。
+
+裝好之後，`update` 與 `rollback` 用裝好的那一份：`<根目錄>/current/scripts/console-release/cli.mjs`。這一節的 `<根目錄>` 是 `$XDG_DATA_HOME/factory-console-<識別>/`（沒設 `XDG_DATA_HOME` 就是 `~/.local/share/factory-console-<識別>/`）。`<識別>` 是 `<工廠路徑>` 最後一段加路徑雜湊前 6 碼。注意：這跟上面「第一次遷移」的 `<根目錄>`（這座工廠自己的）不同。
+
+### install
+
+```
+node <暫存目錄>/pkg/scripts/console-release/cli.mjs install --factory <工廠路徑> --version <版本> [--port N] [--annotate-port N] [--repo <owner>/<name>]
+```
+
+- 做的事：核對、解開、寫 `console.config.json`、寫 systemd user 服務檔並 `daemon-reload`、寫那座工廠的 `console.version`。
+- `--repo` 不給，就從那座工廠的 `origin` 推。推不出來要自己給。
+- 已經裝過就停，不覆蓋設定。要換版本用 `update`。
+- 失敗時清掉這一次寫的東西。
+
+### 埠的規則
+
+每座工廠要兩個埠：`port`（控制台）與 `annotate_port`。
+
+- 不給 `--port`、`--annotate-port`：從 4880 起，兩個一組往上找，跳過這台機器上別座工廠設定檔已用的埠，也跳過這座工廠自己控制台的預設埠 4870 與 4879，並實際試著綁一次確認沒被占用。
+- 只給其中一個：另一個自動挑。兩個都給：照給的，但不能相等、不能已被用掉。
+- 指定的埠不能用，`install` 會說明原因並停下來，不會改挑別的。
+- 只綁 `127.0.0.1`。
+
+### 啟用服務
+
+`install` 不自己啟用。結束時會印網址、埠與這一行，由你下：
+
+```
+systemctl --user enable --now factory-console-<識別>.service
+```
+
+服務名稱照 `install` 印的那一行。
+
+### update
+
+```
+node <根目錄>/current/scripts/console-release/cli.mjs update --factory <工廠路徑> [--version <版本>]
+```
+
+- 不給 `--version`：只列出可用的版本，不寫任何東西。
+- 給了：下載、核對、解開、切換、重起，然後最多檢查 30 次 `/api/health`（每次間隔 1 秒）。沒回 `ok` 就自動切回舊版並重起。
+- 下載、核對、解開任何一步失敗，原版本不動，訊息會寫是哪一步。
+- 不動 `console.config.json`。舊版保留一份當 `previous`，更舊的清掉。
+
+### rollback
+
+```
+node <根目錄>/current/scripts/console-release/cli.mjs rollback --factory <工廠路徑>
+```
+
+- 把 `current` 與 `previous` 互換並重起，不連網。
+- 沒有 `previous` 就說明並結束，什麼都不動。
+- 再執行一次會換回去。
+
 ## node 換版之後
 
 node 換了版本（例如用 nvm 升級），重跑同一行：

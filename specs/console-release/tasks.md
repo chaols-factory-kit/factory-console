@@ -54,8 +54,8 @@
   - _Requirements: 5.1, 5.2, 5.3, 5.5, 5.6, 6.1, 6.2, 6.3, 6.4_
   - _Boundary: 更新與退回_
 
-- [ ] 4. 說明
-- [ ] 4.1 部署說明
+- [x] 4. 說明
+- [x] 4.1 部署說明
   - `deploy/README.md` 加「掛到別座工廠」一節：第一次取得 `cli.mjs` 的步驟（`gh release download`、核對雜湊、解開、執行 `install`）、`install`、`update`、`rollback` 的指令、埠的規則、啟用服務的指令
   - 寫明這座工廠自己的控制台走自動更新，不走這一節
   - `docs/tech-spec.md` 的目錄結構表加一列 `scripts/console-release/`
