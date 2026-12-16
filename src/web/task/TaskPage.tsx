@@ -14,7 +14,11 @@ import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { Removed } from "../showcase/Removed.tsx";
-import { DecideTab } from "./DecideTab.tsx";
+import { ActionDock } from "./ActionDock.tsx";
+import { Ask } from "./Ask.tsx";
+import { Review } from "./stations/Review.tsx";
+import { Spec } from "./stations/Spec.tsx";
+import { Verify } from "./stations/Verify.tsx";
 import { DraftProvider } from "./DraftStore.tsx";
 import { clickable, LineTabs } from "./LineTabs.tsx";
 import { Moved } from "./Moved.tsx";
@@ -220,13 +224,10 @@ function TaskPageBody({
               waitingStation={waitingStation}
               task={task}
               tasks={tasks}
-              queue={queue}
               relation={relation}
               relations={relations}
-              relationMap={relationMap}
               repo={repo}
               parent={parent}
-              settings={settings}
               spec={spec}
               onSpecDone={onSpecDone}
               glossary={glossary}
@@ -246,13 +247,10 @@ function Panel({
   waitingStation,
   task,
   tasks,
-  queue,
   relation,
   relations,
-  relationMap,
   repo,
   parent,
-  settings,
   spec,
   onSpecDone,
   glossary,
@@ -263,13 +261,10 @@ function Panel({
   waitingStation: StationKey | null;
   task: Task;
   tasks: Task[];
-  queue: Task[];
   relation: RelationView | undefined;
   relations: RelationsState | undefined;
-  relationMap: Record<number, RelationView> | undefined;
   repo: string;
   parent: Task | null;
-  settings: ReturnType<typeof useGateSettingsContext>;
   spec: SpecState;
   onSpecDone: () => void;
   glossary: GlossaryState;
@@ -283,21 +278,39 @@ function Panel({
   if (station === "ship") {
     return <TraceTab task={task} tasks={tasks} relations={relations} now={now} queueCache={queueCache} />;
   }
-  if (station === waitingStation) {
+  const waiting = station === waitingStation;
+  // 頭像的帳號：repo 的擁有者。對不上 server 放行的那一個帳號就抓不到，畫面落回只寫名稱。
+  const login = repo.split("/")[0] ?? "";
+  const dock = waiting ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null;
+  if (station === "spec") {
     return (
-      <DecideTab
-        task={task}
-        tasks={tasks}
-        queue={queue}
-        relation={relation}
-        relations={relationMap}
-        repo={repo}
-        parent={parent}
-        settings={settings}
-        spec={spec}
-        onSpecDone={onSpecDone}
-      />
+      <>
+        <Spec task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} login={login} />
+        {dock}
+      </>
     );
   }
-  return <StationTabs task={task} initial={stationOfKey(station)} />;
+  if (station === "review") {
+    return (
+      <>
+        <Review task={task} waiting={waiting} login={login} />
+        {dock}
+      </>
+    );
+  }
+  if (station === "verify") {
+    return (
+      <>
+        <Verify task={task} waiting={waiting} login={login} />
+        {dock}
+      </>
+    );
+  }
+  return (
+    <>
+      {waiting ? <Ask task={task} /> : null}
+      <StationTabs task={task} initial={stationOfKey(station)} />
+      {dock}
+    </>
+  );
 }

@@ -47,7 +47,8 @@ export function gateRequest(feature: SpecFeature, gate: Gate, action: "approve" 
 
 export const isDocStale = (r: EventResult): boolean => !r.ok && r.error === DOC_STALE;
 
-export function ApprovalBar({ feature, onDone }: { feature: SpecFeature; onDone: () => void }) {
+// showDoc 預設 true（規格功能頁）。任務頁的底部列傳 false：全文已經在「問你什麼」底下，不畫第二份。
+export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: SpecFeature; onDone: () => void; showDoc?: boolean }) {
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +91,7 @@ export function ApprovalBar({ feature, onDone }: { feature: SpecFeature; onDone:
         <HelpButton block="核准列" />
       </Group>
       {/* 純文字。不開 HTML。 */}
-      <Code block>{doc.content}</Code>
+      {showDoc ? <Code block>{doc.content}</Code> : null}
       {feature.issue !== null && <Textarea label="退回原因" value={reason} onChange={(e) => setReason(e.target.value)} />}
       <Group gap="xs">
         <Button type="button" disabled={pending} onClick={() => void send("approve")}>
