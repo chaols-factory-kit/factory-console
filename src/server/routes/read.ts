@@ -280,7 +280,12 @@ export function registerReadRoutes(
   // 名詞定義：每一次請求重讀，不快取。檔名固定，不收請求帶來的路徑。
   app.get("/api/glossary", async (c) => {
     if (!glossaryDir) return c.text("找不到", 404);
-    return c.json(await readGlossary(glossaryDir));
+    const body = await readGlossary(glossaryDir);
+    // seed 模式才看 ?seed-tip-order=fixed；github 模式連看都不看。
+    if (body.status === "ok" && source === "seed" && c.req.query("seed-tip-order") === "fixed") {
+      return c.json({ ...body, tip_order: "fixed" });
+    }
+    return c.json(body);
   });
 
   // 區塊說明與學習順序：每一次請求重讀 CONTEXT.md，不快取。只有 GET，路徑不收請求的東西。

@@ -58,9 +58,9 @@ export interface GlossaryEntry {
   source: "CONTEXT.md" | "CLAUDE.md";
 }
 
-// missing：讀不到的那一份檔名。
+// missing：讀不到的那一份檔名。tip_order：只有預覽要求固定順序時才有。
 export type GlossaryResponse =
-  | { status: "ok"; entries: GlossaryEntry[]; missing: string[] }
+  | { status: "ok"; entries: GlossaryEntry[]; missing: string[]; tip_order?: "fixed" }
   | { status: "unreadable"; reason: string };
 
 // 區塊說明。文字欄位是未經處理的字串，粗體與行內程式碼標記留著。
