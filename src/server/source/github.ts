@@ -383,7 +383,8 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     if (claims.size === 0) return base;
 
     const replaced = new Set(claims.keys());
-    const out = base.filter((f) => !replaced.has(f.path.split("/")[1] as string));
+    // docs/update-log/ 底下的檔不屬於任何功能：只有 specs/<名稱>/ 底下的才依功能換掉。
+    const out = base.filter((f) => !f.path.startsWith("specs/") || !replaced.has(f.path.split("/")[1] as string));
     for (const [feature, list] of claims) {
       if (list.length > 1) {
         out.push({ path: `specs/${feature}/spec.json`, content: "", sha: `conflict:${feature}` });
@@ -622,6 +623,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       const ref = await defaultBranch();
       const entries: Json[] = [];
       await listSpecTree("specs", ref, entries);
+      await listSpecTree("docs/update-log", ref, entries);
       onProgress?.(0, entries.length);
       const out: SpecFile[] = [];
       for (const e of entries) {
@@ -645,7 +647,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       })) as Json;
       if (tree.truncated) return source.listSpecFiles();
       const entries = ((tree.tree ?? []) as Json[]).filter(
-        (e) => e.type === "blob" && String(e.path).startsWith("specs/"),
+        (e) => e.type === "blob" && (String(e.path).startsWith("specs/") || String(e.path).startsWith("docs/update-log/")),
       );
       const out: SpecFile[] = [];
       for (const e of entries) {

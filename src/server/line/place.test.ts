@@ -294,6 +294,77 @@ describe("awaiting_children 與 spec_blocks：母任務在等子任務", () => {
   });
 });
 
+describe("spec_stage：規格框現在在哪一道", () => {
+  const g = (generated: boolean) => ({ generated, approved: generated });
+  const at = (req: boolean, des: boolean, tasks: boolean, extra: object = {}) =>
+    specFile(7, { requirements: g(req), design: g(des), tasks: g(tasks) }, extra);
+  const stage = (specs: SpecFile[], labels = ["fac-needs-spec"]) => place({ labels, specs })?.spec_stage;
+
+  it("沒有 spec.json：需求", () => {
+    expect(stage([])).toBe("需求");
+  });
+
+  it("壞掉的 spec.json 當成沒有：需求", () => {
+    expect(stage([{ path: "specs/f7/spec.json", content: "{壞", sha: "x" }])).toBe("需求");
+  });
+
+  it("requirements 未產出：需求", () => {
+    expect(stage([at(false, false, false)])).toBe("需求");
+  });
+
+  it("requirements 已產出、design 未產出：設計", () => {
+    expect(stage([at(true, false, false)])).toBe("設計");
+  });
+
+  it("只差 tasks：拆任務", () => {
+    expect(stage([at(true, true, false)])).toBe("拆任務");
+  });
+
+  it("三道都產出、phase 不是 implementing 或 done：拆任務", () => {
+    expect(stage([at(true, true, true, { phase: "tasks-generated" })])).toBe("拆任務");
+  });
+
+  it("phase 是 implementing 或 done：null", () => {
+    for (const phase of ["implementing", "done"]) {
+      expect(stage([at(true, true, true, { phase })])).toBeNull();
+    }
+  });
+
+  it("phase 缺：照第 3 到 6 條判斷", () => {
+    const f = specFile(7, { requirements: g(true), design: g(false), tasks: g(false) }, { phase: undefined });
+    expect(stage([f])).toBe("設計");
+  });
+
+  it("某一道退回（generated 改回 false）：回到那一道", () => {
+    expect(stage([at(true, true, false)])).toBe("拆任務");
+    expect(stage([at(true, false, false)])).toBe("設計");
+    expect(stage([at(false, false, false)])).toBe("需求");
+  });
+
+  it("approvals 缺或不是物件：需求", () => {
+    const noApprovals: SpecFile = { path: "specs/f7/spec.json", content: JSON.stringify({ issue: 7, phase: "p" }), sha: "x" };
+    const bad: SpecFile = { path: "specs/f7/spec.json", content: JSON.stringify({ issue: 7, phase: "p", approvals: "x" }), sha: "x" };
+    expect(stage([noApprovals])).toBe("需求");
+    expect(stage([bad])).toBe("需求");
+  });
+
+  it("box 不是規格：null", () => {
+    expect(stage([at(true, false, false)], ["fac-ready"])).toBeNull();
+    expect(stage([], ["fac-triage"])).toBeNull();
+    // 規格關卡（有一道產出而未核准）
+    const gate = specFile(7, { requirements: { generated: true, approved: false } });
+    expect(place({ labels: ["fac-needs-spec"], specs: [gate] })).toMatchObject({ box: "規格關卡", spec_stage: null });
+  });
+
+  it("只讀 spec.json：換掉 tasks.md 的內容結果不變", () => {
+    const tasksMd = (body: string): SpecFile => ({ path: "specs/f7/tasks.md", content: body, sha: "t" });
+    const spec = at(true, true, false);
+    expect(stage([spec, tasksMd("- [x] 1. a\n")])).toBe("拆任務");
+    expect(stage([spec, tasksMd("# 空\n")])).toBe("拆任務");
+    expect(stage([spec])).toBe("拆任務");
+  });
+});
+
 describe("stopped_from：待裁決的來源", () => {
   const decision = "fac-needs-decision";
   const from = (prev: string | null, extra: Case = {}) =>

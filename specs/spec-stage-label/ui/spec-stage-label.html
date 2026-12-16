@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>規格框的任務卡加一個標籤，寫現在在哪一道（草圖）</title>
+<style>
+body{margin:0;font:14px system-ui,sans-serif;background:#f4f5f7;color:#222}
+.bar{padding:8px 16px;background:#fff;border-bottom:1px solid #ccc;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.page{padding:16px;max-width:1280px;margin:auto}
+h3{margin:14px 0 4px;font-size:13px;color:#555}
+.note{font-size:12px;color:#666;margin:2px 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.box{flex:1 1 0;min-width:150px;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid #bbb;border-radius:10px;background:#fff}
+.box.narrow{flex:none;width:160px}
+.head{display:flex;align-items:center;gap:6px;font-weight:700}
+.cnt{margin-left:auto;font-size:12px;font-weight:400}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px}
+.card{display:flex;flex-direction:column;gap:2px;min-width:0;border:1px solid #ccc;border-left:4px solid #1971c2;background:#f8f9fa;border-radius:6px;padding:4px 6px;font-size:12px}
+.card.maj{border-left-color:#862e9c}.card.imp{border-left-color:#e8590c}
+.ch{display:flex;gap:4px;align-items:center;min-width:0}
+.ch b{flex:none}.ch .age{margin-left:auto;flex:none;font-size:11px}
+.ct{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hold{font-size:11px}
+/* 標籤：中性灰，不用狀態色（它不是狀態）。文字是主體，顏色只是底。 */
+.tag{flex:none;font-size:11px;line-height:16px;padding:0 5px;border-radius:8px;background:#e9ecef;color:#343a40;border:1px solid #ced4da;white-space:nowrap}
+/* 方案 A：標籤放第一行，接在編號後面，時間靠右 */
+.A .ch .tag{margin-left:2px}
+/* 方案 B：標籤獨佔第三行，跟「來源：某站」同一個位置、同一種寫法 */
+.B .tagline{font-size:11px;font-weight:700;color:#495057}
+.B .tagline span{font-weight:400;color:#868e96}
+</style>
+<div class="bar">
+假資料量：
+<button onclick="show('few')">三種各一張</button>
+<button onclick="show('extreme')">極端：空、一張、很多張、很長的標題</button>
+<span class="note" style="margin:0 0 0 12px">草圖只用寫死的假資料。標籤只在「規格」框出現，「規格關卡」與其他框都沒有。</span>
+</div>
+<div class="page">
+<h3>方案 A：標籤放第一行（編號後面）</h3><div class="row A" id="a"></div>
+<h3>方案 B：標籤獨佔第三行（建議）</h3><div class="row B" id="b"></div>
+</div>
+<script>
+var LONG='這是一個非常非常長的任務標題用來看一行截斷之後標籤還在不在';
+var DATA={
+few:{規格:[['需求','規格站的任務卡加一個標籤'],['設計','首頁狀態卡片重新排版'],['拆任務','核准列的退回原因不能空白'],['等','改派工提醒的文字']],規格關卡:[['','新增已完成頁的搜尋']],實作:[['','修正手機版標題跑版']]},
+extreme:{規格:[['需求',LONG],['設計','短'],['拆任務',LONG],['需求','一'],['設計','二'],['拆任務','三'],['需求','四'],['設計','五'],['拆任務','六'],['需求','七']],規格關卡:[],實作:[['','只有一張']]}
+};
+function card(c,i,v){
+ var t=c[0],title=c[1],tag=(t==='需求'||t==='設計'||t==='拆任務')?t:'';
+ var head='<span class="ch"><b>#'+(500+i)+'</b>'+(v==='A'&&tag?'<span class="tag">'+tag+'</span>':'')+'<span class="age">'+(i%2?'12分':'3時')+'</span></span>';
+ var hold=t==='等'?'<span class="hold">在等子任務 #601 #602</span>':'';
+ var line=(v==='B'&&tag)?'<span class="tagline"><span>規格：</span>'+tag+'</span>':'';
+ return '<a class="card'+(i%4===0?' imp':'')+'" title="#'+(500+i)+' '+title+(tag?'，規格：'+tag:'')+'">'+head+'<span class="ct">'+title+'</span>'+hold+line+'</a>';
+}
+function render(id,k,v){
+ var d=DATA[k],h='';
+ Object.keys(d).forEach(function(n){
+  var cs=d[n];
+  if(cs.length===0){h+='<div class="box narrow"><div class="head"><span>'+n+'</span><span class="cnt">0 筆</span></div></div>';return}
+  h+='<div class="box"><div class="head"><span>'+n+'</span><span class="cnt">'+cs.length+' 筆</span></div><div class="cards">'+cs.map(function(c,i){return card(c,i,v)}).join('')+'</div></div>';
+ });
+ document.getElementById(id).innerHTML=h;
+}
+function show(k){render('a',k,'A');render('b',k,'B')}
+show('few');
+</script>
+</html>
