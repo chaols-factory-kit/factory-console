@@ -165,6 +165,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 | `seed/` | 初始資料。合成的，不從真實任務複製 |
 | `scripts/` | 檢查腳本：`check-secrets`、`check-node`、`check-lockfile`、`check-fs-reads`、`seed-verify` |
 | `scripts/auto-update/` | 自動更新：`decide.mjs` 判斷、`run.mjs` 更新程序 |
+| `scripts/console-release/` | 掛到別座工廠：`pack.mjs` 打包發行檔，`cli.mjs` 的 `install`、`update`、`rollback`，以及目錄配置、下載核對、挑埠、服務檔、換版 |
 | `deploy/` | systemd user 的服務、timer 與 `.path` 單元範本，以及安裝說明 |
 | `specs/` | 功能規格 |
 | `dist/` | 建置輸出。不進版本控制 |
