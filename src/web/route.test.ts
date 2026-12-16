@@ -112,7 +112,7 @@ describe("手機路由", () => {
     expect(parseRoute("#/m/specs/x/y")).toEqual({ page: "m-home" });
   });
 
-  it("規格書內頁壞的百分比編碼回手機首頁", () => {
+  it("更新日誌內頁壞的百分比編碼回手機首頁", () => {
     expect(parseRoute("#/m/specs/%E0%A4%A")).toEqual({ page: "m-home" });
   });
 
