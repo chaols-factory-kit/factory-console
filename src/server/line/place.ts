@@ -134,6 +134,19 @@ function specBlocks(number: number, specs: SpecFile[]): number | null {
   return null;
 }
 
+// specs/spec-stage-label design 6.1：規格框的任務現在在哪一道。只讀 spec.json，不讀 tasks.md。
+// 「規格」框裡 generated 為真的道一定已核准（否則 boxOf 已放進規格關卡），所以不看 approved。
+function specStageOf(box: Box, spec: SpecJson | undefined): Place["spec_stage"] {
+  if (box !== "規格") return null;
+  if (spec?.phase === "implementing" || spec?.phase === "done") return null;
+  if (!spec) return "需求";
+  const approvals = spec.approvals;
+  if (typeof approvals !== "object" || approvals === null) return "需求";
+  if (approvals.requirements?.generated !== true) return "需求";
+  if (approvals.design?.generated !== true) return "設計";
+  return "拆任務";
+}
+
 // design B1：任務在圖上的位置。關掉的任務是 null。
 export function derivePlace(i: PlaceInput): Place | null {
   if (i.task.state !== "open") return null;
@@ -161,6 +174,7 @@ export function derivePlace(i: PlaceInput): Place | null {
     stopped_from: stoppedFrom(i, box),
     awaiting_children: awaitingChildren,
     spec_blocks: awaitingChildren ? specBlocks(i.task.number, i.specs) : null,
+    spec_stage: specStageOf(box, spec),
   };
 }
 

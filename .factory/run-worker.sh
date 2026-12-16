@@ -143,7 +143,20 @@ token_dir=${FAC_TOKEN_DIR:-$HOME/.config/factory}
   echo "找不到 $token_dir/claude-oauth-token。先跑 claude setup-token，把印出來的權杖存進那個檔案（chmod 600）。" >&2
   exit 1
 }
-if [[ -s $token_dir/gh-token ]]; then
+# GitHub 的身分：設了 GitHub App 就用 App 換的短效權杖，作者是 <app>[bot]（腳手架 #261）。
+# 沒設（app-token.py exit 2）才用下面的 gh-token。設了卻換不到就不起工人：
+# 退回廠主的權杖，工人做的事就會看起來像廠主親手做的。
+app_status=0
+gh_token=$(python3 "$main_root/.factory/app-token.py" "$main_root" 2>/dev/null) || app_status=$?
+if (( app_status == 0 )); then
+  IFS=$'\t' read -r bot_name bot_email < <(python3 "$main_root/.factory/app-token.py" "$main_root" --identity) || {
+    echo "設了 GitHub App，卻讀不到它的 bot 帳號。不起工人。" >&2
+    exit 1
+  }
+elif (( app_status != 2 )); then
+  echo "設了 GitHub App，卻換不到權杖。跑 python3 .factory/app-token.py 看原因。不起工人。" >&2
+  exit 1
+elif [[ -s $token_dir/gh-token ]]; then
   gh_token=$(<"$token_dir/gh-token")
 else
   echo "警告：沒有 $token_dir/gh-token，暫時借用 gh auth token。那把權杖碰得到你所有的 repo，換成只開這個 repo 的 fine-grained token。" >&2
@@ -161,10 +174,25 @@ echo "動作紀錄：$run_log" >&2
 export GH_TOKEN=$gh_token
 CLAUDE_CODE_OAUTH_TOKEN=$(<"$token_dir/claude-oauth-token")
 export CLAUDE_CODE_OAUTH_TOKEN
-GIT_AUTHOR_NAME=$(git -C "$root" config user.name)
-GIT_AUTHOR_EMAIL=$(git -C "$root" config user.email)
+GIT_AUTHOR_NAME=${bot_name:-$(git -C "$root" config user.name)}
+GIT_AUTHOR_EMAIL=${bot_email:-$(git -C "$root" config user.email)}
 export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL
 export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
+
+# App 的權杖一小時過期，工人可能跑得更久（腳手架 #261）。權杖寫進一個只有這個 container 掛得到的檔案，
+# 主機這一側每五分鐘換一次；container 裡的 gh 每次叫都重讀它（worker/gh-shim.sh）。
+# 私鑰留在主機上，進去的只有換好的權杖。
+gh_dir=$(mktemp -d)
+printf '%s' "$gh_token" > "$gh_dir/gh-token"
+refresher=
+if [[ -n ${bot_name:-} ]]; then
+  ( while sleep 300; do
+      python3 "$main_root/.factory/app-token.py" "$main_root" > "$gh_dir/gh-token.new" 2>/dev/null \
+        && mv "$gh_dir/gh-token.new" "$gh_dir/gh-token"
+    done ) &
+  refresher=$!
+fi
+mounts+=(-v "$gh_dir:/run/fac-gh:ro")
 
 # HOME 指到 /tmp：--user 給的 uid 在映像裡沒有家目錄，claude 要一個寫得進去的地方。
 # 不用 exec：container 結束之後還要轉 span。
@@ -173,9 +201,11 @@ docker run --rm --init --name "$name" \
   --label fac.skill="$skill" --label fac.task="$task" \
   --user "$(id -u):$(id -g)" -e HOME=/tmp \
   "${mounts[@]}" -w "$PWD" \
-  -e GH_TOKEN -e CLAUDE_CODE_OAUTH_TOKEN -e FAC_RUN_LOG="$run_log" \
+  -e GH_TOKEN -e FAC_GH_TOKEN_FILE=/run/fac-gh/gh-token -e CLAUDE_CODE_OAUTH_TOKEN -e FAC_RUN_LOG="$run_log" \
   -e GIT_AUTHOR_NAME -e GIT_AUTHOR_EMAIL -e GIT_COMMITTER_NAME -e GIT_COMMITTER_EMAIL \
   "$image" "${worker[@]}" < /dev/null
 status=$?
 set -e
+[[ -n $refresher ]] && kill "$refresher" 2>/dev/null
+rm -rf "$gh_dir"
 finish "$status"

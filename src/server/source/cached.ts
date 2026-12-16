@@ -15,6 +15,8 @@ import type {
 
 // 規格目錄樹與預設分支的快取時間。requirements 沒給數字，這一份設計定 5 分鐘。
 export const TREE_TTL_MS = 5 * 60 * 1000;
+// 規格工人在跑時，規格目錄樹的快取時間。
+export const SPEC_RUNNING_TTL_MS = 10_000;
 
 // 分類快取層。只在記憶體，沒有 fs。
 // 不快取：任務清單、PR 清單、開著的任務與 PR、getDiff、listEvidence、getPull、readEvidence。
@@ -26,6 +28,7 @@ export function createCachedSource(
   inner: ReadSource,
   now: () => number,
   disk?: DiskStore,
+  opts?: { specRunning?: () => boolean },
 ): ReadSource & CacheControl & { ready: Promise<void> } {
   const states = new Map<number, "open" | "closed">();
   const timelines = new Map<number, { at: number; value: TimelineEvent[] }>();
@@ -134,8 +137,23 @@ export function createCachedSource(
     };
   }
 
+  // 規格工人在不在跑。沒給、丟錯都當成沒在跑。
+  let lastSpecRunning = false;
+  function readSpecRunning(): boolean {
+    try {
+      return opts?.specRunning?.() === true;
+    } catch {
+      return false;
+    }
+  }
+
   async function specTree(read: () => Promise<SpecFile[]>): Promise<SpecFile[]> {
-    if (tree && !forcedTree && now() - tree.at < TREE_TTL_MS) return tree.value;
+    const running = readSpecRunning();
+    const justFinished = lastSpecRunning && !running;
+    lastSpecRunning = running;
+    if (justFinished) forcedTree = true;
+    const ttl = running ? SPEC_RUNNING_TTL_MS : TREE_TTL_MS;
+    if (tree && !forcedTree && now() - tree.at < ttl) return tree.value;
     const at = now();
     const value = await read();
     let added = false;
