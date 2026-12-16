@@ -1,0 +1,36 @@
+{
+ "resourceSpans": [{
+  "resource": {"attributes": [
+   {"key": "service.name", "value": {"stringValue": "factory"}},
+   {"key": "fac.repo", "value": {"stringValue": "example-factory"}}
+  ]},
+  "scopeSpans": [{
+   "scope": {"name": "fac.trace", "version": "1"},
+   "spans": [
+    {"traceId": "a0000000000000000000000000000321", "spanId": "a321000000000001", "name": "fac-triage", "kind": 1,
+     "startTimeUnixNano": "1796199300000000000", "endTimeUnixNano": "1796199330000000000",
+     "attributes": [
+      {"key": "openinference.span.kind", "value": {"stringValue": "AGENT"}},
+      {"key": "fac.task", "value": {"intValue": "321"}},
+      {"key": "fac.skill", "value": {"stringValue": "fac-triage"}},
+      {"key": "fac.result", "value": {"stringValue": "success"}},
+      {"key": "fac.exit_code", "value": {"intValue": "0"}},
+      {"key": "fac.blocked", "value": {"intValue": "0"}},
+      {"key": "fac.num_turns", "value": {"intValue": "3"}},
+      {"key": "llm.model_name", "value": {"stringValue": "example-model-a"}},
+      {"key": "llm.token_count.total", "value": {"intValue": "9100"}},
+      {"key": "llm.cost.total", "value": {"doubleValue": 0.06}}
+     ],
+     "status": {"code": 1}},
+    {"traceId": "a0000000000000000000000000000321", "spanId": "a321000000000002", "parentSpanId": "a321000000000001", "name": "Read", "kind": 1,
+     "startTimeUnixNano": "1796199305000000000", "endTimeUnixNano": "1796199307000000000",
+     "attributes": [
+      {"key": "tool.name", "value": {"stringValue": "Read"}},
+      {"key": "input.value", "value": {"stringValue": "docs/example.md"}},
+      {"key": "fac.tool.denied", "value": {"boolValue": false}}
+     ],
+     "status": {"code": 1}}
+   ]
+  }]
+ }]
+}
