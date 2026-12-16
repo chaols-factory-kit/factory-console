@@ -15,14 +15,14 @@
   - _Requirements: 1.5, 1.6, 2.5, 2.7_
   - _Boundary: 讀等待檔並算 waiting_note_
 
-- [ ] 2. 分法與四處顯示
-- [ ] 2.1 `taskHandling` 與 `waitingLine`
+- [x] 2. 分法與四處顯示
+- [x] 2.1 `taskHandling` 與 `waitingLine`
   - `src/shared/handling.ts`：照 design 6.2 第一張表加三條改判 owner 的規則，放在 `dispatch_stopped` 之後
   - 新增 `src/shared/waitingLine.ts`：`waitingLine(task, handling)`，照 design 6.2 第二張表，是唯一對表處
   - 可觀察完成狀態：單元測試涵蓋兩張表每一列各一條，加上「合併中」回 `null`、代號不在表回 `null`、沒有 `waiting_note` 照舊；筆數、清單分段、分頁標題數字、通知對同一筆任務都算親自決定
   - _Requirements: 1.1, 1.2, 2.1, 2.2, 2.3, 2.4, 2.6_
   - _Boundary: 分法與四處顯示_
-- [ ] 2.2 四個畫面寫第三行
+- [x] 2.2 四個畫面寫第三行
   - `AutoMark.tsx`：`noteText` 加 `reason`；`HandlingNote` 有 `reason` 就寫它，不再寫「停在<關卡>，等派工」；沒有照舊
   - `MapCard.tsx`：標題那一行下面加 `data-waiting-line` 的一行，有才畫；`styles.css` 小字、淡色、單行截斷、有 `title`
   - 待決定清單、決定頁、手機經 `TaskHandlingNote`，不改自己的檔

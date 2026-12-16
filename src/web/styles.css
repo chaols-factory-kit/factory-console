@@ -2567,6 +2567,15 @@ a.waiting-card:focus-visible {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+.mc-waiting-line {
+  display: block;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .legend-bar.bar-major {
   background: var(--sev-s3);
 }
