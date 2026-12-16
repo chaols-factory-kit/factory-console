@@ -54,8 +54,8 @@
   - _Requirements: 1.2, 1.4, 6.5, 11.1, 11.2, 11.3_
   - _Boundary: 手機_
 
-- [ ] 4. 名詞與規則
-- [ ] 4.1 `CONTEXT.md` 與 `CLAUDE.md`
+- [x] 4. 名詞與規則
+- [x] 4.1 `CONTEXT.md` 與 `CLAUDE.md`
   - 改 `CONTEXT.md`「這個產品」那一節：加「更新日誌」「一則」「小事」，各帶定義與 `_避免_`；移除「規格書頁」，原本用到它的條目改指更新日誌或規格功能頁
   - 改 `CLAUDE.md`「這個產品」底下：加「更新日誌誰寫」一段，寫明規格站收尾（`phase` 改 `done`）時在同一個 PR 寫 `specs/<名稱>/update.json`、先讀子任務內文與留言與 `tasks.md`、看不出做了沒的不寫進說明；實作站為沒規格的任務在同一個 PR 寫 `docs/update-log/<任務編號>.json`；雜務與子任務不寫；上線後不改，要改開新任務；`update.json` 與 `<N>.json` 的欄位
   - 不碰 `fac-*`
