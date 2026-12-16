@@ -1,7 +1,7 @@
 // 掛到別座工廠的控制台安裝工具。見 specs/console-release/design.md 6.3。
 // 只用 Node 內建模組。外部動作（gh、systemctl、probe、家目錄、暫存目錄）由 deps 注入。
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,11 +10,17 @@ import { download, extract, verify } from "./fetch.mjs";
 import { dataBase, factoryId, rootOf, switchCurrent } from "./layout.mjs";
 import { writeManifestVersion } from "./manifest.mjs";
 import { pickPorts } from "./ports.mjs";
+import { HEALTH_MAX, linkVersion, swapBack, swapTo } from "./swap.mjs";
 import { renderUnit, unitName } from "./unit.mjs";
 
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const USAGE = "用法：node cli.mjs install --factory <工廠路徑> --version <版本> [--port N] [--annotate-port N] [--repo <owner/name>]";
+const USAGE = [
+  "用法：",
+  "  node cli.mjs install --factory <工廠路徑> --version <版本> [--port N] [--annotate-port N] [--repo <owner/name>]",
+  "  node cli.mjs update --factory <工廠路徑> [--version <版本>]",
+  "  node cli.mjs rollback --factory <工廠路徑>",
+].join("\n");
 
 class Fail extends Error {}
 
@@ -58,6 +64,11 @@ function probePort(port) {
     s.once("error", () => resolve(false));
     s.listen(port, "127.0.0.1", () => s.close(() => resolve(true)));
   });
+}
+
+async function httpHealth(port) {
+  const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) });
+  return res.text();
 }
 
 async function install(argv, deps) {
@@ -148,11 +159,100 @@ async function install(argv, deps) {
   deps.log(`  systemctl --user enable --now ${name}`);
 }
 
+// update、rollback 共用：找到那座工廠已裝的根目錄與設定。沒裝過就失敗，什麼都不寫。
+function installed(flags, deps) {
+  if (!flags.factory) throw new Fail(`缺 --factory\n${USAGE}`);
+  let factory;
+  try {
+    factory = (deps.realpath ?? realpathSync)(flags.factory);
+  } catch {
+    throw new Fail(`找不到工廠路徑：${flags.factory}`);
+  }
+  const id = factoryId(factory);
+  const root = rootOf(dataBase(deps.env, deps.home), id);
+  const configPath = join(root, "console.config.json");
+  if (!existsSync(configPath)) throw new Fail(`這座工廠還沒裝過（找不到 ${configPath}）。請先用 install。`);
+  let config;
+  try {
+    config = JSON.parse(readFileSync(configPath, "utf8"));
+  } catch (e) {
+    throw new Fail(`讀不了 console.config.json：${e.message}`);
+  }
+  const name = unitName(id);
+  return { factory, root, config, restart: () => deps.systemctl(["--user", "restart", name]) };
+}
+
+async function update(argv, deps) {
+  const flags = parseFlags(argv);
+  const { factory, root, config, restart } = installed(flags, deps);
+
+  // 沒給版本：只列版本，不寫任何東西
+  if (flags.version === undefined) {
+    const out = deps.gh(["release", "list", "--repo", config.repo]);
+    deps.log(`可用的版本（${config.repo}）：`);
+    deps.log(String(out ?? "").trimEnd());
+    deps.log("要更新請加 --version <版本>。");
+    return;
+  }
+  const version = flags.version;
+  if (!VERSION_RE.test(version)) throw new Fail(`--version 必須是 <數字>.<數字>.<數字>\n${USAGE}`);
+  const current = linkVersion(root, "current");
+  if (current === version) throw new Fail(`目前就是 ${version}，不用更新。`);
+  const releaseDir = join(root, "releases", version);
+  if (existsSync(releaseDir)) {
+    throw new Fail(`releases/${version} 已經在了（它可能是 previous）。要回到它請用 rollback。`);
+  }
+
+  const scratch = mkdtempSync(join(deps.tmpDir, "console-update-"));
+  let step = "download";
+  try {
+    const { archive, sha256File } = download({ gh: deps.gh, repo: config.repo, version, dest: scratch });
+    step = "verify";
+    verify(archive, sha256File);
+    step = "extract";
+    extract(archive, releaseDir);
+  } catch (e) {
+    rmSync(releaseDir, { recursive: true, force: true });
+    rmSync(`${releaseDir}.partial`, { recursive: true, force: true });
+    throw new Fail(`更新失敗，步驟 ${step}：${e.message}。原本的版本（${current ?? "無"}）沒有動。`);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+
+  const r = await swapTo({
+    root,
+    version,
+    port: config.port,
+    restart,
+    health: deps.health,
+    sleep: deps.sleep,
+  });
+  if (!r.ok) {
+    rmSync(releaseDir, { recursive: true, force: true });
+    throw new Fail(`更新失敗，步驟 health：${version} 重起後 ${HEALTH_MAX} 次檢查都沒回 ok。已切回 ${r.from} 並重起。`);
+  }
+  writeManifestVersion(factory, version);
+  deps.log(`已更新：${r.from} → ${r.to}`);
+  deps.log(`要退回請用：node cli.mjs rollback --factory ${factory}`);
+}
+
+async function rollback(argv, deps) {
+  const flags = parseFlags(argv);
+  const { factory, root, restart } = installed(flags, deps);
+  const r = swapBack({ root, restart });
+  if (!r) throw new Fail("沒有 previous 可以退回。什麼都沒動。");
+  writeManifestVersion(factory, r.to);
+  deps.log(`已退回：${r.from} → ${r.to}`);
+  deps.log("再執行一次 rollback 會回到原本的版本（" + r.from + "）。");
+}
+
 export async function main(argv, deps) {
   const d = {
     gh: (args) => execFileSync("gh", args, { encoding: "utf8" }),
     systemctl: (args) => execFileSync("systemctl", args, { encoding: "utf8" }),
     probe: probePort,
+    health: httpHealth,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     env: process.env,
     home: process.env.HOME ?? "",
     nodePath: process.execPath,
@@ -166,6 +266,14 @@ export async function main(argv, deps) {
   try {
     if (cmd === "install") {
       await install(rest, d);
+      return 0;
+    }
+    if (cmd === "update") {
+      await update(rest, d);
+      return 0;
+    }
+    if (cmd === "rollback") {
+      await rollback(rest, d);
       return 0;
     }
     throw new Fail(`不認得的指令：${cmd ?? "（沒有）"}\n${USAGE}`);

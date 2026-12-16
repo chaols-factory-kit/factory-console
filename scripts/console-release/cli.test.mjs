@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   statSync,
@@ -29,14 +30,15 @@ afterEach(() => {
 });
 
 // 假的發行檔：dist/server/main.js 一個檔
-function fakeRelease(version, { tamper = false } = {}) {
+function fakeRelease(version, { tamper = false, corrupt = false } = {}) {
   const d = tmp();
   const src = join(d, "src");
   mkdirSync(join(src, "dist", "server"), { recursive: true });
   writeFileSync(join(src, "dist", "server", "main.js"), "console.log(1)");
   const name = `factory-console-${version}.tgz`;
   const archive = join(d, name);
-  execFileSync("tar", ["-czf", archive, "-C", src, "."]);
+  if (corrupt) writeFileSync(archive, "不是 tar");
+  else execFileSync("tar", ["-czf", archive, "-C", src, "."]);
   const hash = createHash("sha256").update(readFileSync(archive)).digest("hex");
   writeFileSync(`${archive}.sha256`, `${tamper ? "0".repeat(64) : hash}  ${name}\n`);
   return { archive, name };
@@ -66,7 +68,14 @@ function setup({ user = "alice-zq91", tamper = false, version = "1.0.0" } = {}) 
   const sysCalls = [];
   const out = [];
   const errs = [];
+  const healthCalls = { n: 0, ok: true };
   const deps = {
+    health: async () => {
+      healthCalls.n++;
+      if (!healthCalls.ok) throw new Error("down");
+      return "ok";
+    },
+    sleep: async () => {},
     gh: fakeGh(fakeRelease(version, { tamper }), calls),
     systemctl: (args) => {
       sysCalls.push(args);
@@ -82,7 +91,7 @@ function setup({ user = "alice-zq91", tamper = false, version = "1.0.0" } = {}) 
     err: (s) => errs.push(s),
   };
   const base = join(home, ".local", "share");
-  return { deps, home, factory, calls, sysCalls, out, errs, base, user, version };
+  return { deps, home, factory, calls, sysCalls, out, errs, base, user, version, healthCalls };
 }
 
 function installArgs(s, extra = []) {
@@ -222,5 +231,154 @@ describe("install", () => {
   it("不認得的子指令：說明用法", async () => {
     const s = setup();
     expect(await main(["幹嘛"], s.deps)).not.toBe(0);
+  });
+
+  it("install 不打 health", async () => {
+    const s = setup();
+    await main(installArgs(s), s.deps);
+    expect(s.healthCalls.n).toBe(0);
+  });
+});
+
+// 已裝好 1.0.0 的狀態。之後的 gh 換成給定的新版本。
+async function installed(opts = {}) {
+  const s = setup();
+  await main(installArgs(s), s.deps);
+  const root = join(s.base, readdirSync(s.base)[0]);
+  const cfgPath = join(root, "console.config.json");
+  const sha = () => createHash("sha256").update(readFileSync(cfgPath)).digest("hex");
+  s.calls.length = 0;
+  s.sysCalls.length = 0;
+  s.out.length = 0;
+  s.healthCalls.n = 0;
+  const rel = fakeRelease("1.1.0", opts);
+  s.deps.gh = fakeGh(rel, s.calls);
+  const manifest = () => JSON.parse(readFileSync(join(s.factory, ".factory", "manifest.json"), "utf8")).console.version;
+  return { ...s, root, cfgPath, sha, manifest };
+}
+const updateArgs = (s, extra = []) => ["update", "--factory", s.factory, ...extra];
+const rollbackArgs = (s) => ["rollback", "--factory", s.factory];
+const link = (root, n) => readlinkSync(join(root, n));
+
+describe("update", () => {
+  it("沒給版本：只列版本，沒有任何寫入", async () => {
+    const s = await installed();
+    const before = files(s.base).sort();
+    const code = await main(updateArgs(s), s.deps);
+    expect(code).toBe(0);
+    expect(s.calls).toEqual([["release", "list", "--repo", "o/r"]]);
+    expect(s.sysCalls).toEqual([]);
+    expect(files(s.base).sort()).toEqual(before);
+    expect(s.manifest()).toBe("1.0.0");
+  });
+
+  it("成功：current/previous、console.version、config 位元組不變、health 至多 30 次", async () => {
+    const s = await installed();
+    const before = s.sha();
+    const code = await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    expect(code).toBe(0);
+    expect(link(s.root, "current")).toBe(join("releases", "1.1.0"));
+    expect(link(s.root, "previous")).toBe(join("releases", "1.0.0"));
+    expect(s.manifest()).toBe("1.1.0");
+    expect(s.sha()).toBe(before);
+    expect(s.healthCalls.n).toBeGreaterThan(0);
+    expect(s.healthCalls.n).toBeLessThanOrEqual(30);
+    expect(s.sysCalls).toEqual([["--user", "restart", expect.stringMatching(/^factory-console-orca-[0-9a-f]{6}\.service$/)]]);
+  });
+
+  it("health 一直失敗：切回舊版、console.version 不變、新目錄不留、health ≤ 30", async () => {
+    const s = await installed();
+    s.healthCalls.ok = false;
+    const code = await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("health");
+    expect(link(s.root, "current")).toBe(join("releases", "1.0.0"));
+    expect(existsSync(join(s.root, "previous"))).toBe(false);
+    expect(existsSync(join(s.root, "releases", "1.1.0"))).toBe(false);
+    expect(s.manifest()).toBe("1.0.0");
+    expect(s.healthCalls.n).toBeLessThanOrEqual(30);
+  });
+
+  it("下載失敗：說明 download，current 不變，不留新目錄", async () => {
+    const s = await installed();
+    s.deps.gh = () => {
+      throw new Error("no network");
+    };
+    const code = await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("download");
+    expect(link(s.root, "current")).toBe(join("releases", "1.0.0"));
+    expect(readdirSync(join(s.root, "releases"))).toEqual(["1.0.0"]);
+    expect(s.sysCalls).toEqual([]);
+  });
+
+  it("核對失敗：說明 verify，current 不變，不留新目錄", async () => {
+    const s = await installed({ tamper: true });
+    const code = await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("verify");
+    expect(link(s.root, "current")).toBe(join("releases", "1.0.0"));
+    expect(readdirSync(join(s.root, "releases"))).toEqual(["1.0.0"]);
+    expect(s.sysCalls).toEqual([]);
+  });
+
+  it("解開失敗：說明 extract，current 不變，不留新目錄", async () => {
+    const s = await installed({ corrupt: true });
+    const code = await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("extract");
+    expect(link(s.root, "current")).toBe(join("releases", "1.0.0"));
+    expect(readdirSync(join(s.root, "releases"))).toEqual(["1.0.0"]);
+    expect(s.sysCalls).toEqual([]);
+  });
+
+  it("沒裝過：失敗，什麼都不寫", async () => {
+    const s = setup();
+    const code = await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("install");
+    expect(s.calls).toEqual([]);
+    expect(existsSync(s.base)).toBe(false);
+  });
+
+  it("版本跟現在一樣：失敗，不下載", async () => {
+    const s = await installed();
+    const code = await main(updateArgs(s, ["--version", "1.0.0"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.calls).toEqual([]);
+  });
+});
+
+describe("rollback", () => {
+  it("沒有 previous：說明並結束，沒有任何寫入、不重起", async () => {
+    const s = await installed();
+    const before = files(s.base).sort();
+    const code = await main(rollbackArgs(s), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("previous");
+    expect(files(s.base).sort()).toEqual(before);
+    expect(s.sysCalls).toEqual([]);
+    expect(s.manifest()).toBe("1.0.0");
+  });
+
+  it("有 previous：互換、重起、console.version 回舊版、gh 0 次、health 0 次", async () => {
+    const s = await installed();
+    await main(updateArgs(s, ["--version", "1.1.0"]), s.deps);
+    s.calls.length = 0;
+    s.sysCalls.length = 0;
+    s.healthCalls.n = 0;
+    const before = s.sha();
+    const code = await main(rollbackArgs(s), s.deps);
+    expect(code).toBe(0);
+    expect(s.calls).toEqual([]);
+    expect(s.healthCalls.n).toBe(0);
+    expect(s.sysCalls.length).toBe(1);
+    expect(link(s.root, "current")).toBe(join("releases", "1.0.0"));
+    expect(link(s.root, "previous")).toBe(join("releases", "1.1.0"));
+    expect(s.manifest()).toBe("1.0.0");
+    expect(s.sha()).toBe(before);
+    // 連續退回兩次回到原版本
+    await main(rollbackArgs(s), s.deps);
+    expect(s.manifest()).toBe("1.1.0");
   });
 });
