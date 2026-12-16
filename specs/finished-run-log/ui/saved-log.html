@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>方案：站結束之後，「container」那一塊看存下來的 log</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --line: #d9dde3; --text: #1b1f24; --sub: #5b6470;
+    --run: #1c7ed6; --gray: #868e96; --bad: #c92a2a; --ok: #2b8a3e; --warn: #e8590c;
+    --log-bg: #11151a; --log-text: #d5dbe3; --log-dim: #7d8794;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171b; --card: #1d2227; --line: #343b43; --text: #e6e9ed; --sub: #9aa3ae; --log-bg: #0b0e11; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, "Noto Sans TC", sans-serif; }
+  .demo { background: #fff3bf; color: #5f3dc4; padding: 8px 16px; font-size: 12px; }
+  .demo b { margin-right: 8px; }
+  .demo button { margin: 2px 6px 2px 0; padding: 3px 10px; border: 1px solid #5f3dc4; background: #fff; color: #5f3dc4; border-radius: 4px; cursor: pointer; font: inherit; }
+  .demo button[aria-pressed="true"] { background: #5f3dc4; color: #fff; }
+  main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
+  .ghost { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 14px; color: var(--sub); margin-bottom: 16px; font-size: 12px; }
+  h2 { margin: 0; font-size: 18px; }
+  .sub { color: var(--sub); font-size: 12px; margin: 0 0 8px; }
+  .src { font-size: 11px; color: var(--sub); border-left: 3px solid var(--gray); padding-left: 8px; margin: 0 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: 12px; flex: none; }
+  .dot.run { background: var(--run); } .dot.gone { background: var(--gray); } .dot.bad { background: var(--bad); } .dot.ok { background: var(--ok); }
+  .name { font-weight: 600; word-break: break-all; }
+  .meta { color: var(--sub); font-size: 12px; }
+  .note { font-size: 12px; color: var(--sub); margin: 8px 0 4px; }
+  .note.err { color: var(--bad); }
+  .tag { font-size: 11px; border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; color: var(--sub); }
+  .tag.file { border-color: var(--warn); color: var(--warn); }
+  .rounds { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .rounds li { border-bottom: 1px solid var(--line); }
+  .rounds li:last-child { border-bottom: 0; }
+  .rounds button { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; flex-wrap: wrap; }
+  .rounds button:hover { background: rgba(127,127,127,.12); }
+  .rounds button[aria-current="true"] { background: rgba(28,126,214,.14); font-weight: 600; }
+  .rounds button:focus-visible { outline: 2px solid var(--run); outline-offset: -2px; }
+  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .log { background: var(--log-bg); color: var(--log-text); border-radius: 6px; margin-top: 8px; height: 260px; overflow: auto; padding: 8px 10px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .log .dim { color: var(--log-dim); }
+  a { color: var(--run); }
+</style>
+</head>
+<body>
+<div class="demo"><b>方案頁的控制項，不是畫面的一部分：</b><span id="switch"></span></div>
+<main>
+  <div class="ghost">（任務頁其他區塊不畫。這一頁只畫「container」那一塊，位置就是現在它的位置，不新增區塊。）</div>
+  <section aria-label="container" id="block"></section>
+  <div class="ghost">（下面接 PR、相關等區塊，不畫。）</div>
+</main>
+<script>
+// 全部是寫死的假資料。不連任何資料，不帶任何憑證。
+const LIMIT = 200;
+const LONG = "這是一行很長的輸出：" + "工人讀了 specs/finished-run-log/requirements.md 並逐條比對驗收條件，".repeat(6);
+const MASK = "GH_TOKEN=ghp_************************************（像憑證的字串，顯示前已遮掉）";
+const HTML = "<script>alert('這一行是文字，不會被當成 HTML 執行')<\/script>";
+function lines(n) {
+  const out = [];
+  for (let k = 0; k < n; k++)
+    out.push(`[${String(Math.floor(k / 60)).padStart(2, "0")}:${String(k % 60).padStart(2, "0")}] ` +
+      (k % 37 === 0 ? "Bash: npm test -- --run" : k % 23 === 0 ? "Read: src/web/detail/ContainerSlot.tsx" : k % 11 === 0 ? "Edit: src/web/detail/ContainerSlot.tsx" : "工人在想下一步"));
+  return out;
+}
+const SHORT = ["讀任務內文", "讀 CONTEXT.md", "寫 requirements.md", "npm test：失敗，3 個測試紅", "結束：失敗"];
+
+// 一輪：{ station, at, result: success|failure, file: ok|missing|unreadable|empty, lines, total, cut }
+const ROUNDS_MANY = [
+  { station: "實作", at: "2026-12-16 15:42", result: "failure", file: "ok", lines: [...lines(230), MASK, HTML, LONG], total: 233 },
+  { station: "實作", at: "2026-12-16 14:10", result: "success", file: "ok", lines: SHORT, total: SHORT.length },
+  { station: "規格", at: "2026-12-16 12:03", result: "success", file: "ok", lines: ["寫 design.md", "結束：成功"], total: 2 },
+  { station: "分辨", at: "2026-12-15 09:20", result: "success", file: "missing" },
+  { station: "分辨", at: "2026-12-15 09:01", result: "failure", file: "unreadable", reason: "讀檔失敗：權限不足" },
+  { station: "規格", at: "2026-12-14 18:30", result: "failure", file: "empty", lines: [], total: 0 },
+];
+const STATES = {
+  live: { label: "容器還在跑", src: "docker", count: "1 個容器在跑",
+    container: { name: "fac-fac-implement-1579-154210", up: "6 分 12 秒", lines: lines(40), total: 40 },
+    rounds: ROUNDS_MANY },
+  many: { label: "站結束，有存檔（多輪）", src: "file", count: "沒有容器在跑，有 6 輪存檔", rounds: ROUNDS_MANY },
+  missing: { label: "這一輪沒有存 log", src: "file", count: "沒有容器在跑，有 2 輪", pick: 0,
+    rounds: [{ station: "分辨", at: "2026-12-15 09:20", result: "success", file: "missing" },
+             { station: "分辨", at: "2026-12-15 09:01", result: "failure", file: "missing" }] },
+  none: { label: "這一筆完全沒有存檔", src: "none", count: "沒有容器在跑", last: "最後一輪：實作，失敗（取自動作紀錄，不另外存）", rounds: [] },
+  long: { label: "log 很長，帶憑證", src: "file", count: "沒有容器在跑，有 1 輪存檔",
+    rounds: [{ station: "驗證", at: "2026-12-16 16:00", result: "failure", file: "ok", lines: [...lines(230), MASK, HTML, LONG], total: 233 }] },
+  nodocker: { label: "讀不到 Docker，有存檔", src: "file", dockerError: "連不上 Docker：permission denied while trying to connect to the Docker daemon socket",
+    count: "讀不到 Docker，有 2 輪存檔", rounds: ROUNDS_MANY.slice(0, 2) },
+};
+const block = document.getElementById("block");
+const sw = document.getElementById("switch");
+let current = "many", picked = 0;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }  // 一律 textContent：log 是文字
+function resultMark(r) { return r === "success" ? "✓ 成功" : "✕ 失敗"; }
+
+function logBox(card, round) {
+  if (round.file === "missing") {
+    const m = el("div"); m.append(el("div", "name", "這一輪沒有存 log"));
+    m.append(el("div", "meta", "這一輪跑在存 log 的功能做好之前。這一輪做了什麼看「各站紀錄」的動作紀錄。"));
+    card.append(m); return;
+  }
+  if (round.file === "unreadable") {
+    card.append(el("div", "note err", `log 檔存在但讀不到：${round.reason}`)); return;
+  }
+  const shown = round.lines.slice(-LIMIT);
+  card.append(el("div", "note", round.total > shown.length ? `只顯示最後 ${LIMIT} 行，共 ${round.total} 行` : `共 ${round.total} 行`));
+  const box = el("div", "log"); box.tabIndex = 0; box.setAttribute("role", "log"); box.setAttribute("aria-label", "這一輪的 log");
+  if (shown.length === 0) box.append(el("span", "dim", "（還沒有輸出）")); else box.textContent = shown.join("\n");
+  card.append(box); box.scrollTop = box.scrollHeight;
+}
+
+function render() {
+  const st = STATES[current];
+  block.replaceChildren();
+  block.append(el("h2", null, "container"));
+  block.append(el("p", "sub", st.dockerError ? "讀不到 Docker" : st.count));
+  block.append(el("p", "src", st.container ? "來自 Docker，不是 GitHub。只能看，不能啟動或停止。" : "來自存下來的檔案（.factory/runs），不是 Docker，也不是 GitHub。只能看。"));
+
+  if (st.dockerError) {
+    const c = el("div", "card row"); c.append(el("span", "dot bad", "!"));
+    const t = el("div"); t.append(el("div", "name", "讀不到 Docker")); t.append(el("div", "note err", st.dockerError));
+    t.append(el("div", "meta", "這不等於沒有容器在跑。下面是存下來的檔案，不是即時的。")); c.append(t); block.append(c);
+  }
+  if (st.container) {
+    const card = el("div", "card"); const r = el("div", "row"); r.append(el("span", "dot run", "▶"));
+    const t = el("div"); t.append(el("div", "name", st.container.name)); t.append(el("div", "meta", `站：實作　跑了 ${st.container.up}`)); r.append(t);
+    r.append(el("span", "tag", "來自 Docker　跑中")); card.append(r);
+    card.append(el("div", "note", `共 ${st.container.total} 行`));
+    const box = el("div", "log"); box.tabIndex = 0; box.setAttribute("role", "log"); box.setAttribute("aria-label", "容器的 log");
+    box.textContent = st.container.lines.join("\n"); card.append(box); block.append(card);
+    block.append(el("div", "note", "容器結束後，下面這幾輪就是它存下來的檔案。"));
+  }
+  if (st.rounds.length === 0) {
+    const c = el("div", "card row"); c.append(el("span", "dot gone", "–"));
+    const t = el("div"); t.append(el("div", "name", "這一筆任務沒有存下來的 log"));
+    if (st.last) t.append(el("div", "meta", st.last));
+    t.append(el("div", "meta", "存 log 的功能做好之前跑的輪沒有檔案。這一輪做了什麼看「各站紀錄」的動作紀錄。")); c.append(t); block.append(c); return;
+  }
+  const idx = Math.min(picked, st.rounds.length - 1);
+  if (st.rounds.length > 1) {
+    const ul = el("ul", "rounds"); ul.setAttribute("aria-label", "選一輪");
+    st.rounds.forEach((r, i) => {
+      const li = el("li"); const b = el("button"); b.type = "button"; if (i === idx) b.setAttribute("aria-current", "true");
+      b.append(el("span", null, i === idx ? "▸" : " "));
+      b.append(el("span", "mono", r.at)); b.append(el("span", null, r.station));
+      b.append(el("span", null, resultMark(r.result)));
+      if (r.file === "missing") b.append(el("span", "tag", "沒有存 log"));
+      if (r.file === "unreadable") b.append(el("span", "tag", "讀不到"));
+      if (i === 0) b.append(el("span", "tag", "最後一輪"));
+      b.onclick = () => { picked = i; render(); };
+      li.append(b); ul.append(li);
+    });
+    block.append(ul);
+  }
+  const r = st.rounds[idx]; const card = el("div", "card"); const hd = el("div", "row");
+  hd.append(el("span", `dot ${r.result === "success" ? "ok" : "bad"}`, r.result === "success" ? "✓" : "✕"));
+  const t = el("div"); t.append(el("div", "name", `${r.station}　${r.at}`)); t.append(el("div", "meta", `${resultMark(r.result)}（取自動作紀錄）`)); hd.append(t);
+  hd.append(el("span", "tag file", "存下來的檔案")); card.append(hd);
+  logBox(card, r); block.append(card);
+}
+
+Object.entries(STATES).forEach(([k, v]) => {
+  const b = el("button", null, v.label); b.setAttribute("aria-pressed", String(k === current));
+  b.onclick = () => { current = k; picked = v.pick ?? 0; sw.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); render(); };
+  sw.append(b);
+});
+render();
+</script>
+</body>
+</html>
