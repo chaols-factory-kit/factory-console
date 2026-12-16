@@ -10,6 +10,7 @@
   - _Requirements: 4.1, 4.2_
   - _Boundary: 初始資料與預覽情境_
   - _偏離原計畫：「輪數比套用前多」要兩次輪詢才看得到，靜態的 `seed:verify` 查不到，所以檢查只看「開始時間不早於 place.since」。輪數那一條留給預覽與後面的單元測試。_
+  - _偏離原計畫：第 3 塊的預覽證據退回，原因是動作紀錄放在 `seed/traces/`，打開頁面時那一輪就已經有，輪數沒有比套用前多，補顯示永遠不開。改成會補那一筆的動作紀錄放 `seed/poll/hold-fast-traces/`，變化檔 `hold-fast.json` 用 `traces` 指到它，`/api/poll` 套用變化時才把它接進來；`seed:verify` 現在也檢查輪數比打開頁面時多。_
 - [x] 1.2 `seed:verify` 檢查與預覽情境登記
   - `scripts/seed-verify.mjs` 的變化檔清單加 `hold-fast`，加兩條檢查（design 6.3）
   - `scripts/seed-verify.test.mjs` 加對應的失敗案例
@@ -28,14 +29,15 @@
   - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.2, 3.4_
   - _Boundary: 補顯示判斷_
 
-- [ ] 3. 補顯示的畫面（等 2 的 `runHold.ts`；要錄畫面，等 1 的初始資料）
-- [ ] 3.1 hook 接上產線圖
+- [x] 3. 補顯示的畫面（等 2 的 `runHold.ts`；要錄畫面，等 1 的初始資料）
+- [x] 3.1 hook 接上產線圖
   - 新增 `src/web/map/useRunHold.ts`，步驟照 design 6.2（`useLayoutEffect`、`HOLD_MS` 計時器、卸載清掉）
   - 改 `src/web/map/PipelineMap.tsx`：畫每一框、`bandIsEmpty`、`bandCount`、`useMoveFlash` 改吃顯示清單；`closed`、`autos`、`familyOf` 照真實 `tasks`
   - 改 `src/web/Home.test.tsx`：加 design 第 9 節元件、紀錄、請求預算三層的測試
   - 可觀察完成狀態：換 `tasks` 之後，符合條件的卡片 1 秒內還在原本那一框、有進行中的 class、沒有 `data-flash`；1 秒後在新的一框而且有 `data-flash`；同次兩筆各自補；補顯示期間又換到更後面的框，1 秒後在最新的框、只停一次；補顯示期間關掉的任務，卡片消失、沒有 `data-flash`；補顯示期間狀態列、等你清單、右欄的筆數照真實資料；第一次掛上與卸載再掛上都不補；減少動態時照樣停 1 秒；補顯示期間與之後寫入三種瀏覽器儲存的次數是 0，`fetch` 次數與沒有補顯示時相同。`npm test` 綠
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
   - _Boundary: 補顯示的畫面_
+  - _偏離原計畫：design 6.2 寫「layout effect 裡算新的補顯示再 `setHolds`」。實測 layout effect 的 `setState` 會先沖掉第一次 render 的 passive effect，換框閃會看到「已換框」而閃一次。所以新開的補顯示在 render 就用 `useMemo` 算進顯示清單，layout effect 只負責存進 state、設計時器、記快照。條件 7 只檢查這一份畫得出的集合（第 2 塊已記）。_
   - 驗證站證據：預覽用 `change:hold-fast`，錄會補的那一筆在原本那一站進行中約 1 秒再換框並閃，不補的那一筆直接換框；手機寬度錄一次
 
 ## 跟別的規格重疊

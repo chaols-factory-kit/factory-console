@@ -510,15 +510,24 @@ describe("seed-verify", () => {
         return r;
       });
 
+    const TRACE = "poll/hold-fast-traces/t321-hold-fast-triage.json";
+
     it("拿掉動作紀錄，沒有該補的就失敗並指出檔名與 0 筆", async () => {
-      const r = await withTraces((dir) => drop(dir, "traces/t321-hold-fast-triage.json"), `${NAME} 套用後要有至少 1 筆該補的`);
+      const r = await withTraces((dir) => drop(dir, TRACE), `${NAME} 套用後要有至少 1 筆該補的`);
       expect(r.stderr).toContain("符合 0 筆");
+    });
+
+    it("那一輪打開頁面時就有（放在 traces/），輪數沒有變多，就不算該補的", async () => {
+      await withTraces((dir) => {
+        put(dir, "traces/t321-hold-fast-triage.json", read(dir, TRACE));
+        drop(dir, TRACE);
+      }, `${NAME} 套用後要有至少 1 筆該補的`);
     });
 
     it("兩筆都換成有動作紀錄，沒有不補的就失敗並指出檔名與 0 筆", async () => {
       const r = await withTraces((dir) => {
-        const text = read(dir, "traces/t321-hold-fast-triage.json");
-        put(dir, "traces/t322-hold-fast-triage.json", text.replaceAll("321", "322"));
+        const text = read(dir, TRACE);
+        put(dir, "poll/hold-fast-traces/t322-hold-fast-triage.json", text.replaceAll("321", "322"));
       }, `${NAME} 套用後要有至少 1 筆不補的`);
       expect(r.stderr).toContain("符合 0 筆");
       expect(r.stderr).not.toContain("要有至少 1 筆該補的");
@@ -526,8 +535,7 @@ describe("seed-verify", () => {
 
     it("動作紀錄的開始時間早於 place.since 就不算該補的", async () => {
       await withTraces((dir) => {
-        const p = "traces/t321-hold-fast-triage.json";
-        put(dir, p, read(dir, p).replaceAll("17961993", "17961000"));
+        put(dir, TRACE, read(dir, TRACE).replaceAll("17961993", "17961000"));
       }, `${NAME} 套用後要有至少 1 筆該補的`);
     });
 
@@ -886,7 +894,7 @@ describe("seed-verify", () => {
 
   // 動作紀錄的十種情況：把那一種的檔案移走，要失敗並指出缺哪一種。
   const traceCases = [
-    ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json", "t321-hold-fast-triage.json"]],
+    ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json"]],
     ["一站至少 12 輪", ["t112-implement-many-rounds.json"]],
     ["失敗至少 2 輪的一站", ["t112-implement-many-rounds.json"]],
     ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json"]],

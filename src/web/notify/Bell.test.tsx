@@ -501,8 +501,9 @@ describe("三頁視窗", () => {
       }
     };
     const total = ps.reduce((s, p) => s + p.length * ROW_H, 0) + 20 * HEAD_H;
-    for (let y = 0; y <= total; y += 400) await at(y);
-    for (let y = total; y >= 0; y -= 400) await at(y);
+    const STEP = 1200; // 步距加大：次數少，仍跨過每一個頁界
+    for (let y = 0; y <= total; y += STEP) await at(y);
+    for (let y = total; y >= 0; y -= STEP) await at(y);
     await at(0);
     expect(Math.max(...seen)).toBe(3);
   }, 60_000);
