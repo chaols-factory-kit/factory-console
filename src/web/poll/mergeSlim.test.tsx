@@ -216,7 +216,10 @@ const READERS: Record<string, string> = {
   "line/graph.ts": "任務頁的線：同 StationTabs，空陣列畫出空圖，不丟錯",
   "mobile/MobileAnswer.tsx": "只對完整版：手機不啟動 poll，用 /api/load 的完整版",
   "map/runHold.ts": "只讀開著的任務（精簡版只有已關掉的）：先判 state 與 place；find 得 undefined 或 trace 是 null 時當沒有證據，不補",
-  "task/DecideTab.tsx": "只對完整版：TaskRoute 用 useFullTask 把精簡版換成完整版才傳進來；讀取中與失敗畫面不畫分頁，不讀站與時間線",
+  "task/TaskPage.tsx": "只對完整版：full.state 不是 ready（讀取中與失敗）時不畫分頁，也不讀站；找不到那一站時 StationFoot 當沒有紀錄",
+  "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",
+  "task/stations/Triage.tsx": "只對完整版：掛在任務頁的分辨站，同 TaskPage；find 得 undefined 或沒有留言時寫沒有留言，不丟錯",
+  "task/DecideTab.tsx":"只對完整版：TaskRoute 用 useFullTask 把精簡版換成完整版才傳進來；讀取中與失敗畫面不畫分頁，不讀站與時間線",
 };
 
 function webSources(dir: string, out: string[] = []): string[] {

@@ -1916,6 +1916,14 @@
 }
 .handling-tab-count { margin-left: 2px; font-weight: 700; }
 .handling-tabpanel { min-width: 0; }
+
+/* 不等決定的站（task-line-tabs 第 4 塊）：一輪一段、每一站最下面的收合紀錄。 */
+.station-panel-body { display: grid; gap: 12px; }
+.rounds { display: grid; gap: 6px; }
+.round > summary { cursor: pointer; font-weight: 600; }
+.station-foot { display: grid; gap: 6px; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--mantine-color-default-border); }
+.station-foot > details > summary { cursor: pointer; }
+.station-decide { margin-top: 12px; }
 .handling-kind { font-weight: 700; }
 .waiting-card-parked,
 .waiting-card-auto {

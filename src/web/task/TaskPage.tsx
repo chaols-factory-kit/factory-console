@@ -6,7 +6,7 @@ import { STATION_META, stationStates, stationOfKey, type StationKey } from "../.
 import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import { CacheNote } from "../detail/CacheNote.tsx";
-import type { SpecState } from "../detail/Now.tsx";
+import { Now, type SpecState } from "../detail/Now.tsx";
 import { StationTabs } from "../detail/StationTabs.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
@@ -20,8 +20,11 @@ import { clickable, LineTabs } from "./LineTabs.tsx";
 import { Moved } from "./Moved.tsx";
 import { taskStationHref } from "./stationHref.ts";
 import { TaskHead } from "./TaskHead.tsx";
-import { TaskTab } from "./TaskTab.tsx";
-import { TraceTab } from "./TraceTab.tsx";
+import { Implement } from "./stations/Implement.tsx";
+import { Intake } from "./stations/Intake.tsx";
+import { Ship } from "./stations/Ship.tsx";
+import { Triage } from "./stations/Triage.tsx";
+import { StationFoot } from "./StationFoot.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -230,8 +233,8 @@ function TaskPageBody({
               spec={spec}
               onSpecDone={onSpecDone}
               glossary={glossary}
-              now={now}
               queueCache={queueCache}
+              lineCurrent={states.current}
             />
           </div>
         </div>
@@ -256,11 +259,12 @@ function Panel({
   spec,
   onSpecDone,
   glossary,
-  now,
   queueCache,
+  lineCurrent,
 }: {
   station: StationKey;
   waitingStation: StationKey | null;
+  lineCurrent: StationKey;
   task: Task;
   tasks: Task[];
   queue: Task[];
@@ -273,15 +277,36 @@ function Panel({
   spec: SpecState;
   onSpecDone: () => void;
   glossary: GlossaryState;
-  now: string;
   queueCache: React.MutableRefObject<Held | null>;
 }): ReactNode {
   if ((task as { line?: Task["line"] }).line == null) return <Removed />;
-  if (station === "intake") {
-    return <TaskTab task={task} tasks={tasks} relation={relation} relations={relations} glossary={glossary} parent={parent} />;
-  }
-  if (station === "ship") {
-    return <TraceTab task={task} tasks={tasks} relations={relations} now={now} queueCache={queueCache} />;
+  if (station === "intake" || station === "triage" || station === "implement" || station === "ship") {
+    const body =
+      station === "intake" ? (
+        <Intake task={task} tasks={tasks} relation={relation} relations={relations} />
+      ) : station === "triage" ? (
+        <Triage task={task} />
+      ) : station === "implement" ? (
+        <Implement task={task} repo={repo} />
+      ) : (
+        <Ship task={task} queueCache={queueCache} />
+      );
+    return (
+      <>
+        {body}
+        {/* 這一站停下來等你：決定的按鈕還在 Now 裡。第 5 塊換成底部動作列。 */}
+        {station === waitingStation ? (
+          <div className="station-decide" data-part="decide">
+            <Now task={task} spec={spec} onSpecDone={onSpecDone} />
+          </div>
+        ) : null}
+        <StationFoot
+          task={task}
+          station={task.line.stations.find((s) => s.station === stationOfKey(station))}
+          isCurrent={station === lineCurrent}
+        />
+      </>
+    );
   }
   if (station === waitingStation) {
     return (
