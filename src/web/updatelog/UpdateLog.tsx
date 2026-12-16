@@ -245,6 +245,11 @@ export function UpdateLog(): ReactNode {
     if (window.location.hash !== target && /^#\/update-log\/?(?:\?|$)/.test(window.location.hash)) window.history.replaceState(null, "", target);
   }, []);
 
+  // 網址帶來的篩選也記進記憶體，從規格頁返回時沒有查詢參數也能還原。
+  useEffect(() => {
+    viewState.filter = filter;
+  }, [filter]);
+
   // 離開時的捲動位置放記憶體。
   useEffect(() => {
     const onScroll = (): void => {
