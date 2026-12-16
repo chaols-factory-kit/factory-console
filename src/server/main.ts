@@ -31,6 +31,7 @@ import { createGithubSource, createOctokitFromCredential, type OctokitLike } fro
 import { createQuotaOctokit, createQuotaTracker, type QuotaTracker } from "./source/quota.ts";
 import { createSeedSource } from "./source/seed.ts";
 import { cachePath, createDiskStore } from "./source/disk-store.ts";
+import { createUpdateLogStore } from "./update-log/snapshot.ts";
 import type { CacheControl, DiskStore, ReadSource } from "./source/types.ts";
 
 // 寫死。不從設定讀。
@@ -347,6 +348,13 @@ async function main(): Promise<void> {
         }
       : {}),
     ...(monitorLogWriter ? { monitorLog: monitorLogWriter } : {}),
+    ...(store
+      ? {
+          updateLogStore: createUpdateLogStore({
+            file: join(dirname(cachePath(homedir(), owner, name)), `${owner}__${name}.update-log.json`),
+          }),
+        }
+      : {}),
     line,
     standing: standingDirs(config, root),
     usage: usageDirs(config, root),

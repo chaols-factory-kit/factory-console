@@ -2,6 +2,16 @@
 
 export type UpdateLogKind = "feature" | "bug" | "copy";
 
+export interface EvidenceRef {
+  // 證據在哪個 PR 的資料夾
+  pull: number;
+  // 相對 pr-<編號>/，給 /api/pulls/:n/evidence/* 讀
+  path: string;
+  kind: "image" | "video";
+  // 檔名，照顯示，不改寫
+  name: string;
+}
+
 export interface UpdateLogItem {
   // 主任務編號
   issue: number;
@@ -18,9 +28,18 @@ export interface UpdateLogItem {
   minor: boolean;
   // 漏寫
   missing: boolean;
+  // 已合併 PR 的證據（主任務與子任務）。沒有就是 []
+  evidence: EvidenceRef[];
 }
 
-export type UpdateLogResponse = { items: UpdateLogItem[] };
+export interface UpdateLogResponse {
+  items: UpdateLogItem[];
+  // 這份結果是什麼時候算的，ISO 8601
+  built_at: string;
+  // 背景正在更新
+  refreshing: boolean;
+  refresh_error: { at: string; message: string } | null;
+}
 
 // GET /api/specs 的一筆。手機的規格清單還在用（第 3 塊換掉）。
 export interface SpecItem {

@@ -34,6 +34,7 @@ import { registerUsageReportsRoutes, type ReportsDirs } from "./routes/usage-rep
 import { registerVersionRoutes } from "./routes/version.ts";
 import { registerReadRoutes, type LineContext } from "./routes/read.ts";
 import type { CacheControl, ReadSource } from "./source/types.ts";
+import type { UpdateLogStore } from "./update-log/snapshot.ts";
 
 export interface AppOptions {
   port: number;
@@ -86,6 +87,8 @@ export interface AppOptions {
   machine?: MachineSampler;
   // 讀一個 commit 的 committer 時間。由 main.ts 在 github 模式注入；沒給 /api/version 回 { commit: null }。
   fetchCommitTime?: (commit: string) => Promise<string>;
+  // 更新日誌結果快取的磁碟副本。由 main.ts 在 github 模式注入；沒給就只放記憶體。
+  updateLogStore?: UpdateLogStore;
 }
 
 // design B1「路由」那張表裡全部的 POST。表外的路徑回 404。
@@ -163,7 +166,7 @@ export function createApp(opts: AppOptions): Hono {
   // 頭像代抓：只放行設定帳號，不帶憑證。
   registerAvatarRoutes(app, { account: opts.line?.account ?? null });
 
-  registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort);
+  registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
   registerRefreshRoutes(app, { reader: opts.reader, cache: opts.cache });
   registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
   // 通知：通知路由用自己的暫存；與 poll 共用一份輪詢暫存。
