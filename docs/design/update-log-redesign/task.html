@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>任務頁 · 規格站 · 畫面稿</title><link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="spec.css"></head><body>
+<nav><b>Fac Console</b><div><span>產線</span><span class="on">待決定</span><span>已完成</span><span>更新日誌</span><span>前情知識</span><span>用量</span></div></nav>
+<main class="sp task-page"><div class="demo" id="demo"></div><div class="crumb">產線 / 規格關卡 / <span id="num"></span></div><header class="hd" id="hd"></header>
+<div class="st7" aria-label="七站"><span>✓ 分辨</span><span class="on">規格 <small>等你決定</small></span><span>實作 <small>還沒走到</small></span><span>審查 <small>還沒走到</small></span><span>驗證 <small>還沒走到</small></span><span>上線 <small>還沒走到</small></span><span>監控 <small>還沒走到</small></span></div>
+<div class="tabs" role="tablist" aria-label="規格文件" id="tabs"></div>
+<div class="bd"><div class="toc"><details id="tocd"><summary>目錄</summary><div id="toc"></div></details></div><article class="doc" id="doc" role="tabpanel"></article></div>
+<div class="dock" id="dock"></div></main>
+<script src="data.js"></script><script src="ui.js"></script><script src="shared.js"></script><script src="marked.umd.js"></script><script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"></script><script>
+const Q=new URLSearchParams(location.search),it=ITEMS.find(i=>i.n===+(Q.get('n')||1402)),G=['requirements','design','tasks'],GN={requirements:'需求',design:'設計',tasks:'拆單'};
+window.WAIT=G.includes(Q.get('s'))?Q.get('s'):'design';const wi=G.indexOf(WAIT);
+$('#demo').innerHTML='畫面稿切換，停在：'+G.map(g=>`<a href="?n=${it.n}&s=${g}" ${g===WAIT?'aria-current="true"':''}>${GN[g]}等你核准</a>`).join('');
+$('#num').textContent='#'+it.n;$('#hd').innerHTML=`<h1>${esc(it.t)}</h1><div class="meta"><span class="k ${it.k}">${K[it.k]}</span><span class="lbl">等你看${GN[WAIT]}，核准或退回</span><span>已等 2 小時</span></div>`;
+const tab=(t,l,s,w,off)=>`<button role="tab" data-t="${t}" ${off?'disabled':''}>${l}${s?`<small class="${w?'w':''}">${s}</small>`:''}</button>`;
+const gt=g=>{const i=G.indexOf(g);return tab(g,GN[g],i<wi?'已核准':i===wi?'等你核准':'還沒寫',i===wi,i>wi)};
+$('#tabs').innerHTML=gt('requirements')+tab('ui','畫面','')+gt('design')+gt('tasks');
+const dock=$('#dock');function plain(){dock.innerHTML=`<b>${GN[WAIT]}：等你核准<span id="nx">核准之後${['接著寫設計','接著拆單','開始實作'][wi]}</span></b><button class="btn" id="back">退回</button><button class="btn p" id="ok">核准</button>`;$('#back').onclick=ret;$('#ok').onclick=()=>{dock.innerHTML=`<b>${GN[WAIT]}已核准<span>畫面稿，沒有真的送出</span></b><button class="btn" id="un">重來</button>`;$('#un').onclick=plain}}
+function ret(){dock.innerHTML=`<div class="why2"><label for="rs"><strong>退回${GN[WAIT]}的原因</strong></label><textarea id="rs"></textarea></div><b></b><button class="btn" id="no">取消</button><button class="btn p" id="go" disabled>送出退回</button>`;$('#rs').focus();$('#rs').oninput=e=>$('#go').disabled=!e.target.value.trim();$('#no').onclick=plain;$('#go').onclick=()=>{dock.innerHTML=`<b>${GN[WAIT]}已退回<span>畫面稿，沒有真的送出</span></b><button class="btn" id="un">重來</button>`;$('#un').onclick=plain}}
+plain();
+</script><script src="doc.js"></script><script>load(WAIT);</script></body></html>

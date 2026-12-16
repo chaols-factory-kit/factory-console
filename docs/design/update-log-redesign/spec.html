@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>規格 · 畫面稿</title><link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="spec.css"></head><body>
+<nav><b>Fac Console</b><div><span>產線</span><span>待決定</span><span>已完成</span><span class="on">更新日誌</span><span>前情知識</span><span>用量</span></div></nav>
+<main class="sp"><a class="back" href="index.html" id="back">← 更新日誌</a><header class="hd" id="hd"></header>
+<div class="tabs" role="tablist" aria-label="規格文件"><button role="tab" data-t="requirements">需求</button><button role="tab" data-t="ui">畫面</button><button role="tab" data-t="design">設計</button><button role="tab" data-t="tasks">拆單</button></div>
+<div class="bd"><div class="toc"><details id="tocd"><summary>目錄</summary><div id="toc"></div></details></div><article class="doc" id="doc" role="tabpanel"></article></div></main>
+<script src="data.js"></script><script src="ui.js"></script><script src="shared.js"></script><script src="marked.umd.js"></script><script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"></script><script>
+const it=ITEMS.find(i=>i.n===+new URLSearchParams(location.search).get('n'))||ITEMS.find(i=>i.n===1402);it.d=new Date(it.at);document.title=it.t;
+$('#back').onclick=e=>{if(document.referrer.startsWith(location.origin)&&history.length>1){e.preventDefault();history.back()}};
+{const n=innerWidth>860?6:4,rest=it.m.length-n,v=it.m.findIndex(m=>vid(m[0])),a=it.m.map((_,x)=>x).slice(0,n);if(v>=n)a[n-1]=v;const f=it.m.findIndex((_,x)=>!a.includes(x));
+$('#hd').innerHTML=`<h1>${esc(it.t)}</h1><div class="meta"><span class="k ${it.k}">${K[it.k]}</span><span>${day(it.d)}上線</span><a href="http://localhost:4870/#/task/${it.n}">任務 #${it.n}</a></div>${it.s?`<p>${esc(it.s)}</p>`:'<p></p>'}<div class="ms">${a.map(x=>`<button class="m ${vid(it.m[x][0])?'play':''}" data-o="${it.n},${x}" aria-label="${esc(it.m[x][1])}">${thumb(it.m[x][0])}</button>`).join('')}${rest>0?`<button class="m more" data-o="${it.n},${f}">+${rest}</button>`:''}</div>`;watch($('#hd'))}
+</script><script src="doc.js"></script><script>
+load(NAMES[location.hash.slice(1)]?location.hash.slice(1):'requirements');
+</script></body></html>

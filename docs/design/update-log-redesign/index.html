@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>更新日誌 · 畫面稿</title>
+<link rel="stylesheet" href="shared.css"></head><body>
+<nav><b>Fac Console</b><div><span>產線</span><span>待決定</span><span>已完成</span><span class="on">更新日誌</span><span>前情知識</span><span>用量</span></div></nav>
+<main><div class="bar" id="bar">
+<div class="dd"><button class="ctl" data-dd="kind">類型</button><div class="pop" id="p-kind" hidden></div></div>
+<div class="dd"><button class="ctl" data-dd="ev">證據</button><div class="pop" id="p-ev" hidden></div></div>
+<input class="ctl" type="search" id="q" aria-label="搜尋" placeholder="搜尋">
+</div>
+<div id="list"></div><div class="pager" id="pager"></div></main>
+
+<script src="data.js"></script><script src="shared.js"></script><script>
+const opened=new Set;
+for(const i of ITEMS){i.d=new Date(i.at);const w=new Date(i.d);w.setHours(0,0,0,0);w.setDate(w.getDate()-(w.getDay()+6)%7);i.w=key(w)}
+const st={kind:new Set,ev:new Set,q:'',w:0};
+const evOf=i=>i.m.length?[i.m.some(m=>!vid(m[0]))&&'png',i.m.some(m=>vid(m[0]))&&'webm'].filter(Boolean):['none'];
+const ok=i=>(!st.kind.size||st.kind.has(i.k))&&(!st.ev.size||evOf(i).some(e=>st.ev.has(e)))&&(!st.q||(i.t+i.s).toLowerCase().includes(st.q)||String(i.n).includes(st.q.replace('#','')));
+const slots=()=>{const w=innerWidth;return w>=1200?4:w>=980?3:w>760?2:Math.max(2,Math.floor((w-110)/78))};
+function pics(i){let n=slots();if(i.minor&&innerWidth>760)n=Math.min(n,2);const v=i.m.findIndex(m=>vid(m[0]));let a=i.m.map((_,x)=>x).slice(0,n);
+ if(v>=n)a[n-1]=v; // 有錄影就留一格給它
+ const rest=i.m.length-a.length,first=i.m.findIndex((_,x)=>!a.includes(x));
+ return a.map(x=>`<button class="m ${vid(i.m[x][0])?'play':''}" data-o="${i.n},${x}" aria-label="${esc(i.m[x][1])}">${thumb(i.m[x][0])}</button>`).join('')+(rest>0?`<button class="m more" data-o="${i.n},${first}" aria-label="還有 ${rest} 個">+${rest}</button>`:'')}
+const row=i=>`<div class="row ${i.minor?'minor':''}"><span class="k ${i.k}">${K[i.k]}</span>${i.s?`<button class="x t" data-x="${i.n}" aria-expanded="${opened.has(i.n)}"><span>${esc(i.t)}</span></button>`:`<div class="x t"><span>${esc(i.t)}</span></div>`}<div class="ms">${pics(i)}</div><a class="go" href="${i.spec?`spec.html?n=${i.n}`:`http://localhost:4870/#/task/${i.n}`}" aria-label="${i.spec?'看規格':'看任務'}：${esc(i.t)}">${i.spec?'看規格':'看任務'}</a>${i.s?`<div class="body" ${opened.has(i.n)?'':'hidden'}><p>${esc(i.s)}</p></div>`:''}</div>`;
+const wl=w=>{const a=new Date(w+'T00:00'),b=new Date(a);b.setDate(b.getDate()+6);return `${a.getMonth()+1}/${a.getDate()} – ${b.getMonth()+1}/${b.getDate()}`};
+const days=new Set,lab=(n,on)=>on?`收起這 ${n} 則`:`還有 ${n} 則`;
+// 重點先列；小事收在當天最後一則重點下面。沒有重點的那天、正在篩選或搜尋時，直接列出來。
+function group(a,filt){const R=a.filter(i=>!i.minor),M=a.filter(i=>i.minor),k=key(a[0].d),on=days.has(k);if(!M.length||!R.length||filt)return[...R,...M].map(row).join('');
+ return R.map(row).join('')+`<button class="rest" data-r="${k}" data-c2="${M.length}" aria-expanded="${on}">${lab(M.length,on)}</button><div ${on?'':'hidden'}>${M.map(row).join('')}</div>`}
+function draw(){const hit=ITEMS.filter(ok),filt=st.kind.size||st.ev.size||st.q;const ws=[...new Set(hit.map(i=>i.w))];st.w=Math.min(st.w,Math.max(0,ws.length-1));
+ const show=filt?hit:hit.filter(i=>i.w===ws[st.w]),g=new Map;for(const i of show){const k=key(i.d);g.has(k)||g.set(k,[]);g.get(k).push(i)}
+ $('#list').innerHTML=show.length?'<div class="card">'+[...g.values()].map(a=>`<section><h2>${day(a[0].d)}　${a.length} 則</h2>${group(a,filt)}</section>`).join('')+'</div>':'<div class="empty">沒有符合的更新</div>';watch($('#list'));
+ $('#pager').innerHTML=filt?(show.length?`<span class="n">共 ${show.length} 則</span>`:''):`<button class="ctl" data-w="${st.w-1}" ${st.w?'':'disabled'}>‹ 較新一週</button><div class="dd"><button class="ctl" data-dd="week">${wl(ws[st.w])}</button><div class="pop" id="p-week" style="top:auto;bottom:40px" hidden>${ws.map((w,x)=>`<button class="opt" data-w="${x}" aria-current="${x===st.w}">${wl(w)}<i>${hit.filter(i=>i.w===w).length} 則</i></button>`).join('')}</div></div><button class="ctl" data-w="${st.w+1}" ${st.w<ws.length-1?'':'disabled'}>較舊一週 ›</button>`;
+ for(const [f,n] of [['kind','類型'],['ev','證據']]){const L=f==='kind'?K:EV;$(`[data-dd=${f}]`).innerHTML=n+(st[f].size?`<em>${[...st[f]].map(x=>L[x]).join('、')}</em>`:'');
+  const base=ITEMS;$('#p-'+f).innerHTML=Object.entries(L).map(([k,l])=>`<label><input type="checkbox" data-f="${f}" value="${k}" ${st[f].has(k)?'checked':''}>${f==='kind'?`<span class="dot ${k}"></span>`:''}${l}<i>${base.filter(i=>f==='kind'?i.k===k:evOf(i).includes(k)).length}</i></label>`).join('')+`<button class="clear" data-c="${f}">清除</button>`}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
+const shut=x=>document.querySelectorAll('.pop').forEach(p=>{if(p!==x)p.hidden=true});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.target.closest('.dd'))shut();if(!t)return;const d=t.dataset;
+ if(d.dd){const p=$('#p-'+d.dd);shut(p);p.hidden=!p.hidden}else if(d.c){st[d.c].clear();draw()}else if(d.w!==undefined){st.w=+d.w;draw();scrollTo(0,0)}else if(d.r){const on=!days.has(d.r);on?days.add(d.r):days.delete(d.r);t.setAttribute('aria-expanded',on);t.textContent=lab(+d.c2,on);t.nextElementSibling.hidden=!on}else if(d.x){const n=+d.x,on=!opened.has(n);on?opened.add(n):opened.delete(n);t.setAttribute('aria-expanded',on);t.closest('.row').querySelector('.body').hidden=!on}});
+document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f){e.target.checked?st[f].add(e.target.value):st[f].delete(e.target.value);draw()}});
+$('#q').oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
+let sl=slots();addEventListener('resize',()=>{if(slots()!==sl){sl=slots();draw()}});draw();
+</script></body></html>
