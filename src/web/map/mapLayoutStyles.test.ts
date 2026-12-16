@@ -114,7 +114,7 @@ describe("產線圖的寬度與展開", () => {
     expect(d, "桌面的 data-empty 規則").not.toBe("");
     expect(d).toMatch(/flex:\s*0\.001 1 40px;/);
     expect(d).toMatch(/min-width:\s*40px;/);
-    expect(d).toContain("max-width: calc((100% - 56px) / 8);");
+    expect(d).toContain("max-width: calc((100% - 48px) / 7);");
     expect(d).toMatch(/container-type:\s*inline-size;/);
     expect(d).not.toContain("--need");
   });
@@ -135,15 +135,15 @@ describe("產線圖的寬度與展開", () => {
     expect(block(".map-box[data-resting] .box-head")).toMatch(/flex-wrap:\s*nowrap;/);
   });
 
-  it("空帶是八欄等寬的格線，框照 --col／--span 放", () => {
+  it("空帶是七欄等寬的格線，框照 --col／--span 放", () => {
     expect(block(".map-grid[data-band-empty]")).toMatch(/display:\s*grid;/);
-    expect(block(".map-grid[data-band-empty]")).toContain("repeat(8, minmax(0, 1fr))");
+    expect(block(".map-grid[data-band-empty]")).toContain("repeat(7, minmax(0, 1fr))");
     expect(block(".map-box[data-resting]")).toContain("grid-column");
     expect(block(".map-box[data-resting]")).toMatch(/var\(--col\)/);
     expect(block(".map-box[data-resting]")).toMatch(/span var\(--span\)/);
   });
 
-  it("519px 以下的空帶是兩欄，框 grid-column: auto 且框名可斷；八欄規則不在 media 區塊裡", () => {
+  it("519px 以下的空帶是兩欄，框 grid-column: auto 且框名可斷；七欄規則不在 media 區塊裡", () => {
     const m = /@media\s*\(max-width:\s*519px\)\s*\{([\s\S]*?\n\})/.exec(css);
     expect(m, "沒有 519px 以下的規則").not.toBeNull();
     expect(m![1]).toMatch(/\.map-grid\[data-band-empty\]\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/);
@@ -151,7 +151,7 @@ describe("產線圖的寬度與展開", () => {
     expect(box, "media 裡的空帶框規則").not.toBeNull();
     expect(box![1]).toMatch(/grid-column:\s*auto;/);
     expect(box![1]).toMatch(/overflow-wrap:\s*anywhere;/);
-    expect(m![1]).not.toContain("repeat(8");
+    expect(m![1]).not.toContain("repeat(7");
     expect(m![1]).not.toContain("var(--col)");
   });
 });

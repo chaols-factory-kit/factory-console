@@ -27,19 +27,25 @@ describe("產線圖的版面：三條帶", () => {
 
   it("每一框的欄位表（col／span）", () => {
     const want: Record<string, [number, number]> = {
-      規格關卡: [3, 1], 審查關卡: [5, 1], 驗證關卡: [6, 1],
-      分辨: [2, 1], 規格: [3, 1], 實作: [4, 1], 審查: [5, 1], 驗證: [6, 1], 上線: [7, 1], 監控: [8, 1],
+      規格關卡: [2, 1], 審查關卡: [4, 1], 驗證關卡: [5, 1],
+      分辨: [1, 1], 規格: [2, 1], 實作: [3, 1], 審查: [4, 1], 驗證: [5, 1], 上線: [6, 1], 監控: [7, 1],
       待補充: [1, 2], 待裁決: [3, 2], 不處理: [5, 1], 異常: [6, 2],
     };
     for (const c of CELLS) expect([c.col, c.span], c.box).toEqual(want[c.box]);
   });
 
-  it("同一條帶沒有兩框欄位重疊、沒有超過第 8 欄", () => {
+  it("三個關卡框的欄等於對應站的欄", () => {
+    expect(cellOf("規格關卡").col).toBe(cellOf("規格").col);
+    expect(cellOf("審查關卡").col).toBe(cellOf("審查").col);
+    expect(cellOf("驗證關卡").col).toBe(cellOf("驗證").col);
+  });
+
+  it("同一條帶沒有兩框欄位重疊、沒有超過第 7 欄", () => {
     for (const b of BANDS) {
       const used = new Set<number>();
       for (const c of CELLS.filter((x) => x.row === b.row)) {
         expect(c.col, c.box).toBeGreaterThanOrEqual(1);
-        expect(c.col + c.span - 1, c.box).toBeLessThanOrEqual(8);
+        expect(c.col + c.span - 1, c.box).toBeLessThanOrEqual(7);
         for (let i = c.col; i < c.col + c.span; i++) {
           expect(used.has(i), `${c.box} 第 ${i} 欄重疊`).toBe(false);
           used.add(i);
