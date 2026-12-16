@@ -35,11 +35,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 寫任何碰資料的程式碼之前先讀 `.factory/security.md`。
 
-## 產品產線八站
+## 產品產線七站
 
 | 站 | skill | 做什麼 | 關卡 |
 |---|---|---|---|
-| 入口 | `fac-intake` | 把廠主說的話變成任務 | — |
 | 分辨 | `fac-triage` | 判斷類型、該不該做、簡單還是複雜 | — |
 | 規格 | `fac-spec` | 簡單的直接做。複雜的先寫規格 | **關卡** |
 | 實作 | `fac-implement` | 寫 code | — |
@@ -48,7 +47,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | 上線 | `fac-ship` | 部署 | — |
 | 監控 | `fac-monitor` | 盯產品有沒有壞、有沒有被用 | — |
 
-三個關卡，其他五站上面沒有人。
+三個關卡，其他四站上面沒有人。
+
+沒有入口站（腳手架 #268）。任務開了就進分辨站，有沒有貼 `fac-triage` 都一樣。開任務的寫法見 `fac-intake`：它是寫法，不是一站。
 
 ### 標籤就是任務的狀態
 
@@ -60,7 +61,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | 狀態標籤 | 意思 |
 |---|---|
-| `fac-triage` | 待分辨 |
+| `fac-triage` | 待分辨。沒有狀態標籤的任務也交給分辨站 |
 | `fac-ready` | 簡單，可以直接實作 |
 | `fac-needs-spec` | 複雜，要先寫白話規格 |
 | `fac-needs-info` | 待補充。講不清楚，等廠主補 |
@@ -137,7 +138,7 @@ python3 .factory/dispatch.py run --only <任務編號>
 
 ### 廠主在對話裡貼設計稿
 
-貼的圖只在這台機器的暫存檔，工人看不到。開任務之前**你替他放上去**：存進 `docs/design/<任務名>/`，commit、開 PR、合併進預設分支。任務內文的「在哪」寫那個路徑。合併之前不要貼 `fac-triage`。見 `fac-intake` 2.3。
+貼的圖只在這台機器的暫存檔，工人看不到。開任務之前**你替他放上去**：存進 `docs/design/<任務名>/`，commit、開 PR、合併進預設分支。任務內文的「在哪」寫那個路徑。**合併之前不要開任務** —— 任務一開分辨站就接，圖不在預設分支上它會停下來問。見 `fac-intake` 2.3。
 
 ### 廠主要改工廠自己的零件
 
@@ -171,7 +172,7 @@ python3 <腳手架>/scripts/upgrade-factory.py ../<工廠>-upgrade
 
 ### 三條回頭的箭頭
 
-1. 任務講不清楚 → 回入口問廠主。
+1. 任務講不清楚 → 分辨站停下來問廠主。
 2. 審查或驗證判定還沒好 → 回實作再跑一輪。
 3. 產品出問題 → 監控開一張新任務。
 
@@ -253,7 +254,7 @@ python3 <腳手架>/scripts/upgrade-factory.py ../<工廠>-upgrade
 
 訊號從哪來：廠主自己動手的 commit、`.factory/feedback.json` 裡的「工廠回饋」、卡住問過什麼、廠主改掉的審查評論，以及**每一輪的動作紀錄**。
 
-「工廠回饋」是八站的工人在最後的輸出寫的，派工收進那個檔案，同一件事合成一條並記次數。**兩次以上的才是訊號。**問題在共用零件的，你點頭之後對腳手架開 issue。
+「工廠回饋」是七站的工人在最後的輸出寫的，派工收進那個檔案，同一件事合成一條並記次數。**兩次以上的才是訊號。**問題在共用零件的，你點頭之後對腳手架開 issue。
 
 外迴圈也維護兩份經驗：`docs/owner-leanings.md`（廠主傾向）與 `docs/known-errors.md`（已知的錯誤）。開始時是空的，從廠主的決定一條一條累積。
 
