@@ -1627,7 +1627,7 @@ if (nowOk) {
     need(extChanges.some((c) => (c.items ?? []).some((i) => typeof i.to === "string" && i.to.length > 100)), "seed/timeline/changes-extreme.json 沒有很長的值");
   }
 
-  // 停派原因文字表：dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 同五個 key 與同一組字。
+  // 停派原因文字表：dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 同六個 key 與同一組字。
   const keysOf = (text, re) => {
     const m = re.exec(text);
     return m ? [...m[1].matchAll(/"([a-z-]+)":\s*"([^"]*)"/g)].map((x) => `${x[1]}=${x[2]}`).sort() : null;
@@ -1637,7 +1637,7 @@ if (nowOk) {
   if (existsSync(py) && existsSync(shared)) {
     const a = keysOf(readFileSync(py, "utf8"), /HALT_REASONS\s*=\s*\{([^}]*)\}/);
     const b = keysOf(readFileSync(shared, "utf8"), /HALT_REASON_TEXT\s*=\s*\{([^}]*)\}/);
-    need(a !== null && b !== null && a.length === 5 && JSON.stringify(a) === JSON.stringify(b), "dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 的 HALT_REASON_TEXT 不是同五個 key 與同一組字");
+    need(a !== null && b !== null && a.length === 6 && JSON.stringify(a) === JSON.stringify(b), "dispatch.py 的 HALT_REASONS 與 src/shared/timeline.ts 的 HALT_REASON_TEXT 不是同六個 key 與同一組字");
   }
 
   // seed/dispatch-rounds*.jsonl 沒有改：內容的雜湊釘在這裡。seed/traces/、seed/where-traces/ 已在上面釘過。

@@ -20,6 +20,11 @@
 # 而開 PR 等於每一輪都要人合併一次帳本 —— 那是空關卡的形狀。factory-checks 在預設分支上
 # 對它補跑，見 .github/workflows/factory-checks.yml。
 #
+# 帳本有改動，「量測」那一節卻沒有今天（UTC）的表格列，就不推，exit 1（腳手架 #264）。
+# 派工判監控到不到期只認那一節的表格列，文字段落它讀不到。工人照上一輪的樣子寫成段落的話，
+# 推上去了也等於沒記，而派工天天叫人出手。擋在推之前，工人當下就知道缺什麼。
+# 帳本沒有「量測」那一節（舊的格式）就不查，派工那時看整份。
+#
 # 沒有改動就什麼都不做，exit 0。派工會重跑，這一步要冪等。
 # commit 訊息由這裡組，工人不寫：「帳本：監控站 <UTC 日期>」。
 #
@@ -40,6 +45,11 @@ dir="docs/factory-log.md"
 [[ -f $dir && ! -L $dir ]] || spec_git_fail "找不到 $dir，或它不是一般檔案"
 if [[ -z $(git status --porcelain -- "$dir") ]]; then
   echo "push-log：$dir 沒有改動，不 commit"
+elif ! awk -v day="$day" '
+    /^## / { here = ($0 ~ /^## 量測[[:space:]]*$/); if (here) seen = 1; next }
+    here && $0 ~ ("^\\|[[:space:]]*" day) { found = 1 }
+    END { exit !(found || !seen) }' "$dir"; then
+  spec_git_fail "$dir 的「量測」表格沒有今天（UTC $day）那一列。文字段落不算 —— 派工只認表格列。照 fac-monitor 3.4 在表格加一列，沒有來源的格寫「沒有來源」，再跑一次"
 else
   spec_git_commit_push "帳本：監控站 $day"
 fi
