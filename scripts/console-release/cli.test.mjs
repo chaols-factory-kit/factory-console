@@ -1,0 +1,226 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { main } from "./cli.mjs";
+
+const dirs = [];
+function tmp() {
+  const d = mkdtempSync(join(tmpdir(), "cli-"));
+  dirs.push(d);
+  return realpathSync(d);
+}
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true });
+});
+
+// 假的發行檔：dist/server/main.js 一個檔
+function fakeRelease(version, { tamper = false } = {}) {
+  const d = tmp();
+  const src = join(d, "src");
+  mkdirSync(join(src, "dist", "server"), { recursive: true });
+  writeFileSync(join(src, "dist", "server", "main.js"), "console.log(1)");
+  const name = `factory-console-${version}.tgz`;
+  const archive = join(d, name);
+  execFileSync("tar", ["-czf", archive, "-C", src, "."]);
+  const hash = createHash("sha256").update(readFileSync(archive)).digest("hex");
+  writeFileSync(`${archive}.sha256`, `${tamper ? "0".repeat(64) : hash}  ${name}\n`);
+  return { archive, name };
+}
+
+// 假 gh：release download 把準備好的檔案複製到 --dir
+function fakeGh(rel, calls) {
+  return (args) => {
+    calls.push(args);
+    if (args[0] === "release" && args[1] === "download") {
+      const dir = args[args.indexOf("--dir") + 1];
+      mkdirSync(dir, { recursive: true });
+      copyFileSync(rel.archive, join(dir, rel.name));
+      copyFileSync(`${rel.archive}.sha256`, join(dir, `${rel.name}.sha256`));
+    }
+    return "";
+  };
+}
+
+function setup({ user = "alice-zq91", tamper = false, version = "1.0.0" } = {}) {
+  const home = join(tmp(), "homes", user);
+  mkdirSync(home, { recursive: true });
+  const factory = join(tmp(), "orca");
+  mkdirSync(join(factory, ".factory"), { recursive: true });
+  writeFileSync(join(factory, ".factory", "manifest.json"), JSON.stringify({ name: "f" }, null, 2) + "\n");
+  const calls = [];
+  const sysCalls = [];
+  const out = [];
+  const errs = [];
+  const deps = {
+    gh: fakeGh(fakeRelease(version, { tamper }), calls),
+    systemctl: (args) => {
+      sysCalls.push(args);
+      return "";
+    },
+    probe: async () => true,
+    env: {},
+    home,
+    nodePath: join(home, ".nvm", "bin", "node"),
+    tmpDir: tmp(),
+    repoFromOrigin: () => "o/r",
+    log: (s) => out.push(s),
+    err: (s) => errs.push(s),
+  };
+  const base = join(home, ".local", "share");
+  return { deps, home, factory, calls, sysCalls, out, errs, base, user, version };
+}
+
+function installArgs(s, extra = []) {
+  return ["install", "--factory", s.factory, "--version", s.version, ...extra];
+}
+function files(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true }).map(String);
+}
+
+describe("install", () => {
+  it("成功：埠 4880/4881、config、服務檔、manifest、輸出網址與啟用指令", async () => {
+    const s = setup();
+    const code = await main(installArgs(s), s.deps);
+    expect(code).toBe(0);
+    const root = join(s.base, readdirSync(s.base)[0]);
+    const cfg = JSON.parse(readFileSync(join(root, "console.config.json"), "utf8"));
+    expect(cfg).toEqual({ local_path: s.factory, repo: "o/r", port: 4880, annotate_port: 4881 });
+    expect(existsSync(join(root, "releases", "1.0.0", "dist", "server", "main.js"))).toBe(true);
+    expect(existsSync(join(root, "current", "dist", "server", "main.js"))).toBe(true);
+    const unitDir = join(s.home, ".config", "systemd", "user");
+    const [unitFile] = readdirSync(unitDir);
+    expect(unitFile).toMatch(/^factory-console-orca-[0-9a-f]{6}\.service$/);
+    expect(s.sysCalls).toEqual([["--user", "daemon-reload"]]);
+    expect(JSON.parse(readFileSync(join(s.factory, ".factory", "manifest.json"), "utf8")).console.version).toBe("1.0.0");
+    const text = s.out.join("\n");
+    expect(text).toContain("http://127.0.0.1:4880");
+    expect(text).toContain("4881");
+    expect(text).toContain(`systemctl --user enable --now ${unitFile}`);
+  });
+
+  it("不自己啟用服務", async () => {
+    const s = setup();
+    await main(installArgs(s), s.deps);
+    expect(s.sysCalls.flat().join(" ")).not.toMatch(/enable|start|restart/);
+  });
+
+  it("本地路徑 local_path 不含 releases", async () => {
+    const s = setup();
+    await main(installArgs(s), s.deps);
+    const root = join(s.base, readdirSync(s.base)[0]);
+    expect(JSON.parse(readFileSync(join(root, "console.config.json"), "utf8")).local_path).not.toContain("releases");
+  });
+
+  it("雜湊對不上：沒有 releases/<版本>、沒有服務檔、沒有 config", async () => {
+    const s = setup({ tamper: true });
+    const code = await main(installArgs(s), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toMatch(/verify|雜湊/);
+    const all = [...files(s.base), ...files(join(s.home, ".config"))];
+    expect(all.some((f) => f.includes("releases"))).toBe(false);
+    expect(all.some((f) => f.endsWith(".service"))).toBe(false);
+    expect(all.some((f) => f.endsWith("console.config.json"))).toBe(false);
+    expect(readFileSync(join(s.factory, ".factory", "manifest.json"), "utf8")).not.toContain("console");
+    expect(s.sysCalls).toEqual([]);
+  });
+
+  it("第二次 install：config 內容與修改時間不變，並說明用 update", async () => {
+    const s = setup();
+    await main(installArgs(s), s.deps);
+    const root = join(s.base, readdirSync(s.base)[0]);
+    const cfgPath = join(root, "console.config.json");
+    const old = new Date("2020-01-01T00:00:00Z");
+    utimesSync(cfgPath, old, old);
+    const before = readFileSync(cfgPath, "utf8");
+    s.out.length = 0;
+    s.sysCalls.length = 0;
+    s.calls.length = 0;
+    const code = await main(installArgs(s), s.deps);
+    expect(code).not.toBe(0);
+    expect(readFileSync(cfgPath, "utf8")).toBe(before);
+    expect(statSync(cfgPath).mtimeMs).toBe(old.getTime());
+    expect([...s.out, ...s.errs].join("\n")).toContain("update");
+    expect(s.calls).toEqual([]);
+    expect(s.sysCalls).toEqual([]);
+  });
+
+  it("兩個不同的家目錄與使用者名稱：輸出不含任何一方的字串", async () => {
+    const a = setup({ user: "alice-zq91" });
+    const b = setup({ user: "bob-xk27" });
+    await main(installArgs(a), a.deps);
+    await main(installArgs(b), b.deps);
+    for (const s of [a, b]) {
+      const root = join(s.base, readdirSync(s.base)[0]);
+      const cfg = readFileSync(join(root, "console.config.json"), "utf8");
+      const unitDir = join(s.home, ".config", "systemd", "user");
+      const unit = readFileSync(join(unitDir, readdirSync(unitDir)[0]), "utf8");
+      for (const t of [cfg, unit]) {
+        for (const who of [a, b]) {
+          expect(t).not.toContain(who.user);
+          expect(t).not.toContain(who.home);
+        }
+      }
+      expect(unit).not.toMatch(/^User=/m);
+    }
+  });
+
+  it("指定的埠撞了別份設定：在寫任何檔之前失敗", async () => {
+    const s = setup();
+    mkdirSync(join(s.base, "factory-console-other-111111"), { recursive: true });
+    writeFileSync(
+      join(s.base, "factory-console-other-111111", "console.config.json"),
+      JSON.stringify({ port: 5000, annotate_port: 5001 }),
+    );
+    const code = await main(installArgs(s, ["--port", "5000", "--annotate-port", "5100"]), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.calls).toEqual([]);
+    expect(readdirSync(s.base)).toEqual(["factory-console-other-111111"]);
+    expect(existsSync(join(s.home, ".config"))).toBe(false);
+  });
+
+  it("沒給 --repo 且推不出來：失敗，什麼都不寫", async () => {
+    const s = setup();
+    s.deps.repoFromOrigin = () => undefined;
+    const code = await main(installArgs(s), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.errs.join("\n")).toContain("--repo");
+    expect(existsSync(s.base)).toBe(false);
+  });
+
+  it("版本格式不對：失敗，什麼都不做", async () => {
+    const s = setup();
+    const code = await main(["install", "--factory", s.factory, "--version", "../x"], s.deps);
+    expect(code).not.toBe(0);
+    expect(s.calls).toEqual([]);
+  });
+
+  it("沒有 manifest.json 的工廠：失敗，服務與 config 不留下", async () => {
+    const s = setup();
+    rmSync(join(s.factory, ".factory", "manifest.json"));
+    const code = await main(installArgs(s), s.deps);
+    expect(code).not.toBe(0);
+    expect(s.calls).toEqual([]);
+    expect(existsSync(s.base)).toBe(false);
+  });
+
+  it("不認得的子指令：說明用法", async () => {
+    const s = setup();
+    expect(await main(["幹嘛"], s.deps)).not.toBe(0);
+  });
+});
