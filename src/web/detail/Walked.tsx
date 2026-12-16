@@ -9,14 +9,14 @@ import { StationName } from "../icons/StationName.tsx";
 const isStation = (n: PathNode): n is Station => (STATIONS as readonly string[]).includes(n);
 
 // `line.edges` 是加總過的：只有「從哪到哪、走過幾次」，沒有順序。
-// 順序是從入口出發、把每一條走過的路用掉一次的歐拉路徑還原的。
+// 順序是從分辨出發、把每一條走過的路用掉一次的歐拉路徑還原的。
 // 同一個站出去有兩條以上時，照 edges 的順序（一定畫的路在前）先走。
 function trail(edges: PathEdge[]): PathNode[] {
   const out = new Map<PathNode, PathNode[]>();
   for (const e of edges) {
     for (let i = 0; i < e.count; i++) out.set(e.from, [...(out.get(e.from) ?? []), e.to]);
   }
-  const stack: PathNode[] = ["入口"];
+  const stack: PathNode[] = ["分辨"];
   const done: PathNode[] = [];
   while (stack.length > 0) {
     const v = stack[stack.length - 1] as PathNode;

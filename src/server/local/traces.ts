@@ -2,7 +2,7 @@ import { lstatSync, realpathSync, statSync } from "node:fs";
 import { listDirCached, readJsonCached } from "./fs-cache.ts";
 import { join, sep } from "node:path";
 import type { Station, TraceRound, TraceToolCall } from "../../shared/model.ts";
-import { STATION_SKILL } from "../line/table.ts";
+import { stationOfSkill } from "../line/table.ts";
 
 // 動作紀錄的位置。控制台只讀，不寫。格式由 .factory/trace.py 寫出（OTLP JSON）。
 
@@ -138,8 +138,8 @@ function roundOf(root: Json, children: Json[]): { task: number; station: Station
   const task = taskOf(m);
   if (task === null) return null;
   const skill = str(m, "fac.skill");
-  const station = (Object.keys(STATION_SKILL) as Station[]).find((s) => STATION_SKILL[s] === skill);
-  if (station === undefined) return null;
+  const station = skill === null ? null : stationOfSkill(skill);
+  if (station === null) return null;
   const started_at = isoOf(root);
   if (started_at === null || typeof root.spanId !== "string") return null;
   const tools: ToolCallRead[] = [];

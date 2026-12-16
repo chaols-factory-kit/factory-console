@@ -19,7 +19,6 @@ export interface DispatchTable {
 
 // design B3：skill 對站。
 const SKILL_STATION: Record<string, Station> = {
-  "fac-intake": "入口",
   "fac-triage": "分辨",
   "fac-spec": "規格",
   "fac-implement": "實作",
@@ -29,7 +28,6 @@ const SKILL_STATION: Record<string, Station> = {
 
 // 站對 skill。上線與監控不由標籤觸發，所以不在 DISPATCH 裡。
 export const STATION_SKILL: Record<Station, string> = {
-  入口: "fac-intake",
   分辨: "fac-triage",
   規格: "fac-spec",
   實作: "fac-implement",
@@ -38,6 +36,17 @@ export const STATION_SKILL: Record<Station, string> = {
   上線: "fac-ship",
   監控: "fac-monitor",
 };
+
+// 舊紀錄的 skill 名：fac-intake 已經不是一站，它的輪次併進分辨。
+const LEGACY_SKILL_STATION: Record<string, Station> = { "fac-intake": "分辨" };
+
+// skill 名對站。認不得回 null。
+export function stationOfSkill(skill: string): Station | null {
+  const legacy = LEGACY_SKILL_STATION[skill];
+  if (legacy) return legacy;
+  const hit = (Object.keys(STATION_SKILL) as Station[]).find((s) => STATION_SKILL[s] === skill);
+  return hit ?? null;
+}
 
 // 不派工，但它是驗證站的產出。
 const EVIDENCE_LABEL = "fac-evidence";

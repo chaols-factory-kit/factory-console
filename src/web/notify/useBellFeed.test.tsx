@@ -23,7 +23,7 @@ const item = (n: number): NotificationItem => ({
   title: `t${n}`,
   kind: "decision",
   level: null,
-  from: { type: "box", box: "入口" },
+  from: { type: "box", box: "分辨" },
   to: { type: "box", box: "規格" },
   reason: null,
   at: "2026-12-10T00:01:00.000Z",

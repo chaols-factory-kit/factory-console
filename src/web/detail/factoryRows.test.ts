@@ -68,9 +68,9 @@ describe("工廠底層的六列（R8.4）", () => {
     expect(byKey(factoryRows(withLabel("fac-needs-decision", "fac-needs-decision")), "下一個 skill").value).toBe("沒有");
   });
   it("沒有狀態標籤的那一列寫「沒有」（R8.7）", () => {
-    const rows = factoryRows(withLabel(null, "入口"));
+    const rows = factoryRows(withLabel(null, "分辨"));
     expect(byKey(rows, "狀態標籤").value).toBe("沒有");
-    expect(byKey(rows, "現在的 skill").value).toBe("fac-intake");
+    expect(byKey(rows, "現在的 skill").value).toBe("fac-triage");
   });
   it("類型標籤沒有時也寫「沒有」", () => {
     expect(byKey(factoryRows({ ...withLabel("fac-ready", "實作"), kind_labels: [] }), "類型標籤").value).toBe("沒有");

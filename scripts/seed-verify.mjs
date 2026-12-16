@@ -82,14 +82,14 @@ const NODE = {
 };
 const REQUIRED = new Set(
   [
-    "入口>分辨", "分辨>規格", "規格>實作", "實作>審查", "審查>驗證", "驗證>上線", "上線>監控",
+    "分辨>規格", "規格>實作", "實作>審查", "審查>驗證", "驗證>上線", "上線>監控",
     "分辨>實作", "分辨>fac-needs-info", "分辨>fac-needs-decision", "分辨>fac-wont-do",
-    "fac-needs-info>分辨", "審查>實作", "驗證>實作", "監控>入口",
+    "fac-needs-info>分辨", "審查>實作", "驗證>實作", "監控>分辨",
   ],
 );
 need(
   issues.some((i) => {
-    const nodes = ["入口", ...path(i).map((l) => NODE[l] ?? l)];
+    const nodes = ["分辨", ...path(i).map((l) => NODE[l] ?? l)];
     return nodes.some((n, k) => k > 0 && n !== nodes[k - 1] && !REQUIRED.has(`${nodes[k - 1]}>${n}`));
   }),
   "沒有走過表外的路的任務",
@@ -168,7 +168,7 @@ const placeAll = (list) => list
     const spec = specByIssue.get(i.number);
     let box;
     if (sl.length > 1) box = "異常";
-    else if (label === undefined) box = "入口";
+    else if (label === undefined) box = "分辨";
     else if (label === "fac-needs-spec" && openGate(spec)) box = "規格關卡";
     else if (label === "fac-review-flagged") box = "審查關卡";
     else if (label === "fac-evidence") box = "驗證關卡";
@@ -256,7 +256,7 @@ for (const [n, want] of STAGE_EXPECT) {
 
 const ROWS = {
   上排: ["規格關卡", "審查關卡", "驗證關卡"],
-  中排: ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"],
+  中排: ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"],
   下排: ["補資訊", "待決定", "不做"],
 };
 const ROW_NOTE = { 上排: "上排（關卡）", 中排: "中排（站）", 下排: "下排（等廠主補話或決定）" };
@@ -726,7 +726,7 @@ for (const f of walk(seed)) {
 const tracesDir = join(seed, "traces");
 need(existsSync(tracesDir), "seed/traces/ 不存在");
 {
-  const STATION_SKILLS = ["fac-intake", "fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
+  const STATION_SKILLS = ["fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
   const files = existsSync(tracesDir) ? readdirSync(tracesDir).filter((n) => n.endsWith(".json")).sort() : [];
   const groups = new Map(); // `${task}|${skill}` -> 輪的陣列
   for (const f of files) {
@@ -883,7 +883,7 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   // 站內時間的四種進行中任務（specs/status-cells-revise requirements 第 4 條）：
   // 沒有 log、log 開始時間早於 place.since、有 log 而且正常、有 log 而且站內時間達該站平常的 HIGH_FACTOR 倍。
   // 開始時間讀派工記的 seed/dispatch-running.json（src/server/local/runs.ts 讀的同一份）。
-  const SKILL_OF = { 入口: "fac-intake", 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
+  const SKILL_OF = { 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
   const runningFile = join(seed, "dispatch-running.json");
   need(existsSync(runningFile), "seed/dispatch-running.json 不存在");
   const runLatest = new Map(); // `${task}|${skill}` -> 開始時間（毫秒）
@@ -931,7 +931,7 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
     doc = undefined; // 不存在或不合法，上面已經報過
   }
   if (Array.isArray(doc?.issues)) {
-    const SKILL_OF_BOX = { 入口: "fac-intake", 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
+    const SKILL_OF_BOX = { 分辨: "fac-triage", 規格: "fac-spec", 實作: "fac-implement", 審查: "fac-review", 驗證: "fac-verify", 上線: "fac-ship", 監控: "fac-monitor" };
     const HOLD_CAP = 3;
     const startsOf = new Map(); // `${task}|${skill}` -> 套用後的開始時間（毫秒）的陣列
     const baseCount = new Map(); // `${task}|${skill}` -> 打開頁面時有幾輪（只算 seed/traces）
@@ -1465,7 +1465,7 @@ if (nowOk) {
   need(where.some((r) => age(r) >= 0 && age(r) < NS_DAY), "seed/where-traces/ 沒有 24 小時內的輪");
   need(where.some((r) => age(r) >= NS_DAY && age(r) < 7 * NS_DAY), "seed/where-traces/ 沒有 24 小時到 7 天之間的輪");
   need(where.some((r) => age(r) >= 7 * NS_DAY), "seed/where-traces/ 沒有 7 天以前的輪");
-  const STATIONS_WHERE = ["fac-intake", "fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
+  const STATIONS_WHERE = ["fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
   const skills = new Set(where.map((r) => r.skill));
   need(STATIONS_WHERE.every((s) => skills.has(s)), `seed/where-traces/ 八站沒有都有輪（缺：${STATIONS_WHERE.filter((s) => !skills.has(s)).join("、")}）`);
   need(new Set(where.filter((r) => Number.isInteger(r.task)).map((r) => r.task)).size >= 10, "seed/where-traces/ 的任務不到 10 筆");

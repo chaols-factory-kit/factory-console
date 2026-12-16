@@ -54,7 +54,6 @@ export function stateChain(timeline: TimelineEvent[], table: DispatchTable): Sta
 }
 
 const STATION_DOES: Record<Station, string> = {
-  入口: "把廠主說的話變成任務",
   分辨: "判斷類型、該不該做、簡單還是複雜",
   規格: "複雜的任務先寫規格，三道核准各是一個關卡",
   實作: "寫 code，開一個 PR",
@@ -99,7 +98,7 @@ export function deriveLine(input: LineInput): Line {
   const chain = stateChain(timeline, table);
 
   // 步驟 2、3：走過的節點依序排好，轉換就是路，同一條走兩次就計次。
-  const walk: PathNode[] = ["入口"];
+  const walk: PathNode[] = ["分辨"];
   const unknown: string[] = [];
   for (const s of chain) {
     const node = table.nodeOf(s.label);
@@ -114,7 +113,7 @@ export function deriveLine(input: LineInput): Line {
   const edges = buildEdges(walk);
 
   // 步驟 4：走過的站。
-  const visited = new Set<Station>(["入口"]);
+  const visited = new Set<Station>(["分辨"]);
   for (const s of chain) {
     const st = table.nodeOf(s.label);
     if (st.kind === "station") visited.add(st.station);
@@ -138,7 +137,7 @@ export function deriveLine(input: LineInput): Line {
   else if (task.state === "closed") current = merged ? "上線" : null;
   else {
     const last = chain.at(-1);
-    if (!last) current = "入口";
+    if (!last) current = "分辨";
     else {
       const node = table.nodeOf(last.label);
       current = node.kind === "station" ? node.station : node.label;

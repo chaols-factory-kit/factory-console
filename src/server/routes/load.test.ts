@@ -716,7 +716,7 @@ describe("GET /api/load：seed-severity（預覽情境：沒有任何重大）",
 describe("GET /api/load：seed-board（預覽情境：產線圖沒有任務）", () => {
   const lab = (number: number, labels: string[], state: "open" | "closed" = "open"): IssueRef => ({ ...issue(number), labels, state });
   const tasks = [
-    lab(1, []), // 入口
+    lab(1, []), // 沒有狀態標籤，落在分辨
     lab(2, ["fac-ready"]), // 中帶
     lab(3, ["fac-needs-info"]), // 待補充
     lab(4, ["fac-needs-decision"]), // 待裁決

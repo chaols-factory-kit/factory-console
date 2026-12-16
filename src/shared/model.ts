@@ -4,7 +4,7 @@
 import type { RateInfo } from "./rate.ts";
 import type { SeverityView } from "./severity.ts";
 
-export const STATIONS =["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"] as const;
+export const STATIONS =["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"] as const;
 export type Station = (typeof STATIONS)[number];
 
 // 核准或退回時，畫面上那一道文件已經被改過。畫面收到就重新載入那一道文件。
@@ -27,7 +27,7 @@ export interface Console {
 // 任務在產品產線圖上的哪一框。
 export type Box =
   | "規格關卡" | "審查關卡" | "驗證關卡"
-  | "入口" | "分辨" | "規格" | "實作" | "審查" | "驗證" | "上線" | "監控"
+  | "分辨" | "規格" | "實作" | "審查" | "驗證" | "上線" | "監控"
   | "待補充" | "待裁決" | "不處理"
   | "異常";
 
@@ -506,7 +506,7 @@ export interface PullRound {
 }
 
 // 決定掛在哪一站。值是任務頁網址的站名片段。
-export type DecisionStation = "intake" | "triage" | "spec" | "implement" | "review" | "verify" | "ship";
+export type DecisionStation = "triage" | "spec" | "implement" | "review" | "verify" | "ship";
 
 // 誰決定的。看留言內容判，不看帳號；判不出來是 unknown，不猜。
 export type DecisionWho = "auto" | "owner" | "unknown";

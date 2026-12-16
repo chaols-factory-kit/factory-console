@@ -127,7 +127,13 @@ describe("readTraceIndex 歸站", () => {
     expect(rounds.map((r) => r.id)).toEqual(["ok"]);
   });
 
-  it("不屬於八站的 skill 被丟，含 fac-improve-*", () => {
+  it("舊紀錄 skill 是 fac-intake 的輪次歸分辨", () => {
+    put("a.json", doc([root("old", { "fac.skill": "fac-intake" }), root("new", { "fac.skill": "fac-triage" })]));
+    const idx = readTraceIndex(dir);
+    expect(idx.get(7, "分辨").map((r) => r.id).sort()).toEqual(["new", "old"]);
+  });
+
+  it("不屬於七站的 skill 被丟，含 fac-improve-*", () => {
     put(
       "a.json",
       doc([

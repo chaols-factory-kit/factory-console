@@ -78,7 +78,7 @@ describe("computeCards", () => {
   it("各張卡的 count：異常框的任務也算待決定，進行中與待派工不含", () => {
     const tasks = [
       task(1, "異常", "waiting", null, { labels: ["a", "b"], pulls: 2 }),
-      task(2, "入口", "waiting", ago(30)),
+      task(2, "分辨", "waiting", ago(30)),
       task(3, "實作", "running", ago(5)),
       task(4, "實作", "queued", ago(10)),
       task(5, "異常", "waiting", null, { labels: ["a", "b"], closed: true }),
@@ -94,11 +94,11 @@ describe("computeCards", () => {
   it("待決定與待派工：等得久的在前、沒有時間的在後、相同編號小的在前；膠囊是 shortSpan", () => {
     const w = card(
       [
-        task(1, "入口", "waiting", null),
-        task(9, "入口", "waiting", ago(60)),
-        task(4, "入口", "waiting", ago(60)),
-        task(7, "入口", "waiting", ago(120)),
-        task(2, "入口", "waiting", "亂寫"),
+        task(1, "分辨", "waiting", null),
+        task(9, "分辨", "waiting", ago(60)),
+        task(4, "分辨", "waiting", ago(60)),
+        task(7, "分辨", "waiting", ago(120)),
+        task(2, "分辨", "waiting", "亂寫"),
       ],
       "waiting",
     );
@@ -110,7 +110,7 @@ describe("computeCards", () => {
 
   it("href：待決定是決定頁，其他是任務頁", () => {
     const tasks = [
-      task(1, "入口", "waiting", ago(5), { level: "major" }),
+      task(1, "分辨", "waiting", ago(5), { level: "major" }),
       task(2, "實作", "running", ago(60)),
       task(3, "實作", "queued", ago(5)),
       task(4, "異常", "waiting", null, { labels: ["a", "b"] }),
@@ -127,11 +127,11 @@ describe("computeCards", () => {
   it("重大：待決定在前，膠囊是框名或「決定」，place 為 null 寫「—」，已關掉的與沒標等級的不收", () => {
     const tasks = [
       task(1, "實作", "running", ago(5), { level: "major" }),
-      task(2, "入口", "waiting", ago(5), { level: "major" }),
-      task(3, "入口", "waiting", null, { level: "major", closed: true }),
-      { ...task(4, "入口", "waiting", null, { level: "major" }), place: null } as Task,
-      task(5, "入口", "waiting", ago(5), { level: "important" }),
-      task(6, "入口", "waiting", ago(5), { level: null }),
+      task(2, "分辨", "waiting", ago(5), { level: "major" }),
+      task(3, "分辨", "waiting", null, { level: "major", closed: true }),
+      { ...task(4, "分辨", "waiting", null, { level: "major" }), place: null } as Task,
+      task(5, "分辨", "waiting", ago(5), { level: "important" }),
+      task(6, "分辨", "waiting", ago(5), { level: null }),
     ];
     const c = card(tasks, "major");
     expect(c.count).toBe(4);
@@ -142,8 +142,8 @@ describe("computeCards", () => {
   it("重大：mark 在某一站是 box、待決定是 decide、沒位置是 null；其他四張卡的項目沒有 mark", () => {
     const tasks = [
       task(1, "實作", "running", ago(5), { level: "major" }),
-      task(2, "入口", "waiting", ago(5), { level: "major" }),
-      { ...task(4, "入口", "waiting", null, { level: "major" }), place: null } as Task,
+      task(2, "分辨", "waiting", ago(5), { level: "major" }),
+      { ...task(4, "分辨", "waiting", null, { level: "major" }), place: null } as Task,
       task(7, "實作", "running", ago(900)),
       task(8, "實作", "queued", ago(5)),
       task(9, "異常", "waiting", null, { labels: ["a", "b"] }),
@@ -350,9 +350,9 @@ describe("computeCards", () => {
   });
 
   it("標題空字串是 null，有字就照給", () => {
-    const empty = { ...task(1, "入口", "waiting", ago(5)), title: "" } as Task;
+    const empty = { ...task(1, "分辨", "waiting", ago(5)), title: "" } as Task;
     expect(card([empty], "waiting").items[0]?.title).toBeNull();
-    expect(card([task(2, "入口", "waiting", ago(5))], "waiting").items[0]?.title).toBe("任務 2");
+    expect(card([task(2, "分辨", "waiting", ago(5))], "waiting").items[0]?.title).toBe("任務 2");
   });
 
   it("原始碼找不到異常卡的字、「副標」與舊的 computeCells", () => {

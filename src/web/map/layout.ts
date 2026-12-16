@@ -25,7 +25,6 @@ export const CELLS: readonly Cell[] = [
   { box: "規格關卡", row: "top", col: 3, span: 1, rows: 2, owner: true },
   { box: "審查關卡", row: "top", col: 5, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
   { box: "驗證關卡", row: "top", col: 6, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
-  { box: "入口", row: "mid", col: 1, span: 1, rows: 2, owner: false },
   { box: "分辨", row: "mid", col: 2, span: 1, rows: 2, owner: false },
   { box: "規格", row: "mid", col: 3, span: 1, rows: 2, owner: false },
   { box: "實作", row: "mid", col: 4, span: 1, rows: 2, owner: false },

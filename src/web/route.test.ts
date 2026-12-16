@@ -13,11 +13,15 @@ describe("已完成頁路由", () => {
 });
 
 describe("任務頁路由", () => {
-  it("七個站名", () => {
-    for (const s of ["intake", "triage", "spec", "implement", "review", "verify", "ship"]) {
+  it("六個站名", () => {
+    for (const s of ["triage", "spec", "implement", "review", "verify", "ship"]) {
       expect(parseRoute(`#/task/12/${s}`)).toEqual({ page: "task", number: 12, raw: "12", station: s });
       expect(parseRoute(`#/task/12/${s}/`)).toEqual({ page: "task", number: 12, raw: "12", station: s });
     }
+  });
+  it("舊網址的 intake 解成 triage", () => {
+    expect(parseRoute("#/task/12/intake")).toEqual({ page: "task", number: 12, raw: "12", station: "triage" });
+    expect(parseRoute("#/task/12/intake/")).toEqual({ page: "task", number: 12, raw: "12", station: "triage" });
   });
   it("不帶站名是 null", () => {
     expect(parseRoute("#/task/12")).toEqual({ page: "task", number: 12, raw: "12", station: null });

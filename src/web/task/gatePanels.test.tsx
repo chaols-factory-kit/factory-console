@@ -212,7 +212,7 @@ describe("底部動作列", () => {
     expect(waitingHost.querySelector('[data-block="action-dock"]')).not.toBeNull();
     await act(async () => root.unmount());
     document.body.innerHTML = "";
-    const other = await mount(t, {}, "intake");
+    const other = await mount(t, {}, "triage");
     expect(other.querySelector('[data-block="action-dock"]')).toBeNull();
   });
 

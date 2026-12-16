@@ -1,7 +1,7 @@
 {
   "issues": [
-    { "number": 164, "labels": ["fac-triage", "fac-kind-feature"] },
-    { "number": 252, "labels": ["fac-triage", "fac-kind-chore"] },
-    { "number": 251, "labels": ["fac-review-clean", "fac-kind-chore"] }
+    { "number": 164, "labels": ["fac-in-pr", "fac-kind-feature"] },
+    { "number": 252, "labels": ["fac-review-clean", "fac-kind-chore"] },
+    { "number": 251, "labels": ["fac-needs-spec", "fac-kind-chore"] }
   ]
 }

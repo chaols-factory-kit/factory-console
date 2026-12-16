@@ -3,9 +3,21 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadDispatchTable, tableFromEntries } from "./table.ts";
+import { loadDispatchTable, stationOfSkill, STATION_SKILL, tableFromEntries } from "./table.ts";
 
 const REPO = resolve(import.meta.dirname, "..", "..", "..");
+
+describe("skill 對站", () => {
+  it("fac-intake 與 fac-triage 都回分辨", () => {
+    expect(stationOfSkill("fac-intake")).toBe("分辨");
+    expect(stationOfSkill("fac-triage")).toBe("分辨");
+  });
+  it("其餘照站的 skill 反查，認不得回 null，站的清單沒有入口", () => {
+    expect(stationOfSkill("fac-monitor")).toBe("監控");
+    expect(stationOfSkill("fac-improve-triage")).toBeNull();
+    expect(Object.keys(STATION_SKILL)).toHaveLength(7);
+  });
+});
 
 describe("派工表", () => {
   it("對這個 repo 的 dispatch.py 真的跑一次，標籤集合等於 DISPATCH 的鍵", () => {

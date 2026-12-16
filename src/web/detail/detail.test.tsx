@@ -52,7 +52,7 @@ describe("路由（R4.1、R4.2）", () => {
 describe("走過的路（R6.7–R6.9）", () => {
   it("seed 的 #112 退回過兩輪：重複出現的站帶 again", () => {
     expect(walkOf(tasks.find((x) => x.number === 112)!.line).map((s) => s.station + (s.again ? "*" : ""))).toEqual([
-      "入口", "分辨", "實作", "審查", "驗證", "實作*", "審查*", "驗證*", "實作*",
+      "分辨", "實作", "審查", "驗證", "實作*", "審查*", "驗證*", "實作*",
     ]);
   });
   // #100：副標與站框疊在一起。Mantine 的 List 把 li 的行高壓住，站框的邊框溢出蓋到副標。
@@ -62,7 +62,7 @@ describe("走過的路（R6.7–R6.9）", () => {
     expect(rule(".walked")).toMatch(/margin-top:\s*(?!0\b)\S+/);
     expect(rule(".walked-item")).toMatch(/line-height:\s*(?!0\b)\S+/);
   });
-  it("順序：入口在最前面", () => {
-    for (const t of tasks) expect(walkOf(t.line)[0]?.station, `#${t.number}`).toBe("入口");
+  it("順序：分辨在最前面", () => {
+    for (const t of tasks) expect(walkOf(t.line)[0]?.station, `#${t.number}`).toBe("分辨");
   });
 });

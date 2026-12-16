@@ -25,7 +25,6 @@ import { Moved } from "./Moved.tsx";
 import { taskStationHref } from "./stationHref.ts";
 import { TaskHead } from "./TaskHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
-import { Intake } from "./stations/Intake.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
@@ -275,12 +274,10 @@ function Panel({
   queueCache: React.MutableRefObject<Held | null>;
 }): ReactNode {
   if ((task as { line?: Task["line"] }).line == null) return <Removed />;
-  if (station === "intake" || station === "triage" || station === "implement" || station === "ship") {
+  if (station === "triage" || station === "implement" || station === "ship") {
     const body =
-      station === "intake" ? (
-        <Intake task={task} tasks={tasks} relation={relation} relations={relations} />
-      ) : station === "triage" ? (
-        <Triage task={task} />
+      station === "triage" ? (
+        <Triage task={task} tasks={tasks} relation={relation} relations={relations} />
       ) : station === "implement" ? (
         <Implement task={task} repo={repo} />
       ) : (

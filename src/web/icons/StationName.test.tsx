@@ -17,8 +17,8 @@ function rule(selector: string): string {
 }
 
 describe("StationName", () => {
-  it("十五個框各渲染一次：含 BoxIcon 對應的 svg，aria-hidden，站名的字查得到", () => {
-    expect(boxes).toHaveLength(15);
+  it("十四個框各渲染一次：含 BoxIcon 對應的 svg，aria-hidden，站名的字查得到", () => {
+    expect(boxes).toHaveLength(14);
     for (const box of boxes) {
       const html = renderToStaticMarkup(<StationName box={box} />);
       const svg = renderToStaticMarkup(<Icon of={BoxIcon[box]} />);

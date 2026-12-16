@@ -30,7 +30,6 @@ import {
   IconGitFork,
   IconHelpCircle,
   IconHourglass,
-  IconInbox,
   IconInfoCircle,
   IconLayoutDashboard,
   IconLinkOff,
@@ -131,7 +130,6 @@ export const Collapsed = IconChevronRight;
 // 十五個框各自的圖示。
 export const BoxIcon: Record<Box, typeof IconFlag> = {
   異常: IconCircleX,
-  入口: IconInbox,
   分辨: IconGitFork,
   規格: IconFileText,
   實作: IconCode,

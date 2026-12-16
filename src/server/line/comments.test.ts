@@ -83,9 +83,9 @@ describe("留言歸屬", () => {
     expect(out.map((c) => [c.station, c.presumed])).toEqual([["分辨", true], ["實作", true], ["審查", true]]);
   });
 
-  it("第一個狀態之前的留言歸入口", () => {
+  it("第一個狀態之前的留言歸分辨", () => {
     const [c] = attributeComments([{ body: "x", at: "2026-03-01T08:00:00Z", source: "issue" }], states, table);
-    expect(c?.station).toBe("入口");
+    expect(c?.station).toBe("分辨");
   });
 
   it("停在分辨站後面的停靠點，歸分辨；表外的標籤歸不到站", () => {

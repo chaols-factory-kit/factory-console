@@ -15,11 +15,10 @@ const view = (station: (typeof STATIONS)[number], visited: boolean, current = fa
 
 const edge = (from: string, to: string, count: number, required = true): PathEdge => ({ from, to, count, required });
 
-// 入口、分辨、規格走過，現在在實作，其餘沒走過。
+// 分辨、規格走過，現在在實作，其餘沒走過。
 const line = (over: Partial<Line> = {}): Line => ({
-  stations: STATIONS.map((s, i) => view(s, i <= 3, i === 3)),
+  stations: STATIONS.map((s, i) => view(s, i <= 2, i === 2)),
   edges: [
-    edge("入口", "分辨", 1),
     edge("分辨", "規格", 1),
     edge("規格", "實作", 1),
     edge("實作", "審查", 0),
@@ -38,7 +37,7 @@ const line = (over: Partial<Line> = {}): Line => ({
 const node = (l: Line, id: string) => graph(l).nodes.find((n) => n.id === id)!;
 
 describe("graph：框", () => {
-  it("八站八個框，站名當標籤，橫排在同一列", () => {
+  it("七站七個框，站名當標籤，橫排在同一列", () => {
     const stations = graph(line()).nodes.filter((n) => n.kind === "station");
     expect(stations.map((n) => n.label)).toEqual([...STATIONS]);
     expect(new Set(stations.map((n) => n.y)).size).toBe(1);
@@ -66,7 +65,7 @@ describe("graph：框", () => {
   it("沒走過的站是「沒走」，走過的不是", () => {
     const l = line();
     for (const s of ["審查", "驗證", "上線", "監控"]) expect(node(l, s).look).toBe("unvisited");
-    for (const s of ["入口", "分辨", "規格"]) {
+    for (const s of ["分辨", "規格"]) {
       expect(node(l, s).look).toBe("visited");
       expect(node(l, s).look).not.toBe("unvisited");
     }
@@ -103,25 +102,25 @@ describe("graph：箭頭", () => {
   it("每一個 PathEdge 一條箭頭，不省略", () => {
     const l = line({
       unknown_labels: ["fac-mystery"],
-      edges: [edge("入口", "分辨", 1), edge("入口", "分辨", 0, false), edge("分辨", "fac-mystery", 1, false), edge("x", "y", 0)],
+      edges: [edge("分辨", "規格", 1), edge("分辨", "規格", 0, false), edge("分辨", "fac-mystery", 1, false), edge("x", "y", 0)],
     });
     expect(graph(l).edges).toHaveLength(l.edges.length);
   });
 
   it("走過幾次大於零是走過，否則是沒走", () => {
     const g = graph(line());
-    expect(g.edges.find((e) => e.id === "入口->分辨")!.look).toBe("walked");
+    expect(g.edges.find((e) => e.id === "分辨->規格")!.look).toBe("walked");
     expect(g.edges.find((e) => e.id === "實作->審查")!.look).toBe("unwalked");
     expect(g.edges.find((e) => e.id === "分辨->fac-needs-info")!.look).toBe("unwalked");
   });
 
   it("走過兩次以上標次數，一次與沒走不標", () => {
-    const g = graph(line({ edges: [edge("入口", "分辨", 2), edge("分辨", "規格", 1), edge("規格", "實作", 0)] }));
+    const g = graph(line({ edges: [edge("分辨", "規格", 2), edge("規格", "實作", 1), edge("實作", "審查", 0)] }));
     expect(g.edges.map((e) => e.countLabel)).toEqual(["2", null, null]);
   });
 
   it("表外的路標「表外的路」，表內的不標", () => {
-    const g = graph(line({ edges: [edge("實作", "分辨", 1, false), edge("入口", "分辨", 1)] }));
+    const g = graph(line({ edges: [edge("實作", "分辨", 1, false), edge("分辨", "規格", 1)] }));
     expect(g.edges[0]!.offTable).toBe(true);
     expect(g.edges[0]!.offTableLabel).toBe("表外的路");
     expect(g.edges[1]!.offTable).toBe(false);
@@ -145,7 +144,7 @@ describe("graph：箭頭接在哪一邊", () => {
   };
 
   it("相鄰往前：右邊接左邊", () => {
-    expect(sides("入口", "分辨")).toEqual(["right", "left"]);
+    expect(sides("分辨", "規格")).toEqual(["right", "left"]);
   });
   it("往回或跳站：上面拱過去", () => {
     expect(sides("審查", "實作")).toEqual(["top", "top"]);
