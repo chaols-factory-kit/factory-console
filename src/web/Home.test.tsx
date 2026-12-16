@@ -5,7 +5,7 @@ import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Box, Console, Task } from "../shared/model.ts";
+import { type Box, type Console, STATIONS, type Station, type Task } from "../shared/model.ts";
 import { compareSeverity } from "../shared/severity.ts";
 import { createApp } from "../server/app.ts";
 import { loadDispatchTable } from "../server/line/table.ts";
@@ -17,12 +17,19 @@ import { StationPanel } from "./line/StationPanel.tsx";
 import { CELLS, weightOf } from "./map/layout.ts";
 import { resetLastSeen, visibleNumbers } from "./map/moves.ts";
 import { bandIsEmpty, PipelineMap } from "./map/PipelineMap.tsx";
+import { HOLD_MS, startHolds } from "./map/runHold.ts";
 import { FLASH_MS } from "./map/useMoveFlash.ts";
 import { Providers } from "./Providers.tsx";
 import { loadRelations } from "./relations/useRelations.ts";
 import { Shell } from "./Shell.tsx";
 import { TestShell } from "./testing.tsx";
 import { cleanupTestRoots, createTestRoot } from "./testRoots.ts";
+
+// 數 startHolds 被叫幾次（請求預算那一條）。行為照舊，只多一個計數。
+vi.mock("./map/runHold.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./map/runHold.ts")>();
+  return { ...actual, startHolds: vi.fn(actual.startHolds) };
+});
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const seedDir = join(ROOT, "seed");
@@ -943,4 +950,288 @@ describe("換框的卡片閃", () => {
       cookie.mockRestore();
     }
   });
+});
+
+describe("跑太快的站補顯示進行中", () => {
+  beforeEach(() => {
+    resetLastSeen();
+    vi.mocked(startHolds).mockClear();
+  });
+
+  const SINCE = "2026-01-01T00:00:00Z";
+  const LATER = "2026-01-01T00:00:05Z";
+  const SKIP: Box[] = ["待裁決", "待補充"];
+
+  // 換框前：待派工、開始時間 SINCE、那一站還沒有動作紀錄。換框後：同一站多了一輪（證據）。
+  const prepared = (t: Task, evidence: boolean): Task =>
+    ({
+      ...t,
+      place: { ...t.place!, state: "queued", since: SINCE },
+      line: {
+        ...(t.line as object),
+        stations: [
+          {
+            station: t.place!.box as Station,
+            trace: evidence ? { rounds: [{ id: "r0", started_at: LATER }] } : null,
+          },
+        ],
+      },
+    }) as unknown as Task;
+
+  // 找 count 筆會補的任務，每一筆有兩個不同的去處 [原站, 去處一, 去處二]。編號從 seed 算，不寫死。
+  function picks(count: number): Array<{ n: number; from: Box; to1: Box; to2: Box }> {
+    const out: Array<{ n: number; from: Box; to1: Box; to2: Box }> = [];
+    const used = new Set<Box>();
+    for (const t of open) {
+      const from = t.place!.box;
+      if (!(STATIONS as readonly string[]).includes(from) || used.has(from)) continue;
+      const targets = CELLS.map((c) => c.box).filter((b) => b !== from && !SKIP.includes(b) && !used.has(b));
+      const ok = targets.filter((b) => visibleNumbers(place(tasks, [{ n: t.number, box: b, evidence: true }])).has(t.number));
+      if (ok.length < 2) continue;
+      out.push({ n: t.number, from, to1: ok[0]!, to2: ok[1]! });
+      used.add(from);
+      used.add(ok[0]!);
+      used.add(ok[1]!);
+      if (out.length === count) return out;
+    }
+    throw new Error(`seed 找不到 ${count} 筆會補的任務`);
+  }
+
+  // 把挑出的任務放到指定的框，並換成有（或沒有）證據的樣子。
+  function place(ts: Task[], moves: Array<{ n: number; box: Box; evidence: boolean }>): Task[] {
+    return ts.map((t) => {
+      const m = moves.find((x) => x.n === t.number);
+      if (m === undefined) return t;
+      const p = prepared(t, m.evidence);
+      return { ...p, place: { ...p.place!, box: m.box } };
+    });
+  }
+  const before = (ps: ReturnType<typeof picks>): Task[] => place(tasks, ps.map((p) => ({ n: p.n, box: p.from, evidence: false })));
+  const after = (ps: ReturnType<typeof picks>, which: "to1" | "to2" = "to1"): Task[] =>
+    place(tasks, ps.map((p) => ({ n: p.n, box: p[which], evidence: true })));
+
+  async function mountHold(ts: Task[], mode: "map" | "home" = "map"): Promise<{
+    host: HTMLElement;
+    root: Root;
+    render: (ts: Task[]) => Promise<void>;
+  }> {
+    stubInnerWidth(400);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const render = async (next: Task[]): Promise<void> => {
+      await act(async () => {
+        root.render(
+          <Providers>{mode === "map" ? <PipelineMap tasks={next} now={info.now} onPick={() => {}} /> : <Home tasks={next} now={info.now} />}</Providers>,
+        );
+      });
+    };
+    await render(ts);
+    return { host, root, render };
+  }
+  const cardOf = (host: HTMLElement, n: number): { box: string | null; running: boolean } => {
+    const a = [...host.querySelectorAll<HTMLAnchorElement>(`.pipeline-map ${CARD_LINK.split(", ").join(", .pipeline-map ")}`)].find((x) => x.getAttribute("href")!.split("/").pop() === String(n));
+    if (a === undefined) return { box: null, running: false };
+    return { box: a.closest("[data-box]")!.getAttribute("data-box"), running: a.closest(".map-card")!.classList.contains("running") };
+  };
+  const flashedNow = (host: HTMLElement): number[] =>
+    [...host.querySelectorAll<HTMLElement>("[data-flash]")]
+      .map((a) => Number((a.getAttribute("href") ?? a.querySelector("a")!.getAttribute("href"))!.split("/").pop()))
+      .sort((a, b) => a - b);
+  const advance = (ms: number): Promise<void> =>
+    act(async () => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  it("符合條件的卡片 1 秒內還在原本那一框、是進行中、不閃；1 秒後在新的一框而且閃", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const { host, render } = await mountHold(before([p]));
+    vi.useFakeTimers();
+    try {
+      await render(after([p]));
+      expect(cardOf(host, p.n)).toEqual({ box: p.from, running: true });
+      expect(flashedNow(host)).toEqual([]);
+      await advance(HOLD_MS - 1);
+      expect(cardOf(host, p.n)).toEqual({ box: p.from, running: true });
+      expect(flashedNow(host)).toEqual([]);
+      await advance(1);
+      expect(cardOf(host, p.n).box).toBe(p.to1);
+      expect(cardOf(host, p.n).running).toBe(false);
+      expect(flashedNow(host)).toEqual([p.n]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("沒有證據的不補，直接換框並閃", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const { host, render } = await mountHold(before([p]));
+    await render(place(tasks, [{ n: p.n, box: p.to1, evidence: false }]));
+    expect(cardOf(host, p.n).box).toBe(p.to1);
+    expect(flashedNow(host)).toEqual([p.n]);
+  });
+
+  it("同次兩筆各自補，各自 1 秒後換框", async () => {
+    const ps = picks(2);
+    const { host, render } = await mountHold(before(ps));
+    vi.useFakeTimers();
+    try {
+      await render(after(ps));
+      for (const p of ps) expect(cardOf(host, p.n)).toEqual({ box: p.from, running: true });
+      await advance(HOLD_MS);
+      for (const p of ps) expect(cardOf(host, p.n).box).toBe(p.to1);
+      expect(flashedNow(host)).toEqual(ps.map((p) => p.n).sort((a, b) => a - b));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("補顯示期間又換到更後面的框：1 秒後在最新的框，只停一次", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const { host, render } = await mountHold(before([p]));
+    vi.useFakeTimers();
+    try {
+      await render(after([p]));
+      await advance(400);
+      await render(after([p], "to2"));
+      expect(cardOf(host, p.n)).toEqual({ box: p.from, running: true });
+      await advance(HOLD_MS - 400);
+      expect(cardOf(host, p.n).box).toBe(p.to2);
+      expect(flashedNow(host)).toEqual([p.n]);
+      await advance(FLASH_MS);
+      await advance(HOLD_MS * 2);
+      expect(cardOf(host, p.n).box).toBe(p.to2);
+      expect(cardOf(host, p.n).running).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("補顯示期間關掉的任務：卡片消失、沒有 data-flash", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const { host, render } = await mountHold(before([p]));
+    vi.useFakeTimers();
+    try {
+      await render(after([p]));
+      expect(cardOf(host, p.n).box).toBe(p.from);
+      await render(after([p]).map((t) => (t.number === p.n ? ({ ...t, state: "closed" } as Task) : t)));
+      expect(cardOf(host, p.n).box).toBeNull();
+      expect(flashedNow(host)).toEqual([]);
+      await advance(HOLD_MS * 2);
+      expect(cardOf(host, p.n).box).toBeNull();
+      expect(flashedNow(host)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("補顯示期間，產線圖外面（狀態列、等你清單、右欄）照真實資料", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const outside = (host: HTMLElement): string => {
+      const c = host.cloneNode(true) as HTMLElement;
+      c.querySelector(".pipeline-map")?.remove();
+      return c.textContent ?? "";
+    };
+    const fresh = await mountHold(after([p]), "home");
+    const expected = outside(fresh.host);
+    await act(async () => fresh.root.unmount());
+    resetLastSeen();
+    const { host, render } = await mountHold(before([p]), "home");
+    vi.useFakeTimers();
+    try {
+      await render(after([p]));
+      expect(cardOf(host, p.n)).toEqual({ box: p.from, running: true });
+      expect(outside(host)).toBe(expected);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
+
+  it("第一次掛上不補", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const { host } = await mountHold(after([p]));
+    expect(cardOf(host, p.n)).toEqual({ box: p.to1, running: false });
+  });
+
+  it("卸載再掛上不補", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const first = await mountHold(before([p]));
+    await act(async () => first.root.unmount());
+    const second = await mountHold(after([p]));
+    expect(cardOf(second.host, p.n)).toEqual({ box: p.to1, running: false });
+  });
+
+  it("減少動態時照樣停 1 秒", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const mm = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({ matches: query.includes("reduce"), media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as unknown as MediaQueryList,
+    );
+    try {
+      const { host, render } = await mountHold(before([p]));
+      vi.useFakeTimers();
+      try {
+        await render(after([p]));
+        expect(cardOf(host, p.n)).toEqual({ box: p.from, running: true });
+        await advance(HOLD_MS);
+        expect(cardOf(host, p.n).box).toBe(p.to1);
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      mm.mockRestore();
+    }
+  });
+
+  it("補顯示期間與之後不寫瀏覽器儲存，fetch 次數與不補時相同", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const local = vi.spyOn(Storage.prototype, "setItem");
+    const cookie = vi.spyOn(document, "cookie", "set");
+    try {
+      const { render } = await mountHold(before([p]));
+      const fetchMock = vi.mocked(globalThis.fetch);
+      fetchMock.mockClear();
+      vi.useFakeTimers();
+      try {
+        await render(after([p]));
+        await advance(HOLD_MS * 2);
+      } finally {
+        vi.useRealTimers();
+      }
+      const withHold = fetchMock.mock.calls.length;
+      fetchMock.mockClear();
+      resetLastSeen();
+      const plain = await mountHold(before([p]));
+      fetchMock.mockClear();
+      await plain.render(place(tasks, [{ n: p.n, box: p.to1, evidence: false }]));
+      expect(withHold).toBe(fetchMock.mock.calls.length);
+      expect(local).toHaveBeenCalledTimes(0);
+      expect(cookie).toHaveBeenCalledTimes(0);
+    } finally {
+      local.mockRestore();
+      cookie.mockRestore();
+    }
+  });
+
+  it("60 秒每 10 秒換一份清單：startHolds 呼叫次數不超過換清單的次數，fetch 不增加", async () => {
+    const [p] = picks(1) as [ReturnType<typeof picks>[number]];
+    const { render } = await mountHold(before([p]));
+    const fetchMock = vi.mocked(globalThis.fetch);
+    fetchMock.mockClear();
+    vi.mocked(startHolds).mockClear();
+    vi.useFakeTimers();
+    try {
+      let lists = 0;
+      for (let i = 0; i < 6; i++) {
+        await render(i % 2 === 0 ? after([p]) : before([p]));
+        lists += 1;
+        await advance(10_000);
+      }
+      expect(vi.mocked(startHolds).mock.calls.length).toBeLessThanOrEqual(lists * 2);
+      expect(fetchMock).toHaveBeenCalledTimes(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
 });
