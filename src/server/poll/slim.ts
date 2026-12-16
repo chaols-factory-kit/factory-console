@@ -9,6 +9,8 @@ export function slimClosed(tasks: Task[]): Task[] {
       ? {
           ...t,
           slim: true,
+          // rounds 只在完整版；decisions 留著（體積小，任務頁的「誰決定的」要讀）。
+          pulls: t.pulls.map(({ rounds: _rounds, ...rest }) => rest),
           line: {
             ...t.line,
             stations: [],

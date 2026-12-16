@@ -1,4 +1,5 @@
-import { STATIONS, type DispatchRecord, type Line, type LabelEvent, type PathNode, type Station, type StationView, type WaitingItem } from "../../shared/model.ts";
+import { deriveDecisions } from "./decider.ts";
+import { STATIONS, type Decision, type DispatchRecord, type Line, type LabelEvent, type PathNode, type Station, type StationView, type WaitingItem } from "../../shared/model.ts";
 import { summarize } from "../local/trace-stats.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import type { IssueRef, PullInfo, TimelineEvent } from "../source/types.ts";
@@ -83,6 +84,14 @@ function notVisitedNote(
     why = `這筆任務現在在 ${current ?? "（沒有）"}，還沒走到這一站`;
   }
   return `${station}站：${STATION_DOES[station]}。${why}。`;
+}
+
+// 這筆任務的決定紀錄：任務與 PR 上的留言，交給 decider 判誰決定的。
+export function deriveTaskDecisions(timeline: TimelineEvent[], pulls: PullInfo[]): Decision[] {
+  return deriveDecisions([
+    ...timeline.flatMap((e) => (e.type === "commented" ? [{ body: e.body, at: e.at, source: "issue" as const, actor: e.actor }] : [])),
+    ...pulls.flatMap((p) => p.comments.map((c) => ({ body: c.body, at: c.at, source: "pull" as const, actor: c.actor }))),
+  ]);
 }
 
 export function deriveLine(input: LineInput): Line {

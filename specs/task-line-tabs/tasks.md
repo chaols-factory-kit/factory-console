@@ -2,8 +2,8 @@
 
 來源：#1434。需求 `requirements.md`，設計 `design.md`。順序：1、2 → 3 → 4、5 → 6。每一塊合併之後 CI 都綠（設計第 10 節）。
 
-- [ ] 1. 每輪與誰決定的資料
-- [ ] 1.1 `PullRequest.rounds` 與 `Task.decisions` 的型別與 server 端組裝
+- [x] 1. 每輪與誰決定的資料
+- [x] 1.1 `PullRequest.rounds` 與 `Task.decisions` 的型別與 server 端組裝
   - `src/shared/model.ts` 加 `PullRequest.rounds`、`Task.decisions`、`DecisionWho`
   - `src/server/line/pull.ts` 的 `toPullRequest` 多回 `rounds`：一則設定帳號寫的風險說明或證據加它的 commit，同 commit 取後者，新到舊
   - `risk_note`、`evidence` 欄位原樣保留，內容等於 `rounds[0]`
@@ -12,15 +12,16 @@
   - 可觀察完成狀態：單元測試涵蓋「同 commit 取後者」「舊 PR 缺欄位」「`rounds[0]` 與 `risk_note`、`evidence` 相等」「精簡版有 `decisions` 沒有 `rounds`」，而且既有畫面的測試不改仍綠
   - _Requirements: 4.5_
   - _Boundary: 每輪與誰決定的資料_
-- [ ] 1.2 `decider`：看留言內容判誰決定的
+- [x] 1.2 `decider`：看留言內容判誰決定的
   - 新增 `src/server/line/decider.ts`，`src/server/line/derive.ts` 呼叫它填 `Task.decisions`，每站只留最近 20 筆
   - `approve-spec.sh` 寫的核准留言（第一行「代設核准」且帶「廠主原話」引文）判 `owner`
   - 派工自動通過的留言能讀到逐字就判 `auto`；讀不到就不判 `auto`，並在「工廠回饋」寫一句
   - 其他一律 `unknown`，不看帳號
   - 可觀察完成狀態：單元測試涵蓋 `owner`、`auto`（或明寫不判）、`unknown` 三種，以及「冒充帳號、內容不符時仍是 `unknown`」
+  - _偏離原計畫：`DecisionStation` 先定在 `model.ts`（七個網址片段），因為 `StationKey` 要等 2.1 才有；2.1 可以改成指到它。`rounds`、`decisions` 在型別上是選填，舊資料與既有測試的固定資料不用補欄位，讀的一側用 `roundsOf`。`slim.test.ts` 的「逐欄相同」把 `pulls` 改成除了 `rounds` 之外相同。_
   - _Requirements: 6.1, 6.2, 6.3, 6.4_
   - _Boundary: 每輪與誰決定的資料_
-- [ ] 1.3 頭像代抓路由
+- [x] 1.3 頭像代抓路由
   - 新增 `src/server/routes/avatar.ts`，`src/server/app.ts` 掛上 `GET /api/avatar/:login`
   - `login` 先過 `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`；只放行 `resolveAccount` 的那一個帳號，其他一律 404
   - server 抓 `https://github.com/<login>.png?size=64`，不帶任何憑證，逾時 3 秒，抓不到 404；回應帶 `Content-Type` 與 `Cache-Control: max-age=3600`；同一 login 一小時內記憶體快取
