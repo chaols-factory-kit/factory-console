@@ -160,6 +160,26 @@ describe("初始資料：seed 來源的 GET /api/update-log", () => {
     expect(count("bug")).toBeGreaterThan(0);
   });
 
+  it("三種情況：有規格沒有 PR 的列出、沒有父任務的「第 2 塊：」列出、子任務不列，而且只讀三份清單各一次", async () => {
+    const calls: Record<string, number> = {};
+    const base = createSeedSource(SEED);
+    const reader = new Proxy(base, {
+      get(target, prop, receiver) {
+        const v = Reflect.get(target, prop, receiver);
+        if (typeof v !== "function" || typeof prop !== "string") return v;
+        return (...args: unknown[]) => {
+          calls[prop] = (calls[prop] ?? 0) + 1;
+          return (v as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    }) as ReadSource;
+    const list = await items(appOf(reader));
+    expect(list.find((i) => i.issue === 9020)).toMatchObject({ spec: "ulog-d1", minor: false, missing: false });
+    expect(list.find((i) => i.issue === 9022)).toMatchObject({ spec: null, minor: true });
+    expect(list.some((i) => i.issue === 9021)).toBe(false);
+    expect(calls).toEqual({ listTasks: 1, listPulls: 1, listSpecFiles: 1 });
+  });
+
   it("舊的 seed 任務（沒有類型、沒有合併的 PR、子任務）不混進來", async () => {
     const list = await items(appOf(createSeedSource(SEED)));
     expect(list.every((i) => i.issue >= 9001)).toBe(true);
