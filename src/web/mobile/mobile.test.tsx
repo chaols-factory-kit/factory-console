@@ -146,7 +146,7 @@ describe("手機外殼", () => {
     expect(header.textContent).not.toContain("工廠控制台");
     expect(header.querySelector('button[aria-label="通知"]')).not.toBeNull();
     const nav = [...host.querySelectorAll(".m-tabs .m-tab-label")].map((a) => a.textContent);
-    expect(nav).toEqual(["產線", "待決定", "已完成", "規格書", "更多"]);
+    expect(nav).toEqual(["產線", "待決定", "已完成", "更新日誌", "更多"]);
     expect(host.querySelector(".m-main")!.textContent).toBe("沒有任務待決定前情知識");
   });
 

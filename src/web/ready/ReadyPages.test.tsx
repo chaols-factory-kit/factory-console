@@ -433,11 +433,11 @@ describe("更新日誌與規格頁", () => {
   it("手機規格列表與規格頁（含 404）", async () => {
     mobile = true;
     const specs = gate();
-    handlers["/api/specs"] = specs.handler;
+    handlers["/api/update-log"] = specs.handler;
     await mount("#/m/specs");
     await send(READY, RELATIONS, ...SETTLED);
     expect(mark()).toBeNull();
-    specs.release(json({ specs: [] }));
+    specs.release(json({ items: [] }));
     await wait(30);
     expect(mark()).toBe("true");
     await goto("#/m/specs/不存在");

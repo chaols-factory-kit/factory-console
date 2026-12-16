@@ -81,9 +81,9 @@ describe("手機頂端", () => {
 });
 
 describe("底部分頁列", () => {
-  it("五格依序：產線、待決定、已完成、規格書、更多，各有圖示", async () => {
+  it("五格依序：產線、待決定、已完成、更新日誌、更多，各有圖示", async () => {
     const host = await renderShell({ route: { page: "m-home" } });
-    expect(tabs(host).map(label)).toEqual(["產線", "待決定", "已完成", "規格書", "更多"]);
+    expect(tabs(host).map(label)).toEqual(["產線", "待決定", "已完成", "更新日誌", "更多"]);
     expect(tabs(host).map((a) => a.getAttribute("href"))).toEqual(["#/m/line", "#/m", "#/m/done", "#/m/specs", "#/m/more"]);
     for (const a of tabs(host)) expect(a.querySelector("svg"), label(a)).not.toBeNull();
   });
@@ -94,8 +94,8 @@ describe("底部分頁列", () => {
     [{ page: "m-spec", name: "x" }, "待決定"],
     [{ page: "m-answer", number: 5, raw: "5" }, "待決定"],
     [{ page: "m-done" }, "已完成"],
-    [{ page: "m-specs" }, "規格書"],
-    [{ page: "m-spec-view", name: "x" }, "規格書"],
+    [{ page: "m-specs" }, "更新日誌"],
+    [{ page: "m-spec-view", name: "x" }, "更新日誌"],
     [{ page: "m-learn", lesson: null }, "更多"],
     [{ page: "m-more" }, "更多"],
   ];
@@ -133,7 +133,7 @@ describe("底部分頁列", () => {
     expect(withBadge.map(label)).toEqual(["待決定"]);
   });
 
-  it("決定頁、答覆頁、規格書內頁都還有分頁列", async () => {
+  it("決定頁、答覆頁、更新日誌內頁都還有分頁列", async () => {
     for (const route of [{ page: "m-spec", name: "x" }, { page: "m-answer", number: 1, raw: "1" }, { page: "m-spec-view", name: "x" }] as Route[]) {
       document.body.innerHTML = "";
       const host = await renderShell({ route });

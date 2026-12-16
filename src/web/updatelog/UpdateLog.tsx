@@ -5,7 +5,7 @@ import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { DAY_LIMIT, KIND_FILTERS, KIND_LABEL, dayLabel, itemHref, type DayGroup, type Query } from "./model.ts";
 import { useUpdateLog, type UpdateLogState } from "./useUpdateLog.ts";
 
-function KindTag({ kind }: { kind: UpdateLogItem["kind"] }): ReactNode {
+export function KindTag({ kind }: { kind: UpdateLogItem["kind"] }): ReactNode {
   return <span className={`ul-kind ul-kind-${kind}`}>{KIND_LABEL[kind]}</span>;
 }
 
@@ -82,7 +82,7 @@ function Day({ group, state }: { group: DayGroup; state: UpdateLogState }): Reac
   );
 }
 
-function Controls({ state }: { state: UpdateLogState }): ReactNode {
+export function Controls({ state }: { state: UpdateLogState }): ReactNode {
   return (
     <div className="ul-controls">
       <div role="group" aria-label="類型">

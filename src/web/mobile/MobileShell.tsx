@@ -13,7 +13,7 @@ const TABS: { key: Tab; label: string; href: string; icon: IconComponent }[] = [
   { key: "line", label: "產線", href: "#/m/line", icon: TabLine },
   { key: "waiting", label: "待決定", href: "#/m", icon: TabWaiting },
   { key: "done", label: "已完成", href: "#/m/done", icon: TabDone },
-  { key: "specs", label: "規格書", href: "#/m/specs", icon: TabSpecs },
+  { key: "specs", label: "更新日誌", href: "#/m/specs", icon: TabSpecs },
   { key: "more", label: "更多", href: "#/m/more", icon: TabMore },
 ];
 
