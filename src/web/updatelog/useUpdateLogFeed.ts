@@ -43,7 +43,8 @@ export function useUpdateLogFeed(): Feed {
         const body = await readOnce();
         if (!alive) return;
         setFeed({
-          items: body.items,
+          // 展示版的快照沒有 evidence 欄位，補成空陣列，其餘程式不用處理缺欄位。
+          items: body.items.map((i) => (Array.isArray(i.evidence) ? i : { ...i, evidence: [] })),
           built_at: body.built_at ?? null,
           refreshing: body.refreshing === true,
           refresh_error: body.refresh_error ?? null,

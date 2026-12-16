@@ -128,6 +128,18 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
     if (kept.status !== "ok") kept.error = SETTINGS_ERROR;
     raw.set("/api/settings", kept);
   }
+  // 更新日誌丟掉每一則的 evidence：展示版不放證據檔，也不畫縮圖（update-log-redesign 6.9）。
+  const logBody = raw.get("/api/update-log");
+  if (logBody && Array.isArray(logBody.items)) {
+    raw.set("/api/update-log", {
+      ...logBody,
+      items: logBody.items.map((it) => {
+        if (!it || typeof it !== "object") return it;
+        const { evidence: _evidence, ...rest } = it;
+        return rest;
+      }),
+    });
+  }
   const specs = raw.get("/api/specs")?.specs;
   if (!Array.isArray(specs)) throw new SnapshotError("/api/specs 沒有 specs 陣列");
   for (const s of specs) {
