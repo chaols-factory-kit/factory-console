@@ -31,7 +31,7 @@ import { Shell } from "./Shell.tsx";
 import { SHOWCASE } from "./showcase/flag.ts";
 import { UpdateLog } from "./updatelog/UpdateLog.tsx";
 import { UpdateLogDetail } from "./updatelog/UpdateLogDetail.tsx";
-import { SpecPage } from "./specs/SpecPage.tsx";
+import { SpecRedirect } from "./specs/SpecRedirect.tsx";
 import { MobileAnswer } from "./mobile/MobileAnswer.tsx";
 import { MobileDone } from "./mobile/MobileDone.tsx";
 import { MobileLine } from "./mobile/MobileLine.tsx";
@@ -155,7 +155,7 @@ function AppBody(): ReactNode {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  // 舊網址 #/specs 導向更新日誌。#/specs/<名稱> 是規格功能頁，不動。
+  // 舊網址 #/specs 導向更新日誌。#/specs/<名稱> 由 SpecRedirect 依任務開關導向。
   useEffect(() => {
     if (/^#\/specs\/?$/.test(window.location.hash)) window.location.replace("#/update-log");
   }, [rawRoute]);
@@ -363,7 +363,7 @@ function AppBody(): ReactNode {
   return (
     <Shell info={state.info} route={route} tasks={state.tasks} toast={watch.toast} feed={feed}>
       {route.page === "spec" ? (
-        <SpecPage key={route.name} name={route.name} />
+        <SpecRedirect key={route.name} name={route.name} tasks={state.tasks} />
       ) : route.page === "update-log-item" ? (
         <UpdateLogDetail key={route.raw} number={route.number} raw={route.raw} />
       ) : (

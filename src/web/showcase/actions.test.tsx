@@ -22,7 +22,6 @@ import { ActionMenu } from "../nav/ActionMenu.tsx";
 import { NewTaskDialog } from "../nav/NewTaskDialog.tsx";
 import { GateCard } from "../settings/GateCard.tsx";
 import { ApprovalBar } from "../specs/ApprovalBar.tsx";
-import { SpecEditor } from "../specs/SpecEditor.tsx";
 import { TestShell } from "../testing.tsx";
 import { SnapshotTime } from "./SnapshotTime.tsx";
 import { formatSnapshotTime } from "./snapshotTime.ts";
@@ -76,7 +75,6 @@ const CASES: [string, ReactNode][] = [
   ["DispatchView", <DispatchView key="i" run={null} onRun={noop} />],
   ["CacheNote", <CacheNote key="j" task={cached} now="2026-12-12T01:00:00Z" onReloaded={noop} />],
   ["ApprovalBar", <ApprovalBar key="k" feature={feature} onDone={noop} />],
-  ["SpecEditor", <SpecEditor key="l" feature={feature} file="requirements.md" onSaved={noop} />],
   ["GateCard", <GateCard key="m" task={openOne} settings={settings} />],
   ["MobileAnswer", <MobileAnswer key="n" task={openOne} failure={null} number={openOne.number} />],
   ["ActionMenu", <ActionMenu key="o" dispatch={{ run: null, error: undefined, onRun: noop }} />],

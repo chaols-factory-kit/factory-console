@@ -128,7 +128,7 @@
 4. If 一個有規格的功能畫面上看不出差別, then the 更新日誌 shall 把它收進小事，不單獨成則。
 5. When 一天只有小事、沒有一般的則, the 更新日誌 shall 把那一組寫成「修了 N 件小事」。
 6. The 小事 shall 預設收起，按了才列。
-7. The 一則 shall 不含圖。
+7. The 一則 shall 不含圖。（已被 `update-log-redesign` 取代）
 
 ## Requirement 4: 篩選、搜尋、展開
 
@@ -136,13 +136,13 @@
 
 #### Acceptance Criteria
 
-1. The 更新日誌 shall 提供「全部」「功能」「修錯」「文案」四個篩選，預設「全部」。
+1. The 更新日誌 shall 提供「全部」「功能」「修錯」「文案」四個篩選，預設「全部」。（已被 `update-log-redesign` 取代）
 2. The 更新日誌 shall 提供搜尋框，比對標題、說明與任務編號。
 3. The 篩選與搜尋 shall 同時作用在一般的則與小事。
 4. When 篩選或搜尋有字, the 更新日誌 shall 把有符合的那一天的小事自動展開，小事的 N 是符合的件數。
 5. If 某一天沒有任何符合的, then the 更新日誌 shall 不顯示那一天。
 6. If 沒有任何一天符合, then the 更新日誌 shall 寫「沒有符合的更新」。
-7. When 一天的則超過 8 則, the 更新日誌 shall 先顯示 8 則，並提供「再看 N 則」展開其餘。
+7. When 一天的則超過 8 則, the 更新日誌 shall 先顯示 8 則，並提供「再看 N 則」展開其餘。（已被 `update-log-redesign` 取代）
 8. The 篩選、搜尋與展開 shall 只影響畫面，不改 GitHub 狀態，不存任何東西。
 
 ## Requirement 5: 內頁
@@ -164,10 +164,10 @@
 
 #### Acceptance Criteria
 
-1. The 控制台 shall 讓 `#/specs/<名稱>` 的規格功能頁照舊可以打開，編輯、核准、退回不變。
+1. The 控制台 shall 讓 `#/specs/<名稱>` 的規格功能頁照舊可以打開，編輯、核准、退回不變。（已被 `update-log-redesign` 取代）
 2. The 產線與待決定上的卡片 shall 仍連到那一筆的規格功能頁或決定頁。
 3. When 廠主打開 `#/specs`, the 控制台 shall 帶他到更新日誌。
-4. The 規格功能頁的上一層連結 shall 連到更新日誌，並寫「更新日誌」。
+4. The 規格功能頁的上一層連結 shall 連到更新日誌，並寫「更新日誌」。（已被 `update-log-redesign` 取代）
 5. The 手機的規格關卡頁（`#/m/spec/<名稱>`）與手機的規格唯讀內頁 shall 不受影響。
 
 ## Requirement 7: 誰寫、什麼時候寫
