@@ -248,6 +248,8 @@ export function buildReader(o: {
   store?: DiskStore;
   // 本機的專案資料夾，證據檔從它底下讀。只有 github 模式用。
   localPath?: string | undefined;
+  // 規格工人在不在跑。規格目錄樹的快取時間隨它縮短。
+  specRunning?: () => boolean;
 }): { reader?: ReadSource; cache?: CacheControl } {
   if (o.source === "seed") return { reader: createSeedSource(o.seedDir, { delayMs: o.seedDelayMs }) };
   if (!o.octokit) return {};
@@ -261,6 +263,7 @@ export function buildReader(o: {
     }),
     o.now,
     o.store,
+    o.specRunning ? { specRunning: o.specRunning } : undefined,
   );
   return { reader: cached, cache: cached };
 }
@@ -290,6 +293,8 @@ async function main(): Promise<void> {
     repo: name,
     now: () => Date.now(),
     localPath: config.local_path,
+    specRunning: () =>
+      readRuns(standingDirs(config, root).runningFile).runs.some((r) => r.station === "規格"),
   });
 
   // seed 模式的 now 啟動時讀一次，讀不到或不是 ISO 8601 就啟動失敗。

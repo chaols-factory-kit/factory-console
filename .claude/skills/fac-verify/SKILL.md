@@ -65,7 +65,7 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 3. 兩次連跑的畫面比對。
 4. 資安那一頁。
 
-產出放在 `.factory/evidence/pr-<編號>/`，並以 PR 留言連到它。
+產出放在 `.factory/evidence/pr-<編號>/<commit 前七碼>/`，並以 PR 留言連到它。
 
 **這一站跑在一次性 container 裡，預覽跟你在同一個 container。** CI 上的驗證 job 蓋好之前，那就是工人的 container：派工替你開一個停在 PR head commit 的 worktree，映像裡有 `factory.json` 的 `browser.version` 那一版 Playwright 與 Chromium。
 
@@ -75,7 +75,9 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 | 預覽碰不到生產 | container 裡只有工廠目錄、worktree 與兩把權杖，沒有生產的密鑰 |
 | 預覽跑完就丟 | container 跑完就刪。worktree 由派工丟掉 |
 
-證據寫進 worktree 的 `.factory/evidence/pr-<編號>/`。你結束之後派工把它搬回工廠的同一個路徑，PR 留言照那個路徑寫。它不進版本控制。
+證據寫進 worktree 的 `.factory/evidence/pr-<編號>/<commit 前七碼>/`。你結束之後派工把它搬回工廠的同一個路徑，PR 留言照那個路徑寫。它不進版本控制。
+
+**一個 commit 一個資料夾**（腳手架 #263）。`<commit 前七碼>` 跟證據留言標題的那七碼是同一個。以前一個 PR 只有一個資料夾，重新驗證把上一次的整個蓋掉，舊留言的路徑指到新的檔案。現在同一個 commit 重跑才蓋掉；每個 PR 最後一次的一直留，更早的由派工過了 `dispatch.evidence_keep_days`（預設 30）天清掉。
 
 ## 3. 這一站怎麼跑
 
@@ -215,7 +217,7 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 
 ### 3.7 操作腳本怎麼寫
 
-操作腳本與設定檔寫在 `.factory/tmp/`，錄影與截圖輸出到 `.factory/evidence/pr-<編號>/`。
+操作腳本與設定檔寫在 `.factory/tmp/`，錄影與截圖輸出到 `.factory/evidence/pr-<編號>/<commit 前七碼>/`。
 
 設定檔 `.factory/tmp/playwright.config.cjs`，只要這兩格。Playwright 收集測試時跳過以點開頭的資料夾，不指定 `testDir` 就找不到 `.factory/tmp/` 裡的腳本：
 
@@ -230,13 +232,13 @@ module.exports = { testDir: __dirname, testMatch: '**/*.spec.cjs', snapshotPathT
 3.5 與 3.6 各跑一次，各一個目錄：
 
 ```
-playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-<編號>/run1 --update-snapshots
-playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-<編號>/run2
+playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-<編號>/<commit 前七碼>/run1 --update-snapshots
+playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-<編號>/<commit 前七碼>/run2
 ```
 
 第一次帶 `--update-snapshots`，寫下 5.1 的基準圖。第二次不帶，拿同一批基準比。第二次紅了不是腳本壞了，是兩次不一致，照 5.1。
 
-腳本、設定檔與 `snapshots/` 跑完會被派工複製進 `.factory/evidence/pr-<編號>/script/`。產品走不到畫面而退回時，實作站從它開始重現（腳手架 #259）。所以腳本放在 `.factory/tmp/` 的最上層，不要放進子資料夾。
+腳本、設定檔與 `snapshots/` 跑完會被派工複製進 `.factory/evidence/pr-<編號>/<commit 前七碼>/script/`。產品走不到畫面而退回時，實作站從它開始重現（腳手架 #259）。所以腳本放在 `.factory/tmp/` 的最上層，不要放進子資料夾。
 
 兩次之間不用改設定檔，也不要用環境變數切 —— 指令前面帶變數會被擋。跑完確認錄影真的在那兩個目錄裡，再寫留言。
 

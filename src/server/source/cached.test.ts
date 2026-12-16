@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TREE_TTL_MS, createCachedSource } from "./cached.ts";
+import { SPEC_RUNNING_TTL_MS, TREE_TTL_MS, createCachedSource } from "./cached.ts";
 import type { DiskSnapshot, DiskStore, IssueRef, PullInfo, PullMemo, ReadSource, SpecFile } from "./types.ts";
 
 const task = (number: number, state: "open" | "closed"): IssueRef => ({
@@ -269,6 +269,104 @@ describe("cached：規格", () => {
     t += 1;
     await c.listSpecFiles();
     expect(f.calls.tree).toBe(2);
+  });
+});
+
+describe("cached：規格工人在跑時縮短規格檔清單的快取", () => {
+  const specs: SpecFile[] = [{ path: "specs/a/x.md", content: "hello", sha: "sha1" }];
+
+  it("在跑：10 秒內不重讀，10 秒後重讀", async () => {
+    const f = fake({ specs });
+    let t = 1000;
+    const c = createCachedSource(f.inner, () => t, undefined, { specRunning: () => true });
+    await c.listSpecFiles();
+    t += SPEC_RUNNING_TTL_MS - 1;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(1);
+    t += 1;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(2);
+  });
+
+  it("沒在跑：維持 5 分鐘", async () => {
+    const f = fake({ specs });
+    let t = 1000;
+    const c = createCachedSource(f.inner, () => t, undefined, { specRunning: () => false });
+    await c.listSpecFiles();
+    t += SPEC_RUNNING_TTL_MS + 1;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(1);
+    t += TREE_TTL_MS;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(2);
+  });
+
+  it("specRunning 丟錯：當成沒在跑，維持 5 分鐘", async () => {
+    const f = fake({ specs });
+    let t = 1000;
+    const c = createCachedSource(f.inner, () => t, undefined, {
+      specRunning: () => {
+        throw new Error("boom");
+      },
+    });
+    await c.listSpecFiles();
+    t += SPEC_RUNNING_TTL_MS + 1;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(1);
+    t += TREE_TTL_MS;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(2);
+  });
+
+  it("沒給參數：與現在相同", async () => {
+    const f = fake({ specs });
+    let t = 1000;
+    const c = createCachedSource(f.inner, () => t);
+    await c.listSpecFiles();
+    t += SPEC_RUNNING_TTL_MS + 1;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(1);
+  });
+
+  it("跑完那一次重讀一次，之後回到 5 分鐘", async () => {
+    const f = fake({ specs });
+    let t = 1000;
+    let running = true;
+    const c = createCachedSource(f.inner, () => t, undefined, { specRunning: () => running });
+    await c.listSpecFiles();
+    t += 1000;
+    running = false;
+    await c.listSpecFiles(); // 才過 1 秒，但剛跑完，重讀
+    expect(f.calls.tree).toBe(2);
+    t += 1000;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(2);
+  });
+
+  it("blobs 不因 TTL 改變而重讀", async () => {
+    const f = fake({ specs });
+    let t = 1000;
+    const c = createCachedSource(f.inner, () => t, undefined, { specRunning: () => true });
+    await c.listSpecFiles();
+    t += SPEC_RUNNING_TTL_MS;
+    const again = await c.listSpecFiles();
+    expect(f.calls.tree).toBe(2);
+    expect(f.calls["blob-sha1"]).toBe(1);
+    expect(again[0]?.content).toBe("hello");
+  });
+
+  it("請求預算：在跑，60 秒內每 10 秒讀一次，樹最多 6 次；沒在跑最多 1 次", async () => {
+    for (const [running, max] of [[true, 6], [false, 1]] as const) {
+      const f = fake({ specs });
+      let t = 0;
+      const c = createCachedSource(f.inner, () => t, undefined, { specRunning: () => running });
+      for (let i = 0; i < 6; i++) {
+        await c.listSpecFiles();
+        t += SPEC_RUNNING_TTL_MS;
+      }
+      expect(f.calls.tree).toBeLessThanOrEqual(max);
+      expect(f.calls.tree).toBeGreaterThanOrEqual(1);
+    }
   });
 });
 

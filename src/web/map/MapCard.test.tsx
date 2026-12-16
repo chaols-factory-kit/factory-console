@@ -515,3 +515,75 @@ describe("家族 icon 與標記（card-family-highlight 3.1）", () => {
     expect(block(".fam-dim")).not.toMatch(/pointer-events/);
   });
 });
+
+describe("MapCard 規格階段標籤（spec-stage-label 2.1）", () => {
+  function stageTask(box: Box, stage: unknown, title = "任務 9"): Task {
+    const t = task(9, "normal", { box, title });
+    const place = { ...t.place!, ...(stage === undefined ? {} : { spec_stage: stage }) };
+    return { ...t, place } as Task;
+  }
+  function stageHost(t: Task, props: Partial<Parameters<typeof MapCard>[0]> = {}): HTMLElement {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <MantineProvider withCssVariables={false} withGlobalClasses={false}>
+        <MapCard task={t} now={NOW} {...props} />
+      </MantineProvider>,
+    );
+    return host;
+  }
+  const label = (host: HTMLElement): string => host.querySelector("[aria-label^='#']")!.getAttribute("aria-label")!;
+
+  it("「規格」框有標籤：畫 span.mc-stage，文字是「規格：<標籤>」，aria-label 接在後面", () => {
+    for (const s of ["需求", "設計", "拆任務"]) {
+      const host = stageHost(stageTask("規格", s));
+      const el = host.querySelector("span.mc-stage[data-stage]")!;
+      expect(el.textContent).toBe(`規格：${s}`);
+      expect(label(host).endsWith(`，規格：${s}`)).toBe(true);
+    }
+  });
+
+  it("規格關卡、其他框沒有標籤，aria-label 也沒有", () => {
+    for (const box of ["規格關卡", "實作", "待裁決"] as Box[]) {
+      const host = stageHost(stageTask(box, "設計"));
+      expect(host.querySelector(".mc-stage"), box).toBeNull();
+      expect(label(host), box).not.toContain("規格：");
+    }
+  });
+
+  it("spec_stage 缺、null 都不畫、不出錯", () => {
+    for (const s of [undefined, null]) {
+      const host = stageHost(stageTask("規格", s));
+      expect(host.querySelector(".mc-stage")).toBeNull();
+      expect(label(host)).not.toContain("規格：");
+    }
+  });
+
+  it("在等子任務的卡沒有標籤", () => {
+    const view = { kind: "children", open: [{ number: 3, state: "running" }], more: 0 } as unknown as BlockView;
+    const host = stageHost(stageTask("規格", null), { view });
+    expect(host.querySelector(".mc-stage")).toBeNull();
+  });
+
+  it("有家族 icon 的卡也畫，按鈕與編號、等待時間、合併中、自動都在", () => {
+    const host = stageHost(stageTask("規格", "需求"), { hasFamily: true, auto: true });
+    expect(host.querySelector("div.map-card .mc-stage")!.textContent).toBe("規格：需求");
+    expect(host.querySelector("button.fam-btn")).not.toBeNull();
+    expect(host.querySelector(".mc-no")!.textContent).toBe("#9");
+    expect(host.querySelector(".mc-age")).not.toBeNull();
+    expect(host.querySelector("[data-auto-mark]")).not.toBeNull();
+  });
+
+  it("沒有 hasFamily 時標籤在 <a> 裡，編號、等待時間仍在", () => {
+    const host = stageHost(stageTask("規格", "設計", "很長的標題".repeat(20)));
+    expect(host.querySelector("a.map-card .mc-stage")).not.toBeNull();
+    expect(host.querySelector(".mc-no")).not.toBeNull();
+    expect(host.querySelector(".mc-age")).not.toBeNull();
+  });
+
+  it(".mc-stage 有樣式，而且沒有 overflow: hidden 與 text-overflow", () => {
+    const b = block(".mc-stage");
+    expect(b).not.toBe("");
+    expect(b).not.toMatch(/overflow\s*:\s*hidden/);
+    expect(b).not.toMatch(/text-overflow/);
+  });
+});

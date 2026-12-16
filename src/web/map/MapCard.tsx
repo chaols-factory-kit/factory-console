@@ -142,7 +142,9 @@ export function MapCard({
   const suffix = shown === "holding" ? "，等待中" : shown === "unlinked" ? "，關聯未知" : "";
   const sub = useSubtask(task);
   const note = sub.of === null ? "" : `，${ofNote(sub.of)}`;
-  const label = `${full}，${levelName}${suffix}${note}`;
+  const stage = place?.box === "規格" ? (place.spec_stage ?? null) : null;
+  const stageText = stage === null ? null : `規格：${stage}`;
+  const label = `${full}，${levelName}${suffix}${note}${stageText === null ? "" : `，${stageText}`}`;
   const source = place?.box === "待裁決" ? sourceText(task) : null;
   const className = `map-card ${BAR[level]}${place === null ? "" : ` ${place.state}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};
@@ -177,11 +179,16 @@ export function MapCard({
       </Tooltip>
     </>
   );
-  const sourceLine = source === null ? null : (
-    <span className="mc-source" data-source="">
-      {source}
-    </span>
-  );
+  const sourceLine =
+    source !== null ? (
+      <span className="mc-source" data-source="">
+        {source}
+      </span>
+    ) : stageText !== null ? (
+      <span className="mc-stage" data-stage="">
+        {stageText}
+      </span>
+    ) : null;
 
   // 按鈕不能放在連結裡：有 icon 的卡片外層是 div，主體 a.mc-main，按鈕是它的兄弟。
   const famButton = hasFamily ? (

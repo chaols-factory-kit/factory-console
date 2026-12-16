@@ -1,0 +1,13 @@
+{
+  "feature_name": "stage-long",
+  "issue": 1305,
+  "language": "zh-TW",
+  "created_at": "2026-12-12T12:10:00Z",
+  "updated_at": "2026-12-12T12:40:00Z",
+  "phase": "design-generated",
+  "approvals": {
+    "requirements": { "generated": true, "approved": true },
+    "design": { "generated": true, "approved": true },
+    "tasks": { "generated": false, "approved": false }
+  }
+}

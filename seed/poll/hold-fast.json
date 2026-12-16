@@ -1,0 +1,20 @@
+{
+  "issues": [
+    {
+      "number": 321,
+      "labels": ["fac-needs-spec", "fac-kind-chore"],
+      "timeline_add": [
+        { "type": "labeled", "label": "fac-needs-spec", "at": "2026-12-04T11:59:00Z", "actor": "seed-owner" },
+        { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T11:59:02Z", "actor": "seed-owner" }
+      ]
+    },
+    {
+      "number": 322,
+      "labels": ["fac-needs-spec", "fac-kind-chore"],
+      "timeline_add": [
+        { "type": "labeled", "label": "fac-needs-spec", "at": "2026-12-04T11:59:00Z", "actor": "seed-owner" },
+        { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T11:59:02Z", "actor": "seed-owner" }
+      ]
+    }
+  ]
+}

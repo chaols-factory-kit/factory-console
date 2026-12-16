@@ -12,6 +12,7 @@ const HALT_CLASS: Record<HaltReason, string> = {
   "code-changed": "tl-halt-gray",
   "max-starts": "tl-halt-gray",
   "docker-down": "tl-halt-gray",
+  "github-app": "tl-halt-gray",
   other: "tl-halt-gray",
 };
 

@@ -1,6 +1,6 @@
 // 用量頁第二區「怎麼變化」前後端共用的常數。
 
-// 與 .factory/dispatch.py 的 HALT_REASONS 同五個 key、同一組字。
+// 與 .factory/dispatch.py 的 HALT_REASONS 同六個 key、同一組字。
 // 控制台讀不到 dispatch.py，所以抄一份；seed-verify 檢查兩邊一致。
 export const HALT_REASON_TEXT = {
   "github-quota": "GitHub 額度低於門檻",
@@ -8,6 +8,7 @@ export const HALT_REASON_TEXT = {
   "code-changed": "dispatch.py 換了新版，等手上的工人結束",
   "max-starts": "這一次 run 起的工人到上限了",
   "docker-down": "Docker 連不到，工人起不來",
+  "github-app": "設了 GitHub App 卻換不到權杖",
 } as const;
 
 export type KnownHalt = keyof typeof HALT_REASON_TEXT;
