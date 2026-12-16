@@ -17,11 +17,13 @@
   - _Requirements: 4.1, 4.2_
   - _Boundary: 初始資料與預覽情境_
 
-- [ ] 2. 補顯示判斷
-- [ ] 2.1 純函式與測試
+- [x] 2. 補顯示判斷
+- [x] 2.1 純函式與測試
   - 新增 `src/web/map/runHold.ts`：`HOLD_MS`、`Hold`、`Snapshot`、`snapshotOf`、`startHolds`、`applyHolds`，簽名照 design 6.1
   - 新增 `src/web/map/runHold.test.ts`
   - 可觀察完成狀態：`startHolds` 對 design 6.1 的 8 個條件，每一條各有一個「只有它不成立就不補」的測試，全部成立時回一筆；`applyHolds` 對補顯示期間關掉或 `place` 為 `null` 的任務不套用；`snapshotOf` 的 `shownRunning` 只在進行中而且畫在框裡時為真；模組裡沒有 `fetch`、`localStorage`、`sessionStorage`、`document.cookie`；還沒有任何檔案呼叫它，`npm test` 綠
+  - _偏離原計畫：條件 7 寫「在 `prev` 畫出來的集合裡，或在這一份真實 `tasks` 畫出來的集合裡」，但 `startHolds` 的簽名只收一個 `visible`（這一份的），`Snapshot` 也沒有記 `prev` 畫得出的集合，所以只能檢查這一份。照簽名做，沒有加欄位。第 3 塊若要補 `prev` 那一邊，要改 `Snapshot` 與簽名_
+  - _偏離原計畫：`src/web/poll/mergeSlim.test.tsx` 的讀取點清單掃 `line.stations`，`runHold.ts` 讀它，所以在清單加了 `map/runHold.ts` 一行（只讀開著的任務）_
   - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.2, 3.4_
   - _Boundary: 補顯示判斷_
 
