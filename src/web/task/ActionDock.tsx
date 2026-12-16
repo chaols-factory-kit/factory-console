@@ -8,29 +8,20 @@ import { Triage } from "../actions/Triage.tsx";
 import { WontDoActions } from "../actions/WontDo.tsx";
 import { Sentence, type SpecState } from "../detail/Now.tsx";
 import { sourceText } from "../detail/sourceText.ts";
-import { ApprovalBar } from "../specs/ApprovalBar.tsx";
 
 const openPulls = (t: Task): PullRequest[] => t.pulls.filter((p) => p.state === "open");
-
-function SpecGate({ spec, onDone }: { spec: SpecState; onDone: () => void }): ReactNode {
-  if (spec.phase === "loading" || spec.phase === "idle") return <MText>讀取規格中</MText>;
-  if (spec.phase === "failed") return <MText role="alert">{`讀不到規格：${spec.reason}`}</MText>;
-  // 全文已經在「問你什麼」底下，這裡只放核准與退回。
-  return <ApprovalBar feature={spec.feature} onDone={onDone} showDoc={false} />;
-}
 
 // 底部固定列。只在選中的站就是等你決定的那一站、而且是最新一輪時出現（呼叫的一側判）。
 // 內容是現有的動作元件原樣搬，不新增任何會改 GitHub 狀態的按鈕。
 // 退回上一個標籤收進「其他動作」摺疊，預設收合。
 export function ActionDock({
   task,
-  spec,
-  onSpecDone,
   onDone,
 }: {
   task: Task;
-  spec: SpecState;
-  onSpecDone: () => void;
+  // 規格站的核准在 SpecBar，這兩個不再用；留著讓呼叫的一側不用改。
+  spec?: SpecState;
+  onSpecDone?: () => void;
   onDone?: () => void;
 }): ReactNode {
   const box = task.place?.box ?? null;
@@ -38,7 +29,8 @@ export function ActionDock({
   const pulls = openPulls(task);
   let body: ReactNode;
   if (box === "規格關卡") {
-    body = <SpecGate spec={spec} onDone={onSpecDone} />;
+    // 規格站的核准與退回在 SpecBar（規格站只有一組）。
+    body = null;
   } else if (box === "審查關卡") {
     body = pulls.length === 0 ? <MText>沒有開著的 PR</MText> : pulls.map((p) => <ReviewPanel key={p.number} pull={p} {...done} />);
   } else if (box === "驗證關卡") {

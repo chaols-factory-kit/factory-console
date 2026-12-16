@@ -307,7 +307,7 @@ function Panel({
   if (station === "spec") {
     return (
       <>
-        <Spec task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} login={login} />
+        <Spec task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} login={login} onSpecDone={onSpecDone} />
         {dock}
       </>
     );
