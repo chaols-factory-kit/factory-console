@@ -2,6 +2,8 @@ import { List, Text as MText } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { SpecFeature, Task } from "../../../shared/model.ts";
 import type { SpecState } from "../../detail/Now.tsx";
+import { Icon } from "../../icons/Icon.tsx";
+import { Done } from "../../icons/index.ts";
 import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
 import type { RelationView } from "../../relations/useRelations.ts";
 import { GATES, approvableGate, gateStates } from "../../specs/ApprovalBar.tsx";
@@ -31,7 +33,8 @@ function TasksView({ feature, children, tasks }: { feature: SpecFeature; childre
         const kid = childOfRow(r, kids);
         return (
           <List.Item key={r.n} className="task-row" data-row={r.n}>
-            <MText span fw={600}>{`${r.done ? "✔ " : ""}${r.n}. ${r.title}`}</MText>
+            {r.done ? <Icon of={Done} size={14} label="做完了" /> : null}
+            <MText span fw={600}>{`${r.n}. ${r.title}`}</MText>
             {kid === undefined ? null : (
               <MText span className="task-row-child" data-child={kid.number}>
                 {`　#${kid.number}　${kid.state === "closed" ? "已關掉" : "開著"}${kid.line?.current ? `　${kid.line.current}` : ""}`}
