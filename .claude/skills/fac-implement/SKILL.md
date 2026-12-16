@@ -45,7 +45,7 @@ description: 實作站。在隔離的 worktree 裡寫 code，開一個 PR，在�
 | 開 PR | 改 `.claude/skills/fac-*` |
 | 在 `tasks.md` 勾掉做完的 | 改 `SPEC.md` 的不變量 |
 | 寫 `_偏離原計畫_` | 改 `.factory/` 底下其他東西 |
-| 任務寫明時，改 `.factory/contract.json` 與 `.factory/checks.json` | |
+| 任務寫明時，改 `.factory/contract.json` 與 `.factory/checks.json` | 新增或修改 `.github/workflows/` |
 | 任務寫明而且廠主確認過時，改這座工廠自己的其他零件 | |
 
 `.factory/` 底下分兩種，處理方式不一樣。
@@ -54,6 +54,8 @@ description: 實作站。在隔離的 worktree 裡寫 code，開一個 PR，在�
 |---|---|---|
 | 共用的零件 | `manifest.json` 的雜湊守的那些：`dispatch.py`、`tools.json`、`security.md`、`push-spec.sh` 這類 | **不能。** 改了升級會停下來。要改走外迴圈，對腳手架送 PR |
 | 這座工廠自己的零件 | 雜湊不守的那些：`contract.json`、`checks.json`、`factory.json`、`run-worker.sh`、`worker/` 底下 | 任務寫明就能改。前兩份以外的，**還要廠主確認過** |
+
+**`.github/workflows/` 你推不了。** 你的權杖沒有 `workflow` 權限，GitHub 會拒絕整次推送。任務要你改它的話，動手之前就照 3.1.2 停下來，寫出要哪一支、什麼時候跑、做哪幾步，請廠主放。不要做完才發現推不上去，也不要把它改放別的路徑繞過去（腳手架 #270）。
 
 `contract.json` 與 `checks.json` 綁產品的形狀與產品技術的指令，換技術棧、第一個產品都要改 —— 那是一筆任務，走這條線。
 
