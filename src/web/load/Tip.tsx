@@ -1,5 +1,5 @@
 import { UnstyledButton } from "@mantine/core";
-import { useEffect, useReducer, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import type { GlossaryEntry } from "../../shared/model.ts";
 import { Pause, Resume } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -56,12 +56,32 @@ function reduce(s: TipState, a: Action): TipState {
   return { ...next, phase: s.phase === "hold" ? "grace" : s.phase };
 }
 
-export function Tip(props: { clock?: TipClock }): ReactNode {
+// Fisher–Yates。回傳新陣列，不改輸入。
+export function shuffled<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+export function Tip(props: { clock?: TipClock; rng?: () => number }): ReactNode {
   const clock = props.clock ?? realClock;
   const glossary = useGlossary();
   const [s, dispatch] = useReducer(reduce, initial);
-  const entries =
+  const merged =
     glossary.phase === "ok" ? mergePairs(glossary.entries.filter((e) => e.source === "CONTEXT.md")) : [];
+  const fixed = glossary.phase === "ok" && glossary.tipOrder === "fixed";
+  // 順序只在內容變了才重抽：鍵是所有詞與說明串起來。換詞與重繪不碰它。
+  const rngRef = useRef(props.rng);
+  rngRef.current = props.rng;
+  const key = merged.map((m) => `${m.term}\u0000${m.definition}`).join("\u0001");
+  const entries = useMemo(
+    () => (fixed || merged.length < 2 ? merged : shuffled(merged, rngRef.current)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 鍵就是內容；merged 每次重繪都是新陣列
+    [key, fixed],
+  );
   const count = entries.length;
   const { phase, i } = s;
 
