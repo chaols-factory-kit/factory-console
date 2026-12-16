@@ -1,0 +1,122 @@
+import { List, UnstyledButton } from "@mantine/core";
+import { useState, type ReactNode } from "react";
+import type { SpecFeature } from "../../shared/model.ts";
+import { GATE_LABEL, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
+import { Text } from "../Text.tsx";
+import { useIsMobile } from "../useIsMobile.ts";
+import { tocOf } from "./titles.ts";
+
+// 共用文件區：需求、畫面、設計、拆單四個分頁，加右側目錄。
+export type DocTab = "requirements" | "screen" | "design" | "tasks";
+
+const FILE: Record<Exclude<DocTab, "screen">, string> = {
+  requirements: "requirements.md",
+  design: "design.md",
+  tasks: "tasks.md",
+};
+
+const STATE_LABEL = { approved: "已核准", waiting: "等你核准", unwritten: "還沒寫" } as const;
+
+function stateOf(feature: SpecFeature, g: Gate): keyof typeof STATE_LABEL | null {
+  const s = gateStates(feature);
+  if (!s) return null;
+  if (s[g].approved) return "approved";
+  return s[g].generated ? "waiting" : "unwritten";
+}
+
+export function screenFiles(feature: SpecFeature): string[] {
+  return Object.keys(feature.files).filter((f) => /^ui\/.+\.html$/.test(f));
+}
+
+export function SpecDocs({
+  feature,
+  errors = {},
+  screen,
+  narrow,
+  initial = "requirements",
+}: {
+  feature: SpecFeature;
+  // 讀取失敗的文件與原因（鍵是分頁）。
+  errors?: Partial<Record<DocTab, string>>;
+  // 「畫面」分頁的內容。不傳就列出方案檔名。
+  screen?: ReactNode;
+  // 窄螢幕。不傳就讀視窗寬度。
+  narrow?: boolean;
+  initial?: DocTab;
+}): ReactNode {
+  const mobile = useIsMobile();
+  const isNarrow = narrow ?? mobile;
+  const screens = screenFiles(feature);
+  const tabs: DocTab[] = ["requirements", ...(screens.length > 0 ? (["screen"] as const) : []), "design", "tasks"];
+  const [picked, setPicked] = useState<DocTab>(initial);
+  const tab = tabs.includes(picked) ? picked : "requirements";
+
+  const label = (t: DocTab): string => (t === "screen" ? "畫面" : GATE_LABEL[t]);
+  const file = tab === "screen" ? null : feature.files[FILE[tab]];
+  const toc = file ? tocOf(file.content, true) : [];
+
+  let body: ReactNode;
+  if (tab === "screen") {
+    body = screen ?? (
+      <List>
+        {screens.map((f) => (
+          <List.Item key={f}>{f}</List.Item>
+        ))}
+      </List>
+    );
+  } else if (errors[tab] !== undefined) {
+    body = <p role="alert">讀不到：{errors[tab]}</p>;
+  } else if (!file) {
+    body = <p role="alert">讀不到：沒有這份文件（{FILE[tab]}）</p>;
+  } else {
+    body = <Text spec>{file.content}</Text>;
+  }
+
+  const tocNode =
+    toc.length === 0 ? null : isNarrow ? (
+      <details className="spec-toc" data-toc="top">
+        <summary>目錄</summary>
+        <TocList toc={toc} />
+      </details>
+    ) : (
+      <nav className="spec-toc" data-toc="side" aria-label="目錄">
+        <TocList toc={toc} />
+      </nav>
+    );
+
+  return (
+    <div className="spec-docs" data-narrow={isNarrow}>
+      <div role="tablist">
+        {tabs.map((t) => {
+          const st = t === "screen" ? null : stateOf(feature, t);
+          return (
+            <UnstyledButton key={t} role="tab" aria-selected={t === tab} onClick={() => setPicked(t)} px="sm" py="xs">
+              {label(t)}
+              {st && <span className="spec-tab-state">{STATE_LABEL[st]}</span>}
+            </UnstyledButton>
+          );
+        })}
+      </div>
+      <div className="spec-docs-body" style={{ display: "flex", flexDirection: isNarrow ? "column" : "row-reverse", gap: 16 }}>
+        {tocNode}
+        <div role="tabpanel" data-doc={tab} style={{ flex: 1, minWidth: 0 }}>
+          {body}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TocList({ toc }: { toc: { depth: number; text: string; id: string }[] }): ReactNode {
+  return (
+    <List listStyleType="none">
+      {toc.map((h, i) => (
+        <List.Item key={i} style={{ marginLeft: (h.depth - 1) * 12 }}>
+          <UnstyledButton data-toc-id={h.id} onClick={() => document.getElementById(h.id)?.scrollIntoView?.()}>
+            {h.text}
+          </UnstyledButton>
+        </List.Item>
+      ))}
+    </List>
+  );
+}

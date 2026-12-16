@@ -1,5 +1,9 @@
-import type { ReactNode } from "react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { MermaidBlock } from "./docs/MermaidBlock.tsx";
+import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
+import { headingId } from "./docs/titles.ts";
 
 // 任務內文、留言、風險說明、證據都經這裡畫。
 // react-markdown 只轉排版，不開原始 HTML，所以 <script> 不會進 DOM。
@@ -35,11 +39,38 @@ export function rewriteEvidenceSrc(src: string, pull: number | undefined): strin
 
 const VIDEO = /\.(webm|mp4)$/i;
 
-export function Text({ children, pull }: { children: string; pull?: number }): ReactNode {
+const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay];
+const PLAIN_PLUGINS = [remarkGfm];
+
+const isMermaid = (el: unknown): el is ReactElement<{ className?: string; children?: ReactNode }> =>
+  isValidElement(el) && /\blanguage-mermaid\b/.test((el.props as { className?: string }).className ?? "");
+
+function heading(level: 1 | 2 | 3 | 4 | 5 | 6) {
+  const Tag = `h${level}` as const;
+  return ({ children: kids }: { children?: ReactNode }): ReactNode => {
+    const text = Children.toArray(kids)
+      .filter((k) => typeof k === "string")
+      .join("");
+    return <Tag id={text === "" ? undefined : headingId(text)}>{kids}</Tag>;
+  };
+}
+
+// spec：規格文件才傳。範本英文標題換中文、驗收條件編號；任務內文、留言不傳，不被改字。
+export function Text({ children, pull, spec }: { children: string; pull?: number; spec?: boolean }): ReactNode {
   return (
     <div className="text">
       <Markdown
+        remarkPlugins={spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
         components={{
+          ...(spec ? { h1: heading(1), h2: heading(2), h3: heading(3), h4: heading(4) } : {}),
+          pre: ({ children: kids }) => {
+            const only = Children.toArray(kids)[0];
+            return isMermaid(only) ? <>{kids}</> : <pre>{kids}</pre>;
+          },
+          code: ({ className, children: kids }) => {
+            if (/\blanguage-mermaid\b/.test(className ?? "")) return <MermaidBlock source={String(kids).replace(/\n$/, "")} />;
+            return <code className={className}>{kids}</code>;
+          },
           img: ({ src, alt }) => {
             const url = typeof src === "string" ? rewriteEvidenceSrc(src, pull) : null;
             if (url === null) return <span className="blocked-img">［圖片未載入：{alt ?? ""}］</span>;

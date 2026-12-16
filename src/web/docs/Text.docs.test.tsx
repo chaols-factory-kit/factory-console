@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { Text } from "../Text.tsx";
+import { TITLE_MAP } from "./titles.ts";
+
+const mm = vi.hoisted(() => ({ loads: 0, rendered: [] as string[] }));
+vi.mock("mermaid", () => {
+  mm.loads++;
+  return {
+    default: {
+      initialize: vi.fn(),
+      render: async (_id: string, src: string) => {
+        mm.rendered.push(src);
+        if (src.includes("BAD")) throw new Error("Parse error on line 1");
+        return { svg: "<svg data-ok='1'></svg>" };
+      },
+    },
+  };
+});
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterEach(() => {
+  expect(cleanupTestRoots()).toBe(0);
+  document.body.innerHTML = "";
+});
+
+const html = (md: string, spec = false): string => renderToStaticMarkup(<Text spec={spec}>{md}</Text>);
+
+async function mount(md: string, spec = false): Promise<HTMLElement> {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  await act(async () => {
+    root.render(<Text spec={spec}>{md}</Text>);
+  });
+  await act(async () => {});
+  return host;
+}
+
+describe("Text：表格", () => {
+  const table = "| a | b |\n|---|---|\n| 1 | 2 |\n";
+  it("表格畫成 table", () => expect(html(table)).toContain("<table"));
+  it("風險說明、證據說明、任務內文（不傳 spec）也得到表格", () => {
+    expect(html(table, false)).toContain("<td>1</td>");
+  });
+});
+
+describe("Text：流程圖", () => {
+  it("沒有流程圖的文件不載入 mermaid", async () => {
+    await mount("# 標題\n\n```ts\nconst a = 1;\n```\n");
+    expect(mm.loads).toBe(0);
+  });
+  it("有流程圖才載入，並畫出 svg", async () => {
+    const host = await mount("```mermaid\ngraph TD\n  A-->B\n```\n");
+    expect(mm.loads).toBe(1);
+    expect(host.querySelector("svg[data-ok]")).not.toBeNull();
+    expect(mm.rendered[0]).toContain("A-->B");
+  });
+  it("畫不出來：顯示原始碼與原因", async () => {
+    const host = await mount("```mermaid\nBAD\n```\n");
+    expect(host.textContent).toContain("流程圖畫不出來");
+    expect(host.textContent).toContain("Parse error");
+    expect(host.querySelector("code")?.textContent).toContain("BAD");
+  });
+});
+
+describe("Text：原始 HTML", () => {
+  it("不執行", () => {
+    const out = html("<script>alert(1)</script>\n\n<b onclick=x>y</b>");
+    expect(out).not.toMatch(/<script/i);
+    expect(out).not.toMatch(/<b /i);
+  });
+});
+
+describe("Text spec：標題與編號", () => {
+  for (const [en, zh] of Object.entries(TITLE_MAP)) {
+    it(`${en} → ${zh}`, () => {
+      const out = html(`## ${en}\n`, true);
+      expect(out).toContain(`>${zh.replace("&", "&amp;")}</h2>`);
+      expect(html(`## ${en}\n`, false)).toContain(en.replace("&", "&amp;"));
+    });
+  }
+  it("Requirement N: 標題 → 需求 N：標題", () => {
+    expect(html("### Requirement 10: 文件怎麼顯示\n", true)).toContain("需求 10：文件怎麼顯示</h3>");
+  });
+  it("驗收條件顯示 N.k，句子不動", () => {
+    const sentence1 = "The 控制台 shall 畫出表格。";
+    const sentence2 = "When 點了, the 系統 shall 展開。";
+    const md = `### Requirement 3: 某事\n\n#### Acceptance Criteria\n\n1. ${sentence1}\n2. ${sentence2}\n`;
+    const copy = String(md);
+    const out = html(md, true);
+    expect(out).toContain("3.1 ");
+    expect(out).toContain("3.2 ");
+    expect(out).toContain(sentence1);
+    expect(out).toContain(sentence2.replace(",", ","));
+    expect(md).toBe(copy);
+  });
+  it("不傳 spec：任務內文的標題與清單不被改", () => {
+    const out = html("## Overview\n\n1. a\n", false);
+    expect(out).toContain("Overview");
+    expect(out).not.toContain("概述");
+    expect(out).not.toMatch(/\d\.\d /);
+  });
+});
