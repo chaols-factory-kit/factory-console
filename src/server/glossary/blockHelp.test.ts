@@ -180,6 +180,11 @@ describe("真實的 CONTEXT.md", () => {
     expect(text).not.toContain("「來源不明」兩種字");
   });
 
+  it("「產線圖」說明：「規格」框的卡片有標籤，在等子任務時沒有", () => {
+    const b = parseBlockHelp(text).blocks.find((x) => x.name === "產線圖")!;
+    expect(b.terms).toContain("「規格」框的卡片有標籤，寫現在在需求、設計、拆任務哪一道；在等子任務時沒有標籤");
+  });
+
   it("待裁決卡片說明的來源那一行補待開工", () => {
     expect(text).toMatch(/來源：某站」，.*待開工.*來源不明/);
   });

@@ -17,8 +17,8 @@
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
   - _Boundary: 判斷與資料_
 
-- [ ] 2. 卡片
-- [ ] 2.1 `MapCard` 畫標籤，`aria-label` 帶標籤
+- [x] 2. 卡片
+- [x] 2.1 `MapCard` 畫標籤，`aria-label` 帶標籤
   - `src/web/map/MapCard.tsx`：`place.box` 是「規格」且 `spec_stage` 有值時，在 `source` 同一格畫 `<span className="mc-stage" data-stage="">規格：<標籤></span>`
   - `aria-label` 後面接 `，規格：<標籤>`
   - `src/web/styles.css` 加 `.mc-stage`：照 `.mc-source`，中性色，不設截斷
@@ -26,7 +26,7 @@
   - 驗證站證據：預覽首頁產線圖「規格」框，三種標籤、沒有 `spec.json` 的那一筆、長標題那一筆各看得到；規格關卡與在等子任務的卡沒有標籤；窄版（約 130px 寬的卡）標籤沒被截成「…」
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 6.6_
   - _Boundary: 卡片_
-- [ ] 2.2 「產線圖」區塊說明多一句
+- [x] 2.2 「產線圖」區塊說明多一句
   - `CONTEXT.md`「產線圖」那一節的「名詞與筆數」，在「待裁決的卡片多一行來源」那一條後面加一條：「規格」框的卡片有標籤，寫現在在需求、設計、拆任務哪一道；在等子任務時沒有標籤
   - `src/server/glossary/blockHelp.test.ts` 加斷言
   - 可觀察完成狀態：解析後「產線圖」區塊的說明含這一句；`blockHelp.test.ts` 通過
