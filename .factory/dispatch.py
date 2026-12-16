@@ -135,6 +135,8 @@ REWORK_MARKERS = ("## 風險說明 —", "## 證據 —")
 # 驗證站要對 PR 的 head commit 錄影，不是對預設分支（fac-verify 3.1）。
 # 它不寫 code，所以 worktree 停在那個 commit 上，不開分支；跑完證據搬回工廠，worktree 整個丟掉。
 VERIFY_TREE = {"fac-verify"}
+# 起這幾站之前，升級前切的 PR 先跟上預設分支（腳手架 #269）。審查站也要：先跟上就不用為了新的 head 再審一次。
+FOLLOW_SHARED = {"fac-review", "fac-verify"}
 EVIDENCE_DIR = ".factory/evidence"
 # 驗證站的腳本與設定檔寫在它 worktree 的 .factory/tmp/，跑完就丟。派工把它們跟證據一起搬回這裡（腳手架 #259）。
 VERIFY_SCRIPT_DIR = "script"
@@ -1441,24 +1443,98 @@ def make_verify_tree(factory: Path, conf, number: int):
     return tree
 
 
+def shared_paths(factory: Path, base: str):
+    """預設分支的 manifest 列為整檔共用的檔案。讀不到回空清單。"""
+    shown = git(["show", f"{base}:.factory/manifest.json"], factory, check=False)
+    try:
+        shared = json.loads(shown.stdout).get("shared") or {} if shown.returncode == 0 else {}
+    except ValueError:
+        return []
+    return [path for path, meta in shared.items() if (meta or {}).get("mode") == "file"]
+
+
+def shared_moved(factory: Path, number: int):
+    """PR 分支切出去之後，預設分支動過哪些整檔共用的檔案（腳手架 #269）。沒有、或算不出來，回空清單。
+
+    從分岔點比，不是拿兩邊的內容比：PR 跟上預設分支之後分岔點就是最新的，一定變空，不會一直更新。"""
+    base = f"origin/{default_branch(factory)}"
+    fork = git(["merge-base", base, f"origin/task/{number}"], factory, check=False).stdout.strip()
+    paths = shared_paths(factory, base)
+    if not fork or not paths:
+        return []
+    done = git(["diff", "--name-only", fork, base, "--", *paths], factory, check=False)
+    return done.stdout.splitlines() if done.returncode == 0 else []
+
+
+def follow_shared(factory: Path, state, outcomes, number: int, label: str, labels=()):
+    """起審查站或驗證站之前：升級前切的 PR，先跟上預設分支（腳手架 #269）。
+    回一句話，表示這一輪不起工人；回 None 照常起。
+
+    不跟上的話，驗證站拿到的是新的共用檔案配舊的產品 code（overlay_shared）。那個組合沒有在 CI 跑過，
+    也不是會合併的樣子，產品的 code 讀共用檔案時它自己就壞，而 PR 沒有錯。
+
+    風險說明與證據要對同一個 commit，所以等驗證的那一筆換回 fac-in-pr，審查站對新的 head 重跑。
+    有衝突就退回實作站。更新不了（沒有權限、GitHub 出錯）就照舊起，overlay_shared 是退路。"""
+    if not fetch(factory):
+        return None
+    moved = shared_moved(factory, number)
+    if not moved:
+        return None
+    done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json", "number,state,headRefOid,baseRefName"],
+                          cwd=factory, capture_output=True, text=True)
+    try:
+        d = json.loads(done.stdout) if done.returncode == 0 else {}
+    except ValueError:
+        d = {}
+    # PR 的 base 不是預設分支的話，update-branch 帶不進那些檔案，會每一輪都更新。
+    if d.get("state") != "OPEN" or d.get("baseRefName") != default_branch(factory):
+        return None
+    head = d.get("headRefOid") or ""
+
+    def again():
+        """任務往回走了：忘掉派過的記號，不然換回派過的標籤會被當成已經派過了。
+        廠主貼的「看過了」也撕掉 —— 他看的是舊的風險說明，留著的話新的那一份沒有人看就放行。"""
+        with WRITE_LOCK:
+            state.pop(str(number), None)
+            save_state(factory, state)
+        if reviewed_label(factory) in labels:
+            edit_labels(factory, number, remove=[reviewed_label(factory)])
+
+    if conflict_files(factory, d["baseRefName"], number):
+        with WRITE_LOCK:
+            held = outcomes.setdefault(AUTOPILOT_KEY, {})
+            verdict, why = autopilot_conflict(factory, outcomes, held, number, d, auto=False, label=label)
+        if verdict == "reworked":
+            again()
+            return f"共用檔案是舊版，跟上時{why}。換成 fac-ready，退回實作站"
+        print(f"       PR 的共用檔案是舊版，跟不上：{why}。照舊往下走")
+        return None
+    done = subprocess.run(["gh", "pr", "update-branch", str(d["number"])], cwd=factory, capture_output=True, text=True)
+    if done.returncode != 0:
+        print(f"       PR 的共用檔案是舊版，gh pr update-branch 失敗：{done.stderr.strip()[-200:]}。照舊往下走")
+        return None
+    note = f"PR 的 {len(moved)} 個共用檔案是舊版，從 {head[:7]} 跟上預設分支了"
+    if label == "fac-in-pr":
+        return f"{note}。下一次重排再派審查站"
+    if not edit_labels(factory, number, add=["fac-in-pr"], remove=[label]):
+        # 標籤沒換成，下一輪會拿舊的風險說明往下走，autopilot 合併前會擋下來（reviewed_head）。
+        return f"{note}，但換不回 fac-in-pr。下一次重排再看"
+    again()
+    return f"{note}。換回 fac-in-pr，審查站對新的 head 重跑"
+
+
 def overlay_shared(factory: Path, tree: Path):
     """驗證站的 worktree 停在 PR 的 head，不能合併預設分支 —— 證據要對那個 commit 錄。
     所以只把整檔共用的檔案換成預設分支那一版，不 commit（腳手架 #192）。worktree 跑完整個丟掉。
 
     PR 分支是升級前切的話，它的 skill 與 .factory/ 是舊的，驗證站照舊的做而看不出來。
+    平常輪不到它：起驗證站之前 follow_shared 已經讓 PR 跟上了。跟不上的時候它是退路（腳手架 #269）。
     換的只有 manifest 列為整檔共用的檔案：工人寫不了它們，產品的 code 一行都不動。"""
     base = f"origin/{default_branch(factory)}"
     if git(["merge-base", "--is-ancestor", base, "HEAD"], tree, check=False).returncode == 0:
         return
-    shown = git(["show", f"{base}:.factory/manifest.json"], factory, check=False)
-    try:
-        shared = json.loads(shown.stdout).get("shared") or {} if shown.returncode == 0 else {}
-    except ValueError:
-        shared = {}
     changed = []
-    for path, meta in shared.items():
-        if (meta or {}).get("mode") != "file":
-            continue
+    for path in shared_paths(factory, base):
         new = subprocess.run(["git", "show", f"{base}:{path}"], cwd=factory, capture_output=True)
         if new.returncode != 0:
             continue
@@ -2767,7 +2843,8 @@ def send_to_implement(factory: Path, outcomes, held, number: int, head: str, rea
     return "reworked", reason
 
 
-def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool = True):
+def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool = True,
+                       label: str = SHIP_LABEL):
     """PR 跟 base 衝突，派工自己走回頭的箭頭（腳手架 #130）。回 (結果, 理由)：reworked 或 stop。
 
     同一個功能的幾塊並行做、碰同一批檔案，先合併一塊，後面的幾乎一定衝突。
@@ -2777,7 +2854,8 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
     不是兄弟塊的原本照樣停，2026-12-13 起也退回（腳手架 #238）：base 上的那一邊已經過了關卡，該讓的是這一邊。
     同一個 head 退回過一次還衝突，也停 —— 實作站沒解掉，再退回只是繞圈。計數跟 CI 紅共用。
 
-    auto 是 False 時，是關卡停在看證據的那一筆（腳手架 #238）。不退回的話廠主說合併才發現排不進隊列。"""
+    auto 是 False 時，是關卡停在看證據的那一筆（腳手架 #238）。不退回的話廠主說合併才發現排不進隊列。
+    label 不是 fac-evidence 時，是升級前切的 PR 要跟上共用檔案（腳手架 #269）。"""
     head = d.get("headRefOid") or ""
     pr = str(d["number"])
     base = d.get("baseRefName") or ""
@@ -2788,7 +2866,9 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
         return "stop", f"{reason}。對 {head[:7]} 退回過一次了，還是不行"
     listed = "\n".join(f"- `{f}`" for f in files[:20]) if files else \
         f"- 派工算不出來。自己把 `{base}` 合進來看"
-    why = ((f"這一筆是母任務 #{parent} 拆出的一塊。並行的幾塊碰同一批檔案時，先合併的會讓後面的衝突。" if parent else
+    why = (f"腳手架升級換了共用檔案，這個 PR 是升級前切的。審查與驗證之前要先跟上 `{base}`，而它衝突了（腳手架 #269）。") \
+        if label != SHIP_LABEL else \
+        ((f"這一筆是母任務 #{parent} 拆出的一塊。並行的幾塊碰同一批檔案時，先合併的會讓後面的衝突。" if parent else
             f"`{base}` 上先合併的那一邊已經過了關卡，要讓的是還沒合併的這一邊（腳手架 #238）。")
            + "autopilot 開著，所以派工自己走回頭的箭頭，不停下來等廠主（腳手架 #130）。") if auto else \
         (f"這一筆停在看證據等廠主，這段時間 `{base}` 往前了。衝突的 PR 合併不了，廠主在關卡上也只能退回，"
@@ -2799,7 +2879,7 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
             f"實作站：在同一個 PR 分支上把 `{base}` 合進來，解掉衝突，推上去，換回 `fac-in-pr`。"
             f"**範圍只有解衝突**：讓這一塊在新的 `{base}` 上照原本的樣子動，同時不弄壞先合併的那一塊。不加別的。\n\n"
             f"審查站與驗證站會對新的 head 重跑。autopilot 等新的風險說明與證據才合併。\n")
-    return send_to_implement(factory, outcomes, held, number, head, reason, body)
+    return send_to_implement(factory, outcomes, held, number, head, reason, body, label)
 
 
 def broken_section(tail):
@@ -4248,6 +4328,11 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                     continue
             elif any(j[1] not in PARALLEL_OK for j in running.values()):
                 print(f"#{number:<5} {label:22} 等主 checkout。上一個跑在主 checkout 的工人還沒結束。{skill}")
+                continue
+        if action == "run" and skill in FOLLOW_SHARED:
+            followed = follow_shared(factory, state, outcomes, number, label, labels)
+            if followed:
+                print(f"#{number:<5} {label:22} 不派工。{followed}")
                 continue
         print(f"#{number:<5} {label:22} → {skill}  {note}")
         if action != "run":
