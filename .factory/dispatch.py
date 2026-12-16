@@ -23,6 +23,7 @@ FAC_WORKER_CMD 有給的話蓋過它，沒給不用給。
 
 import collections
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -368,6 +369,10 @@ def github_budget(factory: Path, conf, quota="讀"):
 ROUNDS_FILE = ".factory/dispatch-rounds.jsonl"
 # 留幾天。factory.json 的 dispatch.round_log_days 有給就蓋過它。一分鐘一行，30 天約 4 萬行、20 MB 以內。
 ROUND_LOG_DAYS = 30
+# 證據照 commit 分資料夾：.factory/evidence/pr-<編號>/<commit 前七碼>/（腳手架 #263）。
+# 每個 PR 最後一次的一直留，更早的留這麼多天。factory.json 的 dispatch.evidence_keep_days 有給就蓋過它。
+EVIDENCE_KEEP_DAYS = 30
+SHA_DIR_RE = re.compile(r"^[0-9a-f]{7}$")
 # 停派的原因。固定這幾種，控制台照它分顏色。
 HALT_REASONS = {
     "github-quota": "GitHub 額度低於門檻",
@@ -375,6 +380,7 @@ HALT_REASONS = {
     "code-changed": "dispatch.py 換了新版，等手上的工人結束",
     "max-starts": "這一次 run 起的工人到上限了",
     "docker-down": "Docker 連不到，工人起不來",
+    "github-app": "設了 GitHub App 卻換不到權杖",
 }
 
 
@@ -425,6 +431,45 @@ def memory_use():
         return {"used": (kb["MemTotal"] - kb["MemAvailable"]) * 1024, "total": kb["MemTotal"] * 1024}
     except (OSError, ValueError, KeyError, IndexError):
         return None
+
+
+APP_TOKEN = ".factory/app-token.py"
+_app_warned = False
+
+
+def use_app_identity(factory: Path):
+    """派工與它起的工人用 GitHub App 的身分（腳手架 #261）。回一句問題，沒有問題回空字串。
+
+    設了就把權杖與 bot 的 git 作者放進環境變數：派工自己叫的 gh 與 git、它起的工人都繼承。
+    每一次重排都叫一次：權杖一小時過期，app-token.py 剩不到十分鐘才換新的，平常只讀快取。
+    沒有設就照舊用這台機器登入的帳號，一輪印一次警告，不擋。
+    設了卻換不到，不退回廠主的帳號：那樣做的事看起來像廠主親手做的，正是要避免的那一枚假章。"""
+    global _app_warned
+    script = factory / APP_TOKEN
+    if not script.is_file():
+        return ""
+    done = subprocess.run([sys.executable, str(script), str(factory)], capture_output=True, text=True)
+    if done.returncode == 2:
+        if os.environ.pop("FAC_GH_APP", None):
+            # 跑到一半拿掉了 App 的設定：上一次放進去的權杖與作者也拿掉。
+            for k in ("GH_TOKEN", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+                os.environ.pop(k, None)
+        if not _app_warned:
+            print("身分   沒有設 GitHub App：派工與工人用這台機器登入的帳號，GitHub 上分不出是你還是工廠做的。"
+                  "見腳手架的 docs/factory.md 5.5.11")
+            _app_warned = True
+        return ""
+    if done.returncode != 0:
+        return (done.stderr.strip() or done.stdout.strip() or "app-token.py 失敗了").splitlines()[-1]
+    os.environ["GH_TOKEN"] = done.stdout.strip()
+    os.environ["FAC_GH_APP"] = "1"
+    who = subprocess.run([sys.executable, str(script), str(factory), "--identity"], capture_output=True, text=True)
+    if who.returncode != 0 or "\t" not in who.stdout:
+        return (who.stderr.strip() or "讀不到 App 的 bot 帳號").splitlines()[-1]
+    name, email = who.stdout.strip().split("\t", 1)
+    for k in ("GIT_AUTHOR", "GIT_COMMITTER"):
+        os.environ[f"{k}_NAME"], os.environ[f"{k}_EMAIL"] = name, email
+    return ""
 
 
 def log_round(factory: Path, quota, running: int, started: int, halt=None):
@@ -603,6 +648,19 @@ def ledger_last_day(factory: Path, section: str):
                       for l in path.read_text(encoding="utf-8").splitlines())
     pool = days if has_section else everywhere
     return max(pool) if pool else None
+
+
+def ledger_digest(factory: Path):
+    """帳本整份的雜湊。監控站停下來時，用它分「帳本完全沒動」與「動了卻沒有量測那一列」（腳手架 #264）。"""
+    path = factory / LEDGER
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+# 監控停下來的兩種，派工印的字。
+STOPPED_WORDS = {
+    "untouched": "沒有寫進帳本",
+    "no-row": "改了帳本，但「量測」表格沒有今天（UTC）那一列。文字段落不算，見 fac-monitor 3.4",
+}
 
 
 def today():
@@ -1066,6 +1124,28 @@ def current_signature(factory: Path, number: int):
     return sig
 
 
+def ask_section(tail):
+    """工人最後的輸出裡「## 要廠主決定」那一段，跟其餘的輸出。沒有那一段回 ("", tail)（腳手架 #262）。
+
+    那一段到下一個二級標題（通常是「## 工廠回饋」）為止，三級的「### 選項」算在裡面。
+    有好幾段取最後一段：前面的多半是工人引用的舊問題。"""
+    starts = [i for i, l in enumerate(tail) if ASK_RE.match(l) and l.lstrip().startswith("## ")]
+    if not starts:
+        return "", tail
+    i = starts[-1]
+    j = next((k for k in range(i + 1, len(tail)) if tail[k].startswith("## ")), len(tail))
+    return "\n".join(tail[i:j]).strip(), tail[:i] + ["（「要廠主決定」那一段搬到上面了）"] + tail[j:]
+
+
+def defang(text: str) -> str:
+    """工人寫的字移出程式碼區塊之前，拿掉會自己動的東西（腳手架 #262）。
+
+    區塊裡什麼都不會渲染；搬出來之後圖片會被 GitHub 抓（網址裡帶得出資料）、@ 會通知人、
+    HTML 會渲染。工人讀過別人寫的字，這一則是它往外寫字的出口，只留要人點才會動的連結。"""
+    text = text.replace("![", "!\u200b[").replace("<", "&lt;")
+    return re.sub(r"@(?=[A-Za-z0-9])", "@\u200b", text)
+
+
 def report(factory: Path, number: int, skill: str, result: str, code: int, tail, blocked, moved=None, extra=""):
     """派工替工人貼一則留言。工人不需要權限，失敗也看得見（#6、#18）。
 
@@ -1080,6 +1160,10 @@ def report(factory: Path, number: int, skill: str, result: str, code: int, tail,
                "派工停下來，不再重派。先看這台機器怎麼了。",
     }[result]
     body = head + "\n" + (f"\n{extra}\n" if extra else "")
+    ask, tail = ask_section(tail) if result != "advanced" else ("", tail)
+    if ask:
+        # 問題放在最前面、不包在程式碼區塊裡，表格與標題才會排版，控制台也照標題取得到（腳手架 #262）。
+        body += "\n" + defang(ask) + "\n"
     if blocked:
         rows = "\n".join(f"| `{b.replace('|', '¦').replace('`', 'ˋ')[:200]}` |" for b in blocked[:30])
         body += (f"\n被擋下的動作（從動作紀錄來，不是工人自述）：\n\n| 動作 |\n|---|\n{rows}\n")
@@ -1089,7 +1173,7 @@ def report(factory: Path, number: int, skill: str, result: str, code: int, tail,
                  f"然後把標籤換回 `{back}`。派工會把那些抄給下一個工人。\n")
     if result != "advanced":
         text = "\n".join(tail)[-6000:] or "（沒有留下輸出）"
-        body += (f"\n下面是它最後的輸出。派工不會再派這一筆，"
+        body += (f"\n下面是它最後的輸出{'（執行紀錄）' if ask else ''}。派工不會再派這一筆，"
                  f"直到它的標籤或規格變了。\n\n~~~~text\n{text}\n~~~~\n")
     tmp = factory / ".factory" / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
@@ -1391,8 +1475,52 @@ def overlay_shared(factory: Path, tree: Path):
         print(f"       PR 分支的共用檔案是舊版，換成 {base} 的 {len(changed)} 個（不 commit）")
 
 
+def commit_dirs(pr_dir: Path):
+    """pr-<編號>/ 底下照 commit 分的資料夾，舊的在前。舊格式（直接放在 pr-<編號>/）沒有這一層，回空的。"""
+    if not pr_dir.is_dir():
+        return []
+    dirs = [d for d in pr_dir.iterdir() if d.is_dir() and SHA_DIR_RE.match(d.name)]
+    return sorted(dirs, key=lambda d: d.stat().st_mtime)
+
+
+def evidence_dir(factory: Path, pr, head: str = ""):
+    """這個 PR 要看的那一份證據（腳手架 #263）。
+
+    有 head 而它的資料夾在，就是它；不然是最後搬回來的那一份；都沒有就是舊格式的 pr-<編號>/ 本身。
+    舊的資料夾不搬，照原路徑讀得到。"""
+    base = factory / EVIDENCE_DIR / f"pr-{pr}"
+    if head and (base / head[:7]).is_dir():
+        return base / head[:7]
+    dirs = commit_dirs(base)
+    return dirs[-1] if dirs else base
+
+
+def trim_evidence(factory: Path, conf):
+    """每個 PR 最後一次的證據一直留，更早的過了保留天數就刪（腳手架 #263）。舊格式的不動。"""
+    days = (conf.get("dispatch") or {}).get("evidence_keep_days", EVIDENCE_KEEP_DAYS)
+    root = factory / EVIDENCE_DIR
+    try:
+        cutoff = time.time() - float(days) * 86400
+        prs = [p for p in root.iterdir() if p.is_dir() and p.name.startswith("pr-")]
+    except (OSError, ValueError, TypeError):
+        return
+    gone = 0
+    for pr in prs:
+        for d in commit_dirs(pr)[:-1]:
+            try:
+                if d.stat().st_mtime < cutoff:
+                    shutil.rmtree(d)
+                    gone += 1
+            except OSError:
+                continue
+    if gone:
+        print(f"證據   刪掉 {gone} 份超過 {days} 天、不是最後一次的證據")
+
+
 def keep_verify_script(tree: Path, src: Path):
-    """驗證站的操作腳本、設定檔與基準圖，複製進每一個 pr-<編號>/script/（腳手架 #259）。
+    """驗證站的操作腳本、設定檔與基準圖，複製進這一次的證據旁邊的 script/（腳手架 #259）。
+
+    這一次的證據是 pr-<編號>/<commit 前七碼>/（腳手架 #263）。驗證站照舊格式寫的話，放在 pr-<編號>/script/。
 
     它們在 .factory/tmp/，worktree 一丟就沒了。只在完整連跑時出現的錯，實作站沒有那支腳本就重現不了。
     設定檔寫 testDir: __dirname，所以三樣放在一起還是跑得起來。tmp 裡別的檔案不搬。"""
@@ -1404,7 +1532,7 @@ def keep_verify_script(tree: Path, src: Path):
     for pr in src.glob("pr-*"):
         if not pr.is_dir():
             continue
-        dst = pr / VERIFY_SCRIPT_DIR
+        dst = (commit_dirs(pr) or [pr])[-1] / VERIFY_SCRIPT_DIR
         if dst.exists():
             shutil.rmtree(dst)
         dst.mkdir(parents=True)
@@ -1419,7 +1547,7 @@ def verify_handoff(factory: Path, tree: Path, pr: int):
 
     Playwright 失敗時寫的 error-context.md 有測試原始碼、卡在哪一行、當下的頁面內容。
     以前它跟著證據搬回工廠，卻沒有人告訴實作站，實作站重現不了就停下來要腳本。"""
-    src = factory / EVIDENCE_DIR / f"pr-{pr}"
+    src = evidence_dir(factory, pr)
     if not src.is_dir():
         return []
     picked = [f for f in (src / VERIFY_SCRIPT_DIR).rglob("*") if f.is_file()] if (src / VERIFY_SCRIPT_DIR).is_dir() else []
@@ -1438,22 +1566,23 @@ def verify_handoff(factory: Path, tree: Path, pr: int):
     return sorted(out)
 
 
-def diff_images(factory: Path, pr) -> int:
-    """工廠的證據目錄裡，這個 PR 有幾張差異圖（toHaveScreenshot 不一致時寫的 -diff.png）。"""
-    src = factory / EVIDENCE_DIR / f"pr-{pr}"
+def diff_images(factory: Path, pr, head: str = "") -> int:
+    """工廠的證據目錄裡，這個 PR 這一份證據有幾張差異圖（toHaveScreenshot 不一致時寫的 -diff.png）。"""
+    src = evidence_dir(factory, pr, head)
     return sum(1 for _ in src.rglob("*-diff.png")) if src.is_dir() else 0
 
 
-def mismatch_reason(factory: Path, pr, evidence: str):
+def mismatch_reason(factory: Path, pr, evidence: str, head: str = ""):
     """驗證站寫了「兩次比對不一致：是」時，停下來的理由。沒寫回空字串。
 
     有差異圖才叫廠主看差異圖。沒有的話多半是要比的東西在比對頁沒出現，那不是不一致（腳手架 #258）。
     照樣停：派工分不出是產品壞了還是驗證站的腳本錯了，但理由要照實寫。"""
     if not MISMATCH_RE.search(evidence):
         return ""
-    if diff_images(factory, pr):
+    if diff_images(factory, pr, head):
         return "驗證站兩次比對不一致，要你看差異圖"
-    return (f"驗證站寫了兩次比對不一致，但 {EVIDENCE_DIR}/pr-{pr}/ 裡沒有差異圖。"
+    where = evidence_dir(factory, pr, head).relative_to(factory).as_posix()
+    return (f"驗證站寫了兩次比對不一致，但 {where}/ 裡沒有差異圖。"
             "多半是要比的東西沒出現，不是不一致：看證據留言，產品壞了就說退回")
 
 
@@ -1469,12 +1598,20 @@ def drop_verify_tree(factory: Path, tree: Path):
             dst = factory / EVIDENCE_DIR
             dst.mkdir(parents=True, exist_ok=True)
             for item in src.iterdir():
-                target = dst / item.name
-                if target.is_dir():
-                    shutil.rmtree(target)
-                elif target.exists():
-                    target.unlink()
-                shutil.move(str(item), str(target))
+                if item.is_dir() and commit_dirs(item):
+                    # 新格式：pr-<編號>/<commit>/。只換同一個 commit 的那一份，別次的留著（腳手架 #263）。
+                    moved = [(c, dst / item.name / c.name) for c in commit_dirs(item)]
+                    (dst / item.name).mkdir(parents=True, exist_ok=True)
+                else:
+                    moved = [(item, dst / item.name)]
+                for one, target in moved:
+                    if target.is_dir():
+                        shutil.rmtree(target)
+                    elif target.exists():
+                        target.unlink()
+                    shutil.move(str(one), str(target))
+                    # 「最後一次」照搬回來的時間算，不照檔案寫的時間。
+                    os.utime(target)
     git(["worktree", "remove", "--force", str(tree)], factory, check=False)
 
 
@@ -2283,7 +2420,7 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
-    why = mismatch_reason(factory, d.get("number") or "", evidence)
+    why = mismatch_reason(factory, d.get("number") or "", evidence, d.get("headRefOid") or "")
     if why:
         return None, why
     if not NO_SCREEN_RE.search(evidence):
@@ -3172,7 +3309,7 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
-    why = mismatch_reason(factory, d.get("number") or "", evidence)
+    why = mismatch_reason(factory, d.get("number") or "", evidence, head_full)
     if why:
         # 不分模式一律停：可能是產品不穩定，也可能是容許清單漏了，兩種處理不同，要人看差異圖（腳手架 #240）。
         return "stop", why
@@ -3726,8 +3863,15 @@ def main(argv):
             # 派工被砍掉，工人還活著。現在復原會對同一筆起第二個工人。
             print(f"復原   上一輪派工不在了，但它起的工人還在跑：{'、'.join(alive)}。等它結束，這一輪不派")
             return 0
+        app = use_app_identity(factory)
+        if app:
+            print(f"身分   {app}。這一輪不派，不退回你的帳號")
+            if only is None:
+                log_round(factory, rate_limits(factory), 0, 0, "github-app")
+            return 0
         recover(factory, state, outcomes)
         trim_rounds(factory, conf)
+        trim_evidence(factory, conf)
 
     worker = os.environ.get("FAC_WORKER_CMD") or conf["worker"]["command"]
     conf = fresh_conf(factory, conf)
@@ -3796,6 +3940,17 @@ def main(argv):
                 continue
             low = None
             was, down = down, docker_down(conf) if action == "run" else None
+            if action == "run" and not down:
+                app = use_app_identity(factory)
+                if app:
+                    if logging:
+                        log_round(factory, quota, len(running), 0, "github-app")
+                    print(f"\n身分   {app}。不派新的工人")
+                    first = False
+                    if not running:
+                        break
+                    settle(running, results)
+                    continue
             if down:
                 if logging:
                     log_round(factory, quota, len(running), 0, "docker-down")
@@ -3893,7 +4048,6 @@ def settle(running, results):
 
 def code_hash():
     """這支程式在磁碟上的內容。升級換掉它，接力就看得到（腳手架 #176）。"""
-    import hashlib
     try:
         return hashlib.sha256(Path(__file__).resolve().read_bytes()).hexdigest()
     except OSError:
@@ -4201,7 +4355,8 @@ def run_monitor(factory: Path, conf, outcomes, worker):
         # 一天只起一次。監控站寫了帳本，明天之前就不到期；沒寫就是它卡住了，要人看，
         # 不要每五分鐘再起一次。
         if last.get("result") != "advanced":
-            word = {"failed": "失敗了", "stopped": "沒有寫進帳本"}.get(last.get("result"), last.get("result"))
+            word = {"failed": "失敗了", "stopped": STOPPED_WORDS.get(last.get("why"), "沒有寫進帳本")}.get(
+                last.get("result"), last.get("result"))
             print(f"監控   今天派過，但工人{word}（{last.get('at', '')}）。要人出手。明天再派")
         return
     wait = limit_cooldown(conf, outcomes)
@@ -4210,6 +4365,7 @@ def run_monitor(factory: Path, conf, outcomes, worker):
         return
     print(f"監控   → fac-monitor")
     before = ledger_last_day(factory, "量測")
+    digest = ledger_digest(factory)
     mark_started(factory, MONITOR_KEY, "fac-monitor")
     try:
         code, tail, blocked = run_worker(worker_argv(worker, "fac-monitor", MONITOR_TASK), factory,
@@ -4223,12 +4379,18 @@ def run_monitor(factory: Path, conf, outcomes, worker):
         result = "failed"
     elif ledger_last_day(factory, "量測") == before:
         # 監控站每輪一定記一列量測（fac-monitor 硬規則 5）。沒記就是停下來了。
+        # 分兩種（腳手架 #264）：帳本完全沒動是工人停在半路；帳本動了、表格卻沒有那一列，
+        # 是它把指標寫成了文字段落。後者要改的是寫法，不是重跑。
         result = "stopped"
     else:
         result = "advanced"
+    why = None
+    if result == "stopped":
+        why = "untouched" if ledger_digest(factory) == digest else "no-row"
     if result in ("failed", "stopped"):
         # 監控沒有任務可以貼留言。印出來，並記下來讓 plan 與控制台看得到。
-        print(f"       工人{'失敗了' if result == 'failed' else '沒有寫進帳本'}（結束碼 {code}）。最後的輸出：")
+        word = "失敗了" if result == "failed" else STOPPED_WORDS[why]
+        print(f"       工人{word}（結束碼 {code}）。最後的輸出：")
         for line in tail[-10:]:
             print(f"       │ {line}")
     if result != "limit":
@@ -4236,6 +4398,8 @@ def run_monitor(factory: Path, conf, outcomes, worker):
     at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     outcomes[MONITOR_KEY] = {"skill": "fac-monitor", "result": result, "exit": code,
                              "blocked": len(blocked), "started": started, "at": at, "day": day}
+    if why:
+        outcomes[MONITOR_KEY]["why"] = why
     save_json(factory, OUTCOME_FILE, outcomes)
 
 

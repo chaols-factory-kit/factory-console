@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "4c273a2",
-    "commit": "4c273a2945d512b15d4a4e8a87312a74b41066be"
+    "version": "44ad02b",
+    "commit": "44ad02b8afc30d05cc2c533868fd1e08303d6eb3"
   },
   "tier": "L3",
   "console": {
@@ -13,7 +13,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "b60ba8b7c6d0fc0d2300ab8cce5a1fb54c34c995cda5af23588c2541a768a59d"
+      "sha256": "b69bc14cb44b195d11db33f4f5b504a892f5e74ff75ede8f676ca0167f98a713"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -41,7 +41,7 @@
     },
     ".claude/skills/fac-monitor/SKILL.md": {
       "mode": "file",
-      "sha256": "d00f3fb68e4a6cb2dcd7f113b42f8d44d0b13e79f51a0c3dcf75e09bebea4f9e"
+      "sha256": "784f93e5127199a70177b4a976e44b1d70c3e72a194262e8844b9dcbc521fe50"
     },
     ".claude/skills/fac-review/SKILL.md": {
       "mode": "file",
@@ -53,15 +53,19 @@
     },
     ".claude/skills/fac-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "c53447908e7b855d9de0fcc606599f9579b38097075ba8f3029b281e6d7a5d9c"
+      "sha256": "e7a8b02d131d21fed131c4ef5518fc5d4dc575d2f3d5aef816ef8d09b9d887e5"
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
-      "sha256": "a62f2f96f3b64cd8f76ea3565cbb852d75ad16d7e86e7bc2df3e276643cccea4"
+      "sha256": "200beb96ce91473ed05cdebd07857b31ac36b6b441c760ae184d690a58779916"
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
-      "sha256": "cb558747bdd09a9d5eccd2a4bde68e90f0c2732ded8230d760d6e3cc2f3a6bf8"
+      "sha256": "82a82ebdfde8566239cc1ca9d23db8af43800d99b370a33a65fd0484d78e365b"
+    },
+    ".factory/app-token.py": {
+      "mode": "file",
+      "sha256": "b5f358ad997e0bcdd83b6119337c66e8117c2daedb2ef5cf794e97712cdd6633"
     },
     ".factory/approve-spec.sh": {
       "mode": "file",
@@ -77,7 +81,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "f4560546ab0e703f8163c2a2b3174d4f411daf0c4dbb19b8025278d6b49d16e2"
+      "sha256": "ac85ab93e593ec91cfc1d54d986160cf08aa6433dbc7fa3ce6694791827fb3ef"
     },
     ".factory/gates.json": {
       "mode": "file",
@@ -93,7 +97,7 @@
     },
     ".factory/push-log.sh": {
       "mode": "file",
-      "sha256": "e51df4975f72c760e2e9f59b52aff70700102e7c30018a536c16c722f4b118f7"
+      "sha256": "7dc0adc469d2be2f1a3330165ddc185d3a5db0bcc0f74a1cb607fd826b0117df"
     },
     ".factory/push-spec.sh": {
       "mode": "file",

@@ -38,5 +38,7 @@ RUN if ! command -v npm >/dev/null; then \
  && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
 
 COPY entrypoint.sh /usr/local/bin/fac-entrypoint
+# 擋在真的 gh（/usr/bin/gh）前面，每次重讀換新的 GitHub App 權杖（腳手架 #261）。
+COPY gh-shim.sh /usr/local/bin/gh
 COPY stream-view.py /usr/local/bin/fac-stream-view
 ENTRYPOINT ["/usr/local/bin/fac-entrypoint"]
