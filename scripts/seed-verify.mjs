@@ -215,6 +215,39 @@ need(
   `同時帶 fac-ready 與 fac-in-pr、不帶要廠主做的標籤的任務不到 ${BOTH_MIN} 筆（現在 ${bothCount} 筆）`,
 );
 
+// spec-stage-label 1.2（specs/spec-stage-label design 6.1）：規格框的任務現在在哪一道。
+// 判法照 src/server/line/place.ts 的 specStageOf 的簡化版：只讀 spec.json。
+const specStageOf = (p) => {
+  if (p.box !== "規格") return null;
+  const s = specByIssue.get(p.number);
+  if (s?.phase === "implementing" || s?.phase === "done") return null;
+  if (!s) return "需求";
+  if (s.approvals?.requirements?.generated !== true) return "需求";
+  if (s.approvals?.design?.generated !== true) return "設計";
+  return "拆任務";
+};
+const STAGE_EXPECT = [
+  [1301, "需求"],
+  [1302, "需求"],
+  [1303, "設計"],
+  [1304, "拆任務"],
+  [1305, "拆任務"],
+  [103, null],
+  [114, null],
+  [811, null],
+];
+const stageLines = [];
+for (const [n, want] of STAGE_EXPECT) {
+  const p = placed.find((x) => x.number === n);
+  const got = p === undefined ? undefined : specStageOf(p);
+  need(got === want, `#${n} 的規格標籤要是 ${want === null ? "null" : want}（現在 ${p === undefined ? "不在圖上" : got === null ? "null" : got}）`);
+  stageLines.push(`  ✓ #${n}：${got === null ? "null" : got}`);
+}
+{
+  const issueNumbers = new Set(allIssues.map((i) => i.number));
+  for (const [n, s] of specByIssue) need(issueNumbers.has(n), `seed/specs/${s.feature_name} 的 issue ${n} 對不到任何任務（孤兒規格）`);
+}
+
 const ROWS = {
   上排: ["規格關卡", "審查關卡", "驗證關卡"],
   中排: ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"],
@@ -1695,3 +1728,5 @@ console.log(`blocked-by-who 的情況 ${blockedByWhoCases.length} 種各至少�
 for (const name of blockedByWhoCases) console.log(`  ✓ ${name}`);
 console.log(`待決定的三種 ${threeGroupsCases.length} 項各至少一筆：`);
 for (const name of threeGroupsCases) console.log(`  ✓ ${name}`);
+console.log("規格標籤（需求、需求、設計、拆任務、拆任務；#103、#114、#811 是 null）：");
+for (const line of stageLines) console.log(line);

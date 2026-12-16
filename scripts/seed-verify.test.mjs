@@ -306,7 +306,8 @@ describe("seed-verify", () => {
   const coverage = [
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
+      // #1301–#1305 是 spec-stage-label 補的，也在規格框。
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !(i.number >= 1301 && i.number <= 1305)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],
@@ -759,6 +760,51 @@ describe("seed-verify", () => {
       failsWith(mutate, `待決定的三種初始資料沒有「${name}」這一種`);
     });
   }
+
+  // spec-stage-label 1.2：五筆規格框任務各自預期的標籤；#103、#114、#811 是 null；沒有孤兒規格。
+  describe("規格標籤的初始資料", () => {
+    it("通過時輸出列出五筆的標籤與三筆 null", () => {
+      const r = run();
+      expect(r.status).toBe(0);
+      for (const [n, label] of [[1301, "需求"], [1302, "需求"], [1303, "設計"], [1304, "拆任務"], [1305, "拆任務"], [103, "null"], [114, "null"], [811, "null"]]) {
+        expect(r.stdout).toContain(`✓ #${n}：${label}`);
+      }
+    });
+
+    it("設計那一筆的 design 改成已產出，標籤變了就失敗並指出", () => {
+      failsWith((d) => {
+        // 三道都產出而且核准，phase 不變：落在「拆任務」。
+        d.approvals.design = { generated: true, approved: true };
+        d.approvals.tasks = { generated: false, approved: false };
+        return d;
+      }, "#1303 的規格標籤要是 設計（現在 拆任務）", "specs/stage-design/spec.json");
+    });
+
+    it("需求（有檔）那一筆的 requirements 改成已產出，標籤變了就失敗並指出", () => {
+      failsWith((d) => {
+        d.approvals.requirements = { generated: true, approved: true };
+        return d;
+      }, "#1301 的規格標籤要是 需求（現在 設計）", "specs/stage-req/spec.json");
+    });
+
+    it("拿掉需求（沒檔）那一筆就失敗並指出", () => {
+      failsWith(dropIssues([1302]), "#1302 的規格標籤要是 需求（現在 不在圖上）");
+    });
+
+    it("拆任務那一筆的 phase 改成 implementing，標籤變 null 就失敗並指出", () => {
+      failsWith((d) => {
+        d.phase = "implementing";
+        return d;
+      }, "#1304 的規格標籤要是 拆任務（現在 null）", "specs/stage-tasks/spec.json");
+    });
+
+    it("spec.json 的 issue 對不到任務就失敗並指出", () => {
+      failsWith((d) => {
+        d.issue = 99998;
+        return d;
+      }, "issue 99998 對不到任何任務", "specs/stage-long/spec.json");
+    });
+  });
 
   it("通過時輸出列出待決定的三種", () => {
     const r = run();
