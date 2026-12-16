@@ -15,8 +15,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
   - _Boundary: 種子檢查可直接呼叫_
 
-- [ ] 2. 範例資料讀取
-- [ ] 2.1 只複製要回傳的那一筆
+- [x] 2. 範例資料讀取
+- [x] 2.1 只複製要回傳的那一筆
   - `src/server/source/seed.ts` 的 `readJson` 不再複製；每個把資料交給呼叫端的地方只複製回傳的那一筆
   - `getTimeline`、`getRelations` 不在每讀一筆時複製整份
   - `src/server/source/seed.test.ts` 補「改了回傳值，下次再取不受影響」的測試，涵蓋任務、PR、時間線
