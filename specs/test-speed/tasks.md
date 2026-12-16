@@ -1,13 +1,14 @@
 # 實作任務 — test-speed
 
-- [ ] 1. 種子檢查可直接呼叫
-- [ ] 1.1 檢查腳本改成函式加命令列外殼
+- [x] 1. 種子檢查可直接呼叫
+- [x] 1.1 檢查腳本改成函式加命令列外殼
+  - _偏離原計畫：設計寫 `verifySeed` 同步回傳，但腳本裡「算通知」那一段要 `await` 讀來源與設定，函式只能是 async，回 `Promise<{ problems, report }>`。命令列外殼與測試都 `await` 它。另外 `walk` 改用 `statSync`，才跟得進符號連結的目錄_
   - `scripts/seed-verify.mjs` 的檢查移進匯出的 `verifySeed(seedDir)`，回 `problems` 與 `report`
   - 命令列外殼只在直接執行時跑，輸出與結束碼不變
   - 可觀察完成狀態：`node scripts/seed-verify.mjs` 對真的 `seed/` 的 stdout、stderr、結束碼與改動前逐字相同；在同一個程序連呼叫 `verifySeed` 兩次，結果相同
   - _Requirements: 1.1, 1.3_
   - _Boundary: 種子檢查可直接呼叫_
-- [ ] 1.2 測試改成同程序呼叫
+- [x] 1.2 測試改成同程序呼叫
   - `scripts/seed-verify.test.mjs` 不再 `spawnSync` 每個案例，也不再複製整份 `seed/`
   - 造改壞的 seed 時只覆寫用到的路徑，其餘用符號連結指回真的 `seed/`
   - 另留一個子程序案例比對真的 `seed/` 的輸出
