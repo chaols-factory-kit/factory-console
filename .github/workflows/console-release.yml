@@ -1,0 +1,66 @@
+# 打版本標籤時，把控制台打成發行檔發到 GitHub Releases。
+# 見 specs/console-release/design.md 6.1。
+# contents: write 只開在這個工作流程。
+name: console-release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # 標籤不是 v<數字>.<數字>.<數字> 就不發：後面的步驟都看這一步有沒有給版本。
+      - name: 判斷標籤
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if version=$(node scripts/console-release/pack.mjs --parse-tag "$TAG"); then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "標籤 $TAG 不是 v<數字>.<數字>.<數字>，不發。"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.tag.outputs.version
+        with:
+          node-version-file: package.json
+      - name: 安裝與建置
+        if: steps.tag.outputs.version
+        run: |
+          npm ci
+          npm run build
+          npm prune --omit=dev
+      - name: 打包
+        if: steps.tag.outputs.version
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: node scripts/console-release/pack.mjs --version "$VERSION" --repo "$REPO" --out release-out
+      - name: 掃解開後的內容
+        if: steps.tag.outputs.version
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          mkdir release-check
+          tar -xzf "release-out/factory-console-$VERSION.tgz" -C release-check
+          node scripts/check-secrets.mjs release-check
+          test ! -e release-check/src
+          test -z "$(find release-check -path release-check/node_modules -prune -o -name '*.test.*' -print)"
+      - name: 發 release
+        if: steps.tag.outputs.version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: >
+          gh release create "$TAG"
+          "release-out/factory-console-$VERSION.tgz"
+          "release-out/factory-console-$VERSION.tgz.sha256"
+          --title "$TAG" --generate-notes
