@@ -37,14 +37,14 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.4_
   - _Boundary: 安裝_
 
-- [ ] 3. 更新與退回
-- [ ] 3.1 換版與健康檢查
+- [x] 3. 更新與退回
+- [x] 3.1 換版與健康檢查
   - 新增 `swap.mjs`：`switchCurrent` 用暫時 symlink 加 `rename`；更新時 `previous` 指舊的 `current`；重起後打 `http://127.0.0.1:<port>/api/health`，最多 30 次、間隔 1 秒；不回 `ok` 就切回舊版再重起
   - 清掉比 `previous` 更舊的 `releases/*`
   - 可觀察完成狀態：測試顯示 health 回 ok 時 `current` 在新版、`previous` 在舊版、`releases/` 只剩這兩個；health 一直失敗時 `current` 回到舊版且 health 呼叫數不超過 30；任何時刻 `current` 都存在
   - _Requirements: 5.2, 5.3, 5.4, 6.1_
   - _Boundary: 更新與退回_
-- [ ] 3.2 update 與 rollback 指令
+- [x] 3.2 update 與 rollback 指令
   - 在 `cli.mjs` 加 `update`、`rollback`
   - `update` 沒給版本：只列版本，不寫任何東西
   - `update` 下載、核對或解開失敗：保持原版本不動，說明失敗在哪一步，不留新目錄
