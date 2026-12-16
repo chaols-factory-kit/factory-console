@@ -112,8 +112,20 @@ describe("路由（R4.1、R4.2）", () => {
 describe("詳細頁骨架（R4、R6）", () => {
   // 每一種框都用同一個兩欄版面（改版後決定框不再用三欄）。
   const inPart = (s: string): (string | undefined)[] => [...s.matchAll(/data-block="([a-z]+)"/g)].map((m) => m[1]);
+  // 每種狀態挑一筆：版面由狀態決定，同一種狀態的任務畫出來的骨架一樣。
+  const onePerStatus = (): Task[] => {
+    const seen = new Set<string>();
+    return tasks
+      .filter((x) => x.state === "open")
+      .filter((x) => {
+        const key = x.status_labels.join("|");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  };
   it("每一筆開著的任務都是兩欄：主欄六塊由上到下，側欄三塊再加退回；沒有「現在」", () => {
-    for (const t of tasks.filter((x) => x.state === "open")) {
+    for (const t of onePerStatus()) {
       const html = page(t.number);
       expect(html, `#${t.number}`).not.toContain("decision-layout");
       expect(html, `#${t.number}`).not.toContain('data-block="now"');
@@ -168,14 +180,6 @@ describe("詳細頁骨架（R4、R6）", () => {
     const jumps = [...html.matchAll(/<button[^>]*data-jump[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]*>/g, ""));
     expect(jumps).toEqual(["經過", "各站紀錄", "container"]);
   });
-  it("頂端沒有「決定 →」也沒有「任務詳情」連結：併成一頁了，分頁取代它們", () => {
-    for (const t of tasks) {
-      const html = page(t.number);
-      expect(html, `#${t.number}`).not.toContain("detail-decide-link");
-      expect(html, `#${t.number}`).not.toContain("decide-history-link");
-      expect(html, `#${t.number}`).not.toContain("去做決定");
-    }
-  }, 60_000);
   it("「經過」站與站之間是 GoTo 圖示，不是「→」", () => {
     const withArrow = tasks
       .filter((x) => x.state === "open")

@@ -24,8 +24,8 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
   - _Boundary: 範例資料讀取_
 
-- [ ] 3. 單一慢測試
-- [ ] 3.1 九組慢測試各依處理方式改動
+- [x] 3. 單一慢測試
+- [x] 3.1 九組慢測試各依處理方式改動
   - `src/server/source/seed.test.ts` 的 delayMs 測試只讀 3 筆
   - `src/web/detail/detail.test.tsx`：兩欄測試每種狀態一筆；拿掉「頂端沒有『決定 →』也沒有『任務詳情』連結」那一個（廠主 2026-12-16：「可以拿掉 開任務吧」）
   - `src/web/poll/App.pages.test.tsx`：「整個過程沒有 POST」併進同檔流程相近的測試

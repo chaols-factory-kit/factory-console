@@ -267,8 +267,8 @@ describe("標註清單（4.2）", () => {
 
   it("很多筆也都列出，每筆各自的意見互不影響", async () => {
     const host = await mount(page());
-    for (let i = 0; i < 30; i++) await fromFrame(frame(host), pick(`#e${i}`));
-    expect(items(host)).toHaveLength(30);
+    for (let i = 0; i < 5; i++) await fromFrame(frame(host), pick(`#e${i}`));
+    expect(items(host)).toHaveLength(5);
     await type(noteBox(host, 3), "第四個的意見");
     expect(noteBox(host, 3).value).toBe("第四個的意見");
     expect(noteBox(host, 4).value).toBe("");

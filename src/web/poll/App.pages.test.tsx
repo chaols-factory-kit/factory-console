@@ -148,7 +148,7 @@ describe("兩頁接上重讀", () => {
     expect(host.querySelector(`[data-decide="${NEW_N.number}"]`)).not.toBeNull();
   });
 
-  it("已在的任務重讀後換標籤：任務頁顯示新標籤與新的所在框", async () => {
+  it("已在的任務重讀後換標籤：任務頁顯示新標籤與新的所在框；整個過程沒有 POST", async () => {
     window.location.hash = `#/task/${CHANGED.number}`;
     stub(seedTasks.filter((t) => t.number !== NEW_N.number));
     const host = await mount();
@@ -156,6 +156,11 @@ describe("兩頁接上重讀", () => {
     await wait(700);
     expect(host.querySelector(".decide-header .label.status")!.textContent).toBe("fac-wont-do");
     expect(host.querySelector(".decide-header .heading-sub")!.textContent).toContain("不處理");
+    // 原本獨立的「整個過程沒有 POST」併在這裡：再走到決定頁，所有請求都是 GET。
+    await goto(`#/decide/${CHANGED.number}`);
+    await wait(20);
+    expect(polls().length).toBeGreaterThanOrEqual(1);
+    for (const r of requests) expect(r.method).toBe("GET");
   });
 
   it("離開三頁之外後不再發 /api/poll 請求", async () => {
@@ -173,18 +178,6 @@ describe("兩頁接上重讀", () => {
     const rateOff = polls().length - left;
     expect(rateOnPage).toBeGreaterThanOrEqual(1);
     expect(rateOff).toBe(0);
-  });
-
-  it("整個過程沒有 POST", async () => {
-    stub(OPENED);
-    await mount();
-    await wait(700);
-    await goto(`#/task/${CHANGED.number}`);
-    await wait(700);
-    await goto(`#/decide/${CHANGED.number}`);
-    await wait(700);
-    expect(polls().length).toBeGreaterThanOrEqual(2);
-    for (const r of requests) expect(r.method).toBe("GET");
   });
 
   it("原始碼檢查：任務頁的路由元件沒有隨資料變的 key，task 與 decide 兩條路由各用一次", () => {
