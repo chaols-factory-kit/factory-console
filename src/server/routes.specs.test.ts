@@ -62,7 +62,7 @@ describe("GET /api/specs", () => {
     expect(res.status).toBe(200);
     const { specs } = (await res.json()) as { specs: { name: string; phase: string }[] };
     // 後面那幾個 ulog-* 是更新日誌的預覽初始資料（全部 phase 是 done）。
-    const ulog = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "b1", "b2", "b3", "b4", "c1"].map((s) => `ulog-${s}`);
+    const ulog = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "b1", "b2", "b3", "b4", "c1", "d1"].map((s) => `ulog-${s}`);
     // stage-* 是 spec-stage-label 的預覽初始資料（規格框的需求、設計、拆任務）。
     expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "gamma", "parent-demo", "plan-demo", "refresh-demo", "stage-design", "stage-long", "stage-req", "stage-tasks", ...ulog]);
   });

@@ -14,8 +14,8 @@
   - 可觀察完成狀態：測試斷言（一）有規格、`done`、`pulls` 裡完全沒有它的 PR → 列出；（二）有 `parent`、標題不是「第 K 塊：」→ 不列；（三）沒有 `parent`、標題有「第 2 塊：」、有已合併的 PR → 列出；（四）有規格、已關、`phase` 不是 `done` → 不列；（五）有規格、主任務開著 → 不列；（六）沒有規格、沒有已合併 PR → 不列；（七）`fac-kind-chore` 與沒有類型標籤 → 不列。`SUBTASK_TITLE` 在 `src` 底下搜不到
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 4.1, 4.2, 4.3, 4.5_
   - _Boundary: 父任務與判斷_
-- [ ] 2. 初始資料
-- [ ] 2.1 預覽初始資料補三種情況，路由測試走一次
+- [x] 2. 初始資料
+- [x] 2.1 預覽初始資料補三種情況，路由測試走一次
   - `seed/issues.json` 補：一筆有規格、已關、沒有自己 PR 的任務；一筆 `relations.parent` 指向它、標題不是「第 K 塊：」的子任務；一筆沒有父任務、標題有「第 2 塊：」、有已合併 PR 的沒有規格的任務
   - `seed/specs/` 補對應那一筆的 `spec.json`（`phase` 是 `done`、`issue` 指向它）與 `update.json`；`seed/pulls.json` 不放有規格那一筆的 PR
   - `src/server/routes/update-log.test.ts` 用上面三種走一次 `GET /api/update-log`，並數請求：對 GitHub 的呼叫只有 `listTasks`、`listPulls`、`listSpecFiles` 各一次，沒有 `getRelations` 與單筆 `getTask`，超過就紅
