@@ -38,7 +38,8 @@ from pathlib import Path
 
 # 標籤 → 載入哪一份 skill。None 表示刻意不派工。
 DISPATCH = {
-    None: ("fac-intake", "任務身上還沒有 fac- 標籤，task/<編號> 也沒有 PR"),
+    # 沒有標籤的任務直接給分辨站（腳手架 #268）。fac-intake 只剩「怎麼開任務」的寫法，不派工人。
+    None: ("fac-triage", "任務身上還沒有 fac- 標籤，task/<編號> 也沒有 PR"),
     "fac-triage": ("fac-triage", ""),
     "fac-needs-spec": ("fac-spec", "要連 specs/<feature>/spec.json 一起讀"),
     "fac-ready": ("fac-implement", "跑在隔離的 worktree"),
@@ -385,6 +386,92 @@ HALT_REASONS = {
     "github-app": "設了 GitHub App 卻換不到權杖",
 }
 
+# 每一次排任務，每一筆為什麼往下走或沒往下走（腳手架 #273）。整份覆寫，不進版本控制。
+# 控制台讀代號，不讀理由那一句：print 的字之後會改，代號不改。
+WAITING_FILE = ".factory/dispatch-waiting.json"
+# 代號 → (要不要人動手, 說明)。要人動手的是：不動它，派工永遠不會再往下派。
+WAIT_CODES = {
+    "dispatched": (False, "這一次派了工人"),
+    "running": (False, "工人在跑"),
+    "dispatched-before": (False, "派過了，在等工人的結果或下一個標籤"),
+    "slots-full": (False, "並行的位子滿了"),
+    "main-checkout-busy": (False, "上一個跑在主 checkout 的工人還沒結束"),
+    "limit-cooldown": (False, "撞到用量上限，冷卻中"),
+    "blocked-by": (False, "在等 blocked-by 的任務合併"),
+    "children": (False, "在等子任務"),
+    "fetch-pending": (False, "子任務的合併還沒 fetch 到"),
+    "spec-not-merged": (False, "規格還沒進預設分支"),
+    "worktree-failed": (False, "worktree 開不起來或裝依賴失敗，下一次重排再試"),
+    "follow-shared": (False, "派工在替它跟上預設分支"),
+    "label-restored": (False, "補回了斷在一半的狀態標籤"),
+    "just-opened": (False, "剛開出來，等開的那一方貼上標籤"),
+    "gh-unreadable": (False, "讀不到 GitHub，下一次重排再看"),
+    "reworked": (False, "派工退回實作站了"),
+    "merged": (False, "PR 合併了，交給上線站"),
+    "ci-running": (False, "PR 的 CI 還在跑"),
+    "mergeable-pending": (False, "GitHub 還在算能不能合併"),
+    "merge-queue": (False, "在 merge queue 裡"),
+    "behind-base": (False, "head 落後 base，派工在跟上"),
+    "pr-pending": (False, "PR 還有事在跑，下一次重排再看"),
+    "needs-info": (True, "待補充"),
+    "needs-decision": (True, "待裁決"),
+    "wont-do": (True, "判不做，等廠主關掉"),
+    "evidence": (True, "看證據，然後合併或退回"),
+    "spec-approval": (True, "規格待核准"),
+    "review-approval": (True, "看風險說明"),
+    "held": (True, "派工停下來，等廠主"),
+    "pr-missing": (True, "fac-evidence 卻找不到 PR，或 PR 關了沒合併"),
+    "worker-failed": (True, "工人失敗了，派工不會再派同一個簽名"),
+    "worker-stopped": (True, "工人停下來了"),
+    "station-full": (True, "同一站起到上限了"),
+    "declarations": (True, "宣告沒填完"),
+    "main-diverged": (True, "主 checkout 跟 GitHub 分岔了"),
+}
+# 這一次排任務看到的每一筆。one_round 填，log_round 寫出去。只有主執行緒動它。
+WAITING = {}
+
+
+def say(number: int, label: str, code: str, text: str):
+    """印一行，並記下這一筆的代號（腳手架 #273）。印的字照舊，給人看；代號給程式認。"""
+    assert code in WAIT_CODES, code
+    print(f"#{number:<5} {label:22} {text}")
+    WAITING[number] = {"number": number, "label": None if label == NO_LABEL else label, "code": code,
+                       "human": WAIT_CODES[code][0], "reason": text.strip(), "at": now_utc()}
+
+
+def wait_code(why: str) -> str:
+    """autopilot 與退回在等的理由，對成代號。理由都是這支程式自己寫的，不是工人寫的。"""
+    if "merge queue" in why:
+        return "merge-queue"
+    if "CI" in why or "必要檢查" in why:
+        return "ci-running"
+    if "能不能合併" in why:
+        return "mergeable-pending"
+    if "落後 base" in why:
+        return "behind-base"
+    return "pr-pending"
+
+
+def seconds_since(stamp):
+    """GitHub 的時間戳（2026-12-16T05:01:02Z）到現在幾秒。讀不懂回 None。"""
+    try:
+        then = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return (datetime.now(timezone.utc) - then).total_seconds()
+
+
+def write_waiting(factory: Path, halt=None):
+    """整份覆寫。寫不成不影響派工。"""
+    data = {"at": now_utc(), "halt": halt,
+            "tasks": [WAITING[n] for n in sorted(WAITING)]}
+    try:
+        tmp = factory / (WAITING_FILE + ".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        tmp.replace(factory / WAITING_FILE)
+    except OSError as e:
+        print(f"紀錄   {WAITING_FILE} 寫不了：{e}")
+
 
 # 上一次量 CPU 時的累計值。兩次相減才是這段時間的平均，瞬間值跳動太大（腳手架 #207）。
 CPU_LAST = None
@@ -484,6 +571,8 @@ def log_round(factory: Path, quota, running: int, started: int, halt=None):
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
     except OSError as e:
         print(f"紀錄   {ROUNDS_FILE} 寫不了：{e}")
+    # 逐筆的那一份跟著同一個時鐘寫。停派的那幾次沒有重排，任務是上一次看到的樣子，各帶自己的 at（腳手架 #273）。
+    write_waiting(factory, halt)
 
 
 def trim_rounds(factory: Path, conf):
@@ -528,17 +617,22 @@ def status_label(labels):
 _OPEN_LABELS = {}
 # 任務 → 主任務的編號，0 是沒有。排任務時一起讀，不再一筆一筆問。
 _PARENTS = {}
+# 這一次 plan 讀到的每一筆任務什麼時候開的。沒有狀態標籤的剛開出來，先等一下（腳手架 #268）。
+_CREATED = {}
+# 開出來多久之內不派。開任務與貼標籤不是同一個指令的話，中間的空檔會被當成沒有標籤的任務。
+FRESH_SECONDS = 120
 
 
 def plan(factory: Path):
     issues = gh(
         ["issue", "list", "--state", "open", "--limit", "200",
-         "--json", "number,title,labels,parent"],
+         "--json", "number,title,labels,parent,createdAt"],
         factory,
     )
     _OPEN_LABELS.clear()
     _OPEN_LABELS.update({i["number"]: [l["name"] for l in i["labels"]] for i in issues})
     _PARENTS.update({i["number"]: (i.get("parent") or {}).get("number", 0) for i in issues if "parent" in i})
+    _CREATED.update({i["number"]: i.get("createdAt") or "" for i in issues})
     jobs = []
     for issue in issues:
         label = status_label([l["name"] for l in issue["labels"]])
@@ -2640,7 +2734,7 @@ TRANSIENT_RE = re.compile(r"\b5\d\d\b|timed? ?out|timeout|connection|EOF|tempora
 def gh_edit(factory: Path, number: int, args):
     """gh issue edit，GitHub 暫時出錯就重試兩次（腳手架 #197）。
 
-    換標籤斷在一半，任務會變成「開著、沒有狀態標籤」，被當成新任務送進入口站。
+    換標籤斷在一半，任務會變成「開著、沒有狀態標籤」，被當成新任務送進分辨站。
     其他錯誤（標籤不存在、沒有權限）不重試：再試一次也一樣。"""
     for wait_s in (5, 20, None):
         done = subprocess.run(["gh", "issue", "edit", str(number), *args],
@@ -2654,8 +2748,8 @@ def gh_edit(factory: Path, number: int, args):
 def orphan_label(factory: Path, number: int):
     """沒有狀態標籤的任務，看 task/<編號> 的 PR 該補回哪個標籤（腳手架 #197）。
 
-    回 (標籤, 說明)。沒有 PR 回 (None, None)，照舊派入口站。讀不到回 ("讀不到", 說明)，這一次不派：
-    讀不到當成沒有 PR 的話，正是 GitHub 出錯的那幾分鐘把做完的任務送回入口站。"""
+    回 (標籤, 說明)。沒有 PR 回 (None, None)，照舊派分辨站。讀不到回 ("讀不到", 說明)，這一次不派：
+    讀不到當成沒有 PR 的話，正是 GitHub 出錯的那幾分鐘把做完的任務送回分辨站。"""
     done = subprocess.run(
         ["gh", "pr", "list", "--head", f"task/{number}", "--state", "all", "--json", "state"],
         cwd=factory, capture_output=True, text=True,
@@ -3575,6 +3669,27 @@ def merge_spec_prs(factory: Path, outcomes):
         save_json(factory, OUTCOME_FILE, outcomes)
 
 
+# 刻意不派工的標籤 → 代號（腳手架 #273）。
+LABEL_CODES = {
+    "fac-needs-info": "needs-info",
+    "fac-needs-decision": "needs-decision",
+    "fac-wont-do": "wont-do",
+    "fac-evidence": "evidence",
+}
+
+
+def unhold(factory: Path, outcomes, number: int):
+    """任務離開 fac-evidence 了，忘掉上一次停下來說過的理由（腳手架 #273）。
+
+    廠主手動退回、重跑之後又因同一個理由停下來，不忘掉的話 autopilot_hold 判成說過了，
+    任務上最新的留言比最新的狀態標籤早。派工自己退回的那一條（send_to_implement）本來就清掉。"""
+    held = (outcomes.get(AUTOPILOT_KEY) or {}).get(str(number))
+    if held and held.get("reason"):
+        with WRITE_LOCK:
+            held["reason"] = None
+            save_json(factory, OUTCOME_FILE, outcomes)
+
+
 def autopilot_hold(factory: Path, outcomes, number: int, reason: str, who: str = "autopilot 沒有合併這一筆"):
     """autopilot 停下來，在任務上說一次為什麼。同一個理由不重貼 —— cron 每五分鐘看一次。"""
     held = outcomes.setdefault(AUTOPILOT_KEY, {})
@@ -3682,7 +3797,7 @@ def feedback_summary(factory: Path):
         out += "沒有出現兩次以上的。\n"
     if missing:
         out += "\n沒寫「工廠回饋」那一段的輪數：" + "、".join(f"`{k}` {v}" for k, v in sorted(missing.items())) + "\n"
-    out += ("\n入口、上線、監控沒有自己的外迴圈，它們的那幾條在對話裡跟廠主一起看。"
+    out += ("\n上線、監控沒有自己的外迴圈，它們的那幾條在對話裡跟廠主一起看。"
             "問題在共用零件的，廠主點頭之後對腳手架開 issue 或送 PR。\n")
     return out
 
@@ -4150,28 +4265,40 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
     parallel = parallel_of(conf)
     running = {} if running is None else running
     started = 0
+    WAITING.clear()
+    for job in running.values():
+        say(job[0], "", "running", f"工人在跑。{job[1]}")
 
     for number, label, skill, note, labels in jobs:
         key = str(number)
         ship = False
+        code = None
+        if action == "run" and label != SHIP_LABEL:
+            # 狀態標籤換過了。之後又停在同一個理由，也要再說一次（腳手架 #273）。
+            unhold(factory, outcomes, number)
         if label == NO_LABEL:
-            # 換標籤斷在一半的任務長得跟新任務一樣。先看它有沒有 PR，再決定派不派入口站（腳手架 #197）。
+            # 換標籤斷在一半的任務長得跟新任務一樣。先看它有沒有 PR，再決定派不派分辨站（腳手架 #197）。
             back, why = orphan_label(factory, number)
             if back == "讀不到":
-                print(f"#{number:<5} {label:22} 不派工。{why}。下一次重排再看")
+                say(number, label, "gh-unreadable", f"不派工。{why}。下一次重排再看")
                 continue
             if back:
                 if action != "run":
-                    print(f"#{number:<5} {label:22} 不派入口站。{why}")
+                    say(number, label, "label-restored", f"不派分辨站。{why}")
                     continue
                 if edit_labels(factory, number, add=[back]):
                     # 上一次派它的簽名可能正好是補回去的那一個，不撤掉就判成派過了、卡住。
                     with WRITE_LOCK:
                         state.pop(key, None)
                         save_state(factory, state)
-                    print(f"#{number:<5} {label:22} 不派入口站。{why}。下一次重排照標籤派")
+                    say(number, label, "label-restored", f"不派分辨站。{why}。下一次重排照標籤派")
                 else:
-                    print(f"#{number:<5} {label:22} 不派入口站。{why}，但補不上標籤。下一次重排再試")
+                    say(number, label, "gh-unreadable", f"不派分辨站。{why}，但補不上標籤。下一次重排再試")
+                continue
+            age = seconds_since(_CREATED.get(number))
+            if age is not None and age < FRESH_SECONDS:
+                # 開任務的那一方可能還沒貼上標籤。分辨站接到一筆已經判過的子任務，會改掉它的標籤（腳手架 #268）。
+                say(number, label, "just-opened", f"不派工。剛開出來 {int(age)} 秒，等標籤貼上")
                 continue
         if label == SHIP_LABEL:
             # 上線站的觸發是「廠主合併了 PR」，不是標籤（腳手架 #110）。
@@ -4181,12 +4308,15 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 nothing_to_see(factory, outcomes, number, rule) if rule else (None, "")
             if said:
                 note = f"{said}。{note}"
+            code = "evidence"
             if pr == "OPEN" and not passing and action == "run":
                 # 關卡停著，但 CI 紅了或衝突了：廠主在那裡也只能退回（腳手架 #233 #238）。
                 back, why = evidence_rework(factory, outcomes, number)
                 if back == "reworked":
+                    code = "reworked"
                     note = f"派工退回實作站：{why}。換成 fac-ready，下一次重排派它"
                 elif back == "wait":
+                    code = wait_code(why)
                     note = f"{why}。{note}"
                 elif back:
                     note = f"{why}。派工沒有退回，等你看。{note}"
@@ -4199,29 +4329,38 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 else:
                     verdict, why = autopilot_merge(factory, passing, number, outcomes)
                     if verdict == "stop" and merged_meanwhile(factory, f"task/{number}"):
-                        print(f"#{number:<5} {label:22} PR 剛剛合併了")
+                        say(number, label, "merged", "PR 剛剛合併了")
                         pr = "MERGED"
                         note = "autopilot 動手之前 PR 已經合併了"
                     elif verdict == "merged":
-                        print(f"#{number:<5} {label:22} autopilot 合併了 PR（{why}）")
+                        say(number, label, "merged", f"autopilot 合併了 PR（{why}）")
                         pr = "MERGED"
                         note = "autopilot 合併了 PR"
                     elif verdict == "wait":
+                        code = wait_code(why)
                         note = f"autopilot 在等：{why}"
                     elif verdict == "reworked":
+                        code = "reworked"
                         note = f"autopilot 退回實作站：{why}。換成 fac-ready，下一次重排派它"
                     else:
+                        code = "held"
                         note = f"autopilot 停下來：{why}"
                         autopilot_hold(factory, outcomes, number, why)
             if pr == "MERGED":
                 skill, ship = "fac-ship", True
                 note = note if note.startswith("autopilot") else "廠主合併了 PR"
             elif pr is None:
+                # pr_state 讀失敗也回 None。確定沒有 PR 才說找不到，不然 GitHub 一出錯就貼一則假的。
+                code = "gh-unreadable" if orphan_label(factory, number)[0] == "讀不到" else "pr-missing"
                 note = f"找不到 task/{number} 的 PR。{note}"
             elif pr == "CLOSED":
+                code = "pr-missing"
                 note = f"PR 關了但沒有合併。{note}"
+            if code == "pr-missing" and action == "run":
+                # 以前只印，不留言。任務看起來有人在處理，其實沒有人會動它（腳手架 #273）。
+                autopilot_hold(factory, outcomes, number, note.split("。")[0], "派工找不到可以合併的 PR")
         if skill is None:
-            print(f"#{number:<5} {label:22} 不派工。{note}")
+            say(number, label, code or LABEL_CODES.get(label, "held"), f"不派工。{note}")
             # 記下它停在這裡。等廠主處理完回到原本的標籤，簽名就不一樣，會再派一次。
             if action == "run" and state.get(key) != label:
                 state[key] = label
@@ -4232,7 +4371,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         rule = gates_for(factory, conf, ap, number, labels) if waiting else None
         if waiting and spec.get("hold") and gate_at(factory, rule, waiting, number) == "auto":
             # 規格站要廠主逐條答的那一道（例如偏離原稿，fac-spec 3.4.1）。autopilot 不替他答（腳手架 #120）。
-            print(f"#{number:<5} {label:22} 不派工。待核准 {waiting}：{spec['hold']}。autopilot 不替你答")
+            say(number, label, "held", f"不派工。待核准 {waiting}：{spec['hold']}。autopilot 不替你答")
             if action == "run":
                 note_waiting(factory, state, key, signature(label, spec))
             continue
@@ -4246,13 +4385,13 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 spec = spec_for(factory, number)
                 waiting = spec_waiting(spec) if spec else None
         if waiting:
-            print(f"#{number:<5} {label:22} 不派工。待核准 {waiting}")
+            say(number, label, "spec-approval", f"不派工。待核准 {waiting}")
             if action == "run":
                 note_waiting(factory, state, key, signature(label, spec))
             continue
         if label in REVIEW_LABELS and gates_for(factory, conf, ap, number, labels)["gates"]["review"] == "stop" \
                 and not review_passed(factory, outcomes, number, labels):
-            print(f"#{number:<5} {label:22} 不派工。待核准：看風險說明。看過了貼 {reviewed_label(factory)}")
+            say(number, label, "review-approval", f"不派工。待核准：看風險說明。看過了貼 {reviewed_label(factory)}")
             if action == "run":
                 with WRITE_LOCK:
                     hold_review(factory, outcomes, number, label)
@@ -4263,7 +4402,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             kids, got, blocks = children_mark(factory, number)
             if got is None:
                 # 先看讀不讀得到。讀失敗當成 0 筆的話，gh 一時失敗就白起一個規格站去補開（腳手架 #163）。
-                print(f"#{number:<5} {label:22} 不派工。implementing，但讀不到掛在它底下的子任務")
+                say(number, label, "gh-unreadable", "不派工。implementing，但讀不到掛在它底下的子任務")
                 continue
             total = got[1]
             if blocks and total < blocks:
@@ -4272,69 +4411,70 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 note = f"子任務只開了 {total} 筆，tasks.md 有 {blocks} 塊。叫規格站補開"
             elif got[0]:
                 ids = "、".join(f"#{n}" for n in got[0])
-                print(f"#{number:<5} {label:22} 不派工。在等子任務 {ids}")
+                say(number, label, "children", f"不派工。在等子任務 {ids}")
                 continue
             else:
                 late = merges_missing(factory, number)
                 if late:
                     # 子任務關了，它的合併 commit 本機的預設分支還沒有。這時叫規格站收尾，
                     # 它讀到舊的 tasks.md，把做完的塊判成漏做（腳手架 #186）。下一次重排再看。
-                    print(f"#{number:<5} {label:22} 不派工。子任務都關了，但 {late} 的合併還沒 fetch 到")
+                    say(number, label, "fetch-pending", f"不派工。子任務都關了，但 {late} 的合併還沒 fetch 到")
                     continue
         if skill in WAIT_FOR_BLOCKERS and (skill != "fac-spec" or spec_reads_code(spec)):
             repo = repo or repo_name(factory)
             blockers = waiting_on(factory, repo, number)
             if blockers is None:
-                print(f"#{number:<5} {label:22} 不派工。讀不到 blocked-by，不知道它在不在等")
+                say(number, label, "gh-unreadable", "不派工。讀不到 blocked-by，不知道它在不在等")
                 continue
             if blockers:
                 ids = "、".join(blockers)
                 why = "。design 要照它們做完的樣子寫" if skill == "fac-spec" else ""
-                print(f"#{number:<5} {label:22} 不派工。在等 {ids}{why}")
+                say(number, label, "blocked-by", f"不派工。在等 {ids}{why}")
                 continue
         if skill in NEEDS_DECLARATIONS:
             gaps = placeholders(factory) if gaps is None else gaps
             if gaps:
-                print(f"#{number:<5} {label:22} 不派工。宣告沒填完：{'、'.join(gaps[:4])}"
-                      + ("……" if len(gaps) > 4 else ""))
+                say(number, label, "declarations", f"不派工。宣告沒填完：{'、'.join(gaps[:4])}"
+                    + ("……" if len(gaps) > 4 else ""))
                 continue
         sig = f"{label}|{MERGED_MARK}" if ship else signature(label, spec) + kids
         if not synced and skill not in OWN_TREE and state.get(key) != sig:
-            print(f"#{number:<5} {label:22} 不派工。主 checkout 跟 GitHub 分岔了，{skill} 會讀到舊檔")
+            say(number, label, "main-diverged", f"不派工。主 checkout 跟 GitHub 分岔了，{skill} 會讀到舊檔")
             continue
         if state.get(key) != sig:
             wait = limit_cooldown(conf, outcomes)
             if wait:
-                print(f"#{number:<5} {label:22} 不派工。等用量上限解除，還要約 {wait} 分鐘。{skill}")
+                say(number, label, "limit-cooldown", f"不派工。等用量上限解除，還要約 {wait} 分鐘。{skill}")
                 continue
         if state.get(key) == sig:
             last = outcomes.get(key) or {}
             if last.get("signature") == sig and last.get("result") in ("failed", "stopped"):
                 word = "失敗了" if last["result"] == "failed" else "停下來了"
-                print(f"#{number:<5} {label:22} 派過，但工人{word}（{last.get('at', '')}）。要人出手。{skill}")
+                say(number, label, "worker-failed" if last["result"] == "failed" else "worker-stopped",
+                    f"派過，但工人{word}（{last.get('at', '')}）。要人出手。{skill}")
             else:
-                print(f"#{number:<5} {label:22} 已經派過了，跳過。{skill}")
+                say(number, label, "dispatched-before", f"已經派過了，跳過。{skill}")
             continue
         station = station_of(skill, spec)
         if len(station_starts(outcomes, key, station)) >= station_max(conf):
-            print(f"#{number:<5} {label:22} 不派工。在 {station} 起過 {station_max(conf)} 次了，換成 {STOPPED_LABEL} 等廠主")
+            say(number, label, "station-full", f"不派工。在 {station} 起過 {station_max(conf)} 次了，換成 {STOPPED_LABEL} 等廠主")
             if action == "run":
                 station_full(factory, state, outcomes, number, label, station, station_max(conf))
             continue
         if action == "run":
             if skill in PARALLEL_OK:
                 if sum(1 for j in running.values() if j[1] in PARALLEL_OK) >= parallel:
-                    print(f"#{number:<5} {label:22} 等位子。並行的 {parallel} 個位子都有工人。{skill}")
+                    say(number, label, "slots-full", f"等位子。並行的 {parallel} 個位子都有工人。{skill}")
                     continue
             elif any(j[1] not in PARALLEL_OK for j in running.values()):
-                print(f"#{number:<5} {label:22} 等主 checkout。上一個跑在主 checkout 的工人還沒結束。{skill}")
+                say(number, label, "main-checkout-busy", f"等主 checkout。上一個跑在主 checkout 的工人還沒結束。{skill}")
                 continue
         if action == "run" and skill in FOLLOW_SHARED:
             followed = follow_shared(factory, state, outcomes, number, label, labels)
             if followed:
-                print(f"#{number:<5} {label:22} 不派工。{followed}")
+                say(number, label, "follow-shared", f"不派工。{followed}")
                 continue
-        print(f"#{number:<5} {label:22} → {skill}  {note}")
+        say(number, label, "dispatched", f"→ {skill}  {note}")
         if action != "run":
             continue
         argv = worker_argv(worker, skill, number)
@@ -4346,6 +4486,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         if skill in NEEDS_WORKTREE:
             tree = make_worktree(factory, conf, number, skill)
             if tree is None:
+                say(number, label, "worktree-failed", f"不派工。worktree 開不起來。{skill}")
                 mark_done(factory, key)
                 continue
             cwd = tree
@@ -4358,7 +4499,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 if block and not (tree / "specs" / block[0] / "tasks.md").is_file():
                     # 規格拆出的一塊，worktree 裡卻沒有那份規格：規格 PR 還沒合併，或 worktree 從舊的
                     # 預設分支開。派了實作站只會讀不到規格、停下來（腳手架 #183）。不記簽名，下一次重排再看。
-                    print(f"       worktree 裡沒有 specs/{block[0]}/。等規格進預設分支，這一輪不派")
+                    say(number, label, "spec-not-merged", f"worktree 裡沒有 specs/{block[0]}/。等規格進預設分支，這一輪不派")
                     drop_worktree(factory, tree)
                     mark_done(factory, key)
                     continue
@@ -4367,6 +4508,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                         # 合併中途裝依賴失敗多半是依賴清單衝突了。丟掉重開只會再衝突一次，每一輪繞圈（腳手架 #192）。
                         print(f"       worktree 停在合併中途，裝依賴失敗也照樣派。{MERGING_FILE} 寫了要先解衝突")
                     else:
+                        say(number, label, "worktree-failed", f"不派工。裝依賴失敗。{skill}")
                         drop_worktree(factory, tree)
                         mark_done(factory, key)
                         continue
@@ -4384,6 +4526,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         elif skill in VERIFY_TREE:
             tree = make_verify_tree(factory, conf, number)
             if tree is None:
+                say(number, label, "worktree-failed", f"不派工。worktree 開不起來。{skill}")
                 mark_done(factory, key)
                 continue
             cwd = tree

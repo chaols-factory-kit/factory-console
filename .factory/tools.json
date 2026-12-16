@@ -1,18 +1,8 @@
 {
   "declaration_version": 1,
   "note": "每一站拿得到哪些工具。這一份是共用的，腳手架維護 —— 它是架構層的規則，不是每座工廠各自的設定。怎麼把它交給 harness，由 .factory/run-worker.sh 翻譯。",
-  "why": "工人只拿得到那一站需要的工具。入口站不需要改檔案的能力，審查站不需要開 PR 的能力。少給一樣，那一站就少一條做錯事的路。",
+  "why": "工人只拿得到那一站需要的工具。分辨站不需要改檔案的能力，審查站不需要開 PR 的能力。少給一樣，那一站就少一條做錯事的路。",
   "stations": {
-    "fac-intake": {
-      "allow": [
-        "Read",
-        "Grep",
-        "Glob",
-        "Edit(.factory/tmp/**)",
-        "Bash(gh issue:*)"
-      ],
-      "why": "它只把廠主的話整成任務。它不碰檔案 —— 唯一寫得進去的是 .factory/tmp/，用來放要送上 GitHub 的內文"
-    },
     "fac-triage": {
       "allow": [
         "Read",

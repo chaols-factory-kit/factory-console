@@ -35,7 +35,7 @@
 # 用法：.factory/approve-spec.sh <feature> <requirements|design|tasks|all> --quote <廠主原話> --source <出處>
 #   例：.factory/approve-spec.sh board design --quote "design 可以" --source "Claude Code 對話，2026-12-04"
 #   例：.factory/approve-spec.sh board all --quote "知道，後面都先核准" --source "Claude Code 對話，2026-12-06"
-# 原話照實貼，一個字都不改。跟入口站引用廠主原話同一條。
+# 原話照實貼，一個字都不改。跟分辨站引用廠主原話同一條。
 
 set -euo pipefail
 
