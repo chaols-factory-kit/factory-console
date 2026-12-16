@@ -29,8 +29,8 @@
   - _Requirements: 6.5, 10.4_
   - _Boundary: 每輪與誰決定的資料_
 
-- [ ] 2. 站狀態
-- [ ] 2.1 `stationStates` 純函式與站名對照
+- [x] 2. 站狀態
+- [x] 2.1 `stationStates` 純函式與站名對照
   - 新增 `src/shared/task-stations.ts`：`StationKey`、`StationState`、`stationStates(task, parent)`、七個網址片段與畫面名的對照
   - 判法照設計 6.1 兩張表：走過、現在、等你決定掛哪一站（含來源不明、異常、落在監控）、簡單任務跳過規格、主任務實作到驗證不用走、退回要重走、次數、子任務前面不畫、後面不能點
   - `line` 缺時回「只有入口、其餘 ahead」，不丟錯；沒有任何一站走過時 `current` 是 `intake`
