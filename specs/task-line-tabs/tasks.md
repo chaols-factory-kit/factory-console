@@ -1,0 +1,111 @@
+# 實作任務 — task-line-tabs
+
+來源：#1434。需求 `requirements.md`，設計 `design.md`。順序：1、2 → 3 → 4、5 → 6。每一塊合併之後 CI 都綠（設計第 10 節）。
+
+- [ ] 1. 每輪與誰決定的資料
+- [ ] 1.1 `PullRequest.rounds` 與 `Task.decisions` 的型別與 server 端組裝
+  - `src/shared/model.ts` 加 `PullRequest.rounds`、`Task.decisions`、`DecisionWho`
+  - `src/server/line/pull.ts` 的 `toPullRequest` 多回 `rounds`：一則設定帳號寫的風險說明或證據加它的 commit，同 commit 取後者，新到舊
+  - `risk_note`、`evidence` 欄位原樣保留，內容等於 `rounds[0]`
+  - `src/server/poll/slim.ts`：已關任務的精簡版保留 `decisions`，`rounds` 只在完整版
+  - 舊快取沒有 `rounds` 或 `decisions` 時，讀的一側當成一輪或 `[]`
+  - 可觀察完成狀態：單元測試涵蓋「同 commit 取後者」「舊 PR 缺欄位」「`rounds[0]` 與 `risk_note`、`evidence` 相等」「精簡版有 `decisions` 沒有 `rounds`」，而且既有畫面的測試不改仍綠
+  - _Requirements: 4.5_
+  - _Boundary: 每輪與誰決定的資料_
+- [ ] 1.2 `decider`：看留言內容判誰決定的
+  - 新增 `src/server/line/decider.ts`，`src/server/line/derive.ts` 呼叫它填 `Task.decisions`，每站只留最近 20 筆
+  - `approve-spec.sh` 寫的核准留言（第一行「代設核准」且帶「廠主原話」引文）判 `owner`
+  - 派工自動通過的留言能讀到逐字就判 `auto`；讀不到就不判 `auto`，並在「工廠回饋」寫一句
+  - 其他一律 `unknown`，不看帳號
+  - 可觀察完成狀態：單元測試涵蓋 `owner`、`auto`（或明寫不判）、`unknown` 三種，以及「冒充帳號、內容不符時仍是 `unknown`」
+  - _Requirements: 6.1, 6.2, 6.3, 6.4_
+  - _Boundary: 每輪與誰決定的資料_
+- [ ] 1.3 頭像代抓路由
+  - 新增 `src/server/routes/avatar.ts`，`src/server/app.ts` 掛上 `GET /api/avatar/:login`
+  - `login` 先過 `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`；只放行 `resolveAccount` 的那一個帳號，其他一律 404
+  - server 抓 `https://github.com/<login>.png?size=64`，不帶任何憑證，逾時 3 秒，抓不到 404；回應帶 `Content-Type` 與 `Cache-Control: max-age=3600`；同一 login 一小時內記憶體快取
+  - `guard.ts` 不動
+  - 可觀察完成狀態：測試涵蓋「格式不合 404」「非允許的 login 404」「逾時 404」「請求沒有 Authorization 標頭」，而且 CSP `img-src 'self'` 的現有測試不改仍綠
+  - _Requirements: 6.5, 10.4_
+  - _Boundary: 每輪與誰決定的資料_
+
+- [ ] 2. 站狀態
+- [ ] 2.1 `stationStates` 純函式與站名對照
+  - 新增 `src/shared/task-stations.ts`：`StationKey`、`StationState`、`stationStates(task, parent)`、七個網址片段與畫面名的對照
+  - 判法照設計 6.1 兩張表：走過、現在、等你決定掛哪一站（含來源不明、異常、落在監控）、簡單任務跳過規格、主任務實作到驗證不用走、退回要重走、次數、子任務前面不畫、後面不能點
+  - `line` 缺時回「只有入口、其餘 ahead」，不丟錯；沒有任何一站走過時 `current` 是 `intake`
+  - 可觀察完成狀態：單元測試每一列一個案例（設計第 9 節第一列全部），沒有任何呼叫它的畫面
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 5.6_
+  - _Boundary: 站狀態_
+
+- [ ] 3. 外框與網址
+- [ ] 3.1 路由與網址
+  - `src/web/route.ts` 拿掉 `decide`，`task` 路由多 `station`（`null` 沒帶、`"unknown"` 認不得）；`#/decide…` 落到首頁
+  - `src/web/App.tsx` 拿掉 `fromDecide`、`replaceTo`，`closedToRead` 只剩 `task`
+  - 新增 `src/web/task/stationHref.ts`：`taskStationHref(number, station?)`
+  - 可觀察完成狀態：`parseRoute` 測試涵蓋七個站名、不帶站名、站名認不得、`#/decide/327` 落到首頁、壞的編號
+  - _Requirements: 7.2, 7.4, 7.7_
+  - _Boundary: 外框與網址_
+- [ ] 3.2 新 `TaskPage`、分頁列、上方固定區、往下一站的提示
+  - 重寫 `src/web/task/TaskPage.tsx`；新增 `LineTabs.tsx`、`TaskHead.tsx`、`Moved.tsx`
+  - 選中的站由網址決定；沒帶站名用 `location.replace` 補成現在的站；切站也用 `replace`；指到 ahead 或 skipped 的站開現在的站並寫「還沒走到…」；已關任務開最後走到的站
+  - 每一站先放沿用現有元件的最小面板；沒開的站不掛載；草稿放 `DraftProvider`，切站與輪詢不清
+  - 分頁列 `role="tablist"`，選中 `aria-selected` 且不只靠顏色，左右鍵只在能點的站之間，不能點的 `aria-disabled` 並寫原因
+  - `TaskHead` 沿用 `Header` 欄位，加主任務連結與「你當初要什麼」一行（點開完整原話，子任務讀主任務的並標明）
+  - 輪詢帶來新的 `current` 時只出「已經到<站>了，去看」附連結，不跳
+  - 可觀察完成狀態：元件測試涵蓋上列每一項，包含「切站不重設草稿」「輪詢帶來新站只出提示」「換任務重掛」，以及不新增歷史（上一頁回產線頁）
+  - _Requirements: 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 7.1, 7.3, 7.5, 7.6, 8.1, 8.2, 8.3, 5.8, 10.1, 10.3_
+  - _Boundary: 外框與網址_
+- [ ] 3.3 導覽、連結、合約情境
+  - `NavBar.tsx`、`navModel.ts`：「待決定」連到等最久那一筆的 `#/task/<編號>`，沒有就連 `#/`；正在看的任務在等時亮起
+  - `taskHref.ts`、`Pager.tsx`、`WaitingList.tsx`、`cells.ts`：一律連 `#/task/<編號>`，不帶站名
+  - `pageNeeds.ts` 拿掉 `decide` 那一格
+  - `.factory/contract.json`：只改情境「規格在打開決定頁之後才推進」的 `how`，`#/decide/327` 換成 `#/task/327`；不新增情境，不動別條
+  - 可觀察完成狀態：導覽測試涵蓋「連到等最久那一筆」「沒人等連 `#/`」「在看的任務在等時亮起」；`src` 與 `.factory/contract.json` 搜不到 `#/decide`
+  - _Requirements: 7.7, 7.8, 7.9, 7.10_
+  - _Boundary: 外框與網址_
+  - 驗證站證據：任務頁一排七格分頁、切站網址跟著變、上一頁回到產線頁
+
+- [ ] 4. 不等決定的站
+- [ ] 4.1 入口、分辨、實作、上線四個面板與一輪一段
+  - 新增 `stations/Intake.tsx`、`Triage.tsx`、`Implement.tsx`、`Ship.tsx`、`Rounds.tsx`，替換塊 3 的最小面板
+  - 入口：`TaskBody`、`Relations`。分辨：類型、等級、分辨站留言（照抄，不另判簡單或複雜）。實作：PR、CI、head commit 碼與 PR 連結、上一輪被退回的 `risk_note`（沒有寫「沒有紀錄」）。上線：`useQueueTrail` 只在上線打開時讀，結果存 ref，切回不重讀；部署結果
+  - `Rounds` 一輪一段，新的在上，舊的收合
+  - 不顯示 exit code、變更清單、作者與時間
+  - 可觀察完成狀態：元件測試涵蓋每站該有什麼、不該有什麼；請求預算測試數 `fetch`：沒開的站 0 次、合併佇列切走再切回仍 1 次、全頁 `/api/poll` 只有一個
+  - _Requirements: 3.1, 3.2, 3.4, 3.7, 3.9, 3.10, 3.11, 4.1, 10.1, 10.2_
+  - _Boundary: 不等決定的站_
+- [ ] 4.2 每一站最下面的收合紀錄
+  - 新增 `StationFoot.tsx`：收合的動作紀錄、標籤紀錄；該站是 `current` 且在跑才多畫容器（`ContainerSlot`）
+  - 可觀察完成狀態：測試涵蓋「預設收合」「在跑的 current 站有容器」「別的站沒有容器」
+  - _Requirements: 3.8_
+  - _Boundary: 不等決定的站_
+
+- [ ] 5. 關卡站與底部動作列
+- [ ] 5.1 規格、審查、驗證三個面板與問你什麼
+  - 新增 `stations/Spec.tsx`、`Review.tsx`、`Verify.tsx`、`Ask.tsx`，替換塊 3 的最小面板
+  - 規格：文件（`useSpec`）、`ui/` 底下的畫面方案、子任務與進度；等你時問你什麼底下直接展開那一道文件全文，不放「看全文」連結
+  - 審查：`rounds[].risk_note`。驗證：`rounds[].evidence` 與 `EvidenceFiles`；現在要決定那一輪證據展開，舊輪收合；舊輪不請求證據檔，寫「檔案沒有留下來」
+  - 找不到當時那一版寫「沒有紀錄」，不拿別一輪頂替
+  - 等廠主的那一站先寫「問你什麼」再放材料；`Ask` 的字取自 `place.box` 與 `waiting_items[].text`
+  - 可觀察完成狀態：元件測試涵蓋「規格站等你時全文在問你什麼底下、沒有看全文連結」「舊輪證據寫檔案沒有留下來」「缺材料寫沒有紀錄」「現在這輪證據展開」
+  - _Requirements: 3.3, 3.5, 3.6, 4.2, 4.3, 4.4, 5.1, 5.4_
+  - _Boundary: 關卡站與底部動作列_
+- [ ] 5.2 底部動作列、其他動作、誰決定的
+  - 新增 `ActionDock.tsx`、`Who.tsx`；`styles.css` 加底部列樣式（`position: sticky; bottom: 0`）
+  - 只在選中的站就是等你決定的那一站、且是最新一輪時出現；內容是現有的 `ApprovalBar`、`ReviewPanel`、`Merge`、`Triage`、`WontDoActions` 原樣搬
+  - 改判與 `StepBack` 收進「其他動作」摺疊；沿用「一次只作用在 PR #N」
+  - 驗證站沒有證據時不畫 `Merge`，寫「沒有證據，不能合併」
+  - 決定過的那一輪唯讀，顯示 `Who`：自動（無頭像）、廠主（`/api/avatar/<login>` 頭像與名稱，抓不到只寫名稱）、不知道
+  - 可觀察完成狀態：測試涵蓋「按鈕集合與現在的完全相同，沒有新增」「看舊輪或別的站沒有動作列」「其他動作預設收合」「無證據沒有合併」「三種 `Who`」；前端程式碼不含 token、`localStorage` 無寫入
+  - _Requirements: 5.2, 5.3, 5.5, 5.7, 6.1, 6.2, 6.3, 10.4, 10.5_
+  - _Boundary: 關卡站與底部動作列_
+  - 驗證站證據：規格站等你時全文在問你什麼底下、底部列固定在畫面底部、決定過的那一輪唯讀並顯示誰決定
+
+- [ ] 6. 清掉舊的
+- [ ] 6.1 刪舊分頁、先後圖、關係小圖與名詞
+  - 刪 `TaskTabs.tsx`、`TaskTab.tsx`、`TraceTab.tsx`、`DecideTab.tsx`、`defaultTab.ts`，以及 `relations/BlockedGraph.tsx` 與測試、`relations/graph.ts` 的 `graph`；`openBlockers` 與 `Blocked.tsx` 留著；`standing/relationLine.ts` 不動
+  - 刪對應樣式與測試；`CONTEXT.md` 刪「任務串（依賴圖）」那一條，名詞「任務串」留著
+  - 可觀察完成狀態：掃 `src` 與 `CONTEXT.md` 沒有 `BlockedGraph`、`關係小圖`、`任務串（依賴圖）`、`#/decide`；`package.json` 仍有 `@xyflow/react`，別的頁的測試仍綠；`commands.test` 全綠
+  - _Requirements: 9.1, 9.2, 9.3, 9.4_
+  - _Boundary: 清掉舊的_
