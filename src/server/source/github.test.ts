@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGithubSource, type OctokitLike } from "./github.ts";
 
 type Handler = (params: Record<string, unknown>) => unknown;
@@ -612,26 +614,42 @@ describe("github 來源：specs 與證據", () => {
     expect(seen).toEqual([[0, 0]]);
   });
 
-  it("證據從 PR head commit 讀", async () => {
-    const { octokit, calls } = fake({
-      ...BASE,
-      "GET /repos/{owner}/{repo}/pulls/{pull_number}": () => ({ number: 7, head: { ref: "b", sha: "HEAD1" }, state: "open" }),
-      "GET /repos/{owner}/{repo}/contents/{path}": () => [
-        { type: "file", name: "a.png", path: ".factory/evidence/pr-7/a.png", size: 3, sha: "B1" },
-      ],
-      "GET /repos/{owner}/{repo}/git/blobs/{file_sha}": () => ({
-        content: Buffer.from([1, 2, 3]).toString("base64"),
-        encoding: "base64",
-      }),
+  describe("證據從本機讀", () => {
+    let dir: string;
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "ghev-"));
     });
-    const src = createGithubSource({ octokit, owner: "o", repo: "r" });
-    expect(await src.listEvidence(7)).toEqual([{ name: "a.png", size: 3 }]);
-    const blob = await src.readEvidence(7, "a.png");
-    expect([...(blob?.data ?? [])]).toEqual([1, 2, 3]);
-    const refs = calls.filter((c) => c.route.includes("contents")).map((c) => c.params.ref);
-    expect(refs.every((r) => r === "HEAD1")).toBe(true);
-    expect(await src.readEvidence(7, "../x.png")).toBeUndefined();
-    expect(await src.readEvidence(7, "nope.png")).toBeUndefined();
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("本機有檔案回內容，而且不呼叫 GitHub", async () => {
+      mkdirSync(join(dir, ".factory", "evidence", "pr-7", "shots"), { recursive: true });
+      writeFileSync(join(dir, ".factory", "evidence", "pr-7", "shots", "a.png"), Buffer.from([1, 2, 3]));
+      const { octokit, calls } = fake({ ...BASE });
+      const src = createGithubSource({ octokit, owner: "o", repo: "r", localPath: dir });
+      expect(await src.listEvidence(7)).toEqual([{ name: "shots/a.png", size: 3 }]);
+      const blob = await src.readEvidence(7, "shots/a.png");
+      expect([...(blob?.data ?? [])]).toEqual([1, 2, 3]);
+      expect(await src.readEvidence(7, "../x.png")).toBeUndefined();
+      expect(calls).toEqual([]);
+    });
+
+    it("本機沒有檔案回空與 undefined，不回頭問 GitHub contents", async () => {
+      const { octokit, calls } = fake({ ...BASE });
+      const src = createGithubSource({ octokit, owner: "o", repo: "r", localPath: dir });
+      expect(await src.listEvidence(7)).toEqual([]);
+      expect(await src.readEvidence(7, "shots/nope.png")).toBeUndefined();
+      expect(calls.filter((c) => c.route.includes("contents"))).toEqual([]);
+    });
+
+    it("沒給 localPath 也不問 GitHub", async () => {
+      const { octokit, calls } = fake({ ...BASE });
+      const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+      expect(await src.listEvidence(7)).toEqual([]);
+      expect(await src.readEvidence(7, "shots/a.png")).toBeUndefined();
+      expect(calls).toEqual([]);
+    });
   });
 });
 

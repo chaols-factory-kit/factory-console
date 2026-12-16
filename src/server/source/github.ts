@@ -2,6 +2,7 @@ import { Octokit } from "octokit";
 import type { QueueEvent, QueueState, QueueTrail } from "../../shared/queue.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
+import { createLocalEvidence } from "../local/evidence-files.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
   CiState,
@@ -44,6 +45,8 @@ export interface GithubSourceOptions {
   octokit: OctokitLike;
   owner: string;
   repo: string;
+  // 本機的專案資料夾。證據檔從它底下讀。沒給就當沒有證據檔。
+  localPath?: string | undefined;
 }
 
 const PER_PAGE = 100;
@@ -70,8 +73,9 @@ export function createOctokitFromCredential(): OctokitLike | undefined {
 
 // 這個檔案沒有模組層級的快取。每一次呼叫都重打 GitHub。
 // 唯一的例外：compare 的結果以（分支 head sha、預設分支 head sha）為鍵，記在 createGithubSource 的閉包裡。
-export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions): ReadSource {
+export function createGithubSource({ octokit, owner, repo, localPath }: GithubSourceOptions): ReadSource {
   const base = { owner, repo };
+  const localEvidence = localPath ? createLocalEvidence({ localPath }) : undefined;
 
   // 最後一次回應給的額度，失敗的回應也算。只在這個閉包裡，不寫檔。
   let lastRate: RateInfo | undefined;
@@ -304,10 +308,6 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
   }
 
   const sortedUnique = (nums: number[]): number[] => [...new Set(nums)].sort((a, b) => a - b);
-
-  function evidenceDir(number: number): string {
-    return `.factory/evidence/pr-${number}`;
-  }
 
   async function readBlob(sha: string, known: ReadonlyMap<string, string>): Promise<string> {
     const hit = known.get(sha);
@@ -660,27 +660,13 @@ export function createGithubSource({ octokit, owner, repo }: GithubSourceOptions
       return overlaySpecBranches(out, ref, known);
     },
 
+    // 證據檔從本機讀，找不到就是沒有，不回頭問 GitHub。
     async listEvidence(number: number): Promise<EvidenceFile[]> {
-      const p = await getPullRaw(number);
-      if (!p) return [];
-      const entries = (await listDir(evidenceDir(number), String(p.head.sha))) ?? [];
-      return entries.filter((e) => e.type === "file").map((e) => ({ name: String(e.name), size: Number(e.size ?? 0) }));
+      return localEvidence ? localEvidence.list(number) : [];
     },
 
     async readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined> {
-      const segments = path.split("/");
-      if (segments.some((s) => s === "" || s === "." || s === ".." || s.includes("\\"))) return undefined;
-      const p = await getPullRaw(number);
-      if (!p) return undefined;
-      const name = segments[segments.length - 1] as string;
-      const parent = [evidenceDir(number), ...segments.slice(0, -1)].join("/");
-      const entry = ((await listDir(parent, String(p.head.sha))) ?? []).find(
-        (e) => e.type === "file" && e.name === name,
-      );
-      if (!entry) return undefined;
-      // 用 blob 讀，超過 1 MB 的錄影也讀得到。
-      const blob = (await get("GET /repos/{owner}/{repo}/git/blobs/{file_sha}", { file_sha: entry.sha })) as Json;
-      return { name, data: new Uint8Array(Buffer.from(String(blob.content ?? ""), "base64")) };
+      return localEvidence?.read(number, path);
     },
   };
   return source;

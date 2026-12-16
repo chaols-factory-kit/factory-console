@@ -92,7 +92,10 @@ describe("詳細頁的按鈕送出的請求（R5.4）：路徑與 body 跟改版
     const t: Task = { ...t0, pulls: t0.pulls.map((p) => ({ ...p, ci: "success" })) };
     const host = await mount(t, vi.fn());
     await act(async () => button(host, "合併 PR #203").click());
-    const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    // 證據區會先讀 evidence-index（GET）；這裡只看送出去的那一個 POST。
+    const posts = (f.mock.calls as unknown as [string, RequestInit | undefined][]).filter(([, i]) => i?.method === "POST");
+    expect(posts).toHaveLength(1);
+    const [path, init] = posts[0] as [string, RequestInit];
     expect(path).toBe("/api/pulls/203/merge");
     expect(JSON.parse(init.body as string)).toEqual({ headSha: t.pulls[0]!.head_sha });
   });

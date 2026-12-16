@@ -7,6 +7,8 @@ import type { EventResult, Task } from "../../shared/model.ts";
 import type { Screenshotter } from "../annotate/screenshot.ts";
 import { submitAnnotations } from "../annotate/submit.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
+import { decisionTarget } from "../../shared/decision-target.ts";
+import { firstLine } from "../line/comments.ts";
 import type { EventContext } from "../events/context.ts";
 import { KIND_LABELS, STALE } from "../events/labels.ts";
 import * as writer from "../events/writer.ts";
@@ -113,16 +115,24 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     if (!seen) return fail("缺少畫面上的狀態標籤");
     const task = await freshTask(c, seen);
     if (!isTask(task)) return task;
-    if (!sameSet(task.status_labels, ["fac-needs-info"])) return fail("這筆任務現在不是 fac-needs-info，不能回答");
+    let current: string;
+    let add: string;
+    if (sameSet(task.status_labels, ["fac-needs-info"])) {
+      current = "fac-needs-info";
+      add = "fac-triage";
+    } else if (sameSet(task.status_labels, ["fac-needs-decision"])) {
+      // 待開工的任務（內文第一行「先放著」）還沒有題目，不能回答。
+      if (firstLine(task.body).trim().startsWith("先放著")) return fail("這筆任務還在待開工，不能回答");
+      current = "fac-needs-decision";
+      // 換成哪個標籤由伺服器依 previous_state 定，請求帶什麼都不看。
+      add = decisionTarget(task.line.previous_state);
+    } else {
+      return fail("這筆任務現在不是 fac-needs-info 或 fac-needs-decision，不能回答");
+    }
     // 先留言。留言失敗就不換標籤。
     const commented = await writer.postComment(events, { issue: task.number, body: answer });
     if (!commented.ok) return commented;
-    return writer.swapStatusLabel(events, {
-      issue: task.number,
-      seen: ["fac-needs-info"],
-      add: "fac-triage",
-      remove: "fac-needs-info",
-    });
+    return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add, remove: current });
   });
 
   // 3. 改判狀態，或對 fac-needs-decision 做決定。

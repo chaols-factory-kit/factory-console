@@ -8,6 +8,7 @@ import { Triage } from "../actions/Triage.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { Text } from "../Text.tsx";
 import { formatTime } from "../time.ts";
+import { EvidenceFiles } from "./EvidenceFiles.tsx";
 import { TraceCard } from "./TraceCard.tsx";
 
 const PR_STATIONS = new Set(["實作", "審查", "驗證", "上線"]);
@@ -91,6 +92,7 @@ export function Notes({ station, pulls }: { station: string; pulls: PullRequest[
                 ) : (
                   <MText>沒有</MText>
                 )}
+                {station === "驗證" ? <EvidenceFiles number={p.number} /> : null}
                 {impersonated.map((n) => (
                   <MText key={`${n.at}-${n.actor}`} className="impersonated" c="red">
                     有一則標題像{title}的留言，但寫的人是 {n.actor}，不算數（{formatTime(n.at)}）
