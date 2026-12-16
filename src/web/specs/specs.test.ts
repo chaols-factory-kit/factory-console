@@ -1,12 +1,9 @@
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DOC_STALE, type SpecFeature } from "../../shared/model.ts";
 import { TestShell } from "../testing.tsx";
 import { ApprovalBar, GATES, GATE_LABEL, approvableGate, gateRequest, gateStates, isDocStale } from "./ApprovalBar.tsx";
-import { SpecEditor, lineDiff } from "./SpecEditor.tsx";
-import { SpecView } from "./SpecPage.tsx";
 
 type Approvals = Record<"requirements" | "design" | "tasks", { generated: boolean; approved: boolean }>;
 
@@ -139,102 +136,11 @@ describe("ApprovalBar", () => {
   });
 });
 
-describe("lineDiff", () => {
-  it("相同的行標 same，只在左邊的標 del，只在右邊的標 add", () => {
-    expect(lineDiff("a\nb\nc", "a\nx\nc")).toEqual([
-      { kind: "same", text: "a" },
-      { kind: "del", text: "b" },
-      { kind: "add", text: "x" },
-      { kind: "same", text: "c" },
-    ]);
-  });
-
-  it("兩邊一樣就全是 same", () => {
-    expect(lineDiff("a\nb", "a\nb").every((l) => l.kind === "same")).toBe(true);
-  });
-
-  it("多一行與少一行", () => {
-    expect(lineDiff("a", "a\nb")).toEqual([
-      { kind: "same", text: "a" },
-      { kind: "add", text: "b" },
-    ]);
-    expect(lineDiff("a\nb", "a")).toEqual([
-      { kind: "same", text: "a" },
-      { kind: "del", text: "b" },
-    ]);
-  });
-});
-
-describe("SpecEditor", () => {
-  it("編輯框一開始是打開時的內容", () => {
-    const out = html(createElement(SpecEditor, { feature: feature(), file: "design.md", onSaved: () => {} }));
-    expect(out).toContain("<textarea");
-    expect(out).toContain("DESIGN-FULL-TEXT");
-  });
-
-  it("原始碼裡沒有任何路徑讓它送 spec.json", () => {
-    const src = readFileSync(new URL("./SpecEditor.tsx", import.meta.url), "utf8");
-    expect(src).not.toMatch(/files\/spec\.json/);
-  });
-});
-
-describe("SpecView", () => {
-  it("顯示三道各自的已產出與已核准，值是帶文字替代的 Done 圖示／—", () => {
-    const out = html(createElement(SpecView, { feature: feature(), reload: () => {} }));
-    for (const g of ["需求", "設計", "拆單"]) expect(out).toContain(g);
-    for (const h of ["步驟", "已產出", "已核准"]) expect(out).toContain(h);
-    expect(out).not.toContain("✓");
-    expect(out).toMatch(/<svg[^>]*role="img"[^>]*aria-label="已產出"|<svg[^>]*aria-label="已產出"[^>]*role="img"/);
-    expect(out).toContain("tabler-icon-check");
-    expect(out).toContain("—");
-    expect(out).not.toMatch(/>(true|false)</);
-    expect(out).toContain("待核准");
-  });
-
+describe("三道的詞", () => {
   it("畫面用新詞，送出的請求與 spec.json 欄位仍是原值", () => {
     expect(GATES).toEqual(["requirements", "design", "tasks"]);
     expect(GATE_LABEL).toEqual({ requirements: "需求", design: "設計", tasks: "拆單" });
     expect(gateRequest(feature(), "tasks", "approve", "").gate).toBe("tasks");
     expect(gateStates(feature())).toHaveProperty("requirements.generated", true);
-  });
-
-  it("spec.json 唯讀：只有 pre，沒有編輯框指向它", () => {
-    const out = html(createElement(SpecView, { feature: feature(), reload: () => {} }));
-    expect(out).toContain("spec.json");
-    expect(out).not.toMatch(/data-file="spec\.json"[^>]*>\s*<textarea/);
-  });
-
-  it("spec.json 沒有 issue 時標「找不到來源任務」", () => {
-    const out = html(createElement(SpecView, { feature: feature({ issue: null }), reload: () => {} }));
-    expect(out).toContain("找不到來源任務");
-  });
-
-  it("三道核准表、按鈕都是 Mantine 的元件", () => {
-    const out = html(createElement(SpecView, { feature: feature(), reload: () => {} }));
-    expect(out).toContain("mantine-Table-table");
-    expect(out).toContain("mantine-Button-root");
-  });
-
-  it("三份文件預設顯示排版，不是編輯框；每份旁邊有「編輯」", () => {
-    const f = feature({
-      files: {
-        "requirements.md": { content: "# 需求標題\n\n- 項目甲", sha: "s1" },
-        "design.md": { content: "## 設計標題", sha: "s2" },
-        "tasks.md": { content: "### 任務標題", sha: "s3" },
-      },
-    });
-    const out = html(createElement(SpecView, { feature: f, reload: () => {} }));
-    expect(out).toMatch(/<h1>需求標題<\/h1>/);
-    expect(out).toMatch(/<li>項目甲<\/li>/);
-    expect(out).toMatch(/<h2>設計標題<\/h2>/);
-    expect(out).toMatch(/<h3>任務標題<\/h3>/);
-    expect(out).not.toContain('data-file="requirements.md"');
-    expect((out.match(/>編輯</g) ?? []).length).toBe(3);
-  });
-
-  it("有 issue 時不標", () => {
-    const out = html(createElement(SpecView, { feature: feature(), reload: () => {} }));
-    expect(out).not.toContain("找不到來源任務");
-    expect(out).toContain("#2");
   });
 });

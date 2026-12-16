@@ -99,14 +99,17 @@
   - _Requirements: 13.1_
   - _Boundary: 任務頁規格站_
 
-- [ ] 7. 拿掉舊頁
-- [ ] 7.1 刪舊頁、舊網址導向、卡片連結
+- [x] 7. 拿掉舊頁
+- [x] 7.1 刪舊頁、舊網址導向、卡片連結
+  - _偏離原計畫：規格寫「在 `route.ts` 解成導向」，但導向要看任務開關與更新日誌，路由函式是純字串解析，讀不到那些。實際是 `route.ts` 照舊解出 `spec`，由新的 `SpecRedirect` 讀規格與更新日誌後換網址（邏輯在純函式 `redirectTarget`）。_
+  - _偏離原計畫：伺服器端 `POST /api/specs/:feature/files/:file`（編輯檔案的 API）沒有拿掉，任務只寫拿掉前端的元件與掛載。前端已經沒有任何入口呼叫它。_
+  - _偏離原計畫：舊頁用的三個說明區塊（規格功能頁、三份文件、spec.json）前端沒人用了，說明區塊的覆蓋測試要求一一對上，所以從 `CONTEXT.md` 拿掉。_
   - 刪 `SpecPage.tsx`、`SpecEditor.tsx` 與 `App.tsx`、`navModel.ts` 的掛載；`#/specs/<名稱>` 在 `route.ts` 導向（任務還開著→規格站；已上線→規格頁；找不到→更新日誌）
   - 全站不再有指向舊頁的連結；`#/m/spec/<名稱>` 與 `#/m/specs/<名稱>` 保留
   - 可觀察完成狀態：測試涵蓋三種導向；grep 測試全站沒有指向 `#/specs/<名稱>` 的連結；`#/m/spec` 與 `#/m/specs` 路由仍解得出；沒有編輯規格文件的元件或路由
   - _Requirements: 13.2, 13.3, 13.4, 13.5, 13.6_
   - _Boundary: 拿掉舊頁_
-- [ ] 7.2 舊規格註記與詞彙
+- [x] 7.2 舊規格註記與詞彙
   - `specs/update-log/requirements.md` 被取代的條目標明已被 `update-log-redesign` 取代；`CONTEXT.md` 去掉「修了 N 件小事」，「規格功能頁」改指新頁
   - 做不到（例如檔案受保護）就停下來問，不繞過
   - 可觀察完成狀態：`specs/update-log/requirements.md` 的 Requirement 3 第 7 條、Requirement 4 的四個篩選鈕與一天先 8 則、Requirement 6 第 1 與第 4 條各有「已被 `update-log-redesign` 取代」；`CONTEXT.md` 沒有「修了 N 件小事」
