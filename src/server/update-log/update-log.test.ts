@@ -77,23 +77,34 @@ describe("composeUpdateLog", () => {
     expect(Object.fromEntries(out.map((i) => [i.issue, i.kind]))).toEqual({ 1: "feature", 2: "bug", 3: "copy" });
   });
 
-  it("子任務標題（第 K 塊：）排除，不管有沒有規格", () => {
-    const out = composeUpdateLog(
-      [issue(1, { title: "update-log 第 1 塊：資料與 API" }), issue(2, { title: "update-log 第 12 塊：收尾" }), issue(3)],
-      [pull(1), pull(2), pull(3)],
-      [],
-    );
-    expect(out.map((i) => i.issue)).toEqual([3]);
+  it("有 parent 的不放，標題不是「第 K 塊：」也一樣", () => {
+    const out = composeUpdateLog([issue(1, { parent: 9 }), issue(2)], [pull(1), pull(2)], []);
+    expect(out.map((i) => i.issue)).toEqual([2]);
+  });
+
+  it("沒有 parent 而標題有「第 2 塊：」、有已合併的 PR：照列", () => {
+    const out = composeUpdateLog([issue(1, { title: "某功能 第 2 塊：收尾" })], [pull(1)], []);
+    expect(out.map((i) => i.issue)).toEqual([1]);
+  });
+
+  it("有規格、done、pulls 裡完全沒有它的 PR：列出", () => {
+    const out = composeUpdateLog([issue(1)], [], [specJson("a", 1), update("a", good)]);
+    expect(out.map((i) => i.issue)).toEqual([1]);
+  });
+
+  it("有規格、主任務開著：不放", () => {
+    const out = composeUpdateLog([issue(1, { state: "open", closed_at: undefined })], [], [specJson("a", 1)]);
+    expect(out).toEqual([]);
   });
 
   it("有規格而 phase 不是 done 不放（即使主任務已關）", () => {
     const files = [specJson("a", 1, "implementing"), update("a", good), specJson("b", 2, "done"), update("b", good)];
-    const out = composeUpdateLog([issue(1), issue(2)], [pull(1), pull(2)], files);
+    const out = composeUpdateLog([issue(1), issue(2)], [], files);
     expect(out.map((i) => i.issue)).toEqual([2]);
   });
 
   it("有規格、update.json 有、minor false：一般的則，帶標題與說明與規格名", () => {
-    const out = composeUpdateLog([issue(1)], [pull(1)], [specJson("a", 1), update("a", good)]);
+    const out = composeUpdateLog([issue(1)], [], [specJson("a", 1), update("a", good)]);
     expect(out).toEqual([
       {
         issue: 1,
@@ -109,12 +120,12 @@ describe("composeUpdateLog", () => {
   });
 
   it("minor true 進小事：minor、不是漏寫、說明是空的", () => {
-    const out = composeUpdateLog([issue(1)], [pull(1)], [specJson("a", 1), update("a", { ...good, minor: true })]);
+    const out = composeUpdateLog([issue(1)], [], [specJson("a", 1), update("a", { ...good, minor: true })]);
     expect(out[0]).toMatchObject({ minor: true, missing: false, summary: "", title: "白話標題", spec: "a" });
   });
 
   it("有規格而漏寫：仍是一般的則，標題用任務原本的，missing", () => {
-    const out = composeUpdateLog([issue(1, { title: "原本的標題" })], [pull(1)], [specJson("a", 1)]);
+    const out = composeUpdateLog([issue(1, { title: "原本的標題" })], [], [specJson("a", 1)]);
     expect(out[0]).toMatchObject({ minor: false, missing: true, title: "原本的標題", summary: "", spec: "a" });
   });
 
@@ -141,7 +152,7 @@ describe("composeUpdateLog", () => {
       { title: "", summary: "y", minor: false },
     ];
     for (const bad of bads) {
-      const out = composeUpdateLog([issue(1, { title: "原標題" })], [pull(1)], [specJson("a", 1), update("a", bad)]);
+      const out = composeUpdateLog([issue(1, { title: "原標題" })], [], [specJson("a", 1), update("a", bad)]);
       expect(out).toHaveLength(1);
       expect(out[0]).toMatchObject({ missing: true, title: "原標題" });
     }

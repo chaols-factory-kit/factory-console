@@ -177,6 +177,13 @@ describe("seed 來源：relations_fail（一筆任務的關係讀不到）", () 
     expect(await s.getRelations(2)).toEqual({ parent: 1, sub_issues: [], blocked_by: [], mentioned_by: [] });
   });
 
+  it("listTasks 把 relations.parent 帶進 parent；沒有的不帶，也不帶 relations", async () => {
+    const tasks = await s.listTasks();
+    expect(tasks.find((t) => t.number === 2)?.parent).toBe(1);
+    expect(Object.keys(tasks.find((t) => t.number === 1)!)).not.toContain("parent");
+    for (const t of tasks) expect(Object.keys(t)).not.toContain("relations");
+  });
+
   it("例外的訊息是寫死的，listTasks 不帶 relations_fail", async () => {
     await expect(s.getRelations(1)).rejects.toThrow("預覽模擬的關係讀取失敗");
     for (const t of await s.listTasks()) expect(Object.keys(t)).not.toContain("relations_fail");

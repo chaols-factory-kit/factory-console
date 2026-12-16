@@ -111,9 +111,10 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
   const pause = (): Promise<void> => (delayMs > 0 ? new Promise((r) => setTimeout(r, delayMs)) : Promise.resolve());
   const issues = () => readJson<{ issues: SeedIssue[] }>(join(seedDir, "issues.json")).issues;
   const pulls = () => readJson<{ pulls: SeedPull[] }>(join(seedDir, "pulls.json")).pulls;
-  const toRef = ({ timeline: _t, relations: _r, relations_fail: _f, hidden_until: _h, ...issue }: SeedIssue): IssueRef =>
+  const toRef = ({ timeline: _t, relations, relations_fail: _f, hidden_until: _h, ...issue }: SeedIssue): IssueRef =>
     copyOut({
       ...issue,
+      ...(typeof relations?.parent === "number" ? { parent: relations.parent } : {}),
       updated_at: issue.updated_at ?? issue.created_at,
     });
   const queueFile = (): SeedQueueFile | undefined => {

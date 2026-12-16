@@ -10,9 +10,6 @@ const KINDS: Record<string, UpdateLogKind> = {
   "fac-kind-copy": "copy",
 };
 
-// 規格站開子任務的固定標題：`<功能> 第 <K> 塊：…`
-const SUBTASK_TITLE = /第 \d+ 塊：/;
-
 export interface SpecUpdate {
   title: string;
   summary: string;
@@ -89,17 +86,18 @@ export function composeUpdateLog(issues: IssueRef[], pulls: PullInfo[], files: S
 
   const items: UpdateLogItem[] = [];
   for (const issue of issues) {
-    // 1. 候選：已關、有已合併的 PR、不帶 fac-kind-chore。
+    // 1. 候選：已關、不帶 fac-kind-chore。
     if (issue.state !== "closed" || !issue.closed_at) continue;
     if (issue.labels.includes("fac-kind-chore")) continue;
-    if (!matchPulls(issue.number, pulls).some((p) => p.state === "merged")) continue;
-    // 2. 子任務不放。
-    if (SUBTASK_TITLE.test(issue.title)) continue;
+    // 2. 有父任務的不放。
+    if (issue.parent !== undefined) continue;
     // 沒有類型標籤的拿不到類型，不放。
     const kind = kindOf(issue.labels);
     if (!kind) continue;
 
     const spec = specs.get(issue.number);
+    // 沒有規格的要有已合併的 PR。有規格的不查 PR，看 phase。
+    if (!spec && !matchPulls(issue.number, pulls).some((p) => p.state === "merged")) continue;
     if (spec) {
       // 3. phase 要是 done 才放。
       if (spec.phase !== "done") continue;
