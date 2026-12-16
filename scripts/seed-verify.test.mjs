@@ -1118,4 +1118,29 @@ describe("seed-verify", () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("簽名");
     }));
+
+  // waiting-reason-line 3.1：刪掉任何一種的那一筆都要失敗。
+  for (const [name, pick] of [
+    ["slots-full", (r) => r.code === "slots-full"],
+    ["ci-running", (r) => r.code === "ci-running" && r.number !== 169],
+    ["mergeable-pending", (r) => r.code === "mergeable-pending"],
+    ["merged", (r) => r.code === "merged"],
+    ["main-checkout-busy", (r) => r.code === "main-checkout-busy"],
+    ["worker-failed", (r) => r.code === "worker-failed"],
+    ["pr-missing", (r) => r.code === "pr-missing"],
+    ["held（短）", (r) => r.code === "held" && Array.from(r.reason).length <= 80],
+    ["held（超過 80 字）", (r) => r.code === "held" && Array.from(r.reason).length > 80],
+    ["標籤對不上", (r) => r.number === 169],
+    ["代號不在表上", (r) => r.number === 166],
+    ["human 是 true", (r) => r.human === true],
+    ["已標合併中", (r) => r.number === 108],
+  ]) {
+    it(`等待檔刪掉「${name}」那一筆就失敗`, () =>
+      withSeed(async (dir) => {
+        edit(dir, "dispatch-waiting.json", (d) => ({ ...d, tasks: d.tasks.filter((r) => !pick(r)) }));
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain("dispatch-waiting.json");
+      }));
+  }
 });

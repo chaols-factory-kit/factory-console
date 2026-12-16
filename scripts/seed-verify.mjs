@@ -1792,8 +1792,52 @@ for (const x of [...allIssues, ...pulls]) {
   need(x.title.startsWith("範例：") || SYNTHETIC_SUBTASK.test(x.title),`#${x.number} 的標題不是合成的（要以「範例：」開頭）：${x.title}`);
 }
 
+// waiting-reason-line 3.1（specs/waiting-reason-line design 6.3）：派工等待檔涵蓋每一種代號與五種極端情況。
+// 每一筆都要對到 seed/issues.json 裡開著的任務。
+const waitingCases = [];
+{
+  const WAITING_CODES = ["slots-full", "ci-running", "mergeable-pending", "merged", "main-checkout-busy", "worker-failed", "pr-missing", "held"];
+  const LONG_REASON = 80;
+  let doc;
+  try {
+    doc = readJson("dispatch-waiting.json");
+  } catch {
+    need(false, "seed/dispatch-waiting.json 讀不到或不是合法的 JSON");
+  }
+  const recs = Array.isArray(doc?.tasks) ? doc.tasks : [];
+  need(typeof doc?.at === "string" && !Number.isNaN(Date.parse(doc.at)) && typeof doc?.halt === "string", "seed/dispatch-waiting.json 缺合法的 at 或 halt");
+  const openByNum = new Map(issues.filter((i) => i.state === "open").map((i) => [i.number, i]));
+  const statusOf = (n) => {
+    const sl = (openByNum.get(n)?.labels ?? []).filter(isStatus);
+    return sl.length === 1 ? sl[0] : null;
+  };
+  // 已標「合併中」＝ 任務的 PR 在 seed/merge-queue.json 的 entries 裡（照 src/shared/queue.ts 的 isQueued 的簡化版）。
+  const queuedPulls = new Set((readOptional("merge-queue.json").entries ?? []).map((e) => e.pull));
+  const isMergingNum = (n) => pulls.some((p) => p.branch === `task/${n}` && p.state === "open" && queuedPulls.has(p.number));
+  for (const r of recs) {
+    need(openByNum.has(r?.number), `seed/dispatch-waiting.json 的 #${r?.number} 不在 seed/issues.json 開著的任務裡`);
+    need(
+      ["number", "code", "reason", "at"].every((k) => r?.[k] !== undefined) && typeof r.human === "boolean" && "label" in r,
+      `seed/dispatch-waiting.json 的 #${r?.number} 缺欄位（要有 number、label、code、human、reason、at）`,
+    );
+  }
+  const cases = [
+    ...WAITING_CODES.map((c) => [`代號 ${c}`, recs.some((r) => r.code === c && r.label === statusOf(r.number))]),
+    [`held 而理由超過 ${LONG_REASON} 字`, recs.some((r) => r.code === "held" && r.label === statusOf(r.number) && Array.from(String(r.reason)).length > LONG_REASON)],
+    ["標籤跟任務現在對不上的", recs.some((r) => openByNum.has(r.number) && r.label !== statusOf(r.number))],
+    ["代號不在表上的", recs.some((r) => typeof r.code === "string" && !WAITING_CODES.includes(r.code))],
+    ["human 是 true 的", recs.some((r) => r.human === true)],
+    ["任務已標合併中的", recs.some((r) => isMergingNum(r.number) && r.label === statusOf(r.number))],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `seed/dispatch-waiting.json 沒有「${name}」這一種`);
+    if (ok) waitingCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
   report.push("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");
   report.push(`關卡上的任務的關聯 ${gateRelCases.length} 種各至少一筆：`);

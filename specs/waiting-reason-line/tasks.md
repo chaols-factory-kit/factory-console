@@ -31,8 +31,8 @@
   - _Requirements: 1.3, 1.4, 1.7, 2.7_
   - _Boundary: 分法與四處顯示_
 
-- [ ] 3. 預覽資料
-- [ ] 3.1 初始資料與檢查
+- [x] 3. 預覽資料
+- [x] 3.1 初始資料與檢查
   - 新增 `seed/dispatch-waiting.json`：`slots-full`、`ci-running`、`mergeable-pending`、`merged`、`main-checkout-busy`、`worker-failed`、`pr-missing`、`held` 各一筆；另加理由超過 80 字的 `held`、標籤對不上的、代號不在表的、`human: true` 的、已標「合併中」的各一筆
   - `seed/issues.json` 補對應的任務，已有可用的就沿用；`scripts/seed-verify.mjs` 檢查上列每一種都有
   - 可觀察完成狀態：`npm run seed:verify` 通過，且刪掉任何一種代號的那一筆它會失敗；預覽的任務清單裡每一種各看得到一筆
