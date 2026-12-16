@@ -8,7 +8,12 @@ export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 8;
 export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 
-const mmss = (s: number): string => {
+export type Point = { x: number; y: number };
+export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+// 雙指縮放：兩指的距離從 d0 變 d1，倍率照比例；起始距離是 0 就不動。
+export const pinchZoom = (startZoom: number, d0: number, d1: number): number => (d0 <= 0 ? startZoom : clampZoom(startZoom * (d1 / d0)));
+
+const mmss =(s: number): string => {
   const t = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
@@ -84,6 +89,8 @@ export function Lightbox({
   const [failed, setFailed] = useState<Set<number>>(new Set());
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const touches = useRef<Map<number, Point>>(new Map());
+  const pinch = useRef<{ d: number; zoom: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -91,6 +98,9 @@ export function Lightbox({
     setIndex(Math.min(Math.max(0, i), items.length - 1));
     setZoom(1);
     setPan({ x: 0, y: 0 });
+    touches.current.clear();
+    pinch.current = null;
+    drag.current = null;
   };
   const goRef = useRef(go);
   goRef.current = go;
@@ -119,16 +129,38 @@ export function Lightbox({
     if (c === 1) setPan({ x: 0, y: 0 });
   };
   const onWheel = (ev: ReactWheelEvent): void => setZ(zoom * (ev.deltaY < 0 ? 1.2 : 1 / 1.2));
-  const onDown = (ev: ReactPointerEvent): void => {
-    if (zoom <= 1) return;
+  // 手指：兩指縮放、單指拖曳（放大之後才拖得動）。滑鼠一樣走這一組。
+  const startDrag = (ev: ReactPointerEvent): void => {
     drag.current = { x: ev.clientX, y: ev.clientY, px: pan.x, py: pan.y };
   };
+  const onDown = (ev: ReactPointerEvent): void => {
+    touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touches.current.size === 2) {
+      const [a, b] = [...touches.current.values()] as [Point, Point];
+      pinch.current = { d: distance(a, b), zoom };
+      drag.current = null;
+    } else if (zoom > 1) {
+      startDrag(ev);
+    }
+  };
   const onMove = (ev: ReactPointerEvent): void => {
+    if (touches.current.has(ev.pointerId)) touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    const p = pinch.current;
+    if (p !== null && touches.current.size >= 2) {
+      const [a, b] = [...touches.current.values()] as [Point, Point];
+      setZ(pinchZoom(p.zoom, p.d, distance(a, b)));
+      return;
+    }
     const d = drag.current;
     if (d !== null) setPan({ x: d.px + ev.clientX - d.x, y: d.py + ev.clientY - d.y });
   };
-  const onUp = (): void => {
+  const onUp = (ev: ReactPointerEvent): void => {
+    touches.current.delete(ev.pointerId);
+    pinch.current = null;
     drag.current = null;
+    // 兩指放掉一指之後，剩下的那一指接著拖。
+    const left = [...touches.current.entries()][0];
+    if (left !== undefined && zoom > 1) drag.current = { x: left[1].x, y: left[1].y, px: pan.x, py: pan.y };
   };
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
 

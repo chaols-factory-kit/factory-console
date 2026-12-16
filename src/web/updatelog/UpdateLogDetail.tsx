@@ -33,48 +33,73 @@ function useSpec(name: string): SpecState {
 }
 
 // 當時的規格：四個分頁加右側目錄。只讀，沒有核准列、沒有編輯。
-function ThenSpec({ name }: { name: string }): ReactNode {
+function ThenSpec({ name, mobile }: { name: string; mobile: boolean }): ReactNode {
   const state = useSpec(name);
   if (state.phase === "loading") return <p>讀取中</p>;
   if (state.phase === "failed") return <p role="alert">讀不到：{state.reason}</p>;
   const tasks = state.feature.files["tasks.md"];
-  return <SpecDocs feature={state.feature} tasksView={tasks ? <TasksList markdown={tasks.content} /> : undefined} />;
+  return <SpecDocs feature={state.feature} narrow={mobile ? true : undefined} tasksView={tasks ? <TasksList markdown={tasks.content} /> : undefined} />;
 }
 
 // 已上線的規格頁。唯讀。返回連結帶著網址上的篩選與搜尋，其餘（週、展開、捲動）由記憶體還原。
-export function UpdateLogDetail({ number, raw }: { number: number | null; raw: string }): ReactNode {
+// 手機：用規格名稱找那一則；目錄在文件上方並收合；返回連到手機更新日誌。
+export function UpdateLogDetail({
+  number,
+  raw,
+  spec = null,
+  mobile = false,
+}: {
+  number: number | null;
+  raw: string;
+  spec?: string | null;
+  mobile?: boolean;
+}): ReactNode {
   const { items, error } = useUpdateLogFeed();
   useReadyWhen("update-log", items !== null || error !== null);
   const [box, setBox] = useState<{ item: UpdateLogItem; index: number; from: HTMLElement } | null>(null);
-  const back = (
+  const back = mobile ? (
+    <a className="m-back" href="#/m/specs">
+      ‹ 更新日誌
+    </a>
+  ) : (
     <a className="ul-back" href={deskListHref(parseFilter(window.location.hash))}>
       ← 更新日誌
     </a>
   );
+  const rootClass = mobile ? "update-log update-log-detail ul-m" : "update-log update-log-detail";
   if (error !== null)
     return (
-      <div className="update-log update-log-detail">
+      <div className={rootClass}>
         {back}
         <p role="alert">{error}</p>
       </div>
     );
   if (items === null)
     return (
-      <div className="update-log update-log-detail">
+      <div className={rootClass}>
         {back}
         <p>讀取中</p>
       </div>
     );
-  const item = number === null ? undefined : items.find((i) => i.issue === number);
+  const item = number !== null ? items.find((i) => i.issue === number) : spec !== null ? items.find((i) => i.spec === spec) : undefined;
+  // 手機的網址帶的是規格名稱：不在更新日誌裡（還沒上線）也照樣顯示規格。
+  if (item === undefined && mobile && spec !== null)
+    return (
+      <div className={rootClass}>
+        {back}
+        <h1>{spec}</h1>
+        <ThenSpec name={spec} mobile />
+      </div>
+    );
   if (item === undefined)
     return (
-      <div className="update-log update-log-detail">
+      <div className={rootClass}>
         {back}
         <p role="alert">找不到 #{raw}</p>
       </div>
     );
   return (
-    <article className="update-log update-log-detail">
+    <article className={rootClass}>
       {back}
       <h1>{item.title}</h1>
       {item.summary === "" ? null : <p className="ul-summary">{item.summary}</p>}
@@ -89,7 +114,7 @@ export function UpdateLogDetail({ number, raw }: { number: number | null; raw: s
           <a href={`#/task/${item.issue}`}>看任務 #{item.issue}</a>
         </p>
       ) : (
-        <ThenSpec name={item.spec} />
+        <ThenSpec name={item.spec} mobile={mobile} />
       )}
       {box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </article>

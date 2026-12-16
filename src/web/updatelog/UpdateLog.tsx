@@ -1,4 +1,4 @@
-import { Button, Checkbox, TextInput, UnstyledButton } from "@mantine/core";
+import { Checkbox, TextInput, UnstyledButton } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UpdateLogItem } from "../../shared/update-log.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
@@ -10,12 +10,12 @@ import {
   EMPTY_FILTER,
   EVIDENCE_FILTERS,
   KINDS,
-  KIND_FILTERS,
   KIND_LABEL,
   dayGroups,
   dayLabel,
   deskHref,
   deskListHref,
+  mobileSpecHref,
   filterItems,
   isFilterActive,
   parseFilter,
@@ -28,40 +28,10 @@ import {
 } from "./model.ts";
 import { Thumbs } from "./Thumbs.tsx";
 import { type Feed, useUpdateLogFeed } from "./useUpdateLogFeed.ts";
-import { type UpdateLogState } from "./useUpdateLog.ts";
 import { viewState } from "./viewState.ts";
 
 export function KindTag({ kind }: { kind: UpdateLogItem["kind"] }): ReactNode {
   return <span className={`ul-kind ul-kind-${kind}`}>{KIND_LABEL[kind]}</span>;
-}
-
-// 手機（第 8 塊換掉之前）還在用的篩選列。
-export function Controls({ state }: { state: UpdateLogState }): ReactNode {
-  return (
-    <div className="ul-controls">
-      <div role="group" aria-label="類型">
-        {KIND_FILTERS.map((f) => (
-          <Button
-            key={f.key}
-            type="button"
-            variant={f.key === state.query.kind ? "filled" : "default"}
-            className={f.key === state.query.kind ? "ul-filter current" : "ul-filter"}
-            aria-pressed={f.key === state.query.kind}
-            onClick={() => state.setKind(f.key)}
-          >
-            {f.label}
-          </Button>
-        ))}
-      </div>
-      <TextInput
-        type="search"
-        aria-label="搜尋更新或編號"
-        placeholder="搜尋更新或編號"
-        value={state.query.q}
-        onChange={(e) => state.setText(e.target.value)}
-      />
-    </div>
-  );
 }
 
 export type { Query };
@@ -116,38 +86,68 @@ function Row({
   expanded,
   onToggle,
   onOpen,
+  mobile,
 }: {
   item: UpdateLogItem;
   filter: Filter;
   expanded: boolean;
   onToggle: () => void;
   onOpen: (index: number, from: HTMLElement) => void;
+  mobile: boolean;
 }): ReactNode {
+  // 手機沒有任務頁，沒有規格的一則不放動作；有規格的連手機規格頁。
   const action =
     item.spec !== null ? (
-      <a className="ul-go" href={deskHref(item.issue, filter)} aria-label={`看規格：${item.title}`}>
+      <a className="ul-go" href={mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter)} aria-label={`看規格：${item.title}`}>
         看規格
       </a>
-    ) : (
+    ) : mobile ? null : (
       <a className="ul-go" href={`#/task/${item.issue}`} aria-label={`看任務：${item.title}`}>
         看任務
       </a>
     );
-  return (
-    <div className={item.minor ? "ul-row minor" : "ul-row"} data-issue={item.issue} data-missing={item.missing ? "true" : undefined}>
-      <KindTag kind={item.kind} />
-      {item.summary === "" ? (
-        <div className="ul-x ul-t">
-          <span>{item.title}</span>
-        </div>
-      ) : (
-        <UnstyledButton type="button" className="ul-x ul-t" aria-expanded={expanded} onClick={onToggle}>
-          <span>{item.title}</span>
-        </UnstyledButton>
-      )}
-      <div className="ul-ms">
-        <Thumbs evidence={item.evidence} onOpen={onOpen} />
+  const title =
+    item.summary === "" ? (
+      <div className="ul-x ul-t">
+        <span>{item.title}</span>
       </div>
+    ) : (
+      <UnstyledButton type="button" className="ul-x ul-t" aria-expanded={expanded} onClick={onToggle}>
+        <span>{item.title}</span>
+      </UnstyledButton>
+    );
+  const thumbs = (
+    <div className="ul-ms">
+      <Thumbs evidence={item.evidence} onOpen={onOpen} />
+    </div>
+  );
+  const body =
+    item.summary !== "" && expanded ? (
+      <div className="ul-body">
+        <p>{item.summary}</p>
+      </div>
+    ) : null;
+  const cls = item.minor ? "ul-row minor" : "ul-row";
+  const missing = item.missing ? "true" : undefined;
+  // 手機：類型在上、看規格在右上，標題獨立一行，然後縮圖。
+  if (mobile) {
+    return (
+      <div className={cls} data-issue={item.issue} data-missing={missing} data-mobile="true">
+        <div className="ul-head">
+          <KindTag kind={item.kind} />
+          {action}
+        </div>
+        {title}
+        {body}
+        {thumbs}
+      </div>
+    );
+  }
+  return (
+    <div className={cls} data-issue={item.issue} data-missing={missing}>
+      <KindTag kind={item.kind} />
+      {title}
+      {thumbs}
       {action}
       {item.summary !== "" && expanded ? (
         <div className="ul-body">
@@ -166,6 +166,7 @@ function Day({
   expanded,
   onToggle,
   onOpen,
+  mobile,
 }: {
   group: DeskDay;
   filter: Filter;
@@ -174,10 +175,11 @@ function Day({
   expanded: (issue: number) => boolean;
   onToggle: (issue: number) => void;
   onOpen: (item: UpdateLogItem, index: number, from: HTMLElement) => void;
+  mobile: boolean;
 }): ReactNode {
   const total = group.lead.length + group.minor.length;
   const row = (i: UpdateLogItem): ReactNode => (
-    <Row key={i.issue} item={i} filter={filter} expanded={expanded(i.issue)} onToggle={() => onToggle(i.issue)} onOpen={(idx, from) => onOpen(i, idx, from)} />
+    <Row key={i.issue} item={i} filter={filter} expanded={expanded(i.issue)} onToggle={() => onToggle(i.issue)} onOpen={(idx, from) => onOpen(i, idx, from)} mobile={mobile} />
   );
   return (
     <section className="ul-day" aria-label={dayLabel(group.day)} data-day={group.day}>
@@ -227,7 +229,8 @@ const initialFilter = (): Filter => {
 };
 
 // 更新日誌（桌面）：已上線的任務，分週，一週一頁。唯讀。
-export function UpdateLog(): ReactNode {
+// mobile 為真時是手機版：同一份資料與篩選，一列改成類型在上、標題獨立一行。
+export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactNode {
   const feed = useUpdateLogFeed();
   useReadyWhen("update-log", feed.items !== null || feed.error !== null);
   const [filter, setFilterState] = useState<Filter>(initialFilter);
@@ -297,16 +300,17 @@ export function UpdateLog(): ReactNode {
     });
   };
 
+  const rootClass = mobile ? "update-log ul-m" : "update-log";
   if (feed.error !== null) {
     return (
-      <div className="update-log">
+      <div className={rootClass}>
         <p role="alert">{feed.error}</p>
       </div>
     );
   }
   if (all === null) {
     return (
-      <div className="update-log">
+      <div className={rootClass}>
         <Loading />
       </div>
     );
@@ -317,7 +321,7 @@ export function UpdateLog(): ReactNode {
     all.filter((i) => (e === "none" ? i.evidence.length === 0 : i.evidence.some((x) => x.kind === (e === "image" ? "image" : "video")))).length;
 
   return (
-    <div className="update-log">
+    <div className={rootClass}>
       <Status feed={feed} />
       <div className="ul-bar">
         <Menu
@@ -365,6 +369,7 @@ export function UpdateLog(): ReactNode {
               expanded={(n) => expanded.has(n)}
               onToggle={toggleExpanded}
               onOpen={(item, index, from) => setBox({ item, index, from })}
+              mobile={mobile}
             />
           ))}
         </div>

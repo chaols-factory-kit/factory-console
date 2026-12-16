@@ -9,7 +9,7 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { UpdateLog } from "./UpdateLog.tsx";
 import { UpdateLogDetail } from "./UpdateLogDetail.tsx";
-import { clampZoom } from "./Lightbox.tsx";
+import { clampZoom, pinchZoom } from "./Lightbox.tsx";
 import { POLL_MAX } from "./useUpdateLogFeed.ts";
 import { resetViewState } from "./viewState.ts";
 
@@ -346,6 +346,46 @@ describe("燈箱", () => {
     expect(clampZoom(0.2)).toBe(1);
     expect(clampZoom(3)).toBe(3);
     expect(clampZoom(99)).toBe(8);
+  });
+
+  it("雙指縮放的倍率照兩指距離的比例，並守住 1 到 8", () => {
+    expect(pinchZoom(1, 100, 200)).toBe(2);
+    expect(pinchZoom(2, 100, 50)).toBe(1);
+    expect(pinchZoom(1, 10, 1000)).toBe(8);
+    expect(pinchZoom(3, 0, 50)).toBe(3);
+  });
+
+  const touch = async (view: Element, type: string, id: number, x: number, y: number): Promise<void> => {
+    await act(async () => {
+      const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+      Object.defineProperty(e, "pointerId", { value: id });
+      view.dispatchEvent(e);
+    });
+  };
+  const transformOf = (): string => dlg()!.querySelector<HTMLElement>(".ul-xf")!.style.transform;
+
+  it("手機：兩指張開放大，單指拖曳（放大之後）移動，兩指放掉回到單指", async () => {
+    await open(0);
+    const view = dlg()!.querySelector(".ul-view")!;
+    await touch(view, "pointerdown", 1, 100, 100);
+    await touch(view, "pointerdown", 2, 200, 100);
+    await touch(view, "pointermove", 2, 300, 100); // 距離 100 → 200
+    expect(view.getAttribute("data-zoom")).toBe("2.00");
+    await touch(view, "pointerup", 2, 300, 100);
+    await touch(view, "pointermove", 1, 130, 120); // 剩一指：拖曳
+    expect(transformOf()).toContain("translate(30px, 20px)");
+    await touch(view, "pointerup", 1, 130, 120);
+    await touch(view, "pointermove", 1, 500, 500); // 手放掉了：不動
+    expect(transformOf()).toContain("translate(30px, 20px)");
+  });
+
+  it("手機：沒放大時單指不拖", async () => {
+    await open(0);
+    const view = dlg()!.querySelector(".ul-view")!;
+    await touch(view, "pointerdown", 1, 100, 100);
+    await touch(view, "pointermove", 1, 150, 150);
+    expect(transformOf()).not.toContain("50px");
+    expect(transformOf()).toMatch(/^translate\(0px/);
   });
 
   it("從點的那一張開始；按鈕與左右鍵切換；側欄點了跳過去", async () => {

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
@@ -110,10 +112,9 @@ describe("手機規格關卡", () => {
     expect(host.textContent).toContain("#7");
     expect(host.textContent).toContain(task.title);
     expect(host.textContent).toContain("設計");
-    const doc = host.querySelector("[data-testid='doc']") as HTMLElement;
-    expect(doc.textContent).toBe("設計全文 <b>不是 HTML</b>");
+    const doc = host.querySelector("[role='tabpanel'][data-doc='design']") as HTMLElement;
+    expect(doc.textContent).toContain("設計全文");
     expect(doc.querySelector("b")).toBeNull();
-    expect(host.textContent).toContain(`${"設計全文 <b>不是 HTML</b>".length} 字`);
     const steps = [...host.querySelectorAll("[data-testid='steps'] p")].map((l) => l.textContent);
     expect(steps).toHaveLength(3);
     expect(steps[0]).toContain("需求");
@@ -150,15 +151,33 @@ describe("手機規格關卡", () => {
     expect(h2.querySelector("[data-testid='relation-list']")).toBeNull();
   });
 
-  it("原因空時退回停用並提示；填了就可以按", async () => {
+  it("用 SpecDocs 放文件（窄版，目錄放上方），核准列是 SpecBar，在文件之後", async () => {
     stubFetch(feature(), () => json({ ok: true }));
     const host = await mount();
-    expect(btn(host, "退回")!.disabled).toBe(true);
-    expect(host.textContent).toContain("退回要填原因");
+    const docs = host.querySelector(".spec-docs") as HTMLElement;
+    expect(docs.getAttribute("data-narrow")).toBe("true");
+    const bar = host.querySelector(".spec-bar") as HTMLElement;
+    expect(bar.getAttribute("data-block")).toBe("spec-bar");
+    expect(docs.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("核准列在手機固定在底部（分頁列上方）", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/web/mobile/mobile.css"), "utf8");
+    const rule = /\.m-shell \.spec-bar\s*\{([^}]*)\}/.exec(css);
+    expect(rule, "mobile.css 沒有 .m-shell .spec-bar").not.toBeNull();
+    expect(rule![1]).toMatch(/position:\s*fixed/);
+    expect(rule![1]).toMatch(/bottom:/);
+  });
+
+  it("原因空時送出退回停用；填了就可以按", async () => {
+    stubFetch(feature(), () => json({ ok: true }));
+    const host = await mount();
+    await click(btn(host, "退回")!);
+    expect(btn(host, "送出退回")!.disabled).toBe(true);
     await type(host.querySelector("textarea")!, "  ");
-    expect(btn(host, "退回")!.disabled).toBe(true);
+    expect(btn(host, "送出退回")!.disabled).toBe(true);
     await type(host.querySelector("textarea")!, "不清楚");
-    expect(btn(host, "退回")!.disabled).toBe(false);
+    expect(btn(host, "送出退回")!.disabled).toBe(false);
   });
 
   it("核准的請求只有 gate、sha、doc_sha", async () => {
@@ -173,8 +192,9 @@ describe("手機規格關卡", () => {
   it("退回的請求多一個 reason", async () => {
     const calls = stubFetch(feature(), () => json({ ok: true }));
     const host = await mount();
-    await type(host.querySelector("textarea")!, "不清楚");
     await click(btn(host, "退回")!);
+    await type(host.querySelector("textarea")!, "不清楚");
+    await click(btn(host, "送出退回")!);
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.url).toBe("/api/specs/console/return");
     expect(post.body).toEqual({ gate: "design", sha: "SJ", doc_sha: "D1", reason: "不清楚" });
@@ -184,7 +204,6 @@ describe("手機規格關卡", () => {
     let release: (r: Response) => void = () => {};
     stubFetch(feature(), () => new Promise<Response>((res) => (release = res)));
     const host = await mount();
-    await type(host.querySelector("textarea")!, "不清楚");
     await click(btn(host, "核准")!);
     expect(btn(host, "核准")!.disabled).toBe(true);
     expect(btn(host, "退回")!.disabled).toBe(true);
@@ -203,7 +222,17 @@ describe("手機規格關卡", () => {
   });
 
   it("成功：有成功字樣與回待決定的連結", async () => {
-    stubFetch(feature(), () => json({ ok: true }));
+    // 送出之後重讀：設計已核准，這一道換成別的。
+    const after = feature({}, {
+      requirements: { generated: true, approved: true },
+      design: { generated: true, approved: true },
+      tasks: { generated: false, approved: false },
+    });
+    let posted = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => (init?.method === "POST" ? ((posted = true), json({ ok: true })) : json(posted ? after : feature()))),
+    );
     const host = await mount();
     await click(btn(host, "核准")!);
     expect(host.textContent).toContain("成功");

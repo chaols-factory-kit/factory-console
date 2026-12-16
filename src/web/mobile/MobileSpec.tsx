@@ -1,14 +1,14 @@
-import { Button, Textarea } from "@mantine/core";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
-import { sendAction } from "../api.ts";
+import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
+import { TasksList } from "../docs/TasksList.tsx";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
-import { SHOWCASE } from "../showcase/flag.ts";
+import { SpecBar } from "../task/stations/SpecBar.tsx";
 import { RetryBar } from "../retry/RetryBar.tsx";
 import { RelationsRetryContext, useRelationsRetry } from "../relations/RelationsRetryContext.ts";
 import { relationOf, useClosedRelations, type RelationsState } from "../relations/useRelations.ts";
-import { GATES, GATE_LABEL, approvableGate, gateRequest, gateStates, isDocStale, type Gate } from "../specs/ApprovalBar.tsx";
+import { GATES, GATE_LABEL, approvableGate, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
 
 // 每個畫面最上面一行的返回連結。
 const BACK = (
@@ -54,9 +54,7 @@ function RelationBlock({ rel }: { rel: ReturnType<typeof relationOf> }): ReactNo
 export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Task[] | null; relations: RelationsState }): ReactNode {
   const [feature, setFeature] = useState<SpecFeature | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<DocTab | null>(null);
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -66,14 +64,17 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   const closedRel = useClosedRelations(relations, issueClosed && issue !== null ? [issue] : [], issueClosed ? `spec:${name}:${issue}` : null);
   const outerRetry = useRelationsRetry();
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<SpecFeature | null> => {
     try {
       const res = await fetch(`/api/specs/${encodeURIComponent(name)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setFeature((await res.json()) as SpecFeature);
+      const f = (await res.json()) as SpecFeature;
+      setFeature(f);
       setLoadError(null);
+      return f;
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
+      return null;
     }
   }, [name]);
 
@@ -159,6 +160,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
       <section>
         {BACK}
         {head}
+        {done ? <p role="status">成功：已送出</p> : null}
         <p>這一筆現在沒有要核准的</p>
       </section>
     );
@@ -174,65 +176,30 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
     );
   }
 
-  const send = async (action: "approve" | "return"): Promise<void> => {
-    setError(null);
-    setStale(false);
-    const r = await sendAction(`/api/specs/${encodeURIComponent(feature.name)}/${action}`, gateRequest(feature, gate, action, reason), { onPending: setPending });
-    if (r.ok) {
+  // 送出之後重讀規格：那一道換了（核准了）就是成功；沒換就是文件被改過，請廠主重讀。
+  const onDone = async (): Promise<void> => {
+    const next = await load();
+    if (next !== null && approvableGate(next) !== gate) {
+      setStale(false);
       setDone(true);
-      return;
-    }
-    setError(r.error);
-    // 文件在畫面打開之後被改過：重新載入那一道，請廠主重讀。
-    if (isDocStale(r)) {
+    } else {
       setStale(true);
-      await load();
     }
   };
 
-  const canReturn = feature.issue !== null;
-  const reasonEmpty = reason.trim() === "";
+  const tab: DocTab = picked ?? gate;
+  const tasksDoc = feature.files["tasks.md"];
 
   return (
     <section>
       {BACK}
       {head}
-      <article className="m-doc" aria-label={`${gate}.md 全文`}>
-        <p className="m-doc-meta">
-          {gate}.md · {doc.content.length} 字
-        </p>
-        <pre data-testid="doc" className="m-doc-text">
-          {doc.content}
-        </pre>
+      {done ? <p role="status">成功：已送出</p> : null}
+      {stale ? <p role="alert">文件在你打開之後被改過，已重新載入，請重讀</p> : null}
+      <article className="m-doc" aria-label={`${tab}.md 全文`}>
+        <SpecDocs feature={feature} narrow tab={tab} onTab={setPicked} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
       </article>
-      <section aria-label="你的決定" className="m-decide" hidden={SHOWCASE}>
-        {SHOWCASE ? null : done ? (
-          <p role="status">成功：已送出</p>
-        ) : (
-          <>
-            {canReturn && (
-              <>
-                <Textarea label="退回原因（退回時必填）" rows={2} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
-                {reasonEmpty && <p className="m-hint">退回要填原因</p>}
-              </>
-            )}
-            <div className="m-actions">
-              {canReturn && (
-                <Button type="button" disabled={pending || reasonEmpty} onClick={() => void send("return")}>
-                  退回
-                </Button>
-              )}
-              <Button type="button" disabled={pending} onClick={() => void send("approve")}>
-                核准
-              </Button>
-            </div>
-            {pending && <p role="status">送出中</p>}
-            {stale && <p role="alert">文件在你打開之後被改過，已重新載入，請重讀</p>}
-            {error !== null && <p role="alert">{error}</p>}
-            <p className="m-hint">只作用在 {gate}.md。</p>
-          </>
-        )}
-      </section>
+      {done ? null : <SpecBar feature={feature} viewing={tab} onView={setPicked} onDone={() => void onDone()} />}
     </section>
   );
 }

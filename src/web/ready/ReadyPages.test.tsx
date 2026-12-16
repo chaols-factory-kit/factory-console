@@ -440,6 +440,8 @@ describe("更新日誌與規格頁", () => {
     specs.release(json({ items: [] }));
     await wait(30);
     expect(mark()).toBe("true");
+    // 手機規格頁也讀更新日誌（找那一則的標題與證據）；一次性的回應已經用掉，換成一般的。
+    handlers["/api/update-log"] = () => json({ items: [] });
     await goto("#/m/specs/不存在");
     await wait(30);
     expect(document.body.textContent).toContain("讀不到：HTTP 404");

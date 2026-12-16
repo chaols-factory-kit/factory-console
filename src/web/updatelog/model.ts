@@ -267,6 +267,9 @@ export function filterString(f: Filter): string {
 export const deskListHref = (f: Filter): string => `#/update-log${filterString(f)}`;
 export const deskHref = (issue: number, f: Filter): string => `#/update-log/${issue}${filterString(f)}`;
 
+// 手機的規格頁：用規格名稱。
+export const mobileSpecHref = (spec: string): string => `#/m/specs/${encodeURIComponent(spec)}`;
+
 export function evidenceSrc(e: EvidenceRef): string {
   return `/api/pulls/${e.pull}/evidence/${e.path.split("/").map(encodeURIComponent).join("/")}`;
 }
