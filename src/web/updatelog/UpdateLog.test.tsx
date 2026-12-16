@@ -553,24 +553,72 @@ const doc = (content: string): { content: string; sha: string } => ({ content, s
 describe("更新日誌內頁", () => {
   const withSpec = item(5, { spec: "alpha", title: "有規格", summary: "一句話" });
 
-  it("有規格：標題、說明、類型、上線日、編號；三個分頁預設需求；沒有核准與編輯", async () => {
+  it("有規格：標題、說明、類型、上線日、編號；分頁預設需求；沒有核准與編輯", async () => {
     stubApi([withSpec], (u) =>
-      u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文"), "design.md": doc("設計內文"), "tasks.md": doc("拆單內文") })) : undefined,
+      u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文"), "design.md": doc("設計內文"), "tasks.md": doc("- [x] 1. 一塊\n- [x] 1.1 子項\n") })) : undefined,
     );
     const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
     expect(host.querySelector("h1")!.textContent).toBe("有規格");
     expect(host.textContent).toContain("一句話");
     expect(host.textContent).toContain("12 月 15 日（二）上線");
     expect(host.textContent).toContain("任務 #5");
+    expect(host.querySelector(".ul-kind")).not.toBeNull();
     const tabs = [...host.querySelectorAll('[role="tab"]')];
     expect(tabs.map((t) => t.textContent)).toEqual(["需求", "設計", "拆單"]);
     expect(host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe("需求");
-    expect(host.querySelector('[data-doc="requirements.md"]')!.textContent).toContain("需求內文");
+    expect(host.querySelector('[data-doc="requirements"]')!.textContent).toContain("需求內文");
     await click(tabs[2]);
-    expect(host.querySelector('[data-doc="tasks.md"]')!.textContent).toContain("拆單內文");
+    expect(host.querySelector('[data-doc="tasks"] [data-task-row="1"]')).not.toBeNull();
+    // 唯讀：沒有核准列、沒有編輯入口
     expect(host.textContent).not.toContain("核准");
+    expect(host.textContent).not.toContain("退回");
     expect(host.querySelector("textarea")).toBeNull();
     expect(host.textContent).not.toContain("編輯");
+  });
+
+  it("上半有證據縮圖列，點縮圖開燈箱；沒有證據就沒有縮圖容器", async () => {
+    stubApi([item(5, { spec: "alpha", evidence: [ev("a.png"), ev("b.png")] }), item(6, { spec: "alpha" })], (u) =>
+      u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文") })) : undefined,
+    );
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    expect(host.querySelectorAll(".ul-thumbs .ul-thumb")).toHaveLength(2);
+    await click(host.querySelector(".ul-thumb"));
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    const none = await mountHost(<UpdateLogDetail number={6} raw="6" />);
+    expect(none.querySelector(".ul-thumbs")).toBeNull();
+  });
+
+  it("沒有 ui/*.html 沒有「畫面」分頁；有就有", async () => {
+    stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文") })) : undefined));
+    const a = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    expect([...a.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).not.toContain("畫面");
+    stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文"), "ui/a.html": doc("<p>x</p>") })) : undefined));
+    const b = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    expect([...b.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toContain("畫面");
+  });
+
+  it("拆單分頁：一個頂層項目一列、偏離的列有標記、點一列原地展開看到子項與完成狀態", async () => {
+    const tasks = "- [x] 1. 第一塊\n- [x] 1.1 子一\n  - _偏離原計畫：改了。_\n- [ ] 2. 第二塊\n- [ ] 2.1 子二\n";
+    stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需"), "tasks.md": doc(tasks) })) : undefined));
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    await click([...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "拆單"));
+    const rows = [...host.querySelectorAll("[data-task-row]")];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.querySelector('[data-deviation="true"]')).not.toBeNull();
+    expect(rows[1]!.querySelector('[data-deviation="true"]')).toBeNull();
+    expect(rows[0]!.textContent).not.toContain("子一");
+    await click(rows[0]!.querySelector("button"));
+    expect(rows[0]!.textContent).toContain("子一");
+    expect(rows[0]!.textContent).toContain("改了。");
+    expect(rows[0]!.querySelector('[data-done="true"]')).not.toBeNull();
+  });
+
+  it("tasks.md 沒有任何項目：寫明是空的", async () => {
+    stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需"), "tasks.md": doc("# 空\n") })) : undefined));
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    await click([...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "拆單"));
+    expect(host.querySelector('[data-doc="tasks"]')!.textContent).toContain("沒有任何項目");
+    expect(host.querySelector("[data-task-row]")).toBeNull();
   });
 
   it("某一份文件讀不到：該分頁寫讀不到，不是空的", async () => {
@@ -583,14 +631,37 @@ describe("更新日誌內頁", () => {
   it("規格整份讀不到：寫原因", async () => {
     stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? new Response("x", { status: 500 }) : undefined));
     const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
-    expect(host.querySelector('[role="tabpanel"] [role="alert"]')!.textContent).toContain("HTTP 500");
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("HTTP 500");
   });
 
-  it("沒規格：沒有「當時的規格」，有任務連結", async () => {
+  it("沒規格：沒有文件區，有任務連結", async () => {
     stubApi([item(6, { spec: null })]);
     const host = await mountHost(<UpdateLogDetail number={6} raw="6" />);
-    expect(host.textContent).not.toContain("當時的規格");
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.querySelector('a[href="#/task/6"]')).not.toBeNull();
+  });
+
+  it("按返回：回到更新日誌，篩選與搜尋、捲動、展開都還原", async () => {
+    stubApi([item(1, { kind: "bug", title: "找這個" }), item(2, { title: "別的" })]);
+    window.history.replaceState(null, "", "#/update-log?q=%E6%89%BE");
+    const list = await mount(<UpdateLog />);
+    expect(issues(list.host)).toEqual(["1"]);
+    await click(list.host.querySelector(".ul-t"));
+    await act(async () => list.root.unmount());
+    list.host.remove();
+    // 規格頁的網址帶著同一組查詢參數；返回連結指回去
+    window.history.replaceState(null, "", "#/update-log/1?q=%E6%89%BE");
+    const detail = await mount(<UpdateLogDetail number={1} raw="1" />);
+    const back = detail.host.querySelector<HTMLAnchorElement>(".ul-back")!;
+    expect(back.getAttribute("href")).toBe("#/update-log?q=%E6%89%BE");
+    await act(async () => detail.root.unmount());
+    detail.host.remove();
+    // 按了返回，網址沒有查詢參數也從記憶體還原
+    window.history.replaceState(null, "", "#/update-log");
+    const host = await mountHost(<UpdateLog />);
+    expect(search(host).value).toBe("找");
+    expect(issues(host)).toEqual(["1"]);
+    expect(host.querySelector('[data-issue="1"] .ul-body')).not.toBeNull();
   });
 
   it("返回鈕寫「更新日誌」，網址的篩選與搜尋還在", async () => {
@@ -600,6 +671,8 @@ describe("更新日誌內頁", () => {
     const back = host.querySelector<HTMLAnchorElement>(".ul-back")!;
     expect(back.textContent).toContain("更新日誌");
     expect(back.getAttribute("href")).toBe("#/update-log?kind=bug&q=%E5%AD%97");
+    // 返回連結不寫任何儲存
+    expect(window.sessionStorage.length + window.localStorage.length).toBe(0);
   });
 
   it("從帶篩選的清單點「看規格」：連結帶著同一組查詢參數", async () => {
