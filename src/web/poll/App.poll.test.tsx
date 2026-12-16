@@ -83,16 +83,18 @@ beforeEach(() => {
   relationCalls = 0;
   window.location.hash = "";
   window.history.replaceState(null, "", "/?seed-poll-ms=500");
+  vi.useFakeTimers(); // 等待用假時間推進，不真的睡
 });
 
 afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   window.history.replaceState(null, "", "/");
 });
 
-const wait = (ms: number): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+const wait = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 async function mount(): Promise<HTMLElement> {
   const host = document.createElement("div");

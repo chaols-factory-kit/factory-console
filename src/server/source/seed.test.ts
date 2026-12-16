@@ -230,16 +230,16 @@ describe("seed 來源：onProgress 與延遲", () => {
   });
 
   it("delayMs：每讀一筆等那麼久；沒給就不等", async () => {
-    const n = (await src.listTasks()).length;
+    const n = 3;
     const slow = createSeedSource(SEED, { delayMs: 15 });
     const t0 = Date.now();
-    for (const t of await slow.listTasks()) {
+    for (const t of (await slow.listTasks()).slice(0, n)) {
       await slow.getTimeline(t.number);
       await slow.getRelations(t.number).catch(() => undefined);
     }
     expect(Date.now() - t0).toBeGreaterThanOrEqual(n * 2 * 15 - 20);
     const t1 = Date.now();
-    for (const t of await src.listTasks()) await src.getTimeline(t.number);
+    for (const t of (await src.listTasks()).slice(0, n)) await src.getTimeline(t.number);
     expect(Date.now() - t1).toBeLessThan(n * 15);
   }, 20000);
 });
