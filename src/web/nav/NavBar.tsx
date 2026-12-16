@@ -5,14 +5,14 @@ import { waitingTasks } from "../map/PipelineMap.tsx";
 import { useReviewGate } from "../state/useHandlingCtx.ts";
 import type { Crumb, NavKey } from "./navModel.ts";
 
-// 主導覽六格。「等你決定」連到等最久的那一筆；沒有任務在等就連到 #/decide。
+// 主導覽六格。「待決定」連到等最久那一筆的任務頁（不帶站名）；沒有任務在等就連到 #/。
 // 筆數用 waitingTasks 算，與圖和清單同一份；不用通知的計數。
 export function MainNav({ current, tasks }: { current: NavKey | null; tasks: Task[] }) {
   const oldest = oldestWaiting(tasks, useReviewGate());
   const count = navCount(waitingTasks(tasks).length);
   const items: { key: NavKey; label: string; href: string }[] = [
     { key: "home", label: "產線", href: "#/" },
-    { key: "decide", label: "待決定", href: oldest === null ? "#/decide" : `#/decide/${oldest.number}` },
+    { key: "decide", label: "待決定", href: oldest === null ? "#/" : `#/task/${oldest.number}` },
     { key: "done", label: "已完成", href: "#/done" },
     { key: "specs", label: "規格書", href: "#/specs" },
     { key: "learn", label: "前情知識", href: "#/learn" },

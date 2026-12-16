@@ -99,8 +99,8 @@ describe("MapCard 自動標記", () => {
 });
 
 describe("MapCard", () => {
-  it("待決定的卡整張連到 #/decide/<編號>，其他連到 #/task/<編號>", () => {
-    expect(card(task(42, "major")).getAttribute("href")).toBe("#/decide/42");
+  it("每張卡整張連到 #/task/<編號>，不帶站名，待決定的也一樣", () => {
+    expect(card(task(42, "major")).getAttribute("href")).toBe("#/task/42");
     expect(card(task(43, "major", { state: "running" })).getAttribute("href")).toBe("#/task/43");
     expect(card(task(44, "major", { state: "queued" })).getAttribute("href")).toBe("#/task/44");
   });

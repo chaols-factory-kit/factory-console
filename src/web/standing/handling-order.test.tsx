@@ -132,7 +132,7 @@ describe("四個清單同一個順序", () => {
       nos.push(...[...host.querySelectorAll(".waiting-card .task-no")].map((e) => Number(e.textContent?.replace("#", ""))));
     }
     expect(nos).toEqual(EXPECTED);
-    expect(host.querySelector<HTMLAnchorElement>("nav a.main-nav-item:nth-child(2)")?.getAttribute("href")).toBe("#/decide/4");
+    expect(host.querySelector<HTMLAnchorElement>("nav a.main-nav-item:nth-child(2)")?.getAttribute("href")).toBe("#/task/4");
   });
 
   it("手機首頁的卡片順序相同", async () => {

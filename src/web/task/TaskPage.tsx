@@ -1,22 +1,26 @@
 import { Button, Text as MText } from "@mantine/core";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { taskHandling } from "../../shared/handling.ts";
-import type { Station, Task } from "../../shared/model.ts";
+import type { Task } from "../../shared/model.ts";
+import { STATION_META, stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { reloadPage } from "../actions/common.tsx";
-import { Header } from "../decide/Header.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import { CacheNote } from "../detail/CacheNote.tsx";
 import type { SpecState } from "../detail/Now.tsx";
+import { StationTabs } from "../detail/StationTabs.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { Removed } from "../showcase/Removed.tsx";
 import { DecideTab } from "./DecideTab.tsx";
-import { defaultTab, type TabId } from "./defaultTab.ts";
 import { DraftProvider } from "./DraftStore.tsx";
+import { clickable, LineTabs } from "./LineTabs.tsx";
+import { Moved } from "./Moved.tsx";
+import { taskStationHref } from "./stationHref.ts";
+import { TaskHead } from "./TaskHead.tsx";
 import { TaskTab } from "./TaskTab.tsx";
-import { TaskTabs } from "./TaskTabs.tsx";
 import { TraceTab } from "./TraceTab.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
@@ -36,15 +40,12 @@ export interface TaskPageProps {
   loading?: boolean;
   // 這一筆是精簡版時，讀完整版的進度（useFullTask）。讀取中與失敗都不畫分頁。
   full?: { state: "ready" | "loading" | "failed"; reason: string | null; retry: () => void };
-  // 路由是 decide：一律開「決定」。
-  fromDecide?: boolean;
-  // 蓋過預設規則。給靜態渲染的測試用（點不了分頁）；App 不傳。
-  initialTab?: TabId;
-  initialStation?: Station;
+  // 網址帶的站：null 沒帶，"unknown" 帶了但認不得。選中的站由它決定，不是元件 state。
+  station?: StationKey | "unknown" | null;
 }
 
-// 任務頁：#/task/<編號> 與 #/decide/<編號> 都是這一頁。頂端不動，下面三個分頁。
-// 只讀 tasks、relations、spec、full，自己不 fetch；沒開的分頁不掛載。
+// 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
+// 只讀 tasks、relations、spec、full，自己不 fetch；沒開的站不掛載。
 export function TaskPage({
   number,
   raw,
@@ -58,9 +59,7 @@ export function TaskPage({
   glossary = { phase: "idle" },
   loading = false,
   full = { state: "ready", reason: null, retry: () => {} },
-  fromDecide = false,
-  initialTab,
-  initialStation,
+  station = null,
 }: TaskPageProps): ReactNode {
   const settings = useGateSettingsContext();
   const relationMap = relations?.phase === "loaded" && relations.status === "ok" ? relations.relations : undefined;
@@ -71,14 +70,6 @@ export function TaskPage({
   const task = number === null ? undefined : (queue.find((t) => t.number === number) ?? tasks.find((t) => t.number === number));
   useReadyWhen("found", task !== undefined || !loading);
   if (task === undefined) {
-    if (fromDecide && raw === "" && queue.length === 0) {
-      return (
-        <article className="decide" data-decide="empty">
-          <MText>沒有任務待決定</MText>
-          <a href="#/">回產線</a>
-        </article>
-      );
-    }
     if (loading) {
       return (
         <article className="decide" data-decide="loading">
@@ -106,7 +97,7 @@ export function TaskPage({
       </article>
     );
   }
-  // 編號當 key：換任務整頁重掛，選中的分頁重算、草稿清空。
+  // 編號當 key：換任務整頁重掛，草稿清空、「已經到…」的基準重算。
   return (
     <TaskPageBody
       key={task.number}
@@ -122,12 +113,12 @@ export function TaskPage({
       spec={spec}
       onSpecDone={onSpecDone}
       glossary={glossary}
-      fromDecide={fromDecide}
-      initialTab={initialTab}
-      initialStation={initialStation}
+      station={station}
     />
   );
 }
+
+const PANEL_ID = "line-tabpanel";
 
 function TaskPageBody({
   task: listed,
@@ -142,9 +133,7 @@ function TaskPageBody({
   spec,
   onSpecDone,
   glossary,
-  fromDecide,
-  initialTab,
-  initialStation,
+  station,
 }: {
   task: Task;
   tasks: Task[];
@@ -158,53 +147,157 @@ function TaskPageBody({
   spec: SpecState;
   onSpecDone: () => void;
   glossary: GlossaryState;
-  fromDecide: boolean;
-  initialTab: TabId | undefined;
-  initialStation: Station | undefined;
+  station: StationKey | "unknown" | null;
 }): ReactNode {
   const settings = useGateSettingsContext();
-  // 預設只在掛載時算一次（換任務會重掛）。之後重讀、任務從在等變成沒在等，都不改廠主選的。
-  const [tab, setTab] = useState<TabId>(() => initialTab ?? defaultTab(listed, queue, fromDecide));
   // 重新讀取換回來的那一筆（CacheNote 的「更新」）。
   const [fresh, setFresh] = useState<Task | undefined>(undefined);
-  // queue 的讀取結果：切走再切回「經過」不重讀。換任務整頁重掛，ref 跟著清掉。
+  // queue 的讀取結果：切走再切回「上線」不重讀。換任務整頁重掛，ref 跟著清掉。
   const queueCache = useRef<Held | null>(null);
   const task = fresh !== undefined && fresh.number === listed.number ? fresh : listed;
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
+  const states = useMemo(() => stationStates(task, parent), [task, parent]);
+  const { stations } = states;
+  // 開哪一站：等你決定的那一站（待決定併進它停下來的站），沒有就是現在所在的站。
+  const statusWaiting = stations.find((s) => s.status === "waiting")?.key ?? null;
+  const current: StationKey = statusWaiting ?? states.current;
+
+  // 選中的站由網址決定。沒帶、認不得、指到不能點的站，都開現在的站。
+  const requested = station !== null && station !== "unknown" ? stations.find((s) => s.key === station) : undefined;
+  const requestedOk = requested !== undefined && clickable(requested);
+  const selected: StationKey = requestedOk ? (station as StationKey) : current;
+
+  // 指到還沒走到或不用走的站：開現在的站，上方寫「還沒走到…」。網址補成現在的站之後這一行還在。
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (requested !== undefined && !requestedOk) {
+      setNotice(`${requested.reason ?? "還沒走到"}：${STATION_META[requested.key].label}。先開${STATION_META[current].label}`);
+    }
+  }, [requested, requestedOk, current]);
+
+  // 網址要補成選中的站。用 replace，不新增歷史，上一頁回到產線頁。
+  useEffect(() => {
+    if (station !== selected) window.location.replace(taskStationHref(task.number, selected));
+  }, [station, selected, task.number]);
+
+  // 輪詢帶來新的「現在的站」，而廠主在看別的站：不跳，只出提示。
+  const [seen, setSeen] = useState<StationKey>(current);
+  useEffect(() => {
+    if (selected === current && seen !== current) setSeen(current);
+  }, [selected, current, seen]);
+  const moved = seen !== current && selected !== current ? current : null;
+
+  const select = (key: StationKey): void => {
+    if (key !== selected) window.location.replace(taskStationHref(task.number, key));
+  };
+
+  // 等你決定掛在哪一站由 stationStates 判。判不出來（待補充或待裁決沒有來源）而任務在待決定清單裡，
+  // 就掛在現在的站，免得決定的按鈕沒有地方放。
+  const inQueue = queue.some((t) => t.number === task.number);
+  const waitingStation = statusWaiting ?? (inQueue ? current : null);
+
   return (
     <DraftProvider>
-      <article className="decide" data-decide={task.number}>
-        <Header task={task} now={now} tasks={tasks} relations={relations} handling={taskHandling(task, { settings, parent: () => parent })} />
+      <article className="decide" data-decide={task.number} data-station={selected}>
+        <TaskHead
+          task={task}
+          tasks={tasks}
+          relations={relations}
+          parent={parent}
+          parentNumber={parentNumber}
+          now={now}
+          handling={taskHandling(task, { settings, parent: () => parent })}
+          notice={notice}
+        />
         <CacheNote task={task} now={now} onReloaded={setFresh} />
-        <TaskTabs selected={tab} onSelect={setTab}>
-          {tab === "decide" ? (
-            <DecideTab
+        {moved === null ? null : <Moved number={task.number} to={moved} />}
+        <div className="handling-tabs line-tabs" data-task-station={selected}>
+          <LineTabs stations={stations} selected={selected} onSelect={select} panelId={PANEL_ID} />
+          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel">
+            <Panel
+              station={selected}
+              waitingStation={waitingStation}
               task={task}
               tasks={tasks}
               queue={queue}
               relation={relation}
-              relations={relationMap}
+              relations={relations}
+              relationMap={relationMap}
               repo={repo}
               parent={parent}
               settings={settings}
               spec={spec}
               onSpecDone={onSpecDone}
-            />
-          ) : tab === "trace" ? (
-            <TraceTab
-              task={task}
-              tasks={tasks}
-              relations={relations}
+              glossary={glossary}
               now={now}
-              initialStation={initialStation}
               queueCache={queueCache}
             />
-          ) : (
-            <TaskTab task={task} tasks={tasks} relation={relation} relations={relations} glossary={glossary} parent={parent} />
-          )}
-        </TaskTabs>
+          </div>
+        </div>
       </article>
     </DraftProvider>
   );
+}
+
+// 每一站先放沿用現有元件的最小面板（第 4、5 塊替換）。只畫選中的那一站，沒開的不掛載。
+function Panel({
+  station,
+  waitingStation,
+  task,
+  tasks,
+  queue,
+  relation,
+  relations,
+  relationMap,
+  repo,
+  parent,
+  settings,
+  spec,
+  onSpecDone,
+  glossary,
+  now,
+  queueCache,
+}: {
+  station: StationKey;
+  waitingStation: StationKey | null;
+  task: Task;
+  tasks: Task[];
+  queue: Task[];
+  relation: RelationView | undefined;
+  relations: RelationsState | undefined;
+  relationMap: Record<number, RelationView> | undefined;
+  repo: string;
+  parent: Task | null;
+  settings: ReturnType<typeof useGateSettingsContext>;
+  spec: SpecState;
+  onSpecDone: () => void;
+  glossary: GlossaryState;
+  now: string;
+  queueCache: React.MutableRefObject<Held | null>;
+}): ReactNode {
+  if ((task as { line?: Task["line"] }).line == null) return <Removed />;
+  if (station === "intake") {
+    return <TaskTab task={task} tasks={tasks} relation={relation} relations={relations} glossary={glossary} parent={parent} />;
+  }
+  if (station === "ship") {
+    return <TraceTab task={task} tasks={tasks} relations={relations} now={now} queueCache={queueCache} />;
+  }
+  if (station === waitingStation) {
+    return (
+      <DecideTab
+        task={task}
+        tasks={tasks}
+        queue={queue}
+        relation={relation}
+        relations={relationMap}
+        repo={repo}
+        parent={parent}
+        settings={settings}
+        spec={spec}
+        onSpecDone={onSpecDone}
+      />
+    );
+  }
+  return <StationTabs task={task} initial={stationOfKey(station)} />;
 }

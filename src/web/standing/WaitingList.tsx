@@ -43,7 +43,7 @@ export function WaitingList({
       <a
         key={t.number}
         data-card=""
-        href={`#/decide/${t.number}`}
+        href={`#/task/${t.number}`}
         data-handling-of={handling}
         className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}`}
         title={view.of === null ? levelName : `${levelName}\n${view.full}\n${ofNote(view.of)}`}

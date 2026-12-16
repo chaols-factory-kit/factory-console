@@ -39,15 +39,15 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 5.6_
   - _Boundary: 站狀態_
 
-- [ ] 3. 外框與網址
-- [ ] 3.1 路由與網址
+- [x] 3. 外框與網址
+- [x] 3.1 路由與網址
   - `src/web/route.ts` 拿掉 `decide`，`task` 路由多 `station`（`null` 沒帶、`"unknown"` 認不得）；`#/decide…` 落到首頁
   - `src/web/App.tsx` 拿掉 `fromDecide`、`replaceTo`，`closedToRead` 只剩 `task`
   - 新增 `src/web/task/stationHref.ts`：`taskStationHref(number, station?)`
   - 可觀察完成狀態：`parseRoute` 測試涵蓋七個站名、不帶站名、站名認不得、`#/decide/327` 落到首頁、壞的編號
   - _Requirements: 7.2, 7.4, 7.7_
   - _Boundary: 外框與網址_
-- [ ] 3.2 新 `TaskPage`、分頁列、上方固定區、往下一站的提示
+- [x] 3.2 新 `TaskPage`、分頁列、上方固定區、往下一站的提示
   - 重寫 `src/web/task/TaskPage.tsx`；新增 `LineTabs.tsx`、`TaskHead.tsx`、`Moved.tsx`
   - 選中的站由網址決定；沒帶站名用 `location.replace` 補成現在的站；切站也用 `replace`；指到 ahead 或 skipped 的站開現在的站並寫「還沒走到…」；已關任務開最後走到的站
   - 每一站先放沿用現有元件的最小面板；沒開的站不掛載；草稿放 `DraftProvider`，切站與輪詢不清
@@ -55,9 +55,10 @@
   - `TaskHead` 沿用 `Header` 欄位，加主任務連結與「你當初要什麼」一行（點開完整原話，子任務讀主任務的並標明）
   - 輪詢帶來新的 `current` 時只出「已經到<站>了，去看」附連結，不跳
   - 可觀察完成狀態：元件測試涵蓋上列每一項，包含「切站不重設草稿」「輪詢帶來新站只出提示」「換任務重掛」，以及不新增歷史（上一頁回產線頁）
+  - _偏離原計畫：①開哪一站：沒帶站名時開「等你決定的那一站」，沒有才開 `current`（設計只寫開 `current`，但 seed 裡有任務 `line.current` 與等你決定的站不同，待決定要併進它停下來的那一站）。②待補充或待裁決判不出站（`stationStates` 沒有任何站是 `waiting`）而任務在待決定清單裡：決定的按鈕掛在現在的站，免得沒地方放。③舊三分頁的測試用 `LegacyTaskPage.tsx`（只給測試用，沒有任何地方引用）接著掛，第 6 塊跟舊分頁一起刪。④每一站的最小面板：入口放舊「任務」分頁，上線放舊「經過」分頁（合併佇列只在這一站讀），等你決定的站放舊「決定」分頁，其餘放該站的動作紀錄。分頁列的選中與狀態符號改用圖示庫（`icons/guard.test.ts` 不准文字符號）。_
   - _Requirements: 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 7.1, 7.3, 7.5, 7.6, 8.1, 8.2, 8.3, 5.8, 10.1, 10.3_
   - _Boundary: 外框與網址_
-- [ ] 3.3 導覽、連結、合約情境
+- [x] 3.3 導覽、連結、合約情境
   - `NavBar.tsx`、`navModel.ts`：「待決定」連到等最久那一筆的 `#/task/<編號>`，沒有就連 `#/`；正在看的任務在等時亮起
   - `taskHref.ts`、`Pager.tsx`、`WaitingList.tsx`、`cells.ts`：一律連 `#/task/<編號>`，不帶站名
   - `pageNeeds.ts` 拿掉 `decide` 那一格
