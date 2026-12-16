@@ -1,6 +1,6 @@
 import { extname, resolve, sep } from "node:path";
 import type { Hono } from "hono";
-import type { DispatchRecord, EvidenceIndexResponse, RelationsResponse, Task } from "../../shared/model.ts";
+import type { DispatchRecord, EvidenceIndexResponse, RelationsResponse, Task, WaitingNote } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { readBlockHelp } from "../glossary/blockHelp.ts";
 import { readGlossary } from "../glossary/glossary.ts";
@@ -8,6 +8,7 @@ import { deriveLine, deriveTaskDecisions, stateChain, taskLabelEvents } from "..
 import { findDispatchStopped } from "../line/stopped.ts";
 import { derivePlace } from "../line/place.ts";
 import type { DispatchOutcome } from "../local/dispatch-outcome.ts";
+import type { WaitingRecord } from "../local/dispatch-waiting.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
 import { kickedItem, readQueueInput, type QueueInput } from "../line/queue.ts";
@@ -39,6 +40,8 @@ export interface LineContext {
   dispatchOutcomes?: () => Record<number, DispatchOutcome>;
   // dispatch-running.json 裡正在跑的任務編號。每一次呼叫重讀；沒給就是沒有人在跑。
   runningTasks?: () => Set<number>;
+  // dispatch-waiting.json 的內容。每一次呼叫重讀（過 fs-cache）；沒給就是沒有理由。
+  waitingRecords?: () => Record<number, WaitingRecord>;
   // 分類快取層的 cachedAt。沒給（seed 模式）就沒有快取。
   cachedAt?: (number: number) => string | undefined;
 }
@@ -48,6 +51,26 @@ export const SEED_CACHE_AT = "2026-12-04T11:30:00.000Z";
 
 function seedCacheNumber(source: Source | undefined, raw: string | undefined): number | undefined {
   return source === "seed" && raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
+}
+
+const WAITING_REASON_MAX = 80;
+
+// design 6.1 規則 1–5。關掉的、沒有那一筆、標籤對不上都不填。reason 只當字串。
+function toWaitingNote(
+  issue: IssueRef,
+  statusLabels: string[],
+  line: LineContext,
+): WaitingNote | undefined {
+  if (issue.state !== "open") return undefined;
+  const rec = line.waitingRecords?.()[issue.number];
+  if (rec === undefined) return undefined;
+  const current = statusLabels.length === 0 ? null : statusLabels.length === 1 ? statusLabels[0] : undefined;
+  if (current === undefined || rec.label !== current) return undefined;
+  if (typeof rec.code !== "string" || typeof rec.human !== "boolean") return undefined;
+  const first = (typeof rec.reason === "string" ? rec.reason : "").split(/\r?\n/)[0]?.trim() ?? "";
+  const chars = Array.from(first);
+  const reason = chars.length > WAITING_REASON_MAX ? `${chars.slice(0, WAITING_REASON_MAX).join("")}…` : first;
+  return { code: rec.code, human: rec.human, reason };
 }
 
 function toTask(
@@ -97,6 +120,7 @@ function toTask(
     const items = anomalyWaitingItems(statusLabels, pullCount, derived.unknown_labels);
     finalLine = { ...derived, waiting: items.map((i) => i.text), waiting_items: items };
   }
+  const waitingNote = toWaitingNote(issue, statusLabels, line);
   const stopped = issue.state === "closed" ? null : findDispatchStopped(timeline, stateChain(timeline, line.table), line.account);
   return {
     number: issue.number,
@@ -113,6 +137,7 @@ function toTask(
     pulls: pullViews,
     decisions: deriveTaskDecisions(timeline, matched),
     ...(stopped ? { dispatch_stopped: stopped } : {}),
+    ...(waitingNote ? { waiting_note: waitingNote } : {}),
     ...(issue.closed_at ? { closed_at: issue.closed_at } : {}),
     ...(cachedAt ? { cached_at: cachedAt } : {}),
   };

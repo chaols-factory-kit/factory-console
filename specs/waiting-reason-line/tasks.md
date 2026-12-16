@@ -1,13 +1,13 @@
 # 實作任務 — waiting-reason-line
 
-- [ ] 1. 讀等待檔並算 waiting_note
-- [ ] 1.1 讀檔函式與路徑
+- [x] 1. 讀等待檔並算 waiting_note
+- [x] 1.1 讀檔函式與路徑
   - 新增 `src/server/local/dispatch-waiting.ts`：`readDispatchWaiting(path)`、`dispatchWaitingPath({ source, local_path, seedDir })`，讀檔走 `readJsonCached`
   - 檔案不存在、壞掉、形狀不對、欄位型別不對的那一筆，一律略過，整份讀不出來回空，不丟例外
   - 可觀察完成狀態：單元測試涵蓋「不存在、壞 JSON、陣列、`tasks` 缺、某一筆 `code` 不是字串」都回空或略過那一筆，正常檔回以任務編號為鍵的內容；`npm run check:fs-reads` 通過
   - _Requirements: 1.6_
   - _Boundary: 讀等待檔並算 waiting_note_
-- [ ] 1.2 `toTask` 填 `waiting_note`
+- [x] 1.2 `toTask` 填 `waiting_note`
   - `src/shared/model.ts` 加 `WaitingNote` 與 `Task.waiting_note?`
   - `LineContext` 加 `waitingRecords`；`createLineContext`（`main.ts`）接上；`toTask` 照 design 6.1 規則 1–5 填
   - 關掉的任務不填；標籤對不上不填；`reason` 取第一行並截 80 字補「…」；內容只當字串

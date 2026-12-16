@@ -544,6 +544,13 @@ export interface DispatchStopped {
   reason: string | null;
 }
 
+// 派工等待檔裡這一筆任務的理由，經標籤比對才放上任務。reason 取第一行，最多 80 字。
+export interface WaitingNote {
+  code: string;
+  human: boolean;
+  reason: string;
+}
+
 export interface Task {
   number: number;
   title: string;
@@ -565,6 +572,8 @@ export interface Task {
   decisions?: Decision[];
   // 派工停手留言（autopilot 沒有合併這一筆）晚於最近一次狀態標籤才有。沒停手就沒有這個欄位。
   dispatch_stopped?: DispatchStopped;
+  // 派工等待檔對得上任務現在的狀態標籤才有。沒有就是沒有理由，照舊。
+  waiting_note?: WaitingNote;
   // 關掉的任務才有，ISO 字串。開著的任務沒有這個欄位。
   closed_at?: string;
   // 這一筆的時間線是從快取回的才有，值是當初讀 GitHub 的時間（ISO）。讀線上的沒有這個欄位。
