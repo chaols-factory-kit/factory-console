@@ -20,8 +20,8 @@
   - _Requirements: 1.1, 1.2, 1.5_
   - _Boundary: 發行檔_
 
-- [ ] 2. 安裝
-- [ ] 2.1 共用函式庫
+- [x] 2. 安裝
+- [x] 2.1 共用函式庫
   - 新增 `layout.mjs`、`fetch.mjs`、`ports.mjs`、`unit.mjs`、`manifest.mjs` 與各自的測試。外部動作（`gh`、`systemctl`、健康檢查、檔案系統根）由參數注入
   - `pickPorts` 從 4880 起兩個一組找；掃資料基底下全部 `factory-console-*/console.config.json`，加上 4870、4879 算已占用；指定的埠只驗證不替換
   - `renderUnit` 不寫 `User=`、不寫家目錄與使用者名稱
@@ -29,7 +29,7 @@
   - 可觀察完成狀態：測試顯示 `verify` 對不上雜湊會丟 `hash-mismatch`；`pickPorts` 全空時回 4880/4881、4880 被占時回 4882/4883、別份設定占著的略過、指定的撞了就失敗、兩個埠永遠不相等；`renderUnit` 輸出含 `CONSOLE_CONFIG`、`WorkingDirectory=<根目錄>/current`、`Restart=on-failure`、不含 `User=`；`writeManifestVersion` 之後 `manifest.json` 除 `console.version` 外位元組不變
   - _Requirements: 2.2, 2.3, 2.6, 2.7, 3.1, 3.3, 4.1, 4.2, 4.3_
   - _Boundary: 安裝_
-- [ ] 2.2 install 指令
+- [x] 2.2 install 指令
   - 新增 `scripts/console-release/cli.mjs` 的 `install`：實際順序是挑埠或驗證指定的埠、檢查沒裝過、下載核對、解開、寫 `console.config.json`、寫服務檔並 `daemon-reload`、寫 `console.version`、印網址與埠與啟用指令
   - 已裝過就不動任何東西並說明用 `update`
   - 不自己啟用服務

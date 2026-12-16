@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "44ad02b",
-    "commit": "44ad02b8afc30d05cc2c533868fd1e08303d6eb3"
+    "version": "c417415",
+    "commit": "c4174155692b5bdbc6ab71a4e6ddf593f1b0d2b9"
   },
   "tier": "L3",
   "console": {
@@ -13,7 +13,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "b69bc14cb44b195d11db33f4f5b504a892f5e74ff75ede8f676ca0167f98a713"
+      "sha256": "ba4f133218ac554b860b7e8e64add5844726d1eba1dee64fedd39a4c31a20155"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -53,11 +53,11 @@
     },
     ".claude/skills/fac-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "e7a8b02d131d21fed131c4ef5518fc5d4dc575d2f3d5aef816ef8d09b9d887e5"
+      "sha256": "92f269ac19d442825724e3fde9c78bc81cb1e401e859382805abd9ec1d666e30"
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
-      "sha256": "200beb96ce91473ed05cdebd07857b31ac36b6b441c760ae184d690a58779916"
+      "sha256": "d4fc5a248c09ea97d655e28a5a5ed1f74a8d118dd587afc297db27416b42cf47"
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
@@ -81,7 +81,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "ac85ab93e593ec91cfc1d54d986160cf08aa6433dbc7fa3ce6694791827fb3ef"
+      "sha256": "ec4369d626d16fd3872197a211d71902b8e2499436dff385985376152d717c31"
     },
     ".factory/gates.json": {
       "mode": "file",
