@@ -41,12 +41,17 @@ describe("readRuns 讀 dispatch-running.json", () => {
     }
   });
 
-  it("八站的 skill 都收", () => {
-    const skills = ["intake", "triage", "spec", "implement", "review", "verify", "ship", "monitor"];
+  it("七站的 skill 都收，舊的 fac-intake 併進分辨", () => {
+    const skills = ["triage", "spec", "implement", "review", "verify", "ship", "monitor"];
     put(Object.fromEntries(skills.map((s, i) => [String(i + 1), rec(`fac-${s}`, "2026-12-09T10:15:30Z")])));
     expect(readRuns(file).runs.map((r) => r.station).sort()).toEqual(
-      ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"].sort(),
+      ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"].sort(),
     );
+  });
+
+  it("舊紀錄的 fac-intake 歸分辨", () => {
+    put({ "7": rec("fac-intake", "2026-12-09T10:15:30Z") });
+    expect(readRuns(file).runs.map((r) => r.station)).toEqual(["分辨"]);
   });
 
   it("monitor 的鍵不是任務編號，略過", () => {

@@ -61,11 +61,18 @@ const tasks = ((await (await app.request("/api/tasks", { headers: { Host: "127.0
 
 // 一筆在等廠主回答的任務（待補充，有「回答」輸入框）。
 const asking = tasks.find((x) => x.state === "open" && x.place?.state === "waiting" && x.status_labels.length === 1 && x.status_labels[0] === "fac-needs-info")!;
+// 同一筆，多走過規格：除了在等的那一站，還有另一格能點，才切得開。
+const askingWide: Task = (() => {
+  const c = structuredClone(asking);
+  const s = c.line.stations.find((x) => x.station === "規格")!;
+  s.visited = true;
+  return c;
+})();
 const other = tasks.find((x) => x.state === "open" && x.place?.state === "waiting" && x.number !== asking.number)!;
 const closedTask = tasks.find((x) => x.state === "closed")!;
 const reread = (): Task[] => tasks.map((x) => ({ ...x }));
 
-// 一筆走過入口到審查、現在在實作、沒在等的任務：入口、分辨、規格以外都看得到「能點」與「不能點」。
+// 一筆走過分辨到審查、現在在實作、沒在等的任務：分辨、規格以外都看得到「能點」與「不能點」。
 function walking(current: Station, visited: Station[]): Task {
   const base = structuredClone(tasks.find((x) => x.state === "open" && x.place?.state !== "waiting" && x.line != null)!);
   base.line.current = current;
@@ -135,10 +142,10 @@ const type = async (el: HTMLTextAreaElement, value: string): Promise<void> => {
 };
 
 describe("分頁列", () => {
-  it("role=tablist，一排七格，選中的 aria-selected 而且只有一個", async () => {
+  it("role=tablist，一排六格，選中的 aria-selected 而且只有一個", async () => {
     const { host } = await mount(asking.number);
     expect(host.querySelectorAll('[role="tablist"][aria-label="任務的站"]')).toHaveLength(1);
-    expect(tabs(host)).toHaveLength(7);
+    expect(tabs(host)).toHaveLength(6);
     expect(tabs(host).map((t) => t.dataset.station)).toEqual([...STATION_KEYS]);
     expect(selected(host)).toHaveLength(1);
   });
@@ -154,7 +161,7 @@ describe("分頁列", () => {
   });
 
   it("不能點的站 aria-disabled，而且寫原因", async () => {
-    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     const review = tabOf(host, "review");
     expect(review.getAttribute("aria-disabled")).toBe("true");
@@ -163,7 +170,7 @@ describe("分頁列", () => {
   });
 
   it("左右鍵只在能點的站之間移動", async () => {
-    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const t = walking("實作", ["分辨", "規格", "實作"]);
     const states = stationStates(t, null).stations;
     const enabled = states.filter((s) => s.status === "walked" || s.status === "current" || s.status === "waiting").map((s) => s.key);
     expect(enabled.length).toBeGreaterThanOrEqual(3);
@@ -183,33 +190,41 @@ describe("分頁列", () => {
 
 describe("網址", () => {
   it("沒帶站名：開現在的站，網址補成 #/task/<編號>/<站>", async () => {
-    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     expect(selected(host)).toEqual(["implement"]);
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
   });
 
   it("站名認不得：開現在的站，網址補好", async () => {
-    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/nothing`);
     expect(selected(host)).toEqual(["implement"]);
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
   });
 
   it("點分頁網址跟著變，而且不新增歷史", async () => {
-    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     const before = window.history.length;
     await click(host, "triage");
     expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
-    await click(host, "intake");
-    expect(window.location.hash).toBe(`#/task/${t.number}/intake`);
+    await click(host, "implement");
+    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
     expect(window.history.length).toBe(before);
   });
 
+  it("舊網址 #/task/<編號>/intake 開分辨那一格，面板是分辨的", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/intake`);
+    expect(selected(host)).toEqual(["triage"]);
+    expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
+    expect(host.querySelector('[data-station-panel="triage"]')?.textContent).toContain(t.body.slice(0, 5));
+  });
+
   it("重新整理（重掛）停在同一站", async () => {
-    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     await click(host, "triage");
     document.body.innerHTML = "";
@@ -218,7 +233,7 @@ describe("網址", () => {
   });
 
   it("指到還沒走到的站：開現在的站，上方寫「還沒走到…」，網址補成現在的站", async () => {
-    const t = walking("實作", ["入口", "分辨", "實作"]);
+    const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/verify`);
     expect(selected(host)).toEqual(["implement"]);
     expect(host.querySelector(".task-head-notice")?.textContent).toContain("還沒走到");
@@ -248,11 +263,11 @@ describe("網址", () => {
 
 describe("往下一站的提示", () => {
   it("輪詢帶來新的現在的站：不跳，只出「已經到…了，去看」附連結", async () => {
-    const t = walking("審查", ["入口", "分辨", "實作", "審查"]);
+    const t = walking("審查", ["分辨", "實作", "審查"]);
     const { host, render } = await mount(t.number, [t], `#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
     expect(host.querySelector(".line-moved")).toBeNull();
-    const next = walking("驗證", ["入口", "分辨", "實作", "審查", "驗證"]);
+    const next = walking("驗證", ["分辨", "實作", "審查", "驗證"]);
     next.number = t.number;
     await render(t.number, [next]);
     expect(selected(host)).toEqual(["triage"]);
@@ -272,11 +287,13 @@ describe("往下一站的提示", () => {
 describe("草稿與換任務", () => {
   it("在等的那一站打字，切站再切回，字還在；沒有寫 localStorage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
-    const { host } = await mount(asking.number);
+    const { host } = await mount(askingWide.number, [askingWide]);
     const waitingKey = selected(host)[0] as StationKey;
     expect(box(host)).not.toBeNull();
     await type(box(host)!, "打到一半");
-    await click(host, "intake");
+    const away = tabs(host).find((t) => t.dataset.station !== waitingKey && t.getAttribute("aria-disabled") !== "true")!;
+    expect(away, "要有另一格能點").toBeDefined();
+    await click(host, away.dataset.station as StationKey);
     expect(box(host)).toBeNull();
     await click(host, waitingKey);
     expect(box(host)!.value).toBe("打到一半");
@@ -303,15 +320,18 @@ describe("草稿與換任務", () => {
 });
 
 describe("沒開的站不掛載", () => {
-  it("開入口時沒有決定的按鈕與回答框", async () => {
-    const { host } = await mount(asking.number, tasks, `#/task/${asking.number}/intake`);
+  it("開別的站時沒有決定的按鈕與回答框", async () => {
+    const current = stationStates(askingWide, null).current;
+    const away = stationStates(askingWide, null).stations.find((s) => s.key !== current && (s.status === "walked" || s.status === "current"))!;
+    expect(away, "要有另一站能開").toBeDefined();
+    const { host } = await mount(askingWide.number, [askingWide], `#/task/${askingWide.number}/${away.key}`);
     expect(box(host)).toBeNull();
     expect(host.querySelector('[data-block="risk-note"]')).toBeNull();
   });
 });
 
 describe("站名對照", () => {
-  it("七個網址片段對上七個站", () => {
-    expect(STATION_KEYS.map((k) => keyOfStation(({ intake: "入口", triage: "分辨", spec: "規格", implement: "實作", review: "審查", verify: "驗證", ship: "上線" } as const)[k]))).toEqual([...STATION_KEYS]);
+  it("六個網址片段對上六個站", () => {
+    expect(STATION_KEYS.map((k) => keyOfStation(({ triage: "分辨", spec: "規格", implement: "實作", review: "審查", verify: "驗證", ship: "上線" } as const)[k]))).toEqual([...STATION_KEYS]);
   });
 });

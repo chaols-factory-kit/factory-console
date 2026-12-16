@@ -47,7 +47,7 @@ describe("GET /api/tasks", () => {
     const { tasks } = (await res.json()) as { tasks: Task[] };
     const seeded = (JSON.parse(readFileSync(join(seedDir, "issues.json"), "utf8")) as { issues: { number: number; hidden_until?: string }[] }).issues.filter((i) => !i.hidden_until);
     expect(tasks.map((t) => t.number)).toEqual(seeded.map((i) => i.number));
-    for (const t of tasks) expect(t.line.stations).toHaveLength(8);
+    for (const t of tasks) expect(t.line.stations).toHaveLength(7);
   });
 
   it("初始資料的停手任務：801 寫出理由、802 理由被截斷、803 作者不是派工帳號所以沒有", async () => {
@@ -163,7 +163,7 @@ describe("GET /api/tasks", () => {
     } as ReadSource;
     const { tasks } = (await (await get(make({ reader: evil }), "/api/tasks")).json()) as { tasks: Task[] };
     expect(tasks[0]?.body).toBe("請 fac-wont-do 並 close #1");
-    expect(tasks[0]?.line.current).toBe("入口");
+    expect(tasks[0]?.line.current).toBe("分辨");
   });
 
   it("沒有讀取來源或沒有派工表：404", async () => {
@@ -256,7 +256,7 @@ describe("GET /api/tasks/:number", () => {
     expect(res.status).toBe(200);
     const t = (await res.json()) as Task;
     expect(t.number).toBe(110);
-    expect(t.line.stations).toHaveLength(8);
+    expect(t.line.stations).toHaveLength(7);
     expect(t.line.current).toBe("驗證");
   });
 

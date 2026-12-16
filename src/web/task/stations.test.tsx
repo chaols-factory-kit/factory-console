@@ -4,10 +4,10 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
+import type { RelationView } from "../relations/useRelations.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Implement } from "./stations/Implement.tsx";
-import { Intake } from "./stations/Intake.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { Rounds } from "./Rounds.tsx";
@@ -91,7 +91,7 @@ function makeTask(extra: Record<string, unknown> = {}): Task {
     kind_labels: ["fac-kind-bug"],
     line: {
       current: "實作",
-      stations: ["入口", "分辨", "實作", "上線"].map((s) => station(s, { current: s === "實作" })),
+      stations: ["分辨", "實作", "上線"].map((s) => station(s, { current: s === "實作" })),
       edges: [],
       waiting: [],
       unknown_labels: [],
@@ -115,18 +115,25 @@ async function mount(node: React.ReactNode): Promise<HTMLElement> {
   return host;
 }
 
-describe("入口", () => {
+describe("分辨", () => {
   it("有任務內文與相關，沒有 PR、容器、動作紀錄", async () => {
-    const host = await mount(<Intake task={makeTask()} tasks={[]} relation={undefined} relations={undefined} />);
+    const host = await mount(<Triage task={makeTask()} tasks={[]} relation={undefined} relations={undefined} />);
+    expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
     expect(host.textContent).toContain("要做的事");
     expect(host.querySelector('[data-block="relations"]')).not.toBeNull();
     expect(host.querySelector('[data-block="pull"]')).toBeNull();
     expect(host.querySelector('[data-part="station-foot"]')).toBeNull();
     expect(urls).toEqual([]);
   });
-});
 
-describe("分辨", () => {
+  it("相關任務有父任務時，分辨的面板畫出父任務連結", async () => {
+    const relation = { status: "ok", parent: 3, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as unknown as RelationView;
+    const host = await mount(<Triage task={makeTask()} tasks={[]} relation={relation} relations={undefined} />);
+    const rel = host.querySelector('[data-block="relations"]')!;
+    expect(rel.textContent).toContain("父任務：#3");
+    expect(rel.querySelector('a[href="#task-3"]')).not.toBeNull();
+  });
+
   it("有類型、等級、分辨站留言照抄；不顯示作者與時間；冒充的留言不畫", async () => {
     const t = makeTask({
       line: {
@@ -144,7 +151,7 @@ describe("分辨", () => {
         unknown_labels: [],
       },
     });
-    const host = await mount(<Triage task={t} />);
+    const host = await mount(<Triage task={t} tasks={[]} relation={undefined} relations={undefined} />);
     expect(host.querySelector('[data-field="kind"]')?.textContent).toContain("fac-kind-bug");
     expect(host.querySelector('[data-field="severity"]')?.textContent).toContain("一般");
     expect(host.textContent).toContain("判斷：簡單。理由：只改一行字。");
@@ -153,7 +160,7 @@ describe("分辨", () => {
   });
 
   it("沒有留言寫沒有留言", async () => {
-    const host = await mount(<Triage task={makeTask()} />);
+    const host = await mount(<Triage task={makeTask()} tasks={[]} relation={undefined} relations={undefined} />);
     expect(host.textContent).toContain("沒有留言");
   });
 });

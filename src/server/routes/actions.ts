@@ -1,4 +1,4 @@
-// B6 的規格三條與 B7 的 POST：入口、分辨、審查、驗證、退回上一個標籤。
+// B6 的規格三條與 B7 的 POST：新任務、分辨、審查、驗證、退回上一個標籤。
 // 每一個只作用在一筆任務、一個 PR 或一份規格，一律走 events/writer.ts 或 specs.ts，不另開寫入路徑。
 // 跑派工（B8）不在這裡。
 import type { Context, Hono } from "hono";
@@ -97,7 +97,7 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   }
   const isTask = (x: Task | EventResult): x is Task => "number" in x;
 
-  // 1. 入口：標題與內文。可以帶一個模式標籤，其他標籤 writer 一律拒絕；不帶就不貼任何 fac- 標籤。
+  // 1. 新任務：標題與內文。可以帶一個模式標籤，其他標籤 writer 一律拒絕；不帶就不貼任何 fac- 標籤。
   route("/api/tasks", async (_c, body, events) => {
     const title = str(body.title)?.trim();
     const text = str(body.body);

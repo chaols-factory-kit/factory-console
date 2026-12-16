@@ -144,7 +144,7 @@ describe("seed-verify", () => {
   it("沒有走過表外的路的任務就失敗", () =>
     withSeed(async (dir) => {
       edit(dir, "issues.json", (d) => {
-        // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、入口之後直接停在待裁決，也是表外的路，一起拿掉。
+        // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         d.issues = d.issues.filter((i) => i.number !== 115 && i.number !== 308 && i.number !== 310 && i.number !== 814);
         return d;
@@ -957,9 +957,9 @@ describe("seed-verify", () => {
     }));
 
   it("沒有「一站零輪」的任務就失敗", () =>
-    // 每一筆有紀錄的任務都補齊八站的 span。
+    // 每一筆有紀錄的任務都補齊七站的 span。
     withSeed(async (dir) => {
-      const skills = ["fac-intake", "fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
+      const skills = ["fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
       const spans = [];
       for (const i of JSON.parse(read(dir, "issues.json")).issues) {
         skills.forEach((skill, k) => {

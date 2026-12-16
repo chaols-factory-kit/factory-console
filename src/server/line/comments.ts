@@ -45,7 +45,7 @@ export function attributeComments(
       impersonated = titled;
     }
     const t = Date.parse(c.at);
-    let station: Station | null = "入口";
+    let station: Station | null = "分辨";
     for (const s of ordered) {
       if (Date.parse(s.at) > t) break;
       station = labelStation(table, s.label);

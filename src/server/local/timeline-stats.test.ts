@@ -528,7 +528,7 @@ describe("前後比較", () => {
     expect(by("after", "實作")).toBe(500);
     expect(by("after", "審查")).toBeNull();
     expect(by("before", "審查")).toBeNull();
-    expect(r.compare.before.stations.map((x) => x.station)).toEqual(["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"]);
+    expect(r.compare.before.stations.map((x) => x.station)).toEqual(["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"]);
   });
 
   it("停派時間：任何原因都算，與 5 小時上限分開；派工紀錄壞了是 null", () => {

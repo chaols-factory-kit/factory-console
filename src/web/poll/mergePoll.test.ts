@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Line, Task } from "../../shared/model.ts";
 import { mergePoll, openNumbers } from "./mergePoll.ts";
 
-const line = (tag: string): Line => ({ stations: [{ station: "入口", tag }], edges: [], waiting: [] }) as unknown as Line;
+const line = (tag: string): Line => ({ stations: [{ station: "分辨", tag }], edges: [], waiting: [] }) as unknown as Line;
 const task = (n: number, over: Partial<Task> = {}): Task =>
   ({
     number: n,

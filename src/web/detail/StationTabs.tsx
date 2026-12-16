@@ -9,7 +9,7 @@ import { StationPanel } from "../line/StationPanel.tsx";
 // keepMounted 關掉：只畫選中的那一站，不然每一站的面板都在 DOM 裡。
 export function StationTabs({ task, initial }: { task: Task; initial?: Station }): ReactNode {
   const stations = task.line.stations;
-  const first = stations.find((s) => s.current)?.station ?? "入口";
+  const first = stations.find((s) => s.current)?.station ?? "分辨";
   const [selected, setSelected] = useState<Station>(initial ?? first);
   const visited = stations.filter((s) => s.visited).length;
   return (

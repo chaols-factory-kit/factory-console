@@ -20,7 +20,7 @@ beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-const fullLine = { stations: [{ station: "入口", visited: true, current: false, skill: "fac-intake", label_events: [], comments: [], dispatch: null, trace: null }], edges: [], waiting: [], waiting_items: [], unknown_labels: [], anomaly_reasons: [], current: null, previous_state: null, anomaly: false } as unknown as Line;
+const fullLine = { stations: [{ station: "分辨", visited: true, current: false, skill: "fac-triage", label_events: [], comments: [], dispatch: null, trace: null }], edges: [], waiting: [], waiting_items: [], unknown_labels: [], anomaly_reasons: [], current: null, previous_state: null, anomaly: false } as unknown as Line;
 const slimLine = { ...fullLine, stations: [], summary: { visited: 1, back: 0 } } as unknown as Line;
 const make = (n: number, over: Partial<Task> = {}): Task =>
   ({ number: n, title: `t${n}`, body: "", state: "closed", status_labels: [], kind_labels: [], severity: { level: null, labels: [], conflict: false }, line: slimLine, label_events: [], place: null, pulls: [], closed_at: "2026-01-01T00:00:00Z", slim: true, ...over }) as unknown as Task;

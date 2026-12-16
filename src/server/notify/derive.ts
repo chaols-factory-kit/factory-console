@@ -25,7 +25,7 @@ const IN_PR = "fac-in-pr";
 const DAY_MS = 86_400_000;
 
 const box = (b: Box): Where => ({ type: "box", box: b });
-const ENTRY: Where = box("入口");
+const ENTRY: Where = box("分辨");
 
 // 狀態標籤對框：站由派工表決定，三個停靠點照名字，表外的對不到。
 function boxOfLabel(table: DispatchTable, label: string): Box | null {

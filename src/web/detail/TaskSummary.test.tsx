@@ -83,7 +83,7 @@ async function mount(t: Task): Promise<HTMLElement> {
 
 describe("TaskSummary", () => {
   it("沒有動作紀錄時只寫「沒有動作紀錄」，畫面上沒有「0 輪」", async () => {
-    const host = await mount(task({ stations: [view("入口", null)] }));
+    const host = await mount(task({ stations: [view("分辨", null)] }));
     expect(host.textContent).toContain("沒有動作紀錄");
     expect(host.textContent).not.toContain("0 輪");
   });

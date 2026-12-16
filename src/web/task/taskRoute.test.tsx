@@ -95,14 +95,14 @@ const waiting = (): Task => tasks.find((t) => t.state === "open" && t.place?.sta
 const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"]')];
 
 describe("App 的任務頁路由", () => {
-  it("#/task/<編號> 畫一排七格分頁，網址補成帶站名的，沒有拋錯", async () => {
+  it("#/task/<編號> 畫一排六格分頁，網址補成帶站名的，沒有拋錯", async () => {
     const t = waiting();
     const host = await mountAt(`#/task/${t.number}`);
     expect(host.querySelector(".loading-screen")).toBeNull();
-    expect(tabs(host)).toHaveLength(7);
+    expect(tabs(host)).toHaveLength(6);
     expect(host.textContent).toContain(t.title);
     expect(host.textContent).not.toContain("找不到");
-    expect(window.location.hash).toMatch(new RegExp(`^#/task/${t.number}/(intake|triage|spec|implement|review|verify|ship)$`));
+    expect(window.location.hash).toMatch(new RegExp(`^#/task/${t.number}/(triage|spec|implement|review|verify|ship)$`));
   });
 
   it("補網址不新增歷史", async () => {
@@ -117,12 +117,22 @@ describe("App 的任務頁路由", () => {
   it("切站網址跟著變，選中的站換了", async () => {
     const t = waiting();
     const host = await mountAt(`#/task/${t.number}`);
-    await act(async () => tabs(host).find((x) => x.dataset.station === "intake")!.click());
+    const target = tabs(host).find((x) => x.getAttribute("aria-selected") !== "true" && x.getAttribute("aria-disabled") !== "true")!;
+    expect(target, "至少有一格不是選中、而且能點").toBeDefined();
+    const key = target.dataset.station!;
+    await act(async () => target.click());
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20));
     });
-    expect(window.location.hash).toBe(`#/task/${t.number}/intake`);
-    expect(tabs(host).filter((x) => x.getAttribute("aria-selected") === "true").map((x) => x.dataset.station)).toEqual(["intake"]);
+    expect(window.location.hash).toBe(`#/task/${t.number}/${key}`);
+    expect(tabs(host).filter((x) => x.getAttribute("aria-selected") === "true").map((x) => x.dataset.station)).toEqual([key]);
+  });
+
+  it("舊網址 #/task/<編號>/intake 開分辨那一格，面板是分辨的", async () => {
+    const t = tasks.find((x) => x.line != null && x.line.stations.some((s) => s.station === "分辨" && s.visited))!;
+    const host = await mountAt(`#/task/${t.number}/intake`);
+    expect(tabs(host).filter((x) => x.getAttribute("aria-selected") === "true").map((x) => x.dataset.station)).toEqual(["triage"]);
+    expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
   });
 
   it("麵包屑最後一段是 #編號，沒有「看任務詳細」", async () => {

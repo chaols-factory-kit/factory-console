@@ -184,7 +184,7 @@ describe("標出家族（card-family-highlight 3.2）", () => {
     const s = scene();
     await mount(s.tasks, s.relations);
     await click(btnOf(10));
-    await draw(s.tasks.map((t) => (t.number === 12 ? task(12, "上線") : t.number === 20 ? task(20, "入口") : t)), s.relations);
+    await draw(s.tasks.map((t) => (t.number === 12 ? task(12, "上線") : t.number === 20 ? task(20, "分辨") : t)), s.relations);
     expect(markOf(12)).toBe("子");
     expect(cardOf(12).closest("[data-box]")!.getAttribute("data-box")).toBe("上線");
     expect(dimmed(20)).toBe(true);

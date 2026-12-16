@@ -8,7 +8,7 @@ import { readUsageRounds, usageOf } from "./local/usage-rounds.ts";
 // usage-page 第 3 塊：預覽初始資料（design 第 10 節）。
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const SEED = join(ROOT, "seed");
-const STATIONS = ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"] as const;
+const STATIONS = ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"] as const;
 const NOW =Date.parse(readFileSync(join(SEED, "now.txt"), "utf8").trim());
 
 describe("seed 的用量初始資料", () => {

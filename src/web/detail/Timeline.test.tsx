@@ -47,7 +47,7 @@ async function mount(stations: StationView[]): Promise<HTMLElement> {
 
 describe("Timeline", () => {
   it("沒有任何標籤事件時寫「沒有標籤紀錄」，跟標題同一個詞", async () => {
-    const host = await mount([view("入口", [])]);
+    const host = await mount([view("分辨", [])]);
     expect(host.textContent).toContain("沒有標籤紀錄");
     expect(host.querySelector("section")?.getAttribute("aria-label")).toBe("標籤紀錄");
     expect(host.querySelectorAll("[data-row]").length).toBe(0);
@@ -55,11 +55,11 @@ describe("Timeline", () => {
   it("列由舊到新，每一列有時間、站、誰、貼上或撕掉、標籤", async () => {
     const host = await mount([
       view("實作", [{ at: "2026-01-03T00:00:00Z", actor: "worker", action: "unlabeled", label: "fac-ready" }]),
-      view("入口", [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }]),
+      view("分辨", [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }]),
     ]);
     const rows = [...host.querySelectorAll<HTMLElement>("[data-row]")];
     expect(rows.length).toBe(2);
-    expect(rows[0]!.textContent).toContain("入口");
+    expect(rows[0]!.textContent).toContain("分辨");
     expect(rows[0]!.textContent).toContain("owner");
     expect(rows[0]!.textContent).toContain("貼上");
     expect(rows[0]!.textContent).toContain("fac-triage");
@@ -69,10 +69,10 @@ describe("Timeline", () => {
     expect(rows[1]!.textContent).toContain("fac-ready");
   });
   it("每一列的站名前面有圖示，字不變", async () => {
-    const host = await mount([view("入口", [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }])]);
+    const host = await mount([view("分辨", [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }])]);
     const name = host.querySelector("[data-row] .station-name")!;
     expect(name.firstElementChild!.tagName.toLowerCase()).toBe("svg");
-    expect(name.textContent).toBe("入口");
+    expect(name.textContent).toBe("分辨");
   });
   it("沒有站別的那一列不畫圖示", async () => {
     const host = await mount([view("" as Station, [{ at: "2026-01-02T00:00:00Z", actor: "owner", action: "labeled", label: "fac-triage" }])]);

@@ -19,7 +19,7 @@ export const NOTE_OF_NO_SKILL: Record<string, string> = {
 
 const NONE = "沒有";
 // 站的先後。往前一步只看排在後面的站，回頭的路（審查→實作 等）不算。
-const ORDER: Station[] = ["入口", "分辨", "規格", "實作", "審查", "驗證", "上線", "監控"];
+const ORDER: Station[] = ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"];
 const WHO: Record<TaskState, string> = { running: "工人", waiting: "廠主", queued: "派工" };
 
 const isStation = (n: PathNode | null): n is Station => n !== null && (ORDER as string[]).includes(n);

@@ -1,14 +1,10 @@
 import { readJsonCached } from "./fs-cache.ts";
-import type { StandingRuns, Station } from "../../shared/model.ts";
-import { STATION_SKILL } from "../line/table.ts";
+import type { StandingRuns } from "../../shared/model.ts";
+import { STATION_SKILL, stationOfSkill } from "../line/table.ts";
 
 // 站內時間的來源：派工記的 .factory/dispatch-running.json（腳手架 #145）。
 // 形狀 {"<任務編號>": {"skill", "signature", "started"}}，started 是 UTC。只讀，不寫入。
 // 監控站的鍵是 monitor，不是任務編號，略過。
-
-const STATION_OF_SKILL = new Map<string, Station>(
-  (Object.keys(STATION_SKILL) as Station[]).map((s) => [STATION_SKILL[s], s]),
-);
 
 // 每一次呼叫重讀，不快取。檔案不在是沒有人在跑（ok: true）；讀得到但壞掉、或讀不了，回 ok: false。
 export function readRuns(path: string): Pick<StandingRuns, "ok" | "runs"> {
@@ -28,8 +24,8 @@ export function readRuns(path: string): Pick<StandingRuns, "ok" | "runs"> {
     if (!Number.isSafeInteger(task)) continue;
     const { skill, started } = value as { skill?: unknown; started?: unknown };
     if (typeof skill !== "string" || typeof started !== "string") continue;
-    const station = STATION_OF_SKILL.get(skill);
-    if (station === undefined) continue;
+    const station = stationOfSkill(skill);
+    if (station === null) continue;
     const at = Date.parse(started);
     if (Number.isNaN(at)) continue;
     runs.push({ task, station, started_at: new Date(at).toISOString() });

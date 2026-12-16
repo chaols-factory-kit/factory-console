@@ -10,7 +10,7 @@ import { reloadPage, SendStatus } from "./common.tsx";
 
 type SendFn = (path: string, body: unknown) => Promise<EventResult>;
 
-// 入口：標題、內文，與「照預設，還是這筆另外設」。
+// 新任務：標題、內文，與「照預設，還是這筆另外設」。
 // 照預設不帶任何標籤；另外設只帶一個模式標籤，不帶狀態標籤（狀態標籤由工人整理）。
 // settings 沒給就用 App 讀的那一份（GateSettingsContext）；沒有或 null 是讀不到，只能照預設。
 // onDirtyChange：標題或內文有字就通知 true，都空就 false（視窗用它決定點外面關不關）。
