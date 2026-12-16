@@ -3,6 +3,7 @@ import "@xyflow/react/dist/style.css";
 import "@fontsource/space-grotesk/latin-600.css";
 import "./styles.css";
 import "./mobile/mobile.css";
+import "./updatelog/updatelog.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { Providers } from "./Providers.tsx";

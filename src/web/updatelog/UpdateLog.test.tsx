@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
+import { readFileSync, readdirSync } from "node:fs";
 import { act } from "react";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecFeature } from "../../shared/model.ts";
-import type { UpdateLogItem } from "../../shared/update-log.ts";
+import type { EvidenceRef, UpdateLogItem } from "../../shared/update-log.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { UpdateLog } from "./UpdateLog.tsx";
 import { UpdateLogDetail } from "./UpdateLogDetail.tsx";
+import { clampZoom } from "./Lightbox.tsx";
+import { POLL_MAX } from "./useUpdateLogFeed.ts";
+import { resetViewState } from "./viewState.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -22,47 +27,59 @@ beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
+let scrollTo: ReturnType<typeof vi.fn>;
+
 beforeEach(() => {
   window.history.replaceState(null, "", "#/update-log");
+  resetViewState();
+  scrollTo = vi.fn();
+  window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
 });
 
 afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-const at = (d: number, h: number): string => new Date(2026, 11, d, h).toISOString();
+// 2026-12-16 是週三，12-14 是那一週的週一。用本機時間造，跟畫面分日同一個時區。
+const at = (m: number, d: number, h: number): string => new Date(2026, m - 1, d, h).toISOString();
 
 function item(issue: number, over: Partial<UpdateLogItem> = {}): UpdateLogItem {
-  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", shipped_at: at(15, 12), spec: null, minor: false, missing: false, evidence: [], ...over };
+  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", shipped_at: at(12, 15, 12), spec: null, minor: false, missing: false, evidence: [], ...over };
 }
+const ev = (n: string, kind: "image" | "video" = "image"): EvidenceRef => ({ pull: 7, path: `abc1234/shots/${n}`, kind, name: n });
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+type Extra = { refreshing?: boolean; built_at?: string; refresh_error?: { at: string; message: string } | null };
 
-function stubApi(items: UpdateLogItem[] | Response, extra: (url: string) => Response | undefined = () => undefined) {
+function stubApi(items: UpdateLogItem[] | Response, extra: (url: string) => Response | undefined = () => undefined, meta: Extra = {}) {
   const fn = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     const e = extra(url);
     if (e) return e;
-    if (url === "/api/update-log") return items instanceof Response ? items : json({ items });
+    if (url === "/api/update-log")
+      return items instanceof Response ? items : json({ items, built_at: meta.built_at ?? at(12, 16, 9), refreshing: meta.refreshing ?? false, refresh_error: meta.refresh_error ?? null });
     return new Response("找不到", { status: 404 });
   });
   vi.stubGlobal("fetch", fn);
   return fn;
 }
 
-async function mount(node: React.ReactNode): Promise<HTMLElement> {
+async function mount(node: React.ReactNode): Promise<{ host: HTMLElement; root: Root }> {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
     root.render(<TestShell>{node}</TestShell>);
   });
-  return host;
+  return { host, root };
 }
+const mountHost = async (node: React.ReactNode): Promise<HTMLElement> => (await mount(node)).host;
 
 const click = async (el: Element | null | undefined): Promise<void> => {
+  expect(el, "要點的東西不在畫面上").toBeTruthy();
   await act(async () => {
     (el as HTMLElement).click();
   });
@@ -76,123 +93,457 @@ async function typeInto(input: HTMLInputElement, value: string): Promise<void> {
   });
 }
 
-const filterBtn = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
-  [...host.querySelectorAll<HTMLButtonElement>(".ul-filter")].find((b) => b.textContent === label);
-const days = (host: HTMLElement): string[] => [...host.querySelectorAll("section.ul-day h2")].map((h) => h.textContent ?? "");
-const entries = (host: HTMLElement): string[] => [...host.querySelectorAll(".ul-entry")].map((e) => e.getAttribute("data-issue") ?? "");
+const byText = (host: ParentNode, sel: string, text: string): HTMLElement | undefined =>
+  [...host.querySelectorAll<HTMLElement>(sel)].find((b) => (b.textContent ?? "").trim().startsWith(text));
+const issues = (host: HTMLElement): string[] => [...host.querySelectorAll(".ul-row")].map((e) => e.getAttribute("data-issue") ?? "");
+const search = (host: HTMLElement): HTMLInputElement => host.querySelector<HTMLInputElement>('input[type="search"]')!;
 
-describe("更新日誌清單", () => {
-  it("本機時區分日，跨午夜的兩則在不同天，新的在上", async () => {
-    stubApi([item(2, { shipped_at: new Date(2026, 11, 16, 0, 30).toISOString() }), item(1, { shipped_at: new Date(2026, 11, 15, 23, 30).toISOString() })]);
-    const host = await mount(<UpdateLog />);
-    expect(days(host)).toEqual(["12 月 16 日（三）", "12 月 15 日（二）"]);
-    expect(host.querySelector('[data-issue="2"] a')!.getAttribute("href")).toBe("#/update-log/2");
+describe("一列", () => {
+  it("沒有頁面標題；一列由左到右是類型、標題、縮圖、動作鈕；不顯示編號、沒有副標、沒有「細節」與 >", async () => {
+    stubApi([item(7, { kind: "bug", title: "修好了", evidence: [ev("a.png")] })]);
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelector("h1")).toBeNull();
+    const row = host.querySelector(".ul-row")!;
+    const order = ["ul-kind", "ul-x", "ul-ms", "ul-go"];
+    expect([...row.children].map((c) => order.find((k) => c.classList.contains(k)))).toEqual(order);
+    expect(row.textContent).toContain("修錯");
+    expect(row.textContent).toContain("修好了");
+    expect(row.textContent).not.toContain("#7");
+    expect(row.textContent).not.toContain("說明7");
+    expect(row.textContent).not.toContain("細節");
+    expect(row.textContent).not.toContain(">");
   });
 
-  it("四個篩選預設是全部；一則顯示標題、說明、類型、編號", async () => {
-    stubApi([item(7, { kind: "bug" })]);
-    const host = await mount(<UpdateLog />);
-    expect([...host.querySelectorAll(".ul-filter")].map((b) => b.textContent)).toEqual(["全部", "功能", "修錯", "文案"]);
-    expect(filterBtn(host, "全部")!.getAttribute("aria-pressed")).toBe("true");
-    const e = host.querySelector(".ul-entry")!;
-    expect(e.textContent).toContain("標題7");
-    expect(e.textContent).toContain("說明7");
-    expect(e.textContent).toContain("修錯");
-    expect(e.textContent).toContain("#7");
+  it("點標題原地展開說明，再點收起", async () => {
+    stubApi([item(1)]);
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelector(".ul-body")).toBeNull();
+    const t = host.querySelector<HTMLElement>("button.ul-t")!;
+    expect(t.getAttribute("aria-expanded")).toBe("false");
+    await click(t);
+    expect(host.querySelector(".ul-body")!.textContent).toBe("說明1");
+    expect(host.querySelector("button.ul-t")!.getAttribute("aria-expanded")).toBe("true");
+    await click(host.querySelector("button.ul-t"));
+    expect(host.querySelector(".ul-body")).toBeNull();
   });
 
-  it("類型篩選：只剩那一類；沒有符合寫「沒有符合的更新」", async () => {
-    stubApi([item(1, { kind: "feature" }), item(2, { kind: "bug" })]);
-    const host = await mount(<UpdateLog />);
-    await click(filterBtn(host, "修錯"));
-    expect(entries(host)).toEqual(["2"]);
-    await click(filterBtn(host, "文案"));
-    expect(host.textContent).toContain("沒有符合的更新");
-    expect(window.location.hash).toBe("#/update-log?kind=copy");
+  it("有規格寫「看規格」連到內頁；沒有寫「看任務」連到任務頁", async () => {
+    stubApi([item(1, { spec: "alpha" }), item(2, { spec: null, shipped_at: at(12, 15, 11) })]);
+    const host = await mountHost(<UpdateLog />);
+    const a = host.querySelector<HTMLAnchorElement>('[data-issue="1"] .ul-go')!;
+    expect(a.textContent).toBe("看規格");
+    expect(a.getAttribute("href")).toBe("#/update-log/1");
+    const b = host.querySelector<HTMLAnchorElement>('[data-issue="2"] .ul-go')!;
+    expect(b.textContent).toBe("看任務");
+    expect(b.getAttribute("href")).toBe("#/task/2");
   });
 
-  it("搜尋比對標題、說明與編號", async () => {
-    stubApi([item(10, { title: "橫幅" }), item(11, { summary: "含橫幅二字" }), item(12, { title: "別的" })]);
-    const host = await mount(<UpdateLog />);
-    const input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
-    await typeInto(input, "橫幅");
-    expect(entries(host)).toEqual(["10", "11"]);
-    await typeInto(input, "#12");
-    expect(entries(host)).toEqual(["12"]);
-    await typeInto(input, "12");
-    expect(entries(host)).toEqual(["12"]);
-  });
-
-  it("一天超過 8 則：先 8 則，「再看 N 則」展開", async () => {
-    stubApi(Array.from({ length: 11 }, (_, i) => item(100 + i)));
-    const host = await mount(<UpdateLog />);
-    expect(entries(host)).toHaveLength(8);
-    const more = host.querySelector<HTMLButtonElement>(".ul-more")!;
-    expect(more.textContent).toBe("再看 3 則");
-    await click(more);
-    expect(entries(host)).toHaveLength(11);
-    expect(host.querySelector(".ul-more")).toBeNull();
-  });
-
-  it("小事收合；點開才看到；一般的則的那天標題是「另外修了 N 件小事」", async () => {
-    stubApi([item(1), item(2, { minor: true, summary: "" }), item(3, { minor: true, summary: "" })]);
-    const host = await mount(<UpdateLog />);
-    const toggle = host.querySelector<HTMLButtonElement>(".ul-minor-toggle")!;
-    expect(toggle.textContent).toBe("另外修了 2 件小事");
-    expect(host.querySelector<HTMLElement>(".ul-minor-list")!.hidden).toBe(true);
-    await click(toggle);
-    expect(host.querySelector<HTMLElement>(".ul-minor-list")!.hidden).toBe(false);
-    expect(host.querySelectorAll(".ul-minor-row")).toHaveLength(2);
-  });
-
-  it("只有小事的一天：標題是「修了 N 件小事」", async () => {
-    stubApi([item(2, { minor: true }), item(3, { minor: true })]);
-    const host = await mount(<UpdateLog />);
-    expect(host.querySelector(".ul-minor-toggle")!.textContent).toBe("修了 2 件小事");
-    expect(host.querySelector(".ul-list")).toBeNull();
-  });
-
-  it("有字時：有符合的那天小事自動展開、N 是符合件數；沒符合的那天不顯示", async () => {
-    stubApi([
-      item(1, { shipped_at: at(16, 9), minor: true, title: "改字甲" }),
-      item(2, { shipped_at: at(16, 8), minor: true, title: "改字乙" }),
-      item(3, { shipped_at: at(16, 7), minor: true, title: "別的" }),
-      item(4, { shipped_at: at(15, 9), title: "無關" }),
-    ]);
-    const host = await mount(<UpdateLog />);
-    await typeInto(host.querySelector<HTMLInputElement>('input[type="search"]')!, "改字");
-    expect(days(host)).toEqual(["12 月 16 日（三）"]);
-    expect(host.querySelector(".ul-minor-toggle")!.textContent).toBe("修了 2 件小事");
-    expect(host.querySelector<HTMLElement>(".ul-minor-list")!.hidden).toBe(false);
-  });
-
-  it("漏寫的則仍列出，標題是原本的標題", async () => {
+  it("沒有說明的則（漏寫）仍列出，標題是原本的標題，不能展開", async () => {
     stubApi([item(9, { title: "原本的標題", summary: "", missing: true })]);
-    const host = await mount(<UpdateLog />);
+    const host = await mountHost(<UpdateLog />);
     expect(host.querySelector('[data-missing="true"]')!.textContent).toContain("原本的標題");
+    expect(host.querySelector("button.ul-t")).toBeNull();
+  });
+});
+
+describe("分週", () => {
+  const items = [
+    item(3, { shipped_at: at(12, 16, 10) }),
+    item(2, { shipped_at: at(12, 14, 10) }),
+    // 12/7–12/13 沒有資料
+    item(1, { shipped_at: at(11, 30, 10) }),
+  ];
+
+  it("一週一頁，最新的一週先顯示；翻到下一頁跳過沒有資料的週", async () => {
+    stubApi(items);
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["3", "2"]);
+    expect(host.querySelector(".ul-week")!.textContent).toBe("12/14 – 12/20");
+    expect(byText(host, ".ul-pager button", "‹ 較新一週")!.hasAttribute("disabled")).toBe(true);
+    await click(byText(host, ".ul-pager button", "較舊一週"));
+    expect(issues(host)).toEqual(["1"]);
+    expect(host.querySelector(".ul-week")!.textContent).toBe("11/30 – 12/6");
+    expect(byText(host, ".ul-pager button", "較舊一週")!.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("週的下拉只列有資料的週，點了就跳過去", async () => {
+    stubApi(items);
+    const host = await mountHost(<UpdateLog />);
+    await click(host.querySelector(".ul-week"));
+    expect([...host.querySelectorAll(".ul-opt")].map((o) => o.textContent)).toEqual(["12/14 – 12/202 則", "11/30 – 12/61 則"]);
+    await click(host.querySelectorAll(".ul-opt")[1]);
+    expect(issues(host)).toEqual(["1"]);
+  });
+
+  it("跨午夜的兩則在不同天", async () => {
+    stubApi([item(2, { shipped_at: new Date(2026, 11, 16, 0, 30).toISOString() }), item(1, { shipped_at: new Date(2026, 11, 15, 23, 30).toISOString() })]);
+    const host = await mountHost(<UpdateLog />);
+    expect([...host.querySelectorAll("section.ul-day h2")].map((h) => h.textContent)).toEqual(["12 月 16 日（三）　1 則", "12 月 15 日（二）　1 則"]);
+  });
+});
+
+describe("小事", () => {
+  const list = [item(1, { title: "重點甲" }), item(2, { title: "小事乙", minor: true, summary: "" }), item(3, { title: "小事丙", minor: true, summary: "" })];
+
+  it("收在當天最後一則重點下方；收合時看不到，展開才看到，不動捲動位置", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    const rest = host.querySelector<HTMLElement>(".ul-rest")!;
+    expect(rest.textContent).toBe("還有 2 則");
+    expect(rest.nextElementSibling!.hasAttribute("hidden")).toBe(true);
+    scrollTo.mockClear();
+    await click(rest);
+    expect(host.querySelector(".ul-rest")!.textContent).toBe("收起這 2 則");
+    expect(host.querySelector(".ul-rest")!.nextElementSibling!.hasAttribute("hidden")).toBe(false);
+    expect(host.querySelectorAll(".ul-row.minor")).toHaveLength(2);
+    await click(host.querySelector(".ul-rest"));
+    expect(host.querySelector(".ul-rest")!.textContent).toBe("還有 2 則");
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(host.textContent).not.toMatch(/修了 \d+ 件小事/);
+  });
+
+  it("只有小事的那天直接列，沒有收合鈕", async () => {
+    stubApi([item(2, { minor: true }), item(3, { minor: true })]);
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelector(".ul-rest")).toBeNull();
+    expect(issues(host)).toEqual(["2", "3"]);
+  });
+
+  it("篩選或搜尋時小事直接列", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    await typeInto(search(host), "小事");
+    expect(host.querySelector(".ul-rest")).toBeNull();
+    expect(issues(host)).toEqual(["2", "3"]);
+  });
+});
+
+describe("篩選與搜尋", () => {
+  const list = [
+    item(1, { kind: "feature", shipped_at: at(12, 16, 10), evidence: [ev("a.png")] }),
+    item(2, { kind: "bug", shipped_at: at(12, 16, 9), evidence: [ev("a.webm", "video")] }),
+    item(3, { kind: "copy", shipped_at: at(12, 8, 9), evidence: [] }),
+  ];
+
+  it("類型多選，清除之後回到全部", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    await click(byText(host, ".ul-ctl", "類型"));
+    const boxes = [...host.querySelectorAll<HTMLInputElement>('.ul-pop input[type="checkbox"]')];
+    await click(boxes[0]);
+    await click(host.querySelectorAll<HTMLInputElement>('.ul-pop input[type="checkbox"]')[1]);
+    // 篩選時跨週一起列
+    expect(issues(host)).toEqual(["1", "2"]);
+    expect(window.location.hash).toBe("#/update-log?kind=feature%2Cbug");
+    await click(host.querySelector(".ul-clear"));
+    // 沒有條件了：回到只看最新的一週，第 3 則在較舊的週
+    expect(issues(host)).toEqual(["1", "2"]);
+    expect(window.location.hash).toBe("#/update-log");
+  });
+
+  it("證據：有截圖、有錄影、沒有證據", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    await click(byText(host, ".ul-ctl", "證據"));
+    const labels = [...host.querySelectorAll(".ul-pop .ul-opt-row")].map((l) => l.textContent);
+    expect(labels).toEqual(["有截圖1", "有錄影1", "沒有證據1"]);
+    await click(host.querySelectorAll('.ul-pop input[type="checkbox"]')[2]);
+    expect(issues(host)).toEqual(["3"]);
+  });
+
+  it("搜尋比對標題、說明、任務編號", async () => {
+    stubApi([item(10, { title: "橫幅" }), item(11, { summary: "含橫幅二字", shipped_at: at(12, 15, 11) }), item(12, { shipped_at: at(12, 15, 10) })]);
+    const host = await mountHost(<UpdateLog />);
+    await typeInto(search(host), "橫幅");
+    expect(issues(host)).toEqual(["10", "11"]);
+    await typeInto(search(host), "#12");
+    expect(issues(host)).toEqual(["12"]);
+    await typeInto(search(host), "12");
+    expect(issues(host)).toEqual(["12"]);
+  });
+
+  it("篩選時不翻頁，寫共幾則；沒有符合寫「沒有符合的更新」", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    await typeInto(search(host), "標題");
+    expect(host.querySelector(".ul-pager")!.textContent).toBe("共 3 則");
+    expect(host.querySelector("nav.ul-pager")).toBeNull();
+    await typeInto(search(host), "不存在的字");
+    expect(host.textContent).toContain("沒有符合的更新");
+    expect(host.querySelector(".ul-card")).toBeNull();
+  });
+
+  it("網址帶著篩選進來：還原", async () => {
+    window.history.replaceState(null, "", "#/update-log?kind=copy");
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["3"]);
   });
 
   it("空的寫「還沒有更新」", async () => {
     stubApi([]);
-    expect((await mount(<UpdateLog />)).textContent).toContain("還沒有更新");
+    expect((await mountHost(<UpdateLog />)).textContent).toContain("還沒有更新");
+  });
+});
+
+describe("縮圖", () => {
+  class FakeRO {
+    static all = new Set<FakeRO>();
+    constructor(private cb: (e: { contentRect: { width: number } }[]) => void) {
+      FakeRO.all.add(this);
+    }
+    observe(): void {}
+    disconnect(): void {
+      FakeRO.all.delete(this);
+    }
+    static resize(w: number): void {
+      for (const r of FakeRO.all) r.cb([{ contentRect: { width: w } }]);
+    }
+  }
+  beforeEach(() => {
+    FakeRO.all.clear();
+    vi.stubGlobal("ResizeObserver", FakeRO);
   });
 
-  it("讀取失敗用 role=alert 帶原因，不畫部分資料", async () => {
+  const six = ["1", "2", "3", "4", "5", "6"].map((n) => ev(`${n}.png`));
+
+  it("沒有證據的一列沒有縮圖容器", async () => {
+    stubApi([item(1, { evidence: [] })]);
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelector(".ul-thumbs")).toBeNull();
+  });
+
+  it("縮圖 lazy；錄影 preload=none 並留一格；+N 隨寬度變", async () => {
+    stubApi([item(1, { evidence: [...six, ev("v.webm", "video")] })]);
+    const host = await mountHost(<UpdateLog />);
+    // 還量不到寬度：先放 4 格（3 張加 +N），錄影擠掉最後一張
+    expect(host.querySelectorAll(".ul-thumbs .ul-thumb:not(.more)")).toHaveLength(3);
+    expect(host.querySelector(".ul-thumbs .ul-thumb.play video")!.getAttribute("preload")).toBe("none");
+    expect(host.querySelector(".ul-thumbs img")!.getAttribute("loading")).toBe("lazy");
+    expect(host.querySelector(".ul-thumb.more")!.textContent).toBe("+4");
+    await act(async () => FakeRO.resize(234));
+    expect(host.querySelector(".ul-thumb.more")!.textContent).toBe("+5");
+    expect(host.querySelector(".ul-thumbs .ul-thumb.play")).not.toBeNull();
+    await act(async () => FakeRO.resize(468));
+    expect(host.querySelector(".ul-thumb.more")!.textContent).toBe("+2");
+  });
+});
+
+describe("燈箱", () => {
+  const three = [ev("a.png"), ev("b.png"), ev("c.webm", "video")];
+  const open = async (index = 1): Promise<{ host: HTMLElement; thumb: HTMLElement }> => {
+    stubApi([item(1, { title: "有圖", evidence: three })]);
+    const host = await mountHost(<UpdateLog />);
+    const thumb = host.querySelector<HTMLElement>(`.ul-thumbs [data-index="${index}"]`)!;
+    thumb.focus();
+    await click(thumb);
+    return { host, thumb };
+  };
+  const dlg = (): HTMLElement | null => document.querySelector<HTMLElement>('[role="dialog"]');
+  const counter = (): string => dlg()!.querySelector(".ul-lh span")!.textContent ?? "";
+
+  it("縮放範圍 1 到 8", () => {
+    expect(clampZoom(0.2)).toBe(1);
+    expect(clampZoom(3)).toBe(3);
+    expect(clampZoom(99)).toBe(8);
+  });
+
+  it("從點的那一張開始；按鈕與左右鍵切換；側欄點了跳過去", async () => {
+    await open(1);
+    expect(counter()).toBe("2 / 3");
+    expect(dlg()!.querySelector(".ul-view img")!.getAttribute("src")).toBe("/api/pulls/7/evidence/abc1234/shots/b.png");
+    await click(dlg()!.querySelector('[aria-label="上一張"]'));
+    expect(counter()).toBe("1 / 3");
+    expect(dlg()!.querySelector<HTMLButtonElement>('[aria-label="上一張"]')!.disabled).toBe(true);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    });
+    expect(counter()).toBe("2 / 3");
+    await click(dlg()!.querySelectorAll(".ul-sb")[2]);
+    expect(counter()).toBe("3 / 3");
+    expect(dlg()!.querySelector<HTMLButtonElement>('[aria-label="下一張"]')!.disabled).toBe(true);
+  });
+
+  it("影片：播放列在會縮放的容器外面", async () => {
+    await open(2);
+    const d = dlg()!;
+    expect(d.querySelector(".ul-xf video")).not.toBeNull();
+    expect(d.querySelector(".ul-vc")).not.toBeNull();
+    expect(d.querySelector(".ul-xf")!.contains(d.querySelector(".ul-vc"))).toBe(false);
+  });
+
+  it("縮放到上限與下限就停；切換時重置", async () => {
+    await open(0);
+    const zoom = (): string => dlg()!.querySelector(".ul-view")!.getAttribute("data-zoom")!;
+    for (let i = 0; i < 12; i++) await click(dlg()!.querySelector('[aria-label="放大"]'));
+    expect(zoom()).toBe("8.00");
+    for (let i = 0; i < 12; i++) await click(dlg()!.querySelector('[aria-label="縮小"]'));
+    expect(zoom()).toBe("1.00");
+    await click(dlg()!.querySelector('[aria-label="放大"]'));
+    await click(dlg()!.querySelector('[aria-label="下一張"]'));
+    expect(zoom()).toBe("1.00");
+  });
+
+  it("Esc 關閉，焦點回到點的那個縮圖", async () => {
+    const { thumb } = await open(1);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(dlg()).toBeNull();
+    expect(document.activeElement).toBe(thumb);
+  });
+
+  it("點燈箱外面（圖旁邊的空地）關閉", async () => {
+    await open(0);
+    await click(dlg()!.querySelector(".ul-view"));
+    expect(dlg()).toBeNull();
+  });
+
+  it("檔案讀不到：那一格寫讀不到，不是空白", async () => {
+    await open(0);
+    await act(async () => {
+      dlg()!.querySelector(".ul-view img")!.dispatchEvent(new Event("error"));
+    });
+    expect(dlg()!.querySelector('.ul-view [role="alert"]')!.textContent).toContain("讀不到");
+  });
+
+  it("點 +N 從第一張沒露出來的開始", async () => {
+    const many = Array.from({ length: 7 }, (_, i) => ev(`${i}.png`));
+    stubApi([item(1, { evidence: many })]);
+    const host = await mountHost(<UpdateLog />);
+    await click(host.querySelector(".ul-thumb.more"));
+    expect(counter()).toBe("4 / 7");
+  });
+});
+
+describe("讀取畫面與失敗", () => {
+  it("讀取中用首頁同一套進度條與關鍵詞說明", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelector(".loading-screen .progress")).not.toBeNull();
+    // 列的是 /api/update-log 背後讀的三項
+    expect([...host.querySelectorAll(".loading-screen .now .nm, .loading-screen [data-key]")].length).toBeGreaterThan(0);
+    expect(host.textContent).toContain("正在讀取工廠");
+    expect(host.querySelector(".ul-row")).toBeNull();
+  });
+
+  it("讀取失敗用 role=alert 帶原因，不是空清單", async () => {
     stubApi(new Response("讀取失敗：GitHub 回 500", { status: 502 }));
-    const host = await mount(<UpdateLog />);
+    const host = await mountHost(<UpdateLog />);
     const a = host.querySelector('[role="alert"]')!;
     expect(a.textContent).toContain("502");
     expect(a.textContent).toContain("GitHub 回 500");
-    expect(host.querySelector(".ul-entry")).toBeNull();
+    expect(host.textContent).not.toContain("還沒有更新");
+    expect(host.querySelector(".ul-row")).toBeNull();
+  });
+});
+
+describe("背景更新的顯示", () => {
+  it("refreshing：標「更新中」與 built_at；舊資料照舊顯示", async () => {
+    stubApi([item(1)], undefined, { refreshing: true, built_at: at(12, 16, 9) });
+    const host = await mountHost(<UpdateLog />);
+    const s = host.querySelector('[role="status"]')!;
+    expect(s.textContent).toContain("更新中");
+    expect(s.textContent).toContain("上次讀到 12/16 09:00");
+    expect(issues(host)).toEqual(["1"]);
+    // 不標成「剛讀到」
+    expect(s.textContent).not.toContain("剛");
   });
 
-  it("只叫一次 /api/update-log，之後不再讀", async () => {
-    const f = stubApi([item(1)]);
-    await mount(<UpdateLog />);
+  it("沒在更新也沒失敗：不顯示狀態列", async () => {
+    stubApi([item(1)]);
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it("refresh_error：寫更新失敗、時間與原因，繼續顯示舊資料", async () => {
+    stubApi([item(1)], undefined, { refresh_error: { at: at(12, 16, 10), message: "GitHub 回 500" } });
+    const host = await mountHost(<UpdateLog />);
+    const s = host.querySelector('[role="status"]')!;
+    expect(s.textContent).toContain("更新失敗（12/16 10:00）");
+    expect(s.textContent).toContain("GitHub 回 500");
+    expect(s.textContent).toContain("上次讀到 12/16 09:00");
+    expect(issues(host)).toEqual(["1"]);
+  });
+
+  it("一直在更新：每 2 秒再讀，開頁後 60 秒內最多 16 次 GET", async () => {
+    vi.useFakeTimers();
+    const f = stubApi([item(1)], undefined, { refreshing: true });
+    await mountHost(<UpdateLog />);
+    for (let i = 0; i < 40; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+    }
+    const gets = f.mock.calls.filter((c) => String(c[0]) === "/api/update-log").length;
+    expect(gets).toBe(POLL_MAX + 1);
+    expect(gets).toBeLessThanOrEqual(16);
+  });
+
+  it("更新完（refreshing 變假）就停，新資料換進來", async () => {
+    vi.useFakeTimers();
+    let done = false;
+    const fn = vi.fn(async () => json({ items: done ? [item(2)] : [item(1)], built_at: at(12, 16, 9), refreshing: !done, refresh_error: null }));
+    vi.stubGlobal("fetch", fn);
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["1"]);
+    expect(host.querySelector('[role="status"]')!.textContent).toContain("更新中");
+    done = true;
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 150));
+      await vi.advanceTimersByTimeAsync(2000);
     });
-    expect(f.mock.calls.filter((c) => String(c[0]) === "/api/update-log")).toHaveLength(1);
+    // 整份換掉：舊的那一則不見
+    expect(issues(host)).toEqual(["2"]);
+    const calls = fn.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(fn.mock.calls.length).toBe(calls);
+    expect(host.querySelector('[role="status"]')).toBeNull();
+  });
+});
+
+describe("返回位置", () => {
+  const list = [item(2, { shipped_at: at(12, 16, 10) }), item(1, { shipped_at: at(11, 30, 10), title: "舊週的一則" })];
+
+  it("離開再回來：頁、展開都還原（記憶體，不靠網址）", async () => {
+    stubApi(list);
+    const first = await mount(<UpdateLog />);
+    await click(byText(first.host, ".ul-pager button", "較舊一週"));
+    await click(first.host.querySelector("button.ul-t"));
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["1"]);
+    expect(host.querySelector(".ul-body")!.textContent).toBe("說明1");
+  });
+
+  it("離開再回來：篩選、搜尋與捲動位置還原", async () => {
+    stubApi(list);
+    const first = await mount(<UpdateLog />);
+    await typeInto(search(first.host), "舊週");
+    Object.defineProperty(window, "scrollY", { value: 320, configurable: true });
+    await act(async () => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    // 從規格頁回來，網址沒有查詢參數
+    window.history.replaceState(null, "", "#/update-log");
+    scrollTo.mockClear();
+    const host = await mountHost(<UpdateLog />);
+    expect(search(host).value).toBe("舊週");
+    expect(issues(host)).toEqual(["1"]);
+    expect(scrollTo).toHaveBeenCalledWith(0, 320);
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
+  it("程式碼沒有寫入 localStorage 或 sessionStorage", () => {
+    const dir = `${process.cwd()}/src/web/updatelog/`;
+    for (const f of readdirSync(dir).filter((n) => /\.(ts|tsx)$/.test(n) && !/\.test\./.test(n))) {
+      const src = readFileSync(`${dir}${f}`, "utf8");
+      expect(src, f).not.toMatch(/localStorage|sessionStorage/);
+    }
   });
 });
 
@@ -206,7 +557,7 @@ describe("更新日誌內頁", () => {
     stubApi([withSpec], (u) =>
       u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文"), "design.md": doc("設計內文"), "tasks.md": doc("拆單內文") })) : undefined,
     );
-    const host = await mount(<UpdateLogDetail number={5} raw="5" />);
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
     expect(host.querySelector("h1")!.textContent).toBe("有規格");
     expect(host.textContent).toContain("一句話");
     expect(host.textContent).toContain("12 月 15 日（二）上線");
@@ -224,20 +575,20 @@ describe("更新日誌內頁", () => {
 
   it("某一份文件讀不到：該分頁寫讀不到，不是空的", async () => {
     stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文") })) : undefined));
-    const host = await mount(<UpdateLogDetail number={5} raw="5" />);
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
     await click([...host.querySelectorAll('[role="tab"]')][1]);
     expect(host.querySelector('[role="tabpanel"] [role="alert"]')!.textContent).toContain("讀不到");
   });
 
   it("規格整份讀不到：寫原因", async () => {
     stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? new Response("x", { status: 500 }) : undefined));
-    const host = await mount(<UpdateLogDetail number={5} raw="5" />);
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
     expect(host.querySelector('[role="tabpanel"] [role="alert"]')!.textContent).toContain("HTTP 500");
   });
 
   it("沒規格：沒有「當時的規格」，有任務連結", async () => {
     stubApi([item(6, { spec: null })]);
-    const host = await mount(<UpdateLogDetail number={6} raw="6" />);
+    const host = await mountHost(<UpdateLogDetail number={6} raw="6" />);
     expect(host.textContent).not.toContain("當時的規格");
     expect(host.querySelector('a[href="#/task/6"]')).not.toBeNull();
   });
@@ -245,23 +596,22 @@ describe("更新日誌內頁", () => {
   it("返回鈕寫「更新日誌」，網址的篩選與搜尋還在", async () => {
     stubApi([item(6)]);
     window.history.replaceState(null, "", "#/update-log/6?kind=bug&q=%E5%AD%97");
-    const host = await mount(<UpdateLogDetail number={6} raw="6" />);
+    const host = await mountHost(<UpdateLogDetail number={6} raw="6" />);
     const back = host.querySelector<HTMLAnchorElement>(".ul-back")!;
     expect(back.textContent).toContain("更新日誌");
     expect(back.getAttribute("href")).toBe("#/update-log?kind=bug&q=%E5%AD%97");
   });
 
-  it("從帶篩選的清單點進內頁：連結帶著同一組查詢參數", async () => {
-    stubApi([item(1, { kind: "bug" })]);
-    const host = await mount(<UpdateLog />);
-    await click(filterBtn(host, "修錯"));
-    await typeInto(host.querySelector<HTMLInputElement>('input[type="search"]')!, "標");
-    expect(host.querySelector('[data-issue="1"] a')!.getAttribute("href")).toBe("#/update-log/1?kind=bug&q=%E6%A8%99");
+  it("從帶篩選的清單點「看規格」：連結帶著同一組查詢參數", async () => {
+    stubApi([item(1, { kind: "bug", spec: "alpha" })]);
+    const host = await mountHost(<UpdateLog />);
+    await typeInto(search(host), "標");
+    expect(host.querySelector('[data-issue="1"] .ul-go')!.getAttribute("href")).toBe("#/update-log/1?q=%E6%A8%99");
   });
 
   it("找不到那一則寫找不到；任務編號壞的也是", async () => {
     stubApi([item(1)]);
-    const host = await mount(<UpdateLogDetail number={null} raw="abc" />);
+    const host = await mountHost(<UpdateLogDetail number={null} raw="abc" />);
     expect(host.querySelector('[role="alert"]')!.textContent).toContain("找不到 #abc");
   });
 });

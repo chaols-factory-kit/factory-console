@@ -1,87 +1,41 @@
-import { Button, List, TextInput } from "@mantine/core";
-import { useId, type ReactNode } from "react";
+import { Button, Checkbox, TextInput, UnstyledButton } from "@mantine/core";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UpdateLogItem } from "../../shared/update-log.ts";
+import { LoadingScreen } from "../load/LoadingScreen.tsx";
+import { UPDATE_LOG_LOAD_KEYS } from "../load/pageNeeds.ts";
+import { initialLoad, type LoadState } from "../load/useLoad.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
-import { DAY_LIMIT, KIND_FILTERS, KIND_LABEL, dayLabel, itemHref, type DayGroup, type Query } from "./model.ts";
-import { useUpdateLog, type UpdateLogState } from "./useUpdateLog.ts";
+import { Lightbox } from "./Lightbox.tsx";
+import {
+  EMPTY_FILTER,
+  EVIDENCE_FILTERS,
+  KINDS,
+  KIND_FILTERS,
+  KIND_LABEL,
+  dayGroups,
+  dayLabel,
+  deskHref,
+  deskListHref,
+  filterItems,
+  isFilterActive,
+  parseFilter,
+  weekLabel,
+  weeksOf,
+  type DeskDay,
+  type EvidenceFilter,
+  type Filter,
+  type Query,
+} from "./model.ts";
+import { Thumbs } from "./Thumbs.tsx";
+import { type Feed, useUpdateLogFeed } from "./useUpdateLogFeed.ts";
+import { type UpdateLogState } from "./useUpdateLog.ts";
+import { viewState } from "./viewState.ts";
 
 export function KindTag({ kind }: { kind: UpdateLogItem["kind"] }): ReactNode {
   return <span className={`ul-kind ul-kind-${kind}`}>{KIND_LABEL[kind]}</span>;
 }
 
-// 一般的則：標題、說明、類型、編號。連到內頁，網址帶著目前的篩選與搜尋。
-function Entry({ item, query }: { item: UpdateLogItem; query: Query }): ReactNode {
-  return (
-    <li className="ul-entry" data-issue={item.issue} data-missing={item.missing ? "true" : undefined}>
-      <a className="ul-title" href={itemHref(item.issue, query)}>
-        {item.title}
-      </a>
-      {item.missing ? <span className="ul-missing">　還沒寫說明</span> : null}
-      {item.summary === "" ? null : <p className="ul-summary">{item.summary}</p>}
-      <span className="ul-meta">
-        <KindTag kind={item.kind} />
-        <span className="ul-issue">　#{item.issue}</span>
-      </span>
-    </li>
-  );
-}
-
-function MinorRow({ item, query }: { item: UpdateLogItem; query: Query }): ReactNode {
-  return (
-    <li className="ul-minor-row" data-issue={item.issue}>
-      <KindTag kind={item.kind} />
-      <a href={itemHref(item.issue, query)}>{item.title}</a>
-      <span className="ul-issue">　#{item.issue}</span>
-    </li>
-  );
-}
-
-function Day({ group, state }: { group: DayGroup; state: UpdateLogState }): ReactNode {
-  const { day, regular, minor } = group;
-  const open = state.isMinorOpen(day);
-  const all = state.isAllOpen(day);
-  const shown = all ? regular : regular.slice(0, DAY_LIMIT);
-  const rest = regular.length - shown.length;
-  const onlyMinor = regular.length === 0;
-  const minorId = useId();
-  return (
-    <section className="ul-day" aria-label={dayLabel(day)} data-day={day}>
-      <h2>{dayLabel(day)}</h2>
-      {shown.length === 0 ? null : (
-        <List className="ul-list" listStyleType="none">
-          {shown.map((i) => (
-            <Entry key={i.issue} item={i} query={state.query} />
-          ))}
-        </List>
-      )}
-      {rest > 0 ? (
-        <Button type="button" variant="subtle" className="ul-more" onClick={() => state.openAll(day)}>
-          再看 {rest} 則
-        </Button>
-      ) : null}
-      {minor.length === 0 ? null : (
-        <div className="ul-minor">
-          <Button
-            type="button"
-            variant="subtle"
-            className="ul-minor-toggle"
-            aria-expanded={open}
-            aria-controls={minorId}
-            onClick={() => state.toggleMinor(day)}
-          >
-            {onlyMinor ? `修了 ${minor.length} 件小事` : `另外修了 ${minor.length} 件小事`}
-          </Button>
-          <List id={minorId} className="ul-minor-list" listStyleType="none" hidden={!open}>
-            {minor.map((i) => (
-              <MinorRow key={i.issue} item={i} query={state.query} />
-            ))}
-          </List>
-        </div>
-      )}
-    </section>
-  );
-}
-
+// 手機（第 8 塊換掉之前）還在用的篩選列。
 export function Controls({ state }: { state: UpdateLogState }): ReactNode {
   return (
     <div className="ul-controls">
@@ -110,29 +64,338 @@ export function Controls({ state }: { state: UpdateLogState }): ReactNode {
   );
 }
 
-// 更新日誌：已上線的任務，依上線日（廠主本機時區）由新到舊。唯讀。
+export type { Query };
+
+const timeLabel = (iso: string): string => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+function toggled<T>(list: T[], v: T): T[] {
+  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+}
+
+// 一個多選的下拉。選項後面的數字是全部資料裡有幾則，不隨目前的條件變。
+function Menu<K extends string>(props: {
+  name: string;
+  options: { key: K; label: string; count: number }[];
+  selected: K[];
+  onToggle: (k: K) => void;
+  onClear: () => void;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  const labels = props.options.filter((o) => props.selected.includes(o.key)).map((o) => o.label);
+  return (
+    <div className="ul-dd">
+      <UnstyledButton type="button" className="ul-ctl" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {props.name}
+        {labels.length > 0 ? <em>{labels.join("、")}</em> : null}
+      </UnstyledButton>
+      {open ? (
+        <div className="ul-pop" role="group" aria-label={props.name}>
+          {props.options.map((o) => (
+            <div key={o.key} className="ul-opt-row">
+              <Checkbox label={o.label} checked={props.selected.includes(o.key)} onChange={() => props.onToggle(o.key)} />
+              <i>{o.count}</i>
+            </div>
+          ))}
+          <UnstyledButton type="button" className="ul-clear" onClick={props.onClear}>
+            清除
+          </UnstyledButton>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Row({
+  item,
+  filter,
+  expanded,
+  onToggle,
+  onOpen,
+}: {
+  item: UpdateLogItem;
+  filter: Filter;
+  expanded: boolean;
+  onToggle: () => void;
+  onOpen: (index: number, from: HTMLElement) => void;
+}): ReactNode {
+  const action =
+    item.spec !== null ? (
+      <a className="ul-go" href={deskHref(item.issue, filter)} aria-label={`看規格：${item.title}`}>
+        看規格
+      </a>
+    ) : (
+      <a className="ul-go" href={`#/task/${item.issue}`} aria-label={`看任務：${item.title}`}>
+        看任務
+      </a>
+    );
+  return (
+    <div className={item.minor ? "ul-row minor" : "ul-row"} data-issue={item.issue} data-missing={item.missing ? "true" : undefined}>
+      <KindTag kind={item.kind} />
+      {item.summary === "" ? (
+        <div className="ul-x ul-t">
+          <span>{item.title}</span>
+        </div>
+      ) : (
+        <UnstyledButton type="button" className="ul-x ul-t" aria-expanded={expanded} onClick={onToggle}>
+          <span>{item.title}</span>
+        </UnstyledButton>
+      )}
+      <div className="ul-ms">
+        <Thumbs evidence={item.evidence} onOpen={onOpen} />
+      </div>
+      {action}
+      {item.summary !== "" && expanded ? (
+        <div className="ul-body">
+          <p>{item.summary}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Day({
+  group,
+  filter,
+  open,
+  onFold,
+  expanded,
+  onToggle,
+  onOpen,
+}: {
+  group: DeskDay;
+  filter: Filter;
+  open: boolean;
+  onFold: () => void;
+  expanded: (issue: number) => boolean;
+  onToggle: (issue: number) => void;
+  onOpen: (item: UpdateLogItem, index: number, from: HTMLElement) => void;
+}): ReactNode {
+  const total = group.lead.length + group.minor.length;
+  const row = (i: UpdateLogItem): ReactNode => (
+    <Row key={i.issue} item={i} filter={filter} expanded={expanded(i.issue)} onToggle={() => onToggle(i.issue)} onOpen={(idx, from) => onOpen(i, idx, from)} />
+  );
+  return (
+    <section className="ul-day" aria-label={dayLabel(group.day)} data-day={group.day}>
+      <h2>
+        {dayLabel(group.day)}　{total} 則
+      </h2>
+      {group.lead.map(row)}
+      {group.fold ? (
+        <>
+          <UnstyledButton type="button" className="ul-rest" aria-expanded={open} onClick={onFold}>
+            {open ? `收起這 ${group.minor.length} 則` : `還有 ${group.minor.length} 則`}
+          </UnstyledButton>
+          <div hidden={!open}>{group.minor.map(row)}</div>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function Status({ feed }: { feed: Feed }): ReactNode {
+  if (feed.refresh_error === null && !feed.refreshing) return null;
+  return (
+    <p className="ul-status" role="status">
+      {feed.refreshing ? <span data-state="refreshing">更新中</span> : null}
+      {feed.refresh_error !== null ? (
+        <span data-state="refresh-error">
+          更新失敗（{timeLabel(feed.refresh_error.at)}）：{feed.refresh_error.message}
+        </span>
+      ) : null}
+      {feed.built_at !== null ? <span className="ul-built">　上次讀到 {timeLabel(feed.built_at)}</span> : null}
+    </p>
+  );
+}
+
+// 讀取畫面：跟首頁同一套進度條與關鍵詞說明。列的是 /api/update-log 背後讀的那幾項。
+function Loading(): ReactNode {
+  const state = useMemo<LoadState>(() => {
+    const s = initialLoad(performance.now());
+    return { ...s, lines: s.lines.map((l) => (UPDATE_LOG_LOAD_KEYS.includes(l.key) ? { ...l, state: "run", runAt: s.startedAt } : l)) };
+  }, []);
+  return <LoadingScreen state={state} only={UPDATE_LOG_LOAD_KEYS} />;
+}
+
+const initialFilter = (): Filter => {
+  const fromUrl = parseFilter(window.location.hash);
+  return isFilterActive(fromUrl) ? fromUrl : viewState.filter;
+};
+
+// 更新日誌（桌面）：已上線的任務，分週，一週一頁。唯讀。
 export function UpdateLog(): ReactNode {
-  const state = useUpdateLog();
-  useReadyWhen("update-log", state.items !== null || state.error !== null);
+  const feed = useUpdateLogFeed();
+  useReadyWhen("update-log", feed.items !== null || feed.error !== null);
+  const [filter, setFilterState] = useState<Filter>(initialFilter);
+  const [weekKey, setWeekKey] = useState<string | null>(viewState.week);
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set(viewState.expanded));
+  const [minorOpen, setMinorOpen] = useState<Set<string>>(() => new Set(viewState.minorOpen));
+  const [weekMenu, setWeekMenu] = useState(false);
+  const [box, setBox] = useState<{ item: UpdateLogItem; index: number; from: HTMLElement } | null>(null);
+  const restored = useRef(false);
+
+  const setFilter = useCallback((f: Filter) => {
+    setFilterState(f);
+    viewState.filter = f;
+    const target = deskListHref(f);
+    if (window.location.hash !== target && /^#\/update-log\/?(?:\?|$)/.test(window.location.hash)) window.history.replaceState(null, "", target);
+  }, []);
+
+  // 離開時的捲動位置放記憶體。
+  useEffect(() => {
+    const onScroll = (): void => {
+      viewState.scrollY = window.scrollY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => {
+    if (feed.items === null || restored.current) return;
+    restored.current = true;
+    if (viewState.scrollY > 0) window.scrollTo(0, viewState.scrollY);
+  }, [feed.items]);
+
+  const all = feed.items;
+  const hits = useMemo(() => (all === null ? [] : filterItems(all, filter)), [all, filter]);
+  const filtering = isFilterActive(filter);
+  const weeks = useMemo(() => weeksOf(hits), [hits]);
+  const wi = Math.max(0, weeks.findIndex((w) => w.start === weekKey));
+  const shown = filtering ? hits : (weeks[wi]?.items ?? []);
+  const days = useMemo(() => dayGroups(shown, filtering), [shown, filtering]);
+
+  const pick = (i: number): void => {
+    const w = weeks[i];
+    if (w === undefined) return;
+    setWeekKey(w.start);
+    viewState.week = w.start;
+    setWeekMenu(false);
+    window.scrollTo(0, 0);
+  };
+  const toggleExpanded = (issue: number): void => {
+    setExpanded((s) => {
+      const n = new Set(s);
+      if (!n.delete(issue)) n.add(issue);
+      viewState.expanded = n;
+      return n;
+    });
+  };
+  const toggleMinor = (day: string): void => {
+    setMinorOpen((s) => {
+      const n = new Set(s);
+      if (!n.delete(day)) n.add(day);
+      viewState.minorOpen = n;
+      return n;
+    });
+  };
+
+  if (feed.error !== null) {
+    return (
+      <div className="update-log">
+        <p role="alert">{feed.error}</p>
+      </div>
+    );
+  }
+  if (all === null) {
+    return (
+      <div className="update-log">
+        <Loading />
+      </div>
+    );
+  }
+
+  const countKind = (k: UpdateLogItem["kind"]): number => all.filter((i) => i.kind === k).length;
+  const countEv = (e: EvidenceFilter): number =>
+    all.filter((i) => (e === "none" ? i.evidence.length === 0 : i.evidence.some((x) => x.kind === (e === "image" ? "image" : "video")))).length;
+
   return (
     <div className="update-log">
-      <h1>更新日誌</h1>
-      {state.error !== null ? (
-        <p role="alert">{state.error}</p>
-      ) : state.items === null ? (
-        <p>讀取中</p>
+      <Status feed={feed} />
+      <div className="ul-bar">
+        <Menu
+          name="類型"
+          options={KINDS.map((k) => ({ key: k, label: KIND_LABEL[k], count: countKind(k) }))}
+          selected={filter.kinds}
+          onToggle={(k) => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}
+          onClear={() => setFilter({ ...filter, kinds: [] })}
+        />
+        <Menu
+          name="證據"
+          options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
+          selected={filter.evidence}
+          onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
+          onClear={() => setFilter({ ...filter, evidence: [] })}
+        />
+        <TextInput
+          className="ul-search"
+          classNames={{ input: "ul-ctl" }}
+          type="search"
+          aria-label="搜尋更新或編號"
+          placeholder="搜尋"
+          value={filter.q}
+          onChange={(e) => setFilter({ ...filter, q: e.target.value })}
+        />
+        {filtering ? (
+          <UnstyledButton type="button" className="ul-ctl" onClick={() => setFilter(EMPTY_FILTER)}>
+            清除全部
+          </UnstyledButton>
+        ) : null}
+      </div>
+      {all.length === 0 ? (
+        <p className="ul-empty">還沒有更新</p>
+      ) : days.length === 0 ? (
+        <p className="ul-empty">沒有符合的更新</p>
       ) : (
-        <>
-          <Controls state={state} />
-          {state.items.length === 0 ? (
-            <p>還沒有更新</p>
-          ) : state.days.length === 0 ? (
-            <p>沒有符合的更新</p>
-          ) : (
-            state.days.map((g) => <Day key={g.day} group={g} state={state} />)
-          )}
-        </>
+        <div className="ul-card">
+          {days.map((g) => (
+            <Day
+              key={g.day}
+              group={g}
+              filter={filter}
+              open={minorOpen.has(g.day)}
+              onFold={() => toggleMinor(g.day)}
+              expanded={(n) => expanded.has(n)}
+              onToggle={toggleExpanded}
+              onOpen={(item, index, from) => setBox({ item, index, from })}
+            />
+          ))}
+        </div>
       )}
+      {filtering ? (
+        hits.length > 0 ? (
+          <div className="ul-pager">
+            <span className="ul-n">共 {hits.length} 則</span>
+          </div>
+        ) : null
+      ) : weeks.length > 0 ? (
+        <nav className="ul-pager" aria-label="翻週">
+          <UnstyledButton type="button" className="ul-ctl" disabled={wi === 0} onClick={() => pick(wi - 1)}>
+            ‹ 較新一週
+          </UnstyledButton>
+          <div className="ul-dd">
+            <UnstyledButton type="button" className="ul-ctl ul-week" aria-haspopup="true" aria-expanded={weekMenu} onClick={() => setWeekMenu((o) => !o)}>
+              {weekLabel(weeks[wi]!.start)}
+            </UnstyledButton>
+            {weekMenu ? (
+              <div className="ul-pop up" role="group" aria-label="選一週">
+                {weeks.map((w, i) => (
+                  <UnstyledButton key={w.start} type="button" className="ul-opt" aria-current={i === wi} onClick={() => pick(i)}>
+                    {weekLabel(w.start)}
+                    <i>{w.items.length} 則</i>
+                  </UnstyledButton>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <UnstyledButton type="button" className="ul-ctl" disabled={wi >= weeks.length - 1} onClick={() => pick(wi + 1)}>
+            較舊一週 ›
+          </UnstyledButton>
+        </nav>
+      ) : null}
+      {box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </div>
   );
 }
