@@ -68,16 +68,17 @@
   - _Boundary: 外框與網址_
   - 驗證站證據：任務頁一排七格分頁、切站網址跟著變、上一頁回到產線頁
 
-- [ ] 4. 不等決定的站
-- [ ] 4.1 入口、分辨、實作、上線四個面板與一輪一段
+- [x] 4. 不等決定的站
+- [x] 4.1 入口、分辨、實作、上線四個面板與一輪一段
   - 新增 `stations/Intake.tsx`、`Triage.tsx`、`Implement.tsx`、`Ship.tsx`、`Rounds.tsx`，替換塊 3 的最小面板
   - 入口：`TaskBody`、`Relations`。分辨：類型、等級、分辨站留言（照抄，不另判簡單或複雜）。實作：PR、CI、head commit 碼與 PR 連結、上一輪被退回的 `risk_note`（沒有寫「沒有紀錄」）。上線：`useQueueTrail` 只在上線打開時讀，結果存 ref，切回不重讀；部署結果
   - `Rounds` 一輪一段，新的在上，舊的收合
   - 不顯示 exit code、變更清單、作者與時間
   - 可觀察完成狀態：元件測試涵蓋每站該有什麼、不該有什麼；請求預算測試數 `fetch`：沒開的站 0 次、合併佇列切走再切回仍 1 次、全頁 `/api/poll` 只有一個
+  - _偏離原計畫：①入口、分辨、實作、上線等你決定時，面板底下仍放 `Now`（決定的按鈕），第 5 塊換成底部動作列；不然塊 3 留下的按鈕會消失。②`Rounds` 用在實作站的「上一輪為什麼被退回」：現在 head commit 以外的各輪，新的在上展開、更舊的收合。③分辨與上線的標題旁問號借用「各站紀錄」「經過」，沒有新增區塊說明詞條。④`StationFoot` 的標籤紀錄只留時間、貼或撕、標籤名，不放帳號。⑤`mergeSlim.test.tsx` 的讀取點清單加三個檔案（`TaskPage.tsx`、`stations/Ship.tsx`、`stations/Triage.tsx`）。⑥`Relations` 從 `TaskTab.tsx` 抽成 `task/Relations.tsx`，第 6 塊刪 `TaskTab` 時才不會連它一起刪。_
   - _Requirements: 3.1, 3.2, 3.4, 3.7, 3.9, 3.10, 3.11, 4.1, 10.1, 10.2_
   - _Boundary: 不等決定的站_
-- [ ] 4.2 每一站最下面的收合紀錄
+- [x] 4.2 每一站最下面的收合紀錄
   - 新增 `StationFoot.tsx`：收合的動作紀錄、標籤紀錄；該站是 `current` 且在跑才多畫容器（`ContainerSlot`）
   - 可觀察完成狀態：測試涵蓋「預設收合」「在跑的 current 站有容器」「別的站沒有容器」
   - _Requirements: 3.8_
