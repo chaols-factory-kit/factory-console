@@ -7,6 +7,7 @@ import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts
 import { computeWaitingItems } from "../line/waiting.ts";
 import { readRelations } from "../routes/read.ts";
 import { createSeedSource, failSeedQueue } from "./seed.ts";
+import type { PullInfo } from "./types.ts";
 
 const SEED = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "seed");
 const src = createSeedSource(SEED);
@@ -82,6 +83,63 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
     expect(blob?.data.length).toBe(first.size);
     expect(await src.readEvidence(p.number, "../../issues.json")).toBeUndefined();
     expect(await src.readEvidence(p.number, "nope.png")).toBeUndefined();
+  });
+});
+
+describe("seed 來源：改了回傳值，下次再取不受影響", () => {
+  it("任務：改 labels 與欄位", async () => {
+    const s = createSeedSource(SEED);
+    const first = (await s.listTasks())[0]!;
+    const before = structuredClone(first);
+    first.labels.push("被改過");
+    first.title = "被改過";
+    const again = (await s.listTasks()).find((t) => t.number === before.number)!;
+    expect(again).toEqual(before);
+    const one = await s.getTask(before.number);
+    if (one.kind !== "found") throw new Error("應該找得到");
+    one.issue.labels.push("被改過");
+    const two = await s.getTask(before.number);
+    expect(two.kind === "found" && two.issue).toEqual(before);
+  });
+
+  it("PR：改 listPulls 與 getPull 的回傳值", async () => {
+    const s = createSeedSource(SEED);
+    const first = (await s.listPulls())[0]!;
+    const before = structuredClone(first);
+    first.title = "被改過";
+    first.comments.length = 0;
+    first.reviews.push({ ...(first.reviews[0] ?? {}) } as PullInfo["reviews"][number]);
+    const got = (await s.getPull(before.number))!;
+    got.title = "也被改過";
+    got.comments.length = 0;
+    expect(await s.getPull(before.number)).toEqual(before);
+    expect((await s.listPulls())[0]).toEqual(before);
+  });
+
+  it("時間線：改回傳的陣列與裡面的事件", async () => {
+    const s = createSeedSource(SEED);
+    const number = (await s.listTasks())[0]!.number;
+    const first = await s.getTimeline(number);
+    const before = structuredClone(first);
+    expect(before.length).toBeGreaterThan(0);
+    first.push(first[0]!);
+    Object.assign(first[0]!, { 被改過: true });
+    expect(await s.getTimeline(number)).toEqual(before);
+  });
+
+  it("合併佇列：改清單與經過", async () => {
+    const s = createSeedSource(SEED);
+    const q = await s.getMergeQueue();
+    if (q.status !== "ok") throw new Error("預覽應該有佇列");
+    const before = structuredClone(q.entries);
+    q.entries.pop();
+    const q2 = await s.getMergeQueue();
+    expect(q2.status === "ok" && q2.entries).toEqual(before);
+    const t = await s.getQueueTrail(203);
+    if (t.status !== "ok") throw new Error("應該讀得到");
+    t.events.length = 0;
+    const t2 = await s.getQueueTrail(203);
+    expect(t2.status === "ok" && t2.events).toHaveLength(22);
   });
 });
 

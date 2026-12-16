@@ -1,13 +1,19 @@
 // 檢查 seed/ 涵蓋 design 第 9 節最後一段列的每一種情況。
 // 用法：node scripts/seed-verify.mjs [seed 目錄]
+// 也可以直接呼叫：import { verifySeed } from "./seed-verify.mjs"（測試用，同程序）。
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pendingGates } from "../src/shared/gate-notify.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const seed = resolve(process.argv[2] ?? join(root, "seed"));
+
+// 檢查 seedDir，回 problems（缺的每一項，不含「seed 缺：」前綴）與 report（通過時印的每一行）。
+// 函式內不印、不結束程序、不讀 process.argv；模組層級沒有可變狀態。
+// 函式本體沒有縮排：整段原本是頂層程式碼，不縮排才看得出 diff 只動了頭尾。
+export async function verifySeed(seedDir) {
+const seed = resolve(seedDir);
 
 const STATUS_LABELS = [
   "fac-triage",
@@ -706,7 +712,8 @@ for (const [name, ok] of containerCases) need(ok, `containers.json 沒有「${na
 // 沒有任何檔案含 /home/ 或完整的像憑證字串。
 const FULL_SECRET = /(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|Bearer[ \t]+[A-Za-z0-9._~+/=-]{20,}/;
 const walk = (d) =>
-  readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  // statSync 會跟著符號連結：測試造改壞的 seed 時，沒被改的目錄是連結。
+  readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 for (const f of walk(seed)) {
   const text = readFileSync(f, "latin1");
   const rel = f.slice(seed.length + 1);
@@ -1795,17 +1802,28 @@ for (const x of [...allIssues, ...pulls]) {
   need(x.title.startsWith("範例：") || SYNTHETIC_SUBTASK.test(x.title),`#${x.number} 的標題不是合成的（要以「範例：」開頭）：${x.title}`);
 }
 
-if (problems.length > 0) {
-  for (const p of problems) console.error(`seed 缺：${p}`);
-  process.exit(1);
+const report = [];
+if (problems.length === 0) {
+  report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
+  report.push("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");
+  report.push(`關卡上的任務的關聯 ${gateRelCases.length} 種各至少一筆：`);
+  for (const name of gateRelCases) report.push(`  ✓ ${name}`);
+  report.push(`blocked-by-who 的情況 ${blockedByWhoCases.length} 種各至少一筆：`);
+  for (const name of blockedByWhoCases) report.push(`  ✓ ${name}`);
+  report.push(`待決定的三種 ${threeGroupsCases.length} 項各至少一筆：`);
+  for (const name of threeGroupsCases) report.push(`  ✓ ${name}`);
+  report.push("規格標籤（需求、需求、設計、拆任務、拆任務；#103、#114、#811 是 null）：");
+  for (const line of stageLines) report.push(line);
 }
-console.log("seed 涵蓋 design 第 9 節列的每一種情況。");
-console.log("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");
-console.log(`關卡上的任務的關聯 ${gateRelCases.length} 種各至少一筆：`);
-for (const name of gateRelCases) console.log(`  ✓ ${name}`);
-console.log(`blocked-by-who 的情況 ${blockedByWhoCases.length} 種各至少一筆：`);
-for (const name of blockedByWhoCases) console.log(`  ✓ ${name}`);
-console.log(`待決定的三種 ${threeGroupsCases.length} 項各至少一筆：`);
-for (const name of threeGroupsCases) console.log(`  ✓ ${name}`);
-console.log("規格標籤（需求、需求、設計、拆任務、拆任務；#103、#114、#811 是 null）：");
-for (const line of stageLines) console.log(line);
+return { problems, report };
+}
+
+// 命令列外殼：只在直接執行這支檔案時跑。
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { problems, report } = await verifySeed(process.argv[2] ?? join(root, "seed"));
+  if (problems.length > 0) {
+    for (const p of problems) console.error(`seed 缺：${p}`);
+    process.exit(1);
+  }
+  for (const line of report) console.log(line);
+}
