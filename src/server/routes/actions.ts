@@ -97,7 +97,7 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   }
   const isTask = (x: Task | EventResult): x is Task => "number" in x;
 
-  // 1. 新任務：標題與內文。可以帶一個模式標籤，其他標籤 writer 一律拒絕；不帶就不貼任何 fac- 標籤。
+  // 1. 新任務：標題與內文。可以帶一個模式標籤，其他標籤 writer 一律拒絕；不帶就不貼任何 fac- 標籤。沒有入口站：沒有狀態標籤的任務落在分辨。
   route("/api/tasks", async (_c, body, events) => {
     const title = str(body.title)?.trim();
     const text = str(body.body);
