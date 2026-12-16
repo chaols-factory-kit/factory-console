@@ -47,6 +47,9 @@ export interface Place {
   awaiting_children?: boolean;
   // tasks.md 不重複的塊號個數。tasks.md 讀不到、或 awaiting_children 為假是 null（不是 0）。
   spec_blocks?: number | null;
+  // 規格框的任務現在在哪一道。只有 box 是規格、phase 不是 implementing／done 才有值，否則 null。
+  // 舊的快取沒有這個欄位，讀的一側當 null。
+  spec_stage?: "需求" | "設計" | "拆任務" | null;
 }
 
 export interface GlossaryEntry {

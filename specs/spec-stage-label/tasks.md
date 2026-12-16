@@ -1,13 +1,13 @@
 # 實作任務 — spec-stage-label
 
-- [ ] 1. 判斷與資料
-- [ ] 1.1 `Place` 加 `spec_stage`，`derivePlace` 算它
+- [x] 1. 判斷與資料
+- [x] 1.1 `Place` 加 `spec_stage`，`derivePlace` 算它
   - `src/shared/model.ts` 的 `Place` 加選填的 `spec_stage`，型別是「需求」「設計」「拆任務」或 `null`
   - `src/server/line/place.ts` 照 design 6.1 的六條順序判斷，只讀 `specFor` 回的 `spec.json`，不讀 `tasks.md`
   - 可觀察完成狀態：`place.test.ts` 有測試涵蓋：沒檔與壞檔得「需求」、requirements 未產出得「需求」、design 未產出得「設計」、只差 tasks 與三道都產出（phase 不是 implementing 或 done）得「拆任務」、phase 是 implementing 與 done 得 `null`、某一道退回後回到那一道、box 不是「規格」得 `null`；把 `tasks.md` 內容換掉結果不變；`approvals` 缺時得「需求」
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3_
   - _Boundary: 判斷與資料_
-- [ ] 1.2 初始資料補五筆「規格」框的任務
+- [x] 1.2 初始資料補五筆「規格」框的任務
   - `seed/issues.json` 加五筆開著、帶 `fac-needs-spec` 的任務：需求（有 `spec.json`）、需求（沒有 `spec.json`）、設計、拆任務、標題長到一行放不下的一筆（用「拆任務」那一種）
   - `seed/specs/` 為其中四筆各加一份 `spec.json`，`issue` 對到任務編號，沒有 `spec.json` 的那一筆不加
   - 既有的 #103、#114（規格關卡）與 #811（等子任務）沿用，不新增
