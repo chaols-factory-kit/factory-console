@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+import type { IssueRef, PullInfo, SpecFile } from "../source/types.ts";
+import { composeUpdateLog, parseSpecUpdate, parseTaskUpdate } from "./update-log.ts";
+
+let n = 0;
+const issue = (number: number, over: Partial<IssueRef> = {}): IssueRef => ({
+  number,
+  title: `任務 ${number}`,
+  body: "",
+  state: "closed",
+  labels: ["fac-kind-feature"],
+  created_at: "2026-12-01T00:00:00Z",
+  closed_at: `2026-12-10T0${(n++ % 9) + 1}:00:00Z`,
+  ...over,
+});
+const pull = (number: number, over: Partial<PullInfo> = {}): PullInfo => ({
+  number: 1000 + number,
+  title: "",
+  body: "",
+  branch: `task/${number}`,
+  state: "merged",
+  head_sha: "x",
+  ci: "success",
+  reviews: [],
+  comments: [],
+  ...over,
+});
+const specJson = (name: string, num: number, phase = "done"): SpecFile => ({
+  path: `specs/${name}/spec.json`,
+  content: JSON.stringify({ issue: num, phase }),
+  sha: `s-${name}`,
+});
+const update = (name: string, body: unknown): SpecFile => ({
+  path: `specs/${name}/update.json`,
+  content: typeof body === "string" ? body : JSON.stringify(body),
+  sha: `u-${name}`,
+});
+const taskFile = (num: number, body: unknown): SpecFile => ({
+  path: `docs/update-log/${num}.json`,
+  content: typeof body === "string" ? body : JSON.stringify(body),
+  sha: `t-${num}`,
+});
+const good = { title: "白話標題", summary: "一兩句說明", minor: false };
+
+describe("composeUpdateLog", () => {
+  it("已關且有已合併的 PR 才放；開著的、沒合併的、PR 只開著的都不放", () => {
+    const issues = [
+      issue(1),
+      issue(2, { state: "open", closed_at: undefined }),
+      issue(3),
+      issue(4),
+    ];
+    const pulls = [pull(1), pull(2), pull(3, { state: "closed" }), pull(4, { state: "open" })];
+    expect(composeUpdateLog(issues, pulls, []).map((i) => i.issue)).toEqual([1]);
+  });
+
+  it("沒有 PR 的已關任務不放", () => {
+    expect(composeUpdateLog([issue(1)], [], [])).toEqual([]);
+  });
+
+  it("fac-kind-chore 排除", () => {
+    const out = composeUpdateLog([issue(1, { labels: ["fac-kind-chore"] }), issue(2)], [pull(1), pull(2)], []);
+    expect(out.map((i) => i.issue)).toEqual([2]);
+  });
+
+  it("沒有類型標籤的不放", () => {
+    expect(composeUpdateLog([issue(1, { labels: [] })], [pull(1)], [])).toEqual([]);
+  });
+
+  it("類型照 fac-kind-*：feature、bug、copy", () => {
+    const issues = [
+      issue(1, { labels: ["fac-kind-feature"] }),
+      issue(2, { labels: ["fac-kind-bug"] }),
+      issue(3, { labels: ["fac-kind-copy"] }),
+    ];
+    const out = composeUpdateLog(issues, [pull(1), pull(2), pull(3)], []);
+    expect(Object.fromEntries(out.map((i) => [i.issue, i.kind]))).toEqual({ 1: "feature", 2: "bug", 3: "copy" });
+  });
+
+  it("子任務標題（第 K 塊：）排除，不管有沒有規格", () => {
+    const out = composeUpdateLog(
+      [issue(1, { title: "update-log 第 1 塊：資料與 API" }), issue(2, { title: "update-log 第 12 塊：收尾" }), issue(3)],
+      [pull(1), pull(2), pull(3)],
+      [],
+    );
+    expect(out.map((i) => i.issue)).toEqual([3]);
+  });
+
+  it("有規格而 phase 不是 done 不放（即使主任務已關）", () => {
+    const files = [specJson("a", 1, "implementing"), update("a", good), specJson("b", 2, "done"), update("b", good)];
+    const out = composeUpdateLog([issue(1), issue(2)], [pull(1), pull(2)], files);
+    expect(out.map((i) => i.issue)).toEqual([2]);
+  });
+
+  it("有規格、update.json 有、minor false：一般的則，帶標題與說明與規格名", () => {
+    const out = composeUpdateLog([issue(1)], [pull(1)], [specJson("a", 1), update("a", good)]);
+    expect(out).toEqual([
+      {
+        issue: 1,
+        title: "白話標題",
+        summary: "一兩句說明",
+        kind: "feature",
+        shipped_at: expect.any(String),
+        spec: "a",
+        minor: false,
+        missing: false,
+      },
+    ]);
+  });
+
+  it("minor true 進小事：minor、不是漏寫、說明是空的", () => {
+    const out = composeUpdateLog([issue(1)], [pull(1)], [specJson("a", 1), update("a", { ...good, minor: true })]);
+    expect(out[0]).toMatchObject({ minor: true, missing: false, summary: "", title: "白話標題", spec: "a" });
+  });
+
+  it("有規格而漏寫：仍是一般的則，標題用任務原本的，missing", () => {
+    const out = composeUpdateLog([issue(1, { title: "原本的標題" })], [pull(1)], [specJson("a", 1)]);
+    expect(out[0]).toMatchObject({ minor: false, missing: true, title: "原本的標題", summary: "", spec: "a" });
+  });
+
+  it("沒規格、<N>.json 有：小事，標題用它，不是漏寫", () => {
+    const out = composeUpdateLog([issue(1)], [pull(1)], [taskFile(1, { title: "小修好了" })]);
+    expect(out[0]).toMatchObject({ minor: true, missing: false, title: "小修好了", summary: "", spec: null });
+  });
+
+  it("沒規格而漏寫：小事，標題用任務原本的，missing", () => {
+    const out = composeUpdateLog([issue(1, { title: "原本的標題" })], [pull(1)], []);
+    expect(out[0]).toMatchObject({ minor: true, missing: true, title: "原本的標題", spec: null });
+  });
+
+  it("壞掉的 JSON、欄位缺、型別不對：當漏寫，不丟例外", () => {
+    const bads: unknown[] = [
+      "{ 壞掉",
+      "[]",
+      "null",
+      {},
+      { title: "只有標題" },
+      { title: "x", summary: "y" },
+      { title: "x", summary: "y", minor: "false" },
+      { title: 3, summary: "y", minor: false },
+      { title: "", summary: "y", minor: false },
+    ];
+    for (const bad of bads) {
+      const out = composeUpdateLog([issue(1, { title: "原標題" })], [pull(1)], [specJson("a", 1), update("a", bad)]);
+      expect(out).toHaveLength(1);
+      expect(out[0]).toMatchObject({ missing: true, title: "原標題" });
+    }
+    for (const bad of ["{ 壞掉", "[]", {}, { title: 5 }, { title: "  " }]) {
+      const out = composeUpdateLog([issue(1, { title: "原標題" })], [pull(1)], [taskFile(1, bad)]);
+      expect(out[0]).toMatchObject({ missing: true, title: "原標題", minor: true });
+    }
+  });
+
+  it("壞掉的 spec.json：當沒有規格（走沒規格那一條），不丟例外", () => {
+    const broken: SpecFile = { path: "specs/a/spec.json", content: "{ 壞", sha: "x" };
+    const out = composeUpdateLog([issue(1)], [pull(1)], [broken]);
+    expect(out[0]).toMatchObject({ spec: null, minor: true, missing: true });
+  });
+
+  it("輸出依 shipped_at 由新到舊", () => {
+    const issues = [
+      issue(1, { closed_at: "2026-12-08T10:00:00Z" }),
+      issue(2, { closed_at: "2026-12-10T10:00:00Z" }),
+      issue(3, { closed_at: "2026-12-09T10:00:00Z" }),
+    ];
+    const out = composeUpdateLog(issues, [pull(1), pull(2), pull(3)], []);
+    expect(out.map((i) => i.issue)).toEqual([2, 3, 1]);
+  });
+
+  it("shipped_at 是任務關掉的時間", () => {
+    const out = composeUpdateLog([issue(1, { closed_at: "2026-12-10T10:00:00Z" })], [pull(1)], []);
+    expect(out[0]?.shipped_at).toBe("2026-12-10T10:00:00Z");
+  });
+});
+
+describe("parse", () => {
+  it("parseSpecUpdate 與 parseTaskUpdate 合法的回值，不合法的回 null", () => {
+    expect(parseSpecUpdate(JSON.stringify(good))).toEqual(good);
+    expect(parseSpecUpdate("nope")).toBeNull();
+    expect(parseTaskUpdate('{"title":"a"}')).toEqual({ title: "a" });
+    expect(parseTaskUpdate("nope")).toBeNull();
+  });
+});

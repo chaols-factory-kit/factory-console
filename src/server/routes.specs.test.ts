@@ -61,7 +61,9 @@ describe("GET /api/specs", () => {
     const res = await get(app, "/api/specs");
     expect(res.status).toBe(200);
     const { specs } = (await res.json()) as { specs: { name: string; phase: string }[] };
-    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "gamma", "parent-demo", "plan-demo", "refresh-demo"]);
+    // 後面那幾個 ulog-* 是更新日誌的預覽初始資料（全部 phase 是 done）。
+    const ulog = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "b1", "b2", "b3", "b4", "c1"].map((s) => `ulog-${s}`);
+    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "gamma", "parent-demo", "plan-demo", "refresh-demo", ...ulog]);
   });
 
   it("沒有讀取來源回 404", async () => {

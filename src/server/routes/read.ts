@@ -23,6 +23,8 @@ import type { IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../so
 import type { PlansResponse } from "../../shared/annotate.ts";
 import { listPlans } from "../annotate/plans.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
+import type { UpdateLogResponse } from "../../shared/update-log.ts";
+import { composeUpdateLog } from "../update-log/update-log.ts";
 import { SIM_FAIL, seedFailsQueue, simulatedReader } from "./poll.ts";
 
 // B3 要的兩樣東西：派工表（啟動時讀好）與派工紀錄（每一次請求重讀）。
@@ -357,6 +359,24 @@ export function registerReadRoutes(
     if (sim.fail) return c.text(SIM_FAIL, 502);
     try {
       return c.json({ specs: await listSpecs(sim.reader) });
+    } catch (e) {
+      return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
+    }
+  });
+
+  // 更新日誌：合成已上線的清單。只讀三份既有來源（任務、PR、規格檔案），唯讀。
+  // 任一份讀失敗回 502 與原因，不回部分資料。
+  app.get("/api/update-log", async (c) => {
+    if (!reader) return c.text("找不到", 404);
+    const sim = simulatedReader(reader, source ?? "github", seedDir, (n) => c.req.query(n));
+    if (sim.fail) return c.text(SIM_FAIL, 502);
+    try {
+      const [issues, pulls, files] = await Promise.all([
+        sim.reader.listTasks(),
+        sim.reader.listPulls(),
+        sim.reader.listSpecFiles(),
+      ]);
+      return c.json({ items: composeUpdateLog(issues, pulls, files) } satisfies UpdateLogResponse);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }

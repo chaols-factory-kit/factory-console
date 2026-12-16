@@ -1,14 +1,14 @@
 # 實作任務 — update-log
 
-- [ ] 1. 資料與 API
-- [ ] 1.1 一則的檔案格式與合成函式
+- [x] 1. 資料與 API
+- [x] 1.1 一則的檔案格式與合成函式
   - 新增 `src/shared/update-log.ts`：`UpdateLogItem`、`UpdateLogResponse`
   - 新增 `src/server/update-log/update-log.ts`：解析 `specs/<名稱>/update.json`（`title`、`summary`、`minor`）與 `docs/update-log/<任務編號>.json`（`title`）；合成函式照 design 6.1 合成規則第 1 到 6 點
   - 解析失敗、欄位缺、型別不對一律當漏寫，不丟例外
   - 可觀察完成狀態：單元測試涵蓋已上線的判斷、`fac-kind-chore` 排除、子任務標題（`第 K 塊：`）排除、`phase` 不是 `done` 不放、`minor` 進小事、漏寫（有規格與沒規格各一）、壞掉的 JSON、沒有類型標籤的不放、輸出依 `shipped_at` 由新到舊；全部綠
   - _Requirements: 2.1, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 3.7, 8.1, 8.2, 8.3_
   - _Boundary: 資料與 API_
-- [ ] 1.2 讀取來源放寬與 API 路由
+- [x] 1.2 讀取來源放寬與 API 路由
   - 改 `src/server/source/github.ts`、`src/server/source/seed.ts`：`listSpecFiles` 與 `listSpecFilesLight` 的樹篩選多收 `docs/update-log/`
   - 改 `src/server/routes/read.ts`：加 `GET /api/update-log`，唯讀；三份來源任一失敗回 502 與原因，不回部分資料
   - 改 `scripts/showcase/allowlist.mjs` 與展示版樣本：放行 `/api/update-log`
@@ -16,9 +16,11 @@
   - 請求預算測試：用已快取的 stub，一次 `GET /api/update-log` 對 GitHub 的請求數是 0；開頁後 10 秒內該路由只被叫 1 次；超過上限就紅；跑在 `commands.test` 裡
   - _Requirements: 10.1, 10.2, 10.3, 10.4_
   - _Boundary: 資料與 API_
-- [ ] 1.3 預覽初始資料
+- [x] 1.3 預覽初始資料
   - 改 `seed/` 底下的初始資料：加多天、某一天超過 8 則、只有小事的一天、漏寫的一則（有規格與沒規格各一）、某個類型一則都沒有
   - 可觀察完成狀態：用 seed 來源打 `GET /api/update-log` 的測試，斷言上列每一種情況各至少出現一次（含跨天、當天一般的則大於 8、某天全是 `minor`、`missing: true` 兩種、某個 `kind` 為 0 筆）
+  - _偏離原計畫：design 與 tasks 寫 seed 來源放在 `seed/` 底下，沒說 `docs/update-log/` 的那份放哪。實際是 `seed/update-log/<N>.json`，由 `createSeedSource.listSpecFiles` 掛成 `docs/update-log/<N>.json`。另外為了不讓 `seed-verify` 的已完成頁與通知檢查被新資料滿足，新加的已關任務掛在一個已關的主單 #9100 底下，日期放在 `seed/now.txt` 的 30 天之前。_
+  - _偏離原計畫：1.2 的請求預算測試只做得到伺服器那一半（一次 GET 對來源只讀三份清單各一次；之後 10 秒沒有計時器再讀）。「開頁後 10 秒內該路由只被叫 1 次」要有頁面才量得到，留給第 2 塊（2.2）。_
   - _Requirements: 10.5_
   - _Boundary: 資料與 API_
 

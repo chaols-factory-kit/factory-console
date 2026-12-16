@@ -190,15 +190,19 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       };
     },
     async listSpecFiles(onProgress): Promise<SpecFile[]> {
-      const root = join(seedDir, "specs");
-      const rels = walk(root);
-      onProgress?.(0, rels.length);
+      // specs/ 與 docs/update-log/ 兩處。後者在 seed/update-log/。
+      const roots = [
+        { dir: join(seedDir, "specs"), prefix: "specs" },
+        { dir: join(seedDir, "update-log"), prefix: "docs/update-log" },
+      ];
+      const found = roots.flatMap((r) => walk(r.dir).map((rel) => ({ ...r, rel })));
+      onProgress?.(0, found.length);
       const out: SpecFile[] = [];
-      for (const rel of rels) {
+      for (const f of found) {
         await pause();
-        const content = readTextCached(join(root, rel));
-        out.push({ path: `specs/${rel}`, content, sha: sha1(content) });
-        onProgress?.(out.length, rels.length);
+        const content = readTextCached(join(f.dir, f.rel));
+        out.push({ path: `${f.prefix}/${f.rel}`, content, sha: sha1(content) });
+        onProgress?.(out.length, found.length);
       }
       return out;
     },

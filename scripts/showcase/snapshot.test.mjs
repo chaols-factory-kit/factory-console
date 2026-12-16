@@ -170,6 +170,22 @@ describe("takeSnapshot", () => {
     expect(paths).toContain("/api/settings");
   });
 
+  it("更新日誌放行：快照含 /api/update-log，欄位掃機密樣式", async () => {
+    expect(FIXED_PATHS).toContain("/api/update-log");
+    expect(isDenied("/api/update-log")).toBe(false);
+    const items = [
+      { issue: 1, title: "乾淨的標題", summary: "說明", kind: "feature", shipped_at: RECENT, spec: "a", minor: false, missing: false },
+      { issue: 2, title: "ghp_abcDEF0123456789 這是機密", summary: "", kind: "bug", shipped_at: RECENT, spec: null, minor: true, missing: false },
+    ];
+    const c = fakeConsole({ override: { "/api/update-log": { items } } });
+    const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, clock });
+    const body = r.files.get("/api/update-log");
+    expect(body.items).toHaveLength(2);
+    expect(body.items[0].title).toBe("乾淨的標題");
+    expect(body.items[1].title).toEqual(REMOVED);
+    expect(r.removed).toContain("/api/update-log#items[1].title");
+  });
+
   describe("設定", () => {
     const settings = {
       status: "ok",
@@ -261,7 +277,7 @@ describe("takeSnapshot", () => {
     await expect(takeSnapshot({ base: BASE, fetch, ctx: CTX })).rejects.toThrow();
   });
 
-  it("請求數不隨任務數增加，且不超過寫死的上限（17 + 規格數）", async () => {
+  it("請求數不隨任務數增加，且不超過寫死的上限（18 + 規格數；18 是固定路徑數，含 /api/update-log）", async () => {
     const specs = Array.from({ length: 6 }, (_, i) => ({ name: `s${i}` }));
     const counts = [];
     for (const N of [3, 300]) {
@@ -269,7 +285,7 @@ describe("takeSnapshot", () => {
       const c = fakeConsole({ tasks, specs });
       const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
       expect(r.requests).toBe(c.calls.length);
-      expect(c.calls.length).toBeLessThanOrEqual(17 + specs.length);
+      expect(c.calls.length).toBeLessThanOrEqual(18 + specs.length);
       counts.push(c.calls.length);
     }
     expect(counts[0]).toBe(counts[1]);
