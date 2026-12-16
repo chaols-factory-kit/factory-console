@@ -29,6 +29,8 @@ console.config.json
 .factory/dispatch.log
 # 每一次重排一行：GitHub 額度、工人數、為什麼停派（腳手架 #199）。這台機器上的事。
 .factory/dispatch-rounds.jsonl
+# 每一筆為什麼往下走或沒往下走，每一次重排整份覆寫（腳手架 #273）。這台機器上的事。
+.factory/dispatch-waiting.json
 
 # 同一份動作紀錄轉成的 OpenTelemetry span。也是這台機器上的事。
 # 進版本控制就要每一輪推一次預設分支，而那條路繞過分支保護（腳手架 #39、#41）。
