@@ -1785,6 +1785,76 @@ if (nowOk) {
   need(sizes.some((t) => (t.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "x").trim() === ""), "specs/plan-demo/ui/ 沒有空白頁方案");
 }
 
+// update-log-redesign 2.1（Requirement 17）：更新日誌的初始資料涵蓋。
+// 用跟 GET /api/update-log 同一個組裝函式從 seed/ 算出清單，再數每一種情況。數字從 seed/ 讀，不寫死。
+{
+  const MAX_EVIDENCE_BYTES = 50 * 1024;
+  const MANY_EVIDENCE = 8; // 一則的證據到這個數字，縮圖列一定放不下，出現 +N
+  const NEED = (name) => `update-log-redesign 的初始資料沒有「${name}」這一種`;
+  try {
+    const [{ createSeedSource }, { composeUpdateLog, evidencePullNumbers }] = await Promise.all([
+      import("../src/server/source/seed.ts"),
+      import("../src/server/update-log/update-log.ts"),
+    ]);
+    const source = createSeedSource(seed);
+    const [tasks, pullList, specFiles] = await Promise.all([source.listTasks(), source.listPulls(), source.listSpecFiles()]);
+    const evidence = new Map();
+    for (const n of evidencePullNumbers(tasks, pullList)) evidence.set(n, await source.listEvidence(n));
+    const items = composeUpdateLog(tasks, pullList, specFiles, evidence);
+
+    // 週與天。邊界用 UTC，週從星期一起算。
+    const DAY_MS = 24 * 3600 * 1000;
+    const dayOf = (it) => Math.floor(Date.parse(it.shipped_at) / DAY_MS);
+    const weekOf = (day) => Math.floor((day + 3) / 7); // 1970-01-01 是星期四，+3 之後星期一對齊
+    const weeks = [...new Set(items.map((it) => weekOf(dayOf(it))))].sort((a, b) => a - b);
+    need(weeks.length >= 2, NEED("多週"));
+    need(weeks.some((w, k) => k > 0 && w - weeks[k - 1] >= 2), NEED("多週而且中間有一週沒有資料"));
+    const byDay = new Map();
+    for (const it of items) byDay.set(dayOf(it), [...(byDay.get(dayOf(it)) ?? []), it]);
+    const days = [...byDay.values()];
+    need(days.some((d) => d.some((it) => !it.minor) && d.some((it) => it.minor)), NEED("一天有重點也有小事"));
+    need(days.some((d) => d.length > 0 && d.every((it) => it.minor)), NEED("一天只有小事"));
+
+    const kinds = (it) => new Set(it.evidence.map((e) => e.kind));
+    need(items.some((it) => kinds(it).has("image")), NEED("有截圖"));
+    need(items.some((it) => kinds(it).has("video")), NEED("有錄影"));
+    need(items.some((it) => kinds(it).size === 1 && kinds(it).has("video")), NEED("只有錄影"));
+    need(items.some((it) => it.evidence.length === 0), NEED("沒有證據"));
+    need(items.some((it) => it.evidence.length >= MANY_EVIDENCE), NEED(`證據多到出現 +N（至少 ${MANY_EVIDENCE} 個）`));
+
+    // 文件與畫面方案、規格站三種狀態
+    const mdFiles = specFiles.filter((f) => f.path.startsWith("specs/") && f.path.endsWith(".md"));
+    need(
+      mdFiles.some((f) => /^```mermaid$/m.test(f.content) && /^\|[ -:|]+\|$/m.test(f.content)),
+      NEED("一份有流程圖與表格的文件"),
+    );
+    need(specFiles.some((f) => /^specs\/[^/]+\/ui\/[^/]+\.html$/.test(f.path)), NEED("一份有畫面方案的規格"));
+    const approvalsOf = (f) => {
+      try {
+        return JSON.parse(f.content).approvals ?? {};
+      } catch {
+        return {};
+      }
+    };
+    const stageSpecs = specFiles.filter((f) => /^specs\/[^/]+\/spec\.json$/.test(f.path)).map(approvalsOf);
+    const gates = (a) => ["requirements", "design", "tasks"].map((g) => a[g] ?? {});
+    need(stageSpecs.some((a) => gates(a).some((g) => g.generated === true && g.approved !== true)), NEED("規格站：等你核准"));
+    need(stageSpecs.some((a) => gates(a).some((g) => g.generated === true && g.approved === true)), NEED("規格站：已核准"));
+    need(stageSpecs.some((a) => gates(a).some((g) => g.generated !== true)), NEED("規格站：還沒寫"));
+  } catch (e) {
+    need(false, `算不出 seed/ 的更新日誌：${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // 證據檔要小：單檔 ≤ 50 KB。
+  const evDir = join(seed, "evidence");
+  if (existsSync(evDir)) {
+    for (const f of walk(evDir)) {
+      const size = statSync(f).size;
+      need(size <= MAX_EVIDENCE_BYTES, `seed/${f.slice(seed.length + 1)} 有 ${size} 位元組，證據檔單檔不能超過 ${MAX_EVIDENCE_BYTES}`);
+    }
+  }
+}
+
 // 全部合成：任務與 PR 的標題都以「範例：」開頭，不會是這個 repo 真實任務的標題。
 // 例外：子任務的標題必須以英文代號開頭（subtask-of-parent），合成的代號一律是 demo-
 const SYNTHETIC_SUBTASK = /^demo-[\w-]+ 第 \d+ 塊：/;
