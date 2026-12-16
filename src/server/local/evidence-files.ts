@@ -9,6 +9,9 @@ import { listDirCached, readBytesCached } from "./fs-cache.ts";
 
 // 列表只看這兩個子資料夾。
 const SUBDIRS = ["shots", "run1"] as const;
+// 驗證站的產出路徑 pr-<編號>/<commit 前七碼>/ 底下的子資料夾。run2 與 script 也列出來，由挑選函式決定丟不丟。
+const COMMIT_SUBDIRS = ["shots", "run1", "run2", "script"] as const;
+const COMMIT_DIR = /^[0-9a-f]{7,40}$/i;
 
 export interface LocalEvidence {
   list(number: number): EvidenceFile[];
@@ -31,12 +34,12 @@ function resolveRoot(localPath: string, number: number): string | undefined {
 }
 
 // 一般檔案，而且真實路徑在證據資料夾裡面。回真實路徑與大小。
-function resolveFile(root: string, path: string): { real: string; size: number } | undefined {
+function resolveFile(root: string, path: string): { real: string; size: number; mtime: number } | undefined {
   try {
     const real = realpathSync(path);
     if (!real.startsWith(root + sep)) return undefined;
     const s = statSync(real);
-    return s.isFile() ? { real, size: s.size } : undefined;
+    return s.isFile() ? { real, size: s.size, mtime: s.mtimeMs } : undefined;
   } catch {
     return undefined;
   }
@@ -59,19 +62,32 @@ export function createLocalEvidence({ localPath }: { localPath: string }): Local
       const root = resolveRoot(localPath, number);
       if (root === undefined) return [];
       const out: EvidenceFile[] = [];
-      for (const sub of SUBDIRS) {
-        const dir = resolveDir(root, join(root, sub));
-        if (dir === undefined) continue;
+      const listSub = (prefix: string, sub: string): void => {
+        const dir = resolveDir(root, join(root, prefix, sub));
+        if (dir === undefined) return;
         let names: readonly string[];
         try {
           names = listDirCached(dir).names;
         } catch {
-          continue;
+          return;
         }
         for (const name of names) {
           const f = resolveFile(root, join(dir, name));
-          if (f) out.push({ name: `${sub}/${name}`, size: f.size });
+          if (f) out.push({ name: `${prefix}${sub}/${name}`, size: f.size, mtime: f.mtime });
         }
+      };
+      // 老形狀：shots、run1 直接在 PR 底下。
+      for (const sub of SUBDIRS) listSub("", sub);
+      // 新形狀：<commit 前七碼>/ 底下的 run1、run2、script、shots。
+      let top: readonly string[] = [];
+      try {
+        top = listDirCached(root).names;
+      } catch {
+        top = [];
+      }
+      for (const d of top) {
+        if (!COMMIT_DIR.test(d) || resolveDir(root, join(root, d)) === undefined) continue;
+        for (const sub of COMMIT_SUBDIRS) listSub(`${d}/`, sub);
       }
       return out;
     },

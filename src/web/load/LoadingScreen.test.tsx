@@ -246,6 +246,7 @@ describe("LoadingScreen", () => {
     glossary = {
       status: "ok",
       missing: [],
+      tip_order: "fixed",
       entries: [
         { term: "甲", definition: "d1", source: "CONTEXT.md" },
         { term: "乙", definition: "d2", source: "CONTEXT.md" },
@@ -264,6 +265,7 @@ describe("LoadingScreen", () => {
     glossary = {
       status: "ok",
       missing: [],
+      tip_order: "fixed",
       entries: [
         { term: "站", definition: "d1", source: "CONTEXT.md" },
         { term: "station", definition: "d1", source: "CONTEXT.md" },

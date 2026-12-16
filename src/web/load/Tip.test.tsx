@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { GlossaryEntry, GlossaryResponse } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { Tip, TIP_GRACE_MS, TIP_MS, type TipClock } from "./Tip.tsx";
+import { shuffled, Tip, TIP_GRACE_MS, TIP_MS, type TipClock } from "./Tip.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -27,7 +27,7 @@ beforeEach(() => {
   fetched.length = 0;
   vi.stubGlobal("fetch", async (url: string) => {
     fetched.push(url);
-    if (url === "/api/glossary" && glossary !== "down") return new Response(JSON.stringify(glossary));
+    if (url.split("?")[0] === "/api/glossary" && glossary !== "down") return new Response(JSON.stringify(glossary));
     return new Response("nope", { status: 500 });
   });
 });
@@ -80,7 +80,7 @@ async function show(clock: TipClock): Promise<HTMLElement> {
   await act(async () => {
     root.render(
       <Providers forceColorScheme="light">
-        <Tip clock={clock} />
+        <Tip clock={clock} rng={() => 0.999} />
       </Providers>,
     );
   });
@@ -242,6 +242,132 @@ describe("Tip 的節奏", () => {
     expect(dots()).toEqual(["", "on", ""]);
     await advance(TIP_MS * 2);
     expect(dots()).toEqual(["on", "", ""]);
+  });
+});
+
+describe("關鍵詞順序", () => {
+  // rng 恆為 0：Fisher–Yates 把 [甲,乙,丙] 洗成 [乙,丙,甲]。
+  const zero = (): number => 0;
+  const NAMES = ["甲", "乙", "丙", "丁", "戊"];
+
+  async function showWith(props: { clock: TipClock; rng?: () => number }): Promise<{ host: HTMLElement; rerender: (p: { rng?: () => number }) => Promise<void> }> {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const render = (p: { rng?: () => number }): Promise<void> =>
+      act(async () => {
+        root.render(
+          <Providers forceColorScheme="light">
+            <Tip clock={props.clock} rng={p.rng} />
+          </Providers>,
+        );
+      });
+    await render(props);
+    return { host, rerender: render };
+  }
+
+  async function walk(host: HTMLElement, advance: (ms: number) => Promise<void>, n: number): Promise<(string | undefined)[]> {
+    const seen: (string | undefined)[] = [];
+    for (let k = 0; k < n; k++) {
+      seen.push(term(host));
+      await advance(TIP_MS);
+    }
+    return seen;
+  }
+
+  it("shuffled：固定的 rng 得到固定的排列，不改輸入", () => {
+    const input = [1, 2, 3];
+    expect(shuffled(input, zero)).toEqual([2, 3, 1]);
+    expect(input).toEqual([1, 2, 3]);
+  });
+
+  it("固定的 rng 得到固定的排列；不同的 rng 第一個詞可以不同", async () => {
+    glossary = okGlossary("甲", "乙", "丙");
+    const a = makeClock();
+    const ha = (await showWith({ clock: a.clock, rng: zero })).host;
+    expect(term(ha)).toBe("乙");
+    glossary = okGlossary("甲", "乙", "丙");
+    const b = makeClock();
+    const hb = (await showWith({ clock: b.clock, rng: () => 0.99 })).host;
+    expect(term(hb)).toBe("甲");
+  });
+
+  it("走滿一圈每個詞各出現一次，詞數與輸入相同", async () => {
+    glossary = okGlossary(...NAMES);
+    const { clock, advance } = makeClock();
+    const { host } = await showWith({ clock, rng: zero });
+    const seen = await walk(host, advance, NAMES.length);
+    expect([...seen].sort()).toEqual([...NAMES].sort());
+    expect(host.querySelectorAll(".tip .dots i").length).toBe(NAMES.length);
+  });
+
+  it("換詞與重繪之後順序不變，rng 只在抽的那一次被呼叫", async () => {
+    glossary = okGlossary(...NAMES);
+    const { clock, advance } = makeClock();
+    const rng = vi.fn(zero);
+    const { host, rerender } = await showWith({ clock, rng });
+    const calls = rng.mock.calls.length;
+    expect(calls).toBe(NAMES.length - 1);
+    const first = await walk(host, advance, NAMES.length);
+    await rerender({ rng });
+    await rerender({ rng: () => 0.99 });
+    await advance(0);
+    const second = await walk(host, advance, NAMES.length);
+    expect(second).toEqual(first);
+    expect(rng.mock.calls.length).toBe(calls);
+  });
+
+  it("同內容的詞表重新傳進來：順序與目前顯示的詞不變", async () => {
+    glossary = okGlossary("甲", "乙", "丙");
+    const { clock, advance } = makeClock();
+    const { host, rerender } = await showWith({ clock, rng: zero });
+    await advance(TIP_MS);
+    const now = term(host);
+    expect(now).toBe("丙");
+    await rerender({ rng: () => 0.99 });
+    expect(term(host)).toBe(now);
+  });
+
+  it("tipOrder 是 fixed：順序等於輸入，rng 沒被呼叫，網址參數原樣帶給 server", async () => {
+    glossary = { ...okGlossary("甲", "乙", "丙"), tip_order: "fixed" } as GlossaryResponse;
+    window.history.pushState({}, "", "/?seed-tip-order=fixed");
+    try {
+      const { clock, advance } = makeClock();
+      const rng = vi.fn(zero);
+      const { host } = await showWith({ clock, rng });
+      expect(await walk(host, advance, 3)).toEqual(["甲", "乙", "丙"]);
+      expect(rng).not.toHaveBeenCalled();
+      expect(fetched).toEqual(["/api/glossary?seed-tip-order=fixed"]);
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
+  it("網址沒有參數：不帶查詢字串", async () => {
+    glossary = okGlossary("甲", "乙");
+    await showWith({ clock: makeClock().clock, rng: zero });
+    expect(fetched).toEqual(["/api/glossary"]);
+  });
+
+  it("零個詞不顯示，一個詞不換也不抽", async () => {
+    glossary = { status: "ok", missing: [], entries: [] };
+    const rng = vi.fn(zero);
+    const zeroHost = (await showWith({ clock: makeClock().clock, rng })).host;
+    expect(zeroHost.querySelector(".tip")).toBeNull();
+    glossary = okGlossary("甲");
+    const { clock, advance } = makeClock();
+    const { host } = await showWith({ clock, rng });
+    await advance(TIP_MS * 3);
+    expect(term(host)).toBe("甲");
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it("請求預算：換好幾輪之後 /api/glossary 只被叫一次", async () => {
+    glossary = okGlossary(...NAMES);
+    const { clock, advance } = makeClock();
+    await showWith({ clock, rng: zero });
+    await advance(TIP_MS * 10);
+    expect(fetched.filter((u) => u.startsWith("/api/glossary")).length).toBe(1);
   });
 });
 

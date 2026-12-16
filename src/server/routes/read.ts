@@ -20,12 +20,13 @@ import { relate, type RawResult } from "../relations/relate.ts";
 import { readSettings } from "../settings/read.ts";
 import type { QueueTrail } from "../../shared/queue.ts";
 import { failSeedQueue } from "../source/seed.ts";
-import type { IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
+import type { EvidenceFile, IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
 import type { PlansResponse } from "../../shared/annotate.ts";
 import { listPlans } from "../annotate/plans.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
-import type { UpdateLogResponse } from "../../shared/update-log.ts";
-import { composeUpdateLog } from "../update-log/update-log.ts";
+import type { UpdateLogItem, UpdateLogResponse } from "../../shared/update-log.ts";
+import { composeUpdateLog, evidencePullNumbers } from "../update-log/update-log.ts";
+import { createUpdateLogSnapshot, type UpdateLogStore } from "../update-log/snapshot.ts";
 import { SIM_FAIL, seedFailsQueue, simulatedReader } from "./poll.ts";
 
 // B3 要的兩樣東西：派工表（啟動時讀好）與派工紀錄（每一次請求重讀）。
@@ -276,11 +277,17 @@ export function registerReadRoutes(
   source?: Source,
   seedDir?: string,
   annotatePort?: number,
+  updateLogStore?: UpdateLogStore,
 ): void {
   // 名詞定義：每一次請求重讀，不快取。檔名固定，不收請求帶來的路徑。
   app.get("/api/glossary", async (c) => {
     if (!glossaryDir) return c.text("找不到", 404);
-    return c.json(await readGlossary(glossaryDir));
+    const body = await readGlossary(glossaryDir);
+    // seed 模式才看 ?seed-tip-order=fixed；github 模式連看都不看。
+    if (body.status === "ok" && source === "seed" && c.req.query("seed-tip-order") === "fixed") {
+      return c.json({ ...body, tip_order: "fixed" });
+    }
+    return c.json(body);
   });
 
   // 區塊說明與學習順序：每一次請求重讀 CONTEXT.md，不快取。只有 GET，路徑不收請求的東西。
@@ -392,17 +399,27 @@ export function registerReadRoutes(
 
   // 更新日誌：合成已上線的清單。只讀三份既有來源（任務、PR、規格檔案），唯讀。
   // 任一份讀失敗回 502 與原因，不回部分資料。
+  // 有 snapshot 馬上回，背景再算一次；沒有 snapshot 才同步算（design 6.1）。
+  const buildUpdateLog = async (r: ReadSource): Promise<UpdateLogItem[]> => {
+    const [issues, pulls, files] = await Promise.all([r.listTasks(), r.listPulls(), r.listSpecFiles()]);
+    const evidence = new Map<number, EvidenceFile[]>();
+    for (const n of evidencePullNumbers(issues, pulls)) evidence.set(n, await r.listEvidence(n));
+    return composeUpdateLog(issues, pulls, files, evidence);
+  };
+  const updateLogSnapshot = reader
+    ? createUpdateLogSnapshot({ build: () => buildUpdateLog(reader), ...(updateLogStore ? { store: updateLogStore } : {}) })
+    : undefined;
   app.get("/api/update-log", async (c) => {
-    if (!reader) return c.text("找不到", 404);
+    if (!reader || !updateLogSnapshot) return c.text("找不到", 404);
     const sim = simulatedReader(reader, source ?? "github", seedDir, (n) => c.req.query(n));
     if (sim.fail) return c.text(SIM_FAIL, 502);
     try {
-      const [issues, pulls, files] = await Promise.all([
-        sim.reader.listTasks(),
-        sim.reader.listPulls(),
-        sim.reader.listSpecFiles(),
-      ]);
-      return c.json({ items: composeUpdateLog(issues, pulls, files) } satisfies UpdateLogResponse);
+      // 預覽造情境換了讀取來源時不走 snapshot：情境的資料不能蓋掉真的那一份。
+      if (sim.reader !== reader) {
+        const items = await buildUpdateLog(sim.reader);
+        return c.json({ items, built_at: new Date().toISOString(), refreshing: false, refresh_error: null } satisfies UpdateLogResponse);
+      }
+      return c.json((await updateLogSnapshot.get()) satisfies UpdateLogResponse);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }

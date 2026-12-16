@@ -90,10 +90,59 @@ describe("請求預算", () => {
     return { reader, calls };
   }
 
-  it("一次 GET 對 GitHub 的請求數是 0：只讀三份已快取的清單各一次", async () => {
+  it("沒有 snapshot 的第一次 GET：三份清單各一次，加每個已合併 PR 讀一次證據清單", async () => {
     const { reader, calls } = counted();
     expect((await get(appOf(reader), "/api/update-log")).status).toBe(200);
-    expect(calls).toEqual({ listTasks: 1, listPulls: 1, listSpecFiles: 1 });
+    const merged = (await reader.listPulls()).filter((p) => p.state === "merged").length;
+    expect(calls.listTasks).toBe(1);
+    expect(calls.listSpecFiles).toBe(1);
+    expect(calls.listEvidence ?? 0).toBeLessThanOrEqual(merged);
+    expect(Object.keys(calls).sort()).toEqual(["listEvidence", "listPulls", "listSpecFiles", "listTasks"]);
+  });
+
+  it("有 snapshot 時一次 GET 對來源的請求與讀檔都是 0", async () => {
+    const { reader, calls } = counted();
+    const a = appOf(reader);
+    await get(a, "/api/update-log");
+    for (const k of Object.keys(calls)) delete calls[k];
+    const res = await get(a, "/api/update-log");
+    expect(res.status).toBe(200);
+    expect(calls).toEqual({});
+  });
+
+  it("沒有證據內容的任務回 []，回應帶 built_at、refreshing、refresh_error", async () => {
+    const body = (await (await get(appOf(createSeedSource(SEED)), "/api/update-log")).json()) as UpdateLogResponse;
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(body.items.every((i) => Array.isArray(i.evidence))).toBe(true);
+    expect(Number.isNaN(Date.parse(body.built_at))).toBe(false);
+    expect(body.refreshing).toBe(false);
+    expect(body.refresh_error).toBeNull();
+  });
+
+  it("背景更新失敗後仍回舊資料，refresh_error 有值", async () => {
+    vi.useFakeTimers();
+    try {
+      const base = createSeedSource(SEED);
+      let broken = false;
+      const reader = {
+        ...base,
+        listTasks: async () => {
+          if (broken) throw new Error("背景壞了");
+          return base.listTasks();
+        },
+      } as ReadSource;
+      const a = appOf(reader);
+      const first = (await (await get(a, "/api/update-log")).json()) as UpdateLogResponse;
+      broken = true;
+      await vi.advanceTimersByTimeAsync(31_000);
+      await get(a, "/api/update-log"); // 起背景更新
+      await vi.advanceTimersByTimeAsync(10);
+      const after = (await (await get(a, "/api/update-log")).json()) as UpdateLogResponse;
+      expect(after.items).toEqual(first.items);
+      expect(after.refresh_error?.message).toContain("背景壞了");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("沒有計時器：GET 之後過 10 秒，來源沒有再被叫", async () => {
@@ -111,10 +160,24 @@ describe("請求預算", () => {
     }
   });
 
-  it("超過上限就紅：一次 GET 讀來源總數不能超過 3", async () => {
-    const { reader, calls } = counted();
-    await get(appOf(reader), "/api/update-log");
-    expect(Object.values(calls).reduce((s, c) => s + c, 0)).toBeLessThanOrEqual(3);
+  it("進頁後 60 秒內：GET 最多 16 次，背景重算最多 2 次，超過就紅", async () => {
+    vi.useFakeTimers();
+    try {
+      const { reader, calls } = counted();
+      const a = appOf(reader);
+      await get(a, "/api/update-log"); // 第一次：同步算，不算背景
+      const builds = () => calls.listTasks ?? 0;
+      const afterFirst = builds();
+      for (let i = 0; i < 15; i++) {
+        await vi.advanceTimersByTimeAsync(2_000);
+        await get(a, "/api/update-log");
+      }
+      await vi.advanceTimersByTimeAsync(29_000); // 一共 59 秒
+      await get(a, "/api/update-log");
+      expect(builds() - afterFirst).toBeLessThanOrEqual(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -160,7 +223,7 @@ describe("初始資料：seed 來源的 GET /api/update-log", () => {
     expect(count("bug")).toBeGreaterThan(0);
   });
 
-  it("三種情況：有規格沒有 PR 的列出、沒有父任務的「第 2 塊：」列出、子任務不列，而且只讀三份清單各一次", async () => {
+  it("三種情況：有規格沒有 PR 的列出、沒有父任務的「第 2 塊：」列出、子任務不列，而且三份清單只各讀一次", async () => {
     const calls: Record<string, number> = {};
     const base = createSeedSource(SEED);
     const reader = new Proxy(base, {
@@ -177,7 +240,7 @@ describe("初始資料：seed 來源的 GET /api/update-log", () => {
     expect(list.find((i) => i.issue === 9020)).toMatchObject({ spec: "ulog-d1", minor: false, missing: false });
     expect(list.find((i) => i.issue === 9022)).toMatchObject({ spec: null, minor: true });
     expect(list.some((i) => i.issue === 9021)).toBe(false);
-    expect(calls).toEqual({ listTasks: 1, listPulls: 1, listSpecFiles: 1 });
+    expect([calls.listTasks, calls.listPulls, calls.listSpecFiles]).toEqual([1, 1, 1]);
   });
 
   it("舊的 seed 任務（沒有類型、沒有合併的 PR、子任務）不混進來", async () => {

@@ -35,7 +35,7 @@ afterEach(() => {
 const at = (d: number, h: number): string => new Date(2026, 11, d, h).toISOString();
 
 function item(issue: number, over: Partial<UpdateLogItem> = {}): UpdateLogItem {
-  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", shipped_at: at(15, 12), spec: null, minor: false, missing: false, ...over };
+  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", shipped_at: at(15, 12), spec: null, minor: false, missing: false, evidence: [], ...over };
 }
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });

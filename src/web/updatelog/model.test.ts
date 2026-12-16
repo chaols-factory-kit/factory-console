@@ -14,6 +14,7 @@ function item(issue: number, over: Partial<UpdateLogItem> = {}): UpdateLogItem {
     spec: null,
     minor: false,
     missing: false,
+    evidence: [],
     ...over,
   };
 }

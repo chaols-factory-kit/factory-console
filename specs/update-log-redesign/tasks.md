@@ -1,13 +1,13 @@
 # 實作任務 — update-log-redesign
 
-- [ ] 1. 證據挑選、API、快取
-- [ ] 1.1 證據挑選函式
+- [x] 1. 證據挑選、API、快取
+- [x] 1.1 證據挑選函式
   - 新增 `pickEvidence(pull, headSha, files)`，規則照 design 6.1 的表
   - `createLocalEvidence` 能列出 `pr-<編號>/<commit 前七碼>/` 底下的檔案，老形狀（`shots`、`run1` 直接在 PR 底下）照舊能列
   - 可觀察完成狀態：測試用固定檔名清單，涵蓋最後一版、退回舊版、`run2`、差異圖、畫面方案、重複錄、首頁、腳本、非圖影片，每一種的輸出符合規則；沒有證據的 PR 回 `[]`
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8_
   - _Boundary: 證據挑選、API、快取_
-- [ ] 1.2 `evidence` 欄位與結果快取
+- [x] 1.2 `evidence` 欄位與結果快取
   - `UpdateLogItem` 加 `evidence`（主任務與子任務每個已合併 PR 各跑一次 `pickEvidence`）
   - `UpdateLogResponse` 加 `built_at`、`refreshing`、`refresh_error`
   - 新增 snapshot：有快取馬上回、背景更新一次只有一個、兩次起算至少 30 秒、算完不同就整份換掉、失敗保留快取並記 `refresh_error`、寫進既有的磁碟快取、損毀當沒有
