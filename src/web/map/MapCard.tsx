@@ -1,7 +1,9 @@
 import { Code, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { Fragment, type ReactNode } from "react";
 import type { FamilyMark } from "../../shared/family.ts";
+import { isParked } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
+import { waitingLine } from "../../shared/waitingLine.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Family } from "../icons/index.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
@@ -148,6 +150,8 @@ export function MapCard({
   const source = place?.box === "待裁決" ? sourceText(task) : null;
   const className = `map-card ${BAR[level]}${place === null ? "" : ` ${place.state}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};
+  // 第三行：自動或要動手的卡才有，字由 waitingLine 給。
+  const waiting = waitingLine(task, auto ? "auto" : isParked(task) ? "parked" : "owner");
 
   const body = (
     <>
@@ -177,6 +181,11 @@ export function MapCard({
           {sub.shown}
         </Text>
       </Tooltip>
+      {waiting === null ? null : (
+        <span className="mc-waiting-line" data-waiting-line="" title={waiting}>
+          {waiting}
+        </span>
+      )}
     </>
   );
   const sourceLine =
