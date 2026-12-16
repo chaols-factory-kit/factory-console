@@ -88,6 +88,10 @@ root=$(cd -- "$here/.." && pwd)
 main_root=$(cd -- "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)
 mkdir -p "$main_root/.factory/runs"
 run_log="$main_root/.factory/runs/$(date +%Y%m%d-%H%M%S)-${skill}-${task}.jsonl"
+# 先留一個空的 .log，工人還沒印任何東西就被砍的那一輪也有檔案。建不成只印警告。
+if ! : > "${run_log%.jsonl}.log"; then
+  echo "警告：沒建成 ${run_log%.jsonl}.log" >&2
+fi
 commit_start=$(git -C "$root" rev-parse HEAD 2>/dev/null || true)
 
 # 驗證站只准在派工開的那個 worktree 裡起：它停在 PR 分支的 head。直接起的話工人站在預設分支上，
