@@ -24,21 +24,24 @@
   - _Requirements: 10.5_
   - _Boundary: 資料與 API_
 
-- [ ] 2. 更新日誌頁（桌面）
-- [ ] 2.1 改名與路由
+- [x] 2. 更新日誌頁（桌面）
+- [x] 2.1 改名與路由
+  - _偏離原計畫：`SpecPage.tsx` 沒有上一層連結，那條連結是 `navModel.ts` 的麵包屑，所以只改 `navModel.ts`，`SpecPage.tsx` 不動。路由頁名 `specs` 改成 `update-log`，另加 `update-log-item`；`SpecItem` 搬到 `src/shared/update-log.ts`（手機的規格清單第 3 塊才換）。這兩頁的讀取類別維持 `specs`，沿用原本「規格列表」的讀取畫面行為。_
   - 改 `src/web/nav/NavBar.tsx`、`src/web/nav/navModel.ts`、`src/web/specs/SpecPage.tsx`：導覽列、頁面標題、麵包屑、規格功能頁上一層連結寫「更新日誌」並連到更新日誌
   - 改 `src/web/route.ts`、`src/web/App.tsx`：加 `update-log` 與內頁 `#/update-log/<任務編號>` 路由；`#/specs` 導向更新日誌；`#/specs/<名稱>` 不動；`SpecIndex` 換成更新日誌；刪 `src/web/specs/SpecIndex.tsx`，`SpecItem` 型別搬到共用檔
   - 可觀察完成狀態：路由測試顯示 `#/specs` 解析成更新日誌、`#/specs/<名稱>` 仍解析成規格功能頁；導覽列與規格功能頁上一層連結的文字是「更新日誌」；編輯、核准、退回的既有測試仍綠；產線與待決定卡片的連結測試仍綠
   - _Requirements: 1.1, 1.3, 6.1, 6.2, 6.3, 6.4_
   - _Boundary: 更新日誌頁（桌面）_
-- [ ] 2.2 清單、篩選、搜尋、小事
+- [x] 2.2 清單、篩選、搜尋、小事
+  - _偏離原計畫：分日、篩選、搜尋的純函式放在 `src/web/updatelog/model.ts`（第 3 塊手機共用），`useUpdateLog.ts` 只放讀取與前端狀態。1.3 留給這一塊的「開頁後 10 秒內只叫 1 次」寫在 `UpdateLog.test.tsx`。_
   - 新增 `src/web/updatelog/useUpdateLog.ts`：讀 `/api/update-log`、本機時區分日、篩選、搜尋、各日展開狀態，只放前端狀態
   - 新增 `src/web/updatelog/UpdateLog.tsx`：頁面、日組、一則、小事；空的寫「還沒有更新」，沒有符合寫「沒有符合的更新」，讀取失敗用 `role="alert"` 帶原因
   - 可觀察完成狀態：前端測試涵蓋本機時區分日（含跨午夜的時間）、四個篩選預設「全部」、搜尋比對標題與說明與編號、篩選與搜尋同時作用在一般的則與小事、一天 8 則加「再看 N 則」、有字時有符合的那天小事自動展開且 N 是符合件數、沒符合的那天不顯示、只有小事的一天標題是「修了 N 件小事」、空的與無符合的文字、讀取失敗帶原因；全部綠
   - 驗證站證據：桌面清單、篩選與搜尋、一天超過 8 則、只有小事的一天、漏寫、讀取失敗
   - _Requirements: 2.2, 2.7, 3.3, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 8.5, 10.4_
   - _Boundary: 更新日誌頁（桌面）_
-- [ ] 2.3 內頁
+- [x] 2.3 內頁
+  - _偏離原計畫：沒規格的任務連結用既有路由 `#/task/<N>`（拆單寫的 `#/tasks/<N>` 不存在）。_
   - 新增 `src/web/updatelog/UpdateLogDetail.tsx`：標題、說明、類型、上線日、編號；有規格時「當時的規格」下三個分頁（需求、設計、拆單，預設需求），用既有 `GET /api/specs/:feature` 與既有 markdown 渲染元件；沒規格不顯示「當時的規格」並連到 `#/tasks/<N>`
   - 篩選與搜尋放網址查詢參數，返回鈕寫「更新日誌」並回到同一個網址
   - 可觀察完成狀態：前端測試顯示內頁沒有 `ApprovalBar`、`SpecEditor`；某一份文件讀不到時，該分頁寫讀不到與原因而不是空的；從帶篩選的清單進內頁再按返回，網址的篩選與搜尋仍在；沒規格的一則沒有「當時的規格」且有任務連結

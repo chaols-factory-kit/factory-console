@@ -104,7 +104,7 @@ describe("路由（R4.1、R4.2）", () => {
   });
   it("首頁與規格頁的路由照舊", () => {
     expect(parseRoute("")).toEqual({ page: "home" });
-    expect(parseRoute("#/specs")).toEqual({ page: "specs" });
+    expect(parseRoute("#/specs")).toEqual({ page: "update-log" });
     expect(parseRoute("#/specs/alpha")).toEqual({ page: "spec", name: "alpha" });
   });
 });

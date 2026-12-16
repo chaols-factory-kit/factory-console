@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { SpecFeature } from "../../shared/model.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { GATES, GATE_LABEL, gateStates } from "../specs/ApprovalBar.tsx";
-import type { SpecItem } from "../specs/SpecIndex.tsx";
+import type { SpecItem } from "../../shared/update-log.ts";
 import { Text } from "../Text.tsx";
 
 const DOCS = ["requirements.md", "design.md", "tasks.md"] as const;

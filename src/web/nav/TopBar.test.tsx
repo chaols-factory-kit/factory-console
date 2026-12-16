@@ -105,7 +105,7 @@ describe("2.1 頂端一條", () => {
   const routes: Route[] = [
     { page: "home" },
     { page: "done" },
-    { page: "specs" },
+    { page: "update-log" },
     { page: "spec", name: "alpha" },
     { page: "task", number: 7, raw: "7", station: null },
     { page: "task", number: 7, raw: "7", station: "review" },
@@ -145,12 +145,12 @@ describe("2.1 頂端一條", () => {
     expect(part(host, "action").querySelector('button[aria-haspopup="menu"]')).not.toBeNull();
   });
 
-  it("主導覽六格：產線、待決定、已完成、規格書、前情知識、用量，連到各自的頁", async () => {
+  it("主導覽六格：產線、待決定、已完成、更新日誌、前情知識、用量，連到各自的頁", async () => {
     stubFetch();
     const host = await render({ tasks: [waiting(1)] });
     const links = navLinks(host);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/task/1", "#/done", "#/specs", "#/learn", "#/usage"]);
-    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "待決定", "已完成", "規格書", "前情知識", "用量"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/task/1", "#/done", "#/update-log", "#/learn", "#/usage"]);
+    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "待決定", "已完成", "更新日誌", "前情知識", "用量"]);
   });
 
   it("沒有任務在等：「待決定」連到 #/，而且沒有筆數標", async () => {
@@ -193,8 +193,8 @@ describe("2.1 頂端一條", () => {
     const cases: [Route, string[]][] = [
       [{ page: "home" }, ["#/"]],
       [{ page: "done" }, ["#/done"]],
-      [{ page: "specs" }, ["#/specs"]],
-      [{ page: "spec", name: "a" }, ["#/specs"]],
+      [{ page: "update-log" }, ["#/update-log"]],
+      [{ page: "spec", name: "a" }, ["#/update-log"]],
       // 正在看的任務在等你決定：「待決定」亮起，它連到等最久那一筆。
       [{ page: "task", number: 1, raw: "1", station: null }, ["#/task/1"]],
       [{ page: "task", number: 2, raw: "2", station: null }, []],
@@ -238,7 +238,7 @@ describe("2.1 頂端一條", () => {
 
   it("repo 選單不放更新時間，任何一頁都一樣", async () => {
     stubFetch();
-    for (const route of [{ page: "home" }, { page: "specs" }, { page: "done" }] as Route[]) {
+    for (const route of [{ page: "home" }, { page: "update-log" }, { page: "done" }] as Route[]) {
       document.body.innerHTML = "";
       const host = await render({ route, poll: { lastOk: "2026-01-01T03:20:30Z", intervalMs: POLL_INTERVAL_MS, stale: null } });
       await act(async () => part(host, "repo").click());

@@ -14,7 +14,7 @@ export function MainNav({ current, tasks }: { current: NavKey | null; tasks: Tas
     { key: "home", label: "產線", href: "#/" },
     { key: "decide", label: "待決定", href: oldest === null ? "#/" : `#/task/${oldest.number}` },
     { key: "done", label: "已完成", href: "#/done" },
-    { key: "specs", label: "規格書", href: "#/specs" },
+    { key: "specs", label: "更新日誌", href: "#/update-log" },
     { key: "learn", label: "前情知識", href: "#/learn" },
     { key: "usage", label: "用量", href: "#/usage" },
   ];

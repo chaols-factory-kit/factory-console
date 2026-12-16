@@ -138,7 +138,7 @@ describe("重讀失敗的橫幅", () => {
   });
 
   it("詳細頁與規格頁沒有 UpdatedAt", async () => {
-    for (const route of [{ page: "task", number: 1, raw: "1" }, { page: "specs" }] as Route[]) {
+    for (const route of [{ page: "task", number: 1, raw: "1" }, { page: "update-log" }] as Route[]) {
       document.body.innerHTML = "";
       const host = await render({ route, stale: { at: "2026-01-01T03:20:00Z", reason: "x" } });
       expect(host.querySelector(".updated-at")).toBeNull();

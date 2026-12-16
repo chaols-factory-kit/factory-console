@@ -5,8 +5,9 @@ describe("neededKeys", () => {
   it("首頁：空", () => {
     expect(neededKeys({ page: "home" })).toEqual([]);
   });
-  it("規格列表：specs", () => {
-    expect(neededKeys({ page: "specs" })).toEqual(["specs"]);
+  it("更新日誌與內頁：specs", () => {
+    expect(neededKeys({ page: "update-log" })).toEqual(["specs"]);
+    expect(neededKeys({ page: "update-log-item", number: 1, raw: "1" })).toEqual(["specs"]);
   });
   it("規格頁：specs", () => {
     expect(neededKeys({ page: "spec", name: "console" })).toEqual(["specs"]);

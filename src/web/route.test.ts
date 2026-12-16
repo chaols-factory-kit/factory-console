@@ -118,8 +118,22 @@ describe("手機路由", () => {
 
   it("現有路由不變", () => {
     expect(parseRoute("")).toEqual({ page: "home" });
-    expect(parseRoute("#/specs")).toEqual({ page: "specs" });
     expect(parseRoute("#/specs/a")).toEqual({ page: "spec", name: "a" });
     expect(parseRoute("#/task/5")).toEqual({ page: "task", number: 5, raw: "5", station: null });
+  });
+
+  it("#/specs 解析成更新日誌，#/specs/<名稱> 仍是規格功能頁", () => {
+    expect(parseRoute("#/specs")).toEqual({ page: "update-log" });
+    expect(parseRoute("#/specs/")).toEqual({ page: "update-log" });
+    expect(parseRoute("#/specs/alpha")).toEqual({ page: "spec", name: "alpha" });
+  });
+
+  it("更新日誌：清單、帶查詢參數的清單、內頁", () => {
+    expect(parseRoute("#/update-log")).toEqual({ page: "update-log" });
+    expect(parseRoute("#/update-log?kind=bug&q=%E5%AD%97")).toEqual({ page: "update-log" });
+    expect(parseRoute("#/update-log/12")).toEqual({ page: "update-log-item", number: 12, raw: "12" });
+    expect(parseRoute("#/update-log/12?kind=bug")).toEqual({ page: "update-log-item", number: 12, raw: "12" });
+    expect(parseRoute("#/update-log/abc")).toEqual({ page: "update-log-item", number: null, raw: "abc" });
+    expect(parseRoute("#/update-log/1/2")).toEqual({ page: "home" });
   });
 });

@@ -11,7 +11,8 @@ import { navModel } from "./navModel.ts";
 const routes: Route[] = [
   { page: "home" },
   { page: "done" },
-  { page: "specs" },
+  { page: "update-log" },
+  { page: "update-log-item", number: 7, raw: "7" },
   { page: "spec", name: "alpha" },
   { page: "task", number: 7, raw: "7", station: null },
   { page: "task", number: 7, raw: "7", station: "spec" },
@@ -33,7 +34,7 @@ const crumbs = (r: Route): string =>
 const count = (s: string, re: RegExp): number => s.match(re)?.length ?? 0;
 
 describe("MainNav", () => {
-  it("主導覽恰好六個連結：產線、待決定、已完成、規格書、前情知識、用量，文字固定", () => {
+  it("主導覽恰好六個連結：產線、待決定、已完成、更新日誌、前情知識、用量，文字固定", () => {
     for (const r of routes) {
       const m = mainNav(r);
       expect(count(m, /<a /g)).toBe(6);
@@ -42,7 +43,7 @@ describe("MainNav", () => {
       expect(m).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">產線<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">待決定<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/done"[^>]*><span class="nav-label">已完成<\/span><\/a>/);
-      expect(m).toMatch(/<a [^>]*href="#\/specs"[^>]*><span class="nav-label">規格書<\/span><\/a>/);
+      expect(m).toMatch(/<a [^>]*href="#\/update-log"[^>]*><span class="nav-label">更新日誌<\/span><\/a>/);
     }
   });
 
@@ -50,9 +51,10 @@ describe("MainNav", () => {
     for (const r of routes) expect(count(mainNav(r), /aria-current="page"/g)).toBeLessThanOrEqual(1);
   });
 
-  it("產線頁亮產線、規格內頁亮規格書、已完成頁亮已完成", () => {
+  it("產線頁亮產線、規格內頁與更新日誌亮更新日誌、已完成頁亮已完成", () => {
     expect(mainNav({ page: "home" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">產線/);
-    expect(mainNav({ page: "spec", name: "a" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">規格書/);
+    expect(mainNav({ page: "spec", name: "a" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">更新日誌/);
+    expect(mainNav({ page: "update-log" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">更新日誌/);
     expect(mainNav({ page: "done" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">已完成/);
   });
 
@@ -100,7 +102,7 @@ describe("MainNav", () => {
 describe("Breadcrumb", () => {
   it("crumbs 為空時不畫麵包屑", () => {
     expect(crumbs({ page: "home" })).not.toContain("麵包屑");
-    expect(crumbs({ page: "specs" })).not.toContain("麵包屑");
+    expect(crumbs({ page: "update-log" })).not.toContain("麵包屑");
   });
 
   it("麵包屑是有序清單，除最後一段都是連結", () => {

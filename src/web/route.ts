@@ -4,7 +4,8 @@ import { keyOfSegment, type StationKey } from "../shared/task-stations.ts";
 // task 的 station：null 沒帶站名，"unknown" 帶了但認不得。
 export type Route =
   | { page: "home" }
-  | { page: "specs" }
+  | { page: "update-log" }
+  | { page: "update-log-item"; number: number | null; raw: string }
   | { page: "spec"; name: string }
   | { page: "task"; number: number | null; raw: string; station: StationKey | "unknown" | null }
   | { page: "done" }
@@ -82,9 +83,16 @@ export function parseRoute(hash: string): Route {
     const station = seg === undefined ? null : (keyOfSegment(seg) ?? "unknown");
     return { page: "task", number: taskNumber(raw), raw, station };
   }
+  // 更新日誌。篩選與搜尋放在 ? 後面的查詢參數，路由只看前半。#/specs 是舊網址，導向更新日誌。
+  const path = hash.split("?")[0] as string;
+  if (/^#\/(?:update-log|specs)\/?$/.test(path)) return { page: "update-log" };
+  const u = /^#\/update-log\/([^/]*)\/?$/.exec(path);
+  if (u) {
+    const raw = decoded(u[1] as string) ?? (u[1] as string);
+    return { page: "update-log-item", number: taskNumber(raw), raw };
+  }
   const m = /^#\/specs(?:\/([^/]+))?\/?$/.exec(hash);
-  if (!m) return { page: "home" };
-  if (m[1] === undefined) return { page: "specs" };
+  if (!m || m[1] === undefined) return { page: "home" };
   try {
     return { page: "spec", name: decodeURIComponent(m[1]) };
   } catch {

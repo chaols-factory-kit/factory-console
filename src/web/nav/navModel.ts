@@ -14,7 +14,7 @@ export interface NavView {
 }
 
 const HOME: Crumb = { label: "產線", href: "#/" };
-const SPECS: Crumb = { label: "規格", href: "#/specs" };
+const UPDATE_LOG: Crumb = { label: "更新日誌", href: "#/update-log" };
 
 // 任務頁的麵包屑：產線 / 框 / #編號。任務已關掉、找不到、沒有 place，就省略框那一段。
 function taskCrumbs(route: Extract<Route, { page: "task" }>, tasks: Task[]): Crumb[] {
@@ -42,10 +42,12 @@ export function navModel(route: Route, tasks: Task[] = []): NavView {
       return { current: "specs", crumbs: [] };
     case "m-more":
       return { current: null, crumbs: [] };
-    case "specs":
+    case "update-log":
       return { current: "specs", crumbs: [] };
+    case "update-log-item":
+      return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: `#${route.number ?? route.raw}`, href: null }] };
     case "spec":
-      return { current: "specs", crumbs: [HOME, SPECS, { label: route.name, href: null }] };
+      return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: route.name, href: null }] };
     case "done":
       return { current: "done", crumbs: [] };
     case "learn":

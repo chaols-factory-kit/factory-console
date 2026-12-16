@@ -216,17 +216,17 @@ describe("版面與頂端一條（R1.1、R1.2、R1.6）", () => {
     expect(document.body.textContent).not.toContain("沒有憑證");
   });
 
-  it("規格內頁：主導覽「規格書」帶 aria-current，內容區有麵包屑", async () => {
+  it("規格內頁：主導覽「更新日誌」帶 aria-current，內容區有麵包屑", async () => {
     await render(info, undefined, { page: "spec", name: "alpha" });
     const cur = [...document.querySelectorAll('nav[aria-label="主導覽"] [aria-current="page"]')];
-    expect(cur.map((a) => a.textContent)).toEqual(["規格書"]);
+    expect(cur.map((a) => a.textContent)).toEqual(["更新日誌"]);
     expect(document.querySelector('main nav[aria-label="麵包屑"]')).not.toBeNull();
   });
 
   it("點導覽不呼叫 fetch", async () => {
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
-    await render(info, undefined, { page: "specs" });
+    await render(info, undefined, { page: "update-log" });
     f.mockClear();
     const a = document.querySelector<HTMLAnchorElement>('nav[aria-label="主導覽"] a')!;
     await act(async () => {

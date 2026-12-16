@@ -22,7 +22,8 @@ describe("navModel：current 四格", () => {
     [{ page: "task", number: 12, raw: "12", station: "review" }, "decide"],
     [{ page: "task", number: 99, raw: "99", station: null }, null],
     [{ page: "done" }, "done"],
-    [{ page: "specs" }, "specs"],
+    [{ page: "update-log" }, "specs"],
+    [{ page: "update-log-item", number: 5, raw: "5" }, "specs"],
     [{ page: "spec", name: "alpha" }, "specs"],
     [{ page: "learn", lesson: null }, "learn"],
     [{ page: "learn", lesson: "工廠" }, "learn"],
@@ -41,17 +42,25 @@ describe("navModel：current 四格", () => {
 });
 
 describe("navModel：麵包屑", () => {
-  it("home、done、specs 沒有麵包屑", () => {
+  it("home、done、更新日誌 沒有麵包屑", () => {
     expect(navModel({ page: "home" }).crumbs).toEqual([]);
     expect(navModel({ page: "done" }).crumbs).toEqual([]);
-    expect(navModel({ page: "specs" }).crumbs).toEqual([]);
+    expect(navModel({ page: "update-log" }).crumbs).toEqual([]);
   });
 
-  it("spec：產線 / 規格 / 名稱，只有最後一段沒有網址", () => {
+  it("spec：產線 / 更新日誌 / 名稱，只有最後一段沒有網址", () => {
     expect(navModel({ page: "spec", name: "alpha" }).crumbs).toEqual([
       HOME,
-      { label: "規格", href: "#/specs" },
+      { label: "更新日誌", href: "#/update-log" },
       { label: "alpha", href: null },
+    ]);
+  });
+
+  it("update-log-item：產線 / 更新日誌 / #編號", () => {
+    expect(navModel({ page: "update-log-item", number: 5, raw: "5" }).crumbs).toEqual([
+      HOME,
+      { label: "更新日誌", href: "#/update-log" },
+      { label: "#5", href: null },
     ]);
   });
 
