@@ -330,13 +330,15 @@ describe("header 與外框", () => {
     expect(host.querySelector(".task-head-parent a")?.getAttribute("href")).toBe(`#/task/${parent.number}`);
   });
 
-  it("三欄：左欄、中間、右欄；換步驟左右欄不重掛，右欄放現有的相關", async () => {
+  it("三欄：左欄、中間、右欄；換步驟左右欄不重掛，右欄放五區", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     const left = host.querySelector(".three-col-left");
     const right = host.querySelector('[data-block="info-rail"]');
     expect(left).not.toBeNull();
-    expect(right?.querySelector('[data-block="relations"]')).not.toBeNull();
+    for (const name of ["task", "children", "decisions", "labels", "actions"]) {
+      expect(right?.querySelector(`[data-info="${name}"]`), name).not.toBeNull();
+    }
     await click(host, "triage");
     expect(host.querySelector(".three-col-left")).toBe(left);
     expect(host.querySelector('[data-block="info-rail"]')).toBe(right);
