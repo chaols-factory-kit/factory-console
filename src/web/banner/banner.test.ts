@@ -27,15 +27,14 @@ const MODES = {
   light: vars(":root"),
   dark: vars(':root[data-mantine-color-scheme="dark"]'),
 } as const;
-const LEVELS = ["heavy", "medium", "out", "light"] as const;
+const LEVELS = ["heavy", "medium", "out"] as const;
 
 describe("橫幅色彩值（R1.6、R2.3）", () => {
   for (const [mode, v] of Object.entries(MODES)) {
-    it(`${mode}：四組各有底色、主句色、次要色；重、中、額度用完另有框色`, () => {
+    it(`${mode}：三組各有底色、主句色、次要色、框色`, () => {
       for (const l of LEVELS) {
-        for (const k of ["bg", "main", "sub"]) expect(v[`${l}-${k}`], `${l}-${k}`).toBeDefined();
+        for (const k of ["bg", "main", "sub", "border"]) expect(v[`${l}-${k}`], `${l}-${k}`).toBeDefined();
       }
-      for (const l of ["heavy", "medium", "out"]) expect(v[`${l}-border`], `${l}-border`).toBeDefined();
     });
 
     for (const l of LEVELS) {

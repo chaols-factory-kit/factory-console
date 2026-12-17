@@ -38,7 +38,6 @@
       {"name": "鈴鐺：讀取失敗", "how": "`seed` 模式，網址加 `?seed-notify=fail`（第一頁失敗）或 `?seed-notify=fail-next`（捲到第二頁失敗），開鈴鐺", "from": "specs/bell-notifications/"},
       {"name": "重讀之後出現新任務、換了狀態", "how": "seed 模式，網址加 ?seed-poll-ms=2000&seed-poll-script=change:task-refresh", "from": "specs/task-page-refresh/"},
       {"name": "規格在打開決定頁之後才推進", "how": "seed 模式，網址加 ?seed-poll-ms=2000&seed-poll-script=change:spec-advance，開 #327 的決定頁（#/task/327）。第 1 次輪詢之後 design 變成已核准", "from": "specs/spec-auto-refresh/"},
-      {"name": "重讀失敗滿 5 分鐘升級", "how": "seed 模式，網址加 ?seed-stale-after-ms=3000&seed-poll-ms=2000&seed-poll-script=change:change,fail,fail,fail。第一次輪詢之後失敗，輕級的重讀失敗 3 秒後升成中級", "from": "specs/banner-severity/"},
       {"name": "GitHub 額度不多", "how": "seed 模式，網址加 ?seed-quota=low", "from": "specs/disk-read-cache/"},
       {"name": "GitHub 額度用完", "how": "seed 模式，網址加 ?seed-quota=out", "from": "specs/disk-read-cache/"},
       {"name": "設定：factory.json 還是舊的 dispatch.autopilot", "how": "seed 模式，網址加 ?seed-factory=legacy（不加也是這一種）。檔在 seed/factory/factory-legacy.json", "from": "specs/factory-settings/"},
