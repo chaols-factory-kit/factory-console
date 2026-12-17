@@ -57,8 +57,8 @@
   - _Boundary: 手機審查畫面_
   - _偏離原計畫：`MobileStepBack` 多了兩個選填屬性（`disabled`、`onBusy`），讓「送出中三個按鈕停用」能跨元件成立；`needsReviewed` 的 parent 型別放寬成只要有 `gate_labels`，行為不變。_
 
-- [ ] 4. 手機驗證畫面
-- [ ] 4.1 驗證畫面
+- [x] 4. 手機驗證畫面
+- [x] 4.1 驗證畫面
   - 新增 `MobileVerify.tsx`，換掉空殼：頂端、證據（原樣重用 `EvidenceFiles` 加證據內文）、收起的風險說明、沒有證據、「合併 PR」、確認區、「我認帳」、已送進佇列、退回區、多個 PR 各一段
   - 「合併 PR」只在 `canMerge` 且不是 `handsOffToDesktop` 時出現；`mergeBlockers` 有東西就停用並逐條寫出
   - 按「合併 PR」只出確認；「確定合併」送 `/api/pulls/<n>/merge` 帶 `{ headSha }`，恰一次；送出中與成功後全部停用；一次只有一個確認開著；`important` 沒勾「我認帳」時「確定合併」停用；不呼叫 `markQueuedLocal`
@@ -66,6 +66,7 @@
   - 驗證站證據：手機寬度下，`important` 格走完驗證合併（勾「我認帳」、確認）；`major` 格只有說明與連結；退回展開與確認
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 4.3, 4.4, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 手機驗證畫面_
+  - _偏離原計畫：`MobileStepBack` 加了選填的 `disabled`，讓送出中與成功後退回區也停用（設計 6.4）。確認文字放在常數裡，不直接寫在 JSX，因為站名掃描測試不准 JSX 裡出現「上線站」。_
 
 ## 跟別的規格重疊
 

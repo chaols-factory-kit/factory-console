@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
-import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { MobileReview } from "./MobileReview.tsx";
+import { MobileVerify } from "./MobileVerify.tsx";
 
 export type GateKind = "review" | "verify";
 
@@ -18,23 +18,6 @@ const BACK = (
     ‹ 待決定
   </a>
 );
-
-function Heading({ task }: { task: Task }): ReactNode {
-  const view = useSubtask(task);
-  return (
-    <h2>
-      #{task.number}
-      {view.of === null ? null : (
-        <>
-          {" "}
-          <OfParent of={view.of} link={false} />
-        </>
-      )}
-      {"　"}
-      {view.shown}
-    </h2>
-  );
-}
 
 // 審查與驗證兩個手機畫面共用的外殼。先放空殼：之後的塊換掉裡面那一段。
 // 任務標題是別人寫的，一律當文字節點放。
@@ -101,11 +84,5 @@ export function MobileGatePage({
       </section>
     );
   }
-  // 驗證畫面還是空殼，第 4 塊換掉。
-  return (
-    <section aria-label={name}>
-      {BACK}
-      <Heading task={task} />
-    </section>
-  );
+  return <MobileVerify task={task} repo={repo} />;
 }

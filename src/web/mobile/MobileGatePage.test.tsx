@@ -98,7 +98,7 @@ describe("手機關卡外殼", () => {
       expect(host.textContent).toContain("待決定");
       expect(host.textContent).toContain("#5");
       expect(host.textContent).toContain("任務 5 的標題");
-      if (kind === "verify") expect(host.querySelector("button"), kind).toBeNull();
+      // 審查與驗證畫面都有按鈕，由 MobileReview.test 與 MobileVerify.test 測。
     }
   });
 

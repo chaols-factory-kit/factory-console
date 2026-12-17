@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { PullRequest, Task } from "../../shared/model.ts";
+import { deriveSeverity } from "../../shared/severity.ts";
+import { Providers } from "../Providers.tsx";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { MobileVerify } from "./MobileVerify.tsx";
+
+beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+afterEach(() => {
+  expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
+
+function pull(n: number, over: Partial<PullRequest> = {}): PullRequest {
+  return {
+    number: n,
+    state: "open",
+    ci: "success",
+    head_sha: `sha${n}`,
+    risk_note: { body: "## 風險說明 — abc\n第一點" },
+    evidence: { body: `## 證據 — ${n}\n證據內文` },
+    evidence_valid: true,
+    ...over,
+  } as unknown as PullRequest;
+}
+
+function task(level: string | null, pulls: PullRequest[], labels = ["fac-evidence"]): Task {
+  return {
+    number: 7,
+    title: "t",
+    body: "",
+    state: "open",
+    status_labels: labels,
+    kind_labels: [],
+    line: { stations: [], waiting: [], waiting_items: [], previous_state: "fac-in-pr", anomaly: null },
+    label_events: [],
+    place: null,
+    pulls,
+    severity: deriveSeverity(level === null ? [] : [level]),
+  } as unknown as Task;
+}
+
+async function mount(t: Task): Promise<HTMLElement> {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  await act(async () => {
+    root.render(
+      <Providers>
+        <MobileVerify task={t} repo="o/r" />
+      </Providers>,
+    );
+  });
+  return host;
+}
+
+const button = (host: HTMLElement, text: string): HTMLButtonElement | undefined =>
+  [...host.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === text);
+
+async function click(el: HTMLElement): Promise<void> {
+  await act(async () => {
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+}
+
+function stubFetch(status = 200, body: unknown = { ok: true }): ReturnType<typeof vi.fn> {
+  const f = vi.fn(async (url: string) =>
+    String(url).includes("evidence-index") ? new Response(JSON.stringify({ files: [] })) : new Response(JSON.stringify(body), { status }),
+  );
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+
+const posts = (f: ReturnType<typeof vi.fn>): unknown[][] =>
+  f.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "POST");
+
+describe("MobileVerify", () => {
+  it("按「合併 PR」只出確認，零次送出；取消不送", async () => {
+    const f = stubFetch();
+    const host = await mount(task("fac-sev-normal", [pull(11)]));
+    expect(host.textContent).toContain("證據內文");
+    await click(button(host, "合併 PR")!);
+    expect(posts(f)).toHaveLength(0);
+    expect(host.textContent).toContain("上線站不回滾");
+    await click(button(host, "取消")!);
+    expect(posts(f)).toHaveLength(0);
+    expect(button(host, "確定合併")).toBeUndefined();
+  });
+
+  it("確定合併恰一次，body 帶 headSha，成功後全部停用", async () => {
+    const f = stubFetch(200, { ok: true, queued: true, position: 2 });
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    const host = await mount(task("fac-sev-normal", [pull(11)]));
+    await click(button(host, "合併 PR")!);
+    await click(button(host, "確定合併")!);
+    const sent = posts(f);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![0]).toBe("/api/pulls/11/merge");
+    expect(JSON.parse((sent[0]![1] as RequestInit).body as string)).toEqual({ headSha: "sha11" });
+    expect(host.textContent).toContain("第 2 位");
+    expect(button(host, "合併 PR")!.disabled).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("important 沒勾「我認帳」時確定合併停用", async () => {
+    const f = stubFetch();
+    const host = await mount(task("fac-sev-important", [pull(11)]));
+    await click(button(host, "合併 PR")!);
+    expect(button(host, "確定合併")!.disabled).toBe(true);
+    await click(host.querySelector('input[type="checkbox"]')!);
+    expect(button(host, "確定合併")!.disabled).toBe(false);
+    await click(button(host, "確定合併")!);
+    expect(posts(f)).toHaveLength(1);
+  });
+
+  it("major 與沒分級沒有「合併 PR」，有說明與連結", async () => {
+    for (const level of ["fac-sev-major", null]) {
+      stubFetch();
+      const host = await mount(task(level, [pull(11)]));
+      expect(button(host, "合併 PR"), String(level)).toBeUndefined();
+      expect(host.querySelector('a[href="https://github.com/o/r/pull/11/files"]')).not.toBeNull();
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("沒有證據：沒有「合併 PR」並寫沒有證據", async () => {
+    stubFetch();
+    const host = await mount(task("fac-sev-normal", [pull(11, { evidence: null, evidence_valid: false })]));
+    expect(host.textContent).toContain("沒有證據");
+    expect(button(host, "合併 PR")).toBeUndefined();
+  });
+
+  it("CI 紅：停用並寫原因", async () => {
+    stubFetch();
+    const host = await mount(task("fac-sev-normal", [pull(11, { ci: "failure" })]));
+    expect(button(host, "合併 PR")!.disabled).toBe(true);
+    expect(host.textContent).toContain("CI 是紅的");
+  });
+
+  it("head sha 變了：顯示 server 的原文，保留勾選", async () => {
+    stubFetch(409, { ok: false, error: "STALE head 變了" });
+    const host = await mount(task("fac-sev-important", [pull(11)]));
+    await click(button(host, "合併 PR")!);
+    await click(host.querySelector('input[type="checkbox"]')!);
+    await click(button(host, "確定合併")!);
+    expect(host.textContent).toContain("送出失敗：STALE head 變了");
+    await click(button(host, "合併 PR")!);
+    expect((host.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("兩個 PR：開第二個確認會收掉第一個", async () => {
+    stubFetch();
+    const host = await mount(task("fac-sev-normal", [pull(11), pull(12)]));
+    const merges = [...host.querySelectorAll("button")].filter((b) => b.textContent === "合併 PR");
+    expect(merges).toHaveLength(2);
+    await click(merges[0]!);
+    await click(merges[1]!);
+    expect(host.querySelectorAll('[aria-label="確認合併"]')).toHaveLength(1);
+  });
+
+  it("閒置推進 60 秒，不新增請求", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      await mount(task("fac-sev-normal", [pull(11)]));
+      const before = f.mock.calls.length;
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(f.mock.calls.length).toBe(before);
+      expect(posts(f)).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("mobile.css：驗證畫面按鈕 min-height 48px", () => {
+    const css = readFileSync(join(process.cwd(), "src/web/mobile/mobile.css"), "utf8");
+    expect(css).toMatch(/\.m-verify button\s*\{[^}]*min-height:\s*48px/);
+  });
+});
