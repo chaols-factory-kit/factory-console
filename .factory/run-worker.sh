@@ -167,12 +167,11 @@ else
   gh_token=$(gh auth token)
 fi
 
-# 主 repo 一定要用同一個絕對路徑掛進去，worktree 的 .git 才指得回去。
-mounts=(-v "$main_root:$main_root")
-[[ $root == "$main_root" ]] || mounts+=(-v "$root:$root")
+# 主 repo 在裡面一定要是同一個絕對路徑，worktree 的 .git 才指得回去。
+paths=(--path "$main_root")
+[[ $root == "$main_root" ]] || paths+=(--path "$root")
 
 name="fac-${skill}-${task}-$(date +%H%M%S)"
-echo "container：$name（$image）。看進度：docker logs -f $name" >&2
 echo "動作紀錄：$run_log" >&2
 
 export GH_TOKEN=$gh_token
@@ -196,18 +195,19 @@ if [[ -n ${bot_name:-} ]]; then
     done ) &
   refresher=$!
 fi
-mounts+=(-v "$gh_dir:/run/fac-gh:ro")
+paths+=(--read-only "$gh_dir" /run/fac-gh)
 
-# HOME 指到 /tmp：--user 給的 uid 在映像裡沒有家目錄，claude 要一個寫得進去的地方。
+# 怎麼起由共用的 sandbox.py 決定，用哪一種看 factory.json 的 worker.container.sandbox。這裡不直接叫 docker。
+# 用主 repo 那一份，理由跟 trace.py 一樣：worktree 是工人寫的分支。
+# 標籤不能改：派工被砍掉之後靠它們認工人還在不在。
 # 不用 exec：container 結束之後還要轉 span。
 set +e
-docker run --rm --init --name "$name" \
+python3 "$main_root/.factory/sandbox.py" run --name "$name" --image "$image" --cwd "$PWD" \
   --label fac.skill="$skill" --label fac.task="$task" \
-  --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  "${mounts[@]}" -w "$PWD" \
-  -e GH_TOKEN -e FAC_GH_TOKEN_FILE=/run/fac-gh/gh-token -e CLAUDE_CODE_OAUTH_TOKEN -e FAC_RUN_LOG="$run_log" \
-  -e GIT_AUTHOR_NAME -e GIT_AUTHOR_EMAIL -e GIT_COMMITTER_NAME -e GIT_COMMITTER_EMAIL \
-  "$image" "${worker[@]}" < /dev/null
+  "${paths[@]}" \
+  --env GH_TOKEN --env FAC_GH_TOKEN_FILE=/run/fac-gh/gh-token --env CLAUDE_CODE_OAUTH_TOKEN --env FAC_RUN_LOG="$run_log" \
+  --env GIT_AUTHOR_NAME --env GIT_AUTHOR_EMAIL --env GIT_COMMITTER_NAME --env GIT_COMMITTER_EMAIL \
+  -- "${worker[@]}" < /dev/null
 status=$?
 set -e
 [[ -n $refresher ]] && kill "$refresher" 2>/dev/null
