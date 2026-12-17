@@ -57,7 +57,7 @@ const MAX_RELATION_INFLIGHT = 50;
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const QUEUE_LIST_QUERY =
-  "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){defaultBranchRef{name mergeQueue{entries(first:100){nodes{position state pullRequest{number}}}}}}}";
+  "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){defaultBranchRef{name} mergeQueue{entries(first:100){nodes{position state pullRequest{number}}}}}}";
 const QUEUE_TRAIL_QUERY =
   "query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){timelineItems(first:100,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason}}}}}}";
 
@@ -530,7 +530,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
         const rules = (await get("GET /repos/{owner}/{repo}/rules/branches/{branch}", { branch })) as Json[];
         if (!Array.isArray(rules)) return { status: "unreadable", reason: "讀不到分支規則" };
         if (!rules.some((r) => r?.type === "merge_queue")) return { status: "off" };
-        const nodes = (ref?.mergeQueue?.entries?.nodes ?? []) as Json[];
+        const nodes = (data.repository?.mergeQueue?.entries?.nodes ?? []) as Json[];
         return {
           status: "ok",
           entries: nodes
