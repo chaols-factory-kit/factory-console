@@ -229,13 +229,19 @@ describe("更多頁的版本", () => {
     expect(host.querySelectorAll(".m-more-item")).toHaveLength(5);
   });
 
-  it("沒有新版本：沒有那一列；任何情況都沒有用量文字", async () => {
+  it("沒有新版本：沒有那一列；用量區在電腦版與版本之間，沒讀到時只有標題與讀取中", async () => {
     const v = verInfo(COMMIT_A);
     const host = await renderMore({ loaded: v, current: v });
     expect(host.textContent).not.toContain("重新整理");
-    for (const w of ["用量", "REST", "GraphQL", "CPU", "記憶體", "Claude", "tokens"]) expect(host.textContent).not.toContain(w);
-    const host2 = await renderMore({ loaded: verInfo(COMMIT_A), current: verInfo(COMMIT_B) });
-    for (const w of ["用量", "REST", "GraphQL", "CPU", "記憶體", "Claude", "tokens"]) expect(host2.textContent).not.toContain(w);
+    const usage = host.querySelector(".m-usage")!;
+    expect(usage.textContent).toContain("即時用量");
+    expect(usage.textContent).toContain("讀取中");
+    const el = host.querySelector(".m-more")!;
+    const kids = [...el.children];
+    const desktop = kids.findIndex((c) => c.textContent === "電腦版");
+    const ver = kids.findIndex((c) => c.textContent?.includes("版本"));
+    expect(kids.indexOf(usage)).toBe(desktop + 1);
+    expect(kids.indexOf(usage)).toBe(ver - 1);
   });
 
   it("每列至少 44px，沿用 .m-more-item", () => {

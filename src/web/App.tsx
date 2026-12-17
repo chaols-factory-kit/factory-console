@@ -235,7 +235,7 @@ function AppBody(): ReactNode {
   const usageTick = `${poll.status}|${poll.lastOk ?? ""}`;
   // 選單的用量：選單開著才讀，每 10 秒。持有者在這裡，與路由無關，每一頁一樣。
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuUsage = useUsage(menuOpen);
+  const menuUsage = useUsage(menuOpen || (isMobile && rawRoute.page === "m-more"));
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
