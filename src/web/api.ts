@@ -3,6 +3,7 @@ import type { ContainersResult, EventResult, StandingRuns } from "../shared/mode
 import type { PullDetailResponse } from "../shared/pull-detail.ts";
 import type { QueueTrail } from "../shared/queue.ts";
 import type { RunLogResult, RunsResult } from "../shared/run-log.ts";
+import type { RunRecordResult } from "../shared/run-record.ts";
 import { isRemoved } from "./showcase/Removed.tsx";
 
 // 展示版的快照沒收這一條路徑：404，內容是 {removed}。不是讀 Docker 失敗。
@@ -48,6 +49,20 @@ export async function fetchRunLog(number: number, n: number, opts: { fetch?: typ
   if (body?.status === "ok" && Array.isArray(body.lines)) return body as RunLogResult;
   if (body?.status === "empty" || body?.status === "none") return body as RunLogResult;
   if (body?.status === "unreadable" && typeof body.reason === "string") return body as RunLogResult;
+  throw new Error("回應讀不懂");
+}
+
+// 一輪的合成紀錄。只送任務編號與第幾輪兩個整數。讀不到（網路、HTTP 錯誤含 404、回應讀不懂）丟錯，不當成空的。
+export async function fetchRunRecord(number: number, n: number, opts: { fetch?: typeof fetch } = {}): Promise<RunRecordResult> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/tasks/${number}/runs/${n}/record`);
+  if (res.status === 404) throw new Error("沒有這一輪");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as Partial<RunRecordResult> | null;
+  if (body?.status === "ok" && typeof (body as { record?: unknown }).record === "object" && (body as { record?: unknown }).record !== null) {
+    return body as RunRecordResult;
+  }
+  if ((body?.status === "no-record" || body?.status === "unreadable") && typeof body.reason === "string") return body as RunRecordResult;
   throw new Error("回應讀不懂");
 }
 

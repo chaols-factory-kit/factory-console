@@ -1187,7 +1187,12 @@ describe("seed-verify", () => {
   const RR = (stem, ext) => `run-records/20261203-${stem}.${ext}`;
   const runRecordCases = [
     ["成功的一輪", RR("101500-fac-implement-112", "jsonl"), (t) => t.replaceAll('"subtype":"success"', '"subtype":"error_x"')],
-    ["有失敗與被擋的一輪", RR("093000-fac-implement-112", "jsonl"), (t) => t.replaceAll(',"denied":true', "")],
+    // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。
+    [
+      "有失敗與被擋的一輪",
+      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl"],
+      (t) => t.replaceAll(',"denied":true', ""),
+    ],
     ["正在跑的一輪", "run-records/docker.json", (t) => t.replaceAll('"running"', '"gone"')],
     [".log 是空的一輪", RR("123000-fac-review-115", "log"), () => "10:00:00  有內容\n"],
     [
@@ -1199,10 +1204,32 @@ describe("seed-verify", () => {
   for (const [name, file, change] of runRecordCases) {
     it(`一輪的合成紀錄：拿掉「${name}」就失敗並指出`, () =>
       withSeed(async (dir) => {
-        put(dir, file, change(read(dir, file)));
+        for (const f of Array.isArray(file) ? file : [file]) put(dir, f, change(read(dir, f)));
         const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(`seed/run-records/ 沒有「${name}`);
+      }));
+  }
+
+  // task-run-record 1.3：極端情況各拿掉一種就失敗並指出。
+  const TR = "run-records/20261205-090000-fac-implement-118";
+  const trCases = [
+    ["一輪超過 100 個動作", `${TR}.jsonl`, (t) => t.split("\n").filter((l) => !/"id":"t(?:[6-9]\d|10\d)"/.test(l)).join("\n")],
+    ["很長的錯誤訊息", `${TR}.log`, () => "09:05:41  失敗：短\n"],
+    ["讀不到 Docker 而正在跑的任務", "run-records/docker.json", (t) => t.replaceAll('"unknown"', '"gone"')],
+    [
+      "沒有存的輪",
+      "run-logs/index.json",
+      (t) => t.replaceAll('"log": "none"', '"log": "saved"'),
+    ],
+  ];
+  for (const [name, file, change] of trCases) {
+    it(`執行紀錄的初始資料：拿掉「${name}」就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        put(dir, file, change(read(dir, file)));
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(`執行紀錄的初始資料沒有「${name}`);
       }));
   }
 });
