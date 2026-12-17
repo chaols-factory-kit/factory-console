@@ -30,6 +30,7 @@ import { useHandlingCtx, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
 import { countByHandling } from "../shared/handling.ts";
 import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
+import { MobilePageSkel } from "./mobile/MobilePageSkel.tsx";
 import { Shell } from "./Shell.tsx";
 import { SHOWCASE } from "./showcase/flag.ts";
 import { UpdateLog } from "./updatelog/UpdateLog.tsx";
@@ -135,7 +136,7 @@ function MobileAnswerRoute({
 }): ReactNode {
   const failedLine = load.lines.find((l) => l.key === "tasks" && l.state === "fail") ?? (load.failed ? load.lines.find((l) => l.state === "fail") : undefined);
   if (failedLine) return <MobileAnswer task={null} failure={failedLine.reason ?? "沒有原因文字"} number={number} banners={banners} />;
-  if (load.ready === null || tasks === null) return <p>讀取中</p>;
+  if (load.ready === null || tasks === null) return <MobilePageSkel />;
   const task = number === null ? null : (tasks.find((t) => t.number === number) ?? null);
   return <MobileAnswer task={task} failure={null} number={number} banners={banners} />;
 }

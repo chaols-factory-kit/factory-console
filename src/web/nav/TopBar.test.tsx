@@ -145,48 +145,16 @@ describe("2.1 頂端一條", () => {
     expect(part(host, "action").querySelector('button[aria-haspopup="menu"]')).not.toBeNull();
   });
 
-  it("主導覽六格：產線、待決定、已完成、更新日誌、前情知識、用量，連到各自的頁", async () => {
+  it("主導覽五格：產線、已完成、更新日誌、前情知識、用量，連到各自的頁，沒有待決定與筆數標", async () => {
     stubFetch();
     const host = await render({ tasks: [waiting(1)] });
     const links = navLinks(host);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/task/1", "#/done", "#/update-log", "#/learn", "#/usage"]);
-    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "待決定", "已完成", "更新日誌", "前情知識", "用量"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/done", "#/update-log", "#/learn", "#/usage"]);
+    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "已完成", "更新日誌", "前情知識", "用量"]);
+    expect(host.querySelector('nav[aria-label="主導覽"] .nav-count')).toBeNull();
   });
 
-  it("沒有任務在等：「待決定」連到 #/，而且沒有筆數標", async () => {
-    stubFetch();
-    const host = await render({ tasks: [] });
-    const decide = navLinks(host)[1]!;
-    expect(decide.getAttribute("href")).toBe("#/");
-    expect(decide.querySelector(".nav-count")).toBeNull();
-  });
-
-  it("有任務在等：筆數是 waitingTasks 的筆數；100 筆寫 99+", async () => {
-    stubFetch();
-    let host = await render({ tasks: [waiting(1), waiting(2), waiting(3)] });
-    expect(navLinks(host)[1]!.querySelector(".nav-count")!.textContent).toBe("3");
-    document.body.innerHTML = "";
-    host = await render({ tasks: Array.from({ length: 100 }, (_, i) => waiting(i + 1)) });
-    expect(navLinks(host)[1]!.querySelector(".nav-count")!.textContent).toBe("99+");
-  });
-
-  it("主導覽「待決定」的筆數等於右欄「待決定」列出的筆數", async () => {
-    stubFetch();
-    const tasks = [waiting(1), waiting(2), waiting(3)];
-    const host = await render({ tasks, children: <WaitingList tasks={tasks} now={info.now} /> });
-    const col = host.querySelector(".waiting-col")!;
-    expect(col.querySelector(".heading-title")!.textContent).toBe("待決定任務");
-    expect(navLinks(host)[1]!.querySelector(".nav-count")!.textContent).toBe(String(col.querySelectorAll("[data-card]").length));
-  });
-
-  it("連到等最久的那一筆", async () => {
-    stubFetch();
-    const early = { ...waiting(9), place: { box: "審查關卡", state: "waiting", since: "2025-12-01T00:00:00Z" } } as unknown as Task;
-    const host = await render({ tasks: [waiting(1), early] });
-    expect(navLinks(host)[1]!.getAttribute("href")).toBe("#/task/9");
-  });
-
-  it("aria-current：現在那一格有，任務詳細頁沒有任何一格有", async () => {
+  it("aria-current：現在那一格有，任務頁一律亮產線", async () => {
     stubFetch();
     const cur = (host: HTMLElement): string[] =>
       [...bar(host).querySelectorAll('nav[aria-label="主導覽"] [aria-current="page"]')].map((a) => a.getAttribute("href")!);
@@ -195,9 +163,8 @@ describe("2.1 頂端一條", () => {
       [{ page: "done" }, ["#/done"]],
       [{ page: "update-log" }, ["#/update-log"]],
       [{ page: "spec", name: "a" }, ["#/update-log"]],
-      // 正在看的任務在等你決定：「待決定」亮起，它連到等最久那一筆。
-      [{ page: "task", number: 1, raw: "1", station: null }, ["#/task/1"]],
-      [{ page: "task", number: 2, raw: "2", station: null }, []],
+      [{ page: "task", number: 1, raw: "1", station: null }, ["#/"]],
+      [{ page: "task", number: 2, raw: "2", station: null }, ["#/"]],
     ];
     for (const [route, want] of cases) {
       document.body.innerHTML = "";
@@ -210,7 +177,7 @@ describe("2.1 頂端一條", () => {
     const f = stubFetch();
     const host = await render({ tasks: [waiting(1)] });
     f.mockClear();
-    const link = navLinks(host)[2]!;
+    const link = navLinks(host)[1]!;
     const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
     await act(async () => {
       link.dispatchEvent(ev);
@@ -254,7 +221,7 @@ describe("2.1 頂端一條", () => {
     expect((part(host, "repo") as HTMLButtonElement).disabled).toBe(true);
     await act(async () => part(host, "repo").click());
     expect(host.querySelector(".repo-popover")).toBeNull();
-    expect(navLinks(host)).toHaveLength(6);
+    expect(navLinks(host)).toHaveLength(5);
   });
 
   it("窄視窗換行：頂端與主導覽的樣式是 flex-wrap: wrap", async () => {

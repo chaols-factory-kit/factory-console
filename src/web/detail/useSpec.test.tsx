@@ -13,6 +13,8 @@ beforeAll(() => {
 const inGate = (n: number): Task => ({ number: n, title: `t${n}`, state: "waiting", place: { box: "規格關卡" } }) as unknown as Task;
 const elsewhere = (n: number): Task => ({ number: n, title: `t${n}`, state: "running", place: { box: "實作" } }) as unknown as Task;
 
+const closed = (n: number): Task => ({ number: n, title: `t${n}`, state: "queued", place: null }) as unknown as Task;
+
 const feature = (approved: number): SpecFeature => ({
   name: "f",
   issue: 7,
@@ -187,6 +189,62 @@ describe("useSpec 跟著輪詢重讀", () => {
     expect(listCalls()).toBeLessThanOrEqual(1);
     expect(featureCalls()).toBeLessThanOrEqual(11);
     expect(reqs.every((r) => r.method === "GET")).toBe(true);
+  });
+
+  it("任何任務都讀：不在規格關卡、有規格是 loaded", async () => {
+    handler = route(() => json(feature(1)));
+    await mount({ task: elsewhere(7), stamp: null, seedQuery: "" });
+    expect(state).toMatchObject({ phase: "loaded", feature: { spec_json: { sha: "s1" } } });
+  });
+
+  it("任何任務都讀：已關掉的任務是 loaded", async () => {
+    handler = route(() => json(feature(1)));
+    await mount({ task: closed(7), stamp: null, seedQuery: "" });
+    expect(state).toMatchObject({ phase: "loaded" });
+  });
+
+  it("不在規格關卡、列表沒有這一筆是 none，不是 failed", async () => {
+    handler = route(() => json(feature(1)));
+    await mount({ task: elsewhere(99), stamp: null, seedQuery: "" });
+    expect(state).toEqual({ phase: "none" });
+  });
+
+  it("規格關卡、列表沒有這一筆仍是 failed", async () => {
+    handler = route(() => json(feature(1)));
+    await mount({ task: inGate(99), stamp: null, seedQuery: "" });
+    expect(state).toMatchObject({ phase: "failed", reason: "找不到 #99 的規格" });
+  });
+
+  it("子任務：主任務有規格、子任務沒有，是 none", async () => {
+    handler = route(() => json(feature(1)));
+    const child = { ...elsewhere(8), parent: 7 } as unknown as Task;
+    await mount({ task: child, stamp: null, seedQuery: "" });
+    expect(state).toEqual({ phase: "none" });
+  });
+
+  it("不在規格關卡、列表 HTTP 錯誤是 failed 與原因", async () => {
+    handler = (url) => (url.startsWith("/api/specs/") ? json(feature(1)) : json("x", 502));
+    await mount({ task: elsewhere(7), stamp: null, seedQuery: "" });
+    expect(state).toEqual({ phase: "failed", reason: "HTTP 502" });
+  });
+
+  it("請求預算：不在規格關卡，輪詢時間戳換 5 次，規格的 fetch 合計不超過 2 次", async () => {
+    handler = route(() => json(feature(1)));
+    const set = await mount({ task: elsewhere(7), stamp: null, seedQuery: "" });
+    for (let i = 1; i <= 5; i++) await set({ stamp: `t${i}`, seedQuery: `step=${i}` });
+    expect(listCalls() + featureCalls()).toBeLessThanOrEqual(2);
+  });
+
+  it("任務從別處搬進規格關卡：開始跟著輪詢重讀，已 loaded 不回 loading", async () => {
+    handler = route(() => json(feature(1)));
+    const set = await mount({ task: elsewhere(7), stamp: "t0", seedQuery: "" });
+    const before = featureCalls();
+    handler = route(() => json(feature(2)));
+    await set({ task: inGate(7) });
+    expect(state).toMatchObject({ phase: "loaded", feature: { spec_json: { sha: "s2" } } });
+    expect(featureCalls()).toBe(before + 1);
+    await set({ stamp: "t1" });
+    expect(featureCalls()).toBe(before + 2);
   });
 
   it("2.4：重讀前後輸入框的值與焦點不變", async () => {

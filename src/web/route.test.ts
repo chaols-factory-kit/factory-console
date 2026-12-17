@@ -31,6 +31,23 @@ describe("任務頁路由", () => {
     expect(parseRoute("#/task/12/trace")).toEqual({ page: "task", number: 12, raw: "12", station: "unknown" });
     expect(parseRoute("#/task/12/")).not.toEqual({ page: "task", number: 12, raw: "12", station: "unknown" });
   });
+  it("內文與規格四份各有網址", () => {
+    const at = (p: string) => parseRoute(`#/task/12/${p}`);
+    const want = (station: string) => ({ page: "task", number: 12, raw: "12", station });
+    expect(at("body")).toEqual(want("body"));
+    expect(at("spec/requirements")).toEqual(want("spec-requirements"));
+    expect(at("spec/ui")).toEqual(want("spec-ui"));
+    expect(at("spec/design")).toEqual(want("spec-design"));
+    expect(at("spec/tasks/")).toEqual(want("spec-tasks"));
+    expect(at("spec")).toEqual(want("spec"));
+    expect(at("intake")).toEqual(want("triage"));
+    expect(at("trace")).toEqual(want("unknown"));
+  });
+  it("規格網址的第三段認不得、或別的站帶第三段，落到首頁", () => {
+    expect(parseRoute("#/task/12/spec/foo")).toEqual({ page: "home" });
+    expect(parseRoute("#/task/12/review/ui")).toEqual({ page: "home" });
+    expect(parseRoute("#/task/12/body/x")).toEqual({ page: "home" });
+  });
   it("壞的編號：number 是 null，保留 raw", () => {
     expect(parseRoute("#/task/abc")).toEqual({ page: "task", number: null, raw: "abc", station: null });
     expect(parseRoute("#/task/0/spec")).toEqual({ page: "task", number: null, raw: "0", station: "spec" });

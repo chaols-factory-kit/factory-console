@@ -175,7 +175,7 @@ describe("WaitingList", () => {
     expect(line(2)).toBe("擋住 #119");
     expect(line(1)).toBe("");
     expect(line(6)).toBe("擋誰未知");
-    expect(line(3)).toBe("擋誰未知"); // 回應裡沒有這一筆
+    expect(line(3)).toBe(""); // 回應裡沒有這一筆、重讀沒失敗過：還在讀，畫占位不寫字
     // 腳只剩 waiting-rel，沒有「決定」。
     const foot = [...host.querySelectorAll("[data-card]")].find((c) => c.querySelector(".task-no")?.textContent === "#1")!.querySelector(".waiting-foot")!;
     expect([...foot.children].map((el) => el.className)).toEqual(["waiting-rel"]);
@@ -191,18 +191,35 @@ describe("WaitingList", () => {
     const t = sample[0]!;
     const n = t.number;
     const loaded = (r: Relations): RelationsState => ({ phase: "loaded", status: "ok", relations: { [n]: r } });
-    const cases: [string, string][] = [
+    const cases: [string | null, string][] = [
       [relationLine(t, loaded(rel({ blocks: [11, 12] })), sample), "擋住 #11 #12"],
       [relationLine(t, loaded(rel({ children: [8, 9] })), sample), ""],
       [relationLine(t, undefined, sample), "擋誰未知"],
-      [relationLine(t, { phase: "loading" }, sample), "擋誰未知"],
       [relationLine(t, { phase: "failed", reason: "x" }, sample), "擋誰未知"],
       [relationLine(t, loaded({ ...rel({}), status: "unreadable" }), sample), "擋誰未知"],
       [relationLine(t, { phase: "loaded", status: "no-credential", relations: {} }, sample), "擋誰未知"],
     ];
     for (const [got, want] of cases) {
       expect(got).toBe(want);
-      expect(got).not.toContain("關聯");
+      expect(got ?? "").not.toContain("關聯");
+    }
+    // 還在讀：回 null，畫面畫占位；與讀失敗分開。
+    expect(relationLine(t, { phase: "loading" }, sample)).toBeNull();
+  });
+
+  it("待決定清單：關係還在讀畫占位、沒有字；讀失敗寫「擋誰未知」、沒有占位", async () => {
+    const loading = await mount(<WaitingList tasks={sample} now={NOW} relations={{ phase: "loading" }} />);
+    for (const el of loading.querySelectorAll(".waiting-rel")) {
+      expect(el.getAttribute("role")).toBe("status");
+      expect(el.querySelector(".skel")).not.toBeNull();
+      expect(el.textContent).toBe("");
+    }
+    expect(loading.querySelectorAll(".waiting-rel").length).toBeGreaterThan(0);
+    document.body.innerHTML = "";
+    const failed = await mount(<WaitingList tasks={sample} now={NOW} relations={{ phase: "failed", reason: "x" }} />);
+    for (const el of failed.querySelectorAll(".waiting-rel")) {
+      expect(el.textContent).toBe("擋誰未知");
+      expect(el.querySelector(".skel")).toBeNull();
     }
   });
 
@@ -590,9 +607,11 @@ describe("StatusRow", () => {
       expect(top(host)).toContain("等待中 0");
       expect(top(host)).not.toContain("關聯未知");
     });
-    it("還沒讀：寫「待派工 N・關係還沒讀」，不寫等待中、關聯未知", async () => {
+    it("還沒讀：寫「待派工 N・」後面畫占位，沒有「關係還沒讀」，不寫等待中、關聯未知", async () => {
       const host = await mountWith(tasks(), { phase: "loading" });
-      expect(top(host)).toContain("待派工 0・關係還沒讀");
+      expect(top(host)).toContain("待派工 0・");
+      expect(top(host)).not.toContain("關係還沒讀");
+      expect(cell(host, "queued").querySelector('[data-extra] [role="status"] .skel')).not.toBeNull();
       const line = cell(host, "queued").querySelector("[data-extra]")!.textContent!;
       expect(line).not.toContain("等待中");
       expect(line).not.toContain("關聯未知");

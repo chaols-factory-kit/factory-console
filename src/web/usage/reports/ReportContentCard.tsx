@@ -1,5 +1,6 @@
 import { Card, Text, UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
+import { Skel } from "../../skeleton/Skel.tsx";
 
 // body：undefined 是還在讀，null 是這一份讀不到，字串是全文。全文只放進 <pre> 的文字節點。
 export function ReportContentCard({
@@ -15,7 +16,12 @@ export function ReportContentCard({
 }): ReactNode {
   let content: ReactNode;
   if (selected === null) content = <Text fz="sm">還沒有報告</Text>;
-  else if (body === undefined) content = <Text fz="sm">讀取中</Text>;
+  else if (body === undefined)
+    content = (
+      <div role="status" aria-label="讀取中">
+        <Skel w="100%" h={160} />
+      </div>
+    );
   else if (body === null)
     content = (
       <Text fz="sm" c="red.6" fw={600}>

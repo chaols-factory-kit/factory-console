@@ -1,0 +1,95 @@
+import type { SpecFeature, Task } from "../../shared/model.ts";
+import { keyOfStation, stationStates, type StationKey, type StationState } from "../../shared/task-stations.ts";
+
+// 任務頁左欄的步驟。純函式，沒有副作用（specs/task-three-columns/design.md 6.1）。
+
+export type StepKey = "body" | StationKey | "spec-requirements" | "spec-ui" | "spec-design" | "spec-tasks";
+export type StepStatus = "walked" | "running" | "queued" | "waiting" | "failed" | "skipped" | "ahead";
+
+export interface Step {
+  key: StepKey;
+  status: StepStatus;
+  // 左欄格子裡的狀態文字。
+  note: string;
+  selectable: boolean;
+  // 走過第幾輪。只有第二輪以上才有，其餘是 null。
+  round: number | null;
+  // 退回之後還要再走。
+  redo: boolean;
+}
+
+// 規格讀到了、還在讀（"loading"）、讀不到（null）。讀不到與還在讀時，畫面那一步先當能點。
+export type SpecState = Pick<SpecFeature, "files"> | "loading" | null;
+
+// 能點的站：走過、現在、等你決定。還沒走到與不用走的不能點。
+// 例外：規格站跳過了也能點，裡面唯讀地寫規格或「這筆任務沒有規格」（task-spec-always）。
+export function clickable(s: StationState): boolean {
+  return s.status === "walked" || s.status === "current" || s.status === "waiting" || (s.key === "spec" && s.status === "skipped");
+}
+
+const SPEC_DOCS = [
+  ["spec-requirements", "requirements"],
+  ["spec-ui", "ui"],
+  ["spec-design", "design"],
+  ["spec-tasks", "tasks"],
+] as const;
+
+function hasUi(spec: SpecState): boolean | null {
+  if (spec === null || spec === "loading") return null;
+  return Object.keys(spec.files).some((f) => /^ui\/.+\.html$/.test(f));
+}
+
+function elapsed(since: string | null, now: string): string {
+  if (since === null) return "";
+  const ms = Date.parse(now) - Date.parse(since);
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return "剛開始";
+  if (min < 60) return `跑了 ${min} 分鐘`;
+  const m = min % 60;
+  return `跑了 ${Math.floor(min / 60)} 小時${m > 0 ? ` ${m} 分鐘` : ""}`;
+}
+
+// 工人失敗：現在的站，最近一輪的結果是失敗，而且現在沒在跑。
+// 資料來源是 task.line.stations[].trace.rounds（沒有專門的失敗欄位）。
+function workerFailed(task: Task, key: StationKey): boolean {
+  const view = task.line?.stations.find((s) => keyOfStation(s.station) === key);
+  const rounds = view?.trace?.rounds ?? [];
+  if (rounds.length === 0) return false;
+  const latest = rounds.reduce((a, b) => (Date.parse(b.started_at) > Date.parse(a.started_at) ? b : a));
+  return latest.result === "failure";
+}
+
+export function taskSteps(task: Task, parent: Task | null, kids: Task[], spec: SpecState, now: string): Step[] {
+  const out: Step[] = [{ key: "body", status: "walked", note: "", selectable: true, round: null, redo: false }];
+  for (const s of stationStates(task, parent, kids).stations) {
+    let status: StepStatus;
+    if (s.status === "current") {
+      if (task.place?.state === "running") status = "running";
+      else if (workerFailed(task, s.key)) status = "failed";
+      else status = "queued";
+    } else status = s.status;
+    const selectable = clickable(s);
+    const round = s.count > 1 ? s.count : null;
+    const parts: string[] = [];
+    if (round !== null) parts.push(`第 ${round} 輪`);
+    if (s.redo) parts.push("要重走");
+    if (status === "running") {
+      const t = elapsed(task.place?.since ?? null, now);
+      if (t !== "") parts.push(t);
+    } else if (status === "queued") parts.push("排隊中");
+    else if (status === "waiting") parts.push("等你決定");
+    else if (status === "failed") parts.push("工人失敗");
+    else if (s.reason !== null && (status === "walked" || status === "skipped" || status === "ahead")) parts.push(s.reason);
+    out.push({ key: s.key, status, note: parts.join("，"), selectable, round, redo: s.redo });
+    if (s.key === "spec" && selectable) {
+      const ui = hasUi(spec);
+      for (const [key, doc] of SPEC_DOCS) {
+        if (doc === "ui" && ui === false) {
+          out.push({ key, status: "skipped", note: "不用走", selectable: false, round: null, redo: false });
+        } else out.push({ key, status: "walked", note: "", selectable: true, round: null, redo: false });
+      }
+    }
+  }
+  return out;
+}

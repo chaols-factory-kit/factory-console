@@ -148,7 +148,14 @@ function roundsOf(task: Task, key: StationKey): Round[] {
   return groups.flatMap((g) => g.rounds);
 }
 
-export function stationStates(task: Task, parent: Task | null): StationStates {
+// 主任務的實作、審查、驗證由子任務在做。children 是已經讀到的子任務（沒有就不傳）。
+function childrenProgress(children: Task[]): { done: number; total: number; running: number } {
+  const done = children.filter((c) => c.state === "closed").length;
+  const running = children.filter((c) => c.state !== "closed" && c.place?.state === "running").length;
+  return { done, total: children.length, running };
+}
+
+export function stationStates(task: Task, parent: Task | null, children: Task[] = []): StationStates {
   const stations = task.line?.stations ?? [];
   const edges = task.line?.edges ?? [];
   const closed = task.place === null;
@@ -161,7 +168,9 @@ export function stationStates(task: Task, parent: Task | null): StationStates {
   const waiting = waitingKey(task);
   const maxVisited = Math.max(-1, ...[...visited].map(idx));
   const reach = Math.max(maxVisited, idx(current));
-  const parentOfOthers = task.place?.awaiting_children === true;
+  // 任務關掉之後 place 是 null，所以也看讀到的子任務。
+  const parentOfOthers = task.place?.awaiting_children === true || children.length > 0;
+  const kids = childrenProgress(children);
 
   const count = (k: StationKey): number =>
     edges.filter((e) => e.to === NAMES[k]).reduce((n, e) => n + e.count, 0);
@@ -169,8 +178,15 @@ export function stationStates(task: Task, parent: Task | null): StationStates {
   const all: StationState[] = STATION_KEYS.map((key) => {
     let status: StationStatus;
     let reason: string | null = null;
+    const byKids = parentOfOthers && kids.total > 0 && (key === "implement" || key === "review" || key === "verify");
     if (waiting === key) status = "waiting";
-    else if (current === key) status = closed ? "walked" : "current";
+    else if (byKids && kids.done === kids.total) {
+      status = "walked";
+      reason = `子任務 ${kids.done}／${kids.total}`;
+    } else if (byKids && !visited.has(key) && current !== key) {
+      status = "skipped";
+      reason = `子任務 ${kids.done}／${kids.total}${kids.running > 0 ? `，${kids.running} 個在跑` : ""}`;
+    } else if (current === key) status = closed ? "walked" : "current";
     else if (visited.has(key)) status = "walked";
     else if (key === "spec" && reach > idx("spec")) {
       status = "skipped";

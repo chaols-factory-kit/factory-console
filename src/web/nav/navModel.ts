@@ -1,8 +1,7 @@
 import type { Task } from "../../shared/model.ts";
-import { isWaitingTask } from "../map/taskHref.ts";
 import type { Route } from "../route.ts";
 
-export type NavKey = "home" | "decide" | "done" | "specs" | "learn" | "usage";
+export type NavKey = "home" | "done" | "specs" | "learn" | "usage";
 // href 是 null 的是最後一段，畫純文字。
 export interface Crumb {
   label: string;
@@ -61,9 +60,8 @@ export function navModel(route: Route, tasks: Task[] = []): NavView {
     case "usage":
       return { current: "usage", crumbs: [] };
     case "task": {
-      // 正在看的任務在等你決定：「待決定」亮起。
-      const task = route.number === null ? undefined : tasks.find((t) => t.number === route.number);
-      return { current: task !== undefined && isWaitingTask(task) ? "decide" : null, crumbs: taskCrumbs(route, tasks) };
+      // 任務頁一律亮「產線」，不管從哪裡進來，也不管那一筆在不在等。
+      return { current: "home", crumbs: taskCrumbs(route, tasks) };
     }
   }
 }

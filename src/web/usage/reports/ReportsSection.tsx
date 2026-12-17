@@ -1,6 +1,7 @@
 import { Text } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
+import { Skel } from "../../skeleton/Skel.tsx";
 import { defaultReportsFetcher, type ReportsFetcher } from "./api.ts";
 import { MetricsCard } from "./MetricsCard.tsx";
 import { NextReportCard } from "./NextReportCard.tsx";
@@ -24,11 +25,16 @@ export function ReportsSection({
 
   let body: ReactNode;
   if (reports === null || !reports.ok) {
-    body = (
-      <Text fz="sm" c={reports === null && !stale ? undefined : "red.6"}>
-        {reports === null && !stale ? "讀取中" : "監控報告讀取失敗"}
-      </Text>
-    );
+    body =
+      reports === null && !stale ? (
+        <div role="status" aria-label="讀取中">
+          <Skel w="100%" h={120} />
+        </div>
+      ) : (
+        <Text fz="sm" c="red.6">
+          監控報告讀取失敗
+        </Text>
+      );
   } else {
     const latestDate = reports.dates[0] ?? null;
     const selected = picked !== null && reports.dates.includes(picked) ? picked : latestDate;

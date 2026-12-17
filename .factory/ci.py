@@ -27,11 +27,13 @@ CI 機器上什麼都沒裝，映像裡有什麼就是什麼。
     ci.py scope --event <事件> --base <sha>  判斷走哪一條。把 full=true／false 寫進 $GITHUB_OUTPUT
     ci.py docs                              快速通道：specs/ 底下的 json 解析得了，spec.json 形狀對
     ci.py build [--claude-version <版本>]   建工人的映像。基底讀 factory.json
+    ci.py build --if-stale                  映像跟 .factory/worker/ 一致就不做事，不一致才重建（腳手架 #293）。派工叫的
     ci.py build --github-output             不建，把映像名、build context、build args 寫進 $GITHUB_OUTPUT。
                                             factory-checks.yml 拿它們給 buildx，用 GitHub Actions 的快取建（腳手架 #126）
     ci.py run   [--image]                   跑 checks.json。--image 表示每一條在映像裡跑
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -54,6 +56,8 @@ MANIFEST = ROOT / ".factory" / "manifest.json"
 ALLOWANCE_KIND = {"web": "selector", "pwa": "selector", "native": "selector",
                   "service": "field", "cron": "field"}
 WORKER_DIR = ROOT / ".factory" / "worker"
+LABEL_RECIPE = "fac.recipe"
+LABEL_CLAUDE = "fac.claude"
 
 
 def die(msg):
@@ -72,9 +76,32 @@ def container_conf():
     return image, base
 
 
+def recipe(args):
+    """映像是照什麼做的：.factory/worker/ 的每一個檔案，加 build args。寫成映像的標籤，派工拿它比（腳手架 #293）。
+
+    claude 的版本不算：它跟著廠主的機器走，算進來的話廠主每更新一次就重建一次。"""
+    h = hashlib.sha256()
+    for f in sorted(p for p in WORKER_DIR.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        data = f.read_bytes()
+        h.update(f"{f.relative_to(WORKER_DIR)}\0{os.access(f, os.X_OK)}\0{len(data)}\0".encode())
+        h.update(data)
+    h.update("\0".join(a for a in args if not a.startswith("CLAUDE_VERSION=")).encode())
+    return h.hexdigest()
+
+
+def claude_in(image, labels):
+    """映像裡的 claude 是哪一版。標籤沒寫（#293 之前建的）就問它自己。"""
+    if labels.get(LABEL_CLAUDE) not in (None, "latest"):
+        return labels[LABEL_CLAUDE]
+    done = subprocess.run(BOX.run(image, ["--version"], cwd="/", paths=[], entrypoint="claude"),
+                          capture_output=True, text=True, timeout=60)
+    return done.stdout.split()[0] if done.returncode == 0 and done.stdout.split() else None
+
+
 def build(argv):
     image, base = container_conf()
     version = "latest"
+    old = BOX.labels(image) if "--if-stale" in argv else None
     if "--claude-version" in argv:
         version = argv[argv.index("--claude-version") + 1]
     else:
@@ -100,7 +127,24 @@ def build(argv):
             f.write(f"image={image}\ncontext={WORKER_DIR}\nbuild-args<<FAC_EOF\n" + "\n".join(args) + "\nFAC_EOF\n")
         print("ci：映像 " + image + "，build args：" + " ".join(args), flush=True)
         return 0
-    cmd = BOX.build(image, WORKER_DIR, args)
+    made = recipe(args)
+    if old is not None:
+        if old.get(LABEL_RECIPE) == made:
+            return 0
+        # 沒有人在旁邊的重建只換 .factory/worker/。claude 沿用舊映像那一版：允許清單的行為會隨版本變。
+        keep = claude_in(image, old)
+        if not keep:
+            die(f"問不到 {image} 裡的 claude 是哪一版，不自己重建。手動跑 python3 .factory/ci.py build")
+        if keep != version:
+            print(f"ci：claude 沿用映像裡的 {keep}（這台機器是 {version}）", flush=True)
+        version = keep
+        args[1] = f"CLAUDE_VERSION={version}"
+        name, colon, tag = image.rpartition(":")
+        spare = f"{name}:{tag}-previous" if colon and "/" not in tag else f"{image}:previous"
+        if not BOX.keep(image, spare):
+            die(f"舊的映像留不起來（{spare}），不重建")
+        print(f"ci：舊的映像留在 {spare}", flush=True)
+    cmd = BOX.build(image, WORKER_DIR, args, {LABEL_RECIPE: made, LABEL_CLAUDE: version})
     print("ci：" + " ".join(cmd), flush=True)
     return subprocess.run(cmd).returncode
 

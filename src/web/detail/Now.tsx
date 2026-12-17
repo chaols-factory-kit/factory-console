@@ -9,12 +9,14 @@ import { WontDoActions } from "../actions/WontDo.tsx";
 import { Heading } from "../heading/Heading.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { Notes } from "../line/StationPanel.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { ApprovalBar } from "../specs/ApprovalBar.tsx";
 import { sourceText } from "./sourceText.ts";
 
-// 規格那一道文件的讀取狀態。只有任務在規格關卡才會去讀。
+// 規格那一道文件的讀取狀態。none 是這筆任務沒有規格（不在規格關卡才會有）。
 export type SpecState =
   | { phase: "idle" }
+  | { phase: "none" }
   | { phase: "loading" }
   | { phase: "loaded"; feature: SpecFeature }
   | { phase: "failed"; reason: string };
@@ -47,8 +49,15 @@ export function Sentence({ task }: { task: Task }): ReactNode {
 }
 
 function SpecGate({ spec, onDone }: { spec: SpecState; onDone: () => void }): ReactNode {
-  if (spec.phase === "loading" || spec.phase === "idle") return <MText>讀取規格中</MText>;
+  if (spec.phase === "loading" || spec.phase === "idle") {
+    return (
+      <div role="status" aria-label="讀取中">
+        <Skel w="100%" h="3em" />
+      </div>
+    );
+  }
   if (spec.phase === "failed") return <MText role="alert">讀不到規格：{spec.reason}</MText>;
+  if (spec.phase === "none") return <MText>這筆任務沒有規格。</MText>;
   return <ApprovalBar feature={spec.feature} onDone={onDone} />;
 }
 

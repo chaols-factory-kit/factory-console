@@ -6,6 +6,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { CardBoxIcon } from "../icons/index.ts";
 import { SEVERITY } from "../../shared/severity.ts";
 import { BAR } from "../map/MapCard.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { groupWaiting, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
 import { UiTag } from "../state/UiTag.tsx";
@@ -37,6 +38,7 @@ export function WaitingList({
   const card = (t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
     const place = t.place!;
     const view = subtaskView(t, sub.index, sub.relations);
+    const rel = relationLine(t, relations, tasks);
     const level = t.severity.level;
     const levelName = level === null ? "還沒分級" : SEVERITY[level].name;
     return (
@@ -65,7 +67,13 @@ export function WaitingList({
           </p>
         )}
         <div className="waiting-foot">
-          <span className="waiting-rel">{relationLine(t, relations, tasks)}</span>
+          {rel === null ? (
+            <span className="waiting-rel" role="status" aria-label="讀取中">
+              <Skel shape="pill" w={72} h={12} />
+            </span>
+          ) : (
+            <span className="waiting-rel">{rel}</span>
+          )}
         </div>
       </a>
     );

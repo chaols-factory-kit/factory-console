@@ -14,6 +14,7 @@ import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { stoppedFromText } from "../stoppedFrom.ts";
 import { formatTime } from "../time.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
+import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 
 const EMPTY_TASKS: Task[] = [];
@@ -128,7 +129,7 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
       </section>
     );
   }
-  if (tasks === null) return <p>讀取中</p>;
+  if (tasks === null) return <MobilePageSkel />;
   const list = decisionQueue(tasks, gate);
   if (list.length === 0) return <p>沒有任務待決定</p>;
   const groups = groupWaiting(list, ctx);

@@ -1,6 +1,7 @@
 import { Text, UnstyledButton } from "@mantine/core";
 import { useCallback, useState, type ReactNode } from "react";
 import type { Task, WhereMonitor, WhereRange } from "../../../shared/model.ts";
+import { Skel } from "../../skeleton/Skel.tsx";
 import { useUpdatingReady } from "../useUpdatingReady.ts";
 import { fetchWhere } from "./api.ts";
 import { absTime, RESULT_TEXT } from "./format.ts";
@@ -52,10 +53,14 @@ export function WhereSection({
 
   let body: ReactNode;
   if (where === null) {
-    body = (
-      <Text fz="sm" c={stale ? "red.6" : undefined}>
-        {stale ? "動作紀錄讀取失敗" : "讀取中"}
+    body = stale ? (
+      <Text fz="sm" c="red.6">
+        動作紀錄讀取失敗
       </Text>
+    ) : (
+      <div role="status" aria-label="讀取中">
+        <Skel w="100%" h={120} />
+      </div>
     );
   } else if (!where.ok) {
     body = (
@@ -95,7 +100,14 @@ export function WhereSection({
           </Text>
         ) : null}
         <Text span fz={13} c="dimmed" className="where-mon">
-          監控上一次跑：{where === null && !stale ? "讀取中" : monitorText(monitor)}
+          監控上一次跑：
+          {where === null && !stale ? (
+            <span role="status" aria-label="讀取中">
+              <Skel shape="pill" w={120} h={12} />
+            </span>
+          ) : (
+            monitorText(monitor)
+          )}
         </Text>
       </div>
       {where !== null && stale ? (
