@@ -1,7 +1,7 @@
 # 實作任務 — mobile-swipe-tabs
 
-- [ ] 1. A. 手勢核心
-- [ ] 1.1 手勢判斷純函式與 hook
+- [x] 1. A. 手勢核心
+- [x] 1.1 手勢判斷純函式與 hook
   - 新增 `src/web/mobile/swipe.ts`：`decideSwipe`（8px 方向鎖定、三分之一寬、0.5 px/ms 速度、盡頭 0.25 阻力上限 24px）、`findScroller`、具名常數
   - 新增 `src/web/mobile/useSwipePager.ts`：回傳 `bind`、`dragX`、`edge`、`dragging`；`enabled` 為 false 時不收事件
   - 新增 `src/web/mobile/swipe.test.ts`
