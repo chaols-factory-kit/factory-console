@@ -22,7 +22,7 @@ const routes: Route[] = [
 const mainNav = (r: Route): string =>
   renderToStaticMarkup(
     <MantineProvider>
-      <MainNav current={navModel(r).current} tasks={[]} />
+      <MainNav current={navModel(r).current} />
     </MantineProvider>,
   );
 const crumbs = (r: Route): string =>
@@ -34,14 +34,15 @@ const crumbs = (r: Route): string =>
 const count = (s: string, re: RegExp): number => s.match(re)?.length ?? 0;
 
 describe("MainNav", () => {
-  it("主導覽恰好六個連結：產線、待決定、已完成、更新日誌、前情知識、用量，文字固定", () => {
+  it("主導覽恰好五個連結：產線、已完成、更新日誌、前情知識、用量，文字固定，沒有待決定", () => {
     for (const r of routes) {
       const m = mainNav(r);
-      expect(count(m, /<a /g)).toBe(6);
+      expect(count(m, /<a /g)).toBe(5);
+      expect(m).not.toContain("待決定");
+      expect(m).not.toContain("nav-count");
       expect(m).toMatch(/<a [^>]*href="#\/usage"[^>]*><span class="nav-label">用量<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/learn"[^>]*><span class="nav-label">前情知識<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">產線<\/span><\/a>/);
-      expect(m).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">待決定<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/done"[^>]*><span class="nav-label">已完成<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/update-log"[^>]*><span class="nav-label">更新日誌<\/span><\/a>/);
     }
@@ -58,10 +59,6 @@ describe("MainNav", () => {
     expect(mainNav({ page: "done" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">已完成/);
   });
 
-  it("task 路由下，看的任務不在等：主導覽裡沒有 aria-current", () => {
-    expect(mainNav({ page: "task", number: 7, raw: "7", station: null })).not.toContain("aria-current");
-  });
-
   const waiting = (number: number, since: string): Task =>
     ({
       number,
@@ -75,23 +72,17 @@ describe("MainNav", () => {
   const withTasks = (r: Route, tasks: Task[]): string =>
     renderToStaticMarkup(
       <MantineProvider>
-        <MainNav current={navModel(r, tasks).current} tasks={tasks} />
+        <MainNav current={navModel(r, tasks).current} />
       </MantineProvider>,
     );
 
-  it("「待決定」連到等最久那一筆的任務頁，不帶站名", () => {
-    const m = withTasks({ page: "home" }, [waiting(8, "2026-12-02T00:00:00Z"), waiting(5, "2026-12-01T00:00:00Z")]);
-    expect(m).toMatch(/<a [^>]*href="#\/task\/5"[^>]*><span class="nav-label">待決定/);
-  });
-
-  it("沒有任務在等：「待決定」連 #/", () => {
-    expect(withTasks({ page: "home" }, [])).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">待決定/);
-  });
-
-  it("正在看的任務在等時，「待決定」亮起；不在等就不亮", () => {
+  it("任務頁一律亮「產線」：在等的、沒在等的、關掉的、找不到的都一樣", () => {
     const tasks = [waiting(5, "2026-12-01T00:00:00Z"), { ...waiting(6, "2026-12-01T00:00:00Z"), place: null, state: "closed" } as unknown as Task];
-    expect(withTasks({ page: "task", number: 5, raw: "5", station: null }, tasks)).toMatch(/aria-current="page"[^>]*><span class="nav-label">待決定/);
-    expect(withTasks({ page: "task", number: 6, raw: "6", station: null }, tasks)).not.toContain("aria-current");
+    for (const n of [5, 6, 99]) {
+      const m = withTasks({ page: "task", number: n, raw: String(n), station: null }, tasks);
+      expect(count(m, /aria-current="page"/g)).toBe(1);
+      expect(m).toMatch(/aria-current="page"[^>]*><span class="nav-label">產線/);
+    }
   });
 
   it("輸出裡沒有 button", () => {

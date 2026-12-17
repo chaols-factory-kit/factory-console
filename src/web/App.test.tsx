@@ -239,7 +239,7 @@ describe("App 接上 useLoad", () => {
       { name: "舊網址 #/specs", hash: "#/specs", events: [...ready, ...doneAll], current: "更新日誌" },
       { name: "規格內頁", hash: "#/specs/alpha", events: [...ready, ...doneAll], current: "更新日誌" },
       { name: "舊的決定頁網址（落到首頁）", hash: `#/${"dec"}${"ide"}/99999`, events: [...ready, ...doneAll], current: "產線" },
-      { name: "找不到任務", hash: "#/task/99999", events: [...ready, ...doneAll], current: null },
+      { name: "找不到任務", hash: "#/task/99999", events: [...ready, ...doneAll], current: "產線" },
       { name: "內容區讀取中", hash: "#/specs/alpha", events: [...ready, { type: "run", key: "specs" }], open: true, current: "更新日誌" },
     ];
     for (const c of cases) {
