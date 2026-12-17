@@ -10,6 +10,8 @@ import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
+import { registerRunLogRoutes } from "./routes/run-logs.ts";
+import type { ReadTail } from "./runs/run-logs.ts";
 import type { EventContext } from "./events/context.ts";
 import { registerDispatchRoutes } from "./routes/dispatch.ts";
 import { createPlaywrightScreenshotter, type Screenshotter } from "./annotate/screenshot.ts";
@@ -69,6 +71,10 @@ export interface AppOptions {
   seedDir?: string;
   // 跑 docker 唯讀指令。測試注入假的；沒給就用 execFile 的預設。
   docker?: DockerRun;
+  // .factory/runs/ 與動作紀錄的目錄。由 main.ts 注入（github 模式）；沒給就當沒有存檔。
+  runs?: { runsDir: string; traceDir: string };
+  // 測試用：注入讀 log 檔的函式。
+  readRunTail?: ReadTail;
   // 派工記的 dispatch-running.json 與動作紀錄的目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   standing?: { runningFile: string; traceDir: string; configFile?: string };
   // 用量頁讀的檔案與目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
@@ -208,6 +214,13 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.docker ? { docker: opts.docker } : {}),
     ...(opts.now ? { now: opts.now } : {}),
+  });
+  // 存下來的 log：只讀 .factory/runs/，不依賴 reader，沒有憑證也註冊。
+  registerRunLogRoutes(app, {
+    source: opts.source,
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(opts.runs ? { dirs: opts.runs } : {}),
+    ...(opts.readRunTail ? { readTail: opts.readRunTail } : {}),
   });
   // 站內時間：只讀 dispatch-running.json 與動作紀錄，不依賴 reader。
   registerStandingRoutes(app, { ...(opts.standing ? { dirs: opts.standing } : {}) });

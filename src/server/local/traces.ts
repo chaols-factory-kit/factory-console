@@ -192,6 +192,23 @@ export function readableFile(dir: string, realDir: string, name: string): string
   return target;
 }
 
+// 一輪的成敗：讀 traces/<stem>.json 的根 span。沒有檔、讀不到、壞掉都回 null，不丟錯。
+// stem 由呼叫端驗過樣式，這裡不接受路徑。
+export function readRunResult(traceDir: string, stem: string): RoundResult | null {
+  if (!/^\d{8}-\d{6}-fac-[a-z0-9-]+-\d+$/.test(stem)) return null;
+  try {
+    const realDir = realpathSync(traceDir);
+    const file = readableFile(realDir, realDir, `${stem}.json`);
+    if (file === null) return null;
+    const spans = spansOf(readJsonCached(file));
+    if (spans === null) return null;
+    const root = spans.find((s) => s.parentSpanId === undefined || s.parentSpanId === null || s.parentSpanId === "");
+    return root === undefined ? null : resultOf(readAttrs(root));
+  } catch {
+    return null;
+  }
+}
+
 const EMPTY: StationTraceIndex = { get: () => [], rounds: () => [] };
 
 // 每一次呼叫重掃目錄，不快取。目錄讀不到、檔案壞掉都不丟錯。

@@ -357,6 +357,14 @@ async function main(): Promise<void> {
       : {}),
     line,
     standing: standingDirs(config, root),
+    ...(config.source === "github"
+      ? {
+          runs: {
+            runsDir: join(config.local_path, ".factory", "runs"),
+            traceDir: join(config.local_path, ".factory", "traces"),
+          },
+        }
+      : {}),
     usage: usageDirs(config, root),
     reports: reportsDirs(config, root),
     seedDir: join(root, "seed"),

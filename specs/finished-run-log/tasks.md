@@ -2,25 +2,25 @@
 
 編號跟 `design.md` 第 3 節一致：1 讀存檔的 server、2 畫面與說明、3 預覽初始資料。**做的順序是 1 → 3 → 2**：初始資料要先於畫面，驗證站才錄得到六種情況；所以第 3 塊 blocked-by 第 1 塊，第 2 塊 blocked-by 第 1 塊與第 3 塊。每一塊合併後 `npm test`、`npm run build`、`npm run check:secrets` 都要綠。
 
-- [ ] 1. 讀存檔的 server
-- [ ] 1.1 共用型別與常數
+- [x] 1. 讀存檔的 server
+- [x] 1.1 共用型別與常數
   - 新增 `src/shared/run-log.ts`：`RUN_LOG_MAX_BYTES`、`RUNS_LIST_MAX`、`RunEntry`、`RunsResult`、`RunLogResult`
   - 可觀察完成狀態：`RUN_LOG_MAX_BYTES` 等於 1,048,576，`RUNS_LIST_MAX` 等於 50；`RunLogResult` 有 `ok`、`empty`、`none`、`unreadable` 四種；型別檢查通過
   - _Requirements: 3.5, 4.5, 4.6, 5.7_
   - _Boundary: 讀存檔的 server_
-- [ ] 1.2 列輪與讀 log
+- [x] 1.2 列輪與讀 log
   - 新增 `src/server/runs/run-logs.ts` 的 `listRuns`、`readRunLog`；`src/server/local/traces.ts` 新增 `readRunResult(traceDir, stem)`
   - 檔名只認設計 6.2 那個樣式；任務編號整數比對；輪以 `.jsonl` 認；`.log` 沒有就是 `none`；符號連結與非一般檔是 `unreadable`
   - 只讀尾端最多 1 MiB，一次請求一次 open；先遮、再切行、再截 200 行、再截行長
   - 可觀察完成狀態：測試涵蓋：`fac-12` 不中 `fac-123`、只有 `.log` 沒有 `.jsonl` 不成輪、超過 50 輪時 `more` 為真且只回最新 50、輪的 `n` 從最舊 1 起算且新輪進來舊的不變、目錄不存在回空清單、目錄讀不到回 `unreadable`；一個權杖跨過 200 行邊界與 1 MiB 邊界，輸出沒有殘片；空檔與全空白行回 `empty`；`cut_head` 時丟掉第一個不完整的行；含 `<script>` 的行原樣出現在字串裡；符號連結指到目錄外的 `.log` 回 `unreadable`；一次 `readRunLog` 只 open 一個檔（注入的讀檔函式被呼叫一次）
   - _Requirements: 1.2, 1.3, 1.5, 2.1, 2.4, 2.6, 2.7, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.3, 5.7_
   - _Boundary: 讀存檔的 server_
-- [ ] 1.3 seed 版
+- [x] 1.3 seed 版
   - 新增 `src/server/runs/seed.ts` 的 `listSeedRuns`、`readSeedRunLog`，讀 `seed/run-logs/index.json` 與同目錄的 `.log`；檔名同樣用樣式驗證；內容同樣先遮再截（共用 1.2 的處理函式）
   - 可觀察完成狀態：測試以暫存目錄當 seed，六種情況都讀得到；把 `.factory/runs/` 指到不存在的路徑，seed 的結果不變；seed 檔裡像憑證的字串在輸出裡已遮；標 `unreadable` 的輪回 `unreadable`
   - _Requirements: 1.6, 4.1, 7.5_
   - _Boundary: 讀存檔的 server_
-- [ ] 1.4 兩條路由
+- [x] 1.4 兩條路由
   - 新增 `src/server/routes/run-logs.ts`：`GET /api/tasks/:number/runs`、`GET /api/tasks/:number/runs/:n/log`；`src/server/app.ts` 註冊；`seed` 模式走 seed 版
   - 可觀察完成狀態：測試涵蓋：只有 GET（其他方法不是 200）；`:number` 或 `:n` 是 `../`、`%2e%2e`、負數、小數、很大的數、空，一律 400 或 404，沒有任何讀檔落在 `.factory/runs/` 之外；query 字串不影響結果；回應帶 `Cache-Control: no-store`；沒有 reader 也註冊；沒有送出 GitHub 事件；回應的 `Content-Security-Policy` 仍是 `default-src 'self'`；沒有這一輪回 404
   - _Requirements: 1.5, 2.6, 5.2, 5.3, 5.5_
