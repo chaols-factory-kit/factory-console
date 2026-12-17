@@ -1,0 +1,13 @@
+{
+  "feature_name": "in-pr-demo",
+  "issue": 9102,
+  "language": "zh-TW",
+  "created_at": "2026-12-10T09:30:00Z",
+  "updated_at": "2026-12-10T12:00:00Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": { "generated": true, "approved": true },
+    "design": { "generated": true, "approved": true },
+    "tasks": { "generated": true, "approved": true }
+  }
+}
