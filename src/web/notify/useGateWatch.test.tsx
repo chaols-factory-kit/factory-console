@@ -90,6 +90,26 @@ const advance = async (ms: number): Promise<void> => {
   });
 };
 
+describe("露出 tasks（手機泡泡用）", () => {
+  it("第一次讀到之前是 homeTasks；讀成功換成新的；讀失敗仍是上一次的", async () => {
+    const first = [mk(1, "fac-evidence")];
+    const second = [mk(1, "fac-evidence"), mk(2, "fac-needs-spec")];
+    answers = [ok(second), bad()];
+    await mount({ homeTasks: first });
+    expect(view.tasks).toBe(first);
+    await advance(POLL_INTERVAL_MS);
+    expect(view.tasks?.map((t) => t.number)).toEqual([1, 2]);
+    await advance(POLL_INTERVAL_MS);
+    expect(calls).toHaveLength(2);
+    expect(view.tasks?.map((t) => t.number)).toEqual([1, 2]);
+  });
+
+  it("什麼都沒有時是 null", async () => {
+    await mount({ homeTasks: null });
+    expect(view.tasks).toBeNull();
+  });
+});
+
 describe("首頁：用 usePoll 的輸出", () => {
   it("沒有任務時 pendingCount 是 0、batch 是空的", async () => {
     await mount({ homeTasks: [] });
@@ -211,9 +231,9 @@ describe("不再記跳過的通知", () => {
 
   afterEach(() => window.localStorage.clear());
 
-  it("回傳只有 pendingCount、pendingByHandling、batch、toast、reads；沒有 skipped 與 dismiss", async () => {
+  it("回傳只有 pendingCount、pendingByHandling、batch、toast、reads、tasks；沒有 skipped 與 dismiss", async () => {
     await mount({ homeTasks: [ev(1)] });
-    expect(Object.keys(view).sort()).toEqual(["batch", "pendingByHandling", "pendingCount", "reads", "toast"]);
+    expect(Object.keys(view).sort()).toEqual(["batch", "pendingByHandling", "pendingCount", "reads", "tasks", "toast"]);
   });
 
   it("下一批新到取代上一批，batch 與桌面通知照舊，什麼都沒寫進 localStorage", async () => {

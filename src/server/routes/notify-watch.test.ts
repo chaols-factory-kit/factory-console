@@ -99,6 +99,17 @@ describe("GET /api/notify-watch", () => {
     expect(body.tasks.every((t) => t.state === "open")).toBe(true);
   });
 
+  it("每筆任務帶 place、status_labels、gate_labels（手機泡泡判親自決定要用）", async () => {
+    const app = make(countingReader({}), { ms: T }, "github");
+    const body = await watch(app);
+    expect(body.tasks.length).toBeGreaterThan(0);
+    for (const t of body.tasks) {
+      expect(t.place).toBeDefined();
+      expect(Array.isArray(t.status_labels)).toBe(true);
+      expect(Array.isArray(t.gate_labels)).toBe(true);
+    }
+  });
+
   it("沒有 reader 回 404；查詢字串超過 8 KB 回 414", async () => {
     expect((await get(make(undefined, { ms: T }), "/api/notify-watch")).status).toBe(404);
     const app = make(countingReader({}), { ms: T }, "github");
