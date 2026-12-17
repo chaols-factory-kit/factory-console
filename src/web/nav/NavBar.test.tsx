@@ -123,4 +123,23 @@ describe("Breadcrumb", () => {
     expect(/\.breadcrumb[^{]*\{[^}]*overflow-wrap[^}]*\}/.test(css)).toBe(true);
     expect(/\.main-nav[^{]*\{[^}]*overflow-wrap[^}]*\}/.test(css)).toBe(true);
   });
+
+  it("標示元素：絕對定位、約 200ms 的 transition、reduced-motion 底下 transition 為 none、量到後現在那一格底色透明", () => {
+    const css = readFileSync(join(import.meta.dirname, "..", "styles.css"), "utf8");
+    expect(css).toMatch(/--nav-slide-ms:\s*200ms/);
+    const slide = /\.nav-slide\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(slide).toContain("position: absolute");
+    expect(slide).toContain("var(--nav-slide-ms)");
+    expect(slide).toContain("var(--nav-cur-bg)");
+    expect(css).toMatch(/\.nav-slide\[data-instant\]\s*\{\s*transition:\s*opacity var\(--nav-slide-ms\) ease;/);
+    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.nav-slide,\s*\.nav-slide\[data-instant\]\s*\{\s*transition:\s*none;/);
+    expect(css).toMatch(/\.main-nav\[data-slide="on"\] \.main-nav-item\.current:hover\s*\{\s*background:\s*transparent;/);
+  });
+
+  it("沒量到（靜態輸出）時沒有標示元素與 data-slide，現在那一格保留 current class", () => {
+    const m = mainNav({ page: "home" });
+    expect(m).not.toContain("nav-slide");
+    expect(m).not.toContain("data-slide");
+    expect(m).toMatch(/class="main-nav-item current"/);
+  });
 });
