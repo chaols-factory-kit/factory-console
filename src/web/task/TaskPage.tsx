@@ -23,7 +23,7 @@ import { Spec } from "./stations/Spec.tsx";
 import { Verify } from "./stations/Verify.tsx";
 import { DraftProvider } from "./DraftStore.tsx";
 import { Moved } from "./Moved.tsx";
-import { Relations } from "./Relations.tsx";
+import { InfoRail } from "./InfoRail.tsx";
 import { stationOfStep, stepHref } from "./stepHref.ts";
 import { stepLabel, StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
@@ -278,9 +278,8 @@ function TaskPageBody({
               />
             )}
           </div>
-          {/* 右欄先放現有的「相關」，第 3 塊換成右欄各區。 */}
           <aside className="three-col-right" data-block="info-rail" aria-label="資訊">
-            <Relations relation={relation} relations={relations} tasks={tasks} />
+            <InfoRail task={task} tasks={tasks} relation={relation} {...(relations ? { relations } : {})} queueCache={queueCache} />
           </aside>
         </div>
       </article>
