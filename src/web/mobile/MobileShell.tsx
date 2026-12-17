@@ -3,6 +3,8 @@ import type { Console } from "../../shared/model.ts";
 import { TabDone, TabLine, TabMore, TabSpecs, TabWaiting, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
+import { GateTip } from "../notify/GateTip.tsx";
+import type { ToastBatch } from "../notify/matchToast.ts";
 import type { BellFeed } from "../notify/useBellFeed.ts";
 import { useIsReady } from "../ready/ReadyRegistry.tsx";
 import type { Route } from "../route.ts";
@@ -52,12 +54,14 @@ export function MobileShell({
   route,
   feed = IDLE_FEED,
   pending = null,
+  toast = null,
 }: {
   children?: ReactNode;
   info?: Console | null;
   route?: Route;
   feed?: BellFeed;
   pending?: number | null;
+  toast?: ToastBatch | null;
 }): ReactNode {
   const current = route === undefined ? null : tabOf(route);
   const badge = badgeText(pending);
@@ -68,6 +72,7 @@ export function MobileShell({
         <span className="m-repo">Fac Console</span>
         <Bell feed={feed} />
       </header>
+      {toast !== null ? <GateTip toast={toast} feed={feed} hideDesktopAllow /> : null}
       <main className="m-main" data-ready={ready ? "true" : undefined}>{children ?? <p>手機版建置中</p>}</main>
       <nav aria-label="主要" className="m-tabs">
         {TABS.map((t) => (

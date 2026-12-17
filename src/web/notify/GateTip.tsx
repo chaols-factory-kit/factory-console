@@ -23,8 +23,8 @@ interface Shown {
   now: string;
 }
 
-export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permission?: DesktopState }): ReactNode {
-  const { toast, feed } = props;
+export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permission?: DesktopState; hideDesktopAllow?: boolean }): ReactNode {
+  const { toast, feed, hideDesktopAllow = false } = props;
   const [perm, setPerm] = useState<DesktopState>(props.permission ?? desktopState());
   const [shown, setShown] = useState<Shown | null>(null);
   // 記下被關掉的那一批；下一批新到是另一個物件，會取代它。
@@ -119,7 +119,7 @@ export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permi
           還有 {more} 筆
         </UnstyledButton>
       ) : null}
-      {perm === "granted" ? null : (
+      {perm === "granted" || hideDesktopAllow ? null : (
         <div className="gate-tip-foot">
           {perm === "denied" ? (
             <span>瀏覽器已拒絕桌面通知。分頁標題與頁內提示仍然有效</span>
