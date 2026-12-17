@@ -53,6 +53,14 @@ function mk(number: number, title = "t"): never {
   } as never;
 }
 
+// 重大那一張會列出的任務。
+function mkMajor(number: number, title: string | null = "t"): never {
+  const t = mk(number) as unknown as { title: string | null; severity: { level: string } };
+  t.title = title;
+  t.severity = { ...t.severity, level: "major" };
+  return t as never;
+}
+
 describe("MobileStatusCards", () => {
   it("四張依序是待決定、重大與重要、進行中、待派工與等待中", async () => {
     const host = await render(<MobileStatusCards tasks={[mk(1)]} now={NOW} />);
@@ -78,9 +86,92 @@ describe("MobileStatusCards", () => {
     expect(mobile.querySelector('[data-cell="running"] [data-count]')).toBeNull();
   });
 
-  it("卡片裡沒有 a 與 button", async () => {
+  it("收起時卡片是 button、沒有任務列", async () => {
     const host = await render(<MobileStatusCards tasks={[mk(1)]} now={NOW} />);
-    expect(host.querySelectorAll("a, button").length).toBe(0);
+    const cards = host.querySelectorAll("button[data-cell]");
+    expect(cards.length).toBe(4);
+    for (const c of cards) expect(c.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelectorAll("a").length).toBe(0);
+  });
+
+  async function click(el: Element): Promise<void> {
+    await act(async () => {
+      (el as HTMLElement).click();
+    });
+  }
+  const card = (h: HTMLElement, key: string): HTMLElement => h.querySelector(`button[data-cell="${key}"]`) as HTMLElement;
+  const rows = (h: HTMLElement): HTMLAnchorElement[] => [...h.querySelectorAll<HTMLAnchorElement>(".m-card-items a")];
+
+  it("點卡展開、再點收起、點另一張換過去", async () => {
+    const host = await render(<MobileStatusCards tasks={[mk(1), mk(2)]} now={NOW} />);
+    await click(card(host, "waiting"));
+    expect(card(host, "waiting").getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelector(".m-card-items")?.textContent).toContain("待決定");
+    await click(card(host, "queued"));
+    expect(card(host, "waiting").getAttribute("aria-expanded")).toBe("false");
+    expect(card(host, "queued").getAttribute("aria-expanded")).toBe("true");
+    await click(card(host, "queued"));
+    expect(card(host, "queued").getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector(".m-card-items")).toBeNull();
+  });
+
+  it("列與 computeCards 同順序，每一列 href 是 #/task/N，沒有標題寫（沒有標題）", async () => {
+    const tasks = [mkMajor(7, "第一筆"), mkMajor(3, "第二筆"), mkMajor(9, null)];
+    const host = await render(<MobileStatusCards tasks={tasks} now={NOW} />);
+    const { computeCards } = await import("../standing/cells.ts");
+    const expected = computeCards(tasks, NOW, null);
+    for (const key of ["waiting", "major", "running", "queued"] as const) {
+      await click(card(host, key));
+      for (const a of rows(host)) expect(a.getAttribute("href")).toMatch(/^#\/task\/\d+$/);
+      const want = expected.find((c) => c.key === key)?.items ?? [];
+      expect(rows(host).map((a) => a.getAttribute("href"))).toEqual(want.map((i) => i.href));
+      await click(card(host, key));
+    }
+    await click(card(host, "major"));
+    expect(rows(host).length).toBe(3);
+    const text = host.querySelector(".m-card-items")?.textContent ?? "";
+    expect(text).toContain("（沒有標題）");
+    expect(text).toContain("第一筆");
+  });
+
+  it("0 筆寫沒有任務，進行中讀取失敗寫失敗那一句", async () => {
+    const host = await render(<MobileStatusCards tasks={[mk(1)]} now={NOW} />);
+    await click(card(host, "waiting"));
+    expect(rows(host).length).toBe(0);
+    expect(host.querySelector(".m-card-items")?.textContent).toContain("沒有任務");
+    await click(card(host, "running"));
+    const t = host.querySelector(".m-card-items")?.textContent ?? "";
+    expect(t).toContain("這張卡讀取失敗，列不出任務");
+    expect(t).not.toContain("沒有任務");
+  });
+
+  it("展開後換 tasks 仍展開、列表換新", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createTestRoot(host);
+    const draw = (tasks: never[]): Promise<void> =>
+      act(async () => root.render(<MantineProvider><MobileStatusCards tasks={tasks} now={NOW} /></MantineProvider>));
+    await draw([mkMajor(1, "舊")]);
+    await click(card(host, "major"));
+    expect(rows(host).map((a) => a.getAttribute("href"))).toEqual(["#/task/1"]);
+    await draw([mkMajor(5, "新"), mkMajor(6, "新二")]);
+    expect(card(host, "major").getAttribute("aria-expanded")).toBe("true");
+    expect(rows(host).map((a) => a.getAttribute("href")).sort()).toEqual(["#/task/5", "#/task/6"]);
+  });
+
+  it("在 MobileLine 點一列，window.open 收到 GitHub 網址", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const line = await render(<MobileLine tasks={[mkMajor(42, "某筆")]} now={NOW} repo="o/r" failure={null} />);
+    await click(card(line, "major"));
+    await click(rows(line)[0]!);
+    expect(open).toHaveBeenCalledWith("https://github.com/o/r/issues/42", "_blank", "noopener,noreferrer");
+  });
+
+  it("樣式表有 44 像素與標題折行", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-card-row\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
   it("長標題與四位數不放進卡片", async () => {

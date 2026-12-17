@@ -74,7 +74,8 @@ async function mount(node: ReactNode): Promise<HTMLElement> {
 
 const noSubmit = (h: HTMLElement): void => {
   expect(h.querySelector('button[type="submit"], input[type="submit"], form')).toBeNull();
-  for (const el of h.querySelectorAll("button, a")) {
+  // 現況卡是展開鈕，標籤「待派工與等待中」是卡名，不是派工動作。
+  for (const el of h.querySelectorAll("button:not(.m-status-card), a")) {
     expect(el.textContent).not.toContain("派工");
     expect(el.textContent).not.toContain("新任務");
   }
