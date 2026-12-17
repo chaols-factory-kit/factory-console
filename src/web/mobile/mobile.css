@@ -294,6 +294,11 @@ a.m-card:focus-visible {
   flex-wrap: wrap;
 }
 
+/* 產線圖與上面的現況卡（或點開現況卡的任務列）之間留白，看得出是兩塊。 */
+.m-main .pipeline-map {
+  margin-top: 24px;
+}
+
 .m-main .history-head > div,
 .m-main .history-aside,
 .m-main .history-list {

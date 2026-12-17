@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { MantineProvider } from "@mantine/core";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -179,6 +181,11 @@ describe("MobileStatusCards", () => {
   it("長標題與四位數不放進卡片", async () => {
     const host = await render(<MobileStatusCards tasks={[mk(1234, "很長".repeat(100))]} now={NOW} />);
     expect(host.textContent).not.toContain("很長很長");
+  });
+
+  it("手機的產線圖與上面的現況卡之間留白，點開任務列時也一樣", () => {
+    const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
+    expect(css).toMatch(/\.m-main \.pipeline-map\s*\{[^}]*margin-top:\s*24px/);
   });
 
   it("產線頁有它，待決定頁沒有", async () => {
