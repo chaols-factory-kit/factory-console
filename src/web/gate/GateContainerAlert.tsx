@@ -61,7 +61,7 @@ export function GateContainerAlertView({ task, state }: { task: Task; state: Con
         <AlertRow key={a.kind} alert={a} />
       ))}
       {goneNotice ? (
-        <p className="container-meta">這一輪的容器已經不在，跑完的容器不留 log</p>
+        <p className="container-meta">這一輪的容器已經不在，log 在任務頁看存下來的檔案</p>
       ) : (
         containers.map((c) => <ContainerCard key={c.name} container={c} />)
       )}

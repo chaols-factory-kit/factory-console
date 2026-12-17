@@ -34,18 +34,18 @@
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
   - _Boundary: 預覽初始資料_
 
-- [ ] 2. 畫面與說明
-- [ ] 2.1 api 與 hook
+- [x] 2. 畫面與說明
+- [x] 2.1 api 與 hook
   - `src/web/api.ts` 加 `fetchRuns`、`fetchRunLog`；新增 `src/web/detail/useRunLogs.ts`：只在 `enabled` 時讀一次 `runs`，預設選最新一輪讀它的 log，不輪詢，換任務重來，晚到的回應丟掉
   - 可觀察完成狀態：測試以假計時器跑 5 分鐘：有容器時 `runs` 請求數為 0；沒有容器時 `runs` 為 1、`log` 為 1 且不隨時間增加；選三次輪 `log` 增加 3；換任務後舊任務晚到的回應不進畫面
   - _Requirements: 2.2, 2.3, 5.7_
   - _Boundary: 畫面與說明_
-- [ ] 2.2 `SavedRuns` 接進 container 那一塊
+- [x] 2.2 `SavedRuns` 接進 container 那一塊
   - 新增 `src/web/detail/SavedRuns.tsx`，`ContainerSlot.tsx` 在沒有容器或讀不到 Docker 時放它，拿掉「跑完的容器不留 log」那一句；`styles.css` 加選單與來源標籤
   - 可觀察完成狀態：測試（狀態由外面給）涵蓋六種情況；四句「這一輪沒有存 log」「這一筆任務沒有存下來的 log」「還沒有輸出」與讀不到的原因各自出現、不混；完全沒有存檔時仍有最後一輪成敗那一行；只有一輪不畫選單；多輪時最新在前且預設選最新；成敗有文字加圖示；來源標籤寫「存下來的檔案，不是 Docker」；`total_exceeds` 或 `cut_head` 時有「只顯示最後 200 行」的提示；log 以文字節點渲染（含 `<script>` 的行不會變成元素）；那一塊沒有任何 `button` 會啟動、停止、重起或刪除；有容器時不渲染 `SavedRuns`；畫面上不再出現「跑完的容器不留 log」
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 4.3, 4.5, 4.6, 5.1, 6.1_
   - _Boundary: 畫面與說明_
-- [ ] 2.3 決定頁那一句與名詞表
+- [x] 2.3 決定頁那一句與名詞表
   - `GateContainerAlert.tsx` 的 `goneNotice` 改成「這一輪的容器已經不在，log 在任務頁看存下來的檔案」，保留指向任務頁 `container` 塊的連結；`CONTEXT.md` 的「container」與「關卡的 container 警示」兩條區塊說明改寫；改 `container.test.tsx` 與 `GateContainerAlert.test.tsx` 裡舊那一句的斷言
   - 可觀察完成狀態：決定頁測試斷言新那一句出現、舊那一句不再出現、連結的 `data-block-target` 仍是 `container`、決定頁不發 `runs` 請求；`CONTEXT.md` 裡「跑完的容器不留 log」出現 0 次，兩條都寫明新做法；「container」問號的說明文字與 `CONTEXT.md` 一致（既有的 blockHelp 測試通過）；「工廠運作」那一節沒有任何改動
   - _Requirements: 6.2, 6.3, 6.4, 6.5_
