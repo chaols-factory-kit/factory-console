@@ -130,7 +130,7 @@ function toTask(
     finalLine = { ...derived, waiting: items.map((i) => i.text), waiting_items: items };
   }
   const waitingNote = toWaitingNote(issue, statusLabels, line);
-  const stopped = issue.state === "closed" ? null : findDispatchStopped(timeline, stateChain(timeline, line.table), line.account);
+  const stopped = issue.state === "closed" ? null : findDispatchStopped(timeline, stateChain(timeline, line.table), line.account, matched);
   return {
     number: issue.number,
     title: issue.title,

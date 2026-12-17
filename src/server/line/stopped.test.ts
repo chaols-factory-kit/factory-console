@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TimelineEvent } from "../source/types.ts";
+import type { PullInfo, TimelineEvent } from "../source/types.ts";
 import { findDispatchStopped } from "./stopped.ts";
 
 const HEAD = "派工：autopilot 沒有合併這一筆，等你。";
@@ -81,5 +81,42 @@ describe("findDispatchStopped", () => {
 
   it("沒有留言：回 null", () => {
     expect(findDispatchStopped([], chain, "factory-bot")).toBeNull();
+  });
+
+  describe("merged_at", () => {
+    const stopC = [comment("2026-12-01T11:00:00Z", stop("x"))];
+    const pull = (state: PullInfo["state"], merged_at?: string): PullInfo => ({
+      number: 1,
+      title: "t",
+      body: "",
+      branch: "b",
+      state,
+      head_sha: "s",
+      ci: "success",
+      reviews: [],
+      comments: [],
+      ...(merged_at === undefined ? {} : { merged_at }),
+    });
+    const run = (pulls: PullInfo[]) => findDispatchStopped(stopC, chain, "factory-bot", pulls);
+
+    it("合併晚於留言：填 merged_at", () => {
+      expect(run([pull("merged", "2026-12-01T12:00:00Z")])?.merged_at).toBe("2026-12-01T12:00:00Z");
+    });
+    it("合併早於留言：不填", () => {
+      expect(run([pull("merged", "2026-12-01T10:30:00Z")])).not.toHaveProperty("merged_at");
+    });
+    it("沒有 PR：不填", () => {
+      expect(run([])).not.toHaveProperty("merged_at");
+    });
+    it("時間壞掉：不填", () => {
+      expect(run([pull("merged", "不是時間")])).not.toHaveProperty("merged_at");
+    });
+    it("沒合併的 PR 不算", () => {
+      expect(run([pull("open"), pull("closed", "2026-12-01T12:00:00Z")])).not.toHaveProperty("merged_at");
+    });
+    it("多個取最晚", () => {
+      const r = run([pull("merged", "2026-12-01T12:00:00Z"), pull("merged", "2026-12-01T14:00:00Z"), pull("merged", "2026-12-01T13:00:00Z")]);
+      expect(r?.merged_at).toBe("2026-12-01T14:00:00Z");
+    });
   });
 });

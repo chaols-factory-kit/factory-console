@@ -14,7 +14,7 @@ const PORT = 4870;
 const HOST = `127.0.0.1:${PORT}`;
 const table = loadDispatchTable(ROOT);
 // 等廠主的任務：原本的 103–106、110、114，加上補的 126、127（決定）、135–138（補資訊）、139–148（決定）、111／258／260（異常框）、259（status-fix）、308–310（blocked-by-who 的待裁決來源）、514／515（subtask-of-parent 的驗證關卡與待決定的子任務）。
-const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 814];
+const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 804, 814];
 const seedDir = join(ROOT, "seed");
 
 function make(over: { reader?: ReadSource; withLine?: boolean } = {}) {
@@ -127,6 +127,14 @@ describe("GET /api/tasks", () => {
     expect(Object.keys(waiting).map(Number)).toEqual(WAITING_NUMBERS);
     expect(waiting[103]).toEqual(["核准或退回 requirements"]);
     expect(waiting[114]).toEqual(["核准或退回 design"]);
+  });
+
+  it("初始資料：停手之後 PR 已合併的 #804 帶 dispatch_stopped.merged_at，其他停手的不帶", async () => {
+    const { tasks } = (await (await get(make(), "/api/tasks")).json()) as { tasks: Task[] };
+    const by = (n: number) => tasks.find((t) => t.number === n);
+    expect(by(804)?.dispatch_stopped?.merged_at).toBe("2026-12-07T11:00:00Z");
+    expect(by(801)?.dispatch_stopped).toBeDefined();
+    expect(by(801)?.dispatch_stopped?.merged_at).toBeUndefined();
   });
 
   it("parent-demo：母任務 #811 在規格框、在等子任務，塊數等於掛上的子任務筆數", async () => {

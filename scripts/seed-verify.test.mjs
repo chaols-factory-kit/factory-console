@@ -307,7 +307,7 @@ describe("seed-verify", () => {
   const ADDED_QUEUED = [163]; // 實作框
   const ADDED_REVIEW = [166, 167, 168, 169]; // 審查關卡
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
-  const ADDED_STOPPED = [801, 802, 803]; // dispatch-stopped-owner 補的：停在驗證關卡，沒有關聯
+  const ADDED_STOPPED = [801, 802, 803, 804]; // dispatch-stopped-owner 與 dispatch-stopped-merged 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
   const ADDED_SEV_QUEUED = [204, 205, 206, 208, 209, 210];
   // #259 是 status-fix 補的：只帶 fac-needs-decision，在待決定框。

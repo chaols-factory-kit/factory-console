@@ -542,6 +542,8 @@ export interface PullRequest {
 export interface DispatchStopped {
   at: string;
   reason: string | null;
+  // 停手留言之後有 PR 合併，這是最晚的合併時間。沒有就不填。
+  merged_at?: string;
 }
 
 // 派工等待檔裡這一筆任務的理由，經標籤比對才放上任務。reason 取第一行，最多 300 字。

@@ -1,7 +1,7 @@
 # 實作任務 — dispatch-stopped-merged
 
-- [ ] 1. 讀到合併時間
-- [ ] 1.1 PR 帶合併時間，停手留言比對
+- [x] 1. 讀到合併時間
+- [x] 1.1 PR 帶合併時間，停手留言比對
   - `PullInfo` 加選填 `merged_at`，`toPull` 填 GitHub 的 `merged_at`
   - `DispatchStopped` 加選填 `merged_at`
   - `findDispatchStopped` 多收 `pulls`，`toTask` 傳 `matched`
@@ -9,7 +9,7 @@
   - 可觀察完成狀態：單元測試涵蓋「合併晚於留言填值、早於留言不填、沒有 PR 不填、時間壞掉不填、多個取最晚」；請求預算測試的次數跟改之前一樣
   - _Requirements: 1.1, 1.3, 1.4_
   - _Boundary: 讀到合併時間_
-- [ ] 1.2 預覽資料多一筆停手後已合併的任務
+- [x] 1.2 預覽資料多一筆停手後已合併的任務
   - `seed/issues.json` 與 `seed/timeline/` 加一筆開著的任務：派工停手留言之後，有一個已合併的 PR
   - 可觀察完成狀態：用初始資料起預覽，伺服器回的那一筆任務帶 `dispatch_stopped.merged_at`
   - _Requirements: 1.1_

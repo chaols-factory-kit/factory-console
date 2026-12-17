@@ -245,6 +245,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
         actor: String(c.user?.login ?? ""),
       })),
       ...(p.updated_at ? { updated_at: String(p.updated_at) } : {}),
+      ...(p.merged_at ? { merged_at: String(p.merged_at) } : {}),
     };
   }
 
