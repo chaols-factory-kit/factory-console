@@ -184,15 +184,18 @@ function Decide({ task, onDone }: { task: Task; onDone: (() => void) | undefined
 }
 
 // 分辨站的面板：回答、決定、改判。只有開著的任務有。
-export function Triage({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
+// part：decide 只畫回答與待決定；other 只畫改判狀態與改判類型；不帶就是兩個都畫。
+export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void; part?: "decide" | "other" }): ReactNode {
   if (SHOWCASE || task.state !== "open" || task.line.anomaly || task.status_labels.length !== 1) return null;
   const current = task.status_labels[0];
+  const showDecide = part !== "other";
+  const showOther = part !== "decide";
   return (
     <div className="triage">
-      {current === "fac-needs-info" ? <Answer task={task} onDone={onDone} /> : null}
-      {current === "fac-needs-decision" ? <Decide task={task} onDone={onDone} /> : null}
-      {current !== "fac-needs-decision" ? <Retriage task={task} onDone={onDone} /> : null}
-      <ChangeKind task={task} onDone={onDone} />
+      {showDecide && current === "fac-needs-info" ? <Answer task={task} onDone={onDone} /> : null}
+      {showDecide && current === "fac-needs-decision" ? <Decide task={task} onDone={onDone} /> : null}
+      {showOther && current !== "fac-needs-decision" ? <Retriage task={task} onDone={onDone} /> : null}
+      {showOther ? <ChangeKind task={task} onDone={onDone} /> : null}
     </div>
   );
 }
