@@ -586,6 +586,13 @@ describe("樣式與原始碼", () => {
     expect(rule).toMatch(/right:\s*0/);
   });
 
+  it("手機的 .bell-button 沒有框線，桌面版的框線不動", () => {
+    const m = readFileSync(join(webDir, "mobile", "mobile.css"), "utf8");
+    const rule = /\.m-header \.bell-button\s*\{([^}]*)\}/.exec(m)?.[1] ?? "";
+    expect(rule).toMatch(/border:\s*(0|none)/);
+    expect(css).not.toMatch(/\.bell-button\s*\{[^}]*border:\s*(0|none)/);
+  });
+
   it("新檔案原始碼沒有 Date.now()、無參數 new Date()、localStorage、fetch", () => {
     for (const f of ["Bell.tsx", "BellRow.tsx"]) {
       const src = readFileSync(join(import.meta.dirname, f), "utf8");
