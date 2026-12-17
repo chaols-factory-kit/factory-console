@@ -45,6 +45,7 @@ function glyph(key: CellKey): ReactNode {
 function Empty({ card }: { card: Card }): ReactNode {
   // 讀取失敗不畫成空狀態：failed 先判，即使讀得到的筆數是 0。
   if (card.failed) return <Text fz={13} c="red.6">讀取失敗</Text>;
+  if (card.loading === true) return <Text fz={13} c="dimmed">讀取中</Text>;
   if (card.count === 0) return <Text fz={13} c="dimmed">沒有任務</Text>;
   if (card.key === "queued" && card.blocked > 0 && !card.blockedPending) return <Text fz={13} c="dimmed">沒有待派工的任務</Text>;
   return <Text fz={13} c="dimmed">沒有可顯示的時間</Text>;
