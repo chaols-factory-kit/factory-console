@@ -163,7 +163,12 @@ function TaskPageBody({
   const task = fresh !== undefined && fresh.number === listed.number ? fresh : listed;
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
-  const states = useMemo(() => stationStates(task, parent), [task, parent]);
+  const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : null;
+  const kids = useMemo(
+    () => (childNumbers ?? []).flatMap((n) => tasks.find((t) => t.number === n) ?? []),
+    [childNumbers, tasks],
+  );
+  const states = useMemo(() => stationStates(task, parent, kids), [task, parent, kids]);
   const { stations } = states;
   // 開哪一站：等你決定的那一站（待決定併進它停下來的站），沒有就是現在所在的站。
   const statusWaiting = stations.find((s) => s.status === "waiting")?.key ?? null;
