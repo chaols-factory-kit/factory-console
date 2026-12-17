@@ -25,10 +25,11 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 4.2, 4.4, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: B. 手機藍線滑動_
 
-- [ ] 3. C. 藍線跟著手指
-- [ ] 3.1 Pager 把拖動量交給分頁列
+- [x] 3. C. 藍線跟著手指
+- [x] 3.1 Pager 把拖動量交給分頁列
   - `Pager` 用 `useLayoutEffect` 對最近的 `.m-shell` 寫 `--m-swipe`（拖動中 = `-dragX / 一頁寬`，放手換頁 = ±1，其餘 = 0）與 `data-dragging`；`mobile.css` 讓拖動中的藍線不套 transition
   - 不改 `swipe.ts`、`useSwipePager.ts` 的任何判斷
+  - _偏離原計畫：拖動量用 `translate` 疊在藍線原本的 `transform` 上，不改 `transform` 的算式，因為 `MobileShell.test.tsx` 的現有斷言鎖住那個算式。_
   - 可觀察完成狀態：測試模擬 pointer 拖動，`--m-swipe` 隨拖動量變、`data-dragging` 為 true；放手換頁後先是 ±1 再在網址換掉後歸 0；放手彈回歸 0；第一頁往右拖或最後一頁往左拖，`--m-swipe` 的絕對值不超過 24px 對應的格數；減少動態效果時拖動仍會變、放手後 transition 為 `none`；拖動 200 次移動事件，`fetch` 為 0，`setProperty` 最多 200 次（寫死在測試裡）；現有 `swipe.test.ts`、`Pager.test.tsx` 照樣通過，沒有改手勢判斷
   - 驗證站證據：手機視窗 390×844 用觸控模擬錄「慢拖看到藍線跟著走、拖過三分之一換頁、拖不夠彈回、第一頁往右拖盡頭」，再錄一次減少動態效果
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.3, 5.5, 5.6, 5.7_

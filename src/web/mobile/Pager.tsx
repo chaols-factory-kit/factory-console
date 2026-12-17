@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { Tab } from "./MobileShell.tsx";
 import { PaneReady } from "../ready/ReadyRegistry.tsx";
@@ -40,6 +40,7 @@ export function Pager({
   const { prev, next } = neighborsOf(tab);
   const [settling, setSettling] = useState<-1 | 0 | 1 | null>(null);
   const timer = useRef<number | null>(null);
+  const settleTab = useRef<Tab | null>(null);
 
   // 換頁完成（分頁變了）就回到靜止位置，不帶動畫。
   useEffect(() => {
@@ -71,6 +72,7 @@ export function Pager({
         go(target);
         return;
       }
+      settleTab.current = tab;
       setSettling(delta);
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
@@ -78,7 +80,7 @@ export function Pager({
         go(target);
       }, SETTLE_MS);
     },
-    [prev, next, go],
+    [tab, prev, next, go],
   );
 
   const { bind, dragX, edge, dragging } = useSwipePager({
@@ -87,6 +89,24 @@ export function Pager({
     count: TAB_ORDER.length,
     onSettle,
   });
+
+  // 把拖動量交給分頁列的藍線：拖動中 = -dragX / 一頁寬，放手換頁 = ±1（網址換掉後歸 0），其餘 = 0。
+  const pagerRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const pager = pagerRef.current;
+    const shell = pager?.closest<HTMLElement>(".m-shell") ?? null;
+    if (pager === null || shell === null) return;
+    let swipe = 0;
+    if (dragging) {
+      const w = pager.clientWidth;
+      swipe = w > 0 ? -dragX / w : 0;
+    } else if ((settling === 1 || settling === -1) && settleTab.current === tab) {
+      swipe = settling;
+    }
+    shell.style.setProperty("--m-swipe", String(swipe));
+    if (dragging) shell.setAttribute("data-dragging", "true");
+    else shell.removeAttribute("data-dragging");
+  }, [dragX, dragging, settling, tab]);
 
   const offset = dragging ? `calc(-100% + ${dragX}px)` : `calc(-100% - ${(settling ?? 0) * 100}%)`;
   const style: CSSProperties = { transform: `translateX(${offset})` };
@@ -117,7 +137,7 @@ export function Pager({
   if (next === null) panes.push(<div key="edge-next" className="m-pane" data-pane="next" aria-hidden="true" inert />);
 
   return (
-    <div className="m-pager" data-edge={edge ?? undefined} {...bind}>
+    <div ref={pagerRef} className="m-pager" data-edge={edge ?? undefined} {...bind}>
       <div className="m-pager-strip" data-settling={!dragging && settling !== null ? "true" : undefined} style={style}>
         {panes}
       </div>

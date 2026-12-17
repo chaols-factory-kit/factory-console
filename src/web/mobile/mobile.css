@@ -577,8 +577,11 @@ button.m-status-card {
   pointer-events: none;
   opacity: 1;
   transform: translateX(calc(var(--m-idx, 0) * 100%));
+  /* 拖動量另用 translate 疊上去，與 transform 相加。 */
+  translate: calc(var(--m-swipe, 0) * 100%) 0;
   transition:
     transform var(--nav-slide-ms, 200ms) ease,
+    translate var(--nav-slide-ms, 200ms) ease,
     opacity var(--nav-slide-ms, 200ms) ease;
 }
 
@@ -590,9 +593,20 @@ button.m-status-card {
   transition: opacity var(--nav-slide-ms, 200ms) ease;
 }
 
+/* 手指拖動中，藍線直接跟著走，不套 transition。 */
+.m-shell[data-dragging="true"] .m-tab-bar {
+  transition: opacity var(--nav-slide-ms, 200ms) ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .m-tab-bar,
   .m-tab-bar[data-instant] {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-shell[data-dragging="true"] .m-tab-bar {
     transition: none;
   }
 }
