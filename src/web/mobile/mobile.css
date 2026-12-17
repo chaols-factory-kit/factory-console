@@ -313,6 +313,46 @@ a.m-card:focus-visible {
   min-height: 44px;
 }
 
+/* 現況卡：兩欄兩列，只有標題與數字。 */
+.m-status-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.m-status-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--mantine-color-default-border, #dee2e6);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.m-status-label {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.m-status-count {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.m-status-failed {
+  font-size: 13px;
+  color: var(--mantine-color-red-6, #fa5252);
+}
+
 /* 底部固定分頁列：約 56px，五格等寬。 */
 .m-tabs {
   position: fixed;
