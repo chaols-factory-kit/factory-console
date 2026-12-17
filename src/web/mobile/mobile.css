@@ -252,6 +252,31 @@ a.m-card:focus-visible {
   font-size: 13px;
 }
 
+/* 跑派工頁：每個按鈕 44px，確認兩顆並排，長清單折行。 */
+.m-dispatch {
+  display: grid;
+  gap: 12px;
+}
+
+.m-dispatch button {
+  min-height: 44px;
+  justify-content: center;
+}
+
+.m-dispatch-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.m-dispatch .dispatch-result,
+.m-dispatch li,
+.m-dispatch pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  min-width: 0;
+}
+
 /* 產線頁與已完成頁：桌面元件放進窄畫面，頁面不出現橫向捲軸，長標題折行。只動 .m-main 底下。 */
 .m-main .pipeline-map,
 .m-main .history,
