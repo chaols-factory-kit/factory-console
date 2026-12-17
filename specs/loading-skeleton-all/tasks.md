@@ -1,8 +1,9 @@
 # 實作任務 — loading-skeleton-all
 
-- [ ] 1. 共用占位塊
-- [ ] 1.1 `Skel` 補三種形狀，樣式與測試跟上
+- [x] 1. 共用占位塊
+- [x] 1.1 `Skel` 補三種形狀，樣式與測試跟上
   - `Skel.tsx` 加 `shape`（`rect`、`pill`、`circle`），`round` 保留等於 `pill`；`circle` 只收一個 `size`
+  - _偏離原計畫：`round` 仍輸出舊的 class `skel round`（樣式與 `.skel.pill` 一樣，都是 9999px），不改輸出 `skel pill`，因為既有測試與 `loadingStyles.test.ts` 認這個 class，要照舊綠_
   - `styles.css` 檔尾補 `.skel.pill`、`.skel.circle`；不放在第一條 `prefers-reduced-motion` 之前
   - 新增 `Skel.test.tsx`
   - 可觀察完成狀態：測試看得到三種形狀各自的 class；`circle` 渲染出的寬等於高；讀 `styles.css`，只有 `.skel.circle` 用 `50%`，其餘形狀沒有；既有鈴鐺與設定的測試照舊綠；`loadingStyles.test.ts` 照舊綠
