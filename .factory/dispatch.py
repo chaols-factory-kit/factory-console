@@ -402,6 +402,7 @@ HALT_REASONS = {
     # 代號與這句字控制台都照抄，測試比對一字不差。執行層換了別種再兩邊一起改。
     "docker-down": "Docker 連不到，工人起不來",
     "github-app": "設了 GitHub App 卻換不到權杖",
+    "off-default-branch": "主 checkout 不在預設分支上",
 }
 
 # 每一次排任務，每一筆為什麼往下走或沒往下走（腳手架 #273）。整份覆寫，不進版本控制。
@@ -1168,6 +1169,21 @@ def sync(factory: Path, pull: bool, busy: str = ""):
     else:
         print(f"同步   pull 了 {n} 個 commit")
     return True
+
+
+def off_default_branch(factory: Path) -> str:
+    """主 checkout 不在預設分支上，回一句為什麼。在就回空字串（腳手架 #288）。
+
+    在對話裡直接在主 checkout 開分支，cron 叫起來的派工就跑在那個分支的程式與設定上，
+    看起來正常，而 pull 不進新版。範本 CLAUDE.md 寫了「改東西開 worktree」，這裡往上推一層。
+    detached HEAD 也算不在。"""
+    cur = git(["rev-parse", "--abbrev-ref", "HEAD"], factory, check=False).stdout.strip()
+    base = default_branch(factory)
+    if cur == base:
+        return ""
+    where = "detached HEAD" if cur in ("", "HEAD") else f"`{cur}`"
+    return (f"主 checkout 在 {where}，不在 `{base}`。派工跑在別的分支的程式與設定上，也 pull 不進新版。"
+            f"要人處理：先存好那裡的改動，`git -C {factory} switch {base}`；改東西用 git worktree")
 
 
 def placeholders(factory: Path):
@@ -3188,10 +3204,12 @@ def failed_lines(factory: Path, checks):
     return [l[:300] for l in lines[-CI_LOG_LINES:]]
 
 
-def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: bool = True):
+def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: bool = True,
+                     label: str = SHIP_LABEL, context: str = ""):
     """PR 的 CI 紅了。那是實作站的事，不是要廠主判斷的事：比照衝突退回（腳手架 #166）。
 
     auto 是 False 時，是關卡停在看證據的那一筆（腳手架 #233），留言不說 autopilot。
+    label 不是 fac-evidence、context 有字時，是驗證站停下來而 CI 紅的那一筆（腳手架 #287）。
 
     跟衝突不同，不限規格拆出的子任務 —— CI 紅沒有「兩邊誰該讓」的問題。
     同一個 head 退回過一次還紅就停，計數跟衝突共用。flaky 不另外分辨：紅兩次就停，已經擋住重跑。"""
@@ -3203,7 +3221,8 @@ def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: b
     lines = failed_lines(factory, d.get("statusCheckRollup") or [])
     log = ("```\n" + "\n".join(lines) + "\n```") if lines else \
         f"派工讀不到失敗的那幾行。自己跑 `gh pr checks {pr}`，找紅的那一個看 log。"
-    who, why = ("autopilot", "autopilot 開著，所以派工自己走回頭的箭頭，不停下來等廠主（腳手架 #166）。") if auto else \
+    who, why = ("派工", context) if context else \
+        ("autopilot", "autopilot 開著，所以派工自己走回頭的箭頭，不停下來等廠主（腳手架 #166）。") if auto else \
         ("派工", "關卡停在看證據，但 CI 紅了廠主也只能退回，所以派工自己走回頭的箭頭（腳手架 #233）。"
                  "修好之後照樣停在看證據等廠主。")
     body = (f"## {who}退回實作：PR #{pr} 的 CI 紅了\n\n"
@@ -3214,7 +3233,108 @@ def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: b
             "**範圍只有讓 CI 綠**：多半是 base 上別的改動讓這一塊的型別或測試資料過時。不加別的。"
             "**不要刪測試或放寬檢查讓它綠** —— 審查站會列出來，autopilot 也就不會替你合併。\n\n"
             f"審查站與驗證站會對新的 head 重跑。同一個 head 再紅一次，{who}就停下來等廠主。\n")
-    return send_to_implement(factory, outcomes, held, number, head, reason, body)
+    return send_to_implement(factory, outcomes, held, number, head, reason, body, label)
+
+
+# 新增的行是衝突標記（腳手架 #286）。======= 單獨一行也可能是 Markdown 的標題底線，只在同一個檔案也有前後兩種時才算。
+MARKER_RE = re.compile(r"^(<{7}|>{7})( |$)")
+MARKER_MID_RE = re.compile(r"^={7}$")
+HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def added_markers(factory: Path, base: str, head: str):
+    """head 相對 base 新增的行裡的衝突標記。回 [(檔案, 行號, 那一行)]；算不出來回 None。"""
+    done = git(["diff", "-U0", "--no-color", "--no-ext-diff", f"{base}...{head}"], factory, check=False)
+    if done.returncode != 0:
+        return None
+    found, path, line = {}, "", 0
+    for l in done.stdout.splitlines():
+        if l.startswith("+++ "):
+            path = l[6:] if l.startswith("+++ b/") else ""
+            continue
+        m = HUNK_RE.match(l)
+        if m:
+            line = int(m.group(1))
+            continue
+        if l.startswith("+") and path:
+            text = l[1:]
+            if MARKER_RE.match(text) or MARKER_MID_RE.match(text):
+                found.setdefault(path, []).append((line, text.rstrip()))
+            line += 1
+    return [(f, n, t) for f, rows in found.items() if any(MARKER_RE.match(t) for _, t in rows) for n, t in rows]
+
+
+def conflict_markers(factory: Path, outcomes, number: int):
+    """實作站交給審查站之前，查 PR 新增的行有沒有留下衝突標記（腳手架 #286）。回 (結果, 理由)，沒事回 (None, "")。
+
+    git add 之後 git 就當成解完了，git commit 不擋。漏一行，審查、驗證都白跑一輪，最後 CI 紅停在待裁決。
+    有就帶著檔名與行號退回實作站。同一個 head 退回過一次就不再退，交給審查站，計數跟衝突、CI 紅共用。"""
+    base = default_branch(factory)
+    git(["fetch", "-q", "origin", base, f"task/{number}"], factory, check=False)
+    head = remote_head(factory, number)
+    if not head or git(["cat-file", "-e", f"{head}^{{commit}}"], factory, check=False).returncode != 0:
+        return None, ""
+    found = added_markers(factory, f"origin/{base}", head)
+    if not found:
+        return None, ""
+    held = outcomes.setdefault(AUTOPILOT_KEY, {})
+    reason = f"PR 留著衝突標記：{'、'.join(sorted({f for f, _, _ in found})[:4])}"
+    if reworked_on(held, number) == head:
+        return "stop", f"{reason}。對 {head[:7]} 退回過一次了，交給審查站"
+    listed = "\n".join(f"- `{f}:{n}` `{t[:40]}`" for f, n, t in found[:20])
+    body = (f"## 派工退回實作：PR 留著衝突標記\n\n"
+            f"head `{head[:7]}` 相對 `{base}` 新增的行裡有衝突標記（腳手架 #286）。"
+            "`git add` 之後 git 就當成解完了，commit 不擋，所以派工在交給審查站之前查。\n\n"
+            f"{listed}\n\n"
+            "實作站：在同一個 PR 分支上把這幾處照兩邊的意思解掉，commit 之前再找一次標記，跑一次建置與測試，"
+            "推上去，換回 `fac-in-pr`。**範圍只有這件事**，不加別的。\n")
+    return send_to_implement(factory, outcomes, held, number, head, reason, body, "fac-in-pr")
+
+
+# 驗證站停下來時，等同一個 head 的 CI 最多幾分鐘、隔幾秒看一次（腳手架 #287）。
+VERIFY_CI_WAIT_MINUTES = 15
+VERIFY_CI_POLL_SECONDS = 30
+
+
+def verify_ci_red(factory: Path, outcomes, number: int, label: str, checked: str):
+    """驗證站停下來、沒換標籤：先看同一個 head 的 CI（腳手架 #287）。回 (結果, 理由)，不是這種情況回 (None, "")。
+
+    預覽起不來可能是環境或合約沒接好，也可能是這個 PR 的程式碼自己建置不起來（例如留著衝突標記）。
+    後者 CI 也會紅，而 CI 紅本來就退回實作站（#166）。停在待裁決的話走不到那條路。
+    所以等 CI 跑完：紅就退回，同一個 head 一次，計數共用；綠、沒有 CI、head 變了、等太久都照舊停。
+    在工人的執行緒裡等，不另開狀態：CI 多半幾分鐘就跑完，這一種很少見。"""
+    deadline = time.time() + VERIFY_CI_WAIT_MINUTES * 60
+    while True:
+        done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json",
+                               "number,state,headRefOid,statusCheckRollup"],
+                              cwd=factory, capture_output=True, text=True)
+        if done.returncode != 0:
+            return None, ""
+        try:
+            d = json.loads(done.stdout)
+        except ValueError:
+            return None, ""
+        if d.get("state") != "OPEN" or not checked or d.get("headRefOid") != checked:
+            return None, ""
+        checks = d.get("statusCheckRollup") or []
+        if not checks:
+            return None, ""
+        pending = any((c.get("status") or "COMPLETED").upper() != "COMPLETED" or
+                      (c.get("state") or "").upper() in ("PENDING", "EXPECTED") for c in checks)
+        if not pending:
+            break
+        if time.time() >= deadline:
+            return None, f"等了 {VERIFY_CI_WAIT_MINUTES} 分鐘 CI 還沒跑完。"
+        time.sleep(VERIFY_CI_POLL_SECONDS)
+    if not any((c.get("conclusion") or "").upper() in CI_RED for c in checks):
+        return None, ""
+    bad = [c.get("name") or c.get("context") or "?" for c in checks
+           if (c.get("conclusion") or c.get("state") or "").upper() not in CI_OK]
+    held = outcomes.setdefault(AUTOPILOT_KEY, {})
+    context = ("驗證站停下來、沒有產出證據，而同一個 head 的 CI 也紅了：多半是這個 PR 自己建置不起來，"
+               "不是預覽的環境（腳手架 #287）。驗證站的回報在任務上。")
+    with WRITE_LOCK:
+        return autopilot_ci_red(factory, outcomes, held, number, d, bad, auto=False, label=label, context=context)
 
 
 def evidence_rework(factory: Path, outcomes, number: int):
@@ -4016,13 +4136,29 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
             result = "stopped"
             if skill == "fac-verify":
                 back, said = verify_broken(factory, outcomes, number, sig.split("|")[0], checked, tail)
+                if back is None:
+                    # 不是產品走不到，多半是預覽起不來。先看這個 head 的 CI（腳手架 #287）。
+                    back, said = verify_ci_red(factory, outcomes, number, sig.split("|")[0], checked)
                 if back == "reworked":
                     result = "reworked"
                     print(f"{prefix}       {said}。退回實作站，換成 fac-ready")
                 elif back:
                     extra = f"{said}。派工沒有退回，等你看。"
+                elif said:
+                    extra = said
         else:
             result = "advanced"
+            if skill == "fac-implement" and now == "fac-in-pr" and not sent_back:
+                back, said = conflict_markers(factory, outcomes, number)
+                if back == "reworked":
+                    result = "reworked"
+                    with WRITE_LOCK:
+                        # 簽名還是這一次派實作站的 fac-ready，不撤掉就判成派過了。
+                        state.pop(key, None)
+                        save_state(factory, state)
+                    print(f"{prefix}       {said}。退回實作站，換成 fac-ready")
+                elif back:
+                    print(f"{prefix}       {said}")
             if skill == "fac-review" and now in REVIEW_LABELS:
                 redo = risk_mismatch(factory, number)
                 if not redo:
@@ -4193,6 +4329,13 @@ def main(argv):
         # 拿到鎖之後才讀：等鎖的那一刻，另一輪可能剛寫完。
         state = load_state(factory)
         outcomes = load_json(factory, OUTCOME_FILE)
+        off = off_default_branch(factory)
+        if off:
+            # 最先看：後面讀的每一份設定都來自這個分支（腳手架 #288）。
+            print(f"分支   {off}。這一輪不派")
+            if only is None:
+                log_round(factory, rate_limits(factory), 0, 0, "off-default-branch")
+            return 0
         down = sandbox_down(conf)
         if down:
             # 先看這個再復原：執行層沒起來就認不出 container 裡的工人還在不在。
