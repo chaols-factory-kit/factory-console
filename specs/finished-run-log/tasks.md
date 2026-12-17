@@ -26,8 +26,8 @@
   - _Requirements: 1.5, 2.6, 5.2, 5.3, 5.5_
   - _Boundary: 讀存檔的 server_
 
-- [ ] 3. 預覽初始資料
-- [ ] 3.1 `seed/run-logs/` 與容許清單
+- [x] 3. 預覽初始資料
+- [x] 3.1 `seed/run-logs/` 與容許清單
   - 新增 `seed/run-logs/index.json` 與各情況的 `.log`；改 `.factory/contract.json` 的 `allowance`，加輪的開始時間與 log 時間欄（任務內文寫明改這一份）
   - 六種情況，各用一個不同的任務編號，並對得上 `seed/` 裡既有的任務：沒有容器、有多輪存檔；有輪的紀錄而沒有 log 檔；完全沒有存檔也沒有容器；讀不到 Docker 而有存檔（接 `seed/containers.json` 既有的 `unreadable` 那一筆，或新增一筆）；一份超過 200 行、一份有很長的一行、一份空的、一份讀不到的存檔；一份帶像憑證字串的存檔
   - 可觀察完成狀態：1.3 的讀取器對 `seed/run-logs/` 讀得出每一種情況的預期結果（測試逐一斷言）；帶憑證字串的那一份在輸出裡看不到原字串；`contract.json` 是合法 JSON、`allowance` 多了輪的時間欄、原有的項目沒少
