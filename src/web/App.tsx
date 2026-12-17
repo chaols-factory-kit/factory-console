@@ -304,7 +304,18 @@ function AppBody(): ReactNode {
       case "m-learn":
         return shell(<LearnPage lesson={rawRoute.lesson} />);
       case "m-task":
-        return shell(<MobileTask />, tasksReg);
+        return shell(
+          <MobileTask
+            tasks={ready === null ? null : pageTasks}
+            number={rawRoute.number}
+            raw={rawRoute.raw}
+            failure={mobileFailure(load)}
+            relations={relations}
+            repo={ready?.info.repo ?? ""}
+            onRetry={() => window.location.reload()}
+          />,
+          tasksReg,
+        );
       case "m-answer":
         return shell(<MobileAnswerRoute load={load} number={rawRoute.number} tasks={ready === null ? null : pageTasks} banners={mobileBanners} />, tasksReg);
       case "m-more":
