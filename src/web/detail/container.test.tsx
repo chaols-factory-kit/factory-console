@@ -163,9 +163,11 @@ describe("ContainerCard（R1.4、R1.5、R5.2、R5.3、R5.6）", () => {
 });
 
 describe("ContainerSlot 六種狀態（R1、R5）", () => {
-  it("第一次讀之前：正在讀容器，不寫沒有容器", () => {
+  it("第一次讀之前：畫占位，不寫正在讀容器，不寫沒有容器", () => {
     const html = slot({ phase: "loading" });
-    expect(html).toContain("正在讀容器");
+    expect(html).not.toContain("正在讀容器");
+    expect(html).toContain('role="status"');
+    expect(html).toContain("skel");
     expect(html).not.toContain("沒有容器在跑");
   });
   it("標題是主加副，並標明來源", () => {

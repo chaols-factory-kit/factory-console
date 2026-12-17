@@ -86,10 +86,11 @@ describe("Spec 非 waiting", () => {
     expect(h.querySelector('[data-block="spec-ui"] button')).toBeNull();
   });
 
-  it("loading 與 idle：讀取規格中", async () => {
+  it("loading 與 idle：畫占位，不寫讀取規格中", async () => {
     for (const phase of ["loading", "idle"] as const) {
       const h = await mount({ phase }, false);
-      expect(h.textContent).toContain("讀取規格中");
+      expect(h.textContent).not.toContain("讀取規格中");
+      expect(h.querySelector('[role="status"][aria-label="讀取中"] .skel')).not.toBeNull();
       document.body.innerHTML = "";
     }
   });

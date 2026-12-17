@@ -28,18 +28,19 @@
   - _Requirements: 1.3, 3.1, 3.2_
   - _Boundary: 首頁與工廠選單（電腦）_
 
-- [ ] 3. 任務頁（電腦）
-- [ ] 3.1 第 6、7 處：整頁與規格
+- [x] 3. 任務頁（電腦）
+- [x] 3.1 第 6、7 處：整頁與規格
   - `TaskPage.tsx` 兩處、`detail/Now.tsx`、`task/stations/Spec.tsx` 的載入分支畫占位塊；`Spec.tsx` 沿用 #1742 加的非等待時載入分支
   - 可觀察完成狀態：測試看得到載入時沒有「讀取中」「讀取規格中」字樣、外層 `role="status"`；找不到與失敗照舊寫字
   - _Requirements: 1.1, 3.1, 5.3_
   - _Boundary: 任務頁（電腦）_
-- [ ] 3.2 第 8、9、10 處：合併佇列、容器、存下來的 log
+- [x] 3.2 第 8、9、10 處：合併佇列、容器、存下來的 log
   - `QueueTrail.tsx`、`ContainerSlot.tsx`、`SavedRuns.tsx` 兩處載入分支畫占位塊
   - 可觀察完成狀態：測試看得到三處載入時沒有「讀取中」「正在讀容器」「正在讀 log」「正在讀存下來的 log」字樣；失敗與沒有資料的字照舊
   - _Requirements: 1.1, 3.1, 5.3_
   - _Boundary: 任務頁（電腦）_
-- [ ] 3.3 第 11、12 處：審查 diff 與標註入口
+- [x] 3.3 第 11、12 處：審查 diff 與標註入口
+  - _偏離原計畫：讀取 hook 沒有狀態，`ReviewPanel` 自己 fetch。沒有補 hook，改在 `Review.tsx` 內補一個 `diffFailed` 欄位：失敗不再把錯誤字串塞進 `diff`，而是存在 `diffFailed`，畫面寫「diff 讀不到：原因」。只動 `Review.tsx` 一個檔案_
   - `Review.tsx` 把還在讀與讀不到分開：還在讀畫長方形占位，讀不到寫「diff 讀不到」；`AnnotatePage.tsx` 資料未到畫占位，不留空白
   - 可觀察完成狀態：測試看得到 diff 還在讀時畫占位、讀不到時寫字、讀到時畫 diff；標註入口資料未到時有占位、不是空的
   - _Requirements: 1.1, 1.5, 3.1, 3.3_
