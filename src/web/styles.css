@@ -1912,6 +1912,13 @@
 
 /* 不等決定的站（task-line-tabs 第 4 塊）：一輪一段、每一站最下面的收合紀錄。 */
 .station-panel-body { display: grid; gap: 12px; }
+.pull-files { margin-top: 8px; }
+.pull-files summary { cursor: pointer; }
+.pull-files li { overflow-wrap: anywhere; }
+.pull-add { color: var(--mantine-color-green-7, #2f9e44); }
+.pull-del { color: var(--mantine-color-red-7, #e03131); }
+[data-station-panel="implement"] [data-part="pull-body"],
+[data-station-panel="implement"] [data-part="pull-files"] { margin-top: 8px; }
 .rounds { display: grid; gap: 6px; }
 .round > summary { cursor: pointer; font-weight: 600; }
 .station-foot { display: grid; gap: 6px; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--mantine-color-default-border); }

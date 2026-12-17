@@ -22,12 +22,13 @@
   - _Requirements: 5.1, 5.2_
   - _Boundary: P1 PR 細節的讀取_
 
-- [ ] 2. P2 實作站畫面（等 P1）
-- [ ] 2.1 重寫實作站
+- [x] 2. P2 實作站畫面（等 P1）
+- [x] 2.1 重寫實作站
   - 重寫 `Implement.tsx`：最上面退回原因（有才畫）、每個 PR 一張卡新到舊、卡裡說明全文（用 `Text`）、可收合的檔案清單；拿掉 `earlierRounds`、`sameCommit` 與「上一輪為什麼被退回」區塊
   - `TaskPage.tsx` 擁有 hook 的 cache ref 並傳給 `Implement`；`styles.css` 補樣式
   - 可觀察完成狀態：從 `seed/` 讀的畫面測試證明：整頁不含「上一輪為什麼被退回」與「沒有紀錄」；有被退回才有退回區塊，內文空寫「被退回過，沒有寫原因」；說明空寫「沒有說明」；沒改檔案寫「沒有改檔案」且沒有 `<details>`；清單預設收合且標題是「改了 N 個檔案」；每個檔名的 `href` 是 `https://github.com/<repo>/pull/<n>/files#diff-<anchor>`、`target="_blank"`、`rel` 含 `noopener`；讀取中寫「讀取中」；讀不到寫「讀不到」加原因種類，不畫空白；沒有 PR 只寫「還沒有 PR」；畫面不含任何 diff 內容。`npm test` 綠
   - 驗證站證據：實作站點開後，錄到說明用 Markdown 顯示、清單收合再展開、點檔名開新分頁；`?seed-fail=pull-detail` 錄到讀不到
+  - _偏離原計畫：畫面測試的資料不從 `seed/` 讀，而是在測試裡用假的 `pull-detail` 回應，形狀同 seed。檔案清單用 Mantine 的 `List`，因為 `<ul>` 被「沒有預設控件」的掃描擋掉。_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 5.3_
   - _Boundary: P2 實作站畫面_
 

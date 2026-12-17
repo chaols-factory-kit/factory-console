@@ -10,6 +10,7 @@ import { Now, type SpecState } from "../detail/Now.tsx";
 import { StationTabs } from "../detail/StationTabs.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
+import type { HeldDetail, PullDetailCache } from "./stations/usePullDetail.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
@@ -160,6 +161,8 @@ function TaskPageBody({
   const [fresh, setFresh] = useState<Task | undefined>(undefined);
   // queue 的讀取結果：切走再切回「上線」不重讀。換任務整頁重掛，ref 跟著清掉。
   const queueCache = useRef<Held | null>(null);
+  // PR 細節的讀取結果：切走再切回「實作」不重讀。
+  const detailCache = useRef<HeldDetail | null>(null);
   const task = fresh !== undefined && fresh.number === listed.number ? fresh : listed;
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
@@ -239,6 +242,7 @@ function TaskPageBody({
               onSpecDone={onSpecDone}
               glossary={glossary}
               queueCache={queueCache}
+              detailCache={detailCache}
               lineCurrent={states.current}
             />
           </div>
@@ -262,6 +266,7 @@ function Panel({
   onSpecDone,
   glossary,
   queueCache,
+  detailCache,
   lineCurrent,
 }: {
   station: StationKey;
@@ -277,6 +282,7 @@ function Panel({
   onSpecDone: () => void;
   glossary: GlossaryState;
   queueCache: React.MutableRefObject<Held | null>;
+  detailCache: PullDetailCache;
 }): ReactNode {
   if ((task as { line?: Task["line"] }).line == null) return <Removed />;
   if (station === "triage" || station === "implement" || station === "ship") {
@@ -284,7 +290,7 @@ function Panel({
       station === "triage" ? (
         <Triage task={task} tasks={tasks} relation={relation} relations={relations} />
       ) : station === "implement" ? (
-        <Implement task={task} repo={repo} />
+        <Implement task={task} repo={repo} detailCache={detailCache} />
       ) : (
         <Ship task={task} queueCache={queueCache} />
       );
