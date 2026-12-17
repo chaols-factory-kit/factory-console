@@ -31,8 +31,8 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
   - _Boundary: C. 手機現況卡_
 
-- [ ] 4. D. 手機頁內提示
-- [ ] 4.1 手機頂端下面畫新關卡提示
+- [x] 4. D. 手機頁內提示
+- [x] 4.1 手機頂端下面畫新關卡提示
   - `GateTip` 加 `hideDesktopAllow` 旗標，為真就不畫 `gate-tip-foot`
   - `MobileShell` 收 `toast`，在 `m-header` 與 `m-main` 之間畫 `GateTip`，傳 `hideDesktopAllow`；`App.tsx` 把 `watch.toast` 傳下去
   - `mobile.css`：叉與「還有 N 筆」`min-height: 44px`，標題折行

@@ -239,7 +239,7 @@ function AppBody(): ReactNode {
     // 第一次重讀回來之前 clockNow 是空的，先用打開時的 now。
     const mobileNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
     const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
-      <MobileShell info={ready?.info ?? null} route={rawRoute} feed={feed} pending={pending}>
+      <MobileShell info={ready?.info ?? null} route={rawRoute} feed={feed} pending={pending} toast={watch.toast}>
         {regs}
         {page}
       </MobileShell>

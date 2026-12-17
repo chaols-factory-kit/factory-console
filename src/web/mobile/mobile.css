@@ -80,6 +80,28 @@
   overflow-wrap: anywhere;
 }
 
+/* 頁內提示：接在頂端下面，在文件流裡，不浮在內容上。叉與「還有 N 筆」夠大，標題折行。 */
+.m-shell .gate-tip {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin: 8px 16px 0;
+}
+
+.m-shell .gate-tip-head {
+  flex-wrap: wrap;
+}
+
+.m-shell .gate-tip-close,
+.m-shell .gate-tip-more {
+  min-height: 44px;
+}
+
+.m-shell .gate-tip-close {
+  min-width: 44px;
+  justify-content: center;
+}
+
 .m-shell a,
 .m-shell button,
 .m-shell select,
