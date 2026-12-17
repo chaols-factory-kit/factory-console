@@ -170,7 +170,8 @@ spec_git_ready() {
   # 要推的只有剛剛那一個 commit，而且只碰這個目錄。init 已經擋掉本機別的 commit，
   # 這裡再看一次實際的檔案清單：推的是檔案，不是 commit 數。
   # dir 是檔案時只准它自己，是目錄時只准它底下。
-  outside=$(git diff --name-only "$base..HEAD" | awk -v d="$dir" '$0 != d && index($0, d "/") != 1' || true)
+  # quotePath 關掉：預設會把中文檔名加引號轉成代碼，底下的比對就當它在外面（腳手架 #295）。
+  outside=$(git -c core.quotePath=false diff --name-only "$base..HEAD" | awk -v d="$dir" '$0 != d && index($0, d "/") != 1' || true)
   [[ -z $outside ]] || {
     git reset --quiet --soft "$base"
     spec_git_fail "要推的改動碰到 $dir 以外的檔案，沒推：$(echo $outside)"
