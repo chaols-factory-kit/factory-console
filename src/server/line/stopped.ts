@@ -1,5 +1,5 @@
 import type { DispatchStopped } from "../../shared/model.ts";
-import type { TimelineEvent } from "../source/types.ts";
+import type { PullInfo, TimelineEvent } from "../source/types.ts";
 import type { StateEntry } from "./comments.ts";
 
 // 派工停手留言的第一行。這是共用零件（dispatch.py）的字；它改字，這裡就認不得，退回舊行為。
@@ -12,6 +12,7 @@ export function findDispatchStopped(
   timeline: TimelineEvent[],
   chain: StateEntry[],
   account: string | null,
+  pulls: PullInfo[] = [],
 ): DispatchStopped | null {
   if (account === null) return null;
   let latest: { at: string; body: string } | null = null;
@@ -24,9 +25,19 @@ export function findDispatchStopped(
   const last = chain.at(-1);
   if (last && !(Date.parse(latest.at) > Date.parse(last.at))) return null;
 
+  const stoppedAt = Date.parse(latest.at);
+  let merged: { ms: number; at: string } | null = null;
+  for (const p of pulls) {
+    if (p.state !== "merged" || p.merged_at === undefined) continue;
+    const ms = Date.parse(p.merged_at);
+    if (Number.isNaN(ms) || !(ms > stoppedAt)) continue;
+    if (merged === null || ms > merged.ms) merged = { ms, at: p.merged_at };
+  }
+  const tail = merged ? { merged_at: merged.at } : {};
+
   const line = latest.body.split("\n").find((l) => l.startsWith(REASON_PREFIX));
   const text = line === undefined ? "" : line.slice(REASON_PREFIX.length).trim();
-  if (text === "") return { at: latest.at, reason: null };
+  if (text === "") return { at: latest.at, reason: null, ...tail };
   const chars = [...text];
-  return { at: latest.at, reason: chars.length > MAX_REASON ? `${chars.slice(0, MAX_REASON).join("")}…` : text };
+  return { at: latest.at, reason: chars.length > MAX_REASON ? `${chars.slice(0, MAX_REASON).join("")}…` : text, ...tail };
 }

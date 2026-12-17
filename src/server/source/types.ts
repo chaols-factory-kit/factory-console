@@ -50,6 +50,8 @@ export interface PullInfo {
   // mergeable_state 是 behind 才是 true。unknown 當作不落後。github.ts 一律填；沒有的來源（舊的快取、測試）當 false。
   behind?: boolean;
   updated_at?: string;
+  // GitHub 的 merged_at。只有 state 是 merged 才有；舊快取與測試沒有，當作未合併。
+  merged_at?: string;
 }
 
 // 輪詢讀 PR 時問暫存：這一個 PR 的細節有沒有存過。沒有就呼叫 read，由暫存決定存不存。
