@@ -34,6 +34,7 @@ import { UpdateLogDetail } from "./updatelog/UpdateLogDetail.tsx";
 import { SpecRedirect } from "./specs/SpecRedirect.tsx";
 import { MobileAnswer } from "./mobile/MobileAnswer.tsx";
 import { MobileDone } from "./mobile/MobileDone.tsx";
+import type { MobileBannersProps } from "./mobile/MobileBanners.tsx";
 import { MobileLine } from "./mobile/MobileLine.tsx";
 import { MobileHome,useSpecRefs, waitingCards } from "./mobile/MobileHome.tsx";
 import { MobileMore } from "./mobile/MobileMore.tsx";
@@ -93,11 +94,23 @@ function TaskRoute(props: {
 }
 
 // 手機首頁用 useLoad 讀到的同一份 tasks。擋住進入的那一類失敗，就寫失敗與原因。
-function MobileHomeRoute({ load, tasks, now }: { load: LoadState; tasks: Task[] | null; now: string }): ReactNode {
+function MobileHomeRoute({
+  load,
+  tasks,
+  now,
+  banners,
+  relations,
+}: {
+  load: LoadState;
+  tasks: Task[] | null;
+  now: string;
+  banners: MobileBannersProps;
+  relations: RelationsState;
+}): ReactNode {
   const specs = useSpecRefs();
   const failedLine = load.lines.find((l) => l.key === "tasks" && l.state === "fail") ?? (load.failed ? load.lines.find((l) => l.state === "fail") : undefined);
   const failure = failedLine ? (failedLine.reason ?? "沒有原因文字") : null;
-  return <MobileHome tasks={tasks} now={now} failure={failure} specs={specs} />;
+  return <MobileHome tasks={tasks} now={now} failure={failure} specs={specs} banners={banners} relations={relations} />;
 }
 
 // 手機回答畫面：同一份 useLoad 的 tasks。還沒讀完寫讀取中。
@@ -238,6 +251,15 @@ function AppBody(): ReactNode {
     const pending = ready === null || tasksFailed ? null : waitingCards(pageTasks).length;
     // 第一次重讀回來之前 clockNow 是空的，先用打開時的 now。
     const mobileNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
+    const mobileBanners: MobileBannersProps = {
+      info: ready?.info ?? null,
+      version,
+      quota,
+      readAt: poll.polled ? poll.lastOk : null,
+      gaps: poll.gaps === null ? loadGaps(load.lines) : pollGaps(poll.gaps),
+      stale: poll.stale,
+      intervalMs: poll.intervalMs,
+    };
     const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
       <MobileShell info={ready?.info ?? null} route={rawRoute} feed={feed} pending={pending}>
         {regs}
@@ -265,7 +287,7 @@ function AppBody(): ReactNode {
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
-        return shell(<MobileLine tasks={ready === null ? null : pageTasks} now={mobileNow} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />, homeRegs);
+        return shell(<MobileLine tasks={ready === null ? null : pageTasks} now={mobileNow} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} banners={mobileBanners} />, homeRegs);
       case "m-done":
         return shell(
           <MobileDone tasks={ready?.tasks ?? null} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />,
@@ -275,7 +297,7 @@ function AppBody(): ReactNode {
           </>,
         );
       default:
-        return shell(<MobileHomeRoute load={load} tasks={ready === null ? null : pageTasks} now={mobileNow} />, homeRegs);
+        return shell(<MobileHomeRoute load={load} tasks={ready === null ? null : pageTasks} now={mobileNow} banners={mobileBanners} relations={relations} />, homeRegs);
     }
   }
   // 還沒 ready，或讀失敗：停在讀取畫面。

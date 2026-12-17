@@ -266,6 +266,31 @@ a.m-card:focus-visible {
   word-break: break-word;
 }
 
+/* 橫幅：折行、不出橫向捲軸，按鈕不低於 44px。 */
+.m-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.m-banners:empty {
+  display: none;
+}
+
+.m-banners > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.m-banners button,
+.m-banners a[role="button"] {
+  min-height: 44px;
+}
+
 /* 底部固定分頁列：約 56px，五格等寬。 */
 .m-tabs {
   position: fixed;

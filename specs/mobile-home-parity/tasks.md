@@ -10,8 +10,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Boundary: A. 手機重讀_
 
-- [ ] 2. B. 手機橫幅
-- [ ] 2.1 新增 MobileBanners 並放進兩頁
+- [x] 2. B. 手機橫幅
+- [x] 2.1 新增 MobileBanners 並放進兩頁
   - 新增 `MobileBanners.tsx`，照 `Home.tsx` 的順序畫 `CredentialBanner`、`QuotaBanner`、`LoadGapBanner`、`RetryBar`、`StaleBanner`
   - `MobileHome` 與 `MobileLine` 頂端放它；`MobileLine` 原本單獨的 `RetryBar` 移進來，同一頁只有一條
   - `App.tsx` 把額度、`stale`、`gaps`、`intervalMs`、`version`、`info` 傳下去
