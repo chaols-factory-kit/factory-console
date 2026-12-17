@@ -1,7 +1,7 @@
 # 實作任務 — run-log-file
 
-- [ ] 1. 遮蔽與存檔
-- [ ] 1.1 `stream-view.py` 加遮蔽、存 `.log`、放寬錯誤訊息
+- [x] 1. 遮蔽與存檔
+- [x] 1.1 `stream-view.py` 加遮蔽、存 `.log`、放寬錯誤訊息
   - 加 `mask(text)`，樣式與套用順序跟 `src/server/docker/mask.ts` 一致，固定換成 `[已遮]`
   - `short` 先遮、再合併空白、再截；工具失敗與被擋的訊息上限 2,000 字並標明截斷，描述行維持 160 字
   - `say` 與最後結果文字印出的同一個字串寫進由 `.jsonl` 路徑推出的 `.log`，每行 `flush`
@@ -10,7 +10,7 @@
   - 可觀察完成狀態：把一串假的 stream-json 丟進 `stream-view.py x.jsonl`，`x.log` 存在、內容與 stdout 完全相同、含結果與 `fac-blocked:` 行；含權杖的失敗訊息在兩邊都是 `[已遮]`；超過 2,000 字的訊息結尾有截斷標記且沒有權杖殘片；`.log` 指到不存在的目錄時結束碼只看工人結果
   - _Requirements: R1.1, R1.2, R1.3, R1.7, R1.8, R1.10, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R4.3, R4.5_
   - _Boundary: 遮蔽與存檔_
-- [ ] 1.2 一致性測試
+- [x] 1.2 一致性測試
   - 新增 `src/server/docker/run-log-mask.test.ts`：同一組輸入分別跑 `maskSecrets` 與 `stream-view.py` 的 `mask`，輸出必須相同
   - 輸入涵蓋 `mask.ts` 每一條 `*_RE`、換行切開、不到 20 字元、無憑證；另數 `mask.ts` 的 `_RE =` 個數，與測試記的不同就紅
   - 另測先遮再截與兩個上限
