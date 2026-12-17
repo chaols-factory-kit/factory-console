@@ -1,0 +1,22 @@
+{
+  "feature_name": "held-short-line",
+  "issue": 1622,
+  "language": "zh-TW",
+  "created_at": "2026-12-17T05:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-17T04:32:10Z"
+}
