@@ -138,6 +138,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 | `GateSettings` | `status`（`ok` 或 `unreadable`）、失敗原文、五格（`gates`）、模式（`presets`）、五格現在的值（`cells`，每格 `stop`、`auto` 或 `unreadable`）、目前模式名（`preset`）、工人數（`parallel`，沒設是 `null`）、舊 autopilot 提示（`legacy`）、`factory.json` 的 sha、能不能存（`saveable`）。從 `gates.json` 與 `factory.json` 算出，不存任何狀態。另有 `EffectiveGates`：一筆任務實際用的五格、來源（自己、主任務、預設）、是不是多個 |
 | `EventResult` | 成功與連結，或失敗與 GitHub 的狀態碼與原文 |
 | `DispatchRun` | 正在跑沒、上一輪的派工清單、上一輪的原始輸出與錯誤輸出 |
+| `RunRecordResult` | 一輪的合成紀錄。`status`（`ok`、`no-record`、`unreadable`）；`ok` 時是 `RunRecord`：站、開始時間、模型、結果、摘要、總額、`alive`（`running`、`gone`、`unknown`）、來源（檔案或 Docker）、每一步的指令與 token 與約略費用、Docker 退路的行。型別在 `src/shared/run-record.ts`，路由是 `GET /api/tasks/:number/runs/:n/record` |
 | `ContainersResult` | `status`（`ok` 或 `unreadable`）；`ok` 時是 `ContainerView` 清單（名稱、站、`running` 或 `failed`、跑了多久、最後 200 行 log），`unreadable` 時是原因。不含容器 id |
 
 完整定義見 `specs/console/design.md` 第 7 節。
@@ -160,6 +161,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 | `src/server/dispatch/` | 跑派工的子程序 |
 | `src/server/monitor-log/` | 請求日誌：一行的格式、寫入與保留 30 天、日誌中介層 |
 | `src/server/docker/` | 讀 Docker 的容器與 log（只下 `ps`、`inspect`、`logs`）、遮憑證、預覽用的 `seed/containers.json` |
+| `src/server/runs/` | 存下來的輪：`run-logs.ts` 列輪與讀 log，`run-record.ts` 合成一輪的紀錄，`run-record-seed.ts` 與 `seed.ts` 是預覽用的版本（讀 `seed/run-logs/`、`seed/run-records/`，不碰 Docker） |
 | `src/shared/` | server 與前端共用的型別 |
 | `src/web/` | 前端，React + Vite，輸出到 `dist/web` |
 | `seed/` | 初始資料。合成的，不從真實任務複製 |

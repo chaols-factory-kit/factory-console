@@ -74,7 +74,7 @@ function weightOf(t: StepTokens): number {
   );
 }
 
-function startedAtOf(stem: string): string | null {
+export function startedAtOf(stem: string): string | null {
   const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(stem);
   if (m === null) return null;
   const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [number, number, number, number, number, number];
@@ -239,9 +239,19 @@ export function readRunRecord(
   if (!Number.isSafeInteger(n) || n < 1) return null;
   const run = scanned.runs[n - 1];
   if (run === undefined) return null;
+  return composeRun(runsDir, run, scanned.logs.has(run.stem), state, readTail);
+}
 
+// 已經知道是哪一輪（檔名與有沒有 .log）時的合成。seed 版本也走這裡，輪的順序由呼叫端決定。
+export function composeRun(
+  runsDir: string,
+  run: { stem: string; station: RunRecord["station"] },
+  hasLog: boolean,
+  state: RunStateInput,
+  readTail: ReadTail = defaultReadTail,
+): RunRecordResult {
   const j = readOne(readTail, join(runsDir, `${run.stem}.jsonl`));
-  const l = scanned.logs.has(run.stem) ? readOne(readTail, join(runsDir, `${run.stem}.log`)) : { read: null, reason: null };
+  const l = hasLog ? readOne(readTail, join(runsDir, `${run.stem}.log`)) : { read: null, reason: null };
 
   const events = j.read === null ? [] : parseEvents(j.read.bytes, j.read.size > j.read.bytes.length);
   const logFails = l.read === null ? [] : failureTexts(l.read.bytes, l.read.size > l.read.bytes.length);
