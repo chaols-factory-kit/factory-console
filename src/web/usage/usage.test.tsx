@@ -27,13 +27,13 @@ describe("路由與導覽", () => {
     expect(navModel({ page: "usage" }).current).toBe("usage");
     expect(neededKeys({ page: "usage" })).toEqual([]);
   });
-  it("第六格是用量，只有在用量頁帶 aria-current", () => {
-    const on = html(createElement(MainNav, { current: "usage", tasks: [] }));
-    expect(on.match(/<a /g)?.length).toBe(6);
+  it("最後一格是用量，只有在用量頁帶 aria-current", () => {
+    const on = html(createElement(MainNav, { current: "usage" }));
+    expect(on.match(/<a /g)?.length).toBe(5);
     expect(on).toMatch(/aria-current="page"[^>]*>|<a [^>]*href="#\/usage"/);
     expect(on.match(/aria-current="page"/g)?.length).toBe(1);
     expect(on.lastIndexOf("用量")).toBeGreaterThan(on.indexOf("前情知識"));
-    expect(html(createElement(MainNav, { current: "home", tasks: [] }))).not.toContain('aria-current="page"><span class="nav-label">用量');
+    expect(html(createElement(MainNav, { current: "home" }))).not.toContain('aria-current="page"><span class="nav-label">用量');
   });
   it("手機外殼的導覽沒有用量", () => {
     const src = readFileSync("src/web/mobile/MobileShell.tsx", "utf8");
