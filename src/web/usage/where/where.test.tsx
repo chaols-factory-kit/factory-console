@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Task, WhereRange, WhereResponse } from "../../../shared/model.ts";
+import { ReadyRegistry, useIsReady } from "../../ready/ReadyRegistry.tsx";
 import { UsagePage } from "../UsagePage.tsx";
 import { fetchWhere, SEED_WHERE_VALUES, whereUrl } from "./api.ts";
 import { absTime, cachePctText, multipleText, tokensText, turnsText } from "./format.ts";
@@ -341,6 +342,40 @@ describe("WhereSection", () => {
     expect(tog()[0]!.getAttribute("aria-expanded")).toBe("true");
     await act(async () => tog()[0]!.click());
     expect(tog()[0]!.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("登記：讀到才完成；換範圍更新中不收回，回來後字樣消失", async () => {
+    let ready = false;
+    const Reader = () => {
+      ready = useIsReady();
+      return null;
+    };
+    let release: (v: WhereResponse) => void = () => {};
+    let n = 0;
+    const fetcher = ((range: WhereRange) => {
+      n += 1;
+      if (n === 1) return Promise.resolve(resp({ range }));
+      return new Promise<WhereResponse>((r) => {
+        release = r;
+      });
+    }) as never;
+    const { el } = await mount(
+      createElement(ReadyRegistry, {
+        routeKey: "usage",
+        children: [
+          createElement(WhereSection, { key: "w", active: true, tick: 1, tasks: TASKS, fetcher }),
+          createElement(Reader, { key: "r" }),
+        ],
+      }),
+    );
+    expect(ready).toBe(true);
+    const all = [...el.querySelectorAll("button")].find((b) => b.textContent === "全部")!;
+    await act(async () => all.click());
+    expect(text(el)).toContain("更新中");
+    expect(ready).toBe(true);
+    await act(async () => release(resp({ range: "all" })));
+    expect(text(el)).not.toContain("更新中");
+    expect(ready).toBe(true);
   });
 
   it("這一區的字樣不含偏高", async () => {

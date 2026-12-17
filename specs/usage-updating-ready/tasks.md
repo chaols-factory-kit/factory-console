@@ -1,7 +1,7 @@
 # 實作任務 — usage-updating-ready
 
-- [ ] 1. 兩區等更新結束才標記讀完
-- [ ] 1.1 新增 `useUpdatingReady`
+- [x] 1. 兩區等更新結束才標記讀完
+- [x] 1.1 新增 `useUpdatingReady`
   - 新增 `src/web/usage/useUpdatingReady.ts`，簽章與規則照 design 6.1
   - 上限用一次性計時器：更新中才開，結束或卸載就清
   - 算過一次就不收回，記憶放在 hook 內
@@ -9,11 +9,12 @@
   - 可觀察完成狀態：請求預算測試。快轉 10 秒，fetcher 被叫的次數等於初始一次加切範圍一次，計時器自己不引發請求。超過就紅
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
   - _Boundary: 兩區等更新結束才標記讀完_
-- [ ] 1.2 兩區改用它
+- [x] 1.2 兩區改用它
   - `WhereSection.tsx` 與 `TimelineSection.tsx` 各把 `useReadyWhen` 換成 `useUpdatingReady`，key 不變（`where`、`timeline`）
   - 其餘一個字不動，畫面不變
   - 可觀察完成狀態：兩區各有一條測試：切到別的範圍而 fetcher 不回，頁面登記未完成，「更新中」字樣在；fetcher 回了，登記完成，字樣消失
   - 驗證：沒有可操作的畫面（畫面沒有任何改動），驗證站不錄影，證據指向測試
+  - _偏離原計畫：兩區的測試不能照寫「切範圍而 fetcher 不回，登記未完成」。第一次資料回來後這一區已標過，標了不收回（1.4），所以切範圍時登記仍是完成。「更新中不標」改由 hook 測試（`useUpdatingReady.test.tsx`）直接餵 `hasData` 為真、`updating` 為真來驗；兩區的測試改驗：更新中字樣在、登記仍完成、回來後字樣消失。_
   - _Requirements: 1.1, 1.2, 1.5_
   - _Boundary: 兩區等更新結束才標記讀完_
 
