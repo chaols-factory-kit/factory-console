@@ -73,12 +73,12 @@ describe("重讀失敗的橫幅", () => {
     expect(host.querySelector(".repo-popover")!.textContent).not.toContain(`每 ${POLL_INTERVAL_MS / 1000} 秒重讀`);
   });
 
-  it("stale：橫幅一行，有「重讀失敗，畫面停在」、時間、間隔、圖示與問號", async () => {
+  it("stale：橫幅一行，有「重讀失敗，畫面停在」、時間、間隔與圖示，沒有問號", async () => {
     const host = await render({ stale: { at: "2026-01-01T03:20:00Z", reason: "讀取失敗：額度用完" } });
     const banner = host.querySelector(".stale-banner")!;
     expect(banner.textContent).toContain(`重讀失敗，畫面停在 03:20 · 每 ${POLL_INTERVAL_MS / 1000} 秒重試`);
     expect(banner.querySelector(".stale-line svg.tabler-icon")).not.toBeNull();
-    expect(banner.querySelector(".help-button")).not.toBeNull();
+    expect(banner.querySelector(".help-button")).toBeNull();
     expect(banner.querySelectorAll("p").length).toBe(1);
   });
 
@@ -94,7 +94,7 @@ describe("重讀失敗的橫幅", () => {
     expect(`${staleMain("2026-01-01T03:20:00Z")} · ${staleSub(5000)}`).toBe(staleText("2026-01-01T03:20:00Z", 5000));
   });
 
-  it("StaleBanner 兩種 level：都有圖示、文字與問號；medium 多框與底，預設 light", () => {
+  it("StaleBanner 兩種 level：都有圖示與文字、沒有問號；medium 多框與底，預設 light", () => {
     const stale = { at: "2026-01-01T03:20:00Z", reason: "x" };
     const text = "重讀失敗，畫面停在 03:20 · 每 5 秒重試";
     const draw = (level?: "light" | "medium"): HTMLElement => {
@@ -114,7 +114,7 @@ describe("重讀失敗的橫幅", () => {
       const b = draw(level);
       expect(b.textContent?.trim()).toBe(text);
       expect(b.querySelector("svg.tabler-icon")).not.toBeNull();
-      expect(b.querySelector(".help-button")).not.toBeNull();
+      expect(b.querySelector(".help-button")).toBeNull();
       expect(b.querySelector(".banner-main")?.textContent).toBe("重讀失敗，畫面停在 03:20");
       expect(b.querySelector(".banner-sub")?.textContent).toBe("每 5 秒重試");
     }
