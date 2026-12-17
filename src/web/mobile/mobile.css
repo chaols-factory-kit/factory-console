@@ -168,6 +168,41 @@ a.m-card:focus-visible {
   font-size: 13px;
 }
 
+.m-doc {
+  min-width: 0;
+  /* 底部的核准列固定在分頁列上方，文件尾端留出它的高度。 */
+  padding-bottom: 140px;
+}
+
+/* 手機規格站：核准與退回固定在畫面底部，分頁列的上方。 */
+.m-shell .spec-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + env(safe-area-inset-bottom));
+  z-index: 9;
+  margin: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.m-shell .spec-docs-body,
+.m-shell .spec-docs [role="tablist"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.m-shell .spec-docs [role="tablist"] {
+  flex-wrap: wrap;
+}
+
+.m-shell .spec-docs pre,
+.m-shell .spec-docs table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .m-doc-text {
   margin: 0 0 12px;
   white-space: pre-wrap;

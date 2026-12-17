@@ -51,6 +51,36 @@ describe("本機證據讀取", () => {
     expect(names).toEqual(["run1/v.webm", "shots/a-diff.png", "shots/a.png"]);
   });
 
+  it("列出 <commit 前七碼>/ 底下的 shots、run1、run2、script，帶修改時間；其他資料夾不列", () => {
+    const d = join(evDir(7), "abc1234");
+    for (const sub of ["shots", "run1", "run2", "script", "other"]) mkdirSync(join(d, sub), { recursive: true });
+    writeFileSync(join(d, "shots", "a.png"), "a");
+    writeFileSync(join(d, "run1", "v.webm"), "v");
+    writeFileSync(join(d, "run2", "v.webm"), "v");
+    writeFileSync(join(d, "script", "s.cjs"), "s");
+    writeFileSync(join(d, "other", "x.png"), "x");
+    mkdirSync(join(evDir(7), "notcommit", "shots"), { recursive: true });
+    writeFileSync(join(evDir(7), "notcommit", "shots", "y.png"), "y");
+    const list = createLocalEvidence({ localPath: repo }).list(7);
+    expect(list.map((f) => f.name).sort()).toEqual([
+      "abc1234/run1/v.webm",
+      "abc1234/run2/v.webm",
+      "abc1234/script/s.cjs",
+      "abc1234/shots/a.png",
+    ]);
+    expect(list.every((f) => typeof f.mtime === "number")).toBe(true);
+    expect(createLocalEvidence({ localPath: repo }).read(7, "abc1234/shots/a.png")?.name).toBe("a.png");
+  });
+
+  it("老形狀與新形狀並存都能列", () => {
+    seed(7);
+    mkdirSync(join(evDir(7), "abc1234", "shots"), { recursive: true });
+    writeFileSync(join(evDir(7), "abc1234", "shots", "n.png"), "n");
+    const names = createLocalEvidence({ localPath: repo }).list(7).map((f) => f.name);
+    expect(names).toContain("shots/a.png");
+    expect(names).toContain("abc1234/shots/n.png");
+  });
+
   it("證據資料夾不存在：列表空、讀取 undefined", () => {
     const ev = createLocalEvidence({ localPath: repo });
     expect(ev.list(7)).toEqual([]);

@@ -128,27 +128,105 @@ const buttons = (host: Element): string[] =>
   [...host.querySelectorAll("button")].map((b) => b.textContent ?? "").filter((s) => s !== "").sort();
 
 describe("規格站", () => {
-  it("等你時全文在問你什麼底下，沒有「看全文」連結", async () => {
-    const t = atBox("規格關卡");
-    const spec: SpecState = { phase: "loaded", feature: feature() };
-    const host = await mount(t, { spec }, "spec");
-    const ask = host.querySelector('[data-block="ask"]')!;
-    expect(ask).not.toBeNull();
-    expect(ask.textContent).toContain("問你什麼");
-    expect(ask.textContent).toContain("設計全文 D");
-    // 容器警示有自己的連結，不算；全文那一塊與「問你什麼」裡不放任何指到全文的連結。
-    expect(ask.querySelector("[data-doc] a")).toBeNull();
-    expect([...ask.querySelectorAll("a")].some((a) => (a.textContent ?? "").includes("全文"))).toBe(false);
-    expect(host.textContent).not.toContain("看全文");
-    // 全文只畫一份：底部列的核准列不重複。
-    expect(host.textContent!.split("設計全文 D").length - 1).toBe(1);
-    expect(host.querySelector('[data-block="action-dock"]')?.textContent).toContain("核准");
-  });
+  const click = async (el: Element): Promise<void> => {
+    await act(async () => {
+      (el as HTMLElement).click();
+    });
+  };
+  const tabEls = (host: HTMLElement): HTMLButtonElement[] => [...host.querySelectorAll<HTMLButtonElement>('[data-block="spec-docs"] [role="tab"]')];
 
-  it("列出 ui/ 底下的畫面方案", async () => {
+  it("分頁寫三種狀態，先開等你核准的那一份，還沒寫的不能點", async () => {
     const t = atBox("規格關卡");
     const host = await mount(t, { spec: { phase: "loaded", feature: feature() } }, "spec");
+    const tabs = tabEls(host);
+    expect(tabs.map((b) => b.textContent)).toEqual(["需求已核准", "畫面", "設計等你核准", "拆單還沒寫"]);
+    expect(tabs.find((b) => b.textContent === "設計等你核准")!.getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain("設計全文 D");
+    expect(tabs.find((b) => b.textContent === "拆單還沒寫")!.disabled).toBe(true);
+  });
+
+  it("沒有等你核准的：開最後一份寫好的", async () => {
+    const f = feature();
+    f.spec_json.content = JSON.stringify({
+      approvals: {
+        requirements: { generated: true, approved: true },
+        design: { generated: true, approved: true },
+        tasks: { generated: false, approved: false },
+      },
+    });
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
+    expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain("設計全文 D");
+  });
+
+  it("底部列在文件區外、sticky，頁面上只有一組核准與退回", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    const bar = host.querySelector('[data-block="spec-bar"]')!;
+    expect(bar).not.toBeNull();
+    expect(host.querySelector('[data-block="spec-docs"]')!.contains(bar)).toBe(false);
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync(join(ROOT, "src/web/styles.css"), "utf8")).toMatch(/\.spec-bar\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
+    expect(buttons(host).filter((b) => b === "核准")).toHaveLength(1);
+    expect(buttons(host).filter((b) => b === "退回")).toHaveLength(1);
+  });
+
+  it("按退回才出現原因欄；原因空白送出鈕不可按", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    expect(host.querySelector("textarea")).toBeNull();
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "退回")!);
+    expect(host.querySelector("textarea")).not.toBeNull();
+    const send = [...host.querySelectorAll("button")].find((b) => b.textContent === "送出退回")!;
+    expect(send.disabled).toBe(true);
+  });
+
+  it("切到別的分頁：出現「看這一道的全文」，點了切回", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    expect(host.textContent).not.toContain("看這一道的全文");
+    await click(tabEls(host).find((b) => b.textContent === "需求已核准")!);
+    const link = [...host.querySelectorAll("button")].find((b) => b.textContent === "看這一道的全文")!;
+    expect(link).toBeDefined();
+    await click(link);
+    expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain("設計全文 D");
+  });
+
+  it("決定過的區塊還在", async () => {
+    const decisions: Decision[] = [{ station: "spec", at: "2026-01-01T00:00:00Z", what: "q", result: "核准了", who: "owner" }];
+    const host = await mount(atBox("規格關卡", { decisions }), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    expect(host.querySelector('[data-block="spec-decided"]')).not.toBeNull();
+  });
+
+  it("拆單分頁：每一列對上子任務與狀態，沒對上的只有列，沒有子任務不報錯", async () => {
+    const f = feature();
+    f.spec_json.content = JSON.stringify({
+      approvals: {
+        requirements: { generated: true, approved: true },
+        design: { generated: true, approved: true },
+        tasks: { generated: true, approved: false },
+      },
+    });
+    f.files["tasks.md"] = { content: "- [ ] 1. 甲\n  - 細項\n- [ ] 2. 乙\n- [ ] 3. 丙\n", sha: "t" };
+    const kid = (n: number, title: string, state: "open" | "closed"): Task => ({ ...atBox("實作"), number: n, title, state });
+    const kids = [kid(21, "demo 第 1 塊：甲", "open"), kid(22, "demo 第 2 塊：乙", "closed")];
+    const rel = { status: "ok", children: [21, 22] } as never;
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f }, tasks: [atBox("規格關卡"), ...kids], relation: rel } as never, "spec");
+    const rows = [...host.querySelectorAll('[data-block="spec-children"] .task-row')];
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.textContent).toContain("#21");
+    expect(rows[0]!.textContent).toContain("開著");
+    expect(rows[1]!.textContent).toContain("已關掉");
+    expect(rows[2]!.querySelector("[data-child]")).toBeNull();
+    const none = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
+    expect(none.querySelectorAll(".task-row").length).toBeGreaterThan(0);
+  });
+
+  it("畫面分頁：有 ui/*.html 才出現，列出方案檔", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    await click(tabEls(host).find((b) => b.textContent === "畫面")!);
     expect(host.querySelector('[data-block="spec-ui"]')?.textContent).toContain("ui/plan.html");
+    const f = feature();
+    delete f.files["ui/plan.html"];
+    document.body.innerHTML = "";
+    const host2 = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
+    expect(tabEls(host2).some((b) => b.textContent === "畫面")).toBe(false);
   });
 });
 

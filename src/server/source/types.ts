@@ -72,6 +72,8 @@ export interface SpecFile {
 export interface EvidenceFile {
   name: string; // 相對於 .factory/evidence/pr-<編號>/
   size: number;
+  // 檔案修改時間（毫秒）。本機來源才有；挑證據在 head commit 對不上時用它找最新的那一版。
+  mtime?: number;
 }
 
 export interface EvidenceBlob {

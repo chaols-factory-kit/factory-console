@@ -1863,6 +1863,18 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .dock-more { margin-top: 8px; }
+.spec-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--mantine-color-body);
+  border-top: 2px solid var(--mantine-color-default-border);
+}
+.spec-bar ~ .action-dock { position: static; }
+.spec-tab-state { margin-left: 6px; font-size: 0.85em; }
+[role="tab"][disabled] { opacity: 0.5; cursor: not-allowed; }
 .round { margin: 6px 0; }
 .who-avatar { border-radius: 50%; vertical-align: middle; margin: 0 4px; }
 

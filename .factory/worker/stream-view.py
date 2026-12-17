@@ -20,16 +20,52 @@ assistant 事件帶的 usage 是那次呼叫開始時的。給了，串流多送
 """
 
 import json
+import re
 import sys
 import time
 
 MAX = 160
+ERR_MAX = 2000
+MASK = "[已遮]"
+MIN_BODY = 20
+
+# 遮憑證。樣式與套用順序跟 src/server/docker/mask.ts 一致，
+# src/server/docker/run-log-mask.test.ts 守著兩邊相同。改這裡要一起改那一份。
+# JS 的 \b、\s、\S 與 Python 不同，所以用明確的字元集（只認 ASCII 的字與 JS 的空白）。
+_WS = r"\t\n\v\f\r    -     　﻿"
+_NB = r"(?<![A-Za-z0-9_])"
+GITHUB_RE = re.compile(r"(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]*(?:\r?\n[A-Za-z0-9_]+)*", re.ASCII)
+CLAUDE_RE = re.compile(r"sk-ant-[A-Za-z0-9_-]*(?:\r?\n[A-Za-z0-9_-]+)*", re.ASCII)
+ENV_RE = re.compile(
+    _NB + r"((?:GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_OAUTH_TOKEN)=)[^" + _WS + r"]+", re.ASCII)
+AUTH_RE = re.compile(
+    r"(Authorization:[ \t]*(?:(?:Bearer|token|Basic)[ \t]+)?)[^" + _WS + r"]+", re.ASCII | re.IGNORECASE)
+BEARER_RE = re.compile(_NB + r"(Bearer[ \t]+)[A-Za-z0-9._~+/=-]{20,}", re.ASCII)
 
 
-def short(v):
+def _mask_if_long(prefix_len):
+    def repl(m):
+        body = re.sub(r"[^A-Za-z0-9]", "", m.group(0)[prefix_len:])
+        return MASK if len(body) >= MIN_BODY else m.group(0)
+    return repl
+
+
+def mask(text):
+    text = ENV_RE.sub(lambda m: m.group(1) + MASK, text)
+    text = AUTH_RE.sub(lambda m: m.group(1) + MASK, text)
+    text = GITHUB_RE.sub(
+        lambda m: _mask_if_long(11 if m.group(0).startswith("github_pat_") else 4)(m), text)
+    text = CLAUDE_RE.sub(_mask_if_long(7), text)
+    return BEARER_RE.sub(lambda m: m.group(1) + MASK, text)
+
+
+def short(v, limit=MAX):
     s = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
-    s = " ".join(s.split())
-    return s if len(s) <= MAX else s[: MAX - 1] + "…"
+    # 先遮、再合併空白、再截：截斷點不會落在權杖中間。
+    s = " ".join(mask(s).split())
+    if len(s) <= limit:
+        return s
+    return s[:limit] + "…（已截斷）" if limit == ERR_MAX else s[: limit - 1] + "…"
 
 
 def describe(name, inp):
@@ -45,12 +81,40 @@ def describe(name, inp):
     return f"{name}  {short(inp)}"
 
 
+_log = {"f": None}
+
+
+def open_log(jsonl_path):
+    """.log 的路徑由 .jsonl 推出。沒有路徑、或不是 .jsonl 就不存。打不開只警告一次。"""
+    if not jsonl_path or not jsonl_path.endswith(".jsonl"):
+        return
+    path = jsonl_path[: -len(".jsonl")] + ".log"
+    try:
+        _log["f"] = open(path, "a", encoding="utf-8")
+    except OSError as e:
+        print(f"stream-view: 無法寫 {path}：{e}", file=sys.stderr, flush=True)
+
+
+def emit(text):
+    """畫面與 .log 送同一個字串。"""
+    print(text, flush=True)
+    f = _log["f"]
+    if f:
+        try:
+            f.write(text + "\n")
+            f.flush()
+        except (OSError, ValueError) as e:
+            _log["f"] = None
+            print(f"stream-view: .log 寫入失敗，之後不再存：{e}", file=sys.stderr, flush=True)
+
+
 def say(line):
-    print(f"{time.strftime('%H:%M:%S')}  {line}", flush=True)
+    emit(mask(f"{time.strftime('%H:%M:%S')}  {line}"))
 
 
 def main():
     out = open(sys.argv[1], "a", encoding="utf-8") if len(sys.argv) > 1 and sys.argv[1] else None
+    open_log(sys.argv[1] if len(sys.argv) > 1 else "")
     names = {}
     calls = {}
     blocked = []
@@ -163,7 +227,7 @@ def main():
                 if denied:
                     blocked.append(calls.get(block.get("tool_use_id"), "?"))
                 if block.get("is_error"):
-                    say(f"  {'被擋' if denied else '失敗'}：{short(text)}")
+                    say(f"  {'被擋' if denied else '失敗'}：{short(text, ERR_MAX)}")
                 keep({"type": "tool_result", "t": time.time(), "id": block.get("tool_use_id"),
                       "name": names.get(block.get("tool_use_id")),
                       "is_error": bool(block.get("is_error")), "denied": denied,
@@ -180,12 +244,12 @@ def main():
                   "is_error": ev.get("is_error"), "num_turns": ev.get("num_turns"),
                   "duration_ms": ev.get("duration_ms"), "usage": usage,
                   "total_cost_usd": ev.get("total_cost_usd"), "result": ev.get("result")})
-            print("\n" + (ev.get("result") or ""), flush=True)
+            emit("\n" + mask(ev.get("result") or ""))
 
     flush_turn()
 
     for b in blocked:
-        print(f"fac-blocked: {b}", flush=True)
+        emit(mask(f"fac-blocked: {b}"))
 
     sys.exit(1 if failed else 0)
 

@@ -159,7 +159,7 @@ describe("回應標頭", () => {
     ];
     for (const res of responses) {
       expect(res.headers.get("Content-Security-Policy")).toBe(
-        "default-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+        "default-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'",
       );
       expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");

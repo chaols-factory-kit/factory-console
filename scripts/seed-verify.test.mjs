@@ -230,10 +230,11 @@ describe("seed-verify", () => {
     ["主單帶三張以上子單（其中一張標題很長）", [187, 188, 189, 190, 191]],
     // #9002–#9017、#9100 是更新日誌的預覽資料：不掛父任務，所以各自是沒有子單的主單。
     // #9020–#9022 是 update-log-shipped 補的：#9020 與它的子任務 #9021、獨立的 #9022。
-    ["沒有子單的主單", [113, 192, 193, 194, 195, 196, 197, 9100, 9020, 9021, 9022, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    // #9030–#9033 是 update-log-redesign 補的（多週、證據），一樣不掛父任務。
+    ["沒有子單的主單", [113, 192, 193, 194, 195, 196, 197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     ["三張主單依序衍生", [195]],
     ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [197, 9100, 9020, 9021, 9022, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["只有一筆的脈絡", [197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
@@ -251,6 +252,42 @@ describe("seed-verify", () => {
         expect(r.stderr).toContain(`已完成頁的初始資料沒有「${name}」這一種`);
       }));
   }
+
+  // update-log-redesign 2.1：更新日誌的初始資料，改壞一處要失敗並指出缺哪一種。
+  it("缺只有錄影的證據就失敗並指出", () =>
+    withSeed(async (dir) => {
+      drop(dir, "evidence/pr-9532");
+      const r = await run(dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("沒有「只有錄影」這一種");
+    }));
+
+  it("缺證據多到出現 +N 就失敗並指出", () =>
+    withSeed(async (dir) => {
+      drop(dir, "evidence/pr-9533");
+      const r = await run(dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("證據多到出現 +N");
+    }));
+
+  it("缺中間空一週就失敗並指出", () =>
+    withSeed(async (dir) => {
+      edit(dir, "issues.json", (d) => {
+        d.issues = d.issues.filter((i) => i.number !== 9030);
+        return d;
+      });
+      const r = await run(dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("多週而且中間有一週沒有資料");
+    }));
+
+  it("證據檔超過 50 KB 就失敗並指出", () =>
+    withSeed(async (dir) => {
+      put(dir, "evidence/pr-9531/shots/big.png", "x".repeat(50 * 1024 + 1));
+      const r = await run(dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("證據檔單檔不能超過");
+    }));
 
   it("已關閉的任務沒有 closed_at 就失敗並指出編號", () =>
     withSeed(async (dir) => {

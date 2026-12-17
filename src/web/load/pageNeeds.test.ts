@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { neededKeys } from "./pageNeeds.ts";
+import { UPDATE_LOG_LOAD_KEYS, neededKeys } from "./pageNeeds.ts";
 
 describe("neededKeys", () => {
   it("首頁：空", () => {
@@ -8,6 +8,9 @@ describe("neededKeys", () => {
   it("更新日誌與內頁：specs", () => {
     expect(neededKeys({ page: "update-log" })).toEqual(["specs"]);
     expect(neededKeys({ page: "update-log-item", number: 1, raw: "1" })).toEqual(["specs"]);
+  });
+  it("更新日誌自己的讀取畫面列任務、PR、規格檔案", () => {
+    expect(UPDATE_LOG_LOAD_KEYS).toEqual(["tasks", "pulls", "specs"]);
   });
   it("規格頁：specs", () => {
     expect(neededKeys({ page: "spec", name: "console" })).toEqual(["specs"]);

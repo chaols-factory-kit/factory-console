@@ -648,7 +648,7 @@ describe("github 來源：specs 與證據", () => {
       writeFileSync(join(dir, ".factory", "evidence", "pr-7", "shots", "a.png"), Buffer.from([1, 2, 3]));
       const { octokit, calls } = fake({ ...BASE });
       const src = createGithubSource({ octokit, owner: "o", repo: "r", localPath: dir });
-      expect(await src.listEvidence(7)).toEqual([{ name: "shots/a.png", size: 3 }]);
+      expect(await src.listEvidence(7)).toEqual([expect.objectContaining({ name: "shots/a.png", size: 3 })]);
       const blob = await src.readEvidence(7, "shots/a.png");
       expect([...(blob?.data ?? [])]).toEqual([1, 2, 3]);
       expect(await src.readEvidence(7, "../x.png")).toBeUndefined();

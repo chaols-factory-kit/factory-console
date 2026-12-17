@@ -1,8 +1,9 @@
 // 更新日誌的合成（specs/update-log design 6.1）。
 // 純函式：輸入三份既有資料（任務、PR、規格檔案），不打任何新請求。
-import type { UpdateLogItem, UpdateLogKind } from "../../shared/update-log.ts";
+import type { EvidenceRef, UpdateLogItem, UpdateLogKind } from "../../shared/update-log.ts";
 import { matchPulls } from "../line/pull.ts";
-import type { IssueRef, PullInfo, SpecFile } from "../source/types.ts";
+import type { EvidenceFile, IssueRef, PullInfo, SpecFile } from "../source/types.ts";
+import { pickEvidence } from "./pick-evidence.ts";
 
 const KINDS: Record<string, UpdateLogKind> = {
   "fac-kind-feature": "feature",
@@ -76,8 +77,41 @@ function kindOf(labels: string[]): UpdateLogKind | undefined {
   return undefined;
 }
 
-export function composeUpdateLog(issues: IssueRef[], pulls: PullInfo[], files: SpecFile[]): UpdateLogItem[] {
+// 一則的已合併 PR：主任務自己的，加上它每一個子任務（parent 等於主任務）的。
+function mergedPullsOf(issue: IssueRef, issues: IssueRef[], pulls: PullInfo[]): PullInfo[] {
+  const owners = [issue, ...issues.filter((i) => i.parent === issue.number)];
+  const seen = new Set<number>();
+  const out: PullInfo[] = [];
+  for (const o of owners) {
+    for (const p of matchPulls(o.number, pulls)) {
+      if (p.state !== "merged" || seen.has(p.number)) continue;
+      seen.add(p.number);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+// 要讀證據資料夾的 PR 編號：每一個已關任務（主任務）與它子任務的已合併 PR。
+export function evidencePullNumbers(issues: IssueRef[], pulls: PullInfo[]): number[] {
+  const out = new Set<number>();
+  for (const issue of issues) {
+    if (issue.state !== "closed" || issue.parent !== undefined) continue;
+    for (const p of mergedPullsOf(issue, issues, pulls)) out.add(p.number);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+// evidenceFiles：PR 編號對到它證據資料夾的檔案清單。沒給（或沒有那個 PR）就是沒有證據。
+export function composeUpdateLog(
+  issues: IssueRef[],
+  pulls: PullInfo[],
+  files: SpecFile[],
+  evidenceFiles: ReadonlyMap<number, EvidenceFile[]> = new Map(),
+): UpdateLogItem[] {
   const specs = specsByIssue(files);
+  const evidenceOf = (issue: IssueRef): EvidenceRef[] =>
+    mergedPullsOf(issue, issues, pulls).flatMap((p) => pickEvidence(p.number, p.head_sha, evidenceFiles.get(p.number) ?? []));
   const taskFiles = new Map<number, string>();
   for (const f of files) {
     const m = /^docs\/update-log\/(\d+)\.json$/.exec(f.path);
@@ -113,6 +147,7 @@ export function composeUpdateLog(issues: IssueRef[], pulls: PullInfo[], files: S
               spec: spec.name,
               minor: spec.update.minor,
               missing: false,
+              evidence: evidenceOf(issue),
             }
           : {
               issue: issue.number,
@@ -123,6 +158,7 @@ export function composeUpdateLog(issues: IssueRef[], pulls: PullInfo[], files: S
               spec: spec.name,
               minor: false,
               missing: true,
+              evidence: evidenceOf(issue),
             },
       );
       continue;
@@ -138,6 +174,7 @@ export function composeUpdateLog(issues: IssueRef[], pulls: PullInfo[], files: S
       spec: null,
       minor: true,
       missing: !written,
+      evidence: evidenceOf(issue),
     });
   }
   // 6. 依 shipped_at 由新到舊；同時間依編號大到小，輸出才穩定。
