@@ -13,6 +13,8 @@ export interface Feed {
   refresh_error: { at: string; message: string } | null;
   // 第一次就讀不到。有舊資料之後的失敗不算，舊資料照舊顯示
   error: string | null;
+  // 背景更新不會再有變化了：沒在更新、重讀到上限停了、或讀不到。讀完標記看它
+  settled: boolean;
 }
 
 async function readOnce(): Promise<UpdateLogResponse> {
@@ -33,7 +35,7 @@ async function readOnce(): Promise<UpdateLogResponse> {
 
 // 讀 /api/update-log。回應說 refreshing 就每 2 秒再讀，最多 15 次，之後停，不無限輪詢。
 export function useUpdateLogFeed(): Feed {
-  const [feed, setFeed] = useState<Feed>({ items: null, built_at: null, refreshing: false, refresh_error: null, error: null });
+  const [feed, setFeed] = useState<Feed>({ items: null, built_at: null, refreshing: false, refresh_error: null, error: null, settled: false });
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
@@ -49,6 +51,7 @@ export function useUpdateLogFeed(): Feed {
           refreshing: body.refreshing === true,
           refresh_error: body.refresh_error ?? null,
           error: null,
+          settled: body.refreshing !== true || polls >= POLL_MAX,
         });
         if (body.refreshing === true && polls < POLL_MAX) {
           polls += 1;
@@ -57,7 +60,7 @@ export function useUpdateLogFeed(): Feed {
       } catch (e) {
         if (!alive) return;
         // 已經有資料：留著舊的，不再輪詢。還沒有：寫原因。
-        setFeed((f) => (f.items !== null ? { ...f, refreshing: false } : { ...f, error: `讀不到：${e instanceof Error ? e.message : String(e)}` }));
+        setFeed((f) => (f.items !== null ? { ...f, refreshing: false, settled: true } : { ...f, settled: true, error: `讀不到：${e instanceof Error ? e.message : String(e)}` }));
       }
     };
     void run();

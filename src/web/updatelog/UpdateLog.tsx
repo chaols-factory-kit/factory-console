@@ -234,7 +234,7 @@ const initialFilter = (): Filter => {
 // mobile 為真時是手機版：同一份資料與篩選，一列改成類型在上、標題獨立一行。
 export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactNode {
   const feed = useUpdateLogFeed();
-  useReadyWhen("update-log", feed.items !== null || feed.error !== null);
+  useReadyWhen("update-log", feed.error !== null || (feed.items !== null && feed.settled));
   const [filter, setFilterState] = useState<Filter>(initialFilter);
   const [weekKey, setWeekKey] = useState<string | null>(viewState.week);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set(viewState.expanded));
