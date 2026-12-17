@@ -640,3 +640,22 @@ button.m-status-card {
 .m-usage-row .mantine-Progress-root {
   margin-top: 4px;
 }
+
+/* 手機新任務頁：欄位與按鈕至少 44px，長字折行，不撐出橫向捲軸。 */
+.m-new-task {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-new-task input,
+.m-new-task textarea,
+.m-new-task button {
+  min-height: 44px;
+}
+
+.m-new-task button {
+  justify-content: center;
+}

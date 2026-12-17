@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { taskHandling, type Handling, type HandlingCtx } from "./handling.ts";
 import type { GateSettings, Task } from "./model.ts";
-import { waitingLine } from "./waitingLine.ts";
+import { waitingLine, waitingTitle } from "./waitingLine.ts";
 
 const settings = {
   status: "ok",
@@ -12,7 +12,7 @@ const settings = {
 } as unknown as GateSettings;
 const ctx: HandlingCtx = { settings, parent: () => null };
 
-function task(labels: string[], code?: string, o: { human?: boolean; reason?: string } = {}): Task {
+function task(labels: string[], code?: string, o: { human?: boolean; reason?: string; cause?: string } = {}): Task {
   return {
     number: 1,
     title: "t",
@@ -22,7 +22,7 @@ function task(labels: string[], code?: string, o: { human?: boolean; reason?: st
     place: { box: "驗證", state: "waiting", since: "2026-01-01T00:00:00Z" },
     severity: { level: "normal", labels: ["fac-sev-normal"], conflict: false },
     line: { waiting: [], waiting_items: [{ cell: "verify" }] },
-    ...(code === undefined ? {} : { waiting_note: { code, human: o.human ?? false, reason: o.reason ?? "" } }),
+    ...(code === undefined ? {} : { waiting_note: { code, human: o.human ?? false, reason: o.reason ?? "", ...(o.cause === undefined ? {} : { cause: o.cause }) } }),
   } as unknown as Task;
 }
 
@@ -60,9 +60,49 @@ describe("waitingLine：design 6.2 表", () => {
   it("PR 不見了", () => {
     expect(line(task(["fac-evidence"], "pr-missing"))).toBe("PR 不見了，看要重做還是關掉");
   });
-  it("held 用 reason，空的回 null", () => {
-    expect(line(task(["fac-evidence"], "held", { reason: "兩次比對不一致" }))).toBe("兩次比對不一致");
-    expect(line(task(["fac-evidence"], "held", { reason: "" }))).toBeNull();
+  it.each([
+    ["major", "重大，親自決定"],
+    ["mismatch", "兩次新版畫面不同，看差異"],
+    ["mismatch-no-diff", "兩次新版畫面不同，看差異"],
+    ["queue-kicked", "合併沒成功，看留言"],
+    ["merge-failed", "合併沒成功，看留言"],
+    ["ci-red", "退回過但沒修好，看留言"],
+    ["conflict", "退回過但沒修好，看留言"],
+    ["risk-stale", "說明或證據不能用，要重跑"],
+    ["evidence-stale", "說明或證據不能用，要重跑"],
+    ["risk-no-level", "說明或證據不能用，要重跑"],
+    ["ci-not-green", "派工停下來了，看留言"],
+    ["other", "派工停下來了，看留言"],
+    ["不認得", "派工停下來了，看留言"],
+  ])("held 的 cause %s 對到表上那一句", (cause, text) => {
+    expect(line(task(["fac-evidence"], "held", { cause }))).toBe(text);
+  });
+  it("held 沒有 cause 是派工停下來了", () => {
+    expect(line(task(["fac-evidence"], "held"))).toBe("派工停下來了，看留言");
+  });
+  it("改掉 reason，第三行不變", () => {
+    const a = line(task(["fac-evidence"], "held", { cause: "mismatch", reason: "甲" }));
+    const b = line(task(["fac-evidence"], "held", { cause: "mismatch", reason: "乙乙乙" }));
+    expect(a).toBe(b);
+  });
+  it("fac-needs-spec 的 spec-hold 是親自決定，寫規格有問題", () => {
+    const t = task(["fac-needs-spec"], "held", { cause: "spec-hold" });
+    expect(taskHandling(t, ctx)).toBe("owner");
+    expect(line(t)).toBe("規格有問題要你回答");
+  });
+  it("fac-needs-spec 的 held 不是 spec-hold 回 null", () => {
+    expect(line(task(["fac-needs-spec"], "held", { cause: "other" }))).toBeNull();
+  });
+  it("verify-rerun 在自動，寫重跑驗證中", () => {
+    const t = task(["fac-evidence"], "verify-rerun");
+    expect(taskHandling(t, ctx)).toBe("auto");
+    expect(line(t)).toBe("重跑驗證中");
+  });
+  it("waitingTitle：有第三行而且 reason 不是空字串才回 reason", () => {
+    const t = task(["fac-evidence"], "held", { cause: "mismatch", reason: "完整理由" });
+    expect(waitingTitle(t, "owner")).toBe("完整理由");
+    expect(waitingTitle(task(["fac-evidence"], "held", { cause: "mismatch", reason: "" }), "owner")).toBeUndefined();
+    expect(waitingTitle(task(["fac-evidence"], "nope", { reason: "x" }), "owner")).toBeUndefined();
   });
   it("自動四種", () => {
     expect(line(task(["fac-review-flagged"], "slots-full"))).toBe("工人忙線");

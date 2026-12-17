@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import type { FamilyMark } from "../../shared/family.ts";
 import { isParked } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
-import { waitingLine } from "../../shared/waitingLine.ts";
+import { waitingLine, waitingTitle } from "../../shared/waitingLine.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Family } from "../icons/index.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
@@ -152,7 +152,9 @@ export function MapCard({
   const className = `map-card ${BAR[level]}${place === null ? "" : ` ${place.state}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};
   // 第三行：自動或要動手的卡才有，字由 waitingLine 給。
-  const waiting = waitingLine(task, auto ? "auto" : isParked(task) ? "parked" : "owner");
+  const waitingHandling = auto ? "auto" : isParked(task) ? "parked" : "owner";
+  const waiting = waitingLine(task, waitingHandling);
+  const waitingHint = waitingTitle(task, waitingHandling);
 
   const body = (
     <>
@@ -183,7 +185,7 @@ export function MapCard({
         </Text>
       </Tooltip>
       {waiting === null ? null : (
-        <span className="mc-waiting-line" data-waiting-line="" title={waiting}>
+        <span className="mc-waiting-line" data-waiting-line="" {...(waitingHint === undefined ? {} : { title: waitingHint })}>
           {waiting}
         </span>
       )}

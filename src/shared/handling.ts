@@ -57,6 +57,7 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   if (note !== undefined) {
     if (note.human === true) return "owner";
     if (note.code === "worker-failed") return "owner";
+    if (task.status_labels.includes("fac-needs-spec") && note.code === "held" && note.cause === "spec-hold") return "owner";
     if (task.status_labels.includes("fac-evidence") && (note.code === "pr-missing" || note.code === "held")) return "owner";
   }
   // 舊資料可能沒有 waiting_items，當作沒有。
