@@ -147,7 +147,8 @@ describe("手機外殼", () => {
     expect(header.querySelector('button[aria-label="通知"]')).not.toBeNull();
     const nav = [...host.querySelectorAll(".m-tabs .m-tab-label")].map((a) => a.textContent);
     expect(nav).toEqual(["產線", "待決定", "已完成", "更新日誌", "更多"]);
-    expect(host.querySelector(".m-main")!.textContent).toBe("沒有任務待決定前情知識");
+    // 橫幅在清單前面（讀不到的幾類同電腦版）；清單與前情知識照舊。
+    expect(host.querySelector(".m-main")!.textContent).toMatch(/沒有任務待決定前情知識$/);
   });
 
   it("手機路由都畫手機外殼，分頁列都在；「電腦版」只在更多頁", async () => {
