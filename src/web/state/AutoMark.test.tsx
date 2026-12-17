@@ -169,6 +169,10 @@ describe("noteText：派工停手", () => {
   it("有理由寫理由", () => expect(noteText(stopped("驗證站兩次比對不一致")).what).toBe("驗證站兩次比對不一致"));
   it("沒有理由寫「派工停手，等你」", () => expect(noteText(stopped(null)).what).toBe("派工停手，等你"));
   it("沒有該欄位照舊", () => expect(noteText({ ...task(1, "design"), status_labels: ["fac-evidence"] } as Task).what).toBe("看證據，合併或退回"));
+  it("有 merged_at 不用停手理由", () => {
+    const t = { ...stopped("驗證站兩次比對不一致"), dispatch_stopped: { at: NOW, reason: "驗證站兩次比對不一致", merged_at: NOW } } as Task;
+    expect(noteText(t, "auto").what).toBe("看證據，合併或退回");
+  });
 });
 
 describe("舊字掃描", () => {

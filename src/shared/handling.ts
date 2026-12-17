@@ -51,7 +51,8 @@ export function handlingOf(
 export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   if (isParked(task)) return "parked";
   // 派工停手：不論設定都是親自決定。判法見 specs/dispatch-stopped-owner/design.md 6.2。
-  if (task.dispatch_stopped !== undefined) return "owner";
+  // 停手之後 PR 已合併（有 merged_at）的不算，往下照原本判斷。見 specs/dispatch-stopped-merged/design.md 6.2。
+  if (task.dispatch_stopped !== undefined && !task.dispatch_stopped.merged_at) return "owner";
   // 派工等待檔的理由改判親自決定。判法見 specs/waiting-reason-line/design.md 6.2。
   const note = task.waiting_note;
   if (note !== undefined) {

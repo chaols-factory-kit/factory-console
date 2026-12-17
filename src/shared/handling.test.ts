@@ -140,6 +140,38 @@ describe("taskHandling：派工停手", () => {
   });
 });
 
+describe("taskHandling：派工停手之後已合併", () => {
+  const merged = (o: Over = {}, note?: Task["waiting_note"]): Task =>
+    ({
+      ...task({ items: [{ cell: "design" } as WaitingItem], ...o }),
+      dispatch_stopped: { at: "2026-01-02T00:00:00Z", reason: "r", merged_at: "2026-01-03T00:00:00Z" },
+      ...(note === undefined ? {} : { waiting_note: note }),
+    }) as Task;
+  it("有 merged_at 且設定自動回 auto", () => {
+    expect(taskHandling(merged(), ctx)).toBe("auto");
+  });
+  it("有 merged_at 但 hold 仍 owner", () => {
+    expect(taskHandling(merged({ items: [{ cell: "design", hold: true } as WaitingItem] }), ctx)).toBe("owner");
+  });
+  it("有 merged_at 但工人失敗仍 owner", () => {
+    expect(taskHandling(merged({}, { code: "worker-failed", human: false, reason: "" } as Task["waiting_note"]), ctx)).toBe("owner");
+  });
+  it("有 merged_at 但設定不是自動仍 owner", () => {
+    expect(taskHandling(merged({ items: [{ cell: "requirements" } as WaitingItem] }), ctx)).toBe("owner");
+    expect(taskHandling(merged(), NO_HANDLING_CTX)).toBe("owner");
+  });
+  it("沒有 merged_at 仍 owner", () => {
+    expect(taskHandling(stoppedNoMerge(), ctx)).toBe("owner");
+  });
+  it("五處共用同一個結果：countByHandling 與排序", () => {
+    const a = merged();
+    expect(countByHandling([a], ctx)).toEqual({ owner: 0, parked: 0, auto: 1 });
+  });
+});
+function stoppedNoMerge(): Task {
+  return { ...task({ items: [{ cell: "design" } as WaitingItem] }), dispatch_stopped: { at: "2026-01-02T00:00:00Z", reason: "r" } } as Task;
+}
+
 describe("compareWaiting", () => {
   const sorted = (ts: Task[], c: HandlingCtx = ctx) => [...ts].sort(compareWaiting(c)).map((t) => t.number);
   it("要介入在代處理之前，即使代處理等級較高、等較久", () => {
