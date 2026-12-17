@@ -1,7 +1,7 @@
 # 實作任務 — held-short-line
 
-- [ ] 1. 資料帶 cause
-- [ ] 1.1 等待紀錄與任務帶出 cause
+- [x] 1. 資料帶 cause
+- [x] 1.1 等待紀錄與任務帶出 cause
   - `WaitingRecord` 加 `cause`，讀檔時只收字串，其他型別當作沒有
   - `WaitingNote` 加 `cause?: string`，`toWaitingNote` 照放
   - `toWaitingNote` 的理由上限由 80 字放寬到 300 字，超過加「…」；既有測試的上限一起改
