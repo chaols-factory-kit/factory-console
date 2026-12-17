@@ -97,31 +97,27 @@ describe("重讀失敗的橫幅", () => {
   it("StaleBanner 兩種 level：都有圖示與文字、沒有問號；medium 多框與底，預設 light", () => {
     const stale = { at: "2026-01-01T03:20:00Z", reason: "x" };
     const text = "重讀失敗，畫面停在 03:20 · 每 5 秒重試";
-    const draw = (level?: "light" | "medium"): HTMLElement => {
+    const draw = (): HTMLElement => {
       document.body.innerHTML = "";
       const h = document.createElement("div");
       document.body.append(h);
       act(() => {
         createTestRoot(h).render(
           <Providers>
-            <StaleBanner stale={stale} intervalMs={5000} level={level} />
+            <StaleBanner stale={stale} intervalMs={5000} />
           </Providers>,
         );
       });
       return h.querySelector<HTMLElement>(".stale-banner")!;
     };
-    for (const level of [undefined, "light", "medium"] as const) {
-      const b = draw(level);
-      expect(b.textContent?.trim()).toBe(text);
-      expect(b.querySelector("svg.tabler-icon")).not.toBeNull();
-      expect(b.querySelector(".help-button")).toBeNull();
-      expect(b.querySelector(".banner-main")?.textContent).toBe("重讀失敗，畫面停在 03:20");
-      expect(b.querySelector(".banner-sub")?.textContent).toBe("每 5 秒重試");
-    }
-    expect(draw().classList.contains("banner-light")).toBe(true);
-    expect(draw("light").classList.contains("banner-light")).toBe(true);
-    expect(draw("medium").classList.contains("banner-medium")).toBe(true);
-    expect(draw("medium").classList.contains("banner-light")).toBe(false);
+    const b = draw();
+    expect(b.textContent?.trim()).toBe(text);
+    expect(b.querySelector("svg.tabler-icon")).not.toBeNull();
+    expect(b.querySelector(".help-button")).toBeNull();
+    expect(b.querySelector(".banner-main")?.textContent).toBe("重讀失敗，畫面停在 03:20");
+    expect(b.querySelector(".banner-sub")?.textContent).toBe("每 5 秒重試");
+    expect(b.classList.contains("banner-medium")).toBe(true);
+    expect(b.className).toBe("stale-banner banner banner-medium");
   });
 
   it("不放失敗原因，原因裡的字也不會出現", async () => {

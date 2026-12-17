@@ -1,14 +1,14 @@
 # 實作任務 — stale-banner-box
 
-- [ ] 1. 一律中級
-- [ ] 1.1 橫幅元件拿掉級別，呼叫端不再傳級別
+- [x] 1. 一律中級
+- [x] 1.1 橫幅元件拿掉級別，呼叫端不再傳級別
   - `StaleBanner` 拿掉 `level` 屬性與 `StaleBannerLevel` 型別，類別固定 `banner-medium`，更新註解
   - 刪除 `src/web/poll/staleLevel.ts` 與 `src/web/poll/staleLevel.test.tsx`
   - `Home.tsx`、`MobileBanners.tsx` 拿掉 `useStaleLevel`、`escalateAfterMs` 的 import 與呼叫，不傳 `level`
   - 可觀察完成狀態：畫出 `StaleBanner`，有 `banner-medium`、沒有 `banner-light`，有圖示、主句「重讀失敗，畫面停在 HH:MM」、次要「每 N 秒重試」，沒有問號與 `.help-button`；假時鐘走過 5 分鐘以上，類別不變，頁面上只有一個 `.stale-banner`；`src/` 搜尋不到 `staleLevel`、`StaleBannerLevel`、`STALE_ESCALATE_MS`
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.4, 4.1, 5.2, 5.3_
   - _Boundary: 一律中級_
-- [ ] 1.2 拿掉網址參數、預覽情境與輕級樣式
+- [x] 1.2 拿掉網址參數、預覽情境與輕級樣式
   - `src/shared/poll.ts` 拿掉 `SEED_STALE_AFTER_PARAM`、`parseSeedStaleAfterMs` 與它的註解
   - `.factory/contract.json` 的 `preview.scenarios` 拿掉「重讀失敗滿 5 分鐘升級」那一列（任務內文要寫明「改 `contract.json` 的 `preview.scenarios`」）
   - `src/web/styles.css` 拿掉 `--banner-light-*` 色碼（亮暗各一組）、`.banner-light` 與它的 `.banner-main`、`.banner-sub` 規則，更新「橫幅三級」註解

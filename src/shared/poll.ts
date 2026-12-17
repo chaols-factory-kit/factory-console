@@ -7,8 +7,6 @@ export const POLL_INTERVAL_MS = 10000;
 export const SEED_POLL_MS_PARAM = "seed-poll-ms";
 export const SEED_POLL_SCRIPT_PARAM = "seed-poll-script";
 export const SEED_SPEED_PARAM = "seed-speed";
-// seed-stale-after-ms：重讀失敗幾毫秒後升成中級，100 到 3600000。只在 seed 模式讀（呼叫端判斷），沒給回 null。
-export const SEED_STALE_AFTER_PARAM = "seed-stale-after-ms";
 
 function inRange(raw: string | null, min: number, max: number): number | null {
   if (raw === null || raw.trim() === "") return null;
@@ -18,10 +16,6 @@ function inRange(raw: string | null, min: number, max: number): number | null {
 
 export function parseSeedPollMs(search: string): number {
   return inRange(new URLSearchParams(search).get(SEED_POLL_MS_PARAM), 500, 60000) ?? POLL_INTERVAL_MS;
-}
-
-export function parseSeedStaleAfterMs(search: string): number | null {
-  return inRange(new URLSearchParams(search).get(SEED_STALE_AFTER_PARAM), 100, 3600000);
 }
 
 export function parseSeedSpeed(search: string): number {
