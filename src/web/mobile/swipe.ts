@@ -89,7 +89,9 @@ export function findScroller(target: Element | null, dir: -1 | 1, root?: Element
     // 外殼自己不算：它裡面的橫帶是三格寬，scrollWidth 永遠比它大，會把往左拖當成「還捲得動」。
     if (el === root) break;
     if (isEditable(el)) return "blocked";
-    if (el.scrollWidth > el.clientWidth) {
+    // 橫帶（overflow 是 visible）比外殼寬，scrollWidth 照樣大於 clientWidth。使用者捲不動它，要看 overflow-x。
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth) {
       const max = el.scrollWidth - el.clientWidth;
       const canScroll = dir < 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 0;
       if (canScroll) return "inner";
