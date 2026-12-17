@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機方案：審查關卡／驗證關卡與合併</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#dee2e6;font-family:system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif;color:#212529;font-size:15px}
+#frame{width:390px;max-width:100%;min-height:100vh;margin:0 auto;background:#f1f3f5;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:8px 16px;background:#fff;border-bottom:1px solid #ced4da}
+h1{margin:0;font-size:20px;line-height:1.35}
+a,button{font:inherit}
+a{color:#1971c2}
+.btn{min-height:48px;border-radius:8px;border:1px solid #ced4da;background:#fff;color:#212529;padding:0 12px;cursor:pointer}
+.btn.primary{background:#1971c2;border-color:#1971c2;color:#fff;font-weight:700}
+.btn.danger{background:#c92a2a;border-color:#c92a2a;color:#fff;font-weight:700}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.tag{font-size:12px;font-weight:700;color:#5c2b00;background:#ffc078;border-radius:4px;padding:1px 6px}
+.tag.big{color:#fff;background:#6741d9}
+.tag.ci{color:#fff;background:#267a35}
+.tag.cifail{color:#fff;background:#c92a2a}
+.wait{font-size:12px;padding:1px 8px;border-radius:10px;background:#212529;color:#fff;white-space:nowrap}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sub{font-size:13px;color:#495057}
+.err{color:#c92a2a;font-size:13px}
+.ok{color:#267a35;font-size:13px;font-weight:700}
+.pad{padding:12px 16px;display:flex;flex-direction:column;gap:10px;background:#fff;border-bottom:1px solid #e9ecef;overflow-wrap:anywhere}
+.risk{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.risk li{padding:10px;border-radius:8px;background:#f8f9fa;border:1px solid #e9ecef;line-height:1.6}
+.risk b{display:block}
+.cell{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:96px;font-size:10px;text-align:center}
+.cell span{padding:6px 0;background:#e9ecef;border-radius:3px}
+.cell span.on{background:#6741d9;color:#fff;font-weight:700}
+.warn{padding:12px;border-radius:8px;background:#fff4e6;border:2px solid #e8590c;line-height:1.7}
+.evid{background:#212529;color:#fff;border-radius:8px;height:170px;display:flex;align-items:center;justify-content:center;font-size:13px;text-align:center;padding:8px}
+details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;font-size:14px}
+pre{margin:0;padding:8px;background:#f1f3f5;border-radius:6px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{width:100%;border:1px solid #ced4da;border-radius:6px;padding:8px;font:inherit;font-size:16px}
+label.chk{display:flex;gap:10px;align-items:flex-start;min-height:44px;line-height:1.6}
+label.chk input{width:24px;height:24px;flex:none}
+nav{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #ced4da;background:#fff}
+nav a,nav span{display:flex;align-items:center;justify-content:center;min-height:56px;text-decoration:none;font-size:13px}
+.demo{background:#212529;color:#fff;font-size:12px;padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap}
+.demo select{min-height:28px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="demo">方案用的假資料切換：
+  <select id="cell" aria-label="這一筆的格">
+    <option value="normal">好撤銷 × 小範圍</option>
+    <option value="notice">好撤銷 × 大範圍</option>
+    <option value="important">難撤銷 × 小範圍</option>
+    <option value="major">難撤銷 × 大範圍</option>
+  </select>
+  <select id="risks" aria-label="風險說明量">
+    <option value="5">5 點＋很長的字</option>
+    <option value="1">1 點</option>
+    <option value="0">沒有（clean）</option>
+    <option value="fail">讀不到</option>
+  </select>
+  <select id="evid" aria-label="證據">
+    <option value="ok">有證據</option>
+    <option value="none">沒有證據</option>
+  </select>
+  <select id="ci" aria-label="CI">
+    <option value="pass">CI 綠</option>
+    <option value="fail">CI 紅</option>
+  </select>
+  <select id="sendmode" aria-label="送出結果">
+    <option value="ok">送出成功</option>
+    <option value="fail">送出失敗</option>
+  </select>
+  <select id="prev" aria-label="上一個標籤">
+    <option value="yes">有上一個標籤</option>
+    <option value="none">沒有上一個標籤</option>
+  </select>
+  <select id="screen" aria-label="畫面">
+    <option value="review">審查關卡</option>
+    <option value="verify">驗證關卡與合併</option>
+  </select>
+</div>
+<div id="frame"></div>
+
+<script>
+var state = {sent:null, confirm:false, ack:false};
+var CELLNAME = {normal:'一般',notice:'留意',important:'重要',major:'重大'};
+var RISKS = [
+  '改了讀取失敗時的顯示：失敗要寫出原因，不再畫成空清單。不看會怎樣：首頁會把壞掉說成沒事。',
+  '新增手機決定頁的兩個送出路徑。不看會怎樣：誤觸會直接改任務標籤。',
+  '合併前重算證據與 head sha。不看會怎樣：畫面是舊的，卻合併了新的 commit，而這是一段刻意寫得很長很長很長很長很長很長很長很長很長很長很長很長的說明文字，用來看折行。',
+  '手機的按鈕高度。不看會怎樣：手指點不到。',
+  '舊的「回電腦做」文字拿掉。不看會怎樣：其他關卡的卡片連結跟著變。'
+];
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function v(id){return document.getElementById(id).value}
+function head(label){
+  var c = v('cell');
+  return '<header><a href="#" data-go="home" style="display:inline-flex;align-items:center;min-height:44px">← 等你決定</a></header>'+
+  '<div class="pad"><div class="row"><span class="tag">'+label+'</span><span class="tag'+(c==='major'||c==='important'?' big':'')+'">'+(c==='major'||c==='important'?'▲ ':'')+CELLNAME[c]+'</span><span class="wait">等了 5 小時</span></div>'+
+  '<h1>#121 動作紀錄顯示耗時，連同很長很長的標題也要完整折行顯示</h1>'+
+  '<div class="row"><div class="cell" aria-label="落在哪一格"><span'+(c==='notice'?' class="on"':'')+'>好撤銷<br>大範圍</span><span'+(c==='major'?' class="on"':'')+'>難撤銷<br>大範圍</span><span'+(c==='normal'?' class="on"':'')+'>好撤銷<br>小範圍</span><span'+(c==='important'?' class="on"':'')+'>難撤銷<br>小範圍</span></div>'+
+  '<span class="sub">PR #1630 · '+(v('ci')==='pass'?'<span class="tag ci">CI 通過</span>':'<span class="tag cifail">CI 失敗</span>')+'</span></div></div>';
+}
+function riskBlock(){
+  var r = v('risks');
+  if (r==='fail') return '<div class="pad"><strong class="err">風險說明讀取失敗</strong><span class="sub">原因：GitHub 回 404。這不是「沒有風險」。</span></div>';
+  if (r==='0') return '<div class="pad"><strong>風險說明：clean，沒有要看的點</strong></div>';
+  var n = r==='1'?1:5, h='<div class="pad"><strong>風險說明 · '+n+' 點</strong><ol class="risk">';
+  for (var i=0;i<n;i++) h+='<li><b>'+(i+1)+'.</b>'+esc(RISKS[i])+'</li>';
+  return h+'</ol></div>';
+}
+function majorWarn(){
+  if (v('cell')!=='major') return '';
+  return '<div class="pad"><div class="warn" role="note"><strong>這一格要逐行讀 diff，沒有例外。</strong><br>手機上不開合併，請回電腦讀完 diff 再決定。<br><a href="#" data-go="gh">到 GitHub 看 diff</a></div></div>';
+}
+function msg(){
+  if (state.sent==='busy') return '<span class="sub">送出中…</span>';
+  if (state.sent==='ok') return '<span class="ok">✓ 已送出</span> <a href="#" data-go="home">回到等你決定</a>';
+  if (state.sent==='fail') return '<span class="err">送出失敗：GitHub 回 422 Validation Failed。沒有送出。</span>';
+  if (state.sent==='needtext') return '<span class="err">評論要填內容</span>';
+  return '';
+}
+function review(){
+  var busy=state.sent==='busy', done=state.sent==='ok';
+  var h = head('審查關卡')+riskBlock()+majorWarn();
+  h += '<div class="pad"><div id="msg" role="status">'+msg()+'</div>'+
+    '<button class="btn primary" id="seen"'+(busy||done?' disabled':'')+'>看過了</button>'+
+    '<p class="sub" style="margin:0">只作用在這一筆。「看過了」會讓這一筆往驗證關卡走。</p></div>';
+  h += '<div class="pad"><details><summary>改了哪些檔案（3 個）</summary><pre>src/web/mobile/MobileGate.tsx  +120 −4\nsrc/server/routes/actions.ts  +8 −0\nspecs/mobile-gates/tasks.md  +2 −2</pre><a href="#" data-go="gh">到 GitHub 看完整 diff</a></details>'+
+    '<details><summary>寫一則評論</summary><textarea id="cmt" rows="3" aria-label="評論"></textarea><button class="btn" id="comment"'+(busy||done?' disabled':'')+'>送出評論</button><span class="sub">只送評論，不核准也不要求修改。</span></details></div>';
+  return h+backBlock()+nav();
+}
+function verify(){
+  var busy=state.sent==='busy', done=state.sent==='ok', c=v('cell');
+  var noEv = v('evid')==='none', ciFail = v('ci')==='fail';
+  var h = head('驗證關卡')+
+    (noEv?'<div class="pad"><strong class="err">這個 PR 沒有證據</strong><span class="sub">沒有證據不提供合併。</span></div>'
+    :'<div class="pad"><strong>證據 · 已展開</strong><div class="evid" role="img" aria-label="證據錄影（方案用假畫面）">▶ 操作錄影（假畫面）<br>02:41 · 手機寬度</div><div class="evid" style="height:120px" role="img" aria-label="截圖（方案用假畫面）">截圖（假畫面）</div></div>');
+  h += riskBlock()+majorWarn();
+  var blocked = noEv||ciFail||c==='major';
+  var why = c==='major'?'這一格手機不開合併':noEv?'沒有證據':ciFail?'CI 是紅的':'';
+  h += '<div class="pad"><div id="msg" role="status">'+msg()+'</div>';
+  if (!blocked){
+    if (!state.confirm) h += '<button class="btn primary" id="merge"'+(busy||done?' disabled':'')+'>合併 PR #1630</button>';
+    else h += '<div class="warn"><strong>確定合併 #1630？</strong><br>按下去會直接上線，上線站不回滾，壞了要你自己回滾。'+
+      (c==='important'?'<label class="chk"><input type="checkbox" id="ack"'+(state.ack?' checked':'')+'>我認帳：這一格難撤銷，我自己負責。</label>':'')+'</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="cancel"'+(busy||done?' disabled':'')+'>先不要</button><button class="btn danger" id="confirm"'+(busy||done||(c==='important'&&!state.ack)?' disabled':'')+'>確定合併</button></div>';
+  } else h += '<button class="btn" disabled>合併 PR #1630</button><span class="err">不能合併：'+why+'</span>';
+  h += '<p class="sub" style="margin:0">只作用在這一個 PR。合併會把它送進合併佇列。</p></div>';
+  return h+backBlock()+nav();
+}
+function backBlock(){
+  var busy=state.sent==='busy', done=state.sent==='ok';
+  var h='<div class="pad"><details'+(state.backOpen?' open':'')+'><summary>退回</summary>';
+  if (v('prev')==='none') return h+'<span class="sub">不能退回：這一筆沒有上一個狀態標籤。</span></details></div>';
+  h+='<p class="sub" style="margin:0 0 8px">把這一筆任務退回上一個標籤 <code>'+(v('screen')==='review'?'fac-in-pr':'fac-review-flagged')+'</code>。只作用在這一筆，不放行任何東西。</p>';
+  if (!state.backConfirm) h+='<button class="btn" id="back"'+(busy||done?' disabled':'')+'>退回</button>';
+  else h+='<div class="warn"><strong>確定退回？</strong><br>任務會回到上一站，要重跑那一站。</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="backcancel"'+(busy||done?' disabled':'')+'>先不要</button><button class="btn danger" id="backgo"'+(busy||done?' disabled':'')+'>確定退回</button></div>';
+  return h+'</details></div>';
+}
+function nav(){return '<nav aria-label="主要"><a href="#" data-go="home">等你決定</a><a href="#" data-go="desktop">電腦版</a></nav>'}
+function simple(t){return '<header><a href="#" data-go="back" style="display:inline-flex;align-items:center;min-height:44px">← 回方案</a></header><div class="pad"><p>'+t+'（方案裡不做）。</p></div>'}
+var view='gate';
+function render(){
+  var f=document.getElementById('frame');
+  if (view==='home') f.innerHTML=simple('等你決定清單：審查與驗證關卡的卡片從這裡進來');
+  else if (view==='gh') f.innerHTML=simple('開 GitHub 的 diff');
+  else if (view==='desktop') f.innerHTML=simple('電腦版');
+  else f.innerHTML = v('screen')==='review'?review():verify();
+}
+function send(){
+  var mode=v('sendmode'); state.sent='busy'; render();
+  setTimeout(function(){state.sent=mode==='ok'?'ok':'fail';render();},600);
+}
+document.addEventListener('click',function(e){
+  var a=e.target.closest('[data-go]');
+  if(a){e.preventDefault();var g=a.getAttribute('data-go');view=g==='back'?'gate':g;render();return;}
+  var t=e.target.closest('button'); if(!t) return;
+  if(t.id==='seen') send();
+  else if(t.id==='comment'){ if(!document.getElementById('cmt').value.trim()){state.sent='needtext';render();} else send(); }
+  else if(t.id==='merge'){state.confirm=true;state.ack=false;render();}
+  else if(t.id==='cancel'){state.confirm=false;render();}
+  else if(t.id==='confirm') send();
+  else if(t.id==='back'){state.backConfirm=true;state.backOpen=true;render();}
+  else if(t.id==='backcancel'){state.backConfirm=false;state.backOpen=true;render();}
+  else if(t.id==='backgo'){state.backOpen=true;send();}
+});
+document.addEventListener('change',function(e){
+  if(e.target.id==='ack'){state.ack=e.target.checked;render();return;}
+  if(e.target.closest('.demo')){state.sent=null;state.confirm=false;state.ack=false;state.backConfirm=false;state.backOpen=false;view='gate';render();}
+});
+render();
+</script>
+</body>
+</html>
