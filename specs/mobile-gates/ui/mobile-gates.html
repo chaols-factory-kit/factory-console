@@ -71,6 +71,10 @@ nav a,nav span{display:flex;align-items:center;justify-content:center;min-height
     <option value="ok">送出成功</option>
     <option value="fail">送出失敗</option>
   </select>
+  <select id="prev" aria-label="上一個標籤">
+    <option value="yes">有上一個標籤</option>
+    <option value="none">沒有上一個標籤</option>
+  </select>
   <select id="screen" aria-label="畫面">
     <option value="review">審查關卡</option>
     <option value="verify">驗證關卡與合併</option>
@@ -125,7 +129,7 @@ function review(){
     '<p class="sub" style="margin:0">只作用在這一筆。「看過了」會讓這一筆往驗證關卡走。</p></div>';
   h += '<div class="pad"><details><summary>改了哪些檔案（3 個）</summary><pre>src/web/mobile/MobileGate.tsx  +120 −4\nsrc/server/routes/actions.ts  +8 −0\nspecs/mobile-gates/tasks.md  +2 −2</pre><a href="#" data-go="gh">到 GitHub 看完整 diff</a></details>'+
     '<details><summary>寫一則評論</summary><textarea id="cmt" rows="3" aria-label="評論"></textarea><button class="btn" id="comment"'+(busy||done?' disabled':'')+'>送出評論</button><span class="sub">只送評論，不核准也不要求修改。</span></details></div>';
-  return h+nav();
+  return h+backBlock()+nav();
 }
 function verify(){
   var busy=state.sent==='busy', done=state.sent==='ok', c=v('cell');
@@ -144,7 +148,16 @@ function verify(){
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="cancel"'+(busy||done?' disabled':'')+'>先不要</button><button class="btn danger" id="confirm"'+(busy||done||(c==='important'&&!state.ack)?' disabled':'')+'>確定合併</button></div>';
   } else h += '<button class="btn" disabled>合併 PR #1630</button><span class="err">不能合併：'+why+'</span>';
   h += '<p class="sub" style="margin:0">只作用在這一個 PR。合併會把它送進合併佇列。</p></div>';
-  return h+nav();
+  return h+backBlock()+nav();
+}
+function backBlock(){
+  var busy=state.sent==='busy', done=state.sent==='ok';
+  var h='<div class="pad"><details'+(state.backOpen?' open':'')+'><summary>退回</summary>';
+  if (v('prev')==='none') return h+'<span class="sub">不能退回：這一筆沒有上一個狀態標籤。</span></details></div>';
+  h+='<p class="sub" style="margin:0 0 8px">把這一筆任務退回上一個標籤 <code>'+(v('screen')==='review'?'fac-in-pr':'fac-review-flagged')+'</code>。只作用在這一筆，不放行任何東西。</p>';
+  if (!state.backConfirm) h+='<button class="btn" id="back"'+(busy||done?' disabled':'')+'>退回</button>';
+  else h+='<div class="warn"><strong>確定退回？</strong><br>任務會回到上一站，要重跑那一站。</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="backcancel"'+(busy||done?' disabled':'')+'>先不要</button><button class="btn danger" id="backgo"'+(busy||done?' disabled':'')+'>確定退回</button></div>';
+  return h+'</details></div>';
 }
 function nav(){return '<nav aria-label="主要"><a href="#" data-go="home">等你決定</a><a href="#" data-go="desktop">電腦版</a></nav>'}
 function simple(t){return '<header><a href="#" data-go="back" style="display:inline-flex;align-items:center;min-height:44px">← 回方案</a></header><div class="pad"><p>'+t+'（方案裡不做）。</p></div>'}
@@ -169,10 +182,13 @@ document.addEventListener('click',function(e){
   else if(t.id==='merge'){state.confirm=true;state.ack=false;render();}
   else if(t.id==='cancel'){state.confirm=false;render();}
   else if(t.id==='confirm') send();
+  else if(t.id==='back'){state.backConfirm=true;state.backOpen=true;render();}
+  else if(t.id==='backcancel'){state.backConfirm=false;state.backOpen=true;render();}
+  else if(t.id==='backgo'){state.backOpen=true;send();}
 });
 document.addEventListener('change',function(e){
   if(e.target.id==='ack'){state.ack=e.target.checked;render();return;}
-  if(e.target.closest('.demo')){state.sent=null;state.confirm=false;state.ack=false;view='gate';render();}
+  if(e.target.closest('.demo')){state.sent=null;state.confirm=false;state.ack=false;state.backConfirm=false;state.backOpen=false;view='gate';render();}
 });
 render();
 </script>

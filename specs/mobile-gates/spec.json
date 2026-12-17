@@ -3,11 +3,11 @@
   "issue": 1617,
   "language": "zh-TW",
   "created_at": "2026-12-17T04:00:00Z",
-  "phase": "initialized",
-  "hold": "不確定的地方有 3 題要廠主答",
+  "phase": "requirements-generated",
+  "hold": "補了退回，等廠主看",
   "approvals": {
     "requirements": {
-      "generated": false,
+      "generated": true,
       "approved": false
     },
     "design": {
@@ -19,5 +19,5 @@
       "approved": false
     }
   },
-  "updated_at": "2026-12-17T04:47:54Z"
+  "updated_at": "2026-12-17T04:49:27Z"
 }
