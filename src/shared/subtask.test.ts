@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Relations } from "./model.ts";
-import { subtaskView, titleIndex } from "./subtask.ts";
+import { splitBlockTitle, subtaskView, titleIndex } from "./subtask.ts";
 import type { RelationsInput } from "./waiting-on.ts";
 
 const rel = (over: Partial<Relations> = {}): Relations => ({
@@ -18,6 +18,18 @@ const loaded = (relations: Record<number, Relations>): RelationsInput => ({ phas
 const PARENT = { number: 10, title: "主任務標題" };
 const child = (title: string): { number: number; title: string } => ({ number: 11, title });
 const withParent = loaded({ 11: rel({ parent: 10 }) });
+
+describe("splitBlockTitle", () => {
+  it.each([
+    ["foo-bar 第 3 塊：清單畫面", { block: 3, name: "清單畫面" }],
+    ["foo-bar 第 3 塊: 清單畫面", { block: 3, name: "清單畫面" }],
+    ["隨便一個標題", { block: null, name: "隨便一個標題" }],
+    ["foo 第 1 塊：   ", { block: 1, name: "foo 第 1 塊：   " }],
+    ["foo 第 12 塊：", { block: 12, name: "foo 第 12 塊：" }],
+  ])("%s", (title, expected) => {
+    expect(splitBlockTitle(title)).toEqual(expected);
+  });
+});
 
 describe("subtaskView：什麼時候不寫 of", () => {
   const c = child("foo-bar 第 2 塊：算法");
