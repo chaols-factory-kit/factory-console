@@ -114,8 +114,11 @@ describe("useStationRuns 依輪詢時間重讀", () => {
       root.render(<Providers><StatusRow tasks={[]} now={T0} pollAt={null} gaps={[]} /></Providers>);
     });
     const lower = (): string => host.querySelector('[data-cell="running"] .status-lower')!.textContent ?? "";
-    expect(lower()).toBe("讀取中");
+    expect(lower()).toBe("");
+    expect(host.querySelector('[data-cell="running"] .status-lower [role="status"]')).not.toBeNull();
+    expect(host.querySelector('[data-cell="running"] .status-lower .skel')).not.toBeNull();
     await act(async () => { release(); });
+    expect(host.querySelector('[data-cell="running"] .status-lower .skel')).toBeNull();
     expect(lower()).toBe("讀取失敗");
   });
 
