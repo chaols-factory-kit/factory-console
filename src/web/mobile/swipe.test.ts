@@ -81,7 +81,8 @@ function box(tag: string, scrollWidth: number, clientWidth: number, scrollLeft: 
   Object.defineProperty(el, "scrollWidth", { value: scrollWidth, configurable: true });
   Object.defineProperty(el, "clientWidth", { value: clientWidth, configurable: true });
   Object.defineProperty(el, "scrollLeft", { value: scrollLeft, writable: true, configurable: true });
-  parent?.appendChild(el);
+  // getComputedStyle 要元素在文件裡才讀得到樣式。
+  (parent ?? document.body).appendChild(el);
   return el;
 }
 
@@ -95,9 +96,17 @@ describe("findScroller（R2.2、R2.4）", () => {
     ce.setAttribute("contenteditable", "true");
     expect(findScroller(ce, 1, pane)).toBe("blocked");
   });
+  it("橫帶（overflow 不是 auto／scroll）比外殼寬，往左拖也回 pager", () => {
+    const root = box("div", 300, 300, 0);
+    const strip = box("div", 900, 300, 0, root);
+    const leaf = box("p", 10, 10, 0, strip);
+    expect(findScroller(leaf, -1, root)).toBe("pager");
+    expect(findScroller(leaf, 1, root)).toBe("pager");
+  });
   it("還捲得動的橫向區塊回 inner", () => {
     const pane = box("div", 300, 300, 0);
     const row = box("div", 600, 300, 0, pane);
+    row.style.overflowX = "auto";
     const leaf = box("span", 10, 10, 0, row);
     expect(findScroller(leaf, -1, pane)).toBe("inner");
     row.scrollLeft = 300;
@@ -106,12 +115,19 @@ describe("findScroller（R2.2、R2.4）", () => {
   it("捲到頭的回 pager", () => {
     const pane = box("div", 300, 300, 0);
     const row = box("div", 600, 300, 0, pane);
+    row.style.overflowX = "auto";
     const leaf = box("span", 10, 10, 0, row);
     // 在最左，往右拖：沒有東西可以往回捲
     expect(findScroller(leaf, 1, pane)).toBe("pager");
     row.scrollLeft = 300;
     // 在最右，往左拖
     expect(findScroller(leaf, -1, pane)).toBe("pager");
+  });
+  it("外殼自己（橫帶比它寬）不算能捲的區塊，往左拖也回 pager", () => {
+    const root = box("div", 900, 300, 0);
+    const leaf = box("p", 10, 10, 0, root);
+    expect(findScroller(leaf, -1, root)).toBe("pager");
+    expect(findScroller(leaf, 1, root)).toBe("pager");
   });
   it("沒有橫向區塊回 pager", () => {
     const pane = box("div", 300, 300, 0);

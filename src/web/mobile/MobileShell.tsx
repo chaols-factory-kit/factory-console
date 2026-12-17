@@ -8,6 +8,7 @@ import type { ToastBatch } from "../notify/matchToast.ts";
 import type { BellFeed } from "../notify/useBellFeed.ts";
 import { useIsReady } from "../ready/ReadyRegistry.tsx";
 import type { Route } from "../route.ts";
+import { Pager } from "./Pager.tsx";
 
 export type Tab = "line" | "waiting" | "done" | "specs" | "more";
 
@@ -48,6 +49,13 @@ export function tabOf(route: Route, closedTask = false): Tab | null {
   }
 }
 
+// 只有五個分頁根路由能左右拖換頁。點進去的畫面照舊單頁。
+const PAGER_ROUTES: ReadonlySet<string> = new Set(["m-line", "m-home", "m-done", "m-specs", "m-more"]);
+
+function hrefOfTab(tab: Tab): string {
+  return TABS.find((t) => t.key === tab)?.href ?? "#/m";
+}
+
 // null（讀取中或失敗）與 0 都不畫；大於 99 畫 99+。
 function badgeText(pending: number | null): string | null {
   if (pending === null || pending <= 0) return null;
@@ -75,6 +83,8 @@ export function MobileShell({
   const current = route === undefined ? null : tabOf(route, closedTask);
   const badge = badgeText(pending);
   const ready = useIsReady();
+  const paged = route !== undefined && PAGER_ROUTES.has(route.page) && current !== null;
+  const content = children ?? <p>手機版建置中</p>;
   return (
     <div className="m-shell">
       <header className="m-header">
@@ -82,7 +92,15 @@ export function MobileShell({
         <Bell feed={feed} />
       </header>
       {toast !== null ? <GateTip toast={toast} feed={feed} hideDesktopAllow /> : null}
-      <main className="m-main" data-ready={ready ? "true" : undefined}>{children ?? <p>手機版建置中</p>}</main>
+      <main className="m-main" data-paged={paged ? "true" : undefined} data-ready={ready ? "true" : undefined}>
+        {paged && current !== null ? (
+          <Pager tab={current} hrefOf={hrefOfTab}>
+            {content}
+          </Pager>
+        ) : (
+          content
+        )}
+      </main>
       <nav aria-label="主要" className="m-tabs">
         {TABS.map((t) => (
           <a key={t.key} href={t.href} {...(t.key === current ? { "aria-current": "page" as const } : {})}>

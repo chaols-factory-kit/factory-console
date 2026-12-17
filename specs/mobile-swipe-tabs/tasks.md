@@ -10,8 +10,8 @@
   - _Requirements: 1.4, 1.5, 1.6, 2.1, 2.2, 2.4, 3.1, 3.2_
   - _Boundary: A. 手勢核心_
 
-- [ ] 2. B. 窗格外殼
-- [ ] 2.1 橫帶與窗格
+- [x] 2. B. 窗格外殼
+- [x] 2.1 橫帶與窗格
   - 新增 `src/web/mobile/Pager.tsx`，`MobileShell` 在 `m-line`、`m-home`、`m-done`、`m-specs`、`m-more` 用它；匯出 `neighborsOf(tab)`
   - 換頁動畫結束後把網址換成新分頁的 href；`prefers-reduced-motion` 不動畫
   - `mobile.css`：橫帶、窗格各自垂直捲動、外層 `overflow: hidden`、`touch-action: pan-y`、盡頭細線
