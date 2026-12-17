@@ -1,0 +1,58 @@
+import { Button } from "@mantine/core";
+import { useState, type ReactNode } from "react";
+import type { Task } from "../../shared/model.ts";
+import { SendStatus, useSend } from "../actions/common.tsx";
+import { stepBackOf } from "./gateRules.ts";
+
+function whyNot(task: Task): string {
+  if (task.state !== "open") return "這筆已關掉，不能退回。";
+  if (task.line.anomaly) return "這筆狀態異常，不能退回。";
+  if (task.status_labels.length !== 1) return "這筆不是剛好一個狀態標籤，不能退回。";
+  return "沒有上一個標籤，不能退回。";
+}
+
+// 收起的退回區。按退回先出確認，確定才送。成功不整頁重讀。
+export function MobileStepBack({ task }: { task: Task }): ReactNode {
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState(false);
+  const { pending, error, send } = useSend(() => setDone(true));
+  const target = stepBackOf(task);
+
+  return (
+    <details className="m-step-back">
+      <summary>退回</summary>
+      {target === null ? (
+        <p>{whyNot(task)}</p>
+      ) : done ? (
+        <p role="status">
+          已退回。 <a href="#/m">回待決定</a>
+        </p>
+      ) : (
+        <>
+          {confirming && !pending ? (
+            <div role="group" aria-label="確認退回">
+              <p>會把這一筆從 {target.from} 退回 {target.to}</p>
+              <Button
+                type="button"
+                onClick={() => {
+                  setConfirming(false);
+                  void send(`/api/tasks/${task.number}/step-back`, target);
+                }}
+              >
+                確定退回
+              </Button>
+              <Button type="button" variant="default" onClick={() => setConfirming(false)}>
+                取消
+              </Button>
+            </div>
+          ) : (
+            <Button type="button" variant="default" disabled={pending} onClick={() => setConfirming(true)}>
+              退回到 {target.to}
+            </Button>
+          )}
+          <SendStatus pending={pending} error={error} />
+        </>
+      )}
+    </details>
+  );
+}
