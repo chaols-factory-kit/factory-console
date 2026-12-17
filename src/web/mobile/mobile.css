@@ -713,3 +713,33 @@ button.m-status-card {
 .m-step-back button {
   min-height: 48px;
 }
+
+/* 手機驗證畫面。 */
+.m-verify {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-verify-pull {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-verify button {
+  min-height: 48px;
+}
+
+.m-verify-risk summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+.m-verify img,
+.m-verify video {
+  max-width: 100%;
+}

@@ -12,7 +12,7 @@ function whyNot(task: Task): string {
 }
 
 // 收起的退回區。按退回先出確認，確定才送。成功不整頁重讀。
-export function MobileStepBack({ task }: { task: Task }): ReactNode {
+export function MobileStepBack({ task, disabled = false }: { task: Task; disabled?: boolean }): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
   const { pending, error, send } = useSend(() => setDone(true));
@@ -46,7 +46,7 @@ export function MobileStepBack({ task }: { task: Task }): ReactNode {
               </Button>
             </div>
           ) : (
-            <Button type="button" variant="default" disabled={pending} onClick={() => setConfirming(true)}>
+            <Button type="button" variant="default" disabled={pending || disabled} onClick={() => setConfirming(true)}>
               退回到 {target.to}
             </Button>
           )}
