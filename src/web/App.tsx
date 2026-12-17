@@ -40,6 +40,7 @@ import { MobileHome,useSpecRefs, waitingCards } from "./mobile/MobileHome.tsx";
 import { MobileMore } from "./mobile/MobileMore.tsx";
 import { MobileShell } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
+import { MobileTask } from "./mobile/MobileTask.tsx";
 import { MobileSpecs, MobileSpecView } from "./mobile/MobileSpecs.tsx";
 import { useIsMobile } from "./useIsMobile.ts";
 import { UsagePage } from "./usage/UsagePage.tsx";
@@ -141,9 +142,9 @@ function mobileFailure(load: LoadState): string | null {
 
 // 設定讀一次，任務頁、新任務視窗、決定頁共用。
 // 這一頁打開時要讀哪些已關任務的關係。key 是 null 就不讀；key 換了才讀一次（輪詢不會換它）。
-function closedToRead(route: Route, tasks: Task[] | null): { numbers: number[]; key: string | null } {
+export function closedToRead(route: Route, tasks: Task[] | null): { numbers: number[]; key: string | null } {
   if (tasks === null) return { numbers: [], key: null };
-  if (route.page === "task") {
+  if (route.page === "task" || route.page === "m-task") {
     const n = route.number;
     if (n === null || !tasks.some((t) => t.number === n && t.state === "closed")) return { numbers: [], key: null };
     return { numbers: [n], key: `task:${n}` };
@@ -204,6 +205,8 @@ function AppBody(): ReactNode {
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
   const closed = closedToRead(rawRoute, ready?.tasks ?? null);
   const { state: relations, retry: closedRetry, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key);
+  // 手機任務頁那一筆是已關的，外殼才把它算在已完成那一格；找不到、讀取中、失敗都當進行中。
+  const closedTask = rawRoute.page === "m-task" && closed.key !== null;
   // 登記用：tasks 那一類讀完（成功或失敗）。relations 不是 loading。
   const tasksLine = load.lines.find((l) => l.key === "tasks")?.state;
   // ready 事件要擋住進入的四類（含 tasks）都 done 才送，所以 ready 到手就是 tasks 讀完了。
@@ -274,7 +277,7 @@ function AppBody(): ReactNode {
       intervalMs: poll.intervalMs,
     };
     const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
-      <MobileShell info={ready?.info ?? null} route={rawRoute} feed={feed} pending={pending} toast={watch.toast}>
+      <MobileShell info={ready?.info ?? null} route={rawRoute} closedTask={closedTask} feed={feed} pending={pending} toast={watch.toast}>
         {regs}
         {page}
       </MobileShell>
@@ -300,6 +303,8 @@ function AppBody(): ReactNode {
         );
       case "m-learn":
         return shell(<LearnPage lesson={rawRoute.lesson} />);
+      case "m-task":
+        return shell(<MobileTask />, tasksReg);
       case "m-answer":
         return shell(<MobileAnswerRoute load={load} number={rawRoute.number} tasks={ready === null ? null : pageTasks} banners={mobileBanners} />, tasksReg);
       case "m-more":
