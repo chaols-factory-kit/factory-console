@@ -169,8 +169,85 @@ describe("換頁", () => {
   });
 });
 
+describe("藍線跟著手指", () => {
+  const swipeOf = (host: HTMLElement): number => Number(host.querySelector<HTMLElement>(".m-shell")!.style.getPropertyValue("--m-swipe") || "0");
+  const dragging = (host: HTMLElement): string | null => host.querySelector(".m-shell")!.getAttribute("data-dragging");
+
+  it("拖動中 --m-swipe = -dragX / 一頁寬，data-dragging 為 true", async () => {
+    const host = await renderShell({ page: "m-home" } as Route);
+    const target = host.querySelector(".m-pane[data-pane='current'] p")!;
+    await act(async () => {
+      fire(target, "pointerdown", 100);
+      fire(target, "pointermove", 70);
+      fire(target, "pointermove", 40);
+    });
+    expect(dragging(host)).toBe("true");
+    expect(swipeOf(host)).toBeCloseTo(60 / 300, 5);
+  });
+
+  it("放手換頁：先是 1，網址換掉後歸 0", async () => {
+    const host = await renderShell({ page: "m-home" } as Route);
+    await drag(host, -200);
+    expect(dragging(host)).toBeNull();
+    expect(swipeOf(host)).toBe(1);
+    await act(async () => {
+      await sleep(SETTLE_MS + 50);
+    });
+    expect(window.location.hash).toBe("#/m/done");
+  });
+
+  it("放手彈回歸 0", async () => {
+    const host = await renderShell({ page: "m-home" } as Route);
+    const target = host.querySelector(".m-pane[data-pane='current'] p")!;
+    await act(async () => {
+      fire(target, "pointerdown", 100);
+      fire(target, "pointermove", 85);
+      fire(target, "pointermove", 70);
+    });
+    expect(swipeOf(host)).toBeGreaterThan(0);
+    await act(async () => {
+      fire(target, "pointercancel", 70);
+    });
+    expect(swipeOf(host)).toBe(0);
+    expect(dragging(host)).toBeNull();
+  });
+
+  it("第一頁往右拖盡頭：絕對值不超過 24px 對應的格數", async () => {
+    const host = await renderShell({ page: "m-line" } as Route);
+    const target = host.querySelector(".m-pane[data-pane='current'] p")!;
+    await act(async () => {
+      fire(target, "pointerdown", 100);
+      fire(target, "pointermove", 150);
+      fire(target, "pointermove", 280);
+    });
+    expect(Math.abs(swipeOf(host))).toBeLessThanOrEqual(24 / 300 + 1e-9);
+    expect(Math.abs(swipeOf(host))).toBeGreaterThan(0);
+  });
+
+  it("拖動 200 次移動事件：fetch 為 0，setProperty 最多 200 次", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const host = await renderShell({ page: "m-home" } as Route);
+    const shell = host.querySelector<HTMLElement>(".m-shell")!;
+    const spy = vi.spyOn(shell.style, "setProperty");
+    const target = host.querySelector(".m-pane[data-pane='current'] p")!;
+    await act(async () => {
+      fire(target, "pointerdown", 200);
+      for (let i = 1; i <= 200; i++) fire(target, "pointermove", 200 - i * 0.5);
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(spy.mock.calls.filter((c) => c[0] === "--m-swipe").length).toBeLessThanOrEqual(200);
+  });
+});
+
 describe("樣式", () => {
   const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
+  it("藍線位置含 --m-swipe；拖動中與減少動態效果都不套 transform transition", () => {
+    expect(css).toMatch(/\.m-tab-bar\s*\{[^}]*translate:[^;]*var\(--m-swipe/);
+    const drag = /\.m-shell\[data-dragging="true"\] \.m-tab-bar\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(drag).not.toMatch(/translate/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.m-shell\[data-dragging="true"\] \.m-tab-bar\s*\{\s*transition:\s*none/);
+  });
   it("外層 overflow-x 為 hidden，橫拖歸手勢", () => {
     expect(css).toMatch(/\.m-pager\s*\{[^}]*overflow-x:\s*hidden/);
     expect(css).toMatch(/\.m-pager\s*\{[^}]*touch-action:\s*pan-y/);
