@@ -50,6 +50,8 @@ export function MobileStatusCards({ tasks, now, pollAt = null, relations = { pha
           <h3 className="m-card-items-title">{opened.label}</h3>
           {opened.failed ? (
             <p className="m-card-empty">這張卡讀取失敗，列不出任務</p>
+          ) : opened.loading === true ? (
+            <p className="m-card-empty">讀取中</p>
           ) : opened.items.length === 0 ? (
             <p className="m-card-empty">沒有任務</p>
           ) : (
