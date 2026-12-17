@@ -167,8 +167,8 @@ describe("api", () => {
     expect(timelineUrl("", "7d", -1)).not.toContain("compare");
     expect(timelineUrl("", "7d", 1.5)).not.toContain("compare");
   });
-  it("seed-timeline 只放行八個值", () => {
-    expect(SEED_TIMELINE_VALUES).toHaveLength(8);
+  it("seed-timeline 只放行九個值", () => {
+    expect(SEED_TIMELINE_VALUES).toHaveLength(9);
     expect(timelineUrl("?seed-timeline=empty,evil", "7d")).toBe("/api/usage/timeline?range=7d&seed-timeline=empty");
     expect(timelineUrl("?seed-timeline=evil", "7d")).toBe("/api/usage/timeline?range=7d");
   });

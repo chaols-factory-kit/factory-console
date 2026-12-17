@@ -26,6 +26,7 @@ import { listPlans } from "../annotate/plans.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
 import type { UpdateLogItem, UpdateLogResponse } from "../../shared/update-log.ts";
 import { composeUpdateLog, evidencePullNumbers } from "../update-log/update-log.ts";
+import { createSeedRefreshing } from "../update-log/seed-refreshing.ts";
 import { createUpdateLogSnapshot, type UpdateLogStore } from "../update-log/snapshot.ts";
 import { SIM_FAIL, seedFailsQueue, simulatedReader } from "./poll.ts";
 
@@ -417,6 +418,7 @@ export function registerReadRoutes(
   const updateLogSnapshot = reader
     ? createUpdateLogSnapshot({ build: () => buildUpdateLog(reader), ...(updateLogStore ? { store: updateLogStore } : {}) })
     : undefined;
+  const seedRefreshing = createSeedRefreshing(() => Date.now());
   app.get("/api/update-log", async (c) => {
     if (!reader || !updateLogSnapshot) return c.text("找不到", 404);
     const sim = simulatedReader(reader, source ?? "github", seedDir, (n) => c.req.query(n));
@@ -427,7 +429,12 @@ export function registerReadRoutes(
         const items = await buildUpdateLog(sim.reader);
         return c.json({ items, built_at: new Date().toISOString(), refreshing: false, refresh_error: null } satisfies UpdateLogResponse);
       }
-      return c.json((await updateLogSnapshot.get()) satisfies UpdateLogResponse);
+      const snap = (await updateLogSnapshot.get()) satisfies UpdateLogResponse;
+      // 預覽造「更新中」：只有 seed 模式讀，github 模式連看都不看。
+      if (source === "seed" && c.req.query("seed-update-log") === "refreshing") {
+        return c.json({ ...snap, refreshing: seedRefreshing() } satisfies UpdateLogResponse);
+      }
+      return c.json(snap);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }

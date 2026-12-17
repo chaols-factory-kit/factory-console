@@ -89,6 +89,18 @@ describe(".factory/contract.json：讀取畫面", () => {
   });
 });
 
+describe(".factory/contract.json：usage-updating-ready 的三列情境", () => {
+  it("三列 from 是本規格，how 各含自己的網址參數，address 沒動", () => {
+    const rows = contract.preview.scenarios.filter((s) => s.from === "specs/usage-updating-ready/");
+    expect(rows).toHaveLength(3);
+    const how = (p: string) => rows.filter((r) => r.how.includes(p));
+    expect(how("seed-where=slow")).toHaveLength(1);
+    expect(how("seed-timeline=slow")).toHaveLength(1);
+    expect(how("seed-update-log=refreshing")).toHaveLength(1);
+    expect((contract.preview as unknown as { address: string }).address).toBe("http://127.0.0.1:4870");
+  });
+});
+
 describe(".factory/contract.json：設計規範路徑", () => {
   it("design.system 指向 docs/design-system.md，而且那個檔案存在", () => {
     expect(contract.design?.system).toBe("docs/design-system.md");

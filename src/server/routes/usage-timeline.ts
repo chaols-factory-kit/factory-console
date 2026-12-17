@@ -38,6 +38,8 @@ export interface UsageTimelineRouteOptions {
   readDispatch?: (file: string) => DispatchRead;
   readChanges?: (localPath: string, run: RunGit, nowMs: number) => ConfigChanges;
   runGit?: RunGit;
+  // 測試注入。預設是計時器。
+  sleep?: (ms: number) => Promise<void>;
 }
 
 // 預覽情境，只有 seed 模式讀。其餘的值丟掉。
@@ -50,8 +52,12 @@ export const SEED_TIMELINE_VALUES = [
   "fail-changes",
   "few-samples",
   "extreme",
+  "slow",
 ] as const;
 type SeedValue = (typeof SEED_TIMELINE_VALUES)[number];
+
+// slow：回應前等這麼久，讓預覽看得到「更新中」。
+const SLOW_MS = 3000;
 
 const RANGES: readonly TimelineRange[] = ["24h", "7d", "all"];
 const DEFAULT_MIN_REMAINING = 500;
@@ -138,10 +144,12 @@ function readSeedChanges(
 // 只有 GET。只讀本機檔案與本機 git，沒有任何路徑會打 GitHub。
 // 回應只有數字、站名、任務編號、時間、設定項名稱與值，沒有路徑與 span 的文字欄位。
 export function registerUsageTimelineRoutes(app: Hono, opts: UsageTimelineRouteOptions): void {
-  app.get("/api/usage/timeline", (c) => {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  app.get("/api/usage/timeline", async (c) => {
     c.header("Cache-Control", "no-store");
     const seed = opts.source === "seed";
     const want = seed ? scenarios(c.req.query("seed-timeline")) : new Set<SeedValue>();
+    if (want.has("slow")) await sleep(SLOW_MS);
     const range = rangeOf(c.req.query("range"));
     const compare = compareOf(c.req.query("compare"));
     const dirs = opts.dirs;

@@ -24,10 +24,15 @@ export interface UsageWhereRouteOptions {
   dirs?: WhereDirs;
   // 動作紀錄與 factory.json 的讀取用的快取。測試換成數呼叫次數的那一個；沒給就用共用的。
   cache?: Pick<FsCache, "listDirCached" | "readJsonCached">;
+  // 測試注入。預設是計時器。
+  sleep?: (ms: number) => Promise<void>;
 }
 
 // 預覽情境，只有 seed 模式讀。其餘的值丟掉。
-export const SEED_WHERE_VALUES = ["empty", "no-monitor", "fail", "extreme"] as const;
+export const SEED_WHERE_VALUES = ["empty", "no-monitor", "fail", "extreme", "slow"] as const;
+
+// slow：回應前等這麼久，讓預覽看得到「更新中」。
+const SLOW_MS = 3000;
 type SeedValue = (typeof SEED_WHERE_VALUES)[number];
 
 const RANGES: readonly WhereRange[] = ["24h", "7d", "all"];
@@ -74,11 +79,13 @@ function emptyBody(range: WhereRange, ratio: number, ok: boolean): WhereResponse
 // 只有 GET。只讀記憶體與本機檔案，沒有任何路徑會打 GitHub。
 // 回應只有數字、站名、任務編號與時間，沒有路徑與 span 的文字欄位。
 export function registerUsageWhereRoutes(app: Hono, opts: UsageWhereRouteOptions): void {
-  app.get("/api/usage/where", (c) => {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  app.get("/api/usage/where", async (c) => {
     c.header("Cache-Control", "no-store");
     const seed = opts.source === "seed";
     const want = seed ? scenarios(c.req.query("seed-where")) : new Set<SeedValue>();
     const range = rangeOf(c.req.query("range"));
+    if (want.has("slow")) await sleep(SLOW_MS);
     const dirs = opts.dirs;
     const readJson = opts.cache?.readJsonCached ?? readJsonCached;
     const ratio = readRatio(dirs?.configFile, (p) => readJson(p));

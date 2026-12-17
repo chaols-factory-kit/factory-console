@@ -12,6 +12,7 @@ export const SEED_TIMELINE_VALUES = [
   "fail-changes",
   "few-samples",
   "extreme",
+  "slow",
 ] as const;
 
 // compare 是改動的時間戳（毫秒），只放行正整數。
