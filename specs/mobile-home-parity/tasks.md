@@ -1,7 +1,7 @@
 # 實作任務 — mobile-home-parity
 
-- [ ] 1. A. 手機重讀
-- [ ] 1.1 手機的待決定頁與產線頁啟動重讀
+- [x] 1. A. 手機重讀
+- [x] 1.1 手機的待決定頁與產線頁啟動重讀
   - `App.tsx`：手機且 `rawRoute.page` 是 `m-home` 或 `m-line` 時，`usePoll` 的 `active` 為真；`useClock` 的 `polling` 與額度的 `active` 也跟著
   - 兩頁的 `tasks` 用 `pageTasks`，`now` 用 `clockNow`；底部「待決定」筆數用 `waitingCards(pageTasks).length`
   - 其他手機頁維持 `ready.tasks`，不接重讀

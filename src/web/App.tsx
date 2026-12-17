@@ -93,11 +93,11 @@ function TaskRoute(props: {
 }
 
 // 手機首頁用 useLoad 讀到的同一份 tasks。擋住進入的那一類失敗，就寫失敗與原因。
-function MobileHomeRoute({ load }: { load: LoadState }): ReactNode {
+function MobileHomeRoute({ load, tasks, now }: { load: LoadState; tasks: Task[] | null; now: string }): ReactNode {
   const specs = useSpecRefs();
   const failedLine = load.lines.find((l) => l.key === "tasks" && l.state === "fail") ?? (load.failed ? load.lines.find((l) => l.state === "fail") : undefined);
   const failure = failedLine ? (failedLine.reason ?? "沒有原因文字") : null;
-  return <MobileHome tasks={load.ready?.tasks ?? null} now={load.ready?.info.now ?? ""} failure={failure} specs={specs} />;
+  return <MobileHome tasks={tasks} now={now} failure={failure} specs={specs} />;
 }
 
 // 手機回答畫面：同一份 useLoad 的 tasks。還沒讀完寫讀取中。
@@ -166,7 +166,9 @@ function AppBody(): ReactNode {
   // 首頁、任務頁、決定頁共用同一個重讀，也自己算現在。其他頁不用。
   // 兩頁重讀不會洗掉輸入框的字：頁面不重掛，只是 tasks 換成新陣列。
   const onHome = ready !== null && route.page === "home" && !isMobile;
-  const polling = ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage");
+  // 手機只有待決定頁與產線頁接重讀；其他手機頁不接，輸入框不會被洗掉。
+  const onMobileLive = ready !== null && isMobile && (rawRoute.page === "m-home" || rawRoute.page === "m-line");
+  const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage"));
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
   const poll = usePoll({ active: polling, info: ready?.info ?? null, readAtOnce: needsPoll, tasks: ready?.tasks ?? null });
@@ -198,7 +200,7 @@ function AppBody(): ReactNode {
   );
   // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
   // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
-  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome, `${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
+  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome || onMobileLive,`${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
   const quota = poll.rate ? quotaFromRate(poll.rate, Date.now()) : fetchedQuota;
   // 用量頁的第三區：跟著同一條重讀，每一輪結束讀一次，不另起計時器。
   const usageTick = `${poll.status}|${poll.lastOk ?? ""}`;
@@ -233,7 +235,9 @@ function AppBody(): ReactNode {
   if (isMobile) {
     // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就傳 null，不當 0。
     const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
-    const pending = ready === null || tasksFailed ? null : waitingCards(ready.tasks).length;
+    const pending = ready === null || tasksFailed ? null : waitingCards(pageTasks).length;
+    // 第一次重讀回來之前 clockNow 是空的，先用打開時的 now。
+    const mobileNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
     const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
       <MobileShell info={ready?.info ?? null} route={rawRoute} feed={feed} pending={pending}>
         {regs}
@@ -261,7 +265,7 @@ function AppBody(): ReactNode {
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
-        return shell(<MobileLine tasks={ready?.tasks ?? null} now={ready?.info.now ?? ""} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />, homeRegs);
+        return shell(<MobileLine tasks={ready === null ? null : pageTasks} now={mobileNow} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />, homeRegs);
       case "m-done":
         return shell(
           <MobileDone tasks={ready?.tasks ?? null} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />,
@@ -271,7 +275,7 @@ function AppBody(): ReactNode {
           </>,
         );
       default:
-        return shell(<MobileHomeRoute load={load} />, homeRegs);
+        return shell(<MobileHomeRoute load={load} tasks={ready === null ? null : pageTasks} now={mobileNow} />, homeRegs);
     }
   }
   // 還沒 ready，或讀失敗：停在讀取畫面。
