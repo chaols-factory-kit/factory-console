@@ -328,11 +328,13 @@ describe("手機規格頁跟著重讀", () => {
     await type(reasonBox(m.host), "字");
     await m.reread(1);
     expect(m.host.querySelector("[aria-label='重讀失敗']")).not.toBeNull();
+    expect(m.host.querySelector(".stale-banner")!.parentElement!.classList.contains("m-spec-banners")).toBe(true);
     expect(m.host.textContent).toContain("設計全文");
     expect(m.host.textContent).not.toContain("讀不到：");
     expect(reasonBox(m.host).value).toBe("字");
     await m.reread(2);
     expect(m.host.querySelector("[aria-label='重讀失敗']")).toBeNull();
+    expect(m.host.querySelector(".m-spec-banners")?.childElementCount ?? 0).toBe(0);
     expect(m.host.textContent).toContain("新的設計全文");
     expect(reasonBox(m.host).value).toBe("字");
   });

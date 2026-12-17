@@ -18,12 +18,13 @@
   - _Boundary: 一律中級_
 - 驗證站證據：桌面首頁、手機首頁、手機規格頁重讀失敗時橫幅是橘框淡橘底，亮暗兩種主題各一張
 
-- [ ] 2. 間距
-- [ ] 2.1 拿掉橫幅自己的 margin，手機規格頁補間距
+- [x] 2. 間距
+- [x] 2.1 拿掉橫幅自己的 margin，手機規格頁補間距
   - `src/web/styles.css` 的 `.banner.stale-banner` 拿掉 `margin-bottom`，留下 `align-items: center`
   - `MobileSpec.tsx` 的 `StaleBanner` 外面包 `<div className="m-banners m-spec-banners">`
   - `src/web/mobile/mobile.css` 加 `.m-spec-banners { margin-bottom: 12px; }`
   - 可觀察完成狀態：`.banner.stale-banner` 的規則不含 `margin-bottom`；`MobileSpec` 重讀失敗時 `.stale-banner` 的父層帶 `m-spec-banners`，沒有重讀失敗時那個容器沒有內容（`:empty`，不占空間）；桌面與手機首頁的橫幅沒有任何自己的下方 margin，距離由 `Stack`、`.m-banners` 的間距決定。`npm test` 綠
+  - _偏離原計畫：規格寫容器常駐、沒失敗時是空的。常駐的空容器會排在「‹ 待決定」前面，讓「第一個內容元素是連到 #/m 的連結」那條既有測試失敗。改成 `rereadStale` 不是 `null` 才畫容器，沒失敗時畫面上一樣沒有占位_
   - _Requirements: 3.1, 3.2, 4.2_
   - _Boundary: 間距_
 - 驗證站證據：桌面首頁橫幅與狀態卡片的距離與其他相鄰區塊相同；手機規格頁橫幅與下面內容不黏在一起

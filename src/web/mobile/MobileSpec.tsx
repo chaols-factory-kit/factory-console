@@ -125,7 +125,11 @@ export function MobileSpec({
   const top = (
     <>
       {banners === undefined ? null : <MobileBanners {...banners} relations={relations} />}
-      <StaleBanner stale={rereadStale} intervalMs={banners?.intervalMs ?? POLL_INTERVAL_MS} />
+      {rereadStale === null ? null : (
+        <div className="m-banners m-spec-banners">
+          <StaleBanner stale={rereadStale} intervalMs={banners?.intervalMs ?? POLL_INTERVAL_MS} />
+        </div>
+      )}
     </>
   );
 
