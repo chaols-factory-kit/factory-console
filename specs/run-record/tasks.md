@@ -27,8 +27,8 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 型別與合成_
 
-- [ ] 2. 還在不在跑與 Docker 退路
-- [ ] 2.1 找這一輪的容器、判斷還在不在、讀 Docker log
+- [x] 2. 還在不在跑與 Docker 退路
+- [x] 2.1 找這一輪的容器、判斷還在不在、讀 Docker log
   - 新增 `src/server/docker/run-state.ts`：`findRunContainer`、`dockerLogOf`。在 `docker.ts` 把 `runErrorReason`、`failedReason`、`ID_RE` 加 `export`（內容不動）
   - 只下 `ps`、`inspect`、`logs`；`alive` 依 design 6.2 的表
   - 可觀察完成狀態：用假的 `DockerRun`，在跑的容器得到 `running`、已結束或沒有符合的得到 `gone`、`ps` 逾時或連不上得到 `unknown`（不是 `gone`）；假的 `DockerRun` 收到的每一組參數第一個都是 `ps`、`inspect`、`logs` 之一；一次 `findRunContainer` 只下一組 `ps` 加 `inspect`，`dockerLogOf` 之外不下 `logs`；同站有兩個容器時挑啟動最早且不早於這一輪的那一個；掃 `run-state.ts` 原始碼沒有 `rm`、`kill`、`stop`、`exec`、`run`、`start` 等其他子指令字樣
