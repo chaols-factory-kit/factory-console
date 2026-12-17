@@ -31,7 +31,7 @@ export function usedBlocks(files: string[]): Set<string> {
 
 // 回傳每一個問題，一條一句，指出是哪一個區塊、哪一課。
 // 容許有說明、但前端沒有入口的區塊。說明留在 CONTEXT.md 給人讀。
-export const NO_ENTRY_OK: ReadonlySet<string> = new Set(["產線圖"]);
+export const NO_ENTRY_OK: ReadonlySet<string> = new Set(["產線圖", "重讀"]);
 
 export function coverageProblems(used: Set<string>, contextText: string): string[] {
   const { blocks, lessons } = parseBlockHelp(contextText);
@@ -63,7 +63,7 @@ describe("區塊說明覆蓋", () => {
   });
 
   it("把某一條區塊說明拿掉就失敗，並指出區塊名稱", () => {
-    for (const name of ["待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "重讀"]) {
+    for (const name of ["待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務"]) {
       const cut = context.replace(new RegExp(`#### ${name}\\n[\\s\\S]*?(?=\\n#### )`), "");
       expect(cut, name).not.toBe(context);
       const problems = coverageProblems(used, cut);
@@ -71,10 +71,11 @@ describe("區塊說明覆蓋", () => {
     }
   });
 
-  it("六個問號的名稱，前端都有用到", () => {
-    for (const name of ["待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "重讀"]) {
+  it("五個問號的名稱，前端都有用到；「重讀」的問號已拿掉", () => {
+    for (const name of ["待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務"]) {
       expect(used.has(name), name).toBe(true);
     }
+    expect(used.has("重讀")).toBe(false);
   });
 
   it("CONTEXT.md 多一條前端沒用的就失敗", () => {
