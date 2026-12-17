@@ -4531,3 +4531,12 @@ svg.tabler-icon {
     transition: none;
   }
 }
+/* 讀取占位塊的形狀。放在檔尾，不放在第一條 prefers-reduced-motion 之前。只有圓形用百分比，其餘形狀不用。 */
+.skel.pill {
+  border-radius: 9999px;
+}
+.skel.circle {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+}
