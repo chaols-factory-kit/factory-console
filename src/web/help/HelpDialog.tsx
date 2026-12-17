@@ -2,6 +2,7 @@ import { Modal } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import type { BlockHelp, BlockHelpResponse } from "../../shared/model.ts";
 import { InlineText } from "../detail/inline-text.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
 
 type State =
@@ -109,7 +110,12 @@ export function HelpDialog({
   }, [block, nonce]);
 
   let content: ReactNode;
-  if (state.phase === "loading") content = <p>讀取中</p>;
+  if (state.phase === "loading")
+    content = (
+      <div role="status" aria-label="讀取中">
+        <Skel h={16} w="60%" />
+      </div>
+    );
   else if (state.phase === "error") content = <p role="alert">讀不到說明：{state.reason}</p>;
   else if (state.help === null) content = <p>這一區還沒有說明</p>;
   else if (state.help.plain !== undefined) content = <Body text={state.help.plain} />;
