@@ -1,0 +1,4 @@
+09:00:01  開始 模型 claude-sonnet-5-5
+09:00:02  載入 skill fac-triage
+09:00:30  判斷：簡單，貼 fac-ready
+09:00:31  結束 success

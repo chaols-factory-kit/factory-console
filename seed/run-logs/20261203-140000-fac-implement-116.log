@@ -1,0 +1,4 @@
+14:00:01  開始 模型 claude-sonnet-5-5
+14:00:20  環境變數 GH_TOKEN=synthetic-value-for-masking-demo
+14:00:21  上一行的值應該被遮掉
+14:00:40  結束 success

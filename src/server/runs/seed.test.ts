@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +32,77 @@ const entry = (file: string, over: Record<string, unknown> = {}) => ({
   result: "success",
   log: "saved",
   ...over,
+});
+
+describe("真的 seed/run-logs/", () => {
+  const REAL = join(import.meta.dirname, "..", "..", "..", "seed");
+  const ok = (task: number, n: number) => {
+    const r = readSeedRunLog(REAL, task, n);
+    if (r?.status !== "ok") throw new Error(`#${task} 第 ${n} 輪應該是 ok`);
+    return r;
+  };
+
+  it("沒有容器、有多輪存檔（112）：最新在前，各輪讀得到", () => {
+    const list = listSeedRuns(REAL, 112);
+    if (list.status !== "ok") throw new Error("expected ok");
+    expect(list.runs.map((r) => r.n)).toEqual([3, 2, 1]);
+    expect(list.runs.every((r) => r.log === "saved")).toBe(true);
+    expect(new Set(list.runs.map((r) => r.result)).size).toBeGreaterThan(1);
+    expect(ok(112, 3).lines.length).toBeGreaterThan(0);
+  });
+
+  it("有輪的紀錄而沒有 log 檔（113）", () => {
+    const list = listSeedRuns(REAL, 113);
+    if (list.status !== "ok") throw new Error("expected ok");
+    expect(list.runs.map((r) => r.log)).toEqual(["none"]);
+    expect(readSeedRunLog(REAL, 113, 1)).toEqual({ status: "none" });
+  });
+
+  it("完全沒有存檔也沒有容器（114）", () => {
+    expect(listSeedRuns(REAL, 114)).toEqual({ status: "ok", runs: [], more: false });
+  });
+
+  it("讀不到 Docker 而有存檔（109）", () => {
+    const list = listSeedRuns(REAL, 109);
+    if (list.status !== "ok") throw new Error("expected ok");
+    expect(list.runs.length).toBeGreaterThan(0);
+    expect(ok(109, 1).lines.length).toBeGreaterThan(0);
+  });
+
+  it("超過 200 行、很長的一行、空的、讀不到（115）", () => {
+    const list = listSeedRuns(REAL, 115);
+    if (list.status !== "ok") throw new Error("expected ok");
+    expect(list.runs.map((r) => [r.n, r.log])).toEqual([
+      [4, "unreadable"],
+      [3, "saved"],
+      [2, "saved"],
+      [1, "saved"],
+    ]);
+    const many = ok(115, 1);
+    expect(many.lines).toHaveLength(200);
+    expect(many.total).toBeGreaterThan(200);
+    expect(Math.max(...ok(115, 2).lines.map((l) => l.text.length))).toBeGreaterThan(1000);
+    expect(readSeedRunLog(REAL, 115, 3)).toEqual({ status: "empty" });
+    expect(readSeedRunLog(REAL, 115, 4)?.status).toBe("unreadable");
+  });
+
+  it("帶像憑證字串的存檔（116）：輸出看不到原字串", () => {
+    const out = JSON.stringify(ok(116, 1));
+    expect(out).not.toContain("synthetic-value-for-masking-demo");
+    expect(out).toContain("[已遮]");
+  });
+
+  it("contract.json 的 allowance 多了輪的時間欄，原有的項目沒少", () => {
+    const c = JSON.parse(readFileSync(join(REAL, "..", ".factory", "contract.json"), "utf8")) as {
+      allowance: { kind: string; value: string }[];
+    };
+    const values = c.allowance.map((a) => a.value);
+    for (const v of [".container-row .container-meta", ".log-at", ".loading-screen", ".age-badge", ".mc-age"]) {
+      expect(values).toContain(v);
+    }
+    expect(values).toContain(".saved-run-time");
+    expect(values).toContain(".saved-log-time");
+  });
 });
 
 describe("seed 版", () => {
