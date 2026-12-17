@@ -20,8 +20,8 @@
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: 初始資料_
 
-- [ ] 3. 規格站顯示
-- [ ] 3.1 規格站在任何狀態畫文件區
+- [x] 3. 規格站顯示
+- [x] 3.1 規格站在任何狀態畫文件區
   - `Spec.tsx`：非 `waiting` 時也畫 `SpecDocs`；非 `waiting` 寫讀取中、讀不到與原因、「這筆任務沒有規格。」
   - 移除「規格文件沒有讀（任務不在規格關卡）」
   - 非 `waiting` 不畫 `AnnotateEntry`、不畫 `SpecBar`

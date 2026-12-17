@@ -169,6 +169,16 @@ describe("分頁列", () => {
     expect(tabOf(host, "implement").getAttribute("aria-disabled")).toBeNull();
   });
 
+  it("簡單任務跳過的規格站能點，網址指到它就開它", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    expect(stationStates(t, null).stations.find((s) => s.key === "spec")?.status).toBe("skipped");
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/spec`);
+    expect(tabOf(host, "spec").getAttribute("aria-disabled")).toBeNull();
+    expect(selected(host)).toEqual(["spec"]);
+    // 其他不用走的站（例如主任務的審查）與還沒走到的站照舊不能點。
+    expect(tabOf(host, "review").getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("左右鍵只在能點的站之間移動", async () => {
     const t = walking("實作", ["分辨", "規格", "實作"]);
     const states = stationStates(t, null).stations;
