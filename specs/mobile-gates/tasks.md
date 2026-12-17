@@ -41,13 +41,13 @@
   - _Boundary: 共用零件_
   - 驗證：這一塊沒有可操作的畫面，證據指向測試
 
-- [ ] 3. 手機審查畫面
-- [ ] 3.1 server 的 `seen`
+- [x] 3. 手機審查畫面
+- [x] 3.1 server 的 `seen`
   - `actions.ts` 的 `/api/tasks/:number/reviewed` 讀選填的 `seen`，有就用 `freshTask(c, seen)`；不帶行為不變
   - 可觀察完成狀態：測試帶 `seen` 與現在的狀態標籤不同回 `STALE`；不帶時既有測試不改且仍綠
   - _Requirements: 2.4, 5.3_
   - _Boundary: 手機審查畫面_
-- [ ] 3.2 審查畫面
+- [x] 3.2 審查畫面
   - 新增 `MobileReview.tsx`，換掉空殼：頂端、風險說明全文（文字節點）、clean、讀不到、「看過了」、改動檔案（收起，展開才讀一次 diff）、評論欄（收起）、退回區、多個 PR 各一段
   - 「看過了」只在 `needsReviewed` 且不是 `handsOffToDesktop` 且風險說明讀得到時出現；`major` 與沒分級時不渲染（不是停用）
   - 評論去空白為空不送；送出前比對載入時與現在的狀態標籤，不同不送並寫「畫面已過期，請重新整理」；送出中三個按鈕停用；成功不用 `reloadPage`
@@ -55,6 +55,7 @@
   - 驗證站證據：手機寬度下，`normal` 格走完審查「看過了」；`major` 格只有說明與連結；退回展開與確認
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 4.3, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 手機審查畫面_
+  - _偏離原計畫：`MobileStepBack` 多了兩個選填屬性（`disabled`、`onBusy`），讓「送出中三個按鈕停用」能跨元件成立；`needsReviewed` 的 parent 型別放寬成只要有 `gate_labels`，行為不變。_
 
 - [x] 4. 手機驗證畫面
 - [x] 4.1 驗證畫面

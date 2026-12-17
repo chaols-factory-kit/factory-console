@@ -340,6 +340,7 @@ function AppBody(): ReactNode {
             failure={mobileFailure(load)}
             number={rawRoute.number}
             repo={ready?.info.repo ?? ""}
+            parentOf={handling.parent}
           />,
           tasksReg,
         );

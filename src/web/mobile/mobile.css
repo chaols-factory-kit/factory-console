@@ -714,6 +714,29 @@ button.m-status-card {
   min-height: 48px;
 }
 
+/* 手機審查畫面。 */
+.m-review {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-review button,
+.m-review summary {
+  min-height: 48px;
+}
+
+.m-review summary {
+  display: flex;
+  align-items: center;
+}
+
+.m-review textarea {
+  min-height: 96px;
+}
+
 /* 手機驗證畫面。 */
 .m-verify {
   min-width: 0;

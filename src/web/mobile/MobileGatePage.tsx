@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
-import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
+import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { MobileReview } from "./MobileReview.tsx";
 import { MobileVerify } from "./MobileVerify.tsx";
 
 export type GateKind = "review" | "verify";
@@ -18,23 +19,6 @@ const BACK = (
   </a>
 );
 
-function Heading({ task }: { task: Task }): ReactNode {
-  const view = useSubtask(task);
-  return (
-    <h2>
-      #{task.number}
-      {view.of === null ? null : (
-        <>
-          {" "}
-          <OfParent of={view.of} link={false} />
-        </>
-      )}
-      {"　"}
-      {view.shown}
-    </h2>
-  );
-}
-
 // 審查與驗證兩個手機畫面共用的外殼。先放空殼：之後的塊換掉裡面那一段。
 // 任務標題是別人寫的，一律當文字節點放。
 export function MobileGatePage({
@@ -43,13 +27,17 @@ export function MobileGatePage({
   failure,
   number,
   repo = "",
+  parentOf = () => null,
 }: {
   kind: GateKind;
   tasks: Task[] | null;
   failure: string | null;
   number: number | null;
   repo?: string;
+  // 主任務。判「看過了」要不要出現時，沿用主任務的模式。
+  parentOf?: (task: Task) => Pick<Task, "gate_labels"> | null;
 }): ReactNode {
+  const settings = useGateSettingsContext();
   const name = kind === "review" ? "審查" : "驗證";
   if (failure !== null) {
     return (
@@ -88,11 +76,13 @@ export function MobileGatePage({
       </section>
     );
   }
-  if (kind === "verify") return <MobileVerify task={task} repo={repo} />;
-  return (
-    <section aria-label={name}>
-      {BACK}
-      <Heading task={task} />
-    </section>
-  );
+  if (kind === "review") {
+    return (
+      <section aria-label={name}>
+        {BACK}
+        <MobileReview key={task.number} task={task} repo={repo} settings={settings} parent={parentOf(task)} />
+      </section>
+    );
+  }
+  return <MobileVerify task={task} repo={repo} />;
 }
