@@ -72,6 +72,7 @@ export function Spec({
   waiting,
   login,
   onSpecDone,
+  doc = null,
 }: {
   task: Task;
   tasks: Task[];
@@ -80,8 +81,10 @@ export function Spec({
   waiting: boolean;
   login: string;
   onSpecDone: () => void;
+  // 網址指定開哪一份。沒指定就照原本的預設。
+  doc?: DocTab | null;
 }): ReactNode {
-  const [picked, setPicked] = useState<DocTab | null>(null);
+  const [picked, setPicked] = useState<DocTab | null>(doc);
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const decisions = decisionsFor(task, "spec");
   const tab = feature === null ? "requirements" : (picked ?? defaultTab(feature));

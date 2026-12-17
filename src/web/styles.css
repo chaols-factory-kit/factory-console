@@ -1870,6 +1870,58 @@
   margin: 4px 0 8px;
   font-size: 13px;
 }
+/* 任務頁三欄（task-three-columns 第 2 塊）。左右欄固定，只有中間捲。 */
+.three-col-head-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.three-col-head-status {
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.three-col-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+.three-col-left,
+.three-col-right {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.three-col-mid {
+  min-width: 0;
+}
+.step-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.step-tab {
+  border-bottom: 0;
+  border-left: 3px solid transparent;
+  white-space: normal;
+  text-align: left;
+}
+.step-tab.line-tab-selected {
+  border-left-color: #6741d9;
+  text-decoration: none;
+  font-weight: 600;
+}
+.step-tab-doc {
+  padding-left: 28px;
+}
 .task-head-body {
   white-space: pre-wrap;
   margin: 4px 0;

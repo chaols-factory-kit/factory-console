@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
 import { TaskPage } from "./task/TaskPage.tsx";
-import { pageStation } from "./task/stepHref.ts";
 import { useFullTask } from "./detail/useFullTask.ts";
 import { useGlossary } from "./detail/useGlossary.ts";
 import { useSpec } from "./detail/useSpec.ts";
@@ -97,7 +96,7 @@ function TaskRoute(props: {
       glossary={glossary}
       spec={spec}
       loading={props.loading}
-      station={pageStation(props.station)}
+      station={props.station}
     />
   );
 }
