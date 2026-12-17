@@ -220,6 +220,15 @@ describe("手機三處不橫向捲動（寬度斷言）", () => {
     expect(/\.ul-m\s*\{[^}]*overflow-wrap:\s*anywhere/.test(logCss)).toBe(true);
   });
 
+  it("手機更新日誌兩邊不再自己留 20px，只留外殼的 16px", () => {
+    expect(/\.ul-m\.update-log\s*\{[^}]*padding-left:\s*0[^}]*padding-right:\s*0/.test(logCss)).toBe(true);
+    expect(/\.update-log\s*\{[^}]*padding:\s*16px 20px 48px/.test(logCss)).toBe(true);
+  });
+
+  it("證據縮圖的框線不被 .update-log button 的 border: 0 蓋掉", () => {
+    expect(/\.update-log button\.ul-thumb\s*\{[^}]*border:\s*1px solid var\(--ul-line/.test(logCss)).toBe(true);
+  });
+
   it("規格頁與規格站的表格、程式碼在自己裡面捲", () => {
     expect(/\.update-log-detail\.ul-m pre[^{]*\{[^}]*overflow-x:\s*auto/.test(logCss)).toBe(true);
     expect(/\.m-shell \.spec-docs pre[^{]*\{[^}]*overflow-x:\s*auto/.test(mobileCss)).toBe(true);
