@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { POLL_INTERVAL_MS } from "../../shared/poll.ts";
+import { StaleBanner } from "../poll/StaleBanner.tsx";
+import type { PollStamp } from "../poll/stamps.ts";
+import type { Stale } from "../poll/usePoll.ts";
+import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
 import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
@@ -51,9 +56,27 @@ function RelationBlock({ rel }: { rel: ReturnType<typeof relationOf> }): ReactNo
 
 // 手機規格關卡：一道文件全文加核准與退回。送出走電腦版同一組函式與同一條路由。
 // 標題與全文是別人寫的，一律當文字節點放。
-export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Task[] | null; relations: RelationsState }): ReactNode {
+// banners 與 readAt 選填：重讀成功時間一變就再讀一次規格（2.1、2.2）。
+export function MobileSpec({
+  name,
+  tasks,
+  relations,
+  banners,
+  readAt = null,
+}: {
+  name: string;
+  tasks: Task[] | null;
+  relations: RelationsState;
+  banners?: MobileBannersProps;
+  readAt?: PollStamp | null;
+}): ReactNode {
   const [feature, setFeature] = useState<SpecFeature | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // 已有規格之後重讀失敗：保留舊的，改出橫幅。
+  const [rereadStale, setRereadStale] = useState<Stale | null>(null);
+  const seq = useRef(0);
+  const hasFeature = useRef(false);
+  const lastOkAt = useRef("");
   const [picked, setPicked] = useState<DocTab | null>(null);
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState(false);
@@ -65,22 +88,46 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   const outerRetry = useRelationsRetry();
 
   const load = useCallback(async (): Promise<SpecFeature | null> => {
+    // 每次請求一個遞增序號；不是最新的回應丟掉，卸載後也不處理。
+    const mine = ++seq.current;
     try {
       const res = await fetch(`/api/specs/${encodeURIComponent(name)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const f = (await res.json()) as SpecFeature;
+      if (mine !== seq.current) return f;
+      hasFeature.current = true;
+      lastOkAt.current = new Date().toISOString();
       setFeature(f);
       setLoadError(null);
+      setRereadStale(null);
       return f;
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e));
+      if (mine !== seq.current) return null;
+      const reason = e instanceof Error ? e.message : String(e);
+      if (hasFeature.current) setRereadStale({ at: lastOkAt.current, reason });
+      else setLoadError(reason);
       return null;
     }
   }, [name]);
 
   useEffect(() => {
+    void readAt; // 重讀成功時間一變就再讀一次；已有規格時不回到讀取中
     void load();
-  }, [load]);
+  }, [load, readAt]);
+
+  useEffect(
+    () => () => {
+      seq.current += 1;
+    },
+    [],
+  );
+
+  const top = (
+    <>
+      {banners === undefined ? null : <MobileBanners {...banners} relations={relations} />}
+      <StaleBanner stale={rereadStale} intervalMs={banners?.intervalMs ?? POLL_INTERVAL_MS} />
+    </>
+  );
 
   // 登記：規格讀到或失敗；來源任務已關的話，它的關係也讀完。
   useReadyWhen("spec", feature !== null || loadError !== null);
@@ -89,6 +136,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   if (loadError !== null) {
     return (
       <section>
+        {top}
         {BACK}
         <p role="alert">讀不到：{loadError}</p>
       </section>
@@ -97,6 +145,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   if (feature === null) {
     return (
       <section>
+        {top}
         {BACK}
         <p>讀取中</p>
       </section>
@@ -149,6 +198,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   if (states === null) {
     return (
       <section>
+        {top}
         {BACK}
         {head}
       </section>
@@ -158,6 +208,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   if (gate === null) {
     return (
       <section>
+        {top}
         {BACK}
         {head}
         {done ? <p role="status">成功：已送出</p> : null}
@@ -169,6 +220,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
   if (!doc) {
     return (
       <section>
+        {top}
         {BACK}
         {head}
         <p role="alert">{gate}.md 讀不到，所以不顯示核准與退回</p>
@@ -192,6 +244,7 @@ export function MobileSpec({ name, tasks, relations }: { name: string; tasks: Ta
 
   return (
     <section>
+      {top}
       {BACK}
       {head}
       {done ? <p role="status">成功：已送出</p> : null}
