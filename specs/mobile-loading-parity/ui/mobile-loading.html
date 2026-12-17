@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機版讀取畫面（方案）</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f3f4f6; }
+  .bar { padding: 8px 12px; background: #333; color: #fff; font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .bar button { font-size: 12px; }
+  .phone { width: 100%; max-width: 390px; margin: 12px auto; background: #fff; min-height: 640px; position: relative; box-sizing: border-box; padding: 0 16px 72px; border: 1px solid #d1d9e0; }
+  .top { height: 48px; display: flex; align-items: center; border-bottom: 1px solid #d1d9e0; margin: 0 -16px; padding: 0 16px; font-weight: 700; }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; border-top: 1px solid #d1d9e0; display: flex; justify-content: space-around; align-items: center; font-size: 12px; color: #59636e; }
+  .loading-screen { --ok:#1a7f37; --run:#0969da; --bad:#cf222e; --dim:#59636e; --line:#d1d9e0; --panel:#fff; --bar:#e6eaef; padding: 20px 0; }
+  .brand { font-size: 12px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+  h1 { margin: 6px 0 2px; font-size: 22px; }
+  .repo { color: var(--dim); font-size: 13px; word-break: break-all; min-height: 18px; }
+  .progress { margin: 18px 0 8px; height: 12px; border-radius: 6px; background: var(--bar); overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--run); width: 0; transition: width .2s linear; }
+  .pct { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); }
+  .now { margin-top: 12px; display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+  .now .sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim); }
+  .now .cnt { margin-left: auto; font-family: ui-monospace, monospace; font-size: 12px; color: var(--dim); }
+  .toggle { margin-top: 14px; padding: 8px 0; font-size: 13px; color: var(--dim); background: none; border: 0; }
+  .list { border: 1px solid var(--line); border-radius: 10px; }
+  .row { display: grid; grid-template-columns: 20px minmax(0,1fr) auto; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+  .row:first-child { border-top: 0; }
+  .row .sub { display: block; font-size: 12px; color: var(--dim); }
+  .row .meta { font-family: ui-monospace, monospace; font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .row.done .ic { color: var(--ok); } .row.run .ic, .row.run .meta { color: var(--run); }
+  .row.fail .ic, .row.fail .name, .row.fail .meta { color: var(--bad); }
+  .why { grid-column: 2 / 4; padding: 8px; border: 1px solid var(--bad); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+  .tip { margin-top: 20px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .tip b { display: block; font-size: 16px; color: #111; margin-bottom: 4px; }
+  .failnote { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 8px; color: var(--bad); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="bar">方案控制列（不是產品的一部分）：
+  <button data-s="run">讀取中</button><button data-s="many">很多筆</button><button data-s="fail">失敗</button><button data-s="long">很長的字</button>
+  <label><input type="checkbox" id="open"> 展開詳細</label>
+</div>
+<div class="phone">
+  <div class="top">factory-console</div>
+  <div class="loading-screen" id="ls"></div>
+  <div class="nav"><span>決定</span><span>產線</span><span>已完成</span><span>更多</span></div>
+</div>
+<script>
+const rows = [
+  ["控制台設定","看哪個 repo、有沒有 GitHub 權杖"],["任務清單","GitHub 上的每一筆任務"],["PR 與 CI 狀態","每個 PR 的審查、留言、CI"],
+  ["規格檔案","specs/ 底下的每一份文件"],["動作紀錄","筆電上的動作紀錄檔"],["每筆任務走過的路","每一筆任務的標籤與留言"],["任務之間的關係","拆分、先後、衍生"]];
+const scen = {
+  run:  { pct: 42, repo: "owner/factory-console", t: "3.2", st: ["done","done","run","run","wait","wait","wait"], cnt: [null,"48 筆","7／12","3／9",null,null,null] },
+  many: { pct: 61, repo: "owner/factory-console", t: "8.7", st: ["done","done","done","done","done","run","wait"], cnt: [null,"1,512 筆","340 筆","210 筆","1,204 筆","812／1,512",null] },
+  fail: { pct: 30, repo: "owner/factory-console", t: "5.0", st: ["done","done","fail","run","wait","wait","wait"], cnt: [null,"48 筆","失敗於 3／12",null,null,null,null], fail: true, why: "HttpError: Bad credentials" },
+  long: { pct: 15, repo: "very-long-owner-name/a-very-long-repository-name-for-the-factory-console-product", t: "1.1", st: ["done","run","wait","wait","wait","wait","wait"], cnt: [null,null,null,null,null,null,null] },
+};
+const icon = { done: "✓", run: "◐", wait: "○", fail: "✕" };
+function draw(k) {
+  const s = scen[k], open = document.getElementById("open").checked;
+  const cur = s.st.indexOf("run") >= 0 ? s.st.indexOf("run") : 0;
+  document.getElementById("ls").innerHTML = `
+    <div class="brand">factory-console</div>
+    <h1>${s.fail ? "讀取失敗" : "正在讀取工廠"}</h1>
+    <div class="repo">${s.repo}</div>
+    <div class="progress"><i style="width:${s.pct}%;${s.fail ? "background:var(--bad)" : ""}"></i></div>
+    <div class="pct"><strong>${s.pct}%</strong><span>${s.t} 秒</span></div>
+    <div class="now"><span class="ic">${icon[s.st[cur]]}</span><span>${rows[cur][0]}</span><span class="sub">${rows[cur][1]}</span><span class="cnt">${s.cnt[cur] || ""}</span></div>
+    <button class="toggle">${open ? "▾" : "▸"} 詳細　${s.st.filter(x => x === "done").length}／7</button>
+    ${open ? `<div class="list">${rows.map((r, i) => `<div class="row ${s.st[i]}"><span class="ic">${icon[s.st[i]]}</span><span class="name">${r[0]}<span class="sub">${r[1]}</span></span><span class="meta">${s.cnt[i] || ""}</span>${s.st[i] === "fail" ? `<div class="why">${s.why}</div>` : ""}</div>`).join("")}</div>` : ""}
+    ${s.fail ? `<div class="failnote">有一項讀失敗，控制台停在這裡。原因在紅色那一行下面。修好之後，重新整理瀏覽器再試一次。</div>` : ""}
+    <div class="tip"><b>任務</b>一筆要做的事，在 GitHub 上是一個 issue。</div>`;
+}
+let cur = "run";
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { cur = b.dataset.s; draw(cur); });
+document.getElementById("open").onchange = () => draw(cur);
+draw(cur);
+</script>
+</body>
+</html>
