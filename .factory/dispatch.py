@@ -41,7 +41,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 _here = Path(__file__).resolve().parent
 sys.path.insert(0, str(_here if (_here / "sandbox.py").is_file() else _here.parent / "template" / ".factory"))
-import sandbox  # noqa: E402
+try:
+    import sandbox  # noqa: E402
+except ModuleNotFoundError:
+    # 控制台單獨載入這一份讀 DISPATCH，旁邊不一定有它。載入得了，但不派。
+    sandbox = None
 
 # 標籤 → 載入哪一份 skill。None 表示刻意不派工。
 DISPATCH = {
@@ -393,10 +397,10 @@ SHA_DIR_RE = re.compile(r"^[0-9a-f]{7}$")
 HALT_REASONS = {
     "github-quota": "GitHub 額度低於門檻",
     "usage-limit": "撞到用量上限，冷卻中",
-    "code-changed": "派工的程式換了新版，等手上的工人結束",
+    "code-changed": "dispatch.py 換了新版，等手上的工人結束",
     "max-starts": "這一次 run 起的工人到上限了",
-    # 代號是控制台認的，執行層換了別種也叫這個名字。
-    "docker-down": "執行層連不到，工人起不來",
+    # 代號與這句字控制台都照抄，測試比對一字不差。執行層換了別種再兩邊一起改。
+    "docker-down": "Docker 連不到，工人起不來",
     "github-app": "設了 GitHub App 卻換不到權杖",
 }
 
@@ -918,6 +922,8 @@ def sandbox_down(conf):
     開機後 cron 可能比執行層先好。不先看的話工人起不來，記成失敗，要人出手，而工人沒有錯。"""
     if not container_skills(conf):
         return None
+    if sandbox is None:
+        return "找不到 .factory/sandbox.py，不知道怎麼起 container"
     try:
         return sandbox.pick(conf).down()
     except ValueError as e:
@@ -4387,7 +4393,7 @@ def settle(running, results):
 def code_hash():
     """這支程式與執行層那一份在磁碟上的內容。升級換掉哪一份，接力都看得到（腳手架 #176）。"""
     try:
-        both = b"".join(Path(f).resolve().read_bytes() for f in (__file__, sandbox.__file__))
+        both = b"".join(Path(f).resolve().read_bytes() for f in (__file__, sandbox and sandbox.__file__) if f)
         return hashlib.sha256(both).hexdigest()
     except OSError:
         return None
