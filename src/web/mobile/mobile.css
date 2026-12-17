@@ -353,6 +353,75 @@ a.m-card:focus-visible {
   color: var(--mantine-color-red-6, #fa5252);
 }
 
+/* 現況卡展開 */
+button.m-status-card {
+  align-items: flex-start;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-status-card-open {
+  border: 2px solid var(--mantine-color-blue-6, #228be6);
+  background: var(--mantine-color-blue-light, rgba(34, 139, 230, 0.1));
+}
+
+.m-card-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 8px;
+}
+
+.m-card-items-title {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.m-card-empty {
+  margin: 0;
+  font-size: 14px;
+}
+
+.m-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--mantine-color-default-border, #dee2e6);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.m-card-num {
+  flex: none;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.m-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.m-card-pill {
+  flex: none;
+  max-width: 40%;
+  font-size: 12px;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+
 /* 底部固定分頁列：約 56px，五格等寬。 */
 .m-tabs {
   position: fixed;
