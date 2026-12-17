@@ -20,6 +20,8 @@ export function neededKeys(route: Route): LoadKey[] {
     case "m-specs":
     case "m-spec-view":
     case "m-more":
+    case "m-new-task":
+    case "m-dispatch":
       return [];
     case "update-log":
     case "update-log-item":

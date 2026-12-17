@@ -5,6 +5,8 @@
     "note": "起一個工人。{skill} 換成 skill 的名字，{task} 換成任務編號。那支腳本是這座工廠自己的 —— 換 harness 只改它。環境變數 FAC_WORKER_CMD 蓋過這一格。",
     "fresh_process_per_round": true,
     "container": {
+      "sandbox": "docker",
+      "sandbox_note": "執行層用哪一種。現在只有 docker。填了不認得的，派工印出原因、不派。要加一種就改腳手架的 .factory/sandbox.py，不在工廠裡改。見腳手架的 docs/factory.md 5.5.5.2",
       "image": "factory-worker:node26",
       "build": "python3 .factory/ci.py build",
       "skills": [

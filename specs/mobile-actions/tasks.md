@@ -1,7 +1,7 @@
 # 實作任務 — mobile-actions
 
-- [ ] 1. 路由與入口
-- [ ] 1.1 兩條手機路由與頁面外殼
+- [x] 1. 路由與入口
+- [x] 1.1 兩條手機路由與頁面外殼
   - `route.ts` 加 `m-new-task`、`m-dispatch` 與 `#/m/new-task`、`#/m/dispatch`（結尾斜線可有可無）
   - `pageNeeds.ts`、`navModel.ts`、`MobileShell.tsx` 的 `tabOf` 各補兩條新路由
   - 新增 `MobileActionPage.tsx`：內容區最上面一行返回連結「更多」，指向 `#/m/more`，沿用 `.m-back`
@@ -9,7 +9,7 @@
   - 可觀察完成狀態：`parseRoute` 對兩個網址回對的 `Route`；`neededKeys` 回 `[]`；`tabOf` 回 `more`；兩頁渲染出一個指向 `#/m/more` 的返回連結；電腦寬度下兩個網址仍落在首頁
   - _Requirements: 1.2, 1.4, 1.5, 1.6, 1.7_
   - _Boundary: 路由與入口_
-- [ ] 1.2 更多頁的兩列入口
+- [x] 1.2 更多頁的兩列入口
   - `MobileMore.tsx` 最上面依序加「新任務」「跑派工」兩列，連到上面兩個網址，沿用 `.m-more-item`
   - 頂端與底部分頁列不動
   - 可觀察完成狀態：更多頁的第一列是「新任務」、第二列是「跑派工」，各自的 `href` 對；分頁列仍是五格、頂端沒有新連結；既有的更多頁列數測試改成多兩列後綠

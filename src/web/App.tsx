@@ -37,6 +37,7 @@ import { MobileDone } from "./mobile/MobileDone.tsx";
 import type { MobileBannersProps } from "./mobile/MobileBanners.tsx";
 import { MobileLine } from "./mobile/MobileLine.tsx";
 import { MobileHome,useSpecRefs, waitingCards } from "./mobile/MobileHome.tsx";
+import { MobileActionPage } from "./mobile/MobileActionPage.tsx";
 import { MobileMore } from "./mobile/MobileMore.tsx";
 import { MobileShell } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
@@ -235,7 +236,7 @@ function AppBody(): ReactNode {
   const usageTick = `${poll.status}|${poll.lastOk ?? ""}`;
   // 選單的用量：選單開著才讀，每 10 秒。持有者在這裡，與路由無關，每一頁一樣。
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuUsage = useUsage(menuOpen);
+  const menuUsage = useUsage(menuOpen || (isMobile && rawRoute.page === "m-more"));
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
@@ -320,6 +321,9 @@ function AppBody(): ReactNode {
         return shell(<MobileAnswerRoute load={load} number={rawRoute.number} tasks={ready === null ? null : pageTasks} banners={mobileBanners} />, tasksReg);
       case "m-more":
         return shell(<MobileMore />, <ReadyWhen k="now" done />);
+      case "m-new-task":
+      case "m-dispatch":
+        return shell(<MobileActionPage />, <ReadyWhen k="now" done />);
       case "m-specs":
         return shell(<MobileSpecs />);
       case "m-spec-view":

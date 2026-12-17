@@ -54,7 +54,7 @@ function seedCacheNumber(source: Source | undefined, raw: string | undefined): n
   return source === "seed" && raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
-const WAITING_REASON_MAX = 80;
+const WAITING_REASON_MAX = 300;
 
 // design 6.1 規則 1–5。關掉的、沒有那一筆、標籤對不上都不填。reason 只當字串。
 function toWaitingNote(
@@ -71,7 +71,12 @@ function toWaitingNote(
   const first = (typeof rec.reason === "string" ? rec.reason : "").split(/\r?\n/)[0]?.trim() ?? "";
   const chars = Array.from(first);
   const reason = chars.length > WAITING_REASON_MAX ? `${chars.slice(0, WAITING_REASON_MAX).join("")}…` : first;
-  return { code: rec.code, human: rec.human, reason };
+  return {
+    code: rec.code,
+    human: rec.human,
+    reason,
+    ...(typeof rec.cause === "string" && rec.cause !== "" ? { cause: rec.cause } : {}),
+  };
 }
 
 function toTask(

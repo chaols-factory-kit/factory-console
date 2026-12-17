@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QuotaLine, UsageResponse } from "../../shared/model.ts";
+import { hhmm } from "../usage/format.ts";
 import { abbrev, usageMenuModel } from "./usageMenuModel.ts";
 
 const q = (used: number, limit = 5000, extra: Partial<Extract<QuotaLine, { state: "ok" }>> = {}): QuotaLine => ({
@@ -131,6 +132,23 @@ describe("usageMenuModel：REST／GraphQL", () => {
     expect(r.text).toBe("讀取失敗");
     expect(r.pct).toBeNull();
     expect(row(usageMenuModel(base({ quota: { rest: q(0), graphql: { state: "none" } } }), false), "graphql").pct).toBeNull();
+  });
+  it("reset：REST、GraphQL 讀得到時帶重置時間；asOf 只在 GraphQL 過舊時帶", () => {
+    const m = usageMenuModel(base(), false);
+    expect(row(m, "rest").reset).toBe(hhmm("2026-12-11T11:40:00Z"));
+    expect(row(m, "graphql").reset).toBe(hhmm("2026-12-11T11:40:00Z"));
+    expect(row(m, "graphql").asOf).toBeUndefined();
+    const stale = row(usageMenuModel(base({ quota: { rest: q(0), graphql: q(3000, 5000, { as_of: "2026-12-11T11:12:00Z", stale: true }) } }), false), "graphql");
+    expect(stale.asOf).toBe(hhmm("2026-12-11T11:12:00Z"));
+    const fresh = row(usageMenuModel(base({ quota: { rest: q(0), graphql: q(3000, 5000, { as_of: "2026-12-11T11:12:00Z" }) } }), false), "graphql");
+    expect(fresh.asOf).toBeUndefined();
+  });
+  it("reset、asOf：failed、沒有資料、其他列都不帶", () => {
+    const m = usageMenuModel(base({ quota: { rest: { state: "failed" }, graphql: { state: "none" } } }), false);
+    for (const k of ["rest", "graphql", "workers", "cpu", "memory"]) {
+      expect(row(m, k).reset).toBeUndefined();
+      expect(row(m, k).asOf).toBeUndefined();
+    }
   });
 });
 

@@ -8,6 +8,8 @@ export interface WaitingRecord {
   code: string;
   human: boolean;
   reason: string;
+  // 派工給的原因代號。只收字串，其他型別當作沒有。
+  cause?: string;
 }
 
 // seed 模式讀 seed/ 底下的對應檔案，其他讀 local_path 底下的。
@@ -41,6 +43,7 @@ export function readDispatchWaiting(path: string): Record<number, WaitingRecord>
       code: r.code,
       human: r.human,
       reason: typeof r.reason === "string" ? r.reason : "",
+      ...(typeof r.cause === "string" ? { cause: r.cause } : {}),
     };
   }
   return out;
