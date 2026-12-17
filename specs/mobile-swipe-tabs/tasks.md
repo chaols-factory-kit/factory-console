@@ -22,8 +22,8 @@
   - _Requirements: 1.1, 1.7, 1.8, 2.3, 3.1, 3.2, 5.1, 5.3_
   - _Boundary: B. 窗格外殼_
 
-- [ ] 3. C. 背景預讀隔壁
-- [ ] 3.1 隔壁頁掛進隔壁窗格並隔離登記
+- [x] 3. C. 背景預讀隔壁
+- [x] 3.1 隔壁頁掛進隔壁窗格並隔離登記
   - `src/web/App.tsx`：把五個分頁根路由那幾支抽成 `pageForTab(tab)`，目前窗格與隔壁窗格共用；目前頁 `ready` 之後才掛左右隔壁，掛過的不卸載、不重掛
   - `src/web/ready/ReadyRegistry.tsx`：加隔壁窗格用的隔離登記，裡面的 `ReadyWhen`、`useIsReady` 不影響目前頁
   - `closedToRead`：目前頁的隔壁是已完成時也讀已關任務的關係，key 不變不重讀

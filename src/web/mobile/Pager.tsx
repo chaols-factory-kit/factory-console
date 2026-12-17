@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { Tab } from "./MobileShell.tsx";
+import { PaneReady } from "../ready/ReadyRegistry.tsx";
 import { useSwipePager } from "./useSwipePager.ts";
 
 // 五個分頁的順序，與底部分頁列一致。
@@ -24,10 +25,16 @@ function prefersReducedMotion(): boolean {
 export function Pager({
   tab,
   hrefOf,
+  ready = false,
+  renderTab,
   children,
 }: {
   tab: Tab;
   hrefOf: (tab: Tab) => string;
+  // 目前這一頁 ready 了沒。ready 之後才掛隔壁。
+  ready?: boolean;
+  // 隔壁分頁的頁面。沒給就是空殼。
+  renderTab?: (tab: Tab) => ReactNode;
   children: ReactNode;
 }): ReactNode {
   const { prev, next } = neighborsOf(tab);
@@ -84,14 +91,35 @@ export function Pager({
   const offset = dragging ? `calc(-100% + ${dragX}px)` : `calc(-100% - ${(settling ?? 0) * 100}%)`;
   const style: CSSProperties = { transform: `translateX(${offset})` };
 
+  // 掛過的窗格留著不卸載。目前頁 ready 之後才把左右隔壁加進來（讀完目前這一頁才讀隔壁）。
+  const [mounted, setMounted] = useState<ReadonlySet<Tab>>(() => new Set([tab]));
+  useEffect(() => {
+    const want = [tab, ...(ready && renderTab !== undefined ? [prev, next] : [])].filter((t): t is Tab => t !== null);
+    setMounted((old) => (want.every((t) => old.has(t)) ? old : new Set([...old, ...want])));
+  }, [tab, prev, next, ready, renderTab]);
+
+  // 窗格依分頁順序排進 DOM，各自用 key 認，換頁時不重掛。畫面上的位置由 CSS order 決定。
+  // 兩端沒有隔壁時放一個空殼，帶子的位移才不用分兩種。
+  const panes: ReactNode[] = [];
+  if (prev === null) panes.push(<div key="edge-prev" className="m-pane" data-pane="prev" aria-hidden="true" inert />);
+  for (const t of TAB_ORDER) {
+    const role = t === tab ? "current" : t === prev ? "prev" : t === next ? "next" : "far";
+    if (role === "far" && !mounted.has(t)) continue;
+    const content = role === "current" ? children : mounted.has(t) && renderTab !== undefined ? renderTab(t) : null;
+    panes.push(
+      <div key={t} className="m-pane" data-pane={role} {...(role === "current" ? {} : { "aria-hidden": "true" as const, inert: true })}>
+        <PaneReady paneKey={t} isolate={role !== "current"}>
+          {content}
+        </PaneReady>
+      </div>,
+    );
+  }
+  if (next === null) panes.push(<div key="edge-next" className="m-pane" data-pane="next" aria-hidden="true" inert />);
+
   return (
     <div className="m-pager" data-edge={edge ?? undefined} {...bind}>
       <div className="m-pager-strip" data-settling={!dragging && settling !== null ? "true" : undefined} style={style}>
-        <div className="m-pane" data-pane="prev" aria-hidden="true" inert />
-        <div className="m-pane" data-pane="current">
-          {children}
-        </div>
-        <div className="m-pane" data-pane="next" aria-hidden="true" inert />
+        {panes}
       </div>
     </div>
   );

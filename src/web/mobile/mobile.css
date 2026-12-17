@@ -109,6 +109,11 @@
   transition: transform 200ms ease-out;
 }
 
+/* 掛過但不在左右隔壁的窗格：留著不卸載，不佔位置。 */
+.m-pane[data-pane="far"] {
+  display: none;
+}
+
 .m-pane {
   flex: 0 0 100%;
   min-width: 0;

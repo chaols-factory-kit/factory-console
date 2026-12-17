@@ -158,7 +158,8 @@ describe("手機外殼", () => {
       const host = await mount(390);
       expect(isMobileShell(host), hash).toBe(true);
       expect(host.querySelectorAll(".m-tabs a"), hash).toHaveLength(5);
-      const hasDesktop = [...host.querySelectorAll("a")].some((a) => a.textContent === "電腦版");
+      // 隔壁窗格預讀的頁面（inert）不算：只看使用者現在看得到、點得到的。
+      const hasDesktop = [...host.querySelectorAll("a")].some((a) => a.textContent === "電腦版" && a.closest("[inert]") === null);
       expect(hasDesktop, hash).toBe(hash === "#/m/more");
     }
   });
