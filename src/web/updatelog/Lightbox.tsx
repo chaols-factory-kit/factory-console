@@ -1,6 +1,7 @@
 import { Slider, UnstyledButton } from "@mantine/core";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import type { EvidenceRef } from "../../shared/update-log.ts";
+import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, thumbScrollLeft, type TapPoint } from "./lightbox-gesture.ts";
 import { evidenceSrc } from "./model.ts";
 import { Thumb } from "./Thumbs.tsx";
 
@@ -68,6 +69,9 @@ function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
   );
 }
 
+// 窄螢幕的斷點，跟 updatelog.css 的 @media 同一個數字。
+const matchNarrow = (): MediaQueryList | null => (typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 640px)") : null);
+
 // 燈箱：從點的那一張開始，前後切換，側欄跳轉，圖與影片都能縮放拖曳。
 // 關閉（Esc、點外面、關閉鈕）之後焦點回到點開它的那個縮圖，列表不動。
 export function Lightbox({
@@ -93,6 +97,37 @@ export function Lightbox({
   const pinch = useRef<{ d: number; zoom: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // 手機版（窄螢幕）：單指滑動換張、連點兩下縮放。沒有 matchMedia 當電腦版。
+  const [narrow, setNarrow] = useState(() => matchNarrow()?.matches ?? false);
+  const start0 = useRef<{ x: number; y: number; multi: boolean } | null>(null);
+  const lastTap = useRef<TapPoint | null>(null);
+  const closeTimer = useRef<number | null>(null);
+  const sideRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const m = matchNarrow();
+    if (m === null) return;
+    const upd = (): void => setNarrow(m.matches);
+    upd();
+    m.addEventListener?.("change", upd);
+    return () => m.removeEventListener?.("change", upd);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  // 換張時縮圖列捲到現在那一張（只在窄螢幕）。
+  useEffect(() => {
+    const side = sideRef.current;
+    if (!narrow || side === null) return;
+    const item = side.querySelector<HTMLElement>(`[data-index="${index}"]`);
+    if (item === null) return;
+    side.scrollLeft = thumbScrollLeft({ itemLeft: item.offsetLeft, itemWidth: item.offsetWidth, viewWidth: side.clientWidth, current: side.scrollLeft });
+  }, [index, narrow]);
 
   const go = (i: number): void => {
     setIndex(Math.min(Math.max(0, i), items.length - 1));
@@ -135,6 +170,8 @@ export function Lightbox({
   };
   const onDown = (ev: ReactPointerEvent): void => {
     touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touches.current.size === 1) start0.current = { x: ev.clientX, y: ev.clientY, multi: false };
+    else if (start0.current !== null) start0.current.multi = true;
     if (touches.current.size === 2) {
       const [a, b] = [...touches.current.values()] as [Point, Point];
       pinch.current = { d: distance(a, b), zoom };
@@ -154,6 +191,28 @@ export function Lightbox({
     const d = drag.current;
     if (d !== null) setPan({ x: d.px + ev.clientX - d.x, y: d.py + ev.clientY - d.y });
   };
+  // 單指放手：位移小算點擊（連點兩下縮放），橫向夠大交給 decideSwipe。兩指全程不算。
+  const onGesture = (ev: ReactPointerEvent): void => {
+    const s = start0.current;
+    if (s === null || s.multi || touches.current.size > 0) return;
+    start0.current = null;
+    const dx = ev.clientX - s.x;
+    const dy = ev.clientY - s.y;
+    if (Math.hypot(dx, dy) <= TAP_MAX_PX) {
+      const now: TapPoint = { x: ev.clientX, y: ev.clientY, t: Date.now() };
+      if (isDoubleTap(lastTap.current, now)) {
+        lastTap.current = null;
+        if (items[index]?.kind === "video") ev.preventDefault();
+        setZ(zoom === 1 ? DOUBLE_TAP_ZOOM : 1);
+      } else {
+        lastTap.current = now;
+      }
+      return;
+    }
+    lastTap.current = null;
+    const r = decideSwipe({ dx, dy, zoom, index, count: items.length });
+    if (r !== 0) go(index + r);
+  };
   const onUp = (ev: ReactPointerEvent): void => {
     touches.current.delete(ev.pointerId);
     pinch.current = null;
@@ -161,11 +220,39 @@ export function Lightbox({
     // 兩指放掉一指之後，剩下的那一指接著拖。
     const left = [...touches.current.entries()][0];
     if (left !== undefined && zoom > 1) drag.current = { x: left[1].x, y: left[1].y, px: pan.x, py: pan.y };
+    if (narrow && ev.type === "pointerup") onGesture(ev);
+    else if (touches.current.size === 0) start0.current = null;
   };
+  // 點空白處關閉。窄螢幕等一個連點的間隔，第二次點擊到了就取消。
+  const onBlank = (): void => {
+    if (!narrow) return onClose();
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+      return;
+    }
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      closeRef.current();
+    }, DOUBLE_TAP_MS);
+  };
+  const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
 
   return (
-    <div className="ul-lb" role="dialog" aria-modal="true" aria-label={`證據：${title}`}>
+    <div
+      className="ul-lb"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`證據：${title}`}
+      onPointerDown={stop}
+      onPointerMove={stop}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onTouchStart={stop}
+      onTouchMove={stop}
+      onTouchEnd={stop}
+    >
       <header className="ul-lh">
         <b>{title}</b>
         <span>
@@ -176,9 +263,11 @@ export function Lightbox({
         </UnstyledButton>
       </header>
       <div className="ul-st">
-        <UnstyledButton type="button" aria-label="上一張" disabled={index === 0} onClick={() => go(index - 1)}>
-          ‹
-        </UnstyledButton>
+        {narrow ? null : (
+          <UnstyledButton type="button" aria-label="上一張" disabled={index === 0} onClick={() => go(index - 1)}>
+            ‹
+          </UnstyledButton>
+        )}
         <div
           className={zoom > 1 ? "ul-view z" : "ul-view"}
           data-zoom={zoom.toFixed(2)}
@@ -188,7 +277,7 @@ export function Lightbox({
           onPointerUp={onUp}
           onPointerCancel={onUp}
           onClick={(ev) => {
-            if (ev.target === ev.currentTarget) onClose();
+            if (ev.target === ev.currentTarget) onBlank();
           }}
         >
           {bad ? (
@@ -205,9 +294,11 @@ export function Lightbox({
             </div>
           )}
         </div>
-        <UnstyledButton type="button" aria-label="下一張" disabled={index === items.length - 1} onClick={() => go(index + 1)}>
-          ›
-        </UnstyledButton>
+        {narrow ? null : (
+          <UnstyledButton type="button" aria-label="下一張" disabled={index === items.length - 1} onClick={() => go(index + 1)}>
+            ›
+          </UnstyledButton>
+        )}
         <div className="ul-foot">
           <p className="ul-cap">{e.name}</p>
           <div className="ul-tools">
@@ -225,7 +316,7 @@ export function Lightbox({
           {e.kind === "video" && !bad ? <VideoBar video={video} /> : null}
         </div>
       </div>
-      <aside className="ul-side" aria-label="全部證據">
+      <aside className="ul-side" aria-label="全部證據" ref={sideRef}>
         {items.map((it, i) => (
           <UnstyledButton key={i} type="button" className="ul-sb" aria-current={i === index} data-index={i} onClick={() => go(i)}>
             <span className="ul-thumb">
