@@ -160,6 +160,95 @@ describe("底部分頁列", () => {
   });
 });
 
+describe("藍線", () => {
+  const bar = (h: HTMLElement): HTMLElement => h.querySelector<HTMLElement>(".m-tabs .m-tab-bar")!;
+  const routes: Route[] = [{ page: "m-line" }, { page: "m-home" }, { page: "m-done" }, { page: "m-specs" }, { page: "m-more" }];
+
+  it("裝飾元素：aria-hidden、不是連結、不佔格", async () => {
+    const host = await renderShell({ route: routes[0]! });
+    expect(bar(host).getAttribute("aria-hidden")).toBe("true");
+    expect(bar(host).closest("a")).toBeNull();
+    expect(tabs(host)).toHaveLength(5);
+  });
+
+  it("每一格：--m-idx 等於那一格，只有那一格有 aria-current", async () => {
+    for (const [i, route] of routes.entries()) {
+      document.body.innerHTML = "";
+      const host = await renderShell({ route, pending: i });
+      expect(bar(host).style.getPropertyValue("--m-idx"), route.page).toBe(String(i));
+      expect(bar(host).dataset.visible).toBe("true");
+      expect(tabs(host).filter((a) => a.getAttribute("aria-current") === "page")).toHaveLength(1);
+    }
+  });
+
+  it("換頁隔幾格：--m-idx 直接是新的那一格；不在五格時位置不變、淡出；回來那一次 data-instant", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const draw = async (route: Route): Promise<void> => {
+      await act(async () => {
+        root.render(
+          <Providers forceColorScheme="light">
+            <MobileShell info={info} route={route}>
+              <p>內容</p>
+            </MobileShell>
+          </Providers>,
+        );
+      });
+    };
+    const idx = (): string => bar(host).style.getPropertyValue("--m-idx");
+    await draw(routes[0]!);
+    expect(idx()).toBe("0");
+    expect(bar(host).hasAttribute("data-instant")).toBe(false);
+    await draw(routes[4]!);
+    expect(idx()).toBe("4");
+    expect(bar(host).hasAttribute("data-instant")).toBe(false);
+    await draw({ page: "home" });
+    expect(idx()).toBe("4");
+    expect(bar(host).dataset.visible).toBe("false");
+    await draw(routes[1]!);
+    expect(idx()).toBe("1");
+    expect(bar(host).hasAttribute("data-instant")).toBe(true);
+    await draw(routes[2]!);
+    expect(idx()).toBe("2");
+    expect(bar(host).hasAttribute("data-instant")).toBe(false);
+  });
+
+  it("筆數標出現或消失時，藍線的位置不變", async () => {
+    const a = await renderShell({ route: routes[2]!, pending: 0 });
+    const before = bar(a).style.getPropertyValue("--m-idx");
+    document.body.innerHTML = "";
+    const b = await renderShell({ route: routes[2]!, pending: 120 });
+    expect(bar(b).style.getPropertyValue("--m-idx")).toBe(before);
+  });
+});
+
+describe("藍線樣式", () => {
+  const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
+  it("絕對定位、寬度五分之一、貼上緣、位置由 --m-idx 決定", () => {
+    const m = /\.m-tab-bar\s*\{([^}]*)\}/.exec(css);
+    expect(m).not.toBeNull();
+    expect(m![1]).toMatch(/position:\s*absolute/);
+    expect(m![1]).toMatch(/width:\s*20%/);
+    expect(m![1]).toMatch(/top:\s*0/);
+    expect(m![1]).toMatch(/translateX\(calc\(var\(--m-idx[^)]*\)\s*\*\s*100%\)\)/);
+    expect(m![1]).toMatch(/transition:[^;]*var\(--nav-slide-ms/);
+  });
+  it("淡出時 opacity 為 0；data-instant 只留淡入", () => {
+    expect(css).toMatch(/\.m-tab-bar\[data-visible="false"\]\s*\{[^}]*opacity:\s*0/);
+    const m = /\.m-tab-bar\[data-instant\]\s*\{([^}]*)\}/.exec(css);
+    expect(m![1]).toMatch(/transition:\s*opacity/);
+    expect(m![1]).not.toMatch(/transform/);
+  });
+  it("減少動態效果底下 transition 為 none", () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.m-tab-bar,\s*\.m-tab-bar\[data-instant\]\s*\{[^}]*transition:\s*none/);
+  });
+  it("現在那一格不再自己畫上緣藍線", () => {
+    const m = /\.m-tabs a\[aria-current="page"\]\s*\{([^}]*)\}/.exec(css);
+    expect(m![1]).not.toMatch(/border-top-color/);
+  });
+});
+
 describe("手機樣式（外殼）", () => {
   const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
   it("頂端 min-height 48px", () => {
