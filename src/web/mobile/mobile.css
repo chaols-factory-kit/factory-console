@@ -319,6 +319,20 @@ a.m-card:focus-visible {
   word-break: break-word;
 }
 
+/* 讀取畫面：只佔內容區，不撐滿視窗高度；單欄、不出橫向捲軸。只動 .m-main 底下。 */
+.m-main .loading-screen {
+  min-height: 0;
+  padding: 16px 12px;
+  min-width: 0;
+}
+
+.m-main .loading-screen .load-box,
+.m-main .loading-screen .now,
+.m-main .loading-screen .load-row .name,
+.m-main .loading-screen .load-row .sub {
+  min-width: 0;
+}
+
 /* 橫幅：折行、不出橫向捲軸，按鈕不低於 44px。 */
 .m-banners {
   display: flex;
