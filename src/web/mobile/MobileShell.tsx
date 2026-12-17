@@ -71,8 +71,11 @@ export function MobileShell({
   pending = null,
   toast = null,
   closedTask = false,
+  renderTab,
 }: {
   children?: ReactNode;
+  // 隔壁分頁的頁面。目前頁 ready 之後才掛進隔壁窗格。
+  renderTab?: (tab: Tab) => ReactNode;
   closedTask?: boolean;
   info?: Console | null;
   route?: Route;
@@ -94,7 +97,7 @@ export function MobileShell({
       {toast !== null ? <GateTip toast={toast} feed={feed} hideDesktopAllow /> : null}
       <main className="m-main" data-paged={paged ? "true" : undefined} data-ready={ready ? "true" : undefined}>
         {paged && current !== null ? (
-          <Pager tab={current} hrefOf={hrefOfTab}>
+          <Pager tab={current} hrefOf={hrefOfTab} ready={ready} {...(renderTab === undefined ? {} : { renderTab })}>
             {content}
           </Pager>
         ) : (

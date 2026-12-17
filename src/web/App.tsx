@@ -18,7 +18,7 @@ import { useQuotaState } from "./quota/useQuota.ts";
 import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
-import { ReadyRegistry, ReadyWhen, useReadyWhen } from "./ready/ReadyRegistry.tsx";
+import { ReadyRegistry, ReadyWhen, useIsReady, useReadyWhen } from "./ready/ReadyRegistry.tsx";
 import { parseRoute, type Route } from "./route.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
@@ -44,7 +44,7 @@ import { MobileActionPage } from "./mobile/MobileActionPage.tsx";
 import { MobileDispatch } from "./mobile/MobileDispatch.tsx";
 import { MobileNewTask } from "./mobile/MobileNewTask.tsx";
 import { MobileMore } from "./mobile/MobileMore.tsx";
-import { MobileShell } from "./mobile/MobileShell.tsx";
+import { MobileShell, type Tab } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
 import { MobileTask } from "./mobile/MobileTask.tsx";
 import { MobileSpecs, MobileSpecView } from "./mobile/MobileSpecs.tsx";
@@ -148,8 +148,11 @@ function mobileFailure(load: LoadState): string | null {
 
 // 設定讀一次，任務頁、新任務視窗、決定頁共用。
 // 這一頁打開時要讀哪些已關任務的關係。key 是 null 就不讀；key 換了才讀一次（輪詢不會換它）。
-export function closedToRead(route: Route, tasks: Task[] | null): { numbers: number[]; key: string | null } {
+// preloadNeighbors：手機目前這一頁已 ready，左右隔壁已掛上。已完成頁的隔壁（待決定、更新日誌）
+// 也讀已關任務的關係，等同它是目前頁；key 同一個 "done"，換過去不重讀。
+export function closedToRead(route: Route, tasks: Task[] | null, preloadNeighbors = false): { numbers: number[]; key: string | null } {
   if (tasks === null) return { numbers: [], key: null };
+  if (preloadNeighbors && (route.page === "m-home" || route.page === "m-specs")) return closedToRead({ page: "m-done" }, tasks);
   if (route.page === "task" || route.page === "m-task") {
     const n = route.number;
     if (n === null || !tasks.some((t) => t.number === n && t.state === "closed")) return { numbers: [], key: null };
@@ -160,6 +163,15 @@ export function closedToRead(route: Route, tasks: Task[] | null): { numbers: num
     return { numbers, key: numbers.length === 0 ? null : "done" };
   }
   return { numbers: [], key: null };
+}
+
+// 回報目前這一頁 ready 了沒。放在外殼外面、登記處裡面，認的是目前頁的登記。
+function ReadyProbe({ onChange }: { onChange: (ready: boolean) => void }): ReactNode {
+  const ready = useIsReady();
+  useEffect(() => {
+    onChange(ready);
+  }, [ready, onChange]);
+  return null;
 }
 
 // 登記處的換頁 key：路由的 page 加編號或名字。key 一變，整份登記重設。
@@ -216,7 +228,8 @@ function AppBody(): ReactNode {
   const { state: polledRelations, retry: pollRetry } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null);
   // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
-  const closed = closedToRead(rawRoute, ready?.tasks ?? null);
+  const [pageReady, setPageReady] = useState(false);
+  const closed = closedToRead(rawRoute, ready?.tasks ?? null, isMobile && pageReady);
   const { state: relations, retry: closedRetry, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key);
   // 手機任務頁那一筆是已關的，外殼才把它算在已完成那一格；找不到、讀取中、失敗都當進行中。
   const closedTask = rawRoute.page === "m-task" && closed.key !== null;
@@ -297,12 +310,6 @@ function AppBody(): ReactNode {
       stale: poll.stale,
       intervalMs: poll.intervalMs,
     };
-    const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
-      <MobileShell info={ready?.info ?? null} route={rawRoute} closedTask={closedTask} feed={feed} pending={pending} toast={watch.toast}>
-        {regs}
-        {page}
-      </MobileShell>
-    );
     const tasksReg = <ReadyWhen k="tasks" done={tasksSettled} />;
     const homeRegs = (
       <>
@@ -310,6 +317,60 @@ function AppBody(): ReactNode {
         <ReadyWhen k="relations" done={relationsSettled} />
       </>
     );
+    // 五個分頁根路由的頁面：目前窗格與隔壁窗格用同一個函式、同一份 tasks 與 relations。
+    // 一個 Fragment 裡放登記與頁面，目前窗格與隔壁窗格的形狀一樣，換頁時不重掛。
+    const pageForTab = (tab: Tab): ReactNode => {
+      switch (tab) {
+        case "line":
+          return (
+            <>
+              {homeRegs}
+              <MobileLine tasks={ready === null ? null : pageTasks} now={mobileNow} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} banners={mobileBanners} />
+            </>
+          );
+        case "done":
+          return (
+            <>
+              {tasksReg}
+              <ReadyWhen k="closed" done={closedSettled} />
+              <MobileDone tasks={ready?.tasks ?? null} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />
+            </>
+          );
+        case "specs":
+          return <MobileSpecs />;
+        case "more":
+          return (
+            <>
+              <ReadyWhen k="now" done />
+              <MobileMore />
+            </>
+          );
+        default:
+          return (
+            <>
+              {homeRegs}
+              <MobileHomeRoute load={load} tasks={ready === null ? null : pageTasks} now={mobileNow} banners={mobileBanners} relations={relations} />
+            </>
+          );
+      }
+    };
+    const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
+      <>
+        <ReadyProbe onChange={setPageReady} />
+        <MobileShell info={ready?.info ?? null} route={rawRoute} closedTask={closedTask} feed={feed} pending={pending} toast={watch.toast} renderTab={pageForTab}>
+          {regs === null ? (
+            page
+          ) : (
+            <>
+              {regs}
+              {page}
+            </>
+          )}
+        </MobileShell>
+      </>
+    );
+    // 五個分頁根路由：頁面與登記都在 pageForTab 裡，沒有額外的登記。
+    const tabShell = (tab: Tab): ReactNode => shell(pageForTab(tab));
     // ready 之前，每一頁都在內容區畫電腦版同一個讀取畫面。讀失敗也停在這裡，沒有重試按鈕。
     if (ready === null) return shell(<LoadingScreen state={load} />);
     switch (rawRoute.page) {
@@ -355,7 +416,7 @@ function AppBody(): ReactNode {
           tasksReg,
         );
       case "m-more":
-        return shell(<MobileMore />, <ReadyWhen k="now" done />);
+        return tabShell("more");
       case "m-new-task":
         return shell(
           <MobileActionPage>
@@ -371,21 +432,15 @@ function AppBody(): ReactNode {
           <ReadyWhen k="now" done />,
         );
       case "m-specs":
-        return shell(<MobileSpecs />);
+        return tabShell("specs");
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
-        return shell(<MobileLine tasks={ready === null ? null : pageTasks} now={mobileNow} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} banners={mobileBanners} />, homeRegs);
+        return tabShell("line");
       case "m-done":
-        return shell(
-          <MobileDone tasks={ready?.tasks ?? null} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />,
-          <>
-            {tasksReg}
-            <ReadyWhen k="closed" done={closedSettled} />
-          </>,
-        );
+        return tabShell("done");
       default:
-        return shell(<MobileHomeRoute load={load} tasks={ready === null ? null : pageTasks} now={mobileNow} banners={mobileBanners} relations={relations} />, homeRegs);
+        return tabShell("waiting");
     }
   }
   // 還沒 ready，或讀失敗：停在讀取畫面。

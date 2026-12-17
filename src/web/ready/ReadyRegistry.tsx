@@ -55,6 +55,17 @@ export function ReadyRegistry({ routeKey, children }: { routeKey: string; childr
   return <ReadyContext.Provider value={value}>{children}</ReadyContext.Provider>;
 }
 
+// 窗格的登記界線。isolate 為真，裡面的 ReadyWhen、useIsReady 只認這一層自己的登記，
+// 不影響外面（目前頁）的 ready；為假就沿用外面的。Provider 的型別與位置不變，只換 value，
+// 所以同一個窗格從隔壁變成目前、再變回去，裡面的頁面不會重掛、不會重讀。
+export function PaneReady({ paneKey, isolate, children }: { paneKey: string; isolate: boolean; children: ReactNode }): ReactNode {
+  const parent = useContext(ReadyContext);
+  const routeKey = `pane:${paneKey}`;
+  const [state, dispatch] = useReducer(reduce, { routeKey, items: {} });
+  const own = useMemo(() => ({ routeKey, ready: allDone(state, routeKey), dispatch }), [routeKey, state]);
+  return <ReadyContext.Provider value={isolate ? own : parent}>{children}</ReadyContext.Provider>;
+}
+
 // 頁面呼叫。掛上時登記 key，done 為真標完成，卸載取消。沒有提供者時什麼都不做。
 export function useReadyWhen(key: string, done: boolean): void {
   const ctx = useContext(ReadyContext);
