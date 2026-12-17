@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "f8620f7",
-    "commit": "f8620f7999bb64436dae071368947ef3eac6bfb5"
+    "version": "df88373",
+    "commit": "df883731df3ce9c296fae66c868982c9983259a7"
   },
   "tier": "L3",
   "console": {
@@ -72,7 +72,7 @@
     },
     ".factory/ci.py": {
       "mode": "file",
-      "sha256": "9c03057ff77037d93cb1d8e4aa5e4ce4d6c28edb801943f8b510cd304b679622"
+      "sha256": "14d06cf9302b66d4f5af0f5f75a1f6d9f42e0d21f5644181115af224b1b17140"
     },
     ".factory/deploy-wait.py": {
       "mode": "file",
@@ -80,7 +80,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "7a44973e0311e24f0d5f62ac7a7e5f14fdc23866ed4e29731f55d29b13f73676"
+      "sha256": "8c65758d1cceeea4edd5c27e8984170a99243847ce88ce6b635675262d04c4ee"
     },
     ".factory/gates.json": {
       "mode": "file",
@@ -101,6 +101,10 @@
     ".factory/push-spec.sh": {
       "mode": "file",
       "sha256": "66c4dce8b32cdc7b7f515c085fddb95503f881b76b9088403f24db4096928fcd"
+    },
+    ".factory/sandbox.py": {
+      "mode": "file",
+      "sha256": "0a64f1a97cefd3bd133b25cc1fbbdebc99238913d22c54b6078e86969695e777"
     },
     ".factory/security.md": {
       "mode": "file",

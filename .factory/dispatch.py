@@ -36,6 +36,13 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# 執行層那一份（腳手架 #281）。工廠裡它在旁邊，腳手架裡它在 template/.factory/。
+# 不寫 .pyc：.factory/ 進版本控制，多一個 __pycache__ 工作目錄就不乾淨。
+sys.dont_write_bytecode = True
+_here = Path(__file__).resolve().parent
+sys.path.insert(0, str(_here if (_here / "sandbox.py").is_file() else _here.parent / "template" / ".factory"))
+import sandbox  # noqa: E402
+
 # 標籤 → 載入哪一份 skill。None 表示刻意不派工。
 DISPATCH = {
     # 沒有標籤的任務直接給分辨站（腳手架 #268）。fac-intake 只剩「怎麼開任務」的寫法，不派工人。
@@ -386,9 +393,10 @@ SHA_DIR_RE = re.compile(r"^[0-9a-f]{7}$")
 HALT_REASONS = {
     "github-quota": "GitHub 額度低於門檻",
     "usage-limit": "撞到用量上限，冷卻中",
-    "code-changed": "dispatch.py 換了新版，等手上的工人結束",
+    "code-changed": "派工的程式換了新版，等手上的工人結束",
     "max-starts": "這一次 run 起的工人到上限了",
-    "docker-down": "Docker 連不到，工人起不來",
+    # 代號是控制台認的，執行層換了別種也叫這個名字。
+    "docker-down": "執行層連不到，工人起不來",
     "github-app": "設了 GitHub App 卻換不到權杖",
 }
 
@@ -904,22 +912,16 @@ def container_skills(conf):
     return set(c.get("skills") or []) if c.get("image") else set()
 
 
-def docker_down(conf):
-    """有站要跑在 container 而 Docker 連不到，回一句原因。連得到、或用不到就回 None（腳手架 #203）。
+def sandbox_down(conf):
+    """有站要跑在 container 而執行層連不到，回一句原因。連得到、或用不到就回 None（腳手架 #203）。
 
-    開機後 cron 可能比 Docker 先好。不先看的話工人起不來，記成失敗，要人出手，而工人沒有錯。"""
+    開機後 cron 可能比執行層先好。不先看的話工人起不來，記成失敗，要人出手，而工人沒有錯。"""
     if not container_skills(conf):
         return None
     try:
-        done = subprocess.run(["docker", "version", "--format", "{{.Server.Version}}"],
-                              capture_output=True, text=True, timeout=20)
-    except OSError as e:
-        return f"起不了 docker：{e}"
-    except subprocess.TimeoutExpired:
-        return "Docker 20 秒沒回應"
-    if done.returncode == 0:
-        return None
-    return f"Docker 連不到：{(done.stderr or '').strip()[-160:]}"
+        return sandbox.pick(conf).down()
+    except ValueError as e:
+        return str(e)
 
 
 def still_alive(factory: Path, conf, key: str, rec) -> bool:
@@ -938,10 +940,7 @@ def still_alive(factory: Path, conf, key: str, rec) -> bool:
     if skill in container_skills(conf):
         # 起 container 的那個行程死了，container 可能還在。標籤是 run-worker.sh 範本貼的。
         task = MONITOR_TASK if key == MONITOR_KEY else key
-        done = subprocess.run(["docker", "ps", "-q", "--filter", f"label=fac.skill={skill}",
-                               "--filter", f"label=fac.task={task}", "--filter", f"volume={factory}"],
-                              capture_output=True, text=True)
-        return done.returncode == 0 and bool(done.stdout.strip())
+        return sandbox.pick(conf).alive({"fac.skill": skill, "fac.task": task}, factory)
     return False
 
 
@@ -1539,9 +1538,8 @@ def install(factory: Path, tree: Path, conf, skill: str) -> bool:
     c = (conf.get("worker") or {}).get("container") or {}
     if skill in (c.get("skills") or []) and c.get("image"):
         print(f"       裝依賴（在 {c['image']} 裡，不給權杖）：{cmd}")
-        argv = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
-                "-e", "HOME=/tmp", "-v", f"{tree}:{tree}", "-w", str(tree),
-                "--entrypoint", "bash", c["image"], "-c", cmd]
+        argv = sandbox.pick(conf).run(c["image"], ["-c", cmd], cwd=tree, paths=[(tree, tree, False)],
+                                      entrypoint="bash")
         done = subprocess.run(argv, capture_output=True, text=True)
     else:
         print(f"       裝依賴（在這台機器上。工人寫的套件設定會用你的身分跑）：{cmd}")
@@ -3982,8 +3980,8 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
             state.pop(key, None)
             save_state(factory, state)
         print(f"{prefix}       撞到用量上限。撤掉簽名，冷卻之後重派")
-    elif code < 0 or code in KILLED_CODES or (code and skill in container_skills(conf) and docker_down(conf)):
-        # 從外面被砍掉，或關機時 Docker 比派工先死。工人沒有錯，不記成失敗（腳手架 #203）。
+    elif code < 0 or code in KILLED_CODES or (code and skill in container_skills(conf) and sandbox_down(conf)):
+        # 從外面被砍掉，或關機時執行層比派工先死。工人沒有錯，不記成失敗（腳手架 #203）。
         counted = False
         result = cut_off(factory, state, outcomes, key, skill, sig, tail)
         print(f"{prefix}       工人跑到一半被砍掉了（結束碼 {code}）。"
@@ -4189,9 +4187,9 @@ def main(argv):
         # 拿到鎖之後才讀：等鎖的那一刻，另一輪可能剛寫完。
         state = load_state(factory)
         outcomes = load_json(factory, OUTCOME_FILE)
-        down = docker_down(conf)
+        down = sandbox_down(conf)
         if down:
-            # 先看這個再復原：Docker 沒起來就認不出 container 裡的工人還在不在。
+            # 先看這個再復原：執行層沒起來就認不出 container 裡的工人還在不在。
             print(f"{down}。這一輪不派，等它起來")
             if only is None:
                 log_round(factory, rate_limits(factory), 0, 0, "docker-down")
@@ -4279,7 +4277,7 @@ def main(argv):
                 settle(running, results)
                 continue
             low = None
-            was, down = down, docker_down(conf) if action == "run" else None
+            was, down = down, sandbox_down(conf) if action == "run" else None
             if action == "run" and not down:
                 app = use_app_identity(factory)
                 if app:
@@ -4345,12 +4343,12 @@ def main(argv):
     if stale and only is None:
         # 鎖的檔案描述子不跨 exec（Python 開的 fd 預設不繼承），新程式自己再拿一次鎖。
         held.close()
-        print("接力   換成新版的 dispatch.py 重來\n", flush=True)
+        print("接力   換成新版的派工重來\n", flush=True)
         os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *argv[1:]])
 
     if only is None and action == "run" and not low and not down:
         # 監控與外迴圈等產品產線的工人都結束了才排：監控站也跑在主 checkout。
-        # GitHub 額度低的時候不排，它們也要讀 GitHub。Docker 連不到也不排。
+        # GitHub 額度低的時候不排，它們也要讀 GitHub。執行層連不到也不排。
         scheduled(factory, conf, state, outcomes, worker)
 
     # 沒有東西會再叫醒派工就說出來。撞到用量上限的那一筆最需要它：
@@ -4387,9 +4385,10 @@ def settle(running, results):
 
 
 def code_hash():
-    """這支程式在磁碟上的內容。升級換掉它，接力就看得到（腳手架 #176）。"""
+    """這支程式與執行層那一份在磁碟上的內容。升級換掉哪一份，接力都看得到（腳手架 #176）。"""
     try:
-        return hashlib.sha256(Path(__file__).resolve().read_bytes()).hexdigest()
+        both = b"".join(Path(f).resolve().read_bytes() for f in (__file__, sandbox.__file__))
+        return hashlib.sha256(both).hexdigest()
     except OSError:
         return None
 
