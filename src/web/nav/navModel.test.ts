@@ -14,13 +14,13 @@ function task(number: number, box: Box | null, closed = false): Task {
 
 const HOME = { label: "產線", href: "#/" };
 
-describe("navModel：current 四格", () => {
+describe("navModel：current 五格", () => {
   const cases: [Route, string | null][] = [
     [{ page: "home" }, "home"],
-    // 正在看的任務在等你決定：「待決定」亮起。task() 做的是在等的任務。
-    [{ page: "task", number: 12, raw: "12", station: null }, "decide"],
-    [{ page: "task", number: 12, raw: "12", station: "review" }, "decide"],
-    [{ page: "task", number: 99, raw: "99", station: null }, null],
+    // 任務頁一律亮「產線」，在等的、找不到的都一樣。
+    [{ page: "task", number: 12, raw: "12", station: null }, "home"],
+    [{ page: "task", number: 12, raw: "12", station: "review" }, "home"],
+    [{ page: "task", number: 99, raw: "99", station: null }, "home"],
     [{ page: "done" }, "done"],
     [{ page: "update-log" }, "specs"],
     [{ page: "update-log-item", number: 5, raw: "5" }, "specs"],

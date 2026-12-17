@@ -19,7 +19,8 @@ import type { Source } from "../config.ts";
 import { relate, type RawResult } from "../relations/relate.ts";
 import { readSettings } from "../settings/read.ts";
 import type { QueueTrail } from "../../shared/queue.ts";
-import { failSeedQueue } from "../source/seed.ts";
+import { classifyPullError, type PullDetailResponse, type PullDetailResult } from "../../shared/pull-detail.ts";
+import { failSeedPullDetail, failSeedQueue } from "../source/seed.ts";
 import type { EvidenceFile, IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
 import type { PlansResponse } from "../../shared/annotate.ts";
 import { listPlans } from "../annotate/plans.ts";
@@ -392,6 +393,34 @@ export function registerReadRoutes(
       return c.json(await queueReader.getQueueTrail(pull.number));
     } catch (e) {
       return c.json({ status: "unreadable", reason: e instanceof Error ? e.message : String(e) } satisfies QueueTrail);
+    }
+  });
+
+  // 實作站的 PR 細節。只在點開實作站時打，不進輪詢。每個配得上的 PR 各讀一次、各自成敗。
+  // 日誌不記說明與檔名：這裡不呼叫任何 log。
+  app.get("/api/tasks/:number/pull-detail", async (c) => {
+    if (!/^\d+$/.test(c.req.param("number"))) return c.text("任務編號不合法", 400);
+    if (!reader) return c.text("找不到", 404);
+    const number = Number(c.req.param("number"));
+    c.header("Cache-Control", "no-store");
+    const detailReader =
+      source === "seed" && (c.req.query("seed-fail") ?? "").split(",").includes("pull-detail") ? failSeedPullDetail(reader) : reader;
+    try {
+      const [issues, pulls] = await Promise.all([reader.listTasks(), reader.listPulls()]);
+      if (!issues.some((i) => i.number === number)) return c.text("找不到", 404);
+      const numbers = matchPulls(number, pulls).map((p) => p.number).sort((a, b) => b - a);
+      const results = await Promise.all(
+        numbers.map(async (n): Promise<PullDetailResult> => {
+          try {
+            return await detailReader.getPullDetail(n);
+          } catch (e) {
+            return { number: n, status: "unreadable", kind: classifyPullError(e), reason: e instanceof Error ? e.message : String(e) };
+          }
+        }),
+      );
+      return c.json({ pulls: results } satisfies PullDetailResponse);
+    } catch (e) {
+      return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
 

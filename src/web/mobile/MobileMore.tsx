@@ -16,6 +16,7 @@ export function MobileMore({ onReload = reloadPage }: { onReload?: (() => void) 
   const version = useVersionContext();
   const usage = useUsageMenuContext();
   const cur = version.current;
+  const tab = version.loaded;
   const isNew = hasNewVersion(version);
   return (
     <section aria-label="更多" className="m-more" role="list">
@@ -39,9 +40,9 @@ export function MobileMore({ onReload = reloadPage }: { onReload?: (() => void) 
       </div>
       <MobileUsageSection state={usage.state} />
       <div className="m-more-item" role="listitem">
-        {cur !== null && cur.commit !== null ? (
-          <a href={cur.url} target="_blank" rel="noopener noreferrer" title={cur.commit.slice(0, 7)}>
-            版本 <Code>{versionLabel(cur.merged_at)}</Code>
+        {tab !== null && tab.commit !== null ? (
+          <a href={tab.url} target="_blank" rel="noopener noreferrer" title={tab.commit.slice(0, 7)}>
+            版本 <Code>{versionLabel(tab.merged_at)}</Code>
           </a>
         ) : (
           <span>版本未知</span>

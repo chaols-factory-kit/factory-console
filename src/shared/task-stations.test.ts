@@ -199,6 +199,28 @@ describe("stationStates：不用走的站", () => {
   });
 });
 
+describe("stationStates：主任務靠子任務", () => {
+  const kid = (closed: boolean, running = false): Task => task({ closed, state: running ? "running" : "queued" });
+  const closedMain = () => task({ closed: true, visited: ["分辨", "規格", "上線"], current: "上線" });
+  it("關掉的主任務，子任務 3／3：實作、審查、驗證走過", () => {
+    const r = stationStates(closedMain(), null, [kid(true), kid(true), kid(true)]);
+    for (const k of ["implement", "review", "verify"] as const) {
+      const s = r.stations.find((x) => x.key === k);
+      expect(s?.status).toBe("walked");
+      expect(s?.reason).toBe("子任務 3／3");
+    }
+  });
+  it("還在做：寫幾個在跑，不算走過", () => {
+    const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
+    const s = stationStates(t, null, [kid(true), kid(false, true), kid(false)]).stations.find((x) => x.key === "implement");
+    expect(s?.status).toBe("skipped");
+    expect(s?.reason).toBe("子任務 1／3，1 個在跑");
+  });
+  it("沒有子任務的關掉任務照舊", () => {
+    expect(by(closedMain(), "implement")?.status).toBe("ahead");
+  });
+});
+
 describe("stationStates：子任務", () => {
   it("前面沒走過的不在陣列裡，後面是 ahead", () => {
     const t = task({ visited: ["實作"], current: "實作", box: "實作" });

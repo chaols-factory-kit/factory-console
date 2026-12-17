@@ -100,11 +100,12 @@ export function RepoChip({
   else if (isNew) dot = <span className="repo-chip-dot repo-chip-dot-new" role="img" aria-label="有新版本" />;
 
   let versionRow: ReactNode;
-  if (cur !== null && cur.commit !== null) {
+  const tab = version.loaded;
+  if (tab !== null && tab.commit !== null) {
     versionRow = (
-      <Tooltip label={cur.commit.slice(0, 7)}>
-        <a className="repo-popover-version" href={cur.url} target="_blank" rel="noopener noreferrer" title={cur.commit.slice(0, 7)}>
-          版本 <Code>{versionLabel(cur.merged_at)}</Code>
+      <Tooltip label={tab.commit.slice(0, 7)}>
+        <a className="repo-popover-version" href={tab.url} target="_blank" rel="noopener noreferrer" title={tab.commit.slice(0, 7)}>
+          版本 <Code>{versionLabel(tab.merged_at)}</Code>
         </a>
       </Tooltip>
     );

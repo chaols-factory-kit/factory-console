@@ -289,11 +289,13 @@ describe("HelpButton 與 HelpDialog", () => {
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain("這一區還沒有說明");
   });
 
-  it("讀取中寫「讀取中」", async () => {
+  it("讀取中畫占位，不寫「讀取中」", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
     await mount();
     await click(btn("待決定"));
-    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("讀取中");
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).not.toContain("讀取中");
+    expect(dialog.querySelector('[role="status"] .skel')).not.toBeNull();
   });
 
   it("手機寬度時全螢幕，連結指向 #/m/learn", async () => {

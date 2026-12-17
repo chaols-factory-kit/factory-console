@@ -28,6 +28,7 @@ afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 async function render(node: ReactNode): Promise<HTMLElement> {
@@ -147,6 +148,24 @@ describe("MobileStatusCards", () => {
     expect(t).not.toContain("沒有任務");
   });
 
+  it("還在讀的那一張展開：畫占位、不寫讀取中；讀失敗的不畫占位", async () => {
+    // 站內時間的請求一直沒回來：進行中卡 loading。
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const host = await render(<MobileStatusCards tasks={[mk(1)]} now={NOW} />);
+    await click(card(host, "running"));
+    const open = host.querySelector(".m-card-items")!;
+    expect(open.textContent).not.toContain("讀取中");
+    expect(open.querySelector('[role="status"] .skel')).not.toBeNull();
+  });
+
+  it("進行中卡讀失敗：寫字、不畫占位", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("壞了"))));
+    const host = await render(<MobileStatusCards tasks={[mk(1)]} now={NOW} />);
+    await click(card(host, "running"));
+    expect(host.querySelector(".m-card-items")?.textContent).toContain("這張卡讀取失敗");
+    expect(host.querySelector(".m-card-items .skel")).toBeNull();
+  });
+
   it("展開後換 tasks 仍展開、列表換新", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -186,6 +205,28 @@ describe("MobileStatusCards", () => {
   it("手機的產線圖與上面的現況卡之間留白，點開任務列時也一樣", () => {
     const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
     expect(css).toMatch(/\.m-main \.pipeline-map\s*\{[^}]*margin-top:\s*24px/);
+  });
+
+  it("首頁、產線、已完成：tasks 還沒到畫占位，不寫讀取中", async () => {
+    const { MobileDone } = await import("./MobileDone.tsx");
+    for (const node of [
+      <MobileHome tasks={null} now={NOW} failure={null} specs={[]} />,
+      <MobileLine tasks={null} now={NOW} repo="o/r" failure={null} />,
+      <MobileDone tasks={null} repo="o/r" failure={null} relations={{ phase: "loading" }} />,
+    ]) {
+      const host = await render(node);
+      expect(host.textContent).not.toContain("讀取中");
+      expect(host.querySelector('[role="status"] .skel')).not.toBeNull();
+    }
+  });
+
+  it("已完成：歷史到、關聯未到時關聯位置有占位；關聯到了換成內容", async () => {
+    const { MobileDone } = await import("./MobileDone.tsx");
+    const closed = { ...(mk(1) as object), state: "closed", closed_at: NOW } as never;
+    const host = await render(<MobileDone tasks={[closed]} repo="o/r" failure={null} relations={{ phase: "loading" }} />);
+    expect(host.querySelector(".history")).not.toBeNull();
+    expect(host.textContent).not.toContain("讀取中");
+    expect(host.querySelector('.history [role="status"] .skel')).not.toBeNull();
   });
 
   it("產線頁有它，待決定頁沒有", async () => {

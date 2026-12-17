@@ -121,7 +121,11 @@ async function mount(
   return { host, render };
 }
 
-const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"]')];
+// 左欄所有步驟（內文、六站、規格四份）。
+const allTabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"]')];
+// 其中的六站。
+const tabs = (host: HTMLElement): HTMLElement[] => allTabs(host).filter((t) => t.dataset.station !== undefined);
+const stepTab = (host: HTMLElement, key: string): HTMLElement => allTabs(host).find((t) => t.dataset.step === key)!;
 const tabOf = (host: HTMLElement, key: StationKey): HTMLElement => tabs(host).find((t) => t.dataset.station === key)!;
 const selected = (host: HTMLElement): string[] => tabs(host).filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.dataset.station ?? "");
 const click = async (host: HTMLElement, key: StationKey): Promise<void> => {
@@ -150,14 +154,20 @@ describe("分頁列", () => {
     expect(selected(host)).toHaveLength(1);
   });
 
-  it("選中的不只靠顏色：前面有符號，class 也不同", async () => {
+  it("左欄垂直，第一格是內文，永遠能選", async () => {
     const { host } = await mount(asking.number);
-    const sel = tabs(host).find((t) => t.getAttribute("aria-selected") === "true")!;
-    expect(sel.className).toContain("line-tab-selected");
-    // 選中的那一格前面是向右的箭頭圖示，其他格不是。
-    expect(sel.querySelector(".line-tab-mark svg")).not.toBeNull();
-    const arrow = (el: Element): string => el.querySelector(".line-tab-mark svg")?.getAttribute("class") ?? "";
-    for (const t of tabs(host).filter((x) => x !== sel)) expect(arrow(t)).not.toBe(arrow(sel));
+    const list = host.querySelector('[role="tablist"][aria-label="任務的站"]')!;
+    expect(list.getAttribute("aria-orientation")).toBe("vertical");
+    expect(allTabs(host)[0]!.dataset.step).toBe("body");
+    expect(allTabs(host)[0]!.getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("選中的不只靠顏色：aria-selected 加 class，只有一個", async () => {
+    const { host } = await mount(asking.number);
+    const sel = allTabs(host).filter((t) => t.getAttribute("aria-selected") === "true");
+    expect(sel).toHaveLength(1);
+    expect(sel[0]!.className).toContain("line-tab-selected");
+    for (const t of allTabs(host).filter((x) => x !== sel[0])) expect(t.className).not.toContain("line-tab-selected");
   });
 
   it("不能點的站 aria-disabled，而且寫原因", async () => {
@@ -169,22 +179,50 @@ describe("分頁列", () => {
     expect(tabOf(host, "implement").getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("左右鍵只在能點的站之間移動", async () => {
+  it("簡單任務跳過的規格站能點，網址指到它就開它", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    expect(stationStates(t, null).stations.find((s) => s.key === "spec")?.status).toBe("skipped");
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/spec`);
+    expect(tabOf(host, "spec").getAttribute("aria-disabled")).toBeNull();
+    expect(selected(host)).toEqual(["spec"]);
+    // 其他不用走的站（例如主任務的審查）與還沒走到的站照舊不能點。
+    expect(tabOf(host, "review").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("上下鍵只在能選的步驟之間移動，略過不能選的", async () => {
     const t = walking("實作", ["分辨", "規格", "實作"]);
-    const states = stationStates(t, null).stations;
-    const enabled = states.filter((s) => s.status === "walked" || s.status === "current" || s.status === "waiting").map((s) => s.key);
-    expect(enabled.length).toBeGreaterThanOrEqual(3);
-    const { host } = await mount(t.number, [t], `#/task/${t.number}/${enabled[0]}`);
-    expect(selected(host)).toEqual([enabled[0]]);
-    await keyDown(tabOf(host, enabled[0]!), "ArrowRight");
-    expect(selected(host)).toEqual([enabled[1]]);
-    await keyDown(tabOf(host, enabled[1]!), "ArrowLeft");
-    expect(selected(host)).toEqual([enabled[0]]);
-    // 最後一個再往右回到第一個，不會落到不能點的站。
-    await keyDown(tabOf(host, enabled[0]!), "End");
-    expect(selected(host)).toEqual([enabled[enabled.length - 1]]);
-    await keyDown(tabOf(host, enabled[enabled.length - 1]!), "ArrowRight");
-    expect(selected(host)).toEqual([enabled[0]]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    const enabled = (): string[] => allTabs(host).filter((x) => x.getAttribute("aria-disabled") !== "true").map((x) => x.dataset.step!);
+    expect(allTabs(host).some((x) => x.getAttribute("aria-disabled") === "true"), "要有不能選的").toBe(true);
+    expect(enabled().length).toBeGreaterThanOrEqual(4);
+    const sel = (): string => allTabs(host).find((x) => x.getAttribute("aria-selected") === "true")!.dataset.step!;
+    expect(sel()).toBe("triage");
+    const list = enabled();
+    const at = list.indexOf("triage");
+    await keyDown(stepTab(host, "triage"), "ArrowDown");
+    expect(sel()).toBe(list[at + 1]);
+    await keyDown(stepTab(host, sel()), "ArrowUp");
+    expect(sel()).toBe("triage");
+    await keyDown(stepTab(host, "triage"), "End");
+    expect(sel()).toBe(list[list.length - 1]);
+    await keyDown(stepTab(host, sel()), "ArrowDown");
+    expect(sel()).toBe(list[0]);
+  });
+
+  it("選內文：中間顯示 Task.body，網址是 /body", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/body`);
+    expect(selected(host)).toEqual([]);
+    expect(stepTab(host, "body").getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector('[data-block="task-body"]')?.textContent).toBe(t.body);
+    expect(window.location.hash).toBe(`#/task/${t.number}/body`);
+  });
+
+  it("規格四份各有網址：/spec/design 選中設計那一格", async () => {
+    const t = walking("實作", ["分辨", "規格", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/spec/design`);
+    expect(stepTab(host, "spec-design").getAttribute("aria-selected")).toBe("true");
+    expect(window.location.hash).toBe(`#/task/${t.number}/spec/design`);
   });
 });
 
@@ -258,6 +296,52 @@ describe("網址", () => {
     const { host } = await mount(asking.number);
     expect(selected(host)).toEqual([stationStates(asking, null).current]);
     expect(box(host)).not.toBeNull();
+  });
+});
+
+describe("header 與外框", () => {
+  it("header 只有編號、標題、一個狀態、GitHub 連結；沒有「你當初要什麼」", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    const head = host.querySelector('[data-block="decide-header"]')!;
+    expect(head.textContent).toContain(`#${t.number}`);
+    expect(head.textContent).toContain(t.title);
+    expect(head.querySelectorAll('[data-part="status"]')).toHaveLength(1);
+    expect(head.querySelector('a[data-part="github"]')?.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
+    expect(head.querySelector(".label")).toBeNull();
+    expect(host.textContent).not.toContain("你當初要什麼");
+    expect(host.querySelector(".task-head-parent")).toBeNull();
+  });
+
+  it("點狀態跳到現在的站", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    expect(selected(host)).toEqual(["triage"]);
+    await act(async () => host.querySelector<HTMLElement>('[data-part="status"]')!.click());
+    expect(selected(host)).toEqual(["implement"]);
+    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+  });
+
+  it("子任務多一條主任務連結", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const parent = { ...structuredClone(t), number: t.number + 1000 };
+    const relations = { phase: "loaded", status: "ok", relations: { [t.number]: { status: "ok", parent: parent.number, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } } } as never;
+    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations });
+    expect(host.querySelector(".task-head-parent a")?.getAttribute("href")).toBe(`#/task/${parent.number}`);
+  });
+
+  it("三欄：左欄、中間、右欄；換步驟左右欄不重掛，右欄放五區", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    const left = host.querySelector(".three-col-left");
+    const right = host.querySelector('[data-block="info-rail"]');
+    expect(left).not.toBeNull();
+    for (const name of ["task", "children", "decisions", "labels", "actions"]) {
+      expect(right?.querySelector(`[data-info="${name}"]`), name).not.toBeNull();
+    }
+    await click(host, "triage");
+    expect(host.querySelector(".three-col-left")).toBe(left);
+    expect(host.querySelector('[data-block="info-rail"]')).toBe(right);
   });
 });
 

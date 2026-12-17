@@ -1,0 +1,111 @@
+import { UnstyledButton } from "@mantine/core";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { STATION_META } from "../../shared/task-stations.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { Blocked, Done, Failed, type IconComponent, LoadWait, StateQueued, StateRunning, StateWaiting } from "../icons/index.ts";
+import { stationOfStep } from "./stepHref.ts";
+import type { Step, StepKey, StepStatus } from "./steps.ts";
+
+const MARK: Record<StepStatus, IconComponent> = {
+  walked: Done,
+  running: StateRunning,
+  queued: StateQueued,
+  waiting: StateWaiting,
+  failed: Failed,
+  skipped: Blocked,
+  ahead: LoadWait,
+};
+
+export const STATUS_NAME: Record<StepStatus, string> = {
+  walked: "走過",
+  running: "正在跑",
+  queued: "排隊中",
+  waiting: "等你決定",
+  failed: "工人失敗",
+  skipped: "不用走",
+  ahead: "還沒走到",
+};
+
+const DOC_LABEL: Record<string, string> = {
+  "spec-requirements": "需求",
+  "spec-ui": "畫面",
+  "spec-design": "設計",
+  "spec-tasks": "任務",
+};
+
+export function stepLabel(key: StepKey): string {
+  if (key === "body") return "內文";
+  const doc = DOC_LABEL[key];
+  if (doc !== undefined) return doc;
+  return STATION_META[key as keyof typeof STATION_META].label;
+}
+
+// 左欄：垂直步驟。選中靠 aria-selected、粗體與左側線，不只靠顏色。
+// 上下鍵只在能選的步驟之間移動。不能選的 aria-disabled，原因寫在格子裡。
+export function StepRail({
+  steps,
+  selected,
+  onSelect,
+  panelId,
+}: {
+  steps: Step[];
+  selected: StepKey;
+  onSelect: (key: StepKey) => void;
+  panelId: string;
+}): ReactNode {
+  const refs = useRef<Partial<Record<StepKey, HTMLButtonElement | null>>>({});
+  const enabled = steps.filter((s) => s.selectable);
+  const pick = (key: StepKey): void => {
+    onSelect(key);
+    refs.current[key]?.focus();
+  };
+  const onKeyDown = (e: KeyboardEvent, key: StepKey): void => {
+    const i = enabled.findIndex((s) => s.key === key);
+    const n = enabled.length;
+    if (i < 0 || n === 0) return;
+    if (e.key === "ArrowDown") pick(enabled[(i + 1) % n]!.key);
+    else if (e.key === "ArrowUp") pick(enabled[(i + n - 1) % n]!.key);
+    else if (e.key === "Home") pick(enabled[0]!.key);
+    else if (e.key === "End") pick(enabled[n - 1]!.key);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <div className="step-rail line-tablist" role="tablist" aria-orientation="vertical" aria-label="任務的站">
+      {steps.map((s) => {
+        const isSel = s.key === selected;
+        const station = stationOfStep(s.key);
+        const isDoc = s.key.startsWith("spec-");
+        const why = s.note !== "" ? s.note : STATUS_NAME[s.status];
+        return (
+          <UnstyledButton
+            key={s.key}
+            ref={(el) => {
+              refs.current[s.key] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`line-tab-${s.key}`}
+            aria-selected={isSel}
+            aria-controls={panelId}
+            aria-disabled={s.selectable ? undefined : true}
+            tabIndex={isSel ? 0 : -1}
+            title={s.selectable ? undefined : why}
+            className={`line-tab step-tab line-tab-${s.status}${isSel ? " line-tab-selected" : ""}${isDoc ? " step-tab-doc" : ""}`}
+            data-step={s.key}
+            data-station={station !== null && !isDoc ? station : undefined}
+            data-status={s.status}
+            onClick={s.selectable ? () => onSelect(s.key) : undefined}
+            onKeyDown={(e) => onKeyDown(e, s.key)}
+          >
+            <span className="line-tab-mark" aria-hidden="true">
+              <Icon of={MARK[s.status]} size={14} />
+            </span>
+            <span className="line-tab-label">{stepLabel(s.key)}</span>
+            {s.key === "body" ? null : <span className="line-tab-why">{why}</span>}
+          </UnstyledButton>
+        );
+      })}
+    </div>
+  );
+}

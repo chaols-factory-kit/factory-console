@@ -56,9 +56,11 @@ async function mount(props: Partial<Parameters<typeof MobileGatePage>[0]> & { ki
 }
 
 describe("手機關卡外殼", () => {
-  it("任務還沒讀完：寫讀取中", async () => {
+  it("任務還沒讀完：畫占位，不寫讀取中", async () => {
     const host = await mount({ kind: "review", tasks: null });
-    expect(host.textContent).toContain("讀取中");
+    expect(host.textContent).not.toContain("讀取中");
+    expect(host.querySelector('[role="status"] .skel')).not.toBeNull();
+    expect(host.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe("讀取中");
   });
 
   it("讀失敗：寫原因，不畫成找不到", async () => {

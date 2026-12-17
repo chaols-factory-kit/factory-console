@@ -1855,6 +1855,57 @@ if (nowOk) {
   }
 }
 
+// run-record 3.1（specs/run-record design 6.3）：一輪的合成紀錄五種情況各至少一輪。
+// 檔名沿用 seed/run-logs/index.json 的鍵；憑證與 /home/ 樣式由上面走遍 seed/ 的那一段檢查。
+const runRecordCases = [];
+{
+  const dir = join(seed, "run-records");
+  need(existsSync(dir), "seed/run-records/ 不存在");
+  const indexFile = join(seed, "run-logs", "index.json");
+  const indexed = new Set(
+    existsSync(indexFile) ? Object.values(JSON.parse(readFileSync(indexFile, "utf8"))).flatMap((l) => l.map((r) => r.file)) : [],
+  );
+  const names = existsSync(dir) ? readdirSync(dir) : [];
+  const stems = [...new Set(names.filter((f) => /\.(jsonl|log)$/.test(f)).map((f) => f.replace(/\.(jsonl|log)$/, "")))].sort();
+  for (const s of stems) need(indexed.has(s), `seed/run-records/${s} 對不到 seed/run-logs/index.json 的任何一輪`);
+  const text = (s, ext) => (names.includes(`${s}.${ext}`) ? readFileSync(join(dir, `${s}.${ext}`), "utf8") : "");
+  const events = (s) =>
+    text(s, "jsonl")
+      .split("\n")
+      .map((l) => {
+        try {
+          return JSON.parse(l);
+        } catch {
+          return null;
+        }
+      })
+      .filter((e) => e !== null && typeof e === "object");
+  let dockerDoc = {};
+  try {
+    dockerDoc = names.includes("docker.json") ? JSON.parse(readFileSync(join(dir, "docker.json"), "utf8")) : {};
+  } catch {
+    need(false, "seed/run-records/docker.json 不是合法的 JSON");
+  }
+  const blank = (t) => t.trim() === "";
+  const cases = [
+    ["成功的一輪", stems.some((s) => events(s).some((e) => e.type === "result" && e.subtype === "success" && e.is_error !== true) && !events(s).some((e) => e.type === "tool_result" && e.is_error === true))],
+    [
+      "有失敗與被擋的一輪",
+      stems.some((s) => events(s).some((e) => e.type === "tool_result" && e.is_error === true && e.denied !== true) && events(s).some((e) => e.type === "tool_result" && e.denied === true)),
+    ],
+    ["正在跑的一輪（docker.json 的 alive 是 running）", stems.some((s) => dockerDoc[s]?.alive === "running")],
+    [".log 是空的一輪（.jsonl 有事件）", stems.some((s) => names.includes(`${s}.log`) && blank(text(s, "log")) && events(s).length > 0)],
+    [
+      "兩個檔案都空的一輪（docker.json 有 Docker 的行）",
+      stems.some((s) => blank(text(s, "jsonl")) && blank(text(s, "log")) && Array.isArray(dockerDoc[s]?.lines) && dockerDoc[s].lines.length > 0),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `seed/run-records/ 沒有「${name}」這一種`);
+    if (ok) runRecordCases.push(name);
+  }
+}
+
 // 全部合成：任務與 PR 的標題都以「範例：」開頭，不會是這個 repo 真實任務的標題。
 // 例外：子任務的標題必須以英文代號開頭（subtask-of-parent），合成的代號一律是 demo-
 const SYNTHETIC_SUBTASK = /^demo-[\w-]+ 第 \d+ 塊：/;
@@ -1909,6 +1960,7 @@ const report = [];
 if (problems.length === 0) {
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
+  report.push(`一輪的合成紀錄 ${runRecordCases.length} 種各至少一輪。`);
   report.push("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");
   report.push(`關卡上的任務的關聯 ${gateRelCases.length} 種各至少一筆：`);
   for (const name of gateRelCases) report.push(`  ✓ ${name}`);

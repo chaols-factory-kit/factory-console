@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>loading-skeleton-all 方案</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; background: #f4f4f6; color: #222; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  h3 { font-size: 13px; margin: 14px 0 6px; color: #555; }
+  .wrap { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .panel { width: 360px; background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 12px; }
+  .toggle { margin-bottom: 10px; }
+  .toggle button { padding: 4px 12px; border: 1px solid #aaa; background: #fff; cursor: pointer; }
+  .toggle button.on { background: #6b4fd8; color: #fff; border-color: #6b4fd8; }
+  .sk { display: block; background: #e6e6ea; position: relative; overflow: hidden; }
+  .sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent);
+    animation: sweep 1.4s infinite; }
+  @keyframes sweep { to { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { .sk::after { animation: none; display: none; } }
+  /* 三種形狀，沒有橢圓 */
+  .circle { border-radius: 50%; }          /* 寬等於高 */
+  .rect   { border-radius: 4px; }          /* 稍微圓角的長方形 */
+  .pill   { border-radius: 9999px; }       /* 膠囊：兩端半圓 */
+  .shapes { display: flex; gap: 16px; align-items: center; }
+  .row { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
+  .col { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .note { color: #666; font-size: 12px; margin-top: 12px; max-width: 900px; }
+  .err { color: #c0392b; }
+  .real { color: #222; }
+</style>
+</head>
+<body>
+<p class="note">假資料。按鈕切「讀取中」（占位塊）與「讀好了」，對照位置。只有三種形狀：圓形、稍微圓角的長方形、膠囊。沒有橢圓。最下面是「讀取失敗」，照樣寫字。</p>
+<div class="wrap">
+
+  <section class="panel" id="shapes">
+    <h2>三種形狀</h2>
+    <div class="shapes">
+      <span class="sk circle" style="width:28px;height:28px"></span>
+      <span class="sk rect" style="width:90px;height:16px"></span>
+      <span class="sk pill" style="width:90px;height:16px"></span>
+    </div>
+    <p class="note">圓形：圖示、頭像、狀態點。長方形：整塊內容、圖、程式碼。膠囊：一行字、標籤、時間、按鈕。</p>
+  </section>
+
+  <section class="panel" id="usage">
+    <h2>工廠選單：即時用量（第 1 處）</h2>
+    <div class="toggle"><button class="on" data-m="load">讀取中</button> <button data-m="real">讀好了</button></div>
+    <div data-pane="load" role="status" aria-label="讀取中">
+      <div class="row"><span class="sk circle" style="width:18px;height:18px"></span><span class="sk pill" style="width:120px;height:12px"></span><span style="flex:1"></span><span class="sk pill" style="width:48px;height:12px"></span></div>
+      <div class="row"><span class="sk circle" style="width:18px;height:18px"></span><span class="sk pill" style="width:150px;height:12px"></span><span style="flex:1"></span><span class="sk pill" style="width:48px;height:12px"></span></div>
+    </div>
+    <div data-pane="real" hidden>
+      <div class="row">◔ 五小時額度 <span style="flex:1"></span> 42%</div>
+      <div class="row">◔ 每週額度 <span style="flex:1"></span> 18%</div>
+    </div>
+  </section>
+
+  <section class="panel" id="card">
+    <h2>首頁：卡片（第 3、4、5 處）</h2>
+    <div class="toggle"><button class="on" data-m="load">讀取中</button> <button data-m="real">讀好了</button></div>
+    <div data-pane="load" role="status" aria-label="讀取中">
+      <div class="card"><div class="row" style="border:0"><span class="sk circle" style="width:20px;height:20px"></span><span class="sk pill" style="width:200px;height:14px"></span></div>
+        <div style="padding-left:30px"><span class="sk pill" style="width:90px;height:11px"></span></div></div>
+      <div class="card"><div class="row" style="border:0"><span class="sk circle" style="width:20px;height:20px"></span><span class="sk pill" style="width:160px;height:14px"></span></div>
+        <div style="padding-left:30px">
+          <!-- 第 4、5 處：只換成一小條占位 -->
+          <span class="sk pill" style="width:70px;height:11px"></span></div></div>
+    </div>
+    <div data-pane="real" hidden>
+      <div class="card">⏵ #1771 修正鈴鐺 <br><small>等待 #1769</small></div>
+      <div class="card">⏵ #1770 更新日誌 <br><small>等待 #1760、#1761</small></div>
+    </div>
+  </section>
+
+  <section class="panel" id="page">
+    <h2>任務頁：整頁（第 6 處）</h2>
+    <div class="toggle"><button class="on" data-m="load">讀取中</button> <button data-m="real">讀好了</button></div>
+    <div data-pane="load" role="status" aria-label="讀取中">
+      <span class="sk pill" style="width:70%;height:20px;margin-bottom:10px"></span>
+      <div class="shapes" style="margin-bottom:12px"><span class="sk pill" style="width:60px;height:16px"></span><span class="sk pill" style="width:60px;height:16px"></span><span class="sk pill" style="width:80px;height:16px"></span></div>
+      <span class="sk rect" style="width:100%;height:110px;margin-bottom:10px"></span>
+      <span class="sk pill" style="width:100%;height:12px;margin-bottom:6px"></span>
+      <span class="sk pill" style="width:92%;height:12px;margin-bottom:6px"></span>
+      <span class="sk pill" style="width:60%;height:12px"></span>
+    </div>
+    <div data-pane="real" hidden>
+      <h3 style="font-size:16px;color:#222">#1772 載入時的占位</h3>
+      <p>類型：feature。格：好撤銷 × 大範圍。</p>
+      <p>資料還沒到的時候，等內容的那一塊盡量畫成占位塊。</p>
+    </div>
+  </section>
+
+  <section class="panel" id="usage-page">
+    <h2>用量頁：區塊（第 13–16 處）</h2>
+    <div class="toggle"><button class="on" data-m="load">讀取中</button> <button data-m="real">讀好了</button></div>
+    <div data-pane="load" role="status" aria-label="讀取中">
+      <span class="sk pill" style="width:40%;height:16px;margin-bottom:10px"></span>
+      <span class="sk rect" style="width:100%;height:120px"></span>
+    </div>
+    <div data-pane="real" hidden>
+      <h3 style="color:#222">動作紀錄</h3>
+      <div class="card">圖表在這裡</div>
+    </div>
+  </section>
+
+  <section class="panel" id="mobile">
+    <h2>手機版：首頁（第 25 處）</h2>
+    <div class="toggle"><button class="on" data-m="load">讀取中</button> <button data-m="real">讀好了</button></div>
+    <div data-pane="load" role="status" aria-label="讀取中">
+      <div class="grid4" style="margin-bottom:10px">
+        <span class="sk rect" style="height:56px"></span><span class="sk rect" style="height:56px"></span><span class="sk rect" style="height:56px"></span><span class="sk rect" style="height:56px"></span>
+      </div>
+      <div class="card"><span class="sk pill" style="width:80%;height:14px;margin-bottom:8px"></span><span class="sk pill" style="width:50%;height:11px"></span></div>
+      <div class="card"><span class="sk pill" style="width:70%;height:14px;margin-bottom:8px"></span><span class="sk pill" style="width:40%;height:11px"></span></div>
+    </div>
+    <div data-pane="real" hidden>
+      <div class="grid4" style="margin-bottom:10px"><div class="card">3</div><div class="card">1</div><div class="card">0</div><div class="card">5</div></div>
+      <div class="card">#1771 …</div><div class="card">#1770 …</div>
+    </div>
+  </section>
+
+  <section class="panel" id="fail">
+    <h2>讀取失敗：照樣寫字</h2>
+    <p class="err">讀取失敗</p>
+    <p class="note">失敗不畫占位塊。字沿用現在那一句。</p>
+  </section>
+</div>
+<script>
+  document.querySelectorAll('.panel .toggle').forEach(t => {
+    t.addEventListener('click', e => {
+      const m = e.target.dataset.m; if (!m) return;
+      const p = t.parentElement;
+      t.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target));
+      p.querySelectorAll('[data-pane]').forEach(x => x.hidden = x.dataset.pane !== m);
+    });
+  });
+</script>
+</body>
+</html>

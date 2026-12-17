@@ -206,7 +206,7 @@ describe("規格站", () => {
     f.files["tasks.md"] = { content: "- [ ] 1. 甲\n  - 細項\n- [ ] 2. 乙\n- [ ] 3. 丙\n", sha: "t" };
     const kid = (n: number, title: string, state: "open" | "closed"): Task => ({ ...atBox("實作"), number: n, title, state });
     const kids = [kid(21, "demo 第 1 塊：甲", "open"), kid(22, "demo 第 2 塊：乙", "closed")];
-    const rel = { status: "ok", children: [21, 22] } as never;
+    const rel = { status: "ok", parent: null, children: [21, 22], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as never;
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f }, tasks: [atBox("規格關卡"), ...kids], relation: rel } as never, "spec");
     const rows = [...host.querySelectorAll('[data-block="spec-children"] .task-row')];
     expect(rows).toHaveLength(3);

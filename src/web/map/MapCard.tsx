@@ -13,6 +13,7 @@ import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
 import { cardState, isMerging } from "./cardState.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import { unknownNote } from "./classify.ts";
 import { taskHref } from "./taskHref.ts";
 
@@ -212,7 +213,13 @@ export function MapCard({
   const unknownLine =
     view?.kind === "unknown" || view?.kind === "pending" ? (
       <span className="mc-block" data-block={view.kind}>
-        {unknownNote(view, relations)}
+        {view.kind === "pending" ? (
+          <span role="status" aria-label="讀取中">
+            <Skel shape="pill" w={72} h={12} />
+          </span>
+        ) : (
+          unknownNote(view, relations)
+        )}
       </span>
     ) : note2 !== null && view !== undefined ? (
       <span className="mc-block" data-block={view.kind}>

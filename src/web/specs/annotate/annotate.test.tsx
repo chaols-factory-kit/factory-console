@@ -127,6 +127,16 @@ describe("入口（4.1）", () => {
     expect(hasButton(host, "標註畫面方案")).toBe(true);
   });
 
+  it("方案還沒到：有占位、不是空的；到了換成按鈕", async () => {
+    let release: (p: PlansResponse) => void = () => {};
+    const host = await mount(<AnnotateEntry feature={feature()} fetchPlans={() => new Promise<PlansResponse>((r) => (release = r))} />);
+    expect(host.querySelector('[role="status"][aria-label="讀取中"] .skel')).not.toBeNull();
+    await act(async () => release(PLANS));
+    await settle();
+    expect(host.querySelector('[role="status"]')).toBeNull();
+    expect(hasButton(host, "標註畫面方案")).toBe(true);
+  });
+
   it("plans 為空時沒有按鈕", async () => {
     const host = await mount(<AnnotateEntry feature={feature()} fetchPlans={async () => ({ origin: PLANS.origin, plans: [] })} />);
     await settle();

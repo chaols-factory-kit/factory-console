@@ -165,7 +165,9 @@ function List({
     >
       {blocks}
       {more === "loading" ? (
-        <div className="bell-foot bell-foot-loading">讀取中</div>
+        <div className="bell-foot bell-foot-loading" role="status" aria-label="讀取中">
+          <Skel shape="pill" w={96} h={12} />
+        </div>
       ) : more === "failed" ? (
         <div className="bell-foot bell-foot-failed">
           <span>讀取失敗</span>

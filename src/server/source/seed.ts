@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { listDirCached, readBytesCached, readJsonCached, readTextCached } from "../local/fs-cache.ts";
+import { pullFileAnchor, type ChangeRequest } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
 import type {
   DefaultBranchFile,
@@ -44,6 +45,28 @@ export function failSeedQueue(reader: ReadSource): ReadSource {
     },
     async getQueueTrail() {
       return { status: "unreadable", reason };
+    },
+  };
+}
+
+interface SeedPullDetailEntry {
+  body: string;
+  files?: { path: string; additions: number; deletions: number }[];
+  // 檔案很多的情境：照數量與資料夾造，不用手寫一百多行。
+  files_generated?: { count: number; dir: string; ext: string };
+  change_request?: ChangeRequest;
+}
+
+// 預覽 ?seed-fail=pull-detail：這一個 PR 的細節讀不到，別的 PR 不受影響。
+export const SEED_FAIL_PULL_DETAIL = 207;
+
+// 只放在 seed 這一側，github.ts 叫不到它。訊息寫死，不含路徑與憑證。
+export function failSeedPullDetail(reader: ReadSource): ReadSource {
+  return {
+    ...reader,
+    async getPullDetail(pull) {
+      if (pull !== SEED_FAIL_PULL_DETAIL) return reader.getPullDetail(pull);
+      return { number: pull, status: "unreadable", kind: "network", reason: "預覽模擬的 PR 細節讀取失敗" };
     },
   };
 }
@@ -195,6 +218,22 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
         events,
         enqueued: events.filter((e) => e.kind === "enqueued").length,
         removed: events.filter((e) => e.kind === "removed").length,
+      };
+    },
+    // 預覽的 PR 細節在 seed/pull-details.json。沒有那一筆的 PR 當作說明空、沒改檔案、沒被要求修改。
+    async getPullDetail(pull) {
+      const path = join(seedDir, "pull-details.json");
+      const entry = existsSync(path) ? readJson<{ details?: Record<string, SeedPullDetailEntry> }>(path).details?.[String(pull)] : undefined;
+      const gen = entry?.files_generated;
+      const raw = gen
+        ? Array.from({ length: gen.count }, (_, i) => ({ path: `${gen.dir}File${String(i + 1).padStart(3, "0")}${gen.ext}`, additions: i + 1, deletions: i % 7 }))
+        : (entry?.files ?? []);
+      return {
+        number: pull,
+        status: "ok",
+        body: entry?.body ?? "",
+        files: raw.map((f) => ({ ...f, anchor: pullFileAnchor(f.path) })),
+        change_request: entry?.change_request ? copyOut(entry.change_request) : null,
       };
     },
     async listSpecFiles(onProgress): Promise<SpecFile[]> {

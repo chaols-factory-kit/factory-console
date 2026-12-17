@@ -72,7 +72,7 @@ describe("classifyQueued", () => {
 });
 
 describe("unknownNote：讀取中與讀取失敗兩種字，原因不抄關係讀取回來的字", () => {
-  it("還沒讀", () => expect(unknownNote({ kind: "pending" }, { phase: "loading" })).toBe("關聯讀取中"));
+  it("還沒讀：不回字，畫面畫占位", () => expect(unknownNote({ kind: "pending" }, { phase: "loading" })).toBeNull());
   it("失敗", () => {
     const t = unknownNote({ kind: "unknown", reason: "<b>500 內部錯誤</b>" }, { phase: "failed", reason: "<b>500 內部錯誤</b>" });
     expect(t).toBe("關聯讀取失敗");
