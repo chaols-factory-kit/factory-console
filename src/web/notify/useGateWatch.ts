@@ -17,6 +17,8 @@ export interface GateWatch {
   toast: ToastBatch | null;
   // 自己讀成功的次數，首頁也算。版本靠它判斷該重讀了。
   reads: number;
+  // 最近一次讀成功的任務（沒讀過就是 homeTasks）。手機不重讀的頁拿它算泡泡。
+  tasks: Task[] | null;
 }
 
 // 觀察者。每一頁（含首頁）每 10 秒讀 /api/notify-watch，不看分頁看不看得見，
@@ -125,5 +127,5 @@ export function useGateWatch(input: {
     setToast({ gates: fresh, problems: freshProblems });
   }, [tasks, pending]);
 
-  return { pendingCount: pending.length, pendingByHandling, batch, toast, reads };
+  return { pendingCount: pending.length, pendingByHandling, batch, toast, reads, tasks };
 }

@@ -28,6 +28,7 @@ import { useBellFeed } from "./notify/useBellFeed.ts";
 import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
+import { countByHandling } from "../shared/handling.ts";
 import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
 import { Shell } from "./Shell.tsx";
 import { SHOWCASE } from "./showcase/flag.ts";
@@ -262,6 +263,11 @@ function AppBody(): ReactNode {
     homeTasks: onHome ? (poll.tasks ?? ready?.tasks ?? null) : (ready?.tasks ?? null),
     handling,
   });
+  // 手機泡泡的任務：會重讀的頁用 pageTasks（跟清單同一份），其他頁用背景讀取的 watch.tasks。
+  // 都過 useQueuedLocal，送進佇列立刻反映。hook 不放在條件裡。
+  const watchedTasks = useQueuedLocal(watch.tasks ?? pageTasks);
+  const badgeTasks = onMobileLive ? pageTasks : watchedTasks;
+  const badgeHandling = useHandlingCtx(badgeTasks, relations);
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；
   // 手機沒有 usePoll（lastOk 不動），跟 useGateWatch 自己讀成功的次數。電腦與手機外殼共用。
   const version = useVersion(ready !== null, `${poll.lastOk ?? ""}|${watch.reads}`);
@@ -277,7 +283,9 @@ function AppBody(): ReactNode {
   if (isMobile) {
     // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就傳 null，不當 0。
     const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
-    const pending = ready === null || tasksFailed ? null : decisionQueue(pageTasks, reviewGate).length;
+    // 泡泡只算「親自決定」：待開工與自動決定不算，判法與待決定頁分段同一個（countByHandling）。
+    const pending =
+      ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling).owner;
     // 第一次重讀回來之前 clockNow 是空的，先用打開時的 now。
     const mobileNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
     const mobileBanners: MobileBannersProps = {
