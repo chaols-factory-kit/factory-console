@@ -683,3 +683,33 @@ button.m-status-card {
 .m-new-task button {
   justify-content: center;
 }
+
+/* 審查與驗證畫面的共用零件：頂端與退回區。 */
+.m-gate-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-gate-off a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.m-step-back {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-step-back summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+.m-step-back button {
+  min-height: 48px;
+}

@@ -21,18 +21,18 @@
   - _Boundary: 路由與首頁入口_
   - 驗證：這一塊合併後兩種卡片連到沒有按鈕的空殼，沒有可操作的畫面可錄，證據指向測試
 
-- [ ] 2. 共用零件
-- [ ] 2.1 判斷函式
+- [x] 2. 共用零件
+- [x] 2.1 判斷函式
   - 新增 `gateRules.ts`：`cellOf`、`handsOffToDesktop`、`needsAccountable`、`ciText`；`stepBackOf` 直接匯出 `StepBack.tsx` 那一個，不另寫
   - 可觀察完成狀態：測試逐格（`normal`、`notice`、`important`、`major`、null、矛盾）斷言 `handsOffToDesktop` 與 `needsAccountable` 的真假表；沒有格標籤與矛盾時 `handsOffToDesktop` 為真；`ciText` 四種結果各有文字
   - _Requirements: 4.3, 4.4, 4.5_
   - _Boundary: 共用零件_
-- [ ] 2.2 畫面頂端
+- [x] 2.2 畫面頂端
   - 新增 `MobileGateHead.tsx`：編號、標題、格（顏色加文字）、CI、`handsOffToDesktop` 時的說明與 GitHub `/files` 連結
   - 可觀察完成狀態：測試渲染頂端，四格各顯示對的格名稱與軸；沒分級顯示「還沒分級」；`major` 與沒分級時出現要逐行讀 diff 的說明與指向 `https://github.com/<repo>/pull/<編號>/files` 的連結，其他格沒有
   - _Requirements: 2.1, 3.1, 4.1, 4.2_
   - _Boundary: 共用零件_
-- [ ] 2.3 退回區
+- [x] 2.3 退回區
   - 新增 `MobileStepBack.tsx`：預設收起的 `<details>`；按鈕寫出退到哪個標籤；按下先出確認；「確定退回」送 `/api/tasks/<n>/step-back` 帶 `{ from, to }`
   - 不能退回時（已關掉、異常、不是剛好一個狀態標籤、沒有上一個標籤）不出按鈕並寫原因
   - 可觀察完成狀態：測試展開前沒有按鈕；展開後按退回，送出函式零次呼叫；按「確定退回」恰一次且 body 與電腦版 `StepBack` 相同；取消不送；失敗顯示「送出失敗：原文」；成功不呼叫 `reloadPage`；四格（含 `major`）都出現
