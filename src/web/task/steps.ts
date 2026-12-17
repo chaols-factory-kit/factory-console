@@ -24,7 +24,7 @@ export type SpecState = Pick<SpecFeature, "files"> | "loading" | null;
 // 能點的站：走過、現在、等你決定。還沒走到與不用走的不能點。
 // 例外：規格站跳過了也能點，裡面唯讀地寫規格或「這筆任務沒有規格」（task-spec-always）。
 export function clickable(s: StationState): boolean {
-  return s.status === "walked" || s.status === "current" || s.status === "waiting" || (s.key === "spec" && s.status === "skipped");
+  return s.byChildren || s.status === "walked" || s.status === "current" || s.status === "waiting" || (s.key === "spec" && s.status === "skipped");
 }
 
 const SPEC_DOCS = [

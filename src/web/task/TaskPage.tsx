@@ -30,6 +30,7 @@ import { stepLabel, StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
 import { statusLine, ThreeColHead } from "./ThreeColHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
+import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
@@ -276,6 +277,8 @@ function TaskPageBody({
                 queueCache={queueCache}
                 detailCache={detailCache}
                 lineCurrent={states.current}
+                byChildren={stations.find((s) => s.key === selectedStation)?.byChildren === true}
+                now={now}
               />
             )}
           </div>
@@ -305,7 +308,11 @@ function Panel({
   queueCache,
   detailCache,
   lineCurrent,
+  byChildren,
+  now,
 }: {
+  byChildren: boolean;
+  now: string;
   station: StationKey;
   doc: DocTab | null;
   waitingStation: StationKey | null;
@@ -323,6 +330,19 @@ function Panel({
   detailCache: PullDetailCache;
 }): ReactNode {
   if ((task as { line?: Task["line"] }).line == null) return <Removed />;
+  if (byChildren) {
+    const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : [];
+    return (
+      <>
+        <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
+        {station === waitingStation ? (
+          <div className="station-decide" data-part="decide">
+            <Now task={task} spec={spec} onSpecDone={onSpecDone} />
+          </div>
+        ) : null}
+      </>
+    );
+  }
   if (station === "triage" || station === "implement" || station === "ship") {
     const body =
       station === "triage" ? (

@@ -1903,6 +1903,30 @@
 .three-col-mid {
   min-width: 0;
 }
+.subtask-list .subtask-rows {
+  margin: 0;
+  padding: 0;
+}
+.subtask-list .subtask-count {
+  margin-left: 8px;
+  font-weight: normal;
+}
+.subtask-row a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #ddd);
+  color: inherit;
+  text-decoration: none;
+}
+.subtask-row .subtask-name {
+  flex: 1 1 12em;
+}
+.subtask-row .subtask-where {
+  font-weight: 600;
+}
 /* 窄視窗（第 4 塊）：用容器寬度判斷。右欄不佔欄，「資訊」按鈕出現，點了以抽屜顯示。 */
 .three-col {
   container-type: inline-size;
