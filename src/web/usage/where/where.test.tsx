@@ -88,11 +88,11 @@ const failed = (): WhereResponse => ({
 const TASKS = [{ number: 485, title: "這一筆的標題" }] as unknown as Task[];
 
 describe("api", () => {
-  it("whereUrl 只放行三個 range 與四個 seed-where 值", () => {
+  it("whereUrl 只放行三個 range 與五個 seed-where 值", () => {
     expect(whereUrl("", "7d")).toBe("/api/usage/where?range=7d");
     expect(whereUrl("", "all")).toBe("/api/usage/where?range=all");
     expect(whereUrl("", "evil" as WhereRange)).toBe("/api/usage/where?range=7d");
-    expect([...SEED_WHERE_VALUES].sort()).toEqual(["empty", "extreme", "fail", "no-monitor"]);
+    expect([...SEED_WHERE_VALUES].sort()).toEqual(["empty", "extreme", "fail", "no-monitor", "slow"]);
     expect(whereUrl("?seed-where=empty,evil,fail", "24h")).toBe("/api/usage/where?range=24h&seed-where=empty,fail");
     expect(whereUrl("?seed-where=evil", "24h")).toBe("/api/usage/where?range=24h");
   });

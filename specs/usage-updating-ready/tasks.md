@@ -17,8 +17,8 @@
   - _Requirements: 1.1, 1.2, 1.5_
   - _Boundary: 兩區等更新結束才標記讀完_
 
-- [ ] 2. 預覽造「更新中」並登記
-- [ ] 2.1 用量兩區的 `slow`
+- [x] 2. 預覽造「更新中」並登記
+- [x] 2.1 用量兩區的 `slow`
   - 前後端放行名單各加 `slow`：`src/web/usage/where/api.ts`、`src/web/usage/timeline/api.ts`、`src/server/routes/usage-where.ts`、`src/server/routes/usage-timeline.ts`
   - 兩個 server 路由改 async，seed 模式且帶 `slow` 時回應前等 3 秒。等待用可注入的 sleep
   - 可觀察完成狀態：測試注入 sleep 並記毫秒：seed 模式帶 `slow` 被叫一次、毫秒是 3000；沒帶、github 模式帶參數都不被叫；`slow` 與 `extreme` 並用兩個都生效
@@ -26,7 +26,7 @@
   - 驗證站證據：在預覽用量頁加 `?seed-where=slow`（與 `seed-timeline=slow`）切範圍，錄到「更新中 → 更新完」。證據項目，不是核取方塊
   - _Requirements: 2.1, 2.2, 2.4_
   - _Boundary: 預覽造「更新中」並登記_
-- [ ] 2.2 更新日誌的 `refreshing`
+- [x] 2.2 更新日誌的 `refreshing`
   - 新增 `src/server/update-log/seed-refreshing.ts`，`createSeedRefreshing(now, windowMs = 4000, resetMs = 6000)` 照 design 6.4
   - `src/server/routes/read.ts` 的 `/api/update-log`：seed 模式、參數是 `refreshing`、走 snapshot 那一條時換掉回應的 `refreshing`
   - `src/web/updatelog/useUpdateLogFeed.ts` 讀取網址帶上放行的 `seed-update-log`，沒帶時網址仍是 `/api/update-log`
@@ -36,7 +36,7 @@
   - 驗證站證據：預覽更新日誌頁加 `?seed-update-log=refreshing`，錄到開頁先「更新中」、約 4 秒後結束
   - _Requirements: 2.3, 2.4_
   - _Boundary: 預覽造「更新中」並登記_
-- [ ] 2.3 登記進合約宣告
+- [x] 2.3 登記進合約宣告
   - 改 `.factory/contract.json` 的 `preview.scenarios`：加 design 6.5 的三列，`from` 是 `specs/usage-updating-ready/`。（這一塊的任務內文要寫明這句，實作站才准改那一份）
   - `src/server/contract.test.ts` 加一條
   - 可觀察完成狀態：`contract.json` 是合法 JSON；`scenarios` 有三列 `from` 為 `specs/usage-updating-ready/`；每一列的 `how` 含各自的網址參數（`seed-where=slow`、`seed-timeline=slow`、`seed-update-log=refreshing`）；`preview.address`、`up_command` 與其他列沒有被動到。PR 內文有「給其他任務」那一節（沒有就寫「無」）

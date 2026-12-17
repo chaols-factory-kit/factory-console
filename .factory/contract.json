@@ -10,6 +10,9 @@
     "max_diff_ratio": 0.01,
     "scenarios": [
       {"name": "展示版", "how": "seed 模式，開 http://127.0.0.1:4870/showcase/（網址要有結尾的斜線）。純靜態檔，資料讀的是用 seed 產的樣本快照（up_command 建好放進 dist/showcase），server 只在 seed 模式送這個路徑。看頂端列的快照時間，以及產線地圖、站的抽屜、任務頁、動作紀錄頁都沒有動作控制項", "from": "specs/showcase-snapshot/"},
+      {"name": "用在哪裡：更新中", "how": "seed 模式，用量頁網址加 ?seed-where=slow，按「24 小時」或「全部」，那一區在新數字回來之前寫「更新中」，約 3 秒後消失", "from": "specs/usage-updating-ready/"},
+      {"name": "怎麼變化：更新中", "how": "seed 模式，用量頁網址加 ?seed-timeline=slow，按「24 小時」或「全部」，那一區在新數字回來之前寫「更新中」，約 3 秒後消失", "from": "specs/usage-updating-ready/"},
+      {"name": "更新日誌：更新中", "how": "seed 模式，更新日誌頁網址加 ?seed-update-log=refreshing，開頁先寫「更新中」，約 4 秒後消失", "from": "specs/usage-updating-ready/"},
       {"name": "一類資料讀取失敗：規格", "how": "seed 模式，網址加 ?seed-fail=specs", "from": "specs/home-load-failed/"},
       {"name": "一類資料讀取失敗：動作紀錄", "how": "seed 模式，網址加 ?seed-fail=traces", "from": "specs/home-load-failed/"},
       {"name": "兩類都讀取失敗", "how": "seed 模式，網址加 ?seed-fail=specs,traces", "from": "specs/home-load-failed/"},

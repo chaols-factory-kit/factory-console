@@ -17,8 +17,19 @@ export interface Feed {
   settled: boolean;
 }
 
+// 預覽情境開關：網址的 seed-update-log 只放行這些值，其餘丟掉。沒帶時網址不變。
+export const SEED_UPDATE_LOG_VALUES = ["refreshing"] as const;
+
+export function updateLogUrl(search: string): string {
+  const raw = new URLSearchParams(search).get("seed-update-log");
+  if (raw !== null && (SEED_UPDATE_LOG_VALUES as readonly string[]).includes(raw)) {
+    return `/api/update-log?seed-update-log=${raw}`;
+  }
+  return "/api/update-log";
+}
+
 async function readOnce(): Promise<UpdateLogResponse> {
-  const res = await fetch("/api/update-log");
+  const res = await fetch(updateLogUrl(globalThis.location?.search ?? ""));
   if (!res.ok) {
     let why = `HTTP ${res.status}`;
     try {

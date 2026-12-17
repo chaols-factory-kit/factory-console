@@ -3,7 +3,7 @@ import type { WhereRange, WhereResponse } from "../../../shared/model.ts";
 export const WHERE_RANGES: readonly WhereRange[] = ["24h", "7d", "all"];
 
 // 預覽情境開關：網址的 seed-where 只放行這些值，其餘丟掉。做法照 usage/api.ts。
-export const SEED_WHERE_VALUES = ["empty", "no-monitor", "fail", "extreme"] as const;
+export const SEED_WHERE_VALUES = ["empty", "no-monitor", "fail", "extreme", "slow"] as const;
 
 export function whereUrl(search: string, range: WhereRange): string {
   const r: WhereRange = WHERE_RANGES.includes(range) ? range : "7d";
