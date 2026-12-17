@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
+import { MobileVerify } from "./MobileVerify.tsx";
 
 export type GateKind = "review" | "verify";
 
@@ -41,11 +42,13 @@ export function MobileGatePage({
   tasks,
   failure,
   number,
+  repo = "",
 }: {
   kind: GateKind;
   tasks: Task[] | null;
   failure: string | null;
   number: number | null;
+  repo?: string;
 }): ReactNode {
   const name = kind === "review" ? "審查" : "驗證";
   if (failure !== null) {
@@ -85,6 +88,7 @@ export function MobileGatePage({
       </section>
     );
   }
+  if (kind === "verify") return <MobileVerify task={task} repo={repo} />;
   return (
     <section aria-label={name}>
       {BACK}

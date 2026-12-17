@@ -98,7 +98,8 @@ describe("手機關卡外殼", () => {
       expect(host.textContent).toContain("待決定");
       expect(host.textContent).toContain("#5");
       expect(host.textContent).toContain("任務 5 的標題");
-      expect(host.querySelector("button"), kind).toBeNull();
+      // 驗證畫面第 4 塊換掉了空殼，按鈕由 MobileVerify.test 測。
+      if (kind === "review") expect(host.querySelector("button"), kind).toBeNull();
     }
   });
 });
