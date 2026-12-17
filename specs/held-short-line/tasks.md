@@ -10,8 +10,8 @@
   - _Requirements: 3.1, 3.2, 3.3, 2.1_
   - _Boundary: 資料帶 cause_
 
-- [ ] 2. 第三行短句與提示
-- [ ] 2.1 對字、判親自決定、滑鼠提示
+- [x] 2. 第三行短句與提示
+- [x] 2.1 對字、判親自決定、滑鼠提示
   - `waitingLine` 依 `cause` 對 design 6.2 的表；`fac-needs-spec` 的 `held` 與 `spec-hold` 寫「規格有問題要你回答」；`verify-rerun` 寫「重跑驗證中」
   - 新增 `waitingTitle`，有第三行而且 `reason` 不是空字串才回 `reason`
   - `taskHandling` 加：`fac-needs-spec`、`held`、`spec-hold` 判親自
