@@ -1,6 +1,6 @@
 import { extname, resolve, sep } from "node:path";
 import type { Hono } from "hono";
-import type { DispatchRecord, EvidenceIndexResponse, RelationsResponse, Task, WaitingNote } from "../../shared/model.ts";
+import type { DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingNote } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { readBlockHelp } from "../glossary/blockHelp.ts";
 import { readGlossary } from "../glossary/glossary.ts";
@@ -41,6 +41,8 @@ export interface LineContext {
   dispatchOutcomes?: () => Record<number, DispatchOutcome>;
   // dispatch-running.json 裡正在跑的任務編號。每一次呼叫重讀；沒給就是沒有人在跑。
   runningTasks?: () => Set<number>;
+  // 同一份檔案裡每一筆跑的是哪一站。沒給就不知道。
+  runningStations?: () => Map<number, Station>;
   // dispatch-waiting.json 的內容。每一次呼叫重讀（過 fs-cache）；沒給就是沒有理由。
   waitingRecords?: () => Record<number, WaitingRecord>;
   // 分類快取層的 cachedAt。沒給（seed 模式）就沒有快取。
@@ -117,6 +119,7 @@ function toTask(
     specs,
     table: line.table,
     running: line.runningTasks?.().has(issue.number) ?? false,
+    runningStation: line.runningStations?.().get(issue.number),
     queued,
   });
   // design 6.2：異常框、而且沒有要廠主做的標籤（waiting 是空的），才補異常原因。waiting 與 waiting_items 同長同序。
