@@ -300,6 +300,13 @@ describe("更多頁的版本", () => {
     expect(host.querySelectorAll(".m-more-item")).toHaveLength(6);
   });
 
+  it("有新版本：版本那一列是這個分頁載入時的，不是 server 現在的", async () => {
+    const host = await renderMore({ loaded: verInfo(COMMIT_A), current: verInfo(COMMIT_B) });
+    const a = host.querySelector<HTMLAnchorElement>('a[href^="https://github.com/acme/widgets/commit/"]')!;
+    expect(a.getAttribute("title")).toBe(COMMIT_A.slice(0, 7));
+    expect(a.getAttribute("href")).toContain(COMMIT_A);
+  });
+
   it("版本讀不到：寫 `版本未知`，不可點", async () => {
     const host = await renderMore({ loaded: verInfo(null), current: verInfo(null) });
     const row = [...host.querySelectorAll(".m-more-item")].find((i) => i.textContent?.includes("版本未知"))!;
