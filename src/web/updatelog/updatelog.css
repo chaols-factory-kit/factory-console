@@ -649,9 +649,19 @@ button.ul-thumb:hover {
     grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
   }
   .ul-st {
-    grid-template: minmax(0, 1fr) auto / 36px minmax(0, 1fr) 36px;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .ul-xf {
+    width: 100%;
+  }
+  .ul-xf img,
+  .ul-xf video {
+    width: 100%;
+    height: auto;
+    max-height: 100%;
   }
   .ul-side {
+    position: relative;
     display: flex;
     gap: 8px;
     overflow-x: auto;
