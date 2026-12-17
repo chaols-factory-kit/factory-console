@@ -206,9 +206,10 @@ describe("通知接線", () => {
   it("背景讀取只有一份：非首頁切頁不重複起", async () => {
     window.location.hash = "#/specs";
     stub([task(1, null)]);
+    // 第一份讀取一直不回：輪詢迴圈不會排第二次，所以不管機器多忙，數到的都只有「有沒有多起一份」。
+    watchAnswers.push((() => new Promise<Response>(() => {})) as unknown as () => Response);
     await mount();
-    await wait(700);
-    expect(watches).toHaveLength(1);
+    await vi.waitFor(() => expect(watches).toHaveLength(1), { timeout: 5000 });
     await act(async () => {
       window.location.hash = "#/done";
       await new Promise((r) => setTimeout(r, 50));
@@ -217,6 +218,8 @@ describe("通知接線", () => {
       window.location.hash = "#/task/1";
       await new Promise((r) => setTimeout(r, 50));
     });
+    // 多起一份的話，它的第一次讀取在一個間隔（500ms）內就會出現。
+    await wait(700);
     expect(watches).toHaveLength(1);
   });
 
