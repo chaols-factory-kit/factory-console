@@ -10,7 +10,7 @@ import { SHOWCASE } from "../showcase/flag.ts";
 const REVIEW_STATES = ["fac-review-clean", "fac-review-flagged"];
 
 // 這一筆要不要出「看過了」：開著、審查標籤、實際生效的 review 是「停」、還沒帶 reviewed_label。
-export function needsReviewed(task: Task, settings: GateSettings | null, parent?: Task | null): boolean {
+export function needsReviewed(task: Task, settings: GateSettings | null, parent?: Pick<Task, "gate_labels"> | null): boolean {
   if (settings === null || settings.status !== "ok" || settings.reviewed_label === "") return false;
   if (task.state !== "open" || !task.status_labels.some((l) => REVIEW_STATES.includes(l))) return false;
   if ((task.gate_labels ?? []).includes(settings.reviewed_label)) return false;

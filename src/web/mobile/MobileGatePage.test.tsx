@@ -87,7 +87,7 @@ describe("手機關卡外殼", () => {
     expect(v.textContent).toContain("這筆現在不在驗證關卡");
   });
 
-  it("在這一關：有返回連結與任務標題，沒有按鈕", async () => {
+  it("在這一關：有返回連結與任務標題；驗證還是空殼，沒有按鈕", async () => {
     for (const [kind, label] of [
       ["review", "fac-review-flagged"],
       ["verify", "fac-evidence"],
@@ -98,7 +98,13 @@ describe("手機關卡外殼", () => {
       expect(host.textContent).toContain("待決定");
       expect(host.textContent).toContain("#5");
       expect(host.textContent).toContain("任務 5 的標題");
-      expect(host.querySelector("button"), kind).toBeNull();
+      if (kind === "verify") expect(host.querySelector("button"), kind).toBeNull();
     }
+  });
+
+  it("審查：換成審查畫面（有退回區，沒分級時回電腦做）", async () => {
+    const host = await mount({ kind: "review", tasks: [task(5, ["fac-review-flagged"])] });
+    expect(host.querySelector(".m-review")).not.toBeNull();
+    expect(host.textContent).toContain("還沒分級");
   });
 });

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
+import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { MobileReview } from "./MobileReview.tsx";
 
 export type GateKind = "review" | "verify";
 
@@ -41,12 +43,18 @@ export function MobileGatePage({
   tasks,
   failure,
   number,
+  repo = "",
+  parentOf = () => null,
 }: {
   kind: GateKind;
   tasks: Task[] | null;
   failure: string | null;
   number: number | null;
+  repo?: string;
+  // 主任務。判「看過了」要不要出現時，沿用主任務的模式。
+  parentOf?: (task: Task) => Pick<Task, "gate_labels"> | null;
 }): ReactNode {
+  const settings = useGateSettingsContext();
   const name = kind === "review" ? "審查" : "驗證";
   if (failure !== null) {
     return (
@@ -85,6 +93,15 @@ export function MobileGatePage({
       </section>
     );
   }
+  if (kind === "review") {
+    return (
+      <section aria-label={name}>
+        {BACK}
+        <MobileReview key={task.number} task={task} repo={repo} settings={settings} parent={parentOf(task)} />
+      </section>
+    );
+  }
+  // 驗證畫面還是空殼，第 4 塊換掉。
   return (
     <section aria-label={name}>
       {BACK}

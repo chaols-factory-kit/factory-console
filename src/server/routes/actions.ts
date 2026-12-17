@@ -179,8 +179,9 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   });
 
   // 4b. 看過了。只作用在路徑上這一筆。
-  route("/api/tasks/:number/reviewed", async (c, _body, events) => {
-    const task = await freshTask(c, null);
+  // seen 是選填：手機帶，桌面不帶。帶了就比對，不同回 STALE。
+  route("/api/tasks/:number/reviewed", async (c, body, events) => {
+    const task = await freshTask(c, strList(body.seen));
     if (!isTask(task)) return task;
     return writer.markReviewed(events, { issue: task.number });
   });

@@ -179,6 +179,16 @@ describe("POST /api/tasks/:number/gate 與 /reviewed", () => {
     expect(t.writes()[0]!.params).toMatchObject({ issue_number: 401, labels: ["fac-gate-reviewed"] });
   });
 
+  it("看過了帶 seen：跟現在的狀態標籤不同回 STALE，不送；相同照送", async () => {
+    const t = make();
+    const stale = await t.post("/api/tasks/401/reviewed", { seen: ["fac-evidence"] });
+    expect(stale.json.ok).toBe(false);
+    expect(stale.json.error).toContain("舊了");
+    expect(t.writes()).toHaveLength(0);
+    expect((await t.post("/api/tasks/401/reviewed", { seen: ["fac-review-clean"] })).json.ok).toBe(true);
+    expect(t.writes().map((c) => c.route)).toEqual([LABELS_ROUTE]);
+  });
+
   it("任務編號不合法：被拒", async () => {
     const t = make();
     expect((await t.post("/api/tasks/abc/reviewed", {})).json.ok).toBe(false);

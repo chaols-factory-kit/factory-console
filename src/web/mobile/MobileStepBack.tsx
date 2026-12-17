@@ -1,5 +1,5 @@
 import { Button } from "@mantine/core";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { SendStatus, useSend } from "../actions/common.tsx";
 import { stepBackOf } from "./gateRules.ts";
@@ -12,11 +12,23 @@ function whyNot(task: Task): string {
 }
 
 // 收起的退回區。按退回先出確認，確定才送。成功不整頁重讀。
-export function MobileStepBack({ task }: { task: Task }): ReactNode {
+// disabled：同一個畫面別處在送出時，從外面停用。onBusy：把自己送出中的狀態報給外面。
+export function MobileStepBack({
+  task,
+  disabled = false,
+  onBusy,
+}: {
+  task: Task;
+  disabled?: boolean;
+  onBusy?: (busy: boolean) => void;
+}): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
   const { pending, error, send } = useSend(() => setDone(true));
   const target = stepBackOf(task);
+  useEffect(() => {
+    onBusy?.(pending);
+  }, [onBusy, pending]);
 
   return (
     <details className="m-step-back">
@@ -29,7 +41,7 @@ export function MobileStepBack({ task }: { task: Task }): ReactNode {
         </p>
       ) : (
         <>
-          {confirming && !pending ? (
+          {confirming && !pending && !disabled ? (
             <div role="group" aria-label="確認退回">
               <p>會把這一筆從 {target.from} 退回 {target.to}</p>
               <Button
@@ -46,7 +58,7 @@ export function MobileStepBack({ task }: { task: Task }): ReactNode {
               </Button>
             </div>
           ) : (
-            <Button type="button" variant="default" disabled={pending} onClick={() => setConfirming(true)}>
+            <Button type="button" variant="default" disabled={pending || disabled} onClick={() => setConfirming(true)}>
               退回到 {target.to}
             </Button>
           )}

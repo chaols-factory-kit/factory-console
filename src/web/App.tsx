@@ -339,6 +339,8 @@ function AppBody(): ReactNode {
             tasks={ready === null ? null : pageTasks}
             failure={mobileFailure(load)}
             number={rawRoute.number}
+            repo={ready?.info.repo ?? ""}
+            parentOf={handling.parent}
           />,
           tasksReg,
         );
