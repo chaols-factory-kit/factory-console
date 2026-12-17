@@ -1870,6 +1870,93 @@
   margin: 4px 0 8px;
   font-size: 13px;
 }
+/* 任務頁三欄（task-three-columns 第 2 塊）。左右欄固定，只有中間捲。 */
+.three-col-head-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.three-col-head-status {
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.three-col-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+.three-col-left,
+.three-col-right {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.three-col-mid {
+  min-width: 0;
+}
+/* 窄視窗（第 4 塊）：用容器寬度判斷。右欄不佔欄，「資訊」按鈕出現，點了以抽屜顯示。 */
+.three-col {
+  container-type: inline-size;
+}
+.info-toggle {
+  display: none;
+}
+@container (max-width: 900px) {
+  .three-col-body {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .info-toggle {
+    display: inline-flex;
+    position: fixed;
+    top: 8px;
+    right: 8px;
+    z-index: 20;
+  }
+  .three-col-right[data-block="info-rail"] {
+    display: none;
+  }
+  .three-col-right[data-block="info-rail"][data-open="true"] {
+    display: block;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 90vw);
+    max-height: none;
+    z-index: 10;
+    padding: 40px 12px 12px;
+    background: var(--mantine-color-body);
+    border-left: 1px solid var(--mantine-color-default-border);
+  }
+}
+.step-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.step-tab {
+  border-bottom: 0;
+  border-left: 3px solid transparent;
+  white-space: normal;
+  text-align: left;
+}
+.step-tab.line-tab-selected {
+  border-left-color: #6741d9;
+  text-decoration: none;
+  font-weight: 600;
+}
+.step-tab-doc {
+  padding-left: 28px;
+}
 .task-head-body {
   white-space: pre-wrap;
   margin: 4px 0;
@@ -1912,6 +1999,13 @@
 
 /* 不等決定的站（task-line-tabs 第 4 塊）：一輪一段、每一站最下面的收合紀錄。 */
 .station-panel-body { display: grid; gap: 12px; }
+.pull-files { margin-top: 8px; }
+.pull-files summary { cursor: pointer; }
+.pull-files li { overflow-wrap: anywhere; }
+.pull-add { color: var(--mantine-color-green-7, #2f9e44); }
+.pull-del { color: var(--mantine-color-red-7, #e03131); }
+[data-station-panel="implement"] [data-part="pull-body"],
+[data-station-panel="implement"] [data-part="pull-files"] { margin-top: 8px; }
 .rounds { display: grid; gap: 6px; }
 .round > summary { cursor: pointer; font-weight: 600; }
 .station-foot { display: grid; gap: 6px; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--mantine-color-default-border); }
@@ -3541,7 +3635,6 @@ svg.tabler-icon {
   font-weight: 700;
 }
 .banner.stale-banner {
-  margin-bottom: 12px;
   align-items: center;
 }
 .stale-line {
@@ -4433,8 +4526,8 @@ svg.tabler-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 橫幅三級的共用樣式。色碼只在這一組定義，底色用實色（banner.test.ts 量得到）。
-   重＝紅，中＝橘（額度用完用 out 紅），輕＝無框無底。 */
+/* 橫幅兩級的共用樣式。色碼只在這一組定義，底色用實色（banner.test.ts 量得到）。
+   重＝紅，中＝橘（額度用完用 out 紅）。 */
 :root {
   --banner-heavy-border: #c92a2a;
   --banner-heavy-bg: #fff5f5;
@@ -4448,9 +4541,6 @@ svg.tabler-icon {
   --banner-out-bg: #fff5f5;
   --banner-out-main: #a61e1e;
   --banner-out-sub: #8a3333;
-  --banner-light-bg: #ffffff;
-  --banner-light-main: #343a40;
-  --banner-light-sub: #5f6670;
 }
 :root[data-mantine-color-scheme="dark"] {
   --banner-heavy-border: #ff8787;
@@ -4465,9 +4555,6 @@ svg.tabler-icon {
   --banner-out-bg: #3b1d1f;
   --banner-out-main: #ffc9c9;
   --banner-out-sub: #ffa8a8;
-  --banner-light-bg: #1a1b1e;
-  --banner-light-main: #dee2e6;
-  --banner-light-sub: #a6a7ab;
 }
 .banner {
   display: flex;
@@ -4503,14 +4590,6 @@ svg.tabler-icon {
   --banner-main: var(--banner-out-main);
   --banner-sub: var(--banner-out-sub);
 }
-.banner-light {
-  --banner-bg: var(--banner-light-bg);
-  --banner-main: var(--banner-light-main);
-  --banner-sub: var(--banner-light-sub);
-  border: 0;
-  background: none;
-  padding: 0;
-}
 .banner-text {
   min-width: 0;
 }
@@ -4523,18 +4602,11 @@ svg.tabler-icon {
 .banner-heavy .banner-main {
   font-size: 16px;
 }
-.banner-light .banner-main {
-  font-size: 13px;
-  font-weight: 600;
-}
 .banner-sub {
   min-width: 0;
   color: var(--banner-sub);
   font-size: 13px;
   font-weight: 400;
-}
-.banner-light .banner-sub {
-  font-size: 12px;
 }
 /* 放在檔尾。loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
 @media (prefers-reduced-motion: reduce) {
@@ -4552,4 +4624,13 @@ svg.tabler-icon {
   .nav-slide[data-instant] {
     transition: none;
   }
+}
+/* 讀取占位塊的形狀。放在檔尾，不放在第一條 prefers-reduced-motion 之前。只有圓形用百分比，其餘形狀不用。 */
+.skel.pill {
+  border-radius: 9999px;
+}
+.skel.circle {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
 }

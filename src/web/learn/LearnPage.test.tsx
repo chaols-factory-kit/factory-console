@@ -166,9 +166,10 @@ describe("前情知識頁", () => {
     expect(host.textContent).toContain("沒有前情知識");
   });
 
-  it("讀取中先寫讀取中", async () => {
+  it("讀取中畫占位，不寫「讀取中」", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
     const host = await mount();
-    expect(host.textContent).toContain("讀取中");
+    expect(host.textContent).not.toContain("讀取中");
+    expect(host.querySelector('[role="status"] .skel')).not.toBeNull();
   });
 });

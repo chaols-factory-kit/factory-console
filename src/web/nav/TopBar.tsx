@@ -60,7 +60,7 @@ export function TopBar({
           Fac Console
         </Title>
         <div data-top="nav">
-          <MainNav current={v.current} tasks={tasks} />
+          <MainNav current={v.current} />
         </div>
         <div className="top-right">
           <SnapshotTime />

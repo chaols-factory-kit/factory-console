@@ -30,6 +30,45 @@ describe("Skel 元件", () => {
   });
 });
 
+describe("Skel 三種形狀（2.1–2.5）", () => {
+  it("rect 與沒給 shape 一樣，只有 skel", () => {
+    expect(renderToStaticMarkup(<Skel shape="rect" />)).toContain('class="skel"');
+  });
+  it("pill 帶 skel pill，round 保留舊 class（樣式與 pill 一樣）", () => {
+    expect(renderToStaticMarkup(<Skel shape="pill" />)).toContain('class="skel pill"');
+    expect(renderToStaticMarkup(<Skel round />)).toContain('class="skel round"');
+  });
+  it("circle 帶 skel circle，寬等於高", () => {
+    const html = renderToStaticMarkup(<Skel shape="circle" size={20} />);
+    expect(html).toContain('class="skel circle"');
+    expect(html).toContain("width:20px");
+    expect(html).toContain("height:20px");
+  });
+  it("circle 沒給 size 用 1em，寬高一樣", () => {
+    const html = renderToStaticMarkup(<Skel shape="circle" />);
+    expect(html).toContain("width:1em");
+    expect(html).toContain("height:1em");
+  });
+});
+
+describe("skel 形狀樣式（5.1、5.2）", () => {
+  it(".skel.pill 與 .skel.round 用 9999px", () => {
+    expect(rule(".skel.pill")).toMatch(/border-radius:\s*9999px;/);
+    expect(rule(".skel.round")).toMatch(/border-radius:\s*9999px;/);
+  });
+  it("只有 .skel.circle 用 50%", () => {
+    expect(rule(".skel.circle")).toMatch(/border-radius:\s*50%;/);
+    expect(rule(".skel")).not.toMatch(/border-radius:[^;]*%/);
+    expect(rule(".skel.pill")).not.toMatch(/border-radius:[^;]*%/);
+    expect(rule(".skel.round")).not.toMatch(/border-radius:[^;]*%/);
+  });
+  it(".skel.pill、.skel.circle 不排在第一條 prefers-reduced-motion 之前", () => {
+    const first = css.indexOf("prefers-reduced-motion");
+    expect(css.indexOf(".skel.pill")).toBeGreaterThan(first);
+    expect(css.indexOf(".skel.circle")).toBeGreaterThan(first);
+  });
+});
+
 describe("skel 樣式（3.1、3.2、3.4）", () => {
   it(".skel 有淡色底、圓角與動畫", () => {
     const b = rule(".skel");

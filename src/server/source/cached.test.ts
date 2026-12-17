@@ -79,6 +79,10 @@ function fake(opts: { tasks?: () => IssueRef[]; pulls?: () => PullInfo[]; specs?
       hit("getQueueTrail");
       return { status: "ok", events: [], enqueued: 0, removed: 0 };
     },
+    async getPullDetail(n) {
+      hit("getPullDetail");
+      return { number: n, status: "ok", body: "", files: [], change_request: null };
+    },
     async getPull() {
       return undefined;
     },
@@ -116,6 +120,16 @@ describe("cached：合併佇列不進快取", () => {
     await c.getQueueTrail(7);
     expect(f.calls.getMergeQueue).toBe(2);
     expect(f.calls.getQueueTrail).toBe(2);
+  });
+});
+
+describe("cached：PR 細節不進快取", () => {
+  it("getPullDetail 每次都透傳到 inner", async () => {
+    const f = fake();
+    const c = createCachedSource(f.inner, () => 0);
+    await c.getPullDetail(7);
+    await c.getPullDetail(7);
+    expect(f.calls.getPullDetail).toBe(2);
   });
 });
 

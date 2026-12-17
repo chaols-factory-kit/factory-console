@@ -5,7 +5,6 @@ import type { Console } from "../shared/model.ts";
 import { Home } from "./Home.tsx";
 import { Providers } from "./Providers.tsx";
 import { RelationsRetryContext } from "./relations/RelationsRetryContext.ts";
-import { STALE_ESCALATE_MS } from "./poll/staleLevel.ts";
 import { cleanupTestRoots, createTestRoot } from "./testRoots.ts";
 
 beforeAll(() => {
@@ -83,35 +82,31 @@ describe("首頁橫幅的順序", () => {
     if (status !== null) expect(position(host, ".stale-banner")).toBeLessThan([...host.querySelectorAll("*")].indexOf(status));
   });
 
-  it("重讀失敗升級後仍在最後一個中級位置（關聯讀取失敗之後）", async () => {
+  it("重讀失敗一出現就是中級，在關聯讀取失敗之後，走過 5 分鐘也不變", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const host = await mountHome({ all: true, stale: true });
-    expect(host.querySelector(".stale-banner")!.classList.contains("banner-light")).toBe(true);
-    await act(async () => void vi.advanceTimersByTime(STALE_ESCALATE_MS));
-    const banner = host.querySelector(".stale-banner")!;
-    expect(banner.classList.contains("banner-medium")).toBe(true);
+    const cls = (): DOMTokenList => host.querySelector(".stale-banner")!.classList;
+    expect(cls().contains("banner-medium")).toBe(true);
+    expect(host.querySelector(".stale-banner")!.className).toBe("stale-banner banner banner-medium");
+    await act(async () => void vi.advanceTimersByTime(5 * 60 * 1000 + 1000));
+    expect(cls().contains("banner-medium")).toBe(true);
+    expect(host.querySelectorAll(".stale-banner").length).toBe(1);
     expect(position(host, ".retry-bar")).toBeLessThan(position(host, ".stale-banner"));
   });
 
-  it("seed 模式 ?seed-stale-after-ms 縮短升級時間", async () => {
+  it("seed 模式帶不帶 ?seed-stale-after-ms，結果都一樣", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
+    const seedInfo = { ...info, source: "seed" as const };
+    const plain = await mountHome({ stale: true, info: seedInfo });
+    const a = plain.querySelector(".stale-banner")!.className;
+    document.body.innerHTML = "";
     window.history.replaceState(null, "", "/?seed-stale-after-ms=3000");
-    const seed = await mountHome({ stale: true, info: { ...info, source: "seed" } });
+    const withParam = await mountHome({ stale: true, info: seedInfo });
     await act(async () => void vi.advanceTimersByTime(3000));
-    expect(seed.querySelector(".stale-banner")!.classList.contains("banner-medium")).toBe(true);
-  });
-
-  it("GitHub 模式忽略 ?seed-stale-after-ms", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(T0);
-    window.history.replaceState(null, "", "/?seed-stale-after-ms=3000");
-    const gh = await mountHome({ stale: true });
-    await act(async () => void vi.advanceTimersByTime(3000));
-    expect(gh.querySelector(".stale-banner")!.classList.contains("banner-light")).toBe(true);
-    await act(async () => void vi.advanceTimersByTime(STALE_ESCALATE_MS));
-    expect(gh.querySelector(".stale-banner")!.classList.contains("banner-medium")).toBe(true);
+    expect(withParam.querySelector(".stale-banner")!.className).toBe(a);
+    expect(a).toContain("banner-medium");
   });
 
   it("沒有任何橫幅時首頁沒有占位", async () => {

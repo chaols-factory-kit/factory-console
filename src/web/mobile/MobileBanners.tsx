@@ -3,7 +3,6 @@ import type { Console, Quota } from "../../shared/model.ts";
 import { CredentialBanner } from "../credential/CredentialBanner.tsx";
 import type { LoadGap } from "../load/gaps.ts";
 import { LoadGapBanner } from "../load/LoadGapBanner.tsx";
-import { escalateAfterMs, useStaleLevel } from "../poll/staleLevel.ts";
 import { StaleBanner } from "../poll/StaleBanner.tsx";
 import type { PollStamp } from "../poll/stamps.ts";
 import type { Stale } from "../poll/usePoll.ts";
@@ -36,14 +35,13 @@ export function MobileBanners({
   stale = null,
   intervalMs = POLL_INTERVAL_MS,
 }: MobileBannersProps): ReactNode {
-  const staleLvl = useStaleLevel(stale, escalateAfterMs(info?.source, typeof window === "undefined" ? "" : window.location.search));
   return (
     <div className="m-banners">
       <CredentialBanner info={info} version={version} relations={relations} />
       <QuotaBanner quota={quota} readAt={readAt} />
       <LoadGapBanner gaps={gaps} />
       <RetryBar />
-      <StaleBanner stale={stale} intervalMs={intervalMs} level={staleLvl ?? "light"} />
+      <StaleBanner stale={stale} intervalMs={intervalMs} />
     </div>
   );
 }

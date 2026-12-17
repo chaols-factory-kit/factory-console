@@ -219,7 +219,10 @@ describe("空、骨架、失敗", () => {
   it("下一頁讀取中：底端有 bell-foot-loading", async () => {
     await render(makeFeed({ tabs: { unread: ready([item(1)], "loading", "x|y"), all: EMPTY } }));
     await open();
-    expect(document.querySelector(".bell-foot-loading")).not.toBeNull();
+    const foot = document.querySelector(".bell-foot-loading")!;
+    expect(foot).not.toBeNull();
+    expect(foot.textContent).toBe("");
+    expect(foot.querySelectorAll(".skel").length).toBe(1);
   });
 });
 

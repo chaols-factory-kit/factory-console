@@ -1182,4 +1182,27 @@ describe("seed-verify", () => {
         expect(r.stderr).toContain("dispatch-waiting.json");
       }));
   }
+
+  // run-record 3.1：五種各拿掉一種就失敗並指出。
+  const RR = (stem, ext) => `run-records/20261203-${stem}.${ext}`;
+  const runRecordCases = [
+    ["成功的一輪", RR("101500-fac-implement-112", "jsonl"), (t) => t.replaceAll('"subtype":"success"', '"subtype":"error_x"')],
+    ["有失敗與被擋的一輪", RR("093000-fac-implement-112", "jsonl"), (t) => t.replaceAll(',"denied":true', "")],
+    ["正在跑的一輪", "run-records/docker.json", (t) => t.replaceAll('"running"', '"gone"')],
+    [".log 是空的一輪", RR("123000-fac-review-115", "log"), () => "10:00:00  有內容\n"],
+    [
+      "兩個檔案都空的一輪",
+      "run-records/docker.json",
+      (t) => JSON.stringify({ ...JSON.parse(t), "20261203-110000-fac-implement-113": { alive: "gone", lines: [] } }),
+    ],
+  ];
+  for (const [name, file, change] of runRecordCases) {
+    it(`一輪的合成紀錄：拿掉「${name}」就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        put(dir, file, change(read(dir, file)));
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(`seed/run-records/ 沒有「${name}`);
+      }));
+  }
 });

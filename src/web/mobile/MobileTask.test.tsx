@@ -186,7 +186,8 @@ describe("手機任務頁：三個收合區塊", () => {
     expect(sec(nc, "relations").textContent).toContain("讀不到：沒有原因文字");
     expect(sec(nc, "relations").textContent).not.toContain("沒有關聯");
     const ld = await render(<MobileTask {...props({ relations: LOADING })} />);
-    expect(sec(ld, "relations").textContent).toContain("讀取中");
+    expect(sec(ld, "relations").textContent).not.toContain("讀取中");
+    expect(sec(ld, "relations").querySelector('[role="status"] .skel')).not.toBeNull();
   });
 
   it("留言依時間由舊到新", () => {
@@ -221,7 +222,8 @@ describe("手機任務頁：只讀", () => {
 describe("手機任務頁：讀取中、失敗、找不到", () => {
   it("tasks 還沒讀完", async () => {
     const host = await render(<MobileTask {...props({ tasks: null })} />);
-    expect(host.textContent).toContain("讀取中");
+    expect(host.textContent).not.toContain("讀取中");
+    expect(host.querySelector('[role="status"] .skel')).not.toBeNull();
     expect((host.querySelector(".m-task")!.firstElementChild as HTMLAnchorElement).getAttribute("href")).toBe("#/m/line");
   });
 
@@ -280,8 +282,10 @@ describe("手機任務頁：請求預算", () => {
   it("已關任務完整版還沒到寫讀取中，失敗寫讀不到並可重試", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     const pending = await render(<MobileTask {...props({ task: closedTask() })} />);
-    expect(sec(pending, "body").textContent).toContain("讀取中");
-    expect(sec(pending, "comments").textContent).toContain("讀取中");
+    for (const s of ["body", "comments"]) {
+      expect(sec(pending, s).textContent).not.toContain("讀取中");
+      expect(sec(pending, s).querySelector('[role="status"] .skel')).not.toBeNull();
+    }
     document.body.innerHTML = "";
     vi.stubGlobal("fetch", vi.fn(async () => new Response("爆了", { status: 500 })));
     const failed = await render(<MobileTask {...props({ task: closedTask() })} />);

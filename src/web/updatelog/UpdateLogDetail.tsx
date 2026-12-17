@@ -5,6 +5,7 @@ import { SpecDocs } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import { Lightbox } from "./Lightbox.tsx";
 import { KIND_LABEL, dayLabel, deskListHref, localDay, parseFilter } from "./model.ts";
 import { Thumbs } from "./Thumbs.tsx";
@@ -36,7 +37,12 @@ function useSpec(name: string): SpecState {
 // 當時的規格：四個分頁加右側目錄。只讀，沒有核准列、沒有編輯。
 function ThenSpec({ name, mobile }: { name: string; mobile: boolean }): ReactNode {
   const state = useSpec(name);
-  if (state.phase === "loading") return <p>讀取中</p>;
+  if (state.phase === "loading")
+    return (
+      <div role="status" aria-label="讀取中">
+        <Skel h={16} w="60%" />
+      </div>
+    );
   if (state.phase === "failed") return <p role="alert">讀不到：{state.reason}</p>;
   const tasks = state.feature.files["tasks.md"];
   return <SpecDocs feature={state.feature} narrow={mobile ? true : undefined} tasksView={tasks ? <TasksList markdown={tasks.content} /> : undefined} />;
@@ -79,7 +85,9 @@ export function UpdateLogDetail({
     return (
       <div className={rootClass}>
         {back}
-        <p>讀取中</p>
+        <div role="status" aria-label="讀取中">
+          <Skel h={16} w="60%" />
+        </div>
       </div>
     );
   const item = number !== null ? items.find((i) => i.issue === number) : spec !== null ? items.find((i) => i.spec === spec) : undefined;

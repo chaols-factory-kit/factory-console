@@ -166,32 +166,102 @@ describe("分辨", () => {
 });
 
 describe("實作", () => {
-  it("PR、CI、head commit 七碼、PR 連結；沒有 exit code、變更清單、作者", async () => {
-    const host = await mount(<Implement task={makeTask({ pulls: [pull()] })} repo="o/r" />);
+  const ok = (number: number, extra: Record<string, unknown> = {}) => ({
+    number,
+    status: "ok",
+    body: "說明全文",
+    files: [{ path: "src/a.ts", additions: 3, deletions: 1, anchor: "abc123" }],
+    change_request: null,
+    ...extra,
+  });
+
+  // 路由回什麼，由各測試決定；null 表示整個請求失敗。
+  async function mountWith(pulls: PullRequest[], detail: unknown[] | null): Promise<HTMLElement> {
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      const path = String(input).split("?")[0]!;
+      urls.push(path);
+      if (path.endsWith("/pull-detail")) {
+        return detail === null ? new Response("壞了", { status: 500 }) : new Response(JSON.stringify({ pulls: detail }));
+      }
+      return new Response("沒有預備回應", { status: 404 });
+    });
+    return mount(<Implement task={makeTask({ pulls })} repo="o/r" detailCache={{ current: null }} />);
+  }
+
+  it("PR、CI、head commit 七碼、PR 連結；整頁不含舊的退回區塊", async () => {
+    const host = await mountWith([pull()], [ok(9)]);
     expect(host.querySelector('[data-field="ci"]')?.textContent).toBe("通過");
     expect(host.querySelector('[data-field="head"]')?.textContent).toBe("bbbbbbb");
     expect(host.querySelector<HTMLAnchorElement>('a[href="https://github.com/o/r/pull/9"]')).not.toBeNull();
-    for (const banned of ["exit code", "變更清單", "作者"]) expect(host.textContent).not.toContain(banned);
+    for (const banned of ["上一輪為什麼被退回", "沒有紀錄", "exit code", "作者"]) expect(host.textContent).not.toContain(banned);
   });
 
-  it("上一輪被退回的風險說明：新的在上展開，更舊的收合；現在這一輪的不算", async () => {
-    const rounds = [
-      { commit: "bbbbbbb", risk_note: note("這一輪的說明", "bbbbbbb"), evidence: null, evidence_valid: false },
-      { commit: "aaaaaaa", risk_note: note("上一輪退回：漏了測試", "aaaaaaa"), evidence: null, evidence_valid: false },
-      { commit: "9999999", risk_note: note("更早一輪", "9999999"), evidence: null, evidence_valid: false },
-    ];
-    const host = await mount(<Implement task={makeTask({ pulls: [pull({ rounds })] })} repo="o/r" />);
-    const details = [...host.querySelectorAll<HTMLDetailsElement>("details.round")];
-    expect(details).toHaveLength(2);
-    expect(details[0]!.open).toBe(true);
-    expect(details[0]!.textContent).toContain("上一輪退回：漏了測試");
-    expect(details[1]!.open).toBe(false);
-    expect(host.textContent).not.toContain("這一輪的說明");
+  it("沒有 PR 只寫還沒有 PR", async () => {
+    const host = await mountWith([], []);
+    expect(host.textContent).toContain("還沒有 PR");
+    expect(host.querySelector("details")).toBeNull();
   });
 
-  it("沒有上一輪寫沒有紀錄", async () => {
-    const host = await mount(<Implement task={makeTask({ pulls: [pull()] })} repo="o/r" />);
-    expect(host.querySelector('[data-block="implement-returned"]')?.textContent).toContain("沒有紀錄");
+  it("說明全文、清單預設收合、標題有數量、檔名連到 GitHub 檔案頁", async () => {
+    const host = await mountWith([pull()], [ok(9)]);
+    expect(host.querySelector('[data-part="pull-body"]')?.textContent).toContain("說明全文");
+    const d = host.querySelector<HTMLDetailsElement>("details.pull-files")!;
+    expect(d.open).toBe(false);
+    expect(d.querySelector("summary")?.textContent).toBe("改了 1 個檔案");
+    const a = d.querySelector<HTMLAnchorElement>("a")!;
+    expect(a.getAttribute("href")).toBe("https://github.com/o/r/pull/9/files#diff-abc123");
+    expect(a.target).toBe("_blank");
+    expect(a.rel).toContain("noopener");
+    expect(a.textContent).toBe("src/a.ts");
+  });
+
+  it("說明空寫沒有說明；沒改檔案寫沒改檔案而且沒有 details", async () => {
+    const host = await mountWith([pull()], [ok(9, { body: "  ", files: [] })]);
+    expect(host.textContent).toContain("沒有說明");
+    expect(host.textContent).toContain("沒有改檔案");
+    expect(host.querySelector("details")).toBeNull();
+  });
+
+  it("多個 PR 新到舊各一張卡", async () => {
+    const host = await mountWith([pull({ number: 5 }), pull({ number: 9 })], [ok(9), ok(5)]);
+    const order = [...host.querySelectorAll("[data-pull]")].map((e) => e.getAttribute("data-pull"));
+    expect(order).toEqual(["9", "5"]);
+  });
+
+  it("被退回有內文才畫退回區塊；內文空寫沒有寫原因；沒被退回沒有區塊", async () => {
+    let host = await mountWith([pull()], [ok(9, { change_request: { body: "漏了測試", at: "2026-01-01T00:00:00Z" } })]);
+    expect(host.querySelector('[data-block="implement-returned"]')?.textContent).toContain("漏了測試");
+    document.body.innerHTML = "";
+    host = await mountWith([pull()], [ok(9, { change_request: { body: "", at: "2026-01-01T00:00:00Z" } })]);
+    expect(host.querySelector('[data-block="implement-returned"]')?.textContent).toContain("被退回過，沒有寫原因");
+    document.body.innerHTML = "";
+    host = await mountWith([pull()], [ok(9)]);
+    expect(host.querySelector('[data-block="implement-returned"]')).toBeNull();
+  });
+
+  it("單一 PR 讀不到寫讀不到加原因種類，另一個照常", async () => {
+    const host = await mountWith(
+      [pull({ number: 5 }), pull({ number: 9 })],
+      [{ number: 9, status: "unreadable", kind: "rate_limit", reason: "限流了" }, ok(5)],
+    );
+    expect(host.querySelector('[data-pull="9"]')?.textContent).toContain("讀不到（GitHub 限流）");
+    expect(host.querySelector('[data-pull="5"]')?.textContent).toContain("說明全文");
+  });
+
+  it("整個請求失敗，每個 PR 都寫讀不到，不畫空白", async () => {
+    const host = await mountWith([pull()], null);
+    expect(host.querySelector('[data-pull="9"]')?.textContent).toContain("讀不到");
+  });
+
+  it("讀取中寫讀取中", async () => {
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    const host = await mount(<Implement task={makeTask({ pulls: [pull()] })} repo="o/r" detailCache={{ current: null }} />);
+    expect(host.textContent).toContain("讀取中");
+  });
+
+  it("畫面不含 diff 內容", async () => {
+    const host = await mountWith([pull()], [ok(9)]);
+    expect(host.querySelector("pre.diff, [data-part='diff']")).toBeNull();
   });
 });
 

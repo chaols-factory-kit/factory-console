@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { BlockHelpResponse, Lesson } from "../../shared/model.ts";
 import { InlineText } from "../detail/inline-text.tsx";
 import { useReadyNow } from "../ready/ReadyRegistry.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 
 type State = { phase: "loading" } | { phase: "error"; reason: string } | { phase: "ok"; lessons: Lesson[] };
 
@@ -43,7 +44,12 @@ export function LearnPage({ lesson }: { lesson: string | null }): ReactNode {
     if (hit) scrollToLesson(hit.order);
   }, [state, lesson]);
 
-  if (state.phase === "loading") return <p>讀取中</p>;
+  if (state.phase === "loading")
+    return (
+      <div role="status" aria-label="讀取中">
+        <Skel h={16} w="60%" />
+      </div>
+    );
   if (state.phase === "error") return <p role="alert">讀不到說明：{state.reason}</p>;
   const { lessons } = state;
   if (lessons.length === 0) return <p>沒有前情知識</p>;

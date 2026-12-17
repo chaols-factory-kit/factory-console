@@ -3,6 +3,7 @@ import type { Task } from "../../shared/model.ts";
 import { History } from "../history/History.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { GithubLinks } from "./GithubLinks.tsx";
+import { MobilePageSkel } from "./MobilePageSkel.tsx";
 
 interface MobileDoneProps {
   tasks: Task[] | null;
@@ -15,7 +16,7 @@ interface MobileDoneProps {
 // 手機已完成頁：電腦版同一個 History。只讀，沒有送出類按鈕。
 export function MobileDone({ tasks, repo, failure, relations }: MobileDoneProps): ReactNode {
   if (failure !== null) return <p role="alert">讀取失敗：{failure}</p>;
-  if (tasks === null) return <p>讀取中</p>;
+  if (tasks === null) return <MobilePageSkel />;
   if (!tasks.some((t) => t.state === "closed")) return <p>還沒有任務</p>;
   return (
     <GithubLinks repo={repo}>

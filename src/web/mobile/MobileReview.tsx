@@ -4,6 +4,7 @@ import type { GateSettings, PullRequest, Task } from "../../shared/model.ts";
 import { riskCell } from "../actions/Review.tsx";
 import { SendStatus, useSend } from "../actions/common.tsx";
 import { needsReviewed } from "../decide/Reviewed.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { Text } from "../Text.tsx";
 import { handsOffToDesktop } from "./gateRules.ts";
 import { MobileGateHead } from "./MobileGateHead.tsx";
@@ -49,7 +50,13 @@ function ChangedFiles({ pull }: { pull: PullRequest }): ReactNode {
       }}
     >
       <summary>改動檔案</summary>
-      {files.state === "loading" ? <p>讀取中</p> : null}
+      {files.state === "loading" ? (
+        <div role="status" aria-label="讀取中">
+          <Skel shape="pill" w="100%" h="1em" />
+          <Skel shape="pill" w="80%" h="1em" />
+          <Skel shape="pill" w="60%" h="1em" />
+        </div>
+      ) : null}
       {files.state === "fail" ? <p role="alert">讀改動檔案失敗：{files.reason}</p> : null}
       {files.state === "ok" ? (
         files.paths.length === 0 ? (

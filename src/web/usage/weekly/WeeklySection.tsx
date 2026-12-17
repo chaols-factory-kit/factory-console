@@ -1,6 +1,7 @@
 import { Text } from "@mantine/core";
 import { useCallback, useState, type ReactNode } from "react";
 import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
+import { Skel } from "../../skeleton/Skel.tsx";
 import { fetchWeekly } from "./api.ts";
 import { fullTime } from "./format.ts";
 import { Legend } from "./Legend.tsx";
@@ -38,9 +39,15 @@ export function WeeklySection({
         每週結論
       </Text>
       {weekly === null ? (
-        <Text fz="sm" c={stale ? "red.6" : "dimmed"}>
-          {stale ? "每週結論讀取失敗" : "讀取中"}
-        </Text>
+        stale ? (
+          <Text fz="sm" c="red.6">
+            每週結論讀取失敗
+          </Text>
+        ) : (
+          <div role="status" aria-label="讀取中">
+            <Skel shape="pill" w={280} h={14} />
+          </div>
+        )
       ) : (
         <Text fz={12} c="dimmed" className="wk-range">
           {fullTime(weekly.week.from)} 至 {fullTime(weekly.week.to)}（過去 7 天）。上週：{fullTime(weekly.prev.from)} 至{" "}

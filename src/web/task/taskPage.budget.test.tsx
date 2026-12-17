@@ -250,6 +250,21 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(over, `超過預算的路徑：\n${describeOver(over)}\n${all}`).toEqual([]);
   });
 
+  it("換七次步驟：fetch 總數不超過寫死的上限，沒有 queue，/api/poll 只有一個", async () => {
+    const { counts } = await run(
+      ["triage", "implement", "review", "triage", "implement", "review", "triage"].map((tab) => ({ tab })),
+    );
+    const all = JSON.stringify(counts);
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    // 上限是寫死的：載入與外框本來就有的請求加上審查、實作各掛上時讀的那幾支。步驟多讀一支就會超過。
+    expect(total, `fetch 總數超過上限 20。${all}`).toBeLessThanOrEqual(20);
+    expect(counts[QUEUE] ?? 0, all).toBe(0);
+    expect(counts[POLL_PATH] ?? 0, all).toBeLessThanOrEqual(1);
+    // 實作站讀 PR 細節，換回來不重讀（detailCache）：只有 1 次。
+    expect(counts["/api/tasks/7/pull-detail"] ?? 0, all).toBeLessThanOrEqual(1);
+    expect(unexpected(counts, [CONTAINERS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
+  });
+
   it("沒開過上線就沒有 queue，切到分辨也不讀", async () => {
     // 預設開在現在的站（審查），警示讀過 containers；切到分辨之後不再讀。
     const { counts, snapshots } = await run([{ seconds: 3 }, { tab: "triage" }, { snapshot: "切過去" }, { seconds: 25 }]);

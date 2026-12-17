@@ -296,6 +296,13 @@ describe("三處分三段", () => {
     expect(owner.querySelector('[data-cell="waiting"] [data-auto-mark]')).toBeNull();
   });
 
+  it("決定頁頭：關掉的任務不寫還在等的字", async () => {
+    const closed = { ...task(2, "design"), state: "closed", place: null } as unknown as Task;
+    const p = await mount(<Header task={closed} now={NOW} handling="auto" />);
+    expect(p.textContent).not.toContain("等派工");
+    expect(p.querySelector("[data-handling-note]")).toBeNull();
+  });
+
   it("決定頁頭：種類與同一句", async () => {
     const p = await mount(<Header task={parked(3)} now={NOW} handling="parked" />);
     const head = p.querySelector("[data-block='decide-header']")!;

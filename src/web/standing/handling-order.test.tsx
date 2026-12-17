@@ -6,7 +6,6 @@ import type { GateSettings, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { decisionQueue, oldestWaiting } from "../decide/queue.ts";
 import { MobileHome, waitingCards } from "../mobile/MobileHome.tsx";
-import { MainNav } from "../nav/NavBar.tsx";
 import { Providers } from "../Providers.tsx";
 import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -109,17 +108,14 @@ describe("四個清單同一個順序", () => {
     expect(oldestWaiting(tasks, { settings, parentOf: () => null })?.number).toBe(4);
   });
 
-  it("待決定那一區的 DOM 順序相同；導覽連到第一筆", async () => {
+  it("待決定那一區的 DOM 順序相同", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
     const host = document.createElement("div");
     document.body.append(host);
     await act(async () => {
       createTestRoot(host).render(
         wrap(
-          <>
-            <MainNav current={null} tasks={tasks} />
-            <WaitingList tasks={tasks} now={NOW} />
-          </>,
+          <WaitingList tasks={tasks} now={NOW} />,
         ),
       );
     });
@@ -132,7 +128,6 @@ describe("四個清單同一個順序", () => {
       nos.push(...[...host.querySelectorAll(".waiting-card .task-no")].map((e) => Number(e.textContent?.replace("#", ""))));
     }
     expect(nos).toEqual(EXPECTED);
-    expect(host.querySelector<HTMLAnchorElement>("nav a.main-nav-item:nth-child(2)")?.getAttribute("href")).toBe("#/task/4");
   });
 
   it("手機首頁的卡片順序相同", async () => {
@@ -170,7 +165,6 @@ describe("請求預算", () => {
     const page = (ts: Task[]): ReactNode =>
       wrap(
         <>
-          <MainNav current={null} tasks={ts} />
           <StatusRow tasks={ts} now={NOW} gaps={[]} />
           <WaitingList tasks={ts} now={NOW} />
           <MobileHome tasks={ts} now={NOW} failure={null} specs={[]} />
