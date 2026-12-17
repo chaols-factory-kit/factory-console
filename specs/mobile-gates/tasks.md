@@ -1,24 +1,25 @@
 # 實作任務 — mobile-gates
 
-- [ ] 1. 路由與首頁入口
-- [ ] 1.1 加兩條手機路由
+- [x] 1. 路由與首頁入口
+- [x] 1.1 加兩條手機路由
   - `route.ts` 加 `m-review`、`m-verify`，網址 `#/m/review/<編號>`、`#/m/verify/<編號>`，壞編號帶 null 與原字，結尾斜線可有可無
   - `pageNeeds.ts`、`navModel.ts` 兩條新路由與 `m-answer` 同一組；`tabOf` 回 `waiting`
   - 可觀察完成狀態：`route.test.ts` 兩個網址解析成對的 `Route`，壞編號帶 null 與原字；兩條路由的分頁列亮在「待決定」
   - _Requirements: 1.1, 1.2_
   - _Boundary: 路由與首頁入口_
-- [ ] 1.2 外殼與 App 的 case
+- [x] 1.2 外殼與 App 的 case
   - 新增 `MobileGatePage.tsx`：返回「待決定」、讀取中、讀失敗、找不到、已關掉、不在這一關
   - `App.tsx` 手機的 `switch` 加兩個 case（先掛空殼），`onMobileLive` 加兩條路由
   - 可觀察完成狀態：測試渲染兩條路由，任務未讀完時寫讀取中、找不到時寫「找不到任務 #N」、已關掉寫已關掉；空殼只有返回連結與任務標題，沒有按鈕
   - _Requirements: 1.1, 1.2_
   - _Boundary: 路由與首頁入口_
-- [ ] 1.3 首頁清單與卡片連結
+- [x] 1.3 首頁清單與卡片連結
   - 手機首頁與 `pending` 數字改用 `decisionQueue(tasks, gate)`
   - 狀態標籤含 `fac-review-clean`／`fac-review-flagged` 連到審查網址；含 `fac-evidence` 連到驗證網址；兩種卡片不畫 `.m-card-desktop`；其他卡片照原樣
   - 可觀察完成狀態：測試中審查標籤的任務出現在手機首頁，筆數與順序跟 `decisionQueue` 一致，`pending` 與清單筆數相同；兩種卡片是連結且不含「回電腦做」；其他種類卡片既有測試不改且仍綠
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Boundary: 路由與首頁入口_
+  - _偏離原計畫：清單改用 `decisionQueue` 之後，是否在清單上看 `place.state` 而不是 `line.waiting`。既有的四份測試資料（`MobileSubtask`、`mobile-reread`、`App.gate`）與真實資料不一致（place 寫在等、卻沒有等待項目，或缺 `waiting_items`），只改了測試資料，沒改任何斷言。_
   - 驗證：這一塊合併後兩種卡片連到沒有按鈕的空殼，沒有可操作的畫面可錄，證據指向測試
 
 - [ ] 2. 共用零件

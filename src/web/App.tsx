@@ -26,7 +26,9 @@ import { RelationsRetryContext } from "./relations/RelationsRetryContext.ts";
 import { pageTitle } from "./notify/title.ts";
 import { useBellFeed } from "./notify/useBellFeed.ts";
 import { useGateWatch } from "./notify/useGateWatch.ts";
-import { useHandlingCtx } from "./state/useHandlingCtx.ts";
+import { useHandlingCtx, useReviewGate } from "./state/useHandlingCtx.ts";
+import { decisionQueue } from "./decide/queue.ts";
+import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
 import { Shell } from "./Shell.tsx";
 import { SHOWCASE } from "./showcase/flag.ts";
 import { UpdateLog } from "./updatelog/UpdateLog.tsx";
@@ -36,7 +38,7 @@ import { MobileAnswer } from "./mobile/MobileAnswer.tsx";
 import { MobileDone } from "./mobile/MobileDone.tsx";
 import type { MobileBannersProps } from "./mobile/MobileBanners.tsx";
 import { MobileLine } from "./mobile/MobileLine.tsx";
-import { MobileHome,useSpecRefs, waitingCards } from "./mobile/MobileHome.tsx";
+import { MobileHome, useSpecRefs } from "./mobile/MobileHome.tsx";
 import { MobileActionPage } from "./mobile/MobileActionPage.tsx";
 import { MobileDispatch } from "./mobile/MobileDispatch.tsx";
 import { MobileNewTask } from "./mobile/MobileNewTask.tsx";
@@ -197,7 +199,14 @@ function AppBody(): ReactNode {
   // 手機只有待決定頁、產線頁、規格頁與答覆頁接重讀；其他手機頁不接。
   // 規格頁與答覆頁的輸入框是元件自己的狀態，重讀只換資料不重掛，字不會被洗掉。
   const onMobileLive =
-    ready !== null && isMobile && (rawRoute.page === "m-home" || rawRoute.page === "m-line" || rawRoute.page === "m-spec" || rawRoute.page === "m-answer");
+    ready !== null &&
+    isMobile &&
+    (rawRoute.page === "m-home" ||
+      rawRoute.page === "m-line" ||
+      rawRoute.page === "m-spec" ||
+      rawRoute.page === "m-answer" ||
+      rawRoute.page === "m-review" ||
+      rawRoute.page === "m-verify");
   const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage"));
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
@@ -247,6 +256,7 @@ function AppBody(): ReactNode {
   const pageLoading = !poll.polled && poll.stale === null && route.page === "task" && route.number !== null;
   // 待決定的通知。首頁用 usePoll 的輸出；其他頁（含手機）自己讀，不換掉頁面的 tasks。
   const handling = useHandlingCtx(pageTasks, relations);
+  const reviewGate = useReviewGate(relations);
   const watch = useGateWatch({
     info: ready?.info ?? null,
     homeTasks: onHome ? (poll.tasks ?? ready?.tasks ?? null) : (ready?.tasks ?? null),
@@ -267,7 +277,7 @@ function AppBody(): ReactNode {
   if (isMobile) {
     // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就傳 null，不當 0。
     const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
-    const pending = ready === null || tasksFailed ? null : waitingCards(pageTasks).length;
+    const pending = ready === null || tasksFailed ? null : decisionQueue(pageTasks, reviewGate).length;
     // 第一次重讀回來之前 clockNow 是空的，先用打開時的 now。
     const mobileNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
     const mobileBanners: MobileBannersProps = {
@@ -321,6 +331,17 @@ function AppBody(): ReactNode {
         );
       case "m-answer":
         return shell(<MobileAnswerRoute load={load} number={rawRoute.number} tasks={ready === null ? null : pageTasks} banners={mobileBanners} />, tasksReg);
+      case "m-review":
+      case "m-verify":
+        return shell(
+          <MobileGatePage
+            kind={rawRoute.page === "m-review" ? "review" : "verify"}
+            tasks={ready === null ? null : pageTasks}
+            failure={mobileFailure(load)}
+            number={rawRoute.number}
+          />,
+          tasksReg,
+        );
       case "m-more":
         return shell(<MobileMore />, <ReadyWhen k="now" done />);
       case "m-new-task":

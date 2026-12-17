@@ -6,7 +6,9 @@ import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/
 import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
 import { UiTag } from "../state/UiTag.tsx";
-import { useHandlingCtx } from "../state/useHandlingCtx.ts";
+import { useHandlingCtx, useReviewGate } from "../state/useHandlingCtx.ts";
+import { decisionQueue } from "../decide/queue.ts";
+import { gateKindOf } from "./MobileGatePage.tsx";
 import { ageOf } from "../state/AgeBadge.tsx";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { stoppedFromText } from "../stoppedFrom.ts";
@@ -30,11 +32,26 @@ export function waitingCards(tasks: Task[], ctx: HandlingCtx = NO_HANDLING_CTX):
 type Resolved =
   | { kind: "spec-gate"; item: WaitingItem; href: string }
   | { kind: "triage-question"; item: WaitingItem; href: string }
+  | { kind: "review-gate"; item: WaitingItem; href: string }
+  | { kind: "verify-gate"; item: WaitingItem; href: string }
   | { kind: "other"; item: WaitingItem };
+
+const REVIEW_TEXT = "看風險說明，決定要不要往下走";
+const VERIFY_TEXT = "看證據，然後合併或退回";
 
 // 一筆任務可能同時有幾條在等。卡片挑第一條連得出去的；都連不出去就用第一條，當 other。
 // spec-gate 找不到對應的 SpecFeature 就當 other。
+// 審查與驗證關卡看狀態標籤，連到手機的決定畫面。審查那一格的任務沒有等待項目，說明字用既有那一句。
 function resolve(task: Task, specs: SpecRef[]): Resolved {
+  const gate = gateKindOf(task);
+  if (gate !== null) {
+    const first = task.line.waiting_items[0];
+    const fallback: WaitingItem = { kind: "other", text: gate === "review" ? REVIEW_TEXT : VERIFY_TEXT };
+    const item = first ?? fallback;
+    return gate === "review"
+      ? { kind: "review-gate", item, href: `#/m/review/${task.number}` }
+      : { kind: "verify-gate", item, href: `#/m/verify/${task.number}` };
+  }
   for (const item of task.line.waiting_items) {
     if (item.kind === "triage-question") return { kind: "triage-question", item, href: `#/m/answer/${task.number}` };
     if (item.kind === "spec-gate") {
@@ -49,6 +66,8 @@ function resolve(task: Task, specs: SpecRef[]): Resolved {
 function kindText(r: Resolved): ReactNode {
   if (r.kind === "spec-gate") return `規格關卡：${r.item.gate ?? ""}`;
   if (r.kind === "triage-question") return <StationName box="分辨">站的提問</StationName>;
+  if (r.kind === "review-gate") return "審查關卡";
+  if (r.kind === "verify-gate") return "驗證關卡";
   return r.item.text;
 }
 
@@ -101,6 +120,7 @@ function CardTitle({ task }: { task: Task }): ReactNode {
 
 function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactNode {
   const ctx = useHandlingCtx(tasks ?? EMPTY_TASKS);
+  const gate = useReviewGate();
   if (failure !== null) {
     return (
       <section aria-label="待決定">
@@ -109,7 +129,7 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
     );
   }
   if (tasks === null) return <p>讀取中</p>;
-  const list = waitingCards(tasks, ctx);
+  const list = decisionQueue(tasks, gate);
   if (list.length === 0) return <p>沒有任務待決定</p>;
   const groups = groupWaiting(list, ctx);
   return (

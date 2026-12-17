@@ -43,7 +43,8 @@ function task(number: number, title: string, waiting = true): Task {
     kind_labels: [],
     line: { waiting: items.map((i) => i.text), waiting_items: items, stations: [] },
     label_events: [],
-    place: { box: "驗證關卡", state: "waiting", since: "2026-01-10T09:00:00Z" },
+    // 沒有在等的任務不在待決定清單上（清單改用 decisionQueue，看 place）。
+    place: { box: "驗證關卡", state: waiting ? "waiting" : "running", since: "2026-01-10T09:00:00Z" },
     pulls: [],
     severity: { level: null, labels: [], conflict: false },
   } as unknown as Task;

@@ -93,6 +93,8 @@ describe("底部分頁列", () => {
     [{ page: "m-home" }, "待決定"],
     [{ page: "m-spec", name: "x" }, "待決定"],
     [{ page: "m-answer", number: 5, raw: "5" }, "待決定"],
+    [{ page: "m-review", number: 5, raw: "5" }, "待決定"],
+    [{ page: "m-verify", number: 5, raw: "5" }, "待決定"],
     [{ page: "m-done" }, "已完成"],
     [{ page: "m-specs" }, "更新日誌"],
     [{ page: "m-spec-view", name: "x" }, "更新日誌"],
