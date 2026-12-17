@@ -6,12 +6,14 @@
 用哪一種讀 .factory/factory.json 的 worker.container.sandbox。沒寫就是 docker。
 現在只有 docker 一種。填了別的，派工印出原因、不派，不會偷偷退回 docker。
 
-每一種都要有這五個動作：
+每一種都要有這七個動作：
 
     down()    起不了工人的原因，一句話。起得了回 None。每一次重排都叫，要快
     alive()   帶這些標籤、而且看得到這個目錄的工人還在不在跑
     run()     起一個、等它結束的指令（argv）。結束碼就是裡面那個指令的結束碼
     build()   建映像的指令（argv）
+    labels()  映像上的標籤。沒有這個映像回 None。派工每一次重排都叫，要快
+    keep()    把現在的映像另外留一個名字，新的壞了換得回去
     watch()   給人看的：怎麼看它的進度
 
 run() 的約定，換哪一種都要守。遠端的執行層沒有這台機器的磁碟，最難的是第 1、2 條：
@@ -76,11 +78,21 @@ class Docker:
             argv += ["--entrypoint", entrypoint]
         return [*argv, image, *command]
 
-    def build(self, image, context, args):
+    def build(self, image, context, args, labels=None):
         argv = ["docker", "build"]
         for a in args:
             argv += ["--build-arg", a]
+        for k, v in (labels or {}).items():
+            argv += ["--label", f"{k}={v}"]
         return [*argv, "-t", image, str(context)]
+
+    def labels(self, image):
+        done = subprocess.run(["docker", "image", "inspect", "--format", "{{json .Config.Labels}}", image],
+                              capture_output=True, text=True, timeout=20)
+        return (json.loads(done.stdout) or {}) if done.returncode == 0 else None
+
+    def keep(self, image, name):
+        return subprocess.run(["docker", "tag", image, name], capture_output=True, text=True).returncode == 0
 
     def watch(self, name):
         return f"docker logs -f {name}"
