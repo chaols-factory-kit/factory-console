@@ -21,8 +21,8 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
   - _Boundary: B. 手機橫幅_
 
-- [ ] 3. C. 手機現況卡
-- [ ] 3.1 新增 MobileStatusCards 並放在產線頁最上面
+- [x] 3. C. 手機現況卡
+- [x] 3.1 新增 MobileStatusCards 並放在產線頁最上面
   - 新增 `MobileStatusCards.tsx`，呼叫 `computeCards`，只畫標題與數字，排成 2×2，不是連結也沒有點擊處理
   - `MobileLine` 在橫幅之後、產線圖之前放它；`MobileHome` 不放
   - `mobile.css`：兩欄兩列，每張 `min-height: 44px`
