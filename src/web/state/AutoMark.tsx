@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { compareWaiting, taskHandling, type Handling, type HandlingCtx } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
-import { waitingLine } from "../../shared/waitingLine.ts";
+import { waitingLine, waitingTitle } from "../../shared/waitingLine.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Refresh } from "../icons/index.ts";
 
@@ -43,6 +43,8 @@ export interface NoteText {
   gate: string;
   // 第三行的字（waitingLine 的結果）。沒有就是 null。
   reason: string | null;
+  // 滑鼠提示：完整理由（waitingTitle 的結果）。沒有就是 undefined。
+  title: string | undefined;
 }
 
 // 從已載入的 Task 取要用的字，不發請求。handling 是這一筆現在的分法，第三行的字看它。
@@ -63,7 +65,7 @@ export function noteText(task: Task, handling: Handling = "owner"): NoteText {
   else if (labels.includes("fac-review-flagged")) what = "看風險說明，決定要不要往下走";
   else if (anomaly !== undefined) what = anomaly;
   else what = box === "" ? "要你處理" : `在${box}等你`;
-  return { what, gate: gate === "" ? "關卡" : gate, reason: waitingLine(task, handling) };
+  return { what, gate: gate === "" ? "關卡" : gate, reason: waitingLine(task, handling), title: waitingTitle(task, handling) };
 }
 
 export function HandlingNote({
@@ -71,6 +73,7 @@ export function HandlingNote({
   what = "要你處理",
   gate = "關卡",
   reason = null,
+  title,
   label,
 }: {
   handling: Handling;
@@ -78,6 +81,8 @@ export function HandlingNote({
   gate?: string;
   // 第三行的字。有就寫它，不再寫「停在<關卡>，等派工」。
   reason?: string | null;
+  // 滑鼠提示：完整理由。沒有就不帶 title 屬性。
+  title?: string | undefined;
   // 待決定卡的輪播沒有關卡名，寫短標。
   label?: string;
 }): ReactNode {
@@ -88,6 +93,7 @@ export function HandlingNote({
     <span
       className={`auto-mark handling-note handling-note-${handling}`}
       data-handling-note={handling}
+      {...(title === undefined || label !== undefined ? {} : { title })}
       {...(handling === "auto" ? { "data-auto-mark": "" } : {})}
     >
       {handling === "auto" && label === undefined ? <Icon of={Refresh} size={14} /> : null}
@@ -99,7 +105,7 @@ export function HandlingNote({
 // 一筆任務的說明。待決定那一區、手機首頁、決定頁頭用。
 export function TaskHandlingNote({ task, handling }: { task: Task; handling: Handling }): ReactNode {
   const t = noteText(task, handling);
-  return <HandlingNote handling={handling} what={t.what} gate={t.gate} reason={t.reason} />;
+  return <HandlingNote handling={handling} what={t.what} gate={t.gate} reason={t.reason} title={t.title} />;
 }
 
 export const SECTIONS: { handling: Handling; title: string }[] = [

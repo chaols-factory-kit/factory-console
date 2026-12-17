@@ -39,6 +39,7 @@ import { MobileLine } from "./mobile/MobileLine.tsx";
 import { MobileHome,useSpecRefs, waitingCards } from "./mobile/MobileHome.tsx";
 import { MobileActionPage } from "./mobile/MobileActionPage.tsx";
 import { MobileDispatch } from "./mobile/MobileDispatch.tsx";
+import { MobileNewTask } from "./mobile/MobileNewTask.tsx";
 import { MobileMore } from "./mobile/MobileMore.tsx";
 import { MobileShell } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
@@ -312,7 +313,12 @@ function AppBody(): ReactNode {
       case "m-more":
         return shell(<MobileMore />, <ReadyWhen k="now" done />);
       case "m-new-task":
-        return shell(<MobileActionPage />, <ReadyWhen k="now" done />);
+        return shell(
+          <MobileActionPage>
+            <MobileNewTask />
+          </MobileActionPage>,
+          <ReadyWhen k="now" done />,
+        );
       case "m-dispatch":
         return shell(
           <MobileActionPage>
