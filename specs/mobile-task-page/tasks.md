@@ -1,13 +1,13 @@
 # 實作任務 — mobile-task-page
 
-- [ ] 1. A. 路由與外殼
-- [ ] 1.1 新路由 `m-task` 與解析
+- [x] 1. A. 路由與外殼
+- [x] 1.1 新路由 `m-task` 與解析
   - `src/web/route.ts` 的 `Route` 加 `{ page: "m-task"; number: number | null; raw: string }`，`parseMobile` 加 `#/m/task/<編號>`，整段比對，寫法同 `m-answer`
   - `src/web/nav/navModel.ts`、`src/web/load/pageNeeds.ts` 各加 `m-task` 的 case（`current: "home"` 與 `[]`）
   - 可觀察完成狀態：`parseRoute("#/m/task/5")` 回 `{page:"m-task", number:5, raw:"5"}`；`#/m/task/abc`、`#/m/task/0`、`#/m/task/` 的 `number` 是 `null` 且 `raw` 是網址原字；壞的百分比編碼不丟例外；`#/m/tasks` 與 `#/m/task/5` 不互相誤判。以上都有單元測試
   - _Requirements: 5.4_
   - _Boundary: A. 路由與外殼_
-- [ ] 1.2 屬哪一格與空殼頁
+- [x] 1.2 屬哪一格與空殼頁
   - `src/web/mobile/MobileShell.tsx` 的 `tabOf(route, closedTask = false)`：`m-task` 時 `closedTask` 為真回 `done`，否則 `line`
   - `src/web/mobile/MobileTask.tsx`（新）：先只畫「建置中」
   - `src/web/App.tsx` 手機分支分派 `m-task` 到 `MobileTask`，並算 `closedTask`（找到那一筆且 `state` 是 `closed`）傳給外殼
