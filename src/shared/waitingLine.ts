@@ -29,9 +29,14 @@ const HELD_OTHER = "派工停下來了，看留言";
 
 export function waitingLine(task: Task, handling: Handling): string | null {
   const note = task.waiting_note;
-  if (note === undefined) return null;
   if (isQueued({ pulls: task.pulls ?? [] })) return null;
   const labels = task.status_labels;
+  // 停手之後 PR 已合併：查不到對照（含沒有等待檔）寫準備上線。見 specs/dispatch-stopped-merged/design.md 6.2。
+  if (handling === "auto" && task.dispatch_stopped?.merged_at) {
+    const hit = note === undefined ? undefined : AUTO_LINES.find((l) => labels.includes(l.label) && l.code === note.code);
+    return hit?.text ?? "準備上線";
+  }
+  if (note === undefined) return null;
   if (handling === "owner") {
     if (note.code === "worker-failed") return "工人失敗，看留言";
     if (labels.includes("fac-evidence") && note.code === "pr-missing") return "PR 不見了，看要重做還是關掉";

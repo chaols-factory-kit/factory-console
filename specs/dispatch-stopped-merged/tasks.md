@@ -15,13 +15,13 @@
   - _Requirements: 1.1_
   - _Boundary: 讀到合併時間_
 
-- [ ] 2. 分法與顯示
-- [ ] 2.1 `taskHandling` 認合併時間
+- [x] 2. 分法與顯示
+- [x] 2.1 `taskHandling` 認合併時間
   - `dispatch_stopped` 有值而且沒有 `merged_at` 才回 owner；有 `merged_at` 往下照原本判斷
   - 可觀察完成狀態：單元測試涵蓋「有 `merged_at` 且設定自動回 auto；有 `merged_at` 但 `hold`、工人失敗、設定不是自動仍回 owner；沒有 `merged_at` 仍回 owner」；同一筆任務餵給首頁待決定卡、待決定頁、分頁標題數字、通知，結果一致
   - _Requirements: 1.2, 1.5, 1.6_
   - _Boundary: 分法與顯示_
-- [ ] 2.2 第三行寫「準備上線」，不顯示停手理由
+- [x] 2.2 第三行寫「準備上線」，不顯示停手理由
   - `waitingLine`：auto 且 `dispatch_stopped.merged_at` 有值時，查不到對照就寫「準備上線」，包含沒有等待檔；排在佇列裡仍回 null
   - `noteText`：有 `merged_at` 不用停手理由
   - 可觀察完成狀態：單元測試涵蓋「代號 `merged` 與沒有等待檔都回準備上線、不出現停手理由、排在佇列裡回 null」

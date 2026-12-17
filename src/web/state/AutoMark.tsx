@@ -56,7 +56,7 @@ export function noteText(task: Task, handling: Handling = "owner"): NoteText {
   const labels = task.status_labels;
   const anomaly = anomalyNote((task.line?.waiting ?? [])[0] ?? "");
   let what: string;
-  if (task.dispatch_stopped !== undefined) what = task.dispatch_stopped.reason ?? "派工停手，等你";
+  if (task.dispatch_stopped !== undefined && !task.dispatch_stopped.merged_at) what = task.dispatch_stopped.reason ?? "派工停手，等你";
   else if (labels.includes("fac-needs-info")) what = "回答分辨站的提問";
   else if (labels.includes("fac-needs-decision")) what = "決定要做還是不做";
   else if (labels.includes("fac-wont-do")) what = "確認不做，關掉任務";

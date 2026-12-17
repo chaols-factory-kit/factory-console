@@ -53,6 +53,29 @@ describe("taskHandling：waiting_note 三條改判 owner", () => {
   });
 });
 
+describe("waitingLine：停手之後已合併", () => {
+  const stoppedMerged = (t: Task): Task => ({ ...t, dispatch_stopped: { at: "2026-01-02T00:00:00Z", reason: "派工停手", merged_at: "2026-01-03T00:00:00Z" } }) as Task;
+  it("代號 merged 寫準備上線", () => {
+    expect(line(stoppedMerged(task(["fac-evidence"], "merged")))).toBe("準備上線");
+  });
+  it("沒有等待檔也寫準備上線", () => {
+    expect(line(stoppedMerged(task(["fac-evidence"])))).toBe("準備上線");
+  });
+  it("查不到對照的代號也寫準備上線", () => {
+    expect(line(stoppedMerged(task(["fac-evidence"], "unknown-code")))).toBe("準備上線");
+  });
+  it("排在佇列裡回 null", () => {
+    const t = { ...stoppedMerged(task(["fac-evidence"], "merged")), pulls: [{ state: "open", queue: { position: 1 } }] } as unknown as Task;
+    expect(waitingLine(t, "auto")).toBe(null);
+  });
+  it("沒有 merged_at 且沒有等待檔仍回 null", () => {
+    expect(waitingLine(task(["fac-evidence"]), "auto")).toBe(null);
+  });
+  it("owner 不寫準備上線", () => {
+    expect(waitingLine(stoppedMerged(task(["fac-evidence"])), "owner")).toBe(null);
+  });
+});
+
 describe("waitingLine：design 6.2 表", () => {
   it("工人失敗", () => {
     expect(line(task(["fac-in-pr"], "worker-failed"))).toBe("工人失敗，看留言");
