@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機現況卡點開（草圖）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #eee; color: #161616; }
+  .bar { padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; background: #fff; border-bottom: 1px solid #ccc; font-size: 13px; }
+  .bar button { min-height: 32px; }
+  .phone { width: 375px; max-width: 100%; margin: 12px auto; background: #fff; border: 1px solid #aaa; min-height: 640px; display: flex; flex-direction: column; }
+  header { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-bottom: 1px solid #ddd; font-weight: 600; }
+  main { padding: 12px; flex: 1; }
+  nav { height: 56px; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid #ddd; font-size: 12px; text-align: center; align-items: center; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .card { border: 1px solid #ccc; padding: 8px; min-height: 44px; background: #fff; text-align: left; font: inherit; cursor: pointer; }
+  .card[aria-expanded="true"] { border: 2px solid #0f62fe; background: #edf5ff; }
+  .card .l { font-size: 12px; color: #525252; }
+  .card .n { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .f { font-size: 14px; font-weight: 700; color: #a2191f; }
+  .panel { border: 1px solid #0f62fe; margin-bottom: 12px; }
+  .panel h3 { margin: 0; padding: 8px 10px; font-size: 14px; background: #edf5ff; }
+  .panel a { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 10px; border-top: 1px solid #ddd; color: inherit; text-decoration: none; font-size: 14px; overflow-wrap: anywhere; align-items: center; }
+  .panel a span.s { flex: none; color: #525252; font-size: 13px; }
+  .panel p { margin: 0; padding: 10px; font-size: 14px; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span>切換：</span>
+  <button onclick="setSet('some')">一般</button>
+  <button onclick="setSet('zero')">0 筆</button>
+  <button onclick="setSet('many')">很多筆（40）</button>
+  <button onclick="setSet('fail')">進行中讀取失敗</button>
+</div>
+<div class="phone">
+  <header><span>factory-console</span><span>鈴鐺</span></header>
+  <main>
+    <div class="cards" id="cards"></div>
+    <div id="panel" class="panel hide"></div>
+    <p>（下面是既有的產線圖）</p>
+  </main>
+  <nav><span><b>產線</b></span><span>待決定</span><span>已完成</span><span>更新日誌</span><span>更多</span></nav>
+</div>
+<script>
+  const LABELS = { waiting: '待決定', major: '重大與重要', running: '進行中', queued: '待派工與等待中' };
+  const make = (n, long) => Array.from({ length: n }, (_, i) => ({ n: 400 + i, t: long && i === 1 ? '一個很長很長很長很長很長很長很長很長很長很長的標題會折行而不是被截斷' : '任務標題 ' + (i + 1), s: (i + 1) + ' 分' }));
+  const SETS = {
+    some: { waiting: make(3, true), major: make(1), running: make(2), queued: make(5) },
+    zero: { waiting: [], major: [], running: [], queued: [] },
+    many: { waiting: make(40), major: make(12), running: make(8), queued: make(40) },
+    fail: { waiting: make(3), major: make(1), running: null, queued: make(5) },
+  };
+  let cur = 'some', open = null;
+  function render() {
+    const d = SETS[cur];
+    document.getElementById('cards').innerHTML = Object.keys(LABELS).map(k =>
+      '<button class="card" aria-expanded="' + (open === k) + '" onclick="toggle(\'' + k + '\')"><div class="l">' + LABELS[k] + '</div>' +
+      (d[k] === null ? '<div class="f">讀取失敗</div>' : '<div class="n">' + d[k].length + '</div>') + '</button>').join('');
+    const p = document.getElementById('panel');
+    if (open === null) { p.classList.add('hide'); return; }
+    p.classList.remove('hide');
+    const items = d[open];
+    p.innerHTML = '<h3>' + LABELS[open] + '</h3>' + (items === null ? '<p>這張卡讀取失敗，列不出任務</p>'
+      : items.length === 0 ? '<p>沒有任務</p>'
+      : items.map(i => '<a href="#"><span>#' + i.n + '　' + i.t + '</span><span class="s">' + i.s + '</span></a>').join(''));
+  }
+  function toggle(k) { open = open === k ? null : k; render(); }
+  function setSet(s) { cur = s; render(); }   // 換資料時，展開的那張卡維持展開
+  render();
+</script>
+</body>
+</html>
