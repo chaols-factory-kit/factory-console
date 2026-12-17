@@ -1,5 +1,6 @@
 // 讀取來源的介面。github.ts 與 seed.ts 各實作一份，回一樣的形狀。
 import type { QueueState, QueueTrail } from "../../shared/queue.ts";
+import type { PullDetailResult } from "../../shared/pull-detail.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 
 export interface IssueRef {
@@ -163,6 +164,8 @@ export interface ReadSource {
   getMergeQueue(): Promise<QueueState>;
   // 一個 PR 在合併佇列的經過。讀不到回 unreadable。不進快取。
   getQueueTrail(pull: number): Promise<QueueTrail>;
+  // 一個 PR 的說明、檔案清單、最新一則要求修改。三讀有一個失敗整個回 unreadable。不進快取。
+  getPullDetail(pull: number): Promise<PullDetailResult>;
   // GitHub 最後一次回應（含失敗）給的額度。還沒有、或標頭缺或壞就是 undefined。seed 沒有。
   rateLimit?(): RateInfo | undefined;
 }
