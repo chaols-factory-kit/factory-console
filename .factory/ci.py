@@ -39,6 +39,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # .factory/ 進版本控制，不要多一個 __pycache__
+import sandbox  # noqa: E402
+
+# CI 的機器上只有 docker，映像也由它建。跟工人跑在哪一種執行層無關，所以不讀 factory.json。
+BOX = sandbox.Docker()
+
 ROOT = Path(__file__).resolve().parent.parent
 CHECKS = ROOT / ".factory" / "checks.json"
 FACTORY = ROOT / ".factory" / "factory.json"
@@ -94,10 +100,7 @@ def build(argv):
             f.write(f"image={image}\ncontext={WORKER_DIR}\nbuild-args<<FAC_EOF\n" + "\n".join(args) + "\nFAC_EOF\n")
         print("ci：映像 " + image + "，build args：" + " ".join(args), flush=True)
         return 0
-    cmd = ["docker", "build"]
-    for a in args:
-        cmd += ["--build-arg", a]
-    cmd += ["-t", image, str(WORKER_DIR)]
+    cmd = BOX.build(image, WORKER_DIR, args)
     print("ci：" + " ".join(cmd), flush=True)
     return subprocess.run(cmd).returncode
 
@@ -181,9 +184,8 @@ def run(argv):
     for name, cmd, blocks in plan:
         print(f"\n== {name}\n$ {cmd}", flush=True)
         if image:
-            argv_ = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
-                     "-e", "HOME=/tmp", "-e", "CI=true",
-                     "-v", f"{ROOT}:/w", "-w", "/w", "--entrypoint", "bash", image, "-c", cmd]
+            argv_ = BOX.run(image, ["-c", cmd], cwd="/w", paths=[(ROOT, "/w", False)],
+                            env=["CI=true"], entrypoint="bash")
         else:
             argv_ = ["bash", "-c", cmd]
         code = subprocess.run(argv_, cwd=ROOT).returncode

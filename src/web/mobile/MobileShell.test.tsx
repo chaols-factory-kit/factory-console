@@ -98,6 +98,8 @@ describe("底部分頁列", () => {
     [{ page: "m-spec-view", name: "x" }, "更新日誌"],
     [{ page: "m-learn", lesson: null }, "更多"],
     [{ page: "m-more" }, "更多"],
+    [{ page: "m-new-task" }, "更多"],
+    [{ page: "m-dispatch" }, "更多"],
   ];
   for (const [route, tab] of cases) {
     it(`${route.page} → aria-current 在「${tab}」，只有一格`, async () => {
@@ -204,7 +206,7 @@ describe("更多頁的版本", () => {
     expect(a.getAttribute("target")).toBe("_blank");
     expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     expect(host.textContent).not.toContain("新版本");
-    expect(host.querySelectorAll(".m-more-item")).toHaveLength(4);
+    expect(host.querySelectorAll(".m-more-item")).toHaveLength(6);
   });
 
   it("版本讀不到：寫 `版本未知`，不可點", async () => {
@@ -226,7 +228,7 @@ describe("更多頁的版本", () => {
     await act(async () => btn.click());
     expect(reload).toHaveBeenCalledTimes(1);
     expect(f).not.toHaveBeenCalled();
-    expect(host.querySelectorAll(".m-more-item")).toHaveLength(5);
+    expect(host.querySelectorAll(".m-more-item")).toHaveLength(7);
   });
 
   it("沒有新版本：沒有那一列；用量區在電腦版與版本之間，沒讀到時只有標題與讀取中", async () => {
@@ -251,14 +253,33 @@ describe("更多頁的版本", () => {
 });
 
 describe("更多頁", () => {
-  it("前三項：前情知識、亮暗切換、電腦版", async () => {
+  it("依序：新任務、跑派工、前情知識、亮暗切換、電腦版", async () => {
     const host = await renderMore();
     const items = [...host.querySelectorAll(".m-more-item")];
-    expect(items).toHaveLength(4);
-    expect(items[0]!.textContent).toContain("前情知識");
-    expect(items[1]!.textContent).toContain("亮暗切換");
-    expect(items[2]!.textContent).toContain("電腦版");
-    expect(items[0]!.querySelector("a")!.getAttribute("href")).toBe("#/m/learn");
+    expect(items).toHaveLength(6);
+    expect(items[0]!.textContent).toContain("新任務");
+    expect(items[0]!.querySelector("a")!.getAttribute("href")).toBe("#/m/new-task");
+    expect(items[1]!.textContent).toContain("跑派工");
+    expect(items[1]!.querySelector("a")!.getAttribute("href")).toBe("#/m/dispatch");
+    expect(items[2]!.textContent).toContain("前情知識");
+    expect(items[3]!.textContent).toContain("亮暗切換");
+    expect(items[4]!.textContent).toContain("電腦版");
+    expect(items[2]!.querySelector("a")!.getAttribute("href")).toBe("#/m/learn");
+    expect(tabs(host)).toHaveLength(0);
+  });
+
+  it("兩個動作頁各有一個指向更多的返回連結", async () => {
+    const { MobileActionPage } = await import("./MobileActionPage.tsx");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = (await import("react-dom/client")).createRoot(host);
+    await act(async () => root.render(<MobileActionPage />));
+    const back = host.querySelectorAll("a.m-back");
+    expect(back).toHaveLength(1);
+    expect(back[0]!.getAttribute("href")).toBe("#/m/more");
+    expect(back[0]!.textContent).toContain("更多");
+    await act(async () => root.unmount());
+    host.remove();
   });
 
   it("按電腦版：sessionStorage 的 console.want-desktop 是 1，連到 #/", async () => {
