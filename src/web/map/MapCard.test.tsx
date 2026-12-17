@@ -533,11 +533,11 @@ describe("MapCard 規格階段標籤（spec-stage-label 2.1）", () => {
   }
   const label = (host: HTMLElement): string => host.querySelector("[aria-label^='#']")!.getAttribute("aria-label")!;
 
-  it("「規格」框有標籤：畫 span.mc-stage，文字是「規格：<標籤>」，aria-label 接在後面", () => {
+  it("「規格」框有標籤：畫 span.mc-stage，畫面上只有「<標籤>」，aria-label 仍唸「規格：<標籤>」", () => {
     for (const s of ["需求", "設計", "拆任務"]) {
       const host = stageHost(stageTask("規格", s));
       const el = host.querySelector("span.mc-stage[data-stage]")!;
-      expect(el.textContent).toBe(`規格：${s}`);
+      expect(el.textContent).toBe(s);
       expect(label(host).endsWith(`，規格：${s}`)).toBe(true);
     }
   });
@@ -566,7 +566,7 @@ describe("MapCard 規格階段標籤（spec-stage-label 2.1）", () => {
 
   it("有家族 icon 的卡也畫，按鈕與編號、等待時間、合併中、自動都在", () => {
     const host = stageHost(stageTask("規格", "需求"), { hasFamily: true, auto: true });
-    expect(host.querySelector("div.map-card .mc-stage")!.textContent).toBe("規格：需求");
+    expect(host.querySelector("div.map-card .mc-stage")!.textContent).toBe("需求");
     expect(host.querySelector("button.fam-btn")).not.toBeNull();
     expect(host.querySelector(".mc-no")!.textContent).toBe("#9");
     expect(host.querySelector(".mc-age")).not.toBeNull();
