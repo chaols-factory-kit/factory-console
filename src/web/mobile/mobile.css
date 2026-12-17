@@ -53,6 +53,7 @@
   width: 44px;
   height: 44px;
   min-height: 44px;
+  border: 0;
 }
 
 /* 展開時占滿螢幕寬，頂端接在 .m-header 底下（48px 加一條 1px 的線）。 */
