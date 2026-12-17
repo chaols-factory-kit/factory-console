@@ -1,7 +1,7 @@
 # 實作任務 — mobile-lightbox-swipe
 
-- [ ] 1. A. 手勢核心
-- [ ] 1.1 新增手勢純函式模組與測試
+- [x] 1. A. 手勢核心
+- [x] 1.1 新增手勢純函式模組與測試
   - 新增 `src/web/updatelog/lightbox-gesture.ts`：具名常數 `SWIPE_MIN_PX`（48）、`DOUBLE_TAP_MS`（300）、`DOUBLE_TAP_PX`（30）、`TAP_MAX_PX`（10）、`DOUBLE_TAP_ZOOM`（3）
   - 實作 `decideSwipe`、`isDoubleTap`、`thumbScrollLeft`，規則照 `design.md` 第 6 節 A
   - 新增 `lightbox-gesture.test.ts`
