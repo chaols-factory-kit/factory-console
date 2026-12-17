@@ -437,3 +437,49 @@ a.m-card:focus-visible {
 .m-more .theme-menu-list {
   right: 0;
 }
+
+/* 更多頁的即時用量區：每行至少 44px，數字等寬，長字單行省略。 */
+.m-usage-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  border-bottom: 1px solid #ced4da;
+}
+
+.m-usage-row {
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid #ced4da;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-usage-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.m-usage-name {
+  flex: none;
+}
+
+.m-usage-val {
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-usage-sub {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.m-usage-row .mantine-Progress-root {
+  margin-top: 4px;
+}

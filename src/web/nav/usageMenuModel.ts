@@ -18,6 +18,9 @@ export interface MeterRow {
   failed: boolean;
   // 顏色之外的文字（例如「過舊」）。
   note?: string;
+  // 手機小字用：重置時間（REST、GraphQL 讀得到時）、GraphQL 過舊時的資料截至時間。
+  reset?: string;
+  asOf?: string;
 }
 
 export interface UsageMenuReady {
@@ -72,8 +75,12 @@ function quotaRow(key: "rest" | "graphql", name: string, line: QuotaLine): Meter
     pct: line.limit > 0 ? clamp((used / line.limit) * 100) : null,
     tone,
     failed: false,
+    reset: hhmm(line.reset_at),
   };
-  if (key === "graphql" && line.stale) row.note = "過舊";
+  if (key === "graphql" && line.stale) {
+    row.note = "過舊";
+    if (line.as_of) row.asOf = hhmm(line.as_of);
+  }
   return row;
 }
 
