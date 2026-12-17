@@ -18,7 +18,15 @@ interface Titled {
 }
 
 // 規格站開子任務的標題：<feature> 第 <K> 塊：<Boundary 名稱>。冒號全形半形都收。
-const PREFIX = /^[A-Za-z][\w-]*\s+第\s*\d+\s*塊\s*[：:]\s*/;
+const PREFIX = /^[A-Za-z][\w-]*\s+第\s*(\d+)\s*塊\s*[：:]\s*/;
+
+// 拆出塊號與名稱。沒有前綴：block 是 null，name 是原標題。去掉前綴之後是空的：name 是原標題。
+export function splitBlockTitle(title: string): { block: number | null; name: string } {
+  const m = PREFIX.exec(title);
+  if (m === null) return { block: null, name: title };
+  const rest = title.slice(m[0].length);
+  return { block: Number(m[1]), name: rest.trim() === "" ? title : rest };
+}
 
 export function titleIndex(tasks: readonly Titled[]): TitleIndex {
   const m = new Map<number, string>();
@@ -36,7 +44,5 @@ export function subtaskView(task: Titled, tasks: readonly Titled[] | TitleIndex,
   const parentTitle = index.get(rel.parent);
   if (parentTitle === undefined) return plain;
   const of: SubtaskOf = { number: rel.parent, title: parentTitle === "" ? null : parentTitle };
-  const stripped = task.title.replace(PREFIX, "");
-  const shown = stripped.trim() === "" ? task.title : stripped;
-  return { of, shown, full: task.title };
+  return { of, shown: splitBlockTitle(task.title).name, full: task.title };
 }

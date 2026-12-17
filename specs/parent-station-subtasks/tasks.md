@@ -1,12 +1,12 @@
 # 實作任務 — parent-station-subtasks
 
-- [ ] 1. 清單資料
-- [ ] 1.1 標題拆塊號
+- [x] 1. 清單資料
+- [x] 1.1 標題拆塊號
   - 改 `src/shared/subtask.ts`：新增 `splitBlockTitle`，用現有的 `PREFIX` 那一條規則；`subtaskView` 改用它，輸出不變
   - 可觀察完成狀態：單元測試涵蓋全形冒號、半形冒號、沒有「第 K 塊」前綴（`block` 是 `null`、`name` 是原標題）、去掉前綴之後是空的（`name` 是原標題）；`subtaskView` 既有測試照樣綠。沒有畫面，驗證：沒有可操作的畫面
   - _Requirements: 2.7, 2.8_
   - _Boundary: 清單資料_
-- [ ] 1.2 子任務算成一列一列
+- [x] 1.2 子任務算成一列一列
   - 新增 `src/web/task/subtaskRows.ts`：`subtaskRows(children, tasks, relations, now)`，輸出 `loading`、`failed`、`empty`、`rows` 四種，規則照 `design.md` 6.2
   - 可觀察完成狀態：單元測試涵蓋塊號由小到大、沒有塊號排在後面、`missing` 排在最後、關係在讀時是 `loading`、讀取失敗與 `no-credential` 是 `failed` 並帶原因、`children` 零筆是 `empty`、擋住的那一筆開著時是 `waiting-prev`、擋住的那一筆已關時不是、這個子任務的關係沒讀到時不寫 `waiting-prev`、已關的是 `shipped` 且 `since` 是 `closed_at`、`shipped` 與 `total` 的計數、`since` 是 `null` 時畫面文字寫「時間不明」。沒有畫面，驗證：沒有可操作的畫面
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.9, 3.1, 3.2, 3.3, 3.4, 4.1_
