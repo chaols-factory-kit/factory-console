@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { Console } from "../../shared/model.ts";
 import { TabDone, TabLine, TabMore, TabSpecs, TabWaiting, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -88,6 +88,15 @@ export function MobileShell({
   const ready = useIsReady();
   const paged = route !== undefined && PAGER_ROUTES.has(route.page) && current !== null;
   const content = children ?? <p>手機版建置中</p>;
+  // 藍線：現在不在五格裡時，位置停在最後一格，只淡出。從不在回來那一次只淡入，不滑。
+  const lastIdx = useRef(0);
+  const prevCurrent = useRef<Tab | null>(current);
+  const idx = current === null ? lastIdx.current : TABS.findIndex((t) => t.key === current);
+  const instant = current !== null && prevCurrent.current === null;
+  useLayoutEffect(() => {
+    lastIdx.current = idx;
+    prevCurrent.current = current;
+  });
   return (
     <div className="m-shell">
       <header className="m-header">
@@ -105,6 +114,13 @@ export function MobileShell({
         )}
       </main>
       <nav aria-label="主要" className="m-tabs">
+        <span
+          className="m-tab-bar"
+          aria-hidden="true"
+          data-visible={current !== null ? "true" : "false"}
+          {...(instant ? { "data-instant": "true" } : {})}
+          style={{ "--m-idx": idx } as CSSProperties}
+        />
         {TABS.map((t) => (
           <a key={t.key} href={t.href} {...(t.key === current ? { "aria-current": "page" as const } : {})}>
             <Icon of={t.icon} size={20} />

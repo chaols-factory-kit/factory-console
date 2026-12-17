@@ -564,7 +564,37 @@ button.m-status-card {
 
 .m-tabs a[aria-current="page"] {
   font-weight: 700;
-  border-top-color: #1971c2;
+}
+
+/* 現在這一頁上緣的藍線。絕對定位，不佔 grid 格；寬度是分頁列的五分之一。 */
+.m-tab-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20%;
+  height: 3px;
+  background: #1971c2;
+  pointer-events: none;
+  opacity: 1;
+  transform: translateX(calc(var(--m-idx, 0) * 100%));
+  transition:
+    transform var(--nav-slide-ms, 200ms) ease,
+    opacity var(--nav-slide-ms, 200ms) ease;
+}
+
+.m-tab-bar[data-visible="false"] {
+  opacity: 0;
+}
+
+.m-tab-bar[data-instant] {
+  transition: opacity var(--nav-slide-ms, 200ms) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-tab-bar,
+  .m-tab-bar[data-instant] {
+    transition: none;
+  }
 }
 
 .m-badge {

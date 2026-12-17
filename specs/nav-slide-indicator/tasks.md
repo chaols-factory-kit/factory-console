@@ -16,8 +16,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 4.1, 4.4, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: A. 桌面圓角底色滑動_
 
-- [ ] 2. B. 手機藍線滑動
-- [ ] 2.1 分頁列的藍線元素
+- [x] 2. B. 手機藍線滑動
+- [x] 2.1 分頁列的藍線元素
   - `MobileShell` 在分頁列加 `aria-hidden` 的藍線元素，把現在那一格對到 0–4 寫進 `--m-idx`；`current` 為 null 時 `--m-idx` 保持最後一格，藍線淡出；從 null 回來那一次加 `data-instant`
   - `mobile.css`：藍線絕對定位、寬度是分頁列的五分之一、貼著上緣、約 0.2 秒 transition（沿用 `--nav-slide-ms`）、reduced-motion 關掉；`aria-current` 那一格不再自己畫上緣藍線
   - 可觀察完成狀態：測試看得到點任一格後 `--m-idx` 等於那一格，隔幾格都一樣；`current` 為 null 時藍線 `opacity` 為 0 且 `--m-idx` 不變；CSS 斷言藍線不佔 grid 格、寬度是五分之一、reduced-motion 底下 `transition` 為 `none`；換頁後只有現在那一格有 `aria-current="page"`；筆數標出現或消失時藍線寬度與位置不變；現有 `MobileShell.test.tsx` 照樣通過
