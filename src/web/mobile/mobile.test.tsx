@@ -152,7 +152,7 @@ describe("手機外殼", () => {
   });
 
   it("手機路由都畫手機外殼，分頁列都在；「電腦版」只在更多頁", async () => {
-    for (const hash of ["#/m", "#/m/spec/x", "#/m/answer/5", "#/m/answer/zzz", "#/m/line", "#/m/done", "#/m/specs", "#/m/specs/x", "#/m/more"]) {
+    for (const hash of ["#/m", "#/m/spec/x", "#/m/answer/5", "#/m/answer/zzz", "#/m/review/5", "#/m/verify/zzz", "#/m/line", "#/m/done", "#/m/specs", "#/m/specs/x", "#/m/more"]) {
       document.body.innerHTML = "";
       window.location.hash = hash;
       const host = await mount(390);

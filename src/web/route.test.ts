@@ -96,6 +96,22 @@ describe("手機路由", () => {
     }
   });
 
+  it("#/m/review 與 #/m/verify：正整數得到數字，結尾斜線可有可無", () => {
+    expect(parseRoute("#/m/review/184")).toEqual({ page: "m-review", number: 184, raw: "184" });
+    expect(parseRoute("#/m/review/184/")).toEqual({ page: "m-review", number: 184, raw: "184" });
+    expect(parseRoute("#/m/verify/184")).toEqual({ page: "m-verify", number: 184, raw: "184" });
+    expect(parseRoute("#/m/verify/184/")).toEqual({ page: "m-verify", number: 184, raw: "184" });
+  });
+
+  it("#/m/review 與 #/m/verify 的壞編號：number 是 null，raw 是原字", () => {
+    for (const page of ["review", "verify"]) {
+      for (const raw of ["abc", "0", "-3", "1.5", "", "1234567890"]) {
+        expect(parseRoute(`#/m/${page}/${raw}`), `${page}/${raw}`).toEqual({ page: `m-${page}`, number: null, raw });
+      }
+      expect(parseRoute(`#/m/${page}/%E0%A4%A`)).toEqual({ page: `m-${page}`, number: null, raw: "%E0%A4%A" });
+    }
+  });
+
   it("#/m/task/<編號>：正整數得到數字", () => {
     expect(parseRoute("#/m/task/5")).toEqual({ page: "m-task", number: 5, raw: "5" });
     expect(parseRoute("#/m/task/5/")).toEqual({ page: "m-task", number: 5, raw: "5" });

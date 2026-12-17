@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { Box, Task, TaskState, WaitingItem } from "../../shared/model.ts";
+import type { Box, GateSettings, Task, TaskState, WaitingItem } from "../../shared/model.ts";
+import { decisionQueue } from "../decide/queue.ts";
+import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { sortInBox } from "../map/PipelineMap.tsx";
 import { stoppedFromText } from "../stoppedFrom.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -160,6 +162,83 @@ describe("手機首頁：待裁決卡片的來源", () => {
     expect(css).toMatch(/\.m-card\s*\{[^}]*overflow-wrap:\s*anywhere/);
     const host = await mount({ tasks: [decided(11, "上線", LONG)] });
     expect(host.textContent).toContain(LONG);
+  });
+});
+
+describe("手機首頁：審查與驗證關卡的卡片", () => {
+  const settings = {
+    status: "ok",
+    gates: [],
+    presets: [],
+    cells: { requirements: "stop", design: "auto", tasks: "stop", review: "stop", verify: "auto" },
+    reviewed_label: "fac-gate-reviewed",
+  } as unknown as GateSettings;
+  // 審查標籤的任務沒有等待項目、place 不是 waiting，靠 decisionQueue 加進來；驗證那一種本來就在等。
+  const gated = (n: number, labels: string[], since: string, items: WaitingItem[] = []): Task =>
+    ({
+      ...task(n, items.length === 0 ? "審查關卡" : "驗證關卡", items.length === 0 ? "running" : "waiting", since, items),
+      status_labels: labels,
+      gate_labels: [],
+    }) as unknown as Task;
+  const list: Task[] = [
+    gated(31, ["fac-review-flagged"], "2026-01-10T07:00:00Z"),
+    gated(32, ["fac-review-clean"], "2026-01-10T06:00:00Z"),
+    gated(33, ["fac-evidence"], "2026-01-10T05:00:00Z", [other]),
+    ...tasks,
+  ];
+  const mountGate = async (): Promise<HTMLElement> => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <MantineProvider>
+          <GateSettingsContext.Provider value={settings}>
+            <MobileHome tasks={list} now={NOW} failure={null} specs={specs} />
+          </GateSettingsContext.Provider>
+        </MantineProvider>,
+      );
+    });
+    return host;
+  };
+  const gate = { settings, parentOf: () => null };
+
+  it("審查標籤的任務出現在首頁，筆數與順序跟 decisionQueue 一致", async () => {
+    const host = await mountGate();
+    const queue = decisionQueue(list, gate);
+    expect(queue.map((t) => t.number)).toEqual(expect.arrayContaining([31, 32]));
+    const nos: number[] = [];
+    for (const tab of host.querySelectorAll<HTMLElement>('[role="tab"]')) {
+      await act(async () => {
+        tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      for (const c of host.querySelectorAll(".m-card-title")) nos.push(Number(/#(\d+)/.exec(c.textContent ?? "")?.[1]));
+    }
+    expect(nos).toEqual(queue.map((t) => t.number));
+  });
+
+  it("審查卡連 #/m/review/<編號>，驗證卡連 #/m/verify/<編號>，都是連結、不寫「回電腦做」", async () => {
+    const host = await mountGate();
+    const found = new Map<number, HTMLElement>();
+    for (const tab of host.querySelectorAll<HTMLElement>('[role="tab"]')) {
+      await act(async () => {
+        tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      for (const c of cards(host)) found.set(Number(/#(\d+)/.exec(c.textContent ?? "")?.[1]), c);
+    }
+    for (const [n, href] of [
+      [31, "#/m/review/31"],
+      [32, "#/m/review/32"],
+      [33, "#/m/verify/33"],
+    ] as const) {
+      const c = found.get(n)!;
+      expect(c.tagName, String(n)).toBe("A");
+      expect(c.getAttribute("href")).toBe(href);
+      expect(c.querySelector(".m-card-desktop")).toBeNull();
+      expect(c.textContent).not.toContain("回電腦做");
+    }
+    expect(found.get(31)!.querySelector(".m-card-what")!.textContent).toBe("看風險說明，決定要不要往下走");
+    expect(found.get(33)!.querySelector(".m-card-what")!.textContent).toBe("看證據，然後合併或退回");
   });
 });
 

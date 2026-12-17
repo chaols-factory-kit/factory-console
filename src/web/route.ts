@@ -22,6 +22,8 @@ export type Route =
   | { page: "m-dispatch" }
   | { page: "m-spec"; name: string }
   | { page: "m-answer"; number: number | null; raw: string }
+  | { page: "m-review"; number: number | null; raw: string }
+  | { page: "m-verify"; number: number | null; raw: string }
   | { page: "m-task"; number: number | null; raw: string };
 
 function decoded(s: string): string | null {
@@ -67,6 +69,11 @@ function parseMobile(hash: string): Route | null {
   if (a) {
     const raw = decoded(a[1] as string) ?? (a[1] as string);
     return { page: "m-answer", number: /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : null, raw };
+  }
+  const g = /^#\/m\/(review|verify)\/([^/]*)\/?$/.exec(hash);
+  if (g) {
+    const raw = decoded(g[2] as string) ?? (g[2] as string);
+    return { page: g[1] === "review" ? "m-review" : "m-verify", number: taskNumber(raw), raw };
   }
   // 整段比對：task（任務頁）與 tasks 只差一個 s，不能互相誤判。
   const mt = /^#\/m\/task\/([^/]*)\/?$/.exec(hash);

@@ -31,6 +31,8 @@ describe("neededKeys", () => {
     expect(neededKeys({ page: "m-new-task" })).toEqual([]);
     expect(neededKeys({ page: "m-dispatch" })).toEqual([]);
     expect(neededKeys({ page: "m-task", number: 5, raw: "5" })).toEqual([]);
+    expect(neededKeys({ page: "m-review", number: 5, raw: "5" })).toEqual([]);
+    expect(neededKeys({ page: "m-verify", number: 5, raw: "5" })).toEqual([]);
   });
   it("同輸入同輸出", () => {
     const r = { page: "task", number: null, raw: "x", station: null } as const;

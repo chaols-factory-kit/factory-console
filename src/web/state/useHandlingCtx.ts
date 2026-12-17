@@ -33,8 +33,9 @@ export function useHandlingCtx(tasks: Task[], relations?: RelationsState): Handl
   }, [settings, parentOf, tasks]);
 }
 
-export function useReviewGate(): ReviewGate | undefined {
+// relations 有給就用它：App 在 SubtaskProvider 外面（同 useHandlingCtx）。
+export function useReviewGate(relations?: RelationsState): ReviewGate | undefined {
   const settings = useGateSettingsContext();
-  const parentOf = useParentOf();
+  const parentOf = useParentOf(relations);
   return useMemo(() => (settings === null ? undefined : { settings, parentOf }), [settings, parentOf]);
 }

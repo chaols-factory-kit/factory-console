@@ -30,6 +30,8 @@ export function tabOf(route: Route, closedTask = false): Tab | null {
     case "m-home":
     case "m-spec":
     case "m-answer":
+    case "m-review":
+    case "m-verify":
       return "waiting";
     case "m-done":
       return "done";

@@ -38,7 +38,7 @@ const task = (n: number, label: string | null): Task =>
     state: "open",
     status_labels: label === null ? [] : [label],
     kind_labels: [],
-    line: { waiting: [], edges: [], stations: [] },
+    line: { waiting: [], waiting_items: [], edges: [], stations: [] },
     label_events: [],
     place: { box: "審查關卡", state: "waiting", since: "2026-01-01T00:00:00Z" },
     pulls: [],

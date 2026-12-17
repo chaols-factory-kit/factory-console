@@ -54,7 +54,7 @@ const task = (n: number, title = `任務${n}`): Task =>
     state: "open",
     status_labels: [],
     kind_labels: [],
-    line: { waiting: [], unknown_labels: [], stations: [] },
+    line: { waiting: [], waiting_items: [], unknown_labels: [], stations: [] },
     label_events: [],
     place: { box: "審查關卡", state: "waiting", since: "2026-01-01T00:00:00Z" },
     pulls: [],
