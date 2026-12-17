@@ -2009,7 +2009,6 @@
 .round > summary { cursor: pointer; font-weight: 600; }
 .station-foot { display: grid; gap: 6px; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--mantine-color-default-border); }
 .station-foot > details > summary { cursor: pointer; }
-.station-decide { margin-top: 12px; }
 .handling-kind { font-weight: 700; }
 .waiting-card-parked,
 .waiting-card-auto {

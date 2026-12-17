@@ -414,6 +414,27 @@ describe("沒開的站不掛載", () => {
   });
 });
 
+describe("三站用底部按鈕列", () => {
+  it("等決定（待補充）：最上面有「問你什麼」，最底下是 action-dock，沒有 .station-decide", async () => {
+    const { host } = await mount(asking.number);
+    const panel = host.querySelector('[role="tabpanel"]') ?? host;
+    expect(host.querySelector(".station-decide")).toBeNull();
+    const docks = host.querySelectorAll('[data-block="action-dock"]');
+    expect(docks.length).toBe(1);
+    const ask = host.querySelector('[data-block="ask"]');
+    expect(ask, "要有問你什麼").not.toBeNull();
+    expect(ask!.compareDocumentPosition(docks[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel).toBeTruthy();
+  });
+
+  it("不在等決定：找不到 action-dock 與 .station-decide", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    expect(host.querySelector('[data-block="action-dock"]')).toBeNull();
+    expect(host.querySelector(".station-decide")).toBeNull();
+  });
+});
+
 describe("站名對照", () => {
   it("六個網址片段對上六個站", () => {
     expect(STATION_KEYS.map((k) => keyOfStation(({ triage: "分辨", spec: "規格", implement: "實作", review: "審查", verify: "驗證", ship: "上線" } as const)[k]))).toEqual([...STATION_KEYS]);

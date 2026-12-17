@@ -6,7 +6,7 @@ import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
-import { Now, type SpecState } from "../detail/Now.tsx";
+import type { SpecState } from "../detail/Now.tsx";
 import { StationTabs } from "../detail/StationTabs.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
@@ -332,20 +332,17 @@ function Panel({
       ) : (
         <Ship task={task} queueCache={queueCache} />
       );
+    const waitingHere = station === waitingStation;
     return (
       <>
+        {waitingHere ? <Ask task={task} /> : null}
         {body}
-        {/* 這一站停下來等你：決定的按鈕還在 Now 裡。第 5 塊換成底部動作列。 */}
-        {station === waitingStation ? (
-          <div className="station-decide" data-part="decide">
-            <Now task={task} spec={spec} onSpecDone={onSpecDone} />
-          </div>
-        ) : null}
         <StationFoot
           task={task}
           station={task.line.stations.find((s) => s.station === stationOfKey(station))}
           isCurrent={station === lineCurrent}
         />
+        {waitingHere ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
   }

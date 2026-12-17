@@ -14,13 +14,14 @@
   - _Requirements: 4.2, 5.1, 5.3_
   - _Boundary: 右欄其他動作_
 
-- [ ] 2. 三站用底部按鈕列
-- [ ] 2.1 分辨、實作、上線改用 Ask 與 ActionDock
+- [x] 2. 三站用底部按鈕列
+- [x] 2.1 分辨、實作、上線改用 Ask 與 ActionDock
   - `TaskPage.tsx` 的 `Panel`：三站 waiting 時最上面放 `Ask`，最下面（`StationFoot` 之後）放 `ActionDock`
   - 拿掉 `.station-decide` 與 `Now` 在任務頁的用法；先 grep 確認 `Now` 沒有別處用到才拿掉函式，`Sentence`、`SpecState`、`STATE_TEXT` 留著
   - 可觀察完成狀態：分辨、實作、上線三站在等決定時，最上面有「問你什麼」，最底下有 `data-block="action-dock"`，頁面上找不到 `.station-decide`；看別的站或任務不在等決定時，找不到 `data-block="action-dock"`；沒寫明問什麼時寫「沒有寫明問什麼」
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2_
   - _Boundary: 三站用底部按鈕列_
+  - _偏離原計畫：`Now` 函式沒拿掉。grep 看到它還被 `BlockedNow`、`ActionDock` 的比對測試與多個測試檔引用，所以只拿掉任務頁的用法與 `.station-decide`。_
   - 驗證站證據：六站各錄一段，等決定時按鈕在中間欄底部、捲動時不跟著走
 
 - [ ] 3. 退回要填原因的鎖定測試
