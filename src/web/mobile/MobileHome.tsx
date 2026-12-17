@@ -11,6 +11,8 @@ import { ageOf } from "../state/AgeBadge.tsx";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { stoppedFromText } from "../stoppedFrom.ts";
 import { formatTime } from "../time.ts";
+import type { RelationsState } from "../relations/useRelations.ts";
+import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 
 const EMPTY_TASKS: Task[] = [];
 
@@ -56,12 +58,15 @@ interface MobileHomeProps {
   // tasks 那一類讀取失敗的原因。有值就寫失敗，不畫成空清單。
   failure: string | null;
   specs: SpecRef[];
+  banners?: MobileBannersProps;
+  relations?: RelationsState;
 }
 
 // 前情知識的入口。不論清單是什麼狀態都在。
-export function MobileHome(props: MobileHomeProps): ReactNode {
+export function MobileHome({ banners, relations, ...props }: MobileHomeProps): ReactNode {
   return (
     <>
+      <MobileBanners {...banners} {...(relations === undefined ? {} : { relations })} />
       <div className="heading-row">
         <HelpButton block="手機首頁" />
       </div>

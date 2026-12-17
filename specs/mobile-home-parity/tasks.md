@@ -10,8 +10,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Boundary: A. 手機重讀_
 
-- [ ] 2. B. 手機橫幅
-- [ ] 2.1 新增 MobileBanners 並放進兩頁
+- [x] 2. B. 手機橫幅
+- [x] 2.1 新增 MobileBanners 並放進兩頁
   - 新增 `MobileBanners.tsx`，照 `Home.tsx` 的順序畫 `CredentialBanner`、`QuotaBanner`、`LoadGapBanner`、`RetryBar`、`StaleBanner`
   - `MobileHome` 與 `MobileLine` 頂端放它；`MobileLine` 原本單獨的 `RetryBar` 移進來，同一頁只有一條
   - `App.tsx` 把額度、`stale`、`gaps`、`intervalMs`、`version`、`info` 傳下去
@@ -21,8 +21,8 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
   - _Boundary: B. 手機橫幅_
 
-- [ ] 3. C. 手機現況卡
-- [ ] 3.1 新增 MobileStatusCards 並放在產線頁最上面
+- [x] 3. C. 手機現況卡
+- [x] 3.1 新增 MobileStatusCards 並放在產線頁最上面
   - 新增 `MobileStatusCards.tsx`，呼叫 `computeCards`，只畫標題與數字，排成 2×2，不是連結也沒有點擊處理
   - `MobileLine` 在橫幅之後、產線圖之前放它；`MobileHome` 不放
   - `mobile.css`：兩欄兩列，每張 `min-height: 44px`
@@ -31,8 +31,8 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
   - _Boundary: C. 手機現況卡_
 
-- [ ] 4. D. 手機頁內提示
-- [ ] 4.1 手機頂端下面畫新關卡提示
+- [x] 4. D. 手機頁內提示
+- [x] 4.1 手機頂端下面畫新關卡提示
   - `GateTip` 加 `hideDesktopAllow` 旗標，為真就不畫 `gate-tip-foot`
   - `MobileShell` 收 `toast`，在 `m-header` 與 `m-main` 之間畫 `GateTip`，傳 `hideDesktopAllow`；`App.tsx` 把 `watch.toast` 傳下去
   - `mobile.css`：叉與「還有 N 筆」`min-height: 44px`，標題折行

@@ -80,6 +80,28 @@
   overflow-wrap: anywhere;
 }
 
+/* 頁內提示：接在頂端下面，在文件流裡，不浮在內容上。叉與「還有 N 筆」夠大，標題折行。 */
+.m-shell .gate-tip {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin: 8px 16px 0;
+}
+
+.m-shell .gate-tip-head {
+  flex-wrap: wrap;
+}
+
+.m-shell .gate-tip-close,
+.m-shell .gate-tip-more {
+  min-height: 44px;
+}
+
+.m-shell .gate-tip-close {
+  min-width: 44px;
+  justify-content: center;
+}
+
 .m-shell a,
 .m-shell button,
 .m-shell select,
@@ -264,6 +286,71 @@ a.m-card:focus-visible {
 .m-main .station-list {
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+/* 橫幅：折行、不出橫向捲軸，按鈕不低於 44px。 */
+.m-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.m-banners:empty {
+  display: none;
+}
+
+.m-banners > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.m-banners button,
+.m-banners a[role="button"] {
+  min-height: 44px;
+}
+
+/* 現況卡：兩欄兩列，只有標題與數字。 */
+.m-status-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.m-status-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--mantine-color-default-border, #dee2e6);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.m-status-label {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.m-status-count {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.m-status-failed {
+  font-size: 13px;
+  color: var(--mantine-color-red-6, #fa5252);
 }
 
 /* 底部固定分頁列：約 56px，五格等寬。 */
