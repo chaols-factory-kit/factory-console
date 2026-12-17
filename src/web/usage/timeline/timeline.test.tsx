@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Task, TimelineResponse } from "../../../shared/model.ts";
+import { ReadyRegistry, useIsReady } from "../../ready/ReadyRegistry.tsx";
 import { UsagePage } from "../UsagePage.tsx";
 import { fetchTimeline, SEED_TIMELINE_VALUES, timelineUrl } from "./api.ts";
 import { changeOf, changeText, durationText, haltText } from "./format.ts";
@@ -208,6 +209,40 @@ describe("format", () => {
 });
 
 describe("TimelineSection", () => {
+  it("登記：讀到才完成；換範圍更新中不收回，回來後字樣消失", async () => {
+    let ready = false;
+    const Reader = () => {
+      ready = useIsReady();
+      return null;
+    };
+    let release: (v: TimelineResponse) => void = () => {};
+    let n = 0;
+    const fetcher = ((range: string) => {
+      n += 1;
+      if (n === 1) return Promise.resolve(resp({ range } as never));
+      return new Promise<TimelineResponse>((r) => {
+        release = r;
+      });
+    }) as never;
+    const { el } = await mount(
+      createElement(ReadyRegistry, {
+        routeKey: "usage",
+        children: [
+          createElement(TimelineSection, { key: "t", active: true, tick: 1, tasks: [], fetcher }),
+          createElement(Reader, { key: "r" }),
+        ],
+      }),
+    );
+    expect(ready).toBe(true);
+    const all = [...el.querySelectorAll<HTMLButtonElement>(".where-seg button")].find((b) => b.textContent === "全部")!;
+    await act(async () => all.click());
+    expect(el.textContent).toContain("更新中");
+    expect(ready).toBe(true);
+    await act(async () => release(resp({ range: "all" } as never)));
+    expect(el.textContent).not.toContain("更新中");
+    expect(ready).toBe(true);
+  });
+
   it("切換鈕帶 aria-pressed，換範圍立即重讀並中止上一次", async () => {
     const signals: AbortSignal[] = [];
     const fetcher = vi.fn((range: string, _c: number | null, o?: { signal?: AbortSignal }) => {
