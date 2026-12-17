@@ -6,6 +6,7 @@ import { StationList } from "../map/StationList.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { GithubLinks } from "./GithubLinks.tsx";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
+import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileStatusCards } from "./MobileStatusCards.tsx";
 
 interface MobileLineProps {
@@ -23,7 +24,7 @@ export function MobileLine({ tasks, now, repo, failure, relations, banners }: Mo
   const [shown, setShown] = useState<Box | null>(null);
   const bar = <MobileBanners {...banners} {...(relations === undefined ? {} : { relations })} />;
   if (failure !== null) return <p role="alert">讀取失敗：{failure}</p>;
-  if (tasks === null) return <p>讀取中</p>;
+  if (tasks === null) return <MobilePageSkel />;
   if (tasks.length === 0) return <p>沒有任務</p>;
   const toggle = (what: Box): void => setShown((cur) => (cur === what ? null : what));
   const kinds = classifyQueued(tasks, relations ?? { phase: "loading" });

@@ -151,6 +151,21 @@ describe("手機規格關卡", () => {
     expect(h2.querySelector("[data-testid='relation-list']")).toBeNull();
   });
 
+  it("關聯還在讀：畫占位，不寫關聯讀取中", async () => {
+    stubFetch(feature(), () => json({ ok: true }));
+    const host = await mount(null);
+    const d = host.querySelector("details.m-relations")!;
+    expect(d.textContent).not.toContain("讀取中");
+    expect(d.querySelector('[role="status"] .skel')).not.toBeNull();
+  });
+
+  it("規格還沒讀到：整頁占位，不寫讀取中", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const host = await mount();
+    expect(host.textContent).not.toContain("讀取中");
+    expect(host.querySelector('[role="status"] .skel')).not.toBeNull();
+  });
+
   it("用 SpecDocs 放文件（窄版，目錄放上方），核准列是 SpecBar，在文件之後", async () => {
     stubFetch(feature(), () => json({ ok: true }));
     const host = await mount();

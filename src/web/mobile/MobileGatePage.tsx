@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileReview } from "./MobileReview.tsx";
 import { MobileVerify } from "./MobileVerify.tsx";
 
@@ -47,7 +48,7 @@ export function MobileGatePage({
       </section>
     );
   }
-  if (tasks === null) return <p>讀取中</p>;
+  if (tasks === null) return <MobilePageSkel />;
   const task = number === null ? null : (tasks.find((t) => t.number === number) ?? null);
   if (task === null) {
     return (

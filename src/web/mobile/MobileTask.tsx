@@ -6,7 +6,9 @@ import { useFullTask } from "../detail/useFullTask.ts";
 import { shownState } from "../map/cardState.ts";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { stateText } from "../state/StateIcon.tsx";
+import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { formatTime } from "../time.ts";
 
 // 手機任務頁（specs/mobile-task-page）。只讀：沒有任何會送出的東西，唯一的 button 是失敗時的重試。
@@ -38,6 +40,16 @@ function Back({ to }: { to: "line" | "done" }): ReactNode {
     <a className="m-back" href={to === "line" ? "#/m/line" : "#/m/done"}>
       {to === "line" ? "‹ 產線" : "‹ 已完成"}
     </a>
+  );
+}
+
+// 一個區塊裡的內容還沒到：幾條膠囊。
+function SectionSkel(): ReactNode {
+  return (
+    <div role="status" aria-label="讀取中">
+      <Skel shape="pill" w="100%" h="1em" />
+      <Skel shape="pill" w="70%" h="1em" />
+    </div>
   );
 }
 
@@ -104,7 +116,7 @@ function RelationGroup({ title, numbers, tasks }: { title: string; numbers: numb
 
 function RelationsBody({ task, tasks, relations }: { task: Task; tasks: Task[]; relations: RelationsState }): ReactNode {
   const r = relationOf(relations, task.number);
-  if (r.status === "loading") return <p>讀取中</p>;
+  if (r.status === "loading") return <SectionSkel />;
   if (r.status !== "ok") return <p role="alert">讀不到：{r.reason ?? "沒有原因文字"}</p>;
   const blockedBy = [...r.blocked_by, ...r.blocked_by_unlisted];
   const empty = r.parent === null && r.children.length === 0 && blockedBy.length === 0 && r.blocks.length === 0;
@@ -126,7 +138,7 @@ function TaskBody({ task, tasks, relations, repo }: { task: Task; tasks: Task[];
   const comments = useMemo(() => sortedComments(shown), [shown]);
   const fullPending = full.state === "loading";
   const fullFailed = full.state === "failed";
-  const wait = fullPending ? <p>讀取中</p> : null;
+  const wait = fullPending ? <SectionSkel /> : null;
   const failed = fullFailed ? (
     <>
       <p role="alert">讀不到：{full.reason ?? "沒有原因文字"}</p>
@@ -198,7 +210,13 @@ export function MobileTask({ tasks, number, raw, failure, relations, repo, onRet
       </Notice>
     );
   }
-  if (tasks === null) return <Notice><p>讀取中</p></Notice>;
+  if (tasks === null) {
+    return (
+      <Notice>
+        <MobilePageSkel />
+      </Notice>
+    );
+  }
   if (number === null) return <Notice><p>找不到 #{raw}</p></Notice>;
   const task = tasks.find((t) => t.number === number);
   if (task === undefined) return <Notice><p>找不到 #{number}</p></Notice>;
