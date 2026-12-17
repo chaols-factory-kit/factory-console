@@ -276,3 +276,106 @@ describe("手機規格關卡", () => {
     expect(host.querySelectorAll("button:not(.help-button)")).toHaveLength(0);
   });
 });
+
+describe("手機規格頁跟著重讀", () => {
+  type Reply = SpecFeature | "fail";
+  const stamp = (n: number) => (n === 0 ? null : (`2026-01-01T00:00:0${n}Z` as never));
+  async function mountRe(replies: Reply[]): Promise<{ host: HTMLElement; reread: (n: number) => Promise<void> }> {
+    let i = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        const r = replies[Math.min(i++, replies.length - 1)]!;
+        return r === "fail" ? new Response("x", { status: 500 }) : json(r);
+      }),
+    );
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const view = (n: number) => (
+      <TestShell>
+        <MobileSpec name="console" tasks={[task]} relations={stateOf(relOk)} banners={{}} readAt={stamp(n)} />
+      </TestShell>
+    );
+    await act(async () => {
+      root.render(view(0));
+    });
+    return {
+      host,
+      reread: async (n) => {
+        await act(async () => {
+          root.render(view(n));
+        });
+      },
+    };
+  }
+  const reasonBox = (h: HTMLElement): HTMLTextAreaElement => h.querySelector("textarea")!;
+  const newer = (): SpecFeature => feature({ files: { "requirements.md": { content: "需求全文", sha: "R1" }, "design.md": { content: "新的設計全文", sha: "D2" } } });
+
+  it("重讀成功後換資料，退回原因框的字還在，不回到讀取中", async () => {
+    const m = await mountRe([feature(), newer()]);
+    await click(btn(m.host, "退回")!);
+    await type(reasonBox(m.host), "打到一半");
+    await m.reread(1);
+    expect(m.host.textContent).not.toContain("讀取中");
+    expect(m.host.textContent).toContain("新的設計全文");
+    expect(reasonBox(m.host).value).toBe("打到一半");
+  });
+
+  it("成功、失敗、成功：失敗時保留舊資料與字並出橫幅，成功後橫幅消失", async () => {
+    const m = await mountRe([feature(), "fail", newer()]);
+    await click(btn(m.host, "退回")!);
+    await type(reasonBox(m.host), "字");
+    await m.reread(1);
+    expect(m.host.querySelector("[aria-label='重讀失敗']")).not.toBeNull();
+    expect(m.host.textContent).toContain("設計全文");
+    expect(m.host.textContent).not.toContain("讀不到：");
+    expect(reasonBox(m.host).value).toBe("字");
+    await m.reread(2);
+    expect(m.host.querySelector("[aria-label='重讀失敗']")).toBeNull();
+    expect(m.host.textContent).toContain("新的設計全文");
+    expect(reasonBox(m.host).value).toBe("字");
+  });
+
+  it("沒讀到過就失敗：照舊寫讀不到", async () => {
+    const m = await mountRe(["fail"]);
+    expect(m.host.textContent).toContain("讀不到：HTTP 500");
+  });
+
+  it("重讀回來那一道已核准：寫現在沒有要核准的，不顯示核准", async () => {
+    const all = { generated: true, approved: true };
+    const m = await mountRe([feature(), feature({}, { requirements: all, design: all, tasks: all })]);
+    expect(btn(m.host, "核准")).toBeDefined();
+    await m.reread(1);
+    expect(m.host.textContent).toContain("這一筆現在沒有要核准的");
+    expect(btn(m.host, "核准")).toBeUndefined();
+  });
+
+  it("先發的請求後回，不蓋掉新的", async () => {
+    const resolvers: ((r: Response) => void)[] = [];
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((res) => resolvers.push(res))));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const view = (n: number) => (
+      <TestShell>
+        <MobileSpec name="console" tasks={[task]} relations={stateOf(relOk)} readAt={stamp(n)} />
+      </TestShell>
+    );
+    await act(async () => {
+      root.render(view(0));
+    });
+    await act(async () => {
+      root.render(view(1));
+    });
+    expect(resolvers).toHaveLength(2);
+    await act(async () => {
+      resolvers[1]!(json(newer()));
+    });
+    await act(async () => {
+      resolvers[0]!(json(feature()));
+    });
+    expect(host.textContent).toContain("新的設計全文");
+    expect(host.textContent).not.toContain("設計全文 <b>");
+  });
+});

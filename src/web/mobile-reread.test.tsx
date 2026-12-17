@@ -54,7 +54,7 @@ const task = (n: number, title = `任務${n}`): Task =>
     state: "open",
     status_labels: [],
     kind_labels: [],
-    line: { waiting: [], unknown_labels: [] },
+    line: { waiting: [], unknown_labels: [], stations: [] },
     label_events: [],
     place: { box: "審查關卡", state: "waiting", since: "2026-01-01T00:00:00Z" },
     pulls: [],
@@ -86,6 +86,12 @@ async function mount(hash: string): Promise<Harness> {
     const path = pathOf(String(input));
     counts[path] = (counts[path] ?? 0) + 1;
     if (path === "/api/load") return new Response(loadEvents.map((e) => `${JSON.stringify(e)}\n`).join(""));
+    if (path === "/api/specs/demo") {
+      const sj = { approvals: { requirements: { generated: true, approved: false }, design: { generated: false, approved: false }, tasks: { generated: false, approved: false } } };
+      return new Response(
+        JSON.stringify({ name: "demo", issue: 7, spec_json: { content: JSON.stringify(sj), sha: "S" }, files: { "requirements.md": { content: "需求全文", sha: "R" } } }),
+      );
+    }
     if (path === POLL_PATH) {
       if (pollTasks === null) return new Response("壞了", { status: 500 });
       const body: PollResponse = { now: new Date(Date.parse(info.now) + (counts[POLL_PATH] ?? 0) * POLL_INTERVAL_MS).toISOString(), tasks: pollTasks, gaps: [] };
@@ -138,6 +144,8 @@ describe("手機重讀：哪幾頁打 /api/poll", () => {
   it.each([
     ["#/m", "待決定頁"],
     ["#/m/line", "產線頁"],
+    ["#/m/spec/demo", "規格頁"],
+    ["#/m/answer/7", "答覆頁"],
   ])("%s（%s）每 10 秒打一次", async (hash) => {
     const h = await mount(hash);
     await h.step(30);
@@ -145,7 +153,7 @@ describe("手機重讀：哪幾頁打 /api/poll", () => {
     expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(4);
   });
 
-  it.each(["#/m/done", "#/m/more", "#/m/specs", "#/m/answer/999"])("%s 一次都不打", async (hash) => {
+  it.each(["#/m/done", "#/m/more", "#/m/specs"])("%s 一次都不打", async (hash) => {
     const h = await mount(hash);
     await h.step(30);
     expect(polls(h), JSON.stringify(h.counts)).toBe(0);
@@ -178,10 +186,28 @@ describe("手機重讀：資料", () => {
     expect(document.body.textContent).toContain("重讀來的八號");
   });
 
-  it("答覆頁維持 ready 的清單，不接重讀", async () => {
+  it("已完成頁維持 ready 的清單，不接重讀", async () => {
     const h = await mount("#/m/done");
     await h.step(30);
     expect(document.body.textContent).not.toContain("重讀來的八號");
+  });
+
+  it("離開規格頁與答覆頁之後不再打", async () => {
+    const h = await mount("#/m/spec/demo");
+    await h.step(15);
+    await h.go("#/m/answer/7");
+    await h.step(15);
+    await h.go("#/m/more");
+    const before = polls(h);
+    await h.step(30);
+    expect(polls(h)).toBe(before);
+  });
+
+  it("答覆頁重讀成功後換成新任務", async () => {
+    const h = await mount("#/m/answer/8");
+    expect(document.body.textContent).toContain("找不到任務 #8");
+    await h.step(12);
+    expect(document.body.textContent).toContain("重讀來的八號");
   });
 });
 
@@ -192,5 +218,21 @@ describe("手機請求預算", () => {
     expect(polls(h), JSON.stringify(h.counts)).toBeGreaterThan(0);
     expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
     expect(h.counts["/api/quota"] ?? 0, JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
+  });
+
+  it("規格頁 60 秒：/api/poll 與 /api/specs/<名稱> 各不超過 7 次", async () => {
+    const h = await mount("#/m/spec/demo");
+    await h.step(60);
+    expect(polls(h), JSON.stringify(h.counts)).toBeGreaterThan(0);
+    expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
+    expect(h.counts["/api/specs/demo"] ?? 0, JSON.stringify(h.counts)).toBeGreaterThan(1);
+    expect(h.counts["/api/specs/demo"] ?? 0, JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
+  });
+
+  it("答覆頁 60 秒：/api/poll 不超過 7 次", async () => {
+    const h = await mount("#/m/answer/7");
+    await h.step(60);
+    expect(polls(h), JSON.stringify(h.counts)).toBeGreaterThan(0);
+    expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
   });
 });

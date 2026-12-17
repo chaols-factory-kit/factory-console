@@ -35,6 +35,7 @@ describe("navModel：current 四格", () => {
     [{ page: "m-more" }, null],
     [{ page: "m-new-task" }, null],
     [{ page: "m-dispatch" }, null],
+    [{ page: "m-task", number: 5, raw: "5" }, "home"],
   ];
   for (const [route, current] of cases) {
     it(`${route.page} → ${current ?? "無"}`, () => {

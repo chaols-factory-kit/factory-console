@@ -38,14 +38,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderShell(props: { route?: Route; pending?: number | null; info?: Console | null }): Promise<HTMLElement> {
+async function renderShell(props: { route?: Route; pending?: number | null; info?: Console | null; closedTask?: boolean }): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
     root.render(
       <Providers forceColorScheme="light">
-        <MobileShell info={props.info === undefined ? info : props.info} {...(props.route ? { route: props.route } : {})} pending={props.pending ?? null}>
+        <MobileShell info={props.info === undefined ? info : props.info} {...(props.route ? { route: props.route } : {})} closedTask={props.closedTask ?? false} pending={props.pending ?? null}>
           <p>內容</p>
         </MobileShell>
       </Providers>,
@@ -109,6 +109,20 @@ describe("底部分頁列", () => {
       expect(tabOf(route)).not.toBeNull();
     });
   }
+
+  it("m-task：開著的屬產線，已關的屬已完成，找不到時當進行中", async () => {
+    const route: Route = { page: "m-task", number: 5, raw: "5" };
+    expect(tabOf(route)).toBe("line");
+    expect(tabOf(route, false)).toBe("line");
+    expect(tabOf(route, true)).toBe("done");
+    expect(tabOf({ page: "m-line" }, true)).toBe("line");
+    for (const [closedTask, tab] of [[false, "產線"], [true, "已完成"]] as const) {
+      document.body.innerHTML = "";
+      const host = await renderShell({ route, closedTask });
+      expect(tabs(host)).toHaveLength(5);
+      expect(tabs(host).filter((a) => a.getAttribute("aria-current") === "page").map(label)).toEqual([tab]);
+    }
+  });
 
   it("桌面路由不屬於任何一格", async () => {
     const host = await renderShell({ route: { page: "home" } });

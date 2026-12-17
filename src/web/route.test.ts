@@ -96,6 +96,25 @@ describe("手機路由", () => {
     }
   });
 
+  it("#/m/task/<編號>：正整數得到數字", () => {
+    expect(parseRoute("#/m/task/5")).toEqual({ page: "m-task", number: 5, raw: "5" });
+    expect(parseRoute("#/m/task/5/")).toEqual({ page: "m-task", number: 5, raw: "5" });
+  });
+
+  it("#/m/task/ 的壞編號：number 是 null，raw 是原字；壞的百分比編碼不丟例外", () => {
+    for (const raw of ["abc", "0", "-3", "1.5", "", "1234567890"]) {
+      expect(parseRoute(`#/m/task/${raw}`), raw).toEqual({ page: "m-task", number: null, raw });
+    }
+    expect(parseRoute("#/m/task/%E0%A4%A")).toEqual({ page: "m-task", number: null, raw: "%E0%A4%A" });
+  });
+
+  it("#/m/task 與 #/m/tasks 不互相誤判", () => {
+    expect(parseRoute("#/m/tasks")).toEqual({ page: "m-home" });
+    expect(parseRoute("#/m/tasks/5")).toEqual({ page: "m-home" });
+    expect(parseRoute("#/m/task")).toEqual({ page: "m-home" });
+    expect(parseRoute("#/m/task/5").page).toBe("m-task");
+  });
+
   it("沒有定義的 #/m/ 底下：回手機首頁；#/mx 不是手機路由", () => {
     expect(parseRoute("#/m/nothing")).toEqual({ page: "m-home" });
     expect(parseRoute("#/mx")).toEqual({ page: "home" });

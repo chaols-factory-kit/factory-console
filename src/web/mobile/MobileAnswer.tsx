@@ -8,6 +8,7 @@ import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { formatTime } from "../time.ts";
+import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 
 // 手機回答畫面。送出走電腦版同一條 /answer 與 /status，不新增路由。
 // 任務內文與提問是別人寫的，一律當文字節點放。
@@ -51,7 +52,17 @@ function AnswerHeading({ task }: { task: Task }): ReactNode {
   );
 }
 
-export function MobileAnswer({ task, failure, number }: { task: Task | null; failure: string | null; number: number | null }): ReactNode {
+export function MobileAnswer({
+  task,
+  failure,
+  number,
+  banners,
+}: {
+  task: Task | null;
+  failure: string | null;
+  number: number | null;
+  banners?: MobileBannersProps;
+}): ReactNode {
   const [text, setText] = useState("");
   const [hint, setHint] = useState(false);
   const [pending, setPending] = useState(false);
@@ -62,9 +73,11 @@ export function MobileAnswer({ task, failure, number }: { task: Task | null; fai
   const chosen = options.includes(to) ? to : (options[0] ?? "");
 
   if (SHOWCASE) return null;
+  const bar = banners === undefined ? null : <MobileBanners {...banners} />;
   if (failure !== null) {
     return (
       <section>
+        {bar}
         {BACK}
         <p role="alert">讀取失敗：{failure}</p>
       </section>
@@ -73,6 +86,7 @@ export function MobileAnswer({ task, failure, number }: { task: Task | null; fai
   if (task === null) {
     return (
       <section>
+        {bar}
         {BACK}
         <p>{number === null ? "任務編號不合法" : `找不到任務 #${number}`}</p>
       </section>
@@ -97,6 +111,7 @@ export function MobileAnswer({ task, failure, number }: { task: Task | null; fai
 
   return (
     <section aria-label="回答">
+      {bar}
       {BACK}
       <div className="heading-row">
         <AnswerHeading task={task} />

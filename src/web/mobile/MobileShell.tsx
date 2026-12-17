@@ -20,8 +20,11 @@ const TABS: { key: Tab; label: string; href: string; icon: IconComponent }[] = [
 ];
 
 // 每條路由屬於哪一格。桌面路由不屬於任何一格。
-export function tabOf(route: Route): Tab | null {
+// closedTask：m-task 那一筆是已關的。找不到、讀取中、失敗時任務狀態未知，當作進行中。
+export function tabOf(route: Route, closedTask = false): Tab | null {
   switch (route.page) {
+    case "m-task":
+      return closedTask ? "done" : "line";
     case "m-line":
       return "line";
     case "m-home":
@@ -57,15 +60,17 @@ export function MobileShell({
   feed = IDLE_FEED,
   pending = null,
   toast = null,
+  closedTask = false,
 }: {
   children?: ReactNode;
+  closedTask?: boolean;
   info?: Console | null;
   route?: Route;
   feed?: BellFeed;
   pending?: number | null;
   toast?: ToastBatch | null;
 }): ReactNode {
-  const current = route === undefined ? null : tabOf(route);
+  const current = route === undefined ? null : tabOf(route, closedTask);
   const badge = badgeText(pending);
   const ready = useIsReady();
   return (

@@ -163,6 +163,23 @@ describe("手機外殼", () => {
     }
   });
 
+  it("#/m/task/<編號>：手機寬度畫手機外殼、分頁列與「建置中」；找不到時屬產線", async () => {
+    window.location.hash = "#/m/task/5";
+    const host = await mount(390);
+    expect(isMobileShell(host)).toBe(true);
+    expect(host.querySelectorAll(".m-tabs a")).toHaveLength(5);
+    expect(host.querySelector(".m-main")!.textContent).toContain("建置中");
+    const current = [...host.querySelectorAll(".m-tabs a")].filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.querySelector(".m-tab-label")!.textContent)).toEqual(["產線"]);
+  });
+
+  it("#/m/task/<編號>：寬度大於等於 640 不畫分頁列", async () => {
+    window.location.hash = "#/m/task/5";
+    const host = await mount(640);
+    expect(host.querySelector(".m-tabs")).toBeNull();
+    expect(isDesktopShell(host)).toBe(true);
+  });
+
   it("寬度大於等於 640 不畫分頁列", async () => {
     window.location.hash = "#/m/line";
     const host = await mount(640);

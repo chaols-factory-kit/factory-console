@@ -219,3 +219,65 @@ describe("MobileAnswer 送出", () => {
     expect(host.textContent).toContain("成功");
   });
 });
+
+describe("手機答覆頁跟著重讀", () => {
+  async function mountRe(t: Task): Promise<{ host: HTMLElement; rerender: (t: Task, stale?: boolean) => Promise<void> }> {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const view = (x: Task, stale: boolean) => (
+      <Providers>
+        <MobileAnswer
+          task={x}
+          failure={null}
+          number={7}
+          banners={stale ? { stale: { at: "2026-01-01T00:00:00Z", reason: "壞" } } : {}}
+        />
+      </Providers>
+    );
+    await act(async () => {
+      root.render(view(t, false));
+    });
+    return {
+      host,
+      rerender: async (x, stale = false) => {
+        await act(async () => {
+          root.render(view(x, stale));
+        });
+      },
+    };
+  }
+
+  it("回答框的字與改判選項不被重讀洗掉", async () => {
+    const m = await mountRe(task());
+    await type(m.host, "打到一半");
+    const select = m.host.querySelector("select")!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
+      set.call(select, "fac-wont-do");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await m.rerender(task({ title: "重讀來的新標題" }));
+    expect(m.host.textContent).toContain("重讀來的新標題");
+    expect(m.host.querySelector("textarea")!.value).toBe("打到一半");
+    expect(m.host.querySelector("select")!.value).toBe("fac-wont-do");
+  });
+
+  it("重讀回來已不在等回答：寫這筆現在不在等回答，沒有送出鈕", async () => {
+    const m = await mountRe(task());
+    await m.rerender(task({ status_labels: ["fac-triage"] }));
+    expect(m.host.textContent).toContain("這筆現在不在等回答");
+    expect(button(m.host, "送出回答")).toBeUndefined();
+  });
+
+  it("重讀失敗保留舊任務與字並出橫幅，成功後橫幅消失", async () => {
+    const m = await mountRe(task());
+    await type(m.host, "字");
+    await m.rerender(task(), true);
+    expect(m.host.querySelector("[aria-label='重讀失敗']")).not.toBeNull();
+    expect(m.host.querySelector("textarea")!.value).toBe("字");
+    await m.rerender(task(), false);
+    expect(m.host.querySelector("[aria-label='重讀失敗']")).toBeNull();
+    expect(m.host.querySelector("textarea")!.value).toBe("字");
+  });
+});
