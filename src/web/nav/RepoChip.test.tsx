@@ -248,6 +248,16 @@ describe("RepoChip 底部版本", () => {
     expect(a.getAttribute("rel")).toBe("noopener noreferrer");
   });
 
+  it("有新版本：底部版本是這個分頁載入時的，不是 server 現在的", async () => {
+    const h = await mount({ version: newer });
+    await open(h);
+    const a = pop(h)!.querySelector<HTMLAnchorElement>("a.repo-popover-version")!;
+    expect(a.textContent).toBe("版本 01-01 10:05");
+    expect(a.getAttribute("title")).toBe("a".repeat(7));
+    expect(a.getAttribute("href")).toBe(v1.url);
+    expect(pop(h)!.querySelector('[data-top="new-version"]')!.textContent).toContain("新版本 01-02 11:30");
+  });
+
   it("commit 是 null：寫 `版本未知`，不是連結", async () => {
     const h = await mount({ version: { loaded: none, current: none } });
     await open(h);

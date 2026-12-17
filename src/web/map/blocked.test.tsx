@@ -127,7 +127,8 @@ describe("MapCard：等待中", () => {
   it("不知道、還沒讀、失敗、沒有憑證：各有對應的字", () => {
     const text = (view: Parameters<typeof MapCard>[0]["view"], relations: RelationsState): string =>
       html(<MapCard task={t} now={NOW} view={view} relations={relations} />).textContent ?? "";
-    expect(text({ kind: "pending" }, { phase: "loading" })).toContain("關聯讀取中");
+    expect(text({ kind: "pending" }, { phase: "loading" })).not.toContain("關聯讀取");
+    expect(html(<MapCard task={t} now={NOW} view={{ kind: "pending" }} relations={{ phase: "loading" }} />).querySelector('[data-block="pending"] [role="status"] .skel')).not.toBeNull();
     expect(text({ kind: "unknown", reason: "x" }, { phase: "failed", reason: "x" })).toContain("關聯讀取失敗");
     expect(text({ kind: "unknown", reason: "x" }, { phase: "loaded", status: "no-credential", relations: {} })).toContain(
       "關聯讀取失敗",
@@ -220,7 +221,8 @@ describe("PipelineMap：框標題與來源", () => {
   it("關係還沒讀：標題不把它們算成待派工或等待中", async () => {
     const host = await mount(base, { phase: "loading" });
     expect(box(host, "實作").querySelector(".box-count")?.textContent).toBe("5 筆");
-    expect(box(host, "實作").textContent).toContain("關聯讀取中");
+    expect(box(host, "實作").textContent).not.toContain("關聯讀取中");
+    expect(box(host, "實作").querySelector('[data-block="pending"] .skel')).not.toBeNull();
   });
   it("來源上線：待裁決框有它的卡片與來源，其他框沒有重複的卡，哪裡都找不到「停在這裡」", async () => {
     const ts = [task(40, "待裁決", "waiting", { from: "上線" }), task(41, "待裁決", "waiting", { from: "來源不明" })];

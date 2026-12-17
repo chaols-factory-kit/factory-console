@@ -1,6 +1,7 @@
 import { Text, UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task, TimelineRange, TimelineResponse } from "../../../shared/model.ts";
+import { Skel } from "../../skeleton/Skel.tsx";
 import { useUpdatingReady } from "../useUpdatingReady.ts";
 import { fetchTimeline, type TimelineFetcher } from "./api.ts";
 import { CompareTable } from "./CompareTable.tsx";
@@ -68,10 +69,14 @@ export function TimelineSection({
 
   let body: ReactNode;
   if (timeline === null) {
-    body = (
-      <Text fz="sm" c={stale ? "red.6" : undefined} role={stale ? "alert" : undefined}>
-        {stale ? "怎麼變化讀取失敗" : "讀取中"}
+    body = stale ? (
+      <Text fz="sm" c="red.6" role="alert">
+        怎麼變化讀取失敗
       </Text>
+    ) : (
+      <div role="status" aria-label="讀取中">
+        <Skel w="100%" h={200} />
+      </div>
     );
   } else {
     const domain = domainOf(timeline);

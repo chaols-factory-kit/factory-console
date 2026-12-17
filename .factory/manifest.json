@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "d7ac9ef",
-    "commit": "d7ac9ef506b8fd80bd8baa24a6f18b701ba9c361"
+    "version": "925b58b",
+    "commit": "925b58b784271e4fb5f03923753e36ee7870fdaf"
   },
   "tier": "L3",
   "console": {
@@ -72,7 +72,7 @@
     },
     ".factory/ci.py": {
       "mode": "file",
-      "sha256": "14d06cf9302b66d4f5af0f5f75a1f6d9f42e0d21f5644181115af224b1b17140"
+      "sha256": "bbd5a009a80da1a2c2683cfaa4c9504b395704dd2f0f1e79b034cdd86bfa5ee4"
     },
     ".factory/deploy-wait.py": {
       "mode": "file",
@@ -80,7 +80,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "95adb2d3baa0b985d9c22d32e6f0d22b86f0711c75d7de49ee5d381e906317c8"
+      "sha256": "ee87cd591fe149897af31825b5be03e85d3e9c4dc10fae1cacdf20eb36fa93ab"
     },
     ".factory/gates.json": {
       "mode": "file",
@@ -104,7 +104,7 @@
     },
     ".factory/sandbox.py": {
       "mode": "file",
-      "sha256": "0a64f1a97cefd3bd133b25cc1fbbdebc99238913d22c54b6078e86969695e777"
+      "sha256": "e85fdcd9ebf91a0d74ece64e46e4102aa129696e8a56dd844b148f468f61444f"
     },
     ".factory/security.md": {
       "mode": "file",
@@ -112,7 +112,7 @@
     },
     ".factory/spec-git.sh": {
       "mode": "file",
-      "sha256": "b3f9d53f5de26254ce0e6022351439cb7c225a7cfc2b13ebe056f5449d6bf279"
+      "sha256": "0d004219b74f8566e06c355d3891867e09a4dfc016e346df13f0714f3703da98"
     },
     ".factory/spec-overlap.py": {
       "mode": "file",
@@ -136,7 +136,7 @@
     },
     "CLAUDE.md": {
       "mode": "region",
-      "sha256": "fd902f18e804067540ab31f1cf518419ea3a3545836721fec72ada21dcb98eff"
+      "sha256": "63a69cbadf9c352e6925199f23cf866c1daf36ea875d4d4a041ebdae359081c4"
     },
     "CONTEXT.md": {
       "mode": "region",
@@ -144,7 +144,7 @@
     }
   },
   "profile": {
-    "commit": "ea60cf1f103293e8075fde10bf57a61299f29232",
-    "habits_sha256": "87d5d4230d97b2cb0a146dcfaec0dcf3d357ab2b108313592babb7f325357ab2"
+    "commit": "29c497816473dbb7fbe5018fcc8324305b5bcde4",
+    "habits_sha256": "708a62fccb18117b2e1ac842e13a24cbcca6db829fc10e6537cb94137aab7b6e"
   }
 }

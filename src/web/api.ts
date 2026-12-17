@@ -1,5 +1,6 @@
 import type { PlansResponse, SubmitBody } from "../shared/annotate.ts";
 import type { ContainersResult, EventResult, StandingRuns } from "../shared/model.ts";
+import type { PullDetailResponse } from "../shared/pull-detail.ts";
 import type { QueueTrail } from "../shared/queue.ts";
 import type { RunLogResult, RunsResult } from "../shared/run-log.ts";
 import { isRemoved } from "./showcase/Removed.tsx";
@@ -60,6 +61,18 @@ export async function fetchQueueTrail(number: number, opts: { fetch?: typeof fet
   const body = (await res.json()) as Partial<QueueTrail> | null;
   if (body?.status === "ok" && Array.isArray(body.events)) return body as QueueTrail;
   if (body?.status === "unreadable" && typeof body.reason === "string") return body as QueueTrail;
+  throw new Error("回應讀不懂");
+}
+
+// 實作站的 PR 細節。只送任務編號。讀不到（網路、HTTP 錯誤、回應讀不懂）丟錯，由 hook 變成每個 PR 的讀不到。
+export async function fetchPullDetail(number: number, opts: { fetch?: typeof fetch } = {}): Promise<PullDetailResponse> {
+  const doFetch = opts.fetch ?? fetch;
+  // 預覽情境：網址的 seed-fail 含 pull-detail 才帶開關。server 只在 seed 模式才讀它。
+  const failing = (new URLSearchParams(globalThis.location?.search ?? "").get("seed-fail") ?? "").split(",").includes("pull-detail");
+  const res = await doFetch(`/api/tasks/${number}/pull-detail${failing ? "?seed-fail=pull-detail" : ""}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as Partial<PullDetailResponse> | null;
+  if (Array.isArray(body?.pulls)) return body as PullDetailResponse;
   throw new Error("回應讀不懂");
 }
 

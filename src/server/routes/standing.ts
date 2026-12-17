@@ -8,6 +8,8 @@ export interface StandingRouteOptions {
   // 由 main.ts 注入。seed 模式指到 seed/，不碰工廠的 .factory/。沒給就讀不到。
   // configFile：factory.json。沒給或讀不到，max 是 null。
   dirs?: { runningFile: string; traceDir: string; configFile?: string };
+  // 由 main.ts 注入，啟動後預熱的是同一個實例。沒給就在這裡照 dirs 建。
+  cache?: { get(): StandingRuns["typical"] };
 }
 
 // 同時最多幾個工人：dispatch.parallel 加主 checkout 的 1（照 dispatch.py 的 max_workers）。
@@ -26,7 +28,7 @@ function readMax(path: string | undefined): number | null {
 // 這條路由只回中位數；乘倍數在前端。
 export function registerStandingRoutes(app: Hono, opts: StandingRouteOptions): void {
   // 每個目錄一個快取實例。dispatch-running.json 不進快取，每個請求重讀。
-  const cache = opts.dirs ? createTypicalCache(opts.dirs.traceDir) : null;
+  const cache = opts.dirs ? (opts.cache ?? createTypicalCache(opts.dirs.traceDir)) : null;
   app.get("/api/standing/runs", (c) => {
     c.header("Cache-Control", "no-store");
     const out: StandingRuns = { ok: false, runs: [], typical: {}, max: readMax(opts.dirs?.configFile) };
