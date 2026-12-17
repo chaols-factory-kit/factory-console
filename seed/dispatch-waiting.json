@@ -9,11 +9,11 @@
     { "number": 110, "label": "fac-evidence", "code": "main-checkout-busy", "human": false, "reason": "主 checkout 有別的事在做", "at": "2026-12-04T11:50:00Z" },
     { "number": 107, "label": "fac-in-pr", "code": "worker-failed", "human": false, "reason": "工人失敗，沒有留下 PR 更新", "at": "2026-12-04T11:50:00Z" },
     { "number": 514, "label": "fac-evidence", "code": "pr-missing", "human": false, "reason": "找不到這一筆的 PR", "at": "2026-12-04T11:50:00Z" },
-    { "number": 801, "label": "fac-evidence", "code": "held", "human": false, "reason": "兩次比對不一致，要你看差異圖", "at": "2026-12-04T11:50:00Z" },
-    { "number": 802, "label": "fac-evidence", "code": "held", "human": false, "reason": "兩次比對不一致：第一次與第二次的截圖在登入頁右上角差了十一個像素，另外兩張在設定頁的表格欄寬也不同。要先看差異圖，確認是畫面真的變了，還是字型載入的時間差，再決定要不要重跑。", "at": "2026-12-04T11:50:00Z" },
+    { "number": 801, "label": "fac-evidence", "code": "held", "cause": "mismatch", "human": false, "reason": "兩次比對不一致，要你看差異圖", "at": "2026-12-04T11:50:00Z" },
+    { "number": 802, "label": "fac-evidence", "code": "held", "cause": "mismatch", "human": false, "reason": "兩次比對不一致：第一次與第二次的截圖在登入頁右上角差了十一個像素，另外兩張在設定頁的表格欄寬也不同。要先看差異圖，確認是畫面真的變了，還是字型載入的時間差，再決定要不要重跑。", "at": "2026-12-04T11:50:00Z" },
     { "number": 169, "label": "fac-evidence", "code": "ci-running", "human": false, "reason": "標籤跟任務現在對不上：任務已換成審查標記，這一筆是舊的", "at": "2026-12-04T11:50:00Z" },
     { "number": 166, "label": "fac-review-flagged", "code": "unknown-code-for-preview", "human": false, "reason": "代號不在表上", "at": "2026-12-04T11:50:00Z" },
-    { "number": 168, "label": "fac-review-flagged", "code": "held", "human": true, "reason": "派工要廠主親自看", "at": "2026-12-04T11:50:00Z" },
+    { "number": 168, "label": "fac-review-flagged", "code": "held", "cause": "other", "human": true, "reason": "派工要廠主親自看", "at": "2026-12-04T11:50:00Z" },
     { "number": 108, "label": "fac-review-clean", "code": "ci-running", "human": false, "reason": "已標合併中的任務，不寫第三行", "at": "2026-12-04T11:50:00Z" }
   ]
 }
