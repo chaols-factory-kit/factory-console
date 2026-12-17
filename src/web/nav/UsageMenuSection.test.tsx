@@ -72,10 +72,14 @@ describe("UsageMenuSection", () => {
 
   it("從沒讀到：讀取中，沒有條；失敗：讀取失敗", async () => {
     const a = await mount(<UsageMenuSection state={{ usage: null, stale: false }} />);
-    expect(a.querySelector('[data-usage="status"]')!.textContent).toBe("讀取中");
+    expect(a.querySelector('[role="status"]')!.getAttribute("aria-label")).toBe("讀取中");
+    expect(a.querySelector('[role="status"] .skel')).not.toBeNull();
+    expect(a.textContent).not.toContain("讀取中");
     expect(a.querySelectorAll('[role="progressbar"]').length).toBe(0);
     const b = await mount(<UsageMenuSection state={{ usage: null, stale: true }} />);
     expect(b.querySelector('[data-usage="status"]')!.textContent).toBe("讀取失敗");
+    expect(b.querySelector(".skel")).toBeNull();
+    expect(b.querySelector('[role="status"]')).toBeNull();
   });
 
   it("stale：標題旁讀取失敗，數字保留", async () => {

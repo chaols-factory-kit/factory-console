@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { WeeklyQuestion } from "../../../shared/model.ts";
+import { Skel } from "../../skeleton/Skel.tsx";
 import { Segs, StepRow } from "./StepRow.tsx";
 
 // 一欄：上面結論，下面步驟。這一題讀不到只有這一欄寫失敗。
@@ -23,7 +24,14 @@ export function QuestionColumn({
   const labelId = `wk-q-${qkey}`;
   let body: ReactNode;
   if (question === null) {
-    body = loading ? <div className="wk-stop">讀取中</div> : <div className="wk-concl wk-red">讀取失敗</div>;
+    body = loading ? (
+      <div role="status" aria-label="讀取中">
+        <Skel shape="pill" w="80%" h={14} />
+        <Skel w="100%" h={48} />
+      </div>
+    ) : (
+      <div className="wk-concl wk-red">讀取失敗</div>
+    );
   } else if (!question.ok) {
     body = (
       <div className="wk-concl wk-red">讀取失敗：這一題算不出來，不是「沒有問題」。其他兩題照常</div>

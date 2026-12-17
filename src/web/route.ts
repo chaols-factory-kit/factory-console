@@ -1,4 +1,5 @@
-import { keyOfSegment, type StationKey } from "../shared/task-stations.ts";
+import { stepOfSegments } from "./task/stepHref.ts";
+import type { StepKey } from "./task/steps.ts";
 
 // task 的 number 是 null：編號不是正整數。raw 是網址裡原本的字，畫面寫「找不到 #<raw>」。
 // task 的 station：null 沒帶站名，"unknown" 帶了但認不得。
@@ -7,7 +8,7 @@ export type Route =
   | { page: "update-log" }
   | { page: "update-log-item"; number: number | null; raw: string }
   | { page: "spec"; name: string }
-  | { page: "task"; number: number | null; raw: string; station: StationKey | "unknown" | null }
+  | { page: "task"; number: number | null; raw: string; station: StepKey | "unknown" | null }
   | { page: "done" }
   | { page: "usage" }
   | { page: "learn"; lesson: string | null }
@@ -94,11 +95,12 @@ export function parseRoute(hash: string): Route {
   const learn = /^#\/learn(?:\/([^/]+))?\/?$/.exec(hash);
   if (learn) return { page: "learn", lesson: learnLesson(learn[1]) };
   // #/task/<編號>[/<站>]。沒帶站名是 null；帶了認不得是 "unknown"。舊的決定頁網址不解析，落到首頁。
-  const t = /^#\/task\/([^/]*)(?:\/([^/]+))?\/?$/.exec(hash);
-  if (t) {
+  // 規格四份多一段：#/task/<編號>/spec/<份>。
+  const t = /^#\/task\/([^/]*)(?:\/([^/]+)(?:\/([^/]+))?)?\/?$/.exec(hash);
+  const station = t && t[2] !== undefined ? stepOfSegments(t[2], t[3]) : null;
+  // 第三段只有規格四份認；多一段而認不得，照舊落到首頁。
+  if (t && !(t[3] !== undefined && station === "unknown")) {
     const raw = decoded(t[1] as string) ?? (t[1] as string);
-    const seg = t[2];
-    const station = seg === undefined ? null : (keyOfSegment(seg) ?? "unknown");
     return { page: "task", number: taskNumber(raw), raw, station };
   }
   // 更新日誌。篩選與搜尋放在 ? 後面的查詢參數，路由只看前半。#/specs 是舊網址，導向更新日誌。

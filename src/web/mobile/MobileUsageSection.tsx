@@ -1,6 +1,7 @@
 import { Progress } from "@mantine/core";
 import type { ReactNode } from "react";
 import { usageMenuModel, type MeterRow, type Tone } from "../nav/usageMenuModel.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import type { UsageState } from "../usage/useUsage.ts";
 
 const COLOR: Record<Tone, string> = { normal: "blue", warn: "yellow", full: "red", stale: "orange" };
@@ -30,9 +31,15 @@ export function MobileUsageSection({ state }: { state: UsageState }): ReactNode 
     <section className="m-usage" aria-label="即時用量">
       <div className="m-usage-title">
         <span>即時用量</span>
-        <span className={`usage-status usage-status-${m.kind === "none" ? "error" : m.status.kind}`} data-usage="status">
-          {m.kind === "none" ? m.text : m.status.text}
-        </span>
+        {m.kind === "none" && m.text === "讀取中" ? (
+          <span className="usage-status" data-usage="status" role="status" aria-label="讀取中">
+            <Skel shape="pill" w="4em" h="1em" />
+          </span>
+        ) : (
+          <span className={`usage-status usage-status-${m.kind === "none" ? "error" : m.status.kind}`} data-usage="status">
+            {m.kind === "none" ? m.text : m.status.text}
+          </span>
+        )}
       </div>
       {m.kind === "ready" ? (
         <>

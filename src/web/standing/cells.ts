@@ -38,6 +38,8 @@ export interface Card {
   items: CardItem[];
   // 只有進行中卡可能是 true：runs 是 null 或 ok 是 false。
   failed: boolean;
+  // 只有進行中卡可能是 true：runs 還沒回來（undefined）。不是失敗，failed 此時是 false。
+  loading?: boolean;
   // 只有進行中卡可能有值：同時最多幾個工人。讀不到是 null，卡上只寫 n。
   max: number | null;
   // 只有待派工卡可能有值：等待中筆數，與產線圖的 counts.waiting 同源。
@@ -92,8 +94,8 @@ function sinceSpan(now: number, task: Task): string {
 }
 
 // 有開始時間 ＝ 派工記了目前這一站的開始時間，而且它不早於這一站狀態標籤貼上的時間。
-function runningItems(running: Task[], now: number, runs: StandingRuns | null): CardItem[] {
-  if (runs === null || !runs.ok || Number.isNaN(now)) return [];
+function runningItems(running: Task[], now: number, runs: StandingRuns | null | undefined): CardItem[] {
+  if (runs === null || runs === undefined || !runs.ok || Number.isNaN(now)) return [];
   const found: { task: Task; station: Station; elapsed: number }[] = [];
   for (const task of running) {
     const place = task.place;
@@ -124,7 +126,7 @@ function validMax(max: number | null | undefined): number | null {
 export function computeCards(
   tasks: Task[],
   now: string,
-  runs: StandingRuns | null,
+  runs: StandingRuns | null | undefined,
   relations: RelationsInput = { phase: "loading" },
   handling: HandlingCtx = NO_HANDLING_CTX,
 ): Card[] {
@@ -189,12 +191,13 @@ export function computeCards(
       label: "進行中",
       count: running.length,
       items: runningList,
-      failed: runs === null || !runs.ok,
+      failed: runs === null || (runs !== undefined && !runs.ok),
+      loading: runs === undefined,
       max: validMax(runs?.max),
       blocked: 0,
       blockedPending: false,
       queuedFree: 0,
-      slow: runs === null || !runs.ok ? null : runningList.filter((i) => i.alert).length,
+      slow: runs === null || runs === undefined || !runs.ok ? null : runningList.filter((i) => i.alert).length,
     },
     {
       key: "queued",

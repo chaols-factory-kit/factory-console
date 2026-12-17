@@ -32,7 +32,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const COUNT_MAX_BYTES = 32 * 1024 * 1024;
 const MAX_LINE = 20000;
 const TRUNCATED = "…（已截斷）";
-const ID_RE = /^[0-9a-f]{64}$/;
+export const ID_RE =/^[0-9a-f]{64}$/;
 
 // 預設：execFile，不經 shell。
 export const defaultDockerRun: DockerRun = (args, opts) =>
@@ -57,7 +57,7 @@ function firstLine(s: string): string {
   return (maskSecrets(s).split("\n").find((l) => l.trim() !== "") ?? "").trim().slice(0, 200);
 }
 
-function runErrorReason(e: unknown): string {
+export function runErrorReason(e: unknown): string {
   if (e instanceof DockerRunError) {
     if (e.kind === "enoent") return "找不到 docker 指令";
     if (e.kind === "timeout") return "Docker 沒有及時回應";
@@ -66,7 +66,7 @@ function runErrorReason(e: unknown): string {
   return "看不懂 Docker 的回應";
 }
 
-function failedReason(r: DockerResult): string {
+export function failedReason(r: DockerResult): string {
   const line = firstLine(r.stderr);
   if (/Cannot connect/i.test(r.stderr)) return `連不上 Docker：${line}`;
   return line ? `Docker 回報錯誤：${line}` : "Docker 回報錯誤";

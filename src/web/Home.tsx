@@ -11,7 +11,6 @@ import { classifyQueued } from "./map/classify.ts";
 import { type DrawerMemo, readDrawer, writeDrawer } from "./map/drawerHistory.ts";
 import { StationDrawer } from "./map/StationDrawer.tsx";
 import { POLL_INTERVAL_MS } from "../shared/poll.ts";
-import { escalateAfterMs, useStaleLevel } from "./poll/staleLevel.ts";
 import { StaleBanner } from "./poll/StaleBanner.tsx";
 import type { PollStamp } from "./poll/stamps.ts";
 import type { Stale } from "./poll/usePoll.ts";
@@ -120,7 +119,6 @@ export function Home({
     };
   }, [shown]);
   const kinds = classifyQueued(tasks, relations ?? { phase: "loading" });
-  const staleLvl = useStaleLevel(stale, escalateAfterMs(info?.source, typeof window === "undefined" ? "" : window.location.search));
 
   return (
     <Stack gap="md" className="home-page">
@@ -128,8 +126,8 @@ export function Home({
       <QuotaBanner quota={quota} readAt={pollAt} />
       <LoadGapBanner gaps={gaps} />
       <RetryBar />
-      {/* 重讀失敗只渲染一次：medium 與 light 都在其他橫幅之後、狀態列之前，所以 medium 在其他中級之後。 */}
-      <StaleBanner stale={stale} intervalMs={intervalMs} level={staleLvl ?? "light"} />
+      {/* 重讀失敗只渲染一次，一律中級：在其他橫幅之後、狀態列之前。 */}
+      <StaleBanner stale={stale} intervalMs={intervalMs} />
       <StatusRow tasks={tasks} now={now} pollAt={pollAt} gaps={gaps} {...(relations === undefined ? {} : { relations })} />
       <div className="standing-grid">
         <PipelineMap tasks={tasks} now={now} onPick={toggle} {...(relations === undefined ? {} : { relations })} />

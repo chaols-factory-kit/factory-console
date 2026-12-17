@@ -1,5 +1,6 @@
 import { Octokit } from "octokit";
 import type { QueueEvent, QueueState, QueueTrail } from "../../shared/queue.ts";
+import { classifyPullError, pullFileAnchor, type PullDetailResult } from "../../shared/pull-detail.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
@@ -582,6 +583,37 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
         };
       } catch (e) {
         return { status: "unreadable", reason: errText(e) };
+      }
+    },
+
+    // 一個 PR 的細節：說明、檔案清單（分頁）、review 清單（分頁）。三讀只讀不寫，有一個失敗整個回 unreadable。
+    async getPullDetail(pull: number): Promise<PullDetailResult> {
+      try {
+        const [p, files, reviews] = await Promise.all([
+          get("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: pull }) as Promise<Json>,
+          getPaged("GET /repos/{owner}/{repo}/pulls/{pull_number}/files", { pull_number: pull }),
+          getPaged("GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews", { pull_number: pull }),
+        ]);
+        let latest: { body: string; at: string } | null = null;
+        for (const r of reviews) {
+          if (r.state !== "CHANGES_REQUESTED") continue;
+          const at = String(r.submitted_at ?? "");
+          if (latest === null || Date.parse(at) >= Date.parse(latest.at)) latest = { body: r.body ?? "", at };
+        }
+        return {
+          number: pull,
+          status: "ok",
+          body: typeof p.body === "string" ? p.body : "",
+          files: files.map((f) => ({
+            path: String(f.filename),
+            additions: Number(f.additions ?? 0),
+            deletions: Number(f.deletions ?? 0),
+            anchor: pullFileAnchor(String(f.filename)),
+          })),
+          change_request: latest,
+        };
+      } catch (e) {
+        return { number: pull, status: "unreadable", kind: classifyPullError(e), reason: errText(e) };
       }
     },
 

@@ -22,6 +22,7 @@ import { readSeedNow } from "./local/now.ts";
 import { loadDispatchTable } from "./line/table.ts";
 import { readRuns } from "./local/runs.ts";
 import { readTraceIndex } from "./local/traces.ts";
+import { createTypicalCache } from "./local/typical-cache.ts";
 import type { LineContext } from "./routes/read.ts";
 import type { UsageDirs } from "./routes/usage.ts";
 import type { ReportsDirs } from "./routes/usage-reports.ts";
@@ -47,12 +48,26 @@ function listen(app: ReturnType<typeof createApp>, hostname: string, port: numbe
   });
 }
 
+// 各站平常預熱：起好後在背景算一次，讓第一個請求命中快取。沒給 standing 不做；出錯吞掉，不擋啟動。
+function warmStanding(opts: AppOptions): void {
+  const cache = opts.standingCache;
+  if (!opts.standing || !cache) return;
+  setImmediate(() => {
+    try {
+      cache.get();
+    } catch {
+      // 預熱失敗不影響啟動；請求那一路會自己再算。
+    }
+  });
+}
+
 // 關著只綁 127.0.0.1。開著另外綁區網位址（opts.lan.address），不綁 0.0.0.0。
 export async function startServer(
   opts: AppOptions,
 ): Promise<{ address: AddressInfo; addresses: AddressInfo[]; close: () => void }> {
   const app = createApp(opts);
   const local = await listen(app, BIND_HOSTNAME, opts.port);
+  warmStanding(opts);
   const stopMachine = () => opts.machine?.stop();
   if (!opts.lan) {
     return {
@@ -330,6 +345,7 @@ async function main(): Promise<void> {
   // 方案 port 先起。起不來整個啟動失敗，這樣控制台 CSP 與 iframe 網址寫的埠一定有人在聽。
   await startPlanServer({ port: config.annotate_port, consolePort: config.port, reader });
 
+  const standing = standingDirs(config, root);
   const { address, addresses } = await startServer({
     annotatePort: config.annotate_port,
     ...(lan ? { lan } : {}),
@@ -357,7 +373,8 @@ async function main(): Promise<void> {
         }
       : {}),
     line,
-    standing: standingDirs(config, root),
+    standing: standing,
+    standingCache: createTypicalCache(standing.traceDir),
     ...(config.source === "github"
       ? {
           runs: {

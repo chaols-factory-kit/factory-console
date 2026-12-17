@@ -92,7 +92,7 @@ async function mountAt(hash: string, useTasks: Task[] = tasks): Promise<HTMLElem
 }
 
 const waiting = (): Task => tasks.find((t) => t.state === "open" && t.place?.state === "waiting")!;
-const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"]')];
+const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"][data-station]')];
 
 describe("App 的任務頁路由", () => {
   it("#/task/<編號> 畫一排六格分頁，網址補成帶站名的，沒有拋錯", async () => {
@@ -169,17 +169,17 @@ describe("舊的決定頁網址落到首頁", () => {
   }
 });
 
-describe("主導覽「待決定」", () => {
-  const navHref = (host: HTMLElement): string | null =>
-    [...host.querySelectorAll<HTMLAnchorElement>('nav[aria-label="主導覽"] a')].find((a) => a.textContent?.includes("待決定"))?.getAttribute("href") ?? null;
+describe("電腦版主導覽沒有「待決定」", () => {
+  const navLinks = (host: HTMLElement): HTMLAnchorElement[] => [...host.querySelectorAll<HTMLAnchorElement>('nav[aria-label="主導覽"] a')];
 
-  it("連到等最久那一筆的任務頁，不帶站名", async () => {
+  it("有任務在等，主導覽也沒有那一格", async () => {
     const host = await mountAt("#/");
-    expect(navHref(host)).toMatch(/^#\/task\/\d+$/);
+    expect(navLinks(host).map((a) => a.textContent)).toEqual(["產線", "已完成", "更新日誌", "前情知識", "用量"]);
   });
 
-  it("沒有任務在等就連 #/", async () => {
-    const host = await mountAt("#/", []);
-    expect(navHref(host)).toBe("#/");
+  it("進在等的任務頁，亮的是產線", async () => {
+    const host = await mountAt(`#/task/${waiting().number}`);
+    const cur = navLinks(host).filter((a) => a.getAttribute("aria-current") === "page");
+    expect(cur.map((a) => a.textContent)).toEqual(["產線"]);
   });
 });

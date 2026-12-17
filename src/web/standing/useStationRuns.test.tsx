@@ -103,6 +103,25 @@ describe("useStationRuns 依輪詢時間重讀", () => {
     expect(seen).toBeNull();
   });
 
+  it("還沒回來是 undefined，進行中卡寫「讀取中」，不是紅字讀取失敗", async () => {
+    stubFetch(() => new Response("{}", { status: 500 }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    let release: () => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((res) => { release = () => res(new Response("{}", { status: 500 })); })));
+    await act(async () => {
+      root.render(<Providers><StatusRow tasks={[]} now={T0} pollAt={null} gaps={[]} /></Providers>);
+    });
+    const lower = (): string => host.querySelector('[data-cell="running"] .status-lower')!.textContent ?? "";
+    expect(lower()).toBe("");
+    expect(host.querySelector('[data-cell="running"] .status-lower [role="status"]')).not.toBeNull();
+    expect(host.querySelector('[data-cell="running"] .status-lower .skel')).not.toBeNull();
+    await act(async () => { release(); });
+    expect(host.querySelector('[data-cell="running"] .status-lower .skel')).toBeNull();
+    expect(lower()).toBe("讀取失敗");
+  });
+
   it("pollAt 是 null：只讀一次，不丟錯", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const f = stubFetch(() => new Response(JSON.stringify(okRuns(T0))));

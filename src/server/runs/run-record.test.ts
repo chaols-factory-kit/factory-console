@@ -1,0 +1,195 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { defaultReadTail, type ReadTail } from "./run-logs.ts";
+import { cleanText, readRunRecord, type RunStateInput } from "./run-record.ts";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const STEM = "20260101-000001-fac-implement-7";
+const GONE: RunStateInput = { alive: "gone", dockerLines: null };
+
+function mk(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "run-record-"));
+  dirs.push(root);
+  const runs = join(root, "runs");
+  mkdirSync(runs);
+  for (const [name, body] of Object.entries(files)) writeFileSync(join(runs, name), body);
+  return runs;
+}
+
+const j = (...evs: object[]) => evs.map((e) => JSON.stringify(e)).join("\n") + "\n";
+const use = (id: string, name = "Bash", input: unknown = { command: "ls" }) => ({ type: "tool_use", id, name, input });
+const res = (id: string, is_error = false, denied = false) => ({ type: "tool_result", id, is_error, denied, size: 1 });
+const turn = (input: number, output: number) => ({
+  type: "turn",
+  usage: { input_tokens: input, output_tokens: output, cache_read_input_tokens: 100, cache_creation_input_tokens: 10 },
+});
+const result = (extra: object = {}) => ({
+  type: "result",
+  subtype: "success",
+  is_error: false,
+  total_cost_usd: 0.5,
+  duration_ms: 1000,
+  usage: { input_tokens: 9, output_tokens: 9 },
+  result: "完成",
+  ...extra,
+});
+const init = { type: "init", model: "m-1", session_id: "SESSION-XYZ", tools: ["TOOL-SECRET-LIST"] };
+
+const THREE_STEPS = [init, use("a"), res("a"), turn(10, 20), use("b"), use("c"), res("b"), res("c"), turn(30, 40), use("d"), res("d"), turn(5, 5), result()];
+
+function rec(runs: string, state: RunStateInput = GONE, tail?: ReadTail) {
+  const r = readRunRecord(runs, 7, 1, state, tail);
+  if (r === null || r.status !== "ok") throw new Error(`not ok: ${JSON.stringify(r)}`);
+  return r.record;
+}
+
+describe("分步與費用", () => {
+  it("三步，其中一步兩個指令；費用加總等於總額", () => {
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...THREE_STEPS) }));
+    expect(r.steps).toHaveLength(3);
+    expect(r.steps.map((s) => s.calls.length)).toEqual([1, 2, 1]);
+    const sum = r.steps.reduce((a, s) => a + (s.cost_usd ?? 0), 0);
+    expect(Math.abs(sum - 0.5)).toBeLessThan(0.00001);
+    expect(r.model).toBe("m-1");
+    expect(r.outcome).toBe("success");
+    expect(r.summary).toBe("完成");
+    expect(r.steps[0]!.cost_approx).toBe(true);
+    expect(r.steps[0]!.tokens).toEqual({ input: 10, output: 20, cache_read: 100, cache_creation: 10 });
+  });
+
+  it("刪掉最後的 turn：那一步 tokens 與 cost_usd 是 null", () => {
+    const evs = THREE_STEPS.filter((e, i) => i !== 11);
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...evs) }));
+    expect(r.steps).toHaveLength(3);
+    expect(r.steps[2]!.tokens).toBeNull();
+    expect(r.steps[2]!.cost_usd).toBeNull();
+    const sum = r.steps.reduce((a, s) => a + (s.cost_usd ?? 0), 0);
+    expect(Math.abs(sum - 0.5)).toBeLessThan(0.00001);
+  });
+
+  it("刪掉 result：total、summary、outcome、每步費用都是 null，步驟照列", () => {
+    const evs = THREE_STEPS.filter((e) => (e as { type: string }).type !== "result");
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...evs) }));
+    expect(r.total).toBeNull();
+    expect(r.summary).toBeNull();
+    expect(r.outcome).toBeNull();
+    expect(r.steps).toHaveLength(3);
+    expect(r.steps.every((s) => s.cost_usd === null)).toBe(true);
+  });
+
+  it("最後一行截半、中間壞行：不報錯，少那一行", () => {
+    const body = j(...THREE_STEPS.slice(0, 4)) + "not json\n" + j(use("z")) + '{"type":"tool_re';
+    const r = rec(mk({ [`${STEM}.jsonl`]: body }));
+    expect(r.steps).toHaveLength(2);
+    expect(r.steps[1]!.calls).toHaveLength(1);
+    expect(r.steps[1]!.calls[0]!.status).toBe("pending");
+  });
+
+  it("沒有這一輪回 null", () => {
+    const runs = mk({ [`${STEM}.jsonl`]: j(init) });
+    expect(readRunRecord(runs, 7, 2, GONE)).toBeNull();
+    expect(readRunRecord(runs, 8, 1, GONE)).toBeNull();
+  });
+});
+
+describe("錯誤訊息配對", () => {
+  const evs = [init, use("a"), res("a", true), use("b"), res("b", true, true), use("c"), res("c", true), turn(1, 1), result()];
+
+  it(".log 兩行失敗、.jsonl 三個失敗：前兩個有文字，第三個 not-saved；被擋是 blocked", () => {
+    const log = "12:00:00  跑  ls\n12:00:01    失敗：第一個\n  被擋：permission denied\n結束\n";
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...evs), [`${STEM}.log`]: log }));
+    const calls = r.steps[0]!.calls;
+    expect(calls.map((c) => c.status)).toEqual(["failed", "blocked", "failed"]);
+    expect(calls[0]!.error).toEqual({ kind: "text", text: "第一個" });
+    expect(calls[1]!.error).toEqual({ kind: "text", text: "permission denied" });
+    expect(calls[2]!.error).toEqual({ kind: "not-saved" });
+  });
+
+  it(".log 空：全部 not-saved，步驟照列", () => {
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...evs), [`${STEM}.log`]: "" }));
+    expect(r.steps[0]!.calls.map((c) => c.error)).toEqual([{ kind: "not-saved" }, { kind: "not-saved" }, { kind: "not-saved" }]);
+  });
+
+  it("成功的指令 error 是 null", () => {
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...THREE_STEPS) }));
+    expect(r.steps[0]!.calls[0]!.error).toBeNull();
+  });
+});
+
+describe("遮憑證、路徑與原始行", () => {
+  const TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2";
+
+  it("指令裡的權杖是 [已遮]", () => {
+    const e = [init, use("a", "Bash", { command: `curl -H x ${TOKEN}` }), res("a"), turn(1, 1)];
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...e) }));
+    expect(r.steps[0]!.calls[0]!.input).toContain("[已遮]");
+    expect(r.steps[0]!.calls[0]!.input).not.toContain("ghp_A1b2");
+  });
+
+  it("權杖在超過截斷長度之後的尾端也遮得到（先遮再截）", () => {
+    const text = "x".repeat(290) + " " + TOKEN;
+    const out = cleanText(text, 300);
+    expect(out).not.toContain("ghp_");
+    expect(out.length).toBeLessThanOrEqual(301);
+    const long = cleanText("y".repeat(5000) + TOKEN, 300);
+    expect(long).not.toContain(TOKEN);
+  });
+
+  it("worktree 前綴不見", () => {
+    const e = [init, use("a", "Read", { file_path: "/home/u/orca/.worktrees/task-1/src/a.ts" }), res("a"), turn(1, 1)];
+    const r = rec(mk({ [`${STEM}.jsonl`]: j(...e) }));
+    expect(r.steps[0]!.calls[0]!.input).toContain("src/a.ts");
+    expect(r.steps[0]!.calls[0]!.input).not.toContain(".worktrees");
+    expect(r.steps[0]!.calls[0]!.input).not.toContain("/home/");
+  });
+
+  it("序列化後沒有 session_id 與 tools", () => {
+    const s = JSON.stringify(rec(mk({ [`${STEM}.jsonl`]: j(...THREE_STEPS) })));
+    expect(s).not.toContain("SESSION-XYZ");
+    expect(s).not.toContain("TOOL-SECRET-LIST");
+    expect(s).not.toContain("session_id");
+  });
+});
+
+describe("兩個檔案都空", () => {
+  it("有 Docker 的行：source 是 docker", () => {
+    const runs = mk({ [`${STEM}.jsonl`]: "", [`${STEM}.log`]: "" });
+    const r = rec(runs, { alive: "running", dockerLines: [{ at: null, text: "hello ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2" }] });
+    expect(r.source).toBe("docker");
+    expect(r.alive).toBe("running");
+    expect(r.steps).toEqual([]);
+    expect(r.docker_lines![0]!.text).toContain("[已遮]");
+  });
+
+  it("沒有 Docker 行：no-record 且有原因", () => {
+    const runs = mk({ [`${STEM}.jsonl`]: "" });
+    const r = readRunRecord(runs, 7, 1, GONE);
+    expect(r?.status).toBe("no-record");
+    if (r?.status === "no-record") expect(r.reason.length).toBeGreaterThan(0);
+  });
+
+  it("讀不到 runs 目錄：unreadable", () => {
+    const root = mkdtempSync(join(tmpdir(), "run-record-"));
+    dirs.push(root);
+    writeFileSync(join(root, "runs"), "file, not dir");
+    expect(readRunRecord(join(root, "runs"), 7, 1, GONE)?.status).toBe("unreadable");
+  });
+});
+
+describe("讀檔次數", () => {
+  it(".jsonl 與 .log 各開一次", () => {
+    const runs = mk({ [`${STEM}.jsonl`]: j(...THREE_STEPS), [`${STEM}.log`]: "x\n" });
+    const opened: string[] = [];
+    rec(runs, GONE, (p, m) => {
+      opened.push(p);
+      return defaultReadTail(p, m);
+    });
+    expect(opened.sort()).toEqual([join(runs, `${STEM}.jsonl`), join(runs, `${STEM}.log`)]);
+  });
+});

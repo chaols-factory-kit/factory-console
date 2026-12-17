@@ -12,7 +12,6 @@ import { useSlideIndicator } from "./useSlideIndicator.ts";
 // jsdom 沒有版面：用寫死的 offset* 假值，依文字找那一格。
 const BOXES: Record<string, [number, number, number, number]> = {
   產線: [4, 4, 60, 30],
-  待決定: [66, 4, 80, 30],
   已完成: [148, 4, 70, 30],
   更新日誌: [220, 4, 90, 30],
   前情知識: [4, 40, 90, 30], // 換行到第二行
@@ -52,7 +51,7 @@ const mount = async (el: React.ReactElement): Promise<HTMLElement> => {
   return host;
 };
 const rerender = (el: React.ReactElement) => act(async () => root.render(<MantineProvider>{el}</MantineProvider>));
-const nav = (current: NavKey | null) => <MainNav current={current} tasks={[]} />;
+const nav = (current: NavKey | null) => <MainNav current={current} />;
 const ind = (host: HTMLElement) => host.querySelector<HTMLElement>(".nav-slide");
 const v = (el: HTMLElement | null, name: string) => el?.style.getPropertyValue(name);
 
@@ -89,7 +88,7 @@ describe("useSlideIndicator（透過 MainNav）", () => {
     const host = await mount(nav("home"));
     expect(ind(host)?.getAttribute("aria-hidden")).toBe("true");
     expect(ind(host)?.closest("a")).toBeNull();
-    expect(host.querySelectorAll("a")).toHaveLength(6);
+    expect(host.querySelectorAll("a")).toHaveLength(5);
     await rerender(nav("done"));
     const cur = host.querySelectorAll('[aria-current="page"]');
     expect(cur).toHaveLength(1);

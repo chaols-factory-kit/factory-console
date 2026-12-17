@@ -103,7 +103,8 @@ describe("2.5 瀏覽器上一頁", () => {
     });
     // 任務頁把網址補成帶站名的（replace，不新增歷史），所以下面一次上一頁就回到產線頁。
     expect(window.location.hash.startsWith(`${href}/`)).toBe(true);
-    expect(current(host)).not.toContain("產線");
+    // 任務頁也亮產線。
+    expect(current(host)).toEqual(["產線"]);
 
     await act(async () => {
       window.history.back();

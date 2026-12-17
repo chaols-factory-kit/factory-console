@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { Skel } from "../skeleton/Skel.tsx";
 
 // 文件有流程圖才會渲染到這裡，mermaid 也才動態載入。嚴格模式：圖裡的 HTML 與腳本會被清掉。
 type Result = { svg: string } | { error: string };
@@ -34,8 +35,16 @@ export function MermaidBlock({ source }: { source: string }): ReactNode {
       </div>
     );
   }
-  if (result === null) return <div className="mermaid-loading">流程圖載入中</div>;
+  if (result === null) return <DiagramSkel />;
   return <DiagramImage svg={result.svg} />;
+}
+
+function DiagramSkel(): ReactNode {
+  return (
+    <div className="mermaid-loading" role="status" aria-label="讀取中">
+      <Skel h={120} w="100%" />
+    </div>
+  );
 }
 
 // 圖照原始大小顯示。比欄寬寬時最多縮到這個比例，再小就左右捲動。
@@ -55,7 +64,7 @@ function DiagramImage({ svg }: { svg: string }): ReactNode {
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [svg]);
-  if (url === null) return <div className="mermaid-loading">流程圖載入中</div>;
+  if (url === null) return <DiagramSkel />;
   const w = naturalWidth(svg);
   const style =
     w === null ? undefined : { width: `${w}px`, maxWidth: "100%", minWidth: `${Math.round(w * MIN_SCALE)}px` };

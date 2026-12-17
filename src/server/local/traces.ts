@@ -133,8 +133,11 @@ function toolOf(span: Json): ToolCallRead | null {
   };
 }
 
-function roundOf(root: Json, children: Json[]): { task: number; station: Station; round: RoundRead } | null {
-  const m = readAttrs(root);
+// 哪些根 span 算一輪：要有 task、站、started_at、spanId。roundOf 與輕量讀取共用這一套。
+function rootKeyOf(
+  root: Json,
+  m: Map<string, AttrValue>,
+): { task: number; station: Station; started_at: string; spanId: string } | null {
   const task = taskOf(m);
   if (task === null) return null;
   const skill = str(m, "fac.skill");
@@ -142,6 +145,14 @@ function roundOf(root: Json, children: Json[]): { task: number; station: Station
   if (station === null) return null;
   const started_at = isoOf(root);
   if (started_at === null || typeof root.spanId !== "string") return null;
+  return { task, station, started_at, spanId: root.spanId };
+}
+
+function roundOf(root: Json, children: Json[]): { task: number; station: Station; round: RoundRead } | null {
+  const m = readAttrs(root);
+  const key = rootKeyOf(root, m);
+  if (key === null) return null;
+  const { task, station, started_at } = key;
   const tools: ToolCallRead[] = [];
   for (const c of children) {
     const t = toolOf(c);
@@ -151,7 +162,7 @@ function roundOf(root: Json, children: Json[]): { task: number; station: Station
     task,
     station,
     round: {
-      id: root.spanId,
+      id: key.spanId,
       started_at,
       result: resultOf(m),
       turns: num(m, "fac.num_turns"),
@@ -209,7 +220,43 @@ export function readRunResult(traceDir: string, stem: string): RoundResult | nul
   }
 }
 
-const EMPTY: StationTraceIndex = { get: () => [], rounds: () => [] };
+// 單一檔只取算「平常」要的東西：全部 spanId（跨檔去重用）與每個根輪的 task、站、耗時。
+export interface TraceLite {
+  spanIds: string[];
+  roots: { spanId: string; task: number; station: Station; duration_ms: number | null }[];
+}
+
+// 壞檔、太大、不是一般檔、指到目錄外都回 null，不丟錯。檔內同一個 spanId 取先出現的。
+export function readTraceLite(realDir: string, name: string): TraceLite | null {
+  let spans: Json[] | null;
+  try {
+    const file = readableFile(realDir, realDir, name);
+    if (file === null) return null;
+    spans = spansOf(readJsonCached(file));
+  } catch {
+    return null;
+  }
+  if (spans === null) return null;
+  const local = new Set<string>();
+  const out: TraceLite = { spanIds: [], roots: [] };
+  for (const s of spans) {
+    if (typeof s.spanId !== "string" || local.has(s.spanId)) continue;
+    local.add(s.spanId);
+    out.spanIds.push(s.spanId);
+    if (s.parentSpanId !== undefined && s.parentSpanId !== null && s.parentSpanId !== "") continue;
+    try {
+      const key = rootKeyOf(s, readAttrs(s));
+      if (key !== null) {
+        out.roots.push({ spanId: key.spanId, task: key.task, station: key.station, duration_ms: durationOf(s) });
+      }
+    } catch {
+      continue;
+    }
+  }
+  return out;
+}
+
+const EMPTY: StationTraceIndex ={ get: () => [], rounds: () => [] };
 
 // 每一次呼叫重掃目錄，不快取。目錄讀不到、檔案壞掉都不丟錯。
 export function readTraceIndex(dir: string): StationTraceIndex {

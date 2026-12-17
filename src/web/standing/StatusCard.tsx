@@ -8,6 +8,7 @@ import { SeverityMajor } from "../icons/index.ts";
 import { StationName } from "../icons/StationName.tsx";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
 import type { Card, CellKey } from "./cells.ts";
 import { CAROUSEL_SPAN, useCarousel } from "./useCarousel.ts";
@@ -45,6 +46,13 @@ function glyph(key: CellKey): ReactNode {
 function Empty({ card }: { card: Card }): ReactNode {
   // 讀取失敗不畫成空狀態：failed 先判，即使讀得到的筆數是 0。
   if (card.failed) return <Text fz={13} c="red.6">讀取失敗</Text>;
+  if (card.loading === true) {
+    return (
+      <div role="status" aria-label="讀取中" data-loading="">
+        <Skel shape="pill" w="70%" h={13} />
+      </div>
+    );
+  }
   if (card.count === 0) return <Text fz={13} c="dimmed">沒有任務</Text>;
   if (card.key === "queued" && card.blocked > 0 && !card.blockedPending) return <Text fz={13} c="dimmed">沒有待派工的任務</Text>;
   return <Text fz={13} c="dimmed">沒有可顯示的時間</Text>;
@@ -112,7 +120,10 @@ function extra(card: Card): ReactNode {
       if (card.blockedPending) {
         return (
           <div className="status-extra" data-extra="">
-            待派工 {num(card.queuedFree, "data-free")}・關係還沒讀
+            待派工 {num(card.queuedFree, "data-free")}・
+            <span role="status" aria-label="讀取中" data-loading="">
+              <Skel shape="pill" w={48} h={12} />
+            </span>
           </div>
         );
       }

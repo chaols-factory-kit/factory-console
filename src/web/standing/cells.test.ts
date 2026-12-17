@@ -75,6 +75,13 @@ describe("computeCards", () => {
     expect(cards.map((c) => c.failed)).toEqual([false, false, true, false]);
   });
 
+  it("runs 還沒回來（undefined）是讀取中，不是失敗；null 才是失敗", () => {
+    const run = (r: Parameters<typeof computeCards>[2]) => computeCards([], NOW, r).find((c) => c.key === "running")!;
+    expect(run(undefined)).toMatchObject({ failed: false, loading: true, slow: null });
+    expect(run(null)).toMatchObject({ failed: true, loading: false });
+    expect(run({ ok: true, runs: [], typical: {} })).toMatchObject({ failed: false, loading: false });
+  });
+
   it("各張卡的 count：異常框的任務也算待決定，進行中與待派工不含", () => {
     const tasks = [
       task(1, "異常", "waiting", null, { labels: ["a", "b"], pulls: 2 }),

@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { RetryBar } from "../retry/RetryBar.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import { FilterChips } from "./FilterChips.tsx";
 import { Context } from "./Context.tsx";
 import { filterThreads } from "./filter.ts";
@@ -20,14 +21,25 @@ export function History({ tasks, relations }: { tasks: SourceTask[]; relations: 
   // 自己收合或展開過的。沒記的，最新的一條展開，其餘收合。
   const [own, setOwn] = useState<Record<number, boolean>>({});
 
-  if (view.kind === "loading") return null;
-
   const heading = (
     <div className="heading-row">
       <h1>已完成</h1>
       <HelpButton block="時間線" />
     </div>
   );
+  // 歷史已讀好、關聯還沒到：標題照畫，關聯的位置畫占位，不留空白。
+  if (view.kind === "loading") {
+    return (
+      <section className="history">
+        {heading}
+        <div role="status" aria-label="讀取中">
+          <Skel shape="pill" w="40%" h="1em" />
+          <Skel w="100%" h="4em" />
+          <Skel w="100%" h="4em" />
+        </div>
+      </section>
+    );
+  }
   if (view.kind === "empty") {
     return (
       <section className="history">

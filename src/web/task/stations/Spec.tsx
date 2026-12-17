@@ -6,6 +6,7 @@ import { Icon } from "../../icons/Icon.tsx";
 import { Done } from "../../icons/index.ts";
 import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
 import type { RelationView } from "../../relations/useRelations.ts";
+import { Skel } from "../../skeleton/Skel.tsx";
 import { GATES, approvableGate, gateStates } from "../../specs/ApprovalBar.tsx";
 import { AnnotateEntry } from "../../specs/annotate/AnnotatePage.tsx";
 import { Ask } from "../Ask.tsx";
@@ -22,6 +23,15 @@ export function defaultTab(feature: SpecFeature): DocTab {
   if (s === null) return "requirements";
   const written = GATES.filter((g) => s[g].generated);
   return written[written.length - 1] ?? "requirements";
+}
+
+// 規格還沒讀到：一塊長方形占位，外層 role="status"。
+function SpecSkel({ h }: { h: string }): ReactNode {
+  return (
+    <div role="status" aria-label="讀取中">
+      <Skel w="100%" h={h} />
+    </div>
+  );
 }
 
 function TasksView({ feature, children, tasks }: { feature: SpecFeature; children: number[]; tasks: Task[] }): ReactNode {
@@ -62,6 +72,7 @@ export function Spec({
   waiting,
   login,
   onSpecDone,
+  doc = null,
 }: {
   task: Task;
   tasks: Task[];
@@ -70,8 +81,10 @@ export function Spec({
   waiting: boolean;
   login: string;
   onSpecDone: () => void;
+  // 網址指定開哪一份。沒指定就照原本的預設。
+  doc?: DocTab | null;
 }): ReactNode {
-  const [picked, setPicked] = useState<DocTab | null>(null);
+  const [picked, setPicked] = useState<DocTab | null>(doc);
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const decisions = decisionsFor(task, "spec");
   const tab = feature === null ? "requirements" : (picked ?? defaultTab(feature));
@@ -81,12 +94,20 @@ export function Spec({
       {waiting ? (
         <Ask task={task}>
           {spec.phase === "failed" ? <MText role="alert">{`讀不到規格：${spec.reason}`}</MText> : null}
-          {spec.phase === "loading" || spec.phase === "idle" ? <MText>讀取規格中</MText> : null}
+          {spec.phase === "loading" || spec.phase === "idle" ? <SpecSkel h="3em" /> : null}
         </Ask>
       ) : null}
       <section data-block="spec-docs" aria-label="規格文件">
         {feature === null ? (
-          <MText className="round-none">{waiting ? "" : "規格文件沒有讀（任務不在規格關卡）"}</MText>
+          waiting ? (
+            <MText className="round-none"></MText>
+          ) : spec.phase === "failed" ? (
+            <MText role="alert" className="round-none">{`讀不到規格：${spec.reason}`}</MText>
+          ) : spec.phase === "none" ? (
+            <MText className="round-none">這筆任務沒有規格。</MText>
+          ) : (
+            <SpecSkel h="12em" />
+          )
         ) : (
           <SpecDocs
             feature={feature}
@@ -96,7 +117,7 @@ export function Spec({
             screen={
               <div data-block="spec-ui" aria-label="畫面方案">
                 <List size="sm">{screenFiles(feature).map((f) => <List.Item key={f}>{f}</List.Item>)}</List>
-                <AnnotateEntry feature={feature} onDone={onSpecDone} />
+                {waiting ? <AnnotateEntry feature={feature} onDone={onSpecDone} /> : null}
               </div>
             }
           />

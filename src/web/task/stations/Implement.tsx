@@ -1,40 +1,106 @@
-import { Card, Table, Text as MText } from "@mantine/core";
+import { Card, List, Table, Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest, Task } from "../../../shared/model.ts";
-import { roundsOf } from "../../../shared/rounds.ts";
+import type { PullDetail, PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
 import { CI_STATE } from "../../detail/PullCard.tsx";
 import { Heading } from "../../heading/Heading.tsx";
 import { Text } from "../../Text.tsx";
-import { Rounds, type RoundItem } from "../Rounds.tsx";
+import { usePullDetail, type PullDetailCache, type PullDetailState } from "./usePullDetail.ts";
 
 const PR_STATE: Record<PullRequest["state"], string> = { open: "未合併", closed: "已關閉", merged: "已合併" };
 
-const sameCommit = (a: string, b: string): boolean => a !== "" && b !== "" && (a.startsWith(b) || b.startsWith(a));
+const ERROR_KIND: Record<PullDetailErrorKind, string> = {
+  auth: "沒有權限",
+  not_found: "找不到",
+  rate_limit: "GitHub 限流",
+  network: "連不上",
+  other: "其他原因",
+};
 
-// 上一輪被退回的風險說明：不是現在這個 head commit 的那幾輪，新的在上。
-function earlierRounds(pull: PullRequest): RoundItem[] {
-  return roundsOf(pull)
-    .filter((r) => !sameCommit(r.commit, pull.head_sha))
-    .map((r) => ({
-      key: r.commit,
-      title: `commit ${r.commit}`,
-      body: r.risk_note === null ? <MText>沒有紀錄</MText> : <Text pull={pull.number}>{r.risk_note.body}</Text>,
-    }));
+type Slot = { phase: "loading" } | { phase: "failed"; reason: string } | { phase: "result"; result: PullDetailResult | null };
+
+function slotOf(state: PullDetailState, number: number): Slot {
+  if (state.phase === "loading") return { phase: "loading" };
+  if (state.phase === "failed") return { phase: "failed", reason: state.reason };
+  return { phase: "result", result: state.response.pulls.find((p) => p.number === number) ?? null };
 }
 
-// 實作：PR、CI、head commit 碼與 PR 連結、上一輪被退回的風險說明。
-// 沒有變更清單這種資料，不自己摘要；不放作者與時間。
-export function Implement({ task, repo }: { task: Task; repo: string }): ReactNode {
+function Unreadable({ kind, reason }: { kind: string; reason: string }): ReactNode {
+  return (
+    <MText data-state="unreadable">
+      讀不到（{kind}）{reason === "" ? "" : `：${reason}`}
+    </MText>
+  );
+}
+
+function Detail({ pull, repo, slot }: { pull: PullRequest; repo: string; slot: Slot }): ReactNode {
+  if (slot.phase === "loading") return <MText data-state="loading">讀取中</MText>;
+  if (slot.phase === "failed") return <Unreadable kind="其他原因" reason={slot.reason} />;
+  const r = slot.result;
+  if (r === null) return <Unreadable kind="其他原因" reason="伺服器沒有回這個 PR" />;
+  if (r.status === "unreadable") return <Unreadable kind={ERROR_KIND[r.kind]} reason={r.reason} />;
+  return (
+    <>
+      <div data-part="pull-body">{r.body.trim() === "" ? <MText>沒有說明</MText> : <Text pull={pull.number}>{r.body}</Text>}</div>
+      <div data-part="pull-files">
+        {r.files.length === 0 ? (
+          <MText>沒有改檔案</MText>
+        ) : (
+          <details className="pull-files">
+            <summary>改了 {r.files.length} 個檔案</summary>
+            <List size="sm" spacing={2} mt={6}>
+              {r.files.map((f) => (
+                <List.Item key={f.path}>
+                  <a
+                    href={`https://github.com/${repo}/pull/${pull.number}/files#diff-${f.anchor}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    {f.path}
+                  </a>{" "}
+                  <span className="pull-add">+{f.additions}</span> <span className="pull-del">-{f.deletions}</span>
+                </List.Item>
+              ))}
+            </List>
+          </details>
+        )}
+      </div>
+    </>
+  );
+}
+
+// 編號新到舊中，第一個有被退回的 PR 的那一則。
+function returnedOf(pulls: PullRequest[], state: PullDetailState): { number: number; body: string } | null {
+  if (state.phase !== "loaded") return null;
+  for (const p of pulls) {
+    const r = state.response.pulls.find((d): d is PullDetail => d.number === p.number && d.status === "ok");
+    if (r?.change_request) return { number: p.number, body: r.change_request.body };
+  }
+  return null;
+}
+
+// 實作：退回原因（有才畫）、每個 PR 一張卡（新到舊）：編號、狀態、CI、head commit、說明全文、可收合的檔案清單。
+// 不畫 diff 內容。
+export function Implement({ task, repo, detailCache }: { task: Task; repo: string; detailCache: PullDetailCache }): ReactNode {
+  const state = usePullDetail(task.number, detailCache);
+  const pulls = [...task.pulls].sort((a, b) => b.number - a.number);
+  const returned = returnedOf(pulls, state);
   return (
     <div className="station-panel-body" data-station-panel="implement">
+      {returned === null ? null : (
+        <section data-block="implement-returned" aria-label="退回原因">
+          <Heading title="退回原因" sub={`PR #${returned.number}`} help="風險說明" />
+          {returned.body.trim() === "" ? <MText>被退回過，沒有寫原因</MText> : <Text pull={returned.number}>{returned.body}</Text>}
+        </section>
+      )}
       <section data-block="implement-pull" aria-label="PR">
-        <Heading title="PR" sub={task.pulls.length === 0 ? "沒有 PR" : `${task.pulls.length} 個`} help="PR" />
-        {task.pulls.length === 0 ? (
+        <Heading title="PR" sub={pulls.length === 0 ? "沒有 PR" : `${pulls.length} 個`} help="PR" />
+        {pulls.length === 0 ? (
           <Card withBorder>
             <MText>還沒有 PR</MText>
           </Card>
         ) : (
-          task.pulls.map((p) => (
+          pulls.map((p) => (
             <Card withBorder key={p.number} mb="xs" data-pull={p.number}>
               <Table className="pull" withRowBorders={false}>
                 <Table.Tbody>
@@ -60,20 +126,8 @@ export function Implement({ task, repo }: { task: Task; repo: string }): ReactNo
                   </Table.Tr>
                 </Table.Tbody>
               </Table>
+              <Detail pull={p} repo={repo} slot={slotOf(state, p.number)} />
             </Card>
-          ))
-        )}
-      </section>
-      <section data-block="implement-returned" aria-label="上一輪為什麼被退回">
-        <Heading title="上一輪為什麼被退回" sub="先前幾輪的風險說明，新的在上" help="風險說明" />
-        {task.pulls.length === 0 ? (
-          <MText>沒有紀錄</MText>
-        ) : (
-          task.pulls.map((p) => (
-            <div key={p.number} data-pull={p.number}>
-              <MText size="sm" c="dimmed">{`PR #${p.number}`}</MText>
-              <Rounds items={earlierRounds(p)} />
-            </div>
           ))
         )}
       </section>
