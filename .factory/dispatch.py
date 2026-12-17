@@ -90,6 +90,12 @@ UI_GATE_FILE = ".factory/tmp/ui-gate-{n}.md"
 REVIEW_HOLD_KEY = "review_gate"
 # 審查站的風險說明對不上 PR 的 head，派工讓它重跑過的那個 head（腳手架 #205）。同一個 head 只重跑一次。
 REVIEW_REDO_KEY = "review_redo"
+# 兩次比對不一致、派工重派過驗證站的那個 head（腳手架 #279）。同一個 head 只重跑一次，推了新的 commit 才重算。
+RERUN_KEY = "verify_rerun"
+# 重跑之前，第一次的證據搬到 pr-<編號>/<commit 前七碼>-first/。同一個 commit 重跑會蓋掉原本那一份（#263）。
+FIRST_RUN_SUFFIX = "-first"
+# 重派的那一次，派工在驗證站的 worktree 放這個檔案，告訴它第一次的差異圖在哪（fac-verify 7.1.1）。
+RERUN_FILE = ".factory/tmp/rerun-{n}.md"
 LEDGER = "docs/factory-log.md"
 
 # 要在隔離的 worktree 裡跑的站。
@@ -407,6 +413,7 @@ WAIT_CODES = {
     "just-opened": (False, "剛開出來，等開的那一方貼上標籤"),
     "gh-unreadable": (False, "讀不到 GitHub，下一次重排再看"),
     "reworked": (False, "派工退回實作站了"),
+    "verify-rerun": (False, "兩次比對不一致，派工重派驗證站再跑一次"),
     "merged": (False, "PR 合併了，交給上線站"),
     "ci-running": (False, "PR 的 CI 還在跑"),
     "mergeable-pending": (False, "GitHub 還在算能不能合併"),
@@ -427,16 +434,52 @@ WAIT_CODES = {
     "declarations": (True, "宣告沒填完"),
     "main-diverged": (True, "主 checkout 跟 GitHub 分岔了"),
 }
+# held 的那幾筆，停下來的是哪一種（腳手架 #278）。控制台照它寫短句，不比對 reason 的字。
+# 值固定這一組。在產生理由的地方一起給，不從字串猜。
+HELD_CAUSES = {
+    "major": "落在難撤銷 × 大範圍",
+    "mismatch": "兩次比對不一致，有差異圖。重跑過一次還是不一致（腳手架 #279）",
+    "mismatch-no-diff": "寫了兩次比對不一致，但沒有差異圖",
+    "queue-kicked": "merge queue 退回來了，派工不再重排",
+    "merge-failed": "送不進 merge queue、gh pr merge 或 update-branch 失敗",
+    "ci-red": "CI 紅了，派工退回過一次，同一個 head 還是紅的",
+    "ci-not-green": "CI 沒有全綠，但沒有紅的（例如被取消）",
+    "conflict": "PR 有衝突，派工退回過一次，同一個 head 還是衝突",
+    "risk-stale": "最新的風險說明不是對現在的 head 寫的",
+    "evidence-stale": "最新的證據不是對現在的 head 錄的",
+    "risk-no-level": "風險說明讀不出落在哪一格",
+    "spec-hold": "規格有一道要廠主逐條答（spec.json 的 hold）",
+    "other": "其他",
+}
+
+
+class Why(str):
+    """停下來的理由，帶著它是哪一種（HELD_CAUSES）。照樣是字串，印、比對、存檔都不變。
+    再拼接或 f-string 就變回普通字串，cause 跟著掉 —— 掉了就是 other，要保留就重新包。"""
+    def __new__(cls, cause: str, text: str):
+        assert cause in HELD_CAUSES, cause
+        obj = super().__new__(cls, text)
+        obj.cause = cause
+        return obj
+
+
+def cause_of(why) -> str:
+    return getattr(why, "cause", "other")
+
+
 # 這一次排任務看到的每一筆。one_round 填，log_round 寫出去。只有主執行緒動它。
 WAITING = {}
 
 
-def say(number: int, label: str, code: str, text: str):
-    """印一行，並記下這一筆的代號（腳手架 #273）。印的字照舊，給人看；代號給程式認。"""
+def say(number: int, label: str, code: str, text: str, cause: str = ""):
+    """印一行，並記下這一筆的代號（腳手架 #273）。印的字照舊，給人看；代號給程式認。
+    code 是 held 時多記 cause：停下來的是哪一種（腳手架 #278）。code 照舊是 held，舊的控制台不受影響。"""
     assert code in WAIT_CODES, code
     print(f"#{number:<5} {label:22} {text}")
     WAITING[number] = {"number": number, "label": None if label == NO_LABEL else label, "code": code,
                        "human": WAIT_CODES[code][0], "reason": text.strip(), "at": now_utc()}
+    if code == "held":
+        WAITING[number]["cause"] = cause if cause in HELD_CAUSES else "other"
 
 
 def wait_code(why: str) -> str:
@@ -1676,7 +1719,9 @@ def trim_evidence(factory: Path, conf):
         return
     gone = 0
     for pr in prs:
-        for d in commit_dirs(pr)[:-1]:
+        # 第一次的證據（-first）跟它重跑後的那一份同一天產生，照保留天數一起刪（腳手架 #279）。
+        firsts = [d for d in pr.glob(f"*{FIRST_RUN_SUFFIX}") if d.is_dir()]
+        for d in commit_dirs(pr)[:-1] + firsts:
             try:
                 if d.stat().st_mtime < cutoff:
                     shutil.rmtree(d)
@@ -1742,18 +1787,21 @@ def diff_images(factory: Path, pr, head: str = "") -> int:
     return sum(1 for _ in src.rglob("*-diff.png")) if src.is_dir() else 0
 
 
-def mismatch_reason(factory: Path, pr, evidence: str, head: str = ""):
+def mismatch_reason(factory: Path, pr, evidence: str, head: str = "", outcomes=None, number: int = 0):
     """驗證站寫了「兩次比對不一致：是」時，停下來的理由。沒寫回空字串。
 
     有差異圖才叫廠主看差異圖。沒有的話多半是要比的東西在比對頁沒出現，那不是不一致（腳手架 #258）。
-    照樣停：派工分不出是產品壞了還是驗證站的腳本錯了，但理由要照實寫。"""
+    照樣停：派工分不出是產品壞了還是驗證站的腳本錯了，但理由要照實寫。
+    有差異圖的，派工先重派一次驗證站（腳手架 #279）。走到這裡多半是重跑過了。"""
     if not MISMATCH_RE.search(evidence):
         return ""
     if diff_images(factory, pr, head):
-        return "驗證站兩次比對不一致，要你看差異圖"
+        again = bool(head) and rerun_head(outcomes or {}, number) == head
+        return Why("mismatch", "驗證站兩次比對不一致" + ("，重跑過一次，還是不一致" if again else "")
+                   + "，要你看差異圖")
     where = evidence_dir(factory, pr, head).relative_to(factory).as_posix()
-    return (f"驗證站寫了兩次比對不一致，但 {where}/ 裡沒有差異圖。"
-            "多半是要比的東西沒出現，不是不一致：看證據留言，產品壞了就說退回")
+    return Why("mismatch-no-diff", f"驗證站寫了兩次比對不一致，但 {where}/ 裡沒有差異圖。"
+               "多半是要比的東西沒出現，不是不一致：看證據留言，產品壞了就說退回")
 
 
 def drop_verify_tree(factory: Path, tree: Path):
@@ -2572,6 +2620,102 @@ def gates_for(factory: Path, conf, ap, number: int, labels):
     return {"gates": dict(LEGACY_GATES), "ap": None}
 
 
+def rerun_head(outcomes, number) -> str:
+    """派工對這一筆重派過驗證站的那個 head（腳手架 #279）。沒有回空字串。"""
+    return ((outcomes.get(RERUN_KEY) or {}).get(str(number)) or {}).get("head") or ""
+
+
+def verify_rerun(factory: Path, outcomes, state, number: int):
+    """證據寫了兩次比對不一致：同一個 head 第一次，派工先重派一次驗證站（腳手架 #279）。回重派的理由，沒重派回空字串。
+
+    不一致可能是產品不穩定，也可能是截早了或初始資料沒重置乾淨，派工分不出來。
+    停在廠主面前的理由裡這一種最多，看久了就不仔細看。所以先完整重跑一次：重新起預覽、重置初始資料、再比兩次。
+    一致就照關卡往下走，還是不一致才停，理由寫明重跑過。不分關卡怎麼設；難撤銷 × 大範圍照樣停在後面。
+
+    要守的：
+    - 一個 head 最多一次。記在 dispatch-outcome.json，重開派工不重算。
+    - 第一次的證據搬到 <commit>-first/，不被重跑蓋掉。驗證站在留言裡指過去。
+    - 不加容許清單、不放寬比例 —— 那是驗證站照舊的規則，派工不碰。
+    只認有差異圖的（#258）、證據對現在的 head、CI 不紅、沒有衝突。紅的或衝突的照 evidence_rework 退回實作站。"""
+    done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json",
+                           "number,state,headRefOid,mergeable,statusCheckRollup,comments"],
+                          cwd=factory, capture_output=True, text=True)
+    if done.returncode != 0:
+        return ""
+    try:
+        d = json.loads(done.stdout)
+    except ValueError:
+        return ""
+    head = d.get("headRefOid") or ""
+    pr = d.get("number")
+    if d.get("state") != "OPEN" or not head or rerun_head(outcomes, number) == head:
+        return ""
+    bodies = [c.get("body") or "" for c in d.get("comments") or []]
+    evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
+    if not MISMATCH_RE.search(evidence) or not first_line_has(evidence, head[:7]):
+        return ""
+    if not diff_images(factory, pr, head):
+        return ""
+    if d.get("mergeable") == "CONFLICTING" or \
+            any((c.get("conclusion") or "").upper() in CI_RED for c in d.get("statusCheckRollup") or []):
+        return ""
+    last = outcomes.get(str(number)) or {}
+    back = (last.get("signature") or "").split("|")[0] if last.get("skill") == "fac-verify" else ""
+    back = back if back in REVIEW_LABELS else REVIEW_LABELS[0]
+    src = factory / EVIDENCE_DIR / f"pr-{pr}" / head[:7]
+    first = src.with_name(head[:7] + FIRST_RUN_SUFFIX)
+    with WRITE_LOCK:
+        if src.is_dir():
+            if first.exists():
+                shutil.rmtree(first)
+            shutil.move(str(src), str(first))
+        # 先記再換標籤：換到一半斷了，下一次也不會再重派一次。
+        outcomes.setdefault(RERUN_KEY, {})[str(number)] = {
+            "head": head, "pr": pr, "first": first.relative_to(factory).as_posix() if first.is_dir() else "",
+            "at": now_utc()}
+        # 風險說明對這個 head 看過了（或那一格是自動）。送回審查的標籤，不再停在審查那一格。
+        outcomes.setdefault(REVIEW_HOLD_KEY, {}).setdefault(str(number), {})["passed"] = head
+        save_json(factory, OUTCOME_FILE, outcomes)
+    if not edit_labels(factory, number, add=[back], remove=[SHIP_LABEL]):
+        return ""
+    with WRITE_LOCK:
+        # 簽名跟第一次派驗證站一樣，不撤掉就判成派過了。
+        state.pop(str(number), None)
+        save_state(factory, state)
+    unhold(factory, outcomes, number)
+    tmp = factory / ".factory" / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    path = tmp / f"rerun-{number}.md"
+    path.write_text(
+        f"派工：驗證站對 `{head[:7]}` 兩次比對不一致。先重派一次驗證站，完整重跑（腳手架 #279）。\n\n"
+        "不一致可能是產品不穩定，也可能是截早了或初始資料沒重置乾淨。重跑一致就照關卡往下走，"
+        "還是不一致才停下來等你看差異圖。同一個 head 只重跑一次。\n\n"
+        + (f"第一次的證據搬到 `{first.relative_to(factory).as_posix()}/`。\n" if first.is_dir() else ""),
+        encoding="utf-8")
+    subprocess.run(["gh", "issue", "comment", str(number), "--body-file", str(path)],
+                   cwd=factory, capture_output=True, text=True)
+    return f"兩次比對不一致，第一次。換回 {back}，下一次重排重派驗證站"
+
+
+def write_rerun_note(cwd: Path, outcomes, number: int, head: str):
+    """重派的那一次驗證站：告訴它第一次不一致、差異圖在哪（腳手架 #279）。不是重派的就拿掉。"""
+    path = cwd / RERUN_FILE.format(n=number)
+    mine = (outcomes.get(RERUN_KEY) or {}).get(str(number)) or {}
+    if not head or mine.get("head") != head:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    first = mine.get("first") or ""
+    path.write_text(
+        f"# #{number} 是重跑的那一次\n\n"
+        f"派工寫的。上一次驗證站對 `{head[:7]}` 兩次比對不一致，派工重派一次（腳手架 #279）。\n\n"
+        "照平常完整跑一次：起預覽、重置初始資料、比兩次。**不加容許清單、不放寬比例。**\n\n"
+        "證據留言多寫一行，一個字都不要改，路徑照抄：\n\n"
+        f"`第一次驗證不一致：{first or '（派工沒找到第一次的證據目錄）'}`\n\n"
+        "這一次一致，就不寫 `兩次比對不一致：是`；還是不一致就照寫。見 fac-verify 7.1.1。\n",
+        encoding="utf-8")
+
+
 def nothing_to_see(factory: Path, outcomes, number: int, rule):
     """停在「看證據後合併」，而關卡上沒有東西可看：派工替廠主合併（腳手架 #220）。回 (合併的依據或 None, 說明)。
 
@@ -2590,7 +2734,7 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
-    why = mismatch_reason(factory, d.get("number") or "", evidence, d.get("headRefOid") or "")
+    why = mismatch_reason(factory, d.get("number") or "", evidence, d.get("headRefOid") or "", outcomes, number)
     if why:
         return None, why
     if not NO_SCREEN_RE.search(evidence):
@@ -2957,7 +3101,7 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
     reason = "PR 有衝突" + (f"：{'、'.join(files[:4])}" + ("……" if len(files) > 4 else "") if files else "")
     parent = parent_of(factory, number) if auto else ""
     if head and reworked_on(held, number) == head:
-        return "stop", f"{reason}。對 {head[:7]} 退回過一次了，還是不行"
+        return "stop", Why("conflict", f"{reason}。對 {head[:7]} 退回過一次了，還是不行")
     listed = "\n".join(f"- `{f}`" for f in files[:20]) if files else \
         f"- 派工算不出來。自己把 `{base}` 合進來看"
     why = (f"腳手架升級換了共用檔案，這個 PR 是升級前切的。審查與驗證之前要先跟上 `{base}`，而它衝突了（腳手架 #269）。") \
@@ -3051,7 +3195,7 @@ def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: b
     pr = str(d["number"])
     reason = f"CI 沒有全綠：{'、'.join(bad[:4])}"
     if head and reworked_on(held, number) == head:
-        return "stop", f"{reason}。對 {head[:7]} 退回過一次了，還是不行"
+        return "stop", Why("ci-red", f"{reason}。對 {head[:7]} 退回過一次了，還是不行")
     lines = failed_lines(factory, d.get("statusCheckRollup") or [])
     log = ("```\n" + "\n".join(lines) + "\n```") if lines else \
         f"派工讀不到失敗的那幾行。自己跑 `gh pr checks {pr}`，找紅的那一個看 log。"
@@ -3286,7 +3430,7 @@ def enqueue_refused(err: str):
     """送不進 merge queue 時回 (結果, 理由)。必要檢查還沒跑完就等，下一次重排再送，不叫廠主（腳手架 #215）。"""
     if CHECKS_PENDING_RE.search(err) and not re.search(r"\bfail", err, re.I):
         return "wait", "必要檢查還沒跑完，下一次重排再送進 merge queue"
-    return "stop", f"送不進 merge queue：{err}"
+    return "stop", Why("merge-failed", f"送不進 merge queue：{err}")
 
 
 def merged_meanwhile(factory: Path, pr) -> bool:
@@ -3337,7 +3481,7 @@ def queue_red(factory: Path, outcomes, held, number: int, d, run, who: str = "au
     base = d.get("baseRefName") or default_branch(factory)
     reason = "merge queue 上的 CI 紅了"
     if head and reworked_on(held, number) == head:
-        return "stop", f"{reason}。對 {head[:7]} 退回過一次了，還是不行"
+        return "stop", Why("ci-red", f"{reason}。對 {head[:7]} 退回過一次了，還是不行")
     url = run.get("url") or ""
     lines = failed_lines(factory, [{"detailsUrl": url, "conclusion": "FAILURE"}])
     log = ("```\n" + "\n".join(lines) + "\n```") if lines else \
@@ -3370,13 +3514,13 @@ def queue_kick(factory: Path, outcomes, held, number: int, d, who: str = "autopi
     mine = held.setdefault(str(number), {})
     runs = merge_group_runs(factory, pr, mine.get("queued_at", ""))
     if runs is None:
-        return "stop", f"merge queue 把 {head} 退回來了，讀不到 merge group 上的 CI。推新的 commit，或自己再排一次"
+        return "stop", Why("queue-kicked", f"merge queue 把 {head} 退回來了，讀不到 merge group 上的 CI。推新的 commit，或自己再排一次")
     if any((r.get("status") or "").lower() != "completed" for r in runs):
         return "wait", f"{head} 被移出 merge queue，merge group 上的 CI 還沒停"
     ends = {(r.get("conclusion") or "").lower() for r in runs}
     if not runs:
-        return "stop", (f"merge queue 把 {head} 退回來了：找不到 merge group 上的 CI，可能是有人把它移出隊列。"
-                        "推新的 commit，或自己再排一次")
+        return "stop", Why("queue-kicked", f"merge queue 把 {head} 退回來了：找不到 merge group 上的 CI，可能是有人把它移出隊列。"
+                           "推新的 commit，或自己再排一次")
     what = "merge group 上的 CI 被取消"
     if ends - {"cancelled", "skipped", "success"}:
         # 重排過的話有好幾次，看最後紅的那一次。
@@ -3386,19 +3530,20 @@ def queue_kick(factory: Path, outcomes, held, number: int, d, who: str = "autopi
         if front is False:
             return queue_red(factory, outcomes, held, number, d, red, who)
         if front is None:
-            return "stop", (f"merge queue 把 {head} 退回來了：merge group 上的 CI 紅了，"
-                            "判斷不了是不是這一筆的問題。推新的 commit，或自己再排一次")
+            return "stop", Why("queue-kicked", f"merge queue 把 {head} 退回來了：merge group 上的 CI 紅了，"
+                               "判斷不了是不是這一筆的問題。推新的 commit，或自己再排一次")
         what = "merge group 上的 CI 紅了，而排在前面的那一筆也沒合併，不一定是這一筆的問題"
     again = mine.get("requeued") or {}
     times = again.get("n", 0) if again.get("head") == head else 0
     if times >= REQUEUE_MAX:
-        return "stop", (f"merge queue 把 {head} 退回來了，{what}。"
-                        f"自己重排了 {times} 次還是被踢，停下來")
+        return "stop", Why("queue-kicked", f"merge queue 把 {head} 退回來了，{what}。"
+                           f"自己重排了 {times} 次還是被踢，停下來")
     asked = datetime.now(timezone.utc)
     err = enqueue(factory, pr)
     if err:
         verdict, why = enqueue_refused(err)
-        return verdict, f"{what}，要重排。{why}"
+        text = f"{what}，要重排。{why}"
+        return verdict, Why("queue-kicked", text) if verdict == "stop" else text
     mine.update({"requeued": {"head": head, "n": times + 1},
                  "queued_at": asked.strftime("%Y-%m-%dT%H:%M:%SZ")})
     save_json(factory, OUTCOME_FILE, outcomes)
@@ -3420,7 +3565,7 @@ def autopilot_update_branch(factory: Path, outcomes, held, number: int, pr: str,
             return "wait", f"head 落後 base。#{other['number']} 先跟上、先合併，一次一筆"
     done = subprocess.run(["gh", "pr", "update-branch", pr], cwd=factory, capture_output=True, text=True)
     if done.returncode != 0:
-        return "stop", f"head 落後 base，gh pr update-branch 失敗：{done.stderr.strip()[-300:]}"
+        return "stop", Why("merge-failed", f"head 落後 base，gh pr update-branch 失敗：{done.stderr.strip()[-300:]}")
     mine = held.setdefault(str(number), {})
     mine.setdefault("from", [])
     if head not in mine["from"]:
@@ -3472,7 +3617,7 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
         red = [c for c in checks if (c.get("conclusion") or "").upper() in CI_RED]
         if red:
             return autopilot_ci_red(factory, outcomes, held, number, d, bad)
-        return "stop", f"CI 沒有全綠：{'、'.join(bad[:4])}"
+        return "stop", Why("ci-not-green", f"CI 沒有全綠：{'、'.join(bad[:4])}")
     if d.get("mergeable") == "CONFLICTING":
         return autopilot_conflict(factory, outcomes, held, number, d)
     if d.get("mergeable") != "MERGEABLE":
@@ -3483,20 +3628,20 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
     bodies = [c.get("body") or "" for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
-    why = mismatch_reason(factory, d.get("number") or "", evidence, head_full)
+    why = mismatch_reason(factory, d.get("number") or "", evidence, head_full, outcomes, number)
     if why:
         # 不分模式一律停：可能是產品不穩定，也可能是容許清單漏了，兩種處理不同，要人看差異圖（腳手架 #240）。
         return "stop", why
     seen = reviewed_head(factory, head_full, risk, evidence, held.get(str(number)) or {})
     if seen is None:
         if not first_line_has(risk, head):
-            return "stop", f"最新的風險說明不是對 head {head} 寫的"
-        return "stop", f"最新的證據不是對 head {head} 錄的"
+            return "stop", Why("risk-stale", f"最新的風險說明不是對 head {head} 寫的")
+        return "stop", Why("evidence-stale", f"最新的證據不是對 head {head} 錄的")
     m = QUADRANT_RE.search(risk)
     if not m:
-        return "stop", "風險說明讀不出落在哪一格。判不出來就當右下角"
+        return "stop", Why("risk-no-level", "風險說明讀不出落在哪一格。判不出來就當右下角")
     if m.groups() == ("難撤銷", "大範圍"):
-        return "stop", "落在難撤銷 × 大範圍。這一格要逐行讀 diff，autopilot 不合併。讀不了 diff 就找工程師看"
+        return "stop", Why("major", "落在難撤銷 × 大範圍。這一格要逐行讀 diff，autopilot 不合併。讀不了 diff 就找工程師看")
     method = ap.get("merge_method", "merge")
     if method not in ("merge", "squash", "rebase"):
         return "stop", f"merge_method 是 {method}，只認 merge、squash、rebase"
@@ -3530,7 +3675,7 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
         if done.returncode != 0:
             if "not up to date" in done.stderr:
                 return autopilot_update_branch(factory, outcomes, held, number, pr, head_full)
-            return "stop", f"gh pr merge 失敗：{done.stderr.strip()[-300:]}"
+            return "stop", Why("merge-failed", f"gh pr merge 失敗：{done.stderr.strip()[-300:]}")
     queued = pr_state(factory, number) != "MERGED"
     if (held.get(UPDATING_KEY) or {}).get("number") == number:
         held.pop(UPDATING_KEY)
@@ -4273,6 +4418,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         key = str(number)
         ship = False
         code = None
+        cause = ""
         if action == "run" and label != SHIP_LABEL:
             # 狀態標籤換過了。之後又停在同一個理由，也要再說一次（腳手架 #273）。
             unhold(factory, outcomes, number)
@@ -4303,6 +4449,12 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         if label == SHIP_LABEL:
             # 上線站的觸發是「廠主合併了 PR」，不是標籤（腳手架 #110）。
             pr = pr_state(factory, number)
+            if pr == "OPEN" and action == "run":
+                # 兩次比對不一致，第一次先重跑驗證站，不叫廠主（腳手架 #279）。不分關卡怎麼設。
+                again = verify_rerun(factory, outcomes, state, number)
+                if again:
+                    say(number, label, "verify-rerun", f"不派工。{again}")
+                    continue
             rule = gates_for(factory, conf, ap, number, labels) if pr == "OPEN" else None
             passing, said = (rule["ap"], "") if rule and rule["gates"]["verify"] == "auto" else \
                 nothing_to_see(factory, outcomes, number, rule) if rule else (None, "")
@@ -4343,7 +4495,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                         code = "reworked"
                         note = f"autopilot 退回實作站：{why}。換成 fac-ready，下一次重排派它"
                     else:
-                        code = "held"
+                        code, cause = "held", cause_of(why)
                         note = f"autopilot 停下來：{why}"
                         autopilot_hold(factory, outcomes, number, why)
             if pr == "MERGED":
@@ -4360,7 +4512,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 # 以前只印，不留言。任務看起來有人在處理，其實沒有人會動它（腳手架 #273）。
                 autopilot_hold(factory, outcomes, number, note.split("。")[0], "派工找不到可以合併的 PR")
         if skill is None:
-            say(number, label, code or LABEL_CODES.get(label, "held"), f"不派工。{note}")
+            say(number, label, code or LABEL_CODES.get(label, "held"), f"不派工。{note}", cause)
             # 記下它停在這裡。等廠主處理完回到原本的標籤，簽名就不一樣，會再派一次。
             if action == "run" and state.get(key) != label:
                 state[key] = label
@@ -4371,7 +4523,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         rule = gates_for(factory, conf, ap, number, labels) if waiting else None
         if waiting and spec.get("hold") and gate_at(factory, rule, waiting, number) == "auto":
             # 規格站要廠主逐條答的那一道（例如偏離原稿，fac-spec 3.4.1）。autopilot 不替他答（腳手架 #120）。
-            say(number, label, "held", f"不派工。待核准 {waiting}：{spec['hold']}。autopilot 不替你答")
+            say(number, label, "held", f"不派工。待核准 {waiting}：{spec['hold']}。autopilot 不替你答", "spec-hold")
             if action == "run":
                 note_waiting(factory, state, key, signature(label, spec))
             continue
@@ -4536,6 +4688,8 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if skill == "fac-spec":
                 write_ui_gate_note(cwd, number, rule_now)
         write_resumed(cwd, number, skill, sig, outcomes)
+        if skill == "fac-verify":
+            write_rerun_note(cwd, outcomes, number, remote_head(factory, number))
         if skill in WAIT_FOR_BLOCKERS:
             repo = repo or repo_name(factory)
             write_deps(factory, cwd, repo, number)
