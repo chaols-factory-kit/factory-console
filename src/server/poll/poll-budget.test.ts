@@ -63,7 +63,7 @@ function fakeOctokit(opts: { openPulls?: boolean } = {}) {
     "GET /repos/{owner}/{repo}/commits/{ref}/check-runs": { check_runs: [] },
     "GET /repos/{owner}/{repo}/commits/{ref}/status": { statuses: [] },
     // 合併佇列：清單一次、ruleset 一次。
-    "POST /graphql": { data: { repository: { defaultBranchRef: { name: "main", mergeQueue: { entries: { nodes: [] } } } } } },
+    "POST /graphql": { data: { repository: { defaultBranchRef: { name: "main" }, mergeQueue: { entries: { nodes: [] } } } } },
     "GET /repos/{owner}/{repo}/rules/branches/{branch}": [{ type: "merge_queue" }],
   };
   const octokit: OctokitLike = {

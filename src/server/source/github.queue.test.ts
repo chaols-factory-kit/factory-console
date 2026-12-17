@@ -22,7 +22,7 @@ const GQL = "POST /graphql";
 const RUNS = "GET /repos/{owner}/{repo}/actions/runs";
 
 const queueData = (nodes: unknown[]) => ({
-  data: { repository: { defaultBranchRef: { name: "main", mergeQueue: { entries: { nodes } } } } },
+  data: { repository: { defaultBranchRef: { name: "main" }, mergeQueue: { entries: { nodes } } } },
 });
 
 describe("getMergeQueue", () => {

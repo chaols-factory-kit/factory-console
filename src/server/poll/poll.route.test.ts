@@ -240,7 +240,7 @@ function fakeGithub() {
           return { data: [] };
         // 合併佇列：清單一次、ruleset 一次。
         case "POST /graphql":
-          return { data: { data: { repository: { defaultBranchRef: { name: "main", mergeQueue: { entries: { nodes: [] } } } } } } };
+          return { data: { data: { repository: { defaultBranchRef: { name: "main" }, mergeQueue: { entries: { nodes: [] } } } } } };
         case "GET /repos/{owner}/{repo}/rules/branches/{branch}":
           return { data: [{ type: "merge_queue" }] };
         case "GET /repos/{owner}/{repo}/git/trees/{tree_sha}":
