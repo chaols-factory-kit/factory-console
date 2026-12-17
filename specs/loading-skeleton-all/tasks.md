@@ -44,13 +44,13 @@
   - _Requirements: 1.1, 1.5, 3.1, 3.3_
   - _Boundary: 任務頁（電腦）_
 
-- [ ] 4. 用量頁（電腦）
-- [ ] 4.1 第 13、14 處：每週結論與動作紀錄
+- [x] 4. 用量頁（電腦）
+- [x] 4.1 第 13、14 處：每週結論與動作紀錄
   - `WeeklySection.tsx`、`QuestionColumn.tsx`、`WhereSection.tsx` 兩處的載入分支畫占位塊；讀取失敗的字照舊
   - 可觀察完成狀態：測試看得到載入時沒有「讀取中」字樣、有占位；`stale` 時寫「每週結論讀取失敗」「動作紀錄讀取失敗」；「監控上一次跑」載入時畫一小條
   - _Requirements: 1.1, 3.1_
   - _Boundary: 用量頁（電腦）_
-- [ ] 4.2 第 15、16 處：怎麼變化與監控報告
+- [x] 4.2 第 15、16 處：怎麼變化與監控報告
   - `TimelineSection.tsx`、`ReportsSection.tsx`、`ReportContentCard.tsx` 的載入分支畫占位塊
   - 可觀察完成狀態：測試看得到載入時沒有「讀取中」字樣；`stale` 時寫「怎麼變化讀取失敗」「監控報告讀取失敗」
   - _Requirements: 1.1, 3.1_
