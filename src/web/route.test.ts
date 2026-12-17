@@ -110,6 +110,14 @@ describe("手機路由", () => {
     expect(parseRoute("#/m/more")).toEqual({ page: "m-more" });
   });
 
+  it("手機動作頁：新任務與跑派工，尾斜線也是；電腦網址不受影響", () => {
+    expect(parseRoute("#/m/new-task")).toEqual({ page: "m-new-task" });
+    expect(parseRoute("#/m/new-task/")).toEqual({ page: "m-new-task" });
+    expect(parseRoute("#/m/dispatch")).toEqual({ page: "m-dispatch" });
+    expect(parseRoute("#/m/dispatch/")).toEqual({ page: "m-dispatch" });
+    expect(parseRoute("#/new-task")).toEqual({ page: "home" });
+  });
+
   it("#/m/specs/x 不是 m-spec，#/m/spec/x 不是 m-spec-view", () => {
     expect(parseRoute("#/m/specs/x").page).not.toBe("m-spec");
     expect(parseRoute("#/m/spec/x").page).not.toBe("m-spec-view");

@@ -18,6 +18,8 @@ export type Route =
   | { page: "m-specs" }
   | { page: "m-spec-view"; name: string }
   | { page: "m-more" }
+  | { page: "m-new-task" }
+  | { page: "m-dispatch" }
   | { page: "m-spec"; name: string }
   | { page: "m-answer"; number: number | null; raw: string };
 
@@ -46,6 +48,8 @@ function parseMobile(hash: string): Route | null {
   if (/^#\/m\/line\/?$/.test(hash)) return { page: "m-line" };
   if (/^#\/m\/done\/?$/.test(hash)) return { page: "m-done" };
   if (/^#\/m\/more\/?$/.test(hash)) return { page: "m-more" };
+  if (/^#\/m\/new-task\/?$/.test(hash)) return { page: "m-new-task" };
+  if (/^#\/m\/dispatch\/?$/.test(hash)) return { page: "m-dispatch" };
   if (/^#\/m\/specs\/?$/.test(hash)) return { page: "m-specs" };
   // 整段比對：spec（決定頁）與 specs（唯讀內頁）只差一個 s，不能互相誤判。
   const v = /^#\/m\/specs\/([^/]+)\/?$/.exec(hash);

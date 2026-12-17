@@ -33,6 +33,8 @@ describe("navModel：current 四格", () => {
     [{ page: "m-specs" }, "specs"],
     [{ page: "m-spec-view", name: "x" }, "specs"],
     [{ page: "m-more" }, null],
+    [{ page: "m-new-task" }, null],
+    [{ page: "m-dispatch" }, null],
   ];
   for (const [route, current] of cases) {
     it(`${route.page} → ${current ?? "無"}`, () => {

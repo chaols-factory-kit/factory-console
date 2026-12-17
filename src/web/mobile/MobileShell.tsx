@@ -35,6 +35,8 @@ export function tabOf(route: Route): Tab | null {
       return "specs";
     case "m-learn":
     case "m-more":
+    case "m-new-task":
+    case "m-dispatch":
       return "more";
     default:
       return null;
