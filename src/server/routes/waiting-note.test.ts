@@ -31,6 +31,7 @@ interface Rec {
   code?: unknown;
   human?: unknown;
   reason?: unknown;
+  cause?: unknown;
 }
 function setup(records: Rec[], name: string) {
   const p = join(dir, name);
@@ -91,20 +92,40 @@ describe("toTask 的 waiting_note", () => {
     expect(t?.waiting_note).toBeUndefined();
   });
 
-  it("reason 取第一行、去空白；超過 80 字截斷補「…」", () => {
-    const long = "字".repeat(100);
+  it("reason 取第一行、去空白；超過 300 字截斷補「…」；一百五十字原樣", () => {
+    const long = "字".repeat(350);
     const p = setup(
       [
         { number: 1, label: "fac-evidence", code: "held", human: false, reason: "  第一行  \n第二行" },
         { number: 2, label: "fac-evidence", code: "held", human: false, reason: long },
-        { number: 3, label: "fac-evidence", code: "held", human: false, reason: "字".repeat(80) },
+        { number: 3, label: "fac-evidence", code: "held", human: false, reason: "字".repeat(300) },
+        { number: 4, label: "fac-evidence", code: "held", human: false, reason: "字".repeat(150) },
       ],
       "e.json",
     );
-    const [a, b, c] = build(p, [1, 2, 3].map((n) => issue(n, ["fac-evidence"])));
+    const [a, b, c, d] = build(p, [1, 2, 3, 4].map((n) => issue(n, ["fac-evidence"])));
     expect(a?.waiting_note?.reason).toBe("第一行");
-    expect(b?.waiting_note?.reason).toBe(`${"字".repeat(80)}…`);
-    expect(c?.waiting_note?.reason).toBe("字".repeat(80));
+    expect(b?.waiting_note?.reason).toBe(`${"字".repeat(300)}…`);
+    expect(c?.waiting_note?.reason).toBe("字".repeat(300));
+    expect(d?.waiting_note?.reason).toBe("字".repeat(150));
+  });
+
+  it("cause：字串照放；數字、空、沒有時沒有這個欄位", () => {
+    const p = setup(
+      [
+        { number: 1, label: "fac-evidence", code: "held", human: false, reason: "r", cause: "mismatch" },
+        { number: 2, label: "fac-evidence", code: "held", human: false, reason: "r", cause: 5 },
+        { number: 3, label: "fac-evidence", code: "held", human: false, reason: "r", cause: "" },
+        { number: 4, label: "fac-evidence", code: "held", human: false, reason: "r" },
+      ],
+      "cause.json",
+    );
+    const [a, b, c, d] = build(p, [1, 2, 3, 4].map((n) => issue(n, ["fac-evidence"])));
+    expect(a?.waiting_note?.cause).toBe("mismatch");
+    for (const t of [b, c, d]) {
+      expect(t?.waiting_note).toBeDefined();
+      expect("cause" in (t?.waiting_note ?? {})).toBe(false);
+    }
   });
 
   it("欄位型別不對不填；reason 不是字串當空字串", () => {
