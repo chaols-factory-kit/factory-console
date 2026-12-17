@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機任務頁方案</title>
+<style>
+  body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4f4f4;color:#161616}
+  .sw{padding:8px;display:flex;gap:6px;flex-wrap:wrap;background:#e0e0e0}
+  .sw button{min-height:44px;padding:0 10px}
+  .phone{max-width:390px;margin:0 auto;background:#fff;min-height:100vh;position:relative;padding-bottom:64px}
+  header{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #ddd;font-weight:600}
+  main{padding:12px}
+  .back{display:inline-flex;align-items:center;min-height:44px;color:#0f62fe;text-decoration:none}
+  h1{font-size:18px;margin:4px 0 8px;overflow-wrap:anywhere}
+  code{font:12px ui-monospace,monospace;background:#eee;padding:1px 4px}
+  .num{font-variant-numeric:tabular-nums}
+  dl{margin:0;display:grid;grid-template-columns:5.5em 1fr;gap:6px 8px}
+  dt{color:#6f6f6f;font-size:12px}
+  dd{margin:0;overflow-wrap:anywhere}
+  .badge{display:inline-block;padding:0 8px;border-radius:10px;font-size:13px;background:#e5f0ff}
+  .badge.major{background:#ffd7d9}
+  details{border-top:1px solid #ddd}
+  summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 inherit;margin:0 0 12px}
+  .gh{display:flex;align-items:center;min-height:44px;color:#0f62fe}
+  .err{color:#a2191f}
+  nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:390px;height:56px;border-top:1px solid #ddd;background:#fff;display:flex}
+  nav a{flex:1;display:flex;align-items:center;justify-content:center;font-size:12px;color:#525252}
+  nav a[aria-current]{font-weight:700;text-decoration:underline;color:#0f62fe}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="sw" id="sw"></div>
+<div class="phone">
+  <header><span>factory-console</span><span>🔔</span></header>
+  <main id="m"></main>
+  <nav><a href="#" aria-current="page">產線</a><a href="#">待決定</a><a href="#">已完成</a><a href="#">更新日誌</a><a href="#">更多</a></nav>
+</div>
+<script>
+const body = "## 廠主原話\n> 如果手機完全沒有的 我希望要有\n\n## 要什麼\n手機有自己的任務頁。現在在手機的產線頁與已完成頁點一筆任務，會開 GitHub。";
+const long = "很長的標題".repeat(14);
+const cases = {
+  "進行中":{n:1616,t:"手機有自己的任務頁",sev:"一般",where:"規格",wait:"規格第 1 道等你核准",state:"open",body,rel:["父任務：沒有","子任務：沒有","被擋住（等這幾筆）：#1607","擋住：沒有"]},
+  "標題很長":{n:1616,t:long,sev:"重要",where:"實作",wait:"沒有在等人",state:"open",body,rel:["父任務：沒有","子任務：#1701、#1702","被擋住：沒有","擋住：沒有"]},
+  "已完成":{n:1500,t:"手機頁內提示",sev:"一般",where:"上線（已關閉）",wait:"沒有在等人",state:"closed",body,rel:["父任務：#1607","子任務：沒有","被擋住：沒有","擋住：沒有"]},
+  "內文很長":{n:1616,t:"手機有自己的任務頁",sev:"重大",where:"審查",wait:"審查標出風險，等你看",state:"open",body:body.repeat(30),rel:["父任務：沒有","子任務：沒有","被擋住：沒有","擋住：沒有"]},
+  "沒有內文":{n:1616,t:"手機有自己的任務頁",sev:"一般",where:"分辨",wait:"沒有在等人",state:"open",body:"",rel:["父任務：沒有","子任務：沒有","被擋住：沒有","擋住：沒有"]},
+  "關聯讀不到":{n:1616,t:"手機有自己的任務頁",sev:"一般",where:"規格",wait:"規格第 1 道等你核准",state:"open",body,rel:null},
+  "讀取失敗":{fail:true},
+  "找不到":{missing:true}
+};
+const sw=document.getElementById("sw"),m=document.getElementById("m");
+function show(k){
+  const c=cases[k];
+  if(c.fail){m.innerHTML='<a class="back" href="#">‹ 產線</a><p class="err" role="alert">讀取失敗：HTTP 502 bad gateway</p><button style="min-height:44px">重試</button>';return}
+  if(c.missing){m.innerHTML='<a class="back" href="#">‹ 產線</a><p role="alert">找不到 #99999</p>';return}
+  const back=c.state==="closed"?"‹ 已完成":"‹ 產線";
+  m.innerHTML=`<a class="back" href="#">${back}</a>
+  <p><code class="num">#${c.n}</code></p>
+  <h1>${c.t}</h1>
+  <dl>
+    <dt>等級</dt><dd><span class="badge ${c.sev==="重大"?"major":""}">${c.sev}</span></dd>
+    <dt>現在在</dt><dd>${c.where}</dd>
+    <dt>在等什麼</dt><dd>${c.wait}</dd>
+  </dl>
+  <details><summary>內文</summary>${c.body===""?"<p>沒有內文</p>":"<pre>"+c.body+"</pre>"}</details>
+  <details><summary>關聯</summary>${c.rel===null?'<p class="err">讀不到關聯：HTTP 403</p>':c.rel.map(r=>"<p>"+r+"</p>").join("")}</details>
+  <details><summary>留言</summary><p>沒有留言</p></details>
+  <a class="gh" href="#">在 GitHub 看動作紀錄與完整內容 ↗</a>`;
+}
+Object.keys(cases).forEach((k,i)=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>show(k);sw.appendChild(b);if(i===0)show(k)});
+</script>
+</body>
+</html>
