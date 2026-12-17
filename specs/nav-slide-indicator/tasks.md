@@ -1,13 +1,14 @@
 # 實作任務 — nav-slide-indicator
 
-- [ ] 1. A. 桌面圓角底色滑動
-- [ ] 1.1 量位置的 hook
+- [x] 1. A. 桌面圓角底色滑動
+- [x] 1.1 量位置的 hook
   - 新增 `src/web/nav/useSlideIndicator.ts`，回傳 `style`、`visible`、`instant`
   - 只在現在那一格、待決定筆數、容器或那一格的尺寸變了才量，不在每次 render 量
   - 可觀察完成狀態：單元測試用寫死的 `offset*` 假值，換 `current` 後 `--ind-x`、`--ind-y`、`--ind-w`、`--ind-h` 是新那一格的值；`current` 為 null 時 `visible` 為 false；從 null 回來、第一次量到、新位置 `offsetTop` 不同三種情況 `instant` 為 true，同一行內為 false；`MainNav` 用相同 props 連續重畫 50 次，量位置的次數不增加
+  - _偏離原計畫：`--nav-slide-ms` 放在 `styles.css` 檔尾的 `:root`，不放第一個 `:root`，因為 contrast、state 兩支測試取檔裡第一個 `:root` 數變數。_
   - _Requirements: 1.1, 1.4, 1.5, 1.6, 1.7_
   - _Boundary: A. 桌面圓角底色滑動_
-- [ ] 1.2 標示元素與樣式
+- [x] 1.2 標示元素與樣式
   - `MainNav` 畫 `aria-hidden` 的標示元素，容器量到之後掛 `data-slide="on"`
   - `styles.css`：標示的樣式、約 0.2 秒 transition（時間用共用變數 `--nav-slide-ms`）、淡入淡出、`data-instant` 只留淡入、reduced-motion 關掉 transition；量到之後現在那一格自己的底色與 hover 底色改成透明
   - 可觀察完成狀態：測試看得到標示元素是 `aria-hidden`、不是連結；換頁後只有現在那一格有 `aria-current="page"`，換頁當下就是新的；沒量到時沒有 `data-slide="on"`，現在那一格保留自己的底色 class；CSS 斷言 reduced-motion 底下 `transition` 為 `none`；現有 `NavBar.test.tsx`、`TopBar.test.tsx` 照樣通過
