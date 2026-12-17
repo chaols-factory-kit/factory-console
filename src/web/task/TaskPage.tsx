@@ -24,6 +24,7 @@ import { Verify } from "./stations/Verify.tsx";
 import { DraftProvider } from "./DraftStore.tsx";
 import { Moved } from "./Moved.tsx";
 import { InfoRail } from "./InfoRail.tsx";
+import { InfoToggle } from "./InfoToggle.tsx";
 import { stationOfStep, stepHref } from "./stepHref.ts";
 import { stepLabel, StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
@@ -278,9 +279,9 @@ function TaskPageBody({
               />
             )}
           </div>
-          <aside className="three-col-right" data-block="info-rail" aria-label="資訊">
+          <InfoToggle>
             <InfoRail task={task} tasks={tasks} relation={relation} {...(relations ? { relations } : {})} queueCache={queueCache} />
-          </aside>
+          </InfoToggle>
         </div>
       </article>
     </DraftProvider>
