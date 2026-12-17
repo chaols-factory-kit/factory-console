@@ -3541,7 +3541,6 @@ svg.tabler-icon {
   font-weight: 700;
 }
 .banner.stale-banner {
-  margin-bottom: 12px;
   align-items: center;
 }
 .stale-line {
@@ -4433,8 +4432,8 @@ svg.tabler-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 橫幅三級的共用樣式。色碼只在這一組定義，底色用實色（banner.test.ts 量得到）。
-   重＝紅，中＝橘（額度用完用 out 紅），輕＝無框無底。 */
+/* 橫幅兩級的共用樣式。色碼只在這一組定義，底色用實色（banner.test.ts 量得到）。
+   重＝紅，中＝橘（額度用完用 out 紅）。 */
 :root {
   --banner-heavy-border: #c92a2a;
   --banner-heavy-bg: #fff5f5;
@@ -4448,9 +4447,6 @@ svg.tabler-icon {
   --banner-out-bg: #fff5f5;
   --banner-out-main: #a61e1e;
   --banner-out-sub: #8a3333;
-  --banner-light-bg: #ffffff;
-  --banner-light-main: #343a40;
-  --banner-light-sub: #5f6670;
 }
 :root[data-mantine-color-scheme="dark"] {
   --banner-heavy-border: #ff8787;
@@ -4465,9 +4461,6 @@ svg.tabler-icon {
   --banner-out-bg: #3b1d1f;
   --banner-out-main: #ffc9c9;
   --banner-out-sub: #ffa8a8;
-  --banner-light-bg: #1a1b1e;
-  --banner-light-main: #dee2e6;
-  --banner-light-sub: #a6a7ab;
 }
 .banner {
   display: flex;
@@ -4503,14 +4496,6 @@ svg.tabler-icon {
   --banner-main: var(--banner-out-main);
   --banner-sub: var(--banner-out-sub);
 }
-.banner-light {
-  --banner-bg: var(--banner-light-bg);
-  --banner-main: var(--banner-light-main);
-  --banner-sub: var(--banner-light-sub);
-  border: 0;
-  background: none;
-  padding: 0;
-}
 .banner-text {
   min-width: 0;
 }
@@ -4523,18 +4508,11 @@ svg.tabler-icon {
 .banner-heavy .banner-main {
   font-size: 16px;
 }
-.banner-light .banner-main {
-  font-size: 13px;
-  font-weight: 600;
-}
 .banner-sub {
   min-width: 0;
   color: var(--banner-sub);
   font-size: 13px;
   font-weight: 400;
-}
-.banner-light .banner-sub {
-  font-size: 12px;
 }
 /* 放在檔尾。loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
 @media (prefers-reduced-motion: reduce) {
@@ -4552,4 +4530,13 @@ svg.tabler-icon {
   .nav-slide[data-instant] {
     transition: none;
   }
+}
+/* 讀取占位塊的形狀。放在檔尾，不放在第一條 prefers-reduced-motion 之前。只有圓形用百分比，其餘形狀不用。 */
+.skel.pill {
+  border-radius: 9999px;
+}
+.skel.circle {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
 }

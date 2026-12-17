@@ -52,7 +52,7 @@ export function Header({
               <Badge key={l} className="label kind" variant="outline" color="grape" tt="none">{l}</Badge>
             ))}
             <span className="handling-kind" data-handling-kind={handling}>{HANDLING_NAME[handling]}</span>
-            <TaskHandlingNote task={task} handling={handling} />
+            {place === null ? null : <TaskHandlingNote task={task} handling={handling} />}
             <SeverityBadge severity={task.severity} />
             {place?.state === "waiting" ? <AgeBadge now={now} since={place.since} /> : null}
           </Group>

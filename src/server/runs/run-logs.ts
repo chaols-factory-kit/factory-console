@@ -13,7 +13,7 @@ import { readRunResult } from "../local/traces.ts";
 // 瀏覽器只給任務編號與第幾輪；檔名由這裡從目錄列出來，用寫死的樣式過濾。
 
 // 檔名樣式：<YYYYMMDD-HHMMSS>-<skill>-<任務>.jsonl／.log
-const NAME_RE = /^(\d{8}-\d{6})-(fac-[a-z0-9-]+)-(\d+)\.(jsonl|log)$/;
+export const NAME_RE =/^(\d{8}-\d{6})-(fac-[a-z0-9-]+)-(\d+)\.(jsonl|log)$/;
 export const MAX_LOG_LINE = 20000;
 const TRUNCATED = "…（已截斷）";
 
@@ -49,7 +49,7 @@ export const defaultReadTail: ReadTail = (path, maxBytes) => {
   }
 };
 
-function reasonOf(e: unknown): string {
+export function reasonOf(e: unknown): string {
   const code = (e as NodeJS.ErrnoException | undefined)?.code;
   if (code === "EACCES" || code === "EPERM") return "沒有讀取權限";
   if (code === "ENOENT") return "檔案讀到一半不見了";
@@ -59,7 +59,7 @@ function reasonOf(e: unknown): string {
 
 // 列出這一筆任務的輪（只認 .jsonl），依 stem 由舊到新。目錄不存在回空；讀不到丟錯。
 // 任務編號整數比對，不是子字串。
-function scanRuns(runsDir: string, task: number): { runs: RunFile[]; logs: Set<string> } {
+export function scanRuns(runsDir: string, task: number): { runs: RunFile[]; logs: Set<string> } {
   let names: readonly string[];
   try {
     names = listDirCached(runsDir).names;

@@ -259,6 +259,8 @@ export function createCachedSource(
     // 佇列變得快，不進快取，直接透傳。
     getMergeQueue: () => inner.getMergeQueue(),
     getQueueTrail: (pull) => inner.getQueueTrail(pull),
+    // 說明與檔案清單不進快取，直接透傳。
+    getPullDetail: (pull) => inner.getPullDetail(pull),
     listEvidence: (number) => inner.listEvidence(number),
     readEvidence: (number, path) => inner.readEvidence(number, path),
 

@@ -27,15 +27,14 @@ const MODES = {
   light: vars(":root"),
   dark: vars(':root[data-mantine-color-scheme="dark"]'),
 } as const;
-const LEVELS = ["heavy", "medium", "out", "light"] as const;
+const LEVELS = ["heavy", "medium", "out"] as const;
 
 describe("橫幅色彩值（R1.6、R2.3）", () => {
   for (const [mode, v] of Object.entries(MODES)) {
-    it(`${mode}：四組各有底色、主句色、次要色；重、中、額度用完另有框色`, () => {
+    it(`${mode}：三組各有底色、主句色、次要色、框色`, () => {
       for (const l of LEVELS) {
-        for (const k of ["bg", "main", "sub"]) expect(v[`${l}-${k}`], `${l}-${k}`).toBeDefined();
+        for (const k of ["bg", "main", "sub", "border"]) expect(v[`${l}-${k}`], `${l}-${k}`).toBeDefined();
       }
-      for (const l of ["heavy", "medium", "out"]) expect(v[`${l}-border`], `${l}-border`).toBeDefined();
     });
 
     for (const l of LEVELS) {
@@ -55,6 +54,14 @@ describe("橫幅色彩值（R1.6、R2.3）", () => {
       }
     }
     expect(css).not.toMatch(/border-left-width:\s*6px/);
+  });
+
+  it("橫幅自己沒有下方 margin，手機規格頁的間距在容器上", () => {
+    const rule = css.match(/^\.banner\.stale-banner\s*\{[^}]*\}/m)![0];
+    expect(rule).not.toMatch(/margin-bottom/);
+    expect(rule).toMatch(/align-items:\s*center/);
+    const mobileCss = readFileSync(join(import.meta.dirname, "..", "mobile", "mobile.css"), "utf8");
+    expect(mobileCss).toMatch(/\.m-spec-banners\s*\{[^}]*margin-bottom:\s*12px/);
   });
 
   it("ratio 量得出差別：淡灰對白低於 4.5", () => {

@@ -16,7 +16,7 @@ import type { EventContext } from "./events/context.ts";
 import { registerDispatchRoutes } from "./routes/dispatch.ts";
 import { createPlaywrightScreenshotter, type Screenshotter } from "./annotate/screenshot.ts";
 import { ACTION_ROUTES, NO_CREDENTIAL, registerActionRoutes } from "./routes/actions.ts";
-import type { Console } from "../shared/model.ts";
+import type { Console, StandingRuns } from "../shared/model.ts";
 import { registerLoadRoutes } from "./routes/load.ts";
 import { createNotifyCache } from "./notify/cache.ts";
 import { createMemo } from "./poll/memo.ts";
@@ -77,6 +77,8 @@ export interface AppOptions {
   readRunTail?: ReadTail;
   // 派工記的 dispatch-running.json 與動作紀錄的目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   standing?: { runningFile: string; traceDir: string; configFile?: string };
+  // 各站平常的快取實例。main.ts 注入，startServer 起好後預熱它；沒給就由路由自己建，不預熱。
+  standingCache?: { get(): StandingRuns["typical"] };
   // 用量頁讀的檔案與目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   usage?: UsageDirs;
   // 用量頁最後一區讀的報告目錄。由 main.ts 注入；沒給就讀不到。
@@ -223,7 +225,10 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.readRunTail ? { readTail: opts.readRunTail } : {}),
   });
   // 站內時間：只讀 dispatch-running.json 與動作紀錄，不依賴 reader。
-  registerStandingRoutes(app, { ...(opts.standing ? { dirs: opts.standing } : {}) });
+  registerStandingRoutes(app, {
+    ...(opts.standing ? { dirs: opts.standing } : {}),
+    ...(opts.standingCache ? { cache: opts.standingCache } : {}),
+  });
   // 用量：只讀記憶體與本機檔案，不依賴 reader，不打 GitHub。
   registerUsageRoutes(app, {
     source: opts.source,
