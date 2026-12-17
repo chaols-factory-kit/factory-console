@@ -2,13 +2,14 @@
 
 三塊都沒有畫面，驗證站不錄影，證據指向測試。順序：第 1 塊 → 第 2 塊 → 第 3 塊。
 
-- [ ] 1. 型別與合成
-- [ ] 1.1 型別
+- [x] 1. 型別與合成
+- [x] 1.1 型別
   - 新增 `src/shared/run-record.ts`：`RunRecordResult`、`RunRecord`、`RunStep`、`RunCall`、`StepTokens`，欄位照 design 6.1
   - 可觀察完成狀態：`npm run build` 型別檢查過；`RunRecordResult` 有 `ok`、`no-record`、`unreadable` 三個狀態；`alive` 只有 `running`、`gone`、`unknown`；`RunCall.error` 只有文字、`not-saved`、`null` 三種
   - _Requirements: 1.1, 3.1_
   - _Boundary: 型別與合成_
-- [ ] 1.2 讀檔、分步與費用
+- [x] 1.2 讀檔、分步與費用
+  - _偏離原計畫：規格寫 `StepTokens` 取 `usage` 的同名欄位，但 `.jsonl` 裡實際是 `input_tokens` 等原名。改成兩種名字都收，輸出照規格的四個欄位。`startedAt` 沒有加 `export`（任務只列三個），在 `run-record.ts` 裡放了一份同樣的小函式_
   - 新增 `src/server/runs/run-record.ts`，把 `run-logs.ts` 的 `scanRuns`、`NAME_RE`、`reasonOf` 加 `export`（內容不動）
   - 讀這一輪的 `.jsonl` 與 `.log`，各最多開一次，最大 1 MiB 取尾端，符號連結不跟，最後一行與中間壞行略過
   - 依 design 6.1 把 `tool_use` 歸到後一個 `turn`，同一步多指令放同組；最後一批沒有 `turn` 的步驟 `tokens` 是 `null`
@@ -17,7 +18,8 @@
   - 可觀察完成狀態：測試用一份有三步、其中一步下兩個指令的 `.jsonl`，得到三步，其中一步的 `calls` 有兩筆；各步 `cost_usd` 加總與 `result` 的總額差在 0.00001 美元內；刪掉最後的 `turn` 後那一步的 `tokens` 與 `cost_usd` 是 `null`；刪掉 `result` 事件後 `total`、`summary`、`outcome` 與每步 `cost_usd` 都是 `null`、步驟照列；最後一行截半時不報錯，少那一行
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 4.1, 4.2, 4.5, 7.2_
   - _Boundary: 型別與合成_
-- [ ] 1.3 錯誤訊息配對、遮憑證與兩個檔案都空
+- [x] 1.3 錯誤訊息配對、遮憑證與兩個檔案都空
+  - _偏離原計畫：規格說 `.log` 失敗行以 `  失敗：` 開頭，實際 `stream-view.py` 的 `say()` 會在前面加「時:分:秒」。辨認的樣式改成行首可有時間再接空白與 `失敗：`／`被擋：`，測試兩種寫法都釘住_
   - 依出現順序把 `.jsonl` 的失敗與被擋事件，對 `.log` 以 `  失敗：`、`  被擋：` 開頭的行；不用時間
   - 每個字串：去 ANSI → `maskSecrets` → 拿掉 worktree 路徑 → 截斷；回傳不帶 `.jsonl` 原始行
   - 兩個檔案都沒內容：有 Docker 的行就回 `source: "docker"`，否則回 `no-record` 與原因

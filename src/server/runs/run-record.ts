@@ -1,0 +1,292 @@
+import { join } from "node:path";
+import type { LogLine } from "../../shared/model.ts";
+import { RUN_LOG_MAX_BYTES } from "../../shared/run-log.ts";
+import type {
+  CallError,
+  RunAlive,
+  RunCall,
+  RunRecord,
+  RunRecordResult,
+  RunStep,
+  RunTotal,
+  StepTokens,
+} from "../../shared/run-record.ts";
+import { ANSI_RE } from "../docker/docker.ts";
+import { maskSecrets } from "../docker/mask.ts";
+import { INPUT_MAX_CHARS } from "../local/traces.ts";
+import { defaultReadTail, reasonOf, scanRuns, type ReadTail, type TailRead } from "./run-logs.ts";
+
+// 只讀。合成一輪的紀錄：.jsonl（動作、token、總額）加 .log（失敗訊息）加呼叫端給的 Docker 結果。
+// 這個檔案不碰 Docker、不寫檔、不刪檔。回傳不帶 .jsonl 的原始行。
+
+export const SUMMARY_MAX_CHARS = 4000;
+export const ERROR_MAX_CHARS = 2000;
+const CUT = "…";
+
+// 只用來算比例，不當帳單（design 6.1）。
+export const COST_WEIGHTS = { input: 1, output: 5, cache_creation: 1.25, cache_read: 0.1 } as const;
+
+// .log 失敗行的辨認（stream-view.py 的寫法）。行首可能有「時:分:秒」。
+// 前綴改了，錯誤訊息全部變 not-saved，不會報錯。
+export const LOG_FAIL_RE = /^(?:\d{2}:\d{2}:\d{2}\s+)?\s*(?:失敗|被擋)：(.*)$/;
+
+// 呼叫端給的「還在不在跑」與 Docker 退路。這個檔案不自己問 Docker。
+export interface RunStateInput {
+  alive: RunAlive;
+  // 兩個檔案都空時才會用到。null 或空陣列是 Docker 也沒有東西。
+  dockerLines: LogLine[] | null;
+}
+
+// 先去 ANSI，再遮憑證，再拿掉 worktree 路徑，最後截斷。遮在截之前：先截會把權杖切半。
+const WORKTREE_RES = [
+  /(?:\/[^\s"'`]*)?\/\.factory\/[^\s"'`]*?\/worktrees\/[^/\s"'`]+\//g,
+  /(?:\/[^\s"'`]*)?\/\.worktrees\/[^/\s"'`]+\//g,
+];
+
+export function cleanText(s: string, max: number): string {
+  let t = maskSecrets(s.replace(ANSI_RE, ""));
+  for (const re of WORKTREE_RES) t = t.replace(re, "");
+  return t.length > max ? t.slice(0, max) + CUT : t;
+}
+
+function num(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
+function tokensOf(usage: unknown): StepTokens | null {
+  if (usage === null || typeof usage !== "object") return null;
+  const u = usage as Record<string, unknown>;
+  // 接受 stream-view.py 帶來的原名（input_tokens…）與簡短名。缺的是 0。
+  return {
+    input: num(u.input_tokens ?? u.input),
+    output: num(u.output_tokens ?? u.output),
+    cache_read: num(u.cache_read_input_tokens ?? u.cache_read),
+    cache_creation: num(u.cache_creation_input_tokens ?? u.cache_creation),
+  };
+}
+
+function weightOf(t: StepTokens): number {
+  return (
+    t.input * COST_WEIGHTS.input +
+    t.output * COST_WEIGHTS.output +
+    t.cache_creation * COST_WEIGHTS.cache_creation +
+    t.cache_read * COST_WEIGHTS.cache_read
+  );
+}
+
+function startedAtOf(stem: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(stem);
+  if (m === null) return null;
+  const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [number, number, number, number, number, number];
+  const t = new Date(y, mo - 1, d, h, mi, s);
+  if (t.getFullYear() !== y || t.getMonth() !== mo - 1 || t.getDate() !== d || t.getHours() !== h) return null;
+  return Number.isNaN(t.getTime()) ? null : t.toISOString();
+}
+
+type Ev = Record<string, unknown>;
+
+// 切行、略過壞行。cutHead：只讀了尾端，第一個不完整的行丟掉。
+function parseEvents(bytes: Uint8Array, cutHead: boolean): Ev[] {
+  let text = Buffer.from(bytes).toString("utf8");
+  if (cutHead) {
+    const nl = text.indexOf("\n");
+    text = nl === -1 ? "" : text.slice(nl + 1);
+  }
+  const out: Ev[] = [];
+  for (const row of text.split("\n")) {
+    const line = row.trim();
+    if (line === "") continue;
+    try {
+      const v: unknown = JSON.parse(line);
+      if (v !== null && typeof v === "object" && !Array.isArray(v)) out.push(v as Ev);
+    } catch {
+      // 寫到一半的最後一行或中間的壞行：略過。
+    }
+  }
+  return out;
+}
+
+function failureTexts(bytes: Uint8Array, cutHead: boolean): string[] {
+  let text = Buffer.from(bytes).toString("utf8");
+  if (cutHead) {
+    const nl = text.indexOf("\n");
+    text = nl === -1 ? "" : text.slice(nl + 1);
+  }
+  const out: string[] = [];
+  for (const row of text.split("\n")) {
+    const m = LOG_FAIL_RE.exec(row.replace(/\r$/, "").replace(ANSI_RE, ""));
+    if (m !== null) out.push(m[1]!);
+  }
+  return out;
+}
+
+function inputText(v: unknown): string {
+  if (typeof v === "string") return v;
+  try {
+    return JSON.stringify(v) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+interface Built {
+  model: string | null;
+  outcome: RunRecord["outcome"];
+  summary: string | null;
+  total: RunTotal | null;
+  steps: RunStep[];
+}
+
+function build(events: Ev[], logFails: string[]): Built {
+  let model: string | null = null;
+  let outcome: RunRecord["outcome"] = null;
+  let summary: string | null = null;
+  let total: RunTotal | null = null;
+  let rawCost: number | null = null;
+  const steps: RunStep[] = [];
+  let pending: RunCall[] = [];
+  const byId = new Map<string, RunCall>();
+  const failedCalls: RunCall[] = [];
+
+  for (const ev of events) {
+    switch (ev.type) {
+      case "init":
+        if (typeof ev.model === "string") model = cleanText(ev.model, 200);
+        break;
+      case "tool_use": {
+        const call: RunCall = {
+          name: cleanText(typeof ev.name === "string" ? ev.name : "?", 100),
+          input: cleanText(inputText(ev.input), INPUT_MAX_CHARS),
+          status: "pending",
+          error: null,
+        };
+        pending.push(call);
+        if (typeof ev.id === "string") byId.set(ev.id, call);
+        break;
+      }
+      case "tool_result": {
+        const call = typeof ev.id === "string" ? byId.get(ev.id) : undefined;
+        if (call === undefined) break;
+        if (ev.is_error === true) {
+          call.status = ev.denied === true ? "blocked" : "failed";
+          failedCalls.push(call);
+        } else {
+          call.status = "ok";
+        }
+        break;
+      }
+      case "turn":
+        steps.push({ calls: pending, tokens: tokensOf(ev.usage), cost_usd: null, cost_approx: true });
+        pending = [];
+        break;
+      case "result": {
+        const failed = ev.is_error === true || ev.subtype !== "success";
+        outcome = failed ? "failure" : "success";
+        summary = typeof ev.result === "string" ? cleanText(ev.result, SUMMARY_MAX_CHARS) : null;
+        rawCost = typeof ev.total_cost_usd === "number" && Number.isFinite(ev.total_cost_usd) ? ev.total_cost_usd : null;
+        total = {
+          cost_usd: rawCost,
+          duration_ms: typeof ev.duration_ms === "number" && Number.isFinite(ev.duration_ms) ? ev.duration_ms : null,
+          tokens: tokensOf(ev.usage),
+        };
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  // 最後一批沒有 turn 的指令：一步，tokens 是 null。
+  if (pending.length > 0) steps.push({ calls: pending, tokens: null, cost_usd: null, cost_approx: true });
+
+  failedCalls.forEach((call, i) => {
+    const text = logFails[i];
+    const err: CallError = text === undefined ? { kind: "not-saved" } : { kind: "text", text: cleanText(text, ERROR_MAX_CHARS) };
+    call.error = err;
+  });
+
+  if (rawCost !== null) {
+    let sum = 0;
+    for (const s of steps) if (s.tokens !== null) sum += weightOf(s.tokens);
+    if (sum > 0) {
+      for (const s of steps) if (s.tokens !== null) s.cost_usd = (rawCost * weightOf(s.tokens)) / sum;
+    }
+  }
+  return { model, outcome, summary, total, steps };
+}
+
+function readOne(readTail: ReadTail, path: string): { read: TailRead | null; reason: string | null } {
+  try {
+    return { read: readTail(path, RUN_LOG_MAX_BYTES), reason: null };
+  } catch (e) {
+    return { read: null, reason: reasonOf(e) };
+  }
+}
+
+// 沒有這一輪回 null（路由回 404）。.jsonl 與 .log 各最多開一次。
+export function readRunRecord(
+  runsDir: string,
+  task: number,
+  n: number,
+  state: RunStateInput,
+  readTail: ReadTail = defaultReadTail,
+): RunRecordResult | null {
+  let scanned: ReturnType<typeof scanRuns>;
+  try {
+    scanned = scanRuns(runsDir, task);
+  } catch {
+    return { status: "unreadable", reason: "讀不到 .factory/runs/" };
+  }
+  if (!Number.isSafeInteger(n) || n < 1) return null;
+  const run = scanned.runs[n - 1];
+  if (run === undefined) return null;
+
+  const j = readOne(readTail, join(runsDir, `${run.stem}.jsonl`));
+  const l = scanned.logs.has(run.stem) ? readOne(readTail, join(runsDir, `${run.stem}.log`)) : { read: null, reason: null };
+
+  const events = j.read === null ? [] : parseEvents(j.read.bytes, j.read.size > j.read.bytes.length);
+  const logFails = l.read === null ? [] : failureTexts(l.read.bytes, l.read.size > l.read.bytes.length);
+  const logHasContent = l.read !== null && l.read.bytes.some((b) => b > 0x20);
+
+  if (events.length === 0 && !logHasContent) {
+    const docker = state.dockerLines;
+    if (docker !== null && docker.length > 0) {
+      return {
+        status: "ok",
+        record: {
+          station: run.station,
+          started_at: startedAtOf(run.stem),
+          model: null,
+          outcome: null,
+          summary: null,
+          total: null,
+          alive: state.alive,
+          source: "docker",
+          steps: [],
+          docker_lines: docker.map((x) => ({ at: x.at, text: cleanText(x.text, 20000) })),
+        },
+      };
+    }
+    const why = j.reason ?? l.reason;
+    return {
+      status: "no-record",
+      reason: why === null ? "兩個檔案都沒有內容，Docker 也沒有 log" : `${why}，Docker 也沒有 log`,
+    };
+  }
+
+  const b = build(events, logFails);
+  return {
+    status: "ok",
+    record: {
+      station: run.station,
+      started_at: startedAtOf(run.stem),
+      model: b.model,
+      outcome: b.outcome,
+      summary: b.summary,
+      total: b.total,
+      alive: state.alive,
+      source: "files",
+      steps: b.steps,
+      docker_lines: null,
+    },
+  };
+}
