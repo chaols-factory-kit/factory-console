@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機「更多」加即時用量</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1b1e; --mut:#5c5f66; --line:#dee2e6; --blue:#228be6; --yel:#e8a300; --red:#e03131; --ora:#e8590c; --bar:#e9ecef; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 system-ui,"Noto Sans TC",sans-serif; color:var(--fg); background:#f1f3f5; }
+  .ctl { padding:8px; display:flex; flex-wrap:wrap; gap:6px; background:#fff; border-bottom:1px solid var(--line); }
+  .ctl button { font:inherit; padding:6px 10px; min-height:36px; border:1px solid var(--line); background:#fff; border-radius:6px; }
+  .ctl button[aria-pressed="true"] { background:var(--fg); color:#fff; }
+  .phone { width:100%; max-width:390px; margin:12px auto; background:var(--bg); border:1px solid var(--line); min-height:640px; display:flex; flex-direction:column; }
+  .top { height:48px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-bottom:1px solid var(--line); font-weight:600; }
+  .main { flex:1; overflow:auto; }
+  .tabs { height:56px; display:flex; border-top:1px solid var(--line); }
+  .tabs span { flex:1; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--mut); }
+  .tabs span.on { color:var(--fg); font-weight:700; text-decoration:underline; }
+  .item { min-height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-bottom:1px solid var(--line); }
+  .item a { color:inherit; text-decoration:none; }
+  code, .num { font-family:ui-monospace,Menlo,monospace; font-variant-numeric:tabular-nums; }
+  .u-title { min-height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; font-weight:600; background:#f8f9fa; border-bottom:1px solid var(--line); }
+  .u-status { font-weight:400; color:var(--mut); }
+  .u-status.bad { color:var(--red); }
+  .u-row { padding:8px 12px; border-bottom:1px solid var(--line); min-height:44px; }
+  .u-line { display:flex; justify-content:space-between; gap:8px; }
+  .u-name { flex:none; }
+  .u-val { text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .u-sub { font-size:12px; color:var(--mut); }
+  .bar { height:6px; background:var(--bar); border-radius:3px; margin-top:4px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--blue); }
+  .warn .bar i { background:var(--yel); } .full .bar i { background:var(--red); } .stale .bar i { background:var(--ora); }
+  .warn .u-val { color:#9a6b00; } .full .u-val { color:var(--red); } .stale .u-sub.s { color:var(--ora); }
+  .fail .u-val { color:var(--red); }
+  .reload { min-height:44px; padding:0 12px; border:1px solid var(--line); background:#fff; border-radius:6px; font:inherit; }
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl" role="group" aria-label="情境"></div>
+<div class="phone">
+  <div class="top"><span>factory-console</span><span aria-hidden="true">🔔</span></div>
+  <div class="main" id="main"></div>
+  <div class="tabs"><span>產線</span><span>待決定</span><span>已完成</span><span>規格書</span><span class="on">更多</span></div>
+</div>
+<script>
+const S = {
+  "平常": { status:"執行中", rest:[1.2,5], gql:[0.4,5], workers:[2,4], cpu:[0.3], mem:[0.5], claude:"$145 · 374M tokens" },
+  "額度快用完": { status:"執行中", rest:[4.7,5], gql:[4.9,5], workers:[4,4], cpu:[0.8], mem:[0.9], claude:"$310 · 820M tokens" },
+  "額度用完＋GraphQL 過舊": { status:"執行中", rest:[5,5], gql:[5,5], gqlStale:true, workers:[4,4], cpu:[0.5], mem:[0.5], claude:"$310 · 820M tokens" },
+  "冷卻中": { status:"冷卻中 12 分", rest:[2,5], gql:[1,5], workers:[0,4], cpu:[0.1], mem:[0.3], claude:"$145 · 374M tokens" },
+  "閒置全零": { status:"閒置", rest:[0,5], gql:[0,5], workers:[0,4], cpu:[0.02], mem:[0.2], claude:"$0 · 0 tokens" },
+  "一行讀取失敗": { status:"執行中", rest:[1.2,5], gqlFail:true, workers:[2,4], cpu:[0.3], mem:[0.5], claude:"$145 · 374M tokens" },
+  "整份讀取失敗（保留上次）": { status:"讀取失敗", bad:true, rest:[1.2,5], gql:[0.4,5], workers:[2,4], cpu:[0.3], mem:[0.5], claude:"$145 · 374M tokens" },
+  "還沒讀到過": { none:"讀取中" },
+  "極端量": { status:"執行中", rest:[99.9,100], gql:[0.0004,100], workers:[128,128], cpu:[1], mem:[0.99], claude:"$12,345,678 · 98.7G tokens" },
+  "沒有並行上限": { status:"執行中", rest:[1.2,5], gql:[0.4,5], workers:[3,null], cpu:[0.3], mem:[0.5], claude:"$145 · 374M tokens" },
+  "有新版本": { status:"執行中", rest:[1.2,5], gql:[0.4,5], workers:[2,4], cpu:[0.3], mem:[0.5], claude:"$145 · 374M tokens", newVer:true }
+};
+const pct = (a,b)=>Math.min(100,Math.round(a/b*100));
+function row(name,val,sub,cls,p,extra){
+  return `<div class="u-row ${cls||""}"><div class="u-line"><span class="u-name">${name}</span><span class="u-val num">${val}</span></div>${sub?`<div class="u-sub num ${extra||""}">${sub}</div>`:""}${p==null?"":`<div class="bar" role="progressbar" aria-label="${name} 已使用" aria-valuenow="${p}"><i style="width:${p}%"></i></div>`}</div>`;
+}
+function quota(name,[u,l],sub,stale){
+  const cls = u>=l ? "full" : (l===5 && u>4.5) ? "warn" : stale ? "stale" : "";
+  return row(name, `${u}K / ${l}K`, sub, cls, pct(u,l)) .replace('class="u-sub num "','class="u-sub num s"');
+}
+function render(k){
+  const d=S[k]; let h="";
+  h+=`<div class="item"><a href="#">前情知識</a></div><div class="item"><span>亮暗切換</span><span>☀/☾</span></div><div class="item"><a href="#">電腦版</a></div>`;
+  if(d.none){ h+=`<div class="u-title"><span>即時用量</span><span class="u-status">${d.none}</span></div>`; }
+  else {
+    h+=`<div class="u-title"><span>即時用量</span><span class="u-status ${d.bad?"bad":""}">${d.status}</span></div>`;
+    const [w,p]=d.workers;
+    h+=row("工人", p?`${w} / ${p}`:`${w}`, "", "", p?pct(w,p):null);
+    h+=quota("REST", d.rest, "14:30 重置");
+    h+= d.gqlFail ? row("GraphQL","讀取失敗","","fail",null) : quota("GraphQL", d.gql, d.gqlStale?"14:30 重置 · 資料截至 13:05（過舊）":"14:30 重置", d.gqlStale);
+    h+=row("CPU", Math.round(d.cpu[0]*100)+"%","","",Math.round(d.cpu[0]*100));
+    h+=row("記憶體", Math.round(d.mem[0]*100)+"%","","",Math.round(d.mem[0]*100));
+    h+=row("Claude 今日", d.claude, "依 API 定價換算，非帳單；token 含重讀","",null);
+  }
+  h+=`<div class="item"><a href="#">版本 <code>12-17 11:20</code></a></div>`;
+  if(d.newVer) h+=`<div class="item"><span>新版本 <code>12-17 14:02</code></span><button class="reload">重新整理</button></div>`;
+  document.getElementById("main").innerHTML=h;
+  document.querySelectorAll("#ctl button").forEach(b=>b.setAttribute("aria-pressed", b.textContent===k));
+}
+const ctl=document.getElementById("ctl");
+Object.keys(S).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>render(k);ctl.appendChild(b);});
+render("平常");
+</script>
+</body>
+</html>

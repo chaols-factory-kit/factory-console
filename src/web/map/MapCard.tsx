@@ -145,8 +145,9 @@ export function MapCard({
   const sub = useSubtask(task);
   const note = sub.of === null ? "" : `，${ofNote(sub.of)}`;
   const stage = place?.box === "規格" ? (place.spec_stage ?? null) : null;
-  const stageText = stage === null ? null : `規格：${stage}`;
-  const label = `${full}，${levelName}${suffix}${note}${stageText === null ? "" : `，${stageText}`}`;
+  // 畫面上只寫標籤，框名已經是「規格」；報讀與提示照舊帶「規格：」，聽的人看不到外面的框。
+  const stageText = stage;
+  const label = `${full}，${levelName}${suffix}${note}${stage === null ? "" : `，規格：${stage}`}`;
   const source = place?.box === "待裁決" ? sourceText(task) : null;
   const className = `map-card ${BAR[level]}${place === null ? "" : ` ${place.state}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};

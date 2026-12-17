@@ -48,7 +48,7 @@
       "when": "all",
       "merge_method": "merge",
       "confirmed": { "quote": "整座工廠都開", "source": "Claude Code 對話，2026-12-08，回答 autopilot 的嚴重性提醒（之前定的：「難撤銷又大範圍 => 這個繼續卡住」「都合併」）", "at": "2026-12-08T01:27:53Z" },
-      "note": "開了就由派工替廠主過關卡：規格預先核准、證據貼上而 CI 全綠就合併 PR，接著照常上線。when 是 \"all\"（整座工廠）或 {\"labels\": [...]}（任務或它的父任務帶其中一個標籤）。照樣停的：風險說明落在難撤銷 × 大範圍、驗證站兩次比對不一致、fac-needs-info、fac-needs-decision、工人失敗或停下來、外迴圈。confirmed.quote 是廠主看過嚴重性之後確認的原話，空的就不生效。見腳手架的 docs/factory.md 5.5.6"
+      "note": "開了就由派工替廠主過關卡：規格預先核准、證據貼上而 CI 全綠就合併 PR，接著照常上線。when 是 \"all\"（整座工廠）或 {\"labels\": [...]}（任務或它的父任務帶其中一個標籤）。照樣停的：風險說明落在難撤銷 × 大範圍、驗證站重跑一次還是兩次比對不一致、fac-needs-info、fac-needs-decision、工人失敗或停下來、外迴圈。confirmed.quote 是廠主看過嚴重性之後確認的原話，空的就不生效。見腳手架的 docs/factory.md 5.5.6"
     }
   },
   "deploy": {

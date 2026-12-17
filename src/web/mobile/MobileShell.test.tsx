@@ -38,14 +38,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderShell(props: { route?: Route; pending?: number | null; info?: Console | null }): Promise<HTMLElement> {
+async function renderShell(props: { route?: Route; pending?: number | null; info?: Console | null; closedTask?: boolean }): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
     root.render(
       <Providers forceColorScheme="light">
-        <MobileShell info={props.info === undefined ? info : props.info} {...(props.route ? { route: props.route } : {})} pending={props.pending ?? null}>
+        <MobileShell info={props.info === undefined ? info : props.info} {...(props.route ? { route: props.route } : {})} closedTask={props.closedTask ?? false} pending={props.pending ?? null}>
           <p>內容</p>
         </MobileShell>
       </Providers>,
@@ -107,6 +107,20 @@ describe("底部分頁列", () => {
       expect(tabOf(route)).not.toBeNull();
     });
   }
+
+  it("m-task：開著的屬產線，已關的屬已完成，找不到時當進行中", async () => {
+    const route: Route = { page: "m-task", number: 5, raw: "5" };
+    expect(tabOf(route)).toBe("line");
+    expect(tabOf(route, false)).toBe("line");
+    expect(tabOf(route, true)).toBe("done");
+    expect(tabOf({ page: "m-line" }, true)).toBe("line");
+    for (const [closedTask, tab] of [[false, "產線"], [true, "已完成"]] as const) {
+      document.body.innerHTML = "";
+      const host = await renderShell({ route, closedTask });
+      expect(tabs(host)).toHaveLength(5);
+      expect(tabs(host).filter((a) => a.getAttribute("aria-current") === "page").map(label)).toEqual([tab]);
+    }
+  });
 
   it("桌面路由不屬於任何一格", async () => {
     const host = await renderShell({ route: { page: "home" } });
@@ -215,13 +229,19 @@ describe("更多頁的版本", () => {
     expect(host.querySelectorAll(".m-more-item")).toHaveLength(5);
   });
 
-  it("沒有新版本：沒有那一列；任何情況都沒有用量文字", async () => {
+  it("沒有新版本：沒有那一列；用量區在電腦版與版本之間，沒讀到時只有標題與讀取中", async () => {
     const v = verInfo(COMMIT_A);
     const host = await renderMore({ loaded: v, current: v });
     expect(host.textContent).not.toContain("重新整理");
-    for (const w of ["用量", "REST", "GraphQL", "CPU", "記憶體", "Claude", "tokens"]) expect(host.textContent).not.toContain(w);
-    const host2 = await renderMore({ loaded: verInfo(COMMIT_A), current: verInfo(COMMIT_B) });
-    for (const w of ["用量", "REST", "GraphQL", "CPU", "記憶體", "Claude", "tokens"]) expect(host2.textContent).not.toContain(w);
+    const usage = host.querySelector(".m-usage")!;
+    expect(usage.textContent).toContain("即時用量");
+    expect(usage.textContent).toContain("讀取中");
+    const el = host.querySelector(".m-more")!;
+    const kids = [...el.children];
+    const desktop = kids.findIndex((c) => c.textContent === "電腦版");
+    const ver = kids.findIndex((c) => c.textContent?.includes("版本"));
+    expect(kids.indexOf(usage)).toBe(desktop + 1);
+    expect(kids.indexOf(usage)).toBe(ver - 1);
   });
 
   it("每列至少 44px，沿用 .m-more-item", () => {

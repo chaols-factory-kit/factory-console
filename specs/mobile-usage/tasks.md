@@ -1,0 +1,24 @@
+# 實作任務 — mobile-usage
+
+- [x] 1. 手機用量區
+- [x] 1.1 模型多帶重置時間與資料截至時間
+  - `src/web/nav/usageMenuModel.ts` 的 `MeterRow` 加選填 `reset`、`asOf`
+  - REST、GraphQL 讀得到時帶 `reset`；GraphQL 過舊時帶 `asOf`；失敗與沒有資料不帶
+  - 可觀察完成狀態：`usageMenuModel` 的測試看得到上述三種情況，而且既有案例與電腦版 `UsageMenuSection` 的測試不改也全綠
+  - _Requirements: 2.4, 2.8, 5.1_
+  - _Boundary: 手機用量區_
+- [x] 1.2 手機用量區元件與放進「更多」
+  - 新增 `src/web/mobile/MobileUsageSection.tsx`，依 design 6.2 畫六行、狀態、進度條、重置與截至小字、Claude 兩句說明
+  - `MobileMore.tsx` 在「電腦版」與「版本」之間放它，資料用 `useUsageMenuContext().state`
+  - `mobile.css` 加樣式，每行高度不低於 44px，數字等寬
+  - 可觀察完成狀態：元件測試看得到六行依序、前五行有條而 Claude 沒有、黃紅與過舊警告色、單行 `讀取失敗` 其他照常、整份失敗標題旁 `讀取失敗` 且數字保留、從沒讀到 `讀取中`／`讀取失敗` 且沒有條、`parallel` 非正整數工人行沒有條、沒有任何按鈕與更新時間；`MobileMore` 其餘各列內容與順序不變
+  - 畫面對照 `ui/mobile-usage.html`；真瀏覽器的截圖由驗證站錄，實作站不產
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 3.1, 3.2, 3.3, 5.2, 5.3_
+  - _Boundary: 手機用量區_
+- [x] 1.3 手機停在「更多」才讀
+  - `App.tsx` 把 `useUsage(menuOpen)` 改成 `useUsage(menuOpen || (isMobile && rawRoute.page === "m-more"))`
+  - 請求預算測試放在 `src/web/mobile/` 底下
+  - 可觀察完成狀態：測試看得到進入 `m-more` 立刻讀一次、60 秒內不超過 7 次、離開後 60 秒內 0 次、離開時未回來的讀取被 abort、寬度 ≥ 640 在 `m-more` 路由不讀；`useUsage.test.tsx` 與 `UsageMenuSection.test.tsx` 照舊全綠
+  - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 5.1_
+  - _Boundary: 手機用量區_
+- 驗證站證據：手機寬度的「更多」頁錄到用量區（平常、額度用完、讀取失敗各一張），以及切到別頁再回來

@@ -6,6 +6,7 @@ import { StationList } from "../map/StationList.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { GithubLinks } from "./GithubLinks.tsx";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
+import { MobileStatusCards } from "./MobileStatusCards.tsx";
 
 interface MobileLineProps {
   banners?: MobileBannersProps;
@@ -29,6 +30,7 @@ export function MobileLine({ tasks, now, repo, failure, relations, banners }: Mo
   return (
     <GithubLinks repo={repo}>
       {bar}
+      <MobileStatusCards tasks={tasks} now={now} pollAt={banners?.readAt ?? null} {...(relations === undefined ? {} : { relations })} />
       <PipelineMap tasks={tasks} now={now} onPick={toggle} {...(relations === undefined ? {} : { relations })} />
       {shown === null ? null : <StationList name={shown} tasks={tasksInBox(tasks, shown)} now={now} kinds={kinds} />}
     </GithubLinks>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機版新任務與跑派工（草圖）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #eee; color: #161616; }
+  .bar { padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; background: #fff; border-bottom: 1px solid #ccc; font-size: 13px; align-items: center; }
+  .bar button { min-height: 32px; }
+  .phone { width: 375px; max-width: 100%; margin: 12px auto; background: #fff; border: 1px solid #aaa; min-height: 640px; display: flex; flex-direction: column; }
+  header { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-bottom: 1px solid #ddd; font-weight: 600; }
+  main { padding: 12px; flex: 1; }
+  nav { height: 56px; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid #ddd; font-size: 12px; text-align: center; align-items: center; }
+  nav b { text-decoration: underline; }
+  .hide { display: none; }
+  .row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+  .back { display: inline-block; min-height: 44px; line-height: 44px; color: #0f62fe; cursor: pointer; }
+  label { display: block; font-size: 14px; margin: 8px 0 4px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; min-height: 44px; }
+  textarea { min-height: 120px; }
+  .primary { width: 100%; min-height: 44px; margin-top: 12px; font-size: 16px; }
+  .err { color: #da1e28; margin-top: 8px; overflow-wrap: anywhere; }
+  .ok { margin-top: 8px; }
+  .confirm { border: 2px solid #f1c21b; background: #fcf4d6; padding: 10px; margin-top: 12px; }
+  .confirm .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .confirm button { min-height: 44px; }
+  .jobs { margin: 8px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+  .jobs li { min-height: 28px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span>頁：</span>
+  <button onclick="go('more')">更多</button>
+  <button onclick="go('new')">新任務</button>
+  <button onclick="go('dispatch')">跑派工</button>
+  <span>｜情況：</span>
+  <button onclick="st('newerr')">開任務失敗</button>
+  <button onclick="st('newok')">開任務成功</button>
+  <button onclick="st('confirm')">按了跑派工</button>
+  <button onclick="st('running')">派工進行中</button>
+  <button onclick="st('few')">派了 1 筆</button>
+  <button onclick="st('many')">派了很多筆</button>
+  <button onclick="st('none')">沒有派任何任務</button>
+  <button onclick="st('derr')">派工失敗</button>
+  <button onclick="st('long')">標題很長</button>
+</div>
+<div class="phone">
+  <header><span>Fac Console</span><span>鈴鐺</span></header>
+  <main>
+    <section id="p-more">
+      <div class="row"><a href="#" onclick="go('new');return false">新任務</a></div>
+      <div class="row"><a href="#" onclick="go('dispatch');return false">跑派工</a></div>
+      <div class="row"><a href="#">前情知識</a></div>
+      <div class="row"><span>亮暗切換</span><span>（選單）</span></div>
+      <div class="row"><a href="#">電腦版</a></div>
+      <div class="row"><span>版本 <code>12-17 02:39</code></span></div>
+    </section>
+
+    <section id="p-new" class="hide">
+      <a class="back" onclick="go('more')">‹ 更多</a>
+      <form onsubmit="return false">
+        <label for="t">標題</label>
+        <input id="t" value="">
+        <label for="b">內文</label>
+        <textarea id="b"></textarea>
+        <button class="primary" type="button" onclick="st('newok')">開任務</button>
+        <div id="newerr" class="err hide" role="alert">送出失敗：GitHub 回 403，沒有建立任務。標題與內文還在，可以再按一次。</div>
+        <div id="newok" class="ok hide" role="status">已開 <b>#1620</b>　<a href="#">在 GitHub 上看</a></div>
+      </form>
+    </section>
+
+    <section id="p-dispatch" class="hide">
+      <a class="back" onclick="go('more')">‹ 更多</a>
+      <button id="run" class="primary" type="button" onclick="st('confirm')">跑派工</button>
+      <div id="confirm" class="confirm hide" role="alertdialog" aria-label="確認跑派工">
+        <div>要跑派工嗎？會起工人、花額度。</div>
+        <div class="two"><button type="button" onclick="st('running')">跑</button><button type="button" onclick="st('cancel')">取消</button></div>
+      </div>
+      <p id="running" class="hide" role="status">派工進行中</p>
+      <div id="result" class="hide">
+        <h3 style="margin:12px 0 0">這一輪派了</h3>
+        <ul id="jobs" class="jobs"></ul>
+      </div>
+      <div id="derr" class="err hide" role="alert">送出失敗：派工起不來（連不到 server）</div>
+    </section>
+  </main>
+  <nav><span>產線</span><span>待決定</span><span>已完成</span><span>更新日誌</span><span id="tm"><b>更多</b></span></nav>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const show = (id, on) => $(id).classList.toggle('hide', !on);
+  function go(p) {
+    ['more','new','dispatch'].forEach((k) => show('p-' + k, k === p));
+    ['newerr','newok','confirm','running','result','derr'].forEach((k) => show(k, false));
+    $('run').disabled = false; $('run').textContent = '跑派工';
+  }
+  function jobs(list) {
+    $('jobs').innerHTML = list.length ? list.map((s) => '<li>' + s + '</li>').join('') : '<li style="list-style:none;margin-left:-20px">沒有派任何任務</li>';
+    show('result', true);
+  }
+  function st(s) {
+    if (s === 'newerr') { go('new'); show('newerr', true); $('t').value = '手機也要能開任務'; $('b').value = '內文還在'; return; }
+    if (s === 'newok') { go('new'); show('newok', true); $('t').value = ''; $('b').value = ''; return; }
+    if (s === 'long') { go('new'); $('t').value = '一個很長很長很長很長很長很長很長很長很長很長很長很長的標題會在輸入框裡捲動而不是撐破版面'; return; }
+    go('dispatch');
+    if (s === 'confirm') show('confirm', true);
+    if (s === 'cancel') { /* 回到按之前 */ }
+    if (s === 'running') { show('running', true); $('run').disabled = true; $('run').textContent = '派工進行中'; }
+    if (s === 'few') jobs(['#1614 fac-needs-spec → fac-spec']);
+    if (s === 'many') jobs(Array.from({length: 24}, (_, i) => '#' + (1600 + i) + ' fac-ready → fac-implement'));
+    if (s === 'none') jobs([]);
+    if (s === 'derr') show('derr', true);
+  }
+</script>
+</body>
+</html>

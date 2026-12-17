@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../App.tsx";
+import { Providers } from "../Providers.tsx";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+
+// 手機停在「更多」才讀 /api/usage（4.1–4.5）。掛真的 App，只換掉 fetch 與 setInterval 的時鐘。
+let mobile = true;
+let usageCalls: { signal: AbortSignal | undefined }[] = [];
+
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: mobile,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+});
+
+beforeEach(() => {
+  mobile = true;
+  usageCalls = [];
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("fetch", (input: unknown, init?: RequestInit) => {
+    const path = String(input).split("#")[0]!.split("?")[0]!;
+    if (path === "/api/usage") {
+      usageCalls.push({ signal: init?.signal ?? undefined });
+      // 一直沒回來：離開時要被 abort。
+      return new Promise<Response>(() => {});
+    }
+    return new Promise<Response>(() => {});
+  });
+});
+
+afterEach(() => {
+  expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function mount(hash: string): Promise<void> {
+  window.location.hash = hash;
+  const host = document.createElement("div");
+  document.body.append(host);
+  await act(async () => {
+    createTestRoot(host).render(
+      <Providers forceColorScheme="light">
+        <App />
+      </Providers>,
+    );
+  });
+}
+const goto = (hash: string): Promise<void> =>
+  act(async () => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+const tick = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+describe("手機停在更多頁才讀用量", () => {
+  it("進入立刻讀一次，60 秒內不超過 7 次", async () => {
+    await mount("#/m/more");
+    expect(usageCalls).toHaveLength(1);
+    await tick(60_000);
+    expect(usageCalls.length).toBeLessThanOrEqual(7);
+    expect(usageCalls.length).toBeGreaterThan(1);
+  });
+
+  it("離開後 60 秒內 0 次，離開時還沒回來的讀取被 abort", async () => {
+    await mount("#/m/more");
+    const before = usageCalls.length;
+    const last = usageCalls[before - 1]!;
+    expect(last.signal?.aborted).toBe(false);
+    await goto("#/m/learn");
+    expect(last.signal?.aborted).toBe(true);
+    await tick(60_000);
+    expect(usageCalls).toHaveLength(before);
+  });
+
+  it("停在別的手機頁不讀", async () => {
+    await mount("#/m/learn");
+    await tick(60_000);
+    expect(usageCalls).toHaveLength(0);
+  });
+
+  it("寬度 ≥ 640 在 m-more 路由不讀", async () => {
+    mobile = false;
+    await mount("#/m/more");
+    await tick(60_000);
+    expect(usageCalls).toHaveLength(0);
+  });
+});
