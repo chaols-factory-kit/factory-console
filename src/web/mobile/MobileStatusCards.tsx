@@ -1,3 +1,4 @@
+import { UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
@@ -25,7 +26,7 @@ export function MobileStatusCards({ tasks, now, pollAt = null, relations = { pha
     <>
       <section className="m-status-cards" aria-label="現況">
         {cards.map((c) => (
-          <button
+          <UnstyledButton
             key={c.key}
             type="button"
             data-cell={c.key}
@@ -41,7 +42,7 @@ export function MobileStatusCards({ tasks, now, pollAt = null, relations = { pha
                 {c.count}
               </span>
             )}
-          </button>
+          </UnstyledButton>
         ))}
       </section>
       {opened !== null && (
