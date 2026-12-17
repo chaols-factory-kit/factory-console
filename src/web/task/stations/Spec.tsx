@@ -86,7 +86,15 @@ export function Spec({
       ) : null}
       <section data-block="spec-docs" aria-label="規格文件">
         {feature === null ? (
-          <MText className="round-none">{waiting ? "" : "規格文件沒有讀（任務不在規格關卡）"}</MText>
+          waiting ? (
+            <MText className="round-none"></MText>
+          ) : spec.phase === "failed" ? (
+            <MText role="alert" className="round-none">{`讀不到規格：${spec.reason}`}</MText>
+          ) : spec.phase === "none" ? (
+            <MText className="round-none">這筆任務沒有規格。</MText>
+          ) : (
+            <MText className="round-none">讀取規格中</MText>
+          )
         ) : (
           <SpecDocs
             feature={feature}
@@ -96,7 +104,7 @@ export function Spec({
             screen={
               <div data-block="spec-ui" aria-label="畫面方案">
                 <List size="sm">{screenFiles(feature).map((f) => <List.Item key={f}>{f}</List.Item>)}</List>
-                <AnnotateEntry feature={feature} onDone={onSpecDone} />
+                {waiting ? <AnnotateEntry feature={feature} onDone={onSpecDone} /> : null}
               </div>
             }
           />
