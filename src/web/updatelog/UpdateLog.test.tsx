@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { SpecFeature } from "../../shared/model.ts";
 import type { EvidenceRef, UpdateLogItem } from "../../shared/update-log.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { ReadyRegistry, useIsReady } from "../ready/ReadyRegistry.tsx";
 import { TestShell } from "../testing.tsx";
 import { UpdateLog } from "./UpdateLog.tsx";
 import { UpdateLogDetail } from "./UpdateLogDetail.tsx";
@@ -540,6 +541,60 @@ describe("背景更新的顯示", () => {
     });
     expect(fn.mock.calls.length).toBe(calls);
     expect(host.querySelector('[role="status"]')).toBeNull();
+  });
+});
+
+describe("讀完標記（#1717）", () => {
+  function Probe(): React.ReactNode {
+    return <i data-testid="ready">{useIsReady() ? "yes" : "no"}</i>;
+  }
+  const mountReady = (): Promise<HTMLElement> =>
+    mountHost(
+      <ReadyRegistry routeKey="update-log">
+        <UpdateLog />
+        <Probe />
+      </ReadyRegistry>,
+    );
+  const ready = (host: HTMLElement): string => host.querySelector('[data-testid="ready"]')!.textContent ?? "";
+
+  it("背景更新中不算讀完，更新完才算", async () => {
+    vi.useFakeTimers();
+    let done = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ items: [item(1)], built_at: at(12, 16, 9), refreshing: !done, refresh_error: null })),
+    );
+    const host = await mountReady();
+    expect(host.querySelector('[role="status"]')!.textContent).toContain("更新中");
+    expect(ready(host)).toBe("no");
+    done = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(ready(host)).toBe("yes");
+  });
+
+  it("沒在更新：載入完就算讀完", async () => {
+    stubApi([item(1)]);
+    expect(ready(await mountReady())).toBe("yes");
+  });
+
+  it("重讀到上限還在更新：停止重讀時算讀完", async () => {
+    vi.useFakeTimers();
+    stubApi([item(1)], undefined, { refreshing: true });
+    const host = await mountReady();
+    expect(ready(host)).toBe("no");
+    for (let i = 0; i < 40; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+    }
+    expect(ready(host)).toBe("yes");
+  });
+
+  it("第一次就讀不到：算讀完", async () => {
+    stubApi(new Response("壞", { status: 502 }));
+    expect(ready(await mountReady())).toBe("yes");
   });
 });
 
