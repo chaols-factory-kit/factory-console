@@ -159,12 +159,14 @@ describe("MobileStatusCards", () => {
     expect(rows(host).map((a) => a.getAttribute("href")).sort()).toEqual(["#/task/5", "#/task/6"]);
   });
 
-  it("在 MobileLine 點一列，window.open 收到 GitHub 網址", async () => {
+  it("在 MobileLine 點一列，網址換成 #/m/task/42，不呼叫 window.open", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
+    window.location.hash = "#/m/line";
     const line = await render(<MobileLine tasks={[mkMajor(42, "某筆")]} now={NOW} repo="o/r" failure={null} />);
     await click(card(line, "major"));
     await click(rows(line)[0]!);
-    expect(open).toHaveBeenCalledWith("https://github.com/o/r/issues/42", "_blank", "noopener,noreferrer");
+    expect(open).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/m/task/42");
   });
 
   it("樣式表有 44 像素與標題折行", async () => {

@@ -42,6 +42,8 @@ export function navModel(route: Route, tasks: Task[] = []): NavView {
     case "m-spec-view":
       return { current: "specs", crumbs: [] };
     case "m-more":
+    case "m-new-task":
+    case "m-dispatch":
       return { current: null, crumbs: [] };
     case "update-log":
       return { current: "specs", crumbs: [] };

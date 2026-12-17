@@ -79,4 +79,23 @@ describe("readDispatchWaiting", () => {
       8: { label: "fac-evidence", code: "held", human: true, reason: "看差異圖" },
     });
   });
+
+  it("cause 只收字串，其他型別當作沒有", () => {
+    const p = write(
+      "cause.json",
+      JSON.stringify({
+        at: "t",
+        halt: false,
+        tasks: [
+          { number: 1, label: null, code: "held", human: false, reason: "r", cause: "mismatch", at: "t" },
+          { number: 2, label: null, code: "held", human: false, reason: "r", cause: 3, at: "t" },
+          { number: 3, label: null, code: "held", human: false, reason: "r", at: "t" },
+        ],
+      }),
+    );
+    const out = readDispatchWaiting(p);
+    expect(out[1]?.cause).toBe("mismatch");
+    expect("cause" in (out[2] ?? {})).toBe(false);
+    expect("cause" in (out[3] ?? {})).toBe(false);
+  });
 });

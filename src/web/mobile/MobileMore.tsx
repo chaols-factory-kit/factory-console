@@ -20,6 +20,12 @@ export function MobileMore({ onReload = reloadPage }: { onReload?: (() => void) 
   return (
     <section aria-label="更多" className="m-more" role="list">
       <div className="m-more-item" role="listitem">
+        <a href="#/m/new-task">新任務</a>
+      </div>
+      <div className="m-more-item" role="listitem">
+        <a href="#/m/dispatch">跑派工</a>
+      </div>
+      <div className="m-more-item" role="listitem">
         <a href="#/m/learn">前情知識</a>
       </div>
       <div className="m-more-item" role="listitem">

@@ -28,6 +28,8 @@ describe("neededKeys", () => {
     expect(neededKeys({ page: "m-specs" })).toEqual([]);
     expect(neededKeys({ page: "m-spec-view", name: "x" })).toEqual([]);
     expect(neededKeys({ page: "m-more" })).toEqual([]);
+    expect(neededKeys({ page: "m-new-task" })).toEqual([]);
+    expect(neededKeys({ page: "m-dispatch" })).toEqual([]);
     expect(neededKeys({ page: "m-task", number: 5, raw: "5" })).toEqual([]);
   });
   it("同輸入同輸出", () => {

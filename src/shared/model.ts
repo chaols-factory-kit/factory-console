@@ -290,7 +290,7 @@ export interface TimelineUsagePoint {
   tokens: number | null;
 }
 
-export type HaltReason = "github-quota" | "usage-limit" | "code-changed" | "max-starts" | "docker-down" | "github-app" | "other";
+export type HaltReason = "github-quota" | "usage-limit" | "code-changed" | "max-starts" | "docker-down" | "github-app" | "off-default-branch" | "other";
 
 export interface HaltSpan {
   from: string;
@@ -544,11 +544,13 @@ export interface DispatchStopped {
   reason: string | null;
 }
 
-// 派工等待檔裡這一筆任務的理由，經標籤比對才放上任務。reason 取第一行，最多 80 字。
+// 派工等待檔裡這一筆任務的理由，經標籤比對才放上任務。reason 取第一行，最多 300 字。
+// cause 是派工給的原因代號；沒有、不是字串、空字串時沒有這個欄位。
 export interface WaitingNote {
   code: string;
   human: boolean;
   reason: string;
+  cause?: string;
 }
 
 export interface Task {

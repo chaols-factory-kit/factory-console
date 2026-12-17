@@ -37,6 +37,9 @@ import { MobileDone } from "./mobile/MobileDone.tsx";
 import type { MobileBannersProps } from "./mobile/MobileBanners.tsx";
 import { MobileLine } from "./mobile/MobileLine.tsx";
 import { MobileHome,useSpecRefs, waitingCards } from "./mobile/MobileHome.tsx";
+import { MobileActionPage } from "./mobile/MobileActionPage.tsx";
+import { MobileDispatch } from "./mobile/MobileDispatch.tsx";
+import { MobileNewTask } from "./mobile/MobileNewTask.tsx";
 import { MobileMore } from "./mobile/MobileMore.tsx";
 import { MobileShell } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
@@ -304,11 +307,36 @@ function AppBody(): ReactNode {
       case "m-learn":
         return shell(<LearnPage lesson={rawRoute.lesson} />);
       case "m-task":
-        return shell(<MobileTask />, tasksReg);
+        return shell(
+          <MobileTask
+            tasks={ready === null ? null : pageTasks}
+            number={rawRoute.number}
+            raw={rawRoute.raw}
+            failure={mobileFailure(load)}
+            relations={relations}
+            repo={ready?.info.repo ?? ""}
+            onRetry={() => window.location.reload()}
+          />,
+          tasksReg,
+        );
       case "m-answer":
         return shell(<MobileAnswerRoute load={load} number={rawRoute.number} tasks={ready === null ? null : pageTasks} banners={mobileBanners} />, tasksReg);
       case "m-more":
         return shell(<MobileMore />, <ReadyWhen k="now" done />);
+      case "m-new-task":
+        return shell(
+          <MobileActionPage>
+            <MobileNewTask />
+          </MobileActionPage>,
+          <ReadyWhen k="now" done />,
+        );
+      case "m-dispatch":
+        return shell(
+          <MobileActionPage>
+            <MobileDispatch />
+          </MobileActionPage>,
+          <ReadyWhen k="now" done />,
+        );
       case "m-specs":
         return shell(<MobileSpecs />);
       case "m-spec-view":

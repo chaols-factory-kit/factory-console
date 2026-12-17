@@ -1,0 +1,302 @@
+// @vitest-environment jsdom
+import { MantineProvider } from "@mantine/core";
+import { readFileSync } from "node:fs";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Comment, Relations, Task } from "../../shared/model.ts";
+import type { RelationsState } from "../relations/useRelations.ts";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { MobileTask, sortedComments, type MobileTaskProps } from "./MobileTask.tsx";
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+});
+
+afterEach(() => {
+  expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function render(node: ReactNode): Promise<HTMLElement> {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createTestRoot(host);
+  await act(async () => root.render(<MantineProvider>{node}</MantineProvider>));
+  return host;
+}
+
+function comment(body: string, at: string, station: Comment["station"] = "實作"): Comment {
+  return { body, at, station, presumed: false, impersonated: false };
+}
+
+function mk(number: number, over: Partial<Task> = {}): Task {
+  return {
+    number,
+    title: `任務${number}`,
+    body: "",
+    state: "open",
+    status_labels: [],
+    kind_labels: [],
+    line: { waiting: [], waiting_items: [], stations: [], edges: [], current: null, previous_state: null, anomaly: false, anomaly_reasons: [], unknown_labels: [] },
+    label_events: [],
+    place: { box: "實作", state: "running", since: "2026-01-10T09:00:00Z" },
+    pulls: [],
+    severity: { level: "normal", labels: ["fac-sev-normal"], conflict: false },
+    ...over,
+  } as Task;
+}
+
+function rel(over: Partial<Relations> = {}): Relations {
+  return { status: "ok", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [], ...over };
+}
+
+const LOADING: RelationsState = { phase: "loading" };
+const loaded = (r: Record<number, Relations>): RelationsState => ({ phase: "loaded", status: "ok", relations: r });
+
+function props(over: Partial<MobileTaskProps> & { task?: Task } = {}): MobileTaskProps {
+  const task = over.task ?? mk(5);
+  return { tasks: [task], number: task.number, raw: String(task.number), failure: null, relations: loaded({ [task.number]: rel() }), repo: "acme/widgets", onRetry: () => {}, ...over };
+}
+
+const sec = (host: HTMLElement, k: string): HTMLDetailsElement => host.querySelector<HTMLDetailsElement>(`details[data-section="${k}"]`)!;
+
+describe("手機任務頁：第一屏", () => {
+  it("只有編號、標題、等級、現在在哪一站、在等什麼", async () => {
+    const host = await render(<MobileTask {...props({ task: mk(5, { title: "改按鈕" }) })} />);
+    const t = host.textContent!;
+    expect(t).toContain("#5");
+    expect(t).toContain("改按鈕");
+    expect(t).toContain("一般");
+    expect(t).toContain("實作");
+    expect(t).toContain("沒有在等人");
+    expect(host.querySelector(".handling-kind, .age-badge, [data-block]")).toBeNull();
+  });
+
+  it("等廠主時寫廠主要做什麼，多條用頓號", async () => {
+    const task = mk(5);
+    task.line.waiting = ["要你核准需求", "要你看證據"];
+    const host = await render(<MobileTask {...props({ task })} />);
+    expect(host.textContent).toContain("要你核准需求、要你看證據");
+  });
+
+  it("排隊中被別筆擋住寫在等 #N", async () => {
+    const task = mk(5, { place: { box: "實作", state: "queued", since: "2026-01-10T09:00:00Z", blocker_station: "實作" } as never });
+    const blocker = mk(3);
+    const host = await render(<MobileTask {...props({ task, tasks: [task, blocker], relations: loaded({ 5: rel({ blocked_by: [3] }), 3: rel() }) })} />);
+    expect(host.textContent).toContain("在等 #3");
+  });
+
+  it("等級是 null 與 conflict 各寫各的", async () => {
+    const none = await render(<MobileTask {...props({ task: mk(5, { severity: { level: null, labels: [], conflict: false } }) })} />);
+    expect(none.textContent).toContain("還沒有人標等級");
+    const bad = await render(<MobileTask {...props({ task: mk(6, { severity: { level: null, labels: ["a", "b"], conflict: true } }) })} />);
+    expect(bad.textContent).toContain("等級標籤互相矛盾");
+  });
+
+  it("很長的標題完整出現在文件裡", async () => {
+    const long = "很長的標題".repeat(80);
+    const host = await render(<MobileTask {...props({ task: mk(5, { title: long }) })} />);
+    expect(host.textContent).toContain(long);
+  });
+
+  it("返回連結是內容區第一個元素：開著連產線", async () => {
+    const host = await render(<MobileTask {...props()} />);
+    const first = host.querySelector(".m-task")!.firstElementChild as HTMLAnchorElement;
+    expect(first.textContent).toBe("‹ 產線");
+    expect(first.getAttribute("href")).toBe("#/m/line");
+  });
+
+  it("已關的寫已關閉，返回連已完成，在等一律沒有", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(mk(5)), { status: 200 })));
+    const task = mk(5, { state: "closed", place: null, slim: true } as never);
+    task.line.waiting = ["不該出現"];
+    const host = await render(<MobileTask {...props({ task })} />);
+    const back = host.querySelector(".m-task")!.firstElementChild as HTMLAnchorElement;
+    expect(back.textContent).toBe("‹ 已完成");
+    expect(back.getAttribute("href")).toBe("#/m/done");
+    expect(host.textContent).toContain("已關閉");
+    expect(host.textContent).toContain("沒有在等人");
+    expect(host.textContent).not.toContain("不該出現");
+  });
+});
+
+describe("手機任務頁：GitHub 連結", () => {
+  it("新分頁、noopener", async () => {
+    const host = await render(<MobileTask {...props()} />);
+    const a = host.querySelector<HTMLAnchorElement>("a.m-task-gh")!;
+    expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/issues/5");
+    expect(a.getAttribute("target")).toBe("_blank");
+    expect(a.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("repo 空時不畫", async () => {
+    const host = await render(<MobileTask {...props({ repo: "" })} />);
+    expect(host.querySelector("a.m-task-gh")).toBeNull();
+  });
+});
+
+describe("手機任務頁：三個收合區塊", () => {
+  it("預設都沒有 open，展開一個不影響另兩個", async () => {
+    const host = await render(<MobileTask {...props()} />);
+    for (const k of ["body", "relations", "comments"]) expect(sec(host, k).open).toBe(false);
+    await act(async () => {
+      sec(host, "relations").open = true;
+    });
+    expect(sec(host, "relations").open).toBe(true);
+    expect(sec(host, "body").open).toBe(false);
+    expect(sec(host, "comments").open).toBe(false);
+  });
+
+  it("三塊空的各寫沒有內文、沒有關聯、沒有留言", async () => {
+    const host = await render(<MobileTask {...props()} />);
+    expect(sec(host, "body").textContent).toContain("沒有內文");
+    expect(sec(host, "relations").textContent).toContain("沒有關聯");
+    expect(sec(host, "comments").textContent).toContain("沒有留言");
+  });
+
+  it("關聯列出父、子、被擋住、擋住別人；在清單裡的連手機任務頁，不在的只寫編號", async () => {
+    const task = mk(5);
+    const host = await render(
+      <MobileTask {...props({ task, tasks: [task, mk(1, { title: "母" })], relations: loaded({ 5: rel({ parent: 1, children: [8], blocks: [9] }) }) })} />,
+    );
+    const s = sec(host, "relations");
+    expect(s.querySelector('a[href="#/m/task/1"]')!.textContent).toBe("#1 母");
+    expect(s.textContent).toContain("#8");
+    expect(s.querySelector('a[href="#/m/task/8"]')).toBeNull();
+    expect(s.textContent).toContain("擋住別人");
+  });
+
+  it("關聯讀不到寫讀不到，不寫沒有關聯；讀取中寫讀取中", async () => {
+    const un = await render(<MobileTask {...props({ relations: loaded({ 5: rel({ status: "unreadable", reason: "逾時" }) }) })} />);
+    expect(sec(un, "relations").textContent).toContain("讀不到：逾時");
+    expect(sec(un, "relations").textContent).not.toContain("沒有關聯");
+    const nc = await render(<MobileTask {...props({ relations: { phase: "loaded", status: "no-credential", relations: {} } })} />);
+    expect(sec(nc, "relations").textContent).toContain("讀不到：沒有原因文字");
+    expect(sec(nc, "relations").textContent).not.toContain("沒有關聯");
+    const ld = await render(<MobileTask {...props({ relations: LOADING })} />);
+    expect(sec(ld, "relations").textContent).toContain("讀取中");
+  });
+
+  it("留言依時間由舊到新", () => {
+    const task = mk(5);
+    task.line.stations = [
+      { station: "分辨", comments: [comment("b", "2026-01-02T00:00:00Z", "分辨"), comment("d", "2026-01-04T00:00:00Z", "分辨")] },
+      { station: "實作", comments: [comment("a", "2026-01-01T00:00:00Z"), comment("c", "2026-01-03T00:00:00Z")] },
+    ] as never;
+    expect(sortedComments(task).map((c) => c.body)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("內文與留言當純文字畫，DOM 裡沒有那些元素", async () => {
+    const task = mk(5, { body: "<script>alert(1)</script><img src=x onerror=alert(2)>\n第二行" });
+    task.line.stations = [{ station: "實作", comments: [comment("<img src=x onerror=alert(3)> **粗**", "2026-01-01T00:00:00Z")] }] as never;
+    const host = await render(<MobileTask {...props({ task })} />);
+    expect(host.querySelector("script, img")).toBeNull();
+    expect(sec(host, "body").textContent).toContain("<script>alert(1)</script>");
+    expect(sec(host, "comments").textContent).toContain("<img src=x onerror=alert(3)> **粗**");
+    expect(host.querySelector("strong, b")).toBeNull();
+  });
+});
+
+describe("手機任務頁：只讀", () => {
+  it("沒有 button、form、textarea、input；不 import 動作紀錄與 log", async () => {
+    const host = await render(<MobileTask {...props()} />);
+    expect(host.querySelector("button, form, textarea, input, select")).toBeNull();
+    const src = readFileSync("src/web/mobile/MobileTask.tsx", "utf8");
+    for (const name of ["StationTabs", "Ask", "ActionDock", "ContainerLog"]) expect(src, name).not.toMatch(new RegExp(`import[^\\n]*\\b${name}\\b`));
+  });
+});
+
+describe("手機任務頁：讀取中、失敗、找不到", () => {
+  it("tasks 還沒讀完", async () => {
+    const host = await render(<MobileTask {...props({ tasks: null })} />);
+    expect(host.textContent).toContain("讀取中");
+    expect((host.querySelector(".m-task")!.firstElementChild as HTMLAnchorElement).getAttribute("href")).toBe("#/m/line");
+  });
+
+  it("失敗寫原因、有重試、不寫找不到；重試只呼叫 onRetry", async () => {
+    const onRetry = vi.fn();
+    const host = await render(<MobileTask {...props({ tasks: null, failure: "壞了", onRetry })} />);
+    expect(host.textContent).toContain("讀取失敗：壞了");
+    expect(host.textContent).not.toContain("找不到");
+    const buttons = host.querySelectorAll("button");
+    expect(buttons).toHaveLength(1);
+    await act(async () => buttons[0]!.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect((host.querySelector(".m-task")!.firstElementChild as HTMLAnchorElement).getAttribute("href")).toBe("#/m/line");
+  });
+
+  it("編號不在清單、網址不是編號：找不到", async () => {
+    const a = await render(<MobileTask {...props({ number: 99999, raw: "99999" })} />);
+    expect(a.textContent).toContain("找不到 #99999");
+    const b = await render(<MobileTask {...props({ number: null, raw: "abc" })} />);
+    expect(b.textContent).toContain("找不到 #abc");
+  });
+});
+
+describe("手機任務頁：請求預算", () => {
+  const closedTask = (): Task => mk(7, { state: "closed", place: null, slim: true } as never);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("開著的任務 fetch 0 次，推進 60 秒也不增加", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    await render(<MobileTask {...props()} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(f).toHaveBeenCalledTimes(0);
+  });
+
+  it("已關任務 fetch 1 次（/api/tasks/7），推進 60 秒不增加，內文與留言換成完整版", async () => {
+    const full = mk(7, { body: "完整內文" });
+    full.line.stations = [{ station: "實作", comments: [comment("完整留言", "2026-01-01T00:00:00Z")] }] as never;
+    const f = vi.fn(async () => new Response(JSON.stringify(full), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    const host = await render(<MobileTask {...props({ task: closedTask() })} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe("/api/tasks/7");
+    expect(sec(host, "body").textContent).toContain("完整內文");
+    expect(sec(host, "comments").textContent).toContain("完整留言");
+  });
+
+  it("已關任務完整版還沒到寫讀取中，失敗寫讀不到並可重試", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const pending = await render(<MobileTask {...props({ task: closedTask() })} />);
+    expect(sec(pending, "body").textContent).toContain("讀取中");
+    expect(sec(pending, "comments").textContent).toContain("讀取中");
+    document.body.innerHTML = "";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("爆了", { status: 500 })));
+    const failed = await render(<MobileTask {...props({ task: closedTask() })} />);
+    expect(sec(failed, "body").textContent).toContain("讀不到：爆了");
+    expect(sec(failed, "body").querySelector("button")!.textContent).toBe("重試");
+  });
+});
+
+describe("手機任務頁：樣式表", () => {
+  it("可按的東西 44px、折行、等寬數字", () => {
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-task-sec > summary\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.m-task \.m-task-retry\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.m-task-ref\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.m-task-title\s*\{[^}]*overflow-wrap:\s*anywhere/);
+    expect(css).toMatch(/\.m-task-num\s*\{[^}]*tabular-nums/);
+  });
+});
