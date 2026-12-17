@@ -218,6 +218,7 @@ const READERS: Record<string, string> = {
   "mobile/MobileTask.tsx": "已關的任務是精簡版：由 useFullTask 換成完整版，等待與失敗時不讀站；開著的任務是完整版。讀到空陣列時寫「沒有留言」，不丟錯",
   "map/runHold.ts": "只讀開著的任務（精簡版只有已關掉的）：先判 state 與 place；find 得 undefined 或 trace 是 null 時當沒有證據，不補",
   "task/TaskPage.tsx": "只對完整版：full.state 不是 ready（讀取中與失敗）時不畫分頁，也不讀站；找不到那一站時 StationFoot 當沒有紀錄",
+  "task/steps.ts": "只對完整版：左欄的步驟，來自任務頁的 task；find 得 undefined 或 trace 是 null 時當沒有失敗，不丟錯",
   "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",
   "task/stations/Triage.tsx": "只對完整版：掛在任務頁的分辨站，同 TaskPage；find 得 undefined 或沒有留言時寫沒有留言，不丟錯",
 };

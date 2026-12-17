@@ -1,14 +1,14 @@
 # 實作任務 — task-three-columns
 
-- [ ] 1. 步驟與網址
-- [ ] 1.1 步驟的狀態判定
+- [x] 1. 步驟與網址
+- [x] 1.1 步驟的狀態判定
   - 新增 `src/web/task/steps.ts`：`StepKey`、`StepStatus`、`Step`、`taskSteps`；把 `clickable` 的規則搬進來
   - 七種狀態、第 N 輪、要重走、子任務 K／N、規格沒有 `ui/` 時畫面標「不用走」，各有單元測試
   - 先查 `task.line.stations` 有沒有工人失敗的欄位；沒有就在 PR 內文「給其他任務」那一節寫明這一種暫時歸成哪一種
   - 可觀察完成狀態：單元測試涵蓋七種狀態各一個案例；同一時間最多一步是 `running`；規格尚未讀到時畫面那一步能點。沒有畫面，驗證寫「沒有可操作的畫面」
   - _Requirements: 2.1, 2.3, 2.6, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10_
   - _Boundary: 步驟與網址_
-- [ ] 1.2 網址對照
+- [x] 1.2 網址對照
   - 新增 `src/web/task/stepHref.ts`；改 `src/web/route.ts`，認得 `body` 與 `spec/<份>`，舊網址與 `intake` 別名照舊，認不得的仍是 `"unknown"`
   - 可觀察完成狀態：`route.test.ts` 有 `#/task/12/body`、`#/task/12/spec/requirements`、`/spec/ui`、`/spec/design`、`/spec/tasks`、`#/task/12/spec`、`#/task/12/intake`、`#/task/12/trace` 的案例，既有案例照樣綠；`stepHref` 與 `parseRoute` 互轉測過
   - _Requirements: 4.1, 4.2, 4.4_

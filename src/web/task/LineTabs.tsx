@@ -2,13 +2,11 @@ import { UnstyledButton } from "@mantine/core";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { STATION_META, type StationKey, type StationState } from "../../shared/task-stations.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { clickable } from "./steps.ts";
 import { Blocked, Collapsed, Done, type IconComponent, LoadWait, StateRunning, StateWaiting } from "../icons/index.ts";
 
-// 能點的站：走過、現在、等你決定。還沒走到與不用走的不能點。
-// 例外：規格站跳過了也能點，裡面唯讀地寫規格或「這筆任務沒有規格」（task-spec-always）。
-export function clickable(s: StationState): boolean {
-  return s.status === "walked" || s.status === "current" || s.status === "waiting" || (s.key === "spec" && s.status === "skipped");
-}
+// 規則搬到 steps.ts，這裡轉出去，舊的引用照舊能用。
+export { clickable };
 
 const MARK: Record<StationState["status"], IconComponent> = {
   walked: Done,

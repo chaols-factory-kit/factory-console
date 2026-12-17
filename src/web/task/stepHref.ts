@@ -1,0 +1,41 @@
+import { STATION_KEYS, keyOfSegment, type StationKey } from "../../shared/task-stations.ts";
+import type { StepKey } from "./steps.ts";
+
+// 規格四份：網址片段對步驟。
+const SPEC_DOC_STEPS = {
+  requirements: "spec-requirements",
+  ui: "spec-ui",
+  design: "spec-design",
+  tasks: "spec-tasks",
+} as const;
+
+// 網址 #/task/<編號>/<seg>[/<doc>] 的後面兩段轉步驟。認不得回 "unknown"。
+// 舊網址 spec 與 intake 照舊。doc 只有 spec 認。
+export function stepOfSegments(seg: string, doc?: string): StepKey | "unknown" {
+  if (doc !== undefined) {
+    if (seg !== "spec") return "unknown";
+    return Object.hasOwn(SPEC_DOC_STEPS, doc) ? SPEC_DOC_STEPS[doc as keyof typeof SPEC_DOC_STEPS] : "unknown";
+  }
+  if (seg === "body") return "body";
+  return keyOfSegment(seg) ?? "unknown";
+}
+
+// 步驟轉網址。不帶步驟就開現在的站。
+export function stepHref(number: number, step?: StepKey): string {
+  if (step === undefined) return `#/task/${number}`;
+  if (step === "body") return `#/task/${number}/body`;
+  if (step.startsWith("spec-")) return `#/task/${number}/spec/${step.slice(5)}`;
+  return `#/task/${number}/${step}`;
+}
+
+// 還沒接上新畫面之前，TaskPage 只認站：規格四份開規格站，內文開現在的站（null）。
+export function pageStation(s: StepKey | "unknown" | null): StationKey | "unknown" | null {
+  return s === "unknown" || s === null ? s : stationOfStep(s);
+}
+
+// 步驟屬於哪一站。內文不屬於任何站。
+export function stationOfStep(step: StepKey): StationKey | null {
+  if (step === "body") return null;
+  if (step.startsWith("spec-")) return "spec";
+  return (STATION_KEYS as readonly string[]).includes(step) ? (step as StationKey) : null;
+}

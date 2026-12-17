@@ -13,6 +13,7 @@ import { Providers } from "../Providers.tsx";
 import { parseRoute } from "../route.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TaskPage } from "./TaskPage.tsx";
+import { pageStation } from "./stepHref.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -93,7 +94,7 @@ function Routed({ list, number, extra }: { list: Task[]; number: number; extra: 
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const station = r.page === "task" ? r.station : null;
+  const station = r.page === "task" ? pageStation(r.station) : null;
   return <TaskPage number={number} raw={String(number)} tasks={list} now="2026-01-01T00:00:00Z" repo="seed/example" station={station} {...extra} />;
 }
 
