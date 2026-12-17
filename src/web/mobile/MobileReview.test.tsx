@@ -264,6 +264,15 @@ describe("手機審查畫面：改動檔案", () => {
     expect(host.textContent).not.toContain("+x");
   });
 
+  it("檔案清單還在讀：畫占位，不寫讀取中", async () => {
+    stubFetch(() => new Promise<Response>(() => {}) as never);
+    const { host } = await render(task());
+    await open(host.querySelector("details.m-review-files")!);
+    const d = host.querySelector("details.m-review-files")!;
+    expect(d.textContent).not.toContain("讀取中");
+    expect(d.querySelector('[role="status"] .skel')).not.toBeNull();
+  });
+
   it("diff 讀失敗：寫原因", async () => {
     stubFetch(() => new Response("爛了", { status: 500 }));
     const { host } = await render(task());

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 import type { PollStamp } from "../poll/stamps.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { computeCards, type CellKey } from "../standing/cells.ts";
 import { useStationRuns } from "../standing/useStationRuns.ts";
@@ -51,7 +52,9 @@ export function MobileStatusCards({ tasks, now, pollAt = null, relations = { pha
           {opened.failed ? (
             <p className="m-card-empty">這張卡讀取失敗，列不出任務</p>
           ) : opened.loading === true ? (
-            <p className="m-card-empty">讀取中</p>
+            <div className="m-card-empty" role="status" aria-label="讀取中">
+              <Skel shape="pill" w="60%" h="1em" />
+            </div>
           ) : opened.items.length === 0 ? (
             <p className="m-card-empty">沒有任務</p>
           ) : (

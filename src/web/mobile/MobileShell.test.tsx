@@ -335,7 +335,7 @@ describe("更多頁的版本", () => {
     expect(host.textContent).not.toContain("重新整理");
     const usage = host.querySelector(".m-usage")!;
     expect(usage.textContent).toContain("即時用量");
-    expect(usage.textContent).toContain("讀取中");
+    expect(usage.querySelector('[role="status"] .skel')).not.toBeNull();
     const el = host.querySelector(".m-more")!;
     const kids = [...el.children];
     const desktop = kids.findIndex((c) => c.textContent === "電腦版");

@@ -112,11 +112,15 @@ describe("MobileUsageSection", () => {
 
   it("從沒讀到：讀取中／讀取失敗，沒有列、沒有條", async () => {
     const a = await show({ usage: null, stale: false });
-    expect(row(a, "status").textContent).toBe("讀取中");
+    expect(row(a, "status").textContent).toBe("");
+    expect(row(a, "status").getAttribute("role")).toBe("status");
+    expect(a.textContent).not.toContain("讀取中");
+    expect(row(a, "status").querySelector(".skel")).not.toBeNull();
     expect(a.querySelectorAll('[role="progressbar"]')).toHaveLength(0);
     expect(a.querySelector('[data-usage="rest"]')).toBeNull();
     const b = await show({ usage: null, stale: true });
     expect(b.querySelector('[data-usage="status"]')!.textContent).toBe("讀取失敗");
+    expect(b.querySelector(".skel")).toBeNull();
     expect(b.querySelectorAll('[role="progressbar"]')).toHaveLength(0);
   });
 

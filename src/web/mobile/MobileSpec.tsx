@@ -4,6 +4,8 @@ import { StaleBanner } from "../poll/StaleBanner.tsx";
 import type { PollStamp } from "../poll/stamps.ts";
 import type { Stale } from "../poll/usePoll.ts";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
+import { MobilePageSkel } from "./MobilePageSkel.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
 import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
@@ -42,7 +44,11 @@ function RelationList({ r }: { r: Relations }): ReactNode {
 
 function RelationBlock({ rel }: { rel: ReturnType<typeof relationOf> }): ReactNode {
   let inner: ReactNode;
-  if (rel.status === "loading") inner = <p>關聯讀取中</p>;
+  if (rel.status === "loading") inner = (
+      <div role="status" aria-label="讀取中">
+        <Skel shape="pill" w="60%" h="1em" />
+      </div>
+    );
   else if (rel.status === "no-credential") inner = <p>沒有憑證，讀不到關聯</p>;
   else if (rel.status === "unreadable") inner = <p>讀不到關聯{rel.reason ? `：${rel.reason}` : ""}</p>;
   else inner = <RelationList r={rel} />;
@@ -151,7 +157,7 @@ export function MobileSpec({
       <section>
         {top}
         {BACK}
-        <p>讀取中</p>
+        <MobilePageSkel />
       </section>
     );
   }
