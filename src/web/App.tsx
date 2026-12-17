@@ -310,6 +310,8 @@ function AppBody(): ReactNode {
         <ReadyWhen k="relations" done={relationsSettled} />
       </>
     );
+    // ready 之前，每一頁都在內容區畫電腦版同一個讀取畫面。讀失敗也停在這裡，沒有重試按鈕。
+    if (ready === null) return shell(<LoadingScreen state={load} />);
     switch (rawRoute.page) {
       case "m-spec":
         return shell(

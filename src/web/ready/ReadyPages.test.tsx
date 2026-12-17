@@ -229,9 +229,11 @@ describe("首頁（電腦與手機）", () => {
     expect(mark()).toBe("true");
   });
 
-  it("手機更多與前情知識：一進來就有", async () => {
+  it("手機更多與前情知識：讀取畫面時沒有，ready 到了就有", async () => {
     mobile = true;
     await mount("#/m/more");
+    expect(mark()).toBeNull();
+    await send(READY);
     expect(mark()).toBe("true");
     await goto("#/m/learn");
     expect(mark()).toBe("true");

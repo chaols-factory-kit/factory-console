@@ -1,7 +1,7 @@
 # 實作任務 — mobile-loading-parity
 
-- [ ] 1. P1 手機讀取畫面
-- [ ] 1.1 手機分支在 ready 之前畫讀取畫面
+- [x] 1. P1 手機讀取畫面
+- [x] 1.1 手機分支在 ready 之前畫讀取畫面
   - `src/web/App.tsx` 手機分支：`ready === null` 時，在 `MobileShell` 裡畫 `LoadingScreen`，傳 `useLoad` 的 `load`
   - `src/web/mobile/mobile.css`：`.m-main .loading-screen` 手機寬度樣式，只動 `.m-main` 底下
   - 改掉期待「讀取中」三個字或第一次打開失敗重試的舊測試
