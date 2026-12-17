@@ -42,6 +42,12 @@
   border: 0;
   padding: 0;
 }
+.update-log button.ul-thumb {
+  border: 1px solid var(--ul-line, #3a3c42);
+}
+.update-log button.ul-thumb:hover {
+  border-color: var(--ul-p);
+}
 .update-log :focus-visible,
 .ul-lb :focus-visible {
   outline: 2px solid var(--ul-p, #b197fc);
@@ -404,6 +410,10 @@ button.ul-thumb:hover {
 .ul-m {
   overflow-x: hidden;
   overflow-wrap: anywhere;
+}
+.ul-m.update-log {
+  padding-left: 0;
+  padding-right: 0;
 }
 .ul-m .ul-bar {
   flex-wrap: wrap;
