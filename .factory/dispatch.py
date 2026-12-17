@@ -245,6 +245,11 @@ IMPROVE_KEY = "improve"
 IMPROVE_SKILLS = ("fac-improve-triage", "fac-improve-spec", "fac-improve-implement",
                   "fac-improve-review", "fac-improve-verify")
 IMPROVE_TITLE = "派工提醒：外迴圈到期"
+IMAGE_TITLE = "派工提醒：工人映像重建失敗"
+# 上一次自己重建失敗的紀錄。在 tmp/ 底下，不進版本控制；不見了只是早一點再試一次。
+IMAGE_FILE = ".factory/tmp/dispatch-image.json"
+IMAGE_RETRY_MINUTES = 60
+IMAGE_TIMEOUT_SECONDS = 1200
 
 # autopilot：廠主看過嚴重性之後，讓派工替他過關卡（腳手架 2026-12-08）。
 # 設定在 factory.json 的 dispatch.autopilot。沒有廠主原話就不生效。
@@ -929,6 +934,80 @@ def sandbox_down(conf):
         return sandbox.pick(conf).down()
     except ValueError as e:
         return str(e)
+
+
+def fresh_image(factory: Path, conf):
+    """工人的映像跟 .factory/worker/ 不一致就先重建，再起工人（腳手架 #293）。
+
+    映像是做的那一刻的快照。改了 .factory/worker/ 而沒有人重建，工人一直用舊的，什麼提醒都沒有：
+    factory-console 有 309 輪的 log 因此全部是空的，三個關卡都過了。
+
+    重建失敗不停產線：舊的映像還在，照舊派，開一筆提醒，一小時後再試。
+    主 checkout 在預設分支上（前面看過），所以建進去的是合併過的版本。沒 commit 的改動不建。"""
+    if not container_skills(conf) or not (factory / ".factory" / "worker" / "Dockerfile").is_file():
+        return
+    last = load_json(factory, IMAGE_FILE)
+    if last.get("at"):
+        ago = datetime.now(timezone.utc) - datetime.strptime(last["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        if ago < timedelta(minutes=IMAGE_RETRY_MINUTES):
+            return
+    shown = git(["status", "--porcelain", "--", ".factory/worker"], factory, check=False)
+    if shown.returncode != 0 or shown.stdout.strip():
+        print("映像   .factory/worker/ 有沒 commit 的改動，不看映像新不新")
+        return
+    try:
+        done = subprocess.run([sys.executable, ".factory/ci.py", "build", "--if-stale"], cwd=factory,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              errors="replace", timeout=IMAGE_TIMEOUT_SECONDS)
+        code, out = done.returncode, done.stdout
+    except subprocess.TimeoutExpired:
+        code, out = 1, f"{IMAGE_TIMEOUT_SECONDS // 60} 分鐘還沒建完，停掉了"
+    lines = out.strip().splitlines()
+    if code == 0:
+        if lines:
+            print("映像   跟 .factory/worker/ 不一致，重建好了。下一個工人就用新的")
+            for line in lines:
+                if line.startswith("ci："):
+                    print(f"       {line[3:]}")
+        if last:
+            if last.get("issue"):
+                subprocess.run(["gh", "issue", "close", str(last["issue"]), "--comment", "派工：映像重建好了。"],
+                               cwd=factory, capture_output=True, text=True)
+            (factory / IMAGE_FILE).unlink(missing_ok=True)
+        return
+    print("映像   跟 .factory/worker/ 不一致，重建失敗。沿用舊的照樣派，一小時後再試。最後的輸出：")
+    for line in lines[-10:]:
+        print(f"       │ {line}")
+    (factory / IMAGE_FILE).parent.mkdir(parents=True, exist_ok=True)
+    save_json(factory, IMAGE_FILE, {"at": now_utc(),
+                                    "issue": last.get("issue") or remind_image(factory, lines[-20:])})
+
+
+def remind_image(factory: Path, tail):
+    """映像重建失敗，開一筆提醒。回編號；開不了回 None。已經有一筆開著就用那一筆。"""
+    open_ones = subprocess.run(
+        ["gh", "issue", "list", "--state", "open", "--search", f"{IMAGE_TITLE} in:title",
+         "--json", "number", "--jq", ".[].number"],
+        cwd=factory, capture_output=True, text=True,
+    )
+    if open_ones.returncode == 0 and open_ones.stdout.strip():
+        return open_ones.stdout.split()[0]
+    path = factory / ".factory" / "tmp" / "dispatch-image.md"
+    path.write_text(
+        "派工：`.factory/worker/` 改過了，工人的映像要重建，派工自己建失敗了。\n\n"
+        "產線沒有停，工人還在用**舊的**映像：這次改動對工人還沒有生效。派工每小時再試一次，好了會關掉這一筆。\n\n"
+        "要自己看就在主 checkout 跑 `python3 .factory/ci.py build --if-stale`。最後的輸出：\n\n"
+        "```\n" + "\n".join(tail) + "\n```\n", encoding="utf-8")
+    done = subprocess.run(
+        ["gh", "issue", "create", "--title", IMAGE_TITLE, "--label", "fac-needs-decision", "--body-file", str(path)],
+        cwd=factory, capture_output=True, text=True,
+    )
+    if done.returncode != 0 or not done.stdout.strip():
+        print(f"映像   提醒開不了：{done.stderr.strip()}")
+        return None
+    url = done.stdout.strip().splitlines()[-1]
+    print(f"映像   開了提醒 {url}")
+    return url.rsplit("/", 1)[-1]
 
 
 def still_alive(factory: Path, conf, key: str, rec) -> bool:
@@ -4448,6 +4527,8 @@ def main(argv):
                     break
                 settle(running, results)
                 continue
+            if action == "run":
+                fresh_image(factory, conf)
             if action == "run" and only is None:
                 with WRITE_LOCK:
                     merge_spec_prs(factory, outcomes)
