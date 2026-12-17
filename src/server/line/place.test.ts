@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Box, DispatchRecord, Place } from "../../shared/model.ts";
+import type { Box, DispatchRecord, Place, Station } from "../../shared/model.ts";
 import type { IssueRef, SpecFile, TimelineEvent } from "../source/types.ts";
 import { deriveLine } from "./derive.ts";
 import { derivePlace } from "./place.ts";
@@ -20,6 +20,7 @@ interface Case {
   timeline?: TimelineEvent[];
   specs?: SpecFile[];
   running?: boolean;
+  runningStation?: Station;
 }
 
 function specFile(issue: number, approvals: Record<string, { generated: boolean; approved: boolean }>, extra: object = {}): SpecFile {
@@ -56,7 +57,7 @@ function place(c: Case, number = 7): Place | null {
     account: null,
     traces: { get: () => [] },
   });
-  return derivePlace({ task: issue, statusLabels, line, timeline, specs, table, running: c.running ?? false });
+  return derivePlace({ task: issue, statusLabels, line, timeline, specs, table, running: c.running ?? false, runningStation: c.runningStation });
 }
 
 const labeled = (label: string, at: string): TimelineEvent => ({ type: "labeled", label, at, actor: "a" });
@@ -150,6 +151,20 @@ describe("跑中規則：只看 dispatch-running.json", () => {
 
   it("跑中的框不變：fac-review-flagged 在裡面時仍在審查關卡、是 running", () => {
     expect(place({ labels: ["fac-review-flagged"], running: true })).toMatchObject({
+      box: "審查關卡",
+      state: "running",
+    });
+  });
+
+  it("fac-review-flagged 而驗證站在跑：放驗證框、是 running", () => {
+    expect(place({ labels: ["fac-review-flagged"], running: true, runningStation: "驗證" })).toMatchObject({
+      box: "驗證",
+      state: "running",
+    });
+  });
+
+  it("fac-review-flagged 而跑的是別的站：仍在審查關卡", () => {
+    expect(place({ labels: ["fac-review-flagged"], running: true, runningStation: "審查" })).toMatchObject({
       box: "審查關卡",
       state: "running",
     });

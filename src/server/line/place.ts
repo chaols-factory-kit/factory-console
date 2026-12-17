@@ -11,6 +11,8 @@ export interface PlaceInput {
   table: DispatchTable;
   // 這筆任務在 dispatch-running.json 裡（有工人正在跑）。
   running: boolean;
+  // 正在跑的是哪一站（dispatch-running.json 的 skill 對到的站）。沒給或讀不出來就是不知道。
+  runningStation?: Station;
   // 這筆任務開著的 PR 排在合併佇列裡（isQueued）。沒給當 false。
   queued?: boolean;
 }
@@ -50,7 +52,8 @@ function boxOf(i: PlaceInput, label: string | undefined, spec: SpecJson | undefi
   if (i.line.anomaly) return "異常";
   if (label === undefined) return "分辨";
   if (label === "fac-needs-spec" && hasOpenGate(spec)) return "規格關卡";
-  if (label === "fac-review-flagged") return "審查關卡";
+  // 驗證站正在跑：卡片在驗證框。沒有人在跑（真的停下來等廠主）才留在審查關卡。
+  if (label === "fac-review-flagged") return i.running && i.runningStation === "驗證" ? "驗證" : "審查關卡";
   if (label === "fac-evidence") return "驗證關卡";
   if (label === "fac-needs-info") return "待補充";
   if (label === "fac-needs-decision") return "待裁決";

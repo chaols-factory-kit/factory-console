@@ -173,6 +173,7 @@ export function createLineContext(
       ),
     traces: () => readTraceIndex(traceDir),
     runningTasks: () => new Set(readRuns(standingDirs(config, root).runningFile).runs.map((r) => r.task)),
+    runningStations: () => new Map(readRuns(standingDirs(config, root).runningFile).runs.map((r) => [r.task, r.station])),
   };
 }
 
