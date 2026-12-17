@@ -92,7 +92,7 @@ async function mountAt(hash: string, useTasks: Task[] = tasks): Promise<HTMLElem
 }
 
 const waiting = (): Task => tasks.find((t) => t.state === "open" && t.place?.state === "waiting")!;
-const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"]')];
+const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"][data-station]')];
 
 describe("App 的任務頁路由", () => {
   it("#/task/<編號> 畫一排六格分頁，網址補成帶站名的，沒有拋錯", async () => {

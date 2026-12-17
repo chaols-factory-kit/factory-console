@@ -1,10 +1,10 @@
 import { Button, Text as MText } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { taskHandling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
 import { STATION_META, stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
+import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
 import { Now, type SpecState } from "../detail/Now.tsx";
 import { StationTabs } from "../detail/StationTabs.tsx";
@@ -22,10 +22,12 @@ import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
 import { Verify } from "./stations/Verify.tsx";
 import { DraftProvider } from "./DraftStore.tsx";
-import { clickable, LineTabs } from "./LineTabs.tsx";
 import { Moved } from "./Moved.tsx";
-import { taskStationHref } from "./stationHref.ts";
-import { TaskHead } from "./TaskHead.tsx";
+import { Relations } from "./Relations.tsx";
+import { stationOfStep, stepHref } from "./stepHref.ts";
+import { stepLabel, StepRail } from "./StepRail.tsx";
+import { taskSteps, type StepKey } from "./steps.ts";
+import { statusLine, ThreeColHead } from "./ThreeColHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
@@ -60,7 +62,7 @@ export interface TaskPageProps {
   // 這一筆是精簡版時，讀完整版的進度（useFullTask）。讀取中與失敗都不畫分頁。
   full?: { state: "ready" | "loading" | "failed"; reason: string | null; retry: () => void };
   // 網址帶的站：null 沒帶，"unknown" 帶了但認不得。選中的站由它決定，不是元件 state。
-  station?: StationKey | "unknown" | null;
+  station?: StepKey | "unknown" | null;
 }
 
 // 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
@@ -139,6 +141,14 @@ export function TaskPage({
 
 const PANEL_ID = "line-tabpanel";
 
+// 規格四份：步驟對 SpecDocs 的分頁（畫面那一份在 SpecDocs 叫 screen）。
+const DOC_OF_STEP: Partial<Record<StepKey, DocTab>> = {
+  "spec-requirements": "requirements",
+  "spec-ui": "screen",
+  "spec-design": "design",
+  "spec-tasks": "tasks",
+};
+
 function TaskPageBody({
   task: listed,
   tasks,
@@ -166,9 +176,8 @@ function TaskPageBody({
   spec: SpecState;
   onSpecDone: () => void;
   glossary: GlossaryState;
-  station: StationKey | "unknown" | null;
+  station: StepKey | "unknown" | null;
 }): ReactNode {
-  const settings = useGateSettingsContext();
   // 重新讀取換回來的那一筆（CacheNote 的「更新」）。
   const [fresh, setFresh] = useState<Task | undefined>(undefined);
   // queue 的讀取結果：切走再切回「上線」不重讀。換任務整頁重掛，ref 跟著清掉。
@@ -189,33 +198,39 @@ function TaskPageBody({
   const statusWaiting = stations.find((s) => s.status === "waiting")?.key ?? null;
   const current: StationKey = statusWaiting ?? states.current;
 
-  // 選中的站由網址決定。沒帶、認不得、指到不能點的站，都開現在的站。
-  const requested = station !== null && station !== "unknown" ? stations.find((s) => s.key === station) : undefined;
-  const requestedOk = requested !== undefined && clickable(requested);
-  const selected: StationKey = requestedOk ? (station as StationKey) : current;
+  const specFiles = spec.phase === "loaded" ? spec.feature : spec.phase === "loading" || spec.phase === "idle" ? "loading" : null;
+  const steps = useMemo(() => taskSteps(task, parent, kids, specFiles, now), [task, parent, kids, specFiles, now]);
+
+  // 選中的步驟由網址決定。沒帶、認不得、指到不能選的步驟，都開現在的站。
+  const requested = station !== null && station !== "unknown" ? steps.find((s) => s.key === station) : undefined;
+  const requestedOk = requested !== undefined && requested.selectable;
+  const selected: StepKey = requestedOk ? (station as StepKey) : current;
+  const selectedStation = stationOfStep(selected);
 
   // 指到還沒走到或不用走的站：開現在的站，上方寫「還沒走到…」。網址補成現在的站之後這一行還在。
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     if (requested !== undefined && !requestedOk) {
-      setNotice(`${requested.reason ?? "還沒走到"}：${STATION_META[requested.key].label}。先開${STATION_META[current].label}`);
+      const st = stationOfStep(requested.key);
+      const reason = stations.find((s) => s.key === st)?.reason ?? (requested.note === "" ? null : requested.note);
+      setNotice(`${reason ?? "還沒走到"}：${stepLabel(requested.key)}。先開${STATION_META[current].label}`);
     }
-  }, [requested, requestedOk, current]);
+  }, [requested, requestedOk, current, stations]);
 
-  // 網址要補成選中的站。用 replace，不新增歷史，上一頁回到產線頁。
+  // 網址要補成選中的步驟。用 replace，不新增歷史，上一頁回到產線頁。
   useEffect(() => {
-    if (station !== selected) window.location.replace(taskStationHref(task.number, selected));
+    if (station !== selected) window.location.replace(stepHref(task.number, selected));
   }, [station, selected, task.number]);
 
-  // 輪詢帶來新的「現在的站」，而廠主在看別的站：不跳，只出提示。
+  // 輪詢帶來新的「現在的站」，而廠主在看別的步驟：不跳，只出提示。
   const [seen, setSeen] = useState<StationKey>(current);
   useEffect(() => {
-    if (selected === current && seen !== current) setSeen(current);
-  }, [selected, current, seen]);
-  const moved = seen !== current && selected !== current ? current : null;
+    if (selectedStation === current && seen !== current) setSeen(current);
+  }, [selectedStation, current, seen]);
+  const moved = seen !== current && selectedStation !== current ? current : null;
 
-  const select = (key: StationKey): void => {
-    if (key !== selected) window.location.replace(taskStationHref(task.number, key));
+  const select = (key: StepKey): void => {
+    if (key !== selected) window.location.replace(stepHref(task.number, key));
   };
 
   // 等你決定掛在哪一站由 stationStates 判。判不出來（待補充或待裁決沒有來源）而任務在待決定清單裡，
@@ -225,39 +240,48 @@ function TaskPageBody({
 
   return (
     <DraftProvider>
-      <article className="decide" data-decide={task.number} data-station={selected}>
-        <TaskHead
+      <article className="decide three-col" data-decide={task.number} data-station={selectedStation ?? selected}>
+        <ThreeColHead
           task={task}
-          tasks={tasks}
-          relations={relations}
-          parent={parent}
+          repo={repo}
           parentNumber={parentNumber}
-          now={now}
-          handling={taskHandling(task, { settings, parent: () => parent })}
+          status={statusLine(task, steps, current)}
+          onStatus={() => select(current)}
           notice={notice}
         />
         <CacheNote task={task} now={now} onReloaded={setFresh} />
         {moved === null ? null : <Moved number={task.number} to={moved} />}
-        <div className="handling-tabs line-tabs" data-task-station={selected}>
-          <LineTabs stations={stations} selected={selected} onSelect={select} panelId={PANEL_ID} />
-          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel">
-            <Panel
-              station={selected}
-              waitingStation={waitingStation}
-              task={task}
-              tasks={tasks}
-              relation={relation}
-              relations={relations}
-              repo={repo}
-              parent={parent}
-              spec={spec}
-              onSpecDone={onSpecDone}
-              glossary={glossary}
-              queueCache={queueCache}
-              detailCache={detailCache}
-              lineCurrent={states.current}
-            />
+        <div className="three-col-body" data-task-station={selectedStation ?? selected}>
+          <nav className="three-col-left" aria-label="步驟">
+            <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
+          </nav>
+          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+            {selectedStation === null ? (
+              <pre className="task-head-body" data-block="task-body">{task.body}</pre>
+            ) : (
+              <Panel
+                station={selectedStation}
+                doc={DOC_OF_STEP[selected] ?? null}
+                waitingStation={waitingStation}
+                task={task}
+                tasks={tasks}
+                relation={relation}
+                relations={relations}
+                repo={repo}
+                parent={parent}
+                spec={spec}
+                onSpecDone={onSpecDone}
+                glossary={glossary}
+                queueCache={queueCache}
+                detailCache={detailCache}
+                lineCurrent={states.current}
+              />
+            )}
           </div>
+          {/* 右欄先放現有的「相關」，第 3 塊換成右欄各區。 */}
+          <aside className="three-col-right" data-block="info-rail" aria-label="資訊">
+            <Relations relation={relation} relations={relations} tasks={tasks} />
+          </aside>
         </div>
       </article>
     </DraftProvider>
@@ -267,6 +291,7 @@ function TaskPageBody({
 // 每一站先放沿用現有元件的最小面板（第 4、5 塊替換）。只畫選中的那一站，沒開的不掛載。
 function Panel({
   station,
+  doc,
   waitingStation,
   task,
   tasks,
@@ -282,6 +307,7 @@ function Panel({
   lineCurrent,
 }: {
   station: StationKey;
+  doc: DocTab | null;
   waitingStation: StationKey | null;
   lineCurrent: StationKey;
   task: Task;
@@ -330,7 +356,7 @@ function Panel({
   if (station === "spec") {
     return (
       <>
-        <Spec task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} login={login} onSpecDone={onSpecDone} />
+        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} login={login} onSpecDone={onSpecDone} />
         {dock}
       </>
     );
