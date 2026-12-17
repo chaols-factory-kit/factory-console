@@ -35,15 +35,17 @@
   - _Requirements: 3.6, 3.7, 4.3, 4.4, 7.3, 7.5_
   - _Boundary: 還在不在跑與 Docker 退路_
 
-- [ ] 3. 路由、初始資料與接線
-- [ ] 3.1 初始資料與 seed 版本
+- [x] 3. 路由、初始資料與接線
+- [x] 3.1 初始資料與 seed 版本
+  - _偏離原計畫：design 寫 `docker.json` 放事先寫好的 `alive` 與退路的行，沒說怎麼對到哪一輪。做成以檔名（不含副檔名）為鍵的單一檔。seed 版本與真的版本共用 `run-record.ts` 新匯出的 `composeRun`（已知是哪一輪時的合成），並把 `seed.ts` 的 `seedRuns` 加 `export`，輪的順序因此沿用 `index.json`_
   - 新增 `seed/run-records/`：成功、有失敗與被擋、正在跑、`.log` 空、兩個檔案都空（含事先寫好的 `docker.json`）各一輪，檔名沿用 `seed/run-logs/index.json` 的鍵；內容合成，不含真憑證與 `/home/` 路徑
   - 新增 `src/server/runs/run-record-seed.ts`：讀它，不呼叫 Docker
   - `scripts/seed-verify.mjs` 加一段：檢查這五種都有、沒有憑證樣式
   - 可觀察完成狀態：`npm run seed:verify` 綠，且拿掉其中任何一種會紅；測試從 `seed/run-records/` 列出來比，不寫死筆數；seed 模式下回的紀錄跟 `RunRecordResult` 型別一致，正在跑那一輪 `alive` 是 `running`
   - _Requirements: 6.1, 6.2, 6.3_
   - _Boundary: 路由、初始資料與接線_
-- [ ] 3.2 路由與接線
+- [x] 3.2 路由與接線
+  - _偏離原計畫：design 沒寫「兩個檔案都空才下 `logs`」怎麼不重開檔案。路由先用 `dockerLines: null` 合成一次，得到 `no-record` 且找得到容器才讀 Docker log 再合成一次，同一次請求的讀檔函式加一層記憶，檔案仍各只開一次。`run-record.ts` 另匯出 `startedAtOf`_
   - 新增 `src/server/routes/run-record.ts`：`GET /api/tasks/:number/runs/:n/record`，編號檢查同現有路由，`Cache-Control: no-store`；source 是 `seed` 走 3.1，否則走 1 與 2；`src/server/app.ts` 註冊它；`docs/tech-spec.md` 目錄結構與資料模型各補一列
   - 可觀察完成狀態：編號不合法回 400、沒有這一輪回 404「沒有這一輪」；任務沒有任何輪時 `/api/tasks/:number/runs` 仍回空清單；seed 模式下假的 `DockerRun` 一次都沒被叫；現有 `/runs` 與 `/runs/:n/log` 的既有測試不改、全綠；請求預算測試：一次請求 `.jsonl` 與 `.log` 各最多開一次、Docker 的 `ps`+`inspect` 最多一組、兩個檔案有內容時沒有 `logs`，超過就紅；`npm test`、`npm run build`、`npm run check:fs-reads` 全綠
   - _Requirements: 1.5, 6.3, 7.1, 7.2, 7.4, 7.5_

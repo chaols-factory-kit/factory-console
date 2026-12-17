@@ -11,6 +11,7 @@ import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import { registerRunLogRoutes } from "./routes/run-logs.ts";
+import { registerRunRecordRoutes } from "./routes/run-record.ts";
 import type { ReadTail } from "./runs/run-logs.ts";
 import type { EventContext } from "./events/context.ts";
 import { registerDispatchRoutes } from "./routes/dispatch.ts";
@@ -223,6 +224,14 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.runs ? { dirs: opts.runs } : {}),
     ...(opts.readRunTail ? { readTail: opts.readRunTail } : {}),
+  });
+  // 一輪的合成紀錄：只讀 .factory/runs/ 與 Docker 的 ps、inspect、logs。seed 模式不碰 Docker。
+  registerRunRecordRoutes(app, {
+    source: opts.source,
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(opts.runs ? { dirs: opts.runs } : {}),
+    ...(opts.readRunTail ? { readTail: opts.readRunTail } : {}),
+    ...(opts.docker ? { docker: opts.docker } : {}),
   });
   // 站內時間：只讀 dispatch-running.json 與動作紀錄，不依賴 reader。
   registerStandingRoutes(app, {

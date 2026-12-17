@@ -12,7 +12,7 @@ const STATIONS = new Set<string>(["分辨", "規格", "實作", "審查", "驗�
 const STEM_RE =/^\d{8}-\d{6}-fac-[a-z0-9-]+-\d+$/;
 const UNREADABLE: RunsResult = { status: "unreadable", reason: "初始資料讀不到" };
 
-interface SeedRun {
+export interface SeedRun {
   file: string;
   entry: Omit<RunEntry, "n">;
 }
@@ -37,7 +37,7 @@ function parseRun(raw: unknown): SeedRun | undefined {
 }
 
 // 這一筆任務的輪，最舊在前。沒有這筆任務的鍵就是沒有輪。壞掉回 null。
-function seedRuns(seedDir: string, task: number): SeedRun[] | null {
+export function seedRuns(seedDir: string, task: number): SeedRun[] | null {
   let data: unknown;
   try {
     data = readJsonCached(join(seedDir, "run-logs", "index.json"));
