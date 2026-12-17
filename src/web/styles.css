@@ -2817,6 +2817,36 @@ svg.tabler-icon {
 :root[data-mantine-color-scheme="dark"] .container-icon.bad .container-glyph {
   background: var(--mantine-color-red-4);
 }
+/* 存下來的 log：輪的選單與來源標籤 */
+.saved-runs {
+  margin-bottom: 12px;
+}
+.saved-source {
+  border-left-color: var(--mantine-color-blue-7);
+}
+.saved-run-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.saved-run-item {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--mantine-color-gray-5);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.saved-run-item[aria-pressed="true"] {
+  font-weight: 600;
+  border-color: var(--mantine-color-blue-7);
+  border-width: 2px;
+}
 .container-name {
   font-weight: 600;
   word-break: break-all;

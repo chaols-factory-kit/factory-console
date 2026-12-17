@@ -1,6 +1,7 @@
 import type { PlansResponse, SubmitBody } from "../shared/annotate.ts";
 import type { ContainersResult, EventResult, StandingRuns } from "../shared/model.ts";
 import type { QueueTrail } from "../shared/queue.ts";
+import type { RunLogResult, RunsResult } from "../shared/run-log.ts";
 import { isRemoved } from "./showcase/Removed.tsx";
 
 // 展示版的快照沒收這一條路徑：404，內容是 {removed}。不是讀 Docker 失敗。
@@ -23,6 +24,29 @@ export async function fetchContainers(number: number, opts: { fetch?: typeof fet
   const body = (await res.json()) as Partial<ContainersResult> | null;
   if (body?.status === "ok" && Array.isArray(body.containers)) return body as ContainersResult;
   if (body?.status === "unreadable" && typeof body.reason === "string") return body as ContainersResult;
+  throw new Error("回應讀不懂");
+}
+
+// 存下來的輪。只送任務編號。讀不到（網路、HTTP 錯誤、回應讀不懂）丟錯，由呼叫端寫原因，不寫成沒有。
+export async function fetchRuns(number: number, opts: { fetch?: typeof fetch } = {}): Promise<RunsResult> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/tasks/${number}/runs`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as Partial<RunsResult> | null;
+  if (body?.status === "ok" && Array.isArray(body.runs)) return body as RunsResult;
+  if (body?.status === "unreadable" && typeof body.reason === "string") return body as RunsResult;
+  throw new Error("回應讀不懂");
+}
+
+// 一輪的 log。只送任務編號與第幾輪。
+export async function fetchRunLog(number: number, n: number, opts: { fetch?: typeof fetch } = {}): Promise<RunLogResult> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/tasks/${number}/runs/${n}/log`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as Partial<RunLogResult> | null;
+  if (body?.status === "ok" && Array.isArray(body.lines)) return body as RunLogResult;
+  if (body?.status === "empty" || body?.status === "none") return body as RunLogResult;
+  if (body?.status === "unreadable" && typeof body.reason === "string") return body as RunLogResult;
   throw new Error("回應讀不懂");
 }
 

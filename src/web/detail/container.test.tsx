@@ -192,12 +192,11 @@ describe("ContainerSlot 六種狀態（R1、R5）", () => {
     const html = slot(loaded({ status: "ok", containers: [view({ log: { status: "ok", lines: [], total: 0, total_exceeds: false } })] }));
     expect(html).toContain("還沒有輸出");
   });
-  it("零個容器：副標題「沒有容器在跑」，灰色 –，說明跑完的容器不留 log", () => {
+  it("零個容器：副標題「沒有容器在跑」，不再說跑完的容器不留 log", () => {
     const html = slot(loaded({ status: "ok", containers: [] }));
     expect(html).toContain('class="heading-sub">沒有容器在跑<');
-    expect(html).toContain("–");
     expect(html).not.toContain("container-name");
-    expect(html).toContain("跑完的容器不留 log");
+    expect(html).not.toContain("跑完的容器不留 log");
   });
   it("讀不到 Docker：紅色 ! 加原因，說明不等於沒有，而且沒有「沒有容器在跑」", () => {
     const html = slot(loaded({ status: "unreadable", reason: "連不上 Docker" }));

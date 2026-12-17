@@ -100,7 +100,7 @@ describe("GateContainerAlertView", () => {
 
   it("只有第三種而且沒有容器：有那句話，沒有 log 區", () => {
     const html = draw(taskWith(["failure"]), ok([]));
-    expect(html).toContain("這一輪的容器已經不在，跑完的容器不留 log");
+    expect(html).toContain("這一輪的容器已經不在，log 在任務頁看存下來的檔案");
     expect(html).not.toContain("log-view");
     expect(html).not.toContain("container-card");
   });
