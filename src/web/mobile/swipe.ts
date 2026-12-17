@@ -86,13 +86,14 @@ function isEditable(el: Element): boolean {
  */
 export function findScroller(target: Element | null, dir: -1 | 1, root?: Element | null): ScrollerResult {
   for (let el = target; el; el = el.parentElement) {
+    // 外殼自己不算：它裡面的橫帶是三格寬，scrollWidth 永遠比它大，會把往左拖當成「還捲得動」。
+    if (el === root) break;
     if (isEditable(el)) return "blocked";
     if (el.scrollWidth > el.clientWidth) {
       const max = el.scrollWidth - el.clientWidth;
       const canScroll = dir < 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 0;
       if (canScroll) return "inner";
     }
-    if (el === root) break;
   }
   return "pager";
 }

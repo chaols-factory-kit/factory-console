@@ -113,6 +113,12 @@ describe("findScroller（R2.2、R2.4）", () => {
     // 在最右，往左拖
     expect(findScroller(leaf, -1, pane)).toBe("pager");
   });
+  it("外殼自己（橫帶比它寬）不算能捲的區塊，往左拖也回 pager", () => {
+    const root = box("div", 900, 300, 0);
+    const leaf = box("p", 10, 10, 0, root);
+    expect(findScroller(leaf, -1, root)).toBe("pager");
+    expect(findScroller(leaf, 1, root)).toBe("pager");
+  });
   it("沒有橫向區塊回 pager", () => {
     const pane = box("div", 300, 300, 0);
     expect(findScroller(box("p", 10, 10, 0, pane), -1, pane)).toBe("pager");
