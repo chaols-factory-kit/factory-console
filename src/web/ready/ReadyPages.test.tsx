@@ -274,7 +274,8 @@ describe("任務頁與決定頁", () => {
     await mount(`#/task/${IDLE.number}`);
     await send(READY, RELATIONS, ...SETTLED);
     await wait(30);
-    expect(document.body.textContent).toContain("讀取中");
+    expect(document.body.textContent).not.toContain("讀取中");
+    expect(document.querySelector('[data-block="queue-trail"] [role="status"][aria-label="讀取中"]')).not.toBeNull();
     expect(mark()).toBeNull();
     queue.release(json({ status: "ok", events: [], enqueued: 0, removed: 0 }));
     await wait(30);
@@ -300,7 +301,8 @@ describe("任務頁與決定頁", () => {
     pollAnswer = polled.handler;
     await mount("#/task/999");
     await send(READY, RELATIONS, ...SETTLED);
-    expect(document.body.textContent).toContain("讀取中");
+    expect(document.body.textContent).not.toContain("讀取中");
+    expect(document.querySelector('[data-decide="loading"] [role="status"][aria-label="讀取中"]')).not.toBeNull();
     expect(mark()).toBeNull();
     polled.release(json({ now: info.now, tasks: [OPEN], gaps: [] } satisfies PollResponse));
     await wait(30);

@@ -2,6 +2,7 @@ import { Card } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { Heading } from "../heading/Heading.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { REMOVED_TEXT } from "../showcase/Removed.tsx";
 import { ContainerCard } from "./ContainerCard.tsx";
 import { SavedRuns } from "./SavedRuns.tsx";
@@ -41,11 +42,15 @@ export function needsSavedRuns(state: ContainersState): boolean {
 }
 
 export function ContainerSlotView({ task, state, saved = NO_SAVED }: { task: Task; state: ContainersState; saved?: RunLogs }): ReactNode {
-  let sub = "正在讀容器";
+  // 還在讀：標題旁一條膠囊（aria-hidden），卡片裡兩條膠囊，外層只有卡片這一個 role="status"。
+  let sub: ReactNode = <Skel shape="pill" w="8em" />;
   let body: ReactNode = (
-    <Notice glyph="…" tone="none">
-      <div className="container-name">正在讀容器</div>
-    </Notice>
+    <div role="status" aria-label="讀取中">
+      <Notice glyph="…" tone="none">
+        <Skel shape="pill" w="40%" h="1em" />
+        <Skel shape="pill" w="70%" h="1em" />
+      </Notice>
+    </div>
   );
   if (state.phase === "removed") {
     sub = REMOVED_TEXT;

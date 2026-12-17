@@ -4,6 +4,7 @@ import type { RunEntry } from "../../shared/run-log.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Done, Failed } from "../icons/index.ts";
 import { StationName } from "../icons/StationName.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { formatTime } from "../time.ts";
 import { LogView } from "./LogView.tsx";
 import type { RunLogState, RunLogsState } from "./useRunLogs.ts";
@@ -28,7 +29,13 @@ function LogBody({ run, log }: { run: RunEntry; log: RunLogState | null }): Reac
   // 四句各自出現、不混：沒有存 log、讀不到（寫原因）、還沒有輸出、請求失敗。
   if (run.log === "none") return <p className="container-meta">這一輪沒有存 log</p>;
   if (run.log === "unreadable" && (log === null || log.phase !== "loaded")) return <p className="container-err">log 讀不到：檔案不是一般檔案</p>;
-  if (log === null || log.phase === "loading") return <p className="container-meta">正在讀 log</p>;
+  if (log === null || log.phase === "loading") {
+    return (
+      <div role="status" aria-label="讀取中">
+        <Skel w="100%" h="8em" />
+      </div>
+    );
+  }
   if (log.phase === "failed") return <p className="container-err">log 讀不到：{log.reason}</p>;
   const r = log.result;
   if (r.status === "none") return <p className="container-meta">這一輪沒有存 log</p>;
@@ -51,7 +58,12 @@ export function SavedRuns({
   if (state.phase === "idle") return lastRound === null ? null : <p className="container-meta">{lastRound}</p>;
   let body: ReactNode;
   if (state.phase === "loading") {
-    body = <p className="container-meta">正在讀存下來的 log</p>;
+    body = (
+      <div role="status" aria-label="讀取中">
+        <Skel shape="pill" w="60%" h="1.5em" />
+        <Skel w="100%" h="8em" />
+      </div>
+    );
   } else if (state.phase === "failed") {
     body = <p className="container-err">存下來的 log 讀不到：{state.reason}</p>;
   } else if (state.runs.status === "unreadable") {

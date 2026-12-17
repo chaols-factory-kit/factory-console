@@ -195,6 +195,21 @@ describe("7.2 審查與驗證", () => {
     expect(html.indexOf("diff --git a b")).toBeLessThan(html.indexOf("<textarea"));
   });
 
+  it("diff 還在讀畫占位、讀不到寫字、讀到畫 diff", () => {
+    const pull = task(110).pulls[0]!;
+    const loading = render(<Review pull={pull} diff={null} />);
+    expect(loading).toContain('role="status"');
+    expect(loading).toContain("skel");
+    expect(loading).not.toContain("diff 讀不到");
+    expect(loading).not.toContain("載入中");
+    const failed = render(<Review pull={pull} diff={null} diffFailed="500 壞了" />);
+    expect(failed).toContain("diff 讀不到：500 壞了");
+    expect(failed).not.toContain("skel");
+    const ok = render(<Review pull={pull} diff="diff --git a b" />);
+    expect(ok).toContain("diff --git a b");
+    expect(ok).not.toContain("skel");
+  });
+
   it("審查站的面板有審查區，沒有再畫一份「風險說明」區塊，而且「落在哪一格」是審查區第一行", () => {
     const html = panel(110, "審查");
     expect(html).not.toContain('class="risk-note"');

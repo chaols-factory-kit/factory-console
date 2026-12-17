@@ -14,6 +14,7 @@ import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { Removed } from "../showcase/Removed.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { ActionDock } from "./ActionDock.tsx";
 import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
@@ -30,6 +31,17 @@ import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
+
+// 整頁還沒讀到：標題一條膠囊、內容兩塊長方形。外層只有這一個 role="status"。
+function TaskPageSkel(): ReactNode {
+  return (
+    <div role="status" aria-label="讀取中">
+      <Skel shape="pill" w="40%" h="1.2em" />
+      <Skel w="100%" h="4em" />
+      <Skel w="100%" h="8em" />
+    </div>
+  );
+}
 
 export interface TaskPageProps {
   number: number | null;
@@ -79,7 +91,7 @@ export function TaskPage({
     if (loading) {
       return (
         <article className="decide" data-decide="loading">
-          <MText>讀取中</MText>
+          <TaskPageSkel />
         </article>
       );
     }
@@ -93,7 +105,7 @@ export function TaskPage({
     return (
       <article className="decide" data-decide={full.state}>
         {full.state === "loading" ? (
-          <MText>讀取中</MText>
+          <TaskPageSkel />
         ) : (
           <>
             <MText role="alert">{full.reason}</MText>

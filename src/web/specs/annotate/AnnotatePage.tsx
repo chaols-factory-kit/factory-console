@@ -4,6 +4,7 @@ import type { AnnotateMode, Pin, PlansResponse, SubmitBody } from "../../../shar
 import type { EventResult, SpecFeature } from "../../../shared/model.ts";
 import { getPlans, submitAnnotations } from "../../api.ts";
 import { SHOWCASE } from "../../showcase/flag.ts";
+import { Skel } from "../../skeleton/Skel.tsx";
 import { approvableGate } from "../ApprovalBar.tsx";
 import { AnnotationList, attachFiles, type Draft } from "./AnnotationList.tsx";
 import { useFrameMessages } from "./useFrameMessages.ts";
@@ -48,7 +49,14 @@ export function AnnotateEntry({
 
   if (!eligible) return null;
   if (error !== null) return <Text role="alert">{error}</Text>;
-  if (!plans || plans.plans.length === 0) return null;
+  if (plans === null) {
+    return (
+      <div role="status" aria-label="讀取中">
+        <Skel shape="pill" w="10em" h="2em" />
+      </div>
+    );
+  }
+  if (plans.plans.length === 0) return null;
   if (open) {
     return (
       <AnnotatePage
