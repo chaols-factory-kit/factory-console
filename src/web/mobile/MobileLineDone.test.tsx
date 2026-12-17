@@ -102,7 +102,7 @@ describe("手機產線頁", () => {
     expect(none.textContent).toContain("沒有任務");
   });
 
-  it("按一筆任務開 GitHub 新分頁，不進 #/task", async () => {
+  it("按一筆任務進手機任務頁，不開 GitHub，不進 #/task", async () => {
     const opener = vi.spyOn(window, "open").mockImplementation(() => null);
     window.location.hash = "#/m/line";
     const host = await mount(<MobileLine tasks={tasks} now={NOW} repo={REPO} failure={null} />);
@@ -111,10 +111,8 @@ describe("手機產線頁", () => {
     await act(async () => {
       a.click();
     });
-    expect(opener).toHaveBeenCalledTimes(1);
-    expect(opener.mock.calls[0]![0]).toBe("https://github.com/owner/repo/issues/1");
-    expect(opener.mock.calls[0]![1]).toBe("_blank");
-    expect(window.location.hash).toBe("#/m/line");
+    expect(opener).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/m/task/1");
     expect(host.querySelector("button.box-toggle")).toBeNull();
   });
 
@@ -146,17 +144,18 @@ describe("手機已完成頁", () => {
     expect(none.textContent).toContain("還沒有任務");
   });
 
-  it("按一筆任務開 GitHub 那一筆，兩種畫法都是", async () => {
+  it("按一筆任務進手機任務頁，兩種畫法都是，不開 GitHub", async () => {
     const opener = vi.spyOn(window, "open").mockImplementation(() => null);
     for (const relations of [LOADED(tasks), FLAT]) {
+      window.location.hash = "#/m/done";
       const host = await mount(<MobileDone tasks={tasks} repo={REPO} failure={null} relations={relations} />);
       const a = host.querySelector<HTMLAnchorElement>('a[href="#/task/3"]')!;
       expect(a).not.toBeNull();
       await act(async () => {
         a.click();
       });
-      expect(opener.mock.calls.at(-1)![0]).toBe("https://github.com/owner/repo/issues/3");
+      expect(window.location.hash).toBe("#/m/task/3");
     }
-    expect(opener).toHaveBeenCalledTimes(2);
+    expect(opener).not.toHaveBeenCalled();
   });
 });

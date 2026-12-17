@@ -532,6 +532,93 @@ button.m-status-card {
   right: 0;
 }
 
+/* 任務頁：只讀。標題與內文折行，不出現橫向捲軸；可按的東西不低於 44px。 */
+.m-task {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.m-task .m-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.m-task-title {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.m-task-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-task-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0 0 8px;
+}
+
+.m-task-facts dt {
+  font-weight: 700;
+}
+
+.m-task-facts dd {
+  margin: 0;
+}
+
+.m-task-gh {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.m-task .m-task-retry {
+  height: auto;
+  min-height: 44px;
+}
+
+.m-task-sec {
+  border-top: 1px solid #ced4da;
+}
+
+.m-task-sec > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.m-task-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.m-task-comments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-task-comment-head {
+  font-weight: 700;
+}
+
+.m-task-rel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-task-ref {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 /* 更多頁的即時用量區：每行至少 44px，數字等寬，長字單行省略。 */
 .m-usage-title {
   display: flex;
