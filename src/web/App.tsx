@@ -114,12 +114,23 @@ function MobileHomeRoute({
 }
 
 // 手機回答畫面：同一份 useLoad 的 tasks。還沒讀完寫讀取中。
-function MobileAnswerRoute({ load, number }: { load: LoadState; number: number | null }): ReactNode {
+// tasks 是重讀後的版本（pageTasks）；頁面不重掛，回答框的字與改判選項不會被洗掉。
+function MobileAnswerRoute({
+  load,
+  number,
+  tasks,
+  banners,
+}: {
+  load: LoadState;
+  number: number | null;
+  tasks: Task[] | null;
+  banners: MobileBannersProps;
+}): ReactNode {
   const failedLine = load.lines.find((l) => l.key === "tasks" && l.state === "fail") ?? (load.failed ? load.lines.find((l) => l.state === "fail") : undefined);
-  if (failedLine) return <MobileAnswer task={null} failure={failedLine.reason ?? "沒有原因文字"} number={number} />;
-  if (load.ready === null) return <p>讀取中</p>;
-  const task = number === null ? null : (load.ready.tasks.find((t) => t.number === number) ?? null);
-  return <MobileAnswer task={task} failure={null} number={number} />;
+  if (failedLine) return <MobileAnswer task={null} failure={failedLine.reason ?? "沒有原因文字"} number={number} banners={banners} />;
+  if (load.ready === null || tasks === null) return <p>讀取中</p>;
+  const task = number === null ? null : (tasks.find((t) => t.number === number) ?? null);
+  return <MobileAnswer task={task} failure={null} number={number} banners={banners} />;
 }
 
 // 手機產線頁與已完成頁：擋住進入的那一類失敗的原因；沒有失敗是 null。
@@ -179,8 +190,10 @@ function AppBody(): ReactNode {
   // 首頁、任務頁、決定頁共用同一個重讀，也自己算現在。其他頁不用。
   // 兩頁重讀不會洗掉輸入框的字：頁面不重掛，只是 tasks 換成新陣列。
   const onHome = ready !== null && route.page === "home" && !isMobile;
-  // 手機只有待決定頁與產線頁接重讀；其他手機頁不接，輸入框不會被洗掉。
-  const onMobileLive = ready !== null && isMobile && (rawRoute.page === "m-home" || rawRoute.page === "m-line");
+  // 手機只有待決定頁、產線頁、規格頁與答覆頁接重讀；其他手機頁不接。
+  // 規格頁與答覆頁的輸入框是元件自己的狀態，重讀只換資料不重掛，字不會被洗掉。
+  const onMobileLive =
+    ready !== null && isMobile && (rawRoute.page === "m-home" || rawRoute.page === "m-line" || rawRoute.page === "m-spec" || rawRoute.page === "m-answer");
   const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage"));
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
@@ -275,11 +288,20 @@ function AppBody(): ReactNode {
     );
     switch (rawRoute.page) {
       case "m-spec":
-        return shell(<MobileSpec key={rawRoute.name} name={rawRoute.name} tasks={ready?.tasks ?? null} relations={relations} />);
+        return shell(
+          <MobileSpec
+            key={rawRoute.name}
+            name={rawRoute.name}
+            tasks={ready === null ? null : pageTasks}
+            relations={relations}
+            banners={mobileBanners}
+            readAt={poll.polled ? poll.lastOk : null}
+          />,
+        );
       case "m-learn":
         return shell(<LearnPage lesson={rawRoute.lesson} />);
       case "m-answer":
-        return shell(<MobileAnswerRoute load={load} number={rawRoute.number} />, tasksReg);
+        return shell(<MobileAnswerRoute load={load} number={rawRoute.number} tasks={ready === null ? null : pageTasks} banners={mobileBanners} />, tasksReg);
       case "m-more":
         return shell(<MobileMore />, <ReadyWhen k="now" done />);
       case "m-specs":
