@@ -315,7 +315,7 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} waiting={waiting} login={login} />
+        <Review task={task} waiting={waiting} login={login} repo={repo} />
         {dock}
       </>
     );

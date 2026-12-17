@@ -30,8 +30,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 5.3_
   - _Boundary: P2 實作站畫面_
 
-- [ ] 3. P3 審查站提醒
-- [ ] 3.1 逐行讀 diff 的提醒
+- [x] 3. P3 審查站提醒
+- [x] 3.1 逐行讀 diff 的提醒
   - `Review.tsx` 多收 `repo`；`TaskPage.tsx` 把它傳進去。`task.severity.level === "major"` 時，風險說明之上畫「這一筆要逐行讀 diff」，連到編號最新那個 PR 的 `/files`，新分頁、`rel` 含 `noopener`
   - 可觀察完成狀態：畫面測試證明 `major` 有提醒且連結指向編號最大的 PR；`normal`、`notice`、`important`、`level: null`（含標籤矛盾）都沒有提醒；`major` 而沒有 PR 時只有字、沒有連結；這一塊不打任何新的 fetch。`npm test` 綠
   - 驗證站證據：用 seed 裡一筆重大的任務，錄到審查站最上面的提醒與連結
