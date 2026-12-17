@@ -29,8 +29,9 @@ export function countsOf(kinds: Map<number, BlockView>): QueuedCounts {
   return c;
 }
 
-// 「讀取中」與「讀取失敗」的字。有沒有憑證不影響卡片字；原因不抄讀取回來的文字（那是外面來的資料）。
-export function unknownNote(view: BlockView, _relations: RelationsInput): string {
-  if (view.kind === "pending") return "關聯讀取中";
+// 讀取失敗的字。還在讀回 null：畫面自己畫占位，不寫字。
+// 有沒有憑證不影響卡片字；原因不抄讀取回來的文字（那是外面來的資料）。
+export function unknownNote(view: BlockView, _relations: RelationsInput): string | null {
+  if (view.kind === "pending") return null;
   return "關聯讀取失敗";
 }
