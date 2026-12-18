@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { join, resolve } from "node:path";
+import { MantineProvider } from "@mantine/core";
 import { act, useEffect, useState } from "react";
 import type { Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Station, Task } from "../../shared/model.ts";
 import { keyOfStation, STATION_KEYS, stationStates, type StationKey } from "../../shared/task-stations.ts";
@@ -12,6 +14,8 @@ import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
 import { parseRoute } from "../route.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { StepRail } from "./StepRail.tsx";
+import type { Step } from "./steps.ts";
 import { TaskPage } from "./TaskPage.tsx";
 
 beforeAll(() => {
@@ -498,6 +502,51 @@ describe("讀取畫面（精簡版任務讀完整版）", () => {
     const gone = b.host.querySelector('[data-decide="not-found"]')!;
     expect(gone.textContent).toContain(`找不到 #${task.number}`);
     expect(gone.textContent).not.toContain("讀取失敗");
+  });
+});
+
+describe("左欄 stepper 結構", () => {
+  const mk = (key: Step["key"], status: Step["status"], note = "", selectable = true): Step => ({ key, status, note, selectable, round: null, redo: false });
+  const render = (steps: Step[], selected: Step["key"]): Document =>
+    new DOMParser().parseFromString(
+      renderToStaticMarkup(
+        <MantineProvider>
+          <StepRail steps={steps} selected={selected} onSelect={() => {}} panelId="p" />
+        </MantineProvider>,
+      ),
+      "text/html",
+    );
+  const steps: Step[] = [
+    mk("body", "walked"),
+    mk("spec-requirements", "running", "寫需求中"),
+    mk("spec-ui", "queued"),
+    mk("spec-design", "waiting"),
+    mk("spec-tasks", "failed"),
+    mk("implement", "skipped", "", false),
+    mk("review", "ahead", "還要等很久很久的原因", false),
+  ];
+  it("每一步都有圓點外框，只有最後一步帶 data-last", () => {
+    const doc = render(steps, "spec-requirements");
+    const tabs = [...doc.querySelectorAll('[role="tab"]')];
+    expect(tabs).toHaveLength(steps.length);
+    for (const t of tabs) expect(t.querySelector('.step-dot[aria-hidden="true"]')).not.toBeNull();
+    expect(doc.querySelectorAll('[data-last="true"]')).toHaveLength(1);
+    expect(tabs[tabs.length - 1]!.getAttribute("data-last")).toBe("true");
+  });
+  it("七種狀態的圓點各渲染不同圖示", () => {
+    const seven: Step["status"][] = ["walked", "running", "queued", "waiting", "failed", "skipped", "ahead"];
+    const doc = render(seven.map((s, i) => mk(STATION_KEYS[i % STATION_KEYS.length]!, s)), "triage");
+    const dots = [...doc.querySelectorAll(".step-dot")].map((e) => e.innerHTML);
+    expect(new Set(dots).size).toBe(7);
+  });
+  it("規格四步帶 step-tab-doc，文字區與無障礙屬性不變", () => {
+    const doc = render(steps, "spec-requirements");
+    expect(doc.querySelectorAll(".step-tab-doc")).toHaveLength(4);
+    expect(doc.querySelector('[role="tablist"]')!.getAttribute("aria-orientation")).toBe("vertical");
+    expect(doc.querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
+    expect(doc.querySelector('[aria-selected="true"]')!.getAttribute("data-step")).toBe("spec-requirements");
+    expect(doc.querySelector('[data-step="review"]')!.textContent).toContain("還要等很久很久的原因");
+    expect(doc.querySelector('[data-step="review"] .line-tab-label')!.textContent).toBe("審查");
   });
 });
 
