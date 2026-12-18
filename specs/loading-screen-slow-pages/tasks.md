@@ -31,15 +31,16 @@
   - _Requirements: 1.2, 1.3, 1.7, 4.1_
   - _Boundary: A. 共用串流器與讀取畫面_
 
-- [ ] 2. B. 設定
-- [ ] 2.1 `/api/settings/load` 路由
+- [x] 2. B. 設定
+- [x] 2.1 `/api/settings/load` 路由
   - `settings/read.ts` 抽出 `readSettingsFiles`（`readSettings` 改用它，行為不變）；新增 `settings-load.ts`；`app.ts` 註冊
   - 可觀察完成狀態：路由測試證明 `gates`、`factory` 兩項同時開始、各自 `done`、結尾恰一行 `result`；`result.body` 與 `GET /api/settings` 逐欄相等（含 `seed-factory` 各值）；讀檔失敗、沒有憑證、讀取來源不能讀設定時沒有 `fail`，`result` 帶與原路由相同的失敗文字；`seed-page-fail=gates` 時 `gates` 送 `fail`；請求預算：`readDefaultBranchFile` 至多兩次，超過就紅；`readSettings` 與原路由的既有測試不改就綠
   - 驗證：沒有可操作的畫面
   - _Requirements: 3.1, 3.2, 3.3_
   - _Boundary: B. 設定_
-- [ ] 2.2 設定頁第一次讀換上讀取畫面
+- [x] 2.2 設定頁第一次讀換上讀取畫面
   - `SettingsContent` 第一次讀用 `usePageLoad`；`visible` 前畫 `SettingsSkeleton`，之後畫 `LoadingScreen compact`；儲存後重讀與 `useGateSettings` 不動
+  - _偏離原計畫：呼叫端自己傳 `load`（既有測試）或展示版（靜態快照沒有 `/load`）時，第一次讀照舊走原本的直接讀，不經 `usePageLoad`。正式的本機畫面都走新路。_
   - 可觀察完成狀態：元件測試證明 `visible` 為假畫占位、為真畫讀取畫面（兩項細節、關鍵詞說明）、`ready` 換成內容；失敗畫原文；第一次讀只打 `/api/settings/load`、不打 `/api/settings`；儲存後的重讀不回到讀取畫面；手機窄螢幕的元件測試無橫向捲動
   - 驗證站證據：開設定、網址加 `?seed-page-slow=1500`，桌面與手機各錄到進度條分段走完並換成內容；加 `?seed-page-fail=factory` 錄到失敗那一項與原文；加 `?seed-page-slow=300` 錄到不出現讀取畫面
   - _Requirements: 1.1, 1.5, 1.6, 2.1, 2.2, 3.3_

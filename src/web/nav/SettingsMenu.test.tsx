@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { COLOR_SCHEME_KEY } from "../colorScheme.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { settings } from "../settings/gateTestKit.tsx";
+import { settingsResponse } from "../settings/gateTestKit.tsx";
 import { SettingsMenu } from "./SettingsMenu.tsx";
 
 beforeAll(() => {
@@ -66,6 +66,7 @@ const open = async (): Promise<void> => {
 
 describe("SettingsMenu", () => {
   it("浮層分段：外觀列、可捲的中間段（放設定內容）、沒有「工廠」；外框底部沒有儲存位置", async () => {
+    vi.spyOn(window, "fetch").mockImplementation(async (u) => settingsResponse(String(u)));
     await render();
     await open();
     const pop = document.querySelector(".settings-popover")!;
@@ -79,7 +80,7 @@ describe("SettingsMenu", () => {
   });
 
   it("改了沒存，關掉再打開：輸入框與開關是已存值", async () => {
-    vi.spyOn(window, "fetch").mockImplementation(async () => new Response(JSON.stringify(settings())));
+    vi.spyOn(window, "fetch").mockImplementation(async (u) => settingsResponse(String(u)));
     await render();
     await open();
     await act(async () => {
@@ -105,7 +106,7 @@ describe("SettingsMenu", () => {
   });
 
   it("分隔線：外觀與工人數之間一條，工人數與決定模式之間一條", async () => {
-    vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(settings())));
+    vi.spyOn(window, "fetch").mockImplementation(async (u) => settingsResponse(String(u)));
     await render();
     await open();
     await act(async () => {
