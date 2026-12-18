@@ -32,6 +32,7 @@ import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
 import { countByHandling } from "../shared/handling.ts";
+import { LiveAgeProvider } from "./nav/LiveAgeContext.tsx";
 import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
 import { MobilePageSkel } from "./mobile/MobilePageSkel.tsx";
 import { Shell } from "./Shell.tsx";
@@ -283,6 +284,12 @@ function AppBody(): ReactNode {
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
+  // 頂端「多久前更新」那一格：只在電腦版的產線、任務頁、用量畫，展示版與手機版外殼不畫。
+  const liveShow = polling && !SHOWCASE && !isMobile;
+  const liveAge = useMemo(
+    () => ({ show: liveShow, now: clockNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
+    [liveShow, clockNow, poll.lastOk, poll.status, poll.stale],
+  );
   const pageTasks = useQueuedLocal(poll.tasks ?? ready?.tasks ?? []);
   // 直接開的任務頁：ready 到手後，清單裡那一筆若是精簡版（已關），沿用單筆讀到的完整版，不再讀第二次。
   const directTask = direct.phase === "ready" ? direct.task : undefined;
@@ -604,11 +611,13 @@ function AppBody(): ReactNode {
   return (
     <VersionProvider value={version}>
       <UsageMenuProvider value={usageMenu}>
-        <RelationsNoticeContext.Provider value={relationsNotice}>
-          <SubtaskProvider tasks={pageTasks} relations={relations}>
-            <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
-          </SubtaskProvider>
-        </RelationsNoticeContext.Provider>
+        <LiveAgeProvider value={liveAge}>
+          <RelationsNoticeContext.Provider value={relationsNotice}>
+            <SubtaskProvider tasks={pageTasks} relations={relations}>
+              <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
+            </SubtaskProvider>
+          </RelationsNoticeContext.Provider>
+        </LiveAgeProvider>
       </UsageMenuProvider>
     </VersionProvider>
   );
