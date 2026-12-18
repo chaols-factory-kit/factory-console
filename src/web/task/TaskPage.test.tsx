@@ -12,6 +12,7 @@ import { loadDispatchTable } from "../../server/line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../../server/local/dispatch-state.ts";
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
+import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import { parseRoute } from "../route.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { StepRail } from "./StepRail.tsx";
@@ -98,7 +99,12 @@ function Routed({ list, number, extra }: { list: Task[]; number: number; extra: 
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const station = r.page === "task" ? r.station : null;
-  return <TaskPage number={number} raw={String(number)} tasks={list} now="2026-01-01T00:00:00Z" repo="seed/example" station={station} {...extra} />;
+  // App 在 TaskPage 外面包 SubtaskProvider，測試照樣包一層。
+  return (
+    <SubtaskProvider tasks={list} relations={extra.relations ?? { phase: "loading" }}>
+      <TaskPage number={number} raw={String(number)} tasks={list} now="2026-01-01T00:00:00Z" repo="seed/example" station={station} {...extra} />
+    </SubtaskProvider>
+  );
 }
 
 async function mount(
@@ -348,7 +354,9 @@ describe("header 與外框", () => {
     expect(gh.querySelector("svg")).not.toBeNull();
     expect(head.querySelector(".label")).toBeNull();
     expect(host.textContent).not.toContain("你當初要什麼");
-    expect(host.querySelector(".task-head-parent")).toBeNull();
+    expect(host.querySelector(".parent-line")).toBeNull();
+    expect(host.textContent).not.toContain("主任務：");
+    expect(head.querySelector("h2")?.textContent).toBe(`#${t.number}　${t.title}`);
   });
 
   it("點狀態跳到現在的站", async () => {
@@ -360,12 +368,66 @@ describe("header 與外框", () => {
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
   });
 
-  it("子任務多一條主任務連結", async () => {
-    const t = walking("實作", ["分辨", "實作"]);
-    const parent = { ...structuredClone(t), number: t.number + 1000 };
-    const relations = { phase: "loaded", status: "ok", relations: { [t.number]: { status: "ok", parent: parent.number, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } } } as never;
-    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations });
-    expect(host.querySelector(".task-head-parent a")?.getAttribute("href")).toBe(`#/task/${parent.number}`);
+  // 一筆子任務與它的主任務。relations 的 parent 可以換成讀不到、沒有主任務等情況。
+  function subtaskSetup(opts: { subTitle?: string; parentTitle?: string } = {}): { t: Task; parent: Task; rel: (r: object) => never } {
+    const base = walking("實作", ["分辨", "實作"]);
+    const t = { ...base, title: opts.subTitle ?? "demo-feature 第 3 塊：任務頁頂端" };
+    const parent = { ...structuredClone(base), number: base.number + 1000, title: opts.parentTitle ?? "示範主任務的完整標題" };
+    const ok = { status: "ok", parent: parent.number, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] };
+    const rel = (r: object): never => ({ phase: "loaded", status: "ok", relations: { [t.number]: { ...ok, ...r } } }) as never;
+    return { t, parent, rel };
+  }
+
+  it("子任務：大標題上面一行「主任務 #M 標題」，連到主任務，title 是完整標題", async () => {
+    const { t, parent, rel } = subtaskSetup();
+    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
+    const line = host.querySelector<HTMLAnchorElement>("a.parent-line")!;
+    expect(line.getAttribute("href")).toBe(`#/task/${parent.number}`);
+    expect(line.textContent).toBe(`主任務 #${parent.number} ${parent.title}`);
+    expect(line.getAttribute("title")).toBe(parent.title);
+    const h2 = host.querySelector("h2.heading-title")!;
+    expect(line.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(h2.textContent).toBe(`#${t.number}　任務頁頂端`);
+    expect(h2.textContent).not.toContain("of #");
+    expect(h2.getAttribute("title")).toBe(t.title);
+    expect(host.textContent).not.toContain("主任務：");
+    expect(host.querySelector('[data-part="status"]')).not.toBeNull();
+    expect(host.querySelector('a[data-part="github"]')).not.toBeNull();
+  });
+
+  it("主任務標題讀不到：只寫「主任務 #M」，仍是連結，沒有 title", async () => {
+    const { t, parent, rel } = subtaskSetup({ parentTitle: "" });
+    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
+    const line = host.querySelector(".parent-line")!;
+    expect(line.textContent).toBe(`主任務 #${parent.number}`);
+    expect(line.getAttribute("href")).toBe(`#/task/${parent.number}`);
+    expect(line.hasAttribute("title")).toBe(false);
+  });
+
+  it("不是子任務、關係 loading、failed、主任務不在清單：沒有 .parent-line，大標題逐字等於原標題", async () => {
+    const { t, parent, rel } = subtaskSetup();
+    const cases: [string, Task[], unknown][] = [
+      ["沒有主任務", [t, parent], rel({ parent: null })],
+      ["loading", [t, parent], { phase: "loading" }],
+      ["failed", [t, parent], { phase: "loaded", status: "failed" }],
+      ["這一筆的關係讀不到", [t, parent], rel({ status: "failed" })],
+      ["主任務不在清單", [t], rel({})],
+    ];
+    for (const [name, list, relations] of cases) {
+      document.body.innerHTML = "";
+      const { host } = await mount(t.number, list, `#/task/${t.number}`, { relations: relations as never });
+      expect(host.querySelector(".parent-line"), name).toBeNull();
+      expect(host.querySelector("h2.heading-title")?.textContent, name).toBe(`#${t.number}　${t.title}`);
+      expect(host.textContent, name).not.toContain("主任務：");
+    }
+  });
+
+  it("主任務標題含 <script>：當純文字，沒有 script 元素", async () => {
+    const { t, parent, rel } = subtaskSetup({ parentTitle: "<script>alert(1)</script>" });
+    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
+    const line = host.querySelector(".parent-line")!;
+    expect(line.querySelector("script")).toBeNull();
+    expect(line.textContent).toBe(`主任務 #${parent.number} <script>alert(1)</script>`);
   });
 
   it("三欄：左欄、中間、右欄；換步驟左右欄不重掛，右欄放五區", async () => {

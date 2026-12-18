@@ -1955,7 +1955,7 @@ const taskRunRecordCases = [];
     const mine = (c.preview?.scenarios ?? []).filter((x) => x.from === "specs/task-run-record/");
     need(mine.length >= 1 && mine.every((x) => typeof x.name === "string" && x.name !== "" && typeof x.how === "string" && x.how !== ""), "contract.json 沒有 from 是 specs/task-run-record/、name 與 how 都有的情境");
     need((c.allowance ?? []).length >= 14, `contract.json 的 allowance 只有 ${(c.allowance ?? []).length} 項（要 14 項）`);
-    need(String(c.allowance_why ?? "").startsWith("十四項"), "contract.json 的 allowance_why 沒有寫十四項");
+    need(String(c.allowance_why ?? "").startsWith("十五項"), "contract.json 的 allowance_why 沒有寫十五項");
   }
 }
 
