@@ -190,6 +190,16 @@ describe("步驟列", () => {
     expect(css).toMatch(/\.step-tab\[data-status="running"\] \.step-dot\s*\{[^}]*box-shadow/);
   });
 
+  it("圓點裡的圖示外層是置中的 flex，沒有行高空隙", () => {
+    const css = readFileSync("src/web/styles.css", "utf8");
+    const m = css.match(/\.step-dot \.line-tab-mark\s*\{([^}]*)\}/);
+    expect(m).not.toBeNull();
+    expect(m![1]).toMatch(/display:\s*flex/);
+    expect(m![1]).toMatch(/align-items:\s*center/);
+    expect(m![1]).toMatch(/justify-content:\s*center/);
+    expect(m![1]).toMatch(/line-height:\s*0/);
+  });
+
   it("可按的東西 min-height 44px", () => {
     const css = readFileSync("src/web/mobile/mobile.css", "utf8");
     expect(css).toMatch(/\.m-step-btn\s*\{[^}]*min-height:\s*44px/);

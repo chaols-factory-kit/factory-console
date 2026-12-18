@@ -2023,6 +2023,12 @@
   border-radius: 50%;
   background: var(--mantine-color-body);
 }
+.step-dot .line-tab-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
 .step-tab::after {
   content: "";
   position: absolute;
