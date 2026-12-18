@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>左欄 stepper 連接線方案（寫死的假資料）</title>
+<style>
+  body { font: 14px/1.5 system-ui, "Noto Sans TC", sans-serif; margin: 0; padding: 16px; background: #f8f9fa; color: #212529; }
+  .demo { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  h2 { font-size: 13px; margin: 0 0 8px; color: #868e96; font-weight: 600; }
+  .rail { width: 220px; background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 12px 10px; }
+  /* 每一格自己畫「上方那一段」主線：主線固定在 x=13，不論有沒有縮排，一路接到底。 */
+  .step { position: relative; display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 7px 6px 7px 0; margin-bottom: 6px; cursor: pointer; font: inherit; color: inherit; border-radius: 6px; }
+  .step::before { content: ""; position: absolute; left: 12px; top: -6px; bottom: calc(50% + 11px); width: 2px; background: #ced4da; }
+  .step:first-child::before { display: none; }
+  .step.link::before { background: #2f9e44; }
+  .step[aria-disabled="true"] { cursor: not-allowed; color: #868e96; }
+  .step:focus-visible { outline: 2px solid #6741d9; outline-offset: 2px; }
+  .dot { position: relative; z-index: 1; flex: none; box-sizing: border-box; width: 22px; height: 22px; margin-left: 2px; border-radius: 50%; border: 2px solid #ced4da; background: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .body { min-width: 0; overflow-wrap: anywhere; }
+  .why { font-size: 12px; color: #868e96; }
+  /* 小步驟：主線照舊從 x=13 穿過去，圓點縮小，用一小段橫線從主線接到圓點。圓點往右縮排，線不轉彎、不斷。 */
+  .sub { padding-left: 18px; }
+  .sub .dot { width: 16px; height: 16px; margin-left: 0; font-size: 10px; }
+  .sub::before { left: 12px; bottom: -6px; top: -6px; }
+  .sub::after { content: ""; position: absolute; left: 13px; top: 50%; width: 14px; height: 2px; background: #ced4da; }
+  .sub.link::after { background: #2f9e44; }
+  .sub:last-child::before { bottom: 50%; }
+  .walked .dot { background: #2f9e44; border-color: #2f9e44; color: #fff; }
+  .running .dot { border-color: #1c7ed6; color: #1c7ed6; box-shadow: 0 0 0 3px #d0ebff; }
+  .queued .dot { border-color: #adb5bd; border-style: dashed; }
+  .waiting .dot { border-color: #f08c00; background: #fff3bf; color: #f08c00; }
+  .skipped .dot, .ahead .dot { background: #f1f3f5; color: #adb5bd; }
+  .skipped .label, .ahead .label { color: #868e96; }
+  .step[aria-selected="true"] { background: #f3f0ff; }
+  .step[aria-selected="true"] .label { font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div>
+    <h2>情境一：選內文，規格底下四步，畫面不用走</h2>
+    <div class="rail" role="tablist" aria-orientation="vertical" id="r1"></div>
+  </div>
+  <div>
+    <h2>情境二：規格是最後一個有小步驟的站，小步驟後面接實作</h2>
+    <div class="rail" role="tablist" aria-orientation="vertical" id="r2"></div>
+  </div>
+</div>
+<script>
+const MARK = { walked: "✓", running: "●", queued: "", waiting: "!", skipped: "–", ahead: "" };
+function draw(id, steps, sel) {
+  const el = document.getElementById(id);
+  el.innerHTML = "";
+  steps.forEach((s, i) => {
+    const prev = steps[i - 1];
+    const b = document.createElement("button");
+    b.type = "button"; b.role = "tab";
+    b.className = "step " + s.st + (s.sub ? " sub" : "") + (prev && prev.st === "walked" ? " link" : "");
+    b.setAttribute("aria-selected", s.k === sel);
+    if (s.st === "skipped" || s.st === "ahead") b.setAttribute("aria-disabled", "true");
+    b.innerHTML = '<span class="dot">' + MARK[s.st] + '</span><span class="body"><div class="label">' + s.l + '</div>' + (s.why ? '<div class="why">' + s.why + '</div>' : '') + '</span>';
+    b.onclick = () => { if (s.st !== "skipped" && s.st !== "ahead") draw(id, steps, s.k); };
+    el.appendChild(b);
+  });
+}
+draw("r1", [
+  { k: "body", l: "內文", st: "walked", why: "" },
+  { k: "tri", l: "分辨", st: "walked", why: "12/18 14:10" },
+  { k: "spec", l: "規格", st: "walked", why: "12/18 15:30" },
+  { k: "req", l: "需求", st: "walked", sub: 1, why: "12/18 14:40" },
+  { k: "ui", l: "畫面", st: "skipped", sub: 1, why: "沒有畫面" },
+  { k: "des", l: "設計", st: "walked", sub: 1, why: "12/18 15:10" },
+  { k: "tk", l: "任務", st: "walked", sub: 1, why: "12/18 15:30" },
+  { k: "impl", l: "實作", st: "running", why: "跑了 4 分 12 秒" },
+  { k: "rev", l: "審查", st: "ahead", why: "" },
+  { k: "ship", l: "上線", st: "ahead", why: "" },
+], "body");
+draw("r2", [
+  { k: "body", l: "內文", st: "walked", why: "" },
+  { k: "spec", l: "規格", st: "running", why: "正在寫很長很長很長很長很長很長的原因" },
+  { k: "req", l: "需求", st: "walked", sub: 1, why: "12/18 14:40" },
+  { k: "des", l: "設計", st: "waiting", sub: 1, why: "等你決定" },
+  { k: "tk", l: "任務", st: "ahead", sub: 1, why: "" },
+  { k: "impl", l: "實作", st: "ahead", why: "" },
+], "des");
+</script>
+</body>
+</html>

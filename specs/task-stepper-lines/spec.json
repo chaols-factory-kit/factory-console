@@ -1,0 +1,22 @@
+{
+  "feature_name": "task-stepper-lines",
+  "issue": 1978,
+  "language": "zh-TW",
+  "created_at": "2026-12-18T15:10:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-18T15:02:43Z"
+}
