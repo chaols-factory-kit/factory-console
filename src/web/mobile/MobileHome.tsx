@@ -30,7 +30,7 @@ export function waitingCards(tasks: Task[], ctx: HandlingCtx = NO_HANDLING_CTX):
   return tasks.filter((t) => t.line.waiting.length > 0).sort(compareWaiting(ctx));
 }
 
-type Resolved =
+export type Resolved =
   | { kind: "spec-gate"; item: WaitingItem; href: string }
   | { kind: "triage-question"; item: WaitingItem; href: string }
   | { kind: "review-gate"; item: WaitingItem; href: string }
@@ -43,7 +43,7 @@ const VERIFY_TEXT = "看證據，然後合併或退回";
 // 一筆任務可能同時有幾條在等。卡片挑第一條連得出去的；都連不出去就用第一條，當 other。
 // spec-gate 找不到對應的 SpecFeature 就當 other。
 // 審查與驗證關卡看狀態標籤，連到手機的決定畫面。審查那一格的任務沒有等待項目，說明字用既有那一句。
-function resolve(task: Task, specs: SpecRef[]): Resolved {
+export function resolve(task: Task, specs: SpecRef[]): Resolved {
   const gate = gateKindOf(task);
   if (gate !== null) {
     const first = task.line.waiting_items[0];
@@ -64,7 +64,7 @@ function resolve(task: Task, specs: SpecRef[]): Resolved {
   return { kind: "other", item: { ...first, kind: "other" } };
 }
 
-function kindText(r: Resolved): ReactNode {
+export function kindText(r: Resolved): ReactNode {
   if (r.kind === "spec-gate") return `規格關卡：${r.item.gate ?? ""}`;
   if (r.kind === "triage-question") return <StationName box="分辨">站的提問</StationName>;
   if (r.kind === "review-gate") return "審查關卡";

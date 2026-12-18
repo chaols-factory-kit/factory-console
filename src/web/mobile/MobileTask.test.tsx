@@ -7,7 +7,7 @@ import type { Comment, Relations, Task } from "../../shared/model.ts";
 import { RelationsNoticeContext } from "../relations/RelationsNoticeContext.ts";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { MobileTask, sortedComments, type MobileTaskProps } from "./MobileTask.tsx";
+import { MobileTask, type MobileTaskProps } from "./MobileTask.tsx";
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -108,7 +108,7 @@ describe("手機任務頁：第一屏", () => {
     expect(t).toContain("改按鈕");
     expect(t).toContain("一般");
     expect(host.querySelector("[data-part='task-head'] [data-part='status']")).not.toBeNull();
-    expect(host.querySelector(".handling-kind, .age-badge, [data-block]")).toBeNull();
+    expect(host.querySelector(".handling-kind, .age-badge")).toBeNull();
   });
 
   it("等級是 null 與 conflict 各寫各的", async () => {
@@ -159,23 +159,19 @@ describe("手機任務頁：GitHub 連結", () => {
 });
 
 describe("手機任務頁：收合區塊與子任務、決定", () => {
-  it("內文、留言、決定預設都沒有 open，展開一個不影響另兩個；舊的關聯區塊沒有了", async () => {
+  it("決定預設沒有 open；舊的內文、留言、關聯區塊拿掉了", async () => {
     const host = await render(<MobileTask {...props()} />);
-    for (const k of ["body", "comments", "decisions"]) expect(sec(host, k).open).toBe(false);
-    expect(host.querySelector('details[data-section="relations"]')).toBeNull();
+    expect(sec(host, "decisions").open).toBe(false);
+    expect(host.querySelector('details[data-section="body"], details[data-section="comments"], details[data-section="relations"]')).toBeNull();
     await act(async () => {
       sec(host, "decisions").open = true;
     });
     expect(sec(host, "decisions").open).toBe(true);
-    expect(sec(host, "body").open).toBe(false);
-    expect(sec(host, "comments").open).toBe(false);
   });
 
-  it("空的各寫沒有內文、沒有決定、沒有留言、沒有子任務", async () => {
+  it("空的各寫沒有決定、沒有子任務", async () => {
     const host = await render(<MobileTask {...props()} />);
-    expect(sec(host, "body").textContent).toContain("沒有內文");
     expect(sec(host, "decisions").textContent).toContain("沒有決定");
-    expect(sec(host, "comments").textContent).toContain("沒有留言");
     expect(host.textContent).toContain("沒有子任務");
   });
 
@@ -200,31 +196,15 @@ describe("手機任務頁：收合區塊與子任務、決定", () => {
     expect(ld.querySelector('[data-part="children"] [role="status"] .skel')).not.toBeNull();
   });
 
-  it("留言依時間由舊到新", () => {
-    const task = mk(5);
-    task.line.stations = [
-      { station: "分辨", comments: [comment("b", "2026-01-02T00:00:00Z", "分辨"), comment("d", "2026-01-04T00:00:00Z", "分辨")] },
-      { station: "實作", comments: [comment("a", "2026-01-01T00:00:00Z"), comment("c", "2026-01-03T00:00:00Z")] },
-    ] as never;
-    expect(sortedComments(task).map((c) => c.body)).toEqual(["a", "b", "c", "d"]);
-  });
-
-  it("內文與留言當純文字畫，DOM 裡沒有那些元素", async () => {
-    const task = mk(5, { body: "<script>alert(1)</script><img src=x onerror=alert(2)>\n第二行" });
-    task.line.stations = [{ station: "實作", comments: [comment("<img src=x onerror=alert(3)> **粗**", "2026-01-01T00:00:00Z")] }] as never;
-    const host = await render(<MobileTask {...props({ task })} />);
-    expect(host.querySelector("script, img")).toBeNull();
-    expect(sec(host, "body").textContent).toContain("<script>alert(1)</script>");
-    expect(sec(host, "comments").textContent).toContain("<img src=x onerror=alert(3)> **粗**");
-    expect(host.querySelector("strong, b")).toBeNull();
-  });
 });
 
 describe("手機任務頁：只讀", () => {
-  it("只有頂端狀態那一行一個 button；沒有 form、textarea、input；不 import 動作紀錄與 log", async () => {
+  it("button 只有頂端狀態那一行與步驟；沒有 form、textarea、input；不 import 動作紀錄與 log", async () => {
     const host = await render(<MobileTask {...props()} />);
     expect(host.querySelector("form, textarea, input, select")).toBeNull();
-    expect([...host.querySelectorAll("button")].map((b) => b.getAttribute("data-part"))).toEqual(["status"]);
+    // 展開的那一站是電腦版同一個元件，裡面的說明按鈕不算；其餘的 button 只有狀態那一行與步驟。
+    const parts = new Set([...host.querySelectorAll("button")].filter((b) => b.closest(".m-step-panel") === null).map((b) => b.getAttribute("data-part")));
+    expect([...parts].sort()).toEqual(["status", "step"]);
     const src = readFileSync("src/web/mobile/MobileTask.tsx", "utf8");
     for (const name of ["StationTabs", "Ask", "ActionDock", "ContainerLog"]) expect(src, name).not.toMatch(new RegExp(`import[^\\n]*\\b${name}\\b`));
   });
@@ -286,9 +266,11 @@ describe("手機任務頁：請求預算", () => {
     });
     // 讀取畫面的關鍵詞說明另外讀 /api/glossary，不算任務的請求。
     const urls = f.mock.calls.map((c) => (c as unknown as [string])[0]).filter((u) => u.startsWith("/api/tasks/"));
-    expect(urls).toEqual(["/api/tasks/7/load"]);
-    expect(sec(host, "body").textContent).toContain("完整內文");
-    expect(sec(host, "comments").textContent).toContain("完整留言");
+    // 已關任務一進頁預設展開上線，上線站讀一次合併佇列（跟電腦版同一個路由）。
+    expect(urls).toEqual(["/api/tasks/7/load", "/api/tasks/7/queue"]);
+    // 已關任務預設展開上線；內文那一步按開來看。
+    await act(async () => host.querySelector<HTMLButtonElement>("#m-step-body")!.click());
+    expect(host.textContent).toContain("完整內文");
   });
 
   it("讀取中：Back 之下只有一個讀取畫面，有進度條、百分比、秒數，沒有各節的占位", async () => {
@@ -311,8 +293,8 @@ describe("手機任務頁：請求預算", () => {
   it("失敗在原處寫讀不到並可重試；not-found 寫找不到、沒有讀取失敗", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ndjson({ type: "fail", key: "specs", reason: "爆了" })));
     const failed = await render(<MobileTask {...props({ task: closedTask() })} />);
-    expect(sec(failed, "body").textContent).toContain("讀不到：爆了");
-    expect(sec(failed, "body").querySelector("button")!.textContent).toBe("重試");
+    expect(failed.textContent).toContain("讀不到：爆了");
+    expect(failed.querySelector(".m-task-retry")!.textContent).toBe("重試");
     document.body.innerHTML = "";
     vi.stubGlobal("fetch", vi.fn(async () => ndjson({ type: "not-found" })));
     const gone = await render(<MobileTask {...props({ task: closedTask() })} />);
