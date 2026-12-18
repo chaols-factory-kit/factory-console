@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGithubSource, type OctokitLike } from "./github.ts";
 
 type Handler = (params: Record<string, unknown>) => unknown;
@@ -632,6 +632,143 @@ describe("github 來源：specs 與證據", () => {
     const seen: [number, number][] = [];
     await src.listSpecFiles((d, t) => seen.push([d, t]));
     expect(seen).toEqual([[0, 0]]);
+  });
+
+  describe("規格檔內容同時讀", () => {
+    const D = 100;
+    const CONTENTS = "GET /repos/{owner}/{repo}/contents/{path}";
+    const BLOBS = "GET /repos/{owner}/{repo}/git/blobs/{file_sha}";
+    const TREES = "GET /repos/{owner}/{repo}/git/trees/{tree_sha}";
+    const names = (n: number) => Array.from({ length: n }, (_, i) => `f${String(i).padStart(3, "0")}`);
+
+    // 每個內容請求固定延遲 D（假時鐘）。量同時在飛的最大值與內容請求數。
+    function delayed(n: number, opts: { shaOf?: (name: string) => string; failAt?: string } = {}) {
+      const shaOf = opts.shaOf ?? ((name: string) => `sha-${name}`);
+      const stats = { inflight: 0, max: 0, contentCalls: 0 };
+      const content = (name: string) => `內容-${name}`;
+      const slow = async (name: string) => {
+        stats.contentCalls++;
+        stats.inflight++;
+        stats.max = Math.max(stats.max, stats.inflight);
+        await new Promise<void>((r) => setTimeout(r, D));
+        stats.inflight--;
+        if (name === opts.failAt) throw Object.assign(new Error("boom"), { status: 500 });
+        return { content: b64(content(name)) };
+      };
+      const octokit: OctokitLike = {
+        request: async (route, params = {}) => {
+          const p = params as Record<string, string>;
+          if (route === "GET /repos/{owner}/{repo}") return { data: { default_branch: "main" } };
+          if (route === "GET /repos/{owner}/{repo}/branches") return { data: [] };
+          if (route === CONTENTS) {
+            if (p.path === "specs")
+              return { data: names(n).map((x) => ({ type: "file", path: `specs/${x}.md`, sha: shaOf(x) })) };
+            if (p.path === "docs/update-log") throw Object.assign(new Error("nf"), { status: 404 });
+            return { data: await slow(String(p.path).slice("specs/".length, -3)) };
+          }
+          if (route === TREES)
+            return {
+              data: {
+                truncated: false,
+                tree: names(n).map((x) => ({ type: "blob", path: `specs/${x}.md`, sha: shaOf(x) })),
+              },
+            };
+          if (route === BLOBS) {
+            const name = names(n).find((x) => shaOf(x) === p.file_sha) as string;
+            return { data: await slow(name) };
+          }
+          throw Object.assign(new Error(`沒有假的 ${route}`), { status: 404 });
+        },
+      };
+      return { src: createGithubSource({ octokit, owner: "o", repo: "r" }), stats, content };
+    }
+
+    // 往前撥假時鐘，每次 D，回傳撥了幾次才結束。
+    async function steps<T>(p: Promise<T>): Promise<{ steps: number; value: T }> {
+      let settled = false;
+      let value!: T;
+      void p.then((v) => {
+        value = v;
+        settled = true;
+      }, () => {
+        settled = true;
+      });
+      let k = 0;
+      while (!settled && k < 20) {
+        await vi.advanceTimersByTimeAsync(D);
+        k++;
+      }
+      await p.catch(() => undefined);
+      return { steps: k, value };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    for (const light of [false, true]) {
+      const label = light ? "listSpecFilesLight" : "listSpecFiles";
+      const run = (src: ReturnType<typeof delayed>["src"]) =>
+        light ? src.listSpecFilesLight!(new Map()) : src.listSpecFiles();
+
+      it(`${label}：100 個檔同時在飛 > 1 且不超過 50，總時間不隨檔案數增加`, async () => {
+        const small = delayed(10);
+        const a = await steps(run(small.src));
+        const big = delayed(100);
+        const b = await steps(run(big.src));
+        expect(big.stats.max).toBeGreaterThan(1);
+        expect(big.stats.max).toBeLessThanOrEqual(50);
+        expect(b.value).toHaveLength(100);
+        expect(b.steps).toBeLessThanOrEqual(4);
+        // 100 個檔受上限 50 的限制，多一輪：與 10 個檔相差不超過兩個延遲
+        expect(b.steps - a.steps).toBeLessThanOrEqual(2);
+      });
+
+      it(`${label}：輸出順序與內容跟一個一個讀逐項相等`, async () => {
+        const { src, content } = delayed(12);
+        const { value } = await steps(run(src));
+        expect(value.map((f) => f.path)).toEqual(names(12).map((x) => `specs/${x}.md`));
+        expect(value).toEqual(
+          names(12).map((x) => ({ path: `specs/${x}.md`, content: content(x), sha: `sha-${x}` })),
+        );
+      });
+
+      it(`${label}：同一個 sha 同一輪只讀一次`, async () => {
+        const { src, stats } = delayed(6, { shaOf: (x) => (Number(x.slice(1)) < 3 ? "same" : `sha-${x}`) });
+        const { value } = await steps(run(src));
+        expect(value).toHaveLength(6);
+        expect(stats.contentCalls).toBe(4);
+        // 共用同一份內容
+        expect(value[1]?.content).toBe(value[0]?.content);
+      });
+
+      it(`${label}：第 k 個失敗整個 reject`, async () => {
+        const { src } = delayed(10, { failAt: "f004" });
+        const p = run(src);
+        const caught = p.then(() => "ok", (e: Error) => e.message);
+        await steps(p);
+        expect(await caught).toBe("boom");
+      });
+
+      it(`${label}：沒有要讀的檔不發內容請求`, async () => {
+        const { src, stats } = delayed(0);
+        const { value } = await steps(run(src));
+        expect(value).toEqual([]);
+        expect(stats.contentCalls).toBe(0);
+      });
+    }
+
+    it("listSpecFiles：onProgress 先 (0, 總數)，單調增加到 (總數, 總數)", async () => {
+      const { src } = delayed(8);
+      const seen: [number, number][] = [];
+      await steps(src.listSpecFiles((d, t) => seen.push([d, t])));
+      expect(seen[0]).toEqual([0, 8]);
+      expect(seen.at(-1)).toEqual([8, 8]);
+      expect(seen.map((s) => s[0])).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    });
   });
 
   describe("證據從本機讀", () => {

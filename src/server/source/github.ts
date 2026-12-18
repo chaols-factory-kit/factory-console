@@ -324,8 +324,33 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
   async function readBlob(sha: string, known: ReadonlyMap<string, string>): Promise<string> {
     const hit = known.get(sha);
     if (hit !== undefined) return hit;
-    const blob = (await get("GET /repos/{owner}/{repo}/git/blobs/{file_sha}", { file_sha: sha })) as Json;
+    const blob = (await limited("GET /repos/{owner}/{repo}/git/blobs/{file_sha}", { file_sha: sha })) as Json;
     return Buffer.from(String(blob.content ?? ""), "base64").toString("utf8");
+  }
+
+  // 同時發、依序收：同一個 sha 同一輪只發一個請求。任何一個失敗整個 reject。
+  // onDone 每個項目完成就叫一次（完成順序不保證，計數單調）。
+  async function readAllBySha<T>(
+    items: T[],
+    shaOf: (item: T) => string,
+    read: (item: T) => Promise<string>,
+    onDone?: () => void,
+  ): Promise<string[]> {
+    const pending = new Map<string, Promise<string>>();
+    return Promise.all(
+      items.map((item) => {
+        const sha = shaOf(item);
+        let p = pending.get(sha);
+        if (!p) {
+          p = read(item);
+          pending.set(sha, p);
+        }
+        return p.then((content) => {
+          onDone?.();
+          return content;
+        });
+      }),
+    );
   }
 
   // compare 的結果，以（分支 head sha、預設分支 head sha）為鍵。這個 source 活多久就記多久。
@@ -403,10 +428,14 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
         continue;
       }
       const only = list[0] as { ref: string; entries: Json[] };
-      for (const e of only.entries) {
-        const sha = String(e.sha);
-        out.push({ path: String(e.path), content: await readBlob(sha, known), sha, ref: only.ref });
-      }
+      const contents = await readAllBySha(
+        only.entries,
+        (e) => String(e.sha),
+        (e) => readBlob(String(e.sha), known),
+      );
+      only.entries.forEach((e, i) => {
+        out.push({ path: String(e.path), content: contents[i] as string, sha: String(e.sha), ref: only.ref });
+      });
     }
     return out;
   }
@@ -664,16 +693,21 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       await listSpecTree("specs", ref, entries);
       await listSpecTree("docs/update-log", ref, entries);
       onProgress?.(0, entries.length);
-      const out: SpecFile[] = [];
-      for (const e of entries) {
-        const f = (await get("GET /repos/{owner}/{repo}/contents/{path}", { path: e.path, ref })) as Json;
-        out.push({
-          path: String(e.path),
-          content: Buffer.from(String(f.content ?? ""), "base64").toString("utf8"),
-          sha: String(e.sha),
-        });
-        onProgress?.(out.length, entries.length);
-      }
+      let done = 0;
+      const contents = await readAllBySha(
+        entries,
+        (e) => String(e.sha),
+        async (e) => {
+          const f = (await limited("GET /repos/{owner}/{repo}/contents/{path}", { path: e.path, ref })) as Json;
+          return Buffer.from(String(f.content ?? ""), "base64").toString("utf8");
+        },
+        () => onProgress?.(++done, entries.length),
+      );
+      const out: SpecFile[] = entries.map((e, i) => ({
+        path: String(e.path),
+        content: contents[i] as string,
+        sha: String(e.sha),
+      }));
       return overlaySpecBranches(out, ref, new Map());
     },
 
@@ -688,16 +722,16 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       const entries = ((tree.tree ?? []) as Json[]).filter(
         (e) => e.type === "blob" && (String(e.path).startsWith("specs/") || String(e.path).startsWith("docs/update-log/")),
       );
-      const out: SpecFile[] = [];
-      for (const e of entries) {
-        const sha = String(e.sha);
-        let content = known.get(sha);
-        if (content === undefined) {
-          const blob = (await get("GET /repos/{owner}/{repo}/git/blobs/{file_sha}", { file_sha: sha })) as Json;
-          content = Buffer.from(String(blob.content ?? ""), "base64").toString("utf8");
-        }
-        out.push({ path: String(e.path), content, sha });
-      }
+      const contents = await readAllBySha(
+        entries,
+        (e) => String(e.sha),
+        (e) => readBlob(String(e.sha), known),
+      );
+      const out: SpecFile[] = entries.map((e, i) => ({
+        path: String(e.path),
+        content: contents[i] as string,
+        sha: String(e.sha),
+      }));
       return overlaySpecBranches(out, ref, known);
     },
 
