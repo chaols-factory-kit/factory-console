@@ -69,28 +69,17 @@ describe("navModel：麵包屑", () => {
     ]);
   });
 
-  it("task：產線 / 框 / #編號", () => {
-    expect(navModel({ page: "task", number: 12, raw: "12", station: null }, [task(12, "審查關卡")]).crumbs).toEqual([
-      HOME,
-      { label: "審查關卡", href: "#/" },
-      { label: "#12", href: null },
-    ]);
+  it("task：一律只有「產線 / #編號」，不管任務在哪一框、關了沒、找不到", () => {
+    const route = { page: "task", number: 12, raw: "12", station: null } as const;
+    const last = { label: "#12", href: null };
+    expect(navModel(route, [task(12, "審查關卡")]).crumbs).toEqual([HOME, last]);
+    expect(navModel(route, [task(12, "審查關卡", true)]).crumbs).toEqual([HOME, last]);
+    expect(navModel(route, [task(12, null)]).crumbs).toEqual([HOME, last]);
+    expect(navModel(route, []).crumbs).toEqual([HOME, last]);
   });
 
-  it("任務已關掉：只有「產線 / #編號」", () => {
-    expect(navModel({ page: "task", number: 12, raw: "12", station: null }, [task(12, "審查關卡", true)]).crumbs).toEqual([
-      HOME,
-      { label: "#12", href: null },
-    ]);
-  });
-
-  it("找不到任務：只有「產線 / #編號」，編號不合法時寫原字", () => {
-    expect(navModel({ page: "task", number: 99, raw: "99", station: null }, []).crumbs).toEqual([HOME, { label: "#99", href: null }]);
+  it("task：編號不合法時寫原字", () => {
     expect(navModel({ page: "task", number: null, raw: "abc", station: null }).crumbs).toEqual([HOME, { label: "#abc", href: null }]);
-  });
-
-  it("沒有 place：省略框那一段", () => {
-    expect(navModel({ page: "task", number: 12, raw: "12", station: null }, [task(12, null)]).crumbs).toEqual([HOME, { label: "#12", href: null }]);
   });
 
   it("名稱很長時原字不被截斷", () => {
