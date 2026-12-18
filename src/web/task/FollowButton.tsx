@@ -1,3 +1,4 @@
+import { UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { StationKey } from "../../shared/task-stations.ts";
 import type { FollowMode } from "./useFollow.ts";
@@ -17,7 +18,7 @@ export function FollowButton({
   const on = mode === "on";
   return (
     <div className="follow">
-      <button
+      <UnstyledButton
         type="button"
         className="follow-btn"
         data-part="follow"
@@ -43,7 +44,7 @@ export function FollowButton({
             <span className="follow-hov">回到正在進行的站</span>
           </>
         )}
-      </button>
+      </UnstyledButton>
     </div>
   );
 }

@@ -1988,11 +1988,6 @@
     opacity: 0.3;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .follow-pulse {
-    animation: none;
-  }
-}
 .follow-btn[data-f="paused"] {
   border-color: var(--mantine-color-default-border);
   color: var(--mantine-color-text);
@@ -5139,6 +5134,12 @@ svg.tabler-icon {
 /* 放在檔尾。loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
 @media (prefers-reduced-motion: reduce) {
   .skel {
+    animation: none;
+  }
+}
+/* 跟隨按鈕的脈動小點。放在檔尾，不放在第一條 prefers-reduced-motion 之前。 */
+@media (prefers-reduced-motion: reduce) {
+  .follow-pulse {
     animation: none;
   }
 }
