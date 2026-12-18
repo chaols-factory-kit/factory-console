@@ -8,7 +8,6 @@ import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
 import type { SpecState } from "../detail/Now.tsx";
-import { StationTabs } from "../detail/StationTabs.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import type { HeldDetail, PullDetailCache } from "./stations/usePullDetail.ts";
@@ -26,6 +25,8 @@ import { DraftProvider } from "./DraftStore.tsx";
 import { Moved } from "./Moved.tsx";
 import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
+import { ReadingScope } from "./ReadingScope.tsx";
+import { useReadingToc } from "./useReadingToc.ts";
 import { stationOfStep, stepHref } from "./stepHref.ts";
 import { stepLabel, StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
@@ -37,6 +38,7 @@ import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
 import { RunView } from "./run/RunView.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
+import { FailedRunLink } from "./run/FailedRunLink.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -250,6 +252,9 @@ function TaskPageBody({
   }, [selectedStation, current, seen]);
   const moved = seen !== current && selectedStation !== current ? current : null;
 
+  const scopeRef = useRef<HTMLDivElement | null>(null);
+  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
+
   const select = (key: StepKey): void => {
     if (key !== selected) window.location.replace(stepHref(task.number, key));
   };
@@ -276,7 +281,7 @@ function TaskPageBody({
           <nav className="three-col-left" aria-label="步驟">
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
           </nav>
-          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+          <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             {run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selectedStation === null ? (
@@ -286,6 +291,8 @@ function TaskPageBody({
                 </div>
               )
             ) : (
+              <>
+              {selectedStation === states.current ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
               <Panel
                 station={selectedStation}
                 doc={DOC_OF_STEP[selected] ?? null}
@@ -301,14 +308,15 @@ function TaskPageBody({
                 glossary={glossary}
                 queueCache={queueCache}
                 detailCache={detailCache}
-                lineCurrent={states.current}
                 byChildren={stations.find((s) => s.key === selectedStation)?.byChildren === true}
                 now={now}
               />
+              </>
             )}
-          </div>
+          </ReadingScope>
           <InfoToggle>
             <InfoRail
+              toc={toc}
               task={task}
               tasks={tasks}
               relation={relation}
@@ -341,7 +349,6 @@ function Panel({
   glossary,
   queueCache,
   detailCache,
-  lineCurrent,
   byChildren,
   now,
 }: {
@@ -350,7 +357,6 @@ function Panel({
   station: StationKey;
   doc: DocTab | null;
   waitingStation: StationKey | null;
-  lineCurrent: StationKey;
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
@@ -391,11 +397,7 @@ function Panel({
       <>
         {waitingHere ? <Ask task={task} /> : null}
         {body}
-        <StationFoot
-          task={task}
-          station={task.line.stations.find((s) => s.station === stationOfKey(station))}
-          isCurrent={station === lineCurrent}
-        />
+        <StationFoot station={task.line.stations.find((s) => s.station === stationOfKey(station))} />
         {waitingHere ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
@@ -428,11 +430,5 @@ function Panel({
       </>
     );
   }
-  return (
-    <>
-      {waiting ? <Ask task={task} /> : null}
-      <StationTabs task={task} initial={stationOfKey(station)} />
-      {dock}
-    </>
-  );
+  return dock;
 }

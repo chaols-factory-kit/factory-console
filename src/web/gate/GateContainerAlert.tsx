@@ -5,6 +5,7 @@ import { ContainerCard } from "../detail/ContainerCard.tsx";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Failed, Refresh, Warn } from "../icons/index.ts";
+import { runHref } from "../task/stepHref.ts";
 import { useContainers, type ContainersState } from "../detail/useContainers.ts";
 
 const KIND_TEXT: Record<GateAlert["kind"], string> = {
@@ -65,7 +66,7 @@ export function GateContainerAlertView({ task, state }: { task: Task; state: Con
       ) : (
         containers.map((c) => <ContainerCard key={c.name} container={c} />)
       )}
-      <a href={`#/task/${task.number}`} data-block-target="container">
+      <a href={runHref(task.number)} data-block-target="run">
         完整 log 與動作紀錄
       </a>
     </section>

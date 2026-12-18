@@ -21,24 +21,25 @@
   - _Requirements: 7.2_
   - _Boundary: 閱讀排版_
 
-- [ ] 2. 目錄
-- [ ] 2.1 讀標題與標出讀到哪
+- [x] 2. 目錄
+- [x] 2.1 讀標題與標出讀到哪
   - 新增 `src/web/task/ReadingScope.tsx`、`src/web/task/useReadingToc.ts`；`TaskPage.tsx` 中間欄包 `ReadingScope` 並呼叫 `useReadingToc`
   - 可觀察完成狀態：測試中三個以上標題回傳三項以上、兩個回傳目錄不畫；沒有 `id` 的標題補上 `reading-<序號>`、已有的不改；內容換了或晚到時重算；沒有任何標題時回空陣列不報錯；容器內沒有標題時 `activeId` 是 `null`
+  - _偏離原計畫：設計寫 `IntersectionObserver` 的 root 是中間欄容器。中間欄本身沒有 `overflow`，捲的是頁面，所以 root 用視窗，判斷讀到哪時以中間欄上緣為準。`ReadingScope` 用 `scopeRef` 屬性帶 ref，沒有另外做 context。_
   - _Requirements: 3.1, 3.2, 3.3, 3.5_
   - _Boundary: 目錄_
-- [ ] 2.2 右欄最上面的目錄
+- [x] 2.2 右欄最上面的目錄
   - 新增 `src/web/task/ReadingToc.tsx`；`src/web/task/InfoRail.tsx` 最上面放它；樣式加進 `src/web/styles.css`
   - 可觀察完成狀態：測試中 `InfoRail` 的第一個區塊是目錄（有三個以上標題時）、少於三個時右欄第一個區塊是原來的「這筆任務」；點一項呼叫 `scrollIntoView`；現在讀到的那一項有 `aria-current="location"`；換步驟時右欄其他區沒有重掛
   - 驗證站證據：預覽裡開一份長規格，捲動中間欄，錄到右欄目錄的標示跟著換，點一項中間欄捲過去
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 7.1_
   - _Boundary: 目錄_
-- [ ] 2.3 任務頁的規格文件不再畫自己的目錄
+- [x] 2.3 任務頁的規格文件不再畫自己的目錄
   - `src/web/docs/SpecDocs.tsx` 加 `toc` 參數，預設為真；`src/web/task/stations/Spec.tsx` 傳 `toc={false}`
   - 可觀察完成狀態：測試中任務頁的規格站畫面沒有 `.spec-toc`；規格頁（不傳 `toc`）仍有 `.spec-toc`，位置不變；`SpecDocs` 與更新日誌既有測試照樣綠
   - _Requirements: 3.1, 6.1, 6.2_
   - _Boundary: 目錄_
-- [ ] 2.4 請求預算
+- [x] 2.4 請求預算
   - `src/web/task/taskPage.budget.test.tsx` 加案例：掛載任務頁、換七次步驟、捲動 50 次，數 `fetch` 次數
   - 可觀察完成狀態：這個測試在 `commands.test` 裡跑，目錄多發任何請求就紅；沒有選中的步驟不發請求
   - _Requirements: 3.3, 3.5_

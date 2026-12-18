@@ -142,7 +142,7 @@ function prepared(path: string, pollNo: number): Response | null {
 const tabButton = (key: string): HTMLElement =>
   document.querySelector<HTMLElement>(`[role="tablist"][aria-label="任務的站"] [role="tab"][data-station="${key}"]`)!;
 
-type Step = { tab: string } | { seconds: number } | { snapshot: string } | { hash: string };
+type Step = { tab: string } | { seconds: number } | { snapshot: string } | { scroll: number } | { hash: string };
 
 // 掛 App 在 #/task/<N>，照 steps 依序切站或推進秒數。fetch 全被取代，不連網路。
 // 回傳每支路徑的次數。
@@ -176,6 +176,14 @@ async function run(
   for (const step of steps) {
     if ("snapshot" in step) {
       snapshots[step.snapshot] = { ...counts };
+    } else if ("scroll" in step) {
+      const mid = document.querySelector<HTMLElement>(".three-col-mid")!;
+      for (let i = 0; i < step.scroll; i++) {
+        await act(async () => {
+          mid.dispatchEvent(new Event("scroll"));
+          window.dispatchEvent(new Event("scroll"));
+        });
+      }
     } else if ("hash" in step) {
       await act(async () => {
         window.location.hash = step.hash;
@@ -284,6 +292,19 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(counts[POLL_PATH] ?? 0, all).toBeLessThanOrEqual(1);
     // 實作站讀 PR 細節，換回來不重讀（detailCache）：只有 1 次。
     expect(counts["/api/tasks/7/pull-detail"] ?? 0, all).toBeLessThanOrEqual(1);
+    expect(unexpected(counts, [CONTAINERS, RUNS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
+  });
+
+  it("目錄不多發請求：換七次步驟、捲動 50 次，fetch 總數與只換步驟時同一個上限", async () => {
+    const { counts } = await run([
+      ...["triage", "implement", "review", "triage", "implement", "review", "triage"].map((tab) => ({ tab })),
+      { scroll: 50 },
+    ]);
+    const all = JSON.stringify(counts);
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    expect(total, `fetch 總數超過上限 20。${all}`).toBeLessThanOrEqual(20);
+    expect(counts[QUEUE] ?? 0, all).toBe(0);
+    expect(counts[POLL_PATH] ?? 0, all).toBeLessThanOrEqual(1);
     expect(unexpected(counts, [CONTAINERS, RUNS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
   });
 

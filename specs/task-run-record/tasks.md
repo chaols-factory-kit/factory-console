@@ -43,13 +43,13 @@
   - _偏離原計畫：請求預算測試一開始紅：中間 `RunView` 與右欄各讀一次 `GET runs`，開一輪就打兩次。改成右欄讀、中間共用（`RunShare`），`useRunList` 多一個 `enabled` 參數；單獨掛載的 `RunView` 照舊自己讀。「右欄在不在畫面上」用 `getClientRects().length > 0` 判斷（窄視窗收起時 `display: none` 沒有方塊），每次發請求前問一次。_
   - _Requirements: 1.3, 4.1, 4.2, 4.3, 4.4, 6.3, 8.6_
   - _Boundary: 正在跑_
-- [ ] 5. 取代舊的兩塊
-- [ ] 5.1 入口、連結與拿掉舊的
+- [x] 5. 取代舊的兩塊
+- [x] 5.1 入口、連結與拿掉舊的
   - 工人失敗那一站中間最上面放「看這一輪的執行紀錄」；`GateContainerAlert` 的連結改指向最新一輪；`StationFoot` 拿掉動作紀錄與 `ContainerSlot`、保留標籤紀錄；拿掉 `StationTabs` 在任務頁的使用與 `InfoRail` 的「其他動作」；沒有別的使用者的 `ContainerSlot`、`SavedRuns`、`useRunLogs` 一併刪（有人用就只拆任務頁的接線，並在子任務留言）；`/containers` 與 `/runs/:n/log` 兩條路由不動
   - 可觀察完成狀態：測試涵蓋工人失敗那一站有入口且點了開失敗的那一輪、清單沒讀到時寫「讀取中」不畫連結、任務頁的 DOM 裡沒有 `data-block="container"` 與舊的動作紀錄 `<details>`、標籤紀錄還在、`GateContainerAlert` 的連結落在 `run`；`npm test`、`npm run build`、`npm run check:secrets` 綠
   - _Requirements: 5.1, 5.2, 7.1, 7.2, 7.3, 7.5, 8.9_
   - _Boundary: 取代舊的兩塊_
-- [ ] 5.2 `CONTEXT.md`
+- [x] 5.2 `CONTEXT.md`
   - 「container」與「關卡的 container 警示」兩條區塊說明改成指向任務頁右欄的執行紀錄；不新增名詞、不動「工廠運作」那一節
   - 可觀察完成狀態：`CONTEXT.md` 的那兩條不再說 container 在任務頁自成一塊，改指向右欄執行紀錄；其他條一個字不動
   - _Requirements: 7.4_

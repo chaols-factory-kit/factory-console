@@ -111,6 +111,7 @@ export function Spec({
         ) : (
           <SpecDocs
             feature={feature}
+            toc={false}
             tab={tab}
             onTab={setPicked}
             tasksView={<TasksView feature={feature} children={children} tasks={tasks} />}
