@@ -104,6 +104,7 @@ export function StepRail({
             data-first={idx === 0 ? "true" : undefined}
             data-redo={redo ? "true" : undefined}
             data-link={prev !== undefined && prev.status === "walked" && !prev.redo ? "done" : undefined}
+            data-out={s.status === "walked" && !s.redo ? "done" : undefined}
             onClick={s.selectable ? () => onSelect(s.key) : undefined}
             onKeyDown={(e) => onKeyDown(e, s.key)}
           >

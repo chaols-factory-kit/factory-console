@@ -649,6 +649,33 @@ describe("左欄 stepper 結構", () => {
     expect(doc.querySelector('[data-step="implement"]')!.getAttribute("data-link")).toBe("done");
     expect(doc.querySelector('[data-step="review"]')!.getAttribute("data-link")).toBeNull();
   });
+  it("走過且不是要重走的格帶 data-out，其餘沒有", () => {
+    const redo: Step = { ...mk("implement", "walked", "要重走"), redo: true };
+    const doc = render([mk("body", "walked"), mk("triage", "walked"), redo, mk("review", "running"), mk("verify", "ahead", "", false)], "body");
+    expect(doc.querySelector('[data-step="body"]')!.getAttribute("data-out")).toBe("done");
+    expect(doc.querySelector('[data-step="triage"]')!.getAttribute("data-out")).toBe("done");
+    for (const k of ["implement", "review", "verify"]) expect(doc.querySelector(`[data-step="${k}"]`)!.getAttribute("data-out")).toBeNull();
+  });
+  it("第一格帶 data-first、最後一格帶 data-last，只有一步時兩個都帶", () => {
+    const doc = render(steps, "body");
+    expect(doc.querySelectorAll('[data-first="true"]')).toHaveLength(1);
+    expect(doc.querySelector('[data-step="body"]')!.getAttribute("data-first")).toBe("true");
+    expect(doc.querySelector('[data-step="review"]')!.getAttribute("data-last")).toBe("true");
+    const one = render([mk("body", "walked")], "body");
+    const tab = one.querySelector('[data-step="body"]')!;
+    expect(tab.getAttribute("data-first")).toBe("true");
+    expect(tab.getAttribute("data-last")).toBe("true");
+  });
+  it("沒有規格時沒有任何 step-tab-doc", () => {
+    const doc = render([mk("body", "walked"), mk("triage", "walked"), mk("implement", "running")], "body");
+    expect(doc.querySelectorAll(".step-tab-doc")).toHaveLength(0);
+  });
+  it("選中不同的格，data-out、data-link、data-first、data-last 都一樣", () => {
+    const attrs = (d: Document): string[][] =>
+      [...d.querySelectorAll('[role="tab"]')].map((e) => ["data-out", "data-link", "data-first", "data-last"].map((a) => e.getAttribute(a) ?? "-"));
+    const list = [mk("body", "walked"), mk("triage", "walked"), mk("implement", "running"), mk("review", "ahead", "", false)];
+    expect(attrs(render(list, "body"))).toEqual(attrs(render(list, "implement")));
+  });
 });
 
 describe("站名對照", () => {
