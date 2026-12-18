@@ -2,7 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { STATION_META } from "../../shared/task-stations.ts";
 import { Icon } from "../icons/Icon.tsx";
-import { Blocked, Done, Failed, type IconComponent, LoadWait, StateQueued, StateRunning, StateWaiting } from "../icons/index.ts";
+import { BoxIcon, Blocked, Done, GoBack, Failed, type IconComponent, LoadWait, StateQueued, StateRunning, StateWaiting } from "../icons/index.ts";
 import { stationOfStep } from "./stepHref.ts";
 import type { Step, StepKey, StepStatus } from "./steps.ts";
 
@@ -77,6 +77,9 @@ export function StepRail({
         const isSel = s.key === selected;
         const station = stationOfStep(s.key);
         const isDoc = s.key.startsWith("spec-");
+        const prev = idx > 0 ? steps[idx - 1] : undefined;
+        const redo = s.redo && s.status === "walked" && !isDoc;
+        const boxIcon = station !== null && !isDoc ? BoxIcon[STATION_META[station].station as keyof typeof BoxIcon] : undefined;
         const why = s.note !== "" ? s.note : STATUS_NAME[s.status];
         return (
           <UnstyledButton
@@ -97,16 +100,22 @@ export function StepRail({
             data-station={station !== null && !isDoc ? station : undefined}
             data-status={s.status}
             data-last={isLast ? "true" : undefined}
+            data-first={idx === 0 ? "true" : undefined}
+            data-redo={redo ? "true" : undefined}
+            data-link={prev !== undefined && prev.status === "walked" && !prev.redo ? "done" : undefined}
             onClick={s.selectable ? () => onSelect(s.key) : undefined}
             onKeyDown={(e) => onKeyDown(e, s.key)}
           >
             <span className="step-dot" aria-hidden="true">
               <span className="line-tab-mark">
-                <Icon of={MARK[s.status]} size={isDoc ? 10 : 14} />
+                <Icon of={redo ? GoBack : MARK[s.status]} size={isDoc ? 10 : 14} />
               </span>
             </span>
             <span className="step-text">
-              <span className="line-tab-label">{stepLabel(s.key)}</span>
+              <span className="line-tab-label">
+                {boxIcon !== undefined ? <Icon of={boxIcon} size={14} /> : null}
+                <span>{stepLabel(s.key)}</span>
+              </span>
               {s.key === "body" ? null : <span className="line-tab-why">{why}</span>}
             </span>
           </UnstyledButton>

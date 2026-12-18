@@ -548,6 +548,22 @@ describe("左欄 stepper 結構", () => {
     expect(doc.querySelector('[data-step="review"]')!.textContent).toContain("還要等很久很久的原因");
     expect(doc.querySelector('[data-step="review"] .line-tab-label')!.textContent).toBe("審查");
   });
+  it("站名前面有圖示，內文與規格四份沒有", () => {
+    const doc = render(steps, "spec-requirements");
+    expect(doc.querySelector('[data-step="review"] .line-tab-label svg')).not.toBeNull();
+    expect(doc.querySelector('[data-step="body"] .line-tab-label svg')).toBeNull();
+    expect(doc.querySelector('[data-step="spec-ui"] .line-tab-label svg')).toBeNull();
+  });
+  it("要重走的站不畫成綠勾：帶 data-redo，圖示換成重來的箭頭，下一格的連接線不是綠的", () => {
+    const redo: Step = { ...mk("implement", "walked", "要重走"), redo: true };
+    const doc = render([mk("body", "walked"), mk("triage", "walked"), redo, mk("review", "ahead", "", false)], "body");
+    const plain = doc.querySelector('[data-step="triage"] .step-dot')!.innerHTML;
+    expect(doc.querySelector('[data-step="implement"]')!.getAttribute("data-redo")).toBe("true");
+    expect(doc.querySelector('[data-step="implement"] .step-dot')!.innerHTML).not.toBe(plain);
+    expect(doc.querySelector('[data-step="triage"]')!.getAttribute("data-redo")).toBeNull();
+    expect(doc.querySelector('[data-step="implement"]')!.getAttribute("data-link")).toBe("done");
+    expect(doc.querySelector('[data-step="review"]')!.getAttribute("data-link")).toBeNull();
+  });
 });
 
 describe("站名對照", () => {
