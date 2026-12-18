@@ -1,4 +1,5 @@
 import type { WhereRange, WhereResponse } from "../../../shared/model.ts";
+import { pageSeedParams, withParams } from "../../load/pageSeed.ts";
 
 export const WHERE_RANGES: readonly WhereRange[] = ["24h", "7d", "all"];
 
@@ -12,6 +13,12 @@ export function whereUrl(search: string, range: WhereRange): string {
   if (raw === null) return base;
   const ok = raw.split(",").filter((v) => (SEED_WHERE_VALUES as readonly string[]).includes(v));
   return ok.length === 0 ? base : `${base}&seed-where=${ok.join(",")}`;
+}
+
+// 第一次讀走串流。range 與 seed-where 與原路由一樣放行，另帶 seed-page-*。
+export function whereLoadUrl(search: string, range: WhereRange): string {
+  const orig = whereUrl(search, range);
+  return withParams(orig.replace("/api/usage/where?", "/api/usage/where/load?"), pageSeedParams(search));
 }
 
 function isWhere(x: unknown): x is WhereResponse {

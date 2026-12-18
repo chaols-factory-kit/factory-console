@@ -46,28 +46,30 @@
   - _Requirements: 1.1, 1.5, 1.6, 2.1, 2.2, 3.3_
   - _Boundary: B. 設定_
 
-- [ ] 3. C. 規格
-- [ ] 3.1 `/api/specs/:feature/load` 路由
+- [x] 3. C. 規格
+- [x] 3.1 `/api/specs/:feature/load` 路由
   - 新增 `specs-load.ts`；把 `readSpec` 的組裝抽成兩邊共用的函式；`app.ts` 註冊
   - 可觀察完成狀態：路由測試證明 `specs` 項帶 `count`、結尾恰一行 `result`；`result.body` 與 `GET /api/specs/:feature` 逐欄相等（含 `simulatedReader` 的預覽情境）；沒有 `spec.json` 時送 `not-found` 且沒有 `fail`；功能名稱不合法回 400、沒有讀取來源回 404；`seed-page-fail=specs` 時送 `fail`；請求預算：`listSpecFiles` 至多一次，超過就紅；原路由的既有測試不改就綠
   - 驗證：沒有可操作的畫面
   - _Requirements: 3.1, 3.2, 3.3_
   - _Boundary: C. 規格_
-- [ ] 3.2 更新日誌細節與手機規格頁換上讀取畫面
+- [x] 3.2 更新日誌細節與手機規格頁換上讀取畫面
+  - _偏離原計畫：design 沒寫第一次讀的途中 `readAt` 變了怎麼辦。實作改成：途中變過就在第一次讀完之後補一次原路由的重讀，不然那一次的新資料會漏掉。另預覽參數 `seed-page-slow`、`seed-page-fail` 只從網址的 `?` 部分原樣帶給 `/load`，由 `pageLoadUrl` 白名單過濾。_
   - `UpdateLogDetail` 的 `ThenSpec` 換 `usePageLoad`；`MobileSpec` 第一次的 `load()` 走串流，之後的重讀照舊走原路由
   - 可觀察完成狀態：元件測試證明 `visible` 為假畫占位、為真畫讀取畫面（一項細節、關鍵詞說明）、讀完換成內容；`not-found` 與失敗在原處顯示原文；`MobileSpec` 第一次讀只打 `/load`，`readAt` 變了的重讀走原路由且不回讀取畫面，且原有的「重讀失敗」橫幅照舊；桌面 `SpecRedirect` 與任務頁規格分頁的既有測試不改就綠
   - 驗證站證據：開更新日誌一則已上線任務的規格（桌面與手機）、手機規格頁，網址加 `?seed-page-slow=1500`，錄到進度條走完並換成內容；加 `?seed-page-fail=specs` 錄到失敗原文；窄螢幕沒有橫向捲動
   - _Requirements: 1.1, 1.5, 1.6, 2.1, 2.2, 3.3_
   - _Boundary: C. 規格_
 
-- [ ] 4. D. 用量每週與在哪
-- [ ] 4.1 `/api/usage/weekly/load` 與 `/api/usage/where/load` 路由
+- [x] 4. D. 用量每週與在哪
+- [x] 4.1 `/api/usage/weekly/load` 與 `/api/usage/where/load` 路由
   - 在 `usage-weekly.ts`、`usage-where.ts` 的 register 函式內各加一條，共用原有的 `dirs`、`cache`
   - 可觀察完成狀態：路由測試證明每週的 `traces` 完成後 `weekly` 才開始、`weekly` 的 `count` 是 1／3、2／3、3／3、結尾恰一行 `result`；在哪只有 `run`、`done` 與 `result`；兩條的 `result.body` 與各自原路由逐欄相等（含 `seed-where` 各值與 `?range=`）；讀不到目錄時沒有 `fail`，`result` 是與原路由相同的 `ok: false` 形狀；`seed-page-fail` 可選的 key 各自生效；請求預算：目錄至多讀一次，超過就紅；原路由的既有測試不改就綠
   - 驗證：沒有可操作的畫面
   - _Requirements: 3.1, 3.2, 3.3_
   - _Boundary: D. 用量每週與在哪_
-- [ ] 4.2 兩區第一次讀換上讀取畫面
+- [x] 4.2 兩區第一次讀換上讀取畫面
+  - _偏離原計畫：design 寫 `useWeekly` 的 `fetcher` 預設是 `fetchWeekly`。實作改成沒給 `fetcher` 就走串流，給了才照舊用它；重讀沒給時用 `fetchWeekly`、`fetchWhere`。另新增 `readWhereRoundsSigned`（`readWhereRounds` 同一段，多帶回目錄簽章），讓每週的 /load 只讀一次目錄。`usePageLoad` 只把 run、count、done 交給進度，其他事件丟掉（原本未知事件會讓 `load` 變成 undefined）。_
   - `useWeekly`、`useWhere` 第一次讀走串流，`tick`、切範圍的重讀照舊；`WeeklySection`、`WhereSection` 只在自己那一區畫讀取畫面；給了 `fetcher` 就不走串流
   - 可觀察完成狀態：元件測試證明 `visible` 為假畫現有占位、為真只在那一區畫讀取畫面（標題、說明列、時間範圍按鈕、同頁其他區塊照常）、讀完換成內容；失敗時那一區寫「讀取失敗」原有的那一行；`tick` 變了與切時間範圍的重讀不回讀取畫面；給了 `fetcher` 時不打 `/load`；`UsagePage` 與兩區的既有測試不改就綠；時間線與報告區塊的畫面不變
   - 驗證站證據：開用量頁、網址加 `?seed-page-slow=1500`，桌面與手機各錄到「每週」「在哪」兩區各自走完進度條並換成內容、同頁其他區塊一直都在；加 `?seed-page-fail=traces` 錄到失敗原文；窄螢幕沒有橫向捲動

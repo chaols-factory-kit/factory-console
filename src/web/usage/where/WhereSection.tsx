@@ -3,13 +3,14 @@ import { useCallback, useState, type ReactNode } from "react";
 import type { Task, WhereMonitor, WhereRange } from "../../../shared/model.ts";
 import { Skel } from "../../skeleton/Skel.tsx";
 import { useUpdatingReady } from "../useUpdatingReady.ts";
-import { fetchWhere } from "./api.ts";
+import { LoadingScreen } from "../../load/LoadingScreen.tsx";
+import type { fetchWhere } from "./api.ts";
 import { absTime, RESULT_TEXT } from "./format.ts";
 import { HeavyRoundsTable } from "./HeavyRoundsTable.tsx";
 import { StationShareCard } from "./StationShareCard.tsx";
 import { TopTasksTable } from "./TopTasksTable.tsx";
 import { TotalCard } from "./TotalCard.tsx";
-import { useWhere } from "./useWhere.ts";
+import { useWhere, WHERE_LOAD_KEYS } from "./useWhere.ts";
 
 const RANGES: { value: WhereRange; label: string }[] = [
   { value: "24h", label: "24 小時" },
@@ -28,7 +29,7 @@ export function WhereSection({
   active,
   tick,
   tasks,
-  fetcher = fetchWhere,
+  fetcher,
 }: {
   active: boolean;
   tick: unknown;
@@ -37,7 +38,7 @@ export function WhereSection({
 }): ReactNode {
   const [range, setRange] = useState<WhereRange>("7d");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const { where, stale, updating } = useWhere(active, tick, range, fetcher);
+  const { where, stale, updating, load, visible, reason } = useWhere(active, tick, range, fetcher);
   useUpdatingReady("where", { hasData: where !== null, stale, updating });
   const toggle = useCallback((key: string) => {
     setOpen((prev) => {
@@ -54,9 +55,18 @@ export function WhereSection({
   let body: ReactNode;
   if (where === null) {
     body = stale ? (
-      <Text fz="sm" c="red.6">
-        動作紀錄讀取失敗
-      </Text>
+      <>
+        <Text fz="sm" c="red.6">
+          動作紀錄讀取失敗
+        </Text>
+        {reason !== null ? (
+          <Text fz={13} c="dimmed">
+            {reason}
+          </Text>
+        ) : null}
+      </>
+    ) : visible && load !== null ? (
+      <LoadingScreen state={load} only={[...WHERE_LOAD_KEYS]} compact title="正在讀取動作紀錄" />
     ) : (
       <div role="status" aria-label="讀取中">
         <Skel w="100%" h={120} />

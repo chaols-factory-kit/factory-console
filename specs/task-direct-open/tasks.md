@@ -9,12 +9,13 @@
   - _Requirements: 2.3, 2.4_
   - _Boundary: A. 單筆讀取來源_
 
-- [ ] 2. B. 單筆讀取路由
-- [ ] 2.1 `/api/tasks/:number/load` 改成只讀這一筆
+- [x] 2. B. 單筆讀取路由
+- [x] 2.1 `/api/tasks/:number/load` 改成只讀這一筆
   - `tasks` 項改 `getTask`，非 `found` 送 `not-found`；`pulls` 項改 `listPullsForTask`；`specs` 項只讀這一筆的規格，來源沒有單份讀法就維持 `listSpecFiles` 並在 PR 內文說明
   - 新增 `relations` 項（`getRelations` 加 `getBlocking`），失敗只送那一項的 `fail`，不擋 `task`
   - `task` 事件加 `relations` 與 `neighbors`；`model.ts` 的 `TaskLoadEvent`、`RawRelations` 跟著改；`seed-task-fail` 加 `relations`
   - 可觀察完成狀態：同一筆任務（開著與已關各一）`task` 事件裡的任務與 `assembleTasks` 結果逐欄相等；請求預算測試用計數的假來源，`listTasks`、`listPulls` 為 0 次，總請求數不超過 8，超過就紅；`relations` 失敗時仍送 `task` 且關係標成失敗；找不到送 `not-found` 不送 `fail`；既有的 `useFullTask` 測試不改仍綠
+  - _偏離原計畫：`specs` 項來源沒有單份讀法，維持 `listSpecFiles`。`RawRelations`（來源層）沒動，改在 `model.ts` 新增 `TaskRawRelations`（多一個 `blocking`），避免所有來源實作都要改。`useFullTask` 收到 `relations` 的 `fail` 時不當成失敗，否則關係讀壞會擋掉後面的 `task`。_
   - _Requirements: 1.4, 1.6, 2.1, 2.3, 2.4, 2.5, 2.6_
   - _Boundary: B. 單筆讀取路由_
 

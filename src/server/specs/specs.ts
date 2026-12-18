@@ -111,7 +111,13 @@ export async function listSpecs(reader: ReadSource): Promise<SpecSummary[]> {
 // 讀：一個功能的 spec.json 與三份文件。沒有 spec.json 就是沒有這個功能。
 export async function readSpec(reader: ReadSource, feature: string): Promise<SpecFeature | undefined> {
   if (!FEATURE.test(feature)) return undefined;
-  const files = filesOf(await reader.listSpecFiles(), feature);
+  return assembleSpec(await reader.listSpecFiles(), feature);
+}
+
+// 從檔案清單組出一個功能。readSpec 與 /api/specs/:feature/load 共用。
+export function assembleSpec(all: SpecFile[], feature: string): SpecFeature | undefined {
+  if (!FEATURE.test(feature)) return undefined;
+  const files = filesOf(all, feature);
   const sj = files.get("spec.json");
   if (!sj) return undefined;
   const docs: SpecFeature["files"] = {};

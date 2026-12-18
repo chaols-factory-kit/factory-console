@@ -448,7 +448,8 @@ describe("更新日誌與規格頁", () => {
     handlers["/api/update-log"] = () => json({ items: [] });
     await goto("#/m/specs/不存在");
     await wait(30);
-    expect(document.body.textContent).toContain("讀不到：HTTP 404");
+    expect(document.body.textContent).toContain("讀不到：");
+    expect(document.body.textContent).toContain("404");
     expect(mark()).toBe("true");
   });
 
@@ -465,9 +466,10 @@ describe("更新日誌與規格頁", () => {
 describe("用量頁", () => {
   it("四區都讀完（失敗也算）才有；輪詢不暫停也不影響", async () => {
     const hang = gate();
-    handlers["/api/usage/weekly"] = hang.handler;
+    // 每週與在哪第一次讀走串流（/load），輪詢才走原路由。
+    handlers["/api/usage/weekly/load"] = hang.handler;
     handlers["/api/usage/timeline"] = () => new Response("壞了", { status: 500 });
-    handlers["/api/usage/where"] = () => new Response("壞了", { status: 500 });
+    handlers["/api/usage/where/load"] = () => new Response("壞了", { status: 500 });
     handlers["/api/usage/reports"] = () => new Response("壞了", { status: 500 });
     await mount("#/usage");
     await send(READY, RELATIONS, ...SETTLED);

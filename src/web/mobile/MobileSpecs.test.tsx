@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SpecFeature } from "../../shared/model.ts";
+import { withSpecLoad } from "../load/specLoadStub.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { MobileSpecs, MobileSpecView } from "./MobileSpecs.tsx";
@@ -156,8 +157,7 @@ function stubDetail(f: SpecFeature | "fail", list: unknown[] = []) {
     "fetch",
     vi.fn(async (url: string) => {
       if (url === "/api/update-log") return ok(list);
-      if (f === "fail") return new Response("x", { status: 404 });
-      return new Response(JSON.stringify(f), { status: 200 });
+      return withSpecLoad(() => (f === "fail" ? new Response("x", { status: 404 }) : new Response(JSON.stringify(f), { status: 200 })))(url);
     }),
   );
 }
@@ -200,7 +200,8 @@ describe("手機更新日誌內頁", () => {
     stubDetail("fail", [mk(7, "已上線的", { spec: "console" })]);
     const host = await mount(<MobileSpecView name="console" />);
     await wait(50);
-    expect(host.textContent).toContain("讀不到：HTTP 404");
+    expect(host.textContent).toContain("讀不到：");
+    expect(host.textContent).toContain("404");
     expect(host.querySelector("a")!.getAttribute("href")).toBe("#/m/specs");
   });
 });

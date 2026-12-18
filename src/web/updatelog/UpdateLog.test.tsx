@@ -5,6 +5,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecFeature } from "../../shared/model.ts";
 import type { EvidenceRef, UpdateLogItem } from "../../shared/update-log.ts";
+import { asSpecLoad } from "../load/specLoadStub.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ReadyRegistry, useIsReady } from "../ready/ReadyRegistry.tsx";
 import { TestShell } from "../testing.tsx";
@@ -58,8 +59,10 @@ type Extra = { refreshing?: boolean; built_at?: string; refresh_error?: { at: st
 function stubApi(items: UpdateLogItem[] | Response, extra: (url: string) => Response | undefined = () => undefined, meta: Extra = {}) {
   const fn = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    const e = extra(url);
-    if (e) return e;
+    // 規格第一次讀走 /load：把原路由的假回應包成串流
+    const loadOf = /^(\/api\/specs\/[^/?]+)\/load$/.exec(url);
+    const e = loadOf ? extra(loadOf[1] as string) : extra(url);
+    if (e) return loadOf ? asSpecLoad(e) : e;
     if (url === "/api/update-log")
       return items instanceof Response ? items : json({ items, built_at: meta.built_at ?? at(12, 16, 9), refreshing: meta.refreshing ?? false, refresh_error: meta.refresh_error ?? null });
     return new Response("找不到", { status: 404 });
@@ -726,7 +729,35 @@ describe("更新日誌內頁", () => {
   it("規格整份讀不到：寫原因", async () => {
     stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? new Response("x", { status: 500 }) : undefined));
     const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
-    expect(host.querySelector('[role="alert"]')!.textContent).toContain("HTTP 500");
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("500");
+  });
+
+  it("規格第一次讀只打 /load；讀超過一秒畫讀取畫面，之前是占位；not-found 在原處寫原文", async () => {
+    const fn = stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文") })) : undefined));
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    expect(fn.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith("/api/specs"))).toEqual(["/api/specs/alpha/load"]);
+    expect(host.querySelector(".loading-screen")).toBeNull();
+    expect(host.textContent).toContain("需求內文");
+
+    // 串流一直不結束：一秒內是占位，之後是讀取畫面
+    const open = new ReadableStream<Uint8Array>({
+      start(ctl) {
+        ctl.enqueue(new TextEncoder().encode(`${JSON.stringify({ type: "run", key: "specs" })}\n`));
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => (String(input) === "/api/update-log" ? json({ items: [withSpec], built_at: at(12, 16, 9), refreshing: false, refresh_error: null }) : new Response(open))));
+    document.body.innerHTML = "";
+    const slow = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    expect(slow.querySelector(".loading-screen")).toBeNull();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 1100));
+    });
+    expect(slow.querySelector(".loading-screen.compact")).not.toBeNull();
+
+    document.body.innerHTML = "";
+    stubApi([withSpec], () => undefined);
+    const gone = await mountHost(<UpdateLogDetail number={5} raw="5" />);
+    expect(gone.querySelector('[role="alert"]')!.textContent).toContain("讀不到：");
   });
 
   it("沒規格：沒有文件區，有任務連結", async () => {

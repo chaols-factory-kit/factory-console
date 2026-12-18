@@ -69,16 +69,25 @@ export function readWhereRounds(
   dirs: readonly string[],
   cache: ReadCache = SHARED,
 ): { ok: boolean; rounds: WhereRound[] } {
+  const { ok, rounds } = readWhereRoundsSigned(dirs, cache);
+  return { ok, rounds };
+}
+
+// 同上，另外帶回目錄清單的簽章，呼叫端要用它當快取的鍵時不用再列一次目錄。
+export function readWhereRoundsSigned(
+  dirs: readonly string[],
+  cache: ReadCache = SHARED,
+): { ok: boolean; rounds: WhereRound[]; signature: string } {
   const listed: { realDir: string; names: readonly string[]; signature: string }[] = [];
   try {
     for (const dir of dirs) {
       const realDir = realpathSync(dir);
-      if (!statSync(realDir).isDirectory()) return { ok: false, rounds: [] };
+      if (!statSync(realDir).isDirectory()) return { ok: false, rounds: [], signature: "" };
       const listing = cache.listDirCached(realDir, { suffix: ".json" });
       listed.push({ realDir, names: listing.names, signature: listing.signature });
     }
   } catch {
-    return { ok: false, rounds: [] };
+    return { ok: false, rounds: [], signature: "" };
   }
 
   const key = listed.map((l) => l.realDir).join("\0");
@@ -89,7 +98,7 @@ export function readWhereRounds(
     memo.set(cache, byKey);
   }
   const hit = byKey.get(key);
-  if (hit !== undefined && hit.signature === signature) return { ok: true, rounds: hit.rounds };
+  if (hit !== undefined && hit.signature === signature) return { ok: true, rounds: hit.rounds, signature };
 
   const rounds: WhereRound[] = [];
   const seen = new Set<string>();
@@ -122,5 +131,5 @@ export function readWhereRounds(
     }
   }
   byKey.set(key, { signature, rounds });
-  return { ok: true, rounds };
+  return { ok: true, rounds, signature };
 }

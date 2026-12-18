@@ -6,16 +6,8 @@ import { useRelationsNotice } from "./RelationsNoticeContext.ts";
 // 全站外框的關係提示列：桌機 Shell 與手機 MobileBanners 畫同一個。沒有按鈕，讀不到會自動重讀。
 export function RelationsBar(): ReactNode {
   const notice = useRelationsNotice();
-  if (notice === null) return null;
-  if (notice === "loading") {
-    return (
-      <div className="relations-bar banner banner-medium" role="status">
-        <div className="banner-text">
-          <span className="banner-main">讀取關係中</span>
-        </div>
-      </div>
-    );
-  }
+  // 讀取中不畫：讀取進度條已經在顯示狀態。
+  if (notice === null || notice === "loading") return null;
   return (
     <div className="relations-bar banner banner-medium" role="status">
       <Icon of={Warn} />
