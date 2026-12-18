@@ -148,8 +148,8 @@
     },
     {
       "kind": "selector",
-      "value": ".parent-line",
-      "why": "任務頁頂端的「主任務 #M 標題」。關係是分批讀回來的，驗證站截圖的時間點不同，同一頁有時有、有時沒有；跟 .of-parent 同一個道理"
+      "value": ".crumb-parent",
+      "why": "任務頁頂端標題列的主任務段。關係是分批讀回來的，驗證站截圖的時間點不同，同一頁有時有、有時沒有；跟 .of-parent 同一個道理"
     },
     {
       "kind": "selector",

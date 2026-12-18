@@ -356,12 +356,12 @@ describe("header 與外框", () => {
     expect(gh.querySelector("svg")).not.toBeNull();
     expect(head.querySelector(".label")).toBeNull();
     expect(host.textContent).not.toContain("你當初要什麼");
-    expect(host.querySelector(".parent-line")).toBeNull();
+    expect(host.querySelector(".crumb-parent")).toBeNull();
     expect(host.textContent).not.toContain("主任務：");
-    expect(head.querySelector("h2")?.textContent).toBe(t.title);
+    expect(head.querySelector(".crumb-self-title")?.textContent).toBe(t.title);
   });
 
-  it("看別的站：頂端有「前往目前位置」，與 GitHub 圖示同一行；按下去到現在的站，按鈕消失", async () => {
+  it("看別的站：頂端有「前往目前位置」，在標題行的下一行，GitHub 圖示在標題行裡；按下去到現在的站，按鈕消失", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
@@ -370,7 +370,10 @@ describe("header 與外框", () => {
     for (const w of ["第", "輪", "分鐘"]) expect(btn.textContent).not.toContain(w);
     const line = host.querySelector(".three-col-head-line")!;
     expect(line.contains(btn)).toBe(true);
-    expect(line.querySelector('a[data-part="github"]')).not.toBeNull();
+    expect(line.querySelector('a[data-part="github"]')).toBeNull();
+    const h2 = host.querySelector("h2.heading-title")!;
+    expect(h2.querySelector('a[data-part="github"]')).not.toBeNull();
+    expect(h2.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(host.querySelector('[data-part="status"]')).toBeNull();
     await act(async () => btn.click());
     expect(selected(host)).toEqual(["implement"]);
@@ -396,32 +399,31 @@ describe("header 與外框", () => {
     return { t, parent, rel };
   }
 
-  it("子任務：大標題上面一行「主任務 #M 標題」，連到主任務，title 是完整標題", async () => {
+  it("子任務：標題只有一行，順序是主任務編號、主任務標題、斜線、編號、標題；主任務段連到主任務", async () => {
     const { t, parent, rel } = subtaskSetup();
     const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
-    const line = host.querySelector<HTMLAnchorElement>("a.parent-line")!;
-    expect(line.getAttribute("href")).toBe(`#/task/${parent.number}`);
-    expect(line.textContent).toBe(`主任務 #${parent.number} ${parent.title}`);
-    expect(line.getAttribute("title")).toBe(parent.title);
     const h2 = host.querySelector("h2.heading-title")!;
-    expect(line.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(h2.textContent).toBe("任務頁頂端");
-    expect(h2.textContent).not.toContain("of #");
-    expect(h2.getAttribute("title")).toBe(t.title);
-    expect(host.textContent).not.toContain("主任務：");
-    expect(host.querySelector('a[data-part="github"]')).not.toBeNull();
+    const line = h2.querySelector<HTMLAnchorElement>("a.crumb-parent")!;
+    expect(line.getAttribute("href")).toBe(`#/task/${parent.number}`);
+    expect(line.textContent).toBe(`${parent.number}${parent.title}`);
+    expect(line.getAttribute("title")).toBe(`#${parent.number} ${parent.title}`);
+    expect(h2.textContent).toBe(`${parent.number}${parent.title}/${t.number}任務頁頂端`);
+    expect(h2.textContent).not.toContain("#");
+    expect(h2.textContent).not.toContain("主任務：");
+    expect(h2.querySelector(".crumb-self")?.getAttribute("title")).toBe(t.title);
+    expect(h2.querySelector('a[data-part="github"]')).not.toBeNull();
   });
 
-  it("主任務標題讀不到：只寫「主任務 #M」，仍是連結，沒有 title", async () => {
+  it("主任務標題讀不到：只有主任務編號，仍是連結", async () => {
     const { t, parent, rel } = subtaskSetup({ parentTitle: "" });
     const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
-    const line = host.querySelector(".parent-line")!;
-    expect(line.textContent).toBe(`主任務 #${parent.number}`);
+    const line = host.querySelector(".crumb-parent")!;
+    expect(line.textContent).toBe(`${parent.number}`);
     expect(line.getAttribute("href")).toBe(`#/task/${parent.number}`);
-    expect(line.hasAttribute("title")).toBe(false);
+    expect(line.getAttribute("title")).toBe(`#${parent.number}`);
   });
 
-  it("不是子任務、關係 loading、failed、主任務不在清單：沒有 .parent-line，大標題逐字等於原標題", async () => {
+  it("不是子任務、關係 loading、failed、主任務不在清單：沒有主任務段與斜線，標題逐字等於原標題", async () => {
     const { t, parent, rel } = subtaskSetup();
     const cases: [string, Task[], unknown][] = [
       ["沒有主任務", [t, parent], rel({ parent: null })],
@@ -433,18 +435,25 @@ describe("header 與外框", () => {
     for (const [name, list, relations] of cases) {
       document.body.innerHTML = "";
       const { host } = await mount(t.number, list, `#/task/${t.number}`, { relations: relations as never });
-      expect(host.querySelector(".parent-line"), name).toBeNull();
-      expect(host.querySelector("h2.heading-title")?.textContent, name).toBe(t.title);
+      expect(host.querySelector(".crumb-parent"), name).toBeNull();
+      expect(host.querySelector(".crumb-sep"), name).toBeNull();
+      expect(host.querySelector("h2.heading-title .crumb-self-title")?.textContent, name).toBe(t.title);
       expect(host.textContent, name).not.toContain("主任務：");
     }
+  });
+
+  it("沒有 repo：標題行沒有 GitHub 圖示", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t], undefined, { repo: "" });
+    expect(host.querySelector('a[data-part="github"]')).toBeNull();
   });
 
   it("主任務標題含 <script>：當純文字，沒有 script 元素", async () => {
     const { t, parent, rel } = subtaskSetup({ parentTitle: "<script>alert(1)</script>" });
     const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
-    const line = host.querySelector(".parent-line")!;
+    const line = host.querySelector(".crumb-parent")!;
     expect(line.querySelector("script")).toBeNull();
-    expect(line.textContent).toBe(`主任務 #${parent.number} <script>alert(1)</script>`);
+    expect(line.textContent).toBe(`${parent.number}<script>alert(1)</script>`);
   });
 
   it("三欄：左欄、中間、右欄；換步驟左右欄不重掛，右欄放五區", async () => {

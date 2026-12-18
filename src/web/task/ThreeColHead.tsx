@@ -1,11 +1,8 @@
-import { Anchor, UnstyledButton } from "@mantine/core";
+import { UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { STATION_META, type StationKey } from "../../shared/task-stations.ts";
-import { Icon } from "../icons/Icon.tsx";
-import { GitHub } from "../icons/index.ts";
-import { useSubtask } from "../relations/SubtaskContext.tsx";
-import { ParentLine } from "./ParentLine.tsx";
+import { CrumbTitle } from "./CrumbTitle.tsx";
 import type { Step } from "./steps.ts";
 
 // 「一個狀態」的說法：現在那一步加它的 note。關掉的任務寫「已關掉」。
@@ -16,7 +13,7 @@ export function statusLine(task: Task, steps: Step[], current: StationKey): stri
   return step === undefined || step.note === "" ? label : `${label}，${step.note}`;
 }
 
-// 任務頁頂端：編號、標題、「前往目前位置」按鈕、GitHub 連結。子任務在大標題上面多一行主任務。切步驟時不動。
+// 任務頁頂端：標題列（子任務有主任務段，GitHub 圖示在右邊），下一行是「前往目前位置」按鈕。切步驟時不動。
 export function ThreeColHead({
   task,
   repo,
@@ -28,32 +25,22 @@ export function ThreeColHead({
   showGoto: boolean;
   onGoto: () => void;
 }): ReactNode {
-  const view = useSubtask(task);
   return (
     <header data-block="decide-header" aria-label="頂端" className="decide-header three-col-head">
-      <ParentLine number={task.number} title={task.title} />
-      <h2 className="heading-title" title={view.full}>
-        {view.shown}
+      <h2 className="heading-title">
+        <CrumbTitle
+          number={task.number}
+          title={task.title}
+          github={repo === "" ? undefined : { href: `https://github.com/${repo}/issues/${task.number}` }}
+        />
       </h2>
-      <div className="three-col-head-line">
-        {showGoto ? (
+      {showGoto ? (
+        <div className="three-col-head-line">
           <UnstyledButton type="button" className="three-col-head-goto" data-part="goto-current" onClick={onGoto}>
             前往目前位置
           </UnstyledButton>
-        ) : null}
-        {repo === "" ? null : (
-          <Anchor
-            href={`https://github.com/${repo}/issues/${task.number}`}
-            target="_blank"
-            rel="noreferrer"
-            data-part="github"
-            title="在 GitHub 開啟"
-            aria-label="在 GitHub 開啟"
-          >
-            <Icon of={GitHub} />
-          </Anchor>
-        )}
-      </div>
+        </div>
+      ) : null}
     </header>
   );
 }

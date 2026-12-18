@@ -32,9 +32,9 @@ describe("任務頁能點的地方有 hover 與手指游標", () => {
   it("標題列的按鈕、連結有手指游標與 hover", () => {
     expect(bodyOf(".three-col-head-goto")).toMatch(/cursor:\s*pointer/);
     expect(bodyOf(".three-col-head-goto:hover")).toMatch(/background:/);
-    expect(bodyOf(".three-col-head-line a")).toMatch(/cursor:\s*pointer/);
-    expect(bodyOf(".three-col-head-line a:hover")).toMatch(/background:/);
-    expect(bodyOf(".parent-line")).toMatch(/cursor:\s*pointer/);
-    expect(bodyOf(".parent-line:hover")).toMatch(/text-decoration:\s*underline/);
+    expect(bodyOf(".crumb-gh")).toMatch(/cursor:\s*pointer/);
+    expect(bodyOf(".crumb-gh:hover")).toMatch(/background:/);
+    expect(bodyOf(".crumb-parent")).toMatch(/cursor:\s*pointer/);
+    expect(bodyOf(".crumb-parent:hover .crumb-parent-title")).toMatch(/text-decoration:\s*underline/);
   });
 });
