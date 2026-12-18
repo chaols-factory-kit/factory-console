@@ -7,7 +7,7 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
 import { RelationsBar } from "../relations/RelationsBar.tsx";
-import { relationOf, type RelationsState, type RelationView } from "../relations/useRelations.ts";
+import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { stationOfStep } from "../task/stepHref.ts";
 import { taskSteps, type StepKey } from "../task/steps.ts";
@@ -16,6 +16,7 @@ import { formatTime } from "../time.ts";
 import type { SpecRef } from "./MobileHome.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileTaskHead } from "./MobileTaskHead.tsx";
+import { MobileTaskLists } from "./MobileTaskLists.tsx";
 
 // 手機任務頁（specs/mobile-task-page）。只讀：沒有任何會送出的東西，唯一的 button 是失敗時的重試。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
@@ -73,49 +74,6 @@ function Notice({ children }: { children: ReactNode }): ReactNode {
       <Back to="line" />
       {children}
     </div>
-  );
-}
-
-function TaskRef({ n, tasks }: { n: number; tasks: Task[] }): ReactNode {
-  const t = tasks.find((x) => x.number === n);
-  if (t === undefined) return <span className="m-task-ref">#{n}</span>;
-  return (
-    <a className="m-task-ref" href={`#/m/task/${n}`}>
-      #{n} {t.title}
-    </a>
-  );
-}
-
-function RelationGroup({ title, numbers, tasks }: { title: string; numbers: number[]; tasks: Task[] }): ReactNode {
-  if (numbers.length === 0) return null;
-  return (
-    <div className="m-task-rel">
-      <h4>{title}</h4>
-      <div role="list">
-        {numbers.map((n) => (
-          <div role="listitem" key={n}>
-            <TaskRef n={n} tasks={tasks} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function RelationsBody({ task, tasks, relations }: { task: Task; tasks: Task[]; relations: RelationsState }): ReactNode {
-  const r = relationOf(relations, task.number);
-  if (r.status === "loading") return <SectionSkel />;
-  if (r.status !== "ok") return <p role="alert">讀不到：{r.reason ?? "沒有原因文字"}</p>;
-  const blockedBy = [...r.blocked_by, ...r.blocked_by_unlisted];
-  const empty = r.parent === null && r.children.length === 0 && blockedBy.length === 0 && r.blocks.length === 0;
-  if (empty) return <p>沒有關聯</p>;
-  return (
-    <>
-      <RelationGroup title="父任務" numbers={r.parent === null ? [] : [r.parent]} tasks={tasks} />
-      <RelationGroup title="子任務" numbers={r.children} tasks={tasks} />
-      <RelationGroup title="被擋住" numbers={blockedBy} tasks={tasks} />
-      <RelationGroup title="擋住別人" numbers={r.blocks} tasks={tasks} />
-    </>
   );
 }
 
@@ -202,10 +160,6 @@ function TaskBody({
         <summary>內文</summary>
         {wait ?? failed ?? (shown.body.trim() === "" ? <p>沒有內文</p> : <p className="m-task-text">{shown.body}</p>)}
       </details>
-      <details className="m-task-sec" data-section="relations">
-        <summary>關聯</summary>
-        <RelationsBody task={task} tasks={tasks} relations={relations} />
-      </details>
       <details className="m-task-sec" data-section="comments">
         <summary>留言</summary>
         {wait ??
@@ -225,6 +179,7 @@ function TaskBody({
             </div>
           ))}
       </details>
+      <MobileTaskLists task={shown} tasks={tasks} relation={relation} />
     </div>
   );
 }

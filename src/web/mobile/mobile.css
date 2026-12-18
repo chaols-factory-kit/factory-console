@@ -809,6 +809,16 @@ button.m-status-card {
   list-style: none;
 }
 
+.m-task-rel h3 {
+  margin: 8px 0 0;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.m-task-rel [role="listitem"] {
+  overflow-wrap: anywhere;
+}
+
 .m-task-ref {
   display: inline-flex;
   align-items: center;
