@@ -1,5 +1,6 @@
 import { Button, List, UnstyledButton } from "@mantine/core";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { RunRecord } from "../../../shared/run-record.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { formatSpan, formatTokens } from "../../../shared/run-text.ts";
 import type { StationView, Task } from "../../../shared/model.ts";
@@ -9,7 +10,8 @@ import { Done, Failed } from "../../icons/index.ts";
 import { StationName } from "../../icons/StationName.tsx";
 import { formatTime } from "../../time.ts";
 import { runHref } from "../stepHref.ts";
-import { useRunList } from "./useRunList.ts";
+import { useRunList, type RunListState } from "./useRunList.ts";
+import { useRunningRecord, type RunningState } from "./useRunningRecord.ts";
 
 // 右欄：每一輪一列。唯讀，點一列只換網址。
 
@@ -43,7 +45,7 @@ function logText(log: RunRow["log"]): string | null {
   return null;
 }
 
-function Row({ row, number, lit, current }: { row: RunRow; number: number; lit: boolean; current: boolean }): ReactNode {
+function Row({ row, number, lit, current, live }: { row: RunRow; number: number; lit: boolean; current: boolean; live: ReactNode }): ReactNode {
   const high = highText(row);
   const note = logText(row.log);
   return (
@@ -74,7 +76,50 @@ function Row({ row, number, lit, current }: { row: RunRow; number: number; lit: 
           </span>
         )}
       </UnstyledButton>
+      {live}
     </List.Item>
+  );
+}
+
+export interface LiveRun {
+  n: number;
+  state: RunningState;
+}
+
+// 右欄讀到的東西，中間共用：輪的清單（GET runs 只打一次）與正在跑的那一輪。
+export interface RunShare {
+  list: RunListState;
+  live: LiveRun | null;
+}
+
+function aliveText(r: RunRecord): string {
+  if (r.alive === "unknown") return "不知道還在不在跑";
+  if (r.alive === "running") return "正在跑";
+  return "已經停了";
+}
+
+// 正在跑的那一輪的狀態：已跑多久用現在減開始時間，每秒算一次字串，不發請求。
+function RunningLine({ state, startedAt }: { state: RunningState | null; startedAt: string | null }): ReactNode {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((k) => k + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  void tick;
+  const record = state !== null && state.phase === "loaded" ? state.record : null;
+  const since = record?.started_at ?? startedAt;
+  const t = since === null ? NaN : Date.parse(since);
+  const spent = Number.isFinite(t) ? formatSpan(Math.max(0, Date.now() - t)) : null;
+  const last = record === null ? undefined : record.steps.flatMap((s) => s.calls).at(-1);
+  return (
+    <div className="run-running" data-run-running="true" role="status">
+      <span className="run-running-state">{record === null ? "正在跑" : aliveText(record)}</span>
+      {record !== null && record.alive === "unknown" ? null : spent === null ? null : <span className="run-num">{`　已跑 ${spent}`}</span>}
+      {last === undefined ? null : (
+        <span className="run-live-call">{`　最後一個動作：${last.name}${last.input === "" ? "" : ` ${last.input}`}`}</span>
+      )}
+      {state !== null && state.phase === "failed" ? <span className="run-empty">{`　讀取失敗：${state.reason}`}</span> : null}
+    </div>
   );
 }
 
@@ -84,17 +129,30 @@ export function RunRail({
   stations,
   selectedStation,
   run,
+  onShare,
 }: {
   task: Task;
   // 站的資料由 InfoRail 傳進來，這裡不自己從任務裡讀。
   stations: StationView[];
   selectedStation: StationKey | null;
   run?: number | "latest" | undefined;
+  onShare?: ((share: RunShare) => void) | undefined;
 }): ReactNode {
   const [reload, setReload] = useState(0);
   const list = useRunList(task.number, reload);
   const runs = list.phase === "loaded" && list.result.status === "ok" ? list.result.runs : null;
   const rows = useMemo(() => (runs === null ? [] : runRows(runs, stations)), [runs, stations]);
+  // 正在跑的那一輪：最新一輪、還沒有結果。沒有就不發任何 record 請求。
+  const runningN = rows[0] !== undefined && rows[0].result === null ? rows[0].n : null;
+  const railRef = useRef<HTMLDivElement>(null);
+  // 右欄不在畫面上（窄視窗收起來，display: none 沒有任何方塊）就不讀。
+  const onScreen = useCallback((): boolean => (railRef.current?.getClientRects().length ?? 0) > 0, []);
+  const onEnded = useCallback((): void => setReload((k) => k + 1), []);
+  const running = useRunningRecord(task.number, runningN, onScreen, onEnded);
+  // 中間開的就是正在跑的那一輪時，同一份結果給它，不另外請求。
+  useEffect(() => {
+    onShare?.({ list, live: runningN === null || running === null ? null : { n: runningN, state: running } });
+  }, [onShare, list, runningN, running]);
 
   let body: ReactNode;
   if (list.phase === "loading") body = <p role="status">讀取中</p>;
@@ -116,10 +174,21 @@ export function RunRail({
     body = (
       <List className="run-rows" listStyleType="none">
         {rows.map((row) => (
-          <Row key={row.n} row={row} number={task.number} lit={litStation !== null && keyOfStation(row.station) === litStation} current={row.n === chosen} />
+          <Row
+            key={row.n}
+            row={row}
+            number={task.number}
+            lit={litStation !== null && keyOfStation(row.station) === litStation}
+            current={row.n === chosen}
+            live={row.n === runningN ? <RunningLine state={running} startedAt={row.started_at} /> : null}
+          />
         ))}
       </List>
     );
   }
-  return <div className="run-rail">{body}</div>;
+  return (
+    <div className="run-rail" ref={railRef}>
+      {body}
+    </div>
+  );
 }

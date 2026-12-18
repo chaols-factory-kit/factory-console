@@ -1903,6 +1903,30 @@
 .three-col-mid {
   min-width: 0;
 }
+.subtask-list .subtask-rows {
+  margin: 0;
+  padding: 0;
+}
+.subtask-list .subtask-count {
+  margin-left: 8px;
+  font-weight: normal;
+}
+.subtask-row a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #ddd);
+  color: inherit;
+  text-decoration: none;
+}
+.subtask-row .subtask-name {
+  flex: 1 1 12em;
+}
+.subtask-row .subtask-where {
+  font-weight: 600;
+}
 /* 窄視窗（第 4 塊）：用容器寬度判斷。右欄不佔欄，「資訊」按鈕出現，點了以抽屜顯示。 */
 .three-col {
   container-type: inline-size;
@@ -1957,10 +1981,87 @@
 .step-tab-doc {
   padding-left: 28px;
 }
-.task-head-body {
-  white-space: pre-wrap;
-  margin: 4px 0;
-  font-family: inherit;
+/* 中間欄的閱讀排版（task-reading 第 1 塊）。全部掛在 .three-col-mid 底下，別處的 .text 不變。畫面稿：docs/design/task-three-columns/ */
+.three-col-mid .text {
+  max-width: 40em;
+  margin: 0 auto;
+  font-size: 17px;
+  line-height: 1.9;
+}
+.three-col-mid .text > :first-child {
+  margin-top: 0;
+}
+.three-col-mid .text h1,
+.three-col-mid .text h2 {
+  font-size: 21px;
+  line-height: 1.5;
+  margin: 2.2em 0 0.6em;
+}
+.three-col-mid .text h3,
+.three-col-mid .text h4 {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 1.8em 0 0.4em;
+}
+.three-col-mid .text p {
+  margin: 0 0 1.1em;
+}
+.three-col-mid .text ul,
+.three-col-mid .text ol {
+  padding-left: 1.4em;
+  margin: 0 0 1.2em;
+}
+.three-col-mid .text li {
+  margin: 0.35em 0;
+}
+.three-col-mid .text blockquote {
+  margin: 0 0 1.2em;
+  padding: 2px 0 2px 18px;
+  border-left: 3px solid var(--mantine-primary-color-filled);
+}
+.three-col-mid .text blockquote p {
+  margin: 0;
+}
+.three-col-mid .text code {
+  font: 0.84em/1.5 ui-monospace, Menlo, Consolas, monospace;
+  background: var(--mantine-color-default-hover);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.three-col-mid .text pre {
+  overflow-x: auto;
+  min-width: 0;
+  background: var(--mantine-color-default-hover);
+  padding: 14px;
+  border-radius: 8px;
+}
+.three-col-mid .text pre code {
+  background: none;
+  padding: 0;
+}
+.three-col-mid .text-scroll {
+  overflow-x: auto;
+  min-width: 0;
+  margin: 0 0 1.4em;
+}
+.three-col-mid .text-scroll table {
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.7;
+  width: 100%;
+}
+.three-col-mid .text-scroll th,
+.three-col-mid .text-scroll td {
+  text-align: left;
+  vertical-align: top;
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  min-width: 5.5em;
+}
+.three-col-mid .text-scroll th {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+  font-weight: 600;
 }
 .handling-tab[aria-selected="true"] {
   font-weight: 600;

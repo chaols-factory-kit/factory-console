@@ -415,6 +415,11 @@ a.m-card:focus-visible {
   display: none;
 }
 
+/* 每一條置頂提示與下面的狀態卡之間要有間隔（有提示才有，沒提示時容器是空的、不佔位）。 */
+.m-banners:not(:empty) {
+  margin-bottom: 12px;
+}
+
 /* 規格頁的重讀失敗橫幅：橫幅自己沒有 margin，間距由這個容器補。 */
 .m-spec-banners {
   margin-bottom: 12px;

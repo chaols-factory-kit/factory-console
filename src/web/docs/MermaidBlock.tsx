@@ -1,3 +1,4 @@
+import { useComputedColorScheme } from "@mantine/core";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Skel } from "../skeleton/Skel.tsx";
 
@@ -7,13 +8,14 @@ type Result = { svg: string } | { error: string };
 export function MermaidBlock({ source }: { source: string }): ReactNode {
   const id = "mmd-" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const [result, setResult] = useState<Result | null>(null);
+  const scheme = useComputedColorScheme("light");
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         const mermaid = (await import("mermaid")).default;
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict" });
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: scheme === "dark" ? "dark" : "default" });
         const { svg } = await mermaid.render(id, source);
         if (alive) setResult({ svg });
       } catch (e) {
@@ -23,7 +25,7 @@ export function MermaidBlock({ source }: { source: string }): ReactNode {
     return () => {
       alive = false;
     };
-  }, [id, source]);
+  }, [id, source, scheme]);
 
   if (result !== null && "error" in result) {
     return (

@@ -24,14 +24,12 @@ export function StationFoot({
         <summary>動作紀錄</summary>
         <TraceCard trace={station?.trace ?? null} />
       </details>
-      <details className="station-foot-labels" data-part="labels">
-        <summary>標籤紀錄</summary>
-        <Title order={4} size="h5">
-          標籤紀錄
-        </Title>
-        {events.length === 0 ? (
-          <MText>沒有標籤紀錄</MText>
-        ) : (
+      {events.length === 0 ? null : (
+        <details className="station-foot-labels" data-part="labels">
+          <summary>標籤紀錄</summary>
+          <Title order={4} size="h5">
+            標籤紀錄
+          </Title>
           <List listStyleType="none" spacing={2}>
             {events.map((e) => (
               <List.Item key={`${e.at}-${e.label}-${e.action}`}>
@@ -39,8 +37,8 @@ export function StationFoot({
               </List.Item>
             ))}
           </List>
-        )}
-      </details>
+        </details>
+      )}
       {running ? <ContainerSlot task={task} /> : null}
     </div>
   );

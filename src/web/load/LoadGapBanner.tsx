@@ -14,8 +14,8 @@ export function LoadGapBanner({ gaps }: { gaps: LoadGap[] }): ReactNode {
       <UnstyledButton type="button" className="load-gap-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Icon of={Warn} />
         <span className="banner-text">
-          <span className="banner-main">{`有 ${gaps.length} 類資料沒讀到，`}</span>
-          <span className="banner-sub">首頁可能不完整</span>
+          <span className="banner-main">{`有 ${gaps.length} 類資料沒讀到`}</span>
+          <span className="banner-sub">{gaps.map((g) => g.name).join("、")}</span>
         </span>
         <span className="chev" data-open={open}>
           <Icon of={Collapsed} size={14} />

@@ -218,6 +218,20 @@ describe("分頁列", () => {
     expect(window.location.hash).toBe(`#/task/${t.number}/body`);
   });
 
+  it("內文用 Text 畫：標題與清單是標題與清單元素", async () => {
+    const t = { ...walking("實作", ["分辨", "實作"]), body: "## 要做\n\n- 甲\n- 乙" };
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/body`);
+    const block = host.querySelector('[data-block="task-body"]');
+    expect(block?.querySelector("h2")?.textContent).toBe("要做");
+    expect(block?.querySelectorAll("li").length).toBe(2);
+  });
+
+  it("內文是空的：沒有內文區塊", async () => {
+    const t = { ...walking("實作", ["分辨", "實作"]), body: "" };
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/body`);
+    expect(host.querySelector('[data-block="task-body"]')).toBeNull();
+  });
+
   it("規格四份各有網址：/spec/design 選中設計那一格", async () => {
     const t = walking("實作", ["分辨", "規格", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/spec/design`);
@@ -239,6 +253,20 @@ describe("網址", () => {
     const { host } = await mount(t.number, [t], `#/task/${t.number}/nothing`);
     expect(selected(host)).toEqual(["implement"]);
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+  });
+
+  it("資料還沒讀完（settled=false）：指到暫時走不到的站，網址不先補成現在的站", async () => {
+    const t = walking("規格", ["分辨", "規格"]);
+    t.place = { ...t.place!, awaiting_children: false };
+    await mount(t.number, [t], `#/task/${t.number}/implement`, { settled: false });
+    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+  });
+
+  it("資料讀完了（預設）：指到還沒走到的站，網址補成現在的站", async () => {
+    const t = walking("規格", ["分辨", "規格"]);
+    t.place = { ...t.place!, awaiting_children: false };
+    await mount(t.number, [t], `#/task/${t.number}/implement`);
+    expect(window.location.hash).toBe(`#/task/${t.number}/spec`);
   });
 
   it("點分頁網址跟著變，而且不新增歷史", async () => {

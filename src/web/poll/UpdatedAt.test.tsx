@@ -76,7 +76,7 @@ describe("重讀失敗的橫幅", () => {
   it("stale：橫幅一行，有「重讀失敗，畫面停在」、時間、間隔與圖示，沒有問號", async () => {
     const host = await render({ stale: { at: "2026-01-01T03:20:00Z", reason: "讀取失敗：額度用完" } });
     const banner = host.querySelector(".stale-banner")!;
-    expect(banner.textContent).toContain(`重讀失敗，畫面停在 03:20 · 每 ${POLL_INTERVAL_MS / 1000} 秒重試`);
+    expect(banner.textContent).toContain(`畫面停在 03:20，不是最新 · 每 ${POLL_INTERVAL_MS / 1000} 秒自動重讀。`);
     expect(banner.querySelector(".stale-line svg.tabler-icon")).not.toBeNull();
     expect(banner.querySelector(".help-button")).toBeNull();
     expect(banner.querySelectorAll("p").length).toBe(1);
@@ -84,19 +84,19 @@ describe("重讀失敗的橫幅", () => {
 
   it("staleText 只回傳文字，不以 ⚠ 開頭", () => {
     const t = staleText("2026-01-01T03:20:00Z", 5000);
-    expect(t).toBe("重讀失敗，畫面停在 03:20 · 每 5 秒重試");
+    expect(t).toBe("畫面停在 03:20，不是最新 · 每 5 秒自動重讀。");
     expect(t.startsWith("⚠")).toBe(false);
   });
 
   it("staleText 拆成主句與次要，接起來跟原本逐字相同", () => {
-    expect(staleMain("2026-01-01T03:20:00Z")).toBe("重讀失敗，畫面停在 03:20");
-    expect(staleSub(5000)).toBe("每 5 秒重試");
+    expect(staleMain("2026-01-01T03:20:00Z")).toBe("畫面停在 03:20，不是最新");
+    expect(staleSub(5000)).toBe("每 5 秒自動重讀。");
     expect(`${staleMain("2026-01-01T03:20:00Z")} · ${staleSub(5000)}`).toBe(staleText("2026-01-01T03:20:00Z", 5000));
   });
 
   it("StaleBanner 兩種 level：都有圖示與文字、沒有問號；medium 多框與底，預設 light", () => {
     const stale = { at: "2026-01-01T03:20:00Z", reason: "x" };
-    const text = "重讀失敗，畫面停在 03:20 · 每 5 秒重試";
+    const text = "畫面停在 03:20，不是最新 · 每 5 秒自動重讀。";
     const draw = (): HTMLElement => {
       document.body.innerHTML = "";
       const h = document.createElement("div");
@@ -114,8 +114,8 @@ describe("重讀失敗的橫幅", () => {
     expect(b.textContent?.trim()).toBe(text);
     expect(b.querySelector("svg.tabler-icon")).not.toBeNull();
     expect(b.querySelector(".help-button")).toBeNull();
-    expect(b.querySelector(".banner-main")?.textContent).toBe("重讀失敗，畫面停在 03:20");
-    expect(b.querySelector(".banner-sub")?.textContent).toBe("每 5 秒重試");
+    expect(b.querySelector(".banner-main")?.textContent).toBe("畫面停在 03:20，不是最新");
+    expect(b.querySelector(".banner-sub")?.textContent).toBe("每 5 秒自動重讀。");
     expect(b.classList.contains("banner-medium")).toBe(true);
     expect(b.className).toBe("stale-banner banner banner-medium");
   });
@@ -152,7 +152,7 @@ describe("重讀失敗的橫幅", () => {
       document.body.innerHTML = "";
       const host = await render({ scheme, stale: { at: "2026-01-01T03:20:00Z", reason: "x" } });
       const stale = host.querySelector(".stale-banner")!;
-      expect(stale.textContent).toMatch(/重讀失敗/);
+      expect(stale.textContent).toMatch(/不是最新/);
       expect(stale.querySelector("svg.tabler-icon")).not.toBeNull();
     }
   });
