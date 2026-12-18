@@ -16,6 +16,8 @@ const SECONDS = 30;
 const N = 7;
 const QUEUE = `/api/tasks/${N}/queue`;
 const CONTAINERS = `/api/tasks/${N}/containers`;
+// 右欄的執行紀錄區掛載時讀一次，不輪詢。
+const RUNS = `/api/tasks/${N}/runs`;
 
 export interface Over {
   path: string;
@@ -216,7 +218,8 @@ describe("任務頁 30 秒的請求預算", () => {
     // 警示（#1421）：有打，不超過 30 秒除以 useContainers 的間隔再加 1 次。
     expect(counts[CONTAINERS] ?? 0, `警示沒有讀 containers。${all}`).toBeGreaterThanOrEqual(1);
     expect(counts[CONTAINERS] ?? 0, `containers 超過 30 / 間隔 + 1 次。${all}`).toBeLessThanOrEqual((SECONDS * 1000) / CONTAINER_LIST_POLL_MS + 1);
-    expect(unexpected(counts, [CONTAINERS]), all).toEqual([]);
+    expect(unexpected(counts, [CONTAINERS, RUNS]), all).toEqual([]);
+    expect(counts[RUNS] ?? 0, `runs 掛載讀一次，不輪詢。${all}`).toBe(1);
     const over = overBudget(counts);
     expect(over, `超過預算的路徑：\n${describeOver(over)}\n${all}`).toEqual([]);
   });
@@ -239,7 +242,7 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(counts[QUEUE] ?? 0, all).toBe(1);
     // containers 在上線與審查開著時輪詢，至少讀過一次，且不超過預算。
     expect(counts[CONTAINERS] ?? 0, all).toBeGreaterThanOrEqual(1);
-    expect(unexpected(counts, [CONTAINERS, QUEUE]), all).toEqual([]);
+    expect(unexpected(counts, [CONTAINERS, QUEUE, RUNS]), all).toEqual([]);
     // containers 每次掛上讀一次（審查、上線、審查、上線、上線 = 5 次），再加每 CONTAINER_LIST_POLL_MS 一次。
     const mounts = 5;
     expect(counts[CONTAINERS] ?? 0, `containers 超過 掛上次數 + 總秒數 / 間隔。${all}`).toBeLessThanOrEqual(
@@ -262,7 +265,7 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(counts[POLL_PATH] ?? 0, all).toBeLessThanOrEqual(1);
     // 實作站讀 PR 細節，換回來不重讀（detailCache）：只有 1 次。
     expect(counts["/api/tasks/7/pull-detail"] ?? 0, all).toBeLessThanOrEqual(1);
-    expect(unexpected(counts, [CONTAINERS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
+    expect(unexpected(counts, [CONTAINERS, RUNS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
   });
 
   it("沒開過上線就沒有 queue，切到分辨也不讀", async () => {
@@ -272,7 +275,7 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(tabButton("triage").getAttribute("aria-selected"), "沒有開在分辨").toBe("true");
     expect(counts[QUEUE] ?? 0, all).toBe(0);
     expect(counts[CONTAINERS] ?? 0, `分辨開著不該再讀 containers。${all}`).toBe(snapshots["切過去"]![CONTAINERS] ?? 0);
-    expect(unexpected(counts, [CONTAINERS]), all).toEqual([]);
+    expect(unexpected(counts, [CONTAINERS, RUNS]), all).toEqual([]);
   });
 });
 

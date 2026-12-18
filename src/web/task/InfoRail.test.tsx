@@ -182,13 +182,13 @@ describe("InfoRail 合併佇列的經過", () => {
   it("沒卡住：不掛載、不發請求", async () => {
     const { host } = await mount(makeTask(), okRelation());
     expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
-    expect(urls).toEqual([]);
+    expect(urls.filter((u) => !u.endsWith("/runs"))).toEqual([]);
   });
 
   it("卡住但沒展開：不發請求", async () => {
     const { host } = await mount(stuck(), okRelation());
     expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
-    expect(urls).toEqual([]);
+    expect(urls.filter((u) => !u.endsWith("/runs"))).toEqual([]);
   });
 
   it("卡住展開才請求一次；收起再展開不重讀", async () => {
@@ -206,8 +206,8 @@ describe("InfoRail 合併佇列的經過", () => {
     expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
   });
 
-  it("右欄除了展開佇列，不發別的請求", async () => {
+  it("右欄除了展開佇列與執行紀錄清單（一次），不發別的請求", async () => {
     await mount(makeTask({ pulls: [pull({ ci: "failure" })] }), okRelation({ children: [8], blocked_by: [5] }));
-    expect(urls).toEqual([]);
+    expect(urls).toEqual(["/api/tasks/7/runs"]);
   });
 });
