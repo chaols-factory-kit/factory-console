@@ -15,7 +15,9 @@ import type { RelationsState, RelationView } from "../relations/useRelations.ts"
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { formatTime } from "../time.ts";
+import type { StationKey } from "../../shared/task-stations.ts";
 import { OtherActions } from "./OtherActions.tsx";
+import { RunRail } from "./run/RunRail.tsx";
 
 // PR 卡住：CI 紅了，或派工停手而且還沒合併。只看任務身上已有的欄位，不發請求。
 export function prStuck(task: Task, pull: PullRequest): boolean {
@@ -74,12 +76,16 @@ export function InfoRail({
   relation,
   relations,
   queueCache,
+  selectedStation = null,
+  run,
 }: {
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
   relations?: RelationsState;
   queueCache: MutableRefObject<Held | null>;
+  selectedStation?: StationKey | null;
+  run?: number | "latest" | undefined;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
@@ -105,6 +111,9 @@ export function InfoRail({
       </Block>
       <Block name="children" title="子任務">
         <ChildrenBody relation={relation} tasks={tasks} />
+      </Block>
+      <Block name="runs" title="執行紀錄">
+        <RunRail task={task} stations={task.line?.stations ?? []} selectedStation={selectedStation} run={run} />
       </Block>
       <Block name="decisions" title="決定">
         {decisions.length === 0 ? (

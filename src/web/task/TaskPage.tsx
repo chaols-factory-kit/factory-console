@@ -289,7 +289,15 @@ function TaskPageBody({
             )}
           </div>
           <InfoToggle>
-            <InfoRail task={task} tasks={tasks} relation={relation} {...(relations ? { relations } : {})} queueCache={queueCache} />
+            <InfoRail
+              task={task}
+              tasks={tasks}
+              relation={relation}
+              {...(relations ? { relations } : {})}
+              queueCache={queueCache}
+              selectedStation={selectedStation}
+              run={run}
+            />
           </InfoToggle>
         </div>
       </article>
