@@ -39,6 +39,12 @@ export function settings(over: Partial<GateSettings> = {}): GateSettings {
   };
 }
 
+// 設定的假回應：/api/settings/load 回一行 result 的串流，其他網址回整份 JSON。
+export function settingsResponse(url: string, s: GateSettings = settings()): Response {
+  if (url.startsWith("/api/settings/load")) return new Response(`${JSON.stringify({ type: "result", body: s })}\n`);
+  return new Response(JSON.stringify(s));
+}
+
 export function task(number: number, over: Partial<Task> = {}): Task {
   return {
     number,

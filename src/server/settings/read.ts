@@ -20,15 +20,25 @@ async function readOne(reader: ReadSource, path: SettingsPath, variant?: string)
   }
 }
 
-export async function readSettings(reader: ReadSource | undefined, variant?: string): Promise<GateSettings> {
-  if (!reader) return interpretSettings({ ok: false, error: "沒有憑證，讀不到" }, { ok: false, error: "沒有憑證，讀不到" });
-  if (!reader.readDefaultBranchFile) {
-    const error = "這個讀取來源讀不了設定";
-    return interpretSettings({ ok: false, error }, { ok: false, error });
+// 兩個檔同時開始讀，各自一個 promise。永遠不丟例外：讀不到的原因在 FileResult 裡。
+// 沒有憑證、來源不能讀設定時，兩個都是已經失敗的結果，不打任何請求。
+export function readSettingsFiles(
+  reader: ReadSource | undefined,
+  variant?: string,
+): { gates: Promise<FileResult>; factory: Promise<FileResult> } {
+  if (!reader || !reader.readDefaultBranchFile) {
+    const error = !reader ? "沒有憑證，讀不到" : "這個讀取來源讀不了設定";
+    const failed: FileResult = { ok: false, error };
+    return { gates: Promise.resolve(failed), factory: Promise.resolve(failed) };
   }
-  const [gates, factory] = await Promise.all([
-    readOne(reader, ".factory/gates.json", variant),
-    readOne(reader, ".factory/factory.json", variant),
-  ]);
+  return {
+    gates: readOne(reader, ".factory/gates.json", variant),
+    factory: readOne(reader, ".factory/factory.json", variant),
+  };
+}
+
+export async function readSettings(reader: ReadSource | undefined, variant?: string): Promise<GateSettings> {
+  const files = readSettingsFiles(reader, variant);
+  const [gates, factory] = await Promise.all([files.gates, files.factory]);
   return interpretSettings(gates, factory);
 }

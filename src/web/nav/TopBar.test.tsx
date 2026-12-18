@@ -9,6 +9,7 @@ import type { Route } from "../route.ts";
 import { Shell } from "../Shell.tsx";
 import { WaitingList } from "../standing/WaitingList.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { settingsResponse } from "../settings/gateTestKit.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -59,6 +60,7 @@ function waiting(n: number): Task {
 function stubFetch(): ReturnType<typeof vi.fn> {
   const f = vi.fn(async (url: string) => {
     if (url === "/api/dispatch") return new Response(JSON.stringify({ running: false, jobs: [], others: [], stderr: "" }));
+    if (url.startsWith("/api/settings/load")) return settingsResponse(url);
     return new Response(JSON.stringify({ ok: true }));
   });
   vi.stubGlobal("fetch", f);

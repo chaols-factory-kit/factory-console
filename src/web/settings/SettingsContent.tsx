@@ -1,6 +1,8 @@
 import { Badge, Button, List, NumberInput, SegmentedControl, Switch } from "@mantine/core";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import type { EventResult, GateCell, GateSettings } from "../../shared/model.ts";
+import type { EventResult, GateCell, GateSettings, LoadKey } from "../../shared/model.ts";
+import { LoadingScreen } from "../load/LoadingScreen.tsx";
+import { usePageLoad } from "../load/usePageLoad.ts";
 import { releasedGates, REQUIREMENTS_GATE } from "../../shared/effective.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
@@ -11,6 +13,21 @@ import { LoosenDialog } from "./LoosenDialog.tsx";
 import { stationOf, type StationIcon } from "./stationOf.ts";
 
 const STALE_MARK = "別人先改了";
+
+const SETTINGS_KEYS: readonly LoadKey[] = ["gates", "factory"];
+// 預覽參數照搬給 /load：選哪一種 factory.json、造慢、造失敗。github 模式 server 不看。
+const PASS_PARAMS = ["seed-factory", "seed-page-slow", "seed-page-fail"];
+
+export function settingsLoadUrl(search: string): string {
+  const from = new URLSearchParams(search);
+  const to = new URLSearchParams();
+  for (const k of PASS_PARAMS) {
+    const v = from.get(k);
+    if (v !== null) to.set(k, v);
+  }
+  const qs = to.toString();
+  return qs === "" ? "/api/settings/load" : `/api/settings/load?${qs}`;
+}
 
 export async function fetchSettings(): Promise<GateSettings> {
   // seed 模式用網址參數選哪一種 factory.json；github 模式 server 不看它。
@@ -138,15 +155,34 @@ export function SettingsContent(props: {
     [load],
   );
 
+  // 第一次讀：走 /api/settings/load，超過 1 秒才畫讀取畫面。
+  // 展示版是靜態快照、沒有 /load，而呼叫端自己給了 load 的（測試）照舊直接讀。這兩種 pageUrl 是 null。
+  const pageUrl = props.load !== undefined || SHOWCASE ? null : settingsLoadUrl(window.location.search);
+  const page = usePageLoad<GateSettings>(pageUrl, SETTINGS_KEYS);
+
   useEffect(() => {
-    void reload("all");
+    if (pageUrl === null) void reload("all");
     // 只在掛上時讀一次。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const s = page.body;
+    if (s === undefined) return;
+    setSettings(s);
+    setLoadError(null);
+    setCells({ ...s.cells });
+    setParallelText(s.parallel === null ? "" : String(s.parallel));
+  }, [page.body]);
+
   // 展示版：畫快照裡的設定，全部唯讀，不畫存檔列、不掛確認視窗。
   if (loadError !== null) return <p role="alert" className="settings-error">設定讀不到：{loadError}</p>;
-  if (settings === null) return <SettingsSkeleton />;
+  if (settings === null) {
+    if (pageUrl !== null && page.visible && page.load !== null) {
+      return <LoadingScreen state={page.load} only={SETTINGS_KEYS.slice()} compact title="正在讀取設定" />;
+    }
+    return <SettingsSkeleton />;
+  }
   if (settings.status !== "ok") {
     return <p role="alert" className="settings-error">設定讀不到：{settings.error ?? "原因不明"}</p>;
   }
