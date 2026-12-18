@@ -7,11 +7,11 @@ import { HANDLING_NAME, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { Heading } from "../heading/Heading.tsx";
 import { shownState } from "../map/cardState.ts";
-import { TitleLine } from "../relations/TitleLine.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
+import { CrumbTitle } from "../task/CrumbTitle.tsx";
 
 export const NO_DATA = "還沒有資料";
 
@@ -40,7 +40,7 @@ export function Header({
         {shown === null ? null : <StateIcon state={shown} large />}
         <div className="decide-header-title">
           <Heading
-            title={<TitleLine number={task.number} title={task.title} />}
+            title={<CrumbTitle number={task.number} title={task.title} />}
             sub={place === null || shown === null ? "已關掉" : `${place.box} · ${stateText(shown)}`}
             help="決定頁頭"
           />

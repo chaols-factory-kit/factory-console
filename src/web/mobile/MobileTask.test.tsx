@@ -7,7 +7,17 @@ import type { Comment, Relations, Task } from "../../shared/model.ts";
 import { RelationsNoticeContext } from "../relations/RelationsNoticeContext.ts";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { MobileTask, type MobileTaskProps } from "./MobileTask.tsx";
+import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
+import { MobileTask as RawMobileTask, type MobileTaskProps } from "./MobileTask.tsx";
+
+// App 在外面包了 SubtaskProvider，標題列靠它認出主任務。
+function MobileTask(p: MobileTaskProps): ReactNode {
+  return (
+    <SubtaskProvider tasks={p.tasks ?? []} relations={p.relations}>
+      <RawMobileTask {...p} />
+    </SubtaskProvider>
+  );
+}
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -104,7 +114,7 @@ describe("手機任務頁：第一屏", () => {
   it("頂端有編號、標題、等級、狀態那一行（頂端的細節在 MobileTaskHead.test.tsx）", async () => {
     const host = await render(<MobileTask {...props({ task: mk(5, { title: "改按鈕" }) })} />);
     const t = host.textContent!;
-    expect(t).toContain("#5");
+    expect(host.querySelector(".m-task-title .crumb-num-self")!.textContent).toBe("5");
     expect(t).toContain("改按鈕");
     expect(t).toContain("一般");
     expect(host.querySelector("[data-part='task-head'] [data-part='status']")).not.toBeNull();
@@ -146,15 +156,36 @@ describe("手機任務頁：第一屏", () => {
 describe("手機任務頁：GitHub 連結", () => {
   it("新分頁、noopener", async () => {
     const host = await render(<MobileTask {...props()} />);
-    const a = host.querySelector<HTMLAnchorElement>("a.m-task-gh")!;
+    const a = host.querySelector<HTMLAnchorElement>(".m-task-title a.crumb-gh")!;
     expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/issues/5");
     expect(a.getAttribute("target")).toBe("_blank");
-    expect(a.getAttribute("rel")).toContain("noopener");
+    expect(a.getAttribute("rel")).toContain("noreferrer");
+    expect(a.getAttribute("aria-label")).toBe("在 GitHub 開啟");
+    expect(host.querySelector(".m-task-head-line a")).toBeNull();
   });
 
   it("repo 空時不畫", async () => {
     const host = await render(<MobileTask {...props({ repo: "" })} />);
-    expect(host.querySelector("a.m-task-gh")).toBeNull();
+    expect(host.querySelector("a.crumb-gh")).toBeNull();
+  });
+
+  it("子任務：標題列有主任務連結指向手機版，沒有「主任務：」字樣", async () => {
+    const task = mk(5);
+    const tasks = [task, mk(1, { title: "母" })];
+    const host = await render(<MobileTask {...props({ task, tasks, relations: loaded({ 5: rel({ parent: 1 }) }) })} />);
+    const a = host.querySelector<HTMLAnchorElement>(".m-task-title a.crumb-parent")!;
+    expect(a.getAttribute("href")).toBe("#/m/task/1");
+    expect(host.textContent).not.toContain("主任務：");
+  });
+
+  it("非子任務：標題列沒有斜線與主任務段", async () => {
+    const host = await render(<MobileTask {...props()} />);
+    expect(host.querySelector(".m-task-title .crumb-parent, .m-task-title .crumb-sep")).toBeNull();
+  });
+
+  it("mobile.css：標題列連結與 GitHub 圖示可點範圍 44px", () => {
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-task-title \.crumb-parent,\s*\.m-task-title \.crumb-gh\s*\{[^}]*min-height:\s*44px/);
   });
 });
 

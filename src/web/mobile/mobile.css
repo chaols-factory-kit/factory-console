@@ -732,13 +732,19 @@ button.m-status-card {
   margin: 0;
 }
 
-.m-task-gh {
-  display: inline-flex;
-  align-items: center;
+/* 標題列的主任務連結與 GitHub 圖示：可點範圍不低於 44px。 */
+.m-task-title .crumb-parent,
+.m-task-title .crumb-gh {
   min-height: 44px;
+  align-items: center;
 }
 
-/* 頂端：狀態那一行、GitHub、主任務同一列，窄了就折行。 */
+.m-task-title .crumb-gh {
+  min-width: 44px;
+  justify-content: center;
+}
+
+/* 頂端：狀態那一行，窄了就折行。 */
 .m-task-head-line {
   display: flex;
   flex-wrap: wrap;
@@ -756,12 +762,6 @@ button.m-status-card {
   font-weight: 700;
   text-align: left;
   overflow-wrap: anywhere;
-}
-
-.m-task-parent {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .m-task-cache {

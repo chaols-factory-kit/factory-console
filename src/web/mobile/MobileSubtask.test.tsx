@@ -10,6 +10,7 @@ import type { RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MobileAnswer } from "./MobileAnswer.tsx";
 import { MobileHome } from "./MobileHome.tsx";
+import { MobileTaskHead } from "./MobileTaskHead.tsx";
 
 const NOW = "2026-01-10T12:00:00Z";
 
@@ -110,6 +111,33 @@ describe("手機回答畫面：子任務", () => {
   it("關係 loading：照原標題", async () => {
     const h = await mount(loading, answer(child));
     expect(h.querySelector("h2")!.textContent).toBe("#11　demo-x 第 2 塊：手機版");
+  });
+});
+
+describe("手機任務頁頂端：子任務", () => {
+  const head = (t: Task): ReactNode => (
+    <MobileTaskHead
+      task={t}
+      tasks={all}
+      relation={undefined}
+      relations={loaded}
+      repo="acme/widgets"
+      now={NOW}
+      status="狀態"
+      onStatus={() => {}}
+      moved={null}
+    />
+  );
+  it("子任務：主任務編號、主任務標題、斜線、編號、標題；連到手機版主任務", async () => {
+    const h = await mount(loaded, head(child));
+    const crumb = h.querySelector(".m-task-title .crumb-text")!;
+    expect(crumb.textContent).toBe("10主任務/11手機版");
+    expect(h.querySelector<HTMLAnchorElement>("a.crumb-parent")!.getAttribute("href")).toBe("#/m/task/10");
+    expect(h.textContent).not.toContain("主任務：");
+  });
+  it("非子任務：沒有斜線與主任務段", async () => {
+    const h = await mount(loaded, head(plain));
+    expect(h.querySelector(".m-task-title .crumb-text")!.textContent).toBe("12一般任務");
   });
 });
 
