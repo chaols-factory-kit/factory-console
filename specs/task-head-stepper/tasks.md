@@ -1,7 +1,7 @@
 # 實作任務 — task-head-stepper
 
-- [ ] 1. 標題列元件與電腦版任務頁
-- [ ] 1.1 新增 `CrumbTitle` 並讓電腦版任務頁頂端用它
+- [x] 1. 標題列元件與電腦版任務頁
+- [x] 1.1 新增 `CrumbTitle` 並讓電腦版任務頁頂端用它
   - 新增 `src/web/task/CrumbTitle.tsx` 與 `CrumbTitle.test.tsx`，樣式加進 `src/web/styles.css`
   - `ThreeColHead` 改用它，GitHub 圖示放在標題右邊，「前往目前位置」留在下一行
   - 刪 `ParentLine.tsx` 與 `.parent-line*`、`.heading-title:has(> .title-line)` 的樣式；改寫 `TaskPage.test.tsx` 與其他查到舊選擇器的測試

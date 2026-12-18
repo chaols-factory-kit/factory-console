@@ -62,7 +62,7 @@ describe(".factory/contract.json：讀取畫面", () => {
     // 第九項 .mc-age 是 showcase-drawer-stable 2.1 加的（產線卡片上的等待時間）。
     // 第十、十一項 .saved-run-time、.saved-log-time 是 finished-run-log 3.1 加的（存下來的輪與 log 的時間）。
     // 第十二到十四項 .run-started、.run-span、.run-live-call 是 task-run-record 1.3 加的（執行紀錄的開始時間、右欄跑多久、正在跑的動作列）。
-    // 第十五項 .parent-line 是 subtask-title-parent 1.1 加的（任務頁頂端的「主任務 #M 標題」）。
+    // 第十五項是 subtask-title-parent 1.1 加的，task-head-stepper 1.1 把選擇器換成 .crumb-parent（任務頁頂端標題列的主任務段）。
     expect(contract.allowance).toHaveLength(15);
     const mcAge = contract.allowance.find((a) => a.value === ".mc-age");
     expect(mcAge?.kind).toBe("selector");
@@ -78,7 +78,7 @@ describe(".factory/contract.json：讀取畫面", () => {
     expect(contract.allowance.map((a) => a.value)).toContain(".of-parent");
     for (const a of contract.allowance) expect(a.why).not.toBe("");
     expect(contract.allowance_why).toContain("十五項");
-    expect(contract.allowance.map((a) => a.value)).toContain(".parent-line");
+    expect(contract.allowance.map((a) => a.value)).toContain(".crumb-parent");
   });
 
   it("preview.scenarios：舊的「鈴鐺：紀錄有幾筆」沒了，換成 bell-notifications 的三列", () => {

@@ -1264,11 +1264,6 @@
   align-items: center;
   gap: 6px;
 }
-/* 任務頁與決定頁的標題行：不換行，主任務標題截斷。 */
-.heading-title:has(> .title-line) {
-  min-width: 0;
-  flex: 0 1 auto;
-}
 .title-line {
   display: flex;
   align-items: baseline;
@@ -1288,20 +1283,79 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 任務頁頂端、大標題上面的「主任務 #M 標題」。長標題截斷，不撐開頂端。 */
-.parent-line {
-  display: block;
+/* 標題列：`[主任務編號] 主任務標題 / [編號] 標題`，GitHub 圖示在右邊。窄欄先截主任務標題，編號標籤不截。 */
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  overflow: hidden;
-  font-size: 13px;
+}
+.crumb-text {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.crumb-parent {
+  display: flex;
+  align-items: center;
+  flex: 0 1000 auto;
+  min-width: 6em;
+  overflow: hidden;
   color: var(--mantine-color-dimmed);
+  text-decoration: none;
   cursor: pointer;
 }
-.parent-line:hover {
+.crumb-parent-title,
+.crumb-self-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb-parent:hover .crumb-parent-title {
   color: inherit;
   text-decoration: underline;
+}
+.crumb-sep {
+  flex: none;
+  padding: 0 0.4em;
+  color: var(--mantine-color-gray-5);
+}
+.crumb-self {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.crumb-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font: 500 12px/1 ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.crumb-num-parent {
+  background: var(--mantine-color-gray-light);
+  color: var(--mantine-color-dimmed);
+}
+.crumb-num-self {
+  background: var(--mantine-color-violet-light);
+  color: var(--mantine-color-violet-filled);
+}
+.crumb-gh {
+  display: inline-flex;
+  flex: none;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.crumb-gh:hover {
+  background: var(--mantine-color-default-hover);
 }
 /* 區塊問號：與 #78 的 i 圖示並存，各自獨立。 */
 .help-button {
@@ -1920,14 +1974,8 @@
   padding: 2px 8px;
   cursor: pointer;
 }
-.three-col-head-goto:hover,
-.three-col-head-line a:hover {
+.three-col-head-goto:hover {
   background: var(--mantine-color-default-hover);
-}
-.three-col-head-line a {
-  display: inline-flex;
-  border-radius: 4px;
-  cursor: pointer;
 }
 .three-col-body {
   display: grid;
