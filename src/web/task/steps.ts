@@ -22,9 +22,9 @@ export interface Step {
 export type SpecState = Pick<SpecFeature, "files"> | "loading" | null;
 
 // 能點的站：走過、現在、等你決定。還沒走到與不用走的不能點。
-// 例外：規格站跳過了也能點，裡面唯讀地寫規格或「這筆任務沒有規格」（task-spec-always）。
+// 例外：主任務的實作、審查、驗證要看子任務清單，跳過了也能點。
 export function clickable(s: StationState): boolean {
-  return s.byChildren || s.status === "walked" || s.status === "current" || s.status === "waiting" || (s.key === "spec" && s.status === "skipped");
+  return s.byChildren || s.status === "walked" || s.status === "current" || s.status === "waiting";
 }
 
 const SPEC_DOCS = [
@@ -73,12 +73,12 @@ export function taskSteps(task: Task, parent: Task | null, kids: Task[], spec: S
     const round = s.count > 1 ? s.count : null;
     const parts: string[] = [];
     if (round !== null) parts.push(`第 ${round} 輪`);
-    if (s.redo) parts.push("要重走");
+    if (s.redo) parts.push("退回，重走");
     if (status === "running") {
       const t = elapsed(task.place?.since ?? null, now);
       if (t !== "") parts.push(t);
-    } else if (status === "queued") parts.push("排隊中");
-    else if (status === "waiting") parts.push("等你決定");
+    } else if (status === "queued") parts.push("待派工");
+    else if (status === "waiting") parts.push("待決定");
     else if (status === "failed") parts.push("工人失敗");
     else if (s.reason !== null && (status === "walked" || status === "skipped" || status === "ahead")) parts.push(s.reason);
     out.push({ key: s.key, status, note: parts.join("，"), selectable, round, redo: s.redo });
@@ -86,7 +86,7 @@ export function taskSteps(task: Task, parent: Task | null, kids: Task[], spec: S
       const ui = hasUi(spec);
       for (const [key, doc] of SPEC_DOCS) {
         if (doc === "ui" && ui === false) {
-          out.push({ key, status: "skipped", note: "不用走", selectable: false, round: null, redo: false });
+          out.push({ key, status: "skipped", note: "跳過", selectable: false, round: null, redo: false });
         } else out.push({ key, status: "walked", note: "", selectable: true, round: null, redo: false });
       }
     }

@@ -2076,12 +2076,13 @@
   border-color: var(--mantine-color-red-filled);
   color: #fff;
 }
-.step-tab[data-status="skipped"] .step-dot,
+/* 灰色只給不能點的站。主任務的實作、審查、驗證跳過了還能點，不畫灰。 */
+.step-tab[data-status="skipped"][aria-disabled="true"] .step-dot,
 .step-tab[data-status="ahead"] .step-dot {
   background: var(--mantine-color-gray-light);
   color: var(--mantine-color-dimmed);
 }
-.step-tab[data-status="skipped"] .line-tab-label,
+.step-tab[data-status="skipped"][aria-disabled="true"] .line-tab-label,
 .step-tab[data-status="ahead"] .line-tab-label {
   color: var(--mantine-color-dimmed);
 }

@@ -92,7 +92,8 @@ describe("taskSteps：七種狀態各一個案例", () => {
     const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
     const s = stepOf(taskSteps(t, null, [], null, NOW), "spec");
     expect(s.status).toBe("skipped");
-    expect(s.selectable).toBe(true); // 規格站例外
+    expect(s.selectable).toBe(false);
+    expect(s.note).toBe("簡單任務，跳過");
   });
   it("ahead：還沒走到，不能選", () => {
     const t = task({ visited: ["分辨"], current: "分辨", box: "分辨" });
@@ -148,7 +149,7 @@ describe("taskSteps：其他規則", () => {
     const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", state: "running" });
     const ui = stepOf(taskSteps(t, null, [], noUi, NOW), "spec-ui");
     expect(ui.status).toBe("skipped");
-    expect(ui.note).toBe("不用走");
+    expect(ui.note).toBe("跳過");
     expect(ui.selectable).toBe(false);
   });
   it("規格尚未讀到：畫面那一步能點", () => {

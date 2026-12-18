@@ -179,17 +179,18 @@ describe("分頁列", () => {
     const { host } = await mount(t.number, [t]);
     const review = tabOf(host, "review");
     expect(review.getAttribute("aria-disabled")).toBe("true");
-    expect(review.textContent).toContain("還沒走到");
+    expect(review.textContent).not.toContain("還沒走到");
+    expect(review.getAttribute("title")).toBe("還沒走到");
+    expect(review.getAttribute("aria-label")).toContain("還沒走到");
     expect(tabOf(host, "implement").getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("簡單任務跳過的規格站能點，網址指到它就開它", async () => {
+  it("簡單任務跳過的規格站不能點，寫原因", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     expect(stationStates(t, null).stations.find((s) => s.key === "spec")?.status).toBe("skipped");
-    const { host } = await mount(t.number, [t], `#/task/${t.number}/spec`);
-    expect(tabOf(host, "spec").getAttribute("aria-disabled")).toBeNull();
-    expect(selected(host)).toEqual(["spec"]);
-    // 其他不用走的站（例如主任務的審查）與還沒走到的站照舊不能點。
+    const { host } = await mount(t.number, [t]);
+    expect(tabOf(host, "spec").getAttribute("aria-disabled")).toBe("true");
+    expect(tabOf(host, "spec").textContent).toContain("簡單任務，跳過");
     expect(tabOf(host, "review").getAttribute("aria-disabled")).toBe("true");
   });
 
@@ -523,7 +524,7 @@ describe("左欄 stepper 結構", () => {
     mk("spec-design", "waiting"),
     mk("spec-tasks", "failed"),
     mk("implement", "skipped", "", false),
-    mk("review", "ahead", "還要等很久很久的原因", false),
+    mk("review", "skipped", "還要等很久很久的原因", false),
   ];
   it("每一步都有圓點外框，只有最後一步帶 data-last", () => {
     const doc = render(steps, "spec-requirements");
