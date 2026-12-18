@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseBlockHelp } from "../../server/glossary/blockHelp.ts";
+import { blockHelp } from "virtual:block-help";
+import { parseBlockHelp } from "../../shared/blockHelpParse.ts";
+import type { BlockHelp, Lesson } from "../../shared/model.ts";
 
 // 覆蓋測試（設計 6.7）：前端用到的區塊識別名稱，與 CONTEXT.md 的區塊說明，要一一對上。
 
@@ -33,8 +35,8 @@ export function usedBlocks(files: string[]): Set<string> {
 // 容許有說明、但前端沒有入口的區塊。說明留在 CONTEXT.md 給人讀。
 export const NO_ENTRY_OK: ReadonlySet<string> = new Set(["產線圖", "重讀"]);
 
-export function coverageProblems(used: Set<string>, contextText: string): string[] {
-  const { blocks, lessons } = parseBlockHelp(contextText);
+export function coverageProblems(used: Set<string>, help: { blocks: BlockHelp[]; lessons: Lesson[] }): string[] {
+  const { blocks, lessons } = help;
   const problems: string[] = [];
   const names = new Set(blocks.map((b) => b.name));
   for (const u of used) if (!names.has(u)) problems.push(`區塊「${u}」前端有問號，CONTEXT.md 沒有條目`);
@@ -59,14 +61,14 @@ describe("區塊說明覆蓋", () => {
   });
 
   it("真正的 CONTEXT.md：前端與說明一一對上", () => {
-    expect(coverageProblems(used, context)).toEqual([]);
+    expect(coverageProblems(used, blockHelp)).toEqual([]);
   });
 
   it("把某一條區塊說明拿掉就失敗，並指出區塊名稱", () => {
     for (const name of ["待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務"]) {
       const cut = context.replace(new RegExp(`#### ${name}\\n[\\s\\S]*?(?=\\n#### )`), "");
       expect(cut, name).not.toBe(context);
-      const problems = coverageProblems(used, cut);
+      const problems = coverageProblems(used, parseBlockHelp(cut));
       expect(problems.some((p) => p.includes(`區塊「${name}」`) && p.includes("沒有條目")), name).toBe(true);
     }
   });
@@ -80,24 +82,30 @@ describe("區塊說明覆蓋", () => {
 
   it("CONTEXT.md 多一條前端沒用的就失敗", () => {
     const extra = context.replace("### 學習順序", "#### 沒人用\n\n##### 這一區是什麼\n\n x\n\n##### 名詞與筆數\n\n y\n\n### 學習順序");
-    expect(coverageProblems(used, extra).some((p) => p.includes("沒人用") && p.includes("沒用到"))).toBe(true);
+    expect(coverageProblems(used, parseBlockHelp(extra)).some((p) => p.includes("沒人用") && p.includes("沒用到"))).toBe(true);
   });
 
   it("「產線圖」有說明、前端沒入口也通過；首頁原始碼沒有它的問號", () => {
     expect(used.has("產線圖")).toBe(false);
-    expect(parseBlockHelp(context).blocks.some((b) => b.name === "產線圖")).toBe(true);
+    expect(blockHelp.blocks.some((b) => b.name === "產線圖")).toBe(true);
     const text = readFileSync(join(WEB, "Home.tsx"), "utf8");
     expect(text).not.toContain('block="產線圖"');
     expect(text).not.toContain('help="產線圖"');
   });
 
   it("「產線圖」條目不含描述標題的那一行", () => {
-    const b = parseBlockHelp(context).blocks.find((x) => x.name === "產線圖")!;
+    const b = blockHelp.blocks.find((x) => x.name === "產線圖")!;
     expect(JSON.stringify(b)).not.toContain("標題的");
+  });
+
+  it("學習順序的名詞找不到就失敗，並指出名詞", () => {
+    const bad = context.replace("### 學習順序\n", "### 學習順序\n\n1. 不存在的名詞\n");
+    expect(bad).not.toBe(context);
+    expect(coverageProblems(used, parseBlockHelp(bad)).some((p) => p.includes("不存在的名詞") && p.includes("找不到"))).toBe(true);
   });
 
   it("想了解更多的課名不在學習順序就失敗", () => {
     const bad = context.replace("想了解更多：產品產線", "想了解更多：不存在的課");
-    expect(coverageProblems(used, bad).some((p) => p.includes("不存在的課"))).toBe(true);
+    expect(coverageProblems(used, parseBlockHelp(bad)).some((p) => p.includes("不存在的課"))).toBe(true);
   });
 });

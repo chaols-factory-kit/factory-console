@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseContext } from "./glossary.ts";
-import { parseBlockHelp } from "./blockHelp.ts";
+import { parseBlockHelp } from "../../shared/blockHelpParse.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 
 const ROOT = process.cwd();
