@@ -14,7 +14,7 @@ import { taskSteps, type StepKey } from "../task/steps.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
 import type { SpecRef } from "./MobileHome.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
-import { initialStep, MobileStepper } from "./MobileStepper.tsx";
+import { initialStep, MobileStepper, StepContent } from "./MobileStepper.tsx";
 import { MobileTaskHead } from "./MobileTaskHead.tsx";
 import { MobileTaskLists } from "./MobileTaskLists.tsx";
 
@@ -96,16 +96,15 @@ function TaskBody({
   const states = useMemo(() => stationStates(task, parent, kids), [task, parent, kids]);
   const current: StationKey = states.stations.find((s) => s.status === "waiting")?.key ?? states.current;
   const steps = useMemo(() => taskSteps(task, parent, kids, null, now), [task, parent, kids, now]);
-  // 展開哪一步：一進頁面是等你決定的站。按另一步換過去，按已展開的收起。不寫進網址。
-  const [expanded, setExpanded] = useState<StepKey | null>(() => initialStep(task, steps, states));
-  const toggle = (key: StepKey): void => setExpanded((prev) => (prev === key ? null : key));
-  const expandedStation = expanded === null ? null : stationOfStep(expanded);
+  // 選著哪一步：一定有一站。一進頁面是等你決定的站。按另一步換過去，按已選著的不變。不寫進網址。
+  const [selected, setSelected] = useState<StepKey>(() => initialStep(task, steps, states));
+  const selectedStation = stationOfStep(selected);
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
   const [seen, setSeen] = useState<StationKey>(current);
   useEffect(() => {
-    if (expandedStation === current && seen !== current) setSeen(current);
-  }, [expandedStation, current, seen]);
-  const moved = seen !== current && expandedStation !== current ? current : null;
+    if (selectedStation === current && seen !== current) setSeen(current);
+  }, [selectedStation, current, seen]);
+  const moved = seen !== current && selectedStation !== current ? current : null;
   const fullPending = full.state === "loading";
   const fullFailed = full.state === "failed";
   const failed = fullFailed ? (
@@ -145,25 +144,17 @@ function TaskBody({
         repo={repo}
         now={now}
         status={statusLine(task, steps, current)}
-        onStatus={() => setExpanded(current)}
+        onStatus={() => setSelected(current)}
         moved={moved}
       />
       {fullPending ? (
         <SectionSkel />
       ) : (
         failed ?? (
-        <MobileStepper
-          task={shown}
-          tasks={tasks}
-          steps={steps}
-          states={states}
-          relation={relation}
-          relations={relations}
-          repo={repo}
-          specs={specs}
-          expanded={expanded}
-          onToggle={toggle}
-        />
+          <>
+            <MobileStepper steps={steps} selected={selected} onSelect={setSelected} idPrefix="m-" />
+            <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} />
+          </>
         )
       )}
       <MobileTaskLists task={shown} tasks={tasks} relation={relation} />

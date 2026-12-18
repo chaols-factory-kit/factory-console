@@ -18,12 +18,12 @@ import { formatTime } from "../time.ts";
 import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
 
 // 手機任務頁的直步驟列（specs/mobile-task-page-subtract 第 2 塊）。
-// 一次展開一站，展開的內容放在那一步的正下方。只讀：沒有任何會送出的東西。
+// 分兩塊：stepper 一塊，被選著那一站的內容一塊（specs/mobile-task-step-tabs 第 1 塊）。只讀：沒有任何會送出的東西。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
 
 type States = ReturnType<typeof stationStates>;
 
-// 一進頁面展開哪一站：已關閉是上線；否則等你決定的站，沒有就現在的站。
+// 一進頁面選著哪一站：已關閉是上線；否則等你決定的站，沒有就現在的站。
 // 已關閉的任務清單裡是精簡版，上線站還沒走到，所以不看它能不能展開（完整版讀到就能）。
 // 其他情況挑到的步驟不能展開就退到內文。
 export function initialStep(task: Task, steps: Step[], states: States): StepKey {
@@ -90,25 +90,22 @@ function StepComments({ comments }: { comments: Comment[] }): ReactNode {
   );
 }
 
-export interface MobileStepperProps {
+export interface StepContentProps {
   task: Task;
   tasks: Task[];
-  steps: Step[];
   states: States;
   relation: RelationView | undefined;
   relations: RelationsState;
   repo: string;
   specs: SpecRef[];
-  expanded: StepKey | null;
-  onToggle: (key: StepKey) => void;
+  selected: StepKey;
 }
 
-export function MobileStepper({ task, tasks, steps, states, relation, relations, repo, specs, expanded, onToggle }: MobileStepperProps): ReactNode {
-  // 讀取結果存在 ref：收起再展開不重讀。
+// 被選著那一站的內容。在 stepper 之下，不在 stepper 裡。
+export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected }: StepContentProps): ReactNode {
+  // 讀取結果存在 ref：換站再換回來不重讀。
   const queueCache = useRef<Held | null>(null);
   const detailCache = useRef<HeldDetail | null>(null);
-  // 規格四步不放：規格那一站只放連結。
-  const shown = steps.filter((s) => !s.key.startsWith("spec-"));
   const waitingKey = states.stations.find((s) => s.status === "waiting")?.key ?? null;
   const login = repo.split("/")[0] ?? "";
 
@@ -116,7 +113,9 @@ export function MobileStepper({ task, tasks, steps, states, relation, relations,
     if (key === "body") return task.body.trim() === "" ? <p>沒有內文</p> : <p className="m-task-text">{task.body}</p>;
     const station = stationOfStep(key);
     if (station === null) return null;
-    const gate = station === waitingKey;
+    // 規格底下四步只放規格連結，不是關卡，也不放留言。
+    const sub = key.startsWith("spec-");
+    const gate = !sub && station === waitingKey;
     let body: ReactNode = null;
     if (station === "triage") body = <Triage task={task} tasks={tasks} relation={relation} relations={relations} />;
     else if (station === "implement") body = <Implement task={task} repo={repo} detailCache={detailCache} />;
@@ -125,7 +124,7 @@ export function MobileStepper({ task, tasks, steps, states, relation, relations,
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
     else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;
     // Triage 與 Ship 面板自己已經畫了這一站的留言，不重畫。
-    const own = station === "triage" || station === "ship" ? [] : stationComments(task, station);
+    const own = sub || station === "triage" || station === "ship" ? [] : stationComments(task, station);
     // 規格關卡要靠規格清單才連得到；其他關卡不用，不多讀。
     const needSpecs = task.line.waiting_items.some((i) => i.kind === "spec-gate");
     return (
@@ -138,22 +137,39 @@ export function MobileStepper({ task, tasks, steps, states, relation, relations,
   };
 
   return (
+    <div id="m-step-content" className="m-step-content" role="region" aria-labelledby={`m-step-${selected}`}>
+      {content(selected)}
+    </div>
+  );
+}
+
+export interface MobileStepperProps {
+  steps: Step[];
+  selected: StepKey;
+  onSelect: (key: StepKey) => void;
+  // 按鈕 id 的前綴：主 stepper 是 "m-"，之後面板裡同一個元件用別的，id 不重複。
+  idPrefix: string;
+}
+
+// 只畫步驟列，不畫內容。11 列都放。
+export function MobileStepper({ steps, selected, onSelect, idPrefix }: MobileStepperProps): ReactNode {
+  return (
     <div className="step-rail m-stepper" role="list" aria-label="任務的站">
-      {shown.map((s, idx) => {
-        const isLast = idx === shown.length - 1;
-        const open = expanded === s.key;
+      {steps.map((s, idx) => {
+        const isLast = idx === steps.length - 1;
+        const on = selected === s.key;
         const why = s.note !== "" ? s.note : STATUS_NAME[s.status];
         return (
           <div key={s.key} role="listitem" className="step-tab m-step" data-step={s.key} data-status={s.status} data-last={isLast ? "true" : undefined}>
             <UnstyledButton
               type="button"
-              id={`m-step-${s.key}`}
+              id={`${idPrefix}step-${s.key}`}
               className="m-step-btn"
               data-part="step"
-              aria-expanded={s.selectable ? open : undefined}
-              aria-controls={open ? `m-step-panel-${s.key}` : undefined}
+              aria-current={on ? "true" : undefined}
+              aria-controls={on ? "m-step-content" : undefined}
               aria-disabled={s.selectable ? undefined : true}
-              onClick={s.selectable ? () => onToggle(s.key) : undefined}
+              onClick={s.selectable && !on ? () => onSelect(s.key) : undefined}
             >
               <span className="step-dot" aria-hidden="true">
                 <span className="line-tab-mark">
@@ -165,11 +181,6 @@ export function MobileStepper({ task, tasks, steps, states, relation, relations,
                 {s.key === "body" ? null : <span className="line-tab-why">{why}</span>}
               </span>
             </UnstyledButton>
-            {open ? (
-              <div id={`m-step-panel-${s.key}`} className="m-step-panel" role="region" aria-labelledby={`m-step-${s.key}`}>
-                {content(s.key)}
-              </div>
-            ) : null}
           </div>
         );
       })}

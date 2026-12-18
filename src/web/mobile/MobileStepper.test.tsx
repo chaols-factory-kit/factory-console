@@ -113,7 +113,10 @@ const stepBtn = (host: HTMLElement, key: string): HTMLButtonElement => host.quer
 const click = async (el: HTMLElement): Promise<void> => {
   await act(async () => el.click());
 };
-const openOnes = (host: HTMLElement): string[] => [...host.querySelectorAll('[aria-expanded="true"]')].map((e) => e.id);
+const current = (host: HTMLElement): string[] => [...host.querySelectorAll('[aria-current="true"]')].map((e) => e.id);
+const stepper = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".m-stepper")!;
+const contentBox = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>("#m-step-content")!;
+const order = (host: HTMLElement): string[] => [...stepper(host).querySelectorAll<HTMLElement>(".m-step")].map((e) => e.dataset.step!);
 
 beforeEach(() => {
   // 展開實作與上線會各讀一次既有路由；測試裡讀不到也沒關係，各元件自己畫失敗。
@@ -140,43 +143,68 @@ describe("initialStep", () => {
 });
 
 describe("步驟列", () => {
-  it("只有內文加七站，沒有 spec- 開頭的步驟；最後一步帶 data-last", async () => {
+  it("11 列：內文、七站、規格底下四步；最後一步帶 data-last；每列有圓點", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
-    const steps = [...host.querySelectorAll<HTMLElement>("[role='listitem'].m-step")];
+    const steps = [...stepper(host).querySelectorAll<HTMLElement>("[role='listitem'].m-step")];
     const keys = steps.map((s) => s.dataset.step);
     expect(keys[0]).toBe("body");
-    expect(keys.some((k) => k?.startsWith("spec-"))).toBe(false);
+    expect(keys.filter((k) => k?.startsWith("spec-"))).toHaveLength(4);
     expect(keys).toHaveLength(new Set(keys).size);
-    expect(keys).toHaveLength(7);
+    expect(keys).toHaveLength(11);
     expect(steps.every((s) => s.querySelector(".step-dot") !== null)).toBe(true);
     expect(steps.filter((s) => s.dataset.last === "true")).toEqual([steps.at(-1)]);
   });
 
-  it("一進頁面展開現在的站；按另一步換過去；按已展開的收起；一次最多一個", async () => {
+  it("內容區塊不在 stepper 的 DOM 裡，而且在它之後", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
-    expect(openOnes(host)).toEqual(["m-step-implement"]);
-    expect(host.querySelector('[data-station-panel="implement"]')).not.toBeNull();
-    await click(stepBtn(host, "body"));
-    expect(openOnes(host)).toEqual(["m-step-body"]);
-    expect(host.querySelector('[data-station-panel="implement"]')).toBeNull();
-    await click(stepBtn(host, "body"));
-    expect(openOnes(host)).toEqual([]);
+    const box = contentBox(host);
+    expect(box).not.toBeNull();
+    expect(stepper(host).contains(box)).toBe(false);
+    expect(stepper(host).compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.getAttribute("role")).toBe("region");
   });
 
-  it("展開的內容在那一步的格子裡、按鈕之下", async () => {
+  it("一進頁面剛好一站 aria-current，內容是那一站；按另一站換過去，列數與順序不變", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
-    const li = stepBtn(host, "implement").closest(".m-step")!;
-    const panel = li.querySelector(".m-step-panel")!;
-    expect(stepBtn(host, "implement").getAttribute("aria-controls")).toBe(panel.id);
-    expect(li.querySelector('[data-station-panel="implement"]')).not.toBeNull();
+    expect(current(host)).toEqual(["m-step-implement"]);
+    expect(contentBox(host).getAttribute("aria-labelledby")).toBe("m-step-implement");
+    expect(contentBox(host).querySelector('[data-station-panel="implement"]')).not.toBeNull();
+    const before = order(host);
+    await click(stepBtn(host, "body"));
+    expect(current(host)).toEqual(["m-step-body"]);
+    expect(contentBox(host).querySelector('[data-station-panel="implement"]')).toBeNull();
+    expect(order(host)).toEqual(before);
+    expect(before).toHaveLength(11);
   });
 
-  it("不能展開的步驟 aria-disabled，按了不動", async () => {
+  it("按已選著的站不變", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    await click(stepBtn(host, "implement"));
+    expect(current(host)).toEqual(["m-step-implement"]);
+    expect(contentBox(host).querySelector('[data-station-panel="implement"]')).not.toBeNull();
+  });
+
+  it("被選著的按鈕 aria-current 並加粗；按鈕沒有 aria-expanded", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    expect(host.querySelector("[aria-expanded]")).toBeNull();
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-step-btn\[aria-current="true"\] \.line-tab-label\s*\{[^}]*font-weight:\s*700/);
+  });
+
+  it("不能選的步驟 aria-disabled，按了不動", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
     const ship = stepBtn(host, "ship");
     expect(ship.getAttribute("aria-disabled")).toBe("true");
     await click(ship);
-    expect(openOnes(host)).toEqual(["m-step-implement"]);
+    expect(current(host)).toEqual(["m-step-implement"]);
+  });
+
+  it("沒被選著時，等你決定的圓點照樣有狀態標示", async () => {
+    const host = await render(<MobileTask {...props(atReview(5))} />);
+    expect(current(host)).toEqual(["m-step-review"]);
+    await click(stepBtn(host, "implement"));
+    expect(current(host)).toEqual(["m-step-implement"]);
+    expect(stepBtn(host, "review").closest<HTMLElement>(".m-step")!.dataset.status).toBe("waiting");
   });
 
   it("正在跑的圓點帶 running 狀態，工人失敗的帶 failed；樣式有外框", async () => {
@@ -228,11 +256,21 @@ describe("各站內容與留言", () => {
   it("規格那一站：有規格是連結，沒有寫沒有規格且沒有連結", async () => {
     const withSpec = await render(<MobileTask {...props(onImplement(5), { specs: [{ name: "a b", issue: 5 }] })} />);
     await click(stepBtn(withSpec, "spec"));
-    expect(withSpec.querySelector<HTMLAnchorElement>(".m-step-panel a")!.getAttribute("href")).toBe("#/m/spec/a%20b");
+    expect(contentBox(withSpec).querySelector<HTMLAnchorElement>("a")!.getAttribute("href")).toBe("#/m/spec/a%20b");
     const none = await render(<MobileTask {...props(onImplement(6), { specs: [{ name: "x", issue: 9 }] })} />);
     await click(stepBtn(none, "spec"));
     expect(none.textContent).toContain("這筆任務沒有規格");
-    expect(none.querySelector(".m-step-panel a")).toBeNull();
+    expect(contentBox(none).querySelector("a")).toBeNull();
+  });
+
+  it("規格底下四步：能選的選了顯示規格連結", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5), { specs: [{ name: "feat", issue: 5 }] })} />);
+    const btn = stepBtn(host, "spec-requirements");
+    expect(btn).not.toBeNull();
+    if (btn.getAttribute("aria-disabled") === "true") return;
+    await click(btn);
+    expect(current(host)).toEqual(["m-step-spec-requirements"]);
+    expect(contentBox(host).querySelector('a[href="#/m/spec/feat"]')).not.toBeNull();
   });
 
   it("各站只看到自己的留言，由舊到新；沒有留言的站不畫；每一則只出現一次", async () => {
@@ -243,7 +281,7 @@ describe("各站內容與留言", () => {
       { station: "實作", visited: true, comments: [comment("實作乙", "2026-01-03T00:00:00Z", "實作"), comment("實作甲", "2026-01-01T00:00:00Z", "實作")] },
     ] as never;
     const host = await render(<MobileTask {...props(t)} />);
-    const panel = host.querySelector(".m-step-panel")!;
+    const panel = contentBox(host);
     const texts = [...panel.querySelectorAll(".m-task-comments .m-task-text")].map((e) => e.textContent);
     expect(texts).toEqual(["實作甲", "實作乙"]);
     expect(host.textContent).not.toContain("分辨留言");
@@ -304,7 +342,7 @@ describe("請求預算", () => {
     vi.useFakeTimers();
   });
 
-  it("進頁 0 次，推進 60 秒不增加；展開上線 1 次，收起再展開不增加", async () => {
+  it("進頁 0 次，推進 60 秒不增加；選上線至多 1 次，換走再換回不增加", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 500 }));
     vi.stubGlobal("fetch", f);
     const t = onImplement(5);
