@@ -1,0 +1,25 @@
+# 實作任務 — task-stepper-lines
+
+- [ ] 1. 左欄連接線
+- [ ] 1.1 `StepRail` 多一個 `data-out`
+  - 走過且不是要重走的那一格帶 `data-out="done"`，條件跟 `data-link` 的同一個
+  - 其餘屬性、結構、`aria` 不動
+  - 可觀察完成狀態：`renderToStaticMarkup` 的結果裡，走過的格有 `data-out="done"`，要重走與其他狀態的格沒有；選中不同的格，`data-out` 與 `data-link` 不變
+  - _Requirements: 1.3, 2.4, 3.2_
+  - _Boundary: 左欄連接線_
+- [ ] 1.2 樣式改成上下兩半加橫線
+  - 換掉 `.step-tab::after` 與 `.line-tab.step-tab::before` 那兩組舊規則：`::before` 畫上半、`::after` 畫下半，都以格高 `50%` 加減圓點半徑定位，往格間距延伸
+  - 第一格不畫上半、最後一格不畫下半
+  - 規格底下四步主線 `left` 與大圓點相同，用 `.step-dot::before` 畫橫線到縮小圓點
+  - 顏色：上半看 `data-link`，下半與橫線看 `data-out`，用 Mantine 變數
+  - 選中的規則不碰線
+  - 可觀察完成狀態：`styles.css` 裡 `.step-tab` 沒有兩套連接線規則並存；上半、下半的 `left` 在一般格與規格底下的格相同；選中規則的選擇器底下沒有 `::before`、`::after`、`top`、`bottom`
+  - 驗證站證據：選中內文，內文與分辨之間綠線完整
+  - 驗證站證據：有規格的任務，主線穿過四步接到實作，橫線接到縮排圓點；某一格原因文字很長換行，線仍接上
+  - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
+  - _Boundary: 左欄連接線_
+- [ ] 1.3 補測試
+  - 在 `TaskPage.test.tsx` 補 design 第 9 節那幾條斷言
+  - 可觀察完成狀態：測試涵蓋 `data-out`、`data-first`、`data-last`（含只有一步）、`step-tab-doc`（含沒有規格時一個都沒有）、選中前後屬性相同，且 `bun test` 全綠
+  - _Requirements: 1.1, 1.2, 2.3, 2.5, 2.6, 3.1, 3.2_
+  - _Boundary: 左欄連接線_
