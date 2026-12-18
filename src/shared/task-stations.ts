@@ -192,10 +192,10 @@ export function stationStates(task: Task, parent: Task | null, children: Task[] 
     else if (visited.has(key)) status = "walked";
     else if (key === "spec" && reach > idx("spec")) {
       status = "skipped";
-      reason = "簡單任務，不用寫規格";
+      reason = "簡單任務，跳過";
     } else if (parentOfOthers && (key === "implement" || key === "review" || key === "verify")) {
       status = "skipped";
-      reason = "子任務在做，主任務不用走";
+      reason = "子任務在做，跳過";
     } else {
       status = "ahead";
       reason = "還沒走到";

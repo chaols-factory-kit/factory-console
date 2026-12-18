@@ -1269,6 +1269,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 任務頁頂端、大標題上面的「主任務 #M 標題」。長標題截斷，不撐開頂端。 */
+.parent-line {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mantine-color-dimmed);
+}
 /* 區塊問號：與 #78 的 i 圖示並存，各自獨立。 */
 .help-button {
   display: inline-flex;
@@ -2076,12 +2086,13 @@
   border-color: var(--mantine-color-red-filled);
   color: #fff;
 }
-.step-tab[data-status="skipped"] .step-dot,
+/* 灰色只給不能點的站。主任務的實作、審查、驗證跳過了還能點，不畫灰。 */
+.step-tab[data-status="skipped"][aria-disabled="true"] .step-dot,
 .step-tab[data-status="ahead"] .step-dot {
   background: var(--mantine-color-gray-light);
   color: var(--mantine-color-dimmed);
 }
-.step-tab[data-status="skipped"] .line-tab-label,
+.step-tab[data-status="skipped"][aria-disabled="true"] .line-tab-label,
 .step-tab[data-status="ahead"] .line-tab-label {
   color: var(--mantine-color-dimmed);
 }
@@ -2107,6 +2118,45 @@
 .step-tab-doc::after {
   left: 30px;
   top: 16px;
+}
+/* 桌面左欄（#1957）：圓點與文字在選取底色裡垂直置中。連接線改畫在每一格的上方（從上一格的圓點接到這一格的圓點），顏色看上一格。 */
+.line-tab.step-tab {
+  align-items: center;
+  padding: 7px 6px 7px 0;
+  margin-bottom: 6px;
+}
+.line-tab.step-tab::after {
+  display: none;
+}
+.line-tab.step-tab::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: -6px;
+  bottom: calc(50% + 11px);
+  width: 2px;
+  background: var(--mantine-color-gray-5);
+}
+.line-tab.step-tab[data-first="true"]::before {
+  display: none;
+}
+.line-tab.step-tab[data-link="done"]::before {
+  background: var(--mantine-color-green-filled);
+}
+.line-tab.step-tab-doc::before {
+  left: 30px;
+  bottom: calc(50% + 8px);
+}
+.line-tab.step-tab .line-tab-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 要重走：灰色空心圓，裡面放「重來」的箭頭，不畫成綠勾。 */
+.step-tab[data-status="walked"][data-redo="true"] .step-dot {
+  background: var(--mantine-color-body);
+  border-color: var(--mantine-color-gray-5);
+  color: var(--mantine-color-dimmed);
 }
 /* 中間欄的閱讀排版（task-reading 第 1 塊）。全部掛在 .three-col-mid 底下，別處的 .text 不變。畫面稿：docs/design/task-three-columns/ */
 .three-col-mid .text {

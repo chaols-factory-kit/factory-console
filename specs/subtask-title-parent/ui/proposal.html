@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>子任務的任務頁頂端：方案</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1a1b1e; --dim:#868e96; --line:#dee2e6; --bg:#fff; --link:#1c7ed6; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#c1c2c5; --dim:#909296; --line:#373a40; --bg:#1a1b1e; --link:#74c0fc; } }
+  body { font: 14px/1.5 system-ui, "Noto Sans TC", sans-serif; background: var(--bg); color: var(--fg); margin: 24px; }
+  h1 { font-size: 16px; }
+  .note { color: var(--dim); font-size: 13px; margin: 4px 0 12px; }
+  .frame { border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; margin: 0 0 20px; resize: horizontal; overflow: auto; width: 720px; max-width: 100%; }
+  .frame.narrow { width: 360px; }
+  header { margin: 0; }
+  /* 主任務那一小行：一般大小、淡色，整行是連結，放不下就截斷 */
+  .head-parent { display: block; font-size: 13px; color: var(--dim); text-decoration: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0 0 2px; }
+  .head-parent:hover { text-decoration: underline; color: var(--link); }
+  h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; margin-top: 6px; }
+  .status { font: inherit; font-weight: 600; background: none; color: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; }
+  .gh { color: var(--link); }
+  .tag { font-size: 12px; color: var(--dim); margin: 0 0 6px; }
+  .before h2 small { font-size: 11px; font-weight: 300; color: var(--dim); }
+</style>
+</head>
+<body>
+<h1>子任務的任務頁頂端</h1>
+<p class="note">拉右下角可以改寬度。滑鼠停在主任務那一行上會出現完整的主任務標題（這裡用 title 屬性示意）。所有字都是寫死的假資料。</p>
+
+<p class="tag">改之前（現在的樣子）</p>
+<div class="frame before">
+  <header>
+    <h2>#1955　子任務的任務頁頂端寫清楚主任務 <small>of #1742 任務頁三欄</small></h2>
+    <div class="line"><button class="status">審查，等風險說明</button><a class="gh" href="#">在 GitHub 開啟</a><span>主任務：<a class="gh" href="#">#1742</a></span></div>
+  </header>
+</div>
+
+<p class="tag">方案：主任務放在大標題上面，另起一小行</p>
+<div class="frame">
+  <header>
+    <a class="head-parent" href="#" title="任務頁三欄">主任務 #1742 任務頁三欄</a>
+    <h2>#1955　子任務的任務頁頂端寫清楚主任務</h2>
+    <div class="line"><button class="status">審查，等風險說明</button><a class="gh" href="#">在 GitHub 開啟</a></div>
+  </header>
+</div>
+
+<p class="tag">主任務標題很長（截斷，不換行）、窄的寬度</p>
+<div class="frame narrow">
+  <header>
+    <a class="head-parent" href="#" title="這是一個非常非常長的主任務標題用來測試截斷會不會把版面撐開 Averyveryverylongunbrokenwordthatkeepsgoingandgoing">主任務 #1742 這是一個非常非常長的主任務標題用來測試截斷會不會把版面撐開 Averyveryverylongunbrokenwordthatkeepsgoingandgoing</a>
+    <h2>#1955　子任務的任務頁頂端寫清楚主任務</h2>
+    <div class="line"><button class="status">審查，等風險說明</button><a class="gh" href="#">在 GitHub 開啟</a></div>
+  </header>
+</div>
+
+<p class="tag">主任務的全名讀不到（只寫編號，仍是連結）</p>
+<div class="frame">
+  <header>
+    <a class="head-parent" href="#">主任務 #1742</a>
+    <h2>#1955　子任務標題</h2>
+    <div class="line"><button class="status">實作，進行中</button><a class="gh" href="#">在 GitHub 開啟</a></div>
+  </header>
+</div>
+
+<p class="tag">不是子任務（沒有那一小行，跟現在一樣）</p>
+<div class="frame">
+  <header>
+    <h2>#1742　任務頁三欄</h2>
+    <div class="line"><button class="status">實作，進行中</button><a class="gh" href="#">在 GitHub 開啟</a></div>
+  </header>
+</div>
+</body>
+</html>

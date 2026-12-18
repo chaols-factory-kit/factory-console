@@ -2,7 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { STATION_META } from "../../shared/task-stations.ts";
 import { Icon } from "../icons/Icon.tsx";
-import { Blocked, Done, Failed, type IconComponent, LoadWait, StateQueued, StateRunning, StateWaiting } from "../icons/index.ts";
+import { BoxIcon, Blocked, Done, GoBack, Failed, type IconComponent, LoadWait, StateQueued, StateRunning, StateWaiting } from "../icons/index.ts";
 import { stationOfStep } from "./stepHref.ts";
 import type { Step, StepKey, StepStatus } from "./steps.ts";
 
@@ -17,12 +17,12 @@ export const MARK:Record<StepStatus, IconComponent> = {
 };
 
 export const STATUS_NAME: Record<StepStatus, string> = {
-  walked: "走過",
+  walked: "完成",
   running: "正在跑",
-  queued: "排隊中",
-  waiting: "等你決定",
+  queued: "待派工",
+  waiting: "待決定",
   failed: "工人失敗",
-  skipped: "不用走",
+  skipped: "跳過",
   ahead: "還沒走到",
 };
 
@@ -77,6 +77,9 @@ export function StepRail({
         const isSel = s.key === selected;
         const station = stationOfStep(s.key);
         const isDoc = s.key.startsWith("spec-");
+        const prev = idx > 0 ? steps[idx - 1] : undefined;
+        const redo = s.redo && s.status === "walked" && !isDoc;
+        const boxIcon = station !== null && !isDoc ? BoxIcon[STATION_META[station].station as keyof typeof BoxIcon] : undefined;
         const why = s.note !== "" ? s.note : STATUS_NAME[s.status];
         return (
           <UnstyledButton
@@ -92,22 +95,29 @@ export function StepRail({
             aria-disabled={s.selectable ? undefined : true}
             tabIndex={isSel ? 0 : -1}
             title={s.selectable ? undefined : why}
+            aria-label={s.status === "ahead" ? `${stepLabel(s.key)}，${why}` : undefined}
             className={`line-tab step-tab line-tab-${s.status}${isSel ? " line-tab-selected" : ""}${isDoc ? " step-tab-doc" : ""}`}
             data-step={s.key}
             data-station={station !== null && !isDoc ? station : undefined}
             data-status={s.status}
             data-last={isLast ? "true" : undefined}
+            data-first={idx === 0 ? "true" : undefined}
+            data-redo={redo ? "true" : undefined}
+            data-link={prev !== undefined && prev.status === "walked" && !prev.redo ? "done" : undefined}
             onClick={s.selectable ? () => onSelect(s.key) : undefined}
             onKeyDown={(e) => onKeyDown(e, s.key)}
           >
             <span className="step-dot" aria-hidden="true">
               <span className="line-tab-mark">
-                <Icon of={MARK[s.status]} size={isDoc ? 10 : 14} />
+                <Icon of={redo ? GoBack : MARK[s.status]} size={isDoc ? 10 : 14} />
               </span>
             </span>
             <span className="step-text">
-              <span className="line-tab-label">{stepLabel(s.key)}</span>
-              {s.key === "body" ? null : <span className="line-tab-why">{why}</span>}
+              <span className="line-tab-label">
+                {boxIcon !== undefined ? <Icon of={boxIcon} size={14} /> : null}
+                <span>{stepLabel(s.key)}</span>
+              </span>
+              {s.key === "body" ? null : s.status === "ahead" ? null : <span className="line-tab-why">{why}</span>}
             </span>
           </UnstyledButton>
         );

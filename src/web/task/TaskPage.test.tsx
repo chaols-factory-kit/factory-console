@@ -12,6 +12,7 @@ import { loadDispatchTable } from "../../server/line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../../server/local/dispatch-state.ts";
 import { createSeedSource } from "../../server/source/seed.ts";
 import { Providers } from "../Providers.tsx";
+import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import { parseRoute } from "../route.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { StepRail } from "./StepRail.tsx";
@@ -98,7 +99,12 @@ function Routed({ list, number, extra }: { list: Task[]; number: number; extra: 
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const station = r.page === "task" ? r.station : null;
-  return <TaskPage number={number} raw={String(number)} tasks={list} now="2026-01-01T00:00:00Z" repo="seed/example" station={station} {...extra} />;
+  // App 在 TaskPage 外面包 SubtaskProvider，測試照樣包一層。
+  return (
+    <SubtaskProvider tasks={list} relations={extra.relations ?? { phase: "loading" }}>
+      <TaskPage number={number} raw={String(number)} tasks={list} now="2026-01-01T00:00:00Z" repo="seed/example" station={station} {...extra} />
+    </SubtaskProvider>
+  );
 }
 
 async function mount(
@@ -179,17 +185,18 @@ describe("分頁列", () => {
     const { host } = await mount(t.number, [t]);
     const review = tabOf(host, "review");
     expect(review.getAttribute("aria-disabled")).toBe("true");
-    expect(review.textContent).toContain("還沒走到");
+    expect(review.textContent).not.toContain("還沒走到");
+    expect(review.getAttribute("title")).toBe("還沒走到");
+    expect(review.getAttribute("aria-label")).toContain("還沒走到");
     expect(tabOf(host, "implement").getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("簡單任務跳過的規格站能點，網址指到它就開它", async () => {
+  it("簡單任務跳過的規格站不能點，寫原因", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     expect(stationStates(t, null).stations.find((s) => s.key === "spec")?.status).toBe("skipped");
-    const { host } = await mount(t.number, [t], `#/task/${t.number}/spec`);
-    expect(tabOf(host, "spec").getAttribute("aria-disabled")).toBeNull();
-    expect(selected(host)).toEqual(["spec"]);
-    // 其他不用走的站（例如主任務的審查）與還沒走到的站照舊不能點。
+    const { host } = await mount(t.number, [t]);
+    expect(tabOf(host, "spec").getAttribute("aria-disabled")).toBe("true");
+    expect(tabOf(host, "spec").textContent).toContain("簡單任務，跳過");
     expect(tabOf(host, "review").getAttribute("aria-disabled")).toBe("true");
   });
 
@@ -339,10 +346,17 @@ describe("header 與外框", () => {
     expect(head.textContent).toContain(`#${t.number}`);
     expect(head.textContent).toContain(t.title);
     expect(head.querySelectorAll('[data-part="status"]')).toHaveLength(1);
-    expect(head.querySelector('a[data-part="github"]')?.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
+    const gh = head.querySelector('a[data-part="github"]')!;
+    expect(gh.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
+    expect(gh.getAttribute("aria-label")).toBe("在 GitHub 開啟");
+    expect(gh.getAttribute("title")).toBe("在 GitHub 開啟");
+    expect(gh.textContent).toBe("");
+    expect(gh.querySelector("svg")).not.toBeNull();
     expect(head.querySelector(".label")).toBeNull();
     expect(host.textContent).not.toContain("你當初要什麼");
-    expect(host.querySelector(".task-head-parent")).toBeNull();
+    expect(host.querySelector(".parent-line")).toBeNull();
+    expect(host.textContent).not.toContain("主任務：");
+    expect(head.querySelector("h2")?.textContent).toBe(`#${t.number}　${t.title}`);
   });
 
   it("點狀態跳到現在的站", async () => {
@@ -354,12 +368,66 @@ describe("header 與外框", () => {
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
   });
 
-  it("子任務多一條主任務連結", async () => {
-    const t = walking("實作", ["分辨", "實作"]);
-    const parent = { ...structuredClone(t), number: t.number + 1000 };
-    const relations = { phase: "loaded", status: "ok", relations: { [t.number]: { status: "ok", parent: parent.number, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } } } as never;
-    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations });
-    expect(host.querySelector(".task-head-parent a")?.getAttribute("href")).toBe(`#/task/${parent.number}`);
+  // 一筆子任務與它的主任務。relations 的 parent 可以換成讀不到、沒有主任務等情況。
+  function subtaskSetup(opts: { subTitle?: string; parentTitle?: string } = {}): { t: Task; parent: Task; rel: (r: object) => never } {
+    const base = walking("實作", ["分辨", "實作"]);
+    const t = { ...base, title: opts.subTitle ?? "demo-feature 第 3 塊：任務頁頂端" };
+    const parent = { ...structuredClone(base), number: base.number + 1000, title: opts.parentTitle ?? "示範主任務的完整標題" };
+    const ok = { status: "ok", parent: parent.number, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] };
+    const rel = (r: object): never => ({ phase: "loaded", status: "ok", relations: { [t.number]: { ...ok, ...r } } }) as never;
+    return { t, parent, rel };
+  }
+
+  it("子任務：大標題上面一行「主任務 #M 標題」，連到主任務，title 是完整標題", async () => {
+    const { t, parent, rel } = subtaskSetup();
+    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
+    const line = host.querySelector<HTMLAnchorElement>("a.parent-line")!;
+    expect(line.getAttribute("href")).toBe(`#/task/${parent.number}`);
+    expect(line.textContent).toBe(`主任務 #${parent.number} ${parent.title}`);
+    expect(line.getAttribute("title")).toBe(parent.title);
+    const h2 = host.querySelector("h2.heading-title")!;
+    expect(line.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(h2.textContent).toBe(`#${t.number}　任務頁頂端`);
+    expect(h2.textContent).not.toContain("of #");
+    expect(h2.getAttribute("title")).toBe(t.title);
+    expect(host.textContent).not.toContain("主任務：");
+    expect(host.querySelector('[data-part="status"]')).not.toBeNull();
+    expect(host.querySelector('a[data-part="github"]')).not.toBeNull();
+  });
+
+  it("主任務標題讀不到：只寫「主任務 #M」，仍是連結，沒有 title", async () => {
+    const { t, parent, rel } = subtaskSetup({ parentTitle: "" });
+    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
+    const line = host.querySelector(".parent-line")!;
+    expect(line.textContent).toBe(`主任務 #${parent.number}`);
+    expect(line.getAttribute("href")).toBe(`#/task/${parent.number}`);
+    expect(line.hasAttribute("title")).toBe(false);
+  });
+
+  it("不是子任務、關係 loading、failed、主任務不在清單：沒有 .parent-line，大標題逐字等於原標題", async () => {
+    const { t, parent, rel } = subtaskSetup();
+    const cases: [string, Task[], unknown][] = [
+      ["沒有主任務", [t, parent], rel({ parent: null })],
+      ["loading", [t, parent], { phase: "loading" }],
+      ["failed", [t, parent], { phase: "loaded", status: "failed" }],
+      ["這一筆的關係讀不到", [t, parent], rel({ status: "failed" })],
+      ["主任務不在清單", [t], rel({})],
+    ];
+    for (const [name, list, relations] of cases) {
+      document.body.innerHTML = "";
+      const { host } = await mount(t.number, list, `#/task/${t.number}`, { relations: relations as never });
+      expect(host.querySelector(".parent-line"), name).toBeNull();
+      expect(host.querySelector("h2.heading-title")?.textContent, name).toBe(`#${t.number}　${t.title}`);
+      expect(host.textContent, name).not.toContain("主任務：");
+    }
+  });
+
+  it("主任務標題含 <script>：當純文字，沒有 script 元素", async () => {
+    const { t, parent, rel } = subtaskSetup({ parentTitle: "<script>alert(1)</script>" });
+    const { host } = await mount(t.number, [t, parent], `#/task/${t.number}`, { relations: rel({}) });
+    const line = host.querySelector(".parent-line")!;
+    expect(line.querySelector("script")).toBeNull();
+    expect(line.textContent).toBe(`主任務 #${parent.number} <script>alert(1)</script>`);
   });
 
   it("三欄：左欄、中間、右欄；換步驟左右欄不重掛，右欄放五區", async () => {
@@ -523,7 +591,7 @@ describe("左欄 stepper 結構", () => {
     mk("spec-design", "waiting"),
     mk("spec-tasks", "failed"),
     mk("implement", "skipped", "", false),
-    mk("review", "ahead", "還要等很久很久的原因", false),
+    mk("review", "skipped", "還要等很久很久的原因", false),
   ];
   it("每一步都有圓點外框，只有最後一步帶 data-last", () => {
     const doc = render(steps, "spec-requirements");
@@ -547,6 +615,22 @@ describe("左欄 stepper 結構", () => {
     expect(doc.querySelector('[aria-selected="true"]')!.getAttribute("data-step")).toBe("spec-requirements");
     expect(doc.querySelector('[data-step="review"]')!.textContent).toContain("還要等很久很久的原因");
     expect(doc.querySelector('[data-step="review"] .line-tab-label')!.textContent).toBe("審查");
+  });
+  it("站名前面有圖示，內文與規格四份沒有", () => {
+    const doc = render(steps, "spec-requirements");
+    expect(doc.querySelector('[data-step="review"] .line-tab-label svg')).not.toBeNull();
+    expect(doc.querySelector('[data-step="body"] .line-tab-label svg')).toBeNull();
+    expect(doc.querySelector('[data-step="spec-ui"] .line-tab-label svg')).toBeNull();
+  });
+  it("要重走的站不畫成綠勾：帶 data-redo，圖示換成重來的箭頭，下一格的連接線不是綠的", () => {
+    const redo: Step = { ...mk("implement", "walked", "要重走"), redo: true };
+    const doc = render([mk("body", "walked"), mk("triage", "walked"), redo, mk("review", "ahead", "", false)], "body");
+    const plain = doc.querySelector('[data-step="triage"] .step-dot')!.innerHTML;
+    expect(doc.querySelector('[data-step="implement"]')!.getAttribute("data-redo")).toBe("true");
+    expect(doc.querySelector('[data-step="implement"] .step-dot')!.innerHTML).not.toBe(plain);
+    expect(doc.querySelector('[data-step="triage"]')!.getAttribute("data-redo")).toBeNull();
+    expect(doc.querySelector('[data-step="implement"]')!.getAttribute("data-link")).toBe("done");
+    expect(doc.querySelector('[data-step="review"]')!.getAttribute("data-link")).toBeNull();
   });
 });
 

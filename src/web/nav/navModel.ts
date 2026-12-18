@@ -1,4 +1,3 @@
-import type { Task } from "../../shared/model.ts";
 import type { Route } from "../route.ts";
 
 export type NavKey = "home" | "done" | "specs" | "learn" | "usage";
@@ -15,17 +14,14 @@ export interface NavView {
 const HOME: Crumb = { label: "產線", href: "#/" };
 const UPDATE_LOG: Crumb = { label: "更新日誌", href: "#/update-log" };
 
-// 任務頁的麵包屑：產線 / 框 / #編號。任務已關掉、找不到、沒有 place，就省略框那一段。
-function taskCrumbs(route: Extract<Route, { page: "task" }>, tasks: Task[]): Crumb[] {
-  const label = `#${route.number ?? route.raw}`;
-  const task = route.number === null ? undefined : tasks.find((t) => t.number === route.number);
-  const box = task?.state === "open" ? task.place?.box : undefined;
-  const last: Crumb = { label, href: null };
-  return box === undefined ? [HOME, last] : [HOME, { label: box, href: "#/" }, last];
+// 任務頁的麵包屑一律只有：產線 / #編號。
+function taskCrumbs(route: Extract<Route, { page: "task" }>): Crumb[] {
+  return [HOME, { label: `#${route.number ?? route.raw}`, href: null }];
 }
 
 // 名稱與編號原字照 Route 給的，不編碼、不截斷。換行靠樣式。
-export function navModel(route: Route, tasks: Task[] = []): NavView {
+// 第二個參數不再用了（麵包屑不看任務在哪一框）。留著是為了不動呼叫端。
+export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView {
   switch (route.page) {
     case "home":
     case "m-home":
@@ -61,7 +57,7 @@ export function navModel(route: Route, tasks: Task[] = []): NavView {
       return { current: "usage", crumbs: [] };
     case "task": {
       // 任務頁一律亮「產線」，不管從哪裡進來，也不管那一筆在不在等。
-      return { current: "home", crumbs: taskCrumbs(route, tasks) };
+      return { current: "home", crumbs: taskCrumbs(route) };
     }
   }
 }
