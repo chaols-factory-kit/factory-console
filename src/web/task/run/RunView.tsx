@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import type { RunRecord } from "../../../shared/run-record.ts";
 import { STATION_META, keyOfStation } from "../../../shared/task-stations.ts";
 import { formatCost, formatSpan, formatTokens, tokenTotal } from "../../../shared/run-text.ts";
+import { HelpButton } from "../../help/HelpButton.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Done, Failed } from "../../icons/index.ts";
 import { formatTime } from "../../time.ts";
@@ -73,7 +74,10 @@ function Body({ r }: { r: RunRecord }): ReactNode {
       <Overview r={r} />
       {r.source === "docker" ? (
         <section className="run-docker" aria-label="Docker 紀錄">
-          <p className="run-empty">來自 Docker，不是存下來的檔案</p>
+          <p className="run-empty">
+            來自 Docker，不是存下來的檔案
+            <HelpButton block="container" />
+          </p>
           <pre className="run-docker-lines">{(r.docker_lines ?? []).map((l) => l.text).join("\n")}</pre>
         </section>
       ) : (

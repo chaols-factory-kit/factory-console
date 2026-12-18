@@ -310,40 +310,28 @@ describe("Rounds", () => {
 describe("StationFoot", () => {
   const view = station("實作", { current: true });
 
-  it("預設收合：動作紀錄與標籤紀錄都不是展開的", async () => {
+  it("只有標籤紀錄，預設收合；沒有動作紀錄與容器，也不發請求", async () => {
     const withEvents = station("實作", {
       current: true,
       label_events: [{ at: "2026-01-01T00:00:00Z", label: "fac-ready", action: "labeled" }],
     });
-    const host = await mount(<StationFoot task={makeTask()} station={withEvents as never} isCurrent={false} />);
+    const host = await mount(<StationFoot station={withEvents as never} />);
     const d = [...host.querySelectorAll<HTMLDetailsElement>("details")];
-    expect(d).toHaveLength(2);
+    expect(d).toHaveLength(1);
+    expect(d[0]!.getAttribute("data-part")).toBe("labels");
     expect(d.every((x) => !x.open)).toBe(true);
     expect(host.textContent).toContain("fac-ready");
-  });
-
-  it("沒有標籤紀錄：整區不畫，只剩動作紀錄", async () => {
-    const host = await mount(<StationFoot task={makeTask()} station={view as never} isCurrent={false} />);
-    expect(host.querySelector('[data-part="labels"]')).toBeNull();
-    expect(host.textContent).not.toContain("標籤紀錄");
-    expect(host.querySelectorAll("details")).toHaveLength(1);
-  });
-
-  it("current 而且在跑：有容器", async () => {
-    const host = await mount(<StationFoot task={makeTask()} station={view as never} isCurrent />);
-    expect(host.querySelector('[data-block="container"]')).not.toBeNull();
-    expect(urls.some((u) => u.endsWith("/containers"))).toBe(true);
-  });
-
-  it("別的站沒有容器，也不發請求", async () => {
-    const host = await mount(<StationFoot task={makeTask()} station={view as never} isCurrent={false} />);
+    expect(host.querySelector('[data-part="trace"]')).toBeNull();
     expect(host.querySelector('[data-block="container"]')).toBeNull();
     expect(urls).toEqual([]);
   });
 
-  it("current 但在等你決定（沒在跑）：沒有容器", async () => {
-    const waiting = makeTask({ place: { box: "待補充", state: "waiting", since: "2026-01-01T00:00:00Z" } });
-    const host = await mount(<StationFoot task={waiting} station={view as never} isCurrent />);
+  it("沒有標籤紀錄：整區不畫", async () => {
+    const host = await mount(<StationFoot station={view as never} />);
+    expect(host.querySelector('[data-part="labels"]')).toBeNull();
+    expect(host.textContent).not.toContain("標籤紀錄");
+    expect(host.querySelectorAll("details")).toHaveLength(0);
     expect(host.querySelector('[data-block="container"]')).toBeNull();
+    expect(urls).toEqual([]);
   });
 });

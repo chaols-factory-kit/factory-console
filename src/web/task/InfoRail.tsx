@@ -7,7 +7,6 @@ import { SEVERITY } from "../../shared/severity.ts";
 import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
 import { Heading } from "../heading/Heading.tsx";
-import { StationName } from "../icons/StationName.tsx";
 import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
 import { RelationNotice } from "../relations/RelationNotice.tsx";
@@ -16,7 +15,6 @@ import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { formatTime } from "../time.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
-import { OtherActions } from "./OtherActions.tsx";
 import { RunRail, type RunShare } from "./run/RunRail.tsx";
 import { ReadingToc } from "./ReadingToc.tsx";
 import type { ReadingToc as ReadingTocState } from "./useReadingToc.ts";
@@ -70,7 +68,7 @@ function ChildrenBody({ relation, tasks }: { relation: RelationView | undefined;
   return <Children children={relation.children} tasks={tasks} />;
 }
 
-// 右欄：這筆任務、子任務、決定、標籤經過、其他動作。不依賴選中的步驟。只有「其他動作」放按鈕，是現有動作元件原樣搬來的。
+// 右欄：這筆任務、子任務、執行紀錄、決定、標籤經過。不依賴選中的步驟，不放按鈕。
 // 每一區各自處理失敗；右欄自己只在展開合併佇列時發請求。
 export function InfoRail({
   task,
@@ -100,7 +98,6 @@ export function InfoRail({
   const blockedBy = relation !== undefined && relation.status === "ok" ? relation.blocked_by : [];
   const decisions = task.decisions ?? [];
   const labelEvents = task.label_events ?? [];
-  const stationsWithTrace = (task.line?.stations ?? []).filter((s) => s.trace !== null || s.dispatch !== null);
   return (
     <div className="info-rail">
       {toc === undefined ? null : <ReadingToc toc={toc} />}
@@ -143,20 +140,6 @@ export function InfoRail({
             {labelEvents.map((e, i) => (
               <List.Item key={`${e.at}-${e.label}-${i}`}>
                 {formatTime(e.at)}　{e.action === "labeled" ? "貼上" : "撕掉"} {e.label}
-              </List.Item>
-            ))}
-          </List>
-        )}
-      </Block>
-      <Block name="actions" title="其他動作">
-        <OtherActions task={task} />
-        {stationsWithTrace.length === 0 ? (
-          <MText>沒有動作紀錄</MText>
-        ) : (
-          <List>
-            {stationsWithTrace.map((s) => (
-              <List.Item key={s.station}>
-                <StationName box={s.station}>站有動作紀錄</StationName>
               </List.Item>
             ))}
           </List>
