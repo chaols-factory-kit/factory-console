@@ -56,6 +56,14 @@ describe("卡片的合併中標記", () => {
     expect(withMark).toBe(html(task()));
   });
 
+  it("標記在標題正下方，不在第一行", () => {
+    const host = document.createElement("div");
+    host.innerHTML = html(task({ position: 1, state: "QUEUED" }));
+    expect(host.querySelector(".mc-head [data-merging]")).toBeNull();
+    const title = host.querySelector("[data-title]")!;
+    expect(title.nextElementSibling?.hasAttribute("data-merging")).toBe(true);
+  });
+
   it("標記不帶位置", () => {
     expect(html(task({ position: 7, state: "QUEUED" }))).toContain('data-merging="">合併中</span>');
   });
