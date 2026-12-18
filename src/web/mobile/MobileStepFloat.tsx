@@ -1,3 +1,4 @@
+import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { MARK, stepLabel } from "../task/StepRail.tsx";
@@ -73,7 +74,7 @@ export function MobileStepFloat({ targetRef, steps, selected, onSelect, contentR
   return (
     <>
       {away && cur !== undefined ? (
-        <button ref={fabRef} type="button" className="m-float" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <UnstyledButton ref={fabRef} type="button" className="m-float" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           <span className="m-float-dot" data-status={cur.status} aria-hidden="true">
             <Icon of={MARK[cur.status]} size={14} />
           </span>
@@ -81,7 +82,7 @@ export function MobileStepFloat({ targetRef, steps, selected, onSelect, contentR
             <span className="m-float-k">正在看 · 點這裡切換站</span>
             <span className="m-float-v">{stepLabel(cur.key)}</span>
           </span>
-        </button>
+        </UnstyledButton>
       ) : null}
       {open ? (
         <>
@@ -89,9 +90,9 @@ export function MobileStepFloat({ targetRef, steps, selected, onSelect, contentR
           <div className="m-sheet" role="dialog" aria-modal="true" aria-label="切換站">
             <div className="m-sheet-head">
               <span>切換站</span>
-              <button ref={closeRef} type="button" className="m-sheet-close" onClick={() => setOpen(false)}>
+              <UnstyledButton ref={closeRef} type="button" className="m-sheet-close" onClick={() => setOpen(false)}>
                 關閉
-              </button>
+              </UnstyledButton>
             </div>
             <div onClick={onSheetClick}>
               <MobileStepper steps={steps} selected={selected} onSelect={choose} idPrefix="sheet-" />
