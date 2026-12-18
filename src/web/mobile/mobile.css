@@ -848,6 +848,93 @@ button.m-status-card {
   overflow-wrap: anywhere;
 }
 
+/* 浮著的按鈕：固定在分頁列（z-index 10、約 56px）之上，不遮它。 */
+.m-float {
+  position: fixed;
+  right: 16px;
+  bottom: calc(56px + 16px + env(safe-area-inset-bottom));
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px 6px 8px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--mantine-color-body);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.m-float-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #ced4da;
+  border-radius: 50%;
+}
+
+.m-float-text {
+  display: block;
+  min-width: 0;
+}
+
+.m-float-k {
+  display: block;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #868e96;
+}
+
+.m-float-v {
+  display: block;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* 暗處與面板：蓋過分頁列。 */
+.m-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.m-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 13;
+  max-height: 75%;
+  overflow-y: auto;
+  padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 14px 14px 0 0;
+  background: var(--mantine-color-body);
+}
+
+.m-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 4px 8px;
+  font-weight: 700;
+}
+
+.m-sheet-close {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--mantine-color-blue-filled);
+  font: inherit;
+}
+
 .m-step-go {
   display: inline-flex;
   align-items: center;

@@ -12,8 +12,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 4.2, 4.3, 4.4, 5.3_
   - _Boundary: A. 分成兩塊的 tab_
 
-- [ ] 2. B. 浮著的按鈕與面板（`--blocked-by` 第 1 塊）
-- [ ] 2.1 浮著的按鈕與底部面板
+- [x] 2. B. 浮著的按鈕與面板（`--blocked-by` 第 1 塊）
+- [x] 2.1 浮著的按鈕與底部面板
   - 新增 `MobileStepFloat.tsx`：用 `IntersectionObserver` 觀察主 stepper 外層，離開畫面才在右下畫按鈕，字「正在看 · 點這裡切換站」加站名與圓點；沒有 `IntersectionObserver` 的環境不畫；不聽 scroll、不開計時器
   - 按按鈕開面板（`role="dialog"`、`aria-modal`、標題「切換站」、「關閉」），裡面是同一個 `MobileStepper`，`idPrefix="sheet-"`
   - 面板裡按可以選的站：`onSelect`、關面板、`scrollIntoView({ block: "start" })` 到內容區塊（沒有這個方法就略過）；按已選著的站也關面板並捲過去；不能選的站不能按
