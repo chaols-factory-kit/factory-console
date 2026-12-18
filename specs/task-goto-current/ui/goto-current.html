@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>前往目前位置：方案</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; color: #222; }
+  .switch button { margin-right: 8px; padding: 4px 10px; cursor: pointer; }
+  .switch button[aria-pressed="true"] { background: #1c7ed6; color: #fff; }
+  .head { margin-top: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
+  h2 { margin: 0 0 8px; font-size: 20px; }
+  .line { display: flex; align-items: center; gap: 12px; }
+  .goto { padding: 4px 12px; border: 1px solid #1c7ed6; color: #1c7ed6; background: #fff; border-radius: 4px; cursor: pointer; }
+  .gh { color: #1c7ed6; text-decoration: none; }
+  .body { display: flex; margin-top: 12px; gap: 16px; }
+  .left { width: 200px; }
+  .left div { padding: 6px 8px; border-radius: 4px; }
+  .left .sel { background: #e7f5ff; }
+  .left small { display: block; color: #868e96; }
+  .mid { flex: 1; color: #555; }
+  .note { color: #868e96; font-size: 13px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<p class="note">假資料。上面的按鈕切換「正在看的站」。</p>
+<div class="switch">
+  <button id="a" aria-pressed="true">看的是別的站（審查）</button>
+  <button id="b" aria-pressed="false">看的就是目前那一站（驗證）</button>
+</div>
+
+<header class="head">
+  <h2>#1956 任務頁頂端的狀態標籤改成「前往目前位置」按鈕</h2>
+  <div class="line">
+    <button class="goto" id="goto">前往目前位置</button>
+    <a class="gh" href="#">GitHub</a>
+  </div>
+</header>
+
+<div class="body">
+  <nav class="left">
+    <div id="s-review" class="sel">審查<small>已完成</small></div>
+    <div id="s-verify">驗證<small>第 2 輪，跑了 3 分鐘</small></div>
+    <div>上線<small>還沒走到</small></div>
+  </nav>
+  <section class="mid" id="mid">這裡是審查站的內容。</section>
+</div>
+
+<script>
+  const goto = document.getElementById("goto");
+  const mid = document.getElementById("mid");
+  const sr = document.getElementById("s-review");
+  const sv = document.getElementById("s-verify");
+  function show(other) {
+    goto.style.display = other ? "" : "none";
+    mid.textContent = other ? "這裡是審查站的內容。" : "這裡是驗證站的內容。";
+    sr.className = other ? "sel" : "";
+    sv.className = other ? "" : "sel";
+    document.getElementById("a").setAttribute("aria-pressed", String(other));
+    document.getElementById("b").setAttribute("aria-pressed", String(!other));
+  }
+  document.getElementById("a").onclick = () => show(true);
+  document.getElementById("b").onclick = () => show(false);
+  goto.onclick = () => show(false);
+  show(true);
+</script>
+</body>
+</html>
