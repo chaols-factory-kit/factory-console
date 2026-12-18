@@ -1,20 +1,21 @@
 # 實作任務 — block-help-bundled
 
-- [ ] 1. 建置時打包
-- [ ] 1.1 解析程式搬到共用位置
+- [x] 1. 建置時打包
+- [x] 1.1 解析程式搬到共用位置
   - 把 `parseBlockHelp` 從 `src/server/glossary/blockHelp.ts` 搬到 `src/shared/blockHelpParse.ts`，內容不變；解析測試搬到 `src/shared/blockHelpParse.test.ts`
   - `src/server/glossary/blockHelp.ts` 只留 `readBlockHelp`，改從共用位置 import；`statusHelp.test.ts` 與 `standing.test.tsx` 的 import 一起改
   - 可觀察完成狀態：`src/shared/blockHelpParse.ts` 存在並匯出 `parseBlockHelp`；`src/server/glossary/blockHelp.ts` 不再含解析邏輯；`GET /api/block-help` 的回應與改動前一樣
   - _Requirements: 1.1_
   - _Boundary: 建置時打包_
-- [ ] 1.2 Vite 外掛與虛擬模組
+- [x] 1.2 Vite 外掛與虛擬模組
   - 新增 `src/build/blockHelpPlugin.ts`：讀 repo 根目錄 `CONTEXT.md`，產出 `virtual:block-help`，匯出 `blockHelp`；讀不到就丟錯，訊息含檔名與原因；`addWatchFile`
   - `vite.config.ts` 與 `vitest.config.ts` 掛上同一個外掛；新增 `src/web/virtual-block-help.d.ts`
   - 外掛不收任何路徑參數，只讀不寫
   - 可觀察完成狀態：`blockHelpPlugin.test.ts` 確認模組內容等於 `parseBlockHelp(CONTEXT.md)`、`CONTEXT.md` 不存在時丟出含檔名的錯、跑完後 `CONTEXT.md` 沒變、設 `config.local_path` 到別處結果不變；`npm run build` 與 `npm run build:showcase` 的產物都含說明文字；`tsc --noEmit` 通過
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Boundary: 建置時打包_
-- [ ] 1.3 覆蓋測試改對打包內容
+  - _偏離原計畫：「兩種建置的產物都含說明文字」現在驗不到：前端還沒有人 import 虛擬模組（第 2 塊才接），未被引用的模組不會進產物。這一塊改驗兩種建置都成功、外掛測試確認模組內容；產物含說明文字留到第 2 塊。外掛不收路徑參數，所以另匯出 `buildBlockHelpModule(root)` 讓測試用暫存目錄，外掛本身固定讀 repo 根目錄。_
+- [x] 1.3 覆蓋測試改對打包內容
   - `src/web/help/coverage.test.ts` 的區塊與課改取 `virtual:block-help`，需要原文的案例照舊對 `CONTEXT.md`
   - 可觀察完成狀態：拿掉一條區塊說明、多一條沒人用、課名不在學習順序、學習順序名詞找不到，四種案例各自失敗並指出區塊或名詞；真正的 `CONTEXT.md` 通過
   - _Requirements: 5.1, 5.2, 5.3, 5.4_

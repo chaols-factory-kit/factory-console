@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { parseBlockHelp } from "../../server/glossary/blockHelp.ts";
+import { parseBlockHelp } from "../../shared/blockHelpParse.ts";
 import type { Box, Relations, Task, TaskState } from "../../shared/model.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { Home } from "../Home.tsx";
