@@ -339,7 +339,12 @@ describe("header 與外框", () => {
     expect(head.textContent).toContain(`#${t.number}`);
     expect(head.textContent).toContain(t.title);
     expect(head.querySelectorAll('[data-part="status"]')).toHaveLength(1);
-    expect(head.querySelector('a[data-part="github"]')?.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
+    const gh = head.querySelector('a[data-part="github"]')!;
+    expect(gh.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
+    expect(gh.getAttribute("aria-label")).toBe("在 GitHub 開啟");
+    expect(gh.getAttribute("title")).toBe("在 GitHub 開啟");
+    expect(gh.textContent).toBe("");
+    expect(gh.querySelector("svg")).not.toBeNull();
     expect(head.querySelector(".label")).toBeNull();
     expect(host.textContent).not.toContain("你當初要什麼");
     expect(host.querySelector(".task-head-parent")).toBeNull();
@@ -547,6 +552,22 @@ describe("左欄 stepper 結構", () => {
     expect(doc.querySelector('[aria-selected="true"]')!.getAttribute("data-step")).toBe("spec-requirements");
     expect(doc.querySelector('[data-step="review"]')!.textContent).toContain("還要等很久很久的原因");
     expect(doc.querySelector('[data-step="review"] .line-tab-label')!.textContent).toBe("審查");
+  });
+  it("站名前面有圖示，內文與規格四份沒有", () => {
+    const doc = render(steps, "spec-requirements");
+    expect(doc.querySelector('[data-step="review"] .line-tab-label svg')).not.toBeNull();
+    expect(doc.querySelector('[data-step="body"] .line-tab-label svg')).toBeNull();
+    expect(doc.querySelector('[data-step="spec-ui"] .line-tab-label svg')).toBeNull();
+  });
+  it("要重走的站不畫成綠勾：帶 data-redo，圖示換成重來的箭頭，下一格的連接線不是綠的", () => {
+    const redo: Step = { ...mk("implement", "walked", "要重走"), redo: true };
+    const doc = render([mk("body", "walked"), mk("triage", "walked"), redo, mk("review", "ahead", "", false)], "body");
+    const plain = doc.querySelector('[data-step="triage"] .step-dot')!.innerHTML;
+    expect(doc.querySelector('[data-step="implement"]')!.getAttribute("data-redo")).toBe("true");
+    expect(doc.querySelector('[data-step="implement"] .step-dot')!.innerHTML).not.toBe(plain);
+    expect(doc.querySelector('[data-step="triage"]')!.getAttribute("data-redo")).toBeNull();
+    expect(doc.querySelector('[data-step="implement"]')!.getAttribute("data-link")).toBe("done");
+    expect(doc.querySelector('[data-step="review"]')!.getAttribute("data-link")).toBeNull();
   });
 });
 
