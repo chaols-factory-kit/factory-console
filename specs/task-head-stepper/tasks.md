@@ -22,14 +22,15 @@
   - _Requirements: 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.5, 7.1, 7.2, 7.3_
   - _Boundary: 決定頁與手機版任務頁採用_
 
-- [ ] 3. 左欄 stepper 的 padding 與子站 L
-- [ ] 3.1 改 stepper 樣式
+- [x] 3. 左欄 stepper 的 padding 與子站 L
+- [x] 3.1 改 stepper 樣式
   - 只改 `src/web/styles.css` 的 `.step-tab`、`.line-tab.step-tab`、`.step-tab-doc` 一族與對應測試，不改 `StepRail.tsx`
   - 照 design 6.4 的數值
   - 可觀察完成狀態：樣式裡 `.line-tab.step-tab` 的 padding 是 `8px 10px`，主線 `left` 是 `22px`；`.step-tab-doc` 的 `::before` 有 `border-bottom-left-radius`，舊的 `.step-tab-doc .step-dot::before` 橫線沒有了；`StepRail` 的 `data-*` 與 aria 屬性測試照過；沒有規格的任務沒有 `.step-tab-doc`；`npm test`、`npm run build` 綠
   - 驗證站證據：規格四個子站與選取、hover 的格，圓點中心與線對齊，亮暗各一
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 6.7_
   - _Boundary: 左欄 stepper 的 padding 與子站 L_
+  - _偏離原計畫：design 6.4 寫主圓點 `margin-left` 改 0，但主線 `left: 22px` 的算式（10 + 2 + 11 − 1）要主圓點留 2px，畫面稿也留 2px。所以主圓點不動，只有子站圓點改 0。另外舊的 `.step-tab-doc` padding-left 被 `.line-tab.step-tab` 蓋掉沒生效，新的 36px 寫在 `.line-tab.step-tab-doc`。預覽裡量圓點中心沒做，留給驗證站。_
 
 ## 跟別的規格重疊
 

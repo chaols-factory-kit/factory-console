@@ -2134,27 +2134,28 @@
   outline: 2px solid var(--mantine-color-violet-filled);
   outline-offset: 2px;
 }
-.step-tab-doc {
-  padding-left: 18px;
-}
 .step-tab-doc .step-dot {
   width: 16px;
   height: 16px;
-  margin-left: 5px;
+  margin-left: 0;
 }
 /* 桌面左欄：圓點與文字在選取底色裡垂直置中。連接線（task-stepper-lines）每一格畫上下兩半，以格高 50% 為基準，格子多高都接得上。
    ::before 上半（顏色看 data-link），::after 下半（顏色看 data-out）。往格間距（margin-bottom 6px）延伸，兩格的線在格間碰在一起。
-   規格底下四步的主線 left 與大圓點相同（12px），另用 .step-dot::before 畫橫線到縮小的圓點。選中的規則不碰線。 */
+   主線 left 22px = padding 10 + 圓點 margin 2 + 圓點半徑 11 − 線寬一半 1。規格底下四步的 ::before 畫成圓角 L，轉進縮小的圓點。選中的規則不碰線。
+   （task-head-stepper 第 3 塊。畫面稿：docs/design/task-head-stepper/mock.html） */
 .line-tab.step-tab {
   align-items: center;
-  padding: 7px 6px 7px 0;
+  padding: 8px 10px;
   margin-bottom: 6px;
+}
+.line-tab.step-tab-doc {
+  padding-left: 36px;
 }
 .line-tab.step-tab::before,
 .line-tab.step-tab::after {
   content: "";
   position: absolute;
-  left: 12px;
+  left: 22px;
   width: 2px;
   background: var(--mantine-color-gray-5);
 }
@@ -2167,7 +2168,14 @@
   bottom: -6px;
 }
 .line-tab.step-tab-doc::before {
+  top: -6px;
   bottom: 50%;
+  width: 14px;
+  background: none;
+  border-left: 2px solid var(--mantine-color-gray-5);
+  border-bottom: 2px solid var(--mantine-color-gray-5);
+  border-bottom-left-radius: 9px;
+  margin-bottom: -1px;
 }
 .line-tab.step-tab-doc::after {
   top: 50%;
@@ -2180,17 +2188,9 @@
 .line-tab.step-tab[data-out="done"]::after {
   background: var(--mantine-color-green-filled);
 }
-.step-tab-doc .step-dot::before {
-  content: "";
-  position: absolute;
-  top: calc(50% - 1px);
-  right: calc(100% + 2px);
-  width: 9px;
-  height: 2px;
-  background: var(--mantine-color-gray-5);
-}
-.step-tab-doc[data-out="done"] .step-dot::before {
-  background: var(--mantine-color-green-filled);
+.line-tab.step-tab-doc[data-link="done"]::before {
+  background: none;
+  border-color: var(--mantine-color-green-filled);
 }
 .line-tab.step-tab .line-tab-label {
   display: flex;
