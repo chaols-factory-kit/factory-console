@@ -240,6 +240,25 @@
   gap: 0.5rem 0.75rem;
   margin-left: auto;
 }
+/* 即時資料多久前更新：小字、淡色；數字等寬，每秒變也不左右抖。失敗是黃色警告。 */
+.top-bar .live-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+.live-age-num {
+  font-variant-numeric: tabular-nums;
+}
+.top-bar .live-age-warn {
+  padding: 2px 6px;
+  border: 1px solid var(--mantine-color-yellow-filled);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+}
 /* 寬視窗：主導覽對整條頂端置中，不受左右兩邊寬度影響。放不下的窄視窗不套這一段，照原本換行。 */
 @media (min-width: 1100px) {
   .top-bar {
