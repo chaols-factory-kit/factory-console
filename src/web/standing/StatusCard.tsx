@@ -168,7 +168,9 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
   const total = card.items.length;
   const pos = `${rangeOf(index, span)}/${total}`;
   const alert = card.items.some((i) => i.alert);
-  const faded = card.count === 0 && !card.blockedPending;
+  // 待決定卡有親自決定的任務：筆數與「親自決定」的數字改成待決定的代表色。
+  const ownerHot = card.key === "waiting" && card.handling !== undefined && card.handling.owner > 0;
+  const faded =card.count === 0 && !card.blockedPending;
   const cls = ["status-card", `is-${card.key}`, faded ? "is-zero" : ""].filter(Boolean).join(" ");
 
   return (
@@ -196,7 +198,7 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
             {help(card.key)}
           </div>
           <Group gap={4} align="baseline" wrap={card.key === "queued" ? "wrap" : "nowrap"}>
-            <Text fz={24} fw={700} className="num-tabular" c={alert ? "red.6" : undefined} data-count="">
+            <Text fz={24} fw={700} className={ownerHot ? "num-tabular is-owner" : "num-tabular"} c={alert ? "red.6" : undefined} data-count="">
               {card.count}
             </Text>
             {card.max === null ? null : (
@@ -211,7 +213,7 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
           {extra(card)}
           {card.handling === undefined ? null : (
             <div className="status-handling" data-handling="">
-              {HANDLING_NAME.owner} <span className="num-tabular" data-owner="">{card.handling.owner}</span>
+              {HANDLING_NAME.owner} <span className={ownerHot ? "num-tabular is-owner" : "num-tabular"} data-owner="">{card.handling.owner}</span>
               ・{HANDLING_NAME.parked} <span className="num-tabular" data-parked="">{card.handling.parked}</span>
               ・{HANDLING_NAME.auto} <span className="num-tabular" data-auto="">{card.handling.auto}</span>
             </div>

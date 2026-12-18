@@ -2494,6 +2494,9 @@
   font-size: 12px;
   color: var(--mantine-color-dimmed);
 }
+.status-card .is-owner {
+  color: var(--wait-accent);
+}
 .status-no {
   flex: none;
   min-width: 5ch;
