@@ -16,8 +16,8 @@ export function QuotaBanner({ quota, readAt }: { quota: Quota | null; readAt?: s
       <div className="banner banner-medium" role="status" data-quota="low">
         <Icon of={Warn} />
         <div className="banner-text">
-          <div className="banner-main">額度不多</div>
-          <div className="banner-sub">GitHub 額度剩 {quota.remaining} 次，{reset} 重置。派工與工人用同一個帳號。</div>
+          <div className="banner-main">GitHub 額度剩 {quota.remaining} 次</div>
+          <div className="banner-sub">{reset} 重置。派工與工人也用這份額度。</div>
         </div>
       </div>
     );
@@ -27,8 +27,8 @@ export function QuotaBanner({ quota, readAt }: { quota: Quota | null; readAt?: s
     <div className="banner banner-out" role="alert" data-quota="out">
       <Icon of={Warn} />
       <div className="banner-text">
-        <div className="banner-main">額度用完</div>
-        <div className="banner-sub">GitHub 額度用完，{reset} 恢復。{read === "" ? "" : `畫面是 ${read} 讀到的，不是最新。`}</div>
+        <div className="banner-main">{read === "" ? "GitHub 額度用完" : `GitHub 額度用完，畫面停在 ${read}`}</div>
+        <div className="banner-sub">{reset} 恢復。</div>
       </div>
     </div>
   );

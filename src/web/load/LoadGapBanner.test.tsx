@@ -66,7 +66,7 @@ describe("LoadGapBanner", () => {
   it("預設收起：只有標題與類數，沒有任何一類的列", async () => {
     const host = await show(<LoadGapBanner gaps={[specs, traces]} />);
     expect(btn(host).getAttribute("aria-expanded")).toBe("false");
-    expect(btn(host).textContent).toContain("有 2 類資料沒讀到，首頁可能不完整");
+    expect(btn(host).textContent).toContain("有 2 類資料沒讀到規格檔案、動作紀錄");
     expect(btn(host).textContent).not.toContain("⚠");
     const icon = btn(host).querySelector("svg.tabler-icon")!;
     expect(icon.getAttribute("class")).toContain("tabler-icon-alert-circle");
@@ -78,8 +78,8 @@ describe("LoadGapBanner", () => {
   it("主句與次要的字各在獨立元素，中級", async () => {
     const host = await show(<LoadGapBanner gaps={[specs, traces]} />);
     expect(host.querySelector(".load-gap")!.classList.contains("banner-medium")).toBe(true);
-    expect(btn(host).querySelector(".banner-main")?.textContent).toBe("有 2 類資料沒讀到，");
-    expect(btn(host).querySelector(".banner-sub")?.textContent).toBe("首頁可能不完整");
+    expect(btn(host).querySelector(".banner-main")?.textContent).toBe("有 2 類資料沒讀到");
+    expect(btn(host).querySelector(".banner-sub")?.textContent).toBe("規格檔案、動作紀錄");
   });
 
   it("展開鈕的圖示：aria-expanded 為 false 與 true 時方向不同", async () => {

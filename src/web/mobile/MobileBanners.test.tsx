@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { MantineProvider } from "@mantine/core";
+import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -40,11 +41,17 @@ const STALE: Stale = { at: "2026-01-10T12:00:00Z", reason: "壞了" };
 const GAPS = [{ key: "specs", label: "規格檔案", reason: "讀不到" }] as never;
 
 describe("MobileBanners", () => {
+  it("有提示時，提示區跟下面的狀態卡之間有間隔；沒提示不佔位", () => {
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-banners:not\(:empty\)\s*\{[^}]*margin-bottom:\s*12px/);
+    expect(css).toMatch(/\.m-banners:empty\s*\{[^}]*display:\s*none/);
+  });
+
   it("重讀失敗出現橫幅，成功後消失", () => {
     const host = render(<MobileBanners stale={STALE} />);
-    expect(host.textContent).toContain("重讀失敗");
+    expect(host.textContent).toContain("不是最新");
     const ok = render(<MobileBanners stale={null} />);
-    expect(ok.textContent).not.toContain("重讀失敗");
+    expect(ok.textContent).not.toContain("不是最新");
   });
 
   it("沒讀到的幾類與電腦版同文字", () => {

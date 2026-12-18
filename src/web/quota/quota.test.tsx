@@ -77,8 +77,7 @@ describe("QuotaBanner", () => {
   it("low：橘色，剩幾次與重置時間", () => {
     mount(<QuotaBanner quota={low} />);
     const el = host.querySelector('[data-quota="low"]');
-    expect(el?.textContent).toContain("額度不多");
-    expect(el?.textContent).toContain("412");
+    expect(el?.textContent).toContain("額度剩 412 次");
     expect(el?.textContent).toContain(hhmm(RESET));
   });
   it("out：紅色，恢復時間與資料讀到的時間，絕對時間不寫還剩幾分鐘", () => {
@@ -91,7 +90,7 @@ describe("QuotaBanner", () => {
     const el = host.querySelector('[data-quota="out"]');
     const text = el?.textContent ?? "";
     expect(text).toContain("額度用完");
-    expect(text).toContain(hhmm(RESET));
+    expect(text).toContain(`${hhmm(RESET)} 恢復`);
     expect(text).toContain(hhmm("2026-12-10T02:49:00.000Z"));
     expect(hhmm(RESET)).toMatch(/^\d{2}:\d{2}$/);
     expect(text).not.toMatch(/還剩|分鐘/);
@@ -101,17 +100,22 @@ describe("QuotaBanner", () => {
     mount(<QuotaBanner quota={low} />);
     const l = host.querySelector('[data-quota="low"]')!;
     expect(l.classList.contains("banner-medium")).toBe(true);
-    expect(l.querySelector(".banner-main")?.textContent).toBe("額度不多");
-    expect(l.querySelector(".banner-sub")?.textContent).toContain("412");
+    expect(l.querySelector(".banner-main")?.textContent).toBe("GitHub 額度剩 412 次");
+    expect(l.querySelector(".banner-sub")?.textContent).toBe(`${hhmm(RESET)} 重置。派工與工人也用這份額度。`);
     expect(l.querySelector("svg.tabler-icon")).not.toBeNull();
     expect(l.querySelector(".mantine-Alert-root")).toBeNull();
   });
   it("out 用 banner-out 紅，主句次要分開", () => {
-    mount(<QuotaBanner quota={out} />);
+    mount(<QuotaBanner quota={out} readAt="2026-12-10T02:49:00.000Z" />);
     const o = host.querySelector('[data-quota="out"]')!;
     expect(o.classList.contains("banner-out")).toBe(true);
-    expect(o.querySelector(".banner-main")?.textContent).toBe("額度用完");
-    expect(o.querySelector(".banner-sub")?.textContent).toContain(hhmm(RESET));
+    expect(o.querySelector(".banner-main")?.textContent).toBe(`GitHub 額度用完，畫面停在 ${hhmm("2026-12-10T02:49:00.000Z")}`);
+    expect(o.querySelector(".banner-sub")?.textContent).toBe(`${hhmm(RESET)} 恢復。`);
+  });
+  it("out 沒有讀到的時間：主句不寫畫面停在", () => {
+    mount(<QuotaBanner quota={out} />);
+    const o = host.querySelector('[data-quota="out"]')!;
+    expect(o.querySelector(".banner-main")?.textContent).toBe("GitHub 額度用完");
   });
   it("null：渲染結果為空", () => {
     mount(<div id="wrap"><QuotaBanner quota={null} /></div>);
