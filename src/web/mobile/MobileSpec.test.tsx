@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
 import { DOC_STALE } from "../../shared/model.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
+import { asSpecLoad, withSpecLoad } from "../load/specLoadStub.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { MobileSpec } from "./MobileSpec.tsx";
@@ -68,8 +69,7 @@ function stubFetch(f: SpecFeature | "fail", post: () => Promise<Response> | Resp
       const method = init?.method ?? "GET";
       calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (method === "POST") return post();
-      if (f === "fail") return new Response("x", { status: 404 });
-      return new Response(JSON.stringify(f), { status: 200 });
+      return withSpecLoad(() => (f === "fail" ? new Response("x", { status: 404 }) : new Response(JSON.stringify(f), { status: 200 })))(url, init);
     }),
   );
   return calls;
@@ -246,7 +246,9 @@ describe("手機規格關卡", () => {
     let posted = false;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_url: string, init?: RequestInit) => (init?.method === "POST" ? ((posted = true), json({ ok: true })) : json(posted ? after : feature()))),
+      vi.fn(
+        withSpecLoad((_url, init) => (init?.method === "POST" ? ((posted = true), json({ ok: true })) : json(posted ? after : feature()))),
+      ),
     );
     const host = await mount();
     await click(btn(host, "核准")!);
@@ -299,10 +301,12 @@ describe("手機規格頁跟著重讀", () => {
     let i = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
-        const r = replies[Math.min(i++, replies.length - 1)]!;
-        return r === "fail" ? new Response("x", { status: 500 }) : json(r);
-      }),
+      vi.fn(
+        withSpecLoad(() => {
+          const r = replies[Math.min(i++, replies.length - 1)]!;
+          return r === "fail" ? new Response("x", { status: 500 }) : json(r);
+        }),
+      ),
     );
     const host = document.createElement("div");
     document.body.append(host);
@@ -356,7 +360,8 @@ describe("手機規格頁跟著重讀", () => {
 
   it("沒讀到過就失敗：照舊寫讀不到", async () => {
     const m = await mountRe(["fail"]);
-    expect(m.host.textContent).toContain("讀不到：HTTP 500");
+    expect(m.host.textContent).toContain("讀不到：");
+    expect(m.host.textContent).toContain("500");
   });
 
   it("重讀回來那一道已核准：寫現在沒有要核准的，不顯示核准", async () => {
@@ -368,9 +373,48 @@ describe("手機規格頁跟著重讀", () => {
     expect(btn(m.host, "核准")).toBeUndefined();
   });
 
+  it("第一次讀只打 /load，不打原路由", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        urls.push(url);
+        return asSpecLoad(json(feature()));
+      }),
+    );
+    const host = await mount();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(urls).toEqual(["/api/specs/console/load"]);
+    expect(host.textContent).toContain("設計全文");
+  });
+
+  it("讀超過一秒：畫讀取畫面（一項細節、關鍵詞說明）；之前是占位", async () => {
+    // 串流只送 run，一直不結束
+    const body = new ReadableStream<Uint8Array>({
+      start(ctl) {
+        ctl.enqueue(new TextEncoder().encode(`${JSON.stringify({ type: "run", key: "specs" })}\n`));
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(body))));
+    const host = await mount();
+    expect(host.querySelector(".loading-screen")).toBeNull();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 1100));
+    });
+    const screen = host.querySelector(".loading-screen.compact");
+    expect(screen).not.toBeNull();
+    expect(screen!.textContent).toContain("規格");
+  });
+
   it("先發的請求後回，不蓋掉新的", async () => {
     const resolvers: ((r: Response) => void)[] = [];
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((res) => resolvers.push(res))));
+    // 第一次讀走 /load，立刻回；之後兩次重讀走原路由，先發的後回。
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => (/\/load/.test(url) ? asSpecLoad(json(feature())) : new Promise<Response>((res) => resolvers.push(res)))),
+    );
     const host = document.createElement("div");
     document.body.append(host);
     const root = createTestRoot(host);
@@ -383,7 +427,14 @@ describe("手機規格頁跟著重讀", () => {
       root.render(view(0));
     });
     await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(host.textContent).toContain("設計全文");
+    await act(async () => {
       root.render(view(1));
+    });
+    await act(async () => {
+      root.render(view(2));
     });
     expect(resolvers).toHaveLength(2);
     await act(async () => {

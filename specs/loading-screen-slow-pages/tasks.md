@@ -45,14 +45,15 @@
   - _Requirements: 1.1, 1.5, 1.6, 2.1, 2.2, 3.3_
   - _Boundary: B. 設定_
 
-- [ ] 3. C. 規格
-- [ ] 3.1 `/api/specs/:feature/load` 路由
+- [x] 3. C. 規格
+- [x] 3.1 `/api/specs/:feature/load` 路由
   - 新增 `specs-load.ts`；把 `readSpec` 的組裝抽成兩邊共用的函式；`app.ts` 註冊
   - 可觀察完成狀態：路由測試證明 `specs` 項帶 `count`、結尾恰一行 `result`；`result.body` 與 `GET /api/specs/:feature` 逐欄相等（含 `simulatedReader` 的預覽情境）；沒有 `spec.json` 時送 `not-found` 且沒有 `fail`；功能名稱不合法回 400、沒有讀取來源回 404；`seed-page-fail=specs` 時送 `fail`；請求預算：`listSpecFiles` 至多一次，超過就紅；原路由的既有測試不改就綠
   - 驗證：沒有可操作的畫面
   - _Requirements: 3.1, 3.2, 3.3_
   - _Boundary: C. 規格_
-- [ ] 3.2 更新日誌細節與手機規格頁換上讀取畫面
+- [x] 3.2 更新日誌細節與手機規格頁換上讀取畫面
+  - _偏離原計畫：design 沒寫第一次讀的途中 `readAt` 變了怎麼辦。實作改成：途中變過就在第一次讀完之後補一次原路由的重讀，不然那一次的新資料會漏掉。另預覽參數 `seed-page-slow`、`seed-page-fail` 只從網址的 `?` 部分原樣帶給 `/load`，由 `pageLoadUrl` 白名單過濾。_
   - `UpdateLogDetail` 的 `ThenSpec` 換 `usePageLoad`；`MobileSpec` 第一次的 `load()` 走串流，之後的重讀照舊走原路由
   - 可觀察完成狀態：元件測試證明 `visible` 為假畫占位、為真畫讀取畫面（一項細節、關鍵詞說明）、讀完換成內容；`not-found` 與失敗在原處顯示原文；`MobileSpec` 第一次讀只打 `/load`，`readAt` 變了的重讀走原路由且不回讀取畫面，且原有的「重讀失敗」橫幅照舊；桌面 `SpecRedirect` 與任務頁規格分頁的既有測試不改就綠
   - 驗證站證據：開更新日誌一則已上線任務的規格（桌面與手機）、手機規格頁，網址加 `?seed-page-slow=1500`，錄到進度條走完並換成內容；加 `?seed-page-fail=specs` 錄到失敗原文；窄螢幕沒有橫向捲動

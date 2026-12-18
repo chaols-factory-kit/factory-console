@@ -5,6 +5,7 @@ import type { Console, LoadEvent, PollResponse, Task } from "../shared/model.ts"
 import { POLL_INTERVAL_MS } from "../shared/poll.ts";
 import { App } from "./App.tsx";
 import { Providers } from "./Providers.tsx";
+import { asSpecLoad } from "./load/specLoadStub.ts";
 import { cleanupTestRoots, createTestRoot } from "./testRoots.ts";
 
 // 手機的待決定頁與產線頁接重讀；其他手機頁不接。
@@ -86,11 +87,12 @@ async function mount(hash: string): Promise<Harness> {
     const path = pathOf(String(input));
     counts[path] = (counts[path] ?? 0) + 1;
     if (path === "/api/load") return new Response(loadEvents.map((e) => `${JSON.stringify(e)}\n`).join(""));
-    if (path === "/api/specs/demo") {
+    if (path === "/api/specs/demo" || path === "/api/specs/demo/load") {
       const sj = { approvals: { requirements: { generated: true, approved: false }, design: { generated: false, approved: false }, tasks: { generated: false, approved: false } } };
-      return new Response(
+      const res = new Response(
         JSON.stringify({ name: "demo", issue: 7, spec_json: { content: JSON.stringify(sj), sha: "S" }, files: { "requirements.md": { content: "需求全文", sha: "R" } } }),
       );
+      return path.endsWith("/load") ? asSpecLoad(res) : res;
     }
     if (path === POLL_PATH) {
       if (pollTasks === null) return new Response("壞了", { status: 500 });
@@ -225,7 +227,9 @@ describe("手機請求預算", () => {
     await h.step(60);
     expect(polls(h), JSON.stringify(h.counts)).toBeGreaterThan(0);
     expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
-    expect(h.counts["/api/specs/demo"] ?? 0, JSON.stringify(h.counts)).toBeGreaterThan(1);
+    // 第一次讀走 /load 一次；之後的重讀走原路由
+    expect(h.counts["/api/specs/demo/load"] ?? 0, JSON.stringify(h.counts)).toBe(1);
+    expect(h.counts["/api/specs/demo"] ?? 0, JSON.stringify(h.counts)).toBeGreaterThan(0);
     expect(h.counts["/api/specs/demo"] ?? 0, JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
   });
 
