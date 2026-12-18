@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>左欄 stepper 方案（寫死的假資料）</title>
+<style>
+  body { font: 14px/1.5 system-ui, "Noto Sans TC", sans-serif; margin: 0; padding: 16px; background: #f8f9fa; color: #212529; }
+  .demo { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  h2 { font-size: 13px; margin: 0 0 8px; color: #868e96; font-weight: 600; }
+  .rail { width: 220px; background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 12px 10px; }
+  .step { position: relative; display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 0 6px 0 0; cursor: pointer; font: inherit; color: inherit; border-radius: 6px; }
+  .step:focus-visible { outline: 2px solid #6741d9; outline-offset: 2px; }
+  .step[aria-disabled="true"] { cursor: not-allowed; color: #868e96; }
+  .track { position: relative; width: 24px; flex: none; display: flex; flex-direction: column; align-items: center; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ced4da; background: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; z-index: 1; box-sizing: border-box; }
+  .line { flex: 1; width: 2px; background: #ced4da; min-height: 14px; }
+  .step:last-child .line { display: none; }
+  .body { padding: 0 0 14px; min-width: 0; }
+  .label { font-weight: 500; }
+  .why { font-size: 12px; color: #868e96; }
+  .sub .track { margin-left: 18px; }
+  .sub .dot { width: 16px; height: 16px; font-size: 10px; }
+  /* 狀態 */
+  .walked .dot { background: #2f9e44; border-color: #2f9e44; color: #fff; }
+  .walked .line { background: #2f9e44; }
+  .running .dot { border-color: #1c7ed6; color: #1c7ed6; box-shadow: 0 0 0 3px #d0ebff; }
+  .queued .dot { border-color: #adb5bd; border-style: dashed; }
+  .waiting .dot { border-color: #f08c00; background: #fff3bf; color: #f08c00; }
+  .failed .dot { border-color: #e03131; background: #e03131; color: #fff; }
+  .skipped .dot { background: #f1f3f5; color: #adb5bd; }
+  .ahead .dot { background: #f1f3f5; }
+  .skipped .label, .ahead .label { color: #868e96; }
+  /* 選中：粗體加底色，不只靠顏色 */
+  .step[aria-selected="true"] .label { font-weight: 700; }
+  .step[aria-selected="true"] { background: #f3f0ff; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div>
+    <h2>情境一：規格做到設計，實作正在跑</h2>
+    <div class="rail" role="tablist" aria-orientation="vertical" id="r1"></div>
+  </div>
+  <div>
+    <h2>情境二：很長的原因、工人失敗、重走</h2>
+    <div class="rail" role="tablist" aria-orientation="vertical" id="r2"></div>
+  </div>
+</div>
+<script>
+const MARK = { walked: "✓", running: "●", queued: "", waiting: "!", failed: "✕", skipped: "–", ahead: "" };
+const NAME = { walked: "走過", running: "正在跑", queued: "排隊中", waiting: "等你決定", failed: "工人失敗", skipped: "不用走", ahead: "還沒走到" };
+function draw(id, steps, sel) {
+  const el = document.getElementById(id);
+  el.innerHTML = "";
+  steps.forEach((s) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.role = "tab";
+    b.className = "step " + s.st + (s.sub ? " sub" : "");
+    b.setAttribute("aria-selected", s.k === sel);
+    if (s.st === "skipped" || s.st === "ahead") b.setAttribute("aria-disabled", "true");
+    b.innerHTML = '<span class="track"><span class="dot">' + MARK[s.st] + '</span><span class="line"></span></span>' +
+      '<span class="body"><div class="label">' + s.l + '</div><div class="why">' + NAME[s.st] + (s.why ? "：" + s.why : "") + '</div></span>';
+    b.onclick = () => { if (s.st !== "skipped" && s.st !== "ahead") draw(id, steps, s.k); };
+    el.appendChild(b);
+  });
+}
+draw("r1", [
+  { k: "body", l: "內文", st: "walked", why: "12/18 14:02" },
+  { k: "tri", l: "分辨", st: "walked", why: "12/18 14:10" },
+  { k: "spec", l: "規格", st: "walked", why: "12/18 15:30" },
+  { k: "req", l: "需求", st: "walked", sub: 1, why: "12/18 14:40" },
+  { k: "ui", l: "畫面", st: "skipped", sub: 1, why: "沒有畫面" },
+  { k: "des", l: "設計", st: "walked", sub: 1, why: "12/18 15:10" },
+  { k: "tk", l: "任務", st: "walked", sub: 1, why: "12/18 15:30" },
+  { k: "impl", l: "實作", st: "running", why: "跑了 4 分 12 秒" },
+  { k: "rev", l: "審查", st: "ahead", why: "" },
+  { k: "ver", l: "驗證", st: "ahead", why: "" },
+  { k: "ship", l: "上線", st: "ahead", why: "" },
+], "impl");
+draw("r2", [
+  { k: "body", l: "內文", st: "walked", why: "12/17 09:00" },
+  { k: "tri", l: "分辨", st: "walked", why: "12/17 09:05" },
+  { k: "spec", l: "規格", st: "queued", why: "等派工" },
+  { k: "impl", l: "實作", st: "failed", why: "失敗，等你看（第 2 輪）" },
+  { k: "rev", l: "審查", st: "waiting", why: "等你決定" },
+  { k: "ver", l: "驗證", st: "ahead", why: "要重走" },
+  { k: "ship", l: "上線", st: "ahead", why: "" },
+], "impl");
+</script>
+</body>
+</html>
