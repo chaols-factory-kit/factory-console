@@ -339,7 +339,12 @@ describe("header 與外框", () => {
     expect(head.textContent).toContain(`#${t.number}`);
     expect(head.textContent).toContain(t.title);
     expect(head.querySelectorAll('[data-part="status"]')).toHaveLength(1);
-    expect(head.querySelector('a[data-part="github"]')?.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
+    const gh = head.querySelector('a[data-part="github"]')!;
+    expect(gh.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
+    expect(gh.getAttribute("aria-label")).toBe("在 GitHub 開啟");
+    expect(gh.getAttribute("title")).toBe("在 GitHub 開啟");
+    expect(gh.textContent).toBe("");
+    expect(gh.querySelector("svg")).not.toBeNull();
     expect(head.querySelector(".label")).toBeNull();
     expect(host.textContent).not.toContain("你當初要什麼");
     expect(host.querySelector(".task-head-parent")).toBeNull();
