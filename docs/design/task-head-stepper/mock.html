@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>任務頁標題列與左欄 stepper：畫面稿</title>
+<style>
+:root{
+  --body:#fff; --text:#212529; --dimmed:#868e96; --border:#dee2e6; --gray5:#adb5bd;
+  --gray-light:#f1f3f5; --gray-hover:#e9ecef; --violet-light:#f3f0ff; --violet-hover:#e5dbff; --violet:#7950f2;
+  --green:#40c057; --blue:#228be6; --blue-light:#e7f5ff; --yellow:#fab005; --yellow-light:#fff9db;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:32px;font:14px/1.55 -apple-system,"Segoe UI","Noto Sans TC","Noto Sans CJK TC",sans-serif;color:var(--text);background:#f8f9fa}
+h1{font-size:20px;margin:0 0 4px}
+.lead{color:var(--dimmed);margin:0 0 28px}
+section{background:var(--body);border:1px solid var(--border);border-radius:8px;padding:20px 24px;margin-bottom:28px}
+section>h2{font-size:16px;margin:0 0 4px}
+section>p.q{margin:0 0 16px;color:var(--dimmed)}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.card{flex:1 1 300px;min-width:280px;border:1px dashed var(--border);border-radius:6px;padding:14px 16px}
+.card>.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;margin-bottom:12px;background:var(--gray-light);color:var(--dimmed)}
+.card.pick>.tag{background:var(--violet-light);color:var(--violet)}
+.note{font-size:12.5px;color:var(--dimmed);margin-top:12px}
+.note b{color:var(--text)}
+a{color:inherit}
+
+/* ---------- 標題列 ---------- */
+.gh{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:4px;color:var(--text);flex:none;cursor:pointer}
+.gh:hover{background:var(--gray-hover)}
+.goto{font:inherit;font-size:13px;font-weight:600;background:none;border:1px solid var(--border);border-radius:4px;padding:2px 8px;cursor:pointer}
+.head-line{display:flex;gap:12px;align-items:center;font-size:13px;margin-top:6px}
+.title{font-size:22px;font-weight:700;line-height:1.35;margin:0}
+/* 現況 */
+.parent-now{display:block;font-size:13px;color:var(--dimmed);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.parent-now:hover{color:var(--text);text-decoration:underline}
+/* 提案：麵包屑同一行、同字級 */
+.crumb{display:flex;align-items:baseline;gap:8px;min-width:0}
+.crumb .t{display:flex;align-items:baseline;min-width:0;white-space:nowrap;font-size:22px;font-weight:700;line-height:1.35}
+.crumb .p{flex:0 1000 auto;min-width:4.5em;overflow:hidden;text-overflow:ellipsis;text-decoration:none;cursor:pointer}
+.crumb .s{flex:0 0 auto;padding:0 .35em;color:var(--gray5);font-weight:400}
+.crumb .c{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.crumb .gh{align-self:center}
+/* A：主任務淡色，hover 底線 */
+.vA .p{color:var(--dimmed);font-weight:400}
+.vA .p:hover{color:var(--text);text-decoration:underline}
+/* B：主任務同色同粗，靠虛底線表示能點 */
+.vB .p{color:var(--text);text-decoration:underline dotted var(--gray5);text-underline-offset:5px}
+.vB .p:hover{text-decoration:underline solid}
+/* C：主任務淡色同粗 */
+.vC .p{color:var(--dimmed)}
+.vC .p:hover{color:var(--violet);text-decoration:underline}
+
+/* 編號當標籤 */
+.num{flex:none;display:inline-flex;align-items:center;align-self:center;font:500 12px/1 ui-monospace,Menlo,Consolas,monospace;padding:3px 6px;border-radius:4px;margin-right:6px;font-variant-numeric:tabular-nums}
+.n1 .num{background:var(--gray-light);color:var(--dimmed)}
+.n2 .num{border:1px solid var(--border);color:var(--dimmed)}
+.n3 .num{background:var(--violet-light);color:var(--violet)}
+.n3 .p .num{background:var(--gray-light);color:var(--dimmed)}
+.crumb2{display:flex;align-items:center;gap:8px;min-width:0}
+.crumb2 .t{display:flex;align-items:center;min-width:0;white-space:nowrap;font-size:18px;line-height:1.4}
+.crumb2 .p{display:flex;align-items:center;flex:0 1000 auto;min-width:6em;overflow:hidden;text-decoration:none;color:var(--dimmed);cursor:pointer}
+.crumb2 .p .pt{overflow:hidden;text-overflow:ellipsis}
+.crumb2 .p:hover .pt{color:var(--text);text-decoration:underline}
+.crumb2 .s{flex:none;padding:0 .4em;color:var(--gray5)}
+.crumb2 .c{display:flex;align-items:center;flex:0 1 auto;min-width:0;font-weight:500}
+.crumb2 .c .ct{overflow:hidden;text-overflow:ellipsis}
+.crumb2.bold .c{font-weight:600}.crumb2.bold .t{font-size:20px}
+.narrow{max-width:360px}
+.wide{flex-basis:100%}
+
+/* ---------- stepper（照現況的 CSS 抄） ---------- */
+.rail{display:flex;flex-direction:column;width:200px}
+.st{position:relative;display:flex;align-items:center;gap:10px;border-radius:6px;margin-bottom:6px;cursor:pointer}
+.st:hover{background:var(--gray-hover)}
+.st.sel{background:var(--violet-light)}
+.st.sel:hover{background:var(--violet-hover)}
+.st.sel .lb{font-weight:700}
+.dot{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:22px;height:22px;margin-left:2px;border:2px solid var(--gray5);border-radius:50%;background:var(--body);font-size:11px;line-height:1}
+.tx{display:flex;flex-direction:column;min-width:0}
+.why{color:var(--dimmed);font-size:12.5px}
+.st[data-s=walked] .dot{background:var(--green);border-color:var(--green);color:#fff}
+.st[data-s=running] .dot{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 3px var(--blue-light)}
+.st[data-s=waiting] .dot{border-color:var(--yellow);background:var(--yellow-light);color:var(--yellow)}
+.st[data-s=ahead] .dot{background:var(--gray-light);color:var(--dimmed)}
+.st[data-s=ahead] .lb{color:var(--dimmed)}
+/* 主線：每格上下兩半 */
+.st::before,.st::after{content:"";position:absolute;left:12px;width:2px;background:var(--gray5)}
+.st::before{top:-6px;bottom:calc(50% + 11px)}
+.st::after{top:calc(50% + 11px);bottom:-6px}
+.st.first::before,.st.last::after{display:none}
+.st[data-in=done]::before,.st[data-out=done]::after{background:var(--green)}
+
+/* padding 三種 */
+.pad-now .st{padding:7px 6px 7px 0}
+.pad-a .st{padding:8px 10px}
+.pad-a .st::before,.pad-a .st::after{left:22px}
+.pad-b .st{padding:6px 12px}
+.pad-b .st::before,.pad-b .st::after{left:24px}
+
+/* 子站：現況 */
+.sub-now .st.doc{padding-left:18px}
+.sub-now .st.doc .dot{width:16px;height:16px;margin-left:5px;font-size:9px}
+.sub-now .st.doc::before{bottom:50%}
+.sub-now .st.doc::after{top:50%}
+.sub-now .st.doc .dot::before{content:"";position:absolute;top:calc(50% - 1px);right:calc(100% + 2px);width:9px;height:2px;background:var(--gray5)}
+.sub-now .st.doc[data-out=done] .dot::before{background:var(--green)}
+
+/* 子站：提案 A（樹狀 ├─，整個往右推） */
+.sub-a .st.doc{padding-left:34px}
+.sub-a .st.doc .dot{width:16px;height:16px;margin-left:0;font-size:9px}
+.sub-a .st.doc::before{bottom:50%}
+.sub-a .st.doc::after{top:50%}
+/* 從主線拉到小圓點的橫線，長度 = 34 - 12 - 2 */
+.sub-a .st.doc .dot::before{content:"";position:absolute;top:calc(50% - 1px);right:100%;width:12px;height:2px;background:var(--gray5)}
+.sub-a .st.doc[data-out=done] .dot::before{background:var(--green)}
+
+/* 子站：提案 B（圓角 L：主線往下，轉彎進小圓點） */
+.sub-b .st.doc{padding-left:36px}
+.sub-b .st.doc .dot{width:16px;height:16px;margin-left:0;font-size:9px}
+.sub-b .st.doc::before{top:-6px;bottom:50%;width:14px;background:none;border-left:2px solid var(--gray5);border-bottom:2px solid var(--gray5);border-bottom-left-radius:9px;margin-bottom:-1px}
+.sub-b .st.doc[data-in=done]::before{background:none;border-color:var(--green)}
+.sub-b .st.doc::after{top:50%}
+
+.legend{font-size:12px;color:var(--dimmed);margin-top:4px}
+</style>
+</head>
+<body>
+<h1>任務頁：標題列與左欄 stepper</h1>
+<p class="lead">每一塊都是現況與定案並排。廠主 2026-12-19 在對話裡選定。</p>
+
+<!-- ============ 1. 標題列 ============ -->
+<section>
+  <h2>1. 標題列：GitHub 圖示移到標題右邊，子任務寫成「主任務 / 子任務」</h2>
+  <p class="q">「主任務」三個字拿掉，編號改成小標籤、不帶 #。主任務那一段是連結，字級與子任務一樣。</p>
+  <div class="row">
+    <div class="card">
+      <span class="tag">現況</span>
+      <a class="parent-now" href="#">主任務 #1742 任務頁改成三欄</a>
+      <h3 class="title">#1745 左欄 stepper 選取效果</h3>
+      <div class="head-line">
+        <button class="goto">前往目前位置</button>
+        <span class="gh" title="在 GitHub 開啟"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:20px">
+    
+    
+    <div class="card pick wide">
+      <span class="tag">定案：編號標籤，這一筆用紫色</span>
+      <div class="crumb2 n3"><span class="t"><a class="p" href="#" title="#1742 任務頁改成三欄"><span class="num">1742</span><span class="pt">任務頁改成三欄</span></a><span class="s">/</span><span class="c"><span class="num">1745</span><span class="ct">左欄 stepper 選取效果</span></span></span><span class="gh" title="在 GitHub 開啟"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></span></div>
+      <div class="head-line"><button class="goto">前往目前位置</button></div>
+      <div class="note">編號縮成小標籤、等寬字、不帶 #。這一筆的編號用紫色，跟左欄選取同色；主任務的標籤灰色。標題 18px、字重 500。主任務整段淡色，是連結，滑鼠移上去字變深、加底線。GitHub 圖示貼在標題右邊，「前往目前位置」留在下一行。</div>
+    </div>
+    
+  </div>
+
+  <div class="row" style="margin-top:20px">
+    <div class="card pick narrow">
+      <span class="tag">窄欄、標題很長時</span>
+      <div class="crumb2 n3"><span class="t"><a class="p" href="#" title="#1742 任務頁改成三欄，左欄步驟、中間閱讀、右欄資訊"><span class="num">1742</span><span class="pt">任務頁改成三欄，左欄步驟、中間閱讀、右欄資訊</span></a><span class="s">/</span><span class="c"><span class="num">1745</span><span class="ct">左欄選取</span></span></span><span class="gh" title="在 GitHub 開啟"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></span></div>
+      <div class="note">先截主任務的標題，編號標籤不截。GitHub 圖示一直貼在標題右邊。</div>
+    </div>
+    <div class="card narrow">
+      <span class="tag">不是子任務時</span>
+      <div class="crumb2 n3"><span class="t"><span class="c"><span class="num">1742</span><span class="ct">任務頁改成三欄</span></span></span><span class="gh" title="在 GitHub 開啟"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></span></div>
+      <div class="head-line"><button class="goto">前往目前位置</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. 選取 padding ============ -->
+<section>
+  <h2>2. stepper 選取底色：左右 padding ≥ 上下</h2>
+  <p class="q">現況是上下 7px、左邊 0、右邊 6px，圓點貼著底色左緣。底色內縮之後主線跟著往右移，線照樣接得上。</p>
+  <div class="row">
+    <div class="card">
+      <span class="tag">現況：7 / 6 / 7 / 0</span>
+      <div class="rail pad-now">
+        <div class="st first" data-s="walked" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">分辨</span><span class="why">簡單</span></span></div>
+        <div class="st sel" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">實作</span><span class="why">PR 開了</span></span></div>
+        <div class="st" data-s="running" data-in="done"><span class="dot">●</span><span class="tx"><span class="lb">審查</span><span class="why">正在跑</span></span></div>
+        <div class="st last" data-s="ahead"><span class="dot">·</span><span class="tx"><span class="lb">驗證</span></span></div>
+      </div>
+    </div>
+    <div class="card pick">
+      <span class="tag">定案：上下 8、左右 10</span>
+      <div class="rail pad-a">
+        <div class="st first" data-s="walked" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">分辨</span><span class="why">簡單</span></span></div>
+        <div class="st sel" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">實作</span><span class="why">PR 開了</span></span></div>
+        <div class="st" data-s="running" data-in="done"><span class="dot">●</span><span class="tx"><span class="lb">審查</span><span class="why">正在跑</span></span></div>
+        <div class="st last" data-s="ahead"><span class="dot">·</span><span class="tx"><span class="lb">驗證</span></span></div>
+      </div>
+    </div>
+    
+  </div>
+  <p class="legend">hover 每一格看 hover 底色。格高與現況差不多。</p>
+</section>
+
+<!-- ============ 3. 規格子站 ============ -->
+<section>
+  <h2>3. 規格底下的子站：線連著主線，整個往右推</h2>
+  <p class="q">現況的小橫線只有 9px，沒碰到主線，看起來像飄著。套了第 2 塊定案的 padding。</p>
+  <div class="row">
+    <div class="card">
+      <span class="tag">現況</span>
+      <div class="rail pad-now sub-now">
+        <div class="st first" data-s="walked" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">分辨</span><span class="why">複雜</span></span></div>
+        <div class="st" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">規格</span><span class="why">三道核准了</span></span></div>
+        <div class="st doc" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">需求</span><span class="why">核准</span></span></div>
+        <div class="st doc sel" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">設計</span><span class="why">核准</span></span></div>
+        <div class="st doc" data-s="waiting" data-in="done"><span class="dot">!</span><span class="tx"><span class="lb">任務</span><span class="why">待核准</span></span></div>
+        <div class="st last" data-s="ahead"><span class="dot">·</span><span class="tx"><span class="lb">實作</span></span></div>
+      </div>
+    </div>
+    
+    <div class="card pick">
+      <span class="tag">定案：圓角 L</span>
+      <div class="rail pad-a sub-b">
+        <div class="st first" data-s="walked" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">分辨</span><span class="why">複雜</span></span></div>
+        <div class="st" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">規格</span><span class="why">三道核准了</span></span></div>
+        <div class="st doc" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">需求</span><span class="why">核准</span></span></div>
+        <div class="st doc sel" data-s="walked" data-in="done" data-out="done"><span class="dot">✓</span><span class="tx"><span class="lb">設計</span><span class="why">核准</span></span></div>
+        <div class="st doc" data-s="waiting" data-in="done"><span class="dot">!</span><span class="tx"><span class="lb">任務</span><span class="why">待核准</span></span></div>
+        <div class="st last" data-s="ahead"><span class="dot">·</span><span class="tx"><span class="lb">實作</span></span></div>
+      </div>
+      <div class="note">每個子站的線是主線往下、圓角轉進小圓點的 L。子站整排往右推。主線在子站那幾格照常往下接到實作。</div>
+    </div>
+  </div>
+</section>
+</body>
+</html>
