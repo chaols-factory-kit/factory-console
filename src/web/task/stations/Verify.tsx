@@ -34,18 +34,18 @@ export function Verify({ task, waiting, login }: { task: Task; waiting: boolean;
                       {current ? `現在這一輪 · commit ${r.commit}` : `舊的一輪 · commit ${r.commit}`}
                       {r.evidence === null ? "" : r.evidence_valid ? "（算數）" : "（不算數）"}
                     </summary>
+                    {i === 0 ? (
+                      <EvidenceFiles number={p.number} />
+                    ) : (
+                      <MText className="evidence-files evidence-missing" c="dimmed">檔案沒有留下來</MText>
+                    )}
                     {r.evidence === null ? (
                       <MText className="round-none">沒有紀錄</MText>
                     ) : (
                       <>
                         <MText size="sm" c="dimmed">{formatTime(r.evidence.at)}</MText>
-                        <Text pull={p.number}>{r.evidence.body}</Text>
+                        <Text pull={p.number} shortPaths>{r.evidence.body}</Text>
                       </>
-                    )}
-                    {i === 0 ? (
-                      <EvidenceFiles number={p.number} />
-                    ) : (
-                      <MText className="evidence-files evidence-missing" c="dimmed">檔案沒有留下來</MText>
                     )}
                     {current ? null : <Decided decision={decision} login={login} />}
                   </details>
