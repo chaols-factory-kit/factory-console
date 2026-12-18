@@ -4,7 +4,7 @@ import type { Task } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
 import { createSeedSource } from "../source/seed.ts";
-import type { IssueRef, ReadSource } from "../source/types.ts";
+import type { GetTaskResult, IssueRef, ReadSource } from "../source/types.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const PORT = 4873;
@@ -98,6 +98,50 @@ describe("GET /api/tasks 的 dispatch_stopped", () => {
     const counts: Record<string, number> = {};
     await makeStopped(counts).request("/api/tasks", { headers: { Host: HOST } });
     expect(counts).toEqual({ listTasks: 1, listPulls: 1, listSpecFiles: 1, getTimeline: 3 });
+  });
+});
+
+function makeDetail(result: () => Promise<GetTaskResult>, counts: Record<string, number> = {}) {
+  const tick = (k: string) => (counts[k] = (counts[k] ?? 0) + 1);
+  const reader = {
+    ...createSeedSource(join(ROOT, "seed")),
+    listTasks: async () => (tick("listTasks"), [open]),
+    getTask: async () => (tick("getTask"), result()),
+    listPulls: async () => [],
+    listSpecFiles: async () => [],
+    getTimeline: async () => [],
+  } as ReadSource;
+  return createApp({
+    port: PORT,
+    repo: "a/b",
+    source: "seed",
+    hasCredential: () => false,
+    webRoot: "/nonexistent",
+    reader,
+    line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+  });
+}
+
+describe("GET /api/tasks/:number 的讀法", () => {
+  it("找到：listTasks 0 次、getTask 1 次", async () => {
+    const counts: Record<string, number> = {};
+    const res = await makeDetail(async () => ({ kind: "found", issue: open }), counts).request("/api/tasks/2", { headers: { Host: HOST } });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Task).number).toBe(2);
+    expect(counts).toEqual({ getTask: 1 });
+  });
+
+  it("deleted 與 moved 回 404", async () => {
+    for (const kind of ["deleted", "moved"] as const) {
+      const res = await makeDetail(async () => ({ kind })).request("/api/tasks/2", { headers: { Host: HOST } });
+      expect(res.status).toBe(404);
+      expect(await res.text()).toBe("找不到");
+    }
+  });
+
+  it("例外回 502", async () => {
+    const res = await makeDetail(async () => Promise.reject(new Error("壞了"))).request("/api/tasks/2", { headers: { Host: HOST } });
+    expect(res.status).toBe(502);
   });
 });
 

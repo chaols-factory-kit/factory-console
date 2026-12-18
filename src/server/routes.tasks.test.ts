@@ -220,8 +220,9 @@ describe("GET /api/tasks 的 severity", () => {
   });
 
   it("單筆的 /api/tasks/:number 也帶 severity", async () => {
-    const reader = readerWith(async () => [issue({ labels: ["fac-ready", "fac-sev-notice"] })]);
-    const t = (await (await get(make({ reader }), "/api/tasks/5")).json()) as Task;
+    const one = issue({ labels: ["fac-ready", "fac-sev-notice"] });
+    const reader = { ...readerWith(async () => [one]), getTask: async () => ({ kind: "found" as const, issue: one }) } as ReadSource;
+    const t =(await (await get(make({ reader }), "/api/tasks/5")).json()) as Task;
     expect(t.severity.level).toBe("notice");
   });
 
