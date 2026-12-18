@@ -5,6 +5,8 @@ import { createContext, useContext, useMemo, useRef, useState, type ReactNode } 
 interface Store {
   get: (key: string) => string | undefined;
   set: (key: string, value: string) => void;
+  // 任何一筆草稿 trim 之後非空就是 true。
+  filled: () => boolean;
 }
 
 const DraftContext = createContext<Store | null>(null);
@@ -20,10 +22,17 @@ export function DraftProvider({ children }: { children: ReactNode }): ReactNode 
         map.current.set(key, value);
         setVersion((n) => n + 1);
       },
+      filled: () => [...map.current.values()].some((v) => v.trim() !== ""),
     }),
     [version],
   );
   return <DraftContext.Provider value={store}>{children}</DraftContext.Provider>;
+}
+
+// 這一頁有沒有任何輸入框有字。沒有 provider 時是 false。
+export function useDraftFilled(): boolean {
+  const store = useContext(DraftContext);
+  return store === null ? false : store.filled();
 }
 
 // 沒有 provider 時退回 useState，單獨渲染的元件行為與以前一樣。
