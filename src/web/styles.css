@@ -2057,18 +2057,6 @@
   justify-content: center;
   line-height: 0;
 }
-.step-tab::after {
-  content: "";
-  position: absolute;
-  left: 12px;
-  top: 22px;
-  bottom: 0;
-  width: 2px;
-  background: var(--mantine-color-gray-5);
-}
-.step-tab[data-last="true"]::after {
-  display: none;
-}
 .step-text {
   display: flex;
   flex-direction: column;
@@ -2082,9 +2070,6 @@
   background: var(--mantine-color-green-filled);
   border-color: var(--mantine-color-green-filled);
   color: #fff;
-}
-.step-tab[data-status="walked"]::after {
-  background: var(--mantine-color-green-filled);
 }
 .step-tab[data-status="running"] .step-dot {
   border-color: var(--mantine-color-blue-filled);
@@ -2133,37 +2118,55 @@
   height: 16px;
   margin-left: 5px;
 }
-.step-tab-doc::after {
-  left: 30px;
-  top: 16px;
-}
-/* 桌面左欄（#1957）：圓點與文字在選取底色裡垂直置中。連接線改畫在每一格的上方（從上一格的圓點接到這一格的圓點），顏色看上一格。 */
+/* 桌面左欄：圓點與文字在選取底色裡垂直置中。連接線（task-stepper-lines）每一格畫上下兩半，以格高 50% 為基準，格子多高都接得上。
+   ::before 上半（顏色看 data-link），::after 下半（顏色看 data-out）。往格間距（margin-bottom 6px）延伸，兩格的線在格間碰在一起。
+   規格底下四步的主線 left 與大圓點相同（12px），另用 .step-dot::before 畫橫線到縮小的圓點。選中的規則不碰線。 */
 .line-tab.step-tab {
   align-items: center;
   padding: 7px 6px 7px 0;
   margin-bottom: 6px;
 }
+.line-tab.step-tab::before,
 .line-tab.step-tab::after {
-  display: none;
-}
-.line-tab.step-tab::before {
   content: "";
   position: absolute;
   left: 12px;
-  top: -6px;
-  bottom: calc(50% + 11px);
   width: 2px;
   background: var(--mantine-color-gray-5);
 }
-.line-tab.step-tab[data-first="true"]::before {
-  display: none;
+.line-tab.step-tab::before {
+  top: -6px;
+  bottom: calc(50% + 11px);
 }
-.line-tab.step-tab[data-link="done"]::before {
-  background: var(--mantine-color-green-filled);
+.line-tab.step-tab::after {
+  top: calc(50% + 11px);
+  bottom: -6px;
 }
 .line-tab.step-tab-doc::before {
-  left: 30px;
-  bottom: calc(50% + 8px);
+  bottom: 50%;
+}
+.line-tab.step-tab-doc::after {
+  top: 50%;
+}
+.line-tab.step-tab[data-first="true"]::before,
+.line-tab.step-tab[data-last="true"]::after {
+  display: none;
+}
+.line-tab.step-tab[data-link="done"]::before,
+.line-tab.step-tab[data-out="done"]::after {
+  background: var(--mantine-color-green-filled);
+}
+.step-tab-doc .step-dot::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1px);
+  right: calc(100% + 2px);
+  width: 9px;
+  height: 2px;
+  background: var(--mantine-color-gray-5);
+}
+.step-tab-doc[data-out="done"] .step-dot::before {
+  background: var(--mantine-color-green-filled);
 }
 .line-tab.step-tab .line-tab-label {
   display: flex;
