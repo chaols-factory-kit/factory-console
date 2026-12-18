@@ -1899,9 +1899,17 @@
   top: 0;
   max-height: 100vh;
   overflow-y: auto;
+  background: var(--mantine-color-default-hover);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px;
+  padding: 8px;
 }
 .three-col-mid {
   min-width: 0;
+  background: var(--mantine-color-body);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px;
+  padding: 12px;
 }
 .reading-toc {
   display: flex;
