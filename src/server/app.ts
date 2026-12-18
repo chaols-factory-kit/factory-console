@@ -19,6 +19,7 @@ import { createPlaywrightScreenshotter, type Screenshotter } from "./annotate/sc
 import { ACTION_ROUTES, NO_CREDENTIAL, registerActionRoutes } from "./routes/actions.ts";
 import type { Console, StandingRuns } from "../shared/model.ts";
 import { registerLoadRoutes } from "./routes/load.ts";
+import { registerTaskLoadRoutes } from "./routes/task-load.ts";
 import { createNotifyCache } from "./notify/cache.ts";
 import { createMemo } from "./poll/memo.ts";
 import { registerNotificationRoutes } from "./routes/notifications.ts";
@@ -178,6 +179,7 @@ export function createApp(opts: AppOptions): Hono {
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
   registerRefreshRoutes(app, { reader: opts.reader, cache: opts.cache });
   registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
+  registerTaskLoadRoutes(app, { reader: opts.reader, line: opts.line, source: opts.source });
   // 通知：通知路由用自己的暫存；與 poll 共用一份輪詢暫存。
   const notifyCache = createNotifyCache();
   const pollMemo = createMemo();

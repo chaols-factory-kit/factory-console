@@ -19,8 +19,8 @@
   - _Boundary: B. 單筆任務讀法_
   - _偏離原計畫：另外三支測試（`routes.tasks.test.ts`、`routes/queue.test.ts`、`routes/read.queue.test.ts`）的假來源只給 `listTasks`，打這條路由會變 404，所以各補一個回 found 的 `getTask`。`read.test.ts` 原本沒有這條路由的計數斷言，改成新增。_
 
-- [ ] 3. C. 速度與請求預算測試
-- [ ] 3.1 路由請求預算與一致性測試
+- [x] 3. C. 速度與請求預算測試
+- [x] 3.1 路由請求預算與一致性測試
   - 新增 `src/server/routes/task-detail-budget.test.ts`：計數的假來源，寫死上限 `listTasks` 0、`getTask`、`listSpecFiles`、`listPulls`、`getTimeline`、`getMergeQueue` 各不超過 1（T1）
   - 同檔：`deleted`、`moved` 回 404，例外回 502（T2）；同一筆任務用清單版與單筆版組出的 `Task` 逐欄相等（T3）
   - 在 `src/server/routes/read.test.ts` 補：已合併 PR 的 `updated_at` 沒變時第二次讀不重讀它的細節；開著的 PR 與開著任務的時間軸每次都讀；兩個開著的 PR 的細節同時讀、總時間小於兩個延遲（T7、T8）

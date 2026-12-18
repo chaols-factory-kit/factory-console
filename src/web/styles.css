@@ -2145,6 +2145,48 @@
   text-decoration: none;
   margin-left: 0.3em;
 }
+/* 待辦清單（markdown-elements 第 2 塊）。畫面稿：specs/markdown-elements/ui/ */
+.text ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.text li.task-list-item {
+  position: relative;
+  padding-left: 1.6em;
+  margin: 0.35em 0;
+}
+.text li.task-list-item > input {
+  appearance: none;
+  position: absolute;
+  left: 0;
+  top: 0.42em;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+  border: 1.5px solid var(--mantine-color-dimmed);
+  border-radius: 4px;
+  background: transparent;
+  pointer-events: none;
+}
+.text li.task-list-item > input:checked {
+  background: var(--mantine-color-green-filled);
+  border-color: var(--mantine-color-green-filled);
+}
+.text li.task-list-item > input:checked::after {
+  content: "";
+  position: absolute;
+  left: 0.3em;
+  top: 0.08em;
+  width: 0.28em;
+  height: 0.55em;
+  border: solid var(--mantine-color-white);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.text .task-done > .task-text {
+  color: var(--mantine-color-dimmed);
+  text-decoration: line-through;
+}
 .handling-tab[aria-selected="true"] {
   font-weight: 600;
   color: #6741d9;

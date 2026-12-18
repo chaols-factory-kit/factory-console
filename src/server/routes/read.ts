@@ -54,7 +54,7 @@ export interface LineContext {
 // 預覽情境 ?seed-cache=<編號> 用的固定過去時間。只有 seed 模式才讀那個參數。
 export const SEED_CACHE_AT = "2026-12-04T11:30:00.000Z";
 
-function seedCacheNumber(source: Source | undefined, raw: string | undefined): number | undefined {
+export function seedCacheNumber(source: Source | undefined, raw: string | undefined): number | undefined {
   return source === "seed" && raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
@@ -83,7 +83,7 @@ function toWaitingNote(
   };
 }
 
-function toTask(
+export function toTask(
   issue: IssueRef,
   timeline: Awaited<ReturnType<ReadSource["getTimeline"]>>,
   pulls: PullInfo[],
@@ -155,7 +155,7 @@ function toTask(
 }
 
 // 預覽 ?seed-fail=queue：只有 seed 模式才讀，github 模式連看都不看。
-function queueReader(reader: ReadSource, source: Source | undefined, raw: string | undefined): ReadSource {
+export function queueReader(reader: ReadSource, source: Source | undefined, raw: string | undefined): ReadSource {
   return source === "seed" && seedFailsQueue(raw) ? failSeedQueue(reader) : reader;
 }
 
