@@ -23,13 +23,13 @@
   - _Requirements: 3.1, 3.2, 5.1, 5.2_
   - _Boundary: 重讀節奏_
 
-- [ ] 2. 全站外框提示列
-- [ ] 2.1 提示列元件與判斷
+- [x] 2. 全站外框提示列
+- [x] 2.1 提示列元件與判斷
   - 新增 `RelationsNoticeContext`（取代 `RelationsRetryContext`）、`RelationsBar`、`routeUsesRelations`、`computeRelationsNotice`，各附測試
   - 可觀察完成狀態：測試：`"failed"` 畫出「卡片上的先後順序可能不完整，會自動重讀」且元件裡沒有 `button`；`"loading"` 畫「讀取關係中」；`null` 不畫；六頁（桌機與手機）`routeUsesRelations` 回 true，其他頁回 false；`no-credential` 時 notice 是 `null`；額度暫停時 `failed` 仍是 `"failed"`
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.6, 4.7, 5.3_
   - _Boundary: 全站外框提示列_
-- [ ] 2.2 放進桌機與手機外框，拿掉各頁的
+- [x] 2.2 放進桌機與手機外框，拿掉各頁的
   - `Shell` 在內容之前畫 `RelationsBar`；`MobileBanners` 的 `RetryBar` 換成 `RelationsBar`；`App.tsx` 換 provider 並拿掉第 1 塊留的 `retry` 空殼；刪 `RetryBar.tsx`、`RelationNotice.tsx`；拿掉 `Home`、`History`、`MobileSpec`、`LineView`、`InfoRail`、`Relations` 裡的 `RetryBar`、`RelationNotice` 與 `History` 的關係提示字
   - 可觀察完成狀態：測試：`Shell` 與 `MobileBanners` 同一個 notice 畫出同一段文字；整個 `src/web` 底下找不到「重試」按鈕（關係用的）、「讀取關係中」「關係讀不到」「沒有憑證，讀不到關係」只出現在 `RelationsBar` 與測試；既有的 `RetryBar`、`RelationNotice` 測試已改或刪
   - _Requirements: 4.1, 4.5, 4.6_

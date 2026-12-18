@@ -197,7 +197,7 @@ describe("InfoRail 五區", () => {
 describe("InfoRail 失敗不連坐", () => {
   it("關係讀不到：子任務寫失敗，其他區照常", async () => {
     const { host } = await mount(makeTask(), { status: "unreadable", reason: "逾時", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as RelationView);
-    expect(section(host, "children").textContent).toContain("讀不到");
+    expect(section(host, "children").textContent).not.toContain("讀不到");
     expect(section(host, "children").textContent).not.toContain("沒有子任務");
     expect(section(host, "task").textContent).toContain("新功能");
     expect(section(host, "decisions").textContent).toContain("需求要不要核准");

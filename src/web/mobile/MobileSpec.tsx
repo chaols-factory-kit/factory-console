@@ -12,8 +12,7 @@ import { TasksList } from "../docs/TasksList.tsx";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SpecBar } from "../task/stations/SpecBar.tsx";
-import { RetryBar } from "../retry/RetryBar.tsx";
-import { RelationsRetryContext, useRelationsRetry } from "../relations/RelationsRetryContext.ts";
+import { RelationsNoticeContext, useRelationsNotice, type RelationsNotice } from "../relations/RelationsNoticeContext.ts";
 import { relationOf, useClosedRelations, type RelationsState } from "../relations/useRelations.ts";
 import { GATES, GATE_LABEL, approvableGate, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
 
@@ -94,7 +93,7 @@ export function MobileSpec({
     paused: banners?.quota?.state === "out",
     baseMs: banners?.intervalMs ?? POLL_INTERVAL_MS,
   });
-  const outerRetry = useRelationsRetry();
+  const outerNotice = useRelationsNotice();
 
   const load = useCallback(async (): Promise<SpecFeature | null> => {
     // 每次請求一個遞增序號；不是最新的回應丟掉，卸載後也不處理。
@@ -131,9 +130,15 @@ export function MobileSpec({
     [],
   );
 
+  // 規格頁自己讀的那一筆已關任務讀不到，也由同一條提示列說明。
+  const specNotice: RelationsNotice = outerNotice ?? (closedRel.failed ? "failed" : null);
   const top = (
     <>
-      {banners === undefined ? null : <MobileBanners {...banners} relations={relations} />}
+      {banners === undefined ? null : (
+        <RelationsNoticeContext.Provider value={specNotice}>
+          <MobileBanners {...banners} relations={relations} />
+        </RelationsNoticeContext.Provider>
+      )}
       {rereadStale === null ? null : (
         <div className="m-banners m-spec-banners">
           <StaleBanner stale={rereadStale} intervalMs={banners?.intervalMs ?? POLL_INTERVAL_MS} />
@@ -172,22 +177,6 @@ export function MobileSpec({
 
   const head = (
     <header className="m-spec-head">
-      <RelationsRetryContext.Provider
-        value={
-          outerRetry === null
-            ? closedRel.retry
-            : {
-                failed: outerRetry.failed || closedRel.retry.failed,
-                retrying: outerRetry.retrying || closedRel.retry.retrying,
-                retry: () => {
-                  if (outerRetry.failed || !closedRel.retry.failed) outerRetry.retry();
-                  if (closedRel.retry.failed) closedRel.retry.retry();
-                },
-              }
-        }
-      >
-        <RetryBar />
-      </RelationsRetryContext.Provider>
       <div className="heading-row">
         <h2>{feature.issue === null ? feature.name : `#${feature.issue}　${task?.title ?? "找不到來源任務"}`}</h2>
         <HelpButton block="手機規格" />

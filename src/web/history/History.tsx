@@ -1,7 +1,6 @@
 import { List, NativeSelect, TextInput } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import { HelpButton } from "../help/HelpButton.tsx";
-import { RetryBar } from "../retry/RetryBar.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { FilterChips } from "./FilterChips.tsx";
@@ -52,8 +51,6 @@ export function History({ tasks, relations }: { tasks: SourceTask[]; relations: 
     return (
       <section className="history">
         {heading}
-        <RetryBar />
-        <p role="status">{view.reason === "no-credential" ? "沒有憑證，讀不到關係" : "關係讀不到"}</p>
         <List className="history-flat" listStyleType="none">
           {view.tasks.map((t) => (
             <List.Item key={t.number}>
@@ -81,7 +78,6 @@ export function History({ tasks, relations }: { tasks: SourceTask[]; relations: 
 
   return (
     <section className="history">
-      <RetryBar />
       <div className="history-head">
         <div>
           {heading}

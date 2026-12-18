@@ -6,7 +6,6 @@ import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
 import { MentionedBy } from "../relations/MentionedBy.tsx";
 import { ParentLink } from "../relations/ParentLink.tsx";
-import { RelationNotice } from "../relations/RelationNotice.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 
 // 相關任務：父子關係、先後關係與被提到。沒有按鈕。
@@ -27,7 +26,6 @@ export function Relations({
           <MText>關係還沒讀</MText>
         ) : (
           <>
-            <RelationNotice relation={relation} />
             {relation.status === "ok" ? (
               <>
                 <ParentLink parent={relation.parent} />

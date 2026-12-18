@@ -16,7 +16,6 @@ import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
 import { MentionedBy } from "../relations/MentionedBy.tsx";
 import { ParentLink } from "../relations/ParentLink.tsx";
-import { RelationNotice } from "../relations/RelationNotice.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { StationBox, StopBox } from "./StationBox.tsx";
 import { StationPanel } from "./StationPanel.tsx";
@@ -210,7 +209,6 @@ export function LineView({
 
       {relation === undefined ? null : (
         <Box className="relations" data-relations={relation.status}>
-          <RelationNotice relation={relation} />
           {relation.status === "ok" ? (
             <>
               <ParentLink parent={relation.parent} />

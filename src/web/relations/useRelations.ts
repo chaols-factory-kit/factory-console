@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Relations, RelationsResponse } from "../../shared/model.ts";
 import { rereadDelayMs } from "./backoff.ts";
-import type { RelationsRetry } from "./RelationsRetryContext.ts";
 
 // 兩個 hook 共用的重讀參數：paused 為真不讀；baseMs 是正常輪詢的間隔，退避從它起算。
 export type RereadOpts = { paused: boolean; baseMs: number };
@@ -109,7 +108,6 @@ export function useRelations(enabled: boolean): RelationsState {
 
 // 首頁每次自動重讀成功（stamp 換了），關係也跟著重讀一次，換掉打開頁面時那一份。
 // 重讀失敗就留著手上那一份，不降成讀不到。見 specs/blocked-by-who/design.md 的「輪詢更新任務」。
-// 回傳 retry：廠主按重試時重讀一次。成功換掉手上那一份，失敗留著現在的狀態。進行中再按不重送。
 // 輪詢只回開著的任務：新的有的編號換掉手上那一筆，手上有、新的沒有的（已關）留著。
 // 手上不是 loaded（讀取中或失敗）沒有東西可以留，直接用新的。最上層 no-credential 也直接用新的。
 export function mergeRelations(held: RelationsState, incoming: RelationsState): RelationsState {
@@ -121,16 +119,14 @@ export function mergeRelations(held: RelationsState, incoming: RelationsState): 
 // 重讀節奏見 specs/relations-auto-reread/design.md 6.1：
 // 讀失敗就退避（10 秒起、加倍、5 分鐘封頂），自己的計時器到了就重讀，讀到歸零。
 // 暫停（額度用完、頁面不在前景）不讀、不排計時器，回來之後從 baseMs 起算讀一次。
-// retry 是第 1 塊留的空殼：按了照舊讀一次，讓 RetryBar 還能用；第 2 塊拿掉。
 export function useRelationsFollowPoll(
   base: RelationsState,
   stamp: string | null,
   opts: RereadOpts,
-): { state: RelationsState; failed: boolean; retry: RelationsRetry } {
+): { state: RelationsState; failed: boolean } {
   const [latest, setLatest] = useState<RelationsState | null>(null);
   const baseRef = useRef(base);
   baseRef.current = base;
-  const [retrying, setRetrying] = useState(false);
   // 最近一次輪詢重讀失敗：手上那一份是舊的。沒有的那一筆要回到「讀取失敗」，不能一直停在「讀取中」。
   const [refreshFailed, setRefreshFailed] = useState(false);
   const visible = usePageVisible();
@@ -154,7 +150,6 @@ export function useRelationsFollowPoll(
     void loadRelations().then((s) => {
       busy.current = false;
       if (!mounted.current) return;
-      setRetrying(false);
       if (s.phase === "loaded") {
         failures.current = 0;
         nextAllowed.current = 0;
@@ -224,15 +219,10 @@ export function useRelationsFollowPoll(
       if (activeRef.current) attemptRef.current();
     });
   }, [baseFailed, active, timer]);
-  const retry = useCallback((): void => {
-    if (busy.current) return;
-    setRetrying(true);
-    attemptRef.current();
-  }, []);
   const held = latest ?? base;
   const state: RelationsState = refreshFailed && held.phase === "loaded" ? { ...held, refreshFailed: true } : held;
   const failed = state.phase === "failed" || refreshFailed;
-  return { state, failed, retry: { failed, retrying, retry } };
+  return { state, failed };
 }
 
 // 一個 /api/relations?numbers= 請求最多收幾個編號，與 server 一致。
@@ -247,11 +237,10 @@ export function useClosedRelations(
   numbers: number[],
   key: string | null,
   opts: RereadOpts,
-): { state: RelationsState; failed: boolean; retry: RelationsRetry; settled: boolean } {
+): { state: RelationsState; failed: boolean; settled: boolean } {
   const [fetched, setFetched] = useState<Record<number, Relations>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
-  const [retrying, setRetrying] = useState(false);
   const numbersRef = useRef(numbers);
   numbersRef.current = numbers;
   const keyRef = useRef(key);
@@ -300,7 +289,6 @@ export function useClosedRelations(
     if (gen.current !== myGen) return;
     busy.current = false;
     if (!mounted.current) return;
-    setRetrying(false);
     setFailure(reason);
     setSettledKey(keyRef.current);
     if (reason === null) {
@@ -357,12 +345,6 @@ export function useClosedRelations(
       });
     }
   }, [active, timer]);
-  const retry = useCallback((): void => {
-    if (busy.current) return;
-    setRetrying(true);
-    void runRef.current();
-  }, []);
-
   const asked = numbers.filter((n) => fetched[n] !== undefined || failure !== null);
   let state: RelationsState = base;
   const heldRelations: Record<number, Relations> = base.phase === "loaded" ? base.relations : {};
@@ -379,7 +361,7 @@ export function useClosedRelations(
   }
   const failed = failure !== null && numbers.some((n) => fetched[n] === undefined && heldRelations[n] === undefined);
   const settled = key === null || numbers.length === 0 || settledKey === key;
-  return { state, failed, retry: { failed, retrying, retry }, settled };
+  return { state, failed, settled };
 }
 
 // 取某一筆任務的關係。整個請求失敗，或最上層 ok 卻沒有這一筆，都是 unreadable。
