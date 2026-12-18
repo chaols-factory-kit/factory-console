@@ -344,7 +344,7 @@ describe("header 與外框", () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     const head = host.querySelector('[data-block="decide-header"]')!;
-    expect(head.textContent).toContain(`#${t.number}`);
+    expect(head.textContent).not.toContain(`#${t.number}`);
     expect(head.textContent).toContain(t.title);
     expect(head.querySelector('[data-part="status"]')).toBeNull();
     expect(head.querySelector('[data-part="goto-current"]')).toBeNull();
@@ -358,7 +358,7 @@ describe("header 與外框", () => {
     expect(host.textContent).not.toContain("你當初要什麼");
     expect(host.querySelector(".parent-line")).toBeNull();
     expect(host.textContent).not.toContain("主任務：");
-    expect(head.querySelector("h2")?.textContent).toBe(`#${t.number}　${t.title}`);
+    expect(head.querySelector("h2")?.textContent).toBe(t.title);
   });
 
   it("看別的站：頂端有「前往目前位置」，與 GitHub 圖示同一行；按下去到現在的站，按鈕消失", async () => {
@@ -405,7 +405,7 @@ describe("header 與外框", () => {
     expect(line.getAttribute("title")).toBe(parent.title);
     const h2 = host.querySelector("h2.heading-title")!;
     expect(line.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(h2.textContent).toBe(`#${t.number}　任務頁頂端`);
+    expect(h2.textContent).toBe("任務頁頂端");
     expect(h2.textContent).not.toContain("of #");
     expect(h2.getAttribute("title")).toBe(t.title);
     expect(host.textContent).not.toContain("主任務：");
@@ -434,7 +434,7 @@ describe("header 與外框", () => {
       document.body.innerHTML = "";
       const { host } = await mount(t.number, list, `#/task/${t.number}`, { relations: relations as never });
       expect(host.querySelector(".parent-line"), name).toBeNull();
-      expect(host.querySelector("h2.heading-title")?.textContent, name).toBe(`#${t.number}　${t.title}`);
+      expect(host.querySelector("h2.heading-title")?.textContent, name).toBe(t.title);
       expect(host.textContent, name).not.toContain("主任務：");
     }
   });
