@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>頂端的即時資料更新時間</title>
+<style>
+  body { font-family: system-ui, "Noto Sans TC", sans-serif; margin: 0; background: #f4f4f4; color: #161616; }
+  .top { display: flex; align-items: center; gap: 16px; padding: 0 16px; height: 48px; background: #fff; border-bottom: 1px solid #c6c6c6; }
+  .wordmark { font-weight: 600; font-size: 18px; }
+  .nav { display: flex; gap: 12px; flex: 1; }
+  .nav a { color: #525252; text-decoration: none; padding: 4px 8px; }
+  .nav a.on { color: #161616; border-bottom: 2px solid #0f62fe; }
+  .right { display: flex; align-items: center; gap: 12px; }
+  .live { font-size: 12px; color: #6f6f6f; font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+  .live.fail { color: #8e6a00; background: #fcf4d6; border: 1px solid #f1c21b; border-radius: 4px; padding: 2px 6px; }
+  .spin { width: 10px; height: 10px; border: 2px solid #c6c6c6; border-top-color: #0f62fe; border-radius: 50%; animation: r 0.8s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .icon { width: 28px; height: 28px; border-radius: 4px; background: #e0e0e0; display: inline-block; }
+  .bell { background: #d0d0d0; }
+  .banner { margin: 12px 16px; padding: 8px 12px; background: #fcf4d6; border: 1px solid #f1c21b; border-radius: 4px; font-size: 14px; }
+  .page { padding: 16px; font-size: 14px; color: #525252; }
+  .ctl { padding: 12px 16px; background: #fff; border-top: 1px solid #c6c6c6; font-size: 13px; }
+  .ctl button { margin: 2px 4px 2px 0; padding: 4px 10px; border: 1px solid #8d8d8d; background: #fff; border-radius: 4px; cursor: pointer; }
+  .ctl button.on { background: #0f62fe; color: #fff; border-color: #0f62fe; }
+  .note { color: #6f6f6f; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="wordmark">Fac Console</span>
+  <nav class="nav" id="nav">
+    <a href="#" data-p="line" class="on">產線</a>
+    <a href="#" data-p="task">任務頁</a>
+    <a href="#" data-p="usage">用量</a>
+    <a href="#" data-p="log">更新日誌</a>
+    <a href="#" data-p="settings">設定</a>
+  </nav>
+  <div class="right">
+    <span id="live" class="live"></span>
+    <span class="icon bell" title="鈴鐺"></span>
+    <span class="icon" title="動作"></span>
+    <span class="icon" title="設定"></span>
+  </div>
+</header>
+<div id="banner"></div>
+<div class="page" id="page"></div>
+
+<div class="ctl">
+  <div>頁面：<span id="pages"></span></div>
+  <div>狀態：<span id="states"></span></div>
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+  var page = 'line', state = 'fresh', age = 4;
+  var STATES = [
+    ['fresh', '平常：4 秒前'],
+    ['zero', '剛讀完：0 秒前'],
+    ['m1', '1 分鐘前（回到頁面太久）'],
+    ['h2', '2 小時前（分頁放在背景）'],
+    ['reading', '更新中'],
+    ['fail', '讀取失敗']
+  ];
+  var PAGES = [['line','產線'],['task','任務頁'],['usage','用量'],['log','更新日誌（不畫）'],['settings','設定（不畫）']];
+  var SHOWN = { line: 1, task: 1, usage: 1 };
+  function text() {
+    if (state === 'zero') return '0 秒前更新';
+    if (state === 'm1') return '1 分前更新';
+    if (state === 'h2') return '2 時前更新';
+    return age + ' 秒前更新';
+  }
+  function render() {
+    var el = document.getElementById('live');
+    var b = document.getElementById('banner');
+    b.innerHTML = '';
+    if (!SHOWN[page]) { el.style.display = 'none'; }
+    else {
+      el.style.display = '';
+      el.className = 'live';
+      if (state === 'reading') el.innerHTML = '<span class="spin"></span>更新中…';
+      else if (state === 'fail') { el.className = 'live fail'; el.innerHTML = '⚠ 畫面停在 12:16，不是最新'; b.innerHTML = '<div class="banner">⚠ 重讀失敗，畫面停在 12:16 · 每 10 秒重試（原本的橫幅照舊）</div>'; }
+      else el.textContent = text();
+    }
+    var navs = document.querySelectorAll('#nav a');
+    for (var i = 0; i < navs.length; i++) navs[i].className = navs[i].getAttribute('data-p') === page ? 'on' : '';
+    document.getElementById('page').textContent = '（' + PAGES.filter(function (p) { return p[0] === page; })[0][1] + ' 的內容）';
+    var pb = document.getElementById('pages'); pb.innerHTML = '';
+    PAGES.forEach(function (p) { var x = document.createElement('button'); x.textContent = p[1]; x.className = p[0] === page ? 'on' : ''; x.onclick = function () { page = p[0]; render(); }; pb.appendChild(x); });
+    var sb = document.getElementById('states'); sb.innerHTML = '';
+    STATES.forEach(function (s) { var x = document.createElement('button'); x.textContent = s[1]; x.className = s[0] === state ? 'on' : ''; x.onclick = function () { state = s[0]; age = s[0] === 'fresh' ? 4 : age; render(); }; sb.appendChild(x); });
+    document.getElementById('note').textContent = '平常狀態的秒數每秒往前走（4、5、6…），讀完一次就回到 0。只在產線、任務頁、用量三頁出現，位置在鈴鐺左邊。';
+  }
+  document.getElementById('nav').onclick = function (e) { var p = e.target.getAttribute && e.target.getAttribute('data-p'); if (p) { e.preventDefault(); page = p; render(); } };
+  setInterval(function () { if (state === 'fresh') { age = age >= 10 ? 0 : age + 1; var el = document.getElementById('live'); if (SHOWN[page]) el.textContent = text(); } }, 1000);
+  render();
+</script>
+</body>
+</html>
