@@ -309,12 +309,13 @@ describe("網址", () => {
     expect(selected(again.host)).toEqual(["triage"]);
   });
 
-  it("指到還沒走到的站：開現在的站，上方寫「還沒走到…」，網址補成現在的站", async () => {
+  it("指到還沒走到的站：開現在的站，網址補成現在的站，沒有提示句", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/verify`);
     expect(selected(host)).toEqual(["implement"]);
-    expect(host.querySelector(".task-head-notice")?.textContent).toContain("還沒走到");
-    expect(host.querySelector(".task-head-notice")?.textContent).toContain("驗證");
+    expect(host.querySelector(".task-head-notice")).toBeNull();
+    expect(host.textContent).not.toContain("還沒走到：");
+    expect(host.querySelector('[data-part="goto-current"]')).toBeNull();
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
   });
 
@@ -339,13 +340,14 @@ describe("網址", () => {
 });
 
 describe("header 與外框", () => {
-  it("header 只有編號、標題、一個狀態、GitHub 連結；沒有「你當初要什麼」", async () => {
+  it("header 只有編號、標題、GitHub 連結；看的就是現在的站時沒有按鈕與狀態；沒有「你當初要什麼」", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     const head = host.querySelector('[data-block="decide-header"]')!;
     expect(head.textContent).toContain(`#${t.number}`);
     expect(head.textContent).toContain(t.title);
-    expect(head.querySelectorAll('[data-part="status"]')).toHaveLength(1);
+    expect(head.querySelector('[data-part="status"]')).toBeNull();
+    expect(head.querySelector('[data-part="goto-current"]')).toBeNull();
     const gh = head.querySelector('a[data-part="github"]')!;
     expect(gh.getAttribute("href")).toBe(`https://github.com/seed/example/issues/${t.number}`);
     expect(gh.getAttribute("aria-label")).toBe("在 GitHub 開啟");
@@ -359,13 +361,29 @@ describe("header 與外框", () => {
     expect(head.querySelector("h2")?.textContent).toBe(`#${t.number}　${t.title}`);
   });
 
-  it("點狀態跳到現在的站", async () => {
+  it("看別的站：頂端有「前往目前位置」，與 GitHub 圖示同一行；按下去到現在的站，按鈕消失", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
-    await act(async () => host.querySelector<HTMLElement>('[data-part="status"]')!.click());
+    const btn = host.querySelector<HTMLElement>('[data-part="goto-current"]')!;
+    expect(btn.textContent).toBe("前往目前位置");
+    for (const w of ["第", "輪", "分鐘"]) expect(btn.textContent).not.toContain(w);
+    const line = host.querySelector(".three-col-head-line")!;
+    expect(line.contains(btn)).toBe(true);
+    expect(line.querySelector('a[data-part="github"]')).not.toBeNull();
+    expect(host.querySelector('[data-part="status"]')).toBeNull();
+    await act(async () => btn.click());
     expect(selected(host)).toEqual(["implement"]);
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+    expect(host.querySelector('[data-part="goto-current"]')).toBeNull();
+  });
+
+  it("已關掉的任務看別的站：沒有按鈕", async () => {
+    const { host } = await mount(closedTask.number);
+    const last = stationStates(closedTask, null).current;
+    const other = tabs(host).find((x) => x.dataset.station !== last && x.getAttribute("aria-disabled") !== "true");
+    if (other !== undefined) await click(host, other.dataset.station as StationKey);
+    expect(host.querySelector('[data-part="goto-current"]')).toBeNull();
   });
 
   // 一筆子任務與它的主任務。relations 的 parent 可以換成讀不到、沒有主任務等情況。
@@ -391,7 +409,6 @@ describe("header 與外框", () => {
     expect(h2.textContent).not.toContain("of #");
     expect(h2.getAttribute("title")).toBe(t.title);
     expect(host.textContent).not.toContain("主任務：");
-    expect(host.querySelector('[data-part="status"]')).not.toBeNull();
     expect(host.querySelector('a[data-part="github"]')).not.toBeNull();
   });
 
@@ -446,18 +463,18 @@ describe("header 與外框", () => {
 });
 
 describe("往下一站的提示", () => {
-  it("輪詢帶來新的現在的站：不跳，只出「已經到…了，去看」附連結", async () => {
+  it("輪詢帶來新的現在的站：不跳，停在原站，出按鈕，沒有「已經到…去看」", async () => {
     const t = walking("審查", ["分辨", "實作", "審查"]);
     const { host, render } = await mount(t.number, [t], `#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
-    expect(host.querySelector(".line-moved")).toBeNull();
     const next = walking("驗證", ["分辨", "實作", "審查", "驗證"]);
     next.number = t.number;
     await render(t.number, [next]);
     expect(selected(host)).toEqual(["triage"]);
-    const moved = host.querySelector(".line-moved")!;
-    expect(moved.textContent).toContain("已經到驗證了");
-    expect(moved.querySelector("a")?.getAttribute("href")).toBe(`#/task/${t.number}/verify`);
+    expect(host.querySelector('[data-part="goto-current"]')).not.toBeNull();
+    expect(host.querySelector(".line-moved")).toBeNull();
+    expect(host.textContent).not.toContain("已經到");
+    expect(host.textContent).not.toContain("去看");
     expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
   });
 

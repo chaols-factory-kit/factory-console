@@ -153,11 +153,11 @@ describe("兩頁接上重讀", () => {
     stub(seedTasks.filter((t) => t.number !== NEW_N.number));
     const host = await mount();
     // 標籤與所在框從 header 搬走了（右欄在第 3 塊接回來），header 只剩一個狀態。
-    expect(host.querySelector(".decide-header .three-col-head-status")).not.toBeNull();
+    expect(host.querySelector(".decide-header")).not.toBeNull();
     expect(host.querySelector(".decide-header .label.status")).toBeNull();
     await wait(700);
     expect(host.querySelector(`[data-decide="${CHANGED.number}"]`)).not.toBeNull();
-    expect(host.querySelector(".decide-header .three-col-head-status")).not.toBeNull();
+    expect(host.querySelector(".decide-header")).not.toBeNull();
     // 原本獨立的「整個過程沒有 POST」併在這裡：再走到決定頁，所有請求都是 GET。
     await goto(`#/task/${CHANGED.number}/triage`);
     await wait(20);

@@ -1,7 +1,7 @@
 import { Button, Text as MText } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
-import { STATION_META, stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
+import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { Text } from "../Text.tsx";
 import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
@@ -25,15 +25,14 @@ import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
 import { Verify } from "./stations/Verify.tsx";
 import { DraftProvider } from "./DraftStore.tsx";
-import { Moved } from "./Moved.tsx";
 import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
 import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
 import { stationOfStep, stepHref } from "./stepHref.ts";
-import { stepLabel, StepRail } from "./StepRail.tsx";
+import { StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
-import { statusLine, ThreeColHead } from "./ThreeColHead.tsx";
+import { ThreeColHead } from "./ThreeColHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
 import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
@@ -238,16 +237,6 @@ function TaskPageBody({
   const selected: StepKey = requestedOk ? (station as StepKey) : current;
   const selectedStation = stationOfStep(selected);
 
-  // 指到還沒走到或不用走的站：開現在的站，上方寫「還沒走到…」。網址補成現在的站之後這一行還在。
-  const [notice, setNotice] = useState<string | null>(null);
-  useEffect(() => {
-    if (settled && requested !== undefined && !requestedOk) {
-      const st = stationOfStep(requested.key);
-      const reason = stations.find((s) => s.key === st)?.reason ?? (requested.note === "" ? null : requested.note);
-      setNotice(`${reason ?? "還沒走到"}：${stepLabel(requested.key)}。先開${STATION_META[current].label}`);
-    }
-  }, [settled, requested, requestedOk, current, stations]);
-
   // 網址要補成選中的步驟。用 replace，不新增歷史，上一頁回到產線頁。
   // 指到的站只是暫時走不到（資料還沒讀完）時不補：補了就回不去，讀完也不會再跳回來。
   useEffect(() => {
@@ -255,12 +244,8 @@ function TaskPageBody({
     if (run === undefined && station !== selected) window.location.replace(stepHref(task.number, selected));
   }, [settled, run, requested, requestedOk, station, selected, task.number]);
 
-  // 輪詢帶來新的「現在的站」，而廠主在看別的步驟：不跳，只出提示。
-  const [seen, setSeen] = useState<StationKey>(current);
-  useEffect(() => {
-    if (selectedStation === current && seen !== current) setSeen(current);
-  }, [selectedStation, current, seen]);
-  const moved = seen !== current && selectedStation !== current ? current : null;
+  // 看的不是現在的站、而且任務沒關掉：頂端出「前往目前位置」。輪詢帶來新的站時網址不動，按鈕自己出現。
+  const showGoto = task.place !== null && selectedStation !== current;
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
@@ -280,12 +265,10 @@ function TaskPageBody({
         <ThreeColHead
           task={task}
           repo={repo}
-          status={statusLine(task, steps, current)}
-          onStatus={() => select(current)}
-          notice={notice}
+          showGoto={showGoto}
+          onGoto={() => select(current)}
         />
         <CacheNote task={task} now={now} onReloaded={setFresh} />
-        {moved === null ? null : <Moved number={task.number} to={moved} />}
         <div className="three-col-body" data-task-station={selectedStation ?? selected}>
           <nav className="three-col-left" aria-label="步驟">
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
