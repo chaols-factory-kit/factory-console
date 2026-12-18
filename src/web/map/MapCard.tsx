@@ -174,17 +174,17 @@ export function MapCard({
           <span className={`mc-age tabular-nums age-${ageOf(now, place.since).tone}`}>{ageShort(now, place.since)}</span>
         ) : null}
         {auto ? <HandlingNote handling="auto" label={HANDLING_NAME.auto} /> : null}
-        {isMerging(task) ? (
-          <span className="mc-merging" data-merging="">
-            合併中
-          </span>
-        ) : null}
       </span>
       <Tooltip label={label}>
         <Text span truncate miw={0} fz={13} data-title="">
           {sub.shown}
         </Text>
       </Tooltip>
+      {isMerging(task) ? (
+        <span className="mc-merging" data-merging="">
+          合併中
+        </span>
+      ) : null}
       {waiting === null ? null : (
         <span className="mc-waiting-line" data-waiting-line="" {...(waitingHint === undefined ? {} : { title: waitingHint })}>
           {waiting}
