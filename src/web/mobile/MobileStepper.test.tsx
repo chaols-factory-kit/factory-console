@@ -1,0 +1,326 @@
+// @vitest-environment jsdom
+import { MantineProvider } from "@mantine/core";
+import { readFileSync } from "node:fs";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Comment, Relations, Task } from "../../shared/model.ts";
+import { stationStates } from "../../shared/task-stations.ts";
+import { relationOf, type RelationsState } from "../relations/useRelations.ts";
+import { taskSteps } from "../task/steps.ts";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { MobileHome } from "./MobileHome.tsx";
+import { initialStep } from "./MobileStepper.tsx";
+import { MobileTask, type MobileTaskProps } from "./MobileTask.tsx";
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+});
+
+afterEach(() => {
+  expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function render(node: ReactNode): Promise<HTMLElement> {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createTestRoot(host);
+  await act(async () => root.render(<MantineProvider>{node}</MantineProvider>));
+  return host;
+}
+
+function comment(body: string, at: string, station: Comment["station"]): Comment {
+  return { body, at, station, presumed: false, impersonated: false };
+}
+
+function mk(number: number, over: Partial<Task> = {}): Task {
+  return {
+    number,
+    title: `任務${number}`,
+    body: "",
+    state: "open",
+    status_labels: [],
+    kind_labels: [],
+    line: { waiting: [], waiting_items: [], stations: [], edges: [], current: "實作", previous_state: null, anomaly: false, anomaly_reasons: [], unknown_labels: [] },
+    label_events: [],
+    place: { box: "實作", state: "running", since: "2026-01-10T09:00:00Z" },
+    pulls: [],
+    severity: { level: "normal", labels: ["fac-sev-normal"], conflict: false },
+    ...over,
+  } as Task;
+}
+
+// 走過分辨與規格、現在在實作的任務。
+function onImplement(number: number, over: Partial<Task> = {}): Task {
+  const t = mk(number, over);
+  t.line.stations = [
+    { station: "分辨", visited: true, comments: [] },
+    { station: "規格", visited: true, comments: [] },
+    { station: "實作", visited: true, comments: [] },
+  ] as never;
+  return t;
+}
+
+// 等你決定的審查關卡。
+function atReview(number: number): Task {
+  const t = onImplement(number, {
+    status_labels: ["fac-review-clean"],
+    place: { box: "審查關卡", state: "waiting", since: "2026-01-10T09:00:00Z" },
+  } as never);
+  t.line.current = "審查";
+  t.line.stations = [...t.line.stations, { station: "審查", visited: true, comments: [] }] as never;
+  t.line.waiting = ["看風險說明"];
+  t.line.waiting_items = [{ kind: "other", text: "看風險說明" }] as never;
+  return t;
+}
+
+function rel(over: Partial<Relations> = {}): Relations {
+  return { status: "ok", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [], ...over };
+}
+
+const loaded = (r: Record<number, Relations>): RelationsState => ({ phase: "loaded", status: "ok", relations: r });
+
+function props(task: Task, over: Partial<MobileTaskProps> = {}): MobileTaskProps {
+  const relations = over.relations ?? loaded({ [task.number]: rel() });
+  return {
+    tasks: [task],
+    number: task.number,
+    raw: String(task.number),
+    failure: null,
+    relations,
+    relation: relationOf(relations, task.number),
+    repo: "acme/widgets",
+    specs: [],
+    now: "2026-01-10T09:30:00Z",
+    onRetry: () => {},
+    ...over,
+  };
+}
+
+const stepBtn = (host: HTMLElement, key: string): HTMLButtonElement => host.querySelector<HTMLButtonElement>(`#m-step-${key}`)!;
+const click = async (el: HTMLElement): Promise<void> => {
+  await act(async () => el.click());
+};
+const openOnes = (host: HTMLElement): string[] => [...host.querySelectorAll('[aria-expanded="true"]')].map((e) => e.id);
+
+beforeEach(() => {
+  // 展開實作與上線會各讀一次既有路由；測試裡讀不到也沒關係，各元件自己畫失敗。
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+});
+
+describe("initialStep", () => {
+  const pick = (t: Task): string => {
+    const states = stationStates(t, null, []);
+    return initialStep(t, taskSteps(t, null, [], null, "2026-01-10T09:30:00Z"), states);
+  };
+
+  it("等你決定的站優先", () => {
+    expect(pick(atReview(5))).toBe("review");
+  });
+
+  it("沒有等你決定的就是現在的站", () => {
+    expect(pick(onImplement(5))).toBe("implement");
+  });
+
+  it("已關閉是上線", () => {
+    expect(pick(onImplement(5, { state: "closed", place: null } as never))).toBe("ship");
+  });
+});
+
+describe("步驟列", () => {
+  it("只有內文加七站，沒有 spec- 開頭的步驟；最後一步帶 data-last", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    const steps = [...host.querySelectorAll<HTMLElement>("[role='listitem'].m-step")];
+    const keys = steps.map((s) => s.dataset.step);
+    expect(keys[0]).toBe("body");
+    expect(keys.some((k) => k?.startsWith("spec-"))).toBe(false);
+    expect(keys).toHaveLength(new Set(keys).size);
+    expect(keys).toHaveLength(7);
+    expect(steps.every((s) => s.querySelector(".step-dot") !== null)).toBe(true);
+    expect(steps.filter((s) => s.dataset.last === "true")).toEqual([steps.at(-1)]);
+  });
+
+  it("一進頁面展開現在的站；按另一步換過去；按已展開的收起；一次最多一個", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    expect(openOnes(host)).toEqual(["m-step-implement"]);
+    expect(host.querySelector('[data-station-panel="implement"]')).not.toBeNull();
+    await click(stepBtn(host, "body"));
+    expect(openOnes(host)).toEqual(["m-step-body"]);
+    expect(host.querySelector('[data-station-panel="implement"]')).toBeNull();
+    await click(stepBtn(host, "body"));
+    expect(openOnes(host)).toEqual([]);
+  });
+
+  it("展開的內容在那一步的格子裡、按鈕之下", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    const li = stepBtn(host, "implement").closest(".m-step")!;
+    const panel = li.querySelector(".m-step-panel")!;
+    expect(stepBtn(host, "implement").getAttribute("aria-controls")).toBe(panel.id);
+    expect(li.querySelector('[data-station-panel="implement"]')).not.toBeNull();
+  });
+
+  it("不能展開的步驟 aria-disabled，按了不動", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    const ship = stepBtn(host, "ship");
+    expect(ship.getAttribute("aria-disabled")).toBe("true");
+    await click(ship);
+    expect(openOnes(host)).toEqual(["m-step-implement"]);
+  });
+
+  it("正在跑的圓點帶 running 狀態，工人失敗的帶 failed；樣式有外框", async () => {
+    const run = await render(<MobileTask {...props(onImplement(5))} />);
+    expect(stepBtn(run, "implement").closest<HTMLElement>(".m-step")!.dataset.status).toBe("running");
+    const t = onImplement(6, { place: { box: "實作", state: "queued", since: "2026-01-10T09:00:00Z" } } as never);
+    (t.line.stations[2] as never as { trace: unknown }).trace = { rounds: [{ started_at: "2026-01-10T09:00:00Z", result: "failure" }] };
+    const bad = await render(<MobileTask {...props(t)} />);
+    expect(stepBtn(bad, "implement").closest<HTMLElement>(".m-step")!.dataset.status).toBe("failed");
+    const css = readFileSync("src/web/styles.css", "utf8");
+    expect(css).toMatch(/\.step-tab\[data-status="running"\] \.step-dot\s*\{[^}]*box-shadow/);
+  });
+
+  it("可按的東西 min-height 44px", () => {
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-step-btn\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.m-step-go\s*\{[^}]*min-height:\s*44px/);
+  });
+});
+
+describe("各站內容與留言", () => {
+  it("每一站展開有電腦版同一元件的內容", async () => {
+    const t = atReview(5);
+    const host = await render(<MobileTask {...props(t, { specs: [{ name: "feat", issue: 5 }] })} />);
+    const marks: Record<string, string> = {
+      triage: '[data-station-panel="triage"]',
+      implement: '[data-station-panel="implement"]',
+      review: '[data-block="risk-note"]',
+    };
+    for (const [key, sel] of Object.entries(marks)) {
+      await click(stepBtn(host, key));
+      expect(host.querySelector(sel), key).not.toBeNull();
+    }
+    await click(stepBtn(host, "spec"));
+    expect(host.querySelector('a[href="#/m/spec/feat"]')).not.toBeNull();
+  });
+
+  it("內文空的寫沒有內文；內文含 script 字樣畫成文字", async () => {
+    const empty = await render(<MobileTask {...props(onImplement(5))} />);
+    await click(stepBtn(empty, "body"));
+    expect(empty.textContent).toContain("沒有內文");
+    const t = onImplement(6, { body: "<script>alert(1)</script><img src=x onerror=alert(2)>\n第二行" });
+    const host = await render(<MobileTask {...props(t)} />);
+    await click(stepBtn(host, "body"));
+    expect(host.querySelector("script, img")).toBeNull();
+    expect(host.textContent).toContain("<script>alert(1)</script>");
+  });
+
+  it("規格那一站：有規格是連結，沒有寫沒有規格且沒有連結", async () => {
+    const withSpec = await render(<MobileTask {...props(onImplement(5), { specs: [{ name: "a b", issue: 5 }] })} />);
+    await click(stepBtn(withSpec, "spec"));
+    expect(withSpec.querySelector<HTMLAnchorElement>(".m-step-panel a")!.getAttribute("href")).toBe("#/m/spec/a%20b");
+    const none = await render(<MobileTask {...props(onImplement(6), { specs: [{ name: "x", issue: 9 }] })} />);
+    await click(stepBtn(none, "spec"));
+    expect(none.textContent).toContain("這筆任務沒有規格");
+    expect(none.querySelector(".m-step-panel a")).toBeNull();
+  });
+
+  it("各站只看到自己的留言，由舊到新；沒有留言的站不畫；每一則只出現一次", async () => {
+    const t = onImplement(5);
+    t.line.stations = [
+      { station: "分辨", visited: true, comments: [comment("分辨留言", "2026-01-02T00:00:00Z", "分辨")] },
+      { station: "規格", visited: true, comments: [] },
+      { station: "實作", visited: true, comments: [comment("實作乙", "2026-01-03T00:00:00Z", "實作"), comment("實作甲", "2026-01-01T00:00:00Z", "實作")] },
+    ] as never;
+    const host = await render(<MobileTask {...props(t)} />);
+    const panel = host.querySelector(".m-step-panel")!;
+    const texts = [...panel.querySelectorAll(".m-task-comments .m-task-text")].map((e) => e.textContent);
+    expect(texts).toEqual(["實作甲", "實作乙"]);
+    expect(host.textContent).not.toContain("分辨留言");
+    await click(stepBtn(host, "triage"));
+    expect(host.textContent!.split("分辨留言")).toHaveLength(2);
+    expect(host.querySelector(".m-task-comments")).toBeNull();
+    await click(stepBtn(host, "spec"));
+    expect(host.querySelector(".m-task-comments")).toBeNull();
+  });
+
+  it("留言含 img 字樣畫成文字", async () => {
+    const t = onImplement(5);
+    t.line.stations = [{ station: "實作", visited: true, comments: [comment("<img src=x onerror=alert(3)> **粗**", "2026-01-01T00:00:00Z", "實作")] }] as never;
+    const host = await render(<MobileTask {...props(t)} />);
+    expect(host.querySelector("img, strong, b")).toBeNull();
+    expect(host.textContent).toContain("<img src=x onerror=alert(3)> **粗**");
+  });
+
+  it("不 import 決定用的元件，頁內沒有舊的內文與留言區塊", async () => {
+    const src = readFileSync("src/web/mobile/MobileStepper.tsx", "utf8");
+    for (const name of ["Ask", "ActionDock", "SpecBar", "StationFoot", "RunView", "RunRail", "FailedRunLink"]) {
+      expect(src, name).not.toMatch(new RegExp(`import[^\\n]*\\b${name}\\b`));
+    }
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    expect(host.querySelector('details[data-section="body"], details[data-section="comments"]')).toBeNull();
+  });
+});
+
+describe("等你決定的那一站的關卡頁按鈕", () => {
+  it("按鈕是 <a>，href 與手機首頁卡片相同", async () => {
+    const t = atReview(5);
+    const host = await render(<MobileTask {...props(t)} />);
+    const a = host.querySelector<HTMLAnchorElement>("a.m-step-go")!;
+    expect(a.tagName).toBe("A");
+    expect(a.getAttribute("href")).toBe("#/m/review/5");
+    const home = await render(<MobileHome tasks={[t]} now="2026-01-10T09:30:00Z" failure={null} specs={[]} />);
+    expect(home.querySelector(`a[href="${a.getAttribute("href")}"]`)).not.toBeNull();
+  });
+
+  it("不是等你決定的站沒有按鈕", async () => {
+    const host = await render(<MobileTask {...props(atReview(5))} />);
+    await click(stepBtn(host, "implement"));
+    expect(host.querySelector("a.m-step-go")).toBeNull();
+  });
+
+  it("對不到關卡頁時寫等什麼，沒有連結", async () => {
+    const t = onImplement(5, { place: { box: "待裁決", state: "waiting", since: "2026-01-10T09:00:00Z", stopped_from: "實作" } } as never);
+    t.line.waiting = ["要你選一個"];
+    t.line.waiting_items = [{ kind: "other", text: "要你選一個" }] as never;
+    const host = await render(<MobileTask {...props(t)} />);
+    expect(host.querySelector(".m-step-waiting")!.textContent).toBe("要你選一個");
+    expect(host.querySelector("a.m-step-go")).toBeNull();
+  });
+});
+
+describe("請求預算", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("進頁 0 次，推進 60 秒不增加；展開上線 1 次，收起再展開不增加", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", f);
+    const t = onImplement(5);
+    t.pulls = [];
+    const host = await render(<MobileTask {...props(t)} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    const count = (): number => f.mock.calls.length;
+    const base = count();
+    await click(stepBtn(host, "body"));
+    expect(count()).toBe(base);
+    await click(stepBtn(host, "implement"));
+    await click(stepBtn(host, "body"));
+    const afterImpl = count();
+    await click(stepBtn(host, "implement"));
+    expect(count()).toBe(afterImpl);
+  });
+});

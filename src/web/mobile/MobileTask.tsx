@@ -1,6 +1,6 @@
 import { Button } from "@mantine/core";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Comment, Task } from "../../shared/model.ts";
+import type { Task } from "../../shared/model.ts";
 import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
@@ -12,9 +12,9 @@ import { Skel } from "../skeleton/Skel.tsx";
 import { stationOfStep } from "../task/stepHref.ts";
 import { taskSteps, type StepKey } from "../task/steps.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
-import { formatTime } from "../time.ts";
 import type { SpecRef } from "./MobileHome.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
+import { initialStep, MobileStepper } from "./MobileStepper.tsx";
 import { MobileTaskHead } from "./MobileTaskHead.tsx";
 
 // 手機任務頁（specs/mobile-task-page）。只讀：沒有任何會送出的東西，唯一的 button 是失敗時的重試。
@@ -38,15 +38,6 @@ export interface MobileTaskProps {
   onRetry: () => void;
   // 直接開網址、單筆還沒讀完（或失敗、找不到）：整頁換成這一份。其餘時候不給。
   direct?: { phase: "loading" | "failed" | "not-found"; load: LoadState | null; reason: string | null; retry: () => void };
-}
-
-// 各站的留言攤平，由舊到新。同一時間的保持原順序。
-export function sortedComments(task: Task): Comment[] {
-  const all = task.line.stations.flatMap((s) => s.comments);
-  return all
-    .map((c, i) => ({ c, i, t: Date.parse(c.at) }))
-    .sort((a, b) => (Number.isNaN(a.t) || Number.isNaN(b.t) ? a.i - b.i : a.t - b.t || a.i - b.i))
-    .map((x) => x.c);
 }
 
 function Back({ to }: { to: "line" | "done" }): ReactNode {
@@ -125,6 +116,7 @@ function TaskBody({
   relations,
   relation,
   repo,
+  specs,
   now,
 }: {
   task: Task;
@@ -132,6 +124,7 @@ function TaskBody({
   relations: RelationsState;
   relation: RelationView | undefined;
   repo: string;
+  specs: SpecRef[];
   now: string;
 }): ReactNode {
   // 已關任務在清單裡是精簡版，進頁讀一次完整版。開著的不讀，也不發請求。
@@ -145,8 +138,9 @@ function TaskBody({
   const states = useMemo(() => stationStates(task, parent, kids), [task, parent, kids]);
   const current: StationKey = states.stations.find((s) => s.status === "waiting")?.key ?? states.current;
   const steps = useMemo(() => taskSteps(task, parent, kids, null, now), [task, parent, kids, now]);
-  // 展開哪一步。這一塊只有狀態那一行會設它；步驟列由 B 接。
-  const [expanded, setExpanded] = useState<StepKey | null>(null);
+  // 展開哪一步：一進頁面是等你決定的站。按另一步換過去，按已展開的收起。不寫進網址。
+  const [expanded, setExpanded] = useState<StepKey | null>(() => initialStep(task, steps, states));
+  const toggle = (key: StepKey): void => setExpanded((prev) => (prev === key ? null : key));
   const expandedStation = expanded === null ? null : stationOfStep(expanded);
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
   const [seen, setSeen] = useState<StationKey>(current);
@@ -154,10 +148,8 @@ function TaskBody({
     if (expandedStation === current && seen !== current) setSeen(current);
   }, [expandedStation, current, seen]);
   const moved = seen !== current && expandedStation !== current ? current : null;
-  const comments = useMemo(() => sortedComments(shown), [shown]);
   const fullPending = full.state === "loading";
   const fullFailed = full.state === "failed";
-  const wait = fullPending ? <SectionSkel /> : null;
   const failed = fullFailed ? (
     <>
       <p role="alert">讀不到：{full.reason ?? "沒有原因文字"}</p>
@@ -198,38 +190,33 @@ function TaskBody({
         onStatus={() => setExpanded(current)}
         moved={moved}
       />
-      <details className="m-task-sec" data-section="body">
-        <summary>內文</summary>
-        {wait ?? failed ?? (shown.body.trim() === "" ? <p>沒有內文</p> : <p className="m-task-text">{shown.body}</p>)}
-      </details>
+      {fullPending ? (
+        <SectionSkel />
+      ) : (
+        failed ?? (
+        <MobileStepper
+          task={shown}
+          tasks={tasks}
+          steps={steps}
+          states={states}
+          relation={relation}
+          relations={relations}
+          repo={repo}
+          specs={specs}
+          expanded={expanded}
+          onToggle={toggle}
+        />
+        )
+      )}
       <details className="m-task-sec" data-section="relations">
         <summary>關聯</summary>
         <RelationsBody task={task} tasks={tasks} relations={relations} />
-      </details>
-      <details className="m-task-sec" data-section="comments">
-        <summary>留言</summary>
-        {wait ??
-          failed ??
-          (comments.length === 0 ? (
-            <p>沒有留言</p>
-          ) : (
-            <div className="m-task-comments" role="list">
-              {comments.map((c, i) => (
-                <div role="listitem" key={`${c.at}-${i}`}>
-                  <div className="m-task-comment-head">
-                    {formatTime(c.at)} · {c.station ?? "沒有歸站"}
-                  </div>
-                  <p className="m-task-text">{c.body}</p>
-                </div>
-              ))}
-            </div>
-          ))}
       </details>
     </div>
   );
 }
 
-export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, now, onRetry, direct }: MobileTaskProps): ReactNode {
+export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, specs, now, onRetry, direct }: MobileTaskProps): ReactNode {
   if (direct !== undefined) {
     if (direct.phase === "not-found") return <Notice><p>找不到 #{number ?? raw}</p></Notice>;
     if (direct.phase === "failed") {
@@ -269,7 +256,7 @@ export function MobileTask({ tasks, number, raw, failure, relations, relation, r
       <div className="m-banners">
         <RelationsBar />
       </div>
-      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} now={now} />
+      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} specs={specs} now={now} />
     </>
   );
 }

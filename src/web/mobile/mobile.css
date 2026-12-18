@@ -803,6 +803,64 @@ button.m-status-card {
   font-weight: 700;
 }
 
+/* 直的步驟列：圓點與連接線沿用 .step-tab / .step-dot（styles.css）。li 是 .step-tab，所以連接線一路畫過展開的內容。 */
+.m-stepper {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-step {
+  display: block;
+  padding: 0 0 8px;
+}
+
+.m-step-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.m-step-btn[aria-expanded="true"] .line-tab-label {
+  font-weight: 700;
+}
+
+.m-step-btn[aria-disabled="true"] {
+  cursor: default;
+}
+
+.m-step-panel {
+  margin: 4px 0 0 34px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-step-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--mantine-color-violet-filled);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.m-step-waiting {
+  margin: 4px 0;
+  font-weight: 700;
+}
+
 .m-task-rel ul {
   margin: 0;
   padding: 0;

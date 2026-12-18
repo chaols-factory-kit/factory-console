@@ -6,7 +6,7 @@ import { Blocked, Done, Failed, type IconComponent, LoadWait, StateQueued, State
 import { stationOfStep } from "./stepHref.ts";
 import type { Step, StepKey, StepStatus } from "./steps.ts";
 
-const MARK: Record<StepStatus, IconComponent> = {
+export const MARK:Record<StepStatus, IconComponent> = {
   walked: Done,
   running: StateRunning,
   queued: StateQueued,
