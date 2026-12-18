@@ -15,7 +15,7 @@ describe("閱讀排版", () => {
   it("閱讀樣式的選擇器全部以 .three-col-mid 開頭", () => {
     const reading = [...css.matchAll(/([^{}]+)\{[^}]*\}/g)]
       .map((m) => m[1]!.trim())
-      .filter((sel) => /\.three-col-mid\b.*\.(text|text-scroll)\b/.test(sel) || /^\.text-scroll/.test(sel));
+      .filter((sel) => /\.three-col-mid\b.*\.(text|text-scroll)\b/.test(sel));
     expect(reading.length).toBeGreaterThan(0);
     for (const group of reading) {
       for (const sel of group.split(",").map((s) => s.trim())) expect(sel.startsWith(".three-col-mid")).toBe(true);
@@ -26,6 +26,7 @@ describe("閱讀排版", () => {
     const block = (sel: string): string => new RegExp(`${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
     expect(block(".three-col-mid .text")).toMatch(/font-size:\s*17px/);
     expect(block(".three-col-mid .text")).toMatch(/line-height:\s*1\.9/);
-    expect(block(".three-col-mid .text-scroll")).toMatch(/overflow-x:\s*auto/);
+    // markdown-elements 第 1 塊：表格自己捲搬到不分頁面的 .text-scroll
+    expect(block("\n.text-scroll")).toMatch(/overflow-x:\s*auto/);
   });
 });

@@ -5,6 +5,45 @@ import { rewriteEvidenceSrc, Text } from "./Text.tsx";
 const render = (md: string, pull?: number): string =>
   renderToStaticMarkup(pull === undefined ? <Text>{md}</Text> : <Text pull={pull}>{md}</Text>);
 
+describe("Text：註腳與連結", () => {
+  const md = "字[^1]。\n\n[外部](https://example.com)\n\n[^1]: 說明";
+  const hrefs = (html: string): string[] => [...html.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+
+  it("註腳參照與返回連結留在頁面內，沒有 target", () => {
+    const anchors = hrefs(render(md)).filter((a) => /href="#/.test(a));
+    expect(anchors.length).toBe(2);
+    for (const a of anchors) expect(a).not.toMatch(/target=/);
+  });
+
+  it("外部連結仍開新分頁", () => {
+    const ext = hrefs(render(md)).find((a) => a.includes("example.com")) ?? "";
+    expect(ext).toContain('target="_blank"');
+  });
+
+  it("兩個 Text 的 id 不重複，# 連結的目標在同一個 Text 裡", () => {
+    const html = renderToStaticMarkup(
+      <>
+        <Text>{md}</Text>
+        <Text>{md}</Text>
+      </>,
+    );
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    const parts = html.split('<div class="text">').slice(1);
+    expect(parts.length).toBe(2);
+    for (const part of parts) {
+      for (const m of part.matchAll(/href="#([^"]+)"/g)) {
+        expect(part).toContain(`id="${m[1]}"`);
+      }
+    }
+  });
+
+  it("大標 5、6、分隔線、刪除線照樣畫出", () => {
+    const html = render("##### a\n\n###### b\n\n---\n\n~~x~~");
+    for (const t of ["<h5", "<h6", "<hr", "<del"]) expect(html).toContain(t);
+  });
+});
+
 describe("Text：shortPaths", () => {
   const table = "| 檔 |\n|---|\n| `a/b/c.png` |\n\n`x/y.png`\n\n| 檔 |\n|---|\n| `plain.png` |";
   const short = (md: string): string => renderToStaticMarkup(<Text shortPaths>{md}</Text>);
