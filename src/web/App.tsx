@@ -61,6 +61,7 @@ function TaskRoute(props: {
   number: number | null;
   raw: string;
   station: Extract<Route, { page: "task" }>["station"];
+  run?: number | "latest";
   tasks: Task[];
   now: string;
   relations: RelationsState;
@@ -97,6 +98,7 @@ function TaskRoute(props: {
       spec={spec}
       loading={props.loading}
       station={props.station}
+      {...(props.run === undefined ? {} : { run: props.run })}
     />
   );
 }
@@ -526,7 +528,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute number={route.number} raw={route.raw} station={route.station} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
+        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} />
       </Shell>
     );
   }

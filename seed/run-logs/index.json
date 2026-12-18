@@ -18,5 +18,40 @@
   ],
   "116": [
     { "file": "20261203-140000-fac-implement-116", "station": "實作", "started_at": "2026-12-03T14:00:00.000Z", "result": "success", "log": "saved" }
+  ],
+  "118": [
+    { "file": "20261205-090000-fac-implement-118", "station": "實作", "started_at": "2026-12-05T09:00:00.000Z", "result": "failure", "log": "saved" }
+  ],
+  "119": [
+    { "file": "20261205-100000-fac-implement-119", "station": "實作", "started_at": "2026-12-05T10:00:00.000Z", "result": "failure", "log": "unreadable" },
+    { "file": "20261205-103000-fac-implement-119", "station": "實作", "started_at": "2026-12-05T10:30:00.000Z", "result": "success", "log": "none" }
+  ],
+  "120": [
+    { "file": "20261206-100000-fac-implement-120", "station": "實作", "started_at": "2026-12-06T10:00:00.000Z", "result": null, "log": "none" }
+  ],
+  "121": [
+    { "file": "20261201-080000-fac-triage-121", "station": "分辨", "started_at": "2026-12-01T08:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261201-090000-fac-spec-121", "station": "規格", "started_at": "2026-12-01T09:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261201-100000-fac-implement-121", "station": "實作", "started_at": "2026-12-01T10:00:00.000Z", "result": "failure", "log": "none" },
+    { "file": "20261201-110000-fac-implement-121", "station": "實作", "started_at": "2026-12-01T11:00:00.000Z", "result": "failure", "log": "none" },
+    { "file": "20261201-120000-fac-implement-121", "station": "實作", "started_at": "2026-12-01T12:00:00.000Z", "result": "failure", "log": "none" },
+    { "file": "20261201-130000-fac-implement-121", "station": "實作", "started_at": "2026-12-01T13:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261201-140000-fac-review-121", "station": "審查", "started_at": "2026-12-01T14:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261201-150000-fac-verify-121", "station": "驗證", "started_at": "2026-12-01T15:00:00.000Z", "result": "other", "log": "none" },
+    { "file": "20261201-160000-fac-implement-121", "station": "實作", "started_at": "2026-12-01T16:00:00.000Z", "result": "failure", "log": "none" },
+    { "file": "20261201-170000-fac-implement-121", "station": "實作", "started_at": "2026-12-01T17:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261201-180000-fac-review-121", "station": "審查", "started_at": "2026-12-01T18:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261201-190000-fac-verify-121", "station": "驗證", "started_at": "2026-12-01T19:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-080000-fac-implement-121", "station": "實作", "started_at": "2026-12-02T08:00:00.000Z", "result": "failure", "log": "none" },
+    { "file": "20261202-090000-fac-implement-121", "station": "實作", "started_at": "2026-12-02T09:00:00.000Z", "result": "failure", "log": "none" },
+    { "file": "20261202-100000-fac-implement-121", "station": "實作", "started_at": "2026-12-02T10:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-110000-fac-review-121", "station": "審查", "started_at": "2026-12-02T11:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-120000-fac-verify-121", "station": "驗證", "started_at": "2026-12-02T12:00:00.000Z", "result": "other", "log": "none" },
+    { "file": "20261202-130000-fac-implement-121", "station": "實作", "started_at": "2026-12-02T13:00:00.000Z", "result": "failure", "log": "none" },
+    { "file": "20261202-140000-fac-implement-121", "station": "實作", "started_at": "2026-12-02T14:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-150000-fac-review-121", "station": "審查", "started_at": "2026-12-02T15:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-160000-fac-verify-121", "station": "驗證", "started_at": "2026-12-02T16:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-170000-fac-ship-121", "station": "上線", "started_at": "2026-12-02T17:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-180000-fac-monitor-121", "station": "監控", "started_at": "2026-12-02T18:00:00.000Z", "result": "success", "log": "none" }
   ]
 }

@@ -28,6 +28,19 @@ export function stepHref(number: number, step?: StepKey): string {
   return `#/task/${number}/${step}`;
 }
 
+// 一輪的執行紀錄網址。不帶 n 是最新一輪，清單讀到之後網址會換成 run/<n>。
+export function runHref(number: number, n?: number): string {
+  return n === undefined ? `#/task/${number}/run` : `#/task/${number}/run/${n}`;
+}
+
+// 網址 #/task/<編號>/run[/<k>] 的 run 段。不帶 k 是 "latest"；k 要是正整數；其他回 "unknown"。
+// 不是 run 段回 null。
+export function runOfSegments(seg: string, k?: string): number | "latest" | "unknown" | null {
+  if (seg !== "run") return null;
+  if (k === undefined) return "latest";
+  return /^[1-9]\d{0,8}$/.test(k) ? Number(k) : "unknown";
+}
+
 // 還沒接上新畫面之前，TaskPage 只認站：規格四份開規格站，內文開現在的站（null）。
 export function pageStation(s: StepKey | "unknown" | null): StationKey | "unknown" | null {
   return s === "unknown" || s === null ? s : stationOfStep(s);

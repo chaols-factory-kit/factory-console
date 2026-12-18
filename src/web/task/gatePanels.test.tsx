@@ -294,12 +294,12 @@ describe("底部動作列", () => {
     expect(other.querySelector('[data-block="action-dock"]')).toBeNull();
   });
 
-  it("其他動作預設收合，退回上一個標籤在裡面", async () => {
+  it("底部列不再有「其他動作」摺疊，其他動作在右欄", async () => {
     const t = atBox("審查關卡", { pulls: [pull()] });
     const host = await mount(t, {}, "review");
-    const more = host.querySelector<HTMLDetailsElement>('[data-block="other-actions"]')!;
-    expect(more.open).toBe(false);
-    expect(more.querySelector("summary")?.textContent).toBe("其他動作");
+    const dock = host.querySelector('[data-block="action-dock"]')!;
+    expect(dock.querySelector('[data-block="other-actions"]')).toBeNull();
+    expect(host.querySelector('[data-info="actions"] [data-block="other-actions"]')).not.toBeNull();
   });
 
   it("按鈕集合與舊的「目前」完全相同，沒有新增", async () => {
@@ -329,6 +329,77 @@ describe("底部動作列", () => {
     for (const f of ["ActionDock", "Who", "Ask", "stations/Spec", "stations/Review", "stations/Verify"]) {
       const src = readFileSync(join(ROOT, "src/web/task", `${f}.tsx`), "utf8");
       expect(src).not.toMatch(/localStorage|sessionStorage|Authorization|token/i);
+    }
+  });
+});
+
+// 退回要填原因的鎖定（decide-bottom-bar 3.1）。
+describe("退回要先填原因", () => {
+  const click = async (el: Element): Promise<void> => {
+    await act(async () => {
+      (el as HTMLElement).click();
+    });
+  };
+  const type = async (ta: HTMLTextAreaElement, v: string): Promise<void> => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, v);
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const byText = (host: Element, t: string): HTMLButtonElement | undefined =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === t);
+
+  it("規格站：沒按退回看不到原因欄、也沒有送出鈕", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(byText(host, "送出退回")).toBeUndefined();
+  });
+
+  it("規格站：原因空白或只有空白不能送出，有字才能", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    await click(byText(host, "退回")!);
+    const ta = host.querySelector("textarea")!;
+    expect(byText(host, "送出退回")!.disabled).toBe(true);
+    await type(ta, "   \n ");
+    expect(byText(host, "送出退回")!.disabled).toBe(true);
+    await type(ta, "範圍太大");
+    expect(byText(host, "送出退回")!.disabled).toBe(false);
+  });
+
+  it("審查站：評論空白或只有空白不能送出，有字才能", async () => {
+    const t = atBox("審查關卡", { pulls: [pull({ risk_note: note("x", "bbbbbbb", "2026-01-02T00:00:00Z") })] });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 200 })));
+    const host = await mount(t, {}, "review");
+    const ta = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="評論"]')!;
+    expect(ta).not.toBeNull();
+    expect(byText(host, "送出評論")!.disabled).toBe(true);
+    await type(ta, "  \n");
+    expect(byText(host, "送出評論")!.disabled).toBe(true);
+    await type(ta, "請補測試");
+    expect(byText(host, "送出評論")!.disabled).toBe(false);
+  });
+
+  it("任務頁上所有有「退回」字樣的按鈕都在清單裡；新增一顆會在這裡紅，要先補原因的斷言", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 })));
+    // 規格站的「退回」「送出退回」由上面兩條斷言要原因。「從 X 退回 Y」是退回上一個標籤，
+    // 不是對一份產出打回重做，設計明定不帶原因欄（design.md 第 11 節）。
+    const known = (s: string): boolean => s === "退回" || s === "送出退回" || /^從 \S+ 退回 \S+$/.test(s);
+    const cases: [string, string, Partial<Parameters<typeof TaskPage>[0]>][] = [
+      ["規格關卡", "spec", { spec: { phase: "loaded", feature: feature() } }],
+      ["審查關卡", "review", {}],
+      ["驗證關卡", "verify", {}],
+    ];
+    for (const [box, station, extra] of cases) {
+      const t = atBox(box, { pulls: [pull({ risk_note: note("x", "bbbbbbb", "2026-01-02T00:00:00Z") })] });
+      const host = await mount(t, extra, station);
+      // 規格站另外按開原因欄，讓「送出退回」也進到清單。
+      const open = byText(host, "退回");
+      if (station === "spec") await click(open!);
+      const found = [...host.querySelectorAll("button")].map((b) => b.textContent ?? "").filter((s) => s.includes("退回"));
+      for (const s of found) expect(known(s), `${station} 站有一顆沒有要求原因斷言的退回按鈕：${s}`).toBe(true);
+      if (station === "review") expect(found).toEqual([]);
+      await act(async () => root.unmount());
+      document.body.innerHTML = "";
     }
   });
 });
