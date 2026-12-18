@@ -63,6 +63,11 @@ export function Text({ children, pull, spec }: { children: string; pull?: number
         remarkPlugins={spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
         components={{
           ...(spec ? { h1: heading(1), h2: heading(2), h3: heading(3), h4: heading(4) } : {}),
+          table: ({ children: kids }) => (
+            <div className="text-scroll">
+              <table>{kids}</table>
+            </div>
+          ),
           pre: ({ children: kids }) => {
             const only = Children.toArray(kids)[0];
             return isMermaid(only) ? <>{kids}</> : <pre>{kids}</pre>;

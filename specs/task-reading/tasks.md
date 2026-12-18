@@ -1,20 +1,20 @@
 # 實作任務 — task-reading
 
-- [ ] 1. 閱讀排版
-- [ ] 1.1 中間欄的閱讀樣式與任務內文
+- [x] 1. 閱讀排版
+- [x] 1.1 中間欄的閱讀樣式與任務內文
   - `src/web/styles.css`：`.three-col-mid` 底下加閱讀樣式。行寬約 40 個全形字（`em`），字級 17px，行高 1.9，內文不加框，大標、引用、清單、表格、程式碼照 `docs/design/task-three-columns/` 畫面稿，顏色用主題變數
   - `src/web/task/TaskPage.tsx`：任務內文由 `<pre>` 改成 `Text` 畫，內文空的不畫
   - 可觀察完成狀態：測試看得到任務內文裡的標題與清單被畫成標題與清單元素；內文空時沒有內文區塊；樣式檔裡閱讀樣式的選擇器全部以 `.three-col-mid` 開頭，不影響 `.text` 在別處的外觀
   - 驗證站證據：亮暗兩種主題各錄一次任務內文與規格需求，看得到字級、行高與欄寬
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 7.1_
   - _Boundary: 閱讀排版_
-- [ ] 1.2 表格自己左右捲
+- [x] 1.2 表格自己左右捲
   - `src/web/Text.tsx`：表格外包 `.text-scroll`，樣式讓它 `overflow-x: auto`
   - 可觀察完成狀態：測試中 `Text` 畫出的 `table` 外有 `.text-scroll`；`.three-col-mid` 底下 `.text-scroll` 的 `overflow-x` 是 `auto`
   - 驗證站證據：預覽裡開一份有寬表格的規格，錄到表格自己左右捲、頁面沒有出現橫向捲軸
   - _Requirements: 2.2_
   - _Boundary: 閱讀排版_
-- [ ] 1.3 流程圖暗色版本
+- [x] 1.3 流程圖暗色版本
   - `src/web/docs/MermaidBlock.tsx`：依 Mantine 目前主題，暗色用 mermaid 的 `dark`，亮色用 `default`，主題變了重畫
   - 可觀察完成狀態：測試中暗色主題時 `mermaid.initialize` 收到 `theme: "dark"`，亮色時收到 `default`；`securityLevel` 仍是 `strict`
   - 驗證站證據：暗色主題錄一次有流程圖的設計文件
