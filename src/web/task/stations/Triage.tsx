@@ -36,18 +36,16 @@ export function Triage({
           </MText>
         </Card>
       </section>
-      <section data-block="triage-comments" aria-label="分辨站的留言">
-        <Heading title="分辨站的留言" sub="照抄，不另判簡單或複雜" help="各站紀錄" />
-        {comments.length === 0 ? (
-          <MText>沒有留言</MText>
-        ) : (
-          comments.map((c, i) => (
+      {comments.length === 0 ? null : (
+        <section data-block="triage-comments" aria-label="分辨站的留言">
+          <Heading title="分辨站的留言" sub="照抄，不另判簡單或複雜" help="各站紀錄" />
+          {comments.map((c, i) => (
             <Card withBorder key={`${i}-${c.body.slice(0, 20)}`} className="comment" mb="xs">
               <Text>{c.body}</Text>
             </Card>
-          ))
-        )}
-      </section>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

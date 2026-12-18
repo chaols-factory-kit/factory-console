@@ -5,6 +5,28 @@ import { rewriteEvidenceSrc, Text } from "./Text.tsx";
 const render = (md: string, pull?: number): string =>
   renderToStaticMarkup(pull === undefined ? <Text>{md}</Text> : <Text pull={pull}>{md}</Text>);
 
+describe("Text：shortPaths", () => {
+  const table = "| 檔 |\n|---|\n| `a/b/c.png` |\n\n`x/y.png`\n\n| 檔 |\n|---|\n| `plain.png` |";
+  const short = (md: string): string => renderToStaticMarkup(<Text shortPaths>{md}</Text>);
+
+  it("表格裡的路徑只顯示檔名，title 是完整路徑", () => {
+    const html = short(table);
+    expect(html).toContain('<code title="a/b/c.png">c.png</code>');
+  });
+
+  it("表格外的路徑與沒有 / 的原樣", () => {
+    const html = short(table);
+    expect(html).toContain("<code>x/y.png</code>");
+    expect(html).toContain("<code>plain.png</code>");
+  });
+
+  it("不傳參數：全部原樣", () => {
+    const html = render(table);
+    expect(html).toContain("<code>a/b/c.png</code>");
+    expect(html).not.toContain("title=");
+  });
+});
+
 describe("Text：進來的東西是資料", () => {
   it("內文含 <script>：輸出裡沒有 script 元素", () => {
     const html = render("你好\n\n<script>alert(1)</script>\n\n<img src=\"https://evil.example/x.png\">");

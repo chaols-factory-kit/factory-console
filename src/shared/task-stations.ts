@@ -62,6 +62,8 @@ export interface StationState {
   redo: boolean;
   // skipped 與 ahead 的原因。
   reason: string | null;
+  // 主任務的實作、審查、驗證：這一站由子任務在做，中間放子任務清單。
+  byChildren: boolean;
   // 新的在前。
   rounds: Round[];
 }
@@ -199,7 +201,7 @@ export function stationStates(task: Task, parent: Task | null, children: Task[] 
       reason = "還沒走到";
     }
     const redo = !closed && visited.has(key) && idx(current) < idx(key) && idx(key) <= maxVisited && current !== key;
-    return { key, status, count: count(key), redo, reason, rounds: roundsOf(task, key) };
+    return { key, status, count: count(key), redo, reason, byChildren: parentOfOthers && (key === "implement" || key === "review" || key === "verify"), rounds: roundsOf(task, key) };
   });
 
   // 子任務：前面沒走過的不畫。一站都沒走過就整排留著。

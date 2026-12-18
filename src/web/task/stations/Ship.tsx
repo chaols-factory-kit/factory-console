@@ -11,14 +11,14 @@ import { Text } from "../../Text.tsx";
 function Deployed({ task }: { task: Task }): ReactNode {
   const station = task.line?.stations.find((s) => s.station === "上線");
   const comments = (station?.comments ?? []).filter((c) => !c.impersonated);
+  // 走過上線、但沒有部署留言：整區不畫。還沒上線的單行說明照舊。
+  if (station?.visited && comments.length === 0) return null;
   return (
     <section data-block="deploy-result" aria-label="部署結果">
       <Heading title="部署結果" sub={station?.visited ? "走過上線" : "還沒上線"} help="經過" />
       <Card withBorder>
         {station === undefined || !station.visited ? (
           <MText>{station?.not_visited_note ?? "還沒上線"}</MText>
-        ) : comments.length === 0 ? (
-          <MText>沒有部署留言</MText>
         ) : (
           comments.map((c, i) => <Text key={`${i}-${c.body.slice(0, 20)}`}>{c.body}</Text>)
         )}

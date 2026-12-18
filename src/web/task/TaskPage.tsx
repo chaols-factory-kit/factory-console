@@ -2,6 +2,7 @@ import { Button, Text as MText } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { STATION_META, stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
+import { Text } from "../Text.tsx";
 import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
@@ -25,15 +26,19 @@ import { DraftProvider } from "./DraftStore.tsx";
 import { Moved } from "./Moved.tsx";
 import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
+import { ReadingScope } from "./ReadingScope.tsx";
+import { useReadingToc } from "./useReadingToc.ts";
 import { stationOfStep, stepHref } from "./stepHref.ts";
 import { stepLabel, StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
 import { statusLine, ThreeColHead } from "./ThreeColHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
+import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
 import { RunView } from "./run/RunView.tsx";
+import type { RunShare } from "./run/RunRail.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -65,6 +70,8 @@ export interface TaskPageProps {
   full?: { state: "ready" | "loading" | "failed"; reason: string | null; retry: () => void };
   // 網址帶的站：null 沒帶，"unknown" 帶了但認不得。選中的站由它決定，不是元件 state。
   station?: StepKey | "unknown" | null;
+  // 規格與關係都讀完了（成功或失敗），而且重讀過一次（第一份清單的 place 還沒帶規格）。沒讀完時，哪一站走得到還會變，所以不先把網址補成現在的站。
+  settled?: boolean;
   // 網址有 run 段時中間換成那一輪的執行紀錄。沒有這個欄位就是照舊。
   run?: number | "latest";
 }
@@ -85,6 +92,7 @@ export function TaskPage({
   loading = false,
   full = { state: "ready", reason: null, retry: () => {} },
   station = null,
+  settled = true,
   run,
 }: TaskPageProps): ReactNode {
   const settings = useGateSettingsContext();
@@ -140,6 +148,7 @@ export function TaskPage({
       onSpecDone={onSpecDone}
       glossary={glossary}
       station={station}
+      settled={settled}
       run={run}
     />
   );
@@ -169,8 +178,10 @@ function TaskPageBody({
   onSpecDone,
   glossary,
   station,
+  settled,
   run,
 }: {
+  settled: boolean;
   run: number | "latest" | undefined;
   task: Task;
   tasks: Task[];
@@ -192,6 +203,8 @@ function TaskPageBody({
   const queueCache = useRef<Held | null>(null);
   // PR 細節的讀取結果：切走再切回「實作」不重讀。
   const detailCache = useRef<HeldDetail | null>(null);
+  // 右欄讀到的輪清單與正在跑的那一輪，中間共用，不另外請求。
+  const [share, setShare] = useState<RunShare | null>(null);
   const task = fresh !== undefined && fresh.number === listed.number ? fresh : listed;
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
@@ -218,17 +231,19 @@ function TaskPageBody({
   // 指到還沒走到或不用走的站：開現在的站，上方寫「還沒走到…」。網址補成現在的站之後這一行還在。
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    if (requested !== undefined && !requestedOk) {
+    if (settled && requested !== undefined && !requestedOk) {
       const st = stationOfStep(requested.key);
       const reason = stations.find((s) => s.key === st)?.reason ?? (requested.note === "" ? null : requested.note);
       setNotice(`${reason ?? "還沒走到"}：${stepLabel(requested.key)}。先開${STATION_META[current].label}`);
     }
-  }, [requested, requestedOk, current, stations]);
+  }, [settled, requested, requestedOk, current, stations]);
 
   // 網址要補成選中的步驟。用 replace，不新增歷史，上一頁回到產線頁。
+  // 指到的站只是暫時走不到（資料還沒讀完）時不補：補了就回不去，讀完也不會再跳回來。
   useEffect(() => {
+    if (!settled && requested !== undefined && !requestedOk) return;
     if (run === undefined && station !== selected) window.location.replace(stepHref(task.number, selected));
-  }, [run, station, selected, task.number]);
+  }, [settled, run, requested, requestedOk, station, selected, task.number]);
 
   // 輪詢帶來新的「現在的站」，而廠主在看別的步驟：不跳，只出提示。
   const [seen, setSeen] = useState<StationKey>(current);
@@ -236,6 +251,9 @@ function TaskPageBody({
     if (selectedStation === current && seen !== current) setSeen(current);
   }, [selectedStation, current, seen]);
   const moved = seen !== current && selectedStation !== current ? current : null;
+
+  const scopeRef = useRef<HTMLDivElement | null>(null);
+  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
 
   const select = (key: StepKey): void => {
     if (key !== selected) window.location.replace(stepHref(task.number, key));
@@ -263,11 +281,15 @@ function TaskPageBody({
           <nav className="three-col-left" aria-label="步驟">
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
           </nav>
-          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+          <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             {run !== undefined ? (
-              <RunView number={task.number} run={run} />
+              <RunView number={task.number} run={run} share={share} />
             ) : selectedStation === null ? (
-              <pre className="task-head-body" data-block="task-body">{task.body}</pre>
+              task.body.trim() === "" ? null : (
+                <div data-block="task-body">
+                  <Text>{task.body}</Text>
+                </div>
+              )
             ) : (
               <Panel
                 station={selectedStation}
@@ -285,11 +307,14 @@ function TaskPageBody({
                 queueCache={queueCache}
                 detailCache={detailCache}
                 lineCurrent={states.current}
+                byChildren={stations.find((s) => s.key === selectedStation)?.byChildren === true}
+                now={now}
               />
             )}
-          </div>
+          </ReadingScope>
           <InfoToggle>
             <InfoRail
+              toc={toc}
               task={task}
               tasks={tasks}
               relation={relation}
@@ -297,6 +322,7 @@ function TaskPageBody({
               queueCache={queueCache}
               selectedStation={selectedStation}
               run={run}
+              onShare={setShare}
             />
           </InfoToggle>
         </div>
@@ -322,7 +348,11 @@ function Panel({
   queueCache,
   detailCache,
   lineCurrent,
+  byChildren,
+  now,
 }: {
+  byChildren: boolean;
+  now: string;
   station: StationKey;
   doc: DocTab | null;
   waitingStation: StationKey | null;
@@ -340,6 +370,19 @@ function Panel({
   detailCache: PullDetailCache;
 }): ReactNode {
   if ((task as { line?: Task["line"] }).line == null) return <Removed />;
+  if (byChildren) {
+    const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : [];
+    return (
+      <>
+        <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
+        {station === waitingStation ? (
+          <div className="station-decide" data-part="decide">
+            <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} />
+          </div>
+        ) : null}
+      </>
+    );
+  }
   if (station === "triage" || station === "implement" || station === "ship") {
     const body =
       station === "triage" ? (

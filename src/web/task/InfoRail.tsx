@@ -17,7 +17,9 @@ import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { formatTime } from "../time.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { OtherActions } from "./OtherActions.tsx";
-import { RunRail } from "./run/RunRail.tsx";
+import { RunRail, type RunShare } from "./run/RunRail.tsx";
+import { ReadingToc } from "./ReadingToc.tsx";
+import type { ReadingToc as ReadingTocState } from "./useReadingToc.ts";
 
 // PR 卡住：CI 紅了，或派工停手而且還沒合併。只看任務身上已有的欄位，不發請求。
 export function prStuck(task: Task, pull: PullRequest): boolean {
@@ -78,7 +80,10 @@ export function InfoRail({
   queueCache,
   selectedStation = null,
   run,
+  toc,
+  onShare,
 }: {
+  toc?: ReadingTocState;
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
@@ -86,6 +91,7 @@ export function InfoRail({
   queueCache: MutableRefObject<Held | null>;
   selectedStation?: StationKey | null;
   run?: number | "latest" | undefined;
+  onShare?: ((share: RunShare) => void) | undefined;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
@@ -97,6 +103,7 @@ export function InfoRail({
   const stationsWithTrace = (task.line?.stations ?? []).filter((s) => s.trace !== null || s.dispatch !== null);
   return (
     <div className="info-rail">
+      {toc === undefined ? null : <ReadingToc toc={toc} />}
       <Block name="task" title="這筆任務">
         <dl className="info-facts">
           <dt>等級</dt>
@@ -113,7 +120,7 @@ export function InfoRail({
         <ChildrenBody relation={relation} tasks={tasks} />
       </Block>
       <Block name="runs" title="執行紀錄">
-        <RunRail task={task} stations={task.line?.stations ?? []} selectedStation={selectedStation} run={run} />
+        <RunRail task={task} stations={task.line?.stations ?? []} selectedStation={selectedStation} run={run} onShare={onShare} />
       </Block>
       <Block name="decisions" title="決定">
         {decisions.length === 0 ? (

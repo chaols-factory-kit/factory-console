@@ -108,6 +108,38 @@ async function mount(
 
 const section = (host: HTMLElement, name: string): HTMLElement => host.querySelector<HTMLElement>(`[data-info="${name}"]`)!;
 
+describe("InfoRail 目錄", () => {
+  const tocOf = (n: number) => ({
+    items: Array.from({ length: n }, (_, i) => ({ id: `h${i}`, text: `標題${i}`, depth: 2 as const })),
+    activeId: "h0",
+    jump: () => {},
+  });
+  const mountToc = async (n: number): Promise<HTMLElement> => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    const t = makeTask();
+    await act(async () => {
+      root.render(
+        <Providers>
+          <InfoRail task={t} tasks={[t]} relation={okRelation()} queueCache={{ current: null }} toc={tocOf(n)} />
+        </Providers>,
+      );
+    });
+    return host;
+  };
+
+  it("三個以上標題：第一個區塊是目錄", async () => {
+    const host = await mountToc(3);
+    expect(host.querySelector(".info-rail")!.firstElementChild!.getAttribute("data-info")).toBe("toc");
+  });
+
+  it("少於三個：第一個區塊是這筆任務", async () => {
+    const host = await mountToc(2);
+    expect(host.querySelector(".info-rail")!.firstElementChild!.getAttribute("data-info")).toBe("task");
+  });
+});
+
 describe("InfoRail 五區", () => {
   it("這筆任務：等級、類型（中文）、誰處理、PR、CI、commit", async () => {
     const { host } = await mount(makeTask(), okRelation());

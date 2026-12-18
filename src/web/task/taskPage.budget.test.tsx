@@ -55,6 +55,9 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  withRuns = false;
+  // jsdom 沒有版面，右欄的「在畫面上」看有沒有方塊。這裡當成在畫面上。
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(() => [{}] as unknown as DOMRectList);
   window.location.hash = "";
   window.history.replaceState(null, "", "/");
 });
@@ -110,6 +113,9 @@ const loadEvents: LoadEvent[] = [
   { type: "relations", body: { status: "ok", relations: {} } },
 ];
 
+// 有正在跑的輪（第 4 輪）時才由 prepared 回 runs 與 record。
+let withRuns = false;
+
 const pathOf = (url: string): string => url.split("#")[0]!.split("?")[0]!;
 
 function prepared(path: string, pollNo: number): Response | null {
@@ -121,6 +127,14 @@ function prepared(path: string, pollNo: number): Response | null {
   if (path === "/api/standing/runs") return new Response(JSON.stringify(runs));
   if (path === QUEUE) return new Response(JSON.stringify({ status: "ok", events: [], enqueued: 0, removed: 0 }));
   if (path === CONTAINERS) return new Response(JSON.stringify({ status: "ok", containers: [] }));
+  if (path === RUNS && withRuns) {
+    const e = (n: number, result: "success" | null) => ({ n, station: "實作", started_at: `2026-01-01T00:0${n}:00Z`, result, log: "saved" });
+    return new Response(JSON.stringify({ status: "ok", runs: [e(1, "success"), e(2, "success"), e(3, "success"), e(4, null)], more: false }));
+  }
+  if (withRuns && /^\/api\/tasks\/7\/runs\/\d+\/record$/.test(path)) {
+    const record = { station: "實作", started_at: "2026-01-01T00:04:00Z", model: null, outcome: null, summary: null, total: null, alive: "running", source: "files", steps: [], docker_lines: null };
+    return new Response(JSON.stringify({ status: "ok", record }));
+  }
   return null;
 }
 
@@ -128,7 +142,7 @@ function prepared(path: string, pollNo: number): Response | null {
 const tabButton = (key: string): HTMLElement =>
   document.querySelector<HTMLElement>(`[role="tablist"][aria-label="任務的站"] [role="tab"][data-station="${key}"]`)!;
 
-type Step = { tab: string } | { seconds: number } | { snapshot: string };
+type Step = { tab: string } | { seconds: number } | { snapshot: string } | { scroll: number } | { hash: string };
 
 // 掛 App 在 #/task/<N>，照 steps 依序切站或推進秒數。fetch 全被取代，不連網路。
 // 回傳每支路徑的次數。
@@ -162,6 +176,19 @@ async function run(
   for (const step of steps) {
     if ("snapshot" in step) {
       snapshots[step.snapshot] = { ...counts };
+    } else if ("scroll" in step) {
+      const mid = document.querySelector<HTMLElement>(".three-col-mid")!;
+      for (let i = 0; i < step.scroll; i++) {
+        await act(async () => {
+          mid.dispatchEvent(new Event("scroll"));
+          window.dispatchEvent(new Event("scroll"));
+        });
+      }
+    } else if ("hash" in step) {
+      await act(async () => {
+        window.location.hash = step.hash;
+        await vi.advanceTimersByTimeAsync(0);
+      });
     } else if ("tab" in step) {
       const t = tabButton(step.tab);
       expect(t, `找不到站「${step.tab}」`).toBeTruthy();
@@ -268,6 +295,19 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(unexpected(counts, [CONTAINERS, RUNS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
   });
 
+  it("目錄不多發請求：換七次步驟、捲動 50 次，fetch 總數與只換步驟時同一個上限", async () => {
+    const { counts } = await run([
+      ...["triage", "implement", "review", "triage", "implement", "review", "triage"].map((tab) => ({ tab })),
+      { scroll: 50 },
+    ]);
+    const all = JSON.stringify(counts);
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    expect(total, `fetch 總數超過上限 20。${all}`).toBeLessThanOrEqual(20);
+    expect(counts[QUEUE] ?? 0, all).toBe(0);
+    expect(counts[POLL_PATH] ?? 0, all).toBeLessThanOrEqual(1);
+    expect(unexpected(counts, [CONTAINERS, RUNS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
+  });
+
   it("沒開過上線就沒有 queue，切到分辨也不讀", async () => {
     // 預設開在現在的站（審查），警示讀過 containers；切到分辨之後不再讀。
     const { counts, snapshots } = await run([{ seconds: 3 }, { tab: "triage" }, { snapshot: "切過去" }, { seconds: 25 }]);
@@ -276,6 +316,36 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(counts[QUEUE] ?? 0, all).toBe(0);
     expect(counts[CONTAINERS] ?? 0, `分辨開著不該再讀 containers。${all}`).toBe(snapshots["切過去"]![CONTAINERS] ?? 0);
     expect(unexpected(counts, [CONTAINERS, RUNS]), all).toEqual([]);
+  });
+});
+
+describe("執行紀錄的請求預算（第 4 塊）", () => {
+  const recordPath = (n: number): string => `/api/tasks/${N}/runs/${n}/record`;
+  const records = (counts: Record<string, number>): string[] => Object.keys(counts).filter((p) => p.endsWith("/record"));
+
+  it("換七次步驟、開三輪：GET runs 恰一次，record 只對開過的輪各一次（外加正在跑的那一輪）", async () => {
+    withRuns = true;
+    const { counts } = await run([
+      ...["triage", "implement", "review", "triage", "implement", "review", "triage"].map((tab) => ({ tab })),
+      { hash: `#/task/${N}/run/1` },
+      { hash: `#/task/${N}/run/2` },
+      { hash: `#/task/${N}/run/3` },
+    ]);
+    const all = JSON.stringify(counts);
+    expect(counts[RUNS] ?? 0, all).toBe(1);
+    for (const n of [1, 2, 3]) expect(counts[recordPath(n)] ?? 0, `第 ${n} 輪。${all}`).toBe(1);
+    // 沒開過的輪（第 4 輪是正在跑的，由右欄讀）。
+    expect(records(counts).sort(), all).toEqual([recordPath(1), recordPath(2), recordPath(3), recordPath(4)]);
+  });
+
+  it("有正在跑的輪：60 秒 record 不超過 13 次，而且只對那一輪", async () => {
+    withRuns = true;
+    const { counts } = await run([{ seconds: 60 }]);
+    const all = JSON.stringify(counts);
+    expect(records(counts), all).toEqual([recordPath(4)]);
+    expect(counts[recordPath(4)] ?? 0, `record 超過 13 次。${all}`).toBeLessThanOrEqual(13);
+    expect(counts[recordPath(4)] ?? 0, all).toBeGreaterThanOrEqual(2);
+    expect(counts[RUNS] ?? 0, all).toBe(1);
   });
 });
 

@@ -6,8 +6,9 @@ import { Icon } from "../../icons/Icon.tsx";
 import { Done, Failed } from "../../icons/index.ts";
 import { formatTime } from "../../time.ts";
 import { runHref } from "../stepHref.ts";
+import type { LiveRun, RunShare } from "./RunRail.tsx";
 import { RunCalls } from "./RunCalls.tsx";
-import { useRunList } from "./useRunList.ts";
+import { useRunList, type RunListState } from "./useRunList.ts";
 import { useRunRecord } from "./useRunRecord.ts";
 
 // 中間：一輪的執行紀錄。唯讀，沒有任何會啟動、停止、重起或刪除東西的按鈕。
@@ -82,8 +83,11 @@ function Body({ r }: { r: RunRecord }): ReactNode {
   );
 }
 
-function Record({ number, n }: { number: number; n: number }): ReactNode {
+function Record({ number, n, live }: { number: number; n: number; live: LiveRun | null }): ReactNode {
   const state = useRunRecord(number, n);
+  // 開的是右欄正在輪詢的那一輪，而且右欄已經讀到：用它的，動作會一行一行接上來。
+  const shared = live !== null && live.n === n && live.state.phase === "loaded" ? live.state.record : null;
+  if (shared !== null) return <Body r={shared} />;
   if (state === null || state.phase === "loading") return <p role="status">讀取中</p>;
   if (state.phase === "failed") return <p role="alert">{`讀取失敗：${state.reason}`}</p>;
   const res = state.result;
@@ -92,8 +96,12 @@ function Record({ number, n }: { number: number; n: number }): ReactNode {
   return <Body r={res.record} />;
 }
 
-export function RunView({ number, run }: { number: number; run: number | "latest" }): ReactNode {
-  const list = useRunList(number);
+// share：任務頁裡右欄已經讀了清單，共用那一份（GET runs 只打一次）；null 是右欄還沒讀到。
+// 沒帶 share（單獨掛載）就自己讀。
+export function RunView({ number, run, share }: { number: number; run: number | "latest"; share?: RunShare | null }): ReactNode {
+  const own = useRunList(number, 0, share === undefined);
+  const list: RunListState = share === undefined ? own : share === null ? { phase: "loading" } : share.list;
+  const live = share === undefined || share === null ? null : share.live;
   const runs = list.phase === "loaded" && list.result.status === "ok" ? list.result.runs : null;
   const latest = runs === null || runs.length === 0 ? null : Math.max(...runs.map((e) => e.n));
   // 網址沒帶 k：清單讀到之後換成最新一輪，不新增歷史。
@@ -121,7 +129,7 @@ export function RunView({ number, run }: { number: number; run: number | "latest
   else if (runs !== null && !runs.some((e) => e.n === run)) body = <p className="run-empty">{`沒有第 ${run} 輪`}</p>;
   else {
     n = run;
-    body = <Record number={number} n={run} />;
+    body = <Record number={number} n={run} live={live} />;
   }
   return (
     <div className="run-view" data-block="run">
