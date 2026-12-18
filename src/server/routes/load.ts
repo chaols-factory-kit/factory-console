@@ -49,6 +49,15 @@ function filterBoard(tasks: Task[], mode: "empty" | "bottom-empty" | undefined):
   });
 }
 
+// 預覽情境 seed-load-slow：每一類讀取前各等這麼久（毫秒）。整數，夾在 0 到上限；不是整數就當沒有。
+// 見 specs/task-direct-open/design.md。
+export const SEED_LOAD_SLOW_MAX = 5000;
+
+export function seedLoadSlowMs(raw: string | undefined): number {
+  if (raw === undefined || !/^\d+$/.test(raw)) return 0;
+  return Math.min(Number(raw), SEED_LOAD_SLOW_MAX);
+}
+
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 // 打開控制台那一次的讀取。一行一個 LoadEvent。順序與規則見 specs/console-loading/design.md 6.1。
@@ -63,6 +72,9 @@ export function registerLoadRoutes(
     const noMajor = opts.source === "seed" && c.req.query("seed-severity") === "no-major";
     // 預覽情境 seed-board。只有 seed 模式才讀。
     const board = opts.source === "seed" ? seedBoard(c.req.query("seed-board")) : undefined;
+    // 預覽情境 seed-load-slow。只有 seed 模式才讀，github 模式連看都不看。
+    const slowMs = opts.source === "seed" ? seedLoadSlowMs(c.req.query("seed-load-slow")) : 0;
+    const slowWait = (): Promise<void> => (slowMs > 0 ? new Promise((r) => setTimeout(r, slowMs)) : Promise.resolve());
     const enc = new TextEncoder();
     let stopped = false;
     let controller: ReadableStreamDefaultController<Uint8Array>;
@@ -76,6 +88,7 @@ export function registerLoadRoutes(
       emit({ type: "run", key });
       let result: T;
       try {
+        await slowWait();
         result = await read();
       } catch (e) {
         emit({ type: "fail", key, reason: message(e) });
@@ -95,6 +108,7 @@ export function registerLoadRoutes(
     ): Promise<{ ok: true; v: T } | { ok: false }> {
       emit({ type: "run", key });
       try {
+        await slowWait();
         const v = await read();
         emit({ type: "done", key, total: total(v) });
         return { ok: true, v };
@@ -159,7 +173,7 @@ export function registerLoadRoutes(
           ? Promise.resolve({ status: "no-credential", relations: {} })
           : simulated.has("relations") || simulated.has("relations-once")
             ? Promise.reject(new Error("預覽模擬的讀取失敗"))
-            : readRelations(reader, issues, counter("relations"));
+            : slowWait().then(() => readRelations(reader, issues, counter("relations")));
         // 等 timeline 讀完才接 fail 處理。這段時間 relationsP 若已失敗，Node 會當成沒處理的 rejection 讓 server 結束。
         // 先接一個空的，真正的處理仍在下面的 relationsDone。
         relationsP.catch(() => {});

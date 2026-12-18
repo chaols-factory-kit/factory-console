@@ -18,8 +18,8 @@
   - _Requirements: 1.4, 1.6, 2.1, 2.3, 2.4, 2.5, 2.6_
   - _Boundary: B. 單筆讀取路由_
 
-- [ ] 3. C. 預覽情境
-- [ ] 3.1 `/api/load` 讀 `seed-load-slow` 並登記進 `contract.json`
+- [x] 3. C. 預覽情境
+- [x] 3.1 `/api/load` 讀 `seed-load-slow` 並登記進 `contract.json`
   - 改 `contract.json` 的 `preview.scenarios`：加「整座工廠讀得慢」一條，`from` 是 `specs/task-direct-open/`
   - `load.ts` 只在 seed 模式讀參數，整數夾在 0 到 5000，每一類讀取前各等這麼久；單筆讀取路由不讀它
   - 可觀察完成狀態：測試顯示 seed 模式帶 `seed-load-slow=1000` 時 `/api/load` 的每一類延遲，GitHub 模式帶了不延遲；超過上限的值被夾住；`contract.json` 是合法 JSON，`seed-fail-whitelist.test.ts` 仍綠；PR 內文有「給其他任務」那一節

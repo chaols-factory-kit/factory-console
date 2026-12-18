@@ -43,6 +43,7 @@
       {"name": "設定：factory.json 還是舊的 dispatch.autopilot", "how": "seed 模式，網址加 ?seed-factory=legacy（不加也是這一種）。檔在 seed/factory/factory-legacy.json", "from": "specs/factory-settings/"},
       {"name": "設定：dispatch.gates 等於某個套餐", "how": "seed 模式，網址加 ?seed-factory=preset。檔在 seed/factory/factory-preset.json", "from": "specs/factory-settings/"},
       {"name": "設定：dispatch.gates 不等於任何套餐", "how": "seed 模式，網址加 ?seed-factory=custom。檔在 seed/factory/factory-custom.json，沒有 dispatch.parallel", "from": "specs/factory-settings/"},
+      {"name": "整座工廠讀得慢", "how": "seed 模式，直接開一筆任務的網址（例如 #/task/112）並加 ?seed-load-slow=3000，整座工廠每一類讀取各慢 3 秒，任務頁要比整座工廠先出現", "from": "specs/task-direct-open/"},
       {"name": "用量：冷卻中", "how": "seed 模式，開 #/usage，網址加 ?seed-usage=cooldown", "from": "specs/usage-page/"},
       {"name": "用量：沒工人而有人在等", "how": "seed 模式，開 #/usage，網址加 ?seed-usage=no-workers", "from": "specs/usage-page/"},
       {"name": "用量：GitHub 額度低（REST）", "how": "seed 模式，開 #/usage，網址加 ?seed-usage=quota-low", "from": "specs/usage-page/"},
