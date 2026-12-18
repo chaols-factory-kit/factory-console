@@ -1269,6 +1269,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 任務頁頂端、大標題上面的「主任務 #M 標題」。長標題截斷，不撐開頂端。 */
+.parent-line {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mantine-color-dimmed);
+}
 /* 區塊問號：與 #78 的 i 圖示並存，各自獨立。 */
 .help-button {
   display: inline-flex;

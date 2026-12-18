@@ -280,7 +280,6 @@ function TaskPageBody({
         <ThreeColHead
           task={task}
           repo={repo}
-          parentNumber={parentNumber}
           status={statusLine(task, steps, current)}
           onStatus={() => select(current)}
           notice={notice}
