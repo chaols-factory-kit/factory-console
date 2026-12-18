@@ -59,14 +59,15 @@
   - _Requirements: 1.1, 1.5, 1.6, 2.1, 2.2, 3.3_
   - _Boundary: C. 規格_
 
-- [ ] 4. D. 用量每週與在哪
-- [ ] 4.1 `/api/usage/weekly/load` 與 `/api/usage/where/load` 路由
+- [x] 4. D. 用量每週與在哪
+- [x] 4.1 `/api/usage/weekly/load` 與 `/api/usage/where/load` 路由
   - 在 `usage-weekly.ts`、`usage-where.ts` 的 register 函式內各加一條，共用原有的 `dirs`、`cache`
   - 可觀察完成狀態：路由測試證明每週的 `traces` 完成後 `weekly` 才開始、`weekly` 的 `count` 是 1／3、2／3、3／3、結尾恰一行 `result`；在哪只有 `run`、`done` 與 `result`；兩條的 `result.body` 與各自原路由逐欄相等（含 `seed-where` 各值與 `?range=`）；讀不到目錄時沒有 `fail`，`result` 是與原路由相同的 `ok: false` 形狀；`seed-page-fail` 可選的 key 各自生效；請求預算：目錄至多讀一次，超過就紅；原路由的既有測試不改就綠
   - 驗證：沒有可操作的畫面
   - _Requirements: 3.1, 3.2, 3.3_
   - _Boundary: D. 用量每週與在哪_
-- [ ] 4.2 兩區第一次讀換上讀取畫面
+- [x] 4.2 兩區第一次讀換上讀取畫面
+  - _偏離原計畫：design 寫 `useWeekly` 的 `fetcher` 預設是 `fetchWeekly`。實作改成沒給 `fetcher` 就走串流，給了才照舊用它；重讀沒給時用 `fetchWeekly`、`fetchWhere`。另新增 `readWhereRoundsSigned`（`readWhereRounds` 同一段，多帶回目錄簽章），讓每週的 /load 只讀一次目錄。`usePageLoad` 只把 run、count、done 交給進度，其他事件丟掉（原本未知事件會讓 `load` 變成 undefined）。_
   - `useWeekly`、`useWhere` 第一次讀走串流，`tick`、切範圍的重讀照舊；`WeeklySection`、`WhereSection` 只在自己那一區畫讀取畫面；給了 `fetcher` 就不走串流
   - 可觀察完成狀態：元件測試證明 `visible` 為假畫現有占位、為真只在那一區畫讀取畫面（標題、說明列、時間範圍按鈕、同頁其他區塊照常）、讀完換成內容；失敗時那一區寫「讀取失敗」原有的那一行；`tick` 變了與切時間範圍的重讀不回讀取畫面；給了 `fetcher` 時不打 `/load`；`UsagePage` 與兩區的既有測試不改就綠；時間線與報告區塊的畫面不變
   - 驗證站證據：開用量頁、網址加 `?seed-page-slow=1500`，桌面與手機各錄到「每週」「在哪」兩區各自走完進度條並換成內容、同頁其他區塊一直都在；加 `?seed-page-fail=traces` 錄到失敗原文；窄螢幕沒有橫向捲動

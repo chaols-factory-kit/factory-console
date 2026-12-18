@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import type { Hono } from "hono";
 import type { WeeklyQuestion, WeeklyResponse } from "../../shared/model.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
@@ -11,7 +11,8 @@ import { computeBetter } from "../local/weekly-better.ts";
 import { iso, windowOf, type WeeklyWindow } from "../local/weekly-common.ts";
 import { computeFocus } from "../local/weekly-focus.ts";
 import { computeUpgrade } from "../local/weekly-upgrade.ts";
-import { readWhereRounds } from "../local/where-rounds.ts";
+import { readWhereRoundsSigned, type WhereRound } from "../local/where-rounds.ts";
+import { pageSeed, streamLoad } from "./stream-load.ts";
 
 // 用量頁最上面的「每週結論」。只讀本機檔案，不打 GitHub，只有 GET。
 // 回應只有數字、站名、任務編號與時間，沒有任務標題、內文、路徑、動作紀錄的指令與輸出、commit 訊息。
@@ -121,33 +122,39 @@ export function registerUsageWeeklyRoutes(app: Hono, opts: UsageWeeklyRouteOptio
     }
   }
 
-  function githubBody(dirs: WeeklyDirs, nowMs: number): WeeklyResponse {
+  type Traced = { body: WeeklyResponse } | { key: string; rounds: Rounds; win: WeeklyWindow };
+  type Rounds = WhereRound[];
+
+  // 第一段：讀動作紀錄目錄與每一輪。讀不到回 failBody（不快取）；與上一次沒變就直接回上一次的結果。
+  function readTraces(dirs: WeeklyDirs, nowMs: number): Traced {
     const win = windowOf(nowMs);
-    // 讀不到動作紀錄的目錄：三題都是 { ok: false }，不快取。
-    let traceSig: string;
-    try {
-      traceSig = cache.listDirCached(realpathSync(dirs.traceDir), { suffix: ".json" }).signature;
-    } catch {
-      return failBody(nowMs);
-    }
+    // 目錄只讀一次：簽章由 readWhereRounds 帶回來，不另外列一次。
+    const read = readWhereRoundsSigned([dirs.traceDir], cache);
+    if (!read.ok) return { body: failBody(nowMs) };
     const key = [
-      traceSig,
+      read.signature,
       stamp(dirs.roundsFile),
       stamp(dirs.logFile),
       stamp(dirs.configFile),
       win.to,
     ].join("\0");
-    if (last !== null && last.key === key) return last.body;
+    if (last !== null && last.key === key) return { body: last.body };
+    return { key, rounds: read.rounds, win };
+  }
 
-    const read = readWhereRounds([dirs.traceDir], cache);
-    if (!read.ok) return failBody(nowMs);
-    const rounds = read.rounds;
-    const body = compute(dirs, rounds, win);
-    last = { key, body };
+  // 第二段：算三題。每算完一題呼叫一次 onStep。
+  function weeklyOf(dirs: WeeklyDirs, t: Extract<Traced, { rounds: Rounds }>, onStep?: () => void): WeeklyResponse {
+    const body = compute(dirs, t.rounds, t.win, onStep);
+    last = { key: t.key, body };
     return body;
   }
 
-  function compute(dirs: WeeklyDirs, rounds: ReturnType<typeof readWhereRounds>["rounds"], win: WeeklyWindow): WeeklyResponse {
+  function githubBody(dirs: WeeklyDirs, nowMs: number): WeeklyResponse {
+    const t = readTraces(dirs, nowMs);
+    return "body" in t ? t.body : weeklyOf(dirs, t);
+  }
+
+  function compute(dirs: WeeklyDirs, rounds: Rounds, win: WeeklyWindow, onStep?: () => void): WeeklyResponse {
     const o = opts.compute ?? {};
     const upgrade = guarded(
       o.upgrade ??
@@ -156,6 +163,7 @@ export function registerUsageWeeklyRoutes(app: Hono, opts: UsageWeeklyRouteOptio
           return rows === null ? FAIL : computeUpgrade(rows, win);
         }),
     );
+    onStep?.();
     const better = guarded(
       o.better ??
         (() => {
@@ -165,9 +173,11 @@ export function registerUsageWeeklyRoutes(app: Hono, opts: UsageWeeklyRouteOptio
           return computeBetter(rounds, log, commits, win);
         }),
     );
+    onStep?.();
     const focus = guarded(
       o.focus ?? (() => computeFocus(rounds, rounds, readMonitorOutliers(dirs.configFile, cache), win)),
     );
+    onStep?.();
     return {
       now: iso(win.to),
       week: { from: iso(win.from), to: iso(win.to) },
@@ -188,5 +198,43 @@ export function registerUsageWeeklyRoutes(app: Hono, opts: UsageWeeklyRouteOptio
     } catch {
       return c.json(failBody(nowMs));
     }
+  });
+
+  // 同一份結果，一項一項回報。讀不到目錄與三題各自失敗都在 body 裡，不送 fail。
+  app.get("/api/usage/weekly/load", (c) => {
+    const parsed = Date.parse(opts.now());
+    const nowMs = Number.isNaN(parsed) ? Date.now() : parsed;
+    const seed = pageSeed(opts.source, (k) => c.req.query(k), ["traces", "weekly"]);
+    return streamLoad<WeeklyResponse>(async (stage) => {
+      let traced = { body: failBody(nowMs) } as Traced;
+      await stage({
+        key: "traces",
+        read: () => {
+          try {
+            if (opts.dirs && opts.source !== "seed") traced = readTraces(opts.dirs, nowMs);
+          } catch {
+            traced = { body: failBody(nowMs) };
+          }
+          return "rounds" in traced ? traced.rounds.length : null;
+        },
+        total: (n) => n,
+      });
+      return stage({
+        key: "weekly",
+        counted: true,
+        read: (progress) => {
+          try {
+            if (!opts.dirs) return failBody(nowMs);
+            if (opts.source === "seed") return seedBody(c, nowMs);
+            if ("body" in traced) return traced.body;
+            let n = 0;
+            return weeklyOf(opts.dirs, traced, () => progress?.((n += 1), 3));
+          } catch {
+            return failBody(nowMs);
+          }
+        },
+        total: () => null,
+      });
+    }, seed);
   });
 }

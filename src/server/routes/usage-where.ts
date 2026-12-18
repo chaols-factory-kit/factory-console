@@ -6,6 +6,7 @@ import type { Source } from "../config.ts";
 import { readJsonCached, type FsCache } from "../local/fs-cache.ts";
 import { readWhereRounds, type WhereRound } from "../local/where-rounds.ts";
 import { computeWhere } from "../local/where-stats.ts";
+import { pageSeed, streamLoad } from "./stream-load.ts";
 
 // 用量頁第三區讀的目錄與檔案。由 main.ts 注入：github 模式指到 .factory/，seed 模式指到 seed/。
 export interface WhereDirs {
@@ -80,18 +81,18 @@ function emptyBody(range: WhereRange, ratio: number, ok: boolean): WhereResponse
 // 回應只有數字、站名、任務編號與時間，沒有路徑與 span 的文字欄位。
 export function registerUsageWhereRoutes(app: Hono, opts: UsageWhereRouteOptions): void {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  app.get("/api/usage/where", async (c) => {
-    c.header("Cache-Control", "no-store");
+  // 原路由與 /load 共用。讀不到一律是 ok: false 的空殼，不丟錯。
+  async function whereBody(query: (k: string) => string | undefined): Promise<WhereResponse> {
     const seed = opts.source === "seed";
-    const want = seed ? scenarios(c.req.query("seed-where")) : new Set<SeedValue>();
-    const range = rangeOf(c.req.query("range"));
+    const want = seed ? scenarios(query("seed-where")) : new Set<SeedValue>();
+    const range = rangeOf(query("range"));
     if (want.has("slow")) await sleep(SLOW_MS);
     const dirs = opts.dirs;
     const readJson = opts.cache?.readJsonCached ?? readJsonCached;
     const ratio = readRatio(dirs?.configFile, (p) => readJson(p));
 
     try {
-      if (!dirs || want.has("fail")) return c.json(emptyBody(range, ratio, false));
+      if (!dirs || want.has("fail")) return emptyBody(range, ratio, false);
       const parsed = Date.parse(opts.now());
       const nowMs = Number.isNaN(parsed) ? Date.now() : parsed;
 
@@ -106,16 +107,30 @@ export function registerUsageWhereRoutes(app: Hono, opts: UsageWhereRouteOptions
         const targets = list.filter((d): d is string => d !== undefined && (d === dirs.traceDir || existsSync(d)));
         if (targets.length > 0) {
           const read = readWhereRounds(targets, opts.cache);
-          if (!read.ok) return c.json(emptyBody(range, ratio, false));
+          if (!read.ok) return emptyBody(range, ratio, false);
           rounds = read.rounds;
         }
       }
       if (want.has("no-monitor")) rounds = rounds.filter((r) => r.skill !== "fac-monitor");
 
-      const body: WhereResponse = { ok: true, ...computeWhere(rounds, { range, nowMs, ratio }) };
-      return c.json(body);
+      return { ok: true, ...computeWhere(rounds, { range, nowMs, ratio }) };
     } catch {
-      return c.json(emptyBody(range, ratio, false));
+      return emptyBody(range, ratio, false);
     }
+  }
+
+  app.get("/api/usage/where", async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await whereBody((k) => c.req.query(k)));
+  });
+
+  // 檔案是同步讀的，讀的當中沒有中間值：只有 run、done、result，進度條從 0 直接到 100。
+  app.get("/api/usage/where/load", (c) => {
+    const query = (k: string): string | undefined => c.req.query(k);
+    const seed = pageSeed(opts.source, query, ["traces"]);
+    return streamLoad<WhereResponse>(
+      (stage) => stage({ key: "traces", read: () => whereBody(query), total: () => null }),
+      seed,
+    );
   });
 }
