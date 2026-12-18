@@ -80,10 +80,6 @@ export interface Lesson {
   body: string | null;
 }
 
-export type BlockHelpResponse =
-  | { status: "ok"; blocks: BlockHelp[]; lessons: Lesson[] }
-  | { status: "unreadable"; reason: string };
-
 export interface LabelEvent {
   label: string;
   action: "labeled" | "unlabeled";

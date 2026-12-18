@@ -13,7 +13,6 @@ export const FIXED_PATHS = [
   "/api/tasks",
   "/api/relations", // 公開資訊
   "/api/glossary",
-  "/api/block-help",
   "/api/specs", // 規格是公開規則的產物
   "/api/update-log", // 更新日誌是已上線的標題與說明，本來就公開；欄位照樣掃機密樣式
   "/api/dispatch", // 派工狀態，廠主要放（Req 2.7）

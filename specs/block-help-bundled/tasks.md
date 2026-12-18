@@ -35,8 +35,8 @@
   - _Requirements: 2.3_
   - _Boundary: 前端改讀打包內容_
 
-- [ ] 3. 拿掉 API
-- [ ] 3.1 server 與展示版
+- [x] 3. 拿掉 API
+- [x] 3.1 server 與展示版
   - 刪 `read.ts` 的 `/api/block-help` 路由與 import；刪 `src/server/glossary/blockHelp.ts`、`blockHelp.test.ts`、`routes.blockhelp.test.ts`；刪 `model.ts` 的 `BlockHelpResponse`；`allowlist.mjs` 拿掉 `/api/block-help`，`snapshot.test.mjs` 若有相關斷言一併改
   - 可觀察完成狀態：請求 `/api/block-help` 得到 404；`FIXED_PATHS` 不含它；`src/server` 底下沒有檔案 import `blockHelpParse` 或含區塊說明解析；`/api/glossary` 的測試不改且通過；`npm test` 與 `npm run build` 綠
   - _Requirements: 3.1, 3.2, 3.3_
