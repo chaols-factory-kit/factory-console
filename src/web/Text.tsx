@@ -118,6 +118,24 @@ export function Text({
                 ),
               }
             : {}),
+          li: ({ className, children: kids, node: _node, ...attrs }) => {
+            const all = Children.toArray(kids);
+            const isTask = /\btask-list-item\b/.test(className ?? "");
+            const input = all.find((k) => isValidElement(k) && k.type === "input") as ReactElement<{ checked?: boolean }> | undefined;
+            if (!isTask || input === undefined) return <li {...attrs} className={className}>{kids}</li>;
+            const nested = all.filter((k) => isValidElement(k) && (k.type === "ul" || k.type === "ol"));
+            const text = all
+              .filter((k) => k !== input && !nested.includes(k))
+              .map((k, i) => (i === 0 && typeof k === "string" ? k.trimStart() : k));
+            const done = input.props.checked === true;
+            return (
+              <li {...attrs} className={done ? `${className} task-done` : className}>
+                {input}
+                <span className="task-text">{text}</span>
+                {nested}
+              </li>
+            );
+          },
           pre: ({ children: kids }) => {
             const only = Children.toArray(kids)[0];
             return isMermaid(only) ? <>{kids}</> : <pre>{kids}</pre>;

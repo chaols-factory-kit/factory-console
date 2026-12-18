@@ -49,6 +49,18 @@ describe("markdown 元件樣式：外觀在 .text 底下", () => {
     }
   });
 
+  it("待辦清單：去圓點、勾選框自畫、已勾選劃掉", () => {
+    expect(bodyOf(".text ul.contains-task-list")).toMatch(/list-style:\s*none/);
+    const li = bodyOf(".text li.task-list-item");
+    expect(li).not.toBe("");
+    expect(bodyOf(".text li.task-list-item > input")).toMatch(/appearance:\s*none/);
+    expect(bodyOf(".text li.task-list-item > input")).toMatch(/pointer-events:\s*none/);
+    expect(bodyOf(".text li.task-list-item > input:checked")).toMatch(/background:/);
+    const done = bodyOf(".text .task-done > .task-text");
+    expect(done).toMatch(/line-through/);
+    expect(done).toMatch(/color:/);
+  });
+
   it("顏色吃主題變數，不寫死色碼", () => {
     for (const sel of [".text h6", ".text a", ".text section[data-footnotes]", ".text hr"]) {
       expect(bodyOf(sel), sel).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
