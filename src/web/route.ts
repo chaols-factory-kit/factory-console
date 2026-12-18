@@ -1,4 +1,4 @@
-import { stepOfSegments } from "./task/stepHref.ts";
+import { runOfSegments, stepOfSegments } from "./task/stepHref.ts";
 import type { StepKey } from "./task/steps.ts";
 
 // task 的 number 是 null：編號不是正整數。raw 是網址裡原本的字，畫面寫「找不到 #<raw>」。
@@ -8,7 +8,8 @@ export type Route =
   | { page: "update-log" }
   | { page: "update-log-item"; number: number | null; raw: string }
   | { page: "spec"; name: string }
-  | { page: "task"; number: number | null; raw: string; station: StepKey | "unknown" | null }
+  // run：網址有 run 段才有。"latest" 是 run 沒帶 k；沒有 run 段就沒有這個欄位（舊網址的解析結果不變）。
+  | { page: "task"; number: number | null; raw: string; station: StepKey | "unknown" | null; run?: number | "latest" }
   | { page: "done" }
   | { page: "usage" }
   | { page: "learn"; lesson: string | null }
@@ -97,6 +98,15 @@ export function parseRoute(hash: string): Route {
   // #/task/<編號>[/<站>]。沒帶站名是 null；帶了認不得是 "unknown"。舊的決定頁網址不解析，落到首頁。
   // 規格四份多一段：#/task/<編號>/spec/<份>。
   const t = /^#\/task\/([^/]*)(?:\/([^/]+)(?:\/([^/]+))?)?\/?$/.exec(hash);
+  // run 段：#/task/<編號>/run[/<k>]。k 不是正整數當成認不得，跟認不得的站同一條路。
+  const run = t && t[2] !== undefined ? runOfSegments(t[2], t[3]) : null;
+  if (t && run !== null) {
+    const raw = decoded(t[1] as string) ?? (t[1] as string);
+    const number = taskNumber(raw);
+    return run === "unknown"
+      ? { page: "task", number, raw, station: "unknown" }
+      : { page: "task", number, raw, station: null, run };
+  }
   const station = t && t[2] !== undefined ? stepOfSegments(t[2], t[3]) : null;
   // 第三段只有規格四份認；多一段而認不得，照舊落到首頁。
   if (t && !(t[3] !== undefined && station === "unknown")) {

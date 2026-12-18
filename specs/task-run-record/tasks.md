@@ -2,23 +2,25 @@
 
 順序：1 → 2 → 3 → 4 → 5。每一塊合併後頁面都能用，CI 都是綠的：1 到 4 只加東西，舊的兩塊到 5 才拿掉。
 
-- [ ] 1. 資料、網址與初始資料
-- [ ] 1.1 一列的合併與格式化
+- [x] 1. 資料、網址與初始資料
+- [x] 1.1 一列的合併與格式化
   - 新增 `src/shared/run-rows.ts`（`RunRow`、`runRows`）與 `src/shared/run-text.ts`（`tokenTotal`、`formatCost`、`formatTokens`、`formatSpan`），各附單元測試
   - 可觀察完成狀態：測試涵蓋「配得上、配不上、同一站多輪一對一、差超過 120 秒不配、正在跑的排最上面、失敗多次只標失敗的列」與「缺值回『沒有』不是 0、費用永遠帶『約』、token 四個欄位都加」，`npm test` 綠
   - _Requirements: 1.1, 1.2, 1.3, 1.6, 2.4, 2.5_
   - _Boundary: 資料、網址與初始資料_
-- [ ] 1.2 讀取與網址
+- [x] 1.2 讀取與網址
   - `src/web/api.ts` 加 `fetchRunRecord`；新增 `useRunList`、`useRunRecord`；`stepHref.ts` 加 `runHref`；`route.ts` 的 `task` 多 `run` 欄位
   - 可觀察完成狀態：`parseRoute` 測試涵蓋 `run`、`run/3`、`run/0`、`run/abc`，舊網址的解析結果不變；hook 測試涵蓋換任務時晚到的回應被丟掉、請求失敗是 `failed` 不是空的；任務頁沒有任何畫面變化，既有測試全綠
+  - _偏離原計畫：規格寫 `task` 多 `run: number | "latest" | null`。既有的 `parseRoute` 測試用 `toEqual` 比整個物件，多一個 `null` 欄位會讓舊網址的結果變了。改成 `run?: number | "latest"`，只有網址有 `run` 段才帶，舊網址的解析結果一個字都沒變。_
   - _Requirements: 1.5, 6.4, 8.4_
   - _Boundary: 資料、網址與初始資料_
-- [ ] 1.3 預覽的初始資料與情境
+- [x] 1.3 預覽的初始資料與情境
   - 補 `seed/run-logs/index.json` 與 `seed/run-records/`：一輪超過 100 個動作、很長的錯誤訊息、很多輪、讀不到的輪、沒有存的輪、被擋的動作、一筆「讀不到 Docker」正在跑的任務；`scripts/seed-verify.mjs` 檢查這幾種都有；`.factory/contract.json` 的 `preview.scenarios` 加一列、`allowance` 加三個 selector、`allowance_why` 改成十四項。**這一塊內文要寫明「改 contract.json 的 preview.scenarios」**
   - 可觀察完成狀態：`npm run seed:verify` 綠且涵蓋上列每一種；測試從目錄列出輪、不寫死筆數；`contract.json` 是合法 JSON，`scenarios` 多一條 `from` 為 `specs/task-run-record/`、`allowance` 多三項，`up_command` 與 `address` 不變
   - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
   - _Boundary: 資料、網址與初始資料_
   - 驗證：沒有可操作的畫面
+  - _偏離原計畫：規格寫「多放一筆任務」。實際沒有新增任務，用 `seed/issues.json` 裡本來就有、還沒有任何輪的 #118 到 #121 掛上新的輪（#118 超過 100 個動作加長錯誤加被擋、#119 讀不到與沒存、#120 讀不到 Docker 正在跑、#121 很多輪）。新增任務會動到產線圖的框數與其他一長串 seed 檢查。`allowance` 的三個 selector 是 `.run-started`、`.run-span`、`.run-live-call`，後面幾塊的畫面要用這三個 class。_
 - [ ] 2. 中間：一輪的執行紀錄
 - [ ] 2.1 `RunView` 與動作清單
   - 新增 `RunView`、`RunCalls`；`TaskPage` 在網址有 `run` 時中間換成它。總覽（成敗、時間、token、費用、模型）、總結、動作清單、同一步一組、右邊 token 與約略費用、只看失敗、被擋與失敗分開、`no-record`、`unreadable`、docker 退路

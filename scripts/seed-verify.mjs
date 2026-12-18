@@ -1906,6 +1906,59 @@ const runRecordCases = [];
   }
 }
 
+// task-run-record 1.3（specs/task-run-record requirements 9.1 至 9.7）：執行紀錄的極端情況各至少一筆。
+// 從目錄與清單列出來比，不寫死筆數。
+const taskRunRecordCases = [];
+{
+  const MANY_CALLS = 100; // 一輪的動作要超過這個數字，清單才會自己捲動
+  const LONG_ERROR = 700; // 錯誤訊息達這個字數，才看得出有沒有被撐開
+  const MANY_RUNS = 20; // 一筆任務的輪數達這個數字，右欄才放不下
+  const dir = join(seed, "run-records");
+  const index = existsSync(join(seed, "run-logs", "index.json")) ? JSON.parse(readFileSync(join(seed, "run-logs", "index.json"), "utf8")) : {};
+  const entries = Object.values(index).flat();
+  const names = existsSync(dir) ? readdirSync(dir) : [];
+  const stemsOf = (ext) => names.filter((f) => f.endsWith(`.${ext}`)).map((f) => f.slice(0, -ext.length - 1));
+  const read = (f) => readFileSync(join(dir, f), "utf8");
+  let docker = {};
+  try {
+    docker = names.includes("docker.json") ? JSON.parse(read("docker.json")) : {};
+  } catch {
+    // 不合法的 docker.json 上面已經報過
+  }
+  const callCount = (stem) => (read(`${stem}.jsonl`).match(/"type":"tool_use"/g) ?? []).length;
+  const failLines = (stem) =>
+    names.includes(`${stem}.log`) ? read(`${stem}.log`).split("\n").filter((l) => /^(?:\d{2}:\d{2}:\d{2}\s+)?(?:失敗|被擋)：/.test(l)) : [];
+  const runningTasks = Object.entries(index).filter(([, runs]) => runs.at(-1)?.result === null);
+  const cases = [
+    ["一輪超過 100 個動作", stemsOf("jsonl").some((s) => callCount(s) > MANY_CALLS)],
+    [`很長的錯誤訊息（${LONG_ERROR} 字以上）`, stemsOf("log").some((s) => failLines(s).some((l) => Array.from(l).length >= LONG_ERROR))],
+    ["被擋的動作", stemsOf("jsonl").some((s) => /"denied":true/.test(read(`${s}.jsonl`)))],
+    [`一筆任務有很多輪（${MANY_RUNS} 輪以上）`, Object.values(index).some((runs) => runs.length >= MANY_RUNS)],
+    ["讀不到的輪（log 是 unreadable）", entries.some((r) => r.log === "unreadable")],
+    ["沒有存的輪（log 是 none）", entries.some((r) => r.log === "none")],
+    [
+      "讀不到 Docker 而正在跑的任務（最新一輪沒有結果、docker.json 的 alive 是 unknown）",
+      runningTasks.some(([, runs]) => docker[runs.at(-1).file]?.alive === "unknown" && (docker[runs.at(-1).file].lines ?? []).length > 0),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `執行紀錄的初始資料沒有「${name}」這一種`);
+    if (ok) taskRunRecordCases.push(name);
+  }
+  // 正在跑的任務要對得到 seed/issues.json 的任務。
+  for (const [k] of runningTasks) need(allIssues.some((i) => String(i.number) === k), `seed/run-logs/index.json 的 #${k} 對不到 seed/issues.json 的任務`);
+
+  // contract.json：一條 from 是 specs/task-run-record/ 的情境、容許清單三個 selector、allowance_why 十四項、up_command 與 address 不動。
+  const cfile = join(root, ".factory", "contract.json");
+  if (existsSync(cfile)) {
+    const c = JSON.parse(readFileSync(cfile, "utf8"));
+    const mine = (c.preview?.scenarios ?? []).filter((x) => x.from === "specs/task-run-record/");
+    need(mine.length >= 1 && mine.every((x) => typeof x.name === "string" && x.name !== "" && typeof x.how === "string" && x.how !== ""), "contract.json 沒有 from 是 specs/task-run-record/、name 與 how 都有的情境");
+    need((c.allowance ?? []).length >= 14, `contract.json 的 allowance 只有 ${(c.allowance ?? []).length} 項（要 14 項）`);
+    need(String(c.allowance_why ?? "").startsWith("十四項"), "contract.json 的 allowance_why 沒有寫十四項");
+  }
+}
+
 // 全部合成：任務與 PR 的標題都以「範例：」開頭，不會是這個 repo 真實任務的標題。
 // 例外：子任務的標題必須以英文代號開頭（subtask-of-parent），合成的代號一律是 demo-
 const SYNTHETIC_SUBTASK = /^demo-[\w-]+ 第 \d+ 塊：/;
@@ -1961,6 +2014,7 @@ if (problems.length === 0) {
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
   report.push(`一輪的合成紀錄 ${runRecordCases.length} 種各至少一輪。`);
+  report.push(`執行紀錄的極端情況 ${taskRunRecordCases.length} 種各至少一筆。`);
   report.push("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");
   report.push(`關卡上的任務的關聯 ${gateRelCases.length} 種各至少一筆：`);
   for (const name of gateRelCases) report.push(`  ✓ ${name}`);

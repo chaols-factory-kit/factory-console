@@ -2005,7 +2005,6 @@
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
 }
-.dock-more { margin-top: 8px; }
 .spec-bar {
   position: sticky;
   bottom: 0;

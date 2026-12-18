@@ -1,14 +1,14 @@
 # 實作任務 — decide-bottom-bar
 
-- [ ] 1. 右欄其他動作
-- [ ] 1.1 新增 OtherActions，放進右欄「其他動作」
+- [x] 1. 右欄其他動作
+- [x] 1.1 新增 OtherActions，放進右欄「其他動作」
   - 新增 `src/web/task/OtherActions.tsx`，照 design 6.1 的表依 `task.place.box` 畫 `Triage part="other"`、`WontDoActions`、`StepBack`
   - `Triage`（`src/web/actions/Triage.tsx`）加 `part` 參數，不帶時行為不變
   - `InfoRail` 的「其他動作」那一區放 `OtherActions`，原本「哪幾站有動作紀錄」的清單留著
   - 可觀察完成狀態：待補充的任務，右欄「其他動作」看得到「改判狀態」「改判類型」；不處理的任務看得到「關掉」「送回分辨」；有上一個標籤的任務看得到「退回上一個標籤」；換選中的站，右欄這幾個還在；`OtherActions` render 時 `fetch` 次數是 0
   - _Requirements: 4.1, 4.3, 5.1_
   - _Boundary: 右欄其他動作_
-- [ ] 1.2 ActionDock 不再放其他動作
+- [x] 1.2 ActionDock 不再放其他動作
   - 拿掉 `StepBack` 與 `dock-more` 摺疊，分辨框只畫 `part="decide"`，不處理框不畫 `WontDoActions`
   - 可觀察完成狀態：測試顯示審查、驗證、分辨、不處理四種框的底部列都找不到「退回上一個標籤」「改判狀態」「改判類型」「關掉」「送回分辨」；審查與驗證的「沒有開著的 PR」「沒有證據，不能合併」文字與 disabled 條件跟改之前相同；每一個動作按下去送出的路徑與內容跟改之前相同
   - _Requirements: 4.2, 5.1, 5.3_

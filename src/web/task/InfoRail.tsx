@@ -15,6 +15,7 @@ import type { RelationsState, RelationView } from "../relations/useRelations.ts"
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { formatTime } from "../time.ts";
+import { OtherActions } from "./OtherActions.tsx";
 
 // PR 卡住：CI 紅了，或派工停手而且還沒合併。只看任務身上已有的欄位，不發請求。
 export function prStuck(task: Task, pull: PullRequest): boolean {
@@ -65,7 +66,7 @@ function ChildrenBody({ relation, tasks }: { relation: RelationView | undefined;
   return <Children children={relation.children} tasks={tasks} />;
 }
 
-// 右欄：這筆任務、子任務、決定、標籤經過、其他動作。不依賴選中的步驟，沒有改 GitHub 狀態的按鈕。
+// 右欄：這筆任務、子任務、決定、標籤經過、其他動作。不依賴選中的步驟。只有「其他動作」放按鈕，是現有動作元件原樣搬來的。
 // 每一區各自處理失敗；右欄自己只在展開合併佇列時發請求。
 export function InfoRail({
   task,
@@ -132,6 +133,7 @@ export function InfoRail({
         )}
       </Block>
       <Block name="actions" title="其他動作">
+        <OtherActions task={task} />
         {stationsWithTrace.length === 0 ? (
           <MText>沒有動作紀錄</MText>
         ) : (
