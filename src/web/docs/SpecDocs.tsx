@@ -37,7 +37,10 @@ export function SpecDocs({
   tab: controlledTab,
   onTab,
   tasksView,
+  toc: showToc = true,
 }: {
+  // 畫不畫自己的目錄。任務頁的目錄在右欄，傳 false。
+  toc?: boolean;
   feature: SpecFeature;
   // 讀取失敗的文件與原因（鍵是分頁）。
   errors?: Partial<Record<DocTab, string>>;
@@ -62,7 +65,7 @@ export function SpecDocs({
 
   const label = (t: DocTab): string => (t === "screen" ? "畫面" : GATE_LABEL[t]);
   const file = tab === "screen" ? null : feature.files[FILE[tab]];
-  const toc = file ? tocOf(file.content, true) : [];
+  const toc = file && showToc ? tocOf(file.content, true) : [];
 
   let body: ReactNode;
   if (tab === "screen") {

@@ -26,6 +26,8 @@ import { DraftProvider } from "./DraftStore.tsx";
 import { Moved } from "./Moved.tsx";
 import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
+import { ReadingScope } from "./ReadingScope.tsx";
+import { useReadingToc } from "./useReadingToc.ts";
 import { stationOfStep, stepHref } from "./stepHref.ts";
 import { stepLabel, StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
@@ -247,6 +249,9 @@ function TaskPageBody({
   }, [selectedStation, current, seen]);
   const moved = seen !== current && selectedStation !== current ? current : null;
 
+  const scopeRef = useRef<HTMLDivElement | null>(null);
+  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
+
   const select = (key: StepKey): void => {
     if (key !== selected) window.location.replace(stepHref(task.number, key));
   };
@@ -273,7 +278,7 @@ function TaskPageBody({
           <nav className="three-col-left" aria-label="步驟">
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
           </nav>
-          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+          <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             {run !== undefined ? (
               <RunView number={task.number} run={run} />
             ) : selectedStation === null ? (
@@ -303,9 +308,10 @@ function TaskPageBody({
                 now={now}
               />
             )}
-          </div>
+          </ReadingScope>
           <InfoToggle>
             <InfoRail
+              toc={toc}
               task={task}
               tasks={tasks}
               relation={relation}
