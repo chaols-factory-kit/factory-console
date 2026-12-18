@@ -60,6 +60,12 @@ describe("SpecDocs", () => {
     expect(h.querySelector('[data-toc="side"]')?.textContent).toContain("概述");
     expect(h.querySelector('[data-toc="side"]')?.textContent).toContain("需求 1：甲");
   });
+  it("toc={false}：不畫自己的目錄；不傳時照舊畫", async () => {
+    const off = await mount(<SpecDocs feature={feature(FULL)} narrow={false} toc={false} />);
+    expect(off.querySelector(".spec-toc")).toBeNull();
+    const on = await mount(<SpecDocs feature={feature(FULL)} narrow={false} />);
+    expect(on.querySelector(".spec-toc")).not.toBeNull();
+  });
   it("沒有 ui/*.html：沒有畫面分頁", async () => {
     const h = await mount(<SpecDocs feature={feature(FULL)} narrow={false} />);
     expect(tabs(h).some((t) => t.startsWith("畫面"))).toBe(false);

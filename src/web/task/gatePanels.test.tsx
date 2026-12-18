@@ -145,6 +145,11 @@ describe("規格站", () => {
     expect(tabs.find((b) => b.textContent === "拆單還沒寫")!.disabled).toBe(true);
   });
 
+  it("任務頁的規格站不畫自己的目錄（目錄在右欄）", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    expect(host.querySelector('[data-block="spec-docs"] .spec-toc')).toBeNull();
+  });
+
   it("沒有等你核准的：開最後一份寫好的", async () => {
     const f = feature();
     f.spec_json.content = JSON.stringify({
