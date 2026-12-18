@@ -1,7 +1,7 @@
 # 實作任務 — task-detail-speed
 
-- [ ] 1. A. 規格檔同時讀
-- [ ] 1.1 規格檔內容改成同時發
+- [x] 1. A. 規格檔同時讀
+- [x] 1.1 規格檔內容改成同時發
   - 在 `src/server/source/github.ts`，`listSpecFiles`、`listSpecFilesLight`、`overlaySpecBranches` 讀內容的那一段改成同時發，每個請求走 `limited`
   - 輸出順序與列表順序相同；同一個 sha 同一輪只讀一次；任何一個失敗整個 reject；`listSpecFiles` 的 `onProgress` 先 `(0, 總數)` 再單調增加到 `(總數, 總數)`
   - 在 `src/server/source/github.test.ts` 補固定延遲、順序、重複 sha、失敗的測試（設計的 T4、T5、T6）
