@@ -241,6 +241,20 @@ describe("網址", () => {
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
   });
 
+  it("資料還沒讀完（settled=false）：指到暫時走不到的站，網址不先補成現在的站", async () => {
+    const t = walking("規格", ["分辨", "規格"]);
+    t.place = { ...t.place!, awaiting_children: false };
+    await mount(t.number, [t], `#/task/${t.number}/implement`, { settled: false });
+    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+  });
+
+  it("資料讀完了（預設）：指到還沒走到的站，網址補成現在的站", async () => {
+    const t = walking("規格", ["分辨", "規格"]);
+    t.place = { ...t.place!, awaiting_children: false };
+    await mount(t.number, [t], `#/task/${t.number}/implement`);
+    expect(window.location.hash).toBe(`#/task/${t.number}/spec`);
+  });
+
   it("點分頁網址跟著變，而且不新增歷史", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);

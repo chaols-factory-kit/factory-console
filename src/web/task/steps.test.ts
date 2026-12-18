@@ -162,7 +162,31 @@ describe("taskSteps：其他規則", () => {
       const step = stepOf(taskSteps(t, null, [], null, NOW), s.key);
       expect(step.selectable).toBe(clickable(s));
     }
-    expect(clickable({ key: "ship", status: "ahead", count: 0, redo: false, reason: null, rounds: [] })).toBe(false);
+    expect(clickable({ key: "ship", status: "ahead", count: 0, redo: false, reason: null, byChildren: false, rounds: [] })).toBe(false);
+  });
+  it("主任務的實作、審查、驗證可以點，說明文字不變", () => {
+    const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
+    const steps = taskSteps(t, null, [kid(true), kid(false, true)], withUi, NOW);
+    for (const k of ["implement", "review", "verify"]) {
+      expect(stepOf(steps, k).selectable).toBe(true);
+      expect(stepOf(steps, k).status).toBe("skipped");
+      expect(stepOf(steps, k).note).toBe("子任務 1／2，1 個在跑");
+    }
+    expect(stepOf(steps, "ship").selectable).toBe(false);
+    expect(stepOf(steps, "triage").selectable).toBe(true);
+  });
+  it("子任務全部上線：三站仍是走過，也能點", () => {
+    const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
+    const steps = taskSteps(t, null, [kid(true), kid(true)], withUi, NOW);
+    expect(stepOf(steps, "review").status).toBe("walked");
+    expect(stepOf(steps, "review").selectable).toBe(true);
+  });
+  it("非主任務：byChildren 全是假，三站可不可以點不變", () => {
+    const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格" });
+    const states = stationStates(t, null).stations;
+    expect(states.every((s) => !s.byChildren)).toBe(true);
+    const steps = taskSteps(t, null, [], withUi, NOW);
+    for (const k of ["implement", "review", "verify"]) expect(stepOf(steps, k).selectable).toBe(false);
   });
   it("跑了多久寫進 note", () => {
     const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作", state: "running", since: "2026-12-17T10:05:00Z" });
