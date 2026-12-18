@@ -62,9 +62,9 @@ function useNow(stop: boolean): number {
 
 // only：只列那幾類，進度與已完成幾項也只算那幾類。不給就是全部七類。
 // compact：不畫品牌字與 repo、不撐滿視窗，詳細不分組。title：讀取中的標題，預設沿用「正在讀取工廠」。
-// 失敗與額度用完的標題不受 title 影響。
-export function LoadingScreen(props: { state: LoadState; only?: LoadKey[]; compact?: boolean; title?: string }): ReactNode {
-  const { state, compact, title } = props;
+// 失敗與額度用完的標題不受 title 影響。noTip：不畫底下輪播的名詞說明。
+export function LoadingScreen(props: { state: LoadState; only?: LoadKey[]; compact?: boolean; title?: string; noTip?: boolean }): ReactNode {
+  const { state, compact, title, noTip } = props;
   // compact 沒給 only：列 state 帶的每一項。這幾項多半不在擋住進入的那四類裡，不然百分比永遠是 0。
   const only = props.only ?? (compact ? state.lines.map((l) => l.key) : undefined);
   const now = useNow(state.failed);
@@ -95,7 +95,7 @@ export function LoadingScreen(props: { state: LoadState; only?: LoadKey[]; compa
           </div>
         ) : null}
         {state.failed ? <div className="failnote">{FAIL_NOTE}</div> : null}
-        <Tip />
+        {noTip ? null : <Tip />}
       </div>
     </div>
   );
