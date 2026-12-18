@@ -1,5 +1,5 @@
 import { Button } from "@mantine/core";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
@@ -14,6 +14,7 @@ import { taskSteps, type StepKey } from "../task/steps.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
 import type { SpecRef } from "./MobileHome.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
+import { MobileStepFloat } from "./MobileStepFloat.tsx";
 import { initialStep, MobileStepper, StepContent } from "./MobileStepper.tsx";
 import { MobileTaskHead } from "./MobileTaskHead.tsx";
 import { MobileTaskLists } from "./MobileTaskLists.tsx";
@@ -98,6 +99,8 @@ function TaskBody({
   const steps = useMemo(() => taskSteps(task, parent, kids, null, now), [task, parent, kids, now]);
   // 選著哪一步：一定有一站。一進頁面是等你決定的站。按另一步換過去，按已選著的不變。不寫進網址。
   const [selected, setSelected] = useState<StepKey>(() => initialStep(task, steps, states));
+  const stepperRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const selectedStation = stationOfStep(selected);
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
   const [seen, setSeen] = useState<StationKey>(current);
@@ -152,8 +155,13 @@ function TaskBody({
       ) : (
         failed ?? (
           <>
-            <MobileStepper steps={steps} selected={selected} onSelect={setSelected} idPrefix="m-" />
-            <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} />
+            <div ref={stepperRef}>
+              <MobileStepper steps={steps} selected={selected} onSelect={setSelected} idPrefix="m-" />
+            </div>
+            <div ref={contentRef}>
+              <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} />
+            </div>
+            <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={setSelected} contentRef={contentRef} />
           </>
         )
       )}
