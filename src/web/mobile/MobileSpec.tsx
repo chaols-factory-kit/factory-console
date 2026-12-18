@@ -90,7 +90,10 @@ export function MobileSpec({
   // 規格對到的那一筆已關，打開時讀它的關係一次。輪詢不觸發。
   const issue = feature?.issue ?? null;
   const issueClosed = issue !== null && tasks?.some((t) => t.number === issue && t.state === "closed") === true;
-  const closedRel = useClosedRelations(relations, issueClosed && issue !== null ? [issue] : [], issueClosed ? `spec:${name}:${issue}` : null);
+  const closedRel = useClosedRelations(relations, issueClosed && issue !== null ? [issue] : [], issueClosed ? `spec:${name}:${issue}` : null, {
+    paused: banners?.quota?.state === "out",
+    baseMs: banners?.intervalMs ?? POLL_INTERVAL_MS,
+  });
   const outerRetry = useRelationsRetry();
 
   const load = useCallback(async (): Promise<SpecFeature | null> => {

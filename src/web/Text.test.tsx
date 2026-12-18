@@ -5,6 +5,86 @@ import { rewriteEvidenceSrc, Text } from "./Text.tsx";
 const render = (md: string, pull?: number): string =>
   renderToStaticMarkup(pull === undefined ? <Text>{md}</Text> : <Text pull={pull}>{md}</Text>);
 
+describe("Text：註腳與連結", () => {
+  const md = "字[^1]。\n\n[外部](https://example.com)\n\n[^1]: 說明";
+  const hrefs = (html: string): string[] => [...html.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+
+  it("註腳參照與返回連結留在頁面內，沒有 target", () => {
+    const anchors = hrefs(render(md)).filter((a) => /href="#/.test(a));
+    expect(anchors.length).toBe(2);
+    for (const a of anchors) expect(a).not.toMatch(/target=/);
+  });
+
+  it("外部連結仍開新分頁", () => {
+    const ext = hrefs(render(md)).find((a) => a.includes("example.com")) ?? "";
+    expect(ext).toContain('target="_blank"');
+  });
+
+  it("兩個 Text 的 id 不重複，# 連結的目標在同一個 Text 裡", () => {
+    const html = renderToStaticMarkup(
+      <>
+        <Text>{md}</Text>
+        <Text>{md}</Text>
+      </>,
+    );
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    const parts = html.split('<div class="text">').slice(1);
+    expect(parts.length).toBe(2);
+    for (const part of parts) {
+      for (const m of part.matchAll(/href="#([^"]+)"/g)) {
+        expect(part).toContain(`id="${m[1]}"`);
+      }
+    }
+  });
+
+  it("大標 5、6、分隔線、刪除線照樣畫出", () => {
+    const html = render("##### a\n\n###### b\n\n---\n\n~~x~~");
+    for (const t of ["<h5", "<h6", "<hr", "<del"]) expect(html).toContain(t);
+  });
+});
+
+describe("Text：待辦清單", () => {
+  const items = (html: string): string[] => [...html.matchAll(/<li [^>]*task-list-item[^>]*>/g)].map((m) => m[0]);
+
+  it("未勾選與已勾選：只有已勾選帶 task-done，input 都是 disabled，文字在 task-text", () => {
+    const html = render("- [ ] a\n- [x] b");
+    const lis = items(html);
+    expect(lis.length).toBe(2);
+    expect(lis[0]).not.toContain("task-done");
+    expect(lis[1]).toContain("task-done");
+    expect([...html.matchAll(/<input [^>]*>/g)].every((m) => m[0].includes("disabled"))).toBe(true);
+    expect(html).toContain('<span class="task-text">a</span>');
+    expect(html).toContain('<span class="task-text">b</span>');
+  });
+
+  it("巢狀待辦：子 ul 在 task-text 外面，子項目也是 task-list-item", () => {
+    const html = render("- [x] 父\n  - [ ] 子");
+    expect(items(html).length).toBe(2);
+    const text = html.match(/<span class="task-text">([\s\S]*?)<\/span>/)?.[1] ?? "";
+    expect(text).toContain("父");
+    expect(text).not.toContain("<ul");
+    expect(html).toMatch(/<\/span><ul class="contains-task-list">/);
+  });
+
+  it("後面沒有字：不報錯（remark-gfm 不把它當待辦，照一般項目畫）", () => {
+    const html = render("- [ ] ");
+    expect(html).toContain("<li>");
+    expect(html).not.toContain("task-text");
+  });
+
+  it("鬆散清單：input 在 p 裡，找不到頂層 input 就照舊畫，不報錯", () => {
+    const html = render("- [ ] a\n\n- [x] b");
+    expect(items(html).length).toBe(2);
+  });
+
+  it("一般清單的 li 沒有 task-text", () => {
+    const html = render("- a\n- b");
+    expect(html).not.toContain("task-text");
+    expect(html).toContain("<li>a</li>");
+  });
+});
+
 describe("Text：shortPaths", () => {
   const table = "| 檔 |\n|---|\n| `a/b/c.png` |\n\n`x/y.png`\n\n| 檔 |\n|---|\n| `plain.png` |";
   const short = (md: string): string => renderToStaticMarkup(<Text shortPaths>{md}</Text>);

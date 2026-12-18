@@ -3,6 +3,8 @@ import { useMemo, type ReactNode } from "react";
 import type { Comment, Task } from "../../shared/model.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
+import { LoadingScreen } from "../load/LoadingScreen.tsx";
+import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import { shownState } from "../map/cardState.ts";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
@@ -147,9 +149,27 @@ function TaskBody({ task, tasks, relations, repo }: { task: Task; tasks: Task[];
       </Button>
     </>
   ) : null;
+  const back = <Back to={task.state === "closed" ? "done" : "line"} />;
+  // 讀取中：Back 之下整塊換成一個讀取畫面，不是每一節各一個。
+  if (fullPending && full.load !== null) {
+    return (
+      <div className="m-task">
+        {back}
+        <LoadingScreen state={full.load} only={TASK_LOAD_KEYS} />
+      </div>
+    );
+  }
+  if (full.state === "not-found") {
+    return (
+      <div className="m-task">
+        {back}
+        <p>找不到 #{task.number}</p>
+      </div>
+    );
+  }
   return (
     <div className="m-task">
-      <Back to={task.state === "closed" ? "done" : "line"} />
+      {back}
       <h2 className="m-task-title">
         <code className="m-task-num">#{task.number}</code> {task.title}
       </h2>

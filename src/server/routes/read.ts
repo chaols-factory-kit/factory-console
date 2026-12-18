@@ -54,7 +54,7 @@ export interface LineContext {
 // 預覽情境 ?seed-cache=<編號> 用的固定過去時間。只有 seed 模式才讀那個參數。
 export const SEED_CACHE_AT = "2026-12-04T11:30:00.000Z";
 
-function seedCacheNumber(source: Source | undefined, raw: string | undefined): number | undefined {
+export function seedCacheNumber(source: Source | undefined, raw: string | undefined): number | undefined {
   return source === "seed" && raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
@@ -83,7 +83,7 @@ function toWaitingNote(
   };
 }
 
-function toTask(
+export function toTask(
   issue: IssueRef,
   timeline: Awaited<ReturnType<ReadSource["getTimeline"]>>,
   pulls: PullInfo[],
@@ -155,7 +155,7 @@ function toTask(
 }
 
 // 預覽 ?seed-fail=queue：只有 seed 模式才讀，github 模式連看都不看。
-function queueReader(reader: ReadSource, source: Source | undefined, raw: string | undefined): ReadSource {
+export function queueReader(reader: ReadSource, source: Source | undefined, raw: string | undefined): ReadSource {
   return source === "seed" && seedFailsQueue(raw) ? failSeedQueue(reader) : reader;
 }
 
@@ -364,9 +364,9 @@ export function registerReadRoutes(
     if (!reader || !line) return c.text("找不到", 404);
     const number = Number(c.req.param("number"));
     try {
-      const [issues, pulls, specs] = await Promise.all([reader.listTasks(), reader.listPulls(), reader.listSpecFiles()]);
-      const issue = issues.find((i) => i.number === number);
-      if (!issue) return c.text("找不到", 404);
+      const [found, pulls, specs] = await Promise.all([reader.getTask(number), reader.listPulls(), reader.listSpecFiles()]);
+      if (found.kind !== "found") return c.text("找不到", 404);
+      const issue = found.issue;
       const queue = await readQueueInput(queueReader(reader, source, c.req.query("seed-fail")), [issue], pulls);
       const task = toTask(issue, await reader.getTimeline(number), pulls, specs, line, line.traces(), queue);
       return c.json(number === seedCacheNumber(source, c.req.query("seed-cache")) ? { ...task, cached_at: SEED_CACHE_AT } : task);

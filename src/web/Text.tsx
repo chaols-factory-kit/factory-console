@@ -1,4 +1,4 @@
-import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext } from "react";
+import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
@@ -81,12 +81,29 @@ export function Text({
   spec?: boolean;
   shortPaths?: boolean;
 }): ReactNode {
+  const clobberPrefix = `${useId()}-`;
   return (
     <div className="text">
       <Markdown
+        remarkRehypeOptions={{ clobberPrefix }}
         remarkPlugins={spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
         components={{
-          ...(spec ? { h1: heading(1), h2: heading(2), h3: heading(3), h4: heading(4) } : {}),
+          ...(spec
+            ? { h1: heading(1), h2: heading(2), h3: heading(3), h4: heading(4) }
+            : {
+                // 註腳標題的 id 是固定的 footnote-label，不吃 clobberPrefix。加前綴才不會在同一頁撞。
+                h2: ({ id, children: kids }: { id?: string; children?: ReactNode }) => (
+                  <h2 id={id === "footnote-label" ? `${clobberPrefix}footnote-label` : id}>{kids}</h2>
+                ),
+              }),
+          section: ({ children: kids, node: _node, ...attrs }) => {
+            const labelled = attrs["aria-labelledby"];
+            return (
+              <section {...attrs} aria-labelledby={labelled === "footnote-label" ? `${clobberPrefix}footnote-label` : labelled}>
+                {kids}
+              </section>
+            );
+          },
           table: ({ children: kids }) => (
             <div className="text-scroll">
               <table>{kids}</table>
@@ -101,6 +118,24 @@ export function Text({
                 ),
               }
             : {}),
+          li: ({ className, children: kids, node: _node, ...attrs }) => {
+            const all = Children.toArray(kids);
+            const isTask = /\btask-list-item\b/.test(className ?? "");
+            const input = all.find((k) => isValidElement(k) && k.type === "input") as ReactElement<{ checked?: boolean }> | undefined;
+            if (!isTask || input === undefined) return <li {...attrs} className={className}>{kids}</li>;
+            const nested = all.filter((k) => isValidElement(k) && (k.type === "ul" || k.type === "ol"));
+            const text = all
+              .filter((k) => k !== input && !nested.includes(k))
+              .map((k, i) => (i === 0 && typeof k === "string" ? k.trimStart() : k));
+            const done = input.props.checked === true;
+            return (
+              <li {...attrs} className={done ? `${className} task-done` : className}>
+                {input}
+                <span className="task-text">{text}</span>
+                {nested}
+              </li>
+            );
+          },
           pre: ({ children: kids }) => {
             const only = Children.toArray(kids)[0];
             return isMermaid(only) ? <>{kids}</> : <pre>{kids}</pre>;
@@ -115,8 +150,16 @@ export function Text({
             if (VIDEO.test(url)) return <video src={url} controls />;
             return <img src={url} alt={alt ?? ""} />;
           },
-          a: ({ href, children: kids }) => {
+          a: ({ href, children: kids, ...rest }) => {
             const url = typeof href === "string" ? href : "";
+            if (url.startsWith("#")) {
+              const { node: _node, ...attrs } = rest as Record<string, unknown>;
+              return (
+                <a {...attrs} href={url}>
+                  {kids}
+                </a>
+              );
+            }
             const internal = url.startsWith("/api/pulls/");
             return (
               <a href={url} rel="noreferrer noopener" {...(internal ? {} : { target: "_blank" })}>

@@ -626,6 +626,12 @@ export type LoadEvent =
   | { type: "tasks"; tasks: Task[] } // ready 之後，規格檔案與動作紀錄都讀完，補完整的任務清單
   | { type: "relations"; body: RelationsResponse };
 
+// /api/tasks/:number/load 一行一個。進度四種同 LoadEvent，結尾是 task 或 not-found。
+export type TaskLoadEvent =
+  | Extract<LoadEvent, { type: "run" | "count" | "done" | "fail" }>
+  | { type: "task"; task: Task }
+  | { type: "not-found" };
+
 // /api/poll 的回應。首頁每 10 秒重讀一次。
 export interface GoneEntry {
   number: number;

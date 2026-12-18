@@ -2036,52 +2036,156 @@
 }
 .three-col-mid .text blockquote {
   margin: 0 0 1.2em;
-  padding: 2px 0 2px 18px;
-  border-left: 3px solid var(--mantine-primary-color-filled);
 }
 .three-col-mid .text blockquote p {
   margin: 0;
 }
 .three-col-mid .text code {
   font: 0.84em/1.5 ui-monospace, Menlo, Consolas, monospace;
+}
+.three-col-mid .text-scroll {
+  margin: 0 0 1.4em;
+}
+.three-col-mid .text-scroll table {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.three-col-mid .text-scroll th {
+  font-size: 13px;
+}
+/* 元件外觀（markdown-elements 第 1 塊）。每一個 Text 都有，中間欄只另外加上面的尺寸。畫面稿：specs/markdown-elements/ui/ */
+.text blockquote {
+  padding: 2px 0 2px 18px;
+  border-left: 3px solid var(--mantine-primary-color-filled);
+}
+.text code {
   background: var(--mantine-color-default-hover);
   padding: 2px 5px;
   border-radius: 4px;
 }
-.three-col-mid .text pre {
-  overflow-x: auto;
+.text pre {
   min-width: 0;
   background: var(--mantine-color-default-hover);
   padding: 14px;
   border-radius: 8px;
 }
-.three-col-mid .text pre code {
+.text pre code {
   background: none;
   padding: 0;
 }
-.three-col-mid .text-scroll {
+.text-scroll {
   overflow-x: auto;
   min-width: 0;
-  margin: 0 0 1.4em;
 }
-.three-col-mid .text-scroll table {
+.text-scroll table {
   border-collapse: collapse;
-  font-size: 15px;
-  line-height: 1.7;
   width: 100%;
 }
-.three-col-mid .text-scroll th,
-.three-col-mid .text-scroll td {
+.text-scroll th,
+.text-scroll td {
   text-align: left;
   vertical-align: top;
   padding: 9px 12px 9px 0;
   border-bottom: 1px solid var(--mantine-color-default-border);
   min-width: 5.5em;
 }
-.three-col-mid .text-scroll th {
-  font-size: 13px;
+.text-scroll th {
   color: var(--mantine-color-dimmed);
   font-weight: 600;
+}
+.text h5 {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 1.6em 0 0.4em;
+  font-weight: 600;
+}
+.text h6 {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 1.6em 0 0.4em;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+.text hr {
+  border: 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+  margin: 2em 0;
+}
+.text img {
+  border-radius: 6px;
+}
+.text a {
+  color: var(--mantine-primary-color-filled);
+}
+.text del {
+  color: var(--mantine-color-dimmed);
+}
+.text section[data-footnotes] {
+  margin-top: 2.4em;
+  padding-top: 0.8em;
+  border-top: 1px solid var(--mantine-color-default-border);
+  font-size: 0.86em;
+  color: var(--mantine-color-dimmed);
+}
+.text section[data-footnotes] h2 {
+  font-size: 0.9em;
+  margin: 0 0 0.4em;
+  color: var(--mantine-color-dimmed);
+}
+.text section[data-footnotes] ol {
+  margin: 0;
+}
+.text sup a {
+  font-size: 0.8em;
+  text-decoration: none;
+  color: var(--mantine-primary-color-filled);
+  padding: 0 0.1em;
+}
+.text a[data-footnote-backref] {
+  text-decoration: none;
+  margin-left: 0.3em;
+}
+/* 待辦清單（markdown-elements 第 2 塊）。畫面稿：specs/markdown-elements/ui/ */
+.text ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.text li.task-list-item {
+  position: relative;
+  padding-left: 1.6em;
+  margin: 0.35em 0;
+}
+.text li.task-list-item > input {
+  appearance: none;
+  position: absolute;
+  left: 0;
+  top: 0.42em;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+  border: 1.5px solid var(--mantine-color-dimmed);
+  border-radius: 4px;
+  background: transparent;
+  pointer-events: none;
+}
+.text li.task-list-item > input:checked {
+  background: var(--mantine-color-green-filled);
+  border-color: var(--mantine-color-green-filled);
+}
+.text li.task-list-item > input:checked::after {
+  content: "";
+  position: absolute;
+  left: 0.3em;
+  top: 0.08em;
+  width: 0.28em;
+  height: 0.55em;
+  border: solid var(--mantine-color-white);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.text .task-done > .task-text {
+  color: var(--mantine-color-dimmed);
+  text-decoration: line-through;
 }
 .handling-tab[aria-selected="true"] {
   font-weight: 600;
