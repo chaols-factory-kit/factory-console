@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Comment, Relations, Task } from "../../shared/model.ts";
 import { RelationsNoticeContext } from "../relations/RelationsNoticeContext.ts";
-import type { RelationsState } from "../relations/useRelations.ts";
+import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MobileTask, sortedComments, type MobileTaskProps } from "./MobileTask.tsx";
 
@@ -70,7 +70,20 @@ const loaded = (r: Record<number, Relations>): RelationsState => ({ phase: "load
 
 function props(over: Partial<MobileTaskProps> & { task?: Task } = {}): MobileTaskProps {
   const task = over.task ?? mk(5);
-  return { tasks: [task], number: task.number, raw: String(task.number), failure: null, relations: loaded({ [task.number]: rel() }), repo: "acme/widgets", onRetry: () => {}, ...over };
+  const relations = over.relations ?? loaded({ [task.number]: rel() });
+  return {
+    tasks: [task],
+    number: task.number,
+    raw: String(task.number),
+    failure: null,
+    relations,
+    relation: relationOf(relations, task.number),
+    repo: "acme/widgets",
+    specs: [],
+    now: "2026-01-10T09:30:00Z",
+    onRetry: () => {},
+    ...over,
+  };
 }
 
 const sec = (host: HTMLElement, k: string): HTMLDetailsElement => host.querySelector<HTMLDetailsElement>(`details[data-section="${k}"]`)!;
@@ -88,29 +101,14 @@ describe("手機任務頁：關係提示列", () => {
 });
 
 describe("手機任務頁：第一屏", () => {
-  it("只有編號、標題、等級、現在在哪一站、在等什麼", async () => {
+  it("頂端有編號、標題、等級、狀態那一行（頂端的細節在 MobileTaskHead.test.tsx）", async () => {
     const host = await render(<MobileTask {...props({ task: mk(5, { title: "改按鈕" }) })} />);
     const t = host.textContent!;
     expect(t).toContain("#5");
     expect(t).toContain("改按鈕");
     expect(t).toContain("一般");
-    expect(t).toContain("實作");
-    expect(t).toContain("沒有在等人");
+    expect(host.querySelector("[data-part='task-head'] [data-part='status']")).not.toBeNull();
     expect(host.querySelector(".handling-kind, .age-badge, [data-block]")).toBeNull();
-  });
-
-  it("等廠主時寫廠主要做什麼，多條用頓號", async () => {
-    const task = mk(5);
-    task.line.waiting = ["要你核准需求", "要你看證據"];
-    const host = await render(<MobileTask {...props({ task })} />);
-    expect(host.textContent).toContain("要你核准需求、要你看證據");
-  });
-
-  it("排隊中被別筆擋住寫在等 #N", async () => {
-    const task = mk(5, { place: { box: "實作", state: "queued", since: "2026-01-10T09:00:00Z", blocker_station: "實作" } as never });
-    const blocker = mk(3);
-    const host = await render(<MobileTask {...props({ task, tasks: [task, blocker], relations: loaded({ 5: rel({ blocked_by: [3] }), 3: rel() }) })} />);
-    expect(host.textContent).toContain("在等 #3");
   });
 
   it("等級是 null 與 conflict 各寫各的", async () => {
@@ -133,7 +131,7 @@ describe("手機任務頁：第一屏", () => {
     expect(first.getAttribute("href")).toBe("#/m/line");
   });
 
-  it("已關的寫已關閉，返回連已完成，在等一律沒有", async () => {
+  it("已關的狀態那一行寫已關掉，返回連已完成", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ndjson({ type: "task", task: mk(5) })));
     const task = mk(5, { state: "closed", place: null, slim: true } as never);
     task.line.waiting = ["不該出現"];
@@ -141,9 +139,7 @@ describe("手機任務頁：第一屏", () => {
     const back = host.querySelector(".m-task")!.firstElementChild as HTMLAnchorElement;
     expect(back.textContent).toBe("‹ 已完成");
     expect(back.getAttribute("href")).toBe("#/m/done");
-    expect(host.textContent).toContain("已關閉");
-    expect(host.textContent).toContain("沒有在等人");
-    expect(host.textContent).not.toContain("不該出現");
+    expect(host.querySelector("[data-part='status']")!.textContent).toBe("已關掉");
   });
 });
 
@@ -226,9 +222,10 @@ describe("手機任務頁：三個收合區塊", () => {
 });
 
 describe("手機任務頁：只讀", () => {
-  it("沒有 button、form、textarea、input；不 import 動作紀錄與 log", async () => {
+  it("只有頂端狀態那一行一個 button；沒有 form、textarea、input；不 import 動作紀錄與 log", async () => {
     const host = await render(<MobileTask {...props()} />);
-    expect(host.querySelector("button, form, textarea, input, select")).toBeNull();
+    expect(host.querySelector("form, textarea, input, select")).toBeNull();
+    expect([...host.querySelectorAll("button")].map((b) => b.getAttribute("data-part"))).toEqual(["status"]);
     const src = readFileSync("src/web/mobile/MobileTask.tsx", "utf8");
     for (const name of ["StationTabs", "Ask", "ActionDock", "ContainerLog"]) expect(src, name).not.toMatch(new RegExp(`import[^\\n]*\\b${name}\\b`));
   });

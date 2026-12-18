@@ -43,7 +43,7 @@ import { MobileAnswer } from "./mobile/MobileAnswer.tsx";
 import { MobileDone } from "./mobile/MobileDone.tsx";
 import type { MobileBannersProps } from "./mobile/MobileBanners.tsx";
 import { MobileLine } from "./mobile/MobileLine.tsx";
-import { MobileHome, useSpecRefs } from "./mobile/MobileHome.tsx";
+import { MobileHome, useSpecRefs, type SpecRef } from "./mobile/MobileHome.tsx";
 import { MobileActionPage } from "./mobile/MobileActionPage.tsx";
 import { MobileDispatch } from "./mobile/MobileDispatch.tsx";
 import { MobileNewTask } from "./mobile/MobileNewTask.tsx";
@@ -107,6 +107,10 @@ function TaskRoute(props: {
     />
   );
 }
+
+// 手機任務頁的規格清單：App 這一層沒有現成的，useSpecRefs 一掛上就多一個 /api/specs 請求，
+// 進頁不准有新請求（R6.5）。規格那一站用到它的那一塊（B）自己決定怎麼取。
+const NO_SPECS: SpecRef[] = [];
 
 // 手機首頁用 useLoad 讀到的同一份 tasks。擋住進入的那一類失敗，就寫失敗與原因。
 function MobileHomeRoute({
@@ -407,7 +411,10 @@ function AppBody(): ReactNode {
           raw={rawRoute.raw}
           failure={mobileFailure(load)}
           relations={relations}
+          relation={rawRoute.number === null ? undefined : relationOf(relations, rawRoute.number)}
           repo={ready?.info.repo ?? ""}
+          specs={NO_SPECS}
+          now={mobileNow}
           onRetry={() => window.location.reload()}
           {...(pending && (direct.phase === "loading" || direct.phase === "failed" || direct.phase === "not-found")
             ? { direct: { phase: direct.phase, load: direct.load, reason: direct.reason, retry: direct.retry } }

@@ -738,6 +738,40 @@ button.m-status-card {
   min-height: 44px;
 }
 
+/* 頂端：狀態那一行、GitHub、主任務同一列，窄了就折行。 */
+.m-task-head-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.m-task-status {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.m-task-parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.m-task-cache {
+  margin: 4px 0;
+}
+
+.m-task-facts dd {
+  overflow-wrap: anywhere;
+}
+
 .m-task .m-task-retry {
   height: auto;
   min-height: 44px;
