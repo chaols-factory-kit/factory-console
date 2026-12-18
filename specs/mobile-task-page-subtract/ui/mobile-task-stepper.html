@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機任務頁（減法）方案</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #f1f3f5; color: #212529; }
+  .bar { padding: 8px; background: #fff; border-bottom: 1px solid #dee2e6; display: flex; gap: 6px; flex-wrap: wrap; }
+  .bar button { min-height: 44px; padding: 0 12px; border: 1px solid #adb5bd; background: #fff; border-radius: 6px; }
+  .bar button[aria-pressed="true"] { background: #228be6; color: #fff; border-color: #228be6; }
+  .phone { max-width: 390px; margin: 12px auto; background: #fff; padding: 12px; box-sizing: border-box; overflow-wrap: anywhere; }
+  .back { display: inline-block; min-height: 44px; line-height: 44px; color: #228be6; text-decoration: none; }
+  h2 { margin: 0 0 6px; font-size: 18px; }
+  code { font-family: ui-monospace, monospace; background: #f1f3f5; padding: 0 4px; border-radius: 4px; }
+  .status { display: block; width: 100%; min-height: 44px; text-align: left; border: 1px solid #ced4da; background: #f8f9fa; border-radius: 6px; padding: 6px 10px; font-weight: 600; }
+  .links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
+  .links a { min-height: 44px; line-height: 44px; color: #228be6; }
+  .notice { background: #fff3bf; padding: 6px 10px; border-radius: 6px; margin: 6px 0; }
+  dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0; }
+  dl.facts dt { color: #868e96; } dl.facts dd { margin: 0; }
+  details.body { border: 1px solid #dee2e6; border-radius: 6px; margin: 8px 0; }
+  details.body summary { min-height: 44px; line-height: 44px; padding: 0 10px; cursor: pointer; }
+  details.body div { padding: 0 10px 10px; }
+  ol.rail { list-style: none; margin: 12px 0; padding: 0; }
+  ol.rail li { position: relative; padding-left: 36px; }
+  ol.rail li::before { content: ""; position: absolute; left: 11px; top: 28px; bottom: -4px; width: 2px; background: #ced4da; }
+  ol.rail li:last-child::before { display: none; }
+  ol.rail li[data-walked="true"]::before { background: #228be6; }
+  .dot { position: absolute; left: 0; top: 8px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #adb5bd; text-align: center; line-height: 20px; font-size: 13px; background: #fff; box-sizing: border-box; }
+  .dot.walked { background: #228be6; border-color: #228be6; color: #fff; }
+  .dot.running { border-color: #228be6; color: #228be6; box-shadow: 0 0 0 3px #d0ebff; }
+  .dot.waiting { border-color: #f08c00; color: #f08c00; }
+  .dot.failed { background: #fa5252; border-color: #fa5252; color: #fff; }
+  .dot.skipped { border-style: dashed; color: #adb5bd; }
+  .step { display: block; width: 100%; min-height: 44px; text-align: left; background: none; border: 0; padding: 6px 4px; font: inherit; }
+  .step[aria-expanded="true"] { font-weight: 700; background: #f1f3f5; border-radius: 6px; }
+  .step[aria-disabled="true"] { color: #adb5bd; }
+  .note { display: block; font-weight: 400; color: #495057; font-size: 13px; }
+  .panel { margin: 0 0 10px; padding: 8px 4px 8px 4px; border-left: 3px solid #dee2e6; }
+  .panel h4 { margin: 8px 0 2px; font-size: 14px; }
+  .cmt { background: #f8f9fa; border-radius: 6px; padding: 6px 8px; margin: 4px 0; font-size: 14px; }
+  .cmt small { color: #868e96; display: block; }
+  .go { display: block; min-height: 44px; line-height: 44px; text-align: center; background: #f08c00; color: #fff; border-radius: 6px; text-decoration: none; margin: 8px 0; }
+  .link { display: inline-block; min-height: 44px; line-height: 44px; color: #228be6; }
+  h3 { font-size: 15px; margin: 16px 0 4px; }
+  .sub { display: block; min-height: 44px; padding: 6px 0; border-bottom: 1px solid #f1f3f5; color: inherit; text-decoration: none; }
+  .sub small { color: #868e96; display: block; }
+  .tag { font-size: 12px; color: #495057; background: #e9ecef; border-radius: 4px; padding: 0 6px; margin-left: 4px; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="phone" id="phone"></div>
+<script>
+// 全部是寫死的假資料。方案不連任何東西。
+const SC = {
+  normal: {
+    label: "一般：實作中、子任務、有留言",
+    title: "手機版任務頁改成跟電腦版一樣，用減法拿掉手機不需要的",
+    num: 1932, parent: 1900, status: "實作，跑了 12 分鐘", cache: "", moved: "",
+    severity: "一般", kind: "功能", who: "工人", pr: "PR #1940　CI pending", blockedBy: ["#1927"],
+    steps: [
+      ["body", "walked", "內文", ""], ["triage", "walked", "分辨", ""], ["spec", "walked", "規格", "三道都核准"],
+      ["implement", "running", "實作", "跑了 12 分鐘"], ["review", "ahead", "審查", ""], ["verify", "ahead", "驗證", ""],
+      ["ship", "ahead", "上線", ""]
+    ],
+    open: "implement",
+    body: "廠主原話：我想討論一下手機版的任務頁……（內文全文）",
+    panels: {
+      implement: { text: "PR #1940 開著，CI 跑中。", comments: [["12-18 07:40", "工人：開始實作，先做頂端。"]] },
+      triage: { text: "判斷：複雜，要先寫規格。格：好撤銷 × 小範圍。", comments: [["12-18 07:01", "分辨站：類型 feature，路線複雜。"]] },
+      spec: { text: "", comments: [], spec: true }
+    },
+    subs: [["#1941 第 1 塊：頂端", "已完成"], ["#1942 第 2 塊：步驟列", "實作中"]],
+    blocks: ["#1950 手機版設定頁"],
+    decisions: [["12-18 07:05", "廠主核准規格：requirements"]]
+  },
+  waiting: {
+    label: "等你決定：審查關卡",
+    title: "任務 B",
+    num: 1950, parent: null, status: "審查，等你決定", cache: "", moved: "",
+    severity: "重要", kind: "錯誤修正", who: "等你", pr: "PR #1951　CI success", blockedBy: [],
+    steps: [
+      ["body", "walked", "內文", ""], ["triage", "walked", "分辨", ""], ["spec", "skipped", "規格", "不用走"],
+      ["implement", "walked", "實作", ""], ["review", "waiting", "審查", "等你決定"], ["verify", "ahead", "驗證", ""],
+      ["ship", "ahead", "上線", ""]
+    ],
+    open: "review",
+    body: "按下去沒反應。",
+    panels: { review: { text: "風險說明 3 點：1. 動到授權……", comments: [["12-18 08:10", "審查站：標了 3 點。"]] } },
+    subs: [], blocks: [], decisions: [], go: ["去手機版關卡頁", "#/m/review/1950"]
+  },
+  failed: {
+    label: "極端：標題很長、工人失敗、主任務、快取、剛移走",
+    title: "這是一個非常非常長的標題，用來確認手機上會折行而不是截斷也不會撐出橫向捲軸，ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+    num: 1999, parent: 1900, status: "實作，工人失敗，要重走，第 3 輪", cache: "這是快取的資料，已過 20 分鐘，可以更新", moved: "任務剛移到審查",
+    severity: "一般", kind: "雜務", who: "工人", pr: "還沒有 PR", blockedBy: ["#1927", "#1928", "#1929"],
+    steps: [
+      ["body", "walked", "內文", ""], ["triage", "walked", "分辨", ""], ["spec", "skipped", "規格", "不用走"],
+      ["implement", "failed", "實作", "第 3 輪，要重走，工人失敗：很長的原因很長的原因很長的原因很長的原因"], ["review", "ahead", "審查", ""],
+      ["verify", "ahead", "驗證", ""], ["ship", "ahead", "上線", ""]
+    ],
+    open: "implement", body: "", panels: { implement: { text: "第 3 輪失敗。", comments: [] } },
+    subs: Array.from({ length: 12 }, (_, i) => [`#20${i} 很多筆子任務的第 ${i + 1} 筆`, "實作中"]),
+    blocks: ["#2100", "#2101"], decisions: Array.from({ length: 8 }, (_, i) => [`12-1${i} 09:00`, "廠主決定了一件事"])
+  },
+  empty: {
+    label: "極端：什麼都沒有",
+    title: "空任務", num: 2000, parent: null, status: "分辨，排隊中", cache: "", moved: "",
+    severity: "還沒有人標等級", kind: "還沒分類", who: "工人", pr: "還沒有 PR", blockedBy: [],
+    steps: [["body", "walked", "內文", ""], ["triage", "queued", "分辨", "排隊中"], ["spec", "ahead", "規格", ""], ["implement", "ahead", "實作", ""], ["review", "ahead", "審查", ""], ["verify", "ahead", "驗證", ""], ["ship", "ahead", "上線", ""]],
+    open: "triage", body: "", panels: { triage: { text: "", comments: [] } }, subs: [], blocks: [], decisions: []
+  }
+};
+const MARK = { walked: "✓", running: "●", queued: "…", waiting: "!", failed: "✕", skipped: "–", ahead: "" };
+let cur = "normal", open = null, decOpen = false, bodyOpen = false;
+
+function render() {
+  const s = SC[cur];
+  if (open === null) open = s.open;
+  const rail = s.steps.map(([k, st, name, note]) => {
+    const ok = !(st === "ahead" || st === "skipped") || (k === "spec" && st === "skipped");
+    const exp = open === k;
+    let panel = "";
+    if (exp) {
+      if (k === "body") panel = `<div class="panel">${s.body === "" ? "沒有內文" : s.body}</div>`;
+      else if (k === "spec") panel = `<div class="panel">${st === "skipped" ? "這筆任務沒有規格。" : "規格三份文件在規格頁看。"}${st === "skipped" ? "" : '<br><a class="link" href="#">去手機版規格頁</a>'}</div>`;
+      else {
+        const p = (s.panels || {})[k] || { text: "", comments: [] };
+        const cm = p.comments.length ? "<h4>這一站的留言</h4>" + p.comments.map(([t, b]) => `<div class="cmt"><small>${t}</small>${b}</div>`).join("") : "";
+        const go = st === "waiting" && s.go ? `<a class="go" href="#">${s.go[0]}</a>` : "";
+        panel = `<div class="panel">${p.text || "這一站沒有內容。"}${cm}${go}</div>`;
+      }
+    }
+    return `<li data-walked="${st === "walked"}"><span class="dot ${st}" aria-hidden="true">${MARK[st]}</span>
+      <button class="step" aria-expanded="${exp}" aria-disabled="${!ok}" data-k="${k}">${name}${note ? `<span class="note">${note}</span>` : ""}</button>${panel}</li>`;
+  }).join("");
+  document.getElementById("phone").innerHTML = `
+    <a class="back" href="#">‹ 產線</a>
+    <h2><code>#${s.num}</code> ${s.title}</h2>
+    <button class="status" data-k="${s.open}">${s.status}</button>
+    <div class="links"><a href="#">在 GitHub 開啟</a>${s.parent ? `<span>主任務：<a href="#">#${s.parent}</a></span>` : ""}</div>
+    ${s.cache ? `<div class="notice">${s.cache}</div>` : ""}${s.moved ? `<div class="notice">${s.moved}</div>` : ""}
+    <dl class="facts"><dt>等級</dt><dd>${s.severity}</dd><dt>類型</dt><dd>${s.kind}</dd><dt>誰處理</dt><dd>${s.who}</dd><dt>PR</dt><dd>${s.pr}</dd>
+    <dt>被擋住</dt><dd>${s.blockedBy.length ? s.blockedBy.join("、") : "沒有"}</dd></dl>
+    <ol class="rail">${rail}</ol>
+    <h3>子任務</h3>
+    ${s.subs.length ? s.subs.map(([t, n]) => `<a class="sub" href="#">${t}<small>${n}</small></a>`).join("") : "<p>沒有子任務</p>"}
+    ${s.blocks.length ? `<h3>擋住別人</h3>${s.blocks.map((b) => `<a class="sub" href="#">${b}</a>`).join("")}` : ""}
+    <details class="body" ${decOpen ? "open" : ""} id="dec"><summary>決定（${s.decisions.length}）</summary><div>${s.decisions.length ? s.decisions.map(([t, w]) => `<div class="cmt"><small>${t}</small>${w}</div>`).join("") : "沒有決定"}</div></details>`;
+  document.querySelectorAll(".step,.status").forEach((b) => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-disabled") === "true") return;
+    open = open === b.dataset.k && b.classList.contains("step") ? null : b.dataset.k; render();
+  }));
+  document.getElementById("dec").addEventListener("toggle", (e) => { decOpen = e.target.open; });
+}
+function bar() {
+  document.getElementById("bar").innerHTML = Object.entries(SC).map(([k, v]) => `<button aria-pressed="${k === cur}" data-s="${k}">${v.label}</button>`).join("");
+  document.querySelectorAll("#bar button").forEach((b) => b.addEventListener("click", () => { cur = b.dataset.s; open = null; decOpen = false; bar(); render(); }));
+}
+bar(); render();
+</script>
+</body>
+</html>
