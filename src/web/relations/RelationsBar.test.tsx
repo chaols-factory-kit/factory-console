@@ -18,10 +18,8 @@ describe("RelationsBar", () => {
     expect(html).not.toContain("<button");
   });
 
-  it("loading：寫「讀取關係中」，沒有 button", () => {
-    const html = bar("loading");
-    expect(html).toContain("讀取關係中");
-    expect(html).not.toContain("<button");
+  it("loading：不畫提示列", () => {
+    expect(bar("loading")).toBe("");
   });
 
   it("null：不畫", () => {
