@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { BOTTOM_BOXES, registerLoadRoutes } from "./load.ts";
+import { BOTTOM_BOXES, registerLoadRoutes, seedLoadSlowMs } from "./load.ts";
 import { CELLS } from "../../web/map/layout.ts";
 import type { Console, LoadEvent, LoadKey, RelationsResponse, Task } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
@@ -710,6 +710,64 @@ describe("GET /api/load：seed-severity（預覽情境：沒有任何重大）",
 
   it("github 模式帶 no-major：不讀這個參數，任務都在", async () => {
     expect(await get("github", "?seed-severity=no-major")).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe("GET /api/load：seed-load-slow（預覽情境：整座工廠讀得慢）", () => {
+  const KEYS: LoadKey[] = ["tasks", "pulls", "specs", "traces", "timeline", "relations"];
+  // 每一類 run 到 done 花了多久（毫秒）。
+  const spans = async (source: "seed" | "github", query: string): Promise<Partial<Record<LoadKey, number>>> => {
+    const app = new Hono();
+    registerLoadRoutes(app, {
+      reader: fakeReader(),
+      line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+      consoleInfo: () => ({ repo: "a/b", has_credential: false, source, now: "2026-02-01T00:00:00Z", started_at: "2026-02-01T00:00:00Z" }),
+      source,
+    });
+    const res = await app.request(`/api/load${query}`);
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    const runAt: Partial<Record<LoadKey, number>> = {};
+    const out: Partial<Record<LoadKey, number>> = {};
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
+      for (const l of lines) {
+        const e = JSON.parse(l) as LoadEvent;
+        if (e.type === "run") runAt[e.key] = Date.now();
+        if (e.type === "done" && runAt[e.key] !== undefined) out[e.key] = Date.now() - runAt[e.key]!;
+      }
+    }
+    return out;
+  };
+
+  it("seed 模式帶 seed-load-slow=300：每一類都延遲", async () => {
+    const s = await spans("seed", "?seed-load-slow=300");
+    for (const k of KEYS) expect(s[k], k).toBeGreaterThanOrEqual(280);
+  });
+
+  it("github 模式帶了不延遲", async () => {
+    const s = await spans("github", "?seed-load-slow=300");
+    for (const k of KEYS) expect(s[k], k).toBeLessThan(150);
+  });
+
+  it("不帶、帶非整數：不延遲", async () => {
+    for (const q of ["", "?seed-load-slow=", "?seed-load-slow=abc", "?seed-load-slow=-5", "?seed-load-slow=1.5"]) {
+      const s = await spans("seed", q);
+      for (const k of KEYS) expect(s[k], `${q} ${k}`).toBeLessThan(150);
+    }
+  });
+
+  it("超過上限的值被夾住", () => {
+    expect(seedLoadSlowMs("99999")).toBe(5000);
+    expect(seedLoadSlowMs("5000")).toBe(5000);
+    expect(seedLoadSlowMs("1000")).toBe(1000);
+    expect(seedLoadSlowMs("0")).toBe(0);
+    expect(seedLoadSlowMs(undefined)).toBe(0);
   });
 });
 
