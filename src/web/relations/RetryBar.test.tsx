@@ -39,7 +39,7 @@ const NO_CRED: RelationsState = { phase: "loaded", status: "no-credential", rela
 
 // 把 useRelationsFollowPoll 接到 provider 上，和 App 一樣。
 function Harness({ base, children }: { base: RelationsState; children: ReactNode }): ReactNode {
-  const { retry } = useRelationsFollowPoll(base, null);
+  const { retry } = useRelationsFollowPoll(base, null, { paused: false, baseMs: 10_000 });
   return <RelationsRetryContext.Provider value={retry}>{children}</RelationsRetryContext.Provider>;
 }
 
@@ -157,7 +157,7 @@ describe("RetryBar", () => {
     const s = stubRelations(["ok"]);
     let call: () => void = () => {};
     function Probe(): ReactNode {
-      call = useRelationsFollowPoll(FAILED, null).retry.retry;
+      call = useRelationsFollowPoll(FAILED, null, { paused: false, baseMs: 10_000 }).retry.retry;
       return null;
     }
     await mount(<Probe />);

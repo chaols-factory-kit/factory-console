@@ -229,13 +229,19 @@ function AppBody(): ReactNode {
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
   const poll = usePoll({ active: polling, info: ready?.info ?? null, readAtOnce: needsPoll, tasks: ready?.tasks ?? null });
+  // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
+  // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
+  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome || onMobileLive,`${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
+  const quota = poll.rate ? quotaFromRate(poll.rate, Date.now()) : fetchedQuota;
+  // 關係的重讀：額度用完就暫停，基本間隔跟著輪詢。
+  const rereadOpts = { paused: quota?.state === "out", baseMs: poll.intervalMs };
   // 每次重讀成功，關係也重讀；沒重讀過就用打開那一次的。
-  const { state: polledRelations, retry: pollRetry } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null);
+  const { state: polledRelations, retry: pollRetry } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null, rereadOpts);
   // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
   const [pageReady, setPageReady] = useState(false);
   const closed = closedToRead(rawRoute, ready?.tasks ?? null, isMobile && pageReady);
-  const { state: relations, retry: closedRetry, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key);
+  const { state: relations, retry: closedRetry, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts);
   // 手機任務頁那一筆是已關的，外殼才把它算在已完成那一格；找不到、讀取中、失敗都當進行中。
   const closedTask = rawRoute.page === "m-task" && closed.key !== null;
   // 登記用：tasks 那一類讀完（成功或失敗）。relations 不是 loading。
@@ -258,10 +264,6 @@ function AppBody(): ReactNode {
     }),
     [pollRetry, closedRetry],
   );
-  // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
-  // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
-  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome || onMobileLive,`${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
-  const quota = poll.rate ? quotaFromRate(poll.rate, Date.now()) : fetchedQuota;
   // 用量頁的第三區：跟著同一條重讀，每一輪結束讀一次，不另起計時器。
   const usageTick = `${poll.status}|${poll.lastOk ?? ""}`;
   // 選單的用量：選單開著才讀，每 10 秒。持有者在這裡，與路由無關，每一頁一樣。

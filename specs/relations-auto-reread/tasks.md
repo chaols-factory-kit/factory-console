@@ -1,23 +1,23 @@
 # 實作任務 — relations-auto-reread
 
-- [ ] 1. 重讀節奏
-- [ ] 1.1 間隔函式
+- [x] 1. 重讀節奏
+- [x] 1.1 間隔函式
   - 新增 `src/web/relations/backoff.ts` 的 `rereadDelayMs(failures, baseMs)` 與 `backoff.test.ts`
   - 可觀察完成狀態：測試顯示 0 次失敗回 `baseMs`；1、2、3 次失敗在 `baseMs` 為 10 秒時回 20、40、80 秒；超過 5 分鐘回 300 秒；`baseMs` 大於 300 秒時回 `baseMs`
   - _Requirements: 3.1, 3.2, 3.3_
   - _Boundary: 重讀節奏_
-- [ ] 1.2 輪詢跟隨的關係自己重讀
+- [x] 1.2 輪詢跟隨的關係自己重讀
   - `useRelationsFollowPoll` 收 `{ paused, baseMs }`；失敗進退避、自己的計時器、讀到歸零、暫停與背景頁面不讀、卸載清計時器
   - `retry` 先留空殼（`failed`、`retrying`、`retry` 照舊回傳），讓這一塊合併後 `RetryBar` 與 CI 還是好的
   - 可觀察完成狀態：測試用假時鐘：連續失敗時依序在 20、40 秒重讀；讀到後下一次是 10 秒；`paused` 為真時請求數是 0，變回假後 10 秒內讀一次；`document.visibilityState` 不是 `visible` 時請求數是 0
   - _Requirements: 1.1, 1.2, 1.4, 1.5, 2.3, 3.1, 3.2, 3.3, 5.1, 5.2_
   - _Boundary: 重讀節奏_
-- [ ] 1.3 已關任務的關係自己重讀
+- [x] 1.3 已關任務的關係自己重讀
   - `useClosedRelations` 收 `{ paused, baseMs }`；重讀只送還沒讀到的編號；全部讀到就不排計時器
   - 可觀察完成狀態：測試：200 個編號、第二批失敗，重讀只送第二批的編號；全部讀到之後假時鐘再推 10 分鐘，請求數不增加；`key` 換了失敗次數歸零
   - _Requirements: 1.3, 2.1, 2.2, 3.1, 5.1, 5.2_
   - _Boundary: 重讀節奏_
-- [ ] 1.4 App 接上新參數與請求預算
+- [x] 1.4 App 接上新參數與請求預算
   - `src/web/App.tsx` 把額度 `state === "out"` 當 `paused`、`poll.intervalMs` 當 `baseMs` 傳給兩個 hook；新增 `requestBudget.test.tsx`
   - 可觀察完成狀態：預算測試用假時鐘跑 10 分鐘、關係一直失敗，請求數不超過測試裡寫死的上限（約 8 次）；額度 `out` 期間請求數是 0
   - _Requirements: 3.1, 3.2, 5.1, 5.2_
