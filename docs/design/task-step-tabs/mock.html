@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任務頁：站的 tab 與內容分開（畫面稿，寫死的假資料）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 system-ui, "Noto Sans TC", sans-serif; margin: 0; padding: 16px; background: #e9ecef; color: #212529; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .lead { margin: 0 0 16px; color: #495057; font-size: 13px; }
+  .frames { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .cap { font-size: 13px; font-weight: 600; color: #868e96; margin: 0 0 8px; }
+
+  /* ---------- stepper（兩邊共用） ---------- */
+  .rail { display: flex; flex-direction: column; }
+  .step { position: relative; display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 4px 6px 12px 4px; cursor: pointer; font: inherit; color: inherit; border-radius: 6px; }
+  .step::after { content: ""; position: absolute; left: 14px; top: 27px; bottom: -4px; width: 2px; background: #ced4da; }
+  .step:last-child::after { display: none; }
+  .step[aria-disabled="true"] { cursor: default; }
+  /* 圖示置中：圓圈自己是 grid，圖示直接放在圓圈裡，不再多包一層 */
+  .dot { position: relative; z-index: 1; flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ced4da; background: #fff; display: grid; place-items: center; line-height: 1; font-size: 11px; font-weight: 700; }
+  .sub .dot { width: 16px; height: 16px; margin: 3px 3px 0; font-size: 9px; }
+  .sub { padding-left: 22px; }
+  .sub::after { left: 32px; top: 22px; }
+  /* 子步驟旁邊主幹不斷：從上一站一路接到下一站 */
+  .sub::before { content: ""; position: absolute; left: 14px; top: -4px; bottom: -4px; width: 2px; background: #2f9e44; }
+  .txt { min-width: 0; }
+  .label { font-weight: 500; }
+  .why { font-size: 12px; color: #868e96; }
+  .walked .dot { background: #2f9e44; border-color: #2f9e44; color: #fff; }
+  .walked::after { background: #2f9e44; }
+  .running .dot { border-color: #1c7ed6; color: #1c7ed6; box-shadow: 0 0 0 3px #d0ebff; }
+  .waiting .dot { border-color: #f08c00; background: #fff3bf; color: #f08c00; }
+  .skipped .dot, .ahead .dot { background: #f1f3f5; color: #adb5bd; }
+  .skipped .label, .ahead .label { color: #868e96; }
+  .step[aria-selected="true"] { background: #f3f0ff; }
+  .step[aria-selected="true"] .label { font-weight: 700; }
+
+  /* 內容區：跟 stepper 分開的一塊 */
+  .panel h3 { margin: 0 0 4px; font-size: 16px; }
+  .panel .meta { font-size: 12px; color: #868e96; margin: 0 0 12px; }
+  .panel p { margin: 0 0 10px; }
+  .comment { border-left: 3px solid #dee2e6; padding: 4px 10px; margin: 0 0 10px; }
+  .comment .head { font-size: 12px; color: #868e96; }
+
+  /* ---------- 手機 ---------- */
+  .phone { position: relative; width: 390px; height: 780px; border: 10px solid #212529; border-radius: 36px; background: #fff; overflow: hidden; flex: none; }
+  .scroll { position: absolute; inset: 0; overflow-y: auto; padding-bottom: 72px; }
+  .m-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 16px; background: #fff; border-bottom: 1px solid #ced4da; font-weight: 700; }
+  .m-body { padding: 12px 16px; }
+  .back { color: #1c7ed6; text-decoration: none; font-size: 14px; }
+  .m-title { font-size: 18px; margin: 6px 0 4px; }
+  .m-title code { font-size: 14px; color: #868e96; }
+  .m-status { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 10px; background: #e7f5ff; color: #1971c2; margin-bottom: 8px; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; margin: 0 0 12px; }
+  .facts dt { color: #868e96; }
+  .facts dd { margin: 0; }
+  .m-rail { border: 1px solid #dee2e6; border-radius: 8px; padding: 8px; background: #f8f9fa; margin-bottom: 12px; }
+  .m-rail-title { font-size: 12px; color: #868e96; margin: 0 0 6px 4px; }
+  .m-panel { border: 1px solid #dee2e6; border-radius: 8px; padding: 12px; }
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid #ced4da; background: #fff; font-size: 12px; z-index: 6; }
+  .tabbar span { display: grid; place-items: center; color: #868e96; }
+  .tabbar span.on { color: #1c7ed6; font-weight: 700; }
+
+  /* 浮著的按鈕：stepper 離開畫面才出現 */
+  .fab { position: absolute; right: 16px; bottom: 72px; z-index: 7; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px 6px 8px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.2); font: inherit; cursor: pointer; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .15s, transform .15s; }
+  .fab.show { opacity: 1; transform: none; pointer-events: auto; }
+  .fab .dot { margin: 0; }
+  .fab .k { font-size: 11px; color: #868e96; display: block; line-height: 1.2; }
+  .fab .v { font-weight: 700; display: block; line-height: 1.2; }
+
+  /* 點下去打開的面板 */
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 75%; overflow-y: auto; background: #fff; border-radius: 14px 14px 0 0; padding: 8px 12px 16px; transform: translateY(100%); transition: transform .2s ease-out; }
+  .open .scrim { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: none; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: #ced4da; margin: 0 auto 8px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin: 0 4px 8px; font-weight: 700; }
+  .sheet-head button { border: 0; background: none; font: inherit; color: #1c7ed6; min-height: 44px; padding: 0 8px; cursor: pointer; }
+
+  /* ---------- 電腦 ---------- */
+  .desk { width: 980px; height: 560px; border: 1px solid #adb5bd; border-radius: 8px; background: #fff; overflow: hidden; display: flex; flex-direction: column; flex: none; }
+  .desk-head { padding: 12px 16px; border-bottom: 1px solid #dee2e6; }
+  .desk-head h2 { margin: 0; font-size: 18px; }
+  .desk-body { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 220px 1fr 240px; gap: 16px; padding: 16px; align-items: start; }
+  .desk-left, .desk-right { position: sticky; top: 0; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 8px; }
+  .desk-right { font-size: 13px; color: #495057; }
+  .note { max-width: 980px; margin: 16px 0 0; font-size: 13px; color: #495057; }
+  .note li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<h1>任務頁：站的 tab 與內容分開</h1>
+<p class="lead">寫死的假資料。點站可以切換。手機那一格往下捲，stepper 離開畫面後，右下會出現浮著的按鈕。</p>
+
+<div class="frames">
+  <div>
+    <p class="cap">手機（390 寬）</p>
+    <div class="phone" id="phone">
+      <div class="scroll" id="scroll">
+        <div class="m-header"><span>factory-console</span><span style="font-weight:400;font-size:13px">鈴鐺</span></div>
+        <div class="m-body">
+          <a class="back" href="#">‹ 產線</a>
+          <h2 class="m-title"><code>#1932</code> 手機版任務頁改成跟電腦版一樣</h2>
+          <span class="m-status">實作，正在跑</span>
+          <dl class="facts">
+            <dt>等級</dt><dd>好撤銷 × 小範圍</dd>
+            <dt>類型</dt><dd>功能</dd>
+            <dt>PR</dt><dd>#1941（開著）</dd>
+            <dt>被擋住</dt><dd>沒有</dd>
+          </dl>
+          <div class="m-rail" id="m-rail-box">
+            <p class="m-rail-title">產線的站</p>
+            <div class="rail" role="tablist" aria-orientation="vertical" id="m-rail"></div>
+          </div>
+          <div class="m-panel panel" role="tabpanel" id="m-panel"></div>
+        </div>
+      </div>
+      <button type="button" class="fab" id="fab" aria-haspopup="dialog"></button>
+      <div class="tabbar"><span class="on">產線</span><span>關卡</span><span>規格</span><span>已完成</span><span>更多</span></div>
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" role="dialog" aria-label="切換站" id="sheet">
+        <div class="grab"></div>
+        <div class="sheet-head"><span>切換站</span><button type="button" id="close">關閉</button></div>
+        <div class="rail" role="tablist" aria-orientation="vertical" id="s-rail"></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap">電腦（跟現在一樣：stepper 卡在左欄，內容在中欄）</p>
+    <div class="desk">
+      <div class="desk-head"><h2><span style="color:#868e96;font-size:14px">#1932</span> 手機版任務頁改成跟電腦版一樣</h2></div>
+      <div class="desk-body">
+        <nav class="desk-left"><div class="rail" role="tablist" aria-orientation="vertical" id="d-rail"></div></nav>
+        <div class="panel" role="tabpanel" id="d-panel"></div>
+        <aside class="desk-right"><b>這筆任務</b><br>等級：好撤銷 × 小範圍<br>類型：功能<br>PR：#1941<br><br><b>子任務</b><br>#1935、#1936、#1937</aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<ul class="note">
+  <li>站的 tab 與內容分開：點一站，內容換到下面那一塊，不在 stepper 裡展開。</li>
+  <li>手機：stepper 在頂端那幾行下面。往下捲到看不見它，右下出現浮著的按鈕，寫著現在看的是哪一站。</li>
+  <li>點浮著的按鈕，從底部拉出一個面板，裡面是同一個 stepper。點一站就切換，面板收起，畫面捲回內容的開頭。</li>
+  <li>stepper 又回到畫面裡，浮著的按鈕就收起來。</li>
+  <li>圓圈裡的圖示上下左右置中。</li>
+</ul>
+
+<script>
+const MARK = { walked: "✓", running: "●", waiting: "!", skipped: "–", ahead: "" };
+const NAME = { walked: "走過", running: "正在跑", waiting: "等你決定", skipped: "不用走", ahead: "還沒走到" };
+const STEPS = [
+  { k: "body", l: "內文", st: "walked", why: "12/18 14:02" },
+  { k: "tri", l: "分辨", st: "walked", why: "12/18 14:10" },
+  { k: "spec", l: "規格", st: "walked", why: "12/18 15:30" },
+  { k: "req", l: "需求", st: "walked", sub: 1, why: "12/18 14:40" },
+  { k: "ui", l: "畫面", st: "walked", sub: 1, why: "12/18 14:55" },
+  { k: "des", l: "設計", st: "walked", sub: 1, why: "12/18 15:10" },
+  { k: "tk", l: "任務", st: "walked", sub: 1, why: "12/18 15:30" },
+  { k: "impl", l: "實作", st: "running", why: "跑了 4 分 12 秒" },
+  { k: "rev", l: "審查", st: "ahead" },
+  { k: "ver", l: "驗證", st: "ahead" },
+  { k: "ship", l: "上線", st: "ahead" },
+];
+const PARA = "工人照規格的第 2 塊做：步驟列放在頂端那幾行下面，內容放在另一塊。這一段是假的內文，只是用來把畫面撐高，讓你可以往下捲，看浮著的按鈕什麼時候出現。";
+function content(s) {
+  const comments = [1, 2, 3, 4].map((i) =>
+    '<div class="comment"><div class="head">12/18 15:' + (40 + i) + ' · ' + s.l + '</div>' + PARA + '</div>').join("");
+  return '<h3>' + s.l + '</h3><p class="meta">' + NAME[s.st] + (s.why ? "：" + s.why : "") + '</p>' +
+    '<p>' + PARA + '</p><p>' + PARA + '</p>' + comments;
+}
+let sel = "impl";
+function drawRail(id, onPick) {
+  const el = document.getElementById(id);
+  el.innerHTML = "";
+  STEPS.forEach((s) => {
+    const off = s.st === "ahead" || s.st === "skipped";
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "tab");
+    b.className = "step " + s.st + (s.sub ? " sub" : "");
+    b.setAttribute("aria-selected", s.k === sel);
+    if (off) b.setAttribute("aria-disabled", "true");
+    b.innerHTML = '<span class="dot">' + MARK[s.st] + '</span><span class="txt"><div class="label">' + s.l + '</div><div class="why">' + NAME[s.st] + (s.why ? "：" + s.why : "") + '</div></span>';
+    b.onclick = () => { if (!off) onPick(s.k); };
+    el.appendChild(b);
+  });
+}
+const phone = document.getElementById("phone");
+const scroll = document.getElementById("scroll");
+const panel = document.getElementById("m-panel");
+function pick(k, fromSheet) {
+  sel = k;
+  drawAll();
+  if (fromSheet) {
+    phone.classList.remove("open");
+    scroll.scrollTo({ top: panel.offsetTop - 56, behavior: "smooth" });
+  }
+}
+function drawAll() {
+  const s = STEPS.find((x) => x.k === sel);
+  drawRail("m-rail", (k) => pick(k, false));
+  drawRail("s-rail", (k) => pick(k, true));
+  drawRail("d-rail", (k) => pick(k, false));
+  panel.innerHTML = content(s);
+  document.getElementById("d-panel").innerHTML = content(s);
+  document.getElementById("fab").innerHTML = '<span class="dot ' + s.st + '" style="' + dotStyle(s.st) + '">' + MARK[s.st] + '</span><span><span class="k">正在看 · 點這裡切換站</span><span class="v">' + s.l + '</span></span>';
+}
+function dotStyle(st) {
+  return { walked: "background:#2f9e44;border-color:#2f9e44;color:#fff", running: "border-color:#1c7ed6;color:#1c7ed6", waiting: "border-color:#f08c00;background:#fff3bf;color:#f08c00" }[st] || "";
+}
+drawAll();
+new IntersectionObserver(([e]) => {
+  document.getElementById("fab").classList.toggle("show", !e.isIntersecting);
+}, { root: scroll, rootMargin: "-48px 0px 0px 0px" }).observe(document.getElementById("m-rail-box"));
+document.getElementById("fab").onclick = () => phone.classList.add("open");
+document.getElementById("scrim").onclick = () => phone.classList.remove("open");
+document.getElementById("close").onclick = () => phone.classList.remove("open");
+</script>
+</body>
+</html>
