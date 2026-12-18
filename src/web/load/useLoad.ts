@@ -191,13 +191,14 @@ export async function runLoad(
   await readEvents<LoadEvent>(doFetch, loadUrl(search), emit, signal);
 }
 
-// 打開控制台時讀一次。
-export function useLoad(): LoadState {
+// 打開控制台時讀一次。start 是 false 時不發請求（直接開任務網址，等單筆讀完才開始）；變成 true 才讀。
+export function useLoad(start: boolean = true): LoadState {
   const [state, setState] = useState<LoadState>(() => initialLoad(performance.now()));
   useEffect(() => {
+    if (!start) return;
     const ctl = new AbortController();
     void runLoad(fetch, (a) => setState((s) => reduceLoad(s, a, performance.now())), ctl.signal);
     return () => ctl.abort();
-  }, []);
+  }, [start]);
   return state;
 }

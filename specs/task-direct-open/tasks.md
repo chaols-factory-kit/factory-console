@@ -27,18 +27,20 @@
   - _Requirements: 5.1, 5.2_
   - _Boundary: C. 預覽情境_
 
-- [ ] 4. D. 前端直接開網址
-- [ ] 4.1 `useLoad` 加起跑開關，`useDirectTask` 新增
+- [x] 4. D. 前端直接開網址
+- [x] 4.1 `useLoad` 加起跑開關，`useDirectTask` 新增
   - `useLoad(start)`：`false` 時不發請求；`TASK_LOAD_KEYS` 加 `relations`
   - 新增 `useDirectTask.ts` 與測試：進頁時 `ready` 已有不發請求，否則讀單筆一次，回傳 `phase`、`task`、`neighbors`、`relations`、`load`、`reason`、`retry`、`settled`
   - 可觀察完成狀態：測試顯示 `ready` 已有時零請求；讀完換成任務；失敗與找不到各有原文與重試；一次進入只讀一次；離開中止；`settled` 在成功、失敗、找不到都變 `true`
+  - _偏離原計畫：「進頁時 `ready` 已有」只在效果開始那一刻看，`ready` 後來到手不重跑也不中止，單筆結果也留著，頁面才不重掛。_
   - _Requirements: 1.1, 1.3, 1.4, 1.5, 4.1, 4.2_
   - _Boundary: D. 前端直接開網址_
-- [ ] 4.2 桌面與手機外殼接上，單筆完成後才開始整座工廠，`ready` 後卡片補全
+- [x] 4.2 桌面與手機外殼接上，單筆完成後才開始整座工廠，`ready` 後卡片補全
   - `App.tsx`：`ready === null` 且路由是任務頁時，桌面與手機（`m-task`）都畫 `useDirectTask` 的結果，不畫整頁讀取畫面；`useLoad` 在單筆 `settled` 後才起跑
   - `TaskPage.tsx`、`MobileTask.tsx`：別筆卡片只有標題與狀態時照畫，`ready` 後換成完整卡片，不重掛
   - 可觀察完成狀態：測試顯示 `/api/load` 在單筆結束之前沒有被呼叫；單筆結束後被呼叫一次；`ready` 到手前後任務頁沒有重畫成讀取畫面；從首頁點進任務頁沒有 `/api/tasks/:n/load` 請求；別筆卡片先有標題與狀態，`ready` 後有其餘欄位
   - 驗證站證據：預覽網址加 `?seed-load-slow=3000` 直接開一筆開著的任務頁，桌面與手機各錄到任務頁比整座工廠先出現、之後卡片補全
+  - _偏離原計畫：`TaskPage.tsx` 沒有改。別筆卡片的標題與狀態在 `useDirectTask.ts` 的 `neighborTasks` 畫成沒有站資料的任務放進 `tasks`，桌面卡片照原本的「沒有資料」寫法畫；手機 `MobileTask.tsx` 只加了單筆讀取中、失敗、找不到的顯示。`ready` 之前關係由單筆的 `relations` 提供，`ready` 之後關係還沒到時沿用它。已關任務 `ready` 後清單裡的精簡版換成單筆讀到的完整版，免得再讀一次。_
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 3.1, 3.2, 3.3, 4.1_
   - _Boundary: D. 前端直接開網址_
 

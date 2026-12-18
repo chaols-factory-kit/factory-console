@@ -209,6 +209,8 @@ async function run(
 // 其餘每支都要有名字：多一支沒列的就紅。
 const KNOWN = new Set([
   "/api/load",
+  // 直接開任務網址：整座工廠之前先讀單筆一次（specs/task-direct-open）。
+  `/api/tasks/${N}/load`,
   POLL_PATH,
   "/api/standing/runs",
   "/api/notify-watch",

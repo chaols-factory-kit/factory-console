@@ -3,6 +3,8 @@ import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
 import { TaskPage } from "./task/TaskPage.tsx";
 import { useFullTask } from "./detail/useFullTask.ts";
+import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
+import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
 import { useGlossary } from "./detail/useGlossary.ts";
 import { useSpec } from "./detail/useSpec.ts";
 import { History } from "./history/History.tsx";
@@ -195,8 +197,12 @@ export function App(): ReactNode {
   );
 }
 
+// 直接開任務網址：桌面是任務頁，手機是 m-task，而且有編號。
+function isDirectTaskRoute(route: Route, mobile: boolean): boolean {
+  return mobile ? route.page === "m-task" && route.number !== null : route.page === "task" && route.number !== null;
+}
+
 function AppBody(): ReactNode {
-  const load = useLoad();
   const isMobile = useIsMobile();
   const [rawRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   useEffect(() => {
@@ -204,6 +210,14 @@ function AppBody(): ReactNode {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+  // 直接開任務網址：先讀單筆，單筆結束（成功、失敗、找不到）之後才開始讀整座工廠。
+  const [startLoad, setStartLoad] = useState<boolean>(() => !isDirectTaskRoute(rawRoute, isMobile));
+  const load = useLoad(startLoad);
+  const directRoute: Route = isDirectTaskRoute(rawRoute, isMobile) ? rawRoute : { page: "home" };
+  const direct = useDirectTask(directRoute, load.ready !== null);
+  useEffect(() => {
+    if (!startLoad && (direct.phase === "idle" || direct.settled)) setStartLoad(true);
+  }, [startLoad, direct.phase, direct.settled]);
   // 舊網址 #/specs 導向更新日誌。#/specs/<名稱> 由 SpecRedirect 依任務開關導向。
   useEffect(() => {
     if (/^#\/specs\/?$/.test(window.location.hash)) window.location.replace("#/update-log");
@@ -237,7 +251,9 @@ function AppBody(): ReactNode {
   // 關係的重讀：額度用完就暫停，基本間隔跟著輪詢。
   const rereadOpts = { paused: quota?.state === "out", baseMs: poll.intervalMs };
   // 每次重讀成功，關係也重讀；沒重讀過就用打開那一次的。
-  const { state: polledRelations, failed: pollFailed } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null, rereadOpts);
+  // 整座工廠的關係還沒到時，用單筆讀到的這一筆的關係，任務頁不退回讀取中。
+  const baseRelations = load.relations.phase === "loading" && direct.phase === "ready" ? direct.relations : load.relations;
+  const { state: polledRelations, failed: pollFailed } = useRelationsFollowPoll(baseRelations, poll.polled ? poll.lastOk : null, rereadOpts);
   // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
   const [pageReady, setPageReady] = useState(false);
@@ -264,6 +280,16 @@ function AppBody(): ReactNode {
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
   const pageTasks = useQueuedLocal(poll.tasks ?? ready?.tasks ?? []);
+  // 直接開的任務頁：ready 到手後，清單裡那一筆若是精簡版（已關），沿用單筆讀到的完整版，不再讀第二次。
+  const directTask = direct.phase === "ready" ? direct.task : undefined;
+  const taskPageTasks = useMemo(
+    () => (directTask === undefined ? pageTasks : pageTasks.map((t) => (t.number === directTask.number && t.slim === true ? directTask : t))),
+    [pageTasks, directTask],
+  );
+  // 第一次重讀回來之前 clockNow 是空的：直接開網址時先用打開頁面的那一刻。
+  const [directNow] = useState(() => new Date().toISOString());
+  // 單筆讀到之後、ready 之前：這一筆加上別筆卡片的標題與狀態。
+  const directTasks = useMemo(() => (directTask === undefined ? [] : [directTask, ...neighborTasks(direct.neighbors)]), [directTask, direct.neighbors]);
   // 網址的編號不是正整數的，重讀也不會讓它出現，直接寫找不到。
   const pageLoading = !poll.polled && poll.stale === null && route.page === "task" && route.number !== null;
   // 待決定的通知。首頁用 usePoll 的輸出；其他頁（含手機）自己讀，不換掉頁面的 tasks。
@@ -369,8 +395,30 @@ function AppBody(): ReactNode {
     );
     // 五個分頁根路由：頁面與登記都在 pageForTab 裡，沒有額外的登記。
     const tabShell = (tab: Tab): ReactNode => shell(pageForTab(tab));
+    // 手機任務頁。ready 之前（直接開網址）用單筆讀到的；ready 之後換成整座工廠的，同一個位置，不重掛。
+    const mobileTask = (): ReactNode => {
+      if (rawRoute.page !== "m-task") return null;
+      const preReady = ready === null;
+      const pending = preReady && direct.phase !== "ready";
+      return shell(
+        <MobileTask
+          tasks={preReady ? (direct.phase === "ready" ? directTasks : null) : taskPageTasks}
+          number={rawRoute.number}
+          raw={rawRoute.raw}
+          failure={mobileFailure(load)}
+          relations={relations}
+          repo={ready?.info.repo ?? ""}
+          onRetry={() => window.location.reload()}
+          {...(pending && (direct.phase === "loading" || direct.phase === "failed" || direct.phase === "not-found")
+            ? { direct: { phase: direct.phase, load: direct.load, reason: direct.reason, retry: direct.retry } }
+            : {})}
+        />,
+        tasksReg,
+      );
+    };
     // ready 之前，每一頁都在內容區畫電腦版同一個讀取畫面。讀失敗也停在這裡，沒有重試按鈕。
-    if (ready === null) return shell(<LoadingScreen state={load} />);
+    // 例外：直接開 m-task，畫單筆讀取的結果。
+    if (ready === null) return rawRoute.page === "m-task" && direct.phase !== "idle" ? mobileTask() : shell(<LoadingScreen state={load} />);
     switch (rawRoute.page) {
       case "m-spec":
         return shell(
@@ -386,18 +434,7 @@ function AppBody(): ReactNode {
       case "m-learn":
         return shell(<LearnPage lesson={rawRoute.lesson} />);
       case "m-task":
-        return shell(
-          <MobileTask
-            tasks={ready === null ? null : pageTasks}
-            number={rawRoute.number}
-            raw={rawRoute.raw}
-            failure={mobileFailure(load)}
-            relations={relations}
-            repo={ready?.info.repo ?? ""}
-            onRetry={() => window.location.reload()}
-          />,
-          tasksReg,
-        );
+        return mobileTask();
       case "m-answer":
         return shell(<MobileAnswerRoute load={load} number={rawRoute.number} tasks={ready === null ? null : pageTasks} banners={mobileBanners} />, tasksReg);
       case "m-review":
@@ -441,6 +478,27 @@ function AppBody(): ReactNode {
         return tabShell("waiting");
     }
   }
+  // 任務頁的內容。ready 之前（直接開網址）與之後畫在同一個位置，頁面不重掛。
+  const taskBody = (tasks: Task[], rel: RelationsState, repo: string): ReactNode => {
+    if (route.page !== "task") return null;
+    return (
+      <>
+        <ReadyWhen k="load:specs" done={lineSettled("specs")} />
+        <ReadyWhen k="load:traces" done={lineSettled("traces")} />
+        <ReadyWhen k="load:relations" done={lineSettled("relations")} />
+        <ReadyWhen k="closed" done={closedSettled} />
+        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
+      </>
+    );
+  };
+  // 還沒 ready，但單筆已經在讀或讀完：內容區畫單筆的結果，不畫整頁讀取畫面。
+  if (ready === null && route.page === "task" && direct.phase !== "idle") {
+    return (
+      <Shell info={null} route={route} tasks={direct.phase === "ready" ? directTasks : undefined} toast={watch.toast} feed={feed}>
+        {direct.phase === "ready" ? taskBody(directTasks, direct.relations, "") : <DirectTaskNotice direct={direct} number={route.number} raw={route.raw} />}
+      </Shell>
+    );
+  }
   // 還沒 ready，或讀失敗：停在讀取畫面。
   if (ready === null) {
     return (
@@ -452,7 +510,8 @@ function AppBody(): ReactNode {
   const state = ready;
   // 這一頁要的類逐類看：全部 done 畫那一頁；否則內容區畫讀取畫面，導覽列照舊。
   // relations 失敗不擋：頁面照畫，外框的提示列說明，並自動重讀（specs/relations-auto-reread）。
-  const waiting = neededKeys(route).filter((k) => {
+  // 直接開的任務頁已經畫出來了：規格、動作紀錄、關係還沒讀完也不退回讀取畫面。
+  const waiting = (route.page === "task" && direct.phase === "ready" ? [] : neededKeys(route)).filter((k) => {
     const s = load.lines.find((l) => l.key === k)?.state;
     return s !== "done" && !(k === "relations" && s === "fail");
   });
@@ -519,12 +578,7 @@ function AppBody(): ReactNode {
   if (route.page === "task") {
     return (
       <Shell info={state.info} route={route} tasks={pageTasks} toast={watch.toast} feed={feed}>
-        <ReadyWhen k="load:specs" done={lineSettled("specs")} />
-        <ReadyWhen k="load:traces" done={lineSettled("traces")} />
-        <ReadyWhen k="load:relations" done={lineSettled("relations")} />
-        <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} tasks={pageTasks} now={clockNow} relations={relations} repo={state.info.repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
-
+        {taskBody(taskPageTasks, relations, state.info.repo)}
       </Shell>
     );
   }

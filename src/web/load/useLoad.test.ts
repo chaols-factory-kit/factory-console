@@ -222,8 +222,8 @@ describe("useLoad：readEvents", () => {
 });
 
 describe("pageNeeds：TASK_LOAD_KEYS", () => {
-  it("恰為那四個 key", () => {
-    expect(TASK_LOAD_KEYS).toEqual(["tasks", "pulls", "specs", "timeline"]);
+  it("恰為那五個 key（單筆讀取的五項）", () => {
+    expect(TASK_LOAD_KEYS).toEqual(["tasks", "pulls", "specs", "timeline", "relations"]);
   });
 });
 
