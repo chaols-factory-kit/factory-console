@@ -193,7 +193,7 @@ describe("直接開任務網址：手機", () => {
     mobile = true;
   });
 
-  it("單筆先出現；/api/load 排在單筆之後；別筆卡片先有標題，ready 後換成整座工廠的，頁面不重掛", async () => {
+  it("單筆先出現；/api/load 排在單筆之後；ready 後頁面不重掛，頂端的主任務連結照樣在", async () => {
     await mount(`#/m/task/${N}`);
     expect(count("/api/load")).toBe(0);
     expect(document.querySelector(".m-task-title")).toBeNull();
@@ -202,13 +202,12 @@ describe("直接開任務網址：手機", () => {
     expect(count("/api/load")).toBe(1);
     const title = document.querySelector(".m-task-title");
     expect(title?.textContent).toContain(`任務${N}`);
-    // 別筆卡片：只有標題。
-    expect(text()).toContain("父任務只有標題");
+    // 父任務只在頂端出現，只有編號，不畫標題（手機任務頁減法的 R3.7）。
+    expect(document.querySelectorAll(`a[href="#/m/task/${PARENT}"]`)).toHaveLength(1);
     await sendLoad(READY);
     await wait(30);
     expect(document.querySelector(".m-task-title")).toBe(title);
-    expect(text()).toContain("父任務完整");
-    expect(text()).not.toContain("父任務只有標題");
+    expect(document.querySelectorAll(`a[href="#/m/task/${PARENT}"]`)).toHaveLength(1);
   });
 
   it("單筆失敗：原文與重試，整座工廠照樣開始", async () => {

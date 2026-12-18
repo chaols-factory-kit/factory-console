@@ -158,44 +158,42 @@ describe("手機任務頁：GitHub 連結", () => {
   });
 });
 
-describe("手機任務頁：收合區塊", () => {
-  it("關聯預設沒有 open；舊的內文與留言區塊拿掉了", async () => {
+describe("手機任務頁：收合區塊與子任務、決定", () => {
+  it("決定預設沒有 open；舊的內文、留言、關聯區塊拿掉了", async () => {
     const host = await render(<MobileTask {...props()} />);
-    expect(sec(host, "relations").open).toBe(false);
-    expect(host.querySelector('details[data-section="body"], details[data-section="comments"]')).toBeNull();
+    expect(sec(host, "decisions").open).toBe(false);
+    expect(host.querySelector('details[data-section="body"], details[data-section="comments"], details[data-section="relations"]')).toBeNull();
     await act(async () => {
-      sec(host, "relations").open = true;
+      sec(host, "decisions").open = true;
     });
-    expect(sec(host, "relations").open).toBe(true);
+    expect(sec(host, "decisions").open).toBe(true);
   });
 
-  it("關聯空的寫沒有關聯", async () => {
+  it("空的各寫沒有決定、沒有子任務", async () => {
     const host = await render(<MobileTask {...props()} />);
-    expect(sec(host, "relations").textContent).toContain("沒有關聯");
+    expect(sec(host, "decisions").textContent).toContain("沒有決定");
+    expect(host.textContent).toContain("沒有子任務");
   });
 
-  it("關聯列出父、子、被擋住、擋住別人；在清單裡的連手機任務頁，不在的只寫編號", async () => {
+  it("父、子、被擋住、擋住別人的編號連結在整頁各只出現一次", async () => {
     const task = mk(5);
+    const tasks = [task, mk(1, { title: "母" }), mk(8, { title: "子" }), mk(7, { title: "擋我" }), mk(9, { title: "被我擋" })];
     const host = await render(
-      <MobileTask {...props({ task, tasks: [task, mk(1, { title: "母" })], relations: loaded({ 5: rel({ parent: 1, children: [8], blocks: [9] }) }) })} />,
+      <MobileTask {...props({ task, tasks, relations: loaded({ 5: rel({ parent: 1, children: [8], blocked_by: [7], blocks: [9] }) }) })} />,
     );
-    const s = sec(host, "relations");
-    expect(s.querySelector('a[href="#/m/task/1"]')!.textContent).toBe("#1 母");
-    expect(s.textContent).toContain("#8");
-    expect(s.querySelector('a[href="#/m/task/8"]')).toBeNull();
-    expect(s.textContent).toContain("擋住別人");
+    for (const n of [1, 7, 8, 9]) expect(host.querySelectorAll(`a[href="#/m/task/${n}"]`)).toHaveLength(1);
   });
 
-  it("關聯讀不到寫讀不到，不寫沒有關聯；讀取中寫讀取中", async () => {
+  it("關聯讀不到寫讀不到，不寫沒有子任務；讀取中用骨架", async () => {
     const un = await render(<MobileTask {...props({ relations: loaded({ 5: rel({ status: "unreadable", reason: "逾時" }) }) })} />);
-    expect(sec(un, "relations").textContent).toContain("讀不到：逾時");
-    expect(sec(un, "relations").textContent).not.toContain("沒有關聯");
+    expect(un.textContent).toContain("讀不到：逾時");
+    expect(un.textContent).not.toContain("沒有子任務");
     const nc = await render(<MobileTask {...props({ relations: { phase: "loaded", status: "no-credential", relations: {} } })} />);
-    expect(sec(nc, "relations").textContent).toContain("讀不到：沒有原因文字");
-    expect(sec(nc, "relations").textContent).not.toContain("沒有關聯");
+    expect(nc.textContent).toContain("讀不到：沒有原因文字");
+    expect(nc.textContent).not.toContain("沒有子任務");
     const ld = await render(<MobileTask {...props({ relations: LOADING })} />);
-    expect(sec(ld, "relations").textContent).not.toContain("讀取中");
-    expect(sec(ld, "relations").querySelector('[role="status"] .skel')).not.toBeNull();
+    expect(ld.textContent).not.toContain("沒有子任務");
+    expect(ld.querySelector('[data-part="children"] [role="status"] .skel')).not.toBeNull();
   });
 
 });
