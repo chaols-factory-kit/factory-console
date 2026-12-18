@@ -218,6 +218,20 @@ describe("分頁列", () => {
     expect(window.location.hash).toBe(`#/task/${t.number}/body`);
   });
 
+  it("內文用 Text 畫：標題與清單是標題與清單元素", async () => {
+    const t = { ...walking("實作", ["分辨", "實作"]), body: "## 要做\n\n- 甲\n- 乙" };
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/body`);
+    const block = host.querySelector('[data-block="task-body"]');
+    expect(block?.querySelector("h2")?.textContent).toBe("要做");
+    expect(block?.querySelectorAll("li").length).toBe(2);
+  });
+
+  it("內文是空的：沒有內文區塊", async () => {
+    const t = { ...walking("實作", ["分辨", "實作"]), body: "" };
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/body`);
+    expect(host.querySelector('[data-block="task-body"]')).toBeNull();
+  });
+
   it("規格四份各有網址：/spec/design 選中設計那一格", async () => {
     const t = walking("實作", ["分辨", "規格", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/spec/design`);

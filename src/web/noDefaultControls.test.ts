@@ -20,6 +20,8 @@ export function findForbidden(files: Record<string, string>): string[] {
   const out: string[] = [];
   for (const [file, text] of Object.entries(files)) {
     for (const tag of FORBIDDEN) {
+      // Text 輸出 Markdown 內文，表格是它的內文，只放過 <table>
+      if (file === "Text.tsx" && tag === "table") continue;
       if (new RegExp(`<${tag}[\\s>/]`).test(text)) out.push(`${file} 直接寫了 <${tag}>`);
     }
   }
@@ -37,6 +39,16 @@ describe("6.2 沒有預設控件", () => {
     expect(findForbidden({ "actions/Merge.tsx": "const x = <Button>x</Button>;" })).toEqual([]);
     expect(findForbidden({ "actions/Merge.tsx": 'const x = <button type="button">x</button>;' })).toEqual([
       "actions/Merge.tsx 直接寫了 <button>",
+    ]);
+  });
+
+  it("Text.tsx 只放過 <table>，寫 <button> 照樣失敗", () => {
+    expect(findForbidden({ "Text.tsx": "const x = <table><tbody /></table>;" })).toEqual([]);
+    expect(findForbidden({ "Text.tsx": "const x = <button>x</button>;" })).toEqual([
+      "Text.tsx 直接寫了 <button>",
+    ]);
+    expect(findForbidden({ "other/Text.tsx": "const x = <table />;" })).toEqual([
+      "other/Text.tsx 直接寫了 <table>",
     ]);
   });
 });

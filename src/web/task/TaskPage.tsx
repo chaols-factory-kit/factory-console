@@ -2,6 +2,7 @@ import { Button, Text as MText } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { STATION_META, stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
+import { Text } from "../Text.tsx";
 import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
@@ -276,7 +277,11 @@ function TaskPageBody({
             {run !== undefined ? (
               <RunView number={task.number} run={run} />
             ) : selectedStation === null ? (
-              <pre className="task-head-body" data-block="task-body">{task.body}</pre>
+              task.body.trim() === "" ? null : (
+                <div data-block="task-body">
+                  <Text>{task.body}</Text>
+                </div>
+              )
             ) : (
               <Panel
                 station={selectedStation}

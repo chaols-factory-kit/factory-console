@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MantineProvider } from "@mantine/core";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -28,6 +29,16 @@ vi.mock("mermaid", () => {
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
   URL.createObjectURL = (b: Blob | MediaSource) => {
     mm.blobs.push(b as Blob);
     return "blob:mmd-" + mm.blobs.length;
@@ -48,7 +59,7 @@ async function mount(md: string, spec = false): Promise<HTMLElement> {
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
-    root.render(<Text spec={spec}>{md}</Text>);
+    root.render(<MantineProvider><Text spec={spec}>{md}</Text></MantineProvider>);
   });
   await act(async () => {});
   return host;
@@ -82,11 +93,11 @@ describe("Text：流程圖", () => {
     document.body.append(host);
     const root = createTestRoot(host);
     await act(async () => {
-      root.render(<Text>{"```mermaid\ngraph TD\n  A-->B\n```\n"}</Text>);
+      root.render(<MantineProvider><Text>{"```mermaid\ngraph TD\n  A-->B\n```\n"}</Text></MantineProvider>);
     });
     await act(async () => {});
     await act(async () => {
-      root.render(<Text>{"沒有圖"}</Text>);
+      root.render(<MantineProvider><Text>{"沒有圖"}</Text></MantineProvider>);
     });
     expect(mm.revoked.length).toBeGreaterThan(0);
   });
