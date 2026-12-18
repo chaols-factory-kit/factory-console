@@ -38,6 +38,7 @@ import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
 import { RunView } from "./run/RunView.tsx";
+import type { RunShare } from "./run/RunRail.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -202,6 +203,8 @@ function TaskPageBody({
   const queueCache = useRef<Held | null>(null);
   // PR 細節的讀取結果：切走再切回「實作」不重讀。
   const detailCache = useRef<HeldDetail | null>(null);
+  // 右欄讀到的輪清單與正在跑的那一輪，中間共用，不另外請求。
+  const [share, setShare] = useState<RunShare | null>(null);
   const task = fresh !== undefined && fresh.number === listed.number ? fresh : listed;
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
@@ -280,7 +283,7 @@ function TaskPageBody({
           </nav>
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             {run !== undefined ? (
-              <RunView number={task.number} run={run} />
+              <RunView number={task.number} run={run} share={share} />
             ) : selectedStation === null ? (
               task.body.trim() === "" ? null : (
                 <div data-block="task-body">
@@ -319,6 +322,7 @@ function TaskPageBody({
               queueCache={queueCache}
               selectedStation={selectedStation}
               run={run}
+              onShare={setShare}
             />
           </InfoToggle>
         </div>

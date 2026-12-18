@@ -17,7 +17,7 @@ import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { formatTime } from "../time.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { OtherActions } from "./OtherActions.tsx";
-import { RunRail } from "./run/RunRail.tsx";
+import { RunRail, type RunShare } from "./run/RunRail.tsx";
 import { ReadingToc } from "./ReadingToc.tsx";
 import type { ReadingToc as ReadingTocState } from "./useReadingToc.ts";
 
@@ -81,6 +81,7 @@ export function InfoRail({
   selectedStation = null,
   run,
   toc,
+  onShare,
 }: {
   toc?: ReadingTocState;
   task: Task;
@@ -90,6 +91,7 @@ export function InfoRail({
   queueCache: MutableRefObject<Held | null>;
   selectedStation?: StationKey | null;
   run?: number | "latest" | undefined;
+  onShare?: ((share: RunShare) => void) | undefined;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
@@ -118,7 +120,7 @@ export function InfoRail({
         <ChildrenBody relation={relation} tasks={tasks} />
       </Block>
       <Block name="runs" title="執行紀錄">
-        <RunRail task={task} stations={task.line?.stations ?? []} selectedStation={selectedStation} run={run} />
+        <RunRail task={task} stations={task.line?.stations ?? []} selectedStation={selectedStation} run={run} onShare={onShare} />
       </Block>
       <Block name="decisions" title="決定">
         {decisions.length === 0 ? (
