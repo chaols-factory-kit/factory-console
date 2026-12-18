@@ -1,7 +1,7 @@
 # 實作任務 — mobile-task-step-tabs
 
-- [ ] 1. A. 分成兩塊的 tab
-- [ ] 1.1 stepper 與內容分開
+- [x] 1. A. 分成兩塊的 tab
+- [x] 1.1 stepper 與內容分開
   - `MobileStepper` 只畫 11 列步驟（不再濾掉 `spec-` 開頭的四步），收 `selected`（不是 `null`）、`onSelect`、`idPrefix`，不畫內容
   - 內容抽成 `StepContent`，放在 stepper 之下，各站元件、各站留言、關卡頁按鈕沿用，規格底下四步內容用規格連結
   - `MobileTask.tsx` 的 `expanded: StepKey | null` 換成 `selected: StepKey`，一進頁面用 `initialStep`；頂端狀態那一行選著現在的站

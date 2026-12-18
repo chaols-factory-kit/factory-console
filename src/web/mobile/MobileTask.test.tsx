@@ -203,7 +203,7 @@ describe("手機任務頁：只讀", () => {
     const host = await render(<MobileTask {...props()} />);
     expect(host.querySelector("form, textarea, input, select")).toBeNull();
     // 展開的那一站是電腦版同一個元件，裡面的說明按鈕不算；其餘的 button 只有狀態那一行與步驟。
-    const parts = new Set([...host.querySelectorAll("button")].filter((b) => b.closest(".m-step-panel") === null).map((b) => b.getAttribute("data-part")));
+    const parts = new Set([...host.querySelectorAll("button")].filter((b) => b.closest(".m-step-content") === null).map((b) => b.getAttribute("data-part")));
     expect([...parts].sort()).toEqual(["status", "step"]);
     const src = readFileSync("src/web/mobile/MobileTask.tsx", "utf8");
     for (const name of ["StationTabs", "Ask", "ActionDock", "ContainerLog"]) expect(src, name).not.toMatch(new RegExp(`import[^\\n]*\\b${name}\\b`));

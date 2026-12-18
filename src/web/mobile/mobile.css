@@ -830,7 +830,7 @@ button.m-status-card {
   overflow-wrap: anywhere;
 }
 
-.m-step-btn[aria-expanded="true"] .line-tab-label {
+.m-step-btn[aria-current="true"] .line-tab-label {
   font-weight: 700;
 }
 
@@ -838,9 +838,13 @@ button.m-status-card {
   cursor: default;
 }
 
-.m-step-panel {
-  margin: 4px 0 0 34px;
+/* 內容是跟 stepper 分開的一塊，在它之下。 */
+.m-step-content {
+  margin: 12px 0 0;
+  padding: 12px;
   min-width: 0;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
