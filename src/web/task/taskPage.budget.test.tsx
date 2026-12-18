@@ -215,7 +215,6 @@ const KNOWN = new Set([
   "/api/standing/runs",
   "/api/notify-watch",
   "/api/notifications",
-  "/api/block-help",
   "/api/glossary",
   "/api/specs",
   "/api/quota",

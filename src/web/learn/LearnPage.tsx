@@ -1,11 +1,9 @@
 import { List } from "@mantine/core";
-import { useEffect, useState, type ReactNode } from "react";
-import type { BlockHelpResponse, Lesson } from "../../shared/model.ts";
+import { useEffect, type ReactNode } from "react";
+import { blockHelp } from "virtual:block-help";
+import type { Lesson } from "../../shared/model.ts";
 import { InlineText } from "../detail/inline-text.tsx";
 import { useReadyNow } from "../ready/ReadyRegistry.tsx";
-import { Skel } from "../skeleton/Skel.tsx";
-
-type State = { phase: "loading" } | { phase: "error"; reason: string } | { phase: "ok"; lessons: Lesson[] };
 
 const lessonId = (order: number): string => `lesson-${order}`;
 
@@ -13,45 +11,20 @@ function scrollToLesson(order: number): void {
   document.getElementById(lessonId(order))?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// 前情知識頁。內容全由 /api/block-help 來，前端不放課文。
+// 前情知識頁。課文在建置時打包進來（virtual:block-help），執行時不發任何請求。
 // 課文以 InlineText 當文字節點顯示，不當 HTML。
 export function LearnPage({ lesson }: { lesson: string | null }): ReactNode {
-  const [state, setState] = useState<State>({ phase: "loading" });
+  const lessons: Lesson[] = blockHelp.lessons;
   // 這一頁一進來就算完成（design 6.3）。
   useReadyNow();
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const res = await fetch("/api/block-help");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = (await res.json()) as BlockHelpResponse;
-        if (!alive) return;
-        setState(body.status === "ok" ? { phase: "ok", lessons: body.lessons } : { phase: "error", reason: body.reason });
-      } catch (e) {
-        if (alive) setState({ phase: "error", reason: e instanceof Error ? e.message : String(e) });
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
 
-  // 載入完成，或 lesson 變了，就捲到那一課。
+  // 進來，或 lesson 變了，就捲到那一課。
   useEffect(() => {
-    if (state.phase !== "ok" || lesson === null) return;
-    const hit = state.lessons.find((l) => l.name === lesson);
+    if (lesson === null) return;
+    const hit = lessons.find((l) => l.name === lesson);
     if (hit) scrollToLesson(hit.order);
-  }, [state, lesson]);
+  }, [lessons, lesson]);
 
-  if (state.phase === "loading")
-    return (
-      <div role="status" aria-label="讀取中">
-        <Skel h={16} w="60%" />
-      </div>
-    );
-  if (state.phase === "error") return <p role="alert">讀不到說明：{state.reason}</p>;
-  const { lessons } = state;
   if (lessons.length === 0) return <p>沒有前情知識</p>;
   return (
     <div className="learn-page">

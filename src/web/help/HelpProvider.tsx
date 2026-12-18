@@ -19,13 +19,10 @@ export function useHelp(): HelpApi {
 // 全控制台只有一個視窗。這裡只持有「現在開的是哪個區塊」，所以同時最多一個。
 export function HelpProvider({ children }: { children: ReactNode }): ReactNode {
   const [block, setBlock] = useState<string | null>(null);
-  // 每開一次加一，讓同一個區塊再開時重新請求。
-  const [nonce, setNonce] = useState(0);
   const trigger = useRef<HTMLElement | null>(null);
   const open = useCallback((b: string, t: HTMLElement | null) => {
     trigger.current = t;
     setBlock(b);
-    setNonce((n) => n + 1);
   }, []);
   const api = useMemo<HelpApi>(() => ({ open }), [open]);
   const close = useCallback(() => {
@@ -46,7 +43,7 @@ export function HelpProvider({ children }: { children: ReactNode }): ReactNode {
     <HelpContext.Provider value={api}>
       {children}
       {/* 沒開的時候不掛：不碰 window，伺服端渲染的測試與預先渲染照常跑。 */}
-      {block === null ? null : <HelpDialog block={block} nonce={nonce} onClose={close} />}
+      {block === null ? null : <HelpDialog block={block} onClose={close} />}
     </HelpContext.Provider>
   );
 }

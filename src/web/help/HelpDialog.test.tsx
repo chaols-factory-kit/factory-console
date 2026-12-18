@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { MantineProvider } from "@mantine/core";
 import { act } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { BlockHelp, BlockHelpResponse } from "../../shared/model.ts";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BlockHelp } from "../../shared/model.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { HelpButton } from "./HelpButton.tsx";
 import { HELP_RETURN_ATTR, HelpProvider } from "./HelpProvider.tsx";
@@ -30,20 +32,24 @@ afterEach(() => {
   mobile = false;
 });
 
-const blocks: BlockHelp[] = [
-  { name: "待決定", what: "這是**待決定**。", terms: "- 排序：等級\n- 每張卡有編號", todo: "1. 點決定", learn: "待決定" },
-  { name: "狀態", what: "五格 <b>總數</b>", terms: "沒有按鈕" },
-  { name: "純文字", what: "", terms: "", plain: "第一段。\n\n- 甲\n- 乙" },
-];
+vi.mock("virtual:block-help", () => {
+  const blocks: BlockHelp[] = [
+    { name: "待決定", what: "這是**待決定**。", terms: "- 排序：等級\n- 每張卡有編號", todo: "1. 點決定", learn: "待決定" },
+    { name: "狀態", what: "五格 <b>總數</b>", terms: "沒有按鈕" },
+    { name: "純文字", what: "", terms: "", plain: "第一段。\n\n- 甲\n- 乙" },
+  ];
+  return { blockHelp: { blocks, lessons: [] } };
+});
 
-function stub(res: BlockHelpResponse | "netfail"): ReturnType<typeof vi.fn> {
-  const f = vi.fn(async () => {
-    if (res === "netfail") throw new Error("連不上");
-    return { ok: true, json: async () => res } as Response;
-  });
-  vi.stubGlobal("fetch", f);
-  return f;
-}
+// 執行時不該有任何請求：fetch 換成會丟錯的函式，被叫到就留下紀錄。
+const fetchSpy = vi.fn(async () => {
+  throw new Error("不該有請求");
+});
+
+beforeEach(() => {
+  fetchSpy.mockClear();
+  vi.stubGlobal("fetch", fetchSpy);
+});
 
 async function mount(): Promise<void> {
   const host = document.createElement("div");
@@ -79,22 +85,18 @@ async function click(el: Element): Promise<void> {
     (el as HTMLElement).click();
   });
 }
-const ok: BlockHelpResponse = { status: "ok", blocks, lessons: [] };
-
 describe("HelpButton 與 HelpDialog", () => {
   it("按鈕的無障礙名稱是「說明：<區塊名稱>」，而且是 type=button", async () => {
-    stub(ok);
     await mount();
     expect(btn("待決定")).not.toBeNull();
     expect(btn("待決定").type).toBe("button");
     expect(dialogs().length).toBe(0);
   });
 
-  it("點了開視窗，請求 /api/block-help，畫三節與連結", async () => {
-    const f = stub(ok);
+  it("點了開視窗，不發任何請求，畫三節與連結", async () => {
     await mount();
     await click(btn("待決定"));
-    expect(f).toHaveBeenCalledWith("/api/block-help");
+    expect(fetchSpy).not.toHaveBeenCalled();
     const d = document.querySelector('[role="dialog"]')!;
     expect(d.textContent).toContain("這一區是什麼");
     expect(d.textContent).toContain("名詞與筆數");
@@ -105,7 +107,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("沒有 todo 就不畫「你該怎麼做」，沒有 learn 就不畫連結", async () => {
-    stub(ok);
     await mount();
     await click(btn("狀態"));
     const d = document.querySelector('[role="dialog"]')!;
@@ -114,7 +115,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("純文字條目：只畫那段文字與項目符號，沒有任何小標題，視窗標題是問號的名字", async () => {
-    stub(ok);
     await mount();
     await click(btn("純文字"));
     const d = document.querySelector('[role="dialog"]')!;
@@ -127,7 +127,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("說明文字含 <b> 時顯示為字面文字，不當 HTML", async () => {
-    stub(ok);
     await mount();
     await click(btn("狀態"));
     const d = document.querySelector('[role="dialog"]')!;
@@ -136,7 +135,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("視窗內沒有 button 以外會改狀態的元素，也沒有表單", async () => {
-    stub(ok);
     await mount();
     await click(btn("待決定"));
     const d = document.querySelector('[role="dialog"]')!;
@@ -145,7 +143,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("關閉鈕關閉，焦點回到按鈕", async () => {
-    stub(ok);
     await mount();
     btn("待決定").focus();
     await click(btn("待決定"));
@@ -157,7 +154,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("Esc 關閉，焦點回到按鈕", async () => {
-    stub(ok);
     await mount();
     btn("待決定").focus();
     await click(btn("待決定"));
@@ -169,7 +165,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("點外面（背景）關閉", async () => {
-    stub(ok);
     await mount();
     await click(btn("待決定"));
     const overlay = document.querySelector(".mantine-Modal-overlay")!;
@@ -204,8 +199,7 @@ describe("HelpButton 與 HelpDialog", () => {
 
     for (const [name, close] of closers) {
       it(`${name}關掉：焦點在問號，focus() 當下有記號，之後沒有`, async () => {
-        stub(ok);
-        await mount();
+            await mount();
         const b = btn("待決定");
         const seen: boolean[] = [];
         const realFocus = b.focus.bind(b);
@@ -223,8 +217,7 @@ describe("HelpButton 與 HelpDialog", () => {
     }
 
     it("focus() 丟錯時記號也被拆掉", async () => {
-      stub(ok);
-      await mount();
+        await mount();
       const b = btn("待決定");
       b.focus = () => {
         throw new Error("focus 壞了");
@@ -245,7 +238,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("同時開第二個時只剩一個", async () => {
-    stub(ok);
     await mount();
     await click(btn("待決定"));
     await act(async () => {
@@ -255,52 +247,32 @@ describe("HelpButton 與 HelpDialog", () => {
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain("五格");
   });
 
-  it("每次開啟都重新請求", async () => {
-    const f = stub(ok);
+  it("開、關、再開：每次都直接有內容，沒有請求", async () => {
     await mount();
     await click(btn("待決定"));
     await act(async () => {
       document.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     await click(btn("待決定"));
-    expect(f).toHaveBeenCalledTimes(2);
-  });
-
-  it("unreadable 時畫出原因", async () => {
-    stub({ status: "unreadable", reason: "ENOENT" });
-    await mount();
-    await click(btn("待決定"));
-    const d = document.querySelector('[role="dialog"]')!;
-    expect(d.textContent).toContain("讀不到說明");
-    expect(d.textContent).toContain("ENOENT");
-  });
-
-  it("網路失敗時畫出原因", async () => {
-    stub("netfail");
-    await mount();
-    await click(btn("待決定"));
-    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("連不上");
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("這一區是什麼");
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("找不到區塊時寫「這一區還沒有說明」", async () => {
-    stub(ok);
     await mount();
     await click(btn("沒寫"));
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain("這一區還沒有說明");
   });
 
-  it("讀取中畫占位，不寫「讀取中」", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
-    await mount();
-    await click(btn("待決定"));
-    const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).not.toContain("讀取中");
-    expect(dialog.querySelector('[role="status"] .skel')).not.toBeNull();
+  it("原始碼不含舊的說明 API 路徑", () => {
+    const oldPath = ["", "api", "block-help"].join("/");
+    for (const f of ["HelpDialog.tsx", "HelpProvider.tsx"]) {
+      expect(readFileSync(join(import.meta.dirname, f), "utf8")).not.toContain(oldPath);
+    }
   });
 
   it("手機寬度時全螢幕，連結指向 #/m/learn", async () => {
     mobile = true;
-    stub(ok);
     await mount();
     await click(btn("待決定"));
     expect(document.querySelector(".mantine-Modal-content")?.getAttribute("data-full-screen")).toBe("true");
@@ -309,7 +281,6 @@ describe("HelpButton 與 HelpDialog", () => {
   });
 
   it("點連結關閉視窗", async () => {
-    stub(ok);
     await mount();
     await click(btn("待決定"));
     const a = [...document.querySelectorAll('[role="dialog"] a')].find((x) => x.textContent?.startsWith("想了解更多"))!;

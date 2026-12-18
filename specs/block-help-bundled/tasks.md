@@ -21,15 +21,15 @@
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 建置時打包_
 
-- [ ] 2. 前端改讀打包內容
-- [ ] 2.1 說明視窗與前情知識頁
+- [x] 2. 前端改讀打包內容
+- [x] 2.1 說明視窗與前情知識頁
   - `HelpDialog.tsx`、`LearnPage.tsx` 改 import `virtual:block-help`，拿掉 fetch、讀取中、讀不到狀態；`HelpProvider` 若 `nonce` 只為重讀而存在就拿掉
   - 區塊不在打包內容裡，視窗寫「這一區還沒有說明」
   - 三節、連結、粗體、行內程式碼、目錄、下一課維持原樣
   - 可觀察完成狀態：測試在 `fetch` 被換成會丟錯的函式時，點問號與開前情知識頁仍顯示完整內容；原始碼不含 `/api/block-help`；既有的顯示斷言原樣通過；含 `<b>` 的說明顯示為文字
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: 前端改讀打包內容_
-- [ ] 2.2 測試拿掉對 API 的模擬
+- [x] 2.2 測試拿掉對 API 的模擬
   - `standing.test.tsx`、`taskPage.budget.test.tsx`、`HelpDialog.test.tsx`、`LearnPage.test.tsx` 拿掉 `/api/block-help` 的模擬與允許項
   - 可觀察完成狀態：`npm test` 全綠，整個 `src/web` 底下除了第 3 塊要刪的檔案外沒有 `/api/block-help` 字樣
   - _Requirements: 2.3_
