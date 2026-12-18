@@ -294,12 +294,12 @@ describe("底部動作列", () => {
     expect(other.querySelector('[data-block="action-dock"]')).toBeNull();
   });
 
-  it("底部列不再有「其他動作」摺疊，其他動作在右欄", async () => {
+  it("底部列與右欄都沒有「其他動作」", async () => {
     const t = atBox("審查關卡", { pulls: [pull()] });
     const host = await mount(t, {}, "review");
     const dock = host.querySelector('[data-block="action-dock"]')!;
     expect(dock.querySelector('[data-block="other-actions"]')).toBeNull();
-    expect(host.querySelector('[data-info="actions"] [data-block="other-actions"]')).not.toBeNull();
+    expect(host.querySelector('[data-info="actions"]')).toBeNull();
   });
 
   it("按鈕集合與舊的「目前」完全相同，沒有新增", async () => {

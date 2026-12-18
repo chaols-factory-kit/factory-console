@@ -8,7 +8,6 @@ import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
 import type { SpecState } from "../detail/Now.tsx";
-import { StationTabs } from "../detail/StationTabs.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import type { HeldDetail, PullDetailCache } from "./stations/usePullDetail.ts";
@@ -37,6 +36,7 @@ import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
 import { RunView } from "./run/RunView.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
+import { FailedRunLink } from "./run/FailedRunLink.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -286,6 +286,8 @@ function TaskPageBody({
                 </div>
               )
             ) : (
+              <>
+              {selectedStation === states.current ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
               <Panel
                 station={selectedStation}
                 doc={DOC_OF_STEP[selected] ?? null}
@@ -301,10 +303,10 @@ function TaskPageBody({
                 glossary={glossary}
                 queueCache={queueCache}
                 detailCache={detailCache}
-                lineCurrent={states.current}
                 byChildren={stations.find((s) => s.key === selectedStation)?.byChildren === true}
                 now={now}
               />
+              </>
             )}
           </div>
           <InfoToggle>
@@ -341,7 +343,6 @@ function Panel({
   glossary,
   queueCache,
   detailCache,
-  lineCurrent,
   byChildren,
   now,
 }: {
@@ -350,7 +351,6 @@ function Panel({
   station: StationKey;
   doc: DocTab | null;
   waitingStation: StationKey | null;
-  lineCurrent: StationKey;
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
@@ -391,11 +391,7 @@ function Panel({
       <>
         {waitingHere ? <Ask task={task} /> : null}
         {body}
-        <StationFoot
-          task={task}
-          station={task.line.stations.find((s) => s.station === stationOfKey(station))}
-          isCurrent={station === lineCurrent}
-        />
+        <StationFoot station={task.line.stations.find((s) => s.station === stationOfKey(station))} />
         {waitingHere ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
@@ -428,11 +424,5 @@ function Panel({
       </>
     );
   }
-  return (
-    <>
-      {waiting ? <Ask task={task} /> : null}
-      <StationTabs task={task} initial={stationOfKey(station)} />
-      {dock}
-    </>
-  );
+  return dock;
 }

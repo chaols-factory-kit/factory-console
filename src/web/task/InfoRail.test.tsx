@@ -154,9 +154,11 @@ describe("InfoRail 五區", () => {
     expect(section(host, "labels").textContent).toContain("沒有標籤紀錄");
   });
 
-  it("其他動作一區存在", async () => {
+  it("右欄沒有「其他動作」一區，也沒有舊的動作紀錄入口", async () => {
     const { host } = await mount(makeTask(), okRelation());
-    expect(section(host, "actions")).not.toBeNull();
+    expect(host.querySelector('[data-info="actions"]')).toBeNull();
+    expect(host.querySelector('[data-block="other-actions"]')).toBeNull();
+    expect(section(host, "runs")).not.toBeNull();
   });
 });
 
