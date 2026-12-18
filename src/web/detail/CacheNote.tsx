@@ -4,7 +4,7 @@ import type { Task } from "../../shared/model.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 
 // 讀到現在過了幾分鐘。時間讀不懂或在未來就當 0。
-function minutesAgo(cachedAt: string, now: string): number {
+export function minutesAgo(cachedAt: string, now: string): number {
   const diff = Date.parse(now) - Date.parse(cachedAt);
   return Number.isFinite(diff) && diff > 0 ? Math.floor(diff / 60_000) : 0;
 }

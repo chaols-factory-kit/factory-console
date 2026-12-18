@@ -1,19 +1,21 @@
 import { Button } from "@mantine/core";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Comment, Task } from "../../shared/model.ts";
-import { waitingOn } from "../../shared/waiting-on.ts";
+import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
-import { shownState } from "../map/cardState.ts";
 import { RelationsBar } from "../relations/RelationsBar.tsx";
-import { relationOf, type RelationsState } from "../relations/useRelations.ts";
-import { SeverityBadge } from "../severity/SeverityBadge.tsx";
+import { relationOf, type RelationsState, type RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
-import { stateText } from "../state/StateIcon.tsx";
-import { MobilePageSkel } from "./MobilePageSkel.tsx";
+import { stationOfStep } from "../task/stepHref.ts";
+import { taskSteps, type StepKey } from "../task/steps.ts";
+import { statusLine } from "../task/ThreeColHead.tsx";
 import { formatTime } from "../time.ts";
+import type { SpecRef } from "./MobileHome.tsx";
+import { MobilePageSkel } from "./MobilePageSkel.tsx";
+import { MobileTaskHead } from "./MobileTaskHead.tsx";
 
 // 手機任務頁（specs/mobile-task-page）。只讀：沒有任何會送出的東西，唯一的 button 是失敗時的重試。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
@@ -26,7 +28,13 @@ export interface MobileTaskProps {
   // 讀取失敗的原因。沒有失敗是 null。
   failure: string | null;
   relations: RelationsState;
+  // 這一筆的關聯，供步驟找子任務與主任務。
+  relation: RelationView | undefined;
   repo: string;
+  // 規格清單：步驟列的規格那一站用（B）。
+  specs: SpecRef[];
+  // 畫面上的現在，由 App 的時鐘傳進來。
+  now: string;
   onRetry: () => void;
   // 直接開網址、單筆還沒讀完（或失敗、找不到）：整頁換成這一份。其餘時候不給。
   direct?: { phase: "loading" | "failed" | "not-found"; load: LoadState | null; reason: string | null; retry: () => void };
@@ -66,32 +74,6 @@ function Notice({ children }: { children: ReactNode }): ReactNode {
       {children}
     </div>
   );
-}
-
-function waitingText(task: Task, relations: RelationsState, tasks: Task[]): string {
-  if (task.state === "closed") return "沒有在等人";
-  if (task.line.waiting.length > 0) return task.line.waiting.join("、");
-  if (task.place?.state === "queued") {
-    const view = waitingOn(task, relations, tasks);
-    if (view.kind === "waiting" && view.blockers.length > 0) return `在等 ${view.blockers.map((b) => `#${b.number}`).join("、")}`;
-    if (view.kind === "children" && view.open.length > 0) return `在等 ${view.open.map((c) => `#${c.number}`).join("、")}`;
-  }
-  return "沒有在等人";
-}
-
-function placeText(task: Task, tasks: Task[], relations: RelationsState): string {
-  if (task.state === "closed") return "已關閉";
-  const place = task.place;
-  if (place === null) return "沒有位置資料";
-  const view = place.state === "queued" ? waitingOn(task, relations, tasks) : undefined;
-  const shown = shownState(task, view);
-  return shown === null ? place.box : `${place.box} · ${stateText(shown)}`;
-}
-
-function SeverityRow({ task }: { task: Task }): ReactNode {
-  const s = task.severity;
-  if (s.level !== null) return <SeverityBadge severity={s} />;
-  return <span>{s.conflict ? "等級標籤互相矛盾" : "還沒有人標等級"}</span>;
 }
 
 function TaskRef({ n, tasks }: { n: number; tasks: Task[] }): ReactNode {
@@ -137,10 +119,41 @@ function RelationsBody({ task, tasks, relations }: { task: Task; tasks: Task[]; 
   );
 }
 
-function TaskBody({ task, tasks, relations, repo }: { task: Task; tasks: Task[]; relations: RelationsState; repo: string }): ReactNode {
+function TaskBody({
+  task,
+  tasks,
+  relations,
+  relation,
+  repo,
+  now,
+}: {
+  task: Task;
+  tasks: Task[];
+  relations: RelationsState;
+  relation: RelationView | undefined;
+  repo: string;
+  now: string;
+}): ReactNode {
   // 已關任務在清單裡是精簡版，進頁讀一次完整版。開著的不讀，也不發請求。
   const full = useFullTask(task);
   const shown = full.task ?? task;
+  // 狀態那一行與剛移走提醒用的步驟：規格四步用不到，不讀規格。
+  const parentNumber = relation !== undefined && relation.status === "ok" ? relation.parent : null;
+  const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
+  const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : null;
+  const kids = useMemo(() => (childNumbers ?? []).flatMap((n) => tasks.find((t) => t.number === n) ?? []), [childNumbers, tasks]);
+  const states = useMemo(() => stationStates(task, parent, kids), [task, parent, kids]);
+  const current: StationKey = states.stations.find((s) => s.status === "waiting")?.key ?? states.current;
+  const steps = useMemo(() => taskSteps(task, parent, kids, null, now), [task, parent, kids, now]);
+  // 展開哪一步。這一塊只有狀態那一行會設它；步驟列由 B 接。
+  const [expanded, setExpanded] = useState<StepKey | null>(null);
+  const expandedStation = expanded === null ? null : stationOfStep(expanded);
+  // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
+  const [seen, setSeen] = useState<StationKey>(current);
+  useEffect(() => {
+    if (expandedStation === current && seen !== current) setSeen(current);
+  }, [expandedStation, current, seen]);
+  const moved = seen !== current && expandedStation !== current ? current : null;
   const comments = useMemo(() => sortedComments(shown), [shown]);
   const fullPending = full.state === "loading";
   const fullFailed = full.state === "failed";
@@ -174,24 +187,17 @@ function TaskBody({ task, tasks, relations, repo }: { task: Task; tasks: Task[];
   return (
     <div className="m-task">
       {back}
-      <h2 className="m-task-title">
-        <code className="m-task-num">#{task.number}</code> {task.title}
-      </h2>
-      <dl className="m-task-facts">
-        <dt>等級</dt>
-        <dd>
-          <SeverityRow task={task} />
-        </dd>
-        <dt>現在在</dt>
-        <dd>{placeText(task, tasks, relations)}</dd>
-        <dt>在等</dt>
-        <dd>{waitingText(task, relations, tasks)}</dd>
-      </dl>
-      {repo === "" ? null : (
-        <a className="m-task-gh" href={`https://github.com/${repo}/issues/${task.number}`} target="_blank" rel="noopener noreferrer">
-          在 GitHub 看這一筆
-        </a>
-      )}
+      <MobileTaskHead
+        task={task}
+        tasks={tasks}
+        relation={relation}
+        relations={relations}
+        repo={repo}
+        now={now}
+        status={statusLine(task, steps, current)}
+        onStatus={() => setExpanded(current)}
+        moved={moved}
+      />
       <details className="m-task-sec" data-section="body">
         <summary>內文</summary>
         {wait ?? failed ?? (shown.body.trim() === "" ? <p>沒有內文</p> : <p className="m-task-text">{shown.body}</p>)}
@@ -223,7 +229,7 @@ function TaskBody({ task, tasks, relations, repo }: { task: Task; tasks: Task[];
   );
 }
 
-export function MobileTask({ tasks, number, raw, failure, relations, repo, onRetry, direct }: MobileTaskProps): ReactNode {
+export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, now, onRetry, direct }: MobileTaskProps): ReactNode {
   if (direct !== undefined) {
     if (direct.phase === "not-found") return <Notice><p>找不到 #{number ?? raw}</p></Notice>;
     if (direct.phase === "failed") {
@@ -263,7 +269,7 @@ export function MobileTask({ tasks, number, raw, failure, relations, repo, onRet
       <div className="m-banners">
         <RelationsBar />
       </div>
-      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} repo={repo} />
+      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} now={now} />
     </>
   );
 }
