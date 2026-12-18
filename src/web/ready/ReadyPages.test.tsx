@@ -316,9 +316,11 @@ describe("任務頁與決定頁", () => {
     handlers[`/api/tasks/${SLIM_N}/load`] = full.handler;
     handlers["/api/relations"] = rel.handler;
     await mount(`#/task/${SLIM_N}`);
-    await send(READY, RELATIONS, ...SETTLED);
+    expect(loadStream).toBeNull();
     expect(mark()).toBeNull();
     full.release(new Response("壞了", { status: 500 }));
+    await wait(30);
+    await send(READY, RELATIONS, ...SETTLED);
     await wait(30);
     expect(mark()).toBeNull();
     rel.release(json({ status: "ok", relations: {} }));
@@ -350,9 +352,12 @@ describe("任務頁與決定頁", () => {
     handlers[`/api/tasks/${SLIM_N}/load`] = full.handler;
     handlers["/api/relations"] = () => json({ status: "ok", relations: {} });
     await mount(`#/task/${SLIM_N}/triage`);
-    await send(READY, RELATIONS, ...SETTLED);
+    // 直接開網址：單筆先讀，整座工廠要等單筆結束才開始。
+    expect(loadStream).toBeNull();
     expect(mark()).toBeNull();
     full.release(new Response("壞了", { status: 500 }));
+    await wait(30);
+    await send(READY, RELATIONS, ...SETTLED);
     await wait(30);
     expect(mark()).toBe("true");
   });

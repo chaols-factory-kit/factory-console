@@ -5,6 +5,7 @@ import { waitingOn } from "../../shared/waiting-on.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
+import type { LoadState } from "../load/useLoad.ts";
 import { shownState } from "../map/cardState.ts";
 import { RelationsBar } from "../relations/RelationsBar.tsx";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
@@ -27,6 +28,8 @@ export interface MobileTaskProps {
   relations: RelationsState;
   repo: string;
   onRetry: () => void;
+  // 直接開網址、單筆還沒讀完（或失敗、找不到）：整頁換成這一份。其餘時候不給。
+  direct?: { phase: "loading" | "failed" | "not-found"; load: LoadState | null; reason: string | null; retry: () => void };
 }
 
 // 各站的留言攤平，由舊到新。同一時間的保持原順序。
@@ -220,7 +223,21 @@ function TaskBody({ task, tasks, relations, repo }: { task: Task; tasks: Task[];
   );
 }
 
-export function MobileTask({ tasks, number, raw, failure, relations, repo, onRetry }: MobileTaskProps): ReactNode {
+export function MobileTask({ tasks, number, raw, failure, relations, repo, onRetry, direct }: MobileTaskProps): ReactNode {
+  if (direct !== undefined) {
+    if (direct.phase === "not-found") return <Notice><p>找不到 #{number ?? raw}</p></Notice>;
+    if (direct.phase === "failed") {
+      return (
+        <Notice>
+          <p role="alert">讀取失敗：{direct.reason ?? "沒有原因文字"}</p>
+          <Button type="button" className="m-task-retry" onClick={direct.retry}>
+            重試
+          </Button>
+        </Notice>
+      );
+    }
+    return <Notice>{direct.load === null ? <MobilePageSkel /> : <LoadingScreen state={direct.load} only={TASK_LOAD_KEYS} />}</Notice>;
+  }
   if (failure !== null) {
     return (
       <Notice>
