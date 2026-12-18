@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
@@ -55,8 +55,32 @@ function heading(level: 1 | 2 | 3 | 4 | 5 | 6) {
   };
 }
 
+// 表格儲存格裡：shortPaths 為真時，像路徑的行內程式碼只顯示檔名。
+const InShortCell = createContext(false);
+
+function CellCode({ className, children: kids }: { className?: string; children?: ReactNode }): ReactNode {
+  const short = useContext(InShortCell);
+  const raw = typeof kids === "string" ? kids : null;
+  if (short && raw !== null && className === undefined && raw.includes("/") && !/\s/.test(raw)) {
+    const name = raw.split("/").filter((s) => s !== "").pop() ?? raw;
+    return <code title={raw}>{name}</code>;
+  }
+  return <code className={className}>{kids}</code>;
+}
+
 // spec：規格文件才傳。範本英文標題換中文、驗收條件編號；任務內文、留言不傳，不被改字。
-export function Text({ children, pull, spec }: { children: string; pull?: number; spec?: boolean }): ReactNode {
+// shortPaths：表格儲存格裡的路徑只顯示檔名，title 放完整路徑。預設不改。
+export function Text({
+  children,
+  pull,
+  spec,
+  shortPaths = false,
+}: {
+  children: string;
+  pull?: number;
+  spec?: boolean;
+  shortPaths?: boolean;
+}): ReactNode {
   return (
     <div className="text">
       <Markdown
@@ -68,13 +92,22 @@ export function Text({ children, pull, spec }: { children: string; pull?: number
               <table>{kids}</table>
             </div>
           ),
+          ...(shortPaths
+            ? {
+                td: ({ children: kids, style }: { children?: ReactNode; style?: CSSProperties }) => (
+                  <td style={style}>
+                    <InShortCell.Provider value={true}>{kids}</InShortCell.Provider>
+                  </td>
+                ),
+              }
+            : {}),
           pre: ({ children: kids }) => {
             const only = Children.toArray(kids)[0];
             return isMermaid(only) ? <>{kids}</> : <pre>{kids}</pre>;
           },
           code: ({ className, children: kids }) => {
             if (/\blanguage-mermaid\b/.test(className ?? "")) return <MermaidBlock source={String(kids).replace(/\n$/, "")} />;
-            return <code className={className}>{kids}</code>;
+            return <CellCode className={className}>{kids}</CellCode>;
           },
           img: ({ src, alt }) => {
             const url = typeof src === "string" ? rewriteEvidenceSrc(src, pull) : null;
