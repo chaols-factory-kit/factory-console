@@ -210,6 +210,20 @@ export function useRelationsFollowPoll(
       });
     }
   }, [active, timer]);
+  // 打開頁面時就讀失敗了（base 是 failed），而這一頁沒有輪詢（手機首頁）就不會有 stamp。
+  // 不能等 stamp：照第一次失敗起算，自己排計時器重讀。已經有重讀在跑（failures 不是 0）就不再排。
+  const baseFailed = base.phase === "failed" && latest === null;
+  useEffect(() => {
+    if (!baseFailed || failures.current !== 0 || busy.current) return;
+    pending.current = true;
+    if (!active) return;
+    failures.current = 1;
+    const delay = rereadDelayMs(1, baseMsRef.current);
+    nextAllowed.current = Date.now() + delay;
+    timer.set(delay, () => {
+      if (activeRef.current) attemptRef.current();
+    });
+  }, [baseFailed, active, timer]);
   const retry = useCallback((): void => {
     if (busy.current) return;
     setRetrying(true);

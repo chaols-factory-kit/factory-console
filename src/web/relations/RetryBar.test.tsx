@@ -199,7 +199,7 @@ describe("RetryBar", () => {
     expect(bars(h).length).toBe(0);
   });
 
-  it("畫面開著，沒按的話 /api/relations 一次都沒有", async () => {
+  it("畫面開著，沒按也會自己重讀（規格 relations-auto-reread：失敗自己重讀，20 秒起退避）", async () => {
     vi.useFakeTimers();
     try {
       const s = stubRelations([]);
@@ -212,7 +212,7 @@ describe("RetryBar", () => {
         await vi.advanceTimersByTimeAsync(120_000);
       });
       expect(bars(h).length).toBe(1);
-      expect(s.count()).toBe(0);
+      expect(s.count()).toBeGreaterThanOrEqual(1);
     } finally {
       vi.useRealTimers();
     }

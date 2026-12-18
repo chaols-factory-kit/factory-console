@@ -201,6 +201,34 @@ describe("useRelationsFollowPoll：自己重讀", () => {
     }
   });
 
+  it("打開時就讀失敗、沒有輪詢（stamp 一直是 null）：自己在 20 秒重讀，讀到後停", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { failed?: boolean } = {};
+      const failedBase: RelationsState = { phase: "failed", reason: "500" };
+      function FailedProbe(): ReactNode {
+        out.failed = useRelationsFollowPoll(failedBase, null, OPTS).failed;
+        return null;
+      }
+      await mount(<FailedProbe />);
+      expect(f.urls.length).toBe(0);
+      await advance(19_000);
+      expect(f.urls.length).toBe(0);
+      await advance(1_000);
+      expect(f.urls.length).toBe(1);
+      await f.fail();
+      await advance(40_000);
+      expect(f.urls.length).toBe(2);
+      await f.ok({ 1: rel() });
+      expect(out.failed).toBe(false);
+      await advance(600_000);
+      expect(f.urls.length).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("失敗退避期間 stamp 換了也不讀；讀到後下一次 stamp 照讀", async () => {
     vi.useFakeTimers();
     try {
