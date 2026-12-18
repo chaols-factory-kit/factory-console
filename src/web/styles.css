@@ -1297,6 +1297,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--mantine-color-dimmed);
+  cursor: pointer;
+}
+.parent-line:hover {
+  color: inherit;
+  text-decoration: underline;
 }
 /* 區塊問號：與 #78 的 i 圖示並存，各自獨立。 */
 .help-button {
@@ -1915,6 +1920,15 @@
   padding: 2px 8px;
   cursor: pointer;
 }
+.three-col-head-goto:hover,
+.three-col-head-line a:hover {
+  background: var(--mantine-color-default-hover);
+}
+.three-col-head-line a {
+  display: inline-flex;
+  border-radius: 4px;
+  cursor: pointer;
+}
 .three-col-body {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr) 300px;
@@ -2105,6 +2119,16 @@
 }
 .step-tab.line-tab-selected .line-tab-label {
   font-weight: 700;
+}
+/* 能點的格子：手指游標與 hover 底色。灰的（不能點）不動。選中的已有底色，hover 時換深一點。 */
+.step-tab:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+.step-tab:not([aria-disabled="true"]):hover {
+  background: var(--mantine-color-gray-light-hover);
+}
+.step-tab.line-tab-selected:not([aria-disabled="true"]):hover {
+  background: var(--mantine-color-violet-light-hover);
 }
 .step-tab:focus-visible {
   outline: 2px solid var(--mantine-color-violet-filled);
