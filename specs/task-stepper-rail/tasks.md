@@ -1,7 +1,7 @@
 # 實作任務 — task-stepper-rail
 
-- [ ] 1. 左欄 stepper
-- [ ] 1.1 左欄改成圓點加連接線的直排
+- [x] 1. 左欄 stepper
+- [x] 1.1 左欄改成圓點加連接線的直排
   - `StepRail.tsx`：每一步的按鈕內加圓點外框（`aria-hidden`），圓點裡放現有的 `MARK[status]`；最後一步帶 `data-last="true"`
   - `styles.css`：`.step-rail`、`.step-tab`、`.step-tab-doc` 改成 stepper 樣式。連接線畫在圓點下方，走過的上色，其餘灰色，最後一步不畫；規格四步圓點縮小並縮排；選中整列底色加粗體；文字區長了換行
   - 不改 `steps.ts`、`stepHref.ts`、`TaskPage.tsx`、手機版
