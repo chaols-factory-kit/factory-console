@@ -88,7 +88,9 @@
       {"name": "展示版", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
       {"name": "跑太快的站補顯示進行中", "how": "seed 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:hold-fast`。第一次輪詢之後，會補的那筆卡片在原本那一站顯示進行中 1 秒再換框；不補的那筆直接換框", "from": "specs/station-run-hold/"},
       {"name": "關鍵詞說明：順序固定", "how": "seed 模式，網址加 ?seed-tip-order=fixed。讀取畫面的詞照 CONTEXT.md 順序；不加參數每次載入順序隨機", "from": "specs/tip-random-order/"},
-      {"name": "執行紀錄：不知道還在不在跑", "how": "seed 模式，開 #/task/120（網址 #/task/120/run 是最新一輪）。#120 只有一輪，結果是 null、Docker 讀不到，所以右欄那一列與中間都寫「不知道還在不在跑」，動作清單用 Docker 退路的行。同一份初始資料另有：#118 一輪超過 100 個動作、很長的錯誤訊息、一個被擋的動作；#119 讀不到與沒存的輪；#121 很多輪", "from": "specs/task-run-record/"}
+      {"name": "執行紀錄：不知道還在不在跑", "how": "seed 模式，開 #/task/120（網址 #/task/120/run 是最新一輪）。#120 只有一輪，結果是 null、Docker 讀不到，所以右欄那一列與中間都寫「不知道還在不在跑」，動作清單用 Docker 退路的行。同一份初始資料另有：#118 一輪超過 100 個動作、很長的錯誤訊息、一個被擋的動作；#119 讀不到與沒存的輪；#121 很多輪", "from": "specs/task-run-record/"},
+      {"name": "任務頁讀取慢", "how": "seed 模式，開一筆已關任務的頁，網址加 ?seed-task-slow=1500（毫秒，0 到 5000）。任務頁每一項讀取各等這麼久，進度條分好幾段走完才換成內容。只有 seed 模式讀這個參數", "from": "specs/task-load-progress/"},
+      {"name": "任務頁讀取失敗", "how": "seed 模式，開一筆已關任務的頁，網址加 ?seed-task-fail=specs（可換成 tasks、pulls、timeline）。那一項讀取失敗，任務頁寫原因「預覽模擬的讀取失敗」與重試。只有 seed 模式讀這個參數", "from": "specs/task-load-progress/"}
     ]
   },
   "seed": {

@@ -463,6 +463,44 @@ describe("三站用底部按鈕列", () => {
   });
 });
 
+describe("讀取畫面（精簡版任務讀完整版）", () => {
+  const t = (): Task => structuredClone(tasks.find((x) => x.state === "open" && x.line != null)!);
+
+  it("load 有值：整個內容區畫讀取畫面，有進度條、百分比、秒數，沒有占位", async () => {
+    const task = t();
+    const { initialLoad } = await import("../load/useLoad.ts");
+    const { host } = await mount(task.number, [task], `#/task/${task.number}`, {
+      full: { state: "loading", reason: null, load: initialLoad(performance.now()), retry: () => {} },
+    });
+    const art = host.querySelector('[data-decide="loading"]')!;
+    expect(art.querySelectorAll(".loading-screen").length).toBe(1);
+    expect(art.querySelector(".progress")).not.toBeNull();
+    expect(art.querySelector(".pct strong")!.textContent).toBe("0%");
+    expect(art.querySelector(".pct span")!.textContent).toMatch(/秒$/);
+    expect(art.querySelector('[role="status"][aria-label="讀取中"]')).toBeNull();
+  });
+
+  it("load 沒給：照舊畫占位", async () => {
+    const task = t();
+    const { host } = await mount(task.number, [task], `#/task/${task.number}`, { full: { state: "loading", reason: null, retry: () => {} } });
+    expect(host.querySelector('[data-decide="loading"] [role="status"][aria-label="讀取中"]')).not.toBeNull();
+    expect(host.querySelector(".loading-screen")).toBeNull();
+  });
+
+  it("failed：原因原文與重試；not-found：找不到，沒有讀取失敗", async () => {
+    const task = t();
+    const retry = vi.fn();
+    const a = await mount(task.number, [task], `#/task/${task.number}`, { full: { state: "failed", reason: "預覽模擬的讀取失敗", load: null, retry } });
+    expect(a.host.querySelector('[data-decide="failed"]')!.textContent).toContain("預覽模擬的讀取失敗");
+    a.host.querySelector("button")!.click();
+    expect(retry).toHaveBeenCalledTimes(1);
+    const b = await mount(task.number, [task], `#/task/${task.number}`, { full: { state: "not-found", reason: null, load: null, retry } });
+    const gone = b.host.querySelector('[data-decide="not-found"]')!;
+    expect(gone.textContent).toContain(`找不到 #${task.number}`);
+    expect(gone.textContent).not.toContain("讀取失敗");
+  });
+});
+
 describe("站名對照", () => {
   it("六個網址片段對上六個站", () => {
     expect(STATION_KEYS.map((k) => keyOfStation(({ triage: "分辨", spec: "規格", implement: "實作", review: "審查", verify: "驗證", ship: "上線" } as const)[k]))).toEqual([...STATION_KEYS]);

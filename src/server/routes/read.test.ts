@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { Task } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
+import { createCachedSource } from "../source/cached.ts";
 import { createSeedSource } from "../source/seed.ts";
-import type { GetTaskResult, IssueRef, ReadSource } from "../source/types.ts";
+import type { GetTaskResult, IssueRef, PullInfo, PullMemo, ReadSource } from "../source/types.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const PORT = 4873;
@@ -142,6 +143,92 @@ describe("GET /api/tasks/:number 的讀法", () => {
   it("例外回 502", async () => {
     const res = await makeDetail(async () => Promise.reject(new Error("壞了"))).request("/api/tasks/2", { headers: { Host: HOST } });
     expect(res.status).toBe(502);
+  });
+});
+
+// 過快取層的假來源：PR 細節與時間軸各自計數，細節可以加固定延遲。
+function makeCached(opts: { pulls: PullInfo[]; tasks: IssueRef[]; delay?: number }) {
+  const calls: Record<string, number> = {};
+  const hit = (k: string) => (calls[k] = (calls[k] ?? 0) + 1);
+  const inner = {
+    ...createSeedSource(join(ROOT, "seed")),
+    listTasks: async () => opts.tasks,
+    getTask: async (n: number): Promise<GetTaskResult> => {
+      const issue = opts.tasks.find((t) => t.number === n);
+      return issue ? { kind: "found", issue } : { kind: "deleted" };
+    },
+    listPulls: async () => [],
+    listPullsLight: async (memo: PullMemo) =>
+      Promise.all(
+        opts.pulls.map((p) =>
+          memo.pull(p.number, p.updated_at, p.state, async () => {
+            hit(`pullDetail${p.number}`);
+            if (opts.delay) await new Promise((r) => setTimeout(r, opts.delay));
+            return p;
+          }),
+        ),
+      ),
+    listSpecFiles: async () => [],
+    getTimeline: async () => (hit("getTimeline"), []),
+    getMergeQueue: async () => ({ status: "off" as const }),
+  } as ReadSource;
+  const reader = createCachedSource(inner, () => 0);
+  const app = createApp({
+    port: PORT,
+    repo: "a/b",
+    source: "seed",
+    hasCredential: () => false,
+    webRoot: "/nonexistent",
+    reader,
+    line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+  });
+  return { app, calls };
+}
+
+const pullOf = (number: number, state: PullInfo["state"], updated_at: string): PullInfo => ({
+  number,
+  title: "",
+  body: "",
+  branch: "b",
+  state,
+  head_sha: "s",
+  ci: "none",
+  reviews: [],
+  comments: [],
+  updated_at,
+});
+
+describe("GET /api/tasks/:number 暖的時候的讀法", () => {
+  const detail = (app: ReturnType<typeof createApp>) => app.request("/api/tasks/2", { headers: { Host: HOST } });
+
+  it("T7：已合併 PR 的 updated_at 沒變，第二次不重讀細節；開著的 PR 每次讀", async () => {
+    const { app, calls } = makeCached({
+      tasks: [open],
+      pulls: [pullOf(7, "merged", "u1"), pullOf(8, "open", "x")],
+    });
+    expect((await detail(app)).status).toBe(200);
+    expect((await detail(app)).status).toBe(200);
+    expect(calls.pullDetail7).toBe(1);
+    expect(calls.pullDetail8).toBe(2);
+  });
+
+  it("T7：開著任務的時間軸每次都讀", async () => {
+    const { app, calls } = makeCached({ tasks: [open], pulls: [] });
+    await detail(app);
+    await detail(app);
+    expect(calls.getTimeline).toBe(2);
+  });
+
+  it("T8：兩個開著的 PR 的細節同時讀，總時間小於兩個延遲", async () => {
+    const D = 200;
+    const { app, calls } = makeCached({ tasks: [open], pulls: [pullOf(7, "open", "a"), pullOf(8, "open", "b")], delay: D });
+    const t0 = performance.now();
+    expect((await detail(app)).status).toBe(200);
+    const elapsed = performance.now() - t0;
+    expect(calls.pullDetail7).toBe(1);
+    expect(calls.pullDetail8).toBe(1);
+    expect(elapsed).toBeGreaterThanOrEqual(D - 20);
+    expect(elapsed).toBeLessThan(2 * D);
   });
 });
 

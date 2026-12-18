@@ -9,15 +9,15 @@
   - _Requirements: 4.3_
   - _Boundary: A. 共用型別與讀取器_
 
-- [ ] 2. B. 串流路由與預覽情境
-- [ ] 2.1 `/api/tasks/:number/load` 路由
+- [x] 2. B. 串流路由與預覽情境
+- [x] 2.1 `/api/tasks/:number/load` 路由
   - 新增 `src/server/routes/task-load.ts`，在 `app.ts` 註冊；`read.ts` 只把 `toTask`、`seedCacheNumber`、`queueReader` 加 `export`
   - 事件順序與失敗、找不到、取消照 design 6.2
   - 可觀察完成狀態：路由測試證明三項同時開始、`timeline` 在三項完成後才開始、`count` 單調、結尾恰一行 `task`；某一項失敗後只有一行 `fail` 且之後沒有事件；清單裡沒有這一筆時送 `not-found`、沒有 `fail`；沒有任何一筆資料（空清單）時也是 `not-found`；`task` 與舊路由同一筆的回應逐欄相等；舊路由的既有測試不改就綠；請求預算測試：`listTasks`、`listPulls`、`listSpecFiles`、`getTimeline` 各至多一次，超過就紅
   - 驗證：沒有可操作的畫面
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7_
   - _Boundary: B. 串流路由與預覽情境_
-- [ ] 2.2 預覽情境與登記
+- [x] 2.2 預覽情境與登記
   - `seed-task-slow`（0 到 5000 毫秒）、`seed-task-fail`（四個 key 之一），只在 seed 模式讀
   - 改 `contract.json` 的 `preview.scenarios`：加「任務頁讀取慢」「任務頁讀取失敗」兩條，`from` 為 `specs/task-load-progress/`
   - 可觀察完成狀態：測試證明 seed 模式帶 `seed-task-slow=300` 時事件之間有延遲、`count` 分好幾段；帶 `seed-task-fail=specs` 時 `specs` 項送 `fail` 且原因是「預覽模擬的讀取失敗」；GitHub 模式帶同樣的參數沒有延遲也沒有失敗；超出範圍的毫秒數被夾住；`contract.json` 是合法 JSON，`scenarios` 多兩條，`seed-fail-whitelist.test.ts` 不改就綠
@@ -25,14 +25,14 @@
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: B. 串流路由與預覽情境_
 
-- [ ] 3. C. 任務頁換上讀取畫面
-- [ ] 3.1 `useFullTask` 讀串流
+- [x] 3. C. 任務頁換上讀取畫面
+- [x] 3.1 `useFullTask` 讀串流
   - 改讀 `/api/tasks/:number/load`，回傳加 `load` 與 `not-found`；預覽參數照 `loadUrl` 的寫法放行白名單
   - 可觀察完成狀態：`useFullTask` 測試涵蓋進度推進到 100%、`task` 事件之後換成完整版、`fail` 後是 `failed` 且有原因原文（包含 `specs` 項）、串流中斷是 `failed`、`not-found` 事件是 `not-found`、`retry` 後回到 `loading` 且秒數重算、離開時請求被中止、不是精簡版時不發請求
   - 驗證：沒有可操作的畫面
   - _Requirements: 1.4, 3.2, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: C. 任務頁換上讀取畫面_
-- [ ] 3.2 桌面與手機任務頁畫讀取畫面
+- [x] 3.2 桌面與手機任務頁畫讀取畫面
   - `TaskPage` 與 `MobileTask` 讀取中畫 `LoadingScreen`（`only` 為 `TASK_LOAD_KEYS`），失敗畫原因與重試，找不到畫「找不到 #n」；`App.tsx` 把 `load` 傳給 `TaskPage`
   - 可觀察完成狀態：桌面與手機的元件測試都看得到進度條、百分比、秒數、展開後的四項細節與關鍵詞說明；讀完換成內容；`failed` 有原文與重試；`not-found` 不出現讀取失敗；手機是單一一個讀取畫面；`load` 沒給時桌面仍畫舊的占位
   - 驗證站證據：開已關任務頁、網址加 `?seed-task-slow=1500`，桌面與手機各錄到進度條分段走完並換成內容；加 `?seed-task-fail=specs` 錄到失敗原因與重試；手機窄螢幕沒有橫向捲動
