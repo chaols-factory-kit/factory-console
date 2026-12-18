@@ -90,7 +90,7 @@ function TaskRoute(props: {
       number={number}
       raw={raw}
       tasks={tasks}
-      full={{ state: full.state, reason: full.reason, retry: full.retry }}
+      full={{ state: full.state, reason: full.reason, load: full.load, retry: full.retry }}
       now={props.now}
       repo={props.repo}
       relation={number === null ? undefined : relationOf(props.relations, number)}

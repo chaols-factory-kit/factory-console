@@ -313,7 +313,7 @@ describe("任務頁與決定頁", () => {
   it("任務頁：已關的精簡版任務，完整版與關係都讀完才有；完整版失敗也算", async () => {
     const full = gate();
     const rel = gate();
-    handlers[`/api/tasks/${SLIM_N}`] = full.handler;
+    handlers[`/api/tasks/${SLIM_N}/load`] = full.handler;
     handlers["/api/relations"] = rel.handler;
     await mount(`#/task/${SLIM_N}`);
     await send(READY, RELATIONS, ...SETTLED);
@@ -347,7 +347,7 @@ describe("任務頁與決定頁", () => {
 
   it("任務頁（帶站名）：完整版讀回來之前沒有，讀失敗也有", async () => {
     const full = gate();
-    handlers[`/api/tasks/${SLIM_N}`] = full.handler;
+    handlers[`/api/tasks/${SLIM_N}/load`] = full.handler;
     handlers["/api/relations"] = () => json({ status: "ok", relations: {} });
     await mount(`#/task/${SLIM_N}/triage`);
     await send(READY, RELATIONS, ...SETTLED);
