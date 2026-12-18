@@ -179,7 +179,7 @@ export function SettingsContent(props: {
   if (loadError !== null) return <p role="alert" className="settings-error">設定讀不到：{loadError}</p>;
   if (settings === null) {
     if (pageUrl !== null && page.visible && page.load !== null) {
-      return <LoadingScreen state={page.load} only={SETTINGS_KEYS.slice()} compact title="正在讀取設定" />;
+      return <LoadingScreen state={page.load} only={SETTINGS_KEYS.slice()} compact noTip title="正在讀取設定" />;
     }
     return <SettingsSkeleton />;
   }

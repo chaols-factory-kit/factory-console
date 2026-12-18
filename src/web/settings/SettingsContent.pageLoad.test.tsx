@@ -105,7 +105,7 @@ const text = (): string => document.body.textContent ?? "";
 const screen = (): Element | null => document.querySelector(".loading-screen");
 
 describe("SettingsContent 第一次讀走 /api/settings/load", () => {
-  it("visible 前畫占位，超過 1 秒畫讀取畫面（兩項細節、關鍵詞說明），ready 換成內容", async () => {
+  it("visible 前畫占位，超過 1 秒畫讀取畫面（兩項細節、沒有關鍵詞說明），ready 換成內容", async () => {
     const p = pipe();
     loadRes = () => p.res;
     await mount();
@@ -125,7 +125,7 @@ describe("SettingsContent 第一次讀走 /api/settings/load", () => {
     expect(rows).toEqual(["gates", "factory"]);
     expect(text()).toContain("關卡設定");
     expect(text()).toContain("工廠設定");
-    expect(document.querySelector(".tip")).not.toBeNull();
+    expect(document.querySelector(".tip")).toBeNull();
     p.send({ type: "done", key: "gates", total: null });
     p.send({ type: "done", key: "factory", total: null });
     p.send({ type: "result", body: SETTINGS });
