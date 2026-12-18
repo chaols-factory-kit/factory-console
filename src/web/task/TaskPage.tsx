@@ -33,6 +33,7 @@ import { Implement } from "./stations/Implement.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
+import { RunView } from "./run/RunView.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -64,6 +65,8 @@ export interface TaskPageProps {
   full?: { state: "ready" | "loading" | "failed"; reason: string | null; retry: () => void };
   // 網址帶的站：null 沒帶，"unknown" 帶了但認不得。選中的站由它決定，不是元件 state。
   station?: StepKey | "unknown" | null;
+  // 網址有 run 段時中間換成那一輪的執行紀錄。沒有這個欄位就是照舊。
+  run?: number | "latest";
 }
 
 // 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
@@ -82,6 +85,7 @@ export function TaskPage({
   loading = false,
   full = { state: "ready", reason: null, retry: () => {} },
   station = null,
+  run,
 }: TaskPageProps): ReactNode {
   const settings = useGateSettingsContext();
   const relationMap = relations?.phase === "loaded" && relations.status === "ok" ? relations.relations : undefined;
@@ -136,6 +140,7 @@ export function TaskPage({
       onSpecDone={onSpecDone}
       glossary={glossary}
       station={station}
+      run={run}
     />
   );
 }
@@ -164,7 +169,9 @@ function TaskPageBody({
   onSpecDone,
   glossary,
   station,
+  run,
 }: {
+  run: number | "latest" | undefined;
   task: Task;
   tasks: Task[];
   queue: Task[];
@@ -220,8 +227,8 @@ function TaskPageBody({
 
   // 網址要補成選中的步驟。用 replace，不新增歷史，上一頁回到產線頁。
   useEffect(() => {
-    if (station !== selected) window.location.replace(stepHref(task.number, selected));
-  }, [station, selected, task.number]);
+    if (run === undefined && station !== selected) window.location.replace(stepHref(task.number, selected));
+  }, [run, station, selected, task.number]);
 
   // 輪詢帶來新的「現在的站」，而廠主在看別的步驟：不跳，只出提示。
   const [seen, setSeen] = useState<StationKey>(current);
@@ -257,7 +264,9 @@ function TaskPageBody({
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
           </nav>
           <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
-            {selectedStation === null ? (
+            {run !== undefined ? (
+              <RunView number={task.number} run={run} />
+            ) : selectedStation === null ? (
               <pre className="task-head-body" data-block="task-body">{task.body}</pre>
             ) : (
               <Panel

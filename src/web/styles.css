@@ -4633,3 +4633,86 @@ svg.tabler-icon {
   min-height: 0;
   border-radius: 50%;
 }
+/* 一輪的執行紀錄。顏色用 Mantine 變數，亮色與深色都跟著換。 */
+.run-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.run-num {
+  font-variant-numeric: tabular-nums;
+}
+.run-overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin: 0;
+}
+.run-overview dt {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.8em;
+}
+.run-overview dd {
+  margin: 0;
+}
+.run-overview dd[data-outcome="failure"] {
+  color: var(--mantine-color-red-text);
+}
+.run-empty {
+  color: var(--mantine-color-dimmed);
+  margin: 0;
+}
+.run-summary-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-calls-scroll {
+  max-height: 32rem;
+  overflow: auto;
+  border: 1px solid var(--mantine-color-default-border);
+}
+.run-step {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+.run-step-calls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+}
+.run-step-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+.run-call-name {
+  font-weight: 600;
+}
+.run-call-mark {
+  margin-left: 0.5rem;
+}
+.run-call[data-status="failed"] .run-call-mark,
+.run-call[data-status="failed"] .run-call-error {
+  color: var(--mantine-color-red-text);
+}
+.run-call[data-status="blocked"] .run-call-mark {
+  color: var(--mantine-color-blue-text);
+}
+.run-call-input,
+.run-call-error,
+.run-docker-lines {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12rem;
+  overflow: auto;
+}
