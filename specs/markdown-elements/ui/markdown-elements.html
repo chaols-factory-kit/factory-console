@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>Markdown 新增元件樣式 方案</title>
+<style>
+:root{--bg:#fff;--fg:#1f2328;--read:#2b2f33;--dim:#6b7280;--line:#e1e4e8;--soft:#f3f4f6;--acc:#1c7ed6;--ok:#2f9e44}
+.dark{--bg:#1a1b1e;--fg:#e6e6e6;--read:#d0d3d6;--dim:#9aa0a6;--line:#373a40;--soft:#25262b;--acc:#4dabf7;--ok:#51cf66}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Noto Sans TC",sans-serif}
+header{padding:12px 24px;border-bottom:1px solid var(--line);font-size:13px;color:var(--dim);display:flex;gap:16px;align-items:center}
+button{font:inherit;cursor:pointer}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:32px;padding:24px;max-width:1400px;margin:0 auto}
+.cols h3.lbl{font-size:13px;color:var(--dim);margin:0 0 12px;font-weight:600}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+/* 以下是要進 .text 的新樣式 */
+.text{font-size:15px;line-height:1.75;color:var(--read);min-width:0;overflow-wrap:anywhere}
+.text.mid{font-size:17px;line-height:1.9;max-width:40em}
+.text h5{font-size:16px;line-height:1.5;margin:1.6em 0 .4em;font-weight:600}
+.text h6{font-size:14px;line-height:1.5;margin:1.6em 0 .4em;font-weight:600;color:var(--dim)}
+.text h1,.text h2{font-size:1.25em;margin:1.6em 0 .5em}.text h3,.text h4{font-size:1.1em;margin:1.4em 0 .4em}
+.text p{margin:0 0 1em}.text ul,.text ol{padding-left:1.4em;margin:0 0 1em}
+.text hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+.text ul.contains-task-list{list-style:none;padding-left:.2em}
+.text li.task-list-item{display:flex;gap:.55em;align-items:flex-start;margin:.35em 0}
+.text li.task-list-item>input{appearance:none;flex:none;width:1.05em;height:1.05em;margin:.42em 0 0;border:1.5px solid var(--dim);border-radius:4px;background:transparent;position:relative}
+.text li.task-list-item>input:checked{background:var(--ok);border-color:var(--ok)}
+.text li.task-list-item>input:checked::after{content:"";position:absolute;left:.3em;top:.08em;width:.28em;height:.55em;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.text li.task-list-item.done{color:var(--dim)}
+.text li.task-list-item.done .t{text-decoration:line-through}
+.text section.footnotes{margin-top:2.4em;padding-top:.8em;border-top:1px solid var(--line);font-size:.86em;color:var(--dim)}
+.text section.footnotes h2{font-size:.9em;margin:0 0 .4em;color:var(--dim)}
+.text section.footnotes ol{margin:0}
+.text sup a{font-size:.8em;text-decoration:none;color:var(--acc);padding:0 .1em}
+.text a[data-footnote-backref]{text-decoration:none;margin-left:.3em}
+.text code{font:.86em ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:2px 5px;border-radius:4px}
+.text a{color:var(--acc)}
+.sw{margin:0 0 1.2em}
+</style>
+</head>
+<body>
+<header>方案：只新增樣式（大標 5–6、分隔線、待辦清單、註腳），畫面稿沒有的部分。<button onclick="document.body.parentElement.classList.toggle('dark')">明／暗切換</button></header>
+<div class="cols">
+  <div>
+    <h3 class="lbl">中間欄（40 字寬、17px）</h3>
+    <div class="text mid">
+      <h5>五級標題：小節</h5>
+      <h6>六級標題：附註分類</h6>
+      <p>上一段文字。下面是分隔線。</p>
+      <hr>
+      <p>待辦清單，含已完成、未完成、很長的字、巢狀：</p>
+      <ul class="contains-task-list">
+        <li class="task-list-item done"><input type="checkbox" checked disabled><span class="t">1.1 已完成的一件事</span></li>
+        <li class="task-list-item"><input type="checkbox" disabled><span class="t">1.2 還沒做的一件事，字很長的時候會換行，勾選框固定在第一行旁邊，不會跟著置中或被擠扁。這是第二行。</span></li>
+        <li class="task-list-item"><input type="checkbox" disabled><span class="t">1.3 有子項目
+          <ul class="contains-task-list">
+            <li class="task-list-item done"><input type="checkbox" checked disabled><span class="t">子項目 A</span></li>
+            <li class="task-list-item"><input type="checkbox" disabled><span class="t">子項目 B</span></li>
+          </ul></span></li>
+      </ul>
+      <p>一般清單<sup><a href="#">1</a></sup>不受影響，註腳在文末：</p>
+      <ul><li>項目一</li><li>項目二</li></ul>
+      <section class="footnotes"><h2>註腳</h2><ol><li>這是註腳說明。<a data-footnote-backref href="#">↩</a></li></ol></section>
+    </div>
+  </div>
+  <div>
+    <h3 class="lbl">規格頁、更新日誌等其他地方（字寬照各頁、15px）</h3>
+    <div class="text">
+      <h5>五級標題：小節</h5>
+      <h6>六級標題：附註分類</h6>
+      <hr>
+      <ul class="contains-task-list">
+        <li class="task-list-item done"><input type="checkbox" checked disabled><span class="t">1.1 已完成的一件事</span></li>
+        <li class="task-list-item"><input type="checkbox" disabled><span class="t">1.2 還沒做的一件事</span></li>
+      </ul>
+      <p>一般文字<sup><a href="#">1</a></sup>。</p>
+      <section class="footnotes"><h2>註腳</h2><ol><li>這是註腳說明。<a data-footnote-backref href="#">↩</a></li></ol></section>
+    </div>
+    <h3 class="lbl" style="margin-top:24px">極端：只有一個待辦、空清單項</h3>
+    <div class="text">
+      <ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" disabled><span class="t">唯一一件</span></li></ul>
+    </div>
+  </div>
+</div>
+</body>
+</html>
