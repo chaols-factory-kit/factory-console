@@ -1995,19 +1995,112 @@
   flex-direction: column;
   align-items: stretch;
 }
+/* 左欄 stepper（task-stepper-rail 第 1 塊）。畫面稿：specs/task-stepper-rail/ui/stepper.html。顏色用 Mantine 變數，淺色深色自己跟。 */
 .step-tab {
-  border-bottom: 0;
-  border-left: 3px solid transparent;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 6px 14px 0;
+  border: 0;
+  border-radius: 6px;
   white-space: normal;
   text-align: left;
+  overflow-wrap: anywhere;
+}
+.step-dot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  border: 2px solid var(--mantine-color-gray-5);
+  border-radius: 50%;
+  background: var(--mantine-color-body);
+}
+.step-tab::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 22px;
+  bottom: 0;
+  width: 2px;
+  background: var(--mantine-color-gray-5);
+}
+.step-tab[data-last="true"]::after {
+  display: none;
+}
+.step-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.step-tab .line-tab-why {
+  color: var(--mantine-color-dimmed);
+}
+.step-tab[data-status="walked"] .step-dot {
+  background: var(--mantine-color-green-filled);
+  border-color: var(--mantine-color-green-filled);
+  color: #fff;
+}
+.step-tab[data-status="walked"]::after {
+  background: var(--mantine-color-green-filled);
+}
+.step-tab[data-status="running"] .step-dot {
+  border-color: var(--mantine-color-blue-filled);
+  color: var(--mantine-color-blue-filled);
+  box-shadow: 0 0 0 3px var(--mantine-color-blue-light);
+}
+.step-tab[data-status="queued"] .step-dot {
+  border-style: dashed;
+}
+.step-tab[data-status="waiting"] .step-dot {
+  border-color: var(--mantine-color-yellow-filled);
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-filled);
+}
+.step-tab[data-status="failed"] .step-dot {
+  background: var(--mantine-color-red-filled);
+  border-color: var(--mantine-color-red-filled);
+  color: #fff;
+}
+.step-tab[data-status="skipped"] .step-dot,
+.step-tab[data-status="ahead"] .step-dot {
+  background: var(--mantine-color-gray-light);
+  color: var(--mantine-color-dimmed);
+}
+.step-tab[data-status="skipped"] .line-tab-label,
+.step-tab[data-status="ahead"] .line-tab-label {
+  color: var(--mantine-color-dimmed);
 }
 .step-tab.line-tab-selected {
-  border-left-color: #6741d9;
+  background: var(--mantine-color-violet-light);
   text-decoration: none;
-  font-weight: 600;
+}
+.step-tab.line-tab-selected .line-tab-label {
+  font-weight: 700;
+}
+.step-tab:focus-visible {
+  outline: 2px solid var(--mantine-color-violet-filled);
+  outline-offset: 2px;
 }
 .step-tab-doc {
-  padding-left: 28px;
+  padding-left: 18px;
+}
+.step-tab-doc .step-dot {
+  width: 16px;
+  height: 16px;
+  margin-left: 5px;
+}
+.step-tab-doc::after {
+  left: 30px;
+  top: 16px;
 }
 /* 中間欄的閱讀排版（task-reading 第 1 塊）。全部掛在 .three-col-mid 底下，別處的 .text 不變。畫面稿：docs/design/task-three-columns/ */
 .three-col-mid .text {

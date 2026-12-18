@@ -72,7 +72,8 @@ export function StepRail({
   };
   return (
     <div className="step-rail line-tablist" role="tablist" aria-orientation="vertical" aria-label="任務的站">
-      {steps.map((s) => {
+      {steps.map((s, idx) => {
+        const isLast = idx === steps.length - 1;
         const isSel = s.key === selected;
         const station = stationOfStep(s.key);
         const isDoc = s.key.startsWith("spec-");
@@ -95,14 +96,19 @@ export function StepRail({
             data-step={s.key}
             data-station={station !== null && !isDoc ? station : undefined}
             data-status={s.status}
+            data-last={isLast ? "true" : undefined}
             onClick={s.selectable ? () => onSelect(s.key) : undefined}
             onKeyDown={(e) => onKeyDown(e, s.key)}
           >
-            <span className="line-tab-mark" aria-hidden="true">
-              <Icon of={MARK[s.status]} size={14} />
+            <span className="step-dot" aria-hidden="true">
+              <span className="line-tab-mark">
+                <Icon of={MARK[s.status]} size={isDoc ? 10 : 14} />
+              </span>
             </span>
-            <span className="line-tab-label">{stepLabel(s.key)}</span>
-            {s.key === "body" ? null : <span className="line-tab-why">{why}</span>}
+            <span className="step-text">
+              <span className="line-tab-label">{stepLabel(s.key)}</span>
+              {s.key === "body" ? null : <span className="line-tab-why">{why}</span>}
+            </span>
           </UnstyledButton>
         );
       })}
