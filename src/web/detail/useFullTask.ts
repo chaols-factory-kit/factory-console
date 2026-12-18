@@ -72,6 +72,8 @@ export function useFullTask(task: Task | undefined): FullTask {
             update((p) => ({ ...p, notFound: true }));
             return;
           case "fail":
+            // 關係讀失敗不擋 task，後面還會有 task 事件。
+            if (a.key === "relations") return;
             fail(a.reason);
             return;
           case "http-fail":
