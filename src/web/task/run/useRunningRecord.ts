@@ -18,6 +18,9 @@ export type RunningState =
 
 type Held = { number: number; n: number; state: RunningState };
 
+// 每次渲染都回同一個物件：RunRail 把它放進 effect 的依賴，新物件會讓它一直重跑。
+const LOADING: RunningState = { phase: "loading" };
+
 // 這一輪是否已經結束：不再輪詢，清單重讀一次。
 export function runEnded(r: RunRecord): boolean {
   return r.alive === "gone" || r.outcome !== null;
@@ -77,5 +80,5 @@ export function useRunningRecord(
   }, [number, n, visible]);
 
   if (n === null) return null;
-  return held !== null && held.number === number && held.n === n ? held.state : { phase: "loading" };
+  return held !== null && held.number === number && held.n === n ? held.state : LOADING;
 }

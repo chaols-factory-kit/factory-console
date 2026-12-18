@@ -30,8 +30,11 @@ describe("任務頁能點的地方有 hover 與手指游標", () => {
   });
 
   it("標題列的按鈕、連結有手指游標與 hover", () => {
-    expect(bodyOf(".three-col-head-goto")).toMatch(/cursor:\s*pointer/);
-    expect(bodyOf(".three-col-head-goto:hover")).toMatch(/background:/);
+    expect(bodyOf(".follow-btn")).toMatch(/cursor:\s*pointer/);
+    expect(bodyOf('.follow-btn[data-f="on"]')).toMatch(/cursor:\s*default/);
+    expect(bodyOf('.follow-btn[data-f="paused"]:hover')).toMatch(/background:/);
+    expect(bodyOf('.follow-btn[data-f="paused"]:hover .follow-def')).toMatch(/display:\s*none/);
+    expect(bodyOf('.follow-btn[data-f="news"]:hover .follow-hov')).toMatch(/display:\s*inline/);
     expect(bodyOf(".crumb-gh")).toMatch(/cursor:\s*pointer/);
     expect(bodyOf(".crumb-gh:hover")).toMatch(/background:/);
     expect(bodyOf(".crumb-parent")).toMatch(/cursor:\s*pointer/);

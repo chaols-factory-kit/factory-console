@@ -296,6 +296,23 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(unexpected(counts, [CONTAINERS, RUNS, "/api/tasks/7/pull-detail"]), all).toEqual([]);
   });
 
+  it("切換跟隨與暫停：fetch 總數與只換步驟時同一個上限，沒有新請求", async () => {
+    const followBtn = (): HTMLElement => document.querySelector<HTMLElement>('[data-part="follow"]')!;
+    const { counts } = await run([
+      { tab: "triage" },
+      { tab: "review" },
+      { tab: "triage" },
+      { seconds: 1 },
+      { hash: `#/task/${N}` },
+    ]);
+    expect(followBtn().dataset.f).toBe("on");
+    const all = JSON.stringify(counts);
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    expect(total, `fetch 總數超過上限 20。${all}`).toBeLessThanOrEqual(20);
+    expect(counts[QUEUE] ?? 0, all).toBe(0);
+    expect(unexpected(counts, [CONTAINERS, RUNS]), all).toEqual([]);
+  });
+
   it("目錄不多發請求：換七次步驟、捲動 50 次，fetch 總數與只換步驟時同一個上限", async () => {
     const { counts } = await run([
       ...["triage", "implement", "review", "triage", "implement", "review", "triage"].map((tab) => ({ tab })),

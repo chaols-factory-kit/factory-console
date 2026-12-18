@@ -252,18 +252,18 @@ describe("分頁列", () => {
 });
 
 describe("網址", () => {
-  it("沒帶站名：開現在的站，網址補成 #/task/<編號>/<站>", async () => {
+  it("沒帶站名：跟隨中，開現在的站，網址不補", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     expect(selected(host)).toEqual(["implement"]);
-    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
   });
 
-  it("站名認不得：開現在的站，網址補好", async () => {
+  it("站名認不得：開現在的站，網址補成不帶站", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/nothing`);
     expect(selected(host)).toEqual(["implement"]);
-    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
   });
 
   it("資料還沒讀完（settled=false）：指到暫時走不到的站，網址不先補成現在的站", async () => {
@@ -273,14 +273,14 @@ describe("網址", () => {
     expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
   });
 
-  it("資料讀完了（預設）：指到還沒走到的站，網址補成現在的站", async () => {
+  it("資料讀完了（預設）：指到還沒走到的站，網址補成不帶站", async () => {
     const t = walking("規格", ["分辨", "規格"]);
     t.place = { ...t.place!, awaiting_children: false };
     await mount(t.number, [t], `#/task/${t.number}/implement`);
-    expect(window.location.hash).toBe(`#/task/${t.number}/spec`);
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
   });
 
-  it("點分頁網址跟著變，而且不新增歷史", async () => {
+  it("點別的站網址帶站，點回現在的站網址回到不帶站，而且不新增歷史", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t]);
     const before = window.history.length;
@@ -288,7 +288,7 @@ describe("網址", () => {
     expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
     await click(host, "implement");
-    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
     expect(window.history.length).toBe(before);
   });
 
@@ -316,14 +316,14 @@ describe("網址", () => {
     expect(host.querySelector(".task-head-notice")).toBeNull();
     expect(host.textContent).not.toContain("還沒走到：");
     expect(host.querySelector('[data-part="goto-current"]')).toBeNull();
-    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
   });
 
-  it("已關任務開最後走到的站", async () => {
+  it("已關任務開最後走到的站，網址不補", async () => {
     const { host } = await mount(closedTask.number);
     const last = stationStates(closedTask, null).current;
     expect(selected(host)).toEqual([last]);
-    expect(window.location.hash).toBe(`#/task/${closedTask.number}/${last}`);
+    expect(window.location.hash).toBe(`#/task/${closedTask.number}`);
   });
 
   it("等你決定的任務沒帶站名：開它停下來的那一站", async () => {
@@ -361,32 +361,22 @@ describe("header 與外框", () => {
     expect(head.querySelector(".crumb-self-title")?.textContent).toBe(t.title);
   });
 
-  it("看別的站：頂端有「前往目前位置」，在標題行的下一行，GitHub 圖示在標題行裡；按下去到現在的站，按鈕消失", async () => {
+  it("看別的站：頂端沒有「前往目前位置」，GitHub 圖示在標題行裡", async () => {
     const t = walking("實作", ["分辨", "實作"]);
     const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
-    const btn = host.querySelector<HTMLElement>('[data-part="goto-current"]')!;
-    expect(btn.textContent).toBe("前往目前位置");
-    for (const w of ["第", "輪", "分鐘"]) expect(btn.textContent).not.toContain(w);
-    const line = host.querySelector(".three-col-head-line")!;
-    expect(line.contains(btn)).toBe(true);
-    expect(line.querySelector('a[data-part="github"]')).toBeNull();
-    const h2 = host.querySelector("h2.heading-title")!;
-    expect(h2.querySelector('a[data-part="github"]')).not.toBeNull();
-    expect(h2.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(host.querySelector('[data-part="status"]')).toBeNull();
-    await act(async () => btn.click());
-    expect(selected(host)).toEqual(["implement"]);
-    expect(window.location.hash).toBe(`#/task/${t.number}/implement`);
     expect(host.querySelector('[data-part="goto-current"]')).toBeNull();
+    expect(host.textContent).not.toContain("前往目前位置");
+    expect(host.querySelector(".three-col-head-line")).toBeNull();
+    expect(host.querySelector("h2.heading-title")!.querySelector('a[data-part="github"]')).not.toBeNull();
   });
 
-  it("已關掉的任務看別的站：沒有按鈕", async () => {
+  it("已關掉的任務看別的站：沒有跟隨按鈕", async () => {
     const { host } = await mount(closedTask.number);
     const last = stationStates(closedTask, null).current;
     const other = tabs(host).find((x) => x.dataset.station !== last && x.getAttribute("aria-disabled") !== "true");
     if (other !== undefined) await click(host, other.dataset.station as StationKey);
-    expect(host.querySelector('[data-part="goto-current"]')).toBeNull();
+    expect(followBtn(host)).toBeNull();
   });
 
   // 一筆子任務與它的主任務。relations 的 parent 可以換成讀不到、沒有主任務等情況。
@@ -471,8 +461,44 @@ describe("header 與外框", () => {
   });
 });
 
-describe("往下一站的提示", () => {
-  it("輪詢帶來新的現在的站：不跳，停在原站，出按鈕，沒有「已經到…去看」", async () => {
+const followBtn = (host: HTMLElement): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('[data-part="follow"]');
+const followText = (host: HTMLElement): string => host.querySelector(".follow-def")?.textContent ?? "";
+
+describe("跟隨", () => {
+  it("網址不帶站：跟隨中，按鈕是「跟隨中」，點了網址不變", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    expect(selected(host)).toEqual(["implement"]);
+    expect(followBtn(host)!.dataset.f).toBe("on");
+    expect(followBtn(host)!.textContent).toBe("跟隨中");
+    expect(followBtn(host)!.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => followBtn(host)!.click());
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
+  });
+
+  it("按鈕在左欄、步驟列後面", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    const nav = host.querySelector(".three-col-left")!;
+    const rail = nav.querySelector('[role="tablist"]')!;
+    expect(nav.contains(followBtn(host))).toBe(true);
+    expect(rail.compareDocumentPosition(followBtn(host)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("點別的站：網址帶站，按鈕是「已暫停跟隨」，按下去網址回到不帶站", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t]);
+    await click(host, "triage");
+    expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
+    expect(followBtn(host)!.dataset.f).toBe("paused");
+    expect(followText(host)).toBe("已暫停跟隨");
+    await act(async () => followBtn(host)!.click());
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
+    expect(selected(host)).toEqual(["implement"]);
+    expect(followBtn(host)!.dataset.f).toBe("on");
+  });
+
+  it("暫停中現在的站換了：按鈕是「有新進度：」加站名，畫面不換", async () => {
     const t = walking("審查", ["分辨", "實作", "審查"]);
     const { host, render } = await mount(t.number, [t], `#/task/${t.number}/triage`);
     expect(selected(host)).toEqual(["triage"]);
@@ -480,12 +506,89 @@ describe("往下一站的提示", () => {
     next.number = t.number;
     await render(t.number, [next]);
     expect(selected(host)).toEqual(["triage"]);
-    expect(host.querySelector('[data-part="goto-current"]')).not.toBeNull();
+    expect(followBtn(host)!.dataset.f).toBe("news");
+    expect(followText(host)).toBe("有新進度：驗證");
+    expect(host.querySelector('[data-part="goto-current"]')).toBeNull();
     expect(host.querySelector(".line-moved")).toBeNull();
-    expect(host.textContent).not.toContain("已經到");
-    expect(host.textContent).not.toContain("去看");
     expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
+    await act(async () => followBtn(host)!.click());
+    expect(selected(host)).toEqual(["verify"]);
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
   });
+
+  it("跟隨中現在的站換了：自動切過去，網址不動", async () => {
+    const t = walking("審查", ["分辨", "實作", "審查"]);
+    const { host, render } = await mount(t.number, [t]);
+    expect(selected(host)).toEqual(["review"]);
+    const next = walking("驗證", ["分辨", "實作", "審查", "驗證"]);
+    next.number = t.number;
+    await render(t.number, [next]);
+    expect(selected(host)).toEqual(["verify"]);
+    expect(followBtn(host)!.dataset.f).toBe("on");
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
+  });
+
+  it("點左欄現在的站：網址回到不帶站", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    await click(host, "implement");
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
+    expect(followBtn(host)!.dataset.f).toBe("on");
+  });
+
+  it("網址有 run 段：按鈕是暫停", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/run/1`, { run: 1 });
+    expect(followBtn(host)!.dataset.f).toBe("paused");
+  });
+
+  it("輸入框有字、站換了：畫面不換，按鈕是「有新進度」；清空後換", async () => {
+    const { host, render } = await mount(askingWide.number, [askingWide]);
+    const first = selected(host);
+    await type(box(host)!, "打到一半");
+    const next = walking("驗證", ["分辨", "實作", "審查", "驗證"]);
+    next.number = askingWide.number;
+    await render(askingWide.number, [next]);
+    expect(selected(host)).toEqual(first);
+    expect(followBtn(host)!.dataset.f).toBe("news");
+    expect(followText(host)).toBe("有新進度：驗證");
+    expect(window.location.hash).toBe(`#/task/${askingWide.number}`);
+    await render(askingWide.number, [askingWide]);
+    expect(selected(host)).toEqual(first);
+    await type(box(host)!, "");
+    await render(askingWide.number, [next]);
+    expect(selected(host)).toEqual(["verify"]);
+    expect(followBtn(host)!.dataset.f).toBe("on");
+  });
+
+  it("輸入框有字、站換了：按按鈕馬上換，草稿還在", async () => {
+    const { host, render } = await mount(askingWide.number, [askingWide]);
+    const first = selected(host);
+    await type(box(host)!, "留著");
+    const next = walking("驗證", ["分辨", "實作", "審查", "驗證"]);
+    next.number = askingWide.number;
+    await render(askingWide.number, [next]);
+    await act(async () => followBtn(host)!.click());
+    expect(selected(host)).toEqual(["verify"]);
+    await render(askingWide.number, [askingWide]);
+    await click(host, first[0] as StationKey);
+    expect(box(host)!.value).toBe("留著");
+  });
+
+  it("兩段字都在按鈕裡（預設與移上去）", async () => {
+    const t = walking("實作", ["分辨", "實作"]);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    expect(followBtn(host)!.querySelector(".follow-def")!.textContent).toBe("已暫停跟隨");
+    expect(followBtn(host)!.querySelector(".follow-hov")!.textContent).toBe("回到正在進行的站");
+  });
+
+  it("已關掉的任務沒有跟隨按鈕", async () => {
+    const { host } = await mount(closedTask.number);
+    expect(followBtn(host)).toBeNull();
+  });
+});
+
+describe("往下一站的提示", () => {
 
   it("沒有新站就沒有提示", async () => {
     const { host, render } = await mount(asking.number);

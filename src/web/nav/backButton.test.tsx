@@ -101,8 +101,8 @@ describe("2.5 瀏覽器上一頁", () => {
       link.click();
       await new Promise((r) => setTimeout(r, 50));
     });
-    // 任務頁把網址補成帶站名的（replace，不新增歷史），所以下面一次上一頁就回到產線頁。
-    expect(window.location.hash.startsWith(`${href}/`)).toBe(true);
+    // 任務頁不補站名（網址不帶站就是跟隨中），所以下面一次上一頁就回到產線頁。
+    expect(window.location.hash).toBe(href);
     // 任務頁也亮產線。
     expect(current(host)).toEqual(["產線"]);
 

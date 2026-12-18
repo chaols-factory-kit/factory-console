@@ -16,8 +16,11 @@
   - _Boundary: 跟隨狀態_
   - 驗證：沒有可操作的畫面。證據指向測試
 
-- [ ] 2. 任務頁接線與按鈕
-- [ ] 2.1 `FollowButton`、接線、拿掉頂端按鈕
+- [x] 2. 任務頁接線與按鈕
+- [x] 2.1 `FollowButton`、接線、拿掉頂端按鈕
+  - _偏離原計畫：`useFollow` 的 `follow()` 只改 ref 與網址，跟隨中而輸入框有字時網址不變、不會重畫，按鈕按了沒反應。加了一個重畫用的 state。另外 `DraftProvider` 上移後以編號當 key，換任務照樣清草稿。_
+  - _偏離原計畫：網址不再補站之後，有正在跑的輪時右欄的 `useRunningRecord` 每次渲染回一個新的「讀取中」物件，讓 `RunRail` 的 effect 一直重跑、頁面無限重畫（`taskPage.budget.test.tsx` 卡死）。改成回同一個物件。這個檔案不在原計畫裡，但不改任務頁會卡死。另外 `backButton.test.tsx` 與兩支樣式測試跟著新行為調整。_
+  - _確認結果：`Review`、`Triage`（回答、補充）、`WontDo` 送出後都沒有把草稿清成空字串，沒有改（範圍外），寫在 PR 說明。_
   - 新增 `FollowButton.tsx`，照 design 6.3 的表與 `docs/design/task-follow-current/mock.html`，放進 `TaskPage` 的左欄、`StepRail` 後面，上方一條分隔線
   - `DraftProvider` 上移到 `TaskPage`，`TaskPageBody` 改用 `useFollow` 決定選中的站、`select` 與網址；拿掉 `showGoto` 與舊的補網址 effect
   - `ThreeColHead` 拿掉 `showGoto`、`onGoto` 與那一行；`styles.css` 拿掉 `.three-col-head-line`、`.three-col-head-goto`，加按鈕樣式
