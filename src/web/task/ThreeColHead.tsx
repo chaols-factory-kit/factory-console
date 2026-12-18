@@ -2,6 +2,8 @@ import { Anchor, UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { STATION_META, type StationKey } from "../../shared/task-stations.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { GitHub } from "../icons/index.ts";
 import { TitleLine } from "../relations/TitleLine.tsx";
 import type { Step } from "./steps.ts";
 
@@ -39,8 +41,15 @@ export function ThreeColHead({
           {status}
         </UnstyledButton>
         {repo === "" ? null : (
-          <Anchor href={`https://github.com/${repo}/issues/${task.number}`} target="_blank" rel="noreferrer" data-part="github">
-            {"在 GitHub 開啟"}
+          <Anchor
+            href={`https://github.com/${repo}/issues/${task.number}`}
+            target="_blank"
+            rel="noreferrer"
+            data-part="github"
+            title="在 GitHub 開啟"
+            aria-label="在 GitHub 開啟"
+          >
+            <Icon of={GitHub} />
           </Anchor>
         )}
         {parentNumber === null ? null : (

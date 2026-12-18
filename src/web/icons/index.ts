@@ -12,6 +12,7 @@ import {
   IconBan,
   IconBell,
   IconBolt,
+  IconBrandGithub,
   IconCheck,
   IconChecks,
   IconChevronDown,
@@ -113,6 +114,8 @@ export const LoadRun = IconLoader2;
 export const GoTo = IconArrowRight;
 // 開到別的網站（新分頁）。
 export const External = IconExternalLink;
+// GitHub 的標誌。任務頁頂端「在 GitHub 開啟」的連結。
+export const GitHub = IconBrandGithub;
 export const GoBack = IconArrowBackUp;
 // 產線圖卡片右上角：標出這一筆的家族。
 export const Family = IconGitFork;
