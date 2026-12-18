@@ -1,6 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Relations, RelationsResponse } from "../../shared/model.ts";
+import { rereadDelayMs } from "./backoff.ts";
 import type { RelationsRetry } from "./RelationsRetryContext.ts";
+
+// 兩個 hook 共用的重讀參數：paused 為真不讀；baseMs 是正常輪詢的間隔，退避從它起算。
+export type RereadOpts = { paused: boolean; baseMs: number };
+
+// 頁面在前景才讀。不在前景當暫停。
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => typeof document === "undefined" || document.visibilityState === "visible");
+  useEffect(() => {
+    const on = (): void => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", on);
+    on();
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  return visible;
+}
+
+// 一次性的計時器，同時只有一個：設新的會先清掉舊的。
+function useOneShot(): { set: (ms: number, fn: () => void) => void; clear: () => void } {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clear = useCallback((): void => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  const set = useCallback(
+    (ms: number, fn: () => void): void => {
+      clear();
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        fn();
+      }, ms);
+    },
+    [clear],
+  );
+  return useMemo(() => ({ set, clear }), [set, clear]);
+}
 
 // loading：請求還沒回來。loaded：回來了，status 是最上層的。
 // failed：整個請求失敗（網路、502、回應讀不懂），每一筆都當 unreadable。
@@ -82,54 +118,121 @@ export function mergeRelations(held: RelationsState, incoming: RelationsState): 
   return { phase: "loaded", status: "ok", relations: { ...held.relations, ...incoming.relations } };
 }
 
-export function useRelationsFollowPoll(base: RelationsState, stamp: string | null): { state: RelationsState; retry: RelationsRetry } {
+// 重讀節奏見 specs/relations-auto-reread/design.md 6.1：
+// 讀失敗就退避（10 秒起、加倍、5 分鐘封頂），自己的計時器到了就重讀，讀到歸零。
+// 暫停（額度用完、頁面不在前景）不讀、不排計時器，回來之後從 baseMs 起算讀一次。
+// retry 是第 1 塊留的空殼：按了照舊讀一次，讓 RetryBar 還能用；第 2 塊拿掉。
+export function useRelationsFollowPoll(
+  base: RelationsState,
+  stamp: string | null,
+  opts: RereadOpts,
+): { state: RelationsState; failed: boolean; retry: RelationsRetry } {
   const [latest, setLatest] = useState<RelationsState | null>(null);
   const baseRef = useRef(base);
   baseRef.current = base;
   const [retrying, setRetrying] = useState(false);
   // 最近一次輪詢重讀失敗：手上那一份是舊的。沒有的那一筆要回到「讀取失敗」，不能一直停在「讀取中」。
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const visible = usePageVisible();
+  const active = !opts.paused && visible;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const baseMsRef = useRef(opts.baseMs);
+  baseMsRef.current = opts.baseMs;
   const busy = useRef(false);
   const mounted = useRef(true);
+  const failures = useRef(0);
+  const nextAllowed = useRef(0);
+  // 有一次該讀的沒讀到（失敗，或暫停時錯過）。暫停結束才需要補讀。
+  const pending = useRef(false);
+  const wasActive = useRef(true);
+  const timer = useOneShot();
+  const attemptRef = useRef<() => void>(() => {});
+  const attempt = useCallback((): void => {
+    if (busy.current) return;
+    busy.current = true;
+    void loadRelations().then((s) => {
+      busy.current = false;
+      if (!mounted.current) return;
+      setRetrying(false);
+      if (s.phase === "loaded") {
+        failures.current = 0;
+        nextAllowed.current = 0;
+        pending.current = false;
+        timer.clear();
+        setLatest((prev) => mergeRelations(prev ?? baseRef.current, s));
+        setRefreshFailed(false);
+        return;
+      }
+      failures.current += 1;
+      const delay = rereadDelayMs(failures.current, baseMsRef.current);
+      nextAllowed.current = Date.now() + delay;
+      pending.current = true;
+      setRefreshFailed(true);
+      if (!activeRef.current) {
+        timer.clear();
+        return;
+      }
+      timer.set(delay, () => {
+        if (activeRef.current) attemptRef.current();
+      });
+    });
+  }, [timer]);
+  attemptRef.current = attempt;
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      timer.clear();
     };
-  }, []);
+  }, [timer]);
   useEffect(() => {
     if (stamp === null) return;
-    let alive = true;
-    void loadRelations().then((s) => {
-      if (!alive) return;
-      if (s.phase === "loaded") {
-        setLatest((prev) => mergeRelations(prev ?? baseRef.current, s));
-        setRefreshFailed(false);
-      } else {
-        setRefreshFailed(true);
-      }
-    });
-    return () => {
-      alive = false;
-    };
+    if (!activeRef.current) {
+      pending.current = true;
+      return;
+    }
+    if (Date.now() < nextAllowed.current) return;
+    attemptRef.current();
   }, [stamp]);
+  useEffect(() => {
+    const was = wasActive.current;
+    wasActive.current = active;
+    if (!active) {
+      timer.clear();
+      return;
+    }
+    if (!was && pending.current) {
+      failures.current = 0;
+      nextAllowed.current = 0;
+      timer.set(baseMsRef.current, () => {
+        if (activeRef.current) attemptRef.current();
+      });
+    }
+  }, [active, timer]);
+  // 打開頁面時就讀失敗了（base 是 failed），而這一頁沒有輪詢（手機首頁）就不會有 stamp。
+  // 不能等 stamp：照第一次失敗起算，自己排計時器重讀。已經有重讀在跑（failures 不是 0）就不再排。
+  const baseFailed = base.phase === "failed" && latest === null;
+  useEffect(() => {
+    if (!baseFailed || failures.current !== 0 || busy.current) return;
+    pending.current = true;
+    if (!active) return;
+    failures.current = 1;
+    const delay = rereadDelayMs(1, baseMsRef.current);
+    nextAllowed.current = Date.now() + delay;
+    timer.set(delay, () => {
+      if (activeRef.current) attemptRef.current();
+    });
+  }, [baseFailed, active, timer]);
   const retry = useCallback((): void => {
     if (busy.current) return;
-    busy.current = true;
     setRetrying(true);
-    void loadRelations().then((s) => {
-      busy.current = false;
-      if (!mounted.current) return;
-      if (s.phase === "loaded") {
-        setLatest((prev) => mergeRelations(prev ?? baseRef.current, s));
-        setRefreshFailed(false);
-      }
-      setRetrying(false);
-    });
+    attemptRef.current();
   }, []);
   const held = latest ?? base;
   const state: RelationsState = refreshFailed && held.phase === "loaded" ? { ...held, refreshFailed: true } : held;
-  return { state, retry: { failed: state.phase === "failed" || refreshFailed, retrying, retry } };
+  const failed = state.phase === "failed" || refreshFailed;
+  return { state, failed, retry: { failed, retrying, retry } };
 }
 
 // 一個 /api/relations?numbers= 請求最多收幾個編號，與 server 一致。
@@ -143,60 +246,122 @@ export function useClosedRelations(
   base: RelationsState,
   numbers: number[],
   key: string | null,
-): { state: RelationsState; retry: RelationsRetry; settled: boolean } {
+  opts: RereadOpts,
+): { state: RelationsState; failed: boolean; retry: RelationsRetry; settled: boolean } {
   const [fetched, setFetched] = useState<Record<number, Relations>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const numbersRef = useRef(numbers);
   numbersRef.current = numbers;
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const visible = usePageVisible();
+  const active = !opts.paused && visible;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const baseMsRef = useRef(opts.baseMs);
+  baseMsRef.current = opts.baseMs;
   const mounted = useRef(true);
   const busy = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  // 讀完全部批次。回傳失敗的原因，全部成功是 null。
-  const readAll = useCallback(async (): Promise<string | null> => {
-    const all = numbersRef.current;
+  // key 換一次加一：舊 key 還在飛的請求回來，結果丟掉。
+  const gen = useRef(0);
+  // 這個 key 已經讀到的編號（整批回 ok 才算）。重讀只送不在裡面的。
+  const done = useRef<Set<number>>(new Set());
+  const failures = useRef(0);
+  const pending = useRef(false);
+  const wasActive = useRef(true);
+  const timer = useOneShot();
+  const runRef = useRef<() => Promise<void>>(async () => {});
+  // 讀還沒讀到的編號，每 200 個一批。回傳失敗的原因，全部成功是 null。
+  const readMissing = useCallback(async (myGen: number): Promise<string | null> => {
+    const all = numbersRef.current.filter((n) => !done.current.has(n));
     let reason: string | null = null;
     for (let i = 0; i < all.length; i += NUMBERS_BATCH) {
-      const s = await loadRelations(fetch, all.slice(i, i + NUMBERS_BATCH));
+      if (gen.current !== myGen) return null;
+      const batch = all.slice(i, i + NUMBERS_BATCH);
+      const s = await loadRelations(fetch, batch);
+      if (gen.current !== myGen) return null;
       if (s.phase !== "loaded") {
         if (s.phase === "failed") reason = s.reason;
         continue;
       }
       if (s.status !== "ok") continue;
+      for (const n of batch) done.current.add(n);
       if (mounted.current) setFetched((prev) => ({ ...prev, ...s.relations }));
     }
     return reason;
   }, []);
-  useEffect(() => {
-    if (key === null || numbersRef.current.length === 0) return;
-    let alive = true;
-    setFailure(null);
-    void readAll().then((reason) => {
-      if (!alive) return;
-      setFailure(reason);
-      setSettledKey(key);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [key, readAll]);
-  const retry = useCallback((): void => {
+  const run = useCallback(async (): Promise<void> => {
     if (busy.current) return;
     busy.current = true;
-    setRetrying(true);
-    void readAll().then((reason) => {
-      busy.current = false;
-      if (!mounted.current) return;
-      setFailure(reason);
-      setRetrying(false);
+    const myGen = gen.current;
+    const reason = await readMissing(myGen);
+    if (gen.current !== myGen) return;
+    busy.current = false;
+    if (!mounted.current) return;
+    setRetrying(false);
+    setFailure(reason);
+    setSettledKey(keyRef.current);
+    if (reason === null) {
+      failures.current = 0;
+      pending.current = false;
+      timer.clear();
+      return;
+    }
+    failures.current += 1;
+    pending.current = true;
+    if (!activeRef.current) {
+      timer.clear();
+      return;
+    }
+    timer.set(rereadDelayMs(failures.current, baseMsRef.current), () => {
+      if (activeRef.current) void runRef.current();
     });
-  }, [readAll]);
+  }, [readMissing, timer]);
+  runRef.current = run;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      gen.current += 1;
+      timer.clear();
+    };
+  }, [timer]);
+  useEffect(() => {
+    gen.current += 1;
+    busy.current = false;
+    done.current = new Set();
+    failures.current = 0;
+    pending.current = false;
+    timer.clear();
+    if (key === null || numbersRef.current.length === 0) return;
+    setFailure(null);
+    if (!activeRef.current) {
+      pending.current = true;
+      return;
+    }
+    void runRef.current();
+  }, [key, timer]);
+  useEffect(() => {
+    const was = wasActive.current;
+    wasActive.current = active;
+    if (!active) {
+      timer.clear();
+      return;
+    }
+    if (!was && pending.current) {
+      failures.current = 0;
+      timer.set(baseMsRef.current, () => {
+        if (activeRef.current) void runRef.current();
+      });
+    }
+  }, [active, timer]);
+  const retry = useCallback((): void => {
+    if (busy.current) return;
+    setRetrying(true);
+    void runRef.current();
+  }, []);
 
   const asked = numbers.filter((n) => fetched[n] !== undefined || failure !== null);
   let state: RelationsState = base;
@@ -214,7 +379,7 @@ export function useClosedRelations(
   }
   const failed = failure !== null && numbers.some((n) => fetched[n] === undefined && heldRelations[n] === undefined);
   const settled = key === null || numbers.length === 0 || settledKey === key;
-  return { state, retry: { failed, retrying, retry }, settled };
+  return { state, failed, retry: { failed, retrying, retry }, settled };
 }
 
 // 取某一筆任務的關係。整個請求失敗，或最上層 ok 卻沒有這一筆，都是 unreadable。

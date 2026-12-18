@@ -106,9 +106,30 @@ async function mount(node: ReactNode): Promise<(next: ReactNode) => Promise<void
   };
 }
 
+const OPTS = { paused: false, baseMs: 10_000 };
+
+// 推進假時鐘，並讓排著的 promise 跑完。
+async function advance(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
 describe("useRelationsFollowPoll：輪詢合併", () => {
-  function Probe({ base, stamp, out }: { base: RelationsState; stamp: string | null; out: { state?: RelationsState } }): ReactNode {
-    out.state = useRelationsFollowPoll(base, stamp).state;
+  function Probe({
+    base,
+    stamp,
+    out,
+    opts = OPTS,
+  }: {
+    base: RelationsState;
+    stamp: string | null;
+    out: { state?: RelationsState; failed?: boolean };
+    opts?: { paused: boolean; baseMs: number };
+  }): ReactNode {
+    const r = useRelationsFollowPoll(base, stamp, opts);
+    out.state = r.state;
+    out.failed = r.failed;
     return null;
   }
 
@@ -137,23 +158,246 @@ describe("useRelationsFollowPoll：輪詢合併", () => {
   });
 });
 
+describe("useRelationsFollowPoll：自己重讀", () => {
+  function Probe({
+    stamp,
+    opts,
+    out,
+  }: {
+    stamp: string | null;
+    opts: { paused: boolean; baseMs: number };
+    out: { failed?: boolean };
+  }): ReactNode {
+    out.failed = useRelationsFollowPoll(loaded({ 1: rel() }), stamp, opts).failed;
+    return null;
+  }
+
+  it("連續失敗：依序在 20、40 秒重讀；讀到後 failed 回假", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { failed?: boolean } = {};
+      const render = await mount(<Probe stamp={null} opts={OPTS} out={out} />);
+      await render(<Probe stamp="t1" opts={OPTS} out={out} />);
+      expect(f.urls.length).toBe(1);
+      await f.fail();
+      expect(out.failed).toBe(true);
+      await advance(19_000);
+      expect(f.urls.length).toBe(1);
+      await advance(1_000);
+      expect(f.urls.length).toBe(2);
+      await f.fail();
+      await advance(39_000);
+      expect(f.urls.length).toBe(2);
+      await advance(1_000);
+      expect(f.urls.length).toBe(3);
+      await f.ok({ 1: rel() });
+      expect(out.failed).toBe(false);
+      // 讀到之後沒有計時器再讀：輪詢沒換 stamp，就不再有請求。
+      await advance(600_000);
+      expect(f.urls.length).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("打開時就讀失敗、沒有輪詢（stamp 一直是 null）：自己在 20 秒重讀，讀到後停", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { failed?: boolean } = {};
+      const failedBase: RelationsState = { phase: "failed", reason: "500" };
+      function FailedProbe(): ReactNode {
+        out.failed = useRelationsFollowPoll(failedBase, null, OPTS).failed;
+        return null;
+      }
+      await mount(<FailedProbe />);
+      expect(f.urls.length).toBe(0);
+      await advance(19_000);
+      expect(f.urls.length).toBe(0);
+      await advance(1_000);
+      expect(f.urls.length).toBe(1);
+      await f.fail();
+      await advance(40_000);
+      expect(f.urls.length).toBe(2);
+      await f.ok({ 1: rel() });
+      expect(out.failed).toBe(false);
+      await advance(600_000);
+      expect(f.urls.length).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("失敗退避期間 stamp 換了也不讀；讀到後下一次 stamp 照讀", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { failed?: boolean } = {};
+      const render = await mount(<Probe stamp="t1" opts={OPTS} out={out} />);
+      await f.fail();
+      await render(<Probe stamp="t2" opts={OPTS} out={out} />);
+      expect(f.urls.length).toBe(1);
+      await advance(20_000);
+      expect(f.urls.length).toBe(2);
+      await f.ok({ 1: rel() });
+      await render(<Probe stamp="t3" opts={OPTS} out={out} />);
+      expect(f.urls.length).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("paused：請求數 0；變回假後 10 秒內讀一次", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { failed?: boolean } = {};
+      const paused = { paused: true, baseMs: 10_000 };
+      const render = await mount(<Probe stamp="t1" opts={paused} out={out} />);
+      await render(<Probe stamp="t2" opts={paused} out={out} />);
+      await advance(600_000);
+      expect(f.urls.length).toBe(0);
+      await render(<Probe stamp="t2" opts={OPTS} out={out} />);
+      await advance(9_000);
+      expect(f.urls.length).toBe(0);
+      await advance(1_000);
+      expect(f.urls.length).toBe(1);
+      await f.ok({ 1: rel() });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("頁面不在前景：請求數 0；回到前景讀一次", async () => {
+    vi.useFakeTimers();
+    const hide = (state: "hidden" | "visible"): void => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    try {
+      hide("hidden");
+      const f = stubFetch();
+      const out: { failed?: boolean } = {};
+      const render = await mount(<Probe stamp="t1" opts={OPTS} out={out} />);
+      await render(<Probe stamp="t2" opts={OPTS} out={out} />);
+      await advance(600_000);
+      expect(f.urls.length).toBe(0);
+      await act(async () => {
+        hide("visible");
+      });
+      await advance(10_000);
+      expect(f.urls.length).toBe(1);
+      await f.ok({ 1: rel() });
+    } finally {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      vi.useRealTimers();
+    }
+  });
+
+  it("卸載清計時器：失敗後卸載，再久也不發請求", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { failed?: boolean } = {};
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createTestRoot(host);
+      await act(async () => {
+        root.render(<Probe stamp="t1" opts={OPTS} out={out} />);
+      });
+      await f.fail();
+      await act(async () => {
+        root.unmount();
+      });
+      await advance(600_000);
+      expect(f.urls.length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("useClosedRelations：頁面打開時讀", () => {
+  const CLOSED_OPTS = { paused: false, baseMs: 10_000 };
   function Probe({
     base,
     numbers,
     pageKey,
     out,
+    opts = CLOSED_OPTS,
   }: {
     base: RelationsState;
     numbers: number[];
     pageKey: string | null;
-    out: { state?: RelationsState; retry?: RelationsRetry };
+    out: { state?: RelationsState; retry?: RelationsRetry; failed?: boolean };
+    opts?: { paused: boolean; baseMs: number };
   }): ReactNode {
-    const r = useClosedRelations(base, numbers, pageKey);
+    const r = useClosedRelations(base, numbers, pageKey, opts);
     out.state = r.state;
     out.retry = r.retry;
+    out.failed = r.failed;
     return null;
   }
+
+  it("200 個編號、第二批失敗：重讀只送第二批；全部讀到後再推 10 分鐘請求數不增加", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { state?: RelationsState } = {};
+      const numbers = Array.from({ length: 400 }, (_, i) => i + 1);
+      await mount(<Probe base={loaded({})} numbers={numbers} pageKey="done" out={out} />);
+      await f.ok({});
+      await f.fail();
+      expect(f.urls.length).toBe(2);
+      await advance(20_000);
+      expect(f.urls.length).toBe(3);
+      expect(f.urls[2]).toBe(`/api/relations?numbers=${numbers.slice(200).join(",")}`);
+      await f.ok({});
+      await advance(600_000);
+      expect(f.urls.length).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("key 換了：失敗次數歸零，下一次失敗又從 20 秒起", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { state?: RelationsState } = {};
+      const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="a" out={out} />);
+      await f.fail();
+      await advance(20_000);
+      await f.fail();
+      // 這時失敗 2 次，下一次是 40 秒。換 key 之後第一次失敗要回到 20 秒。
+      await render(<Probe base={loaded({})} numbers={[6]} pageKey="b" out={out} />);
+      expect(f.urls.length).toBe(3);
+      await f.fail();
+      await advance(20_000);
+      expect(f.urls.length).toBe(4);
+      await f.ok({ 6: rel() });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("paused：不讀；變回假後 10 秒內讀", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { state?: RelationsState } = {};
+      const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="a" out={out} opts={{ paused: true, baseMs: 10_000 }} />);
+      await advance(600_000);
+      expect(f.urls.length).toBe(0);
+      await render(<Probe base={loaded({})} numbers={[5]} pageKey="a" out={out} />);
+      await advance(10_000);
+      expect(f.urls.length).toBe(1);
+      await f.ok({ 5: rel() });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("496 個已關編號分 3 批，依序發", async () => {
     const f = stubFetch();
