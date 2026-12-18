@@ -6,7 +6,7 @@ import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
-import { Now, type SpecState } from "../detail/Now.tsx";
+import type { SpecState } from "../detail/Now.tsx";
 import { StationTabs } from "../detail/StationTabs.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
@@ -34,6 +34,7 @@ import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { StationFoot } from "./StationFoot.tsx";
+import { RunView } from "./run/RunView.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,8 @@ export interface TaskPageProps {
   station?: StepKey | "unknown" | null;
   // 規格與關係都讀完了（成功或失敗），而且重讀過一次（第一份清單的 place 還沒帶規格）。沒讀完時，哪一站走得到還會變，所以不先把網址補成現在的站。
   settled?: boolean;
+  // 網址有 run 段時中間換成那一輪的執行紀錄。沒有這個欄位就是照舊。
+  run?: number | "latest";
 }
 
 // 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
@@ -86,6 +89,7 @@ export function TaskPage({
   full = { state: "ready", reason: null, retry: () => {} },
   station = null,
   settled = true,
+  run,
 }: TaskPageProps): ReactNode {
   const settings = useGateSettingsContext();
   const relationMap = relations?.phase === "loaded" && relations.status === "ok" ? relations.relations : undefined;
@@ -141,6 +145,7 @@ export function TaskPage({
       glossary={glossary}
       station={station}
       settled={settled}
+      run={run}
     />
   );
 }
@@ -170,8 +175,10 @@ function TaskPageBody({
   glossary,
   station,
   settled,
+  run,
 }: {
   settled: boolean;
+  run: number | "latest" | undefined;
   task: Task;
   tasks: Task[];
   queue: Task[];
@@ -229,8 +236,8 @@ function TaskPageBody({
   // 指到的站只是暫時走不到（資料還沒讀完）時不補：補了就回不去，讀完也不會再跳回來。
   useEffect(() => {
     if (!settled && requested !== undefined && !requestedOk) return;
-    if (station !== selected) window.location.replace(stepHref(task.number, selected));
-  }, [settled, requested, requestedOk, station, selected, task.number]);
+    if (run === undefined && station !== selected) window.location.replace(stepHref(task.number, selected));
+  }, [settled, run, requested, requestedOk, station, selected, task.number]);
 
   // 輪詢帶來新的「現在的站」，而廠主在看別的步驟：不跳，只出提示。
   const [seen, setSeen] = useState<StationKey>(current);
@@ -266,7 +273,9 @@ function TaskPageBody({
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
           </nav>
           <div role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
-            {selectedStation === null ? (
+            {run !== undefined ? (
+              <RunView number={task.number} run={run} />
+            ) : selectedStation === null ? (
               <pre className="task-head-body" data-block="task-body">{task.body}</pre>
             ) : (
               <Panel
@@ -345,7 +354,7 @@ function Panel({
         <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
         {station === waitingStation ? (
           <div className="station-decide" data-part="decide">
-            <Now task={task} spec={spec} onSpecDone={onSpecDone} />
+            <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} />
           </div>
         ) : null}
       </>
@@ -360,20 +369,17 @@ function Panel({
       ) : (
         <Ship task={task} queueCache={queueCache} />
       );
+    const waitingHere = station === waitingStation;
     return (
       <>
+        {waitingHere ? <Ask task={task} /> : null}
         {body}
-        {/* 這一站停下來等你：決定的按鈕還在 Now 裡。第 5 塊換成底部動作列。 */}
-        {station === waitingStation ? (
-          <div className="station-decide" data-part="decide">
-            <Now task={task} spec={spec} onSpecDone={onSpecDone} />
-          </div>
-        ) : null}
         <StationFoot
           task={task}
           station={task.line.stations.find((s) => s.station === stationOfKey(station))}
           isCurrent={station === lineCurrent}
         />
+        {waitingHere ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
   }
