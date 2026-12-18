@@ -16,6 +16,9 @@ import type { RelationsState, RelationView } from "../relations/useRelations.ts"
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { Removed } from "../showcase/Removed.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
+import { LoadingScreen } from "../load/LoadingScreen.tsx";
+import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
+import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
 import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
@@ -67,7 +70,7 @@ export interface TaskPageProps {
   // 重讀還沒回來。只在編號不在清單裡時有意義：寫讀取中，不寫找不到。
   loading?: boolean;
   // 這一筆是精簡版時，讀完整版的進度（useFullTask）。讀取中與失敗都不畫分頁。
-  full?: { state: "ready" | "loading" | "failed"; reason: string | null; retry: () => void };
+  full?: { state: "ready" | "loading" | "failed" | "not-found"; reason: string | null; load?: LoadState | null; retry: () => void };
   // 網址帶的站：null 沒帶，"unknown" 帶了但認不得。選中的站由它決定，不是元件 state。
   station?: StepKey | "unknown" | null;
   // 規格與關係都讀完了（成功或失敗），而且重讀過一次（第一份清單的 place 還沒帶規格）。沒讀完時，哪一站走得到還會變，所以不先把網址補成現在的站。
@@ -118,10 +121,17 @@ export function TaskPage({
     );
   }
   if (full.state !== "ready") {
+    if (full.state === "not-found") {
+      return (
+        <article className="decide" data-decide="not-found">
+          <MText role="alert">{`找不到 #${number ?? raw}`}</MText>
+        </article>
+      );
+    }
     return (
       <article className="decide" data-decide={full.state}>
         {full.state === "loading" ? (
-          <TaskPageSkel />
+          full.load === undefined || full.load === null ? <TaskPageSkel /> : <LoadingScreen state={full.load} only={TASK_LOAD_KEYS} />
         ) : (
           <>
             <MText role="alert">{full.reason}</MText>

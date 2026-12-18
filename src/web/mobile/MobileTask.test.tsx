@@ -37,6 +37,8 @@ async function render(node: ReactNode): Promise<HTMLElement> {
   return host;
 }
 
+const ndjson = (...events: unknown[]): Response => new Response(events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+
 function comment(body: string, at: string, station: Comment["station"] = "實作"): Comment {
   return { body, at, station, presumed: false, impersonated: false };
 }
@@ -119,7 +121,7 @@ describe("手機任務頁：第一屏", () => {
   });
 
   it("已關的寫已關閉，返回連已完成，在等一律沒有", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(mk(5)), { status: 200 })));
+    vi.stubGlobal("fetch", vi.fn(async () => ndjson({ type: "task", task: mk(5) })));
     const task = mk(5, { state: "closed", place: null, slim: true } as never);
     task.line.waiting = ["不該出現"];
     const host = await render(<MobileTask {...props({ task })} />);
@@ -264,33 +266,50 @@ describe("手機任務頁：請求預算", () => {
     expect(f).toHaveBeenCalledTimes(0);
   });
 
-  it("已關任務 fetch 1 次（/api/tasks/7），推進 60 秒不增加，內文與留言換成完整版", async () => {
+  it("已關任務 fetch 1 次（/api/tasks/7/load），推進 60 秒不增加，內文與留言換成完整版", async () => {
     const full = mk(7, { body: "完整內文" });
     full.line.stations = [{ station: "實作", comments: [comment("完整留言", "2026-01-01T00:00:00Z")] }] as never;
-    const f = vi.fn(async () => new Response(JSON.stringify(full), { status: 200 }));
+    const f = vi.fn(async () => ndjson({ type: "task", task: full }));
     vi.stubGlobal("fetch", f);
     const host = await render(<MobileTask {...props({ task: closedTask() })} />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(f).toHaveBeenCalledTimes(1);
-    expect((f.mock.calls[0] as unknown as [string])[0]).toBe("/api/tasks/7");
+    // 讀取畫面的關鍵詞說明另外讀 /api/glossary，不算任務的請求。
+    const urls = f.mock.calls.map((c) => (c as unknown as [string])[0]).filter((u) => u.startsWith("/api/tasks/"));
+    expect(urls).toEqual(["/api/tasks/7/load"]);
     expect(sec(host, "body").textContent).toContain("完整內文");
     expect(sec(host, "comments").textContent).toContain("完整留言");
   });
 
-  it("已關任務完整版還沒到寫讀取中，失敗寫讀不到並可重試", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+  it("讀取中：Back 之下只有一個讀取畫面，有進度條、百分比、秒數，沒有各節的占位", async () => {
+    const enc = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start: (c) => {
+        c.enqueue(enc.encode(`${JSON.stringify({ type: "run", key: "tasks" })}\n`));
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body)));
     const pending = await render(<MobileTask {...props({ task: closedTask() })} />);
-    for (const s of ["body", "comments"]) {
-      expect(sec(pending, s).textContent).not.toContain("讀取中");
-      expect(sec(pending, s).querySelector('[role="status"] .skel')).not.toBeNull();
-    }
-    document.body.innerHTML = "";
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("爆了", { status: 500 })));
+    expect(pending.querySelectorAll(".loading-screen").length).toBe(1);
+    expect(pending.querySelector(".progress")).not.toBeNull();
+    expect(pending.querySelector(".pct strong")!.textContent).toMatch(/%$/);
+    expect(pending.querySelector(".pct span")!.textContent).toMatch(/秒$/);
+    expect(pending.querySelector("details.m-task-sec")).toBeNull();
+    expect((pending.querySelector(".m-task")!.firstElementChild as HTMLElement).className).toBe("m-back");
+  });
+
+  it("失敗在原處寫讀不到並可重試；not-found 寫找不到、沒有讀取失敗", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ndjson({ type: "fail", key: "specs", reason: "爆了" })));
     const failed = await render(<MobileTask {...props({ task: closedTask() })} />);
     expect(sec(failed, "body").textContent).toContain("讀不到：爆了");
     expect(sec(failed, "body").querySelector("button")!.textContent).toBe("重試");
+    document.body.innerHTML = "";
+    vi.stubGlobal("fetch", vi.fn(async () => ndjson({ type: "not-found" })));
+    const gone = await render(<MobileTask {...props({ task: closedTask() })} />);
+    expect(gone.textContent).toContain("找不到 #7");
+    expect(gone.textContent).not.toContain("讀不到");
+    expect(gone.textContent).not.toContain("讀取失敗");
   });
 });
 

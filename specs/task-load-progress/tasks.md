@@ -25,14 +25,14 @@
   - _Requirements: 5.1, 5.2, 5.3_
   - _Boundary: B. 串流路由與預覽情境_
 
-- [ ] 3. C. 任務頁換上讀取畫面
-- [ ] 3.1 `useFullTask` 讀串流
+- [x] 3. C. 任務頁換上讀取畫面
+- [x] 3.1 `useFullTask` 讀串流
   - 改讀 `/api/tasks/:number/load`，回傳加 `load` 與 `not-found`；預覽參數照 `loadUrl` 的寫法放行白名單
   - 可觀察完成狀態：`useFullTask` 測試涵蓋進度推進到 100%、`task` 事件之後換成完整版、`fail` 後是 `failed` 且有原因原文（包含 `specs` 項）、串流中斷是 `failed`、`not-found` 事件是 `not-found`、`retry` 後回到 `loading` 且秒數重算、離開時請求被中止、不是精簡版時不發請求
   - 驗證：沒有可操作的畫面
   - _Requirements: 1.4, 3.2, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: C. 任務頁換上讀取畫面_
-- [ ] 3.2 桌面與手機任務頁畫讀取畫面
+- [x] 3.2 桌面與手機任務頁畫讀取畫面
   - `TaskPage` 與 `MobileTask` 讀取中畫 `LoadingScreen`（`only` 為 `TASK_LOAD_KEYS`），失敗畫原因與重試，找不到畫「找不到 #n」；`App.tsx` 把 `load` 傳給 `TaskPage`
   - 可觀察完成狀態：桌面與手機的元件測試都看得到進度條、百分比、秒數、展開後的四項細節與關鍵詞說明；讀完換成內容；`failed` 有原文與重試；`not-found` 不出現讀取失敗；手機是單一一個讀取畫面；`load` 沒給時桌面仍畫舊的占位
   - 驗證站證據：開已關任務頁、網址加 `?seed-task-slow=1500`，桌面與手機各錄到進度條分段走完並換成內容；加 `?seed-task-fail=specs` 錄到失敗原因與重試；手機窄螢幕沒有橫向捲動
