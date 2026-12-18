@@ -1,14 +1,9 @@
 import { Modal } from "@mantine/core";
-import { useEffect, useState, type ReactNode } from "react";
-import type { BlockHelp, BlockHelpResponse } from "../../shared/model.ts";
+import type { ReactNode } from "react";
+import { blockHelp } from "virtual:block-help";
+import type { BlockHelp } from "../../shared/model.ts";
 import { InlineText } from "../detail/inline-text.tsx";
-import { Skel } from "../skeleton/Skel.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
-
-type State =
-  | { phase: "loading" }
-  | { phase: "error"; reason: string }
-  | { phase: "ok"; help: BlockHelp | null };
 
 // 說明文字的結構：空行分段，`- ` 是項目，`1. ` 是有序項目。其他一律當一般字，
 // 一律走 InlineText 當文字節點，不當 HTML。
@@ -73,54 +68,16 @@ function Section({ title, text }: { title: string; text: string }): ReactNode {
   );
 }
 
-// 說明視窗。內容全由 /api/block-help 來，前端不放說明文字。
-// 每次開啟（nonce 變）都重新請求，不快取。
-export function HelpDialog({
-  block,
-  nonce,
-  onClose,
-}: {
-  block: string;
-  nonce: number;
-  onClose: () => void;
-}): ReactNode {
+// 說明視窗。內容在建置時打包進來（virtual:block-help），執行時不發任何請求。
+export function HelpDialog({ block, onClose }: { block: string; onClose: () => void }): ReactNode {
   const mobile = useIsMobile();
-  const [state, setState] = useState<State>({ phase: "loading" });
-  useEffect(() => {
-    let alive = true;
-    setState({ phase: "loading" });
-    void (async () => {
-      try {
-        const res = await fetch("/api/block-help");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = (await res.json()) as BlockHelpResponse;
-        if (!alive) return;
-        setState(
-          body.status === "ok"
-            ? { phase: "ok", help: body.blocks.find((b) => b.name === block) ?? null }
-            : { phase: "error", reason: body.reason },
-        );
-      } catch (e) {
-        if (alive) setState({ phase: "error", reason: e instanceof Error ? e.message : String(e) });
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [block, nonce]);
+  const help: BlockHelp | null = blockHelp.blocks.find((b) => b.name === block) ?? null;
 
   let content: ReactNode;
-  if (state.phase === "loading")
-    content = (
-      <div role="status" aria-label="讀取中">
-        <Skel h={16} w="60%" />
-      </div>
-    );
-  else if (state.phase === "error") content = <p role="alert">讀不到說明：{state.reason}</p>;
-  else if (state.help === null) content = <p>這一區還沒有說明</p>;
-  else if (state.help.plain !== undefined) content = <Body text={state.help.plain} />;
+  if (help === null) content = <p>這一區還沒有說明</p>;
+  else if (help.plain !== undefined) content = <Body text={help.plain} />;
   else {
-    const h = state.help;
+    const h = help;
     const learnBase = mobile ? "#/m/learn/" : "#/learn/";
     content = (
       <>

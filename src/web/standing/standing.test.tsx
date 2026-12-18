@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { parseBlockHelp } from "../../shared/blockHelpParse.ts";
 import type { Box, Relations, Task, TaskState } from "../../shared/model.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { Home } from "../Home.tsx";
@@ -950,13 +949,6 @@ describe("StatusRow", () => {
     expect(b.textContent).not.toContain("可能少算");
     document.body.innerHTML = "";
 
-    const { blocks, lessons } = parseBlockHelp(readFileSync(join(ROOT, "CONTEXT.md"), "utf8"));
-    const f = vi.fn(async (url: string) =>
-      url === "/api/block-help"
-        ? new Response(JSON.stringify({ status: "ok", blocks, lessons }), { status: 200 })
-        : new Response("{}", { status: 404 }),
-    );
-    vi.stubGlobal("fetch", f);
     const host = document.createElement("div");
     document.body.append(host);
     await act(async () => {
