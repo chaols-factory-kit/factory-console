@@ -159,9 +159,11 @@ describe("分辨", () => {
     expect(host.textContent).not.toContain("2026");
   });
 
-  it("沒有留言寫沒有留言", async () => {
+  it("沒有留言整區不畫", async () => {
     const host = await mount(<Triage task={makeTask()} tasks={[]} relation={undefined} relations={undefined} />);
-    expect(host.textContent).toContain("沒有留言");
+    expect(host.querySelector('[data-block="triage-comments"]')).toBeNull();
+    expect(host.textContent).not.toContain("分辨站的留言");
+    expect(host.textContent).not.toContain("沒有留言");
   });
 });
 
@@ -270,7 +272,8 @@ describe("上線", () => {
     const cache: { current: Held | null } = { current: null };
     const t = makeTask();
     const host = await mount(<Ship task={t} queueCache={cache} />);
-    expect(host.querySelector('[data-block="deploy-result"]')).not.toBeNull();
+    // 走過上線、沒有部署留言：部署結果整區不畫。
+    expect(host.querySelector('[data-block="deploy-result"]')).toBeNull();
     expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
     await act(async () => root.unmount());
     root = createTestRoot(host);
@@ -308,12 +311,26 @@ describe("StationFoot", () => {
   const view = station("實作", { current: true });
 
   it("只有標籤紀錄，預設收合；沒有動作紀錄與容器，也不發請求", async () => {
-    const host = await mount(<StationFoot station={view as never} />);
+    const withEvents = station("實作", {
+      current: true,
+      label_events: [{ at: "2026-01-01T00:00:00Z", label: "fac-ready", action: "labeled" }],
+    });
+    const host = await mount(<StationFoot station={withEvents as never} />);
     const d = [...host.querySelectorAll<HTMLDetailsElement>("details")];
     expect(d).toHaveLength(1);
     expect(d[0]!.getAttribute("data-part")).toBe("labels");
     expect(d.every((x) => !x.open)).toBe(true);
+    expect(host.textContent).toContain("fac-ready");
     expect(host.querySelector('[data-part="trace"]')).toBeNull();
+    expect(host.querySelector('[data-block="container"]')).toBeNull();
+    expect(urls).toEqual([]);
+  });
+
+  it("沒有標籤紀錄：整區不畫", async () => {
+    const host = await mount(<StationFoot station={view as never} />);
+    expect(host.querySelector('[data-part="labels"]')).toBeNull();
+    expect(host.textContent).not.toContain("標籤紀錄");
+    expect(host.querySelectorAll("details")).toHaveLength(0);
     expect(host.querySelector('[data-block="container"]')).toBeNull();
     expect(urls).toEqual([]);
   });

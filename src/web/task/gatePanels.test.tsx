@@ -272,6 +272,17 @@ describe("驗證站", () => {
     expect(urls.filter((u) => u.includes("evidence-index"))).toHaveLength(1);
   });
 
+  it("每一輪的圖與錄影（或檔案沒有留下來）排在說明文字前面", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 })));
+    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
+    const host = await mount(t, {}, "verify");
+    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>("details.round")];
+    const before = (a: Element | null, b: Element | null): boolean =>
+      a !== null && b !== null && Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(cur!.querySelector(".evidence-files"), cur!.querySelector(".text"))).toBe(true);
+    expect(before(old!.querySelector(".evidence-missing"), old!.querySelector(".text"))).toBe(true);
+  });
+
   it("沒有證據：不畫合併，寫「沒有證據，不能合併」", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 })));
     const t = atBox("驗證關卡", { pulls: [pull()] });

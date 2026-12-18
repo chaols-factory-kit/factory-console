@@ -111,7 +111,9 @@ describe("CredentialBanner", () => {
     const el = banner();
     expect(el).not.toBeNull();
     const text = el?.textContent ?? "";
-    expect(text).toContain("沒有憑證，大部分資料讀不到。先處理這個");
+    expect(text).toContain("沒有憑證，大部分資料讀不到");
+    expect(text).not.toContain("先處理這個");
+    expect(text).not.toContain("只重新整理頁面不會好");
     expect(text).toContain("gh auth token");
     expect(text).toContain("重啟");
     expect(text).toContain("複製給 agent");
@@ -121,9 +123,8 @@ describe("CredentialBanner", () => {
     mount(<CredentialBanner info={github(false)} version={version} relations={undefined} />);
     const el = banner()!;
     expect(el.classList.contains("banner-heavy")).toBe(true);
-    expect(el.querySelector(".banner-main")?.textContent).toBe("⚠ 沒有憑證，大部分資料讀不到。先處理這個");
-    expect(el.querySelector(".banner-sub")?.textContent).toContain("gh auth token");
-    expect(el.querySelector(".banner-sub")?.textContent).toContain("修好之後要重啟控制台");
+    expect(el.querySelector(".banner-main")?.textContent).toBe("⚠ 沒有憑證，大部分資料讀不到");
+    expect(el.querySelector(".banner-sub")?.textContent).toBe("修好 gh auth token 之後重啟控制台。");
   });
   it("有憑證：不在", () => {
     mount(<CredentialBanner info={github(true)} version={version} relations={loadedOk} />);

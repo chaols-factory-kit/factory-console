@@ -1,4 +1,4 @@
-import { List, Text as MText, Title } from "@mantine/core";
+import { List, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { StationView } from "../../shared/model.ts";
 import { formatTime } from "../time.ts";
@@ -8,14 +8,12 @@ export function StationFoot({ station }: { station: StationView | undefined }): 
   const events = station?.label_events ?? [];
   return (
     <div className="station-foot" data-part="station-foot">
-      <details className="station-foot-labels" data-part="labels">
-        <summary>標籤紀錄</summary>
-        <Title order={4} size="h5">
-          標籤紀錄
-        </Title>
-        {events.length === 0 ? (
-          <MText>沒有標籤紀錄</MText>
-        ) : (
+      {events.length === 0 ? null : (
+        <details className="station-foot-labels" data-part="labels">
+          <summary>標籤紀錄</summary>
+          <Title order={4} size="h5">
+            標籤紀錄
+          </Title>
           <List listStyleType="none" spacing={2}>
             {events.map((e) => (
               <List.Item key={`${e.at}-${e.label}-${e.action}`}>
@@ -23,8 +21,8 @@ export function StationFoot({ station }: { station: StationView | undefined }): 
               </List.Item>
             ))}
           </List>
-        )}
-      </details>
+        </details>
+      )}
     </div>
   );
 }
