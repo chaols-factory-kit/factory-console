@@ -33,9 +33,10 @@ export type LoadAction =
   | { type: "http-fail"; reason: string }
   | { type: "broken"; reason: string };
 
-export function initialLoad(startedAt: number): LoadState {
+// keys 不給就是首頁那七項。設定、規格、用量只帶自己那幾項。
+export function initialLoad(startedAt: number, keys: readonly LoadKey[] = LOAD_KEYS): LoadState {
   return {
-    lines: LOAD_KEYS.map((key) => ({ key, state: "wait", done: null, total: null, runAt: null, endAt: null, reason: null })),
+    lines: keys.map((key) => ({ key, state: "wait", done: null, total: null, runAt: null, endAt: null, reason: null })),
     failed: false,
     repo: null,
     ready: null,

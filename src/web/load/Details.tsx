@@ -14,6 +14,9 @@ export const TEXT: Record<LoadKey, { name: string; sub: string }> = {
   traces: { name: "動作紀錄", sub: "筆電上的動作紀錄檔" },
   timeline: { name: "每筆任務走過的路", sub: "每一筆任務的標籤與留言" },
   relations: { name: "任務之間的關係", sub: "拆分、先後、衍生" },
+  gates: { name: "關卡設定", sub: "預設分支上的 .factory/gates.json" },
+  factory: { name: "工廠設定", sub: "預設分支上的 .factory/factory.json" },
+  weekly: { name: "每週三題", sub: "升級、有沒有變好、下週看哪一站" },
 };
 
 export const fmt = (n: number): string => n.toLocaleString("en-US");
@@ -30,15 +33,15 @@ export function meta(l: LoadLine, failed: boolean, now: number): string {
 
 export const ICON: Record<LoadLine["state"], IconComponent> = { wait: LoadWait, run: LoadRun, done: Done, fail: Failed };
 
-function Row(props: { line: LoadLine; failed: boolean; now: number }): ReactNode {
-  const { line, failed, now } = props;
+function Row(props: { line: LoadLine; failed: boolean; now: number; flat?: boolean }): ReactNode {
+  const { line, failed, now, flat } = props;
   const text = TEXT[line.key];
   return (
     <div className={`load-row ${line.state}`} role="listitem" data-key={line.key}>
       <span className={`ic${line.state === "run" ? " spin" : ""}`}><Icon of={ICON[line.state]} /></span>
       <span className="name">
         {text.name}
-        {BLOCKING.has(line.key) ? null : <span className="tag">不擋進入</span>}
+        {flat || BLOCKING.has(line.key) ? null : <span className="tag">不擋進入</span>}
         <span className="sub">{text.sub}</span>
       </span>
       <span className="meta">{meta(line, failed, now)}</span>
@@ -62,8 +65,9 @@ function Group(props: { id: string; title: string; lines: LoadLine[]; failed: bo
 }
 
 // 詳細列表。展開狀態只在這個元件裡，不進網址、不存任何地方，按它不送出任何請求。
-export function Details(props: { lines: LoadLine[]; failed: boolean; now: number }): ReactNode {
-  const { lines, failed, now } = props;
+// flat：不分「擋住進入／進去之後」兩組，一個清單列出每一項（LoadingScreen compact 用）。
+export function Details(props: { lines: LoadLine[]; failed: boolean; now: number; flat?: boolean }): ReactNode {
+  const { lines, failed, now, flat } = props;
   // 畫面因為失敗停住時展開：擋住進入的一類失敗，或換頁後那一頁要的一類失敗（App 傳 failed）。
   // 之後廠主可以再收。
   const stuckOnFail = lines.some((l) => l.state === "fail" && (failed || BLOCKING.has(l.key)));
@@ -82,8 +86,18 @@ export function Details(props: { lines: LoadLine[]; failed: boolean; now: number
       </UnstyledButton>
       {open ? (
         <div className="load-list">
-          <Group id="blocking" title="擋住進入" lines={lines.filter((l) => BLOCKING.has(l.key))} failed={failed} now={now} />
-          <Group id="later" title="進去之後再讀" lines={lines.filter((l) => !BLOCKING.has(l.key))} failed={failed} now={now} />
+          {flat ? (
+            <div role="list" data-group="all">
+              {lines.map((l) => (
+                <Row key={l.key} line={l} failed={failed} now={now} flat />
+              ))}
+            </div>
+          ) : (
+            <>
+              <Group id="blocking" title="擋住進入" lines={lines.filter((l) => BLOCKING.has(l.key))} failed={failed} now={now} />
+              <Group id="later" title="進去之後再讀" lines={lines.filter((l) => !BLOCKING.has(l.key))} failed={failed} now={now} />
+            </>
+          )}
         </div>
       ) : null}
     </div>

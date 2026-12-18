@@ -1,7 +1,7 @@
 # 實作任務 — loading-screen-slow-pages
 
-- [ ] 1. A. 共用串流器與讀取畫面
-- [ ] 1.1 型別、項目名稱、`initialLoad` 帶 keys
+- [x] 1. A. 共用串流器與讀取畫面
+- [x] 1.1 型別、項目名稱、`initialLoad` 帶 keys
   - `src/shared/model.ts`：`LoadKey` 加 `gates`、`factory`、`weekly`；加 `PageLoadEvent<T>`
   - `src/web/load/Details.tsx`：`TEXT` 加三項（名稱與說明照 design 6.1）
   - `src/web/load/useLoad.ts`：`initialLoad(startedAt, keys?)`，`keys` 預設 `LOAD_KEYS`
@@ -9,20 +9,21 @@
   - 驗證：沒有可操作的畫面
   - _Requirements: 1.3, 4.1_
   - _Boundary: A. 共用串流器與讀取畫面_
-- [ ] 1.2 server 的 `streamLoad` 與預覽參數
+- [x] 1.2 server 的 `streamLoad` 與預覽參數
   - 新增 `src/server/routes/stream-load.ts`：順序、`count`、失敗、找不到、取消、每項之間讓出，照 design 6.1
   - `seed-page-slow`（0 到 5000 毫秒）、`seed-page-fail`（該路由項目 key 之一）只在 seed 模式讀
   - 可觀察完成狀態：測試證明項目依呼叫端順序開始、`count` 單調、結尾恰一行 `result`；某一項失敗後只有一行 `fail` 且之後沒有事件；`finish` 回 `undefined` 時送 `not-found` 且沒有 `fail`；取消後不再送；一項裡同步讀檔時，前一項的 `done` 先於它被送出（有讓出）；seed 模式帶 `seed-page-slow=300` 時事件之間有延遲、`count` 分好幾段；帶 `seed-page-fail=<key>` 時那一項送 `fail` 且原因是「預覽模擬的讀取失敗」；GitHub 模式帶同樣的參數沒有延遲也沒有失敗；超出範圍的毫秒數被夾住
   - 驗證：沒有可操作的畫面
   - _Requirements: 3.1, 3.3_
   - _Boundary: A. 共用串流器與讀取畫面_
-- [ ] 1.3 `usePageLoad` 與延遲 1 秒
+- [x] 1.3 `usePageLoad` 與延遲 1 秒
   - 新增 `src/web/load/usePageLoad.ts`，介面照 design 6.1
   - 可觀察完成狀態：用假計時器的測試證明：1 秒內讀完 `visible` 一直是假；超過 1 秒 `visible` 變真；讀完後計時器被清掉；失敗時 `visible` 立刻為真、`LoadState.failed` 為真、原因是原文；`http-fail`、斷線當成失敗；`not-found` 的狀態；`retry` 後回到 `loading` 且秒數從 0 起算；離開時請求被中止；`url` 是 `null` 時不發請求
   - 驗證：沒有可操作的畫面
   - _Requirements: 1.5, 2.1, 2.2, 3.1, 3.3_
   - _Boundary: A. 共用串流器與讀取畫面_
-- [ ] 1.4 `LoadingScreen` 小尺寸與預覽登記
+- [x] 1.4 `LoadingScreen` 小尺寸與預覽登記
+  - _偏離原計畫：design 寫 `streamLoad` 收 `stages` 與 `finish`；實作改成收一個 `plan(stage)` 函式，由呼叫端用 `await` 或 `Promise.all` 決定哪幾項同時開始，回傳結果或 `undefined`（找不到）。行為相同，順序與並行更直接。另 `LoadingScreen compact` 沒給 `only` 時列 `state` 帶的每一項，不然這幾項不在擋住進入的四類裡，百分比永遠是 0。_
   - `LoadingScreen.tsx`、`Details.tsx` 加 `compact`、`title`；`styles.css`、`mobile/mobile.css` 只加 `.loading-screen.compact` 一組
   - 改 `contract.json` 的 `preview.scenarios`：加「慢頁讀取慢」「慢頁讀取失敗」兩條，`how` 寫設定、規格、用量每週、用量在哪四處各自的網址怎麼加，`from` 為 `specs/loading-screen-slow-pages/`
   - 可觀察完成狀態：不給 `compact` 時輸出與現在逐字相同（首頁、任務頁、更新日誌的既有測試不改就綠）；給 `compact` 時沒有品牌字與 repo，詳細只有一個清單、沒有「不擋進入」，有進度條、百分比與秒數、正在讀的一行、關鍵詞說明；`title` 生效；失敗時照首頁的失敗樣子標出那一項與原文；`contract.json` 是合法 JSON、`scenarios` 多兩條、`seed-fail-whitelist.test.ts` 不改就綠
