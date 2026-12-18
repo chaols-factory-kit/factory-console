@@ -65,6 +65,8 @@ export interface TaskPageProps {
   full?: { state: "ready" | "loading" | "failed"; reason: string | null; retry: () => void };
   // 網址帶的站：null 沒帶，"unknown" 帶了但認不得。選中的站由它決定，不是元件 state。
   station?: StepKey | "unknown" | null;
+  // 規格與關係都讀完了（成功或失敗），而且重讀過一次（第一份清單的 place 還沒帶規格）。沒讀完時，哪一站走得到還會變，所以不先把網址補成現在的站。
+  settled?: boolean;
 }
 
 // 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
@@ -83,6 +85,7 @@ export function TaskPage({
   loading = false,
   full = { state: "ready", reason: null, retry: () => {} },
   station = null,
+  settled = true,
 }: TaskPageProps): ReactNode {
   const settings = useGateSettingsContext();
   const relationMap = relations?.phase === "loaded" && relations.status === "ok" ? relations.relations : undefined;
@@ -137,6 +140,7 @@ export function TaskPage({
       onSpecDone={onSpecDone}
       glossary={glossary}
       station={station}
+      settled={settled}
     />
   );
 }
@@ -165,7 +169,9 @@ function TaskPageBody({
   onSpecDone,
   glossary,
   station,
+  settled,
 }: {
+  settled: boolean;
   task: Task;
   tasks: Task[];
   queue: Task[];
@@ -212,17 +218,19 @@ function TaskPageBody({
   // 指到還沒走到或不用走的站：開現在的站，上方寫「還沒走到…」。網址補成現在的站之後這一行還在。
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    if (requested !== undefined && !requestedOk) {
+    if (settled && requested !== undefined && !requestedOk) {
       const st = stationOfStep(requested.key);
       const reason = stations.find((s) => s.key === st)?.reason ?? (requested.note === "" ? null : requested.note);
       setNotice(`${reason ?? "還沒走到"}：${stepLabel(requested.key)}。先開${STATION_META[current].label}`);
     }
-  }, [requested, requestedOk, current, stations]);
+  }, [settled, requested, requestedOk, current, stations]);
 
   // 網址要補成選中的步驟。用 replace，不新增歷史，上一頁回到產線頁。
+  // 指到的站只是暫時走不到（資料還沒讀完）時不補：補了就回不去，讀完也不會再跳回來。
   useEffect(() => {
+    if (!settled && requested !== undefined && !requestedOk) return;
     if (station !== selected) window.location.replace(stepHref(task.number, selected));
-  }, [station, selected, task.number]);
+  }, [settled, requested, requestedOk, station, selected, task.number]);
 
   // 輪詢帶來新的「現在的站」，而廠主在看別的步驟：不跳，只出提示。
   const [seen, setSeen] = useState<StationKey>(current);
