@@ -1939,24 +1939,84 @@
   font-size: 13px;
 }
 /* 任務頁三欄（task-three-columns 第 2 塊）。左右欄固定，只有中間捲。 */
-.three-col-head-line {
+/* 跟隨按鈕：stepper 最下面（task-follow-current）。移上去換字用 :hover 切顯示。 */
+.follow {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.follow-btn {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
-}
-.three-col-head-goto {
+  gap: 8px;
+  width: 100%;
   font: inherit;
-  font-weight: 600;
-  background: none;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: 4px;
-  padding: 2px 8px;
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 6px 10px;
   cursor: pointer;
+  text-align: left;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--mantine-color-dimmed);
 }
-.three-col-head-goto:hover {
-  background: var(--mantine-color-default-hover);
+.follow-ic {
+  flex: none;
+  width: 14px;
+  text-align: center;
+}
+.follow-hov {
+  display: none;
+}
+.follow-btn[data-f="on"] {
+  cursor: default;
+}
+.follow-pulse {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mantine-color-blue-6);
+  animation: follow-pulse 1.6s ease-in-out infinite;
+}
+@keyframes follow-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .follow-pulse {
+    animation: none;
+  }
+}
+.follow-btn[data-f="paused"] {
+  border-color: var(--mantine-color-default-border);
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+.follow-btn[data-f="news"] {
+  border-color: var(--mantine-color-violet-6);
+  background: var(--mantine-color-violet-light);
+  color: var(--mantine-color-violet-6);
+  font-weight: 600;
+}
+.follow-btn[data-f="paused"]:hover,
+.follow-btn[data-f="news"]:hover {
+  background: var(--mantine-color-violet-6);
+  border-color: var(--mantine-color-violet-6);
+  color: #fff;
+}
+.follow-btn[data-f="paused"]:hover .follow-def,
+.follow-btn[data-f="news"]:hover .follow-def {
+  display: none;
+}
+.follow-btn[data-f="paused"]:hover .follow-hov,
+.follow-btn[data-f="news"]:hover .follow-hov {
+  display: inline;
 }
 .three-col-body {
   display: grid;

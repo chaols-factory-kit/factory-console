@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { stepHref } from "./stepHref.ts";
 import type { StepKey } from "./steps.ts";
@@ -36,6 +36,7 @@ export function useFollow(input: FollowInput): Follow {
   const { number, station, run, current, filled, settled, closed, requestedOk } = input;
   const following = station === null && run === undefined;
 
+  const [, setTick] = useState(0);
   const shownRef = useRef<StationKey>(current);
   const anchorRef = useRef<StationKey | null>(null);
 
@@ -62,6 +63,8 @@ export function useFollow(input: FollowInput): Follow {
     shownRef.current = current;
     anchorRef.current = null;
     window.location.replace(stepHref(number));
+    // 跟隨中而輸入框有字時網址不變，不會有 hashchange；自己要求重畫，shown 才換過去。
+    setTick((n) => n + 1);
   };
   const pause = (key: StepKey): void => {
     anchorRef.current = current;

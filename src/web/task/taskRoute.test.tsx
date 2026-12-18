@@ -95,14 +95,14 @@ const waiting = (): Task => tasks.find((t) => t.state === "open" && t.place?.sta
 const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [role="tab"][data-station]')];
 
 describe("App 的任務頁路由", () => {
-  it("#/task/<編號> 畫一排六格分頁，網址補成帶站名的，沒有拋錯", async () => {
+  it("#/task/<編號> 畫一排六格分頁，網址不補站（跟隨中），沒有拋錯", async () => {
     const t = waiting();
     const host = await mountAt(`#/task/${t.number}`);
     expect(host.querySelector(".loading-screen")).toBeNull();
     expect(tabs(host)).toHaveLength(6);
     expect(host.textContent).toContain(t.title);
     expect(host.textContent).not.toContain("找不到");
-    expect(window.location.hash).toMatch(new RegExp(`^#/task/${t.number}/(triage|spec|implement|review|verify|ship)$`));
+    expect(window.location.hash).toBe(`#/task/${t.number}`);
   });
 
   it("補網址不新增歷史", async () => {

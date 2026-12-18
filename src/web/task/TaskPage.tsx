@@ -1,5 +1,5 @@
 import { Button, Text as MText } from "@mantine/core";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { Text } from "../Text.tsx";
@@ -24,12 +24,14 @@ import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
 import { Verify } from "./stations/Verify.tsx";
-import { DraftProvider } from "./DraftStore.tsx";
+import { DraftProvider, useDraftFilled } from "./DraftStore.tsx";
+import { FollowButton } from "./FollowButton.tsx";
+import { useFollow } from "./useFollow.ts";
 import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
 import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
-import { stationOfStep, stepHref } from "./stepHref.ts";
+import { stationOfStep } from "./stepHref.ts";
 import { StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
 import { ThreeColHead } from "./ThreeColHead.tsx";
@@ -141,25 +143,27 @@ export function TaskPage({
     );
   }
   // 編號當 key：換任務整頁重掛，草稿清空、「已經到…」的基準重算。
+  // DraftProvider 在外面：TaskPageBody 要讀「有沒有字」來決定跟隨中要不要切。
   return (
-    <TaskPageBody
-      key={task.number}
-      task={task}
-      tasks={tasks}
-      queue={queue}
-      now={now}
-      repo={repo}
-      relation={relation}
-      relations={relations}
-      relationMap={relationMap}
-      parentNumberOf={parentNumberOf}
-      spec={spec}
-      onSpecDone={onSpecDone}
-      glossary={glossary}
-      station={station}
-      settled={settled}
-      run={run}
-    />
+    <DraftProvider key={task.number}>
+      <TaskPageBody
+        task={task}
+        tasks={tasks}
+        queue={queue}
+        now={now}
+        repo={repo}
+        relation={relation}
+        relations={relations}
+        relationMap={relationMap}
+        parentNumberOf={parentNumberOf}
+        spec={spec}
+        onSpecDone={onSpecDone}
+        glossary={glossary}
+        station={station}
+        settled={settled}
+        run={run}
+      />
+    </DraftProvider>
   );
 }
 
@@ -234,24 +238,27 @@ function TaskPageBody({
   // 選中的步驟由網址決定。沒帶、認不得、指到不能選的步驟，都開現在的站。
   const requested = station !== null && station !== "unknown" ? steps.find((s) => s.key === station) : undefined;
   const requestedOk = requested !== undefined && requested.selectable;
-  const selected: StepKey = requestedOk ? (station as StepKey) : current;
+  // 網址不帶站也沒有 run 段就是跟隨中：顯示正在進行的站，網址不動。
+  const filled = useDraftFilled();
+  const follow = useFollow({
+    number: task.number,
+    station,
+    run,
+    current,
+    filled,
+    settled,
+    closed: task.place === null,
+    requestedOk,
+  });
+  const selected: StepKey = follow.following ? follow.shown : requestedOk ? (station as StepKey) : current;
   const selectedStation = stationOfStep(selected);
-
-  // 網址要補成選中的步驟。用 replace，不新增歷史，上一頁回到產線頁。
-  // 指到的站只是暫時走不到（資料還沒讀完）時不補：補了就回不去，讀完也不會再跳回來。
-  useEffect(() => {
-    if (!settled && requested !== undefined && !requestedOk) return;
-    if (run === undefined && station !== selected) window.location.replace(stepHref(task.number, selected));
-  }, [settled, run, requested, requestedOk, station, selected, task.number]);
-
-  // 看的不是現在的站、而且任務沒關掉：頂端出「前往目前位置」。輪詢帶來新的站時網址不動，按鈕自己出現。
-  const showGoto = task.place !== null && selectedStation !== current;
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
 
   const select = (key: StepKey): void => {
-    if (key !== selected) window.location.replace(stepHref(task.number, key));
+    if (key === current) follow.follow();
+    else if (key !== selected || run !== undefined) follow.pause(key);
   };
 
   // 等你決定掛在哪一站由 stationStates 判。判不出來（待補充或待裁決沒有來源）而任務在待決定清單裡，
@@ -260,18 +267,13 @@ function TaskPageBody({
   const waitingStation = statusWaiting ?? (inQueue ? current : null);
 
   return (
-    <DraftProvider>
       <article className="decide three-col" data-decide={task.number} data-station={selectedStation ?? selected}>
-        <ThreeColHead
-          task={task}
-          repo={repo}
-          showGoto={showGoto}
-          onGoto={() => select(current)}
-        />
+        <ThreeColHead task={task} repo={repo} />
         <CacheNote task={task} now={now} onReloaded={setFresh} />
         <div className="three-col-body" data-task-station={selectedStation ?? selected}>
           <nav className="three-col-left" aria-label="步驟">
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
+            <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
           </nav>
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             {run !== undefined ? (
@@ -321,7 +323,6 @@ function TaskPageBody({
           </InfoToggle>
         </div>
       </article>
-    </DraftProvider>
   );
 }
 

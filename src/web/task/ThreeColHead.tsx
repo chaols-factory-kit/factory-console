@@ -1,4 +1,3 @@
-import { UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { STATION_META, type StationKey } from "../../shared/task-stations.ts";
@@ -13,18 +12,8 @@ export function statusLine(task: Task, steps: Step[], current: StationKey): stri
   return step === undefined || step.note === "" ? label : `${label}，${step.note}`;
 }
 
-// 任務頁頂端：標題列（子任務有主任務段，GitHub 圖示在右邊），下一行是「前往目前位置」按鈕。切步驟時不動。
-export function ThreeColHead({
-  task,
-  repo,
-  showGoto,
-  onGoto,
-}: {
-  task: Task;
-  repo: string;
-  showGoto: boolean;
-  onGoto: () => void;
-}): ReactNode {
+// 任務頁頂端：標題列（子任務有主任務段，GitHub 圖示在右邊）。切步驟時不動。
+export function ThreeColHead({ task, repo }: { task: Task; repo: string }): ReactNode {
   return (
     <header data-block="decide-header" aria-label="頂端" className="decide-header three-col-head">
       <h2 className="heading-title">
@@ -34,13 +23,6 @@ export function ThreeColHead({
           github={repo === "" ? undefined : { href: `https://github.com/${repo}/issues/${task.number}` }}
         />
       </h2>
-      {showGoto ? (
-        <div className="three-col-head-line">
-          <UnstyledButton type="button" className="three-col-head-goto" data-part="goto-current" onClick={onGoto}>
-            前往目前位置
-          </UnstyledButton>
-        </div>
-      ) : null}
     </header>
   );
 }
