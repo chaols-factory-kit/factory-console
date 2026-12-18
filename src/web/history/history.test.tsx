@@ -277,17 +277,17 @@ describe("脈絡表與時間線欄", () => {
     expect(host.querySelector("table")).toBeNull();
   });
 
-  it("flat：兩種提示加平的已關閉清單，沒有 table、沒有 details", async () => {
+  it("flat：平的已關閉清單，沒有 table、沒有 details，關係提示由外框畫、頁面不寫", async () => {
     const tasks = [task(1, { day: 1 }), task(2, { day: 2 }), task(3, { state: "open" })];
     const failed = await mount(tasks, { phase: "failed", reason: "壞了" });
-    expect(failed.textContent).toContain("關係讀不到");
+    expect(failed.textContent).not.toContain("關係讀不到");
     expect(failed.querySelector("table")).toBeNull();
     expect(failed.querySelector("details")).toBeNull();
     expect(failed.querySelector('a[href="#/task/1"]')).not.toBeNull();
     expect(failed.querySelector('a[href="#/task/2"]')).not.toBeNull();
     expect(failed.querySelector('a[href="#/task/3"]')).toBeNull();
     const noCred = await mount(tasks, { phase: "loaded", status: "no-credential", relations: {} });
-    expect(noCred.textContent).toContain("沒有憑證，讀不到關係");
+    expect(noCred.textContent).not.toContain("沒有憑證，讀不到關係");
     expect(noCred.querySelector("table")).toBeNull();
   });
 

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Comment, Relations, Task } from "../../shared/model.ts";
+import { RelationsNoticeContext } from "../relations/RelationsNoticeContext.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MobileTask, sortedComments, type MobileTaskProps } from "./MobileTask.tsx";
@@ -73,6 +74,18 @@ function props(over: Partial<MobileTaskProps> & { task?: Task } = {}): MobileTas
 }
 
 const sec = (host: HTMLElement, k: string): HTMLDetailsElement => host.querySelector<HTMLDetailsElement>(`details[data-section="${k}"]`)!;
+
+describe("手機任務頁：關係提示列", () => {
+  it("有提示就在頁頂畫一條", async () => {
+    const host = await render(
+      <RelationsNoticeContext.Provider value="failed">
+        <MobileTask {...props()} />
+      </RelationsNoticeContext.Provider>,
+    );
+    expect(host.querySelectorAll(".relations-bar")).toHaveLength(1);
+    expect(host.textContent).toContain("會自動重讀");
+  });
+});
 
 describe("手機任務頁：第一屏", () => {
   it("只有編號、標題、等級、現在在哪一站、在等什麼", async () => {

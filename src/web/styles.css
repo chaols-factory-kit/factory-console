@@ -3654,11 +3654,11 @@ svg.tabler-icon {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-/* 關聯讀失敗的提示列，一頁一顆。照 specs/relations-retry-credential/ui/a-page-strip.html。 */
-.banner.retry-bar {
+/* 關係的提示列，放在全站外框，一頁一條，沒有按鈕。 */
+.banner.relations-bar {
   align-items: center;
 }
-.retry-bar .banner-text {
+.relations-bar .banner-text {
   flex: 1;
 }
 

@@ -8,12 +8,12 @@ import type { PollStamp } from "../poll/stamps.ts";
 import type { Stale } from "../poll/usePoll.ts";
 import { QuotaBanner } from "../quota/QuotaBanner.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
-import { RetryBar } from "../retry/RetryBar.tsx";
+import { RelationsBar } from "../relations/RelationsBar.tsx";
 import type { VersionState } from "../version/useVersion.ts";
 import { POLL_INTERVAL_MS } from "../../shared/poll.ts";
 
 // 手機的橫幅：順序與電腦版首頁（Home.tsx）相同。條件與文字都在那五個元件裡。
-// 產線頁原本單獨的 RetryBar 也在這裡，同一頁只有一條。
+// 關係提示列（RelationsBar）也在這裡，同一頁只有一條。
 export interface MobileBannersProps {
   info?: Console | null;
   version?: VersionState;
@@ -40,7 +40,7 @@ export function MobileBanners({
       <CredentialBanner info={info} version={version} relations={relations} />
       <QuotaBanner quota={quota} readAt={readAt} />
       <LoadGapBanner gaps={gaps} />
-      <RetryBar />
+      <RelationsBar />
       <StaleBanner stale={stale} intervalMs={intervalMs} />
     </div>
   );

@@ -11,7 +11,6 @@ import {
   useRelationsFollowPoll,
   type RelationsState,
 } from "./useRelations.ts";
-import type { RelationsRetry } from "./RelationsRetryContext.ts";
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -330,12 +329,11 @@ describe("useClosedRelations：頁面打開時讀", () => {
     base: RelationsState;
     numbers: number[];
     pageKey: string | null;
-    out: { state?: RelationsState; retry?: RelationsRetry; failed?: boolean };
+    out: { state?: RelationsState; failed?: boolean };
     opts?: { paused: boolean; baseMs: number };
   }): ReactNode {
     const r = useClosedRelations(base, numbers, pageKey, opts);
     out.state = r.state;
-    out.retry = r.retry;
     out.failed = r.failed;
     return null;
   }
@@ -438,28 +436,31 @@ describe("useClosedRelations：頁面打開時讀", () => {
     expect(relationOf(out.state!, 5)).toEqual({ status: "loading" });
   });
 
-  it("回 502：手上沒有就是 unreadable，重試按鈕條件成立；重試成功就換進來", async () => {
-    const f = stubFetch();
-    const out: { state?: RelationsState; retry?: RelationsRetry } = {};
-    await mount(<Probe base={loaded({})} numbers={[5]} pageKey="task:5" out={out} />);
-    await f.fail();
-    expect(relationOf(out.state!, 5).status).toBe("unreadable");
-    expect(out.retry!.failed).toBe(true);
-    await act(async () => {
-      out.retry!.retry();
-    });
-    await f.ok({ 5: rel({ parent: 2 }) });
-    expect(relationOf(out.state!, 5)).toMatchObject({ status: "ok", parent: 2 });
-    expect(out.retry!.failed).toBe(false);
+  it("回 502：手上沒有就是 unreadable、failed 為真；20 秒後自己重讀，讀到就換進來", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = stubFetch();
+      const out: { state?: RelationsState; failed?: boolean } = {};
+      await mount(<Probe base={loaded({})} numbers={[5]} pageKey="task:5" out={out} />);
+      await f.fail();
+      expect(relationOf(out.state!, 5).status).toBe("unreadable");
+      expect(out.failed).toBe(true);
+      await advance(20_000);
+      await f.ok({ 5: rel({ parent: 2 }) });
+      expect(relationOf(out.state!, 5)).toMatchObject({ status: "ok", parent: 2 });
+      expect(out.failed).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("回 502：手上有的留著，不算失敗", async () => {
     const f = stubFetch();
-    const out: { state?: RelationsState; retry?: RelationsRetry } = {};
+    const out: { state?: RelationsState; failed?: boolean } = {};
     await mount(<Probe base={loaded({ 5: rel({ parent: 2 }) })} numbers={[5]} pageKey="task:5" out={out} />);
     await f.fail();
     expect(relationOf(out.state!, 5)).toMatchObject({ status: "ok", parent: 2 });
-    expect(out.retry!.failed).toBe(false);
+    expect(out.failed).toBe(false);
   });
 
   it("手上原本有 blocks：換進新的之後 blocks 不變", async () => {

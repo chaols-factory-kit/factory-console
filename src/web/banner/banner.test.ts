@@ -45,7 +45,7 @@ describe("橫幅色彩值（R1.6、R2.3）", () => {
   }
 
   it("四條橫幅的舊樣式沒有左粗線，也沒有各自寫一份的框", () => {
-    for (const sel of [".retry-bar", ".cred-banner", ".load-gap", ".stale-banner"]) {
+    for (const sel of [".relations-bar", ".cred-banner", ".load-gap", ".stale-banner"]) {
       const blocks = [...css.matchAll(new RegExp(`^(?:\\.banner)?${sel.replace(".", "\\.")}\\s*\\{[^}]*\\}`, "gm"))].map((m) => m[0]);
       for (const b of blocks) {
         expect(b, sel).not.toMatch(/border-left-width/);

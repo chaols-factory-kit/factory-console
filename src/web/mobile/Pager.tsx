@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { CSSProperties, ReactNode } from "react";
 import type { Tab } from "./MobileShell.tsx";
 import { PaneReady } from "../ready/ReadyRegistry.tsx";
+import { RelationsNoticeContext, useRelationsNotice } from "../relations/RelationsNoticeContext.ts";
 import { useSwipePager } from "./useSwipePager.ts";
 
 // 五個分頁的順序，與底部分頁列一致。
@@ -38,6 +39,7 @@ export function Pager({
   children: ReactNode;
 }): ReactNode {
   const { prev, next } = neighborsOf(tab);
+  const outerNotice = useRelationsNotice();
   const [settling, setSettling] = useState<-1 | 0 | 1 | null>(null);
   const timer = useRef<number | null>(null);
   const settleTab = useRef<Tab | null>(null);
@@ -125,7 +127,10 @@ export function Pager({
   for (const t of TAB_ORDER) {
     const role = t === tab ? "current" : t === prev ? "prev" : t === next ? "next" : "far";
     if (role === "far" && !mounted.has(t)) continue;
-    const content = role === "current" ? children : mounted.has(t) && renderTab !== undefined ? renderTab(t) : null;
+    // 隔壁窗格預讀的頁看不到，不畫關係提示列：同一頁只有一條。
+    // 目前窗格與隔壁窗格都包同一層，換頁時形狀一樣，不重掛。
+    const inner = role === "current" ? children : mounted.has(t) && renderTab !== undefined ? renderTab(t) : null;
+    const content = <RelationsNoticeContext.Provider value={role === "current" ? outerNotice : null}>{inner}</RelationsNoticeContext.Provider>;
     panes.push(
       <div key={t} className="m-pane" data-pane={role} {...(role === "current" ? {} : { "aria-hidden": "true" as const, inert: true })}>
         <PaneReady paneKey={t} isolate={role !== "current"}>

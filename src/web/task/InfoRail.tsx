@@ -9,7 +9,6 @@ import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
 import { Heading } from "../heading/Heading.tsx";
 import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
-import { RelationNotice } from "../relations/RelationNotice.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
@@ -63,7 +62,7 @@ function Block({ name, title, children }: { name: string; title: string; childre
 
 function ChildrenBody({ relation, tasks }: { relation: RelationView | undefined; tasks: Task[] }): ReactNode {
   if (relation === undefined) return <MText>關係還沒讀</MText>;
-  if (relation.status !== "ok") return <RelationNotice relation={relation} />;
+  if (relation.status !== "ok") return null;
   if (relation.children.length === 0) return <MText>沒有子任務</MText>;
   return <Children children={relation.children} tasks={tasks} />;
 }

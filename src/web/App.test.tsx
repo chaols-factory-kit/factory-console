@@ -208,7 +208,8 @@ describe("App 接上 useLoad", () => {
       stubOpenLoad([...ready, { type: "fail", key: "relations", reason: "預覽模擬的讀取失敗" }]);
       const host = await mount();
       expect(host.querySelector(".loading-screen")).toBeNull();
-      expect(host.querySelector(".retry-bar")).not.toBeNull();
+      expect(host.querySelector(".shell-main .relations-bar")).not.toBeNull();
+      expect(host.querySelector(".relations-bar button")).toBeNull();
     });
 
     it("任務頁、要的類別還在讀：讀取畫面，沒有找不到", async () => {

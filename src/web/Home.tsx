@@ -14,7 +14,6 @@ import { POLL_INTERVAL_MS } from "../shared/poll.ts";
 import { StaleBanner } from "./poll/StaleBanner.tsx";
 import type { PollStamp } from "./poll/stamps.ts";
 import type { Stale } from "./poll/usePoll.ts";
-import { RetryBar } from "./retry/RetryBar.tsx";
 import type { RelationsState } from "./relations/useRelations.ts";
 import { StatusRow } from "./standing/StatusRow.tsx";
 import { WaitingList } from "./standing/WaitingList.tsx";
@@ -125,7 +124,6 @@ export function Home({
       <CredentialBanner info={info} version={version} relations={relations} />
       <QuotaBanner quota={quota} readAt={pollAt} />
       <LoadGapBanner gaps={gaps} />
-      <RetryBar />
       {/* 重讀失敗只渲染一次，一律中級：在其他橫幅之後、狀態列之前。 */}
       <StaleBanner stale={stale} intervalMs={intervalMs} />
       <StatusRow tasks={tasks} now={now} pollAt={pollAt} gaps={gaps} {...(relations === undefined ? {} : { relations })} />

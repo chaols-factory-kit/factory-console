@@ -22,7 +22,8 @@ import { ReadyRegistry, ReadyWhen, useIsReady, useReadyWhen } from "./ready/Read
 import { parseRoute, type Route } from "./route.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
-import { RelationsRetryContext } from "./relations/RelationsRetryContext.ts";
+import { RelationsNoticeContext } from "./relations/RelationsNoticeContext.ts";
+import { computeRelationsNotice } from "./relations/routeUsesRelations.ts";
 import { pageTitle } from "./notify/title.ts";
 import { useBellFeed } from "./notify/useBellFeed.ts";
 import { useGateWatch } from "./notify/useGateWatch.ts";
@@ -236,12 +237,12 @@ function AppBody(): ReactNode {
   // 關係的重讀：額度用完就暫停，基本間隔跟著輪詢。
   const rereadOpts = { paused: quota?.state === "out", baseMs: poll.intervalMs };
   // 每次重讀成功，關係也重讀；沒重讀過就用打開那一次的。
-  const { state: polledRelations, retry: pollRetry } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null, rereadOpts);
+  const { state: polledRelations, failed: pollFailed } = useRelationsFollowPoll(load.relations, poll.polled ? poll.lastOk : null, rereadOpts);
   // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
   const [pageReady, setPageReady] = useState(false);
   const closed = closedToRead(rawRoute, ready?.tasks ?? null, isMobile && pageReady);
-  const { state: relations, retry: closedRetry, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts);
+  const { state: relations, failed: closedFailed, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts);
   // 手機任務頁那一筆是已關的，外殼才把它算在已完成那一格；找不到、讀取中、失敗都當進行中。
   const closedTask = rawRoute.page === "m-task" && closed.key !== null;
   // 登記用：tasks 那一類讀完（成功或失敗）。relations 不是 loading。
@@ -253,17 +254,7 @@ function AppBody(): ReactNode {
     const s = load.lines.find((l) => l.key === k)?.state;
     return s === "done" || s === "fail";
   };
-  const relationsRetry = useMemo(
-    () => ({
-      failed: pollRetry.failed || closedRetry.failed,
-      retrying: pollRetry.retrying || closedRetry.retrying,
-      retry: (): void => {
-        if (pollRetry.failed || !closedRetry.failed) pollRetry.retry();
-        if (closedRetry.failed) closedRetry.retry();
-      },
-    }),
-    [pollRetry, closedRetry],
-  );
+  const relationsNotice = computeRelationsNotice(rawRoute, relations, pollFailed || closedFailed);
   // 用量頁的第三區：跟著同一條重讀，每一輪結束讀一次，不另起計時器。
   const usageTick = `${poll.status}|${poll.lastOk ?? ""}`;
   // 選單的用量：選單開著才讀，每 10 秒。持有者在這裡，與路由無關，每一頁一樣。
@@ -460,7 +451,7 @@ function AppBody(): ReactNode {
   }
   const state = ready;
   // 這一頁要的類逐類看：全部 done 畫那一頁；否則內容區畫讀取畫面，導覽列照舊。
-  // relations 失敗不擋：頁面照畫，各頁的 RetryBar 讓人重試（specs/relations-retry-credential）。
+  // relations 失敗不擋：頁面照畫，外框的提示列說明，並自動重讀（specs/relations-auto-reread）。
   const waiting = neededKeys(route).filter((k) => {
     const s = load.lines.find((l) => l.key === k)?.state;
     return s !== "done" && !(k === "relations" && s === "fail");
@@ -552,11 +543,11 @@ function AppBody(): ReactNode {
   return (
     <VersionProvider value={version}>
       <UsageMenuProvider value={usageMenu}>
-        <RelationsRetryContext.Provider value={relationsRetry}>
+        <RelationsNoticeContext.Provider value={relationsNotice}>
           <SubtaskProvider tasks={pageTasks} relations={relations}>
             <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
           </SubtaskProvider>
-        </RelationsRetryContext.Provider>
+        </RelationsNoticeContext.Provider>
       </UsageMenuProvider>
     </VersionProvider>
   );

@@ -4,7 +4,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Console } from "../shared/model.ts";
 import { Home } from "./Home.tsx";
 import { Providers } from "./Providers.tsx";
-import { RelationsRetryContext } from "./relations/RelationsRetryContext.ts";
 import { cleanupTestRoots, createTestRoot } from "./testRoots.ts";
 
 beforeAll(() => {
@@ -49,24 +48,22 @@ async function mountHome(props: {
   document.body.append(host);
   const tree: ReactNode = (
     <Providers>
-      <RelationsRetryContext.Provider value={props.all ? { failed: true, retrying: false, retry: () => {} } : null}>
-        <Home
-          tasks={[]}
-          now={AT}
-          info={props.info ?? info}
-          quota={props.all ? quota : null}
-          gaps={props.all ? gaps : []}
-          stale={props.stale ? { at: AT, reason: "x" } : null}
-          intervalMs={10000}
-        />
-      </RelationsRetryContext.Provider>
+      <Home
+        tasks={[]}
+        now={AT}
+        info={props.info ?? info}
+        quota={props.all ? quota : null}
+        gaps={props.all ? gaps : []}
+        stale={props.stale ? { at: AT, reason: "x" } : null}
+        intervalMs={10000}
+      />
     </Providers>
   );
   await act(async () => createTestRoot(host).render(tree));
   return host;
 }
 
-const BANNERS = [".cred-banner", '[data-quota="out"]', ".load-gap", ".retry-bar", ".stale-banner"];
+const BANNERS = [".cred-banner", '[data-quota="out"]', ".load-gap", ".stale-banner"];
 const position = (host: HTMLElement, sel: string): number => {
   const el = host.querySelector(sel);
   if (el === null) throw new Error(`找不到 ${sel}`);
@@ -74,7 +71,7 @@ const position = (host: HTMLElement, sel: string): number => {
 };
 
 describe("首頁橫幅的順序", () => {
-  it("五條同時出現：憑證、額度、資料沒讀到、關聯讀取失敗、重讀失敗，都在狀態列之前", async () => {
+  it("四條同時出現：憑證、額度、資料沒讀到、重讀失敗，都在狀態列之前", async () => {
     const host = await mountHome({ all: true, stale: true });
     const at = BANNERS.map((s) => position(host, s));
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -82,7 +79,7 @@ describe("首頁橫幅的順序", () => {
     if (status !== null) expect(position(host, ".stale-banner")).toBeLessThan([...host.querySelectorAll("*")].indexOf(status));
   });
 
-  it("重讀失敗一出現就是中級，在關聯讀取失敗之後，走過 5 分鐘也不變", async () => {
+  it("重讀失敗一出現就是中級，走過 5 分鐘也不變", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const host = await mountHome({ all: true, stale: true });
@@ -92,7 +89,6 @@ describe("首頁橫幅的順序", () => {
     await act(async () => void vi.advanceTimersByTime(5 * 60 * 1000 + 1000));
     expect(cls().contains("banner-medium")).toBe(true);
     expect(host.querySelectorAll(".stale-banner").length).toBe(1);
-    expect(position(host, ".retry-bar")).toBeLessThan(position(host, ".stale-banner"));
   });
 
   it("seed 模式帶不帶 ?seed-stale-after-ms，結果都一樣", async () => {
