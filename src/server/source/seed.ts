@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { matchPulls } from "../line/pull.ts";
 import { listDirCached, readBytesCached, readJsonCached, readTextCached } from "../local/fs-cache.ts";
 import { pullFileAnchor, type ChangeRequest } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
@@ -202,6 +203,16 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async getPull(number) {
       const p = pulls().find((x) => x.number === number);
       return p ? strip(p) : undefined;
+    },
+    async listPullsForTask(number) {
+      return matchPulls(number, pulls().map(strip));
+    },
+    async getBlocking(number) {
+      await pause();
+      const out = issues()
+        .filter((i) => Array.isArray(i.relations?.blocked_by) && (i.relations.blocked_by as unknown[]).includes(number))
+        .map((i) => i.number);
+      return [...new Set(out)].sort((a, b) => a - b);
     },
     async getDiff(number) {
       return pulls().find((x) => x.number === number)?.diff;

@@ -83,6 +83,14 @@ function fake(opts: { tasks?: () => IssueRef[]; pulls?: () => PullInfo[]; specs?
       hit("getPullDetail");
       return { number: n, status: "ok", body: "", files: [], change_request: null };
     },
+    async listPullsForTask() {
+      hit("listPullsForTask");
+      return [];
+    },
+    async getBlocking() {
+      hit("getBlocking");
+      return [];
+    },
     async getPull() {
       return undefined;
     },

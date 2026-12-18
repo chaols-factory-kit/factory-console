@@ -1,7 +1,7 @@
 # 實作任務 — task-direct-open
 
-- [ ] 1. A. 單筆讀取來源
-- [ ] 1.1 `ReadSource` 加 `listPullsForTask`、`getBlocking`，github、seed、快取層各實作
+- [x] 1. A. 單筆讀取來源
+- [x] 1.1 `ReadSource` 加 `listPullsForTask`、`getBlocking`，github、seed、快取層各實作
   - `types.ts` 加兩個方法的簽名與註解；`github.ts` 用 `pulls?head=<org>:task/<n>` 加時間軸的交叉引用；`getBlocking` 讀 `issues/{n}/dependencies/blocking`
   - `seed.ts` 從 seed 資料算同樣的結果；`cached.ts` 轉接，不暫存
   - 新增 `singleRead.test.ts`
