@@ -626,10 +626,29 @@ export type LoadEvent =
   | { type: "tasks"; tasks: Task[] } // ready 之後，規格檔案與動作紀錄都讀完，補完整的任務清單
   | { type: "relations"; body: RelationsResponse };
 
+// 單筆讀取讀到的這一筆的原始關係，只有編號。blocking 是這一筆在等誰（它擋住的那幾筆）。
+export interface TaskRawRelations {
+  parent?: number;
+  sub_issues: number[];
+  blocked_by: number[];
+  mentioned_by: number[];
+  blocking: number[];
+}
+
+// 讀成功帶原始關係，讀失敗帶原文。失敗只標在關係上，不擋 task。
+export type TaskRelationsRead = { status: "ok"; raw: TaskRawRelations } | { status: "unreadable"; reason: string };
+
+// 別筆卡片的最小資料。只讀得到編號的先只帶編號，標題與狀態整座工廠讀完再補。
+export interface TaskNeighbor {
+  number: number;
+  title?: string;
+  state?: "open" | "closed";
+}
+
 // /api/tasks/:number/load 一行一個。進度四種同 LoadEvent，結尾是 task 或 not-found。
 export type TaskLoadEvent =
   | Extract<LoadEvent, { type: "run" | "count" | "done" | "fail" }>
-  | { type: "task"; task: Task }
+  | { type: "task"; task: Task; relations: TaskRelationsRead; neighbors: TaskNeighbor[] }
   | { type: "not-found" };
 
 // /api/poll 的回應。首頁每 10 秒重讀一次。

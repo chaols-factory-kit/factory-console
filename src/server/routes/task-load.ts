@@ -1,15 +1,28 @@
 import type { Hono } from "hono";
-import type { LoadKey, Task, TaskLoadEvent } from "../../shared/model.ts";
+import type {
+  LoadKey,
+  Task,
+  TaskLoadEvent,
+  TaskNeighbor,
+  TaskRawRelations,
+  TaskRelationsRead,
+} from "../../shared/model.ts";
 import type { Source } from "../config.ts";
 import { readQueueInput } from "../line/queue.ts";
-import type { IssueRef, OnProgress, ReadSource } from "../source/types.ts";
+import type { OnProgress, ReadSource } from "../source/types.ts";
 import { SEED_CACHE_AT, queueReader, seedCacheNumber, toTask, type LineContext } from "./read.ts";
 
 // 一項失敗或找不到之後丟這個，讓其他項停手。事件已經送出，不再有第二個。
 const STOP = Symbol("stop");
 
-type TaskLoadKey = Extract<LoadKey, "tasks" | "pulls" | "specs" | "timeline">;
-const FAIL_KEYS: readonly TaskLoadKey[] = ["tasks", "pulls", "specs", "timeline"];
+type TaskLoadKey = Extract<LoadKey, "tasks" | "pulls" | "specs" | "timeline" | "relations">;
+const FAIL_KEYS: readonly TaskLoadKey[] = ["tasks", "pulls", "specs", "timeline", "relations"];
+
+// 別筆卡片要的編號：父任務、子任務、等的、被等的，去重，不含自己以外的重複。
+function relatedNumbers(raw: TaskRawRelations): number[] {
+  const all = [...(raw.parent === undefined ? [] : [raw.parent]), ...raw.sub_issues, ...raw.blocked_by, ...raw.blocking];
+  return [...new Set(all)];
+}
 
 // 預覽用的慢速上限。見 specs/task-load-progress/design.md 6.2。
 export const SEED_TASK_SLOW_MAX_MS = 5000;
@@ -83,29 +96,58 @@ export function registerTaskLoadRoutes(
       return r;
     }
 
+    // 關係項。失敗只送這一項的 fail，其餘照常，task 事件的關係標成失敗。
+    async function relationsStage(): Promise<TaskRelationsRead> {
+      emit({ type: "run", key: "relations" });
+      let read: TaskRelationsRead;
+      try {
+        if (slowMs > 0) await sleep(slowMs);
+        if (failKey === "relations") throw new Error(SIM_TASK_FAIL);
+        const [rel, blocking] = await Promise.all([reader!.getRelations(number), reader!.getBlocking(number)]);
+        read = {
+          status: "ok",
+          raw: {
+            ...(rel.parent !== undefined ? { parent: rel.parent } : {}),
+            sub_issues: rel.sub_issues,
+            blocked_by: rel.blocked_by,
+            mentioned_by: rel.mentioned_by,
+            blocking,
+          },
+        };
+      } catch (e) {
+        if (stopped) throw STOP;
+        const reason = message(e);
+        emit({ type: "fail", key: "relations", reason });
+        return { status: "unreadable", reason };
+      }
+      if (stopped) throw STOP;
+      emit({ type: "done", key: "relations", total: relatedNumbers(read.raw).length });
+      return read;
+    }
+
     async function run(): Promise<void> {
       const tasksP = stage(
         "tasks",
         async () => {
-          const all = await reader!.listTasks();
-          const found = all.find((i) => i.number === number);
-          if (!found) {
+          const r = await reader!.getTask(number);
+          if (r.kind !== "found") {
             // 找不到不是失敗：送 not-found，其餘項停手。
             emit({ type: "not-found" });
             stopped = true;
             throw STOP;
           }
-          return { all, found };
+          return r.issue;
         },
-        (r) => r.all.length,
+        () => 1,
       );
-      const pullsP = stage("pulls", () => withCount("pulls", (p) => reader!.listPulls(p)), (r) => r.length);
+      const pullsP = stage("pulls", () => withCount("pulls", () => reader!.listPullsForTask(number)), (r) => r.length);
+      // 來源沒有單份讀法，維持讀全部規格檔案（見 specs/task-direct-open/design.md 第 11 節）。
       const specsP = stage("specs", () => withCount("specs", (p) => reader!.listSpecFiles(p)), (r) => r.length);
+      const relationsP = relationsStage();
       // 先接起來，免得早失敗的那一項在等別項時變成沒處理的 rejection。
-      for (const p of [tasksP, pullsP, specsP]) p.catch(() => {});
+      for (const p of [tasksP, pullsP, specsP, relationsP]) p.catch(() => {});
 
-      const [{ found }, pulls, specs] = await Promise.all([tasksP, pullsP, specsP]);
-      const issue: IssueRef = found;
+      const [issue, pulls, specs, relations] = await Promise.all([tasksP, pullsP, specsP, relationsP]);
 
       // 三項都完成才開始。合併佇列算在這一項裡。
       const tl = await stage(
@@ -128,7 +170,25 @@ export function registerTaskLoadRoutes(
         emit({ type: "fail", key: "timeline", reason: message(e) });
         return;
       }
-      emit({ type: "task", task });
+      emit({ type: "task", task, relations, neighbors: await readNeighbors(relations) });
+    }
+
+    // 別筆卡片的最小資料。只有父任務讀一次 getTask；其餘只帶編號。讀不到就只帶編號，不擋 task。
+    async function readNeighbors(rel: TaskRelationsRead): Promise<TaskNeighbor[]> {
+      if (rel.status !== "ok") return [];
+      const out: TaskNeighbor[] = relatedNumbers(rel.raw).map((n) => ({ number: n }));
+      const parent = rel.raw.parent;
+      if (parent === undefined || parent === number) return out;
+      try {
+        const r = await reader!.getTask(parent);
+        if (r.kind === "found") {
+          const at = out.findIndex((n) => n.number === parent);
+          out[at] = { number: parent, title: r.issue.title, state: r.issue.state };
+        }
+      } catch {
+        // 只帶編號
+      }
+      return out;
     }
 
     const stream = new ReadableStream<Uint8Array>({

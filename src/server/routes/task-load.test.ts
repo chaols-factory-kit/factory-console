@@ -12,6 +12,7 @@ const PORT = 4873;
 const HOST = `127.0.0.1:${PORT}`;
 const table = loadDispatchTable(ROOT);
 const KEYS = ["tasks", "pulls", "specs", "timeline"] as const;
+const ALL_KEYS = [...KEYS, "relations"] as const;
 
 const issue = (number: number): IssueRef => ({
   number,
@@ -39,8 +40,9 @@ interface Fake {
   tasks?: IssueRef[];
   log?: string[];
   counts?: Record<string, number>;
-  fail?: Partial<Record<(typeof KEYS)[number], Error>>;
+  fail?: Partial<Record<(typeof ALL_KEYS)[number], Error>>;
   delayMs?: number;
+  relations?: { parent?: number; sub_issues?: number[]; blocked_by?: number[]; blocking?: number[] };
 }
 
 function fakeReader(f: Fake = {}): ReadSource {
@@ -56,22 +58,44 @@ function fakeReader(f: Fake = {}): ReadSource {
   };
   return {
     ...base,
+    // 整座工廠的讀法。單筆路由不該碰它們，預算測試數它們是 0。
     listTasks: async () => {
       hit("listTasks");
-      await wait();
-      if (f.fail?.tasks) throw f.fail.tasks;
-      end("listTasks");
       return tasks;
     },
-    listPulls: async (onProgress) => {
+    listPulls: async () => {
       hit("listPulls");
+      return [pull(7), pull(8)];
+    },
+    getTask: async (n: number) => {
+      hit("getTask");
+      await wait();
+      if (f.fail?.tasks) throw f.fail.tasks;
+      end("getTask");
+      const found = tasks.find((i) => i.number === n);
+      return found ? { kind: "found" as const, issue: found } : { kind: "deleted" as const };
+    },
+    listPullsForTask: async () => {
+      hit("listPullsForTask");
       await wait();
       if (f.fail?.pulls) throw f.fail.pulls;
-      onProgress?.(0, 2);
-      onProgress?.(1, 2);
-      onProgress?.(2, 2);
-      end("listPulls");
+      end("listPullsForTask");
       return [pull(7), pull(8)];
+    },
+    getRelations: async () => {
+      hit("getRelations");
+      await wait();
+      if (f.fail?.relations) throw f.fail.relations;
+      return {
+        ...(f.relations?.parent !== undefined ? { parent: f.relations.parent } : {}),
+        sub_issues: f.relations?.sub_issues ?? [],
+        blocked_by: f.relations?.blocked_by ?? [],
+        mentioned_by: [],
+      };
+    },
+    getBlocking: async () => {
+      hit("getBlocking");
+      return f.relations?.blocking ?? [];
     },
     listSpecFiles: async (onProgress) => {
       hit("listSpecFiles");
@@ -155,10 +179,16 @@ describe("GET /api/tasks/:number/load：事件順序", () => {
     const { evs } = await load(make(fakeReader({ log, delayMs: 20 })), 1);
     // 三項都在任何一項結束之前開始
     const firstEnd = log.findIndex((l) => l.startsWith("end:"));
-    expect(log.slice(0, firstEnd).sort()).toEqual(["start:listPulls", "start:listSpecFiles", "start:listTasks"]);
+    expect(log.slice(0, firstEnd).sort()).toEqual([
+      "start:getBlocking",
+      "start:getRelations",
+      "start:getTask",
+      "start:listPullsForTask",
+      "start:listSpecFiles",
+    ]);
     // timeline 的讀取在三項結束之後
     const timelineStart = log.indexOf("start:timeline");
-    for (const n of ["listTasks", "listPulls", "listSpecFiles"]) expect(log.indexOf(`end:${n}`)).toBeLessThan(timelineStart);
+    for (const n of ["getTask", "listPullsForTask", "listSpecFiles"]) expect(log.indexOf(`end:${n}`)).toBeLessThan(timelineStart);
     for (const k of ["tasks", "pulls", "specs"] as LoadKey[]) {
       expect(idx(evs, "run", k)).toBeLessThan(Math.min(idx(evs, "done", "tasks"), idx(evs, "done", "pulls"), idx(evs, "done", "specs")));
     }
@@ -166,7 +196,7 @@ describe("GET /api/tasks/:number/load：事件順序", () => {
     expect(evs.filter((e) => e.type === "task")).toHaveLength(1);
     expect(evs.at(-1)?.type).toBe("task");
     expect(evs.some((e) => e.type === "fail" || e.type === "not-found")).toBe(false);
-    for (const k of KEYS) expect(evs.filter((e) => e.type === "done" && e.key === k)).toHaveLength(1);
+    for (const k of ALL_KEYS) expect(evs.filter((e) => e.type === "done" && e.key === k)).toHaveLength(1);
   });
 
   it("count 單調：每一項的已完成不減少、不超過總數", async () => {
@@ -182,7 +212,7 @@ describe("GET /api/tasks/:number/load：事件順序", () => {
     }
     expect(evs.some((e) => e.type === "count" && e.key === "timeline" && e.done === 1 && e.total === 1)).toBe(true);
     expect(evs.find((e) => e.type === "done" && e.key === "timeline")).toEqual({ type: "done", key: "timeline", total: 1 });
-    expect(evs.find((e) => e.type === "done" && e.key === "tasks")).toEqual({ type: "done", key: "tasks", total: 2 });
+    expect(evs.find((e) => e.type === "done" && e.key === "tasks")).toEqual({ type: "done", key: "tasks", total: 1 });
   });
 });
 
@@ -220,40 +250,87 @@ describe("失敗與找不到", () => {
 describe("與舊路由相等", () => {
   const base = createSeedSource(join(ROOT, "seed"));
 
-  async function both(query: string): Promise<{ old: Task; fresh: Task }> {
+  async function both(state: "open" | "closed", query: string): Promise<{ old: Task; fresh: Task }> {
     const all = await base.listTasks();
-    const closed = all.find((i) => i.state === "closed") ?? all[0]!;
+    const pick = all.find((i) => i.state === state);
+    expect(pick, `seed 裡要有${state}的任務`).toBeDefined();
     const app = make(base);
-    const oldRes = await app.request(`/api/tasks/${closed.number}${query}`, { headers: { Host: HOST } });
+    const oldRes = await app.request(`/api/tasks/${pick!.number}${query}`, { headers: { Host: HOST } });
     const old = (await oldRes.json()) as Task;
-    const { evs } = await load(app, closed.number, query);
+    const { evs } = await load(app, pick!.number, query);
     const t = evs.find((e): e is Extract<TaskLoadEvent, { type: "task" }> => e.type === "task");
     expect(t).toBeDefined();
     return { old, fresh: t!.task };
   }
 
-  it("task 事件與舊路由的回應逐欄相等", async () => {
-    const { old, fresh } = await both("");
+  it("開著的任務：task 事件與舊路由的回應逐欄相等", async () => {
+    const { old, fresh } = await both("open", "");
+    expect(fresh).toEqual(old);
+  });
+
+  it("已關的任務：task 事件與舊路由的回應逐欄相等", async () => {
+    const { old, fresh } = await both("closed", "");
     expect(fresh).toEqual(old);
   });
 
   it("預覽的 seed-cache 同樣疊上 cached_at", async () => {
     const all = await base.listTasks();
     const n = (all.find((i) => i.state === "closed") ?? all[0]!).number;
-    const { old, fresh } = await both(`?seed-cache=${n}`);
+    const { old, fresh } = await both((all.find((i) => i.number === n)?.state ?? "closed") as "open" | "closed", `?seed-cache=${n}`);
     expect(old.cached_at).toBeDefined();
     expect(fresh).toEqual(old);
   });
 });
 
 describe("請求預算", () => {
-  it("四種讀取各至多一次，超過就紅", async () => {
+  it("不讀整座工廠：listTasks、listPulls 為 0 次，總請求數不超過 8", async () => {
     const counts: Record<string, number> = {};
-    await load(make(fakeReader({ counts })), 1);
-    for (const name of ["listTasks", "listPulls", "listSpecFiles", "getTimeline"]) {
-      expect(counts[name] ?? 0).toBeLessThanOrEqual(1);
+    await load(make(fakeReader({ counts, relations: { parent: 2 } })), 1);
+    expect(counts.listTasks ?? 0).toBe(0);
+    expect(counts.listPulls ?? 0).toBe(0);
+    for (const name of ["getTask", "listPullsForTask", "listSpecFiles", "getTimeline", "getRelations", "getBlocking"]) {
+      expect(counts[name] ?? 0).toBeGreaterThan(0);
     }
-    expect(counts.listTasks).toBe(1);
+    // getTask：這一筆一次，父任務一次
+    expect(counts.getTask).toBe(2);
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    expect(total).toBeLessThanOrEqual(8);
+  });
+});
+
+describe("關係與別筆卡片", () => {
+  it("relations 失敗：送這一項的 fail，仍送 task，關係標成失敗", async () => {
+    const { evs } = await load(make(fakeReader({ fail: { relations: new Error("關係壞了") } })), 1);
+    expect(evs.filter((e) => e.type === "fail")).toEqual([{ type: "fail", key: "relations", reason: "關係壞了" }]);
+    const t = evs.at(-1) as Extract<TaskLoadEvent, { type: "task" }>;
+    expect(t.type).toBe("task");
+    expect(t.relations).toEqual({ status: "unreadable", reason: "關係壞了" });
+    expect(t.neighbors).toEqual([]);
+    expect(evs.some((e) => e.type === "done" && e.key === "timeline")).toBe(true);
+  });
+
+  it("seed-task-fail=relations 同樣不擋 task", async () => {
+    const { evs } = await load(make(fakeReader()), 1, "?seed-task-fail=relations");
+    expect(evs.filter((e) => e.type === "fail")).toEqual([{ type: "fail", key: "relations", reason: "預覽模擬的讀取失敗" }]);
+    expect(evs.at(-1)?.type).toBe("task");
+  });
+
+  it("relations 讀到：原始關係帶 blocking，neighbors 父任務有標題與狀態，其餘只有編號", async () => {
+    const { evs } = await load(
+      make(fakeReader({ relations: { parent: 2, sub_issues: [5], blocked_by: [3], blocking: [4, 5] } })),
+      1,
+    );
+    const t = evs.at(-1) as Extract<TaskLoadEvent, { type: "task" }>;
+    expect(t.relations).toEqual({
+      status: "ok",
+      raw: { parent: 2, sub_issues: [5], blocked_by: [3], mentioned_by: [], blocking: [4, 5] },
+    });
+    expect(t.neighbors).toEqual([
+      { number: 2, title: "任務 2", state: "closed" },
+      { number: 5 },
+      { number: 3 },
+      { number: 4 },
+    ]);
   });
 });
 
