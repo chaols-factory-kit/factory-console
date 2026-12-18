@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Console, LoadEvent, Task } from "../../shared/model.ts";
-import { initialLoad, reduceLoad, runLoad, type LoadAction, type LoadState } from "./useLoad.ts";
+import { TASK_LOAD_KEYS } from "./pageNeeds.ts";
+import { initialLoad, readEvents, reduceLoad, runLoad, type LoadAction, type LoadState } from "./useLoad.ts";
 
 const info: Console = { repo: "o/r", has_credential: true, source: "seed", now: "2026-01-01T00:00:00Z", started_at: "2026-01-01T00:00:00Z" };
 
@@ -168,6 +169,61 @@ describe("useLoad：runLoad", () => {
       throw new Error("offline");
     }) as unknown as typeof fetch);
     expect(line(s, "console")).toMatchObject({ state: "fail", reason: "連線中斷：offline" });
+  });
+});
+
+describe("useLoad：readEvents", () => {
+  async function read(doFetch: typeof fetch): Promise<unknown[]> {
+    const got: unknown[] = [];
+    await readEvents(doFetch, "/x", (a) => got.push(a));
+    return got;
+  }
+
+  it("切在中間的資料也能讀，一行一個事件", async () => {
+    const full = lines([{ type: "run", key: "tasks" }, { type: "done", key: "tasks", total: 1 }]).join("");
+    const got = await read(fetchOf(streamOf([full.slice(0, 7), full.slice(7)])));
+    expect(got).toEqual([
+      { type: "run", key: "tasks" },
+      { type: "done", key: "tasks", total: 1 },
+      { type: "broken", reason: "連線中斷：串流在讀完之前結束" },
+    ]);
+  });
+
+  it("非 200：http-fail，原因帶狀態碼與原文", async () => {
+    expect(await read(fetchOf(streamOf(["Forbidden host"]), 403))).toEqual([{ type: "http-fail", reason: "讀取失敗：403 Forbidden host" }]);
+  });
+
+  it("沒有內容：broken", async () => {
+    const doFetch = (async () => ({ ok: true, status: 200, body: null })) as unknown as typeof fetch;
+    expect(await read(doFetch)).toEqual([{ type: "broken", reason: "連線中斷：回應沒有內容" }]);
+  });
+
+  it("解析失敗：broken，之後的行不再送", async () => {
+    const got = await read(fetchOf(streamOf(['{"type":"run","key":"tasks"}\n', "not json\n", '{"type":"run","key":"pulls"}\n'])));
+    expect(got).toHaveLength(2);
+    expect(got[0]).toEqual({ type: "run", key: "tasks" });
+    expect((got[1] as { type: string; reason: string }).type).toBe("broken");
+    expect((got[1] as { reason: string }).reason).toMatch(/^連線中斷：/);
+  });
+
+  it("串流提早結束：broken", async () => {
+    const got = await read(fetchOf(streamOf(lines([{ type: "run", key: "tasks" }]))));
+    expect(got.at(-1)).toEqual({ type: "broken", reason: "連線中斷：串流在讀完之前結束" });
+  });
+
+  it("串流中途斷掉與 fetch 丟例外：原因帶訊息；已取消就不送", async () => {
+    expect(await read(fetchOf(streamOf([], new Error("boom"))))).toEqual([{ type: "broken", reason: "連線中斷：boom" }]);
+    const ctl = new AbortController();
+    ctl.abort();
+    const got: unknown[] = [];
+    await readEvents((async () => { throw new Error("x"); }) as unknown as typeof fetch, "/x", (a) => got.push(a), ctl.signal);
+    expect(got).toEqual([]);
+  });
+});
+
+describe("pageNeeds：TASK_LOAD_KEYS", () => {
+  it("恰為那四個 key", () => {
+    expect(TASK_LOAD_KEYS).toEqual(["tasks", "pulls", "specs", "timeline"]);
   });
 });
 

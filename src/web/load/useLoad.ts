@@ -125,15 +125,15 @@ export function loadUrl(search: string): string {
   return parts.length === 0 ? "/api/load" : `/api/load?${parts.join("&")}`;
 }
 
-// 讀 /api/load，一行一個 JSON。每個事件交給 emit。search 預設取目前網址，測試才傳。
-export async function runLoad(
+// 讀一個一行一個 JSON 的串流。每個事件交給 emit，加上前端自己看到的兩種失敗。
+export async function readEvents<E>(
   doFetch: typeof fetch,
-  emit: (a: LoadAction) => void,
+  url: string,
+  emit: (a: E | { type: "http-fail"; reason: string } | { type: "broken"; reason: string }) => void,
   signal?: AbortSignal,
-  search: string = globalThis.location?.search ?? "",
 ): Promise<void> {
   try {
-    const res = await doFetch(loadUrl(search), { signal });
+    const res = await doFetch(url, { signal });
     if (!res.ok) {
       emit({ type: "http-fail", reason: `讀取失敗：${res.status} ${await res.text()}` });
       return;
@@ -148,7 +148,7 @@ export async function runLoad(
     const take = (text: string): boolean => {
       if (text.trim() === "") return true;
       try {
-        emit(JSON.parse(text) as LoadEvent);
+        emit(JSON.parse(text) as E);
         return true;
       } catch (e) {
         emit({ type: "broken", reason: `連線中斷：${errorText(e)}` });
@@ -178,6 +178,16 @@ export async function runLoad(
     if (signal?.aborted) return;
     emit({ type: "broken", reason: `連線中斷：${errorText(e)}` });
   }
+}
+
+// 讀 /api/load，一行一個 JSON。每個事件交給 emit。search 預設取目前網址，測試才傳。
+export async function runLoad(
+  doFetch: typeof fetch,
+  emit: (a: LoadAction) => void,
+  signal?: AbortSignal,
+  search: string = globalThis.location?.search ?? "",
+): Promise<void> {
+  await readEvents<LoadEvent>(doFetch, loadUrl(search), emit, signal);
 }
 
 // 打開控制台時讀一次。

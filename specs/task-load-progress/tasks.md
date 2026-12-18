@@ -1,7 +1,7 @@
 # 實作任務 — task-load-progress
 
-- [ ] 1. A. 共用型別與讀取器
-- [ ] 1.1 事件型別、四項清單、通用讀取器
+- [x] 1. A. 共用型別與讀取器
+- [x] 1.1 事件型別、四項清單、通用讀取器
   - `src/shared/model.ts` 加 `TaskLoadEvent`；`src/web/load/pageNeeds.ts` 加 `TASK_LOAD_KEYS`（`tasks`、`pulls`、`specs`、`timeline`）
   - `src/web/load/useLoad.ts` 抽出 `readEvents(doFetch, url, emit, signal)`，`runLoad` 改用它，原因文字不變
   - 可觀察完成狀態：`useLoad.test.ts` 既有的 `runLoad` 測試不改就綠；新增的 `readEvents` 測試涵蓋切在中間的資料、非 200、沒有內容、解析失敗、串流提早結束五種，原因文字與 `runLoad` 一字不差；`TASK_LOAD_KEYS` 恰為那四個 key
