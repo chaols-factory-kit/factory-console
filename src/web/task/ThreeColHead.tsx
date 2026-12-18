@@ -33,7 +33,7 @@ export function ThreeColHead({
     <header data-block="decide-header" aria-label="頂端" className="decide-header three-col-head">
       <ParentLine number={task.number} title={task.title} />
       <h2 className="heading-title" title={view.full}>
-        {`#${task.number}　${view.shown}`}
+        {view.shown}
       </h2>
       <div className="three-col-head-line">
         {showGoto ? (
