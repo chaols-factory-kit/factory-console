@@ -252,6 +252,15 @@ describe("手機樣式", () => {
     expect(css).toMatch(/overflow-x:\s*hidden/);
   });
 
+  it("分頁首頁的外框固定 100dvh，不比內容區高出一截", () => {
+    expect(css).toMatch(/\.m-shell:has\(\.m-main\[data-paged="true"\]\)[^{]*\{[^}]*min-height:\s*100dvh/);
+    expect(css).toMatch(/\.m-shell:has\(\.m-main\[data-paged="true"\]\)[^{]*\{[^}]*height:\s*100dvh/);
+  });
+
+  it("窗格捲到底不把捲動傳給整頁", () => {
+    expect(css).toMatch(/\.m-pane\s*\{[^}]*overscroll-behavior:\s*contain/);
+  });
+
   it("main.tsx 匯入它，由建置產成靜態 CSS", () => {
     expect(readFileSync(join(import.meta.dirname, "..", "main.tsx"), "utf8")).toContain('import "./mobile/mobile.css"');
   });
