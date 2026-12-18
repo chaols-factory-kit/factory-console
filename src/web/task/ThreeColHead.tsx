@@ -16,19 +16,17 @@ export function statusLine(task: Task, steps: Step[], current: StationKey): stri
   return step === undefined || step.note === "" ? label : `${label}，${step.note}`;
 }
 
-// 任務頁頂端：編號、標題、一個狀態、GitHub 連結。子任務在大標題上面多一行主任務。切步驟時不動。
+// 任務頁頂端：編號、標題、「前往目前位置」按鈕、GitHub 連結。子任務在大標題上面多一行主任務。切步驟時不動。
 export function ThreeColHead({
   task,
   repo,
-  status,
-  onStatus,
-  notice,
+  showGoto,
+  onGoto,
 }: {
   task: Task;
   repo: string;
-  status: string;
-  onStatus: () => void;
-  notice: string | null;
+  showGoto: boolean;
+  onGoto: () => void;
 }): ReactNode {
   const view = useSubtask(task);
   return (
@@ -38,9 +36,11 @@ export function ThreeColHead({
         {`#${task.number}　${view.shown}`}
       </h2>
       <div className="three-col-head-line">
-        <UnstyledButton type="button" className="three-col-head-status" data-part="status" onClick={onStatus}>
-          {status}
-        </UnstyledButton>
+        {showGoto ? (
+          <UnstyledButton type="button" className="three-col-head-goto" data-part="goto-current" onClick={onGoto}>
+            前往目前位置
+          </UnstyledButton>
+        ) : null}
         {repo === "" ? null : (
           <Anchor
             href={`https://github.com/${repo}/issues/${task.number}`}
@@ -54,11 +54,6 @@ export function ThreeColHead({
           </Anchor>
         )}
       </div>
-      {notice === null ? null : (
-        <p className="task-head-notice" role="status">
-          {notice}
-        </p>
-      )}
     </header>
   );
 }

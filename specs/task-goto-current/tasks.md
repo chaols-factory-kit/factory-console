@@ -1,7 +1,7 @@
 # 實作任務 — task-goto-current
 
-- [ ] 1. 頂端按鈕
-- [ ] 1.1 頂端換成「前往目前位置」按鈕，拿掉兩句提示
+- [x] 1. 頂端按鈕
+- [x] 1.1 頂端換成「前往目前位置」按鈕，拿掉兩句提示
   - `ThreeColHead` 拿掉 `status`、`notice` 兩個 prop 與狀態按鈕、提示段落；新增 `showGoto`、`onGoto`；按鈕放在 `three-col-head-line`、GitHub 圖示前面，字寫死「前往目前位置」
   - `TaskPage` 的 `TaskPageBody` 拿掉 `notice` state 與設它的 `useEffect`、`seen`／`moved` 與 `Moved` 的渲染；算 `showGoto = task.place !== null && selectedStation !== current`；`onGoto` 傳 `() => select(current)`
   - 補網址的 `useEffect` 不動
