@@ -1,4 +1,5 @@
 import type { WeeklyResponse } from "../../../shared/model.ts";
+import { pageSeedParams, withParams } from "../../load/pageSeed.ts";
 
 // 預覽情境開關：網址的 seed-weekly 只放行這些值，其餘丟掉。做法照 where/api.ts。
 export const SEED_WEEKLY_VALUES = ["thin", "quiet", "unclear", "worse", "fail-upgrade", "fail-better", "fail-focus"] as const;
@@ -9,6 +10,13 @@ export function weeklyUrl(search: string): string {
   if (raw === null) return base;
   const ok = raw.split(",").filter((v) => (SEED_WEEKLY_VALUES as readonly string[]).includes(v));
   return ok.length === 0 ? base : `${base}?seed-weekly=${ok.join(",")}`;
+}
+
+// 第一次讀走串流。seed-weekly 與原路由一樣放行，另帶 seed-page-*。
+export function weeklyLoadUrl(search: string): string {
+  const raw = new URLSearchParams(search).get("seed-weekly");
+  const ok = (raw ?? "").split(",").filter((v) => (SEED_WEEKLY_VALUES as readonly string[]).includes(v));
+  return withParams("/api/usage/weekly/load", [...(ok.length === 0 ? [] : [`seed-weekly=${ok.join(",")}`]), ...pageSeedParams(search)]);
 }
 
 function isWeekly(x: unknown): x is WeeklyResponse {

@@ -77,7 +77,9 @@ export function usePageLoad<T>(url: string | null, keys: readonly LoadKey[], del
           case "broken":
             fail(a.reason);
             return;
-          default:
+          case "run":
+          case "count":
+          case "done":
             setS((p) => (p.load === null ? p : { ...p, load: reduceLoad(p.load, a, performance.now()) }));
         }
       },
