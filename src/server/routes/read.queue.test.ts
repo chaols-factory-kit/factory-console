@@ -41,6 +41,7 @@ function make(opts: {
   const reader = {
     ...createSeedSource(join(ROOT, "seed")),
     listTasks: async () => [base],
+    getTask: async () => ({ kind: "found" as const, issue: base }),
     listPulls: async () => opts.pulls,
     listSpecFiles: async () => [],
     getTimeline: async () => [{ type: "labeled", label: "fac-evidence", at: "2026-12-01T10:00:00Z", actor: "x" }],

@@ -364,9 +364,9 @@ export function registerReadRoutes(
     if (!reader || !line) return c.text("找不到", 404);
     const number = Number(c.req.param("number"));
     try {
-      const [issues, pulls, specs] = await Promise.all([reader.listTasks(), reader.listPulls(), reader.listSpecFiles()]);
-      const issue = issues.find((i) => i.number === number);
-      if (!issue) return c.text("找不到", 404);
+      const [found, pulls, specs] = await Promise.all([reader.getTask(number), reader.listPulls(), reader.listSpecFiles()]);
+      if (found.kind !== "found") return c.text("找不到", 404);
+      const issue = found.issue;
       const queue = await readQueueInput(queueReader(reader, source, c.req.query("seed-fail")), [issue], pulls);
       const task = toTask(issue, await reader.getTimeline(number), pulls, specs, line, line.traces(), queue);
       return c.json(number === seedCacheNumber(source, c.req.query("seed-cache")) ? { ...task, cached_at: SEED_CACHE_AT } : task);

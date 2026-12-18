@@ -9,14 +9,15 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
   - _Boundary: A. 規格檔同時讀_
 
-- [ ] 2. B. 單筆任務讀法
-- [ ] 2.1 `/api/tasks/:number` 改用 `getTask`
+- [x] 2. B. 單筆任務讀法
+- [x] 2.1 `/api/tasks/:number` 改用 `getTask`
   - 在 `src/server/routes/read.ts`，這一條路由同時發 `getTask(number)`、`listPulls()`、`listSpecFiles()`，不再叫 `listTasks`
   - `deleted` 與 `moved` 回 404「找不到」；例外回 502；找到之後的步驟照舊
   - 在 `src/server/routes/read.test.ts` 把這一條路由既有的請求計數斷言換成新的（`listTasks` 為 0、`getTask` 為 1）
   - 可觀察完成狀態：打 `/api/tasks/:number` 時假來源的 `listTasks` 被叫 0 次、`getTask` 被叫 1 次；`getTask` 回 `deleted` 或 `moved` 時回 404；丟例外時回 502；其他路由（`/api/tasks`、`/queue`、`/pull-detail`）的測試不變且仍綠
   - _Requirements: 1.1, 1.2, 1.3_
   - _Boundary: B. 單筆任務讀法_
+  - _偏離原計畫：另外三支測試（`routes.tasks.test.ts`、`routes/queue.test.ts`、`routes/read.queue.test.ts`）的假來源只給 `listTasks`，打這條路由會變 404，所以各補一個回 found 的 `getTask`。`read.test.ts` 原本沒有這條路由的計數斷言，改成新增。_
 
 - [ ] 3. C. 速度與請求預算測試
 - [ ] 3.1 路由請求預算與一致性測試

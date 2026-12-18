@@ -33,6 +33,7 @@ function make(opts: { pulls: PullInfo[]; trail: QueueTrail | Error; source?: "se
   const reader = {
     ...createSeedSource(join(ROOT, "seed")),
     listTasks: async () => [opts.labels ? { ...issue, labels: opts.labels } : issue],
+    getTask: async () => ({ kind: "found" as const, issue: opts.labels ? { ...issue, labels: opts.labels } : issue }),
     listPulls: async () => opts.pulls,
     listSpecFiles: async () => [],
     getTimeline: async () => [],
