@@ -1,13 +1,14 @@
 # 實作任務 — task-follow-current
 
-- [ ] 1. 跟隨狀態
-- [ ] 1.1 草稿倉庫回報「有沒有字」
+- [x] 1. 跟隨狀態
+- [x] 1.1 草稿倉庫回報「有沒有字」
   - `DraftStore` 的 store 加 `filled()`：任何一筆草稿 trim 之後非空回 true。沒有 provider 時回 false
   - 可觀察完成狀態：測試看得到：沒有草稿、只有空白，`filled()` 是 false；有一筆有字是 true；清成空字串又變 false；沒有 provider 的元件不報錯
   - _Requirements: 3.1, 3.2_
   - _Boundary: 跟隨狀態_
-- [ ] 1.2 `useFollow` 與 `followView`
+- [x] 1.2 `useFollow` 與 `followView`
   - 新增 `src/web/task/useFollow.ts`，照 design 6.1 的表算 `following`、`shown`、`mode`、`newsStation`、`follow()`、`pause()`
+  - _偏離原計畫：design 沒有列「網址帶的站走不到」的輸入，也沒有 `followView` 純函式。實際加了 `number`、`requestedOk` 兩個輸入，邏輯全放在 `useFollow` 裡，沒有另外拆純函式。`DraftStore` 除了 store 的 `filled()`，另匯出 `useDraftFilled()` 讓元件讀。_
   - `anchor` 在 `settled` 之後才第一次記下
   - 網址帶了走不到的站而 `settled` 已經 true，補成不帶站；`settled` 還沒 true 不補
   - 可觀察完成狀態：`useFollow.test.tsx` 涵蓋 design 6.1 表的每一列：跟隨中沒字（`shown` 跟上 `current`）、跟隨中有字且站換了（凍住、`mode` 是 `news`）、字清掉後跟上、暫停且沒換（`paused`）、暫停且站換了（`news`）、點到的站就是 `current`（走 `follow()`）、任務已關掉（`none`）、網址有 run 段（暫停）。`follow()` 把網址換成不帶站，`pause(key)` 換成帶站，兩者都是 replace，不新增歷史

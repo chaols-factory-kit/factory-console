@@ -2,7 +2,7 @@
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { DraftProvider, useDraft } from "./DraftStore.tsx";
+import { DraftProvider, useDraft, useDraftFilled } from "./DraftStore.tsx";
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -93,6 +93,36 @@ describe("DraftStore", () => {
       );
     });
     expect(input(host)!.value).toBe("");
+  });
+
+  it("filled：沒有字、只有空白是 false，有字是 true，清空又變 false", async () => {
+    function Probe(): ReactNode {
+      return <output>{String(useDraftFilled())}</output>;
+    }
+    const { host } = await mount(
+      <DraftProvider>
+        <Field name="a" />
+        <Field name="b" />
+        <Probe />
+      </DraftProvider>,
+    );
+    const out = (): string => host.querySelector("output")!.textContent ?? "";
+    const [a, b] = [...host.querySelectorAll("input")];
+    expect(out()).toBe("false");
+    await type(a!, "   ");
+    expect(out()).toBe("false");
+    await type(b!, "字");
+    expect(out()).toBe("true");
+    await type(b!, "");
+    expect(out()).toBe("false");
+  });
+
+  it("filled：沒有 provider 不報錯，回 false", async () => {
+    function Probe(): ReactNode {
+      return <output>{String(useDraftFilled())}</output>;
+    }
+    const { host } = await mount(<Probe />);
+    expect(host.querySelector("output")!.textContent).toBe("false");
   });
 
   it("不寫 localStorage", async () => {
