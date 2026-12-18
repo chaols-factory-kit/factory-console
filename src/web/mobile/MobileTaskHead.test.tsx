@@ -5,7 +5,17 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Relations, Task } from "../../shared/model.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { MobileTask, type MobileTaskProps } from "./MobileTask.tsx";
+import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
+import { MobileTask as RawMobileTask, type MobileTaskProps } from "./MobileTask.tsx";
+
+// App 在外面包了 SubtaskProvider，標題列靠它認出主任務。
+function MobileTask(p: MobileTaskProps): ReactNode {
+  return (
+    <SubtaskProvider tasks={p.tasks ?? []} relations={p.relations}>
+      <RawMobileTask {...p} />
+    </SubtaskProvider>
+  );
+}
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -81,14 +91,17 @@ function props(over: Partial<MobileTaskProps> & { task?: Task; rel?: Relations }
 const head = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>("[data-part='task-head']")!;
 
 describe("手機任務頁頂端", () => {
-  it("編號、標題、狀態那一行、在 GitHub 開啟", async () => {
+  it("編號、標題、狀態那一行、GitHub 圖示", async () => {
     const host = await render(<MobileTask {...props({ task: mk(5, { title: "改按鈕" }) })} />);
     const h = head(host);
-    expect(h.querySelector("code")!.textContent).toBe("#5");
-    expect(h.textContent).toContain("改按鈕");
+    expect(h.querySelector(".crumb-num-self")!.textContent).toBe("5");
+    expect(h.querySelector(".crumb-self-title")!.textContent).toBe("改按鈕");
     expect(h.querySelector("[data-part='status']")!.textContent).toContain("分辨");
     const gh = h.querySelector<HTMLAnchorElement>("a[data-part='github']")!;
-    expect(gh.textContent).toBe("在 GitHub 開啟");
+    expect(gh.closest(".m-task-title")).not.toBeNull();
+    expect(gh.textContent).toBe("");
+    expect(gh.getAttribute("aria-label")).toBe("在 GitHub 開啟");
+    expect(gh.getAttribute("target")).toBe("_blank");
     expect(gh.getAttribute("href")).toBe("https://github.com/acme/widgets/issues/5");
   });
 
@@ -149,10 +162,11 @@ describe("手機任務頁頂端", () => {
     const parent = mk(1, { title: "母" });
     const task = mk(5);
     const withParent = await render(<MobileTask {...props({ task, tasks: [task, parent], rel: rel({ parent: 1 }) })} />);
-    const a = head(withParent).querySelector<HTMLAnchorElement>("a[data-part='parent']")!;
+    const a = head(withParent).querySelector<HTMLAnchorElement>("a.crumb-parent")!;
     expect(a.getAttribute("href")).toBe("#/m/task/1");
+    expect(head(withParent).textContent).not.toContain("主任務：");
     const without = await render(<MobileTask {...props()} />);
-    expect(head(without).querySelector("[data-part='parent']")).toBeNull();
+    expect(head(without).querySelector(".crumb-parent")).toBeNull();
   });
 
   it("快取的任務有快取提醒，不快取沒有；提醒裡沒有會送出的按鈕", async () => {

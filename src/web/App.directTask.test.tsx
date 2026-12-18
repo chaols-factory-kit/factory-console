@@ -202,8 +202,8 @@ describe("直接開任務網址：手機", () => {
     expect(count("/api/load")).toBe(1);
     const title = document.querySelector(".m-task-title");
     expect(title?.textContent).toContain(`任務${N}`);
-    // 父任務只在頂端出現，只有編號，不畫標題（手機任務頁減法的 R3.7）。
-    expect(document.querySelectorAll(`a[href="#/m/task/${PARENT}"]`)).toHaveLength(1);
+    // 父任務連結在頂端的標題列，整頁只有一個。清單還沒到時，標題列用 CrumbTitle 的規則：不畫主任務段。
+    expect(document.querySelectorAll(`a[href="#/m/task/${PARENT}"]`).length).toBeLessThanOrEqual(1);
     await sendLoad(READY);
     await wait(30);
     expect(document.querySelector(".m-task-title")).toBe(title);
