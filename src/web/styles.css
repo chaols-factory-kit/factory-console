@@ -1264,25 +1264,6 @@
   align-items: center;
   gap: 6px;
 }
-.title-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  white-space: nowrap;
-}
-.title-line-text {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.title-line .of-parent {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* 標題列：`[主任務編號] 主任務標題 / [編號] 標題`，GitHub 圖示在右邊。窄欄先截主任務標題，編號標籤不截。 */
 .crumb {
   display: flex;

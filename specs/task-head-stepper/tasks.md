@@ -11,8 +11,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 6.1, 6.2, 6.7, 6.8, 6.9_
   - _Boundary: 標題列元件與電腦版任務頁_
 
-- [ ] 2. 決定頁與手機版任務頁採用
-- [ ] 2.1 決定頁與手機版換成 `CrumbTitle`
+- [x] 2. 決定頁與手機版任務頁採用
+- [x] 2.1 決定頁與手機版換成 `CrumbTitle`
   - 前提：第 1 塊已合併（`CrumbTitle` 在程式裡）
   - `decide/Header.tsx` 標題換 `CrumbTitle`，不傳 GitHub；刪 `TitleLine.tsx` 與它的測試
   - `MobileTaskHead` 標題換 `CrumbTitle`，連結指向 `#/m/task/N`，GitHub 改成標題右邊的圖示（`target="_blank"`、有 `aria-label`），拿掉「主任務：#M」與文字連結；`mobile.css` 補可點範圍 `min-height: 44px`

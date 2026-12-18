@@ -10,7 +10,10 @@ import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
+import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
+
+const mobileHref = (n: number): string => `#/m/task/${n}`;
 
 // 手機任務頁頂端（specs/mobile-task-page-subtract 的 A）。只讀：唯一的 button 是狀態那一行，按了只換展開哪一站。
 // 標題是別人寫的字，一律當文字節點放。
@@ -68,29 +71,20 @@ export function MobileTaskHead({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
-  const parent = relation !== undefined && relation.status === "ok" ? relation.parent : null;
   return (
     <header className="m-task-head" data-part="task-head" aria-label="頂端">
       <h2 className="m-task-title">
-        <code className="m-task-num">#{task.number}</code> {task.title}
+        <CrumbTitle
+          number={task.number}
+          title={task.title}
+          hrefOf={mobileHref}
+          github={repo === "" ? undefined : { href: `https://github.com/${repo}/issues/${task.number}` }}
+        />
       </h2>
       <div className="m-task-head-line">
         <UnstyledButton type="button" className="m-task-status" data-part="status" onClick={onStatus}>
           {status}
         </UnstyledButton>
-        {repo === "" ? null : (
-          <a className="m-task-gh" data-part="github" href={`https://github.com/${repo}/issues/${task.number}`} target="_blank" rel="noopener noreferrer">
-            在 GitHub 開啟
-          </a>
-        )}
-        {parent === null ? null : (
-          <span className="m-task-parent">
-            主任務：
-            <a className="m-task-ref" data-part="parent" href={`#/m/task/${parent}`}>
-              #{parent}
-            </a>
-          </span>
-        )}
       </div>
       {SHOWCASE || !task.cached_at ? null : (
         // 電腦版同一句。不放「更新」按鈕：它會送出請求，手機頁維持只讀。
