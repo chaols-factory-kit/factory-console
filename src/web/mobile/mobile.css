@@ -402,6 +402,12 @@ a.m-card:focus-visible {
   min-width: 0;
 }
 
+/* 小尺寸讀取畫面：同樣單欄，左右各留一點邊。 */
+.m-main .loading-screen.compact {
+  padding: 12px 12px;
+  max-width: 100%;
+}
+
 /* 橫幅：折行、不出橫向捲軸，按鈕不低於 44px。 */
 .m-banners {
   display: flex;

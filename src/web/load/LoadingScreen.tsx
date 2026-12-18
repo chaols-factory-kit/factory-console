@@ -61,8 +61,12 @@ function useNow(stop: boolean): number {
 }
 
 // only：只列那幾類，進度與已完成幾項也只算那幾類。不給就是全部七類。
-export function LoadingScreen(props: { state: LoadState; only?: LoadKey[] }): ReactNode {
-  const { state, only } = props;
+// compact：不畫品牌字與 repo、不撐滿視窗，詳細不分組。title：讀取中的標題，預設沿用「正在讀取工廠」。
+// 失敗與額度用完的標題不受 title 影響。
+export function LoadingScreen(props: { state: LoadState; only?: LoadKey[]; compact?: boolean; title?: string }): ReactNode {
+  const { state, compact, title } = props;
+  // compact 沒給 only：列 state 帶的每一項。這幾項多半不在擋住進入的那四類裡，不然百分比永遠是 0。
+  const only = props.only ?? (compact ? state.lines.map((l) => l.key) : undefined);
   const now = useNow(state.failed);
   // 失敗時問一次額度。用完就換標題；不是額度，照舊「讀取失敗」與原文。
   const quota = useFailedQuota(state.failed);
@@ -71,11 +75,11 @@ export function LoadingScreen(props: { state: LoadState; only?: LoadKey[] }): Re
   const lines = only ? state.lines.filter((l) => only.includes(l.key)) : state.lines;
   const current = currentLine(lines);
   return (
-    <div className={`loading-screen${state.failed ? " failed-state" : ""}`}>
+    <div className={`loading-screen${compact ? " compact" : ""}${state.failed ? " failed-state" : ""}`}>
       <div className="load-box">
-        <div className="brand">factory-console</div>
-        <h1>{out ? "GitHub 額度用完" : state.failed ? "讀取失敗" : "正在讀取工廠"}</h1>
-        <div className="repo">{state.repo ?? ""}</div>
+        {compact ? null : <div className="brand">factory-console</div>}
+        <h1>{out ? "GitHub 額度用完" : state.failed ? "讀取失敗" : (title ?? "正在讀取工廠")}</h1>
+        {compact ? null : <div className="repo">{state.repo ?? ""}</div>}
         <div className={`progress${state.failed ? " failed" : ""}`}>
           <i style={{ width: `${pct}%` }} />
         </div>
@@ -84,7 +88,7 @@ export function LoadingScreen(props: { state: LoadState; only?: LoadKey[] }): Re
           <span>{((now - state.startedAt) / 1000).toFixed(1)} 秒</span>
         </div>
         {current ? <Now line={current} /> : null}
-        <Details lines={lines}failed={state.failed} now={now} />
+        <Details lines={lines} failed={state.failed} now={now} flat={compact} />
         {out ? (
           <div className="failnote" role="alert">
             GitHub 額度用完，{hhmm(out.reset_at)} 恢復。恢復之後重新整理再試。

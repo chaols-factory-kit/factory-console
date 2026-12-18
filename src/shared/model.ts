@@ -614,7 +614,8 @@ export interface RelationsResponse {
 }
 
 // 打開控制台時 /api/load 讀的七類資料。順序照 design 6.1。
-export type LoadKey = "console" | "tasks" | "pulls" | "specs" | "traces" | "timeline" | "relations";
+// gates、factory、weekly 是設定頁與用量每週的項目（specs/loading-screen-slow-pages/design.md 6.1），首頁不讀。
+export type LoadKey = "console" | "tasks" | "pulls" | "specs" | "traces" | "timeline" | "relations" | "gates" | "factory" | "weekly";
 
 // /api/load 一行一個。名稱與說明不在事件裡，前端照 key 對。
 export type LoadEvent =
@@ -630,6 +631,12 @@ export type LoadEvent =
 export type TaskLoadEvent =
   | Extract<LoadEvent, { type: "run" | "count" | "done" | "fail" }>
   | { type: "task"; task: Task }
+  | { type: "not-found" };
+
+// 設定、規格、用量每週與在哪的 /load 一行一個。進度四種同 LoadEvent，結尾是 result 或 not-found。
+export type PageLoadEvent<T> =
+  | Extract<LoadEvent, { type: "run" | "count" | "done" | "fail" }>
+  | { type: "result"; body: T }
   | { type: "not-found" };
 
 // /api/poll 的回應。首頁每 10 秒重讀一次。
