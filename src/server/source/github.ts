@@ -4,6 +4,7 @@ import { classifyPullError, pullFileAnchor, type PullDetailResult } from "../../
 import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
+import { matchPulls } from "../line/pull.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
   CiState,
@@ -672,6 +673,30 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     async getPull(number: number): Promise<PullInfo | undefined> {
       const p = await getPullRaw(number);
       return p ? toPull(p) : undefined;
+    },
+
+    // 單筆讀取：分支 task/<n> 的 PR 一次請求；沒有才靠時間軸的交叉引用找內文寫了關掉這一筆的。
+    // 兩邊都交給 matchPulls，結果與「讀全部 PR 再 matchPulls」相同。
+    async listPullsForTask(number: number): Promise<PullInfo[]> {
+      const byBranch = (await getPaged("GET /repos/{owner}/{repo}/pulls", {
+        state: "all",
+        head: `${owner}:task/${number}`,
+      })) as Json[];
+      if (byBranch.length > 0) {
+        return matchPulls(number, await Promise.all(byBranch.map((p) => toPull(p))));
+      }
+      const timeline = await source.getTimeline(number);
+      const refs = [...new Set(timeline.flatMap((e) => (e.type === "cross-referenced" ? [e.pull_number] : [])))];
+      const found = await Promise.all(refs.map((n) => getPullRaw(n)));
+      const pulls = await Promise.all(found.filter((p): p is Json => p !== undefined).map((p) => toPull(p)));
+      return matchPulls(number, pulls);
+    },
+
+    async getBlocking(number: number): Promise<number[]> {
+      const rows = await getPaged("GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocking", {
+        issue_number: number,
+      });
+      return sortedUnique(rows.filter((b) => sameRepo(b.repository_url)).map((b) => b.number as number));
     },
 
     async getDiff(number: number): Promise<string | undefined> {

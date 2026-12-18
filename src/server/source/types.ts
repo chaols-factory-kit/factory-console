@@ -148,6 +148,10 @@ export interface ReadSource {
   getTimeline(number: number): Promise<TimelineEvent[]>;
   listPulls(onProgress?: OnProgress): Promise<PullInfo[]>;
   getPull(number: number): Promise<PullInfo | undefined>;
+  // 單筆讀取用。這一筆任務的 PR：分支是 task/<編號> 的；沒有才回內文寫了關掉這一筆的。結果同 matchPulls(number, 全部 PR)，但不讀全部 PR。
+  listPullsForTask(number: number): Promise<PullInfo[]>;
+  // 單筆讀取用。這一筆在等誰（它擋住的那幾筆）的編號，由小到大。沒有就是空陣列，讀失敗丟例外。
+  getBlocking(number: number): Promise<number[]>;
   getDiff(number: number): Promise<string | undefined>;
   // 預設分支上 specs/ 底下的檔案，疊上未合併的 spec 分支
   listSpecFiles(onProgress?: OnProgress): Promise<SpecFile[]>;

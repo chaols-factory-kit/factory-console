@@ -255,6 +255,9 @@ export function createCachedSource(
     readDefaultBranchFile: inner.readDefaultBranchFile ? (path, variant) => inner.readDefaultBranchFile!(path, variant) : undefined,
 
     getPull: (number) => inner.getPull(number),
+    // 單筆讀取，只轉接，不暫存。
+    listPullsForTask: (number) => inner.listPullsForTask(number),
+    getBlocking: (number) => inner.getBlocking(number),
     getDiff: (number) => inner.getDiff(number),
     // 佇列變得快，不進快取，直接透傳。
     getMergeQueue: () => inner.getMergeQueue(),
