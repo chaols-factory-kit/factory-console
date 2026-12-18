@@ -4,6 +4,7 @@ import type { Comment, Task } from "../../shared/model.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { shownState } from "../map/cardState.ts";
+import { RelationsBar } from "../relations/RelationsBar.tsx";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
@@ -220,5 +221,12 @@ export function MobileTask({ tasks, number, raw, failure, relations, repo, onRet
   if (number === null) return <Notice><p>找不到 #{raw}</p></Notice>;
   const task = tasks.find((t) => t.number === number);
   if (task === undefined) return <Notice><p>找不到 #{number}</p></Notice>;
-  return <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} repo={repo} />;
+  return (
+    <>
+      <div className="m-banners">
+        <RelationsBar />
+      </div>
+      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} repo={repo} />
+    </>
+  );
 }
