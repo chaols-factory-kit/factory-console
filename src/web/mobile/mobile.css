@@ -188,6 +188,12 @@
   min-height: 44px;
 }
 
+/* 產線頁的任務卡本身是連結、又是直欄：上面那條讓交叉軸置中，卡裡每一行就水平置中。改回撐滿，文字靠左；等待時間本來就是 margin-left: auto 靠右，不受影響。 */
+.m-shell .map-card,
+.m-shell .mc-main {
+  align-items: stretch;
+}
+
 .m-card {
   margin: 0 0 12px;
   padding: 12px;
