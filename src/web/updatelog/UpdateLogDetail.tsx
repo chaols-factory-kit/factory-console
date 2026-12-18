@@ -1,6 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { UpdateLogItem } from "../../shared/update-log.ts";
-import type { SpecFeature } from "../../shared/model.ts";
+import type { LoadKey, SpecFeature } from "../../shared/model.ts";
+import { LoadingScreen } from "../load/LoadingScreen.tsx";
+import { pageLoadUrl } from "../load/pageLoadUrl.ts";
+import { usePageLoad } from "../load/usePageLoad.ts";
 import { SpecDocs } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
@@ -11,41 +14,25 @@ import { KIND_LABEL, dayLabel, deskListHref, localDay, parseFilter } from "./mod
 import { Thumbs } from "./Thumbs.tsx";
 import { useUpdateLogFeed } from "./useUpdateLogFeed.ts";
 
-type SpecState = { phase: "loading" } | { phase: "failed"; reason: string } | { phase: "loaded"; feature: SpecFeature };
+const SPEC_KEYS: LoadKey[] = ["specs"];
 
-function useSpec(name: string): SpecState {
-  const [state, setState] = useState<SpecState>({ phase: "loading" });
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/specs/${encodeURIComponent(name)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const feature = (await res.json()) as SpecFeature;
-        if (alive) setState({ phase: "loaded", feature });
-      } catch (e) {
-        if (alive) setState({ phase: "failed", reason: e instanceof Error ? e.message : String(e) });
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [name]);
-  return state;
-}
+const specLoadUrl = (name: string): string => pageLoadUrl(`/api/specs/${encodeURIComponent(name)}/load`, window.location.search);
 
 // 當時的規格：四個分頁加右側目錄。只讀，沒有核准列、沒有編輯。
 function ThenSpec({ name, mobile }: { name: string; mobile: boolean }): ReactNode {
-  const state = useSpec(name);
-  if (state.phase === "loading")
+  const state = usePageLoad<SpecFeature>(specLoadUrl(name), SPEC_KEYS);
+  if (state.status === "failed") return <p role="alert">讀不到：{state.reason}</p>;
+  if (state.status === "not-found") return <p role="alert">讀不到：找不到</p>;
+  if (state.status !== "ready" || state.body === undefined) {
+    if (state.visible && state.load !== null) return <LoadingScreen state={state.load} only={SPEC_KEYS} compact title="正在讀取規格" />;
     return (
       <div role="status" aria-label="讀取中">
         <Skel h={16} w="60%" />
       </div>
     );
-  if (state.phase === "failed") return <p role="alert">讀不到：{state.reason}</p>;
-  const tasks = state.feature.files["tasks.md"];
-  return <SpecDocs feature={state.feature} narrow={mobile ? true : undefined} tasksView={tasks ? <TasksList markdown={tasks.content} /> : undefined} />;
+  }
+  const tasks = state.body.files["tasks.md"];
+  return <SpecDocs feature={state.body} narrow={mobile ? true : undefined} tasksView={tasks ? <TasksList markdown={tasks.content} /> : undefined} />;
 }
 
 // 已上線的規格頁。唯讀。返回連結帶著網址上的篩選與搜尋，其餘（週、展開、捲動）由記憶體還原。

@@ -448,7 +448,8 @@ describe("更新日誌與規格頁", () => {
     handlers["/api/update-log"] = () => json({ items: [] });
     await goto("#/m/specs/不存在");
     await wait(30);
-    expect(document.body.textContent).toContain("讀不到：HTTP 404");
+    expect(document.body.textContent).toContain("讀不到：");
+    expect(document.body.textContent).toContain("404");
     expect(mark()).toBe("true");
   });
 

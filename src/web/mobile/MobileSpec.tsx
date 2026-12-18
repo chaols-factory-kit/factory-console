@@ -6,7 +6,10 @@ import type { Stale } from "../poll/usePoll.ts";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
-import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
+import type { LoadKey, Relations, SpecFeature, Task } from "../../shared/model.ts";
+import { LoadingScreen } from "../load/LoadingScreen.tsx";
+import { pageLoadUrl } from "../load/pageLoadUrl.ts";
+import { usePageLoad } from "../load/usePageLoad.ts";
 import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
 import { HelpButton } from "../help/HelpButton.tsx";
@@ -15,6 +18,8 @@ import { SpecBar } from "../task/stations/SpecBar.tsx";
 import { RelationsNoticeContext, useRelationsNotice, type RelationsNotice } from "../relations/RelationsNoticeContext.ts";
 import { relationOf, useClosedRelations, type RelationsState } from "../relations/useRelations.ts";
 import { GATES, GATE_LABEL, approvableGate, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
+
+const SPEC_KEYS: LoadKey[] = ["specs"];
 
 // 每個畫面最上面一行的返回連結。
 const BACK = (
@@ -81,6 +86,7 @@ export function MobileSpec({
   const [rereadStale, setRereadStale] = useState<Stale | null>(null);
   const seq = useRef(0);
   const hasFeature = useRef(false);
+  const rereadWanted = useRef(false);
   const lastOkAt = useRef("");
   const [picked, setPicked] = useState<DocTab | null>(null);
   const [stale, setStale] = useState(false);
@@ -118,9 +124,32 @@ export function MobileSpec({
     }
   }, [name]);
 
+  // 第一次讀走串流（讀取畫面）。之後 readAt 變了的重讀與送出之後的重讀照舊走原路由。
+  const first = usePageLoad<SpecFeature>(pageLoadUrl(`/api/specs/${encodeURIComponent(name)}/load`, window.location.search), SPEC_KEYS);
+  useEffect(() => {
+    if (first.status === "ready" && first.body !== undefined) {
+      seq.current += 1; // 還在飛的重讀不再蓋掉這一份
+      hasFeature.current = true;
+      lastOkAt.current = new Date().toISOString();
+      setFeature(first.body);
+      setLoadError(null);
+      setRereadStale(null);
+      // 第一次讀的途中重讀成功時間變過：讀完補一次，照舊走原路由
+      if (rereadWanted.current) {
+        rereadWanted.current = false;
+        void load();
+      }
+    } else if (first.status === "failed") setLoadError(first.reason ?? "讀取失敗");
+    else if (first.status === "not-found") setLoadError("找不到");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first.status, first.body, first.reason]);
+
+  const firstRun = useRef(true);
   useEffect(() => {
     void readAt; // 重讀成功時間一變就再讀一次；已有規格時不回到讀取中
-    void load();
+    if (hasFeature.current) void load();
+    else if (firstRun.current) firstRun.current = false; // 掛載那一次不算：第一次讀走串流
+    else rereadWanted.current = true;
   }, [load, readAt]);
 
   useEffect(
@@ -165,7 +194,11 @@ export function MobileSpec({
       <section>
         {top}
         {BACK}
-        <MobilePageSkel />
+        {first.visible && first.load !== null ? (
+          <LoadingScreen state={first.load} only={SPEC_KEYS} compact title="正在讀取規格" />
+        ) : (
+          <MobilePageSkel />
+        )}
       </section>
     );
   }
