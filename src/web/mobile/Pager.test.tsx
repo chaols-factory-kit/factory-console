@@ -71,6 +71,12 @@ async function drag(host: HTMLElement, dx: number): Promise<void> {
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
 
+// 拖動中的位置每個動畫幀才寫一次（#2063）：等一幀再讀。
+const nextFrame = (): Promise<void> =>
+  act(async () => {
+    await sleep(50);
+  });
+
 describe("neighborsOf", () => {
   it("兩端沒有隔壁", () => {
     expect(neighborsOf("line")).toEqual({ prev: null, next: "waiting" });
@@ -91,7 +97,7 @@ describe("neighborsOf", () => {
 });
 
 describe("待決定灰掉時跳過", () => {
-  const swipeOf = (host: HTMLElement): number => Number(host.querySelector<HTMLElement>(".m-shell")!.style.getPropertyValue("--m-swipe") || "0");
+  const swipeOf = (host: HTMLElement): number => Number(host.querySelector<HTMLElement>(".m-tab-bar")!.style.getPropertyValue("--m-swipe") || "0");
 
   it("DOM 裡沒有待決定窗格：窗格仍是三個", async () => {
     const host = await renderShell({ page: "m-line" } as Route, 0);
@@ -141,6 +147,7 @@ describe("待決定灰掉時跳過", () => {
       fire(target, "pointermove", 70);
       fire(target, "pointermove", 40);
     });
+    await nextFrame();
     expect(swipeOf(host)).toBeCloseTo((60 / 300) * 2, 5);
   });
 });
@@ -236,7 +243,7 @@ describe("換頁", () => {
 });
 
 describe("藍線跟著手指", () => {
-  const swipeOf = (host: HTMLElement): number => Number(host.querySelector<HTMLElement>(".m-shell")!.style.getPropertyValue("--m-swipe") || "0");
+  const swipeOf = (host: HTMLElement): number => Number(host.querySelector<HTMLElement>(".m-tab-bar")!.style.getPropertyValue("--m-swipe") || "0");
   const dragging = (host: HTMLElement): string | null => host.querySelector(".m-shell")!.getAttribute("data-dragging");
 
   it("拖動中 --m-swipe = -dragX / 一頁寬，data-dragging 為 true", async () => {
@@ -247,6 +254,7 @@ describe("藍線跟著手指", () => {
       fire(target, "pointermove", 70);
       fire(target, "pointermove", 40);
     });
+    await nextFrame();
     expect(dragging(host)).toBe("true");
     expect(swipeOf(host)).toBeCloseTo(60 / 300, 5);
   });
@@ -270,6 +278,7 @@ describe("藍線跟著手指", () => {
       fire(target, "pointermove", 85);
       fire(target, "pointermove", 70);
     });
+    await nextFrame();
     expect(swipeOf(host)).toBeGreaterThan(0);
     await act(async () => {
       fire(target, "pointercancel", 70);
@@ -286,6 +295,7 @@ describe("藍線跟著手指", () => {
       fire(target, "pointermove", 150);
       fire(target, "pointermove", 280);
     });
+    await nextFrame();
     expect(Math.abs(swipeOf(host))).toBeLessThanOrEqual(24 / 300 + 1e-9);
     expect(Math.abs(swipeOf(host))).toBeGreaterThan(0);
   });

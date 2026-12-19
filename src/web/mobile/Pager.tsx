@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Tab } from "./MobileShell.tsx";
 import { PaneReady } from "../ready/ReadyRegistry.tsx";
 import { RelationsNoticeContext, useRelationsNotice } from "../relations/RelationsNoticeContext.ts";
@@ -95,37 +95,67 @@ export function Pager({
     [tab, prev, next, go],
   );
 
-  const { bind, dragX, edge, dragging } = useSwipePager({
+  const pagerRef = useRef<HTMLDivElement | null>(null);
+  const stripRef = useRef<HTMLDivElement | null>(null);
+
+  // 藍線的量寫在 .m-tab-bar 自己身上，不寫 .m-shell：自訂屬性會被繼承，寫在外殼等於讓整個外殼重算樣式。
+  const writeSwipe = useCallback((swipe: number) => {
+    const bar = pagerRef.current?.closest<HTMLElement>(".m-shell")?.querySelector<HTMLElement>(".m-tab-bar") ?? null;
+    bar?.style.setProperty("--m-swipe", String(swipe));
+  }, []);
+
+  // 拖動中每幀一次：橫帶位移與藍線量直接寫 DOM，不進 React。
+  // 藍線 = -dx / 一頁寬。走的是五格分頁列，跳過一格時，一頁等於兩格。
+  const onDrag = useCallback(
+    (dx: number) => {
+      const strip = stripRef.current;
+      const pager = pagerRef.current;
+      if (strip === null || pager === null) return;
+      strip.style.transform = `translateX(calc(-100% + ${dx}px))`;
+      const target = dx > 0 ? prev : next;
+      const span = target === null ? 1 : Math.abs(TAB_ORDER.indexOf(target) - TAB_ORDER.indexOf(tab));
+      const w = pager.clientWidth;
+      writeSwipe(w > 0 ? (-dx / w) * span : 0);
+    },
+    [prev, next, tab, writeSwipe],
+  );
+
+  const { bind, edge, dragging } = useSwipePager({
     enabled: settling === null || settling === 0,
     index: order.indexOf(tab),
     count: order.length,
     onSettle,
+    onDrag,
   });
 
-  // 把拖動量交給分頁列的藍線：拖動中 = -dragX / 一頁寬，放手換頁 = ±1（網址換掉後歸 0），其餘 = 0。
-  const pagerRef = useRef<HTMLDivElement | null>(null);
+  // 不在拖動中：橫帶回到靜止或目標位置，藍線量 = 放手換頁 ±1（網址換掉後歸 0），其餘 = 0。
+  // 橫帶的 transform 與 data-settling 完全由這裡與 onDrag 寫，不放進 style prop：
+  // React 看到自己的值沒變就不寫，DOM 會停在手寫的舊值上。
   useLayoutEffect(() => {
-    const pager = pagerRef.current;
-    const shell = pager?.closest<HTMLElement>(".m-shell") ?? null;
-    if (pager === null || shell === null) return;
-    // 藍線走的是五格分頁列，跳過一格時，一頁等於兩格。
-    const target = dragX > 0 ? prev : next;
-    const span = target === null ? 1 : Math.abs(TAB_ORDER.indexOf(target) - TAB_ORDER.indexOf(tab));
-    let swipe = 0;
+    const strip = stripRef.current;
+    const shell = pagerRef.current?.closest<HTMLElement>(".m-shell") ?? null;
+    if (strip === null) return;
     if (dragging) {
-      const w = pager.clientWidth;
-      swipe = w > 0 ? (-dragX / w) * span : 0;
-    } else if ((settling === 1 || settling === -1) && settleTab.current === tab) {
+      shell?.setAttribute("data-dragging", "true");
+      return;
+    }
+    shell?.removeAttribute("data-dragging");
+    let swipe = 0;
+    if ((settling === 1 || settling === -1) && settleTab.current === tab) {
       const to = settling === 1 ? next : prev;
       swipe = settling * (to === null ? 1 : Math.abs(TAB_ORDER.indexOf(to) - TAB_ORDER.indexOf(tab)));
     }
-    shell.style.setProperty("--m-swipe", String(swipe));
-    if (dragging) shell.setAttribute("data-dragging", "true");
-    else shell.removeAttribute("data-dragging");
-  }, [dragX, dragging, settling, tab, prev, next]);
-
-  const offset = dragging ? `calc(-100% + ${dragX}px)` : `calc(-100% - ${(settling ?? 0) * 100}%)`;
-  const style: CSSProperties = { transform: `translateX(${offset})` };
+    writeSwipe(swipe);
+    if (settling === null) {
+      strip.removeAttribute("data-settling");
+      strip.style.transform = "translateX(-100%)";
+      return;
+    }
+    // 先讓瀏覽器把放手位置算進去，再開 transition 與寫目標位置，動畫才從放手的地方起跑。
+    void strip.offsetWidth;
+    strip.setAttribute("data-settling", "true");
+    strip.style.transform = settling === 0 ? "translateX(-100%)" : `translateX(calc(-100% - ${settling * 100}%))`;
+  }, [dragging, settling, tab, prev, next, writeSwipe]);
 
   // 掛過的窗格留著不卸載。目前頁 ready 之後才把左右隔壁加進來（讀完目前這一頁才讀隔壁）。
   const [mounted, setMounted] = useState<ReadonlySet<Tab>>(() => new Set([tab]));
@@ -157,7 +187,7 @@ export function Pager({
 
   return (
     <div ref={pagerRef} className="m-pager" data-edge={edge ?? undefined} {...bind}>
-      <div className="m-pager-strip" data-settling={!dragging && settling !== null ? "true" : undefined} style={style}>
+      <div ref={stripRef} className="m-pager-strip">
         {panes}
       </div>
     </div>
