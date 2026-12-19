@@ -81,14 +81,15 @@ async function mount(props: Partial<Parameters<typeof MobileHome>[0]> = {}): Pro
 
 const cards = (h: HTMLElement): HTMLElement[] => [...h.querySelectorAll<HTMLElement>(".m-card")];
 
-describe("手機首頁的前情知識入口", () => {
+describe("手機首頁沒有前情知識的連結", () => {
   const link = (h: HTMLElement): HTMLAnchorElement | null =>
     [...h.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent === "前情知識") ?? null;
 
-  it("有任務、沒有任務、讀取中、讀取失敗，都找得到，連到 #/m/learn", async () => {
+  it("有任務、沒有任務、讀取中、讀取失敗，都沒有，也沒有連到 #/m/learn 的連結", async () => {
     for (const props of [{}, { tasks: [] }, { tasks: null }, { failure: "壞了" }]) {
       const host = await mount(props);
-      expect(link(host)?.getAttribute("href"), JSON.stringify(props)).toBe("#/m/learn");
+      expect(link(host), JSON.stringify(props)).toBeNull();
+      expect(host.querySelector('a[href="#/m/learn"]'), JSON.stringify(props)).toBeNull();
       host.remove();
     }
   });
@@ -327,7 +328,7 @@ describe("手機首頁", () => {
     const host = await mount({ tasks: [tasks[3] as Task] });
     // MantineProvider 會在容器裡放一個 <style>，它的文字不算畫面。
     const shown = [...host.querySelectorAll("style")].reduce((t, s) => t.replace(s.textContent ?? "", ""), host.textContent ?? "");
-    expect(shown).toBe("沒有任務待決定前情知識");
+    expect(shown).toBe("沒有任務待決定");
     expect(cards(host)).toHaveLength(0);
   });
 

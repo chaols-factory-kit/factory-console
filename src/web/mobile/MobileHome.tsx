@@ -82,7 +82,6 @@ interface MobileHomeProps {
   relations?: RelationsState;
 }
 
-// 前情知識的入口。不論清單是什麼狀態都在。
 export function MobileHome({ banners, relations, ...props }: MobileHomeProps): ReactNode {
   return (
     <>
@@ -91,9 +90,6 @@ export function MobileHome({ banners, relations, ...props }: MobileHomeProps): R
         <HelpButton block="手機首頁" />
       </div>
       <MobileHomeBody {...props} />
-      <p className="m-learn-link">
-        <a href="#/m/learn">前情知識</a>
-      </p>
     </>
   );
 }
