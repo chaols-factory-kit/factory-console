@@ -396,9 +396,10 @@ describe("首頁是一張產線圖（seed 模式）", () => {
 
   it("點「＋N 筆」：圖下面列出實作框全部任務，順序同框內", async () => {
     const host = await mount();
-    expect(host.querySelector("[data-list]")).toBeNull();
+    expect(document.querySelector("[data-list]")).toBeNull();
     await clickNav(boxEl(host, "實作"), "＋");
-    const list = host.querySelector<HTMLElement>('[data-list="實作"]')!;
+    // 抽屜掛在 body 底下，不在 host 裡。
+    const list = document.querySelector<HTMLElement>('[data-list="實作"]')!;
     expect(list).not.toBeNull();
     expect(numbersIn(list)).toEqual(expectedOrder("實作"));
   });
@@ -406,7 +407,7 @@ describe("首頁是一張產線圖（seed 模式）", () => {
   it("點框名也列出那一框", async () => {
     const host = await mount();
     await clickNav(boxEl(host, "待裁決"), "待裁決");
-    expect(numbersIn(host.querySelector('[data-list="待裁決"]')!)).toEqual(expectedOrder("待裁決"));
+    expect(numbersIn(document.querySelector('[data-list="待裁決"]')!)).toEqual(expectedOrder("待裁決"));
   });
 
   it("有等廠主任務的框帶橘色底的 class，副標題寫「N 筆等你」；沒有的不帶", async () => {
