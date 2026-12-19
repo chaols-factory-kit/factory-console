@@ -137,7 +137,7 @@ describe("2.1 頂端一條", () => {
     expect(part(host, "repo-slot").contains(part(host, "repo"))).toBe(true);
     expect(part(host, "settings").querySelector('button[aria-label="設定"]')).not.toBeNull();
     expect(bar(host).querySelector(".theme-menu")).toBeNull();
-    expect(part(host, "title").textContent).toBe("Fac Console");
+    expect(part(host, "title").textContent).toBe("Factory Console");
     expect(bar(host).textContent).not.toContain("工廠控制台");
     expect(part(host, "repo").textContent).toBe("O/");
     expect(part(host, "repo").getAttribute("aria-label")).toBe("o/r");

@@ -139,10 +139,10 @@ describe("寬度切換", () => {
 });
 
 describe("手機外殼", () => {
-  it("頂端是「Fac Console」與鈴鐺，底部五格，首頁內容是待決定清單，沒有「工廠控制台」", async () => {
+  it("頂端是「Factory Console」與鈴鐺，底部五格，首頁內容是待決定清單，沒有「工廠控制台」", async () => {
     const host = await mount(390);
     const header = host.querySelector(".m-header")!;
-    expect(header.textContent).toContain("Fac Console");
+    expect(header.textContent).toContain("Factory Console");
     expect(header.textContent).not.toContain("工廠控制台");
     expect(header.querySelector('button[aria-label="通知"]')).not.toBeNull();
     const nav = [...host.querySelectorAll(".m-tabs .m-tab-label")].map((a) => a.textContent);
