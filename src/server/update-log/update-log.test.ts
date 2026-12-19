@@ -111,6 +111,8 @@ describe("composeUpdateLog", () => {
         title: "白話標題",
         summary: "一兩句說明",
         kind: "feature",
+        tier: null,
+        severity: null,
         shipped_at: expect.any(String),
         spec: "a",
         minor: false,
@@ -216,9 +218,89 @@ describe("composeUpdateLog", () => {
 
 describe("parse", () => {
   it("parseSpecUpdate 與 parseTaskUpdate 合法的回值，不合法的回 null", () => {
-    expect(parseSpecUpdate(JSON.stringify(good))).toEqual(good);
+    expect(parseSpecUpdate(JSON.stringify(good))).toEqual({ ...good, tier: null });
     expect(parseSpecUpdate("nope")).toBeNull();
     expect(parseTaskUpdate('{"title":"a"}')).toEqual({ title: "a" });
     expect(parseTaskUpdate("nope")).toBeNull();
+  });
+});
+
+describe("tier", () => {
+  for (const tier of ["added", "improved", "fixed"] as const) {
+    it(`合法值 ${tier} 帶出來`, () => {
+      const out = composeUpdateLog([issue(1)], [], [specJson("a", 1), update("a", { ...good, tier })]);
+      expect(out[0]?.tier).toBe(tier);
+      expect(out[0]?.missing).toBe(false);
+    });
+  }
+
+  for (const bad of ["new", "", 3, null, ["added"], "ADDED"]) {
+    it(`壞值 ${JSON.stringify(bad)} 是 null，其他欄位照讀，不當漏寫`, () => {
+      const out = composeUpdateLog([issue(1, { title: "原標題" })], [], [specJson("a", 1), update("a", { ...good, tier: bad })]);
+      expect(out[0]?.tier).toBeNull();
+      expect(out[0]?.missing).toBe(false);
+      expect(out[0]?.title).toBe("白話標題");
+      expect(out[0]?.summary).toBe("一兩句說明");
+    });
+  }
+
+  it("缺 tier 是 null，missing 是 false", () => {
+    const out = composeUpdateLog([issue(1)], [], [specJson("a", 1), update("a", good)]);
+    expect(out[0]?.tier).toBeNull();
+    expect(out[0]?.missing).toBe(false);
+  });
+
+  it("壞的 tier 不影響 minor", () => {
+    const out = composeUpdateLog([issue(1)], [], [specJson("a", 1), update("a", { ...good, minor: true, tier: "zzz" })]);
+    expect(out[0]).toMatchObject({ minor: true, missing: false, tier: null });
+  });
+
+  it("update.json 壞掉或沒有：tier 是 null，仍是漏寫", () => {
+    expect(composeUpdateLog([issue(1)], [], [specJson("a", 1), update("a", "nope")])[0]).toMatchObject({ tier: null, missing: true });
+    expect(composeUpdateLog([issue(1)], [], [specJson("a", 1)])[0]).toMatchObject({ tier: null, missing: true });
+  });
+
+  it("沒有規格的任務 tier 是 null", () => {
+    expect(composeUpdateLog([issue(1)], [pull(1)], [])[0]?.tier).toBeNull();
+  });
+});
+
+describe("severity", () => {
+  const sev = (l: string) => [`fac-sev-${l}`, "fac-kind-feature"];
+  const withSpec = [specJson("a", 1), update("a", good)];
+
+  it("有規格：主任務一般、子任務重大 → 重大", () => {
+    const issues = [issue(1, { labels: sev("normal") }), issue(2, { parent: 1, labels: sev("major") })];
+    expect(composeUpdateLog(issues, [], withSpec)[0]?.severity).toBe("major");
+  });
+
+  it("有規格：主任務比子任務高也取最高", () => {
+    const issues = [issue(1, { labels: sev("important") }), issue(2, { parent: 1, labels: sev("notice") })];
+    expect(composeUpdateLog(issues, [], withSpec)[0]?.severity).toBe("important");
+  });
+
+  it("有規格：讀不到的那一筆略過", () => {
+    const issues = [
+      issue(1, { labels: ["fac-kind-feature"] }),
+      issue(2, { parent: 1, labels: ["fac-sev-normal", "fac-sev-major"] }),
+      issue(3, { parent: 1, labels: sev("notice") }),
+    ];
+    expect(composeUpdateLog(issues, [], withSpec)[0]?.severity).toBe("notice");
+  });
+
+  it("別的主任務的子任務不算", () => {
+    const issues = [issue(1, { labels: sev("normal") }), issue(2, { parent: 9, labels: sev("major") })];
+    expect(composeUpdateLog(issues, [], withSpec)[0]?.severity).toBe("normal");
+  });
+
+  it("沒有規格：只看自己", () => {
+    const issues = [issue(1, { labels: sev("important") }), issue(2, { parent: 1, labels: sev("major") })];
+    expect(composeUpdateLog(issues, [pull(1)], [])[0]?.severity).toBe("important");
+  });
+
+  it("所有等級都讀不到是 null", () => {
+    const issues = [issue(1, { labels: ["fac-kind-feature"] }), issue(2, { parent: 1, labels: ["fac-sev-normal", "fac-sev-notice"] })];
+    expect(composeUpdateLog(issues, [], withSpec)[0]?.severity).toBeNull();
+    expect(composeUpdateLog([issue(1)], [pull(1)], [])[0]?.severity).toBeNull();
   });
 });

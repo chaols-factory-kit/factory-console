@@ -1,6 +1,7 @@
 // 更新日誌的合成（specs/update-log design 6.1）。
 // 純函式：輸入三份既有資料（任務、PR、規格檔案），不打任何新請求。
-import type { EvidenceRef, UpdateLogItem, UpdateLogKind } from "../../shared/update-log.ts";
+import { compareSeverity, deriveSeverity, type SeverityLevel } from "../../shared/severity.ts";
+import type { EvidenceRef, UpdateLogItem, UpdateLogKind, UpdateLogTier } from "../../shared/update-log.ts";
 import { matchPulls } from "../line/pull.ts";
 import type { EvidenceFile, IssueRef, PullInfo, SpecFile } from "../source/types.ts";
 import { pickEvidence } from "./pick-evidence.ts";
@@ -15,7 +16,11 @@ export interface SpecUpdate {
   title: string;
   summary: string;
   minor: boolean;
+  tier: UpdateLogTier | null;
 }
+
+const TIERS: readonly UpdateLogTier[] = ["added", "improved", "fixed"];
+const tierOf = (v: unknown): UpdateLogTier | null => TIERS.find((t) => t === v) ?? null;
 
 function parseObject(content: string): Record<string, unknown> | null {
   try {
@@ -32,7 +37,7 @@ const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() 
 export function parseSpecUpdate(content: string): SpecUpdate | null {
   const o = parseObject(content);
   if (!o || !nonEmpty(o.title) || !nonEmpty(o.summary) || typeof o.minor !== "boolean") return null;
-  return { title: o.title, summary: o.summary, minor: o.minor };
+  return { title: o.title, summary: o.summary, minor: o.minor, tier: tierOf(o.tier) };
 }
 
 // docs/update-log/<任務編號>.json。只有 title。
@@ -92,6 +97,17 @@ function mergedPullsOf(issue: IssueRef, issues: IssueRef[], pulls: PullInfo[]): 
   return out;
 }
 
+// 最高的等級。withChildren 時算上子任務。讀不到的那一筆不參與，全部讀不到是 null。
+function highestSeverity(issue: IssueRef, issues: IssueRef[], withChildren: boolean): SeverityLevel | null {
+  const owners = withChildren ? [issue, ...issues.filter((i) => i.parent === issue.number)] : [issue];
+  let best = deriveSeverity([]);
+  for (const o of owners) {
+    const s = deriveSeverity(o.labels);
+    if (s.level !== null && compareSeverity(s, best) < 0) best = s;
+  }
+  return best.level;
+}
+
 // 要讀證據資料夾的 PR 編號：每一個已關任務（主任務）與它子任務的已合併 PR。
 export function evidencePullNumbers(issues: IssueRef[], pulls: PullInfo[]): number[] {
   const out = new Set<number>();
@@ -143,6 +159,8 @@ export function composeUpdateLog(
               title: spec.update.title,
               summary: spec.update.minor ? "" : spec.update.summary,
               kind,
+              tier: spec.update.tier,
+              severity: highestSeverity(issue, issues, true),
               shipped_at: issue.closed_at,
               spec: spec.name,
               minor: spec.update.minor,
@@ -154,6 +172,8 @@ export function composeUpdateLog(
               title: issue.title,
               summary: "",
               kind,
+              tier: null,
+              severity: highestSeverity(issue, issues, true),
               shipped_at: issue.closed_at,
               spec: spec.name,
               minor: false,
@@ -170,6 +190,8 @@ export function composeUpdateLog(
       title: written ? written.title : issue.title,
       summary: "",
       kind,
+      tier: null,
+      severity: highestSeverity(issue, issues, false),
       shipped_at: issue.closed_at,
       spec: null,
       minor: true,

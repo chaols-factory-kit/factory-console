@@ -12,7 +12,7 @@ import {
 } from "./model.ts";
 
 function item(issue: number, shipped_at: string, over: Partial<UpdateLogItem> = {}): UpdateLogItem {
-  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", shipped_at, spec: null, minor: false, missing: false, evidence: [], ...over };
+  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", tier: null, severity: null, shipped_at, spec: null, minor: false, missing: false, evidence: [], ...over };
 }
 const ev = (name: string, kind: "image" | "video" = "image"): EvidenceRef => ({ pull: 1, path: `abc1234/${name}`, kind, name });
 const img = (n: string): EvidenceRef => ev(n, "image");

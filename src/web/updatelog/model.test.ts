@@ -10,6 +10,8 @@ function item(issue: number, over: Partial<UpdateLogItem> = {}): UpdateLogItem {
     title: `標題${issue}`,
     summary: `說明${issue}`,
     kind: "feature",
+    tier: null,
+    severity: null,
     shipped_at: at(2026, 12, 15, 12),
     spec: null,
     minor: false,
