@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type Reac
 import type { Console } from "../../shared/model.ts";
 import { TabDone, TabLine, TabMore, TabSpecs, TabWaiting, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { LiveAgeCell } from "../nav/LiveAgeCell.tsx";
 import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
 import { GateTip } from "../notify/GateTip.tsx";
 import type { ToastBatch } from "../notify/matchToast.ts";
@@ -105,6 +106,7 @@ export function MobileShell({
     <div className="m-shell">
       <header className="m-header">
         <span className="m-repo">Fac Console</span>
+        <LiveAgeCell />
         <Bell feed={feed} />
       </header>
       {toast !== null ? <GateTip toast={toast} feed={feed} hideDesktopAllow /> : null}

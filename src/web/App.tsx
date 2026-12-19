@@ -284,8 +284,8 @@ function AppBody(): ReactNode {
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
-  // 頂端「多久前更新」那一格：只在電腦版的產線、任務頁、用量畫，展示版與手機版外殼不畫。
-  const liveShow = polling && !SHOWCASE && !isMobile;
+  // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁），展示版不畫。
+  const liveShow = polling && !SHOWCASE;
   const liveAge = useMemo(
     () => ({ show: liveShow, now: clockNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
     [liveShow, clockNow, poll.lastOk, poll.status, poll.stale],
