@@ -20,8 +20,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 5.1_
   - _Boundary: 驗證改用規則_
 
-- [ ] 3. 更新日誌改用規則
-- [ ] 3.1 `pickEvidence` 用規則並列出錄影
+- [x] 3. 更新日誌改用規則
+- [x] 3.1 `pickEvidence` 用規則並列出錄影
   - 改 `src/server/update-log/pick-evidence.ts` 與測試，拿掉自己的 commit 樣式、略過清單與選最新一輪的段落
   - 可觀察完成狀態：測試顯示 `<commit>/run1/<子>/video.webm` 列在一則裡；截圖照舊列；方案圖、比對圖、`run2/`、`script/` 照舊不列；既有的 `pick-evidence.test.ts` 案例全過
   - 驗證站證據：更新日誌有證據的一則看得到錄影
