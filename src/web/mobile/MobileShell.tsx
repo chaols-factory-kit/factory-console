@@ -64,7 +64,7 @@ function badgeText(pending: number | null): string | null {
   return pending > 99 ? "99+" : String(pending);
 }
 
-// 手機外殼：頂端一行（Fac Console、鈴鐺）、內容區、底部固定五格分頁列。
+// 手機外殼：頂端一行（Factory Console、鈴鐺）、內容區、底部固定五格分頁列。
 // pending 是待決定筆數，由 App 用 waitingCards(tasks).length 算；null 是還沒讀完或讀失敗。
 export function MobileShell({
   children,
@@ -107,7 +107,7 @@ export function MobileShell({
   return (
     <div className="m-shell">
       <header className="m-header">
-        <span className="m-repo">Fac Console</span>
+        <span className="m-repo">Factory Console</span>
         <LiveAgeCell />
         <Bell feed={feed} />
         <MobileAvatar info={info} />
