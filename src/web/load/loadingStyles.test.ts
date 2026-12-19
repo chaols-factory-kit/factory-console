@@ -27,6 +27,21 @@ describe("名詞提示樣式（4.2）", () => {
   });
 });
 
+describe("倒數條方向：從空長到滿", () => {
+  it("條的基底是 scaleX(0)，從左邊長出來", () => {
+    const b = block(".loading-screen .tip .count > i");
+    expect(b).toMatch(/transform:\s*scaleX\(0\);/);
+    expect(b).toMatch(/transform-origin:\s*left;/);
+  });
+
+  it("tip-count 的 from 是 scaleX(0)、to 是 scaleX(1)", () => {
+    const m = /@keyframes\s+tip-count\s*\{\s*from\s*\{([^}]*)\}\s*to\s*\{([^}]*)\}\s*\}/.exec(css);
+    expect(m, "styles.css 沒有 tip-count 的 keyframes").not.toBeNull();
+    expect(m![1]).toMatch(/transform:\s*scaleX\(0\);/);
+    expect(m![2]).toMatch(/transform:\s*scaleX\(1\);/);
+  });
+});
+
 describe("圓形讀取占位不變橢圓", () => {
   it(".skel.round 的圓角用 9999px，不用百分比", () => {
     const b = block(".skel.round");
