@@ -33,7 +33,7 @@ import { createQuotaOctokit, createQuotaTracker, type QuotaTracker } from "./sou
 import { createSeedSource } from "./source/seed.ts";
 import { cachePath, createDiskStore } from "./source/disk-store.ts";
 import { createUpdateLogStore } from "./update-log/snapshot.ts";
-import type { CacheControl, DiskStore, ReadSource } from "./source/types.ts";
+import type { DiskStore, ReadSource } from "./source/types.ts";
 
 // 寫死。不從設定讀。
 export const BIND_HOSTNAME = "127.0.0.1";
@@ -272,7 +272,7 @@ export function buildReader(o: {
   localPath?: string | undefined;
   // 規格工人在不在跑。規格目錄樹的快取時間隨它縮短。
   specRunning?: () => boolean;
-}): { reader?: ReadSource; cache?: CacheControl } {
+}): { reader?: ReadSource } {
   if (o.source === "seed") return { reader: createSeedSource(o.seedDir, { delayMs: o.seedDelayMs }) };
   if (!o.octokit) return {};
   const metered = o.quota ? createQuotaOctokit(o.octokit, o.quota) : o.octokit;
@@ -287,7 +287,7 @@ export function buildReader(o: {
     o.store,
     o.specRunning ? { specRunning: o.specRunning } : undefined,
   );
-  return { reader: cached, cache: cached };
+  return { reader: cached };
 }
 
 async function main(): Promise<void> {
@@ -304,7 +304,7 @@ async function main(): Promise<void> {
     config.source === "github" && octokit
       ? createDiskStore({ file: cachePath(homedir(), owner, name), repo: config.repo })
       : undefined;
-  const { reader, cache } = buildReader({
+  const { reader } = buildReader({
     ...(quota ? { quota } : {}),
     ...(store ? { store } : {}),
     source: config.source,
@@ -322,7 +322,7 @@ async function main(): Promise<void> {
   // seed 模式的 now 啟動時讀一次，讀不到或不是 ISO 8601 就啟動失敗。
   const seedNow = config.source === "seed" ? readSeedNow(join(root, "seed")) : undefined;
   const baseLine = createLineContext(config, root);
-  const line: LineContext = cache ? { ...baseLine, cachedAt: (n) => cache.cachedAt(n) } : baseLine;
+  const line: LineContext = baseLine;
   // 送 GitHub 事件的環境。只有讀得到又有憑證時才有。repo 在這裡綁死。
   const events =
     octokit && reader ? createEventContext({ octokit, owner, repo: name, reader, account: line.account }) : undefined;
@@ -351,7 +351,6 @@ async function main(): Promise<void> {
     ...(lan ? { lan } : {}),
     ...(machine ? { machine } : {}),
     ...(reader ? { reader } : {}),
-    ...(cache ? { cache } : {}),
     ...(events ? { events } : {}),
     ...(quota ? { quota } : {}),
     ...(octokit

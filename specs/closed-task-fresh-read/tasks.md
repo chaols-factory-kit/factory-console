@@ -13,8 +13,9 @@
   - _Requirements: 1.1, 1.3, 1.4, 2.1, 2.3, 2.4, 3.1, 3.3, 3.4_
   - _Boundary: A 讀取層_
 
-- [ ] 2. B 路由
-- [ ] 2.1 任務頁讀線上、`fresh=1`、拿掉 refresh 路由
+- [x] 2. B 路由
+- [x] 2.1 任務頁讀線上、`fresh=1`、拿掉 refresh 路由
+  - _偏離原計畫：刪掉 `refresh.test.ts` 時，裡面與 refresh 無關的 `cached_at`（seed-cache、github 模式沒有、`contract.json` 登記）三條測試照舊保留，搬到新檔 `src/server/routes/cached-at.test.ts`。`CacheControl` 拿掉兩個方法後沒有成員，整個介面刪掉，`main.ts` 的 `buildReader` 只回 `reader`。_
   - 前置：動手前查一次 `src/` 與 `.factory/`，除了 `CacheNote.tsx` 與 `refresh.test.ts` 還有沒有別處呼叫 `/api/tasks/:number/refresh`。有就停下來回報，不自己改那個地方（Requirement 4 第 3 條）
   - `src/server/routes/task-load.ts`：時間線與關係用 `{ fresh: true, onStale }`，兩個 `onStale` 取較早的時間，有值才在 task 事件的 `cached_at` 帶上；預覽 `seed-cache` 照舊
   - `src/server/routes/read.ts`：`/api/relations` 加 `fresh=1`：一個編號用 fresh、兩個以上回 400 `fresh 只收一個編號`；`LineContext` 拿掉 `cachedAt`，`toTask` 不再自己帶 `cached_at`

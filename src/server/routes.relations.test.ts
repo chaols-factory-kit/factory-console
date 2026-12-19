@@ -339,6 +339,27 @@ describe("GET /api/relations?numbers=", () => {
     expect(body.relations[7]?.status).toBe("ok");
   });
 
+  it("(e) fresh=1 一個編號走 fresh；兩個以上回 400；沒帶 fresh 走一般路徑", async () => {
+    const base = fakeReader({ 5: none, 7: none });
+    const seen: (boolean | undefined)[] = [];
+    const reader = {
+      ...base,
+      getRelations: async (n: number, o?: { fresh?: boolean }) => {
+        seen.push(o?.fresh);
+        return base.getRelations(n);
+      },
+    } as ReadSource;
+    expect((await get(make(reader), "/api/relations?numbers=5&fresh=1")).status).toBe(200);
+    expect(seen).toEqual([true]);
+    seen.length = 0;
+    const many = await get(make(reader), "/api/relations?numbers=5,7&fresh=1");
+    expect(many.status).toBe(400);
+    expect(await many.text()).toBe("fresh 只收一個編號");
+    expect(seen).toEqual([]);
+    await get(make(reader), "/api/relations?numbers=5,7");
+    expect(seen).toEqual([undefined, undefined]);
+  });
+
   it("沒有 reader：no-credential", async () => {
     const res = await get(make(undefined), "/api/relations?numbers=5");
     expect(await res.json()).toEqual({ status: "no-credential", relations: {} });

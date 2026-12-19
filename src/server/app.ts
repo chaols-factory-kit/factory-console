@@ -29,7 +29,6 @@ import { OPEN_FRESH_MS, registerNotifyWatchRoutes } from "./routes/notify-watch.
 import { registerPollRoutes } from "./routes/poll.ts";
 import { registerQuotaRoutes } from "./routes/quota.ts";
 import type { QuotaTracker } from "./source/quota.ts";
-import { registerRefreshRoutes } from "./routes/refresh.ts";
 import { registerStandingRoutes } from "./routes/standing.ts";
 import type { MachineSampler } from "./local/machine-sampler.ts";
 import { registerUsageRoutes, type UsageDirs } from "./routes/usage.ts";
@@ -39,7 +38,7 @@ import { registerUsageTimelineRoutes } from "./routes/usage-timeline.ts";
 import { registerUsageReportsRoutes, type ReportsDirs } from "./routes/usage-reports.ts";
 import { registerVersionRoutes } from "./routes/version.ts";
 import { registerReadRoutes, type LineContext } from "./routes/read.ts";
-import type { CacheControl, ReadSource } from "./source/types.ts";
+import type { ReadSource } from "./source/types.ts";
 import type { UpdateLogStore } from "./update-log/snapshot.ts";
 
 export interface AppOptions {
@@ -61,8 +60,6 @@ export interface AppOptions {
   startedAt?: string;
   // 讀取來源。由 main.ts 注入；沒給就是沒有東西可讀。
   reader?: ReadSource;
-  // 分類快取層的控制。由 main.ts 在 github 模式注入；沒給就沒有快取，refresh 什麼都不做。
-  cache?: CacheControl;
   // 產品產線推導要的派工表與派工紀錄。由 main.ts 注入。
   line?: LineContext;
   // CONTEXT.md 與 CLAUDE.md 所在的目錄。由 main.ts 注入；沒給就沒有 /api/glossary。
@@ -179,7 +176,6 @@ export function createApp(opts: AppOptions): Hono {
   registerAvatarRoutes(app, { account: opts.line?.account ?? null });
 
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
-  registerRefreshRoutes(app, { reader: opts.reader, cache: opts.cache });
   registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
   registerTaskLoadRoutes(app, { reader: opts.reader, line: opts.line, source: opts.source });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });

@@ -298,6 +298,80 @@ describe("請求預算", () => {
   });
 });
 
+describe("fresh 讀取與舊資料標記（#2103 B）", () => {
+  const T_EARLY = "2026-01-05T00:00:00.000Z";
+  const T_LATE = "2026-01-09T00:00:00.000Z";
+
+  // 時間線與關係各自可以「讀線上失敗、退回快取」：給了時間就呼叫 onStale，沒給就丟錯。
+  function staleReader(stale: { timeline?: string; relations?: string }, calls: { n: number; kind: string; fresh: boolean | undefined }[] = []) {
+    const base = fakeReader();
+    const empty = { sub_issues: [], blocked_by: [], mentioned_by: [] };
+    return {
+      ...base,
+      getTimeline: async (n: number, o?: { fresh?: boolean; onStale?: (iso: string) => void }) => {
+        calls.push({ n, kind: "timeline", fresh: o?.fresh });
+        if (stale.timeline) o?.onStale?.(stale.timeline);
+        return [];
+      },
+      getRelations: async (n: number, o?: { fresh?: boolean; onStale?: (iso: string) => void }) => {
+        calls.push({ n, kind: "relations", fresh: o?.fresh });
+        if (stale.relations) o?.onStale?.(stale.relations);
+        return empty;
+      },
+    } as ReadSource;
+  }
+
+  const taskOf = (evs: TaskLoadEvent[]) => evs.find((e): e is Extract<TaskLoadEvent, { type: "task" }> => e.type === "task")!.task;
+
+  it("(a) 讀成功：task 事件沒有 cached_at 這個鍵", async () => {
+    const { evs } = await load(make(staleReader({})), 1);
+    expect("cached_at" in taskOf(evs)).toBe(false);
+  });
+
+  it("(b) 時間線與關係都退回快取：cached_at 是兩個時間裡較早的", async () => {
+    const a = await load(make(staleReader({ timeline: T_LATE, relations: T_EARLY })), 1);
+    expect(taskOf(a.evs).cached_at).toBe(T_EARLY);
+    const b = await load(make(staleReader({ timeline: T_EARLY, relations: T_LATE })), 1);
+    expect(taskOf(b.evs).cached_at).toBe(T_EARLY);
+    const c = await load(make(staleReader({ timeline: T_LATE })), 1);
+    expect(taskOf(c.evs).cached_at).toBe(T_LATE);
+  });
+
+  it("(c) 沒有快取：送 fail 與原文，沒有 task 事件", async () => {
+    const { evs } = await load(make(fakeReader({ fail: { timeline: new Error("GitHub 壞了") } })), 1);
+    expect(evs.at(-1)).toEqual({ type: "fail", key: "timeline", reason: "GitHub 壞了" });
+    expect(evs.some((e) => e.type === "task")).toBe(false);
+  });
+
+  it("(d) 時間線與關係都用 fresh，而且只讀這一筆", async () => {
+    const calls: { n: number; kind: string; fresh: boolean | undefined }[] = [];
+    await load(make(staleReader({}, calls)), 1);
+    expect(calls.filter((c) => c.n !== 1)).toEqual([]);
+    expect(calls.filter((c) => c.kind === "timeline")).toEqual([{ n: 1, kind: "timeline", fresh: true }]);
+    expect(calls.filter((c) => c.kind === "relations")).toEqual([{ n: 1, kind: "relations", fresh: true }]);
+  });
+
+  it("(h) github 模式帶 seed-cache 沒有 cached_at；seed 模式有", async () => {
+    const gh = await load(make(staleReader({}), "github"), 1, "?seed-cache=1");
+    expect("cached_at" in taskOf(gh.evs)).toBe(false);
+    const seed = await load(make(staleReader({}), "seed"), 1, "?seed-cache=1");
+    expect(taskOf(seed.evs).cached_at).toBeDefined();
+  });
+
+  it("(g) /api/tasks 與 /api/tasks/<n> 的回應沒有 cached_at", async () => {
+    const app = make(staleReader({ timeline: T_EARLY }));
+    const one = (await (await app.request("/api/tasks/1", { headers: { Host: HOST } })).json()) as Task;
+    expect("cached_at" in one).toBe(false);
+    const all = (await (await app.request("/api/tasks", { headers: { Host: HOST } })).json()) as { tasks: Task[] };
+    expect(all.tasks.some((t) => "cached_at" in t)).toBe(false);
+  });
+
+  it("(f) POST /api/tasks/1/refresh 回 404", async () => {
+    const res = await make(staleReader({})).request("/api/tasks/1/refresh", { method: "POST", headers: { Host: HOST, Origin: `http://${HOST}`, "Content-Type": "application/json" } });
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("關係與別筆卡片", () => {
   it("relations 失敗：送這一項的 fail，仍送 task，關係標成失敗", async () => {
     const { evs } = await load(make(fakeReader({ fail: { relations: new Error("關係壞了") } })), 1);

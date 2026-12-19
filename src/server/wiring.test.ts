@@ -58,7 +58,6 @@ describe("main 接線：buildReader", () => {
       repo: "b",
       now: () => 0,
     });
-    expect(built.cache).toBeDefined();
     await built.reader!.listTasks();
     await built.reader!.listTasks();
     const headers = sent[1]?.headers as Record<string, string> | undefined;
@@ -120,7 +119,6 @@ describe("main 接線：buildReader", () => {
 
   it("seed 模式兩層都不包", () => {
     const built = buildReader({ source: "seed", seedDir: join(ROOT, "seed"), seedDelayMs: 0, owner: "a", repo: "b", now: () => 0 });
-    expect(built.cache).toBeUndefined();
-    expect("refreshTask" in built.reader!).toBe(false);
+    expect("cache" in built).toBe(false);
   });
 });
