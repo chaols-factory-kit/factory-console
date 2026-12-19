@@ -22,6 +22,13 @@ import { WaitingList } from "./standing/WaitingList.tsx";
 
 export const NO_CREDENTIAL = "沒有憑證，按鈕不會送出";
 
+// 手機版回上一頁關抽屜。抽屜開著才掛，所以 useIsMobile 讀 window 不會碰到伺服端渲染。
+// 子元件的 effect 比 Home 自己的先跑：先 push 那一筆，下面寫 history.state 的記憶才落在新的那一筆上。
+function BackCloses({ onClose }: { onClose: () => void }): ReactNode {
+  useBackCloses(true, onClose, useIsMobile());
+  return null;
+}
+
 // 首頁：一張產品產線圖，任務放在框裡。「開新任務」與「跑派工」在頂端那一條，不在這裡。
 // 已完成的任務不在首頁列出；圖底部有「已完成 N 筆 →」連到已完成頁。
 // now 是 server 給的現在；沒給就算不出等了多久（AgeBadge 寫「不知道等多久」）。
@@ -62,9 +69,6 @@ export function Home({
   const scrollTop = useRef(0);
   const flush = useRef<() => void>(() => {});
   const scrollHook = useRef<((top: number) => void) | undefined>(undefined);
-
-  // 手機版回上一頁關抽屜。要排在下面寫 history.state 的 effect 之前：先 push 那一筆，記憶才寫在新的那一筆上。
-  useBackCloses(shown !== null, close, useIsMobile());
 
   // 開、換站、收起時寫 history.state。
   useEffect(() => {
@@ -136,6 +140,7 @@ export function Home({
         <PipelineMap tasks={tasks} now={now} onPick={toggle} {...(relations === undefined ? {} : { relations })} />
         <WaitingList tasks={tasks} now={now} relations={relations} />
       </div>
+      {shown === null ? null : <BackCloses onClose={close} />}
       {shown === null ? null : (
         <StationDrawer
           name={shown}
