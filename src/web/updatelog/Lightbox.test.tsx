@@ -89,14 +89,28 @@ const wait = (ms: number): Promise<void> =>
     await new Promise<void>((r) => window.setTimeout(r, ms));
   });
 
+describe("光箱掛的位置", () => {
+  it("掛在 body 底下，不在有位移的祖先裡面（手機分頁的橫帶）", async () => {
+    const strip = document.createElement("div");
+    strip.style.transform = "translateX(-390px)";
+    document.body.append(strip);
+    const root = createTestRoot(strip);
+    await act(async () => {
+      root.render(<TestShell>{lb(three, 0)}</TestShell>);
+    });
+    expect(dlg().parentElement).toBe(document.body);
+    expect(strip.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
 describe("手機版光箱", () => {
   it("窄螢幕沒有上一張、下一張；電腦版有", async () => {
-    await mount(lb(three, 1));
+    const m = await mount(lb(three, 1));
     expect(dlg().querySelector('[aria-label="上一張"]')).toBeNull();
     expect(dlg().querySelector('[aria-label="下一張"]')).toBeNull();
-    document.body.innerHTML = "";
+    await m.render(null);
     narrow = false;
-    await mount(lb(three, 1));
+    await m.render(lb(three, 1));
     expect(dlg().querySelector('[aria-label="上一張"]')).not.toBeNull();
     expect(dlg().querySelector('[aria-label="下一張"]')).not.toBeNull();
   });
@@ -111,11 +125,11 @@ describe("手機版光箱", () => {
   });
 
   it("盡頭滑不動", async () => {
-    await mount(lb(three, 0));
+    const m = await mount(lb(three, 0));
     await swipe(100, 200);
     expect(counter()).toBe("1 / 3");
-    document.body.innerHTML = "";
-    await mount(lb(three, 2));
+    await m.render(null);
+    await m.render(lb(three, 2));
     await swipe(200, 100);
     expect(counter()).toBe("3 / 3");
   });
