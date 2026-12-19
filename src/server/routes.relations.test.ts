@@ -146,6 +146,7 @@ describe("GET /api/relations：請求預算", () => {
       state: i < open ? "open" : "closed",
       labels: [],
       created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-02T00:00:00Z",
       ...(i < open ? {} : { closed_at: "2026-01-02T00:00:00Z" }),
     }));
     const octokit: OctokitLike = {
@@ -345,7 +346,7 @@ describe("GET /api/relations?numbers=", () => {
 
   it("已關且已快取的編號第二次請求：內層來源 getRelations 零次", async () => {
     const inner = counting({ 5: none });
-    const closed = { ...issue(5), state: "closed" as const, closed_at: "2026-01-02T00:00:00Z" };
+    const closed = { ...issue(5), state: "closed" as const, closed_at: "2026-01-02T00:00:00Z", updated_at: "1970-01-01T00:00:00Z" };
     const base = { ...inner.reader, listTasks: async () => [closed] } as ReadSource;
     const cached = createCachedSource(base, () => 0);
     await cached.listTasks(); // 讓快取知道 5 已關

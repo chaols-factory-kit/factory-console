@@ -8,6 +8,7 @@ import type {
   PullInfo,
   PullMemo,
   RawRelations,
+  ReadOpts,
   ReadSource,
   SpecFile,
   TimelineEvent,
@@ -96,26 +97,68 @@ export function createCachedSource(
 
   const isClosed = (n: number): boolean => states.get(n) === "closed";
 
+  // 每一筆任務的 updated_at（來自 listTasks、getTask、listOpenTasks）。只在記憶體。
+  const updatedAt = new Map<number, string>();
+  const noteUpdated = (t: IssueRef): void => {
+    if (t.updated_at === undefined) updatedAt.delete(t.number);
+    else updatedAt.set(t.number, t.updated_at);
+  };
+  // 變了＝沒有 updated_at、讀不懂、或晚於這一筆快取讀 GitHub 的時間。
+  const changedSince = (n: number, at: number): boolean => {
+    const u = updatedAt.get(n);
+    if (u === undefined) return true;
+    const t = Date.parse(u);
+    return Number.isNaN(t) || t > at;
+  };
+
+  // 同一筆、同一種有 fresh 讀取在飛時，後來的共用那一次。
+  const inflightTimeline = new Map<number, Promise<TimelineEvent[]>>();
+  const inflightRelations = new Map<number, Promise<RawRelations>>();
+
   async function readPerTask<T>(
     n: number,
     store: Map<number, { at: number; value: T }>,
     forced: Set<number>,
+    inflight: Map<number, Promise<T>>,
     read: () => Promise<T>,
     onHit?: (at: number) => void,
+    o?: ReadOpts,
   ): Promise<T> {
+    const load = async (): Promise<T> => {
+      const at = now();
+      const value = await read();
+      if (isClosed(n)) {
+        store.set(n, { at, value });
+        forced.delete(n);
+        markDirty();
+      }
+      return value;
+    };
+    if (o?.fresh) {
+      let p = inflight.get(n);
+      if (!p) {
+        p = load();
+        inflight.set(n, p);
+        const clear = (): void => {
+          inflight.delete(n);
+        };
+        p.then(clear, clear);
+      }
+      try {
+        return await p;
+      } catch (e) {
+        const stale = store.get(n);
+        if (!stale) throw e;
+        o.onStale?.(new Date(stale.at).toISOString());
+        return stale.value;
+      }
+    }
     const hit = store.get(n);
-    if (hit && isClosed(n) && !forced.has(n)) {
+    if (hit && isClosed(n) && !forced.has(n) && !changedSince(n, hit.at)) {
       onHit?.(hit.at);
       return hit.value;
     }
-    const at = now();
-    const value = await read();
-    if (isClosed(n)) {
-      store.set(n, { at, value });
-      forced.delete(n);
-      markDirty();
-    }
-    return value;
+    return load();
   }
 
   function pullMemo(next?: PullMemo): PullMemo {
@@ -176,6 +219,7 @@ export function createCachedSource(
       states.clear();
       for (const t of list) {
         states.set(t.number, t.state);
+        noteUpdated(t);
         if (t.state === "open") {
           const a = timelines.delete(t.number);
           const b = relations.delete(t.number);
@@ -193,6 +237,7 @@ export function createCachedSource(
       for (const [n, s] of states) if (s === "open" && !open.has(n)) states.delete(n);
       for (const t of list) {
         states.set(t.number, "open");
+        noteUpdated(t);
         const a = timelines.delete(t.number);
         const b = relations.delete(t.number);
         if (a || b) markDirty();
@@ -205,6 +250,7 @@ export function createCachedSource(
       const r = await inner.getTask(number);
       if (r.kind === "found") {
         states.set(number, r.issue.state);
+        noteUpdated(r.issue);
         if (r.issue.state === "open" && (timelines.delete(number) || relations.delete(number))) markDirty();
       } else {
         states.delete(number);
@@ -212,20 +258,22 @@ export function createCachedSource(
       return r;
     },
 
-    async getRelations(number: number): Promise<RawRelations> {
+    async getRelations(number: number, o?: ReadOpts): Promise<RawRelations> {
       await ready;
-      return readPerTask(number, relations, forcedRelations, () => inner.getRelations(number));
+      return readPerTask(number, relations, forcedRelations, inflightRelations, () => inner.getRelations(number), undefined, o);
     },
 
-    async getTimeline(number: number): Promise<TimelineEvent[]> {
+    async getTimeline(number: number, o?: ReadOpts): Promise<TimelineEvent[]> {
       await ready;
       cachedAtMap.set(number, undefined);
       return readPerTask(
         number,
         timelines,
         forcedTimeline,
+        inflightTimeline,
         () => inner.getTimeline(number),
         (at) => cachedAtMap.set(number, new Date(at).toISOString()),
+        o,
       );
     },
 

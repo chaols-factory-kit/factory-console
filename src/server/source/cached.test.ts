@@ -3,13 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SPEC_RUNNING_TTL_MS, TREE_TTL_MS, createCachedSource } from "./cached.ts";
 import type { DiskSnapshot, DiskStore, IssueRef, PullInfo, PullMemo, ReadSource, SpecFile } from "./types.ts";
 
-const task = (number: number, state: "open" | "closed"): IssueRef => ({
+// updated_at 預設是 1970 年：不晚於任何假時鐘，一般讀命中快取。要測「變了」就自己給。
+const task = (number: number, state: "open" | "closed", updated_at: string | null = "1970-01-01T00:00:00Z"): IssueRef => ({
   number,
   title: `t${number}`,
   body: "",
   state,
   labels: [],
   created_at: "2026-01-01T00:00:00Z",
+  ...(updated_at === null ? {} : { updated_at }),
 });
 
 const pull = (number: number, state: PullInfo["state"], updated_at: string): PullInfo => ({
@@ -461,6 +463,154 @@ describe("cached：失敗與 refresh", () => {
     c.refreshTask(1, []);
     await c.getTimeline(1);
     expect(c.cachedAt(1)).toBeUndefined();
+  });
+});
+
+describe("cached：fresh 讀法與 updated_at（#2103 A）", () => {
+  const T0 = Date.parse("2026-03-01T00:00:00Z");
+
+  it("(a) fresh 成功後，一般讀回的是新內容", async () => {
+    const f = fake({ tasks: () => [task(1, "closed")] });
+    const c = createCachedSource(f.inner, () => T0);
+    await c.listTasks();
+    const old = await c.getTimeline(1);
+    const fresh = await c.getTimeline(1, { fresh: true });
+    expect(fresh).not.toEqual(old);
+    expect(await c.getTimeline(1)).toEqual(fresh);
+    await c.getRelations(1, { fresh: true });
+    expect(f.calls.getRelations).toBe(1);
+    await c.getRelations(1);
+    expect(f.calls.getRelations).toBe(1);
+  });
+
+  it("(b) fresh 失敗而有快取：onStale 收到快取的 at、內容沒變、不丟例外", async () => {
+    const f = fake({ tasks: () => [task(1, "closed")] });
+    let t = T0;
+    const c = createCachedSource(f.inner, () => t);
+    await c.listTasks();
+    const old = await c.getTimeline(1);
+    await c.getRelations(1);
+    t += 60_000;
+    f.fail.value = new Error("boom");
+    const stale: string[] = [];
+    const onStale = (iso: string) => stale.push(iso);
+    expect(await c.getTimeline(1, { fresh: true, onStale })).toEqual(old);
+    await c.getRelations(1, { fresh: true, onStale });
+    expect(stale).toEqual(["2026-03-01T00:00:00.000Z", "2026-03-01T00:00:00.000Z"]);
+    f.fail.value = undefined;
+    expect(await c.getTimeline(1)).toEqual(old);
+  });
+
+  it("(c) fresh 失敗而沒有快取：丟原錯誤，之後也沒有快取", async () => {
+    const f = fake({ tasks: () => [task(1, "closed")] });
+    const c = createCachedSource(f.inner, () => T0);
+    await c.listTasks();
+    f.fail.value = new Error("boom");
+    const onStale = vi.fn();
+    await expect(c.getTimeline(1, { fresh: true, onStale })).rejects.toThrow("boom");
+    await expect(c.getRelations(1, { fresh: true, onStale })).rejects.toThrow("boom");
+    expect(onStale).not.toHaveBeenCalled();
+    f.fail.value = undefined;
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(2); // 失敗那次也算一次呼叫；這一次沒命中
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(2); // 這一次才存
+  });
+
+  it("(d) 一般讀：updated_at 沒晚於 at 呼叫 0 次；晚於、缺值、讀不懂各呼叫 1 次", async () => {
+    const cases: Array<[string | null, number]> = [
+      ["2026-03-01T00:00:00Z", 0], // 等於 at：沒晚於
+      ["2026-02-01T00:00:00Z", 0],
+      ["2026-03-01T00:00:01Z", 1],
+      [null, 1],
+      ["not-a-date", 1],
+    ];
+    for (const [u, extra] of cases) {
+      const f = fake({ tasks: () => [task(1, "closed", u)] });
+      const c = createCachedSource(f.inner, () => T0);
+      await c.listTasks();
+      await c.getTimeline(1); // 先存
+      const before = f.calls.getTimeline;
+      await c.getTimeline(1);
+      await c.getRelations(1);
+      expect(f.calls.getTimeline - before, String(u)).toBe(extra);
+    }
+  });
+
+  it("(d) updated_at 往後走：重讀一次之後 at 往後移，下一次不再讀", async () => {
+    let updated = "2026-02-01T00:00:00Z";
+    const f = fake({ tasks: () => [task(1, "closed", updated)] });
+    let t = T0;
+    const c = createCachedSource(f.inner, () => t);
+    await c.listTasks();
+    await c.getTimeline(1);
+    t += 60_000;
+    updated = "2026-03-01T00:00:30Z"; // 晚於 at
+    await c.listTasks();
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(2);
+    await c.getTimeline(1);
+    expect(f.calls.getTimeline).toBe(2);
+  });
+
+  it("(e) 一般讀命中快取時 onStale 一次都沒被叫", async () => {
+    const f = fake({ tasks: () => [task(1, "closed")] });
+    const c = createCachedSource(f.inner, () => T0);
+    await c.listTasks();
+    await c.getTimeline(1);
+    const onStale = vi.fn();
+    await c.getTimeline(1, { onStale });
+    await c.getRelations(1, { onStale });
+    expect(onStale).not.toHaveBeenCalled();
+  });
+
+  it("(f) 兩個同時的 fresh 讀同一筆：inner 只被呼叫一次", async () => {
+    const f = fake({ tasks: () => [task(1, "closed")] });
+    const c = createCachedSource(f.inner, () => T0);
+    await c.listTasks();
+    const [a, b] = await Promise.all([c.getTimeline(1, { fresh: true }), c.getTimeline(1, { fresh: true })]);
+    expect(a).toEqual(b);
+    expect(f.calls.getTimeline).toBe(1);
+    await Promise.all([c.getRelations(1, { fresh: true }), c.getRelations(1, { fresh: true })]);
+    expect(f.calls.getRelations).toBe(1);
+    await c.getTimeline(1, { fresh: true }); // 前一次結束了，不再共用
+    expect(f.calls.getTimeline).toBe(2);
+  });
+
+  it("(g) fresh 讀 n：別的編號 inner 呼叫 0 次", async () => {
+    const seen: number[] = [];
+    const f = fake({ tasks: () => [task(1, "closed"), task(2, "closed"), task(3, "closed")] });
+    const base = f.inner;
+    const inner: ReadSource = {
+      ...base,
+      getTimeline: (n) => (seen.push(n), base.getTimeline(n)),
+      getRelations: (n) => (seen.push(n), base.getRelations(n)),
+    };
+    const c = createCachedSource(inner, () => T0);
+    await c.listTasks();
+    seen.length = 0;
+    await c.getTimeline(2, { fresh: true });
+    await c.getRelations(2, { fresh: true });
+    expect(seen.filter((n) => n !== 2)).toHaveLength(0);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("(h) 請求預算：假時鐘走 60 秒、每 30 秒一般讀沒變的關掉的任務，inner 呼叫 0 次", async () => {
+    const f = fake({ tasks: () => [task(1, "closed", "2026-02-01T00:00:00Z")] });
+    let t = T0;
+    const c = createCachedSource(f.inner, () => t);
+    await c.listTasks();
+    await c.getTimeline(1);
+    await c.getRelations(1);
+    const before = { ...f.calls };
+    for (let i = 0; i < 2; i++) {
+      t += 30_000;
+      await c.listTasks();
+      await c.getTimeline(1);
+      await c.getRelations(1);
+    }
+    expect(f.calls.getTimeline).toBe(before.getTimeline);
+    expect(f.calls.getRelations).toBe(before.getRelations);
   });
 });
 

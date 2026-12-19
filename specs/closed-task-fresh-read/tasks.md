@@ -1,7 +1,8 @@
 # 實作任務 — closed-task-fresh-read
 
-- [ ] 1. A 讀取層
-- [ ] 1.1 快取層加 fresh 讀法、退回舊資料通知與 `updated_at` 條件
+- [x] 1. A 讀取層
+- [x] 1.1 快取層加 fresh 讀法、退回舊資料通知與 `updated_at` 條件
+  - _偏離原計畫：「沒有 `updated_at` 就算變了」讓既有三份測試（`cached.test.ts`、`routes.relations.test.ts`、`relations-budget.test.ts`）的假任務沒帶 `updated_at`，一般讀不再命中快取，(i) 的「現有測試全綠」做不到。改成只在那幾份測試的假任務補 `updated_at`（1970 年，不晚於假時鐘），斷言與快取行為都沒動。_
   - `src/server/source/types.ts`：`ReadSource.getTimeline`、`getRelations` 加選填第二個參數 `opts`（`fresh`、`onStale`）
   - `src/server/source/cached.ts`：照 design 6.1 那張表實作；記一份 `updatedAt` map（來自 `listTasks`、`getTask`）；「變了」＝沒有 `updated_at`、讀不懂、或晚於那一筆快取的 `at`
   - 同一筆、同一種有 fresh 讀取在飛時，後來的 fresh 共用那一次
