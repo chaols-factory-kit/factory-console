@@ -287,6 +287,47 @@ describe("上線", () => {
     await act(async () => {});
     expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
   });
+
+  const shipTask = (extra: Record<string, unknown> = {}, comments: unknown[] = []): Task =>
+    makeTask({
+      line: {
+        current: "上線",
+        stations: ["分辨", "實作", "上線"].map((s) => station(s, { current: s === "上線", comments: s === "上線" ? comments : [] })),
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+      },
+      ...extra,
+    });
+  const cm = (body: string, extra: Record<string, unknown> = {}) => ({ body, at: "2026-01-01T00:00:00Z", station: "上線", presumed: false, impersonated: false, ...extra });
+  const order = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-block]")].map((e) => e.getAttribute("data-block") ?? "");
+
+  it("部署結果在最上面，合併佇列在收合裡", async () => {
+    const t = shipTask({}, [cm("已部署 v1")]);
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(order(host)).toEqual(["deploy-result", "queue-trail"]);
+    const d = host.querySelector<HTMLDetailsElement>("details[data-part='queue']");
+    expect(d).not.toBeNull();
+    expect(d!.open).toBe(false);
+    expect(d!.querySelector('[data-block="queue-trail"]')).not.toBeNull();
+  });
+
+  it("PR 卡住（CI 紅、還沒合併）時佇列是打開的", async () => {
+    const t = shipTask({ pulls: [pull({ ci: "failure" })] }, [cm("已部署 v1")]);
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(host.querySelector<HTMLDetailsElement>("details[data-part='queue']")!.open).toBe(true);
+  });
+
+  it("還沒上線只寫還沒上線，不畫佇列也不發請求", async () => {
+    const t = makeTask();
+    t.line.stations = t.line.stations.map((s) => (s.station === "上線" ? { ...s, visited: false } : s));
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(host.textContent).toContain("還沒上線");
+    expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
+    expect(host.querySelector("details[data-part='queue']")).toBeNull();
+    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(0);
+  });
 });
 
 describe("Rounds", () => {
