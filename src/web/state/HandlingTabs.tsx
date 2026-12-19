@@ -6,16 +6,24 @@ import { SECTIONS } from "./AutoMark.tsx";
 
 // 三段一條 tab 列，一次只畫選中那一段。選中是元件內 state，不進網址、不存檔。
 // 三段合計 0 筆時由呼叫端寫「沒有」，不畫這個元件。
+// 由左到右第一個有任務的那一段。全空回 owner。
+export function firstFilled(groups: Record<Handling, Task[]>): Handling {
+  return SECTIONS.find((s) => groups[s.handling].length > 0)?.handling ?? "owner";
+}
+
+// initial 只在掛上時用一次，之後筆數變了不跳。不給就停在親自決定。
 export function HandlingTabs({
   groups,
   label,
   render,
+  initial = "owner",
 }: {
   groups: Record<Handling, Task[]>;
   label: string;
   render: (t: Task, handling: Handling) => ReactNode;
+  initial?: Handling;
 }): ReactNode {
-  const [selected, setSelected] = useState<Handling>("owner");
+  const [selected, setSelected] = useState<Handling>(initial);
   const refs = useRef<Partial<Record<Handling, HTMLButtonElement | null>>>({});
   const pick = (i: number): void => {
     const h = SECTIONS[i]!.handling;

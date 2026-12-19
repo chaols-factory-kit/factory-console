@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Handling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { HandlingTabs } from "./HandlingTabs.tsx";
+import { firstFilled, HandlingTabs } from "./HandlingTabs.tsx";
 
 const t = (n: number): Task => ({ number: n }) as unknown as Task;
 const render = (tk: Task, h: Handling): ReactNode => (
@@ -82,6 +82,32 @@ describe("HandlingTabs", () => {
     expect(tabs(host).map((x) => x.textContent)).toEqual(["親自決定 2", "待開工 0", "自動 1"]);
     expect(tabs(host).map((x) => x.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     expect(cards(host)).toEqual(["#1", "#2"]);
+  });
+
+  it("給 initial 就停在那一個，之後重給 groups 也不跳", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const v = (g: Groups): ReactNode => (
+      <MantineProvider>
+        <HandlingTabs groups={g} label="待決定" render={render} initial="auto" />
+      </MantineProvider>
+    );
+    await act(async () => {
+      root.render(v({ owner: [], parked: [], auto: [t(3)] }));
+    });
+    expect(tabs(host).map((x) => x.getAttribute("aria-selected"))).toEqual(["false", "false", "true"]);
+    await act(async () => {
+      root.render(v({ owner: [t(1)], parked: [], auto: [t(3)] }));
+    });
+    expect(tabs(host)[2]!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("firstFilled：由左到右第一個有任務的，全空回 owner", () => {
+    expect(firstFilled({ owner: [], parked: [t(1)], auto: [t(2)] })).toBe("parked");
+    expect(firstFilled({ owner: [], parked: [], auto: [t(2)] })).toBe("auto");
+    expect(firstFilled({ owner: [t(1)], parked: [t(1)], auto: [] })).toBe("owner");
+    expect(firstFilled({ owner: [], parked: [], auto: [] })).toBe("owner");
   });
 
   it("點 tab 只列那一段", async () => {
