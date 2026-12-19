@@ -1,9 +1,10 @@
 import type { SpecFeature, Task } from "../../shared/model.ts";
 import { keyOfStation, stationStates, type StationKey, type StationState } from "../../shared/task-stations.ts";
+import { taskKind, visitedStations, type TaskKind } from "./taskKind.ts";
 
 // 任務頁左欄的步驟。純函式，沒有副作用（specs/task-three-columns/design.md 6.1）。
 
-export type StepKey = "body" | StationKey | "spec-requirements" | "spec-ui" | "spec-design" | "spec-tasks";
+export type StepKey = "body" | StationKey | "subtasks" | "spec-requirements" | "spec-ui" | "spec-design" | "spec-tasks";
 export type StepStatus = "walked" | "running" | "queued" | "waiting" | "failed" | "skipped" | "ahead";
 
 export interface Step {
@@ -60,9 +61,40 @@ function workerFailed(task: Task, key: StationKey): boolean {
   return latest.result === "failure";
 }
 
-export function taskSteps(task: Task, parent: Task | null, kids: Task[], spec: SpecState, now: string): Step[] {
+const BY_CHILDREN: readonly StationKey[] = ["implement", "review", "verify"];
+const CHILD_SKIPS: readonly StationKey[] = ["triage", "spec"];
+
+// 這一種任務本來沒有的步驟。走過的、現在在的、等你決定的一律列。
+function leftOut(kind: TaskKind, key: StationKey, s: StationState, visited: Set<StationKey>): boolean {
+  if (visited.has(key) || s.status === "current" || s.status === "waiting") return false;
+  if (kind === "parent") return BY_CHILDREN.includes(key);
+  if (kind === "child") return CHILD_SKIPS.includes(key);
+  return false;
+}
+
+function subtasksStep(kids: Task[]): Step {
+  const done = kids.filter((k) => k.state === "closed").length;
+  const note = kids.length === 0 ? "" : `子任務 ${done}／${kids.length}`;
+  return { key: "subtasks", status: "walked", note, selectable: true, round: null, redo: false };
+}
+
+export function taskSteps(
+  task: Task,
+  parent: Task | null,
+  kids: Task[],
+  spec: SpecState,
+  now: string,
+  kind: TaskKind = taskKind(task, parent, kids),
+): Step[] {
+  const visited = visitedStations(task);
   const out: Step[] = [{ key: "body", status: "walked", note: "", selectable: true, round: null, redo: false }];
+  let subtasksAdded = false;
   for (const s of stationStates(task, parent, kids).stations) {
+    if (kind === "parent" && !subtasksAdded && s.key === "ship") {
+      out.push(subtasksStep(kids));
+      subtasksAdded = true;
+    }
+    if (leftOut(kind, s.key, s, visited)) continue;
     let status: StepStatus;
     if (s.status === "current") {
       if (task.place?.state === "running") status = "running";

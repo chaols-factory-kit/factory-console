@@ -35,6 +35,7 @@ const DOC_LABEL: Record<string, string> = {
 
 export function stepLabel(key: StepKey): string {
   if (key === "body") return "內文";
+  if (key === "subtasks") return "子任務";
   const doc = DOC_LABEL[key];
   if (doc !== undefined) return doc;
   return STATION_META[key as keyof typeof STATION_META].label;

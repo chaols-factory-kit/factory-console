@@ -17,6 +17,7 @@ export function stepOfSegments(seg: string, doc?: string): StepKey | "unknown" {
     return Object.hasOwn(SPEC_DOC_STEPS, doc) ? SPEC_DOC_STEPS[doc as keyof typeof SPEC_DOC_STEPS] : "unknown";
   }
   if (seg === "body") return "body";
+  if (seg === "subtasks") return "subtasks";
   return keyOfSegment(seg) ?? "unknown";
 }
 
