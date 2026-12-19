@@ -387,7 +387,9 @@ factory-console —— 一個本機跑的控制台，讓廠主在一個地方看
 | 誰寫 | 規格站 | 實作站 |
 | 什麼時候 | 收尾、把 `spec.json` 的 `phase` 改成 `done` 的那個 PR | 為這筆任務開 PR 的那個 PR |
 | 放哪裡 | `specs/<名稱>/update.json`（規格站只准動 `specs/`） | `docs/update-log/<任務編號>.json` |
-| 欄位 | `title`：白話標題。`summary`：一兩句說明。`minor`：畫面上看不出差別就寫 `true`，否則寫 `false` | `title`：白話標題。沒有別的欄位，它本來就是小事 |
+| 欄位 | `title`：白話標題。`summary`：一兩句說明。`minor`：畫面上看不出差別就寫 `true`，否則寫 `false`。`tier`：三層之一，值是 `added`、`improved`、`fixed` | `title`：白話標題。沒有別的欄位，它本來就是小事。**不填 `tier`**，由類型對應 |
+| `tier` 的判斷 | `added`（新增）：以前做不到或看不到，現在可以。`improved`（改進）：以前就有，現在更快、更清楚、更順。`fixed`（修正）：以前壞掉，或只調了外觀。拿不準就想：廠主多了一件能做的事嗎？ | 不適用 |
+| 沒有 `tier` 時 | 舊的則沒有這一欄，照舊顯示 | 功能與文案對應改進，修錯對應修正 |
 
 規則：
 
