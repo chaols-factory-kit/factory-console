@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { useBackCloses } from "../overlayHistory.ts";
+import { useIsMobile } from "../useIsMobile.ts";
 import { HelpDialog } from "./HelpDialog.tsx";
 
 // 關閉說明送回焦點的那一次呼叫裡，暫設在問號上的記號。
@@ -14,6 +16,12 @@ const HelpContext = createContext<HelpApi>({ open: () => {} });
 
 export function useHelp(): HelpApi {
   return useContext(HelpContext);
+}
+
+// 視窗開著才掛，所以 useIsMobile 讀 window 不會碰到伺服端渲染。
+function BackCloses({ onClose }: { onClose: () => void }): ReactNode {
+  useBackCloses(true, onClose, useIsMobile());
+  return null;
 }
 
 // 全控制台只有一個視窗。這裡只持有「現在開的是哪個區塊」，所以同時最多一個。
@@ -43,7 +51,12 @@ export function HelpProvider({ children }: { children: ReactNode }): ReactNode {
     <HelpContext.Provider value={api}>
       {children}
       {/* 沒開的時候不掛：不碰 window，伺服端渲染的測試與預先渲染照常跑。 */}
-      {block === null ? null : <HelpDialog block={block} onClose={close} />}
+      {block === null ? null : (
+        <>
+          <BackCloses onClose={close} />
+          <HelpDialog block={block} onClose={close} />
+        </>
+      )}
     </HelpContext.Provider>
   );
 }

@@ -8,19 +8,21 @@
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Boundary: 不變量_
 
-- [ ] 2. 共用 hook 與三個視窗
-- [ ] 2.1 `useBackCloses` 與測試
+- [x] 2. 共用 hook 與三個視窗
+- [x] 2.1 `useBackCloses` 與測試
   - 新增 `src/web/overlayHistory.ts`，依 `design.md` 6.1
   - 電腦版（`enabled` 為 `false`）不 push、不聽 `popstate`
   - 可觀察完成狀態：測試顯示，手機版開視窗往回能退的步數加一、網址不變；`popstate` 關最上面一個視窗；叉叉關掉後只多一次 `history.back`、`onClose` 不被叫第二次；開關重複五次後往回能退的步數與開之前一樣；疊兩個視窗時一次 `popstate` 只關一個；`history.state` 已有記號時不再 push；電腦版什麼都不做
   - _Requirements: 1.1, 1.2, 1.4, 1.5, 2.1, 2.3, 2.4, 3.3_
   - _Boundary: 共用 hook 與三個視窗_
-- [ ] 2.2 說明視窗、光箱接上
+- [x] 2.2 說明視窗、光箱接上
   - `HelpProvider` 與 `Lightbox` 各接 `useBackCloses`，`enabled` 用 `useIsMobile()`
+  - _偏離原計畫：design 6.2 寫 `HelpProvider` 直接呼叫 hook。`useIsMobile` 一開始就讀 `window`，而 `HelpProvider` 有伺服端渲染的測試（沒開時不碰 window），直接呼叫會讓 16 條測試壞掉。改成視窗開著才掛一個不畫東西的小元件來呼叫 hook，行為一樣。_
+  - _偏離原計畫：design 6.1 寫「元件卸載而視窗還開著」一律 `history.back()`。抽屜開著點連結進任務頁時，Home 卸載，那時目前這一筆已經是任務頁，退一格會把導覽退掉、也讓「上一頁回來還開著」壞掉。改成只在目前這一筆還是自己的記號時才退；否則只把自己從深度陣列拿掉。_
   - 可觀察完成狀態：測試顯示，手機版開說明視窗與光箱後 `popstate` 會關掉並走原本的關閉流程（說明視窗送回焦點）；電腦版開關都不多留瀏覽紀錄
   - _Requirements: 1.1, 1.3, 1.4, 2.1_
   - _Boundary: 共用 hook 與三個視窗_
-- [ ] 2.3 抽屜接上，與上一頁回來並存
+- [x] 2.3 抽屜接上，與上一頁回來並存
   - `Home` 的抽屜接 `useBackCloses`，不改 `drawerHistory.ts`
   - 可觀察完成狀態：測試顯示，手機版開抽屜後 `popstate` 關掉；從抽屜進任務頁再回來，抽屜開在同一站、同一個捲動位置，且不再多 push；之後再回上一頁關掉抽屜；開著時重新整理（state 已有記號）不多出要多按一次的紀錄；開著再點另一框換站不多 push
   - _Requirements: 1.1, 1.3, 2.2, 3.1, 3.2, 3.3_

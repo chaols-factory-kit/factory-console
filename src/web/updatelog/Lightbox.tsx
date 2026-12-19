@@ -2,6 +2,8 @@ import { Slider, UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, thumbScrollLeft, type TapPoint } from "./lightbox-gesture.ts";
+import { useBackCloses } from "../overlayHistory.ts";
+import { useIsMobile } from "../useIsMobile.ts";
 import { evidenceSrc } from "./model.ts";
 import { Thumb } from "./Thumbs.tsx";
 
@@ -97,6 +99,7 @@ export function Lightbox({
   const pinch = useRef<{ d: number; zoom: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  useBackCloses(true, onClose, useIsMobile());
   // 手機版（窄螢幕）：單指滑動換張、連點兩下縮放。沒有 matchMedia 當電腦版。
   const [narrow, setNarrow] = useState(() => matchNarrow()?.matches ?? false);
   const start0 = useRef<{ x: number; y: number; multi: boolean } | null>(null);

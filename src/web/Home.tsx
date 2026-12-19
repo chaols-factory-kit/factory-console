@@ -11,6 +11,8 @@ import { classifyQueued } from "./map/classify.ts";
 import { type DrawerMemo, readDrawer, writeDrawer } from "./map/drawerHistory.ts";
 import { StationDrawer } from "./map/StationDrawer.tsx";
 import { POLL_INTERVAL_MS } from "../shared/poll.ts";
+import { useBackCloses } from "./overlayHistory.ts";
+import { useIsMobile } from "./useIsMobile.ts";
 import { StaleBanner } from "./poll/StaleBanner.tsx";
 import type { PollStamp } from "./poll/stamps.ts";
 import type { Stale } from "./poll/usePoll.ts";
@@ -60,6 +62,9 @@ export function Home({
   const scrollTop = useRef(0);
   const flush = useRef<() => void>(() => {});
   const scrollHook = useRef<((top: number) => void) | undefined>(undefined);
+
+  // 手機版回上一頁關抽屜。要排在下面寫 history.state 的 effect 之前：先 push 那一筆，記憶才寫在新的那一筆上。
+  useBackCloses(shown !== null, close, useIsMobile());
 
   // 開、換站、收起時寫 history.state。
   useEffect(() => {
