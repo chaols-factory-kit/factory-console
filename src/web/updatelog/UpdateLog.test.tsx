@@ -49,7 +49,7 @@ afterEach(() => {
 const at = (m: number, d: number, h: number): string => new Date(2026, m - 1, d, h).toISOString();
 
 function item(issue: number, over: Partial<UpdateLogItem> = {}): UpdateLogItem {
-  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", shipped_at: at(12, 15, 12), spec: null, minor: false, missing: false, evidence: [], ...over };
+  return { issue, title: `標題${issue}`, summary: `說明${issue}`, kind: "feature", tier: null, severity: null, shipped_at: at(12, 15, 12), spec: null, minor: false, missing: false, evidence: [], ...over };
 }
 const ev = (n: string, kind: "image" | "video" = "image"): EvidenceRef => ({ pull: 7, path: `abc1234/shots/${n}`, kind, name: n });
 

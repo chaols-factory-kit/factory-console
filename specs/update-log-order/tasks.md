@@ -1,7 +1,7 @@
 # 實作任務 — update-log-order
 
-- [ ] 1. 資料
-- [ ] 1.1 `update.json` 多讀一欄 `tier`，API 多 `tier` 與 `severity`
+- [x] 1. 資料
+- [x] 1.1 `update.json` 多讀一欄 `tier`，API 多 `tier` 與 `severity`
   - `src/shared/update-log.ts`：加 `UpdateLogTier`（`added`、`improved`、`fixed`），`UpdateLogItem` 加 `tier`、`severity`。
   - `src/server/update-log/update-log.ts`：`parseSpecUpdate` 讀 `tier`；`tier` 不是三個值之一時當 `null`，其他欄位照讀，不讓整份回 `null`。
   - 有規格的 `severity` 取主任務與子任務裡最高的，用 `deriveSeverity` 與 `compareSeverity`；讀不到的那一筆略過；沒有規格只看自己。

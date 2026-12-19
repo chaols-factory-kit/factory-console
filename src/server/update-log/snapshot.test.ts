@@ -10,6 +10,8 @@ const item = (issue: number, title = `t${issue}`): UpdateLogItem => ({
   title,
   summary: "",
   kind: "feature",
+  tier: null,
+  severity: null,
   shipped_at: "2026-12-10T00:00:00Z",
   spec: null,
   minor: true,

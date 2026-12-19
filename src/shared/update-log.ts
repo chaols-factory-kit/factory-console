@@ -1,6 +1,11 @@
 // 更新日誌：GET /api/update-log 的形狀（specs/update-log design 6.1）。
 
+import type { SeverityLevel } from "./severity.ts";
+
 export type UpdateLogKind = "feature" | "bug" | "copy";
+
+// update.json 的 tier：新增、改進、修正。
+export type UpdateLogTier = "added" | "improved" | "fixed";
 
 export interface EvidenceRef {
   // 證據在哪個 PR 的資料夾
@@ -20,6 +25,10 @@ export interface UpdateLogItem {
   // 漏寫與小事是 ""
   summary: string;
   kind: UpdateLogKind;
+  // update.json 寫明的那一層。沒有規格、舊的、值不合法都是 null
+  tier: UpdateLogTier | null;
+  // 主任務與子任務裡最高的等級（沒有規格只看自己）。讀不到是 null
+  severity: SeverityLevel | null;
   // 任務關掉的時間，ISO 8601
   shipped_at: string;
   // 有規格才有名稱，內頁用它讀文件
