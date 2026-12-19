@@ -6,7 +6,7 @@ import type { Stale } from "./usePoll.ts";
 
 // 只回傳文字。警告圖示由呼叫端畫。
 // 拆成主句與次要兩半給橫幅分主次；staleText 把兩半接起來，文字跟原本逐字相同。
-export const staleMain = (at: string): string => `畫面停在 ${formatClock(at)}，不是最新`;
+export const staleMain = (at: string): string => `資料停在 ${formatClock(at)}`;
 export const staleSub = (intervalMs: number): string => `每 ${intervalMs / 1000} 秒自動重讀。`;
 export const staleText = (at: string, intervalMs: number): string => `${staleMain(at)} · ${staleSub(intervalMs)}`;
 

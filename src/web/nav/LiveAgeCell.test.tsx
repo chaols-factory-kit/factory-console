@@ -59,14 +59,14 @@ describe("LiveAgeCell", () => {
     expect(cell(host)!.getAttribute("aria-live")).toBe("polite");
   });
 
-  it("失敗：警告，文字含畫面停在 HH:MM，不是最新；stale 與 reading 同時為真仍是警告；清掉後回平常", async () => {
+  it("失敗：警告，文字含資料停在 HH:MM；stale 與 reading 同時為真仍是警告；清掉後回平常", async () => {
     const { host, set } = await mount(base);
     const stale = { at: "2026-01-01T03:20:00Z", reason: "壞了" };
     await set({ ...base, stale });
-    expect(cell(host)!.textContent).toMatch(/畫面停在 \d\d:\d\d，不是最新/);
+    expect(cell(host)!.textContent).toMatch(/資料停在 \d\d:\d\d/);
     expect(cell(host)!.classList.contains("live-age-warn")).toBe(true);
     await set({ ...base, stale, reading: true });
-    expect(cell(host)!.textContent).toMatch(/畫面停在 \d\d:\d\d，不是最新/);
+    expect(cell(host)!.textContent).toMatch(/資料停在 \d\d:\d\d/);
     expect(cell(host)!.textContent).not.toContain("更新中");
     await set({ ...base, now: plus(1), lastOk: plus(1) });
     expect(cell(host)!.textContent).toBe("0 秒前更新");

@@ -124,7 +124,7 @@ describe("頂端即時資料更新時間（App 接線）", () => {
     pollAnswers.push(good("2026-01-01T03:20:30Z"));
     const host = await mount();
     await wait(10000);
-    expect(cell(host)!.textContent).toMatch(/畫面停在 \d\d:\d\d，不是最新/);
+    expect(cell(host)!.textContent).toMatch(/資料停在 \d\d:\d\d/);
     expect(host.querySelector(".stale-banner")).not.toBeNull();
     await wait(10000);
     expect(cell(host)!.textContent).toMatch(/^\d+ 秒前更新$/);
