@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機版頭像選單（方案）</title>
+<style>
+  body { margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif; background: #e9ecef; color: #212529; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .ctl button { min-height: 36px; padding: 0 12px; border: 1px solid #adb5bd; background: #fff; border-radius: 6px; cursor: pointer; }
+  .ctl button[aria-pressed="true"] { background: #228be6; color: #fff; border-color: #228be6; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .cap { font-size: 12px; color: #495057; margin: 4px 0; }
+  .phone { position: relative; width: 360px; height: 640px; background: #fff; border: 2px solid #343a40; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+  .hdr { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid #ced4da; background: #fff; flex: none; }
+  .hdr .name { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .round { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ced4da; background: #f1f3f5; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; padding: 0; cursor: pointer; }
+  .bell { font-size: 16px; }
+  .dot { position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%; background: #fa5252; border: 2px solid #fff; display: none; }
+  .dot.new { background: #228be6; }
+  .body { flex: 1; padding: 12px 16px; overflow: auto; color: #868e96; }
+  .tabs { flex: none; height: 56px; border-top: 1px solid #ced4da; display: flex; }
+  .tabs span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #495057; }
+  .tabs span.on { color: #228be6; font-weight: 700; }
+  .more-item { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: 1px solid #ced4da; color: #212529; }
+  /* 蓋滿畫面的選單：蓋在頂端下面到底部分頁列上面，叉叉在右上 */
+  .ov { position: absolute; inset: 0; background: #fff; display: none; flex-direction: column; z-index: 5; }
+  .ov.open { display: flex; }
+  .ov-top { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid #ced4da; flex: none; font-weight: 700; }
+  .ov-x { width: 44px; height: 44px; border: 0; background: none; font-size: 20px; cursor: pointer; }
+  .ov-body { flex: 1; overflow: auto; padding: 12px 16px; }
+  .head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #ced4da; }
+  .av { width: 44px; height: 44px; border-radius: 50%; background: #dee2e6; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+  .id { min-width: 0; flex: 1; }
+  .id b, .id i { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+  .id i { color: #868e96; font-size: 13px; }
+  .gh { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; color: #228be6; text-decoration: none; }
+  .cred { margin: 12px 0; padding: 8px 12px; border: 1px solid #fa5252; border-radius: 6px; background: #fff5f5; display: none; }
+  .cred code, .ver code { background: #f1f3f5; padding: 0 4px; border-radius: 3px; font-size: 12px; }
+  .newv { margin: 12px 0; display: none; align-items: center; justify-content: space-between; min-height: 44px; }
+  .newv button { min-height: 44px; padding: 0 12px; border: 1px solid #adb5bd; background: #fff; border-radius: 6px; }
+  .usage { margin-top: 12px; }
+  .usage .t { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+  .u { margin: 8px 0; }
+  .u .l { display: flex; justify-content: space-between; }
+  .u .l span:last-child { font-variant-numeric: tabular-nums; }
+  .u small { color: #868e96; }
+  .bar { height: 6px; background: #e9ecef; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #228be6; }
+  .empty { color: #868e96; padding: 8px 0; }
+  .ver { margin-top: 12px; padding-top: 12px; border-top: 1px solid #ced4da; min-height: 44px; display: flex; align-items: center; }
+</style>
+</head>
+<body>
+<h1>手機版頭像選單 — 一個方案，點頭像會開</h1>
+<p class="cap">左：頂端多一顆頭像，在鈴鐺右邊（跟電腦版同一個順序）。右：「更多」頁搬走之後剩下的。極端情況用下面的按鈕切。</p>
+<div class="ctl" role="group" aria-label="情境">
+  <button data-s="normal" aria-pressed="true">一般</button>
+  <button data-s="cred" aria-pressed="false">沒有憑證</button>
+  <button data-s="newv" aria-pressed="false">有新版本</button>
+  <button data-s="long" aria-pressed="false">很長的 repo 名稱</button>
+  <button data-s="nousage" aria-pressed="false">用量還沒資料</button>
+</div>
+<div class="row">
+  <div>
+    <p class="cap">頂端（點頭像開選單）</p>
+    <div class="phone" id="p1">
+      <div class="hdr">
+        <span class="name">Fac Console</span>
+        <button class="round bell" aria-label="通知">🔔</button>
+        <button class="round" id="av" aria-label="repo 選單" aria-expanded="false">FC<span class="dot" id="dot"></span></button>
+      </div>
+      <div class="body">待決定的內容（略）</div>
+      <div class="tabs"><span class="on">待決定</span><span>產線</span><span>已完成</span><span>更新日誌</span><span>更多</span></div>
+      <div class="ov" id="ov" role="dialog" aria-label="repo 資訊">
+        <div class="ov-top"><span>repo 資訊</span><button class="ov-x" id="x" aria-label="關閉">✕</button></div>
+        <div class="ov-body">
+          <div class="head">
+            <span class="av" id="avl">FC</span>
+            <div class="id"><b id="rn">factory-console</b><i id="ra">chaols-factory-kit</i></div>
+            <a class="gh" href="#" aria-label="在 GitHub 開">↗</a>
+          </div>
+          <div class="cred" id="cred"><div>GitHub 未登入</div><code>gh auth login</code></div>
+          <div class="newv" id="newv"><span>新版本 <code>12/19 20:41</code></span><button>重新整理</button></div>
+          <div class="usage">
+            <div class="t"><span>即時用量</span><span id="ust">剛更新</span></div>
+            <div id="ubody">
+              <div class="u"><div class="l"><span>Claude 5 小時</span><span>42%</span></div><div class="bar"><i style="width:42%"></i></div><small>重置 14:00</small></div>
+              <div class="u"><div class="l"><span>Claude 每週</span><span>71%</span></div><div class="bar"><i style="width:71%"></i></div><small>重置 12/22</small></div>
+              <div class="u"><div class="l"><span>Claude 今日</span><span>$18.40</span></div><small>依 API 定價換算，非帳單</small></div>
+            </div>
+          </div>
+          <div class="ver">版本 <code>12/19 18:02</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">「更多」頁（搬完之後）</p>
+    <div class="phone">
+      <div class="hdr">
+        <span class="name">Fac Console</span>
+        <button class="round bell" aria-label="通知">🔔</button>
+        <button class="round" aria-label="repo 選單">FC</button>
+      </div>
+      <div class="body">
+        <div class="more-item">新任務</div>
+        <div class="more-item">跑派工</div>
+        <div class="more-item">前情知識</div>
+        <div class="more-item"><span>亮暗切換</span><span>◐</span></div>
+        <div class="more-item">電腦版</div>
+      </div>
+      <div class="tabs"><span>待決定</span><span>產線</span><span>已完成</span><span>更新日誌</span><span class="on">更多</span></div>
+    </div>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ov = $('ov'), av = $('av');
+  const open = (v) => { ov.classList.toggle('open', v); av.setAttribute('aria-expanded', String(v)); };
+  av.onclick = () => open(!ov.classList.contains('open'));
+  $('x').onclick = () => open(false);
+  document.querySelectorAll('.ctl button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('.ctl button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    const s = b.dataset.s;
+    $('cred').style.display = s === 'cred' ? 'block' : 'none';
+    $('newv').style.display = s === 'newv' ? 'flex' : 'none';
+    $('dot').style.display = s === 'cred' || s === 'newv' ? 'block' : 'none';
+    $('dot').className = s === 'newv' ? 'dot new' : 'dot';
+    $('rn').textContent = s === 'long' ? 'a-very-long-repository-name-that-does-not-fit-on-one-line-of-a-phone' : 'factory-console';
+    $('ra').textContent = s === 'long' ? 'some-extremely-long-organization-account-name' : 'chaols-factory-kit';
+    $('ubody').innerHTML = s === 'nousage' ? '<div class="empty">還沒有資料</div>' : $('ubody').dataset.keep || $('ubody').innerHTML;
+    if (s !== 'nousage' && !$('ubody').dataset.keep) $('ubody').dataset.keep = $('ubody').innerHTML;
+    open(true);
+  });
+  $('ubody').dataset.keep = $('ubody').innerHTML;
+</script>
+</body>
+</html>
