@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { Console } from "../../shared/model.ts";
 import { TabDone, TabLine, TabMore, TabSpecs, TabWaiting, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -69,6 +69,7 @@ export function MobileShell({
   route,
   feed = IDLE_FEED,
   pending = null,
+  waitingTotal = null,
   toast = null,
   closedTask = false,
   renderTab,
@@ -81,9 +82,12 @@ export function MobileShell({
   route?: Route;
   feed?: BellFeed;
   pending?: number | null;
+  // 待決定全部筆數（親自、待開工、自動決定）。null 是讀取中或失敗，不灰。
+  waitingTotal?: number | null;
   toast?: ToastBatch | null;
 }): ReactNode {
   const current = route === undefined ? null : tabOf(route, closedTask);
+  const gray = waitingTotal === 0 && current !== "waiting";
   const badge = badgeText(pending);
   const ready = useIsReady();
   const paged = route !== undefined && PAGER_ROUTES.has(route.page) && current !== null;
@@ -106,7 +110,7 @@ export function MobileShell({
       {toast !== null ? <GateTip toast={toast} feed={feed} hideDesktopAllow /> : null}
       <main className="m-main" data-paged={paged ? "true" : undefined} data-ready={ready ? "true" : undefined}>
         {paged && current !== null ? (
-          <Pager tab={current} hrefOf={hrefOfTab} ready={ready} {...(renderTab === undefined ? {} : { renderTab })}>
+          <Pager tab={current} hrefOf={hrefOfTab} ready={ready} skipWaiting={gray} {...(renderTab === undefined ? {} : { renderTab })}>
             {content}
           </Pager>
         ) : (
@@ -121,17 +125,30 @@ export function MobileShell({
           {...(instant ? { "data-instant": "true" } : {})}
           style={{ "--m-idx": idx } as CSSProperties}
         />
-        {TABS.map((t) => (
-          <a key={t.key} href={t.href} {...(t.key === current ? { "aria-current": "page" as const } : {})}>
+        {TABS.map((t) => {
+          const disabled = gray && t.key === "waiting";
+          return (
+          <a
+            key={t.key}
+            href={t.href}
+            {...(t.key === current ? { "aria-current": "page" as const } : {})}
+            {...(disabled
+              ? {
+                  "aria-disabled": "true" as const,
+                  onClick: (e: MouseEvent<HTMLAnchorElement>) => e.preventDefault(),
+                }
+              : {})}
+          >
             <Icon of={t.icon} size={20} />
             <span className="m-tab-label">{t.label}</span>
-            {t.key === "waiting" && badge !== null ? (
+            {t.key === "waiting" && !disabled && badge !== null ? (
               <span className="m-badge" aria-label={`${badge} 筆`}>
                 {badge}
               </span>
             ) : null}
           </a>
-        ))}
+          );
+        })}
       </nav>
     </div>
   );

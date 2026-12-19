@@ -332,8 +332,11 @@ function AppBody(): ReactNode {
     // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就傳 null，不當 0。
     const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
     // 泡泡只算「親自決定」：待開工與自動決定不算，判法與待決定頁分段同一個（countByHandling）。
-    const pending =
-      ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling).owner;
+    const handlingCounts =
+      ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling);
+    const pending = handlingCounts === null ? null : handlingCounts.owner;
+    // 待決定全部筆數（親自、待開工、自動決定）。null 不當 0，分頁列才不會在讀取中誤灰。
+    const waitingTotal = handlingCounts === null ? null : handlingCounts.owner + handlingCounts.parked + handlingCounts.auto;
     // 第一次重讀回來之前 clockNow 是空的，先用打開時的 now。
     const mobileNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
     const mobileBanners: MobileBannersProps = {
@@ -392,7 +395,7 @@ function AppBody(): ReactNode {
     const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
       <>
         <ReadyProbe onChange={setPageReady} />
-        <MobileShell info={ready?.info ?? null} route={rawRoute} closedTask={closedTask} feed={feed} pending={pending} toast={watch.toast} renderTab={pageForTab}>
+        <MobileShell info={ready?.info ?? null} route={rawRoute} closedTask={closedTask} feed={feed} pending={pending} waitingTotal={waitingTotal} toast={watch.toast} renderTab={pageForTab}>
           {regs === null ? (
             page
           ) : (
