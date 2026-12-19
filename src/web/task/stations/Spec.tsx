@@ -70,7 +70,6 @@ export function Spec({
   spec,
   relation,
   waiting,
-  login,
   onSpecDone,
   doc = null,
 }: {
@@ -79,7 +78,6 @@ export function Spec({
   spec: SpecState;
   relation: RelationView | undefined;
   waiting: boolean;
-  login: string;
   onSpecDone: () => void;
   // 網址指定開哪一份。沒指定就照原本的預設。
   doc?: DocTab | null;
@@ -127,7 +125,7 @@ export function Spec({
       {decisions.length === 0 ? null : (
         <section data-block="spec-decided" aria-label="決定過的">
           {decisions.map((d) => (
-            <Decided key={`${d.at}-${d.result}`} decision={d} login={login} />
+            <Decided key={`${d.at}-${d.result}`} decision={d} />
           ))}
         </section>
       )}

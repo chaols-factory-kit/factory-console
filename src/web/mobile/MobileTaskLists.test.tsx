@@ -69,11 +69,11 @@ describe("手機任務頁：子任務、擋住別人、決定", () => {
   });
 
   it("決定預設沒有 open，標題有筆數，列出時間、做了什麼、結果", async () => {
-    const task = mk(5, { decisions: [{ at: "2026-01-02T03:04:05Z", what: "核准規格", result: "通過" }] } as never);
+    const task = mk(5, { decisions: [{ station: "spec", at: "2026-01-02T03:04:05Z", what: "核准規格", result: "通過", who: "auto" }] } as never);
     const host = await render(<MobileTaskLists task={task} tasks={[task]} relation={rel()} />);
     expect(decisions(host).open).toBe(false);
     expect(decisions(host).querySelector("summary")!.textContent).toContain("決定（1）");
-    expect(decisions(host).textContent).toContain("核准規格：通過");
+    expect(decisions(host).textContent).toContain("規格：自動核准");
   });
 
   it("決定空的寫沒有決定", async () => {
@@ -106,10 +106,11 @@ describe("手機任務頁：子任務、擋住別人、決定", () => {
     for (const n of [1, 2, 3]) expect(host.querySelector(`a[href="#/m/task/${n}"]`)).toBeNull();
   });
 
-  it("決定的字是文字節點", async () => {
-    const task = mk(5, { decisions: [{ at: "2026-01-02T03:04:05Z", what: "<img onerror=x>", result: "<script>" }] } as never);
+  it("決定只寫短句，不貼留言的字", async () => {
+    const task = mk(5, { decisions: [{ station: "spec", at: "2026-01-02T03:04:05Z", what: "<img onerror=x>", result: "<script>", who: "owner" }] } as never);
     const host = await render(<MobileTaskLists task={task} tasks={[task]} relation={rel()} />);
     expect(host.querySelector("img, script")).toBeNull();
-    expect(host.textContent).toContain("<script>");
+    expect(host.textContent).not.toContain("<script>");
+    expect(host.textContent).toContain("規格：你核准");
   });
 });

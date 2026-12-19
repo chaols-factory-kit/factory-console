@@ -62,7 +62,7 @@ async function mount(spec: SpecState, waiting: boolean): Promise<HTMLElement> {
   await act(async () => {
     createTestRoot(host).render(
       <Providers>
-        <Spec task={task} tasks={[]} spec={spec} relation={undefined} waiting={waiting} login="seed-owner" onSpecDone={() => {}} />
+        <Spec task={task} tasks={[]} spec={spec} relation={undefined} waiting={waiting} onSpecDone={() => {}} />
       </Providers>,
     );
   });

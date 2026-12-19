@@ -47,7 +47,7 @@ async function mount(task: Task): Promise<HTMLElement> {
   await act(async () => {
     createTestRoot(host).render(
       <Providers>
-        <Review task={task} waiting={false} login="o" repo="o/r" />
+        <Review task={task} waiting={false} repo="o/r" />
       </Providers>,
     );
   });
