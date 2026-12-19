@@ -32,6 +32,7 @@ import { InfoToggle } from "./InfoToggle.tsx";
 import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
 import { stationOfStep } from "./stepHref.ts";
+import { specDocStep, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
 import { ThreeColHead } from "./ThreeColHead.tsx";
@@ -232,11 +233,17 @@ function TaskPageBody({
 
   const specFiles = spec.phase === "loaded" ? spec.feature : spec.phase === "loading" || spec.phase === "idle" ? "loading" : null;
   // 依種類列步驟要等「子任務」步驟的內容接上（第 5 塊）才套用，這一塊先全部列。
-  const steps = useMemo(() => taskSteps(task, parent, kids, specFiles, now, "unknown"), [task, parent, kids, specFiles, now]);
+  const steps = useMemo(
+    () => taskSteps(task, parent, kids, specFiles, now, "unknown", { specTitle: true }),
+    [task, parent, kids, specFiles, now],
+  );
+  const specFeature = spec.phase === "loaded" ? spec.feature : null;
+  // 規格有四份可點時，「規格」是標題。舊網址 spec 與跟隨走到規格，都換成其中一份。
+  const docsListed = steps.some((s) => s.key === "spec-requirements");
 
   // 選中的步驟由網址決定。沒帶、認不得、指到不能選的步驟，都開現在的站。
   const requested = station !== null && station !== "unknown" ? steps.find((s) => s.key === station) : undefined;
-  const requestedOk = requested !== undefined && requested.selectable;
+  const requestedOk = station === "spec" ? docsListed : requested !== undefined && requested.selectable;
   // 網址不帶站也沒有 run 段就是跟隨中：顯示正在進行的站，網址不動。
   const filled = useDraftFilled();
   const follow = useFollow({
@@ -249,14 +256,20 @@ function TaskPageBody({
     closed: task.place === null,
     requestedOk,
   });
-  const selected: StepKey = follow.following ? follow.shown : requestedOk ? (station as StepKey) : current;
+  const picked: StepKey = follow.following ? follow.shown : requestedOk ? (station as StepKey) : current;
+  const selected: StepKey =
+    picked === "spec" && docsListed ? specDocStep(specFeature, !follow.following && station === "spec" ? "url" : "follow") : picked;
   const selectedStation = stationOfStep(selected);
+  // 工人失敗的執行紀錄連結放在正在寫的那一份上面；規格以外的站照舊。
+  const failedLinkHere =
+    selectedStation === states.current && (selectedStation !== "spec" || !docsListed || selected === (writingStep(specFeature) ?? specDocStep(specFeature, "follow")));
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
 
   const select = (key: StepKey): void => {
-    if (key === current) follow.follow();
+    // 現在在規格：點它預設開的那一份，等於點現在的站。
+    if (key === current || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
     else if (key !== selected || run !== undefined) follow.pause(key);
   };
 
@@ -285,7 +298,7 @@ function TaskPageBody({
               )
             ) : (
               <>
-              {selectedStation === states.current ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
+              {failedLinkHere ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
               <Panel
                 station={selectedStation}
                 doc={DOC_OF_STEP[selected] ?? null}

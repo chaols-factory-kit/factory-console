@@ -96,7 +96,7 @@ export function StepRail({
             aria-disabled={s.selectable ? undefined : true}
             tabIndex={isSel ? 0 : -1}
             title={s.selectable ? undefined : why}
-            aria-label={s.status === "ahead" ? `${stepLabel(s.key)}，${why}` : undefined}
+            aria-label={s.status === "ahead" && !isDoc ? `${stepLabel(s.key)}，${why}` : undefined}
             className={`line-tab step-tab line-tab-${s.status}${isSel ? " line-tab-selected" : ""}${isDoc ? " step-tab-doc" : ""}`}
             data-step={s.key}
             data-station={station !== null && !isDoc ? station : undefined}
@@ -119,7 +119,7 @@ export function StepRail({
                 {boxIcon !== undefined ? <Icon of={boxIcon} size={14} /> : null}
                 <span>{stepLabel(s.key)}</span>
               </span>
-              {s.key === "body" ? null : s.status === "ahead" ? null : <span className="line-tab-why">{why}</span>}
+              {s.key === "body" ? null : s.status === "ahead" && !isDoc ? null : <span className="line-tab-why">{why}</span>}
             </span>
           </UnstyledButton>
         );

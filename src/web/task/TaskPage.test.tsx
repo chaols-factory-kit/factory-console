@@ -136,8 +136,14 @@ const allTabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<
 // 其中的六站。
 const tabs = (host: HTMLElement): HTMLElement[] => allTabs(host).filter((t) => t.dataset.station !== undefined);
 const stepTab = (host: HTMLElement, key: string): HTMLElement => allTabs(host).find((t) => t.dataset.step === key)!;
-const tabOf = (host: HTMLElement, key: StationKey): HTMLElement => tabs(host).find((t) => t.dataset.station === key)!;
-const selected = (host: HTMLElement): string[] => tabs(host).filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.dataset.station ?? "");
+// 「規格」是標題不能點：點規格就是點它底下的需求那一份。
+const tabOf = (host: HTMLElement, key: StationKey): HTMLElement =>
+  (key === "spec" ? stepTab(host, "spec-requirements") : undefined) ?? tabs(host).find((t) => t.dataset.station === key)!;
+// 選中的站。規格四份當作規格；內文不算站。
+const selected = (host: HTMLElement): string[] =>
+  allTabs(host)
+    .filter((t) => t.getAttribute("aria-selected") === "true")
+    .flatMap((t) => (t.dataset.station !== undefined ? [t.dataset.station] : t.dataset.step?.startsWith("spec-") === true ? ["spec"] : []));
 const click = async (host: HTMLElement, key: StationKey): Promise<void> => {
   await act(async () => tabOf(host, key).click());
 };

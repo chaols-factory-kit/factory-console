@@ -44,7 +44,7 @@ export function SpecBar({
   return (
     <div className="spec-bar" data-block="spec-bar" role="region" aria-label="核准列">
       <Group gap="xs">
-        <Text fw={600}>{GATE_LABEL[gate]}：待核准</Text>
+        <Text fw={600}>{gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate]}：待核准</Text>
         {viewing !== gate && (
           <Button type="button" variant="subtle" size="compact-sm" className="spec-bar-full" onClick={() => onView(gate)}>
             看這一道的全文
