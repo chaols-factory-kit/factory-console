@@ -81,6 +81,33 @@ describe("本機證據讀取", () => {
     expect(names).toContain("abc1234/shots/n.png");
   });
 
+  it("列出 run1 再下一層的子資料夾檔案，新舊放法都有；資料夾本身不列、不遞迴", () => {
+    const d = join(evDir(7), "abc1234");
+    mkdirSync(join(d, "run1", "sub", "deep"), { recursive: true });
+    writeFileSync(join(d, "run1", "sub", "video.webm"), "v");
+    writeFileSync(join(d, "run1", "sub", "deep", "x.webm"), "x");
+    mkdirSync(join(evDir(7), "run1", "old"), { recursive: true });
+    writeFileSync(join(evDir(7), "run1", "old", "video.webm"), "o");
+    const names = createLocalEvidence({ localPath: repo })
+      .list(7)
+      .map((f) => f.name)
+      .sort();
+    expect(names).toEqual(["abc1234/run1/sub/video.webm", "run1/old/video.webm"]);
+  });
+
+  it("run1 底下指到證據資料夾外的 symlink 子資料夾與檔案都不列", () => {
+    const d = join(evDir(7), "abc1234");
+    mkdirSync(join(d, "run1", "sub"), { recursive: true });
+    mkdirSync(join(outside, "dir"));
+    writeFileSync(join(outside, "dir", "v.webm"), "V");
+    symlinkSync(join(outside, "dir"), join(d, "run1", "linkdir"));
+    symlinkSync(join(outside, "secret.png"), join(d, "run1", "sub", "link.png"));
+    writeFileSync(join(d, "run1", "sub", "ok.webm"), "k");
+    const ev = createLocalEvidence({ localPath: repo });
+    expect(ev.list(7).map((f) => f.name)).toEqual(["abc1234/run1/sub/ok.webm"]);
+    expect(ev.read(7, "abc1234/run1/sub/ok.webm")?.name).toBe("ok.webm");
+  });
+
   it("證據資料夾不存在：列表空、讀取 undefined", () => {
     const ev = createLocalEvidence({ localPath: repo });
     expect(ev.list(7)).toEqual([]);

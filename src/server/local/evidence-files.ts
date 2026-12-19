@@ -62,7 +62,7 @@ export function createLocalEvidence({ localPath }: { localPath: string }): Local
       const root = resolveRoot(localPath, number);
       if (root === undefined) return [];
       const out: EvidenceFile[] = [];
-      const listSub = (prefix: string, sub: string): void => {
+      const listSub = (prefix: string, sub: string, descend = true): void => {
         const dir = resolveDir(root, join(root, prefix, sub));
         if (dir === undefined) return;
         let names: readonly string[];
@@ -73,7 +73,12 @@ export function createLocalEvidence({ localPath }: { localPath: string }): Local
         }
         for (const name of names) {
           const f = resolveFile(root, join(dir, name));
-          if (f) out.push({ name: `${prefix}${sub}/${name}`, size: f.size, mtime: f.mtime });
+          if (f) {
+            out.push({ name: `${prefix}${sub}/${name}`, size: f.size, mtime: f.mtime });
+          } else if (descend && sub === "run1") {
+            // run1 底下的子資料夾（錄影在這一層）再列一次。只多一層，不遞迴。
+            listSub(`${prefix}run1/`, name, false);
+          }
         }
       };
       // 老形狀：shots、run1 直接在 PR 底下。

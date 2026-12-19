@@ -1,12 +1,12 @@
 # 實作任務 — evidence-find-folders
 
-- [ ] 1. 放法規則與列表
-- [ ] 1.1 新增放法規則檔
+- [x] 1. 放法規則與列表
+- [x] 1.1 新增放法規則檔
   - 新增 `src/server/evidence/layout.ts` 與測試：`COMMIT_DIR`、`SKIP_DIRS`、`latestRound`、`isSkipped`、`isRecording`
   - 可觀察完成狀態：測試顯示 headSha 對得上時取該 commit 資料夾、對不上取檔案時間最新的；沒有 commit 資料夾時 `commit` 是 `null`；空清單回空；`run1/<子>/v.webm` 是錄影、`run2/` 底下被 `isSkipped` 擋掉
   - _Requirements: 1.3, 4.1, 4.2, 5.1_
   - _Boundary: 放法規則與列表_
-- [ ] 1.2 列表往 `run1/` 子資料夾再下一層
+- [x] 1.2 列表往 `run1/` 子資料夾再下一層
   - 改 `src/server/local/evidence-files.ts`，只多一層，不遞迴
   - 可觀察完成狀態：測試顯示 `<commit>/run1/<子>/video.webm` 與老放法 `run1/<子>/video.webm` 被列出；資料夾本身不在清單；指到證據資料夾外的 symlink 子資料夾與檔案都不列；`evidence-budget.test.ts` 的讀檔上限仍過
   - _Requirements: 1.2, 3.1, 5.1, 5.2, 5.3, 5.4_
