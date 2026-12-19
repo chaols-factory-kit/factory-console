@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Task } from "../shared/model.ts";
 import { Home } from "./Home.tsx";
 import { useHelp } from "./help/HelpProvider.tsx";
+import { Bell, IDLE_FEED } from "./notify/Bell.tsx";
 import { Providers } from "./Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "./testRoots.ts";
 import { Lightbox } from "./updatelog/Lightbox.tsx";
@@ -121,6 +122,44 @@ describe("光箱", () => {
         <Lightbox items={items} start={0} title="t" from={null} onClose={() => {}} />
       </Providers>,
     );
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("鈴鐺的通知視窗", () => {
+  const bell = <Providers><Bell feed={IDLE_FEED} /></Providers>;
+  const list = (): Element | null => document.querySelector('[role="dialog"][aria-label="通知清單"]');
+
+  it("手機版：開著多一筆，回上一頁關掉，不再退第二次", async () => {
+    setMobile(true);
+    const push = vi.spyOn(window.history, "pushState");
+    const back = vi.spyOn(window.history, "back");
+    const host = await mount(bell);
+    await click(host.querySelector('[aria-label="通知"]')!);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(list()).not.toBeNull();
+    await act(async () => void window.history.back());
+    await settle();
+    expect(list()).toBeNull();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it("手機版：叉叉關掉，不留多出來的紀錄", async () => {
+    setMobile(true);
+    const host = await mount(bell);
+    await click(host.querySelector('[aria-label="通知"]')!);
+    await click(host.querySelector('.bell-close')!);
+    await settle();
+    expect(list()).toBeNull();
+    expect(window.history.state?.overlay).toBeUndefined();
+  });
+
+  it("電腦版：不多留瀏覽紀錄", async () => {
+    setMobile(false);
+    const push = vi.spyOn(window.history, "pushState");
+    const host = await mount(bell);
+    await click(host.querySelector('[aria-label="通知"]')!);
+    expect(list()).not.toBeNull();
     expect(push).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機頂端的即時資料更新時間</title>
+<style>
+  body { font-family: system-ui, "Noto Sans TC", sans-serif; margin: 0; padding: 16px; background: #e8e8e8; color: #161616; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .phone { background: #f4f4f4; border: 1px solid #8d8d8d; border-radius: 8px; overflow: hidden; }
+  .cap { font-size: 12px; color: #525252; margin: 0 0 4px; }
+  .hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 0 0 16px; background: #fff; border-bottom: 1px solid #c6c6c6; box-sizing: border-box; }
+  .repo { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .live { flex: none; font-size: 12px; color: #6f6f6f; font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+  .live.fail { color: #8e6a00; background: #fcf4d6; border: 1px solid #f1c21b; border-radius: 4px; padding: 2px 6px; }
+  .spin { width: 10px; height: 10px; border: 2px solid #c6c6c6; border-top-color: #0f62fe; border-radius: 50%; animation: r 0.8s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .bell { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+  .bell i { width: 24px; height: 24px; background: #d0d0d0; border-radius: 4px; display: block; }
+  .banner { margin: 8px 12px; padding: 8px 10px; background: #fcf4d6; border: 1px solid #f1c21b; border-radius: 4px; font-size: 13px; }
+  .page { padding: 16px 12px; font-size: 14px; color: #525252; min-height: 120px; }
+  .tabs { display: flex; border-top: 1px solid #c6c6c6; background: #fff; height: 40px; font-size: 12px; }
+  .tabs span { flex: 1; display: flex; align-items: center; justify-content: center; color: #525252; }
+  .tabs span.on { color: #0f62fe; font-weight: 600; }
+  .ctl { margin-top: 16px; padding: 12px; background: #fff; font-size: 13px; }
+  .ctl button { margin: 2px 4px 2px 0; padding: 4px 10px; border: 1px solid #8d8d8d; background: #fff; border-radius: 4px; cursor: pointer; }
+  .ctl button.on { background: #0f62fe; color: #fff; border-color: #0f62fe; }
+  .note { color: #6f6f6f; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="row">
+  <div><p class="cap">360 寬</p><div class="phone" id="p360" style="width:360px"></div></div>
+  <div><p class="cap">320 寬（最窄）</p><div class="phone" id="p320" style="width:320px"></div></div>
+</div>
+
+<div class="ctl">
+  <div>頁面：<span id="pages"></span></div>
+  <div>狀態：<span id="states"></span></div>
+  <div class="note">只有這個方案：這一格放在 Fac Console 與鈴鐺之間，文字與電腦版一樣。放不下時 Fac Console 先被截成「…」，這一格與鈴鐺不縮、不換行。平常狀態的秒數每秒往前走，讀完一次回到 0。</div>
+</div>
+
+<script>
+  var page = 'line', state = 'fresh', age = 4;
+  var STATES = [
+    ['fresh', '平常：N 秒前'], ['zero', '剛讀完：0 秒前'], ['m1', '1 分前'], ['h2', '2 時前'],
+    ['reading', '更新中'], ['fail', '讀取失敗']
+  ];
+  var PAGES = [['home','待決定'],['line','產線'],['spec','規格頁'],['done','已完成（不畫）'],['more','更多（不畫）'],['task','任務頁（不畫）']];
+  var SHOWN = { home: 1, line: 1, spec: 1 };
+  function text() {
+    if (state === 'zero') return '0 秒前更新';
+    if (state === 'm1') return '1 分前更新';
+    if (state === 'h2') return '2 時前更新';
+    return age + ' 秒前更新';
+  }
+  function liveHtml() {
+    if (!SHOWN[page]) return '';
+    if (state === 'reading') return '<span class="live"><span class="spin"></span>更新中…</span>';
+    if (state === 'fail') return '<span class="live fail">⚠ 畫面停在 12:16，不是最新</span>';
+    return '<span class="live">' + text() + '</span>';
+  }
+  function phone(id) {
+    var label = PAGES.filter(function (p) { return p[0] === page; })[0][1];
+    var banner = (SHOWN[page] && state === 'fail') ? '<div class="banner">⚠ 重讀失敗，畫面停在 12:16（原本的橫幅照舊）</div>' : '';
+    document.getElementById(id).innerHTML =
+      '<div class="hdr"><span class="repo">Fac Console</span>' + liveHtml() + '<span class="bell"><i></i></span></div>' +
+      banner + '<div class="page">（' + label + ' 的內容）</div>' +
+      '<div class="tabs"><span>待決定</span><span>產線</span><span>規格</span><span>已完成</span><span>更多</span></div>';
+  }
+  function render() {
+    phone('p360'); phone('p320');
+    var pb = document.getElementById('pages'); pb.innerHTML = '';
+    PAGES.forEach(function (p) { var x = document.createElement('button'); x.textContent = p[1]; x.className = p[0] === page ? 'on' : ''; x.onclick = function () { page = p[0]; render(); }; pb.appendChild(x); });
+    var sb = document.getElementById('states'); sb.innerHTML = '';
+    STATES.forEach(function (s) { var x = document.createElement('button'); x.textContent = s[1]; x.className = s[0] === state ? 'on' : ''; x.onclick = function () { state = s[0]; render(); }; sb.appendChild(x); });
+  }
+  setInterval(function () { if (state === 'fresh') { age = age >= 10 ? 0 : age + 1; phone('p360'); phone('p320'); } }, 1000);
+  render();
+</script>
+</body>
+</html>

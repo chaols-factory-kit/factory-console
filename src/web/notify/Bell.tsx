@@ -6,6 +6,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { BellIcon, Close, MarkAllRead } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { createClock } from "../poll/clock.ts";
+import { useBackCloses } from "../overlayHistory.ts";
+import { useIsMobile } from "../useIsMobile.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { BellRow } from "./BellRow.tsx";
@@ -196,6 +198,9 @@ export function Bell({ feed }: { feed: BellFeed }): ReactNode {
     setOpened(false);
     feed.close();
   };
+
+  // 手機版通知視窗蓋滿畫面：回上一頁就關掉。
+  useBackCloses(opened, closeIt, useIsMobile());
 
   // 頁內提示的「還有 N 筆」：收到訊號等於按了鈴鐺，已經開著不動。
   const openedRef = useRef(false);

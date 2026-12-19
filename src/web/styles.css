@@ -3837,15 +3837,16 @@ svg.tabler-icon {
   width: 100%;
   background: var(--load-run);
   opacity: 0.6;
+  transform: scaleX(0);
   transform-origin: left;
   animation: tip-count linear forwards;
 }
 @keyframes tip-count {
   from {
-    transform: scaleX(1);
+    transform: scaleX(0);
   }
   to {
-    transform: scaleX(0);
+    transform: scaleX(1);
   }
 }
 /* 暫停鍵：只有圖示。跑的時候暫停圖示（淡），停住的時候播放圖示（黃） */
