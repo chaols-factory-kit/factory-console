@@ -1,5 +1,6 @@
 import { Progress } from "@mantine/core";
 import type { ReactNode } from "react";
+import { LOADING_ROWS } from "../nav/UsageMenuSection.tsx";
 import { usageMenuModel, type MeterRow, type Tone } from "../nav/usageMenuModel.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import type { UsageState } from "../usage/useUsage.ts";
@@ -41,6 +42,17 @@ export function MobileUsageSection({ state }: { state: UsageState }): ReactNode 
           </span>
         )}
       </div>
+      {m.kind === "none" && m.text === "讀取中"
+        ? LOADING_ROWS.map(([key, name, hasBar]) => (
+            <div key={key} className="m-usage-row" data-usage={key}>
+              <div className="m-usage-line">
+                <span className="m-usage-name">{name}</span>
+                <Skel shape="pill" w="4em" h="1em" />
+              </div>
+              {hasBar ? <Skel shape="pill" w="100%" h={6} /> : null}
+            </div>
+          ))
+        : null}
       {m.kind === "ready" ? (
         <>
           {m.rows.map((r) => (

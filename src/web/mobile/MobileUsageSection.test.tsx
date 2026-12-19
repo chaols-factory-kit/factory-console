@@ -117,7 +117,9 @@ describe("MobileUsageSection", () => {
     expect(a.textContent).not.toContain("讀取中");
     expect(row(a, "status").querySelector(".skel")).not.toBeNull();
     expect(a.querySelectorAll('[role="progressbar"]')).toHaveLength(0);
-    expect(a.querySelector('[data-usage="rest"]')).toBeNull();
+    expect([...a.querySelectorAll(".m-usage-name")].map((e) => e.textContent)).toEqual(["工人", "REST", "GraphQL", "CPU", "記憶體", "Claude 今日"]);
+    for (const k of ["workers", "rest", "graphql", "cpu", "memory"]) expect(row(a, k).querySelectorAll(".skel").length, k).toBe(2);
+    expect(row(a, "claude").querySelectorAll(".skel").length).toBe(1);
     const b = await show({ usage: null, stale: true });
     expect(b.querySelector('[data-usage="status"]')!.textContent).toBe("讀取失敗");
     expect(b.querySelector(".skel")).toBeNull();
