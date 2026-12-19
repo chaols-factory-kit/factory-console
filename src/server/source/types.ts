@@ -95,14 +95,6 @@ export interface RawRelations {
 // 拿到清單後先呼叫 (0, total)，每讀完一筆再呼叫一次。
 export type OnProgress = (done: number, total: number) => void;
 
-// 分類快取層另外提供的操作。ReadSource 本身不帶它們，只有 createCachedSource 回的物件有。
-export interface CacheControl {
-  // 只標記：這一筆與它的 PR 下一次讀線上，讀成功才換掉快取，讀失敗留舊的。
-  refreshTask(number: number, pullNumbers: number[]): void;
-  // 有值＝這一筆的 getTimeline 最近一次是從快取回的，值是當初讀 GitHub 的時間（ISO）。
-  cachedAt(number: number): string | undefined;
-}
-
 // 磁碟上的快取檔內容。只有 GitHub 回應資料，沒有權杖、標頭、ETag。
 export interface DiskSnapshot {
   version: 1;
@@ -137,7 +129,7 @@ export interface ReadOpts {
   // 一定問 GitHub。成功就換掉快取；失敗而有快取就回快取並呼叫 onStale。
   fresh?: boolean;
   // 讀線上失敗、改回快取時呼叫，參數是快取當初讀 GitHub 的時間（ISO）。
-  onStale?: (cachedAtIso: string) => void;
+  onStale?: (iso: string) => void;
 }
 
 export interface ReadSource {

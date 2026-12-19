@@ -59,7 +59,6 @@ function closedWrap(
       records[issue.number] ?? null,
       matched,
       specKey,
-      line.cachedAt?.(issue.number) ?? null,
       running.has(issue.number),
     ]);
     return memo.closedTask(issue.number, issue.updated_at, now, fingerprint, build);

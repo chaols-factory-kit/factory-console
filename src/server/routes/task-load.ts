@@ -59,6 +59,12 @@ export function registerTaskLoadRoutes(
     const seedCache = seedCacheNumber(opts.source, c.req.query("seed-cache"));
     const queueSource = queueReader(reader, opts.source, c.req.query("seed-fail"));
 
+    // 時間線或關係讀線上失敗、退回快取時，記下較早的那個時間（ISO）。
+    let staleAt: string | undefined;
+    const onStale = (iso: string): void => {
+      if (staleAt === undefined || Date.parse(iso) < Date.parse(staleAt)) staleAt = iso;
+    };
+
     const enc = new TextEncoder();
     let stopped = false;
     let controller: ReadableStreamDefaultController<Uint8Array>;
@@ -103,7 +109,7 @@ export function registerTaskLoadRoutes(
       try {
         if (slowMs > 0) await sleep(slowMs);
         if (failKey === "relations") throw new Error(SIM_TASK_FAIL);
-        const [rel, blocking] = await Promise.all([reader!.getRelations(number), reader!.getBlocking(number)]);
+        const [rel, blocking] = await Promise.all([reader!.getRelations(number, { fresh: true, onStale }), reader!.getBlocking(number)]);
         read = {
           status: "ok",
           raw: {
@@ -154,7 +160,7 @@ export function registerTaskLoadRoutes(
         "timeline",
         async () => {
           emit({ type: "count", key: "timeline", done: 0, total: 1 });
-          const timeline = await reader!.getTimeline(number);
+          const timeline = await reader!.getTimeline(number, { fresh: true, onStale });
           const queue = await readQueueInput(queueSource, [issue], pulls);
           emit({ type: "count", key: "timeline", done: 1, total: 1 });
           return { timeline, queue };
@@ -165,6 +171,7 @@ export function registerTaskLoadRoutes(
       let task: Task;
       try {
         task = toTask(issue, tl.timeline, pulls, specs, line!, line!.traces(), tl.queue);
+        if (staleAt !== undefined) task = { ...task, cached_at: staleAt };
         if (number === seedCache) task = { ...task, cached_at: SEED_CACHE_AT };
       } catch (e) {
         emit({ type: "fail", key: "timeline", reason: message(e) });

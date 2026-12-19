@@ -1,5 +1,4 @@
 import type {
-  CacheControl,
   DiskSnapshot,
   DiskStore,
   GetTaskResult,
@@ -30,7 +29,7 @@ export function createCachedSource(
   now: () => number,
   disk?: DiskStore,
   opts?: { specRunning?: () => boolean },
-): ReadSource & CacheControl & { ready: Promise<void> } {
+): ReadSource & { ready: Promise<void> } {
   const states = new Map<number, "open" | "closed">();
   const timelines = new Map<number, { at: number; value: TimelineEvent[] }>();
   const relations = new Map<number, { at: number; value: RawRelations }>();
@@ -87,13 +86,8 @@ export function createCachedSource(
       )
     : Promise.resolve();
 
-  // refresh 的標記：下一次讀線上，成功才換掉。
-  const forcedTimeline = new Set<number>();
-  const forcedRelations = new Set<number>();
-  const forcedPulls = new Set<number>();
+  // 規格工人剛跑完時標記：規格目錄樹下一次讀線上。
   let forcedTree = false;
-
-  const cachedAtMap = new Map<number, string | undefined>();
 
   const isClosed = (n: number): boolean => states.get(n) === "closed";
 
@@ -118,10 +112,8 @@ export function createCachedSource(
   async function readPerTask<T>(
     n: number,
     store: Map<number, { at: number; value: T }>,
-    forced: Set<number>,
     inflight: Map<number, Promise<T>>,
     read: () => Promise<T>,
-    onHit?: (at: number) => void,
     o?: ReadOpts,
   ): Promise<T> {
     const load = async (): Promise<T> => {
@@ -129,7 +121,6 @@ export function createCachedSource(
       const value = await read();
       if (isClosed(n)) {
         store.set(n, { at, value });
-        forced.delete(n);
         markDirty();
       }
       return value;
@@ -154,10 +145,7 @@ export function createCachedSource(
       }
     }
     const hit = store.get(n);
-    if (hit && isClosed(n) && !forced.has(n) && !changedSince(n, hit.at)) {
-      onHit?.(hit.at);
-      return hit.value;
-    }
+    if (hit && isClosed(n) && !changedSince(n, hit.at)) return hit.value;
     return load();
   }
 
@@ -166,11 +154,10 @@ export function createCachedSource(
       async pull(number, updatedAt, state, read) {
         const cacheable = state !== "open" && updatedAt !== undefined;
         const hit = pullDetails.get(number);
-        if (cacheable && hit && hit.updated_at === updatedAt && !forcedPulls.has(number)) return hit.value;
+        if (cacheable && hit && hit.updated_at === updatedAt) return hit.value;
         const value = await (next ? next.pull(number, updatedAt, state, read) : read());
         if (cacheable) {
           pullDetails.set(number, { updated_at: updatedAt, at: now(), value });
-          forcedPulls.delete(number);
           markDirty();
         } else if (pullDetails.delete(number)) {
           markDirty();
@@ -210,7 +197,7 @@ export function createCachedSource(
     return value;
   }
 
-  const source: ReadSource & CacheControl & { ready: Promise<void> } = {
+  const source: ReadSource & { ready: Promise<void> } = {
     ready,
 
     async listTasks(): Promise<IssueRef[]> {
@@ -260,21 +247,12 @@ export function createCachedSource(
 
     async getRelations(number: number, o?: ReadOpts): Promise<RawRelations> {
       await ready;
-      return readPerTask(number, relations, forcedRelations, inflightRelations, () => inner.getRelations(number), undefined, o);
+      return readPerTask(number, relations, inflightRelations, () => inner.getRelations(number), o);
     },
 
     async getTimeline(number: number, o?: ReadOpts): Promise<TimelineEvent[]> {
       await ready;
-      cachedAtMap.set(number, undefined);
-      return readPerTask(
-        number,
-        timelines,
-        forcedTimeline,
-        inflightTimeline,
-        () => inner.getTimeline(number),
-        (at) => cachedAtMap.set(number, new Date(at).toISOString()),
-        o,
-      );
+      return readPerTask(number, timelines, inflightTimeline, () => inner.getTimeline(number), o);
     },
 
     async listPulls(onProgress?: OnProgress): Promise<PullInfo[]> {
@@ -329,17 +307,6 @@ export function createCachedSource(
         }
       : undefined,
 
-    refreshTask(number: number, pullNumbers: number[]): void {
-      forcedTimeline.add(number);
-      forcedRelations.add(number);
-      for (const p of pullNumbers) forcedPulls.add(p);
-      forcedTree = true;
-      markDirty(); // 讀成功才換掉；這裡標 dirty 讓磁碟上那一筆跟著被覆蓋
-    },
-
-    cachedAt(number: number): string | undefined {
-      return cachedAtMap.get(number);
-    },
   };
   // 沒有 Light 的來源，不要多露出一個 undefined 的方法。
   if (inner.rateLimit) source.rateLimit = () => inner.rateLimit!();

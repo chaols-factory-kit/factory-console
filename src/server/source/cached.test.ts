@@ -408,61 +408,11 @@ describe("cached：失敗與 refresh", () => {
     expect(f.calls.getTimeline).toBe(2);
   });
 
-  it("(h) refreshTask 只讓那一筆的下一次讀呼叫 inner", async () => {
-    const f = fake({ tasks: () => [task(1, "closed"), task(2, "closed")] });
-    const c = createCachedSource(f.inner, () => 0);
-    await c.listTasks();
-    await c.getTimeline(1);
-    await c.getTimeline(2);
-    c.refreshTask(1, []);
-    expect(f.calls.getTimeline).toBe(2); // 只標記，不讀
-    await c.getTimeline(1);
-    await c.getTimeline(2);
-    expect(f.calls.getTimeline).toBe(3);
-    await c.getTimeline(1); // 讀成功後又命中
-    expect(f.calls.getTimeline).toBe(3);
-  });
-
-  it("refreshTask 也讓指定 PR 的細節重讀，別的 PR 不受影響", async () => {
-    const f = fake({ pulls: () => [pull(7, "merged", "u"), pull(8, "merged", "u")] });
-    const c = createCachedSource(f.inner, () => 0);
-    await c.listPulls();
-    c.refreshTask(1, [7]);
-    await c.listPulls();
-    expect(f.calls.pullDetail7).toBe(2);
-    expect(f.calls.pullDetail8).toBe(1);
-  });
-
-  it("(i) refreshTask 之後 inner 丟錯：原樣丟出，舊的留著，下一次讀還是會再試", async () => {
+  it("快取層只多一個 ready，沒有別的控制方法（#2103 B）", async () => {
     const f = fake({ tasks: () => [task(1, "closed")] });
-    const c = createCachedSource(f.inner, () => 100);
-    await c.listTasks();
-    const before = await c.getTimeline(1);
-    c.refreshTask(1, []);
-    f.fail.value = new Error("boom");
-    await expect(c.getTimeline(1)).rejects.toThrow("boom");
-    await expect(c.getTimeline(1)).rejects.toThrow("boom");
-    expect(f.calls.getTimeline).toBe(3); // 失敗後標記還在，每次都再試
-    f.fail.value = undefined;
-    const after = await c.getTimeline(1);
-    expect(after).not.toEqual(before); // 成功才換掉
-    expect(f.calls.getTimeline).toBe(4);
-  });
-
-  it("(j) 命中時 cachedAt 回當初讀的時間，沒命中回 undefined", async () => {
-    const f = fake({ tasks: () => [task(1, "closed")] });
-    let t = Date.parse("2026-03-01T00:00:00Z");
-    const c = createCachedSource(f.inner, () => t);
-    await c.listTasks();
-    expect(c.cachedAt(1)).toBeUndefined();
-    await c.getTimeline(1);
-    expect(c.cachedAt(1)).toBeUndefined();
-    t += 60_000;
-    await c.getTimeline(1);
-    expect(c.cachedAt(1)).toBe("2026-03-01T00:00:00.000Z");
-    c.refreshTask(1, []);
-    await c.getTimeline(1);
-    expect(c.cachedAt(1)).toBeUndefined();
+    const c = createCachedSource(f.inner, () => 0);
+    const extra = Object.keys(c).filter((k) => !(k in f.inner) && k !== "ready");
+    expect(extra).toEqual([]);
   });
 });
 
@@ -754,7 +704,7 @@ describe("cached：磁碟存放", () => {
     expect(mem.state.saves).toBe(1);
   });
 
-  it("磁碟讀回的那一筆 cachedAt 回當初存的時間", async () => {
+  it("磁碟讀回的那一筆命中，不呼叫 inner", async () => {
     const hourAgo = Date.parse("2026-03-01T00:00:00Z");
     const mem = memStore({
       version: 1,
@@ -769,7 +719,6 @@ describe("cached：磁碟存放", () => {
     await c.listTasks();
     await c.getTimeline(1);
     expect(f.calls.getTimeline).toBeUndefined();
-    expect(c.cachedAt(1)).toBe("2026-03-01T00:00:00.000Z");
   });
 
   it("磁碟上是關掉的，清單說它開著：不命中", async () => {

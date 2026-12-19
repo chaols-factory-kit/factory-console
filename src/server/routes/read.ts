@@ -46,8 +46,6 @@ export interface LineContext {
   runningStations?: () => Map<number, Station>;
   // dispatch-waiting.json 的內容。每一次呼叫重讀（過 fs-cache）；沒給就是沒有理由。
   waitingRecords?: () => Record<number, WaitingRecord>;
-  // 分類快取層的 cachedAt。沒給（seed 模式）就沒有快取。
-  cachedAt?: (number: number) => string | undefined;
 }
 
 // 預覽情境 ?seed-cache=<編號> 用的固定過去時間。只有 seed 模式才讀那個參數。
@@ -92,7 +90,6 @@ export function toTask(
   queue?: QueueInput,
 ): Task {
   const matched = matchPulls(issue.number, pulls);
-  const cachedAt = line.cachedAt?.(issue.number);
   const statusLabels = issue.labels.filter((l) => line.table.statusLabels.has(l));
   const dispatch = line.dispatchRecords()[issue.number];
   const pullViews = matched.map((p) => toPullRequest(p, line.account, queue?.state));
@@ -149,7 +146,6 @@ export function toTask(
     ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(waitingNote ? { waiting_note: waitingNote } : {}),
     ...(issue.closed_at ? { closed_at: issue.closed_at } : {}),
-    ...(cachedAt ? { cached_at: cachedAt } : {}),
   };
 }
 
@@ -200,7 +196,7 @@ export async function readRelations(
   reader: ReadSource,
   issues: IssueRef[],
   onProgress?: OnProgress,
-  opts?: { partial?: boolean },
+  opts?: { partial?: boolean; fresh?: boolean },
 ): Promise<RelationsResponse> {
   const results: Record<number, RawResult> = {};
   onProgress?.(0, issues.length);
@@ -208,7 +204,7 @@ export async function readRelations(
   await Promise.all(
     issues.map(async (i) => {
       try {
-        results[i.number] = { ok: true, raw: await reader.getRelations(i.number) };
+        results[i.number] = { ok: true, raw: await reader.getRelations(i.number, opts?.fresh ? { fresh: true } : undefined) };
       } catch (e) {
         results[i.number] = { ok: false, reason: e instanceof Error ? e.message : String(e) };
       }
@@ -340,7 +336,12 @@ export function registerReadRoutes(
         ...new Set(rawNumbers.split(",").filter((s) => /^\d+$/.test(s)).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0)),
       ].slice(0, MAX_NUMBERS);
       if (numbers.length === 0) return c.json({ status: "ok", relations: {} });
-      return c.json(await readRelations(reader, numbers.map((number) => ({ number })) as IssueRef[], undefined, { partial: true }));
+      // fresh=1 只收一個編號：避免有人用它一次重讀很多筆。
+      const fresh = c.req.query("fresh") === "1";
+      if (fresh && numbers.length > 1) return c.text("fresh 只收一個編號", 400);
+      return c.json(
+        await readRelations(reader, numbers.map((number) => ({ number })) as IssueRef[], undefined, { partial: true, ...(fresh ? { fresh } : {}) }),
+      );
     }
     let issues: IssueRef[];
     try {
