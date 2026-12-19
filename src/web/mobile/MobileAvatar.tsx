@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Console } from "../../shared/model.ts";
 import { Icon } from "../icons/Icon.tsx";
-import { External } from "../icons/index.ts";
+import { Close, External } from "../icons/index.ts";
 import { repoInitials } from "../nav/repoInitials.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useUsageMenuContext } from "../usage/UsageMenuContext.tsx";
@@ -76,7 +76,7 @@ function AvatarMenu({
           <Clip className="m-avatar-account" text={account} />
         </div>
         <UnstyledButton type="button" className="m-avatar-close" aria-label="關閉" onClick={onClose}>
-          ✕
+          <Icon of={Close} />
         </UnstyledButton>
       </div>
       <div className="m-avatar-body">
