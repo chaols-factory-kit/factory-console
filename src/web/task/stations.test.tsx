@@ -190,12 +190,32 @@ describe("實作", () => {
     return mount(<Implement task={makeTask({ pulls })} repo="o/r" detailCache={{ current: null }} />);
   }
 
-  it("PR、CI、head commit 七碼、PR 連結；整頁不含舊的退回區塊", async () => {
+  it("先一行：PR 編號、狀態、CI；接著說明全文；檔案在最下面；整頁不含舊的退回區塊", async () => {
     const host = await mountWith([pull()], [ok(9)]);
-    expect(host.querySelector('[data-field="ci"]')?.textContent).toBe("通過");
-    expect(host.querySelector('[data-field="head"]')?.textContent).toBe("bbbbbbb");
-    expect(host.querySelector<HTMLAnchorElement>('a[href="https://github.com/o/r/pull/9"]')).not.toBeNull();
-    for (const banned of ["上一輪為什麼被退回", "沒有紀錄", "exit code", "作者"]) expect(host.textContent).not.toContain(banned);
+    const line = host.querySelector('[data-part="implement-line"]')!;
+    expect(line.textContent).toContain("PR #9");
+    expect(line.textContent).toContain("未合併");
+    expect(line.querySelector('[data-field="ci"]')?.textContent).toBe("通過");
+    expect(line.querySelector<HTMLAnchorElement>('a[href="https://github.com/o/r/pull/9"]')).not.toBeNull();
+    const body = host.querySelector('[data-part="pull-body"]')!;
+    const files = host.querySelector('[data-part="pull-files"]')!;
+    expect(line.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(body.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const banned of ["上一輪為什麼被退回", "沒有紀錄", "exit code", "作者", "head commit"]) expect(host.textContent).not.toContain(banned);
+  });
+
+  it("好幾個 PR 只有最新的打開", async () => {
+    const host = await mountWith([pull({ number: 5 }), pull({ number: 9 })], [ok(9), ok(5)]);
+    const folds = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] > details')];
+    expect(folds.map((d) => d.open)).toEqual([true, false]);
+    expect(folds[0]!.querySelector('[data-pull="9"]')).not.toBeNull();
+  });
+
+  it("退回原因在最上面", async () => {
+    const host = await mountWith([pull()], [ok(9, { change_request: { body: "漏了測試", at: "2026-01-01T00:00:00Z" } })]);
+    const returned = host.querySelector('[data-block="implement-returned"]')!;
+    const line = host.querySelector('[data-part="implement-line"]')!;
+    expect(returned.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("沒有 PR 只寫還沒有 PR", async () => {
@@ -286,6 +306,47 @@ describe("上線", () => {
     });
     await act(async () => {});
     expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
+  });
+
+  const shipTask = (extra: Record<string, unknown> = {}, comments: unknown[] = []): Task =>
+    makeTask({
+      line: {
+        current: "上線",
+        stations: ["分辨", "實作", "上線"].map((s) => station(s, { current: s === "上線", comments: s === "上線" ? comments : [] })),
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+      },
+      ...extra,
+    });
+  const cm = (body: string, extra: Record<string, unknown> = {}) => ({ body, at: "2026-01-01T00:00:00Z", station: "上線", presumed: false, impersonated: false, ...extra });
+  const order = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-block]")].map((e) => e.getAttribute("data-block") ?? "");
+
+  it("部署結果在最上面，合併佇列在收合裡", async () => {
+    const t = shipTask({}, [cm("已部署 v1")]);
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(order(host)).toEqual(["deploy-result", "queue-trail"]);
+    const d = host.querySelector<HTMLDetailsElement>("details[data-part='queue']");
+    expect(d).not.toBeNull();
+    expect(d!.open).toBe(false);
+    expect(d!.querySelector('[data-block="queue-trail"]')).not.toBeNull();
+  });
+
+  it("PR 卡住（CI 紅、還沒合併）時佇列是打開的", async () => {
+    const t = shipTask({ pulls: [pull({ ci: "failure" })] }, [cm("已部署 v1")]);
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(host.querySelector<HTMLDetailsElement>("details[data-part='queue']")!.open).toBe(true);
+  });
+
+  it("還沒上線只寫還沒上線，不畫佇列也不發請求", async () => {
+    const t = makeTask();
+    t.line.stations = t.line.stations.map((s) => (s.station === "上線" ? { ...s, visited: false } : s));
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(host.textContent).toContain("還沒上線");
+    expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
+    expect(host.querySelector("details[data-part='queue']")).toBeNull();
+    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(0);
   });
 });
 

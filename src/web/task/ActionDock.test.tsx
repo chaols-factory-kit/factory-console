@@ -4,6 +4,8 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
+import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { settings } from "../settings/gateTestKit.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ActionDock } from "./ActionDock.tsx";
 
@@ -64,11 +66,27 @@ async function mount(t: Task): Promise<HTMLElement> {
   return host;
 }
 
-const MOVED = ["退回上一個標籤", "改判狀態", "改判類型", "關掉", "送回分辨"];
+async function mountWithSettings(t: Task, f?: ReturnType<typeof vi.fn>): Promise<HTMLElement> {
+  vi.stubGlobal("fetch", f ?? vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 })));
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createTestRoot(host);
+  await act(async () => {
+    root.render(
+      <Providers>
+        <GateSettingsContext.Provider value={settings()}>
+          <ActionDock task={t} />
+        </GateSettingsContext.Provider>
+      </Providers>,
+    );
+  });
+  return host;
+}
+
+const MOVED =["退回上一個標籤", "改判狀態", "改判類型", "關掉", "送回分辨"];
 
 describe("ActionDock 不再放其他動作", () => {
   for (const [box, label, over] of [
-    ["審查關卡", "fac-in-pr", { pulls: [pull()] }],
     ["驗證關卡", "fac-in-pr", { pulls: [pull()] }],
     ["待補充", "fac-needs-info", {}],
     ["待裁決", "fac-needs-decision", {}],
@@ -88,6 +106,31 @@ describe("ActionDock 不再放其他動作", () => {
   it("審查沒有開著的 PR：文字不變", async () => {
     const host = await mount(task("審查關卡", "fac-in-pr"));
     expect(host.textContent).toContain("沒有開著的 PR");
+  });
+
+  it("審查等你決定：底部有看過了與退回，沒有送出評論", async () => {
+    const host = await mountWithSettings(task("審查關卡", "fac-review-clean", { pulls: [pull()] }));
+    const names = [...host.querySelectorAll("button")].map((b) => b.textContent ?? "");
+    expect(names).toContain("看過了");
+    expect(names).toContain("退回");
+    expect(names).not.toContain("送出評論");
+    expect(host.querySelector("pre.diff")).toBeNull();
+  });
+
+  it("審查已看過了：不再有看過了，退回還在", async () => {
+    const host = await mountWithSettings(task("審查關卡", "fac-review-clean", { pulls: [pull()], gate_labels: ["fac-gate-reviewed"] }));
+    const names = [...host.querySelectorAll("button")].map((b) => b.textContent ?? "");
+    expect(names).not.toContain("看過了");
+    expect(names).toContain("退回");
+  });
+
+  it("退回送既有的 step-back 事件", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const host = await mountWithSettings(task("審查關卡", "fac-review-clean", { pulls: [pull()] }), f);
+    const back = [...host.querySelectorAll("button")].find((b) => b.textContent === "退回")!;
+    await act(async () => back.click());
+    const call = f.mock.calls.find((c) => String((c as unknown[])[0]).includes("/step-back"));
+    expect(String((call as unknown[])[0])).toBe("/api/tasks/7/step-back");
   });
 
   it("驗證沒有證據：文字不變，不畫合併", async () => {

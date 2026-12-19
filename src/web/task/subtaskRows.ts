@@ -32,6 +32,12 @@ export type SubtaskRows =
 
 const UNKNOWN_STATION = "不明";
 
+// 只在顯示時去掉名稱前面的「A、」「B、」。去掉之後是空的就留原名。
+function stripLetterMark(name: string): string {
+  const rest = name.replace(/^[A-Za-z]、\s*/, "");
+  return rest.trim() === "" ? name : rest;
+}
+
 export function subtaskRows(
   children: readonly number[],
   tasks: readonly Task[],
@@ -54,7 +60,9 @@ export function subtaskRows(
       rows.push({ missing: true, number: n });
       continue;
     }
-    const { block, name } = splitBlockTitle(task.title);
+    const split = splitBlockTitle(task.title);
+    const block = split.block;
+    const name = stripLetterMark(split.name);
     if (task.state === "closed") {
       shipped += 1;
       rows.push({ missing: false, number: n, name, block, where: { kind: "shipped" }, status: null, since: task.closed_at ?? null });

@@ -243,8 +243,7 @@ describe("任務頁 30 秒的請求預算", () => {
     expect(counts[POLL_PATH] ?? 0, `30 秒內 /api/poll 一次都沒打，計次環境沒有跑起來。${all}`).toBeGreaterThan(0);
     expect(counts[POLL_PATH] ?? 0, `/api/poll 超過 30 / 間隔 + 1 次。${all}`).toBeLessThanOrEqual((SECONDS * 1000) / POLL_INTERVAL_MS + 1);
     expect(counts[QUEUE] ?? 0, all).toBe(0);
-    // 警示（#1421）：有打，不超過 30 秒除以 useContainers 的間隔再加 1 次。
-    expect(counts[CONTAINERS] ?? 0, `警示沒有讀 containers。${all}`).toBeGreaterThanOrEqual(1);
+    // 審查站拿掉 Ask（task-middle-column 6.6），警示跟著沒有；containers 不超過 30 秒除以間隔再加 1 次。
     expect(counts[CONTAINERS] ?? 0, `containers 超過 30 / 間隔 + 1 次。${all}`).toBeLessThanOrEqual((SECONDS * 1000) / CONTAINER_LIST_POLL_MS + 1);
     expect(unexpected(counts, [CONTAINERS, RUNS]), all).toEqual([]);
     expect(counts[RUNS] ?? 0, `runs 掛載讀一次，不輪詢。${all}`).toBe(1);
@@ -268,8 +267,7 @@ describe("任務頁 30 秒的請求預算", () => {
     ]);
     const all = JSON.stringify(counts);
     expect(counts[QUEUE] ?? 0, all).toBe(1);
-    // containers 在上線與審查開著時輪詢，至少讀過一次，且不超過預算。
-    expect(counts[CONTAINERS] ?? 0, all).toBeGreaterThanOrEqual(1);
+    // containers 不超過預算（審查站已拿掉 Ask，不一定讀）。
     expect(unexpected(counts, [CONTAINERS, QUEUE, RUNS]), all).toEqual([]);
     // containers 每次掛上讀一次（審查、上線、審查、上線、上線 = 5 次），再加每 CONTAINER_LIST_POLL_MS 一次。
     const mounts = 5;
