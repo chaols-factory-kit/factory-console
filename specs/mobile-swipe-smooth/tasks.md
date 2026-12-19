@@ -1,7 +1,8 @@
 # 實作任務 — mobile-swipe-smooth
 
-- [ ] 1. A. 拖動不重畫
-- [ ] 1.1 手勢位置不進 React，橫帶與藍線直接寫 DOM
+- [x] 1. A. 拖動不重畫
+- [x] 1.1 手勢位置不進 React，橫帶與藍線直接寫 DOM
+  - _偏離原計畫：`Pager.test.tsx` 要「照舊通過」，但藍線量照規格搬到 `.m-tab-bar`、拖動中改成每幀才寫，所以它讀值的地方改了：選取器從 `.m-shell` 換成 `.m-tab-bar`，拖動中的幾條先等一幀再讀。斷言的數值不變。`mobile.css` 不用改：`.m-tab-bar` 本來就讀 `var(--m-swipe)`，值寫在它自己身上它就讀得到_
   - 先寫 `src/web/mobile/PagerDrag.test.tsx`，在現況上跑出紅，再改 code
   - `src/web/mobile/useSwipePager.ts`：新增 `onDrag` 選項，鎖橫之後每個動畫幀最多呼叫一次；回傳拿掉 `dragX`；`edge` 只在值變了才設；放手與取消時先用最後位置呼叫一次 `onDrag`，卸載時取消排隊的幀
   - `src/web/mobile/Pager.tsx`：橫帶 `transform` 改用 ref 寫入，不再放進 `style` prop；放手時先寫放手位置，再切到有 transition 的目標位置；`--m-swipe` 寫在 `.m-tab-bar` 自己身上，不寫 `.m-shell`

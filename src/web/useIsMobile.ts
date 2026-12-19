@@ -18,6 +18,8 @@ function wantsDesktop(): boolean {
 const MIN_REAL_WIDTH = 2;
 
 function compute(): boolean {
+  // 伺服器端渲染（測試用）沒有 window，當成電腦版。
+  if (typeof window === "undefined") return false;
   return window.innerWidth >= MIN_REAL_WIDTH && window.matchMedia(QUERY).matches && !wantsDesktop();
 }
 
