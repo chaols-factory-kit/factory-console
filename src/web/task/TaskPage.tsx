@@ -210,15 +210,13 @@ function TaskPageBody({
   glossary: GlossaryState;
   station: StepKey | "unknown" | null;
 }): ReactNode {
-  // 重新讀取換回來的那一筆（CacheNote 的「更新」）。
-  const [fresh, setFresh] = useState<Task | undefined>(undefined);
   // queue 的讀取結果：切走再切回「上線」不重讀。換任務整頁重掛，ref 跟著清掉。
   const queueCache = useRef<Held | null>(null);
   // PR 細節的讀取結果：切走再切回「實作」不重讀。
   const detailCache = useRef<HeldDetail | null>(null);
   // 右欄讀到的輪清單與正在跑的那一輪，中間共用，不另外請求。
   const [share, setShare] = useState<RunShare | null>(null);
-  const task = fresh !== undefined && fresh.number === listed.number ? fresh : listed;
+  const task = listed;
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
   const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : null;
@@ -269,7 +267,7 @@ function TaskPageBody({
   return (
       <article className="decide three-col" data-decide={task.number} data-station={selectedStation ?? selected}>
         <ThreeColHead task={task} repo={repo} />
-        <CacheNote task={task} now={now} onReloaded={setFresh} />
+        <CacheNote task={task} now={now} />
         <div className="three-col-body" data-task-station={selectedStation ?? selected}>
           <nav className="three-col-left" aria-label="步驟">
             <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />

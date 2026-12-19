@@ -73,7 +73,7 @@ const CASES: [string, ReactNode][] = [
   ["Reviewed", <Reviewed key="g" task={openOne} settings={settings} />],
   ["DispatchTrigger", <DispatchTrigger key="h" running={false} onRun={noop} />],
   ["DispatchView", <DispatchView key="i" run={null} onRun={noop} />],
-  ["CacheNote", <CacheNote key="j" task={cached} now="2026-12-12T01:00:00Z" onReloaded={noop} />],
+  ["CacheNote", <CacheNote key="j" task={cached} now="2026-12-12T01:00:00Z" />],
   ["ApprovalBar", <ApprovalBar key="k" feature={feature} onDone={noop} />],
   ["GateCard", <GateCard key="m" task={openOne} settings={settings} />],
   ["MobileAnswer", <MobileAnswer key="n" task={openOne} failure={null} number={openOne.number} />],

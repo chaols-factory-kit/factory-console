@@ -22,6 +22,9 @@ export function taskLoadUrl(number: number, search: string): string {
   if (/^\d{1,5}$/.test(slow)) parts.push(`seed-task-slow=${slow}`);
   const fail = params.get("seed-task-fail") ?? "";
   if (SEED_TASK_FAIL_VALUES.includes(fail)) parts.push(`seed-task-fail=${fail}`);
+  // 預覽情境：seed-cache 只放行整數。server 只在 seed 模式才讀它。
+  const cache = params.get("seed-cache") ?? "";
+  if (/^\d{1,9}$/.test(cache)) parts.push(`seed-cache=${cache}`);
   const base = `/api/tasks/${number}/load`;
   return parts.length === 0 ? base : `${base}?${parts.join("&")}`;
 }

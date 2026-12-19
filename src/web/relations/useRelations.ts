@@ -72,9 +72,12 @@ export function relationsUrl(search: string = globalThis.location?.search ?? "")
 }
 
 // 帶編號時讀那幾筆（server 的 numbers 路徑，不讀清單）；不帶就是輪詢那一條。
-export async function loadRelations(doFetch: typeof fetch = fetch, numbers?: number[]): Promise<RelationsState> {
+// fresh 只對一個編號：server 讀線上，失敗才退回快取。
+export async function loadRelations(doFetch: typeof fetch = fetch, numbers?: number[], fresh = false): Promise<RelationsState> {
   try {
-    const res = await doFetch(numbers === undefined ? relationsUrl() : `/api/relations?numbers=${numbers.join(",")}`);
+    const res = await doFetch(
+      numbers === undefined ? relationsUrl() : `/api/relations?numbers=${numbers.join(",")}${fresh && numbers.length === 1 ? "&fresh=1" : ""}`,
+    );
     const text = await res.text();
     if (!res.ok) return { phase: "failed", reason: `${res.status} ${text.slice(0, 500)}` };
     let parsed: unknown;
@@ -255,6 +258,10 @@ export function useClosedRelations(
   const busy = useRef(false);
   // key 換一次加一：舊 key 還在飛的請求回來，結果丟掉。
   const gen = useRef(0);
+  // 單筆任務頁（key 是 task:<n>）讀線上；已完成頁、規格頁不帶。
+  const fresh = key !== null && key.startsWith("task:");
+  const freshRef = useRef(fresh);
+  freshRef.current = fresh;
   // 這個 key 已經讀到的編號（整批回 ok 才算）。重讀只送不在裡面的。
   const done = useRef<Set<number>>(new Set());
   const failures = useRef(0);
@@ -269,7 +276,7 @@ export function useClosedRelations(
     for (let i = 0; i < all.length; i += NUMBERS_BATCH) {
       if (gen.current !== myGen) return null;
       const batch = all.slice(i, i + NUMBERS_BATCH);
-      const s = await loadRelations(fetch, batch);
+      const s = await loadRelations(fetch, batch, freshRef.current);
       if (gen.current !== myGen) return null;
       if (s.phase !== "loaded") {
         if (s.phase === "failed") reason = s.reason;

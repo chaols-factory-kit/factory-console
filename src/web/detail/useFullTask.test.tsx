@@ -180,6 +180,13 @@ describe("useFullTask", () => {
     expect(taskLoadUrl(5, "?seed-task-slow=abc&seed-task-fail=evil")).toBe("/api/tasks/5/load");
   });
 
+  it("預覽情境 seed-cache 帶給 /load，只放行整數", async () => {
+    const { taskLoadUrl } = await import("./useFullTask.ts");
+    expect(taskLoadUrl(113, "?seed-cache=113")).toBe("/api/tasks/113/load?seed-cache=113");
+    expect(taskLoadUrl(5, "?seed-task-slow=10&seed-cache=5")).toBe("/api/tasks/5/load?seed-task-slow=10&seed-cache=5");
+    expect(taskLoadUrl(5, "?seed-cache=abc")).toBe("/api/tasks/5/load");
+  });
+
   it("網路例外：reason 含例外訊息原文", async () => {
     stubFetch(() => {
       throw new Error("連不上");

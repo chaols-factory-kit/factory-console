@@ -4,7 +4,7 @@ import { taskHandling } from "../../shared/handling.ts";
 import { kindName } from "../../shared/kind-name.ts";
 import type { Task } from "../../shared/model.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
-import { minutesAgo } from "../detail/CacheNote.tsx";
+import { staleNote } from "../detail/CacheNote.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -87,9 +87,9 @@ export function MobileTaskHead({
         </UnstyledButton>
       </div>
       {SHOWCASE || !task.cached_at ? null : (
-        // 電腦版同一句。不放「更新」按鈕：它會送出請求，手機頁維持只讀。
+        // 電腦版同一句同一個條件。平常不寫。
         <p className="m-task-cache" role="status">
-          {minutesAgo(task.cached_at, now)} 分鐘前更新
+          {staleNote(task.cached_at, now)}
         </p>
       )}
       {moved === null ? null : <Moved number={task.number} to={moved} />}

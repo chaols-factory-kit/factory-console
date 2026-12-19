@@ -32,7 +32,7 @@
       {"name": "同時換框三筆", "how": "seed 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:move-three`", "from": "specs/task-move-flash/"},
       {"name": "整張產線圖沒有任務", "how": "seed 模式，網址加 ?seed-board=empty", "from": "specs/pipeline-map-empty-width/"},
       {"name": "只有下帶沒有任務", "how": "seed 模式，網址加 ?seed-board=bottom-empty", "from": "specs/pipeline-map-empty-width/"},
-      {"name": "任務是從快取讀的", "how": "seed 模式，網址加 ?seed-cache=<任務編號>，那一筆的 cached_at 是固定的過去時間", "from": "specs/github-read-cache/"},
+      {"name": "任務是從快取讀的", "how": "seed 模式，網址加 ?seed-cache=<任務編號>，開那一筆關掉的任務頁（桌面與手機）：頁面顯示「GitHub 讀不到，這是 N 分鐘前的資料」的提示，退回舊資料，沒有「更新」按鈕；沒帶參數的任務頁沒有這句", "from": "specs/github-read-cache/"},
       {"name": "鈴鐺：沒有通知", "how": "`seed` 模式，網址加 `?seed-notify=empty`，開鈴鐺：兩個分頁都寫空的", "from": "specs/bell-notifications/"},
       {"name": "鈴鐺：超過三頁", "how": "`seed` 模式，網址加 `?seed-notify=many`，開鈴鐺，在「全部」分頁一路捲到底再捲回頂端。`data-pages` 最多是 3", "from": "specs/bell-notifications/"},
       {"name": "鈴鐺：讀取失敗", "how": "`seed` 模式，網址加 `?seed-notify=fail`（第一頁失敗）或 `?seed-notify=fail-next`（捲到第二頁失敗），開鈴鐺", "from": "specs/bell-notifications/"},
