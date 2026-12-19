@@ -1,0 +1,21 @@
+# 實作任務 — mobile-station-drawer
+
+- [ ] 1. 手機開抽屜
+- [ ] 1.1 抽出共用的抽屜狀態，`Home` 改用
+  - 新增 `useStationDrawer` 與共用的 `BackCloses`，把 `Home` 裡的狀態與 effect 搬過去
+  - 可觀察完成狀態：`Home` 的既有測試全過，電腦版的開、換站、收起、Esc、點外面、捲動還原行為不變
+  - _Requirements: 2.3_
+  - _Boundary: 手機開抽屜_
+- [ ] 1.2 手機產線頁點框開抽屜
+  - `MobileLine` 用共用的狀態，開著時畫 `StationDrawer`、掛回上一頁關抽屜，拿掉圖下面的清單
+  - 手機寬度下 `.station-drawer` 蓋滿畫面
+  - 可觀察完成狀態：手機寬度的測試看到點框後有該站名的抽屜、抽屜裡是該站的卡片、沒任務的站寫「現在沒有任務」；點另一框內容換掉；圖下面沒有清單；回上一頁後抽屜不在、仍在產線頁；用關閉鈕關掉後 `history.length` 不增加；樣式檔有手機寬度蓋滿的規則
+  - 驗證站證據：手機寬度錄到抽屜從右邊滑進來、蓋滿畫面、回上一頁關掉
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2_
+  - _Boundary: 手機開抽屜_
+- [ ] 2. 清理
+- [ ] 2.1 刪沒人用的清單與說明
+  - 刪 `StationList.tsx`、`TaskLink` 與只為它們存在的測試；`CONTEXT.md` 刪「各站的框」；`blockHelpParse.test.ts` 不再要求那一節
+  - 可觀察完成狀態：專案裡搜不到 `StationList`、`TaskLink`、「各站的框」；全部測試與型別檢查過
+  - _Requirements: 3.1, 3.2, 3.3_
+  - _Boundary: 清理_
