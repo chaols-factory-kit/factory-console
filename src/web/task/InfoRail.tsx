@@ -16,8 +16,6 @@ import { formatTime } from "../time.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { RunRail, type RunShare } from "./run/RunRail.tsx";
 import { decisionLine } from "./decisionLine.ts";
-import { ReadingToc } from "./ReadingToc.tsx";
-import type { ReadingToc as ReadingTocState } from "./useReadingToc.ts";
 
 // PR 卡住：CI 紅了，或派工停手而且還沒合併。只看任務身上已有的欄位，不發請求。
 export function prStuck(task: Task, pull: PullRequest): boolean {
@@ -78,10 +76,8 @@ export function InfoRail({
   queueCache,
   selectedStation = null,
   run,
-  toc,
   onShare,
 }: {
-  toc?: ReadingTocState;
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
@@ -100,7 +96,6 @@ export function InfoRail({
   const labelEvents = task.label_events ?? [];
   return (
     <div className="info-rail">
-      {toc === undefined ? null : <ReadingToc toc={toc} />}
       <Block name="task" title="這筆任務">
         <dl className="info-facts">
           <dt>等級</dt>

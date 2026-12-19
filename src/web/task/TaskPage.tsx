@@ -31,6 +31,10 @@ import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
 import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
+import { ReadingToc } from "./ReadingToc.tsx";
+
+// 有浮動目錄的步驟：內文、需求、設計、實作、審查。
+const TOC_STEPS: ReadonlySet<StepKey> = new Set<StepKey>(["body", "spec-requirements", "spec-design", "implement", "review"]);
 import { stationOfStep } from "./stepHref.ts";
 import { StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
@@ -275,6 +279,7 @@ function TaskPageBody({
             <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
           </nav>
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+            {run === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selectedStation === null ? (
@@ -309,7 +314,6 @@ function TaskPageBody({
           </ReadingScope>
           <InfoToggle>
             <InfoRail
-              toc={toc}
               task={task}
               tasks={tasks}
               relation={relation}

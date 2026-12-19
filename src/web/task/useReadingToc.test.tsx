@@ -101,27 +101,67 @@ describe("useReadingToc", () => {
   });
 });
 
-describe("ReadingToc", () => {
-  it("三個以上才畫，現在讀到的那一項有 aria-current=location", async () => {
-    await mount(<Both html="<h2>甲</h2><h2>乙</h2><h2>丙</h2>" />);
-    const items = [...document.querySelectorAll(".reading-toc-item")];
-    expect(items.length).toBe(3);
-    expect(items[0]!.getAttribute("aria-current")).toBe("location");
-    expect(items[1]!.getAttribute("aria-current")).toBeNull();
-  });
+const THREE = "<h2>甲</h2><h2>乙</h2><h2>丙</h2>";
+const button = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-toc-button]");
+const items = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".reading-toc-item")];
+const open = (): Promise<void> => act(async () => button()!.click());
 
-  it("兩個標題目錄不畫", async () => {
+describe("ReadingToc 浮動按鈕", () => {
+  it("標題三個以下不出現", async () => {
     await mount(<Both html="<h2>甲</h2><h2>乙</h2>" />);
-    expect(document.querySelector('[data-info="toc"]')).toBeNull();
+    expect(button()).toBeNull();
   });
 
-  it("點一項呼叫 scrollIntoView", async () => {
-    await mount(<Both html="<h2>甲</h2><h2>乙</h2><h2>丙</h2>" />);
+  it("按鈕沒有「目錄」字樣，有 aria-label 與 title；選單預設關著", async () => {
+    await mount(<Both html={THREE} />);
+    const b = button()!;
+    expect(b.textContent).not.toContain("目錄");
+    expect(b.getAttribute("aria-label")).toBe("目錄");
+    expect(b.getAttribute("title")).toBe("目錄");
+    expect(items().length).toBe(0);
+  });
+
+  it("點開選單標出現在讀到哪一項", async () => {
+    await mount(<Both html={THREE} />);
+    await open();
+    expect(items().length).toBe(3);
+    expect(items()[0]!.getAttribute("aria-current")).toBe("location");
+    expect(items()[1]!.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("點項目後捲過去並關閉", async () => {
+    await mount(<Both html={THREE} />);
+    await open();
     let hit = "";
     Element.prototype.scrollIntoView = function (this: Element) {
       hit = this.textContent ?? "";
     };
-    await act(async () => (document.querySelectorAll<HTMLElement>(".reading-toc-item")[1]!).click());
+    await act(async () => items()[1]!.click());
     expect(hit).toBe("乙");
+    expect(items().length).toBe(0);
+  });
+
+  it("Esc 關閉", async () => {
+    await mount(<Both html={THREE} />);
+    await open();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(items().length).toBe(0);
+  });
+
+  it("點外面關閉", async () => {
+    await mount(<Both html={THREE} />);
+    await open();
+    await act(async () => {
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(items().length).toBe(0);
+  });
+
+  it("收合的 details 裡的標題不在選單裡", async () => {
+    await mount(<Both html={`${THREE}<details><summary>x</summary><h3>藏</h3></details><details open><h3>開</h3></details>`} />);
+    await open();
+    expect(items().map((i) => i.textContent)).toEqual(["甲", "乙", "丙", "開"]);
   });
 });
