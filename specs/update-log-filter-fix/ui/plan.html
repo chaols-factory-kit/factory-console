@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>更新日誌：篩選與 +N 方案</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 0; padding: 16px; color: #1a1b1e; background: #fff; }
+  h2 { font-size: 14px; margin: 24px 0 8px; color: #667079; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; position: relative; }
+  .seg { display: inline-flex; }
+  .seg button { height: 34px; border: 1px solid #e3e6ea; background: #fff; padding: 0 12px; font: inherit; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+  .seg button:first-child { border-radius: 8px 0 0 8px; }
+  .seg button + button { margin-left: -1px; border-radius: 0 8px 8px 0; }
+  .seg button[aria-expanded="true"] { background: #efe9ff; border-color: #7048e8; position: relative; z-index: 1; }
+  .seg em { font-style: normal; background: #efe9ff; border-radius: 5px; padding: 0 7px; font-size: 12px; }
+  .seg { position: relative; }
+  .pop { position: absolute; top: 40px; left: 0; z-index: 5; width: max-content; min-width: 210px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.14); padding: 6px; }
+  .pop label { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; white-space: nowrap; }
+  .pop label span { flex: 1; }
+  .pop i { font-style: normal; color: #667079; font-variant-numeric: tabular-nums; margin-left: 24px; }
+  .pop[hidden] { display: none; }
+  input[type=search] { height: 34px; width: 160px; border: 1px solid #e3e6ea; border-radius: 8px; padding: 0 12px; font: inherit; }
+  .thumbs { display: flex; gap: 6px; }
+  .t { width: 72px; height: 45px; border-radius: 6px; border: 1px solid #e3e6ea; background: #f5f6f8; flex: none; }
+  .t.more { width: 44px; display: flex; align-items: center; justify-content: center; color: #667079; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .frame { max-width: 1000px; }
+  .phone { max-width: 390px; border: 1px dashed #c9ced4; padding: 12px; }
+</style>
+</head>
+<body>
+<p>純草圖，假資料。點「類型」或「證據」：一次只開一個，另一個收起來。</p>
+
+<h2>電腦（1440 寬）</h2>
+<div class="frame">
+  <div class="bar">
+    <div class="seg">
+      <button type="button" aria-expanded="false" data-m="k">類型</button>
+      <button type="button" aria-expanded="false" data-m="e">證據<em>有錄影、有截圖</em></button>
+      <div class="pop" id="k" hidden>
+        <label><input type="checkbox"><span>功能</span><i>128</i></label>
+        <label><input type="checkbox"><span>修錯</span><i>41</i></label>
+        <label><input type="checkbox"><span>文案</span><i>9</i></label>
+      </div>
+      <div class="pop" id="e" hidden>
+        <label><input type="checkbox"><span>有截圖</span><i>96</i></label>
+        <label><input type="checkbox"><span>有錄影</span><i>55</i></label>
+        <label><input type="checkbox"><span>沒有證據</span><i>1234</i></label>
+      </div>
+    </div>
+    <input type="search" placeholder="搜尋">
+  </div>
+  <h2>縮圖最後一格「+N」（格內上下左右置中；一位數、兩位數、三位數）</h2>
+  <div class="thumbs"><div class="t"></div><div class="t"></div><div class="t more">+3</div></div>
+  <div class="thumbs" style="margin-top:6px"><div class="t"></div><div class="t"></div><div class="t more">+28</div></div>
+  <div class="thumbs" style="margin-top:6px"><div class="t"></div><div class="t"></div><div class="t more">+120</div></div>
+</div>
+
+<h2>手機（390 寬）：選單寬度跟著字，不夠就用整排的寬，不擠成一字一行</h2>
+<div class="phone">
+  <div class="bar">
+    <div class="seg">
+      <button type="button" aria-expanded="false" data-m="k2">類型</button>
+      <button type="button" aria-expanded="false" data-m="e2">證據</button>
+      <div class="pop" id="k2" hidden>
+        <label><input type="checkbox"><span>功能</span><i>128</i></label>
+        <label><input type="checkbox"><span>修錯</span><i>41</i></label>
+        <label><input type="checkbox"><span>文案</span><i>9</i></label>
+      </div>
+      <div class="pop" id="e2" hidden>
+        <label><input type="checkbox"><span>有截圖</span><i>96</i></label>
+        <label><input type="checkbox"><span>有錄影</span><i>55</i></label>
+        <label><input type="checkbox"><span>沒有證據</span><i>1234</i></label>
+      </div>
+    </div>
+    <input type="search" placeholder="搜尋">
+  </div>
+  <div style="height:150px"></div>
+</div>
+
+<script>
+  document.querySelectorAll('.seg').forEach(function (seg) {
+    var btns = seg.querySelectorAll('button');
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.m;
+        var opening = b.getAttribute('aria-expanded') !== 'true';
+        btns.forEach(function (o) {
+          o.setAttribute('aria-expanded', 'false');
+          seg.querySelector('#' + o.dataset.m).hidden = true;
+        });
+        if (opening) { b.setAttribute('aria-expanded', 'true'); seg.querySelector('#' + id).hidden = false; }
+      });
+    });
+  });
+</script>
+</body>
+</html>
