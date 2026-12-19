@@ -1314,6 +1314,9 @@
   flex: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  /* 英文小寫的中線比框的中線低約 2px，往下推 1px 取中間。 */
+  transform: translateY(1px);
   margin-right: 6px;
   padding: 3px 6px;
   border-radius: 4px;
