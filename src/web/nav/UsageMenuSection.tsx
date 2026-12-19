@@ -6,6 +6,16 @@ import { usageMenuModel, type MeterRow, type Tone } from "./usageMenuModel.ts";
 
 const COLOR: Record<Tone, string> = { normal: "blue", warn: "yellow", full: "red", stale: "orange" };
 
+// 讀取時已知的：六行的名稱與哪幾行有條。只有數值與條是未知的。
+export const LOADING_ROWS: readonly (readonly [string, string, boolean])[] = [
+  ["workers", "工人", true],
+  ["rest", "REST", true],
+  ["graphql", "GraphQL", true],
+  ["cpu", "CPU", true],
+  ["memory", "記憶體", true],
+  ["claude", "Claude 今日", false],
+];
+
 function Meter({ row }: { row: MeterRow }): ReactNode {
   const val = (
     <span className={`usage-val usage-${row.failed ? "failed" : row.tone}`} tabIndex={0} title={row.tip === "" ? undefined : row.tip}>
@@ -38,12 +48,13 @@ export function UsageMenuSection({ state }: { state: UsageState }): ReactNode {
           </span>
         </div>
         <div role="status" aria-label="讀取中" data-usage="loading">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="usage-row">
+          {LOADING_ROWS.map(([key, name, hasBar]) => (
+            <div key={key} className="usage-row" data-usage={key}>
               <div className="usage-line">
-                <Skel shape="pill" w={40} h={12} />
+                <span className="usage-name">{name}</span>
                 <Skel shape="pill" w={64} h={12} />
               </div>
+              {hasBar ? <Skel shape="pill" w="100%" h={6} /> : null}
             </div>
           ))}
         </div>

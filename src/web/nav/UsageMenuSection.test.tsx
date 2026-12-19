@@ -75,6 +75,12 @@ describe("UsageMenuSection", () => {
     expect(a.querySelector('[role="status"]')!.getAttribute("aria-label")).toBe("讀取中");
     expect(a.querySelector('[role="status"] .skel')).not.toBeNull();
     expect(a.textContent).not.toContain("讀取中");
+    // 名稱已知，直接寫出來；數值與條才是占位塊
+    expect([...a.querySelectorAll(".usage-name")].map((e) => e.textContent)).toEqual(["工人", "REST", "GraphQL", "CPU", "記憶體", "Claude 今日"]);
+    for (const k of ["workers", "rest", "graphql", "cpu", "memory"]) {
+      expect(a.querySelectorAll(`[data-usage="${k}"] .skel`).length, k).toBe(2);
+    }
+    expect(a.querySelectorAll('[data-usage="claude"] .skel').length).toBe(1);
     expect(a.querySelectorAll('[role="progressbar"]').length).toBe(0);
     const b = await mount(<UsageMenuSection state={{ usage: null, stale: true }} />);
     expect(b.querySelector('[data-usage="status"]')!.textContent).toBe("讀取失敗");
