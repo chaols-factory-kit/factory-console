@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
+import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
 import { headingId } from "./docs/titles.ts";
 
 // 任務內文、留言、風險說明、證據都經這裡畫。
@@ -41,6 +42,8 @@ const VIDEO = /\.(webm|mp4)$/i;
 
 const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay];
 const PLAIN_PLUGINS = [remarkGfm];
+const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks];
+const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks];
 
 const isMermaid = (el: unknown): el is ReactElement<{ className?: string; children?: ReactNode }> =>
   isValidElement(el) && /\blanguage-mermaid\b/.test((el.props as { className?: string }).className ?? "");
@@ -70,23 +73,26 @@ function CellCode({ className, children: kids }: { className?: string; children?
 
 // spec：規格文件才傳。範本英文標題換中文、驗收條件編號；任務內文、留言不傳，不被改字。
 // shortPaths：表格儲存格裡的路徑只顯示檔名，title 放完整路徑。預設不改。
+// taskLinks：純文字裡的 #123 變成 #/task/123 的連結。預設不開。
 export function Text({
   children,
   pull,
   spec,
   shortPaths = false,
+  taskLinks = false,
 }: {
   children: string;
   pull?: number;
   spec?: boolean;
   shortPaths?: boolean;
+  taskLinks?: boolean;
 }): ReactNode {
   const clobberPrefix = `${useId()}-`;
   return (
     <div className="text">
       <Markdown
         remarkRehypeOptions={{ clobberPrefix }}
-        remarkPlugins={spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
+        remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
         components={{
           ...(spec
             ? { h1: heading(1), h2: heading(2), h3: heading(3), h4: heading(4) }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Task } from "../../shared/model.ts";
 import { clickable, taskSteps, type StepStatus } from "./steps.ts";
 import { stationStates } from "../../shared/task-stations.ts";
+import { taskKind } from "./taskKind.ts";
 
 const NOW = "2026-12-17T10:10:00Z";
 
@@ -133,7 +134,7 @@ describe("taskSteps：其他規則", () => {
   });
   it("子任務 K／N 寫進 note", () => {
     const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
-    const steps = taskSteps(t, null, [kid(true), kid(false, true)], withUi, NOW);
+    const steps = taskSteps(t, null, [kid(true), kid(false, true)], withUi, NOW, "unknown");
     expect(stepOf(steps, "implement").note).toContain("子任務 1／2");
     expect(stepOf(steps, "implement").note).toContain("1 個在跑");
   });
@@ -167,7 +168,7 @@ describe("taskSteps：其他規則", () => {
   });
   it("主任務的實作、審查、驗證可以點，說明文字不變", () => {
     const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
-    const steps = taskSteps(t, null, [kid(true), kid(false, true)], withUi, NOW);
+    const steps = taskSteps(t, null, [kid(true), kid(false, true)], withUi, NOW, "unknown");
     for (const k of ["implement", "review", "verify"]) {
       expect(stepOf(steps, k).selectable).toBe(true);
       expect(stepOf(steps, k).status).toBe("skipped");
@@ -178,7 +179,7 @@ describe("taskSteps：其他規則", () => {
   });
   it("子任務全部上線：三站仍是走過，也能點", () => {
     const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
-    const steps = taskSteps(t, null, [kid(true), kid(true)], withUi, NOW);
+    const steps = taskSteps(t, null, [kid(true), kid(true)], withUi, NOW, "unknown");
     expect(stepOf(steps, "review").status).toBe("walked");
     expect(stepOf(steps, "review").selectable).toBe(true);
   });
@@ -186,8 +187,61 @@ describe("taskSteps：其他規則", () => {
     const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格" });
     const states = stationStates(t, null).stations;
     expect(states.every((s) => !s.byChildren)).toBe(true);
-    const steps = taskSteps(t, null, [], withUi, NOW);
+    const steps = taskSteps(t, null, [], withUi, NOW, "unknown");
     for (const k of ["implement", "review", "verify"]) expect(stepOf(steps, k).selectable).toBe(false);
+  });
+});
+
+describe("taskSteps：依任務種類列步驟", () => {
+  const keys = (steps: ReturnType<typeof taskSteps>): string[] => steps.map((s) => s.key).filter((k) => !k.startsWith("spec-"));
+  const WALKED = ["分辨", "規格"];
+
+  it("主任務：內文、分辨、規格、子任務、上線", () => {
+    const t = task({ visited: WALKED, current: "規格", box: "規格", awaiting_children: true });
+    const steps = taskSteps(t, null, [kid(true), kid(false)], withUi, NOW);
+    expect(keys(steps)).toEqual(["body", "triage", "spec", "subtasks", "ship"]);
+    expect(stepOf(steps, "subtasks").selectable).toBe(true);
+    expect(stepOf(steps, "subtasks").note).toBe("子任務 1／2");
+  });
+  it("子任務：內文、實作、審查、驗證、上線", () => {
+    const t = task({ visited: ["實作"], current: "實作", box: "實作" });
+    const steps = taskSteps(t, { number: 9 } as Task, [], null, NOW);
+    expect(keys(steps)).toEqual(["body", "implement", "review", "verify", "ship"]);
+  });
+  it("簡單任務：全列，規格寫跳過", () => {
+    const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
+    const steps = taskSteps(t, null, [], null, NOW);
+    expect(keys(steps)).toEqual(["body", "triage", "spec", "implement", "review", "verify", "ship"]);
+    expect(stepOf(steps, "spec").note).toBe("簡單任務，跳過");
+  });
+  it("不知道種類：全部列", () => {
+    const t = task({ visited: ["分辨"], current: "分辨", box: "分辨" });
+    expect(keys(taskSteps(t, null, [], null, NOW))).toEqual(["body", "triage", "spec", "implement", "review", "verify", "ship"]);
+  });
+  it("走過的步驟一律列", () => {
+    const t = task({ visited: ["分辨", "規格", "實作"], current: "實作", box: "實作", awaiting_children: true });
+    const steps = taskSteps(t, null, [kid(false)], withUi, NOW);
+    expect(keys(steps)).toContain("implement");
+    const child = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
+    expect(keys(taskSteps(child, { number: 9 } as Task, [], null, NOW))).toContain("triage");
+  });
+});
+
+describe("taskKind", () => {
+  it("四種結果", () => {
+    expect(taskKind(task({ visited: ["規格"] }), null, [])).toBe("parent");
+    expect(taskKind(task(), null, [kid(false)])).toBe("parent");
+    expect(taskKind(task(), { number: 9 } as Task, [])).toBe("child");
+    expect(taskKind(task({ visited: ["實作"] }), null, [])).toBe("simple");
+    expect(taskKind(task(), null, [])).toBe("unknown");
+  });
+  it("關係還沒讀到：不是主任務就是 unknown", () => {
+    expect(taskKind(task({ visited: ["分辨", "實作"] }), null, [], false)).toBe("unknown");
+    expect(taskKind(task({ visited: ["規格"] }), null, [], false)).toBe("parent");
+  });
+  it("貼著 fac-ready 且不是子任務是簡單任務", () => {
+    const t = { ...task(), status_labels: ["fac-ready"] } as Task;
+    expect(taskKind(t, null, [])).toBe("simple");
   });
   it("跑了多久寫進 note", () => {
     const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作", state: "running", since: "2026-12-17T10:05:00Z" });

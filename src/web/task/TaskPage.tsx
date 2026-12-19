@@ -233,7 +233,8 @@ function TaskPageBody({
   const current: StationKey = statusWaiting ?? states.current;
 
   const specFiles = spec.phase === "loaded" ? spec.feature : spec.phase === "loading" || spec.phase === "idle" ? "loading" : null;
-  const steps = useMemo(() => taskSteps(task, parent, kids, specFiles, now), [task, parent, kids, specFiles, now]);
+  // 依種類列步驟要等「子任務」步驟的內容接上（第 5 塊）才套用，這一塊先全部列。
+  const steps = useMemo(() => taskSteps(task, parent, kids, specFiles, now, "unknown"), [task, parent, kids, specFiles, now]);
 
   // 選中的步驟由網址決定。沒帶、認不得、指到不能選的步驟，都開現在的站。
   const requested = station !== null && station !== "unknown" ? steps.find((s) => s.key === station) : undefined;

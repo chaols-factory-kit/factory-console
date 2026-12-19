@@ -96,7 +96,7 @@ function TaskBody({
   const kids = useMemo(() => (childNumbers ?? []).flatMap((n) => tasks.find((t) => t.number === n) ?? []), [childNumbers, tasks]);
   const states = useMemo(() => stationStates(task, parent, kids), [task, parent, kids]);
   const current: StationKey = states.stations.find((s) => s.status === "waiting")?.key ?? states.current;
-  const steps = useMemo(() => taskSteps(task, parent, kids, null, now), [task, parent, kids, now]);
+  const steps = useMemo(() => taskSteps(task, parent, kids, null, now, "unknown"), [task, parent, kids, now]);
   // 選著哪一步：一定有一站。一進頁面是等你決定的站。按另一步換過去，按已選著的不變。不寫進網址。
   const [selected, setSelected] = useState<StepKey>(() => initialStep(task, steps, states));
   const stepperRef = useRef<HTMLDivElement | null>(null);
