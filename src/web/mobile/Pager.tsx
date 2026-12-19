@@ -50,13 +50,14 @@ export function Pager({
   const order = orderOf(skipWaiting);
   const { prev, next } = neighborsOf(tab, skipWaiting);
   const outerNotice = useRelationsNotice();
-  const [settling, setSettling] = useState<-1 | 0 | 1 | null>(null);
+  // 帶出處分頁：只有 from === tab 才算數。網址換掉的那一次 render 就是靜止位置，不等 effect。
+  const [settlingState, setSettling] = useState<{ from: Tab; delta: -1 | 0 | 1 } | null>(null);
+  const settling = settlingState !== null && settlingState.from === tab ? settlingState.delta : null;
   const timer = useRef<number | null>(null);
-  const settleTab = useRef<Tab | null>(null);
 
-  // 換頁完成（分頁變了）就回到靜止位置，不帶動畫。
-  useEffect(() => {
-    setSettling(null);
+  // 只做清理：把已經過期的 settling 丟掉。歸零靠上面的判斷，不靠它。
+  useLayoutEffect(() => {
+    setSettling((s) => (s !== null && s.from !== tab ? null : s));
   }, [tab]);
 
   useEffect(
@@ -77,15 +78,14 @@ export function Pager({
     (delta: -1 | 0 | 1) => {
       const target = delta === -1 ? prev : delta === 1 ? next : null;
       if (delta === 0 || target === null) {
-        setSettling(0);
+        setSettling({ from: tab, delta: 0 });
         return;
       }
       if (prefersReducedMotion()) {
         go(target);
         return;
       }
-      settleTab.current = tab;
-      setSettling(delta);
+      setSettling({ from: tab, delta });
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
         timer.current = null;
@@ -141,7 +141,7 @@ export function Pager({
     }
     shell?.removeAttribute("data-dragging");
     let swipe = 0;
-    if ((settling === 1 || settling === -1) && settleTab.current === tab) {
+    if (settling === 1 || settling === -1) {
       const to = settling === 1 ? next : prev;
       swipe = settling * (to === null ? 1 : Math.abs(TAB_ORDER.indexOf(to) - TAB_ORDER.indexOf(tab)));
     }
