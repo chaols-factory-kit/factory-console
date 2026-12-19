@@ -25,6 +25,7 @@ import type { PlansResponse } from "../../shared/annotate.ts";
 import { listPlans } from "../annotate/plans.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
 import type { UpdateLogItem, UpdateLogResponse } from "../../shared/update-log.ts";
+import { isRecording, isSkipped, latestRound } from "../evidence/layout.ts";
 import { composeUpdateLog, evidencePullNumbers } from "../update-log/update-log.ts";
 import { createSeedRefreshing } from "../update-log/seed-refreshing.ts";
 import { createUpdateLogSnapshot, type UpdateLogStore } from "../update-log/snapshot.ts";
@@ -242,13 +243,27 @@ const EVIDENCE_KIND: Record<string, "image" | "video"> = {
   ".mp4": "video",
 };
 
-// 證據區要畫的檔案：只留 shots/ 與 run1/ 底下的圖片與錄影，-diff.png 排最前，其餘照名稱。
-export function toEvidenceIndex(files: { name: string }[]): EvidenceIndexResponse {
+// 證據區要畫的檔案：用放法規則取最新一輪，留 shots/、run1/ 底下的圖片與錄影，以及方案圖（plan-*.png）。
+// run1/ 子資料夾裡的圖只留 -diff.png。-diff.png 排最前，其餘照名稱。
+export function toEvidenceIndex(files: EvidenceFile[]): EvidenceIndexResponse {
   const out: EvidenceIndexResponse["files"] = [];
-  for (const { name } of files) {
-    if (!name.startsWith("shots/") && !name.startsWith("run1/")) continue;
-    const kind = EVIDENCE_KIND[extname(name).toLowerCase()];
-    if (kind) out.push({ name, kind });
+  for (const { file, rel } of latestRound(files).files) {
+    if (isSkipped(rel)) continue;
+    const base = rel[rel.length - 1] ?? "";
+    const kind = EVIDENCE_KIND[extname(base).toLowerCase()];
+    if (!kind) continue;
+    const top = rel[0]?.toLowerCase();
+    const lower = base.toLowerCase();
+    let keep = false;
+    if (rel.length === 1) {
+      keep = kind === "image" && lower.startsWith("plan-");
+    } else if (top === "shots") {
+      keep = true;
+    } else if (top === "run1") {
+      if (rel.length === 2) keep = true;
+      else keep = kind === "video" ? isRecording(rel) : lower.endsWith("-diff.png");
+    }
+    if (keep) out.push({ name: file.name, kind });
   }
   const diff = (n: string): number => (n.endsWith("-diff.png") ? 0 : 1);
   out.sort((a, b) => diff(a.name) - diff(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

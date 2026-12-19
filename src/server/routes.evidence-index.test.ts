@@ -42,6 +42,28 @@ describe("GET /api/pulls/:number/evidence-index", () => {
     expect(body.files.map((x) => x.name)).toEqual(["shots/a.png"]);
   });
 
+  it("新放法：commit 資料夾底下的截圖與子資料夾錄影列出，只列最新一個 commit", async () => {
+    const m = (name: string, mtime: number) => ({ name, size: 1, mtime });
+    const app = make(async () => [
+      m("aaaaaaa/shots/old.png", 1),
+      m("bbbbbbb/shots/a.png", 5),
+      m("bbbbbbb/run1/t/video.webm", 5),
+      m("bbbbbbb/run1/t/a-diff.png", 5),
+      m("bbbbbbb/run1/t/a-actual.png", 5),
+      m("bbbbbbb/run1/t/a-expected.png", 5),
+      m("bbbbbbb/run2/t/video.webm", 5),
+      m("bbbbbbb/script/x.png", 5),
+      m("bbbbbbb/plan-home.png", 5),
+    ]);
+    const body = (await (await get(app, "/api/pulls/5/evidence-index")).json()) as { files: { name: string }[] };
+    expect(body.files.map((x) => x.name)).toEqual([
+      "bbbbbbb/run1/t/a-diff.png",
+      "bbbbbbb/plan-home.png",
+      "bbbbbbb/run1/t/video.webm",
+      "bbbbbbb/shots/a.png",
+    ]);
+  });
+
   it("沒有檔案回空的 files", async () => {
     const app = make(async () => []);
     const res = await get(app, "/api/pulls/5/evidence-index");
