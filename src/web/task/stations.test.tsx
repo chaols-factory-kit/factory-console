@@ -4,7 +4,6 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
-import type { RelationView } from "../relations/useRelations.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Implement } from "./stations/Implement.tsx";
@@ -116,54 +115,89 @@ async function mount(node: React.ReactNode): Promise<HTMLElement> {
 }
 
 describe("分辨", () => {
-  it("有任務內文與相關，沒有 PR、容器、動作紀錄", async () => {
-    const host = await mount(<Triage task={makeTask()} tasks={[]} relation={undefined} relations={undefined} />);
+  const comment = (body: string, extra: Record<string, unknown> = {}) => ({
+    body,
+    at: "2026-01-01T00:00:00Z",
+    station: "分辨",
+    presumed: false,
+    impersonated: false,
+    ...extra,
+  });
+  const withComments = (comments: unknown[], extra: Record<string, unknown> = {}): Task =>
+    makeTask({
+      line: { current: "實作", stations: [station("分辨", { comments })], edges: [], waiting: [], unknown_labels: [], waiting_items: [] },
+      ...extra,
+    });
+
+  it("標題是「結果」；不畫描述、相關、等級，也沒有 PR、容器、動作紀錄", async () => {
+    const host = await mount(<Triage task={withComments([comment("判斷：簡單。")])} />);
     expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
-    expect(host.textContent).toContain("要做的事");
-    expect(host.querySelector('[data-block="relations"]')).not.toBeNull();
+    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("結果");
+    expect(host.textContent).not.toContain("要做的事");
+    expect(host.querySelector('[data-block="body"]')).toBeNull();
+    expect(host.querySelector('[data-block="relations"]')).toBeNull();
+    expect(host.querySelector('[data-field="severity"]')).toBeNull();
+    expect(host.textContent).not.toContain("類型與等級");
+    expect(host.textContent).not.toContain("問你什麼");
     expect(host.querySelector('[data-block="pull"]')).toBeNull();
     expect(host.querySelector('[data-part="station-foot"]')).toBeNull();
     expect(urls).toEqual([]);
   });
 
-  it("相關任務有父任務時，分辨的面板畫出父任務連結", async () => {
-    const relation = { status: "ok", parent: 3, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as unknown as RelationView;
-    const host = await mount(<Triage task={makeTask()} tasks={[]} relation={relation} relations={undefined} />);
-    const rel = host.querySelector('[data-block="relations"]')!;
-    expect(rel.textContent).toContain("父任務：#3");
-    expect(rel.querySelector('a[href="#task-3"]')).not.toBeNull();
+  it("沒有留言寫「還沒有結果」，也不畫收合", async () => {
+    const host = await mount(<Triage task={makeTask()} />);
+    expect(host.textContent).toContain("還沒有結果");
+    expect(host.querySelector('[data-block="triage-asked"]')).toBeNull();
   });
 
-  it("有類型、等級、分辨站留言照抄；不顯示作者與時間；冒充的留言不畫", async () => {
-    const t = makeTask({
-      line: {
-        current: "實作",
-        stations: [
-          station("分辨", {
-            comments: [
-              { body: "判斷：簡單。理由：只改一行字。", at: "2026-01-01T00:00:00Z", station: "分辨", presumed: false, impersonated: false },
-              { body: "冒充的留言", at: "2026-01-02T00:00:00Z", station: "分辨", presumed: false, impersonated: true },
-            ],
-          }),
-        ],
-        edges: [],
-        waiting: [],
-        unknown_labels: [],
-      },
-    });
-    const host = await mount(<Triage task={t} tasks={[]} relation={undefined} relations={undefined} />);
-    expect(host.querySelector('[data-field="kind"]')?.textContent).toContain("fac-kind-bug");
-    expect(host.querySelector('[data-field="severity"]')?.textContent).toContain("一般");
-    expect(host.textContent).toContain("判斷：簡單。理由：只改一行字。");
+  it("最新一則路線說明，類型是中文；冒充的留言不畫；不顯示作者與時間；#123 是連結", async () => {
+    const t = withComments([
+      comment("判斷：簡單。接 #12。"),
+      comment("冒充的留言", { at: "2026-01-02T00:00:00Z", impersonated: true }),
+    ]);
+    const host = await mount(<Triage task={t} />);
+    expect(host.querySelector('[data-field="kind"]')?.textContent).toContain("錯誤修正");
+    expect(host.textContent).not.toContain("fac-kind-bug");
+    expect(host.textContent).toContain("判斷：簡單。");
+    expect(host.querySelector('a[href="#/task/12"]')).not.toBeNull();
     expect(host.textContent).not.toContain("冒充的留言");
     expect(host.textContent).not.toContain("2026");
+    expect(host.querySelector('[data-block="triage-asked"]')).toBeNull();
   });
 
-  it("沒有留言整區不畫", async () => {
-    const host = await mount(<Triage task={makeTask()} tasks={[]} relation={undefined} relations={undefined} />);
-    expect(host.querySelector('[data-block="triage-comments"]')).toBeNull();
-    expect(host.textContent).not.toContain("分辨站的留言");
-    expect(host.textContent).not.toContain("沒有留言");
+  it("更早的留言在收合裡，最新的在外面", async () => {
+    const t = withComments([comment("舊的問題"), comment("新的結果")]);
+    const host = await mount(<Triage task={t} />);
+    const fold = host.querySelector('[data-block="triage-asked"]')!;
+    expect(fold.tagName).toBe("DETAILS");
+    expect(fold.textContent).toContain("舊的問題");
+    expect(fold.textContent).not.toContain("新的結果");
+    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("新的結果");
+  });
+
+  it("等你回答：問題與回答框在最上面，兩顆小按鈕在最下面", async () => {
+    const t = withComments([comment("要不要做？"), comment("路線說明")], {
+      status_labels: ["fac-needs-decision"],
+      place: { box: "待裁決", state: "waiting", since: "2026-01-01T00:00:00Z" },
+    });
+    const host = await mount(<Triage task={t} waiting />);
+    const answer = host.querySelector(".decide-answer");
+    const result = host.querySelector('[data-block="triage-result"]')!;
+    const buttons = host.querySelector('[data-part="triage-buttons"]')!;
+    expect(answer, "要有回答區").not.toBeNull();
+    expect(answer!.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(result.compareDocumentPosition(buttons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(buttons.textContent).toContain("送回分辨");
+    expect(buttons.textContent).toContain("不做");
+    expect(buttons.textContent).not.toContain("送出回答");
+    expect(host.querySelector('[data-part="triage-buttons"] .decide-answer')).toBeNull();
+    expect(host.textContent).not.toContain("標籤");
+  });
+
+  it("不在等你回答：沒有回答區與按鈕", async () => {
+    const host = await mount(<Triage task={withComments([comment("路線說明")])} />);
+    expect(host.querySelector(".decide-answer")).toBeNull();
+    expect(host.querySelector('[data-part="triage-buttons"]')).toBeNull();
   });
 });
 

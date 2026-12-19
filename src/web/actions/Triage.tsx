@@ -160,18 +160,22 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
   );
 }
 
-function Decide({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
+// section：answer 只畫題目與回答框；buttons 只畫兩顆小按鈕；all 全畫。
+function Decide({ task, onDone, section }: { task: Task; onDone: (() => void) | undefined; section: "all" | "answer" | "buttons" }): ReactNode {
   const { pending, error, send } = useSend(onDone);
   const parked = useMemo(() => parseDecision(task).parked, [task]);
+  const answer = section !== "buttons" && !parked ? <DecideAnswer task={task} onDone={onDone} /> : null;
+  if (section === "answer") return answer === null ? null : <div className="decide">{answer}</div>;
   return (
     <div className="decide">
-      <h4>待決定</h4>
-      {parked ? null : <DecideAnswer task={task} onDone={onDone} />}
+      {section === "all" ? <h4>待決定</h4> : null}
+      {answer}
       {DECISION_OPTIONS.map((o) => (
         <Button
           key={o}
           type="button"
           variant="default"
+          size={section === "buttons" ? "compact-xs" : undefined}
           disabled={pending}
           onClick={() => void send(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels })}
         >
@@ -185,15 +189,17 @@ function Decide({ task, onDone }: { task: Task; onDone: (() => void) | undefined
 
 // 分辨站的面板：回答、決定、改判。只有開著的任務有。
 // part：decide 只畫回答與待決定；other 只畫改判狀態與改判類型；不帶就是兩個都畫。
-export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void; part?: "decide" | "other" }): ReactNode {
+// answer 只畫問題與回答框（待決定的兩顆按鈕不畫）；buttons 只畫待決定的兩顆小按鈕。分辨站結果頁把兩個拆開放上下。
+export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void; part?: "decide" | "other" | "answer" | "buttons" }): ReactNode {
   if (SHOWCASE || task.state !== "open" || task.line.anomaly || task.status_labels.length !== 1) return null;
   const current = task.status_labels[0];
   const showDecide = part !== "other";
-  const showOther = part !== "decide";
+  const showOther = part === undefined || part === "other";
+  const section = part === "answer" || part === "buttons" ? part : "all";
   return (
     <div className="triage">
-      {showDecide && current === "fac-needs-info" ? <Answer task={task} onDone={onDone} /> : null}
-      {showDecide && current === "fac-needs-decision" ? <Decide task={task} onDone={onDone} /> : null}
+      {showDecide && part !== "buttons" && current === "fac-needs-info" ? <Answer task={task} onDone={onDone} /> : null}
+      {showDecide && current === "fac-needs-decision" ? <Decide task={task} onDone={onDone} section={section} /> : null}
       {showOther && current !== "fac-needs-decision" ? <Retriage task={task} onDone={onDone} /> : null}
       {showOther ? <ChangeKind task={task} onDone={onDone} /> : null}
     </div>

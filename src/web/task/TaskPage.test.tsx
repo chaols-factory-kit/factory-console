@@ -297,7 +297,7 @@ describe("網址", () => {
     const { host } = await mount(t.number, [t], `#/task/${t.number}/intake`);
     expect(selected(host)).toEqual(["triage"]);
     expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
-    expect(host.querySelector('[data-station-panel="triage"]')?.textContent).toContain(t.body.slice(0, 5));
+    expect(host.querySelector('[data-station-panel="triage"]')?.textContent).toContain("結果");
   });
 
   it("重新整理（重掛）停在同一站", async () => {
@@ -644,16 +644,15 @@ describe("沒開的站不掛載", () => {
 });
 
 describe("三站用底部按鈕列", () => {
-  it("等決定（待補充）：最上面有「問你什麼」，最底下是 action-dock，沒有 .station-decide", async () => {
+  it("等決定（待補充）在分辨：回答區在最上面，沒有「問你什麼」、action-dock、.station-decide", async () => {
     const { host } = await mount(asking.number);
-    const panel = host.querySelector('[role="tabpanel"]') ?? host;
     expect(host.querySelector(".station-decide")).toBeNull();
-    const docks = host.querySelectorAll('[data-block="action-dock"]');
-    expect(docks.length).toBe(1);
-    const ask = host.querySelector('[data-block="ask"]');
-    expect(ask, "要有問你什麼").not.toBeNull();
-    expect(ask!.compareDocumentPosition(docks[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(panel).toBeTruthy();
+    expect(host.querySelector('[data-block="action-dock"]')).toBeNull();
+    expect(host.querySelector('[data-block="ask"]')).toBeNull();
+    const answer = host.querySelector('[data-station-panel="triage"] .answer');
+    expect(answer, "要有回答區").not.toBeNull();
+    const result = host.querySelector('[data-block="triage-result"]')!;
+    expect(answer!.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("不在等決定：找不到 action-dock 與 .station-decide", async () => {
