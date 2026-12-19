@@ -49,9 +49,9 @@ describe("MobileBanners", () => {
 
   it("重讀失敗出現橫幅，成功後消失", () => {
     const host = render(<MobileBanners stale={STALE} />);
-    expect(host.textContent).toContain("不是最新");
+    expect(host.textContent).toContain("資料停在");
     const ok = render(<MobileBanners stale={null} />);
-    expect(ok.textContent).not.toContain("不是最新");
+    expect(ok.textContent).not.toContain("資料停在");
   });
 
   it("沒讀到的幾類與電腦版同文字", () => {
