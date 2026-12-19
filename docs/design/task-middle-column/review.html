@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>審查中欄畫面稿</title>
+<meta name="claude:search" content="任務頁「審查」中欄的畫面稿。上方切換一般、等你決定、要逐行讀、還沒審查四種狀況，內容是風險說明全文，右上有看 diff 的按鈕。Review step mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.9 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+h1{font-size:18px;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:4px 12px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:15px;cursor:pointer}
+.seg [aria-pressed=true],.go{background:var(--blue)!important;color:var(--on)!important;border-color:var(--blue)!important}
+main{position:relative;padding:28px 16px 40px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#c{max-width:680px;margin:auto;min-height:420px}
+h2{font-size:21px;line-height:1.5;margin:0 0 .6em}
+p{margin:0 0 1.1em}
+textarea{display:block;width:100%;min-height:96px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-bottom:12px}
+.go{border:0;border-radius:6px;padding:4px 18px;min-height:44px;font-weight:700;cursor:pointer}
+label{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px;line-height:1.6;cursor:pointer}
+label:has(:checked){border-color:var(--blue)}
+label small{display:block;color:var(--dim);font-size:15px}
+b.tag{font-size:13px;color:var(--blue);margin-left:8px}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;min-height:44px;color:var(--dim)}
+.dim{color:var(--dim)}footer{text-align:center;font-size:14px;color:var(--dim);padding:0 16px 24px}
+
+.wrap{max-width:1120px;margin:16px auto;padding:0 12px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+nav{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:15px;line-height:1.4}
+nav>*{display:block;width:100%;padding:8px 10px;text-align:left;border:0;background:none;border-radius:6px}
+nav small{display:block;color:var(--dim);font-size:13px}
+nav .sub{padding-left:28px;cursor:pointer}nav .sub:hover{background:var(--soft)}nav .sub:disabled{color:var(--dim);cursor:default;background:none}
+nav [aria-current]{background:light-dark(#e7f1fb,#24384a)!important;font-weight:700}nav small{font-weight:400}
+nav .other{color:var(--dim)}
+h3{font-size:18px;margin:1.6em 0 .4em}
+.fab{position:sticky;top:12px;float:left;margin-left:-4px;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);opacity:.7;cursor:pointer;z-index:2}.fab:hover,.fab[aria-expanded=true]{opacity:1}
+.menu{position:absolute;top:70px;left:12px;z-index:3;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0003;padding:6px;width:240px}.menu button{display:block;width:100%;text-align:left;padding:6px 10px;border:0;background:none;font-size:15px;line-height:1.5;cursor:pointer}.menu button:hover{background:var(--soft)}
+[hidden]{display:none!important}
+.has #c{padding-left:44px;max-width:724px}
+.bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:24px -16px -40px;padding:12px 16px;background:var(--bg);border-top:1px solid var(--line);border-radius:0 0 6px 6px}.bar b{margin-right:auto}
+.sec{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:4px 18px;min-height:44px;cursor:pointer}
+.plan{border:1px solid var(--line);border-radius:6px;padding:20px;margin-top:12px;background:var(--soft)}.plan i{display:block;height:14px;border-radius:4px;background:var(--line);margin-bottom:12px}
+.row{border-top:1px solid var(--line);margin:0;padding:10px 0}.row summary{color:var(--ink);min-height:0}.row small{color:var(--dim);font-size:15px;margin-left:8px}.row ul{margin:4px 0;padding-left:2.4em}
+@media(max-width:700px){.wrap{grid-template-columns:minmax(0,1fr)}}
+
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:15px;color:var(--dim);padding-bottom:14px;margin-bottom:24px;border-bottom:1px solid var(--line)}.meta a{font-weight:700}a{color:var(--blue)}.ok{color:light-dark(#2b7a3d,#69c07a)}
+#c h2{margin:1.8em 0 .5em}#c .meta+h2{margin-top:0}
+#c ul,#c ol{margin:0 0 1.1em;padding-left:1.4em}code{font:.84em/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}
+.tw{overflow-x:auto;margin-bottom:1.2em}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.7}th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--dim)}
+th{white-space:nowrap}td{min-width:3.6em}
+.files div{display:flex;gap:12px;font-size:15px;padding:4px 0;border-bottom:1px solid var(--line)}.files span{margin-left:auto;white-space:nowrap;color:var(--dim)}
+.kid{display:grid;grid-template-columns:1.5em minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:baseline;color:var(--ink);text-decoration:none}.kid:hover b{text-decoration:underline}.kid small,.kid i{color:var(--dim);font-size:15px;font-style:normal}.kid em{font-style:normal;font-size:13px;border:1px solid var(--blue);color:var(--blue);border-radius:4px;padding:1px 6px;margin-left:8px;white-space:nowrap}
+nav .cur{background:light-dark(#e7f1fb,#24384a);font-weight:700;color:var(--ink)}
+.diff{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:4px 14px;min-height:36px;color:var(--ink);text-decoration:none}.diff:hover{background:var(--soft)}.must{padding:10px 14px;border-radius:6px;background:light-dark(#fff0f0,#3d2222);color:light-dark(#a51111,#ffb3b3)}#c .bar{margin:24px 0 -40px;padding:12px 0}
+</style></head><body>
+<header><h1>審查中欄畫面稿</h1><div class="seg" id="seg"></div></header>
+<div class="wrap"><nav id="nav" aria-label="步驟"></nav><main id="m"><button class="fab" id="fab" aria-label="目錄" title="目錄" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01"/></svg></button><div class="menu" id="menu" hidden></div><div id="c"></div></main></div>
+<script>{const D={"nav": {"一般": ["內文", "實作", "*審查", "驗證", "上線"], "等你決定": ["內文", "實作", "*審查", "驗證", "上線"], "要逐行讀": ["內文", "實作", "*審查", "驗證", "上線"], "還沒審查": ["內文", "實作", "*審查", "驗證", "上線"]}, "c": {"一般": "<div class=\"meta\"><a href=\"https://github.com/chaols-factory-kit/factory-console/pull/2121\">PR #2121<\/a><span>審查的版本 6c1e0b5<\/span><span>10 分鐘前<\/span><a class=\"diff\" href=\"https://github.com/chaols-factory-kit/factory-console/pull/2121/files\">看 diff<\/a><\/div><h2>風險說明 — 6c1e0b5<\/h2>\n<p>落在哪一格：好撤銷 × 小範圍。本機控制台只有廠主一個角色，改動可以整筆退回。直接合併即可，只需要看下面那一點。<\/p>\n<p>1 點。<\/p>\n<h3>1. <code>tasks.md<\/code> 新增了 <code>_偏離原計畫_<\/code><\/h3>\n<ul>\n<li>在哪：<code>specs/closed-task-fresh-read/tasks.md:16<\/code><\/li>\n<li>規格要什麼：刪 <code>refresh.ts<\/code> 與 <code>refresh.test.ts<\/code>，並拿掉 <code>refreshTask<\/code>、<code>cachedAt<\/code>。<\/li>\n<li>diff 做了什麼：\n<ul>\n<li><code>refresh.test.ts<\/code> 裡與 refresh 無關的三條 <code>cached_at<\/code> 測試，加上 <code>contract.json<\/code> 登記那一條，共四個 <code>it<\/code>，搬到新檔 <code>src/server/routes/cached-at.test.ts<\/code>。<\/li>\n<li><code>CacheControl<\/code> 介面整個刪掉，<code>main.ts<\/code> 的 <code>buildReader<\/code> 只回 <code>reader<\/code>。<\/li>\n<li><code>main.ts:325<\/code> 的 <code>line<\/code> 改成直接等於 <code>baseLine<\/code>。<\/li>\n<\/ul>\n<\/li>\n<li>不看會怎樣：這是實作站自己選的做法，廠主事前沒選過。需要確認的是「搬測試」與「刪整個 <code>CacheControl<\/code> 介面」是你要的。<\/li>\n<\/ul>\n<h2>範圍<\/h2>\n<p>照範圍。沒有看到做了「不包含」的事。<code>CacheNote.tsx<\/code> 沒有動，那一塊是第 3 塊。<\/p>\n<p>注意：第 2 塊合併後、第 3 塊合併前，畫面上的「更新」按鈕會打到已刪除的路由而得到 404。這是規格排定的順序，不是這個 PR 的缺陷。<\/p>\n<p>格標籤已經是 <code>fac-sev-normal<\/code>，不用換。<\/p>\n<h2>工廠回饋<\/h2>\n<ul>\n<li>沒有<\/li>\n<\/ul>", "等你決定": "<div class=\"meta\"><a href=\"https://github.com/chaols-factory-kit/factory-console/pull/2121\">PR #2121<\/a><span>審查的版本 6c1e0b5<\/span><span>10 分鐘前<\/span><a class=\"diff\" href=\"https://github.com/chaols-factory-kit/factory-console/pull/2121/files\">看 diff<\/a><\/div><h2>風險說明 — 6c1e0b5<\/h2>\n<p>落在哪一格：好撤銷 × 小範圍。本機控制台只有廠主一個角色，改動可以整筆退回。直接合併即可，只需要看下面那一點。<\/p>\n<p>1 點。<\/p>\n<h3>1. <code>tasks.md<\/code> 新增了 <code>_偏離原計畫_<\/code><\/h3>\n<ul>\n<li>在哪：<code>specs/closed-task-fresh-read/tasks.md:16<\/code><\/li>\n<li>規格要什麼：刪 <code>refresh.ts<\/code> 與 <code>refresh.test.ts<\/code>，並拿掉 <code>refreshTask<\/code>、<code>cachedAt<\/code>。<\/li>\n<li>diff 做了什麼：\n<ul>\n<li><code>refresh.test.ts<\/code> 裡與 refresh 無關的三條 <code>cached_at<\/code> 測試，加上 <code>contract.json<\/code> 登記那一條，共四個 <code>it<\/code>，搬到新檔 <code>src/server/routes/cached-at.test.ts<\/code>。<\/li>\n<li><code>CacheControl<\/code> 介面整個刪掉，<code>main.ts<\/code> 的 <code>buildReader<\/code> 只回 <code>reader<\/code>。<\/li>\n<li><code>main.ts:325<\/code> 的 <code>line<\/code> 改成直接等於 <code>baseLine<\/code>。<\/li>\n<\/ul>\n<\/li>\n<li>不看會怎樣：這是實作站自己選的做法，廠主事前沒選過。需要確認的是「搬測試」與「刪整個 <code>CacheControl<\/code> 介面」是你要的。<\/li>\n<\/ul>\n<h2>範圍<\/h2>\n<p>照範圍。沒有看到做了「不包含」的事。<code>CacheNote.tsx<\/code> 沒有動，那一塊是第 3 塊。<\/p>\n<p>注意：第 2 塊合併後、第 3 塊合併前，畫面上的「更新」按鈕會打到已刪除的路由而得到 404。這是規格排定的順序，不是這個 PR 的缺陷。<\/p>\n<p>格標籤已經是 <code>fac-sev-normal<\/code>，不用換。<\/p>\n<h2>工廠回饋<\/h2>\n<ul>\n<li>沒有<\/li>\n<\/ul><details><summary>以前的審查（1）<\/summary><p class=\"dim\">這裡是上一次審查的風險說明全文，唯讀。<\/p><\/details><div class=\"bar\"><b>審查：待決定<\/b><button type=\"button\" class=\"sec\">退回<\/button><button type=\"button\" class=\"go\">看過了<\/button><\/div>", "要逐行讀": "<p class=\"must\"><b>這一筆要逐行讀 diff。<\/b>難撤銷，而且影響很多人。<\/p><div class=\"meta\"><a href=\"https://github.com/chaols-factory-kit/factory-console/pull/2121\">PR #2121<\/a><span>審查的版本 6c1e0b5<\/span><span>10 分鐘前<\/span><a class=\"diff\" href=\"https://github.com/chaols-factory-kit/factory-console/pull/2121/files\">看 diff<\/a><\/div><h2>風險說明 — 6c1e0b5<\/h2>\n<p>落在哪一格：好撤銷 × 小範圍。本機控制台只有廠主一個角色，改動可以整筆退回。直接合併即可，只需要看下面那一點。<\/p>\n<p>1 點。<\/p>\n<h3>1. <code>tasks.md<\/code> 新增了 <code>_偏離原計畫_<\/code><\/h3>\n<ul>\n<li>在哪：<code>specs/closed-task-fresh-read/tasks.md:16<\/code><\/li>\n<li>規格要什麼：刪 <code>refresh.ts<\/code> 與 <code>refresh.test.ts<\/code>，並拿掉 <code>refreshTask<\/code>、<code>cachedAt<\/code>。<\/li>\n<li>diff 做了什麼：\n<ul>\n<li><code>refresh.test.ts<\/code> 裡與 refresh 無關的三條 <code>cached_at<\/code> 測試，加上 <code>contract.json<\/code> 登記那一條，共四個 <code>it<\/code>，搬到新檔 <code>src/server/routes/cached-at.test.ts<\/code>。<\/li>\n<li><code>CacheControl<\/code> 介面整個刪掉，<code>main.ts<\/code> 的 <code>buildReader<\/code> 只回 <code>reader<\/code>。<\/li>\n<li><code>main.ts:325<\/code> 的 <code>line<\/code> 改成直接等於 <code>baseLine<\/code>。<\/li>\n<\/ul>\n<\/li>\n<li>不看會怎樣：這是實作站自己選的做法，廠主事前沒選過。需要確認的是「搬測試」與「刪整個 <code>CacheControl<\/code> 介面」是你要的。<\/li>\n<\/ul>\n<h2>範圍<\/h2>\n<p>照範圍。沒有看到做了「不包含」的事。<code>CacheNote.tsx<\/code> 沒有動，那一塊是第 3 塊。<\/p>\n<p>注意：第 2 塊合併後、第 3 塊合併前，畫面上的「更新」按鈕會打到已刪除的路由而得到 404。這是規格排定的順序，不是這個 PR 的缺陷。<\/p>\n<p>格標籤已經是 <code>fac-sev-normal<\/code>，不用換。<\/p>\n<h2>工廠回饋<\/h2>\n<ul>\n<li>沒有<\/li>\n<\/ul><div class=\"bar\"><b>審查：待決定<\/b><button type=\"button\" class=\"sec\">退回<\/button><button type=\"button\" class=\"go\">看過了<\/button><\/div>", "還沒審查": "<p class=\"dim\">還沒有風險說明<\/p>"}};const $=i=>document.getElementById(i);let hs=[];
+const menu=on=>{$("menu").hidden=!on;$("fab").setAttribute("aria-expanded",on)};
+const show=k=>{$("seg").innerHTML=Object.keys(D.c).map(x=>`<button type="button" aria-pressed="${x==k}">${x}</button>`).join("");
+$("nav").innerHTML=D.nav[k].map(x=>x[0]=="*"?`<div class="cur">${x.slice(1)}</div>`:`<div class="other">${x}</div>`).join("");
+$("c").innerHTML=D.c[k];hs=[...$("c").querySelectorAll("h2,h3")];const toc=hs.length>=3;$("fab").hidden=!toc;$("m").classList.toggle("has",toc);menu(false);
+$("menu").innerHTML=hs.map((h,i)=>`<button type="button" data-i="${i}"></button>`).join("");[...$("menu").children].forEach((b,i)=>b.textContent=hs[i].textContent)};
+$("menu").onclick=e=>{const i=e.target.dataset.i;if(i!=null){menu(false);hs[i].scrollIntoView({block:"start"})}};
+$("seg").onclick=e=>{if(e.target.tagName=="BUTTON")show(e.target.textContent)};
+$("fab").onclick=()=>menu($("menu").hidden);addEventListener("keydown",e=>{if(e.key=="Escape")menu(false)});
+addEventListener("pointerdown",e=>{if(!$("menu").contains(e.target)&&!$("fab").contains(e.target))menu(false)});
+show("一般")}</script></body></html>
