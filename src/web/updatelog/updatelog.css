@@ -11,6 +11,9 @@
   --ul-feature: #1971c2;
   --ul-bug: #c92a2a;
   --ul-copy: #237b3a;
+  --ul-added: #237b3a;
+  --ul-improved: #1971c2;
+  --ul-fixed: #6b7280;
   --ul-pop: 0 8px 28px rgba(0, 0, 0, 0.14);
   max-width: 1280px;
   margin: 0 auto;
@@ -29,6 +32,9 @@
   --ul-feature: #74c0fc;
   --ul-bug: #ffa8a8;
   --ul-copy: #8ce99a;
+  --ul-added: #8ce99a;
+  --ul-improved: #74c0fc;
+  --ul-fixed: #adb5bd;
   --ul-pop: 0 8px 28px rgba(0, 0, 0, 0.5);
 }
 .update-log [hidden] {
@@ -318,6 +324,19 @@ button.ul-t:hover span {
 }
 .ul-kind-copy {
   --c: var(--ul-copy);
+}
+.ul-kind-added {
+  --c: var(--ul-added);
+}
+.ul-kind-improved {
+  --c: var(--ul-improved);
+}
+.ul-kind-fixed {
+  --c: var(--ul-fixed);
+}
+.ul-t .sev {
+  margin-left: 8px;
+  vertical-align: middle;
 }
 .ul-rest {
   display: block;
