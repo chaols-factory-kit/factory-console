@@ -287,6 +287,35 @@ describe("藍線樣式", () => {
   });
 });
 
+describe("手機頂端的頭像", () => {
+  it("頭像在鈴鐺之後", async () => {
+    const host = await renderShell({ route: { page: "m-home" } });
+    const header = host.querySelector(".m-header")!;
+    const bell = header.querySelector('button[aria-label="通知"]')!;
+    const avatar = header.querySelector<HTMLElement>(".m-avatar")!;
+    expect(avatar.getAttribute("aria-label")).toBe("acme/widgets");
+    expect(bell.compareDocumentPosition(avatar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("沒給 info 時是停用灰圓", async () => {
+    const host = await renderShell({ info: null });
+    const avatar = host.querySelector<HTMLButtonElement>(".m-header .m-avatar")!;
+    expect(avatar.disabled).toBe(true);
+    expect(avatar.classList.contains("m-avatar-empty")).toBe(true);
+  });
+  it("樣式：按鈕 44px × 44px；選單 position: fixed、四邊為 0、高過頂端", () => {
+    const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
+    const btn = /\.m-header \.m-avatar\s*\{([^}]*)\}/.exec(css);
+    expect(btn).not.toBeNull();
+    expect(btn![1]).toMatch(/width:\s*44px/);
+    expect(btn![1]).toMatch(/height:\s*44px/);
+    const menu = /\.m-avatar-menu\s*\{([^}]*)\}/.exec(css);
+    expect(menu).not.toBeNull();
+    expect(menu![1]).toMatch(/position:\s*fixed/);
+    for (const side of ["top", "right", "bottom", "left"]) expect(menu![1]).toMatch(new RegExp(`${side}:\\s*0;`));
+    expect(Number(/z-index:\s*(\d+)/.exec(menu![1])![1])).toBeGreaterThan(13);
+  });
+});
+
 describe("手機樣式（外殼）", () => {
   const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
   it("頂端 min-height 48px", () => {

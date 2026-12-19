@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Console, LoadEvent } from "../../shared/model.ts";
 import { App } from "../App.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -40,9 +41,32 @@ beforeEach(() => {
       // 一直沒回來：離開時要被 abort。
       return new Promise<Response>(() => {});
     }
+    if (path === "/api/load") return Promise.resolve(loadResponse());
     return new Promise<Response>(() => {});
   });
 });
+
+// 資料讀好的 /api/load：頭像要有 info 才點得開。
+const info: Console = { repo: "o/r", has_credential: true, source: "seed", now: "2026-01-01T03:20:00Z", started_at: "2026-01-01T00:00:00Z" };
+function loadResponse(): Response {
+  const events: LoadEvent[] = [
+    { type: "ready", info, tasks: [] },
+    { type: "done", key: "specs", total: null },
+    { type: "done", key: "traces", total: null },
+    { type: "done", key: "relations", total: null },
+  ];
+  const enc = new TextEncoder();
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      start: (c) => {
+        for (const e of events) c.enqueue(enc.encode(`${JSON.stringify(e)}\n`));
+      },
+    }),
+  );
+}
+const settle = (): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+const avatar = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(".m-header .m-avatar")!;
+const closeMenu = (): Promise<void> => act(async () => document.querySelector<HTMLElement>('button[aria-label="關閉"]')!.click());
 
 afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
@@ -101,5 +125,41 @@ describe("手機停在更多頁才讀用量", () => {
     await mount("#/m/more");
     await tick(60_000);
     expect(usageCalls).toHaveLength(0);
+  });
+});
+
+describe("頭像選單開著才讀用量", () => {
+  it("沒開選單，停在手機頁 60 秒內 0 次", async () => {
+    await mount("#/m/learn");
+    await settle();
+    expect(avatar().disabled).toBe(false);
+    await tick(60_000);
+    expect(usageCalls).toHaveLength(0);
+  });
+
+  it("開選單後立刻 1 次，60 秒內不超過 7 次", async () => {
+    await mount("#/m/learn");
+    await settle();
+    await act(async () => avatar().click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(usageCalls).toHaveLength(1);
+    await tick(60_000);
+    expect(usageCalls.length).toBeLessThanOrEqual(7);
+    expect(usageCalls.length).toBeGreaterThan(1);
+    await closeMenu();
+  });
+
+  it("關選單後 60 秒內不再增加，進行中的讀取被 abort", async () => {
+    await mount("#/m/learn");
+    await settle();
+    await act(async () => avatar().click());
+    const last = usageCalls[usageCalls.length - 1]!;
+    expect(last.signal?.aborted).toBe(false);
+    await closeMenu();
+    await settle();
+    expect(last.signal?.aborted).toBe(true);
+    const before = usageCalls.length;
+    await tick(60_000);
+    expect(usageCalls).toHaveLength(before);
   });
 });
