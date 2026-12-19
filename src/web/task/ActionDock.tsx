@@ -64,17 +64,21 @@ export function ActionDock({
         </>
       );
   } else if (box === "驗證關卡") {
+    // 合併與退回：退回送既有的 step-back 事件，不新增種類。
     body =
       pulls.length === 0 ? (
         <MText>沒有開著的 PR</MText>
       ) : (
-        pulls.map((p) =>
-          p.evidence === null ? (
-            <MText key={p.number} className="dock-no-evidence">{`PR #${p.number}：沒有證據，不能合併`}</MText>
-          ) : (
-            <Merge key={p.number} task={task} pull={p} {...done} />
-          ),
-        )
+        <>
+          {pulls.map((p) =>
+            p.evidence === null ? (
+              <MText key={p.number} className="dock-no-evidence">{`PR #${p.number}：沒有證據，不能合併`}</MText>
+            ) : (
+              <Merge key={p.number} task={task} pull={p} {...done} />
+            ),
+          )}
+          <DockStepBack task={task} {...done} />
+        </>
       );
   } else if (box === "待補充" || box === "待裁決") {
     const from = sourceText(task);

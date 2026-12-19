@@ -415,7 +415,7 @@ function Panel({
   if (station === "verify") {
     return (
       <>
-        <Verify task={task} waiting={waiting} />
+        <Verify task={task} repo={repo} />
         {dock}
       </>
     );
