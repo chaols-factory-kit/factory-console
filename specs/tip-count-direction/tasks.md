@@ -1,7 +1,7 @@
 # 實作任務 — tip-count-direction
 
-- [ ] 1. 倒數條方向
-- [ ] 1.1 倒數條改成從空長到滿
+- [x] 1. 倒數條方向
+- [x] 1.1 倒數條改成從空長到滿
   - `src/web/styles.css`：`.loading-screen .tip .count > i` 起始 `transform: scaleX(0)`，`@keyframes tip-count` 改成 `from scaleX(0)`、`to scaleX(1)`
   - `src/web/load/loadingStyles.test.ts`：加條的方向測試
   - 不改 `Tip.tsx`、六秒長度、一秒緩衝、停住的規則、減少動態的規則
