@@ -148,34 +148,6 @@ function rootKeyOf(
   return { task, station, started_at, spanId: root.spanId };
 }
 
-function roundOf(root: Json, children: Json[]): { task: number; station: Station; round: RoundRead } | null {
-  const m = readAttrs(root);
-  const key = rootKeyOf(root, m);
-  if (key === null) return null;
-  const { task, station, started_at } = key;
-  const tools: ToolCallRead[] = [];
-  for (const c of children) {
-    const t = toolOf(c);
-    if (t) tools.push(t);
-  }
-  return {
-    task,
-    station,
-    round: {
-      id: key.spanId,
-      started_at,
-      result: resultOf(m),
-      turns: num(m, "fac.num_turns"),
-      model: str(m, "llm.model_name"),
-      tokens: num(m, "llm.token_count.total"),
-      cost: num(m, "llm.cost.total"),
-      blocked: num(m, "fac.blocked"),
-      duration_ms: durationOf(root),
-      tools,
-    },
-  };
-}
-
 export function spansOf(doc: unknown): Json[] | null {
   if (!isObj(doc) || !Array.isArray(doc.resourceSpans)) return null;
   const out: Json[] = [];
@@ -256,68 +228,192 @@ export function readTraceLite(realDir: string, name: string): TraceLite | null {
   return out;
 }
 
-const EMPTY: StationTraceIndex ={ get: () => [], rounds: () => [] };
+const EMPTY: StationTraceIndex = { get: () => [], rounds: () => [] };
 
-// 每一次呼叫重掃目錄，不快取。目錄讀不到、檔案壞掉都不丟錯。
-export function readTraceIndex(dir: string): StationTraceIndex {
-  let names: readonly string[];
-  let realDir: string;
+// 單一檔解析後記住的小記錄。不存原始 span。
+// kind：root 是根，child 是子（parent 非空字串），other 兩者都不是（例如 parentSpanId 是數字）。
+export interface ParsedSpan {
+  spanId: string;
+  kind: "root" | "child" | "other";
+  parent: string | null;
+  // 根且是一輪：task、站與除了工具以外的欄位。不是一輪記 null。
+  root: { task: number; station: Station; round: Omit<RoundRead, "tools"> } | null;
+  // 子的工具呼叫。不是工具記 null。
+  tool: ToolCallRead | null;
+  // toolOf 或 roundOf 的前半丟了錯。
+  failed: boolean;
+}
+export type ParsedTrace = ParsedSpan[];
+
+// 讀單一檔。注入它，測試才數得到讀檔次數。
+export type ReadTraceFile = (realDir: string, name: string) => ParsedTrace | null;
+
+// 壞檔、太大、不是一般檔、指到目錄外都回 null，不丟錯。檔內同一個 spanId 取先出現的。
+export function readTraceFile(realDir: string, name: string): ParsedTrace | null {
+  let spans: Json[] | null;
   try {
-    realDir = realpathSync(dir);
-    if (!statSync(realDir).isDirectory()) return EMPTY;
-    names = listDirCached(realDir, { suffix: ".json" }).names;
+    const file = readableFile(realDir, realDir, name);
+    if (file === null) return null;
+    spans = spansOf(readJsonCached(file));
   } catch {
-    return EMPTY;
+    return null;
   }
+  if (spans === null) return null;
+  const local = new Set<string>();
+  const out: ParsedTrace = [];
+  for (const s of spans) {
+    if (typeof s.spanId !== "string" || local.has(s.spanId)) continue;
+    local.add(s.spanId);
+    const p = s.parentSpanId;
+    const kind = p === undefined || p === null || p === "" ? "root" : typeof p === "string" ? "child" : "other";
+    const rec: ParsedSpan = {
+      spanId: s.spanId,
+      kind,
+      parent: kind === "child" ? (p as string) : null,
+      root: null,
+      tool: null,
+      failed: false,
+    };
+    try {
+      if (kind === "root") {
+        const m = readAttrs(s);
+        const key = rootKeyOf(s, m);
+        if (key !== null) {
+          rec.root = {
+            task: key.task,
+            station: key.station,
+            round: {
+              id: key.spanId,
+              started_at: key.started_at,
+              result: resultOf(m),
+              turns: num(m, "fac.num_turns"),
+              model: str(m, "llm.model_name"),
+              tokens: num(m, "llm.token_count.total"),
+              cost: num(m, "llm.cost.total"),
+              blocked: num(m, "fac.blocked"),
+              duration_ms: durationOf(s),
+            },
+          };
+        }
+      } else if (kind === "child") {
+        rec.tool = toolOf(s);
+      }
+    } catch {
+      rec.failed = true;
+    }
+    out.push(rec);
+  }
+  return out;
+}
 
+// 簽名每一行是 `檔名:大小:mtimeNs`。檔名可能含冒號，所以從右邊切。
+function parseSignature(signature: string): Map<string, string> {
+  const out = new Map<string, string>();
+  if (signature === "") return out;
+  for (const line of signature.split("\n")) {
+    const second = line.lastIndexOf(":", line.lastIndexOf(":") - 1);
+    if (second < 0) continue;
+    out.set(line.slice(0, second), line.slice(second + 1));
+  }
+  return out;
+}
+
+// 依檔名順序合併，純記憶體。同一個 spanId 取先出現的；子與根只看沒被去重的。
+function mergeIndex(files: ParsedTrace[]): StationTraceIndex {
   const index = new Map<number, Map<Station, RoundRead[]>>();
   const seen = new Set<string>();
-
-  for (const name of names) {
-    let spans: Json[] | null;
-    try {
-      const file = readableFile(realDir, realDir, name);
-      if (file === null) continue;
-      spans = spansOf(readJsonCached(file));
-    } catch {
-      continue;
-    }
-    if (spans === null) continue;
-
-    // 同一個 spanId 取先讀到的。檔案依檔名排序，所以結果每次一樣。
-    const fresh = spans.filter((s) => {
-      if (typeof s.spanId !== "string") return false;
+  for (const parsed of files) {
+    const fresh = parsed.filter((s) => {
       if (seen.has(s.spanId)) return false;
       seen.add(s.spanId);
       return true;
     });
-    const childrenOf = new Map<string, Json[]>();
+    const childrenOf = new Map<string, ParsedSpan[]>();
     for (const s of fresh) {
-      if (typeof s.parentSpanId === "string" && s.parentSpanId !== "") {
-        const list = childrenOf.get(s.parentSpanId) ?? [];
-        list.push(s);
-        childrenOf.set(s.parentSpanId, list);
-      }
+      if (s.kind !== "child" || s.parent === null) continue;
+      const list = childrenOf.get(s.parent) ?? [];
+      list.push(s);
+      childrenOf.set(s.parent, list);
     }
     for (const s of fresh) {
-      if (s.parentSpanId !== undefined && s.parentSpanId !== null && s.parentSpanId !== "") continue;
-      let hit: ReturnType<typeof roundOf>;
-      try {
-        hit = roundOf(s, childrenOf.get(s.spanId as string) ?? []);
-      } catch {
-        continue;
-      }
-      if (hit === null) continue;
-      const byStation = index.get(hit.task) ?? new Map<Station, RoundRead[]>();
-      const rounds = byStation.get(hit.station) ?? [];
-      rounds.push(hit.round);
-      byStation.set(hit.station, rounds);
-      index.set(hit.task, byStation);
+      if (s.kind !== "root" || s.root === null) continue;
+      const children = childrenOf.get(s.spanId) ?? [];
+      if (s.failed || children.some((c) => c.failed)) continue;
+      const tools: ToolCallRead[] = [];
+      for (const c of children) if (c.tool !== null) tools.push(c.tool);
+      const byStation = index.get(s.root.task) ?? new Map<Station, RoundRead[]>();
+      const rounds = byStation.get(s.root.station) ?? [];
+      rounds.push({ ...s.root.round, tools });
+      byStation.set(s.root.station, rounds);
+      index.set(s.root.task, byStation);
     }
   }
-
   return {
     get: (task, station) => index.get(task)?.get(station as Station) ?? [],
     rounds: (station) => [...index.values()].flatMap((byStation) => byStation.get(station) ?? []),
   };
+}
+
+// 一個目錄的索引快取。簽名沒變回上次的；變了只重讀大小或 mtime 變了的檔。
+// null 是讀不了的檔，同樣記住，簽名沒變不重讀。目錄讀不到回空索引，不記，下次重試。
+export function createTraceIndexCache(
+  dir: string,
+  readFile: ReadTraceFile = readTraceFile,
+): { get(): StationTraceIndex } {
+  let last: { signature: string; index: StationTraceIndex } | null = null;
+  const files = new Map<string, { sig: string; parsed: ParsedTrace | null }>();
+  return {
+    get() {
+      let realDir: string;
+      let signature: string;
+      let names: readonly string[];
+      try {
+        realDir = realpathSync(dir);
+        if (!statSync(realDir).isDirectory()) return EMPTY;
+        const listing = listDirCached(realDir, { suffix: ".json" });
+        signature = listing.signature;
+        names = listing.names;
+      } catch {
+        return EMPTY;
+      }
+      if (last !== null && last.signature === signature) return last.index;
+
+      const sigs = parseSignature(signature);
+      const present = new Set(names);
+      for (const name of files.keys()) if (!present.has(name)) files.delete(name);
+
+      const merged: ParsedTrace[] = [];
+      for (const name of names) {
+        const sig = sigs.get(name);
+        if (sig === undefined) continue;
+        let entry = files.get(name);
+        if (entry === undefined || entry.sig !== sig) {
+          entry = { sig, parsed: readFile(realDir, name) };
+          files.set(name, entry);
+        }
+        if (entry.parsed !== null) merged.push(entry.parsed);
+      }
+      const index = mergeIndex(merged);
+      last = { signature, index };
+      return index;
+    },
+  };
+}
+
+// 模組層共用：同一個目錄所有呼叫共用一份快取。目錄讀不到、檔案壞掉都不丟錯。
+const caches = new Map<string, { get(): StationTraceIndex }>();
+
+export function readTraceIndex(dir: string): StationTraceIndex {
+  let realDir: string;
+  try {
+    realDir = realpathSync(dir);
+  } catch {
+    return EMPTY;
+  }
+  let cache = caches.get(realDir);
+  if (cache === undefined) {
+    cache = createTraceIndexCache(realDir);
+    caches.set(realDir, cache);
+  }
+  return cache.get();
 }

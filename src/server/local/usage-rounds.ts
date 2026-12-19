@@ -63,34 +63,88 @@ export function readUsageRounds(dir: string, cache: ReadCache = SHARED): { ok: b
   const hit = byDir.get(realDir);
   if (hit !== undefined && hit.signature === signature) return { ok: true, rounds: hit.rounds };
 
+  // 按檔記住：只重讀大小或 mtime 變了的檔。讀檔快取被洗掉也不影響。
+  let fileMemo = filesMemo.get(cache);
+  if (fileMemo === undefined) {
+    fileMemo = new Map();
+    filesMemo.set(cache, fileMemo);
+  }
+  let files = fileMemo.get(realDir);
+  if (files === undefined) {
+    files = new Map();
+    fileMemo.set(realDir, files);
+  }
+  const sigs = fileSignatures(signature);
+  const nextFiles = new Map<string, FileRec>();
   const rounds: UsageRound[] = [];
   const seen = new Set<string>();
   for (const name of names) {
-    let spans: Json[] | null;
-    try {
-      const file = readableFile(realDir, realDir, name);
-      if (file === null) continue;
-      spans = spansOf(cache.readJsonCached(file));
-    } catch {
-      continue;
-    }
-    if (spans === null) continue;
+    const sig = sigs.get(name) ?? "";
+    let rec = files.get(name);
+    if (rec === undefined || rec.sig !== sig) rec = { sig, items: readFileItems(cache, realDir, name) };
+    nextFiles.set(name, rec);
+    if (rec.items === null) continue;
     // 同一個 spanId 只算一次，同 readTraceIndex。
-    const fresh = spans.filter((s) => {
-      if (!isObj(s)) return false;
-      if (typeof s.spanId !== "string") return true;
-      if (seen.has(s.spanId)) return false;
-      seen.add(s.spanId);
+    const fresh = rec.items.filter((it) => {
+      if (it.spanId === null) return true;
+      if (seen.has(it.spanId)) return false;
+      seen.add(it.spanId);
       return true;
     });
-    try {
-      rounds.push(...roundsOf(fresh));
-    } catch {
-      continue;
-    }
+    // 同一個檔裡有一個出錯，整個檔的輪都略過（與原本整檔包在 try 裡一樣）。
+    if (fresh.some((it) => it.threw)) continue;
+    for (const it of fresh) if (it.round !== null) rounds.push(it.round);
   }
+  fileMemo.set(realDir, nextFiles);
   byDir.set(realDir, { signature, rounds });
   return { ok: true, rounds };
+}
+
+interface FileItem {
+  spanId: string | null;
+  round: UsageRound | null;
+  threw: boolean;
+}
+interface FileRec {
+  sig: string;
+  items: FileItem[] | null; // null：讀不到、壞檔、太大或指到目錄外
+}
+
+const filesMemo = new WeakMap<ReadCache, Map<string, Map<string, FileRec>>>();
+
+// 目錄清單的簽名每一行是「檔名:大小:mtime」，拆回每個檔各自的簽名。
+export function fileSignatures(signature: string): Map<string, string> {
+  const out = new Map<string, string>();
+  if (signature === "") return out;
+  for (const line of signature.split("\n")) {
+    const last = line.lastIndexOf(":");
+    const prev = line.lastIndexOf(":", last - 1);
+    if (prev > 0) out.set(line.slice(0, prev), line);
+  }
+  return out;
+}
+
+function readFileItems(cache: ReadCache, realDir: string, name: string): FileItem[] | null {
+  let spans: Json[] | null;
+  try {
+    const file = readableFile(realDir, realDir, name);
+    if (file === null) return null;
+    spans = spansOf(cache.readJsonCached(file));
+  } catch {
+    return null;
+  }
+  if (spans === null) return null;
+  const items: FileItem[] = [];
+  for (const s of spans) {
+    if (!isObj(s)) continue;
+    const spanId = typeof s.spanId === "string" ? s.spanId : null;
+    try {
+      items.push({ spanId, round: roundsOf([s])[0] ?? null, threw: false });
+    } catch {
+      items.push({ spanId, round: null, threw: true });
+    }
+  }
+  return items;
 }
 
 // 本機日的邊界一律用 Date 的本機時區方法，不減 86400 秒（夏令時間）。

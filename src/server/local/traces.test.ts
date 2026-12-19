@@ -2,7 +2,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTraceIndex } from "./traces.ts";
+import { STATIONS } from "../../shared/model.ts";
+import {
+  MAX_FILE_BYTES,
+  createTraceIndexCache,
+  readTraceFile,
+  readTraceIndex,
+  type ReadTraceFile,
+  type StationTraceIndex,
+} from "./traces.ts";
 
 type Attrs = Record<string, string | number | boolean | undefined>;
 
@@ -410,4 +418,128 @@ describe("readTraceIndex 讀檔規則", () => {
     readTraceIndex(dir);
     expect(snap()).toEqual(before);
   });
+});
+
+// 按檔記住：用注入的讀單一檔數讀檔次數，不 mock 檔案系統。
+function counted() {
+  const reads: string[] = [];
+  const read: ReadTraceFile = (realDir, name) => {
+    reads.push(name);
+    return readTraceFile(realDir, name);
+  };
+  return { reads, read };
+}
+
+function snapshotOf(index: StationTraceIndex) {
+  return STATIONS.map((s) => index.rounds(s));
+}
+
+function rootDoc(id: string, extra: Attrs = {}) {
+  return doc([
+    root(id, extra),
+    span({ spanId: `${id}-c`, parentSpanId: id, name: "Bash", start: T0, attrs: { "tool.name": "Bash", "input.value": id } }),
+  ]);
+}
+
+describe("readTraceIndex 按檔記住", () => {
+  it("沒變不讀檔；新增一個只多讀一個", () => {
+    put("a.json", rootDoc("r1"));
+    put("b.json", rootDoc("r2"));
+    const { reads, read } = counted();
+    const cache = createTraceIndexCache(dir, read);
+    cache.get();
+    expect(reads).toHaveLength(2);
+    cache.get();
+    expect(reads).toHaveLength(2);
+    put("c.json", rootDoc("r3"));
+    const idx = cache.get();
+    expect(reads).toHaveLength(3);
+    expect(idx.get(7, "實作")).toHaveLength(3);
+  });
+
+  it("請求預算：連叫 N 次沒變，讀檔總數不隨 N 增加", () => {
+    for (let i = 0; i < 20; i++) put(`f${String(i).padStart(3, "0")}.json`, rootDoc(`r${i}`));
+    const { reads, read } = counted();
+    const cache = createTraceIndexCache(dir, read);
+    for (let n = 0; n < 50; n++) cache.get();
+    expect(reads).toHaveLength(20);
+  });
+
+  it("同一個目錄的 readTraceIndex 共用一份：第二次回同一個索引", () => {
+    put("a.json", rootDoc("r1"));
+    expect(readTraceIndex(dir)).toBe(readTraceIndex(dir));
+  });
+
+  it("改一個、刪一個之後，與全新建立的結果逐輪相等", () => {
+    put("a.json", rootDoc("r1"));
+    put("b.json", rootDoc("r2"));
+    put("c.json", rootDoc("r3"));
+    const { reads, read } = counted();
+    const cache = createTraceIndexCache(dir, read);
+    cache.get();
+    put("b.json", rootDoc("r2", { "llm.model_name": "changed-model" }));
+    rmSync(join(dir, "c.json"));
+    const inc = cache.get();
+    expect(reads.slice(3)).toEqual(["b.json"]);
+    expect(snapshotOf(inc)).toEqual(snapshotOf(createTraceIndexCache(dir).get()));
+    expect(inc.get(7, "實作").map((r) => r.id)).toEqual(["r1", "r2"]);
+  });
+
+  it("同 spanId 取檔名較前的；前面那個檔被改動後仍然", () => {
+    put("a.json", doc([root("dup", { "llm.model_name": "from-a" })]));
+    put("b.json", doc([root("dup", { "llm.model_name": "from-b" })]));
+    const cache = createTraceIndexCache(dir);
+    expect(cache.get().get(7, "實作")[0]!.model).toBe("from-a");
+    put("a.json", doc([root("other", { "llm.model_name": "from-a2" })]));
+    const after = cache.get().get(7, "實作");
+    expect(after.map((r) => r.model)).toEqual(["from-a2", "from-b"]);
+  });
+
+  it("壞檔、超過 5 MB、指到目錄外的檔被略過，簽名沒變不重讀", () => {
+    put("a.json", rootDoc("r1"));
+    put("bad.json", "{ nope");
+    put("big.json", "x".repeat(MAX_FILE_BYTES + 1));
+    const outside = mkdtempSync(join(tmpdir(), "traces-out-"));
+    try {
+      writeFileSync(join(outside, "o.json"), JSON.stringify(rootDoc("out")));
+      symlinkSync(join(outside, "o.json"), join(dir, "link.json"));
+      const { reads, read } = counted();
+      const cache = createTraceIndexCache(dir, read);
+      expect(cache.get().get(7, "實作").map((r) => r.id)).toEqual(["r1"]);
+      const n = reads.length;
+      cache.get();
+      expect(reads).toHaveLength(n);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("目錄讀不到回空索引，之後出現就讀得到", () => {
+    const missing = join(dir, "later");
+    const cache = createTraceIndexCache(missing);
+    expect(cache.get().rounds("實作")).toEqual([]);
+    mkdirSync(missing);
+    writeFileSync(join(missing, "a.json"), JSON.stringify(rootDoc("r1")));
+    expect(cache.get().get(7, "實作")).toHaveLength(1);
+  });
+
+  it("約 4600 個檔：新增一個檔後只讀 1 次，1 秒內回", () => {
+    const n = 4600;
+    const pad = "p".repeat(2000);
+    for (let i = 0; i < n; i++) {
+      put(`f${String(i).padStart(5, "0")}.json`, rootDoc(`r${i}`, { "llm.model_name": pad }));
+    }
+    const { reads, read } = counted();
+    const cache = createTraceIndexCache(dir, read);
+    cache.get();
+    expect(reads).toHaveLength(n);
+    cache.get();
+    expect(reads).toHaveLength(n);
+    put("zzzzz.json", rootDoc("rnew"));
+    const t0 = performance.now();
+    const idx = cache.get();
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(reads).toHaveLength(n + 1);
+    expect(idx.get(7, "實作")).toHaveLength(n + 1);
+  }, 60_000);
 });

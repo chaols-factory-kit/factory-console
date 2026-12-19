@@ -1,4 +1,4 @@
-import type { EvidenceRef, UpdateLogItem, UpdateLogKind } from "../../shared/update-log.ts";
+import type { EvidenceRef, UpdateLogItem, UpdateLogKind, UpdateLogTier } from "../../shared/update-log.ts";
 
 // 更新日誌頁的純邏輯：分日、篩選、搜尋。手機（第 3 塊）用同一份。
 
@@ -16,6 +16,22 @@ export const KIND_FILTERS: { key: KindFilter; label: string }[] = [
 ];
 
 export const KIND_LABEL: Record<UpdateLogKind, string> = { feature: "功能", bug: "修錯", copy: "文案" };
+
+export const TIERS: UpdateLogTier[] = ["added", "improved", "fixed"];
+export const TIER_LABEL: Record<UpdateLogTier, string> = { added: "新增", improved: "改進", fixed: "修正" };
+
+// 這一則落在哪一層。tier 優先；沒有 tier 時功能與文案是改進、修錯是修正。只用在排序、篩選與沒有規格的標籤。
+export function tierOf(item: UpdateLogItem): UpdateLogTier {
+  if (item.tier !== null) return item.tier;
+  return item.kind === "bug" ? "fixed" : "improved";
+}
+
+// 左邊的標籤。有 tier 用新的；沒有 tier 而有規格維持舊的；沒有規格用對應過的新標籤。
+export function tagOf(item: UpdateLogItem): { cls: string; label: string } {
+  if (item.tier === null && item.spec !== null) return { cls: item.kind, label: KIND_LABEL[item.kind] };
+  const t = tierOf(item);
+  return { cls: t, label: TIER_LABEL[t] };
+}
 
 // 每天一般的則先顯示幾則。
 export const DAY_LIMIT = 8;
@@ -106,13 +122,13 @@ export function queryString(query: Query): string {
 
 export type EvidenceFilter = "image" | "video" | "none";
 export interface Filter {
-  kinds: UpdateLogKind[];
+  kinds: UpdateLogTier[];
   evidence: EvidenceFilter[];
   q: string;
 }
 export const EMPTY_FILTER: Filter = { kinds: [], evidence: [], q: "" };
 
-export const KINDS: UpdateLogKind[] = ["feature", "bug", "copy"];
+export const KINDS: UpdateLogTier[] = TIERS;
 export const EVIDENCE_FILTERS: { key: EvidenceFilter; label: string }[] = [
   { key: "image", label: "有截圖" },
   { key: "video", label: "有錄影" },
@@ -134,7 +150,7 @@ export function evidenceKinds(item: UpdateLogItem): EvidenceFilter[] {
 export function filterItems(items: UpdateLogItem[], f: Filter): UpdateLogItem[] {
   return items.filter(
     (i) =>
-      (f.kinds.length === 0 || f.kinds.includes(i.kind)) &&
+      (f.kinds.length === 0 || f.kinds.includes(tierOf(i))) &&
       (f.evidence.length === 0 || evidenceKinds(i).some((e) => f.evidence.includes(e))) &&
       matchesText(i, f.q),
   );
@@ -212,9 +228,12 @@ export function dayGroups(items: UpdateLogItem[], filtering: boolean, tz?: strin
     else list.push(item);
   }
   for (const [day, list] of all) {
-    const regular = list.filter((i) => !i.minor);
+    // 一天裡有任何一則有 tier 才依層排（穩定排序，同一層保持輸入順序）；否則照輸入。小事不參與，在最後。
+    const byTier = list.some((i) => i.tier !== null);
+    const sorted = (xs: UpdateLogItem[]): UpdateLogItem[] => (byTier ? [...xs].sort((a, b) => TIERS.indexOf(tierOf(a)) - TIERS.indexOf(tierOf(b))) : xs);
+    const regular = sorted(list.filter((i) => !i.minor));
     const minor = list.filter((i) => i.minor);
-    if (filtering || regular.length === 0 || minor.length === 0) days.push({ day, lead: list, minor: [], fold: false });
+    if (filtering || regular.length === 0 || minor.length === 0) days.push({ day, lead: byTier ? [...regular, ...minor] : list, minor: [], fold: false });
     else days.push({ day, lead: regular, minor, fold: true });
   }
   return days;
@@ -250,7 +269,8 @@ export function parseFilter(hash: string): Filter {
   const i = hash.indexOf("?");
   if (i < 0) return EMPTY_FILTER;
   const p = new URLSearchParams(hash.slice(i + 1));
-  const kinds = split(p.get("kind")).filter((k): k is UpdateLogKind => (KINDS as string[]).includes(k));
+  // 只認三層。舊的 feature、bug、copy 與其他值丟掉。
+  const kinds = split(p.get("kind")).filter((k): k is UpdateLogTier => (KINDS as string[]).includes(k));
   const evidence = split(p.get("ev")).filter((e): e is EvidenceFilter => e === "image" || e === "video" || e === "none");
   return { kinds, evidence, q: p.get("q") ?? "" };
 }
