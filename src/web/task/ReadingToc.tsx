@@ -1,5 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "../icons/Icon.tsx";
+import { TocIcon } from "../icons/index.ts";
 import type { ReadingToc as Toc } from "./useReadingToc.ts";
 
 export const MIN_TOC_ITEMS = 3;
@@ -39,12 +41,7 @@ export function ReadingToc({ toc }: { toc: Toc }): ReactNode {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
-          <circle cx="3" cy="4" r="1.4" fill="currentColor" />
-          <circle cx="3" cy="9" r="1.4" fill="currentColor" />
-          <circle cx="3" cy="14" r="1.4" fill="currentColor" />
-          <path d="M7 4h9M7 9h9M7 14h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
+        <Icon of={TocIcon} size={18} />
       </UnstyledButton>
       {open ? (
         <nav className="reading-toc" aria-label="這一頁的標題">
