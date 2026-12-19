@@ -27,6 +27,37 @@ describe("runCli", () => {
     expect(out).toMatchObject({ source: "errors", server_errors: 1, exceptions: 1, by_kind: { TypeError: 1 } });
   });
 
+  it("errors：5xx 依路徑與狀態碼分組，各自加總等於 server_errors", () => {
+    const file = tmpLog([
+      { t: "2026-12-07T12:00:00.000Z", path: "/api/tasks/:id", status: 500, kind: "TypeError" },
+      { t: "2026-12-07T12:01:00.000Z", path: "/api/tasks/:id", status: 502, kind: "" },
+      { t: "2026-12-07T12:02:00.000Z", path: "/api/prs", status: 500, kind: "" },
+      { t: "2026-12-07T12:03:00.000Z", path: "/api/prs", status: 200, kind: "" },
+    ]);
+    const r = run(["errors"], file);
+    expect(r.code).toBe(0);
+    const out = JSON.parse(r.out) as {
+      server_errors: number;
+      exceptions: number;
+      by_kind: Record<string, number>;
+      by_route: Record<string, number>;
+      by_status: Record<string, number>;
+    };
+    expect(out.by_route).toBeDefined();
+    expect(out.by_status).toBeDefined();
+    expect(out.by_route).toEqual({ "/api/tasks/:id": 2, "/api/prs": 1 });
+    expect(out.by_status).toEqual({ "500": 2, "502": 1 });
+    const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
+    expect(sum(out.by_route)).toBe(out.server_errors);
+    expect(sum(out.by_status)).toBe(out.server_errors);
+    for (const key of Object.keys(out.by_route)) {
+      expect(key).not.toMatch(/\d{2,}|\?/);
+    }
+    expect(out.server_errors).toBe(3);
+    expect(out.exceptions).toBe(1);
+    expect(out.by_kind).toEqual({ TypeError: 1 });
+  });
+
   it("traffic：輸出各樣板次數", () => {
     const file = tmpLog([{ t: "2026-12-07T12:00:00.000Z", path: "/a", status: 200, kind: "" }]);
     const r = run(["traffic"], file);
