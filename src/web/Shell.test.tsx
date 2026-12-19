@@ -11,6 +11,7 @@ import { IDLE_FEED } from "./notify/Bell.tsx";
 import type { ToastBatch } from "./notify/matchToast.ts";
 import type { BellFeed } from "./notify/useBellFeed.ts";
 import { Providers } from "./Providers.tsx";
+import { RelationsNoticeContext, type RelationsNotice } from "./relations/RelationsNoticeContext.ts";
 import type { Route } from "./route.ts";
 import { Shell } from "./Shell.tsx";
 
@@ -180,6 +181,43 @@ describe("右上的通知提示（gate-notify）", () => {
     expect(block).toMatch(/overflow:\s*auto/);
     expect(block).toMatch(/overflow-wrap:\s*anywhere/);
     expect(css).not.toMatch(/\.shell-tip/);
+  });
+});
+
+describe("警告在麵包屑上面（warning-above-breadcrumb）", () => {
+  async function renderWithNotice(notice: RelationsNotice): Promise<void> {
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <Providers forceColorScheme="light">
+          <RelationsNoticeContext.Provider value={notice}>
+            <Shell info={info} route={{ page: "spec", name: "alpha" }}>
+              <Home tasks={[]} />
+            </Shell>
+          </RelationsNoticeContext.Provider>
+        </Providers>,
+      );
+    });
+  }
+
+  it("警告失敗時，警告早於麵包屑", async () => {
+    await renderWithNotice("failed");
+    const bar = document.querySelector(".relations-bar")!;
+    const crumb = document.querySelector('main nav[aria-label="麵包屑"]')!;
+    expect(bar.compareDocumentPosition(crumb) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("沒有警告時，沒有 relations-bar，main 裡也沒有多出的空節點", async () => {
+    await renderWithNotice(null);
+    expect(document.querySelector(".relations-bar")).toBeNull();
+    expect(document.querySelector("main")!.querySelector(":scope > :empty")).toBeNull();
+  });
+
+  it("styles.css：.shell-main .relations-bar 下外距 12px", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "styles.css"), "utf8");
+    const block = css.match(/\.shell-main\s+\.relations-bar\s*\{[^}]*\}/)![0];
+    expect(block).toMatch(/margin-bottom:\s*12px/);
   });
 });
 

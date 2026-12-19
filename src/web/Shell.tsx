@@ -33,8 +33,8 @@ export function Shell({
       <TopBar info={info} route={route} tasks={tasks} feed={feed} />
       <main className={route.page === "home" ? "shell-main is-home" : "shell-main"} data-ready={ready ? "true" : undefined}>
         {toast !== undefined && toast !== null && feed !== undefined ? <GateTip toast={toast} feed={feed} /> : null}
-        <Breadcrumb crumbs={navModel(route, tasks).crumbs} />
         <RelationsBar />
+        <Breadcrumb crumbs={navModel(route, tasks).crumbs} />
         {children}
       </main>
     </div>
