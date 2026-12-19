@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>置頂警告在麵包屑上面：間隔方案</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f8f9fa; color: #212529; }
+  .controls { margin-bottom: 12px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .controls button { padding: 4px 10px; border: 1px solid #adb5bd; background: #fff; border-radius: 6px; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: #1971c2; color: #fff; border-color: #1971c2; }
+  .frame { border: 1px dashed #adb5bd; background: #fff; padding: 16px; max-width: 760px; }
+  .banner { display: flex; gap: 8px; align-items: center; border: 1px solid #f08c00; background: #fff4e6; border-radius: 6px; padding: 8px 12px; }
+  .banner b { font-weight: 600; }
+  .banner small { color: #5c5f66; margin-left: 8px; }
+  /* 警告在麵包屑上面：警告與麵包屑之間 12px，麵包屑與標題之間照舊 16px。 */
+  .banner-wrap { margin-bottom: 12px; }
+  .crumb { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 16px; padding: 0; list-style: none; color: #495057; }
+  .crumb li + li::before { content: "/"; margin-right: 8px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .gap-mark { outline: 1px dotted #e03131; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="controls">
+  <button id="t-warn" aria-pressed="true">有警告</button>
+  <button id="t-spec" aria-pressed="false">規格內頁的麵包屑</button>
+  <button id="t-long" aria-pressed="false">很長的麵包屑</button>
+  <button id="t-gap" aria-pressed="false">標出間隔</button>
+</div>
+<div class="frame" id="frame">
+  <div class="banner-wrap" id="warn">
+    <div class="banner" role="status"><b>關聯讀取失敗。</b><small>卡片上的先後順序可能不完整，會自動重讀</small></div>
+  </div>
+  <ol class="crumb" id="crumb">
+    <li>任務</li><li id="c-last">#2109 任務頁的置頂警告移到麵包屑上面</li>
+  </ol>
+  <h1 id="title">任務頁的置頂警告移到麵包屑上面，並留好間隔</h1>
+  <p>（以下是頁面內容）</p>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const flip = (id, fn) => $(id).addEventListener("click", (e) => {
+    const on = e.target.getAttribute("aria-pressed") !== "true";
+    e.target.setAttribute("aria-pressed", String(on));
+    fn(on);
+  });
+  flip("t-warn", (on) => { $("warn").hidden = !on; });
+  flip("t-spec", (on) => {
+    $("crumb").innerHTML = on ? "<li>規格</li><li>warning-above-breadcrumb</li>" : "<li>任務</li><li>#2109 任務頁的置頂警告移到麵包屑上面</li>";
+  });
+  flip("t-long", (on) => {
+    $("crumb").innerHTML = on
+      ? "<li>任務</li><li>#2109 任務頁的置頂警告移到麵包屑上面，並留好間隔，而且標題非常非常長長長長長長長長長長長長長長長長長長長長長長長長長長</li>"
+      : "<li>任務</li><li>#2109 任務頁的置頂警告移到麵包屑上面</li>";
+  });
+  flip("t-gap", (on) => {
+    $("warn").classList.toggle("gap-mark", on);
+    $("crumb").classList.toggle("gap-mark", on);
+  });
+</script>
+</body>
+</html>
