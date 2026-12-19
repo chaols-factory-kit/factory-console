@@ -1785,6 +1785,7 @@ if (nowOk) {
   need(sizes.some((t) => (t.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "x").trim() === ""), "specs/plan-demo/ui/ 沒有空白頁方案");
 }
 
+const updateLogOrderCases = [];
 // update-log-redesign 2.1（Requirement 17）：更新日誌的初始資料涵蓋。
 // 用跟 GET /api/update-log 同一個組裝函式從 seed/ 算出清單，再數每一種情況。數字從 seed/ 讀，不寫死。
 {
@@ -1792,9 +1793,10 @@ if (nowOk) {
   const MANY_EVIDENCE = 8; // 一則的證據到這個數字，縮圖列一定放不下，出現 +N
   const NEED = (name) => `update-log-redesign 的初始資料沒有「${name}」這一種`;
   try {
-    const [{ createSeedSource }, { composeUpdateLog, evidencePullNumbers }] = await Promise.all([
+    const [{ createSeedSource }, { composeUpdateLog, evidencePullNumbers }, { deriveSeverity }] = await Promise.all([
       import("../src/server/source/seed.ts"),
       import("../src/server/update-log/update-log.ts"),
+      import("../src/shared/severity.ts"),
     ]);
     const source = createSeedSource(seed);
     const [tasks, pullList, specFiles] = await Promise.all([source.listTasks(), source.listPulls(), source.listSpecFiles()]);
@@ -1821,6 +1823,32 @@ if (nowOk) {
     need(items.some((it) => kinds(it).size === 1 && kinds(it).has("video")), NEED("只有錄影"));
     need(items.some((it) => it.evidence.length === 0), NEED("沒有證據"));
     need(items.some((it) => it.evidence.length >= MANY_EVIDENCE), NEED(`證據多到出現 +N（至少 ${MANY_EVIDENCE} 個）`));
+
+    // update-log-order 2.1（Requirement 8）：排序與標籤的五種情況。
+    // 每一種數出幾個（一天、一則算一個）。items 已由新到舊，一天裡的則保持這個順序。
+    const TIER_ORDER = ["added", "improved", "fixed"];
+    const inShownOrder = (d) => {
+      const ranks = d.filter((it) => it.tier !== null).map((it) => TIER_ORDER.indexOf(it.tier));
+      return ranks.every((r, k) => k === 0 || r >= ranks[k - 1]);
+    };
+    const ownLevel = (it) => deriveSeverity(tasks.find((t) => t.number === it.issue)?.labels ?? []).level;
+    const orderCases = [
+      [
+        "一天有新增、改進、修正而寫入順序與顯示順序不同",
+        days.filter((d) => TIER_ORDER.every((t) => d.some((it) => it.tier === t)) && !inShownOrder(d)).length,
+      ],
+      ["一天新舊混合（有的有 tier、有的沒有）", days.filter((d) => d.some((it) => it.tier !== null) && d.some((it) => it.tier === null)).length],
+      ["一天沒有任何一則有 tier", days.filter((d) => d.length > 0 && d.every((it) => it.tier === null)).length],
+      ["重大", items.filter((it) => it.severity === "major").length],
+      ["重要", items.filter((it) => it.severity === "important").length],
+      ["等級由子任務帶來的一則", items.filter((it) => (it.severity === "major" || it.severity === "important") && ownLevel(it) !== it.severity).length],
+      ["沒有規格的功能", items.filter((it) => it.spec === null && it.kind === "feature").length],
+      ["沒有規格的修錯", items.filter((it) => it.spec === null && it.kind === "bug").length],
+    ];
+    for (const [name, n] of orderCases) {
+      need(n > 0, `update-log-order 的初始資料沒有「${name}」這一種`);
+      updateLogOrderCases.push(`${name}：${n}`);
+    }
 
     // 文件與畫面方案、規格站三種狀態
     const mdFiles = specFiles.filter((f) => f.path.startsWith("specs/") && f.path.endsWith(".md"));
@@ -2013,6 +2041,8 @@ const report = [];
 if (problems.length === 0) {
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
+  report.push(`更新日誌的排序與標籤 ${updateLogOrderCases.length} 種各至少一個：`);
+  for (const line of updateLogOrderCases) report.push(`  ✓ ${line}`);
   report.push(`一輪的合成紀錄 ${runRecordCases.length} 種各至少一輪。`);
   report.push(`執行紀錄的極端情況 ${taskRunRecordCases.length} 種各至少一筆。`);
   report.push("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");

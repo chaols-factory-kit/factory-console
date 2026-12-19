@@ -226,15 +226,17 @@ describe("seed-verify", () => {
 
   // 已完成頁的六種脈絡形狀（task-history H3）：拿掉一種，要失敗並指出缺哪一種。
   // 每一種拿掉的是「符合那一種的全部」，編號寫明：別的任務補的資料也可能符合。
+  const ULOG_T = Array.from({ length: 12 }, (_, k) => 9040 + k);
   const historyCases = [
     ["主單帶三張以上子單（其中一張標題很長）", [187, 188, 189, 190, 191]],
     // #9002–#9017、#9100 是更新日誌的預覽資料：不掛父任務，所以各自是沒有子單的主單。
     // #9020–#9022 是 update-log-shipped 補的：#9020 與它的子任務 #9021、獨立的 #9022。
     // #9030–#9033 是 update-log-redesign 補的（多週、證據），一樣不掛父任務。
-    ["沒有子單的主單", [113, 192, 193, 194, 195, 196, 197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    // #9040–#9051 是 update-log-order 補的：#9042 與它的子任務 #9043，其餘各自是沒有子單的主單。
+    ["沒有子單的主單", [113, 192, 193, 194, 195, 196, 197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     ["三張主單依序衍生", [195]],
     ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["只有一筆的脈絡", [197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
@@ -279,6 +281,46 @@ describe("seed-verify", () => {
       const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("多週而且中間有一週沒有資料");
+    }));
+
+  // update-log-order 2.1：排序與標籤的五種情況，改壞一處要失敗並指出缺哪一種。
+  const relabel = (numbers, change) => (d) => {
+    for (const i of d.issues) if (numbers.includes(i.number)) i.labels = change(i.labels);
+    return d;
+  };
+  const orderCases = [
+    ["三層齊而順序不同的一天", "一天有新增、改進、修正而寫入順序與顯示順序不同", (d) => ({ ...d, issues: d.issues.filter((i) => i.number !== 9040) })],
+    ["新舊混合的一天", "一天新舊混合", (d) => ({ ...d, issues: d.issues.filter((i) => i.number !== 9044 && i.number !== 9046) })],
+    ["重大", "「重大」", relabel([9043], () => ["fac-kind-feature", "fac-sev-normal"])],
+    ["重要", "「重要」", relabel([9041], () => ["fac-kind-feature", "fac-sev-normal"])],
+    ["等級由子任務帶來", "等級由子任務帶來的一則", relabel([9042], () => ["fac-kind-feature", "fac-sev-major"])],
+    ["沒有規格的功能", "沒有規格的功能", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9050]), (l) => l.map((x) => (x === "fac-kind-feature" ? "fac-kind-bug" : x)))],
+    ["沒有規格的修錯", "沒有規格的修錯", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9051]), (l) => l.map((x) => (x === "fac-kind-bug" ? "fac-kind-feature" : x)))],
+  ];
+  for (const [name, message, mutate] of orderCases) {
+    it(`缺更新日誌排序的「${name}」就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        edit(dir, "issues.json", mutate);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
+  it("缺「一天沒有任何一則有 tier」就失敗並指出", () =>
+    withSeed(async (dir) => {
+      for (const name of readdirSync(join(SEED, "specs")).filter((n) => /^ulog-/.test(n))) {
+        const file = `specs/${name}/update.json`;
+        try {
+          edit(dir, file, (u) => ({ ...u, tier: "added" }));
+        } catch {
+          // 沒有 update.json 的規格（漏寫）略過。
+        }
+      }
+      edit(dir, "issues.json", (d) => ({ ...d, issues: d.issues.filter((i) => ![9050, 9051, 9013, 9014, 9022].includes(i.number)) }));
+      const r = await run(dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("一天沒有任何一則有 tier");
     }));
 
   it("證據檔超過 50 KB 就失敗並指出", () =>
