@@ -55,12 +55,14 @@ function Menu<K extends string>(props: {
   selected: K[];
   onToggle: (k: K) => void;
   onClear: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }): ReactNode {
-  const [open, setOpen] = useState(false);
+  const { open } = props;
   const labels = props.options.filter((o) => props.selected.includes(o.key)).map((o) => o.label);
   return (
-    <div className="ul-dd">
-      <UnstyledButton type="button" className="ul-ctl" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <>
+      <UnstyledButton type="button" className="ul-ctl" aria-haspopup="true" aria-expanded={open} onClick={() => props.onOpenChange(!open)}>
         {props.name}
         {labels.length > 0 ? <em>{labels.join("、")}</em> : null}
       </UnstyledButton>
@@ -77,7 +79,7 @@ function Menu<K extends string>(props: {
           </UnstyledButton>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -240,6 +242,8 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set(viewState.expanded));
   const [minorOpen, setMinorOpen] = useState<Set<string>>(() => new Set(viewState.minorOpen));
   const [weekMenu, setWeekMenu] = useState(false);
+  // 篩選列的選單一次只開一個。只在畫面裡，不進 viewState 與網址。
+  const [openMenu, setOpenMenu] = useState<"kind" | "evidence" | null>(null);
   const [box, setBox] = useState<{ item: UpdateLogItem; index: number; from: HTMLElement } | null>(null);
   const restored = useRef(false);
 
@@ -326,22 +330,28 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
     <div className={rootClass}>
       <Status feed={feed} />
       <div className="ul-bar">
-        <Menu
-          name="類型"
-          options={KINDS.map((k) => ({ key: k, label: KIND_LABEL[k], count: countKind(k) }))}
-          selected={filter.kinds}
-          onToggle={(k) => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}
-          onClear={() => setFilter({ ...filter, kinds: [] })}
-        />
-        {SHOWCASE ? null : (
+        <div className="ul-seg">
           <Menu
-            name="證據"
-            options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
-            selected={filter.evidence}
-            onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
-            onClear={() => setFilter({ ...filter, evidence: [] })}
+            name="類型"
+            options={KINDS.map((k) => ({ key: k, label: KIND_LABEL[k], count: countKind(k) }))}
+            selected={filter.kinds}
+            onToggle={(k) => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}
+            onClear={() => setFilter({ ...filter, kinds: [] })}
+            open={openMenu === "kind"}
+            onOpenChange={(o) => setOpenMenu(o ? "kind" : null)}
           />
-        )}
+          {SHOWCASE ? null : (
+            <Menu
+              name="證據"
+              options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
+              selected={filter.evidence}
+              onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
+              onClear={() => setFilter({ ...filter, evidence: [] })}
+              open={openMenu === "evidence"}
+              onOpenChange={(o) => setOpenMenu(o ? "evidence" : null)}
+            />
+          )}
+        </div>
         <TextInput
           className="ul-search"
           classNames={{ input: "ul-ctl" }}

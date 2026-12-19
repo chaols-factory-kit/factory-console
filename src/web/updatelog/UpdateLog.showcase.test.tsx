@@ -73,6 +73,9 @@ describe("展示版的更新日誌", () => {
     expect(host.querySelector('[aria-label="證據"]')).toBeNull();
     expect([...host.querySelectorAll("button")].some((b) => (b.textContent ?? "").startsWith("證據"))).toBe(false);
     expect(host.querySelector('[role="dialog"]')).toBeNull();
+    const seg = host.querySelectorAll(".ul-seg .ul-ctl");
+    expect(seg).toHaveLength(1);
+    expect(seg[0]!.textContent).toBe("類型");
   });
 
   it("網址帶證據篩選也不套用，清單不會被濾空", async () => {
