@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機版：待決定灰掉</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #eee; }
+  .ctl { padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; background: #fff; border-bottom: 1px solid #ccc; }
+  .ctl button { min-height: 44px; padding: 0 10px; }
+  .ctl button[aria-pressed="true"] { background: #1d4ed8; color: #fff; }
+  .phone { width: 390px; max-width: 100%; height: 640px; margin: 8px auto; background: #fff; display: flex; flex-direction: column; border: 1px solid #999; }
+  header { height: 48px; display: flex; align-items: center; padding: 0 12px; border-bottom: 1px solid #ddd; font-family: ui-monospace, monospace; }
+  main { flex: 1; overflow: auto; padding: 12px; }
+  nav { height: 56px; display: flex; border-top: 1px solid #ddd; }
+  nav a { flex: 1; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: #222; text-decoration: none; position: relative; cursor: pointer; }
+  nav a[aria-current="page"] { font-weight: 700; border-top: 2px solid #1d4ed8; }
+  nav a[aria-disabled="true"] { color: #aaa; cursor: not-allowed; }
+  nav a[aria-disabled="true"] .ic { opacity: .35; }
+  .ic { font-size: 18px; }
+  .badge { position: absolute; top: 2px; left: 55%; background: #dc2626; color: #fff; border-radius: 9px; font: 11px ui-monospace, monospace; padding: 0 5px; }
+  .card { border: 1px solid #ddd; border-radius: 6px; padding: 8px; margin-bottom: 8px; word-break: break-all; }
+  .note { font-size: 12px; color: #555; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="ctl" role="group" aria-label="情況">
+  <button data-s="owner" aria-pressed="true">有親自決定（2 筆）</button>
+  <button data-s="auto" aria-pressed="false">只有自動決定（3 筆）</button>
+  <button data-s="none" aria-pressed="false">一筆都沒有</button>
+  <button data-s="drain" aria-pressed="false">正在看，最後一筆被處理掉</button>
+</div>
+<div class="phone">
+  <header>factory-console</header>
+  <main id="main"></main>
+  <nav id="nav"></nav>
+</div>
+<p class="note" style="text-align:center">點底部分頁，或按「向右滑」「向左滑」。灰掉的那一格點不動、滑動會跳過。</p>
+<div class="ctl" style="justify-content:center">
+  <button id="swl">← 向左滑</button><button id="swr">向右滑 →</button>
+</div>
+<script>
+  const tabs = [["line","產線"],["waiting","待決定"],["done","已完成"],["log","更新日誌"],["more","更多"]];
+  let scenario = "owner", cur = "line", draining = false;
+  const total = () => ({owner:2, auto:3, none:0, drain: draining ? 0 : 1}[scenario]);
+  const owner = () => ({owner:2, auto:0, none:0, drain: draining ? 0 : 1}[scenario]);
+  // 灰掉：一筆都沒有，而且現在不在待決定頁。
+  const gray = () => total() === 0 && cur !== "waiting";
+  const enabled = () => tabs.map(t => t[0]).filter(k => k !== "waiting" || !gray());
+  function render() {
+    document.getElementById("nav").innerHTML = tabs.map(([k, l]) => {
+      const dis = k === "waiting" && gray();
+      return `<a data-k="${k}" ${k===cur?'aria-current="page"':''} ${dis?'aria-disabled="true" role="link"':''}><span class="ic">●</span>${l}${k==="waiting"&&owner()>0?`<span class="badge">${owner()}</span>`:""}</a>`;
+    }).join("");
+    const m = document.getElementById("main");
+    if (cur === "waiting") {
+      m.innerHTML = total() === 0 ? "<p>沒有什麼。</p>" : `<div class="card">#2025 ${owner()>0?"等你決定":"自動決定中"}</div>`.repeat(Math.min(total(),3));
+    } else m.innerHTML = `<p><b>${tabs.find(t=>t[0]===cur)[1]}</b>頁</p><div class="card">這是一筆很長很長的任務標題 VeryLongTitleWithoutSpaces_1234567890_abcdefghijklmnopqrstuvwxyz</div>`;
+  }
+  function go(k) { if (k === "waiting" && gray()) return; cur = k; render(); }
+  function swipe(d) {
+    const e = enabled(), i = e.indexOf(cur);
+    const n = e[i + d];
+    if (n !== undefined) go(n);
+  }
+  document.getElementById("nav").addEventListener("click", ev => { const a = ev.target.closest("a"); if (a) go(a.dataset.k); });
+  document.getElementById("swl").onclick = () => swipe(1);
+  document.getElementById("swr").onclick = () => swipe(-1);
+  document.querySelectorAll(".ctl button[data-s]").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".ctl button[data-s]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    scenario = b.dataset.s; draining = false;
+    cur = scenario === "drain" ? "waiting" : "line";
+    if (scenario === "drain") setTimeout(() => { draining = true; render(); }, 1500);
+    render();
+  });
+  render();
+</script>
+</body>
+</html>
