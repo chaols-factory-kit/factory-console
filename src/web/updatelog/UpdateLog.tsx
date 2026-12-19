@@ -225,7 +225,12 @@ function Loading(): ReactNode {
   return <LoadingScreen state={state} only={UPDATE_LOG_LOAD_KEYS} />;
 }
 
-const initialFilter = (): Filter => {
+// 手機把清單放在分頁窗格裡，窗格自己捲。桌面沒有窗格，捲的是視窗。
+function scrollPane(): HTMLElement | null {
+  return document.querySelector(".update-log")?.closest<HTMLElement>(".m-pane") ?? null;
+}
+
+const initialFilter =(): Filter => {
   const parsed = parseFilter(window.location.hash);
   // 展示版沒有證據篩選：網址帶 ev 也不套用，否則整份清單會被濾空。
   const fromUrl = SHOWCASE ? { ...parsed, evidence: [] } : parsed;
@@ -259,18 +264,23 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
     viewState.filter = filter;
   }, [filter]);
 
-  // 離開時的捲動位置放記憶體。
+  // 離開時的捲動位置放記憶體。手機的清單在分頁窗格裡，捲的是窗格不是視窗。
   useEffect(() => {
+    const pane = scrollPane();
     const onScroll = (): void => {
-      viewState.scrollY = window.scrollY;
+      viewState.scrollY = pane !== null ? pane.scrollTop : window.scrollY;
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    const target: HTMLElement | Window = pane ?? window;
+    target.addEventListener("scroll", onScroll, { passive: true });
+    return () => target.removeEventListener("scroll", onScroll);
   }, []);
   useEffect(() => {
     if (feed.items === null || restored.current) return;
     restored.current = true;
-    if (viewState.scrollY > 0) window.scrollTo(0, viewState.scrollY);
+    if (viewState.scrollY <= 0) return;
+    const pane = scrollPane();
+    if (pane !== null) pane.scrollTop = viewState.scrollY;
+    else window.scrollTo(0, viewState.scrollY);
   }, [feed.items]);
 
   const all = feed.items;
@@ -287,7 +297,9 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
     setWeekKey(w.start);
     viewState.week = w.start;
     setWeekMenu(false);
-    window.scrollTo(0, 0);
+    const pane = scrollPane();
+    if (pane !== null) pane.scrollTop = 0;
+    else window.scrollTo(0, 0);
   };
   const toggleExpanded = (issue: number): void => {
     setExpanded((s) => {

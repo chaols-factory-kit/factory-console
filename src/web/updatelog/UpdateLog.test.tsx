@@ -703,6 +703,30 @@ describe("返回位置", () => {
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 
+  it("手機：清單在分頁窗格裡，離開再回來還原的是窗格的捲動位置", async () => {
+    stubApi(list);
+    const first = await mount(
+      <div className="m-pane">
+        <UpdateLog mobile />
+      </div>,
+    );
+    const p1 = first.host.querySelector<HTMLElement>(".m-pane")!;
+    p1.scrollTop = 480;
+    await act(async () => {
+      p1.dispatchEvent(new Event("scroll"));
+    });
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    scrollTo.mockClear();
+    const host = await mountHost(
+      <div className="m-pane">
+        <UpdateLog mobile />
+      </div>,
+    );
+    expect(host.querySelector<HTMLElement>(".m-pane")!.scrollTop).toBe(480);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it("程式碼沒有寫入 localStorage 或 sessionStorage", () => {
     const dir = `${process.cwd()}/src/web/updatelog/`;
     for (const f of readdirSync(dir).filter((n) => /\.(ts|tsx)$/.test(n) && !/\.test\./.test(n))) {
