@@ -52,6 +52,25 @@
   flex: none;
 }
 
+/* 多久前更新：不縮、不換行，放不下時由 .m-repo 截斷。失敗是黃色警告外框。 */
+.m-header .live-age {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+
+.m-header .live-age-warn {
+  padding: 2px 6px;
+  border: 1px solid var(--mantine-color-yellow-filled);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+}
+
 .m-header .bell-button {
   display: flex;
   align-items: center;
