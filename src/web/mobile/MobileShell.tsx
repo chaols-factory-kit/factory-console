@@ -9,6 +9,7 @@ import type { ToastBatch } from "../notify/matchToast.ts";
 import type { BellFeed } from "../notify/useBellFeed.ts";
 import { useIsReady } from "../ready/ReadyRegistry.tsx";
 import type { Route } from "../route.ts";
+import { MobileAvatar } from "./MobileAvatar.tsx";
 import { Pager } from "./Pager.tsx";
 
 export type Tab = "line" | "waiting" | "done" | "specs" | "more";
@@ -73,6 +74,7 @@ export function MobileShell({
   waitingTotal = null,
   toast = null,
   closedTask = false,
+  info = null,
   renderTab,
 }: {
   children?: ReactNode;
@@ -108,6 +110,7 @@ export function MobileShell({
         <span className="m-repo">Fac Console</span>
         <LiveAgeCell />
         <Bell feed={feed} />
+        <MobileAvatar info={info} />
       </header>
       {toast !== null ? <GateTip toast={toast} feed={feed} hideDesktopAllow /> : null}
       <main className="m-main" data-paged={paged ? "true" : undefined} data-ready={ready ? "true" : undefined}>
