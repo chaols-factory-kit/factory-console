@@ -93,7 +93,7 @@ describe("真實的 CONTEXT.md", () => {
 
   it("解析出的區塊名單與換字之前相同", () => {
     expect(parseBlockHelp(text).blocks.map((b) => b.name)).toEqual([
-      "待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "決定模式", "產線圖", "各站的框", "重讀", "摘要", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄", "標籤紀錄",
+      "待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "決定模式", "產線圖", "重讀", "摘要", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄", "標籤紀錄",
       "描述", "PR", "container", "相關", "專有名詞", "決定頁頭", "風險說明",
       "這一輪派了", "關卡的 container 警示", "核准列", "時間線",
       "手機首頁", "手機規格", "手機答覆",
@@ -107,17 +107,6 @@ describe("真實的 CONTEXT.md", () => {
     expect(b.terms).toContain("「已完成 N 筆」");
     expect(b.terms).toContain("點框名只會開關右邊的視窗");
     expect(b.terms).not.toContain("切換下面的清單");
-  });
-
-  it("「各站的框」說明：電腦上是右邊滑出的視窗，手機上是圖下面的清單", () => {
-    const b = parseBlockHelp(text).blocks.find((x) => x.name === "各站的框")!;
-    const body = `${b.what}\n${b.terms}`;
-    expect(body).toContain("右邊");
-    expect(body).toContain("視窗");
-    expect(body).toContain("手機");
-    expect(body).toContain("編號");
-    expect(body).toContain("等多久");
-    expect(body).not.toContain("圖下面出現的那一框的任務清單。");
   });
 
   it("產線圖的筆數說明：寫放滿兩排之後寫＋N 筆，不再寫放不下", () => {

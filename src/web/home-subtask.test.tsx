@@ -7,7 +7,6 @@ import { StatusCard } from "./standing/StatusCard.tsx";
 import { WaitingList } from "./standing/WaitingList.tsx";
 import { MapCard } from "./map/MapCard.tsx";
 import { StationCard } from "./map/StationDrawer.tsx";
-import { TaskLink } from "./map/StationList.tsx";
 import { Providers } from "./Providers.tsx";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
 import type { RelationsState } from "./relations/useRelations.ts";
@@ -181,20 +180,10 @@ describe("站的視窗與清單", () => {
     expect(host.querySelectorAll("a").length).toBe(1);
   });
 
-  it("清單的列：of #M 在編號後、標題去代號、title 帶原標題與主任務", async () => {
-    const host = await mount(<TaskLink task={child} now={NOW} />, loaded);
-    expect(host.querySelector(".of-parent")?.textContent).toBe("of #100");
-    expect(host.querySelector(".task-title")?.textContent).toBe("首頁各處");
-    const t = host.querySelector("a")!.getAttribute("title")!;
-    expect(t).toContain(FULL);
-    expect(t).toContain("#100");
-    expect(host.querySelectorAll("a").length).toBe(1);
-  });
-
   it("非子任務與 loading：照原標題", async () => {
-    const a = await mount(<TaskLink task={plain} now={NOW} />, loaded);
+    const a = await mount(<StationCard task={plain} now={NOW} />, loaded);
     expect(ofIn(a)).toBeNull();
-    expect(a.querySelector(".task-title")?.textContent).toBe("一般任務");
+    expect(a.querySelector(".sc-title")?.textContent).toBe("一般任務");
     document.body.innerHTML = "";
     const b = await mount(<StationCard task={child} now={NOW} />, loading);
     expect(ofIn(b)).toBeNull();

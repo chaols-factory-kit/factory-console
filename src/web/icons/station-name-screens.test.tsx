@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import type { ContainerView, Task } from "../../shared/model.ts";
 import type { RelatedCard as Card } from "../../shared/related.ts";
 import { ContainerCard } from "../detail/ContainerCard.tsx";
-import { StationList } from "../map/StationList.tsx";
 import { RelatedCard } from "../related/RelatedCard.tsx";
 import { Children } from "../relations/Children.tsx";
 import { TestShell } from "../testing.tsx";
@@ -78,10 +77,5 @@ describe("其他畫面的站名帶圖示（圖示在字前面）", () => {
     const plain = shell(<ContainerCard container={view({ station: null })} />);
     expect(plain).toContain("fac-weird");
     expect(plain).not.toContain("station-name");
-  });
-
-  it("框的清單標題：站名前有圖示；「已關掉」沒有", () => {
-    expect(shell(<StationList name="實作" tasks={[]} now="2026-12-11T00:00:00Z" />)).toMatch(iconThen("實作"));
-    expect(shell(<StationList name="已關掉" tasks={[]} now="2026-12-11T00:00:00Z" />)).not.toContain("station-name");
   });
 });

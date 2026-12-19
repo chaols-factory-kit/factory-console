@@ -13,8 +13,8 @@
   - 驗證站證據：手機寬度錄到抽屜從右邊滑進來、蓋滿畫面、回上一頁關掉
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2_
   - _Boundary: 手機開抽屜_
-- [ ] 2. 清理
-- [ ] 2.1 刪沒人用的清單與說明
+- [x] 2. 清理
+- [x] 2.1 刪沒人用的清單與說明
   - 刪 `StationList.tsx`、`TaskLink` 與只為它們存在的測試；`CONTEXT.md` 刪「各站的框」；`blockHelpParse.test.ts` 不再要求那一節
   - 可觀察完成狀態：專案裡搜不到 `StationList`、`TaskLink`、「各站的框」；全部測試與型別檢查過
   - _Requirements: 3.1, 3.2, 3.3_
