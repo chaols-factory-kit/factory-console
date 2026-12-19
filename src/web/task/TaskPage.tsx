@@ -369,7 +369,7 @@ function Panel({
         <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
         {station === waitingStation ? (
           <div className="station-decide" data-part="decide">
-            <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} />
+            <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} />
           </div>
         ) : null}
       </>
@@ -390,12 +390,12 @@ function Panel({
         {waitingHere ? <Ask task={task} /> : null}
         {body}
         <StationFoot station={task.line.stations.find((s) => s.station === stationOfKey(station))} />
-        {waitingHere ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null}
+        {waitingHere ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
   }
   const waiting = station === waitingStation;
-  const dock = waiting ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null;
+  const dock = waiting ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null;
   if (station === "spec") {
     return (
       <>
@@ -407,7 +407,7 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} waiting={waiting} repo={repo} />
+        <Review task={task} repo={repo} />
         {dock}
       </>
     );
