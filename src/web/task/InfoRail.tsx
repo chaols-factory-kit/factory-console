@@ -15,6 +15,7 @@ import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { formatTime } from "../time.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { RunRail, type RunShare } from "./run/RunRail.tsx";
+import { decisionLine } from "./decisionLine.ts";
 import { ReadingToc } from "./ReadingToc.tsx";
 import type { ReadingToc as ReadingTocState } from "./useReadingToc.ts";
 
@@ -125,7 +126,7 @@ export function InfoRail({
           <List>
             {decisions.map((d, i) => (
               <List.Item key={`${d.at}-${i}`}>
-                {formatTime(d.at)}　{d.what}：{d.result}
+                {decisionLine(d)}
               </List.Item>
             ))}
           </List>

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import type { RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
-import { formatTime } from "../time.ts";
+import { decisionLine } from "../task/decisionLine.ts";
 
 // 手機任務頁的子任務、擋住別人、決定（specs/mobile-task-page-subtract 的 C）。只讀，沒有 button，不發請求。
 // 父任務與被擋住只在頂端出現，這裡不重畫。標題與決定的字是別人寫的，一律當文字節點放。
@@ -66,7 +66,7 @@ export function MobileTaskLists({ task, tasks, relation }: { task: Task; tasks: 
           <div role="list">
             {decisions.map((d, i) => (
               <div role="listitem" key={`${d.at}-${i}`} className="m-task-text">
-                {formatTime(d.at)}　{d.what}：{d.result}
+                {decisionLine(d)}
               </div>
             ))}
           </div>

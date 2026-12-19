@@ -107,7 +107,6 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   const queueCache = useRef<Held | null>(null);
   const detailCache = useRef<HeldDetail | null>(null);
   const waitingKey = states.stations.find((s) => s.status === "waiting")?.key ?? null;
-  const login = repo.split("/")[0] ?? "";
 
   const content = (key: StepKey): ReactNode => {
     if (key === "body") return task.body.trim() === "" ? <p>沒有內文</p> : <p className="m-task-text">{task.body}</p>;
@@ -119,8 +118,8 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
     let body: ReactNode = null;
     if (station === "triage") body = <Triage task={task} tasks={tasks} relation={relation} relations={relations} />;
     else if (station === "implement") body = <Implement task={task} repo={repo} detailCache={detailCache} />;
-    else if (station === "review") body = <Review task={task} waiting={false} login={login} repo={repo} />;
-    else if (station === "verify") body = <Verify task={task} waiting={false} login={login} />;
+    else if (station === "review") body = <Review task={task} waiting={false} repo={repo} />;
+    else if (station === "verify") body = <Verify task={task} waiting={false} />;
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
     else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;
     // Triage 與 Ship 面板自己已經畫了這一站的留言，不重畫。

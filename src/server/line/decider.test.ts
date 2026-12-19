@@ -39,6 +39,16 @@ describe("decider", () => {
     expect(deriveDecisions([c(OWNER, undefined, "someone-else")])[0]?.who).toBe("owner");
   });
 
+  it("工人請廠主核准的留言不算決定", () => {
+    expect(deriveDecisions([c("第一道 requirements 寫好了，已推到 `spec/1`。請核准或退回。")])).toEqual([]);
+  });
+
+  it("出處是 factory.json 的 dispatch.autopilot 的預先核准是 auto", () => {
+    const body =
+      "**預先核准**：廠主看過嚴重性之後確認。\n\n廠主原話：\n\n> 整座工廠都開\n\n| | |\n|---|---|\n| 出處 | factory.json 的 dispatch.autopilot（對話） |";
+    expect(deriveDecisions([c(body)])[0]?.who).toBe("auto");
+  });
+
   it("一般留言不算決定", () => {
     expect(deriveDecisions([c("看起來不錯"), c("## 證據 — abc1234")])).toEqual([]);
   });

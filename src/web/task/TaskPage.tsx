@@ -396,13 +396,11 @@ function Panel({
     );
   }
   const waiting = station === waitingStation;
-  // 頭像的帳號：repo 的擁有者。對不上 server 放行的那一個帳號就抓不到，畫面落回只寫名稱。
-  const login = repo.split("/")[0] ?? "";
   const dock = waiting ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null;
   if (station === "spec") {
     return (
       <>
-        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} login={login} onSpecDone={onSpecDone} />
+        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} />
         {dock}
       </>
     );
@@ -410,7 +408,7 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} waiting={waiting} login={login} repo={repo} />
+        <Review task={task} waiting={waiting} repo={repo} />
         {dock}
       </>
     );
@@ -418,7 +416,7 @@ function Panel({
   if (station === "verify") {
     return (
       <>
-        <Verify task={task} waiting={waiting} login={login} />
+        <Verify task={task} waiting={waiting} />
         {dock}
       </>
     );

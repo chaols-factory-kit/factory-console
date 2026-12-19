@@ -26,6 +26,8 @@ function classify(body: string): { station: DecisionStation; who: DecisionWho; r
     return { station: "verify", who: "auto", result: first.replace(/[`*]/g, "") };
   }
   if (!first.includes("核准")) return null;
+  // 工人來請廠主核准或退回，是在問，不是決定。
+  if (first.includes("請核准")) return null;
   const stage = SPEC_STAGES.find((s) => first.includes(`\`${s}\``));
   const station: DecisionStation = "spec";
   const result = first.replace(/[`*]/g, "");
@@ -35,6 +37,10 @@ function classify(body: string): { station: DecisionStation; who: DecisionWho; r
     return { station, who: "auto", result };
   }
   if (proxy && !bySetting && isQuoted(body) && (stage !== undefined || first.startsWith("**預先核准**"))) {
+    // 出處是工廠設定（autopilot、gates）：照設定自動過的，不是廠主當下核准。
+    if (/\|\s*出處\s*\|\s*factory\.json 的 dispatch\.(autopilot|gates)/.test(body)) {
+      return { station, who: "auto", result };
+    }
     return { station, who: "owner", result };
   }
   return { station, who: "unknown", result };

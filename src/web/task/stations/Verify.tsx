@@ -11,7 +11,7 @@ import { decisionsFor } from "./rounds.ts";
 
 // 驗證站：每個 PR 每一輪的證據。現在要決定的那一輪展開，舊輪收合並唯讀。
 // 證據檔只有最新一輪還在磁碟上：舊輪不請求，寫「檔案沒有留下來」。
-export function Verify({ task, waiting, login }: { task: Task; waiting: boolean; login: string }): ReactNode {
+export function Verify({ task, waiting }: { task: Task; waiting: boolean }): ReactNode {
   const decisions = decisionsFor(task, "verify");
   return (
     <>
@@ -47,7 +47,7 @@ export function Verify({ task, waiting, login }: { task: Task; waiting: boolean;
                         <Text pull={p.number} shortPaths>{r.evidence.body}</Text>
                       </>
                     )}
-                    {current ? null : <Decided decision={decision} login={login} />}
+                    {current ? null : <Decided decision={decision} />}
                   </details>
                 );
               })}

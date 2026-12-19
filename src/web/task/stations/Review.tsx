@@ -10,7 +10,7 @@ import { decisionsFor } from "./rounds.ts";
 
 // 審查站：每個 PR 每一輪的風險說明。現在要決定的那一輪展開，舊輪收合並唯讀，寫誰決定的。
 // 找不到當時那一版寫「沒有紀錄」，不拿別一輪頂替。
-export function Review({ task, waiting, login, repo }: { task: Task; waiting: boolean; login: string; repo: string }): ReactNode {
+export function Review({ task, waiting, repo }: { task: Task; waiting: boolean; repo: string }): ReactNode {
   const decisions = decisionsFor(task, "review");
   // 難撤銷 × 大範圍：要逐行讀 diff。連到編號最新的 PR；沒有 PR 只寫字。其他格與標籤矛盾（level 是 null）都不畫。
   const latest = task.pulls.reduce<number | null>((m, p) => (m === null || p.number > m ? p.number : m), null);
@@ -50,7 +50,7 @@ export function Review({ task, waiting, login, repo }: { task: Task; waiting: bo
                         <Text pull={p.number}>{r.risk_note.body}</Text>
                       </>
                     )}
-                    {current ? null : <Decided decision={decision} login={login} />}
+                    {current ? null : <Decided decision={decision} />}
                   </details>
                 );
               })}

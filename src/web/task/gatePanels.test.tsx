@@ -252,7 +252,8 @@ describe("審查站", () => {
     expect(old!.textContent).toContain("沒有紀錄");
     expect(old!.textContent).not.toContain("新的風險說明");
     expect(old!.querySelector("button")).toBeNull();
-    expect(old!.textContent).toContain("誰決定的：seed-owner");
+    expect(old!.textContent).toContain("誰決定的：你");
+    expect(old!.textContent).not.toContain("seed-owner");
   });
 });
 
@@ -421,10 +422,10 @@ describe("退回要先填原因", () => {
 });
 
 describe("Who", () => {
-  const render = async (who: "auto" | "owner" | "unknown", login = "seed-owner"): Promise<HTMLElement> => {
+  const render = async (who: "auto" | "owner" | "unknown"): Promise<HTMLElement> => {
     const host = document.createElement("div");
     document.body.append(host);
-    await act(async () => createTestRoot(host).render(<Who who={who} login={login} />));
+    await act(async () => createTestRoot(host).render(<Who who={who} />));
     return host;
   };
 
@@ -434,14 +435,10 @@ describe("Who", () => {
     expect(host.querySelector("img")).toBeNull();
   });
 
-  it("廠主：頭像走 /api/avatar/<login>，加名稱；頭像壞了只寫名稱", async () => {
+  it("廠主：寫「你」，不寫帳號或組織名稱，沒有頭像", async () => {
     const host = await render("owner");
-    const img = host.querySelector("img")!;
-    expect(img.getAttribute("src")).toBe("/api/avatar/seed-owner");
-    expect(host.textContent).toContain("seed-owner");
-    await act(async () => img.dispatchEvent(new Event("error")));
+    expect(host.textContent).toBe("誰決定的：你");
     expect(host.querySelector("img")).toBeNull();
-    expect(host.textContent).toContain("seed-owner");
   });
 
   it("不知道：照寫，沒有頭像", async () => {
