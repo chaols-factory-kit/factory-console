@@ -5004,6 +5004,14 @@ svg.tabler-icon {
 .quota-stale {
   margin-top: 2px;
 }
+/* 手機寬度（同 useIsMobile 的 640 像素）抽屜蓋滿畫面，沒有左邊框與陰影。滑入沿用上面的 200 毫秒。 */
+@media (max-width: 639.98px) {
+  .station-drawer {
+    width: 100vw;
+    border-left: none;
+    box-shadow: none;
+  }
+}
 /* 懸浮視窗的滑入。減少動態時沒有 transition。放在檔尾，loadingStyles.test.ts 取的是檔裡第一條 prefers-reduced-motion。 */
 @media (prefers-reduced-motion: reduce) {
   .station-drawer {
