@@ -12,9 +12,15 @@ export const TAB_ORDER: readonly Tab[] = ["line", "waiting", "done", "specs", "m
 export const SETTLE_MS = 200;
 
 /** 左右隔壁的分頁。到盡頭那一邊是 null。 */
-export function neighborsOf(tab: Tab): { prev: Tab | null; next: Tab | null } {
-  const i = TAB_ORDER.indexOf(tab);
-  return { prev: TAB_ORDER[i - 1] ?? null, next: TAB_ORDER[i + 1] ?? null };
+export function neighborsOf(tab: Tab, skipWaiting = false): { prev: Tab | null; next: Tab | null } {
+  const order = orderOf(skipWaiting);
+  const i = order.indexOf(tab);
+  return { prev: order[i - 1] ?? null, next: order[i + 1] ?? null };
+}
+
+// 灰掉時待決定那一格不在順序裡。
+function orderOf(skipWaiting: boolean): readonly Tab[] {
+  return skipWaiting ? TAB_ORDER.filter((t) => t !== "waiting") : TAB_ORDER;
 }
 
 function prefersReducedMotion(): boolean {
@@ -28,6 +34,7 @@ export function Pager({
   hrefOf,
   ready = false,
   renderTab,
+  skipWaiting = false,
   children,
 }: {
   tab: Tab;
@@ -36,9 +43,12 @@ export function Pager({
   ready?: boolean;
   // 隔壁分頁的頁面。沒給就是空殼。
   renderTab?: (tab: Tab) => ReactNode;
+  // 待決定那一格灰掉：滑動跳過它，不掛它的窗格。
+  skipWaiting?: boolean;
   children: ReactNode;
 }): ReactNode {
-  const { prev, next } = neighborsOf(tab);
+  const order = orderOf(skipWaiting);
+  const { prev, next } = neighborsOf(tab, skipWaiting);
   const outerNotice = useRelationsNotice();
   const [settling, setSettling] = useState<-1 | 0 | 1 | null>(null);
   const timer = useRef<number | null>(null);
@@ -87,8 +97,8 @@ export function Pager({
 
   const { bind, dragX, edge, dragging } = useSwipePager({
     enabled: settling === null || settling === 0,
-    index: TAB_ORDER.indexOf(tab),
-    count: TAB_ORDER.length,
+    index: order.indexOf(tab),
+    count: order.length,
     onSettle,
   });
 
@@ -98,17 +108,21 @@ export function Pager({
     const pager = pagerRef.current;
     const shell = pager?.closest<HTMLElement>(".m-shell") ?? null;
     if (pager === null || shell === null) return;
+    // 藍線走的是五格分頁列，跳過一格時，一頁等於兩格。
+    const target = dragX > 0 ? prev : next;
+    const span = target === null ? 1 : Math.abs(TAB_ORDER.indexOf(target) - TAB_ORDER.indexOf(tab));
     let swipe = 0;
     if (dragging) {
       const w = pager.clientWidth;
-      swipe = w > 0 ? -dragX / w : 0;
+      swipe = w > 0 ? (-dragX / w) * span : 0;
     } else if ((settling === 1 || settling === -1) && settleTab.current === tab) {
-      swipe = settling;
+      const to = settling === 1 ? next : prev;
+      swipe = settling * (to === null ? 1 : Math.abs(TAB_ORDER.indexOf(to) - TAB_ORDER.indexOf(tab)));
     }
     shell.style.setProperty("--m-swipe", String(swipe));
     if (dragging) shell.setAttribute("data-dragging", "true");
     else shell.removeAttribute("data-dragging");
-  }, [dragX, dragging, settling, tab]);
+  }, [dragX, dragging, settling, tab, prev, next]);
 
   const offset = dragging ? `calc(-100% + ${dragX}px)` : `calc(-100% - ${(settling ?? 0) * 100}%)`;
   const style: CSSProperties = { transform: `translateX(${offset})` };
@@ -124,7 +138,7 @@ export function Pager({
   // 兩端沒有隔壁時放一個空殼，帶子的位移才不用分兩種。
   const panes: ReactNode[] = [];
   if (prev === null) panes.push(<div key="edge-prev" className="m-pane" data-pane="prev" aria-hidden="true" inert />);
-  for (const t of TAB_ORDER) {
+  for (const t of order) {
     const role = t === tab ? "current" : t === prev ? "prev" : t === next ? "next" : "far";
     if (role === "far" && !mounted.has(t)) continue;
     // 隔壁窗格預讀的頁看不到，不畫關係提示列：同一頁只有一條。

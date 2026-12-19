@@ -319,8 +319,11 @@ function AppBody(): ReactNode {
   // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就是 null，不當 0。
   const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
   // 泡泡只算「親自決定」：待開工與自動決定不算，判法與待決定頁分段同一個（countByHandling）。
-  const pending =
-    ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling).owner;
+  const handlingCounts =
+    ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling);
+  const pending = handlingCounts === null ? null : handlingCounts.owner;
+  // 待決定全部筆數（親自、待開工、自動決定）。null 不當 0，分頁列才不會在讀取中誤灰。
+  const waitingTotal = handlingCounts === null ? null : handlingCounts.owner + handlingCounts.parked + handlingCounts.auto;
   // 打開手機版的第一個落點：有親自決定停在待決定頁，否則換到產線頁。只判一次。
   const landingDecided = useRef(false);
   useEffect(() => {
@@ -404,7 +407,7 @@ function AppBody(): ReactNode {
     const shell = (page: ReactNode, regs: ReactNode = null): ReactNode => (
       <>
         <ReadyProbe onChange={setPageReady} />
-        <MobileShell info={ready?.info ?? null} route={rawRoute} closedTask={closedTask} feed={feed} pending={pending} toast={watch.toast} renderTab={pageForTab}>
+        <MobileShell info={ready?.info ?? null} route={rawRoute} closedTask={closedTask} feed={feed} pending={pending} waitingTotal={waitingTotal} toast={watch.toast} renderTab={pageForTab}>
           {regs === null ? (
             page
           ) : (

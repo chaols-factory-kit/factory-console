@@ -595,6 +595,12 @@ button.m-status-card {
   font-weight: 700;
 }
 
+/* 待決定 0 筆：淡色、不能點。 */
+.m-tabs a[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* 現在這一頁上緣的藍線。絕對定位，不佔 grid 格；寬度是分頁列的五分之一。 */
 .m-tab-bar {
   position: absolute;

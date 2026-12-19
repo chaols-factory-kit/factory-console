@@ -37,14 +37,14 @@ afterEach(() => {
 const ROOTS: Route[] = [{ page: "m-line" }, { page: "m-home" }, { page: "m-done" }, { page: "m-specs" }, { page: "m-more" }] as Route[];
 const OTHERS = ["m-task", "m-spec", "m-answer", "m-review", "m-verify", "m-learn", "m-new-task", "m-dispatch", "m-spec-view"];
 
-async function renderShell(route: Route): Promise<HTMLElement> {
+async function renderShell(route: Route, waitingTotal: number | null = null): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
     root.render(
       <Providers forceColorScheme="light">
-        <MobileShell route={route}>
+        <MobileShell route={route} waitingTotal={waitingTotal}>
           <p>內容</p>
         </MobileShell>
       </Providers>,
@@ -76,6 +76,72 @@ describe("neighborsOf", () => {
     expect(neighborsOf("line")).toEqual({ prev: null, next: "waiting" });
     expect(neighborsOf("more")).toEqual({ prev: "specs", next: null });
     expect(neighborsOf("done")).toEqual({ prev: "waiting", next: "specs" });
+  });
+
+  it("skipWaiting 為真：產線的下一格是已完成，已完成的上一格是產線", () => {
+    expect(neighborsOf("line", true)).toEqual({ prev: null, next: "done" });
+    expect(neighborsOf("done", true)).toEqual({ prev: "line", next: "specs" });
+    expect(neighborsOf("more", true)).toEqual({ prev: "specs", next: null });
+  });
+
+  it("skipWaiting 為假：與不給時一樣", () => {
+    expect(neighborsOf("line", false)).toEqual(neighborsOf("line"));
+    expect(neighborsOf("done", false)).toEqual(neighborsOf("done"));
+  });
+});
+
+describe("待決定灰掉時跳過", () => {
+  const swipeOf = (host: HTMLElement): number => Number(host.querySelector<HTMLElement>(".m-shell")!.style.getPropertyValue("--m-swipe") || "0");
+
+  it("DOM 裡沒有待決定窗格：窗格仍是三個", async () => {
+    const host = await renderShell({ page: "m-line" } as Route, 0);
+    expect(host.querySelectorAll(".m-pane")).toHaveLength(3);
+    expect(host.querySelector(".m-pane[data-pane='next']")).not.toBeNull();
+  });
+
+  it("產線往左拖：換到已完成", async () => {
+    const host = await renderShell({ page: "m-line" } as Route, 0);
+    await drag(host, -200);
+    await act(async () => {
+      await sleep(SETTLE_MS + 50);
+    });
+    expect(window.location.hash).toBe("#/m/done");
+  });
+
+  it("已完成往右拖：直接回產線", async () => {
+    const host = await renderShell({ page: "m-done" } as Route, 0);
+    await drag(host, 200);
+    await act(async () => {
+      await sleep(SETTLE_MS + 50);
+    });
+    expect(window.location.hash).toBe("#/m/line");
+  });
+
+  it("產線拖到已完成：--m-swipe 終點是 2，不灰時是 1", async () => {
+    const host = await renderShell({ page: "m-line" } as Route, 0);
+    await drag(host, -200);
+    expect(swipeOf(host)).toBe(2);
+    await act(async () => {
+      await sleep(SETTLE_MS + 50);
+    });
+    document.body.innerHTML = "";
+    const host2 = await renderShell({ page: "m-line" } as Route, 3);
+    await drag(host2, -200);
+    expect(swipeOf(host2)).toBe(1);
+    await act(async () => {
+      await sleep(SETTLE_MS + 50);
+    });
+  });
+
+  it("拖動中藍線量乘上跳過的格數", async () => {
+    const host = await renderShell({ page: "m-line" } as Route, 0);
+    const target = host.querySelector(".m-pane[data-pane='current'] p")!;
+    await act(async () => {
+      fire(target, "pointerdown", 100);
+      fire(target, "pointermove", 70);
+      fire(target, "pointermove", 40);
+    });
+    expect(swipeOf(host)).toBeCloseTo((60 / 300) * 2, 5);
   });
 });
 

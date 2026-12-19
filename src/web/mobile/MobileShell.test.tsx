@@ -38,14 +38,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderShell(props: { route?: Route; pending?: number | null; info?: Console | null; closedTask?: boolean }): Promise<HTMLElement> {
+async function renderShell(props: { route?: Route; pending?: number | null; waitingTotal?: number | null; info?: Console | null; closedTask?: boolean }): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
     root.render(
       <Providers forceColorScheme="light">
-        <MobileShell info={props.info === undefined ? info : props.info} {...(props.route ? { route: props.route } : {})} closedTask={props.closedTask ?? false} pending={props.pending ?? null}>
+        <MobileShell info={props.info === undefined ? info : props.info} {...(props.route ? { route: props.route } : {})} closedTask={props.closedTask ?? false} pending={props.pending ?? null} waitingTotal={props.waitingTotal ?? null}>
           <p>內容</p>
         </MobileShell>
       </Providers>,
@@ -149,6 +149,44 @@ describe("底部分頁列", () => {
     const host = await renderShell({ route: { page: "m-line" }, pending: 4 });
     const withBadge = tabs(host).filter((a) => a.querySelector(".m-badge") !== null);
     expect(withBadge.map(label)).toEqual(["待決定"]);
+  });
+
+  describe("待決定灰掉", () => {
+    const waitingTab = (host: HTMLElement): HTMLAnchorElement => tabs(host).find((a) => label(a) === "待決定")!;
+
+    it("0 筆且在產線頁：aria-disabled、點了網址不變、沒有紅泡泡", async () => {
+      window.location.hash = "#/m/line";
+      const host = await renderShell({ route: { page: "m-line" }, waitingTotal: 0, pending: 0 });
+      const a = waitingTab(host);
+      expect(a.getAttribute("aria-disabled")).toBe("true");
+      expect(a.querySelector(".m-badge")).toBeNull();
+      await act(async () => {
+        a.click();
+      });
+      expect(window.location.hash).toBe("#/m/line");
+      expect(tabs(host).filter((t) => t.hasAttribute("aria-disabled"))).toHaveLength(1);
+    });
+
+    it("1 筆（含只有自動決定、只有待開工）、null：不灰", async () => {
+      for (const waitingTotal of [1, 5, null]) {
+        document.body.innerHTML = "";
+        const host = await renderShell({ route: { page: "m-line" }, waitingTotal });
+        expect(waitingTab(host).hasAttribute("aria-disabled"), String(waitingTotal)).toBe(false);
+      }
+    });
+
+    it("0 筆但目前在待決定頁（含規格頁）：不灰", async () => {
+      for (const route of [{ page: "m-home" }, { page: "m-spec", name: "x" }] as Route[]) {
+        document.body.innerHTML = "";
+        const host = await renderShell({ route, waitingTotal: 0 });
+        expect(waitingTab(host).hasAttribute("aria-disabled"), route.page).toBe(false);
+      }
+    });
+
+    it("親自決定至少 1 筆：紅泡泡數字只算親自的", async () => {
+      const host = await renderShell({ route: { page: "m-line" }, waitingTotal: 7, pending: 2 });
+      expect(waitingTab(host).querySelector(".m-badge")?.textContent).toBe("2");
+    });
   });
 
   it("決定頁、答覆頁、更新日誌內頁都還有分頁列", async () => {
