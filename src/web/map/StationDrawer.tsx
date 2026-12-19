@@ -1,5 +1,6 @@
 import { UnstyledButton } from "@mantine/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Box as MapBox, Task } from "../../shared/model.ts";
 import type { BlockView } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -70,7 +71,8 @@ export function StationDrawer({
     const id = requestAnimationFrame(() => setOpen(true));
     return () => cancelAnimationFrame(id);
   }, [open]);
-  return (
+  // 掛在 body 底下：手機的分頁橫帶有 transform，fixed 的元素放在它裡面會跟著橫帶位移，跑到畫面外。
+  return createPortal(
     <aside role="region" aria-label={name} data-list={name} className={`station-drawer${open ? " open" : ""}`}>
       <div className="sd-head">
         <span className="box-icon" aria-hidden="true">
@@ -83,7 +85,8 @@ export function StationDrawer({
         </UnstyledButton>
       </div>
       <DrawerList key={name} tasks={tasks} now={now} kinds={kinds} initialScroll={initialScroll} onScroll={onScroll} />
-    </aside>
+    </aside>,
+    document.body,
   );
 }
 
