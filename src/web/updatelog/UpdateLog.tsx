@@ -1,17 +1,18 @@
 import { Checkbox, TextInput, UnstyledButton } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { UpdateLogItem } from "../../shared/update-log.ts";
+import type { UpdateLogItem, UpdateLogTier } from "../../shared/update-log.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { UPDATE_LOG_LOAD_KEYS } from "../load/pageNeeds.ts";
 import { initialLoad, type LoadState } from "../load/useLoad.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
+import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import {
   EMPTY_FILTER,
   EVIDENCE_FILTERS,
   KINDS,
-  KIND_LABEL,
+  TIER_LABEL,
   dayGroups,
   dayLabel,
   deskHref,
@@ -20,6 +21,8 @@ import {
   filterItems,
   isFilterActive,
   parseFilter,
+  tagOf,
+  tierOf,
   weekLabel,
   weeksOf,
   type DeskDay,
@@ -31,8 +34,15 @@ import { Thumbs } from "./Thumbs.tsx";
 import { type Feed, useUpdateLogFeed } from "./useUpdateLogFeed.ts";
 import { viewState } from "./viewState.ts";
 
-export function KindTag({ kind }: { kind: UpdateLogItem["kind"] }): ReactNode {
-  return <span className={`ul-kind ul-kind-${kind}`}>{KIND_LABEL[kind]}</span>;
+export function KindTag({ item }: { item: UpdateLogItem }): ReactNode {
+  const t = tagOf(item);
+  return <span className={`ul-kind ul-kind-${t.cls}`}>{t.label}</span>;
+}
+
+// 標題後的等級標示：只有重大與重要才畫。
+function SeverityMark({ level }: { level: UpdateLogItem["severity"] }): ReactNode {
+  if (level !== "major" && level !== "important") return null;
+  return <SeverityBadge severity={{ level, labels: [], conflict: false }} />;
 }
 
 export type { Query };
@@ -112,10 +122,12 @@ function Row({
     item.summary === "" ? (
       <div className="ul-x ul-t">
         <span>{item.title}</span>
+        <SeverityMark level={item.severity} />
       </div>
     ) : (
       <UnstyledButton type="button" className="ul-x ul-t" aria-expanded={expanded} onClick={onToggle}>
         <span>{item.title}</span>
+        <SeverityMark level={item.severity} />
       </UnstyledButton>
     );
   const thumbs = SHOWCASE ? null : (
@@ -136,7 +148,7 @@ function Row({
     return (
       <div className={cls} data-issue={item.issue} data-missing={missing} data-mobile="true">
         <div className="ul-head">
-          <KindTag kind={item.kind} />
+          <KindTag item={item} />
           {action}
         </div>
         {title}
@@ -147,7 +159,7 @@ function Row({
   }
   return (
     <div className={cls} data-issue={item.issue} data-missing={missing}>
-      <KindTag kind={item.kind} />
+      <KindTag item={item} />
       {title}
       {thumbs}
       {action}
@@ -346,7 +358,7 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
     );
   }
 
-  const countKind = (k: UpdateLogItem["kind"]): number => all.filter((i) => i.kind === k).length;
+  const countKind = (k: UpdateLogTier): number => all.filter((i) => tierOf(i) === k).length;
   const countEv = (e: EvidenceFilter): number =>
     all.filter((i) => (e === "none" ? i.evidence.length === 0 : i.evidence.some((x) => x.kind === (e === "image" ? "image" : "video")))).length;
 
@@ -357,7 +369,7 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
         <div className="ul-seg">
           <Menu
             name="類型"
-            options={KINDS.map((k) => ({ key: k, label: KIND_LABEL[k], count: countKind(k) }))}
+            options={KINDS.map((k) => ({ key: k, label: TIER_LABEL[k], count: countKind(k) }))}
             selected={filter.kinds}
             onToggle={(k) => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}
             onClear={() => setFilter({ ...filter, kinds: [] })}

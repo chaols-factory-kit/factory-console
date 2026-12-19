@@ -35,6 +35,8 @@ const mk = (issue: number, title: string, over: Record<string, unknown> = {}) =>
   title,
   summary: `說明${issue}`,
   kind: "feature",
+  tier: null,
+  severity: null,
   shipped_at: NOW,
   spec: null,
   minor: false,

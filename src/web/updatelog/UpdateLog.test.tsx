@@ -110,7 +110,8 @@ describe("一列", () => {
     const row = host.querySelector(".ul-row")!;
     const order = ["ul-kind", "ul-x", "ul-ms", "ul-go"];
     expect([...row.children].map((c) => order.find((k) => c.classList.contains(k)))).toEqual(order);
-    expect(row.textContent).toContain("修錯");
+    // 沒有規格的修錯顯示對應過的「修正」
+    expect(row.textContent).toContain("修正");
     expect(row.textContent).toContain("修好了");
     expect(row.textContent).not.toContain("#7");
     expect(row.textContent).not.toContain("說明7");
@@ -222,6 +223,61 @@ describe("小事", () => {
   });
 });
 
+describe("標籤、順序、等級標示", () => {
+  const day = at(12, 16, 12);
+  const mixed = [
+    item(1, { tier: "fixed", spec: "s1", shipped_at: day }),
+    item(2, { tier: "improved", spec: "s2", shipped_at: day }),
+    item(3, { tier: "added", spec: "s3", shipped_at: day }),
+    item(4, { kind: "bug", spec: "s4", shipped_at: day }),
+    item(5, { kind: "feature", spec: null, shipped_at: day }),
+    item(6, { kind: "copy", spec: "s6", shipped_at: day }),
+  ];
+  const tagOfRow = (host: HTMLElement, n: number): string => host.querySelector(`.ul-row[data-issue="${n}"] .ul-kind`)!.textContent ?? "";
+
+  it("三種標籤與顏色的 class；新舊混合時舊的仍是舊標籤，沒有規格的功能顯示「改進」", async () => {
+    stubApi(mixed);
+    const host = await mountHost(<UpdateLog />);
+    expect([1, 2, 3, 4, 5, 6].map((n) => tagOfRow(host, n))).toEqual(["修正", "改進", "新增", "修錯", "改進", "文案"]);
+    expect(host.querySelector('.ul-row[data-issue="3"] .ul-kind')!.classList.contains("ul-kind-added")).toBe(true);
+    expect(host.querySelector('.ul-row[data-issue="2"] .ul-kind')!.classList.contains("ul-kind-improved")).toBe(true);
+    expect(host.querySelector('.ul-row[data-issue="1"] .ul-kind')!.classList.contains("ul-kind-fixed")).toBe(true);
+    expect(host.querySelector('.ul-row[data-issue="4"] .ul-kind')!.classList.contains("ul-kind-bug")).toBe(true);
+  });
+
+  it("一天裡依新增、改進、修正排；舊的依對應；同一層保持輸入順序", async () => {
+    stubApi(mixed);
+    const host = await mountHost(<UpdateLog />);
+    // 新增 3；改進 2、5、6（輸入順序）；修正 1、4
+    expect(issues(host)).toEqual(["3", "2", "5", "6", "1", "4"]);
+  });
+
+  it("整天都沒有 tier：順序照輸入", async () => {
+    stubApi([item(1, { kind: "bug", spec: "a" }), item(2, { kind: "feature", spec: "b" })]);
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["1", "2"]);
+  });
+
+  for (const mobile of [false, true]) {
+    it(`重大與重要有等級標示，留意、一般與 null 沒有（${mobile ? "手機" : "桌面"}）`, async () => {
+      stubApi([
+        item(1, { severity: "major" }),
+        item(2, { severity: "important" }),
+        item(3, { severity: "notice" }),
+        item(4, { severity: "normal" }),
+        item(5, { severity: null }),
+      ]);
+      const host = await mountHost(<UpdateLog mobile={mobile} />);
+      const sev = (n: number): string | null => host.querySelector(`.ul-row[data-issue="${n}"] .ul-t .sev`)?.textContent ?? null;
+      expect(sev(1)).toBe("重大");
+      expect(sev(2)).toBe("重要");
+      expect([3, 4, 5].map(sev)).toEqual([null, null, null]);
+      // 等級不影響順序
+      expect(issues(host)).toEqual(["1", "2", "3", "4", "5"]);
+    });
+  }
+});
+
 describe("篩選與搜尋", () => {
   const list = [
     item(1, { kind: "feature", shipped_at: at(12, 16, 10), evidence: [ev("a.png")] }),
@@ -233,12 +289,14 @@ describe("篩選與搜尋", () => {
     stubApi(list);
     const host = await mountHost(<UpdateLog />);
     await click(byText(host, ".ul-ctl", "類型"));
-    const boxes = [...host.querySelectorAll<HTMLInputElement>('.ul-pop input[type="checkbox"]')];
-    await click(boxes[0]);
+    // 選單只有三個選項：新增、改進、修正。沒有 tier 的功能與文案算改進、修錯算修正
+    expect([...host.querySelectorAll(".ul-pop .ul-opt-row")].map((l) => l.textContent)).toEqual(["新增0", "改進2", "修正1"]);
     await click(host.querySelectorAll<HTMLInputElement>('.ul-pop input[type="checkbox"]')[1]);
     // 篩選時跨週一起列
-    expect(issues(host)).toEqual(["1", "2"]);
-    expect(window.location.hash).toBe("#/update-log?kind=feature%2Cbug");
+    expect(issues(host)).toEqual(["1", "3"]);
+    await click(host.querySelectorAll<HTMLInputElement>('.ul-pop input[type="checkbox"]')[2]);
+    expect(issues(host)).toEqual(["1", "2", "3"]);
+    expect(window.location.hash).toBe("#/update-log?kind=improved%2Cfixed");
     await click(host.querySelector(".ul-clear"));
     // 沒有條件了：回到只看最新的一週，第 3 則在較舊的週
     expect(issues(host)).toEqual(["1", "2"]);
@@ -278,10 +336,18 @@ describe("篩選與搜尋", () => {
   });
 
   it("網址帶著篩選進來：還原", async () => {
+    window.history.replaceState(null, "", "#/update-log?kind=fixed");
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["2"]);
+  });
+
+  it("舊網址的 kind=copy 丟掉：頁面正常，沒有篩選", async () => {
     window.history.replaceState(null, "", "#/update-log?kind=copy");
     stubApi(list);
     const host = await mountHost(<UpdateLog />);
-    expect(issues(host)).toEqual(["3"]);
+    expect(issues(host)).toEqual(["1", "2"]);
+    expect(host.querySelector(".ul-ctl em")).toBeNull();
   });
 
   it("空的寫「還沒有更新」", async () => {
@@ -911,11 +977,11 @@ describe("更新日誌內頁", () => {
 
   it("返回鈕寫「更新日誌」，網址的篩選與搜尋還在", async () => {
     stubApi([item(6)]);
-    window.history.replaceState(null, "", "#/update-log/6?kind=bug&q=%E5%AD%97");
+    window.history.replaceState(null, "", "#/update-log/6?kind=fixed&q=%E5%AD%97");
     const host = await mountHost(<UpdateLogDetail number={6} raw="6" />);
     const back = host.querySelector<HTMLAnchorElement>(".ul-back")!;
     expect(back.textContent).toContain("更新日誌");
-    expect(back.getAttribute("href")).toBe("#/update-log?kind=bug&q=%E5%AD%97");
+    expect(back.getAttribute("href")).toBe("#/update-log?kind=fixed&q=%E5%AD%97");
     // 返回連結不寫任何儲存
     expect(window.sessionStorage.length + window.localStorage.length).toBe(0);
   });
