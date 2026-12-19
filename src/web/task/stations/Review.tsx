@@ -4,14 +4,13 @@ import type { Task } from "../../../shared/model.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
 import { Text } from "../../Text.tsx";
 import { formatTime } from "../../time.ts";
-import { Ask } from "../Ask.tsx";
-import { Decided } from "../Who.tsx";
-import { decisionsFor } from "./rounds.ts";
+import { PrLine } from "../PrLine.tsx";
+import { ResultFold, type ResultItem } from "../ResultFold.tsx";
 
-// 審查站：每個 PR 每一輪的風險說明。現在要決定的那一輪展開，舊輪收合並唯讀，寫誰決定的。
+// 審查站：每個 PR 一行（編號、審查的版本、時間、看 diff），下面是風險說明全文，以前的審查收合。
 // 找不到當時那一版寫「沒有紀錄」，不拿別一輪頂替。
-export function Review({ task, waiting, repo }: { task: Task; waiting: boolean; repo: string }): ReactNode {
-  const decisions = decisionsFor(task, "review");
+// （specs/task-middle-column/design.md 6.6）
+export function Review({ task, repo }: { task: Task; repo: string }): ReactNode {
   // 難撤銷 × 大範圍：要逐行讀 diff。連到編號最新的 PR；沒有 PR 只寫字。其他格與標籤矛盾（level 是 null）都不畫。
   const latest = task.pulls.reduce<number | null>((m, p) => (m === null || p.number > m ? p.number : m), null);
   return (
@@ -26,34 +25,31 @@ export function Review({ task, waiting, repo }: { task: Task; waiting: boolean; 
           )}
         </section>
       ) : null}
-      {waiting ? <Ask task={task} /> : null}
       <section data-block="risk-note" aria-label="風險說明">
         {task.pulls.length === 0 ? <MText>沒有 PR</MText> : null}
         {task.pulls.map((p) => {
           const rounds = roundsOf(p);
-          const live = waiting && p.state === "open";
+          const newest = rounds[0];
+          const items: ResultItem[] = rounds.map((r, i) => ({
+            key: `${r.commit}-${i}`,
+            summary: r.risk_note === null ? r.commit.slice(0, 7) : `${r.commit.slice(0, 7)} · ${formatTime(r.risk_note.at)}`,
+            body:
+              r.risk_note === null ? (
+                <MText className="round-none">沒有紀錄</MText>
+              ) : (
+                <Text pull={p.number}>{r.risk_note.body}</Text>
+              ),
+          }));
           return (
             <div key={p.number} className="review-pull" data-pull={p.number}>
-              <MText fw={600} size="sm">{`PR #${p.number}`}</MText>
-              {rounds.length === 0 ? <MText className="round-none">沒有紀錄</MText> : null}
-              {rounds.map((r, i) => {
-                const current = live && i === 0;
-                const decision = decisions[live ? i - 1 : i];
-                return (
-                  <details key={`${r.commit}-${i}`} className="round" data-round={current ? "current" : "decided"} open={current}>
-                    <summary>{current ? `現在這一輪 · commit ${r.commit}` : `舊的一輪 · commit ${r.commit}`}</summary>
-                    {r.risk_note === null ? (
-                      <MText className="round-none">沒有紀錄</MText>
-                    ) : (
-                      <>
-                        <MText size="sm" c="dimmed">{formatTime(r.risk_note.at)}</MText>
-                        <Text pull={p.number}>{r.risk_note.body}</Text>
-                      </>
-                    )}
-                    {current ? null : <Decided decision={decision} />}
-                  </details>
-                );
-              })}
+              <PrLine
+                pull={p.number}
+                {...(newest === undefined ? {} : { version: newest.commit })}
+                {...(newest?.risk_note ? { at: newest.risk_note.at } : {})}
+                repo={repo}
+                showDiff
+              />
+              {rounds.length === 0 ? <MText className="round-none">沒有紀錄</MText> : <ResultFold items={items} />}
             </div>
           );
         })}

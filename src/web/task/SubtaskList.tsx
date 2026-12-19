@@ -8,7 +8,7 @@ import { subtaskRows, sinceText, type SubtaskRow } from "./subtaskRows.ts";
 
 const STATUS_TEXT = { running: "在跑", queued: "排隊中", waiting: "等你決定" } as const;
 
-function Row({ row, now }: { row: SubtaskRow; now: string }): ReactNode {
+function Row({ row, index, now }: { row: SubtaskRow; index: number; now: string }): ReactNode {
   const href = `#/task/${row.number}`;
   if (row.missing) {
     return (
@@ -23,7 +23,7 @@ function Row({ row, now }: { row: SubtaskRow; now: string }): ReactNode {
     where = "已上線";
     time = sinceText(row.since, now);
   } else if (row.where.kind === "waiting-prev") {
-    where = "等前一塊";
+    where = "等前一項";
     time = "";
   } else {
     where = `${row.where.station}${row.status === null ? "" : `，${STATUS_TEXT[row.status]}`}`;
@@ -32,7 +32,7 @@ function Row({ row, now }: { row: SubtaskRow; now: string }): ReactNode {
   return (
     <div className="subtask-row" role="listitem" data-part="subtask-row" data-where={row.where.kind}>
       <a href={href}>
-        {row.block === null ? null : <span className="subtask-block">{`第 ${row.block} 塊`}</span>}
+        <span className="subtask-index">{index + 1}</span>
         <span className="subtask-name">{row.name}</span>
         <span className="subtask-number">{`#${row.number}`}</span>
         <span className="subtask-where">{where}</span>
@@ -66,8 +66,8 @@ export function SubtaskList({
       {result.kind === "empty" ? <p>還沒有子任務</p> : null}
       {result.kind === "rows" ? (
         <div className="subtask-rows" role="list">
-          {result.rows.map((row) => (
-            <Row key={row.number} row={row} now={now} />
+          {result.rows.map((row, i) => (
+            <Row key={row.number} row={row} index={i} now={now} />
           ))}
         </div>
       ) : null}

@@ -118,7 +118,7 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
     let body: ReactNode = null;
     if (station === "triage") body = <Triage task={task} tasks={tasks} relation={relation} relations={relations} />;
     else if (station === "implement") body = <Implement task={task} repo={repo} detailCache={detailCache} />;
-    else if (station === "review") body = <Review task={task} waiting={false} repo={repo} />;
+    else if (station === "review") body = <Review task={task} repo={repo} />;
     else if (station === "verify") body = <Verify task={task} waiting={false} />;
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
     else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;

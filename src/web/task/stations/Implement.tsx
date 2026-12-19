@@ -1,10 +1,11 @@
-import { Card, List, Table, Text as MText } from "@mantine/core";
+import { List, Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest, Task } from "../../../shared/model.ts";
 import type { PullDetail, PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
 import { CI_STATE } from "../../detail/PullCard.tsx";
 import { Heading } from "../../heading/Heading.tsx";
 import { Text } from "../../Text.tsx";
+import { ResultFold } from "../ResultFold.tsx";
 import { usePullDetail, type PullDetailCache, type PullDetailState } from "./usePullDetail.ts";
 
 const PR_STATE: Record<PullRequest["state"], string> = { open: "未合併", closed: "已關閉", merged: "已合併" };
@@ -79,8 +80,8 @@ function returnedOf(pulls: PullRequest[], state: PullDetailState): { number: num
   return null;
 }
 
-// 實作：退回原因（有才畫）、每個 PR 一張卡（新到舊）：編號、狀態、CI、head commit、說明全文、可收合的檔案清單。
-// 不畫 diff 內容。
+// 實作：退回原因（有才畫）放最上面；每個 PR（新到舊，只打開最新的）：一行（編號、狀態、CI）、說明全文、最下面收合的檔案清單。
+// 不畫 diff 內容。（specs/task-middle-column/design.md 6.5）
 export function Implement({ task, repo, detailCache }: { task: Task; repo: string; detailCache: PullDetailCache }): ReactNode {
   const state = usePullDetail(task.number, detailCache);
   const pulls = [...task.pulls].sort((a, b) => b.number - a.number);
@@ -94,41 +95,27 @@ export function Implement({ task, repo, detailCache }: { task: Task; repo: strin
         </section>
       )}
       <section data-block="implement-pull" aria-label="PR">
-        <Heading title="PR" sub={pulls.length === 0 ? "沒有 PR" : `${pulls.length} 個`} help="PR" />
         {pulls.length === 0 ? (
-          <Card withBorder>
-            <MText>還沒有 PR</MText>
-          </Card>
+          <MText>還沒有 PR</MText>
         ) : (
-          pulls.map((p) => (
-            <Card withBorder key={p.number} mb="xs" data-pull={p.number}>
-              <Table className="pull" withRowBorders={false}>
-                <Table.Tbody>
-                  <Table.Tr>
-                    <Table.Th>PR</Table.Th>
-                    <Table.Td>
-                      <a href={`https://github.com/${repo}/pull/${p.number}`} target="_blank" rel="noreferrer noopener">
-                        #{p.number}
-                      </a>
-                    </Table.Td>
-                  </Table.Tr>
-                  <Table.Tr>
-                    <Table.Th>狀態</Table.Th>
-                    <Table.Td>{PR_STATE[p.state]}</Table.Td>
-                  </Table.Tr>
-                  <Table.Tr>
-                    <Table.Th>CI 狀態</Table.Th>
-                    <Table.Td data-field="ci">{CI_STATE[p.ci]}</Table.Td>
-                  </Table.Tr>
-                  <Table.Tr>
-                    <Table.Th>head commit</Table.Th>
-                    <Table.Td data-field="head">{p.head_sha === "" ? "沒有" : p.head_sha.slice(0, 7)}</Table.Td>
-                  </Table.Tr>
-                </Table.Tbody>
-              </Table>
-              <Detail pull={p} repo={repo} slot={slotOf(state, p.number)} />
-            </Card>
-          ))
+          <ResultFold
+            items={pulls.map((p) => ({
+              key: String(p.number),
+              summary: `PR #${p.number}`,
+              body: (
+                <div data-pull={p.number}>
+                  <div className="pr-line" data-part="implement-line">
+                    <a href={`https://github.com/${repo}/pull/${p.number}`} target="_blank" rel="noreferrer noopener">
+                      PR #{p.number}
+                    </a>
+                    <span>{PR_STATE[p.state]}</span>
+                    <span data-field="ci">{CI_STATE[p.ci]}</span>
+                  </div>
+                  <Detail pull={p} repo={repo} slot={slotOf(state, p.number)} />
+                </div>
+              ),
+            }))}
+          />
         )}
       </section>
     </div>

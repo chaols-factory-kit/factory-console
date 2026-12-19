@@ -312,6 +312,9 @@ describe("規格站", () => {
   });
 });
 
+const byLabel = (host: Element, t: string): HTMLButtonElement | undefined =>
+  [...host.querySelectorAll("button")].find((b) => b.textContent === t);
+
 describe("審查站", () => {
   const rounds = [
     { commit: "bbbbbbb", risk_note: note("新的風險說明", "bbbbbbb", "2026-01-02T00:00:00Z"), evidence: null, evidence_valid: false },
@@ -319,18 +322,25 @@ describe("審查站", () => {
   ];
   const decisions: Decision[] = [{ station: "review", at: "2026-01-01T00:00:00Z", what: "q", result: "退回了", who: "owner" }];
 
-  it("現在這輪展開、舊輪收合唯讀並顯示誰決定；找不到當時那一版寫沒有紀錄", async () => {
+  it("一行含 PR 編號、版本、時間與看diff；最新一輪展開、舊輪收合；沒有送出評論、diff 文字、決定過的", async () => {
     const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })], decisions });
     const host = await mount(t, {}, "review");
-    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>("details.round")];
+    const line = host.querySelector('[data-block="pr-line"]')!;
+    expect(line.textContent).toContain("PR #900");
+    expect(line.textContent).toContain("bbbbbbb");
+    const a = line.querySelector("a")!;
+    expect(a.textContent).toBe("看 diff");
+    expect(a.getAttribute("href")).toBe("https://github.com/seed-owner/example/pull/900/files");
+    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
     expect(cur!.open).toBe(true);
     expect(cur!.textContent).toContain("新的風險說明");
     expect(old!.open).toBe(false);
     expect(old!.textContent).toContain("沒有紀錄");
     expect(old!.textContent).not.toContain("新的風險說明");
-    expect(old!.querySelector("button")).toBeNull();
-    expect(old!.textContent).toContain("誰決定的：你");
-    expect(old!.textContent).not.toContain("seed-owner");
+    expect(host.textContent).not.toContain("誰決定的");
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.querySelector("pre.diff")).toBeNull();
+    expect(byLabel(host, "送出評論")).toBeUndefined();
   });
 });
 
@@ -398,7 +408,8 @@ describe("底部動作列", () => {
 
   it("按鈕集合與舊的「目前」完全相同，沒有新增", async () => {
     const { Now } = await import("../detail/Now.tsx");
-    const t = atBox("審查關卡", { pulls: [pull()] });
+    // 審查站的底部改成看過了與退回（task-middle-column 6.6），這一條改看驗證站。
+    const t = atBox("驗證關卡", { pulls: [pull()] });
     const spec: SpecState = { phase: "idle" };
     const hostNow = document.createElement("div");
     const hostDock = document.createElement("div");
@@ -458,19 +469,6 @@ describe("退回要先填原因", () => {
     expect(byText(host, "送出退回")!.disabled).toBe(true);
     await type(ta, "範圍太大");
     expect(byText(host, "送出退回")!.disabled).toBe(false);
-  });
-
-  it("審查站：評論空白或只有空白不能送出，有字才能", async () => {
-    const t = atBox("審查關卡", { pulls: [pull({ risk_note: note("x", "bbbbbbb", "2026-01-02T00:00:00Z") })] });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 200 })));
-    const host = await mount(t, {}, "review");
-    const ta = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="評論"]')!;
-    expect(ta).not.toBeNull();
-    expect(byText(host, "送出評論")!.disabled).toBe(true);
-    await type(ta, "  \n");
-    expect(byText(host, "送出評論")!.disabled).toBe(true);
-    await type(ta, "請補測試");
-    expect(byText(host, "送出評論")!.disabled).toBe(false);
   });
 
   it("任務頁上所有有「退回」字樣的按鈕都在清單裡；新增一顆會在這裡紅，要先補原因的斷言", async () => {
