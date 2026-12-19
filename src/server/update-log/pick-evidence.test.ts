@@ -102,6 +102,17 @@ describe("pickEvidence", () => {
     expect(paths(out)).toEqual(["shots/a.png", "run1/v.webm"]);
   });
 
+  it("子資料夾裡的錄影列在一則裡；run2、script 底下的不列", () => {
+    const out = pickEvidence(5, HEAD, [
+      f("abc1234/shots/a.png"),
+      f("abc1234/run1/plan-check/video.webm"),
+      f("abc1234/run2/x/video.webm"),
+      f("abc1234/script/x/video.webm"),
+    ]);
+    expect(paths(out)).toEqual(["abc1234/shots/a.png", "abc1234/run1/plan-check/video.webm"]);
+    expect(out[1]?.kind).toBe("video");
+  });
+
   it("檔名照顯示，不改寫", () => {
     const out = pickEvidence(5, HEAD, [f("abc1234/shots/列表-展開.png")]);
     expect(out[0]?.name).toBe("列表-展開.png");
