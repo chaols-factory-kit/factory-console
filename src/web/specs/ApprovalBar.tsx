@@ -12,7 +12,7 @@ export const GATE_LABEL: Record<Gate, string> = { requirements: "需求", design
 export type GateState = { generated: boolean; approved: boolean };
 
 // 讀 spec.json 的三道。讀不懂就是 null。
-export function gateStates(feature: SpecFeature): Record<Gate, GateState> | null {
+export function gateStates(feature: Pick<SpecFeature, "spec_json">): Record<Gate, GateState> | null {
   try {
     const a = (JSON.parse(feature.spec_json.content) as { approvals?: Record<string, Partial<GateState>> }).approvals;
     if (!a) return null;

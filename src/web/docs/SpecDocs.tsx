@@ -38,7 +38,10 @@ export function SpecDocs({
   onTab,
   tasksView,
   toc: showToc = true,
+  tabs: showTabs = true,
 }: {
+  // 畫不畫分頁。任務頁左欄已經選好哪一份，傳 false；其他呼叫端不傳。
+  tabs?: boolean;
   // 畫不畫自己的目錄。任務頁的目錄在右欄，傳 false。
   toc?: boolean;
   feature: SpecFeature;
@@ -100,6 +103,7 @@ export function SpecDocs({
 
   return (
     <div className="spec-docs" data-narrow={isNarrow}>
+      {showTabs ? (
       <div role="tablist">
         {tabs.map((t) => {
           const st = t === "screen" ? null : stateOf(feature, t);
@@ -122,6 +126,7 @@ export function SpecDocs({
           );
         })}
       </div>
+      ) : null}
       <div className="spec-docs-body" style={{ display: "flex", flexDirection: isNarrow ? "column" : "row-reverse", gap: 16 }}>
         {tocNode}
         <div role="tabpanel" data-doc={tab} style={{ flex: 1, minWidth: 0 }}>
