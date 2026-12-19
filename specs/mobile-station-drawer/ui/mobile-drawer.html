@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機產線頁：站的抽屜（方案）</title>
+<style>
+body{margin:0;font:14px/1.5 system-ui,sans-serif;background:#f4f4f6;color:#222}
+.phone{position:relative;width:360px;height:640px;margin:16px auto;overflow:hidden;background:#fff;border:1px solid #bbb}
+.page{padding:12px}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{border:1px solid #bbb;border-radius:8px;padding:10px;background:#fafafa;text-align:left;font:inherit;cursor:pointer}
+.box b{display:block}
+.drawer{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:#fff;box-shadow:-4px 0 12px rgba(0,0,0,.18);transform:translateX(100%);transition:transform 200ms ease}
+.drawer.open{transform:translateX(0)}
+@media (prefers-reduced-motion:reduce){.drawer{transition:none}}
+.head{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #ccc}
+.head .n{flex:1;font-size:12px;opacity:.7}
+.head button{padding:4px 10px}
+.list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card{display:flex;flex-direction:column;border:1px solid #ccc;border-radius:8px;padding:8px;min-height:44px;text-decoration:none;color:inherit}
+.card .h{display:flex;gap:8px;font-size:12px}
+.empty{opacity:.7}
+.note{max-width:360px;margin:8px auto;font-size:12px;opacity:.8}
+</style></head><body>
+<p class="note">點一個框：抽屜從右邊滑進來，蓋滿整個畫面。按「關閉」或瀏覽器回上一頁，抽屜滑回去，停在這一頁。假資料：「待決定」很多筆且有長標題，「已完成」是空的。</p>
+<div class="phone" id="phone">
+  <div class="page">
+    <p><b>產線圖（手機）</b>，圖下面不再有清單</p>
+    <div class="map" id="map"></div>
+  </div>
+  <aside class="drawer" id="drawer" role="region">
+    <div class="head"><b id="name"></b><span class="n" id="count"></span><button id="close" aria-label="關閉">✕</button></div>
+    <div class="list" id="list"></div>
+  </aside>
+</div>
+<script>
+const long="這是一個非常非常長的任務標題用來看會不會換行而不是被截斷，而且還要再長一點讓它超過兩行的寬度";
+const data={"分辨":[],"待決定":Array.from({length:30},(_,i)=>({n:100+i,t:i%5===0?long:"任務標題 "+i})),"實作":[{n:7,t:"一筆"}],"審查":[]};
+const map=document.getElementById("map"),dr=document.getElementById("drawer");
+let cur=null;
+for(const k in data){const b=document.createElement("button");b.className="box";b.innerHTML="<b>"+k+"</b>"+data[k].length+" 筆";b.onclick=()=>open(k);map.append(b)}
+function open(k){cur=k;document.getElementById("name").textContent=k;document.getElementById("count").textContent=data[k].length+" 筆";
+ const l=document.getElementById("list");l.innerHTML=data[k].length?"":'<p class="empty">現在沒有任務</p>';
+ for(const t of data[k]){const a=document.createElement("a");a.className="card";a.href="#";a.innerHTML='<span class="h"><span>#'+t.n+'</span></span><span>'+t.t+'</span>';l.append(a)}
+ if(!dr.classList.contains("open")){history.pushState({d:1},"");requestAnimationFrame(()=>dr.classList.add("open"))}}
+function shut(){dr.classList.remove("open");cur=null}
+document.getElementById("close").onclick=()=>{if(history.state&&history.state.d)history.back();else shut()};
+addEventListener("popstate",shut);
+</script></body></html>
