@@ -58,14 +58,16 @@ describe("SubtaskList", () => {
       "#/task/14",
       "#/task/99",
     ]);
-    expect(rows[0]!.textContent).toContain("第 1 塊");
+    expect(rows.map((r) => r.querySelector(".subtask-index")?.textContent)).toEqual(["1", "2", "3", "4", undefined]);
+    expect(host.textContent).not.toMatch(/第 \d+ 塊|前一塊/);
+    expect(host.querySelector(".subtask-block")).toBeNull();
     expect(rows[0]!.textContent).toContain("清單資料");
     expect(rows[0]!.textContent).toContain("#11");
     expect(rows[0]!.textContent).toContain("已上線");
     expect(rows[0]!.textContent).toContain("60 分鐘前");
     expect(rows[1]!.textContent).toContain("實作，在跑");
     expect(rows[1]!.textContent).toContain("30 分鐘前");
-    expect(rows[2]!.textContent).toContain("等前一塊");
+    expect(rows[2]!.textContent).toContain("等前一項");
     expect(rows[3]!.textContent).not.toContain("第");
     expect(rows[4]!.textContent).toBe("#99 讀不到");
   });
