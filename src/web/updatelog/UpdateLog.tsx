@@ -259,6 +259,18 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
     if (window.location.hash !== target && /^#\/update-log\/?(?:\?|$)/.test(window.location.hash)) window.history.replaceState(null, "", target);
   }, []);
 
+  // 選單開著時，點選單與它的鈕以外的任何地方就關掉。
+  useEffect(() => {
+    if (openMenu === null) return;
+    const onDown = (e: Event): void => {
+      const t = e.target;
+      if (t instanceof Element && t.closest(".ul-pop, .ul-seg .ul-ctl") !== null) return;
+      setOpenMenu(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [openMenu]);
+
   // 網址帶來的篩選也記進記憶體，從規格頁返回時沒有查詢參數也能還原。
   useEffect(() => {
     viewState.filter = filter;

@@ -320,6 +320,34 @@ describe("篩選選單一次開一個", () => {
     expect(issues(host)).toEqual(["1"]);
   });
 
+  const press = async (el: Element): Promise<void> => {
+    await act(async () => {
+      el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+  };
+
+  it("點選單外面任何地方就關掉，類型與證據都一樣", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    for (const name of ["類型", "證據"]) {
+      await click(byText(host, ".ul-ctl", name));
+      expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
+      await press(document.body);
+      expect(host.querySelectorAll(".ul-pop")).toHaveLength(0);
+      expect(expanded(host, name)).toBe("false");
+    }
+  });
+
+  it("點選單裡面或自己的鈕不會被當成外面", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    await click(byText(host, ".ul-ctl", "類型"));
+    await press(host.querySelector(".ul-pop input")!);
+    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
+    await press(byText(host, ".ul-ctl", "類型")!);
+    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
+  });
+
   it("兩個鈕在同一個群組裡", async () => {
     stubApi(list);
     const host = await mountHost(<UpdateLog />);
