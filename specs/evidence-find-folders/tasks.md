@@ -12,8 +12,8 @@
   - _Requirements: 1.2, 3.1, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 放法規則與列表_
 
-- [ ] 2. 驗證改用規則
-- [ ] 2.1 `toEvidenceIndex` 用規則挑檔
+- [x] 2. 驗證改用規則
+- [x] 2.1 `toEvidenceIndex` 用規則挑檔
   - 改 `src/server/routes/read.ts` 與測試；參數多收 `mtime`；呼叫處把 `EvidenceFile` 整個傳進來
   - 可觀察完成狀態：測試顯示 `<commit>/shots/` 與子資料夾錄影都列出；多個 commit 資料夾只列最新一個；`plan-*.png` 列出；`-diff.png` 排最前；`-actual.png`、`-expected.png`、`run2/`、`script/` 不列；沒有可列的回空陣列；舊放法照樣列出
   - 驗證站證據：任務頁驗證區在新放法的證據上看得到截圖與錄影
