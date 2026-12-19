@@ -132,6 +132,14 @@ export interface DefaultBranchFile {
 // 讀單筆任務的結果。404 與編號其實是 PR 是 deleted；轉址是 moved；其他錯誤丟例外。
 export type GetTaskResult = { kind: "found"; issue: IssueRef } | { kind: "deleted" } | { kind: "moved" };
 
+// 單筆讀取的選項。只有快取層認得；inner（github、seed）用單參數的實作照樣滿足 ReadSource。
+export interface ReadOpts {
+  // 一定問 GitHub。成功就換掉快取；失敗而有快取就回快取並呼叫 onStale。
+  fresh?: boolean;
+  // 讀線上失敗、改回快取時呼叫，參數是快取當初讀 GitHub 的時間（ISO）。
+  onStale?: (cachedAtIso: string) => void;
+}
+
 export interface ReadSource {
   // 預設分支上的 gates.json 或 factory.json。讀不到丟例外。
   // variant 只有 seed 來源看：預覽選哪一種 factory.json（seed/factory/factory-<variant>.json）。真實來源忽略它。
@@ -144,8 +152,8 @@ export interface ReadSource {
   // 預覽用。seed 來源讀的時候略過的那幾筆（hidden_until）。變化檔的 reveal 從這裡把它加回來。真實來源沒有。
   listHiddenTasks?(): Promise<IssueRef[]>;
   // 其中一次讀取失敗就丟例外，不回一半。沒有關係是空陣列，父任務沒有就不帶 parent。
-  getRelations(number: number): Promise<RawRelations>;
-  getTimeline(number: number): Promise<TimelineEvent[]>;
+  getRelations(number: number, opts?: ReadOpts): Promise<RawRelations>;
+  getTimeline(number: number, opts?: ReadOpts): Promise<TimelineEvent[]>;
   listPulls(onProgress?: OnProgress): Promise<PullInfo[]>;
   getPull(number: number): Promise<PullInfo | undefined>;
   // 單筆讀取用。這一筆任務的 PR：分支是 task/<編號> 的；沒有才回內文寫了關掉這一筆的。結果同 matchPulls(number, 全部 PR)，但不讀全部 PR。

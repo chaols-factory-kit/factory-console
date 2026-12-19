@@ -36,6 +36,7 @@ function world(open: number, closed: number, parentChildren = 0) {
     state: i < open ? "open" : "closed",
     labels: [],
     created_at: "2026-01-01T00:00:00Z",
+    updated_at: "1970-01-01T00:00:00Z", // 假時鐘是 0：不晚於快取讀的時間，一般讀命中
     ...(i < open ? {} : { closed_at: "2026-01-02T00:00:00Z" }),
   }));
   const octokit: OctokitLike = {
