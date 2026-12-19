@@ -3965,6 +3965,10 @@ svg.tabler-icon {
 .relations-bar .banner-text {
   flex: 1;
 }
+/* 桌機外殼裡，警告在麵包屑上面，留 12px。手機版不走 .shell-main。 */
+.shell-main .relations-bar {
+  margin-bottom: 12px;
+}
 
 /* 首頁最上面的「沒有憑證」標示。框與底色在橫幅三級（.banner-heavy）。 */
 .banner.cred-banner {
