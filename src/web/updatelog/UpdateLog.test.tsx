@@ -290,6 +290,73 @@ describe("篩選與搜尋", () => {
   });
 });
 
+describe("篩選選單一次開一個", () => {
+  const list = [item(1, { kind: "feature", evidence: [ev("a.png")] })];
+  const expanded = (host: HTMLElement, name: string): string | null => byText(host, ".ul-ctl", name)?.getAttribute("aria-expanded") ?? null;
+
+  it("開一個就收另一個，再點同一個全收", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    await click(byText(host, ".ul-ctl", "類型"));
+    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
+    await click(byText(host, ".ul-ctl", "證據"));
+    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
+    expect(host.querySelector(".ul-pop")!.getAttribute("aria-label")).toBe("證據");
+    expect(expanded(host, "類型")).toBe("false");
+    expect(expanded(host, "證據")).toBe("true");
+    await click(byText(host, ".ul-ctl", "證據"));
+    expect(host.querySelectorAll(".ul-pop")).toHaveLength(0);
+    expect(expanded(host, "證據")).toBe("false");
+  });
+
+  it("開收不改篩選與網址", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    const before = window.location.hash;
+    await click(byText(host, ".ul-ctl", "類型"));
+    await click(byText(host, ".ul-ctl", "證據"));
+    await click(byText(host, ".ul-ctl", "證據"));
+    expect(window.location.hash).toBe(before);
+    expect(issues(host)).toEqual(["1"]);
+  });
+
+  it("兩個鈕在同一個群組裡", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelectorAll(".ul-bar > .ul-seg .ul-ctl")).toHaveLength(2);
+  });
+});
+
+describe("篩選與縮圖的樣式宣告", () => {
+  const css = readFileSync(`${process.cwd()}/src/web/updatelog/updatelog.css`, "utf8");
+  const rule = (sel: string): string => {
+    const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return [...css.matchAll(new RegExp(`(?:^|\\}|\\*/)\\s*${esc}\\s*\\{([^}]*)\\}`, "g"))].map((m) => m[1]).join("\n");
+  };
+
+  it("「+N」置中，小事列沒有覆蓋", () => {
+    const more = rule(".ul-thumb.more");
+    expect(more).toMatch(/display:\s*flex/);
+    expect(more).toMatch(/align-items:\s*center/);
+    expect(more).toMatch(/justify-content:\s*center/);
+    expect(rule(".ul-row.minor .ul-thumb.more")).not.toMatch(/display|align-items|justify-content|padding|margin/);
+  });
+
+  it("兩鈕相接", () => {
+    expect(rule(".ul-seg")).toMatch(/display:\s*inline-flex/);
+    expect(css).toMatch(/\.ul-seg[^{]*\.ul-ctl/);
+  });
+
+  it("選單寬度跟著字，手機不超出螢幕", () => {
+    const pop = rule(".ul-pop");
+    expect(pop).toMatch(/width:\s*max-content/);
+    expect(pop).toMatch(/max-width:/);
+    expect(pop).toMatch(/overflow-wrap:\s*normal/);
+    expect(rule(".ul-m .ul-pop")).toMatch(/max-width:/);
+    expect(rule(".ul-m .ul-pop")).toMatch(/overflow-wrap:\s*normal/);
+  });
+});
+
 describe("縮圖", () => {
   class FakeRO {
     static all = new Set<FakeRO>();
@@ -634,6 +701,30 @@ describe("返回位置", () => {
     expect(issues(host)).toEqual(["1"]);
     expect(scrollTo).toHaveBeenCalledWith(0, 320);
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
+  it("手機：清單在分頁窗格裡，離開再回來還原的是窗格的捲動位置", async () => {
+    stubApi(list);
+    const first = await mount(
+      <div className="m-pane">
+        <UpdateLog mobile />
+      </div>,
+    );
+    const p1 = first.host.querySelector<HTMLElement>(".m-pane")!;
+    p1.scrollTop = 480;
+    await act(async () => {
+      p1.dispatchEvent(new Event("scroll"));
+    });
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    scrollTo.mockClear();
+    const host = await mountHost(
+      <div className="m-pane">
+        <UpdateLog mobile />
+      </div>,
+    );
+    expect(host.querySelector<HTMLElement>(".m-pane")!.scrollTop).toBe(480);
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it("程式碼沒有寫入 localStorage 或 sessionStorage", () => {

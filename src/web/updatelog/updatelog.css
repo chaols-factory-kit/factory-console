@@ -100,11 +100,29 @@
 .ul-dd {
   position: relative;
 }
+/* 類型與證據一組：中間沒有間隔、邊框合一，只有最外側圓角。選單對群組左邊對齊。 */
+.ul-seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.update-log .ul-seg .ul-ctl:not(:first-of-type) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  margin-left: -1px;
+}
+.update-log .ul-seg .ul-ctl:not(:last-of-type) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
 .ul-pop {
   position: absolute;
   z-index: 5;
   top: 40px;
   left: 0;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  overflow-wrap: normal;
   min-width: 210px;
   background: var(--ul-bg);
   border: 1px solid var(--ul-line);
@@ -122,6 +140,7 @@
   overflow: auto;
 }
 .ul-opt-row {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   padding: 7px 10px;
@@ -161,6 +180,7 @@
 }
 .ul-pop i {
   margin-left: auto;
+  padding-left: 16px;
   font-style: normal;
   color: var(--ul-dim);
   font-variant-numeric: tabular-nums;
@@ -378,6 +398,9 @@ button.ul-thumb:hover {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M8.5 6.5v9l7-4.5z' fill='%23fff'/%3E%3C/svg%3E");
 }
 .ul-thumb.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   color: var(--ul-dim);
   font-weight: 600;
@@ -448,6 +471,7 @@ button.ul-thumb:hover {
 }
 .ul-m .ul-pop {
   max-width: calc(100vw - 32px);
+  overflow-wrap: normal;
 }
 .ul-m .ul-thumbs {
   overflow: hidden;

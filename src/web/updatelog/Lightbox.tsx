@@ -1,5 +1,6 @@
 import { Slider, UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { createPortal } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, thumbScrollLeft, type TapPoint } from "./lightbox-gesture.ts";
 import { useBackCloses } from "../overlayHistory.ts";
@@ -242,7 +243,8 @@ export function Lightbox({
   const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
 
-  return (
+  // 掛到 body：手機版分頁在會位移的橫帶裡，fixed 會跟著橫帶偏出畫面。
+  return createPortal(
     <div
       className="ul-lb"
       role="dialog"
@@ -329,6 +331,7 @@ export function Lightbox({
           </UnstyledButton>
         ))}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
