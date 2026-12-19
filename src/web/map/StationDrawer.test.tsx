@@ -76,7 +76,9 @@ async function mount(tasks: Task[] = TASKS): Promise<HTMLElement> {
 }
 
 const head = (host: HTMLElement, box: string): HTMLButtonElement => host.querySelector<HTMLButtonElement>(`[data-box="${box}"] .box-head`)!;
-const drawer = (host: HTMLElement): HTMLElement | null => host.querySelector<HTMLElement>(".station-drawer");
+// 抽屜掛在 body 底下，不在 host 裡。
+// 一條測試掛兩份時，最後掛的那一份在最後面。
+const drawer = (_host: HTMLElement): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(".station-drawer")].at(-1) ?? null;
 const click = (el: Element): Promise<void> => act(async () => void (el as HTMLElement).click());
 
 describe("懸浮視窗", () => {

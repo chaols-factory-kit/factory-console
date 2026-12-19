@@ -76,6 +76,14 @@ describe("手機產線頁的抽屜", () => {
     expect(host.querySelector(".station-list")).toBeNull();
   });
 
+  it("抽屜不在會位移的分頁橫帶裡面（橫帶的 transform 會把 fixed 的抽屜帶出畫面）", async () => {
+    window.history.replaceState(null, "");
+    const host = await mount(line());
+    await pick(host, "實作");
+    expect(drawer()!.closest(".m-pager-strip")).toBeNull();
+    expect(host.contains(drawer())).toBe(false);
+  });
+
   it("沒任務的站寫「現在沒有任務」；點另一框內容換掉；再點同框收起", async () => {
     const host = await mount(line());
     await pick(host, "實作");

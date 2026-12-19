@@ -141,7 +141,8 @@ const task = (n: number): Task =>
   }) as unknown as Task;
 const NOW = "2026-01-01T12:00:00Z";
 const head = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>('[data-box="實作"] .box-head')!;
-const drawer = (host: HTMLElement): HTMLElement | null => host.querySelector<HTMLElement>(".station-drawer");
+// 抽屜掛在 body 底下，不在 host 裡。
+const drawer = (_host: HTMLElement): HTMLElement | null => document.querySelector<HTMLElement>(".station-drawer");
 
 describe("抽屜", () => {
   const home = (
