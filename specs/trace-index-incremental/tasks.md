@@ -17,14 +17,14 @@
   - 可觀察完成狀態：把 `readTraceIndex` 改回每次全讀，這組測試會紅；測試在 `.factory/checks.json` 的 `commands.test` 跑得到
   - _Requirements: 1.3, 1.4, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: 1. 任務頁索引按檔記住_
-- [ ] 2. 用量頁讀取按檔記住
-- [ ] 2.1 先量用量頁重讀幾個檔
+- [x] 2. 用量頁讀取按檔記住
+- [x] 2.1 先量用量頁重讀幾個檔
   - 在 `src/server/local/usage-rounds.test.ts` 與 `src/server/local/where-rounds.test.ts` 先寫測試：總量超過讀檔快取上限，目錄簽名變了之後數重讀幾個檔
   - 把量到的數字寫進 PR 內文
   - 可觀察完成狀態：PR 內文有兩個讀法各自量到的重讀檔數；量到只讀變動的檔，就不改程式，只留測試並寫出數字；量到隨總量變多，進 2.2
   - _Requirements: 3.1, 3.3_
   - _Boundary: 2. 用量頁讀取按檔記住_
-- [ ] 2.2 按檔記住（只在 2.1 量到問題時做）
+- [x] 2.2 按檔記住（只在 2.1 量到問題時做）
   - 在 `src/server/local/usage-rounds.ts`、`src/server/local/where-rounds.ts` 加按檔的記住，合併規則同 1.1：依檔名、同 spanId 取先出現的；`readWhereRounds` 的記住含目錄
   - 對外介面與回傳形狀不變，包括 `readWhereRoundsSigned` 的 `signature`
   - 可觀察完成狀態：簽名沒變時重讀 0 個檔；新增一個檔只多讀 1 個；每一輪的欄位值與全部重讀的結果相同

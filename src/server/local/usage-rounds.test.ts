@@ -192,4 +192,51 @@ describe("readUsageRounds", () => {
     expect(r.rounds).toHaveLength(2);
     expect(reads.map((p) => p.endsWith("b.json"))).toEqual([true]);
   });
+
+  // 讀檔快取的上限比總量小：快取會洗掉檔，所以重讀數要靠按檔記住，不靠讀檔快取。
+  function countingSmallCache(files: number) {
+    const reads: string[] = [];
+    const cache = createFsCache({
+      limitBytes: 3 * 300, // 約三個檔的量，總量遠超過
+      fs: {
+        readFileSync: ((p: string, ...rest: unknown[]) => {
+          reads.push(String(p));
+          return (readFileSync as (...a: unknown[]) => unknown)(p, ...rest);
+        }) as typeof readFileSync,
+      },
+    });
+    for (let i = 0; i < files; i++) {
+      writeTrace(`f${String(i).padStart(4, "0")}.json`, [span({ at: 1000 + i, cost: 1, tokens: 10 })]);
+    }
+    return { reads, cache };
+  }
+
+  for (const n of [20, 40]) {
+    it(`總量超過讀檔快取上限（${n} 個檔）：新增一個檔只多讀 1 個，沒變讀 0 個`, () => {
+      const { reads, cache } = countingSmallCache(n);
+      readUsageRounds(dir, cache);
+      expect(reads.length).toBe(n);
+      reads.length = 0;
+      readUsageRounds(dir, cache);
+      expect(reads.length).toBe(0);
+      writeTrace("zzzz.json", [span({ at: 9000, cost: 2, tokens: 20 })]);
+      const r = readUsageRounds(dir, cache);
+      expect(r.rounds).toHaveLength(n + 1);
+      expect(reads.length).toBe(1);
+      console.log(`量到：usage ${n} 個檔，新增一個後重讀 ${reads.length} 個`);
+    });
+  }
+
+  it("改一個、刪一個之後，結果與全新建立的相同；同 spanId 取檔名較前的", () => {
+    const { cache } = countingSmallCache(10);
+    writeTrace("a-dup.json", [{ ...span({ at: 500, cost: 7, tokens: 70 }), spanId: "dup" }]);
+    writeTrace("z-dup.json", [{ ...span({ at: 600, cost: 8, tokens: 80 }), spanId: "dup" }]);
+    readUsageRounds(dir, cache);
+    writeTrace("f0003.json", [span({ at: 4242, cost: 5, tokens: 50 })]);
+    rmSync(join(dir, "f0005.json"));
+    const incremental = readUsageRounds(dir, cache);
+    const fresh = readUsageRounds(dir, createFsCache());
+    expect(incremental).toEqual(fresh);
+    expect(incremental.rounds.some((x) => x.cost === 8)).toBe(false);
+  });
 });

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createFsCache } from "./fs-cache.ts";
-import { readWhereRounds } from "./where-rounds.ts";
+import { readWhereRounds, readWhereRoundsSigned } from "./where-rounds.ts";
 
 let dir: string;
 let seq = 0;
@@ -217,5 +217,59 @@ describe("readWhereRounds", () => {
     const r = readWhereRounds([dir], cache);
     expect(r.rounds).toHaveLength(2);
     expect(reads.map((p) => p.endsWith("b.json"))).toEqual([true]);
+  });
+
+  // 讀檔快取的上限比總量小：快取會洗掉檔，所以重讀數要靠按檔記住，不靠讀檔快取。
+  function smallCache() {
+    const reads: string[] = [];
+    const cache = createFsCache({
+      limitBytes: 3 * 300,
+      fs: {
+        readFileSync: ((p: string, ...rest: unknown[]) => {
+          reads.push(String(p));
+          return (readFileSync as (...a: unknown[]) => unknown)(p, ...rest);
+        }) as typeof readFileSync,
+      },
+    });
+    return { reads, cache };
+  }
+
+  for (const n of [20, 40]) {
+    it(`總量超過讀檔快取上限（兩個目錄共 ${n} 個檔）：新增一個檔只多讀 1 個，沒變讀 0 個`, () => {
+      const other = join(dir, "other");
+      mkdirSync(other);
+      for (let i = 0; i < n; i++) {
+        writeTrace(`f${String(i).padStart(4, "0")}.json`, [span({ at: 1000 + i })], i % 2 === 0 ? dir : other);
+      }
+      const { reads, cache } = smallCache();
+      readWhereRounds([dir, other], cache);
+      expect(reads.length).toBe(n);
+      reads.length = 0;
+      readWhereRounds([dir, other], cache);
+      expect(reads.length).toBe(0);
+      writeTrace("zzzz.json", [span({ at: 9000 })], other);
+      const r = readWhereRounds([dir, other], cache);
+      expect(r.rounds).toHaveLength(n + 1);
+      expect(reads.length).toBe(1);
+      console.log(`量到：where ${n} 個檔，新增一個後重讀 ${reads.length} 個`);
+    });
+  }
+
+  it("改一個、刪一個之後，結果與全新建立的相同，signature 也相同；沒有 spanId 的 id 用檔名:序號", () => {
+    const other = join(dir, "other");
+    mkdirSync(other);
+    for (let i = 0; i < 10; i++) writeTrace(`f${i}.json`, [span({ at: 1000 + i })], i % 2 === 0 ? dir : other);
+    writeTrace("nid.json", [{ startTimeUnixNano: String(77n * 1_000_000n), attributes: [] }]);
+    writeTrace("dup1.json", [span({ at: 5, id: "dup" })]);
+    writeTrace("dup2.json", [span({ at: 6, id: "dup" })], other);
+    const { cache } = smallCache();
+    readWhereRounds([dir, other], cache);
+    writeTrace("f2.json", [span({ at: 4242, cost: 5, tokens: 50 })]);
+    rmSync(join(other, "f3.json"));
+    const incremental = readWhereRoundsSigned([dir, other], cache);
+    const fresh = readWhereRoundsSigned([dir, other], createFsCache());
+    expect(incremental).toEqual(fresh);
+    expect(incremental.rounds.map((x) => x.id)).toContain("nid.json:0");
+    expect(incremental.rounds.filter((x) => x.id === "dup")).toHaveLength(1);
   });
 });
