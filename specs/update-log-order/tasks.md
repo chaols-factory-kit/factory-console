@@ -40,8 +40,8 @@
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 列表畫面_
 
-- [ ] 4. 文件
-- [ ] 4.1 `CLAUDE.md` 寫明這一欄，舊規格標明被取代
+- [x] 4. 文件
+- [x] 4.1 `CLAUDE.md` 寫明這一欄，舊規格標明被取代
   - `CLAUDE.md`「更新日誌誰寫」：有規格的功能，規格站寫 `update.json` 多填 `tier`（值與三層各自的判斷）；沒有規格的任務不填，由類型對應；欄位表多一列。不改 `fac-*`。
   - `specs/update-log-redesign/requirements.md` 的 Requirement 3 第 4 條加一行註記：類型選項已被 `update-log-order` 取代。只加註記，不改原條文。
   - 可觀察完成狀態：`CLAUDE.md` 的那一節含 `tier` 的三個值與三層的判斷，以及沒有規格的任務不填；`specs/update-log-redesign/requirements.md` 那一條底下有指向 `update-log-order` 的註記；`git diff` 沒有碰任何 `.claude/skills/fac-*`。
