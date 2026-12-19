@@ -297,8 +297,8 @@ describe("手機任務頁：請求預算", () => {
     });
     // 讀取畫面的關鍵詞說明另外讀 /api/glossary，不算任務的請求。
     const urls = f.mock.calls.map((c) => (c as unknown as [string])[0]).filter((u) => u.startsWith("/api/tasks/"));
-    // 已關任務一進頁預設展開上線，上線站讀一次合併佇列（跟電腦版同一個路由）。
-    expect(urls).toEqual(["/api/tasks/7/load", "/api/tasks/7/queue"]);
+    // 已關任務一進頁預設展開上線；這一筆沒走過上線，不畫佇列，也不讀它。
+    expect(urls).toEqual(["/api/tasks/7/load"]);
     // 已關任務預設展開上線；內文那一步按開來看。
     await act(async () => host.querySelector<HTMLButtonElement>("#m-step-body")!.click());
     expect(host.textContent).toContain("完整內文");
