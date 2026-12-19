@@ -3,9 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Console, VersionInfo } from "../../shared/model.ts";
-import type { VersionState } from "../version/useVersion.ts";
-import { VersionProvider } from "../version/VersionContext.tsx";
+import type { Console } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
 import type { Route } from "../route.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -331,84 +329,33 @@ describe("手機樣式（外殼）", () => {
   });
 });
 
-const COMMIT_A = "a".repeat(40);
-const COMMIT_B = "b".repeat(40);
-const verInfo = (commit: string | null): VersionInfo =>
-  commit === null
-    ? { commit: null }
-    : { commit, merged_at: "2026-12-10T08:05:00Z", url: `https://github.com/acme/widgets/commit/${commit}` };
-
-async function renderMore(version?: VersionState, onReload?: () => void): Promise<HTMLElement> {
+async function renderMore(): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
     root.render(
       <Providers forceColorScheme="light">
-        <VersionProvider value={version ?? { loaded: null, current: null }}>
-          <MobileMore {...(onReload ? { onReload } : {})} />
-        </VersionProvider>
+        <MobileMore />
       </Providers>,
     );
   });
   return host;
 }
 
-describe("更多頁的版本", () => {
-  it("有版本：一列 `版本 MM-DD HH:mm`，連到 commit 頁，提示前 7 碼", async () => {
-    const v = verInfo(COMMIT_A);
-    const host = await renderMore({ loaded: v, current: v });
-    const a = host.querySelector<HTMLAnchorElement>('a[href^="https://github.com/acme/widgets/commit/"]')!;
-    expect(a.textContent).toMatch(/^版本\s*\d\d-\d\d \d\d:\d\d$/);
-    expect(a.getAttribute("title")).toBe("aaaaaaa");
-    expect(a.getAttribute("target")).toBe("_blank");
-    expect(a.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(host.textContent).not.toContain("新版本");
-    expect(host.querySelectorAll(".m-more-item")).toHaveLength(6);
+describe("更多頁不再有搬去頭像選單的三項", () => {
+  it("沒有即時用量、版本、新版本、重新整理", async () => {
+    const host = await renderMore();
+    for (const word of ["即時用量", "版本", "新版本", "重新整理"]) expect(host.textContent).not.toContain(word);
+    expect(host.querySelector(".m-usage")).toBeNull();
+    expect(host.querySelector(".m-more-reload")).toBeNull();
   });
 
-  it("有新版本：版本那一列是這個分頁載入時的，不是 server 現在的", async () => {
-    const host = await renderMore({ loaded: verInfo(COMMIT_A), current: verInfo(COMMIT_B) });
-    const a = host.querySelector<HTMLAnchorElement>('a[href^="https://github.com/acme/widgets/commit/"]')!;
-    expect(a.getAttribute("title")).toBe(COMMIT_A.slice(0, 7));
-    expect(a.getAttribute("href")).toContain(COMMIT_A);
-  });
-
-  it("版本讀不到：寫 `版本未知`，不可點", async () => {
-    const host = await renderMore({ loaded: verInfo(null), current: verInfo(null) });
-    const row = [...host.querySelectorAll(".m-more-item")].find((i) => i.textContent?.includes("版本未知"))!;
-    expect(row).toBeDefined();
-    expect(row.querySelector("a")).toBeNull();
-  });
-
-  it("有新版本：多一列新版本與重新整理，按了只呼叫 reload，沒有請求", async () => {
-    const f = vi.fn();
-    vi.stubGlobal("fetch", f);
-    const reload = vi.fn();
-    const host = await renderMore({ loaded: verInfo(COMMIT_A), current: verInfo(COMMIT_B) }, reload);
-    const row = [...host.querySelectorAll(".m-more-item")].find((i) => i.textContent?.includes("新版本"))!;
-    expect(row).toBeDefined();
-    const btn = [...row.querySelectorAll("button")].find((b) => b.textContent === "重新整理")!;
-    expect(btn).toBeDefined();
-    await act(async () => btn.click());
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(f).not.toHaveBeenCalled();
-    expect(host.querySelectorAll(".m-more-item")).toHaveLength(7);
-  });
-
-  it("沒有新版本：沒有那一列；用量區在電腦版與版本之間，沒讀到時只有標題與讀取中", async () => {
-    const v = verInfo(COMMIT_A);
-    const host = await renderMore({ loaded: v, current: v });
-    expect(host.textContent).not.toContain("重新整理");
-    const usage = host.querySelector(".m-usage")!;
-    expect(usage.textContent).toContain("即時用量");
-    expect(usage.querySelector('[role="status"] .skel')).not.toBeNull();
-    const el = host.querySelector(".m-more")!;
-    const kids = [...el.children];
-    const desktop = kids.findIndex((c) => c.textContent === "電腦版");
-    const ver = kids.findIndex((c) => c.textContent?.includes("版本"));
-    expect(kids.indexOf(usage)).toBe(desktop + 1);
-    expect(kids.indexOf(usage)).toBe(ver - 1);
+  it("MobileMore.tsx 不再 import 用量區與兩個 context", () => {
+    const src = readFileSync(join(process.cwd(), "src/web/mobile/MobileMore.tsx"), "utf8");
+    expect(src).not.toContain("MobileUsageSection");
+    expect(src).not.toContain("useUsageMenuContext");
+    expect(src).not.toContain("useVersionContext");
   });
 
   it("每列至少 44px，沿用 .m-more-item", () => {
@@ -421,7 +368,7 @@ describe("更多頁", () => {
   it("依序：新任務、跑派工、前情知識、亮暗切換、電腦版", async () => {
     const host = await renderMore();
     const items = [...host.querySelectorAll(".m-more-item")];
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(5);
     expect(items[0]!.textContent).toContain("新任務");
     expect(items[0]!.querySelector("a")!.getAttribute("href")).toBe("#/m/new-task");
     expect(items[1]!.textContent).toContain("跑派工");

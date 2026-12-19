@@ -21,14 +21,14 @@
   - _Requirements: 2.9_
   - _Boundary: 手機頭像與選單_
 
-- [ ] 2. 「更多」頁搬家
-- [ ] 2.1 「更多」頁拿掉三項
+- [x] 2. 「更多」頁搬家
+- [x] 2.1 「更多」頁拿掉三項
   - `src/web/mobile/MobileMore.tsx` 拿掉即時用量、版本、新版本與重新整理、`onReload`、已用不到的 import 與 context
   - `src/web/mobile/mobile.test.tsx` 與其他用到 `MobileMore` 的測試跟著改
   - 可觀察完成狀態：測試看得到「更多」頁沒有「即時用量」、「版本」、「新版本」、「重新整理」，仍有「新任務」、「跑派工」、「前情知識」、「亮暗切換」、「電腦版」；`MobileMore.tsx` 不再 import `MobileUsageSection`、`useUsageMenuContext`、`useVersionContext`
   - _Requirements: 3.1, 3.2, 3.3_
   - _Boundary: 「更多」頁搬家_
-- [ ] 2.2 用量讀取條件只剩選單開著
+- [x] 2.2 用量讀取條件只剩選單開著
   - `src/web/App.tsx` 的 `useUsage(menuOpen || (isMobile && rawRoute.page === "m-more"))` 改成 `useUsage(menuOpen)`
   - `src/web/mobile/MobileUsageBudget.test.tsx` 把「停在更多頁才讀」那幾個測試改成「停在更多頁不讀」
   - 可觀察完成狀態：測試看得到停在 `#/m/more` 而沒開選單時 60 秒內用量請求 0 次；開了選單照第 1 塊的預算

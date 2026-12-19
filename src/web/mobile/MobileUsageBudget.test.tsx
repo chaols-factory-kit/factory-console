@@ -6,7 +6,7 @@ import { App } from "../App.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 
-// 手機停在「更多」才讀 /api/usage（4.1–4.5）。掛真的 App，只換掉 fetch 與 setInterval 的時鐘。
+// 手機只在頭像選單開著才讀 /api/usage；停在「更多」頁不讀。掛真的 App，只換掉 fetch 與 setInterval 的時鐘。
 let mobile = true;
 let usageCalls: { signal: AbortSignal | undefined }[] = [];
 
@@ -94,24 +94,29 @@ const goto = (hash: string): Promise<void> =>
   });
 const tick = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
-describe("手機停在更多頁才讀用量", () => {
-  it("進入立刻讀一次，60 秒內不超過 7 次", async () => {
+describe("手機停在更多頁不讀用量", () => {
+  it("停在更多頁沒開選單，60 秒內 0 次", async () => {
     await mount("#/m/more");
+    await settle();
+    await tick(60_000);
+    expect(usageCalls).toHaveLength(0);
+  });
+
+  it("從更多頁換到別的手機頁，也是 0 次", async () => {
+    await mount("#/m/more");
+    await goto("#/m/learn");
+    await tick(60_000);
+    expect(usageCalls).toHaveLength(0);
+  });
+
+  it("停在更多頁開選單：立刻 1 次，60 秒內不超過 7 次", async () => {
+    await mount("#/m/more");
+    await settle();
+    await act(async () => avatar().click());
     expect(usageCalls).toHaveLength(1);
     await tick(60_000);
     expect(usageCalls.length).toBeLessThanOrEqual(7);
-    expect(usageCalls.length).toBeGreaterThan(1);
-  });
-
-  it("離開後 60 秒內 0 次，離開時還沒回來的讀取被 abort", async () => {
-    await mount("#/m/more");
-    const before = usageCalls.length;
-    const last = usageCalls[before - 1]!;
-    expect(last.signal?.aborted).toBe(false);
-    await goto("#/m/learn");
-    expect(last.signal?.aborted).toBe(true);
-    await tick(60_000);
-    expect(usageCalls).toHaveLength(before);
+    await closeMenu();
   });
 
   it("停在別的手機頁不讀", async () => {
