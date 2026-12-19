@@ -2,6 +2,7 @@ import { realpathSync, statSync } from "node:fs";
 import type { Station } from "../../shared/model.ts";
 import { stationOfSkill } from "../line/table.ts";
 import { listDirCached, readJsonCached, type FsCache } from "./fs-cache.ts";
+import { fileSignatures } from "./usage-rounds.ts";
 import {
   durationOf,
   isObj,
@@ -100,36 +101,74 @@ export function readWhereRoundsSigned(
   const hit = byKey.get(key);
   if (hit !== undefined && hit.signature === signature) return { ok: true, rounds: hit.rounds, signature };
 
+  // 按檔記住（鍵含目錄）：只重讀大小或 mtime 變了的檔。讀檔快取被洗掉也不影響。
+  let fileMemo = filesMemo.get(cache);
+  if (fileMemo === undefined) {
+    fileMemo = new Map();
+    filesMemo.set(cache, fileMemo);
+  }
+  const files = fileMemo.get(key) ?? new Map<string, FileRec>();
+  const nextFiles = new Map<string, FileRec>();
+
   const rounds: WhereRound[] = [];
   const seen = new Set<string>();
-  for (const { realDir, names } of listed) {
+  for (const { realDir, names, signature: dirSig } of listed) {
+    const sigs = fileSignatures(dirSig);
     for (const name of names) {
-      let spans: Json[] | null;
-      try {
-        const file = readableFile(realDir, realDir, name);
-        if (file === null) continue;
-        spans = spansOf(cache.readJsonCached(file));
-      } catch {
-        continue;
-      }
-      if (spans === null) continue;
-      spans.forEach((s, i) => {
-        if (!isObj(s)) return;
-        if (s.parentSpanId !== undefined && s.parentSpanId !== null && s.parentSpanId !== "") return;
+      const fkey = `${realDir}\0${name}`;
+      const sig = sigs.get(name) ?? "";
+      let rec = files.get(fkey);
+      if (rec === undefined || rec.sig !== sig) rec = { sig, items: readFileItems(cache, realDir, name) };
+      nextFiles.set(fkey, rec);
+      if (rec.items === null) continue;
+      for (const it of rec.items) {
         // 同一個 spanId 只算一次，取先讀到的。
-        if (typeof s.spanId === "string") {
-          if (seen.has(s.spanId)) return;
-          seen.add(s.spanId);
+        if (it.spanId !== null) {
+          if (seen.has(it.spanId)) continue;
+          seen.add(it.spanId);
         }
-        try {
-          const r = roundOf(s, typeof s.spanId === "string" ? s.spanId : `${name}:${i}`);
-          if (r !== null) rounds.push(r);
-        } catch {
-          // 壞的一輪略過。
-        }
-      });
+        if (it.round !== null) rounds.push(it.round);
+      }
     }
   }
+  fileMemo.set(key, nextFiles);
   byKey.set(key, { signature, rounds });
   return { ok: true, rounds, signature };
+}
+
+interface FileItem {
+  spanId: string | null;
+  round: WhereRound | null;
+}
+interface FileRec {
+  sig: string;
+  items: FileItem[] | null; // null：讀不到、壞檔、太大或指到目錄外。只記根 span
+}
+
+const filesMemo = new WeakMap<ReadCache, Map<string, Map<string, FileRec>>>();
+
+function readFileItems(cache: ReadCache, realDir: string, name: string): FileItem[] | null {
+  let spans: Json[] | null;
+  try {
+    const file = readableFile(realDir, realDir, name);
+    if (file === null) return null;
+    spans = spansOf(cache.readJsonCached(file));
+  } catch {
+    return null;
+  }
+  if (spans === null) return null;
+  const items: FileItem[] = [];
+  spans.forEach((s, i) => {
+    if (!isObj(s)) return;
+    if (s.parentSpanId !== undefined && s.parentSpanId !== null && s.parentSpanId !== "") return;
+    const spanId = typeof s.spanId === "string" ? s.spanId : null;
+    let round: WhereRound | null = null;
+    try {
+      round = roundOf(s, spanId ?? `${name}:${i}`);
+    } catch {
+      // 壞的一輪略過。
+    }
+    items.push({ spanId, round });
+  });
+  return items;
 }
