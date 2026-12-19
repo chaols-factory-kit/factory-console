@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>規格中欄畫面稿</title>
+<meta name="claude:search" content="任務頁「規格」的畫面稿。左邊點需求、畫面、設計、拆單，右邊看那一份的內容，上方切換都核准了、等你核准、還沒寫三種狀況。Spec step mock-up with switchable documents and states.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.9 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+h1{font-size:18px;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:4px 12px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:15px;cursor:pointer}
+.seg [aria-pressed=true],.go{background:var(--blue)!important;color:var(--on)!important;border-color:var(--blue)!important}
+main{position:relative;padding:28px 16px 40px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#c{max-width:680px;margin:auto;min-height:420px}
+h2{font-size:21px;line-height:1.5;margin:0 0 .6em}
+p{margin:0 0 1.1em}
+textarea{display:block;width:100%;min-height:96px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-bottom:12px}
+.go{border:0;border-radius:6px;padding:4px 18px;min-height:44px;font-weight:700;cursor:pointer}
+label{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px;line-height:1.6;cursor:pointer}
+label:has(:checked){border-color:var(--blue)}
+label small{display:block;color:var(--dim);font-size:15px}
+b.tag{font-size:13px;color:var(--blue);margin-left:8px}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;min-height:44px;color:var(--dim)}
+.dim{color:var(--dim)}footer{text-align:center;font-size:14px;color:var(--dim);padding:0 16px 24px}
+
+.wrap{max-width:1120px;margin:16px auto;padding:0 12px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+nav{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:15px;line-height:1.4}
+nav>*{display:block;width:100%;padding:8px 10px;text-align:left;border:0;background:none;border-radius:6px}
+nav small{display:block;color:var(--dim);font-size:13px}
+nav .sub{padding-left:28px;cursor:pointer}nav .sub:hover{background:var(--soft)}nav .sub:disabled{color:var(--dim);cursor:default;background:none}
+nav [aria-current]{background:light-dark(#e7f1fb,#24384a)!important;font-weight:700}nav small{font-weight:400}
+nav .other{color:var(--dim)}
+h3{font-size:18px;margin:1.6em 0 .4em}
+.fab{position:sticky;top:12px;float:left;margin-left:-4px;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);opacity:.7;cursor:pointer;z-index:2}.fab:hover,.fab[aria-expanded=true]{opacity:1}
+.menu{position:absolute;top:70px;left:12px;z-index:3;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0003;padding:6px;width:240px}.menu button{display:block;width:100%;text-align:left;padding:6px 10px;border:0;background:none;font-size:15px;line-height:1.5;cursor:pointer}.menu button:hover{background:var(--soft)}
+[hidden]{display:none!important}
+.has #c{padding-left:44px;max-width:724px}
+.bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:24px -16px -40px;padding:12px 16px;background:var(--bg);border-top:1px solid var(--line);border-radius:0 0 6px 6px}.bar b{margin-right:auto}
+.sec{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:4px 18px;min-height:44px;cursor:pointer}
+.plan{border:1px solid var(--line);border-radius:6px;padding:20px;margin-top:12px;background:var(--soft)}.plan i{display:block;height:14px;border-radius:4px;background:var(--line);margin-bottom:12px}
+.row{border-top:1px solid var(--line);margin:0;padding:10px 0}.row summary{color:var(--ink);min-height:0}.row small{color:var(--dim);font-size:15px;margin-left:8px}.row ul{margin:4px 0;padding-left:2.4em}
+@media(max-width:700px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><h1>規格中欄畫面稿</h1><div class="seg" id="seg"></div></header>
+<div class="wrap"><nav id="nav" aria-label="步驟"></nav><main id="m"><button class="fab" id="fab" aria-label="目錄" title="目錄" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01"/></svg></button><div class="menu" id="menu" hidden></div><div id="c"></div><div class="bar" id="bar"></div></main></div>
+<footer>內容是範例，按鈕不會送出</footer>
+<script>{
+const $=i=>document.getElementById(i);
+const D={
+req:`<h2>範圍</h2><p>更新日誌每天的內容，照「多了能做的事、變好用、修好」排序。</p><p>同一類裡面，影響大的放前面。</p><h2>不包含</h2><p>不改舊的更新日誌，也不改日期怎麼分組。</p><h2>需求 1：排序</h2><p>廠主打開更新日誌時，先看到多了什麼能做的事。</p><h3>驗收條件</h3><p>同一天有三類時，順序固定。只有一類時，不顯示空的分類。</p><h2>不確定的地方</h2><p>沒有。</p>`,
+ui:`<h2>畫面方案</h2><div class="seg" id="plans"><button type="button" aria-pressed="true">方案 A</button><button type="button" aria-pressed="false">方案 B</button></div><div class="plan" id="plan"></div>`,
+des:`<h2>概觀</h2><p>排序只在前端算，資料多一個欄位。</p><h2>資料</h2><p>每一則更新日誌多記一個類別，舊的沒有就照任務類型推。</p><h2>錯誤處理</h2><p>類別讀不懂就當成沒有，不會整則消失。</p><h2>測試</h2><p>三類都有、只有一類、都沒有，各測一次。</p>`,
+task:`<h2>拆單</h2>`+[["✓","1. 資料多一個類別欄位","#2094 已關掉"],["✓","2. 排序規則","#2095 已關掉"],["","3. 列表畫面","#2096 實作中"]].map(([d,t,k],i)=>`<details class="row" ${i==2?"open":""}><summary>${d?"✓ ":""}${t}<small>${k}</small></summary><ul><li>照類別分三段顯示</li><li>沒有內容的那一段不顯示</li></ul></details>`).join("")};
+const N={req:"需求",ui:"畫面",des:"設計",task:"拆單"};
+const S={"等你核准":{head:"待決定",st:{req:"等你核准",ui:"等你核准",des:"還沒寫",task:"還沒寫"},gate:"req",at:"req"},"都核准了":{head:"走過了",st:{req:"已核准",ui:"已核准",des:"已核准",task:"已核准"},at:"req"},"還沒寫":{head:"跑了 2 分鐘",st:{req:"還沒寫",ui:"還沒寫",des:"還沒寫",task:"還沒寫"},at:"req"}};
+let s="都核准了",at="req";
+const plan=n=>{$("plan").innerHTML=(n?[90,60,75,40]:[50,80,80,80]).map(w=>`<i style="width:${w}%"></i>`).join("")+"畫面方案直接顯示在這裡"};
+const menu=on=>{$("menu").hidden=!on;$("fab").setAttribute("aria-expanded",on)};
+const draw=()=>{const v=S[s];
+$("seg").innerHTML=Object.keys(S).map(k=>`<button type="button" aria-pressed="${k==s}">${k}</button>`).join("");
+$("nav").innerHTML=`<div class="other">內文</div><div class="other">分辨</div><div><b>規格</b><small>${v.head}</small></div>`+Object.keys(N).map(k=>`<button type="button" class="sub" data-k="${k}" ${k==at?'aria-current="true"':""} ${v.st[k]=="還沒寫"?"disabled":""}>${N[k]}<small>${v.st[k]}</small></button>`).join("")+["子任務","上線"].map(x=>`<div class="other">${x}</div>`).join("");
+const none=v.st[at]=="還沒寫";$("c").innerHTML=none?`<p class="dim">還沒寫</p>`:D[at];
+const hs=[...$("c").querySelectorAll("h2,h3")],toc=!none&&(at=="req"||at=="des")&&hs.length>=3;
+$("fab").hidden=!toc;$("m").classList.toggle("has",toc);menu(false);
+$("menu").innerHTML=hs.map((h,i)=>`<button type="button" data-i="${i}">${h.textContent}</button>`).join("");
+$("menu").onclick=e=>{const i=e.target.dataset.i;if(i!=null){menu(false);hs[i].scrollIntoView({block:"start"})}};
+$("bar").hidden=!v.gate;$("bar").innerHTML=v.gate?`<b>需求與畫面：待核准</b>${at!=v.gate?'<button type="button" class="sec" id="go">看這一份</button>':""}<button type="button" class="sec">退回</button><button type="button" class="go">核准</button>`:"";
+if($("go"))$("go").onclick=()=>{at=v.gate;draw()};
+if($("plan")){plan(0);const p=$("plans");p.onclick=e=>{if(e.target==p)return;[...p.children].forEach((b,i)=>{const on=b==e.target;b.setAttribute("aria-pressed",on);if(on)plan(i)})}}};
+$("seg").onclick=e=>{const k=e.target.textContent;if(S[k]&&e.target.tagName=="BUTTON"){s=k;at=S[k].at;draw()}};
+$("nav").onclick=e=>{const b=e.target.closest(".sub");if(b&&!b.disabled){at=b.dataset.k;draw()}};
+$("fab").onclick=()=>menu($("menu").hidden);
+addEventListener("keydown",e=>{if(e.key=="Escape")menu(false)});
+addEventListener("pointerdown",e=>{if(!$("menu").contains(e.target)&&!$("fab").contains(e.target))menu(false)});
+draw();
+}</script></body></html>

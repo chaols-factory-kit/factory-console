@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>浮動目錄畫面稿</title>
+<meta name="claude:search" content="任務頁中欄浮動目錄按鈕的可操作畫面稿。可以捲動文章、按左上角的清單圖示打開目錄選單、跳到段落，並切換電腦與手機、中欄寬窄、文章長短與按鈕透明度。Floating table of contents button prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1c7ed6,#4dabf7);--op:.7}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.55 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+h1{font-size:18px;margin:0}
+.set{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--dim)}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{padding:6px 11px;min-height:36px;color:var(--ink);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--blue);color:light-dark(#fff,#10202e)}
+main{flex:1;min-height:420px;padding:16px;display:flex;justify-content:center}
+.frame{position:relative;display:grid;gap:16px;width:100%;height:100%;min-height:0}
+[data-view=pc] .frame{grid-template-columns:minmax(0,1fr)}
+[data-view=pc][data-w=wide] .frame{max-width:880px}
+[data-view=pc][data-w=slim] .frame{max-width:700px}
+.mid{position:relative;container-type:inline-size;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;height:100%}
+.scroll{height:100%;overflow-y:auto;padding:12px}
+.doc{max-width:680px;margin:0 auto;font-size:17px;line-height:1.9;padding-bottom:45vh}
+.doc h2{font-size:21px;line-height:1.5;margin:2.2em 0 .6em;scroll-margin-top:12px}.doc h2:first-child{margin-top:0}
+.doc p{margin:0 0 1.1em}
+@container (max-width:800px){[data-view=pc] .has .doc{padding-left:44px;max-width:724px}}
+.fab{position:absolute;z-index:3;top:12px;left:12px;width:36px;height:36px;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;opacity:var(--op);transition:opacity .12s}
+.fab:hover,.fab:focus-visible,.fab:active,.fab[aria-expanded=true]{opacity:1}
+.menu{position:absolute;z-index:4;top:54px;left:12px;width:min(300px,calc(100% - 24px));max-height:min(60%,420px);overflow-y:auto;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0003}
+.menu button,.sheet .it{display:block;width:100%;text-align:left;padding:7px 10px;border-left:3px solid transparent;font-size:15px}
+.menu button:hover,.sheet .it:hover{background:var(--soft)}
+[aria-current=location]{font-weight:700;border-left-color:var(--blue)!important}
+[data-view=phone] .frame{max-width:390px}
+[data-view=phone] .mid{border-radius:20px}
+[data-view=phone] .scroll{padding:60px 16px 12px}
+.top,.tabs{display:none}
+[data-view=phone] .top,[data-view=phone] .tabs{position:absolute;left:0;right:0;z-index:2;display:flex;align-items:center;background:var(--bg);font-size:14px}
+[data-view=phone] .top{top:0;height:48px;padding:0 16px;border-bottom:1px solid var(--line);font-weight:700}
+[data-view=phone] .tabs{bottom:0;height:56px;justify-content:space-around;border-top:1px solid var(--line);color:var(--dim)}
+[data-view=phone] .fab{width:44px;height:44px;border-radius:22px;box-shadow:0 2px 10px #0003}
+[data-view=phone][data-pos=bottom] .fab{top:auto;bottom:72px;left:16px}
+[data-view=phone][data-pos=top] .fab{top:58px}
+.step{display:none}
+[data-view=phone] .step{position:absolute;z-index:2;right:16px;bottom:72px;display:block;min-height:44px;padding:5px 16px;border-radius:22px;background:var(--bg);box-shadow:0 2px 10px #0003;line-height:1.3;font-weight:700;font-size:15px}
+.step small{display:block;font-size:11px;font-weight:400;color:var(--dim)}
+.scrim{position:absolute;inset:0;z-index:5;background:#0006}
+.sheet{position:absolute;z-index:6;left:0;right:0;bottom:0;max-height:75%;overflow-y:auto;padding:12px 12px 20px;background:var(--bg);border-radius:14px 14px 0 0}
+.sheet .it{min-height:44px;font-size:16px}
+[hidden]{display:none!important}
+[data-view=pc] .phone-only,[data-view=phone] .pc-only{display:none}
+@media(prefers-reduced-motion:reduce){.fab{transition:none}}
+@media(max-width:600px){main{padding:8px;min-height:560px}html,body{height:auto;min-height:100%}main{height:560px;flex:none}header{gap:8px 12px}}
+</style></head>
+<body data-view="pc" data-w="wide" data-pos="bottom">
+<header><h1>浮動目錄畫面稿</h1>
+<div class="set">畫面<div class="seg" data-k="view"><button data-v="pc">電腦</button><button data-v="phone">手機</button></div></div>
+<div class="set">文章<div class="seg" data-k="doc"><button data-v="body">內文</button><button data-v="spec">規格</button><button data-v="short">短文</button></div></div>
+<div class="set pc-only">中欄<div class="seg" data-k="w"><button data-v="wide">寬</button><button data-v="slim">窄</button></div></div>
+</header>
+<main><div class="frame"><div class="mid" id="mid">
+<div class="top">工廠控制台</div>
+<div class="scroll" id="scroll" tabindex="0" aria-label="文章"><div class="doc" id="doc"></div></div>
+<button class="fab" id="fab" aria-label="目錄" title="目錄" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01"/></svg></button>
+<div class="step" aria-hidden="true"><small>正在看 · 點這裡切換站</small>內文</div>
+<div class="tabs" aria-hidden="true"><span>首頁</span><span>產線</span><span>更多</span></div>
+<div class="scrim" id="scrim" hidden></div>
+<nav id="menu" aria-label="這一頁的標題" hidden></nav>
+</div></div></main>
+<script>{
+const $=i=>document.getElementById(i),b=document.body;
+const filler=["這裡是範例文字，用來看按鈕在捲動時會不會擋到閱讀。一行大約四十個中文字，字級與行高跟任務頁現在用的一樣。","往下捲的時候，按鈕應該停在原來的位置。滑鼠移上去會變成不透明，移開又變回半透明。","點開選單之後，現在讀到的那一段會用粗體標出來。點一項會捲到那一段，選單跟著關掉。"];
+const docs={body:["要什麼","廠主原話","要做","可觀察完成狀態","不確定的地方"],spec:["專案描述","範圍","不包含","已經決定的事","畫面","名詞","需求 1：排版","需求 2：表格與程式碼","需求 3：目錄","需求 4：圖片","需求 5：舊的頁面不變","需求 6：明暗主題","需求 7：窄視窗","不確定的地方"],short:["要什麼","不確定的地方"]};
+const st={view:innerWidth<600?"phone":"pc",doc:"body",w:"wide",pos:"top",op:".7"};
+let heads=[];
+const open=on=>{const was=!$("menu").hidden;$("menu").hidden=!on;$("scrim").hidden=!(on&&st.view=="phone");$("fab").setAttribute("aria-expanded",on);if(on){mark();($("menu").querySelector("[aria-current]")||$("menu").firstChild).focus({preventScroll:true})}else if(was&&!$("fab").hidden)$("fab").focus({preventScroll:true})};
+const mark=()=>{const y=$("scroll").getBoundingClientRect().top+(st.view=="phone"?70:24);let c=0;heads.forEach((h,i)=>{if(h.getBoundingClientRect().top<=y)c=i});[...$("menu").children].forEach((x,i)=>i==c?x.setAttribute("aria-current","location"):x.removeAttribute("aria-current"))};
+const draw=()=>{for(const k of["view","w","pos"])b.dataset[k]=st[k];document.documentElement.style.setProperty("--op",st.op);
+document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",st[x.parentNode.dataset.k]==x.dataset.v));
+$("menu").className=st.view=="phone"?"sheet":"menu";$("menu").querySelectorAll("button").forEach(x=>x.className="it")};
+const load=()=>{const t=docs[st.doc];$("doc").innerHTML=t.map(h=>`<h2>${h}</h2>`+filler.map(p=>`<p>${p}</p>`).join("")).join("");heads=[...$("doc").querySelectorAll("h2")];
+$("menu").innerHTML=t.map((h,i)=>`<button class="it" data-i="${i}">${h}</button>`).join("");$("fab").hidden=t.length<3;$("mid").classList.toggle("has",t.length>=3);$("scroll").scrollTop=0};
+document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const v=e.target.dataset.v;if(!v)return;open(false);st[s.dataset.k]=v;if(s.dataset.k=="doc")load();draw();e.target.focus()});
+$("fab").onclick=()=>open($("menu").hidden);$("scrim").onclick=()=>open(false);
+$("menu").onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const off=st.view=="phone"?60:12;open(false);$("scroll").scrollTop+=heads[i].getBoundingClientRect().top-$("scroll").getBoundingClientRect().top-off};
+$("scroll").onscroll=mark;
+addEventListener("keydown",e=>{if(e.key=="Escape"&&!$("menu").hidden)open(false)});
+addEventListener("pointerdown",e=>{if(!$("menu").hidden&&!$("menu").contains(e.target)&&!$("fab").contains(e.target)&&e.target!=$("scrim")){$("menu").hidden=true;$("scrim").hidden=true;$("fab").setAttribute("aria-expanded",false)}});
+load();draw();
+}</script></body></html>
