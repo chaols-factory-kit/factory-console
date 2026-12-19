@@ -41,8 +41,8 @@
   - _Boundary: C 畫面_
   - 依賴：B
 
-- [ ] 4. D 舊規格
-- [ ] 4.1 `github-read-cache` 的手動 refresh 那一條改掉
+- [x] 4. D 舊規格
+- [x] 4.1 `github-read-cache` 的手動 refresh 那一條改掉
   - `specs/github-read-cache/requirements.md`：Requirement 3 的標題與條件改成「重新整理頁面就是 refresh」，並加一行「見 #2103」；Requirement 6 與「已定的事」裡提到按鈕或 refresh 入口的字照改；只改這一份檔案
   - `design.md`、`tasks.md` 不改，它們是上線當時的記錄
   - 可觀察完成狀態：`specs/github-read-cache/requirements.md` 裡沒有「重新讀取」按鈕或 `POST …/refresh` 的要求；Requirement 3 含「重新整理頁面」與「#2103」；其他 Requirement 的文字沒有被動到
