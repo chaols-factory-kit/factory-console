@@ -11,6 +11,8 @@ import { classifyQueued } from "./map/classify.ts";
 import { type DrawerMemo, readDrawer, writeDrawer } from "./map/drawerHistory.ts";
 import { StationDrawer } from "./map/StationDrawer.tsx";
 import { POLL_INTERVAL_MS } from "../shared/poll.ts";
+import { useBackCloses } from "./overlayHistory.ts";
+import { useIsMobile } from "./useIsMobile.ts";
 import { StaleBanner } from "./poll/StaleBanner.tsx";
 import type { PollStamp } from "./poll/stamps.ts";
 import type { Stale } from "./poll/usePoll.ts";
@@ -19,6 +21,13 @@ import { StatusRow } from "./standing/StatusRow.tsx";
 import { WaitingList } from "./standing/WaitingList.tsx";
 
 export const NO_CREDENTIAL = "沒有憑證，按鈕不會送出";
+
+// 手機版回上一頁關抽屜。抽屜開著才掛，所以 useIsMobile 讀 window 不會碰到伺服端渲染。
+// 子元件的 effect 比 Home 自己的先跑：先 push 那一筆，下面寫 history.state 的記憶才落在新的那一筆上。
+function BackCloses({ onClose }: { onClose: () => void }): ReactNode {
+  useBackCloses(true, onClose, useIsMobile());
+  return null;
+}
 
 // 首頁：一張產品產線圖，任務放在框裡。「開新任務」與「跑派工」在頂端那一條，不在這裡。
 // 已完成的任務不在首頁列出；圖底部有「已完成 N 筆 →」連到已完成頁。
@@ -131,6 +140,7 @@ export function Home({
         <PipelineMap tasks={tasks} now={now} onPick={toggle} {...(relations === undefined ? {} : { relations })} />
         <WaitingList tasks={tasks} now={now} relations={relations} />
       </div>
+      {shown === null ? null : <BackCloses onClose={close} />}
       {shown === null ? null : (
         <StationDrawer
           name={shown}
