@@ -29,8 +29,8 @@
   - _Boundary: B 路由_
   - 依賴：A
 
-- [ ] 3. C 畫面
-- [ ] 3.1 拿掉更新按鈕、只在讀失敗時寫提示、單筆任務頁帶 `fresh=1`
+- [x] 3. C 畫面
+- [x] 3.1 拿掉更新按鈕、只在讀失敗時寫提示、單筆任務頁帶 `fresh=1`
   - `src/web/detail/CacheNote.tsx`：拿掉按鈕、`fetch`、`onReloaded`；`task.cached_at` 有值才寫「GitHub 讀不到，這是 N 分鐘前的資料」，沒有值什麼都不畫；`minutesAgo` 留著
   - `src/web/task/TaskPage.tsx`：拿掉 `fresh` 狀態與 `onReloaded`
   - `src/web/mobile/MobileTaskHead.tsx`：同一句同一個條件；平常不寫

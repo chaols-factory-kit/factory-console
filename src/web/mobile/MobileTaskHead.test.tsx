@@ -169,12 +169,12 @@ describe("手機任務頁頂端", () => {
     expect(head(without).querySelector(".crumb-parent")).toBeNull();
   });
 
-  it("快取的任務有快取提醒，不快取沒有；提醒裡沒有會送出的按鈕", async () => {
+  it("讀不到而退回舊資料才有提示，平常沒有；提醒裡沒有會送出的按鈕", async () => {
     const cached = await render(<MobileTask {...props({ task: mk(5, { cached_at: "2026-01-10T09:10:00Z" }) })} />);
-    expect(head(cached).textContent).toContain("20 分鐘前更新");
+    expect(head(cached).textContent).toContain("GitHub 讀不到，這是 20 分鐘前的資料");
     expect(head(cached).querySelectorAll("button")).toHaveLength(1);
     const fresh = await render(<MobileTask {...props()} />);
-    expect(head(fresh).textContent).not.toContain("分鐘前更新");
+    expect(head(fresh).textContent).not.toContain("分鐘前");
   });
 
   it("頂端只有狀態那一行是 button，而且不送出任何東西", async () => {

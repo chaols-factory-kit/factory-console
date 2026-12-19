@@ -55,69 +55,23 @@ async function mount(node: React.ReactNode): Promise<HTMLElement> {
   return host;
 }
 
-const button = (host: HTMLElement): HTMLButtonElement | null =>
-  [...host.querySelectorAll("button")].find((b) => b.textContent === "更新") ?? null;
-
 describe("CacheNote", () => {
-  it("(a) cached_at 有值時有經過分鐘數與按鈕", async () => {
-    const host = await mount(<CacheNote task={task(5, "2026-01-01T00:48:00Z")} now={NOW} onReloaded={() => {}} />);
-    expect(host.textContent).toContain("12 分鐘前更新");
-    expect(host.textContent).not.toContain("快取．");
-    expect(button(host)).not.toBeNull();
+  it("(a) cached_at 有值時寫 GitHub 讀不到與經過分鐘數", async () => {
+    const host = await mount(<CacheNote task={task(5, "2026-01-01T00:48:00Z")} now={NOW} />);
+    expect(host.textContent).toContain("GitHub 讀不到，這是 12 分鐘前的資料");
   });
 
-  it("(a) 沒有 cached_at 時兩樣都不在", async () => {
-    const host = await mount(<CacheNote task={task(5)} now={NOW} onReloaded={() => {}} />);
-    expect(host.textContent).not.toContain("分鐘前更新");
-    expect(button(host)).toBeNull();
+  it("(a) 沒有 cached_at 時畫面上沒有「分鐘前」", async () => {
+    const host = await mount(<CacheNote task={task(5)} now={NOW} />);
+    expect(host.textContent).not.toContain("分鐘前");
+    expect(host.textContent).toBe("");
   });
 
-  it("(b)(c) 按下去只送一次那一筆的 refresh，204 之後重讀那一筆", async () => {
-    const calls: { url: string; method: string }[] = [];
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push({ url, method: init?.method ?? "GET" });
-      if (init?.method === "POST") return new Response(null, { status: 204 });
-      return new Response(JSON.stringify(task(5)), { status: 200 });
-    });
+  it("(b) 沒有按鈕，也不呼叫 fetch", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const reloaded: Task[] = [];
-    const host = await mount(<CacheNote task={task(5, "2026-01-01T00:48:00Z")} now={NOW} onReloaded={(t) => reloaded.push(t)} />);
-    await act(async () => {
-      button(host)?.click();
-    });
-    expect(calls).toEqual([
-      { url: "/api/tasks/5/refresh", method: "POST" },
-      { url: "/api/tasks/5", method: "GET" },
-    ]);
-    expect(reloaded.map((t) => t.number)).toEqual([5]);
-  });
-
-  it("(d) refresh 回非 2xx 時顯示失敗與原文，標示還在，沒有重讀", async () => {
-    const fetchMock = vi.fn(async () => new Response("讀取失敗：GitHub 掛了", { status: 502 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const reloaded: Task[] = [];
-    const host = await mount(<CacheNote task={task(5, "2026-01-01T00:48:00Z")} now={NOW} onReloaded={(t) => reloaded.push(t)} />);
-    await act(async () => {
-      button(host)?.click();
-    });
-    expect(host.textContent).toContain("失敗");
-    expect(host.textContent).toContain("讀取失敗：GitHub 掛了");
-    expect(host.textContent).toContain("12 分鐘前更新");
-    expect(button(host)).not.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(reloaded).toEqual([]);
-  });
-
-  it("重讀失敗時也顯示失敗與原文，標示還在", async () => {
-    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
-      init?.method === "POST" ? new Response(null, { status: 204 }) : new Response("壞了", { status: 502 }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    const host = await mount(<CacheNote task={task(5, "2026-01-01T00:48:00Z")} now={NOW} onReloaded={() => {}} />);
-    await act(async () => {
-      button(host)?.click();
-    });
-    expect(host.textContent).toContain("壞了");
-    expect(host.textContent).toContain("12 分鐘前更新");
+    const host = await mount(<CacheNote task={task(5, "2026-01-01T00:48:00Z")} now={NOW} />);
+    expect(host.querySelectorAll("button")).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

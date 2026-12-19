@@ -419,7 +419,22 @@ describe("useClosedRelations：頁面打開時讀", () => {
     const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="task:5" out={out} />);
     await f.ok({ 5: rel() });
     await render(<Probe base={loaded({ 1: rel() })} numbers={[5]} pageKey="task:5" out={out} />);
-    expect(f.urls).toEqual(["/api/relations?numbers=5"]);
+    expect(f.urls).toEqual(["/api/relations?numbers=5&fresh=1"]);
+  });
+
+  it("(d) 單筆任務頁（task:7）帶 fresh=1；done、spec: 開頭不帶", async () => {
+    for (const [key, expected] of [
+      ["task:7", "/api/relations?numbers=7&fresh=1"],
+      ["done", "/api/relations?numbers=7"],
+      ["spec:x:7", "/api/relations?numbers=7"],
+    ] as const) {
+      const f = stubFetch();
+      const out: { state?: RelationsState } = {};
+      await mount(<Probe base={loaded({})} numbers={[7]} pageKey={key} out={out} />);
+      expect(f.urls).toEqual([expected]);
+      await f.ok({ 7: rel() });
+      document.body.innerHTML = "";
+    }
   });
 
   it("鍵是 null：不發請求", async () => {
