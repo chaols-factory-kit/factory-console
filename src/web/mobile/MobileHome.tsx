@@ -4,7 +4,7 @@ import { HelpButton } from "../help/HelpButton.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
-import { HandlingTabs } from "../state/HandlingTabs.tsx";
+import { firstFilled, HandlingTabs } from "../state/HandlingTabs.tsx";
 import { UiTag } from "../state/UiTag.tsx";
 import { useHandlingCtx, useReviewGate } from "../state/useHandlingCtx.ts";
 import { decisionQueue } from "../decide/queue.ts";
@@ -134,6 +134,7 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
       <HandlingTabs
         groups={groups}
         label="待決定"
+        initial={firstFilled(groups)}
         render={(t, handling) => {
           const r = resolve(t, specs);
           const since = t.place?.since ?? null;
