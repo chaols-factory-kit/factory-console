@@ -109,6 +109,18 @@ describe("讀", () => {
     expect(Object.keys(f?.files ?? {}).sort()).toEqual(["design.md", "requirements.md", "tasks.md"]);
   });
 
+  it("有畫面方案：ui/<名稱>.html 也在 files 裡，ui/ref/ 底下的不算", async () => {
+    const w = world({
+      ...base(),
+      "specs/console/ui/draft.html": "<p>方案</p>",
+      "specs/console/ui/ref/a.html": "<p>參考</p>",
+      "specs/console/ui/note.txt": "x",
+    });
+    const f = await readSpec(w.ctx.reader, "console");
+    expect(f?.files["ui/draft.html"]).toEqual({ content: "<p>方案</p>", sha: sha("<p>方案</p>") });
+    expect(Object.keys(f?.files ?? {}).sort()).toEqual(["design.md", "requirements.md", "tasks.md", "ui/draft.html"]);
+  });
+
   it("沒有這個功能、或沒有 spec.json，回 undefined", async () => {
     const w = world({ "specs/x/design.md": "d" });
     expect(await readSpec(w.ctx.reader, "nope")).toBeUndefined();
