@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
 import { TaskPage } from "./task/TaskPage.tsx";
@@ -316,6 +316,23 @@ function AppBody(): ReactNode {
   const watchedTasks = useQueuedLocal(watch.tasks ?? pageTasks);
   const badgeTasks = onMobileLive ? pageTasks : watchedTasks;
   const badgeHandling = useHandlingCtx(badgeTasks, relations);
+  // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就是 null，不當 0。
+  const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
+  // 泡泡只算「親自決定」：待開工與自動決定不算，判法與待決定頁分段同一個（countByHandling）。
+  const pending =
+    ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling).owner;
+  // 打開手機版的第一個落點：有親自決定停在待決定頁，否則換到產線頁。只判一次。
+  const landingDecided = useRef(false);
+  useEffect(() => {
+    if (landingDecided.current || !isMobile) return;
+    if (rawRoute.page !== "m-home") {
+      landingDecided.current = true;
+      return;
+    }
+    if (!tasksFailed && (pending === null || !relationsSettled)) return;
+    landingDecided.current = true;
+    if (pending === null || pending === 0) window.location.replace("#/m/line");
+  }, [isMobile, rawRoute.page, tasksFailed, pending, relationsSettled]);
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；
   // 手機沒有 usePoll（lastOk 不動），跟 useGateWatch 自己讀成功的次數。電腦與手機外殼共用。
   const version = useVersion(ready !== null, `${poll.lastOk ?? ""}|${watch.reads}`);
@@ -329,11 +346,6 @@ function AppBody(): ReactNode {
   const render = (): ReactNode => {
   // 手機外殼。回答畫面（F 塊）還沒有，先放建置中；現有外殼與行為不動。
   if (isMobile) {
-    // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就傳 null，不當 0。
-    const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
-    // 泡泡只算「親自決定」：待開工與自動決定不算，判法與待決定頁分段同一個（countByHandling）。
-    const pending =
-      ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling).owner;
     // 第一次重讀回來之前 clockNow 是空的，先用打開時的 now。
     const mobileNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
     const mobileBanners: MobileBannersProps = {
