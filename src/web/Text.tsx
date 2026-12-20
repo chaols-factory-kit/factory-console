@@ -1,5 +1,5 @@
-import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId } from "react";
-import Markdown from "react-markdown";
+import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId, useMemo } from "react";
+import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
@@ -119,6 +119,9 @@ export function Text({
   lineOffset?: number;
 }): ReactNode {
   const clobberPrefix = `${useId()}-`;
+  // components 的函式每次 render 都換新的，React 會當成不同元件、把 DOM 拆掉重放，使用者選的字就沒了。
+  // 所以只在它真的吃到的參數變了才重造。
+  const components = useMemo((): Components => {
   const marks = lineMarks
     ? {
         p: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => <p {...srcAttr(node, true, false, lineOffset)}>{kids}</p>,
@@ -139,12 +142,7 @@ export function Text({
             }),
       }
     : {};
-  return (
-    <div className="text">
-      <Markdown
-        remarkRehypeOptions={{ clobberPrefix }}
-        remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
-        components={{
+  return {
           ...marks,
           ...(spec
             ? {
@@ -234,7 +232,14 @@ export function Text({
               </a>
             );
           },
-        }}
+  };
+  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix]);
+  return (
+    <div className="text">
+      <Markdown
+        remarkRehypeOptions={{ clobberPrefix }}
+        remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
+        components={components}
       >
         {children}
       </Markdown>
