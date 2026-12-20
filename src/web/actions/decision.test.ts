@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../../shared/model.js";
-import { articleSegments, classifyComment, parseDecision, parseQuestions } from "./decision.js";
+import {
+  articleSegments,
+  classifyComment,
+  decisionQuestions,
+  inlineQuestions,
+  latestQuestion,
+  parseDecision,
+  parseQuestions,
+} from "./decision.js";
 
 type C = { body: string; from_account?: boolean };
 
@@ -284,5 +292,35 @@ describe("articleSegments", () => {
 
   it("空字串回空陣列", () => {
     expect(articleSegments("", [])).toEqual([]);
+  });
+});
+
+describe("latestQuestion、inlineQuestions、decisionQuestions", () => {
+  const TABLE = "背景。\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 甲 | 好 |\n| B | 乙 | 壞 |";
+  it("latestQuestion 取最新一則提問，跳過後面的路線說明", () => {
+    const list = [{ body: "舊的問" }, { body: TABLE }, { body: "路線：fac-ready" }];
+    expect(latestQuestion(list)?.body).toBe(TABLE);
+    expect(latestQuestion([{ body: "路線：fac-ready" }])).toBeNull();
+    expect(latestQuestion([])).toBeNull();
+  });
+  it("inlineQuestions 找不到選項位置的題當成沒選項", () => {
+    const withLines = parseQuestions(TABLE);
+    expect(inlineQuestions(withLines)[0]?.options).toHaveLength(2);
+    const noLines = { ...withLines[0]!, optionLines: null };
+    expect(inlineQuestions([noLines])[0]?.options).toEqual([]);
+  });
+  it("decisionQuestions 把待裁決整份當一題，選項位置對得上題目文字", () => {
+    const task = {
+      body: "x",
+      state: "open",
+      status_labels: ["fac-needs-decision"],
+      line: { stations: [{ station: "分辨", comments: [{ body: `## 要廠主決定\n\n${TABLE}`, at: "2026-01-01T00:00:00Z" }] }] },
+    } as unknown as Task;
+    const parsed = parseDecision(task);
+    const qs = decisionQuestions(parsed);
+    expect(qs).toHaveLength(1);
+    const segs = articleSegments(parsed.question ?? "", qs);
+    expect(segs.some((s) => s.kind === "options")).toBe(true);
+    expect(decisionQuestions({ ...parsed, options: [] })).toEqual([]);
   });
 });

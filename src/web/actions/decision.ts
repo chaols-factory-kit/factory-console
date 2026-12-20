@@ -217,6 +217,28 @@ export function classifyComment(body: string): CommentKind {
   return "question";
 }
 
+// 最新一則分類為提問的留言。找不到回 null。
+export function latestQuestion<T extends { body: string }>(comments: readonly T[]): T | null {
+  for (let i = comments.length - 1; i >= 0; i--) {
+    const c = comments[i] as T;
+    if (classifyComment(c.body) === "question") return c;
+  }
+  return null;
+}
+
+// 只有選項段找得到位置的題才當成有選項。認不出位置就退回全文加輸入框。
+export function inlineQuestions(questions: Question[]): Question[] {
+  return questions.map((q) => (q.optionLines != null ? q : q.options.length === 0 ? q : { ...q, options: [] }));
+}
+
+// 待裁決整份提問當一題。選項位置取題目文字裡第一段連續選項。
+export function decisionQuestions(parsed: ParsedDecision): Question[] {
+  if (parsed.question === null || parsed.options.length === 0) return [];
+  const run = parseQuestions(parsed.question).find((q) => q.optionLines != null)?.optionLines ?? null;
+  if (run === null) return [];
+  return [{ title: "", body: parsed.question, options: parsed.options, recommended: parsed.recommended, optionLines: run }];
+}
+
 export type Segment =
   | { kind: "text"; markdown: string }
   | { kind: "options"; question: number };
