@@ -292,7 +292,7 @@ describe("MobileAnswer 多題單選", () => {
     const host = await mount(
       task({
         body: "內文<script>window.__x=1</script>",
-        comments: [{ body: TWO_Q, at: "2026-01-10T09:30:00Z" }],
+        comments: [{ body: "| 欄 | 值 |\n|---|---|\n| 甲 | 乙 |", at: "2026-01-10T09:30:00Z" }],
       }),
     );
     expect(host.querySelector("table")).not.toBeNull();
@@ -345,6 +345,76 @@ describe("MobileAnswer 待裁決", () => {
     expect(button(host, "送出回答")).toBeUndefined();
     expect(host.querySelector("textarea")).toBeNull();
     expect(radios(host)).toHaveLength(0);
+  });
+});
+
+const count = (text: string, part: string): number => text.split(part).length - 1;
+
+describe("MobileAnswer 提問只畫一份", () => {
+  const two = (): Task => task({ comments: [{ body: TWO_Q, at: "2026-01-10T09:30:00Z" }] });
+  const DECIDE = ["## 要廠主決定", "", "背景一句。", "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 照做 | 快 |", "| B | 不做 | 慢 |", "", "推薦：A。"].join("\n");
+
+  it("待補充：題目與選項的字各只出現一次，選項在文章裡", async () => {
+    const host = await mount(two());
+    const text = host.textContent ?? "";
+    expect(count(text, "格式")).toBe(1);
+    expect(count(text, "XLSX")).toBe(1);
+    expect(count(text, "推薦：A。")).toBe(1);
+    expect(host.querySelector("table")).toBeNull();
+    expect(host.querySelector(".article-question")).not.toBeNull();
+  });
+
+  it("待裁決：題目與選項的字各只出現一次", async () => {
+    const host = await mount(task({ status_labels: ["fac-needs-decision"], comments: [{ body: DECIDE, at: "2026-01-10T09:30:00Z" }] }));
+    const text = host.textContent ?? "";
+    expect(count(text, "背景一句。")).toBe(1);
+    expect(count(text, "照做")).toBe(1);
+  });
+
+  it("有選項：輸入框是淡字「補充說明」，沒有標題與「（可以不填）」", async () => {
+    const host = await mount(two());
+    expect(host.querySelector('textarea[placeholder="補充說明"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("可以不填");
+    expect(host.textContent).not.toContain("補充說明");
+  });
+
+  it("認不出選項：全文加「回答」輸入框，沒有「補充說明」淡字", async () => {
+    const host = await mount(task());
+    expect(count(host.textContent ?? "", "要匯出哪幾欄？")).toBe(1);
+    expect(host.querySelector('textarea[placeholder="補充說明"]')).toBeNull();
+    expect(host.querySelector("textarea")!.getAttribute("aria-label")).toBe("回答");
+  });
+
+  it("最新一則提問：後面有路線說明時，取路線說明之前的提問", async () => {
+    const host = await mount(
+      task({
+        comments: [
+          { body: "要匯出哪幾欄？", at: "2026-01-09T08:00:00Z" },
+          { body: "路線：fac-ready", at: "2026-01-10T09:30:00Z" },
+        ],
+      }),
+    );
+    expect(host.textContent).toContain("要匯出哪幾欄？");
+    expect(host.textContent).not.toContain("路線：fac-ready");
+  });
+
+  it("選自己寫：輸入框出現，沒寫不能送，寫了送字", async () => {
+    const f = stubFetch({ body: { ok: true } });
+    const host = await mount(
+      task({ comments: [{ body: ["| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | CSV | 簡單 |", "| B | XLSX | 較重 |"].join("\n"), at: "2026-01-10T09:30:00Z" }] }),
+    );
+    await pickValue(host, 0, "__own");
+    expect(button(host, "送出回答")!.disabled).toBe(true);
+    const own = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="第 1 題：自己寫"]')!;
+    expect(document.activeElement).toBe(own);
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      set.call(own, "我自己的答案");
+      own.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(button(host, "送出回答")!);
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ body: "我自己的答案", seen: ["fac-needs-info"] });
   });
 });
 

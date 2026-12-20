@@ -18,8 +18,8 @@
   - _Requirements: 1.2, 1.4, 2.1, 3.1, 3.2, 3.3, 3.4, 3.5_
   - _Boundary: 文章內單選與自己寫_
 
-- [ ] 3. 接上電腦與手機的回答畫面
-- [ ] 3.1 `Answer`、`DecideAnswer`、`MobileAnswer` 改用 `ArticleQuestion`
+- [x] 3. 接上電腦與手機的回答畫面
+- [x] 3.1 `Answer`、`DecideAnswer`、`MobileAnswer` 改用 `ArticleQuestion`
   - 桌面待補充、待裁決與手機都只畫一份提問；`triageQuestion`、`lastQuestion` 取最新的提問
   - 輸入框改成淡字「補充說明」，沒選項時是「回答」，不放「（可以不填）」
   - 可觀察完成狀態：測試證明待補充、待裁決、手機三處提問的字各只出現一次；認不出選項時是全文加「回答」輸入框，沒有「補充說明」淡字；送出的 payload 格式與改之前一致；三欄版面的元件與樣式沒有被改

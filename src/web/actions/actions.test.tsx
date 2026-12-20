@@ -127,6 +127,22 @@ describe("7.1 新任務與分辨", () => {
     const plain = render(<Triage task={withBody("請再說明一下")} />);
     expect(plain).not.toContain('type="radio"');
     expect(plain).toContain("<textarea");
+    expect(plain).not.toContain("補充說明");
+  });
+
+  it("待補充的提問只畫一份：選項換在文章裡，取最新的提問，不是路線說明", () => {
+    const t = structuredClone(task(104));
+    const base = t.line.stations.find((s) => s.station === "分辨")!.comments.at(-1)!;
+    const ask = "背景一句。\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 做法一 | 好 |\n| B | 做法二 | 壞 |\n\n推薦：A。";
+    t.line.stations = t.line.stations.map((s) =>
+      s.station === "分辨" ? { ...s, comments: [{ ...base, body: ask }, { ...base, body: "路線：fac-needs-info" }] } : s,
+    );
+    const html = render(<Triage task={t} />);
+    expect(html.split("做法一").length - 1).toBe(1);
+    expect(html.split("背景一句。").length - 1).toBe(1);
+    expect(html).not.toContain("路線：fac-needs-info");
+    expect(html).toContain('placeholder="補充說明"');
+    expect(html).not.toContain("可以不填");
   });
 
   it("分辨站的提問標題：圖示在站名的字前面", () => {
@@ -485,7 +501,7 @@ describe("decide-answer 4.1 決定分頁", () => {
     expect(radios(host).some((r) => r.checked)).toBe(false);
     expect(submit(host).disabled).toBe(true);
     expect(host.textContent).toContain("要選一個");
-    expect(host.textContent).toContain("工人推薦");
+    expect(host.textContent).not.toContain("工人推薦");
     expect(host.textContent).toContain("送出後會換成 fac-ready");
     expect(host.textContent).toContain("送回分辨（fac-triage）");
     expect(host.textContent).toContain("不做（fac-wont-do）");
