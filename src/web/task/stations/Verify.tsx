@@ -2,7 +2,10 @@ import { Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
+import { AnnotatableText } from "../../article-annotate/AnnotatableText.tsx";
+import { verifyDoc, verifyScope } from "../../article-annotate/gateDoc.ts";
 import { Text } from "../../Text.tsx";
+import { useIsMobile } from "../../useIsMobile.ts";
 import { formatTime } from "../../time.ts";
 import { PrLine } from "../PrLine.tsx";
 import { ResultFold, type ResultItem } from "../ResultFold.tsx";
@@ -12,6 +15,7 @@ import { VerifyThumbs } from "./VerifyThumbs.tsx";
 // 證據檔只有最新一輪還在磁碟上：舊輪不請求，寫「檔案沒有留下來」。
 // （specs/task-middle-column/design.md 6.7）
 export function Verify({ task, repo }: { task: Task; repo: string }): ReactNode {
+  const mobile = useIsMobile();
   return (
     <section data-block="evidence" aria-label="證據">
       {task.pulls.length === 0 ? <MText>沒有 PR</MText> : null}
@@ -28,7 +32,20 @@ export function Verify({ task, repo }: { task: Task; repo: string }): ReactNode 
               ) : (
                 <MText className="evidence-files evidence-missing" c="dimmed">檔案沒有留下來</MText>
               )}
-              {r.evidence === null ? <MText className="round-none">沒有紀錄</MText> : <Text pull={p.number} shortPaths>{r.evidence.body}</Text>}
+              {r.evidence === null ? (
+                <MText className="round-none">沒有紀錄</MText>
+              ) : i === 0 ? (
+                // 最新一輪的證據全文可標註；以前的輪次只讀
+                <AnnotatableText
+                  doc={verifyDoc(p.number)}
+                  markdown={r.evidence.body}
+                  scope={verifyScope(task.number)}
+                  textProps={{ pull: p.number, shortPaths: true }}
+                  mobile={mobile}
+                />
+              ) : (
+                <Text pull={p.number} shortPaths>{r.evidence.body}</Text>
+              )}
             </>
           ),
         }));

@@ -81,18 +81,19 @@
   - _Requirements: 1.1, 4.2, 4.6, 4.7, 4.8, 5.7, 7.1, 7.4, 7.5_
   - _Boundary: 接上回答與規格退回_
 
-- [ ] 7. 接上審查與驗證
-- [ ] 7.1 審查
+- [x] 7. 接上審查與驗證
+- [x] 7.1 審查
   - 改 `src/web/task/stations/Review.tsx`、`src/web/mobile/MobileReview.tsx`、`src/web/decide/Reviewed.tsx`：風險說明用 `AnnotatableText`，有標註擋「看過了」
   - 可觀察完成狀態：測試顯示風險說明可標註；有標註時「看過了」停用並寫明要先退回或刪掉；刪光後回原條件；一個 PR 一份草稿，鍵含 PR 編號
   - _Requirements: 1.1, 7.2, 7.4, 7.5_
   - _Boundary: 接上審查與驗證_
-- [ ] 7.2 驗證
+- [x] 7.2 驗證
   - 改 `src/web/task/stations/Verify.tsx`、`src/web/mobile/MobileVerify.tsx`、`src/web/actions/Merge.tsx`：證據全文用 `AnnotatableText`，有標註擋合併
   - 可觀察完成狀態：測試顯示證據全文可標註；有標註時合併鈕停用並寫明；刪光後回原條件；沒有標註時畫面與以前相同
   - _Requirements: 1.1, 7.3, 7.4, 7.5_
   - _Boundary: 接上審查與驗證_
-- [ ] 7.3 審查與驗證的退回帶字
+- [x] 7.3 審查與驗證的退回帶字
+  - _偏離原計畫：①只有最新一輪的風險說明與證據可標註，以前的輪次照舊只讀，不然同一個 PR 的草稿會對到不同版本的字。②退回的標註只帶那一站的：審查退回帶審查的，驗證退回帶驗證的；成功才兩站的草稿都清。③共用的草稿鍵與退回邏輯放在 `gateDoc.ts` 與 `useStepBackBody.ts`。_
   - 改 `src/web/actions/StepBack.tsx`、`src/web/mobile/MobileStepBack.tsx`：審查與驗證的狀態下多一個原因輸入框；退回時 `body` 是原因加標註；其他站不變
   - 可觀察完成狀態：測試顯示審查與驗證的退回請求帶 `body`，內容是原因加標註區塊；其他站的退回請求不帶 `body`；留言失敗時顯示 GitHub 原文、不顯示成功、草稿還在；成功清掉這一筆的審查與驗證草稿；一次只帶這一筆任務的草稿
   - 驗證站證據：電腦與手機各錄一次審查加標註、看過了被擋、退回送出
