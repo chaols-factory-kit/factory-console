@@ -24,9 +24,10 @@
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 9.1, 9.5_
   - _Boundary: 草稿存放_
 
-- [ ] 3. 退回帶字的 server
-- [ ] 3.1 `step-back` 多收 `body`
+- [x] 3. 退回帶字的 server
+- [x] 3.1 `step-back` 多收 `body`
   - 改 `src/server/routes/actions.ts`；補 `src/server/routes/actions.test.ts`
+  - _偏離原計畫：規格寫補 `src/server/routes/actions.test.ts`，但那個檔案不存在；`step-back` 既有的測試在 `src/server/routes.actions.test.ts`，所以測試補在那裡，不新開檔案。_
   - 有字先 `postComment`，成功才換標籤；沒帶或去空白後空，行為不變
   - 可觀察完成狀態：測試顯示沒帶 `body` 時只換標籤；有字時留言的呼叫早於換標籤；留言失敗時換標籤的呼叫次數為 0，回的是失敗；`body` 不是字串回失敗
   - _Requirements: 4.3, 4.4, 4.5_
