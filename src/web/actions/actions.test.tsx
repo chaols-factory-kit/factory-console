@@ -108,6 +108,27 @@ describe("7.1 新任務與分辨", () => {
     expect(buttons(html)).toContain("送出回答");
   });
 
+  it("提問有選項時畫每題單選，沒有選項時保留輸入框", () => {
+    const withBody = (body: string): Task => {
+      const t = structuredClone(task(104));
+      t.line.stations = t.line.stations.map((s) =>
+        s.station === "分辨" ? { ...s, comments: [{ ...(s.comments.at(-1) as Task["line"]["stations"][number]["comments"][number]), body }] } : s,
+      );
+      return t;
+    };
+    const asked = render(
+      <Triage
+        task={withBody("### 選項 1：甲\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 做法一 | 好 |\n| B | 做法二 | 壞 |\n\n推薦：A。\n\n### 選項 2：乙\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 做法三 | 好 |\n| B | 做法四 | 壞 |\n\n推薦：B。")}
+      />,
+    );
+    expect(asked).toContain('type="radio"');
+    expect(asked).toContain("每一題都要選一個");
+    expect(asked).toContain("補充說明");
+    const plain = render(<Triage task={withBody("請再說明一下")} />);
+    expect(plain).not.toContain('type="radio"');
+    expect(plain).toContain("<textarea");
+  });
+
   it("分辨站的提問標題：圖示在站名的字前面", () => {
     const html = panel(104, "分辨");
     const h4 = [...html.matchAll(/<h4>([\s\S]*?)<\/h4>/g)].map((m) => m[1] as string).find((s) => s.replace(/<[^>]*>/g, "") === "分辨站的提問") ?? "";
