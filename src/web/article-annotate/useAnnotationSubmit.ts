@@ -26,7 +26,7 @@ export function useAnnotationSubmit(scope: DraftScope, docs: string[]): Annotati
   const snap = (): string => `${anyWriting(keys) ? 1 : 0}${keys.map((k) => JSON.stringify(readDraft(k))).join("\n")}`;
   useSyncExternalStore(subscribe, snap, snap);
 
-  const list = (): Annotation[] => keys.flatMap((k) => readDraft(k).map((a) => ({ ...a, stale: false })));
+  const list = (): Annotation[] => keys.flatMap((k) => readDraft(k).map((a) => (a.kind === "text" ? { ...a, stale: false } : a)));
   const count = list().length;
   const drafting = anyWriting(keys);
   const build = (text: string): string => withAnnotations(text, list());

@@ -10,7 +10,7 @@ import { SpecBar } from "../task/stations/SpecBar.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MAX_CHARS } from "./format.ts";
 import { specDoc, specScope } from "./specDoc.ts";
-import { draftKey, readDraft, resetStoreForTest, type StoredAnnotation, writeDraft } from "./store.ts";
+import { draftKey, readDraft, resetStoreForTest, type StoredText, writeDraft } from "./store.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -36,7 +36,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const note = (doc: string, over: Partial<StoredAnnotation> = {}): StoredAnnotation => ({
+const note = (doc: string, over: Partial<StoredText> = {}): StoredText => ({
   kind: "text",
   id: "n1",
   doc,

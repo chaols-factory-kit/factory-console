@@ -1,7 +1,7 @@
 // 選取對到 Markdown 原文。見 specs/article-annotate/design.md 6.2。
 // 行號一律 1 起算、含頭含尾。quote 一律從傳入的 markdown 切出，不從畫面的字拼。
 
-import type { Annotation, Picked } from "./types.ts";
+import type { Picked, TextAnnotation as Annotation } from "./types.ts";
 
 const SPEC_LABEL: Record<string, string> = { requirements: "需求", design: "設計", tasks: "拆單" };
 const TABLE_ROW = /^\s*\|/;

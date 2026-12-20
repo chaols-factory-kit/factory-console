@@ -11,4 +11,11 @@ export const reviewScope = (task: number): DraftScope => ({ task, station: "審�
 export const verifyScope = (task: number): DraftScope => ({ task, station: "驗證" });
 
 export const reviewDocs = (task: Pick<Task, "pulls">): string[] => task.pulls.map((p) => reviewDoc(p.number));
-export const verifyDocs = (task: Pick<Task, "pulls">): string[] => task.pulls.map((p) => verifyDoc(p.number));
+/** 驗證關卡的證據（截圖、錄影）標註，跟 verify:<PR> 的文章標註分開兩份草稿。 */
+export const mediaDoc = (pull: number): string => `media:${pull}`;
+export const mediaDocs = (task: Pick<Task, "pulls">): string[] => task.pulls.map((p) => mediaDoc(p.number));
+/** 文章與證據兩份，每個 PR 各一。 */
+export const verifyDocs = (task: Pick<Task, "pulls">): string[] => [
+  ...task.pulls.map((p) => verifyDoc(p.number)),
+  ...mediaDocs(task),
+];

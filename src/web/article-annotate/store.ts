@@ -1,9 +1,10 @@
 // 標註草稿的存取與訂閱。唯一碰 localStorage 的檔案。見 specs/article-annotate/design.md 6.1。
 // 壞了就當沒有草稿，寫不進去就吞掉：畫面照常用，只是重新整理後不留。不碰網路。
 
-import type { Annotation, DraftDoc } from "./types.ts";
+import type { DraftDoc, MediaAnnotation, TextAnnotation } from "./types.ts";
 
-export type StoredAnnotation = Omit<Annotation, "stale">;
+export type StoredText = Omit<TextAnnotation, "stale">;
+export type StoredAnnotation = StoredText | MediaAnnotation;
 
 export interface DraftScope {
   task: number;
@@ -14,9 +15,36 @@ export function draftKey(scope: DraftScope, doc: string): string {
   return `factory-console:annotate:${scope.task}:${scope.station}:${doc}`;
 }
 
+const isNum = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+function validMedia(o: Record<string, unknown>): boolean {
+  const r = o.rect as Record<string, unknown> | null;
+  const s = o.size as Record<string, unknown> | null;
+  const t = o.t as Record<string, unknown> | null;
+  return (
+    typeof o.id === "string" &&
+    typeof o.doc === "string" &&
+    typeof o.place === "string" &&
+    typeof o.file === "string" &&
+    typeof o.note === "string" &&
+    typeof r === "object" &&
+    r !== null &&
+    isNum(r.x) &&
+    isNum(r.y) &&
+    isNum(r.w) &&
+    isNum(r.h) &&
+    typeof s === "object" &&
+    s !== null &&
+    isNum(s.w) &&
+    isNum(s.h) &&
+    (t === null || (typeof t === "object" && isNum(t.start) && isNum(t.end)))
+  );
+}
+
 function validItem(x: unknown): x is StoredAnnotation {
   if (typeof x !== "object" || x === null) return false;
   const o = x as Record<string, unknown>;
+  if (o.kind === "media") return validMedia(o);
   return (
     o.kind === "text" &&
     typeof o.id === "string" &&

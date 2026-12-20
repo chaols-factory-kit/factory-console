@@ -1,16 +1,17 @@
 # 實作任務 — media-annotate
 
-- [ ] 1. 證據標註的型別、草稿、純函式
-- [ ] 1.1 型別、草稿存放與送出文字
+- [x] 1. 證據標註的型別、草稿、純函式
+- [x] 1.1 型別、草稿存放與送出文字
   - `types.ts` 的 `Annotation` 改成文字與證據兩種的聯集，加 `MediaAnnotation`（design 6.1）
   - `store.ts` 的驗證認得 `kind: "media"`，壞掉的一則讓整份當沒有草稿
   - `format.ts`：`docRank` 認得 `media:<PR>`；證據標註寫位置、時間、框的範圍與原圖尺寸、標示圖連結、`廠主說`（design 6.5）
   - `gateDoc.ts` 加 `mediaDoc`、`mediaDocs`，`verifyDocs` 回文章與證據兩份
   - `useAnnotations.ts` 對 `media` 不跑 `relocate`
   - 可觀察完成狀態：測試顯示一則 `media` 標註存進草稿再讀回來內容一樣；一個時刻只寫一個時間，一段時間寫「開頭 到 結尾」；時間段的送出文字有兩個圖片連結；`廠主說` 底下的開頭符號被跳脫；文章與證據標註混在一起時編號接續；沒有任何 `media` 時，現有的測試輸出一字不變
+  - _偏離原計畫：design 6.5 沒寫標示圖連結在送出文字裡的路徑從哪來（路徑要等塊 3 的 `uploads.ts`）。`annotationsBlock` 與 `withAnnotations` 多一個選填的 `markPath`，沒傳就寫檔名 `annot-N.png`；塊 6 傳完整路徑。`useAnnotations` 的 `list` 只回文字標註，證據標註不進那份清單，所以不跑 `relocate`。_
   - _Requirements: 9.1, 9.2, 9.3, 9.6, 9.7_
   - _Boundary: 1. 證據標註的型別、草稿、純函式_
-- [ ] 1.2 框與時間軸的純函式
+- [x] 1.2 框與時間軸的純函式
   - 新增 `src/web/media-annotate/geometry.ts`：畫面與原圖座標互換、`clampRect`、`resizeCorner`、`lanes`、`activeAt`、時間顯示
   - 可觀察完成狀態：測試顯示放大與位移之後同一個畫面點換回的原圖座標不變；框被夾在原圖內且寬高至少 8 像素；只有左上與右下兩個角能調；兩段時間重疊時排成兩排、不重疊一排；`activeAt` 在邊界與一個時刻 ±0.25 秒的行為符合 design
   - _Requirements: 1.8, 2.2, 2.3, 3.3, 3.5, 4.5_

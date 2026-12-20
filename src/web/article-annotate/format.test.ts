@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { annotationsBlock, escapeNote, tooLong, withAnnotations } from "./format.ts";
-import type { Annotation } from "./types.ts";
+import type { TextAnnotation } from "./types.ts";
 
-const ann = (over: Partial<Annotation> = {}): Annotation => ({
+const ann = (over: Partial<TextAnnotation> = {}): TextAnnotation => ({
   kind: "text",
   id: "a",
   doc: "triage",

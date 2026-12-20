@@ -16,7 +16,7 @@ import { Review } from "../task/stations/Review.tsx";
 import { Verify } from "../task/stations/Verify.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { reviewDoc, reviewDocs, reviewScope, verifyDoc, verifyScope } from "./gateDoc.ts";
-import { draftKey, readDraft, resetStoreForTest, type StoredAnnotation, writeDraft } from "./store.ts";
+import { draftKey, readDraft, resetStoreForTest, type StoredText, writeDraft } from "./store.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -41,7 +41,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const note = (doc: string, over: Partial<StoredAnnotation> = {}): StoredAnnotation => ({
+const note = (doc: string, over: Partial<StoredText> = {}): StoredText => ({
   kind: "text",
   id: "n1",
   doc,
