@@ -98,6 +98,21 @@ export function countDrafts(keys: string[]): number {
   return n;
 }
 
+// 卡片開著、有字、還沒按「加上」的那幾份文章。只在記憶體，不寫 localStorage。
+// 送出處（在別的元件樹）靠它知道「標註還沒寫完」。
+const writing = new Set<string>();
+
+export function setWriting(key: string, on: boolean): void {
+  if (on ? writing.has(key) : !writing.has(key)) return;
+  if (on) writing.add(key);
+  else writing.delete(key);
+  notify();
+}
+
+export function anyWriting(keys: string[]): boolean {
+  return keys.some((k) => writing.has(k));
+}
+
 export function subscribe(fn: () => void): () => void {
   listeners.add(fn);
   const onStorage = (): void => fn();
@@ -112,4 +127,5 @@ export function subscribe(fn: () => void): () => void {
 export function resetStoreForTest(): void {
   memory.clear();
   parsed.clear();
+  writing.clear();
 }

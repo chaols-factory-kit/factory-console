@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { MantineProvider } from "@mantine/core";
 import { act } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { AnnotatableText } from "./AnnotatableText.tsx";
@@ -120,6 +121,26 @@ describe("AnnotatableText：電腦選字", () => {
     const ta = document.querySelector("textarea");
     expect(ta).not.toBeNull();
     expect(document.activeElement).toBe(ta);
+  });
+
+  it("按「加標註」時按鈕當場被卸載，卡片不能被同一下 click 收掉", async () => {
+    stubHighlights(); // 瀏覽器有 Highlight API 時，按下去會清掉選取，document 的處理器才不會因「還有選取」放過
+    mount();
+    selectIn(q("p") as Element, 0, 3);
+    const b = btn("加標註") as Element;
+    // 不包 act：React 在自己的 click 處理後同步重畫、按鈕卸載，之後 document 的處理器才看到這一下
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+    // 真的點擊時，每個處理器跑完 microtask 就會清；腳本派發不會。在 body 補一次，等於那個清空
+    const flush = (): void => flushSync(() => {});
+    document.body.addEventListener("click", flush);
+    try {
+      b.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    } finally {
+      document.body.removeEventListener("click", flush);
+      await new Promise((r) => setTimeout(r, 50));
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    }
+    expect(document.querySelector("[data-annotate-card]")).not.toBeNull();
   });
 
   it("沒寫字不能加上；寫了字存一則、收起卡片、馬上能再選", () => {

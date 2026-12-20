@@ -112,6 +112,7 @@ export function Spec({
             feature={feature}
             toc={false}
             tabs={false}
+            annotate={waiting}
             tab={tab}
             tasksView={<TasksView feature={feature} children={children} tasks={tasks} />}
             screen={
