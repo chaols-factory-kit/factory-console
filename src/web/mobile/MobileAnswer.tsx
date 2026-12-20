@@ -2,8 +2,9 @@ import { Button, NativeSelect, Textarea } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import type { EventResult, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
-import { ChoiceQuestions, questionsBody, type Picks } from "../actions/ChoiceQuestions.tsx";
-import { parseDecision, parseQuestions, type Question } from "../actions/decision.ts";
+import { ArticleQuestion } from "../actions/ArticleQuestion.tsx";
+import { OWN, questionsBody, type Owns, type Picks } from "../actions/ChoiceQuestions.tsx";
+import { decisionQuestions, inlineQuestions, latestQuestion, parseDecision, parseQuestions } from "../actions/decision.ts";
 import { DECISION_OPTIONS, decisionBody } from "../actions/Triage.tsx";
 import { Text } from "../Text.tsx";
 import { sendAction } from "../api.ts";
@@ -18,7 +19,7 @@ import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 // 任務內文與提問是別人寫的，一律當文字節點放。
 export function lastQuestion(task: Task): { body: string; at: string } | null {
   const station = task.line.stations.find((s) => s.station === "分辨");
-  const last = station?.comments.at(-1);
+  const last = latestQuestion(station?.comments ?? []);
   return last ? { body: last.body, at: last.at } : null;
 }
 
@@ -72,13 +73,15 @@ export function MobileAnswer({
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<EventResult | null>(null);
   const [picks, setPicks] = useState<Picks>({});
+  const [owns, setOwns] = useState<Owns>({});
   const current = task?.status_labels[0] ?? "";
   const options = RETRIAGE_LABELS.filter((l) => l !== current);
   const [to, setTo] = useState<string>("");
   const chosen = options.includes(to) ? to : (options[0] ?? "");
   const askBody = useMemo(() => (task === null ? null : (lastQuestion(task)?.body ?? null)), [task]);
-  const questions = useMemo(() => (askBody === null ? [] : parseQuestions(askBody)), [askBody]);
+  const questions = useMemo(() => (askBody === null ? [] : inlineQuestions(parseQuestions(askBody))), [askBody]);
   const decision = useMemo(() => (task === null ? null : parseDecision(task)), [task]);
+  const decided = useMemo(() => (decision === null ? [] : decisionQuestions(decision)), [decision]);
 
   if (SHOWCASE) return null;
   const bar = banners === undefined ? null : <MobileBanners {...banners} />;
@@ -109,13 +112,16 @@ export function MobileAnswer({
   const shown = decision === null ? null : (decision.question ?? decision.source?.body ?? null);
 
   // 待補充：每題單選。待裁決：只有一題，用同一個元件。
-  const decisionQuestions: Question[] =
-    decision === null || decision.options.length === 0
-      ? []
-      : [{ title: "", body: decision.question ?? "", options: decision.options, recommended: decision.recommended }];
-  const asked = deciding ? decisionQuestions : questions;
+  const asked = deciding ? decided : questions;
   const choosing = asked.some((q) => q.options.length > 0);
-  const body = choosing ? (deciding ? decisionBody(true, picks[0] ?? null, asked[0]?.options.find((o) => o.id === picks[0])?.text ?? null, text) : questionsBody(asked, picks, text)) : text.trim();
+  const inline = choosing && !parked;
+  const decideBody = decisionBody(
+    true,
+    picks[0] ?? null,
+    asked[0]?.options.find((o) => o.id === picks[0])?.text ?? null,
+    picks[0] === OWN ? (owns[0] ?? "") : text,
+  );
+  const body = choosing ? (deciding ? decideBody : questionsBody(asked, picks, owns, text)) : text.trim();
   const needChoice = choosing && body === "";
 
   const run = async (path: string, payload: unknown): Promise<void> => {
@@ -132,9 +138,9 @@ export function MobileAnswer({
   };
   const answerBox = (
     <div>
-      {choosing ? <ChoiceQuestions questions={asked} value={picks} onChange={setPicks} /> : null}
       <Textarea
-        label={choosing ? "補充說明（可以不填）" : "回答"}
+        aria-label={choosing ? "補充說明" : "回答"}
+        placeholder={choosing ? "補充說明" : "回答"}
         className="m-answer-input"
         value={text}
         onChange={(e) => setText(e.currentTarget.value)}
@@ -166,7 +172,11 @@ export function MobileAnswer({
             <p>找不到題目</p>
           ) : (
             <div className="m-text">
-              <Text>{shown}</Text>
+              {inline ? (
+                <ArticleQuestion markdown={shown} questions={asked} picks={picks} owns={owns} onPicks={setPicks} onOwns={setOwns} />
+              ) : (
+                <Text>{shown}</Text>
+              )}
             </div>
           )}
         </>
@@ -181,7 +191,11 @@ export function MobileAnswer({
             <>
               <p className="m-ask-at">{formatTime(question.at)}</p>
               <div className="m-text">
-                <Text>{question.body}</Text>
+                {inline ? (
+                  <ArticleQuestion markdown={question.body} questions={asked} picks={picks} owns={owns} onPicks={setPicks} onOwns={setOwns} />
+                ) : (
+                  <Text>{question.body}</Text>
+                )}
               </div>
             </>
           )}
