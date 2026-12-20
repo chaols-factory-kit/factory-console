@@ -7,7 +7,7 @@ import { sendAction } from "../api.ts";
 import { EvidenceFiles } from "../line/EvidenceFiles.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Text } from "../Text.tsx";
-import { ciText, handsOffToDesktop, needsAccountable } from "./gateRules.ts";
+import { ciText, needsAccountable, needsDiffRead } from "./gateRules.ts";
 import { MobileGateHead } from "./MobileGateHead.tsx";
 import { MobileStepBack } from "./MobileStepBack.tsx";
 
@@ -25,7 +25,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Record<number, Done>>({});
   const pulls = task.pulls.filter((p) => p.state === "open");
-  const off = handsOffToDesktop(task);
+  const off = needsDiffRead(task);
   const accountable = needsAccountable(task);
   // 送出中與成功後，全部停用到畫面換掉。
   const locked = pending || Object.keys(done).length > 0;

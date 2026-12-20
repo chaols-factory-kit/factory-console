@@ -1313,3 +1313,81 @@ button.m-status-card {
 .m-verify video {
   max-width: 100%;
 }
+
+/* 讀 diff（mobile-diff-gate）。 */
+.m-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m-diff-progress {
+  margin: 0;
+  font-weight: 600;
+}
+
+.m-diff-file {
+  min-width: 0;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.m-diff-file > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.m-diff-state {
+  flex: none;
+  margin-left: auto;
+}
+
+.m-diff-state-read {
+  color: var(--mantine-color-green-light-color);
+}
+
+.m-diff-state-unread {
+  color: var(--mantine-color-red-light-color);
+}
+
+.m-diff-lines {
+  margin: 0;
+  padding: 0 8px;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12px;
+}
+
+.m-diff-line {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.m-diff-line-add {
+  background: var(--mantine-color-green-light);
+}
+
+.m-diff-line-del {
+  background: var(--mantine-color-red-light);
+}
+
+.m-diff-line-hunk,
+.m-diff-line-meta {
+  color: var(--mantine-color-dimmed);
+}
+
+.m-diff-file button {
+  min-height: 48px;
+  margin: 8px;
+}
+
+.m-diff a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}

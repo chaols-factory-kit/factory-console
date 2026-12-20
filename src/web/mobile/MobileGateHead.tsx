@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
-import { cellOf, ciText, handsOffToDesktop } from "./gateRules.ts";
+import { cellOf, ciText, needsDiffRead } from "./gateRules.ts";
 
 // 審查與驗證畫面的頂端：編號、標題、格、CI，與要逐行讀 diff 時的說明。
 export function MobileGateHead({ task, pull, repo }: { task: Task; pull: PullRequest | null; repo: string }): ReactNode {
   const view = useSubtask(task);
   const cell = cellOf(task);
-  const off = handsOffToDesktop(task);
+  const off = needsDiffRead(task);
   return (
     <header className="m-gate-head">
       <h2>
@@ -27,7 +27,7 @@ export function MobileGateHead({ task, pull, repo }: { task: Task; pull: PullReq
       {pull === null ? null : <p className={`m-gate-ci m-gate-ci-${pull.ci}`}>CI：{ciText(pull)}</p>}
       {off ? (
         <p className="m-gate-off" role="note">
-          這一筆要逐行讀 diff，請到 GitHub 或電腦上看。
+          這一筆要逐行讀 diff，每個檔案讀完才能放行。
           {pull === null || repo === "" ? null : (
             <>
               {" "}

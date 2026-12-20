@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { stepBackOf as desktopStepBack } from "../actions/StepBack.tsx";
-import { cellOf, ciText, handsOffToDesktop, needsAccountable, stepBackOf } from "./gateRules.ts";
+import { cellOf, ciText, needsAccountable, needsAck, needsDiffRead, stepBackOf } from "./gateRules.ts";
 
 const withLabels = (labels: string[]): Task => ({ severity: deriveSeverity(labels) }) as unknown as Task;
 
@@ -16,10 +16,11 @@ describe("gateRules", () => {
     ["矛盾", ["fac-sev-normal", "fac-sev-major"], true, false],
   ];
   for (const [name, labels, off, acc] of cases) {
-    it(`${name}：handsOffToDesktop=${off}、needsAccountable=${acc}`, () => {
+    it(`${name}：needsDiffRead=${off}、needsAccountable=${acc}、needsAck=${off || acc}`, () => {
       const t = withLabels(labels);
-      expect(handsOffToDesktop(t)).toBe(off);
+      expect(needsDiffRead(t)).toBe(off);
       expect(needsAccountable(t)).toBe(acc);
+      expect(needsAck(t)).toBe(off || acc);
     });
   }
 
