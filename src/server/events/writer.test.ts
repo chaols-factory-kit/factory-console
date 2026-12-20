@@ -63,12 +63,13 @@ const issueLabels = (names: string[]) => () => ({ labels: names.map((name) => ({
 const STALE = "畫面上的狀態已經舊了，請重新整理";
 
 describe("writer 的介面", () => {
-  it("匯出十二個事件函式加一個 STALE 文字", () => {
+  it("匯出十三個事件函式加一個 STALE 文字", () => {
     const { FACTORY_STALE, ...fns } = writer;
     expect(typeof FACTORY_STALE).toBe("string");
     expect(Object.keys(fns).sort()).toEqual(
       [
         "closeTask",
+        "commitEvidenceMarks",
         "commitFactoryJson",
         "commitFeedback",
         "commitFile",
@@ -400,6 +401,160 @@ describe("commit 一個檔案", () => {
       status: 409,
       error: "conflict 原文",
     });
+  });
+});
+
+describe("commitEvidenceMarks", () => {
+  const REPO = "GET /repos/{owner}/{repo}";
+  const DEFAULT = "GET /repos/{owner}/{repo}/branches/main";
+  const FB = "GET /repos/{owner}/{repo}/branches/feedback/7";
+  const MKREF = "POST /repos/{owner}/{repo}/git/refs";
+  const COMMIT_GET = "GET /repos/{owner}/{repo}/git/commits/{commit_sha}";
+  const BLOB = "POST /repos/{owner}/{repo}/git/blobs";
+  const TREE = "POST /repos/{owner}/{repo}/git/trees";
+  const COMMIT = "POST /repos/{owner}/{repo}/git/commits";
+  const REF = "PATCH /repos/{owner}/{repo}/git/refs/{ref}";
+  const DIR = "20261220-101500";
+  const P = (name: string) => `feedback/7/${DIR}/${name}`;
+  const ok = (over: Record<string, Handler> = {}): Record<string, Handler> => {
+    let n = 0;
+    return {
+      [REPO]: () => ({ default_branch: "main" }),
+      [DEFAULT]: () => ({ commit: { sha: "d1" } }),
+      [FB]: () => ({ commit: { sha: "f1" } }),
+      [MKREF]: () => ({}),
+      [COMMIT_GET]: () => ({ tree: { sha: "t0" } }),
+      [BLOB]: () => ({ sha: `blob${++n}` }),
+      [TREE]: () => ({ sha: "t1" }),
+      [COMMIT]: () => ({ sha: "c1", html_url: "https://example.test/c/c1" }),
+      [REF]: () => ({}),
+      ...over,
+    };
+  };
+  const args = (over: Partial<Parameters<typeof writer.commitEvidenceMarks>[1]> = {}) => ({
+    issue: 7,
+    dir: DIR,
+    files: [
+      { name: "annot-1.png", content: Buffer.from("png1") },
+      { name: "annot-1-end.png", content: Buffer.from("png2") },
+    ],
+    message: "m",
+    ...over,
+  });
+  const absent: Record<string, Handler> = {
+    [FB]: () => {
+      throw Object.assign(new Error("Not Found"), { status: 404 });
+    },
+  };
+
+  it("分支存在：一個 commit 放全部的圖，接在分支後面，不 force", async () => {
+    const f = fake(ok());
+    const r = await writer.commitEvidenceMarks(ctxOf(f.octokit), args());
+    expect(r).toEqual({ ok: true, url: "https://example.test/c/c1" });
+    expect(f.calls.filter((c) => c.route === BLOB)).toHaveLength(2);
+    expect(f.calls.filter((c) => c.route === COMMIT)).toHaveLength(1);
+    expect(f.calls.some((c) => c.route === MKREF)).toBe(false);
+    const tree = f.calls.find((c) => c.route === TREE)!;
+    expect(tree.params.base_tree).toBe("t0");
+    expect((tree.params.tree as { path: string }[]).map((t) => t.path)).toEqual([P("annot-1.png"), P("annot-1-end.png")]);
+    expect(f.calls.find((c) => c.route === COMMIT)!.params).toMatchObject({ message: "m", tree: "t1", parents: ["f1"] });
+    expect(f.calls.find((c) => c.route === REF)!.params).toMatchObject({ ref: "heads/feedback/7", sha: "c1", force: false });
+  });
+
+  it("分支不存在：從預設分支開 feedback/<編號>，commit 的 parent 是預設分支", async () => {
+    const f = fake(ok(absent));
+    const r = await writer.commitEvidenceMarks(ctxOf(f.octokit), args());
+    expect(r.ok).toBe(true);
+    expect(f.calls.find((c) => c.route === MKREF)!.params).toMatchObject({ ref: "refs/heads/feedback/7", sha: "d1" });
+    expect(f.calls.find((c) => c.route === COMMIT)!.params.parents).toEqual(["d1"]);
+  });
+
+  it("寫入的 ref 永遠是 feedback/<編號>，不碰預設分支", async () => {
+    for (const over of [{}, absent]) {
+      const f = fake(ok(over));
+      await writer.commitEvidenceMarks(ctxOf(f.octokit), args());
+      for (const c of f.writes()) {
+        const ref = String(c.params.ref ?? "");
+        if (c.route === REF || c.route === MKREF) expect(ref).toMatch(/^(refs\/)?heads\/feedback\/7$/);
+        expect(JSON.stringify(c.params)).not.toContain("heads/main");
+      }
+    }
+  });
+
+  it.each([
+    ["不是 annot 開頭", "shot-1.png"],
+    ["沒有編號", "annot-.png"],
+    ["副檔名不對", "annot-1.jpg"],
+    ["svg", "annot-1.svg"],
+    ["含路徑", "../annot-1.png"],
+    ["多一層", "sub/annot-1.png"],
+    ["end 在前", "annot-end-1.png"],
+    ["兩個 end", "annot-1-end-end.png"],
+    ["有空白", "annot-1 .png"],
+  ])("檔名不合：%s，一個請求都不送", async (_why, name) => {
+    const f = fake(ok());
+    const r = await writer.commitEvidenceMarks(ctxOf(f.octokit), args({ files: [{ name, content: Buffer.from("x") }] }));
+    expect(r.ok).toBe(false);
+    expect((r as { error: string }).error).toMatch(/檔名/);
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("一個檔名不合，整批都不送", async () => {
+    const f = fake(ok());
+    const r = await writer.commitEvidenceMarks(
+      ctxOf(f.octokit),
+      args({ files: [{ name: "annot-1.png", content: Buffer.from("x") }, { name: "x.png", content: Buffer.from("x") }] }),
+    );
+    expect(r.ok).toBe(false);
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("檔名重複：不送", async () => {
+    const f = fake(ok());
+    const same = { name: "annot-1.png", content: Buffer.from("x") };
+    const r = await writer.commitEvidenceMarks(ctxOf(f.octokit), args({ files: [same, same] }));
+    expect(r.ok).toBe(false);
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["dir 不合法", { dir: "../../x" }],
+    ["dir 多一個字", { dir: "20261220-1015000" }],
+    ["沒有檔", { files: [] }],
+    ["issue 是 0", { issue: 0 }],
+    ["issue 不是整數", { issue: 1.5 }],
+  ])("%s：不送", async (_why, over) => {
+    const f = fake(ok());
+    const r = await writer.commitEvidenceMarks(ctxOf(f.octokit), args(over));
+    expect(r.ok).toBe(false);
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("ref 更新失敗：GitHub 原文照回，不重試，只發過一次建 commit", async () => {
+    const f = fake(
+      ok({
+        [REF]: () => {
+          throw Object.assign(new Error("not a fast forward"), { status: 422 });
+        },
+      }),
+    );
+    const r = await writer.commitEvidenceMarks(ctxOf(f.octokit), args());
+    expect(r).toEqual({ ok: false, status: 422, error: "not a fast forward" });
+    expect(f.calls.filter((c) => c.route === COMMIT)).toHaveLength(1);
+    expect(f.calls.filter((c) => c.route === REF)).toHaveLength(1);
+  });
+
+  it("預設分支以外的錯誤（非 404）不當成分支不存在", async () => {
+    const f = fake(
+      ok({
+        [FB]: () => {
+          throw Object.assign(new Error("boom"), { status: 500 });
+        },
+      }),
+    );
+    const r = await writer.commitEvidenceMarks(ctxOf(f.octokit), args());
+    expect(r.ok).toBe(false);
+    expect(f.writes()).toHaveLength(0);
   });
 });
 

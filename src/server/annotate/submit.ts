@@ -48,7 +48,7 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 const reject = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 // 檔頭要對得上 mime。SVG 不在 MIME_EXT 裡，一律進不來。
-function headerMatches(mime: string, b: Buffer): boolean {
+export function headerMatches(mime: string, b: Buffer): boolean {
   switch (mime) {
     case "image/png":
       return b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
@@ -90,7 +90,7 @@ export interface CheckedBody {
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
-function checkImage(v: unknown, label: string): CheckedImage | string {
+export function checkImage(v: unknown, label: string): CheckedImage | string {
   if (!isObject(v)) return `${label}：圖片資料不對`;
   const { name, mime, data } = v;
   if (typeof name !== "string" || name.length > MAX_NAME) return `${label}：圖片檔名不對`;

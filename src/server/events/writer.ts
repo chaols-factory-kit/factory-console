@@ -1,8 +1,9 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十二個。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共十三個。表外的不送。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
 // 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
 // 再加 closeTask（wont-do-box 第 1 塊），
-// 再加 commitFeedback（plan-annotate 第 3 塊，一個 commit 放標註用的圖）。
+// 再加 commitFeedback（plan-annotate 第 3 塊，一個 commit 放標註用的圖），
+// 再加 commitEvidenceMarks（media-annotate 第 2 塊，證據標示圖放進 feedback/<任務編號> 分支）。
 // 沒有一個收陣列。簽名裡沒有 repo，repo 綁在 EventContext 裡。
 import type { EventResult } from "../../shared/model.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
@@ -243,6 +244,80 @@ export async function commitFeedback(
     ).data as Data;
     await ctx.request("PATCH /repos/{owner}/{repo}/git/refs/{ref}", {
       ref: `heads/${specBranch}`,
+      sha: String(commit.sha),
+      force: false,
+    });
+    return urlOf(commit, (d) => d.html_url);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// 13. commit 一批證據標示圖：一個 commit 放多個檔，落在 feedback/<issue>（media-annotate B6.5）。
+// 分支名與路徑都由這裡用 issue 組，呼叫端只給檔名與時間資料夾。分支不存在就從預設分支開。
+// 檔名只收 annot-<N>.png 與 annot-<N>-end.png。永遠不是預設分支、不是 PR 的分支，ref 不 force。
+const EVIDENCE_NAME = /^annot-\d{1,4}(-end)?\.png$/;
+
+export async function commitEvidenceMarks(
+  ctx: EventContext,
+  a: { issue: number; dir: string; files: { name: string; content: Buffer }[]; message: string },
+): Promise<EventResult> {
+  if (typeof a.issue !== "number" || !Number.isInteger(a.issue) || a.issue <= 0) {
+    return { ok: false, error: "找不到來源任務編號，不送" };
+  }
+  if (!FEEDBACK_DIR.test(a.dir)) return { ok: false, error: `不合法的路徑：時間資料夾 ${a.dir}，不送` };
+  if (a.files.length === 0) return { ok: false, error: "沒有要 commit 的檔案，不送" };
+  const seen = new Set<string>();
+  for (const f of a.files) {
+    if (!EVIDENCE_NAME.test(f.name)) {
+      return { ok: false, error: `不允許的檔名：${f.name}。只收 annot-<N>.png 與 annot-<N>-end.png` };
+    }
+    if (seen.has(f.name)) return { ok: false, error: `檔名重複：${f.name}，不送` };
+    seen.add(f.name);
+  }
+  const branch = `feedback/${a.issue}`;
+  const prefix = `${branch}/${a.dir}/`;
+  try {
+    const repo = (await ctx.request("GET /repos/{owner}/{repo}", {})).data as Data;
+    const defaultBranch = String(repo.default_branch ?? "");
+    if (!defaultBranch) return { ok: false, error: "讀不到這個 repo 的預設分支，不送" };
+    const def = (await ctx.request(`GET /repos/{owner}/{repo}/branches/${defaultBranch}`, {})).data as Data;
+    const defaultSha = String(def.commit?.sha ?? "");
+    if (!defaultSha) return { ok: false, error: `讀不到預設分支 ${defaultBranch} 的 head，不送` };
+
+    // 404 只在 feedback 分支這一步算不存在，其餘錯誤一律丟出去。
+    let existing: string | null = null;
+    try {
+      const b = (await ctx.request(`GET /repos/{owner}/{repo}/branches/${branch}`, {})).data as Data;
+      existing = String(b.commit?.sha ?? "");
+      if (!existing) return { ok: false, error: `讀不到分支 ${branch} 的 head，不送` };
+    } catch (e) {
+      if ((e as { status?: number } | null)?.status !== 404) throw e;
+    }
+    let parent: string;
+    if (existing === null) {
+      await ctx.request("POST /repos/{owner}/{repo}/git/refs", { ref: `refs/heads/${branch}`, sha: defaultSha });
+      parent = defaultSha;
+    } else {
+      parent = existing;
+    }
+    const base = (await ctx.request("GET /repos/{owner}/{repo}/git/commits/{commit_sha}", { commit_sha: parent })).data as Data;
+    const baseTree = base.tree?.sha;
+    if (typeof baseTree !== "string" || baseTree === "") return { ok: false, error: `讀不到 ${branch} 的 tree，不送` };
+
+    const entries: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
+    for (const f of a.files) {
+      const blob = (
+        await ctx.request("POST /repos/{owner}/{repo}/git/blobs", { content: f.content.toString("base64"), encoding: "base64" })
+      ).data as Data;
+      entries.push({ path: prefix + f.name, mode: "100644", type: "blob", sha: String(blob.sha) });
+    }
+    const tree = (await ctx.request("POST /repos/{owner}/{repo}/git/trees", { base_tree: baseTree, tree: entries })).data as Data;
+    const commit = (
+      await ctx.request("POST /repos/{owner}/{repo}/git/commits", { message: a.message, tree: String(tree.sha), parents: [parent] })
+    ).data as Data;
+    await ctx.request("PATCH /repos/{owner}/{repo}/git/refs/{ref}", {
+      ref: `heads/${branch}`,
       sha: String(commit.sha),
       force: false,
     });
