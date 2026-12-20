@@ -142,6 +142,16 @@ describe("手機首頁：待裁決卡片的來源", () => {
     expect(sourceOf(by(23))).toBe("待開工");
   });
 
+  it("待裁決任務的卡片連到 #/m/answer/<編號>，種類寫「待裁決」", async () => {
+    const t = { ...decided(41, "上線"), status_labels: ["fac-needs-decision"] } as Task;
+    const host = await mount({ tasks: [t] });
+    const c = cards(host).find((x) => x.textContent!.includes("#41　"))!;
+    expect(c.tagName).toBe("A");
+    expect(c.getAttribute("href")).toBe("#/m/answer/41");
+    expect(c.querySelector(".m-card-kind")!.textContent).toBe("待裁決");
+    expect(c.textContent).not.toContain("回電腦做");
+  });
+
   it("不是待裁決的卡片沒有來源那一行", async () => {
     const host = await mount();
     expect(host.querySelector(".m-card-source")).toBeNull();

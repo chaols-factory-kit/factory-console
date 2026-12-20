@@ -220,6 +220,134 @@ describe("MobileAnswer 送出", () => {
   });
 });
 
+const TWO_Q = [
+  "### 選項 1：格式",
+  "",
+  "| 代號 | 做法 | 選了會怎樣 |",
+  "|---|---|---|",
+  "| A | CSV | 簡單 |",
+  "| B | XLSX | 較重 |",
+  "",
+  "推薦：A。",
+  "",
+  "### 選項 2：範圍",
+  "",
+  "| 代號 | 做法 | 選了會怎樣 |",
+  "|---|---|---|",
+  "| A | 全部 | 多 |",
+  "| B | 本月 | 少 |",
+].join("\n");
+
+const radios = (host: HTMLElement): HTMLInputElement[] => [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+
+async function pickValue(host: HTMLElement, group: number, value: string): Promise<void> {
+  const r = radios(host).find((x) => x.name === `choice-${group}` && x.value === value)!;
+  await click(r);
+}
+
+describe("MobileAnswer 多題單選", () => {
+  const two = (): Task => task({ comments: [{ body: TWO_Q, at: "2026-01-10T09:30:00Z" }] });
+
+  it("每題畫成單選加「自己寫」，推薦有標記，沒有預先選取", async () => {
+    const host = await mount(two());
+    expect(radios(host)).toHaveLength(6);
+    expect(radios(host).filter((r) => r.value === "__own")).toHaveLength(2);
+    expect(radios(host).some((r) => r.checked)).toBe(false);
+    expect(host.textContent).toContain("工人推薦");
+    expect(host.textContent).toContain("自己寫");
+  });
+
+  it("少選時送出關著並寫出「每一題都要選一個」，不打請求", async () => {
+    const f = stubFetch({ body: { ok: true } });
+    const host = await mount(two());
+    expect(button(host, "送出回答")!.disabled).toBe(true);
+    expect(host.textContent).toContain("每一題都要選一個");
+    await pickValue(host, 0, "A");
+    expect(button(host, "送出回答")!.disabled).toBe(true);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("全選後送出：打 /answer，內文每題一行", async () => {
+    const f = stubFetch({ body: { ok: true } });
+    const host = await mount(two());
+    await pickValue(host, 0, "A");
+    await pickValue(host, 1, "B");
+    expect(button(host, "送出回答")!.disabled).toBe(false);
+    await click(button(host, "送出回答")!);
+    const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/tasks/7/answer");
+    expect(JSON.parse(init.body as string)).toEqual({
+      body: "第 1 題：選 A：CSV\n第 2 題：選 B：本月",
+      seen: ["fac-needs-info"],
+    });
+  });
+
+  it("沒有選項的題只有輸入框，沒有單選", async () => {
+    const host = await mount(task());
+    expect(radios(host)).toHaveLength(0);
+    expect(host.querySelector("textarea")).not.toBeNull();
+  });
+
+  it("提問裡的表格畫成 table，內文裡的 <script> 不進 DOM", async () => {
+    const host = await mount(
+      task({
+        body: "內文<script>window.__x=1</script>",
+        comments: [{ body: TWO_Q, at: "2026-01-10T09:30:00Z" }],
+      }),
+    );
+    expect(host.querySelector("table")).not.toBeNull();
+    expect(host.querySelector("script")).toBeNull();
+  });
+});
+
+describe("MobileAnswer 待裁決", () => {
+  const DECIDE = ["## 要廠主決定", "", "背景。", "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 照做 | 快 |", "| B | 不做 | 慢 |", "", "推薦：A。"].join("\n");
+  const decide = (body = "原本的話"): Task =>
+    task({ status_labels: ["fac-needs-decision"], body, comments: [{ body: DECIDE, at: "2026-01-10T09:30:00Z" }] });
+
+  it("畫出題目、單選與兩個動作", async () => {
+    const host = await mount(decide());
+    expect(host.textContent).toContain("背景。");
+    expect(radios(host).length).toBeGreaterThanOrEqual(3);
+    expect(button(host, "送回分辨")).toBeDefined();
+    expect(button(host, "不做")).toBeDefined();
+    expect(host.querySelector("select")).toBeNull();
+  });
+
+  it("送回分辨與不做各打 /status 的 fac-triage 與 fac-wont-do", async () => {
+    for (const [name, to] of [
+      ["送回分辨", "fac-triage"],
+      ["不做", "fac-wont-do"],
+    ] as const) {
+      const f = stubFetch({ body: { ok: true } });
+      const host = await mount(decide());
+      await click(button(host, name)!);
+      const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+      expect(path).toBe("/api/tasks/7/status");
+      expect(JSON.parse(init.body as string)).toEqual({ to, seen: ["fac-needs-decision"] });
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("選了送出：打 /answer，內文是「選 A：…」", async () => {
+    const f = stubFetch({ body: { ok: true } });
+    const host = await mount(decide());
+    await pickValue(host, 0, "A");
+    await click(button(host, "送出回答")!);
+    const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/tasks/7/answer");
+    expect(JSON.parse(init.body as string)).toEqual({ body: "選 A：照做", seen: ["fac-needs-decision"] });
+  });
+
+  it("標示先放著：不畫回答，寫出先放著", async () => {
+    const host = await mount(decide("先放著，等廠主說開始。\n其他"));
+    expect(host.textContent).toContain("先放著");
+    expect(button(host, "送出回答")).toBeUndefined();
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(radios(host)).toHaveLength(0);
+  });
+});
+
 describe("手機答覆頁跟著重讀", () => {
   async function mountRe(t: Task): Promise<{ host: HTMLElement; rerender: (t: Task, stale?: boolean) => Promise<void> }> {
     const host = document.createElement("div");

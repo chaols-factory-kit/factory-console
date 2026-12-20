@@ -32,7 +32,7 @@ export function waitingCards(tasks: Task[], ctx: HandlingCtx = NO_HANDLING_CTX):
 
 export type Resolved =
   | { kind: "spec-gate"; item: WaitingItem; href: string }
-  | { kind: "triage-question"; item: WaitingItem; href: string }
+  | { kind: "triage-question"; item: WaitingItem; href: string; decide?: true }
   | { kind: "review-gate"; item: WaitingItem; href: string }
   | { kind: "verify-gate"; item: WaitingItem; href: string }
   | { kind: "other"; item: WaitingItem };
@@ -53,6 +53,10 @@ export function resolve(task: Task, specs: SpecRef[]): Resolved {
       ? { kind: "review-gate", item, href: `#/m/review/${task.number}` }
       : { kind: "verify-gate", item, href: `#/m/verify/${task.number}` };
   }
+  if (task.status_labels.length === 1 && task.status_labels[0] === "fac-needs-decision") {
+    const item = task.line.waiting_items[0] ?? { kind: "triage-question" as const, text: task.line.waiting[0] ?? "待裁決" };
+    return { kind: "triage-question", item: { ...item, kind: "triage-question" }, href: `#/m/answer/${task.number}`, decide: true };
+  }
   for (const item of task.line.waiting_items) {
     if (item.kind === "triage-question") return { kind: "triage-question", item, href: `#/m/answer/${task.number}` };
     if (item.kind === "spec-gate") {
@@ -66,6 +70,7 @@ export function resolve(task: Task, specs: SpecRef[]): Resolved {
 
 export function kindText(r: Resolved): ReactNode {
   if (r.kind === "spec-gate") return `規格關卡：${r.item.gate ?? ""}`;
+  if (r.kind === "triage-question" && r.decide === true) return "待裁決";
   if (r.kind === "triage-question") return <StationName box="分辨">站的提問</StationName>;
   if (r.kind === "review-gate") return "審查關卡";
   if (r.kind === "verify-gate") return "驗證關卡";

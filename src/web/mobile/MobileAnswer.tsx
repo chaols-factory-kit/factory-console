@@ -1,7 +1,11 @@
 import { Button, NativeSelect, Textarea } from "@mantine/core";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { EventResult, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
+import { ChoiceQuestions, questionsBody, type Picks } from "../actions/ChoiceQuestions.tsx";
+import { parseDecision, parseQuestions, type Question } from "../actions/decision.ts";
+import { DECISION_OPTIONS, decisionBody } from "../actions/Triage.tsx";
+import { Text } from "../Text.tsx";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { StationName } from "../icons/StationName.tsx";
@@ -67,10 +71,14 @@ export function MobileAnswer({
   const [hint, setHint] = useState(false);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<EventResult | null>(null);
+  const [picks, setPicks] = useState<Picks>({});
   const current = task?.status_labels[0] ?? "";
   const options = RETRIAGE_LABELS.filter((l) => l !== current);
   const [to, setTo] = useState<string>("");
   const chosen = options.includes(to) ? to : (options[0] ?? "");
+  const askBody = useMemo(() => (task === null ? null : (lastQuestion(task)?.body ?? null)), [task]);
+  const questions = useMemo(() => (askBody === null ? [] : parseQuestions(askBody)), [askBody]);
+  const decision = useMemo(() => (task === null ? null : parseDecision(task)), [task]);
 
   if (SHOWCASE) return null;
   const bar = banners === undefined ? null : <MobileBanners {...banners} />;
@@ -94,20 +102,50 @@ export function MobileAnswer({
   }
 
   const question = lastQuestion(task);
-  const waiting = task.status_labels.length === 1 && current === "fac-needs-info";
+  const single = task.status_labels.length === 1;
+  const waiting = single && current === "fac-needs-info";
+  const deciding = single && current === "fac-needs-decision";
+  const parked = deciding && decision !== null && decision.parked;
+  const shown = decision === null ? null : (decision.question ?? decision.source?.body ?? null);
 
-  const run = async (path: string, body: unknown): Promise<void> => {
+  // 待補充：每題單選。待裁決：只有一題，用同一個元件。
+  const decisionQuestions: Question[] =
+    decision === null || decision.options.length === 0
+      ? []
+      : [{ title: "", body: decision.question ?? "", options: decision.options, recommended: decision.recommended }];
+  const asked = deciding ? decisionQuestions : questions;
+  const choosing = asked.some((q) => q.options.length > 0);
+  const body = choosing ? (deciding ? decisionBody(true, picks[0] ?? null, asked[0]?.options.find((o) => o.id === picks[0])?.text ?? null, text) : questionsBody(asked, picks, text)) : text.trim();
+  const needChoice = choosing && body === "";
+
+  const run = async (path: string, payload: unknown): Promise<void> => {
     setResult(null);
-    setResult(await sendAction(path, body, { onPending: setPending }));
+    setResult(await sendAction(path, payload, { onPending: setPending }));
   };
   const submit = (): void => {
-    if (text.trim() === "") {
+    if (body.trim() === "") {
       setHint(true);
       return;
     }
     setHint(false);
-    void run(`/api/tasks/${task.number}/answer`, { body: text, seen: task.status_labels });
+    void run(`/api/tasks/${task.number}/answer`, { body: choosing ? body : text, seen: task.status_labels });
   };
+  const answerBox = (
+    <div>
+      {choosing ? <ChoiceQuestions questions={asked} value={picks} onChange={setPicks} /> : null}
+      <Textarea
+        label={choosing ? "補充說明（可以不填）" : "回答"}
+        className="m-answer-input"
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+      />
+      {hint && !choosing ? <p role="alert">要填回答</p> : null}
+      {needChoice ? <p role="alert">每一題都要選一個</p> : null}
+      <Button type="button" disabled={pending || needChoice} onClick={submit}>
+        送出回答
+      </Button>
+    </div>
+  );
 
   return (
     <section aria-label="回答">
@@ -118,27 +156,58 @@ export function MobileAnswer({
         <HelpButton block="手機答覆" />
       </div>
       <h3>廠主原本寫的話</h3>
-      <p className="m-text">{task.body}</p>
-      <h3>
-        <StationName box="分辨">站的提問</StationName>
-      </h3>
-      {question === null ? (
-        <p>讀不到提問</p>
+      <div className="m-text">
+        <Text>{task.body}</Text>
+      </div>
+      {deciding ? (
+        <>
+          <h3>工人問的題目</h3>
+          {shown === null ? (
+            <p>找不到題目</p>
+          ) : (
+            <div className="m-text">
+              <Text>{shown}</Text>
+            </div>
+          )}
+        </>
       ) : (
         <>
-          <p className="m-ask-at">{formatTime(question.at)}</p>
-          <p className="m-text">{question.body}</p>
+          <h3>
+            <StationName box="分辨">站的提問</StationName>
+          </h3>
+          {question === null ? (
+            <p>讀不到提問</p>
+          ) : (
+            <>
+              <p className="m-ask-at">{formatTime(question.at)}</p>
+              <div className="m-text">
+                <Text>{question.body}</Text>
+              </div>
+            </>
+          )}
         </>
       )}
-      {waiting ? (
+      {parked ? <p>先放著：這筆還沒開始，先不用回答。</p> : null}
+      {deciding ? (
         <>
-          <div>
-            <Textarea label="回答" className="m-answer-input" value={text} onChange={(e) => setText(e.currentTarget.value)} />
-            {hint ? <p role="alert">要填回答</p> : null}
-            <Button type="button" disabled={pending} onClick={submit}>
-              送出回答
-            </Button>
+          {parked ? null : answerBox}
+          <div className="m-decide-actions">
+            {DECISION_OPTIONS.map((o) => (
+              <Button
+                key={o}
+                type="button"
+                variant="default"
+                disabled={pending}
+                onClick={() => void run(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels })}
+              >
+                {o === "fac-triage" ? "送回分辨" : "不做"}
+              </Button>
+            ))}
           </div>
+        </>
+      ) : waiting ? (
+        <>
+          {answerBox}
           <div>
             <NativeSelect label="改判狀態" data={[...options]} value={chosen} onChange={(e) => setTo(e.currentTarget.value)} />
             <Button
