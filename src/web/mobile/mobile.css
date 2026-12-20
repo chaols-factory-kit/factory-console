@@ -417,8 +417,29 @@ a.m-card:focus-visible {
 }
 
 .m-text {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.m-decide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 每題一個框，選項整塊可點，長字在卡片內換行。 */
+.m-shell .choice-question {
+  border: 1px solid #ced4da;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.m-shell .choice-question label {
+  overflow-wrap: anywhere;
+}
+.m-shell .choice-question .mantine-Radio-root {
+  min-height: 44px;
+  padding: 8px 0;
 }
 
 .m-answer-input {
