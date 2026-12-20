@@ -2,7 +2,8 @@ import { Badge, Button, NativeSelect, Radio, Textarea } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import type { Task } from "../../shared/model.ts";
-import { parseDecision } from "./decision.ts";
+import { parseDecision, parseQuestions } from "./decision.ts";
+import { ChoiceQuestions, questionsBody, type Picks } from "./ChoiceQuestions.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useDraft } from "../task/DraftStore.tsx";
@@ -66,6 +67,10 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
   const [text, setText] = useDraft("triage-answer");
   const { pending, error, send } = useSend(onDone);
   const question = triageQuestion(task);
+  const questions = useMemo(() => (question === null ? [] : parseQuestions(question)), [question]);
+  const [picks, setPicks] = useState<Picks>({});
+  const choosing = questions.some((q) => q.options.length > 0);
+  const body = choosing ? questionsBody(questions, picks, text) : text;
   return (
     <div className="answer">
       <h4>
@@ -78,14 +83,21 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
       ) : (
         <Text>{question}</Text>
       )}
-      <Textarea aria-label="回答" value={text} onChange={(e) => setText(e.currentTarget.value)} />
+      {choosing ? <ChoiceQuestions questions={questions} value={picks} onChange={setPicks} /> : null}
+      <Textarea
+        aria-label={choosing ? "補充說明（可以不填）" : "回答"}
+        label={choosing ? "補充說明（可以不填）" : undefined}
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+      />
       <Button
         type="button"
-        disabled={pending || text.trim() === ""}
-        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: text, seen: task.status_labels })}
+        disabled={pending || body.trim() === ""}
+        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: choosing ? body : text, seen: task.status_labels })}
       >
         送出回答
       </Button>
+      {choosing && body === "" ? <span className="decide-hint">每一題都要選一個</span> : null}
       <SendStatus pending={pending} error={error} />
     </div>
   );
