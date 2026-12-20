@@ -1210,6 +1210,73 @@ button.m-status-card {
   justify-content: center;
 }
 
+/* 手機新任務頁的決定模式：選項、模式按鈕兩顆一排、放掉關卡的頁內確認。 */
+.m-new-task-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-new-task-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m-new-task-default {
+  margin: 0;
+}
+
+.m-new-task-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m-new-task-mode button,
+.m-new-task-presets button {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.m-new-task-mode button[aria-pressed="true"] {
+  border-color: var(--mantine-color-blue-6);
+  font-weight: 700;
+}
+
+.m-new-task-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--mantine-color-gray-4);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.m-new-task-confirm p,
+.m-new-task-confirm ul {
+  margin: 0;
+}
+
+.m-new-task-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.m-new-task-confirm button {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+}
+
 /* 審查與驗證畫面的共用零件：頂端與退回區。 */
 .m-gate-head {
   display: flex;

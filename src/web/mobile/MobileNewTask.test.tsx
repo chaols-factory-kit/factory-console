@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { GateSettings } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
+import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { all, settings } from "../settings/gateTestKit.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MobileNewTask } from "./MobileNewTask.tsx";
 
@@ -179,6 +182,180 @@ describe("手機新任務頁", () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(f).toHaveBeenCalledTimes(0);
+  });
+
+  describe("決定模式", () => {
+    async function mountWith(s: GateSettings | null): Promise<HTMLElement> {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createTestRoot(host);
+      await act(async () => {
+        root.render(
+          <Providers>
+            <GateSettingsContext.Provider value={s}>
+              <MobileNewTask />
+            </GateSettingsContext.Provider>
+          </Providers>,
+        );
+      });
+      return host;
+    }
+    const btn = (host: HTMLElement, name: string): HTMLButtonElement =>
+      [...host.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLButtonElement;
+    const press = (el: Element): Promise<void> => act(async () => (el as HTMLElement).click());
+    const bodyOf = (f: ReturnType<typeof vi.fn>, i = 0): Record<string, unknown> =>
+      JSON.parse(String((f.mock.calls[i] as [string, RequestInit])[1].body)) as Record<string, unknown>;
+
+    it("設定讀得到：兩個選項、預設照預設、寫出現在的預設；選另外設才出現四顆按鈕", async () => {
+      const host = await mountWith(settings());
+      expect(host.textContent).toContain("照預設");
+      expect(host.textContent).toContain("這筆另外設");
+      expect(host.textContent).toContain("現在的預設：工程師");
+      expect(btn(host, "照預設").getAttribute("aria-pressed")).toBe("true");
+      expect(host.querySelector('[aria-label="這筆的模式"]')).toBeNull();
+      await press(btn(host, "這筆另外設"));
+      const group = host.querySelector('[aria-label="這筆的模式"]')!;
+      expect([...group.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["工程師", "autopilot"]);
+    });
+
+    it("預設不是任何模式時寫自訂", async () => {
+      const host = await mountWith(settings({ preset: "custom" }));
+      expect(host.textContent).toContain("現在的預設：自訂");
+    });
+
+    it("選另外設而沒選模式，開任務停用", async () => {
+      const host = await mountWith(settings());
+      await fill(host, "標題", "");
+      await press(btn(host, "這筆另外設"));
+      expect(button(host).disabled).toBe(true);
+      await press(btn(host, "工程師"));
+      expect(btn(host, "工程師").getAttribute("aria-pressed")).toBe("true");
+      expect(button(host).disabled).toBe(false);
+    });
+
+    it("照預設送出沒有 labels", async () => {
+      const f = stubFetch(() => json({ ok: true }));
+      const host = await mountWith(settings());
+      await fill(host, "標題", "內文");
+      await click(host);
+      expect(bodyOf(f)).toEqual({ title: "標題", body: "內文" });
+      expect(Object.keys(bodyOf(f))).not.toContain("labels");
+    });
+
+    it("選模式送出 labels 恰好一個、不含狀態標籤；沒放掉關卡不出確認", async () => {
+      const f = stubFetch(() => json({ ok: true }));
+      const host = await mountWith(settings({ cells: all("auto"), preset: "autopilot" }));
+      await fill(host, "標題", "");
+      await press(btn(host, "這筆另外設"));
+      await press(btn(host, "工程師"));
+      await click(host);
+      expect(host.querySelector('[aria-label="確認放掉關卡"]')).toBeNull();
+      expect(f).toHaveBeenCalledTimes(1);
+      const labels = bodyOf(f).labels as string[];
+      expect(labels).toEqual(["fac-gate-engineer"]);
+      expect(labels.some((l) => !l.startsWith("fac-gate-"))).toBe(false);
+    });
+
+    it("改回照預設清掉已選，再送出沒有 labels", async () => {
+      const f = stubFetch(() => json({ ok: true }));
+      const host = await mountWith(settings());
+      await fill(host, "標題", "");
+      await press(btn(host, "這筆另外設"));
+      await press(btn(host, "工程師"));
+      await press(btn(host, "照預設"));
+      await click(host);
+      expect(Object.keys(bodyOf(f))).not.toContain("labels");
+    });
+
+    it("放掉關卡：先確認、不送出；確定才送一次", async () => {
+      const f = stubFetch(() => json({ ok: true }));
+      const host = await mountWith(settings());
+      await fill(host, "標題", "內文");
+      await press(btn(host, "這筆另外設"));
+      await press(btn(host, "autopilot"));
+      await click(host);
+      const confirm = host.querySelector('[aria-label="確認放掉關卡"]')!;
+      expect(confirm).not.toBeNull();
+      expect(confirm.textContent).toContain("格-requirements");
+      expect(confirm.textContent).toContain("照樣停的：外迴圈");
+      expect(f).toHaveBeenCalledTimes(0);
+      await press(btn(host, "我了解"));
+      expect(f).toHaveBeenCalledTimes(1);
+      expect(bodyOf(f).labels).toEqual(["fac-gate-autopilot"]);
+      expect(host.querySelector('[aria-label="確認放掉關卡"]')).toBeNull();
+    });
+
+    it("取消：零次送出，標題、內文、已選的模式維持", async () => {
+      const f = stubFetch(() => json({ ok: true }));
+      const host = await mountWith(settings());
+      await fill(host, "標題", "內文");
+      await press(btn(host, "這筆另外設"));
+      await press(btn(host, "autopilot"));
+      await click(host);
+      await press(btn(host, "取消"));
+      expect(f).toHaveBeenCalledTimes(0);
+      expect(host.querySelector('[aria-label="確認放掉關卡"]')).toBeNull();
+      expect(host.querySelector("input")!.value).toBe("標題");
+      expect(host.querySelector("textarea")!.value).toBe("內文");
+      expect(btn(host, "autopilot").getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("成功後模式回到照預設；失敗維持模式", async () => {
+      stubFetch(() => json({ ok: true }));
+      const host = await mountWith(settings({ cells: all("auto"), preset: "autopilot" }));
+      await fill(host, "標題", "");
+      await press(btn(host, "這筆另外設"));
+      await press(btn(host, "工程師"));
+      await click(host);
+      expect(host.querySelector('[aria-label="這筆的模式"]')).toBeNull();
+      expect(btn(host, "照預設").getAttribute("aria-pressed")).toBe("true");
+
+      stubFetch(() => json({ ok: false, error: "壞了" }, 502));
+      await fill(host, "二", "");
+      await press(btn(host, "這筆另外設"));
+      await press(btn(host, "工程師"));
+      await click(host);
+      expect(host.textContent).toContain("壞了");
+      expect(btn(host, "工程師").getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("設定讀不到（null 或 status 不是 ok）：不畫決定模式，仍可送出且不帶 labels", async () => {
+      for (const s of [null, settings({ status: "unreadable" })]) {
+        const f = stubFetch(() => json({ ok: true }));
+        const host = await mountWith(s);
+        expect(host.textContent).not.toContain("照預設");
+        expect(host.textContent).not.toContain("這筆另外設");
+        await fill(host, "標題", "內文");
+        await click(host);
+        expect(bodyOf(f)).toEqual({ title: "標題", body: "內文" });
+        document.body.innerHTML = "";
+      }
+    });
+
+    it("選模式與取消確認的過程，推進 60 秒 /api/tasks 零次請求", async () => {
+      vi.useFakeTimers();
+      const f = stubFetch(() => json({ ok: true }));
+      const host = await mountWith(settings());
+      await fill(host, "標題", "");
+      await press(btn(host, "這筆另外設"));
+      await press(btn(host, "autopilot"));
+      await click(host);
+      await press(btn(host, "取消"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(f).toHaveBeenCalledTimes(0);
+    });
+  });
+
+  it("mobile.css 有決定模式與確認的 44px 與折行規則", () => {
+    const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
+    expect(css).toMatch(/\.m-new-task-mode[^{]*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.m-new-task-presets[^{]*\{[^}]*grid-template-columns:\s*repeat\(2/);
+    expect(css).toMatch(/\.m-new-task-presets\s+button[^{]*\{[^}]*(min-height:\s*44px|overflow-wrap:\s*anywhere)/);
+    expect(css).toMatch(/\.m-new-task-confirm\s+button[^{]*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.m-new-task-confirm[^{]*\{[^}]*overflow-wrap:\s*anywhere/);
+    expect(css).toMatch(/\.m-new-task-confirm-actions[^{]*\{[^}]*display:\s*flex/);
   });
 
   it("mobile.css 有 44px 與折行規則", () => {
