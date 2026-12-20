@@ -19,8 +19,8 @@ export function cellOf(task: Task): Cell | null {
   return { level, name, scope, reversibility };
 }
 
-// 難撤銷 × 大範圍與沒分級：要逐行讀 diff，手機上不給按鈕。
-export function handsOffToDesktop(task: Task): boolean {
+// 難撤銷 × 大範圍與沒分級：要在手機上把 diff 一個檔案一個檔案讀完才能放行。
+export function needsDiffRead(task: Task): boolean {
   const cell = cellOf(task);
   return cell === null || cell.level === "major";
 }
@@ -28,6 +28,11 @@ export function handsOffToDesktop(task: Task): boolean {
 // 難撤銷 × 小範圍：要有人認帳。
 export function needsAccountable(task: Task): boolean {
   return cellOf(task)?.level === "important";
+}
+
+// 合併確認要勾「我認帳」：難撤銷 × 小範圍，加上要讀 diff 的那兩種。
+export function needsAck(task: Task): boolean {
+  return needsAccountable(task) || needsDiffRead(task);
 }
 
 const CI_TEXT: Record<PullRequest["ci"], string> = {

@@ -87,6 +87,8 @@ describe("MobileGateHead", () => {
     for (const labels of [["fac-sev-major"], []]) {
       const host = await mount(task(labels));
       expect(host.textContent).toContain("逐行讀");
+      expect(host.textContent).toContain("讀完才能放行");
+      expect(host.textContent).not.toContain("回電腦做");
       expect(link(host)!.href).toBe("https://github.com/o/r/pull/42/files");
       document.body.innerHTML = "";
     }

@@ -6,7 +6,7 @@ import { SendStatus, useSend } from "../actions/common.tsx";
 import { needsReviewed } from "../decide/Reviewed.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { Text } from "../Text.tsx";
-import { handsOffToDesktop } from "./gateRules.ts";
+import { needsDiffRead } from "./gateRules.ts";
 import { MobileGateHead } from "./MobileGateHead.tsx";
 import { MobileStepBack } from "./MobileStepBack.tsx";
 
@@ -174,7 +174,7 @@ export function MobileReview({
   const anyBusy = Object.values(busy).some(Boolean);
 
   const pulls = task.pulls.filter((p) => p.state === "open");
-  const off = handsOffToDesktop(task);
+  const off = needsDiffRead(task);
   const canMark =
     needsReviewed(task, settings, parent) && !off && pulls.length > 0 && pulls.every((p) => p.risk_note !== null);
 
