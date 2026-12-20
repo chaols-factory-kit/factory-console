@@ -3,9 +3,12 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { GateSettings, PullRequest, Task } from "../../shared/model.ts";
 import { riskCell } from "../actions/Review.tsx";
 import { SendStatus, useSend } from "../actions/common.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { reviewDoc, reviewDocs, reviewScope } from "../article-annotate/gateDoc.ts";
+import { approveBlock } from "../article-annotate/submit.ts";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { needsReviewed } from "../decide/Reviewed.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
-import { Text } from "../Text.tsx";
 import { needsDiffRead } from "./gateRules.ts";
 import { MobileDiffReader } from "./MobileDiffReader.tsx";
 import { MobileGateHead } from "./MobileGateHead.tsx";
@@ -77,6 +80,7 @@ function ChangedFiles({ pull }: { pull: PullRequest }): ReactNode {
 
 function PullSection({
   pull,
+  taskNumber,
   stale,
   disabled,
   mark,
@@ -84,6 +88,7 @@ function PullSection({
   reads,
 }: {
   pull: PullRequest;
+  taskNumber: number;
   stale: boolean;
   disabled: boolean;
   mark: (key: string, busy: boolean) => void;
@@ -128,7 +133,7 @@ function PullSection({
       ) : (
         <>
           {cell !== null ? <p className="risk-cell">{cell}</p> : null}
-          <Text pull={pull.number}>{rest}</Text>
+          <AnnotatableText doc={reviewDoc(pull.number)} markdown={rest} scope={reviewScope(taskNumber)} textProps={{ pull: pull.number }} mobile />
         </>
       )}
       {reads !== null ? <MobileDiffReader pull={pull} reads={reads} repo={repo} /> : <ChangedFiles pull={pull} />}
@@ -178,6 +183,8 @@ export function MobileReview({
     mark("reviewed", seenSend.pending);
   }, [mark, seenSend.pending]);
   const anyBusy = Object.values(busy).some(Boolean);
+  const ann = useAnnotationSubmit(reviewScope(task.number), reviewDocs(task));
+  const annBlock = approveBlock(ann.count, "看過了");
 
   const pulls = task.pulls.filter((p) => p.state === "open");
   const off = needsDiffRead(task);
@@ -210,7 +217,7 @@ export function MobileReview({
           <div className="m-review-reviewed">
             <Button
               type="button"
-              disabled={anyBusy || notReady}
+              disabled={anyBusy || notReady || annBlock !== null}
               onClick={() => {
                 if (anyStale) {
                   setSeenHint("畫面已過期，請重新整理");
@@ -224,12 +231,13 @@ export function MobileReview({
             </Button>
             {waitText !== null ? <p className="m-review-wait">{waitText}</p> : null}
             {seenHint !== null ? <p role="alert">{seenHint}</p> : null}
+            {annBlock !== null ? <p role="status">{annBlock}</p> : null}
             <SendStatus pending={seenSend.pending} error={seenSend.error} />
           </div>
         )
       ) : null}
       {pulls.map((p) => (
-        <PullSection key={p.number} pull={p} stale={anyStale} disabled={anyBusy} mark={mark} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
+        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} disabled={anyBusy} mark={mark} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
       ))}
       <MobileStepBack task={task} disabled={anyBusy} onBusy={markBack} />
     </div>

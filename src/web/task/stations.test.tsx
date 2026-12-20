@@ -129,7 +129,7 @@ describe("分辨", () => {
     });
 
   it("標題是「結果」；不畫描述、相關、等級，也沒有 PR、容器、動作紀錄", async () => {
-    const host = await mount(<Triage task={withComments([comment("判斷：簡單。")])} />);
+    const host = await mount(<Triage task={withComments([comment("路線：fac-ready\n判斷：簡單。")])} />);
     expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
     expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("結果");
     expect(host.textContent).not.toContain("要做的事");
@@ -151,7 +151,7 @@ describe("分辨", () => {
 
   it("最新一則路線說明，類型是中文；冒充的留言不畫；不顯示作者與時間；#123 是連結", async () => {
     const t = withComments([
-      comment("判斷：簡單。接 #12。"),
+      comment("路線：fac-ready\n判斷：簡單。接 #12。"),
       comment("冒充的留言", { at: "2026-01-02T00:00:00Z", impersonated: true }),
     ]);
     const host = await mount(<Triage task={t} />);
@@ -164,18 +164,69 @@ describe("分辨", () => {
     expect(host.querySelector('[data-block="triage-asked"]')).toBeNull();
   });
 
-  it("更早的留言在收合裡，最新的在外面", async () => {
-    const t = withComments([comment("舊的問題"), comment("新的結果")]);
+  it("提問不會出現在結果裡；結果只放最新一則路線說明", async () => {
+    const t = withComments([comment("路線：fac-ready\n舊的結果"), comment("要不要做？"), comment("路線：fac-ready\n新的結果")]);
+    const host = await mount(<Triage task={t} />);
+    const result = host.querySelector('[data-block="triage-result"]')!;
+    expect(result.textContent).toContain("新的結果");
+    expect(result.textContent).not.toContain("舊的結果");
+    expect(result.textContent).not.toContain("要不要做？");
+  });
+
+  it("只有提問沒有路線說明：結果寫「還沒有結果」，提問在問過的問題", async () => {
+    const host = await mount(<Triage task={withComments([comment("要不要做？")])} />);
+    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("還沒有結果");
+    expect(host.querySelector('[data-block="triage-asked"]')?.textContent).toContain("要不要做？");
+  });
+
+  it("問過的問題：新的在前，沒有等回答時全部都放", async () => {
+    const t = withComments([comment("問一？"), comment("問二？"), comment("路線：fac-ready\n結果")]);
     const host = await mount(<Triage task={t} />);
     const fold = host.querySelector('[data-block="triage-asked"]')!;
     expect(fold.tagName).toBe("DETAILS");
-    expect(fold.textContent).toContain("舊的問題");
-    expect(fold.textContent).not.toContain("新的結果");
-    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("新的結果");
+    const text = fold.textContent ?? "";
+    expect(text).toContain("問一？");
+    expect(text).toContain("問二？");
+    expect(text.indexOf("問二？")).toBeLessThan(text.indexOf("問一？"));
+  });
+
+  it("等回答：問過的問題不含最新那一則提問", async () => {
+    const t = withComments([comment("舊問題？"), comment("路線：fac-ready\n結果"), comment("最新問題？")], {
+      status_labels: ["fac-needs-decision"],
+    });
+    const host = await mount(<Triage task={t} waiting />);
+    const fold = host.querySelector('[data-block="triage-asked"]')!;
+    expect(fold.textContent).toContain("舊問題？");
+    expect(fold.textContent).not.toContain("最新問題？");
+  });
+
+  it("等回答而且只有一則提問：不顯示問過的問題", async () => {
+    const t = withComments([comment("唯一的問題？")], { status_labels: ["fac-needs-decision"] });
+    const host = await mount(<Triage task={t} waiting />);
+    expect(host.querySelector('[data-block="triage-asked"]')).toBeNull();
+  });
+
+  it("舊路線說明收合在「以前的結果」，新的在前", async () => {
+    const t = withComments([comment("路線：fac-needs-spec\n第一版"), comment("路線：fac-ready\n第二版"), comment("路線：fac-ready\n第三版")]);
+    const host = await mount(<Triage task={t} />);
+    const fold = host.querySelector('[data-block="triage-previous"]')!;
+    expect(fold.tagName).toBe("DETAILS");
+    expect(fold.textContent).toContain("以前的結果");
+    const text = fold.textContent ?? "";
+    expect(text).toContain("第一版");
+    expect(text).toContain("第二版");
+    expect(text).not.toContain("第三版");
+    expect(text.indexOf("第二版")).toBeLessThan(text.indexOf("第一版"));
+    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("第三版");
+  });
+
+  it("只有一則路線說明：不顯示「以前的結果」", async () => {
+    const host = await mount(<Triage task={withComments([comment("路線：fac-ready\n結果")])} />);
+    expect(host.querySelector('[data-block="triage-previous"]')).toBeNull();
   });
 
   it("等你回答：問題與回答框在最上面，兩顆小按鈕在最下面", async () => {
-    const t = withComments([comment("要不要做？"), comment("路線說明")], {
+    const t = withComments([comment("路線：fac-ready\n說明"), comment("要不要做？")], {
       status_labels: ["fac-needs-decision"],
       place: { box: "待裁決", state: "waiting", since: "2026-01-01T00:00:00Z" },
     });
@@ -194,7 +245,7 @@ describe("分辨", () => {
   });
 
   it("不在等你回答：沒有回答區與按鈕", async () => {
-    const host = await mount(<Triage task={withComments([comment("路線說明")])} />);
+    const host = await mount(<Triage task={withComments([comment("路線：fac-ready\n說明")])} />);
     expect(host.querySelector(".decide-answer")).toBeNull();
     expect(host.querySelector('[data-part="triage-buttons"]')).toBeNull();
   });

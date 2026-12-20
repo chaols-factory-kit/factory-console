@@ -1,25 +1,27 @@
-import { Badge, Button, NativeSelect, Radio, Textarea } from "@mantine/core";
+import { Button, NativeSelect, Textarea } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import type { Task } from "../../shared/model.ts";
-import { parseDecision, parseQuestions } from "./decision.ts";
-import { ChoiceQuestions, questionsBody, type Picks } from "./ChoiceQuestions.tsx";
+import { decisionQuestions, inlineQuestions, latestQuestion, parseDecision, parseQuestions } from "./decision.ts";
+import { ArticleQuestion } from "./ArticleQuestion.tsx";
+import { OWN, questionsBody, type Owns, type Picks } from "./ChoiceQuestions.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
-import { SendStatus, useSend } from "./common.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
+import { reloadPage, SendStatus, useSend } from "./common.tsx";
 
 // 選項表。server 端也照這三張表擋。
 export const RETRIAGE_OPTIONS = ["fac-ready", "fac-needs-spec", "fac-needs-info", "fac-needs-decision", "fac-wont-do"] as const;
 export const DECISION_OPTIONS = ["fac-triage", "fac-wont-do"] as const;
 export const KIND_OPTIONS = ["fac-kind-bug", "fac-kind-feature", "fac-kind-copy", "fac-kind-chore"] as const;
 
-// 分辨站問的問題：分辨站最後一則留言。
+// 分辨站問的問題：分辨站最新一則分類為提問的留言。
 export function triageQuestion(task: Task): string | null {
   const station = task.line.stations.find((s) => s.station === "分辨");
-  const last = station?.comments.at(-1);
-  return last ? last.body : null;
+  return latestQuestion(station?.comments ?? [])?.body ?? null;
 }
 
 function Retriage({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
@@ -65,12 +67,21 @@ function ChangeKind({ task, onDone }: { task: Task; onDone: (() => void) | undef
 
 function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
   const [text, setText] = useDraft("triage-answer");
-  const { pending, error, send } = useSend(onDone);
+  const scope = { task: task.number, station: "分辨" };
+  const ann = useAnnotationSubmit(scope, ["triage"]);
+  const { pending, error, send } = useSend(() => {
+    ann.clear();
+    (onDone ?? reloadPage)();
+  });
   const question = triageQuestion(task);
-  const questions = useMemo(() => (question === null ? [] : parseQuestions(question)), [question]);
+  const questions = useMemo(() => (question === null ? [] : inlineQuestions(parseQuestions(question))), [question]);
   const [picks, setPicks] = useState<Picks>({});
+  const [owns, setOwns] = useState<Owns>({});
   const choosing = questions.some((q) => q.options.length > 0);
-  const body = choosing ? questionsBody(questions, picks, text) : text;
+  const body = choosing ? questionsBody(questions, picks, owns, text) : text;
+  // 沒有標註時 sent 就是原本的字，一個字不動
+  const sent = ann.build(choosing ? body : text);
+  const st = ann.state(sent);
   return (
     <div className="answer">
       <h4>
@@ -80,30 +91,38 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
         <p>
           找不到<StationName box="分辨">站的提問</StationName>
         </p>
+      ) : choosing ? (
+        <ArticleQuestion
+          markdown={question}
+          questions={questions}
+          picks={picks}
+          owns={owns}
+          onPicks={setPicks}
+          onOwns={setOwns}
+          annotate={{ scope, mobile: false }}
+        />
       ) : (
-        <Text>{question}</Text>
+        <AnnotatableText doc="triage" markdown={question} scope={scope} mobile={false} />
       )}
-      {choosing ? <ChoiceQuestions questions={questions} value={picks} onChange={setPicks} /> : null}
       <Textarea
-        aria-label={choosing ? "補充說明（可以不填）" : "回答"}
-        label={choosing ? "補充說明（可以不填）" : undefined}
+        aria-label={choosing ? "補充說明" : "回答"}
+        placeholder={choosing ? "補充說明" : "回答"}
         value={text}
         onChange={(e) => setText(e.currentTarget.value)}
       />
       <Button
         type="button"
-        disabled={pending || body.trim() === ""}
-        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: choosing ? body : text, seen: task.status_labels })}
+        disabled={pending || body.trim() === "" || st.disabled}
+        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels })}
       >
-        送出回答
+        {st.label ?? "送出回答"}
       </Button>
       {choosing && body === "" ? <span className="decide-hint">每一題都要選一個</span> : null}
+      {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
       <SendStatus pending={pending} error={error} />
     </div>
   );
 }
-
-const OWN = "__own";
 
 // 留言本文的三種形狀：選項（加補充）、自己寫、認不出選項只寫輸入框。
 export function decisionBody(hasOptions: boolean, choice: string | null, text: string | null, extra: string): string {
@@ -114,58 +133,66 @@ export function decisionBody(hasOptions: boolean, choice: string | null, text: s
 }
 
 function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
+  const scope = { task: task.number, station: "待裁決" };
+  const ann = useAnnotationSubmit(scope, ["triage"]);
+  const { pending, error, send } = useSend(() => {
+    ann.clear();
+    (onDone ?? reloadPage)();
+  });
   const parsed = useMemo(() => parseDecision(task), [task]);
   const [choice, setChoice] = useState<string | null>(null);
   const [extra, setExtra] = useDraft("decide-extra");
-  const hasOptions = parsed.options.length > 0;
+  const [owns, setOwns] = useState<Owns>({});
+  const questions = useMemo(() => decisionQuestions(parsed), [parsed]);
+  const hasOptions = questions.length > 0;
+  const picks: Picks = choice === null ? {} : { 0: choice };
   const picked = parsed.options.find((o) => o.id === choice) ?? null;
-  const body = decisionBody(hasOptions, choice, picked?.text ?? null, extra);
+  // 選了自己寫，自己寫的字取代補充說明的位置。
+  const body = decisionBody(hasOptions, choice, picked?.text ?? null, choice === OWN ? (owns[0] ?? "") : extra);
   const needChoice = hasOptions && choice === null;
   const shown = parsed.question ?? parsed.source?.body ?? null;
   const target = decisionTarget(task.line.previous_state ?? null);
+  const sent = body === "" ? body : ann.build(body);
+  const st = ann.state(sent);
   return (
     <div className="decide-answer">
       <h5>工人問的題目</h5>
-      {shown === null ? <p>找不到題目</p> : <Text>{shown}</Text>}
+      {shown === null ? (
+        <p>找不到題目</p>
+      ) : hasOptions ? (
+        <ArticleQuestion
+          markdown={shown}
+          questions={questions}
+          picks={picks}
+          owns={owns}
+          onPicks={(next) => setChoice(next[0] ?? null)}
+          onOwns={setOwns}
+          annotate={{ scope, mobile: false }}
+        />
+      ) : (
+        <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile={false} />
+      )}
       {parsed.question !== null && parsed.rest !== "" ? (
         <details className="decide-rest">
           <summary>執行紀錄</summary>
           <Text>{parsed.rest}</Text>
         </details>
       ) : null}
-      {hasOptions ? (
-        <Radio.Group value={choice} onChange={setChoice} name={`decide-${task.number}`} aria-label="選項">
-          {parsed.options.map((o) => (
-            <Radio
-              key={o.id}
-              value={o.id}
-              label={
-                <>
-                  {o.id}：{o.text}
-                  {parsed.recommended === o.id ? <Badge ml="xs">工人推薦</Badge> : null}
-                </>
-              }
-              description={o.effect === "" ? undefined : o.effect}
-            />
-          ))}
-          <Radio value={OWN} label="自己寫" />
-        </Radio.Group>
-      ) : null}
       <Textarea
-        aria-label={hasOptions ? "補充說明（可以不填）" : "回答"}
-        label={hasOptions ? "補充說明（可以不填）" : undefined}
+        aria-label={hasOptions ? "補充說明" : "回答"}
+        placeholder={hasOptions ? "補充說明" : "回答"}
         value={extra}
         onChange={(e) => setExtra(e.currentTarget.value)}
       />
       <Button
         type="button"
-        disabled={pending || needChoice || body === ""}
-        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body, seen: task.status_labels })}
+        disabled={pending || needChoice || body === "" || st.disabled}
+        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels })}
       >
-        送出回答
+        {st.label ?? "送出回答"}
       </Button>
       {needChoice ? <span className="decide-hint">要選一個</span> : null}
+      {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
       <p className="decide-target">送出後會換成 {target}</p>
       <SendStatus pending={pending} error={error} />
     </div>

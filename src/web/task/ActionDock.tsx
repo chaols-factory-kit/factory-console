@@ -1,10 +1,11 @@
-import { Button, Text as MText } from "@mantine/core";
+import { Button, Text as MText, Textarea } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { Merge } from "../actions/Merge.tsx";
 import { SendStatus, useSend } from "../actions/common.tsx";
 import { stepBackOf } from "../actions/StepBack.tsx";
 import { Triage } from "../actions/Triage.tsx";
+import { useStepBackBody } from "../actions/useStepBackBody.ts";
 import { Sentence, type SpecState } from "../detail/Now.tsx";
 import { sourceText } from "../detail/sourceText.ts";
 import { Reviewed } from "../decide/Reviewed.tsx";
@@ -13,14 +14,28 @@ import { SHOWCASE } from "../showcase/flag.ts";
 
 // 審查的「退回」：送既有的 step-back 事件，退到上一個標籤。沒有上一個就不畫。
 function DockStepBack({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
   const target = stepBackOf(task);
+  const sb = useStepBackBody(task, target?.from ?? null);
+  // 成功才清草稿；失敗草稿留著
+  const { pending, error, send } = useSend(() => {
+    sb.clear();
+    onDone?.();
+  });
   if (SHOWCASE || target === null) return null;
   return (
     <div className="dock-step-back">
-      <Button type="button" variant="default" disabled={pending} onClick={() => void send(`/api/tasks/${task.number}/step-back`, target)}>
-        退回
+      {sb.withReason && (
+        <Textarea aria-label="退回原因" label="退回原因" value={sb.reason} onChange={(e) => sb.setReason(e.currentTarget.value)} />
+      )}
+      <Button
+        type="button"
+        variant="default"
+        disabled={pending || sb.state.disabled}
+        onClick={() => void send(`/api/tasks/${task.number}/step-back`, sb.body === null ? target : { ...target, body: sb.body })}
+      >
+        退回{sb.count > 0 ? `（帶 ${sb.count} 個標註）` : ""}
       </Button>
+      {sb.state.hint !== null && <p role="alert">{sb.state.hint}</p>}
       <SendStatus pending={pending} error={error} />
     </div>
   );

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../../shared/model.js";
-import { parseDecision, parseQuestions } from "./decision.js";
+import {
+  articleSegments,
+  classifyComment,
+  decisionQuestions,
+  inlineQuestions,
+  latestQuestion,
+  parseDecision,
+  parseQuestions,
+} from "./decision.js";
 
 type C = { body: string; from_account?: boolean };
 
@@ -189,5 +197,130 @@ describe("parseQuestions", () => {
   it("空字串回空陣列", () => {
     expect(parseQuestions("")).toEqual([]);
     expect(parseQuestions("  \n ")).toEqual([]);
+  });
+
+  it("optionLines 是表格含表頭與分隔列的行號，相對於整份留言", () => {
+    const qs = parseQuestions(TWO);
+    expect(qs[0].optionLines).toEqual([5, 9]);
+    expect(qs[1].optionLines).toEqual([14, 18]);
+  });
+
+  it("沒有選項的題 optionLines 是 null", () => {
+    const qs = parseQuestions("### 題 1：隨便說\n你覺得呢？");
+    expect(qs[0].optionLines).toBeNull();
+  });
+});
+
+describe("classifyComment", () => {
+  it("有選項是提問", () => {
+    expect(classifyComment("選哪個？\nA. 甲\nB. 乙")).toBe("question");
+  });
+  it("有要廠主決定標題是提問", () => {
+    expect(classifyComment("## 要廠主決定\n你覺得呢？")).toBe("question");
+  });
+  it("有選項時就算有路線行也是提問", () => {
+    expect(classifyComment("路線：fac-ready\nA. 甲\nB. 乙")).toBe("question");
+  });
+  it("只有路線行是路線說明", () => {
+    expect(classifyComment("## 分辨結果\n路線：fac-ready\n簡單。")).toBe("route");
+  });
+  it("認不出的是提問", () => {
+    expect(classifyComment("請問這是什麼意思？")).toBe("question");
+    expect(classifyComment("")).toBe("question");
+  });
+});
+
+describe("articleSegments", () => {
+  // 把選項段換回原行，接起來應該等於原文。
+  const rebuild = (md: string, segs: ReturnType<typeof articleSegments>, qs: ReturnType<typeof parseQuestions>): string => {
+    const lines = md.split("\n");
+    return segs
+      .map((s) => {
+        if (s.kind === "text") return s.markdown;
+        const [a, b] = qs[s.question].optionLines!;
+        return lines.slice(a, b).join("\n") + (b < lines.length ? "\n" : "");
+      })
+      .join("");
+  };
+
+  it("表格切成選項段，前後的字留在文字段", () => {
+    const md = ["問一句。", "", "| 代號 | 做法 |", "|---|---|", "| A | 甲 |", "| B | 乙 |", "", "推薦：A。"].join("\n");
+    const qs = parseQuestions(md);
+    const segs = articleSegments(md, qs);
+    expect(segs).toEqual([
+      { kind: "text", markdown: "問一句。\n\n" },
+      { kind: "options", question: 0 },
+      { kind: "text", markdown: "\n推薦：A。" },
+    ]);
+    expect(rebuild(md, segs, qs)).toBe(md);
+  });
+
+  it("連續清單項切成選項段", () => {
+    const md = "選哪個？\n- A. 甲\n- B. 乙\n謝謝";
+    const qs = parseQuestions(md);
+    const segs = articleSegments(md, qs);
+    expect(segs.map((s) => s.kind)).toEqual(["text", "options", "text"]);
+    expect(rebuild(md, segs, qs)).toBe(md);
+  });
+
+  it("好幾題各自換位置", () => {
+    const md = ["## 要廠主決定", "### 選項 1：甲", "A. 一", "B. 二", "### 選項 2：乙", "A. 三", "B. 四"].join("\n");
+    const qs = parseQuestions(md);
+    const segs = articleSegments(md, qs);
+    expect(segs.filter((s) => s.kind === "options")).toEqual([
+      { kind: "options", question: 0 },
+      { kind: "options", question: 1 },
+    ]);
+    expect(rebuild(md, segs, qs)).toBe(md);
+  });
+
+  it("選項不連續時只換第一段，後面照原樣當文字", () => {
+    const md = ["A. 甲", "B. 乙", "說明一下", "C. 丙"].join("\n");
+    const qs = parseQuestions(md);
+    const segs = articleSegments(md, qs);
+    expect(segs).toEqual([
+      { kind: "options", question: 0 },
+      { kind: "text", markdown: "說明一下\nC. 丙" },
+    ]);
+    expect(rebuild(md, segs, qs)).toBe(md);
+  });
+
+  it("沒有選項整份是一個文字段", () => {
+    const md = "你覺得呢？\n隨便說。";
+    expect(articleSegments(md, parseQuestions(md))).toEqual([{ kind: "text", markdown: md }]);
+  });
+
+  it("空字串回空陣列", () => {
+    expect(articleSegments("", [])).toEqual([]);
+  });
+});
+
+describe("latestQuestion、inlineQuestions、decisionQuestions", () => {
+  const TABLE = "背景。\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 甲 | 好 |\n| B | 乙 | 壞 |";
+  it("latestQuestion 取最新一則提問，跳過後面的路線說明", () => {
+    const list = [{ body: "舊的問" }, { body: TABLE }, { body: "路線：fac-ready" }];
+    expect(latestQuestion(list)?.body).toBe(TABLE);
+    expect(latestQuestion([{ body: "路線：fac-ready" }])).toBeNull();
+    expect(latestQuestion([])).toBeNull();
+  });
+  it("inlineQuestions 找不到選項位置的題當成沒選項", () => {
+    const withLines = parseQuestions(TABLE);
+    expect(inlineQuestions(withLines)[0]?.options).toHaveLength(2);
+    const noLines = { ...withLines[0]!, optionLines: null };
+    expect(inlineQuestions([noLines])[0]?.options).toEqual([]);
+  });
+  it("decisionQuestions 把待裁決整份當一題，選項位置對得上題目文字", () => {
+    const task = {
+      body: "x",
+      state: "open",
+      status_labels: ["fac-needs-decision"],
+      line: { stations: [{ station: "分辨", comments: [{ body: `## 要廠主決定\n\n${TABLE}`, at: "2026-01-01T00:00:00Z" }] }] },
+    } as unknown as Task;
+    const parsed = parseDecision(task);
+    const qs = decisionQuestions(parsed);
+    expect(qs).toHaveLength(1);
+    const segs = articleSegments(parsed.question ?? "", qs);
+    expect(segs.some((s) => s.kind === "options")).toBe(true);
+    expect(decisionQuestions({ ...parsed, options: [] })).toEqual([]);
   });
 });

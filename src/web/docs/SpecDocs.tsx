@@ -2,6 +2,8 @@ import { List, UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { SpecFeature } from "../../shared/model.ts";
 import { GATE_LABEL, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { specDoc, specScope } from "../article-annotate/specDoc.ts";
 import { Text } from "../Text.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
 import { tocOf } from "./titles.ts";
@@ -39,7 +41,10 @@ export function SpecDocs({
   tasksView,
   toc: showToc = true,
   tabs: showTabs = true,
+  annotate = false,
 }: {
+  // 文件可以選字加標註（要核准的規格才傳）。沒有來源任務的規格不標。已上線的唯讀頁不傳。
+  annotate?: boolean;
   // 畫不畫分頁。任務頁左欄已經選好哪一份，傳 false；其他呼叫端不傳。
   tabs?: boolean;
   // 畫不畫自己的目錄。任務頁的目錄在右欄，傳 false。
@@ -85,6 +90,16 @@ export function SpecDocs({
     body = <p role="alert">讀不到：沒有這份文件（{FILE[tab]}）</p>;
   } else if (tab === "tasks" && tasksView !== undefined) {
     body = tasksView;
+  } else if (annotate && feature.issue !== null) {
+    body = (
+      <AnnotatableText
+        doc={specDoc(feature, tab)}
+        markdown={file.content}
+        scope={specScope(feature)}
+        textProps={{ spec: true }}
+        mobile={mobile}
+      />
+    );
   } else {
     body = <Text spec>{file.content}</Text>;
   }
