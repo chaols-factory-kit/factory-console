@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MAX_BODY_BYTES } from "../shared/annotate.ts";
 import { createApp } from "./app.ts";
 import { createEventContext, type EventRequester } from "./events/context.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
@@ -40,6 +41,16 @@ function make(opts: { failRoutes?: string[]; queueOff?: boolean; t105?: Override
     request: async (route, params = {}) => {
       calls.push({ route, params });
       if (opts.failRoutes?.includes(route)) throw Object.assign(new Error("GitHub 說不行"), { status: 422 });
+      // 證據標示圖的 commit 要讀預設分支與 feedback 分支。feedback 分支一律當作不存在。
+      if (route === "GET /repos/{owner}/{repo}") return { data: { default_branch: "main" } };
+      if (route === "GET /repos/{owner}/{repo}/branches/main") return { data: { commit: { sha: "d1" } } };
+      if (route.startsWith("GET /repos/{owner}/{repo}/branches/feedback/")) {
+        throw Object.assign(new Error("Not Found"), { status: 404 });
+      }
+      if (route === "GET /repos/{owner}/{repo}/git/commits/{commit_sha}") return { data: { tree: { sha: "t0" } } };
+      if (route === "POST /repos/{owner}/{repo}/git/blobs") return { data: { sha: "b" } };
+      if (route === "POST /repos/{owner}/{repo}/git/trees") return { data: { sha: "t1" } };
+      if (route === "POST /repos/{owner}/{repo}/git/commits") return { data: { sha: "c1", html_url: "https://example.test/c" } };
       if (route === "GET /repos/{owner}/{repo}/issues/{issue_number}") {
         const n = params.issue_number as number;
         const names = n === 105 && opts.labels105 ? opts.labels105 : (LABELS[n] ?? []);
@@ -89,11 +100,11 @@ function make(opts: { failRoutes?: string[]; queueOff?: boolean; t105?: Override
     },
   });
   const writes = () => calls.filter((c) => !c.route.startsWith("GET "));
-  const post = async (path: string, body: unknown) => {
+  const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
     const res = await app.request(path, {
       method: "POST",
       body: typeof body === "string" ? body : JSON.stringify(body),
-      headers: { Host: HOST, Origin: ORIGIN, "Content-Type": "application/json" },
+      headers: { Host: HOST, Origin: ORIGIN, "Content-Type": "application/json", ...headers },
     });
     return { status: res.status, json: (await res.json()) as { ok: boolean; error?: string } };
   };
@@ -465,6 +476,166 @@ describe("POST /api/tasks/:number/step-back", () => {
     const r = await t.post("/api/tasks/112/step-back", { from: "fac-ready", to: "fac-triage", body: "x" });
     expect(r.json.ok).toBe(false);
     expect(t.writes()).toHaveLength(0);
+  });
+});
+
+// 驗證退回帶標示圖（media-annotate 第 2 塊）。
+describe("POST /api/tasks/:number/step-back 帶 images", () => {
+  const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const png = (extra = 8) => Buffer.concat([PNG_HEAD, Buffer.alloc(extra, 1)]);
+  const img = (name: string, buf: Buffer = png()) => ({ name, data: buf.toString("base64") });
+  const DIR = "20261220-101500";
+  const BLOB_ROUTE = "POST /repos/{owner}/{repo}/git/blobs";
+  const COMMIT_ROUTE = "POST /repos/{owner}/{repo}/git/commits";
+  const MKREF_ROUTE = "POST /repos/{owner}/{repo}/git/refs";
+  const PATCH_REF_ROUTE = "PATCH /repos/{owner}/{repo}/git/refs/{ref}";
+  const base = { from: "fac-ready", to: "fac-review-flagged", body: "框住的地方有問題", images_dir: DIR };
+  const go = (t: ReturnType<typeof make>, extra: Record<string, unknown>, issue = 112) =>
+    t.post(`/api/tasks/${issue}/step-back`, { ...base, ...extra });
+
+  it("順序是 commit、留言、換標籤", async () => {
+    const t = make();
+    const r = await go(t, { images: [img("annot-1.png"), img("annot-1-end.png")] });
+    expect(r.json.ok).toBe(true);
+    expect(t.writes().map((c) => c.route)).toEqual([
+      MKREF_ROUTE,
+      BLOB_ROUTE,
+      BLOB_ROUTE,
+      "POST /repos/{owner}/{repo}/git/trees",
+      COMMIT_ROUTE,
+      PATCH_REF_ROUTE,
+      COMMENT_ROUTE,
+      LABELS_ROUTE,
+      REMOVE_ROUTE,
+    ]);
+  });
+
+  it("寫入的分支是 feedback/<路徑上的任務編號>，檔案路徑也帶那個編號", async () => {
+    const t = make();
+    await go(t, { images: [img("annot-1.png")] });
+    expect(t.writes().find((c) => c.route === MKREF_ROUTE)!.params.ref).toBe("refs/heads/feedback/112");
+    expect(t.writes().find((c) => c.route === PATCH_REF_ROUTE)!.params).toMatchObject({ ref: "heads/feedback/112", force: false });
+    const tree = t.writes().find((c) => c.route === "POST /repos/{owner}/{repo}/git/trees")!;
+    expect((tree.params.tree as { path: string }[]).map((x) => x.path)).toEqual([`feedback/112/${DIR}/annot-1.png`]);
+  });
+
+  it("請求自己帶分支或路徑欄位也不看", async () => {
+    const t = make();
+    await go(t, { images: [img("annot-1.png")], branch: "main", ref: "heads/main", dir: "x", issue: 999 });
+    for (const c of t.writes()) {
+      expect(JSON.stringify(c.params)).not.toContain("heads/main");
+      expect(JSON.stringify(c.params)).not.toContain("999");
+    }
+  });
+
+  it("commit 失敗：沒有留言、沒有換標籤", async () => {
+    const t = make({ failRoutes: [COMMIT_ROUTE] });
+    const r = await go(t, { images: [img("annot-1.png")] });
+    expect(r.json.ok).toBe(false);
+    const routes = t.writes().map((c) => c.route);
+    expect(routes).not.toContain(COMMENT_ROUTE);
+    expect(routes).not.toContain(LABELS_ROUTE);
+    expect(routes).not.toContain(REMOVE_ROUTE);
+  });
+
+  it("留言失敗：沒有換標籤，訊息寫圖已經 commit", async () => {
+    const t = make({ failRoutes: [COMMENT_ROUTE] });
+    const r = await go(t, { images: [img("annot-1.png")] });
+    expect(r.json.ok).toBe(false);
+    expect(r.json.error).toMatch(/圖已 commit/);
+    expect(r.json.error).toMatch(/GitHub 說不行/);
+    const routes = t.writes().map((c) => c.route);
+    expect(routes).toContain(PATCH_REF_ROUTE);
+    expect(routes).not.toContain(LABELS_ROUTE);
+    expect(routes).not.toContain(REMOVE_ROUTE);
+  });
+
+  it("沒帶 images、或 images 是空清單：行為與現在一樣", async () => {
+    for (const extra of [{}, { images: [] }]) {
+      const t = make();
+      const r = await t.post("/api/tasks/112/step-back", { from: "fac-ready", to: "fac-review-flagged", body: "x", ...extra });
+      expect(r.json.ok).toBe(true);
+      expect(t.writes().map((c) => c.route)).toEqual([COMMENT_ROUTE, LABELS_ROUTE, REMOVE_ROUTE]);
+    }
+  });
+
+  const rejected = (why: string, extra: () => Record<string, unknown>) =>
+    it(`整個被拒、什麼都沒寫：${why}`, async () => {
+      const t = make();
+      const r = await go(t, extra());
+      expect(r.json.ok).toBe(false);
+      expect(t.writes()).toHaveLength(0);
+    });
+
+  rejected("檔名不合", () => ({ images: [img("shot.png")] }));
+  rejected("檔名帶路徑", () => ({ images: [img("../annot-1.png")] }));
+  rejected("其中一張檔名不合", () => ({ images: [img("annot-1.png"), img("evil.png")] }));
+  rejected("檔名重複", () => ({ images: [img("annot-1.png"), img("annot-1.png")] }));
+  rejected("檔頭不是 PNG", () => ({ images: [img("annot-1.png", Buffer.from("GIF89a-not-png-xxxx"))] }));
+  rejected("是 SVG", () => ({ images: [img("annot-1.png", Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"))] }));
+  rejected("超過 5 MB", () => ({ images: [img("annot-1.png", png(5 * 1024 * 1024))] }));
+  rejected("超過 40 張", () => ({ images: Array.from({ length: 41 }, (_, i) => img(`annot-${i + 1}.png`)) }));
+  rejected("images 不是清單", () => ({ images: "annot-1.png" }));
+  rejected("某一張不是物件", () => ({ images: [5] }));
+  rejected("不是合法的 base64", () => ({ images: [{ name: "annot-1.png", data: "!!!not base64" }] }));
+  rejected("有圖沒字（沒帶 body）", () => ({ images: [img("annot-1.png")], body: undefined }));
+  rejected("有圖沒字（全空白）", () => ({ images: [img("annot-1.png")], body: "  \n " }));
+  rejected("沒有時間資料夾", () => ({ images: [img("annot-1.png")], images_dir: undefined }));
+  rejected("時間資料夾不合", () => ({ images: [img("annot-1.png")], images_dir: "../../x" }));
+
+  it("剛好 40 張、剛好 5 MB 收得進來", async () => {
+    const t = make();
+    const r = await go(t, { images: [img("annot-1.png", png(5 * 1024 * 1024 - 8))] });
+    expect(r.json.ok).toBe(true);
+    const t2 = make();
+    const r2 = await go(t2, { images: Array.from({ length: 40 }, (_, i) => img(`annot-${i + 1}.png`)) });
+    expect(r2.json.ok).toBe(true);
+    expect(t2.writes().filter((c) => c.route === BLOB_ROUTE)).toHaveLength(40);
+  });
+
+  it("帶圖但原有的檢查不過：什麼都沒寫", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/112/step-back", { ...base, to: "fac-triage", images: [img("annot-1.png")] });
+    expect(r.json.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  // 請求大小的上限：實測。上限是 60 MB（MAX_BODY_BYTES），step-back 與 annotate 同一個。
+  describe("請求大小", () => {
+    it("宣告的 content-length 超過上限：413，什麼都沒寫", async () => {
+      const t = make();
+      const r = await t.post("/api/tasks/112/step-back", "{}", { "Content-Length": String(MAX_BODY_BYTES + 1) });
+      expect(r.status).toBe(413);
+      expect(r.json.ok).toBe(false);
+      expect(t.writes()).toHaveLength(0);
+    });
+
+    it("實際內容超過上限（沒宣告）：413，什麼都沒寫", async () => {
+      const t = make();
+      const r = await t.post("/api/tasks/112/step-back", JSON.stringify({ ...base, pad: "a".repeat(MAX_BODY_BYTES + 1) }));
+      expect(r.status).toBe(413);
+      expect(t.writes()).toHaveLength(0);
+    });
+
+    it("40 張各約 1 MB 的標示圖（約 56 MB 的請求）在上限內，收得進來", async () => {
+      const t = make();
+      const one = png(1024 * 1024 - 8);
+      const body = JSON.stringify({ ...base, images: Array.from({ length: 40 }, (_, i) => img(`annot-${i + 1}.png`, one)) });
+      expect(Buffer.byteLength(body)).toBeLessThan(MAX_BODY_BYTES);
+      expect(Buffer.byteLength(body)).toBeGreaterThan(MAX_BODY_BYTES * 0.85);
+      const r = await t.post("/api/tasks/112/step-back", body);
+      expect(r.json.ok).toBe(true);
+    });
+
+    it("40 張各接近 5 MB 的理論上限超過請求上限：413", async () => {
+      const t = make();
+      const big = png(4 * 1024 * 1024);
+      const body = JSON.stringify({ ...base, images: Array.from({ length: 40 }, (_, i) => img(`annot-${i + 1}.png`, big)) });
+      expect(Buffer.byteLength(body)).toBeGreaterThan(MAX_BODY_BYTES);
+      const r = await t.post("/api/tasks/112/step-back", body);
+      expect(r.status).toBe(413);
+      expect(t.writes()).toHaveLength(0);
+    });
   });
 });
 

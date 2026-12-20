@@ -16,8 +16,9 @@
   - _Requirements: 1.8, 2.2, 2.3, 3.3, 3.5, 4.5_
   - _Boundary: 1. 證據標註的型別、草稿、純函式_
 
-- [ ] 2. 退回帶圖的 server
-- [ ] 2.1 `step-back` 收圖並先 commit 再留言再換標籤
+- [x] 2. 退回帶圖的 server
+- [x] 2.1 `step-back` 收圖並先 commit 再留言再換標籤
+  - _偏離原計畫：design 7 的 `images` 只有 `name`、`data`，但路徑要有前端產的時間資料夾，server 沒地方拿。請求多一個 `images_dir`（`yyyymmdd-hhmmss`，有圖時必填，server 驗格式）。另外請求大小上限（60 MB，同 annotate）加在所有 POST 路由的共用入口，超過回 413。_
   - `writer.ts` 新增 `commitEvidenceMarks`：只落在 `feedback/<任務編號>`，不存在就從預設分支開，不 force，只收 `annot-<N>.png` 與 `annot-<N>-end.png`
   - `annotate/submit.ts` 匯出 `checkImage`、`headerMatches`，邏輯不改
   - `actions.ts` 的 `step-back` 多收 `images`：驗證、commit、留言、換標籤，順序不能換（design 6.5）
