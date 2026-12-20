@@ -158,6 +158,29 @@ describe("taskSteps：其他規則", () => {
     expect(stepOf(taskSteps(t, null, [], null, NOW), "spec-ui").selectable).toBe(true);
     expect(stepOf(taskSteps(t, null, [], "loading", NOW), "spec-ui").selectable).toBe(true);
   });
+  it("任務頁（specTitle）：規格是標題不能點，四份依核准狀態寫已核准、等你核准、還沒寫，沒寫的不能點", () => {
+    const t = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", state: "running" });
+    const spec_json = {
+      sha: "s",
+      content: JSON.stringify({
+        approvals: {
+          requirements: { generated: true, approved: true },
+          design: { generated: true, approved: false },
+          tasks: { generated: false, approved: false },
+        },
+      }),
+    };
+    const steps = taskSteps(t, null, [], { ...withUi, spec_json }, NOW, "unknown", { specTitle: true });
+    expect(stepOf(steps, "spec").selectable).toBe(false);
+    expect(stepOf(steps, "spec-requirements")).toMatchObject({ note: "已核准", selectable: true });
+    expect(stepOf(steps, "spec-ui")).toMatchObject({ note: "已核准", selectable: true });
+    expect(stepOf(steps, "spec-design")).toMatchObject({ note: "等你核准", selectable: true });
+    expect(stepOf(steps, "spec-tasks")).toMatchObject({ note: "還沒寫", selectable: false });
+    // 不傳（手機版）照舊：規格能點，四份都能點。
+    const old = taskSteps(t, null, [], { ...withUi, spec_json }, NOW, "unknown");
+    expect(stepOf(old, "spec").selectable).toBe(true);
+    expect(stepOf(old, "spec-tasks").selectable).toBe(true);
+  });
   it("clickable 搬過來，規則不變", () => {
     const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
     for (const s of stationStates(t, null).stations) {

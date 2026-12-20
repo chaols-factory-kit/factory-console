@@ -69,6 +69,19 @@ describe("subtaskRows：排序", () => {
   });
 });
 
+describe("subtaskRows：名稱前的「A、」", () => {
+  it("顯示的名稱去掉前面的「A、」「B、」；GitHub 標題不動", () => {
+    const t = open(1, "foo 第 1 塊：A、畫面");
+    const r = rowsOf(subtaskRows([1, 2], [t, open(2, "B、收尾")], loaded({ 1: rel(), 2: rel() }), NOW));
+    expect(r.rows.map((x) => (x.missing ? null : x.name))).toEqual(["畫面", "收尾"]);
+    expect(t.title).toBe("foo 第 1 塊：A、畫面");
+  });
+  it("去掉之後是空的就留原名", () => {
+    const r = rowsOf(subtaskRows([1], [open(1, "A、")], loaded({ 1: rel() }), NOW));
+    expect(r.rows.map((x) => (x.missing ? null : x.name))).toEqual(["A、"]);
+  });
+});
+
 describe("subtaskRows：每一列", () => {
   it("在跑：at 帶站名、status、since；name 與 block 拆自標題", () => {
     const r = rowsOf(subtaskRows([1], [open(1, "foo 第 2 塊：畫面")], loaded({ 1: rel() }), NOW));

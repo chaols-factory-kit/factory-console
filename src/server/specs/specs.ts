@@ -125,6 +125,12 @@ export function assembleSpec(all: SpecFile[], feature: string): SpecFeature | un
     const f = files.get(name);
     if (f) docs[name] = { content: f.content, sha: f.sha };
   }
+  // 畫面方案：specs/<feature>/ui/<名稱>.html。前端靠 files 裡有沒有它判斷「有沒有畫面」。
+  const uiPrefix = `specs/${feature}/ui/`;
+  for (const f of all) {
+    const name = f.path.startsWith(uiPrefix) ? f.path.slice(uiPrefix.length) : "";
+    if (/^[A-Za-z0-9._-]+\.html$/.test(name)) docs[`ui/${name}`] = { content: f.content, sha: f.sha };
+  }
   return { name: feature, issue: parseSpecJson(sj.content).issue, spec_json: { content: sj.content, sha: sj.sha }, files: docs };
 }
 

@@ -187,11 +187,16 @@ function Decide({ task, onDone, section }: { task: Task; onDone: (() => void) | 
   );
 }
 
+// 分辨站的面板有沒有東西可畫。不是的時候 Triage 回傳空。
+export function triageAvailable(task: Task): boolean {
+  return !(SHOWCASE || task.state !== "open" || task.line.anomaly || task.status_labels.length !== 1);
+}
+
 // 分辨站的面板：回答、決定、改判。只有開著的任務有。
 // part：decide 只畫回答與待決定；other 只畫改判狀態與改判類型；不帶就是兩個都畫。
 // answer 只畫問題與回答框（待決定的兩顆按鈕不畫）；buttons 只畫待決定的兩顆小按鈕。分辨站結果頁把兩個拆開放上下。
 export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void; part?: "decide" | "other" | "answer" | "buttons" }): ReactNode {
-  if (SHOWCASE || task.state !== "open" || task.line.anomaly || task.status_labels.length !== 1) return null;
+  if (!triageAvailable(task)) return null;
   const current = task.status_labels[0];
   const showDecide = part !== "other";
   const showOther = part === undefined || part === "other";

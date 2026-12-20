@@ -34,6 +34,7 @@ import {
   IconInfoCircle,
   IconLayoutDashboard,
   IconLinkOff,
+  IconList,
   IconLoader2,
   IconMoon,
   IconPlayerPause,
@@ -127,7 +128,10 @@ export const ChangeUp = IconArrowUp;
 export const ChangeDown = IconArrowDown;
 export const ChangeSame = IconEqual;
 
-export const Expanded = IconChevronDown;
+// 任務頁中欄左上角的目錄按鈕。
+export const TocIcon = IconList;
+
+export const Expanded =IconChevronDown;
 export const Collapsed = IconChevronRight;
 
 // 十五個框各自的圖示。

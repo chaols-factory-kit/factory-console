@@ -133,24 +133,26 @@ describe("規格站", () => {
       (el as HTMLElement).click();
     });
   };
-  const tabEls = (host: HTMLElement): HTMLButtonElement[] => [...host.querySelectorAll<HTMLButtonElement>('[data-block="spec-docs"] [role="tab"]')];
+  // 左欄規格底下的四份。
+  const docEls = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [data-step^="spec-"]')];
+  const titleEl = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>('[data-step="spec"]')!;
 
-  it("分頁寫三種狀態，先開等你核准的那一份，還沒寫的不能點", async () => {
+  it("左欄：規格是標題不能點，四份各寫狀態，還沒寫的不能點；中欄不畫分頁，只放等你核准的那一份", async () => {
     const t = atBox("規格關卡");
     const host = await mount(t, { spec: { phase: "loaded", feature: feature() } }, "spec");
-    const tabs = tabEls(host);
-    expect(tabs.map((b) => b.textContent)).toEqual(["需求已核准", "畫面", "設計等你核准", "拆單還沒寫"]);
-    expect(tabs.find((b) => b.textContent === "設計等你核准")!.getAttribute("aria-selected")).toBe("true");
-    expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain("設計全文 D");
-    expect(tabs.find((b) => b.textContent === "拆單還沒寫")!.disabled).toBe(true);
+    expect(titleEl(host).getAttribute("aria-disabled")).toBe("true");
+    const docs = docEls(host);
+    expect(docs.map((b) => b.textContent)).toEqual(["需求已核准", "畫面已核准", "設計等你核准", "任務還沒寫"]);
+    expect(docs.find((b) => b.dataset.step === "spec-design")!.getAttribute("aria-selected")).toBe("true");
+    expect(docs.find((b) => b.dataset.step === "spec-tasks")!.getAttribute("aria-disabled")).toBe("true");
+    expect(host.querySelector('[data-block="spec-docs"] [role="tab"]')).toBeNull();
+    const text = host.querySelector('[data-block="spec-docs"]')?.textContent ?? "";
+    expect(text).toContain("設計全文 D");
+    expect(text).not.toContain("需求全文 R");
+    expect(host.textContent).not.toContain("問你什麼");
   });
 
-  it("任務頁的規格站不畫自己的目錄（目錄在右欄）", async () => {
-    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
-    expect(host.querySelector('[data-block="spec-docs"] .spec-toc')).toBeNull();
-  });
-
-  it("沒有等你核准的：開最後一份寫好的", async () => {
+  it("舊網址 spec：沒有等你核准的就開需求", async () => {
     const f = feature();
     f.spec_json.content = JSON.stringify({
       approvals: {
@@ -160,7 +162,33 @@ describe("規格站", () => {
       },
     });
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
-    expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain("設計全文 D");
+    expect(host.querySelector('[data-block="spec-docs"]')?.textContent).toContain("需求全文 R");
+    expect(docEls(host).find((b) => b.getAttribute("aria-selected") === "true")!.dataset.step).toBe("spec-requirements");
+  });
+
+  it("規格一份都還沒寫：開需求並寫還沒寫", async () => {
+    const f = feature();
+    f.spec_json.content = JSON.stringify({
+      approvals: {
+        requirements: { generated: false, approved: false },
+        design: { generated: false, approved: false },
+        tasks: { generated: false, approved: false },
+      },
+    });
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
+    expect(host.querySelector('[data-block="spec-docs"]')?.textContent).toContain("還沒寫");
+    expect(docEls(host).find((b) => b.getAttribute("aria-selected") === "true")!.dataset.step).toBe("spec-requirements");
+  });
+
+  it("網址指定那一份：點左欄的需求，中欄換成需求全文，不畫分頁", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec-requirements");
+    expect(host.querySelector('[data-block="spec-docs"]')?.textContent).toContain("需求全文 R");
+    expect(host.querySelector('[data-block="spec-docs"]')?.textContent).not.toContain("設計全文 D");
+  });
+
+  it("任務頁的規格站不畫自己的目錄（目錄在右欄）", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
+    expect(host.querySelector('[data-block="spec-docs"] .spec-toc')).toBeNull();
   });
 
   it("底部列在文件區外、sticky，頁面上只有一組核准與退回", async () => {
@@ -183,20 +211,68 @@ describe("規格站", () => {
     expect(send.disabled).toBe(true);
   });
 
-  it("切到別的分頁：出現「看這一道的全文」，點了切回", async () => {
-    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
-    expect(host.textContent).not.toContain("看這一道的全文");
-    await click(tabEls(host).find((b) => b.textContent === "需求已核准")!);
-    const link = [...host.querySelectorAll("button")].find((b) => b.textContent === "看這一道的全文")!;
-    expect(link).toBeDefined();
-    await click(link);
-    expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain("設計全文 D");
+  it("看別份時底部還在，寫「需求與畫面：待核准」或那一道，並有「看這一道的全文」", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec-requirements");
+    expect(host.textContent).toContain("設計：待核准");
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent === "看這一道的全文")).toBe(true);
   });
 
-  it("決定過的區塊還在", async () => {
+  it("等需求與畫面核准時，底部一列寫「需求與畫面：待核准」", async () => {
+    const f = feature();
+    f.spec_json.content = JSON.stringify({
+      approvals: {
+        requirements: { generated: true, approved: false },
+        design: { generated: false, approved: false },
+        tasks: { generated: false, approved: false },
+      },
+    });
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
+    expect(host.querySelector('[data-block="spec-bar"]')?.textContent).toContain("需求與畫面：待核准");
+  });
+
+  it("工人失敗：執行紀錄連結只放在正在寫的那一份上面", async () => {
+    const f = feature();
+    f.spec_json.content = JSON.stringify({
+      approvals: {
+        requirements: { generated: true, approved: true },
+        design: { generated: false, approved: false },
+        tasks: { generated: false, approved: false },
+      },
+    });
+    // 執行紀錄清單一直在讀：連結的位置寫「讀取中」。
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const failed = (): Task => {
+      const t = atBox("規格關卡", { waiting_note: { code: "worker-failed" } as never });
+      t.line = { ...t.line, current: "規格" };
+      return t;
+    };
+    const writing = await mount(failed(), { spec: { phase: "loaded", feature: f } }, "spec-design");
+    expect(writing.querySelector('[data-part="failed-run"]')).not.toBeNull();
+    document.body.innerHTML = "";
+    const other = await mount(failed(), { spec: { phase: "loaded", feature: f } }, "spec-requirements");
+    expect(other.querySelector('[data-part="failed-run"]')).toBeNull();
+  });
+
+  it("跟隨走到規格：開正在寫的那一份", async () => {
+    const f = feature();
+    f.spec_json.content = JSON.stringify({
+      approvals: {
+        requirements: { generated: true, approved: true },
+        design: { generated: false, approved: false },
+        tasks: { generated: false, approved: false },
+      },
+    });
+    const t = atBox("規格關卡");
+    t.line = { ...t.line, current: "規格" };
+    const host = await mount(t, { spec: { phase: "loaded", feature: f } });
+    expect(host.querySelector('[data-block="spec-docs"]')?.textContent).toContain("還沒寫");
+    expect(host.querySelector('[data-step="spec-design"]')?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("不畫決定過的區塊", async () => {
     const decisions: Decision[] = [{ station: "spec", at: "2026-01-01T00:00:00Z", what: "q", result: "核准了", who: "owner" }];
     const host = await mount(atBox("規格關卡", { decisions }), { spec: { phase: "loaded", feature: feature() } }, "spec");
-    expect(host.querySelector('[data-block="spec-decided"]')).not.toBeNull();
+    expect(host.querySelector('[data-block="spec-decided"]')).toBeNull();
   });
 
   it("拆單分頁：每一列對上子任務與狀態，沒對上的只有列，沒有子任務不報錯", async () => {
@@ -223,17 +299,21 @@ describe("規格站", () => {
     expect(none.querySelectorAll(".task-row").length).toBeGreaterThan(0);
   });
 
-  it("畫面分頁：有 ui/*.html 才出現，列出方案檔", async () => {
-    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
-    await click(tabEls(host).find((b) => b.textContent === "畫面")!);
-    expect(host.querySelector('[data-block="spec-ui"]')?.textContent).toContain("ui/plan.html");
+  it("畫面：有 ui/*.html 才列在左欄，沒有的寫跳過", async () => {
+    const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec-ui");
+    expect(host.querySelector('[data-block="spec-ui"]')).not.toBeNull();
     const f = feature();
     delete f.files["ui/plan.html"];
     document.body.innerHTML = "";
     const host2 = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
-    expect(tabEls(host2).some((b) => b.textContent === "畫面")).toBe(false);
+    const ui = host2.querySelector<HTMLElement>('[data-step="spec-ui"]')!;
+    expect(ui.textContent).toContain("跳過");
+    expect(ui.getAttribute("aria-disabled")).toBe("true");
   });
 });
+
+const byLabel = (host: Element, t: string): HTMLButtonElement | undefined =>
+  [...host.querySelectorAll("button")].find((b) => b.textContent === t);
 
 describe("審查站", () => {
   const rounds = [
@@ -242,18 +322,25 @@ describe("審查站", () => {
   ];
   const decisions: Decision[] = [{ station: "review", at: "2026-01-01T00:00:00Z", what: "q", result: "退回了", who: "owner" }];
 
-  it("現在這輪展開、舊輪收合唯讀並顯示誰決定；找不到當時那一版寫沒有紀錄", async () => {
+  it("一行含 PR 編號、版本、時間與看diff；最新一輪展開、舊輪收合；沒有送出評論、diff 文字、決定過的", async () => {
     const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })], decisions });
     const host = await mount(t, {}, "review");
-    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>("details.round")];
+    const line = host.querySelector('[data-block="pr-line"]')!;
+    expect(line.textContent).toContain("PR #900");
+    expect(line.textContent).toContain("bbbbbbb");
+    const a = line.querySelector("a")!;
+    expect(a.textContent).toBe("看 diff");
+    expect(a.getAttribute("href")).toBe("https://github.com/seed-owner/example/pull/900/files");
+    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
     expect(cur!.open).toBe(true);
     expect(cur!.textContent).toContain("新的風險說明");
     expect(old!.open).toBe(false);
     expect(old!.textContent).toContain("沒有紀錄");
     expect(old!.textContent).not.toContain("新的風險說明");
-    expect(old!.querySelector("button")).toBeNull();
-    expect(old!.textContent).toContain("誰決定的：你");
-    expect(old!.textContent).not.toContain("seed-owner");
+    expect(host.textContent).not.toContain("誰決定的");
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.querySelector("pre.diff")).toBeNull();
+    expect(byLabel(host, "送出評論")).toBeUndefined();
   });
 });
 
@@ -263,30 +350,70 @@ describe("驗證站", () => {
     { commit: "aaaaaaa", risk_note: null, evidence: note("舊證據", "aaaaaaa", "2026-01-01T00:00:00Z"), evidence_valid: false },
   ];
 
-  it("現在這輪證據展開，舊輪收合且不請求證據檔、寫檔案沒有留下來", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 }));
+  const index = { files: [{ name: "shot.png", kind: "image" }, { name: "plan/design.png", kind: "image" }] };
+
+  it("一行含 PR 編號、版本、看 diff；最新一輪展開、舊輪收合且不請求證據檔；沒有 Ask 與決定過的", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(index), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
+    const decisions: Decision[] = [{ station: "verify", at: "2026-01-01T00:00:00Z", what: "q", result: "退回了", who: "owner" }];
+    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })], decisions });
     const host = await mount(t, {}, "verify");
-    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>("details.round")];
+    const line = host.querySelector('[data-block="pr-line"]')!;
+    expect(line.textContent).toContain("PR #900");
+    expect(line.textContent).toContain("bbbbbbb");
+    expect(line.querySelector("a")?.textContent).toBe("看 diff");
+    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
     expect(cur!.open).toBe(true);
     expect(cur!.textContent).toContain("新證據");
     expect(old!.open).toBe(false);
     expect(old!.textContent).toContain("舊證據");
     expect(old!.textContent).toContain("檔案沒有留下來");
+    expect(host.textContent).not.toContain("誰決定的");
     const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
     expect(urls.filter((u) => u.includes("evidence-index"))).toHaveLength(1);
   });
 
-  it("每一輪的圖與錄影（或檔案沒有留下來）排在說明文字前面", async () => {
+  it("縮圖列排在證據全文前面，清單裡的方案圖也列，點縮圖開燈箱", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
+    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
+    const host = await mount(t, {}, "verify");
+    const [cur] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
+    const thumbs = cur!.querySelector('[data-block="verify-thumbs"]');
+    const text = cur!.querySelector(".text");
+    expect(thumbs).not.toBeNull();
+    expect(Boolean(thumbs!.compareDocumentPosition(text!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    const cells = [...thumbs!.querySelectorAll("button.ul-thumb")];
+    expect(cells.map((b) => b.getAttribute("aria-label"))).toEqual(["截圖：shot.png", "截圖：plan/design.png"]);
+    await act(async () => {
+      (cells[1] as HTMLElement).click();
+    });
+    expect(document.body.querySelector('[role="dialog"]')?.getAttribute("aria-label")).toContain("證據");
+  });
+
+  it("沒有檔案：寫檔案沒有留下來", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 })));
     const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
     const host = await mount(t, {}, "verify");
-    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>("details.round")];
-    const before = (a: Element | null, b: Element | null): boolean =>
-      a !== null && b !== null && Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(cur!.querySelector(".evidence-files"), cur!.querySelector(".text"))).toBe(true);
-    expect(before(old!.querySelector(".evidence-missing"), old!.querySelector(".text"))).toBe(true);
+    const [cur] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
+    expect(cur!.querySelector(".evidence-missing")?.textContent).toContain("檔案沒有留下來");
+  });
+
+  it("等你決定時底部有合併與退回；不在等你決定時沒有", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
+    const ev = note("新證據", "bbbbbbb", "2026-01-02T00:00:00Z");
+    const t = atBox("驗證關卡", {
+      pulls: [pull({ rounds, evidence: ev, evidence_valid: true })],
+      status_labels: ["fac-evidence"],
+      line: { ...atBox("驗證關卡").line!, previous_state: "fac-in-pr", anomaly: false } as never,
+    });
+    const host = await mount(t, {}, "verify");
+    const dock = host.querySelector('[data-block="action-dock"]')!;
+    expect(buttons(dock).some((b) => b.includes("合併"))).toBe(true);
+    expect(buttons(dock)).toContain("退回");
+    await act(async () => root.unmount());
+    document.body.innerHTML = "";
+    const other = await mount(t, {}, "triage");
+    expect(other.querySelector('[data-block="action-dock"]')).toBeNull();
   });
 
   it("沒有證據：不畫合併，寫「沒有證據，不能合併」", async () => {
@@ -321,7 +448,8 @@ describe("底部動作列", () => {
 
   it("按鈕集合與舊的「目前」完全相同，沒有新增", async () => {
     const { Now } = await import("../detail/Now.tsx");
-    const t = atBox("審查關卡", { pulls: [pull()] });
+    // 審查站的底部改成看過了與退回（task-middle-column 6.6），這一條改看驗證站。
+    const t = atBox("驗證關卡", { pulls: [pull()] });
     const spec: SpecState = { phase: "idle" };
     const hostNow = document.createElement("div");
     const hostDock = document.createElement("div");
@@ -381,19 +509,6 @@ describe("退回要先填原因", () => {
     expect(byText(host, "送出退回")!.disabled).toBe(true);
     await type(ta, "範圍太大");
     expect(byText(host, "送出退回")!.disabled).toBe(false);
-  });
-
-  it("審查站：評論空白或只有空白不能送出，有字才能", async () => {
-    const t = atBox("審查關卡", { pulls: [pull({ risk_note: note("x", "bbbbbbb", "2026-01-02T00:00:00Z") })] });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 200 })));
-    const host = await mount(t, {}, "review");
-    const ta = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="評論"]')!;
-    expect(ta).not.toBeNull();
-    expect(byText(host, "送出評論")!.disabled).toBe(true);
-    await type(ta, "  \n");
-    expect(byText(host, "送出評論")!.disabled).toBe(true);
-    await type(ta, "請補測試");
-    expect(byText(host, "送出評論")!.disabled).toBe(false);
   });
 
   it("任務頁上所有有「退回」字樣的按鈕都在清單裡；新增一顆會在這裡紅，要先補原因的斷言", async () => {

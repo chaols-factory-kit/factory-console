@@ -33,6 +33,7 @@ function readItems(scope: HTMLElement): TocItem[] {
   scope.querySelectorAll<HTMLElement>(HEADINGS).forEach((h, i) => {
     const text = (h.textContent ?? "").trim();
     if (text === "") return;
+    if (h.closest("details:not([open])") !== null) return;
     if (h.id === "") h.id = freshId(used, i);
     items.push({ id: h.id, text, depth: Number(h.tagName[1]) as TocItem["depth"] });
   });
@@ -59,7 +60,7 @@ export function useReadingToc(scope: RefObject<HTMLElement | null>, key: string)
     };
     recompute();
     const observer = new MutationObserver(schedule);
-    observer.observe(el, { childList: true, subtree: true, characterData: true });
+    observer.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["open"] });
     return () => {
       observer.disconnect();
       if (frame !== null) window.cancelAnimationFrame(frame);

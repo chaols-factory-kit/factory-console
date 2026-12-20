@@ -136,8 +136,14 @@ const allTabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<
 // 其中的六站。
 const tabs = (host: HTMLElement): HTMLElement[] => allTabs(host).filter((t) => t.dataset.station !== undefined);
 const stepTab = (host: HTMLElement, key: string): HTMLElement => allTabs(host).find((t) => t.dataset.step === key)!;
-const tabOf = (host: HTMLElement, key: StationKey): HTMLElement => tabs(host).find((t) => t.dataset.station === key)!;
-const selected = (host: HTMLElement): string[] => tabs(host).filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.dataset.station ?? "");
+// 「規格」是標題不能點：點規格就是點它底下的需求那一份。
+const tabOf = (host: HTMLElement, key: StationKey): HTMLElement =>
+  (key === "spec" ? stepTab(host, "spec-requirements") : undefined) ?? tabs(host).find((t) => t.dataset.station === key)!;
+// 選中的站。規格四份當作規格；內文不算站。
+const selected = (host: HTMLElement): string[] =>
+  allTabs(host)
+    .filter((t) => t.getAttribute("aria-selected") === "true")
+    .flatMap((t) => (t.dataset.station !== undefined ? [t.dataset.station] : t.dataset.step?.startsWith("spec-") === true ? ["spec"] : []));
 const click = async (host: HTMLElement, key: StationKey): Promise<void> => {
   await act(async () => tabOf(host, key).click());
 };
@@ -653,6 +659,27 @@ describe("三站用底部按鈕列", () => {
     expect(answer, "要有回答區").not.toBeNull();
     const result = host.querySelector('[data-block="triage-result"]')!;
     expect(answer!.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("分辨站等回答，但狀態標籤不是剛好一個：回答區回傳空，底部列要在，看得到為什麼不能按", async () => {
+    const t = structuredClone(asking);
+    t.status_labels = ["fac-needs-info", "fac-ready"];
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    expect(host.querySelector('[data-station-panel="triage"] .answer')).toBeNull();
+    expect(host.querySelector('[data-block="action-dock"]')).not.toBeNull();
+  });
+
+  it("分辨、實作、上線三站的中欄都沒有「標籤紀錄」", async () => {
+    const t = walking("上線", ["分辨", "實作", "上線"]);
+    for (const s of t.line.stations) s.label_events = [{ at: "2026-01-01T00:00:00Z", label: "fac-ready", action: "labeled" }] as never;
+    for (const key of ["triage", "implement", "ship"]) {
+      document.body.innerHTML = "";
+      const { host } = await mount(t.number, [t], `#/task/${t.number}/${key}`);
+      const panel = host.querySelector(`[data-station-panel="${key}"]`);
+      expect(panel, key).not.toBeNull();
+      expect(panel!.textContent, key).not.toContain("標籤紀錄");
+      expect(host.querySelector('details[data-part="labels"]'), key).toBeNull();
+    }
   });
 
   it("不在等決定：找不到 action-dock 與 .station-decide", async () => {

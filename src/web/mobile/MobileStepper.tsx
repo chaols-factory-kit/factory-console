@@ -118,8 +118,8 @@ export function StepContent({ task, states, repo, specs, selected }: StepContent
     let body: ReactNode = null;
     if (station === "triage") body = <Triage task={task} />;
     else if (station === "implement") body = <Implement task={task} repo={repo} detailCache={detailCache} />;
-    else if (station === "review") body = <Review task={task} waiting={false} repo={repo} />;
-    else if (station === "verify") body = <Verify task={task} waiting={false} />;
+    else if (station === "review") body = <Review task={task} repo={repo} />;
+    else if (station === "verify") body = <Verify task={task} repo={repo} />;
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
     else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;
     // Triage 與 Ship 面板自己已經畫了這一站的留言，不重畫。

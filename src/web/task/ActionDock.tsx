@@ -1,11 +1,30 @@
-import { Text as MText } from "@mantine/core";
+import { Button, Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { Merge } from "../actions/Merge.tsx";
-import { ReviewPanel } from "../actions/Review.tsx";
+import { SendStatus, useSend } from "../actions/common.tsx";
+import { stepBackOf } from "../actions/StepBack.tsx";
 import { Triage } from "../actions/Triage.tsx";
 import { Sentence, type SpecState } from "../detail/Now.tsx";
 import { sourceText } from "../detail/sourceText.ts";
+import { Reviewed } from "../decide/Reviewed.tsx";
+import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
+
+// 審查的「退回」：送既有的 step-back 事件，退到上一個標籤。沒有上一個就不畫。
+function DockStepBack({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
+  const { pending, error, send } = useSend(onDone);
+  const target = stepBackOf(task);
+  if (SHOWCASE || target === null) return null;
+  return (
+    <div className="dock-step-back">
+      <Button type="button" variant="default" disabled={pending} onClick={() => void send(`/api/tasks/${task.number}/step-back`, target)}>
+        退回
+      </Button>
+      <SendStatus pending={pending} error={error} />
+    </div>
+  );
+}
 
 const openPulls = (t: Task): PullRequest[] => t.pulls.filter((p) => p.state === "open");
 
@@ -14,14 +33,18 @@ const openPulls = (t: Task): PullRequest[] => t.pulls.filter((p) => p.state === 
 // 只放決定的按鈕。很少用的動作在右欄 OtherActions。
 export function ActionDock({
   task,
+  parent,
   onDone,
 }: {
   task: Task;
+  // 子任務沿用主任務的模式，判「看過了」要不要出現時用。
+  parent?: Task | null;
   // 規格站的核准在 SpecBar，這兩個不再用；留著讓呼叫的一側不用改。
   spec?: SpecState;
   onSpecDone?: () => void;
   onDone?: () => void;
 }): ReactNode {
+  const settings = useGateSettingsContext();
   const box = task.place?.box ?? null;
   const done = onDone ? { onDone } : {};
   const pulls = openPulls(task);
@@ -30,19 +53,32 @@ export function ActionDock({
     // 規格站的核准與退回在 SpecBar（規格站只有一組）。
     body = null;
   } else if (box === "審查關卡") {
-    body = pulls.length === 0 ? <MText>沒有開著的 PR</MText> : pulls.map((p) => <ReviewPanel key={p.number} pull={p} {...done} />);
-  } else if (box === "驗證關卡") {
+    // 看過了與退回送的是既有的事件（reviewed、step-back），不新增種類。
     body =
       pulls.length === 0 ? (
         <MText>沒有開著的 PR</MText>
       ) : (
-        pulls.map((p) =>
-          p.evidence === null ? (
-            <MText key={p.number} className="dock-no-evidence">{`PR #${p.number}：沒有證據，不能合併`}</MText>
-          ) : (
-            <Merge key={p.number} task={task} pull={p} {...done} />
-          ),
-        )
+        <>
+          <Reviewed task={task} parent={parent ?? null} settings={settings} {...done} />
+          <DockStepBack task={task} {...done} />
+        </>
+      );
+  } else if (box === "驗證關卡") {
+    // 合併與退回：退回送既有的 step-back 事件，不新增種類。
+    body =
+      pulls.length === 0 ? (
+        <MText>沒有開著的 PR</MText>
+      ) : (
+        <>
+          {pulls.map((p) =>
+            p.evidence === null ? (
+              <MText key={p.number} className="dock-no-evidence">{`PR #${p.number}：沒有證據，不能合併`}</MText>
+            ) : (
+              <Merge key={p.number} task={task} pull={p} {...done} />
+            ),
+          )}
+          <DockStepBack task={task} {...done} />
+        </>
       );
   } else if (box === "待補充" || box === "待裁決") {
     const from = sourceText(task);

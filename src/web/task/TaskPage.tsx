@@ -30,7 +30,12 @@ import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
 import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
+import { ReadingToc } from "./ReadingToc.tsx";
+
+// 有浮動目錄的步驟：內文、需求、設計、實作、審查。
+const TOC_STEPS: ReadonlySet<StepKey> = new Set<StepKey>(["body", "spec-requirements", "spec-design", "implement", "review"]);
 import { stationOfStep } from "./stepHref.ts";
+import { specDocStep, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
 import { ThreeColHead } from "./ThreeColHead.tsx";
@@ -39,7 +44,7 @@ import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Body } from "./stations/Body.tsx";
 import { Triage } from "./stations/Triage.tsx";
-import { StationFoot } from "./StationFoot.tsx";
+import { triageAvailable } from "../actions/Triage.tsx";
 import { RunView } from "./run/RunView.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
 import { FailedRunLink } from "./run/FailedRunLink.tsx";
@@ -232,11 +237,17 @@ function TaskPageBody({
 
   const specFiles = spec.phase === "loaded" ? spec.feature : spec.phase === "loading" || spec.phase === "idle" ? "loading" : null;
   // 依種類列步驟要等「子任務」步驟的內容接上（第 5 塊）才套用，這一塊先全部列。
-  const steps = useMemo(() => taskSteps(task, parent, kids, specFiles, now, "unknown"), [task, parent, kids, specFiles, now]);
+  const steps = useMemo(
+    () => taskSteps(task, parent, kids, specFiles, now, "unknown", { specTitle: true }),
+    [task, parent, kids, specFiles, now],
+  );
+  const specFeature = spec.phase === "loaded" ? spec.feature : null;
+  // 規格有四份可點時，「規格」是標題。舊網址 spec 與跟隨走到規格，都換成其中一份。
+  const docsListed = steps.some((s) => s.key === "spec-requirements");
 
   // 選中的步驟由網址決定。沒帶、認不得、指到不能選的步驟，都開現在的站。
   const requested = station !== null && station !== "unknown" ? steps.find((s) => s.key === station) : undefined;
-  const requestedOk = requested !== undefined && requested.selectable;
+  const requestedOk = station === "spec" ? docsListed : requested !== undefined && requested.selectable;
   // 網址不帶站也沒有 run 段就是跟隨中：顯示正在進行的站，網址不動。
   const filled = useDraftFilled();
   const follow = useFollow({
@@ -249,14 +260,20 @@ function TaskPageBody({
     closed: task.place === null,
     requestedOk,
   });
-  const selected: StepKey = follow.following ? follow.shown : requestedOk ? (station as StepKey) : current;
+  const picked: StepKey = follow.following ? follow.shown : requestedOk ? (station as StepKey) : current;
+  const selected: StepKey =
+    picked === "spec" && docsListed ? specDocStep(specFeature, !follow.following && station === "spec" ? "url" : "follow") : picked;
   const selectedStation = stationOfStep(selected);
+  // 工人失敗的執行紀錄連結放在正在寫的那一份上面；規格以外的站照舊。
+  const failedLinkHere =
+    selectedStation === states.current && (selectedStation !== "spec" || !docsListed || selected === (writingStep(specFeature) ?? specDocStep(specFeature, "follow")));
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
 
   const select = (key: StepKey): void => {
-    if (key === current) follow.follow();
+    // 現在在規格：點它預設開的那一份，等於點現在的站。
+    if (key === current || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
     else if (key !== selected || run !== undefined) follow.pause(key);
   };
 
@@ -275,13 +292,14 @@ function TaskPageBody({
             <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
           </nav>
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+            {run === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selectedStation === null ? (
               <Body task={task} relation={relation} />
             ) : (
               <>
-              {selectedStation === states.current ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
+              {failedLinkHere ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
               <Panel
                 station={selectedStation}
                 doc={DOC_OF_STEP[selected] ?? null}
@@ -305,7 +323,6 @@ function TaskPageBody({
           </ReadingScope>
           <InfoToggle>
             <InfoRail
-              toc={toc}
               task={task}
               tasks={tasks}
               relation={relation}
@@ -365,7 +382,7 @@ function Panel({
         <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
         {station === waitingStation ? (
           <div className="station-decide" data-part="decide">
-            <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} />
+            <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} />
           </div>
         ) : null}
       </>
@@ -384,18 +401,18 @@ function Panel({
       );
     const waitingHere = station === waitingStation;
     // 分辨等你回答時，問題、回答框在 Triage 自己的最上面，按鈕在最下面，這裡不再放問你什麼與底部列。
-    const triageOwns = station === "triage" && asksInTriage;
+    // 回答區回傳空的時候（狀態標籤不是剛好一個、任務有異常），底部列照舊放，才看得到為什麼不能按。
+    const triageOwns = station === "triage" && asksInTriage && triageAvailable(task);
     return (
       <>
         {waitingHere && !triageOwns ? <Ask task={task} /> : null}
         {body}
-        <StationFoot station={task.line.stations.find((s) => s.station === stationOfKey(station))} />
-        {waitingHere && !triageOwns ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null}
+        {waitingHere && !triageOwns ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
   }
   const waiting = station === waitingStation;
-  const dock = waiting ? <ActionDock task={task} spec={spec} onSpecDone={onSpecDone} /> : null;
+  const dock = waiting ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null;
   if (station === "spec") {
     return (
       <>
@@ -407,7 +424,7 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} waiting={waiting} repo={repo} />
+        <Review task={task} repo={repo} />
         {dock}
       </>
     );
@@ -415,7 +432,7 @@ function Panel({
   if (station === "verify") {
     return (
       <>
-        <Verify task={task} waiting={waiting} />
+        <Verify task={task} repo={repo} />
         {dock}
       </>
     );
