@@ -133,6 +133,22 @@ describe("ActionDock 不再放其他動作", () => {
     expect(String((call as unknown[])[0])).toBe("/api/tasks/7/step-back");
   });
 
+  it("審查退回有原因欄，原因進 body（#2216）", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const host = await mountWithSettings(task("審查關卡", "fac-review-clean", { pulls: [pull()] }), f);
+    const ta = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="退回原因"]');
+    expect(ta).not.toBeNull();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, "第二點不對");
+      ta!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const back = [...host.querySelectorAll("button")].find((b) => (b.textContent ?? "").startsWith("退回"))!;
+    await act(async () => back.click());
+    const call = f.mock.calls.find((c) => String((c as unknown[])[0]).includes("/step-back")) as unknown[];
+    const sent = JSON.parse(String((call[1] as { body: string }).body)) as { body?: string };
+    expect(sent.body ?? "").toContain("第二點不對");
+  });
+
   it("驗證沒有證據：文字不變，不畫合併", async () => {
     const host = await mount(task("驗證關卡", "fac-in-pr", { pulls: [pull()] }));
     expect(host.textContent).toContain("PR #9：沒有證據，不能合併");

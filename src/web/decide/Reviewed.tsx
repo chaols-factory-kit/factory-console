@@ -4,6 +4,9 @@ import { effective, REVIEW_GATE } from "../../shared/effective.ts";
 import type { EventResult, GateSettings, Task } from "../../shared/model.ts";
 import { reloadPage } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
+import { reviewDocs, reviewScope } from "../article-annotate/gateDoc.ts";
+import { approveBlock } from "../article-annotate/submit.ts";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 
@@ -29,6 +32,9 @@ export function Reviewed(props: {
   const onDone = props.onDone ?? reloadPage;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 這一筆任務的審查標註；有就擋「看過了」，要先退回或刪掉
+  const ann = useAnnotationSubmit(reviewScope(props.task.number), reviewDocs(props.task));
+  const annBlock = approveBlock(ann.count, "看過了");
   if (SHOWCASE || !needsReviewed(props.task, props.settings, props.parent) || props.settings === null) return null;
   const label = props.settings.reviewed_label;
 
@@ -43,7 +49,8 @@ export function Reviewed(props: {
 
   return (
     <div className="decide-reviewed" data-block="reviewed">
-      <Button variant="default" disabled={pending} onClick={() => void press()}>看過了</Button>
+      <Button variant="default" disabled={pending || annBlock !== null} onClick={() => void press()}>看過了</Button>
+      {annBlock !== null ? <Text size="sm" role="status">{annBlock}</Text> : null}
       <Text size="sm">
         會在 #{props.task.number} 貼 {label}，不動狀態標籤。派工下一次排任務時派<StationName box="驗證">站</StationName>。
       </Text>

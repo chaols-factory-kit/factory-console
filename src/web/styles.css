@@ -5363,3 +5363,54 @@ svg.tabler-icon {
   max-height: 12rem;
   overflow: auto;
 }
+
+/* 文章標註（article-annotate）：黃底、藍底、卡片、浮出鈕。畫面稿在 docs/design/article-annotate/ */
+.annotate-host {
+  position: relative;
+}
+::highlight(notes) {
+  background: light-dark(#ffec99, #5c4a00);
+}
+::highlight(pick) {
+  background: light-dark(#a5d8ff, #1c5a8c);
+}
+::highlight(active) {
+  background: light-dark(#ffd43b, #8a6d00);
+}
+.annotate-add {
+  font-weight: 700;
+  background: var(--mantine-color-text);
+  color: var(--mantine-color-body);
+}
+.annotate-card {
+  position: absolute;
+  z-index: 4;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  box-shadow: 0 4px 18px #0004;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.annotate-note,
+.annotate-quote {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.annotate-stale,
+.annotate-quote {
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.annotate-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.annotate-stale-list {
+  margin: 8px 0 0;
+}

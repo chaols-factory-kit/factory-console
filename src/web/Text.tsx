@@ -1,5 +1,5 @@
-import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId } from "react";
-import Markdown from "react-markdown";
+import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId, useMemo } from "react";
+import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
@@ -48,13 +48,38 @@ const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks];
 const isMermaid = (el: unknown): el is ReactElement<{ className?: string; children?: ReactNode }> =>
   isValidElement(el) && /\blanguage-mermaid\b/.test((el.props as { className?: string }).className ?? "");
 
-function heading(level: 1 | 2 | 3 | 4 | 5 | 6) {
+// 原文行標記：lineMarks 開著時，區塊元素帶 data-src="起行-迄行"（1 起算、含頭含尾）。
+interface HastNode {
+  type?: string;
+  tagName?: string;
+  position?: { start: { line: number }; end: { line: number } };
+  children?: HastNode[];
+}
+type Marked = { "data-src"?: string };
+
+function srcAttr(node: HastNode | undefined, on: boolean, ownOnly = false, off = 0): Marked {
+  const pos = node?.position;
+  if (!on || !pos) return {};
+  let end = pos.end.line;
+  if (ownOnly) {
+    // 清單項：巢狀清單另有自己的標記，這一項只算到巢狀清單之前
+    const nested = node?.children?.find((c) => c.type === "element" && (c.tagName === "ul" || c.tagName === "ol"));
+    if (nested?.position) end = Math.max(pos.start.line, Math.min(end, nested.position.start.line - 1));
+  }
+  return { "data-src": `${pos.start.line + off}-${end + off}` };
+}
+
+function heading(level: 1 | 2 | 3 | 4 | 5 | 6, marks: boolean, off = 0) {
   const Tag = `h${level}` as const;
-  return ({ children: kids }: { children?: ReactNode }): ReactNode => {
+  return ({ children: kids, node }: { children?: ReactNode; node?: HastNode }): ReactNode => {
     const text = Children.toArray(kids)
       .filter((k) => typeof k === "string")
       .join("");
-    return <Tag id={text === "" ? undefined : headingId(text)}>{kids}</Tag>;
+    return (
+      <Tag id={text === "" ? undefined : headingId(text)} {...srcAttr(node, marks, false, off)}>
+        {kids}
+      </Tag>
+    );
   };
 }
 
@@ -80,26 +105,59 @@ export function Text({
   spec,
   shortPaths = false,
   taskLinks = false,
+  lineMarks = false,
+  lineOffset = 0,
 }: {
   children: string;
   pull?: number;
   spec?: boolean;
   shortPaths?: boolean;
   taskLinks?: boolean;
+  /** 區塊元素帶 data-src（原文起訖行），給選字標註用。預設不開，輸出不變。 */
+  lineMarks?: boolean;
+  /** 這一段文字在整份文章的第幾行之後。文章分段畫的時候，行號才對得到整份。預設 0。 */
+  lineOffset?: number;
 }): ReactNode {
   const clobberPrefix = `${useId()}-`;
-  return (
-    <div className="text">
-      <Markdown
-        remarkRehypeOptions={{ clobberPrefix }}
-        remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
-        components={{
+  // components 的函式每次 render 都換新的，React 會當成不同元件、把 DOM 拆掉重放，使用者選的字就沒了。
+  // 所以只在它真的吃到的參數變了才重造。
+  const components = useMemo((): Components => {
+  const marks = lineMarks
+    ? {
+        p: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => <p {...srcAttr(node, true, false, lineOffset)}>{kids}</p>,
+        blockquote: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
+          <blockquote {...srcAttr(node, true, false, lineOffset)}>{kids}</blockquote>
+        ),
+        tr: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
+          <tr {...srcAttr(node, true, false, lineOffset)}>{kids}</tr>
+        ),
+        ...(spec
+          ? {}
+          : {
+              h1: heading(1, true, lineOffset),
+              h3: heading(3, true, lineOffset),
+              h4: heading(4, true, lineOffset),
+              h5: heading(5, true, lineOffset),
+              h6: heading(6, true, lineOffset),
+            }),
+      }
+    : {};
+  return {
+          ...marks,
           ...(spec
-            ? { h1: heading(1), h2: heading(2), h3: heading(3), h4: heading(4) }
+            ? {
+                h1: heading(1, lineMarks, lineOffset),
+                h2: heading(2, lineMarks, lineOffset),
+                h3: heading(3, lineMarks, lineOffset),
+                h4: heading(4, lineMarks, lineOffset),
+                ...(lineMarks ? { h5: heading(5, true, lineOffset), h6: heading(6, true, lineOffset) } : {}),
+              }
             : {
                 // 註腳標題的 id 是固定的 footnote-label，不吃 clobberPrefix。加前綴才不會在同一頁撞。
-                h2: ({ id, children: kids }: { id?: string; children?: ReactNode }) => (
-                  <h2 id={id === "footnote-label" ? `${clobberPrefix}footnote-label` : id}>{kids}</h2>
+                h2: ({ id, children: kids, node }: { id?: string; children?: ReactNode; node?: HastNode }) => (
+                  <h2 id={id === "footnote-label" ? `${clobberPrefix}footnote-label` : id} {...srcAttr(node, lineMarks, false, lineOffset)}>
+                    {kids}
+                  </h2>
                 ),
               }),
           section: ({ children: kids, node: _node, ...attrs }) => {
@@ -124,7 +182,8 @@ export function Text({
                 ),
               }
             : {}),
-          li: ({ className, children: kids, node: _node, ...attrs }) => {
+          li: ({ className, children: kids, node, ...rest }) => {
+            const attrs = { ...rest, ...srcAttr(node as HastNode | undefined, lineMarks, true, lineOffset) };
             const all = Children.toArray(kids);
             const isTask = /\btask-list-item\b/.test(className ?? "");
             const input = all.find((k) => isValidElement(k) && k.type === "input") as ReactElement<{ checked?: boolean }> | undefined;
@@ -173,7 +232,14 @@ export function Text({
               </a>
             );
           },
-        }}
+  };
+  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix]);
+  return (
+    <div className="text">
+      <Markdown
+        remarkRehypeOptions={{ clobberPrefix }}
+        remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
+        components={components}
       >
         {children}
       </Markdown>

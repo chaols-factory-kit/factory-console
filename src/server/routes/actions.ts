@@ -191,6 +191,9 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     const from = str(body.from);
     const to = str(body.to);
     if (!from || !to) return fail("缺少從哪個標籤退回哪個標籤");
+    // body 選填。沒帶就照舊；帶了不是字串回失敗；去頭尾空白後有字才先留言。
+    if (body.body !== undefined && typeof body.body !== "string") return fail("body 要是字串");
+    const text = (body.body as string | undefined)?.trim() ?? "";
     const task = await freshTask(c, null);
     if (!isTask(task)) return task;
     if (task.line.anomaly) return fail("這筆任務異常，不能退回");
@@ -199,6 +202,11 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     const previous = task.line.previous_state;
     if (previous === null) return fail("這筆任務沒有上一個狀態標籤");
     if (from !== current || to !== previous) return fail(STALE);
+    // 先留言。留言失敗就直接回那個失敗，不換標籤。
+    if (text !== "") {
+      const commented = await writer.postComment(events, { issue: task.number, body: text });
+      if (!commented.ok) return commented;
+    }
     return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add: previous, remove: current });
   });
 

@@ -285,7 +285,7 @@ export function MobileSpec({
       {done ? <p role="status">成功：已送出</p> : null}
       {stale ? <p role="alert">文件在你打開之後被改過，已重新載入，請重讀</p> : null}
       <article className="m-doc" aria-label={`${tab}.md 全文`}>
-        <SpecDocs feature={feature} narrow tab={tab} onTab={setPicked} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
+        <SpecDocs feature={feature} narrow annotate tab={tab} onTab={setPicked} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
       </article>
       {done ? null : <SpecBar feature={feature} viewing={tab} onView={setPicked} onDone={() => void onDone()} />}
     </section>
