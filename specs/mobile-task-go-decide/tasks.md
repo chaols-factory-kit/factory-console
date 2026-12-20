@@ -1,7 +1,7 @@
 # 實作任務 — mobile-task-go-decide
 
-- [ ] 1. A. 去決定按鈕
-- [ ] 1.1 手機任務頁頂端放「去決定」連結
+- [x] 1. A. 去決定按鈕
+- [x] 1.1 手機任務頁頂端放「去決定」連結
   - 在 `MobileTaskHead.tsx` 多收 `specs: SpecRef[]`，在 `m-task-head-line` 之下畫 `<a>`：主字「去決定」，小字 `kindText(r)`，`href` 是 `resolve(task, specs).href`
   - 顯示條件：`task.state !== "closed"`、`task.line.waiting.length > 0`、`resolve` 的 `kind` 不是 `other`；三個都成立才畫
   - 在 `MobileTask.tsx` 把 `specs` 傳給 `MobileTaskHead`

@@ -12,6 +12,7 @@ import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
+import { kindText, resolve, type SpecRef } from "./MobileHome.tsx";
 
 const mobileHref = (n: number): string => `#/m/task/${n}`;
 
@@ -56,8 +57,11 @@ export function MobileTaskHead({
   status,
   onStatus,
   moved,
+  specs,
 }: {
   task: Task;
+  // 規格清單：「去決定」的連結用，跟首頁卡片同一個 resolve。
+  specs: SpecRef[];
   tasks: Task[];
   relation: RelationView | undefined;
   relations: RelationsState;
@@ -71,6 +75,8 @@ export function MobileTaskHead({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
+  const resolved = task.state !== "closed" && task.line.waiting.length > 0 ? resolve(task, specs) : null;
+  const go = resolved !== null && resolved.kind !== "other" ? resolved : null;
   return (
     <header className="m-task-head" data-part="task-head" aria-label="頂端">
       <h2 className="m-task-title">
@@ -86,6 +92,12 @@ export function MobileTaskHead({
           {status}
         </UnstyledButton>
       </div>
+      {go === null ? null : (
+        <a className="m-task-go" data-part="go-decide" href={go.href}>
+          <span className="m-task-go-main">去決定</span>
+          <span className="m-task-go-sub">{kindText(go)}</span>
+        </a>
+      )}
       {SHOWCASE || !task.cached_at ? null : (
         // 電腦版同一句同一個條件。平常不寫。
         <p className="m-task-cache" role="status">

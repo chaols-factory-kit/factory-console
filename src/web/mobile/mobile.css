@@ -956,6 +956,30 @@ button.m-status-card {
   overflow-wrap: anywhere;
 }
 
+/* 頂端「去決定」：整條寬度的主按鈕，小字窄了折行。 */
+.m-task-go {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: var(--mantine-color-violet-filled);
+  color: #fff;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.m-task-go-main {
+  font-weight: 700;
+}
+
+.m-task-go-sub {
+  font-size: 0.85em;
+}
+
 .m-task-cache {
   margin: 4px 0;
 }
