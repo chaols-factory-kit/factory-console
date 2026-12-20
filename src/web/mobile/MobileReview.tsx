@@ -3,9 +3,12 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { GateSettings, PullRequest, Task } from "../../shared/model.ts";
 import { riskCell } from "../actions/Review.tsx";
 import { SendStatus, useSend } from "../actions/common.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { reviewDoc, reviewDocs, reviewScope } from "../article-annotate/gateDoc.ts";
+import { approveBlock } from "../article-annotate/submit.ts";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { needsReviewed } from "../decide/Reviewed.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
-import { Text } from "../Text.tsx";
 import { needsDiffRead } from "./gateRules.ts";
 import { MobileGateHead } from "./MobileGateHead.tsx";
 import { MobileStepBack } from "./MobileStepBack.tsx";
@@ -75,11 +78,13 @@ function ChangedFiles({ pull }: { pull: PullRequest }): ReactNode {
 
 function PullSection({
   pull,
+  taskNumber,
   stale,
   disabled,
   mark,
 }: {
   pull: PullRequest;
+  taskNumber: number;
   stale: boolean;
   disabled: boolean;
   mark: (key: string, busy: boolean) => void;
@@ -122,7 +127,7 @@ function PullSection({
       ) : (
         <>
           {cell !== null ? <p className="risk-cell">{cell}</p> : null}
-          <Text pull={pull.number}>{rest}</Text>
+          <AnnotatableText doc={reviewDoc(pull.number)} markdown={rest} scope={reviewScope(taskNumber)} textProps={{ pull: pull.number }} mobile />
         </>
       )}
       <ChangedFiles pull={pull} />
@@ -172,6 +177,8 @@ export function MobileReview({
     mark("reviewed", seenSend.pending);
   }, [mark, seenSend.pending]);
   const anyBusy = Object.values(busy).some(Boolean);
+  const ann = useAnnotationSubmit(reviewScope(task.number), reviewDocs(task));
+  const annBlock = approveBlock(ann.count, "看過了");
 
   const pulls = task.pulls.filter((p) => p.state === "open");
   const off = needsDiffRead(task);
@@ -189,15 +196,16 @@ export function MobileReview({
           </p>
         ) : (
           <div className="m-review-reviewed">
-            <Button type="button" disabled={anyBusy} onClick={() => void seenSend.send(`/api/tasks/${task.number}/reviewed`, { seen: loaded })}>
+            <Button type="button" disabled={anyBusy || annBlock !== null} onClick={() => void seenSend.send(`/api/tasks/${task.number}/reviewed`, { seen: loaded })}>
               看過了
             </Button>
+            {annBlock !== null ? <p role="status">{annBlock}</p> : null}
             <SendStatus pending={seenSend.pending} error={seenSend.error} />
           </div>
         )
       ) : null}
       {pulls.map((p) => (
-        <PullSection key={p.number} pull={p} stale={stale} disabled={anyBusy} mark={mark} />
+        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={stale} disabled={anyBusy} mark={mark} />
       ))}
       <MobileStepBack task={task} disabled={anyBusy} onBusy={markBack} />
     </div>

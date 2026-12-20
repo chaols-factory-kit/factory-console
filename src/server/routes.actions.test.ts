@@ -422,6 +422,50 @@ describe("POST /api/tasks/:number/step-back", () => {
     expect((await t.post("/api/tasks/9999/step-back", { from: "a", to: "b" })).json.ok).toBe(false);
     expect(t.writes()).toHaveLength(0);
   });
+
+  it("有 body：先留言，再換標籤，都在這一筆", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/112/step-back", { from: "fac-ready", to: "fac-review-flagged", body: " 第二點要改 " });
+    expect(r.json.ok).toBe(true);
+    const w = t.writes();
+    expect(w.map((c) => c.route)).toEqual([COMMENT_ROUTE, LABELS_ROUTE, REMOVE_ROUTE]);
+    expect(w[0]!.params.body).toBe("第二點要改");
+    expect(w[1]!.params.labels).toEqual(["fac-review-flagged"]);
+    expect(w[2]!.params.name).toBe("fac-ready");
+    expect(w.every((c) => c.params.issue_number === 112)).toBe(true);
+  });
+
+  it("body 沒帶、空字串或全空白：只換標籤", async () => {
+    for (const extra of [{}, { body: "" }, { body: "  \n " }]) {
+      const t = make();
+      const r = await t.post("/api/tasks/112/step-back", { from: "fac-ready", to: "fac-review-flagged", ...extra });
+      expect(r.json.ok).toBe(true);
+      expect(t.writes().map((c) => c.route)).toEqual([LABELS_ROUTE, REMOVE_ROUTE]);
+    }
+  });
+
+  it("留言失敗：回失敗，換標籤的呼叫次數是 0", async () => {
+    const t = make({ failRoutes: [COMMENT_ROUTE] });
+    const r = await t.post("/api/tasks/112/step-back", { from: "fac-ready", to: "fac-review-flagged", body: "x" });
+    expect(r.json.ok).toBe(false);
+    expect(t.writes().map((c) => c.route)).toEqual([COMMENT_ROUTE]);
+  });
+
+  it("body 不是字串：回失敗，不送", async () => {
+    for (const body of [5, null, ["x"], { a: 1 }, true]) {
+      const t = make();
+      const r = await t.post("/api/tasks/112/step-back", { from: "fac-ready", to: "fac-review-flagged", body });
+      expect(r.json.ok).toBe(false);
+      expect(t.writes()).toHaveLength(0);
+    }
+  });
+
+  it("有 body 但原有的檢查不過：不留言", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/112/step-back", { from: "fac-ready", to: "fac-triage", body: "x" });
+    expect(r.json.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
 });
 
 const ISSUE_ROUTE = "PATCH /repos/{owner}/{repo}/issues/{issue_number}";

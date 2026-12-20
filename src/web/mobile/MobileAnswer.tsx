@@ -2,10 +2,13 @@ import { Button, NativeSelect, Textarea } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import type { EventResult, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
-import { ChoiceQuestions, questionsBody, type Picks } from "../actions/ChoiceQuestions.tsx";
-import { parseDecision, parseQuestions, type Question } from "../actions/decision.ts";
+import { ArticleQuestion } from "../actions/ArticleQuestion.tsx";
+import { OWN, questionsBody, type Owns, type Picks } from "../actions/ChoiceQuestions.tsx";
+import { decisionQuestions, inlineQuestions, latestQuestion, parseDecision, parseQuestions } from "../actions/decision.ts";
 import { DECISION_OPTIONS, decisionBody } from "../actions/Triage.tsx";
 import { Text } from "../Text.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { StationName } from "../icons/StationName.tsx";
@@ -18,7 +21,7 @@ import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 // 任務內文與提問是別人寫的，一律當文字節點放。
 export function lastQuestion(task: Task): { body: string; at: string } | null {
   const station = task.line.stations.find((s) => s.station === "分辨");
-  const last = station?.comments.at(-1);
+  const last = latestQuestion(station?.comments ?? []);
   return last ? { body: last.body, at: last.at } : null;
 }
 
@@ -72,13 +75,17 @@ export function MobileAnswer({
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<EventResult | null>(null);
   const [picks, setPicks] = useState<Picks>({});
+  const [owns, setOwns] = useState<Owns>({});
   const current = task?.status_labels[0] ?? "";
   const options = RETRIAGE_LABELS.filter((l) => l !== current);
   const [to, setTo] = useState<string>("");
   const chosen = options.includes(to) ? to : (options[0] ?? "");
   const askBody = useMemo(() => (task === null ? null : (lastQuestion(task)?.body ?? null)), [task]);
-  const questions = useMemo(() => (askBody === null ? [] : parseQuestions(askBody)), [askBody]);
+  const questions = useMemo(() => (askBody === null ? [] : inlineQuestions(parseQuestions(askBody))), [askBody]);
   const decision = useMemo(() => (task === null ? null : parseDecision(task)), [task]);
+  const decided = useMemo(() => (decision === null ? [] : decisionQuestions(decision)), [decision]);
+  const scope = { task: task?.number ?? 0, station: task?.status_labels[0] === "fac-needs-decision" ? "待裁決" : "分辨" };
+  const ann = useAnnotationSubmit(scope, ["triage"]);
 
   if (SHOWCASE) return null;
   const bar = banners === undefined ? null : <MobileBanners {...banners} />;
@@ -109,18 +116,29 @@ export function MobileAnswer({
   const shown = decision === null ? null : (decision.question ?? decision.source?.body ?? null);
 
   // 待補充：每題單選。待裁決：只有一題，用同一個元件。
-  const decisionQuestions: Question[] =
-    decision === null || decision.options.length === 0
-      ? []
-      : [{ title: "", body: decision.question ?? "", options: decision.options, recommended: decision.recommended }];
-  const asked = deciding ? decisionQuestions : questions;
+  const asked = deciding ? decided : questions;
   const choosing = asked.some((q) => q.options.length > 0);
-  const body = choosing ? (deciding ? decisionBody(true, picks[0] ?? null, asked[0]?.options.find((o) => o.id === picks[0])?.text ?? null, text) : questionsBody(asked, picks, text)) : text.trim();
+  const inline = choosing && !parked;
+  const decideBody = decisionBody(
+    true,
+    picks[0] ?? null,
+    asked[0]?.options.find((o) => o.id === picks[0])?.text ?? null,
+    picks[0] === OWN ? (owns[0] ?? "") : text,
+  );
+  const body = choosing ? (deciding ? decideBody : questionsBody(asked, picks, owns, text)) : text.trim();
   const needChoice = choosing && body === "";
 
-  const run = async (path: string, payload: unknown): Promise<void> => {
+  // 沒有標註時 sent 就是原本的字，一個字不動
+  const sent = body.trim() === "" ? (choosing ? body : text) : ann.build(choosing ? body : text);
+  const st = ann.state(sent);
+  const annotate = { scope, mobile: true };
+
+  const run = async (path: string, payload: unknown, answered = false): Promise<void> => {
     setResult(null);
-    setResult(await sendAction(path, payload, { onPending: setPending }));
+    const r = await sendAction(path, payload, { onPending: setPending });
+    // 送出成功才清草稿；失敗原樣顯示，草稿留著
+    if (r.ok && answered) ann.clear();
+    setResult(r);
   };
   const submit = (): void => {
     if (body.trim() === "") {
@@ -128,21 +146,22 @@ export function MobileAnswer({
       return;
     }
     setHint(false);
-    void run(`/api/tasks/${task.number}/answer`, { body: choosing ? body : text, seen: task.status_labels });
+    void run(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }, true);
   };
   const answerBox = (
     <div>
-      {choosing ? <ChoiceQuestions questions={asked} value={picks} onChange={setPicks} /> : null}
       <Textarea
-        label={choosing ? "補充說明（可以不填）" : "回答"}
+        aria-label={choosing ? "補充說明" : "回答"}
+        placeholder={choosing ? "補充說明" : "回答"}
         className="m-answer-input"
         value={text}
         onChange={(e) => setText(e.currentTarget.value)}
       />
       {hint && !choosing ? <p role="alert">要填回答</p> : null}
       {needChoice ? <p role="alert">每一題都要選一個</p> : null}
-      <Button type="button" disabled={pending || needChoice} onClick={submit}>
-        送出回答
+      {st.hint ? <p role="alert">{st.hint}</p> : null}
+      <Button type="button" disabled={pending || needChoice || st.disabled} onClick={submit}>
+        {st.label ?? "送出回答"}
       </Button>
     </div>
   );
@@ -166,7 +185,19 @@ export function MobileAnswer({
             <p>找不到題目</p>
           ) : (
             <div className="m-text">
-              <Text>{shown}</Text>
+              {inline ? (
+                <ArticleQuestion
+                  markdown={shown}
+                  questions={asked}
+                  picks={picks}
+                  owns={owns}
+                  onPicks={setPicks}
+                  onOwns={setOwns}
+                  annotate={annotate}
+                />
+              ) : (
+                <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile />
+              )}
             </div>
           )}
         </>
@@ -181,7 +212,19 @@ export function MobileAnswer({
             <>
               <p className="m-ask-at">{formatTime(question.at)}</p>
               <div className="m-text">
-                <Text>{question.body}</Text>
+                {inline ? (
+                  <ArticleQuestion
+                    markdown={question.body}
+                    questions={asked}
+                    picks={picks}
+                    owns={owns}
+                    onPicks={setPicks}
+                    onOwns={setOwns}
+                    annotate={annotate}
+                  />
+                ) : (
+                  <AnnotatableText doc="triage" markdown={question.body} scope={scope} mobile />
+                )}
               </div>
             </>
           )}

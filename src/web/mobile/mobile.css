@@ -427,12 +427,9 @@ a.m-card:focus-visible {
   margin-top: 12px;
 }
 
-/* 每題一個框，選項整塊可點，長字在卡片內換行。 */
+/* 選項內嵌在文章裡，選項整塊可點，長字在卡片內換行。 */
 .m-shell .choice-question {
-  border: 1px solid #ced4da;
-  border-radius: 8px;
-  padding: 12px;
-  margin: 12px 0;
+  margin: 8px 0;
 }
 .m-shell .choice-question label {
   overflow-wrap: anywhere;
@@ -1481,4 +1478,35 @@ button.m-status-card {
   display: inline-flex;
   align-items: center;
   min-height: 48px;
+}
+
+/* 文章標註：手機選句。見 specs/article-annotate/design.md 6.6
+   文章根元素的 user-select: none 由 useSentenceMode 只在手機設（行內樣式）。
+   這裡不能全域設，電腦要能用滑鼠選字。 */
+.annotate-root textarea,
+.annotate-root input[type="text"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.annotate-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+  box-shadow: 0 -2px 12px #0003;
+}
+
+.annotate-bar button {
+  min-height: 48px;
+}
+
+.annotate-bar-add {
+  flex: 1;
+  font-weight: 700;
 }

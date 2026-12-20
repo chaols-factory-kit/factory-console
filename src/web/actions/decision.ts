@@ -104,28 +104,91 @@ export interface Question {
   body: string;
   options: DecisionOption[];
   recommended: string | null;
+  // 選項那一段連續行，[start, end)，行號相對於整份留言。沒有選項是 null。
+  // 選填：別處手寫的 Question 不用跟著改，缺值當 null。
+  optionLines?: [number, number] | null;
 }
 
 const QUESTION_HEADING = /^\s{0,3}(#{1,6})\s+((?:選項|題)\s*\d+.*)$/;
 
-function buildQuestion(title: string, body: string): Question {
+function isOptionRow(line: string): boolean {
+  const t = line.trim();
+  if (t.startsWith("|")) {
+    const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map(plain);
+    if (cells.every((c) => /^:?-+:?$/.test(c))) return false;
+    return cells.length >= 2 && CODE.test(cells[0]);
+  }
+  return LIST_ITEM.test(line);
+}
+
+// 第一段連續的選項行（表格含表頭與分隔列，或連續清單項）。回傳 [start, end) 相對於 lines。
+function findOptionRun(lines: string[]): [number, number] | null {
+  let i = 0;
+  while (i < lines.length) {
+    const kind = lines[i].trim().startsWith("|") ? "table" : LIST_ITEM.test(lines[i]) ? "list" : null;
+    if (kind === null) {
+      i++;
+      continue;
+    }
+    let j = i;
+    let hasOption = false;
+    while (j < lines.length) {
+      const k = lines[j].trim().startsWith("|") ? "table" : LIST_ITEM.test(lines[j]) ? "list" : null;
+      if (k !== kind) break;
+      if (isOptionRow(lines[j])) hasOption = true;
+      j++;
+    }
+    if (hasOption) return [i, j];
+    i = j;
+  }
+  return null;
+}
+
+function buildQuestion(title: string, bodyLines: string[], offset: number): Question {
+  const body = bodyLines.join("\n").trim();
   const options = parseOptions(body);
-  return { title, body, options, recommended: findRecommended(body, options) };
+  const run = options.length > 0 ? findOptionRun(bodyLines) : null;
+  const optionLines: [number, number] | null = run ? [run[0] + offset, run[1] + offset] : null;
+  return { title, body, options, recommended: findRecommended(body, options), optionLines };
+}
+
+// 同 splitQuestion，但回傳題目區在行陣列裡的範圍 [from, to)，不 trim。
+function questionRange(lines: string[]): [number, number] | null {
+  let start = -1;
+  let level = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const m = HEADING.exec(lines[i]);
+    if (m && m[2].includes("要廠主決定")) {
+      start = i;
+      level = m[1].length;
+    }
+  }
+  if (start < 0) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    const m = HEADING.exec(lines[i]);
+    if (m && m[1].length <= level) {
+      end = i;
+      break;
+    }
+  }
+  return [start + 1, end];
 }
 
 // 提問留言拆成多題。每題內重用 parseOptions 與 findRecommended，代號只在這一題內有意義。
 // 規則見 specs/answer-choice-controls/design.md 6.1。
 export function parseQuestions(markdown: string): Question[] {
   if (markdown.trim() === "") return [];
-  const { question } = splitQuestion(markdown);
-  const scope = question ?? markdown.trim();
-  const lines = scope.split(/\r?\n/);
+  const all = markdown.split(/\r?\n/);
+  const range = questionRange(all);
+  const base = range ? range[0] : 0;
+  const lines = range ? all.slice(range[0], range[1]) : all;
   const starts: { at: number; level: number; title: string }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const m = QUESTION_HEADING.exec(lines[i]);
     if (m) starts.push({ at: i, level: m[1].length, title: m[2].trim() });
   }
-  if (starts.length === 0) return [buildQuestion("", scope)];
+  if (starts.length === 0) return [buildQuestion("", lines, base)];
   // 只取第一個題目標題的那一層，更深的標題留在題目內文裡。
   const level = starts[0].level;
   const same = starts.filter((s) => s.level === level);
@@ -139,8 +202,68 @@ export function parseQuestions(markdown: string): Question[] {
         break;
       }
     }
-    return buildQuestion(s.title, lines.slice(from, to).join("\n").trim());
+    return buildQuestion(s.title, lines.slice(from, to), base + from);
   });
+}
+
+export type CommentKind = "question" | "route";
+
+// 分辨站留言分成提問與路線說明。認不出的當提問：漏判成提問只是多顯示一次。
+// 規則見 specs/ask-once-in-article/design.md 6.1。
+export function classifyComment(body: string): CommentKind {
+  if (parseQuestions(body).some((q) => q.options.length > 0)) return "question";
+  if (splitQuestion(body).question !== null) return "question";
+  if (/^\s*路線：/m.test(body)) return "route";
+  return "question";
+}
+
+// 最新一則分類為提問的留言。找不到回 null。
+export function latestQuestion<T extends { body: string }>(comments: readonly T[]): T | null {
+  for (let i = comments.length - 1; i >= 0; i--) {
+    const c = comments[i] as T;
+    if (classifyComment(c.body) === "question") return c;
+  }
+  return null;
+}
+
+// 只有選項段找得到位置的題才當成有選項。認不出位置就退回全文加輸入框。
+export function inlineQuestions(questions: Question[]): Question[] {
+  return questions.map((q) => (q.optionLines != null ? q : q.options.length === 0 ? q : { ...q, options: [] }));
+}
+
+// 待裁決整份提問當一題。選項位置取題目文字裡第一段連續選項。
+export function decisionQuestions(parsed: ParsedDecision): Question[] {
+  if (parsed.question === null || parsed.options.length === 0) return [];
+  const run = parseQuestions(parsed.question).find((q) => q.optionLines != null)?.optionLines ?? null;
+  if (run === null) return [];
+  return [{ title: "", body: parsed.question, options: parsed.options, recommended: parsed.recommended, optionLines: run }];
+}
+
+export type Segment =
+  | { kind: "text"; markdown: string }
+  | { kind: "options"; question: number };
+
+// 把提問切成文字段與選項段。文字段帶著換行，接回去（選項段換回原行）等於原文。
+export function articleSegments(markdown: string, questions: Question[]): Segment[] {
+  if (markdown === "") return [];
+  const lines = markdown.split("\n");
+  const runs: { question: number; start: number; end: number }[] = [];
+  questions.forEach((q, question) => {
+    if (q.optionLines != null) runs.push({ question, start: q.optionLines[0], end: q.optionLines[1] });
+  });
+  runs.sort((a, b) => a.start - b.start);
+  const out: Segment[] = [];
+  let cursor = 0;
+  const textOf = (from: number, to: number): string =>
+    lines.slice(from, to).join("\n") + (to < lines.length ? "\n" : "");
+  for (const r of runs) {
+    if (r.start < cursor || r.end > lines.length || r.start >= r.end) continue;
+    if (r.start > cursor) out.push({ kind: "text", markdown: textOf(cursor, r.start) });
+    out.push({ kind: "options", question: r.question });
+    cursor = r.end;
+  }
+  if (cursor < lines.length) out.push({ kind: "text", markdown: textOf(cursor, lines.length) });
+  return out;
 }
 
 export function parseDecision(task: Task): ParsedDecision {
