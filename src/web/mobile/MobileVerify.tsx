@@ -7,8 +7,10 @@ import { sendAction } from "../api.ts";
 import { EvidenceFiles } from "../line/EvidenceFiles.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Text } from "../Text.tsx";
-import { ciText, needsAccountable, needsDiffRead } from "./gateRules.ts";
+import { ciText, needsAck, needsDiffRead } from "./gateRules.ts";
+import { MobileDiffReader } from "./MobileDiffReader.tsx";
 import { MobileGateHead } from "./MobileGateHead.tsx";
+import { useDiffReads } from "./useDiffReads.ts";
 import { MobileStepBack } from "./MobileStepBack.tsx";
 
 const CONFIRM_TEXT = "合併會直接上線，上線站不回滾，壞了要你自己回滾";
@@ -16,7 +18,7 @@ const CONFIRM_TEXT = "合併會直接上線，上線站不回滾，壞了要你�
 type Done ={ queued: boolean; position: number | null };
 
 // 手機驗證畫面：看證據，然後合併或退回。合併會直接上線，所以先確認，難撤銷 × 小範圍還要勾「我認帳」。
-// 難撤銷 × 大範圍與沒分級：沒有「合併 PR」，只有說明與連結。
+// 難撤銷 × 大範圍與沒分級：「合併 PR」要在手機上把 diff 讀完才可按，確認區也要勾「我認帳」。
 export function MobileVerify({ task, repo }: { task: Task; repo: string }): ReactNode {
   // 一次只有一個確認開著：asking 是哪一個 PR 的編號。
   const [asking, setAsking] = useState<number | null>(null);
@@ -25,8 +27,9 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Record<number, Done>>({});
   const pulls = task.pulls.filter((p) => p.state === "open");
-  const off = needsDiffRead(task);
-  const accountable = needsAccountable(task);
+  const mustRead = needsDiffRead(task);
+  const reads = useDiffReads(task, mustRead);
+  const accountable = needsAck(task);
   // 送出中與成功後，全部停用到畫面換掉。
   const locked = pending || Object.keys(done).length > 0;
 
@@ -53,7 +56,19 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
       {pulls.map((pull) => {
         const result = done[pull.number];
         const blockers = mergeBlockers(task, pull);
-        const mergeable = pull.evidence !== null && canMerge(pull) && !off;
+        const mergeable = pull.evidence !== null && canMerge(pull);
+        const pr = reads.pulls[pull.number];
+        // 要讀 diff 的格：這個 PR 的檔案都讀過、而且沒有新 commit，才放行。
+        const readDone = !mustRead || (pr !== undefined && pr.state.state === "ok" && pr.unread === 0 && !pr.headChanged);
+        const readText = readDone
+          ? null
+          : pr?.headChanged === true
+            ? "PR 有新的 commit，要重讀"
+            : pr?.unread != null
+              ? `還有 ${pr.unread} 個檔案沒讀`
+              : pr?.state.state === "fail"
+                ? "diff 讀取失敗"
+                : "diff 讀取中";
         return (
           <article key={pull.number} className="m-verify-pull" aria-label={`PR #${pull.number}`}>
             {pulls.length > 1 ? (
@@ -73,6 +88,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
               <summary>風險說明</summary>
               {pull.risk_note === null ? <p>這個 PR 沒有風險說明</p> : <Text pull={pull.number}>{pull.risk_note.body}</Text>}
             </details>
+            {mustRead && pr !== undefined ? <MobileDiffReader pull={pull} reads={pr} repo={repo} /> : null}
             {mergeable ? (
               <>
                 {blockers.length > 0 ? (
@@ -82,9 +98,10 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                     ))}
                   </div>
                 ) : null}
+                {readText !== null ? <p className="m-verify-blockers">{readText}</p> : null}
                 <Button
                   type="button"
-                  disabled={locked || blockers.length > 0}
+                  disabled={locked || blockers.length > 0 || !readDone}
                   onClick={() => {
                     setAsking(pull.number);
                     setError(null);
