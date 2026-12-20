@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機新任務：決定模式</title>
+<style>
+  body{font:15px/1.5 system-ui,sans-serif;margin:0;background:#f4f4f4;color:#161616}
+  .bar{padding:8px 12px;background:#fff;border-bottom:1px solid #ddd;font-size:13px}
+  .bar button{min-height:32px;margin:2px}
+  .phone{max-width:390px;margin:12px auto;background:#fff;border:1px solid #ccc;padding:12px}
+  .back{display:block;margin-bottom:8px;font-size:14px}
+  label.f{display:block;font-size:13px;color:#525252;margin:8px 0 2px}
+  input[type=text],textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;padding:8px;border:1px solid #8d8d8d;overflow-wrap:anywhere}
+  .opt{display:flex;align-items:center;gap:8px;min-height:44px}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}
+  .presets button{min-height:44px;flex:1 0 40%;border:1px solid #8d8d8d;background:#fff;font:inherit}
+  .presets button[aria-pressed=true]{background:#0f62fe;color:#fff;border-color:#0f62fe}
+  .main{width:100%;min-height:44px;margin-top:12px;font:inherit;background:#0f62fe;color:#fff;border:0}
+  .main:disabled{background:#c6c6c6;color:#6f6f6f}
+  .dim{font-size:13px;color:#525252}
+  .warn{border:1px solid #f1c21b;background:#fcf4d6;padding:8px;margin-top:8px}
+  .warn .row{display:flex;gap:8px;margin-top:8px}.warn .row button{flex:1;min-height:44px;font:inherit}
+  .err{color:#da1e28;margin-top:8px;overflow-wrap:anywhere}
+  .ok{margin-top:8px}
+  code{font-variant-numeric:tabular-nums}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="bar">假資料。切換情境：
+  <button data-s="default">照預設</button>
+  <button data-s="own">這筆另外設</button>
+  <button data-s="loosen">另外設，放掉關卡</button>
+  <button data-s="unread">讀不到設定</button>
+  <button data-s="fail">送出失敗</button>
+  <button data-s="done">已開出</button>
+  <button data-s="long">很長的字</button>
+</div>
+<div class="phone">
+  <a class="back" href="#">‹ 更多</a>
+  <label class="f" for="t">標題</label>
+  <input id="t" type="text" value="手機也要能改設定">
+  <label class="f" for="b">內文</label>
+  <textarea id="b" rows="4">想在手機上調一下。</textarea>
+
+  <div id="modebox">
+    <div class="f" style="margin-top:12px">決定模式</div>
+    <label class="opt"><input type="radio" name="m" value="default" checked> 照預設</label>
+    <div class="dim" id="defname" style="margin-left:28px">現在的預設：PM</div>
+    <label class="opt"><input type="radio" name="m" value="own"> 這筆另外設</label>
+    <div class="presets" id="presets" hidden>
+      <button type="button" aria-pressed="false">工程師</button>
+      <button type="button" aria-pressed="false">PM</button>
+      <button type="button" aria-pressed="false">一般人</button>
+      <button type="button" aria-pressed="false">autopilot</button>
+    </div>
+  </div>
+  <div class="dim" id="unread" hidden style="margin-top:12px">決定模式讀不到，這筆只能照預設。</div>
+
+  <button class="main" id="go">開任務</button>
+  <div id="confirm" class="warn" hidden>
+    <b>這個模式會放掉這幾關：</b>
+    <div id="released">看證據後合併</div>
+    <div class="dim">放掉的關卡沒有人先看。難撤銷又大範圍的，照樣停。</div>
+    <div class="row"><button id="yes">照這樣開</button><button id="no">取消</button></div>
+  </div>
+  <div id="sending" class="ok" hidden>送出中</div>
+  <div id="err" class="err" hidden>送出失敗：GitHub 回 403，原因寫在這裡，可能很長很長很長很長很長很長</div>
+  <div id="done" class="ok" hidden>已開出 <a href="#">在 GitHub 上看</a></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const radios=[...document.querySelectorAll('[name=m]')];
+const pres=[...$('presets').children];
+let chosen=null;
+function sync(){
+  const own=radios.find(r=>r.checked).value==='own';
+  $('presets').hidden=!own;
+  $('go').disabled=$('t').value.trim()===''||(own&&chosen===null);
+}
+radios.forEach(r=>r.onchange=()=>{if(r.value==='default'){chosen=null;pres.forEach(p=>p.setAttribute('aria-pressed','false'))}sync()});
+pres.forEach((p,i)=>p.onclick=()=>{chosen=i;pres.forEach((q,j)=>q.setAttribute('aria-pressed',String(i===j)));sync()});
+$('t').oninput=sync;
+$('go').onclick=()=>{ if(chosen===3){$('confirm').hidden=false;$('go').hidden=true} };
+$('no').onclick=()=>{$('confirm').hidden=true;$('go').hidden=false};
+$('yes').onclick=()=>{$('confirm').hidden=true;$('go').hidden=false;$('done').hidden=false};
+function reset(){['confirm','sending','err','done','unread'].forEach(i=>$(i).hidden=true);$('modebox').hidden=false;$('go').hidden=false;$('t').value='手機也要能改設定';$('b').value='想在手機上調一下。'}
+function pick(i){radios[1].checked=true;chosen=i;pres.forEach((q,j)=>q.setAttribute('aria-pressed',String(i===j)))}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+  reset();radios[0].checked=true;chosen=null;pres.forEach(q=>q.setAttribute('aria-pressed','false'));
+  const s=b.dataset.s;
+  if(s==='own')pick(0);
+  if(s==='loosen'){pick(3);$('go').click()}
+  if(s==='unread'){$('modebox').hidden=true;$('unread').hidden=false}
+  if(s==='fail'){pick(1);$('err').hidden=false}
+  if(s==='done'){$('t').value='';$('b').value='';$('done').hidden=false}
+  if(s==='long'){pick(1);$('t').value='很長的標題'.repeat(30);$('b').value='x'.repeat(300)}
+  sync();
+});
+sync();
+</script>
+</body>
+</html>

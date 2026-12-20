@@ -8,14 +8,14 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Boundary: 拆題_
 
-- [ ] 2. 多題單選元件與電腦版待補充
-- [ ] 2.1 多題單選元件與組字
+- [x] 2. 多題單選元件與電腦版待補充
+- [x] 2.1 多題單選元件與組字
   - 新增 `src/web/actions/ChoiceQuestions.tsx`：元件與 `questionsBody`
   - 新增 `src/web/actions/ChoiceQuestions.test.tsx`
   - 可觀察完成狀態：測試顯示推薦的選項有標記且沒有預先選取；有選項的題少選一題時 `questionsBody` 回空字串；全選時每題一行「第 N 題：選 A：<文字>」；選「自己寫」的題寫「第 N 題：自己寫」；只有一題有選項時內文是「選 A：<文字>」；全部題都沒有選項時只回補充說明
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
   - _Boundary: 多題單選元件與電腦版待補充_
-- [ ] 2.2 電腦版待補充改用元件
+- [x] 2.2 電腦版待補充改用元件
   - 改 `src/web/actions/Triage.tsx` 的 `Answer`
   - 可觀察完成狀態：測試顯示提問有選項時畫出每題單選，沒有選項時保留原本的輸入框；`DecideAnswer` 的既有測試不變且全過
   - _Requirements: 3.1, 3.2_
