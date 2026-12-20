@@ -218,7 +218,6 @@ const READERS: Record<string, string> = {
   "map/runHold.ts": "只讀開著的任務（精簡版只有已關掉的）：先判 state 與 place；find 得 undefined 或 trace 是 null 時當沒有證據，不補",
   "task/InfoRail.tsx": "只對完整版：右欄掛在任務頁，同 TaskPage；line 缺時當沒有站，不丟錯",
   "task/run/FailedRunLink.tsx": "只對完整版：掛在任務頁中間，同 TaskPage；line 缺時當沒有站，找不到失敗的那一輪就不畫連結，不丟錯",
-  "task/TaskPage.tsx": "只對完整版：full.state 不是 ready（讀取中與失敗）時不畫分頁，也不讀站；找不到那一站時 StationFoot 當沒有紀錄",
   "task/taskKind.ts": "只對完整版：任務種類，來自任務頁的 task；line 缺時當沒有走過任何站，不丟錯",
   "task/steps.ts":"只對完整版：左欄的步驟，來自任務頁的 task；find 得 undefined 或 trace 是 null 時當沒有失敗，不丟錯",
   "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",

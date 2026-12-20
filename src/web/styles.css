@@ -2576,8 +2576,6 @@
 [data-station-panel="implement"] [data-part="pull-files"] { margin-top: 8px; }
 .rounds { display: grid; gap: 6px; }
 .round > summary { cursor: pointer; font-weight: 600; }
-.station-foot { display: grid; gap: 6px; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--mantine-color-default-border); }
-.station-foot > details > summary { cursor: pointer; }
 .handling-kind { font-weight: 700; }
 .waiting-card-parked,
 .waiting-card-auto {

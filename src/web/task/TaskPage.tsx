@@ -2,7 +2,6 @@ import { Button, Text as MText } from "@mantine/core";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
-import { Text } from "../Text.tsx";
 import { reloadPage } from "../actions/common.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
@@ -43,8 +42,9 @@ import { ThreeColHead } from "./ThreeColHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
 import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
+import { Body } from "./stations/Body.tsx";
 import { Triage } from "./stations/Triage.tsx";
-import { StationFoot } from "./StationFoot.tsx";
+import { triageAvailable } from "../actions/Triage.tsx";
 import { RunView } from "./run/RunView.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
 import { FailedRunLink } from "./run/FailedRunLink.tsx";
@@ -296,11 +296,7 @@ function TaskPageBody({
             {run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selectedStation === null ? (
-              task.body.trim() === "" ? null : (
-                <div data-block="task-body">
-                  <Text>{task.body}</Text>
-                </div>
-              )
+              <Body task={task} relation={relation} />
             ) : (
               <>
               {failedLinkHere ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
@@ -393,21 +389,25 @@ function Panel({
     );
   }
   if (station === "triage" || station === "implement" || station === "ship") {
+    const box = task.place?.box ?? null;
+    const asksInTriage = box === "待補充" || box === "待裁決";
     const body =
       station === "triage" ? (
-        <Triage task={task} tasks={tasks} relation={relation} relations={relations} />
+        <Triage task={task} waiting={station === waitingStation && asksInTriage} />
       ) : station === "implement" ? (
         <Implement task={task} repo={repo} detailCache={detailCache} />
       ) : (
         <Ship task={task} queueCache={queueCache} />
       );
     const waitingHere = station === waitingStation;
+    // 分辨等你回答時，問題、回答框在 Triage 自己的最上面，按鈕在最下面，這裡不再放問你什麼與底部列。
+    // 回答區回傳空的時候（狀態標籤不是剛好一個、任務有異常），底部列照舊放，才看得到為什麼不能按。
+    const triageOwns = station === "triage" && asksInTriage && triageAvailable(task);
     return (
       <>
-        {waitingHere ? <Ask task={task} /> : null}
+        {waitingHere && !triageOwns ? <Ask task={task} /> : null}
         {body}
-        <StationFoot station={task.line.stations.find((s) => s.station === stationOfKey(station))} />
-        {waitingHere ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
+        {waitingHere && !triageOwns ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
   }

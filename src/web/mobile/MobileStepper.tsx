@@ -102,7 +102,7 @@ export interface StepContentProps {
 }
 
 // 被選著那一站的內容。在 stepper 之下，不在 stepper 裡。
-export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected }: StepContentProps): ReactNode {
+export function StepContent({ task, states, repo, specs, selected }: StepContentProps): ReactNode {
   // 讀取結果存在 ref：換站再換回來不重讀。
   const queueCache = useRef<Held | null>(null);
   const detailCache = useRef<HeldDetail | null>(null);
@@ -116,7 +116,7 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
     const sub = key.startsWith("spec-");
     const gate = !sub && station === waitingKey;
     let body: ReactNode = null;
-    if (station === "triage") body = <Triage task={task} tasks={tasks} relation={relation} relations={relations} />;
+    if (station === "triage") body = <Triage task={task} />;
     else if (station === "implement") body = <Implement task={task} repo={repo} detailCache={detailCache} />;
     else if (station === "review") body = <Review task={task} repo={repo} />;
     else if (station === "verify") body = <Verify task={task} repo={repo} />;

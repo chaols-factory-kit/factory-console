@@ -303,7 +303,7 @@ describe("網址", () => {
     const { host } = await mount(t.number, [t], `#/task/${t.number}/intake`);
     expect(selected(host)).toEqual(["triage"]);
     expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
-    expect(host.querySelector('[data-station-panel="triage"]')?.textContent).toContain(t.body.slice(0, 5));
+    expect(host.querySelector('[data-station-panel="triage"]')?.textContent).toContain("結果");
   });
 
   it("重新整理（重掛）停在同一站", async () => {
@@ -650,16 +650,36 @@ describe("沒開的站不掛載", () => {
 });
 
 describe("三站用底部按鈕列", () => {
-  it("等決定（待補充）：最上面有「問你什麼」，最底下是 action-dock，沒有 .station-decide", async () => {
+  it("等決定（待補充）在分辨：回答區在最上面，沒有「問你什麼」、action-dock、.station-decide", async () => {
     const { host } = await mount(asking.number);
-    const panel = host.querySelector('[role="tabpanel"]') ?? host;
     expect(host.querySelector(".station-decide")).toBeNull();
-    const docks = host.querySelectorAll('[data-block="action-dock"]');
-    expect(docks.length).toBe(1);
-    const ask = host.querySelector('[data-block="ask"]');
-    expect(ask, "要有問你什麼").not.toBeNull();
-    expect(ask!.compareDocumentPosition(docks[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(panel).toBeTruthy();
+    expect(host.querySelector('[data-block="action-dock"]')).toBeNull();
+    expect(host.querySelector('[data-block="ask"]')).toBeNull();
+    const answer = host.querySelector('[data-station-panel="triage"] .answer');
+    expect(answer, "要有回答區").not.toBeNull();
+    const result = host.querySelector('[data-block="triage-result"]')!;
+    expect(answer!.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("分辨站等回答，但狀態標籤不是剛好一個：回答區回傳空，底部列要在，看得到為什麼不能按", async () => {
+    const t = structuredClone(asking);
+    t.status_labels = ["fac-needs-info", "fac-ready"];
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    expect(host.querySelector('[data-station-panel="triage"] .answer')).toBeNull();
+    expect(host.querySelector('[data-block="action-dock"]')).not.toBeNull();
+  });
+
+  it("分辨、實作、上線三站的中欄都沒有「標籤紀錄」", async () => {
+    const t = walking("上線", ["分辨", "實作", "上線"]);
+    for (const s of t.line.stations) s.label_events = [{ at: "2026-01-01T00:00:00Z", label: "fac-ready", action: "labeled" }] as never;
+    for (const key of ["triage", "implement", "ship"]) {
+      document.body.innerHTML = "";
+      const { host } = await mount(t.number, [t], `#/task/${t.number}/${key}`);
+      const panel = host.querySelector(`[data-station-panel="${key}"]`);
+      expect(panel, key).not.toBeNull();
+      expect(panel!.textContent, key).not.toContain("標籤紀錄");
+      expect(host.querySelector('details[data-part="labels"]'), key).toBeNull();
+    }
   });
 
   it("不在等決定：找不到 action-dock 與 .station-decide", async () => {
