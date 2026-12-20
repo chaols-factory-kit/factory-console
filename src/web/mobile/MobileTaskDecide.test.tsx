@@ -125,6 +125,26 @@ describe("去決定按鈕", () => {
     });
   }
 
+  it("審查關卡而 line.waiting 是空的（預覽的真實形狀）：連結照樣在", async () => {
+    const task = mk(61, { status_labels: ["fac-review-flagged"] });
+    const host = await render(<MobileTask {...props(task)} />);
+    expect(decideLink(host)!.getAttribute("href")).toBe("#/m/review/61");
+  });
+
+  it("規格關卡而頁面沒給規格清單：讀到清單後連結出現", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ specs: [{ name: "beta", issue: 62 }] })))),
+    );
+    const task = mk(62, { status_labels: ["fac-needs-spec"], line: waiting([specItem]) });
+    const host = await render(<MobileTask {...props(task)} />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(host.querySelectorAll('a[data-part="go-decide"]')).toHaveLength(1);
+    expect(decideLink(host)!.getAttribute("href")).toBe("#/m/spec/beta");
+  });
+
   it("好幾條同時在等，也只有一個連結", async () => {
     const task = mk(21, { status_labels: ["fac-needs-info"], line: waiting([otherItem, questionItem, { ...questionItem, text: "又一條" }]) });
     const host = await render(<MobileTask {...props(task)} />);
