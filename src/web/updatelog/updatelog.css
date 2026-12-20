@@ -728,3 +728,91 @@ button.ul-thumb:hover {
     flex: 1 1 0;
   }
 }
+
+/* 證據標註：只作用在 annotate 開的燈箱（.ul-xf.an 與它的卡片）。 */
+.ul-xf.an {
+  position: relative;
+}
+.ul-xf.an img,
+.ul-xf.an video {
+  -webkit-touch-callout: none;
+}
+.ul-ml {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ul-mk {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #e03131;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+}
+.ul-mk.on {
+  background: rgba(224, 49, 49, 0.18);
+}
+.ul-mk.draft {
+  border-style: dashed;
+  pointer-events: none;
+}
+.ul-mk-n {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  padding: 0 5px;
+  color: #fff;
+  background: #e03131;
+  font-size: 12px;
+}
+.ul-mk-h {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border: 2px solid #e03131;
+}
+.ul-mk-h.nw {
+  left: -8px;
+  top: -8px;
+  cursor: nwse-resize;
+}
+.ul-mk-h.se {
+  right: -8px;
+  bottom: -8px;
+  cursor: nwse-resize;
+}
+.ul-card {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: min(420px, calc(100% - 24px));
+  padding: 10px 12px;
+  color: #f1f3f5;
+  background: #1d1e22;
+  border: 1px solid #495057;
+  border-radius: 8px;
+}
+.ul-card-note {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ul-card-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: #101113;
+  border: 1px solid #495057;
+  border-radius: 4px;
+  padding: 6px;
+}
+.ul-card-btns {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
