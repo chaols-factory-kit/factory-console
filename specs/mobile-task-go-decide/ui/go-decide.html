@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手機任務頁：去決定</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f3f3f5; color: #222; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #fff; border-bottom: 1px solid #ddd; }
+  .bar button { min-height: 44px; padding: 0 10px; border: 1px solid #ccc; border-radius: 6px; background: #fff; font: inherit; }
+  .bar button[aria-pressed="true"] { background: #e9e3ff; border-color: #7048e8; }
+  .phone { max-width: 390px; margin: 12px auto; padding: 12px; background: #fff; border: 1px solid #ddd; border-radius: 10px; }
+  .back { display: inline-flex; align-items: center; min-height: 44px; color: #7048e8; text-decoration: none; }
+  h2 { margin: 4px 0; font-size: 18px; overflow-wrap: anywhere; }
+  code { font-family: ui-monospace, monospace; }
+  .status { min-height: 44px; display: flex; align-items: center; font-weight: 700; overflow-wrap: anywhere; }
+  .go { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 16px; margin: 4px 0 8px; border-radius: 6px; background: #7048e8; color: #fff; text-decoration: none; font-weight: 700; }
+  .go small { font-weight: 400; opacity: .9; }
+  dl { display: grid; grid-template-columns: 5em 1fr; gap: 2px 8px; margin: 8px 0; }
+  dt { color: #666; } dd { margin: 0; }
+  .steps { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; }
+  .steps span { min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid #ccc; border-radius: 6px; white-space: nowrap; }
+  .steps span.on { border-color: #7048e8; background: #e9e3ff; }
+  .content { padding: 8px 0; border-top: 1px solid #eee; }
+  .note { max-width: 390px; margin: 4px auto; padding: 0 12px; color: #555; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="note" id="note"></div>
+<div class="phone" id="phone"></div>
+<script>
+// 全部是寫死的假資料，不連任何東西。
+const CASES = {
+  review:  { name: "審查", n: 2201, title: "手機任務頁加一個按鈕", wait: "等你看風險說明", go: ["去決定", "審查關卡"], sel: "審查", level: "好撤銷 × 小範圍", note: "按鈕在第一屏，選著審查站。" },
+  spec:    { name: "規格", n: 2150, title: "更新日誌加篩選", wait: "等你核准需求", go: ["去決定", "規格關卡：需求"], sel: "規格", level: "好撤銷 × 大範圍", note: "規格核准。" },
+  ask:     { name: "提問", n: 2166, title: "分辨站問了兩題", wait: "等你回答分辨站的提問", go: ["去決定", "分辨站的提問"], sel: "分辨", level: "好撤銷 × 小範圍", note: "回答提問。" },
+  decide:  { name: "待裁決", n: 2180, title: "要不要換掉舊的設定檔格式", wait: "等你裁決", go: ["去決定", "待裁決（#2167 的畫面）"], sel: "分辨", level: "難撤銷 × 小範圍", note: "待裁決。進 #2167 做的回答畫面，那一筆合併前這個案例不會出現。" },
+  other:   { name: "選著別的站", n: 2201, title: "手機任務頁加一個按鈕", wait: "等你看風險說明", go: ["去決定", "審查關卡"], sel: "實作", level: "好撤銷 × 小範圍", note: "選著實作站，按鈕還是在。" },
+  none:    { name: "沒有在等", n: 2190, title: "調整文案", wait: "沒有在等人", go: null, sel: "實作", level: "好撤銷 × 小範圍", note: "沒有決定可做，整個不出現。" },
+  long:    { name: "標題很長", n: 2203, title: "這是一個非常非常長的標題用來看折行會不會把按鈕擠到螢幕之外而且不能出現橫向捲軸", wait: "等你核准設計", go: ["去決定", "規格關卡：設計"], sel: "規格", level: "難撤銷 × 大範圍", note: "標題折行，按鈕仍在第一屏附近。" },
+};
+const STEPS = ["內文", "分辨", "規格", "實作", "審查", "驗證", "上線"];
+const bar = document.getElementById("bar");
+function show(key) {
+  const c = CASES[key];
+  for (const b of bar.children) b.setAttribute("aria-pressed", String(b.dataset.k === key));
+  document.getElementById("note").textContent = c.note;
+  const go = c.go ? `<a class="go" href="#" onclick="return false"><span>${c.go[0]}</span><small>${c.go[1]}</small></a>` : "";
+  document.getElementById("phone").innerHTML = `
+    <a class="back" href="#" onclick="return false">‹ 產線</a>
+    <h2><code>#${c.n}</code> ${c.title}</h2>
+    <div class="status">${c.wait}</div>
+    ${go}
+    <dl><dt>等級</dt><dd>${c.level}</dd><dt>類型</dt><dd>功能</dd><dt>PR</dt><dd>PR #${c.n + 1}　CI 通過</dd></dl>
+    <div class="steps">${STEPS.map((s) => `<span class="${s === c.sel ? "on" : ""}">${s}</span>`).join("")}</div>
+    <div class="content">（${c.sel}站的內容）</div>`;
+}
+for (const k of Object.keys(CASES)) {
+  const b = document.createElement("button");
+  b.textContent = CASES[k].name; b.dataset.k = k; b.onclick = () => show(k);
+  bar.appendChild(b);
+}
+show("review");
+</script>
+</body>
+</html>
