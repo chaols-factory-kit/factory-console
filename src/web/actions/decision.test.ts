@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../../shared/model.js";
-import { parseDecision } from "./decision.js";
+import { parseDecision, parseQuestions } from "./decision.js";
 
 type C = { body: string; from_account?: boolean };
 
@@ -120,5 +120,74 @@ describe("parseDecision", () => {
     expect(d1.options[0].text).toBe("派工的");
     const d2 = parseDecision(task("x", [{ body: mine }, { body: other }]));
     expect(d2.options[0].text).toBe("別人的");
+  });
+});
+
+describe("parseQuestions", () => {
+  const TWO = [
+    "## 要廠主決定",
+    "背景一句。",
+    "",
+    "### 選項 1：要不要換寫法",
+    "",
+    "| 代號 | 做法 | 選了會怎樣 |",
+    "|---|---|---|",
+    "| A | 換 | 快 |",
+    "| B | 不換 | 慢 |",
+    "",
+    "推薦：A。因為快。",
+    "",
+    "### 選項 2：要不要多一輪",
+    "",
+    "| 代號 | 做法 | 選了會怎樣 |",
+    "|---|---|---|",
+    "| A | 多一輪 | 穩 |",
+    "| B | 不多 | 快 |",
+    "",
+    "推薦：B。",
+  ].join("\n");
+
+  it("兩題各有 A、B 時互不干擾", () => {
+    const qs = parseQuestions(TWO);
+    expect(qs).toHaveLength(2);
+    expect(qs[0].title).toContain("要不要換寫法");
+    expect(qs[1].title).toContain("要不要多一輪");
+    expect(qs[0].options.map((o) => o.text)).toEqual(["換", "不換"]);
+    expect(qs[1].options.map((o) => o.text)).toEqual(["多一輪", "不多"]);
+  });
+
+  it("各題推薦各自標出", () => {
+    const qs = parseQuestions(TWO);
+    expect(qs[0].recommended).toBe("A");
+    expect(qs[1].recommended).toBe("B");
+  });
+
+  it("認不出選項的題 options 為空", () => {
+    const md = ["### 題 1：隨便說", "你覺得呢？", "### 題 2：選", "A. 好", "B. 壞"].join("\n");
+    const qs = parseQuestions(md);
+    expect(qs).toHaveLength(2);
+    expect(qs[0].options).toEqual([]);
+    expect(qs[0].recommended).toBeNull();
+    expect(qs[1].options.map((o) => o.id)).toEqual(["A", "B"]);
+  });
+
+  it("沒有題目標題時整則當一題，取要廠主決定底下的內容", () => {
+    const qs = parseQuestions(["## 執行紀錄", "略", "## 要廠主決定", "選？", "A. 甲", "B. 乙", "推薦 B。", "## 工廠回饋", "沒有"].join("\n"));
+    expect(qs).toHaveLength(1);
+    expect(qs[0].options.map((o) => o.id)).toEqual(["A", "B"]);
+    expect(qs[0].recommended).toBe("B");
+    expect(qs[0].body).not.toContain("工廠回饋");
+  });
+
+  it("沒有要廠主決定標題時整則當一題", () => {
+    const qs = parseQuestions("A. 甲\nB. 乙");
+    expect(qs).toHaveLength(1);
+    expect(qs[0].title).toBe("");
+    expect(qs[0].options).toHaveLength(2);
+  });
+
+  it("空字串回空陣列", () => {
+    expect(parseQuestions("")).toEqual([]);
+    expect(parseQuestions("  \n ")).toEqual([]);
   });
 });
