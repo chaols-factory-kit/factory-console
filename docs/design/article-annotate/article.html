@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>文章標註畫面稿</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--mark:light-dark(#ffec99,#5c4a00);}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.8 system-ui,'Noto Sans TC','Noto Sans CJK TC','PingFang TC',sans-serif}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}header p{margin:0;color:var(--dim);font-size:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;max-width:1400px;margin:16px auto;padding:0 16px;align-items:start}
+.cm{position:absolute;width:340px;max-width:calc(100vw - 24px);display:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:15px;line-height:1.6}
+.cm.on{display:block;box-shadow:0 4px 18px #0004;z-index:4}
+.cm .v{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0}.cm .act{display:flex;gap:8px;margin-top:8px}
+.cm button{border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;padding:2px 12px;min-height:32px;cursor:pointer}
+.cm button.ok{background:var(--blue);color:var(--on);border-color:var(--blue);font-weight:700}.cm button:disabled{opacity:.45}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.cm.on{position:fixed;top:auto!important;left:12px!important;bottom:12px;width:auto;right:12px}}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:20px 28px 28px}
+.cap{font-size:14px;color:var(--dim);margin:0 0 12px}
+h2{font-size:21px;line-height:1.5;margin:0 0 .4em}h3{font-size:18px;line-height:1.5;margin:1.6em 0 .3em}
+p.b{margin:0 0 .8em}code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.9em}
+label.o{display:flex;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px;line-height:1.6;cursor:pointer}
+label.o:has(:checked){border-color:var(--blue)}label.o small{display:block;color:var(--dim);font-size:14px}
+::highlight(notes){background:var(--mark)}::highlight(pick){background:light-dark(#a5d8ff,#1c5a8c)}::highlight(active){background:light-dark(#ffd43b,#8a6d00)}
+textarea{display:block;width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-top:6px;resize:vertical}
+.go{border:0;border-radius:6px;padding:4px 18px;min-height:44px;font-weight:700;background:var(--blue);color:var(--on);margin-top:12px}
+.own{margin-bottom:14px}.go:disabled{opacity:.45}#hint{color:var(--dim);font-size:14px;margin-left:8px}
+#add::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;margin-left:-5px;background:inherit;transform:rotate(45deg)}
+#add{position:absolute;z-index:5;border:0;border-radius:6px;background:var(--ink);color:var(--bg);padding:4px 14px;min-height:36px;font-weight:700;cursor:pointer}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.75 ui-monospace,'Noto Sans Mono CJK TC','Noto Sans TC',monospace}
+@media(max-width:640px){.cols{padding:0 8px;margin:8px auto}.card{padding:16px 14px 20px}
+#add{position:fixed;left:12px!important;right:12px;top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom));min-height:50px}#add::after{display:none}
+.cm.on{left:0!important;right:0;bottom:var(--kb,0px);max-width:none;border-radius:14px 14px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));font-size:16px}
+.cm .act{gap:10px}.cm button{min-height:44px;padding:4px 18px;font-size:16px}.go{width:100%;min-height:50px}#hint{display:block;margin:8px 0 0}#hint[hidden]{display:none}}
+@media(pointer:coarse){#art{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#art textarea{-webkit-user-select:text;user-select:text}}
+</style></head><body>
+<header><h1>文章標註畫面稿</h1><p>在左邊文章裡選一行到多行，按「加標註」。手機是長按一句，再點別句增減。點有底色的字，會跳出你寫的標註。右邊是送出時真正貼到任務上的純文字，會跟著變。這裡的按鈕不會真的送出。</p></header>
+<div class="cols">
+<main class="card"><p class="cap">控制台上看到的</p><div id="art"></div>
+<textarea id="extra" rows="2" aria-label="補充說明" placeholder="補充說明"></textarea>
+<button class="go" type="button" id="go">送出回答</button> <span id="hint" hidden></span></main>
+<section class="card"><p class="cap">貼到任務上的純文字</p><pre id="out"></pre></section>
+</div><div id="side"></div><button id="add" type="button" hidden>加標註</button>
+<script>{
+const $=i=>document.getElementById(i),art=$("art"),add=$("add"),HEAD="| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|";
+const D=[
+["h2","要先問清楚"],["p","這一筆要讓更新日誌的錄影縮圖看得出是什麼錄影，不是一個黑點。內文留了兩個會改範圍的空白，`SPEC.md` 與留言都答不了，所以先問。"],
+["h3","選項 1：任務頁驗證那一步的縮圖要不要一起改"],["p","它用的是同一個縮圖元件，應該有一樣的黑點。"],
+["o",1,"A","一起改","兩個地方一次修好，畫面變動的範圍多一頁",1],["o",1,"B","只改更新日誌","任務頁驗證那一步仍是黑點，之後要另開一筆"],["own",1],
+["p","推薦：A。兩處是同一個元件，分開改反而會不一致。"],
+["h3","選項 2：縮圖要用錄影的哪一個畫面"],["p","開頭第 0 秒是空白，第 1 秒還是「正在讀取工廠」，直接用開頭可能還是看不出內容。"],
+["o",2,"A","用錄影中段的一格","多半看得出內容，要先載入錄影才取得到",1],["o",2,"B","用證據截圖當縮圖，沒有截圖才用錄影","看得出內容，不用載入錄影；只有錄影的那 44 則還是要另想辦法"],["o",2,"C","維持開頭畫面，只把播放記號畫完整","改動最小，但縮圖可能仍是空白底"],["own",2],
+["p","推薦：A。只有錄影的那 44 則靠它才看得出內容。"],["p","不包含：播放記號中間白色三角形沒畫出來，是同一筆的範圍，不必另問。"]];
+let sec="要先問清楚";const blocks=[],own={};
+for(const d of D){let e;
+ if(d[0]=="o"||d[0]=="own"){e=document.createElement("label");e.className="o";const own=d[0]=="own";
+  e.innerHTML=`<input type="radio" name="q${d[1]}" value="${own?"自己寫":`選 ${d[2]}：${d[3]}`}"><span>${own?"自己寫":`<span class="t">${d[2]}：${d[3]}</span><small class="t">${d[4]}</small>`}</span>`;
+  if(!own)blocks.push({e,sec,row:1,src:`| ${d[2]} | ${d[3]} | ${d[4]} |`});
+ }else{e=document.createElement(d[0]);e.className="b";e.innerHTML=d[1].replace(/`(.+?)`/g,"<code>$1</code>");if(d[0]!="p")sec=d[1];
+  blocks.push({e,sec,src:(d[0]=="h2"?"## ":d[0]=="h3"?"### ":"")+d[1]})}
+ art.append(e);
+ if(d[0]=="own"){const w=document.createElement("div");w.className="own";w.hidden=true;w.innerHTML=`<textarea rows="2" aria-label="第 ${d[1]} 題自己寫"></textarea>`;art.append(w);own[d[1]]={w,ta:w.querySelector("textarea"),radio:e.querySelector("input")};
+  e.querySelector("input").addEventListener("change",()=>{w.hidden=false;own[d[1]].ta.focus()})}}
+const notes=[],sq=s=>s.replace(/\s/g,"");
+const esc=s=>s.trim().replace(/^(\s*)([>#|`])/gm,"$1\\$2");
+function text(){const o=[];for(const q of[1,2]){const c=document.querySelector(`[name=q${q}]:checked`);const v=esc(own[q].ta.value);o.push(`第 ${q} 題：${!c?"（還沒選）":c!==own[q].radio?c.value:`自己寫\n\n${v||"（還沒寫）"}\n`}`)}
+ let s=o.join("\n").trim();if($("extra").value.trim())s+="\n\n"+$("extra").value.trim();
+ const ns=notes.filter(n=>n.v);if(!ns.length)return s;
+ s+=`\n\n## 標註（共 ${ns.length} 個）`;
+ ns.forEach((n,i)=>{const L=[];let t=false;for(const b of n.bs){if(b.row&&!t)L.push(...(L.length?[""]:[]),...HEAD.split("\n"));if(!b.row&&L.length)L.push("");L.push(b.src);t=!!b.row}
+  s+=`\n\n### 標註 ${i+1}\n\n**位置：** ${n.bs[0].sec}\n\n**原文：**\n\n${L.map(x=>("> "+x).trim()).join("\n")}`;
+  if(n.part)s+=`\n\n**選取的字：** ${n.part}`;s+=`\n\n**廠主說：**\n\n${esc(n.v)}`});
+ return s}
+function draw(){let miss=false;for(const q of[1,2]){own[q].w.hidden=!own[q].radio.checked;if(own[q].radio.checked&&!own[q].ta.value.trim())miss=true}const open=notes.some(n=>n.ta);
+ $("go").disabled=miss||open;$("hint").hidden=!(miss||open);$("hint").textContent=miss?"「自己寫」還沒寫":"標註還沒寫完";
+ $("out").textContent=text();const N=notes.filter(n=>n.v).length;$("go").textContent=N?`送出回答與 ${N} 個標註`:"送出回答";
+ if(window.Highlight){CSS.highlights.set("notes",new Highlight(...notes.map(n=>n.r)));const h=new Highlight(...(act?[act.r]:[]));h.priority=1;CSS.highlights.set("active",h)}
+ place()}
+let act=null;
+function place(){for(const n of notes)n.c.classList.toggle("on",n===act);
+ if(act){const q=[...act.r.getClientRects()].at(-1),c=act.c;c.style.left=Math.max(12,Math.min(q.left,innerWidth-c.offsetWidth-12))+scrollX+"px";c.style.top=q.bottom+scrollY+8+"px"}}
+const hit=e=>notes.find(n=>[...n.r.getClientRects()].some(q=>e.clientX>=q.left&&e.clientX<=q.right&&e.clientY>=q.top&&e.clientY<=q.bottom));
+function pick(n){if(act===n)return;act=n;draw();lift(n)}
+function lift(n){if(matchMedia("(max-width:640px)").matches)scrollTo({top:n.r.getBoundingClientRect().top+scrollY-90,behavior:"smooth"})}
+function card(n,edit){n.c.innerHTML="";n.ta=null;
+ const A=document.createElement("div");A.className="act";const B=(t,f,c="")=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.className=c;b.onclick=e=>{e.stopPropagation();f()};A.append(b);return b};
+ const del=()=>{notes.splice(notes.indexOf(n),1);n.c.remove();if(act===n)act=null;draw()};
+ if(edit){const ta=document.createElement("textarea");ta.rows=3;ta.value=n.v;ta.setAttribute("aria-label","標註內容");n.ta=ta;n.c.append(ta);
+  const ok=B("加上",()=>{n.v=ta.value.trim();card(n,false);act=null;draw()},"ok");ok.disabled=!n.v;ta.oninput=()=>{ok.disabled=!ta.value.trim()};
+  B("取消",()=>{if(n.v){card(n,false);draw()}else del()})
+ }else{const v=document.createElement("p");v.className="v";v.textContent=n.v;n.c.append(v);B("修改",()=>{card(n,true);draw();n.ta.focus()});B("刪掉",del)}
+ n.c.append(A)}
+function mk(r,v=""){const bs=blocks.filter(b=>{if(!r.intersectsNode(b.e))return false;const x=document.createRange();x.selectNodeContents(b.e);if(r.compareBoundaryPoints(Range.START_TO_START,x)>0)x.setStart(r.startContainer,r.startOffset);if(r.compareBoundaryPoints(Range.END_TO_END,x)<0)x.setEnd(r.endContainer,r.endOffset);return sq(x.toString())!=""});
+ if(!bs.length)return;const got=r.toString(),all=bs.map(b=>b.e.textContent).join("");
+ const n={r,bs,v,part:sq(got)==sq(all)?"":got.replace(/\s+/g," ").trim(),c:document.createElement("div")};
+ n.c.className="cm";$("side").append(n.c);card(n,!v);
+ notes.push(n);notes.sort((a,b)=>a.r.compareBoundaryPoints(Range.START_TO_START,b.r));for(const x of notes)$("side").append(x.c);act=v?null:n;draw();if(!v)lift(n);return n}
+// 觸控：長按一句開始選，點別句延伸，點選到的取消。選取一定連在一起。
+const SS=[];for(const b of blocks)for(const box of b.row?b.e.querySelectorAll(".t"):[b.e]){const N=[],w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT);let len=0;while(w.nextNode()){N.push([w.currentNode,len]);len+=w.currentNode.length}
+ const at=(o,end)=>{const x=N.findLast(([,s])=>end?s<o:s<=o);return[x[0],o-x[1]]};
+ for(const m of box.textContent.matchAll(/[^。！？!?]+[。！？!?]*[」』）]*/g)){const a=m.index+m[0].search(/\S/),q=document.createRange();q.setStart(...at(a));q.setEnd(...at(m.index+m[0].trimEnd().length,true));SS.push({e:b.e,r:q})}}
+let sel=null,timer=0,down=null,swallow=false;
+const near=e=>{let best=-1,d=1e9;SS.forEach((s,i)=>{if(!s.e.contains(e.target))return;for(const q of s.r.getClientRects()){const k=Math.hypot(Math.max(q.left-e.clientX,0,e.clientX-q.right),2*Math.max(q.top-e.clientY,0,e.clientY-q.bottom));if(k<d){d=k;best=i}}});return best};
+function setSel(v){sel=v;if(!v){cur=null;add.hidden=true;CSS.highlights.delete("pick");return}
+ const q=document.createRange();q.setStart(SS[v[0]].r.startContainer,SS[v[0]].r.startOffset);q.setEnd(SS[v[1]].r.endContainer,SS[v[1]].r.endOffset);cur=q;const h=new Highlight(q);h.priority=2;CSS.highlights.set("pick",h);
+ const b=q.getBoundingClientRect();add.hidden=false;add.style.left=b.left+b.width/2-add.offsetWidth/2+scrollX+"px";add.style.top=b.top+scrollY-add.offsetHeight-9+"px"}
+function tapS(i){const[a,b]=sel;if(i<a)setSel([i,b]);else if(i>b)setSel([a,i]);else if(a===b)setSel(null);else if(i===a)setSel([a+1,b]);else setSel([a,i-1])}
+art.addEventListener("pointerdown",e=>{swallow=false;clearTimeout(timer);if(e.pointerType!=="touch"||sel||act?.ta||e.target.closest("textarea"))return;const i=near(e);if(i<0)return;down=[e.clientX,e.clientY];timer=setTimeout(()=>{swallow=true;if(act){act=null;draw()}navigator.vibrate?.(10);setSel([i,i])},450)});
+document.addEventListener("pointermove",e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>10)clearTimeout(timer)});
+for(const t of["pointerup","pointercancel"])document.addEventListener(t,()=>{clearTimeout(timer);down=null});
+art.addEventListener("contextmenu",e=>{if(matchMedia("(pointer:coarse)").matches)e.preventDefault()});
+document.addEventListener("click",e=>{if(swallow){swallow=false;e.preventDefault();e.stopPropagation();return}if(!sel||e.target.closest("#add"))return;const i=near(e);if(i<0){setSel(null);return}e.preventDefault();e.stopPropagation();tapS(i)},true);
+let cur=null;
+document.addEventListener("selectionchange",()=>{const s=getSelection();if(kept||sel)return;cur=null;add.hidden=true;if(!s.rangeCount||s.isCollapsed)return;const r=s.getRangeAt(0);if(!art.contains(r.commonAncestorContainer)||r.commonAncestorContainer.parentElement?.closest(".own"))return;
+ cur=r.cloneRange();const b=r.getBoundingClientRect();add.hidden=false;add.style.left=b.left+b.width/2-add.offsetWidth/2+scrollX+"px";add.style.top=b.top+scrollY-add.offsetHeight-9+"px"});
+const narrow=matchMedia("(max-width:640px)");let kept=null;
+const kb=()=>document.documentElement.style.setProperty("--kb",Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop)+"px");visualViewport.addEventListener("resize",kb);visualViewport.addEventListener("scroll",kb);
+add.onpointerdown=()=>{kept=cur};add.onpointercancel=()=>{kept=null};add.onmousedown=e=>e.preventDefault();add.onclick=()=>{const r=cur||kept;kept=null;if(sel)setSel(null);getSelection().removeAllRanges();add.hidden=true;if(r)mk(r)?.ta.focus({preventScroll:true})};
+addEventListener("resize",()=>place());
+art.addEventListener("click",e=>{if(e.target.closest("label")&&(!getSelection().isCollapsed||hit(e)))e.preventDefault()});
+art.addEventListener("mousemove",e=>{art.style.cursor=hit(e)?"pointer":""});
+document.addEventListener("click",e=>{if(act?.ta||e.target.closest(".cm,#add")||!getSelection().isCollapsed)return;const h=art.contains(e.target)&&e.detail?hit(e):null;if(h)pick(h);else if(act){act=null;draw()}});
+document.addEventListener("keydown",e=>{if(e.key=="Escape"&&act&&!act.ta){act=null;draw()}});
+document.addEventListener("input",draw);document.addEventListener("change",draw);
+document.querySelector('[name=q1]').checked=true;document.querySelector('[name=q2]').checked=true;
+const P=(a,b)=>{const r=document.createRange();r.setStart(...a);r.setEnd(...b);return r};
+const rec=blocks.find(b=>b.src.startsWith("推薦：A。只有")).e.firstChild,i=rec.data.indexOf("只有");
+const B=blocks.find(b=>b.src.startsWith("| B | 用證據")).e,C=blocks.find(b=>b.src.startsWith("| C |")).e;
+mk(P([B.querySelector(".t").firstChild,0],[C.querySelector("small").firstChild,C.querySelector("small").textContent.length]),"這兩個都不要。");
+mk(P([rec,i],[rec,i+11]),"中段如果還是讀取畫面怎麼辦？");
+draw();
+}</script></body></html>
