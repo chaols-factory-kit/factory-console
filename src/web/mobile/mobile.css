@@ -1480,13 +1480,9 @@ button.m-status-card {
   min-height: 48px;
 }
 
-/* 文章標註：手機選句。見 specs/article-annotate/design.md 6.6 */
-.annotate-root {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
+/* 文章標註：手機選句。見 specs/article-annotate/design.md 6.6
+   文章根元素的 user-select: none 由 useSentenceMode 只在手機設（行內樣式）。
+   這裡不能全域設，電腦要能用滑鼠選字。 */
 .annotate-root textarea,
 .annotate-root input[type="text"] {
   -webkit-user-select: text;

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, useRef } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -257,5 +259,11 @@ describe("useSentenceMode", () => {
   it("文章根元素 user-select 為 none", () => {
     const root = document.getElementById("root") as HTMLElement;
     expect(root.style.userSelect).toBe("none");
+  });
+
+  it("mobile.css 不對 .annotate-root 全域設 user-select: none（電腦要能選字）", () => {
+    const css = readFileSync(join(import.meta.dirname, "..", "mobile", "mobile.css"), "utf8");
+    const rule = /(^|\n)\s*\.annotate-root\s*\{([^}]*)\}/.exec(css);
+    expect(rule?.[2] ?? "").not.toMatch(/user-select\s*:\s*none/);
   });
 });
