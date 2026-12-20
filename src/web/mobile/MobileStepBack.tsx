@@ -1,7 +1,8 @@
-import { Button } from "@mantine/core";
+import { Button, Textarea } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { SendStatus, useSend } from "../actions/common.tsx";
+import { useStepBackBody } from "../actions/useStepBackBody.ts";
 import { stepBackOf } from "./gateRules.ts";
 
 function whyNot(task: Task): string {
@@ -24,8 +25,12 @@ export function MobileStepBack({
 }): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
-  const { pending, error, send } = useSend(() => setDone(true));
   const target = stepBackOf(task);
+  const sb = useStepBackBody(task, target?.from ?? null);
+  const { pending, error, send } = useSend(() => {
+    sb.clear();
+    setDone(true);
+  });
   useEffect(() => {
     onBusy?.(pending);
   }, [onBusy, pending]);
@@ -41,14 +46,22 @@ export function MobileStepBack({
         </p>
       ) : (
         <>
+          {sb.withReason && (
+            <Textarea aria-label="退回原因" label="退回原因" value={sb.reason} onChange={(e) => sb.setReason(e.currentTarget.value)} />
+          )}
+          {sb.state.hint !== null && <p role="alert">{sb.state.hint}</p>}
           {confirming && !pending && !disabled ? (
             <div role="group" aria-label="確認退回">
-              <p>會把這一筆從 {target.from} 退回 {target.to}</p>
+              <p>
+                會把這一筆從 {target.from} 退回 {target.to}
+                {sb.count > 0 ? `，帶 ${sb.count} 個標註` : ""}
+              </p>
               <Button
                 type="button"
+                disabled={sb.state.disabled}
                 onClick={() => {
                   setConfirming(false);
-                  void send(`/api/tasks/${task.number}/step-back`, target);
+                  void send(`/api/tasks/${task.number}/step-back`, sb.body === null ? target : { ...target, body: sb.body });
                 }}
               >
                 確定退回

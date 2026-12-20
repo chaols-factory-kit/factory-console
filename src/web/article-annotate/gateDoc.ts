@@ -1,0 +1,14 @@
+// 審查與驗證的標註：哪一份文章、草稿放在哪個範圍。見 specs/article-annotate/design.md 6.7、6.8。
+// 一個 PR 一份草稿，鍵含任務編號、站與 PR 編號；只算這一筆任務的 PR。
+
+import type { Task } from "../../shared/model.ts";
+import type { DraftScope } from "./store.ts";
+
+export const reviewDoc = (pull: number): string => `review:${pull}`;
+export const verifyDoc = (pull: number): string => `verify:${pull}`;
+
+export const reviewScope = (task: number): DraftScope => ({ task, station: "審查" });
+export const verifyScope = (task: number): DraftScope => ({ task, station: "驗證" });
+
+export const reviewDocs = (task: Pick<Task, "pulls">): string[] => task.pulls.map((p) => reviewDoc(p.number));
+export const verifyDocs = (task: Pick<Task, "pulls">): string[] => task.pulls.map((p) => verifyDoc(p.number));

@@ -2,6 +2,9 @@ import { Button } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { sendAction } from "../api.ts";
+import { verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
+import { approveBlock } from "../article-annotate/submit.ts";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { reloadPage, SendStatus } from "./common.tsx";
 import { markQueuedLocal } from "./queuedLocal.ts";
@@ -27,6 +30,9 @@ export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; o
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState<{ position: number | null } | null>(null);
+  // 這一筆任務的驗證標註；有就擋合併，要先退回或刪掉
+  const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
+  const annBlock = approveBlock(ann.count, "合併");
   if (SHOWCASE || !canMerge(pull)) return null;
   const blockers = mergeBlockers(task, pull);
   if (blockers.length > 0) {
@@ -55,9 +61,10 @@ export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; o
   return (
     <div className="merge">
       {pull.ci === "none" ? <p className="no-ci">沒有 CI</p> : null}
-      <Button type="button" disabled={pending || queued !== null} onClick={() => void send()}>
+      <Button type="button" disabled={pending || queued !== null || annBlock !== null} onClick={() => void send()}>
         合併 PR #{pull.number}
       </Button>
+      {annBlock !== null ? <p role="status" className="merge-annotated">{annBlock}</p> : null}
       <SendStatus pending={pending} error={error} />
       {queued !== null ? <p role="status" className="merge-queued">{queuedText(queued.position)}</p> : null}
     </div>

@@ -4,6 +4,10 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
 import { SendStatus } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { verifyDoc, verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
+import { approveBlock } from "../article-annotate/submit.ts";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { EvidenceFiles } from "../line/EvidenceFiles.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Text } from "../Text.tsx";
@@ -29,6 +33,8 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const accountable = needsAccountable(task);
   // 送出中與成功後，全部停用到畫面換掉。
   const locked = pending || Object.keys(done).length > 0;
+  const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
+  const annBlock = approveBlock(ann.count, "合併");
 
   const merge = async (pull: PullRequest): Promise<void> => {
     if (SHOWCASE || locked) return;
@@ -66,7 +72,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
             ) : (
               <div className="m-verify-evidence">
                 <EvidenceFiles number={pull.number} />
-                <Text pull={pull.number}>{pull.evidence.body}</Text>
+                <AnnotatableText doc={verifyDoc(pull.number)} markdown={pull.evidence.body} scope={verifyScope(task.number)} textProps={{ pull: pull.number }} mobile />
               </div>
             )}
             <details className="m-verify-risk">
@@ -82,9 +88,10 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                     ))}
                   </div>
                 ) : null}
+                {annBlock !== null ? <p role="status">{annBlock}</p> : null}
                 <Button
                   type="button"
-                  disabled={locked || blockers.length > 0}
+                  disabled={locked || blockers.length > 0 || annBlock !== null}
                   onClick={() => {
                     setAsking(pull.number);
                     setError(null);
