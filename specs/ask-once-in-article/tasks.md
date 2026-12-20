@@ -1,7 +1,7 @@
 # 實作任務 — ask-once-in-article
 
-- [ ] 1. 提問分類與文章切片
-- [ ] 1.1 加 `classifyComment` 與 `articleSegments`
+- [x] 1. 提問分類與文章切片
+- [x] 1.1 加 `classifyComment` 與 `articleSegments`
   - 在 `src/web/actions/decision.ts` 加兩個純函式；`Question` 多 `optionLines`
   - 在 `decision.test.ts` 加測試
   - 可觀察完成狀態：測試證明有選項、有「要廠主決定」標題的留言分類為提問；只有「路線：」行的分類為路線說明；認不出的分類為提問；表格與清單的選項段被切成選項段，前後的字原樣留在文字段，把所有段接回去等於原文；選項不連續時只換第一段；空字串回空陣列
