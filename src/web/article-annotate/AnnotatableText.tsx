@@ -178,8 +178,9 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
     const onClick = (e: MouseEvent): void => {
       const t = e.target as Node | null;
       if (!t || !host.current) return;
+      // 按鈕按下去就被卸載，這時 addBtn 已是 null；靠自己的屬性認得它
       if (addBtn.current?.contains(t)) return;
-      if ((t as Element).closest?.("[data-annotate-card], [data-annotate-bar], .annotate-stale-list")) return;
+      if ((t as Element).closest?.("[data-annotate-add], [data-annotate-card], [data-annotate-bar], .annotate-stale-list")) return;
       const sel = document.getSelection();
       const inRoot = root.current?.contains(t) ?? false;
       if (inRoot && sel && !sel.isCollapsed) return; // 拖選結束的 click
@@ -300,6 +301,7 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
         <Button
           ref={addBtn}
           className="annotate-add"
+          data-annotate-add=""
           style={{ position: "absolute", zIndex: 5, ...addStyle }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={begin}
