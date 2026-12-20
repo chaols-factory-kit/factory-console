@@ -214,7 +214,6 @@ const READERS: Record<string, string> = {
   "line/LineView.tsx": "任務頁的線：同 StationTabs，由 mergeSlim 換回",
   "line/graph.ts": "任務頁的線：同 StationTabs，空陣列畫出空圖，不丟錯",
   "mobile/MobileAnswer.tsx": "只對完整版：手機不啟動 poll，用 /api/load 的完整版",
-  "mobile/MobileStepper.tsx": "已關的任務是精簡版：MobileTask 等 useFullTask 換成完整版才掛上步驟列，等待與失敗時不讀站；開著的任務是完整版。line 缺時當沒有留言，不丟錯",
   "map/runHold.ts": "只讀開著的任務（精簡版只有已關掉的）：先判 state 與 place；find 得 undefined 或 trace 是 null 時當沒有證據，不補",
   "task/InfoRail.tsx": "只對完整版：右欄掛在任務頁，同 TaskPage；line 缺時當沒有站，不丟錯",
   "task/run/FailedRunLink.tsx": "只對完整版：掛在任務頁中間，同 TaskPage；line 缺時當沒有站，找不到失敗的那一輪就不畫連結，不丟錯",

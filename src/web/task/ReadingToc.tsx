@@ -2,9 +2,13 @@ import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { TocIcon } from "../icons/index.ts";
+import type { StepKey } from "./steps.ts";
 import type { ReadingToc as Toc } from "./useReadingToc.ts";
 
 export const MIN_TOC_ITEMS = 3;
+
+// 長文那幾站才掛目錄。電腦與手機共用。
+export const TOC_STEPS: ReadonlySet<StepKey> = new Set<StepKey>(["body", "spec-requirements", "spec-design", "implement", "review"]);
 
 // 中欄左上角的浮動按鈕與選單。標題少於三個不畫。畫面不寫字，名字放在 aria-label 與 title。
 export function ReadingToc({ toc }: { toc: Toc }): ReactNode {
