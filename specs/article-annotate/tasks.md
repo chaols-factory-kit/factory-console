@@ -1,18 +1,20 @@
 # 實作任務 — article-annotate
 
-- [ ] 1. 標註的純函式
-- [ ] 1.1 型別、分句、選取對到原文
+- [x] 1. 標註的純函式
+- [x] 1.1 型別、分句、選取對到原文
   - 新增 `src/web/article-annotate/types.ts`、`sentences.ts`、`locate.ts`，與各自的測試
   - `Annotation` 帶 `kind: "text"`；分句以「。！？」切，標題與選項各算一句
   - 原文行範圍轉成位置、原文、選取的字、第 K 處；表格補表頭；規格位置寫明哪一份
   - 可觀察完成狀態：測試涵蓋整段、半句、跨多行、表格補表頭、同一句出現兩次寫「第 2 處」、規格位置為「設計 › 標題」；標題與選項各自成一句；跨出可標範圍回 `null`
   - _Requirements: 1.3, 2.1, 5.2, 5.4, 5.5, 5.6, 5.7_
+  - _偏離原計畫：design 6.2 的 `pickFromSelection(root, sel, markdown)` 與 `Picked.doc` 改成 `pickFromSelection(root, sel)`、`Picked` 只有 `lines` 與 `selected`：quote 由 `toAnnotation` 從 markdown 切，doc 由 `toAnnotation` 的參數給，這裡用不到。另外 `toAnnotation` 多一個選填的 `ctx.id`，方便測試。_
   - _Boundary: 標註的純函式_
-- [ ] 1.2 送出的純文字與換版本比對
+- [x] 1.2 送出的純文字與換版本比對
   - 新增 `format.ts`、`relocate.ts`，與各自的測試
   - `withAnnotations` 接在原字後面；`escapeNote` 轉義開頭符號；超過 60000 字回「太長」
   - `relocate` 找得到換新位置、找不到標舊版，不改草稿
   - 可觀察完成狀態：測試用設計稿第二節的範例，輸出一字不差；「廠主說」底下沒有以 `>` 或 `#` 開頭的行；輸出沒有行號與衝突標記；沒有標註時回原字串；順序同文章；找不到原文的那一則 `stale` 為真且 `quote` 不變
+  - _偏離原計畫：`escapeNote` 的數字加點轉成 `1\.`（反斜線在點前面），因為 `\1.` 在 Markdown 不是轉義；其他開頭符號照規格在前面加 `\`。_
   - _Requirements: 3.9, 5.1, 5.3, 5.8, 5.9, 5.10, 5.11, 6.3, 9.2, 9.3, 9.4, 9.5_
   - _Boundary: 標註的純函式_
 
