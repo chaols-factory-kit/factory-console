@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機回答頁方案</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;max-width:420px;margin:0 auto;padding:12px;color:#161616}
+h2{font-size:18px;margin:8px 0}h3{font-size:15px;margin:16px 0 4px}
+table{border-collapse:collapse;font-size:13px;width:100%}td,th{border:1px solid #ddd;padding:4px}
+.q{border:1px solid #ddd;border-radius:6px;padding:8px;margin:8px 0}
+.opt{display:block;border:1px solid #8d8d8d;border-radius:6px;padding:8px;margin:6px 0;cursor:pointer}
+.opt.on{border-color:#0f62fe;background:#edf5ff}
+.opt small{display:block;color:#525252}
+.badge{background:#0f62fe;color:#fff;border-radius:10px;padding:0 6px;font-size:12px;margin-left:6px}
+textarea{width:100%;box-sizing:border-box;min-height:56px}
+button{padding:8px 14px;font-size:15px}button:disabled{opacity:.5}
+.hint{color:#a2191f;font-size:13px}
+.tabs button{margin-right:6px}
+</style></head><body>
+<p><a href="#">‹ 待決定</a></p>
+<h2>#2166　更新日誌縮圖</h2>
+<p>方案內的資料是假的。上面切換「情境」看極端的量。</p>
+<div class="tabs"><button onclick="show('two')">兩題</button><button onclick="show('long')">很長的字</button><button onclick="show('none')">沒有選項</button></div>
+<h3>廠主原本寫的話（Markdown）</h3>
+<p>這一筆要讓<b>更新日誌</b>的錄影縮圖看得出是什麼錄影。</p>
+<h3>分辨站的提問</h3>
+<div id="root"></div>
+<script>
+const D={
+ two:[{t:"選項 1：任務頁驗證那一步的縮圖要不要一起改",o:[["A","一起改","兩處一次修好，畫面變動多一頁"],["B","只改更新日誌","任務頁仍是黑點"]],r:"A"},
+      {t:"選項 2：縮圖要用錄影的哪一個畫面",o:[["A","用錄影中段的一格","多半看得出內容"],["B","用證據截圖當縮圖","不用載入錄影"],["C","維持開頭畫面","改動最小"]],r:"A"}],
+ long:[{t:"選項 1：一個非常長的題目".repeat(4),o:[["A","一個非常長的做法說明".repeat(6),"選了會怎樣".repeat(8)],["B","短","—"]],r:"B"}],
+ none:[{t:"待補充：請說明要改哪一頁",o:[],r:null}]};
+let cur="two",pick={};
+function show(k){cur=k;pick={};draw()}
+function draw(){
+ const qs=D[cur];let h="";
+ qs.forEach((q,i)=>{
+  h+=`<div class="q"><b>${q.t}</b>`;
+  q.o.forEach(([id,t,e])=>{h+=`<label class="opt ${pick[i]===id?'on':''}"><input type="radio" name="q${i}" ${pick[i]===id?'checked':''} onchange="pick[${i}]='${id}';draw()"> ${id}：${t}${q.r===id?'<span class="badge">推薦</span>':''}<small>${e}</small></label>`});
+  if(q.o.length)h+=`<label class="opt ${pick[i]==='own'?'on':''}"><input type="radio" name="q${i}" ${pick[i]==='own'?'checked':''} onchange="pick[${i}]='own';draw()"> 自己寫</label>`;
+  h+=`</div>`});
+ const need=qs.some((q,i)=>q.o.length&&!pick[i]);
+ h+=`<h3>補充說明（可以不填）</h3><textarea></textarea>${need?'<p class="hint">每一題都要選一個</p>':''}<button ${need?'disabled':''}>送出回答</button>`;
+ document.getElementById('root').innerHTML=h}
+draw();
+</script></body></html>
