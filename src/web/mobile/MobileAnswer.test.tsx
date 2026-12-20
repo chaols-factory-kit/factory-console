@@ -248,12 +248,12 @@ async function pickValue(host: HTMLElement, group: number, value: string): Promi
 describe("MobileAnswer 多題單選", () => {
   const two = (): Task => task({ comments: [{ body: TWO_Q, at: "2026-01-10T09:30:00Z" }] });
 
-  it("每題畫成單選加「自己寫」，推薦有標記，沒有預先選取", async () => {
+  it("每題畫成單選加「自己寫」，沒有「工人推薦」，沒有預先選取", async () => {
     const host = await mount(two());
     expect(radios(host)).toHaveLength(6);
     expect(radios(host).filter((r) => r.value === "__own")).toHaveLength(2);
     expect(radios(host).some((r) => r.checked)).toBe(false);
-    expect(host.textContent).toContain("工人推薦");
+    expect(host.textContent).not.toContain("工人推薦");
     expect(host.textContent).toContain("自己寫");
   });
 
