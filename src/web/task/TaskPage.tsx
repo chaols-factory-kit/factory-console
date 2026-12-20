@@ -30,10 +30,8 @@ import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
 import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
-import { ReadingToc } from "./ReadingToc.tsx";
+import { ReadingToc, TOC_STEPS } from "./ReadingToc.tsx";
 
-// 有浮動目錄的步驟：內文、需求、設計、實作、審查。
-const TOC_STEPS: ReadonlySet<StepKey> = new Set<StepKey>(["body", "spec-requirements", "spec-design", "implement", "review"]);
 import { stationOfStep } from "./stepHref.ts";
 import { specDocStep, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
