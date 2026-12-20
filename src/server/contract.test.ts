@@ -104,6 +104,21 @@ describe(".factory/contract.json：usage-updating-ready 的三列情境", () => 
   });
 });
 
+describe(".factory/contract.json：task-middle-column 的三列情境", () => {
+  const rows = contract.preview.scenarios.filter((s) => s.from === "specs/task-middle-column/");
+  it("分辨那一列寫的類型字樣與畫面一樣（文案的顯示名是「文字」）", () => {
+    const row = rows.find((r) => r.how.includes("#/task/9110"));
+    expect(row?.how).toContain("「文字」");
+    expect(row?.how).not.toContain("「文案」");
+  });
+  it("目錄那一列點「需求」那一步，而且只寫現在有的電腦版", () => {
+    const row = rows.find((r) => r.how.includes("#/task/9112"));
+    expect(row?.how).toContain("「需求」");
+    expect(row?.how).not.toContain("「規格」那一步");
+    expect(row?.how).not.toContain("電腦與手機都要看");
+  });
+});
+
 describe(".factory/contract.json：設計規範路徑", () => {
   it("design.system 指向 docs/design-system.md，而且那個檔案存在", () => {
     expect(contract.design?.system).toBe("docs/design-system.md");

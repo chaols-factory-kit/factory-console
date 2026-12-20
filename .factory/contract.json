@@ -94,9 +94,9 @@
       {"name": "任務頁讀取失敗", "how": "seed 模式，開一筆已關任務的頁，網址加 ?seed-task-fail=specs（可換成 tasks、pulls、timeline）。那一項讀取失敗，任務頁寫原因「預覽模擬的讀取失敗」與重試。只有 seed 模式讀這個參數", "from": "specs/task-load-progress/"},
       {"name": "慢頁讀取慢", "how": "seed 模式，網址加 ?seed-page-slow=1500（毫秒，0 到 5000）。設定：網址加同樣的參數後開設定。規格：開更新日誌一則已上線任務的規格，或手機規格頁，網址加同樣的參數。用量每週與用量在哪：用量頁網址加同樣的參數。每一項讀取各等這麼久，進度條分好幾段走完才換成內容；1 秒內讀完（例如 300）不出現讀取畫面。只有 seed 模式讀這個參數", "from": "specs/loading-screen-slow-pages/"},
       {"name": "慢頁讀取失敗", "how": "seed 模式，網址加 ?seed-page-fail=<項目>。設定頁：gates 或 factory。規格頁：specs。用量每週：traces 或 weekly，用量在哪：traces。那一項讀取失敗，畫面寫原因「預覽模擬的讀取失敗」。只有 seed 模式讀這個參數", "from": "specs/loading-screen-slow-pages/"},
-      {"name": "分辨：路線說明與問過的問題", "how": "seed 模式，開 #/task/9110，點「分辨」那一步：結果寫中文類型「文案」與最新一則路線說明，更早的兩則收在「問過的問題（2）」，展開看得到", "from": "specs/task-middle-column/"},
+      {"name": "分辨：路線說明與問過的問題", "how": "seed 模式，開 #/task/9110，點「分辨」那一步：結果寫中文類型「文字」（文案類的顯示名）與最新一則路線說明，更早的兩則收在「問過的問題（2）」，展開看得到", "from": "specs/task-middle-column/"},
       {"name": "分辨：等你選，有選項", "how": "seed 模式，開 #/task/9111，點「分辨」那一步：回答區在最上面，選項 A、B 與推薦 A", "from": "specs/task-middle-column/"},
-      {"name": "浮動目錄：標題夠多", "how": "seed 模式，開 #/task/9112，點「規格」那一步（需求文件有五個標題）。電腦與手機都要看：目錄的按鈕與選單出現，選單點一項會捲到那個標題", "from": "specs/task-middle-column/"}
+      {"name": "浮動目錄：標題夠多", "how": "seed 模式，開 #/task/9112，點「需求」那一步（規格底下的一格，需求文件有五個標題）。電腦版：目錄的按鈕與選單出現，選單點一項會捲到那個標題。手機版還沒有目錄（task-middle-column 第 9 塊才做），那一塊上線後再補手機的看法", "from": "specs/task-middle-column/"}
     ]
   },
   "seed": {
