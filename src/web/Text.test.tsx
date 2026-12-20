@@ -153,3 +153,39 @@ describe("Text：進來的東西是資料", () => {
     expect(render("[點我](javascript:alert(1))")).not.toMatch(/href="javascript:/i);
   });
 });
+
+describe("Text：lineMarks 原文行標記", () => {
+  const md = "# 標題\n\n第一段。\n\n- 項一\n- 項二\n\n> 引用\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+  const marked = (m: string): string => renderToStaticMarkup(<Text lineMarks>{m}</Text>);
+  const srcs = (html: string, tag: string): string[] =>
+    [...html.matchAll(new RegExp(`<${tag}[^>]*data-src="([^"]+)"`, "g"))].map((x) => x[1]);
+
+  it("段落、標題、清單項、引用、表格列都帶正確的起訖行", () => {
+    const html = marked(md);
+    expect(srcs(html, "h1")).toEqual(["1-1"]);
+    expect(srcs(html, "p")).toContain("3-3");
+    expect(srcs(html, "li")).toEqual(["5-5", "6-6"]);
+    expect(srcs(html, "blockquote")).toEqual(["8-8"]);
+    expect(srcs(html, "tr")).toEqual(["10-10", "12-12"]);
+  });
+
+  it("規格模式與 h2 也帶標記", () => {
+    const html = renderToStaticMarkup(
+      <Text spec lineMarks>
+        {"## 二\n\n字"}
+      </Text>,
+    );
+    expect(srcs(html, "h2")).toEqual(["1-1"]);
+    expect(marked("## 二")).toContain('data-src="1-1"');
+  });
+
+  it("巢狀清單：外層只算到巢狀清單之前", () => {
+    const html = marked("- 外\n  - 內\n- 次");
+    expect(srcs(html, "li")).toEqual(["1-1", "2-2", "3-3"]);
+  });
+
+  it("沒開時沒有 data-src，輸出與以前相同", () => {
+    expect(render(md)).not.toContain("data-src");
+    expect(render(md)).toBe(renderToStaticMarkup(<Text lineMarks={false}>{md}</Text>));
+  });
+});
