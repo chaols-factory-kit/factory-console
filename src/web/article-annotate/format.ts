@@ -38,7 +38,8 @@ function within(x: Annotation, y: Annotation): number {
   return 0;
 }
 
-function sorted(list: Annotation[]): Annotation[] {
+/** 送出時的順序。編號 N 就是這個順序的第 N 個。 */
+export function sorted(list: Annotation[]): Annotation[] {
   return list
     .map((a, i) => ({ a, i }))
     .sort((x, y) => {

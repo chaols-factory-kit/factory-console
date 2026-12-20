@@ -27,11 +27,12 @@
   - _Requirements: 9.8, 9.9_
   - _Boundary: 2. 退回帶圖的 server_
 
-- [ ] 3. 標示圖產生
-- [ ] 3.1 瀏覽器端畫標示圖
+- [x] 3. 標示圖產生
+- [x] 3.1 瀏覽器端畫標示圖
   - 新增 `renderMark.ts` 與 `uploads.ts`：圖片畫原圖加紅框與編號；錄影用看不見的 `<video>` 跳到那一刻、等 `seeked` 再畫；時間段畫開頭與結尾兩張；逾時 10 秒當失敗
   - `uploads.ts` 把標註變成 `images` 與送出文字用的路徑（`feedback/<任務編號>/<yyyymmdd-hhmmss>/<檔名>`）
   - 可觀察完成狀態：測試顯示輸出是有 PNG 檔頭的 Blob；時間段產出兩張，一個時刻與圖片各一張；檔名是 `annot-<N>.png` 與 `annot-<N>-end.png`；`seeked` 沒來時回失敗與原因而不是丟錯
+  - _偏離原計畫：design 6.5 的 `renderMark` 回 `Promise<Blob>`，但完成狀態要求逾時回失敗與原因而不是丟錯，所以改回 `{ ok, blob } | { ok: false, reason }`，並多一個選填的 `deps`（畫布工廠、逾時毫秒），測試才能在沒有 DOM 的環境跑。`format.ts` 的 `sorted` 加了 `export`（編號 N 要用同一個排序），其他不動。_
   - _Requirements: 9.4, 9.5, 9.8_
   - _Boundary: 3. 標示圖產生_
 
