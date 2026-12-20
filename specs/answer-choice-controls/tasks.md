@@ -1,7 +1,7 @@
 # 實作任務 — answer-choice-controls
 
-- [ ] 1. 拆題
-- [ ] 1.1 提問留言拆成多題
+- [x] 1. 拆題
+- [x] 1.1 提問留言拆成多題
   - 在 `src/web/actions/decision.ts` 新增 `parseQuestions`，每題內重用既有的選項與推薦辨認
   - 在 `src/web/actions/decision.test.ts` 補測試
   - 可觀察完成狀態：測試顯示兩題各有 A、B 時互不干擾；各題推薦各自標出；認不出選項的題 `options` 為空；沒有題目標題時整則當一題；空字串回空陣列；既有 `parseDecision` 的測試照舊全過

@@ -99,6 +99,50 @@ function findRecommended(question: string, options: DecisionOption[]): string | 
   return null;
 }
 
+export interface Question {
+  title: string;
+  body: string;
+  options: DecisionOption[];
+  recommended: string | null;
+}
+
+const QUESTION_HEADING = /^\s{0,3}(#{1,6})\s+((?:選項|題)\s*\d+.*)$/;
+
+function buildQuestion(title: string, body: string): Question {
+  const options = parseOptions(body);
+  return { title, body, options, recommended: findRecommended(body, options) };
+}
+
+// 提問留言拆成多題。每題內重用 parseOptions 與 findRecommended，代號只在這一題內有意義。
+// 規則見 specs/answer-choice-controls/design.md 6.1。
+export function parseQuestions(markdown: string): Question[] {
+  if (markdown.trim() === "") return [];
+  const { question } = splitQuestion(markdown);
+  const scope = question ?? markdown.trim();
+  const lines = scope.split(/\r?\n/);
+  const starts: { at: number; level: number; title: string }[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = QUESTION_HEADING.exec(lines[i]);
+    if (m) starts.push({ at: i, level: m[1].length, title: m[2].trim() });
+  }
+  if (starts.length === 0) return [buildQuestion("", scope)];
+  // 只取第一個題目標題的那一層，更深的標題留在題目內文裡。
+  const level = starts[0].level;
+  const same = starts.filter((s) => s.level === level);
+  return same.map((s, idx) => {
+    const from = s.at + 1;
+    let to = idx + 1 < same.length ? same[idx + 1].at : lines.length;
+    for (let i = from; i < to; i++) {
+      const h = HEADING.exec(lines[i]);
+      if (h && h[1].length < level) {
+        to = i;
+        break;
+      }
+    }
+    return buildQuestion(s.title, lines.slice(from, to).join("\n").trim());
+  });
+}
+
 export function parseDecision(task: Task): ParsedDecision {
   const firstLine = (task.body ?? "").split(/\r?\n/, 1)[0].trim();
   const parked = firstLine.startsWith("先放著");
