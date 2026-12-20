@@ -35,18 +35,19 @@
   - _Requirements: 4.3, 4.4, 4.5_
   - _Boundary: 退回帶字的 server_
 
-- [ ] 4. 電腦選字與卡片
-- [ ] 4.1 `Text` 標原文行
+- [x] 4. 電腦選字與卡片
+- [x] 4.1 `Text` 標原文行
   - 改 `src/web/Text.tsx`，多一個選填 prop，區塊元素帶 `data-src`（起訖行）；不開時輸出不變
   - 可觀察完成狀態：既有 `Text` 測試全綠；開了之後段落、清單項、標題、表格列、引用都帶正確的起訖行；沒開時 HTML 與以前相同
   - _Requirements: 1.1, 1.7_
   - _Boundary: 電腦選字與卡片_
-- [ ] 4.2 `AnnotatableText`、卡片與黃底
+- [x] 4.2 `AnnotatableText`、卡片與黃底
   - 新增 `AnnotatableText.tsx`、`AnnotationCard.tsx`、`highlights.ts`，與測試；樣式加進 `src/web/styles.css`
   - 選字浮出「加標註」，卡片有加上、取消、修改、刪掉；`Esc` 與點空白收起；黃底用 CSS Custom Highlight；標舊版的卡片寫「文章已更新，這一則標的是舊版」
   - `SHOWCASE` 時退回純 `Text`；沒有 `CSS.highlights` 時不倒
   - 可觀察完成狀態：測試顯示選字後有「加標註」；按下去卡片出現在那段字下面且游標在輸入框；沒寫字按「加上」不存；寫了字存下一則並收起卡片，馬上能再選；點黃底出現「修改」「刪掉」；刪掉後該則不在草稿；重新選取不改已存的標註；最上面說明與站名標題不在可選範圍；請求預算測試：整個流程 `fetch` 0 次、`localStorage` 只在加上與刪掉時寫
   - 驗證：沒有可操作的畫面，還沒接上五處；證據在 6.2
+  - _偏離原計畫：卡片的按鈕與輸入框用 Mantine 的 `Button`、`Textarea`（`noDefaultControls` 測試不准直接寫預設控件），樣式只留卡片本身與黃底。文章換版後找不到原文的那幾則沒有黃底可點，所以在文章下面列「舊版的標註」按鈕，從那裡開卡片修改或刪掉。_
   - _Requirements: 1.2, 1.4, 1.5, 1.6, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 9.3, 9.4_
   - _Boundary: 電腦選字與卡片_
 

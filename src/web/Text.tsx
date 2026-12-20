@@ -48,13 +48,38 @@ const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks];
 const isMermaid = (el: unknown): el is ReactElement<{ className?: string; children?: ReactNode }> =>
   isValidElement(el) && /\blanguage-mermaid\b/.test((el.props as { className?: string }).className ?? "");
 
-function heading(level: 1 | 2 | 3 | 4 | 5 | 6) {
+// 原文行標記：lineMarks 開著時，區塊元素帶 data-src="起行-迄行"（1 起算、含頭含尾）。
+interface HastNode {
+  type?: string;
+  tagName?: string;
+  position?: { start: { line: number }; end: { line: number } };
+  children?: HastNode[];
+}
+type Marked = { "data-src"?: string };
+
+function srcAttr(node: HastNode | undefined, on: boolean, ownOnly = false): Marked {
+  const pos = node?.position;
+  if (!on || !pos) return {};
+  let end = pos.end.line;
+  if (ownOnly) {
+    // 清單項：巢狀清單另有自己的標記，這一項只算到巢狀清單之前
+    const nested = node?.children?.find((c) => c.type === "element" && (c.tagName === "ul" || c.tagName === "ol"));
+    if (nested?.position) end = Math.max(pos.start.line, Math.min(end, nested.position.start.line - 1));
+  }
+  return { "data-src": `${pos.start.line}-${end}` };
+}
+
+function heading(level: 1 | 2 | 3 | 4 | 5 | 6, marks: boolean) {
   const Tag = `h${level}` as const;
-  return ({ children: kids }: { children?: ReactNode }): ReactNode => {
+  return ({ children: kids, node }: { children?: ReactNode; node?: HastNode }): ReactNode => {
     const text = Children.toArray(kids)
       .filter((k) => typeof k === "string")
       .join("");
-    return <Tag id={text === "" ? undefined : headingId(text)}>{kids}</Tag>;
+    return (
+      <Tag id={text === "" ? undefined : headingId(text)} {...srcAttr(node, marks)}>
+        {kids}
+      </Tag>
+    );
   };
 }
 
@@ -80,26 +105,56 @@ export function Text({
   spec,
   shortPaths = false,
   taskLinks = false,
+  lineMarks = false,
 }: {
   children: string;
   pull?: number;
   spec?: boolean;
   shortPaths?: boolean;
   taskLinks?: boolean;
+  /** 區塊元素帶 data-src（原文起訖行），給選字標註用。預設不開，輸出不變。 */
+  lineMarks?: boolean;
 }): ReactNode {
   const clobberPrefix = `${useId()}-`;
+  const marks = lineMarks
+    ? {
+        p: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => <p {...srcAttr(node, true)}>{kids}</p>,
+        blockquote: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
+          <blockquote {...srcAttr(node, true)}>{kids}</blockquote>
+        ),
+        tr: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => <tr {...srcAttr(node, true)}>{kids}</tr>,
+        ...(spec
+          ? {}
+          : {
+              h1: heading(1, true),
+              h3: heading(3, true),
+              h4: heading(4, true),
+              h5: heading(5, true),
+              h6: heading(6, true),
+            }),
+      }
+    : {};
   return (
     <div className="text">
       <Markdown
         remarkRehypeOptions={{ clobberPrefix }}
         remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
         components={{
+          ...marks,
           ...(spec
-            ? { h1: heading(1), h2: heading(2), h3: heading(3), h4: heading(4) }
+            ? {
+                h1: heading(1, lineMarks),
+                h2: heading(2, lineMarks),
+                h3: heading(3, lineMarks),
+                h4: heading(4, lineMarks),
+                ...(lineMarks ? { h5: heading(5, true), h6: heading(6, true) } : {}),
+              }
             : {
                 // 註腳標題的 id 是固定的 footnote-label，不吃 clobberPrefix。加前綴才不會在同一頁撞。
-                h2: ({ id, children: kids }: { id?: string; children?: ReactNode }) => (
-                  <h2 id={id === "footnote-label" ? `${clobberPrefix}footnote-label` : id}>{kids}</h2>
+                h2: ({ id, children: kids, node }: { id?: string; children?: ReactNode; node?: HastNode }) => (
+                  <h2 id={id === "footnote-label" ? `${clobberPrefix}footnote-label` : id} {...srcAttr(node, lineMarks)}>
+                    {kids}
+                  </h2>
                 ),
               }),
           section: ({ children: kids, node: _node, ...attrs }) => {
@@ -124,7 +179,8 @@ export function Text({
                 ),
               }
             : {}),
-          li: ({ className, children: kids, node: _node, ...attrs }) => {
+          li: ({ className, children: kids, node, ...rest }) => {
+            const attrs = { ...rest, ...srcAttr(node as HastNode | undefined, lineMarks, true) };
             const all = Children.toArray(kids);
             const isTask = /\btask-list-item\b/.test(className ?? "");
             const input = all.find((k) => isValidElement(k) && k.type === "input") as ReactElement<{ checked?: boolean }> | undefined;
