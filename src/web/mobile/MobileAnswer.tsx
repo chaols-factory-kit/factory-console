@@ -7,6 +7,8 @@ import { OWN, questionsBody, type Owns, type Picks } from "../actions/ChoiceQues
 import { decisionQuestions, inlineQuestions, latestQuestion, parseDecision, parseQuestions } from "../actions/decision.ts";
 import { DECISION_OPTIONS, decisionBody } from "../actions/Triage.tsx";
 import { Text } from "../Text.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { StationName } from "../icons/StationName.tsx";
@@ -82,6 +84,8 @@ export function MobileAnswer({
   const questions = useMemo(() => (askBody === null ? [] : inlineQuestions(parseQuestions(askBody))), [askBody]);
   const decision = useMemo(() => (task === null ? null : parseDecision(task)), [task]);
   const decided = useMemo(() => (decision === null ? [] : decisionQuestions(decision)), [decision]);
+  const scope = { task: task?.number ?? 0, station: task?.status_labels[0] === "fac-needs-decision" ? "待裁決" : "分辨" };
+  const ann = useAnnotationSubmit(scope, ["triage"]);
 
   if (SHOWCASE) return null;
   const bar = banners === undefined ? null : <MobileBanners {...banners} />;
@@ -124,9 +128,17 @@ export function MobileAnswer({
   const body = choosing ? (deciding ? decideBody : questionsBody(asked, picks, owns, text)) : text.trim();
   const needChoice = choosing && body === "";
 
-  const run = async (path: string, payload: unknown): Promise<void> => {
+  // 沒有標註時 sent 就是原本的字，一個字不動
+  const sent = body.trim() === "" ? (choosing ? body : text) : ann.build(choosing ? body : text);
+  const st = ann.state(sent);
+  const annotate = { scope, mobile: true };
+
+  const run = async (path: string, payload: unknown, answered = false): Promise<void> => {
     setResult(null);
-    setResult(await sendAction(path, payload, { onPending: setPending }));
+    const r = await sendAction(path, payload, { onPending: setPending });
+    // 送出成功才清草稿；失敗原樣顯示，草稿留著
+    if (r.ok && answered) ann.clear();
+    setResult(r);
   };
   const submit = (): void => {
     if (body.trim() === "") {
@@ -134,7 +146,7 @@ export function MobileAnswer({
       return;
     }
     setHint(false);
-    void run(`/api/tasks/${task.number}/answer`, { body: choosing ? body : text, seen: task.status_labels });
+    void run(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }, true);
   };
   const answerBox = (
     <div>
@@ -147,8 +159,9 @@ export function MobileAnswer({
       />
       {hint && !choosing ? <p role="alert">要填回答</p> : null}
       {needChoice ? <p role="alert">每一題都要選一個</p> : null}
-      <Button type="button" disabled={pending || needChoice} onClick={submit}>
-        送出回答
+      {st.hint ? <p role="alert">{st.hint}</p> : null}
+      <Button type="button" disabled={pending || needChoice || st.disabled} onClick={submit}>
+        {st.label ?? "送出回答"}
       </Button>
     </div>
   );
@@ -173,9 +186,17 @@ export function MobileAnswer({
           ) : (
             <div className="m-text">
               {inline ? (
-                <ArticleQuestion markdown={shown} questions={asked} picks={picks} owns={owns} onPicks={setPicks} onOwns={setOwns} />
+                <ArticleQuestion
+                  markdown={shown}
+                  questions={asked}
+                  picks={picks}
+                  owns={owns}
+                  onPicks={setPicks}
+                  onOwns={setOwns}
+                  annotate={annotate}
+                />
               ) : (
-                <Text>{shown}</Text>
+                <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile />
               )}
             </div>
           )}
@@ -192,9 +213,17 @@ export function MobileAnswer({
               <p className="m-ask-at">{formatTime(question.at)}</p>
               <div className="m-text">
                 {inline ? (
-                  <ArticleQuestion markdown={question.body} questions={asked} picks={picks} owns={owns} onPicks={setPicks} onOwns={setOwns} />
+                  <ArticleQuestion
+                    markdown={question.body}
+                    questions={asked}
+                    picks={picks}
+                    owns={owns}
+                    onPicks={setPicks}
+                    onOwns={setOwns}
+                    annotate={annotate}
+                  />
                 ) : (
-                  <Text>{question.body}</Text>
+                  <AnnotatableText doc="triage" markdown={question.body} scope={scope} mobile />
                 )}
               </div>
             </>

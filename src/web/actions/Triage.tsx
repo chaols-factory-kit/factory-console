@@ -9,7 +9,9 @@ import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
-import { SendStatus, useSend } from "./common.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
+import { reloadPage, SendStatus, useSend } from "./common.tsx";
 
 // 選項表。server 端也照這三張表擋。
 export const RETRIAGE_OPTIONS = ["fac-ready", "fac-needs-spec", "fac-needs-info", "fac-needs-decision", "fac-wont-do"] as const;
@@ -65,13 +67,21 @@ function ChangeKind({ task, onDone }: { task: Task; onDone: (() => void) | undef
 
 function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
   const [text, setText] = useDraft("triage-answer");
-  const { pending, error, send } = useSend(onDone);
+  const scope = { task: task.number, station: "分辨" };
+  const ann = useAnnotationSubmit(scope, ["triage"]);
+  const { pending, error, send } = useSend(() => {
+    ann.clear();
+    (onDone ?? reloadPage)();
+  });
   const question = triageQuestion(task);
   const questions = useMemo(() => (question === null ? [] : inlineQuestions(parseQuestions(question))), [question]);
   const [picks, setPicks] = useState<Picks>({});
   const [owns, setOwns] = useState<Owns>({});
   const choosing = questions.some((q) => q.options.length > 0);
   const body = choosing ? questionsBody(questions, picks, owns, text) : text;
+  // 沒有標註時 sent 就是原本的字，一個字不動
+  const sent = ann.build(choosing ? body : text);
+  const st = ann.state(sent);
   return (
     <div className="answer">
       <h4>
@@ -82,9 +92,17 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
           找不到<StationName box="分辨">站的提問</StationName>
         </p>
       ) : choosing ? (
-        <ArticleQuestion markdown={question} questions={questions} picks={picks} owns={owns} onPicks={setPicks} onOwns={setOwns} />
+        <ArticleQuestion
+          markdown={question}
+          questions={questions}
+          picks={picks}
+          owns={owns}
+          onPicks={setPicks}
+          onOwns={setOwns}
+          annotate={{ scope, mobile: false }}
+        />
       ) : (
-        <Text>{question}</Text>
+        <AnnotatableText doc="triage" markdown={question} scope={scope} mobile={false} />
       )}
       <Textarea
         aria-label={choosing ? "補充說明" : "回答"}
@@ -94,12 +112,13 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
       />
       <Button
         type="button"
-        disabled={pending || body.trim() === ""}
-        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: choosing ? body : text, seen: task.status_labels })}
+        disabled={pending || body.trim() === "" || st.disabled}
+        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels })}
       >
-        送出回答
+        {st.label ?? "送出回答"}
       </Button>
       {choosing && body === "" ? <span className="decide-hint">每一題都要選一個</span> : null}
+      {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
       <SendStatus pending={pending} error={error} />
     </div>
   );
@@ -114,7 +133,12 @@ export function decisionBody(hasOptions: boolean, choice: string | null, text: s
 }
 
 function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
+  const scope = { task: task.number, station: "待裁決" };
+  const ann = useAnnotationSubmit(scope, ["triage"]);
+  const { pending, error, send } = useSend(() => {
+    ann.clear();
+    (onDone ?? reloadPage)();
+  });
   const parsed = useMemo(() => parseDecision(task), [task]);
   const [choice, setChoice] = useState<string | null>(null);
   const [extra, setExtra] = useDraft("decide-extra");
@@ -128,6 +152,8 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
   const needChoice = hasOptions && choice === null;
   const shown = parsed.question ?? parsed.source?.body ?? null;
   const target = decisionTarget(task.line.previous_state ?? null);
+  const sent = body === "" ? body : ann.build(body);
+  const st = ann.state(sent);
   return (
     <div className="decide-answer">
       <h5>工人問的題目</h5>
@@ -141,9 +167,10 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
           owns={owns}
           onPicks={(next) => setChoice(next[0] ?? null)}
           onOwns={setOwns}
+          annotate={{ scope, mobile: false }}
         />
       ) : (
-        <Text>{shown}</Text>
+        <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile={false} />
       )}
       {parsed.question !== null && parsed.rest !== "" ? (
         <details className="decide-rest">
@@ -159,12 +186,13 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
       />
       <Button
         type="button"
-        disabled={pending || needChoice || body === ""}
-        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body, seen: task.status_labels })}
+        disabled={pending || needChoice || body === "" || st.disabled}
+        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels })}
       >
-        送出回答
+        {st.label ?? "送出回答"}
       </Button>
       {needChoice ? <span className="decide-hint">要選一個</span> : null}
+      {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
       <p className="decide-target">送出後會換成 {target}</p>
       <SendStatus pending={pending} error={error} />
     </div>
