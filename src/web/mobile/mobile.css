@@ -1479,3 +1479,38 @@ button.m-status-card {
   align-items: center;
   min-height: 48px;
 }
+
+/* 文章標註：手機選句。見 specs/article-annotate/design.md 6.6 */
+.annotate-root {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.annotate-root textarea,
+.annotate-root input[type="text"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.annotate-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+  box-shadow: 0 -2px 12px #0003;
+}
+
+.annotate-bar button {
+  min-height: 48px;
+}
+
+.annotate-bar-add {
+  flex: 1;
+  font-weight: 700;
+}
