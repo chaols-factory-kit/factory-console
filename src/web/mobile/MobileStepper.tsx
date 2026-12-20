@@ -1,7 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { useRef, type ReactNode } from "react";
-import type { Comment, Task } from "../../shared/model.ts";
-import { keyOfStation, stationStates, type StationKey } from "../../shared/task-stations.ts";
+import type { Task } from "../../shared/model.ts";
+import { stationStates } from "../../shared/task-stations.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
@@ -12,9 +12,12 @@ import { Triage } from "../task/stations/Triage.tsx";
 import type { HeldDetail } from "../task/stations/usePullDetail.ts";
 import { Verify } from "../task/stations/Verify.tsx";
 import { MARK, STATUS_NAME, stepLabel } from "../task/StepRail.tsx";
+import { ReadingScope } from "../task/ReadingScope.tsx";
+import { ReadingToc, TOC_STEPS } from "../task/ReadingToc.tsx";
+import { Body } from "../task/stations/Body.tsx";
 import { stationOfStep } from "../task/stepHref.ts";
+import { useReadingToc } from "../task/useReadingToc.ts";
 import type { Step, StepKey } from "../task/steps.ts";
-import { formatTime } from "../time.ts";
 import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
 
 // 手機任務頁的直步驟列（specs/mobile-task-page-subtract 第 2 塊）。
@@ -30,17 +33,6 @@ export function initialStep(task: Task, steps: Step[], states: States): StepKey 
   if (task.state === "closed") return "ship";
   const key: StepKey = states.stations.find((s) => s.status === "waiting")?.key ?? states.current;
   return steps.find((s) => s.key === key)?.selectable === true ? key : "body";
-}
-
-// 一站自己的留言，由舊到新；同一時間的保持原順序。
-// 標題像那一站、但不是設定的帳號寫的留言（impersonated）不算，跟電腦版一樣不畫。
-export function stationComments(task: Task, key: StationKey): Comment[] {
-  const view = task.line?.stations.find((s) => keyOfStation(s.station) === key);
-  return (view?.comments ?? [])
-    .filter((c) => !c.impersonated)
-    .map((c, i) => ({ c, i, t: Date.parse(c.at) }))
-    .sort((a, b) => (Number.isNaN(a.t) || Number.isNaN(b.t) ? a.i - b.i : a.t - b.t || a.i - b.i))
-    .map((x) => x.c);
 }
 
 // 規格清單：呼叫端給了就用；沒給（App 手機分支進頁不讀）就在這一格掛上時才讀一次。
@@ -76,20 +68,6 @@ function GateLink({ task, specs }: { task: Task; specs: SpecRef[] }): ReactNode 
   );
 }
 
-function StepComments({ comments }: { comments: Comment[] }): ReactNode {
-  if (comments.length === 0) return null;
-  return (
-    <div className="m-task-comments" role="list" aria-label="這一站的留言">
-      {comments.map((c, i) => (
-        <div role="listitem" key={`${c.at}-${i}`}>
-          <div className="m-task-comment-head">{formatTime(c.at)}</div>
-          <p className="m-task-text">{c.body}</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export interface StepContentProps {
   task: Task;
   tasks: Task[];
@@ -102,14 +80,16 @@ export interface StepContentProps {
 }
 
 // 被選著那一站的內容。在 stepper 之下，不在 stepper 裡。
-export function StepContent({ task, states, repo, specs, selected }: StepContentProps): ReactNode {
+export function StepContent({ task, states, relation, repo, specs, selected }: StepContentProps): ReactNode {
+  const scopeRef = useRef<HTMLDivElement | null>(null);
+  const toc = useReadingToc(scopeRef, selected);
   // 讀取結果存在 ref：換站再換回來不重讀。
   const queueCache = useRef<Held | null>(null);
   const detailCache = useRef<HeldDetail | null>(null);
   const waitingKey = states.stations.find((s) => s.status === "waiting")?.key ?? null;
 
   const content = (key: StepKey): ReactNode => {
-    if (key === "body") return task.body.trim() === "" ? <p>沒有內文</p> : <p className="m-task-text">{task.body}</p>;
+    if (key === "body") return <Body task={task} relation={relation} />;
     const station = stationOfStep(key);
     if (station === null) return null;
     // 規格底下四步只放規格連結，不是關卡，也不放留言。
@@ -122,23 +102,22 @@ export function StepContent({ task, states, repo, specs, selected }: StepContent
     else if (station === "verify") body = <Verify task={task} repo={repo} />;
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
     else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;
-    // Triage 與 Ship 面板自己已經畫了這一站的留言，不重畫。
-    const own = sub || station === "triage" || station === "ship" ? [] : stationComments(task, station);
+    // 各站元件自己放全文，這裡不再放留言區。
     // 規格關卡要靠規格清單才連得到；其他關卡不用，不多讀。
     const needSpecs = task.line.waiting_items.some((i) => i.kind === "spec-gate");
     return (
       <>
         {body}
-        <StepComments comments={own} />
         {gate ? needSpecs ? <WithSpecs given={specs}>{(s) => <GateLink task={task} specs={s} />}</WithSpecs> : <GateLink task={task} specs={specs} /> : null}
       </>
     );
   };
 
   return (
-    <div id="m-step-content" className="m-step-content" role="region" aria-labelledby={`m-step-${selected}`}>
+    <ReadingScope scopeRef={scopeRef} id="m-step-content" className="m-step-content" role="region" aria-labelledby={`m-step-${selected}`}>
+      {TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
       {content(selected)}
-    </div>
+    </ReadingScope>
   );
 }
 

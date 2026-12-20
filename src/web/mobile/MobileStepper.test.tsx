@@ -283,31 +283,41 @@ describe("各站內容與留言", () => {
     expect(contentBox(host).querySelector('a[href="#/m/spec/feat"]')).not.toBeNull();
   });
 
-  it("各站只看到自己的留言，由舊到新；沒有留言的站不畫；每一則只出現一次", async () => {
+  it("沒有重複的留言區；分辨的留言只出現一次", async () => {
     const t = onImplement(5);
     t.line.stations = [
       { station: "分辨", visited: true, comments: [comment("分辨留言", "2026-01-02T00:00:00Z", "分辨")] },
-      { station: "規格", visited: true, comments: [] },
-      { station: "實作", visited: true, comments: [comment("實作乙", "2026-01-03T00:00:00Z", "實作"), comment("實作甲", "2026-01-01T00:00:00Z", "實作")] },
+      { station: "實作", visited: true, comments: [comment("實作甲", "2026-01-01T00:00:00Z", "實作")] },
     ] as never;
     const host = await render(<MobileTask {...props(t)} />);
-    const panel = contentBox(host);
-    const texts = [...panel.querySelectorAll(".m-task-comments .m-task-text")].map((e) => e.textContent);
-    expect(texts).toEqual(["實作甲", "實作乙"]);
-    expect(host.textContent).not.toContain("分辨留言");
+    expect(host.querySelector(".m-task-comments")).toBeNull();
     await click(stepBtn(host, "triage"));
     expect(host.textContent!.split("分辨留言")).toHaveLength(2);
     expect(host.querySelector(".m-task-comments")).toBeNull();
-    await click(stepBtn(host, "spec"));
-    expect(host.querySelector(".m-task-comments")).toBeNull();
+  });
+
+  it("內文那一步用電腦版的內文：#123 變連結", async () => {
+    const t = onImplement(5);
+    t.body = "接著 #123 做";
+    const host = await render(<MobileTask {...props(t)} />);
+    await click(stepBtn(host, "body"));
+    expect(contentBox(host).querySelector('a[href="#/task/123"]')).not.toBeNull();
+  });
+
+  it("長文那幾站掛浮動目錄的範圍，短的站不掛", async () => {
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    expect(contentBox(host).hasAttribute("data-reading-scope")).toBe(true);
+    await click(stepBtn(host, "ship"));
+    expect(contentBox(host).querySelector(".reading-toc-float")).toBeNull();
   });
 
   it("留言含 img 字樣畫成文字", async () => {
     const t = onImplement(5);
-    t.line.stations = [{ station: "實作", visited: true, comments: [comment("<img src=x onerror=alert(3)> **粗**", "2026-01-01T00:00:00Z", "實作")] }] as never;
+    t.body = "<img src=x onerror=alert(3)>";
     const host = await render(<MobileTask {...props(t)} />);
-    expect(host.querySelector("img, strong, b")).toBeNull();
-    expect(host.textContent).toContain("<img src=x onerror=alert(3)> **粗**");
+    await click(stepBtn(host, "body"));
+    expect(host.querySelector("img")).toBeNull();
+    expect(contentBox(host).textContent).toContain("<img src=x onerror=alert(3)>");
   });
 
   it("不 import 決定用的元件，頁內沒有舊的內文與留言區塊", async () => {
