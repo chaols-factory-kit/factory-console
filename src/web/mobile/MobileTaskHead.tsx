@@ -12,6 +12,7 @@ import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
+import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
 
 const mobileHref = (n: number): string => `#/m/task/${n}`;
 
@@ -46,6 +47,23 @@ function BlockedByRow({ relation }: { relation: RelationView | undefined }): Rea
   );
 }
 
+function FetchedSpecs({ children }: { children: (s: SpecRef[]) => ReactNode }): ReactNode {
+  return children(useSpecRefs());
+}
+
+// 審查與驗證關卡靠狀態標籤，line.waiting 可以是空的，所以不看它。
+function GoDecide({ task, specs }: { task: Task; specs: SpecRef[] }): ReactNode {
+  if (task.state === "closed") return null;
+  const go = resolve(task, specs);
+  if (go.kind === "other") return null;
+  return (
+    <a className="m-task-go" data-part="go-decide" href={go.href}>
+      <span className="m-task-go-main">去決定</span>
+      <span className="m-task-go-sub">{kindText(go)}</span>
+    </a>
+  );
+}
+
 export function MobileTaskHead({
   task,
   tasks,
@@ -56,8 +74,11 @@ export function MobileTaskHead({
   status,
   onStatus,
   moved,
+  specs,
 }: {
   task: Task;
+  // 規格清單：「去決定」的連結用，跟首頁卡片同一個 resolve。
+  specs: SpecRef[];
   tasks: Task[];
   relation: RelationView | undefined;
   relations: RelationsState;
@@ -71,6 +92,8 @@ export function MobileTaskHead({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
+  // 規格關卡要對規格清單；頁面沒給清單（手機分支進頁不讀）就在這一格掛上時才讀一次。
+  const needsSpecs = specs.length === 0 && task.line.waiting_items.some((i) => i.kind === "spec-gate");
   return (
     <header className="m-task-head" data-part="task-head" aria-label="頂端">
       <h2 className="m-task-title">
@@ -86,6 +109,11 @@ export function MobileTaskHead({
           {status}
         </UnstyledButton>
       </div>
+      {needsSpecs ? (
+        <FetchedSpecs>{(s) => <GoDecide task={task} specs={s} />}</FetchedSpecs>
+      ) : (
+        <GoDecide task={task} specs={specs} />
+      )}
       {SHOWCASE || !task.cached_at ? null : (
         // 電腦版同一句同一個條件。平常不寫。
         <p className="m-task-cache" role="status">

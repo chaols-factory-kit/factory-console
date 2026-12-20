@@ -149,6 +149,7 @@ function TaskBody({
         status={statusLine(task, steps, current)}
         onStatus={() => setSelected(current)}
         moved={moved}
+        specs={specs}
       />
       {fullPending ? (
         <SectionSkel />
