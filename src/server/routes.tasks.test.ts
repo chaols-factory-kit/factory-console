@@ -14,7 +14,7 @@ const PORT = 4870;
 const HOST = `127.0.0.1:${PORT}`;
 const table = loadDispatchTable(ROOT);
 // 等廠主的任務：原本的 103–106、110、114，加上補的 126、127（決定）、135–138（補資訊）、139–148（決定）、111／258／260（異常框）、259（status-fix）、308–310（blocked-by-who 的待裁決來源）、514／515（subtask-of-parent 的驗證關卡與待決定的子任務）。
-const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 804, 814];
+const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 804, 814, 9111];
 const seedDir = join(ROOT, "seed");
 
 function make(over: { reader?: ReadSource; withLine?: boolean } = {}) {
@@ -127,6 +127,17 @@ describe("GET /api/tasks", () => {
     expect(Object.keys(waiting).map(Number)).toEqual(WAITING_NUMBERS);
     expect(waiting[103]).toEqual(["核准或退回 requirements"]);
     expect(waiting[114]).toEqual(["核准或退回 design"]);
+  });
+
+  it("初始資料：分辨站留言（#9110 問過兩次、#9111 等你選帶選項）", async () => {
+    const { tasks } = (await (await get(make(), "/api/tasks")).json()) as { tasks: Task[] };
+    const triage = (n: number) => tasks.find((t) => t.number === n)?.line.stations.find((s) => s.station === "分辨")?.comments ?? [];
+    expect(triage(9110).length).toBe(3);
+    expect(triage(9110).at(-1)?.body).toContain("路線：");
+    const ask = triage(9111).at(-1)?.body ?? "";
+    expect(ask).toContain("## 要廠主決定");
+    expect(ask).toContain("| A |");
+    expect(ask).toContain("| B |");
   });
 
   it("初始資料：停手之後 PR 已合併的 #804 帶 dispatch_stopped.merged_at，其他停手的不帶", async () => {
