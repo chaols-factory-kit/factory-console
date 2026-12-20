@@ -2,7 +2,7 @@ import { Button, NativeSelect, Textarea } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import type { EventResult, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
-import { ChoiceQuestions, questionsBody, type Picks } from "../actions/ChoiceQuestions.tsx";
+import { ChoiceQuestions, legacyQuestionsBody, type Picks } from "../actions/ChoiceQuestions.tsx";
 import { parseDecision, parseQuestions, type Question } from "../actions/decision.ts";
 import { DECISION_OPTIONS, decisionBody } from "../actions/Triage.tsx";
 import { Text } from "../Text.tsx";
@@ -115,7 +115,7 @@ export function MobileAnswer({
       : [{ title: "", body: decision.question ?? "", options: decision.options, recommended: decision.recommended }];
   const asked = deciding ? decisionQuestions : questions;
   const choosing = asked.some((q) => q.options.length > 0);
-  const body = choosing ? (deciding ? decisionBody(true, picks[0] ?? null, asked[0]?.options.find((o) => o.id === picks[0])?.text ?? null, text) : questionsBody(asked, picks, text)) : text.trim();
+  const body = choosing ? (deciding ? decisionBody(true, picks[0] ?? null, asked[0]?.options.find((o) => o.id === picks[0])?.text ?? null, text) : legacyQuestionsBody(asked, picks, text)) : text.trim();
   const needChoice = choosing && body === "";
 
   const run = async (path: string, payload: unknown): Promise<void> => {

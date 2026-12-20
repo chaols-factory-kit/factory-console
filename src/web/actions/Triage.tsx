@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import type { Task } from "../../shared/model.ts";
 import { parseDecision, parseQuestions } from "./decision.ts";
-import { ChoiceQuestions, questionsBody, type Picks } from "./ChoiceQuestions.tsx";
+import { ChoiceQuestions, legacyQuestionsBody, type Picks } from "./ChoiceQuestions.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useDraft } from "../task/DraftStore.tsx";
@@ -70,7 +70,7 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
   const questions = useMemo(() => (question === null ? [] : parseQuestions(question)), [question]);
   const [picks, setPicks] = useState<Picks>({});
   const choosing = questions.some((q) => q.options.length > 0);
-  const body = choosing ? questionsBody(questions, picks, text) : text;
+  const body = choosing ? legacyQuestionsBody(questions, picks, text) : text;
   return (
     <div className="answer">
       <h4>
