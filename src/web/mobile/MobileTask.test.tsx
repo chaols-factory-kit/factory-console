@@ -189,6 +189,31 @@ describe("手機任務頁：GitHub 連結", () => {
   });
 });
 
+describe("手機任務頁：關係後到時的預設選中", () => {
+  it("直接開主任務：關係還沒讀到時選中的站，讀到之後落在「子任務」", async () => {
+    const base = mk(5);
+    const task = mk(5, { line: { ...base.line, current: "實作" } });
+    const tasks = [task, mk(8, { title: "子" })];
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createTestRoot(host);
+    const show = async (relations: RelationsState): Promise<void> => {
+      await act(async () =>
+        root.render(
+          <MantineProvider>
+            <MobileTask {...props({ task, tasks, relations })} />
+          </MantineProvider>,
+        ),
+      );
+    };
+    await show(LOADING);
+    await show(loaded({ 5: rel({ children: [8] }), 8: rel({ parent: 5 }) }));
+    const current = host.querySelectorAll('[aria-current="true"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]!.textContent).toContain("子任務");
+  });
+});
+
 describe("手機任務頁：收合區塊與子任務、決定", () => {
   it("決定預設沒有 open；舊的內文、留言、關聯區塊拿掉了", async () => {
     const host = await render(<MobileTask {...props()} />);
