@@ -5442,9 +5442,10 @@ svg.tabler-icon {
   margin: 8px 0 0;
 }
 
-/* 單選題跟文章同一欄寬、水平置中。不設最大寬度，視窗變寬變窄兩邊一起動。 */
+/* 單選題跟文章的字同寬、水平置中。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
 .choice-question {
   width: 100%;
+  max-width: calc(40 * 17px);
   margin-inline: auto;
 }
 .choice-question .mantine-Radio-root {
