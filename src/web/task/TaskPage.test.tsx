@@ -89,6 +89,26 @@ function walking(current: Station, visited: Station[]): Task {
   return base;
 }
 
+// 規格讀到了：需求核准、設計等你核准、任務還沒寫。讀不到時左欄的規格格不能點（task-spec-steps-live 6.1）。
+const loadedSpec = {
+  phase: "loaded",
+  feature: {
+    name: "demo",
+    issue: null,
+    files: {},
+    spec_json: {
+      sha: "s",
+      content: JSON.stringify({
+        approvals: {
+          requirements: { generated: true, approved: true },
+          design: { generated: true, approved: false },
+          tasks: { generated: false, approved: false },
+        },
+      }),
+    },
+  },
+} as never;
+
 let root: Root;
 // 把網址的 hash 接到 TaskPage 的 station，像 App 那樣：hashchange 才換路由。
 function Routed({ list, number, extra }: { list: Task[]; number: number; extra: Partial<Parameters<typeof TaskPage>[0]> }) {
@@ -208,7 +228,7 @@ describe("分頁列", () => {
 
   it("上下鍵只在能選的步驟之間移動，略過不能選的", async () => {
     const t = walking("實作", ["分辨", "規格", "實作"]);
-    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/triage`, { spec: loadedSpec });
     const enabled = (): string[] => allTabs(host).filter((x) => x.getAttribute("aria-disabled") !== "true").map((x) => x.dataset.step!);
     expect(allTabs(host).some((x) => x.getAttribute("aria-disabled") === "true"), "要有不能選的").toBe(true);
     expect(enabled().length).toBeGreaterThanOrEqual(4);
@@ -251,7 +271,7 @@ describe("分頁列", () => {
 
   it("規格四份各有網址：/spec/design 選中設計那一格", async () => {
     const t = walking("實作", ["分辨", "規格", "實作"]);
-    const { host } = await mount(t.number, [t], `#/task/${t.number}/spec/design`);
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/spec/design`, { spec: loadedSpec });
     expect(stepTab(host, "spec-design").getAttribute("aria-selected")).toBe("true");
     expect(window.location.hash).toBe(`#/task/${t.number}/spec/design`);
   });
@@ -567,7 +587,7 @@ describe("跟隨", () => {
   });
 
   it("輸入框有字、站換了：按按鈕馬上換，草稿還在", async () => {
-    const { host, render } = await mount(askingWide.number, [askingWide]);
+    const { host, render } = await mount(askingWide.number, [askingWide], `#/task/${askingWide.number}`, { spec: loadedSpec });
     const first = selected(host);
     await type(box(host)!, "留著");
     const next = walking("驗證", ["分辨", "實作", "審查", "驗證"]);
@@ -605,7 +625,7 @@ describe("往下一站的提示", () => {
 describe("草稿與換任務", () => {
   it("在等的那一站打字，切站再切回，字還在；沒有寫 localStorage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
-    const { host } = await mount(askingWide.number, [askingWide]);
+    const { host } = await mount(askingWide.number, [askingWide], `#/task/${askingWide.number}`, { spec: loadedSpec });
     const waitingKey = selected(host)[0] as StationKey;
     expect(box(host)).not.toBeNull();
     await type(box(host)!, "打到一半");

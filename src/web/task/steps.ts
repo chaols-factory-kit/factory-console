@@ -1,6 +1,7 @@
 import type { SpecFeature, Task } from "../../shared/model.ts";
 import { keyOfStation, stationStates, type StationKey, type StationState } from "../../shared/task-stations.ts";
 import { gateStates } from "../specs/ApprovalBar.tsx";
+import { specStationActive } from "./specStep.ts";
 import { taskKind, visitedStations, type TaskKind } from "./taskKind.ts";
 
 // 任務頁左欄的步驟。純函式，沒有副作用（specs/task-three-columns/design.md 6.1）。
@@ -21,7 +22,8 @@ export interface Step {
 }
 
 // 規格讀到了、還在讀（"loading"）、讀不到（null）。讀不到與還在讀時，畫面那一步先當能點。
-export type SpecState = (Pick<SpecFeature, "files"> & { spec_json?: SpecFeature["spec_json"] }) | "loading" | null;
+// "none" 是列表裡找不到這一筆的規格。
+export type SpecState = (Pick<SpecFeature, "files"> & { spec_json?: SpecFeature["spec_json"] }) | "loading" | "none" | null;
 
 // 能點的站：走過、現在、等你決定。還沒走到與不用走的不能點。
 // 例外：主任務的實作、審查、驗證要看子任務清單，跳過了也能點。
@@ -44,7 +46,7 @@ function specGates(spec: Pick<SpecFeature, "files"> & { spec_json?: SpecFeature[
 }
 
 function hasUi(spec: SpecState): boolean | null {
-  if (spec === null || spec === "loading") return null;
+  if (spec === null || spec === "loading" || spec === "none") return null;
   return Object.keys(spec.files).some((f) => /^ui\/.+\.html$/.test(f));
 }
 
@@ -78,6 +80,56 @@ function leftOut(kind: TaskKind, key: StationKey, s: StationState, visited: Set<
   if (kind === "parent") return BY_CHILDREN.includes(key);
   if (kind === "child") return CHILD_SKIPS.includes(key);
   return false;
+}
+
+const DOC_GATES = ["requirements", "design", "tasks"] as const;
+
+function docStep(key: StepKey, status: StepStatus, note: string, selectable: boolean): Step {
+  return { key, status, note, selectable, round: null, redo: false };
+}
+
+// 任務頁左欄四份規格的狀態（specs/task-spec-steps-live/design.md 6.1）。
+// 讀不到（null、none、loading、沒有 spec.json）不會產生走過的格。
+function specDocSteps(task: Task, spec: SpecState, now: string): Step[] {
+  const active = specStationActive(task);
+  const queued = task.place?.state === "queued";
+  const writingStatus = (): { status: StepStatus; note: string; selectable: boolean } =>
+    active && queued
+      ? { status: "queued", note: "待派工", selectable: true }
+      : active
+        ? { status: "running", note: elapsed(task.place?.since ?? null, now), selectable: true }
+        : { status: "ahead", note: DOC_STATE_NOTE.unwritten, selectable: false };
+  const gates = spec === null || spec === "loading" || spec === "none" ? null : specGates(spec);
+
+  if (gates === null || spec === null || spec === "loading" || spec === "none") {
+    const unreadable = spec === null || spec === "none" || (spec !== "loading" && gates === null);
+    return SPEC_DOCS.map(([key, doc]) => {
+      if (doc === "requirements" && active) {
+        const w = writingStatus();
+        return docStep(key, w.status, w.note, w.selectable);
+      }
+      if (active) return docStep(key, "ahead", DOC_STATE_NOTE.unwritten, false);
+      return docStep(key, "ahead", unreadable ? "讀不到" : "", false);
+    });
+  }
+
+  const ui = hasUi(spec);
+  const firstUnwritten = DOC_GATES.find((g) => !gates[g].generated);
+  return SPEC_DOCS.map(([key, doc]) => {
+    const gate = doc === "ui" ? "requirements" : doc;
+    const st = gates[gate];
+    if (doc === "ui" && ui === false) {
+      if (!gates.requirements.generated) return docStep(key, "ahead", DOC_STATE_NOTE.unwritten, false);
+      return docStep(key, "skipped", "跳過", false);
+    }
+    if (st.approved) return docStep(key, "walked", DOC_STATE_NOTE.approved, true);
+    if (st.generated) return docStep(key, "waiting", DOC_STATE_NOTE.waiting, true);
+    if (gate === firstUnwritten) {
+      const w = writingStatus();
+      return docStep(key, w.status, w.note, w.selectable);
+    }
+    return docStep(key, "ahead", DOC_STATE_NOTE.unwritten, false);
+  });
 }
 
 function subtasksStep(kids: Task[]): Step {
@@ -125,20 +177,16 @@ export function taskSteps(
     // 任務頁：規格有四份可點時，「規格」自己是標題，不能點。
     const asTitle = opts.specTitle === true && s.key === "spec" && selectable;
     out.push({ key: s.key, status, note: parts.join("，"), selectable: asTitle ? false : selectable, round, redo: s.redo });
-    if (s.key === "spec" && selectable) {
+    if (s.key === "spec" && selectable && opts.specTitle === true) {
+      out.push(...specDocSteps(task, spec, now));
+    } else if (s.key === "spec" && selectable) {
       const ui = hasUi(spec);
-      const gates = opts.specTitle === true && spec !== null && spec !== "loading" ? specGates(spec) : null;
+      // 手機版（沒有 specTitle）照舊：四份都能點。
       for (const [key, doc] of SPEC_DOCS) {
         if (doc === "ui" && ui === false) {
           out.push({ key, status: "skipped", note: "跳過", selectable: false, round: null, redo: false });
-        } else if (gates === null) {
-          out.push({ key, status: "walked", note: "", selectable: true, round: null, redo: false });
         } else {
-          // 畫面方案跟需求一起核准。
-          const st = gates[doc === "ui" ? "requirements" : doc];
-          const state = st.approved ? "approved" : st.generated ? "waiting" : "unwritten";
-          const status: StepStatus = state === "approved" ? "walked" : state === "waiting" ? "waiting" : "ahead";
-          out.push({ key, status, note: DOC_STATE_NOTE[state], selectable: state !== "unwritten", round: null, redo: false });
+          out.push({ key, status: "walked", note: "", selectable: true, round: null, redo: false });
         }
       }
     }

@@ -1,13 +1,13 @@
 # 實作任務 — task-spec-steps-live
 
-- [ ] 1. 左欄狀態規則
-- [ ] 1.1 `SpecState` 加 `"none"`，新增 `specStationActive`
+- [x] 1. 左欄狀態規則
+- [x] 1.1 `SpecState` 加 `"none"`，新增 `specStationActive`
   - `steps.ts` 的 `SpecState` 加 `"none"`；`specStep.ts` 新增 `specStationActive(task)`：規格是現在站，而且 `task.place.state` 是跑或待派工才回 `true`
   - `TaskPage.tsx` 的 `specFiles` 把 `none` 與 `failed` 分開傳
   - 可觀察完成狀態：`specStationActive` 的測試涵蓋跑、待派工、規格站以外、`place` 為 null 四種；`specFiles` 對 idle、loading、none、failed、loaded 各傳出不同的值
   - _Requirements: 1.1, 1.4, 3.1_
   - _Boundary: 左欄狀態規則_
-- [ ] 1.2 四格照設計 6.1 的兩張表算
+- [x] 1.2 四格照設計 6.1 的兩張表算
   - 規格站在跑或待派工而規格讀不到：需求進行中或待派工，其餘三份還沒走到、不能點
   - 規格讀不到而規格站不在跑：四格「讀不到」，不打勾、不能點
   - 規格讀到了：核准才打勾、寫好等核准、第一份沒寫好的是進行中或待派工、其餘還沒走到
@@ -16,7 +16,7 @@
   - 可觀察完成狀態：`steps.test.ts` 對 6.1 每一列各有一條測試；沒有任何一種「讀不到」的輸入會產生走過的規格格；規格站在跑、三份都 `generated` 時沒有進行中的格
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3_
   - _Boundary: 左欄狀態規則_
-- [ ] 1.3 跟隨在讀不到規格時選到需求
+- [x] 1.3 跟隨在讀不到規格時選到需求
   - `writingStep` 在規格為 null 而規格站在跑時回 `spec-requirements`
   - 可觀察完成狀態：測試中規格站在跑、規格 none，跟隨選到 `spec-requirements`
   - _Requirements: 5.1_
@@ -52,7 +52,9 @@
 
 ## 偏離原計畫
 
-（實作站填）
+- 1.2：四格的新規則只套在任務頁（`specTitle`）。手機版沒有傳 `specTitle`，照舊四份都能點，沒動。
+- 1.2：現有 `TaskPage.test.tsx` 有四條測試沒給規格就預期規格格能點，現在讀不到不能點，所以那四條改成傳讀到的規格。
+- 1.3：`writingStep` 多收一個選填的 `task`，規格讀不到而規格站在跑時回需求。
 
 ## 跟別的規格重疊
 
