@@ -14,6 +14,10 @@
   transform: translateX(100%);
   transition: transform 0.18s ease-out;
 }
+/* 手機版：蓋滿。 */
+.mobile {
+  width: 100vw;
+}
 .open {
   transform: translateX(0);
 }

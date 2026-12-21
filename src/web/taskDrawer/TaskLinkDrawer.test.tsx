@@ -254,6 +254,104 @@ describe("抽屜外殼", () => {
   });
 });
 
+describe("手機版", () => {
+  let realMatchMedia = window.matchMedia;
+  const settle = (): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+  beforeEach(() => {
+    realMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  });
+  afterEach(async () => {
+    cleanupTestRoots();
+    await settle();
+    window.matchMedia = realMatchMedia;
+    window.history.replaceState(null, "");
+    vi.restoreAllMocks();
+  });
+  // 往回能退幾步 = push 次數 − 已經退掉的次數。
+  function track(): { steps: () => number } {
+    let pushes = 0;
+    const push = window.history.pushState.bind(window.history);
+    vi.spyOn(window.history, "pushState").mockImplementation((s, t, u) => {
+      pushes += 1;
+      push(s, t, u);
+    });
+    let backs = 0;
+    window.addEventListener("popstate", () => (backs += 1));
+    return { steps: () => pushes - backs };
+  }
+
+  it("手機寬度：抽屜寬度是整個畫面", async () => {
+    const host = await mount();
+    await click(link(host, 2));
+    expect(dialog()?.className).toMatch(/mobile/);
+    const css = readFileSync(resolve(__dirname, "TaskLinkDrawer.module.css"), "utf8");
+    const rule = /\.mobile\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/width:\s*100vw/);
+  });
+
+  it("按返回只關抽屜，網址不變", async () => {
+    const host = await mount();
+    const before = window.location.hash;
+    await click(link(host, 2));
+    expect(window.history.state).toMatchObject({ overlay: 1 });
+    window.history.back();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(window.location.hash).toBe(before);
+  });
+
+  it("連點三筆再按一次返回，整個關掉", async () => {
+    const host = await mount("#1 #2 #3");
+    await click(link(host, 1));
+    await click(link(host, 2));
+    await click(link(host, 3));
+    expect(dialog()?.getAttribute("aria-label")).toBe("任務 #3");
+    window.history.back();
+    await settle();
+    expect(dialog()).toBeNull();
+  });
+
+  it("用關閉鈕關掉後，歷史筆數與開之前相同", async () => {
+    const host = await mount("#1 #2 #3");
+    const t = track();
+    await click(link(host, 1));
+    await click(link(host, 2));
+    await click(btn("關閉"));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(t.steps()).toBe(0);
+  });
+
+  it("開整頁之後不多退一步", async () => {
+    const host = await mount();
+    const back = vi.spyOn(window.history, "back");
+    await click(link(host, 2));
+    await click(btn("開整頁"));
+    await settle();
+    expect(window.location.hash).toBe("#/m/task/2");
+    expect(dialog()).toBeNull();
+    expect(back).not.toHaveBeenCalled();
+  });
+});
+
+describe("電腦寬度不接返回鍵", () => {
+  it("開抽屜不多記歷史", async () => {
+    const host = await mount();
+    await click(link(host, 2));
+    expect(window.history.state ?? {}).not.toHaveProperty("overlay");
+  });
+});
+
 // 請求預算：上限寫死。抽屜開著什麼都不點，不新增請求；開一筆不比直接開那一筆整頁多。
 // 這個數字是量過的：開一筆是 3 次請求（任務頁自己現在就會讀的）。
 const MAX_OPEN = 3;

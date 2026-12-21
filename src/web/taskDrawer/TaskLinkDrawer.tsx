@@ -4,6 +4,7 @@ import type { Task } from "../../shared/model.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Close } from "../icons/index.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
+import { useBackCloses } from "../overlayHistory.ts";
 import { useIsMobile } from "../useIsMobile.ts";
 import { DrawerTask } from "./DrawerTask.tsx";
 import css from "./TaskLinkDrawer.module.css";
@@ -46,6 +47,8 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [close]);
+  // 手機版：開的時候多記一筆歷史，返回鍵就是關抽屜。抽屜裡換內容不再記，所以按一次整個關掉。
+  useBackCloses(true, () => close?.(), mobile);
   if (drawer === null) return null;
   const title = data.tasks.find((t) => t.number === current)?.title ?? `#${current}`;
   // 先換網址、再關：手機的返回鍵處理看到網址已換成別的紀錄就不退歷史。
@@ -54,7 +57,7 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
     drawer.close();
   };
   return (
-    <aside role="dialog" aria-label={`任務 #${current}`} className={`${css.drawer}${shown ? ` ${css.open}` : ""}`}>
+    <aside role="dialog" aria-label={`任務 #${current}`} className={`${css.drawer}${mobile ? ` ${css.mobile}` : ""}${shown ? ` ${css.open}` : ""}`}>
       <div className={css.head}>
         <UnstyledButton type="button" className={css.btn} disabled={!drawer.canBack} onClick={drawer.back}>
           上一筆
