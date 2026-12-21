@@ -1,0 +1,9 @@
+.card {
+  color: red;
+}
+
+@media (max-width: 600px) {
+  .card {
+    color: blue;
+  }
+}

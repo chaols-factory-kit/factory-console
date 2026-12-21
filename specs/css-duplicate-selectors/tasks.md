@@ -1,7 +1,7 @@
 # 實作任務 — css-duplicate-selectors
 
-- [ ] 1. A. 檢查機制
-- [ ] 1.1 加 stylelint 與只開一條規則的設定
+- [x] 1. A. 檢查機制
+- [x] 1.1 加 stylelint 與只開一條規則的設定
   - `devDependencies` 加 `stylelint`，lockfile 跟著變
   - 新增 `.stylelintrc.json`，只有 `no-duplicate-selectors`，沒有 `extends`
   - `package.json` 加 `check:css-dup`，掃 `src/web/**/*.css`
@@ -9,7 +9,7 @@
   - 可觀察完成狀態：`.stylelintrc.json` 的 `rules` 只有一個鍵；`npm run check:css-dup` 可執行；`stylelint` 只出現在 `devDependencies`；`npm audit --audit-level=high` 過；`checks.json` 沒有變
   - _Requirements: 1.1, 1.2, 3.1, 3.2, 3.3_
   - _Boundary: A. 檢查機制_
-- [ ] 1.2 檢查的測試
+- [x] 1.2 檢查的測試
   - 新增三個 fixture：重複、乾淨、同選擇器在不同 `@media`
   - 新增 `scripts/check-css-dup.test.mjs`，用 stylelint 的 Node API 跑
   - 可觀察完成狀態：`npm test` 含這個測試；重複的 fixture 回報的警告含 `no-duplicate-selectors` 且有行號；乾淨與 `@media` 的 fixture 警告數為零
