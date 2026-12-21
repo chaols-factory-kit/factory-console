@@ -1,7 +1,7 @@
 # 實作任務 — rerun-dispatch
 
-- [ ] 1. A. 重新派工的後端
-- [ ] 1.1 撕狀態標籤與 rerun 路由
+- [x] 1. A. 重新派工的後端
+- [x] 1.1 撕狀態標籤與 rerun 路由
   - `writer.ts` 加 `removeStatusLabel`：只撕指定的那一個狀態標籤，不貼任何標籤，不動別的標籤與內文
   - `actions.ts` 加 `POST /api/tasks/:number/rerun`，body 帶 `seen`；順序：憑證、讀最新任務與過期檢查、確認是 `fac-triage` 且 `worker-failed` 且沒在跑、撕標籤
   - `app.ts` 把 `/api/tasks/:number/rerun` 登記進寫入權限清單

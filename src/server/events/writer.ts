@@ -1,4 +1,4 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十四個。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共十五個（加了 removeStatusLabel，rerun-dispatch 第 1 塊）。表外的不送。
 // 十四個是加了 setTaskBody（triage-middle-states 第 2 塊，「開始」改內文）。stripParkedLine 只處理字串，不送事件。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
 // 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
@@ -155,6 +155,28 @@ export async function setTaskBody(ctx: EventContext, a: { issue: number; body: s
 // 2. 換狀態標籤
 export function swapStatusLabel(ctx: EventContext, a: SwapArgs & { remove: string }): Promise<EventResult> {
   return swapLabel(ctx, STATUS_LABELS, a);
+}
+
+// 2a. 只撕一個狀態標籤，不貼任何標籤，不動別的標籤與內文（rerun-dispatch 第 1 塊）。
+// 送出前重讀：現在的狀態標籤要跟畫面看到的一樣，而且 remove 要在裡面。
+export async function removeStatusLabel(
+  ctx: EventContext,
+  a: { issue: number; seen: string[]; remove: string },
+): Promise<EventResult> {
+  if (!STATUS_LABELS.includes(a.remove)) return { ok: false, error: `不認得的標籤：${a.remove}` };
+  if (!a.seen.includes(a.remove)) return { ok: false, error: STALE };
+  try {
+    const now = await issueNow(ctx, a.issue);
+    const status = now.labels.filter((l) => STATUS_LABELS.includes(l));
+    if ([...status].sort().join("\n") !== [...a.seen].sort().join("\n")) return { ok: false, error: STALE };
+    await ctx.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}", {
+      issue_number: a.issue,
+      name: a.remove,
+    });
+    return { ok: true };
+  } catch (e) {
+    return failure(e);
+  }
 }
 
 // 3. 換類型標籤
