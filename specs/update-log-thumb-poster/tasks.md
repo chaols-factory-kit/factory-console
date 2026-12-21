@@ -15,15 +15,15 @@
   - _Requirements: 1.1, 1.4, 3.2_
   - _Boundary: 找截圖_
 
-- [ ] 2. 縮圖畫法
-- [ ] 2.1 縮圖用截圖或灰底，不載入錄影
+- [x] 2. 縮圖畫法
+- [x] 2.1 縮圖用截圖或灰底，不載入錄影
   - `src/web/updatelog/Thumbs.tsx` 的 `Thumb`：錄影有 `poster` 畫 `<img loading="lazy" alt="">`，沒有就不畫任何媒體元素；不再產生 `<video>`
   - `src/web/task/stations/VerifyThumbs.tsx` 把清單項目的 `poster` 帶進 `EvidenceRef`
   - 更新既有測試：`UpdateLog.test.tsx` 裡「錄影有 `preload="none"`」的斷言改成新規則；`VerifyThumbs` 測試加 `poster` 的案例
   - 可觀察完成狀態：元件測試裡，錄影帶 `poster` 時格子裡有指向 `/api/pulls/<n>/evidence/<poster 路徑>` 的 `<img>`；沒有 `poster` 時格子裡沒有 `<img>` 也沒有 `<video>`；整個縮圖列（更新日誌、任務頁驗證那一步、燈箱下方小格）的 DOM 裡沒有任何 `<video>`；格子數、`+N`、點下去開燈箱的既有測試仍綠
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.1, 3.3_
   - _Boundary: 縮圖畫法_
-- [ ] 2.2 播放記號的三角形用樣式畫
+- [x] 2.2 播放記號的三角形用樣式畫
   - `src/web/updatelog/updatelog.css`：`.ul-thumb.play::after` 保留圓底，拿掉內嵌的 `data:` 圖片；用 `::before` 加 `clip-path` 畫白色三角形，置中；小事那一列的小格同一組樣式
   - 樣式檔測試：`.ul-thumb.play` 相關規則不含 `data:` 與 `url(`；有三角形的規則；小格沒有另寫一份三角形
   - 不改 `src/server/guard.ts`

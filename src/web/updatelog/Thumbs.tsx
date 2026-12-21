@@ -29,10 +29,13 @@ function useSlots(ref: React.RefObject<HTMLElement | null>): number {
   return slots;
 }
 
-export function Thumb({ e, label }: { e: EvidenceRef; label: string }): ReactNode {
-  const src = evidenceSrc(e);
-  if (e.kind === "video") return <video src={src} preload="none" muted playsInline aria-label={label} />;
-  return <img src={src} loading="lazy" alt="" />;
+// 縮圖不載入錄影：有截圖畫截圖，沒有就只剩灰底（播放記號由樣式畫）。
+export function Thumb({ e }: { e: EvidenceRef; label?: string }): ReactNode {
+  if (e.kind === "video") {
+    if (e.poster === undefined) return null;
+    return <img src={evidenceSrc({ ...e, path: e.poster })} loading="lazy" alt="" />;
+  }
+  return <img src={evidenceSrc(e)} loading="lazy" alt="" />;
 }
 
 // 縮圖列。沒有證據整個不畫（不留位置）。放得下幾格由容器寬度決定。
