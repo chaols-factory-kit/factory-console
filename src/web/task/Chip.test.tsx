@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { BoxIcon, StateDispatchWait, StateParked } from "../icons/index.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { Chip } from "./Chip.tsx";
+
+const html = (node: React.ReactElement) => renderToStaticMarkup(node);
+
+describe("Chip", () => {
+  it("圖示在字前面", () => {
+    const out = html(<Chip icon={BoxIcon.分辨}>分辨</Chip>);
+    expect(out.indexOf("<svg")).toBeGreaterThan(-1);
+    expect(out.indexOf("<svg")).toBeLessThan(out.indexOf("分辨"));
+    expect(out).toContain('class="chip"');
+  });
+  it("站名、格名、狀態標籤各一個都畫得出來", () => {
+    expect(html(<Chip icon={BoxIcon.實作}>實作</Chip>)).toContain("實作");
+    expect(html(<Chip icon={BoxIcon.待補充}>待補充</Chip>)).toContain("待補充");
+    expect(html(<Chip icon={StateParked}>待開工</Chip>)).toContain("待開工");
+    expect(html(<Chip icon={StateDispatchWait}>待派工</Chip>)).toContain("待派工");
+  });
+  it("待開工是暫停、待派工是時鐘", () => {
+    expect(html(<Icon of={StateParked} />)).toContain("tabler-icon-player-pause");
+    expect(html(<Icon of={StateDispatchWait} />)).toContain("tabler-icon-clock");
+  });
+  it("樣式沒有設自己的字大小與行高：用 inherit", () => {
+    const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
+    const rule = /\n\.chip \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/font-size:\s*inherit/);
+    expect(rule).toMatch(/line-height:\s*inherit/);
+    expect(rule).toMatch(/border-radius/);
+    expect(rule).toMatch(/background/);
+  });
+  it("元件本身不帶行內字大小與行高", () => {
+    const out = html(<Chip icon={StateParked}>待開工</Chip>);
+    expect(out).not.toContain("style=");
+  });
+});
