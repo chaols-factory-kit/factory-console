@@ -9,8 +9,8 @@ import type { LoadState } from "../load/useLoad.ts";
 import { RelationsBar } from "../relations/RelationsBar.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
-import { stationOfStep } from "../task/stepHref.ts";
-import { taskSteps, type StepKey } from "../task/steps.ts";
+import { stepOfStation, taskSteps, type StepKey } from "../task/steps.ts";
+import { taskKind } from "../task/taskKind.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
 import type { SpecRef } from "./MobileHome.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
@@ -96,18 +96,24 @@ function TaskBody({
   const kids = useMemo(() => (childNumbers ?? []).flatMap((n) => tasks.find((t) => t.number === n) ?? []), [childNumbers, tasks]);
   const states = useMemo(() => stationStates(task, parent, kids), [task, parent, kids]);
   const current: StationKey = states.stations.find((s) => s.status === "waiting")?.key ?? states.current;
-  const steps = useMemo(() => taskSteps(task, parent, kids, null, now, "unknown"), [task, parent, kids, now]);
+  const relationLoaded = relation !== undefined && relation.status === "ok";
+  const kind = useMemo(() => taskKind(task, parent, kids, relationLoaded), [task, parent, kids, relationLoaded]);
+  const steps = useMemo(() => taskSteps(task, parent, kids, null, now, kind), [task, parent, kids, now, kind]);
   // 選著哪一步：一定有一站。一進頁面是等你決定的站。按另一步換過去，按已選著的不變。不寫進網址。
-  const [selected, setSelected] = useState<StepKey>(() => initialStep(task, steps, states));
+  const [picked, setSelected] = useState<StepKey>(() => initialStep(task, steps, states, kind));
+  // 直接開網址時關係還沒讀到，種類先是「分辨不出」，選中的站可能在讀到之後的步驟列裡不存在（主任務沒有實作）。
+  // 這時退回依現在的種類算出來的預設選中，不然步驟列沒有任何一格被選著。
+  const selected: StepKey = steps.some((s) => s.key === picked) ? picked : initialStep(task, steps, states, kind);
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const selectedStation = stationOfStep(selected);
+  // 主任務的實作、審查、驗證由「子任務」代表，所以拿步驟比，不拿站比。
+  const onCurrent = selected === stepOfStation(kind, current);
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
   const [seen, setSeen] = useState<StationKey>(current);
   useEffect(() => {
-    if (selectedStation === current && seen !== current) setSeen(current);
-  }, [selectedStation, current, seen]);
-  const moved = seen !== current && selectedStation !== current ? current : null;
+    if (onCurrent && seen !== current) setSeen(current);
+  }, [onCurrent, current, seen]);
+  const moved = seen !== current && !onCurrent ? current : null;
   const fullPending = full.state === "loading";
   const fullFailed = full.state === "failed";
   const failed = fullFailed ? (
@@ -147,7 +153,7 @@ function TaskBody({
         repo={repo}
         now={now}
         status={statusLine(task, steps, current)}
-        onStatus={() => setSelected(current)}
+        onStatus={() => setSelected(stepOfStation(kind, current))}
         moved={moved}
         specs={specs}
       />
@@ -160,7 +166,7 @@ function TaskBody({
               <MobileStepper steps={steps} selected={selected} onSelect={setSelected} idPrefix="m-" />
             </div>
             <div ref={contentRef}>
-              <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} />
+              <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
             </div>
             <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={setSelected} contentRef={contentRef} />
           </>
