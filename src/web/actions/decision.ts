@@ -81,10 +81,25 @@ function parseOptions(question: string): DecisionOption[] {
   return out;
 }
 
+// 去掉開頭空白、清單符號（-、*、>）與粗體記號之後，以「建議」加冒號開頭。
+const LEADING_SUGGEST = /^[\s>*+-]*(?:\*\*)?\s*建議\s*(?:\*\*)?\s*[：:]\s*(?:\*\*)?(.*)$/;
+
 function findRecommended(question: string, options: DecisionOption[]): string | null {
   if (options.length === 0) return null;
   const ids = new Set(options.map((o) => o.id));
-  for (const line of question.split(/\r?\n/)) {
+  const lines = question.split(/\r?\n/);
+  // 行首「建議：」優先。找到就只看它，不在選項裡就當沒有建議，不退回「推薦」。
+  for (const line of lines) {
+    if (line.trim().startsWith("|")) continue;
+    const head = LEADING_SUGGEST.exec(line);
+    if (!head) continue;
+    for (const m of head[1].matchAll(/(?<![A-Za-z0-9])([A-Za-z]|\d{1,2})(?![A-Za-z0-9])/g)) {
+      const id = m[1].toUpperCase();
+      if (ids.has(id)) return id;
+    }
+    return null;
+  }
+  for (const line of lines) {
     if (line.trim().startsWith("|")) continue;
     for (const sentence of line.split(/[。！？!?]/)) {
       const at = sentence.indexOf("推薦");
@@ -109,7 +124,7 @@ export interface Question {
   optionLines?: [number, number] | null;
 }
 
-const QUESTION_HEADING = /^\s{0,3}(#{1,6})\s+((?:選項|題)\s*\d+.*)$/;
+const QUESTION_HEADING = /^\s{0,3}(#{1,6})\s+((?:選項|問題|題)\s*\d+.*)$/;
 
 function isOptionRow(line: string): boolean {
   const t = line.trim();

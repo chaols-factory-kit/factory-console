@@ -114,7 +114,7 @@ describe("產線圖的寬度與展開", () => {
     expect(d, "桌面的 data-empty 規則").not.toBe("");
     expect(d).toMatch(/flex:\s*0\.001 1 40px;/);
     expect(d).toMatch(/min-width:\s*40px;/);
-    expect(d).toContain("max-width: calc((100% - 48px) / 7);");
+    expect(d).toContain("max-width: calc((100% - 48px) / 7 * var(--span, 1) + (var(--span, 1) - 1) * 8px);");
     expect(d).toMatch(/container-type:\s*inline-size;/);
     expect(d).not.toContain("--need");
   });
