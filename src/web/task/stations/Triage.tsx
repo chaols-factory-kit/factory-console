@@ -23,6 +23,9 @@ import { sumTokens, triageScene, waitReason, type SceneResult } from "./triageSc
 
 const RECENT_CALLS = 5;
 
+// 動作紀錄的工具名（Read、Bash、Write 是實際出現的值）對成白話的種類；不在表上的照原名。
+const CALL_KIND: Record<string, string> = { Read: "讀", Bash: "指令", Write: "寫" };
+
 const stationChip = <Chip icon={BoxIcon.分辨}>分辨站</Chip>;
 
 // 分辨站最新一輪的那一列。清單還沒讀到、沒有任何一輪都是 null。
@@ -36,12 +39,15 @@ function Calls({ title, calls }: { title: string; calls: RunCall[] }): ReactNode
   if (calls.length === 0) return null;
   return (
     <section data-block="triage-calls" aria-label={title}>
-      <Heading title={title} sub="工具呼叫" help="各站紀錄" order={3} />
-      {calls.map((c, i) => (
-        <p key={i} className="triage-call" data-status={c.status}>
-          {c.input === "" ? c.name : `${c.name} ${c.input}`}
-        </p>
-      ))}
+      <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
+      <ul className="triage-calls-list">
+        {calls.map((c, i) => (
+          <li key={i} data-status={c.status}>
+            <span data-part="call-kind">{CALL_KIND[c.name] ?? c.name}</span>
+            <span data-part="call-input">{c.input}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -56,7 +62,7 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
   const calls = record === null ? [] : record.steps.flatMap((s) => s.calls).slice(-RECENT_CALLS);
   return (
     <>
-      <p data-part="scene-text">
+      <p data-part="scene-text" className="dim">
         {stationChip}
         {minutes === null ? null : `平常跑 ${minutes} 分鐘。`}
         {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}

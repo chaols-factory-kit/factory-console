@@ -1,7 +1,7 @@
 # 實作任務 — triage-middle-polish
 
-- [ ] 1. A. 分辨站中欄照稿
-- [ ] 1.1 按鈕與標籤的樣式
+- [x] 1. A. 分辨站中欄照稿
+- [x] 1.1 按鈕與標籤的樣式
   - `.triage-buttons` 加 `flex-wrap: wrap`，按鈕寬 `9em`、`min-height: 44px`、`flex: none`，不再 `flex: 1`。
   - `.chip` 改行內，內距 `1px 6px 1px 5px`、外距 `0 2px`、`box-decoration-break: clone`，拿掉 `vertical-align: middle`。
   - `Chip.tsx` 圖示 `1em`、`vertical-align: -.125em`，不再傳 `size={12}`。
@@ -9,7 +9,7 @@
   - 可觀察完成狀態：`Chip.test.tsx` 讀 `styles.css`，斷言按鈕 `9em` 且沒有 `flex: 1`、`.chip` 是行內且沒有 `vertical-align: middle`、圖示 `1em`；`BellRow` 既有測試維持綠。
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
   - _Boundary: A. 分辨站中欄照稿_
-- [ ] 1.2 動作清單與淡色字
+- [x] 1.2 動作清單與淡色字
   - `Triage.tsx` 的 `Calls` 改輸出 `<h2>` 加 `<ul>`，一個呼叫一個 `<li>`，兩欄：種類、內容。種類對照放在 `Triage.tsx` 內，工具名對 `src/shared/run-record.ts` 與測試資料核一次。
   - 失敗的那列帶 `data-status="failed"`，紅字。不畫時間欄。
   - 正在跑那一句 `<p data-part="scene-text">` 加 `className="dim"`。

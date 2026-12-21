@@ -313,10 +313,34 @@ describe("分辨", () => {
     expect(text).toContain("到目前為止用了 1,234 token。");
     expect(text).not.toContain("平常跑");
     expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("最近的動作");
-    expect(host.textContent).toContain("Read CONTEXT.md");
+    expect(host.querySelector('[data-block="triage-calls"] h2')).not.toBeNull();
+    const rows = host.querySelectorAll('[data-block="triage-calls"] li');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.children).toHaveLength(2);
+    expect(rows[0]!.children[0]!.textContent).toBe("讀");
+    expect(rows[0]!.children[1]!.textContent).toBe("CONTEXT.md");
+    expect(host.querySelector('[data-part="scene-text"]')!.classList.contains("dim")).toBe(true);
     expect(buttonTexts(host)).toEqual([]);
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-part="scene-text"]')!.textContent).not.toContain("token");
+  });
+
+  it("動作清單：種類對照、未知名照原名、沒有呼叫不畫列、沒有時間欄", async () => {
+    const t = inStation({ place: { box: "分辨", state: "running", since: null } });
+    const calls = [
+      { name: "Read", input: "a", status: "ok", error: null },
+      { name: "Bash", input: "b", status: "failed", error: null },
+      { name: "Write", input: "c", status: "ok", error: null },
+      { name: "Grep", input: "d", status: "ok", error: null },
+    ];
+    const host = await mount(<Triage task={t} share={live(null, calls)} />);
+    const rows = [...host.querySelectorAll('[data-block="triage-calls"] li')];
+    expect(rows.map((r) => r.children[0]!.textContent)).toEqual(["讀", "指令", "寫", "Grep"]);
+    expect(rows.every((r) => r.children.length === 2)).toBe(true);
+    expect(rows[1]!.getAttribute("data-status")).toBe("failed");
+    expect(host.querySelector("time")).toBeNull();
+    const none = await mount(<Triage task={t} share={live(null, [])} />);
+    expect(none.querySelector('[data-block="triage-calls"]')).toBeNull();
   });
 
   it("正在跑：有平常跑多久就寫分鐘", async () => {
