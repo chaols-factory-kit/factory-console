@@ -212,7 +212,9 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     if (!isTask(task)) return task;
     if (task.status_labels.length !== 1) return fail("這筆任務沒有剛好一個狀態標籤，不能改判");
     const current = task.status_labels[0] as string;
-    const allowed = current === "fac-needs-decision" ? DECISION_LABELS : RETRIAGE_LABELS;
+    // 待補充也能「送回分辨」：不寫回答，只把標籤換回 fac-triage（triage-middle-states R7.3）。
+    const allowed =
+      current === "fac-needs-decision" ? DECISION_LABELS : current === "fac-needs-info" ? [...RETRIAGE_LABELS, "fac-triage"] : RETRIAGE_LABELS;
     if (!allowed.includes(to)) return fail(`不能把 ${current} 改成 ${to}`);
     if (to === current) return fail("跟現在的狀態標籤一樣");
     return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add: to, remove: current });

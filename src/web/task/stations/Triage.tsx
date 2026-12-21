@@ -1,64 +1,188 @@
-import type { ReactNode } from "react";
-import { kindName } from "../../../shared/kind-name.ts";
+import { useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
+import type { RunCall } from "../../../shared/run-record.ts";
+import { runRows, type RunRow } from "../../../shared/run-rows.ts";
+import { formatTokens } from "../../../shared/run-text.ts";
 import { classifyComment } from "../../actions/decision.ts";
-import { Triage as TriageActions } from "../../actions/Triage.tsx";
+import { Triage as TriageActions, triageAvailable } from "../../actions/Triage.tsx";
 import { Heading } from "../../heading/Heading.tsx";
+import { BoxIcon, StateDispatchWait, StateParked, Warn } from "../../icons/index.ts";
+import { useStationRuns } from "../../standing/useStationRuns.ts";
 import { Text } from "../../Text.tsx";
+import { Chip } from "../Chip.tsx";
+import type { RunShare } from "../run/RunRail.tsx";
+import { useRunRecord } from "../run/useRunRecord.ts";
+import { runHref } from "../stepHref.ts";
+import { TriageButtons } from "./TriageButtons.tsx";
+import { sumTokens, triageScene, waitReason, type SceneResult } from "./triageScene.ts";
 
-// 分辨：只放結果。最新一則路線說明、中文類型；提問收合成「問過的問題」，舊的路線說明收合成「以前的結果」。
-// 留言不放作者與時間；標題像分辨站、但不是設定的帳號寫的留言不算，不畫。
-// 等你回答（waiting）時，問題、回答框與送出在最上面，「送回分辨」與「判定不做」縮小放最下面。
-// （specs/task-middle-column/design.md 6.3）
-export function Triage({ task, waiting = false }: { task: Task; waiting?: boolean }): ReactNode {
-  const station = task.line?.stations.find((s) => s.station === "分辨");
-  const comments = (station?.comments ?? []).filter((c) => !c.impersonated);
-  const routes = comments.filter((c) => classifyComment(c.body) === "route");
-  const questions = comments.filter((c) => classifyComment(c.body) === "question");
-  const latest = routes.at(-1);
-  const previous = routes.slice(0, -1).reverse();
-  // 等回答時，最新那一則提問在最上面的回答區，不重複放。
-  const earlier = (waiting ? questions.slice(0, -1) : questions).reverse();
-  const kind = kindName(task.kind_labels);
+// 分辨站的中欄：先判斷現在是九種情境的哪一種，各畫各的。
+// 站名、格名、狀態標籤用帶圖示的標籤；工人寫的字（路線說明、問題）照原樣，不換。
+// 左欄與右欄已有的東西（狀態短句、等級、類型、執行紀錄清單）這裡不放。
+// （specs/triage-middle-states/design.md 6.3、6.4）
+
+const RECENT_CALLS = 5;
+
+const stationChip = <Chip icon={BoxIcon.分辨}>分辨站</Chip>;
+
+// 分辨站最新一輪的那一列。清單還沒讀到、沒有任何一輪都是 null。
+function latestRow(task: Task, share: RunShare | null): RunRow | null {
+  const list = share?.list;
+  if (list === undefined || list.phase !== "loaded" || list.result.status !== "ok") return null;
+  return runRows(list.result.runs, task.line?.stations ?? []).find((r) => r.station === "分辨") ?? null;
+}
+
+function Calls({ title, calls }: { title: string; calls: RunCall[] }): ReactNode {
+  if (calls.length === 0) return null;
   return (
-    <div className="station-panel-body" data-station-panel="triage">
-      {waiting ? <TriageActions task={task} part="answer" /> : null}
-      <section data-block="triage-result" aria-label="結果">
-        <Heading title="結果" sub="分辨站的判斷" help="各站紀錄" />
-        {latest === undefined ? (
-          <p>還沒有結果</p>
-        ) : (
-          <>
-            <p data-field="kind">類型：{kind ?? "還沒分類"}</p>
-            <Text taskLinks>{latest.body}</Text>
-          </>
-        )}
-      </section>
-      {earlier.length === 0 ? null : (
-        <details data-block="triage-asked">
-          <summary>問過的問題（{earlier.length}）</summary>
-          {earlier.map((c, i) => (
-            <Text key={`${i}-${c.body.slice(0, 20)}`} taskLinks>
-              {c.body}
-            </Text>
-          ))}
-        </details>
+    <section data-block="triage-calls" aria-label={title}>
+      <Heading title={title} sub="工具呼叫" help="各站紀錄" order={3} />
+      {calls.map((c, i) => (
+        <p key={i} className="triage-call" data-status={c.status}>
+          {c.input === "" ? c.name : `${c.name} ${c.input}`}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+function Running({ share }: { share: RunShare | null }): ReactNode {
+  const standing = useStationRuns(null);
+  const typical = standing?.typical["分辨"];
+  const minutes = typical === undefined || !Number.isFinite(typical) ? null : Math.max(1, Math.round(typical / 60_000));
+  const live = share?.live ?? null;
+  const record = live !== null && live.state.phase === "loaded" ? live.state.record : null;
+  const tokens = record === null ? null : sumTokens(record);
+  const calls = record === null ? [] : record.steps.flatMap((s) => s.calls).slice(-RECENT_CALLS);
+  return (
+    <>
+      <p data-part="scene-text">
+        {stationChip}
+        {minutes === null ? null : `平常跑 ${minutes} 分鐘。`}
+        {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}
+      </p>
+      <Calls title="最近的動作" calls={calls} />
+    </>
+  );
+}
+
+function Failed({ task, row }: { task: Task; row: RunRow | null }): ReactNode {
+  const failed = row !== null && row.result === "failure" ? row : null;
+  const state = useRunRecord(task.number, failed === null ? null : failed.n);
+  const record = state !== null && state.phase === "loaded" && state.result.status === "ok" ? state.result.record : null;
+  const calls = record === null ? [] : record.steps.flatMap((s) => s.calls).slice(-RECENT_CALLS);
+  return (
+    <>
+      {failed === null ? null : (
+        <p data-part="failed-run">
+          <a href={runHref(task.number, failed.n)}>看這一輪的執行紀錄</a>
+        </p>
       )}
-      {previous.length === 0 ? null : (
-        <details data-block="triage-previous">
-          <summary>以前的結果（{previous.length}）</summary>
-          {previous.map((c, i) => (
-            <Text key={`${i}-${c.body.slice(0, 20)}`} taskLinks>
-              {c.body}
-            </Text>
+      <Calls title="失敗前最後的動作" calls={calls} />
+      {triageAvailable(task) ? <TriageButtons task={task} scene="failed" /> : null}
+    </>
+  );
+}
+
+function Abnormal({ labels }: { labels: string[] }): ReactNode {
+  return (
+    <p data-part="abnormal" role="alert">
+      {labels.length === 0 ? (
+        "身上沒有任何狀態標籤，要留一個。"
+      ) : (
+        <>
+          身上有{" "}
+          {labels.map((l, i) => (
+            <span key={l}>
+              {i === 0 ? null : "、"}
+              <Chip icon={Warn}>{l}</Chip>
+            </span>
           ))}
-        </details>
+          {` 共 ${labels.length} 個狀態標籤，只能留一個。`}
+        </>
       )}
-      {waiting ? (
-        <div data-part="triage-buttons">
-          <TriageActions task={task} part="buttons" />
-        </div>
-      ) : null}
+    </p>
+  );
+}
+
+function Fold({ block, title, items }: { block: string; title: string; items: string[] }): ReactNode {
+  if (items.length === 0) return null;
+  return (
+    <details data-block={block}>
+      <summary>{`${title}（${items.length}）`}</summary>
+      {items.map((body, i) => (
+        <Text key={`${i}-${body.slice(0, 20)}`} taskLinks>
+          {body}
+        </Text>
+      ))}
+    </details>
+  );
+}
+
+function SceneBody({ task, share, result, row }: { task: Task; share: RunShare | null; result: SceneResult; row: RunRow | null }): ReactNode {
+  switch (result.under) {
+    case "parked":
+      return (
+        <>
+          <p data-part="scene-text">
+            現在是 <Chip icon={StateParked}>待開工</Chip>，標籤是 <Chip icon={BoxIcon.待裁決}>待裁決</Chip>，還沒進 {stationChip}。按「開始」之後才進{" "}
+            {stationChip}。
+          </p>
+          <TriageActions task={task} part="answer" />
+        </>
+      );
+    case "asking":
+    case "deciding":
+      return (
+        <section data-block="triage-question" aria-label="問題">
+          <Heading title="問題" sub="分辨站問的" help="各站紀錄" />
+          <TriageActions task={task} part="answer" />
+        </section>
+      );
+    case "running":
+      return <Running share={share} />;
+    case "failed":
+      return <Failed task={task} row={row} />;
+    case "waiting": {
+      const reason = waitReason(task);
+      return (
+        <p data-part="scene-text">
+          <Chip icon={StateDispatchWait}>待派工</Chip>
+          {reason === null ? null : `：${reason}`}
+        </p>
+      );
+    }
+    case "result":
+      return result.latest === null ? null : (
+        <section data-block="triage-result" aria-label="結果">
+          <Heading title="結果" sub="分辨站的判斷" help="各站紀錄" />
+          <Text taskLinks>{result.latest.body}</Text>
+        </section>
+      );
+  }
+}
+
+// waiting：這一頁正是等你回答的那一站。不是的話（例如待補充掛在別的站，現在看的是分辨站），
+// 先放著、待補充、待裁決的回答區與按鈕不畫，照有結果畫。
+export function Triage({ task, share = null, waiting = true }: { task: Task; share?: RunShare | null; waiting?: boolean }): ReactNode {
+  const row = useMemo(() => latestRow(task, share), [task, share]);
+  const found = triageScene(task, row?.result === "failure" ? { outcome: "failure" } : null);
+  const asks = found.under === "parked" || found.under === "asking" || found.under === "deciding";
+  const result: SceneResult =
+    asks && !waiting
+      ? { ...found, under: "result", scene: found.scene === "abnormal" ? "abnormal" : "result", latest: found.routes[0] ?? null, previous: found.routes.slice(1) }
+      : found;
+  const station = task.line?.stations.find((s) => s.station === "分辨");
+  const questions = (station?.comments ?? []).filter((c) => !c.impersonated && classifyComment(c.body) === "question").map((c) => c.body);
+  // 等回答時，最新那一則提問在回答區，不重複放。
+  const asking = (found.under === "asking" || found.under === "deciding") && waiting;
+  const earlier = (asking ? questions.slice(0, -1) : questions).reverse();
+  return (
+    <div className="station-panel-body triage-scene" data-station-panel="triage" data-scene={result.scene}>
+      {result.scene === "abnormal" ? <Abnormal labels={task.status_labels} /> : null}
+      <SceneBody task={task} share={share} result={result} row={row} />
+      <Fold block="triage-asked" title="問過的問題" items={earlier} />
+      <Fold block="triage-previous" title="以前的結果" items={result.previous.map((c) => c.body)} />
     </div>
   );
 }

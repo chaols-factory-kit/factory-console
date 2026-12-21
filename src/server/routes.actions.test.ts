@@ -346,6 +346,15 @@ describe("POST /api/tasks/:number/status", () => {
     }
   });
 
+  it("fac-needs-info 的任務可以送回 fac-triage（送回分辨），只換標籤、不留言", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/104/status", { to: "fac-triage", seen: ["fac-needs-info"] });
+    expect(r.json.ok).toBe(true);
+    expect(t.writes().map((c) => c.route)).toEqual([LABELS_ROUTE, REMOVE_ROUTE]);
+    expect(t.writes()[0]!.params.labels).toEqual(["fac-triage"]);
+    expect(t.writes()[1]!.params.name).toBe("fac-needs-info");
+  });
+
   it("帶兩個狀態標籤的任務不改判", async () => {
     const t = make();
     const r = await t.post("/api/tasks/111/status", { to: "fac-wont-do", seen: ["fac-ready", "fac-in-pr"] });
