@@ -1,7 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { isRecording, isSkipped, latestRound } from "./layout.ts";
+import { isRecording, isSkipped, latestRound, posterFor } from "./layout.ts";
 
 const f = (name: string, mtime?: number) => ({ name, size: 1, mtime });
+
+describe("放法規則：錄影的截圖", () => {
+  const round = (...names: string[]) => latestRound(names.map((n) => f(n))).files;
+  const rec = ["run1", "v.webm"];
+
+  it("只有一張就用它", () => {
+    expect(posterFor(rec, round("aaaaaaa/run1/v.webm", "aaaaaaa/run1/a.png"))).toBe("aaaaaaa/run1/a.png");
+  });
+
+  it("多張取檔名排序最前", () => {
+    expect(posterFor(rec, round("aaaaaaa/run1/v.webm", "aaaaaaa/run1/b.png", "aaaaaaa/run1/a.png"))).toBe(
+      "aaaaaaa/run1/a.png",
+    );
+  });
+
+  it("只有比對圖回 null", () => {
+    expect(
+      posterFor(rec, round("aaaaaaa/run1/v.webm", "aaaaaaa/run1/x-diff.png", "aaaaaaa/run1/expected.png", "aaaaaaa/run1/actual.png")),
+    ).toBeNull();
+  });
+
+  it("沒有截圖回 null", () => {
+    expect(posterFor(rec, round("aaaaaaa/run1/v.webm"))).toBeNull();
+  });
+
+  it("不同資料夾的不算", () => {
+    expect(posterFor(rec, round("aaaaaaa/run1/v.webm", "aaaaaaa/run1/情境/a.png"))).toBeNull();
+    expect(posterFor(["run1", "情境", "v.webm"], round("aaaaaaa/run1/情境/v.webm", "aaaaaaa/run1/a.png"))).toBeNull();
+  });
+
+  it("跳過的資料夾不算", () => {
+    expect(posterFor(["run2", "v.webm"], round("aaaaaaa/run2/v.webm", "aaaaaaa/run2/a.png"))).toBeNull();
+    expect(posterFor(["snapshots", "v.webm"], round("aaaaaaa/snapshots/v.webm", "aaaaaaa/snapshots/a.png"))).toBeNull();
+  });
+
+  it("副檔名大小寫不分，非圖片不算", () => {
+    expect(posterFor(rec, round("aaaaaaa/run1/v.webm", "aaaaaaa/run1/a.txt", "aaaaaaa/run1/b.PNG"))).toBe("aaaaaaa/run1/b.PNG");
+  });
+
+  it("沒有 commit 資料夾也行", () => {
+    expect(posterFor(rec, round("run1/v.webm", "run1/a.jpg"))).toBe("run1/a.jpg");
+  });
+});
 
 describe("放法規則：最新一輪", () => {
   const files = [f("aaaaaaa/shots/a.png", 100), f("bbbbbbb/shots/b.png", 200)];

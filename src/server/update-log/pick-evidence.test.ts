@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EvidenceFile } from "../source/types.ts";
+import { toEvidenceIndex } from "../routes/read.ts";
 import { pickEvidence } from "./pick-evidence.ts";
 
 const f = (name: string, mtime?: number): EvidenceFile => ({ name, size: 1, ...(mtime !== undefined ? { mtime } : {}) });
@@ -111,6 +112,39 @@ describe("pickEvidence", () => {
     ]);
     expect(paths(out)).toEqual(["abc1234/shots/a.png", "abc1234/run1/plan-check/video.webm"]);
     expect(out[1]?.kind).toBe("video");
+  });
+
+  it("錄影帶同資料夾的截圖當 poster，沒有就不寫這個欄位；圖片不帶", () => {
+    const out = pickEvidence(5, HEAD, [
+      f("abc1234/run1/with/v.webm"),
+      f("abc1234/run1/with/b.png"),
+      f("abc1234/run1/with/a.png"),
+      f("abc1234/run1/without/v.webm"),
+      f("abc1234/shots/s.png"),
+    ]);
+    const by = (p: string) => out.find((r) => r.path === p);
+    expect(by("abc1234/run1/with/v.webm")).toEqual({
+      pull: 5,
+      path: "abc1234/run1/with/v.webm",
+      kind: "video",
+      name: "v.webm",
+      poster: "abc1234/run1/with/a.png",
+    });
+    expect(by("abc1234/run1/without/v.webm")).toEqual({
+      pull: 5,
+      path: "abc1234/run1/without/v.webm",
+      kind: "video",
+      name: "v.webm",
+    });
+    expect(by("abc1234/shots/s.png")).not.toHaveProperty("poster");
+  });
+
+  it("同一份清單餵給更新日誌與證據清單，同一段錄影的 poster 相同", () => {
+    const files = [f("abc1234/run1/with/v.webm"), f("abc1234/run1/with/a.png"), f("abc1234/run1/with/b.png")];
+    const log = pickEvidence(5, HEAD, files).find((r) => r.kind === "video");
+    const idx = toEvidenceIndex(files).files.find((r) => r.kind === "video");
+    expect(log?.poster).toBe("abc1234/run1/with/a.png");
+    expect(idx?.poster).toBe(log?.poster);
   });
 
   it("檔名照顯示，不改寫", () => {
