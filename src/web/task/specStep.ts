@@ -1,4 +1,5 @@
-import type { SpecFeature } from "../../shared/model.ts";
+import type { SpecFeature, Task } from "../../shared/model.ts";
+import { stationStates } from "../../shared/task-stations.ts";
 import { GATES, approvableGate, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
 import type { StepKey } from "./steps.ts";
 
@@ -10,9 +11,18 @@ const STEP_OF_GATE: Record<Gate, DocStep> = {
   tasks: "spec-tasks",
 };
 
-// 正在寫的那一份：第一份還沒寫好的。讀不到規格或都寫好了是 null。
-export function writingStep(feature: SpecFeature | null): DocStep | null {
-  const s = feature === null ? null : gateStates(feature);
+// 規格站現在在跑或待派工。左欄與重讀共用這一個判斷。
+export function specStationActive(task: Task): boolean {
+  if (stationStates(task, null).current !== "spec") return false;
+  const state = task.place?.state;
+  return state === "running" || state === "queued";
+}
+
+// 正在寫的那一份：第一份還沒寫好的。都寫好了是 null。
+// 讀不到規格：規格站在跑（傳 task）就是需求，否則 null。
+export function writingStep(feature: SpecFeature | null, task?: Task): DocStep | null {
+  if (feature === null) return task !== undefined && specStationActive(task) ? "spec-requirements" : null;
+  const s = gateStates(feature);
   if (s === null) return null;
   const g = GATES.find((x) => !s[x].generated);
   return g === undefined ? null : STEP_OF_GATE[g];

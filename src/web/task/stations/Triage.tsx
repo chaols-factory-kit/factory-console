@@ -1,3 +1,4 @@
+import { Box } from "@mantine/core";
 import { useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import type { RunCall } from "../../../shared/run-record.ts";
@@ -12,7 +13,9 @@ import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { useRunRecord } from "../run/useRunRecord.ts";
+import { RunCalls } from "../run/RunCalls.tsx";
 import { runHref } from "../stepHref.ts";
+import { RECENT_CALLS, runningLogMode } from "./runningLog.ts";
 import { TriageButtons } from "./TriageButtons.tsx";
 import { sumTokens, triageScene, waitReason, type SceneResult } from "./triageScene.ts";
 
@@ -20,8 +23,6 @@ import { sumTokens, triageScene, waitReason, type SceneResult } from "./triageSc
 // 站名、格名、狀態標籤用帶圖示的標籤；工人寫的字（路線說明、問題）照原樣，不換。
 // 左欄與右欄已有的東西（狀態短句、等級、類型、執行紀錄清單）這裡不放。
 // （specs/triage-middle-states/design.md 6.3、6.4）
-
-const RECENT_CALLS = 5;
 
 // 動作紀錄的工具名（Read、Bash、Write 是實際出現的值）對成白話的種類；不在表上的照原名。
 const CALL_KIND: Record<string, string> = { Read: "讀", Bash: "指令", Write: "寫" };
@@ -35,19 +36,26 @@ function latestRow(task: Task, share: RunShare | null): RunRow | null {
   return runRows(list.result.runs, task.line?.stations ?? []).find((r) => r.station === "分辨") ?? null;
 }
 
+// 清單用 Mantine 的 Box 當 ul（src/web/ 不准直接寫預設控件）。
+function CallList({ calls }: { calls: RunCall[] }): ReactNode {
+  return (
+    <Box component="ul" className="triage-calls-list">
+      {calls.map((c, i) => (
+        <li key={i} data-status={c.status}>
+          <span data-part="call-kind">{CALL_KIND[c.name] ?? c.name}</span>
+          <span data-part="call-input">{c.input}</span>
+        </li>
+      ))}
+    </Box>
+  );
+}
+
 function Calls({ title, calls }: { title: string; calls: RunCall[] }): ReactNode {
   if (calls.length === 0) return null;
   return (
     <section data-block="triage-calls" aria-label={title}>
       <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
-      <ul className="triage-calls-list">
-        {calls.map((c, i) => (
-          <li key={i} data-status={c.status}>
-            <span data-part="call-kind">{CALL_KIND[c.name] ?? c.name}</span>
-            <span data-part="call-input">{c.input}</span>
-          </li>
-        ))}
-      </ul>
+      <CallList calls={calls} />
     </section>
   );
 }
@@ -59,7 +67,10 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
   const live = share?.live ?? null;
   const record = live !== null && live.state.phase === "loaded" ? live.state.record : null;
   const tokens = record === null ? null : sumTokens(record);
-  const calls = record === null ? [] : record.steps.flatMap((s) => s.calls).slice(-RECENT_CALLS);
+  const allCalls = record === null ? [] : record.steps.flatMap((s) => s.calls);
+  const calls = allCalls.slice(-RECENT_CALLS);
+  // 動作太多就退回最近的動作（runningLog.ts）。整份用右欄點開同一份的 RunCalls，共用 share.live，不另外請求。
+  const full = record !== null && allCalls.length > 0 && runningLogMode(allCalls.length) === "full";
   // 框一定畫。share 還是 null、右欄還沒讀到、右欄收起來（不讀）都是讀取中；不畫成空白。
   const phase = live === null ? "loading" : live.state.phase;
   let note: string | null = null;
@@ -67,6 +78,7 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
   else if (live !== null && (live.state.phase === "failed" || live.state.phase === "no-record" || live.state.phase === "unreadable"))
     note = `讀取失敗：${live.state.reason}`;
   else if (calls.length === 0) note = "這一輪還沒有動作";
+  const title = full ? "執行紀錄" : "最近的動作";
   return (
     <>
       <p data-part="scene-text" className="dim">
@@ -74,17 +86,12 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
         {minutes === null ? null : `平常跑 ${minutes} 分鐘。`}
         {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}
       </p>
-      <section data-block="triage-calls" data-log-state={note === null ? "calls" : phase === "loading" ? "loading" : calls.length === 0 && phase === "loaded" ? "empty" : "failed"} aria-label="最近的動作">
-        <Heading title="最近的動作" sub="工具呼叫" help="各站紀錄" order={2} />
-        {note === null ? (
-          <ul className="triage-calls-list">
-            {calls.map((c, i) => (
-              <li key={i} data-status={c.status}>
-                <span data-part="call-kind">{CALL_KIND[c.name] ?? c.name}</span>
-                <span data-part="call-input">{c.input}</span>
-              </li>
-            ))}
-          </ul>
+      <section data-block="triage-calls" data-log-state={note === null ? "calls" : phase === "loading" ? "loading" : calls.length === 0 && phase === "loaded" ? "empty" : "failed"} data-log-mode={full ? "full" : "recent"} aria-label={title}>
+        <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
+        {note === null && full && record !== null ? (
+          <RunCalls steps={record.steps} />
+        ) : note === null ? (
+          <CallList calls={calls} />
         ) : (
           <p data-part="log-note" role={phase === "loaded" || phase === "loading" ? "status" : "alert"}>
             {note}

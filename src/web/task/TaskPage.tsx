@@ -233,7 +233,8 @@ function TaskPageBody({
   const statusWaiting = stations.find((s) => s.status === "waiting")?.key ?? null;
   const current: StationKey = statusWaiting ?? states.current;
 
-  const specFiles = spec.phase === "loaded" ? spec.feature : spec.phase === "loading" || spec.phase === "idle" ? "loading" : null;
+  const specFiles =
+    spec.phase === "loaded" ? spec.feature : spec.phase === "loading" || spec.phase === "idle" ? "loading" : spec.phase === "none" ? "none" : null;
   // 依種類列步驟要等「子任務」步驟的內容接上（第 5 塊）才套用，這一塊先全部列。
   const steps = useMemo(
     () => taskSteps(task, parent, kids, specFiles, now, "unknown", { specTitle: true }),
@@ -266,7 +267,7 @@ function TaskPageBody({
   // 分辨站的中欄自己畫這個連結（triage-middle-states R5.1），這裡不重複。
   const failedLinkHere =
     selectedStation === states.current &&
-    selectedStation !== "triage" && (selectedStation !== "spec" || !docsListed || selected === (writingStep(specFeature) ?? specDocStep(specFeature, "follow")));
+    selectedStation !== "triage" && (selectedStation !== "spec" || !docsListed || selected === (writingStep(specFeature, task) ?? specDocStep(specFeature, "follow")));
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);

@@ -2,6 +2,8 @@
 // 見 specs/article-annotate/design.md 6.7、6.8。只讀草稿，不打請求。
 
 import { useCallback, useSyncExternalStore } from "react";
+import { openMediaSource } from "../media-annotate/openSource.ts";
+import { buildUploads, defaultUploadDeps, type UploadDeps, type UploadImage } from "../media-annotate/uploads.ts";
 import { withAnnotations } from "./format.ts";
 import { anyWriting, clearDraft, type DraftScope, draftKey, readDraft, subscribe } from "./store.ts";
 import { type SubmitState, submitState } from "./submit.ts";
@@ -17,7 +19,13 @@ export interface AnnotationSubmit {
   state: (built: string) => SubmitState;
   /** 送出成功：清掉這一處涵蓋的所有草稿 */
   clear: () => void;
+  /** 送出前：有證據標註就先畫標示圖，帶 images。畫不出來回原因，不送。 */
+  prepare: (text: string, issue: number, deps?: UploadDeps) => Promise<Prepared>;
 }
+
+export type Prepared =
+  | { ok: true; body: string; extra: { images?: UploadImage[]; images_dir?: string } }
+  | { ok: false; reason: string };
 
 export function useAnnotationSubmit(scope: DraftScope, docs: string[]): AnnotationSubmit {
   const keys = docs.map((d) => draftKey(scope, d));
@@ -33,5 +41,17 @@ export function useAnnotationSubmit(scope: DraftScope, docs: string[]): Annotati
   const state = (built: string): SubmitState => submitState({ count, drafting, text: built });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const clear = useCallback(() => keys.forEach((k) => clearDraft(k)), [joined]);
-  return { count, drafting, build, state, clear };
+  // 有證據標註才畫標示圖；沒有就跟 build 一樣，不多帶任何欄位。
+  const prepare = async (text: string, issue: number, deps?: UploadDeps): Promise<Prepared> => {
+    const all = list();
+    if (!all.some((a) => a.kind === "media")) return { ok: true, body: build(text), extra: {} };
+    const up = await buildUploads(all, issue, deps ?? defaultUploadDeps(openMediaSource));
+    if (!up.ok) return { ok: false, reason: up.reason };
+    return {
+      ok: true,
+      body: withAnnotations(text, all, { markPath: up.markPath }),
+      extra: { images: up.images, images_dir: up.imagesDir },
+    };
+  };
+  return { count, drafting, build, state, clear, prepare };
 }

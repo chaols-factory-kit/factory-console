@@ -175,7 +175,8 @@ describe("taskSteps：其他規則", () => {
     expect(stepOf(steps, "spec-requirements")).toMatchObject({ note: "已核准", selectable: true });
     expect(stepOf(steps, "spec-ui")).toMatchObject({ note: "已核准", selectable: true });
     expect(stepOf(steps, "spec-design")).toMatchObject({ note: "等你核准", selectable: true });
-    expect(stepOf(steps, "spec-tasks")).toMatchObject({ note: "還沒寫", selectable: false });
+    // 規格站在跑，第一份沒寫好的（任務）是進行中，沒有起點時間所以備註是空的。
+    expect(stepOf(steps, "spec-tasks")).toMatchObject({ status: "running", selectable: true });
     // 不傳（手機版）照舊：規格能點，四份都能點。
     const old = taskSteps(t, null, [], { ...withUi, spec_json }, NOW, "unknown");
     expect(stepOf(old, "spec").selectable).toBe(true);
@@ -212,6 +213,82 @@ describe("taskSteps：其他規則", () => {
     expect(states.every((s) => !s.byChildren)).toBe(true);
     const steps = taskSteps(t, null, [], withUi, NOW, "unknown");
     for (const k of ["implement", "review", "verify"]) expect(stepOf(steps, k).selectable).toBe(false);
+  });
+});
+
+describe("taskSteps：左欄四格（task-spec-steps-live 6.1）", () => {
+  const SINCE = "2026-12-17T10:00:00Z";
+  const DOCS = ["spec-requirements", "spec-ui", "spec-design", "spec-tasks"];
+  const opts = { specTitle: true };
+  const run = (state: "running" | "queued" | "waiting", spec: Parameters<typeof taskSteps>[3]) =>
+    taskSteps(task({ visited: ["分辨", "規格"], current: "規格", box: "規格", state, since: SINCE }), null, [], spec, NOW, "unknown", opts);
+  const gj = (r: [boolean, boolean], d: [boolean, boolean], t: [boolean, boolean]) => ({
+    sha: "s",
+    content: JSON.stringify({
+      approvals: {
+        requirements: { generated: r[0], approved: r[1] },
+        design: { generated: d[0], approved: d[1] },
+        tasks: { generated: t[0], approved: t[1] },
+      },
+    }),
+  });
+  const F: [boolean, boolean] = [false, false];
+  const G: [boolean, boolean] = [true, false];
+  const A: [boolean, boolean] = [true, true];
+
+  it("規格站在跑，規格讀不到（none、null、loading）：需求進行中帶跑了多久，其餘不能點", () => {
+    for (const spec of ["none", null, "loading"] as const) {
+      const steps = run("running", spec);
+      expect(stepOf(steps, "spec-requirements")).toMatchObject({ status: "running", note: "跑了 10 分鐘", selectable: true });
+      for (const k of ["spec-ui", "spec-design", "spec-tasks"]) expect(stepOf(steps, k)).toMatchObject({ status: "ahead", selectable: false });
+    }
+  });
+  it("規格站待派工，規格讀不到：需求待派工，其餘不能點", () => {
+    const steps = run("queued", "none");
+    expect(stepOf(steps, "spec-requirements")).toMatchObject({ status: "queued", note: "待派工", selectable: true });
+    expect(stepOf(steps, "spec-design").selectable).toBe(false);
+  });
+  it("規格站不在跑，規格是 null 或 none：四格讀不到，不打勾不能點", () => {
+    for (const spec of [null, "none"] as const) {
+      const steps = run("waiting", spec);
+      for (const k of DOCS) expect(stepOf(steps, k)).toMatchObject({ status: "ahead", note: "讀不到", selectable: false });
+    }
+  });
+  it("規格站不在跑，規格是 loading：空白備註，不打勾不能點", () => {
+    for (const k of DOCS) expect(stepOf(run("waiting", "loading"), k)).toMatchObject({ status: "ahead", note: "", selectable: false });
+  });
+  it("沒有任何一種讀不到的輸入會產生走過的規格格", () => {
+    for (const state of ["running", "queued", "waiting"] as const)
+      for (const spec of [null, "none", "loading", noUi, withUi] as const)
+        for (const k of DOCS) expect(stepOf(run(state, spec), k).status).not.toBe("walked");
+  });
+  it("讀到了：核准打勾、寫好等核准、第一份沒寫好的進行中、其餘還沒走到", () => {
+    const steps = run("running", { ...withUi, spec_json: gj(A, G, F) });
+    expect(stepOf(steps, "spec-requirements")).toMatchObject({ status: "walked", note: "已核准", selectable: true });
+    expect(stepOf(steps, "spec-ui")).toMatchObject({ status: "walked", selectable: true });
+    expect(stepOf(steps, "spec-design")).toMatchObject({ status: "waiting", note: "等你核准", selectable: true });
+    expect(stepOf(steps, "spec-tasks")).toMatchObject({ status: "running", selectable: true });
+    const w = run("running", { ...withUi, spec_json: gj(A, F, F) });
+    expect(stepOf(w, "spec-design")).toMatchObject({ status: "running", note: "跑了 10 分鐘", selectable: true });
+    expect(stepOf(w, "spec-tasks")).toMatchObject({ status: "ahead", selectable: false });
+  });
+  it("讀到了，第一份沒寫好，待派工；規格站不在跑則還沒走到", () => {
+    const q = run("queued", { ...withUi, spec_json: gj(F, F, F) });
+    expect(stepOf(q, "spec-requirements")).toMatchObject({ status: "queued", note: "待派工", selectable: true });
+    expect(stepOf(q, "spec-ui")).toMatchObject({ status: "queued", selectable: true });
+    const idle = run("waiting", { ...withUi, spec_json: gj(F, F, F) });
+    expect(stepOf(idle, "spec-requirements")).toMatchObject({ status: "ahead", note: "還沒寫", selectable: false });
+  });
+  it("規格站在跑、三份都寫好：沒有進行中的格", () => {
+    const steps = run("running", { ...withUi, spec_json: gj(G, G, G) });
+    expect(steps.filter((s) => s.key.startsWith("spec-") && s.status === "running")).toHaveLength(0);
+  });
+  it("畫面：沒有方案時需求沒寫好是還沒寫，寫好了是跳過", () => {
+    expect(stepOf(run("running", { ...noUi, spec_json: gj(F, F, F) }), "spec-ui")).toMatchObject({ status: "ahead", selectable: false });
+    expect(stepOf(run("running", { ...noUi, spec_json: gj(G, F, F) }), "spec-ui")).toMatchObject({ status: "skipped", note: "跳過", selectable: false });
+  });
+  it("「規格」本身不能點", () => {
+    expect(stepOf(run("running", "none"), "spec").selectable).toBe(false);
   });
 });
 

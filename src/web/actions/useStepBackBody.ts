@@ -21,7 +21,11 @@ export interface StepBackBody {
   body: string | null;
   /** 送出成功：清掉這一筆的審查與驗證草稿 */
   clear: () => void;
+  /** 組退回請求的內容。有證據標註時含 images 與 images_dir；畫不出來回原因 */
+  payload: (target: { from: string; to: string }) => Promise<StepBackPayload>;
 }
+
+export type StepBackPayload = { ok: true; data: Record<string, unknown> } | { ok: false; reason: string };
 
 export function useStepBackBody(task: Task, from: string | null): StepBackBody {
   const [reason, setReason] = useState("");
@@ -39,5 +43,13 @@ export function useStepBackBody(task: Task, from: string | null): StepBackBody {
     review.clear();
     verify.clear();
   };
-  return { withReason, reason, setReason, count: withReason ? ann.count : 0, state, body, clear };
+  // 按退回時組要送的內容。驗證有證據標註就先畫標示圖並帶 images；畫不出來回原因，不送。
+  const payload = async (target: { from: string; to: string }): Promise<StepBackPayload> => {
+    if (!withReason) return { ok: true, data: target };
+    const p = await ann.prepare(reason, task.number);
+    if (!p.ok) return p;
+    if (p.body.trim() === "") return { ok: true, data: target };
+    return { ok: true, data: { ...target, body: p.body, ...p.extra } };
+  };
+  return { withReason, reason, setReason, count: withReason ? ann.count : 0, state, body, clear, payload };
 }

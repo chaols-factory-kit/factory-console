@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SpecFeature } from "../../shared/model.ts";
-import { specDocStep, writingStep } from "./specStep.ts";
+import type { SpecFeature, Task } from "../../shared/model.ts";
+import { specDocStep, specStationActive, writingStep } from "./specStep.ts";
 
 type G = { generated: boolean; approved: boolean };
 const feature = (requirements: G, design: G, tasks: G): SpecFeature => ({
@@ -12,6 +12,39 @@ const feature = (requirements: G, design: G, tasks: G): SpecFeature => ({
 const W: G = { generated: true, approved: false };
 const A: G = { generated: true, approved: true };
 const N: G = { generated: false, approved: false };
+
+const specTask = (box: string | null, state: "running" | "queued" | "waiting" = "running"): Task =>
+  ({
+    number: 1,
+    state: "open",
+    status_labels: [],
+    kind_labels: [],
+    label_events: [],
+    pulls: [],
+    line: { stations: [], edges: [], current: box === null ? null : "規格", previous_state: null, waiting: [], waiting_items: [] },
+    place: box === null ? null : { box, state, since: null, blocker_station: false, stopped_from: null },
+  }) as unknown as Task;
+const implTask = (): Task => {
+  const t = specTask("實作");
+  return { ...t, line: { ...t.line!, current: "實作" } } as Task;
+};
+
+describe("specStationActive 與讀不到時的跟隨", () => {
+  it("規格站在跑與待派工是真", () => {
+    expect(specStationActive(specTask("規格", "running"))).toBe(true);
+    expect(specStationActive(specTask("規格", "queued"))).toBe(true);
+  });
+  it("規格站等你決定、規格站以外、place 為 null 是假", () => {
+    expect(specStationActive(specTask("規格關卡", "waiting"))).toBe(false);
+    expect(specStationActive(implTask())).toBe(false);
+    expect(specStationActive(specTask(null))).toBe(false);
+  });
+  it("規格讀不到而規格站在跑：跟隨選到需求；不在跑是 null", () => {
+    expect(writingStep(null, specTask("規格"))).toBe("spec-requirements");
+    expect(writingStep(null, implTask())).toBeNull();
+    expect(writingStep(null)).toBeNull();
+  });
+});
 
 describe("規格舊網址與跟隨選哪一份", () => {
   it("網址：開等你核准的那一份", () => {
