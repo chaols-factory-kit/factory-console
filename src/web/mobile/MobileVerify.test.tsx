@@ -89,7 +89,34 @@ function stubFetch(status = 200, body: unknown = { ok: true }): ReturnType<typeo
   return f;
 }
 
-const posts = (f: ReturnType<typeof vi.fn>): unknown[][] =>
+const DIFF = [
+  "diff --git a/a.ts b/a.ts",
+  "--- a/a.ts",
+  "+++ b/a.ts",
+  "@@ -1 +1 @@",
+  "-x",
+  "+y",
+  "diff --git a/b.ts b/b.ts",
+  "--- a/b.ts",
+  "+++ b/b.ts",
+  "@@ -1 +1 @@",
+  "-p",
+  "+q",
+  "",
+].join("\n");
+
+function stubDiffFetch(): ReturnType<typeof vi.fn> {
+  const f = vi.fn(async (url: string) => {
+    const u = String(url);
+    if (u.includes("evidence-index")) return new Response(JSON.stringify({ files: [] }));
+    if (u.endsWith("/diff")) return new Response(DIFF);
+    return new Response(JSON.stringify({ ok: true }));
+  });
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+
+const posts =(f: ReturnType<typeof vi.fn>): unknown[][] =>
   f.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "POST");
 
 describe("MobileVerify", () => {
@@ -132,12 +159,54 @@ describe("MobileVerify", () => {
     expect(posts(f)).toHaveLength(1);
   });
 
-  it("major 與沒分級沒有「合併 PR」，有說明與連結", async () => {
+  it("major 與沒分級：合併 PR 停用到讀完，讀完要勾我認帳，送出恰一次", async () => {
     for (const level of ["fac-sev-major", null]) {
-      stubFetch();
+      const f = stubDiffFetch();
       const host = await mount(task(level, [pull(11)]));
-      expect(button(host, "合併 PR"), String(level)).toBeUndefined();
-      expect(host.querySelector('a[href="https://github.com/o/r/pull/11/files"]')).not.toBeNull();
+      expect(button(host, "合併 PR")!.disabled, String(level)).toBe(true);
+      expect(host.textContent).toContain("還有 2 個檔案沒讀");
+      const marks = [...host.querySelectorAll("details.m-diff-file")];
+      await click(button(marks[0] as HTMLElement, "標成讀過")!);
+      expect(host.textContent).toContain("還有 1 個檔案沒讀");
+      expect(button(host, "合併 PR")!.disabled).toBe(true);
+      await click(button(marks[1] as HTMLElement, "標成讀過")!);
+      expect(host.textContent).not.toContain("個檔案沒讀");
+      await click(button(host, "合併 PR")!);
+      expect(button(host, "確定合併")!.disabled).toBe(true);
+      await click(host.querySelector('input[type="checkbox"]')!);
+      await click(button(host, "確定合併")!);
+      expect(posts(f)).toHaveLength(1);
+      document.body.innerHTML = "";
+      window.sessionStorage.clear();
+    }
+  });
+
+  it("major 讀完仍要有證據與 CI 不是失敗", async () => {
+    stubDiffFetch();
+    const host = await mount(task("fac-sev-major", [pull(11, { ci: "failure" })]));
+    for (const m of host.querySelectorAll("details.m-diff-file")) await click(button(m as HTMLElement, "標成讀過")!);
+    expect(button(host, "合併 PR")!.disabled).toBe(true);
+    expect(host.textContent).toContain("CI 是紅的");
+    window.sessionStorage.clear();
+  });
+
+  it("兩個 PR 各自的 diff 各自擋", async () => {
+    stubDiffFetch();
+    const host = await mount(task("fac-sev-major", [pull(11), pull(12)]));
+    const arts = [...host.querySelectorAll("article")] as HTMLElement[];
+    for (const m of arts[0]!.querySelectorAll("details.m-diff-file")) await click(button(m as HTMLElement, "標成讀過")!);
+    expect(button(arts[0]!, "合併 PR")!.disabled).toBe(false);
+    expect(button(arts[1]!, "合併 PR")!.disabled).toBe(true);
+    window.sessionStorage.clear();
+  });
+
+  it("normal 與 notice 不讀 diff、不勾；important 要勾但不讀 diff", async () => {
+    for (const level of ["fac-sev-normal", "fac-sev-notice", "fac-sev-important"]) {
+      const f = stubDiffFetch();
+      const host = await mount(task(level, [pull(11)]));
+      expect(f.mock.calls.some((c) => String(c[0]).endsWith("/diff")), level).toBe(false);
+      await click(button(host, "合併 PR")!);
+      expect(host.querySelector('input[type="checkbox"]') !== null, level).toBe(level === "fac-sev-important");
       document.body.innerHTML = "";
     }
   });
