@@ -141,8 +141,21 @@ describe("7.1 新任務與分辨", () => {
     expect(html.split("做法一").length - 1).toBe(1);
     expect(html.split("背景一句。").length - 1).toBe(1);
     expect(html).not.toContain("路線：fac-needs-info");
-    expect(html).toContain('placeholder="補充說明"');
+    // 補充說明預設收起：只有連結，沒有輸入框
+    expect(html).toMatch(/class="[^"]*answer-bar-link[^"]*"/);
+    expect(html).not.toContain("<textarea");
     expect(html).not.toContain("可以不填");
+  });
+
+  it("待補充：底部列是回答容器的最後一個孩子，提問在它外面", () => {
+    const t = structuredClone(task(104));
+    const base = t.line.stations.find((s) => s.station === "分辨")!.comments.at(-1)!;
+    const ask = "背景一句。\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 做法一 | 好 |\n| B | 做法二 | 壞 |\n\n推薦：A。";
+    t.line.stations = t.line.stations.map((s) => (s.station === "分辨" ? { ...s, comments: [{ ...base, body: ask }] } : s));
+    const doc = new DOMParser().parseFromString(render(<Triage task={t} />), "text/html");
+    const answer = doc.querySelector(".answer")!;
+    expect(answer.lastElementChild?.classList.contains("answer-bar")).toBe(true);
+    expect(answer.querySelector(".answer-bar .article-question")).toBeNull();
   });
 
   it("分辨站的提問標題：圖示在站名的字前面", () => {
@@ -154,10 +167,11 @@ describe("7.1 新任務與分辨", () => {
     expect(h4.replace(/<[^>]*>/g, "")).toBe("分辨站的提問");
   });
 
-  it("fac-needs-decision 只給 fac-triage 與 fac-wont-do 兩個決定，沒有五選一的改判", () => {
+  it("fac-needs-decision 只給送回分辨與判定不做兩個決定，沒有五選一的改判", () => {
     const html = panel(105, "分辨");
-    expect(html).toContain("fac-triage");
-    expect(html).toContain("fac-wont-do");
+    expect(html).toContain("送回分辨");
+    expect(html).toContain("判定不做");
+    expect(html).not.toContain("fac-wont-do");
     expect(html).not.toContain("fac-ready");
     expect(html).not.toContain("改判狀態");
   });
@@ -219,7 +233,7 @@ describe("7.2 審查與驗證", () => {
     const html = panel(110, "驗證");
     expect(buttons(html).some((b) => b.includes("合併 PR #203"))).toBe(true);
     expect(html).toMatch(/<details open="">/);
-    expect(html).toContain("/api/pulls/203/evidence/shot.png");
+    expect(html).toContain("/api/pulls/203/evidence/shots/shot.png");
   });
 
   it("審查頁最上面一行是風險說明的「落在哪一格」", () => {
@@ -488,6 +502,10 @@ describe("decide-answer 4.1 決定分頁", () => {
     });
   };
   const type = async (host: HTMLElement, v: string): Promise<void> => {
+    // 補充說明預設收起，要先點連結展開
+    if (host.querySelector("textarea") === null) {
+      await act(async () => host.querySelector<HTMLButtonElement>(".answer-bar-link")!.click());
+    }
     const ta = host.querySelector("textarea")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, v);
@@ -503,8 +521,9 @@ describe("decide-answer 4.1 決定分頁", () => {
     expect(host.textContent).toContain("要選一個");
     expect(host.textContent).not.toContain("工人推薦");
     expect(host.textContent).toContain("送出後會換成 fac-ready");
-    expect(host.textContent).toContain("送回分辨（fac-triage）");
-    expect(host.textContent).toContain("不做（fac-wont-do）");
+    expect(host.textContent).toContain("送回分辨");
+    expect(host.textContent).toContain("判定不做");
+    expect(host.textContent).not.toContain("不做（fac-wont-do）");
     expect(host.querySelector("details")?.textContent).toContain("跑完了");
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -575,12 +594,12 @@ describe("decide-answer 4.1 決定分頁", () => {
     expect((window as unknown as { __x?: number }).__x).toBeUndefined();
   });
 
-  it("待開工不顯示題目區與輸入框，兩顆舊按鈕還在", async () => {
+  it("待開工不顯示題目區與輸入框，兩顆按鈕是開始與判定不做", async () => {
     const { host } = await mount(decide(1, QUESTION, { body: "先放著，等廠主說開始。\n其他" }), ok);
     expect(host.querySelector("textarea")).toBeNull();
     expect(host.textContent).not.toContain("找不到題目");
     expect(host.textContent).not.toContain("工人問的題目");
-    expect(host.textContent).toContain("送回分辨（fac-triage）");
+    expect([...host.querySelectorAll('[data-part="triage-buttons"] button')].map((b) => b.textContent)).toEqual(["開始", "判定不做"]);
   });
 
   it("渲染不新增請求", async () => {

@@ -10,7 +10,9 @@ import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts"
 import { needsReviewed } from "../decide/Reviewed.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { needsDiffRead } from "./gateRules.ts";
+import { MobileDiffReader } from "./MobileDiffReader.tsx";
 import { MobileGateHead } from "./MobileGateHead.tsx";
+import { useDiffReads, type PullReads } from "./useDiffReads.ts";
 import { MobileStepBack } from "./MobileStepBack.tsx";
 
 const sameSet = (a: string[], b: string[]): boolean => a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n");
@@ -82,12 +84,16 @@ function PullSection({
   stale,
   disabled,
   mark,
+  repo,
+  reads,
 }: {
   pull: PullRequest;
   taskNumber: number;
   stale: boolean;
   disabled: boolean;
   mark: (key: string, busy: boolean) => void;
+  repo: string;
+  reads: PullReads | null;
 }): ReactNode {
   const [text, setText] = useState("");
   const [hint, setHint] = useState<string | null>(null);
@@ -130,7 +136,7 @@ function PullSection({
           <AnnotatableText doc={reviewDoc(pull.number)} markdown={rest} scope={reviewScope(taskNumber)} textProps={{ pull: pull.number }} mobile />
         </>
       )}
-      <ChangedFiles pull={pull} />
+      {reads !== null ? <MobileDiffReader pull={pull} reads={reads} repo={repo} /> : <ChangedFiles pull={pull} />}
       <details className="m-review-comment">
         <summary>評論</summary>
         {sent ? (
@@ -182,8 +188,21 @@ export function MobileReview({
 
   const pulls = task.pulls.filter((p) => p.state === "open");
   const off = needsDiffRead(task);
-  const canMark =
-    needsReviewed(task, settings, parent) && !off && pulls.length > 0 && pulls.every((p) => p.risk_note !== null);
+  const diff = useDiffReads(task, off);
+  const headChanged = off && pulls.some((p) => diff.pulls[p.number]?.headChanged === true);
+  const anyStale = stale || headChanged;
+  const [seenHint, setSeenHint] = useState<string | null>(null);
+  const canMark = needsReviewed(task, settings, parent) && pulls.length > 0 && pulls.every((p) => p.risk_note !== null);
+  const notReady = off && !diff.ready;
+  const waitText = !notReady
+    ? null
+    : headChanged
+      ? "畫面已過期，請重新整理"
+      : diff.unreadTotal !== null
+        ? `還有 ${diff.unreadTotal} 個檔案沒讀`
+        : pulls.some((p) => diff.pulls[p.number]?.state.state === "fail")
+          ? "讀不到改動檔案，不能放行"
+          : "讀取改動檔案中";
 
   return (
     <div className="m-review">
@@ -196,16 +215,29 @@ export function MobileReview({
           </p>
         ) : (
           <div className="m-review-reviewed">
-            <Button type="button" disabled={anyBusy || annBlock !== null} onClick={() => void seenSend.send(`/api/tasks/${task.number}/reviewed`, { seen: loaded })}>
+            <Button
+              type="button"
+              disabled={anyBusy || notReady || annBlock !== null}
+              onClick={() => {
+                if (anyStale) {
+                  setSeenHint("畫面已過期，請重新整理");
+                  return;
+                }
+                setSeenHint(null);
+                void seenSend.send(`/api/tasks/${task.number}/reviewed`, { seen: loaded });
+              }}
+            >
               看過了
             </Button>
+            {waitText !== null ? <p className="m-review-wait">{waitText}</p> : null}
+            {seenHint !== null ? <p role="alert">{seenHint}</p> : null}
             {annBlock !== null ? <p role="status">{annBlock}</p> : null}
             <SendStatus pending={seenSend.pending} error={seenSend.error} />
           </div>
         )
       ) : null}
       {pulls.map((p) => (
-        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={stale} disabled={anyBusy} mark={mark} />
+        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} disabled={anyBusy} mark={mark} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
       ))}
       <MobileStepBack task={task} disabled={anyBusy} onBusy={markBack} />
     </div>

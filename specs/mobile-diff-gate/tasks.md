@@ -22,16 +22,16 @@
   - _Requirements: 2.7, 2.8_
   - _Boundary: 讀 diff 的共用零件_
 
-- [ ] 2. 審查畫面接上
-- [ ] 2.1 「看過了」改成讀完才可按
+- [x] 2. 審查畫面接上
+- [x] 2.1 「看過了」改成讀完才可按
   - `MobileReview.tsx`：`needsDiffRead` 為真時用 `MobileDiffReader` 取代 `ChangedFiles`；「看過了」在 `ready` 為真才可按，否則停用並寫「還有 N 個檔案沒讀」；`stale` 再加 `headChanged`
   - 可觀察完成狀態：`major` 與沒分級的審查畫面，未讀完時「看過了」停用並寫「還有 N 個檔案沒讀」，讀完可按且 body 帶 `seen`、只一個 POST；沒分級寫「還沒分級」；新 commit 時不送並寫畫面已過期；評論與退回在沒讀完時照常；`normal`、`notice`、`important` 不出現讀 diff；兩個畫面閒置 60 秒 `/diff` 每個 PR 只一次、POST 零次
   - _Requirements: 2.1, 2.3, 2.4, 2.8, 2.9, 3.7, 4.1, 4.3_
   - _Boundary: 審查畫面接上_
   - 驗證站證據：手機寬度下 `major` 審查畫面讀完每個檔案後按「看過了」；沒讀完時停用的樣子；PR 有新 commit 的樣子；檔案數 0 與 40
 
-- [ ] 3. 驗證畫面接上
-- [ ] 3.1 「合併 PR」改成讀完才可按，並要「我認帳」
+- [x] 3. 驗證畫面接上
+- [x] 3.1 「合併 PR」改成讀完才可按，並要「我認帳」
   - `MobileVerify.tsx`：「合併 PR」在不需讀 diff，或該 PR 讀完且沒有 `headChanged` 時才可按，停用時寫「還有 N 個檔案沒讀」；確認區的「我認帳」改呼叫 `needsAck`
   - 可觀察完成狀態：`major` 與沒分級的驗證畫面，「合併 PR」停用到讀完；讀完後仍要有證據、CI 不是失敗、已有審查標籤；確認區要勾「我認帳」才能按「確定合併」，送出恰一次；`important` 同樣要勾，`normal`、`notice` 不勾；兩個 PR 各自的 diff 各自擋
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.8, 4.1, 4.2, 4.3_

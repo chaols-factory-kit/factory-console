@@ -160,6 +160,74 @@ describe("summarize", () => {
     expect(r.until).toBe("2026-12-08T00:00:00.000Z");
   });
 
+  it("by_time：同一個 5 分鐘內的 5xx 歸一組，by_route 分路徑", () => {
+    const file = tmpFile([
+      j(row("2026-12-07T12:00:10.000Z", "/a", 500)),
+      j(row("2026-12-07T12:04:59.000Z", "/a", 502)),
+      j(row("2026-12-07T12:02:00.000Z", "/b", 503)),
+    ]);
+    const r = errorsReport(summarize(file, win), win);
+    expect(r.by_time).toEqual([{ start: "2026-12-07T12:00:00.000Z", count: 3, by_route: { "/a": 2, "/b": 1 } }]);
+  });
+
+  it("by_time：跨兩組時依 start 由早到晚，各組 count 加起來等於 server_errors", () => {
+    const file = tmpFile([
+      j(row("2026-12-07T12:07:00.000Z", "/a", 500)),
+      j(row("2026-12-07T12:01:00.000Z", "/b", 500)),
+      j(row("2026-12-07T12:09:00.000Z", "/a", 500)),
+    ]);
+    const r = errorsReport(summarize(file, win), win);
+    expect(r.by_time.map((g) => g.start)).toEqual(["2026-12-07T12:00:00.000Z", "2026-12-07T12:05:00.000Z"]);
+    expect(r.by_time.map((g) => g.count)).toEqual([1, 2]);
+    expect(r.by_time[1].by_route).toEqual({ "/a": 2 });
+    expect(r.by_time.reduce((n, g) => n + g.count, 0)).toBe(r.server_errors);
+  });
+
+  it("by_time：剛好在 5 分鐘整點的行屬於新的一組", () => {
+    const file = tmpFile([j(row("2026-12-07T12:04:59.999Z", "/a", 500)), j(row("2026-12-07T12:05:00.000Z", "/a", 500))]);
+    const r = errorsReport(summarize(file, win), win);
+    expect(r.by_time.map((g) => [g.start, g.count])).toEqual([
+      ["2026-12-07T12:00:00.000Z", 1],
+      ["2026-12-07T12:05:00.000Z", 1],
+    ]);
+  });
+
+  it("by_time：兩組之間沒有 5xx 就不列那幾組", () => {
+    const file = tmpFile([j(row("2026-12-07T12:00:00.000Z", "/a", 500)), j(row("2026-12-07T13:00:00.000Z", "/a", 500))]);
+    expect(errorsReport(summarize(file, win), win).by_time).toHaveLength(2);
+  });
+
+  it("by_time：4xx、2xx 與只有 kind 的行不進 by_time 與時間兩格", () => {
+    const file = tmpFile([
+      j(row("2026-12-07T10:00:00.000Z", "/a", 200)),
+      j(row("2026-12-07T10:01:00.000Z", "/a", 404)),
+      j(row("2026-12-07T10:02:00.000Z", "/a", 400, "boom")),
+      j(row("2026-12-07T12:00:00.000Z", "/a", 500)),
+    ]);
+    const r = errorsReport(summarize(file, win), win);
+    expect(r.by_time).toEqual([{ start: "2026-12-07T12:00:00.000Z", count: 1, by_route: { "/a": 1 } }]);
+    expect(r.first_5xx_at).toBe("2026-12-07T12:00:00.000Z");
+    expect(r.exceptions).toBe(1);
+  });
+
+  it("first_5xx_at 與 last_5xx_at 是 5xx 行的最早與最晚時間", () => {
+    const file = tmpFile([
+      j(row("2026-12-07T12:30:00.000Z", "/a", 500)),
+      j(row("2026-12-07T09:15:30.000Z", "/a", 502)),
+      j(row("2026-12-07T18:45:00.000Z", "/b", 500)),
+    ]);
+    const r = errorsReport(summarize(file, win), win);
+    expect(r.first_5xx_at).toBe("2026-12-07T09:15:30.000Z");
+    expect(r.last_5xx_at).toBe("2026-12-07T18:45:00.000Z");
+  });
+
+  it("沒有 5xx 或日誌不存在時 by_time 是空陣列，兩個時間是 null", () => {
+    const none = errorsReport(summarize(tmpFile([j(row(IN, "/a", 200))]), win), win);
+    expect(none).toMatchObject({ by_time: [], first_5xx_at: null, last_5xx_at: null });
+    const missing = errorsReport(summarize(join(mkdtempSync(join(tmpdir(), "msum-")), "nope.jsonl"), win), win);
+    expect(missing).toMatchObject({ log: "missing", by_time: [], first_5xx_at: null, last_5xx_at: null });
+  });
+
   it("讀到不是檔案的路徑會丟出（讓命令決定怎麼回）", () => {
     const dir = mkdtempSync(join(tmpdir(), "msum-"));
     mkdirSync(join(dir, "d"));

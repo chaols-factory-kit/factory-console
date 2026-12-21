@@ -104,6 +104,7 @@ export interface AppOptions {
 const POST_ROUTES = [
   "/api/tasks",
   "/api/tasks/:number/answer",
+  "/api/tasks/:number/start",
   "/api/tasks/:number/status",
   "/api/tasks/:number/kind",
   "/api/tasks/:number/gate",
@@ -111,6 +112,7 @@ const POST_ROUTES = [
   "/api/tasks/:number/step-back",
   "/api/tasks/:number/close",
   "/api/tasks/:number/retriage",
+  "/api/tasks/:number/rerun",
   "/api/specs/:feature/files/:file",
   "/api/specs/:feature/approve",
   "/api/specs/:feature/return",

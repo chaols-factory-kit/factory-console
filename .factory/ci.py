@@ -297,11 +297,12 @@ def scope(argv):
 
 
 def docs(argv):
-    """快速通道的檢查。specs/ 底下每一個 json 解析得了，spec.json 的形狀對。
+    """快速通道的檢查。specs/ 底下每一個 json 解析得了，spec.json 的形狀對，同一個 issue 只有一份。
 
     「approved 只有廠主能設」不在這裡查：CI 看不出誰改的。那一條擋在 push-spec.sh 與 approve-spec.sh，
     規格站推得上去的只有那一支（腳手架 #52）。"""
     bad = []
+    owners = {}
     for path in sorted((ROOT / "specs").rglob("*.json")):
         rel = path.relative_to(ROOT)
         try:
@@ -313,6 +314,8 @@ def docs(argv):
             continue
         if not isinstance(d.get("issue"), int):
             bad.append(f"{rel} 少了 issue，或它不是數字")
+        else:
+            owners.setdefault(d["issue"], []).append(str(rel.parent))
         if not isinstance(d.get("phase"), str) or not d.get("phase"):
             bad.append(f"{rel} 少了 phase")
         approvals = d.get("approvals")
@@ -323,6 +326,10 @@ def docs(argv):
             a = approvals.get(stage) or {}
             if a.get("approved") and not a.get("generated"):
                 bad.append(f"{rel} 的 {stage} 核准了，卻還沒寫出來")
+    # 一筆任務只有一份規格（腳手架 #301）。兩份同一個 issue，讀規格的程式只能猜要用哪一份。
+    for issue, dirs in sorted(owners.items()):
+        if len(dirs) > 1:
+            bad.append(f"#{issue} 有 {len(dirs)} 份規格：{'、'.join(dirs)}。留一份，另一份刪掉")
     for b in bad:
         print(f"ci：{b}", flush=True)
     print(f"ci：快速通道{'紅' if bad else '綠'}。" + ("" if bad else "specs/ 的 json 都解析得了，spec.json 形狀對"))

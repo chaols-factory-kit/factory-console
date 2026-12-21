@@ -429,7 +429,8 @@ a.m-card:focus-visible {
 
 /* 選項內嵌在文章裡，選項整塊可點，長字在卡片內換行。 */
 .m-shell .choice-question {
-  margin: 8px 0;
+  width: 100%;
+  margin: 8px auto;
 }
 .m-shell .choice-question label {
   overflow-wrap: anywhere;
@@ -472,6 +473,22 @@ a.m-card:focus-visible {
   margin: 0;
   max-height: 50vh;
   overflow-y: auto;
+}
+
+/* 手機回答頁：底部列固定在分頁列上方，內容區底部留白加大。 */
+.m-shell .answer-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + env(safe-area-inset-bottom));
+  z-index: 9;
+  margin: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.m-main:has(.answer-bar) {
+  padding-bottom: calc(56px + 200px + env(safe-area-inset-bottom));
 }
 
 .m-shell .spec-docs-body,
@@ -919,6 +936,7 @@ button.m-status-card {
 
 .m-task-facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* 標題列的主任務連結與 GitHub 圖示：可點範圍不低於 44px。 */
@@ -979,10 +997,6 @@ button.m-status-card {
 
 .m-task-cache {
   margin: 4px 0;
-}
-
-.m-task-facts dd {
-  overflow-wrap: anywhere;
 }
 
 .m-task .m-task-retry {

@@ -21,7 +21,8 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 | `.factory/contract.json` | 合約宣告。三項要求的實際形狀 |
 | `SPEC.md` | 不變量。要被操作出來的那些性質 |
 | `.factory/security.md` 第 3 節 | 架構層規則。碰資料之前讀 |
-| `.factory/factory.json` 的 `browser` | 用什麼操作產品、怎麼錄影 |
+| `.factory/factory.json` 的 `browser` | 用什麼操作產品、怎麼錄影、拍哪幾種尺寸 |
+| `.factory/tmp/widths-<任務編號>.md` | 派工寫的。在的話這一筆動到寬度，照 3.5.3 多拍 |
 | 這個 PR 的內文與 diff | 這次改了什麼 |
 | `specs/<feature>/ui/` | 廠主核准過的畫面方案。有的話照 3.5.1 並排。feature 是 `spec.json` 的 `issue` 對到這一筆或它的父任務的那一份 |
 
@@ -181,7 +182,7 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 
 規格有 `specs/<feature>/ui/` 的時候，產品每截一張關鍵畫面，就把方案裡**同一個畫面、同一個狀態**也截一張。
 
-**任務附了「照做」的設計稿，並排的是那份原稿**，不是規格站畫的方案。原稿在 `ui/ref/` 或任務的「廠主附的設計稿」那一節。只跟重畫的方案比，偏離原稿的地方沒有任何一站看得到（腳手架 #120）。方案是 HTML，用 Playwright 開 `file://` 那個檔案，尺寸照 `browser.viewport`。方案有互動（例如展開），照產品那一邊的同一個操作做到同一個狀態。
+**任務附了「照做」的設計稿，並排的是那份原稿**，不是規格站畫的方案。原稿在 `ui/ref/` 或任務的「廠主附的設計稿」那一節。只跟重畫的方案比，偏離原稿的地方沒有任何一站看得到（腳手架 #120）。方案是 HTML，用 Playwright 開 `file://` 那個檔案，尺寸跟產品那一張一樣。方案有互動（例如展開），照產品那一邊的同一個操作做到同一個狀態。
 
 兩張放在證據表的同一列，「截圖」一欄放產品，「方案」一欄放方案。
 
@@ -208,6 +209,27 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 **不要自己發明造法**，例如改初始資料、改產品的程式碼。造法是產品的一部分，要走產品產線。
 
 缺口那一列照 7.1 照樣換成 `fac-evidence`。夠不夠由廠主判斷，但他要看得到「修好的那條路沒有錄到」。
+
+### 3.5.3 拍哪幾種尺寸
+
+尺寸是宣告，不是你挑的（腳手架 #303）。原本只有一種，手機頁要窄螢幕才看得到，每一次工人自己挑一個寬度；跟寬度有關的變更，一種寬度也看不出來 —— 1280 寬下沒置中跟置中差不到幾個像素。
+
+| 拍什麼 | 尺寸 | 怎麼拍 |
+|---|---|---|
+| 每一筆 | `browser.viewports` 的每一種。通常是 `desktop` 與 `mobile` | 錄影只用 `desktop`。這次變更碰到的畫面，每一種各截一張，進 5.1 的兩次比對 |
+| `.factory/tmp/widths-<任務編號>.md` 在的時候 | 再加 `browser.extra_widths` 的每一個寬度，高度照 `desktop` | 只截圖，不錄影，不進兩次比對 |
+
+**要不要多拍不是你判斷的。** 派工看 PR 的 diff，增減的行對得上 `browser.width_patterns` 才寫那個檔案。檔案不在就不多拍，你覺得跟寬度有關也一樣 —— 寫進第 10 節的工廠回饋，讓外迴圈改清單。
+
+`browser.viewports` 沒有、只有舊的 `browser.viewport` 的工廠，那一個就是 `desktop`，沒有 `mobile`。
+
+**要求寫了對齊或置中，用程式量，不要只看圖。** 在每一種尺寸下用 `locator.boundingBox()` 量那幾個元素的左右邊界，把數字寫進證據表那一列，例如「1920：中欄 x=480–1440，內文 x=480–1440」。置中就寫兩邊的空白各多少。**你不寫對不對**，那是判定；數字擺出來，廠主三秒看得出來。
+
+證據表多寫一行，說拍了哪幾種尺寸、為什麼：
+
+```
+尺寸：desktop 1280x720、mobile 390x844；動到寬度，多拍 1920（派工：widths-<任務編號>.md）
+```
 
 ### 3.6 連跑第二次
 
@@ -245,7 +267,7 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 | | |
 |---|---|
 | 副檔名 | `.spec.cjs`，用 `require('@playwright/test')`。Playwright 裝在映像的全域，`import` 找不到它 |
-| 錄影 | `test.use({ video: 'on' })`，尺寸照 `browser.viewport` |
+| 錄影 | `test.use({ video: 'on' })`，尺寸照 `browser.viewports` 的 `desktop`。見 3.5.3 |
 | 指令 | 用映像裡的 `playwright`，不要用 `npx playwright`。後者找不到本地套件時會下載別的版本 |
 | 讀頁面 | 用 Playwright。這一站沒有 `curl` |
 | 不要 | `npm install` 任何東西。瀏覽器是工廠基礎設施，不進產品的依賴清單 |
@@ -358,6 +380,8 @@ PR 留言的形狀：
 ## 證據 — <commit 前七碼>
 
 每一條不變量一段錄影。兩次連跑的比對在最後。
+
+尺寸：<照 3.5.3 那一行>
 
 | 不變量 | 錄影 | 截圖 | 方案 | 兩次一致 |
 |---|---|---|---|---|

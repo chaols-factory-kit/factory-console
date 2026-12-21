@@ -397,6 +397,7 @@
 .settings-gates li {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 1rem;
   padding: 2px 0;
 }
@@ -468,9 +469,6 @@
   gap: 6px;
   margin: 0 0 2px;
   font-size: var(--mantine-font-size-sm);
-}
-.settings-gates li {
-  align-items: center;
 }
 /* 每一列右邊的固定寬度欄：所有開關（與「讀不懂」）右緣在同一條線上。 */
 .settings-switch-col {
@@ -600,6 +598,7 @@
   position: relative;
 }
 .bell-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -622,9 +621,6 @@
 .bell-button:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: 2px;
-}
-.bell-button {
-  position: relative;
 }
 .bell-dot {
   position: absolute;
@@ -1130,8 +1126,76 @@
   /* 換框的卡片閃的顏色：底色與外圈。 */
   --flash-bg: #ffe8a3;
   --flash-ring: #e67700;
+  /* B6：產線圖首頁。 */
+  --map-line: #868e96;
+  --wait-accent: #7048e8;
+  --map-waiting-bg: #f3f0ff;
+  --map-waiting-border: #9775fa;
+  --map-running-border: #74c0fc;
+  --map-idle-border: #ced4da;
+  --map-band-owner: #fffaf3;
+  /* 等級標示與每一級的外框。 */
+  --sev-s3: #b80f2e;
+  --sev-s2: #ff7a00;
+  --sev-s1: #ffcf1a;
+  --sev-sub: #59636e;
+  --sev-on: #fff;
+  --sev-s3-on: #ffffff;
+  /* 頂端：現在這一頁的藍與筆數標的橘。 */
+  --nav-cur-fg: #212529;
+  --nav-cur-bg: #ffffff;
+  --nav-cur-line: #1971c2;
+  --nav-track: #f1f3f5;
+  --nav-pill: #000000;
+  --nav-pill-fg: #ffffff;
+  /* 橫幅兩級：重＝紅，中＝橘，額度用完用 out 紅。 */
+  --banner-heavy-border: #c92a2a;
+  --banner-heavy-bg: #fff5f5;
+  --banner-heavy-main: #a61e1e;
+  --banner-heavy-sub: #8a3333;
+  --banner-medium-border: #e8590c;
+  --banner-medium-bg: #fff4e6;
+  --banner-medium-main: #8f3d00;
+  --banner-medium-sub: #7a4a1f;
+  --banner-out-border: #c92a2a;
+  --banner-out-bg: #fff5f5;
+  --banner-out-main: #a61e1e;
+  --banner-out-sub: #8a3333;
+  /* 導覽標示滑動的時間，兩邊共用。 */
+  --nav-slide-ms: 200ms;
 }
 :root[data-mantine-color-scheme="dark"] {
+  --map-line: #909296;
+  --wait-accent: #b197fc;
+  --map-waiting-bg: #251d3d;
+  --map-waiting-border: #7950f2;
+  --map-running-border: #1971c2;
+  --map-idle-border: #373a40;
+  --map-band-owner: #25262b;
+  --sev-s3: #f0324b;
+  --sev-s2: #ffa033;
+  --sev-s1: #ffe45c;
+  --sev-sub: #a5adb5;
+  --sev-on: #141517;
+  --sev-s3-on: #141517;
+  --nav-cur-fg: #f1f3f5;
+  --nav-cur-bg: var(--mantine-color-dark-6);
+  --nav-cur-line: #4dabf7;
+  --nav-track: var(--mantine-color-dark-8);
+  --nav-pill: #000000;
+  --nav-pill-fg: #ffffff;
+  --banner-heavy-border: #ff8787;
+  --banner-heavy-bg: #3b1d1f;
+  --banner-heavy-main: #ffc9c9;
+  --banner-heavy-sub: #ffa8a8;
+  --banner-medium-border: #ffa94d;
+  --banner-medium-bg: #3b2a14;
+  --banner-medium-main: #ffd8a8;
+  --banner-medium-sub: #ffc078;
+  --banner-out-border: #ff8787;
+  --banner-out-bg: #3b1d1f;
+  --banner-out-main: #ffc9c9;
+  --banner-out-sub: #ffa8a8;
   --warn: #d29922;
   --flash-bg: #5c4300;
   --flash-ring: #ffa94d;
@@ -1436,6 +1500,8 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .detail-decide-link {
   margin-left: auto;
@@ -1508,7 +1574,14 @@
 }
 /* 右欄：按鈕與長字換行，不橫向捲動。 */
 .decision-right {
+  grid-area: right;
+  min-width: 0;
+  position: sticky;
+  top: 8px;
+  /* 全文很長時右欄自己捲，不比視窗高，核准與退回按鈕不會被推到視窗外。 */
+  max-height: calc(100vh - 16px);
   overflow-x: hidden;
+  overflow-y: auto;
   overflow-wrap: anywhere;
 }
 .decision-right button,
@@ -1535,15 +1608,6 @@
 .decision-middle {
   grid-area: middle;
   min-width: 0;
-}
-.decision-right {
-  grid-area: right;
-  min-width: 0;
-  position: sticky;
-  top: 8px;
-  /* 全文很長時右欄自己捲，不比視窗高，核准與退回按鈕不會被推到視窗外。 */
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
 }
 /* 決定頁頂端一塊：左圖示與標題，右邊上一筆、下一筆與完整歷史；窄時換行，不橫向捲動。 */
 .decide-header {
@@ -1580,9 +1644,15 @@
 }
 .text pre {
   overflow-x: auto;
+  min-width: 0;
+  background: var(--mantine-color-default-hover);
+  padding: 14px;
+  border-radius: 8px;
 }
 .text pre code {
   overflow-wrap: normal;
+  background: none;
+  padding: 0;
 }
 .risk-matrix-grid {
   display: grid;
@@ -1649,10 +1719,6 @@
 .task-summary {
   overflow-wrap: anywhere;
 }
-.detail-top {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .walked {
   display: flex;
   gap: 8px;
@@ -1689,24 +1755,6 @@
 }
 
 /* B6：產線圖首頁。框的位置與大小是 inline style，來自 map/layout.ts。 */
-:root {
-  --map-line: #868e96;
-  --wait-accent: #7048e8;
-  --map-waiting-bg: #f3f0ff;
-  --map-waiting-border: #9775fa;
-  --map-running-border: #74c0fc;
-  --map-idle-border: #ced4da;
-  --map-band-owner: #fffaf3;
-}
-:root[data-mantine-color-scheme="dark"] {
-  --map-line: #909296;
-  --wait-accent: #b197fc;
-  --map-waiting-bg: #251d3d;
-  --map-waiting-border: #7950f2;
-  --map-running-border: #1971c2;
-  --map-idle-border: #373a40;
-  --map-band-owner: #25262b;
-}
 .map-stats-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
@@ -2407,16 +2455,6 @@
   padding: 2px 5px;
   border-radius: 4px;
 }
-.text pre {
-  min-width: 0;
-  background: var(--mantine-color-default-hover);
-  padding: 14px;
-  border-radius: 8px;
-}
-.text pre code {
-  background: none;
-  padding: 0;
-}
 .text-scroll {
   overflow-x: auto;
   min-width: 0;
@@ -2560,6 +2598,33 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .spec-bar ~ .action-dock { position: static; }
+.answer-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--mantine-color-body);
+  border-top: 2px solid var(--mantine-color-default-border);
+}
+.answer-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.answer-bar-link {
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mantine-color-anchor);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
 .spec-tab-state { margin-left: 6px; font-size: 0.85em; }
 [role="tab"][disabled] { opacity: 0.5; cursor: not-allowed; }
 .round { margin: 6px 0; }
@@ -3298,22 +3363,6 @@ a.waiting-card:focus-visible {
   background: repeating-linear-gradient(135deg, var(--sev-sub) 0 2px, transparent 2px 4px);
 }
 /* 等級標示與每一級的外框。粗細與線型不同，不只靠顏色。 */
-:root {
-  --sev-s3: #b80f2e;
-  --sev-s2: #ff7a00;
-  --sev-s1: #ffcf1a;
-  --sev-sub: #59636e;
-  --sev-on: #fff;
-  --sev-s3-on: #ffffff;
-}
-:root[data-mantine-color-scheme="dark"] {
-  --sev-s3: #f0324b;
-  --sev-s2: #ffa033;
-  --sev-s1: #ffe45c;
-  --sev-sub: #a5adb5;
-  --sev-on: #141517;
-  --sev-s3-on: #141517;
-}
 .sev {
   flex: none;
   font-size: 11px;
@@ -4464,23 +4513,6 @@ svg.tabler-icon {
   outline-offset: 2px;
 }
 
-/* 頂端：現在這一頁的藍與筆數標的橘，亮暗各一組。放在檔尾，不排在產線圖與等待標籤的變數前面。 */
-:root {
-  --nav-cur-fg: #212529;
-  --nav-cur-bg: #ffffff;
-  --nav-cur-line: #1971c2;
-  --nav-track: #f1f3f5;
-  --nav-pill: #000000;
-  --nav-pill-fg: #ffffff;
-}
-:root[data-mantine-color-scheme="dark"] {
-  --nav-cur-fg: #f1f3f5;
-  --nav-cur-bg: var(--mantine-color-dark-6);
-  --nav-cur-line: #4dabf7;
-  --nav-track: var(--mantine-color-dark-8);
-  --nav-pill: #000000;
-  --nav-pill-fg: #ffffff;
-}
 /* 用量頁：狀態卡整寬，下面三張並排，窄到放不下改直排。 */
 .usage-page {
   display: flex;
@@ -5118,36 +5150,51 @@ svg.tabler-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 橫幅兩級的共用樣式。色碼只在這一組定義，底色用實色（banner.test.ts 量得到）。
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+  border: 1px solid var(--bell-line);
+  border-radius: 999px;
+  background: var(--bell-chip);
+  color: var(--bell-fg);
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: middle;
+}
+.chip svg {
+  flex: none;
+}
+.chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 分辨站中欄的按鈕列：一樣大、並排、隔一點空間。 */
+.triage-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.triage-buttons > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.triage-scene {
+  line-height: inherit;
+}
+.triage-call {
+  margin: 0;
+}
+.triage-call[data-status="failed"] {
+  color: var(--mantine-color-red-7);
+}
+/* 橫幅兩級的共用樣式。色碼只在檔頭的 :root 那一組定義，底色用實色（banner.test.ts 量得到）。
    重＝紅，中＝橘（額度用完用 out 紅）。 */
-:root {
-  --banner-heavy-border: #c92a2a;
-  --banner-heavy-bg: #fff5f5;
-  --banner-heavy-main: #a61e1e;
-  --banner-heavy-sub: #8a3333;
-  --banner-medium-border: #e8590c;
-  --banner-medium-bg: #fff4e6;
-  --banner-medium-main: #8f3d00;
-  --banner-medium-sub: #7a4a1f;
-  --banner-out-border: #c92a2a;
-  --banner-out-bg: #fff5f5;
-  --banner-out-main: #a61e1e;
-  --banner-out-sub: #8a3333;
-}
-:root[data-mantine-color-scheme="dark"] {
-  --banner-heavy-border: #ff8787;
-  --banner-heavy-bg: #3b1d1f;
-  --banner-heavy-main: #ffc9c9;
-  --banner-heavy-sub: #ffa8a8;
-  --banner-medium-border: #ffa94d;
-  --banner-medium-bg: #3b2a14;
-  --banner-medium-main: #ffd8a8;
-  --banner-medium-sub: #ffc078;
-  --banner-out-border: #ff8787;
-  --banner-out-bg: #3b1d1f;
-  --banner-out-main: #ffc9c9;
-  --banner-out-sub: #ffa8a8;
-}
 .banner {
   display: flex;
   align-items: flex-start;
@@ -5211,10 +5258,6 @@ svg.tabler-icon {
   .follow-pulse {
     animation: none;
   }
-}
-/* 導覽標示滑動的時間，兩邊共用。放在檔尾：幾支測試取的是檔裡第一個 :root。 */
-:root {
-  --nav-slide-ms: 200ms;
 }
 /* 導覽標示：減少動態效果時直接切換，淡入淡出也直接切換。 */
 @media (prefers-reduced-motion: reduce) {
@@ -5413,4 +5456,17 @@ svg.tabler-icon {
 }
 .annotate-stale-list {
   margin: 8px 0 0;
+}
+
+/* 單選題跟文章的字同寬、水平置中。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
+.choice-question {
+  width: 100%;
+  max-width: calc(40 * 17px);
+  margin-inline: auto;
+}
+.choice-question .mantine-Radio-root {
+  width: 100%;
+}
+.choice-question label {
+  overflow-wrap: anywhere;
 }
