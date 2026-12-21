@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MantineProvider } from "@mantine/core";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +7,16 @@ import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { DesignPreview } from "./DesignPreview.tsx";
 
 beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
@@ -37,13 +48,21 @@ async function mount(body: string): Promise<{ host: HTMLElement; rerender: (b: s
   document.body.append(host);
   root = createTestRoot(host);
   await act(async () => {
-    root.render(<DesignPreview body={body} />);
+    root.render(
+      <MantineProvider>
+        <DesignPreview body={body} />
+      </MantineProvider>,
+    );
   });
   return {
     host,
     rerender: async (b) => {
       await act(async () => {
-        root.render(<DesignPreview body={b} />);
+        root.render(
+          <MantineProvider>
+            <DesignPreview body={b} />
+          </MantineProvider>,
+        );
       });
     },
   };
@@ -62,7 +81,7 @@ describe("設計稿區", () => {
   it("(a) 內文沒有那一節：整區不出現", async () => {
     const { host } = await mount("沒有設計稿");
     expect(host.querySelector("[data-block='design-preview']")).toBeNull();
-    expect(host.innerHTML).toBe("");
+    expect(host.querySelector("section, [data-design-row]")).toBeNull();
   });
 
   it("(b)(c) 每個路徑一列、預設收起，點開再點收起；長路徑截斷、title 是全文", async () => {

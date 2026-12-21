@@ -1,6 +1,9 @@
+import { UnstyledButton } from "@mantine/core";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { designKind, isDesignPath, parseDesignPaths } from "../../../shared/design-paths.ts";
 import type { DesignOriginResponse } from "../../../shared/model.ts";
+import { Icon } from "../../icons/Icon.tsx";
+import { Collapsed, Expanded } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
 import css from "./DesignPreview.module.css";
 
@@ -108,9 +111,16 @@ function Row({ path, getOrigin }: { path: string; getOrigin: () => Promise<Origi
     <div data-design-row className={css.row}>
       <div className={css.head}>
         {expandable ? (
-          <button type="button" data-design-toggle className={css.toggle} aria-expanded={open} onClick={onToggle}>
-            {open ? "▾" : "▸"}
-          </button>
+          <UnstyledButton
+            type="button"
+            data-design-toggle
+            className={css.toggle}
+            aria-expanded={open}
+            aria-label={open ? "收合" : "展開"}
+            onClick={onToggle}
+          >
+            <Icon of={open ? Expanded : Collapsed} size={16} />
+          </UnstyledButton>
         ) : null}
         <span className={css.path} data-design-path title={path}>
           {path}
@@ -136,9 +146,9 @@ function Status({ load, onRetry }: { load: Load; onRetry: () => void }): ReactNo
     return (
       <p className={css.failed}>
         讀取失敗{" "}
-        <button type="button" className={css.retry} onClick={onRetry}>
+        <UnstyledButton type="button" className={css.retry} onClick={onRetry}>
           重試
-        </button>
+        </UnstyledButton>
       </p>
     );
   }
@@ -158,9 +168,9 @@ function HtmlBody({ path, origin }: { path: string; origin: Origin }): ReactNode
       <iframe key={attempt} className={css.frame} title={path} sandbox="allow-scripts" src={`${origin.origin}/design/${rest}`} />
       <p className={css.dim}>
         在隔離的框裡跑，碰不到控制台本身。框裡寫讀取失敗的話：{" "}
-        <button type="button" className={css.retry} onClick={() => setAttempt((n) => n + 1)}>
+        <UnstyledButton type="button" className={css.retry} onClick={() => setAttempt((n) => n + 1)}>
           重試
-        </button>
+        </UnstyledButton>
       </p>
     </>
   );
