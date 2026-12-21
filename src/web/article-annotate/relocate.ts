@@ -2,7 +2,7 @@
 // 只算畫面用的結果，不寫回草稿，也不刪。送出時用草稿裡抓下來的 quote 與 selected。
 
 import { findRuns, normalizeLines } from "./locate.ts";
-import type { Annotation } from "./types.ts";
+import type { TextAnnotation as Annotation } from "./types.ts";
 
 const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 

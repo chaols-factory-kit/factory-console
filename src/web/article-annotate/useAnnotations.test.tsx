@@ -2,7 +2,7 @@
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { draftKey, resetStoreForTest, type StoredAnnotation } from "./store.ts";
+import { draftKey, resetStoreForTest, type StoredText } from "./store.ts";
 import { useAnnotationCount, useAnnotations, type UseAnnotations } from "./useAnnotations.ts";
 
 beforeAll(() => {
@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const A = { task: 1, station: "triage" };
-const item = (id: string, note = "字"): StoredAnnotation => ({
+const item = (id: string, note = "字"): StoredText => ({
   kind: "text",
   id,
   doc: "triage",

@@ -5,7 +5,7 @@ import type { Context, Hono } from "hono";
 import { MAX_BODY_BYTES } from "../../shared/annotate.ts";
 import type { EventResult, Task } from "../../shared/model.ts";
 import type { Screenshotter } from "../annotate/screenshot.ts";
-import { submitAnnotations } from "../annotate/submit.ts";
+import { checkImage, submitAnnotations } from "../annotate/submit.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import { firstLine } from "../line/comments.ts";
@@ -60,6 +60,17 @@ const strList = (x: unknown): string[] | null =>
 const sameSet = (a: readonly string[], b: readonly string[]): boolean => [...a].sort().join("\n") === [...b].sort().join("\n");
 const isNumber = (s: string): boolean => /^\d+$/.test(s);
 
+const TOO_BIG = `請求超過 ${MAX_BODY_BYTES / 1024 / 1024} MB 的上限，不收`;
+
+function parseBody(text: string): Record<string, unknown> | null {
+  try {
+    const b: unknown = JSON.parse(text);
+    return typeof b === "object" && b !== null && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function readBody(c: Context): Promise<Record<string, unknown> | null> {
   try {
     const b: unknown = await c.req.json();
@@ -69,13 +80,46 @@ async function readBody(c: Context): Promise<Record<string, unknown> | null> {
   }
 }
 
+// step-back 帶標示圖：張數與檔名規則。每張的檔頭與大小沿用 annotate/submit.ts 的 checkImage（只收 PNG、5 MB）。
+export const MAX_EVIDENCE_IMAGES = 40;
+const EVIDENCE_IMAGE_NAME = /^annot-\d{1,4}(-end)?\.png$/;
+const EVIDENCE_DIR = /^\d{8}-\d{6}$/;
+
+// 全部驗過才回；任何一張不合就整個回錯誤字串，呼叫端什麼都不寫。
+function checkEvidenceImages(raw: unknown): { name: string; content: Buffer }[] | string {
+  if (!Array.isArray(raw)) return "images 要是清單";
+  if (raw.length > MAX_EVIDENCE_IMAGES) return `標示圖最多 ${MAX_EVIDENCE_IMAGES} 張`;
+  const out: { name: string; content: Buffer }[] = [];
+  const names = new Set<string>();
+  for (const [i, v] of raw.entries()) {
+    const label = `第 ${i + 1} 張標示圖`;
+    if (typeof v !== "object" || v === null || Array.isArray(v)) return `${label}：圖片資料不對`;
+    const { name, data } = v as Record<string, unknown>;
+    if (typeof name !== "string" || !EVIDENCE_IMAGE_NAME.test(name)) {
+      return `${label}：檔名不合，只收 annot-<N>.png 與 annot-<N>-end.png`;
+    }
+    if (names.has(name)) return `${label}：檔名 ${name} 重複`;
+    names.add(name);
+    // mime 由 server 定死是 PNG，不信請求。
+    const c = checkImage({ name, mime: "image/png", data }, label);
+    if (typeof c === "string") return c;
+    out.push({ name, content: c.bytes });
+  }
+  return out;
+}
+
 export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   // 先檢查憑證，再讀請求。沒有憑證時一律不碰 GitHub。
   const route = (path: string, run: (c: Context, body: Record<string, unknown>, events: EventContext) => Promise<EventResult>) =>
     app.post(path, async (c) => {
       if (!deps.hasCredential()) return c.json(fail(deps.noCredential));
       if (!deps.events) return c.json(fail("這個模式沒有事件送出層"), 501);
-      const body = await readBody(c);
+      // 請求大小上限跟 annotate 同一個。step-back 帶標示圖時會用到；其他路由遠遠碰不到。
+      const declared = Number(c.req.header("content-length") ?? "0");
+      if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return c.json(fail(TOO_BIG), 413);
+      const text = await c.req.text();
+      if (Buffer.byteLength(text) > MAX_BODY_BYTES) return c.json(fail(TOO_BIG), 413);
+      const body = parseBody(text);
       if (!body) return c.json(fail("請求內容不是 JSON 物件"), 400);
       try {
         return c.json(await run(c, body, deps.events));
@@ -202,10 +246,35 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     const previous = task.line.previous_state;
     if (previous === null) return fail("這筆任務沒有上一個狀態標籤");
     if (from !== current || to !== previous) return fail(STALE);
-    // 先留言。留言失敗就直接回那個失敗，不換標籤。
+    // 標示圖（選填，空清單視為沒帶）。全部驗過才動手；任何一張不合整個拒絕，什麼都不寫。
+    // 順序：驗證、commit 圖、留言、換標籤。分支與路徑由 task.number 組，請求帶的不看。
+    let files: { name: string; content: Buffer }[] = [];
+    let dir = "";
+    if (body.images !== undefined && !(Array.isArray(body.images) && body.images.length === 0)) {
+      const checked = checkEvidenceImages(body.images);
+      if (typeof checked === "string") return fail(checked);
+      if (text === "") return fail("有標示圖就要有一則文字去講它");
+      if (typeof body.images_dir !== "string" || !EVIDENCE_DIR.test(body.images_dir)) {
+        return fail("缺少合法的時間資料夾 images_dir（yyyymmdd-hhmmss）");
+      }
+      files = checked;
+      dir = body.images_dir;
+    }
+    if (files.length > 0) {
+      const committed = await writer.commitEvidenceMarks(events, {
+        issue: task.number,
+        dir,
+        files,
+        message: `#${task.number} 控制台：驗證退回的標示圖`,
+      });
+      if (!committed.ok) return committed;
+    }
+    // 先留言。留言失敗就直接回那個失敗，不換標籤。有圖的話要說圖已經 commit 了。
     if (text !== "") {
       const commented = await writer.postComment(events, { issue: task.number, body: text });
-      if (!commented.ok) return commented;
+      if (!commented.ok) {
+        return files.length > 0 ? { ...commented, error: `圖已 commit，留言沒成。${commented.error}` } : commented;
+      }
     }
     return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add: previous, remove: current });
   });

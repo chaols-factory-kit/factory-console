@@ -2,7 +2,7 @@
 // 用 CSS Custom Highlight API 畫，不改 DOM，React 重畫不會把它洗掉。
 // 瀏覽器沒有它時：函式照常回傳、不丟錯，只是畫不出底色。
 
-import type { Annotation } from "./types.ts";
+import type { TextAnnotation as Annotation } from "./types.ts";
 
 export type HighlightName = "notes" | "pick" | "active";
 

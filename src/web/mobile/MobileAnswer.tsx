@@ -1,7 +1,8 @@
-import { Button, NativeSelect, Textarea } from "@mantine/core";
+import { Button, NativeSelect } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import type { EventResult, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
+import { AnswerBar } from "../actions/AnswerBar.tsx";
 import { ArticleQuestion } from "../actions/ArticleQuestion.tsx";
 import { OWN, questionsBody, type Owns, type Picks } from "../actions/ChoiceQuestions.tsx";
 import { decisionQuestions, inlineQuestions, latestQuestion, parseDecision, parseQuestions } from "../actions/decision.ts";
@@ -149,21 +150,19 @@ export function MobileAnswer({
     void run(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }, true);
   };
   const answerBox = (
-    <div>
-      <Textarea
-        aria-label={choosing ? "補充說明" : "回答"}
-        placeholder={choosing ? "補充說明" : "回答"}
-        className="m-answer-input"
-        value={text}
-        onChange={(e) => setText(e.currentTarget.value)}
-      />
-      {hint && !choosing ? <p role="alert">要填回答</p> : null}
-      {needChoice ? <p role="alert">每一題都要選一個</p> : null}
-      {st.hint ? <p role="alert">{st.hint}</p> : null}
-      <Button type="button" disabled={pending || needChoice || st.disabled} onClick={submit}>
-        {st.label ?? "送出回答"}
-      </Button>
-    </div>
+    <AnswerBar
+      hasOptions={choosing}
+      note={text}
+      onNote={setText}
+      submit={{ label: st.label ?? "送出回答", disabled: pending || needChoice || st.disabled, onClick: submit }}
+      hints={
+        <>
+          {hint && !choosing ? <p role="alert">要填回答</p> : null}
+          {needChoice ? <p role="alert">每一題都要選一個</p> : null}
+          {st.hint ? <p role="alert">{st.hint}</p> : null}
+        </>
+      }
+    />
   );
 
   return (

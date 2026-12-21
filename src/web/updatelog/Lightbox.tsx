@@ -1,8 +1,16 @@
 import { Slider, UnstyledButton } from "@mantine/core";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { createPortal } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, thumbScrollLeft, type TapPoint } from "./lightbox-gesture.ts";
+import { clampRect, type Rect, type Size, toNatural } from "../media-annotate/geometry.ts";
+import { createLongPress } from "../media-annotate/gesture.ts";
+import { MarkCard } from "../media-annotate/MarkCard.tsx";
+import { MarkLayer } from "../media-annotate/MarkLayer.tsx";
+import { MarkList } from "../media-annotate/MarkList.tsx";
+import { Timeline } from "../media-annotate/Timeline.tsx";
+import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
+import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useIsMobile } from "../useIsMobile.ts";
 import { evidenceSrc } from "./model.ts";
@@ -83,12 +91,15 @@ export function Lightbox({
   title,
   from,
   onClose,
+  annotate,
 }: {
   items: EvidenceRef[];
   start: number;
   title: string;
   from: HTMLElement | null;
   onClose: () => void;
+  /** 選填：傳了才開證據標註（驗證關卡等廠主決定時）。沒傳，輸出與行為都不變。 */
+  annotate?: { task: number };
 }): ReactNode {
   const [index, setIndex] = useState(Math.min(Math.max(0, start), Math.max(0, items.length - 1)));
   const [zoom, setZoom] = useState(1);
@@ -100,7 +111,79 @@ export function Lightbox({
   const pinch = useRef<{ d: number; zoom: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  useBackCloses(true, onClose, useIsMobile());
+  const mobile = useIsMobile();
+  useBackCloses(true, onClose, mobile);
+
+  // 證據標註（只有傳了 annotate 才用得到）。
+  const cur = items[index];
+  const marks = useMediaMarks(annotate?.task ?? 0, cur?.pull ?? 0, cur?.name ?? "");
+  const [natural, setNatural] = useState<{ i: number; size: Size } | null>(null);
+  const xfRef = useRef<HTMLDivElement>(null);
+  const markHot = useRef(false);
+  const an = annotate !== undefined && !failed.has(index);
+  const isVideo = cur?.kind === "video";
+  const imgSize = an && natural !== null && natural.i === index ? natural.size : null;
+  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo });
+  ctx.current = { an, size: imgSize, marks, video, isVideo };
+  // 錄影：這一支的標註照開頭時間排；編號照這個順序
+  const vmarks = useMemo(
+    () => (isVideo ? [...marks.marks].filter((m) => m.t !== null).sort((a, b) => (a.t?.start ?? 0) - (b.t?.start ?? 0)) : []),
+    [isVideo, marks.marks],
+  );
+  const vm = useVideoMarks(an && isVideo ? video : null, vmarks);
+  const nums = useMemo(() => Object.fromEntries(vmarks.map((m, i) => [m.id, i + 1])), [vmarks]);
+  const cardId = marks.card !== null && marks.card.mode !== "new" ? marks.card.id : null;
+  const shown = useMemo(() => (isVideo ? vmarks.filter((m) => vm.active.includes(m.id) || m.id === cardId) : marks.marks), [isVideo, vmarks, vm.active, cardId, marks.marks]);
+  const stopAt = (t: number): void => {
+    if (video === null) return;
+    video.pause();
+    video.currentTime = t;
+  };
+  const jump = (id: string): void => {
+    const m = vmarks.find((x) => x.id === id);
+    if (m?.t) stopAt(m.t.start);
+    marks.open(id);
+  };
+  const jumpRef = useRef(jump);
+  jumpRef.current = jump;
+  const onJump = useCallback((id: string): void => jumpRef.current(id), []);
+  const natPt = (pt: { x: number; y: number }): { x: number; y: number } | null => {
+    const el = xfRef.current;
+    const size = ctx.current.size;
+    if (el === null || size === null) return null;
+    const b = el.getBoundingClientRect();
+    return toNatural(pt, { pan: { x: 0, y: 0 }, zoom: 1, box: { left: b.left, top: b.top, width: b.width, height: b.height }, size });
+  };
+  const lp = useRef(
+    createLongPress({
+      onPress: (pt) => {
+        const { an: on, size, marks: mk, video: v, isVideo: vid } = ctx.current;
+        const c = natPt(pt);
+        if (!on || size === null || c === null || (vid && v === null)) return;
+        const w = size.w * 0.2;
+        const h = size.h * 0.2;
+        // 錄影：先停住再取時間
+        let t: { start: number; end: number } | null = null;
+        if (vid && v !== null) {
+          v.pause();
+          t = { start: v.currentTime, end: v.currentTime };
+        }
+        mk.begin({ x: c.x - w / 2, y: c.y - h / 2, w, h }, size, t);
+      },
+      onDrag: (from0, to) => {
+        const { an: on, size, marks: mk } = ctx.current;
+        const a = natPt(from0);
+        const b = natPt(to);
+        if (!on || size === null || a === null || b === null) return;
+        const r: Rect = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+        mk.reshape(clampRect(r, size));
+      },
+      onEnd: () => {},
+    }),
+  ).current;
+  const composingRef = useRef(false);
+  composingRef.current = an && marks.composing;
+  useEffect(() => () => lp.cancel(), [lp]);
   // 手機版（窄螢幕）：單指滑動換張、連點兩下縮放。沒有 matchMedia 當電腦版。
   const [narrow, setNarrow] = useState(() => matchNarrow()?.matches ?? false);
   const start0 = useRef<{ x: number; y: number; multi: boolean } | null>(null);
@@ -140,6 +223,8 @@ export function Lightbox({
     touches.current.clear();
     pinch.current = null;
     drag.current = null;
+    lp.cancel();
+    markHot.current = false;
   };
   const goRef = useRef(go);
   goRef.current = go;
@@ -148,7 +233,9 @@ export function Lightbox({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key === "Escape") {
+        if (!composingRef.current) closeRef.current();
+      }
       else if (e.key === "ArrowLeft") goRef.current(indexRef.current - 1);
       else if (e.key === "ArrowRight") goRef.current(indexRef.current + 1);
     };
@@ -180,12 +267,18 @@ export function Lightbox({
       const [a, b] = [...touches.current.values()] as [Point, Point];
       pinch.current = { d: distance(a, b), zoom };
       drag.current = null;
-    } else if (zoom > 1) {
+    } else if (zoom > 1 && !markHot.current) {
       startDrag(ev);
     }
+    if (an) lp.down(ev.pointerId, { x: ev.clientX, y: ev.clientY });
   };
   const onMove = (ev: ReactPointerEvent): void => {
     if (touches.current.has(ev.pointerId)) touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (an) {
+      lp.move(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      // 長按到了再拖是在畫框，不是拖曳畫面
+      if (lp.fired()) return;
+    }
     const p = pinch.current;
     if (p !== null && touches.current.size >= 2) {
       const [a, b] = [...touches.current.values()] as [Point, Point];
@@ -218,17 +311,25 @@ export function Lightbox({
     if (r !== 0) go(index + r);
   };
   const onUp = (ev: ReactPointerEvent): void => {
+    const pressed = an && lp.fired();
+    if (an) lp.up(ev.pointerId);
+    markHot.current = false;
     touches.current.delete(ev.pointerId);
     pinch.current = null;
     drag.current = null;
     // 兩指放掉一指之後，剩下的那一指接著拖。
     const left = [...touches.current.entries()][0];
     if (left !== undefined && zoom > 1) drag.current = { x: left[1].x, y: left[1].y, px: pan.x, py: pan.y };
-    if (narrow && ev.type === "pointerup") onGesture(ev);
+    if (pressed) {
+      // 長按放手：不算點擊也不算滑動
+      start0.current = null;
+      lastTap.current = null;
+    } else if (narrow && ev.type === "pointerup") onGesture(ev);
     else if (touches.current.size === 0) start0.current = null;
   };
   // 點空白處關閉。窄螢幕等一個連點的間隔，第二次點擊到了就取消。
   const onBlank = (): void => {
+    if (composingRef.current) return;
     if (!narrow) return onClose();
     if (closeTimer.current !== null) {
       window.clearTimeout(closeTimer.current);
@@ -242,11 +343,25 @@ export function Lightbox({
   };
   const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
+  const vidOn = an && isVideo && !bad;
+  const list = (
+    <MarkList
+      marks={vmarks}
+      active={vm.active}
+      card={marks.card}
+      onJump={onJump}
+      onNote={marks.setNote}
+      onCancel={marks.cancel}
+      onEdit={marks.startEdit}
+      onSave={marks.saveEdit}
+      onRemove={marks.remove}
+    />
+  );
 
   // 掛到 body：手機版分頁在會位移的橫帶裡，fixed 會跟著橫帶偏出畫面。
   return createPortal(
     <div
-      className="ul-lb"
+      className={annotate !== undefined ? "ul-lb an" : "ul-lb"}
       role="dialog"
       aria-modal="true"
       aria-label={`證據：${title}`}
@@ -263,7 +378,12 @@ export function Lightbox({
         <span>
           {index + 1} / {items.length}
         </span>
-        <UnstyledButton type="button" onClick={onClose}>
+        <UnstyledButton
+          type="button"
+          onClick={() => {
+            if (!composingRef.current) onClose();
+          }}
+        >
           關閉
         </UnstyledButton>
       </header>
@@ -290,12 +410,55 @@ export function Lightbox({
               讀不到：{e.name}
             </p>
           ) : (
-            <div className="ul-xf" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+            <div className={an ? "ul-xf an" : "ul-xf"} ref={xfRef} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
               {e.kind === "video" ? (
-                <video key={index} ref={setVideo} src={evidenceSrc(e)} preload="metadata" playsInline aria-label={e.name} onError={markBad} />
+                <video
+                  key={index}
+                  ref={setVideo}
+                  src={evidenceSrc(e)}
+                  preload="metadata"
+                  playsInline
+                  aria-label={e.name}
+                  onError={markBad}
+                  onLoadedMetadata={
+                    an
+                      ? (ev) => {
+                          const { videoWidth: w, videoHeight: h } = ev.currentTarget;
+                          if (w > 0 && h > 0) setNatural({ i: index, size: { w, h } });
+                        }
+                      : undefined
+                  }
+                  onContextMenu={an ? (ev) => ev.preventDefault() : undefined}
+                />
               ) : (
-                <img key={index} src={evidenceSrc(e)} alt={e.name} onError={markBad} />
+                <img
+                  key={index}
+                  src={evidenceSrc(e)}
+                  alt={e.name}
+                  onError={markBad}
+                  onLoad={
+                    an
+                      ? (ev) => {
+                          const { naturalWidth: w, naturalHeight: h } = ev.currentTarget;
+                          if (w > 0 && h > 0) setNatural({ i: index, size: { w, h } });
+                        }
+                      : undefined
+                  }
+                  onContextMenu={an ? (ev) => ev.preventDefault() : undefined}
+                />
               )}
+              {imgSize !== null ? (
+                <MarkLayer
+                  marks={shown}
+                  nums={isVideo ? nums : undefined}
+                  card={marks.card}
+                  size={imgSize}
+                  isPressed={lp.fired}
+                  hot={markHot}
+                  onOpen={marks.open}
+                  onSetRect={marks.setRect}
+                />
+              ) : null}
             </div>
           )}
         </div>
@@ -317,8 +480,43 @@ export function Lightbox({
             <UnstyledButton type="button" onClick={() => setZ(1)}>
               重置
             </UnstyledButton>
+            {an && !mobile && imgSize !== null ? (
+              <UnstyledButton
+                type="button"
+                onClick={() => {
+                  let t: { start: number; end: number } | null = null;
+                  if (isVideo) {
+                    if (video === null) return;
+                    video.pause();
+                    t = { start: video.currentTime, end: video.currentTime };
+                  }
+                  marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize, t);
+                }}
+              >
+                加標註
+              </UnstyledButton>
+            ) : null}
           </div>
           {e.kind === "video" && !bad ? <VideoBar video={video} /> : null}
+          {vidOn ? (
+            <div className="ul-vm">
+              <Timeline
+                marks={vmarks}
+                duration={vm.duration}
+                pending={marks.card !== null && marks.card.mode === "new" ? marks.card.t : null}
+                openId={cardId}
+                onOpen={onJump}
+                onEnd={(end) => {
+                  marks.setEnd(end);
+                  if (video !== null) video.currentTime = end;
+                }}
+              />
+              {marks.card !== null && marks.card.mode === "new" ? (
+                <MarkCard inline card={marks.card} marks={vmarks} onNote={marks.setNote} onCommit={marks.commit} onCancel={marks.cancel} onEdit={marks.startEdit} onSave={marks.saveEdit} onRemove={marks.remove} />
+              ) : null}
+              {narrow && !marks.composing ? list : null}
+            </div>
+          ) : null}
         </div>
       </div>
       <aside className="ul-side" aria-label="全部證據" ref={sideRef}>
@@ -331,6 +529,23 @@ export function Lightbox({
           </UnstyledButton>
         ))}
       </aside>
+      {vidOn && !narrow && vmarks.length > 0 ? (
+        <aside className="ul-mside" aria-label="標註列表">
+          {list}
+        </aside>
+      ) : null}
+      {an && !isVideo && marks.card !== null ? (
+        <MarkCard
+          card={marks.card}
+          marks={marks.marks}
+          onNote={marks.setNote}
+          onCommit={marks.commit}
+          onCancel={marks.cancel}
+          onEdit={marks.startEdit}
+          onSave={marks.saveEdit}
+          onRemove={marks.remove}
+        />
+      ) : null}
     </div>,
     document.body,
   );

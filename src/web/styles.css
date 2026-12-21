@@ -2560,6 +2560,33 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .spec-bar ~ .action-dock { position: static; }
+.answer-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--mantine-color-body);
+  border-top: 2px solid var(--mantine-color-default-border);
+}
+.answer-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.answer-bar-link {
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mantine-color-anchor);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
 .spec-tab-state { margin-left: 6px; font-size: 0.85em; }
 [role="tab"][disabled] { opacity: 0.5; cursor: not-allowed; }
 .round { margin: 6px 0; }
@@ -5413,4 +5440,17 @@ svg.tabler-icon {
 }
 .annotate-stale-list {
   margin: 8px 0 0;
+}
+
+/* 單選題跟文章的字同寬、水平置中。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
+.choice-question {
+  width: 100%;
+  max-width: calc(40 * 17px);
+  margin-inline: auto;
+}
+.choice-question .mantine-Radio-root {
+  width: 100%;
+}
+.choice-question label {
+  overflow-wrap: anywhere;
 }
