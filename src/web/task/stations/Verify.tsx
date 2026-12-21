@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
 import { AnnotatableText } from "../../article-annotate/AnnotatableText.tsx";
-import { verifyDoc, verifyScope } from "../../article-annotate/gateDoc.ts";
+import { annotateOf, verifyDoc, verifyScope } from "../../article-annotate/gateDoc.ts";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
 import { formatTime } from "../../time.ts";
@@ -28,7 +28,7 @@ export function Verify({ task, repo }: { task: Task; repo: string }): ReactNode 
           body: (
             <>
               {i === 0 ? (
-                <VerifyThumbs number={p.number} />
+                <VerifyThumbs number={p.number} annotate={annotateOf(task)} />
               ) : (
                 <MText className="evidence-files evidence-missing" c="dimmed">檔案沒有留下來</MText>
               )}
