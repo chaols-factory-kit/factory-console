@@ -33,9 +33,9 @@ export function MarkCard({
     if (m === undefined) return null;
     const n = marks.indexOf(m) + 1;
     return (
-      <div className={inline ? "ul-card in" : "ul-card"} role="group" aria-label={`標註 ${n}`}>
-        <p className="ul-card-note">{m.note === "" ? "（沒有文字）" : m.note}</p>
-        <div className="ul-card-btns">
+      <div className={inline ? "ul-mcard in" : "ul-mcard"} role="group" aria-label={`標註 ${n}`}>
+        <p className="ul-mcard-note">{m.note === "" ? "（沒有文字）" : m.note}</p>
+        <div className="ul-mcard-btns">
           <UnstyledButton type="button" onClick={onEdit}>
             修改
           </UnstyledButton>
@@ -51,16 +51,16 @@ export function MarkCard({
   }
   const isNew = card.mode === "new";
   return (
-    <div className={inline ? "ul-card in" : "ul-card"} role="group" aria-label={isNew ? "新增標註" : "修改標註"}>
+    <div className={inline ? "ul-mcard in" : "ul-mcard"} role="group" aria-label={isNew ? "新增標註" : "修改標註"}>
       <Textarea
         aria-label="標註的字"
-        className="ul-card-input"
+        className="ul-mcard-input"
         rows={3}
         value={card.note}
         onChange={(e) => onNote(e.currentTarget.value)}
         onKeyDown={(e) => e.stopPropagation()}
       />
-      <div className="ul-card-btns">
+      <div className="ul-mcard-btns">
         <UnstyledButton type="button" onClick={isNew ? onCommit : onSave}>
           {isNew ? "加上" : "存檔"}
         </UnstyledButton>
