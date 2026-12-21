@@ -220,7 +220,8 @@ const READERS: Record<string, string> = {
   "task/taskKind.ts": "只對完整版：任務種類，來自任務頁的 task；line 缺時當沒有走過任何站，不丟錯",
   "task/steps.ts":"只對完整版：左欄的步驟，來自任務頁的 task；find 得 undefined 或 trace 是 null 時當沒有失敗，不丟錯",
   "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",
-  "task/stations/Triage.tsx": "只對完整版：掛在任務頁的分辨站，同 TaskPage；find 得 undefined 或沒有留言時寫沒有留言，不丟錯",
+  "task/stations/triageScene.ts": "只對完整版：分辨站中欄的情境判斷，同 task/stations/Triage.tsx；find 得 undefined 時當沒有路線說明，不丟錯",
+  "task/stations/Triage.tsx":"只對完整版：掛在任務頁的分辨站，同 TaskPage；find 得 undefined 或沒有留言時寫沒有留言，不丟錯",
 };
 
 function webSources(dir: string, out: string[] = []): string[] {

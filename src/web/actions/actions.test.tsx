@@ -167,10 +167,11 @@ describe("7.1 新任務與分辨", () => {
     expect(h4.replace(/<[^>]*>/g, "")).toBe("分辨站的提問");
   });
 
-  it("fac-needs-decision 只給 fac-triage 與 fac-wont-do 兩個決定，沒有五選一的改判", () => {
+  it("fac-needs-decision 只給送回分辨與判定不做兩個決定，沒有五選一的改判", () => {
     const html = panel(105, "分辨");
-    expect(html).toContain("fac-triage");
-    expect(html).toContain("fac-wont-do");
+    expect(html).toContain("送回分辨");
+    expect(html).toContain("判定不做");
+    expect(html).not.toContain("fac-wont-do");
     expect(html).not.toContain("fac-ready");
     expect(html).not.toContain("改判狀態");
   });
@@ -520,8 +521,9 @@ describe("decide-answer 4.1 決定分頁", () => {
     expect(host.textContent).toContain("要選一個");
     expect(host.textContent).not.toContain("工人推薦");
     expect(host.textContent).toContain("送出後會換成 fac-ready");
-    expect(host.textContent).toContain("送回分辨（fac-triage）");
-    expect(host.textContent).toContain("不做（fac-wont-do）");
+    expect(host.textContent).toContain("送回分辨");
+    expect(host.textContent).toContain("判定不做");
+    expect(host.textContent).not.toContain("不做（fac-wont-do）");
     expect(host.querySelector("details")?.textContent).toContain("跑完了");
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -592,12 +594,12 @@ describe("decide-answer 4.1 決定分頁", () => {
     expect((window as unknown as { __x?: number }).__x).toBeUndefined();
   });
 
-  it("待開工不顯示題目區與輸入框，兩顆舊按鈕還在", async () => {
+  it("待開工不顯示題目區與輸入框，兩顆按鈕是開始與判定不做", async () => {
     const { host } = await mount(decide(1, QUESTION, { body: "先放著，等廠主說開始。\n其他" }), ok);
     expect(host.querySelector("textarea")).toBeNull();
     expect(host.textContent).not.toContain("找不到題目");
     expect(host.textContent).not.toContain("工人問的題目");
-    expect(host.textContent).toContain("送回分辨（fac-triage）");
+    expect([...host.querySelectorAll('[data-part="triage-buttons"] button')].map((b) => b.textContent)).toEqual(["開始", "判定不做"]);
   });
 
   it("渲染不新增請求", async () => {

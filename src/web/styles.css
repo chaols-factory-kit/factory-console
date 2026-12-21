@@ -5150,6 +5150,49 @@ svg.tabler-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+  border: 1px solid var(--bell-line);
+  border-radius: 999px;
+  background: var(--bell-chip);
+  color: var(--bell-fg);
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: middle;
+}
+.chip svg {
+  flex: none;
+}
+.chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 分辨站中欄的按鈕列：一樣大、並排、隔一點空間。 */
+.triage-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.triage-buttons > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.triage-scene {
+  line-height: inherit;
+}
+.triage-call {
+  margin: 0;
+}
+.triage-call[data-status="failed"] {
+  color: var(--mantine-color-red-7);
+}
 /* 橫幅兩級的共用樣式。色碼只在檔頭的 :root 那一組定義，底色用實色（banner.test.ts 量得到）。
    重＝紅，中＝橘（額度用完用 out 紅）。 */
 .banner {
