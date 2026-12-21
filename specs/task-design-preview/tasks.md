@@ -1,21 +1,22 @@
 # 實作任務 — task-design-preview
 
-- [ ] 1. 讀設計稿
-- [ ] 1.1 路徑解析與驗證
+- [x] 1. 讀設計稿
+- [x] 1.1 路徑解析與驗證
   - 新增 `src/shared/design-paths.ts`：`parseDesignPaths`、`designKind`、`isDesignPath`，規則照 design 6.1
   - 新增 `src/shared/design-paths.test.ts`
   - 可觀察完成狀態：測試證明 (a) 「在哪」與「路徑」兩種開頭都收；(b) 「名分」那一行不收；(c) 那一節以外的路徑不收；(d) 沒有那一節回空陣列；(e) 同一個路徑出現兩次只回一個；(f) `http://` 與 `https://` 判成 link；(g) `docs/design/` 以外、含 `..`、`%`、`\`、開頭 `/` 的路徑，`isDesignPath` 回 false；(h) 副檔名不分大小寫
   - _Requirements: 1.6, 1.7, 2.4, 4.1, 4.2, 4.3_
   - _Boundary: 讀設計稿_
-- [ ] 1.2 讀取來源與初始資料
+- [x] 1.2 讀取來源與初始資料
   - `ReadSource` 加 `readDesignFile`（`types.ts`），`github.ts`、`seed.ts` 實作，`cached.ts` 穿過、不快取
   - 新增 `seed/design/`：至少一個 `.html`（內含一個點了會變字的按鈕）、一張圖、一個 `.md`；`seed/issues.json` 加一筆任務，內文有「廠主附的設計稿」那一節，列出這三個、一個很長的路徑、一個不存在的路徑（尚未合併）、一個路徑含 `seed-fail/`（讀取失敗）、一個 `http` 連結、一個不支援的副檔名、一個 `docs/design/` 以外的路徑；兩種欄位名各出現至少一次
   - `.factory/contract.json` 的 `preview.scenarios` 加「設計稿讀取失敗」（照 design 第 10 節）
   - 可觀察完成狀態：測試證明 GitHub 實作對 404 回 `missing`、對 403、500、網路錯誤丟例外；超過 1 MB 丟例外；不過 `isDesignPath` 的路徑丟例外；seed 實作對有檔回 `found`、無檔回 `missing`、`seed-fail/` 丟例外；`npm run seed:verify` 過；`npm run check:fs-reads` 過；`contract.json` 是合法 JSON，`scenarios` 有一條 `from` 為 `specs/task-design-preview/`；PR 內文有「給其他任務」那一節
   - 任務內文要寫明「改 `contract.json` 的 `preview.scenarios`」
+  - _偏離原計畫：規格寫 seed 放「一張圖」，實作放的是 `.svg`（文字檔，不用放二進位檔）。規格寫任務內文列出各情況的那一筆，實作做成已關閉、不掛父任務的 #9113：開著的任務會被別的測試算進「等廠主」與各站筆數，而那些測試是寫死數字。為此 `scripts/seed-verify.test.mjs` 的兩個編號清單加了 9113。_
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
   - _Boundary: 讀設計稿_
-- [ ] 1.3 控制台讀取路由與方案 port 的 `.html` 路由
+- [x] 1.3 控制台讀取路由與方案 port 的 `.html` 路由
   - `read.ts` 加 `GET /api/design-file` 與 `GET /api/design-origin`；`plan-server.ts` 加 `GET /design/<路徑>`；型別放 `model.ts`
   - 新增 `design-file.test.ts`、`plan-server.design.test.ts`
   - 可觀察完成狀態：測試證明 (a) `/api/design-file` 對圖片回正確的 `Content-Type`、對 `.md` 回純文字、`missing` 回 404「尚未合併，看不到」、例外回 502 且內文不含本機路徑、資料夾外或種類不對回 400；(b) `/api/design-origin` 在有方案 port 時回 origin、沒有時 404；(c) 方案 port 的 `/design/…` 回 `text/html`，回應標頭含 `sandbox allow-scripts` 且不含 `allow-same-origin`、不送 `Set-Cookie`、Host 不對回 403、非 GET 回 405、不在回應裡注入腳本；(d) 不是 `.html` 的種類在 `/design/…` 得不到內容

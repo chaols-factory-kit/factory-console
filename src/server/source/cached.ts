@@ -280,6 +280,9 @@ export function createCachedSource(
 
     readDefaultBranchFile: inner.readDefaultBranchFile ? (path, variant) => inner.readDefaultBranchFile!(path, variant) : undefined,
 
+    // 設計稿：展開才讀，不進快取。
+    readDesignFile: inner.readDesignFile ? (path) => inner.readDesignFile!(path) : undefined,
+
     getPull: (number) => inner.getPull(number),
     // 單筆讀取，只轉接，不暫存。
     listPullsForTask: (number) => inner.listPullsForTask(number),
@@ -311,6 +314,7 @@ export function createCachedSource(
   // 沒有 Light 的來源，不要多露出一個 undefined 的方法。
   if (inner.rateLimit) source.rateLimit = () => inner.rateLimit!();
   if (!source.readDefaultBranchFile) delete source.readDefaultBranchFile;
+  if (!source.readDesignFile) delete source.readDesignFile;
   if (!source.listPullsLight) delete source.listPullsLight;
   if (!source.listOpenPullsLight) delete source.listOpenPullsLight;
   if (!source.listSpecFilesLight) delete source.listSpecFilesLight;

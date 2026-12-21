@@ -3,10 +3,12 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { matchPulls } from "../line/pull.ts";
 import { listDirCached, readBytesCached, readJsonCached, readTextCached } from "../local/fs-cache.ts";
+import { isDesignPath } from "../../shared/design-paths.ts";
 import { pullFileAnchor, type ChangeRequest } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
 import type {
   DefaultBranchFile,
+  DesignFileResult,
   EvidenceBlob,
   EvidenceFile,
   IssueRef,
@@ -158,6 +160,16 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       if (!existsSync(full)) throw new Error(`預覽沒有這一種 factory.json：${variant}`);
       const content = readTextCached(full);
       return { content, sha: sha1(content) };
+    },
+    // 預覽：docs/design/<x> 對到 seed/design/<x>。檔不在是 missing；路徑含 seed-fail/ 模擬讀取失敗。
+    async readDesignFile(path): Promise<DesignFileResult> {
+      if (!isDesignPath(path)) throw new Error("路徑不在設計稿資料夾");
+      const rel = path.slice("docs/design/".length);
+      // 訊息寫死，不含路徑與憑證。
+      if (rel.split("/").includes("seed-fail")) throw new Error("預覽模擬的設計稿讀取失敗");
+      const root = join(seedDir, "design");
+      if (!walk(root).includes(rel)) return { kind: "missing" };
+      return { kind: "found", data: new Uint8Array(readBytesCached(join(root, rel))) };
     },
     async listTasks() {
       return issues().filter((i) => i.hidden_until === undefined).map(toRef);

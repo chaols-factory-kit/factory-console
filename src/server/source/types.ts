@@ -116,6 +116,9 @@ export interface DiskStore {
 // 設定只讀預設分支上這兩個檔。路徑是固定的兩個值，沒有任何參數能換成別的檔。
 export type SettingsPath = ".factory/gates.json" | ".factory/factory.json";
 
+// 預設分支 docs/design/ 底下的一個檔。只有 404（與資料夾）是 missing，其他錯誤一律丟例外。
+export type DesignFileResult = { kind: "found"; data: Uint8Array } | { kind: "missing" };
+
 export interface DefaultBranchFile {
   content: string;
   sha: string;
@@ -136,6 +139,8 @@ export interface ReadSource {
   // 預設分支上的 gates.json 或 factory.json。讀不到丟例外。
   // variant 只有 seed 來源看：預覽選哪一種 factory.json（seed/factory/factory-<variant>.json）。真實來源忽略它。
   readDefaultBranchFile?(path: SettingsPath, variant?: string): Promise<DefaultBranchFile>;
+  // 設計稿。路徑要過 isDesignPath，不過丟例外。超過 1 MB 丟例外。不進快取。
+  readDesignFile?(path: string): Promise<DesignFileResult>;
   listTasks(): Promise<IssueRef[]>;
   // 輪詢用。state=open 的任務，排掉 PR。形狀同 listTasks。
   listOpenTasks(): Promise<IssueRef[]>;

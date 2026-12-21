@@ -2,6 +2,7 @@
 // 只讀 ReadSource.listSpecFiles()，不寫、不碰 GitHub 憑證、沒有任何 /api，不送 Set-Cookie、不讀 Cookie。
 import { Hono } from "hono";
 import type { ReadSource } from "../source/types.ts";
+import { designKind, isDesignPath } from "../../shared/design-paths.ts";
 import { isValidFeature } from "../specs/specs.ts";
 import { injectScript } from "./inject-script.ts";
 import { listPlans, PLAN_NAME } from "./plans.ts";
@@ -60,6 +61,22 @@ export function createPlanApp(opts: PlanServerOptions): Hono {
     const consoleOrigin = hosts.get(c.req.header("Host") ?? "");
     if (!consoleOrigin) return reply("Host 不對", 403, TEXT);
     if (c.req.method !== "GET") return reply("只收 GET", 405, TEXT);
+
+    if (c.req.path.startsWith("/design/")) {
+      // 路徑一律從原始請求路徑取，不解碼：isDesignPath 擋 %、..、連續斜線。
+      const path = c.req.path.slice("/design/".length);
+      const full = `docs/design/${path}`;
+      if (!isDesignPath(full) || designKind(full) !== "html") return reply("找不到", 404, TEXT);
+      if (!opts.reader?.readDesignFile) return reply("讀取失敗", 502, TEXT);
+      try {
+        const r = await opts.reader.readDesignFile(full);
+        if (r.kind === "missing") return reply("尚未合併，看不到", 404, TEXT);
+        // 原樣回，不注入腳本。
+        return reply(Buffer.from(r.data).toString("utf8"), 200, "text/html; charset=utf-8");
+      } catch {
+        return reply("讀取失敗", 502, TEXT);
+      }
+    }
 
     const m = /^\/plan\/([^/]+)\/([^/]+)$/.exec(c.req.path);
     if (!m) return reply("找不到", 404, TEXT);
