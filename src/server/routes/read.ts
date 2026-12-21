@@ -1,6 +1,7 @@
 import { extname, resolve, sep } from "node:path";
 import type { Hono } from "hono";
-import type { DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingNote } from "../../shared/model.ts";
+import { designKind, isDesignPath } from "../../shared/design-paths.ts";
+import type { DesignOriginResponse, DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingNote } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { readGlossary } from "../glossary/glossary.ts";
 import { deriveLine, deriveTaskDecisions, stateChain, taskLabelEvents } from "../line/derive.ts";
@@ -233,6 +234,15 @@ const EVIDENCE_MIME: Record<string, string> = {
   ".mp4": "video/mp4",
   ".md": "text/markdown; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
+};
+
+const DESIGN_IMAGE_MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
 };
 
 const EVIDENCE_KIND: Record<string, "image" | "video"> = {
@@ -509,6 +519,35 @@ export function registerReadRoutes(
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
+  });
+
+  // 設計稿的圖片與 .md。.html 不走這裡，走方案 port 的 /design/。
+  app.get("/api/design-file", async (c) => {
+    const path = c.req.query("path") ?? "";
+    if (!isDesignPath(path)) return c.text("路徑不在設計稿資料夾", 400);
+    const kind = designKind(path);
+    if (kind !== "image" && kind !== "md") return c.text("不支援預覽", 400);
+    if (!reader?.readDesignFile) return c.text("找不到", 404);
+    try {
+      const r = await reader.readDesignFile(path);
+      if (r.kind === "missing") return c.text("尚未合併，看不到", 404, { "Cache-Control": "no-store" });
+      return new Response(r.data as BodyInit, {
+        headers: {
+          "Content-Type": kind === "md" ? "text/plain; charset=utf-8" : (DESIGN_IMAGE_MIME[extname(path).toLowerCase()] ?? "application/octet-stream"),
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    } catch {
+      // 不帶原始錯誤：它可能含本機路徑。
+      return c.text("讀取失敗", 502, { "Cache-Control": "no-store" });
+    }
+  });
+
+  // 方案 port 的 origin。沒有方案 port 就 404。
+  app.get("/api/design-origin", (c) => {
+    if (annotatePort === undefined) return c.text("找不到", 404);
+    return c.json({ origin: `http://127.0.0.1:${annotatePort}` } satisfies DesignOriginResponse);
   });
 
   app.get("/api/pulls/:number/diff", async (c) => {

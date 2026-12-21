@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>首頁設計稿（合成資料）</title>
+<style>
+  body { font-family: sans-serif; padding: 16px; }
+  button { padding: 8px 16px; font-size: 16px; }
+</style>
+</head>
+<body>
+<h1>首頁設計稿</h1>
+<p id="msg">還沒按過。</p>
+<button id="btn" type="button">按我</button>
+<script>
+  document.getElementById("btn").addEventListener("click", function () {
+    document.getElementById("msg").textContent = "已經按了。";
+  });
+</script>
+</body>
+</html>

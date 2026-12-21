@@ -5,10 +5,12 @@ import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
 import { matchPulls } from "../line/pull.ts";
+import { isDesignPath } from "../../shared/design-paths.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
   CiState,
   DefaultBranchFile,
+  DesignFileResult,
   EvidenceBlob,
   EvidenceFile,
   GetTaskResult,
@@ -22,6 +24,9 @@ import type {
   SpecFile,
   TimelineEvent,
 } from "./types.ts";
+
+// 設計稿的上限。GitHub 的 contents 介面超過 1 MB 不回內容。
+const MAX_DESIGN_BYTES = 1024 * 1024;
 
 // 只用 request()。真的 Octokit 與測試的假物件都滿足它。
 export interface OctokitLike {
@@ -452,6 +457,25 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
         throw new Error(`${path} 不是一個檔案`);
       }
       return { content: Buffer.from(f.content, "base64").toString("utf8"), sha: f.sha };
+    },
+
+    // 設計稿：預設分支 docs/design/ 底下的一個檔。只有 404 與資料夾是 missing，其他錯誤丟例外。
+    async readDesignFile(path: string): Promise<DesignFileResult> {
+      if (!isDesignPath(path)) throw new Error("路徑不在設計稿資料夾");
+      const ref = await defaultBranch();
+      let f: Json;
+      try {
+        f = (await get("GET /repos/{owner}/{repo}/contents/{path}", { path, ref })) as Json;
+      } catch (e) {
+        if ((e as { status?: number } | null)?.status === 404) return { kind: "missing" };
+        throw e;
+      }
+      if (Array.isArray(f) || f.type !== "file") return { kind: "missing" };
+      if ((typeof f.size === "number" && f.size > MAX_DESIGN_BYTES) || typeof f.content !== "string") throw new Error("檔案太大");
+      const data = new Uint8Array(Buffer.from(f.content, "base64"));
+      if (data.length > MAX_DESIGN_BYTES) throw new Error("檔案太大");
+      if (data.length === 0 && typeof f.size === "number" && f.size > 0) throw new Error("檔案太大");
+      return { kind: "found", data };
     },
 
     async listTasks(): Promise<IssueRef[]> {
