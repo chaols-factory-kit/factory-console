@@ -13,7 +13,20 @@ beforeAll(() => {
 const inGate = (n: number): Task => ({ number: n, title: `t${n}`, state: "waiting", place: { box: "規格關卡" } }) as unknown as Task;
 const elsewhere = (n: number): Task => ({ number: n, title: `t${n}`, state: "running", place: { box: "實作" } }) as unknown as Task;
 
-const closed = (n: number): Task => ({ number: n, title: `t${n}`, state: "queued", place: null }) as unknown as Task;
+const stationTask = (state: "running" | "queued"): Task =>
+  ({
+    number: 7,
+    title: "t7",
+    state: "open",
+    status_labels: [],
+    kind_labels: [],
+    label_events: [],
+    pulls: [],
+    line: { stations: [], edges: [], current: "規格", previous_state: null, waiting: [], waiting_items: [] },
+    place: { box: "規格", state, since: null, blocker_station: false, stopped_from: null },
+  }) as unknown as Task;
+
+const closed =(n: number): Task => ({ number: n, title: `t${n}`, state: "queued", place: null }) as unknown as Task;
 
 const feature = (approved: number): SpecFeature => ({
   name: "f",
@@ -245,6 +258,60 @@ describe("useSpec 跟著輪詢重讀", () => {
     expect(featureCalls()).toBe(before + 1);
     await set({ stamp: "t1" });
     expect(featureCalls()).toBe(before + 2);
+  });
+
+  it("規格站在跑：stamp 換了會重讀；結束後不再重讀", async () => {
+    let n = 0;
+    handler = route(() => json(feature(++n)));
+    const set = await mount({ task: stationTask("running"), stamp: "t0", seedQuery: "" });
+    await set({ stamp: "t1" });
+    expect(state).toMatchObject({ phase: "loaded", feature: { spec_json: { sha: "s2" } } });
+    await set({ task: elsewhere(7) });
+    const before = reqs.length;
+    await set({ stamp: "t2" });
+    await set({ stamp: "t3" });
+    expect(reqs.length).toBe(before);
+  });
+
+  it("規格站待派工也跟著重讀", async () => {
+    handler = route(() => json(feature(1)));
+    const set = await mount({ task: stationTask("queued"), stamp: "t0", seedQuery: "" });
+    const before = featureCalls();
+    await set({ stamp: "t1" });
+    expect(featureCalls()).toBe(before + 1);
+  });
+
+  it("規格站在跑、列表沒有：是 none；之後讀到變 loaded", async () => {
+    handler = route(() => json(feature(1)));
+    const set = await mount({ task: { ...stationTask("running"), number: 99 } as Task, stamp: "t0", seedQuery: "" });
+    expect(state).toEqual({ phase: "none" });
+    handler = (url) => (url.startsWith("/api/specs/") ? json(feature(2)) : json({ specs: [{ name: "f", issue: 99 }] }));
+    await set({ stamp: "t1" });
+    expect(state).toMatchObject({ phase: "loaded", feature: { spec_json: { sha: "s2" } } });
+  });
+
+  it("規格站在跑：重讀失敗不蓋掉已讀到的", async () => {
+    handler = route(() => json(feature(1)));
+    const set = await mount({ task: stationTask("running"), stamp: "t0", seedQuery: "" });
+    handler = route(() => json("x", 502));
+    await set({ stamp: "t1" });
+    expect(state).toMatchObject({ phase: "loaded", feature: { spec_json: { sha: "s1" } } });
+  });
+
+  it("請求預算：規格站在跑，10 次輪詢，找到名字之後不再讀列表", async () => {
+    handler = route(() => json(feature(1)));
+    const set = await mount({ task: stationTask("running"), stamp: null, seedQuery: "" });
+    for (let i = 1; i <= 10; i++) await set({ stamp: `t${i}`, seedQuery: `step=${i}` });
+    expect(listCalls()).toBe(1);
+    expect(featureCalls()).toBe(11);
+  });
+
+  it("請求預算：規格站在跑、找不到名字，每次輪詢一次列表、不讀全文", async () => {
+    handler = route(() => json(feature(1)));
+    const set = await mount({ task: { ...stationTask("running"), number: 99 } as Task, stamp: null, seedQuery: "" });
+    for (let i = 1; i <= 10; i++) await set({ stamp: `t${i}`, seedQuery: `step=${i}` });
+    expect(listCalls()).toBe(11);
+    expect(featureCalls()).toBe(0);
   });
 
   it("2.4：重讀前後輸入框的值與焦點不變", async () => {

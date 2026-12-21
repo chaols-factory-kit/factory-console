@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { SpecFeature, Task } from "../../shared/model.ts";
+import { specStationActive } from "../task/specStep.ts";
 import type { SpecState } from "./Now.tsx";
 
 class NotFound extends Error {}
 class NoSpec extends Error {}
 
 // 任何有編號的任務都讀規格：先從列表找來源任務是這一筆的功能，再讀那一個功能的全文。
+// 規格站在跑或待派工：跟規格關卡一樣跟輪詢重讀，但列表找不到是 none（還沒寫出來）。
 // 在規格關卡：stamp（首頁輪詢最後一次成功的時間戳）換了就重讀，列表找不到是 failed。
 // 不在規格關卡：只讀打開那一次，列表找不到是 none。
 // 重讀不回 loading、失敗不蓋掉舊的、舊回應不蓋新的、內容相同不換物件。
@@ -13,8 +15,11 @@ class NoSpec extends Error {}
 export function useSpec(task: Task | undefined, stamp: string | null = null, seedQuery = ""): SpecState {
   const wanted = task ? task.number : null;
   const inGate = task?.place?.box === "規格關卡";
-  // 不在規格關卡不跟輪詢：依賴裡的 stamp 換成固定值。
-  const stampDep = inGate ? stamp : null;
+  // 規格站在跑或待派工：規格正在被寫，也跟輪詢重讀。
+  const active = task !== undefined && specStationActive(task);
+  const follows = inGate || active;
+  // 不跟輪詢：依賴裡的 stamp 換成固定值。
+  const stampDep = follows ? stamp : null;
   const [state, setState] = useState<SpecState>({ phase: "idle" });
   const name = useRef<string | null>(null);
   const seq = useRef(0);
@@ -29,8 +34,8 @@ export function useSpec(task: Task | undefined, stamp: string | null = null, see
       setState({ phase: "idle" });
       return;
     }
-    // 離開規格關卡（或不在規格關卡時依賴又變）：這一筆已經讀過，不重讀。
-    if (!inGate && lastWanted.current === wanted) return;
+    // 不跟輪詢（離開規格關卡與規格站）且這一筆已經讀過：不重讀。
+    if (!follows && lastWanted.current === wanted) return;
     if (lastWanted.current !== wanted) {
       lastWanted.current = wanted;
       name.current = null;
@@ -52,7 +57,7 @@ export function useSpec(task: Task | undefined, stamp: string | null = null, see
       const specs = ((await list.json()) as { specs: { name: string; issue: number | null }[] }).specs;
       const hit = specs.find((s) => s.issue === wanted);
       if (!hit) {
-        if (!inGate) throw new NoSpec();
+        if (!inGate || active) throw new NoSpec();
         throw new Error(`找不到 #${wanted} 的規格`);
       }
       name.current = hit.name;
@@ -90,6 +95,6 @@ export function useSpec(task: Task | undefined, stamp: string | null = null, see
     return () => {
       alive = false;
     };
-  }, [wanted, inGate, stampDep]);
+  }, [wanted, inGate, active, stampDep]);
   return state;
 }
