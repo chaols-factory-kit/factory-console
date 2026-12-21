@@ -1,0 +1,22 @@
+{
+  "feature_name": "pipeline-map-gate-ratio",
+  "issue": 2332,
+  "language": "zh-TW",
+  "created_at": "2026-12-21T18:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-21T17:43:45Z"
+}
