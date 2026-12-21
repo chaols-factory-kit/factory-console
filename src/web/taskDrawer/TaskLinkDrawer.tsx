@@ -70,8 +70,10 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
           <Icon of={Close} size={16} />
         </UnstyledButton>
       </div>
-      <div className={css.body}>
-        <DrawerTask key={current} number={current} {...data} />
+      <div className={css.anchor} data-part="drawer-anchor">
+        <div className={css.body}>
+          <DrawerTask key={current} number={current} {...data} />
+        </div>
       </div>
     </aside>
   );

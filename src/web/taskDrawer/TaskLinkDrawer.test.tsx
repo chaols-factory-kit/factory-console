@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../shared/model.ts";
@@ -184,6 +186,18 @@ describe("抽屜外殼", () => {
     expect(btn("開整頁")).toBeDefined();
     expect(btn("關閉")).toBeDefined();
     expect(btn("上一筆").disabled).toBe(true);
+  });
+
+  it("任務內容在自己的定位層裡：裡面 fixed 的資訊鈕與右欄不會蓋住標頭的關閉鈕", async () => {
+    const host = await mount();
+    await click(link(host, 2));
+    const anchor = document.querySelector<HTMLElement>('[role="dialog"] [data-part="drawer-anchor"]');
+    expect(anchor).not.toBeNull();
+    expect(anchor?.querySelector("article")).not.toBeNull();
+    expect(anchor?.contains(btn("關閉"))).toBe(false);
+    const css = readFileSync(resolve(__dirname, "TaskLinkDrawer.module.css"), "utf8");
+    const rule = /\.anchor\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/contain:\s*layout|transform:\s*translateZ\(0\)/);
   });
 
   it("極長標題：title 是全文、關閉鈕仍在", async () => {
