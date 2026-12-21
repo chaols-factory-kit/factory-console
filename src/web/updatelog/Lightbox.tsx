@@ -1,5 +1,5 @@
 import { Slider, UnstyledButton } from "@mantine/core";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { createPortal } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, thumbScrollLeft, type TapPoint } from "./lightbox-gesture.ts";
@@ -7,7 +7,10 @@ import { clampRect, type Rect, type Size, toNatural } from "../media-annotate/ge
 import { createLongPress } from "../media-annotate/gesture.ts";
 import { MarkCard } from "../media-annotate/MarkCard.tsx";
 import { MarkLayer } from "../media-annotate/MarkLayer.tsx";
+import { MarkList } from "../media-annotate/MarkList.tsx";
+import { Timeline } from "../media-annotate/Timeline.tsx";
 import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
+import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useIsMobile } from "../useIsMobile.ts";
 import { evidenceSrc } from "./model.ts";
@@ -117,10 +120,33 @@ export function Lightbox({
   const [natural, setNatural] = useState<{ i: number; size: Size } | null>(null);
   const xfRef = useRef<HTMLDivElement>(null);
   const markHot = useRef(false);
-  const an = annotate !== undefined && cur?.kind === "image" && !failed.has(index);
+  const an = annotate !== undefined && !failed.has(index);
+  const isVideo = cur?.kind === "video";
   const imgSize = an && natural !== null && natural.i === index ? natural.size : null;
-  const ctx = useRef({ an, size: imgSize, marks });
-  ctx.current = { an, size: imgSize, marks };
+  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo });
+  ctx.current = { an, size: imgSize, marks, video, isVideo };
+  // 錄影：這一支的標註照開頭時間排；編號照這個順序
+  const vmarks = useMemo(
+    () => (isVideo ? [...marks.marks].filter((m) => m.t !== null).sort((a, b) => (a.t?.start ?? 0) - (b.t?.start ?? 0)) : []),
+    [isVideo, marks.marks],
+  );
+  const vm = useVideoMarks(an && isVideo ? video : null, vmarks);
+  const nums = useMemo(() => Object.fromEntries(vmarks.map((m, i) => [m.id, i + 1])), [vmarks]);
+  const cardId = marks.card !== null && marks.card.mode !== "new" ? marks.card.id : null;
+  const shown = useMemo(() => (isVideo ? vmarks.filter((m) => vm.active.includes(m.id) || m.id === cardId) : marks.marks), [isVideo, vmarks, vm.active, cardId, marks.marks]);
+  const stopAt = (t: number): void => {
+    if (video === null) return;
+    video.pause();
+    video.currentTime = t;
+  };
+  const jump = (id: string): void => {
+    const m = vmarks.find((x) => x.id === id);
+    if (m?.t) stopAt(m.t.start);
+    marks.open(id);
+  };
+  const jumpRef = useRef(jump);
+  jumpRef.current = jump;
+  const onJump = useCallback((id: string): void => jumpRef.current(id), []);
   const natPt = (pt: { x: number; y: number }): { x: number; y: number } | null => {
     const el = xfRef.current;
     const size = ctx.current.size;
@@ -131,12 +157,18 @@ export function Lightbox({
   const lp = useRef(
     createLongPress({
       onPress: (pt) => {
-        const { an: on, size, marks: mk } = ctx.current;
+        const { an: on, size, marks: mk, video: v, isVideo: vid } = ctx.current;
         const c = natPt(pt);
-        if (!on || size === null || c === null) return;
+        if (!on || size === null || c === null || (vid && v === null)) return;
         const w = size.w * 0.2;
         const h = size.h * 0.2;
-        mk.begin({ x: c.x - w / 2, y: c.y - h / 2, w, h }, size);
+        // 錄影：先停住再取時間
+        let t: { start: number; end: number } | null = null;
+        if (vid && v !== null) {
+          v.pause();
+          t = { start: v.currentTime, end: v.currentTime };
+        }
+        mk.begin({ x: c.x - w / 2, y: c.y - h / 2, w, h }, size, t);
       },
       onDrag: (from0, to) => {
         const { an: on, size, marks: mk } = ctx.current;
@@ -311,11 +343,25 @@ export function Lightbox({
   };
   const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
+  const vidOn = an && isVideo && !bad;
+  const list = (
+    <MarkList
+      marks={vmarks}
+      active={vm.active}
+      card={marks.card}
+      onJump={onJump}
+      onNote={marks.setNote}
+      onCancel={marks.cancel}
+      onEdit={marks.startEdit}
+      onSave={marks.saveEdit}
+      onRemove={marks.remove}
+    />
+  );
 
   // 掛到 body：手機版分頁在會位移的橫帶裡，fixed 會跟著橫帶偏出畫面。
   return createPortal(
     <div
-      className="ul-lb"
+      className={annotate !== undefined ? "ul-lb an" : "ul-lb"}
       role="dialog"
       aria-modal="true"
       aria-label={`證據：${title}`}
@@ -366,7 +412,24 @@ export function Lightbox({
           ) : (
             <div className={an ? "ul-xf an" : "ul-xf"} ref={xfRef} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
               {e.kind === "video" ? (
-                <video key={index} ref={setVideo} src={evidenceSrc(e)} preload="metadata" playsInline aria-label={e.name} onError={markBad} />
+                <video
+                  key={index}
+                  ref={setVideo}
+                  src={evidenceSrc(e)}
+                  preload="metadata"
+                  playsInline
+                  aria-label={e.name}
+                  onError={markBad}
+                  onLoadedMetadata={
+                    an
+                      ? (ev) => {
+                          const { videoWidth: w, videoHeight: h } = ev.currentTarget;
+                          if (w > 0 && h > 0) setNatural({ i: index, size: { w, h } });
+                        }
+                      : undefined
+                  }
+                  onContextMenu={an ? (ev) => ev.preventDefault() : undefined}
+                />
               ) : (
                 <img
                   key={index}
@@ -386,7 +449,8 @@ export function Lightbox({
               )}
               {imgSize !== null ? (
                 <MarkLayer
-                  marks={marks.marks}
+                  marks={shown}
+                  nums={isVideo ? nums : undefined}
                   card={marks.card}
                   size={imgSize}
                   isPressed={lp.fired}
@@ -419,13 +483,40 @@ export function Lightbox({
             {an && !mobile && imgSize !== null ? (
               <UnstyledButton
                 type="button"
-                onClick={() => marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize)}
+                onClick={() => {
+                  let t: { start: number; end: number } | null = null;
+                  if (isVideo) {
+                    if (video === null) return;
+                    video.pause();
+                    t = { start: video.currentTime, end: video.currentTime };
+                  }
+                  marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize, t);
+                }}
               >
                 加標註
               </UnstyledButton>
             ) : null}
           </div>
           {e.kind === "video" && !bad ? <VideoBar video={video} /> : null}
+          {vidOn ? (
+            <div className="ul-vm">
+              <Timeline
+                marks={vmarks}
+                duration={vm.duration}
+                pending={marks.card !== null && marks.card.mode === "new" ? marks.card.t : null}
+                openId={cardId}
+                onOpen={onJump}
+                onEnd={(end) => {
+                  marks.setEnd(end);
+                  if (video !== null) video.currentTime = end;
+                }}
+              />
+              {marks.card !== null && marks.card.mode === "new" ? (
+                <MarkCard inline card={marks.card} marks={vmarks} onNote={marks.setNote} onCommit={marks.commit} onCancel={marks.cancel} onEdit={marks.startEdit} onSave={marks.saveEdit} onRemove={marks.remove} />
+              ) : null}
+              {narrow && !marks.composing ? list : null}
+            </div>
+          ) : null}
         </div>
       </div>
       <aside className="ul-side" aria-label="全部證據" ref={sideRef}>
@@ -438,7 +529,12 @@ export function Lightbox({
           </UnstyledButton>
         ))}
       </aside>
-      {an && marks.card !== null ? (
+      {vidOn && !narrow && vmarks.length > 0 ? (
+        <aside className="ul-mside" aria-label="標註列表">
+          {list}
+        </aside>
+      ) : null}
+      {an && !isVideo && marks.card !== null ? (
         <MarkCard
           card={marks.card}
           marks={marks.marks}

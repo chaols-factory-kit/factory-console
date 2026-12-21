@@ -9,7 +9,7 @@ import type { MediaAnnotation } from "../article-annotate/types.ts";
 import { clampRect, type Rect, type Size } from "./geometry.ts";
 
 export type Card =
-  | { mode: "new"; rect: Rect; size: Size; note: string }
+  | { mode: "new"; rect: Rect; size: Size; note: string; t: { start: number; end: number } | null }
   | { mode: "view"; id: string }
   | { mode: "edit"; id: string; note: string };
 
@@ -20,7 +20,9 @@ export interface UseMediaMarks {
   /** 新增或修改寫到一半：這時候 Esc 與「關閉」不關燈箱 */
   composing: boolean;
   /** 開一個新框的輸入卡。框會被夾在原圖內 */
-  begin: (rect: Rect, size: Size) => void;
+  begin: (rect: Rect, size: Size, t?: { start: number; end: number } | null) => void;
+  /** 錄影：時間軸圓點往右拖，改還沒加上的那一則的結尾（不小於開頭）。不寫草稿 */
+  setEnd: (end: number) => void;
   /** 長按再拖：換掉還沒加上的那個框，不寫草稿 */
   reshape: (rect: Rect) => void;
   setNote: (note: string) => void;
@@ -63,7 +65,14 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     return () => setWriting(key, false);
   }, [key, hasText]);
 
-  const begin = useCallback((rect: Rect, size: Size) => setCard({ mode: "new", rect: clampRect(rect, size), size, note: "" }), []);
+  const begin = useCallback(
+    (rect: Rect, size: Size, t: { start: number; end: number } | null = null) => setCard({ mode: "new", rect: clampRect(rect, size), size, note: "", t }),
+    [],
+  );
+  const setEnd = useCallback(
+    (end: number) => setCard((c) => (c !== null && c.mode === "new" && c.t !== null ? { ...c, t: { start: c.t.start, end: Math.max(c.t.start, end) } } : c)),
+    [],
+  );
   const reshape = useCallback((rect: Rect) => setCard((c) => (c !== null && c.mode === "new" ? { ...c, rect: clampRect(rect, c.size) } : c)), []);
   const setNote = useCallback((note: string) => setCard((c) => (c !== null && c.mode !== "view" ? { ...c, note } : c)), []);
   const cancel = useCallback(() => setCard(null), []);
@@ -79,7 +88,7 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
       file,
       rect: card.rect,
       size: card.size,
-      t: null,
+      t: card.t,
       note: card.note,
     };
     writeDraft(key, [...readDraft(key), a]);
@@ -124,5 +133,5 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     [key],
   );
 
-  return { marks, card, composing, begin, reshape, setNote, commit, cancel, open, startEdit, saveEdit, remove, setRect };
+  return { marks, card, composing, begin, setEnd, reshape, setNote, commit, cancel, open, startEdit, saveEdit, remove, setRect };
 }

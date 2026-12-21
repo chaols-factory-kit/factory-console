@@ -1,0 +1,255 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EvidenceRef } from "../../shared/update-log.ts";
+import { mediaDoc, verifyScope } from "../article-annotate/gateDoc.ts";
+import { draftKey, readDraft, resetStoreForTest, writeDraft } from "../article-annotate/store.ts";
+import type { MediaAnnotation } from "../article-annotate/types.ts";
+import { LONG_PRESS_MS } from "../media-annotate/gesture.ts";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { TestShell } from "../testing.tsx";
+import { Lightbox } from "./Lightbox.tsx";
+
+let narrow = false;
+let time = 0;
+const pause = vi.fn();
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+beforeEach(() => {
+  narrow = false;
+  time = 0;
+  pause.mockClear();
+  localStorage.clear();
+  resetStoreForTest();
+  window.matchMedia = ((query: string) => ({
+    matches: narrow && query.startsWith("(max-width"),
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  const P = HTMLMediaElement.prototype;
+  Object.defineProperty(P, "pause", { configurable: true, value: pause });
+  Object.defineProperty(P, "currentTime", { configurable: true, get: () => time, set: (v: number) => void (time = v) });
+  Object.defineProperty(P, "duration", { configurable: true, get: () => 100 });
+  Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", { configurable: true, get: () => 1000 });
+  Object.defineProperty(HTMLVideoElement.prototype, "videoHeight", { configurable: true, get: () => 500 });
+  Element.prototype.getBoundingClientRect = function () {
+    const el = this as HTMLElement;
+    const c = el.classList;
+    if (c?.contains("ul-xf") || c?.contains("ul-ml")) return { left: 100, top: 100, width: 500, height: 250, right: 600, bottom: 350, x: 100, y: 100, toJSON: () => ({}) };
+    if (c?.contains("ul-tl")) return { left: 0, top: 0, width: 400, height: 24, right: 400, bottom: 24, x: 0, y: 0, toJSON: () => ({}) };
+    return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) };
+  };
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+const vid: EvidenceRef = { pull: 7, path: "abc1234/shots/v.webm", kind: "video", name: "v.webm" };
+const KEY = draftKey(verifyScope(5), mediaDoc(7));
+const mark = (id: string, start: number, end: number, note = id): MediaAnnotation => ({
+  kind: "media",
+  id,
+  doc: mediaDoc(7),
+  place: "v.webm",
+  file: "v.webm",
+  rect: { x: 100, y: 100, w: 200, h: 100 },
+  size: { w: 1000, h: 500 },
+  t: { start, end },
+  note,
+});
+
+async function mount(annotate: boolean): Promise<void> {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  await act(async () => {
+    root.render(
+      <TestShell>
+        <Lightbox items={[vid]} start={0} title="標題" from={null} onClose={() => {}} annotate={annotate ? { task: 5 } : undefined} />
+      </TestShell>,
+    );
+  });
+  await act(async () => {
+    dlg().querySelector("video")!.dispatchEvent(new Event("loadedmetadata"));
+  });
+}
+const dlg = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const q = (s: string): HTMLElement | null => dlg().querySelector<HTMLElement>(s);
+const qa = (s: string): HTMLElement[] => [...dlg().querySelectorAll<HTMLElement>(s)];
+const btn = (name: string): HTMLElement | undefined => qa("button").find((b) => b.textContent === name);
+
+async function ptr(target: Element, type: string, id: number, x: number, y: number): Promise<void> {
+  const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+  Object.defineProperty(e, "pointerId", { value: id });
+  await act(async () => {
+    target.dispatchEvent(e);
+  });
+}
+const click = async (el: Element): Promise<void> => {
+  await act(async () => {
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+};
+const seed = (...m: MediaAnnotation[]): void => writeDraft(KEY, m);
+const type = async (s: string): Promise<void> => {
+  const ta = q("textarea") as HTMLTextAreaElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, s);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+describe("沒傳 annotate", () => {
+  it("版面不變：沒有時間軸、列表，外框沒有 an", async () => {
+    await mount(false);
+    expect(q(".ul-tl, .ul-mlist, .ul-mside")).toBeNull();
+    expect(dlg().className).toBe("ul-lb");
+  });
+});
+
+describe("時間軸與紅線", () => {
+  it("紅線依 lanes 分排：重疊換排，不重疊同一排", async () => {
+    seed(mark("a", 10, 30), mark("b", 20, 40), mark("c", 50, 50));
+    await mount(true);
+    const lane = (id: string): string | undefined => q(`.ul-tl-m[data-mark="${id}"]`)?.dataset.lane;
+    expect(lane("a")).toBe("0");
+    expect(lane("b")).toBe("1");
+    expect(lane("c")).toBe("0");
+  });
+
+  it("點紅線開那一則，列表跟著展開，並跳到開頭、停住", async () => {
+    seed(mark("a", 10, 30), mark("b", 50, 50));
+    await mount(true);
+    await click(q('.ul-tl-m[data-mark="b"]')!);
+    expect(time).toBe(50);
+    expect(pause).toHaveBeenCalled();
+    expect(q('.ul-mli[data-mark="b"]')!.getAttribute("aria-current")).toBe("true");
+    expect(q('.ul-mli[data-mark="a"]')!.getAttribute("aria-current")).toBe("false");
+    expect(btn("修改")).toBeDefined();
+    expect(btn("刪掉")).toBeDefined();
+  });
+
+  it("點列表一則跳到那一刻、紅線亮起；錄影不跳浮在畫面上的卡片", async () => {
+    seed(mark("a", 10, 30), mark("b", 50, 50));
+    await mount(true);
+    await click(q('.ul-mli[data-mark="a"] .ul-mli-h')!);
+    expect(time).toBe(10);
+    expect(q('.ul-tl-m[data-mark="a"]')!.className).toContain("on");
+    expect(q(".ul-card:not(.in)")).toBeNull();
+    expect(q('.ul-mk[data-mark="a"]')).not.toBeNull();
+  });
+
+  it("刪掉不再問，框、紅線、列表都消失", async () => {
+    seed(mark("a", 10, 30));
+    await mount(true);
+    await click(q('.ul-tl-m[data-mark="a"]')!);
+    await click(btn("刪掉")!);
+    expect(readDraft(KEY)).toHaveLength(0);
+    expect(q(".ul-tl-m, .ul-mlist, .ul-mk")).toBeNull();
+  });
+});
+
+describe("列表", () => {
+  it("沒有標註時沒有列表", async () => {
+    await mount(true);
+    expect(q(".ul-mlist, .ul-mside")).toBeNull();
+    expect(q(".ul-tl")).not.toBeNull();
+  });
+
+  it("照開頭時間排；播到的那一則亮起", async () => {
+    seed(mark("b", 50, 50), mark("a", 10, 30));
+    await mount(true);
+    expect(qa(".ul-mli").map((x) => x.dataset.mark)).toEqual(["a", "b"]);
+    time = 20;
+    await act(async () => {
+      dlg().querySelector("video")!.dispatchEvent(new Event("timeupdate"));
+    });
+    expect(q('.ul-mli[data-mark="a"]')!.className).toContain("lit");
+    expect(q('.ul-mli[data-mark="b"]')!.className).not.toContain("lit");
+  });
+
+  it("電腦：列表在右邊", async () => {
+    seed(mark("a", 10, 30));
+    await mount(true);
+    expect(q(".ul-mside .ul-mlist")).not.toBeNull();
+    expect(q(".ul-vm .ul-mlist")).toBeNull();
+  });
+
+  it("手機：列表在時間軸下面", async () => {
+    seed(mark("a", 10, 30));
+    narrow = true;
+    await mount(true);
+    expect(q(".ul-vm .ul-mlist")).not.toBeNull();
+    expect(q(".ul-mside")).toBeNull();
+  });
+
+  it("手機寫字時列表收起，取消後回來", async () => {
+    narrow = true;
+    seed(mark("a", 10, 30));
+    await mount(true);
+    await ptr(q(".ul-view")!, "pointerdown", 1, 300, 200);
+    await act(async () => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    expect(q("textarea")).not.toBeNull();
+    expect(q(".ul-mlist")).toBeNull();
+    await click(btn("取消")!);
+    expect(q(".ul-mlist")).not.toBeNull();
+  });
+});
+
+describe("長按與圓點", () => {
+  it("播放中長按先停住再取時間，加上之後寫一個時刻", async () => {
+    await mount(true);
+    time = 12.5;
+    await ptr(q(".ul-view")!, "pointerdown", 1, 300, 200);
+    await act(async () => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    expect(pause).toHaveBeenCalled();
+    expect(q(".ul-tl-dot")).not.toBeNull();
+    await type("這裡");
+    await click(btn("加上")!);
+    const [m] = readDraft(KEY) as MediaAnnotation[];
+    expect(m.t).toEqual({ start: 12.5, end: 12.5 });
+    expect(m.file).toBe("v.webm");
+  });
+
+  it("圓點往右拖成時間段，畫面跟著走；往左不小於開頭", async () => {
+    await mount(true);
+    time = 20;
+    await ptr(q(".ul-view")!, "pointerdown", 1, 300, 200);
+    await act(async () => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    const dot = q(".ul-tl-dot")!;
+    // 時間軸寬 400、影片長 100：x=200 是 50 秒
+    await ptr(dot, "pointerdown", 2, 80, 10);
+    await ptr(dot, "pointermove", 2, 200, 10);
+    expect(time).toBe(50);
+    await ptr(dot, "pointermove", 2, 40, 10);
+    expect(time).toBe(20);
+    await ptr(dot, "pointerup", 2, 40, 10);
+    await ptr(dot, "pointermove", 2, 300, 10);
+    expect(time).toBe(20);
+    await ptr(dot, "pointerdown", 2, 80, 10);
+    await ptr(dot, "pointermove", 2, 120, 10);
+    await type("一段");
+    await click(btn("加上")!);
+    const [m] = readDraft(KEY) as MediaAnnotation[];
+    expect(m.t).toEqual({ start: 20, end: 30 });
+  });
+});
