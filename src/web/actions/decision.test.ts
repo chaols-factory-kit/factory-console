@@ -324,3 +324,80 @@ describe("latestQuestion、inlineQuestions、decisionQuestions", () => {
     expect(decisionQuestions({ ...parsed, options: [] })).toEqual([]);
   });
 });
+
+describe("新寫法：建議、問題 N、選項｜做法｜影響", () => {
+  const NEW_TABLE = ["| 選項 | 做法 | 影響 |", "|---|---|---|", "| A | 甲 | 好 |", "| B | 乙 | 壞 |"];
+  const NEW_MD = [
+    "## 要廠主決定",
+    "",
+    "背景。",
+    "",
+    "### 問題 1：先做哪個",
+    "",
+    ...NEW_TABLE,
+    "",
+    "建議：B。比較快。",
+    "",
+    "### 問題 2：要不要拆",
+    "",
+    ...NEW_TABLE,
+    "",
+    "建議：A。比較穩。",
+  ].join("\n");
+
+  it("「問題 N」標題拆成多題，影響進 effect，建議是行首「建議：」", () => {
+    const qs = parseQuestions(NEW_MD);
+    expect(qs).toHaveLength(2);
+    expect(qs[0]!.title).toBe("問題 1：先做哪個");
+    expect(qs.map((q) => q.options.length)).toEqual([2, 2]);
+    expect(qs[0]!.options[1]).toEqual({ id: "B", text: "乙", effect: "壞" });
+    expect(qs.map((q) => q.recommended)).toEqual(["B", "A"]);
+  });
+
+  it("舊標題「選項 N」照舊拆題，舊表頭與「推薦」照舊", () => {
+    const md = NEW_MD.replace(/問題 (\d)/g, "選項 $1")
+      .replace(/\| 選項 \| 做法 \| 影響 \|/g, "| 代號 | 做法 | 選了會怎樣 |")
+      .replace(/建議：/g, "推薦：");
+    const qs = parseQuestions(md);
+    expect(qs).toHaveLength(2);
+    expect(qs.map((q) => q.options.length)).toEqual([2, 2]);
+    expect(qs[0]!.options[1]).toEqual({ id: "B", text: "乙", effect: "壞" });
+    expect(qs.map((q) => q.recommended)).toEqual(["B", "A"]);
+  });
+
+  it("新舊標題混用，各題照自己的寫法拆", () => {
+    const md = NEW_MD.replace("問題 2", "選項 2");
+    const qs = parseQuestions(md);
+    expect(qs).toHaveLength(2);
+    expect(qs.map((q) => q.recommended)).toEqual(["B", "A"]);
+  });
+
+  it("句中的「建議」不當標記", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "我的建議是 B。"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBeNull();
+  });
+
+  it("行首「建議：」認得清單符號與粗體", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "", "- **建議：** B。理由"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBe("B");
+  });
+
+  it("同題兩種都有，取「建議：」", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "", "推薦：A。", "建議：B。"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBe("B");
+  });
+
+  it("「建議：」後接不在選項裡的代號，回 null，就算同題有「推薦」", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "", "推薦：A。", "建議：Z。"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBeNull();
+  });
+
+  it("parseDecision 與 decisionQuestions 吃新寫法也有選項", () => {
+    const body = ["## 要廠主決定", "", "### 問題 1：x", "", ...NEW_TABLE, "", "建議：B。理由"].join("\n");
+    const parsed = parseDecision(task("x", [{ body, from_account: true }]));
+    expect(parsed.options.map((o) => o.id)).toEqual(["A", "B"]);
+    expect(parsed.options[0]!.effect).toBe("好");
+    expect(parsed.recommended).toBe("B");
+    expect(decisionQuestions(parsed)).toHaveLength(1);
+  });
+});
