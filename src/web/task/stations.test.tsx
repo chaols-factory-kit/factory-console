@@ -340,7 +340,7 @@ describe("分辨", () => {
     expect(rows[1]!.getAttribute("data-status")).toBe("failed");
     expect(host.querySelector("time")).toBeNull();
     const none = await mount(<Triage task={t} share={live(null, [])} />);
-    expect(none.querySelector('[data-block="triage-calls"]')).toBeNull();
+    expect(none.querySelector('[data-block="triage-calls"] li')).toBeNull();
   });
 
   it("正在跑：有平常跑多久就寫分鐘", async () => {
@@ -383,7 +383,7 @@ describe("分辨", () => {
     it("有動作：列出動作，沒有按鈕", async () => {
       const calls = [{ name: "Read", input: "CONTEXT.md", status: "ok", error: null }];
       const host = await mount(<Triage task={running()} share={live(null, calls)} />);
-      expect(frame(host)).toContain("Read CONTEXT.md");
+      expect(frame(host)).toContain("讀CONTEXT.md");
       expect(buttonTexts(host)).toEqual([]);
     });
 

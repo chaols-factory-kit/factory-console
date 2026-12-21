@@ -75,13 +75,16 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
         {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}
       </p>
       <section data-block="triage-calls" data-log-state={note === null ? "calls" : phase === "loading" ? "loading" : calls.length === 0 && phase === "loaded" ? "empty" : "failed"} aria-label="最近的動作">
-        <Heading title="最近的動作" sub="工具呼叫" help="各站紀錄" order={3} />
+        <Heading title="最近的動作" sub="工具呼叫" help="各站紀錄" order={2} />
         {note === null ? (
-          calls.map((c, i) => (
-            <p key={i} className="triage-call" data-status={c.status}>
-              {c.input === "" ? c.name : `${c.name} ${c.input}`}
-            </p>
-          ))
+          <ul className="triage-calls-list">
+            {calls.map((c, i) => (
+              <li key={i} data-status={c.status}>
+                <span data-part="call-kind">{CALL_KIND[c.name] ?? c.name}</span>
+                <span data-part="call-input">{c.input}</span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p data-part="log-note" role={phase === "loaded" || phase === "loading" ? "status" : "alert"}>
             {note}

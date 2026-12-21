@@ -40,6 +40,15 @@ describe("Chip", () => {
     expect(rule).not.toMatch(/vertical-align:\s*middle/);
     expect(rule).toMatch(/box-decoration-break:\s*clone/);
   });
+  it("標籤與動作清單用的顏色變數，在 :root 與暗色根元素都有值（不靠鈴鐺清單的範圍）", () => {
+    const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
+    const light = /\n:root \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const dark = /\n:root\[data-mantine-color-scheme="dark"\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const v of ["--bell-line", "--bell-chip", "--bell-fg"]) {
+      expect(light).toMatch(new RegExp(`${v}:\\s*#`));
+      expect(dark).toMatch(new RegExp(`${v}:\\s*#`));
+    }
+  });
   it("按鈕寬 9em、不再 flex: 1", () => {
     const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
     const rule = /\n\.triage-buttons > button \{([^}]*)\}/.exec(css)?.[1] ?? "";

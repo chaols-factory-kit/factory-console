@@ -1163,8 +1163,15 @@
   --banner-out-sub: #8a3333;
   /* 導覽標示滑動的時間，兩邊共用。 */
   --nav-slide-ms: 200ms;
+  /* 標籤（.chip）與動作清單在鈴鐺清單以外也要用，所以根元素也給一份。鈴鐺清單自己的範圍照舊蓋過。 */
+  --bell-fg: #1a1b1e;
+  --bell-line: #e3e6ea;
+  --bell-chip: #f1f3f5;
 }
 :root[data-mantine-color-scheme="dark"] {
+  --bell-fg: #e9ecef;
+  --bell-line: #3a3c42;
+  --bell-chip: #34363c;
   --map-line: #909296;
   --wait-accent: #b197fc;
   --map-waiting-bg: #251d3d;
