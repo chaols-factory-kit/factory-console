@@ -24,6 +24,7 @@ import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
 import { Verify } from "./stations/Verify.tsx";
 import { DraftProvider, useDraftFilled } from "./DraftStore.tsx";
+import { useTaskNav } from "../taskDrawer/TaskNavContext.ts";
 import { FollowButton } from "./FollowButton.tsx";
 import { useFollow } from "./useFollow.ts";
 import { InfoRail } from "./InfoRail.tsx";
@@ -220,6 +221,7 @@ function TaskPageBody({
   const detailCache = useRef<HeldDetail | null>(null);
   // 右欄讀到的輪清單與正在跑的那一輪，中間共用，不另外請求。
   const [share, setShare] = useState<RunShare | null>(null);
+  const inDrawer = useTaskNav().inDrawer;
   const task = listed;
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
@@ -289,8 +291,21 @@ function TaskPageBody({
   const inQueue = queue.some((t) => t.number === task.number);
   const waitingStation = statusWaiting ?? (inQueue ? current : null);
 
+  const rail = (
+    <InfoRail
+      task={task}
+      tasks={tasks}
+      relation={relation}
+      {...(relations ? { relations } : {})}
+      queueCache={queueCache}
+      selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
+      run={run}
+      onShare={setShare}
+    />
+  );
+
   return (
-      <article className="decide three-col" data-decide={task.number} data-station={selectedStation ?? selected}>
+      <article className="decide three-col" data-decide={task.number} data-station={selectedStation ?? selected} {...(inDrawer ? { "data-in-drawer": "true" } : {})}>
         <ThreeColHead task={task} repo={repo} />
         <CacheNote task={task} now={now} />
         <div className="three-col-body" data-task-station={selectedStation ?? selected}>
@@ -343,18 +358,13 @@ function TaskPageBody({
               </>
             )}
           </ReadingScope>
-          <InfoToggle>
-            <InfoRail
-              task={task}
-              tasks={tasks}
-              relation={relation}
-              {...(relations ? { relations } : {})}
-              queueCache={queueCache}
-              selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
-              run={run}
-              onShare={setShare}
-            />
-          </InfoToggle>
+          {inDrawer ? (
+            <aside className="three-col-right" data-block="info-rail" data-open="true" aria-label="資訊">
+              {rail}
+            </aside>
+          ) : (
+            <InfoToggle>{rail}</InfoToggle>
+          )}
         </div>
       </article>
   );

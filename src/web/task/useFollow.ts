@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { StationKey } from "../../shared/task-stations.ts";
+import { useTaskNav } from "../taskDrawer/TaskNavContext.ts";
 import { stepHref } from "./stepHref.ts";
 import type { StepKey } from "./steps.ts";
 
@@ -50,9 +51,10 @@ export function useFollow(input: FollowInput): Follow {
 
   // 網址帶了走不到的站，而且讀完了：補成不帶站。沒讀完不補，哪一站走得到還會變。
   const unreachable = run === undefined && station !== null && !requestedOk;
+  const go = useTaskNav().go;
   useEffect(() => {
-    if (settled && unreachable) window.location.replace(stepHref(number));
-  }, [settled, unreachable, number]);
+    if (settled && unreachable) go(stepHref(number));
+  }, [settled, unreachable, number, go]);
 
   let mode: FollowMode;
   if (closed) mode = "none";
@@ -62,13 +64,13 @@ export function useFollow(input: FollowInput): Follow {
   const follow = (): void => {
     shownRef.current = current;
     anchorRef.current = null;
-    window.location.replace(stepHref(number));
+    go(stepHref(number));
     // 跟隨中而輸入框有字時網址不變，不會有 hashchange；自己要求重畫，shown 才換過去。
     setTick((n) => n + 1);
   };
   const pause = (key: StepKey): void => {
     anchorRef.current = current;
-    window.location.replace(stepHref(number, key));
+    go(stepHref(number, key));
   };
 
   return { following, shown, mode, newsStation: mode === "news" ? current : null, follow, pause };

@@ -1,8 +1,17 @@
-import type { ReactNode } from "react";
+import { Button, Text as MText } from "@mantine/core";
+import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { reloadPage } from "../actions/common.tsx";
 import { ReadyRegistry } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
+import { parseRoute, type Route } from "../route.ts";
 import { TaskRoute } from "../task/TaskRoute.tsx";
+import css from "./TaskLinkDrawer.module.css";
+import { useTaskDrawer } from "./TaskDrawerContext.tsx";
+import { TaskNavContext, type TaskNav } from "./TaskNavContext.ts";
+
+type Pos = { station: Extract<Route, { page: "task" }>["station"]; run: number | "latest" | undefined };
+const START: Pos = { station: null, run: undefined };
 
 // 抽屜裡的任務頁：跟整頁同一個 TaskRoute，少了路由。
 // 自己的登記處：任務頁裡的 useReadyWhen 登記在這裡，不影響底下那一頁的就緒判斷。
@@ -16,6 +25,7 @@ export function DrawerTask({
   pollAt,
   seedQuery,
   settled,
+  onReread = reloadPage,
 }: {
   number: number;
   tasks: Task[];
@@ -25,22 +35,69 @@ export function DrawerTask({
   pollAt: string | null;
   seedQuery: string;
   settled: boolean;
+  // 「找不到」的重試。預設是 App 一直在用的整頁重讀。
+  onReread?: () => void;
 }): ReactNode {
+  const drawer = useTaskDrawer();
+  const open = drawer?.open;
+  // 站與輪只活在抽屜自己的狀態，不寫網址。
+  const [pos, setPos] = useState<Pos>(START);
+  const go = useCallback(
+    (hash: string): void => {
+      const r = parseRoute(hash);
+      if (r.page !== "task" || r.number === null) return;
+      if (r.number === number) setPos({ station: r.station, run: r.run });
+      else open?.(r.number);
+    },
+    [number, open],
+  );
+  const nav = useMemo<TaskNav>(() => ({ go, inDrawer: true }), [go]);
+
+  // 點擊委派：抽屜內容區裡的 #/task/… 連結走 nav.go。按修飾鍵、非左鍵、已經被別人處理過的放行。
+  const onClick = (e: MouseEvent<HTMLDivElement>): void => {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element).closest("a[href^='#/task/']");
+    if (a === null || !e.currentTarget.contains(a)) return;
+    e.preventDefault();
+    go(a.getAttribute("href") ?? "");
+  };
+
+  const task = tasks.find((t) => t.number === number);
+  if (task === undefined) {
+    return (
+      <div className={css.state} data-part="drawer-not-found">
+        <MText role="alert">{`找不到 #${number}`}</MText>
+        <MText size="sm" c="dimmed">清單裡沒有這一筆</MText>
+        <Button type="button" variant="default" onClick={onReread}>重試</Button>
+      </div>
+    );
+  }
+
   return (
     <ReadyRegistry routeKey={`drawer:${number}`}>
-      <TaskRoute
-        number={number}
-        raw={String(number)}
-        station={null}
-        tasks={tasks}
-        now={now}
-        relations={relations}
-        repo={repo}
-        loading={false}
-        pollAt={pollAt}
-        seedQuery={seedQuery}
-        settled={settled}
-      />
+      <TaskNavContext.Provider value={nav}>
+        {/* 點擊委派在這一層：抽屜外的連結不經過這裡。 */}
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+        <div className={css.drawerBody} onClick={onClick}>
+          {task.state === "closed" ? (
+            <MText className={css.closed} data-part="drawer-closed">已關掉</MText>
+          ) : null}
+          <TaskRoute
+            number={number}
+            raw={String(number)}
+            station={pos.station}
+            {...(pos.run === undefined ? {} : { run: pos.run })}
+            tasks={tasks}
+            now={now}
+            relations={relations}
+            repo={repo}
+            loading={false}
+            pollAt={pollAt}
+            seedQuery={seedQuery}
+            settled={settled}
+          />
+        </div>
+      </TaskNavContext.Provider>
     </ReadyRegistry>
   );
 }

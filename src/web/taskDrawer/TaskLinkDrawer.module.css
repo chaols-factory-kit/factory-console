@@ -69,3 +69,30 @@
   overflow: auto;
   padding: 12px;
 }
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.closed {
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+/* 單欄：步驟列、中欄、右欄依序往下。右欄直接接在後面，沒有「資訊」鈕。不動 styles.css 裡整頁的規則。 */
+.drawerBody :global(.three-col-body) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.drawerBody :global(.three-col-left),
+.drawerBody :global(.three-col-right) {
+  position: static;
+  max-height: none;
+}
+.drawerBody :global(.three-col-right[data-block="info-rail"][data-open]) {
+  display: block;
+  position: static;
+  width: auto;
+  padding: 8px;
+  border-left: 1px solid var(--mantine-color-default-border);
+}

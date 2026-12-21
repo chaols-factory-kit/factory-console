@@ -30,18 +30,20 @@
   - _Boundary: 連結與抽屜骨架_
 - 驗證站證據：電腦寬度，點任務內文的 `#123` 開出右側抽屜、底下那一頁還在；錄到上一筆、關閉
 
-- [ ] 2. 抽屜裡的任務頁
-- [ ] 2.1 單欄與三種狀態
+- [x] 2. 抽屜裡的任務頁
+- [x] 2.1 單欄與三種狀態
   - `DrawerTask` 外包 `.drawerBody`，三欄改單欄（步驟列、中欄、右欄依序）；讀取失敗寫原因與重試；找不到寫「找不到」與重試（接 `onReread`）；已關掉寫「已關掉」且不放 `ActionDock`、`SpecBar`
   - 可觀察完成狀態：測試顯示抽屜裡沒有 `InfoToggle` 的收合按鈕；`full.state` 失敗時畫出原因文字與重試鈕，按下去呼叫 `full.retry`；清單裡沒有的編號畫出「找不到 #N」與重試鈕，按下去呼叫 `onReread`；已關掉的任務畫出「已關掉」，且沒有任何動作按鈕
   - _Requirements: 2.3, 2.7, 2.8_
   - _Boundary: 抽屜裡的任務頁_
-- [ ] 2.2 導覽隔離
+  - _偏離原計畫：App 沒有「立刻重讀任務清單」的現成函式（輪詢只有計時器，沒有對外的重讀）。「找不到」的重試的預設接 `reloadPage`（App 其他地方重試一直在用的整頁重讀），抽屜會跟著關掉；`TaskLinkDrawer` 與 `DrawerTask` 有選填的 `onReread`，App 沒傳。不新增請求路由。_
+- [x] 2.2 導覽隔離
   - 新增 `TaskNavContext.ts`；`useFollow.ts` 三處與 `Spec.tsx` 一處寫網址的地方改問它；`DrawerTask` 提供抽屜版；抽屜內容區加點擊委派，攔截 `a[href^="#/task/"]`；`TaskPage` 抽屜裡加 `data-in-drawer`
   - 可觀察完成狀態：測試顯示在抽屜裡點步驟、規格分頁後 `window.location.hash` 不變；抽屜裡點別筆任務連結，抽屜內容換成那一筆、`stack` 長度加一、只有一個抽屜；按修飾鍵點同一個連結沒有被攔截；抽屜外沒有 Provider 時，`useFollow` 與 `Spec.tsx` 仍然寫網址，現有測試全綠
   - _Requirements: 1.5, 2.5, 3.1_
   - _Boundary: 抽屜裡的任務頁_
-- [ ] 2.3 動作按鈕
+  - _偏離原計畫：(1) `TaskNav` 多了 `inDrawer`，`go` 多了選填的 `{ push }`（`Spec.tsx` 原本是 `location.hash =`，整頁要維持加一筆歷史）。(2) 除了 design 列的四處，`RunRail.tsx` 點一輪與 `RunView.tsx` 的 latest 換成 run/k 也寫網址，在抽屜裡會換掉底下那一頁，所以一併改問 `TaskNav`。(3) 抽屜裡不渲染 `InfoToggle`，右欄直接放 `<aside data-open="true">`。_
+- [x] 2.3 動作按鈕
   - 不新增程式；用測試鎖住抽屜裡的 `ActionDock` 與整頁行為相同
   - 可觀察完成狀態：測試在抽屜裡渲染一筆等廠主決定的任務，動作按鈕存在、可以按，按下去送出的事件與整頁相同
   - _Requirements: 2.5_
