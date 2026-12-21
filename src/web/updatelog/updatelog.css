@@ -783,45 +783,6 @@ button.ul-thumb:hover {
   bottom: -8px;
   cursor: nwse-resize;
 }
-.ul-mcard {
-  position: absolute;
-  left: 50%;
-  bottom: 96px;
-  transform: translateX(-50%);
-  z-index: 2;
-  width: min(420px, calc(100% - 24px));
-  padding: 10px 12px;
-  color: #f1f3f5;
-  background: #1d1e22;
-  border: 1px solid #495057;
-  border-radius: 8px;
-}
-.ul-mcard-note {
-  margin: 0 0 8px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.ul-mcard-input {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  color: inherit;
-  background: #101113;
-  border: 1px solid #495057;
-  border-radius: 4px;
-  padding: 6px;
-}
-.ul-mcard-btns {
-  display: flex;
-  gap: 12px;
-  margin-top: 8px;
-}
-.ul-mcard.in {
-  position: static;
-  transform: none;
-  width: auto;
-  margin: 6px 0;
-}
 
 /* 錄影：時間軸、紅線、列表 */
 .ul-vm {

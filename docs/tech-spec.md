@@ -13,7 +13,7 @@
 | 執行環境 | Node 26（Active LTS，支援到 2029-04-30） |
 | 後端 | Hono。綁 `127.0.0.1`，檢查 Host 與 Origin |
 | GitHub | Octokit。權杖在 server 端用 `gh auth token` 拿，前端碰不到 |
-| 前端 | React + Vite，元件庫 Mantine，產品產線圖 React Flow。樣式全部在建置時產出成靜態 CSS，執行時不插 `<style>`。文字角色與資料呈現照 `docs/design-system.md` |
+| 前端 | React + Vite，元件庫 Mantine，產品產線圖 React Flow。樣式全部在建置時產出成靜態 CSS，執行時不插 `<style>`。新寫的 CSS 一律用 `*.module.css`（建置時 class 自動加上獨一無二的後綴），不再加全域 class，免得跨元件撞名。測試找元素用 `role` 或 `data-*`，不用 class 名稱。舊的全域 CSS（`src/web/styles.css`、`src/web/updatelog/updatelog.css`、`src/web/mobile/mobile.css`）改到哪一塊再順手搬文字角色與資料呈現照 `docs/design-system.md` |
 | 測試 | Vitest |
 | 資料庫 | 不用。控制台不存狀態 |
 
