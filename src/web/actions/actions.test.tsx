@@ -141,8 +141,21 @@ describe("7.1 新任務與分辨", () => {
     expect(html.split("做法一").length - 1).toBe(1);
     expect(html.split("背景一句。").length - 1).toBe(1);
     expect(html).not.toContain("路線：fac-needs-info");
-    expect(html).toContain('placeholder="補充說明"');
+    // 補充說明預設收起：只有連結，沒有輸入框
+    expect(html).toContain('class="answer-bar-link"');
+    expect(html).not.toContain("<textarea");
     expect(html).not.toContain("可以不填");
+  });
+
+  it("待補充：底部列是回答容器的最後一個孩子，提問在它外面", () => {
+    const t = structuredClone(task(104));
+    const base = t.line.stations.find((s) => s.station === "分辨")!.comments.at(-1)!;
+    const ask = "背景一句。\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 做法一 | 好 |\n| B | 做法二 | 壞 |\n\n推薦：A。";
+    t.line.stations = t.line.stations.map((s) => (s.station === "分辨" ? { ...s, comments: [{ ...base, body: ask }] } : s));
+    const doc = new DOMParser().parseFromString(render(<Triage task={t} />), "text/html");
+    const answer = doc.querySelector(".answer")!;
+    expect(answer.lastElementChild?.classList.contains("answer-bar")).toBe(true);
+    expect(answer.querySelector(".answer-bar .article-question")).toBeNull();
   });
 
   it("分辨站的提問標題：圖示在站名的字前面", () => {
@@ -488,6 +501,10 @@ describe("decide-answer 4.1 決定分頁", () => {
     });
   };
   const type = async (host: HTMLElement, v: string): Promise<void> => {
+    // 補充說明預設收起，要先點連結展開
+    if (host.querySelector("textarea") === null) {
+      await act(async () => host.querySelector<HTMLButtonElement>(".answer-bar-link")!.click());
+    }
     const ta = host.querySelector("textarea")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, v);

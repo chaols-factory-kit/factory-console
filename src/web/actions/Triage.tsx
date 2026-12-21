@@ -1,8 +1,9 @@
-import { Button, NativeSelect, Textarea } from "@mantine/core";
+import { Button, NativeSelect } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import type { Task } from "../../shared/model.ts";
 import { decisionQuestions, inlineQuestions, latestQuestion, parseDecision, parseQuestions } from "./decision.ts";
+import { AnswerBar } from "./AnswerBar.tsx";
 import { ArticleQuestion } from "./ArticleQuestion.tsx";
 import { OWN, questionsBody, type Owns, type Picks } from "./ChoiceQuestions.tsx";
 import { StationName } from "../icons/StationName.tsx";
@@ -104,22 +105,23 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
       ) : (
         <AnnotatableText doc="triage" markdown={question} scope={scope} mobile={false} />
       )}
-      <Textarea
-        aria-label={choosing ? "補充說明" : "回答"}
-        placeholder={choosing ? "補充說明" : "回答"}
-        value={text}
-        onChange={(e) => setText(e.currentTarget.value)}
+      <AnswerBar
+        hasOptions={choosing}
+        note={text}
+        onNote={setText}
+        submit={{
+          label: st.label ?? "送出回答",
+          disabled: pending || body.trim() === "" || st.disabled,
+          onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
+        }}
+        hints={
+          <>
+            {choosing && body === "" ? <span className="decide-hint">每一題都要選一個</span> : null}
+            {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
+            <SendStatus pending={pending} error={error} />
+          </>
+        }
       />
-      <Button
-        type="button"
-        disabled={pending || body.trim() === "" || st.disabled}
-        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels })}
-      >
-        {st.label ?? "送出回答"}
-      </Button>
-      {choosing && body === "" ? <span className="decide-hint">每一題都要選一個</span> : null}
-      {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
-      <SendStatus pending={pending} error={error} />
     </div>
   );
 }
@@ -178,23 +180,24 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
           <Text>{parsed.rest}</Text>
         </details>
       ) : null}
-      <Textarea
-        aria-label={hasOptions ? "補充說明" : "回答"}
-        placeholder={hasOptions ? "補充說明" : "回答"}
-        value={extra}
-        onChange={(e) => setExtra(e.currentTarget.value)}
+      <AnswerBar
+        hasOptions={hasOptions}
+        note={extra}
+        onNote={setExtra}
+        submit={{
+          label: st.label ?? "送出回答",
+          disabled: pending || needChoice || body === "" || st.disabled,
+          onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
+        }}
+        hints={
+          <>
+            {needChoice ? <span className="decide-hint">要選一個</span> : null}
+            {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
+            <p className="decide-target">送出後會換成 {target}</p>
+            <SendStatus pending={pending} error={error} />
+          </>
+        }
       />
-      <Button
-        type="button"
-        disabled={pending || needChoice || body === "" || st.disabled}
-        onClick={() => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels })}
-      >
-        {st.label ?? "送出回答"}
-      </Button>
-      {needChoice ? <span className="decide-hint">要選一個</span> : null}
-      {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
-      <p className="decide-target">送出後會換成 {target}</p>
-      <SendStatus pending={pending} error={error} />
     </div>
   );
 }

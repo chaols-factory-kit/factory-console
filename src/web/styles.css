@@ -2560,6 +2560,33 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .spec-bar ~ .action-dock { position: static; }
+.answer-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--mantine-color-body);
+  border-top: 2px solid var(--mantine-color-default-border);
+}
+.answer-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.answer-bar-link {
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mantine-color-anchor);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
 .spec-tab-state { margin-left: 6px; font-size: 0.85em; }
 [role="tab"][disabled] { opacity: 0.5; cursor: not-allowed; }
 .round { margin: 6px 0; }
