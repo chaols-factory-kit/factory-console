@@ -23,8 +23,8 @@
   - 驗證站證據：電腦版主任務與子任務的左欄各一張畫面，加上點「子任務」的清單
   - _Requirements: 1.1, 1.2, 1.5, 3.9_
   - _Boundary: 電腦版接上_
-- [ ] 3. 手機版接上
-- [ ] 3.1 手機版傳種類並放子任務清單
+- [x] 3. 手機版接上
+- [x] 3.1 手機版傳種類並放子任務清單
   - `MobileTask.tsx` 呼叫 `taskSteps` 時傳 `taskKind(...)`
   - `initialStep` 用 `stepOfStation` 對到步驟
   - `StepContent` 選中「子任務」時放 `SubtaskList`（多收 `now`、`relations`）

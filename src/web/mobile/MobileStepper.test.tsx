@@ -62,7 +62,7 @@ function mk(number: number, over: Partial<Task> = {}): Task {
   } as Task;
 }
 
-// 走過分辨與規格、現在在實作的任務。
+// 走過分辨、現在在實作的一般（簡單）任務。
 function onImplement(number: number, over: Partial<Task> = {}): Task {
   const t = mk(number, over);
   t.line.stations = [
@@ -72,6 +72,9 @@ function onImplement(number: number, over: Partial<Task> = {}): Task {
   ] as never;
   return t;
 }
+
+// 走過規格就是主任務：實作、審查、驗證由子任務代表。
+const onImplementParent = onImplement;
 
 // 等你決定的審查關卡。
 function atReview(number: number): Task {
@@ -142,15 +145,62 @@ describe("initialStep", () => {
   });
 });
 
+describe("依種類列步驟（第 3 塊）", () => {
+  const parentProps = (): MobileTaskProps => {
+    const parent = onImplementParent(5);
+    const kid = mk(6);
+    const relations = loaded({ 5: rel({ children: [6] }), 6: rel({ parent: 5 }) });
+    return props(parent, { tasks: [parent, kid], relations });
+  };
+
+  it("主任務：沒有實作、審查、驗證，有子任務；預設選中子任務；內容有子任務清單", async () => {
+    const host = await render(<MobileTask {...parentProps()} />);
+    const keys = order(host);
+    expect(keys).toContain("subtasks");
+    expect(keys).not.toContain("implement");
+    expect(keys).not.toContain("review");
+    expect(keys).not.toContain("verify");
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+    expect(contentBox(host).querySelector('[data-block="subtask-list"]')).not.toBeNull();
+  });
+
+  it("主任務：點別的再點回子任務，內容不是空白", async () => {
+    const host = await render(<MobileTask {...parentProps()} />);
+    await click(stepBtn(host, "body"));
+    expect(contentBox(host).querySelector('[data-block="subtask-list"]')).toBeNull();
+    await click(stepBtn(host, "subtasks"));
+    expect(contentBox(host).querySelector('[data-block="subtask-list"]')).not.toBeNull();
+  });
+
+  it("子任務：沒有分辨與規格，有實作、審查、驗證", async () => {
+    const parent = onImplementParent(5);
+    const kid = mk(6);
+    const relations = loaded({ 5: rel({ children: [6] }), 6: rel({ parent: 5 }) });
+    const host = await render(<MobileTask {...props(kid, { tasks: [parent, kid], relations })} />);
+    const keys = order(host);
+    expect(keys).not.toContain("triage");
+    expect(keys).not.toContain("spec");
+    expect(keys.some((k) => k.startsWith("spec-"))).toBe(false);
+    expect(keys).toEqual(expect.arrayContaining(["body", "implement", "review", "verify", "ship"]));
+  });
+
+  it("initialStep：主任務的現在的站是實作時對到子任務", () => {
+    const t = onImplementParent(5);
+    const states = stationStates(t, null, []);
+    const steps = taskSteps(t, null, [mk(6)], null, "2026-01-10T09:30:00Z", "parent");
+    expect(initialStep(t, steps, states, "parent")).toBe("subtasks");
+  });
+});
+
 describe("步驟列", () => {
-  it("11 列：內文、七站、規格底下四步；最後一步帶 data-last；每列有圓點", async () => {
+  it("9 列（主任務）：內文、分辨、規格與底下四步、子任務、上線；最後一步帶 data-last；每列有圓點", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
     const steps = [...stepper(host).querySelectorAll<HTMLElement>("[role='listitem'].m-step")];
     const keys = steps.map((s) => s.dataset.step);
     expect(keys[0]).toBe("body");
     expect(keys.filter((k) => k?.startsWith("spec-"))).toHaveLength(4);
     expect(keys).toHaveLength(new Set(keys).size);
-    expect(keys).toHaveLength(11);
+    expect(keys).toHaveLength(9);
     expect(steps.every((s) => s.querySelector(".step-dot") !== null)).toBe(true);
     expect(steps.filter((s) => s.dataset.last === "true")).toEqual([steps.at(-1)]);
   });
@@ -166,22 +216,22 @@ describe("步驟列", () => {
 
   it("一進頁面剛好一站 aria-current，內容是那一站；按另一站換過去，列數與順序不變", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
-    expect(current(host)).toEqual(["m-step-implement"]);
-    expect(contentBox(host).getAttribute("aria-labelledby")).toBe("m-step-implement");
-    expect(contentBox(host).querySelector('[data-station-panel="implement"]')).not.toBeNull();
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+    expect(contentBox(host).getAttribute("aria-labelledby")).toBe("m-step-subtasks");
+    expect(contentBox(host).querySelector('[data-block="subtask-list"]')).not.toBeNull();
     const before = order(host);
     await click(stepBtn(host, "body"));
     expect(current(host)).toEqual(["m-step-body"]);
-    expect(contentBox(host).querySelector('[data-station-panel="implement"]')).toBeNull();
+    expect(contentBox(host).querySelector('[data-block="subtask-list"]')).toBeNull();
     expect(order(host)).toEqual(before);
-    expect(before).toHaveLength(11);
+    expect(before).toHaveLength(9);
   });
 
   it("按已選著的站不變", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
-    await click(stepBtn(host, "implement"));
-    expect(current(host)).toEqual(["m-step-implement"]);
-    expect(contentBox(host).querySelector('[data-station-panel="implement"]')).not.toBeNull();
+    await click(stepBtn(host, "subtasks"));
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+    expect(contentBox(host).querySelector('[data-block="subtask-list"]')).not.toBeNull();
   });
 
   it("被選著的按鈕 aria-current 並加粗；按鈕沒有 aria-expanded", async () => {
@@ -196,23 +246,30 @@ describe("步驟列", () => {
     const ship = stepBtn(host, "ship");
     expect(ship.getAttribute("aria-disabled")).toBe("true");
     await click(ship);
-    expect(current(host)).toEqual(["m-step-implement"]);
+    expect(current(host)).toEqual(["m-step-subtasks"]);
   });
 
-  it("沒被選著時，等你決定的圓點照樣有狀態標示", async () => {
+  it("沒被選著時，等你決定的圓點照樣有狀態標示（主任務的審查由子任務代表）", async () => {
     const host = await render(<MobileTask {...props(atReview(5))} />);
-    expect(current(host)).toEqual(["m-step-review"]);
-    await click(stepBtn(host, "implement"));
-    expect(current(host)).toEqual(["m-step-implement"]);
-    expect(stepBtn(host, "review").closest<HTMLElement>(".m-step")!.dataset.status).toBe("waiting");
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+    await click(stepBtn(host, "body"));
+    expect(current(host)).toEqual(["m-step-body"]);
+    expect(host.querySelector("#m-step-review")).toBeNull();
+    expect(stepBtn(host, "subtasks")).not.toBeNull();
   });
+
+  // 子任務有實作、審查、驗證。
+  const asChild = (t: Task): MobileTaskProps => {
+    const parent = mk(90);
+    return props(t, { tasks: [parent, t], relations: loaded({ 90: rel({ children: [t.number] }), [t.number]: rel({ parent: 90 }) }) });
+  };
 
   it("正在跑的圓點帶 running 狀態，工人失敗的帶 failed；樣式有外框", async () => {
-    const run = await render(<MobileTask {...props(onImplement(5))} />);
+    const run = await render(<MobileTask {...asChild(onImplement(5))} />);
     expect(stepBtn(run, "implement").closest<HTMLElement>(".m-step")!.dataset.status).toBe("running");
     const t = onImplement(6, { place: { box: "實作", state: "queued", since: "2026-01-10T09:00:00Z" } } as never);
     (t.line.stations[2] as never as { trace: unknown }).trace = { rounds: [{ started_at: "2026-01-10T09:00:00Z", result: "failure" }] };
-    const bad = await render(<MobileTask {...props(t)} />);
+    const bad = await render(<MobileTask {...asChild(t)} />);
     expect(stepBtn(bad, "implement").closest<HTMLElement>(".m-step")!.dataset.status).toBe("failed");
     const css = readFileSync("src/web/styles.css", "utf8");
     expect(css).toMatch(/\.step-tab\[data-status="running"\] \.step-dot\s*\{[^}]*box-shadow/);
@@ -241,8 +298,7 @@ describe("各站內容與留言", () => {
     const host = await render(<MobileTask {...props(t, { specs: [{ name: "feat", issue: 5 }] })} />);
     const marks: Record<string, string> = {
       triage: '[data-station-panel="triage"]',
-      implement: '[data-station-panel="implement"]',
-      review: '[data-block="risk-note"]',
+      subtasks: '[data-block="subtask-list"]',
     };
     for (const [key, sel] of Object.entries(marks)) {
       await click(stepBtn(host, key));
@@ -343,7 +399,7 @@ describe("等你決定的那一站的關卡頁按鈕", () => {
 
   it("不是等你決定的站沒有按鈕", async () => {
     const host = await render(<MobileTask {...props(atReview(5))} />);
-    await click(stepBtn(host, "implement"));
+    await click(stepBtn(host, "triage"));
     expect(host.querySelector("a.m-step-go")).toBeNull();
   });
 
@@ -375,10 +431,10 @@ describe("請求預算", () => {
     const base = count();
     await click(stepBtn(host, "body"));
     expect(count()).toBe(base);
-    await click(stepBtn(host, "implement"));
+    await click(stepBtn(host, "subtasks"));
     await click(stepBtn(host, "body"));
     const afterImpl = count();
-    await click(stepBtn(host, "implement"));
+    await click(stepBtn(host, "subtasks"));
     expect(count()).toBe(afterImpl);
   });
 });

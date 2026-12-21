@@ -17,7 +17,9 @@ import { ReadingToc, TOC_STEPS } from "../task/ReadingToc.tsx";
 import { Body } from "../task/stations/Body.tsx";
 import { stationOfStep } from "../task/stepHref.ts";
 import { useReadingToc } from "../task/useReadingToc.ts";
-import type { Step, StepKey } from "../task/steps.ts";
+import { stepOfStation, type Step, type StepKey } from "../task/steps.ts";
+import { SubtaskList } from "../task/SubtaskList.tsx";
+import type { TaskKind } from "../task/taskKind.ts";
 import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
 
 // 手機任務頁的直步驟列（specs/mobile-task-page-subtract 第 2 塊）。
@@ -29,9 +31,9 @@ type States = ReturnType<typeof stationStates>;
 // 一進頁面選著哪一站：已關閉是上線；否則等你決定的站，沒有就現在的站。
 // 已關閉的任務清單裡是精簡版，上線站還沒走到，所以不看它能不能展開（完整版讀到就能）。
 // 其他情況挑到的步驟不能展開就退到內文。
-export function initialStep(task: Task, steps: Step[], states: States): StepKey {
+export function initialStep(task: Task, steps: Step[], states: States, kind: TaskKind = "unknown"): StepKey {
   if (task.state === "closed") return "ship";
-  const key: StepKey = states.stations.find((s) => s.status === "waiting")?.key ?? states.current;
+  const key: StepKey = stepOfStation(kind, states.stations.find((s) => s.status === "waiting")?.key ?? states.current);
   return steps.find((s) => s.key === key)?.selectable === true ? key : "body";
 }
 
@@ -77,10 +79,12 @@ export interface StepContentProps {
   repo: string;
   specs: SpecRef[];
   selected: StepKey;
+  // 子任務清單用。
+  now: string;
 }
 
 // 被選著那一站的內容。在 stepper 之下，不在 stepper 裡。
-export function StepContent({ task, states, relation, repo, specs, selected }: StepContentProps): ReactNode {
+export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected, now }: StepContentProps): ReactNode {
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, selected);
   // 讀取結果存在 ref：換站再換回來不重讀。
@@ -90,6 +94,17 @@ export function StepContent({ task, states, relation, repo, specs, selected }: S
 
   const content = (key: StepKey): ReactNode => {
     if (key === "body") return <Body task={task} relation={relation} />;
+    if (key === "subtasks") {
+      const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : [];
+      // 現在等你決定的站是實作、審查、驗證時，接決定連結。
+      const gate = waitingKey !== null && stepOfStation("parent", waitingKey) === "subtasks";
+      return (
+        <>
+          <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
+          {gate ? <GateLink task={task} specs={specs} /> : null}
+        </>
+      );
+    }
     const station = stationOfStep(key);
     if (station === null) return null;
     // 規格底下四步只放規格連結，不是關卡，也不放留言。
