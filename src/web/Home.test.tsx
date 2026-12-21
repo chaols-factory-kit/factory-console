@@ -542,6 +542,20 @@ describe("產線圖的展開鈕", () => {
     }
   });
 
+  it("待核准零筆的關卡框帶 --span（2、2、3），產線與暫停的零筆框不帶", async () => {
+    const at = (n: number, box: Box) => ({ ...open[0]!, number: n, place: { ...open[0]!.place!, box } });
+    const a = await mountMap([at(9501, "實作"), at(9502, "待補充"), at(9503, "規格關卡")]);
+    expect(boxEl(a.host, "審查關卡").style.getPropertyValue("--span")).toBe("2");
+    expect(boxEl(a.host, "驗證關卡").style.getPropertyValue("--span")).toBe("3");
+    const b = await mountMap([at(9501, "實作"), at(9502, "待補充"), at(9504, "驗證關卡")]);
+    expect(boxEl(b.host, "規格關卡").style.getPropertyValue("--span")).toBe("2");
+    for (const box of ["分辨", "規格", "審查", "待裁決", "不處理", "異常"] as const) {
+      const el = boxEl(a.host, box);
+      expect(el.hasAttribute("data-empty"), box).toBe(true);
+      expect(el.style.getPropertyValue("--span"), box).toBe("");
+    }
+  });
+
   it("按零筆的框（有任務的帶、空帶）仍呼叫 onPick", async () => {
     const one = await mountMap([{ ...open[0]!, number: 9500, place: { ...open[0]!.place!, box: "實作" } }]);
     const sameRow = CELLS.find((c) => c.box === "實作")!.row;
