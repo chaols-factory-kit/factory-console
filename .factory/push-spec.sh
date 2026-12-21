@@ -14,6 +14,7 @@
 #   2. 確認在 spec/<issue> 上（派工開的 worktree），而且本機沒有還沒推的 commit。有就停。
 #      design 寫出來之後，先跟別的規格比對要改的檔案（spec-overlap.py，腳手架 #223）。有重疊而還沒寫怎麼處理就停。
 #      基準上那一份 spec.json 的 issue 是別的任務，也停：做完的規格再改要另開目錄（腳手架 #243）。
+#      別的目錄的 spec.json 也是這一筆的 issue，也停：一筆任務只有一份規格（腳手架 #301）。
 #   3. 有 --remove 就刪掉 ui/ 底下那幾個檔案。只准 ui/，不准別的。
 #   4. 有改動才蓋 spec.json 的 updated_at。工人沒有時鐘，它寫的時間是猜的。
 #   5. 只 commit specs/<feature>/，連同 ui/ 底下的畫面方案。暫存區裡別的東西原樣留著。
@@ -97,6 +98,26 @@ except ValueError:
 ' || true)
 if [[ -n $owner && $owner != "$issue" ]]; then
   fail "$dir 是 #$owner 的規格，這一筆是 #$issue。不接手別的任務的規格：另開一個目錄，requirements 寫明改的是 $dir。沒推，什麼都沒動"
+fi
+
+# 一筆任務只有一份規格（腳手架 #301）。工作目錄是 spec/<issue> 合過預設分支的樣子，兩邊的規格都在。
+# 兩份同一個 issue，讀規格的程式只能猜要用哪一份。規格站拿不到 rm，改名做不到，所以接著舊的那一份寫。
+twin=$(python3 - "$dir" "$issue" <<'PY'
+import json, sys
+from pathlib import Path
+mine, issue = Path(sys.argv[1]).resolve(), int(sys.argv[2])
+for p in sorted(Path("specs").glob("*/spec.json")):
+    if p.parent.resolve() == mine:
+        continue
+    try:
+        if json.loads(p.read_text(encoding="utf-8")).get("issue") == issue:
+            print(p.parent)
+    except (OSError, ValueError):
+        pass
+PY
+)
+if [[ -n $twin ]]; then
+  fail "#$issue 已經有規格：$(echo $twin)。一筆任務只有一份規格，接著那一份寫，不要另開 $dir。沒推，什麼都沒動"
 fi
 
 # 三道核准完，開 PR 到預設分支。已經開著就不開。派工合併它（腳手架 #172）。
