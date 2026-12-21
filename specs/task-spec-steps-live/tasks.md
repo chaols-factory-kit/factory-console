@@ -36,13 +36,13 @@
   - _Requirements: 4.1_
   - _Boundary: 規格重讀_
 
-- [ ] 3. 正在寫的那一份的執行紀錄
-- [ ] 3.1 `pickLog` 與 `FULL_LOG_MAX_CALLS`
+- [x] 3. 正在寫的那一份的執行紀錄
+- [x] 3.1 `pickLog` 與 `FULL_LOG_MAX_CALLS`
   - 新增 `src/web/task/run/liveLog.ts`：動作數不超過上限回整份，超過回最近動作並帶說明
   - 可觀察完成狀態：測試涵蓋 0 個、200 個、201 個、`live` 沒有、`live` 失敗；200 個動作整份重畫的時間有一條寬鬆的上限測試，量到的數字寫進「偏離原計畫」
   - _Requirements: 5.4, 5.5_
   - _Boundary: 正在寫的那一份的執行紀錄_
-- [ ] 3.2 `Spec` 在正在寫的那一份放執行紀錄
+- [x] 3.2 `Spec` 在正在寫的那一份放執行紀錄
   - 正在寫：取自 `share.live`，沒有時寫「讀取中」，失敗時寫原因，框一定畫出來，不另外發請求
   - 寫好了：照舊放規格內容，不放執行紀錄
   - 可觀察完成狀態：`Spec.test.tsx` 對正在寫、寫好了、`live` 沒有、`live` 失敗各有一條；測試中的請求數與沒有這個功能時相同
@@ -55,6 +55,9 @@
 - 1.2：四格的新規則只套在任務頁（`specTitle`）。手機版沒有傳 `specTitle`，照舊四份都能點，沒動。
 - 1.2：現有 `TaskPage.test.tsx` 有四條測試沒給規格就預期規格格能點，現在讀不到不能點，所以那四條改成傳讀到的規格。
 - 1.3：`writingStep` 多收一個選填的 `task`，規格讀不到而規格站在跑時回需求。
+- 3.1：200 個動作整份重畫量到約 17 毫秒（測試環境、`Spec.live.test.tsx`），上限寫死 1000 毫秒，只擋數量級的退步。`FULL_LOG_MAX_CALLS` 維持 200，不調。
+- 3.1：退回時放的最近動作數 `RECENT_CALLS` 設 5，與分辨站一致，但在 `liveLog.ts` 另外定義一份，沒有動 `runningLog.ts`。
+- 3.2：`Spec` 多收 `writing` 與 `share`。`writing` 由 `TaskPage` 算：選中的那一份就是 `writingStep` 且規格站在跑或待派工。
 
 ## 跟別的規格重疊
 
