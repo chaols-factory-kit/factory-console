@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>分辨中欄：正在跑放整份執行紀錄</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--red:light-dark(#c92a2a,#ff8787)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.9 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+button{font:inherit;color:inherit}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:2px 10px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;cursor:pointer}
+.seg [aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
+main{max-width:760px;margin:16px auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:28px 24px 40px}
+h2{font-size:21px;line-height:1.5;margin:1.2em 0 .4em}
+p{margin:0 0 1.1em}
+.dim{color:var(--dim)}
+.kw{display:inline;padding:1px 6px;margin:0 2px;border:1px solid var(--line);border-radius:999px;background:var(--soft);white-space:nowrap}
+.log{border:1px solid var(--line);border-radius:6px;max-height:420px;overflow:auto}
+.step{display:grid;grid-template-columns:1fr 7em;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.6}
+.step:last-child{border-bottom:0}
+.step code{display:block;font-size:14px;overflow-wrap:anywhere}
+.step .side{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.step.bad{color:var(--red)}
+.new{background:light-dark(#e7f1fb,#25323f)}
+.empty{border:1px dashed var(--line);border-radius:6px;padding:12px;color:var(--dim)}
+</style></head><body>
+<header>
+<h1>分辨站正在跑：中欄放整份執行紀錄（方案：假資料，按鈕切情境）</h1>
+<div class="seg" id="seg"></div>
+</header>
+<main id="c"></main>
+<script>{
+const kw='<span class="kw">分辨站</span>';
+const one=(n,t,bad)=>`<div class="step${bad?' bad':''}"><div><b>${n}</b><code>${t}</code></div><div class="side">1.2k</div></div>`;
+const calls=[["讀","SPEC.md"],["指令","gh issue view 2301 --json body,labels,comments"],["讀","CONTEXT.md"],["讀",".factory/security.md"],["指令","gh label list"],["讀","docs/owner-leanings.md"]];
+const mk=(n,withNew)=>Array.from({length:n},(_,i)=>{const [a,b]=calls[i%calls.length];const long=i%7===3?b+" "+"--very-long-argument-".repeat(6):b;return one(a,i+1+" "+long,false).replace('class="step"',withNew&&i>=n-2?'class="step new"':'class="step"')}).join("");
+const head=`<p class="dim">${kw}平常跑 4 分鐘。到目前為止用了 18.2k token。</p>`;
+const V=[
+["剛開始（還沒有動作）",head+`<h2>這一輪的執行紀錄</h2><div class="empty">這一輪還沒有動作。工人起來之後，動作會一行一行接在這裡。</div>`],
+["跑了一下（5 個動作）",head+`<h2>這一輪的執行紀錄</h2><div class="log">${mk(5,true)}</div><p class="dim">每 5 秒接上新的動作。藍底是剛接上的。</p>`],
+["動作很多（300 個）",head+`<h2>這一輪的執行紀錄</h2><div class="log">${mk(300,true)}</div><p class="dim">每 5 秒接上新的動作。清單固定高度，在框裡捲動。</p>`],
+["讀取失敗",head+`<h2>這一輪的執行紀錄</h2><p role="alert" style="color:var(--red)">讀取失敗：連不上。5 秒後再試。</p>`],
+["退回的樣子：最近的動作（太慢才用）",head+`<h2>最近的動作</h2><div class="log">${mk(5,true)}</div><p class="dim">只放最近 5 個。想看全部，點右欄那一輪。</p>`]
+];
+const seg=document.getElementById("seg"),c=document.getElementById("c");
+seg.innerHTML=V.map((v,i)=>`<button type="button" data-i="${i}">${v[0]}</button>`).join("");
+const show=i=>{c.innerHTML=V[i][1];for(const b of seg.children)b.setAttribute("aria-pressed",b.dataset.i==i)};
+seg.onclick=e=>{if(e.target.dataset.i!=null)show(+e.target.dataset.i)};show(1);
+}</script></body></html>
