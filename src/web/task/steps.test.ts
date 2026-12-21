@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../../shared/model.ts";
-import { clickable, taskSteps, type StepStatus } from "./steps.ts";
+import { clickable, stepOfStation, taskSteps, type StepStatus } from "./steps.ts";
 import { stationStates } from "../../shared/task-stations.ts";
 import { taskKind } from "./taskKind.ts";
 
@@ -107,7 +107,7 @@ describe("taskSteps：七種狀態各一個案例", () => {
 describe("taskSteps：其他規則", () => {
   it("同一時間最多一步是 running", () => {
     const t = task({ visited: ["分辨", "規格", "實作"], current: "實作", box: "實作", state: "running" });
-    const n = taskSteps(t, null, [], null, NOW).filter((s) => s.status === ("running" as StepStatus)).length;
+    const n = taskSteps(t, null, [], null, NOW, "unknown").filter((s) => s.status === ("running" as StepStatus)).length;
     expect(n).toBe(1);
     const t2 = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", state: "running" });
     const steps = taskSteps(t2, null, [], withUi, NOW);
@@ -301,7 +301,7 @@ describe("taskSteps：依任務種類列步驟", () => {
     const steps = taskSteps(t, null, [kid(true), kid(false)], withUi, NOW);
     expect(keys(steps)).toEqual(["body", "triage", "spec", "subtasks", "ship"]);
     expect(stepOf(steps, "subtasks").selectable).toBe(true);
-    expect(stepOf(steps, "subtasks").note).toBe("子任務 1／2");
+    expect(stepOf(steps, "subtasks").note).toBe("待派工，1／2");
   });
   it("子任務：內文、實作、審查、驗證、上線", () => {
     const t = task({ visited: ["實作"], current: "實作", box: "實作" });
@@ -318,12 +318,64 @@ describe("taskSteps：依任務種類列步驟", () => {
     const t = task({ visited: ["分辨"], current: "分辨", box: "分辨" });
     expect(keys(taskSteps(t, null, [], null, NOW))).toEqual(["body", "triage", "spec", "implement", "review", "verify", "ship"]);
   });
-  it("走過的步驟一律列", () => {
-    const t = task({ visited: ["分辨", "規格", "實作"], current: "實作", box: "實作", awaiting_children: true });
-    const steps = taskSteps(t, null, [kid(false)], withUi, NOW);
-    expect(keys(steps)).toContain("implement");
-    const child = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
-    expect(keys(taskSteps(child, { number: 9 } as Task, [], null, NOW))).toContain("triage");
+  it("主任務：line 把實作算成走過，仍沒有實作、審查、驗證", () => {
+    const t = task({ visited: ["分辨", "規格", "實作", "審查", "驗證"], current: "實作", box: "實作", awaiting_children: true });
+    const ks = keys(taskSteps(t, null, [kid(false)], withUi, NOW, "parent"));
+    for (const k of ["implement", "review", "verify"]) expect(ks).not.toContain(k);
+    expect(ks).toContain("subtasks");
+  });
+  it("子任務：line 把分辨、規格算成走過，仍沒有分辨與規格", () => {
+    const child = task({ visited: ["分辨", "規格", "實作"], current: "實作", box: "實作" });
+    const ks = keys(taskSteps(child, { number: 9 } as Task, [], null, NOW, "child"));
+    expect(ks).not.toContain("triage");
+    expect(ks).not.toContain("spec");
+    expect(ks).toContain("implement");
+  });
+  it("simple 與 unknown：走過的與現在的照舊列", () => {
+    const t = task({ visited: ["分辨", "規格", "實作"], current: "實作", box: "實作" });
+    for (const kind of ["simple", "unknown"] as const)
+      expect(keys(taskSteps(t, null, [], null, NOW, kind))).toEqual(["body", "triage", "spec", "implement", "review", "verify", "ship"]);
+  });
+});
+
+describe("stepOfStation", () => {
+  it("主任務的實作、審查、驗證對到子任務，其他對到自己", () => {
+    for (const k of ["implement", "review", "verify"] as const) expect(stepOfStation("parent", k)).toBe("subtasks");
+    expect(stepOfStation("parent", "spec")).toBe("spec");
+    expect(stepOfStation("parent", "ship")).toBe("ship");
+    for (const kind of ["child", "simple", "unknown"] as const) expect(stepOfStation(kind, "implement")).toBe("implement");
+  });
+});
+
+describe("subtasksStep：五種狀態", () => {
+  const parent = task({ visited: ["分辨", "規格"], current: "規格", box: "規格", awaiting_children: true });
+  const sub = (kids: Task[]) => stepOf(taskSteps(parent, null, kids, withUi, NOW, "parent"), "subtasks");
+  const waitingKid = (): Task => task({ visited: ["分辨", "規格"], current: "規格", box: "規格關卡", state: "waiting" });
+  const failedKid = (): Task => task({ visited: ["分辨", "實作"], current: "實作", box: "實作", state: "queued", traceFail: "實作" });
+
+  it("待決定", () => {
+    expect(sub([kid(true), waitingKid(), kid(false)])).toMatchObject({ status: "waiting", note: "待決定，1／3" });
+  });
+  it("工人失敗", () => {
+    expect(sub([kid(true), failedKid()])).toMatchObject({ status: "failed", note: "工人失敗，1／2" });
+  });
+  it("進行中", () => {
+    expect(sub([kid(true), kid(false, true), kid(false)])).toMatchObject({ status: "running", note: "進行中，1／3" });
+  });
+  it("完成", () => {
+    expect(sub([kid(true), kid(true)])).toMatchObject({ status: "walked", note: "完成，2／2" });
+  });
+  it("待派工", () => {
+    expect(sub([kid(false), kid(false)])).toMatchObject({ status: "queued", note: "待派工，0／2" });
+  });
+  it("同時有待決定與工人失敗，只回待決定", () => {
+    expect(sub([failedKid(), waitingKid()]).status).toBe("waiting");
+  });
+  it("kids 是空的：note 空字串，不是完成，仍可點", () => {
+    const s = sub([]);
+    expect(s.note).toBe("");
+    expect(s.status).not.toBe("walked");
+    expect(s.selectable).toBe(true);
   });
 });
 
