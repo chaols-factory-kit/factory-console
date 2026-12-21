@@ -1,7 +1,7 @@
 # 實作任務 — pipeline-map-gate-ratio
 
-- [ ] 1. 關卡欄位與寬度上限
-- [ ] 1.1 改版面表、零筆框上限與測試
+- [x] 1. 關卡欄位與寬度上限
+- [x] 1.1 改版面表、零筆框上限與測試
   - `layout.ts` 的 `CELLS`：規格關卡 col 1 span 2、審查關卡 col 3 span 2、驗證關卡 col 5 span 3；更新檔頭說明
   - `PipelineMap.tsx`：零筆的框在 `cell.row` 是 `top` 時帶 `--span`；其餘零筆框不帶
   - `styles.css`：`.map-box[data-empty]` 桌面 `max-width` 改成 `(100% - 48px) / 7 * var(--span, 1) + (var(--span, 1) - 1) * 8px`；手機規則不動
