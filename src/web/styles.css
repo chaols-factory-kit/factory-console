@@ -2982,13 +2982,13 @@ a.waiting-card:focus-visible {
 .map-box[data-empty] .box-name {
   writing-mode: vertical-rl;
 }
-/* 桌面：有任務的框先拿寬度，剩下的才流到零筆的框（成長力千分之一），每框最多一欄寬。
+/* 桌面：有任務的框先拿寬度，剩下的才流到零筆的框（成長力千分之一），每框最多一欄寬；待核准的關卡框帶 --span，最多 span 欄寬。
    48px 是七欄版面六個 8px 間距。 */
 @media (min-width: 520px) {
   .map-box[data-empty] {
     flex: 0.001 1 40px;
     min-width: 40px;
-    max-width: calc((100% - 48px) / 7);
+    max-width: calc((100% - 48px) / 7 * var(--span, 1) + (var(--span, 1) - 1) * 8px);
     container-type: inline-size;
   }
 }

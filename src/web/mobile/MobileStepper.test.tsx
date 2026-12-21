@@ -126,7 +126,7 @@ beforeEach(() => {
 describe("initialStep", () => {
   const pick = (t: Task): string => {
     const states = stationStates(t, null, []);
-    return initialStep(t, taskSteps(t, null, [], null, "2026-01-10T09:30:00Z"), states);
+    return initialStep(t, taskSteps(t, null, [], null, "2026-01-10T09:30:00Z", "unknown"), states);
   };
 
   it("等你決定的站優先", () => {

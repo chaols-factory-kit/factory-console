@@ -5,6 +5,8 @@ import { MermaidBlock } from "./docs/MermaidBlock.tsx";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
 import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
 import { headingId } from "./docs/titles.ts";
+import { useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
+import { taskNumberOfHref } from "./taskDrawer/taskLink.ts";
 
 // 任務內文、留言、風險說明、證據都經這裡畫。
 // react-markdown 只轉排版，不開原始 HTML，所以 <script> 不會進 DOM。
@@ -217,23 +219,11 @@ export function Text({
           },
           a: ({ href, children: kids, ...rest }) => {
             const url = typeof href === "string" ? href : "";
-            if (url.startsWith("#")) {
-              const { node: _node, ...attrs } = rest as Record<string, unknown>;
-              return (
-                <a {...attrs} href={url}>
-                  {kids}
-                </a>
-              );
-            }
-            const internal = url.startsWith("/api/pulls/");
-            return (
-              <a href={url} rel="noreferrer noopener" {...(internal ? {} : { target: "_blank" })}>
-                {kids}
-              </a>
-            );
+            if (taskLinks) return <TaskAwareLink url={url} attrs={rest}>{kids}</TaskAwareLink>;
+            return plainLink(url, rest, kids);
           },
   };
-  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix]);
+  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix, taskLinks]);
   return (
     <div className="text">
       <Markdown
@@ -244,5 +234,44 @@ export function Text({
         {children}
       </Markdown>
     </div>
+  );
+}
+
+// 認得出任務連結（且有抽屜）才攔截；沒有修飾鍵、滑鼠左鍵才開抽屜，其餘放行照舊。
+function TaskAwareLink({ url, attrs, children: kids }: { url: string; attrs: Record<string, unknown>; children?: ReactNode }): ReactNode {
+  const drawer = useTaskDrawer();
+  const n = drawer === null ? null : taskNumberOfHref(url, drawer.repo);
+  if (drawer === null || n === null) return plainLink(url, attrs, kids);
+  const { node: _node, ...rest } = attrs;
+  return (
+    <a
+      {...rest}
+      href={url}
+      {...(url.startsWith("#") ? {} : { rel: "noreferrer noopener", target: "_blank" })}
+      onClick={(e) => {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+        e.preventDefault();
+        drawer.open(n, e.currentTarget);
+      }}
+    >
+      {kids}
+    </a>
+  );
+}
+
+function plainLink(url: string, rest: Record<string, unknown>, kids: ReactNode): ReactNode {
+  if (url.startsWith("#")) {
+    const { node: _node, ...attrs } = rest;
+    return (
+      <a {...attrs} href={url}>
+        {kids}
+      </a>
+    );
+  }
+  const internal = url.startsWith("/api/pulls/");
+  return (
+    <a href={url} rel="noreferrer noopener" {...(internal ? {} : { target: "_blank" })}>
+      {kids}
+    </a>
   );
 }

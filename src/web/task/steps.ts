@@ -2,7 +2,7 @@ import type { SpecFeature, Task } from "../../shared/model.ts";
 import { keyOfStation, stationStates, type StationKey, type StationState } from "../../shared/task-stations.ts";
 import { gateStates } from "../specs/ApprovalBar.tsx";
 import { specStationActive } from "./specStep.ts";
-import { taskKind, visitedStations, type TaskKind } from "./taskKind.ts";
+import { taskKind, type TaskKind } from "./taskKind.ts";
 
 // 任務頁左欄的步驟。純函式，沒有副作用（specs/task-three-columns/design.md 6.1）。
 
@@ -74,9 +74,9 @@ function workerFailed(task: Task, key: StationKey): boolean {
 const BY_CHILDREN: readonly StationKey[] = ["implement", "review", "verify"];
 const CHILD_SKIPS: readonly StationKey[] = ["triage", "spec"];
 
-// 這一種任務本來沒有的步驟。走過的、現在在的、等你決定的一律列。
-function leftOut(kind: TaskKind, key: StationKey, s: StationState, visited: Set<StationKey>): boolean {
-  if (visited.has(key) || s.status === "current" || s.status === "waiting") return false;
+// 這一種任務本來沒有的步驟。一律不列，不看走過、現在在、等你決定。
+// 主任務的實作、審查、驗證由「子任務」那一格代表。
+function leftOut(kind: TaskKind, key: StationKey): boolean {
   if (kind === "parent") return BY_CHILDREN.includes(key);
   if (kind === "child") return CHILD_SKIPS.includes(key);
   return false;
@@ -132,10 +132,29 @@ function specDocSteps(task: Task, spec: SpecState, now: string): Step[] {
   });
 }
 
+// 「子任務」那一格的狀態（specs/left-column-by-kind/design.md 6.1）。
+// 順位：待決定、工人失敗、進行中、完成、待派工。子任務是空的時不寫狀態、不算完成。
 function subtasksStep(kids: Task[]): Step {
-  const done = kids.filter((k) => k.state === "closed").length;
-  const note = kids.length === 0 ? "" : `子任務 ${done}／${kids.length}`;
-  return { key: "subtasks", status: "walked", note, selectable: true, round: null, redo: false };
+  const base = { key: "subtasks", selectable: true, round: null, redo: false } as const;
+  if (kids.length === 0) return { ...base, status: "ahead", note: "" };
+  const open = kids.filter((k) => k.state !== "closed");
+  const done = kids.length - open.length;
+  const waiting = open.some((k) => stationStates(k, null, []).stations.some((s) => s.status === "waiting"));
+  const failed = open.some((k) => k.place?.state !== "running" && workerFailed(k, stationStates(k, null, []).current));
+  const running = open.some((k) => k.place?.state === "running");
+  let status: StepStatus;
+  let head: string;
+  if (waiting) [status, head] = ["waiting", "待決定"];
+  else if (failed) [status, head] = ["failed", "工人失敗"];
+  else if (running) [status, head] = ["running", "進行中"];
+  else if (open.length === 0) [status, head] = ["walked", "完成"];
+  else [status, head] = ["queued", "待派工"];
+  return { ...base, status, note: `${head}，${done}／${kids.length}` };
+}
+
+// 現在的站對到左欄的哪一步。主任務沒有實作、審查、驗證，這三站由「子任務」代表。
+export function stepOfStation(kind: TaskKind, key: StationKey): StepKey {
+  return kind === "parent" && BY_CHILDREN.includes(key) ? "subtasks" : key;
 }
 
 export function taskSteps(
@@ -147,7 +166,6 @@ export function taskSteps(
   kind: TaskKind = taskKind(task, parent, kids),
   opts: { specTitle?: boolean } = {},
 ): Step[] {
-  const visited = visitedStations(task);
   const out: Step[] = [{ key: "body", status: "walked", note: "", selectable: true, round: null, redo: false }];
   let subtasksAdded = false;
   for (const s of stationStates(task, parent, kids).stations) {
@@ -155,7 +173,7 @@ export function taskSteps(
       out.push(subtasksStep(kids));
       subtasksAdded = true;
     }
-    if (leftOut(kind, s.key, s, visited)) continue;
+    if (leftOut(kind, s.key)) continue;
     let status: StepStatus;
     if (s.status === "current") {
       if (task.place?.state === "running") status = "running";

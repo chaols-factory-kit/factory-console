@@ -101,7 +101,7 @@ const pathOf = (url: string): string => url.split("#")[0]!.split("?")[0]!;
 
 describe("主任務三站的請求預算", () => {
   it("換實作、審查、驗證：同一份清單，換站之後沒有新請求，/api/poll 只有一個", async () => {
-    window.location.hash = `#/task/${P}/implement`;
+    window.location.hash = `#/task/${P}/subtasks`;
     const counts: Record<string, number> = {};
     vi.stubGlobal("fetch", async (input: unknown) => {
       const path = pathOf(String(input));
@@ -130,14 +130,18 @@ describe("主任務三站的請求預算", () => {
     });
     const listHtml = (): string => document.querySelector('[data-block="subtask-list"]')?.innerHTML ?? "";
     const first = listHtml();
-    expect(first, "實作站沒有畫出子任務清單").toContain("#/task/8");
+    expect(first, "子任務沒有畫出清單").toContain("#/task/8");
     const before = Object.values(counts).reduce((a, b) => a + b, 0);
-    for (const station of ["review", "verify", "implement"]) {
-      const tab = document.querySelector<HTMLElement>(`[role="tab"][data-station="${station}"]`);
-      expect(tab, `找不到站「${station}」`).toBeTruthy();
-      await act(async () => tab!.click());
-      expect(listHtml(), `${station} 的清單與實作不同`).toBe(first);
+    const stepTab = (key: string): HTMLElement => {
+      const tab = document.querySelector<HTMLElement>(`[role="tab"][data-step="${key}"]`);
+      expect(tab, `找不到步驟「${key}」`).toBeTruthy();
+      return tab!;
+    };
+    // 主任務沒有實作、審查、驗證，三站都是「子任務」那一格：離開再回來，清單相同、沒有新請求。
+    for (const key of ["body", "subtasks", "triage", "subtasks"]) {
+      await act(async () => stepTab(key).click());
     }
+    expect(listHtml(), "回到子任務的清單不同").toBe(first);
     const after = Object.values(counts).reduce((a, b) => a + b, 0);
     expect(after - before, JSON.stringify(counts)).toBe(0);
     expect(counts["/api/poll"] ?? 0).toBeLessThanOrEqual(1);

@@ -24,7 +24,7 @@ function Deployed({ task }: { task: Task }): ReactNode {
         {station === undefined || !station.visited ? (
           <MText>{station?.not_visited_note ?? "還沒上線"}</MText>
         ) : (
-          comments.map((c, i) => <Text key={`${i}-${c.body.slice(0, 20)}`}>{c.body}</Text>)
+          comments.map((c, i) => <Text key={`${i}-${c.body.slice(0, 20)}`} taskLinks>{c.body}</Text>)
         )}
       </Card>
     </section>
