@@ -15,6 +15,8 @@ export interface EvidenceRef {
   kind: "image" | "video";
   // 檔名，照顯示，不改寫
   name: string;
+  // 錄影同資料夾的截圖，跟 path 同一種寫法。只有錄影可能有
+  poster?: string;
 }
 
 export interface UpdateLogItem {
