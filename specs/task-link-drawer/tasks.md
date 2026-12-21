@@ -1,28 +1,29 @@
 # 實作任務 — task-link-drawer
 
-- [ ] 1. 連結與抽屜骨架
-- [ ] 1.1 判斷任務連結
+- [x] 1. 連結與抽屜骨架
+- [x] 1.1 判斷任務連結
   - 新增 `src/web/taskDrawer/taskLink.ts`，匯出 `taskNumberOfHref(href, repo)`，規則照 design 第 6 節
   - 可觀察完成狀態：單元測試涵蓋 `#/task/N`、`#/m/task/N`、同 repo 的 `…/issues/N`、別的 repo、`/pull/N`、編號 `0`、`007`、十位數、`repo` 是空字串；每一種的回傳值與 design 表一致
   - _Requirements: 1.3, 1.4_
   - _Boundary: 連結與抽屜骨架_
-- [ ] 1.2 抽屜狀態
+- [x] 1.2 抽屜狀態
   - 新增 `TaskDrawerContext.tsx`：`stack`、`open`、`back`、`close`、`canBack`；沒有 Provider 時 `useTaskDrawer()` 回 `null`
   - 可觀察完成狀態：測試顯示 `open` 同一筆不重複進堆疊、`back` 一次退一步、只剩一筆時 `canBack` 為假、`close` 之後再 `open` 從新的一筆開始、沒有 Provider 時回 `null`
   - _Requirements: 1.1, 2.6, 3.1, 3.2, 3.3, 3.4_
   - _Boundary: 連結與抽屜骨架_
-- [ ] 1.3 抽屜外殼與內容
+- [x] 1.3 抽屜外殼與內容
   - 新增 `TaskLinkDrawer.tsx`、`TaskLinkDrawer.module.css`、`DrawerTask.tsx`；標頭一列（上一筆、編號、標題、開整頁、關閉）、Esc、滑入動畫與減少動態；`DrawerTask` 先直接畫 `TaskPage`，有自己的 `ReadyRegistry`
   - 在 `App.tsx` 外層包 Provider、掛抽屜；`TaskRoute` 與 `DrawerTask` 共用的部分抽成同一個函式
   - 可觀察完成狀態：測試顯示標頭五樣都在；極長標題被截斷、`title` 是全文、關閉鈕仍在；Esc 與關閉鈕關掉抽屜；開整頁把網址換成 `#/task/N` 並關掉抽屜；底下那一頁輸入框的字，在開關抽屜之後還在；`stack` 空時整個抽屜不在 DOM 裡
   - _Requirements: 1.1, 2.1, 2.2, 2.4, 2.6, 3.2, 3.3_
   - _Boundary: 連結與抽屜骨架_
-- [ ] 1.4 連結接線
+  - _偏離原計畫：design 第 6 節的 `TaskLinkDrawer` props 列了 `onReread`，這一塊沒有用到它（它是塊 2「找不到」重試才接），所以沒有傳。塊 2 補上。_
+- [x] 1.4 連結接線
   - `Text.tsx` 的 `a` 元件：`taskLinks` 開著且有 Provider 時，認得任務連結就攔截；`Ship.tsx`、`StationPanel.tsx`、`MobileAnswer.tsx` 的留言與內文加 `taskLinks`
   - 可觀察完成狀態：測試顯示 `#123` 與同 repo 完整網址點了呼叫 `open`；Ctrl、Cmd、Shift、Alt、滑鼠中鍵不呼叫；別的 repo 連結仍是 `target="_blank"`；沒開 `taskLinks` 的 `Text`（規格文件、證據文章、風險說明）完全不攔截；沒有 Provider 時與現在一樣
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
   - _Boundary: 連結與抽屜骨架_
-- [ ] 1.5 請求預算測試
+- [x] 1.5 請求預算測試
   - 開一筆抽屜後用假計時器走 10 秒，新增請求數是 0；開一筆的請求數不超過直接開那一筆整頁的請求數；關掉後再走 10 秒是 0；上限寫死在測試裡
   - 可觀察完成狀態：測試在 `commands.test` 裡跑；把抽屜改成每秒讀一次會讓它變紅
   - _Requirements: 1.1_

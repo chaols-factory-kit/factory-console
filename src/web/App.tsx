@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
-import { TaskPage } from "./task/TaskPage.tsx";
-import { useFullTask } from "./detail/useFullTask.ts";
+import { TaskRoute } from "./task/TaskRoute.tsx";
+import { TaskDrawerProvider } from "./taskDrawer/TaskDrawerContext.tsx";
+import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
 import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
-import { useGlossary } from "./detail/useGlossary.ts";
-import { useSpec } from "./detail/useSpec.ts";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
@@ -59,55 +58,6 @@ import { UsageMenuProvider } from "./usage/UsageMenuContext.tsx";
 import { useUsage } from "./usage/useUsage.ts";
 import { VersionProvider } from "./version/VersionContext.tsx";
 import { useVersion } from "./version/useVersion.ts";
-
-// #/task/<編號>[/<站>]：任務頁。選中的站由網址決定。
-function TaskRoute(props: {
-  number: number | null;
-  raw: string;
-  station: Extract<Route, { page: "task" }>["station"];
-  run?: number | "latest";
-  tasks: Task[];
-  now: string;
-  relations: RelationsState;
-  repo: string;
-  loading: boolean;
-  pollAt: string | null;
-  seedQuery: string;
-  settled: boolean;
-}): ReactNode {
-  const glossary = useGlossary();
-  const { number, raw } = props;
-  const task = number === null ? undefined : props.tasks.find((t) => t.number === number);
-  const spec = useSpec(task, props.pollAt, props.seedQuery);
-  // 已關的任務在清單裡是精簡版：讀完整版換進去給決定頁。
-  const full = useFullTask(task);
-  // 登記：規格（idle 算完成，但規格關卡的任務在 effect 跑之前還是 idle，那一格不算）、完整版、找不到之前的讀取中。
-  const specPending = spec.phase === "loading" || (task?.place?.box === "規格關卡" && spec.phase === "idle");
-  useReadyWhen("spec", !specPending);
-  useReadyWhen("full", full.state !== "loading");
-  const tasks = useMemo(
-    () => (full.task === undefined || full.task === task ? props.tasks : props.tasks.map((t) => (t.number === full.task!.number ? full.task! : t))),
-    [props.tasks, task, full.task],
-  );
-  return (
-    <TaskPage
-      number={number}
-      raw={raw}
-      tasks={tasks}
-      full={{ state: full.state, reason: full.reason, load: full.load, retry: full.retry }}
-      now={props.now}
-      repo={props.repo}
-      relation={number === null ? undefined : relationOf(props.relations, number)}
-      relations={props.relations}
-      glossary={glossary}
-      spec={spec}
-      loading={props.loading}
-      station={props.station}
-      settled={props.settled}
-      {...(props.run === undefined ? {} : { run: props.run })}
-    />
-  );
-}
 
 // 手機任務頁的規格清單：App 這一層沒有現成的，useSpecRefs 一掛上就多一個 /api/specs 請求，
 // 進頁不准有新請求（R6.5）。規格那一站用到它的那一塊（B）自己決定怎麼取。
@@ -629,7 +579,19 @@ function AppBody(): ReactNode {
         <LiveAgeProvider value={liveAge}>
           <RelationsNoticeContext.Provider value={relationsNotice}>
             <SubtaskProvider tasks={pageTasks} relations={relations}>
-              <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
+              <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
+                <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
+                {/* 抽屜是外層的兄弟節點，不在任務頁或首頁的樹裡：底下那一頁不重掛、不重讀。 */}
+                <TaskLinkDrawer
+                  tasks={pageTasks}
+                  relations={relations}
+                  now={clockNow === "" ? directNow : clockNow}
+                  repo={ready?.info.repo ?? ""}
+                  pollAt={poll.polled ? poll.lastOk : null}
+                  seedQuery={poll.seedQuery}
+                  settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
+                />
+              </TaskDrawerProvider>
             </SubtaskProvider>
           </RelationsNoticeContext.Provider>
         </LiveAgeProvider>
