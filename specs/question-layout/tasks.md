@@ -1,7 +1,7 @@
 # 實作任務 — question-layout
 
-- [ ] 1. 單選題寬度置中
-- [ ] 1.1 單選題跟文章同寬、水平置中（電腦與手機）
+- [x] 1. 單選題寬度置中
+- [x] 1.1 單選題跟文章同寬、水平置中（電腦與手機）
   - `src/web/styles.css` 的 `.choice-question`：撐滿文章那一欄，選項文字在欄裡換行，不設最大寬度
   - `src/web/mobile/mobile.css` 的 `.m-shell .choice-question`：同樣的寬度與置中，保留現有的 44px 點擊高度
   - 加一條讀 CSS 的測試，寫法照 `src/web/task/gatePanels.test.tsx`

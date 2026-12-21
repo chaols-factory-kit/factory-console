@@ -429,7 +429,8 @@ a.m-card:focus-visible {
 
 /* 選項內嵌在文章裡，選項整塊可點，長字在卡片內換行。 */
 .m-shell .choice-question {
-  margin: 8px 0;
+  width: 100%;
+  margin: 8px auto;
 }
 .m-shell .choice-question label {
   overflow-wrap: anywhere;
