@@ -17,6 +17,8 @@ interface DataProps {
   pollAt: string | null;
   seedQuery: string;
   settled: boolean;
+  // 「找不到」的重試。不傳就用整頁重讀。
+  onReread?: () => void;
 }
 
 // 固定在右側、全高的抽屜，沒有遮罩，不鎖住底下那一頁。stack 空就整個不在 DOM 裡。

@@ -9,6 +9,7 @@ import { Icon } from "../../icons/Icon.tsx";
 import { Done, Failed } from "../../icons/index.ts";
 import { StationName } from "../../icons/StationName.tsx";
 import { formatTime } from "../../time.ts";
+import { useTaskNav } from "../../taskDrawer/TaskNavContext.ts";
 import { runHref } from "../stepHref.ts";
 import { useRunList, type RunListState } from "./useRunList.ts";
 import { useRunningRecord, type RunningState } from "./useRunningRecord.ts";
@@ -51,6 +52,7 @@ function logText(log: RunRow["log"]): string | null {
 function Row({ row, number, lit, current, live }: { row: RunRow; number: number; lit: boolean; current: boolean; live: ReactNode }): ReactNode {
   const high = highText(row);
   const note = logText(row.log);
+  const nav = useTaskNav();
   return (
     <List.Item>
       <UnstyledButton
@@ -60,7 +62,7 @@ function Row({ row, number, lit, current, live }: { row: RunRow; number: number;
         data-lit={lit ? "true" : undefined}
         data-result={row.result ?? "none"}
         {...(current ? { "aria-current": "true" as const } : {})}
-        onClick={() => window.location.replace(runHref(number, row.n))}
+        onClick={() => nav.go(runHref(number, row.n))}
       >
         <span className="run-row-main">
           <StationName box={row.station}>{`　第 ${row.n} 輪`}</StationName>
