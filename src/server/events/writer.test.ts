@@ -63,7 +63,7 @@ const issueLabels = (names: string[]) => () => ({ labels: names.map((name) => ({
 const STALE = "畫面上的狀態已經舊了，請重新整理";
 
 describe("writer 的介面", () => {
-  it("匯出十四個事件函式、一個內文處理函式加一個 STALE 文字", () => {
+  it("匯出十五個事件函式、一個內文處理函式加一個 STALE 文字", () => {
     const { FACTORY_STALE, ...fns } = writer;
     expect(typeof FACTORY_STALE).toBe("string");
     expect(Object.keys(fns).sort()).toEqual(
@@ -79,6 +79,7 @@ describe("writer 的介面", () => {
         "markReviewed",
         "mergePull",
         "postComment",
+        "removeStatusLabel",
         "setGateLabel",
         "submitReview",
         "swapKindLabel",
@@ -106,6 +107,43 @@ describe("writer 的介面", () => {
     const r = await writer.closeTask(ctxOf(f.octokit), { issue: 7 });
     expect(r.ok).toBe(false);
     expect(f.writes()).toHaveLength(0);
+  });
+
+  it("removeStatusLabel：只送一個 DELETE，不貼任何標籤", async () => {
+    const f = fake({
+      "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-triage", "fac-kind-bug", "fac-sev-normal"]),
+      "DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}": () => ({}),
+    });
+    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
+    expect(r).toEqual({ ok: true });
+    expect(f.writes()).toHaveLength(1);
+    expect(f.writes()[0]!.route).toBe("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}");
+    expect(f.writes()[0]!.params).toMatchObject({ issue_number: 7, name: "fac-triage" });
+  });
+
+  it("removeStatusLabel：狀態標籤跟畫面看到的不同，不送", async () => {
+    const f = fake({ "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-ready"]) });
+    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
+    expect(r).toEqual({ ok: false, error: STALE });
+    expect(f.writes()).toHaveLength(0);
+  });
+
+  it("removeStatusLabel：不是狀態標籤、或不在 seen 裡，不送也不讀", async () => {
+    const f = fake({});
+    expect((await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-kind-bug"], remove: "fac-kind-bug" })).ok).toBe(false);
+    expect((await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-ready"], remove: "fac-triage" })).ok).toBe(false);
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("removeStatusLabel：GitHub 失敗回失敗與狀態碼", async () => {
+    const f = fake({
+      "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-triage"]),
+      "DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}": () => {
+        throw Object.assign(new Error("GitHub 說不行"), { status: 422 });
+      },
+    });
+    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
+    expect(r).toEqual({ ok: false, status: 422, error: "GitHub 說不行" });
   });
 
   it("stripParkedLine：拿掉第一行與後面一個空行，其他內文不動", () => {

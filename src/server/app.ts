@@ -112,6 +112,7 @@ const POST_ROUTES = [
   "/api/tasks/:number/step-back",
   "/api/tasks/:number/close",
   "/api/tasks/:number/retriage",
+  "/api/tasks/:number/rerun",
   "/api/specs/:feature/files/:file",
   "/api/specs/:feature/approve",
   "/api/specs/:feature/return",
