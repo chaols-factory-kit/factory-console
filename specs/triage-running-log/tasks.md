@@ -32,8 +32,8 @@
   - _Requirements: 3.1, 3.2_
   - _Boundary: B. 整份執行紀錄與成本門檻_
 
-- [ ] 3. C. 定案文件
-- [ ] 3.1 改「正在跑」那一格的定案文件
+- [x] 3. C. 定案文件
+- [x] 3.1 改「正在跑」那一格的定案文件
   - 改 `docs/design/triage-middle-states/README.md` 與同資料夾對應畫面稿的「正在跑」一列，以及 `specs/triage-middle-states/` 兩份文件的「正在跑」文字，寫成 B 實際放的東西（整份，或退回後的最近的動作）
   - 可觀察完成狀態：README、畫面稿與兩份規格的「正在跑」一格互相一致，PR 內文逐一列出改了哪幾處
   - _Requirements: 4.1, 4.2_

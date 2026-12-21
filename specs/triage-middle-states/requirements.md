@@ -105,7 +105,7 @@
 2. If 沒有平常跑多久的資料（`/api/standing/runs` 的中位數）, then the 中欄 shall 不寫「平常跑 N 分鐘」那半句。
 3. If 讀不到 token（Docker 的輸出沒有）, then the 中欄 shall 不寫「到目前為止用了 N token」那半句。
 4. The token shall 是每一步的 token 加總，不放花費。
-5. When 任務正在跑, the 中欄 shall 在大標「最近的動作」下列出最近幾個工具呼叫，並隨新動作更新。
+5. When 任務正在跑, the 中欄 shall 在大標「執行紀錄」下放這一輪整份工具呼叫，新動作接在後面；動作超過 300 個時，the 中欄 shall 退回大標「最近的動作」，只放最近 5 個並隨新動作更新。
 6. The 正在跑 shall 不顯示任何按鈕。
 
 ## Requirement 5: 工人失敗
