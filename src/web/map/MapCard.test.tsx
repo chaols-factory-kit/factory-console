@@ -186,6 +186,21 @@ describe("MapCard", () => {
     expect(card(task(1, "normal", { state: "waiting", since: HOURS_AGO(1) })).querySelector(".mc-age.age-gray")).not.toBeNull();
   });
 
+  it("異常框、等待中的卡片不畫等待時間，沒有「?」，標題與編號還在", () => {
+    for (const since of [null, HOURS_AGO(9)]) {
+      const el = card(task(7, "normal", { box: "異常", state: "waiting", since, title: "壞掉的任務" }));
+      expect(el.querySelector(".mc-age")).toBeNull();
+      expect(el.textContent).not.toContain("?");
+      expect(el.textContent).not.toContain("？");
+      expect(el.textContent).toContain("#7");
+      expect(el.querySelector("[data-title]")!.textContent).toBe("壞掉的任務");
+    }
+  });
+
+  it("非異常框、等待中的卡片照舊畫等待時間", () => {
+    expect(card(task(1, "normal", { box: "審查關卡", state: "waiting" })).querySelector(".mc-age")).not.toBeNull();
+  });
+
   it("五種等級的色條 class 各不相同", () => {
     const levels: (SeverityLevel | null)[] = ["major", "important", "notice", "normal", null];
     const bars = levels.map((l) => [...card(task(1, l)).classList].find((c) => c.startsWith("bar-")));

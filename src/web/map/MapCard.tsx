@@ -170,7 +170,7 @@ export function MapCard({
           </span>
         )}
         {sub.of === null ? null : <OfParent of={sub.of} link={false} />}
-        {place?.state === "waiting" ? (
+        {place?.state === "waiting" && place.box !== "異常" ? (
           <span className={`mc-age tabular-nums age-${ageOf(now, place.since).tone}`}>{ageShort(now, place.since)}</span>
         ) : null}
         {auto ? <HandlingNote handling="auto" label={HANDLING_NAME.auto} /> : null}
