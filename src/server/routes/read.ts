@@ -25,7 +25,7 @@ import type { PlansResponse } from "../../shared/annotate.ts";
 import { listPlans } from "../annotate/plans.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
 import type { UpdateLogItem, UpdateLogResponse } from "../../shared/update-log.ts";
-import { isRecording, isSkipped, latestRound } from "../evidence/layout.ts";
+import { isRecording, isSkipped, latestRound, posterFor } from "../evidence/layout.ts";
 import { composeUpdateLog, evidencePullNumbers } from "../update-log/update-log.ts";
 import { createSeedRefreshing } from "../update-log/seed-refreshing.ts";
 import { createUpdateLogSnapshot, type UpdateLogStore } from "../update-log/snapshot.ts";
@@ -247,7 +247,8 @@ const EVIDENCE_KIND: Record<string, "image" | "video"> = {
 // run1/ 子資料夾裡的圖只留 -diff.png。-diff.png 排最前，其餘照名稱。
 export function toEvidenceIndex(files: EvidenceFile[]): EvidenceIndexResponse {
   const out: EvidenceIndexResponse["files"] = [];
-  for (const { file, rel } of latestRound(files).files) {
+  const round = latestRound(files).files;
+  for (const { file, rel } of round) {
     if (isSkipped(rel)) continue;
     const base = rel[rel.length - 1] ?? "";
     const kind = EVIDENCE_KIND[extname(base).toLowerCase()];
@@ -263,7 +264,9 @@ export function toEvidenceIndex(files: EvidenceFile[]): EvidenceIndexResponse {
       if (rel.length === 2) keep = true;
       else keep = kind === "video" ? isRecording(rel) : lower.endsWith("-diff.png");
     }
-    if (keep) out.push({ name: file.name, kind });
+    if (!keep) continue;
+    const poster = kind === "video" ? posterFor(rel, round) : null;
+    out.push({ name: file.name, kind, ...(poster !== null ? { poster } : {}) });
   }
   const diff = (n: string): number => (n.endsWith("-diff.png") ? 0 : 1);
   out.sort((a, b) => diff(a.name) - diff(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

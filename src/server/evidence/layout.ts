@@ -58,6 +58,27 @@ export function isSkipped(rel: readonly string[]): boolean {
   return rel.slice(0, -1).some((d) => SKIP_DIRS.has(d.toLowerCase()));
 }
 
+const POSTER_EXT = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const COMPARE_WORDS = ["diff", "expected", "actual"];
+
+// 一段錄影同資料夾、檔名排序最前的截圖，回它的 file.name。沒有就 null。
+// 比對圖（diff、expected、actual）不算截圖，跳過的資料夾不算，不跨資料夾。
+export function posterFor(rel: readonly string[], round: readonly RoundFile[]): string | null {
+  const dir = rel.slice(0, -1).join("/");
+  let best: { base: string; name: string } | null = null;
+  for (const { file, rel: r } of round) {
+    if (r.slice(0, -1).join("/") !== dir || isSkipped(r)) continue;
+    const base = r[r.length - 1] ?? "";
+    if (!POSTER_EXT.has(extOf(base))) continue;
+    const lower = base.toLowerCase();
+    if (COMPARE_WORDS.some((w) => lower.includes(w))) continue;
+    if (best === null || base < best.base || (base === best.base && file.name < best.name)) {
+      best = { base, name: file.name };
+    }
+  }
+  return best === null ? null : best.name;
+}
+
 // 副檔名是 .webm 或 .mp4，而且在 run1/ 底下任一層。
 export function isRecording(rel: readonly string[]): boolean {
   const base = rel[rel.length - 1] ?? "";

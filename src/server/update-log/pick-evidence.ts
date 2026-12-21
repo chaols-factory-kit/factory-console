@@ -4,7 +4,7 @@
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import type { EvidenceFile } from "../source/types.ts";
 
-import { isRecording, isSkipped, latestRound } from "../evidence/layout.ts";
+import { isRecording, isSkipped, latestRound, posterFor } from "../evidence/layout.ts";
 
 const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 const VIDEO_EXT = new Set([".webm", ".mp4"]);
@@ -63,7 +63,9 @@ export function pickEvidence(pull: number, headSha: string, files: EvidenceFile[
 
   const refs: EvidenceRef[] = [...groups.values()].map(({ file, rel }) => {
     const name = rel[rel.length - 1] as string;
-    return { pull, path: file.name, kind: VIDEO_EXT.has(extOf(name)) ? "video" : "image", name };
+    if (!VIDEO_EXT.has(extOf(name))) return { pull, path: file.name, kind: "image", name };
+    const poster = posterFor(rel, kept);
+    return { pull, path: file.name, kind: "video", name, ...(poster !== null ? { poster } : {}) };
   });
   // 圖在前、影片在後；各自照路徑排。
   const byPath = (a: EvidenceRef, b: EvidenceRef): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);

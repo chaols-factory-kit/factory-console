@@ -54,6 +54,13 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
   const record = live !== null && live.state.phase === "loaded" ? live.state.record : null;
   const tokens = record === null ? null : sumTokens(record);
   const calls = record === null ? [] : record.steps.flatMap((s) => s.calls).slice(-RECENT_CALLS);
+  // 框一定畫。share 還是 null、右欄還沒讀到、右欄收起來（不讀）都是讀取中；不畫成空白。
+  const phase = live === null ? "loading" : live.state.phase;
+  let note: string | null = null;
+  if (phase === "loading") note = "讀取中";
+  else if (live !== null && (live.state.phase === "failed" || live.state.phase === "no-record" || live.state.phase === "unreadable"))
+    note = `讀取失敗：${live.state.reason}`;
+  else if (calls.length === 0) note = "這一輪還沒有動作";
   return (
     <>
       <p data-part="scene-text">
@@ -61,7 +68,20 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
         {minutes === null ? null : `平常跑 ${minutes} 分鐘。`}
         {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}
       </p>
-      <Calls title="最近的動作" calls={calls} />
+      <section data-block="triage-calls" data-log-state={note === null ? "calls" : phase === "loading" ? "loading" : calls.length === 0 && phase === "loaded" ? "empty" : "failed"} aria-label="最近的動作">
+        <Heading title="最近的動作" sub="工具呼叫" help="各站紀錄" order={3} />
+        {note === null ? (
+          calls.map((c, i) => (
+            <p key={i} className="triage-call" data-status={c.status}>
+              {c.input === "" ? c.name : `${c.name} ${c.input}`}
+            </p>
+          ))
+        ) : (
+          <p data-part="log-note" role={phase === "loaded" || phase === "loading" ? "status" : "alert"}>
+            {note}
+          </p>
+        )}
+      </section>
     </>
   );
 }
