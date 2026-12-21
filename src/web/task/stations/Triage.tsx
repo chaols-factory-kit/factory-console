@@ -1,3 +1,4 @@
+import { Box } from "@mantine/core";
 import { useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import type { RunCall } from "../../../shared/run-record.ts";
@@ -23,6 +24,9 @@ import { sumTokens, triageScene, waitReason, type SceneResult } from "./triageSc
 // 左欄與右欄已有的東西（狀態短句、等級、類型、執行紀錄清單）這裡不放。
 // （specs/triage-middle-states/design.md 6.3、6.4）
 
+// 動作紀錄的工具名（Read、Bash、Write 是實際出現的值）對成白話的種類；不在表上的照原名。
+const CALL_KIND: Record<string, string> = { Read: "讀", Bash: "指令", Write: "寫" };
+
 const stationChip = <Chip icon={BoxIcon.分辨}>分辨站</Chip>;
 
 // 分辨站最新一輪的那一列。清單還沒讀到、沒有任何一輪都是 null。
@@ -32,16 +36,26 @@ function latestRow(task: Task, share: RunShare | null): RunRow | null {
   return runRows(list.result.runs, task.line?.stations ?? []).find((r) => r.station === "分辨") ?? null;
 }
 
+// 清單用 Mantine 的 Box 當 ul（src/web/ 不准直接寫預設控件）。
+function CallList({ calls }: { calls: RunCall[] }): ReactNode {
+  return (
+    <Box component="ul" className="triage-calls-list">
+      {calls.map((c, i) => (
+        <li key={i} data-status={c.status}>
+          <span data-part="call-kind">{CALL_KIND[c.name] ?? c.name}</span>
+          <span data-part="call-input">{c.input}</span>
+        </li>
+      ))}
+    </Box>
+  );
+}
+
 function Calls({ title, calls }: { title: string; calls: RunCall[] }): ReactNode {
   if (calls.length === 0) return null;
   return (
     <section data-block="triage-calls" aria-label={title}>
-      <Heading title={title} sub="工具呼叫" help="各站紀錄" order={3} />
-      {calls.map((c, i) => (
-        <p key={i} className="triage-call" data-status={c.status}>
-          {c.input === "" ? c.name : `${c.name} ${c.input}`}
-        </p>
-      ))}
+      <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
+      <CallList calls={calls} />
     </section>
   );
 }
@@ -67,21 +81,17 @@ function Running({ share }: { share: RunShare | null }): ReactNode {
   const title = full ? "執行紀錄" : "最近的動作";
   return (
     <>
-      <p data-part="scene-text">
+      <p data-part="scene-text" className="dim">
         {stationChip}
         {minutes === null ? null : `平常跑 ${minutes} 分鐘。`}
         {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}
       </p>
       <section data-block="triage-calls" data-log-state={note === null ? "calls" : phase === "loading" ? "loading" : calls.length === 0 && phase === "loaded" ? "empty" : "failed"} data-log-mode={full ? "full" : "recent"} aria-label={title}>
-        <Heading title={title} sub="工具呼叫" help="各站紀錄" order={3} />
+        <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
         {note === null && full && record !== null ? (
           <RunCalls steps={record.steps} />
         ) : note === null ? (
-          calls.map((c, i) => (
-            <p key={i} className="triage-call" data-status={c.status}>
-              {c.input === "" ? c.name : `${c.name} ${c.input}`}
-            </p>
-          ))
+          <CallList calls={calls} />
         ) : (
           <p data-part="log-note" role={phase === "loaded" || phase === "loading" ? "status" : "alert"}>
             {note}

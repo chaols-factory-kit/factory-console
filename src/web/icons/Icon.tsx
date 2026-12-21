@@ -2,7 +2,7 @@ import type { IconComponent } from "./index.ts";
 
 interface Props {
   of: IconComponent;
-  size?: number;
+  size?: number | string;
   // 有值：圖示單獨傳達意思，帶文字替代。沒有：裝飾用。
   label?: string;
 }

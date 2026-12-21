@@ -33,6 +33,33 @@ describe("Chip", () => {
     expect(rule).toMatch(/border-radius/);
     expect(rule).toMatch(/background/);
   });
+  it("標籤是行內、沒有 vertical-align: middle", () => {
+    const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
+    const rule = /\n\.chip \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/display:\s*inline;/);
+    expect(rule).not.toMatch(/vertical-align:\s*middle/);
+    expect(rule).toMatch(/box-decoration-break:\s*clone/);
+  });
+  it("標籤與動作清單用的顏色變數，在 :root 與暗色根元素都有值（不靠鈴鐺清單的範圍）", () => {
+    const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
+    const light = /\n:root \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const dark = /\n:root\[data-mantine-color-scheme="dark"\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const v of ["--bell-line", "--bell-chip", "--bell-fg"]) {
+      expect(light).toMatch(new RegExp(`${v}:\\s*#`));
+      expect(dark).toMatch(new RegExp(`${v}:\\s*#`));
+    }
+  });
+  it("按鈕寬 9em、不再 flex: 1", () => {
+    const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
+    const rule = /\n\.triage-buttons > button \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/width:\s*9em/);
+    expect(rule).not.toMatch(/flex:\s*1/);
+  });
+  it("圖示 1em", () => {
+    const out = html(<Chip icon={StateParked}>待開工</Chip>);
+    expect(out).toMatch(/width="1em"/);
+    expect(out).toMatch(/height="1em"/);
+  });
   it("元件本身不帶行內字大小與行高", () => {
     const out = html(<Chip icon={StateParked}>待開工</Chip>);
     expect(out).not.toContain("style=");

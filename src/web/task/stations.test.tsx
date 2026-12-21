@@ -314,11 +314,33 @@ describe("分辨", () => {
     expect(text).toContain("到目前為止用了 1,234 token。");
     expect(text).not.toContain("平常跑");
     expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("執行紀錄");
+    expect(host.querySelector('[data-block="triage-calls"] h2')).not.toBeNull();
     expect(host.querySelector(".run-call-name")?.textContent).toBe("Read");
     expect(host.querySelector(".run-call-input")?.textContent).toBe("CONTEXT.md");
+    expect(host.querySelector('[data-part="scene-text"]')!.classList.contains("dim")).toBe(true);
     expect(buttonTexts(host)).toEqual([]);
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-part="scene-text"]')!.textContent).not.toContain("token");
+  });
+
+  it("動作清單（動作太多退回最近的動作）：種類對照、未知名照原名、沒有呼叫不畫列、沒有時間欄", async () => {
+    const t = inStation({ place: { box: "分辨", state: "running", since: null } });
+    const filler = Array.from({ length: 300 }, () => ({ name: "Read", input: "x", status: "ok", error: null }));
+    const calls = [
+      ...filler,
+      { name: "Read", input: "a", status: "ok", error: null },
+      { name: "Bash", input: "b", status: "failed", error: null },
+      { name: "Write", input: "c", status: "ok", error: null },
+      { name: "Grep", input: "d", status: "ok", error: null },
+    ];
+    const host = await mount(<Triage task={t} share={live(null, calls)} />);
+    const rows = [...host.querySelectorAll('[data-block="triage-calls"] li')];
+    expect(rows.map((r) => r.children[0]!.textContent)).toEqual(["讀", "讀", "指令", "寫", "Grep"]);
+    expect(rows.every((r) => r.children.length === 2)).toBe(true);
+    expect(rows[2]!.getAttribute("data-status")).toBe("failed");
+    expect(host.querySelector("time")).toBeNull();
+    const none = await mount(<Triage task={t} share={live(null, [])} />);
+    expect(none.querySelector('[data-block="triage-calls"] li')).toBeNull();
   });
 
   it("正在跑：有平常跑多久就寫分鐘", async () => {
@@ -417,7 +439,7 @@ describe("分辨", () => {
       const box = over.querySelector('[data-block="triage-calls"]')!;
       expect(box.getAttribute("data-log-mode")).toBe("recent");
       expect(box.textContent).toContain("最近的動作");
-      expect(box.querySelectorAll(".triage-call")).toHaveLength(5);
+      expect(box.querySelectorAll(".triage-calls-list > li")).toHaveLength(5);
       expect(box.querySelector(".run-calls")).toBeNull();
       expect(box.textContent).toContain(`file-${RUNNING_LOG_FALLBACK_AT}.md`);
       expect(box.textContent).not.toContain("file-0.md");

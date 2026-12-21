@@ -11,7 +11,7 @@ interface Props {
 export function Chip({ icon, children }: Props) {
   return (
     <span className="chip">
-      <Icon of={icon} size={12} />
+      <Icon of={icon} size="1em" />
       <span className="chip-text">{children}</span>
     </span>
   );
