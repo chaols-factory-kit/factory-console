@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>待核准那一條帶 2:2:3</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 16px; background: #fff; color: #222; }
+  .btns { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .btns button { padding: 4px 10px; cursor: pointer; border: 1px solid #aaa; border-radius: 6px; background: #f4f4f4; }
+  .btns button[aria-pressed="true"] { background: #1d76db; color: #fff; }
+  .band { background: #fffaf3; border: 1px solid #ddd; border-radius: 10px; padding: 14px 16px; }
+  .band h3 { margin: 0 0 8px; font-size: 15px; }
+  .grid { display: flex; gap: 8px; }
+  .grid.empty { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .box { box-sizing: border-box; min-height: 120px; border: 1px dashed #bbb; border-radius: 10px; padding: 8px; background: #fff; overflow: hidden; }
+  .box .name { font-weight: 700; white-space: nowrap; }
+  .box.has { border-style: solid; border-color: #4c8; flex: var(--w) 1 0; min-width: 150px; }
+  .box.zero { flex: 0.001 1 40px; min-width: 40px; max-width: var(--max); }
+  .box.thin { flex: none; width: 40px; min-width: 0; padding: 8px 4px; text-align: center; }
+  .box.thin .name { writing-mode: vertical-rl; }
+  .card { margin-top: 5px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; background: #f8f8f8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note { margin-top: 12px; font-size: 12px; color: #666; }
+</style>
+</head>
+<body>
+<h2>待核准那一條帶（桌面）</h2>
+<div class="btns" id="btns"></div>
+<div class="band"><h3>待核准</h3><div class="grid" id="grid"></div></div>
+<p class="note" id="note"></p>
+<script>
+  // 寫死的假資料。比例 2:2:3，七欄，間距 8px。
+  var GATES = [{ n: "規格關卡", k: 2 }, { n: "審查關卡", k: 2 }, { n: "驗證關卡", k: 3 }];
+  var SCENES = [
+    { name: "全沒任務", c: [0, 0, 0], note: "三個關卡佔滿七欄：2、2、3。" },
+    { name: "驗證關卡 1 筆", c: [0, 0, 1], note: "有任務的驗證關卡照 #334 的寬度；零筆的兩個關卡最寬各兩欄，靠左排，右邊留白。" },
+    { name: "規格 3 筆、驗證 2 筆", c: [3, 0, 2], note: "兩個有任務的照任務數分寬度；零筆的審查關卡最寬兩欄。" },
+    { name: "任務很多", c: [9, 0, 12], note: "空間擠，零筆的審查關卡縮成 40px 直欄。" }
+  ];
+  var cur = 0;
+  function colw() { return "((100% - 48px) / 7)"; }
+  function maxw(k) { return "calc(" + colw() + " * " + k + " + " + (k - 1) * 8 + "px)"; }
+  function render() {
+    var s = SCENES[cur], g = document.getElementById("grid");
+    var allEmpty = s.c.every(function (x) { return x === 0; });
+    g.className = "grid" + (allEmpty ? " empty" : "");
+    g.innerHTML = "";
+    var start = 1;
+    GATES.forEach(function (gt, i) {
+      var d = document.createElement("div"), n = s.c[i];
+      d.className = "box " + (n > 0 ? "has" : (allEmpty ? "" : (s.name === "任務很多" ? "thin" : "zero")));
+      if (n > 0) d.style.setProperty("--w", Math.min(n, 6));
+      if (!n && !allEmpty) d.style.setProperty("--max", maxw(gt.k));
+      if (allEmpty) d.style.gridColumn = start + " / span " + gt.k;
+      start += gt.k;
+      d.innerHTML = '<div class="name">' + gt.n + (n ? "　" + n + " 筆" : "") + "</div>";
+      for (var j = 0; j < Math.min(n, 3); j++) d.innerHTML += '<div class="card">#' + (2300 + j) + " 一個很長很長很長的任務標題</div>";
+      if (n > 3) d.innerHTML += '<div class="card">＋' + (n - 3) + " 筆</div>";
+      g.appendChild(d);
+    });
+    document.getElementById("note").textContent = s.note;
+    [].forEach.call(document.querySelectorAll("#btns button"), function (b, i) { b.setAttribute("aria-pressed", i === cur); });
+  }
+  SCENES.forEach(function (s, i) {
+    var b = document.createElement("button");
+    b.textContent = s.name;
+    b.onclick = function () { cur = i; render(); };
+    document.getElementById("btns").appendChild(b);
+  });
+  render();
+</script>
+</body>
+</html>
