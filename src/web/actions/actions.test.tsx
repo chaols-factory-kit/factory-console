@@ -233,7 +233,7 @@ describe("7.2 審查與驗證", () => {
     const html = panel(110, "驗證");
     expect(buttons(html).some((b) => b.includes("合併 PR #203"))).toBe(true);
     expect(html).toMatch(/<details open="">/);
-    expect(html).toContain("/api/pulls/203/evidence/shot.png");
+    expect(html).toContain("/api/pulls/203/evidence/shots/shot.png");
   });
 
   it("審查頁最上面一行是風險說明的「落在哪一格」", () => {

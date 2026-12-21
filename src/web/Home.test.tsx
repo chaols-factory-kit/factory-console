@@ -772,7 +772,7 @@ describe("一站的資訊（seed 模式）", () => {
   it("證據區不點就看得到截圖：details 是展開的，img 指向證據路徑", () => {
     const html = panel(110, "驗證");
     expect(html).toMatch(/<details open/);
-    expect(html).toContain('<img src="/api/pulls/203/evidence/shot.png"');
+    expect(html).toContain('<img src="/api/pulls/203/evidence/shots/shot.png"');
   });
 
   it("留言全文與推定標記", () => {
