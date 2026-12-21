@@ -1,4 +1,4 @@
-import { Button, Textarea } from "@mantine/core";
+import { Button, Textarea, UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 // 回答畫面的底部列：補充說明（預設收起）、送出鈕、提示。
@@ -47,7 +47,7 @@ export function AnswerBar({
       {hints}
       <div className="answer-bar-row">
         {hasOptions && !open ? (
-          <button
+          <UnstyledButton
             type="button"
             className="answer-bar-link"
             onClick={() => {
@@ -56,7 +56,7 @@ export function AnswerBar({
             }}
           >
             補充說明
-          </button>
+          </UnstyledButton>
         ) : null}
         <Button type="button" disabled={submit.disabled} onClick={submit.onClick}>
           {submit.label}

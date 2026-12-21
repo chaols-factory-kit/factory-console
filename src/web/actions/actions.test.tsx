@@ -142,7 +142,7 @@ describe("7.1 新任務與分辨", () => {
     expect(html.split("背景一句。").length - 1).toBe(1);
     expect(html).not.toContain("路線：fac-needs-info");
     // 補充說明預設收起：只有連結，沒有輸入框
-    expect(html).toContain('class="answer-bar-link"');
+    expect(html).toMatch(/class="[^"]*answer-bar-link[^"]*"/);
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("可以不填");
   });
