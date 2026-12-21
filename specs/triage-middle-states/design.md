@@ -119,7 +119,7 @@ flowchart LR
 | 待派工的原因短句 | `task.waiting_note.code` 對到 `WAIT_CODES` 的說明（`.factory/dispatch.py` 的表，控制台照抄一份對照表，代號不認得就不寫原因） |
 | 平常跑 N 分鐘 | `/api/standing/runs` 分辨站的中位數，既有的 `useStationRuns` |
 | 到目前為止用了 N token | 最新一輪 `RunRecord.steps[].tokens` 加總（`input + output + cache_read + cache_creation`）。`tokens` 為 null 的步驟跳過；全部都是 null 就不寫 |
-| 最近的動作、失敗前最後的動作 | 最新一輪 `RunRecord.steps[].calls`（`name`、`input`、`status`）。`status === "failed"` 的標紅 |
+| 正在跑的整份執行紀錄（超過 300 個動作退回最近 5 個）、失敗前最後的動作 | 最新一輪 `RunRecord.steps[].calls`（`name`、`input`、`status`）。`status === "failed"` 的標紅 |
 | 「看這一輪的執行紀錄」連結 | 既有的 `/api/tasks/:number/runs` 列出的最後一輪，連到既有的執行紀錄頁 |
 | 路線說明全文 | 既有的分辨站留言，`classifyComment` 分成 `route`、`question` |
 | 問題、選項、回答框 | 既有的 `actions/Triage.tsx` 的 `Answer`、`DecideAnswer` |
@@ -162,7 +162,7 @@ sequenceDiagram
 
 | 會被反覆叫的東西 | 多久一次 | 一次做多少事 |
 |---|---|---|
-| 正在跑的最近動作 | 沿用任務頁既有的輪詢，每一次輪詢最多一次 | 讀最新一輪的一份紀錄路由，與現在的執行紀錄頁同一條 |
+| 正在跑的執行紀錄 | 沿用任務頁既有的輪詢，每一次輪詢最多一次 | 讀最新一輪的一份紀錄路由，與現在的執行紀錄頁同一條 |
 | 待派工、失敗、結果 | 不額外打請求 | 讀已經在手上的 `task` |
 | 平常跑多久 | 沿用既有的 `useStationRuns`，不新增請求 | 讀一個快取 |
 

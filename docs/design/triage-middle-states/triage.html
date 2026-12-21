@@ -94,7 +94,7 @@ const V=[
 ["還沒有結果","待派工","待派工","執行紀錄：還沒有",
  `<p>${kw('clock','待派工')}：並行的位子滿了。</p>`],
 ["還沒有結果","正在跑","跑了 3 分鐘","執行紀錄：<span class=hl>第 1 輪 正在跑</span>",
- `<p class="dim">${kw('fork','分辨站')}平常跑 4 分鐘。到目前為止用了 18.2k token。</p><h2>最近的動作</h2>${runActs}<p class="dim">每幾秒更新一次。</p>`],
+ `<p class="dim">${kw('fork','分辨站')}平常跑 4 分鐘。到目前為止用了 18.2k token。</p><h2>執行紀錄</h2>${runActs}<p class="dim">整份，新動作接在後面。超過 300 個動作時改放最近 5 個，大標改「最近的動作」。每幾秒更新一次。</p>`],
 ["還沒有結果","工人失敗","工人失敗","執行紀錄：<span class=hl>第 1 輪 失敗</span>",
  `<p><a href="#">看這一輪的執行紀錄</a></p><h2>失敗前最後的動作</h2>${failActs}<div class="btns"><button class="go" type="button">${I.refresh}重新派工</button><button class="lo" type="button">判定不做</button></div>`],
 ["等你回答","待補充","待決定","類型、等級：已分",
@@ -112,7 +112,7 @@ const V=[
 ["有結果","已關掉","（空白）","類型：錯誤修正<br>等級：好撤銷 × 小範圍",
  `<h2>結果</h2><pre class="route">${ROUTE}</pre>${asked}`],
 ["其他","第二輪在跑","第 2 輪，跑了 1 分鐘","決定：<span class=hl>你的回答</span>",
- `<p class="dim">${kw('fork','分辨站')}平常跑 4 分鐘。到目前為止用了 18.2k token。</p><h2>最近的動作</h2>${runActs}<p class="dim">每幾秒更新一次。</p>${prev}`],
+ `<p class="dim">${kw('fork','分辨站')}平常跑 4 分鐘。到目前為止用了 18.2k token。</p><h2>執行紀錄</h2>${runActs}<p class="dim">整份，新動作接在後面。超過 300 個動作時改放最近 5 個，大標改「最近的動作」。每幾秒更新一次。</p>${prev}`],
 ["其他","不正常","（看狀態）","標籤經過：完整紀錄",
  `<p class="note warn">身上有兩個狀態標籤：${kw('code','fac-ready')}、${kw('file','fac-needs-spec')}。只能留一個，派工會停下來。</p><h2>結果</h2><pre class="route">${ROUTE}</pre>`],
 ];
