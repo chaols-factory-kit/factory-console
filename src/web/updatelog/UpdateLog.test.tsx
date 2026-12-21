@@ -449,6 +449,16 @@ describe("篩選與縮圖的樣式宣告", () => {
     expect(rule(".ul-m .ul-pop")).toMatch(/max-width:/);
     expect(rule(".ul-m .ul-pop")).toMatch(/overflow-wrap:\s*normal/);
   });
+
+  it("播放記號：圓底在 ::after、三角形用 clip-path 畫在 ::before，沒有內嵌圖片，小格不另寫一份", () => {
+    const after = rule(".ul-thumb.play::after");
+    const before = rule(".ul-thumb.play::before");
+    expect(after).not.toMatch(/data:|url\(/);
+    expect(before).toMatch(/clip-path:\s*polygon\(/);
+    expect(before).toMatch(/background:\s*(#fff\b|#ffffff|white)/i);
+    expect(css).not.toMatch(/\.ul-thumb\.play[^{]*\{[^}]*(data:image|url\()/);
+    expect(css).not.toMatch(/\.ul-row\.minor[^{]*\.play/);
+  });
 });
 
 describe("縮圖", () => {
@@ -478,12 +488,25 @@ describe("縮圖", () => {
     expect(host.querySelector(".ul-thumbs")).toBeNull();
   });
 
-  it("縮圖 lazy；錄影 preload=none 並留一格；+N 隨寬度變", async () => {
+  it("錄影帶 poster 畫截圖；沒有 poster 什麼媒體元素都不畫；整列沒有 video", async () => {
+    stubApi([item(1, { evidence: [{ ...ev("v.webm", "video"), pull: 7, poster: "run1/情境/a.png" }, ev("w.webm", "video")] })]);
+    const host = await mountHost(<UpdateLog />);
+    const cells = host.querySelectorAll<HTMLElement>(".ul-thumbs .ul-thumb.play");
+    expect(cells).toHaveLength(2);
+    const img = cells[0]!.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("/api/pulls/7/evidence/run1/%E6%83%85%E5%A2%83/a.png");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(img.getAttribute("alt")).toBe("");
+    expect(cells[1]!.querySelector("img, video")).toBeNull();
+    expect(host.querySelector("video")).toBeNull();
+  });
+
+  it("縮圖 lazy；錄影留一格；+N 隨寬度變", async () => {
     stubApi([item(1, { evidence: [...six, ev("v.webm", "video")] })]);
     const host = await mountHost(<UpdateLog />);
     // 還量不到寬度：先放 4 格（3 張加 +N），錄影擠掉最後一張
     expect(host.querySelectorAll(".ul-thumbs .ul-thumb:not(.more)")).toHaveLength(3);
-    expect(host.querySelector(".ul-thumbs .ul-thumb.play video")!.getAttribute("preload")).toBe("none");
+    expect(host.querySelector(".ul-thumbs video")).toBeNull();
     expect(host.querySelector(".ul-thumbs img")!.getAttribute("loading")).toBe("lazy");
     expect(host.querySelector(".ul-thumb.more")!.textContent).toBe("+4");
     await act(async () => FakeRO.resize(234));

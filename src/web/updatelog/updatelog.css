@@ -413,8 +413,19 @@ button.ul-thumb:hover {
   width: 22px;
   height: 22px;
   border-radius: 99px;
-  background: rgba(0, 0, 0, 0.65)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M8.5 6.5v9l7-4.5z' fill='%23fff'/%3E%3C/svg%3E");
+  background: rgba(0, 0, 0, 0.65);
+}
+/* 白色三角形：疊在圓底上，大小跟圓底成比例，小事那一列的小格沿用 */
+.ul-thumb.play::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  clip-path: polygon(38% 29%, 38% 71%, 70% 50%);
+  z-index: 1;
 }
 .ul-thumb.more {
   display: flex;

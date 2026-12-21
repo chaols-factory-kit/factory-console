@@ -26,7 +26,7 @@ export function VerifyThumbs({ number }: { number: number }): ReactNode {
       })
       .catch(() => null)
       .then((files) => {
-        if (live) setRefs(files === null ? null : files.map((f) => ({ pull: number, path: f.name, kind: f.kind, name: f.name })));
+        if (live) setRefs(files === null ? null : files.map((f) => ({ pull: number, path: f.name, kind: f.kind, name: f.name, ...(f.poster !== undefined ? { poster: f.poster } : {}) })));
       });
     return () => {
       live = false;
