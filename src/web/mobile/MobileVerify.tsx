@@ -5,11 +5,12 @@ import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
 import { SendStatus } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
-import { verifyDoc, verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
+import { annotateOf, verifyDoc, verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { EvidenceFiles } from "../line/EvidenceFiles.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { VerifyThumbs } from "../task/stations/VerifyThumbs.tsx";
 import { Text } from "../Text.tsx";
 import { ciText, needsAccountable, needsDiffRead } from "./gateRules.ts";
 import { MobileGateHead } from "./MobileGateHead.tsx";
@@ -35,6 +36,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const locked = pending || Object.keys(done).length > 0;
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
+  const annotate = annotateOf(task);
 
   const merge = async (pull: PullRequest): Promise<void> => {
     if (SHOWCASE || locked) return;
@@ -71,7 +73,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
               <p>沒有證據</p>
             ) : (
               <div className="m-verify-evidence">
-                <EvidenceFiles number={pull.number} />
+                {annotate !== undefined ? <VerifyThumbs number={pull.number} annotate={annotate} /> : <EvidenceFiles number={pull.number} />}
                 <AnnotatableText doc={verifyDoc(pull.number)} markdown={pull.evidence.body} scope={verifyScope(task.number)} textProps={{ pull: pull.number }} mobile />
               </div>
             )}

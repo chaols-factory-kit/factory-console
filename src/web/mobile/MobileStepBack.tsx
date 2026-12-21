@@ -31,9 +31,23 @@ export function MobileStepBack({
     sb.clear();
     setDone(true);
   });
+  const [drawing, setDrawing] = useState(false);
+  const [drawError, setDrawError] = useState<string | null>(null);
+  const busy = pending || drawing;
   useEffect(() => {
-    onBusy?.(pending);
-  }, [onBusy, pending]);
+    onBusy?.(busy);
+  }, [onBusy, busy]);
+  const go = async (t: { from: string; to: string }): Promise<void> => {
+    setDrawError(null);
+    setDrawing(true);
+    const p = await sb.payload(t);
+    setDrawing(false);
+    if (!p.ok) {
+      setDrawError(p.reason);
+      return;
+    }
+    await send(`/api/tasks/${task.number}/step-back`, p.data);
+  };
 
   return (
     <details className="m-step-back">
@@ -50,7 +64,7 @@ export function MobileStepBack({
             <Textarea aria-label="退回原因" label="退回原因" value={sb.reason} onChange={(e) => sb.setReason(e.currentTarget.value)} />
           )}
           {sb.state.hint !== null && <p role="alert">{sb.state.hint}</p>}
-          {confirming && !pending && !disabled ? (
+          {confirming && !busy && !disabled ? (
             <div role="group" aria-label="確認退回">
               <p>
                 會把這一筆從 {target.from} 退回 {target.to}
@@ -61,7 +75,7 @@ export function MobileStepBack({
                 disabled={sb.state.disabled}
                 onClick={() => {
                   setConfirming(false);
-                  void send(`/api/tasks/${task.number}/step-back`, sb.body === null ? target : { ...target, body: sb.body });
+                  void go(target);
                 }}
               >
                 確定退回
@@ -71,10 +85,11 @@ export function MobileStepBack({
               </Button>
             </div>
           ) : (
-            <Button type="button" variant="default" disabled={pending || disabled} onClick={() => setConfirming(true)}>
+            <Button type="button" variant="default" disabled={busy || disabled} onClick={() => setConfirming(true)}>
               退回到 {target.to}
             </Button>
           )}
+          {drawError !== null && <p role="alert">畫不出標示圖，沒有送出：{drawError}</p>}
           <SendStatus pending={pending} error={error} />
         </>
       )}

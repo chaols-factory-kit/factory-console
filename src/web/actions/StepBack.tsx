@@ -1,5 +1,5 @@
 import { Button, Textarea } from "@mantine/core";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { reloadPage, SendStatus, useSend } from "./common.tsx";
@@ -21,7 +21,20 @@ export function StepBack({ task, onDone }: { task: Task; onDone?: () => void }):
     sb.clear();
     (onDone ?? reloadPage)();
   });
+  const [drawing, setDrawing] = useState(false);
+  const [drawError, setDrawError] = useState<string | null>(null);
   if (SHOWCASE || !target) return null;
+  const go = async (): Promise<void> => {
+    setDrawError(null);
+    setDrawing(true);
+    const p = await sb.payload(target);
+    setDrawing(false);
+    if (!p.ok) {
+      setDrawError(p.reason);
+      return;
+    }
+    await send(`/api/tasks/${task.number}/step-back`, p.data);
+  };
   return (
     <div className="step-back">
       {sb.withReason && (
@@ -30,13 +43,14 @@ export function StepBack({ task, onDone }: { task: Task; onDone?: () => void }):
       <Button
         type="button"
         variant="default"
-        disabled={pending || sb.state.disabled}
-        onClick={() => void send(`/api/tasks/${task.number}/step-back`, sb.body === null ? target : { ...target, body: sb.body })}
+        disabled={pending || drawing || sb.state.disabled}
+        onClick={() => void go()}
       >
         從 {target.from} 退回 {target.to}
         {sb.count > 0 ? `（帶 ${sb.count} 個標註）` : ""}
       </Button>
       {sb.state.hint !== null && <p role="alert">{sb.state.hint}</p>}
+      {drawError !== null && <p role="alert">畫不出標示圖，沒有送出：{drawError}</p>}
       <SendStatus pending={pending} error={error} />
     </div>
   );
