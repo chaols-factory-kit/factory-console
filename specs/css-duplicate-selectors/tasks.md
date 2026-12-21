@@ -16,16 +16,17 @@
   - _Requirements: 1.4, 1.5_
   - _Boundary: A. 檢查機制_
 
-- [ ] 2. B. 清重複並登記
-- [ ] 2.1 合併現有重複
+- [x] 2. B. 清重複並登記
+- [x] 2.1 合併現有重複
   - 用 `npm run check:css-dup` 列出 `src/web/` 底下的重複並逐處合併
   - 同屬性保留最後生效的值；移動規則時不改變最後生效的樣式
   - PR 內文寫出每一處合併前後的對照，以及怎麼確認最終樣式沒變
   - 可觀察完成狀態：`npm run check:css-dup` 零警告；`npm test`、`npm run build` 過；PR 內文列出每一處重複，沒有重複就寫明「現有檔案沒有重複」
   - 驗證站證據：合併過的畫面（更新日誌、首頁、手機版）與合併前一致
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
+  - _偏離原計畫：`banner.test.ts` 靠「`:root {` 後面緊接 `--banner-`」找橫幅色碼，合併後那一組併進檔頭的 `:root`，找不到。把它改成找 `:root {` 區塊本身，其餘不動。_
   - _Boundary: B. 清重複並登記_
-- [ ] 2.2 登記進 CI
+- [x] 2.2 登記進 CI
   - `.factory/checks.json` 的 `ci` 加一列：`command` 為 `npm run check:css-dup`，`red_blocks_merge: true`，`blocks` 寫「同一份 CSS 裡重複的選擇器」
   - 可觀察完成狀態：`checks.json` 的 `ci` 有這一列且 `red_blocks_merge` 為 `true`；該指令在本分支零警告
   - _Requirements: 1.3_

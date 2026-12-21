@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const css = readFileSync(join(import.meta.dirname, "..", "styles.css"), "utf8");
 
 function vars(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {\n  --banner-`);
+  const start = css.indexOf(`${selector} {\n`);
   if (start < 0) return {};
   const body = css.slice(start, css.indexOf("}", start));
   return Object.fromEntries([...body.matchAll(/--banner-([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
