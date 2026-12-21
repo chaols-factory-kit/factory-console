@@ -430,7 +430,8 @@ describe("首頁是一張產線圖（seed 模式）", () => {
     for (const t of open) {
       const a = host.querySelector(`section[aria-label="產線圖"] a[href="#/task/${t.number}"]`);
       if (a === null) continue; // 收進「＋N 筆」的不在圖上
-      expect(a.querySelector(".mc-age") !== null, `#${t.number}`).toBe(t.place!.state === "waiting");
+      // 異常框的卡片不畫等待時間（map-card-anomaly-no-age）。
+      expect(a.querySelector(".mc-age") !== null, `#${t.number}`).toBe(t.place!.state === "waiting" && t.place!.box !== "異常");
     }
   });
 
