@@ -49,17 +49,34 @@ function bump(into: Record<string, number>, key: string): void {
   into[key] = (into[key] ?? 0) + 1;
 }
 
+// 5xx 依 5 分鐘一組分。
+const BUCKET_MS = 300000;
+
 export function errorsReport(s: Summary, w: Window) {
   const by_kind: Record<string, number> = {};
   const by_route: Record<string, number> = {};
   const by_status: Record<string, number> = {};
   let server_errors = 0;
   let exceptions = 0;
+  const groups = new Map<number, { count: number; by_route: Record<string, number> }>();
+  let first: number | null = null;
+  let last: number | null = null;
   for (const l of s.lines) {
     if (l.status >= 500 && l.status <= 599) {
       server_errors += 1;
       bump(by_route, l.path);
       bump(by_status, String(l.status));
+      const t = Date.parse(l.t);
+      const start = Math.floor(t / BUCKET_MS) * BUCKET_MS;
+      let g = groups.get(start);
+      if (!g) {
+        g = { count: 0, by_route: {} };
+        groups.set(start, g);
+      }
+      g.count += 1;
+      bump(g.by_route, l.path);
+      if (first === null || t < first) first = t;
+      if (last === null || t > last) last = t;
     }
     if (l.kind !== "") {
       exceptions += 1;
@@ -76,6 +93,11 @@ export function errorsReport(s: Summary, w: Window) {
     by_kind,
     by_route,
     by_status,
+    by_time: [...groups.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([start, g]) => ({ start: new Date(start).toISOString(), count: g.count, by_route: g.by_route })),
+    first_5xx_at: first === null ? null : new Date(first).toISOString(),
+    last_5xx_at: last === null ? null : new Date(last).toISOString(),
     skipped_lines: s.skipped,
   };
 }
