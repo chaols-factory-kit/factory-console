@@ -40,6 +40,11 @@
       "command": "npm run check:fs-reads",
       "red_blocks_merge": true,
       "why": "廠主：根本不需要 e2e 測試才知道"
+    },
+    {
+      "blocks": "同一份 CSS 裡重複的選擇器",
+      "command": "npm run check:css-dup",
+      "red_blocks_merge": true
     }
   ],
   "ci_when_personal_data": [

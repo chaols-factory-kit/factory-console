@@ -758,7 +758,8 @@ button.ul-thumb:hover {
   pointer-events: none;
 }
 .ul-mk-n {
-  position: absolute;
+  position: static;
+  display: inline-block;
   top: -2px;
   left: -2px;
   padding: 0 5px;
@@ -847,10 +848,6 @@ button.ul-thumb:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.ul-mk-n {
-  position: static;
-  display: inline-block;
 }
 .ul-mk > .ul-mk-n {
   position: absolute;
