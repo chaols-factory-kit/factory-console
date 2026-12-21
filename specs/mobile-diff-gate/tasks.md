@@ -22,8 +22,8 @@
   - _Requirements: 2.7, 2.8_
   - _Boundary: 讀 diff 的共用零件_
 
-- [ ] 2. 審查畫面接上
-- [ ] 2.1 「看過了」改成讀完才可按
+- [x] 2. 審查畫面接上
+- [x] 2.1 「看過了」改成讀完才可按
   - `MobileReview.tsx`：`needsDiffRead` 為真時用 `MobileDiffReader` 取代 `ChangedFiles`；「看過了」在 `ready` 為真才可按，否則停用並寫「還有 N 個檔案沒讀」；`stale` 再加 `headChanged`
   - 可觀察完成狀態：`major` 與沒分級的審查畫面，未讀完時「看過了」停用並寫「還有 N 個檔案沒讀」，讀完可按且 body 帶 `seen`、只一個 POST；沒分級寫「還沒分級」；新 commit 時不送並寫畫面已過期；評論與退回在沒讀完時照常；`normal`、`notice`、`important` 不出現讀 diff；兩個畫面閒置 60 秒 `/diff` 每個 PR 只一次、POST 零次
   - _Requirements: 2.1, 2.3, 2.4, 2.8, 2.9, 3.7, 4.1, 4.3_

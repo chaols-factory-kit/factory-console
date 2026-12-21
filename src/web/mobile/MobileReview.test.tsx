@@ -14,6 +14,7 @@ beforeAll(stubMatchMedia);
 afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -134,14 +135,70 @@ describe("手機審查畫面：第一屏", () => {
     expect(button(host, "看過了")).toBeUndefined();
   });
 
-  it("major 與沒分級：不渲染看過了，寫回電腦做與連結", async () => {
-    stubFetch();
+  it("major 與沒分級：有看過了與讀 diff，沒讀完時停用", async () => {
+    stubFetch((url) => (url.endsWith("/diff") ? new Response(DIFF) : new Response("{}")));
     for (const level of ["fac-sev-major", "none"]) {
       const { host } = await render(task({ level }));
-      expect(button(host, "看過了"), level).toBeUndefined();
-      expect(host.querySelector('a[href="https://github.com/o/r/pull/90/files"]'), level).not.toBeNull();
+      expect(button(host, "看過了")!.disabled, level).toBe(true);
+      expect(host.textContent, level).toContain("還有 2 個檔案沒讀");
+      expect(host.querySelector(".m-diff"), level).not.toBeNull();
+      expect(host.querySelector("details.m-review-files"), level).toBeNull();
       document.body.innerHTML = "";
     }
+  });
+
+  it("normal、notice、important：不出現讀 diff，照舊", async () => {
+    const f = stubFetch();
+    for (const level of ["fac-sev-normal", "fac-sev-notice", "fac-sev-important"]) {
+      const { host } = await render(task({ level }));
+      expect(host.querySelector(".m-diff"), level).toBeNull();
+      expect(host.querySelector("details.m-review-files"), level).not.toBeNull();
+      expect(button(host, "看過了")!.disabled, level).toBe(false);
+      document.body.innerHTML = "";
+    }
+    expect(f).toHaveBeenCalledTimes(0);
+  });
+
+  it("major 讀完每個檔案：可按，body 帶 seen，只一個 POST", async () => {
+    const f = stubFetch((url) => (url.endsWith("/diff") ? new Response(DIFF) : new Response(JSON.stringify({ ok: true }))));
+    const { host } = await render(task({ level: "fac-sev-major" }));
+    for (const label of ["標成讀過", "標成讀過"]) await click(button(host, label));
+    expect(button(host, "看過了")!.disabled).toBe(false);
+    await click(button(host, "看過了"));
+    const p = posts(f);
+    expect(p).toHaveLength(1);
+    expect(JSON.parse(p[0]![1].body as string)).toEqual({ seen: ["fac-review-flagged"] });
+  });
+
+  it("major 檔案數 0：視為讀完，可按", async () => {
+    stubFetch((url) => (url.endsWith("/diff") ? new Response("") : new Response("{}")));
+    const { host } = await render(task({ level: "fac-sev-major" }));
+    expect(host.textContent).toContain("沒有改動的檔案");
+    expect(button(host, "看過了")!.disabled).toBe(false);
+  });
+
+  it("major diff 讀失敗：停用並寫原因", async () => {
+    stubFetch(() => new Response("爛了", { status: 500 }));
+    const { host } = await render(task({ level: "fac-sev-major" }));
+    expect(button(host, "看過了")!.disabled).toBe(true);
+    expect(host.textContent).toContain("讀不到改動檔案");
+  });
+
+  it("major 讀完後 PR 有新 commit：停用，評論不送並寫畫面已過期", async () => {
+    const f = stubFetch((url) => (url.endsWith("/diff") ? new Response(DIFF) : new Response("{}")));
+    const { host, rerender } = await render(task({ level: "fac-sev-major" }));
+    for (const label of ["標成讀過", "標成讀過"]) await click(button(host, label));
+    await rerender(task({ level: "fac-sev-major", pulls: [pull({ head_sha: "sha-2" })] }));
+    expect(button(host, "看過了")!.disabled).toBe(true);
+    expect(host.textContent).toContain("畫面已過期，請重新整理");
+    expect(posts(f)).toHaveLength(0);
+  });
+
+  it("major 沒讀完：評論與退回照常可用", async () => {
+    stubFetch((url) => (url.endsWith("/diff") ? new Response(DIFF) : new Response("{}")));
+    const { host } = await render(task({ level: "fac-sev-major" }));
+    expect(button(host, "送出評論")!.disabled).toBe(false);
+    expect(button(host, "退回到")!.disabled).toBe(false);
   });
 
   it("設定說這一關不停時沒有看過了", async () => {
@@ -286,6 +343,17 @@ describe("手機審查畫面：退回與預算", () => {
     stubFetch();
     const { host } = await render(task());
     expect(host.querySelector("details.m-step-back")).not.toBeNull();
+  });
+
+  it("major 閒置推進 60 秒：/diff 只一次、POST 零次", async () => {
+    vi.useFakeTimers();
+    const f = stubFetch((url) => (url.endsWith("/diff") ? new Response(DIFF) : new Response("{}")));
+    await render(task({ level: "fac-sev-major" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(f.mock.calls.filter(([u]) => String(u).endsWith("/diff"))).toHaveLength(1);
+    expect(posts(f)).toHaveLength(0);
   });
 
   it("閒置推進 60 秒：/diff 與任何 POST 零次增加", async () => {
