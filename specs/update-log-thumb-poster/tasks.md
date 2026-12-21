@@ -1,13 +1,13 @@
 # 實作任務 — update-log-thumb-poster
 
-- [ ] 1. 找截圖
-- [ ] 1.1 `posterFor`：找出一段錄影同資料夾的截圖
+- [x] 1. 找截圖
+- [x] 1.1 `posterFor`：找出一段錄影同資料夾的截圖
   - 在 `src/server/evidence/layout.ts` 加 `posterFor(rel, round)`，規則照 `design.md` 6.1
   - 單元測試涵蓋：一張、多張取檔名排序最前、只有比對圖（`diff`、`expected`、`actual`）回 `null`、沒有截圖回 `null`、不同資料夾的不算、跳過的資料夾不算、副檔名大小寫
   - 可觀察完成狀態：同一資料夾有 `b.png` 與 `a.png` 時回 `a.png` 的 `file.name`；只有 `x-diff.png` 時回 `null`；錄影在 `run1/` 而截圖在 `run1/情境/` 時回 `null`
   - _Requirements: 1.1, 1.5_
   - _Boundary: 找截圖_
-- [ ] 1.2 兩條路把 `poster` 帶出去
+- [x] 1.2 兩條路把 `poster` 帶出去
   - `src/shared/update-log.ts` 的 `EvidenceRef` 加選填 `poster`；`src/shared/model.ts` 的 `EvidenceIndexResponse` 的 `files` 項目加選填 `poster`
   - `src/server/update-log/pick-evidence.ts` 與 `src/server/routes/read.ts` 的 `toEvidenceIndex`，只對錄影項目呼叫 `posterFor` 並帶 `poster`（有才帶，沒有就不寫這個欄位）
   - 測試：同一份檔案清單餵給兩條路，同一段錄影的 `poster` 相同；圖片項目沒有 `poster`；清單裡原有的項目、順序、挑選規則不變

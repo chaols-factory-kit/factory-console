@@ -353,6 +353,46 @@ describe("分辨", () => {
     expect(host.querySelector('[data-part="scene-text"]')!.textContent).toContain("平常跑 3 分鐘。");
   });
 
+  describe("正在跑：框一定畫出來", () => {
+    const running = (): Task => inStation({ place: { box: "分辨", state: "running", since: null } });
+    const frame = (host: HTMLElement): string => host.querySelector('[data-block="triage-calls"]')?.textContent ?? "";
+    const state = (s: unknown) => ({ list: { phase: "loading" }, live: { n: 1, state: s } }) as never;
+
+    it("share 是 null（右欄還沒交過來）：畫框，寫讀取中", async () => {
+      const host = await mount(<Triage task={running()} share={null} />);
+      expect(frame(host)).toContain("讀取中");
+    });
+
+    it("右欄還沒讀到、右欄收起來不讀（live 是 null）：畫框，寫讀取中", async () => {
+      const host = await mount(<Triage task={running()} share={{ list: { phase: "loading" }, live: null } as never} />);
+      expect(frame(host)).toContain("讀取中");
+      expect(buttonTexts(host)).toEqual([]);
+    });
+
+    it("讀到了、這一輪還沒有動作：寫這一輪還沒有動作", async () => {
+      const host = await mount(<Triage task={running()} share={live(null, [])} />);
+      expect(frame(host)).toContain("這一輪還沒有動作");
+    });
+
+    it("讀取失敗：寫讀取失敗與原因，不畫成空的", async () => {
+      const host = await mount(<Triage task={running()} share={state({ phase: "failed", reason: "連不上" })} />);
+      expect(frame(host)).toContain("讀取失敗：連不上");
+      expect(frame(host)).not.toContain("這一輪還沒有動作");
+    });
+
+    it("有動作：列出動作，沒有按鈕", async () => {
+      const calls = [{ name: "Read", input: "CONTEXT.md", status: "ok", error: null }];
+      const host = await mount(<Triage task={running()} share={live(null, calls)} />);
+      expect(frame(host)).toContain("Read CONTEXT.md");
+      expect(buttonTexts(host)).toEqual([]);
+    });
+
+    it("跑完（不是 running）：照待派工畫，不放正在跑的框", async () => {
+      const host = await mount(<Triage task={inStation()} share={live(null, [])} />);
+      expect(host.querySelector('[data-block="triage-calls"]')).toBeNull();
+    });
+  });
+
   it("工人失敗：連結、失敗前最後的動作（失敗的標紅）、兩顆按鈕重新派工與判定不做，沒有要你動手", async () => {
     vi.stubGlobal("fetch", async (input: unknown) => {
       const path = String(input).split("?")[0]!;

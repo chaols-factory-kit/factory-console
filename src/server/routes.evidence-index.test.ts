@@ -36,6 +36,17 @@ describe("GET /api/pulls/:number/evidence-index", () => {
     });
   });
 
+  it("錄影有同資料夾截圖就帶 poster，沒有就不寫；圖片不帶", async () => {
+    const app = make(async () => [f("run1/a/v.webm"), f("run1/a/b.png"), f("run1/a/a.png"), f("run1/c/w.webm")]);
+    const res = await get(app, "/api/pulls/5/evidence-index");
+    expect(await res.json()).toEqual({
+      files: [
+        { name: "run1/a/v.webm", kind: "video", poster: "run1/a/a.png" },
+        { name: "run1/c/w.webm", kind: "video" },
+      ],
+    });
+  });
+
   it("shots/ 與 run1/ 以外、圖片與錄影以外的檔案不出現", async () => {
     const app = make(async () => [f("notes.md"), f("shots/a.png"), f("other/b.png"), f("shots/x.txt"), f("run2/c.webm"), f("run1/d.md")]);
     const body = (await (await get(app, "/api/pulls/5/evidence-index")).json()) as { files: { name: string }[] };
