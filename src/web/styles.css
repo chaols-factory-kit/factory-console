@@ -5414,3 +5414,15 @@ svg.tabler-icon {
 .annotate-stale-list {
   margin: 8px 0 0;
 }
+
+/* 單選題跟文章同一欄寬、水平置中。不設最大寬度，視窗變寬變窄兩邊一起動。 */
+.choice-question {
+  width: 100%;
+  margin-inline: auto;
+}
+.choice-question .mantine-Radio-root {
+  width: 100%;
+}
+.choice-question label {
+  overflow-wrap: anywhere;
+}
