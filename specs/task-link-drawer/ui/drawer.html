@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任務連結抽屜（方案，假資料）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.6 system-ui, "Noto Sans TC", sans-serif; color: #1f2328; background: #f4f5f7; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; background: #fff; border-bottom: 1px solid #d0d7de; font-size: 13px; }
+  .bar label { color: #57606a; }
+  .bar button { padding: 2px 10px; border: 1px solid #d0d7de; background: #fff; border-radius: 4px; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  .stage { position: relative; margin: 16px auto; background: #fff; border: 1px solid #d0d7de; height: 640px; overflow: hidden; }
+  .stage.desktop { width: 1100px; max-width: calc(100% - 32px); }
+  .stage.mobile { width: 390px; }
+  /* 底下的任務頁（簡化，只看內文） */
+  .page { padding: 16px 24px; height: 100%; overflow: auto; }
+  .page h1 { font-size: 18px; margin: 0 0 4px; }
+  .meta { color: #57606a; font-size: 12px; }
+  .page a, .drawer a { color: #0969da; }
+  .page p { max-width: 60ch; }
+  /* 抽屜 */
+  .drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; max-width: 100%; background: #fff; border-left: 1px solid #d0d7de; box-shadow: -8px 0 24px rgba(0,0,0,.12); display: none; flex-direction: column; }
+  .stage.mobile .drawer { width: 100%; border-left: 0; box-shadow: none; }
+  .drawer.open { display: flex; }
+  .dhead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #d0d7de; }
+  .dhead .title { flex: 1; min-width: 0; }
+  .dhead .title b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code { font: 12px ui-monospace, monospace; background: #eaeef2; padding: 0 4px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+  .dhead button, .dhead a.btn { border: 1px solid #d0d7de; background: #fff; border-radius: 4px; padding: 2px 8px; font-size: 12px; cursor: pointer; color: #1f2328; text-decoration: none; white-space: nowrap; }
+  .dhead button[disabled] { opacity: .4; cursor: default; }
+  .dbody { flex: 1; overflow: auto; padding: 12px; }
+  .badge { display: inline-block; font-size: 12px; padding: 0 6px; border-radius: 10px; background: #ddf4ff; color: #0550ae; }
+  .badge.warn { background: #fff8c5; color: #7d4e00; }
+  .col1 > section { border: 1px solid #d0d7de; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; }
+  .col1 h3 { font-size: 13px; margin: 0 0 4px; color: #57606a; }
+  .actions { display: flex; gap: 8px; }
+  .actions button { padding: 4px 12px; border: 1px solid #1f6feb; background: #1f6feb; color: #fff; border-radius: 4px; cursor: pointer; }
+  .err { color: #cf222e; }
+  .skel { height: 14px; background: #eaeef2; border-radius: 3px; margin: 8px 0; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <label>畫面寬度：</label>
+  <button id="b-desk" aria-pressed="true">電腦</button>
+  <button id="b-mob" aria-pressed="false">手機（抽屜蓋滿，按「返回」關抽屜）</button>
+  <span style="flex:1"></span>
+  <label>假資料情境：</label>
+  <button id="s-normal" aria-pressed="true">正常</button>
+  <button id="s-fail" aria-pressed="false">讀不到</button>
+  <button id="s-long" aria-pressed="false">極長標題</button>
+  <button id="s-closed" aria-pressed="false">已關掉的任務</button>
+</div>
+
+<div class="stage desktop" id="stage">
+  <div class="page" id="page">
+    <h1>#2400 規格頁的核准列要跟著捲動</h1>
+    <div class="meta">審查站 · 一般</div>
+    <h3>描述</h3>
+    <p>這一筆接在 <a href="#" data-n="2301">#2301</a> 後面。整個畫面的做法照 <a href="#" data-n="2305">#2305</a>，但那一筆還沒關。</p>
+    <p>另外 <a href="#" data-n="9999">#9999</a> 找不到，只是用來看讀不到的樣子。</p>
+    <p>其他 repo 的連結照舊開 GitHub：<a href="https://github.com/other/repo/issues/12" target="_blank">other/repo#12</a>。</p>
+    <p>同一個 repo 的完整網址也開抽屜：<a href="#" data-n="2310">https://github.com/chaols-factory-kit/factory-console/issues/2310</a>。</p>
+    <h3>留言</h3>
+    <p>分辨站：類型 feature。依賴 <a href="#" data-n="2301">#2301</a>、<a href="#" data-n="2310">#2310</a>。</p>
+  </div>
+
+  <aside class="drawer" id="drawer" role="dialog" aria-label="任務">
+    <div class="dhead">
+      <button id="back" aria-label="上一筆" disabled>← 上一筆</button>
+      <div class="title"><span class="code" id="d-no"></span> <b id="d-title"></b></div>
+      <a class="btn" id="full" href="#">開整頁</a>
+      <button id="close" aria-label="關閉">✕</button>
+    </div>
+    <div class="dbody" id="d-body"></div>
+  </aside>
+</div>
+
+<script>
+  var DB = {
+    2301: { t: "任務頁加上一筆下一筆", st: "實作站", sev: "一般", body: "規格定好了，等實作。依賴 <a href='#' data-n='2305'>#2305</a>。", actions: ["核准", "退回"] },
+    2305: { t: "抽屜共用元件", st: "規格站", sev: "留意", body: "需求已核准，設計待核准。", actions: ["核准設計", "退回"] },
+    2310: { t: "空的時候要寫出沒有什麼", st: "已關掉", sev: "一般", body: "已上線。看 <a href='#' data-n='2301'>#2301</a>。", actions: [] }
+  };
+  var LONG = "這是一個非常非常長的任務標題用來看抽屜頂端怎麼截斷而且全文要放在提示裡不能把關閉鈕擠出畫面外面去";
+  var scenario = "normal", stack = [], mobile = false;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function render() {
+    var d = $("drawer");
+    if (stack.length === 0) { d.classList.remove("open"); return; }
+    d.classList.add("open");
+    var n = stack[stack.length - 1];
+    $("d-no").textContent = "#" + n;
+    $("back").disabled = stack.length < 2;
+    $("full").setAttribute("href", "#/task/" + n);
+    var body = $("d-body");
+    if (scenario === "fail" || !DB[n]) {
+      $("d-title").textContent = "讀不到";
+      $("d-title").title = "";
+      body.innerHTML = "<p class='err'>這一筆讀取失敗：預覽模擬的讀取失敗。</p><button id='retry'>重試</button>";
+      return;
+    }
+    var t = DB[n], title = scenario === "long" ? LONG : t.t;
+    var closed = scenario === "closed" || t.st === "已關掉";
+    $("d-title").textContent = title; $("d-title").title = title;
+    body.innerHTML =
+      "<div class='col1'>" +
+      "<section><h3>摘要</h3><span class='badge" + (closed ? " warn" : "") + "'>" + (closed ? "已關掉" : t.st) + "</span> 等級：" + t.sev + "</section>" +
+      "<section><h3>描述</h3>" + t.body + "</section>" +
+      "<section><h3>目前</h3>" + (closed || !t.actions.length ? "<span class='meta'>沒有要你做的事</span>" : "<div class='actions'>" + t.actions.map(function (a) { return "<button>" + a + "</button>"; }).join("") + "</div>") + "</section>" +
+      "<section><h3>相關</h3><a href='#' data-n='2301'>#2301</a> · <a href='#' data-n='2305'>#2305</a></section>" +
+      "</div>";
+  }
+  function openTask(n) { if (stack[stack.length - 1] !== n) stack.push(n); render(); }
+
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a[data-n]");
+    if (a) { e.preventDefault(); openTask(Number(a.getAttribute("data-n"))); return; }
+    if (e.target.id === "back") { stack.pop(); render(); }
+    if (e.target.id === "close") { stack = []; render(); }
+    if (e.target.id === "full") { e.preventDefault(); alert("換到 #/task/" + stack[stack.length - 1] + "（整頁），抽屜關掉"); stack = []; render(); }
+    if (e.target.id === "retry") { scenario = "normal"; setP("s-", "normal"); render(); }
+  });
+  function setP(prefix, v) { ["normal", "fail", "long", "closed"].forEach(function (k) { $(prefix + k).setAttribute("aria-pressed", String(k === v)); }); }
+  ["normal", "fail", "long", "closed"].forEach(function (k) { $("s-" + k).onclick = function () { scenario = k; setP("s-", k); render(); }; });
+  $("b-desk").onclick = $("b-mob").onclick = function () {
+    mobile = this.id === "b-mob";
+    $("stage").className = "stage " + (mobile ? "mobile" : "desktop");
+    $("b-desk").setAttribute("aria-pressed", String(!mobile));
+    $("b-mob").setAttribute("aria-pressed", String(mobile));
+  };
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { stack = []; render(); } });
+</script>
+</body>
+</html>
