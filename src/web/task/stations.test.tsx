@@ -8,6 +8,7 @@ import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Implement } from "./stations/Implement.tsx";
 import { Ship } from "./stations/Ship.tsx";
+import { RUNNING_LOG_FALLBACK_AT } from "./stations/runningLog.ts";
 import { Triage } from "./stations/Triage.tsx";
 import { Rounds } from "./Rounds.tsx";
 
@@ -312,8 +313,9 @@ describe("分辨", () => {
     expect(text).toContain("分辨站");
     expect(text).toContain("到目前為止用了 1,234 token。");
     expect(text).not.toContain("平常跑");
-    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("最近的動作");
-    expect(host.textContent).toContain("Read CONTEXT.md");
+    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("執行紀錄");
+    expect(host.querySelector(".run-call-name")?.textContent).toBe("Read");
+    expect(host.querySelector(".run-call-input")?.textContent).toBe("CONTEXT.md");
     expect(buttonTexts(host)).toEqual([]);
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-part="scene-text"]')!.textContent).not.toContain("token");
@@ -359,13 +361,72 @@ describe("分辨", () => {
     it("有動作：列出動作，沒有按鈕", async () => {
       const calls = [{ name: "Read", input: "CONTEXT.md", status: "ok", error: null }];
       const host = await mount(<Triage task={running()} share={live(null, calls)} />);
-      expect(frame(host)).toContain("Read CONTEXT.md");
+      expect(host.querySelector(".run-call-name")?.textContent).toBe("Read");
+      expect(host.querySelector(".run-call-input")?.textContent).toBe("CONTEXT.md");
       expect(buttonTexts(host)).toEqual([]);
     });
 
     it("跑完（不是 running）：照待派工畫，不放正在跑的框", async () => {
       const host = await mount(<Triage task={inStation()} share={live(null, [])} />);
       expect(host.querySelector('[data-block="triage-calls"]')).toBeNull();
+    });
+  });
+
+  describe("正在跑：整份執行紀錄與退回", () => {
+    const running = (): Task => inStation({ place: { box: "分辨", state: "running", since: null } });
+    const makeCalls = (n: number) => Array.from({ length: n }, (_, i) => ({ name: "Read", input: `file-${i}.md`, status: "ok", error: null }));
+    const shareOf = (steps: unknown[]) => ({ list: { phase: "loading" }, live: { n: 1, state: { phase: "loaded", record: { steps } } } }) as never;
+    const step = (calls: unknown[]) => ({ calls, tokens: null, cost_usd: null, cost_approx: true });
+
+    it("整份：中欄放 RunCalls，每一個動作都在，不只最近 5 個", async () => {
+      const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(8))])} />);
+      const box = host.querySelector('[data-block="triage-calls"]')!;
+      expect(box.getAttribute("data-log-mode")).toBe("full");
+      expect(box.querySelector(".run-calls-scroll")).not.toBeNull();
+      expect(box.querySelectorAll(".run-call")).toHaveLength(8);
+      expect(box.textContent).toContain("file-0.md");
+      expect(buttonTexts(host)).toEqual([]);
+    });
+
+    it("新讀回來多一個動作：已畫出來的動作 DOM 節點沒有被換掉", async () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createTestRoot(host);
+      const render = async (n: number) => {
+        await act(async () => {
+          root.render(
+            <Providers>
+              <Triage task={running()} share={shareOf([step(makeCalls(n))])} />
+            </Providers>,
+          );
+        });
+      };
+      await render(3);
+      const before = Array.from(host.querySelectorAll(".run-call"));
+      await render(4);
+      const after = Array.from(host.querySelectorAll(".run-call"));
+      expect(after).toHaveLength(4);
+      before.forEach((node, i) => expect(after[i]).toBe(node));
+    });
+
+    it("剛好在退回線：整份。多一個：只有最近 5 個動作", async () => {
+      const at = await mount(<Triage task={running()} share={shareOf([step(makeCalls(RUNNING_LOG_FALLBACK_AT))])} />);
+      expect(at.querySelector('[data-block="triage-calls"]')!.getAttribute("data-log-mode")).toBe("full");
+      expect(at.querySelectorAll(".run-call")).toHaveLength(RUNNING_LOG_FALLBACK_AT);
+      const over = await mount(<Triage task={running()} share={shareOf([step(makeCalls(RUNNING_LOG_FALLBACK_AT + 1))])} />);
+      const box = over.querySelector('[data-block="triage-calls"]')!;
+      expect(box.getAttribute("data-log-mode")).toBe("recent");
+      expect(box.textContent).toContain("最近的動作");
+      expect(box.querySelectorAll(".triage-call")).toHaveLength(5);
+      expect(box.querySelector(".run-calls")).toBeNull();
+      expect(box.textContent).toContain(`file-${RUNNING_LOG_FALLBACK_AT}.md`);
+      expect(box.textContent).not.toContain("file-0.md");
+    });
+
+    it("超過退回線時最近的動作會更新", async () => {
+      const total = RUNNING_LOG_FALLBACK_AT + 2;
+      const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(total))])} />);
+      expect(host.textContent).toContain(`file-${total - 1}.md`);
     });
   });
 
