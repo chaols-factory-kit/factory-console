@@ -13,13 +13,14 @@
   - _Boundary: 標籤樣式與圖示_
   - 驗證：沒有可操作的畫面（元件還沒接上任何頁面），證據指向測試
 
-- [ ] 2. 「開始」的後端
-- [ ] 2.1 加改內文的寫入
+- [x] 2. 「開始」的後端
+- [x] 2.1 加改內文的寫入
   - 在 `src/server/events/writer.ts` 加 `stripParkedLine`：只拿掉內文第一行與它後面的一個空行，其他內文不動
+  - _偏離原計畫：規格只寫 `stripParkedLine`，但寫回內文要一個送 PATCH 的事件函式，寫入層本來沒有。多加 `setTaskBody`（只送 body），事件函式從十三個變十四個，writer 測試的匯出清單跟著改。_
   - 可觀察完成狀態：測試覆蓋三種輸入：第一行加其餘內文、只有那一行（結果是空字串）、第一行不是「先放著」（回失敗、不送 PATCH）；已關掉的任務回失敗
   - _Requirements: 2.3_
   - _Boundary: 「開始」的後端_
-- [ ] 2.2 加 `start` 路由
+- [x] 2.2 加 `start` 路由
   - 在 `src/server/routes/actions.ts` 加 `POST /api/tasks/:number/start`，並在 `src/server/app.ts` 登記；順序固定先改內文、再把 `fac-needs-decision` 換成 `fac-triage`
   - 可觀察完成狀態：測試記下的呼叫順序是先 PATCH 內文、後換標籤；改內文失敗時沒有任何換標籤的呼叫，回應是失敗；`seen` 對不上、狀態標籤不是剛好一個 `fac-needs-decision` 時回失敗而且沒有任何寫入
   - _Requirements: 2.3, 2.4_
