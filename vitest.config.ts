@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [blockHelpPlugin()],
   test: {
     environment: "node",
+    setupFiles: ["./src/web/testSetup.ts"],
     // 只限本機：同時開太多會擠到逾時。CI 不限。不放寬逾時。
     ...(process.env.CI ? {} : { maxWorkers: 2 }),
     include: ["src/**/*.test.ts", "src/**/*.test.tsx","scripts/**/*.test.mjs"],

@@ -371,11 +371,26 @@ describe("MobileAnswer 提問只畫一份", () => {
     expect(count(text, "照做")).toBe(1);
   });
 
-  it("有選項：輸入框是淡字「補充說明」，沒有標題與「（可以不填）」", async () => {
+  it("有選項：預設只有「補充說明」連結；點了展開成淡字輸入框，沒有標題與「（可以不填）」", async () => {
     const host = await mount(two());
-    expect(host.querySelector('textarea[placeholder="補充說明"]')).not.toBeNull();
+    expect(host.querySelector("textarea")).toBeNull();
+    const link = host.querySelector<HTMLButtonElement>(".answer-bar-link")!;
+    expect(link.textContent).toBe("補充說明");
+    await act(async () => link.click());
+    const ta = host.querySelector('textarea[placeholder="補充說明"]');
+    expect(ta).not.toBeNull();
+    expect(document.activeElement).toBe(ta);
     expect(host.textContent).not.toContain("可以不填");
     expect(host.textContent).not.toContain("補充說明");
+  });
+
+  it("底部列是回答區的最後一個孩子，提問不在它裡面", async () => {
+    const host = await mount(two());
+    const section = host.querySelector('section[aria-label="回答"]')!;
+    const bar = section.querySelector(".answer-bar")!;
+    expect(bar.querySelector(".article-question")).toBeNull();
+    expect(bar.querySelector('input[type="radio"]')).toBeNull();
+    expect(section.querySelector(".article-question")).not.toBeNull();
   });
 
   it("認不出選項：全文加「回答」輸入框，沒有「補充說明」淡字", async () => {

@@ -1,0 +1,67 @@
+import { Button, Textarea, UnstyledButton } from "@mantine/core";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+// 回答畫面的底部列：補充說明（預設收起）、送出鈕、提示。
+// 固定在畫面底部靠樣式（sticky 或 fixed），這裡沒有捲動程式。
+export function AnswerBar({
+  hasOptions,
+  note,
+  onNote,
+  submit,
+  hints,
+}: {
+  hasOptions: boolean;
+  note: string;
+  onNote: (v: string) => void;
+  submit: { label: string; disabled: boolean; onClick: () => void };
+  hints: ReactNode;
+}): ReactNode {
+  const [open, setOpen] = useState(note !== "");
+  const focusNext = useRef(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  // 只往展開走，不往回收
+  if (note !== "" && !open) setOpen(true);
+  useEffect(() => {
+    if (open && focusNext.current) {
+      focusNext.current = false;
+      input.current?.focus();
+    }
+  }, [open]);
+
+  const label = hasOptions ? "補充說明" : "回答";
+  const showInput = !hasOptions || open;
+  return (
+    <div className="answer-bar">
+      {showInput ? (
+        <Textarea
+          ref={input}
+          aria-label={label}
+          placeholder={label}
+          autosize
+          minRows={2}
+          maxRows={6}
+          value={note}
+          onChange={(e) => onNote(e.currentTarget.value)}
+        />
+      ) : null}
+      {hints}
+      <div className="answer-bar-row">
+        {hasOptions && !open ? (
+          <UnstyledButton
+            type="button"
+            className="answer-bar-link"
+            onClick={() => {
+              focusNext.current = true;
+              setOpen(true);
+            }}
+          >
+            補充說明
+          </UnstyledButton>
+        ) : null}
+        <Button type="button" disabled={submit.disabled} onClick={submit.onClick}>
+          {submit.label}
+        </Button>
+      </div>
+    </div>
+  );
+}

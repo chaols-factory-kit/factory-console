@@ -475,6 +475,22 @@ a.m-card:focus-visible {
   overflow-y: auto;
 }
 
+/* 手機回答頁：底部列固定在分頁列上方，內容區底部留白加大。 */
+.m-shell .answer-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + env(safe-area-inset-bottom));
+  z-index: 9;
+  margin: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.m-main:has(.answer-bar) {
+  padding-bottom: calc(56px + 200px + env(safe-area-inset-bottom));
+}
+
 .m-shell .spec-docs-body,
 .m-shell .spec-docs [role="tablist"] {
   min-width: 0;
