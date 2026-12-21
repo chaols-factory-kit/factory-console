@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>方案：任務頁的設計稿預覽（草圖，假資料）</title>
+<style>
+  body { font: 14px/1.6 system-ui, sans-serif; margin: 0; padding: 24px; background: #f4f4f4; color: #161616; max-width: 760px; }
+  h2 { font-size: 16px; margin: 20px 0 8px; }
+  .body-text { background: #fff; border: 1px solid #e0e0e0; padding: 12px 16px; border-radius: 4px; }
+  .item { background: #fff; border: 1px solid #e0e0e0; border-radius: 4px; margin: 8px 0; }
+  .item-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; }
+  .path { font: 12px ui-monospace, monospace; background: #e8e8e8; padding: 1px 6px; border-radius: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #d0e2ff; color: #002d9c; white-space: nowrap; }
+  .badge.warn { background: #fcf4d6; color: #684e00; }
+  .badge.err { background: #ffd7d9; color: #750e13; }
+  button { font: inherit; padding: 4px 12px; border: 1px solid #0f62fe; background: #fff; color: #0f62fe; border-radius: 4px; cursor: pointer; }
+  .pane { border-top: 1px solid #e0e0e0; padding: 12px; }
+  .frame { width: 100%; height: 260px; border: 1px solid #c6c6c6; background: #fff; }
+  .note { color: #525252; font-size: 13px; }
+  .md { background: #fafafa; padding: 8px 12px; border-radius: 4px; }
+  .img { max-width: 100%; height: 120px; background: repeating-linear-gradient(45deg,#ddd,#ddd 10px,#eee 10px,#eee 20px); display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<h2>任務內文（照舊顯示）</h2>
+<div class="body-text">
+  …<br><b>## 廠主附的設計稿</b><br>- 路徑：docs/design/settings-menu/index.html<br>- 路徑：docs/design/status-cards/overview.png<br>- 在哪：docs/design/ui-remap/README.md<br>- 路徑：docs/design/new-page/very-long-folder-name-that-keeps-going/and-going/mockup-final-v3-really-final.html<br>- 路徑：docs/design/not-merged-yet/a.html<br>- 路徑：https://example.com/figma
+</div>
+
+<h2>設計稿預覽（內文下面，一個檔一列，點了才展開）</h2>
+
+<div class="item">
+  <div class="item-head"><span class="path" title="docs/design/settings-menu/index.html">docs/design/settings-menu/index.html</span><span class="badge">網頁</span><button data-toggle>展開</button></div>
+  <div class="pane" hidden>
+    <iframe class="frame" sandbox="allow-scripts" srcdoc="<body style='font:14px system-ui;padding:16px'><h3>隔離的框（假的設計稿）</h3><button onclick=&quot;this.textContent='點到了'&quot;>設計稿裡的按鈕</button><p>這裡面碰不到控制台。</p></body>"></iframe>
+    <p class="note">在隔離的框裡跑，碰不到控制台本身。</p>
+  </div>
+</div>
+
+<div class="item">
+  <div class="item-head"><span class="path">docs/design/status-cards/overview.png</span><span class="badge">圖片</span><button data-toggle>展開</button></div>
+  <div class="pane" hidden><div class="img">（圖片）</div></div>
+</div>
+
+<div class="item">
+  <div class="item-head"><span class="path">docs/design/ui-remap/README.md</span><span class="badge">文章</span><button data-toggle>展開</button></div>
+  <div class="pane" hidden><div class="md"><b>標題</b><br>這是 .md 顯示成文章的樣子。</div></div>
+</div>
+
+<div class="item">
+  <div class="item-head"><span class="path" title="docs/design/new-page/very-long-folder-name-that-keeps-going/and-going/mockup-final-v3-really-final.html">docs/design/new-page/very-long-folder-name-that-keeps-going/and-going/mockup-final-v3-really-final.html</span><span class="badge">網頁</span><button data-toggle>展開</button></div>
+  <div class="pane" hidden><iframe class="frame" sandbox="allow-scripts" srcdoc="<p style='font:14px system-ui;padding:16px'>很長的路徑只截斷，全文在提示裡。</p>"></iframe></div>
+</div>
+
+<div class="item">
+  <div class="item-head"><span class="path">docs/design/not-merged-yet/a.html</span><span class="badge warn">尚未合併，看不到</span></div>
+</div>
+
+<div class="item">
+  <div class="item-head"><span class="path">docs/design/broken/b.html</span><span class="badge err">讀取失敗</span><button data-toggle>重試</button></div>
+</div>
+
+<div class="item">
+  <div class="item-head"><span class="path">https://example.com/figma</span><span class="badge warn">連結，不內嵌</span><a href="#" onclick="return false">在新分頁開</a></div>
+</div>
+
+<h2>極端：內文沒有那一節</h2>
+<p class="note">整區不出現，不留空白。</p>
+
+<script>
+  document.querySelectorAll('[data-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pane = b.closest('.item').querySelector('.pane');
+      if (!pane) return;
+      pane.hidden = !pane.hidden;
+      b.textContent = pane.hidden ? '展開' : '收起';
+    });
+  });
+</script>
+</body>
+</html>
