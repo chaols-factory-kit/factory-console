@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import type { SpecFeature, Task } from "../../../shared/model.ts";
 import type { SpecState } from "../../detail/Now.tsx";
 import { Icon } from "../../icons/Icon.tsx";
+import { Heading } from "../../heading/Heading.tsx";
 import { Done } from "../../icons/index.ts";
+import { pickLog } from "../run/liveLog.ts";
+import { RunCalls } from "../run/RunCalls.tsx";
+import type { RunShare } from "../run/RunRail.tsx";
 import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
 import type { RelationView } from "../../relations/useRelations.ts";
 import { Skel } from "../../skeleton/Skel.tsx";
@@ -69,6 +73,37 @@ function written(feature: SpecFeature, tab: DocTab): boolean {
   return s[tab === "screen" ? "requirements" : tab].generated;
 }
 
+// 正在寫的那一份：中欄放這一輪的執行紀錄，取自右欄已讀的 share.live，不另外請求。
+// 框一定畫：還沒讀到寫讀取中，失敗寫原因。
+function WritingLog({ share }: { share: RunShare | null }): ReactNode {
+  const pick = pickLog(share?.live ?? null);
+  const note =
+    pick.kind === "loading" ? "讀取中" : pick.kind === "failed" ? `讀取失敗：${pick.reason}` : pick.kind === "empty" ? "這一輪還沒有動作" : null;
+  return (
+    <section data-block="spec-log" data-log-state={pick.kind} aria-label="執行紀錄">
+      <Heading title="執行紀錄" sub="這一份正在寫" help="各站紀錄" order={3} />
+      {pick.kind === "full" ? (
+        <RunCalls steps={pick.steps} />
+      ) : pick.kind === "recent" ? (
+        <>
+          <p data-part="log-note" role="status">
+            {pick.note}
+          </p>
+          {pick.calls.map((c, i) => (
+            <p key={i} className="spec-log-call" data-status={c.status}>
+              {c.input === "" ? c.name : `${c.name} ${c.input}`}
+            </p>
+          ))}
+        </>
+      ) : (
+        <p data-part="log-note" role={pick.kind === "failed" ? "alert" : "status"}>
+          {note}
+        </p>
+      )}
+    </section>
+  );
+}
+
 // 規格站：左欄點哪一份，中欄就只放那一份。底部固定的核准與退回在 SpecBar。
 export function Spec({
   task,
@@ -79,6 +114,8 @@ export function Spec({
   onSpecDone,
   doc = null,
   fetchPlans,
+  writing = false,
+  share = null,
 }: {
   task: Task;
   tasks: Task[];
@@ -90,6 +127,10 @@ export function Spec({
   doc?: DocTab | null;
   // 測試用：換掉讀方案清單的請求。
   fetchPlans?: () => Promise<PlansResponse>;
+  // 開的這一份正是規格站正在寫的那一份：中欄放執行紀錄，不放規格內容。
+  writing?: boolean;
+  // 右欄讀到的執行紀錄，中間共用。
+  share?: RunShare | null;
 }): ReactNode {
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const tab: DocTab = doc ?? (feature === null ? "requirements" : defaultTab(feature));
@@ -97,7 +138,9 @@ export function Spec({
   return (
     <>
       <section data-block="spec-docs" aria-label="規格文件">
-        {feature === null ? (
+        {writing ? (
+          <WritingLog share={share} />
+        ) : feature === null ? (
           spec.phase === "failed" ? (
             <MText role="alert" className="round-none">{`讀不到規格：${spec.reason}`}</MText>
           ) : spec.phase === "none" ? (

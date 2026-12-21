@@ -33,7 +33,7 @@ import { useReadingToc } from "./useReadingToc.ts";
 import { ReadingToc, TOC_STEPS } from "./ReadingToc.tsx";
 
 import { stationOfStep } from "./stepHref.ts";
-import { specDocStep, writingStep } from "./specStep.ts";
+import { specDocStep, specStationActive, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
 import { taskSteps, type StepKey } from "./steps.ts";
 import { ThreeColHead } from "./ThreeColHead.tsx";
@@ -269,6 +269,9 @@ function TaskPageBody({
     selectedStation === states.current &&
     selectedStation !== "triage" && (selectedStation !== "spec" || !docsListed || selected === (writingStep(specFeature, task) ?? specDocStep(specFeature, "follow")));
 
+  // 開的這一份正是規格站正在寫的那一份：中欄放執行紀錄。
+  const writingHere = docsListed && specStationActive(task) && selected === writingStep(specFeature, task);
+
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
 
@@ -306,6 +309,7 @@ function TaskPageBody({
                 doc={DOC_OF_STEP[selected] ?? null}
                 waitingStation={waitingStation}
                 share={share}
+                writing={writingHere}
                 task={task}
                 tasks={tasks}
                 relation={relation}
@@ -346,6 +350,7 @@ function Panel({
   doc,
   waitingStation,
   share,
+  writing,
   task,
   tasks,
   relation,
@@ -361,6 +366,7 @@ function Panel({
   now,
 }: {
   share: RunShare | null;
+  writing: boolean;
   byChildren: boolean;
   now: string;
   station: StationKey;
@@ -420,7 +426,7 @@ function Panel({
   if (station === "spec") {
     return (
       <>
-        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} />
+        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} writing={writing} share={share} />
         {dock}
       </>
     );
