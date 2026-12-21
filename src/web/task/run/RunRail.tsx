@@ -15,6 +15,9 @@ import { useRunningRecord, type RunningState } from "./useRunningRecord.ts";
 
 // 右欄：每一輪一列。唯讀，點一列只換網址。
 
+// 等於即時資料的週期。
+const RERUN_INTERVAL_MS = 10_000;
+
 function resultText(r: RunRow["result"]): ReactNode {
   if (r === "success")
     return (
@@ -144,6 +147,22 @@ export function RunRail({
   const rows = useMemo(() => (runs === null ? [] : runRows(runs, stations)), [runs, stations]);
   // 正在跑的那一輪：最新一輪、還沒有結果。沒有就不發任何 record 請求。
   const runningN = rows[0] !== undefined && rows[0].result === null ? rows[0].n : null;
+  // 任務進行中而清單沒有正在跑的那一輪：每 10 秒重讀，這一輪出現或任務不再進行中就清掉計時器。
+  const isRunning = task.place?.state === "running";
+  const listReady = list.phase === "loaded" && list.result.status === "ok";
+  const waitingForRun = isRunning && listReady && runningN === null;
+  useEffect(() => {
+    if (!waitingForRun) return;
+    const id = window.setInterval(() => setReload((k) => k + 1), RERUN_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [waitingForRun]);
+  // 任務從非進行中變進行中的那一刻，立刻讀一次。換任務不算。
+  const prevRunning = useRef({ number: task.number, running: isRunning });
+  useEffect(() => {
+    const prev = prevRunning.current;
+    prevRunning.current = { number: task.number, running: isRunning };
+    if (prev.number === task.number && !prev.running && isRunning) setReload((k) => k + 1);
+  }, [task.number, isRunning]);
   const railRef = useRef<HTMLDivElement>(null);
   // 右欄不在畫面上（窄視窗收起來，display: none 沒有任何方塊）就不讀。
   const onScreen = useCallback((): boolean => (railRef.current?.getClientRects().length ?? 0) > 0, []);
