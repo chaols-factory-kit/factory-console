@@ -12,6 +12,7 @@ import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
+import { TriageButtons } from "../task/stations/TriageButtons.tsx";
 import { reloadPage, SendStatus, useSend } from "./common.tsx";
 
 // 選項表。server 端也照這三張表擋。
@@ -66,7 +67,8 @@ function ChangeKind({ task, onDone }: { task: Task; onDone: (() => void) | undef
   );
 }
 
-function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
+// bare：中欄自己有「問題」大標，這裡不再放小標。
+function Answer({ task, onDone, bare }: { task: Task; onDone: (() => void) | undefined; bare: boolean }): ReactNode {
   const [text, setText] = useDraft("triage-answer");
   const scope = { task: task.number, station: "分辨" };
   const ann = useAnnotationSubmit(scope, ["triage"]);
@@ -83,11 +85,18 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
   // 沒有標註時 sent 就是原本的字，一個字不動
   const sent = ann.build(choosing ? body : text);
   const st = ann.state(sent);
+  const submit = {
+    label: st.label ?? "送出回答",
+    disabled: pending || body.trim() === "" || st.disabled,
+    onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
+  };
   return (
     <div className="answer">
-      <h4>
-        <StationName box="分辨">站的提問</StationName>
-      </h4>
+      {bare ? null : (
+        <h4>
+          <StationName box="分辨">站的提問</StationName>
+        </h4>
+      )}
       {question === null ? (
         <p>
           找不到<StationName box="分辨">站的提問</StationName>
@@ -109,11 +118,8 @@ function Answer({ task, onDone }: { task: Task; onDone: (() => void) | undefined
         hasOptions={choosing}
         note={text}
         onNote={setText}
-        submit={{
-          label: st.label ?? "送出回答",
-          disabled: pending || body.trim() === "" || st.disabled,
-          onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
-        }}
+        submit={submit}
+        actions={<TriageButtons task={task} scene="asking" submit={{ key: "submit", primary: true, ...submit }} onDone={onDone} />}
         hints={
           <>
             {choosing && body === "" ? <span className="decide-hint">每一題都要選一個</span> : null}
@@ -134,7 +140,7 @@ export function decisionBody(hasOptions: boolean, choice: string | null, text: s
   return note === "" ? `選 ${choice}：${text}` : `選 ${choice}：${text}\n\n${note}`;
 }
 
-function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
+function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void) | undefined; bare: boolean }): ReactNode {
   const scope = { task: task.number, station: "待裁決" };
   const ann = useAnnotationSubmit(scope, ["triage"]);
   const { pending, error, send } = useSend(() => {
@@ -156,9 +162,14 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
   const target = decisionTarget(task.line.previous_state ?? null);
   const sent = body === "" ? body : ann.build(body);
   const st = ann.state(sent);
+  const submit = {
+    label: st.label ?? "送出回答",
+    disabled: pending || needChoice || body === "" || st.disabled,
+    onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
+  };
   return (
     <div className="decide-answer">
-      <h5>工人問的題目</h5>
+      {bare ? null : <h5>工人問的題目</h5>}
       {shown === null ? (
         <p>找不到題目</p>
       ) : hasOptions ? (
@@ -184,11 +195,8 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
         hasOptions={hasOptions}
         note={extra}
         onNote={setExtra}
-        submit={{
-          label: st.label ?? "送出回答",
-          disabled: pending || needChoice || body === "" || st.disabled,
-          onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
-        }}
+        submit={submit}
+        actions={<TriageButtons task={task} scene="deciding" submit={{ key: "submit", primary: true, ...submit }} onDone={onDone} />}
         hints={
           <>
             {needChoice ? <span className="decide-hint">要選一個</span> : null}
@@ -202,29 +210,13 @@ function DecideAnswer({ task, onDone }: { task: Task; onDone: (() => void) | und
   );
 }
 
-// section：answer 只畫題目與回答框；buttons 只畫兩顆小按鈕；all 全畫。
-function Decide({ task, onDone, section }: { task: Task; onDone: (() => void) | undefined; section: "all" | "answer" | "buttons" }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
+// 先放著：開始、判定不做。其他待裁決：題目、回答框，下面是送出回答、送回分辨、判定不做三顆並排。
+function Decide({ task, onDone, section }: { task: Task; onDone: (() => void) | undefined; section: "all" | "answer" }): ReactNode {
   const parked = useMemo(() => parseDecision(task).parked, [task]);
-  const answer = section !== "buttons" && !parked ? <DecideAnswer task={task} onDone={onDone} /> : null;
-  if (section === "answer") return answer === null ? null : <div className="decide">{answer}</div>;
   return (
     <div className="decide">
       {section === "all" ? <h4>待決定</h4> : null}
-      {answer}
-      {DECISION_OPTIONS.map((o) => (
-        <Button
-          key={o}
-          type="button"
-          variant="default"
-          size={section === "buttons" ? "compact-xs" : undefined}
-          disabled={pending}
-          onClick={() => void send(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels })}
-        >
-          {o === "fac-triage" ? "送回分辨（fac-triage）" : "不做（fac-wont-do）"}
-        </Button>
-      ))}
-      <SendStatus pending={pending} error={error} />
+      {parked ? <TriageButtons task={task} scene="parked" onDone={onDone} /> : <DecideAnswer task={task} onDone={onDone} bare={section === "answer"} />}
     </div>
   );
 }
@@ -236,16 +228,16 @@ export function triageAvailable(task: Task): boolean {
 
 // 分辨站的面板：回答、決定、改判。只有開著的任務有。
 // part：decide 只畫回答與待決定；other 只畫改判狀態與改判類型；不帶就是兩個都畫。
-// answer 只畫問題與回答框（待決定的兩顆按鈕不畫）；buttons 只畫待決定的兩顆小按鈕。分辨站結果頁把兩個拆開放上下。
-export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void; part?: "decide" | "other" | "answer" | "buttons" }): ReactNode {
+// answer 跟 decide 一樣，只是待決定不畫「待決定」小標。分辨站中欄用它。
+export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void; part?: "decide" | "other" | "answer" }): ReactNode {
   if (!triageAvailable(task)) return null;
   const current = task.status_labels[0];
   const showDecide = part !== "other";
   const showOther = part === undefined || part === "other";
-  const section = part === "answer" || part === "buttons" ? part : "all";
+  const section = part === "answer" ? "answer" : "all";
   return (
     <div className="triage">
-      {showDecide && part !== "buttons" && current === "fac-needs-info" ? <Answer task={task} onDone={onDone} /> : null}
+      {showDecide && current === "fac-needs-info" ? <Answer task={task} onDone={onDone} bare={part === "answer"} /> : null}
       {showDecide && current === "fac-needs-decision" ? <Decide task={task} onDone={onDone} section={section} /> : null}
       {showOther && current !== "fac-needs-decision" ? <Retriage task={task} onDone={onDone} /> : null}
       {showOther ? <ChangeKind task={task} onDone={onDone} /> : null}

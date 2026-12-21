@@ -30,6 +30,7 @@ export const ACTION_ROUTES = [
   "/api/specs/:feature/annotate",
   "/api/tasks",
   "/api/tasks/:number/answer",
+  "/api/tasks/:number/start",
   "/api/tasks/:number/status",
   "/api/tasks/:number/kind",
   "/api/tasks/:number/gate",
@@ -37,6 +38,7 @@ export const ACTION_ROUTES = [
   "/api/tasks/:number/step-back",
   "/api/tasks/:number/close",
   "/api/tasks/:number/retriage",
+  "/api/tasks/:number/rerun",
   "/api/pulls/:number/review",
   "/api/pulls/:number/merge",
   "/api/settings",
@@ -179,6 +181,28 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add, remove: current });
   });
 
+  // 2a. 開始：待開工（fac-needs-decision，內文第一行「先放著」）換成 fac-triage。
+  // 順序：先拿掉那一行寫回內文，再換標籤。內文失敗就不換標籤。
+  route("/api/tasks/:number/start", async (c, body, events) => {
+    const seen = strList(body.seen);
+    if (!seen) return fail("缺少畫面上的狀態標籤");
+    const task = await freshTask(c, seen);
+    if (!isTask(task)) return task;
+    if (!sameSet(task.status_labels, ["fac-needs-decision"])) {
+      return fail("這筆任務現在的狀態標籤不是剛好一個 fac-needs-decision，不能開始");
+    }
+    const stripped = writer.stripParkedLine(task.body);
+    if (stripped === null) return fail("這筆任務的內文第一行不是「先放著」，不能開始");
+    const edited = await writer.setTaskBody(events, { issue: task.number, body: stripped });
+    if (!edited.ok) return edited;
+    return writer.swapStatusLabel(events, {
+      issue: task.number,
+      seen: ["fac-needs-decision"],
+      add: "fac-triage",
+      remove: "fac-needs-decision",
+    });
+  });
+
   // 3. 改判狀態，或對 fac-needs-decision 做決定。
   route("/api/tasks/:number/status", async (c, body, events) => {
     const to = str(body.to);
@@ -189,7 +213,9 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     if (!isTask(task)) return task;
     if (task.status_labels.length !== 1) return fail("這筆任務沒有剛好一個狀態標籤，不能改判");
     const current = task.status_labels[0] as string;
-    const allowed = current === "fac-needs-decision" ? DECISION_LABELS : RETRIAGE_LABELS;
+    // 待補充也能「送回分辨」：不寫回答，只把標籤換回 fac-triage（triage-middle-states R7.3）。
+    const allowed =
+      current === "fac-needs-decision" ? DECISION_LABELS : current === "fac-needs-info" ? [...RETRIAGE_LABELS, "fac-triage"] : RETRIAGE_LABELS;
     if (!allowed.includes(to)) return fail(`不能把 ${current} 改成 ${to}`);
     if (to === current) return fail("跟現在的狀態標籤一樣");
     return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add: to, remove: current });
@@ -314,6 +340,24 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
       add: "fac-triage",
       remove: "fac-wont-do",
     });
+  });
+
+  // 5b. 重新派工：分辨站工人失敗的任務，撕掉 fac-triage，派工下一次排任務就再派一次。
+  // 只撕一個標籤，不貼任何標籤，不碰派工與它的狀態檔。第二次按會被步驟 2 擋下。
+  route("/api/tasks/:number/rerun", async (c, body, events) => {
+    const seen = strList(body.seen);
+    if (!seen) return fail("缺少畫面上的狀態標籤");
+    const task = await freshTask(c, seen);
+    if (!isTask(task)) return task;
+    if (!sameSet(task.status_labels, ["fac-triage"])) {
+      return fail(`這筆任務現在的狀態標籤是 ${task.status_labels.join("、") || "（沒有）"}，不是剛好一個 fac-triage，不能重新派工`);
+    }
+    const code = task.waiting_note?.code;
+    if (code !== "worker-failed") {
+      return fail(`這筆任務現在的等待理由是 ${code ?? "（沒有）"}，不是 worker-failed，不能重新派工`);
+    }
+    if (deps.line?.runningTasks?.().has(task.number)) return fail("這筆任務現在有工人在跑，不能重新派工");
+    return writer.removeStatusLabel(events, { issue: task.number, seen: ["fac-triage"], remove: "fac-triage" });
   });
 
   // 6. 送 PR review。只送評論，event 是 writer 固定的，請求帶什麼都不看。

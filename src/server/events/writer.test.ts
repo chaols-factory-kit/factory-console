@@ -63,12 +63,14 @@ const issueLabels = (names: string[]) => () => ({ labels: names.map((name) => ({
 const STALE = "畫面上的狀態已經舊了，請重新整理";
 
 describe("writer 的介面", () => {
-  it("匯出十三個事件函式加一個 STALE 文字", () => {
+  it("匯出十五個事件函式、一個內文處理函式加一個 STALE 文字", () => {
     const { FACTORY_STALE, ...fns } = writer;
     expect(typeof FACTORY_STALE).toBe("string");
     expect(Object.keys(fns).sort()).toEqual(
       [
         "closeTask",
+        "setTaskBody",
+        "stripParkedLine",
         "commitEvidenceMarks",
         "commitFactoryJson",
         "commitFeedback",
@@ -77,6 +79,7 @@ describe("writer 的介面", () => {
         "markReviewed",
         "mergePull",
         "postComment",
+        "removeStatusLabel",
         "setGateLabel",
         "submitReview",
         "swapKindLabel",
@@ -104,6 +107,79 @@ describe("writer 的介面", () => {
     const r = await writer.closeTask(ctxOf(f.octokit), { issue: 7 });
     expect(r.ok).toBe(false);
     expect(f.writes()).toHaveLength(0);
+  });
+
+  it("removeStatusLabel：只送一個 DELETE，不貼任何標籤", async () => {
+    const f = fake({
+      "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-triage", "fac-kind-bug", "fac-sev-normal"]),
+      "DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}": () => ({}),
+    });
+    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
+    expect(r).toEqual({ ok: true });
+    expect(f.writes()).toHaveLength(1);
+    expect(f.writes()[0]!.route).toBe("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}");
+    expect(f.writes()[0]!.params).toMatchObject({ issue_number: 7, name: "fac-triage" });
+  });
+
+  it("removeStatusLabel：狀態標籤跟畫面看到的不同，不送", async () => {
+    const f = fake({ "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-ready"]) });
+    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
+    expect(r).toEqual({ ok: false, error: STALE });
+    expect(f.writes()).toHaveLength(0);
+  });
+
+  it("removeStatusLabel：不是狀態標籤、或不在 seen 裡，不送也不讀", async () => {
+    const f = fake({});
+    expect((await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-kind-bug"], remove: "fac-kind-bug" })).ok).toBe(false);
+    expect((await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-ready"], remove: "fac-triage" })).ok).toBe(false);
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("removeStatusLabel：GitHub 失敗回失敗與狀態碼", async () => {
+    const f = fake({
+      "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-triage"]),
+      "DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}": () => {
+        throw Object.assign(new Error("GitHub 說不行"), { status: 422 });
+      },
+    });
+    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
+    expect(r).toEqual({ ok: false, status: 422, error: "GitHub 說不行" });
+  });
+
+  it("stripParkedLine：拿掉第一行與後面一個空行，其他內文不動", () => {
+    expect(writer.stripParkedLine("先放著，等廠主說開始。\n\n第一段\n\n\n第二段\n")).toBe("第一段\n\n\n第二段\n");
+  });
+
+  it("stripParkedLine：後面沒有空行就只拿掉第一行", () => {
+    expect(writer.stripParkedLine("先放著，等廠主說開始。\n第二行")).toBe("第二行");
+  });
+
+  it("stripParkedLine：只有那一行，寫回空字串", () => {
+    expect(writer.stripParkedLine("先放著，等廠主說開始。")).toBe("");
+    expect(writer.stripParkedLine("先放著，等廠主說開始。\n")).toBe("");
+  });
+
+  it("stripParkedLine：第一行不是先放著，回 null", () => {
+    expect(writer.stripParkedLine("想換框架。\n先放著")).toBeNull();
+    expect(writer.stripParkedLine("")).toBeNull();
+  });
+
+  it("stripParkedLine：CRLF 也認得", () => {
+    expect(writer.stripParkedLine("先放著，等廠主說開始。\r\n\r\n內文")).toBe("內文");
+  });
+
+  it("setTaskBody：PATCH 的內容只有 body", async () => {
+    const f = fake({ "PATCH /repos/{owner}/{repo}/issues/{issue_number}": () => ({}) });
+    expect(await writer.setTaskBody(ctxOf(f.octokit), { issue: 7, body: "內文" })).toEqual({ ok: true });
+    expect(f.writes()).toHaveLength(1);
+    const { owner, repo, ...rest } = f.writes()[0]!.params;
+    expect([owner, repo]).toEqual(["o", "r"]);
+    expect(rest).toEqual({ issue_number: 7, body: "內文" });
+  });
+
+  it("setTaskBody：GitHub 出錯回失敗", async () => {
+    const f = fake({});
+    expect((await writer.setTaskBody(ctxOf(f.octokit), { issue: 7, body: "x" })).ok).toBe(false);
   });
 
   it("writer.ts 與 labels.ts 的原始碼沒有 repo 參數、沒有匯入憑證", () => {

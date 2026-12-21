@@ -936,6 +936,7 @@ button.m-status-card {
 
 .m-task-facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* 標題列的主任務連結與 GitHub 圖示：可點範圍不低於 44px。 */
@@ -996,10 +997,6 @@ button.m-status-card {
 
 .m-task-cache {
   margin: 4px 0;
-}
-
-.m-task-facts dd {
-  overflow-wrap: anywhere;
 }
 
 .m-task .m-task-retry {

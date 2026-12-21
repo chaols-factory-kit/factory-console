@@ -68,6 +68,10 @@ export const StateHolding = IconHourglass;
 // 排隊的任務，關係讀不到（關聯未知）。
 export const StateUnlinked = IconLinkOff;
 
+// 任務標籤：待開工（先放著，等廠主說開始）用暫停；待派工（已排進去，等派工起工人）用時鐘。
+export const StateParked = IconPlayerPause;
+export const StateDispatchWait = IconClock;
+
 export const Done = IconCheck;
 export const Failed = IconX;
 export const Close = IconX;
@@ -105,6 +109,8 @@ export const ActionDispatch = IconPlayerPlay;
 export const ActionNewTask = IconPlus;
 
 export const Refresh = IconRefresh;
+// 工人失敗那一格的「重新派工」。
+export const Rerun = IconRefresh;
 export const Pause = IconPlayerPause;
 export const Resume = IconPlayerPlay;
 export const Running = IconPlayerPlay;

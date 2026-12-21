@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>分辨中欄：每一種情境</title>
+<meta name="claude:search" content="任務頁「分辨」中欄每一種情境的畫面稿：先放著、待派工、正在跑、工人失敗、待補充、待裁決、有結果、第二輪、不正常。Triage middle column mock-up for every state.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--red:light-dark(#c92a2a,#ff8787)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.9 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.grp b{font-size:14px;color:var(--dim);width:9em}
+.seg button{padding:2px 10px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;cursor:pointer}
+.seg [aria-pressed=true],.go{background:var(--blue)!important;color:var(--on)!important;border-color:var(--blue)!important}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr) 240px;gap:16px;max-width:1240px;margin:16px auto;padding:0 16px}
+.rail{background:var(--bg);border:1px dashed var(--line);border-radius:6px;padding:12px;font-size:14px;line-height:1.7;color:var(--dim)}
+.rail h3{font-size:13px;margin:0 0 6px;font-weight:600}
+.rail ol{list-style:none;margin:0;padding:0}.rail li{padding:4px 6px;border-radius:4px}
+.rail li.on{background:var(--soft);color:var(--ink);font-weight:600}
+.rail li small{display:block;font-weight:400;color:var(--dim)}
+.rail dl{margin:0 0 10px;display:grid;grid-template-columns:auto 1fr;gap:0 10px}.rail dd{margin:0}
+.rail .hl{color:var(--ink)}
+main{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:28px 24px 40px}
+h2{font-size:21px;line-height:1.5;margin:0 0 .6em}
+h3{font-size:17px;margin:1.4em 0 .4em}
+p{margin:0 0 1.1em}
+pre.route{white-space:pre-wrap;font:inherit;margin:0 0 1.1em}
+textarea{display:block;width:100%;min-height:96px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-bottom:12px}
+.go{border:0;border-radius:6px;padding:4px 18px;min-height:44px;font-weight:700;cursor:pointer}
+label{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px;line-height:1.6;cursor:pointer}
+label:has(:checked){border-color:var(--blue)}
+label small{display:block;color:var(--dim);font-size:15px}
+b.tag{font-size:13px;color:var(--blue);margin-left:8px}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;min-height:44px;color:var(--dim)}
+.dim{color:var(--dim)}
+.lo{border:1px solid var(--line);border-radius:6px;background:none;color:var(--dim);font-size:15px;padding:2px 12px;min-height:40px;cursor:pointer}
+ul.acts{list-style:none;padding:0;margin:0 0 1em;font-size:15px}
+ul.acts li{display:grid;grid-template-columns:4.5em 3.5em 1fr;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+ul.acts code{font-size:14px;overflow-wrap:anywhere}
+ul.acts .bad{color:var(--red)}
+.note{border-left:3px solid var(--blue);padding:4px 12px;margin:0 0 1.1em}
+.note.warn{border-color:var(--red)}
+a{color:var(--blue)}
+.kw{display:inline;padding:1px 6px 1px 5px;margin:0 2px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:inherit;line-height:inherit;white-space:nowrap;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.kw svg{width:1em;height:1em;vertical-align:-.125em;margin-right:3px}
+.go svg{width:16px;height:16px;flex:none}
+.go{display:inline-flex;align-items:center;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 1.1em}
+.btns button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:9em;min-height:44px;padding:4px 12px;border-radius:6px;font-size:16px;cursor:pointer}
+.btns .go{border:1px solid var(--blue)}
+.btns .lo{border:1px solid var(--line);background:none;color:var(--ink)}
+footer{text-align:center;font-size:14px;color:var(--dim);padding:0 16px 24px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}.rail{order:2}}
+</style></head><body>
+<header>
+<h1>分辨中欄：每一種情境</h1>
+<div id="seg"></div>
+</header>
+<div class="cols">
+<aside class="rail" id="left"></aside>
+<main id="c"></main>
+<aside class="rail" id="right"></aside>
+</div>
+<footer>只有中間那一欄是這次要改的。左右兩欄是虛線，只示意它們已經放了什麼，不改。內容是範例，按鈕不會送出。</footer>
+<script>{
+const svg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={
+ fork:svg(`<circle cx="12" cy="18" r="2"/><circle cx="7" cy="6" r="2"/><circle cx="17" cy="6" r="2"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/>`),
+ sign:svg(`<path d="M8 21h4"/><path d="M10 21v-10"/><path d="M10 6v-3"/><path d="M6 6h10l2 2.5l-2 2.5h-10z"/>`),
+ pause:svg(`<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>`),
+ clock:svg(`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>`),
+ refresh:svg(`<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>`),
+ play:svg(`<path d="M7 4v16l13 -8z"/>`),
+ code:svg(`<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>`),
+ file:svg(`<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>`)};
+const kw=(i,t)=>`<span class="kw">${I[i]}${t}</span>`;
+const ROUTE=`類型：錯誤修正。格：好撤銷 × 小範圍
+路線：簡單，因為只改月報表日期欄的格式
+六條檢查：全部成立
+不包含：不改其他報表、不改版面`;
+const asked=`<details><summary>問過的問題（1）</summary><p>請問是哪一張報表、哪一天的資料？</p></details>`;
+const prev=`<details><summary>以前的結果（1）</summary><p>要先問清楚：請問是哪一張報表、哪一天的資料？</p></details>`;
+const box=l=>`<textarea aria-label="${l}" placeholder="${l}"></textarea>`;
+const less=`<div class="btns"><button class="go" type="button">送出回答</button><button class="lo" type="button">送回分辨</button><button class="lo" type="button">判定不做</button></div>`;
+const acts=(rows)=>`<ul class="acts">${rows.map(([t,k,x,bad])=>`<li${bad?' class="bad"':''}><span class="dim">${t}</span><span>${k}</span><code>${x}</code></li>`).join("")}</ul>`;
+const runActs=acts([["10:42:05","讀","SPEC.md"],["10:42:11","指令","gh issue list --label fac-triage"],["10:42:30","讀",".factory/factory.json"],["10:43:02","指令","gh label list"]]);
+const failActs=acts([["10:42:05","讀","SPEC.md"],["10:42:11","指令","gh issue list --label fac-triage"],["10:43:40","指令","gh issue edit 2301 --add-label fac-ready（失敗：HTTP 502）",1]]);
+// [組, 名, 左欄分辨那一格, 右欄重點, 中欄]
+const V=[
+["還沒有結果","先放著","待決定","誰處理：<span class=hl>待開工</span>",
+ `<p>現在是${kw('pause','待開工')}，標籤是${kw('sign','待裁決')}，還沒進${kw('fork','分辨站')}。按「開始」之後才進${kw('fork','分辨站')}。</p><div class="btns"><button class="go" type="button">${I.play}開始</button><button class="lo" type="button">判定不做</button></div>`],
+["還沒有結果","待派工","待派工","執行紀錄：還沒有",
+ `<p>${kw('clock','待派工')}：並行的位子滿了。</p>`],
+["還沒有結果","正在跑","跑了 3 分鐘","執行紀錄：<span class=hl>第 1 輪 正在跑</span>",
+ `<p class="dim">${kw('fork','分辨站')}平常跑 4 分鐘。到目前為止用了 18.2k token。</p><h2>最近的動作</h2>${runActs}<p class="dim">每幾秒更新一次。</p>`],
+["還沒有結果","工人失敗","工人失敗","執行紀錄：<span class=hl>第 1 輪 失敗</span>",
+ `<p><a href="#">看這一輪的執行紀錄</a></p><h2>失敗前最後的動作</h2>${failActs}<div class="btns"><button class="go" type="button">${I.refresh}重新派工</button><button class="lo" type="button">判定不做</button></div>`],
+["等你回答","待補充","待決定","類型、等級：已分",
+ `<h2>問題</h2><p>請問是哪一張報表、哪一天的資料？</p>${box("回答")}${less}`],
+["等你回答","待裁決","待決定","類型、等級：已分",
+ `<h2>問題</h2><p>這筆任務寫了兩件事，其中一件比較輕。要拆開嗎？</p>
+<label><input type="radio" name="o"><span>照這樣拆<b class="tag">工人推薦</b><small>輕的那一件可以先做完</small></span></label>
+<label><input type="radio" name="o"><span>不拆<small>整筆照最重的走</small></span></label>
+<label><input type="radio" name="o"><span>自己寫</span></label>${box("補充說明（可以不填）")}${less}`],
+["有結果","判定不做","待決定","類型：新功能",
+ `<h2>結果</h2><pre class="route">類型：新功能。格：好撤銷 × 大範圍
+路線：不做，因為 SPEC.md「不做的事」寫了「不做多人共用」</pre>`],
+["有結果","往下走了","（空白）","類型：錯誤修正<br>等級：好撤銷 × 小範圍",
+ `<h2>結果</h2><pre class="route">${ROUTE}</pre>${asked}`],
+["有結果","已關掉","（空白）","類型：錯誤修正<br>等級：好撤銷 × 小範圍",
+ `<h2>結果</h2><pre class="route">${ROUTE}</pre>${asked}`],
+["其他","第二輪在跑","第 2 輪，跑了 1 分鐘","決定：<span class=hl>你的回答</span>",
+ `<p class="dim">${kw('fork','分辨站')}平常跑 4 分鐘。到目前為止用了 18.2k token。</p><h2>最近的動作</h2>${runActs}<p class="dim">每幾秒更新一次。</p>${prev}`],
+["其他","不正常","（看狀態）","標籤經過：完整紀錄",
+ `<p class="note warn">身上有兩個狀態標籤：${kw('code','fac-ready')}、${kw('file','fac-needs-spec')}。只能留一個，派工會停下來。</p><h2>結果</h2><pre class="route">${ROUTE}</pre>`],
+];
+const seg=document.getElementById("seg"),c=document.getElementById("c"),L=document.getElementById("left"),R=document.getElementById("right");
+const groups=[...new Set(V.map(v=>v[0]))];
+seg.innerHTML=groups.map(g=>`<div class="grp seg"><b>${g}</b>${V.map((v,i)=>v[0]==g?`<button type="button" data-i="${i}">${v[1]}</button>`:"").join("")}</div>`).join("");
+const show=i=>{const v=V[i];
+ c.innerHTML=v[4];
+ L.innerHTML=`<h3>左欄（不改）</h3><ol><li>內文</li><li class="on">分辨<small>${v[2]}</small></li><li>規格</li><li>實作</li><li>審查</li><li>驗證</li><li>上線</li></ol>`;
+ R.innerHTML=`<h3>右欄（不改），跟這一格有關的</h3><p>${v[3]}</p>`;
+ for(const b of seg.querySelectorAll("button"))b.setAttribute("aria-pressed",b.dataset.i==i)};
+seg.onclick=e=>{if(e.target.dataset.i!=null)show(+e.target.dataset.i)};show(0);
+}</script></body></html>

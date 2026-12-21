@@ -4,6 +4,7 @@
 import { Textarea, UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
+import css from "./MarkCard.module.css";
 import type { Card } from "./useMediaMarks.ts";
 
 export function MarkCard({
@@ -28,14 +29,17 @@ export function MarkCard({
   onSave: () => void;
   onRemove: (id: string) => void;
 }): ReactNode {
+  const cardClass = inline ? `${css.card} ${css.inline}` : css.card;
   if (card.mode === "view") {
     const m = marks.find((x) => x.id === card.id);
     if (m === undefined) return null;
     const n = marks.indexOf(m) + 1;
     return (
-      <div className={inline ? "ul-mcard in" : "ul-mcard"} role="group" aria-label={`標註 ${n}`}>
-        <p className="ul-mcard-note">{m.note === "" ? "（沒有文字）" : m.note}</p>
-        <div className="ul-mcard-btns">
+      <div className={cardClass} data-mcard={inline ? "inline" : "float"} role="group" aria-label={`標註 ${n}`}>
+        <p className={css.note} data-mcard-note="">
+          {m.note === "" ? "（沒有文字）" : m.note}
+        </p>
+        <div className={css.btns}>
           <UnstyledButton type="button" onClick={onEdit}>
             修改
           </UnstyledButton>
@@ -51,16 +55,21 @@ export function MarkCard({
   }
   const isNew = card.mode === "new";
   return (
-    <div className={inline ? "ul-mcard in" : "ul-mcard"} role="group" aria-label={isNew ? "新增標註" : "修改標註"}>
+    <div
+      className={cardClass}
+      data-mcard={inline ? "inline" : "float"}
+      role="group"
+      aria-label={isNew ? "新增標註" : "修改標註"}
+    >
       <Textarea
         aria-label="標註的字"
-        className="ul-mcard-input"
+        className={css.input}
         rows={3}
         value={card.note}
         onChange={(e) => onNote(e.currentTarget.value)}
         onKeyDown={(e) => e.stopPropagation()}
       />
-      <div className="ul-mcard-btns">
+      <div className={css.btns}>
         <UnstyledButton type="button" onClick={isNew ? onCommit : onSave}>
           {isNew ? "加上" : "存檔"}
         </UnstyledButton>

@@ -1,4 +1,5 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十三個。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共十五個（加了 removeStatusLabel，rerun-dispatch 第 1 塊）。表外的不送。
+// 十四個是加了 setTaskBody（triage-middle-states 第 2 塊，「開始」改內文）。stripParkedLine 只處理字串，不送事件。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
 // 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
 // 再加 closeTask（wont-do-box 第 1 塊），
@@ -132,9 +133,50 @@ export async function closeTask(ctx: EventContext, a: { issue: number }): Promis
   }
 }
 
+// 「開始」用：內文第一行是「先放著」開頭才處理。拿掉第一行與後面一個空行，其他內文一個字不動。
+// 第一行不是就回 null；只剩那一行就回空字串。
+export function stripParkedLine(body: string): string | null {
+  const m = /^([^\r\n]*)(\r?\n|$)/.exec(body);
+  if (!m || !(m[1] as string).startsWith("先放著")) return null;
+  const rest = body.slice(m[0].length);
+  return rest.replace(/^\r?\n/, "");
+}
+
+// 11. 改單一任務的內文。只送 body。
+export async function setTaskBody(ctx: EventContext, a: { issue: number; body: string }): Promise<EventResult> {
+  try {
+    await ctx.request("PATCH /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: a.issue, body: a.body });
+    return { ok: true };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
 // 2. 換狀態標籤
 export function swapStatusLabel(ctx: EventContext, a: SwapArgs & { remove: string }): Promise<EventResult> {
   return swapLabel(ctx, STATUS_LABELS, a);
+}
+
+// 2a. 只撕一個狀態標籤，不貼任何標籤，不動別的標籤與內文（rerun-dispatch 第 1 塊）。
+// 送出前重讀：現在的狀態標籤要跟畫面看到的一樣，而且 remove 要在裡面。
+export async function removeStatusLabel(
+  ctx: EventContext,
+  a: { issue: number; seen: string[]; remove: string },
+): Promise<EventResult> {
+  if (!STATUS_LABELS.includes(a.remove)) return { ok: false, error: `不認得的標籤：${a.remove}` };
+  if (!a.seen.includes(a.remove)) return { ok: false, error: STALE };
+  try {
+    const now = await issueNow(ctx, a.issue);
+    const status = now.labels.filter((l) => STATUS_LABELS.includes(l));
+    if ([...status].sort().join("\n") !== [...a.seen].sort().join("\n")) return { ok: false, error: STALE };
+    await ctx.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}", {
+      issue_number: a.issue,
+      name: a.remove,
+    });
+    return { ok: true };
+  } catch (e) {
+    return failure(e);
+  }
 }
 
 // 3. 換類型標籤

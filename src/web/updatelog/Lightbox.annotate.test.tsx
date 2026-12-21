@@ -110,7 +110,7 @@ describe("沒傳 annotate", () => {
     await mount(lb(false));
     await loaded();
     await longPress(300, 200);
-    expect(dlg().querySelector(".ul-ml, .ul-mcard, .ul-xf.an")).toBeNull();
+    expect(dlg().querySelector(".ul-ml, [data-mcard], .ul-xf.an")).toBeNull();
     expect(btn("加標註")).toBeUndefined();
   });
 });
@@ -212,7 +212,7 @@ describe("加上、修改、刪掉", () => {
     const mark = dlg().querySelector<HTMLElement>("[data-mark]:not([data-mark=new])")!;
     await ptr(mark, "pointerdown", 1, 300, 200);
     await ptr(mark, "pointerup", 1, 300, 200);
-    expect(dlg().querySelector(".ul-mcard-note")!.textContent).toBe("原本的字");
+    expect(dlg().querySelector("[data-mcard-note]")!.textContent).toBe("原本的字");
 
     await act(async () => btn("修改")!.click());
     await type("改過的字");
@@ -224,7 +224,7 @@ describe("加上、修改、刪掉", () => {
     expect(remove).toHaveBeenCalledTimes(1);
     expect(readDraft(KEY)).toEqual([]);
     expect(dlg().querySelector("[data-mark]")).toBeNull();
-    expect(dlg().querySelector(".ul-mcard")).toBeNull();
+    expect(dlg().querySelector("[data-mcard]")).toBeNull();
   });
 
   it("拖框：中間不寫草稿，放手才寫一次", async () => {
@@ -242,7 +242,7 @@ describe("加上、修改、刪掉", () => {
     expect(set).toHaveBeenCalledTimes(1);
     const after = (readDraft(KEY)[0] as { rect: { x: number; y: number } }).rect;
     expect(after.x - before.x).toBeCloseTo(100); // 50 畫面像素 × 2
-    expect(dlg().querySelector(".ul-mcard")).toBeNull();
+    expect(dlg().querySelector("[data-mcard]")).toBeNull();
   });
 
   it("已有框的地方長按，建立新的，不選到舊的", async () => {
@@ -255,7 +255,7 @@ describe("加上、修改、刪掉", () => {
     await ptr(mark, "pointerup", 1, 300, 200);
     expect(dlg().querySelector('[data-mark="new"]')).not.toBeNull();
     expect(dlg().querySelector("textarea")).not.toBeNull();
-    expect(dlg().querySelector(".ul-mcard-note")).toBeNull();
+    expect(dlg().querySelector("[data-mcard-note]")).toBeNull();
   });
 });
 
