@@ -35,7 +35,8 @@ import { ReadingToc, TOC_STEPS } from "./ReadingToc.tsx";
 import { stationOfStep } from "./stepHref.ts";
 import { specDocStep, specStationActive, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
-import { taskSteps, type StepKey } from "./steps.ts";
+import { stepOfStation, taskSteps, type StepKey } from "./steps.ts";
+import { taskKind } from "./taskKind.ts";
 import { ThreeColHead } from "./ThreeColHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
 import { SubtaskList } from "./SubtaskList.tsx";
@@ -235,11 +236,13 @@ function TaskPageBody({
 
   const specFiles =
     spec.phase === "loaded" ? spec.feature : spec.phase === "loading" || spec.phase === "idle" ? "loading" : spec.phase === "none" ? "none" : null;
-  // 依種類列步驟要等「子任務」步驟的內容接上（第 5 塊）才套用，這一塊先全部列。
+  const kind = taskKind(task, parent, kids, relation !== undefined && relation.status === "ok");
   const steps = useMemo(
-    () => taskSteps(task, parent, kids, specFiles, now, "unknown", { specTitle: true }),
-    [task, parent, kids, specFiles, now],
+    () => taskSteps(task, parent, kids, specFiles, now, kind, { specTitle: true }),
+    [task, parent, kids, specFiles, now, kind],
   );
+  // 現在的站對到左欄的哪一步：主任務的實作、審查、驗證都是「子任務」。
+  const currentStep = stepOfStation(kind, current);
   const specFeature = spec.phase === "loaded" ? spec.feature : null;
   // 規格有四份可點時，「規格」是標題。舊網址 spec 與跟隨走到規格，都換成其中一份。
   const docsListed = steps.some((s) => s.key === "spec-requirements");
@@ -259,7 +262,7 @@ function TaskPageBody({
     closed: task.place === null,
     requestedOk,
   });
-  const picked: StepKey = follow.following ? follow.shown : requestedOk ? (station as StepKey) : current;
+  const picked: StepKey = follow.following ? stepOfStation(kind, follow.shown) : requestedOk ? (station as StepKey) : currentStep;
   const selected: StepKey =
     picked === "spec" && docsListed ? specDocStep(specFeature, !follow.following && station === "spec" ? "url" : "follow") : picked;
   const selectedStation = stationOfStep(selected);
@@ -277,7 +280,7 @@ function TaskPageBody({
 
   const select = (key: StepKey): void => {
     // 現在在規格：點它預設開的那一份，等於點現在的站。
-    if (key === current || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
+    if (key === currentStep || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
     else if (key !== selected || run !== undefined) follow.pause(key);
   };
 
@@ -299,6 +302,19 @@ function TaskPageBody({
             {run === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
+            ) : selected === "subtasks" ? (
+              (task as { line?: Task["line"] }).line == null ? (
+                <Removed />
+              ) : (
+                <>
+                  <SubtaskList children={childNumbers ?? []} tasks={tasks} relations={relations} now={now} />
+                  {waitingStation !== null && stepOfStation(kind, waitingStation) === "subtasks" ? (
+                    <div className="station-decide" data-part="decide">
+                      <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} />
+                    </div>
+                  ) : null}
+                </>
+              )
             ) : selectedStation === null ? (
               <Body task={task} relation={relation} />
             ) : (
@@ -334,7 +350,7 @@ function TaskPageBody({
               relation={relation}
               {...(relations ? { relations } : {})}
               queueCache={queueCache}
-              selectedStation={selectedStation}
+              selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
               run={run}
               onShare={setShare}
             />
