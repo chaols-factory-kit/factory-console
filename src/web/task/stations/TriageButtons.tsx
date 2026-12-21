@@ -2,6 +2,7 @@ import { Button } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { SendStatus, useSend } from "../../actions/common.tsx";
+import { Rerun } from "../../icons/index.ts";
 
 // 分辨站中欄的按鈕列：三顆一樣大、並排、隔一點空間；主要實心、其他框線。
 // （specs/triage-middle-states/design.md 6.5）
@@ -9,6 +10,7 @@ export interface TriageButton {
   key: string;
   label: string;
   primary?: boolean;
+  icon?: ReactNode;
   disabled?: boolean;
   onClick: () => void;
 }
@@ -18,7 +20,7 @@ export function ButtonRow({ items }: { items: TriageButton[] }): ReactNode {
   return (
     <div className="triage-buttons" data-part="triage-buttons">
       {items.map((b) => (
-        <Button key={b.key} type="button" variant={b.primary ? "filled" : "default"} disabled={b.disabled === true} onClick={b.onClick}>
+        <Button key={b.key} type="button" variant={b.primary ? "filled" : "default"} leftSection={b.icon} disabled={b.disabled === true} onClick={b.onClick}>
           {b.label}
         </Button>
       ))}
@@ -56,8 +58,16 @@ export function TriageButtons({
     disabled: pending,
     onClick: () => void send(`/api/tasks/${task.number}/start`, { seen: task.status_labels }),
   };
+  const rerun: TriageButton = {
+    key: "rerun",
+    label: "重新派工",
+    primary: true,
+    icon: <Rerun size={16} />,
+    disabled: pending,
+    onClick: () => void send(`/api/tasks/${task.number}/rerun`, { seen: task.status_labels }),
+  };
   const items: TriageButton[] =
-    scene === "parked" ? [start, wontDo] : scene === "failed" ? [wontDo] : [...(submit === undefined ? [] : [submit]), back, wontDo];
+    scene === "parked" ? [start, wontDo] : scene === "failed" ? [rerun, wontDo] :[...(submit === undefined ? [] : [submit]), back, wontDo];
   return (
     <div className="triage-actions">
       <ButtonRow items={items} />

@@ -74,7 +74,7 @@ describe("TriageButtons", () => {
   it("每一種情境的按鈕：先放著 2、工人失敗 1、待補充與待裁決 3", async () => {
     expect(texts(await mount("parked"))).toEqual(["開始", "判定不做"]);
     document.body.innerHTML = "";
-    expect(texts(await mount("failed"))).toEqual(["判定不做"]);
+    expect(texts(await mount("failed"))).toEqual(["重新派工", "判定不做"]);
     document.body.innerHTML = "";
     expect(texts(await mount("asking"))).toEqual(["送出回答", "送回分辨", "判定不做"]);
     document.body.innerHTML = "";
@@ -113,6 +113,49 @@ describe("TriageButtons", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("送出失敗");
     expect(host.textContent).toContain("改內文失敗");
     expect(done).not.toHaveBeenCalled();
+  });
+
+  it("只有工人失敗那一格有重新派工，而且跟判定不做一樣大、並排", async () => {
+    for (const scene of ["parked", "asking", "deciding"] as const) {
+      document.body.innerHTML = "";
+      expect(texts(await mount(scene))).not.toContain("重新派工");
+    }
+    document.body.innerHTML = "";
+    const host = await mount("failed");
+    const row = host.querySelector('[data-part="triage-buttons"]')!;
+    expect(row.querySelectorAll(":scope > button")).toHaveLength(2);
+    expect([...row.querySelectorAll("button")].map((b) => b.getAttribute("data-variant"))).toEqual(["filled", "default"]);
+  });
+
+  it("重新派工請求預算：按一次只打一次 rerun，一次完成回呼（重讀），沒有別的請求", async () => {
+    const done = vi.fn();
+    const host = await mount("failed", done);
+    await click(host, "重新派工");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.path).toBe("/api/tasks/7/rerun");
+    expect(sent[0]!.body).toEqual({ seen: ["fac-needs-decision"] });
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("重新派工失敗：顯示原因，不重讀", async () => {
+    reply = { ok: false, error: "沒有憑證，按鈕不會送出" };
+    const done = vi.fn();
+    const host = await mount("failed", done);
+    await click(host, "重新派工");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("沒有憑證，按鈕不會送出");
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("送出中兩顆按鈕都停用", async () => {
+    let release: () => void = () => {};
+    vi.stubGlobal("fetch", () => new Promise<Response>((r) => (release = () => r(new Response(JSON.stringify({ ok: true }))))));
+    const host = await mount("failed");
+    const b = [...host.querySelectorAll("button")].find((x) => x.textContent === "重新派工")!;
+    await act(async () => {
+      b.click();
+    });
+    expect([...host.querySelectorAll("button")].every((x) => x.disabled)).toBe(true);
+    await act(async () => release());
   });
 
   it("判定不做與送回分辨打既有的 status 路由", async () => {
