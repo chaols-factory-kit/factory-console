@@ -145,13 +145,23 @@ function Status({ load, onRetry }: { load: Load; onRetry: () => void }): ReactNo
   return null;
 }
 
+const DESIGN_ROOT = "docs/design/";
+
 function HtmlBody({ path, origin }: { path: string; origin: Origin }): ReactNode {
+  const [attempt, setAttempt] = useState(0);
   if (origin.status === "idle") return <div className={css.skeleton} aria-busy="true" />;
   if (origin.status === "none") return <p className={css.dim}>這個環境沒有設計稿預覽</p>;
+  // 方案 port 的 /design/ 會自己補 docs/design/，所以這裡只帶它後面那段。
+  const rest = path.startsWith(DESIGN_ROOT) ? path.slice(DESIGN_ROOT.length) : path;
   return (
     <>
-      <iframe className={css.frame} title={path} sandbox="allow-scripts" src={`${origin.origin}/design/${path}`} />
-      <p className={css.dim}>在隔離的框裡跑，碰不到控制台本身</p>
+      <iframe key={attempt} className={css.frame} title={path} sandbox="allow-scripts" src={`${origin.origin}/design/${rest}`} />
+      <p className={css.dim}>
+        在隔離的框裡跑，碰不到控制台本身。框裡寫讀取失敗的話：{" "}
+        <button type="button" className={css.retry} onClick={() => setAttempt((n) => n + 1)}>
+          重試
+        </button>
+      </p>
     </>
   );
 }

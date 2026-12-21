@@ -87,7 +87,18 @@ describe("設計稿區", () => {
     const src = new URL(frame.getAttribute("src")!);
     expect(src.origin).toBe("http://127.0.0.1:4879");
     expect(src.origin).not.toBe(window.location.origin);
-    expect(src.pathname).toBe("/design/docs/design/t/p.html");
+    // 方案 port 的 /design/ 會自己補 docs/design/，所以這裡不能再帶一次
+    expect(src.pathname).toBe("/design/t/p.html");
+  });
+
+  it("html：框內讀取失敗時，列上有重試，按了框重新載入", async () => {
+    const { host } = await mount(bodyOf("docs/design/seed-fail/broken.html"));
+    await click(toggle(rows(host)[0]!));
+    const first = host.querySelector("iframe")!;
+    const retry = [...host.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "重試")!;
+    expect(retry).toBeDefined();
+    await click(retry);
+    expect(host.querySelector("iframe")).not.toBe(first);
   });
 
   it("html：讀不到方案 origin 時寫「這個環境沒有設計稿預覽」，不放框", async () => {
