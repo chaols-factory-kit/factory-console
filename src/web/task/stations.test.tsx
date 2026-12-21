@@ -329,7 +329,7 @@ describe("分辨", () => {
     expect(host.querySelector('[data-part="scene-text"]')!.textContent).toContain("平常跑 3 分鐘。");
   });
 
-  it("工人失敗：連結、失敗前最後的動作（失敗的標紅）、只有判定不做，沒有重新派工與要你動手", async () => {
+  it("工人失敗：連結、失敗前最後的動作（失敗的標紅）、兩顆按鈕重新派工與判定不做，沒有要你動手", async () => {
     vi.stubGlobal("fetch", async (input: unknown) => {
       const path = String(input).split("?")[0]!;
       if (path.endsWith("/runs/4/record"))
@@ -362,8 +362,7 @@ describe("分辨", () => {
     expect(host.querySelector('a[href="#/task/7/run/4"]')?.textContent).toBe("看這一輪的執行紀錄");
     expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("失敗前最後的動作");
     expect(host.querySelector('[data-status="failed"]')?.textContent).toContain("gh issue view");
-    expect(buttonTexts(host)).toEqual(["判定不做"]);
-    expect(host.textContent).not.toContain("重新派工");
+    expect(buttonTexts(host)).toEqual(["重新派工", "判定不做"]);
     expect(host.textContent).not.toContain("要你動手");
   });
 

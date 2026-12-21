@@ -109,6 +109,8 @@ export const ActionDispatch = IconPlayerPlay;
 export const ActionNewTask = IconPlus;
 
 export const Refresh = IconRefresh;
+// 工人失敗那一格的「重新派工」。
+export const Rerun = IconRefresh;
 export const Pause = IconPlayerPause;
 export const Resume = IconPlayerPlay;
 export const Running = IconPlayerPlay;
