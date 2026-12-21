@@ -263,8 +263,10 @@ function TaskPageBody({
     picked === "spec" && docsListed ? specDocStep(specFeature, !follow.following && station === "spec" ? "url" : "follow") : picked;
   const selectedStation = stationOfStep(selected);
   // 工人失敗的執行紀錄連結放在正在寫的那一份上面；規格以外的站照舊。
+  // 分辨站的中欄自己畫這個連結（triage-middle-states R5.1），這裡不重複。
   const failedLinkHere =
-    selectedStation === states.current && (selectedStation !== "spec" || !docsListed || selected === (writingStep(specFeature) ?? specDocStep(specFeature, "follow")));
+    selectedStation === states.current &&
+    selectedStation !== "triage" && (selectedStation !== "spec" || !docsListed || selected === (writingStep(specFeature) ?? specDocStep(specFeature, "follow")));
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
@@ -302,6 +304,7 @@ function TaskPageBody({
                 station={selectedStation}
                 doc={DOC_OF_STEP[selected] ?? null}
                 waitingStation={waitingStation}
+                share={share}
                 task={task}
                 tasks={tasks}
                 relation={relation}
@@ -341,6 +344,7 @@ function Panel({
   station,
   doc,
   waitingStation,
+  share,
   task,
   tasks,
   relation,
@@ -355,6 +359,7 @@ function Panel({
   byChildren,
   now,
 }: {
+  share: RunShare | null;
   byChildren: boolean;
   now: string;
   station: StationKey;
@@ -391,7 +396,7 @@ function Panel({
     const asksInTriage = box === "待補充" || box === "待裁決";
     const body =
       station === "triage" ? (
-        <Triage task={task} waiting={station === waitingStation && asksInTriage} />
+        <Triage task={task} share={share} waiting={station === waitingStation && asksInTriage} />
       ) : station === "implement" ? (
         <Implement task={task} repo={repo} detailCache={detailCache} />
       ) : (

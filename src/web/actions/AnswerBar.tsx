@@ -9,12 +9,15 @@ export function AnswerBar({
   onNote,
   submit,
   hints,
+  actions,
 }: {
   hasOptions: boolean;
   note: string;
   onNote: (v: string) => void;
   submit: { label: string; disabled: boolean; onClick: () => void };
   hints: ReactNode;
+  // 給了就用它取代送出鈕：分辨站的三顆按鈕並排在回答框下面（triage-middle-states R7.4）。
+  actions?: ReactNode;
 }): ReactNode {
   const [open, setOpen] = useState(note !== "");
   const focusNext = useRef(false);
@@ -58,10 +61,13 @@ export function AnswerBar({
             補充說明
           </UnstyledButton>
         ) : null}
-        <Button type="button" disabled={submit.disabled} onClick={submit.onClick}>
-          {submit.label}
-        </Button>
+        {actions === undefined ? (
+          <Button type="button" disabled={submit.disabled} onClick={submit.onClick}>
+            {submit.label}
+          </Button>
+        ) : null}
       </div>
+      {actions}
     </div>
   );
 }

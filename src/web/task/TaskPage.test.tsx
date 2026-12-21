@@ -303,7 +303,6 @@ describe("網址", () => {
     const { host } = await mount(t.number, [t], `#/task/${t.number}/intake`);
     expect(selected(host)).toEqual(["triage"]);
     expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
-    expect(host.querySelector('[data-station-panel="triage"]')?.textContent).toContain("結果");
   });
 
   it("重新整理（重掛）停在同一站", async () => {
@@ -657,8 +656,10 @@ describe("三站用底部按鈕列", () => {
     expect(host.querySelector('[data-block="ask"]')).toBeNull();
     const answer = host.querySelector('[data-station-panel="triage"] .answer');
     expect(answer, "要有回答區").not.toBeNull();
-    const result = host.querySelector('[data-block="triage-result"]')!;
-    expect(answer!.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 三顆按鈕並排在回答框下面，沒有另外放在最下面的小按鈕。
+    const buttons = [...host.querySelectorAll('[data-station-panel="triage"] [data-part="triage-buttons"] button')].map((b) => b.textContent);
+    expect(buttons).toEqual(["送出回答", "送回分辨", "判定不做"]);
+    expect(answer!.contains(host.querySelector('[data-part="triage-buttons"]'))).toBe(true);
   });
 
   it("分辨站等回答，但狀態標籤不是剛好一個：回答區回傳空，底部列要在，看得到為什麼不能按", async () => {

@@ -96,8 +96,9 @@ describe("ActionDock 不再放其他動作", () => {
       const host = await mount(task(box, label, over));
       const names = [...host.querySelectorAll("button")].map((b) => b.textContent ?? "");
       expect(host.textContent ?? "").not.toContain("退回 fac-ready");
-      // 待決定的「送回分辨（fac-triage）」是決定的選項，留在底部；搬走的是不處理框那個「送回分辨」。
-      for (const w of MOVED) expect(names, w).not.toContain(w);
+      // 待補充與待裁決的「送回分辨」是回答框下面三顆按鈕之一，留在底部；搬走的是不處理框那個「送回分辨」。
+      const asks = box === "待補充" || box === "待裁決";
+      for (const w of MOVED) if (!(asks && w === "送回分辨")) expect(names, w).not.toContain(w);
       expect(host.querySelector(".dock-more")).toBeNull();
       expect(host.querySelector('[data-block="other-actions"]')).toBeNull();
     });
