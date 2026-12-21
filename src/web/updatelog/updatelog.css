@@ -816,3 +816,115 @@ button.ul-thumb:hover {
   gap: 12px;
   margin-top: 8px;
 }
+.ul-card.in {
+  position: static;
+  transform: none;
+  width: auto;
+  margin: 6px 0;
+}
+
+/* 錄影：時間軸、紅線、列表 */
+.ul-vm {
+  padding: 0 16px 8px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.ul-tl {
+  position: relative;
+  background: #1d1e22;
+  border-radius: 4px;
+}
+.ul-tl-m {
+  position: absolute;
+  height: 10px;
+  min-width: 8px;
+  background: #e03131 !important;
+  border-radius: 5px;
+}
+.ul-tl-m.on {
+  outline: 2px solid #fff;
+}
+.ul-tl-p {
+  position: absolute;
+  top: 4px;
+  height: 10px;
+  background: rgba(224, 49, 49, 0.5);
+}
+.ul-tl-dot {
+  position: absolute;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: #fff;
+  border: 2px solid #e03131;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: ew-resize;
+}
+.ul-mlist {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.ul-mli-h {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  border-radius: 6px;
+}
+.ul-mli.lit > .ul-mli-h {
+  background: #3a2f5e;
+}
+.ul-mli[aria-current="true"] > .ul-mli-h {
+  outline: 1px solid #e03131;
+}
+.ul-mli-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ul-mk-n {
+  position: static;
+  display: inline-block;
+}
+.ul-mk > .ul-mk-n {
+  position: absolute;
+}
+/* 電腦版：縮圖移到畫面下方一列，右邊是列表。只在 annotate 開的燈箱。 */
+@media (min-width: 641px) {
+  .ul-lb.an {
+    grid-template: 56px minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  }
+  .ul-lb.an > .ul-st {
+    grid-column: 1;
+  }
+  .ul-lb.an > .ul-side {
+    grid-column: 1;
+    grid-row: 3;
+    display: flex;
+    gap: 8px;
+    border-left: 0;
+    border-top: 1px solid #2c2e33;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .ul-lb.an > .ul-sb {
+    flex: none;
+  }
+  .ul-lb.an > .ul-side .ul-sb {
+    flex: none;
+    width: 160px;
+  }
+  .ul-lb.an > .ul-mside {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    width: 280px;
+    overflow: auto;
+    padding: 12px;
+    border-left: 1px solid #2c2e33;
+  }
+}

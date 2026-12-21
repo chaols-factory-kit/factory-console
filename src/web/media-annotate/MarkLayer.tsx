@@ -26,7 +26,10 @@ export function MarkLayer({
   hot,
   onOpen,
   onSetRect,
+  nums,
 }: {
+  /** 錄影：編號照整份列表，不是照畫面上現在有的這幾個 */
+  nums?: Record<string, number>;
   marks: MediaAnnotation[];
   card: Card | null;
   size: Size;
@@ -85,6 +88,7 @@ export function MarkLayer({
       {marks.map((m, i) => {
         const r = live !== null && live.id === m.id ? live.rect : m.rect;
         const on = card !== null && card.mode !== "new" && card.id === m.id;
+        const num = nums?.[m.id] ?? i + 1;
         return (
           <div
             key={m.id}
@@ -93,7 +97,7 @@ export function MarkLayer({
             data-mark={m.id}
             role="button"
             tabIndex={0}
-            aria-label={`標註 ${i + 1}`}
+            aria-label={`標註 ${num}`}
             onPointerDown={(ev) => down(ev, m, "move")}
             onPointerMove={move}
             onPointerUp={up}
@@ -106,7 +110,7 @@ export function MarkLayer({
               if (ev.key === "Enter") onOpen(m.id);
             }}
           >
-            <span className="ul-mk-n">{i + 1}</span>
+            <span className="ul-mk-n">{num}</span>
             {(["nw", "se"] as const).map((c) => (
               <span
                 key={c}
