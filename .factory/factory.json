@@ -63,8 +63,10 @@
     "version": "1.65.2",
     "version_check": "playwright --version",
     "video": true,
-    "viewport": "1280x720",
-    "note": "工廠基礎設施，不是產品依賴。它不進產品的依賴清單。沒有畫面的產品型態不用它。"
+    "viewports": { "desktop": "1280x720", "mobile": "390x844" },
+    "extra_widths": [1920],
+    "width_patterns": null,
+    "note": "工廠基礎設施，不是產品依賴。它不進產品的依賴清單。沒有畫面的產品型態不用它。驗證站每一筆照 viewports 拍，錄影只用 desktop；產品沒有手機版就拿掉 mobile。PR 的 diff 動到寬度時，派工叫驗證站再用 extra_widths 各截一張。width_patterns 是哪幾行算動到寬度，正規表示式的清單，null 用 dispatch.py 的 WIDTH_PATTERNS。見腳手架 #303"
   },
   "monitor": {
     "sources": [
