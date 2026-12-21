@@ -99,7 +99,8 @@ describe("App 的任務頁路由", () => {
     const t = waiting();
     const host = await mountAt(`#/task/${t.number}`);
     expect(host.querySelector(".loading-screen")).toBeNull();
-    expect(tabs(host)).toHaveLength(6);
+    // 這一筆是主任務：沒有實作、審查、驗證三格（由「子任務」代表），剩分辨、規格、上線。
+    expect(tabs(host)).toHaveLength(3);
     expect(host.textContent).toContain(t.title);
     expect(host.textContent).not.toContain("找不到");
     expect(window.location.hash).toBe(`#/task/${t.number}`);

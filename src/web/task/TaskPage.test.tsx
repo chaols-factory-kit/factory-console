@@ -486,6 +486,62 @@ describe("header 與外框", () => {
   });
 });
 
+describe("左欄依種類（left-column-by-kind 2.1）", () => {
+  const stepKeys = (host: HTMLElement): string[] => allTabs(host).map((t) => t.dataset.step!);
+  // 主任務：走過規格、有兩筆子任務，現在在實作。
+  function parentSetup(): { p: Task; kids: Task[]; list: Task[]; rel: never } {
+    const base = walking("實作", ["分辨", "規格", "實作"]);
+    const p = { ...base, status_labels: ["fac-needs-spec"] } as Task;
+    const kids = [1, 2].map((i) => ({ ...structuredClone(base), number: base.number + 100 + i, title: `主任務 第 ${i} 塊` }));
+    const ok = { status: "ok", parent: null, children: kids.map((k) => k.number), blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] };
+    const childOk = (n: number) => ({ ...ok, parent: n, children: [] });
+    const relations = { phase: "loaded", status: "ok", relations: { [p.number]: ok, ...Object.fromEntries(kids.map((k) => [k.number, childOk(p.number)])) } } as never;
+    return { p, kids, list: [p, ...kids], rel: relations };
+  }
+
+  it("打開主任務：沒有實作、審查、驗證，有子任務，在規格之後、上線之前", async () => {
+    const { p, list, rel } = parentSetup();
+    const { host } = await mount(p.number, list, `#/task/${p.number}`, { relations: rel });
+    const keys = stepKeys(host);
+    expect(keys[0]).toBe("body");
+    for (const k of ["implement", "review", "verify"]) expect(keys).not.toContain(k);
+    expect(keys.indexOf("subtasks")).toBeGreaterThan(keys.indexOf("spec"));
+    expect(keys.indexOf("subtasks")).toBeLessThan(keys.indexOf("ship"));
+  });
+
+  it("主任務現在在實作：跟隨中選中「子任務」，中間是子任務清單", async () => {
+    const { p, list, rel } = parentSetup();
+    const { host } = await mount(p.number, list, `#/task/${p.number}`, { relations: rel });
+    expect(stepTab(host, "subtasks").getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector('[data-block="subtask-list"]')).not.toBeNull();
+  });
+
+  it("網址 /implement 指到主任務：開現在的站（子任務），網址補成不帶站", async () => {
+    const { p, list, rel } = parentSetup();
+    const { host } = await mount(p.number, list, `#/task/${p.number}/implement`, { relations: rel });
+    expect(stepTab(host, "subtasks").getAttribute("aria-selected")).toBe("true");
+    expect(window.location.hash).toBe(`#/task/${p.number}`);
+  });
+
+  it("點「子任務」：中間有子任務清單，不是內文", async () => {
+    const { p, list, rel } = parentSetup();
+    const { host } = await mount(p.number, list, `#/task/${p.number}/body`, { relations: rel });
+    expect(host.querySelector('[data-block="subtask-list"]')).toBeNull();
+    await act(async () => stepTab(host, "subtasks").click());
+    expect(host.querySelector('[data-block="subtask-list"]')).not.toBeNull();
+  });
+
+  it("打開子任務：內文、實作、審查、驗證、上線，沒有分辨與規格", async () => {
+    const { p, kids, list, rel } = parentSetup();
+    const k = kids[0]!;
+    const { host } = await mount(k.number, list, `#/task/${k.number}`, { relations: rel });
+    const keys = stepKeys(host);
+    expect(keys).toEqual(["body", "implement", "review", "verify", "ship"]);
+    expect(keys).not.toContain("subtasks");
+    expect(p.number).not.toBe(k.number);
+  });
+});
+
 const followBtn = (host: HTMLElement): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('[data-part="follow"]');
 const followText = (host: HTMLElement): string => host.querySelector(".follow-def")?.textContent ?? "";
 
