@@ -148,7 +148,7 @@ describe("時間軸與紅線", () => {
     await click(q('.ul-mli[data-mark="a"] .ul-mli-h')!);
     expect(time).toBe(10);
     expect(q('.ul-tl-m[data-mark="a"]')!.className).toContain("on");
-    expect(q(".ul-card:not(.in)")).toBeNull();
+    expect(q(".ul-mcard:not(.in)")).toBeNull();
     expect(q('.ul-mk[data-mark="a"]')).not.toBeNull();
   });
 
