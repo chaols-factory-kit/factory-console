@@ -222,17 +222,19 @@ describe("InfoRail 五區", () => {
     expect(section(host, "task").textContent).toContain("#5");
   });
 
-  it("沒有子任務寫「沒有子任務」", async () => {
-    const { host } = await mount(makeTask(), okRelation());
-    expect(section(host, "children").textContent).toContain("沒有子任務");
-  });
-
-  it("有子任務就列出來", async () => {
+  it("有子任務：右欄沒有子任務一區，也沒有子任務的標題", async () => {
     const kid = makeTask({ number: 8, title: "小的" });
     const t = makeTask();
     const { host } = await mount(t, okRelation({ children: [8] }), [t, kid]);
-    expect(section(host, "children").textContent).toContain("小的");
-    expect(section(host, "children").textContent).not.toContain("沒有子任務");
+    expect(host.querySelector('[data-info="children"]')).toBeNull();
+    expect(host.textContent).not.toContain("子任務");
+    expect(host.textContent).not.toContain("小的");
+  });
+
+  it("右欄只剩這筆任務、決定、歷史，順序不變", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    const names = [...host.querySelectorAll("[data-info]")].map((e) => e.getAttribute("data-info"));
+    expect(names).toEqual(["task", "decisions", "history"]);
   });
 
   it("決定有內容；右欄沒有「標籤經過」，換成連到歷史頁的連結", async () => {
@@ -363,18 +365,19 @@ describe("InfoRail 卡住與被擋住的提示", () => {
 });
 
 describe("InfoRail 失敗不連坐", () => {
-  it("關係讀不到：子任務寫失敗，其他區照常", async () => {
+  it("關係讀不到：右欄不畫替代文字，其他區照常", async () => {
     const { host } = await mount(makeTask(), { status: "unreadable", reason: "逾時", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as RelationView);
-    expect(section(host, "children").textContent).not.toContain("讀不到");
-    expect(section(host, "children").textContent).not.toContain("沒有子任務");
+    expect(host.textContent).not.toContain("讀不到");
+    expect(host.textContent).not.toContain("沒有子任務");
     expect(section(host, "task").textContent).toContain("新功能");
     expect(section(host, "decisions").textContent).toContain("你核准");
     expect(section(host, "history").querySelector("a[data-history-link]")).not.toBeNull();
   });
 
-  it("關係還沒讀：不寫成沒有子任務", async () => {
+  it("關係還沒讀：右欄不畫替代文字", async () => {
     const { host } = await mount(makeTask(), undefined);
-    expect(section(host, "children").textContent).not.toContain("沒有子任務");
+    expect(host.textContent).not.toContain("關係還沒讀");
+    expect(host.textContent).not.toContain("沒有子任務");
   });
 });
 
