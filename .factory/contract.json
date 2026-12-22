@@ -18,6 +18,7 @@
       {"name": "兩類都讀取失敗", "how": "seed 模式，網址加 ?seed-fail=specs,traces", "from": "specs/home-load-failed/"},
       {"name": "重讀的間隔縮短", "how": "seed 模式，網址加 ?seed-poll-ms=2000", "from": "specs/pipeline-standing/"},
       {"name": "重讀變了、讀不到、變回來", "how": "seed 模式，網址加 ?seed-poll-ms=2000&seed-poll-script=change:change,fail,ok；沒有任務在等你用 change:clear", "from": "specs/pipeline-standing/"},
+      {"name": "待派工變進行中", "how": "seed 模式，網址加 ?seed-poll-script=ok,ok,change:task-running-switch，開 #813 的任務頁（先看到待派工）。即時資料每 10 秒讀一次，第 3 次（約 20 秒後）起 #813 變進行中，右欄不重整就出現標「正在跑」的一輪，中欄換成那一輪。重新整理會回到待派工", "from": "specs/running-switch-live/"},
       {"name": "等了多久加速往前走", "how": "seed 模式，網址加 ?seed-speed=60", "from": "specs/pipeline-standing/"},
       {"name": "沒有任何重大的任務", "how": "seed 模式，網址加 ?seed-severity=no-major", "from": "specs/task-severity/"},
       {"name": "一筆任務的關係讀不到", "how": "seed 模式，開那一筆（見 seed/ 裡標 relations_fail 的任務）", "from": "specs/gate-related-tasks/"},

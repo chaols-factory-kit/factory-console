@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { Station } from "../../shared/model.ts";
 import { RUN_LOG_MAX_BYTES, RUNS_LIST_MAX, type RunEntry, type RunLogResult, type RunsResult } from "../../shared/run-log.ts";
 import { readJsonCached } from "../local/fs-cache.ts";
+import { isSeedSwitched } from "../poll/overlay.ts";
 import { defaultReadTail, processLog, type ReadTail } from "./run-logs.ts";
 
 // 預覽用。source 為 seed 時讀 seed/run-logs/，不碰真的 .factory/runs/。
@@ -52,6 +53,8 @@ export function seedRuns(seedDir: string, task: number): SeedRun[] | null {
   for (const raw of list) {
     const r = parseRun(raw);
     if (r === undefined) return null;
+    // when_switched：這一輪要等 /api/poll 套了「算進行中」才出現（預覽模擬紀錄晚幾秒才寫）。
+    if (isObj(raw) && raw.when_switched === true && !isSeedSwitched(task)) continue;
     out.push(r);
   }
   return out;
