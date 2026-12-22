@@ -33,11 +33,11 @@ const CALL_KIND: Record<string, string> = { Read: "讀", Bash: "指令", Write: 
 export const stationChip = <Chip icon={BoxIcon.分辨} kind={chipKind("分辨")}>分辨站</Chip>;
 
 // 分辨站所有輪的那幾列，由舊到新。清單還沒讀到、沒有任何一輪都是空的。
-function stationRows(task: Task, share: RunShare | null): RunRow[] {
+export function stationRows(task: Task, share: RunShare | null, station: string = "分辨"): RunRow[] {
   const list = share?.list;
   if (list === undefined || list.phase !== "loaded" || list.result.status !== "ok") return [];
   return runRows(list.result.runs, task.line?.stations ?? [])
-    .filter((r) => r.station === "分辨")
+    .filter((r) => r.station === station)
     .sort((a, b) => a.n - b.n);
 }
 
@@ -65,9 +65,9 @@ function Calls({ title, calls }: { title: string; calls: RunCall[] }): ReactNode
   );
 }
 
-export function Running({ share }: { share: RunShare | null }): ReactNode {
+export function Running({ share, station = "分辨" }: { share: RunShare | null; station?: "分辨" | "上線" }): ReactNode {
   const standing = useStationRuns(null);
-  const typical = standing?.typical["分辨"];
+  const typical = standing?.typical[station];
   const minutes = typical === undefined || !Number.isFinite(typical) ? null : Math.max(1, Math.round(typical / 60_000));
   const live = share?.live ?? null;
   const record = live !== null && live.state.phase === "loaded" ? live.state.record : null;
@@ -87,7 +87,7 @@ export function Running({ share }: { share: RunShare | null }): ReactNode {
   return (
     <>
       <p data-part="scene-text" className="dim">
-        {stationChip}
+        {station === "分辨" ? stationChip : <Chip icon={BoxIcon[station]} kind={chipKind(station)}>{station}站</Chip>}
         {minutes === null ? null : `平常跑 ${minutes} 分鐘。`}
         {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}
       </p>
@@ -126,7 +126,7 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
 }
 
 // 做完的執行紀錄：展開才讀那一輪的紀錄，一輪一份。失敗的那一個由 RunCalls 標紅。
-function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
+export function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
   const state = useRunRecord(task.number, runN);
   if (runN === null) return <p data-part="log-note">這一輪沒有存執行紀錄</p>;
   if (state === null || state.phase === "loading") return <p data-part="log-note" role="status">讀取中</p>;
