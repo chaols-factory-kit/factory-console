@@ -2162,6 +2162,30 @@
   margin: 0;
   white-space: nowrap;
 }
+/* 欄位下面的提示：卡住紅框、被擋住橘框。右欄只有這兩個提示的標題用粗體。 */
+.info-note {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--mantine-color-gray-5);
+  border-radius: 0 4px 4px 0;
+  min-width: 0;
+}
+.info-note[data-note="stuck"] {
+  border-left: 3px solid var(--mantine-color-red-6);
+  background: var(--mantine-color-red-light);
+}
+.info-note[data-note="blocked"] {
+  border-left: 3px solid var(--mantine-color-orange-6);
+  background: var(--mantine-color-gray-light);
+}
+.info-note .info-one {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
 .info-none {
   color: var(--mantine-color-dimmed);
   font-size: 13px;

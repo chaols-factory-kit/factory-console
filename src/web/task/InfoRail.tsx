@@ -6,7 +6,6 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import { SEVERITY } from "../../shared/severity.ts";
 import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
-import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
 import { openBlockers } from "../relations/graph.ts";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
@@ -31,20 +30,38 @@ function TrailBody({ number, cache }: { number: number; cache: MutableRefObject<
   return <QueueTrail state={useQueueTrail(number, cache)} />;
 }
 
-// 卡住的按鈕與合併佇列展開照現狀（樣式第 3 塊再改）。
+// 卡住的提示：紅色左框，粗體寫原因，下面「看合併佇列的經過」，點了才掛載 TrailBody。
 function StuckRow({ task, pull, cache }: { task: Task; pull: PullRequest; cache: MutableRefObject<Held | null> }): ReactNode {
   const [open, setOpen] = useState(false);
   if (!prStuck(task, pull)) return null;
   return (
-    <>
-      <div data-info-row="pr">
-        <div className="info-bold">{pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併"}</div>{" "}
-        <Button type="button" variant="default" size="xs" data-info-toggle="queue" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? "收起合併佇列的經過" : "卡住了，看合併佇列的經過"}
-        </Button>
-      </div>
+    <div className="info-note" data-note="stuck" data-info-row="pr">
+      <div className="info-bold">{pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併"}</div>
+      <Button type="button" variant="subtle" size="compact-xs" data-info-toggle="queue" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? "收起合併佇列的經過" : "看合併佇列的經過"}
+      </Button>
       {open ? <TrailBody number={task.number} cache={cache} /> : null}
-    </>
+    </div>
+  );
+}
+
+// 被擋住的提示：橘色左框，一筆一列，編號加標題；找不到標題的只寫編號。
+function BlockedNote({ blockedBy, tasks }: { blockedBy: number[]; tasks: Task[] }): ReactNode {
+  const open = openBlockers(blockedBy, tasks);
+  if (open.length === 0) return null;
+  return (
+    <div className="info-note" data-note="blocked">
+      <div className="info-bold">被 {open.length} 筆擋住</div>
+      {open.map((n) => {
+        const title = tasks.find((t) => t.number === n)?.title ?? "";
+        return (
+          <div key={n} className="info-one" {...(title ? { title } : {})}>
+            <span className="info-nowrap">#{n}</span>
+            {title ? ` ${title}` : ""}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -180,15 +197,7 @@ export function InfoRail({
           )}
         </dl>
         {pull === undefined ? null : <StuckRow task={task} pull={pull} cache={queueCache} />}
-        <Blocked blockedBy={blockedBy} tasks={tasks} className="info-bold" {...(relations ? { relations } : {})} />
-        {openBlockers(blockedBy, tasks).map((n) => {
-          const title = tasks.find((t) => t.number === n)?.title ?? "";
-          return (
-            <div key={n} className="info-one" title={title}>
-              <span className="info-nowrap">#{n}</span> {title}
-            </div>
-          );
-        })}
+        <BlockedNote blockedBy={blockedBy} tasks={tasks} />
       </Block>
       <Block name="children" title="子任務">
         <ChildrenBody relation={relation} tasks={tasks} />
