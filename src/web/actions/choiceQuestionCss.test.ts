@@ -14,14 +14,15 @@ function block(css: string, sel: string): string {
 }
 
 describe("單選題寬度置中", () => {
-  it("電腦：.choice-question 最大寬度與文章的字同一個基準（40 × 17px），置中", () => {
+  it("電腦：.choice-question 最大寬度與文章的字同一個基準（40 × 17px），靠左對齊標題", () => {
     const b = block(desktop, ".choice-question");
     const text = block(desktop, ".three-col-mid .text");
     expect(text).toMatch(/max-width:\s*40em/);
     expect(text).toMatch(/font-size:\s*17px/);
+    expect(text).not.toMatch(/margin:[^;]*auto/);
     expect(b).toMatch(/width:\s*100%/);
     expect(b).toMatch(/max-width:\s*calc\(\s*40\s*\*\s*17px\s*\)/);
-    expect(b).toMatch(/margin(-inline)?:[^;]*auto/);
+    expect(b).not.toMatch(/margin(-inline)?:[^;]*auto/);
   });
 
   it("電腦：單選群組也撐滿欄寬，選項文字換行", () => {
