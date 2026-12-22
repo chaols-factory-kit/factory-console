@@ -52,6 +52,7 @@ import { Triage } from "./stations/Triage.tsx";
 import { triageAvailable } from "../actions/Triage.tsx";
 import { RunView } from "./run/RunView.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
+import { useRunShare } from "./run/useRunShare.ts";
 import { FailedRunLink } from "./run/FailedRunLink.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
@@ -230,10 +231,10 @@ function TaskPageBody({
   const queueCache = useRef<Held | null>(null);
   // PR 細節的讀取結果：切走再切回「實作」不重讀。
   const detailCache = useRef<HeldDetail | null>(null);
-  // 右欄讀到的輪清單與正在跑的那一輪，中間共用，不另外請求。
-  const [share, setShare] = useState<RunShare | null>(null);
   const inDrawer = useTaskNav().inDrawer;
   const task = listed;
+  // 輪清單與正在跑的那一輪，任務頁讀一次，中間各站共用。不依賴右欄。
+  const share = useRunShare(task);
   // 歷史讀一次，右欄的入口與中欄的歷史頁共用。
   const taskHistory = useHistoryOf(task);
   const parentNumber = parentNumberOf(task.number);
@@ -340,9 +341,6 @@ function TaskPageBody({
       {...(relations ? { relations } : {})}
       queueCache={queueCache}
       repo={repo}
-      selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
-      run={run}
-      onShare={setShare}
       history={taskHistory}
       onJump={setJump}
     />
