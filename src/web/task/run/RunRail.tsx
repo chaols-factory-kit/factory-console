@@ -19,7 +19,7 @@ import { useRunningRecord, type RunningState } from "./useRunningRecord.ts";
 // 等於即時資料的週期。
 const RERUN_INTERVAL_MS = 10_000;
 
-function resultText(r: RunRow["result"]): ReactNode {
+export function resultText(r: RunRow["result"]): ReactNode {
   if (r === "success")
     return (
       <>

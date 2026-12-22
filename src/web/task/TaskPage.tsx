@@ -21,6 +21,7 @@ import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
 import { DecidedBlock } from "./stations/DecidedBlock.tsx";
+import { KeptRuns } from "./run/KeptRuns.tsx";
 import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
@@ -469,6 +470,8 @@ function Panel({
       </>
     );
   }
+  // 這一站跑過的輪：原本內容與 DecidedBlock 之後、dock 之前。父任務（byChildren）上面已經先回傳，不放。
+  const kept = <KeptRuns key={`${task.number}-${station}`} task={task} station={station} share={share} />;
   if (station === "triage" || station === "implement" || station === "ship") {
     const box = task.place?.box ?? null;
     const asksInTriage = box === "待補充" || box === "待裁決";
@@ -489,6 +492,7 @@ function Panel({
         {waitingHere && !triageOwns ? <Ask task={task} /> : null}
         {body}
         <DecidedBlock task={task} station={station} />
+        {kept}
         {waitingHere && !triageOwns ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
@@ -500,6 +504,7 @@ function Panel({
       <>
         <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} writing={writing} share={share} />
         <DecidedBlock task={task} station={station} />
+        {kept}
         {dock}
       </>
     );
@@ -509,6 +514,7 @@ function Panel({
       <>
         <Review task={task} repo={repo} share={share} />
         <DecidedBlock task={task} station={station} />
+        {kept}
         {dock}
       </>
     );
@@ -518,6 +524,7 @@ function Panel({
       <>
         <Verify task={task} repo={repo} share={share} />
         <DecidedBlock task={task} station={station} />
+        {kept}
         {dock}
       </>
     );
@@ -525,6 +532,7 @@ function Panel({
   return (
     <>
       <DecidedBlock task={task} station={station} />
+      {kept}
       {dock}
     </>
   );
