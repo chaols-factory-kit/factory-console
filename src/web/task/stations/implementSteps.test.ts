@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import type { Task } from "../../../shared/model.ts";
+import type { RunRow } from "../../../shared/run-rows.ts";
+import { implementSteps } from "./implementSteps.ts";
+
+const ev = (label: string, action: "labeled" | "unlabeled", at: string) => ({ label, action, at, actor: "u" });
+const comment = (body: string, at: string, extra: Record<string, unknown> = {}) => ({
+  body,
+  at,
+  station: "實作",
+  presumed: false,
+  impersonated: false,
+  ...extra,
+});
+const row = (n: number, started_at: string, result: RunRow["result"] = "success"): RunRow => ({
+  n,
+  station: "實作",
+  started_at,
+  result,
+  log: "saved",
+  duration_ms: null,
+  tokens: null,
+  tokens_high: false,
+  duration_high: false,
+  repeated_failure: false,
+});
+
+const RETURNED = "派工退回實作：預覽是好的，產品走不到任務寫的畫面\n\n細節";
+
+function task(over: { events?: unknown[]; comments?: unknown[]; pulls?: number[]; place?: unknown; noStation?: boolean }): Task {
+  return {
+    number: 2470,
+    status_labels: ["fac-in-pr"],
+    place: over.place ?? { box: "審查", state: "queued", since: null },
+    pulls: (over.pulls ?? []).map((number) => ({ number })),
+    line: {
+      stations: over.noStation
+        ? []
+        : [{ station: "實作", visited: true, current: false, skill: "", label_events: over.events ?? [], comments: over.comments ?? [], dispatch: null, trace: null }],
+    },
+  } as unknown as Task;
+}
+
+const titles = (t: ReturnType<typeof implementSteps>, i: number) => t.rounds[i]?.steps.map((s) => s.title);
+
+const TWO_ROUNDS = [
+  ev("fac-ready", "labeled", "2026-12-01T00:00:00Z"),
+  ev("fac-ready", "unlabeled", "2026-12-01T01:00:00Z"),
+  ev("fac-in-pr", "labeled", "2026-12-01T01:00:00Z"),
+  ev("fac-in-pr", "unlabeled", "2026-12-02T00:00:00Z"),
+  ev("fac-ready", "labeled", "2026-12-02T00:00:00Z"),
+  ev("fac-ready", "unlabeled", "2026-12-02T02:00:00Z"),
+  ev("fac-in-pr", "labeled", "2026-12-02T02:00:00Z"),
+];
+const TWO_ROWS = [row(1, "2026-12-01T00:10:00Z"), row(2, "2026-12-02T00:10:00Z")];
+
+describe("implementSteps", () => {
+  it("#2470：第 1 輪是待派工、執行紀錄、PR，第 2 輪是退回原因、待派工、執行紀錄、PR", () => {
+    const t = task({ events: TWO_ROUNDS, comments: [comment(RETURNED, "2026-12-01T23:59:00Z")], pulls: [10] });
+    const r = implementSteps(t, TWO_ROWS);
+    expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
+    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "PR"]);
+    expect(titles(r, 1)).toEqual(["退回原因", "待派工", "執行紀錄", "PR"]);
+    expect(r.rounds[1]?.steps[0]?.body).toBe(RETURNED);
+    expect(r.rounds[1]?.steps.at(-1)).toMatchObject({ state: "current", pull: 10 });
+  });
+
+  it("autopilot 退回實作也算", () => {
+    const t = task({ events: TWO_ROUNDS, comments: [comment("autopilot 退回實作：缺測試", "2026-12-01T23:59:00Z")], pulls: [10] });
+    expect(titles(implementSteps(t, TWO_ROWS), 1)?.[0]).toBe("退回原因");
+  });
+
+  it("沒有退回的任務沒有退回原因", () => {
+    const t = task({
+      events: TWO_ROUNDS.slice(0, 3),
+      pulls: [10],
+    });
+    const r = implementSteps(t, [row(1, "2026-12-01T00:10:00Z")]);
+    expect(r.rounds).toHaveLength(1);
+    expect(titles(r, 0)).not.toContain("退回原因");
+  });
+
+  it("找不到退回那一則時不畫該步", () => {
+    const t = task({ events: TWO_ROUNDS, comments: [comment("別的留言", "2026-12-01T23:59:00Z")], pulls: [10] });
+    expect(titles(implementSteps(t, TWO_ROWS), 1)).toEqual(["待派工", "執行紀錄", "PR"]);
+  });
+
+  it("沒有站名註記的留言不進來", () => {
+    const t = task({ events: TWO_ROUNDS, comments: [comment(RETURNED, "2026-12-01T23:59:00Z", { impersonated: true })], pulls: [10] });
+    expect(titles(implementSteps(t, TWO_ROWS), 1)).not.toContain("退回原因");
+  });
+
+  it("沒有 PR 不畫 PR 步驟", () => {
+    const t = task({ events: TWO_ROUNDS.slice(0, 2), pulls: [], place: { box: "實作", state: "running", since: null } });
+    const r = implementSteps(t, [row(1, "2026-12-01T00:10:00Z", null)]);
+    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄"]);
+    expect(r.rounds[0]?.steps.at(-1)?.state).toBe("current");
+  });
+
+  it("沒有任何輪時回空清單", () => {
+    expect(implementSteps(task({ noStation: true }), []).rounds).toEqual([]);
+    expect(implementSteps(task({}), []).rounds).toEqual([]);
+  });
+
+  it("現在在實作站、沒在跑、還沒有 PR：待派工是目前這一步", () => {
+    const t = task({ events: [ev("fac-ready", "labeled", "2026-12-01T00:00:00Z")], place: { box: "實作", state: "queued", since: null } });
+    expect(implementSteps(t, []).rounds[0]?.steps).toMatchObject([{ key: "1-待派工", title: "待派工", state: "current" }]);
+  });
+});

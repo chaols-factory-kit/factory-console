@@ -223,6 +223,7 @@ const READERS: Record<string, string> = {
   "task/steps.ts":"只對完整版：左欄的步驟，來自任務頁的 task；find 得 undefined 或 trace 是 null 時當沒有失敗，不丟錯",
   "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",
   "task/stations/specSteps.ts": "只對完整版：規格站的歷史步驟，來自任務頁的 task；line 缺或 find 得 undefined 時當沒有開工標籤，不丟錯",
+  "task/stations/implementSteps.ts": "只對完整版：實作站的歷史步驟，同 task/stations/Triage.tsx；line 缺或 find 得 undefined 時回空的輪，不丟錯",
   "task/stations/shipSteps.ts": "只對完整版：上線站的步驟，同 task/stations/Ship.tsx；find 得 undefined 或還沒走到上線站時回空的輪，不丟錯",
   "task/stations/triageScene.ts": "只對完整版：分辨站中欄的情境判斷，同 task/stations/Triage.tsx；find 得 undefined 時當沒有路線說明，不丟錯",
   "task/stations/Triage.tsx":"只對完整版：掛在任務頁的分辨站，同 TaskPage；find 得 undefined 或沒有留言時寫沒有留言，不丟錯",
