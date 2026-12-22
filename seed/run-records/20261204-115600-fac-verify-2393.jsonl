@@ -1,0 +1,7 @@
+{"type":"init","model":"claude-sonnet-demo"}
+{"type":"tool_use","id":"t1","name":"Bash","input":{"command":".factory/preview.sh up"}}
+{"type":"tool_result","id":"t1"}
+{"type":"tool_use","id":"t2","name":"Bash","input":{"command":".factory/preview.sh reset"}}
+{"type":"tool_result","id":"t2"}
+{"type":"tool_use","id":"t3","name":"Bash","input":{"command":"playwright test"}}
+{"type":"tool_result","id":"t3"}

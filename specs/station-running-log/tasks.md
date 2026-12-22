@@ -14,13 +14,14 @@
   - _Requirements: 1.1, 1.2, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
   - _Boundary: A. 共用的執行紀錄框與「這一站正在跑」判斷_
 
-- [ ] 2. B. 三站接上
-- [ ] 2.1 預覽有三站正在跑的初始資料
+- [x] 2. B. 三站接上
+- [x] 2.1 預覽有三站正在跑的初始資料
   - 檢查 `seed/` 有沒有實作、審查、驗證各一筆正在跑的任務，各帶一輪有動作的執行紀錄；少的補上，`seed:verify` 要涵蓋
   - 可觀察完成狀態：`seed:verify` 通過，而且載入後三站各有一筆 `place.state` 為 `running`、現在站對得上的任務；不改既有的 seed 任務
+  - _偏離原計畫：新增的審查、驗證任務讓 `move-three` 變化檔的換框任務被擠出該框前 3 位，`seed:verify` 轉紅。改成：`seed/poll/move-three.json` 的 #164 套用後多帶 `fac-sev-important`，並把 `seed-verify.mjs` 該段的等級標籤補上 `fac-` 前綴（原本寫 `sev-`，對不到真的標籤）。既有的 seed 任務本身沒有改。_
   - _Requirements: 1.1_
   - _Boundary: B. 三站接上_
-- [ ] 2.2 三站正在跑時放執行紀錄框
+- [x] 2.2 三站正在跑時放執行紀錄框
   - `Implement`、`Review`、`Verify` 各多收 `share`；`stationRunning` 為真時在最上面放 `StationRunningLog`，下面的 PR 內容、風險說明、證據照舊；`TaskPage` 的 `Panel` 把 `share` 傳進去
   - 可觀察完成狀態：`stations.test.tsx` 對三站各有正在跑（框在最上面、下面內容還在）、沒在跑（沒有框、畫面與原來相同）、跑完（`live` 為 `null` 且不是 running，框消失）三條；簡單任務（沒有規格）與複雜任務畫面相同；右欄與手機頂端的測試不用改就過
   - 驗證站證據：預覽裡開實作、審查、驗證各一筆正在跑的任務，中欄最上面看得到執行紀錄一行一行接上來；動作很多的那一筆在框裡可以捲動
