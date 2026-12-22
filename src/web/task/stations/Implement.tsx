@@ -4,6 +4,7 @@ import type { PullRequest, Task } from "../../../shared/model.ts";
 import type { PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { CI_STATE } from "../../detail/PullCard.tsx";
+import { HelpButton } from "../../help/HelpButton.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning, Warn } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { Text } from "../../Text.tsx";
@@ -134,7 +135,12 @@ function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullD
       return {
         ...base,
         icon: <Icon of={Warn} size={16} />,
-        children: <section data-block="implement-returned" aria-label="退回原因"><Text taskLinks>{step.body ?? ""}</Text></section>,
+        children: (
+          <section data-block="implement-returned" aria-label="退回原因">
+            <HelpButton block="風險說明" />
+            <Text taskLinks>{step.body ?? ""}</Text>
+          </section>
+        ),
       };
     case "待派工": {
       const reason = waitReason(task);
