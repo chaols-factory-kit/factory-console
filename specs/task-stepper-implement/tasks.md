@@ -1,16 +1,17 @@
 # 實作任務 — task-stepper-implement
 
-- [ ] 1. A. PR 留言進 PR 細節
-- [ ] 1.1 `PullDetail` 加 `round_notes`，伺服器讀 PR 留言
+- [x] 1. A. PR 留言進 PR 細節
+- [x] 1.1 `PullDetail` 加 `round_notes`，伺服器讀 PR 留言
   - `src/shared/pull-detail.ts` 加 `round_notes: { body; at }[]`
   - `getPullDetail` 多讀 PR 的留言，只收第一行標題是「這一輪改了什麼」的，由舊到新；只回 `body` 與 `at`
   - `seed.ts` 與 `seed/pull-details.json` 補 #2470 的兩輪
+  - _偏離原計畫：初始資料裡還沒有 #2470 這一筆任務與它的 PR（第 3 塊才補）。這一塊先把兩輪的留言放在 PR 211 的細節，第 3 塊把任務與 PR 211 連起來_
   - 可觀察完成狀態：測試看得到：標題對的留言進 `round_notes`、其他留言與留言者帳號不出現、讀失敗整個回 `unreadable`；初始資料的 #2470 回兩則
   - _Requirements: 3.2_
   - _Boundary: A. PR 留言進 PR 細節_
 
-- [ ] 2. B. 實作站歷史
-- [ ] 2.1 純函式 `implementSteps`
+- [x] 2. B. 實作站歷史
+- [x] 2.1 純函式 `implementSteps`
   - 新增 `src/web/task/stations/implementSteps.ts` 與測試
   - 照 design 6.2：以 `fac-ready` 切輪、第 2 輪起有「退回原因」、沒有 PR 不畫 PR 步驟
   - 可觀察完成狀態：測試看得到：#2470 第 1 輪是待派工、執行紀錄、PR，第 2 輪是退回原因、待派工、執行紀錄、PR；沒有退回的任務沒有「退回原因」；找不到退回那一則時不畫該步；沒有任何輪時回空清單；沒有站名註記的留言不進來

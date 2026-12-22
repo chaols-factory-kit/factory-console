@@ -21,6 +21,9 @@ const PULL = "GET /repos/{owner}/{repo}/pulls/{pull_number}";
 const FILES = "GET /repos/{owner}/{repo}/pulls/{pull_number}/files";
 const REVIEWS = "GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews";
 
+const COMMENTS = "GET /repos/{owner}/{repo}/issues/{issue_number}/comments";
+const comment = (body: string | null, created_at: string, login = "worker-bot") => ({ body, created_at, user: { login } });
+
 const file = (filename: string, additions = 1, deletions = 0) => ({ filename, additions, deletions, patch: "SECRET DIFF" });
 const review = (state: string, body: string | null, submitted_at: string) => ({ state, body, submitted_at, user: { login: "x" } });
 
@@ -29,6 +32,7 @@ function source(h: Partial<Record<string, Handler>> = {}) {
     [PULL]: () => ({ body: "說明" }),
     [FILES]: () => [],
     [REVIEWS]: () => [],
+    [COMMENTS]: () => [],
     ...(h as Record<string, Handler>),
   });
   return { src: createGithubSource({ octokit: f.octokit, owner: "o", repo: "r" }), ...f };
@@ -37,7 +41,33 @@ function source(h: Partial<Record<string, Handler>> = {}) {
 describe("getPullDetail", () => {
   it("說明 null 回空字串", async () => {
     const { src } = source({ [PULL]: () => ({ body: null }) });
-    expect(await src.getPullDetail(5)).toEqual({ number: 5, status: "ok", body: "", files: [], change_request: null });
+    expect(await src.getPullDetail(5)).toEqual({ number: 5, status: "ok", body: "", files: [], change_request: null, round_notes: [] });
+  });
+
+  it("round_notes 只收第一行標題是「這一輪改了什麼」的留言，由舊到新，只回 body 與 at", async () => {
+    const { src } = source({
+      [COMMENTS]: () => [
+        comment("## 這一輪改了什麼\n\n- 第二輪", "2026-12-05T10:00:00Z", "alice"),
+        comment("隨便一則留言", "2026-12-04T10:00:00Z"),
+        comment("## 風險說明\n\n這一輪改了什麼", "2026-12-04T11:00:00Z"),
+        comment("# 這一輪改了什麼\n\n- 第一輪", "2026-12-03T10:00:00Z", "bob"),
+        comment(null, "2026-12-02T10:00:00Z"),
+      ],
+    });
+    const d = await src.getPullDetail(5);
+    if (d.status !== "ok") throw new Error("應該是 ok");
+    expect(d.round_notes).toEqual([
+      { body: "# 這一輪改了什麼\n\n- 第一輪", at: "2026-12-03T10:00:00Z" },
+      { body: "## 這一輪改了什麼\n\n- 第二輪", at: "2026-12-05T10:00:00Z" },
+    ]);
+    const text = JSON.stringify(d);
+    for (const s of ["alice", "bob", "worker-bot", "隨便一則留言", "風險說明"]) expect(text).not.toContain(s);
+  });
+
+  it("留言開頭有站名註記那一行，第二行才是標題，也收", async () => {
+    const { src } = source({ [COMMENTS]: () => [comment("<!-- fac-station: fac-implement -->\n## 這一輪改了什麼\n\n- 改了", "2026-12-03T10:00:00Z")] });
+    const d = await src.getPullDetail(5);
+    expect(d).toMatchObject({ status: "ok", round_notes: [{ at: "2026-12-03T10:00:00Z" }] });
   });
 
   it("檔案跨頁讀完，不帶 patch，anchor 是路徑的 SHA-256", async () => {
@@ -89,7 +119,8 @@ describe("getPullDetail", () => {
     ["讀 PR", PULL],
     ["讀檔案", FILES],
     ["讀 review", REVIEWS],
-  ])("三讀任一失敗（%s），整個 PR 回 unreadable，不回一半", async (_name, route) => {
+    ["讀留言", COMMENTS],
+  ])("四讀任一失敗（%s），整個 PR 回 unreadable，不回一半", async (_name, route) => {
     const { src } = source({ [route]: boom(404) });
     expect(await src.getPullDetail(5)).toEqual({ number: 5, status: "unreadable", kind: "not_found", reason: "壞了" });
   });

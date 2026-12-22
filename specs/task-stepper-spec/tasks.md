@@ -8,8 +8,8 @@
   - _Boundary: A. 規格站歷史_
   - 驗證：沒有可操作的畫面（純函式）
 
-- [ ] 2. B. 歷史版本讀取
-- [ ] 2.1 做唯讀路由與前端 hook
+- [x] 2. B. 歷史版本讀取
+- [x] 2.1 做唯讀路由與前端 hook
   - 新增 `GET /api/specs/:feature/versions/:file`、`SpecVersion` 型別、`useSpecVersions`，種子模式讀寫死的版本，規則照 design 6.2
   - 可觀察完成狀態：測試看得到：只准四個檔名，其他回 404；版本由舊到新；超過 20 版只回最近 20 版；同一個 sha 只讀一次；讀不到回空清單與原因而不是例外；路由只有 GET；hook 在 `enabled` 為 false 時打 0 次請求，展開後同一份檔案最多 1 次
   - _Requirements: 2.2_
