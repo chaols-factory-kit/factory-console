@@ -173,6 +173,8 @@ export interface ReadSource {
   listPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
   // 輪詢用。同 listPullsLight，只讀 state=open。
   listOpenPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
+  // 增量讀。最近更新由新到舊往回讀，讀到最後一筆嚴格比 stopBefore 舊的那一頁就停。沒給 stopBefore 就從頭讀完。
+  listPullsUpdated?(memo: PullMemo, stopBefore?: string): Promise<PullInfo[]>;
   // PR head commit 上 .factory/evidence/pr-<編號>/ 底下的檔案
   listEvidence(number: number): Promise<EvidenceFile[]>;
   readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined>;
