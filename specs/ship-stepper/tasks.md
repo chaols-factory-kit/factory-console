@@ -8,8 +8,8 @@
   - _Boundary: A. 上線站歷史_
   - 驗證：沒有可操作的畫面（純函式）
 
-- [ ] 2. B. 上線站接上
-- [ ] 2.1 重寫 `Ship.tsx` 用 `Stepper` 與 `shipSteps`
+- [x] 2. B. 上線站接上
+- [x] 2.1 重寫 `Ship.tsx` 用 `Stepper` 與 `shipSteps`
   - 照 design 5、6.2：`TaskPage.tsx` 把 `share` 傳給 `Ship`；`Triage.tsx` 把 `DoneRun`、`stationRows` 加上 `export`，`Running` 改成吃站名（預設分辨站）；`useQueueTrail` 維持掛在 `Ship` 這一層
   - 沒有走過上線時照舊寫「還沒上線」，不畫 stepper、不發請求
   - 初始資料：先查 `seed/issues.json` 與 `seed/run-logs/index.json` 有沒有走過上線、有部署留言與上線輪列的任務；沒有才補一筆，`seed-verify.mjs` 檢查涵蓋它

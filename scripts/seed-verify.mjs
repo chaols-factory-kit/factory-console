@@ -934,6 +934,19 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   }
 }
 
+// ship-stepper 2.1（specs/ship-stepper design 5）：一筆走過上線的任務：有已合併的 PR、有上線輪列、
+// 有 seed 派工帳號寫的部署留言（內文寫到 fac-ship）。還沒上線的一筆由既有的任務涵蓋（沒有已合併的 PR）。
+{
+  const indexDoc = readOptional("run-logs/index.json");
+  const ok = issues.some((i) => {
+    const merged = pulls.some((p) => p.state === "merged" && p.branch === `task/${i.number}`);
+    const ranShip = (indexDoc[String(i.number)] ?? []).some((r) => r.station === "上線");
+    const deployed = (i.timeline ?? []).some((e) => e.type === "commented" && e.actor === "seed-owner" && /fac-ship/.test(e.body ?? ""));
+    return merged && ranShip && deployed;
+  });
+  need(ok, "沒有一筆走過上線（有已合併的 PR、上線輪列與部署留言）的任務（seed/issues.json、seed/pulls.json、seed/run-logs/）");
+}
+
 // station-run-hold 1.2（specs/station-run-hold design 6.3）：hold-fast 變化檔套用後，
 // 一筆「該補」的（框換了、換框前是待派工、換框前那一站有開始時間不早於 place.since 的動作紀錄）
 // 與一筆「不補」的（框換了、換框前那一站沒有動作紀錄）。編號從 seed/ 讀，不寫死。
@@ -1381,6 +1394,20 @@ const threeGroupsCases = [];
     });
   need(askedAndBack("fac-needs-info"), "分辨站問過廠主又回來的任務，沒有「待補充」這一種（要有選項表的提問與人寫的回答）");
   need(askedAndBack("fac-needs-decision"), "分辨站問過廠主又回來的任務，沒有「待裁決」這一種（要有選項表的提問與人寫的回答）");
+}
+
+// task-stepper-implement 3.1：實作站被退回又做第二輪的任務（#2470）。
+// 兩次貼上 fac-ready，兩次之間有一則「派工退回實作」留言，而且有一個 PR（branch 是 task/<n>）。
+{
+  const returnedTwice = issues.some((i) => {
+    const readies = i.timeline.filter((e) => e.type === "labeled" && e.label === "fac-ready");
+    if (readies.length < 2) return false;
+    const returned = i.timeline.some(
+      (e) => e.type === "commented" && e.at > readies[0].at && e.at < readies[1].at && /派工退回實作|autopilot 退回實作/.test(e.body),
+    );
+    return returned && pulls.some((p) => p.branch === `task/${i.number}`);
+  });
+  need(returnedTwice, "實作站被退回又做第二輪的任務沒有（要兩次貼上 fac-ready、中間有「派工退回實作」留言、而且有 PR）");
 }
 
 // decide-answer 3.1：要介入的待裁決任務帶一則派工帳號寫的留言。
@@ -2185,8 +2212,32 @@ const stationRunKeepCases = [];
   }
 }
 
+// task-stepper-review 2.1：審查站中欄的兩種情況。
+// 一筆審查站有兩輪（同一個 PR 兩份風險說明、兩個 head），一筆停在審查關卡等看風險說明。
+const reviewStepperCases = [];
+{
+  const riskSevens = (p) => p.comments.map((c) => /^## 風險說明 — ([0-9a-f]{7})/.exec(c.body)?.[1]).filter(Boolean);
+  const issueOf = (p) => Number(/對應任務 #(\d+)/.exec(p.body)?.[1]);
+  const open = (n) => issues.find((i) => i.number === n && i.state === "open");
+  const cases = [
+    [
+      "審查站有兩輪（開著的任務、一個 PR 有兩份不同 head 的風險說明）",
+      pulls.some((p) => new Set(riskSevens(p)).size >= 2 && open(issueOf(p)) !== undefined),
+    ],
+    [
+      "停在審查關卡等看風險說明（開著、fac-review-flagged、PR 有風險說明）",
+      pulls.some((p) => riskSevens(p).length >= 1 && open(issueOf(p))?.labels.includes("fac-review-flagged")),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `審查站中欄的初始資料沒有「${name}」這一種（seed/issues.json、seed/pulls.json）`);
+    if (ok) reviewStepperCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`審查站中欄的初始資料 ${reviewStepperCases.length} 種各至少一筆：${reviewStepperCases.join("、")}。`);
   report.push(`這一站跑過的輪的初始資料 ${stationRunKeepCases.length} 種各至少一筆：${stationRunKeepCases.join("、")}。`);
   report.push(`完整歷史的初始資料 ${fullHistoryCases.length} 種各至少一筆：${fullHistoryCases.join("、")}。`);
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);

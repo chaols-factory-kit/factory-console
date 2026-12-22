@@ -12,6 +12,7 @@ import type { SpecState } from "../detail/Now.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ActionDock } from "./ActionDock.tsx";
+import { ReviewDecide } from "./stations/ReviewDecide.tsx";
 import { TaskPage } from "./TaskPage.tsx";
 import { Who } from "./Who.tsx";
 
@@ -328,29 +329,59 @@ const byLabel = (host: Element, t: string): HTMLButtonElement | undefined =>
 describe("審查站", () => {
   const rounds = [
     { commit: "bbbbbbb", risk_note: note("新的風險說明", "bbbbbbb", "2026-01-02T00:00:00Z"), evidence: null, evidence_valid: false },
-    { commit: "aaaaaaa", risk_note: null, evidence: null, evidence_valid: false },
+    { commit: "aaaaaaa", risk_note: note("舊的風險說明", "aaaaaaa", "2026-01-01T00:00:00Z"), evidence: null, evidence_valid: false },
   ];
-  const decisions: Decision[] = [{ station: "review", at: "2026-01-01T00:00:00Z", what: "q", result: "退回了", who: "owner" }];
 
-  it("一行含 PR 編號、版本、時間與看diff；最新一輪展開、舊輪收合；沒有送出評論、diff 文字、決定過的", async () => {
-    const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })], decisions });
+  it("兩輪都標第 N 輪；只有最後一輪的風險說明展開，先是一行 PR、版本、看 diff，接著全文", async () => {
+    const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })] });
     const host = await mount(t, {}, "review");
-    const line = host.querySelector('[data-block="pr-line"]')!;
+    const heads = [...host.querySelectorAll("[data-stepper-round]")].map((e) => e.textContent?.trim());
+    expect(heads).toEqual(["第 1 輪", "第 2 輪"]);
+    // 停在關卡：最後一步是「決定」，預設展開的只有它。點第 2 輪的風險說明看內容。
+    expect(host.querySelectorAll("[data-stepper-body]")).toHaveLength(1);
+    const risk = [...host.querySelectorAll<HTMLElement>("[data-stepper-title]")].filter((e) => e.textContent === "風險說明");
+    expect(risk).toHaveLength(2);
+    await act(async () => risk[1]!.click());
+    const bodies = [...host.querySelectorAll('[data-stepper-body]')].filter((b) => b.querySelector('[data-block="pr-line"]'));
+    expect(bodies).toHaveLength(1);
+    const line = bodies[0]!.querySelector('[data-block="pr-line"]')!;
     expect(line.textContent).toContain("PR #900");
     expect(line.textContent).toContain("bbbbbbb");
     const a = line.querySelector("a")!;
     expect(a.textContent).toBe("看 diff");
     expect(a.getAttribute("href")).toBe("https://github.com/seed-owner/example/pull/900/files");
-    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
-    expect(cur!.open).toBe(true);
-    expect(cur!.textContent).toContain("新的風險說明");
-    expect(old!.open).toBe(false);
-    expect(old!.textContent).toContain("沒有紀錄");
-    expect(old!.textContent).not.toContain("新的風險說明");
-    expect(host.textContent).not.toContain("誰決定的");
-    expect(host.querySelector("textarea")).toBeNull();
+    expect(bodies[0]!.textContent).toContain("新的風險說明");
+    expect(host.textContent).not.toContain("舊的風險說明");
     expect(host.querySelector("pre.diff")).toBeNull();
     expect(byLabel(host, "送出評論")).toBeUndefined();
+  });
+
+  it("停在審查關卡：多一步「決定」並展開，有退回；沒有底部列", async () => {
+    const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })] });
+    const host = await mount(t, {}, "review");
+    const titles = [...host.querySelectorAll("[data-stepper-title]")].map((e) => e.textContent);
+    expect(titles.at(-1)).toBe("決定");
+    expect(host.querySelector('[data-block="review-decide"]')).not.toBeNull();
+    expect(host.querySelector('[data-block="action-dock"]')).toBeNull();
+  });
+
+  it("請求預算：沒有目前的執行紀錄步驟時，不打單輪紀錄的路由", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ runs: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })] });
+    await mount(t, {}, "review");
+    const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(urls.filter((u) => /\/api\/tasks\/\d+\/runs\/\d+/.test(u))).toHaveLength(0);
+  });
+
+  it("決定過的：寫誰決定了什麼", async () => {
+    const decisions: Decision[] = [{ station: "review", at: "2026-01-03T00:00:00Z", what: "q", result: "退回了", who: "owner" }];
+    const t = atBox("驗證關卡", { pulls: [pull()], decisions });
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () => root.render(<Providers><ReviewDecide task={t} state="done" /></Providers>));
+    expect(host.querySelector('[data-part="review-decided"]')?.textContent).toContain("退回了");
   });
 });
 
@@ -439,8 +470,9 @@ describe("驗證站", () => {
 
 describe("底部動作列", () => {
   it("只在選中的站就是等你決定的那一站才出現；看別的站沒有", async () => {
-    const t = atBox("審查關卡", { pulls: [pull({ risk_note: note("x", "bbbbbbb", "2026-01-02T00:00:00Z") })] });
-    const waitingHost = await mount(t, {}, "review");
+    // 審查站的決定在 stepper 裡（task-stepper-review），底部列改看驗證站。
+    const t = atBox("驗證關卡", { pulls: [pull({ risk_note: note("x", "bbbbbbb", "2026-01-02T00:00:00Z") })] });
+    const waitingHost = await mount(t, {}, "verify");
     expect(waitingHost.querySelector('[data-block="action-dock"]')).not.toBeNull();
     await act(async () => root.unmount());
     document.body.innerHTML = "";
@@ -449,8 +481,8 @@ describe("底部動作列", () => {
   });
 
   it("底部列與右欄都沒有「其他動作」", async () => {
-    const t = atBox("審查關卡", { pulls: [pull()] });
-    const host = await mount(t, {}, "review");
+    const t = atBox("驗證關卡", { pulls: [pull()] });
+    const host = await mount(t, {}, "verify");
     const dock = host.querySelector('[data-block="action-dock"]')!;
     expect(dock.querySelector('[data-block="other-actions"]')).toBeNull();
     expect(host.querySelector('[data-info="actions"]')).toBeNull();

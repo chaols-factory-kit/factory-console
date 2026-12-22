@@ -70,6 +70,11 @@ describe("implementSteps", () => {
     expect(titles(implementSteps(t, TWO_ROWS), 1)?.[0]).toBe("退回原因");
   });
 
+  it("退回那一則第一行是站名註記也算", () => {
+    const t = task({ events: TWO_ROUNDS, comments: [comment(`<!-- fac-station: dispatch -->\n${RETURNED}`, "2026-12-01T23:59:00Z")], pulls: [10] });
+    expect(titles(implementSteps(t, TWO_ROWS), 1)?.[0]).toBe("退回原因");
+  });
+
   it("沒有退回的任務沒有退回原因", () => {
     const t = task({
       events: TWO_ROUNDS.slice(0, 3),

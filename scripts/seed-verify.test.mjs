@@ -369,7 +369,7 @@ describe("seed-verify", () => {
   const STATUS = /^fac-(?!kind-|sev-|gate-)/;
   // #163–#186 是 pipeline-standing 補的初始資料。要測「缺」，同一格補的那幾筆要一起拿掉，編號寫明。
   const ADDED_QUEUED = [163]; // 實作框
-  const ADDED_REVIEW = [166, 167, 168, 169]; // 審查關卡
+  const ADDED_REVIEW = [166, 167, 168, 169, 2472]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯）
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
   const ADDED_STOPPED = [801, 802, 803, 804]; // dispatch-stopped-owner 與 dispatch-stopped-merged 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
@@ -545,6 +545,11 @@ describe("seed-verify", () => {
   });
   it("分辨站問過待裁決又回來的任務拿掉就失敗", async () => {
     await failsWith(dropIssues([9115]), "沒有「待裁決」這一種");
+  });
+
+  // task-stepper-implement 3.1：實作站被退回又做第二輪的任務。拿掉就要失敗。
+  it("實作站被退回又做第二輪的任務拿掉就失敗", async () => {
+    await failsWith(dropIssues([2470]), "實作站被退回又做第二輪的任務沒有");
   });
 
   // task-severity B2：等級的初始資料。拿掉一種，要失敗並指出缺哪一種。
@@ -794,7 +799,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 9120, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [
