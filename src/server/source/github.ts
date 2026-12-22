@@ -509,6 +509,12 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
     },
 
+    // 增量清單用：只讀 state=closed 且 since 之後有變動的，排掉 PR。
+    async listTasksSince(since: string): Promise<IssueRef[]> {
+      const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "closed", since });
+      return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
+    },
+
     // 輪詢用：讀單筆。404 或 410 是 deleted；轉址（含轉到別的 repo）是 moved；編號其實是 PR 也是 deleted。其他錯誤丟例外。
     async getTask(number: number): Promise<GetTaskResult> {
       let data: Json;
