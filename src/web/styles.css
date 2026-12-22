@@ -5535,3 +5535,47 @@ svg.tabler-icon {
 .choice-question label {
   overflow-wrap: anywhere;
 }
+
+/* 各站中欄「決定過的」：站內容之後、決定按鈕之前。 */
+.decided-block {
+  margin-block: 16px;
+}
+.decided-title {
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--mantine-color-dimmed);
+}
+.decided-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.decided-item {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.decided-meta {
+  color: var(--mantine-color-dimmed);
+}
+.decided-time {
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.decided-result {
+  overflow-wrap: anywhere;
+}
+.decided-item[data-flash] {
+  animation: decided-flash 1.5s ease-out;
+}
+@keyframes decided-flash {
+  from {
+    background: var(--mantine-color-yellow-light);
+  }
+  to {
+    background: transparent;
+  }
+}
