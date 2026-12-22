@@ -7,6 +7,7 @@ import type { Held } from "../detail/useQueueTrail.ts";
 import { Providers } from "../Providers.tsx";
 import type { RelationView } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import type { HistoryState } from "./history/useTaskHistory.ts";
 import { InfoRail } from "./InfoRail.tsx";
 
 beforeAll(() => {
@@ -89,6 +90,7 @@ async function mount(
   tasks: Task[] = [task],
   cache: { current: Held | null } = { current: null },
   repo?: string,
+  history?: HistoryState,
 ): Promise<{ host: HTMLElement; rerender: (t: Task) => Promise<void> }> {
   const host = document.createElement("div");
   document.body.append(host);
@@ -97,7 +99,7 @@ async function mount(
     await act(async () => {
       root.render(
         <Providers>
-          <InfoRail task={t} tasks={tasks} relation={relation} queueCache={cache} {...(repo ? { repo } : {})} />
+          <InfoRail task={t} tasks={tasks} relation={relation} queueCache={cache} history={history} {...(repo ? { repo } : {})} />
         </Providers>,
       );
     });
@@ -233,17 +235,32 @@ describe("InfoRail 五區", () => {
     expect(section(host, "children").textContent).not.toContain("沒有子任務");
   });
 
-  it("決定與標籤經過各有內容", async () => {
+  it("決定有內容；右欄沒有「標籤經過」，換成連到歷史頁的連結", async () => {
     const { host } = await mount(makeTask(), okRelation());
     expect(section(host, "decisions").textContent).toContain("規格");
     expect(section(host, "decisions").textContent).toContain("你核准");
-    expect(section(host, "labels").textContent).toContain("fac-ready");
+    expect(host.textContent).not.toContain("標籤經過");
+    expect(host.querySelector('[data-info="labels"]')).toBeNull();
+    const links = host.querySelectorAll<HTMLAnchorElement>("a[data-history-link]");
+    expect(links).toHaveLength(1);
+    expect(links[0]!.getAttribute("href")).toBe("#/task/7/history");
+    expect(section(host, "history").querySelectorAll("h3.info-title")).toHaveLength(1);
   });
 
-  it("沒有決定、沒有標籤事件各自寫沒有", async () => {
+  it("沒有決定寫沒有決定", async () => {
     const { host } = await mount(makeTask({ decisions: [], label_events: [] }), okRelation());
     expect(section(host, "decisions").textContent).toContain("沒有決定");
-    expect(section(host, "labels").textContent).toContain("沒有標籤紀錄");
+  });
+
+  it("歷史入口的筆數與最近一筆來自傳入的歷史狀態；右欄自己不讀 /history", async () => {
+    const history = {
+      phase: "loaded",
+      response: { entries: [{ at: "2026-12-22T01:00:00Z", source: "status", text: "進審查站", raw: { event: "labeled" } }], failed: [] },
+    } as never;
+    const { host } = await mount(makeTask(), okRelation(), undefined, undefined, undefined, history);
+    expect(section(host, "history").textContent).toContain("1 筆");
+    expect(section(host, "history").textContent).toContain("進審查站");
+    expect(urls.some((u) => u.endsWith("/history"))).toBe(false);
   });
 
   it("右欄沒有「其他動作」一區，也沒有舊的動作紀錄入口", async () => {
@@ -347,7 +364,7 @@ describe("InfoRail 失敗不連坐", () => {
     expect(section(host, "children").textContent).not.toContain("沒有子任務");
     expect(section(host, "task").textContent).toContain("新功能");
     expect(section(host, "decisions").textContent).toContain("你核准");
-    expect(section(host, "labels").textContent).toContain("fac-ready");
+    expect(section(host, "history").querySelector("a[data-history-link]")).not.toBeNull();
   });
 
   it("關係還沒讀：不寫成沒有子任務", async () => {
