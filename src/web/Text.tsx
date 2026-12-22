@@ -2,6 +2,7 @@ import { Children, type CSSProperties, createContext, isValidElement, type React
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
+import { remarkOwnerQuote } from "./docs/remarkOwnerQuote.ts";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
 import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
 import { headingId } from "./docs/titles.ts";
@@ -42,10 +43,10 @@ export function rewriteEvidenceSrc(src: string, pull: number | undefined): strin
 
 const VIDEO = /\.(webm|mp4)$/i;
 
-const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay];
-const PLAIN_PLUGINS = [remarkGfm];
-const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks];
-const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks];
+const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkOwnerQuote];
+const PLAIN_PLUGINS = [remarkGfm, remarkOwnerQuote];
+const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks, remarkOwnerQuote];
+const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks, remarkOwnerQuote];
 
 const isMermaid = (el: unknown): el is ReactElement<{ className?: string; children?: ReactNode }> =>
   isValidElement(el) && /\blanguage-mermaid\b/.test((el.props as { className?: string }).className ?? "");
@@ -127,9 +128,6 @@ export function Text({
   const marks = lineMarks
     ? {
         p: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => <p {...srcAttr(node, true, false, lineOffset)}>{kids}</p>,
-        blockquote: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
-          <blockquote {...srcAttr(node, true, false, lineOffset)}>{kids}</blockquote>
-        ),
         tr: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
           <tr {...srcAttr(node, true, false, lineOffset)}>{kids}</tr>
         ),
@@ -146,6 +144,20 @@ export function Text({
     : {};
   return {
           ...marks,
+          // 廠主的引用（外掛記了 data-owner）畫名牌列；其他引用照舊。出處當純文字放進去。
+          blockquote: ({ children: kids, node, ...rest }: { children?: ReactNode; node?: HastNode; "data-owner"?: string }) => {
+            const who = rest["data-owner"];
+            const src = srcAttr(node, lineMarks, false, lineOffset);
+            if (typeof who !== "string" || who === "") return <blockquote {...src}>{kids}</blockquote>;
+            return (
+              <blockquote className="owner-quote" data-owner={who} {...src}>
+                <div className="owner-quote-who">
+                  <span className="owner-quote-name">廠主</span> · {who}
+                </div>
+                {kids}
+              </blockquote>
+            );
+          },
           ...(spec
             ? {
                 h1: heading(1, lineMarks, lineOffset),
