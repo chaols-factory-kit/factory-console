@@ -19,11 +19,13 @@ import { VerifyThumbs } from "./VerifyThumbs.tsx";
 // （specs/task-middle-column/design.md 6.7）
 export function Verify({ task, repo, share = null }: { task: Task; repo: string; share?: RunShare | null }): ReactNode {
   const mobile = useIsMobile();
+  const running = stationRunning(task, "verify");
+  const empty = !running && task.pulls.length === 0;
   return (
     <>
-    {stationRunning(task, "verify") ? <StationRunningLog share={share} /> : null}
+    {running ? <StationRunningLog share={share} /> : null}
+    {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
     <section data-block="evidence" aria-label="證據">
-      {task.pulls.length === 0 ? <MText>沒有 PR</MText> : null}
       {task.pulls.map((p) => {
         const rounds = roundsOf(p);
         const newest = rounds[0];

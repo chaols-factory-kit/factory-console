@@ -99,19 +99,20 @@ export function Implement({
   const state = usePullDetail(task.number, detailCache);
   const pulls = [...task.pulls].sort((a, b) => b.number - a.number);
   const returned = returnedOf(pulls, state);
+  const running = stationRunning(task, "implement");
+  const empty = !running && pulls.length === 0 && returned === null;
   return (
     <div className="station-panel-body" data-station-panel="implement">
-      {stationRunning(task, "implement") ? <StationRunningLog share={share} /> : null}
+      {running ? <StationRunningLog share={share} /> : null}
       {returned === null ? null : (
         <section data-block="implement-returned" aria-label="退回原因">
           <Heading title="退回原因" sub={`PR #${returned.number}`} help="風險說明" />
           {returned.body.trim() === "" ? <MText>被退回過，沒有寫原因</MText> : <Text pull={returned.number}>{returned.body}</Text>}
         </section>
       )}
-      <section data-block="implement-pull" aria-label="PR">
-        {pulls.length === 0 ? (
-          <MText>還沒有 PR</MText>
-        ) : (
+      {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
+      {pulls.length === 0 ? null : (
+        <section data-block="implement-pull" aria-label="PR">
           <ResultFold
             items={pulls.map((p) => ({
               key: String(p.number),
@@ -130,8 +131,8 @@ export function Implement({
               ),
             }))}
           />
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }
