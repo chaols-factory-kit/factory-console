@@ -15,8 +15,8 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 4.1_
   - _Boundary: 執行清單只讀一次_
 
-- [ ] 2. 合併佇列早一步讀
-- [ ] 2.1 `/api/load` 任務與 PR 到了就起合併佇列
+- [x] 2. 合併佇列早一步讀
+- [x] 2.1 `/api/load` 任務與 PR 到了就起合併佇列
   - `load.ts` 在 `issuesP` 與 `pullsP` 都有之後起 `queueP`，先接空的 `catch`；`ready` 等 `afterTasks`、`pullsP`、`queueP` 都到了才送
   - 預覽的 `seed-fail=queue` 照舊走 `failSeedQueue`
   - 可觀察完成狀態：`load.test.ts` 顯示 (a) 走過的路被 `timelineDelayMs` 拖慢時，`getMergeQueue` 被呼叫的時間早於走過的路完成 (b) `ready` 的任務內容與修前相同 (c) 合併佇列讀不到時照常送 `ready` (d) 走過的路失敗時，合併佇列永不完成也收得到 `fail`，不多等 (e) 沒有未處理的 rejection
