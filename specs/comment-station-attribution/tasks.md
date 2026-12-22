@@ -10,8 +10,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.3_
   - _Boundary: B1 歸站規則_
 
-- [ ] 2. B2 接線
-- [ ] 2.1 `deriveLine` 由動作紀錄組期間並傳入
+- [x] 2. B2 接線
+- [x] 2.1 `deriveLine` 由動作紀錄組期間並傳入
   - 對七站的 `input.traces.get` 結果組 `StationPeriod`，`duration_ms` 為 null 的輪不產出期間
   - 七次查詢的結果留住，`stations` 那段重用，不再查第二次
   - 可觀察完成狀態：`derive.test.ts` 有案例：分辨站有一輪、標籤先換、留言 3 秒後貼，該留言歸分辨站且 `presumed` 為 false；沒有輪次時結果與改動前相同；有一輪 `duration_ms` 為 null 時不為它開期間（R2.3）；沒有任何留言時回空陣列
