@@ -59,11 +59,11 @@ const entry = (n: number, over: Partial<RunEntry> = {}): RunEntry => ({
 });
 const shareOf = (runs: RunEntry[]): RunShare => ({ list: { phase: "loaded", result: { status: "ok", runs, more: false } }, live: null }) as RunShare;
 
-async function show(number: number, share: RunShare | null, station: StationKey = "implement"): Promise<void> {
+async function show(number: number, share: RunShare | null, station: StationKey = "implement", openLatest?: boolean): Promise<void> {
   await act(async () => {
     root.render(
       <MantineProvider>
-        <KeptRuns key={`${number}-${station}`} task={taskOf(number)} station={station} share={share} />
+        <KeptRuns key={`${number}-${station}`} task={taskOf(number)} station={station} share={share} {...(openLatest === undefined ? {} : { openLatest })} />
       </MantineProvider>,
     );
   });
@@ -141,6 +141,35 @@ describe("KeptRuns", () => {
     expect(host.textContent).toContain("讀取失敗：壞了");
     expect(host.textContent).not.toContain("這一站還沒有跑過");
     await show(5, shareOf([]));
+    expect(host.textContent).toContain("這一站還沒有跑過");
+  });
+
+  it("openLatest：最新一輪展開、前面的輪縮起來；不傳時全縮起來", async () => {
+    await show(5, shareOf([entry(3), entry(2), entry(1)]), "implement", true);
+    expect(buttons().map((b) => b.getAttribute("aria-expanded"))).toEqual(["true", "false", "false"]);
+    expect(records()).toEqual(["/api/tasks/5/runs/3/record"]);
+    await show(6, shareOf([entry(3), entry(2)]), "implement", false);
+    expect(buttons().map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+    await show(7, shareOf([entry(3), entry(2)]), "implement");
+    expect(buttons().map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+  });
+
+  it("openLatest：廠主收起後清單重讀不再打開；多一輪也不替新的那輪展開", async () => {
+    await show(5, shareOf([entry(2), entry(1)]), "implement", true);
+    await click(buttons()[0]!);
+    expect(buttons()[0]!.getAttribute("aria-expanded")).toBe("false");
+    await show(5, shareOf([entry(2), entry(1)]), "implement", true);
+    expect(buttons().map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+    await show(5, shareOf([entry(3), entry(2), entry(1)]), "implement", true);
+    expect(buttons().map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false", "false"]);
+  });
+
+  it("openLatest：清單先讀取中、後來才讀到，讀到時展開；沒有輪時不報錯", async () => {
+    await show(5, null, "implement", true);
+    expect(host.textContent).toContain("讀取中");
+    await show(5, shareOf([entry(1)]), "implement", true);
+    expect(buttons()[0]!.getAttribute("aria-expanded")).toBe("true");
+    await show(8, shareOf([]), "implement", true);
     expect(host.textContent).toContain("這一站還沒有跑過");
   });
 
