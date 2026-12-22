@@ -4,8 +4,10 @@ import { deriveSeverity } from "../../shared/severity.ts";
 import type { Source } from "../config.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import { slimClosed } from "../poll/slim.ts";
-import type { OnProgress, ReadSource, SpecFile } from "../source/types.ts";
+import type { IssueRef, OnProgress, ReadSource, SpecFile } from "../source/types.ts";
 import { readQueueInput } from "../line/queue.ts";
+import { LOAD_TIMING_PATH } from "../monitor-log/record.ts";
+import type { MonitorLogWriter } from "../monitor-log/writer.ts";
 import { failSeedQueue } from "../source/seed.ts";
 import { assembleTasks, readRelations, readTimelines, type LineContext } from "./read.ts";
 
@@ -58,12 +60,23 @@ export function seedLoadSlowMs(raw: string | undefined): number {
   return Math.min(Number(raw), SEED_LOAD_SLOW_MAX);
 }
 
+type Timeline = Awaited<ReturnType<ReadSource["getTimeline"]>>;
+
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+// 非負整數毫秒。
+const elapsedMs = (start: number): number => Math.max(0, Math.round(performance.now() - start));
 
 // 打開控制台那一次的讀取。一行一個 LoadEvent。順序與規則見 specs/console-loading/design.md 6.1。
 export function registerLoadRoutes(
   app: Hono,
-  opts: { reader: ReadSource | undefined; line: LineContext | undefined; consoleInfo: () => Console; source?: Source },
+  opts: {
+    reader: ReadSource | undefined;
+    line: LineContext | undefined;
+    consoleInfo: () => Console;
+    source?: Source;
+    monitorLog?: MonitorLogWriter;
+  },
 ): void {
   app.get("/api/load", (c) => {
     // 預覽造失敗的開關。只有 seed 模式才讀，github 模式連看都不看。見 specs/home-load-failed/design.md 6.3。
@@ -123,6 +136,20 @@ export function registerLoadRoutes(
       (done, total) =>
         emit({ type: "count", key, done, total });
 
+    // 用時行：ready 之後（或組任務丟例外時）寫一次。沒有寫入器就不寫；寫入器自己吞掉失敗。
+    // 只有時間、固定路徑、狀態碼與兩個毫秒數，沒有任務內容。
+    let queueMs = 0;
+    const writeTiming = (assembleMs: number): void => {
+      opts.monitorLog?.write({
+        t: new Date().toISOString(),
+        path: LOAD_TIMING_PATH,
+        status: 200,
+        kind: "",
+        queue_ms: queueMs,
+        assemble_ms: assembleMs,
+      });
+    };
+
     async function run(): Promise<void> {
       const { reader, line } = opts;
       emit({ type: "run", key: "console" });
@@ -141,14 +168,9 @@ export function registerLoadRoutes(
         return;
       }
 
-      const issuesP = stage(
-        "tasks",
-        async () => {
-          const all = await reader.listTasks();
-          return noMajor ? all.filter((i) => deriveSeverity(i.labels).level !== "major") : all;
-        },
-        (r) => r.length,
-      );
+      const keepIssues = (all: IssueRef[]): IssueRef[] =>
+        noMajor ? all.filter((i) => deriveSeverity(i.labels).level !== "major") : all;
+      const issuesP = stage("tasks", async () => keepIssues(await reader.listTasks()), (r) => r.length);
       const pullsP = stage("pulls", () => reader.listPulls(counter("pulls")), (r) => r.length);
       // 不擋進入的兩類：丟例外只送那一類的 fail，不關串流。結果記在 late 裡，ready 時看有沒有讀完。
       const late: { specs?: { ok: true; v: SpecFile[] } | { ok: false }; traces?: { ok: true; v: TraceIndex } | { ok: false } } = {};
@@ -165,7 +187,68 @@ export function registerLoadRoutes(
         return r;
       });
 
-      // tasks 完成後，timeline 與 relations 同時開始。relations 不擋進入。
+      // 走過的路分兩批：開著的一讀回來就開始讀，不等完整清單；完整清單回來後只讀還沒讀的已關任務。
+      // 兩批共用一個計數：total 先是開著的數，完整清單回來後換成完整清單的數。見 specs/load-open-first/design.md 6.2。
+      let tlDone = 0;
+      let tlTotal = 0;
+      let tlLast = "";
+      // timeline 的 run 與 count 等 tasks done 之後才送，順序跟修前一樣；讀取本身不等。
+      let tlRan = false;
+      const tlRun = (): void => {
+        if (tlRan) return;
+        tlRan = true;
+        emit({ type: "run", key: "timeline" });
+      };
+      const tlCount = (): void => {
+        if (!tlRan) return;
+        const key = `${tlDone}/${tlTotal}`;
+        if (key === tlLast) return;
+        tlLast = key;
+        emit({ type: "count", key: "timeline", done: tlDone, total: tlTotal });
+      };
+      const tlBatch = (): OnProgress => {
+        let prev = 0;
+        return (d) => {
+          tlDone += d - prev;
+          prev = d;
+          tlCount();
+        };
+      };
+      const tlFail = (e: unknown): never => {
+        tlRun();
+        emit({ type: "fail", key: "timeline", reason: message(e) });
+        stopped = true;
+        throw STOP;
+      };
+      async function readTimelineBatches(reader: ReadSource): Promise<{ issues: IssueRef[]; timelines: Timeline[] }> {
+        const openP = (async () => {
+          await slowWait();
+          const open = keepIssues(await reader.listOpenTasks());
+          tlTotal = open.length;
+          tlCount();
+          return { open, timelines: await readTimelines(reader, open, tlBatch()) };
+        })().catch(tlFail);
+        // 完整清單還沒回來時開著那批可能先失敗。先接一個空的，真正的處理在下面的 await。
+        openP.catch(() => {});
+        const issues = await issuesP;
+        tlRun();
+        if (tlTotal > 0) tlCount();
+        const first = await openP;
+        if (stopped) throw STOP;
+        const have = new Map<number, Timeline>(first.open.map((o, k) => [o.number, first.timelines[k] ?? []]));
+        tlTotal = issues.length;
+        tlCount();
+        const rest = issues.filter((i) => !have.has(i.number));
+        // 預覽情境 seed-load-slow：這一類從 run 到 done 照樣慢。只有 seed 模式 slowMs 才大於 0。
+        await slowWait();
+        const restTimelines = await readTimelines(reader, rest, tlBatch()).catch(tlFail);
+        rest.forEach((i, k) => have.set(i.number, restTimelines[k] ?? []));
+        if (stopped) throw STOP;
+        emit({ type: "done", key: "timeline", total: issues.length });
+        return { issues, timelines: issues.map((i) => have.get(i.number) ?? []) };
+      }
+
+      // tasks 完成後，relations 開始。relations 不擋進入。
       const afterTasks = issuesP.then(async (issues) => {
         emit({ type: "run", key: "relations" });
         // 預覽情境「整份關係沒有憑證」：不讀，直接是 no-credential 的那一種。只有 seed 模式才會進來。
@@ -174,39 +257,43 @@ export function registerLoadRoutes(
           : simulated.has("relations") || simulated.has("relations-once")
             ? Promise.reject(new Error("預覽模擬的讀取失敗"))
             : slowWait().then(() => readRelations(reader, issues, counter("relations")));
-        // 等 timeline 讀完才接 fail 處理。這段時間 relationsP 若已失敗，Node 會當成沒處理的 rejection 讓 server 結束。
+        // timeline 還在讀的時候 relationsP 若已失敗，Node 會當成沒處理的 rejection 讓 server 結束。
         // 先接一個空的，真正的處理仍在下面的 relationsDone。
         relationsP.catch(() => {});
-        const timelines = await stage(
-          "timeline",
-          () => readTimelines(reader, issues, counter("timeline")),
-          () => issues.length,
-        );
-        return { issues, timelines, relationsP };
+        return { relationsP };
       });
 
       // 合併佇列：任務與 PR 都到了就開始，不等走過的路。佇列讀不到不擋進入：readQueueInput 自己把失敗記成 unreadable。
-      const queueP = Promise.all([issuesP, pullsP]).then(([issues, pulls]) =>
-        readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls),
-      );
+      // queue_ms 只量 readQueueInput 自己讀了多久，不含等任務與 PR 的時間。
+      const queueP =Promise.all([issuesP, pullsP]).then(async ([issues, pulls]) => {
+        const start = performance.now();
+        try {
+          return await readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls);
+        } finally {
+          queueMs = elapsedMs(start);
+        }
+      });
       // 走過的路先失敗時 queueP 沒人等，不能變成沒處理的 rejection。
       queueP.catch(() => {});
 
       // 擋住進入的四類都 done 才送 ready。
-      const [{ issues, timelines, relationsP }, pulls, queue] = await Promise.all([afterTasks, pullsP, queueP]);
+      const [{ relationsP }, { issues, timelines }, pulls, queue] = await Promise.all([afterTasks, readTimelineBatches(reader), pullsP, queueP]);
       const noTraces: TraceIndex = { get: () => [] };
       // 兩類各自決定：成功就用讀到的，失敗或還沒結束就用空的。
       const readySpecs = late.specs?.ok ? late.specs.v : [];
       const readyTraces = late.traces?.ok ? late.traces.v : noTraces;
       // ready 送出時兩類都已結束：ready 本身就是用成功的那幾類組的那一次，不再組。
       const bothSettled = late.specs !== undefined && late.traces !== undefined;
+      const assembleStart = performance.now();
       try {
         const tasks = slimClosed(filterBoard(assembleTasks(issues, timelines, pulls, readySpecs, line, readyTraces, undefined, queue), board));
         emit({ type: "ready", info, tasks });
       } catch (e) {
         emit({ type: "fail", key: "tasks", reason: message(e) });
+        writeTiming(elapsedMs(assembleStart));
         return;
       }
+      writeTiming(elapsedMs(assembleStart));
 
       // ready 時還有一類沒結束：兩類都結束後，至少一類成功，就用成功的那幾類再組一次，送一次 tasks 事件。
       // 與關係同時進行，不互等。

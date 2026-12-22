@@ -1,7 +1,7 @@
 # 實作任務 — right-column-chips
 
-- [ ] 1. A. 說明資料與問號
-- [ ] 1.1 說明文字與問號元件
+- [x] 1. A. 說明資料與問號
+- [x] 1.1 說明文字與問號元件
   - 新增 `src/web/task/railHelp.ts`：`RailHelpKey` 與 `RAIL_HELP`，五組文字逐字抄畫面稿 `HELP`
   - 新增 `src/web/task/HelpPop.tsx`：`HelpButton`、`HelpPop`；現在的值加 `data-now="true"`；不畫小標；說明框不用 `position: absolute`
   - 新增 `railHelp.test.ts`、`HelpPop.test.tsx`

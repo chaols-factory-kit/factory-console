@@ -151,6 +151,8 @@ export interface ReadSource {
   listTasks(): Promise<IssueRef[]>;
   // 輪詢用。state=open 的任務，排掉 PR。形狀同 listTasks。
   listOpenTasks(): Promise<IssueRef[]>;
+  // 增量清單用。state=closed 且 updated_at 不早於 since（ISO 8601）的任務，排掉 PR。沒有的來源，快取層每次讀完整清單。
+  listTasksSince?(since: string): Promise<IssueRef[]>;
   // 輪詢用。讀單筆。
   getTask(number: number): Promise<GetTaskResult>;
   // 預覽用。seed 來源讀的時候略過的那幾筆（hidden_until）。變化檔的 reveal 從這裡把它加回來。真實來源沒有。
@@ -173,6 +175,8 @@ export interface ReadSource {
   listPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
   // 輪詢用。同 listPullsLight，只讀 state=open。
   listOpenPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
+  // 增量讀。最近更新由新到舊往回讀，讀到最後一筆嚴格比 stopBefore 舊的那一頁就停。沒給 stopBefore 就從頭讀完。
+  listPullsUpdated?(memo: PullMemo, stopBefore?: string): Promise<PullInfo[]>;
   // PR head commit 上 .factory/evidence/pr-<編號>/ 底下的檔案
   listEvidence(number: number): Promise<EvidenceFile[]>;
   readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined>;

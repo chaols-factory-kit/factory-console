@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SPEC_RUNNING_TTL_MS, TREE_TTL_MS, createCachedSource } from "./cached.ts";
+import { createGithubSource, type OctokitLike } from "./github.ts";
 import type { DiskSnapshot, DiskStore, IssueRef, PullInfo, PullMemo, ReadSource, SpecFile } from "./types.ts";
 
 // updated_at 預設是 1970 年：不晚於任何假時鐘，一般讀命中快取。要測「變了」就自己給。
@@ -745,6 +746,305 @@ describe("cached：磁碟存放", () => {
     await c.listTasks();
     expect(await c.getTimeline(1)).toEqual((await fake({ tasks: closedTasks(1) }).inner.getTimeline(1)).map((e) => ({ ...e, at: "t1-1" })));
     expect(f.calls.getTimeline).toBe(1);
+  });
+});
+
+// 增量任務清單（#2399 第 1 塊）。世界是一份可變的任務表，假來源照 GitHub 的方式回。
+describe("cached：增量任務清單", () => {
+  const MIN = 60 * 1000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const T0 = Date.parse("2026-06-01T00:00:00Z");
+  const mk = (n: number, state: "open" | "closed", updated: number, created = `2026-01-0${(n % 9) + 1}T00:00:00Z`): IssueRef => ({
+    number: n,
+    title: `t${n}`,
+    body: "",
+    state,
+    labels: [],
+    created_at: created,
+    updated_at: iso(updated),
+  });
+  const order = (l: IssueRef[]) =>
+    [...l].sort((a, b) => (a.created_at === b.created_at ? b.number - a.number : a.created_at < b.created_at ? 1 : -1));
+
+  function setup(initial: IssueRef[], withSince = true) {
+    const world = { tasks: initial, clock: T0, failSince: false, failOpen: false };
+    const calls = { full: 0, open: 0, since: 0, sinceArgs: [] as string[] };
+    const f = fake({ tasks: () => world.tasks });
+    f.inner.listTasks = async () => {
+      calls.full++;
+      return order(world.tasks);
+    };
+    f.inner.listOpenTasks = async () => {
+      calls.open++;
+      if (world.failOpen) throw new Error("開著的壞了");
+      return order(world.tasks.filter((t) => t.state === "open"));
+    };
+    f.inner.getTask = async (n) => {
+      const found = world.tasks.find((t) => t.number === n);
+      return found ? { kind: "found", issue: found } : { kind: "deleted" };
+    };
+    if (withSince) {
+      f.inner.listTasksSince = async (since) => {
+        calls.since++;
+        calls.sinceArgs.push(since);
+        if (world.failSince) throw new Error("since 壞了");
+        return order(world.tasks.filter((t) => t.state === "closed" && Date.parse(t.updated_at!) >= Date.parse(since)));
+      };
+    }
+    const c = createCachedSource(f.inner, () => world.clock);
+    return { world, calls, c };
+  }
+
+  const base = () => [mk(1, "open", T0 - 9 * MIN), mk(2, "closed", T0 - 90 * MIN), mk(3, "closed", T0 - 80 * MIN), mk(4, "open", T0 - 70 * MIN)];
+
+  it("(a) 沒有變動：增量與完整讀法得到同樣的任務與順序，只發開著的與 since", async () => {
+    const { world, calls, c } = setup(base());
+    await c.listTasks();
+    expect(calls).toMatchObject({ full: 1, open: 0, since: 0 });
+    world.clock += MIN;
+    const again = await c.listTasks();
+    expect(again).toEqual(order(world.tasks));
+    expect(calls).toMatchObject({ full: 1, open: 1, since: 1 });
+  });
+
+  it("since 用上一次讀取開始前的時間再減 5 秒", async () => {
+    const { world, calls, c } = setup(base());
+    await c.listTasks();
+    world.clock += MIN;
+    await c.listTasks();
+    expect(calls.sinceArgs).toEqual([iso(T0 - 5000)]);
+  });
+
+  it("(b) 開著變已關、已關變開著，顯示現在的狀態", async () => {
+    const { world, c } = setup(base());
+    await c.listTasks();
+    world.clock += MIN;
+    world.tasks = world.tasks.map((t) =>
+      t.number === 1 ? { ...t, state: "closed", updated_at: iso(world.clock) } : t.number === 2 ? { ...t, state: "open", updated_at: iso(world.clock) } : t,
+    );
+    const list = await c.listTasks();
+    expect(list.find((t) => t.number === 1)?.state).toBe("closed");
+    expect(list.find((t) => t.number === 2)?.state).toBe("open");
+    expect(list).toEqual(order(world.tasks));
+  });
+
+  it("手上開著、這一輪兩份都沒有：拿掉，不等 30 分鐘", async () => {
+    const { world, c } = setup(base());
+    await c.listTasks();
+    world.clock += MIN;
+    world.tasks = world.tasks.filter((t) => t.number !== 1);
+    expect((await c.listTasks()).map((t) => t.number)).not.toContain(1);
+  });
+
+  it("(c) 撥過 30 分鐘讀完整清單，不在的已關任務被拿掉", async () => {
+    const { world, calls, c } = setup(base());
+    await c.listTasks();
+    world.tasks = world.tasks.filter((t) => t.number !== 2);
+    world.clock += 10 * MIN;
+    expect((await c.listTasks()).map((t) => t.number)).toContain(2);
+    expect(calls.full).toBe(1);
+    world.clock += 21 * MIN;
+    const list = await c.listTasks();
+    expect(calls.full).toBe(2);
+    expect(list.map((t) => t.number)).not.toContain(2);
+  });
+
+  it("(d) getTask 回 deleted，該筆不在清單", async () => {
+    const { world, calls, c } = setup(base());
+    await c.listTasks();
+    world.tasks = world.tasks.filter((t) => t.number !== 2);
+    expect((await c.getTask(2)).kind).toBe("deleted");
+    world.clock += MIN;
+    expect((await c.listTasks()).map((t) => t.number)).not.toContain(2);
+    expect(calls.full).toBe(1);
+  });
+
+  it("(e) 其中一份丟例外：原文向上，清單與 sinceMark 不動", async () => {
+    const { world, calls, c } = setup(base());
+    await c.listTasks();
+    world.clock += MIN;
+    world.failSince = true;
+    await expect(c.listTasks()).rejects.toThrow("since 壞了");
+    world.failSince = false;
+    world.failOpen = true;
+    await expect(c.listTasks()).rejects.toThrow("開著的壞了");
+    world.failOpen = false;
+    world.clock += MIN;
+    expect(await c.listTasks()).toEqual(order(world.tasks));
+    expect(calls.sinceArgs.at(-1)).toBe(iso(T0 - 5000));
+  });
+
+  it("(f) 來源沒有 listTasksSince：每次讀完整的", async () => {
+    const { world, calls, c } = setup(base(), false);
+    await c.listTasks();
+    world.clock += MIN;
+    await c.listTasks();
+    expect(calls).toMatchObject({ full: 2, open: 0 });
+  });
+});
+
+// 請求預算（#2399 R4 1、3、5）。用真的 GitHub 來源搭假的 octokit 數請求。
+describe("cached：任務清單請求預算", () => {
+  const LIMIT = 3;
+  it("1000 筆以上已關任務、Link 只有 rel=next：手上有清單、沒有變動時任務清單請求不超過上限", async () => {
+    const ISSUES = "GET /repos/{owner}/{repo}/issues";
+    const closed = Array.from({ length: 1050 }, (_, i) => ({
+      number: i + 1,
+      title: `t${i + 1}`,
+      body: "",
+      state: "closed",
+      labels: [],
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-02T00:00:00Z",
+    }));
+    const open = [{ number: 5000, title: "o", body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" }];
+    let requests = 0;
+    const octokit: OctokitLike = {
+      request: async (route, params = {}) => {
+        if (route !== ISSUES) throw new Error(`沒有假的 ${route}`);
+        requests++;
+        const p = params as { state: string; since?: string; page: number; per_page: number };
+        if (p.state === "open") return { data: p.page === 1 ? open : [], headers: {} };
+        if (p.state === "closed") return { data: [], headers: {} };
+        const rows = [...open, ...closed];
+        const slice = rows.slice((p.page - 1) * p.per_page, p.page * p.per_page);
+        return { data: slice, headers: slice.length === p.per_page ? { link: `<https://x?page=${p.page + 1}>; rel="next"` } : {} };
+      },
+    };
+    const clock = { t: Date.parse("2026-06-01T00:00:00Z") };
+    const c = createCachedSource(createGithubSource({ octokit, owner: "o", repo: "r" }), () => clock.t);
+    expect((await c.listTasks()).length).toBe(1051);
+    requests = 0;
+    clock.t += 60_000;
+    expect((await c.listTasks()).length).toBe(1051);
+    expect(requests, `任務清單請求 ${requests} 次，上限 ${LIMIT} 次`).toBeLessThanOrEqual(LIMIT);
+  });
+});
+
+describe("cached：PR 清單增量讀", () => {
+  const PAGE = 3;
+  const PULL_LIST_LIMIT = 2;
+  // 假的 GitHub：prs 是全部 PR。數清單請求（一頁算一次），CI 細節另數。
+  function pullFake(opts: { withUpdated?: boolean; ignoreStop?: boolean } = {}) {
+    const state = { prs: [] as PullInfo[], listRequests: 0, detail: {} as Record<number, number>, fail: undefined as Error | undefined };
+    const detailOf = (memo: PullMemo, p: PullInfo) =>
+      memo.pull(p.number, p.updated_at, p.state, async () => {
+        state.detail[p.number] = (state.detail[p.number] ?? 0) + 1;
+        return p;
+      });
+    const f = fake();
+    const inner: ReadSource = {
+      ...f.inner,
+      async listPullsLight(memo) {
+        state.listRequests++;
+        if (state.fail) throw state.fail;
+        return Promise.all([...state.prs].sort((a, b) => b.number - a.number).map((p) => detailOf(memo, p)));
+      },
+      async listOpenPullsLight(memo) {
+        state.listRequests++;
+        if (state.fail) throw state.fail;
+        return Promise.all(state.prs.filter((p) => p.state === "open").map((p) => detailOf(memo, p)));
+      },
+    };
+    if (opts.withUpdated !== false) {
+      inner.listPullsUpdated = async (memo, stopBefore) => {
+        const sorted = [...state.prs].sort((a, b) => Date.parse(b.updated_at!) - Date.parse(a.updated_at!));
+        const got: PullInfo[] = [];
+        for (let i = 0; i < sorted.length; i += PAGE) {
+          state.listRequests++;
+          if (state.fail) throw state.fail;
+          const page = sorted.slice(i, i + PAGE);
+          got.push(...page);
+          const last = page[page.length - 1]!;
+          if (!opts.ignoreStop && stopBefore !== undefined && Date.parse(last.updated_at!) < Date.parse(stopBefore)) break;
+        }
+        return Promise.all(got.map((p) => detailOf(memo, p)));
+      };
+    }
+    return { inner, state };
+  }
+  const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString();
+  const seedPulls = (n: number, openFrom = 99): PullInfo[] =>
+    Array.from({ length: n }, (_, i) => pull(i + 1, i + 1 >= openFrom ? "open" : "merged", at(i + 1)));
+
+  it("(a) 增量與完整得到同樣的 PR 與順序", async () => {
+    const inc = pullFake();
+    inc.state.prs = seedPulls(10, 9);
+    const c = createCachedSource(inc.inner, () => 0);
+    await c.listPulls();
+    // 變動：5 號重新開著、新增 11 號、9 號合併
+    inc.state.prs = inc.state.prs.map((p) =>
+      p.number === 9 ? { ...p, state: "merged", updated_at: at(20) } : p.number === 5 ? { ...p, state: "open", updated_at: at(21) } : p,
+    );
+    inc.state.prs.push(pull(11, "open", at(22)));
+    const incremental = await c.listPulls();
+    const plain = pullFake({ withUpdated: false });
+    plain.state.prs = inc.state.prs;
+    const expected = await createCachedSource(plain.inner, () => 0).listPulls();
+    expect(incremental).toEqual(expected);
+    expect(incremental.map((p) => p.number)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  });
+
+  it("(b) 更新時間變了的 PR 重讀 CI，沒變的不讀", async () => {
+    const f = pullFake();
+    f.state.prs = seedPulls(6);
+    const c = createCachedSource(f.inner, () => 0);
+    await c.listPulls();
+    expect(f.state.detail).toEqual({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 });
+    f.state.prs = f.state.prs.map((p) => (p.number === 4 ? { ...p, updated_at: at(30) } : p));
+    await c.listPulls();
+    expect(f.state.detail[4]).toBe(2);
+    expect(f.state.detail[3]).toBe(1);
+    expect(f.state.detail[6]).toBe(1);
+  });
+
+  it("(c) 開著變已關時蓋過", async () => {
+    const f = pullFake();
+    f.state.prs = [pull(1, "merged", at(1)), pull(2, "open", at(2)), pull(3, "merged", at(3))];
+    const c = createCachedSource(f.inner, () => 0);
+    expect((await c.listPulls()).find((p) => p.number === 2)?.state).toBe("open");
+    f.state.prs = f.state.prs.map((p) => (p.number === 2 ? { ...p, state: "closed", updated_at: at(9) } : p));
+    const out = await c.listPulls();
+    expect(out.find((p) => p.number === 2)?.state).toBe("closed");
+    expect(out).toHaveLength(3);
+  });
+
+  it("(d) 讀失敗：原文向上、清單不變", async () => {
+    const f = pullFake();
+    f.state.prs = seedPulls(4);
+    const c = createCachedSource(f.inner, () => 0);
+    const before = await c.listPulls();
+    f.state.prs = [...f.state.prs, pull(5, "merged", at(50))];
+    f.state.fail = new Error("原文：GitHub 壞了");
+    await expect(c.listPulls()).rejects.toThrow("原文：GitHub 壞了");
+    f.state.fail = undefined;
+    // 清單與 mark 沒動：失敗那一輪的新 PR 在下一輪補進來
+    const after = await c.listPulls();
+    expect(before.map((p) => p.number)).toEqual([4, 3, 2, 1]);
+    expect(after.map((p) => p.number)).toEqual([5, 4, 3, 2, 1]);
+  });
+
+  it("(e) 來源沒有 listPullsUpdated：照舊讀 listPullsLight", async () => {
+    const f = pullFake({ withUpdated: false });
+    f.state.prs = seedPulls(4);
+    const c = createCachedSource(f.inner, () => 0);
+    await c.listPulls();
+    await c.listPulls();
+    expect(f.state.listRequests).toBe(2);
+  });
+
+  it("請求預算：手上有清單、沒有變動時，讀 PR 清單的請求不超過上限", async () => {
+    const f = pullFake();
+    f.state.prs = seedPulls(30, 30);
+    const c = createCachedSource(f.inner, () => 0);
+    await c.listPulls();
+    expect(f.state.listRequests).toBe(10); // 第一次從頭讀完：30 筆、每頁 3 筆
+    f.state.listRequests = 0;
+    await c.listPulls();
+    expect(
+      f.state.listRequests,
+      `PR 清單請求實際 ${f.state.listRequests} 次，上限 ${PULL_LIST_LIMIT} 次`,
+    ).toBeLessThanOrEqual(PULL_LIST_LIMIT);
   });
 });
 
