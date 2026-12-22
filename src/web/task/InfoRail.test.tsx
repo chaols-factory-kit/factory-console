@@ -88,6 +88,7 @@ async function mount(
   relation: RelationView | undefined,
   tasks: Task[] = [task],
   cache: { current: Held | null } = { current: null },
+  repo?: string,
 ): Promise<{ host: HTMLElement; rerender: (t: Task) => Promise<void> }> {
   const host = document.createElement("div");
   document.body.append(host);
@@ -96,17 +97,22 @@ async function mount(
     await act(async () => {
       root.render(
         <Providers>
-          <InfoRail task={t} tasks={tasks} relation={relation} queueCache={cache} />
+          <InfoRail task={t} tasks={tasks} relation={relation} queueCache={cache} {...(repo ? { repo } : {})} />
         </Providers>,
       );
     });
   };
   await render(task);
   await act(async () => {});
+  renders.set(host, render);
   return { host, rerender: render };
 }
 
+const renders = new WeakMap<HTMLElement, (t: Task) => Promise<void>>();
+const rerenderOf = (host: HTMLElement, t: Task): Promise<void> => renders.get(host)!(t);
 const section = (host: HTMLElement, name: string): HTMLElement => host.querySelector<HTMLElement>(`[data-info="${name}"]`)!;
+const row = (host: HTMLElement, key: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-info="task"] [data-row="${key}"]`);
+const rowText = (host: HTMLElement, key: string): string => row(host, key)?.textContent ?? "";
 
 describe("InfoRail 目錄", () => {
   it("右欄不再有目錄：第一個區塊是這筆任務", async () => {
@@ -123,22 +129,88 @@ describe("InfoRail 區塊標題", () => {
     expect(blocks.length).toBeGreaterThan(0);
     for (const b of Array.from(blocks)) {
       expect(b.querySelectorAll("h3.info-title").length).toBe(1);
-      expect(b.querySelector('[aria-label="說明"]')).toBeNull();
+      expect(b.querySelector('h3.info-title [aria-label="說明"]')).toBeNull();
+      // 區塊層級沒有問號；問號只在「這筆任務」的列上。
+      if (b.getAttribute("data-info") !== "task") expect(b.querySelector('[aria-label="說明"]')).toBeNull();
     }
   });
 });
 
 describe("InfoRail 五區", () => {
-  it("這筆任務：等級、類型（中文）、誰處理、PR、CI、commit", async () => {
+  it("這筆任務：等級、類型（中文）、誰處理、PR、CI、commit 各一列，值是 chip", async () => {
     const { host } = await mount(makeTask(), okRelation());
     const s = section(host, "task").textContent ?? "";
-    expect(s).toContain("留意");
-    expect(s).toContain("新功能");
     expect(s).not.toContain("fac-kind");
-    expect(s).toMatch(/親自決定|自動|待開工/);
-    expect(s).toContain("#9");
-    expect(s).toContain("success");
-    expect(s).toContain("bbbbbbb");
+    expect(rowText(host, "sev")).toContain("留意");
+    expect(rowText(host, "kind")).toContain("新功能");
+    expect(rowText(host, "who")).toMatch(/親自決定|自動|待開工/);
+    expect(rowText(host, "pr")).toContain("#9");
+    expect(rowText(host, "pr")).toContain("開著");
+    expect(rowText(host, "ci")).toContain("通過");
+    expect(rowText(host, "sha")).toContain("bbbbbbb");
+    expect(rowText(host, "sha")).not.toContain("bbbbbbb1");
+    for (const k of ["sev", "kind", "who", "pr", "ci"]) expect(row(host, k)!.querySelector(".chip"), k).not.toBeNull();
+  });
+
+  it("等級：沒分級寫還沒分級、互相矛盾寫標籤互相矛盾；類型沒有寫還沒分類", async () => {
+    const a = await mount(makeTask({ severity: { level: null, labels: [], conflict: false }, kind_labels: [] }), okRelation());
+    expect(rowText(a.host, "sev")).toContain("還沒分級");
+    expect(rowText(a.host, "kind")).toContain("還沒分類");
+    document.body.innerHTML = "";
+    const b = await mount(makeTask({ severity: { level: null, labels: [], conflict: true } }), okRelation());
+    expect(rowText(b.host, "sev")).toContain("標籤互相矛盾");
+  });
+
+  it("PR 編號是連結（有 repo 時）；狀態 chip：已合併、已關掉；CI：失敗、跑著、沒有", async () => {
+    const t = makeTask({ pulls: [pull({ state: "merged", ci: "failure" })] });
+    const { host } = await mount(t, okRelation(), [t], { current: null }, "o/r");
+    const a = row(host, "pr")!.querySelector("a")!;
+    expect(a.getAttribute("href")).toBe("https://github.com/o/r/pull/9");
+    expect(rowText(host, "pr")).toContain("已合併");
+    expect(rowText(host, "ci")).toContain("失敗");
+    const t2 = makeTask({ pulls: [pull({ state: "closed", ci: "pending" })] });
+    await rerenderOf(host, t2);
+    expect(rowText(host, "pr")).toContain("已關掉");
+    expect(rowText(host, "ci")).toContain("跑著");
+    await rerenderOf(host, makeTask({ pulls: [pull({ ci: "none" })] }));
+    expect(rowText(host, "ci")).toContain("沒有");
+  });
+
+  it("沒有 PR：PR 那一列寫「還沒有」，沒有 CI 與 commit 列", async () => {
+    const { host } = await mount(makeTask({ pulls: [] }), okRelation());
+    expect(rowText(host, "pr")).toContain("還沒有");
+    expect(row(host, "ci")).toBeNull();
+    expect(row(host, "sha")).toBeNull();
+  });
+
+  it("commit 那一列沒有問號；其他五列各有一個", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect(row(host, "sha")!.querySelector('[aria-label="說明"]')).toBeNull();
+    for (const k of ["sev", "kind", "who", "pr", "ci"]) expect(row(host, k)!.querySelectorAll('[aria-label="說明"]'), k).toHaveLength(1);
+  });
+
+  it("問號：點開、再點收起、點另一個收起前一個；說明框在該列裡面，現在的值有標", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    const q = (k: string): HTMLButtonElement => row(host, k)!.querySelector<HTMLButtonElement>('[aria-label="說明"]')!;
+    expect(host.querySelector(".rail-pop")).toBeNull();
+    await act(async () => q("sev").click());
+    expect(row(host, "sev")!.querySelector(".rail-pop")).not.toBeNull();
+    expect(row(host, "sev")!.querySelector('[data-now="true"]')!.textContent).toContain("留意");
+    await act(async () => q("kind").click());
+    expect(host.querySelectorAll(".rail-pop")).toHaveLength(1);
+    expect(row(host, "sev")!.querySelector(".rail-pop")).toBeNull();
+    expect(row(host, "kind")!.querySelector(".rail-pop")).not.toBeNull();
+    await act(async () => q("kind").click());
+    expect(host.querySelector(".rail-pop")).toBeNull();
+  });
+
+  it("渲染並點開五個問號：fetch 0 次（執行紀錄清單除外）", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    const before = urls.length;
+    for (const k of ["sev", "kind", "who", "pr", "ci"]) {
+      await act(async () => row(host, k)!.querySelector<HTMLButtonElement>('[aria-label="說明"]')!.click());
+    }
+    expect(urls.length).toBe(before);
   });
 
   it("擋住它的：還開著的擋住者列出來", async () => {

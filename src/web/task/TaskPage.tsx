@@ -299,6 +299,7 @@ function TaskPageBody({
       relation={relation}
       {...(relations ? { relations } : {})}
       queueCache={queueCache}
+      repo={repo}
       selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
       run={run}
       onShare={setShare}

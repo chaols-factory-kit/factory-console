@@ -16,6 +16,8 @@ import { formatTime } from "../time.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { RunRail, type RunShare } from "./run/RunRail.tsx";
 import { decisionLine } from "./decisionLine.ts";
+import { HelpButton, HelpPop } from "./HelpPop.tsx";
+import type { RailHelpKey } from "./railHelp.ts";
 
 // PR 卡住：CI 紅了，或派工停手而且還沒合併。只看任務身上已有的欄位，不發請求。
 export function prStuck(task: Task, pull: PullRequest): boolean {
@@ -29,24 +31,61 @@ function TrailBody({ number, cache }: { number: number; cache: MutableRefObject<
   return <QueueTrail state={useQueueTrail(number, cache)} />;
 }
 
-function PullRow({ task, pull, cache }: { task: Task; pull: PullRequest; cache: MutableRefObject<Held | null> }): ReactNode {
+// 卡住的按鈕與合併佇列展開照現狀（樣式第 3 塊再改）。
+function StuckRow({ task, pull, cache }: { task: Task; pull: PullRequest; cache: MutableRefObject<Held | null> }): ReactNode {
   const [open, setOpen] = useState(false);
-  const stuck = prStuck(task, pull);
+  if (!prStuck(task, pull)) return null;
   return (
     <>
       <div data-info-row="pr">
-        <span className="info-nowrap">PR #{pull.number}</span>　CI {pull.ci}　<span className="info-muted info-nowrap">commit {pull.head_sha.slice(0, 7)}</span>
-        {stuck ? (
-          <>
-            <div className="info-bold">{pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併"}</div>{" "}
-            <Button type="button" variant="default" size="xs" data-info-toggle="queue" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-              {open ? "收起合併佇列的經過" : "卡住了，看合併佇列的經過"}
-            </Button>
-          </>
-        ) : null}
+        <div className="info-bold">{pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併"}</div>{" "}
+        <Button type="button" variant="default" size="xs" data-info-toggle="queue" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? "收起合併佇列的經過" : "卡住了，看合併佇列的經過"}
+        </Button>
       </div>
-      {stuck && open ? <TrailBody number={task.number} cache={cache} /> : null}
+      {open ? <TrailBody number={task.number} cache={cache} /> : null}
     </>
+  );
+}
+
+const PR_STATE_NAME: Record<PullRequest["state"], string> = { open: "開著", merged: "已合併", closed: "已關掉" };
+const CI_NAME: Record<PullRequest["ci"], string> = { success: "通過", failure: "失敗", pending: "跑著", none: "沒有" };
+
+function Tag({ children, tone }: { children: ReactNode; tone?: string }): ReactNode {
+  return (
+    <span className="chip" {...(tone ? { "data-tone": tone } : {})}>
+      {children}
+    </span>
+  );
+}
+
+// 一列：欄位名、值（chip）、問號；說明框開在這一列裡面、值的正下方。
+function FactRow({
+  rowKey,
+  label,
+  helpKey,
+  openKey,
+  onToggle,
+  current,
+  children,
+}: {
+  rowKey: string;
+  label: string;
+  helpKey?: RailHelpKey;
+  openKey: RailHelpKey | null;
+  onToggle: (key: RailHelpKey) => void;
+  current?: readonly string[];
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <div className="info-row" data-row={rowKey}>
+      <dt className="info-muted">{label}</dt>
+      <dd>
+        {children}
+        {helpKey ? <HelpButton helpKey={helpKey} open={openKey === helpKey} onToggle={onToggle} /> : null}
+      </dd>
+      {helpKey && openKey === helpKey ? <HelpPop helpKey={helpKey} current={current ?? []} /> : null}
+    </div>
   );
 }
 
@@ -77,7 +116,9 @@ export function InfoRail({
   selectedStation = null,
   run,
   onShare,
+  repo,
 }: {
+  repo?: string | undefined;
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
@@ -91,6 +132,10 @@ export function InfoRail({
   const handling = taskHandling(task, ctx);
   const pull = task.pulls.filter((p) => p.state === "open").at(-1) ?? task.pulls.at(-1);
   const level = task.severity.level;
+  const [helpOpen, setHelpOpen] = useState<RailHelpKey | null>(null);
+  const toggleHelp = (key: RailHelpKey): void => setHelpOpen((cur) => (cur === key ? null : key));
+  const sevText = level === null ? (task.severity.conflict ? "標籤互相矛盾" : "還沒分級") : SEVERITY[level].name;
+  const kindText = kindName(task.kind_labels) ?? "還沒分類";
   const blockedBy = relation !== undefined && relation.status === "ok" ? relation.blocked_by : [];
   const decisions = task.decisions ?? [];
   const labelEvents = task.label_events ?? [];
@@ -98,14 +143,43 @@ export function InfoRail({
     <div className="info-rail">
       <Block name="task" title="這筆任務">
         <dl className="info-facts">
-          <dt className="info-muted">等級</dt>
-          <dd>{level === null ? (task.severity.conflict ? "標籤互相矛盾" : "還沒分級") : SEVERITY[level].name}</dd>
-          <dt className="info-muted">類型</dt>
-          <dd>{kindName(task.kind_labels) ?? "還沒分類"}</dd>
-          <dt className="info-muted">誰處理</dt>
-          <dd>{HANDLING_NAME[handling]}</dd>
+          <FactRow rowKey="sev" label="等級" helpKey="sev" openKey={helpOpen} onToggle={toggleHelp} current={[sevText]}>
+            <Tag>{sevText}</Tag>
+          </FactRow>
+          <FactRow rowKey="kind" label="類型" helpKey="kind" openKey={helpOpen} onToggle={toggleHelp} current={[kindText]}>
+            <Tag>{kindText}</Tag>
+          </FactRow>
+          <FactRow rowKey="who" label="誰處理" helpKey="who" openKey={helpOpen} onToggle={toggleHelp} current={[HANDLING_NAME[handling]]}>
+            <Tag>{HANDLING_NAME[handling]}</Tag>
+          </FactRow>
+          <FactRow rowKey="pr" label="PR" helpKey="pr" openKey={helpOpen} onToggle={toggleHelp} current={pull ? [PR_STATE_NAME[pull.state]] : []}>
+            {pull === undefined ? (
+              <span className="info-none">還沒有</span>
+            ) : (
+              <>
+                {repo ? (
+                  <a className="chip" href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
+                    #{pull.number}
+                  </a>
+                ) : (
+                  <Tag>#{pull.number}</Tag>
+                )}
+                <Tag>{PR_STATE_NAME[pull.state]}</Tag>
+              </>
+            )}
+          </FactRow>
+          {pull === undefined ? null : (
+            <>
+              <FactRow rowKey="ci" label="CI" helpKey="ci" openKey={helpOpen} onToggle={toggleHelp} current={[CI_NAME[pull.ci]]}>
+                <Tag>{CI_NAME[pull.ci]}</Tag>
+              </FactRow>
+              <FactRow rowKey="sha" label="commit" openKey={helpOpen} onToggle={toggleHelp}>
+                <span className="info-sha">{pull.head_sha.slice(0, 7)}</span>
+              </FactRow>
+            </>
+          )}
         </dl>
-        {pull === undefined ? <MText className="info-muted">還沒有 PR</MText> : <PullRow task={task} pull={pull} cache={queueCache} />}
+        {pull === undefined ? null : <StuckRow task={task} pull={pull} cache={queueCache} />}
         <Blocked blockedBy={blockedBy} tasks={tasks} className="info-bold" {...(relations ? { relations } : {})} />
         {openBlockers(blockedBy, tasks).map((n) => {
           const title = tasks.find((t) => t.number === n)?.title ?? "";
