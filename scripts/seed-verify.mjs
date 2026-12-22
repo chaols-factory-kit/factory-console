@@ -467,7 +467,7 @@ for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "�
     const byNum = new Map(moveDoc.issues.map((e) => [e.number, e]));
     const after = placeAll(issues.map((i) => ({ ...i, labels: byNum.get(i.number)?.labels ?? i.labels })));
     const beforeBox = new Map(placed.map((p) => [p.number, p.box]));
-    const SEV = ["sev-major", "sev-important", "sev-notice", "sev-normal"];
+    const SEV = ["fac-sev-major", "fac-sev-important", "fac-sev-notice", "fac-sev-normal"];
     const sevRank = (n) => {
       const l = (byNum.get(n)?.labels ?? issues.find((i) => i.number === n)?.labels ?? []).find((x) => SEV.includes(x));
       return l === undefined ? 4 : SEV.indexOf(l);
@@ -915,6 +915,22 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   // 進行中只看 dispatch-running.json（status-fix #502），所以不會有「沒有 log」的進行中任務。
   for (const [name, key] of [["有 log 但開始時間早於 place.since", "stale"], ["有 log 而且正常", "normal"], ["有 log 而且站內時間超過該站平常的 2 倍", "high"]]) {
     need(standingCases.some((c) => c[key]), `進行中的任務沒有「${name}」這一種（seed/dispatch-running.json）`);
+  }
+}
+
+// station-running-log 2.1（specs/station-running-log design 10）：實作、審查、驗證各一筆正在跑的任務，
+// 現在站對得上、run-logs 最新一輪還沒有結果、對應的 run-records 有動作。
+{
+  const indexDoc = readOptional("run-logs/index.json");
+  for (const [box, skill] of [["實作", "fac-implement"], ["審查", "fac-review"], ["驗證", "fac-verify"]]) {
+    const ok = placed.some((p) => {
+      if (p.box !== box || p.state !== "running") return false;
+      const newest = (indexDoc[String(p.number)] ?? []).at(-1);
+      if (newest === undefined || newest.result !== null || !newest.file.includes(`-${skill}-`)) return false;
+      const rec = join(seed, "run-records", `${newest.file}.jsonl`);
+      return existsSync(rec) && readFileSync(rec, "utf8").includes('"tool_use"');
+    });
+    need(ok, `沒有一筆「${box}」正在跑、而且帶一輪有動作的執行紀錄的任務（seed/run-logs/、seed/run-records/）`);
   }
 }
 
@@ -2095,8 +2111,44 @@ const fullHistoryCases = [];
   }
 }
 
+// station-run-keep 1.3（specs/station-run-keep design 6.3）：中欄「這一站跑過的輪」的五種情況，從 seed/run-logs/index.json 判斷。
+// 數字是門檻，不寫死哪一筆任務。
+const stationRunKeepCases = [];
+{
+  const MANY_ROUNDS_ON_A_STATION = 10; // 超過它，一站才算很多輪
+  const SIX_STATIONS = ["分辨", "規格", "實作", "審查", "驗證", "上線"];
+  const index = readOptional("run-logs/index.json");
+  const byTask = Object.entries(index).filter(([, runs]) => Array.isArray(runs));
+  const perStation = (runs) => {
+    const m = new Map();
+    for (const r of runs) m.set(r.station, [...(m.get(r.station) ?? []), r]);
+    return m;
+  };
+  const cases = [
+    ["一站只有一輪", byTask.some(([, runs]) => [...perStation(runs).values()].some((g) => g.length === 1))],
+    [
+      "三輪含失敗（一筆任務共三輪、含失敗、有一站不只一輪）",
+      byTask.some(([, runs]) => runs.length === 3 && runs.some((r) => r.result === "failure") && [...perStation(runs).values()].some((g) => g.length >= 2)),
+    ],
+    [`一站超過 ${MANY_ROUNDS_ON_A_STATION} 輪`, byTask.some(([, runs]) => [...perStation(runs).values()].some((g) => g.length > MANY_ROUNDS_ON_A_STATION))],
+    ["一輪沒有存執行紀錄（log 是 none）", byTask.some(([, runs]) => runs.some((r) => r.log === "none"))],
+    [
+      "一站沒有輪（開著的任務裡，有一筆在六站中至少一站沒有輪）",
+      issues.some((i) => {
+        const runs = Array.isArray(index[String(i.number)]) ? index[String(i.number)] : [];
+        return SIX_STATIONS.some((s) => !runs.some((r) => r.station === s));
+      }),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `這一站跑過的輪的初始資料沒有「${name}」這一種（seed/run-logs/index.json）`);
+    if (ok) stationRunKeepCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`這一站跑過的輪的初始資料 ${stationRunKeepCases.length} 種各至少一筆：${stationRunKeepCases.join("、")}。`);
   report.push(`完整歷史的初始資料 ${fullHistoryCases.length} 種各至少一筆：${fullHistoryCases.join("、")}。`);
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");

@@ -59,6 +59,13 @@ describe("右欄外框與捲動", () => {
     }
   });
 
+  it("卡住是紅色左框、被擋住是橘色左框，標題一行加刪節號", () => {
+    expect(bodyOf('.info-note[data-note="stuck"]')).toMatch(/border-left:[^;]*red/);
+    expect(bodyOf('.info-note[data-note="blocked"]')).toMatch(/border-left:[^;]*orange/);
+    expect(bodyOf(".info-note .info-one")).toMatch(/white-space:\s*nowrap/);
+    expect(bodyOf(".info-note .info-one")).toMatch(/text-overflow:\s*ellipsis/);
+  });
+
   it("區塊之間只有上緣一條細線，不畫框", () => {
     const body = bodyOf(".info-rail > section + section");
     expect(body).toMatch(/border-top:/);

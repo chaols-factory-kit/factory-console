@@ -1,6 +1,6 @@
 {
   "issues": [
-    { "number": 164, "labels": ["fac-in-pr", "fac-kind-feature"] },
+    { "number": 164, "labels": ["fac-in-pr", "fac-kind-feature", "fac-sev-important"] },
     { "number": 252, "labels": ["fac-review-clean", "fac-kind-chore"] },
     { "number": 251, "labels": ["fac-needs-spec", "fac-kind-chore"] }
   ]

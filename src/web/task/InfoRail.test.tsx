@@ -237,7 +237,8 @@ describe("InfoRail 五區", () => {
 
   it("決定有內容；右欄沒有「標籤經過」，換成連到歷史頁的連結", async () => {
     const { host } = await mount(makeTask(), okRelation());
-    expect(section(host, "decisions").textContent).toContain("規格：你核准");
+    expect(section(host, "decisions").textContent).toContain("規格");
+    expect(section(host, "decisions").textContent).toContain("你核准");
     expect(host.textContent).not.toContain("標籤經過");
     expect(host.querySelector('[data-info="labels"]')).toBeNull();
     const links = host.querySelectorAll<HTMLAnchorElement>("a[data-history-link]");
@@ -293,13 +294,76 @@ describe("InfoRail 文字三層", () => {
   });
 });
 
+describe("InfoRail 卡住與被擋住的提示", () => {
+  const stuck = (): Task => makeTask({ pulls: [pull({ ci: "failure" })] });
+  const note = (host: HTMLElement, kind: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-note="${kind}"]`);
+
+  it("卡住：有提示，原因是粗體，展開前不發請求，展開後發一次", async () => {
+    const { host } = await mount(stuck(), okRelation());
+    const n = note(host, "stuck")!;
+    expect(n).not.toBeNull();
+    expect(n.querySelector(".info-bold")!.textContent).toContain("CI 失敗");
+    expect(n.textContent).toContain("看合併佇列的經過");
+    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(0);
+    await act(async () => n.querySelector<HTMLButtonElement>('[data-info-toggle="queue"]')!.click());
+    await act(async () => {});
+    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
+    expect(note(host, "stuck")!.querySelector('[data-block="queue-trail"]')).not.toBeNull();
+  });
+
+  it("沒卡住：沒有卡住提示", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect(note(host, "stuck")).toBeNull();
+  });
+
+  it("被擋住：粗體「被 N 筆擋住」，一筆一列寫編號與標題", async () => {
+    const a = makeTask({ number: 5, title: "先做", state: "open" });
+    const b = makeTask({ number: 6, title: "再做", state: "open" });
+    const t = makeTask();
+    const { host } = await mount(t, okRelation({ blocked_by: [5, 6] }), [t, a, b]);
+    const n = note(host, "blocked")!;
+    expect(n.querySelector(".info-bold")!.textContent).toBe("被 2 筆擋住");
+    const rows = n.querySelectorAll(".info-one");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain("#5");
+    expect(rows[0]!.textContent).toContain("先做");
+    expect(rows[1]!.textContent).toContain("#6");
+  });
+
+  it("被擋住：長標題有 title；找不到標題的只寫編號", async () => {
+    const long = "很長的標題".repeat(20);
+    const a = makeTask({ number: 5, title: long, state: "open" });
+    const b = makeTask({ number: 6, title: "", state: "open" });
+    const t = makeTask();
+    const { host } = await mount(t, okRelation({ blocked_by: [5, 6] }), [t, a, b]);
+    const rows = note(host, "blocked")!.querySelectorAll<HTMLElement>(".info-one");
+    expect(rows[0]!.getAttribute("title")).toBe(long);
+    expect(rows[1]!.textContent!.trim()).toBe("#6");
+  });
+
+  it("blockedBy 空、或擋住者都已關掉：沒有被擋住提示", async () => {
+    const a = makeTask({ number: 5, title: "先做", state: "closed" });
+    const t = makeTask();
+    const { host } = await mount(t, okRelation({ blocked_by: [5] }), [t, a]);
+    expect(note(host, "blocked")).toBeNull();
+    document.body.innerHTML = "";
+    const c = await mount(makeTask(), okRelation());
+    expect(note(c.host, "blocked")).toBeNull();
+  });
+
+  it("只有這兩個提示用粗體：沒有提示時右欄的任何東西都不粗", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect(host.querySelectorAll(".info-bold")).toHaveLength(0);
+  });
+});
+
 describe("InfoRail 失敗不連坐", () => {
   it("關係讀不到：子任務寫失敗，其他區照常", async () => {
     const { host } = await mount(makeTask(), { status: "unreadable", reason: "逾時", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as RelationView);
     expect(section(host, "children").textContent).not.toContain("讀不到");
     expect(section(host, "children").textContent).not.toContain("沒有子任務");
     expect(section(host, "task").textContent).toContain("新功能");
-    expect(section(host, "decisions").textContent).toContain("規格：你核准");
+    expect(section(host, "decisions").textContent).toContain("你核准");
     expect(section(host, "history").querySelector("a[data-history-link]")).not.toBeNull();
   });
 

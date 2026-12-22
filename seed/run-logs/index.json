@@ -2,6 +2,15 @@
   "813": [
     { "file": "20261204-120000-fac-implement-813", "station": "實作", "started_at": "2026-12-04T12:00:00.000Z", "result": null, "log": "none", "when_switched": true }
   ],
+  "2391": [
+    { "file": "20261204-115500-fac-implement-2391", "station": "實作", "started_at": "2026-12-04T11:55:00.000Z", "result": null, "log": "none" }
+  ],
+  "2392": [
+    { "file": "20261204-115000-fac-review-2392", "station": "審查", "started_at": "2026-12-04T11:50:00.000Z", "result": null, "log": "none" }
+  ],
+  "2393": [
+    { "file": "20261204-115600-fac-verify-2393", "station": "驗證", "started_at": "2026-12-04T11:56:00.000Z", "result": null, "log": "none" }
+  ],
   "2381": [
     { "file": "20261203-060000-fac-implement-2381", "station": "實作", "started_at": "2026-12-03T06:00:00.000Z", "result": "success", "log": "none" },
     { "file": "20261203-080000-fac-review-2381", "station": "審查", "started_at": "2026-12-03T08:00:00.000Z", "result": "success", "log": "none" },
