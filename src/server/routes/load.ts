@@ -6,6 +6,8 @@ import type { TraceIndex } from "../local/traces.ts";
 import { slimClosed } from "../poll/slim.ts";
 import type { OnProgress, ReadSource, SpecFile } from "../source/types.ts";
 import { readQueueInput } from "../line/queue.ts";
+import { LOAD_TIMING_PATH } from "../monitor-log/record.ts";
+import type { MonitorLogWriter } from "../monitor-log/writer.ts";
 import { failSeedQueue } from "../source/seed.ts";
 import { assembleTasks, readRelations, readTimelines, type LineContext } from "./read.ts";
 
@@ -60,10 +62,19 @@ export function seedLoadSlowMs(raw: string | undefined): number {
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+// 非負整數毫秒。
+const elapsedMs = (start: number): number => Math.max(0, Math.round(performance.now() - start));
+
 // 打開控制台那一次的讀取。一行一個 LoadEvent。順序與規則見 specs/console-loading/design.md 6.1。
 export function registerLoadRoutes(
   app: Hono,
-  opts: { reader: ReadSource | undefined; line: LineContext | undefined; consoleInfo: () => Console; source?: Source },
+  opts: {
+    reader: ReadSource | undefined;
+    line: LineContext | undefined;
+    consoleInfo: () => Console;
+    source?: Source;
+    monitorLog?: MonitorLogWriter;
+  },
 ): void {
   app.get("/api/load", (c) => {
     // 預覽造失敗的開關。只有 seed 模式才讀，github 模式連看都不看。見 specs/home-load-failed/design.md 6.3。
@@ -122,6 +133,20 @@ export function registerLoadRoutes(
       (key: LoadKey): OnProgress =>
       (done, total) =>
         emit({ type: "count", key, done, total });
+
+    // 用時行：ready 之後（或組任務丟例外時）寫一次。沒有寫入器就不寫；寫入器自己吞掉失敗。
+    // 只有時間、固定路徑、狀態碼與兩個毫秒數，沒有任務內容。
+    let queueMs = 0;
+    const writeTiming = (assembleMs: number): void => {
+      opts.monitorLog?.write({
+        t: new Date().toISOString(),
+        path: LOAD_TIMING_PATH,
+        status: 200,
+        kind: "",
+        queue_ms: queueMs,
+        assemble_ms: assembleMs,
+      });
+    };
 
     async function run(): Promise<void> {
       const { reader, line } = opts;
@@ -186,9 +211,15 @@ export function registerLoadRoutes(
       });
 
       // 合併佇列：任務與 PR 都到了就開始，不等走過的路。佇列讀不到不擋進入：readQueueInput 自己把失敗記成 unreadable。
-      const queueP = Promise.all([issuesP, pullsP]).then(([issues, pulls]) =>
-        readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls),
-      );
+      // queue_ms 只量 readQueueInput 自己讀了多久，不含等任務與 PR 的時間。
+      const queueP =Promise.all([issuesP, pullsP]).then(async ([issues, pulls]) => {
+        const start = performance.now();
+        try {
+          return await readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls);
+        } finally {
+          queueMs = elapsedMs(start);
+        }
+      });
       // 走過的路先失敗時 queueP 沒人等，不能變成沒處理的 rejection。
       queueP.catch(() => {});
 
@@ -200,13 +231,16 @@ export function registerLoadRoutes(
       const readyTraces = late.traces?.ok ? late.traces.v : noTraces;
       // ready 送出時兩類都已結束：ready 本身就是用成功的那幾類組的那一次，不再組。
       const bothSettled = late.specs !== undefined && late.traces !== undefined;
+      const assembleStart = performance.now();
       try {
         const tasks = slimClosed(filterBoard(assembleTasks(issues, timelines, pulls, readySpecs, line, readyTraces, undefined, queue), board));
         emit({ type: "ready", info, tasks });
       } catch (e) {
         emit({ type: "fail", key: "tasks", reason: message(e) });
+        writeTiming(elapsedMs(assembleStart));
         return;
       }
+      writeTiming(elapsedMs(assembleStart));
 
       // ready 時還有一類沒結束：兩類都結束後，至少一類成功，就用成功的那幾類再組一次，送一次 tasks 事件。
       // 與關係同時進行，不互等。

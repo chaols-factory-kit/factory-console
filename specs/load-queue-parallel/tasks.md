@@ -23,14 +23,14 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 4.2_
   - _Boundary: 合併佇列早一步讀_
 
-- [ ] 3. 兩個毫秒數進日誌
-- [ ] 3.1 日誌格式多認用時行
+- [x] 3. 兩個毫秒數進日誌
+- [x] 3.1 日誌格式多認用時行
   - `record.ts` 的 `MonitorLogLine` 變聯集，`checkLine` 認兩種：四欄位的一般行；六欄位、`path` 為 `/api/load#用時`、兩個毫秒欄位為非負整數的用時行
   - `summarize.ts` 把用時行放進 `timings`，不進 `lines`
   - 可觀察完成狀態：`record.test.ts` 顯示 (a) 一般行仍只認四欄位 (b) 合格的用時行通過 (c) 多欄位、負數、非整數、`path` 不是那個常數的都不合格；`summarize.test.ts` 顯示用時行不進 `lines`，流量與錯誤統計不多算
   - _Requirements: 3.2_
   - _Boundary: 兩個毫秒數進日誌_
-- [ ] 3.2 `/api/load` 量兩個數字並寫一行
+- [x] 3.2 `/api/load` 量兩個數字並寫一行
   - `app.ts` 把日誌寫入器傳給 `registerLoadRoutes`；`load.ts` 量 `readQueueInput` 與第一次 `assembleTasks` 各花幾毫秒，`ready` 之後（或組任務丟例外時）寫一行用時行
   - 沒有寫入器就不寫，不報錯
   - 可觀察完成狀態：`load.test.ts` 顯示打開一次後日誌多一行用時行，`queue_ms` 與 `assemble_ms` 是非負整數；`wiring.test.ts` 顯示日誌裡不含任務內容或 ETag，一般行仍是四個欄位

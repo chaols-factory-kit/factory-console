@@ -178,7 +178,7 @@ export function createApp(opts: AppOptions): Hono {
   registerAvatarRoutes(app, { account: opts.line?.account ?? null });
 
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
-  registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
+  registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
   registerTaskLoadRoutes(app, { reader: opts.reader, line: opts.line, source: opts.source });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });
   registerSpecsLoadRoutes(app, {
