@@ -124,8 +124,18 @@ c = (json.load(open(sys.argv[1], encoding="utf-8")).get("worker") or {}).get("co
 print(c.get("image", "") if sys.argv[2] in c.get("skills", []) else "")
 ' "$here/factory.json" "$skill")
 
+# 留言第一行的站名註記由 worker/gh-shim.sh 加，不靠工人記得（腳手架 #311）。
+# 在本機跑的站，把它放在 PATH 最前面。用主 repo 那一份：worktree 是工人寫的分支。
+export FAC_STATION=$skill
+
 if [[ -z $image ]]; then
   echo "動作紀錄：$run_log" >&2
+  if real_gh=$(command -v gh) && [[ -x $main_root/.factory/worker/gh-shim.sh ]]; then
+    shim_dir=$(mktemp -d)
+    ln -s "$main_root/.factory/worker/gh-shim.sh" "$shim_dir/gh"
+    export FAC_REAL_GH=$real_gh PATH="$shim_dir:$PATH"
+    trap 'rm -rf -- "$shim_dir"' EXIT
+  fi
   # < /dev/null：工人不讀 stdin。不然它會吃掉呼叫端後面的輸入。
   set +e
   "${worker[@]}" < /dev/null | python3 "$here/worker/stream-view.py" "$run_log"
@@ -205,7 +215,7 @@ set +e
 python3 "$main_root/.factory/sandbox.py" run --name "$name" --image "$image" --cwd "$PWD" \
   --label fac.skill="$skill" --label fac.task="$task" \
   "${paths[@]}" \
-  --env GH_TOKEN --env FAC_GH_TOKEN_FILE=/run/fac-gh/gh-token --env CLAUDE_CODE_OAUTH_TOKEN --env FAC_RUN_LOG="$run_log" \
+  --env GH_TOKEN --env FAC_STATION --env FAC_GH_TOKEN_FILE=/run/fac-gh/gh-token --env CLAUDE_CODE_OAUTH_TOKEN --env FAC_RUN_LOG="$run_log" \
   --env GIT_AUTHOR_NAME --env GIT_AUTHOR_EMAIL --env GIT_COMMITTER_NAME --env GIT_COMMITTER_EMAIL \
   -- "${worker[@]}" < /dev/null
 status=$?

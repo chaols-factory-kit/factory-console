@@ -985,7 +985,7 @@ def fresh_image(factory: Path, conf):
                     print(f"       {line[3:]}")
         if last:
             if last.get("issue"):
-                subprocess.run(["gh", "issue", "close", str(last["issue"]), "--comment", "派工：映像重建好了。"],
+                subprocess.run(station_marked(["gh", "issue", "close", str(last["issue"]), "--comment", "派工：映像重建好了。"]),
                                cwd=factory, capture_output=True, text=True)
             (factory / IMAGE_FILE).unlink(missing_ok=True)
         return
@@ -1128,7 +1128,7 @@ def station_full(factory: Path, state, outcomes, number: int, label: str, statio
         f"| 次 | 開始（UTC） | 為什麼起 | 結果 |\n|---|---|---|---|\n{table}\n\n"
         f"任務換成了 `{STOPPED_LABEL}`。看是需求寫得不夠清楚、還是該拆小，**寫在這則之後的留言，或直接改內文**，"
         f"然後把標籤換回 `{label}`。換回去之後重新從 0 算。\n", encoding="utf-8")
-    subprocess.run(["gh", "issue", "comment", key, "--body-file", str(path)],
+    subprocess.run(station_marked(["gh", "issue", "comment", key, "--body-file", str(path)]),
                    cwd=factory, capture_output=True, text=True)
 
 
@@ -1425,13 +1425,96 @@ def ask_section(tail):
     return "\n".join(tail[i:j]).strip(), tail[:i] + ["（「要廠主決定」那一段搬到上面了）"] + tail[j:]
 
 
+STATION_TAG = "<!-- fac-station: dispatch -->"
+STATION_TAG_RE = re.compile(r"<!-- fac-station: [a-z0-9-]+ -->")
+
+
+def station_marked(cmd):
+    """派工自己貼的留言，第一行加站名註記（腳手架 #311）。控制台照它歸站，不照留言當下的標籤猜。
+    --body 與 --comment 改值；--body-file 改檔案的內容，那些檔案都是派工自己剛寫的。"""
+    cmd = list(cmd)
+    for i, a in enumerate(cmd[:-1]):
+        if a in ("--body", "-b", "--comment", "-c"):
+            if not cmd[i + 1].startswith(STATION_TAG):
+                cmd[i + 1] = f"{STATION_TAG}\n{cmd[i + 1]}"
+        elif a in ("--body-file", "-F"):
+            path = Path(cmd[i + 1])
+            text = path.read_text(encoding="utf-8")
+            if not text.startswith(STATION_TAG):
+                path.write_text(f"{STATION_TAG}\n{text}", encoding="utf-8")
+    return cmd
+
+
+def unmark(body) -> str:
+    """留言拿掉第一行的站名註記再讀。字頭、第一行的 commit 都照拿掉之後的算（腳手架 #311）。"""
+    body = body or ""
+    first, nl, rest = body.partition("\n")
+    return rest if nl and STATION_TAG_RE.fullmatch(first.strip()) else body
+
+
 def defang(text: str) -> str:
     """工人寫的字移出程式碼區塊之前，拿掉會自己動的東西（腳手架 #262）。
 
     區塊裡什麼都不會渲染；搬出來之後圖片會被 GitHub 抓（網址裡帶得出資料）、@ 會通知人、
-    HTML 會渲染。工人讀過別人寫的字，這一則是它往外寫字的出口，只留要人點才會動的連結。"""
+    HTML 會渲染。工人讀過別人寫的字，這一則是它往外寫字的出口，只留要人點才會動的連結。
+
+    區段裡（圍欄、行內反引號）不轉：那裡本來就不渲染，轉了 `&lt;` 會原樣露出來（腳手架 #313）。
+    認不準是不是區段的一律當成外面，寧可多轉：
+    - 圍欄只認頂格的，而且每一行像圍欄的都頂格、成對。有縮排的圍欄可能在清單裡，清單結束之後的字 GitHub 會渲染。
+    - 行內程式碼不跨行、不含 `|`（表格先照 `|` 切格），前面有反斜線的反引號不算開頭。"""
+    lines = text.splitlines(keepends=True)
+    inside = _fenced_lines(lines)
+    return "".join(line if i in inside else _defang_inline(line) for i, line in enumerate(lines))
+
+
+FENCE_LIKE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+
+
+def _fenced_lines(lines) -> set:
+    """頂格圍欄裡的行（連圍欄本身）。有一行認不準就回空的，整段照外面轉。"""
+    inside, fence, start = set(), None, 0
+    for i, line in enumerate(lines):
+        m = FENCE_LIKE_RE.match(line)
+        if fence is None:
+            if not m:
+                continue
+            run = m.group(1)
+            if line[0] not in "`~" or (run[0] == "`" and "`" in line.strip()[len(run):]):
+                return set()
+            fence, start = run, i
+        else:
+            if not m:
+                continue
+            if line[0] not in "`~":
+                return set()
+            run = m.group(1)
+            if run[0] == fence[0] and len(run) >= len(fence) and not line.strip()[len(run):]:
+                inside.update(range(start, i + 1))
+                fence = None
+            elif run[0] == fence[0] or line.strip()[len(run):] == "":
+                return set()
+    return set() if fence else inside
+
+
+def _defang_outside(text: str) -> str:
     text = text.replace("![", "!\u200b[").replace("<", "&lt;")
     return re.sub(r"@(?=[A-Za-z0-9])", "@\u200b", text)
+
+
+def _defang_inline(line: str) -> str:
+    """一行裡行內程式碼以外的部分。"""
+    out, i = [], 0
+    for m in re.finditer(r"`+", line):
+        if m.start() < i or (m.start() > 0 and line[m.start() - 1] == "\\"):
+            continue
+        close = re.compile(r"(?<!`)" + m.group(0) + r"(?!`)").search(line, m.end())
+        if not close or "|" in line[m.end():close.start()]:
+            continue
+        out.append(_defang_outside(line[i:m.start()]))
+        out.append(line[m.start():close.end()])
+        i = close.end()
+    out.append(_defang_outside(line[i:]))
+    return "".join(out)
 
 
 def report(factory: Path, number: int, skill: str, result: str, code: int, tail, blocked, moved=None, extra=""):
@@ -1468,7 +1551,7 @@ def report(factory: Path, number: int, skill: str, result: str, code: int, tail,
     path = tmp / f"dispatch-{number}.md"
     path.write_text(body, encoding="utf-8")
     done = subprocess.run(
-        ["gh", "issue", "comment", str(number), "--body-file", str(path)],
+        station_marked(["gh", "issue", "comment", str(number), "--body-file", str(path)]),
         cwd=factory, capture_output=True, text=True,
     )
     if done.returncode != 0:
@@ -2003,15 +2086,15 @@ def write_rework(factory: Path, tree: Path, number: int):
         return None
     items = []
     for c in pr.get("comments") or []:
-        items.append((c.get("createdAt", ""), f"PR #{pr['number']}", c.get("body") or ""))
+        items.append((c.get("createdAt", ""), f"PR #{pr['number']}", unmark(c.get("body"))))
     for r in pr.get("reviews") or []:
-        if (r.get("body") or "").strip():
-            items.append((r.get("submittedAt", ""), f"PR #{pr['number']} 的 review", r["body"]))
+        if unmark(r.get("body")).strip():
+            items.append((r.get("submittedAt", ""), f"PR #{pr['number']} 的 review", unmark(r["body"])))
     issue = subprocess.run(["gh", "issue", "view", str(number), "--json", "comments"],
                            cwd=factory, capture_output=True, text=True)
     if issue.returncode == 0:
         for c in json.loads(issue.stdout).get("comments") or []:
-            items.append((c.get("createdAt", ""), f"任務 #{number}", c.get("body") or ""))
+            items.append((c.get("createdAt", ""), f"任務 #{number}", unmark(c.get("body"))))
     items.sort(key=lambda i: i[0])
     marks = [i for i, (_, _, body) in enumerate(items) if body.lstrip().startswith(REWORK_MARKERS)]
     after = items[marks[-1] + 1:] if marks else items
@@ -2155,13 +2238,12 @@ def write_autopilot_note(tree: Path, ap):
     if ap is None:
         path.unlink(missing_ok=True)
         return
-    quote, source = autopilot_source(ap)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "# autopilot 對這一筆生效\n\n"
         "派工寫的。規格三道是預先核准的，廠主沒有逐道看過。"
         "規格跟 code 對不上、或驗收條件做不到，而你有一個建議的選項時，照 fac-implement 3.1.3 做，不停下來。\n\n"
-        + (f"依據：關卡設定。{source}\n" if quote is None else f"廠主原話：{quote}\n\n出處：{source}\n"),
+        + basis_note(ap),
         encoding="utf-8")
     print(f"       autopilot 生效，寫了 {AUTOPILOT_FILE}")
 
@@ -2173,13 +2255,12 @@ def write_suggest_note(cwd: Path, number: int, rule):
     if rule["gates"]["requirements"] not in ("auto", UI_GATE):
         path.unlink(missing_ok=True)
         return
-    quote, source = autopilot_source(rule["ap"])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         f"# #{number} 有建議的題目照建議走\n\n"
         "派工寫的。廠主把「需求與畫面」那一格交出去了。沒有人答、而你有明確建議又好撤銷的題目，"
         "照建議走並寫在任務上，不停下來問。哪些照樣要停，見 fac-triage 3.4.4。\n\n"
-        + (f"依據：關卡設定。{source}\n" if quote is None else f"廠主原話：{quote}\n\n出處：{source}\n"),
+        + basis_note(rule["ap"]),
         encoding="utf-8")
     print(f"       需求那一格是自動的，寫了 {SUGGEST_FILE.format(n=number)}")
 
@@ -2199,7 +2280,7 @@ def send_back(factory: Path, number: int, pr: int, head: str):
     tmp.mkdir(parents=True, exist_ok=True)
     path = tmp / f"dispatch-{number}.md"
     path.write_text(body, encoding="utf-8")
-    subprocess.run(["gh", "issue", "comment", str(number), "--body-file", str(path)],
+    subprocess.run(station_marked(["gh", "issue", "comment", str(number), "--body-file", str(path)]),
                    cwd=factory, capture_output=True, text=True)
 
 
@@ -2306,7 +2387,7 @@ def finish_for_worker(factory: Path, number: int, work, rework, now, tail):
     path = factory / ".factory" / "tmp" / f"dispatch-{number}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
-    subprocess.run(["gh", "issue", "comment", str(number), "--body-file", str(path)],
+    subprocess.run(station_marked(["gh", "issue", "comment", str(number), "--body-file", str(path)]),
                    cwd=factory, capture_output=True, text=True)
     return True, "、".join(did)
 
@@ -2655,9 +2736,9 @@ def write_answers(factory: Path, cwd: Path, number: int):
     d = json.loads(done.stdout)
     comments = d.get("comments") or []
     stops = [i for i, c in enumerate(comments)
-             if (c.get("body") or "").startswith("派工：") and "停下來" in (c.get("body") or "")]
+             if (unmark(c.get("body"))).startswith("派工：") and "停下來" in (unmark(c.get("body")))]
     after = comments[stops[-1] + 1:] if stops else comments
-    after = [c for c in after if not (c.get("body") or "").startswith("派工：")]
+    after = [c for c in after if not (unmark(c.get("body"))).startswith("派工：")]
     lines = [f"# #{number} 上一輪停下來了，這是之後的回答", "",
              "派工抄的。廠主的答案在下面的留言，或在內文裡（他可能直接改了內文）。兩邊都讀。", "",
              "## 任務內文（現在的）", "", (d.get("body") or "").strip(), "",
@@ -2665,7 +2746,7 @@ def write_answers(factory: Path, cwd: Path, number: int):
     if not after:
         lines += ["**沒有任何留言。** 答案只可能在內文。內文也沒有就再停一次，說清楚還缺什麼。"]
     for c in after:
-        lines += [f"### {c.get('createdAt', '')}", "", (c.get("body") or "").strip(), ""]
+        lines += [f"### {c.get('createdAt', '')}", "", (unmark(c.get("body"))).strip(), ""]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"       上一輪停下來了。{len(after)} 則留言與內文抄進 {ANSWER_FILE.format(n=number)}")
 
@@ -2798,7 +2879,7 @@ def verify_rerun(factory: Path, outcomes, state, number: int):
     pr = d.get("number")
     if d.get("state") != "OPEN" or not head or rerun_head(outcomes, number) == head:
         return ""
-    bodies = [c.get("body") or "" for c in d.get("comments") or []]
+    bodies = [unmark(c.get("body")) for c in d.get("comments") or []]
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
     if not MISMATCH_RE.search(evidence) or not first_line_has(evidence, head[:7]):
         return ""
@@ -2840,7 +2921,7 @@ def verify_rerun(factory: Path, outcomes, state, number: int):
         "還是不一致才停下來等你看差異圖。同一個 head 只重跑一次。\n\n"
         + (f"第一次的證據搬到 `{first.relative_to(factory).as_posix()}/`。\n" if first.is_dir() else ""),
         encoding="utf-8")
-    subprocess.run(["gh", "issue", "comment", str(number), "--body-file", str(path)],
+    subprocess.run(station_marked(["gh", "issue", "comment", str(number), "--body-file", str(path)]),
                    cwd=factory, capture_output=True, text=True)
     return f"兩次比對不一致，第一次。換回 {back}，下一次重排重派驗證站"
 
@@ -2930,7 +3011,7 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
     if done.returncode != 0:
         return None, ""
     d = json.loads(done.stdout)
-    bodies = [c.get("body") or "" for c in d.get("comments") or []]
+    bodies = [unmark(c.get("body")) for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
     why = mismatch_reason(factory, d.get("number") or "", evidence, d.get("headRefOid") or "", outcomes, number)
@@ -3024,7 +3105,7 @@ def hold_review(factory: Path, outcomes, number: int, label: str):
         f"派工：審查站寫好風險說明了（`{label}`，`{head[:7]}`），等你看。\n\n"
         f"- 可以往下走：在這一筆任務貼 `{seen}`。派工會派驗證站，並撕掉它。\n"
         f"- 要改：把 `{label}` 換成 `fac-ready`，並在 PR 上寫要改什麼。\n", encoding="utf-8")
-    done = subprocess.run(["gh", "issue", "comment", key, "--body-file", str(path)],
+    done = subprocess.run(station_marked(["gh", "issue", "comment", key, "--body-file", str(path)]),
                           cwd=factory, capture_output=True, text=True)
     if done.returncode == 0:
         mine["asked"] = head
@@ -3047,7 +3128,7 @@ def risk_mismatch(factory: Path, number: int):
     head = d.get("headRefOid") or ""
     if not head:
         return None
-    bodies = [c.get("body") or "" for c in d.get("comments") or []]
+    bodies = [unmark(c.get("body")) for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     if first_line_has(risk, head):
         return None
@@ -3168,8 +3249,8 @@ def guard_gate_labels(factory: Path, conf, number: int, before, prefix=""):
     if shift == "unclear":
         return note
     subprocess.run(
-        ["gh", "issue", "comment", str(number), "--body",
-         f"{note}\n\n工人不能改自己的關卡。是你改的話，現在再貼一次。"],
+        station_marked(["gh", "issue", "comment", str(number), "--body",
+         f"{note}\n\n工人不能改自己的關卡。是你改的話，現在再貼一次。"]),
         cwd=factory, capture_output=True, text=True)
     return ""
 
@@ -3200,8 +3281,8 @@ def gate_hold(factory: Path, state, number: int, note: str, prefix=""):
            else "要停在哪就貼那個模式的標籤，再讓任務往下走。")
     print(f"{prefix}       分不出關卡是收緊還是放鬆。" + (f"換成 {STOPPED_LABEL}，等廠主" if back else "留言等廠主"))
     subprocess.run(
-        ["gh", "issue", "comment", str(number), "--body",
-         f"{note}\n\n分不出是收緊還是放鬆，所以不照預設往下走。{how}"],
+        station_marked(["gh", "issue", "comment", str(number), "--body",
+         f"{note}\n\n分不出是收緊還是放鬆，所以不照預設往下走。{how}"]),
         cwd=factory, capture_output=True, text=True)
 
 
@@ -3270,7 +3351,7 @@ def send_to_implement(factory: Path, outcomes, held, number: int, head: str, rea
     done = gh_edit(factory, number, ["--remove-label", label, "--add-label", "fac-ready"])
     if done.returncode != 0:
         return "stop", f"{reason}。要退回實作，但換不了標籤：{done.stderr.strip()[-200:]}"
-    subprocess.run(["gh", "issue", "comment", str(number), "--body-file", str(path)],
+    subprocess.run(station_marked(["gh", "issue", "comment", str(number), "--body-file", str(path)]),
                    cwd=factory, capture_output=True, text=True)
     held.setdefault(str(number), {}).update(
         {"reworked": head, "reason": None, "back": reason, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
@@ -3625,11 +3706,38 @@ def autopilot_source(ap):
     return c.get("quote", "").strip(), f"factory.json 的 dispatch.autopilot（{c.get('source', '').strip() or '出處沒寫'}）"
 
 
-def basis_rows(ap):
-    quote, source = autopilot_source(ap)
+AUTOPILOT_SETTING = "factory.json 的 dispatch.autopilot"
+
+
+def owner_quote(quote: str, where: str) -> str:
+    """廠主的原話寫成引用，最後一行標出說話者與出處（腳手架 #310）。控制台照最後一行畫成「廠主說」。"""
+    lines = [f"> {l}" if l.strip() else ">" for l in quote.strip().splitlines()]
+    return "\n".join(lines + [">", f"> —— 廠主，{where}"]) + "\n"
+
+
+def basis_quote(ap) -> str:
+    """設定背後的那一句原話，寫成引用。關卡設定沒有原話，回空字串。"""
+    quote, _ = autopilot_source(ap)
     if quote is None:
-        return f"| 依據 | 關卡設定。{source} |\n"
-    return f"| 廠主原話 | {quote} |\n| 出處 | {source} |\n"
+        return ""
+    where = ((ap.get("confirmed") or {}).get("source") or "").strip() or "出處沒寫"
+    return "廠主原話（開這個設定時說的，不是對這一筆）：\n\n" + owner_quote(quote, where)
+
+
+def basis_setting(ap) -> str:
+    """依據永遠寫成關卡設定：autopilot 的原話是開設定時說的，不是對這一筆說的（腳手架 #312）。"""
+    quote, source = autopilot_source(ap)
+    return source if quote is None else AUTOPILOT_SETTING
+
+
+def basis_note(ap) -> str:
+    """寫給工人看的依據：一行依據，有原話再加引用。"""
+    q = basis_quote(ap)
+    return f"依據：關卡設定。{basis_setting(ap)}\n" + (f"\n{q}" if q else "")
+
+
+def basis_rows(ap):
+    return f"| 依據 | 關卡設定。{basis_setting(ap)} |\n"
 
 
 def autopilot_preapprove(factory: Path, ap, number: int, stage: str = "all"):
@@ -3639,7 +3747,10 @@ def autopilot_preapprove(factory: Path, ap, number: int, stage: str = "all"):
     if loc is None:
         return False
     quote, source = autopilot_source(ap)
-    basis = ["--setting", source] if quote is None else ["--quote", quote, "--source", source]
+    # autopilot 也走「依關卡設定」：原話是開 autopilot 時說的，不是對這一筆說的（腳手架 #312）。
+    where = ((ap.get("confirmed") or {}).get("source") or "").strip() or "出處沒寫"
+    basis = ["--setting", source] if quote is None else \
+        ["--setting", AUTOPILOT_SETTING, "--quote", quote, "--source", where]
     done = subprocess.run(
         [str(factory / ".factory" / "approve-spec.sh"), loc[1], stage, *basis],
         cwd=factory, capture_output=True, text=True,
@@ -3928,7 +4039,7 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
     ticked = autopilot_unticked(factory, outcomes, held, number, d)
     if ticked:
         return ticked
-    bodies = [c.get("body") or "" for c in d.get("comments") or []]
+    bodies = [unmark(c.get("body")) for c in d.get("comments") or []]
     risk = next((b for b in reversed(bodies) if b.startswith(RISK_HEAD)), "")
     evidence = next((b for b in reversed(bodies) if b.startswith(EVIDENCE_HEAD)), "")
     why = mismatch_reason(factory, d.get("number") or "", evidence, head_full, outcomes, number)
@@ -3995,6 +4106,7 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
     body = (f"派工：autopilot {'把' if queued else '合併了'} `{head}`{'排進 merge queue' if queued else ''}。\n\n"
             f"| | |\n|---|---|\n| 落在哪一格 | {cell} |\n| CI | 全綠 |\n"
             f"| 證據 | {seen_note} |\n{basis_rows(ap)}\n"
+            + (f"{basis_quote(ap)}\n" if basis_quote(ap) else "") +
             "這一筆沒有人在驗證關卡上看過。"
             + ("沒有畫面的子任務也要停下來看，開任務時在子任務自己貼模式標籤。" if ap.get("no_screen") else
                "要停下來看，把 factory.json 的 dispatch.gates.verify 改成 stop，或在任務上換一張模式標籤。"
@@ -4003,7 +4115,7 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
     tmp.mkdir(parents=True, exist_ok=True)
     path = tmp / f"autopilot-{number}.md"
     path.write_text(body, encoding="utf-8")
-    subprocess.run(["gh", "pr", "comment", pr, "--body-file", str(path)],
+    subprocess.run(station_marked(["gh", "pr", "comment", pr, "--body-file", str(path)]),
                    cwd=factory, capture_output=True, text=True)
     if queued:
         return "wait", f"排進 merge queue 了（{cell}）"
@@ -4111,7 +4223,7 @@ def merge_spec_prs(factory: Path, outcomes):
         path = tmp / f"spec-pr-{number}.md"
         path.write_text(f"派工：規格 PR #{d['number']} 沒有合併，等你。\n\n理由：{why}\n\n"
                         "子任務要等它合併才開工 —— 它們從預設分支讀規格（腳手架 #172）。\n", encoding="utf-8")
-        subprocess.run(["gh", "issue", "comment", number, "--body-file", str(path)],
+        subprocess.run(station_marked(["gh", "issue", "comment", number, "--body-file", str(path)]),
                        cwd=factory, capture_output=True, text=True)
     if changed:
         save_json(factory, OUTCOME_FILE, outcomes)
@@ -4148,7 +4260,7 @@ def autopilot_hold(factory: Path, outcomes, number: int, reason: str, who: str =
     tmp.mkdir(parents=True, exist_ok=True)
     path = tmp / f"autopilot-{number}.md"
     path.write_text(f"派工：{who}，等你。\n\n理由：{reason}\n", encoding="utf-8")
-    subprocess.run(["gh", "issue", "comment", key, "--body-file", str(path)],
+    subprocess.run(station_marked(["gh", "issue", "comment", key, "--body-file", str(path)]),
                    cwd=factory, capture_output=True, text=True)
     held.setdefault(key, {}).update(
         {"reason": reason, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
