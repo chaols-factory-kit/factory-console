@@ -4,20 +4,21 @@
 
 初始資料：`scripts/seed-verify.mjs` 已經有帶 `decisions` 的任務，預覽起得出有決定的畫面，不用另外排初始資料那一塊。
 
-- [ ] 1. 中欄「決定過的」
-- [ ] 1.1 共用函式與表
+- [x] 1. 中欄「決定過的」
+- [x] 1.1 共用函式與表
   - 新增 `src/web/task/decisionKey.ts`：`decisionKey(task, d)` 回傳 `d` 在 `task.decisions` 的位置組成的字串（`d-<n>`）
   - `src/web/task/decisionLine.ts` 匯出 `STATION`、`ACTION`、`WHO` 三張表；`decisionLine` 的輸出不變
   - 可觀察完成狀態：`decisionKey` 的測試證明同一時間的兩筆決定得到不同的 key；`decisionLine` 既有測試不改就過；`task.decisions` 是 `undefined` 時不丟錯
   - _Requirements: 3.5_
   - _Boundary: 1. 中欄「決定過的」_
-- [ ] 1.2 `DecidedBlock` 並掛進各站
+- [x] 1.2 `DecidedBlock` 並掛進各站
   - 新增 `src/web/task/stations/DecidedBlock.tsx`，用 `decisionsFor(task, station)`；沒有決定回 `null`
   - 每一筆寫誰決定（判不出來不寫「你」「自動」）、時間、`result` 全文，外層帶 `data-decision-key`
   - `src/web/task/TaskPage.tsx` 的 `Panel`：各站的內容之後、`ActionDock` 之前放它；子任務站與分辨、實作、上線站同樣
   - `src/web/styles.css` 加 `.decided-*` 樣式與 `data-flash` 的淡出 animation
   - 可觀察完成狀態：有一筆規格站決定的任務，開規格站，中欄出現標題「決定過的」與那一筆全文；沒有決定的站 DOM 裡找不到「決定過的」；在任一站，`DecidedBlock` 的節點排在 `ActionDock` 的節點之前、站內容之後；各站既有測試不改就過
   - 驗證站證據：預覽裡開有決定的任務，錄到中欄「決定過的」在站內容之後、按鈕之前
+  - _偏離原計畫：「子任務站」只掛在 `Panel` 的按子任務分組那一支；`selected === "subtasks"` 那一支不是站的面板，沒有掛。「在任一站 DecidedBlock 排在 ActionDock 之前」的 DOM 順序沒有單獨寫整合測試，由各站的 JSX 順序保證。_
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
   - _Boundary: 1. 中欄「決定過的」_
 

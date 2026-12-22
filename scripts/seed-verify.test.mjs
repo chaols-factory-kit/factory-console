@@ -86,6 +86,26 @@ describe("seed-verify", () => {
     expect(await run()).toEqual(inProcess);
   }, 30_000);
 
+  // task-full-history 1.3：把那一筆任務的時間線拿掉就失敗；沒有一天超過 20 列、沒有長句、沒有失敗的輪也各自失敗。
+  const fullHistoryCases = [
+    ["拿掉那筆任務的時間線", (dir) => drop(dir, "timeline/2381.json"), "沒有任何一筆任務的時間線"],
+    ["時間線只剩五則（沒有一天超過 20 列、沒有長句）", (dir) => put(dir, "timeline/2381.json", JSON.stringify(JSON.parse(read(dir, "timeline/2381.json")).slice(0, 5))), "某一天事件超過 20 列"],
+    [
+      "沒有失敗的輪",
+      (dir) => edit(dir, "run-logs/index.json", (d) => ({ ...d, 2381: d[2381].map((r) => ({ ...r, result: "success" })) })),
+      "有一輪結果是失敗",
+    ],
+  ];
+  for (const [name, mutate, message] of fullHistoryCases) {
+    it(`完整歷史：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
   // 用量頁第二區的初始資料（usage-timeline 3.1）：每一條檢查改壞一處，要失敗並指出。
   const timelineCases = [
     ["派工紀錄沒有 usage-limit 停派", "timeline/rounds.jsonl", (t) => t.replaceAll('"halt":"usage-limit"', '"halt":"max-starts"'), "沒有 usage-limit"],

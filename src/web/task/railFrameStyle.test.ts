@@ -44,6 +44,21 @@ describe("右欄外框與捲動", () => {
     expect(body).toMatch(/color:\s*var\(--mantine-color-dimmed\)/);
   });
 
+  it("文字三層與換行的 class", () => {
+    expect(bodyOf(".info-rail")).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(bodyOf(".info-rail")).toMatch(/min-width:\s*0/);
+    expect(bodyOf(".info-one")).toMatch(/white-space:\s*nowrap/);
+    expect(bodyOf(".info-one")).toMatch(/text-overflow:\s*ellipsis/);
+    expect(bodyOf(".info-two")).toMatch(/-webkit-line-clamp:\s*2/);
+    expect(bodyOf(".info-nowrap")).toMatch(/tabular-nums/);
+    expect(bodyOf(".info-bold")).toMatch(/font-size:\s*14px/);
+    expect(bodyOf(".info-bold")).toMatch(/font-weight:\s*600/);
+    expect(bodyOf(".info-muted")).toMatch(/color:\s*var\(--mantine-color-dimmed\)/);
+    for (const s of [".info-rail", ".info-muted", ".info-bold", ".info-one", ".info-two", ".info-nowrap"]) {
+      expect(bodyOf(s)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    }
+  });
+
   it("區塊之間只有上緣一條細線，不畫框", () => {
     const body = bodyOf(".info-rail > section + section");
     expect(body).toMatch(/border-top:/);
