@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>實作、審查、驗證中欄：正在跑放執行紀錄</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--red:light-dark(#c92a2a,#ff8787)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.9 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+button{font:inherit;color:inherit}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:2px 10px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;cursor:pointer}
+.seg [aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
+main{max-width:760px;margin:16px auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:28px 24px 40px}
+h2{font-size:21px;line-height:1.5;margin:1.2em 0 .4em}
+p{margin:0 0 1.1em}
+.dim{color:var(--dim)}
+.kw{display:inline;padding:1px 6px;margin:0 2px;border:1px solid var(--line);border-radius:999px;background:var(--soft);white-space:nowrap}
+.log{border:1px solid var(--line);border-radius:6px;max-height:420px;overflow:auto}
+.step{display:grid;grid-template-columns:1fr 7em;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.6}
+.step:last-child{border-bottom:0}
+.step code{display:block;font-size:14px;overflow-wrap:anywhere}
+.step .side{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.new{background:light-dark(#e7f1fb,#25323f)}
+.empty{border:1px dashed var(--line);border-radius:6px;padding:12px;color:var(--dim)}
+.pr{border-top:1px solid var(--line);margin-top:1.6em;padding-top:.4em}
+.pr .line{display:flex;gap:12px;flex-wrap:wrap}
+</style></head><body>
+<header>
+<h1>實作、審查、驗證三站：正在跑時中欄放執行紀錄（方案：假資料，按鈕切情境）</h1>
+<div class="seg" id="seg"></div>
+</header>
+<main id="c"></main>
+<script>{
+const kw=n=>`<span class="kw">${n}</span>`;
+const one=(n,t,fresh)=>`<div class="step${fresh?' new':''}"><div><b>${n}</b><code>${t}</code></div><div class="side">1.2k</div></div>`;
+const calls=[["讀","SPEC.md"],["指令","git diff origin/main...HEAD --stat"],["寫","src/web/task/stations/Implement.tsx"],["指令","npm test"],["讀","docs/design-system.md"],["指令","gh pr create --title x --body-file .factory/tmp/body.md"]];
+const mk=(n)=>Array.from({length:n},(_,i)=>{const [a,b]=calls[i%calls.length];const long=i%7===3?b+" "+"--very-long-argument-".repeat(6):b;return one(a,(i+1)+" "+long,i>=n-2)}).join("");
+const head=(s)=>`<p class="dim">${kw(s)}這一輪正在跑。到目前為止用了 18.2k token。</p>`;
+const log=(n)=>`<h2>這一輪的執行紀錄</h2>`+(n===0?`<div class="empty">這一輪還沒有動作。工人起來之後，動作會一行一行接在這裡。</div>`:`<div class="log">${mk(n)}</div><p class="dim">每 5 秒接上新的動作。藍底是剛接上的。清單固定高度，在框裡捲動。</p>`);
+const pr=`<div class="pr"><div class="line"><a href="#">PR #2301</a><span>未合併</span><span>CI 跑完</span></div><p>說明全文（原本的內容，照舊放在執行紀錄下面）。</p></div>`;
+const V=[
+["實作・沒有 PR・跑了一下",head("實作站")+log(5)],
+["實作・還沒有動作",head("實作站")+log(0)],
+["實作・動作很多（300）",head("實作站")+log(300)],
+["實作・已有 PR（退回重做）",head("實作站")+log(5)+pr],
+["審查・正在跑",head("審查站")+log(5)+pr],
+["驗證・正在跑",head("驗證站")+log(5)+pr],
+["讀取中",head("實作站")+`<h2>這一輪的執行紀錄</h2><div class="empty" role="status">讀取中</div>`],
+["讀取失敗",head("實作站")+`<h2>這一輪的執行紀錄</h2><p role="alert" style="color:var(--red)">讀取失敗：連不上。5 秒後再試。</p>`],
+["沒在跑・沒有 PR（「沒有 PR」那一行拿掉）",`<p class="dim">${kw("審查站")}還沒有東西可看。</p>`]
+];
+const seg=document.getElementById("seg"),c=document.getElementById("c");
+seg.innerHTML=V.map((v,i)=>`<button type="button" data-i="${i}">${v[0]}</button>`).join("");
+const show=i=>{c.innerHTML=V[i][1];for(const b of seg.children)b.setAttribute("aria-pressed",b.dataset.i==i)};
+seg.onclick=e=>{if(e.target.dataset.i!=null)show(+e.target.dataset.i)};show(0);
+}</script></body></html>
