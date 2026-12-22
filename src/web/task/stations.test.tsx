@@ -858,6 +858,8 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
         const log = logOf(host)!;
         expect(log).not.toBeNull();
         expect(log.textContent).toContain("CONTEXT.md");
+        // 審查站是 stepper：沒有風險說明時只有執行紀錄那一步，沒有「下面的內容」。
+        if (name === "審查") return;
         // 實作站的 PR 在 stepper 的最後一步，標題在執行紀錄那一步之後。
         const below = name === "實作" ? [...host.querySelectorAll("[data-stepper-title]")].at(-1)! : host.querySelector('[data-pull], [data-block="implement-pull"]')!;
         expect(below).not.toBeNull();
