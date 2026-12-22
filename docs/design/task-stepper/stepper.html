@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>任務頁中欄：每一站照歷史排的 stepper</title>
+<meta name="claude:search" content="任務頁每一站的中欄照歷史順序排成 stepper 的畫面稿：分辨、規格、實作、審查、驗證、上線，用真實任務資料。Task page middle column as a per-station history stepper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--red:light-dark(#c92a2a,#ff8787)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.9 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.grp b{font-size:14px;color:var(--dim);width:9em}
+.seg button{padding:2px 10px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;cursor:pointer}
+.seg [aria-pressed=true],.go{background:var(--blue)!important;color:var(--on)!important;border-color:var(--blue)!important}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr) 240px;gap:16px;max-width:1240px;margin:16px auto;padding:0 16px}
+.rail{background:var(--bg);border:1px dashed var(--line);border-radius:6px;padding:12px;font-size:14px;line-height:1.7;color:var(--dim)}
+.rail h3{font-size:13px;margin:0 0 6px;font-weight:600}
+.rail ol{list-style:none;margin:0;padding:0}.rail li{padding:4px 6px;border-radius:4px}
+.rail li.on{background:var(--soft);color:var(--ink);font-weight:600}
+.rail li small{display:block;font-weight:400;color:var(--dim)}
+.rail dl{margin:0 0 10px;display:grid;grid-template-columns:auto 1fr;gap:0 10px}.rail dd{margin:0}
+.rail .hl{color:var(--ink)}
+main{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:28px 24px 40px}
+h2{font-size:21px;line-height:1.5;margin:0 0 .6em}
+h3{font-size:17px;margin:1.4em 0 .4em}
+p{margin:0 0 1.1em}
+pre.route{white-space:pre-wrap;font:inherit;margin:0 0 1.1em}
+textarea{display:block;width:100%;min-height:96px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-bottom:12px}
+.go{border:0;border-radius:6px;padding:4px 18px;min-height:44px;font-weight:700;cursor:pointer}
+label{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px;line-height:1.6;cursor:pointer}
+label:has(:checked){border-color:var(--blue)}
+label small{display:block;color:var(--dim);font-size:15px}
+b.tag{font-size:13px;color:var(--blue);margin-left:8px}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;min-height:44px;color:var(--dim)}
+.dim{color:var(--dim)}
+.lo{border:1px solid var(--line);border-radius:6px;background:none;color:var(--dim);font-size:15px;padding:2px 12px;min-height:40px;cursor:pointer}
+ul.acts{list-style:none;padding:0;margin:0 0 1em;font-size:15px}
+ul.acts li{display:grid;grid-template-columns:4.5em 3.5em 1fr;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+ul.acts code{font-size:14px;overflow-wrap:anywhere}
+ul.acts .bad{color:var(--red)}
+.note{border-left:3px solid var(--blue);padding:4px 12px;margin:0 0 1.1em}
+.note.warn{border-color:var(--red)}
+a{color:var(--blue)}
+.kw{display:inline;padding:1px 6px 1px 5px;margin:0 2px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:inherit;line-height:inherit;white-space:nowrap;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.kw svg{width:1em;height:1em;vertical-align:-.125em;margin-right:3px}
+.go svg{width:16px;height:16px;flex:none}
+.go{display:inline-flex;align-items:center;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 1.1em}
+.btns button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:9em;min-height:44px;padding:4px 12px;border-radius:6px;font-size:16px;cursor:pointer}
+.btns .go{border:1px solid var(--blue)}
+.btns .lo{border:1px solid var(--line);background:none;color:var(--ink)}
+footer{text-align:center;font-size:14px;color:var(--dim);padding:0 16px 24px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}.rail{order:2}}
+
+ol.steps{list-style:none;margin:0;padding:0}
+ol.steps>li{position:relative;padding-left:40px}
+ol.steps>li::before{content:"";position:absolute;left:13px;top:30px;bottom:-6px;width:2px;background:var(--line)}
+ol.steps>li:last-child::before{display:none}
+.dot{position:absolute;left:0;top:7px;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;color:var(--dim)}
+.dot svg{width:16px;height:16px}
+li.done .dot{border-color:var(--blue);color:var(--blue)}
+li.now .dot{border-color:var(--blue);background:var(--blue);color:var(--on)}
+ol.steps details{margin:0;border:0;padding:0 0 12px}
+ol.steps summary{min-height:44px;display:flex;align-items:center;color:var(--ink);font-weight:600;font-size:18px;list-style:none}
+ol.steps summary::-webkit-details-marker{display:none}
+ol.steps summary::after{content:"";margin-left:8px;width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(-45deg);transition:transform .15s}
+ol.steps details[open] summary::after{transform:rotate(45deg)}
+li.now summary{color:var(--blue)}
+.body{padding:4px 0 8px}
+.cmt{border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-size:15px;line-height:1.7}
+.cmt h4{margin:0 0 4px;font-size:15px}
+.cmt p{margin:0 0 .5em}
+ol.steps>li.round{padding-left:0}ol.steps>li.round::before{display:none}
+.round{margin:8px 0 8px 40px;font-size:14px;color:var(--dim);border-top:1px dashed var(--line);padding-top:6px}
+blockquote{margin:0 0 1em;padding:4px 12px;border-left:3px solid var(--blue);background:var(--soft)}
+table{border-collapse:collapse;font-size:15px;line-height:1.6;margin:0 0 1em}td,th{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+</style></head><body>
+<header>
+<h1>任務頁中欄：每一站照歷史排</h1>
+<div class="grp seg" id="stations"><b>哪一站</b></div>
+<div class="grp seg" id="cases"><b>哪一筆任務</b></div>
+<div class="grp seg" id="seg"><b>停在哪個時間點</b></div>
+</header>
+<div class="cols">
+<aside class="rail" id="left"></aside>
+<main><ol class="steps" id="c"></ol></main>
+<aside class="rail" id="right"><h3>右欄（不改）</h3><p>執行紀錄、標籤經過照舊留著。</p></aside>
+</div>
+<footer>只有中間那一欄是這次要改的。內容是 #2468、#2323、#1578、#2470 的真實資料，時間是台北時間。上面的按鈕只用來切換站、任務與時間點，不是產品的一部分。</footer>
+<script>{
+const ACTS={"2470-0": [["23:16:35", "開始", "模型 claude-sonnet-5-5"], ["23:16:37", "載入", "skill  fac-triage"], ["23:16:38", "跑", "gh issue view 2470 --comments --json title,body,labels,comments,state"], ["23:16:38", "讀", "/home/ucnsa/orca/factory-console/CONTEXT.md"], ["23:16:38", "找", "Glob .factory/tmp/*2470*"], ["23:16:40", "跑", "gh issue view 2470 --json title,body,labels,state,comments"], ["23:16:40", "讀", "/home/ucnsa/orca/factory-console/.factory/tmp/suggest-2470.md"], ["23:16:43", "跑", "gh issue list --state open --search \"cursor 游標 按鈕\" --json number,title --limit 20"], ["23:16:43", "跑", "gh label list --search fac-sev --json name"], ["23:16:47", "寫", "/home/ucnsa/orca/factory-console/.factory/tmp/route-2470.md"], ["23:16:49", "跑", "gh issue edit 2470 --remove-label fac-triage --add-label fac-ready --add-label fac-kind-copy --add-label fac-s"], ["23:16:49", "跑", "gh issue comment 2470 --body-file .factory/tmp/route-2470.md"], ["23:16:55", "結束", "success，13 輪，20 秒，輸入 16 + 快取 351891，輸出 1400 token"]], "2470-1": [["23:17:58", "開始", "模型 claude-sonnet-5-5"], ["23:17:59", "載入", "skill  fac-implement"], ["23:18:00", "跑", "gh issue view 2470 --comments"], ["23:18:00", "找", "Glob .factory/tmp/*"], ["23:18:03", "跑", "gh issue view 2470 --json title,body,labels"], ["23:18:05", "找", "Grep cursor"], ["23:18:05", "讀", "/home/ucnsa/orca/.worktrees/task-2470/.factory/checks.json"], ["23:18:07", "找", "Grep cursor|^button|button\\s*\\{|button,"], ["23:18:09", "找", "Grep ^(button|\\*|:root|body)[^{]*\\{|:disabled|not-allowed"], ["23:18:11", "找", "Grep 判定不做"], ["23:18:12", "讀", "/home/ucnsa/orca/.worktrees/task-2470/src/web/styles.css"], ["23:18:13", "讀", "/home/ucnsa/orca/.worktrees/task-2470/src/web/task/stations/TriageButtons.tsx"], ["23:18:13", "讀", "/home/ucnsa/orca/.worktrees/task-2470/src/web/styles.css"], ["23:18:15", "找", "Grep MantineProvider|createTheme"], ["23:18:17", "讀", "/home/ucnsa/orca/.worktrees/task-2470/src/web/theme.ts"], ["23:18:17", "找", "Glob src/web/theme*.test.*"], ["23:18:19", "讀", "/home/ucnsa/orca/.worktrees/task-2470/src/web/task/HelpPop.test.tsx"], ["23:18:21", "寫", "/home/ucnsa/orca/.worktrees/task-2470/src/web/theme.test.ts"], ["23:18:21", "跑", "npx vitest run src/web/theme.test.ts"], ["23:18:28", "改", "/home/ucnsa/orca/.worktrees/task-2470/src/web/theme.ts"], ["23:18:28", "跑", "npm test"], ["23:28:31", "讀", "/tmp/claude-1000/-home-ucnsa-orca--worktrees-task-2470/f7b7aba2-64a5-4f46-962e-f41689d67ba4/tasks/brnfjtd4s.ou"], ["23:28:32", "Monitor", "{\"command\": \"ToolSearch\"}"], ["23:28:34", "結束", "success，24 輪，636 秒，輸入 34 + 快取 806112，輸出 3038 token"]], "2470-2": [["23:33:38", "開始", "模型 claude-sonnet-5-5"], ["23:33:40", "找", "Glob docs/update-log/24*.json"], ["23:33:41", "找", "Glob docs/update-log/*.json"], ["23:33:42", "讀", "/home/ucnsa/orca/.worktrees/task-2470/docs/update-log/2382.json"], ["23:33:43", "寫", "/home/ucnsa/orca/.worktrees/task-2470/docs/update-log/2470.json"], ["23:33:45", "寫", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/pr-body.md"], ["23:33:46", "跑", "git add src/web/theme.ts src/web/theme.test.ts docs/update-log/2470.json"], ["23:33:48", "跑", "git commit -m \"按鈕滑上去改成手指游標 (#2470)\" -m \"Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\""], ["23:33:49", "跑", "git push -u origin task/2470"], ["23:33:52", "跑", "gh pr create --title \"按鈕滑上去改成手指游標 (#2470)\" --body-file .factory/tmp/pr-body.md --base main"], ["23:33:56", "跑", "gh issue edit 2470 --remove-label fac-ready --add-label fac-in-pr"], ["23:34:02", "結束", "success，11 輪，24 秒，輸入 22 + 快取 664878，輸出 1639 token"]], "2470-3": [["23:34:27", "開始", "模型 claude-sonnet-5-5"], ["23:34:28", "載入", "skill  fac-review"], ["23:34:30", "找", "Glob .factory/tmp/resumed-2470.md"], ["23:34:30", "跑", "gh issue view 2470 --json title,body,labels"], ["23:34:31", "跑", "gh pr list --state open --search \"2470\" --json number,title,headRefName"], ["23:34:33", "跑", "gh pr diff 2478"], ["23:34:34", "跑", "gh pr view 2478 --json headRefOid --jq .headRefOid[0:7]"], ["23:34:40", "找", "Grep cursor"], ["23:34:40", "找", "Grep cursor"], ["23:34:42", "找", "Grep <button|cursor:"], ["23:34:45", "找", "Grep cursor:"], ["23:34:48", "寫", "/home/ucnsa/orca/factory-console/.factory/tmp/review-2470.md"], ["23:34:49", "跑", "gh pr comment 2478 --body-file .factory/tmp/review-2470.md"], ["23:34:52", "跑", "gh issue edit 2470 --add-label fac-review-clean,fac-sev-notice --remove-label fac-in-pr,fac-sev-normal"], ["23:34:57", "結束", "success，15 輪，30 秒，輸入 22 + 快取 374991，輸出 2377 token"]], "2470-4": [["23:35:17", "開始", "模型 claude-sonnet-5-5"], ["23:35:20", "載入", "skill  fac-verify"], ["23:35:22", "跑", "gh issue view 2470 --json title,body,labels,state"], ["23:35:22", "跑", "gh pr list --search \"2470\" --state all --json number,headRefOid,title,headRefName"], ["23:35:23", "跑", "git rev-parse HEAD"], ["23:35:25", "跑", "git show --stat HEAD"], ["23:35:25", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/contract.json"], ["23:35:27", "跑", "git show HEAD -- src/web/theme.ts src/web/theme.test.ts"], ["23:35:27", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/factory.json"], ["23:35:29", "跑", "find .factory/tmp -maxdepth 1"], ["23:35:30", "找", "Grep 先放著"], ["23:35:31", "找", "Grep 先放著"], ["23:35:31", "跑", ".factory/preview.sh up"], ["23:37:03", "找", "Grep 先放著"], ["23:37:03", "跑", ".factory/preview.sh reset"], ["23:37:06", "找", "Grep \"number\": \\d+, \"title\": \"[^\"]{0,40}\"[^\\n]{0,400}先放著"], ["23:37:09", "寫", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/playwright.config.cjs"], ["23:37:14", "寫", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/cursor.spec.cjs"], ["23:37:15", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-2478/4ff73a2/run1 --update"], ["23:37:34", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/evidence/pr-2478/4ff73a2/run1/cursor-比對：首頁/test-failed-1.png"], ["23:37:34", "找", "Grep data-ready"], ["23:37:38", "改", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/cursor.spec.cjs"], ["23:37:39", "改", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/cursor.spec.cjs"], ["23:37:40", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-2478/4ff73a2/run1 --update"], ["23:38:19", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-2478/4ff73a2/run2"], ["23:38:54", "跑", ".factory/preview.sh down"], ["23:38:59", "寫", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/comment-2478.md"], ["23:39:01", "跑", "gh pr checks 2478"], ["23:39:05", "改", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/comment-2478.md"], ["23:39:07", "跑", "gh pr comment 2478 --body-file .factory/tmp/comment-2478.md"], ["23:39:13", "結束", "success，31 輪，236 秒，輸入 40 + 快取 1194180，輸出 6430 token"]], "2470-5": [["23:40:27", "開始", "模型 claude-sonnet-5-5"], ["23:40:28", "載入", "skill  fac-implement"], ["23:40:30", "跑", "gh issue view 2470 --comments"], ["23:40:30", "找", "Glob .factory/tmp/*"], ["23:40:32", "讀", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/rework.md"], ["23:40:33", "跑", "git show 4ff73a28 --stat"], ["23:40:34", "跑", "git show 4ff73a28 -- src/web"], ["23:40:34", "讀", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/verify/script/cursor.spec.cjs"], ["23:40:37", "找", "Grep cursor"], ["23:40:37", "找", "Glob src/web/**/*.css"], ["23:40:42", "讀", "/home/ucnsa/orca/.worktrees/task-2470/src/web/styles.css"], ["23:40:43", "找", "Grep styles\\.css|readFileSync"], ["23:40:46", "寫", "/home/ucnsa/orca/.worktrees/task-2470/src/web/theme.test.ts"], ["23:40:46", "跑", "npx vitest run src/web/theme.test.ts"], ["23:40:50", "改", "/home/ucnsa/orca/.worktrees/task-2470/src/web/styles.css"], ["23:40:51", "改", "/home/ucnsa/orca/.worktrees/task-2470/src/web/theme.ts"], ["23:40:53", "跑", "npx vitest run src/web/theme.test.ts"], ["23:40:53", "跑", ".factory/preview.sh up"], ["23:41:59", "跑", "npx playwright test --config .factory/tmp/verify/script/playwright.config.cjs --output .factory/tmp/playwright"], ["23:42:03", "找", "Grep playwright test"], ["23:42:05", "跑", "cp .factory/tmp/verify/script/cursor.spec.cjs .factory/tmp/cursor.spec.cjs"], ["23:42:05", "跑", "cp .factory/tmp/verify/script/playwright.config.cjs .factory/tmp/playwright.config.cjs"], ["23:42:07", "讀", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/verify/script/playwright.config.cjs"], ["23:42:08", "寫", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/playwright.config.cjs"], ["23:42:10", "寫", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/cursor.spec.cjs"], ["23:42:11", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/tmp/playwright-out"], ["23:42:45", "跑", ".factory/preview.sh down"], ["23:42:46", "跑", "npx vitest run src/web"], ["23:42:46", "跑", "git status --short"], ["23:47:47", "跑", "git add src/web/styles.css src/web/theme.test.ts src/web/theme.ts"], ["23:47:49", "寫", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/commit-msg.txt"], ["23:47:51", "跑", "git commit -F .factory/tmp/commit-msg.txt"], ["23:47:51", "跑", "git push"], ["23:47:57", "寫", "/home/ucnsa/orca/.worktrees/task-2470/.factory/tmp/pr-comment.md"], ["23:47:58", "跑", "gh pr comment 2478 --body-file .factory/tmp/pr-comment.md"], ["23:47:59", "跑", "gh issue edit 2470 --remove-label fac-ready --add-label fac-in-pr"], ["23:48:08", "結束", "success，37 輪，461 秒，輸入 48 + 快取 1255720，輸出 5824 token"]], "2470-6": [["23:50:41", "開始", "模型 claude-sonnet-5-5"], ["23:50:43", "結束", "success，1 輪，2 秒，輸入 4 + 快取 65176，輸出 250 token"]], "2470-7": [["23:51:01", "開始", "模型 claude-sonnet-5-5"], ["23:51:02", "載入", "skill  fac-review"], ["23:51:03", "跑", "ls .factory/tmp"], ["23:51:04", "跑", "gh issue view 2470 --json title,body,labels,state"], ["23:51:04", "跑", "gh pr list --state all --search \"2470 in:title,body\" --json number,title,headRefName,state"], ["23:51:07", "跑", "gh pr diff 2478"], ["23:51:07", "跑", "gh pr view 2478 --json headRefOid --jq .headRefOid[0:7]"], ["23:51:12", "寫", "/home/ucnsa/orca/factory-console/.factory/tmp/review-2470.md"], ["23:51:14", "跑", "gh pr comment 2478 --body-file .factory/tmp/review-2470.md"], ["23:51:17", "跑", "gh issue edit 2470 --add-label fac-review-clean --remove-label fac-in-pr"], ["23:51:21", "結束", "success，11 輪，21 秒，輸入 16 + 快取 250451，輸出 1238 token"]], "2470-8": [["23:51:37", "開始", "模型 claude-sonnet-5-5"], ["23:51:39", "載入", "skill  fac-verify"], ["23:51:42", "跑", "gh pr list --search \"2470\" --state open --json number,headRefName,headRefOid,title"], ["23:51:42", "找", "Glob .factory/tmp/*"], ["23:51:43", "跑", "git diff origin/main...HEAD --stat"], ["23:51:45", "跑", "git diff origin/main...HEAD -- src/web"], ["23:51:45", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/contract.json"], ["23:51:46", "找", "Grep \"browser\""], ["23:51:48", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/docs/evidence-article.md"], ["23:51:49", "跑", "gh issue view 2470 --json title,body,labels --jq '.title,.body,[.labels[].name]'"], ["23:51:49", "跑", "git rev-parse HEAD"], ["23:51:52", "跑", "gh pr view 2478 --json comments --jq '.comments[-1].body'"], ["23:51:52", "跑", ".factory/preview.sh up"], ["23:53:09", "跑", ".factory/preview.sh reset"], ["23:53:10", "找", "Grep 先放著|判定不做"], ["23:53:13", "找", "Grep 先放著，等廠主說開始"], ["23:53:14", "找", "Grep 先放著，等廠主說開始"], ["23:53:16", "找", "Grep 先放著，等廠主說開始"], ["23:53:17", "跑", "grep -o \"\\\"number\\\": [0-9]*, \\\"title\\\": \\\"[^\\\"]*\\\", \\\"body\\\": \\\"先放著\" seed/issues.json"], ["23:53:21", "寫", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/playwright.config.cjs"], ["23:53:27", "寫", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/cursor.spec.cjs"], ["23:53:28", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-2478/23feac9/run1 --update"], ["23:53:53", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/evidence/pr-2478/23feac9/run1/cursor-比對-desktop/test-failed-1"], ["23:53:55", "找", "Grep data-ready"], ["23:53:58", "跑", "sed -i \"s/toBeVisible();/toBeVisible({ timeout: 30000 });/\" .factory/tmp/cursor.spec.cjs"], ["23:54:00", "改", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/cursor.spec.cjs"], ["23:54:02", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-2478/23feac9/run1 --update"], ["23:54:34", "跑", ".factory/preview.sh reset"], ["23:54:39", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-2478/23feac9/run2"], ["23:54:39", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/evidence/pr-2478/23feac9/shots/cursor-values.json"], ["23:54:40", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/evidence/pr-2478/23feac9/shots/triage-buttons-desktop.png"], ["23:55:13", "跑", "grep -o \"\\\"number\\\": [0-9]*, \\\"title\\\": \\\"範例：[^\\\"]*待裁決[^\\\"]*\\\"\" seed/issues.json"], ["23:55:18", "寫", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/disabled.spec.cjs"], ["23:55:20", "跑", "playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence/pr-2478/23feac9/run1b disable"], ["23:55:20", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/evidence/pr-2478/23feac9/shots/cursor-values-309.json"], ["23:55:35", "讀", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/evidence/pr-2478/23feac9/shots/disabled-buttons-desktop.png"], ["23:55:35", "跑", ".factory/preview.sh down"], ["23:55:35", "跑", "gh pr checks 2478"], ["23:55:35", "跑", "find .factory/evidence/pr-2478/23feac9 -name \"*.webm\""], ["23:55:47", "寫", "/home/ucnsa/orca/.worktrees/verify-2470/.factory/tmp/evidence-2478.md"], ["23:55:49", "跑", "gh pr comment 2478 --body-file .factory/tmp/evidence-2478.md"], ["23:55:49", "跑", "gh issue edit 2470 --remove-label fac-review-clean --add-label fac-evidence"], ["23:55:57", "結束", "success，43 輪，259 秒，輸入 54 + 快取 1726060，輸出 8744 token"]], "2470-9": [["00:02:34", "開始", "模型 claude-sonnet-5-5"], ["00:02:35", "載入", "skill  fac-ship"], ["00:02:36", "跑", "ls .factory/tmp/resumed-2470.md"], ["00:02:37", "跑", "gh pr view task/2470 --json number,state,mergedAt,mergeCommit,headRefOid,statusCheckRollup"], ["00:02:37", "找", "Grep 部署"], ["00:02:40", "跑", "gh issue view 2470 --json state,labels --jq '{state,labels:[.labels[].name]}'"], ["00:02:40", "跑", "gh pr view 2478 --json comments --jq '.comments[] | {createdAt, head: (.body | split(\"\\n\") | .[0:3] | join(\" |"], ["00:02:43", "跑", "python3 .factory/deploy-wait.py 9cf58d4df7b40493f2ba7702e2d6d8aa1da3cd8c --issue 2470"], ["00:02:44", "跑", "gh issue close 2470"], ["00:02:47", "跑", "gh issue edit 2470 --remove-label fac-evidence"], ["00:02:53", "結束", "success，11 輪，19 秒，輸入 16 + 快取 245308，輸出 1200 token"]], "2468-0": [["23:17:58", "開始", "模型 claude-sonnet-5-5"], ["23:17:59", "載入", "skill  fac-triage"], ["23:18:00", "跑", "gh issue view 2468 --comments"], ["23:18:00", "找", "Glob .factory/tmp/*2468*"], ["23:18:01", "讀", "/home/ucnsa/orca/factory-console/CONTEXT.md"], ["23:18:04", "跑", "gh issue view 2468 --json title,body,labels,state,comments --jq '{title,body,state,labels:[.labels[].name],com"], ["23:18:07", "跑", "gh label list --search fac-sev --json name --jq '.[].name'"], ["23:18:10", "寫", "/home/ucnsa/orca/factory-console/.factory/tmp/triage-2468.md"], ["23:18:12", "寫", "/home/ucnsa/orca/factory-console/.factory/tmp/triage-2468.md"], ["23:18:13", "跑", "gh issue comment 2468 --body-file .factory/tmp/triage-2468.md"], ["23:18:13", "跑", "gh issue edit 2468 --add-label fac-needs-spec,fac-sev-normal --remove-label fac-triage"], ["23:18:19", "結束", "success，12 輪，22 秒，輸入 18 + 快取 419232，輸出 1597 token"]], "2468-1": [["23:18:37", "開始", "模型 claude-sonnet-5-5"], ["23:18:38", "載入", "skill  fac-spec"], ["23:18:40", "跑", "gh issue view 2468 --json title,body,labels,comments"], ["23:18:40", "找", "Glob specs/*/spec.json"], ["23:18:41", "找", "Glob .factory/tmp/*"], ["23:18:43", "找", "Grep \"issue\": (2468|2137)\\b"], ["23:18:44", "找", "Grep action-dock"], ["23:18:44", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/.factory/contract.json"], ["23:18:46", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/src/web/task/ActionDock.tsx"], ["23:18:46", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/src/web/styles.css"], ["23:18:47", "找", "Grep toc-fab|float-toc|outline"], ["23:18:49", "找", "Grep 要選一個"], ["23:18:50", "找", "Grep z-index: 5|toc"], ["23:18:50", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/specs/question-layout/spec.json"], ["23:18:52", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/src/web/actions/Triage.tsx"], ["23:18:53", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/src/web/styles.css"], ["23:18:53", "找", "Grep ActionDock|AnswerBar|answer-bar"], ["23:18:56", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/src/web/task/TaskPage.tsx"], ["23:18:56", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/src/web/actions/AnswerBar.tsx"], ["23:19:00", "找", "Grep ^#{1,3}"], ["23:19:01", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/docs/design-system.md"], ["23:19:06", "找", "Grep reading-toc-float|reading-toc-button"], ["23:19:19", "寫", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/ui/plan-a.html"], ["23:19:20", "寫", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/spec.json"], ["23:19:33", "寫", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/requirements.md"], ["23:19:35", "跑", ".factory/push-spec.sh dock-too-tall"], ["23:19:44", "結束", "success，27 輪，67 秒，輸入 28 + 快取 909888，輸出 8136 token"]], "2468-2": [["23:44:10", "開始", "模型 claude-sonnet-5-5"], ["23:44:11", "載入", "skill  fac-spec"], ["23:44:13", "找", "Grep \"issue\": 2468"], ["23:44:13", "跑", "gh issue view 2468 --comments"], ["23:44:13", "找", "Glob .factory/tmp/*2468*"], ["23:44:15", "跑", "gh issue view 2468 --json body --jq .body"], ["23:44:16", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/spec.json"], ["23:44:16", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/requirements.md"], ["23:44:16", "找", "Glob specs/dock-too-tall/**"], ["23:44:18", "讀", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/ui/plan-a.html"], ["23:44:24", "改", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/ui/plan-a.html"], ["23:44:25", "改", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/ui/plan-a.html"], ["23:44:38", "寫", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/requirements.md"], ["23:44:39", "改", "/home/ucnsa/orca/.worktrees/spec-2468/specs/dock-too-tall/spec.json"], ["23:44:40", "跑", ".factory/push-spec.sh dock-too-tall"], ["23:44:49", "結束", "success，16 輪，39 秒，輸入 18 + 快取 395837，輸出 5364 token"]]};
+
+const svg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={
+ fork:svg(`<circle cx="12" cy="18" r="2"/><circle cx="7" cy="6" r="2"/><circle cx="17" cy="6" r="2"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/>`),
+ sign:svg(`<path d="M8 21h4"/><path d="M10 21v-10"/><path d="M10 6v-3"/><path d="M6 6h10l2 2.5l-2 2.5h-10z"/>`),
+ pause:svg(`<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>`),
+ clock:svg(`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>`),
+ play:svg(`<path d="M7 4v16l13 -8z"/>`),
+ file:svg(`<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>`),
+ check:svg(`<path d="M5 12l5 5l10 -10"/>`),
+ help:svg(`<circle cx="12" cy="12" r="9"/><path d="M12 17v.01"/><path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/>`),
+ send:svg(`<path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/>`),
+ list:svg(`<path d="M9 6l11 0"/><path d="M9 12l11 0"/><path d="M9 18l11 0"/><path d="M5 6l0 .01"/><path d="M5 12l0 .01"/><path d="M5 18l0 .01"/>`)};
+const kw=(i,t)=>`<span class="kw">${I[i]}${t}</span>`;
+const acts=rows=>`<ul class="acts">${rows.map(([t,k,x,bad])=>`<li${bad?' class="bad"':''}><span class="dim">${t}</span><span>${k}</span><code>${x}</code></li>`).join("")}</ul>`;
+const running=(med,tok,rows)=>`<p class="dim">${kw('fork','分辨站')}平常跑 ${med} 分鐘。到目前為止用了 ${tok} token。</p>${acts(rows)}`;
+const route=t=>`<pre class="route">${t}</pre>`;
+const queue=r=>`<p>${kw('clock','待派工')}${r?`：${r}`:""}</p>`;
+const MAIN="等主 checkout，上一個跑在主 checkout 的工人還沒結束。";
+const holdNow=`<p>現在是${kw('pause','待開工')}，標籤是${kw('sign','待裁決')}，還沒進${kw('fork','分辨站')}。按「開始」之後才進${kw('fork','分辨站')}。</p><div class="btns"><button class="go" type="button">${I.play}開始</button><button class="lo" type="button">判定不做</button></div>`;
+const holdPast=c=>c?`<div class="cmt">${c}</div>`:`<p class="dim">這段期間沒有留言。</p>`;
+const btns3=`<div class="btns"><button class="go" type="button">${I.send}送出回答</button><button class="lo" type="button">送回分辨</button><button class="lo" type="button">判定不做</button></div>`;
+const answered=q=>`<p class="dim">你的回答：</p><blockquote>${q}</blockquote>`;
+
+// ===== #2468：一輪走完 =====
+const A1=[
+ ["23:17:58","開始","模型 claude-sonnet-5-5"],["23:17:59","載入","skill fac-triage"],
+ ["23:18:00","指令","gh issue view 2468 --comments"],["23:18:00","找","Glob .factory/tmp/*2468*"],
+ ["23:18:01","讀","CONTEXT.md"],["23:18:04","指令","gh issue view 2468 --json title,body,labels,state,comments"],
+ ["23:18:07","指令","gh label list --search fac-sev"],
+ ["23:18:10","寫",".factory/tmp/triage-2468.md（失敗：多給了 body 參數）",1],
+ ["23:18:12","寫",".factory/tmp/triage-2468.md"],
+ ["23:18:13","指令","gh issue comment 2468 --body-file .factory/tmp/triage-2468.md"],
+ ["23:18:13","指令","gh issue edit 2468 --add-label fac-needs-spec,fac-sev-normal --remove-label fac-triage"],
+ ["23:18:19","結束","成功，12 輪，22 秒，輸出 1597 token"]];
+const H2468=`<h4>對話裡的 Claude 檢查結果</h4><p>用正式控制台（1905×940）逐站量目錄按鈕有沒有被蓋住。只有 #2373「等廠主決定」那一頁會被蓋住。</p><p class="dim">原因：底部固定列比畫面還高，蓋住整個中欄。範圍要不要一起修，等廠主決定。</p>`;
+const R2468=route(`類型：bug。等級：好撤銷 × 小範圍
+路線：複雜，因為要重排等廠主決定那一頁的版面（底部固定列放什麼、題目放哪），要在需求那一道先確認畫面
+簡單任務檢查：第 5、6 條不成立（改動不只一處，且是版面改動）`);
+
+// ===== #2323：問了 → 待補充 → 回來 =====
+const B1=[
+ ["00:54:09","開始","模型 claude-sonnet-5-5"],["00:54:10","載入","skill fac-triage"],
+ ["00:54:12","指令","gh issue view 2323 --comments --json …（失敗：--comments 與 --json 只能擇一）",1],
+ ["00:54:12","找","Glob .factory/tmp/*2323*"],["00:54:13","指令","gh issue view 2323 --json number,title,body,labels,comments"],
+ ["00:54:14","讀",".factory/tmp/suggest-2323.md"],["00:54:14","讀",".factory/tmp/start-2323.md"],
+ ["00:54:16","找","Grep 不做的事"],["00:54:17","指令","gh issue list --state open --search \"抽屜 任務連結\""],
+ ["00:54:29","寫",".factory/tmp/triage-2323.md"],["00:54:31","指令","gh issue comment 2323 --body-file .factory/tmp/triage-2323.md"],
+ ["00:54:31","指令","gh issue edit 2323 --add-label fac-needs-info,fac-kind-feature,fac-sev-normal --remove-label fac-triage"],
+ ["00:54:40","結束","成功，13 輪，31 秒，輸出 2644 token"]];
+const B2=[
+ ["01:35:43","開始","模型 claude-sonnet-5-5"],["01:35:44","載入","skill fac-triage"],
+ ["01:35:45","指令","gh issue view 2323 --comments --json …（失敗：--comments 與 --json 只能擇一）",1],
+ ["01:35:46","找","Glob .factory/tmp/*2323*"],["01:35:46","讀","CONTEXT.md"],["01:35:46","讀","SPEC.md"],
+ ["01:35:48","讀",".factory/tmp/triage-2323.md"],["01:35:49","指令","gh issue view 2323 --json number,title,body,labels,comments"],
+ ["01:35:54","寫",".factory/tmp/route-2323.md"],["01:35:56","指令","gh issue comment 2323 --body-file .factory/tmp/route-2323.md"],
+ ["01:36:03","結束","成功，14 輪，21 秒，輸出 1751 token"]];
+const Q2323head=`<p class="dim">${kw('help','待補充')}：範圍會因為這一題改變，SPEC.md 答不了。</p>
+<h3 style="margin-top:0">哪些地方的 #123 也要開抽屜</h3>`;
+const Q2323opts=[["A","只做任務內文與所有站的留言","範圍小，一次講得清楚。規格文件與證據文章裡的連結照舊",1],
+ ["B","任務內文、留言、規格文件、證據文章全部一起","行為一致，但要多碰兩個畫面"],
+ ["C","只做現在已經是連結的那兩處","最小，但其他站的留言點了還是換頁，會不一致"]];
+const opts=(o,name)=>o.map(([k,t,s,rec])=>`<label><input type="radio" name="${name}"><span>${k}：${t}${rec?'<b class="tag">工人推薦</b>':''}<small>${s}</small></span></label>`).join("");
+const Q2323now=`${Q2323head}${opts(Q2323opts,"q2323")}<textarea aria-label="補充說明" placeholder="補充說明（可以不填）"></textarea>${btns3}`;
+const Q2323past=`${Q2323head}<p>A：只做任務內文與所有站的留言（工人推薦）／B：全部一起／C：只做現在已經是連結的那兩處</p>${answered("選 A：只做任務內文與所有站的留言")}`;
+const R2323=route(`類型：fac-kind-feature。格：好撤銷 × 小範圍
+路線：複雜，因為要做新的抽屜畫面，廠主要先看過畫面。廠主回答：「選 A：只做任務內文與所有站的留言」
+六條檢查：第 6 條不成立（新畫面）
+不包含：不改任務頁本身的版面，不碰 #2322。規格文件與證據文章裡的連結照舊，不在這一筆。`);
+
+// ===== #1578：要廠主決定 → 待裁決 → 回來 =====
+const C1=[
+ ["00:08:44","開始","模型 claude-sonnet-5-5"],["00:08:46","載入","skill fac-triage"],
+ ["00:08:47","指令","gh issue view 1578 --comments --json …（失敗：--comments 與 --json 只能擇一）",1],
+ ["00:08:48","讀","CONTEXT.md"],["00:08:48","指令","gh issue list --state open --limit 100"],
+ ["00:08:50","指令","gh issue view 1578 --json body,comments,author"],["00:08:51","指令","gh issue view 1579 --json body"],
+ ["00:08:56","找","Grep \"gates\"|\"autopilot\""],["00:09:03","寫",".factory/tmp/triage-1578.md"],
+ ["00:09:06","指令","gh issue edit 1578 --remove-label fac-triage --add-label fac-needs-decision,fac-kind-chore,fac-sev-major"],
+ ["00:09:06","指令","gh issue comment 1578 --body-file .factory/tmp/triage-1578.md"],
+ ["00:09:13","指令","gh issue comment 1578 --body-file .factory/tmp/route-1578.md"],
+ ["00:09:20","結束","成功，14 輪，36 秒，輸出 3049 token"]];
+const C2=[
+ ["00:51:09","開始","模型 claude-sonnet-5-5"],["00:51:10","載入","skill fac-triage"],
+ ["00:51:11","指令","gh issue view 1578 --comments --json …（失敗：--comments 與 --json 只能擇一）",1],
+ ["00:51:12","指令","gh issue list --state open --limit 100"],["00:51:12","讀","SPEC.md"],
+ ["00:51:14","指令","gh issue view 1578 --json number,title,body,labels,comments,blockedBy,parent"],
+ ["00:51:14","指令","gh issue view 1579 --json number,title,body,labels,blockedBy"],
+ ["00:51:21","找","Grep \"gates\"|\"autopilot\"|\"verify\"|\"requirements\""],
+ ["00:51:24","寫",".factory/tmp/route-1578.md"],["00:51:26","指令","gh issue comment 1578 --body-file .factory/tmp/route-1578.md"],
+ ["00:51:33","結束","成功，12 輪，25 秒，輸出 2155 token"]];
+const Q1578head=`<p class="dim">${kw('sign','待裁決')}：要改工廠自己的零件，要廠主先確認；另有兩題會改範圍。</p>
+<h3 style="margin-top:0">要先確認：這筆任務要改工廠自己的零件</h3>
+<table><tr><th>要改的</th><th>改錯會怎樣</th></tr><tr><td><code>run-worker.sh</code></td><td>輸出沒存下來，或存的東西帶著憑證</td></tr><tr><td><code>.factory/worker/</code></td><td>錯誤訊息更容易帶到憑證；映像要重建才生效</td></tr></table>
+<p>合併之後，往後每一個工人都照新的跑。確定要改嗎？</p>`;
+const Q1578qs=`<h3>選項 1：錯誤訊息裡可能帶到憑證，什麼時候遮</h3>${opts([["A","存檔時就遮","檔案裡不會有憑證。遮漏了就永遠留在檔案裡",1],["B","顯示時才遮","遮漏了還可以補。檔案本身帶著憑證"]],"q1")}
+<h3>選項 2：這些檔案要不要清、留多久</h3>${opts([["A","這一筆不清，另開一筆任務處理","範圍小。檔案會一直長",1],["B","這一筆一起做，超過 30 天的自動刪","不會長大。多一個會刪檔案的動作"]],"q2")}`;
+const Q1578now=`${Q1578head}${Q1578qs}<textarea aria-label="補充說明" placeholder="補充說明（可以不填）"></textarea>${btns3}`;
+const Q1578past=`${Q1578head}<p>選項 1：存檔時就遮（工人推薦）／顯示時才遮<br>選項 2：這一筆不清（工人推薦）／超過 30 天自動刪</p>${answered("1569 用圖片顯示，1578 確定要改，都照推薦")}`;
+const R1578=route(`類型：fac-kind-chore。格：難撤銷 × 大範圍
+路線：複雜，因為要同時改工人怎麼被起與映像裡的顯示程式，存檔時的遮蔽還要跟控制台既有的樣式對齊，我想像不出一份集中的 diff
+六條檢查：第 5 條不成立
+廠主確認改工廠零件：「1569 用圖片顯示，1578 確定要改，都照推薦」
+建議停嚴一點：這一筆難撤銷，而 verify 是自動的。要停就貼 fac-gate-engineer 或 fac-gate-pm`);
+
+// ===== 動作（從 dispatch.log 抽，台北時間）=====
+const run=k=>ACTS[k].map(r=>[r[0],{"開始":"開始","載入":"載入","跑":"指令","讀":"讀","寫":"寫","找":"找","改":"改","結束":"結束"}[r[1]]||r[1],r[2].replace("/home/ucnsa/orca/factory-console/","").replace(/\/home\/ucnsa\/orca\/\.worktrees\/[^/]+\//,""),r[3]]);
+const runs=(...ks)=>acts(ks.flatMap(run));
+const prLine=(t)=>`<p class="dim">${t}</p>`;
+const decideBtns=(a,b)=>`<div class="btns"><button class="go" type="button">${a}</button><button class="lo" type="button">${b}</button></div>`;
+const backBox=`<textarea aria-label="退回原因" placeholder="退回原因（退回時必填）"></textarea>`;
+
+// ===== 規格：需求（#2468）=====
+const REQ1=`${prLine("需求・第 1 版・dock-too-tall")}<h3 style="margin-top:0">範圍界定</h3><p>等決定的那一頁，題目移出底部固定列；底部固定列只放回答區；目錄按鈕整顆看得到、不擋第一行字……</p><p class="dim">（全文照需求文件。目錄按鈕寫的是中欄左上角。）</p>`;
+const REQ2=`${prLine("需求・第 2 版・dock-too-tall")}<h3 style="margin-top:0">範圍界定</h3><p>等決定（待補充、待裁決）的那一頁，題目移出底部固定列；底部固定列只放回答區，高度不隨題目變長；目錄按鈕搬到每一站中欄的右上角，整顆看得到、不擋第一行字；目錄選單往左下展開，不超出中欄右邊……</p><p class="dim">（全文照需求文件，畫面方案 plan-a 跟需求一起看。）</p>`;
+const REQ_BACK=`<p class="dim">你退回了：</p><blockquote>漏了內文驗收第 9 條：目錄按鈕搬到中欄右上角，選單往左下展開，不超出中欄右邊。Requirement 1 的「左上角」都改成右上角，畫面稿照右上角重畫……</blockquote>`;
+const REQ_NOW=`<p>${kw('file','需求與畫面')}：待核准</p>${backBox}${decideBtns(I.check+"核准","退回")}`;
+
+// ===== 實作、審查、驗證、上線（#2470）=====
+const PR1=`${prLine("PR #2478・開著・CI 全綠")}<h3 style="margin-top:0">這次做了什麼</h3><p>主題加一行 <code>cursorType: "pointer"</code>，全站按鈕滑上去是手指；不能按的按鈕 Mantine 自己維持禁止符號。</p><p class="dim">（PR 說明全文照原樣。改了哪些檔案收合在最下面。）</p>`;
+const BACK2=`<div class="cmt"><h4>派工退回實作：預覽是好的，產品走不到任務寫的畫面</h4><p>開 #262 任務頁，滑到「開始」與「判定不做」：應該看到手指游標（pointer），實際看到 default（兩顆都是，兩次跑一樣）。</p><p class="dim">範圍只有這件事，不加別的。審查站與驗證站會對新的 head 重跑。</p></div>`;
+const PR2=`${prLine("PR #2478・已合併・CI 全綠・這一輪推了 23feac9")}<h3 style="margin-top:0">這一輪改了什麼</h3><p>原因：上一版用的 Mantine <code>cursorType</code> 只管勾選框這類元件，不管按鈕。改法：<code>src/web/styles.css</code> 加一條規則，只對能按的 Mantine 按鈕設手指游標。測試修之前紅、修之後綠。</p>`;
+const RISK=(v,t)=>`${prLine(`PR #2478・審查 ${v}`)}<p>落在哪一格：好撤銷 × 大範圍。${t}</p><p><b>clean。</b>這次沒有要你看的東西。</p><p class="dim">照過的：權限、資料遷移、金流、五條架構規則、不變量、測試、依賴、執行成本。</p>`;
+const EV1=`${prLine("PR #2478・驗證 4ff73a2")}<p><b>只產出一部分。</b>任務頁分辨站中欄的兩顆按鈕滑上去，游標不是手指。</p><p class="dim">（證據全文照原樣，縮圖列放在文字上面。）</p>`;
+const EV2=`${prLine("PR #2478・驗證 23feac9")}<p><b>能按的按鈕滑上去是手指，停用的維持禁止符號。</b></p><p class="dim">（證據全文照原樣，縮圖列放在文字上面。）</p>`;
+const DEC1=`<div class="cmt"><h4>派工退回實作</h4><p>預覽是好的，產品走不到任務寫的畫面。下一輪實作照這個改。</p></div>`;
+const DEC2=`<div class="cmt"><h4>派工：autopilot 把 23feac9 排進 merge queue</h4><p>好撤銷 × 大範圍，CI 全綠，證據對 23feac9 錄的。這一筆沒有人在驗證關卡上看過。</p></div>`;
+const DEC_NOW=`<p>${kw('sign','看證據後合併')}：等你決定</p>${backBox}${decideBtns("合併","退回")}`;
+const MQ=`<p>23:56:21 排進合併佇列，00:01:40 合併。</p><p class="dim">（經過照舊收合；卡住時才打開。）</p>`;
+const DEPLOY=`<p><b>任務 #2470 已上線並關掉。</b></p><p>這一版是拉式部署。跑了 <code>deploy-wait.py 9cf58d4…</code>，它回 0。狀態檔寫著 <code>result: ok</code>，<code>commit</code> 就是 <code>9cf58d4</code>。</p>`;
+
+// 步驟：[固定標題, 目前這一步的圖示]
+const S={hold:["待開工","pause"],queue:["待派工","clock"],run:["執行紀錄","list"],ask:["問題","help"],route:["路線說明","file"],
+ req:["需求","file"],decide:["決定","sign"],back:["退回原因","refresh"],pr:["PR","code"],risk:["風險說明","file"],ev:["證據","file"],mq:["合併佇列","clock"],deploy:["部署結果","file"]};
+I.code=svg(`<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>`);
+I.refresh=svg(`<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>`);
+const R=n=>["round",n];
+const RAIL_MAIN=["內文","分辨","規格","　需求","　畫面","　設計","　拆單","子任務","上線"];
+const RAIL_SIMPLE=["內文","分辨","規格（跳過）","實作","審查","驗證","上線"];
+// 站 → 任務 → 時間點：[鈕上的字, 左欄, 左欄亮哪一格, 那一格的小字, 已經離開這一站?, 步驟]
+const STATIONS=[
+ ["分辨",[
+  ["#2468 一輪走完",[
+   ["22:57 剛開",RAIL_MAIN,"分辨","待決定",0,[["hold",holdNow]]],
+   ["23:13 剛按開始",RAIL_MAIN,"分辨","待派工",0,[["hold",holdPast(H2468)],["queue",queue(MAIN)]]],
+   ["23:18:12 正在跑",RAIL_MAIN,"分辨","跑了 14 秒",0,[["hold",holdPast(H2468)],["queue",queue(MAIN)],["run",running(1,"1.1k",A1.slice(0,9))]]],
+   ["之後（現在）",RAIL_MAIN,"分辨","",1,[["hold",holdPast(H2468)],["queue",queue(MAIN)],["run",acts(A1)],["route",R2468]]]]],
+  ["#2323 待補充後回來",[
+   ["00:54 問了，等你回答",RAIL_MAIN,"分辨","待決定",0,[["hold",holdPast()],["queue",queue()],["run",acts(B1)],["ask",Q2323now]]],
+   ["01:35:50 第 2 輪在跑",RAIL_MAIN,"分辨","第 2 輪，跑了 7 秒",0,[["hold",holdPast()],["queue",queue()],["run",acts(B1)],["ask",Q2323past],R(2),["queue",queue(MAIN)],["run",running(1,"0.9k",B2.slice(0,8))]]],
+   ["之後（現在）",RAIL_MAIN,"分辨","",1,[["hold",holdPast()],["queue",queue()],["run",acts(B1)],["ask",Q2323past],R(2),["queue",queue(MAIN)],["run",acts(B2)],["route",R2323]]]]],
+  ["#1578 待裁決後回來",[
+   ["00:09 問了，等你決定",RAIL_MAIN,"分辨","待決定",0,[["hold",holdPast()],["queue",queue()],["run",acts(C1)],["ask",Q1578now]]],
+   ["之後（現在）",RAIL_MAIN,"分辨","",1,[["hold",holdPast()],["queue",queue()],["run",acts(C1)],["ask",Q1578past],R(2),["queue",queue()],["run",acts(C2)],["route",R1578]]]]]]],
+ ["規格・需求",[
+  ["#2468 需求退回後重寫",[
+   ["23:19 第 1 版等你核准",RAIL_MAIN,"　需求","等你核准",0,[["queue",queue()],["run",runs("2468-1")],["req",REQ1],["decide",REQ_NOW]]],
+   ["現在：第 2 版等你核准",RAIL_MAIN,"　需求","等你核准",0,[["queue",queue()],["run",runs("2468-1")],["req",REQ1],["decide",REQ_BACK],R(2),["queue",queue()],["run",runs("2468-2")],["req",REQ2],["decide",REQ_NOW]]]]]]],
+ ["實作",[
+  ["#2470 被驗證退回",[
+   ["23:33 PR 開了",RAIL_SIMPLE,"實作","",1,[["queue",queue(MAIN)],["run",runs("2470-1","2470-2")],["pr",PR1]]],
+   ["之後（現在）",RAIL_SIMPLE,"實作","",1,[["queue",queue(MAIN)],["run",runs("2470-1","2470-2")],["pr",PR1],R(2),["back",BACK2],["queue",queue()],["run",runs("2470-5","2470-6")],["pr",PR2]]]]]]],
+ ["審查",[
+  ["#2470 對新的 head 重跑",[
+   ["之後（現在）",RAIL_SIMPLE,"審查","",1,[["queue",queue()],["run",runs("2470-3")],["risk",RISK("4ff73a2","全站按鈕都吃這個主題設定，請看風險說明與證據。")],R(2),["queue",queue()],["run",runs("2470-7")],["risk",RISK("23feac9","看風險說明與證據。")]]]]]]],
+ ["驗證",[
+  ["#2470 第 1 輪退回",[
+   ["23:55 證據出來（假設停在這一關）",RAIL_SIMPLE,"驗證","等你決定",0,[["queue",queue()],["run",runs("2470-4")],["ev",EV1],["decide",DEC1],R(2),["queue",queue()],["run",runs("2470-8")],["ev",EV2],["decide",DEC_NOW]]],
+   ["之後（現在）",RAIL_SIMPLE,"驗證","",1,[["queue",queue()],["run",runs("2470-4")],["ev",EV1],["decide",DEC1],R(2),["queue",queue()],["run",runs("2470-8")],["ev",EV2],["decide",DEC2]]]]]]],
+ ["上線",[
+  ["#2470",[
+   ["之後（現在）",RAIL_SIMPLE,"上線","",1,[["mq",MQ],["queue",queue()],["run",runs("2470-9")],["deploy",DEPLOY]]]]]]]];
+
+const st=document.getElementById("stations"),cs=document.getElementById("cases"),seg=document.getElementById("seg"),c=document.getElementById("c"),L=document.getElementById("left");
+const fill=(el,items,attr)=>{el.querySelectorAll("button").forEach(b=>b.remove());el.insertAdjacentHTML("beforeend",items.map((t,i)=>`<button type="button" data-${attr}="${i}">${t}</button>`).join(""))};
+const press=(el,attr,v)=>{for(const b of el.querySelectorAll("button"))b.setAttribute("aria-pressed",b.dataset[attr]==v)};
+let si=0,ci=0;
+const show=i=>{const [,rail,on,small,finished,steps]=STATIONS[si][1][ci][1][i];
+ const real=steps.filter(s=>s[0]!="round"), lastStep=real[real.length-1];
+ c.innerHTML=`<li class="round" style="margin-top:0;border:0;padding:0">第 1 輪</li>`+steps.map(s=>{
+  if(s[0]=="round")return `<li class="round">第 ${s[1]} 輪</li>`;
+  const [k,body]=s, last=s===lastStep, now=last&&!finished;
+  return `<li class="${now?"now":"done"}"><span class="dot">${now?I[S[k][1]]:I.check}</span><details${last?" open":""}><summary>${S[k][0]}</summary><div class="body">${body}</div></details></li>`}).join("");
+ L.innerHTML=`<h3>左欄（不改）</h3><ol>${rail.map(r=>`<li${r==on?' class="on"':""}>${r.trim()}${r==on&&small?`<small>${small}</small>`:""}</li>`).join("")}</ol>`;
+ press(seg,"i",i)};
+const pickCase=k=>{ci=k;const T=STATIONS[si][1][k][1];fill(seg,T.map(t=>t[0]),"i");press(cs,"c",k);show(T.length-1)};
+const pickStation=k=>{si=k;fill(cs,STATIONS[k][1].map(x=>x[0]),"c");press(st,"s",k);pickCase(0)};
+fill(st,STATIONS.map(x=>x[0]),"s");
+st.onclick=e=>{const b=e.target.closest("button");if(b)pickStation(+b.dataset.s)};
+cs.onclick=e=>{const b=e.target.closest("button");if(b)pickCase(+b.dataset.c)};
+seg.onclick=e=>{const b=e.target.closest("button");if(b)show(+b.dataset.i)};
+pickStation(0);
+}
+</script></body></html>
