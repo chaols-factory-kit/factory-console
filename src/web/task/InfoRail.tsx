@@ -6,7 +6,6 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import { SEVERITY } from "../../shared/severity.ts";
 import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
-import { Children } from "../relations/Children.tsx";
 import { openBlockers } from "../relations/graph.ts";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
@@ -119,14 +118,7 @@ function Block({ name, title, children }: { name: string; title: string; childre
   );
 }
 
-function ChildrenBody({ relation, tasks }: { relation: RelationView | undefined; tasks: Task[] }): ReactNode {
-  if (relation === undefined) return <MText className="info-muted">關係還沒讀</MText>;
-  if (relation.status !== "ok") return null;
-  if (relation.children.length === 0) return <MText className="info-muted">沒有子任務</MText>;
-  return <Children children={relation.children} tasks={tasks} />;
-}
-
-// 右欄：這筆任務、子任務、執行紀錄、決定、歷史。不依賴選中的步驟，不放按鈕。
+// 右欄：這筆任務、執行紀錄、決定、歷史。不依賴選中的步驟，不放按鈕。
 // 每一區各自處理失敗；右欄自己只在展開合併佇列時發請求。
 export function InfoRail({
   task,
@@ -206,9 +198,6 @@ export function InfoRail({
         </dl>
         {pull === undefined ? null : <StuckRow task={task} pull={pull} cache={queueCache} />}
         <BlockedNote blockedBy={blockedBy} tasks={tasks} />
-      </Block>
-      <Block name="children" title="子任務">
-        <ChildrenBody relation={relation} tasks={tasks} />
       </Block>
       <Block name="runs" title="執行紀錄">
         <RunRail task={task} stations={task.line?.stations ?? []} selectedStation={selectedStation} run={run} onShare={onShare} />
