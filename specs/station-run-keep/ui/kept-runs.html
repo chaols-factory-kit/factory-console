@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>跑完之後中欄留著的執行紀錄（方案）</title>
+<style>
+  :root { --fg:#161616; --dim:#6f6f6f; --line:#e0e0e0; --bg:#fff; --soft:#f4f4f4; --ok:#198038; --bad:#da1e28; --blue:#0f62fe; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#f4f4f4; --dim:#a8a8a8; --line:#393939; --bg:#161616; --soft:#262626; --ok:#42be65; --bad:#fa4d56; --blue:#78a9ff; } }
+  body { margin:0; font:14px/1.6 system-ui,"Noto Sans TC",sans-serif; color:var(--fg); background:var(--bg); }
+  .bar { padding:8px 16px; border-bottom:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .bar button { font:inherit; padding:2px 10px; border:1px solid var(--line); background:var(--soft); color:var(--fg); border-radius:4px; cursor:pointer; }
+  .bar button[aria-pressed="true"] { border-color:var(--blue); color:var(--blue); }
+  .mid { max-width:680px; margin:16px auto; padding:0 16px; }
+  .num { font-variant-numeric:tabular-nums; }
+  .dim { color:var(--dim); }
+  .station-content { padding:12px 0; border-bottom:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; }
+  h3 small { font-weight:400; color:var(--dim); margin-left:6px; }
+  ul.kept { list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:4px; }
+  ul.kept > li + li { border-top:1px solid var(--line); }
+  .head { all:unset; box-sizing:border-box; display:flex; width:100%; gap:12px; align-items:baseline; padding:8px 12px; cursor:pointer; }
+  .head:focus-visible { outline:2px solid var(--blue); }
+  .head .caret { width:1em; color:var(--dim); }
+  .head .title { font-weight:600; white-space:nowrap; }
+  .head .summary { display:flex; gap:12px; flex-wrap:wrap; min-width:0; }
+  .res { font-weight:600; }
+  .res[data-r="success"] { color:var(--ok); }
+  .res[data-r="failure"] { color:var(--bad); }
+  .body { padding:8px 12px 12px 36px; border-top:1px dashed var(--line); background:var(--soft); }
+  .body dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:4px 12px; margin:0 0 8px; }
+  .body dt { font-size:12px; color:var(--dim); }
+  .body dd { margin:0; }
+  .calls { margin:0; padding:0; list-style:none; max-height:240px; overflow:auto; border:1px solid var(--line); background:var(--bg); }
+  .calls li { padding:2px 8px; display:flex; gap:8px; }
+  .calls li + li { border-top:1px solid var(--line); }
+  .calls .k { color:var(--dim); width:4em; flex:none; }
+  .calls .in { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .calls li[data-s="failed"] .in { color:var(--bad); }
+  .empty { color:var(--dim); margin:4px 0; }
+  .more { all:unset; cursor:pointer; color:var(--blue); padding:6px 12px; display:block; }
+</style>
+</head>
+<body>
+<div class="bar" role="group" aria-label="切換情境">
+  <span class="dim">情境：</span>
+</div>
+<main class="mid">
+  <div class="station-content"><strong>實作站</strong>　這一站原本的內容（PR、變更…）在這裡。下面是新增的一塊。</div>
+  <div id="slot"></div>
+</main>
+<script>
+const long = "這是一段很長很長的錯誤訊息，".repeat(12);
+const mk = (n, r, dur, at, tok, extra) => Object.assign({ n, r, dur, at, tok }, extra || {});
+const SCENES = {
+  "一輪": [ mk(3, "success", "6 分 12 秒", "2026-12-21 16:02", "182,410") ],
+  "三輪（有失敗）": [
+    mk(9, "success", "8 分 40 秒", "2026-12-21 17:10", "240,882"),
+    mk(7, "failure", "2 分 05 秒", "2026-12-21 16:31", "51,300", { err: "測試沒過：run-rows.test.ts 第 42 行" }),
+    mk(4, "failure", "11 分 03 秒", "2026-12-21 15:02", "300,100", { err: long }),
+  ],
+  "很多輪（14）": Array.from({ length: 14 }, (_, i) => mk(40 - i * 2, i % 3 === 1 ? "failure" : "success", `${3 + i} 分 0${i % 9} 秒`, `2026-12-${String(21 - Math.floor(i / 3)).padStart(2, "0")} 1${i % 10}:0${i % 6}`, (100000 + i * 13579).toLocaleString("en-US"))),
+  "這一輪沒有存執行紀錄": [ mk(5, "success", "沒有", "2026-12-21 14:20", "沒有", { nolog: true }), mk(2, "success", "4 分 10 秒", "2026-12-20 10:00", "88,000") ],
+  "沒有跑過": [],
+};
+let scene = "三輪（有失敗）", open = new Set(), showAll = false;
+const bar = document.querySelector(".bar");
+for (const k of Object.keys(SCENES)) {
+  const b = document.createElement("button"); b.textContent = k; b.onclick = () => { scene = k; open = new Set(); showAll = false; draw(); };
+  b.dataset.k = k; bar.append(b);
+}
+const resText = r => r === "success" ? "✓ 成功" : "✕ 失敗";
+function body(x) {
+  if (x.nolog) return `<p class="empty">這一輪沒有存執行紀錄</p>`;
+  const calls = Array.from({ length: x.r === "failure" ? 5 : 12 }, (_, i) => `<li data-s="${x.r === "failure" && i === 4 ? "failed" : "ok"}"><span class="k">${["讀","指令","寫"][i % 3]}</span><span class="in">${x.r === "failure" && i === 4 ? "失敗：" + (x.err || "") : "src/web/task/run/RunView.tsx"}</span></li>`).join("");
+  return `<dl><div><dt>結果</dt><dd class="res" data-r="${x.r}">${resText(x.r)}</dd></div><div><dt>開始</dt><dd class="num">${x.at}</dd></div><div><dt>跑多久</dt><dd class="num">${x.dur}</dd></div><div><dt>token</dt><dd class="num">${x.tok}</dd></div><div><dt>模型</dt><dd>claude-sonnet-5-5</dd></div></dl><p class="dim">總結：這一輪的總結寫在這裡。</p><ul class="calls">${calls}</ul>`;
+}
+function draw() {
+  for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.k === scene));
+  const rows = SCENES[scene];
+  const shown = rows;
+  const items = shown.map(x => {
+    const o = open.has(x.n);
+    return `<li><button class="head" aria-expanded="${o}" data-n="${x.n}"><span class="caret">${o ? "▾" : "▸"}</span><span class="title">第 ${x.n} 輪</span><span class="summary"><span class="res" data-r="${x.r}">${resText(x.r)}</span><span class="num">跑了 ${x.dur}</span><span class="num dim">${x.at}</span></span></button>${o ? `<div class="body">${body(x)}</div>` : ""}</li>`;
+  }).join("");
+  document.getElementById("slot").innerHTML = rows.length === 0
+    ? `<h3>這一站的執行紀錄</h3><p class="empty">這一站還沒有跑過</p>`
+    : `<h3>這一站的執行紀錄<small class="num">${rows.length} 輪，新的在上</small></h3><ul class="kept">${items}</ul>`;
+  for (const h of document.querySelectorAll(".head")) h.onclick = () => { const n = +h.dataset.n; open.has(n) ? open.delete(n) : open.add(n); draw(); };
+}
+draw();
+</script>
+</body>
+</html>
