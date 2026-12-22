@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { MantineProvider } from "@mantine/core";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { HistoryEntry, HistoryResponse } from "../../../shared/history.ts";
@@ -9,6 +10,16 @@ import { HistoryPage } from "./HistoryPage.tsx";
 import type { HistoryState } from "./useTaskHistory.ts";
 
 beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
@@ -46,7 +57,11 @@ async function mount(state: HistoryState, back = BACK): Promise<{ host: HTMLElem
   const root = createTestRoot(host);
   const retry = vi.fn();
   await act(async () => {
-    root.render(<HistoryPage number={5} history={{ ...state, retry }} back={back} />);
+    root.render(
+      <MantineProvider>
+        <HistoryPage number={5} history={{ ...state, retry }} back={back} />
+      </MantineProvider>,
+    );
   });
   return { host, retry };
 }

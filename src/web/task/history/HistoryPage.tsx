@@ -1,3 +1,4 @@
+import { Box, Checkbox, UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { HISTORY_SOURCES, type HistoryEntry, type HistorySource } from "../../../shared/history.ts";
@@ -80,7 +81,7 @@ export function HistoryPage({
         {backLink}
         {title}
         <p className={css.warn} role="alert">{`讀不到：${reason}`}</p>
-        <button type="button" className={css.chip} onClick={history.retry} style={{ alignSelf: "flex-start" }}>重試</button>
+        <UnstyledButton className={css.chip} onClick={history.retry} style={{ alignSelf: "flex-start" }}>重試</UnstyledButton>
       </section>
     );
   }
@@ -98,15 +99,18 @@ export function HistoryPage({
       <div className={css.toolbar}>
         <div className={css.chips} role="group" aria-label="來源">
           {ORDER.map((f) => (
-            <button key={f} type="button" className={css.chip} aria-pressed={filter === f} data-history-filter={f} onClick={() => setFilter(f)}>
+            <UnstyledButton key={f} className={css.chip} aria-pressed={filter === f} data-history-filter={f} onClick={() => setFilter(f)}>
               {FILTER_NAME[f]}
-            </button>
+            </UnstyledButton>
           ))}
         </div>
-        <label className={css.rawToggle}>
-          <input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} data-history-raw-toggle />
-          原始資料
-        </label>
+        <Checkbox
+          className={css.rawToggle}
+          label="原始資料"
+          checked={raw}
+          onChange={(e) => setRaw(e.currentTarget.checked)}
+          data-history-raw-toggle
+        />
       </div>
       {failed.map((f) => (
         <p key={f.source} className={css.warn} role="alert" data-history-failed={f.source}>
@@ -121,11 +125,11 @@ export function HistoryPage({
         groupByDay(shown).map((g) => (
           <div key={g.key} data-history-day={g.key}>
             <h3 className={css.day}>{g.label}</h3>
-            <ul className={css.list}>
+            <Box component="ul" className={css.list}>
               {g.items.map((e, i) => (
                 <HistoryRow key={`${e.at}-${e.source}-${i}`} number={number} entry={e} raw={raw} />
               ))}
-            </ul>
+            </Box>
           </div>
         ))
       )}
