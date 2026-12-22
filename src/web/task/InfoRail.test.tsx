@@ -181,6 +181,29 @@ describe("InfoRail 五區", () => {
   });
 });
 
+describe("InfoRail 文字三層", () => {
+  it("沒卡住也沒被擋住：沒有粗體", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect(host.querySelectorAll(".info-bold").length).toBe(0);
+  });
+
+  it("PR 卡住：有粗體", async () => {
+    const { host } = await mount(makeTask({ pulls: [pull({ ci: "failure" })] }), okRelation());
+    expect(host.querySelectorAll(".info-bold").length).toBeGreaterThan(0);
+  });
+
+  it("被擋住：有粗體，長標題一行加 title", async () => {
+    const long = "很長的標題".repeat(20);
+    const blocker = makeTask({ number: 5, title: long, state: "open" });
+    const t = makeTask();
+    const { host } = await mount(t, okRelation({ blocked_by: [5] }), [t, blocker]);
+    expect(host.querySelectorAll(".info-bold").length).toBeGreaterThan(0);
+    const one = host.querySelector<HTMLElement>(".info-one")!;
+    expect(one.getAttribute("title")).toBe(long);
+    expect(urls.filter((u) => !u.endsWith("/runs"))).toEqual([]);
+  });
+});
+
 describe("InfoRail 失敗不連坐", () => {
   it("關係讀不到：子任務寫失敗，其他區照常", async () => {
     const { host } = await mount(makeTask(), { status: "unreadable", reason: "逾時", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as RelationView);

@@ -204,7 +204,11 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async getTimeline(number) {
       await pause();
       const found = issues().find((i) => i.number === number);
-      return found ? copyOut(found.timeline) : [];
+      if (!found) return [];
+      // 時間線很長的任務放在 seed/timeline/<編號>.json，issues.json 裡的 timeline 留空。
+      const file = join(seedDir, "timeline", `${number}.json`);
+      if (found.timeline.length === 0 && existsSync(file)) return copyOut(readJson<TimelineEvent[]>(file));
+      return copyOut(found.timeline);
     },
     async listPulls(onProgress) {
       const all = pulls().map(strip);

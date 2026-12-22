@@ -140,6 +140,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 | `DispatchRun` | 正在跑沒、上一輪的派工清單、上一輪的原始輸出與錯誤輸出 |
 | `RunRecordResult` | 一輪的合成紀錄。`status`（`ok`、`no-record`、`unreadable`）；`ok` 時是 `RunRecord`：站、開始時間、模型、結果、摘要、總額、`alive`（`running`、`gone`、`unknown`）、來源（檔案或 Docker）、每一步的指令與 token 與約略費用、Docker 退路的行。型別在 `src/shared/run-record.ts`，路由是 `GET /api/tasks/:number/runs/:n/record` |
 | `ContainersResult` | `status`（`ok` 或 `unreadable`）；`ok` 時是 `ContainerView` 清單（名稱、站、`running` 或 `failed`、跑了多久、最後 200 行 log），`unreadable` 時是原因。不含容器 id |
+| `HistoryResponse` | 一筆任務的完整歷史。`entries`（新到舊）每一列：時間、來源（`status`、`run`、`pr`、`decision`、`dispatch`）、一句白話、原始資料（`raw`）、選填的輪數。`failed`：讀不到的來源與原因，一個來源讀不到不影響其他。型別在 `src/shared/history.ts`，路由是 `GET /api/tasks/:number/history`，只讀 |
 
 完整定義見 `specs/console/design.md` 第 7 節。
 
