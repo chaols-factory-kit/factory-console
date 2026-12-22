@@ -33,14 +33,13 @@ function groupByDay(entries: HistoryEntry[]): { key: string; label: string; item
   return groups;
 }
 
-// 歷史頁開著才讀 /history：三個數字任一個變了才重讀（useTaskHistory）。
-export function HistoryRoute({ task, back }: { task: Task; back: { href: string; label: string } }): ReactNode {
-  const history = useTaskHistory(task.number, {
+// 任務頁讀一次 /history，右欄與歷史頁共用：三個數字任一個變了才重讀（useTaskHistory）。
+export function useHistoryOf(task: Task): HistoryState & { retry: () => void } {
+  return useTaskHistory(task.number, {
     labels: (task.label_events ?? []).length,
     pulls: task.pulls.length,
     comments: (task.line?.stations ?? []).reduce((n, s) => n + s.comments.length, 0),
   });
-  return <HistoryPage number={task.number} history={history} back={back} />;
 }
 
 // 歷史頁：標題、六個篩選、原始資料開關、依日期分組的列表。篩選與開關是頁內狀態，不進網址。

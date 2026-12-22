@@ -224,8 +224,12 @@ const KNOWN = new Set([
   "/api/relations",
 ]);
 
-const unexpected = (counts: Record<string, number>, allowed: string[] = []): string[] =>
-  Object.keys(counts).filter((p) => !KNOWN.has(p) && !allowed.includes(p));
+// 歷史：開任務頁讀一次，右欄與歷史頁共用。每個任務頁都有，所以每一條預算都准它，並限一次。
+const HISTORY = `/api/tasks/${N}/history`;
+const unexpected = (counts: Record<string, number>, allowed: string[] = []): string[] => {
+  expect(counts[HISTORY] ?? 0, `歷史不超過 1 次。${JSON.stringify(counts)}`).toBeLessThanOrEqual(1);
+  return Object.keys(counts).filter((p) => !KNOWN.has(p) && p !== HISTORY && !allowed.includes(p));
+};
 
 describe("overBudget", () => {
   it("超過 /api/poll 次數加 1 的路徑列出來，/api/poll 自己也套", () => {

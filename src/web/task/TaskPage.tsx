@@ -35,7 +35,7 @@ import { useReadingToc } from "./useReadingToc.ts";
 import { ReadingToc, TOC_STEPS } from "./ReadingToc.tsx";
 
 import { stationOfStep, stepHref } from "./stepHref.ts";
-import { HistoryRoute } from "./history/HistoryPage.tsx";
+import { HistoryPage, useHistoryOf } from "./history/HistoryPage.tsx";
 import { specDocStep, specStationActive, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
 import { stepOfStation, taskSteps, type StepKey } from "./steps.ts";
@@ -231,6 +231,8 @@ function TaskPageBody({
   const [share, setShare] = useState<RunShare | null>(null);
   const inDrawer = useTaskNav().inDrawer;
   const task = listed;
+  // 歷史讀一次，右欄的入口與中欄的歷史頁共用。
+  const taskHistory = useHistoryOf(task);
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
   const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : null;
@@ -320,6 +322,7 @@ function TaskPageBody({
       selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
       run={run}
       onShare={setShare}
+      history={taskHistory}
     />
   );
 
@@ -335,7 +338,7 @@ function TaskPageBody({
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {history ? (
-              <HistoryRoute task={task} back={back} />
+              <HistoryPage number={task.number} history={taskHistory} back={back} />
             ) : run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selected === "subtasks" ? (

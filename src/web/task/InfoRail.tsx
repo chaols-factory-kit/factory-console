@@ -12,7 +12,8 @@ import { openBlockers } from "../relations/graph.ts";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
-import { formatTime } from "../time.ts";
+import { HistoryLink } from "./history/HistoryLink.tsx";
+import type { HistoryState } from "./history/useTaskHistory.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { RunRail, type RunShare } from "./run/RunRail.tsx";
 import { decisionLine } from "./decisionLine.ts";
@@ -105,7 +106,7 @@ function ChildrenBody({ relation, tasks }: { relation: RelationView | undefined;
   return <Children children={relation.children} tasks={tasks} />;
 }
 
-// 右欄：這筆任務、子任務、執行紀錄、決定、標籤經過。不依賴選中的步驟，不放按鈕。
+// 右欄：這筆任務、子任務、執行紀錄、決定、歷史。不依賴選中的步驟，不放按鈕。
 // 每一區各自處理失敗；右欄自己只在展開合併佇列時發請求。
 export function InfoRail({
   task,
@@ -117,8 +118,11 @@ export function InfoRail({
   run,
   onShare,
   repo,
+  history,
 }: {
   repo?: string | undefined;
+  // 歷史的讀取結果由任務頁讀一次，右欄與中欄共用。沒傳就只畫按鈕。
+  history?: HistoryState | undefined;
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
@@ -138,7 +142,6 @@ export function InfoRail({
   const kindText = kindName(task.kind_labels) ?? "還沒分類";
   const blockedBy = relation !== undefined && relation.status === "ok" ? relation.blocked_by : [];
   const decisions = task.decisions ?? [];
-  const labelEvents = task.label_events ?? [];
   return (
     <div className="info-rail">
       <Block name="task" title="這筆任務">
@@ -209,18 +212,8 @@ export function InfoRail({
           </List>
         )}
       </Block>
-      <Block name="labels" title="標籤經過">
-        {labelEvents.length === 0 ? (
-          <MText className="info-muted">沒有標籤紀錄</MText>
-        ) : (
-          <List>
-            {labelEvents.map((e, i) => (
-              <List.Item key={`${e.at}-${e.label}-${i}`}>
-                <span className="info-muted info-nowrap">{formatTime(e.at)}</span>　{e.action === "labeled" ? "貼上" : "撕掉"} {e.label}
-              </List.Item>
-            ))}
-          </List>
-        )}
+      <Block name="history" title="歷史">
+        <HistoryLink number={task.number} history={history} />
       </Block>
     </div>
   );

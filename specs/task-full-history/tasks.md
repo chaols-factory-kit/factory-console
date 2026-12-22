@@ -54,8 +54,8 @@
   - 驗證站證據：歷史頁的截圖，含來源最多與文字最長的一天，全部、一個來源、勾了原始資料各一張
   - 驗證站證據：打一個不存在的任務編號的歷史網址，錄到找不到
 
-- [ ] 3. 右欄入口
-- [ ] 3.1 按鈕取代標籤經過
+- [x] 3. 右欄入口
+- [x] 3.1 按鈕取代標籤經過
   - 新增 `src/web/task/history/HistoryLink.tsx`、`historyLink.module.css`
   - `src/web/task/InfoRail.tsx`：拿掉「標籤經過」那一區，換成 `HistoryLink`；`InfoRail.test.tsx` 的「標籤經過」測試改成新的
   - 按鈕連到 `historyHref`；右邊筆數；下面一行淡色字寫最近一筆的時間與一句白話，單行刪節號、`title` 有全文
@@ -64,6 +64,7 @@
   - 可觀察完成狀態：測試顯示右欄沒有「標籤經過」文字、有一個連到 `#/task/<編號>/history` 的連結；筆數與最近一筆跟 `useTaskHistory` 的第一列一致；0 筆與讀不到各自的文字；CSS 測試顯示這一區沒有 `max-height`、`overflow`，最近一筆有刪節號，chip 有 `nowrap`；標題沒有問號也沒有問號說明；320 px 抽屜與右欄用同一個元件，沒有第二份樣式
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
   - _Boundary: 右欄入口_
+  - _偏離原計畫：`useTaskHistory` 提到 `TaskPageBody`（`HistoryPage.tsx` 的 `useHistoryOf(task)` 包住數量的算法），右欄的 `HistoryLink` 與中欄的歷史頁共用同一份結果；原本的 `HistoryRoute` 拿掉。`InfoRail` 多一個選填的 `history` 屬性，沒傳就只畫按鈕。右欄區塊名是 `history`（標題「歷史」），不是 `labels`。每個任務頁多一次 `/history`，所以請求預算測試把它列為已知、限 1 次，抽屜的 `MAX_OPEN` 從 3 改 4。_
   - 驗證站證據：右欄 300 px 與窄視窗抽屜 320 px 的截圖，各有值最長的情況（最近一筆很長、筆數很大），另有 0 筆與讀不到各一張
   - 驗證站證據：點按鈕進歷史頁，中欄換成歷史頁、左欄右欄不動、重整還在
 
