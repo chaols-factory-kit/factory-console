@@ -594,6 +594,25 @@ export interface SpecFeature {
   files: Record<string, { content: string; sha: string }>;
 }
 
+// 一份規格檔案的一個歷史版本。GET /api/specs/:feature/versions/:file 由舊到新回。
+export interface SpecVersion {
+  at: string;
+  sha: string;
+  content: string;
+}
+
+// 歷史版本路由只准這四個檔名。
+export const SPEC_VERSION_FILES = ["requirements.md", "design.md", "tasks.md", "spec.json"] as const;
+
+// 歷史版本最多回幾版。超過取最近的。
+export const SPEC_VERSION_MAX = 20;
+
+export interface SpecVersionsResponse {
+  versions: SpecVersion[];
+  // 讀不到時才有。versions 一定是空的。
+  reason?: string;
+}
+
 // 一筆任務的關係。status 不是 ok 時其他欄位一律是空的，畫面不准讀它們。
 export interface Relations {
   status: "ok" | "unreadable" | "no-credential";
