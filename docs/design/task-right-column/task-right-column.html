@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>任務頁右欄重製</title>
+<meta name="claude:search" content="任務頁右欄重製的畫面稿：這筆任務改成 chip 加問號說明、決定列表點了跳站、完整歷史連結與歷史頁。Task page right rail redesign mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#1a1b1e,#dcdcdc);--soft:light-dark(#f4f5f6,#2b2b2b);--rail:light-dark(#f8f9fa,#262626);
+--line:light-dark(#dee2e6,#3d3d3d);--dim:light-dark(#5c636a,#a3a3a3);--faint:light-dark(#868e96,#8a8a8a);
+--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--red:light-dark(#c92a2a,#ff8787);--redbg:light-dark(#fff5f5,#3a2020);
+--green:light-dark(#2b8a3e,#69db7c);--violet:light-dark(#7048e8,#b197fc);
+--sev-major:light-dark(#e03131,#ff6b6b);--sev-important:light-dark(#f76707,#ff922b);--sev-notice:light-dark(#fab005,#ffd43b);--sev-normal:light-dark(#59636e,#a5adb5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:15px/1.7 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+button{font:inherit;color:inherit}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* ── 畫面稿專用：最上面那一排 ── */
+.mock{background:#1f2328;color:#e6e6e6;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.mock b{margin-right:6px}
+.mock button{background:#2d333b;border:1px solid #444c56;border-radius:6px;padding:4px 12px;min-height:34px;cursor:pointer;color:#e6e6e6}
+.mock button[aria-pressed=true]{background:#1971c2;border-color:#1971c2;color:#fff}
+.mock .sp{flex:1}
+
+/* ── 頁面外框（照現在的三欄：220 / 1fr / 300） ── */
+.head{max-width:1280px;margin:16px auto 0;padding:0 16px}
+.head h1{font-size:20px;margin:0;font-weight:600}
+.head .meta{color:var(--dim);font-size:14px}
+.cols{display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:16px;max-width:1280px;margin:12px auto 40px;padding:0 16px;align-items:start}
+.ph{border:1px dashed var(--line);border-radius:6px;background:var(--bg);color:var(--faint);padding:16px;font-size:14px;min-height:520px}
+.ph.mid{min-height:720px}
+
+/* ════════ 右欄 ════════ */
+.rail{position:relative;width:300px;background:var(--rail);border:1px solid var(--line);border-radius:8px;padding:14px 16px 16px;font-size:14px;line-height:1.6}
+.rail section+section{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.rail h3{margin:0 0 10px;font-size:12px;line-height:1.4;font-weight:600;color:var(--dim);letter-spacing:.04em}
+
+/* 欄位：左邊名稱固定寬，右邊值可以換行，但一個 chip 不會從中間斷開 */
+.facts{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px 8px;align-items:center;margin:0}
+.facts dt{font-size:13px;color:var(--dim);white-space:nowrap}
+.facts dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 4px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:13px;line-height:1;white-space:nowrap;color:var(--ink)}
+.chip i{font-style:normal;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.chip.sev-normal{border-color:var(--sev-normal)}
+.chip.sev-important{border-color:var(--sev-important)}.chip.sev-important i{color:var(--sev-important)}
+.chip.none{color:var(--faint);border-style:dashed;background:none}
+.chip.ok i{color:var(--green)}.chip.bad{border-color:var(--red);color:var(--red)}.chip.bad i{color:var(--red)}
+.chip.run i{color:var(--blue)}.chip.wait i{color:var(--violet)}
+.chip.st{height:22px;padding:0 8px;font-size:12px;background:var(--soft)}
+.sha{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--faint);white-space:nowrap}
+a.chip{color:var(--blue);text-decoration:none}a.chip:hover{border-color:var(--blue)}
+.q{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:-2px;border:0;border-radius:50%;background:none;color:var(--faint);cursor:pointer;flex:none}
+.q svg{width:15px;height:15px}.q:hover,.q[aria-expanded=true]{color:var(--ink);background:var(--soft)}
+
+/* 問號說明：寬度跟右欄內容一樣，開在那一列下面，不會跑出右欄 */
+.pop{grid-column:1/-1;margin:2px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);box-shadow:0 4px 14px rgb(0 0 0 / .08);font-size:13px;line-height:1.6}
+.pop p{margin:0 0 8px;color:var(--dim)}
+.pop ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pop li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;padding:3px 6px;border-radius:4px;color:var(--dim)}
+.pop li b{font-weight:400;color:var(--ink);white-space:nowrap}
+.pop li.now{background:var(--soft)}.pop li.now b{font-weight:600}
+
+/* 要你處理的事：唯一用粗體的地方 */
+.alert{margin-top:10px;padding:8px 10px;border-left:3px solid var(--red);background:var(--redbg);border-radius:0 6px 6px 0;font-size:13px}
+.alert strong{display:block;font-size:14px;color:var(--red)}
+.alert .t{display:flex;gap:6px;align-items:baseline}
+.alert .t a{flex:none;white-space:nowrap}
+.alert .t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.alert.blk{border-color:var(--sev-important);background:var(--soft)}.alert.blk strong{color:var(--ink)}
+.kw{display:inline;padding:1px 7px;margin:0 2px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:.92em;white-space:nowrap}
+.empty{color:var(--faint);font-size:13px;margin:0}
+
+/* 決定：一列一筆，整列可以點，點了跳到那一站的決定 */
+.dec{list-style:none;margin:0 -8px;padding:0}
+.dec a{display:block;padding:6px 8px;border-radius:6px;color:inherit;text-decoration:none}
+.dec a:hover{background:var(--soft)}
+.dec .top{display:flex;align-items:center;gap:6px}
+.dec .who{font-size:12px;color:var(--dim);white-space:nowrap}
+.dec time{margin-left:auto;font-size:12px;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dec .txt{margin-top:2px;font-size:13px;line-height:1.55;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+
+/* 歷史：只有一顆連結按鈕 */
+.hist{display:flex;align-items:center;width:100%;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.hist:hover{border-color:var(--blue)}
+.hist span{margin-left:auto;font-size:13px;color:var(--faint);white-space:nowrap}
+.last{margin:6px 2px 0;font-size:12px;color:var(--faint);display:flex;gap:8px}
+.last time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.last span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ════════ 完整歷史（開在中欄） ════════ */
+.hv{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:20px 24px 32px}
+.hv .back{font-size:13px}
+.hv h2{font-size:19px;margin:6px 0 2px;font-weight:600}
+.hv .sum{color:var(--dim);font-size:13px;margin:0 0 14px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px}
+.bar button{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:13px;cursor:pointer;white-space:nowrap}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar label{margin-left:auto;font-size:13px;color:var(--dim);display:flex;gap:6px;align-items:center;white-space:nowrap;cursor:pointer}
+.day{font-size:12px;font-weight:600;color:var(--dim);margin:16px 0 4px;letter-spacing:.04em}
+.ev{list-style:none;margin:0;padding:0}
+.ev li{display:grid;grid-template-columns:3.4em 4.6em minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);align-items:baseline}
+.ev time{font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums}
+.ev .src{font-size:12px;color:var(--dim);white-space:nowrap}
+.ev .src::before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:var(--c,var(--faint))}
+.ev .s{font-size:14px;overflow-wrap:anywhere}
+.ev .s small{color:var(--dim);font-size:13px}
+.ev .raw{grid-column:3;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--faint);overflow-wrap:anywhere;display:none}
+.hv.showraw .raw{display:block}
+.ev li.hide{display:none}
+
+/* 窄視窗：右欄變成抽屜 */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(320px,90vw);background:var(--bg);border-left:1px solid var(--line);overflow-y:auto;padding:44px 10px 16px;z-index:5;box-shadow:-8px 0 24px rgb(0 0 0 / .12)}
+.drawer .rail{width:auto;border:0;background:none;padding:0 8px}
+.drawer .x{position:absolute;top:8px;right:10px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+</style></head><body>
+
+<div class="mock" role="toolbar" aria-label="畫面稿控制（產品不做）">
+  <b>畫面稿</b>
+  <span id="seg"></span>
+  <span class="sp"></span>
+  <button id="theme" type="button">切換明暗</button>
+</div>
+
+<div class="head"><h1 id="title"></h1><div class="meta" id="meta"></div></div>
+<div class="cols">
+  <div class="ph">左欄：步驟（這次不改）</div>
+  <div id="mid"></div>
+  <div id="right"></div>
+</div>
+<div id="drawerHost"></div>
+
+<script>
+const Q='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.75c-.5.22-.8.6-.8 1.1v.35" stroke-linecap="round"/><circle cx="8" cy="11.4" r=".5" fill="currentColor" stroke="none"/></svg>';
+
+// 問號點開的內容：一句說明，接著每一個可能的值與意思。不寫「簡短說明」「可能的值」這種小標。
+const HELP={
+  sev:{p:'好不好撤銷、影響多少人。決定這一筆要停幾道關卡。',v:[['一般','好撤銷，影響小範圍'],['留意','好撤銷，影響大範圍'],['重要','難撤銷，影響小範圍'],['重大','難撤銷，影響大範圍。一定要逐行讀 diff']]},
+  kind:{p:'這筆是哪一種事。分辨站貼，之後不撕。',v:[['錯誤修正','以前壞掉，現在要修好'],['新功能','以前做不到或看不到'],['文字','只改畫面上的字'],['雜務','畫面上看不出差別']]},
+  who:{p:'現在等誰動手。',v:[['親自決定','停在關卡上，要你看、要你按'],['待開工','你先放著的，說開始才會跑'],['自動','工人與派工會往下做，你不用動']]},
+  pr:{p:'這筆任務最新的 PR。',v:[['開著','還沒合併'],['已合併','改動已經進預設分支'],['已關掉','沒有合併就關了']]},
+  ci:{p:'PR 上的自動檢查。',v:[['通過','檢查都過了'],['失敗','有檢查沒過，合併不了'],['跑著','檢查還沒跑完'],['沒有','這個 PR 沒有檢查']]},
+};
+
+const S={
+ done:{
+  label:'做完了（#2325）',title:'#2325 task-design-preview 第 2 塊：任務頁畫面',meta:'已關掉　主任務 #2324',
+  facts:[['等級',[['一般','sev-normal']],'sev'],['類型',[['還沒分類','none']],'kind'],['誰處理',[['自動','']],'who']],
+  pr:{chips:[['#2354','',''],['已合併','ok','pr'],['CI 通過','ok','ci']],sha:'e1b5b12'},
+  dec:[['驗證','自動','12-22 09:25','派工：autopilot 把 e1b5b12 排進 merge queue。']],
+  hist:{n:20,at:'12-22 09:33',what:'合併，任務關掉'}},
+ stuck:{
+  label:'卡住、被擋（演的）',title:'#2331 任務頁右欄：這筆任務改成 chip，值的旁邊有說明',meta:'進行中　主任務 #2330',
+  facts:[['等級',[['重要','sev-important']],'sev'],['類型',[['新功能','']],'kind'],['誰處理',[['親自決定','wait']],'who']],
+  pr:{chips:[['#2402',''],['開著','run','pr'],['CI 失敗','bad','ci']],sha:'9c41d07'},
+  alert:{h:'PR 卡住了：CI 失敗',link:'看合併佇列的經過'},
+  blocked:[['#2328','工人跑完之後，任務頁中欄留著執行紀錄，預設縮起來（每一站）']],
+  dec:[['分辨','你','12-22 10:02','改等級：這一筆動到預設顯示的欄位，改成重要。'],['規格','你','12-22 10:40','核准需求：照畫面稿，問號點開不寫小標。'],['規格','自動','12-22 11:15','核准（依關卡設定）設計']],
+  hist:{n:41,at:'12-22 14:08',what:'CI 失敗：typecheck'},
+  open:'sev'},
+ fresh:{
+  label:'剛開、先放著',title:'#2380 任務頁右欄：完整歷史頁',meta:'待開工',
+  facts:[['等級',[['還沒分級','none']],'sev'],['類型',[['還沒分類','none']],'kind'],['誰處理',[['待開工','']],'who']],
+  pr:null,dec:[],hist:{n:1,at:'12-22 15:20',what:'貼上〔待裁決〕'}},
+};
+
+function kw(t){return t.replace(/〔(.+?)〕/g,'<span class="kw">$1</span>')}
+function chip([t,c]){return `<span class="chip ${c||''}">${c&&c!=='none'&&!c.startsWith('sev-normal')?'<i></i>':''}${t}</span>`}
+function q(key,open){return `<button class="q" type="button" aria-label="說明" aria-expanded="${open?'true':'false'}" data-q="${key}">${Q}</button>`}
+function pop(key,cur){const h=HELP[key];return `<div class="pop" role="note"><p>${h.p}</p><ul>${h.v.map(([v,m])=>`<li class="${cur.some(c=>c.startsWith(v)||c.endsWith(v))?'now':''}"><b>${v}</b><span>${m}</span></li>`).join('')}</ul></div>`}
+
+function rail(s,openKey){
+  let f='';
+  for(const [k,vals,key] of s.facts){
+    f+=`<dt>${k}</dt><dd>${vals.map(chip).join('')}${q(key,openKey===key)}</dd>`;
+    if(openKey===key) f+=pop(key,vals.map(v=>v[0]));
+  }
+  if(s.pr){
+    const [num,st,ci]=s.pr.chips;
+    f+=`<dt>PR</dt><dd><a class="chip" href="#">${num[0]}</a>${chip([st[0],st[1]])}${q('pr',openKey==='pr')}</dd>`;
+    if(openKey==='pr') f+=pop('pr',[st[0]]);
+    f+=`<dt>CI</dt><dd>${chip([ci[0].replace('CI ',''),ci[1]])}${q('ci',openKey==='ci')}</dd>`;
+    if(openKey==='ci') f+=pop('ci',[ci[0].replace('CI ','')]);
+    f+=`<dt>commit</dt><dd><span class="sha">${s.pr.sha}</span></dd>`;
+  } else f+=`<dt>PR</dt><dd><span class="empty">還沒有</span></dd>`;
+  let a='';
+  if(s.alert) a+=`<div class="alert"><strong>${s.alert.h}</strong><a href="#">${s.alert.link}</a></div>`;
+  if(s.blocked) a+=`<div class="alert blk"><strong>被 ${s.blocked.length} 筆擋住</strong>${s.blocked.map(([n,t])=>`<div class="t"><a href="#">${n}</a><span title="${t}">${t}</span></div>`).join('')}</div>`;
+  const dec=s.dec.length?`<ul class="dec">${s.dec.map(([st,who,at,txt])=>`<li><a href="#" title="到${st}站的這一筆決定"><div class="top"><span class="chip st">${st}</span><span class="who">${who}決定</span><time>${at}</time></div><div class="txt">${txt}</div></a></li>`).join('')}</ul>`:'<p class="empty">還沒有決定</p>';
+  return `<aside class="rail" aria-label="資訊">
+   <section><h3>這筆任務</h3><dl class="facts">${f}</dl>${a}</section>
+   <section><h3>決定</h3>${dec}</section>
+   <section><h3>歷史</h3><button class="hist" type="button" data-go="history">完整歷史<span>${s.hist.n} 筆 ›</span></button><div class="last"><time>${s.hist.at}</time><span>${kw(s.hist.what)}</span></div></section>
+  </aside>`;
+}
+
+// #2325 的完整歷史。標籤、決定、PR 是真的（時間換成台灣時間）；執行那幾列是演的。
+const EV=[
+ ['01:00','狀態','進〔實作站〕','labeled fac-ready · ChaoLiou'],
+ ['01:01','執行','〔實作站〕第 1 輪開始','run 1 · implement'],
+ ['02:23','執行','〔實作站〕第 1 輪成功　<small>1 小時 22 分 · 41 萬 token</small>','run 1 · success'],
+ ['02:23','PR','開了 PR #2354','cross-referenced #2354'],
+ ['02:23','狀態','進〔審查站〕','labeled fac-in-pr · unlabeled fac-ready · ChaoLiou'],
+ ['02:46','狀態','審查沒有標記','labeled fac-review-clean · unlabeled fac-in-pr · ChaoLiou'],
+ ['03:08','狀態','回到〔實作站〕','labeled fac-ready · unlabeled fac-review-clean · ChaoLiou'],
+ ['03:11','狀態','進〔審查站〕，第 2 輪','labeled fac-in-pr · unlabeled fac-ready · ChaoLiou'],
+ ['03:12','狀態','審查有標記','labeled fac-review-flagged · unlabeled fac-in-pr · ChaoLiou'],
+ ['03:21','PR','證據貼上，commit 3f0a9e2','issue comment · evidence round 2'],
+ ['03:21','狀態','〔待核准〕','labeled fac-evidence · unlabeled fac-review-flagged · ChaoLiou'],
+ ['03:21','狀態','退回〔實作站〕','labeled fac-ready · unlabeled fac-evidence · ChaoLiou'],
+ ['03:41','狀態','進〔審查站〕，第 3 輪','labeled fac-in-pr · unlabeled fac-ready · ChaoLiou'],
+ ['03:42','狀態','審查有標記','labeled fac-review-flagged · unlabeled fac-in-pr · ChaoLiou'],
+ ['09:24','PR','證據貼上，commit e1b5b12','issue comment · evidence round 3'],
+ ['09:24','狀態','〔待核准〕','labeled fac-evidence · unlabeled fac-review-flagged · ChaoLiou'],
+ ['09:25','決定','驗證：自動決定。派工：autopilot 把 e1b5b12 排進 merge queue。','issue comment · decider who=auto station=verify'],
+ ['09:25','派工','排進合併佇列','queue: queued'],
+ ['09:33','PR','PR #2354 合併','merged e1b5b12'],
+ ['09:33','狀態','任務關掉','unlabeled fac-evidence · closed · ChaoLiou'],
+];
+const COLOR={狀態:'var(--blue)',執行:'var(--green)',PR:'var(--violet)',決定:'var(--sev-important)',派工:'var(--faint)'};
+function history(){
+  const srcs=['全部','狀態','執行','PR','決定','派工'];
+  return `<div class="hv" id="hv"><a class="back" href="#" data-go="done">‹ 回到驗證站</a>
+  <h2>完整歷史</h2><p class="sum">#2325　20 筆　12-22 01:00 到 09:33</p>
+  <div class="bar">${srcs.map((s,i)=>`<button type="button" aria-pressed="${i===0}" data-f="${s}">${s}</button>`).join('')}
+   <label><input type="checkbox" id="raw">原始資料</label></div>
+  <div class="day">12-22（二）</div>
+  <ul class="ev">${EV.map(([t,src,s,raw])=>`<li data-src="${src}"><time>${t}</time><span class="src" style="--c:${COLOR[src]}">${src}</span><span class="s">${kw(s)}</span><code class="raw">${raw}</code></li>`).join('')}</ul></div>`;
+}
+
+let cur='done',openKey=null;
+const ORDER=[['done','做完了（#2325）'],['stuck','卡住、被擋（演的）'],['fresh','剛開、先放著'],['history','完整歷史'],['narrow','窄視窗']];
+function render(){
+  document.getElementById('seg').innerHTML=ORDER.map(([k,l])=>`<button type="button" aria-pressed="${k===cur}" data-s="${k}">${l}</button> `).join('');
+  const base=cur==='history'||cur==='narrow'?'done':cur;const s=S[base];
+  const ok=openKey??(cur==='stuck'?s.open:null);
+  document.getElementById('title').textContent=s.title;document.getElementById('meta').textContent=s.meta;
+  document.getElementById('mid').innerHTML=cur==='history'?history():'<div class="ph mid">中欄（這次不改）</div>';
+  const r=rail(s,ok);
+  if(cur==='narrow'){document.getElementById('right').innerHTML='';document.getElementById('drawerHost').innerHTML=`<div class="drawer"><button class="x" type="button">關閉</button>${r}</div>`;}
+  else{document.getElementById('right').innerHTML=r;document.getElementById('drawerHost').innerHTML='';}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-s],[data-q],[data-go],[data-f]');if(!b)return;e.preventDefault();
+  if(b.dataset.s){cur=b.dataset.s;openKey=null;render();}
+  else if(b.dataset.q){const k=b.dataset.q;const now=b.getAttribute('aria-expanded')==='true';openKey=now?'':k;render();}
+  else if(b.dataset.go){cur=b.dataset.go;openKey=null;render();}
+  else if(b.dataset.f){const f=b.dataset.f;document.querySelectorAll('.bar [data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.ev li').forEach(li=>li.classList.toggle('hide',f!=='全部'&&li.dataset.src!==f));}
+});
+document.addEventListener('change',e=>{if(e.target.id==='raw')document.getElementById('hv').classList.toggle('showraw',e.target.checked)});
+document.getElementById('theme').onclick=()=>{const r=document.documentElement;const d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=d?'light':'dark'};
+render();
+</script>
+</body></html>
