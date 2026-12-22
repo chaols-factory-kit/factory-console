@@ -116,6 +116,18 @@ describe("InfoRail 目錄", () => {
   });
 });
 
+describe("InfoRail 區塊標題", () => {
+  it("每個區塊一個 .info-title，沒有說明按鈕", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    const blocks = host.querySelectorAll("[data-info]");
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of Array.from(blocks)) {
+      expect(b.querySelectorAll("h3.info-title").length).toBe(1);
+      expect(b.querySelector('[aria-label="說明"]')).toBeNull();
+    }
+  });
+});
+
 describe("InfoRail 五區", () => {
   it("這筆任務：等級、類型（中文）、誰處理、PR、CI、commit", async () => {
     const { host } = await mount(makeTask(), okRelation());
