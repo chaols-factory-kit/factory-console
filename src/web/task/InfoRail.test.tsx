@@ -163,7 +163,8 @@ describe("InfoRail 五區", () => {
 
   it("決定與標籤經過各有內容", async () => {
     const { host } = await mount(makeTask(), okRelation());
-    expect(section(host, "decisions").textContent).toContain("規格：你核准");
+    expect(section(host, "decisions").textContent).toContain("規格");
+    expect(section(host, "decisions").textContent).toContain("你核准");
     expect(section(host, "labels").textContent).toContain("fac-ready");
   });
 
@@ -210,7 +211,7 @@ describe("InfoRail 失敗不連坐", () => {
     expect(section(host, "children").textContent).not.toContain("讀不到");
     expect(section(host, "children").textContent).not.toContain("沒有子任務");
     expect(section(host, "task").textContent).toContain("新功能");
-    expect(section(host, "decisions").textContent).toContain("規格：你核准");
+    expect(section(host, "decisions").textContent).toContain("你核准");
     expect(section(host, "labels").textContent).toContain("fac-ready");
   });
 

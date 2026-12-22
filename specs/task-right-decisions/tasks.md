@@ -22,8 +22,8 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
   - _Boundary: 1. 中欄「決定過的」_
 
-- [ ] 2. 右欄決定列與跳轉
-- [ ] 2.1 `DecisionRow` 與右欄決定區
+- [x] 2. 右欄決定列與跳轉
+- [x] 2.1 `DecisionRow` 與右欄決定區
   - 新增 `src/web/task/DecisionRow.tsx`：整列一個 `<a href>`；第一行站名 chip（`Chip` 加 `BoxIcon`）、誰決定與動作、時間靠右；第二行 `result`，兩行刪節號，`title` 放全文
   - `src/web/task/InfoRail.tsx` 的決定區改用它；沒有決定寫淡色「沒有決定」；不設高度上限與捲軸；標題不帶問號；不用粗體
   - `src/web/styles.css` 加 `.decision-row*`：站名 chip 與時間 `white-space: nowrap`、時間等寬數字、第二行 `line-clamp: 2` 與 `overflow-wrap: anywhere`
@@ -31,7 +31,7 @@
   - 驗證站證據：右欄 300 px 與窄視窗抽屜 320 px 的截圖，各含最長的情況（很長的中文、英文、網址；站名加時間都最長），沒有撐出右欄、中文沒有擠成一字一行
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.3, 2.4, 4.1, 4.2, 4.3_
   - _Boundary: 2. 右欄決定列與跳轉_
-- [ ] 2.2 點了換站並捲到那一筆
+- [x] 2.2 點了換站並捲到那一筆
   - `src/web/task/TaskPage.tsx` 的 `TaskPageBody` 加 `jump` 狀態與 effect，把 `onJump` 經 `InfoRail` 傳給 `DecisionRow`
   - 找到 `[data-decision-key]` 就 `scrollIntoView` 並加 `data-flash`；找不到而且已經在那一站就清掉 `jump`；站不存在時不丟錯
   - 可觀察完成狀態：整合測試點右欄一筆審查站的決定，網址變成 `#/task/<編號>/review`、中欄出現那一筆且帶 `data-flash`、`scrollIntoView` 被呼叫一次；點一筆指到不存在的站，畫面留在原站、沒有錯誤；請求預算測試證明點擊前後 fetch 次數相同
