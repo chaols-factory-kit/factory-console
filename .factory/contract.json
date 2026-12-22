@@ -18,6 +18,7 @@
       {"name": "兩類都讀取失敗", "how": "seed 模式，網址加 ?seed-fail=specs,traces", "from": "specs/home-load-failed/"},
       {"name": "重讀的間隔縮短", "how": "seed 模式，網址加 ?seed-poll-ms=2000", "from": "specs/pipeline-standing/"},
       {"name": "重讀變了、讀不到、變回來", "how": "seed 模式，網址加 ?seed-poll-ms=2000&seed-poll-script=change:change,fail,ok；沒有任務在等你用 change:clear", "from": "specs/pipeline-standing/"},
+      {"name": "待派工變進行中", "how": "seed 模式，網址加 ?seed-poll-script=ok,ok,change:task-running-switch，開 #813 的任務頁（先看到待派工）。即時資料每 10 秒讀一次，第 3 次（約 20 秒後）起 #813 變進行中，右欄不重整就出現標「正在跑」的一輪，中欄換成那一輪。重新整理會回到待派工", "from": "specs/running-switch-live/"},
       {"name": "等了多久加速往前走", "how": "seed 模式，網址加 ?seed-speed=60", "from": "specs/pipeline-standing/"},
       {"name": "沒有任何重大的任務", "how": "seed 模式，網址加 ?seed-severity=no-major", "from": "specs/task-severity/"},
       {"name": "一筆任務的關係讀不到", "how": "seed 模式，開那一筆（見 seed/ 裡標 relations_fail 的任務）", "from": "specs/gate-related-tasks/"},
@@ -96,7 +97,8 @@
       {"name": "慢頁讀取失敗", "how": "seed 模式，網址加 ?seed-page-fail=<項目>。設定頁：gates 或 factory。規格頁：specs。用量每週：traces 或 weekly，用量在哪：traces。那一項讀取失敗，畫面寫原因「預覽模擬的讀取失敗」。只有 seed 模式讀這個參數", "from": "specs/loading-screen-slow-pages/"},
       {"name": "分辨：路線說明與問過的問題", "how": "seed 模式，開 #/task/9110，點「分辨」那一步：結果寫中文類型「文字」（文案類的顯示名）與最新一則路線說明，更早的兩則收在「問過的問題（2）」，展開看得到", "from": "specs/task-middle-column/"},
       {"name": "分辨：等你選，有選項", "how": "seed 模式，開 #/task/9111，點「分辨」那一步：回答區在最上面，選項 A、B 與推薦 A", "from": "specs/task-middle-column/"},
-      {"name": "浮動目錄：標題夠多", "how": "seed 模式，開 #/task/9112，點「需求」那一步（規格底下的一格，需求文件有五個標題）。電腦版：目錄的按鈕與選單出現，選單點一項會捲到那個標題。手機版還沒有目錄（task-middle-column 第 9 塊才做），那一塊上線後再補手機的看法", "from": "specs/task-middle-column/"}
+      {"name": "浮動目錄：標題夠多", "how": "seed 模式，開 #/task/9112，點「需求」那一步（規格底下的一格，需求文件有五個標題）。電腦版：目錄的按鈕與選單出現，選單點一項會捲到那個標題。手機版還沒有目錄（task-middle-column 第 9 塊才做），那一塊上線後再補手機的看法", "from": "specs/task-middle-column/"},
+      {"name": "設計稿讀取失敗", "how": "seed 模式，開 #/task/9113（內文有「廠主附的設計稿」那一節），展開路徑含 seed-fail/ 的那一列：寫「讀取失敗」與「重試」，按重試一樣失敗。這一條要等任務頁的設計稿區（task-design-preview 第 2 塊）上線才看得到畫面", "from": "specs/task-design-preview/"}
     ]
   },
   "seed": {

@@ -12,15 +12,17 @@ export function Blocked({
   blockedBy,
   tasks,
   relations = { phase: "loading" },
+  className,
 }: {
   blockedBy: number[];
   tasks: Task[];
   relations?: RelationsState;
+  className?: string;
 }): ReactNode {
   const open = openBlockers(blockedBy, tasks);
   if (open.length === 0) return null;
   return (
-    <MText className="blocked">
+    <MText className={className === undefined ? "blocked" : `blocked ${className}`}>
       等待{" "}
       {open.map((n, i) => {
         const { state, waitingFor } = blockerState(n, relations, tasks);

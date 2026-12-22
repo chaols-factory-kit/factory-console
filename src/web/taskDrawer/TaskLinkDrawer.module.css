@@ -1,0 +1,98 @@
+/* 任務連結抽屜：固定在右側、全高、沒有遮罩。z-index 高於頂端那一條（100），低於說明視窗（200）。 */
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100vw);
+  background: var(--mantine-color-body, #fff);
+  border-left: 1px solid var(--mantine-color-default-border, #dee2e6);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);
+  transform: translateX(100%);
+  transition: transform 0.18s ease-out;
+}
+/* 手機版：蓋滿。 */
+.mobile {
+  width: 100vw;
+}
+.open {
+  transform: translateX(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: none;
+  }
+}
+/* 標題 min-width: 0、flex: 1，其餘 flex: none：關閉鈕才擠不出畫面。 */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--mantine-color-default-border, #dee2e6);
+}
+.btn {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.no {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+/* 任務頁裡窄寬度時 fixed 的「資訊」鈕與右欄：抽屜自己有 transform，它們本來以整個抽屜為基準，會蓋住標頭。
+   這一層 contain: layout，讓它們以標頭底下這一塊為基準。 */
+.anchor {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  contain: layout;
+}
+.body {
+  height: 100%;
+  overflow: auto;
+  padding: 12px;
+}
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.closed {
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+/* 單欄：步驟列、中欄、右欄依序往下。右欄直接接在後面，沒有「資訊」鈕。不動 styles.css 裡整頁的規則。 */
+.drawerBody :global(.three-col-body) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.drawerBody :global(.three-col-left),
+.drawerBody :global(.three-col-right) {
+  position: static;
+  max-height: none;
+}
+.drawerBody :global(.three-col-right[data-block="info-rail"][data-open]) {
+  display: block;
+  position: static;
+  width: auto;
+  padding: 8px;
+  border-left: 1px solid var(--mantine-color-default-border);
+}

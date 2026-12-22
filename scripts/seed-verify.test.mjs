@@ -86,6 +86,26 @@ describe("seed-verify", () => {
     expect(await run()).toEqual(inProcess);
   }, 30_000);
 
+  // task-full-history 1.3：把那一筆任務的時間線拿掉就失敗；沒有一天超過 20 列、沒有長句、沒有失敗的輪也各自失敗。
+  const fullHistoryCases = [
+    ["拿掉那筆任務的時間線", (dir) => drop(dir, "timeline/2381.json"), "沒有任何一筆任務的時間線"],
+    ["時間線只剩五則（沒有一天超過 20 列、沒有長句）", (dir) => put(dir, "timeline/2381.json", JSON.stringify(JSON.parse(read(dir, "timeline/2381.json")).slice(0, 5))), "某一天事件超過 20 列"],
+    [
+      "沒有失敗的輪",
+      (dir) => edit(dir, "run-logs/index.json", (d) => ({ ...d, 2381: d[2381].map((r) => ({ ...r, result: "success" })) })),
+      "有一輪結果是失敗",
+    ],
+  ];
+  for (const [name, mutate, message] of fullHistoryCases) {
+    it(`完整歷史：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
   // 用量頁第二區的初始資料（usage-timeline 3.1）：每一條檢查改壞一處，要失敗並指出。
   const timelineCases = [
     ["派工紀錄沒有 usage-limit 停派", "timeline/rounds.jsonl", (t) => t.replaceAll('"halt":"usage-limit"', '"halt":"max-starts"'), "沒有 usage-limit"],
@@ -233,10 +253,11 @@ describe("seed-verify", () => {
     // #9020–#9022 是 update-log-shipped 補的：#9020 與它的子任務 #9021、獨立的 #9022。
     // #9030–#9033 是 update-log-redesign 補的（多週、證據），一樣不掛父任務。
     // #9040–#9051 是 update-log-order 補的：#9042 與它的子任務 #9043，其餘各自是沒有子單的主單。
-    ["沒有子單的主單", [113, 192, 193, 194, 195, 196, 197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    // #9113 是 task-design-preview 補的：已關、不掛父任務，內文附設計稿。
+    ["沒有子單的主單", [113, 192, 193, 194, 195, 196, 197, 9100, 9113, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     ["三張主單依序衍生", [195]],
     ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [197, 9100, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["只有一筆的脈絡", [197, 9100, 9113, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。

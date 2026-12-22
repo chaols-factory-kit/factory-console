@@ -1397,10 +1397,25 @@ def current_signature(factory: Path, number: int):
     return sig
 
 
+def drop_stale_ready(factory: Path, number: int, rework, prefix=""):
+    """實作站換回 fac-in-pr 時撕錯了標籤，任務同時帶 fac-ready 與 fac-in-pr（腳手架 #306）。
+
+    派工退回時撕掉了 fac-evidence、貼 fac-ready，工人卻照留言的前一句去撕 fac-evidence。
+    PR 在、而且這一輪有新的 commit，就是做完了、只差撕標籤：派工替它撕掉 fac-ready，回新的簽名。
+    退回的一輪 head 沒變，不撕 —— 那要照 #100 送到待決定，這裡不判。撕不掉回 None，照衝突停下來。"""
+    head = remote_head(factory, number)
+    if not head or (rework and head == rework[1]):
+        return None
+    if not edit_labels(factory, number, remove=["fac-ready"]):
+        return None
+    print(f"{prefix}       任務同時帶 fac-ready 與 fac-in-pr，PR 有新的 commit。派工替它撕掉 fac-ready")
+    return "fac-in-pr"
+
+
 def ask_section(tail):
     """工人最後的輸出裡「## 要廠主決定」那一段，跟其餘的輸出。沒有那一段回 ("", tail)（腳手架 #262）。
 
-    那一段到下一個二級標題（通常是「## 工廠回饋」）為止，三級的「### 選項」算在裡面。
+    那一段到下一個二級標題（通常是「## 工廠回饋」）為止，三級的「### 問題 N」（舊的寫「### 選項」）算在裡面。
     有好幾段取最後一段：前面的多半是工人引用的舊問題。"""
     starts = [i for i, l in enumerate(tail) if ASK_RE.match(l) and l.lstrip().startswith("## ")]
     if not starts:
@@ -1571,7 +1586,7 @@ def catch_up(factory: Path, tree: Path, branch: str, leave_conflict: bool = Fals
             "是最新的一版（腳手架 #192）。這幾個檔案衝突了，沒有 commit：\n\n"
             + "".join(f"- `{f}`\n" for f in files)
             + "\n先解掉這幾個衝突，再 `git commit --no-edit` 完成合併，然後才做這一輪的事。"
-            "**這一輪的事如果就只是解衝突，也要做到底：推上去，換回 `fac-in-pr`。** "
+            "**這一輪的事如果就只是解衝突，也要做到底：推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。** "
             "留在本機的 commit 沒有人看得到（腳手架 #202）。"
             "**不要 `git merge --abort`** —— 撤掉的話你讀的 skill 是舊版的。"
             "解衝突時兩邊的意思都要留：預設分支上的是已經過了關卡的東西。\n", encoding="utf-8")
@@ -2115,7 +2130,7 @@ def autopilot_unticked(factory: Path, outcomes, held, number: int, d):
                 f"PR #{d['number']} 的 head `{head[:7]}` 上沒有 `{path}`，查不了第 {k} 塊勾了沒。"
                 f"`origin/{base}` 上有：這個分支從規格合併之前的預設分支開（腳手架 #185）。\n\n"
                 f"實作站：先把 `{base}` 合併進這個 PR 分支，照規格檢查做完的部分，"
-                f"勾 `{path}` 第 {k} 塊的那幾條，推上去，換回 `fac-in-pr`。\n")
+                f"勾 `{path}` 第 {k} 塊的那幾條，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。\n")
         return send_to_implement(factory, outcomes, held, number, head, reason, body)
     left = unticked(text.stdout, k)
     if not left:
@@ -2129,7 +2144,7 @@ def autopilot_unticked(factory: Path, outcomes, held, number: int, d):
     body = (f"## autopilot 退回實作：`specs/{feature}/tasks.md` 第 {k} 塊沒勾\n\n"
             f"PR #{d['number']} 的 head `{head[:7]}` 上，這一筆自己那一塊還有這幾條沒勾：\n\n{listed}\n\n"
             "合併之後規格站收尾會停在這裡，下游的子任務跟著等（腳手架 #173）。\n\n"
-            f"實作站：做完了就在同一個 PR 分支上勾 `specs/{feature}/tasks.md` 的這幾條，推上去，換回 `fac-in-pr`。"
+            f"實作站：做完了就在同一個 PR 分支上勾 `specs/{feature}/tasks.md` 的這幾條，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。"
             "沒做完就做完。**範圍只有這幾條。** 工作對象如果是別的規格，那一份的勾選不算。\n")
     return send_to_implement(factory, outcomes, held, number, head, reason, body)
 
@@ -3298,7 +3313,7 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
     body = (f"## {'autopilot' if auto else '派工'}退回實作：PR #{pr} 跟 `{base}` 衝突\n\n"
             f"{why}\n\n"
             f"衝突的檔案：\n\n{listed}\n\n"
-            f"實作站：在同一個 PR 分支上把 `{base}` 合進來，解掉衝突，推上去，換回 `fac-in-pr`。"
+            f"實作站：在同一個 PR 分支上把 `{base}` 合進來，解掉衝突，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。"
             f"**範圍只有解衝突**：讓這一塊在新的 `{base}` 上照原本的樣子動，同時不弄壞先合併的那一塊。不加別的。\n\n"
             f"審查站與驗證站會對新的 head 重跑。autopilot 等新的風險說明與證據才合併。\n")
     return send_to_implement(factory, outcomes, held, number, head, reason, body, label)
@@ -3341,7 +3356,7 @@ def verify_broken(factory: Path, outcomes, number: int, label: str, checked: str
             "操作的步驟在 PR 最後一則「## 證據 —」留言。驗證站的腳本與 Playwright 的 `error-context.md`，"
             f"派工下一次派實作站時放進 worktree 的 `{VERIFY_HANDOFF_DIR}/`，`rework.md` 列出路徑。\n\n"
             "實作站：先照 fac-implement 3.1.1.2 在預覽裡重現，找到原因再改。補一條修之前會紅的測試。"
-            "在同一個 PR 分支上修，推上去，換回 `fac-in-pr`。**範圍只有這件事**，不加別的。\n\n"
+            "在同一個 PR 分支上修，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。**範圍只有這件事**，不加別的。\n\n"
             "審查站與驗證站會對新的 head 重跑。\n")
     return send_to_implement(factory, outcomes, held, number, head, reason, body, label)
 
@@ -3393,7 +3408,7 @@ def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: b
             f"紅的：{'、'.join(bad)}。head 是 `{head[:7]}`。"
             f"{why}\n\n"
             f"失敗的那幾行：\n\n{log}\n\n"
-            "實作站：在同一個 PR 分支上修到 CI 綠，推上去，換回 `fac-in-pr`。"
+            "實作站：在同一個 PR 分支上修到 CI 綠，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。"
             "**範圍只有讓 CI 綠**：多半是 base 上別的改動讓這一塊的型別或測試資料過時。不加別的。"
             "**不要刪測試或放寬檢查讓它綠** —— 審查站會列出來，autopilot 也就不會替你合併。\n\n"
             f"審查站與驗證站會對新的 head 重跑。同一個 head 再紅一次，{who}就停下來等廠主。\n")
@@ -3451,7 +3466,7 @@ def conflict_markers(factory: Path, outcomes, number: int):
             "`git add` 之後 git 就當成解完了，commit 不擋，所以派工在交給審查站之前查。\n\n"
             f"{listed}\n\n"
             "實作站：在同一個 PR 分支上把這幾處照兩邊的意思解掉，commit 之前再找一次標記，跑一次建置與測試，"
-            "推上去，換回 `fac-in-pr`。**範圍只有這件事**，不加別的。\n")
+            "推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。**範圍只有這件事**，不加別的。\n")
     return send_to_implement(factory, outcomes, held, number, head, reason, body, "fac-in-pr")
 
 
@@ -3779,7 +3794,7 @@ def queue_red(factory: Path, outcomes, held, number: int, d, run, who: str = "au
             f"**PR 的 checks 看不到原因**，紅的是這一次：{url}\n\n"
             f"失敗的那幾行：\n\n{log}\n\n"
             f"實作站：先把 `{base}` 合進這個 PR 分支。**git 不報衝突不代表沒事** —— 兩邊加在不同行，合得起來而型別或測試不過。"
-            "合完跑 `checks.json` 的指令，重現上面那幾行，修到綠，推上去，換回 `fac-in-pr`。"
+            "合完跑 `checks.json` 的指令，重現上面那幾行，修到綠，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。"
             f"`{base}` 上已經有的東西優先：同一個值有兩個名字，就改用先合併的那一個。"
             "**範圍只有讓它綠**，不加別的。**不要刪測試或放寬檢查讓它綠**。\n\n"
             f"審查站與驗證站會對新的 head 重跑。同一個 head 再紅一次，{who}就停下來等廠主（腳手架 #222）。"
@@ -4281,6 +4296,8 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
             # 規格站推到 spec/<n>。先跟上，簽名才讀得到它剛推的那一版（腳手架 #172）。
             fetch(factory)
         now = current_signature(factory, number)
+        if skill == "fac-implement" and code == 0 and now == "衝突:fac-in-pr,fac-ready":
+            now = drop_stale_ready(factory, number, rework, prefix) or now
         if now == UNREAD:
             # 不知道工人有沒有把任務往前送。撤掉簽名，下一輪照那時的標籤再判：
             # 往前了就派下一站；沒動就重派這一站，它會先查上一輪做到哪（腳手架 #302）。

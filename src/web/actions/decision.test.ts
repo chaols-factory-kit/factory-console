@@ -187,6 +187,42 @@ describe("parseQuestions", () => {
     expect(qs[0].body).not.toContain("工廠回饋");
   });
 
+  it("程式碼框裡的執行紀錄不算選項、標題與時間代號", () => {
+    const md = [
+      "## 要廠主決定",
+      "背景。",
+      "### 選項",
+      "| 代號 | 做法 | 選了會怎樣 |",
+      "|---|---|---|",
+      "| A | 甲 | x |",
+      "| B | 乙 | y |",
+      "| C | 丙 | z |",
+      "推薦：A。",
+      "```",
+      "18:27:41 找 Grep fetchRuns",
+      "18:27:42 讀 Read a.ts",
+      "## 工廠回饋",
+      "```",
+      "",
+      "~~~~",
+      "19:01:02 讀 Read b.ts",
+      "~~~~",
+      "## 工廠回饋",
+      "- 缺：x",
+    ].join("\n");
+    const qs = parseQuestions(md);
+    expect(qs).toHaveLength(1);
+    expect(qs[0].options.map((o) => o.id)).toEqual(["A", "B", "C"]);
+    expect(qs[0].body).toContain("18:27:42");
+    expect(qs[0].body).not.toContain("- 缺");
+    expect(parseDecision(task("", [{ body: md }])).options.map((o) => o.id)).toEqual(["A", "B", "C"]);
+  });
+
+  it("時間不是清單代號，只收第一段選項", () => {
+    const qs = parseQuestions("## 要廠主決定\n18:27:41 找東西\n18:27:42 讀\nA. 甲\nB. 乙\n\n文字\n\nC. 丙");
+    expect(qs[0].options.map((o) => o.id)).toEqual(["A", "B"]);
+  });
+
   it("沒有要廠主決定標題時整則當一題", () => {
     const qs = parseQuestions("A. 甲\nB. 乙");
     expect(qs).toHaveLength(1);
@@ -322,5 +358,82 @@ describe("latestQuestion、inlineQuestions、decisionQuestions", () => {
     const segs = articleSegments(parsed.question ?? "", qs);
     expect(segs.some((s) => s.kind === "options")).toBe(true);
     expect(decisionQuestions({ ...parsed, options: [] })).toEqual([]);
+  });
+});
+
+describe("新寫法：建議、問題 N、選項｜做法｜影響", () => {
+  const NEW_TABLE = ["| 選項 | 做法 | 影響 |", "|---|---|---|", "| A | 甲 | 好 |", "| B | 乙 | 壞 |"];
+  const NEW_MD = [
+    "## 要廠主決定",
+    "",
+    "背景。",
+    "",
+    "### 問題 1：先做哪個",
+    "",
+    ...NEW_TABLE,
+    "",
+    "建議：B。比較快。",
+    "",
+    "### 問題 2：要不要拆",
+    "",
+    ...NEW_TABLE,
+    "",
+    "建議：A。比較穩。",
+  ].join("\n");
+
+  it("「問題 N」標題拆成多題，影響進 effect，建議是行首「建議：」", () => {
+    const qs = parseQuestions(NEW_MD);
+    expect(qs).toHaveLength(2);
+    expect(qs[0]!.title).toBe("問題 1：先做哪個");
+    expect(qs.map((q) => q.options.length)).toEqual([2, 2]);
+    expect(qs[0]!.options[1]).toEqual({ id: "B", text: "乙", effect: "壞" });
+    expect(qs.map((q) => q.recommended)).toEqual(["B", "A"]);
+  });
+
+  it("舊標題「選項 N」照舊拆題，舊表頭與「推薦」照舊", () => {
+    const md = NEW_MD.replace(/問題 (\d)/g, "選項 $1")
+      .replace(/\| 選項 \| 做法 \| 影響 \|/g, "| 代號 | 做法 | 選了會怎樣 |")
+      .replace(/建議：/g, "推薦：");
+    const qs = parseQuestions(md);
+    expect(qs).toHaveLength(2);
+    expect(qs.map((q) => q.options.length)).toEqual([2, 2]);
+    expect(qs[0]!.options[1]).toEqual({ id: "B", text: "乙", effect: "壞" });
+    expect(qs.map((q) => q.recommended)).toEqual(["B", "A"]);
+  });
+
+  it("新舊標題混用，各題照自己的寫法拆", () => {
+    const md = NEW_MD.replace("問題 2", "選項 2");
+    const qs = parseQuestions(md);
+    expect(qs).toHaveLength(2);
+    expect(qs.map((q) => q.recommended)).toEqual(["B", "A"]);
+  });
+
+  it("句中的「建議」不當標記", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "我的建議是 B。"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBeNull();
+  });
+
+  it("行首「建議：」認得清單符號與粗體", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "", "- **建議：** B。理由"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBe("B");
+  });
+
+  it("同題兩種都有，取「建議：」", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "", "推薦：A。", "建議：B。"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBe("B");
+  });
+
+  it("「建議：」後接不在選項裡的代號，回 null，就算同題有「推薦」", () => {
+    const md = ["### 問題 1：x", ...NEW_TABLE, "", "推薦：A。", "建議：Z。"].join("\n");
+    expect(parseQuestions(md)[0]!.recommended).toBeNull();
+  });
+
+  it("parseDecision 與 decisionQuestions 吃新寫法也有選項", () => {
+    const body = ["## 要廠主決定", "", "### 問題 1：x", "", ...NEW_TABLE, "", "建議：B。理由"].join("\n");
+    const parsed = parseDecision(task("x", [{ body, from_account: true }]));
+    expect(parsed.options.map((o) => o.id)).toEqual(["A", "B"]);
+    expect(parsed.options[0]!.effect).toBe("好");
+    expect(parsed.recommended).toBe("B");
+    expect(decisionQuestions(parsed)).toHaveLength(1);
   });
 });

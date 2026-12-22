@@ -183,7 +183,7 @@ function BoxView({
         data-empty=""
         {...(cell.box === "異常" ? { "data-anomaly": "" } : {})}
         className={`map-box idle${cell.owner ? " owner" : ""}${cell.box === "異常" ? " anomaly" : ""}`}
-        style={{ "--w": 0 } as CSSProperties}
+        style={(cell.row === "top" ? { "--w": 0, "--span": cell.span } as CSSProperties : { "--w": 0 } as CSSProperties)}
       >
         <UnstyledButton type="button" data-nav="" className="box-head" aria-label={`${cell.box}：0 筆`} onClick={() => onPick(cell.box)}>
           <span className="box-icon" aria-hidden="true">

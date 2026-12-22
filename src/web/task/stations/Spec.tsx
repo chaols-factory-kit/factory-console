@@ -15,6 +15,7 @@ import { approvableGate, gateStates, type Gate } from "../../specs/ApprovalBar.t
 import { AnnotateEntry } from "../../specs/annotate/AnnotatePage.tsx";
 import { Text } from "../../Text.tsx";
 import type { PlansResponse } from "../../../shared/annotate.ts";
+import { useTaskNav } from "../../taskDrawer/TaskNavContext.ts";
 import { stepHref } from "../stepHref.ts";
 import type { StepKey } from "../steps.ts";
 import { SpecBar } from "./SpecBar.tsx";
@@ -132,6 +133,7 @@ export function Spec({
   // 右欄讀到的執行紀錄，中間共用。
   share?: RunShare | null;
 }): ReactNode {
+  const nav = useTaskNav();
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const tab: DocTab = doc ?? (feature === null ? "requirements" : defaultTab(feature));
   const children = relation !== undefined && relation.status === "ok" ? relation.children : [];
@@ -176,7 +178,7 @@ export function Spec({
           feature={feature}
           viewing={tab}
           onView={(g) => {
-            window.location.hash = stepHref(task.number, STEP_OF_GATE[g]).slice(1);
+            nav.go(stepHref(task.number, STEP_OF_GATE[g]), { push: true });
           }}
           onDone={onSpecDone}
         />

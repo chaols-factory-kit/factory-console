@@ -481,6 +481,11 @@ export interface PullNote {
 }
 
 // 證據區要畫的檔案。name 相對於證據資料夾，只有 shots/ 與 run1/ 底下的圖片與錄影。
+// GET /api/design-origin：設計稿 .html 的框要指向的方案 port origin。
+export interface DesignOriginResponse {
+  origin: string;
+}
+
 export interface EvidenceIndexResponse {
   files: { name: string; kind: "image" | "video"; poster?: string }[];
 }

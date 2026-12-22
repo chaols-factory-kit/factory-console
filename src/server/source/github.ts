@@ -5,14 +5,17 @@ import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
 import { matchPulls } from "../line/pull.ts";
+import { isDesignPath } from "../../shared/design-paths.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
   CiState,
   DefaultBranchFile,
+  DesignFileResult,
   EvidenceBlob,
   EvidenceFile,
   GetTaskResult,
   IssueRef,
+  MergeGroupRun,
   OnProgress,
   PullInfo,
   PullMemo,
@@ -22,6 +25,9 @@ import type {
   SpecFile,
   TimelineEvent,
 } from "./types.ts";
+
+// 設計稿的上限。GitHub 的 contents 介面超過 1 MB 不回內容。
+const MAX_DESIGN_BYTES = 1024 * 1024;
 
 // 只用 request()。真的 Octokit 與測試的假物件都滿足它。
 export interface OctokitLike {
@@ -441,8 +447,27 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     return out;
   }
 
+  // 合併組的執行清單，一頁。讀不到回空清單，不丟例外。
+  async function readMergeGroupRuns(): Promise<MergeGroupRun[]> {
+    try {
+      const r = (await get("GET /repos/{owner}/{repo}/actions/runs", {
+        event: "merge_group",
+        per_page: PER_PAGE,
+      })) as Json;
+      const runs = (r.workflow_runs ?? []) as Json[];
+      return runs.map((x) => ({
+        branch: String(x.head_branch ?? ""),
+        at: String(x.created_at ?? ""),
+        url: String(x.html_url ?? ""),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
   const source: ReadSource = {
     rateLimit: () => lastRate,
+    getMergeGroupRuns: readMergeGroupRuns,
 
     // 預設分支那一版的一個檔。請求層的條件式請求讓檔沒變時不耗額度（304）。
     async readDefaultBranchFile(path: SettingsPath): Promise<DefaultBranchFile> {
@@ -454,6 +479,25 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       return { content: Buffer.from(f.content, "base64").toString("utf8"), sha: f.sha };
     },
 
+    // 設計稿：預設分支 docs/design/ 底下的一個檔。只有 404 與資料夾是 missing，其他錯誤丟例外。
+    async readDesignFile(path: string): Promise<DesignFileResult> {
+      if (!isDesignPath(path)) throw new Error("路徑不在設計稿資料夾");
+      const ref = await defaultBranch();
+      let f: Json;
+      try {
+        f = (await get("GET /repos/{owner}/{repo}/contents/{path}", { path, ref })) as Json;
+      } catch (e) {
+        if ((e as { status?: number } | null)?.status === 404) return { kind: "missing" };
+        throw e;
+      }
+      if (Array.isArray(f) || f.type !== "file") return { kind: "missing" };
+      if ((typeof f.size === "number" && f.size > MAX_DESIGN_BYTES) || typeof f.content !== "string") throw new Error("檔案太大");
+      const data = new Uint8Array(Buffer.from(f.content, "base64"));
+      if (data.length > MAX_DESIGN_BYTES) throw new Error("檔案太大");
+      if (data.length === 0 && typeof f.size === "number" && f.size > 0) throw new Error("檔案太大");
+      return { kind: "found", data };
+    },
+
     async listTasks(): Promise<IssueRef[]> {
       const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "all" });
       return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
@@ -462,6 +506,12 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     // 輪詢用：只讀 state=open，排掉 PR。
     async listOpenTasks(): Promise<IssueRef[]> {
       const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "open" });
+      return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
+    },
+
+    // 增量清單用：只讀 state=closed 且 since 之後有變動的，排掉 PR。
+    async listTasksSince(since: string): Promise<IssueRef[]> {
+      const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "closed", since });
       return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
     },
 
@@ -579,20 +629,17 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     },
 
     // 一個 PR 的經過：時間線事件一次、merge group 的 run 清單一次。run 讀不到只是不連 CI。
-    async getQueueTrail(pull: number): Promise<QueueTrail> {
+    async getQueueTrail(pull: number, sharedRuns?: Promise<MergeGroupRun[]>): Promise<QueueTrail> {
       try {
         const [data, runs] = await Promise.all([
           graphql(QUEUE_TRAIL_QUERY, { owner, repo, n: pull }),
-          get("GET /repos/{owner}/{repo}/actions/runs", { event: "merge_group", per_page: PER_PAGE }).then(
-            (r) => ((r as Json).workflow_runs ?? []) as Json[],
-            () => [] as Json[],
-          ),
+          (sharedRuns ?? readMergeGroupRuns()).catch(() => [] as MergeGroupRun[]),
         ]);
         const nodes = (data.repository?.pullRequest?.timelineItems?.nodes ?? []) as Json[];
         const mark = `/pr-${pull}-`;
         const mine = runs
-          .filter((r) => String(r.head_branch ?? "").includes(mark))
-          .map((r) => ({ at: String(r.created_at ?? ""), url: String(r.html_url ?? "") }))
+          .filter((r) => r.branch.includes(mark))
+          .map((r) => ({ at: r.at, url: r.url }))
           .filter((r) => r.url !== "")
           .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
         const events: QueueEvent[] = nodes
@@ -662,7 +709,24 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
 
     // 輪詢用：清單照打，細節問 memo。開著的 PR 的細節 memo 不存（CI 狀態不會動 updated_at）。
     async listPullsLight(memo: PullMemo): Promise<PullInfo[]> {
-      return pullsViaMemo(await getPaged("GET /repos/{owner}/{repo}/pulls", { state: "all" }), memo);
+      return pullsViaMemo(await getPagedConcurrent("GET /repos/{owner}/{repo}/pulls", { state: "all" }), memo);
+    },
+
+    // 增量讀：最近更新由新到舊。給 stopBefore 時，每一頁讀完看最後一筆的 updated_at，
+    // 嚴格比 stopBefore 舊就不再讀下一頁（這一頁照留）。沒給就從頭讀完，其餘頁同時發。
+    async listPullsUpdated(memo: PullMemo, stopBefore?: string): Promise<PullInfo[]> {
+      const route = "GET /repos/{owner}/{repo}/pulls";
+      const params = { state: "all", sort: "updated", direction: "desc" };
+      if (stopBefore === undefined) return pullsViaMemo(await getPagedConcurrent(route, params), memo);
+      const all: Json[] = [];
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const data = (await get(route, { ...params, per_page: PER_PAGE, page })) as Json[];
+        all.push(...data);
+        if (data.length < PER_PAGE) break;
+        const lastAt = data[data.length - 1]?.updated_at;
+        if (typeof lastAt === "string" && Date.parse(lastAt) < Date.parse(stopBefore)) break;
+      }
+      return pullsViaMemo(all, memo);
     },
 
     // 輪詢用：同 listPullsLight，只讀 state=open。

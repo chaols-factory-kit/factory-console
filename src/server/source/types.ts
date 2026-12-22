@@ -1,5 +1,12 @@
 // 讀取來源的介面。github.ts 與 seed.ts 各實作一份，回一樣的形狀。
 import type { QueueState, QueueTrail } from "../../shared/queue.ts";
+
+// 合併組的一次執行。branch 含 /pr-<編號>-，at 是建立時間，url 是執行頁。
+export interface MergeGroupRun {
+  branch: string;
+  at: string;
+  url: string;
+}
 import type { PullDetailResult } from "../../shared/pull-detail.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 
@@ -116,6 +123,9 @@ export interface DiskStore {
 // 設定只讀預設分支上這兩個檔。路徑是固定的兩個值，沒有任何參數能換成別的檔。
 export type SettingsPath = ".factory/gates.json" | ".factory/factory.json";
 
+// 預設分支 docs/design/ 底下的一個檔。只有 404（與資料夾）是 missing，其他錯誤一律丟例外。
+export type DesignFileResult = { kind: "found"; data: Uint8Array } | { kind: "missing" };
+
 export interface DefaultBranchFile {
   content: string;
   sha: string;
@@ -136,9 +146,13 @@ export interface ReadSource {
   // 預設分支上的 gates.json 或 factory.json。讀不到丟例外。
   // variant 只有 seed 來源看：預覽選哪一種 factory.json（seed/factory/factory-<variant>.json）。真實來源忽略它。
   readDefaultBranchFile?(path: SettingsPath, variant?: string): Promise<DefaultBranchFile>;
+  // 設計稿。路徑要過 isDesignPath，不過丟例外。超過 1 MB 丟例外。不進快取。
+  readDesignFile?(path: string): Promise<DesignFileResult>;
   listTasks(): Promise<IssueRef[]>;
   // 輪詢用。state=open 的任務，排掉 PR。形狀同 listTasks。
   listOpenTasks(): Promise<IssueRef[]>;
+  // 增量清單用。state=closed 且 updated_at 不早於 since（ISO 8601）的任務，排掉 PR。沒有的來源，快取層每次讀完整清單。
+  listTasksSince?(since: string): Promise<IssueRef[]>;
   // 輪詢用。讀單筆。
   getTask(number: number): Promise<GetTaskResult>;
   // 預覽用。seed 來源讀的時候略過的那幾筆（hidden_until）。變化檔的 reveal 從這裡把它加回來。真實來源沒有。
@@ -161,13 +175,18 @@ export interface ReadSource {
   listPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
   // 輪詢用。同 listPullsLight，只讀 state=open。
   listOpenPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
+  // 增量讀。最近更新由新到舊往回讀，讀到最後一筆嚴格比 stopBefore 舊的那一頁就停。沒給 stopBefore 就從頭讀完。
+  listPullsUpdated?(memo: PullMemo, stopBefore?: string): Promise<PullInfo[]>;
   // PR head commit 上 .factory/evidence/pr-<編號>/ 底下的檔案
   listEvidence(number: number): Promise<EvidenceFile[]>;
   readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined>;
   // 預設分支的合併佇列。讀不到回 unreadable，不回 off。不進快取。
   getMergeQueue(): Promise<QueueState>;
   // 一個 PR 在合併佇列的經過。讀不到回 unreadable。不進快取。
-  getQueueTrail(pull: number): Promise<QueueTrail>;
+  // runs：呼叫端已經起好的合併組執行清單，傳了就不再自己讀。沒傳就讀一次。
+  getQueueTrail(pull: number, runs?: Promise<MergeGroupRun[]>): Promise<QueueTrail>;
+  // 合併組的執行清單，一頁。讀不到回空清單，不丟例外。不進快取。沒有這個方法的來源當作沒有執行清單。
+  getMergeGroupRuns?(): Promise<MergeGroupRun[]>;
   // 一個 PR 的說明、檔案清單、最新一則要求修改。三讀有一個失敗整個回 unreadable。不進快取。
   getPullDetail(pull: number): Promise<PullDetailResult>;
   // GitHub 最後一次回應（含失敗）給的額度。還沒有、或標頭缺或壞就是 undefined。seed 沒有。

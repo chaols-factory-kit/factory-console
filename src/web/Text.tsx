@@ -2,9 +2,12 @@ import { Children, type CSSProperties, createContext, isValidElement, type React
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
+import { remarkOwnerQuote } from "./docs/remarkOwnerQuote.ts";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
 import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
 import { headingId } from "./docs/titles.ts";
+import { useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
+import { taskNumberOfHref } from "./taskDrawer/taskLink.ts";
 
 // 任務內文、留言、風險說明、證據都經這裡畫。
 // react-markdown 只轉排版，不開原始 HTML，所以 <script> 不會進 DOM。
@@ -40,10 +43,10 @@ export function rewriteEvidenceSrc(src: string, pull: number | undefined): strin
 
 const VIDEO = /\.(webm|mp4)$/i;
 
-const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay];
-const PLAIN_PLUGINS = [remarkGfm];
-const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks];
-const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks];
+const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkOwnerQuote];
+const PLAIN_PLUGINS = [remarkGfm, remarkOwnerQuote];
+const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks, remarkOwnerQuote];
+const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks, remarkOwnerQuote];
 
 const isMermaid = (el: unknown): el is ReactElement<{ className?: string; children?: ReactNode }> =>
   isValidElement(el) && /\blanguage-mermaid\b/.test((el.props as { className?: string }).className ?? "");
@@ -125,9 +128,6 @@ export function Text({
   const marks = lineMarks
     ? {
         p: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => <p {...srcAttr(node, true, false, lineOffset)}>{kids}</p>,
-        blockquote: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
-          <blockquote {...srcAttr(node, true, false, lineOffset)}>{kids}</blockquote>
-        ),
         tr: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
           <tr {...srcAttr(node, true, false, lineOffset)}>{kids}</tr>
         ),
@@ -144,6 +144,20 @@ export function Text({
     : {};
   return {
           ...marks,
+          // 廠主的引用（外掛記了 data-owner）畫名牌列；其他引用照舊。出處當純文字放進去。
+          blockquote: ({ children: kids, node, ...rest }: { children?: ReactNode; node?: HastNode; "data-owner"?: string }) => {
+            const who = rest["data-owner"];
+            const src = srcAttr(node, lineMarks, false, lineOffset);
+            if (typeof who !== "string" || who === "") return <blockquote {...src}>{kids}</blockquote>;
+            return (
+              <blockquote className="owner-quote" data-owner={who} {...src}>
+                <div className="owner-quote-who">
+                  <span className="owner-quote-name">廠主</span> · {who}
+                </div>
+                {kids}
+              </blockquote>
+            );
+          },
           ...(spec
             ? {
                 h1: heading(1, lineMarks, lineOffset),
@@ -217,23 +231,11 @@ export function Text({
           },
           a: ({ href, children: kids, ...rest }) => {
             const url = typeof href === "string" ? href : "";
-            if (url.startsWith("#")) {
-              const { node: _node, ...attrs } = rest as Record<string, unknown>;
-              return (
-                <a {...attrs} href={url}>
-                  {kids}
-                </a>
-              );
-            }
-            const internal = url.startsWith("/api/pulls/");
-            return (
-              <a href={url} rel="noreferrer noopener" {...(internal ? {} : { target: "_blank" })}>
-                {kids}
-              </a>
-            );
+            if (taskLinks) return <TaskAwareLink url={url} attrs={rest}>{kids}</TaskAwareLink>;
+            return plainLink(url, rest, kids);
           },
   };
-  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix]);
+  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix, taskLinks]);
   return (
     <div className="text">
       <Markdown
@@ -244,5 +246,44 @@ export function Text({
         {children}
       </Markdown>
     </div>
+  );
+}
+
+// 認得出任務連結（且有抽屜）才攔截；沒有修飾鍵、滑鼠左鍵才開抽屜，其餘放行照舊。
+function TaskAwareLink({ url, attrs, children: kids }: { url: string; attrs: Record<string, unknown>; children?: ReactNode }): ReactNode {
+  const drawer = useTaskDrawer();
+  const n = drawer === null ? null : taskNumberOfHref(url, drawer.repo);
+  if (drawer === null || n === null) return plainLink(url, attrs, kids);
+  const { node: _node, ...rest } = attrs;
+  return (
+    <a
+      {...rest}
+      href={url}
+      {...(url.startsWith("#") ? {} : { rel: "noreferrer noopener", target: "_blank" })}
+      onClick={(e) => {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+        e.preventDefault();
+        drawer.open(n, e.currentTarget);
+      }}
+    >
+      {kids}
+    </a>
+  );
+}
+
+function plainLink(url: string, rest: Record<string, unknown>, kids: ReactNode): ReactNode {
+  if (url.startsWith("#")) {
+    const { node: _node, ...attrs } = rest;
+    return (
+      <a {...attrs} href={url}>
+        {kids}
+      </a>
+    );
+  }
+  const internal = url.startsWith("/api/pulls/");
+  return (
+    <a href={url} rel="noreferrer noopener" {...(internal ? {} : { target: "_blank" })}>
+      {kids}
+    </a>
   );
 }

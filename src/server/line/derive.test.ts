@@ -74,6 +74,44 @@ describe("動作紀錄接進推導", () => {
   });
 });
 
+describe("留言歸站用動作紀錄的期間", () => {
+  const note = (body: string, sec: number): TimelineEvent => ({ type: "commented", body, at: at(sec), actor: "o" });
+  const tl = (): TimelineEvent[] => [lab("fac-triage", 0), ...move("fac-triage", "fac-ready", 10)];
+  const tracesOf = (rounds: RoundRead[]): TraceIndex => ({ get: (_t, s) => (s === "分辨" ? rounds : []) });
+  const commentsOf = (line: ReturnType<typeof deriveLine>) => line.stations.flatMap((s) => s.comments.map((c) => ({ ...c, station: s.station })));
+
+  it("標籤先換、留言 3 秒後貼：歸有一輪的站，不是推定", () => {
+    const traces = tracesOf([round("a", { started_at: at(0), duration_ms: 10_000 })]);
+    const line = deriveLine(input({ labels: ["fac-ready"], timeline: [...tl(), note("好了", 13)], traces }));
+    const [c] = commentsOf(line);
+    expect(c?.station).toBe("分辨");
+    expect(c?.presumed).toBe(false);
+  });
+
+  it("沒有輪次：照標籤時間，標推定", () => {
+    const line = deriveLine(input({ labels: ["fac-ready"], timeline: [...tl(), note("好了", 13)] }));
+    const [c] = commentsOf(line);
+    expect(c?.station).toBe("實作");
+    expect(c?.presumed).toBe(true);
+  });
+
+  it("duration_ms 為 null 的輪不開期間", () => {
+    const traces = tracesOf([round("a", { started_at: at(0), duration_ms: null })]);
+    const line = deriveLine(input({ labels: ["fac-ready"], timeline: [...tl(), note("好了", 13)], traces }));
+    const [c] = commentsOf(line);
+    expect(c?.station).toBe("實作");
+    expect(c?.presumed).toBe(true);
+  });
+
+  it("沒有留言回空陣列，而且七站只查一次", () => {
+    const asked: string[] = [];
+    const traces: TraceIndex = { get: (_t, s) => (asked.push(s), []) };
+    const line = deriveLine(input({ labels: ["fac-ready"], timeline: tl(), traces }));
+    expect(commentsOf(line)).toEqual([]);
+    expect(asked).toHaveLength(7);
+  });
+});
+
 function pull(over: Partial<PullInfo> = {}): PullInfo {
   return {
     number: 9, title: "t", body: "", branch: "task/1", state: "open", head_sha: "abcdef1234567",

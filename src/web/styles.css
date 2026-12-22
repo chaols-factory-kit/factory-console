@@ -2079,14 +2079,57 @@
 }
 .three-col-left,
 .three-col-right {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  overflow-y: auto;
   background: var(--mantine-color-default-hover);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 6px;
   padding: 8px;
+}
+.three-col-left {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.info-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+.info-rail {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.info-muted {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+.info-bold {
+  font-size: 14px;
+  font-weight: 600;
+}
+.info-one {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.info-two {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow: hidden;
+}
+.info-nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.info-rail > section + section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mantine-color-default-border);
 }
 .three-col-mid {
   min-width: 0;
@@ -2223,6 +2266,7 @@
     bottom: 0;
     width: min(320px, 90vw);
     max-height: none;
+    overflow-y: auto;
     z-index: 10;
     padding: 40px 12px 12px;
     background: var(--mantine-color-body);
@@ -2403,7 +2447,6 @@
 /* 中間欄的閱讀排版（task-reading 第 1 塊）。全部掛在 .three-col-mid 底下，別處的 .text 不變。畫面稿：docs/design/task-three-columns/ */
 .three-col-mid .text {
   max-width: 40em;
-  margin: 0 auto;
   font-size: 17px;
   line-height: 1.9;
 }
@@ -2456,6 +2499,39 @@
 .text blockquote {
   padding: 2px 0 2px 18px;
   border-left: 3px solid var(--mantine-primary-color-filled);
+}
+/* 廠主的引用：名牌列（owner-quote 第 1 塊）。顏色吃主題變數，明暗同一份規則。畫面稿：docs/design/owner-quote/ */
+.text .owner-quote {
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--mantine-color-blue-filled) 45%, var(--mantine-color-default-border));
+  border-radius: 8px;
+  overflow: hidden;
+}
+.text .owner-quote > :not(.owner-quote-who) {
+  margin-left: 14px;
+  margin-right: 14px;
+}
+.text .owner-quote-who {
+  margin: 0 0 8px;
+  padding: 5px 14px;
+  background: var(--mantine-color-blue-light);
+  border-bottom: 1px solid color-mix(in srgb, var(--mantine-color-blue-filled) 25%, transparent);
+  font-size: 0.85em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.text .owner-quote-who::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--mantine-color-blue-filled);
+}
+.text .owner-quote-name {
+  font-weight: 700;
 }
 .text code {
   background: var(--mantine-color-default-hover);
@@ -2982,13 +3058,13 @@ a.waiting-card:focus-visible {
 .map-box[data-empty] .box-name {
   writing-mode: vertical-rl;
 }
-/* 桌面：有任務的框先拿寬度，剩下的才流到零筆的框（成長力千分之一），每框最多一欄寬。
+/* 桌面：有任務的框先拿寬度，剩下的才流到零筆的框（成長力千分之一），每框最多一欄寬；待核准的關卡框帶 --span，最多 span 欄寬。
    48px 是七欄版面六個 8px 間距。 */
 @media (min-width: 520px) {
   .map-box[data-empty] {
     flex: 0.001 1 40px;
     min-width: 40px;
-    max-width: calc((100% - 48px) / 7);
+    max-width: calc((100% - 48px) / 7 * var(--span, 1) + (var(--span, 1) - 1) * 8px);
     container-type: inline-size;
   }
 }
@@ -5481,15 +5557,58 @@ svg.tabler-icon {
   margin: 8px 0 0;
 }
 
-/* 單選題跟文章的字同寬、水平置中。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
+/* 單選題跟文章的字同寬、靠左對齊標題。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
 .choice-question {
   width: 100%;
   max-width: calc(40 * 17px);
-  margin-inline: auto;
 }
 .choice-question .mantine-Radio-root {
   width: 100%;
 }
 .choice-question label {
   overflow-wrap: anywhere;
+}
+
+/* 各站中欄「決定過的」：站內容之後、決定按鈕之前。 */
+.decided-block {
+  margin-block: 16px;
+}
+.decided-title {
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--mantine-color-dimmed);
+}
+.decided-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.decided-item {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.decided-meta {
+  color: var(--mantine-color-dimmed);
+}
+.decided-time {
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.decided-result {
+  overflow-wrap: anywhere;
+}
+.decided-item[data-flash] {
+  animation: decided-flash 1.5s ease-out;
+}
+@keyframes decided-flash {
+  from {
+    background: var(--mantine-color-yellow-light);
+  }
+  to {
+    background: transparent;
+  }
 }

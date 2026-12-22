@@ -6,6 +6,7 @@ import { HelpButton } from "../../help/HelpButton.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Done, Failed } from "../../icons/index.ts";
 import { formatTime } from "../../time.ts";
+import { useTaskNav } from "../../taskDrawer/TaskNavContext.ts";
 import { runHref } from "../stepHref.ts";
 import type { LiveRun, RunShare } from "./RunRail.tsx";
 import { RunCalls } from "./RunCalls.tsx";
@@ -109,9 +110,11 @@ export function RunView({ number, run, share }: { number: number; run: number | 
   const runs = list.phase === "loaded" && list.result.status === "ok" ? list.result.runs : null;
   const latest = runs === null || runs.length === 0 ? null : Math.max(...runs.map((e) => e.n));
   // 網址沒帶 k：清單讀到之後換成最新一輪，不新增歷史。
+  const nav = useTaskNav();
+  const go = nav.go;
   useEffect(() => {
-    if (run === "latest" && latest !== null) window.location.replace(runHref(number, latest));
-  }, [run, latest, number]);
+    if (run === "latest" && latest !== null) go(runHref(number, latest));
+  }, [run, latest, number, go]);
 
   const header = (n: number | null): ReactNode => {
     const entry = n === null || runs === null ? undefined : runs.find((e) => e.n === n);

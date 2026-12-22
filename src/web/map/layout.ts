@@ -2,6 +2,7 @@ import type { Box } from "../../shared/model.ts";
 
 // 產線圖的版面。三條帶，每條一排可換行的 flex。
 // 有任務的帶，框寬由份數（weightOf）與 CSS 決定。沒任務的帶用 col／span 排七欄。
+// 待核准那條的三個關卡蓋滿七欄（2、2、3），不跟下面的站同欄。零筆的關卡框上限也看 span。
 
 export type Row = "top" | "mid" | "bottom";
 
@@ -22,9 +23,9 @@ export interface Cell {
 }
 
 export const CELLS: readonly Cell[] = [
-  { box: "規格關卡", row: "top", col: 2, span: 1, rows: 2, owner: true },
-  { box: "審查關卡", row: "top", col: 4, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
-  { box: "驗證關卡", row: "top", col: 5, span: 1, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
+  { box: "規格關卡", row: "top", col: 1, span: 2, rows: 2, owner: true },
+  { box: "審查關卡", row: "top", col: 3, span: 2, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
+  { box: "驗證關卡", row: "top", col: 5, span: 3, rows: 2, owner: true, note: "退回實作", noteIcon: "back" },
   { box: "分辨", row: "mid", col: 1, span: 1, rows: 2, owner: false },
   { box: "規格", row: "mid", col: 2, span: 1, rows: 2, owner: false },
   { box: "實作", row: "mid", col: 3, span: 1, rows: 2, owner: false },

@@ -22,7 +22,30 @@ type CommentWithAccount = Comment & { from_account?: boolean };
 
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const CODE = /^(?:[A-Za-z]|\d{1,2})$/;
-const LIST_ITEM = /^\s*(?:[-*+]\s+)?\**([A-Za-z]|\d{1,2})\**\s*[.)）：:、]\s*(.+?)\s*$/;
+// 數字後面接冒號再接數字是時間（18:27:41），不是代號。
+const LIST_ITEM = /^\s*(?:[-*+]\s+)?\**([A-Za-z]|\d{1,2})\**(?![：:]\d)\s*[.)）：:、]\s*(.+?)\s*$/;
+const FENCE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
+
+// 程式碼框（``` 與 ~~~）裡面的行換成空行，行數不變。框沒關就一路到尾。
+function blankFences(lines: string[]): string[] {
+  const out: string[] = [];
+  let marker: string | null = null;
+  for (const line of lines) {
+    const m = FENCE.exec(line);
+    if (marker === null) {
+      if (m) {
+        marker = m[1];
+        out.push("");
+        continue;
+      }
+      out.push(line);
+    } else {
+      if (m && m[1][0] === marker[0] && m[1].length >= marker.length && m[2].trim() === "") marker = null;
+      out.push("");
+    }
+  }
+  return out;
+}
 
 function plain(s: string): string {
   return s.replace(/\*\*|`/g, "").trim();
@@ -41,32 +64,22 @@ function pickSource(task: Task): CommentWithAccount | null {
 
 function splitQuestion(body: string): { question: string | null; rest: string } {
   const lines = body.split(/\r?\n/);
-  let start = -1;
-  let level = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const m = HEADING.exec(lines[i]);
-    if (m && m[2].includes("要廠主決定")) {
-      start = i;
-      level = m[1].length;
-    }
-  }
-  if (start < 0) return { question: null, rest: body.trim() };
-  let end = lines.length;
-  for (let i = start + 1; i < lines.length; i++) {
-    const m = HEADING.exec(lines[i]);
-    if (m && m[1].length <= level) {
-      end = i;
-      break;
-    }
-  }
+  const range = questionRange(lines);
+  if (range === null) return { question: null, rest: body.trim() };
+  const start = range[0] - 1;
+  const end = range[1];
   const question = lines.slice(start + 1, end).join("\n").trim();
   const rest = [...lines.slice(0, start), ...lines.slice(end)].join("\n").trim();
   return { question, rest };
 }
 
+// 只收第一段連續的選項行，跟畫出來的位置一致。程式碼框裡的不算。
 function parseOptions(question: string): DecisionOption[] {
   const out: DecisionOption[] = [];
-  for (const line of question.split(/\r?\n/)) {
+  const all = blankFences(question.split(/\r?\n/));
+  const run = findOptionRun(all);
+  if (run === null) return out;
+  for (const line of all.slice(run[0], run[1])) {
     const t = line.trim();
     if (t.startsWith("|")) {
       const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map(plain);
@@ -81,10 +94,25 @@ function parseOptions(question: string): DecisionOption[] {
   return out;
 }
 
+// 去掉開頭空白、清單符號（-、*、>）與粗體記號之後，以「建議」加冒號開頭。
+const LEADING_SUGGEST = /^[\s>*+-]*(?:\*\*)?\s*建議\s*(?:\*\*)?\s*[：:]\s*(?:\*\*)?(.*)$/;
+
 function findRecommended(question: string, options: DecisionOption[]): string | null {
   if (options.length === 0) return null;
   const ids = new Set(options.map((o) => o.id));
-  for (const line of question.split(/\r?\n/)) {
+  const lines = blankFences(question.split(/\r?\n/));
+  // 行首「建議：」優先。找到就只看它，不在選項裡就當沒有建議，不退回「推薦」。
+  for (const line of lines) {
+    if (line.trim().startsWith("|")) continue;
+    const head = LEADING_SUGGEST.exec(line);
+    if (!head) continue;
+    for (const m of head[1].matchAll(/(?<![A-Za-z0-9])([A-Za-z]|\d{1,2})(?![A-Za-z0-9])/g)) {
+      const id = m[1].toUpperCase();
+      if (ids.has(id)) return id;
+    }
+    return null;
+  }
+  for (const line of lines) {
     if (line.trim().startsWith("|")) continue;
     for (const sentence of line.split(/[。！？!?]/)) {
       const at = sentence.indexOf("推薦");
@@ -109,7 +137,7 @@ export interface Question {
   optionLines?: [number, number] | null;
 }
 
-const QUESTION_HEADING = /^\s{0,3}(#{1,6})\s+((?:選項|題)\s*\d+.*)$/;
+const QUESTION_HEADING = /^\s{0,3}(#{1,6})\s+((?:選項|問題|題)\s*\d+.*)$/;
 
 function isOptionRow(line: string): boolean {
   const t = line.trim();
@@ -147,13 +175,14 @@ function findOptionRun(lines: string[]): [number, number] | null {
 function buildQuestion(title: string, bodyLines: string[], offset: number): Question {
   const body = bodyLines.join("\n").trim();
   const options = parseOptions(body);
-  const run = options.length > 0 ? findOptionRun(bodyLines) : null;
+  const run = options.length > 0 ? findOptionRun(blankFences(bodyLines)) : null;
   const optionLines: [number, number] | null = run ? [run[0] + offset, run[1] + offset] : null;
   return { title, body, options, recommended: findRecommended(body, options), optionLines };
 }
 
 // 同 splitQuestion，但回傳題目區在行陣列裡的範圍 [from, to)，不 trim。
-function questionRange(lines: string[]): [number, number] | null {
+function questionRange(raw: string[]): [number, number] | null {
+  const lines = blankFences(raw);
   let start = -1;
   let level = 0;
   for (let i = 0; i < lines.length; i++) {
@@ -183,9 +212,10 @@ export function parseQuestions(markdown: string): Question[] {
   const range = questionRange(all);
   const base = range ? range[0] : 0;
   const lines = range ? all.slice(range[0], range[1]) : all;
+  const bare = blankFences(lines);
   const starts: { at: number; level: number; title: string }[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = QUESTION_HEADING.exec(lines[i]);
+    const m = QUESTION_HEADING.exec(bare[i]);
     if (m) starts.push({ at: i, level: m[1].length, title: m[2].trim() });
   }
   if (starts.length === 0) return [buildQuestion("", lines, base)];
@@ -196,7 +226,7 @@ export function parseQuestions(markdown: string): Question[] {
     const from = s.at + 1;
     let to = idx + 1 < same.length ? same[idx + 1].at : lines.length;
     for (let i = from; i < to; i++) {
-      const h = HEADING.exec(lines[i]);
+      const h = HEADING.exec(bare[i]);
       if (h && h[1].length < level) {
         to = i;
         break;

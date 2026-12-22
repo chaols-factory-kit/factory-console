@@ -23,6 +23,9 @@ export const SPEC_RUNNING_TTL_MS = 10_000;
 // 快取：關掉的任務的時間線與關係（編號）、關掉的 PR 的細節（編號與 updated_at）、規格檔內容（sha）、規格目錄樹（TTL）。
 // 磁碟存放給了才碰磁碟：啟動讀回、每次成功讀取排一次延遲寫。這個檔案自己不匯入 fs，由存放做。
 export const FLUSH_MS = 2000;
+// 任務清單：超過這麼久讀一次完整的；since 往前多留的重疊。
+export const FULL_LIST_MS = 30 * 60 * 1000;
+const SINCE_OVERLAP_MS = 5000;
 
 export function createCachedSource(
   inner: ReadSource,
@@ -88,6 +91,11 @@ export function createCachedSource(
 
   // 規格工人剛跑完時標記：規格目錄樹下一次讀線上。
   let forcedTree = false;
+
+  // 手上的任務清單（只在記憶體）。fullAt：上一次完整讀的時間；sinceMark：下一次 since= 要用的時間。
+  let taskList = new Map<number, IssueRef>();
+  let fullAt = 0;
+  let sinceMark = "";
 
   const isClosed = (n: number): boolean => states.get(n) === "closed";
 
@@ -167,6 +175,24 @@ export function createCachedSource(
     };
   }
 
+  // 手上的 PR 清單，只在記憶體。重啟就沒有，第一次一定從頭讀。
+  const pullList = new Map<number, PullInfo>();
+  let pullMark: string | undefined;
+  function advancePullMark(list: PullInfo[]): void {
+    for (const p of list) {
+      if (p.updated_at && (pullMark === undefined || Date.parse(p.updated_at) > Date.parse(pullMark))) {
+        pullMark = p.updated_at;
+      }
+    }
+  }
+  function replacePulls(list: PullInfo[]): void {
+    pullList.clear();
+    pullMark = undefined;
+    for (const p of list) pullList.set(p.number, p);
+    advancePullMark(list);
+  }
+  const sortedPulls = (): PullInfo[] => [...pullList.values()].sort((a, b) => b.number - a.number);
+
   // 規格工人在不在跑。沒給、丟錯都當成沒在跑。
   let lastSpecRunning = false;
   function readSpecRunning(): boolean {
@@ -202,7 +228,34 @@ export function createCachedSource(
 
     async listTasks(): Promise<IssueRef[]> {
       await ready;
-      const list = await inner.listTasks();
+      const startedAt = now();
+      let list: IssueRef[];
+      if (!inner.listTasksSince || taskList.size === 0 || startedAt - fullAt > FULL_LIST_MS) {
+        list = await inner.listTasks();
+        // 兩份都回來才動手上的清單；上面丟例外就什麼都沒動。
+        if (inner.listTasksSince) {
+          taskList = new Map(list.map((t) => [t.number, t]));
+          fullAt = startedAt;
+          sinceMark = new Date(startedAt - SINCE_OVERLAP_MS).toISOString();
+        }
+      } else {
+        const [open, closed] = await Promise.all([inner.listOpenTasks(), inner.listTasksSince(sinceMark)]);
+        // 手上開著的，這一輪兩份都沒有就是被刪或轉走，不留。已關的留著。
+        const next = new Map<number, IssueRef>();
+        for (const [n, t] of taskList) if (t.state === "closed") next.set(n, t);
+        for (const t of closed) next.set(t.number, t);
+        for (const t of open) {
+          const have = next.get(t.number);
+          // 兩份都有同一筆：updated_at 較新的為準，相同以開著那份為準。
+          if (have && have.updated_at !== undefined && t.updated_at !== undefined && have.updated_at > t.updated_at) continue;
+          next.set(t.number, t);
+        }
+        taskList = next;
+        sinceMark = new Date(startedAt - SINCE_OVERLAP_MS).toISOString();
+        list = [...next.values()].sort((a, b) =>
+          a.created_at === b.created_at ? b.number - a.number : a.created_at < b.created_at ? 1 : -1,
+        );
+      }
       states.clear();
       for (const t of list) {
         states.set(t.number, t.state);
@@ -241,6 +294,7 @@ export function createCachedSource(
         if (r.issue.state === "open" && (timelines.delete(number) || relations.delete(number))) markDirty();
       } else {
         states.delete(number);
+        taskList.delete(number);
       }
       return r;
     },
@@ -258,7 +312,23 @@ export function createCachedSource(
     async listPulls(onProgress?: OnProgress): Promise<PullInfo[]> {
       await ready;
       if (!inner.listPullsLight) return inner.listPulls(onProgress);
-      const out = await inner.listPullsLight(pullMemo());
+      let out: PullInfo[];
+      if (!inner.listPullsUpdated) {
+        out = await inner.listPullsLight(pullMemo());
+      } else if (pullList.size === 0 || !inner.listOpenPullsLight) {
+        out = await inner.listPullsUpdated(pullMemo());
+        replacePulls(out);
+        out = sortedPulls();
+      } else {
+        // 開著的每次重讀（CI 變了不會動 updated_at），加上最近更新往回讀到比上次舊的就停。
+        const [open, changed] = await Promise.all([
+          inner.listOpenPullsLight(pullMemo()),
+          inner.listPullsUpdated(pullMemo(), pullMark),
+        ]);
+        for (const p of [...changed, ...open]) pullList.set(p.number, p);
+        advancePullMark([...changed, ...open]);
+        out = sortedPulls();
+      }
       onProgress?.(out.length, out.length);
       return out;
     },
@@ -280,6 +350,9 @@ export function createCachedSource(
 
     readDefaultBranchFile: inner.readDefaultBranchFile ? (path, variant) => inner.readDefaultBranchFile!(path, variant) : undefined,
 
+    // 設計稿：展開才讀，不進快取。
+    readDesignFile: inner.readDesignFile ? (path) => inner.readDesignFile!(path) : undefined,
+
     getPull: (number) => inner.getPull(number),
     // 單筆讀取，只轉接，不暫存。
     listPullsForTask: (number) => inner.listPullsForTask(number),
@@ -287,7 +360,8 @@ export function createCachedSource(
     getDiff: (number) => inner.getDiff(number),
     // 佇列變得快，不進快取，直接透傳。
     getMergeQueue: () => inner.getMergeQueue(),
-    getQueueTrail: (pull) => inner.getQueueTrail(pull),
+    getQueueTrail: (pull, runs) => (runs ? inner.getQueueTrail(pull, runs) : inner.getQueueTrail(pull)),
+    ...(inner.getMergeGroupRuns ? { getMergeGroupRuns: () => inner.getMergeGroupRuns!() } : {}),
     // 說明與檔案清單不進快取，直接透傳。
     getPullDetail: (pull) => inner.getPullDetail(pull),
     listEvidence: (number) => inner.listEvidence(number),
@@ -311,6 +385,7 @@ export function createCachedSource(
   // 沒有 Light 的來源，不要多露出一個 undefined 的方法。
   if (inner.rateLimit) source.rateLimit = () => inner.rateLimit!();
   if (!source.readDefaultBranchFile) delete source.readDefaultBranchFile;
+  if (!source.readDesignFile) delete source.readDesignFile;
   if (!source.listPullsLight) delete source.listPullsLight;
   if (!source.listOpenPullsLight) delete source.listOpenPullsLight;
   if (!source.listSpecFilesLight) delete source.listSpecFilesLight;

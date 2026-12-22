@@ -93,9 +93,12 @@ function fakeIO(): { made: () => number; emit: (visible: boolean) => void } {
   let made = 0;
   const cbs: IntersectionObserverCallback[] = [];
   class FakeIO {
-    constructor(cb: IntersectionObserverCallback) {
-      made += 1;
-      cbs.push(cb);
+    // 浮著的按鈕建的沒有帶選項；目錄（useReadingToc）建的帶 rootMargin，內容有標題時才有，不算在這裡。
+    constructor(cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      if (options === undefined) {
+        made += 1;
+        cbs.push(cb);
+      }
     }
     observe(): void {}
     disconnect(): void {}
@@ -134,7 +137,8 @@ describe("手機任務頁：浮著的按鈕", () => {
     await act(async () => io.emit(false));
     expect(fab(host)).not.toBeNull();
     expect(fab(host)!.textContent).toContain("正在看 · 點這裡切換站");
-    expect(fab(host)!.textContent).toContain("實作");
+    // 主任務的實作由「子任務」代表。
+    expect(fab(host)!.textContent).toContain("子任務");
     await act(async () => io.emit(true));
     expect(fab(host)).toBeNull();
   });
@@ -171,13 +175,13 @@ describe("手機任務頁：面板", () => {
     return { host, io, scroll };
   }
 
-  it("按按鈕開面板：dialog、同一組 11 列、id 不重複、焦點在關閉", async () => {
+  it("按按鈕開面板：dialog、同一組 9 列、id 不重複、焦點在關閉", async () => {
     const { host } = await open();
     const d = dialog(host)!;
     expect(d.getAttribute("aria-modal")).toBe("true");
     expect(d.textContent).toContain("切換站");
-    expect(d.querySelectorAll("[data-step]")).toHaveLength(11);
-    expect(host.querySelectorAll(".m-stepper [data-step]")).toHaveLength(22);
+    expect(d.querySelectorAll("[data-step]")).toHaveLength(9);
+    expect(host.querySelectorAll(".m-stepper [data-step]")).toHaveLength(18);
     const ids = [...host.querySelectorAll("[id]")].map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(document.activeElement?.textContent).toBe("關閉");

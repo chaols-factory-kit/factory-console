@@ -87,7 +87,7 @@ export function Notes({ station, pulls }: { station: string; pulls: PullRequest[
                     <MText className="meta commit-line" size="sm" c="dimmed" title={`${formatTime(note.at)}，commit ${note.commit}`}>
                       {formatTime(note.at)}，commit {note.commit}
                     </MText>
-                    <Text pull={p.number}>{note.body}</Text>
+                    <Text pull={p.number} taskLinks>{note.body}</Text>
                   </>
                 ) : (
                   <MText>沒有</MText>
@@ -190,7 +190,7 @@ export function StationPanel({
               {c.presumed ? "　推定" : ""}
               {c.impersonated ? "　標題像但不是設定的帳號寫的" : ""}
             </MText>
-            <Text>{c.body}</Text>
+            <Text taskLinks>{c.body}</Text>
           </Box>
         ))
       )}

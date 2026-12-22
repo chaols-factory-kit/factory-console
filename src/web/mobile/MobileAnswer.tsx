@@ -175,7 +175,7 @@ export function MobileAnswer({
       </div>
       <h3>廠主原本寫的話</h3>
       <div className="m-text">
-        <Text>{task.body}</Text>
+        <Text taskLinks>{task.body}</Text>
       </div>
       {deciding ? (
         <>

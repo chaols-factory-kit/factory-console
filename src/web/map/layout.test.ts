@@ -27,17 +27,20 @@ describe("產線圖的版面：三條帶", () => {
 
   it("每一框的欄位表（col／span）", () => {
     const want: Record<string, [number, number]> = {
-      規格關卡: [2, 1], 審查關卡: [4, 1], 驗證關卡: [5, 1],
+      規格關卡: [1, 2], 審查關卡: [3, 2], 驗證關卡: [5, 3],
       分辨: [1, 1], 規格: [2, 1], 實作: [3, 1], 審查: [4, 1], 驗證: [5, 1], 上線: [6, 1], 監控: [7, 1],
       待補充: [1, 2], 待裁決: [3, 2], 不處理: [5, 1], 異常: [6, 2],
     };
     for (const c of CELLS) expect([c.col, c.span], c.box).toEqual(want[c.box]);
   });
 
-  it("三個關卡框的欄等於對應站的欄", () => {
-    expect(cellOf("規格關卡").col).toBe(cellOf("規格").col);
-    expect(cellOf("審查關卡").col).toBe(cellOf("審查").col);
-    expect(cellOf("驗證關卡").col).toBe(cellOf("驗證").col);
+  it("三個關卡框蓋滿七欄、不重疊", () => {
+    const used: number[] = [];
+    for (const b of ["規格關卡", "審查關卡", "驗證關卡"] as const) {
+      const c = cellOf(b);
+      for (let i = c.col; i < c.col + c.span; i++) used.push(i);
+    }
+    expect(used.sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
   it("同一條帶沒有兩框欄位重疊、沒有超過第 7 欄", () => {

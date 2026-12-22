@@ -3,10 +3,12 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { matchPulls } from "../line/pull.ts";
 import { listDirCached, readBytesCached, readJsonCached, readTextCached } from "../local/fs-cache.ts";
+import { isDesignPath } from "../../shared/design-paths.ts";
 import { pullFileAnchor, type ChangeRequest } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
 import type {
   DefaultBranchFile,
+  DesignFileResult,
   EvidenceBlob,
   EvidenceFile,
   IssueRef,
@@ -46,6 +48,9 @@ export function failSeedQueue(reader: ReadSource): ReadSource {
     },
     async getQueueTrail() {
       return { status: "unreadable", reason };
+    },
+    async getMergeGroupRuns() {
+      return [];
     },
   };
 }
@@ -159,6 +164,16 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       const content = readTextCached(full);
       return { content, sha: sha1(content) };
     },
+    // 預覽：docs/design/<x> 對到 seed/design/<x>。檔不在是 missing；路徑含 seed-fail/ 模擬讀取失敗。
+    async readDesignFile(path): Promise<DesignFileResult> {
+      if (!isDesignPath(path)) throw new Error("路徑不在設計稿資料夾");
+      const rel = path.slice("docs/design/".length);
+      // 訊息寫死，不含路徑與憑證。
+      if (rel.split("/").includes("seed-fail")) throw new Error("預覽模擬的設計稿讀取失敗");
+      const root = join(seedDir, "design");
+      if (!walk(root).includes(rel)) return { kind: "missing" };
+      return { kind: "found", data: new Uint8Array(readBytesCached(join(root, rel))) };
+    },
     async listTasks() {
       return issues().filter((i) => i.hidden_until === undefined).map(toRef);
     },
@@ -189,7 +204,11 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async getTimeline(number) {
       await pause();
       const found = issues().find((i) => i.number === number);
-      return found ? copyOut(found.timeline) : [];
+      if (!found) return [];
+      // 時間線很長的任務放在 seed/timeline/<編號>.json，issues.json 裡的 timeline 留空。
+      const file = join(seedDir, "timeline", `${number}.json`);
+      if (found.timeline.length === 0 && existsSync(file)) return copyOut(readJson<TimelineEvent[]>(file));
+      return copyOut(found.timeline);
     },
     async listPulls(onProgress) {
       const all = pulls().map(strip);
@@ -221,6 +240,9 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async getMergeQueue() {
       const f = queueFile();
       return f ? { status: "ok", entries: copyOut(f.entries ?? []) } : { status: "off" };
+    },
+    async getMergeGroupRuns() {
+      return [];
     },
     async getQueueTrail(pull) {
       const events = copyOut(queueFile()?.trails?.[String(pull)] ?? []);
