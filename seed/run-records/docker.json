@@ -8,6 +8,9 @@
     ]
   },
   "20261203-130000-fac-verify-115": { "alive": "running", "lines": [] },
+  "20261204-115500-fac-implement-2391": { "alive": "running", "lines": [] },
+  "20261204-115000-fac-review-2392": { "alive": "running", "lines": [] },
+  "20261204-115600-fac-verify-2393": { "alive": "running", "lines": [] },
   "20261203-110000-fac-implement-113": {
     "alive": "gone",
     "lines": [

@@ -467,7 +467,7 @@ for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "�
     const byNum = new Map(moveDoc.issues.map((e) => [e.number, e]));
     const after = placeAll(issues.map((i) => ({ ...i, labels: byNum.get(i.number)?.labels ?? i.labels })));
     const beforeBox = new Map(placed.map((p) => [p.number, p.box]));
-    const SEV = ["sev-major", "sev-important", "sev-notice", "sev-normal"];
+    const SEV = ["fac-sev-major", "fac-sev-important", "fac-sev-notice", "fac-sev-normal"];
     const sevRank = (n) => {
       const l = (byNum.get(n)?.labels ?? issues.find((i) => i.number === n)?.labels ?? []).find((x) => SEV.includes(x));
       return l === undefined ? 4 : SEV.indexOf(l);
@@ -915,6 +915,22 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   // 進行中只看 dispatch-running.json（status-fix #502），所以不會有「沒有 log」的進行中任務。
   for (const [name, key] of [["有 log 但開始時間早於 place.since", "stale"], ["有 log 而且正常", "normal"], ["有 log 而且站內時間超過該站平常的 2 倍", "high"]]) {
     need(standingCases.some((c) => c[key]), `進行中的任務沒有「${name}」這一種（seed/dispatch-running.json）`);
+  }
+}
+
+// station-running-log 2.1（specs/station-running-log design 10）：實作、審查、驗證各一筆正在跑的任務，
+// 現在站對得上、run-logs 最新一輪還沒有結果、對應的 run-records 有動作。
+{
+  const indexDoc = readOptional("run-logs/index.json");
+  for (const [box, skill] of [["實作", "fac-implement"], ["審查", "fac-review"], ["驗證", "fac-verify"]]) {
+    const ok = placed.some((p) => {
+      if (p.box !== box || p.state !== "running") return false;
+      const newest = (indexDoc[String(p.number)] ?? []).at(-1);
+      if (newest === undefined || newest.result !== null || !newest.file.includes(`-${skill}-`)) return false;
+      const rec = join(seed, "run-records", `${newest.file}.jsonl`);
+      return existsSync(rec) && readFileSync(rec, "utf8").includes('"tool_use"');
+    });
+    need(ok, `沒有一筆「${box}」正在跑、而且帶一輪有動作的執行紀錄的任務（seed/run-logs/、seed/run-records/）`);
   }
 }
 

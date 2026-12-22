@@ -473,7 +473,7 @@ function Panel({
       station === "triage" ? (
         <Triage task={task} share={share} waiting={station === waitingStation && asksInTriage} />
       ) : station === "implement" ? (
-        <Implement task={task} repo={repo} detailCache={detailCache} />
+        <Implement task={task} repo={repo} detailCache={detailCache} share={share} />
       ) : (
         <Ship task={task} queueCache={queueCache} />
       );
@@ -504,7 +504,7 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} repo={repo} />
+        <Review task={task} repo={repo} share={share} />
         <DecidedBlock task={task} station={station} />
         {dock}
       </>
@@ -513,7 +513,7 @@ function Panel({
   if (station === "verify") {
     return (
       <>
-        <Verify task={task} repo={repo} />
+        <Verify task={task} repo={repo} share={share} />
         <DecidedBlock task={task} station={station} />
         {dock}
       </>
