@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import type { GateSettings, Task } from "../../../shared/model.ts";
+import type { RunRow } from "../../../shared/run-rows.ts";
+import { reviewSteps } from "./reviewSteps.ts";
+
+const note = (commit: string, at: string) => ({ body: `風險 ${commit}`, at, commit });
+const round = (commit: string, at: string | null) => ({
+  commit,
+  risk_note: at === null ? null : note(commit, at),
+  evidence: null,
+  evidence_valid: false,
+});
+const pull = (number: number, rounds: ReturnType<typeof round>[], head = rounds[0]?.commit ?? "", state = "open") => ({
+  number,
+  state,
+  head_sha: head,
+  rounds,
+  risk_note: rounds[0]?.risk_note ?? null,
+  evidence: null,
+  evidence_valid: false,
+});
+const row = (n: number, started_at: string, result: RunRow["result"] = "success"): RunRow => ({
+  n,
+  station: "審查",
+  started_at,
+  result,
+  log: "saved",
+  duration_ms: null,
+  tokens: null,
+  tokens_high: false,
+  duration_high: false,
+  repeated_failure: false,
+});
+
+function task(over: { pulls?: unknown[]; box?: string; state?: string; decisions?: unknown[]; note?: unknown }): Task {
+  return {
+    number: 2470,
+    status_labels: ["fac-review-clean"],
+    gate_labels: [],
+    place: { box: over.box ?? "驗證", state: over.state ?? "queued", since: null },
+    waiting_note: over.note,
+    pulls: over.pulls ?? [],
+    decisions: over.decisions ?? [],
+  } as unknown as Task;
+}
+
+const titles = (r: ReturnType<typeof reviewSteps>, i: number) => r.rounds[i]?.steps.map((s) => s.title);
+
+const T1 = "2026-12-01T01:00:00Z";
+const T2 = "2026-12-02T01:00:00Z";
+const twoRounds = () => pull(1, [round("23feac9aaaa", T2), round("4ff73a2bbbb", T1)]);
+
+describe("reviewSteps", () => {
+  it("#2470 形狀：兩份風險說明有第 1 輪與第 2 輪，各自待派工、執行紀錄、風險說明", () => {
+    const rows = [row(1, "2026-12-01T00:30:00Z"), row(2, "2026-12-02T00:30:00Z")];
+    const r = reviewSteps(task({ pulls: [twoRounds()] }), rows);
+    expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
+    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "風險說明"]);
+    expect(titles(r, 1)).toEqual(["待派工", "執行紀錄", "風險說明"]);
+    expect(r.rounds[0]?.steps[2]?.round?.commit.slice(0, 7)).toBe("4ff73a2");
+    expect(r.rounds[1]?.steps[2]?.round?.commit.slice(0, 7)).toBe("23feac9");
+    expect(r.rounds[1]?.steps[1]?.runN).toBe(2);
+    expect(r.rounds.flatMap((x) => x.steps).every((s) => s.state === "done")).toBe(true);
+  });
+
+  it("只有一份風險說明只有第 1 輪", () => {
+    const r = reviewSteps(task({ pulls: [pull(1, [round("4ff73a2bbbb", T1)])] }), []);
+    expect(r.rounds).toHaveLength(1);
+    expect(titles(r, 0)).toEqual(["風險說明"]);
+  });
+
+  it("新 head 推了而還沒有風險說明：最後多一輪，沒有風險說明，待派工是 current", () => {
+    const t = task({ pulls: [pull(1, [round("4ff73a2bbbb", T1)], "9999999cccc")], box: "審查" });
+    const r = reviewSteps(t, [row(1, "2026-12-01T00:30:00Z")]);
+    expect(r.rounds).toHaveLength(2);
+    expect(titles(r, 1)).toEqual(["待派工"]);
+    expect(r.rounds[1]?.steps[0]?.state).toBe("current");
+    expect(titles(r, 1)).not.toContain("風險說明");
+  });
+
+  it("正在跑：最後一步是 current 的執行紀錄", () => {
+    const t = task({ pulls: [pull(1, [round("4ff73a2bbbb", T1)], "9999999cccc")], box: "審查", state: "running" });
+    const r = reviewSteps(t, [row(2, "2026-12-03T00:00:00Z")]);
+    const last = r.rounds.at(-1)?.steps.at(-1);
+    expect(last?.title).toBe("執行紀錄");
+    expect(last?.state).toBe("current");
+    expect(last?.runN).toBe(2);
+  });
+
+  it("停在審查關卡：最後一輪多 current 的決定", () => {
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), []);
+    expect(titles(r, 0)).toEqual(["風險說明"]);
+    expect(titles(r, 1)).toEqual(["風險說明", "決定"]);
+    expect(r.rounds[1]?.steps[1]?.state).toBe("current");
+  });
+
+  it("審查那一格是自動過：沒有決定", () => {
+    const settings = { status: "ok", cells: { review: "auto" }, presets: [] } as unknown as GateSettings;
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], settings);
+    expect(titles(r, 1)).toEqual(["風險說明"]);
+  });
+
+  it("審查那一格是停：有決定", () => {
+    const settings = { status: "ok", cells: { review: "stop" }, presets: [] } as unknown as GateSettings;
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], settings);
+    expect(titles(r, 1)).toEqual(["風險說明", "決定"]);
+  });
+
+  it("已經決定過：決定是 done", () => {
+    const decisions = [{ station: "review", at: "2026-12-02T02:00:00Z", what: "", result: "看過了", who: "owner" }];
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "驗證關卡", decisions }), []);
+    expect(titles(r, 1)).toEqual(["風險說明", "決定"]);
+    expect(r.rounds[1]?.steps[1]?.state).toBe("done");
+  });
+
+  it("兩個 PR 的輪合在一起照時間排", () => {
+    const a = pull(1, [round("aaaaaaa1", "2026-12-03T00:00:00Z"), round("aaaaaaa0", "2026-12-01T00:00:00Z")]);
+    const b = pull(2, [round("bbbbbbb0", "2026-12-02T00:00:00Z")]);
+    const r = reviewSteps(task({ pulls: [a, b] }), []);
+    expect(r.rounds.map((x) => x.steps[0]?.pull?.number)).toEqual([1, 2, 1]);
+  });
+
+  it("沒有任何輪也沒有輪列：回空的輪", () => {
+    expect(reviewSteps(task({}), []).rounds).toEqual([]);
+    expect(reviewSteps(task({ pulls: [pull(1, [])], box: "驗證" }), []).rounds).toEqual([]);
+    expect(reviewSteps({ number: 1 } as unknown as Task, []).rounds).toEqual([]);
+  });
+});
