@@ -466,7 +466,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
+        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} {...(route.history === undefined ? {} : { history: true })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
       </>
     );
   };

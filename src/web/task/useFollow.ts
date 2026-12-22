@@ -13,6 +13,8 @@ export interface FollowInput {
   // 網址帶的站：null 沒帶，"unknown" 帶了但認不得。
   station: StepKey | "unknown" | null;
   run: number | "latest" | undefined;
+  // 歷史頁開著：跟 run 一樣不算跟隨中。
+  history?: boolean;
   // 正在進行的站。
   current: StationKey;
   // 這一頁有輸入框有字。
@@ -35,7 +37,7 @@ export interface Follow {
 
 export function useFollow(input: FollowInput): Follow {
   const { number, station, run, current, filled, settled, closed, requestedOk } = input;
-  const following = station === null && run === undefined;
+  const following = station === null && run === undefined && input.history !== true;
 
   const [, setTick] = useState(0);
   const shownRef = useRef<StationKey>(current);

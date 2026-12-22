@@ -30,15 +30,15 @@
   - _偏離原計畫：`seed-verify.mjs` 從 `seed/` 的原始檔判斷五種來源與各情況，不呼叫合成本身。命令列外殼用 strip-only 模式載入，載不了 `app.ts`。實際合成由 `src/server/routes.history.test.ts` 對同一份 `seed/` 驗。_
   - 驗證：沒有可操作的畫面，證據指向測試
 
-- [ ] 2. 歷史頁
-- [ ] 2.1 網址與跟隨
+- [x] 2. 歷史頁
+- [x] 2.1 網址與跟隨
   - `src/web/route.ts` 認 `#/task/<編號>/history`；`src/web/task/stepHref.ts` 加 `historyHref`、`historyOfSegments`
   - `src/web/task/useFollow.ts`：有 `history` 時不算跟隨中
   - `src/web/App.tsx`、`src/web/task/TaskRoute.tsx` 把 `history` 傳到 `TaskPage`
   - 可觀察完成狀態：`parseRoute("#/task/12/history")` 回 `history: true` 且 `station` 為 null；`#/task/12/history/3` 與其他舊網址的解析結果不變、沒有 `history` 欄位；`useFollow` 測試顯示有 `history` 時 `following` 為 false
   - _Requirements: 2.1, 2.2_
   - _Boundary: 歷史頁_
-- [ ] 2.2 頁面與列表
+- [x] 2.2 頁面與列表
   - 新增 `src/web/task/history/HistoryPage.tsx`、`HistoryRow.tsx`、`history.module.css`
   - `src/web/task/TaskPage.tsx`：有 `history` 時中欄畫 `HistoryPage`，左欄與右欄不動
   - 標題「完整歷史」與一行編號、筆數、時間範圍；依日期分組、新到舊；每列時間、色點加來源字、一句白話；`run` 的列有進那一輪的連結
@@ -48,6 +48,9 @@
   - 可觀察完成狀態：元件測試顯示日期分組與排序正確、六個篩選各自只留該來源的列、篩完沒有時寫「這個來源沒有紀錄」、沒有事件寫「還沒有紀錄」、原始資料預設沒有等寬行而勾了每列都有、點了篩選與原始資料後 `location.hash` 不變、回到連結兩種目的地、某來源讀不到時該來源的警告出現而其他列仍在；CSS 測試顯示 chip 與時間有 `nowrap`、一句白話有刪節號且 `title` 有全文、內文有兩行上限與 `overflow-wrap: anywhere`、歷史頁沒有粗體；標題沒有問號也沒有問號說明
   - _Requirements: 2.1, 2.3, 2.4, 2.5, 3.2, 3.3, 3.8, 3.10, 3.11, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
   - _Boundary: 歷史頁_
+  - _偏離原計畫：`useTaskHistory` 設計寫在 `TaskPageBody` 呼叫一次，現在改在歷史頁自己（`HistoryRoute`）呼叫。右欄還沒用它，放在 `TaskPageBody` 會讓每個任務頁多一次 `/history`，請求預算測試會紅。第 3 塊右欄要共用時再提到 `TaskPageBody`。_
+  - _偏離原計畫：一筆任務的留言數從 `task.line.stations[].comments` 加總，所以 `mergeSlim.test.tsx` 的讀取點清單多登記 `task/history/HistoryPage.tsx`。_
+  - _偏離原計畫：歷史頁標題與日期小標用 `font-weight: 400`，不靠預設的粗體，符合「歷史頁沒有粗體」。畫面稿的標題是粗的。_
   - 驗證站證據：歷史頁的截圖，含來源最多與文字最長的一天，全部、一個來源、勾了原始資料各一張
   - 驗證站證據：打一個不存在的任務編號的歷史網址，錄到找不到
 

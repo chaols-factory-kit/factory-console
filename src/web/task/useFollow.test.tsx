@@ -47,6 +47,14 @@ function setup(): { render: (input: FollowInput) => Promise<void>; out: () => Fo
 }
 
 describe("useFollow", () => {
+  it("有 history 時 following 為 false，沒有時照舊", async () => {
+    const { render, out } = setup();
+    await render({ ...base, history: true });
+    expect(out().following).toBe(false);
+    await render(base);
+    expect(out().following).toBe(true);
+  });
+
   it("跟隨中沒字：shown 跟上 current，mode 是 on", async () => {
     const { render, out } = setup();
     await render(base);

@@ -216,6 +216,7 @@ const READERS: Record<string, string> = {
   "mobile/MobileAnswer.tsx": "只對完整版：手機不啟動 poll，用 /api/load 的完整版",
   "map/runHold.ts": "只讀開著的任務（精簡版只有已關掉的）：先判 state 與 place；find 得 undefined 或 trace 是 null 時當沒有證據，不補",
   "task/InfoRail.tsx": "只對完整版：右欄掛在任務頁，同 TaskPage；line 缺時當沒有站，不丟錯",
+  "task/history/HistoryPage.tsx": "只對完整版：歷史頁掛在任務頁中間，同 TaskPage；line 缺時留言數當 0，不丟錯",
   "task/run/FailedRunLink.tsx": "只對完整版：掛在任務頁中間，同 TaskPage；line 缺時當沒有站，找不到失敗的那一輪就不畫連結，不丟錯",
   "task/taskKind.ts": "只對完整版：任務種類，來自任務頁的 task；line 缺時當沒有走過任何站，不丟錯",
   "task/steps.ts":"只對完整版：左欄的步驟，來自任務頁的 task；find 得 undefined 或 trace 是 null 時當沒有失敗，不丟錯",
