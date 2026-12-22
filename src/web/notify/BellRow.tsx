@@ -5,6 +5,7 @@ import { isUnread, type NotificationItem, type ReadState, type Where } from "../
 import { Failed, GoTo, StateWaiting, Done, Warn, whereIcon } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
+import { chipKind } from "../task/chipKind.ts";
 
 // 多久以前。at 與 now 都是 ISO；now 是 server 給的，往前走由 Bell 的時鐘負責。
 export function agoText(at: string, now: string): string {
@@ -28,9 +29,23 @@ const KIND_ICON = {
 
 const KIND_CLASS = { decision: "wait", info: "wait", problem: "fail", done: "done" } as const;
 
-function Chip({ where, label, icon, to = false }: { where: Where; label?: string; icon?: typeof Failed; to?: boolean }): ReactNode {
+// 種類：框名查表；出問題那一格固定 error；完成不輸出。（specs/chip-colors/design.md 6.4）
+function Chip({
+  where,
+  label,
+  icon,
+  to = false,
+  error = false,
+}: {
+  where: Where;
+  label?: string;
+  icon?: typeof Failed;
+  to?: boolean;
+  error?: boolean;
+}): ReactNode {
+  const kind = error ? "error" : where.type === "box" ? chipKind(where.box) : undefined;
   return (
-    <span className={to ? "bell-chip bell-to" : "bell-chip"}>
+    <span className={to ? "bell-chip bell-to" : "bell-chip"} data-kind={kind}>
       <Icon of={icon ?? whereIcon(where)} size={13} />
       {label ?? whereText(where)}
     </span>
@@ -84,7 +99,7 @@ export function BellRow({
           <Chip
             where={item.to}
             to
-            {...(problem ? { label: item.reason ?? "異常", icon: Warn } : {})}
+            {...(problem ? { label: item.reason ?? "異常", icon: Warn, error: true } : {})}
           />
           {item.handled === null ? null : (
             <>

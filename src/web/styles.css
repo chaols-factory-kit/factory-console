@@ -815,8 +815,48 @@
   background: var(--bell-gbg);
   color: var(--bell-g);
 }
+/* 標籤照種類上色（specs/chip-colors）。沒有 data-kind 的（完成）維持原樣。 */
+.bell-row .bell-chip[data-kind] {
+  padding: 0 7px 0 5px;
+  border: 1px solid var(--chip-line);
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+}
+.bell-chip[data-kind="wait"] {
+  --chip-bg: var(--chip-wait-bg);
+  --chip-line: var(--chip-wait-line);
+  --chip-fg: var(--chip-wait-fg);
+}
+.bell-chip[data-kind="station"] {
+  --chip-bg: var(--chip-station-bg);
+  --chip-line: var(--chip-station-line);
+  --chip-fg: var(--chip-station-fg);
+}
+.bell-chip[data-kind="queue"] {
+  --chip-bg: var(--chip-queue-bg);
+  --chip-line: var(--chip-queue-line);
+  --chip-fg: var(--chip-queue-fg);
+}
+.bell-chip[data-kind="error"] {
+  --chip-bg: var(--chip-error-bg);
+  --chip-line: var(--chip-error-line);
+  --chip-fg: var(--chip-error-fg);
+}
+.bell-chip[data-kind="off"] {
+  --chip-bg: var(--chip-off-bg);
+  --chip-line: var(--chip-off-line);
+  --chip-fg: var(--chip-off-fg);
+}
+.bell-row .bell-chip[data-kind="off"] {
+  border-style: dashed;
+}
 .bell-row.is-past .bell-kind,
 .bell-row.is-past .bell-to {
+  background: var(--bell-chip);
+  color: var(--bell-dim);
+}
+.bell-row.is-past .bell-chip[data-kind] {
+  border-color: var(--bell-line);
   background: var(--bell-chip);
   color: var(--bell-dim);
 }
