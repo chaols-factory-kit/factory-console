@@ -7,7 +7,8 @@ import type { RunEntry } from "../../../shared/run-log.ts";
 import type { RunRecord } from "../../../shared/run-record.ts";
 import { Providers } from "../../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
-import { RunRail, type RunShare } from "./RunRail.tsx";
+import type { RunShare } from "./RunRail.tsx";
+import { useRunShare } from "./useRunShare.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -93,15 +94,16 @@ const taskIn = (state: TaskState | null, number = 7): Task =>
     place: state === null ? null : { box: "實作", state, since: null, blocker_station: false, stopped_from: null },
   }) as unknown as Task;
 
-const onShare = (s: RunShare): void => {
-  shared = s;
-};
+function Probe({ task }: { task: Task }): null {
+  shared = useRunShare(task);
+  return null;
+}
 
 async function render(task: Task): Promise<void> {
   await act(async () => {
     root.render(
       <Providers>
-        <RunRail task={task} stations={[]} selectedStation={null} onShare={onShare} />
+        <Probe task={task} />
       </Providers>,
     );
   });
@@ -122,18 +124,16 @@ const advance = (ms: number): Promise<void> =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
-const liveText = (host: HTMLElement): string => host.querySelector("[data-run-running]")?.textContent ?? "";
 const runsCount = (): number => counts[RUNS] ?? 0;
 
 describe("右欄重讀", () => {
   it("開頁待派工、之後變進行中：立刻重讀，右欄出現正在跑的一輪，共用給中欄", async () => {
-    const host = await mount(taskIn("waiting"));
+    await mount(taskIn("waiting"));
     expect(runsCount()).toBe(1);
     expect(shared?.live).toBeNull();
     runList = [entry(1, "實作", "success"), entry(2, "實作", null)];
     await render(taskIn("running"));
     expect(runsCount()).toBe(2);
-    expect(liveText(host)).toContain("正在跑");
     expect(shared?.live?.n).toBe(2);
     // 這一輪出現了，計時器不開。
     await advance(60_000);
@@ -141,15 +141,15 @@ describe("右欄重讀", () => {
   });
 
   it("進行中而清單沒有這一輪：每 10 秒重讀，出現後停", async () => {
-    const host = await mount(taskIn("running"));
+    await mount(taskIn("running"));
     expect(runsCount()).toBe(1);
     await advance(10_000);
     expect(runsCount()).toBe(2);
-    expect(liveText(host)).toBe("");
+    expect(shared?.live).toBeNull();
     runList = [entry(1, "實作", "success"), entry(2, "實作", null)];
     await advance(10_000);
     expect(runsCount()).toBe(3);
-    expect(liveText(host)).toContain("正在跑");
+    expect(shared?.live?.n).toBe(2);
     await advance(60_000);
     expect(runsCount()).toBe(3);
   });

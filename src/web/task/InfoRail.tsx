@@ -13,8 +13,6 @@ import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { HistoryLink } from "./history/HistoryLink.tsx";
 import type { HistoryState } from "./history/useTaskHistory.ts";
-import type { StationKey } from "../../shared/task-stations.ts";
-import { RunRail, type RunShare } from "./run/RunRail.tsx";
 import { DecisionRow } from "./DecisionRow.tsx";
 import { decisionKey } from "./decisionKey.ts";
 import { HelpButton, HelpPop } from "./HelpPop.tsx";
@@ -126,7 +124,7 @@ function ChildrenBody({ relation, tasks }: { relation: RelationView | undefined;
   return <Children children={relation.children} tasks={tasks} />;
 }
 
-// 右欄：這筆任務、子任務、執行紀錄、決定、歷史。不依賴選中的步驟，不放按鈕。
+// 右欄：這筆任務、子任務、決定、歷史。不依賴選中的步驟，不放按鈕。
 // 每一區各自處理失敗；右欄自己只在展開合併佇列時發請求。
 export function InfoRail({
   task,
@@ -134,9 +132,6 @@ export function InfoRail({
   relation,
   relations,
   queueCache,
-  selectedStation = null,
-  run,
-  onShare,
   onJump,
   repo,
   history,
@@ -149,9 +144,6 @@ export function InfoRail({
   relation: RelationView | undefined;
   relations?: RelationsState;
   queueCache: MutableRefObject<Held | null>;
-  selectedStation?: StationKey | null;
-  run?: number | "latest" | undefined;
-  onShare?: ((share: RunShare) => void) | undefined;
   onJump?: ((key: string) => void) | undefined;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
@@ -209,9 +201,6 @@ export function InfoRail({
       </Block>
       <Block name="children" title="子任務">
         <ChildrenBody relation={relation} tasks={tasks} />
-      </Block>
-      <Block name="runs" title="執行紀錄">
-        <RunRail task={task} stations={task.line?.stations ?? []} selectedStation={selectedStation} run={run} onShare={onShare} />
       </Block>
       <Block name="decisions" title="決定">
         {decisions.length === 0 ? (

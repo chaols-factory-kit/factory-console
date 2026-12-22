@@ -16,7 +16,7 @@ const SECONDS = 30;
 const N = 7;
 const QUEUE = `/api/tasks/${N}/queue`;
 const CONTAINERS = `/api/tasks/${N}/containers`;
-// 右欄的執行紀錄區掛載時讀一次，不輪詢。
+// 輪清單由任務頁讀，掛載時一次；沒有正在跑的輪就不輪詢。
 const RUNS = `/api/tasks/${N}/runs`;
 
 export interface Over {
@@ -369,6 +369,16 @@ describe("執行紀錄的請求預算（第 4 塊）", () => {
     expect(counts[recordPath(4)] ?? 0, `record 超過 13 次。${all}`).toBeLessThanOrEqual(13);
     expect(counts[recordPath(4)] ?? 0, all).toBeGreaterThanOrEqual(2);
     expect(counts[RUNS] ?? 0, all).toBe(1);
+  });
+
+  it("請求預算（right-column-trim）：右欄沒有執行紀錄，輪清單 GET 不超過 1 次，record GET 不超過 5 秒一次", async () => {
+    withRuns = true;
+    const { counts } = await run([{ seconds: SECONDS }]);
+    const all = JSON.stringify(counts);
+    expect(counts[RUNS] ?? 0, `輪清單超過 1 次。${all}`).toBeLessThanOrEqual(1);
+    // 30 秒內每 5 秒一次，加掛載時的第一次。
+    expect(counts[recordPath(4)] ?? 0, `record 超過 5 秒一次。${all}`).toBeLessThanOrEqual(SECONDS / 5 + 1);
+    expect(document.querySelector('[data-info="runs"]'), "右欄還有執行紀錄一區").toBeNull();
   });
 });
 

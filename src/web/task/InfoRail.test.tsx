@@ -267,7 +267,12 @@ describe("InfoRail 五區", () => {
     const { host } = await mount(makeTask(), okRelation());
     expect(host.querySelector('[data-info="actions"]')).toBeNull();
     expect(host.querySelector('[data-block="other-actions"]')).toBeNull();
-    expect(section(host, "runs")).not.toBeNull();
+  });
+
+  it("右欄沒有「執行紀錄」一區，標題與內容都沒有", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect(section(host, "runs")).toBeNull();
+    expect(host.textContent).not.toContain("執行紀錄");
   });
 });
 
@@ -403,8 +408,8 @@ describe("InfoRail 合併佇列的經過", () => {
     expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
   });
 
-  it("右欄除了展開佇列與執行紀錄清單（一次），不發別的請求", async () => {
+  it("右欄除了展開佇列，不發別的請求", async () => {
     await mount(makeTask({ pulls: [pull({ ci: "failure" })] }), okRelation({ children: [8], blocked_by: [5] }));
-    expect(urls).toEqual(["/api/tasks/7/runs"]);
+    expect(urls).toEqual([]);
   });
 });

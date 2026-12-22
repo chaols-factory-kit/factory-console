@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { act, useState } from "react";
+import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
-import { RunRail, type RunShare } from "./run/RunRail.tsx";
+import { useRunShare } from "./run/useRunShare.ts";
 import { RUNNING_POLL_MS } from "./run/useRunningRecord.ts";
 import { Triage } from "./stations/Triage.tsx";
 
@@ -95,13 +95,8 @@ function task(extra: Record<string, unknown> = {}): Task {
 
 // 右欄加中欄：照任務頁的接法，中欄吃右欄讀到的那一份。
 function WithRail({ t }: { t: Task }) {
-  const [share, setShare] = useState<RunShare | null>(null);
-  return (
-    <>
-      <RunRail task={t} stations={t.line.stations} selectedStation="triage" onShare={setShare} />
-      <Triage task={t} share={share} />
-    </>
-  );
+  const share = useRunShare(t);
+  return <Triage task={t} share={share} />;
 }
 
 async function run(node: React.ReactNode): Promise<void> {
@@ -148,7 +143,7 @@ describe("分辨站中欄的請求預算", () => {
     await run(<WithRail t={task({ place: { box: "分辨", state: "running", since: null } })} />);
     expect(recordHits()).toBeGreaterThan(0);
     expect(recordHits()).toBeLessThanOrEqual(RUNNING_RECORD_MAX);
-    expect(document.body.textContent).toContain("Read x");
+    expect(document.body.textContent).toContain("Read");
   });
 
   it("工人失敗：失敗那一輪的紀錄讀一次", async () => {
