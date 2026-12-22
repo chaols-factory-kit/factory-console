@@ -125,6 +125,34 @@ describe("getQueueTrail", () => {
     expect(t2.status === "ok" && t2.events[1]?.ci_url).toBeNull();
   });
 
+  it("傳了 runs 就不再打執行清單的請求，結果與自己讀的相同", async () => {
+    const handlers = {
+      [GQL]: () => trailData(events),
+      [RUNS]: () => ({
+        workflow_runs: [
+          { head_branch: "gh-readonly-queue/main/pr-7-def", created_at: "2026-12-14T02:03:30Z", html_url: "https://ci/2" },
+        ],
+      }),
+    };
+    const own = fake(handlers);
+    const ownTrail = await createGithubSource({ octokit: own.octokit, owner: "o", repo: "r" }).getQueueTrail(7);
+    expect(own.calls.filter((c) => c.route === RUNS)).toHaveLength(1);
+
+    const shared = fake(handlers);
+    const src = createGithubSource({ octokit: shared.octokit, owner: "o", repo: "r" });
+    const runs = src.getMergeGroupRuns!();
+    const before = shared.calls.filter((c) => c.route === RUNS).length;
+    const sharedTrail = await src.getQueueTrail(7, runs);
+    expect(shared.calls.filter((c) => c.route === RUNS)).toHaveLength(before);
+    expect(sharedTrail).toEqual(ownTrail);
+  });
+
+  it("getMergeGroupRuns 請求失敗回空清單，不丟例外", async () => {
+    const broken = fake({}); // RUNS 會 404
+    const src = createGithubSource({ octokit: broken.octokit, owner: "o", repo: "r" });
+    expect(await src.getMergeGroupRuns!()).toEqual([]);
+  });
+
   it("從沒進過是空陣列；時間線讀不到是 unreadable", async () => {
     const empty = fake({ [GQL]: () => trailData([]), [RUNS]: () => ({ workflow_runs: [] }) });
     expect(await createGithubSource({ octokit: empty.octokit, owner: "o", repo: "r" }).getQueueTrail(7)).toEqual({

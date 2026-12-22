@@ -185,11 +185,15 @@ export function registerLoadRoutes(
         return { issues, timelines, relationsP };
       });
 
-      // 擋住進入的四類都 done 才送 ready。
-      const [{ issues, timelines, relationsP }, pulls] = await Promise.all([afterTasks, pullsP]);
+      // 合併佇列：任務與 PR 都到了就開始，不等走過的路。佇列讀不到不擋進入：readQueueInput 自己把失敗記成 unreadable。
+      const queueP = Promise.all([issuesP, pullsP]).then(([issues, pulls]) =>
+        readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls),
+      );
+      // 走過的路先失敗時 queueP 沒人等，不能變成沒處理的 rejection。
+      queueP.catch(() => {});
 
-      // 佇列讀不到不擋進入：readQueueInput 自己把失敗記成 unreadable。
-      const queue = await readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls);
+      // 擋住進入的四類都 done 才送 ready。
+      const [{ issues, timelines, relationsP }, pulls, queue] = await Promise.all([afterTasks, pullsP, queueP]);
       const noTraces: TraceIndex = { get: () => [] };
       // 兩類各自決定：成功就用讀到的，失敗或還沒結束就用空的。
       const readySpecs = late.specs?.ok ? late.specs.v : [];

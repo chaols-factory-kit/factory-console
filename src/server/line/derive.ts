@@ -3,7 +3,7 @@ import { STATIONS, type Decision, type DispatchRecord, type Line, type LabelEven
 import { summarize } from "../local/trace-stats.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import type { IssueRef, PullInfo, TimelineEvent } from "../source/types.ts";
-import { attributeComments, type RawComment, type StateEntry } from "./comments.ts";
+import { attributeComments, PERIOD_GRACE_MS, type RawComment, type StateEntry, type StationPeriod } from "./comments.ts";
 import { buildEdges } from "./paths.ts";
 import { labelStation, STATION_SKILL, type DispatchTable } from "./table.ts";
 
@@ -151,13 +151,26 @@ export function deriveLine(input: LineInput): Line {
     ...timeline.flatMap((e) => (e.type === "commented" ? [{ body: e.body, at: e.at, source: "issue" as const, actor: e.actor }] : [])),
     ...pulls.flatMap((p) => p.comments.map((c) => ({ body: c.body, at: c.at, source: "pull" as const, actor: c.actor }))),
   ];
-  const comments = attributeComments(raw, chain, table, input.account);
+  // 七站各查一次。期間用它，下面 stations 那段重用。
+  const roundsOf = new Map<Station, ReturnType<TraceIndex["get"]>>();
+  const periods: StationPeriod[] = [];
+  for (const station of STATIONS) {
+    const rounds = input.traces.get(task.number, station);
+    roundsOf.set(station, rounds);
+    for (const r of rounds) {
+      if (r.duration_ms === null) continue;
+      const start = Date.parse(r.started_at);
+      if (Number.isNaN(start)) continue;
+      periods.push({ station, start, end: start + r.duration_ms + PERIOD_GRACE_MS });
+    }
+  }
+  const comments = attributeComments(raw, chain, table, input.account, periods);
 
   const dispatchStation = dispatch?.label ? labelStation(table, dispatch.label) : null;
 
   const stations: StationView[] = STATIONS.map((station) => {
     const events: LabelEvent[] = taskLabelEvents(timeline, table).filter((e) => labelStation(table, e.label) === station);
-    const rounds = input.traces.get(task.number, station);
+    const rounds = roundsOf.get(station) ?? [];
     const view: StationView = {
       station,
       visited: visited.has(station),
