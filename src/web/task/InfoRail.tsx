@@ -8,6 +8,7 @@ import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
 import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
+import { openBlockers } from "../relations/graph.ts";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
@@ -37,6 +38,7 @@ function StuckRow({ task, pull, cache }: { task: Task; pull: PullRequest; cache:
   return (
     <>
       <div data-info-row="pr">
+        <div className="info-bold">{pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併"}</div>{" "}
         <Button type="button" variant="default" size="xs" data-info-toggle="queue" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? "收起合併佇列的經過" : "卡住了，看合併佇列的經過"}
         </Button>
@@ -77,7 +79,7 @@ function FactRow({
 }): ReactNode {
   return (
     <div className="info-row" data-row={rowKey}>
-      <dt>{label}</dt>
+      <dt className="info-muted">{label}</dt>
       <dd>
         {children}
         {helpKey ? <HelpButton helpKey={helpKey} open={openKey === helpKey} onToggle={onToggle} /> : null}
@@ -97,9 +99,9 @@ function Block({ name, title, children }: { name: string; title: string; childre
 }
 
 function ChildrenBody({ relation, tasks }: { relation: RelationView | undefined; tasks: Task[] }): ReactNode {
-  if (relation === undefined) return <MText>關係還沒讀</MText>;
+  if (relation === undefined) return <MText className="info-muted">關係還沒讀</MText>;
   if (relation.status !== "ok") return null;
-  if (relation.children.length === 0) return <MText>沒有子任務</MText>;
+  if (relation.children.length === 0) return <MText className="info-muted">沒有子任務</MText>;
   return <Children children={relation.children} tasks={tasks} />;
 }
 
@@ -178,7 +180,15 @@ export function InfoRail({
           )}
         </dl>
         {pull === undefined ? null : <StuckRow task={task} pull={pull} cache={queueCache} />}
-        <Blocked blockedBy={blockedBy} tasks={tasks} {...(relations ? { relations } : {})} />
+        <Blocked blockedBy={blockedBy} tasks={tasks} className="info-bold" {...(relations ? { relations } : {})} />
+        {openBlockers(blockedBy, tasks).map((n) => {
+          const title = tasks.find((t) => t.number === n)?.title ?? "";
+          return (
+            <div key={n} className="info-one" title={title}>
+              <span className="info-nowrap">#{n}</span> {title}
+            </div>
+          );
+        })}
       </Block>
       <Block name="children" title="子任務">
         <ChildrenBody relation={relation} tasks={tasks} />
@@ -188,7 +198,7 @@ export function InfoRail({
       </Block>
       <Block name="decisions" title="決定">
         {decisions.length === 0 ? (
-          <MText>沒有決定</MText>
+          <MText className="info-muted">沒有決定</MText>
         ) : (
           <List>
             {decisions.map((d, i) => (
@@ -201,12 +211,12 @@ export function InfoRail({
       </Block>
       <Block name="labels" title="標籤經過">
         {labelEvents.length === 0 ? (
-          <MText>沒有標籤紀錄</MText>
+          <MText className="info-muted">沒有標籤紀錄</MText>
         ) : (
           <List>
             {labelEvents.map((e, i) => (
               <List.Item key={`${e.at}-${e.label}-${i}`}>
-                {formatTime(e.at)}　{e.action === "labeled" ? "貼上" : "撕掉"} {e.label}
+                <span className="info-muted info-nowrap">{formatTime(e.at)}</span>　{e.action === "labeled" ? "貼上" : "撕掉"} {e.label}
               </List.Item>
             ))}
           </List>

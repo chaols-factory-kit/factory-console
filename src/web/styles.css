@@ -2096,6 +2096,36 @@
   font-weight: 600;
   color: var(--mantine-color-dimmed);
 }
+.info-rail {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.info-muted {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+.info-bold {
+  font-size: 14px;
+  font-weight: 600;
+}
+.info-one {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.info-two {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow: hidden;
+}
+.info-nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .info-rail > section + section {
   margin-top: 12px;
   padding-top: 12px;
@@ -2512,7 +2542,6 @@
 /* 中間欄的閱讀排版（task-reading 第 1 塊）。全部掛在 .three-col-mid 底下，別處的 .text 不變。畫面稿：docs/design/task-three-columns/ */
 .three-col-mid .text {
   max-width: 40em;
-  margin: 0 auto;
   font-size: 17px;
   line-height: 1.9;
 }
@@ -5590,11 +5619,10 @@ svg.tabler-icon {
   margin: 8px 0 0;
 }
 
-/* 單選題跟文章的字同寬、水平置中。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
+/* 單選題跟文章的字同寬、靠左對齊標題。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
 .choice-question {
   width: 100%;
   max-width: calc(40 * 17px);
-  margin-inline: auto;
 }
 .choice-question .mantine-Radio-root {
   width: 100%;
