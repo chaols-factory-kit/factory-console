@@ -167,6 +167,24 @@ export function createCachedSource(
     };
   }
 
+  // 手上的 PR 清單，只在記憶體。重啟就沒有，第一次一定從頭讀。
+  const pullList = new Map<number, PullInfo>();
+  let pullMark: string | undefined;
+  function advancePullMark(list: PullInfo[]): void {
+    for (const p of list) {
+      if (p.updated_at && (pullMark === undefined || Date.parse(p.updated_at) > Date.parse(pullMark))) {
+        pullMark = p.updated_at;
+      }
+    }
+  }
+  function replacePulls(list: PullInfo[]): void {
+    pullList.clear();
+    pullMark = undefined;
+    for (const p of list) pullList.set(p.number, p);
+    advancePullMark(list);
+  }
+  const sortedPulls = (): PullInfo[] => [...pullList.values()].sort((a, b) => b.number - a.number);
+
   // 規格工人在不在跑。沒給、丟錯都當成沒在跑。
   let lastSpecRunning = false;
   function readSpecRunning(): boolean {
@@ -258,7 +276,23 @@ export function createCachedSource(
     async listPulls(onProgress?: OnProgress): Promise<PullInfo[]> {
       await ready;
       if (!inner.listPullsLight) return inner.listPulls(onProgress);
-      const out = await inner.listPullsLight(pullMemo());
+      let out: PullInfo[];
+      if (!inner.listPullsUpdated) {
+        out = await inner.listPullsLight(pullMemo());
+      } else if (pullList.size === 0 || !inner.listOpenPullsLight) {
+        out = await inner.listPullsUpdated(pullMemo());
+        replacePulls(out);
+        out = sortedPulls();
+      } else {
+        // 開著的每次重讀（CI 變了不會動 updated_at），加上最近更新往回讀到比上次舊的就停。
+        const [open, changed] = await Promise.all([
+          inner.listOpenPullsLight(pullMemo()),
+          inner.listPullsUpdated(pullMemo(), pullMark),
+        ]);
+        for (const p of [...changed, ...open]) pullList.set(p.number, p);
+        advancePullMark([...changed, ...open]);
+        out = sortedPulls();
+      }
       onProgress?.(out.length, out.length);
       return out;
     },

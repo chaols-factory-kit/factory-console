@@ -686,7 +686,24 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
 
     // 輪詢用：清單照打，細節問 memo。開著的 PR 的細節 memo 不存（CI 狀態不會動 updated_at）。
     async listPullsLight(memo: PullMemo): Promise<PullInfo[]> {
-      return pullsViaMemo(await getPaged("GET /repos/{owner}/{repo}/pulls", { state: "all" }), memo);
+      return pullsViaMemo(await getPagedConcurrent("GET /repos/{owner}/{repo}/pulls", { state: "all" }), memo);
+    },
+
+    // 增量讀：最近更新由新到舊。給 stopBefore 時，每一頁讀完看最後一筆的 updated_at，
+    // 嚴格比 stopBefore 舊就不再讀下一頁（這一頁照留）。沒給就從頭讀完，其餘頁同時發。
+    async listPullsUpdated(memo: PullMemo, stopBefore?: string): Promise<PullInfo[]> {
+      const route = "GET /repos/{owner}/{repo}/pulls";
+      const params = { state: "all", sort: "updated", direction: "desc" };
+      if (stopBefore === undefined) return pullsViaMemo(await getPagedConcurrent(route, params), memo);
+      const all: Json[] = [];
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const data = (await get(route, { ...params, per_page: PER_PAGE, page })) as Json[];
+        all.push(...data);
+        if (data.length < PER_PAGE) break;
+        const lastAt = data[data.length - 1]?.updated_at;
+        if (typeof lastAt === "string" && Date.parse(lastAt) < Date.parse(stopBefore)) break;
+      }
+      return pullsViaMemo(all, memo);
     },
 
     // 輪詢用：同 listPullsLight，只讀 state=open。
