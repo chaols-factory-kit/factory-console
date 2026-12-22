@@ -1,5 +1,6 @@
 import { Button, Text as MText } from "@mantine/core";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { decisionKey } from "./decisionKey.ts";
 import type { Task } from "../../shared/model.ts";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { reloadPage } from "../actions/common.tsx";
@@ -298,6 +299,24 @@ function TaskPageBody({
   }
   const back = backRef.current ?? { href: stepHref(task.number), label: stationOfKey(current) };
 
+  // 右欄點一筆決定：記下要捲的那一筆，站換好之後找得到就捲過去並標示。
+  const [jump, setJump] = useState<string | null>(null);
+  useEffect(() => {
+    if (jump === null) return;
+    const scope = scopeRef.current;
+    const hit = scope === null ? null : Array.from(scope.querySelectorAll<HTMLElement>("[data-decision-key]")).find((e) => e.dataset.decisionKey === jump);
+    if (hit !== undefined && hit !== null) {
+      hit.scrollIntoView({ block: "center" });
+      hit.setAttribute("data-flash", "");
+      hit.addEventListener("animationend", () => hit.removeAttribute("data-flash"), { once: true });
+      setJump(null);
+      return;
+    }
+    // 找不到：已經在那一筆所屬的站就是它不存在，清掉；否則等下一次換站。
+    const decision = (task.decisions ?? []).find((d) => decisionKey(task, d) === jump);
+    if (decision === undefined || decision.station === selectedStation) setJump(null);
+  }, [jump, selected, selectedStation, task]);
+
   const select = (key: StepKey): void => {
     // 現在在規格：點它預設開的那一份，等於點現在的站。
     if (key === currentStep || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
@@ -320,6 +339,7 @@ function TaskPageBody({
       selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
       run={run}
       onShare={setShare}
+      onJump={setJump}
     />
   );
 

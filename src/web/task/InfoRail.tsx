@@ -15,9 +15,12 @@ import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { formatTime } from "../time.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { RunRail, type RunShare } from "./run/RunRail.tsx";
-import { decisionLine } from "./decisionLine.ts";
+import { DecisionRow } from "./DecisionRow.tsx";
+import { decisionKey } from "./decisionKey.ts";
 import { HelpButton, HelpPop } from "./HelpPop.tsx";
 import type { RailHelpKey } from "./railHelp.ts";
+
+const noJump = (): void => {};
 
 // PR 卡住：CI 紅了，或派工停手而且還沒合併。只看任務身上已有的欄位，不發請求。
 export function prStuck(task: Task, pull: PullRequest): boolean {
@@ -116,6 +119,7 @@ export function InfoRail({
   selectedStation = null,
   run,
   onShare,
+  onJump,
   repo,
 }: {
   repo?: string | undefined;
@@ -127,6 +131,7 @@ export function InfoRail({
   selectedStation?: StationKey | null;
   run?: number | "latest" | undefined;
   onShare?: ((share: RunShare) => void) | undefined;
+  onJump?: ((key: string) => void) | undefined;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
@@ -200,13 +205,11 @@ export function InfoRail({
         {decisions.length === 0 ? (
           <MText className="info-muted">沒有決定</MText>
         ) : (
-          <List>
-            {decisions.map((d, i) => (
-              <List.Item key={`${d.at}-${i}`}>
-                {decisionLine(d)}
-              </List.Item>
+          <div className="decision-rows">
+            {decisions.map((d) => (
+              <DecisionRow key={decisionKey(task, d)} task={task} decision={d} onJump={onJump ?? noJump} />
             ))}
-          </List>
+          </div>
         )}
       </Block>
       <Block name="labels" title="標籤經過">
