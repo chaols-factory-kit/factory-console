@@ -26,13 +26,13 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
   - _Boundary: 開著的先讀走過的路_
 
-- [ ] 3. PR 清單
-- [ ] 3.1 讀取來源：其餘頁同時發與 `listPullsUpdated`
+- [x] 3. PR 清單
+- [x] 3.1 讀取來源：其餘頁同時發與 `listPullsUpdated`
   - `github.ts` 的 `listPullsLight` 從頭讀時，第一頁有 `rel="last"` 就把其餘頁同時發，沒有就一頁一頁；`types.ts` 加選用的 `listPullsUpdated(memo, stopBefore?)`，實作：`sort=updated&direction=desc`，每一頁讀完看最後一筆的 `updated_at`，嚴格比 `stopBefore` 舊就停
   - 可觀察完成狀態：`github.test.ts` 顯示 (a) `Link` 有 `rel="last"` 時其餘頁在第一頁回來之後同時發出（延遲的假回應，最大同時數大於 1） (b) 沒有 `rel="last"` 時一頁一頁讀 (c) `listPullsUpdated` 給 `stopBefore` 時讀到比它舊的那一頁就停，相同更新時間的照讀 (d) 回傳內容跟修前一樣
   - _Requirements: 3.1, 3.2, 3.3, 4.6_
   - _Boundary: PR 清單_
-- [ ] 3.2 快取層手上的 PR 清單與請求預算測試
+- [x] 3.2 快取層手上的 PR 清單與請求預算測試
   - `cached.ts` 加 `pullList`、`pullMark`；`listPulls()` 照 design 6.3：沒有清單從頭讀；有清單同時發 `listOpenPullsLight` 與 `listPullsUpdated(memo, pullMark)`，合併後依編號由大到小輸出；失敗丟原文、清單不變；來源沒有 `listPullsUpdated` 時照舊
   - 測試：手上有清單、沒有變動時，讀 PR 清單的請求不超過 2 次，超過就紅並印出實際次數與上限
   - 可觀察完成狀態：`cached.test.ts` 顯示 (a) 增量與完整得到同樣的 PR 與順序 (b) 更新時間變了的 PR 重讀 CI，沒變的不讀 (c) 開著變已關時蓋過 (d) 讀失敗時原文向上、清單不變；`npm test` 跑得到請求預算測試，把往回讀暫時改成讀完整，測試變紅且訊息印出實際次數與上限

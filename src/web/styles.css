@@ -2079,14 +2079,27 @@
 }
 .three-col-left,
 .three-col-right {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  overflow-y: auto;
   background: var(--mantine-color-default-hover);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 6px;
   padding: 8px;
+}
+.three-col-left {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.info-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+.info-rail > section + section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mantine-color-default-border);
 }
 .three-col-mid {
   min-width: 0;
@@ -2223,6 +2236,7 @@
     bottom: 0;
     width: min(320px, 90vw);
     max-height: none;
+    overflow-y: auto;
     z-index: 10;
     padding: 40px 12px 12px;
     background: var(--mantine-color-body);

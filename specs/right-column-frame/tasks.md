@@ -1,14 +1,14 @@
 # 實作任務 — right-column-frame
 
-- [ ] 1. A. 外框與捲動
-- [ ] 1.1 區塊標題改成自己的小標題，區塊之間用細線
+- [x] 1. A. 外框與捲動
+- [x] 1.1 區塊標題改成自己的小標題，區塊之間用細線
   - `Block` 不再用 `Heading`，改成 `<h3 className="info-title">`；保留 `data-info` 與 `aria-label`
   - `styles.css` 加 `.info-title`（12px、600、`var(--mantine-color-dimmed)`）與 `.info-rail > section + section` 的 `border-top`
   - 先 grep `help=` 與 `block-help`，若有守則要求右欄標題帶說明入口，停下來回報，不繞過
   - 可觀察完成狀態：`InfoRail` 渲染後每個 `[data-info]` 區塊有一個 `.info-title`，區塊內找不到 `aria-label="說明"` 的按鈕；`styles.css` 的 `.info-title` 是 12px、600，`.info-rail > section + section` 有 `border-top` 而沒有四邊框
   - _Requirements: 1.1, 1.2, 1.3, 3.1_
   - _Boundary: A. 外框與捲動_
-- [ ] 1.2 右欄不 sticky、不限高、不捲；抽屜可捲
+- [x] 1.2 右欄不 sticky、不限高、不捲；抽屜可捲
   - 把 `.three-col-left, .three-col-right` 共用規則拆開：共用的只留底色、邊框、圓角、padding；`position: sticky; top: 0; max-height: 100vh; overflow-y: auto` 只留給 `.three-col-left`
   - `@container` 內的抽屜規則加 `overflow-y: auto`；寬度值不改
   - 改 `columnsStyle.test.ts` 與新增 `railFrameStyle.test.ts`
