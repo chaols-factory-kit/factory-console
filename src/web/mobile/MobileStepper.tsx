@@ -8,7 +8,7 @@ import type { RelationsState, RelationView } from "../relations/useRelations.ts"
 import { Implement } from "../task/stations/Implement.tsx";
 import { Review } from "../task/stations/Review.tsx";
 import { Ship } from "../task/stations/Ship.tsx";
-import { Triage } from "../task/stations/Triage.tsx";
+import { TriageScene as Triage } from "../task/stations/TriageScene.tsx";
 import type { HeldDetail } from "../task/stations/usePullDetail.ts";
 import { Verify } from "../task/stations/Verify.tsx";
 import { MARK, STATUS_NAME, stepLabel } from "../task/StepRail.tsx";

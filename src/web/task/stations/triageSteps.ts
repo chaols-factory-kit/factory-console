@@ -11,6 +11,12 @@ export interface TriageStep {
   key: string;
   title: TriageStepTitle;
   state: "done" | "current";
+  // 這一輪的時間範圍（毫秒，含開頭、不含結尾）。第 1 輪讀不到開頭是 -Infinity，最後一輪結尾是 Infinity。
+  // 畫面用它挑這一輪的留言與廠主的回答。
+  from: number;
+  to: number;
+  // 執行紀錄那一步才有：這一輪最後一次起工人的輪號。這一輪沒有輪列（正在跑、輪列還沒讀到）是 null。
+  runN?: number | null;
 }
 
 export interface TriageRound {
@@ -93,7 +99,7 @@ export function triageSteps(task: Task, rows: RunRow[]): TriageSteps {
 
   // 還停在先放著，而且還沒有任何一輪。
   if (starts.length === 0 && parkedAt !== null) {
-    return { rounds: [{ n: 1, steps: [{ key: "1-待開工", title: "待開工", state: "current" }] }], note };
+    return { rounds: [{ n: 1, steps: [{ key: "1-待開工", title: "待開工", state: "current", from: parkedAt, to: Number.POSITIVE_INFINITY }] }], note };
   }
 
   starts.forEach((start, i) => {
@@ -107,8 +113,10 @@ export function triageSteps(task: Task, rows: RunRow[]): TriageSteps {
     const left = !asked && (unlabeled || !isLast || !here);
     const roundRows = mine.filter((m) => m.t >= start && m.t < next).map((m) => m.row);
     const steps: TriageStep[] = [];
-    const push = (title: TriageStepTitle, state: "done" | "current"): void => {
-      steps.push({ key: `${n}-${title}`, title, state });
+    const push = (title: TriageStepTitle, state: "done" | "current", extra: { runN?: number | null; keySuffix?: string } = {}): void => {
+      const parked = title === "待開工" && parkedAt !== null;
+      const { keySuffix = "", ...rest } = extra;
+      steps.push({ key: `${n}-${title}${keySuffix}`, title, state, from: parked ? parkedAt : start, to: parked ? start : next, ...rest });
     };
 
     if (n === 1 && parkedAt !== null) {
@@ -118,17 +126,20 @@ export function triageSteps(task: Task, rows: RunRow[]): TriageSteps {
     // 待派工：這一輪沒有起過工人（目前在等），或貼上之後到第一次起工人之間有時間差。
     const firstRun = mine.find((m) => m.t >= start && m.t < next);
     const gap = firstRun !== undefined && Number.isFinite(start) && firstRun.t > start;
-    const waitingNow = isLast && here && !running && roundRows.length === 0 && !asked && !left;
-    if (waitingNow) push("待派工", "current");
+    const latest = roundRows.at(-1);
+    const failed =
+      isLast && here && !running && !asked && (task.waiting_note?.code === "worker-failed" || latest?.result === "failure");
+    // 現在在分辨站、沒在跑、也沒失敗：一定有目前這一步「待派工」。
+    const waitingNow = isLast && here && !running && !asked && !left && !failed;
+    if (waitingNow && roundRows.length === 0) push("待派工", "current");
     else if (gap) push("待派工", "done");
 
     // 執行紀錄：這一輪有輪列，或現在正在跑。
-    if (roundRows.length > 0 || (isLast && running)) {
-      const latest = roundRows.at(-1);
-      const failed =
-        isLast && here && !running && !asked && (task.waiting_note?.code === "worker-failed" || latest?.result === "failure");
-      push("執行紀錄", isLast && (running || failed) ? "current" : "done");
+    if (roundRows.length > 0 || (isLast && (running || failed))) {
+      push("執行紀錄", isLast && (running || failed) ? "current" : "done", { runN: latest?.n ?? null });
     }
+    // 跑過了、現在又在等派工（例如退回再來）：待派工排在執行紀錄後面。
+    if (waitingNow && roundRows.length > 0) push("待派工", "current", { keySuffix: gap ? "-再等" : "" });
 
     if (asked) {
       const stillAsking = isLast && ASK.some((l) => labels.includes(l));

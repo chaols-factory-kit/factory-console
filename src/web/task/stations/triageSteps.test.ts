@@ -105,7 +105,31 @@ describe("triageSteps", () => {
       events: [ev("fac-needs-decision", "labeled", "2026-12-01T00:00:00Z")],
     });
     const r = triageSteps(t, []);
-    expect(r.rounds).toEqual([{ n: 1, steps: [{ key: "1-待開工", title: "待開工", state: "current" }] }]);
+    expect(r.rounds).toMatchObject([{ n: 1, steps: [{ key: "1-待開工", title: "待開工", state: "current" }] }]);
+  });
+
+  it("跑過了、現在在分辨站沒在跑也沒失敗：待派工是目前這一步，排在執行紀錄後面", () => {
+    const t = task({
+      labels: ["fac-triage"],
+      place: { box: "分辨", state: "queued", since: null },
+      events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z")],
+    });
+    const r = triageSteps(t, [row(1, "2026-12-01T00:10:00Z", "success")]);
+    expect(r.rounds[0]?.steps.map((s) => [s.title, s.state])).toEqual([
+      ["待派工", "done"],
+      ["執行紀錄", "done"],
+      ["待派工", "current"],
+    ]);
+    expect(new Set(r.rounds[0]?.steps.map((s) => s.key)).size).toBe(3);
+  });
+
+  it("執行紀錄那一步帶這一輪最後一次的輪號", () => {
+    const t = task({
+      events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z"), ev("fac-triage", "unlabeled", "2026-12-01T01:00:00Z")],
+      comments: [comment(ROUTE, "2026-12-01T01:00:00Z")],
+    });
+    const r = triageSteps(t, [row(3, "2026-12-01T00:10:00Z")]);
+    expect(r.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.runN).toBe(3);
   });
 
   it("沒有站名註記的留言不出現：沒有路線說明那一步", () => {
@@ -134,7 +158,9 @@ describe("triageSteps", () => {
       events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z")],
     });
     const r = triageSteps(t, []);
-    expect(r.rounds[0]?.steps).toEqual([{ key: "1-待派工", title: "待派工", state: "current" }]);
+    expect(r.rounds[0]?.steps).toEqual([
+      { key: "1-待派工", title: "待派工", state: "current", from: Date.parse("2026-12-01T00:00:00Z"), to: Number.POSITIVE_INFINITY },
+    ]);
   });
 
   it("正在跑：執行紀錄是目前這一步；失敗也是", () => {
@@ -158,7 +184,7 @@ describe("triageSteps", () => {
       ],
       comments: [comment(QUESTION, "2026-12-01T01:00:00Z")],
     });
-    expect(triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]).rounds[0]?.steps.at(-1)).toEqual({ key: "1-問題", title: "問題", state: "current" });
+    expect(triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]).rounds[0]?.steps.at(-1)).toMatchObject({ key: "1-問題", title: "問題", state: "current" });
   });
 
   it("沒有分辨站資料：空的輪", () => {

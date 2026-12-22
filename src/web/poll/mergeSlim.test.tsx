@@ -224,6 +224,7 @@ const READERS: Record<string, string> = {
   "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",
   "task/stations/triageScene.ts": "只對完整版：分辨站中欄的情境判斷，同 task/stations/Triage.tsx；find 得 undefined 時當沒有路線說明，不丟錯",
   "task/stations/Triage.tsx":"只對完整版：掛在任務頁的分辨站，同 TaskPage；find 得 undefined 或沒有留言時寫沒有留言，不丟錯",
+  "task/stations/TriageScene.tsx": "只對完整版：手機版與詳細頁的分辨站，同 task/stations/Triage.tsx；find 得 undefined 或沒有留言時當沒有，不丟錯",
   "task/stations/triageSteps.ts": "只對完整版：分辨站的歷史步驟，同 task/stations/Triage.tsx；find 得 undefined 時回空的輪，不丟錯",
 };
 
