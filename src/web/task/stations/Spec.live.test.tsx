@@ -94,6 +94,9 @@ describe("Spec 正在寫的那一份", () => {
 
   it("寫好了：放規格內容，不放執行紀錄", async () => {
     const h = await mount({ phase: "loaded", feature: feature(true) }, false, shareLoaded(3));
+    // 預設只展開最後一步（決定）；展開文件那一步才看得到內容。
+    const doc = [...h.querySelectorAll<HTMLElement>("[data-stepper-title]")].find((b) => b.textContent === "需求");
+    await act(async () => doc?.click());
     expect(box(h)).toBeNull();
     expect(h.querySelectorAll(".run-call")).toHaveLength(0);
     expect(h.textContent).toContain("甲");

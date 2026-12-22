@@ -1846,6 +1846,27 @@ if (nowOk) {
   need(sizes.some((t) => (t.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "x").trim() === ""), "specs/plan-demo/ui/ 沒有空白頁方案");
 }
 
+// task-stepper-spec 3.1：有一個規格的需求被退回一次、重寫、現在等核准。
+// 要有：spec.json 現在在等核准、歷史版本裡 generated 由 true 變 false 再變 true、
+// 需求有兩個歷史版本、任務上有一則「## 廠主：退回 requirements」的留言。
+{
+  const dir = join(specsDir, "stepper-demo");
+  const read = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null);
+  const spec = read(join(dir, "spec.json"));
+  need(spec !== null, "沒有 specs/stepper-demo/（規格需求被退回一次的初始資料）");
+  need(spec?.approvals?.requirements?.generated === true && spec.approvals.requirements.approved === false, "specs/stepper-demo 的 requirements 不是在等核准");
+  const hist = read(join(seed, "spec-versions", "stepper-demo", "spec.json.json")) ?? [];
+  const flags = hist.map((v) => JSON.parse(v.content).approvals.requirements.generated);
+  need(flags.length === 3 && flags[0] === true && flags[1] === false && flags[2] === true, "stepper-demo 的 spec.json 歷史不是「寫好、退回、重寫」三版");
+  const reqs = read(join(seed, "spec-versions", "stepper-demo", "requirements.md.json")) ?? [];
+  need(reqs.length === 2 && reqs[0].content !== reqs[1].content, "stepper-demo 的 requirements.md 歷史不是兩個不同的版本");
+  const issue = issues.find((i) => i.number === spec?.issue);
+  need(
+    issue?.timeline?.some((e) => e.type === "commented" && typeof e.body === "string" && e.body.startsWith("## 廠主：退回 requirements")),
+    "stepper-demo 的任務上沒有退回 requirements 的留言",
+  );
+}
+
 const updateLogOrderCases = [];
 // update-log-redesign 2.1（Requirement 17）：更新日誌的初始資料涵蓋。
 // 用跟 GET /api/update-log 同一個組裝函式從 seed/ 算出清單，再數每一種情況。數字從 seed/ 讀，不寫死。
