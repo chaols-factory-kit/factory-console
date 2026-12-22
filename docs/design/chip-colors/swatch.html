@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>標籤照種類上色</title>
+<style>
+  body { margin: 0; font-family: system-ui, "Noto Sans CJK TC", "Noto Sans TC", sans-serif; font-size: 15px; }
+  .pane { padding: 20px 24px; }
+  .light { background: #ffffff; color: #1a1b1e; }
+  .dark { background: #1a1b1e; color: #e9ecef; }
+  h2 { font-size: 14px; margin: 0 0 12px; opacity: .7; }
+  p { margin: 10px 0; line-height: 1.9; }
+  .chip { display: inline; margin: 0 2px; padding: 1px 6px 1px 5px; border: 1px solid; border-radius: 999px; white-space: nowrap; }
+  .chip svg { width: 1em; height: 1em; margin-right: 3px; vertical-align: -0.125em; fill: none; stroke: currentColor; stroke-width: 2; }
+  /* 現在 */
+  .now .chip { background: #f1f3f5; border-color: #e3e6ea; color: #1a1b1e; }
+  .dark.now .chip { background: #34363c; border-color: #3a3c42; color: #e9ecef; }
+  /* 等你：紫 */
+  .light .k-owner { background: #f3f0ff; border-color: #d0bfff; color: #5f3dc4; }
+  .dark  .k-owner { background: #251d3d; border-color: #5f3dc4; color: #d0bfff; }
+  /* 站：藍 */
+  .light .k-station { background: #e7f5ff; border-color: #a5d8ff; color: #1864ab; }
+  .dark  .k-station { background: #1b2a3a; border-color: #1971c2; color: #a5d8ff; }
+  /* 排隊：灰 */
+  .light .k-queue { background: #f1f3f5; border-color: #dee2e6; color: #495057; }
+  .dark  .k-queue { background: #2c2e33; border-color: #495057; color: #ced4da; }
+  /* 異常：紅 */
+  .light .k-bad { background: #fff5f5; border-color: #ffc9c9; color: #c92a2a; }
+  .dark  .k-bad { background: #3a1f1f; border-color: #c92a2a; color: #ffa8a8; }
+  /* 不處理：灰虛線 */
+  .light .k-off { background: transparent; border-color: #adb5bd; border-style: dashed; color: #868e96; }
+  .dark  .k-off { background: transparent; border-color: #5c5f66; border-style: dashed; color: #909296; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .label { font-size: 12px; opacity: .6; }
+</style>
+</head>
+<body>
+<svg style="display:none">
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-sign" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18M16 7l3 3-3 3"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><circle cx="12" cy="18" r="2"/><circle cx="7" cy="6" r="2"/><circle cx="17" cy="6" r="2"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8M12 12v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1-7 0a5 5 0 0 0-7 0V5zM5 21v-7"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 3l18 18"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M7 8l-4 4 4 4M17 8l4 4-4 4M14 4l-4 16"/></symbol>
+</svg>
+
+<div class="grid">
+  <div class="pane light now">
+    <h2>現在：全部灰</h2>
+    <p>現在是 <span class="chip"><svg><use href="#i-pause"/></svg>待開工</span>，標籤是 <span class="chip"><svg><use href="#i-sign"/></svg>待裁決</span>，還沒進 <span class="chip"><svg><use href="#i-fork"/></svg>分辨站</span>。按「開始」之後才進 <span class="chip"><svg><use href="#i-fork"/></svg>分辨站</span>。</p>
+  </div>
+  <div class="pane dark now">
+    <h2>現在：全部灰（深色）</h2>
+    <p>現在是 <span class="chip"><svg><use href="#i-pause"/></svg>待開工</span>，標籤是 <span class="chip"><svg><use href="#i-sign"/></svg>待裁決</span>，還沒進 <span class="chip"><svg><use href="#i-fork"/></svg>分辨站</span>。按「開始」之後才進 <span class="chip"><svg><use href="#i-fork"/></svg>分辨站</span>。</p>
+  </div>
+
+  <div class="pane light">
+    <h2>改成：照種類上色</h2>
+    <p>現在是 <span class="chip k-owner"><svg><use href="#i-pause"/></svg>待開工</span>，標籤是 <span class="chip k-owner"><svg><use href="#i-sign"/></svg>待裁決</span>，還沒進 <span class="chip k-station"><svg><use href="#i-fork"/></svg>分辨站</span>。按「開始」之後才進 <span class="chip k-station"><svg><use href="#i-fork"/></svg>分辨站</span>。</p>
+    <p><span class="chip k-queue"><svg><use href="#i-clock"/></svg>待派工</span>：前面還有 2 筆在跑</p>
+    <p>身上有 <span class="chip k-bad"><svg><use href="#i-warn"/></svg>待裁決</span>、<span class="chip k-bad"><svg><use href="#i-warn"/></svg>待補充</span> 共 2 個狀態標籤，只能留一個。</p>
+    <p class="label">全部種類：</p>
+    <p>
+      <span class="chip k-owner"><svg><use href="#i-pause"/></svg>待開工</span>
+      <span class="chip k-owner"><svg><use href="#i-sign"/></svg>待裁決</span>
+      <span class="chip k-owner"><svg><use href="#i-info"/></svg>待補充</span>
+      <span class="chip k-owner"><svg><use href="#i-flag"/></svg>規格關卡</span><br>
+      <span class="chip k-station"><svg><use href="#i-fork"/></svg>分辨站</span>
+      <span class="chip k-station"><svg><use href="#i-code"/></svg>實作</span>
+      <span class="chip k-queue"><svg><use href="#i-clock"/></svg>待派工</span>
+      <span class="chip k-bad"><svg><use href="#i-warn"/></svg>異常</span>
+      <span class="chip k-off"><svg><use href="#i-off"/></svg>不處理</span>
+    </p>
+  </div>
+  <div class="pane dark">
+    <h2>改成：照種類上色（深色）</h2>
+    <p>現在是 <span class="chip k-owner"><svg><use href="#i-pause"/></svg>待開工</span>，標籤是 <span class="chip k-owner"><svg><use href="#i-sign"/></svg>待裁決</span>，還沒進 <span class="chip k-station"><svg><use href="#i-fork"/></svg>分辨站</span>。按「開始」之後才進 <span class="chip k-station"><svg><use href="#i-fork"/></svg>分辨站</span>。</p>
+    <p><span class="chip k-queue"><svg><use href="#i-clock"/></svg>待派工</span>：前面還有 2 筆在跑</p>
+    <p>身上有 <span class="chip k-bad"><svg><use href="#i-warn"/></svg>待裁決</span>、<span class="chip k-bad"><svg><use href="#i-warn"/></svg>待補充</span> 共 2 個狀態標籤，只能留一個。</p>
+    <p class="label">全部種類：</p>
+    <p>
+      <span class="chip k-owner"><svg><use href="#i-pause"/></svg>待開工</span>
+      <span class="chip k-owner"><svg><use href="#i-sign"/></svg>待裁決</span>
+      <span class="chip k-owner"><svg><use href="#i-info"/></svg>待補充</span>
+      <span class="chip k-owner"><svg><use href="#i-flag"/></svg>規格關卡</span><br>
+      <span class="chip k-station"><svg><use href="#i-fork"/></svg>分辨站</span>
+      <span class="chip k-station"><svg><use href="#i-code"/></svg>實作</span>
+      <span class="chip k-queue"><svg><use href="#i-clock"/></svg>待派工</span>
+      <span class="chip k-bad"><svg><use href="#i-warn"/></svg>異常</span>
+      <span class="chip k-off"><svg><use href="#i-off"/></svg>不處理</span>
+    </p>
+  </div>
+</div>
+</body>
+</html>
