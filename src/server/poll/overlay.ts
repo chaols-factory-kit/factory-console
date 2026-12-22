@@ -9,7 +9,8 @@ import type { IssueRef, ReadSource, TimelineEvent } from "../source/types.ts";
 export interface Change {
   // close_spec_gates：true 時，spec.json 的 issue 是這一筆的規格，generated 的那幾道都當作已核准。只有 seed 來源會照做。
   // reveal：true 時，seed 裡帶 hidden_until 的這一筆任務加回清單。只有 seed 來源有 listHiddenTasks。
-  issues: { number: number; labels?: string[]; timeline_add?: TimelineEvent[]; close_spec_gates?: boolean; reveal?: boolean }[];
+  // running：true 時，從這一次起這筆任務算進行中（疊在 dispatch-running.json 上）。只有 seed 模式的 /api/poll 會照做，正式模式不讀這個欄位。
+  issues: { number: number; labels?: string[]; timeline_add?: TimelineEvent[]; close_spec_gates?: boolean; reveal?: boolean; running?: boolean }[];
   // seed/poll/ 底下的一個目錄名，裡面是動作紀錄。套用變化之後這些輪才多出來（打開頁面時沒有）。
   traces?: string;
 }
@@ -47,7 +48,8 @@ function loadChange(seedDir: string, name: string): Change | undefined {
     if (traces !== undefined && !(typeof traces === "string" && NAME.test(traces))) return undefined;
     for (const i of issues) {
       if (typeof i !== "object" || i === null || !Number.isInteger((i as { number?: unknown }).number)) return undefined;
-      const { labels, timeline_add, close_spec_gates, reveal } = i as { labels?: unknown; timeline_add?: unknown; close_spec_gates?: unknown; reveal?: unknown };
+      const { labels, timeline_add, close_spec_gates, reveal, running } = i as { labels?: unknown; timeline_add?: unknown; close_spec_gates?: unknown; reveal?: unknown; running?: unknown };
+      if (running !== undefined && typeof running !== "boolean") return undefined;
       if (close_spec_gates !== undefined && typeof close_spec_gates !== "boolean") return undefined;
       if (reveal !== undefined && typeof reveal !== "boolean") return undefined;
       if (labels !== undefined && !(Array.isArray(labels) && labels.every((l) => typeof l === "string"))) return undefined;
@@ -85,6 +87,21 @@ export function resolveSeedScript(seedDir: string, rawScript: string | undefined
 // 要關規格關卡的任務編號。關的動作在 source/seed.ts（closeSpecGates），這裡不碰規格檔。
 export function gatesToClose(change: Change): Set<number> {
   return new Set(change.issues.filter((i) => i.close_spec_gates).map((i) => i.number));
+}
+
+// 變化檔指定「算進行中」的任務編號。
+export function runningToAdd(change: Change | undefined): Set<number> {
+  return new Set((change?.issues ?? []).filter((i) => i.running).map((i) => i.number));
+}
+
+// 預覽用：最近一次 seed 模式的 /api/poll 套了哪些「算進行中」的任務。輪清單樣本用它決定這一輪出不出現。
+// 只有 seed 模式的 /api/poll 會寫；正式模式不碰。每次 poll 都整份取代，所以回到第 1 次就清掉。
+let seedSwitched = new Set<number>();
+export function setSeedSwitched(tasks: Set<number>): void {
+  seedSwitched = tasks;
+}
+export function isSeedSwitched(task: number): boolean {
+  return seedSwitched.has(task);
 }
 
 // 照 seed 讀，再套變化：labels 取代標籤，timeline_add 接在時間線最後，reveal 把 hidden_until 的任務加回清單尾端。沒列到的任務不動。

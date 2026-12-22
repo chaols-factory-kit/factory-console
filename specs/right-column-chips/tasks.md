@@ -9,8 +9,8 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.6, 2.7_
   - _Boundary: A. 說明資料與問號_
 
-- [ ] 2. B. 這筆任務的列與 chip
-- [ ] 2.1 `task` 區改成 chip 列
+- [x] 2. B. 這筆任務的列與 chip
+- [x] 2.1 `task` 區改成 chip 列
   - 等級、類型、誰處理各一列；PR、CI、commit 各一列；值畫成 chip，欄位名固定寬度不換行
   - 五列（commit 除外）接上問號，一次只開一個，再點收起；說明框開在該列正下方
   - 沒有 PR 時，PR 那一列寫淡色「還沒有」，不畫 CI 與 commit
@@ -18,6 +18,7 @@
   - 更新 `InfoRail.test.tsx` 裡舊的純文字斷言；加請求預算的一條與 `styles.css` 的樣式斷言（`flex-wrap`、`nowrap`、沒有 `position: absolute`）
   - 可觀察完成狀態：測試看得到——每一列有 chip；等級寫一般、留意、重要、重大、「還沒分級」或「標籤互相矛盾」；類型沒有時寫「還沒分類」；PR 一列有編號連結與開著、已合併、已關掉其中一個 chip；CI 一列是通過、失敗、跑著、沒有其中一個；commit 七碼、沒有問號；沒有 PR 時沒有 CI 與 commit 列、沒有 PR 的那一列寫「還沒有」；點問號開、再點收、點另一個會收起前一個；渲染並點開五個問號時 `fetch` 為 0 次
   - 驗證站證據：右欄 300 px 與窄視窗抽屜 320 px 的截圖，各含值最長的情況（重大、親自決定、PR 開著、CI 失敗）
+  - _偏離原計畫：設計寫 chip 用 `Chip.tsx`（要 icon），實際用不帶圖示的 `.chip` 純文字版，並在 `.info-facts` 範圍內覆寫成 inline-flex。`InfoRail` 新增選用的 `repo` 屬性（`TaskPage` 傳入），PR 編號才連得到 GitHub；沒傳時編號是純文字 chip。_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.4, 2.5, 2.8, 3.1, 3.2, 3.3_
   - _Boundary: B. 這筆任務的列與 chip_
 
