@@ -15,7 +15,7 @@ export function TaskBody({ body }: { body: string }): ReactNode {
   const collapsed = long && !open;
   return (
     <section data-block="body" aria-label="描述">
-      <Heading title="描述" sub="來自 GitHub issue" help="描述" />
+      <Heading title="描述" sub="來自 GitHub issue" />
       {body === "" ? (
         <MText>沒有描述</MText>
       ) : (

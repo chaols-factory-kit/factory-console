@@ -5851,6 +5851,109 @@ svg.tabler-icon {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+/* 中欄 stepper 骨架（middle-stepper 第 1 塊）。畫面稿：docs/design/task-stepper/stepper.html。顏色用 Mantine 變數，淺色深色自己跟。 */
+.stepper,
+.stepper-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stepper-round {
+  margin: 8px 0;
+  padding-top: 6px;
+  border-top: 1px dashed var(--mantine-color-default-border);
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
+}
+.stepper-round-item:first-child > .stepper-round {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.stepper-step {
+  position: relative;
+  padding-left: 40px;
+}
+.stepper-step::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 30px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--mantine-color-default-border);
+}
+.stepper-step:last-child::before {
+  display: none;
+}
+.stepper-dot {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-dimmed);
+}
+.stepper-dot svg {
+  width: 16px;
+  height: 16px;
+}
+.stepper-dot[data-state="done"] {
+  border-color: var(--mantine-color-blue-filled);
+  color: var(--mantine-color-blue-filled);
+}
+.stepper-dot[data-state="current"] {
+  border-color: var(--mantine-color-blue-filled);
+  background: var(--mantine-color-blue-filled);
+  color: #fff;
+}
+.stepper-title {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--mantine-color-text);
+  cursor: pointer;
+}
+.stepper-step[data-state="current"] > .stepper-title {
+  color: var(--mantine-color-blue-filled);
+}
+.stepper-arrow {
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-right: 2px solid var(--mantine-color-dimmed);
+  border-bottom: 2px solid var(--mantine-color-dimmed);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.stepper-title[aria-expanded="true"] .stepper-arrow {
+  transform: rotate(45deg);
+}
+.stepper-body {
+  padding: 4px 0 20px;
+  min-width: 0;
+}
+/* 答完的問題：引用廠主的回答（middle-stepper 第 3 塊） */
+.stepper-quote {
+  margin: 8px 0 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--mantine-color-default-border);
+  min-width: 0;
+}
 @keyframes decided-flash {
   from {
     background: var(--mantine-color-yellow-light);

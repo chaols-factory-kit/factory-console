@@ -166,7 +166,8 @@ describe("seed-verify", () => {
       edit(dir, "issues.json", (d) => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
-        d.issues = d.issues.filter((i) => i.number !== 115 && i.number !== 308 && i.number !== 310 && i.number !== 814);
+        // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -382,6 +383,8 @@ describe("seed-verify", () => {
   const ADDED_PREVIEW_QUEUED = [9110];
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
   const ADDED_RUNNING_LOG = [2391, 2392, 2393];
+  // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
+  const ADDED_STEPPER_BACK = [9114, 9115];
   const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, ...ADDED_BBW_DECIDE]; // 待決定
   // #211–#219 是 gate-related-tasks 補的關聯任務：帶 fac-ready 的在實作框。
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
@@ -532,7 +535,15 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK]), "沒有任何一站開著 30 筆以上");
+  });
+
+  // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。
+  it("分辨站問過待補充又回來的任務拿掉就失敗", async () => {
+    await failsWith(dropIssues([9114]), "沒有「待補充」這一種");
+  });
+  it("分辨站問過待裁決又回來的任務拿掉就失敗", async () => {
+    await failsWith(dropIssues([9115]), "沒有「待裁決」這一種");
   });
 
   // task-severity B2：等級的初始資料。拿掉一種，要失敗並指出缺哪一種。
