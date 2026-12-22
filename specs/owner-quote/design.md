@@ -45,6 +45,7 @@ flowchart LR
 | `src/web/docs/remarkOwnerQuote.test.ts` | 新增。外掛的單元測試 |
 | `src/web/Text.tsx` | 改。外掛清單加它；`blockquote` 元件加名牌列分支；`lineMarks` 開著時的 `blockquote` 也要走同一個分支 |
 | `src/web/styles.css` | 改。`.text` 底下加名牌列樣式 |
+| `src/server/source/seed.ts` | 改。預覽的初始資料裡，至少一則任務內文或留言加一個帶記號的引用，與一個不帶記號的引用，驗證站才錄得到兩種長相。實作站先讀這支檔案找到內文資料放在哪，只加不改既有的字 |
 | `src/web/Text.test.tsx` | 改。加畫面測試 |
 | `src/web/markdownStyles.test.ts` | 改。加樣式測試 |
 
