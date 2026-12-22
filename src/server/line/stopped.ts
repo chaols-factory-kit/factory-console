@@ -3,7 +3,7 @@ import type { PullInfo, TimelineEvent } from "../source/types.ts";
 import type { StateEntry } from "./comments.ts";
 
 // 派工停手留言的第一行。這是共用零件（dispatch.py）的字；它改字，這裡就認不得，退回舊行為。
-const HEADLINE = "派工：autopilot 沒有合併這一筆，等你。";
+export const HEADLINE = "派工：autopilot 沒有合併這一筆，等你。";
 const REASON_PREFIX = "理由：";
 const MAX_REASON = 80;
 

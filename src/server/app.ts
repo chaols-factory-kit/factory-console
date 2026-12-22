@@ -10,6 +10,7 @@ import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
+import { registerHistoryRoutes } from "./routes/history.ts";
 import { registerRunLogRoutes } from "./routes/run-logs.ts";
 import { registerRunRecordRoutes } from "./routes/run-record.ts";
 import type { ReadTail } from "./runs/run-logs.ts";
@@ -178,6 +179,14 @@ export function createApp(opts: AppOptions): Hono {
   registerAvatarRoutes(app, { account: opts.line?.account ?? null });
 
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
+  // 完整歷史：只有 GET，五種來源各自成敗。
+  registerHistoryRoutes(app, {
+    reader: opts.reader,
+    line: opts.line,
+    source: opts.source,
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(opts.runs ? { dirs: opts.runs } : {}),
+  });
   registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
   registerTaskLoadRoutes(app, { reader: opts.reader, line: opts.line, source: opts.source });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });

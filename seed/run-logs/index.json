@@ -1,4 +1,9 @@
 {
+  "2381": [
+    { "file": "20261203-060000-fac-implement-2381", "station": "實作", "started_at": "2026-12-03T06:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261203-080000-fac-review-2381", "station": "審查", "started_at": "2026-12-03T08:00:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261203-093000-fac-verify-2381", "station": "驗證", "started_at": "2026-12-03T09:30:00.000Z", "result": "failure", "log": "none" }
+  ],
   "109": [
     { "file": "20261204-100000-fac-implement-109", "station": "實作", "started_at": "2026-12-04T10:00:00.000Z", "result": "failure", "log": "saved" }
   ],

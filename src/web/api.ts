@@ -1,4 +1,5 @@
 import type { PlansResponse, SubmitBody } from "../shared/annotate.ts";
+import type { HistoryResponse } from "../shared/history.ts";
 import type { ContainersResult, EventResult, StandingRuns } from "../shared/model.ts";
 import type { PullDetailResponse } from "../shared/pull-detail.ts";
 import type { QueueTrail } from "../shared/queue.ts";
@@ -88,6 +89,16 @@ export async function fetchPullDetail(number: number, opts: { fetch?: typeof fet
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = (await res.json()) as Partial<PullDetailResponse> | null;
   if (Array.isArray(body?.pulls)) return body as PullDetailResponse;
+  throw new Error("回應讀不懂");
+}
+
+// 完整歷史。只送任務編號。讀不到（網路、HTTP 錯誤含 404、回應讀不懂）丟錯。
+export async function fetchHistory(number: number, opts: { fetch?: typeof fetch } = {}): Promise<HistoryResponse> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/tasks/${number}/history`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as Partial<HistoryResponse> | null;
+  if (Array.isArray(body?.entries) && Array.isArray(body?.failed)) return body as HistoryResponse;
   throw new Error("回應讀不懂");
 }
 

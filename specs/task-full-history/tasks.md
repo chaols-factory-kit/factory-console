@@ -1,26 +1,33 @@
 # 實作任務 — task-full-history
 
-- [ ] 1. 歷史資料
-- [ ] 1.1 型別、合成與路由
+- [x] 1. 歷史資料
+- [x] 1.1 型別、合成與路由
   - 新增 `src/shared/history.ts`：`HistoryEntry`、`HistoryResponse`
   - 新增 `src/server/history/build.ts`：五種來源合成，同一個 `at` 的貼與撕合成一列，停手留言只進 `dispatch`
   - 新增 `src/server/routes/history.ts`，在 `src/server/app.ts` 註冊 `GET /api/tasks/:number/history`
   - 可觀察完成狀態：路由測試顯示編號不合法回 400、找不到回 404、請求過程沒有任何寫入的 GitHub 呼叫；合成測試顯示五種來源各產出自己的列、`entries` 新到舊、某一個來源丟錯時只有它（`status`、`pr`、`decision`、`dispatch` 同組）進 `failed` 而其他來源的列還在、沒有事件時 `entries` 與 `failed` 都是空陣列、`started_at` 為 null 的輪不進 `entries` 而 `run` 的 `failed` 寫出輪數
   - _Requirements: 3.1, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11_
   - _Boundary: 歷史資料_
-- [ ] 1.2 前端讀取
+  - _偏離原計畫：決定那一列的文字原本寫「用 `decisionLine`」，它在前端、帶本機時間。改成把不帶時間的那一半抽到 `src/shared/decision-text.ts`（`decisionText`），`decisionLine` 照舊在它後面接時間，右欄的字不變。_
+  - _偏離原計畫：`pr` 來源沒有「開 PR」那一列。`PullRequest` 沒有開啟時間，而「連到 PR」已在 `status` 有時間。合併那一列用 `PullInfo.merged_at`，所以合成多收配到的 `PullInfo`。_
+  - _偏離原計畫：`run` 的 `failed` 原因寫「第 N、M 輪沒有開始時間」，把輪數寫出來。_
+- [x] 1.2 前端讀取
   - `src/web/api.ts` 加 `fetchHistory`，讀不到丟錯
   - 新增 `src/web/task/history/useTaskHistory.ts`：掛載讀一次；這一筆的狀態標籤數、PR 數、留言數任一個變了才重讀
   - 可觀察完成狀態：hook 測試顯示掛載讀一次、輪詢帶來沒有變化的任務時不再讀、標籤數變了再讀一次；請求預算測試在假時鐘走 60 秒內 `/history` 不超過 1 次
   - _Requirements: 2.2_
   - _Boundary: 歷史資料_
-- [ ] 1.3 初始資料
+  - _偏離原計畫：`useTaskHistory(number, counts)` 的數量由呼叫端傳（`Task` 沒有留言數），所以這一塊只定 `HistoryCounts` 的形狀；怎麼從 `Task` 算出三個數字在第 2 塊接。另外多回一個 `retry`，給「全部都讀不到」的重試用。_
+- [x] 1.3 初始資料
   - 新增 `seed/timeline/2381.json`、在 `seed/issues.json` 加一筆任務：五種來源都有、某一天事件超過 20 列、有一句超過 200 字、有一輪結果是失敗
   - `scripts/seed-verify.mjs` 檢查這幾種情況；比對從 `seed/` 讀，不寫死筆數
   - `docs/tech-spec.md` 資料模型表加 `HistoryResponse`
   - 可觀察完成狀態：`npm run seed:verify` 通過，而且把那筆任務的時間線拿掉就失敗
   - _Requirements: 6.2_
   - _Boundary: 歷史資料_
+  - _偏離原計畫：`seed/timeline/2381.json` 要有人讀，所以 `src/server/source/seed.ts` 的 `getTimeline` 在 `issues.json` 那一筆的 `timeline` 是空的、而 `seed/timeline/<編號>.json` 存在時讀它。新增的任務停在 `fac-in-pr`，不是關卡：停在關卡會多出一筆待決定，`seed/poll/clear.json` 套用後就不是 0 筆。_
+  - _偏離原計畫：「有一句超過 200 字」檢查的是時間線裡一則留言的全文。歷史上的一句話最多 80 字（設計第 11 節），所以 200 字的那一句只會出現在來源，不會出現在列上。_
+  - _偏離原計畫：`seed-verify.mjs` 從 `seed/` 的原始檔判斷五種來源與各情況，不呼叫合成本身。命令列外殼用 strip-only 模式載入，載不了 `app.ts`。實際合成由 `src/server/routes.history.test.ts` 對同一份 `seed/` 驗。_
   - 驗證：沒有可操作的畫面，證據指向測試
 
 - [ ] 2. 歷史頁
