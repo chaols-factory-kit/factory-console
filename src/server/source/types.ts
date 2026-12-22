@@ -1,4 +1,5 @@
 // 讀取來源的介面。github.ts 與 seed.ts 各實作一份，回一樣的形狀。
+import type { SpecVersion } from "../../shared/model.ts";
 import type { QueueState, QueueTrail } from "../../shared/queue.ts";
 
 // 合併組的一次執行。branch 含 /pr-<編號>-，at 是建立時間，url 是執行頁。
@@ -171,6 +172,9 @@ export interface ReadSource {
   listSpecFiles(onProgress?: OnProgress): Promise<SpecFile[]>;
   // 輪詢用。sha 在 known（sha 到內容）裡的不再讀內容。回的 path 與 sha 與 listSpecFiles 一致。
   listSpecFilesLight?(known: ReadonlyMap<string, string>): Promise<SpecFile[]>;
+  // 一份規格檔案的歷史版本，由舊到新，最多 SPEC_VERSION_MAX 版。ref 是 spec/<n> 分支名，沒有就讀預設分支。
+  // 只讀。讀不到丟例外，由 server/specs/versions.ts 變成空清單與原因。不進快取。
+  readSpecVersions?(path: string, ref?: string): Promise<SpecVersion[]>;
   // 輪詢用。PR 清單照打，細節交給 memo 決定要不要重讀。
   listPullsLight?(memo: PullMemo): Promise<PullInfo[]>;
   // 輪詢用。同 listPullsLight，只讀 state=open。

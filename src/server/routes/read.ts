@@ -25,6 +25,8 @@ import type { EvidenceFile, IssueRef, OnProgress, PullInfo, ReadSource, SpecFile
 import type { PlansResponse } from "../../shared/annotate.ts";
 import { listPlans } from "../annotate/plans.ts";
 import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
+import { isVersionFile, loadSpecVersions } from "../specs/versions.ts";
+import type { SpecVersionsResponse } from "../../shared/model.ts";
 import type { UpdateLogItem, UpdateLogResponse } from "../../shared/update-log.ts";
 import { isRecording, isSkipped, latestRound, posterFor } from "../evidence/layout.ts";
 import { composeUpdateLog, evidencePullNumbers } from "../update-log/update-log.ts";
@@ -519,6 +521,16 @@ export function registerReadRoutes(
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
+  });
+
+  // 一份規格檔案的歷史版本，由舊到新。只讀。讀不到回 200 與空清單加原因，不是錯誤。
+  app.get("/api/specs/:feature/versions/:file", async (c) => {
+    const feature = c.req.param("feature");
+    if (!isValidFeature(feature)) return c.text("功能名稱不合法", 400);
+    if (!reader || !isVersionFile(c.req.param("file"))) return c.text("找不到", 404);
+    const sim = simulatedReader(reader, source ?? "github", seedDir, (n) => c.req.query(n));
+    if (sim.fail) return c.text(SIM_FAIL, 502);
+    return c.json((await loadSpecVersions(sim.reader, feature, c.req.param("file"))) satisfies SpecVersionsResponse);
   });
 
   // 設計稿的圖片與 .md。.html 不走這裡，走方案 port 的 /design/。
