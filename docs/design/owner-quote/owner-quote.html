@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>廠主的話：引用樣式畫面稿</title>
+<meta name="claude:search" content="控制台任務頁中欄的畫面稿，廠主說的話用名牌列樣式：上面一行寫廠主與出處，下面淡色框裝原話。上方可切回現在的一條線對照，中欄同時放廠主的話與別人的引用。Quote style mock-up for owner statements.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--own:light-dark(#e7f1fb,#1d2c3a);--ownline:light-dark(#a5c8ec,#2f5577)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.9 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp b{font-size:14px;color:var(--dim);margin-right:4px}
+.grp button{padding:2px 12px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:15px;cursor:pointer}
+.grp [aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
+.say{font-size:15px;color:var(--dim);margin:6px 0 0}
+main{max-width:760px;margin:16px auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:28px 24px 40px}
+h2{font-size:21px;line-height:1.5;margin:0 0 .2em}
+h3{font-size:17px;margin:1.8em 0 .5em}
+h3 small{font-weight:400;color:var(--dim);font-size:14px;margin-left:8px}
+p{margin:0 0 1.1em}
+code{background:var(--soft);padding:2px 5px;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+pre.route{white-space:pre-wrap;font:inherit;margin:0 0 .6em}
+.dim{color:var(--dim)}
+footer{text-align:center;font-size:14px;color:var(--dim);padding:0 16px 24px}
+
+/* 別人的引用：一直是一條線 */
+blockquote{margin:0 0 1.2em;padding:2px 0 2px 18px;border-left:3px solid var(--blue)}
+blockquote p{margin:0}
+/* 廠主的話：四種樣式 */
+.own{margin:0 0 1.2em}
+.own .who,.own .src{display:none}
+.own p{margin:0}
+.now .own{padding:2px 0 2px 18px;border-left:3px solid var(--blue)}
+
+.a .own{background:var(--own);border-radius:4px 16px 16px 16px;padding:10px 16px 8px;max-width:92%}
+.a .own .who{display:block;font-size:13px;font-weight:700;color:var(--blue);line-height:1.4;margin-bottom:2px}
+.a .own .src{display:block;text-align:right;font-size:13px;color:var(--dim);line-height:1.4;margin-top:4px}
+
+.b .own{position:relative;padding:6px 0 0 44px}
+.b .own::before{content:"「";position:absolute;left:0;top:-14px;font-size:52px;line-height:1;color:var(--blue);font-weight:700}
+.b .own p{font-size:19px;line-height:1.8;font-weight:500}
+.b .own .src{display:block;font-size:13px;color:var(--dim);margin-top:2px}
+.b .own .src::before{content:"—— 廠主，"}
+
+.c .own{border:1px solid var(--ownline);border-radius:6px;overflow:hidden}
+.c .own .who{display:flex;gap:8px;align-items:center;font-size:13px;line-height:1.4;padding:6px 12px;background:var(--own);color:var(--dim)}
+.c .own .who::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--blue);flex:none}
+.c .own .who b{color:var(--ink)}
+.c .own .who .t{display:inline}
+.c .own .who .w{display:none}
+.c .own p{padding:8px 12px}
+.own .who .t{display:none}
+@media(max-width:600px){main{padding:20px 14px 32px;margin:8px}.a .own{max-width:100%}}
+</style></head><body>
+<header>
+<h1>廠主的話：引用樣式</h1>
+<div class="grp" id="seg"><b>對照</b></div>
+<p class="say" id="say"></p>
+</header>
+<main id="m" class="c">
+<h2>待裁決的選項把執行紀錄也當成選項</h2>
+<p class="dim">#2365 · 任務內文與留言。帶名牌的是廠主的話；一條線的是別人的引用。</p>
+
+<h3>廠主原話<small>任務內文，對話裡開的</small></h3>
+<div class="own"><span class="who"><span class="t"><b>廠主</b> · 2026-12-22 對話</span><span class="w">你說</span></span><p>2340任務頁<br>選項怎麼長這樣?</p><span class="src">2026-12-22 對話</span></div>
+<div class="own"><span class="who"><span class="t"><b>廠主</b> · 2026-12-22 對話</span><span class="w">你說</span></span><p>好 跑</p><span class="src">2026-12-22 對話</span></div>
+
+<h3>分辨站的路線說明<small>留言</small></h3>
+<pre class="route">類型：錯誤修正。格：好撤銷 × 小範圍
+路線：簡單。廠主回答了要不要影響分辨站的選項畫法：</pre>
+<div class="own"><span class="who"><span class="t"><b>廠主</b> · GitHub 留言 12-22 14:05</span><span class="w">你說</span></span><p>分辨站的也一起改，畫法要一樣。</p><span class="src">GitHub 留言 12-22 14:05</span></div>
+
+<h3>代設核准<small>規格站，approve-spec.sh 的留言</small></h3>
+<p>#2365 規格：需求核准（代設）。核准的版本：<code>a1b2c3d</code></p>
+<div class="own"><span class="who"><span class="t"><b>廠主</b> · 2026-12-22 對話</span><span class="w">你說</span></span><p>需求這一道核准</p><span class="src">2026-12-22 對話</span></div>
+
+<h3>不是廠主的引用<small>照舊一條線</small></h3>
+<p>監控站開的任務，「廠主原話」那一節寫的是它自己的回報：</p>
+<blockquote><p>監控站回報：任務頁讀取超過 3 秒，近 24 小時 14 次。</p></blockquote>
+<p>工人引用 GitHub 的原文：</p>
+<blockquote><p>Required status check "factory-checks" is queued</p></blockquote>
+</main>
+<footer>內容是範例。只示意中間那一欄的引用怎麼畫，其他區塊照舊。</footer>
+<script>{
+const D=[
+ ["now","現在","廠主的話跟別人的引用一樣，都只有左邊一條線。分不出誰說的。"],
+ ["c","定案","上面一行「廠主 · 出處」，下面一個淡色框裝原話。"]];
+const seg=document.getElementById("seg"),m=document.getElementById("m"),say=document.getElementById("say");
+seg.insertAdjacentHTML("beforeend",D.map(([k,t])=>`<button type="button" data-k="${k}">${t}</button>`).join(""));
+const set=k=>{m.className=k;for(const b of seg.querySelectorAll("button"))b.setAttribute("aria-pressed",b.dataset.k===k);say.textContent=D.find(d=>d[0]===k)[2];try{localStorage.setItem("oq",k)}catch(e){}};
+seg.addEventListener("click",e=>{const b=e.target.closest("button");if(b)set(b.dataset.k)});
+set("c");
+}</script>
+</body></html>
