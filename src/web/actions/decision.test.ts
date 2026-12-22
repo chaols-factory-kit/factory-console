@@ -187,6 +187,42 @@ describe("parseQuestions", () => {
     expect(qs[0].body).not.toContain("工廠回饋");
   });
 
+  it("程式碼框裡的執行紀錄不算選項、標題與時間代號", () => {
+    const md = [
+      "## 要廠主決定",
+      "背景。",
+      "### 選項",
+      "| 代號 | 做法 | 選了會怎樣 |",
+      "|---|---|---|",
+      "| A | 甲 | x |",
+      "| B | 乙 | y |",
+      "| C | 丙 | z |",
+      "推薦：A。",
+      "```",
+      "18:27:41 找 Grep fetchRuns",
+      "18:27:42 讀 Read a.ts",
+      "## 工廠回饋",
+      "```",
+      "",
+      "~~~~",
+      "19:01:02 讀 Read b.ts",
+      "~~~~",
+      "## 工廠回饋",
+      "- 缺：x",
+    ].join("\n");
+    const qs = parseQuestions(md);
+    expect(qs).toHaveLength(1);
+    expect(qs[0].options.map((o) => o.id)).toEqual(["A", "B", "C"]);
+    expect(qs[0].body).toContain("18:27:42");
+    expect(qs[0].body).not.toContain("- 缺");
+    expect(parseDecision(task("", [{ body: md }])).options.map((o) => o.id)).toEqual(["A", "B", "C"]);
+  });
+
+  it("時間不是清單代號，只收第一段選項", () => {
+    const qs = parseQuestions("## 要廠主決定\n18:27:41 找東西\n18:27:42 讀\nA. 甲\nB. 乙\n\n文字\n\nC. 丙");
+    expect(qs[0].options.map((o) => o.id)).toEqual(["A", "B"]);
+  });
+
   it("沒有要廠主決定標題時整則當一題", () => {
     const qs = parseQuestions("A. 甲\nB. 乙");
     expect(qs).toHaveLength(1);
