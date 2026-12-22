@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkLine, monitorLogPath, OTHER_PATH, RETENTION_DAYS } from "./record.ts";
+import { checkLine, LOAD_TIMING_PATH, monitorLogPath, OTHER_PATH, RETENTION_DAYS } from "./record.ts";
 
 const good = { t: "2026-12-08T01:02:03.000Z", path: "/api/health", status: 200, kind: "" };
 
@@ -36,6 +36,45 @@ describe("checkLine", () => {
 
   it("t 解析不出時間不合格", () => {
     expect(checkLine({ ...good, t: "昨天" })).toBeUndefined();
+  });
+});
+
+describe("checkLine：用時行", () => {
+  const timing = { t: "2026-12-08T01:02:03.000Z", path: LOAD_TIMING_PATH, status: 200, kind: "", queue_ms: 120, assemble_ms: 30 };
+
+  it("一般行仍只認四欄位", () => {
+    expect(checkLine(good)).toEqual(good);
+    expect(checkLine({ ...good, queue_ms: 1 })).toBeUndefined();
+    expect(checkLine({ ...good, queue_ms: 1, assemble_ms: 2 })).toBeUndefined();
+  });
+
+  it("合格的用時行通過，0 也算", () => {
+    expect(checkLine(timing)).toEqual(timing);
+    expect(checkLine({ ...timing, queue_ms: 0, assemble_ms: 0 })).not.toBeUndefined();
+  });
+
+  it("多欄位、缺欄位不合格", () => {
+    expect(checkLine({ ...timing, extra: 1 })).toBeUndefined();
+    const { assemble_ms: _a, ...missing } = timing;
+    expect(checkLine(missing)).toBeUndefined();
+  });
+
+  it("負數、非整數、非數字不合格", () => {
+    for (const v of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "5", null]) {
+      expect(checkLine({ ...timing, queue_ms: v })).toBeUndefined();
+      expect(checkLine({ ...timing, assemble_ms: v })).toBeUndefined();
+    }
+  });
+
+  it("path 不是那個常數不合格", () => {
+    expect(checkLine({ ...timing, path: "/api/load" })).toBeUndefined();
+    expect(checkLine({ ...timing, path: "/api/load#用時 " })).toBeUndefined();
+    expect(checkLine({ ...timing, path: "/api/other#用時" })).toBeUndefined();
+  });
+
+  it("t、status 的規則與一般行相同", () => {
+    expect(checkLine({ ...timing, t: "昨天" })).toBeUndefined();
+    expect(checkLine({ ...timing, status: 99 })).toBeUndefined();
   });
 });
 
