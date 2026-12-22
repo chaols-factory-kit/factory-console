@@ -1,9 +1,10 @@
+import { MantineProvider } from "@mantine/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HelpButton, HelpPop } from "./HelpPop.tsx";
 import { RAIL_HELP } from "./railHelp.ts";
 
-const html = (node: React.ReactElement) => renderToStaticMarkup(node);
+const html = (node: React.ReactElement) => renderToStaticMarkup(<MantineProvider>{node}</MantineProvider>);
 
 describe("HelpPop", () => {
   it("一句說明加每個可能的值", () => {
@@ -18,7 +19,7 @@ describe("HelpPop", () => {
   it("現在的值加 data-now，其他不加", () => {
     const out = html(<HelpPop helpKey="sev" current={["重大"]} />);
     expect((out.match(/data-now="true"/g) ?? []).length).toBe(1);
-    expect(out).toMatch(/data-now="true"[^>]*><b>重大<\/b>/);
+    expect(out).toMatch(/data-now="true"[^>]*>(?:(?!<li).)*<b>重大<\/b>/);
   });
   it("current 為空時沒有任何一項有 data-now", () => {
     expect(html(<HelpPop helpKey="kind" current={[]} />)).not.toContain("data-now");
@@ -35,7 +36,7 @@ describe("HelpPop", () => {
   it("不用 position: absolute，也沒有行內樣式", () => {
     const out = html(<HelpPop helpKey="pr" current={[]} />);
     expect(out).not.toContain("absolute");
-    expect(out).not.toContain("style=");
+    expect(out).not.toMatch(/\sstyle=/);
   });
 });
 

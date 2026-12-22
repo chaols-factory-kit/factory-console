@@ -1,3 +1,6 @@
+import { List, UnstyledButton } from "@mantine/core";
+import { Icon } from "../icons/Icon.tsx";
+import { Help } from "../icons/index.ts";
 import { RAIL_HELP, type RailHelpKey } from "./railHelp.ts";
 
 // 右欄每一列右邊的問號，與點開之後的說明框。class 是 rail-q、rail-pop，樣式隨 InfoRail 接上時加進 styles.css。
@@ -13,7 +16,7 @@ export function HelpButton({
   onToggle: (key: RailHelpKey) => void;
 }) {
   return (
-    <button
+    <UnstyledButton
       type="button"
       className="rail-q"
       aria-label="說明"
@@ -21,12 +24,8 @@ export function HelpButton({
       data-help={helpKey}
       onClick={() => onToggle(helpKey)}
     >
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.3" />
-        <path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.75c-.5.22-.8.6-.8 1.1v.35" strokeLinecap="round" />
-        <circle cx="8" cy="11.4" r=".5" fill="currentColor" stroke="none" />
-      </svg>
-    </button>
+      <Icon of={Help} size={16} />
+    </UnstyledButton>
   );
 }
 
@@ -36,14 +35,14 @@ export function HelpPop({ helpKey, current }: { helpKey: RailHelpKey; current: r
   return (
     <div className="rail-pop" role="note">
       <p>{help.p}</p>
-      <ul>
+      <List>
         {help.v.map((v) => (
-          <li key={v.name} data-now={current.includes(v.name) ? "true" : undefined}>
+          <List.Item key={v.name} data-now={current.includes(v.name) ? "true" : undefined}>
             <b>{v.name}</b>
             <span>{v.means}</span>
-          </li>
+          </List.Item>
         ))}
-      </ul>
+      </List>
     </div>
   );
 }
