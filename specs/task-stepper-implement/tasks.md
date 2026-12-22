@@ -18,12 +18,13 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 2.1, 2.3, 3.3_
   - _Boundary: B. 實作站歷史_
 
-- [ ] 3. C. 實作站接上
-- [ ] 3.1 重寫 `Implement.tsx` 用 `Stepper`
+- [x] 3. C. 實作站接上
+- [x] 3.1 重寫 `Implement.tsx` 用 `Stepper`
   - 用 `implementSteps` 與 `usePullDetail`，四種步驟內容照 design 6.3；右欄與「子任務」不動
   - `seed/issues.json`、`seed/timeline/rounds.jsonl` 補 #2470 實作站兩輪與「派工退回實作」那一則；`scripts/seed-verify.mjs` 涵蓋它
   - 跟著改 `stations.test.tsx`、`stationSwitch.test.tsx`
   - 請求預算測試：收合的步驟一段時間內打紀錄路由 0 次、PR 細節一個任務一次
+  - _偏離原計畫：(1) 目前這一步在跑時用既有的 `StationRunningLog`，不用 `Triage.tsx` 的 `Running`（它寫死分辨站的平常時間），並預設展開；失敗與做完的用匯出的 `DoneRun`，不用 `Failed`（它帶分辨站的按鈕）。(2) `seed/timeline/rounds.jsonl` 是腳本產生的用量時間線，不放任務的輪列，沒有動；輪列在 `seed/run-logs/index.json`。(3) `implementSteps` 的退回判斷跳過第一行的站名註記，真的派工留言都有那一行_
   - 可觀察完成狀態：測試看得到：預設只有最後一步展開；第 2 輪退回原因展開是那一則全文；第 1 輪 PR 是一行加說明全文；第 2 輪 PR 是一行加「這一輪改了什麼」，沒有留言時寫「這一輪沒有寫改了什麼。」；右欄與其他站的測試不變；請求預算不超過上限
   - 驗證站證據：用初始資料的 #2470，錄實作站中欄預設一張、展開第 2 輪退回原因一張
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 4.1, 4.2, 4.3_

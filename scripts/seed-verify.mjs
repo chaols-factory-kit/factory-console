@@ -1396,6 +1396,20 @@ const threeGroupsCases = [];
   need(askedAndBack("fac-needs-decision"), "分辨站問過廠主又回來的任務，沒有「待裁決」這一種（要有選項表的提問與人寫的回答）");
 }
 
+// task-stepper-implement 3.1：實作站被退回又做第二輪的任務（#2470）。
+// 兩次貼上 fac-ready，兩次之間有一則「派工退回實作」留言，而且有一個 PR（branch 是 task/<n>）。
+{
+  const returnedTwice = issues.some((i) => {
+    const readies = i.timeline.filter((e) => e.type === "labeled" && e.label === "fac-ready");
+    if (readies.length < 2) return false;
+    const returned = i.timeline.some(
+      (e) => e.type === "commented" && e.at > readies[0].at && e.at < readies[1].at && /派工退回實作|autopilot 退回實作/.test(e.body),
+    );
+    return returned && pulls.some((p) => p.branch === `task/${i.number}`);
+  });
+  need(returnedTwice, "實作站被退回又做第二輪的任務沒有（要兩次貼上 fac-ready、中間有「派工退回實作」留言、而且有 PR）");
+}
+
 // decide-answer 3.1：要介入的待裁決任務帶一則派工帳號寫的留言。
 // 有「要廠主決定」段、一張選項表格（至少兩列）、一句推薦，另有執行紀錄段。seed/ 的派工帳號是 seed-owner。
 {

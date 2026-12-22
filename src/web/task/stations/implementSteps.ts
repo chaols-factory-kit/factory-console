@@ -41,7 +41,8 @@ function ms(iso: string | null): number | null {
 }
 
 function isReturn(body: string): boolean {
-  const first = body.split("\n").find((l) => l.trim() !== "") ?? "";
+  // 第一行可能是看不到的站名註記，跳過它（派工貼的留言都有）。
+  const first = body.split("\n").find((l) => l.trim() !== "" && !/^<!--.*-->$/.test(l.trim())) ?? "";
   const title = first.replace(/^\s*#*\s*/, "").trim();
   return RETURN_TITLES.some((t) => title.startsWith(t));
 }
