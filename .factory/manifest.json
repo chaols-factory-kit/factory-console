@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "8962a22",
-    "commit": "8962a22aa8069dada1baedae0b59d7e8fb8ccfc9"
+    "version": "b6b6bb3",
+    "commit": "b6b6bb36c7914507bc8aff6efb3f1b88a46d257f"
   },
   "tier": "L3",
   "console": {
@@ -12,7 +12,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "e5c5ff7beba3d0dfeddffaac8d0ce3243a129030f5ffea2af34e04bedc689569"
+      "sha256": "cf14c3e2273f0207867b9577f00a9f363351a4d519024b6f83f1f882315a0150"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -36,11 +36,11 @@
     },
     ".claude/skills/fac-intake/SKILL.md": {
       "mode": "file",
-      "sha256": "4863a27c3b8c6ee70f9b835df4e0e58f9342ee0b62899fef756d470de112596a"
+      "sha256": "b120e3da6c307303caa4e74cb4663a30339e774ab66444954b8c2539dc8ff886"
     },
     ".claude/skills/fac-monitor/SKILL.md": {
       "mode": "file",
-      "sha256": "81dc4ad706c60bd9fa4d20e85f33c2de51d73ff8797e9b72f4c01ef57715fac9"
+      "sha256": "97660da6694050f3cec678e9fdae35e8f4d4fdf9daa1f7e94efbe0a272efb0fa"
     },
     ".claude/skills/fac-review/SKILL.md": {
       "mode": "file",
@@ -48,15 +48,15 @@
     },
     ".claude/skills/fac-ship/SKILL.md": {
       "mode": "file",
-      "sha256": "375009ac7012c251d0ffc99d95f1b90ecf2b77b68f4d7bbd4ca9e8a49ce90c20"
+      "sha256": "77c290104e9992c88f0153939c0447c02d01c52c94f86fb9006ab44ebde8154b"
     },
     ".claude/skills/fac-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "7e8a44f950d73696321225ecd0d0efda7b1c8d6cd26d560121b07fac25b04696"
+      "sha256": "ca17727d75c1b36106cdf6fb72c69e4061cffdcac996ce95ede8b300845260b9"
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
-      "sha256": "b6cf06396d6ca319162d92f8b4c85f64354071a1466db9183f8c34300be560a0"
+      "sha256": "b70c4ee784d0bcfdd0874378c2cc9277c76326788778f0efa9b476e079d77e53"
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
@@ -68,7 +68,7 @@
     },
     ".factory/approve-spec.sh": {
       "mode": "file",
-      "sha256": "94ae277a3df73313d7da55ebef3988361185bbc9cd9a8f2950b5a9024020ead6"
+      "sha256": "75e60e2e2f703d5c037e1994dac382cdf45cbdfbc6005978d3e8577e4970d39d"
     },
     ".factory/ci.py": {
       "mode": "file",
@@ -80,7 +80,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "a8cba6804fc00b9749ad845aff286253482a82c0dcc7a6a10473f8ab4a388466"
+      "sha256": "b8b76de07ce0ce8f201022c79f5aa4512724c10568ee99d32f086f20f66f88b6"
     },
     ".factory/gates.json": {
       "mode": "file",
@@ -136,11 +136,11 @@
     },
     "CLAUDE.md": {
       "mode": "region",
-      "sha256": "1b81e3f6da68587510da5456e31551109b631b2ec22261bc108685b26d2e36dc"
+      "sha256": "672805de94664689c0007f55052c2fad0eb46907821def89110a52a5fe16012c"
     },
     "CONTEXT.md": {
       "mode": "region",
-      "sha256": "8f0fcba3565c1b0690d7c8b57e9d6ae74a2678b0a2958036d16b36415f26137b"
+      "sha256": "e9b5dbfd4009e42c8f0b189a2aad4dc60a35a355a0f60d7d713bcde48ed2fbaa"
     }
   },
   "profile": {

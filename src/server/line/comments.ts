@@ -15,11 +15,19 @@ export interface StateEntry {
   at: string;
 }
 
+const STATION_NOTE = /^\s*<!--\s*fac-station:\s*(\S+?)\s*-->\s*$/;
+
 export const RISK_TITLE = "## 風險說明 — ";
 export const EVIDENCE_TITLE = "## 證據 — ";
 
 export function firstLine(body: string): string {
   return body.split(/\r?\n/, 1)[0] ?? "";
+}
+
+// 內容的第一行：第一行是站名註記就跳過它（腳手架 #311）。比標題、字頭用這個，認註記用 firstLine。
+export function contentFirstLine(body: string): string {
+  const lines = body.split(/\r?\n/, 2);
+  return STATION_NOTE.test(lines[0] ?? "") ? (lines[1] ?? "") : (lines[0] ?? "");
 }
 
 // 工人執行的一段期間，毫秒時間戳。end 已經加上 PERIOD_GRACE_MS。
@@ -32,7 +40,7 @@ export interface StationPeriod {
 // 結束之後多算幾毫秒。動作紀錄寫出的延遲只會讓留言晚到。猜錯了只改這一個數字。
 export const PERIOD_GRACE_MS = 30_000;
 
-const NOTE = /^\s*<!--\s*fac-station:\s*(\S+?)\s*-->\s*$/;
+const NOTE = STATION_NOTE;
 
 // 第 1 層：第一行整行是註記，而且值對得到某一站。
 function noteStation(body: string): Station | null {
@@ -76,7 +84,7 @@ export function attributeComments(
   return comments.map((c) => {
     let impersonated = false;
     if (c.source === "pull") {
-      const line = firstLine(c.body);
+      const line = contentFirstLine(c.body);
       const titled = line.startsWith(RISK_TITLE) || line.startsWith(EVIDENCE_TITLE);
       if (titled && account !== null && c.actor === account) {
         const station = line.startsWith(RISK_TITLE) ? "審查" : "驗證";

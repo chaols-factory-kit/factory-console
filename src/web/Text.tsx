@@ -231,11 +231,14 @@ export function Text({
         remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
         components={components}
       >
-        {children}
+        {typeof children === "string" ? children.replace(STATION_NOTE_LINE, "") : children}
       </Markdown>
     </div>
   );
 }
+
+// 留言第一行的站名註記（腳手架 #311）。在 GitHub 上看不到，這裡也不顯示。
+const STATION_NOTE_LINE = /^\s*<!--\s*fac-station:\s*\S+?\s*-->[ \t]*\r?\n?/;
 
 // 認得出任務連結（且有抽屜）才攔截；沒有修飾鍵、滑鼠左鍵才開抽屜，其餘放行照舊。
 function TaskAwareLink({ url, attrs, children: kids }: { url: string; attrs: Record<string, unknown>; children?: ReactNode }): ReactNode {

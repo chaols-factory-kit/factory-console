@@ -1,7 +1,7 @@
 import type { ImpersonatedNote, PullNote, PullRequest, PullRound } from "../../shared/model.ts";
 import type { QueueState } from "../../shared/queue.ts";
 import type { PullInfo } from "../source/types.ts";
-import { EVIDENCE_TITLE, RISK_TITLE } from "./comments.ts";
+import { contentFirstLine, EVIDENCE_TITLE, RISK_TITLE } from "./comments.ts";
 
 const CLOSING_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)(?!\d)/gi;
 
@@ -23,7 +23,7 @@ function notesOf(pull: PullInfo, title: string, account: string | null): PullNot
   const out: { note: PullNote; time: number; index: number }[] = [];
   pull.comments.forEach((c, index) => {
     if (account === null || c.actor !== account) return;
-    const first = c.body.split(/\r?\n/, 1)[0] ?? "";
+    const first = contentFirstLine(c.body);
     const m = re.exec(first);
     if (m) out.push({ note: { body: c.body, at: c.at, commit: m[1] as string }, time: Date.parse(c.at), index });
   });
@@ -41,7 +41,7 @@ function impersonatedOf(pull: PullInfo, account: string | null): ImpersonatedNot
   const out: ImpersonatedNote[] = [];
   for (const c of pull.comments) {
     if (account !== null && c.actor === account) continue;
-    const first = c.body.split(/\r?\n/, 1)[0] ?? "";
+    const first = contentFirstLine(c.body);
     const kind = first.startsWith(EVIDENCE_TITLE) ? "證據" : first.startsWith(RISK_TITLE) ? "風險說明" : null;
     if (kind) out.push({ kind, actor: c.actor, at: c.at, body: c.body });
   }

@@ -79,6 +79,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 上線之後關掉任務。沒有 `fac-shipped` —— 關掉任務本身就是那個狀態。
 
+### 留言第一行的站名註記
+
+工廠貼的留言，第一行是一行看不到的 `<!-- fac-station: <skill> -->`。派工貼的寫 `dispatch`，代設核准寫 `approve-spec`。控制台照它歸站（腳手架 #311）。
+
+**它是程式加的，不要自己寫。** 工人的 `gh` 會加，派工與 `approve-spec.sh` 也會加。讀留言的字頭或第一行時，先跳過這一行 —— 風險說明的第一行指的是它下面那一行。它只用來歸站，不代表誰有權限：任何人都打得出這一行。
+
 ### 廠主點名一站
 
 廠主在對話裡說「跑某一站」時，跑：

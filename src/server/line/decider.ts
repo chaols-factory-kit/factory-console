@@ -1,5 +1,5 @@
 import type { Decision, DecisionStation, DecisionWho } from "../../shared/model.ts";
-import { firstLine, type RawComment } from "./comments.ts";
+import { contentFirstLine as firstLine, type RawComment } from "./comments.ts";
 
 // 每一站最多留幾筆。
 export const DECISIONS_PER_STATION = 20;
