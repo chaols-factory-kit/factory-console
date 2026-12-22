@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "b6b6bb3",
-    "commit": "b6b6bb36c7914507bc8aff6efb3f1b88a46d257f"
+    "version": "c68aadc",
+    "commit": "c68aadc2bc03c6e652240eba59ea24b6e60b7daf"
   },
   "tier": "L3",
   "console": {
@@ -52,7 +52,7 @@
     },
     ".claude/skills/fac-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "ca17727d75c1b36106cdf6fb72c69e4061cffdcac996ce95ede8b300845260b9"
+      "sha256": "838c35e94bee8ba5e2afe957c7e46457ce0afca3fa6c533d252b7ab27d195eb8"
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
