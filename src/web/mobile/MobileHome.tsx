@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Task, WaitingItem } from "../../shared/model.ts";
-import { HelpButton } from "../help/HelpButton.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
@@ -91,9 +90,6 @@ export function MobileHome({ banners, relations, ...props }: MobileHomeProps): R
   return (
     <>
       <MobileBanners {...banners} {...(relations === undefined ? {} : { relations })} />
-      <div className="heading-row">
-        <HelpButton block="手機首頁" />
-      </div>
       <MobileHomeBody {...props} />
     </>
   );

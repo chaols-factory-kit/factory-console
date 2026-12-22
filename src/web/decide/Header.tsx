@@ -41,9 +41,7 @@ export function Header({
         <div className="decide-header-title">
           <Heading
             title={<CrumbTitle number={task.number} title={task.title} />}
-            sub={place === null || shown === null ? "已關掉" : `${place.box} · ${stateText(shown)}`}
-            help="決定頁頭"
-          />
+            sub={place === null || shown === null ? "已關掉" : `${place.box} · ${stateText(shown)}`}          />
           <Group gap="xs" my="xs" className="labels">
             {task.status_labels.map((l) => (
               <Badge key={l} className="label status" variant="light" color="blue" tt="none">{l}</Badge>
