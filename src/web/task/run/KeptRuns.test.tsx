@@ -141,7 +141,16 @@ describe("KeptRuns", () => {
     expect(host.textContent).toContain("讀取失敗：壞了");
     expect(host.textContent).not.toContain("這一站還沒有跑過");
     await show(5, shareOf([]));
-    expect(host.textContent).toContain("這一站還沒有跑過");
+    expect(host.querySelector("[data-block='kept-runs']")).toBeNull();
+    expect(host.textContent).not.toContain("這一站還沒有跑過");
+  });
+
+  it("標題寫「之前跑過 N 輪」，N 是列出來的輪數；沒有問號", async () => {
+    await show(5, shareOf([entry(3), entry(2), entry(1)]));
+    expect(host.querySelector(".kept-runs-title")!.textContent).toBe("之前跑過 3 輪");
+    expect(host.querySelector(".kept-runs-title button")).toBeNull();
+    await show(5, shareOf([entry(3, { result: null }), entry(2, { station: "審查" }), entry(1)]));
+    expect(host.querySelector(".kept-runs-title")!.textContent).toBe("之前跑過 1 輪");
   });
 
   it("openLatest：最新一輪展開、前面的輪縮起來；不傳時全縮起來", async () => {
@@ -170,7 +179,7 @@ describe("KeptRuns", () => {
     await show(5, shareOf([entry(1)]), "implement", true);
     expect(buttons()[0]!.getAttribute("aria-expanded")).toBe("true");
     await show(8, shareOf([]), "implement", true);
-    expect(host.textContent).toContain("這一站還沒有跑過");
+    expect(host.querySelector("[data-block='kept-runs']")).toBeNull();
   });
 
   it("沒有任何會啟動、停止、重起或刪除的按鈕", async () => {
