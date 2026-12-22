@@ -17,13 +17,14 @@
   - _Requirements: 4.1, 4.2, 4.3, 5.1_
   - _Boundary: A. 外框與捲動_
 
-- [ ] 2. B. 文字三層與換行
-- [ ] 2.1 三層文字的 class 與換行規則
+- [x] 2. B. 文字三層與換行
+- [x] 2.1 三層文字的 class 與換行規則
   - `styles.css` 加 `.info-muted`、`.info-bold`、`.info-one`、`.info-two`、`.info-nowrap`，並在 `.info-rail` 設 `overflow-wrap: anywhere; min-width: 0`
   - 可觀察完成狀態：`railFrameStyle.test.ts` 斷言 `.info-one` 有 `white-space: nowrap` 與 `text-overflow: ellipsis`、`.info-two` 有 `-webkit-line-clamp: 2`、`.info-nowrap` 有 `tabular-nums`、`.info-bold` 是 14px 與 600、`.info-muted` 用 `var(--mantine-color-dimmed)`，且 `styles.css` 這幾條規則沒有 `#xxxxxx` 色碼
   - _Requirements: 2.1, 5.2, 5.3, 5.4_
   - _Boundary: B. 文字三層與換行_
-- [ ] 2.2 現有內容套上三層
+- [x] 2.2 現有內容套上三層
+  - _偏離原計畫：現有畫面沒有被擋住任務的標題，也沒有 PR 卡住的原因文字，所以補了一列「卡住的原因」與每筆擋住者「編號＋標題」，標題用 `.info-one` 加 `title`。_
   - 空狀態、時間、欄位名用 `.info-muted`；時間、PR 編號、commit 用 `.info-nowrap`；標題型文字用 `.info-one` 並補 `title`
   - PR 卡住的原因與被擋住那一行用 `.info-bold`；沒有該處理的事就沒有 `.info-bold`
   - 不改「這筆任務」區 `.info-facts` 的內容結構（#2378 改它），只在不衝突處補 class；#2378 先合併就沿用它的 DOM

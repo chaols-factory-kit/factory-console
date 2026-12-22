@@ -2096,6 +2096,36 @@
   font-weight: 600;
   color: var(--mantine-color-dimmed);
 }
+.info-rail {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.info-muted {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+.info-bold {
+  font-size: 14px;
+  font-weight: 600;
+}
+.info-one {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.info-two {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.info-nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .info-rail > section + section {
   margin-top: 12px;
   padding-top: 12px;
