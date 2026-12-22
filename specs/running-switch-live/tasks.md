@@ -13,8 +13,9 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
   - _Boundary: 右欄重讀_
 
-- [ ] 2. 預覽情境
-- [ ] 2.1 seed 做得出待派工變進行中
+- [x] 2. 預覽情境
+- [x] 2.1 seed 做得出待派工變進行中
+  - _偏離原計畫：規格寫只動 `seed/` 與 `contract.json`。實際上變化檔改不到「進行中」（只看 `dispatch-running.json`），廠主 2026-12-22 裁決選 A：加預覽專用的小改，`overlay.ts` 的變化檔多一個 `running` 欄位，`routes/poll.ts` 只在 seed 模式疊上去，`runs/seed.ts` 的輪清單樣本多一個 `when_switched`。_
   - 新增 `seed/poll/` 的腳本與輪清單樣本，並在 `contract.json` 的 `preview.scenarios` 登記（任務內文寫明改這一份）
   - 可觀察完成狀態：`contract.json` 的 `preview.scenarios` 有一條「待派工變進行中」，`how` 寫了網址參數；seed 模式照它開頁，任務先待派工、約數十秒內變進行中
   - 驗證站證據：錄到不重整、右欄出現正在跑的一輪、中欄換過去

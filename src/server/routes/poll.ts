@@ -6,7 +6,7 @@ import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { join } from "node:path";
 import { readTraceIndex } from "../local/traces.ts";
-import { applyChange, gatesToClose, mergeTraces, resolveSeedScript } from "../poll/overlay.ts";
+import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedSwitched } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 import type { LineContext } from "./read.ts";
@@ -21,13 +21,19 @@ export function simulatedReader(
   source: Source,
   seedDir: string | undefined,
   query: (name: string) => string | undefined,
-): { fail: true } | { fail: false; reader: ReadSource; traces?: string } {
+): { fail: true } | { fail: false; reader: ReadSource; traces?: string; running?: Set<number> } {
   if (source !== "seed" || !seedDir) return { fail: false, reader };
   const sim = resolveSeedScript(seedDir, query("seed-script"), query("step"));
   if (sim.fail) return { fail: true };
   const base = sim.change ? closeSpecGates(applyChange(reader, sim.change), gatesToClose(sim.change)) : reader;
   const out = seedFailsQueue(query("seed-fail")) ? failSeedQueue(base) : base;
-  return sim.change?.traces === undefined ? { fail: false, reader: out } : { fail: false, reader: out, traces: sim.change.traces };
+  const running = runningToAdd(sim.change);
+  return {
+    fail: false,
+    reader: out,
+    ...(sim.change?.traces === undefined ? {} : { traces: sim.change.traces }),
+    ...(running.size > 0 ? { running } : {}),
+  };
 }
 
 // ?seed-fail=queue（逗號分隔裡有 queue）。只有 seed 模式才會呼叫。
@@ -94,7 +100,16 @@ export function registerPollRoutes(
       // 只讀開著的。沒有 open 參數等於空的。
       // 變化檔帶動作紀錄目錄：這一次的重讀多出那幾輪（opts.seedDir 在 seed 模式才有 traces）。
       const extra = sim.traces !== undefined && opts.seedDir ? readTraceIndex(join(opts.seedDir, "poll", sim.traces)) : undefined;
-      const seen = extra ? { ...line, traces: () => mergeTraces(line.traces(), extra) } : line;
+      let seen = extra ? { ...line, traces: () => mergeTraces(line.traces(), extra) } : line;
+      // 預覽：變化檔指定的「算進行中」疊在派工紀錄上。只有 seed 模式；github 模式 sim.change 永遠是空的，也不寫旗標。
+      if (opts.source === "seed") {
+        const add = sim.running ?? new Set<number>();
+        setSeedSwitched(add);
+        if (add.size > 0) {
+          const baseRunning = seen.runningTasks;
+          seen = { ...seen, runningTasks: () => new Set([...(baseRunning?.() ?? []), ...add]) };
+        }
+      }
       const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""));
       // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整（沒有缺口）才餵，只放開著的任務。
       if (opts.openCache && source === reader && read.gaps.length === 0) {
