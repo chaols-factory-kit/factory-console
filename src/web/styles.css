@@ -2500,6 +2500,39 @@
   padding: 2px 0 2px 18px;
   border-left: 3px solid var(--mantine-primary-color-filled);
 }
+/* 廠主的引用：名牌列（owner-quote 第 1 塊）。顏色吃主題變數，明暗同一份規則。畫面稿：docs/design/owner-quote/ */
+.text .owner-quote {
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--mantine-color-blue-filled) 45%, var(--mantine-color-default-border));
+  border-radius: 8px;
+  overflow: hidden;
+}
+.text .owner-quote > :not(.owner-quote-who) {
+  margin-left: 14px;
+  margin-right: 14px;
+}
+.text .owner-quote-who {
+  margin: 0 0 8px;
+  padding: 5px 14px;
+  background: var(--mantine-color-blue-light);
+  border-bottom: 1px solid color-mix(in srgb, var(--mantine-color-blue-filled) 25%, transparent);
+  font-size: 0.85em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.text .owner-quote-who::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--mantine-color-blue-filled);
+}
+.text .owner-quote-name {
+  font-weight: 700;
+}
 .text code {
   background: var(--mantine-color-default-hover);
   padding: 2px 5px;

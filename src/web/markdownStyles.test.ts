@@ -61,6 +61,19 @@ describe("markdown 元件樣式：外觀在 .text 底下", () => {
     expect(done).toMatch(/color:/);
   });
 
+  it("廠主的引用：名牌列有框線、圓角、底色，出處換行不撐破外框，不寫死色碼", () => {
+    const box = bodyOf(".text .owner-quote");
+    expect(box).toMatch(/border:/);
+    expect(box).toMatch(/border-radius:/);
+    const who = bodyOf(".text .owner-quote-who");
+    expect(who).toMatch(/background:/);
+    expect(who).toMatch(/overflow-wrap:/);
+    expect(bodyOf(".text .owner-quote-who::before")).toMatch(/border-radius:/);
+    for (const sel of [".text .owner-quote", ".text .owner-quote-who", ".text .owner-quote-who::before", ".text .owner-quote-name"]) {
+      expect(bodyOf(sel), sel).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+    }
+  });
+
   it("顏色吃主題變數，不寫死色碼", () => {
     for (const sel of [".text h6", ".text a", ".text section[data-footnotes]", ".text hr"]) {
       expect(bodyOf(sel), sel).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
