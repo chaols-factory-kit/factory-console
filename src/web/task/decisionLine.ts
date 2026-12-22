@@ -1,7 +1,7 @@
 import type { Decision, DecisionStation, DecisionWho } from "../../shared/model.ts";
 import { formatTime } from "../time.ts";
 
-const STATION: Record<DecisionStation, string> = {
+export const STATION: Record<DecisionStation, string> = {
   triage: "分辨",
   spec: "規格",
   implement: "實作",
@@ -9,7 +9,7 @@ const STATION: Record<DecisionStation, string> = {
   verify: "驗證",
   ship: "上線",
 };
-const ACTION: Record<DecisionStation, string> = {
+export const ACTION: Record<DecisionStation, string> = {
   triage: "決定",
   spec: "核准",
   implement: "決定",
@@ -17,7 +17,7 @@ const ACTION: Record<DecisionStation, string> = {
   verify: "合併",
   ship: "決定",
 };
-const WHO: Record<DecisionWho, string> = { auto: "自動", owner: "你", unknown: "" };
+export const WHO: Record<DecisionWho, string> = { auto: "自動", owner: "你", unknown: "" };
 
 // 一筆決定寫成一句短句：「規格：自動核准　12-20 00:19」。不貼整段留言。
 export function decisionLine(d: Decision): string {

@@ -19,6 +19,7 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
+import { DecidedBlock } from "./stations/DecidedBlock.tsx";
 import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
@@ -416,6 +417,7 @@ function Panel({
     return (
       <>
         <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
+        <DecidedBlock task={task} station={station} />
         {station === waitingStation ? (
           <div className="station-decide" data-part="decide">
             <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} />
@@ -443,6 +445,7 @@ function Panel({
       <>
         {waitingHere && !triageOwns ? <Ask task={task} /> : null}
         {body}
+        <DecidedBlock task={task} station={station} />
         {waitingHere && !triageOwns ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
@@ -453,6 +456,7 @@ function Panel({
     return (
       <>
         <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} writing={writing} share={share} />
+        <DecidedBlock task={task} station={station} />
         {dock}
       </>
     );
@@ -461,6 +465,7 @@ function Panel({
     return (
       <>
         <Review task={task} repo={repo} />
+        <DecidedBlock task={task} station={station} />
         {dock}
       </>
     );
@@ -469,9 +474,15 @@ function Panel({
     return (
       <>
         <Verify task={task} repo={repo} />
+        <DecidedBlock task={task} station={station} />
         {dock}
       </>
     );
   }
-  return dock;
+  return (
+    <>
+      <DecidedBlock task={task} station={station} />
+      {dock}
+    </>
+  );
 }
