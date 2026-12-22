@@ -5947,6 +5947,13 @@ svg.tabler-icon {
   padding: 4px 0 20px;
   min-width: 0;
 }
+/* 答完的問題：引用廠主的回答（middle-stepper 第 3 塊） */
+.stepper-quote {
+  margin: 8px 0 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--mantine-color-default-border);
+  min-width: 0;
+}
 @keyframes decided-flash {
   from {
     background: var(--mantine-color-yellow-light);
