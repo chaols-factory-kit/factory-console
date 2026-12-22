@@ -105,7 +105,8 @@ describe("區塊說明覆蓋", () => {
   });
 
   it("想了解更多的課名不在學習順序就失敗", () => {
-    const bad = context.replace("想了解更多：產品產線", "想了解更多：不存在的課");
-    expect(coverageProblems(used, parseBlockHelp(bad)).some((p) => p.includes("不存在的課"))).toBe(true);
+    const own = "### 區塊說明\n\n#### 自造\n\n##### 這一區是什麼\n\n好\n\n想了解更多：不存在的課\n\n### 學習順序\n\n1. 工廠\n";
+    const problems = coverageProblems(new Set(["自造"]), parseBlockHelp(own));
+    expect(problems.some((p) => p.includes("自造") && p.includes("不存在的課"))).toBe(true);
   });
 });
