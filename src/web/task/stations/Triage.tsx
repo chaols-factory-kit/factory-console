@@ -11,6 +11,7 @@ import { BoxIcon, StateDispatchWait, StateParked, Warn } from "../../icons/index
 import { useStationRuns } from "../../standing/useStationRuns.ts";
 import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
+import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { useRunRecord } from "../run/useRunRecord.ts";
 import { RunCalls } from "../run/RunCalls.tsx";
@@ -27,7 +28,7 @@ import { sumTokens, triageScene, waitReason, type SceneResult } from "./triageSc
 // 動作紀錄的工具名（Read、Bash、Write 是實際出現的值）對成白話的種類；不在表上的照原名。
 const CALL_KIND: Record<string, string> = { Read: "讀", Bash: "指令", Write: "寫" };
 
-const stationChip = <Chip icon={BoxIcon.分辨}>分辨站</Chip>;
+const stationChip = <Chip icon={BoxIcon.分辨} kind={chipKind("分辨")}>分辨站</Chip>;
 
 // 分辨站最新一輪的那一列。清單還沒讀到、沒有任何一輪都是 null。
 function latestRow(task: Task, share: RunShare | null): RunRow | null {
@@ -131,7 +132,7 @@ function Abnormal({ labels }: { labels: string[] }): ReactNode {
           {labels.map((l, i) => (
             <span key={l}>
               {i === 0 ? null : "、"}
-              <Chip icon={Warn}>{l}</Chip>
+              <Chip icon={Warn} kind="error">{l}</Chip>
             </span>
           ))}
           {` 共 ${labels.length} 個狀態標籤，只能留一個。`}
@@ -161,7 +162,7 @@ function SceneBody({ task, share, result, row }: { task: Task; share: RunShare |
       return (
         <>
           <p data-part="scene-text">
-            現在是 <Chip icon={StateParked}>待開工</Chip>，標籤是 <Chip icon={BoxIcon.待裁決}>待裁決</Chip>，還沒進 {stationChip}。按「開始」之後才進{" "}
+            現在是 <Chip icon={StateParked} kind="wait">待開工</Chip>，標籤是 <Chip icon={BoxIcon.待裁決} kind={chipKind("待裁決")}>待裁決</Chip>，還沒進 {stationChip}。按「開始」之後才進{" "}
             {stationChip}。
           </p>
           <TriageActions task={task} part="answer" />
@@ -183,7 +184,7 @@ function SceneBody({ task, share, result, row }: { task: Task; share: RunShare |
       const reason = waitReason(task);
       return (
         <p data-part="scene-text">
-          <Chip icon={StateDispatchWait}>待派工</Chip>
+          <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
           {reason === null ? null : `：${reason}`}
         </p>
       );

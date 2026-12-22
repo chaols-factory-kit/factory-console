@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import type { Decision, Task } from "../../shared/model.ts";
+import type { Box, Decision, Task } from "../../shared/model.ts";
 import { BoxIcon } from "../icons/index.ts";
 import { formatTime } from "../time.ts";
 import { Chip } from "./Chip.tsx";
+import { chipKind } from "./chipKind.ts";
 import { decisionKey } from "./decisionKey.ts";
 import { ACTION, STATION, WHO } from "./decisionLine.ts";
 import { stepHref } from "./stepHref.ts";
@@ -23,7 +24,7 @@ export function DecisionRow({
     <a className="decision-row" href={stepHref(task.number, d.station)} data-decision-ref={key} onClick={() => onJump(key)}>
       <span className="decision-row-head">
         <span className="decision-row-station">
-          <Chip icon={BoxIcon[name as keyof typeof BoxIcon]}>{name}</Chip>
+          <Chip icon={BoxIcon[name as keyof typeof BoxIcon]} kind={chipKind(name as Box)}>{name}</Chip>
         </span>
         <span className="decision-row-who">
           {WHO[d.who]}
