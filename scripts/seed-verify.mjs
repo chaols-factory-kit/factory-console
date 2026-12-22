@@ -1365,6 +1365,24 @@ const threeGroupsCases = [];
   }
 }
 
+// middle-stepper 3.1：分辨站問過廠主又回來的任務（第 1 輪以問題收尾、之後又貼上 fac-triage），待補充與待裁決各至少一筆。
+// 要帶一則提問留言（含選項表）與一則人寫的回答（作者不是派工帳號），畫面才畫得出題目摘要與廠主的回答。
+{
+  const askedAndBack = (label) =>
+    issues.some((i) => {
+      const labelEvents = i.timeline.filter((e) => e.type === "labeled" || e.type === "unlabeled");
+      const asked = labelEvents.findIndex((e) => e.type === "labeled" && e.label === label);
+      if (asked < 0) return false;
+      const back = labelEvents.findIndex((e, idx) => idx > asked && e.type === "labeled" && e.label === "fac-triage");
+      if (back < 0) return false;
+      const between = i.timeline.filter((e) => e.type === "commented" && e.at >= labelEvents[asked].at && e.at <= labelEvents[back].at);
+      const hasOptions = i.timeline.some((e) => e.type === "commented" && e.at <= labelEvents[asked].at && (e.body.match(/^\|\s*[A-Za-z0-9]\s*\|/gm) ?? []).length >= 2);
+      return hasOptions && between.some((e) => e.actor !== "seed-owner");
+    });
+  need(askedAndBack("fac-needs-info"), "分辨站問過廠主又回來的任務，沒有「待補充」這一種（要有選項表的提問與人寫的回答）");
+  need(askedAndBack("fac-needs-decision"), "分辨站問過廠主又回來的任務，沒有「待裁決」這一種（要有選項表的提問與人寫的回答）");
+}
+
 // decide-answer 3.1：要介入的待裁決任務帶一則派工帳號寫的留言。
 // 有「要廠主決定」段、一張選項表格（至少兩列）、一句推薦，另有執行紀錄段。seed/ 的派工帳號是 seed-owner。
 {

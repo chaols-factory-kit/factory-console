@@ -37,7 +37,7 @@ export function FactoryPanel({ task, glossary }: { task: Task; glossary: Glossar
   return (
     <section data-block="factory" aria-label="專有名詞" className="factory-panel">
       <Group justify="space-between" wrap="nowrap">
-        <Heading title="專有名詞" sub="標籤、skill、派工" help="專有名詞" />
+        <Heading title="專有名詞" sub="標籤、skill、派工" />
         <Button
           data-factory-toggle
           variant="default"

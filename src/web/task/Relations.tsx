@@ -20,7 +20,7 @@ export function Relations({
 }): ReactNode {
   return (
     <section data-block="relations" aria-label="相關">
-      <Heading title="相關" sub="父子關係、先後關係與被提到" help="相關" />
+      <Heading title="相關" sub="父子關係、先後關係與被提到" />
       <Card withBorder className="relations">
         {relation === undefined ? (
           <MText>關係還沒讀</MText>
