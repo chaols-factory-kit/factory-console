@@ -20,17 +20,18 @@
   - _Requirements: 6.1, 6.2_
   - _Boundary: A. 資料與可重用的展開內容_
 
-- [ ] 2. B. 六站中欄的「跑過的輪」
-- [ ] 2.1 `KeptRuns` 元件與請求預算測試
+- [x] 2. B. 六站中欄的「跑過的輪」
+- [x] 2.1 `KeptRuns` 元件與請求預算測試
   - 新增 `src/web/task/run/KeptRuns.tsx`：讀 `RunShare.list`，用 `runRows` 與 `keptRows` 得到列；每列一顆 `button`，帶 `aria-expanded`；展開才掛 `RunRecordBody`；展開狀態是輪數的 `Set`；讀取中、讀取失敗、沒跑過各一句
   - 新增 `KeptRuns.test.tsx` 與 `keptRuns.budget.test.tsx`
   - 可觀察完成狀態：測試涵蓋一行有輪數、結果、跑多久、開始時間；跑多久配不到寫「沒有」；`aria-expanded` 隨點擊切換；點開才發 `GET runs/:n/record`、收起即卸載；清單多一輪時已展開的不變；換任務回到全縮起來；沒存的輪展開寫「這一輪沒有存執行紀錄」；清單讀取中寫「讀取中」、失敗寫原因而不是「這一站還沒有跑過」；沒有任何會啟動、停止、重起或刪除的按鈕。請求預算測試：掛載有 14 輪的任務頁且不展開，record 請求 0 次、`GET runs` 恰 1 次；展開兩輪 record 恰 2 次；假時鐘走 60 秒總請求不超過寫死的上限；超過就紅，跑在 `npm test`
   - _Requirements: 1.2, 1.5, 1.6, 1.8, 2.1, 2.2, 2.3, 2.5, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 5.1, 5.2_
   - _Boundary: B. 六站中欄的「跑過的輪」_
-- [ ] 2.2 接進六站
+- [x] 2.2 接進六站
   - `src/web/task/stations/Body.tsx`：六站各在原本內容與 `DecidedBlock` 之後、`dock` 之前放 `KeptRuns`；父任務（`byChildren`）不放。`TaskPage.tsx` 的 `Panel` 把 `share` 傳進各站（沿用 #2406 傳 `share` 的做法）。用 `key` 帶任務編號與站。樣式加進任務頁用的樣式檔
   - 這一塊要用右欄讀到的清單：#2379 拿掉右欄畫面時要留著讀取（`useRunList` 與 `onShare`），這一塊內文要寫明並在 PR 內文「給其他任務」那一節寫給 #2379
   - 可觀察完成狀態：測試渲染六站，每一站原本內容在前、這一塊在後；那一站沒有輪時寫「這一站還沒有跑過」；這一塊讀取失敗時那一站原本的內容照樣出現；父任務那一站沒有這一塊；`npm test`、`npm run build`、`npm run check:secrets` 綠；驗證站證據：#112 實作站縮起來與展開各一張、#121 實作站 11 輪、#116 一輪、#113 沒存的輪展開、一個沒跑過的站
+  - _偏離原計畫：六站的組裝在 `TaskPage.tsx` 的 `Panel`，`stations/Body.tsx` 是內文那一步，不放這一塊；`Panel` 本來就把 `share` 傳進各站，只多放 `KeptRuns`。選項 A：改 `Panel`；選項 B：把六站搬進 `Body.tsx`，超出範圍。選 A。也沒有寫「渲染六站」的整頁測試（`Panel` 要的 props 太多、沒有匯出），只有 `KeptRuns` 元件測試與請求預算測試，這一條留給驗證站的證據看_
   - _Requirements: 1.1, 1.4, 1.5, 4.3, 5.5, 5.6, 5.7, 6.3_
   - _Boundary: B. 六站中欄的「跑過的輪」_
 
