@@ -61,7 +61,7 @@ function Tag({ children, tone }: { children: ReactNode; tone?: string }): ReactN
 function FactRow({
   rowKey,
   label,
-  help,
+  helpKey,
   openKey,
   onToggle,
   current,
@@ -69,7 +69,7 @@ function FactRow({
 }: {
   rowKey: string;
   label: string;
-  help?: RailHelpKey;
+  helpKey?: RailHelpKey;
   openKey: RailHelpKey | null;
   onToggle: (key: RailHelpKey) => void;
   current?: readonly string[];
@@ -80,9 +80,9 @@ function FactRow({
       <dt>{label}</dt>
       <dd>
         {children}
-        {help ? <HelpButton helpKey={help} open={openKey === help} onToggle={onToggle} /> : null}
+        {helpKey ? <HelpButton helpKey={helpKey} open={openKey === helpKey} onToggle={onToggle} /> : null}
       </dd>
-      {help && openKey === help ? <HelpPop helpKey={help} current={current ?? []} /> : null}
+      {helpKey && openKey === helpKey ? <HelpPop helpKey={helpKey} current={current ?? []} /> : null}
     </div>
   );
 }
@@ -141,16 +141,16 @@ export function InfoRail({
     <div className="info-rail">
       <Block name="task" title="這筆任務">
         <dl className="info-facts">
-          <FactRow rowKey="sev" label="等級" help="sev" openKey={helpOpen} onToggle={toggleHelp} current={[sevText]}>
+          <FactRow rowKey="sev" label="等級" helpKey="sev" openKey={helpOpen} onToggle={toggleHelp} current={[sevText]}>
             <Tag>{sevText}</Tag>
           </FactRow>
-          <FactRow rowKey="kind" label="類型" help="kind" openKey={helpOpen} onToggle={toggleHelp} current={[kindText]}>
+          <FactRow rowKey="kind" label="類型" helpKey="kind" openKey={helpOpen} onToggle={toggleHelp} current={[kindText]}>
             <Tag>{kindText}</Tag>
           </FactRow>
-          <FactRow rowKey="who" label="誰處理" help="who" openKey={helpOpen} onToggle={toggleHelp} current={[HANDLING_NAME[handling]]}>
+          <FactRow rowKey="who" label="誰處理" helpKey="who" openKey={helpOpen} onToggle={toggleHelp} current={[HANDLING_NAME[handling]]}>
             <Tag>{HANDLING_NAME[handling]}</Tag>
           </FactRow>
-          <FactRow rowKey="pr" label="PR" help="pr" openKey={helpOpen} onToggle={toggleHelp} current={pull ? [PR_STATE_NAME[pull.state]] : []}>
+          <FactRow rowKey="pr" label="PR" helpKey="pr" openKey={helpOpen} onToggle={toggleHelp} current={pull ? [PR_STATE_NAME[pull.state]] : []}>
             {pull === undefined ? (
               <span className="info-none">還沒有</span>
             ) : (
@@ -168,7 +168,7 @@ export function InfoRail({
           </FactRow>
           {pull === undefined ? null : (
             <>
-              <FactRow rowKey="ci" label="CI" help="ci" openKey={helpOpen} onToggle={toggleHelp} current={[CI_NAME[pull.ci]]}>
+              <FactRow rowKey="ci" label="CI" helpKey="ci" openKey={helpOpen} onToggle={toggleHelp} current={[CI_NAME[pull.ci]]}>
                 <Tag>{CI_NAME[pull.ci]}</Tag>
               </FactRow>
               <FactRow rowKey="sha" label="commit" openKey={helpOpen} onToggle={toggleHelp}>
