@@ -9,12 +9,13 @@
   .note button { margin-left: 8px; }
   /* 假的中欄：高度固定 520px，自己捲動，模擬 940px 高的畫面 */
   .mid { height: 520px; overflow: auto; margin: 12px auto; width: 640px; background: #fff; border: 1px solid #ced4da; border-radius: 6px; padding: 12px; box-sizing: border-box; position: relative; }
+  /* 目錄按鈕在中欄右上角，捲動時一直浮在那裡；選單往左下展開，不超出中欄右邊 */
   .toc-float { position: sticky; top: 0; z-index: 7; height: 0; overflow: visible; }
-  .toc-btn { width: 32px; height: 32px; border: 1px solid #ced4da; border-radius: 6px; background: #fff; cursor: pointer; font-size: 16px; }
-  .toc-menu { display: none; position: absolute; top: 36px; left: 0; background: #fff; border: 1px solid #ced4da; border-radius: 6px; padding: 6px; width: 200px; }
+  .toc-btn { position: absolute; top: 0; right: 0; width: 32px; height: 32px; border: 1px solid #ced4da; border-radius: 6px; background: #fff; cursor: pointer; font-size: 16px; }
+  .toc-menu { display: none; position: absolute; top: 36px; right: 0; background: #fff; border: 1px solid #ced4da; border-radius: 6px; padding: 6px; width: 200px; }
   .toc-menu[data-open="true"] { display: block; }
-  /* 目錄按鈕占一列，第一行字從它下面開始，不被蓋住 */
-  .first-line { margin: 0; padding-top: 40px; }
+  /* 第一行不在按鈕上面空一列；右邊留出按鈕的寬度，窄畫面第一行字也不被擋到 */
+  .first-line { margin: 0; padding-right: 44px; }
   h4 { margin: 16px 0 6px; }
   .opt { display: block; margin: 4px 0; padding: 6px 8px; border: 1px solid #dee2e6; border-radius: 4px; }
   /* 底部固定列：只有回答區，不含題目 */
@@ -38,7 +39,7 @@
     <button class="toc-btn" aria-label="目錄" onclick="document.getElementById('menu').dataset.open = document.getElementById('menu').dataset.open === 'true' ? 'false' : 'true'">☰</button>
     <div class="toc-menu" id="menu" data-open="false">題目一<br>題目二<br>題目三</div>
   </div>
-  <p class="first-line">工人問的題目（中欄的第一行字，目錄按鈕在它上面，不遮住）</p>
+  <p class="first-line">工人問的題目（中欄的第一行字，右邊留出目錄按鈕的位置，不遮住；故意寫很長，看換行後不被按鈕擋到）。這一行很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長</p>
   <div id="qs"></div>
   <div class="answer-bar">
     <textarea placeholder="補充說明"></textarea>
