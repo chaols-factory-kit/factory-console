@@ -3,6 +3,10 @@
     { "pull": 202, "position": 1, "state": "QUEUED" }
   ],
   "trails": {
+    "9801": [
+      { "at": "2026-12-03T09:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-12-03T09:20:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": null }
+    ],
     "203": [
       { "at": "2026-01-10T01:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
       { "at": "2026-01-10T01:20:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": "https://example.invalid/actions/runs/9001" },
