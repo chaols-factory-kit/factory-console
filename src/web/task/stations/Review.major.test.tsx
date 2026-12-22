@@ -73,6 +73,12 @@ describe("審查站的逐行讀 diff 提醒", () => {
     const host = await mount(taskOf("major", []));
     expect(notice(host)?.textContent).toContain("這一筆要逐行讀 diff");
     expect(notice(host)?.querySelector("a")).toBeNull();
+    expect(host.querySelector('[data-part="station-empty"]')).toBeNull();
+  });
+
+  it("沒有 PR 也不是 major：寫還沒有東西可看", async () => {
+    const host = await mount(taskOf("normal", []));
+    expect(host.querySelector('[data-part="station-empty"]')?.textContent).toBe("還沒有東西可看");
   });
 
   it.each(["normal", "notice", "important", null])("%s：沒有提醒", async (level) => {

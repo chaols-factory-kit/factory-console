@@ -20,9 +20,12 @@ export function Review({ task, repo, share = null }: { task: Task; repo: string;
   const mobile = useIsMobile();
   // 難撤銷 × 大範圍：要逐行讀 diff。連到編號最新的 PR；沒有 PR 只寫字。其他格與標籤矛盾（level 是 null）都不畫。
   const latest = task.pulls.reduce<number | null>((m, p) => (m === null || p.number > m ? p.number : m), null);
+  const running = stationRunning(task, "review");
+  const empty = !running && task.pulls.length === 0 && task.severity.level !== "major";
   return (
     <>
-      {stationRunning(task, "review") ? <StationRunningLog share={share} /> : null}
+      {running ? <StationRunningLog share={share} /> : null}
+      {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
       {task.severity.level === "major" ? (
         <section data-block="read-diff" aria-label="逐行讀 diff">
           <MText fw={600}>這一筆要逐行讀 diff</MText>
@@ -34,7 +37,6 @@ export function Review({ task, repo, share = null }: { task: Task; repo: string;
         </section>
       ) : null}
       <section data-block="risk-note" aria-label="風險說明">
-        {task.pulls.length === 0 ? <MText>沒有 PR</MText> : null}
         {task.pulls.map((p) => {
           const rounds = roundsOf(p);
           const newest = rounds[0];
