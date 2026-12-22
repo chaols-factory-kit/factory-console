@@ -23,6 +23,9 @@ export const SPEC_RUNNING_TTL_MS = 10_000;
 // 快取：關掉的任務的時間線與關係（編號）、關掉的 PR 的細節（編號與 updated_at）、規格檔內容（sha）、規格目錄樹（TTL）。
 // 磁碟存放給了才碰磁碟：啟動讀回、每次成功讀取排一次延遲寫。這個檔案自己不匯入 fs，由存放做。
 export const FLUSH_MS = 2000;
+// 任務清單：超過這麼久讀一次完整的；since 往前多留的重疊。
+export const FULL_LIST_MS = 30 * 60 * 1000;
+const SINCE_OVERLAP_MS = 5000;
 
 export function createCachedSource(
   inner: ReadSource,
@@ -88,6 +91,11 @@ export function createCachedSource(
 
   // 規格工人剛跑完時標記：規格目錄樹下一次讀線上。
   let forcedTree = false;
+
+  // 手上的任務清單（只在記憶體）。fullAt：上一次完整讀的時間；sinceMark：下一次 since= 要用的時間。
+  let taskList = new Map<number, IssueRef>();
+  let fullAt = 0;
+  let sinceMark = "";
 
   const isClosed = (n: number): boolean => states.get(n) === "closed";
 
@@ -202,7 +210,34 @@ export function createCachedSource(
 
     async listTasks(): Promise<IssueRef[]> {
       await ready;
-      const list = await inner.listTasks();
+      const startedAt = now();
+      let list: IssueRef[];
+      if (!inner.listTasksSince || taskList.size === 0 || startedAt - fullAt > FULL_LIST_MS) {
+        list = await inner.listTasks();
+        // 兩份都回來才動手上的清單；上面丟例外就什麼都沒動。
+        if (inner.listTasksSince) {
+          taskList = new Map(list.map((t) => [t.number, t]));
+          fullAt = startedAt;
+          sinceMark = new Date(startedAt - SINCE_OVERLAP_MS).toISOString();
+        }
+      } else {
+        const [open, closed] = await Promise.all([inner.listOpenTasks(), inner.listTasksSince(sinceMark)]);
+        // 手上開著的，這一輪兩份都沒有就是被刪或轉走，不留。已關的留著。
+        const next = new Map<number, IssueRef>();
+        for (const [n, t] of taskList) if (t.state === "closed") next.set(n, t);
+        for (const t of closed) next.set(t.number, t);
+        for (const t of open) {
+          const have = next.get(t.number);
+          // 兩份都有同一筆：updated_at 較新的為準，相同以開著那份為準。
+          if (have && have.updated_at !== undefined && t.updated_at !== undefined && have.updated_at > t.updated_at) continue;
+          next.set(t.number, t);
+        }
+        taskList = next;
+        sinceMark = new Date(startedAt - SINCE_OVERLAP_MS).toISOString();
+        list = [...next.values()].sort((a, b) =>
+          a.created_at === b.created_at ? b.number - a.number : a.created_at < b.created_at ? 1 : -1,
+        );
+      }
       states.clear();
       for (const t of list) {
         states.set(t.number, t.state);
@@ -241,6 +276,7 @@ export function createCachedSource(
         if (r.issue.state === "open" && (timelines.delete(number) || relations.delete(number))) markDirty();
       } else {
         states.delete(number);
+        taskList.delete(number);
       }
       return r;
     },

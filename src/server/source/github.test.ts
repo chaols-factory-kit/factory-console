@@ -111,6 +111,29 @@ describe("github 來源：任務", () => {
     expect(calls[0]?.params).toMatchObject({ owner: "o", repo: "r", state: "all" });
   });
 
+  describe("listTasksSince", () => {
+    const ISSUES = "GET /repos/{owner}/{repo}/issues";
+    it("請求帶 state=closed 與 since，濾掉 PR", async () => {
+      const { octokit, calls } = fake({
+        [ISSUES]: () => [
+          { number: 3, title: "c", body: "b", state: "closed", labels: [], created_at: "a", closed_at: "z" },
+          { number: 4, title: "pr", body: "", state: "closed", labels: [], created_at: "a", pull_request: {} },
+        ],
+      });
+      const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+      const tasks = await src.listTasksSince!("2026-01-01T00:00:00.000Z");
+      expect(tasks.map((t) => t.number)).toEqual([3]);
+      expect(tasks[0]).toMatchObject({ state: "closed", closed_at: "z" });
+      expect(calls[0]?.params).toMatchObject({ state: "closed", since: "2026-01-01T00:00:00.000Z" });
+    });
+
+    it("沒有任何一筆時回空清單", async () => {
+      const { octokit } = fake({ [ISSUES]: () => [] });
+      const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+      expect(await src.listTasksSince!("2026-01-01T00:00:00.000Z")).toEqual([]);
+    });
+  });
+
   describe("listTasks 的分頁", () => {
     const ISSUES = "GET /repos/{owner}/{repo}/issues";
     const mk = (n: number) => ({ number: n, title: `t${n}`, body: "", state: "open", labels: [], created_at: "a" });

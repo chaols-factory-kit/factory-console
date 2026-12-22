@@ -1,18 +1,18 @@
 # 實作任務 — load-open-first
 
-- [ ] 1. 增量任務清單
-- [ ] 1.1 讀取來源加 `listTasksSince`
+- [x] 1. 增量任務清單
+- [x] 1.1 讀取來源加 `listTasksSince`
   - `types.ts` 的 `ReadSource` 加選用的 `listTasksSince(since)`；`github.ts` 實作：讀 `issues?state=closed&since=<since>`，濾掉 PR，轉成 `IssueRef`
   - 可觀察完成狀態：`github.test.ts` 顯示請求帶 `state=closed` 與 `since`，回應裡的 PR 被濾掉；沒有任何一筆時回空清單
   - _Requirements: 1.1_
   - _Boundary: 增量任務清單_
-- [ ] 1.2 快取層手上的任務清單
+- [x] 1.2 快取層手上的任務清單
   - `cached.ts` 加 `taskList`、`fullAt`、`sinceMark`；`listTasks()` 照 design 6.1 的流程表：沒有清單、超過 30 分鐘或來源沒有 `listTasksSince` 讀完整的，否則同時發開著的與 `since=` 的，合併後依 `created_at` 由新到舊、同時間依編號由大到小輸出
   - 補讀失敗丟原文，`taskList` 與 `sinceMark` 不動；`getTask` 得到 `deleted` 或 `moved` 時同時從 `taskList` 拿掉
   - 可觀察完成狀態：`cached.test.ts` 顯示 (a) 同一份資料增量讀法與完整讀法得到同樣的任務與順序 (b) 開著變已關、已關變開著都顯示現在的狀態 (c) 時鐘撥過 30 分鐘後讀完整清單，完整清單裡沒有的被拿掉 (d) `getTask` 回 `deleted` 後該筆不在清單 (e) 其中一份丟例外時原文向上、清單不變 (f) 來源沒有 `listTasksSince` 時照舊讀完整的
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8_
   - _Boundary: 增量任務清單_
-- [ ] 1.3 任務清單請求預算測試
+- [x] 1.3 任務清單請求預算測試
   - 測試夾具：1000 筆以上已關任務、`Link` 只有 `rel="next"`；第一次讀完整清單，第二次（沒有變動）數任務清單的請求，上限寫死 3，超過就紅並印出實際次數與上限
   - 可觀察完成狀態：`npm test` 跑得到這個測試；把增量讀法暫時改回完整讀，測試變紅且訊息印出實際次數與上限；測試涵蓋手上有清單、沒有變動的情況
   - _Requirements: 4.1, 4.3, 4.4, 4.5_

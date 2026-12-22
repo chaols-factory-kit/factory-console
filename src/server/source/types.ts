@@ -144,6 +144,8 @@ export interface ReadSource {
   listTasks(): Promise<IssueRef[]>;
   // 輪詢用。state=open 的任務，排掉 PR。形狀同 listTasks。
   listOpenTasks(): Promise<IssueRef[]>;
+  // 增量清單用。state=closed 且 updated_at 不早於 since（ISO 8601）的任務，排掉 PR。沒有的來源，快取層每次讀完整清單。
+  listTasksSince?(since: string): Promise<IssueRef[]>;
   // 輪詢用。讀單筆。
   getTask(number: number): Promise<GetTaskResult>;
   // 預覽用。seed 來源讀的時候略過的那幾筆（hidden_until）。變化檔的 reveal 從這裡把它加回來。真實來源沒有。
