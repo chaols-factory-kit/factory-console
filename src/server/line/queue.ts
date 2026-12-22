@@ -38,10 +38,13 @@ export async function readQueueInput(
         if (p.state === "open" && !inQueue.has(p.number)) wanted.add(p.number);
       }
     }
+    // 有要讀經過的 PR 才讀執行清單，只讀一次，共用給每個 PR。
+    const runs = wanted.size > 0 && typeof reader.getMergeGroupRuns === "function" ? reader.getMergeGroupRuns() : undefined;
+    runs?.catch(() => {});
     await Promise.all(
       [...wanted].map(async (n) => {
         try {
-          const trail = await reader.getQueueTrail(n);
+          const trail = runs ? await reader.getQueueTrail(n, runs) : await reader.getQueueTrail(n);
           if (trail.status === "ok") trails.set(n, trail.events);
         } catch {
           // 讀不到經過：不猜它被踢過。
