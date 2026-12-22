@@ -33,7 +33,8 @@ export function usedBlocks(files: string[]): Set<string> {
 
 // 回傳每一個問題，一條一句，指出是哪一個區塊、哪一課。
 // 容許有說明、但前端沒有入口的區塊。說明留在 CONTEXT.md 給人讀。
-export const NO_ENTRY_OK: ReadonlySet<string> = new Set(["產線圖", "重讀"]);
+// 「這一站跑過的輪」：station-run-keep 第 1 塊先放說明，入口在第 2 塊（2.2）才接進六站。第 2 塊要把它從這裡拿掉。
+export const NO_ENTRY_OK: ReadonlySet<string> = new Set(["產線圖", "重讀", "這一站跑過的輪"]);
 
 export function coverageProblems(used: Set<string>, help: { blocks: BlockHelp[]; lessons: Lesson[] }): string[] {
   const { blocks, lessons } = help;

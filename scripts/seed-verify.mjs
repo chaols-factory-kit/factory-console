@@ -2111,8 +2111,44 @@ const fullHistoryCases = [];
   }
 }
 
+// station-run-keep 1.3（specs/station-run-keep design 6.3）：中欄「這一站跑過的輪」的五種情況，從 seed/run-logs/index.json 判斷。
+// 數字是門檻，不寫死哪一筆任務。
+const stationRunKeepCases = [];
+{
+  const MANY_ROUNDS_ON_A_STATION = 10; // 超過它，一站才算很多輪
+  const SIX_STATIONS = ["分辨", "規格", "實作", "審查", "驗證", "上線"];
+  const index = readOptional("run-logs/index.json");
+  const byTask = Object.entries(index).filter(([, runs]) => Array.isArray(runs));
+  const perStation = (runs) => {
+    const m = new Map();
+    for (const r of runs) m.set(r.station, [...(m.get(r.station) ?? []), r]);
+    return m;
+  };
+  const cases = [
+    ["一站只有一輪", byTask.some(([, runs]) => [...perStation(runs).values()].some((g) => g.length === 1))],
+    [
+      "三輪含失敗（一筆任務共三輪、含失敗、有一站不只一輪）",
+      byTask.some(([, runs]) => runs.length === 3 && runs.some((r) => r.result === "failure") && [...perStation(runs).values()].some((g) => g.length >= 2)),
+    ],
+    [`一站超過 ${MANY_ROUNDS_ON_A_STATION} 輪`, byTask.some(([, runs]) => [...perStation(runs).values()].some((g) => g.length > MANY_ROUNDS_ON_A_STATION))],
+    ["一輪沒有存執行紀錄（log 是 none）", byTask.some(([, runs]) => runs.some((r) => r.log === "none"))],
+    [
+      "一站沒有輪（開著的任務裡，有一筆在六站中至少一站沒有輪）",
+      issues.some((i) => {
+        const runs = Array.isArray(index[String(i.number)]) ? index[String(i.number)] : [];
+        return SIX_STATIONS.some((s) => !runs.some((r) => r.station === s));
+      }),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `這一站跑過的輪的初始資料沒有「${name}」這一種（seed/run-logs/index.json）`);
+    if (ok) stationRunKeepCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`這一站跑過的輪的初始資料 ${stationRunKeepCases.length} 種各至少一筆：${stationRunKeepCases.join("、")}。`);
   report.push(`完整歷史的初始資料 ${fullHistoryCases.length} 種各至少一筆：${fullHistoryCases.join("、")}。`);
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
