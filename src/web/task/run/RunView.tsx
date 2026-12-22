@@ -88,7 +88,8 @@ function Body({ r }: { r: RunRecord }): ReactNode {
   );
 }
 
-function Record({ number, n, live }: { number: number; n: number; live: LiveRun | null }): ReactNode {
+// 右欄點一輪與中欄「這一站跑過的輪」展開，都用這一個。
+export function RunRecordBody({ number, n, live }: { number: number; n: number; live: LiveRun | null }): ReactNode {
   const state = useRunRecord(number, n);
   // 開的是右欄正在輪詢的那一輪，而且右欄已經讀到：用它的，動作會一行一行接上來。
   const shared = live !== null && live.n === n && live.state.phase === "loaded" ? live.state.record : null;
@@ -136,7 +137,7 @@ export function RunView({ number, run, share }: { number: number; run: number | 
   else if (runs !== null && !runs.some((e) => e.n === run)) body = <p className="run-empty">{`沒有第 ${run} 輪`}</p>;
   else {
     n = run;
-    body = <Record number={number} n={run} live={live} />;
+    body = <RunRecordBody number={number} n={run} live={live} />;
   }
   return (
     <div className="run-view" data-block="run">
