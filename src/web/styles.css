@@ -1,5 +1,9 @@
 /* 這個產品自己的靜態 CSS。Mantine 的變數與 class 來自 @mantine/core/styles.css。 */
 /* 版面：頂端一條、下面是內容區。顏色用 Mantine 的變數，亮暗自動跟。 */
+/* 能按的 Mantine 按鈕滑上去是手指。停用的不在這條裡，維持 Mantine 的禁止符號。 */
+.mantine-Button-root:not(:disabled):not([data-disabled]) {
+  cursor: pointer;
+}
 .shell {
   display: flex;
   flex-direction: column;

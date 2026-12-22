@@ -8,8 +8,6 @@ const noTransition = { transitionProps: { duration: 0 } };
 export const theme = createTheme({
   primaryColor: "blue",
   defaultRadius: "sm",
-  // 按鈕滑上去是手指。Mantine 的 disabled 按鈕自己用禁止符號，不受影響。
-  cursorType: "pointer",
   fontFamily: "system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC', sans-serif",
   components: {
     Popover: Popover.extend({ defaultProps: noTransition }),
