@@ -1,12 +1,12 @@
 # 實作任務 — station-running-log
 
-- [ ] 1. A. 共用的執行紀錄框與「這一站正在跑」判斷
-- [ ] 1.1 `stationRunning` 判斷
+- [x] 1. A. 共用的執行紀錄框與「這一站正在跑」判斷
+- [x] 1.1 `stationRunning` 判斷
   - 新增 `src/web/task/stations/stationRunning.ts`：`stationRunning(task, key)`，現在站是 `key` 而且 `place.state` 是 `running` 才回 `true`；待派工、別站、`place` 為 `null` 回 `false`
   - 可觀察完成狀態：`stationRunning.test.ts` 對實作、審查、驗證各有跑、待派工、別站、`place` 為 `null` 的案例，結果與 design 6.1 的表一致
   - _Requirements: 1.1, 1.5, 1.6_
   - _Boundary: A. 共用的執行紀錄框與「這一站正在跑」判斷_
-- [ ] 1.2 `StationRunningLog` 元件
+- [x] 1.2 `StationRunningLog` 元件
   - 新增 `src/web/task/stations/StationRunningLog.tsx`：取自 `share.live`，不發請求；沿用 `runningLogMode` 與 `RECENT_CALLS`；整份用既有的 `RunCalls`；框一定畫；不放按鈕
   - 可觀察完成狀態：元件測試涵蓋整份、超過退回線只有最近 5 個動作、`share` 為 `null` 與 `live` 讀取中時寫「讀取中」、沒動作寫「這一輪還沒有動作」、讀取失敗寫「讀取失敗：原因」且 `role="alert"`；框裡沒有按鈕；新讀回來多一個動作時舊動作的 DOM 節點沒有被換掉
   - 可觀察完成狀態：`StationRunningLog.budget.test.tsx` 數到的 `fetchRunRecord` 次數不比沒有中欄時多，超過寫死的上限就紅；300 個動作接上 1 個新動作的重畫時間超過 `RERENDER_BUDGET_MS` 就紅

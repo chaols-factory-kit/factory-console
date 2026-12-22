@@ -1,0 +1,175 @@
+/* 歷史頁。文字只分淡色與一般，不用粗體。 */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.back {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+
+.meta {
+  margin: 0;
+  color: var(--mantine-color-dimmed, #6b7280);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  white-space: nowrap;
+  border: 1px solid var(--mantine-color-default-border, #d0d7de);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  padding: 2px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--mantine-color-text, #1f2328);
+  color: var(--mantine-color-body, #fff);
+}
+
+.rawToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed, #6b7280);
+  font-size: 0.85rem;
+}
+
+.warn {
+  margin: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.empty {
+  margin: 0;
+  color: var(--mantine-color-dimmed, #6b7280);
+}
+
+.day {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed, #6b7280);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 3.5rem 4.5rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--mantine-color-default-border, #d0d7de);
+}
+
+.time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dimmed, #6b7280);
+  font-size: 0.85rem;
+}
+
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed, #6b7280);
+  font-size: 0.85rem;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8c959f;
+}
+
+.dot[data-source="status"] {
+  background: #0969da;
+}
+
+.dot[data-source="run"] {
+  background: #1a7f37;
+}
+
+.dot[data-source="pr"] {
+  background: #8250df;
+}
+
+.dot[data-source="decision"] {
+  background: #d9480f;
+}
+
+.dot[data-source="dispatch"] {
+  background: #8c959f;
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runLink {
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.raw {
+  grid-column: 3 / -1;
+  margin: 4px 0 0;
+  font-family: var(--mantine-font-family-monospace, ui-monospace, monospace);
+  font-size: 0.8rem;
+  color: var(--mantine-color-dimmed, #6b7280);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}

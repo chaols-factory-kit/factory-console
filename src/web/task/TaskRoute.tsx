@@ -15,6 +15,7 @@ export function TaskRoute(props: {
   raw: string;
   station: Extract<Route, { page: "task" }>["station"];
   run?: number | "latest";
+  history?: boolean;
   tasks: Task[];
   now: string;
   relations: RelationsState;
@@ -54,6 +55,7 @@ export function TaskRoute(props: {
       station={props.station}
       settled={props.settled}
       {...(props.run === undefined ? {} : { run: props.run })}
+      {...(props.history === true ? { history: true } : {})}
     />
   );
 }
