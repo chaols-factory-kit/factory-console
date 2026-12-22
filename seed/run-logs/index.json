@@ -1,4 +1,7 @@
 {
+  "9600": [
+    { "file": "20261210-122500-fac-ship-9600", "station": "上線", "started_at": "2026-12-10T12:25:00.000Z", "result": "success", "log": "none" }
+  ],
   "813": [
     { "file": "20261204-120000-fac-implement-813", "station": "實作", "started_at": "2026-12-04T12:00:00.000Z", "result": null, "log": "none", "when_switched": true }
   ],

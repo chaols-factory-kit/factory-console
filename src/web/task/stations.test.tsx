@@ -862,30 +862,57 @@ describe("上線", () => {
   const order = (host: HTMLElement): string[] =>
     [...host.querySelectorAll("[data-block]")].map((e) => e.getAttribute("data-block") ?? "");
 
-  it("部署結果在最上面，合併佇列在收合裡", async () => {
+  const titles = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-stepper-title]")].map((e) => e.textContent ?? "");
+  const openOf = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-stepper-title]")].filter((e) => e.getAttribute("aria-expanded") === "true").map((e) => e.textContent ?? "");
+
+  it("第 1 輪，合併佇列與部署結果；預設只展開部署結果全文", async () => {
     const t = shipTask({}, [cm("已部署 v1")]);
     const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
-    expect(order(host)).toEqual(["deploy-result", "queue-trail"]);
-    const d = host.querySelector<HTMLDetailsElement>("details[data-part='queue']");
-    expect(d).not.toBeNull();
-    expect(d!.open).toBe(false);
-    expect(d!.querySelector('[data-block="queue-trail"]')).not.toBeNull();
+    expect(host.querySelector("[data-stepper-round]")?.textContent).toContain("第 1 輪");
+    expect(titles(host)).toEqual(["合併佇列", "部署結果"]);
+    expect(openOf(host)).toEqual(["部署結果"]);
+    expect(order(host)).toEqual(["deploy-result"]);
+    expect(host.querySelector('[data-block="deploy-result"]')?.textContent).toContain("已部署 v1");
+    // 請求預算：沒有目前的執行紀錄步驟時不打紀錄路由；合併佇列一個任務頁最多 1 次。
+    expect(urls.filter((u) => u.includes("/runs") || u.includes("/run-record"))).toHaveLength(0);
+    expect(urls.filter((u) => u.endsWith("/queue")).length).toBeLessThanOrEqual(1);
   });
 
-  it("PR 卡住（CI 紅、還沒合併）時佇列是打開的", async () => {
+  it("沒卡住時合併佇列收合，點標題後看得到經過", async () => {
+    const t = shipTask({}, [cm("已部署 v1")]);
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
+    await act(async () => {
+      host.querySelectorAll<HTMLElement>("[data-stepper-title]")[0]!.click();
+    });
+    expect(host.querySelector('[data-block="queue-trail"]')).not.toBeNull();
+    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
+  });
+
+  it("PR 卡住（CI 紅、還沒合併）時只有合併佇列，而且展開", async () => {
     const t = shipTask({ pulls: [pull({ ci: "failure" })] }, [cm("已部署 v1")]);
     const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
-    expect(host.querySelector<HTMLDetailsElement>("details[data-part='queue']")!.open).toBe(true);
+    expect(titles(host)).toEqual(["合併佇列"]);
+    expect(openOf(host)).toEqual(["合併佇列"]);
+    expect(host.querySelector('[data-block="queue-trail"]')).not.toBeNull();
   });
 
-  it("還沒上線只寫還沒上線，不畫佇列也不發請求", async () => {
+  it("沒有部署留言時不畫部署結果", async () => {
+    const host = await mount(<Ship task={makeTask()} queueCache={{ current: null }} />);
+    expect(titles(host)).toEqual(["合併佇列"]);
+    expect(host.querySelector('[data-block="deploy-result"]')).toBeNull();
+  });
+
+  it("還沒上線只寫還沒上線，不畫 stepper 也不發請求", async () => {
     const t = makeTask();
     t.line.stations = t.line.stations.map((s) => (s.station === "上線" ? { ...s, visited: false } : s));
     const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
     expect(host.textContent).toContain("還沒上線");
+    expect(host.querySelector(".stepper")).toBeNull();
     expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
-    expect(host.querySelector("details[data-part='queue']")).toBeNull();
-    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(0);
+    expect(urls.filter((u) => u.endsWith("/queue") || u.includes("/runs"))).toHaveLength(0);
   });
 });
 

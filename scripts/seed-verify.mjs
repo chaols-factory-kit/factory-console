@@ -934,6 +934,19 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
   }
 }
 
+// ship-stepper 2.1（specs/ship-stepper design 5）：一筆走過上線的任務：有已合併的 PR、有上線輪列、
+// 有 seed 派工帳號寫的部署留言（內文寫到 fac-ship）。還沒上線的一筆由既有的任務涵蓋（沒有已合併的 PR）。
+{
+  const indexDoc = readOptional("run-logs/index.json");
+  const ok = issues.some((i) => {
+    const merged = pulls.some((p) => p.state === "merged" && p.branch === `task/${i.number}`);
+    const ranShip = (indexDoc[String(i.number)] ?? []).some((r) => r.station === "上線");
+    const deployed = (i.timeline ?? []).some((e) => e.type === "commented" && e.actor === "seed-owner" && /fac-ship/.test(e.body ?? ""));
+    return merged && ranShip && deployed;
+  });
+  need(ok, "沒有一筆走過上線（有已合併的 PR、上線輪列與部署留言）的任務（seed/issues.json、seed/pulls.json、seed/run-logs/）");
+}
+
 // station-run-hold 1.2（specs/station-run-hold design 6.3）：hold-fast 變化檔套用後，
 // 一筆「該補」的（框換了、換框前是待派工、換框前那一站有開始時間不早於 place.since 的動作紀錄）
 // 與一筆「不補」的（框換了、換框前那一站沒有動作紀錄）。編號從 seed/ 讀，不寫死。
