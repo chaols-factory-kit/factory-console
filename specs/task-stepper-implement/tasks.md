@@ -9,8 +9,8 @@
   - _Requirements: 3.2_
   - _Boundary: A. PR 留言進 PR 細節_
 
-- [ ] 2. B. 實作站歷史
-- [ ] 2.1 純函式 `implementSteps`
+- [x] 2. B. 實作站歷史
+- [x] 2.1 純函式 `implementSteps`
   - 新增 `src/web/task/stations/implementSteps.ts` 與測試
   - 照 design 6.2：以 `fac-ready` 切輪、第 2 輪起有「退回原因」、沒有 PR 不畫 PR 步驟
   - 可觀察完成狀態：測試看得到：#2470 第 1 輪是待派工、執行紀錄、PR，第 2 輪是退回原因、待派工、執行紀錄、PR；沒有退回的任務沒有「退回原因」；找不到退回那一則時不畫該步；沒有任何輪時回空清單；沒有站名註記的留言不進來
