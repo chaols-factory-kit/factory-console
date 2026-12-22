@@ -1,13 +1,13 @@
 # 實作任務 — chip-colors
 
-- [ ] 1. 共用顏色與任務頁標籤
-- [ ] 1.1 色碼變數與種類對照表
+- [x] 1. 共用顏色與任務頁標籤
+- [x] 1.1 色碼變數與種類對照表
   - 在 `src/web/styles.css` 加五種種類的 `--chip-<種類>-bg`、`--chip-<種類>-line`、`--chip-<種類>-fg`，亮色放 `:root`，深色放 `:root[data-mantine-color-scheme="dark"]`，值照 `docs/design/chip-colors/README.md` 色碼表
   - 新增 `src/web/task/chipKind.ts`：種類型別與 `Record<Box, ChipKind>` 對照表
   - 可觀察完成狀態：測試讀 `styles.css`，亮暗各五種種類的底、框、字等於色碼表，不處理的底是透明、框是虛線；對照表測試涵蓋 `Box` 的十四個框名，每一個對到設計 6.1 那一張表寫的種類
   - _Requirements: 1.3, 1.4, 1.5_
   - _Boundary: 共用顏色與任務頁標籤_
-- [ ] 1.2 任務頁的標籤收種類
+- [x] 1.2 任務頁的標籤收種類
   - `Chip` 多收必填的 `kind`，輸出 `data-kind`；`.chip` 照種類取色，沒有 `data-kind` 時退回現在的灰；圖示用 `currentColor`
   - `Triage.tsx` 四處、`DecisionRow.tsx` 一處指定種類，照設計 6.2 的表；兩個以上狀態標籤那一句裡的標籤全部是異常
   - 可觀察完成狀態：渲染分辨站「先放著」那一句，待開工與待裁決的 `data-kind` 是 wait，分辨站是 station；渲染兩個以上狀態標籤那一句，每個標籤是 error，狀態標籤是空的時候那一句沒有標籤；待派工是 queue；站名標籤是 station；圖示的顏色是 `currentColor`

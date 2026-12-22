@@ -503,6 +503,21 @@ describe("分辨", () => {
     const host = await mount(<Triage task={t} />);
     expect(host.querySelector('[data-part="abnormal"]')!.textContent).toBe("身上有 fac-triage、fac-needs-info 共 2 個狀態標籤，只能留一個。");
     expect(buttonTexts(host)).toEqual([]);
+    const kinds = [...host.querySelectorAll('[data-part="abnormal"] .chip')].map((c) => c.getAttribute("data-kind"));
+    expect(kinds).toEqual(["error", "error"]);
+  });
+
+  it("標籤種類：先放著那一句待開工與待裁決是 wait、分辨站是 station；待派工是 queue", async () => {
+    const parked = withComments([], {
+      status_labels: ["fac-needs-decision"],
+      body: "先放著，等廠主說開始。\n\n要做的事",
+      place: { box: "待裁決", state: "waiting", since: null },
+    });
+    const host = await mount(<Triage task={parked} />);
+    const kinds = [...host.querySelectorAll(".chip")].map((c) => c.getAttribute("data-kind"));
+    expect(kinds).toEqual(["wait", "wait", "station", "station"]);
+    const queued = await mount(<Triage task={inStation()} />);
+    expect(queued.querySelector(".chip")!.getAttribute("data-kind")).toBe("queue");
   });
 
   it("有結果：站名與標籤是標籤元件，工人寫的路線說明不是", async () => {
