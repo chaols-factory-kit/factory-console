@@ -136,6 +136,10 @@ describe("規格站", () => {
   // 左欄規格底下的四份。
   const docEls = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="任務的站"] [data-step^="spec-"]')];
   const titleEl = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>('[data-step="spec"]')!;
+  // 中欄預設只展開最後一步（決定）；要看文件本身就把收著的步驟都展開。
+  const expandAll = async (host: HTMLElement): Promise<void> => {
+    for (const b of host.querySelectorAll<HTMLElement>('[data-block="spec-docs"] [data-stepper-title][aria-expanded="false"]')) await click(b);
+  };
 
   it("左欄：規格是標題不能點，四份各寫狀態，還沒寫的不能點；中欄不畫分頁，只放等你核准的那一份", async () => {
     const t = atBox("規格關卡");
@@ -146,6 +150,7 @@ describe("規格站", () => {
     expect(docs.find((b) => b.dataset.step === "spec-design")!.getAttribute("aria-selected")).toBe("true");
     expect(docs.find((b) => b.dataset.step === "spec-tasks")!.getAttribute("aria-disabled")).toBe("true");
     expect(host.querySelector('[data-block="spec-docs"] [role="tab"]')).toBeNull();
+    await expandAll(host);
     const text = host.querySelector('[data-block="spec-docs"]')?.textContent ?? "";
     expect(text).toContain("設計全文 D");
     expect(text).not.toContain("需求全文 R");
@@ -162,6 +167,7 @@ describe("規格站", () => {
       },
     });
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
+    await expandAll(host);
     expect(host.querySelector('[data-block="spec-docs"]')?.textContent).toContain("需求全文 R");
     expect(docEls(host).find((b) => b.getAttribute("aria-selected") === "true")!.dataset.step).toBe("spec-requirements");
   });
@@ -182,6 +188,7 @@ describe("規格站", () => {
 
   it("網址指定那一份：點左欄的需求，中欄換成需求全文，不畫分頁", async () => {
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec-requirements");
+    await expandAll(host);
     expect(host.querySelector('[data-block="spec-docs"]')?.textContent).toContain("需求全文 R");
     expect(host.querySelector('[data-block="spec-docs"]')?.textContent).not.toContain("設計全文 D");
   });
@@ -191,11 +198,11 @@ describe("規格站", () => {
     expect(host.querySelector('[data-block="spec-docs"] .spec-toc')).toBeNull();
   });
 
-  it("底部列在文件區外、sticky，頁面上只有一組核准與退回", async () => {
+  it("核准列放在最後一輪的「決定」步驟裡、sticky，頁面上只有一組核准與退回", async () => {
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
     const bar = host.querySelector('[data-block="spec-bar"]')!;
     expect(bar).not.toBeNull();
-    expect(host.querySelector('[data-block="spec-docs"]')!.contains(bar)).toBe(false);
+    expect(bar.closest("[data-stepper-body]")).not.toBeNull();
     const { readFileSync } = await import("node:fs");
     expect(readFileSync(join(ROOT, "src/web/styles.css"), "utf8")).toMatch(/\.spec-bar\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
     expect(buttons(host).filter((b) => b === "核准")).toHaveLength(1);
@@ -289,6 +296,7 @@ describe("規格站", () => {
     const kids = [kid(21, "demo 第 1 塊：甲", "open"), kid(22, "demo 第 2 塊：乙", "closed")];
     const rel = { status: "ok", parent: null, children: [21, 22], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as never;
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f }, tasks: [atBox("規格關卡"), ...kids], relation: rel } as never, "spec");
+    await expandAll(host);
     const rows = [...host.querySelectorAll('[data-block="spec-children"] .task-row')];
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain("#21");
@@ -296,11 +304,13 @@ describe("規格站", () => {
     expect(rows[1]!.textContent).toContain("已關掉");
     expect(rows[2]!.querySelector("[data-child]")).toBeNull();
     const none = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
+    await expandAll(none);
     expect(none.querySelectorAll(".task-row").length).toBeGreaterThan(0);
   });
 
   it("畫面：有 ui/*.html 才列在左欄，沒有的寫跳過", async () => {
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec-ui");
+    await expandAll(host);
     expect(host.querySelector('[data-block="spec-ui"]')).not.toBeNull();
     const f = feature();
     delete f.files["ui/plan.html"];

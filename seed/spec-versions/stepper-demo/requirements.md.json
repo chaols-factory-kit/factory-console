@@ -1,0 +1,4 @@
+[
+  { "at": "2026-12-01T10:59:00Z", "sha": "seedv1stepper000000000000000000000000000001", "content": "## Overview\n\n合成資料：第 1 版需求。範圍很大，含匯出。\n\n### Requirement 1: 看得到進度\n\n### Requirement 2: 匯出報表\n" },
+  { "at": "2026-12-03T09:59:00Z", "sha": "seedv2stepper000000000000000000000000000002", "content": "## Overview\n\n合成資料：第 2 版需求。退回之後只留看得到的那一塊。\n\n### Requirement 1: 看得到進度\n\n**Acceptance Criteria**\n\n1. The 畫面 shall 顯示每一筆任務現在在哪一站。\n" }
+]
