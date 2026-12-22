@@ -7,7 +7,10 @@ import type { RunEntry } from "../../../shared/run-log.ts";
 import type { RunAlive, RunCall, RunRecord } from "../../../shared/run-record.ts";
 import { Providers } from "../../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
-import { RunRail } from "./RunRail.tsx";
+import type { RunShare } from "./RunRail.tsx";
+import { useRunShare } from "./useRunShare.ts";
+
+// 讀取在任務頁，不掛右欄：只掛 useRunShare，看它讀到的那一份。
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -32,7 +35,7 @@ let root: Root;
 let counts: Record<string, number>;
 let runList: RunEntry[];
 let record: RunRecord;
-let onScreen: boolean;
+let shared: RunShare | null;
 
 const call = (name: string, input = ""): RunCall => ({ name, input, status: "ok", error: null });
 const recordOf = (names: string[], extra: Partial<RunRecord> = {}): RunRecord => ({
@@ -58,17 +61,15 @@ const entry = (n: number, station: Station, result: RunEntry["result"]): RunEntr
 
 beforeEach(() => {
   counts = {};
+  shared = null;
   runList = [entry(1, "實作", "success"), entry(2, "實作", null)];
   record = recordOf(["a"]);
-  onScreen = true;
   vi.stubGlobal("fetch", async (input: unknown) => {
     const url = String(input);
     counts[url] = (counts[url] ?? 0) + 1;
     if (url.endsWith("/runs")) return new Response(JSON.stringify({ status: "ok", runs: runList, more: false }));
     return new Response(JSON.stringify({ status: "ok", record }));
   });
-  // jsdom 沒有版面：右欄「在不在畫面上」靠有沒有方塊，這裡由 onScreen 決定。
-  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(() => (onScreen ? [{}] : []) as unknown as DOMRectList);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
 });
 
@@ -87,78 +88,76 @@ const task = { number: 7, title: "t", body: "", state: "open", status_labels: []
 const RECORD = "/api/tasks/7/runs/2/record";
 const RUNS = "/api/tasks/7/runs";
 
-async function mount(): Promise<HTMLElement> {
+function Probe(): null {
+  shared = useRunShare(task);
+  return null;
+}
+
+async function mount(): Promise<void> {
   const host = document.createElement("div");
   document.body.append(host);
   root = createTestRoot(host);
   await act(async () => {
     root.render(
       <Providers>
-        <RunRail task={task} stations={[]} selectedStation={null} />
+        <Probe />
       </Providers>,
     );
   });
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
-  return host;
 }
 
 const advance = (ms: number): Promise<void> =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
-const live = (host: HTMLElement): string => host.querySelector("[data-run-running]")?.textContent ?? "";
+const liveRecord = (): RunRecord | null => {
+  const s = shared?.live?.state;
+  return s !== undefined && s.phase === "loaded" ? s.record : null;
+};
+const lastCall = (): string | undefined => liveRecord()?.steps.flatMap((s) => s.calls).at(-1)?.name;
 
 describe("正在跑的那一輪", () => {
-  it("狀態寫正在跑、已跑多久，最後一個動作顯示在那一列", async () => {
+  it("不掛右欄也讀得到：共用的 live 是第 2 輪，最後一個動作在裡面", async () => {
     record = recordOf(["Read", "Edit"]);
-    const host = await mount();
-    expect(live(host)).toContain("正在跑");
-    expect(live(host)).toContain("已跑");
-    expect(live(host)).toContain("最後一個動作：Edit 輸入Edit");
+    await mount();
+    expect(shared?.live?.n).toBe(2);
+    expect(lastCall()).toBe("Edit");
   });
 
   it("每 5 秒讀一次，新動作接在尾端", async () => {
-    const host = await mount();
+    await mount();
     expect(counts[RECORD]).toBe(1);
     record = recordOf(["a", "b", "c"]);
     await advance(5000);
     expect(counts[RECORD]).toBe(2);
-    expect(live(host)).toContain("最後一個動作：c");
+    expect(lastCall()).toBe("c");
   });
 
-  it("alive 三種各有自己的字", async () => {
+  it("alive 三種各有自己的值", async () => {
     record = recordOf(["a"], { alive: "unknown" });
-    const host = await mount();
-    expect(live(host)).toContain("不知道還在不在跑");
-    expect(live(host)).not.toContain("已跑");
+    await mount();
+    expect(liveRecord()?.alive).toBe("unknown");
     const texts: Record<RunAlive, string> = { running: "正在跑", unknown: "不知道還在不在跑", gone: "已經停了" };
     expect(texts.gone).toBe("已經停了");
   });
 
-  it("結束後停止輪詢、清單重讀一次，那一列換成結果", async () => {
-    const host = await mount();
+  it("結束後停止輪詢、清單重讀一次，live 清掉、清單那一輪有結果", async () => {
+    await mount();
     expect(counts[RUNS]).toBe(1);
     runList = [entry(1, "實作", "success"), entry(2, "實作", "failure")];
     record = recordOf(["a"], { outcome: "failure", alive: "gone", summary: "壞了" });
     await advance(5000);
     expect(counts[RECORD]).toBe(2);
     expect(counts[RUNS]).toBe(2);
-    expect(host.querySelector("[data-run-running]")).toBeNull();
+    expect(shared?.live).toBeNull();
     await advance(30_000);
     expect(counts[RECORD]).toBe(2);
-    expect(host.querySelector('[data-run-row="2"]')?.textContent).toContain("失敗");
-  });
-
-  it("右欄不在畫面上：fetch 次數不增加；回來才讀", async () => {
-    onScreen = false;
-    await mount();
-    await advance(30_000);
-    expect(counts[RECORD] ?? 0).toBe(0);
-    onScreen = true;
-    await advance(5000);
-    expect(counts[RECORD]).toBe(1);
+    const list = shared?.list;
+    const runs = list !== undefined && list.phase === "loaded" && list.result.status === "ok" ? list.result.runs : [];
+    expect(runs.find((r) => r.n === 2)?.result).toBe("failure");
   });
 
   it("分頁隱藏：不讀", async () => {

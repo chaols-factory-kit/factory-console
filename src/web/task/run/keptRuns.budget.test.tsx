@@ -7,9 +7,7 @@ import type { Task } from "../../../shared/model.ts";
 import type { RunEntry } from "../../../shared/run-log.ts";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { KeptRuns } from "./KeptRuns.tsx";
-import { RunRail } from "./RunRail.tsx";
-import type { RunShare } from "./RunRail.tsx";
-import { useState } from "react";
+import { useRunShare } from "./useRunShare.ts";
 
 // 請求預算（specs/station-run-keep design 9）：這一塊不多發請求。上限寫死，多一次就紅。
 const MAX_TOTAL_IN_60S = 3;
@@ -63,12 +61,11 @@ afterEach(() => {
 
 const task = { number: 9, line: { stations: [] }, place: { state: "waiting" } } as unknown as Task;
 
-// 右欄讀清單、中欄用同一份，跟任務頁的接法一樣。
+// 任務頁讀清單、中欄用同一份，跟任務頁的接法一樣。
 function Page(): React.ReactNode {
-  const [share, setShare] = useState<RunShare | null>(null);
+  const share = useRunShare(task);
   return (
     <MantineProvider>
-      <RunRail task={task} stations={[]} selectedStation="implement" onShare={setShare} />
       <KeptRuns key="9-implement" task={task} station="implement" share={share} />
     </MantineProvider>
   );

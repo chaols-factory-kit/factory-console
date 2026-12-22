@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Station, Task, TaskState } from "../../../shared/model.ts";
@@ -7,8 +7,9 @@ import type { RunEntry } from "../../../shared/run-log.ts";
 import type { RunRecord } from "../../../shared/run-record.ts";
 import { Providers } from "../../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
-import { RunRail, type RunShare } from "../run/RunRail.tsx";
+import type { RunShare } from "../run/RunRail.tsx";
 import { RunView } from "../run/RunView.tsx";
+import { useRunShare } from "../run/useRunShare.ts";
 import { Spec } from "./Spec.tsx";
 import { Triage } from "./Triage.tsx";
 
@@ -100,16 +101,11 @@ function Middle({ box, task, share }: { box: Station; task: Task; share: RunShar
 }
 
 function Page({ box, task }: { box: Station; task: Task }): ReactNode {
-  const [share, setShare] = useState<RunShare | null>(null);
+  const share = useRunShare(task);
   return (
-    <>
-      <div data-test="mid">
-        <Middle box={box} task={task} share={share} />
-      </div>
-      <div data-test="rail">
-        <RunRail task={task} stations={[]} selectedStation={null} onShare={setShare} />
-      </div>
-    </>
+    <div data-test="mid">
+      <Middle box={box} task={task} share={share} />
+    </div>
   );
 }
 
@@ -134,7 +130,7 @@ describe.each(STATIONS)("%s站：待派工變進行中", (box) => {
     document.body.append(host);
     root = createTestRoot(host);
     await render(box, "waiting");
-    expect(host.querySelector("[data-run-running]")).toBeNull();
+    expect(host.querySelector('[data-test="mid"]')?.textContent).not.toContain("正在跑");
 
     // 工人起來了：任務變進行中，這一輪寫進清單。
     runList = [...runList, { n: 2, station: box, started_at: "2026-01-01T00:02:00Z", result: null, log: "saved" }];
@@ -143,7 +139,6 @@ describe.each(STATIONS)("%s站：待派工變進行中", (box) => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
 
-    expect(host.querySelector('[data-test="rail"] [data-run-running]')?.textContent).toContain("正在跑");
     expect(host.querySelector('[data-test="mid"]')?.textContent).not.toContain("讀取中");
   });
 });

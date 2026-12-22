@@ -477,10 +477,11 @@ describe("header 與外框", () => {
     const left = host.querySelector(".three-col-left");
     const right = host.querySelector('[data-block="info-rail"]');
     expect(left).not.toBeNull();
-    for (const name of ["task", "runs", "decisions", "history"]) {
+    for (const name of ["task", "decisions", "history"]) {
       expect(right?.querySelector(`[data-info="${name}"]`), name).not.toBeNull();
     }
     expect(right?.querySelector('[data-info="children"]')).toBeNull();
+    expect(right?.querySelector('[data-info="runs"]')).toBeNull();
     await click(host, "triage");
     expect(host.querySelector(".three-col-left")).toBe(left);
     expect(host.querySelector('[data-block="info-rail"]')).toBe(right);
