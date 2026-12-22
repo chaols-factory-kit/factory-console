@@ -126,7 +126,7 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
 }
 
 // 做完的執行紀錄：展開才讀那一輪的紀錄，一輪一份。失敗的那一個由 RunCalls 標紅。
-function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
+export function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
   const state = useRunRecord(task.number, runN);
   if (runN === null) return <p data-part="log-note">這一輪沒有存執行紀錄</p>;
   if (state === null || state.phase === "loading") return <p data-part="log-note" role="status">讀取中</p>;

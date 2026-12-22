@@ -546,6 +546,11 @@ describe("seed-verify", () => {
     await failsWith(dropIssues([9115]), "沒有「待裁決」這一種");
   });
 
+  // task-stepper-implement 3.1：實作站被退回又做第二輪的任務。拿掉就要失敗。
+  it("實作站被退回又做第二輪的任務拿掉就失敗", async () => {
+    await failsWith(dropIssues([2470]), "實作站被退回又做第二輪的任務沒有");
+  });
+
   // task-severity B2：等級的初始資料。拿掉一種，要失敗並指出缺哪一種。
   const SEV_LABELS = ["sev-normal", "sev-notice", "sev-important", "sev-major"];
   const stripSev = (keep) => (d) => {

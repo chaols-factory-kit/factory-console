@@ -1,14 +1,19 @@
 import { List, Text as MText } from "@mantine/core";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { PullRequest, Task } from "../../../shared/model.ts";
-import type { PullDetail, PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
+import type { PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
+import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { CI_STATE } from "../../detail/PullCard.tsx";
-import { Heading } from "../../heading/Heading.tsx";
+import { BoxIcon, StateDispatchWait, StateRunning, Warn } from "../../icons/index.ts";
+import { Icon } from "../../icons/Icon.tsx";
 import { Text } from "../../Text.tsx";
-import { ResultFold } from "../ResultFold.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
+import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
+import { implementSteps, type ImplementStep } from "./implementSteps.ts";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 import { stationRunning } from "./stationRunning.ts";
+import { DoneRun } from "./Triage.tsx";
+import { waitReason } from "./triageScene.ts";
 import { usePullDetail, type PullDetailCache, type PullDetailState } from "./usePullDetail.ts";
 
 const PR_STATE: Record<PullRequest["state"], string> = { open: "未合併", closed: "已關閉", merged: "已合併" };
@@ -20,6 +25,8 @@ const ERROR_KIND: Record<PullDetailErrorKind, string> = {
   network: "連不上",
   other: "其他原因",
 };
+
+const NO_NOTE = "這一輪沒有寫改了什麼。";
 
 type Slot = { phase: "loading" } | { phase: "failed"; reason: string } | { phase: "result"; result: PullDetailResult | null };
 
@@ -37,7 +44,58 @@ function Unreadable({ kind, reason }: { kind: string; reason: string }): ReactNo
   );
 }
 
-function Detail({ pull, repo, slot }: { pull: PullRequest; repo: string; slot: Slot }): ReactNode {
+function ms(iso: string): number {
+  return Date.parse(iso);
+}
+
+// 第 1 輪：說明全文。第 2 輪起：這一輪時間範圍內最新一則「這一輪改了什麼」，沒有就寫沒有寫。
+function Explain({ pull, step, result }: { pull: PullRequest; step: ImplementStep; result: Extract<PullDetailResult, { status: "ok" }> }): ReactNode {
+  // key 是「輪號-步驟名」（implementSteps）。
+  if (step.key.startsWith("1-")) {
+    return <div data-part="pull-body">{result.body.trim() === "" ? <MText>沒有說明</MText> : <Text pull={pull.number}>{result.body}</Text>}</div>;
+  }
+  const latest = (result.round_notes ?? [])
+    .filter((n) => {
+      const t = ms(n.at);
+      return Number.isFinite(t) && t >= step.from && t < step.to;
+    })
+    .at(-1);
+  return (
+    <div data-part="round-note">
+      {latest === undefined ? <MText>{NO_NOTE}</MText> : <Text pull={pull.number}>{latest.body}</Text>}
+    </div>
+  );
+}
+
+function Files({ pull, repo, files }: { pull: PullRequest; repo: string; files: Extract<PullDetailResult, { status: "ok" }>["files"] }): ReactNode {
+  return (
+    <div data-part="pull-files">
+      {files.length === 0 ? (
+        <MText>沒有改檔案</MText>
+      ) : (
+        <details className="pull-files">
+          <summary>改了 {files.length} 個檔案</summary>
+          <List size="sm" spacing={2} mt={6}>
+            {files.map((f) => (
+              <List.Item key={f.path}>
+                <a
+                  href={`https://github.com/${repo}/pull/${pull.number}/files#diff-${f.anchor}`}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  {f.path}
+                </a>{" "}
+                <span className="pull-add">+{f.additions}</span> <span className="pull-del">-{f.deletions}</span>
+              </List.Item>
+            ))}
+          </List>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Detail({ pull, repo, slot, step }: { pull: PullRequest; repo: string; slot: Slot; step: ImplementStep }): ReactNode {
   if (slot.phase === "loading") return <MText data-state="loading">讀取中</MText>;
   if (slot.phase === "failed") return <Unreadable kind="其他原因" reason={slot.reason} />;
   const r = slot.result;
@@ -45,46 +103,61 @@ function Detail({ pull, repo, slot }: { pull: PullRequest; repo: string; slot: S
   if (r.status === "unreadable") return <Unreadable kind={ERROR_KIND[r.kind]} reason={r.reason} />;
   return (
     <>
-      <div data-part="pull-body">{r.body.trim() === "" ? <MText>沒有說明</MText> : <Text pull={pull.number}>{r.body}</Text>}</div>
-      <div data-part="pull-files">
-        {r.files.length === 0 ? (
-          <MText>沒有改檔案</MText>
-        ) : (
-          <details className="pull-files">
-            <summary>改了 {r.files.length} 個檔案</summary>
-            <List size="sm" spacing={2} mt={6}>
-              {r.files.map((f) => (
-                <List.Item key={f.path}>
-                  <a
-                    href={`https://github.com/${repo}/pull/${pull.number}/files#diff-${f.anchor}`}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    {f.path}
-                  </a>{" "}
-                  <span className="pull-add">+{f.additions}</span> <span className="pull-del">-{f.deletions}</span>
-                </List.Item>
-              ))}
-            </List>
-          </details>
-        )}
-      </div>
+      <Explain pull={pull} step={step} result={r} />
+      <Files pull={pull} repo={repo} files={r.files} />
     </>
   );
 }
 
-// 編號新到舊中，第一個有被退回的 PR 的那一則。
-function returnedOf(pulls: PullRequest[], state: PullDetailState): { number: number; body: string } | null {
-  if (state.phase !== "loaded") return null;
-  for (const p of pulls) {
-    const r = state.response.pulls.find((d): d is PullDetail => d.number === p.number && d.status === "ok");
-    if (r?.change_request) return { number: p.number, body: r.change_request.body };
-  }
-  return null;
+function PullStep({ task, repo, state, step }: { task: Task; repo: string; state: PullDetailState; step: ImplementStep }): ReactNode {
+  const p = task.pulls.find((x) => x.number === step.pull);
+  if (p === undefined) return null;
+  return (
+    <div data-pull={p.number}>
+      <div className="pr-line" data-part="implement-line">
+        <a href={`https://github.com/${repo}/pull/${p.number}`} target="_blank" rel="noreferrer noopener">
+          PR #{p.number}
+        </a>
+        <span>{PR_STATE[p.state]}</span>
+        <span data-field="ci">{CI_STATE[p.ci]}</span>
+      </div>
+      <Detail pull={p} repo={repo} slot={slotOf(state, p.number)} step={step} />
+    </div>
+  );
 }
 
-// 實作：退回原因（有才畫）放最上面；每個 PR（新到舊，只打開最新的）：一行（編號、狀態、CI）、說明全文、最下面收合的檔案清單。
-// 不畫 diff 內容。（specs/task-middle-column/design.md 6.5）
+function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullDetailState, step: ImplementStep): StepSpec {
+  // Stepper 自己會在 key 前面加輪號，這裡先拿掉 implementSteps 帶的輪號。
+  const base = { key: step.key.replace(/^\d+-/, ""), title: step.title, state: step.state };
+  switch (step.title) {
+    case "退回原因":
+      return {
+        ...base,
+        icon: <Icon of={Warn} size={16} />,
+        children: <section data-block="implement-returned" aria-label="退回原因"><Text taskLinks>{step.body ?? ""}</Text></section>,
+      };
+    case "待派工": {
+      const reason = waitReason(task);
+      return {
+        ...base,
+        icon: <Icon of={StateDispatchWait} size={16} />,
+        children: <p data-part="scene-text">待派工{reason === null ? "" : `：${reason}`}</p>,
+      };
+    }
+    case "執行紀錄": {
+      const icon = <Icon of={StateRunning} size={16} />;
+      // 目前這一步在跑：用右欄已經在讀的那一份，不另外請求。失敗與做完的：展開才讀那一輪。
+      // 正在跑的那一步預設展開：看得到現在的動作，不用點。
+      if (step.state === "current" && stationRunning(task, "implement"))
+        return { ...base, icon, defaultOpen: true, children: <StationRunningLog share={share} /> };
+      return { ...base, icon, children: <DoneRun task={task} runN={step.runN ?? null} /> };
+    }
+    case "PR":
+      return { ...base, icon: <Icon of={BoxIcon.實作} size={16} />, children: <PullStep task={task} repo={repo} state={pulls} step={step} /> };
+  }
+}
+
+// 實作站的中欄：照歷史排成一條 stepper，預設只展開最後一步。（specs/task-stepper-implement/design.md 6.3）
 export function Implement({
   task,
   repo,
@@ -96,43 +169,31 @@ export function Implement({
   detailCache: PullDetailCache;
   share?: RunShare | null;
 }): ReactNode {
-  const state = usePullDetail(task.number, detailCache);
-  const pulls = [...task.pulls].sort((a, b) => b.number - a.number);
-  const returned = returnedOf(pulls, state);
+  const pulls = usePullDetail(task.number, detailCache);
+  const list = share?.list;
+  const rows = useMemo<RunRow[]>(() => {
+    if (list === undefined || list.phase !== "loaded" || list.result.status !== "ok") return [];
+    return runRows(list.result.runs, task.line?.stations ?? [])
+      .filter((r) => r.station === "實作")
+      .sort((a, b) => a.n - b.n);
+  }, [list, task]);
+  const { rounds } = useMemo(() => implementSteps(task, rows), [task, rows]);
   const running = stationRunning(task, "implement");
-  const empty = !running && pulls.length === 0 && returned === null;
+
+  if (rounds.length === 0) {
+    return (
+      <div className="station-panel-body" data-station-panel="implement">
+        {running ? <StationRunningLog share={share} /> : <MText data-part="station-empty">還沒有東西可看</MText>}
+      </div>
+    );
+  }
+  const specs: RoundSpec[] = rounds.map((r) => ({
+    n: r.n,
+    steps: r.steps.map((s) => stepSpec(task, repo, share, pulls, s)),
+  }));
   return (
     <div className="station-panel-body" data-station-panel="implement">
-      {running ? <StationRunningLog share={share} /> : null}
-      {returned === null ? null : (
-        <section data-block="implement-returned" aria-label="退回原因">
-          <Heading title="退回原因" sub={`PR #${returned.number}`} help="風險說明" />
-          {returned.body.trim() === "" ? <MText>被退回過，沒有寫原因</MText> : <Text pull={returned.number}>{returned.body}</Text>}
-        </section>
-      )}
-      {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
-      {pulls.length === 0 ? null : (
-        <section data-block="implement-pull" aria-label="PR">
-          <ResultFold
-            items={pulls.map((p) => ({
-              key: String(p.number),
-              summary: `PR #${p.number}`,
-              body: (
-                <div data-pull={p.number}>
-                  <div className="pr-line" data-part="implement-line">
-                    <a href={`https://github.com/${repo}/pull/${p.number}`} target="_blank" rel="noreferrer noopener">
-                      PR #{p.number}
-                    </a>
-                    <span>{PR_STATE[p.state]}</span>
-                    <span data-field="ci">{CI_STATE[p.ci]}</span>
-                  </div>
-                  <Detail pull={p} repo={repo} slot={slotOf(state, p.number)} />
-                </div>
-              ),
-            }))}
-          />
-        </section>
-      )}
+      <Stepper rounds={specs} />
     </div>
   );
 }
