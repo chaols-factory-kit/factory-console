@@ -18,8 +18,8 @@
   - _Requirements: 4.1, 4.3, 4.4, 4.5_
   - _Boundary: 增量任務清單_
 
-- [ ] 2. 開著的先讀走過的路
-- [ ] 2.1 `load.ts` 先讀開著的
+- [x] 2. 開著的先讀走過的路
+- [x] 2.1 `load.ts` 先讀開著的
   - `run()` 先呼叫 `reader.listOpenTasks()` 並立刻對結果 `readTimelines`；同時照舊 `listTasks()`，完成後只讀還沒讀的已關任務，依完整清單順序合併；`timeline` 兩批共用一個計數，total 是完整清單的數
   - `ready` 等兩批都讀完，步驟與文字不變；任一批失敗送 `timeline` 的 fail，原文
   - 可觀察完成狀態：`load.test.ts` 顯示 (a) 假的 `listTasks` 刻意慢時，開著那幾筆的走過的路在它完成之前就開始讀 (b) 兩批都讀完才送 `ready` (c) 事件的步驟與文字跟修前一樣 (d) 開著那批失敗時送 `timeline` 的 fail，原文 (e) `noMajor` 的篩選仍套在開著那批
