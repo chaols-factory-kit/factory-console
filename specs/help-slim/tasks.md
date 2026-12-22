@@ -20,15 +20,15 @@
   - _Boundary: 15 區換成純文字_
 - 驗證站證據：seed 模式，不需要特殊情境。開 `#/task/112`，點「經過」「PR」「目前」旁的問號，視窗只有一段最多兩句的字，沒有小標題與「想了解更多」連結。實作站的完成狀態是上面的測試
 
-- [ ] 2. 8 區拿掉問號
-- [ ] 2.1 `Heading` 的 `help` 改選填，7 個畫面檔拿掉問號
+- [x] 2. 8 區拿掉問號
+- [x] 2.1 `Heading` 的 `help` 改選填，7 個畫面檔拿掉問號
   - `src/web/heading/Heading.tsx`：`help` 改選填；沒給就不畫 `HelpButton`；檔頭註解的「help 必填」改掉
   - 拿掉問號：`TaskSummary.tsx`（摘要）、`Timeline.tsx`（標籤紀錄）、`TaskBody.tsx`（描述）、`Relations.tsx`（相關）、`FactoryPanel.tsx`（專有名詞）、`decide/Header.tsx`（決定頁頭）、`MobileHome.tsx`（手機首頁，連同只裝它的空 `heading-row`）、`MobileSpec.tsx`（手機規格，`heading-row` 留著）
   - 其他區的問號與 `HelpPop`、`InfoRail` 的 `helpKey` 不動
   - 可觀察完成狀態：`Heading` 沒給 `help` 時渲染結果沒有問號按鈕、給了仍然有；這 8 個畫面渲染結果標題旁都沒有問號按鈕；前端原始碼已不再有這 8 個名字當 `help=` 或 `block=` 的字面值；原本斷言這 8 區問號存在的測試已改成不存在
   - _Requirements: 2.1, 3.4_
   - _Boundary: 8 區拿掉問號_
-- [ ] 2.2 `CONTEXT.md` 刪 8 條，名單與覆蓋測試跟著改
+- [x] 2.2 `CONTEXT.md` 刪 8 條，名單與覆蓋測試跟著改
   - 刪摘要、標籤紀錄、描述、相關、專有名詞、決定頁頭、手機首頁、手機規格 8 條；學習順序一個字不動
   - `src/shared/blockHelpParse.test.ts`：區塊名單改成剩下的 21 條
   - `src/web/help/coverage.test.ts`：加一條，8 個名字前端都不再用、`CONTEXT.md` 也不再有

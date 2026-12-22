@@ -12,7 +12,6 @@ import { pageLoadUrl } from "../load/pageLoadUrl.ts";
 import { usePageLoad } from "../load/usePageLoad.ts";
 import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
-import { HelpButton } from "../help/HelpButton.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SpecBar } from "../task/stations/SpecBar.tsx";
 import { RelationsNoticeContext, useRelationsNotice, type RelationsNotice } from "../relations/RelationsNoticeContext.ts";
@@ -212,7 +211,6 @@ export function MobileSpec({
     <header className="m-spec-head">
       <div className="heading-row">
         <h2>{feature.issue === null ? feature.name : `#${feature.issue}　${task?.title ?? "找不到來源任務"}`}</h2>
-        <HelpButton block="手機規格" />
       </div>
       {states === null ? (
         <p role="alert">讀不到三道的狀態</p>
