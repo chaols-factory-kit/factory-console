@@ -353,7 +353,10 @@ describe("執行紀錄的請求預算（第 4 塊）", () => {
     ]);
     const all = JSON.stringify(counts);
     expect(counts[RUNS] ?? 0, all).toBe(1);
-    for (const n of [1, 2, 3]) expect(counts[recordPath(n)] ?? 0, `第 ${n} 輪。${all}`).toBe(1);
+    // 第 3 輪是實作站最新的一輪，而這筆任務沒有 PR：實作站的中欄預設把它展開（station-run-keep 第 9 條）。
+    // 步驟序列進實作站兩次，每次重掛讀一次，加上開那一輪的頁面讀一次。
+    for (const n of [1, 2]) expect(counts[recordPath(n)] ?? 0, `第 ${n} 輪。${all}`).toBe(1);
+    expect(counts[recordPath(3)] ?? 0, `第 3 輪。${all}`).toBe(3);
     // 沒開過的輪（第 4 輪是正在跑的，由右欄讀）。
     expect(records(counts).sort(), all).toEqual([recordPath(1), recordPath(2), recordPath(3), recordPath(4)]);
   });

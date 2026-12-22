@@ -13,12 +13,30 @@ import { resultText, type RunShare } from "./RunRail.tsx";
 // 中欄「這一站跑過的輪」：一輪一行，預設縮起來，點了展開。唯讀：按鈕只切本地狀態。
 // 清單用右欄已經讀到的 share.list，不另外請求；展開才讀那一輪的紀錄。
 // （specs/station-run-keep design 6.2）
-export function KeptRuns({ task, station, share }: { task: Task; station: StationKey; share: RunShare | null }): ReactNode {
+// openLatest：清單第一次讀到時把最新一輪展開，只做一次；廠主收起後清單重讀不再打開。
+export function KeptRuns({
+  task,
+  station,
+  share,
+  openLatest = false,
+}: {
+  task: Task;
+  station: StationKey;
+  share: RunShare | null;
+  openLatest?: boolean;
+}): ReactNode {
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
+  const [seeded, setSeeded] = useState(false);
   const list = share === null ? null : share.list;
   const runs = list !== null && list.phase === "loaded" && list.result.status === "ok" ? list.result.runs : null;
   const stations = task.line?.stations;
   const rows = useMemo(() => (runs === null ? [] : keptRows(runRows(runs, stations ?? []), station)), [runs, stations, station]);
+
+  const first = rows[0];
+  if (openLatest && !seeded && first !== undefined) {
+    setSeeded(true);
+    setOpen(new Set([first.n]));
+  }
 
   let body: ReactNode;
   if (list === null || list.phase === "loading") body = <p role="status">讀取中</p>;

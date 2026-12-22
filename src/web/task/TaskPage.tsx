@@ -22,6 +22,7 @@ import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
 import { DecidedBlock } from "./stations/DecidedBlock.tsx";
 import { KeptRuns } from "./run/KeptRuns.tsx";
+import { stationEmpty } from "./stations/stationEmpty.ts";
 import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
@@ -471,7 +472,8 @@ function Panel({
     );
   }
   // 這一站跑過的輪：原本內容與 DecidedBlock 之後、dock 之前。父任務（byChildren）上面已經先回傳，不放。
-  const kept = <KeptRuns key={`${task.number}-${station}`} task={task} station={station} share={share} />;
+  const openLatest = (station === "implement" || station === "review" || station === "verify") && stationEmpty(task, station);
+  const kept = <KeptRuns key={`${task.number}-${station}`} task={task} station={station} share={share} openLatest={openLatest} />;
   if (station === "triage" || station === "implement" || station === "ship") {
     const box = task.place?.box ?? null;
     const asksInTriage = box === "待補充" || box === "待裁決";
