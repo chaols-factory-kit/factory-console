@@ -221,6 +221,7 @@ const READERS: Record<string, string> = {
   "task/run/KeptRuns.tsx": "只對完整版：掛在任務頁中間，同 TaskPage；line 缺時當沒有站，輪的「跑多久」配不到寫「沒有」，不丟錯",
   "task/taskKind.ts": "只對完整版：任務種類，來自任務頁的 task；line 缺時當沒有走過任何站，不丟錯",
   "task/steps.ts":"只對完整版：左欄的步驟，來自任務頁的 task；find 得 undefined 或 trace 是 null 時當沒有失敗，不丟錯",
+  "task/stations/Review.tsx": "只對完整版：掛在任務頁的審查站，同 TaskPage；line 缺時當沒有輪列，不丟錯",
   "task/stations/Ship.tsx": "只對完整版：掛在任務頁的上線站，同 TaskPage；find 得 undefined 時寫還沒上線，不丟錯",
   "task/stations/shipSteps.ts": "只對完整版：上線站的步驟，同 task/stations/Ship.tsx；find 得 undefined 或還沒走到上線站時回空的輪，不丟錯",
   "task/stations/triageScene.ts": "只對完整版：分辨站中欄的情境判斷，同 task/stations/Triage.tsx；find 得 undefined 時當沒有路線說明，不丟錯",
