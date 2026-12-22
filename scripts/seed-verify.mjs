@@ -2037,8 +2037,67 @@ const waitingCases = [];
   }
 }
 
+// task-full-history 1.3：完整歷史的初始資料。比對從 seed/ 讀，不寫死筆數。
+// 要有一筆任務：五種來源都有、某一天事件超過 20 列、時間線有一句超過 200 字、有一輪結果是失敗。
+const HISTORY_DAY_MIN = 20;
+const HISTORY_LONG_CHARS = 200;
+const fullHistoryCases = [];
+{
+  const timelineDir = join(seed, "timeline");
+  const files = existsSync(timelineDir) ? readdirSync(timelineDir).filter((n) => /^\d+\.json$/.test(n)) : [];
+  need(files.length > 0, "seed/timeline/ 沒有任何一筆任務的時間線（<編號>.json）");
+  const results = [];
+  for (const f of files) {
+    const n = Number(f.slice(0, -5));
+    const issue = allIssues.find((i) => i.number === n && i.hidden_until === undefined);
+    if (issue === undefined) {
+      need(false, `seed/timeline/${f} 的任務 #${n} 不在 seed/issues.json 裡`);
+      continue;
+    }
+    let events;
+    try {
+      events = JSON.parse(readFileSync(join(timelineDir, f), "utf8"));
+    } catch {
+      need(false, `seed/timeline/${f} 不是合法的 JSON`);
+      continue;
+    }
+    const longSentence = Array.isArray(events) && events.some((e) => e?.type === "commented" && Array.from(String(e.body)).length > HISTORY_LONG_CHARS);
+    // 五種來源各自從 seed/ 的原始檔判斷有沒有。實際合成由 src/server/routes.history.test.ts 驗。
+    const list = Array.isArray(events) ? events : [];
+    const comments = list.filter((e) => e?.type === "commented");
+    const firstLineOf = (e) => String(e.body).split("\n")[0];
+    const runs = Array.isArray(readOptional("run-logs/index.json")[n]) ? readOptional("run-logs/index.json")[n] : [];
+    const myPulls = pulls.filter((p) => p.branch === `task/${n}`);
+    const perDay = new Map();
+    for (const e of list) if (typeof e?.at === "string") perDay.set(e.at.slice(0, 10), (perDay.get(e.at.slice(0, 10)) ?? 0) + 1);
+    results.push({
+      all:
+        list.some((e) => e?.type === "labeled") &&
+        comments.some((e) => firstLineOf(e).includes("核准") && !firstLineOf(e).includes("請核准")) &&
+        comments.some((e) => firstLineOf(e) === "派工：autopilot 沒有合併這一筆，等你。") &&
+        myPulls.some((p) => p.comments.length > 0) &&
+        runs.length > 0,
+      busyDay: Math.max(0, ...perDay.values()) > HISTORY_DAY_MIN,
+      longSentence,
+      failedRun: runs.some((r) => r.result === "failure"),
+    });
+  }
+  const cases = [
+    ["五種來源都有", "all"],
+    [`某一天事件超過 ${HISTORY_DAY_MIN} 列`, "busyDay"],
+    [`有一句超過 ${HISTORY_LONG_CHARS} 字`, "longSentence"],
+    ["有一輪結果是失敗", "failedRun"],
+  ];
+  for (const [name, key] of cases) {
+    const ok = results.some((r) => r[key]);
+    need(ok, `完整歷史的初始資料沒有「${name}」這一種（seed/timeline/<編號>.json）`);
+    if (ok) fullHistoryCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`完整歷史的初始資料 ${fullHistoryCases.length} 種各至少一筆：${fullHistoryCases.join("、")}。`);
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
   report.push(`更新日誌的排序與標籤 ${updateLogOrderCases.length} 種各至少一個：`);
