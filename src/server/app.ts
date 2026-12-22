@@ -187,7 +187,7 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.runs ? { dirs: opts.runs } : {}),
   });
-  registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source });
+  registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
   registerTaskLoadRoutes(app, { reader: opts.reader, line: opts.line, source: opts.source });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });
   registerSpecsLoadRoutes(app, {

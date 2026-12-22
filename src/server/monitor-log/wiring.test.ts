@@ -1,9 +1,14 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
+import { loadDispatchTable } from "../line/table.ts";
+import { createSeedSource } from "../source/seed.ts";
+import { checkLine, LOAD_TIMING_PATH } from "./record.ts";
 import { createMonitorLogWriter } from "./writer.ts";
+
+const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 
 function opts() {
   return { port: 4870, repo: "a/b", source: "github" as const, hasCredential: () => false, webRoot: "/nonexistent" };
@@ -28,6 +33,33 @@ describe("接進 app", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ path: "/api/health", status: 200 });
     expect(rows[1]!.status).toBe(403);
+  });
+});
+
+describe("接進 app：打開控制台的用時行", () => {
+  it("日誌不含任務內容或 ETag，一般行仍是四個欄位，用時行六個", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mlog-"));
+    const file = join(dir, "m", "console.jsonl");
+    const app = createApp({
+      ...opts(),
+      source: "seed" as const,
+      reader: createSeedSource(join(ROOT, "seed")),
+      line: { table: loadDispatchTable(ROOT), account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+      monitorLog: createMonitorLogWriter({ file, retentionDays: 30, now: () => Date.now() }),
+    });
+    const res = await app.request("http://127.0.0.1:4870/api/load", { headers: { host: "127.0.0.1:4870" } });
+    await res.text();
+    const raw = readFileSync(file, "utf8").trim().split("\n");
+    const rows = raw.map((l) => JSON.parse(l) as Record<string, unknown>);
+    const timing = rows.filter((r) => r.path === LOAD_TIMING_PATH);
+    const general = rows.filter((r) => r.path !== LOAD_TIMING_PATH);
+    expect(timing).toHaveLength(1);
+    expect(Object.keys(timing[0]!).sort()).toEqual(["assemble_ms", "kind", "path", "queue_ms", "status", "t"]);
+    expect(general.length).toBeGreaterThan(0);
+    for (const g of general) expect(Object.keys(g).sort()).toEqual(["kind", "path", "status", "t"]);
+    for (const l of raw) expect(checkLine(JSON.parse(l))).not.toBeUndefined();
+    const text = raw.join("\n");
+    expect(text).not.toMatch(/etag|title|body|labels/i);
   });
 });
 

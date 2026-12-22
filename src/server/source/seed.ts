@@ -49,6 +49,9 @@ export function failSeedQueue(reader: ReadSource): ReadSource {
     async getQueueTrail() {
       return { status: "unreadable", reason };
     },
+    async getMergeGroupRuns() {
+      return [];
+    },
   };
 }
 
@@ -237,6 +240,9 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async getMergeQueue() {
       const f = queueFile();
       return f ? { status: "ok", entries: copyOut(f.entries ?? []) } : { status: "off" };
+    },
+    async getMergeGroupRuns() {
+      return [];
     },
     async getQueueTrail(pull) {
       const events = copyOut(queueFile()?.trails?.[String(pull)] ?? []);
