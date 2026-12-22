@@ -2096,6 +2096,36 @@
   font-weight: 600;
   color: var(--mantine-color-dimmed);
 }
+.info-rail {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.info-muted {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+.info-bold {
+  font-size: 14px;
+  font-weight: 600;
+}
+.info-one {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.info-two {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow: hidden;
+}
+.info-nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .info-rail > section + section {
   margin-top: 12px;
   padding-top: 12px;
@@ -5504,4 +5534,48 @@ svg.tabler-icon {
 }
 .choice-question label {
   overflow-wrap: anywhere;
+}
+
+/* 各站中欄「決定過的」：站內容之後、決定按鈕之前。 */
+.decided-block {
+  margin-block: 16px;
+}
+.decided-title {
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--mantine-color-dimmed);
+}
+.decided-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.decided-item {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.decided-meta {
+  color: var(--mantine-color-dimmed);
+}
+.decided-time {
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.decided-result {
+  overflow-wrap: anywhere;
+}
+.decided-item[data-flash] {
+  animation: decided-flash 1.5s ease-out;
+}
+@keyframes decided-flash {
+  from {
+    background: var(--mantine-color-yellow-light);
+  }
+  to {
+    background: transparent;
+  }
 }
