@@ -1,6 +1,6 @@
 import { Octokit } from "octokit";
 import type { QueueEvent, QueueState, QueueTrail } from "../../shared/queue.ts";
-import { classifyPullError, pullFileAnchor, type PullDetailResult } from "../../shared/pull-detail.ts";
+import { classifyPullError, isRoundNote, pullFileAnchor, type PullDetailResult } from "../../shared/pull-detail.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
@@ -696,11 +696,16 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     // 一個 PR 的細節：說明、檔案清單（分頁）、review 清單（分頁）。三讀只讀不寫，有一個失敗整個回 unreadable。
     async getPullDetail(pull: number): Promise<PullDetailResult> {
       try {
-        const [p, files, reviews] = await Promise.all([
+        const [p, files, reviews, comments] = await Promise.all([
           get("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: pull }) as Promise<Json>,
           getPaged("GET /repos/{owner}/{repo}/pulls/{pull_number}/files", { pull_number: pull }),
           getPaged("GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews", { pull_number: pull }),
+          getPaged("GET /repos/{owner}/{repo}/issues/{issue_number}/comments", { issue_number: pull }),
         ]);
+        const round_notes = comments
+          .filter((c) => typeof c.body === "string" && isRoundNote(c.body))
+          .map((c) => ({ body: String(c.body), at: String(c.created_at ?? "") }))
+          .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
         let latest: { body: string; at: string } | null = null;
         for (const r of reviews) {
           if (r.state !== "CHANGES_REQUESTED") continue;
@@ -718,6 +723,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
             anchor: pullFileAnchor(String(f.filename)),
           })),
           change_request: latest,
+          round_notes,
         };
       } catch (e) {
         return { number: pull, status: "unreadable", kind: classifyPullError(e), reason: errText(e) };

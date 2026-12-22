@@ -16,7 +16,7 @@ const pull = (number: number, task: number): PullInfo => ({
   number, title: "", body: "", branch: `task/${task}`, state: "open", head_sha: "abc1234", ci: "success", reviews: [], comments: [],
 });
 
-const ok = (n: number, body: string): PullDetailResult => ({ number: n, status: "ok", body, files: [], change_request: null });
+const ok = (n: number, body: string): PullDetailResult => ({ number: n, status: "ok", body, files: [], change_request: null, round_notes: [] });
 
 function make(opts: {
   pulls: PullInfo[];
@@ -103,7 +103,7 @@ describe("GET /api/tasks/:number/pull-detail", () => {
     const app = make({
       pulls: [pull(11, 30)],
       detail: async (n) => ({
-        number: n, status: "ok", body: "獨特說明內文XYZ", change_request: null,
+        number: n, status: "ok", body: "獨特說明內文XYZ", change_request: null, round_notes: [],
         files: [{ path: "src/獨特檔名ABC.ts", additions: 1, deletions: 0, anchor: "a" }],
       }),
     });
