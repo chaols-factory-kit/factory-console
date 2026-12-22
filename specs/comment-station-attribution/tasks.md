@@ -1,7 +1,7 @@
 # 實作任務 — comment-station-attribution
 
-- [ ] 1. B1 歸站規則
-- [ ] 1.1 `attributeComments` 加註記、期間、內文 skill 三種判斷
+- [x] 1. B1 歸站規則
+- [x] 1.1 `attributeComments` 加註記、期間、內文 skill 三種判斷
   - 在 `comments.ts` 加 `StationPeriod`、`PERIOD_GRACE_MS`（30 秒），`attributeComments` 加第五個參數 `periods`，預設 `[]`
   - 判斷順序：PR 標題規則、註記、期間、內文 skill、標籤時間
   - 只認設定帳號寫的留言；`account` 為 null 時第 1、2 層全跳過
