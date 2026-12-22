@@ -7,6 +7,8 @@ import type { Console, LoadEvent, LoadKey, RelationsResponse, Task } from "../..
 import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
 import type { RoundRead, TraceIndex } from "../local/traces.ts";
+import { LOAD_TIMING_PATH, type MonitorLogLine } from "../monitor-log/record.ts";
+import type { MonitorLogWriter } from "../monitor-log/writer.ts";
 import { createSeedSource } from "../source/seed.ts";
 import type { IssueRef, PullInfo, RawRelations, ReadSource, SpecFile } from "../source/types.ts";
 
@@ -82,7 +84,12 @@ function fakeReader(f: Fake = {}): ReadSource {
   } as ReadSource;
 }
 
-function make(reader: ReadSource | undefined, withLine = true, traces: () => TraceIndex = () => ({ get: () => [] })) {
+function make(
+  reader: ReadSource | undefined,
+  withLine = true,
+  traces: () => TraceIndex = () => ({ get: () => [] }),
+  monitorLog?: MonitorLogWriter,
+) {
   return createApp({
     port: PORT,
     repo: "a/b",
@@ -91,6 +98,7 @@ function make(reader: ReadSource | undefined, withLine = true, traces: () => Tra
     webRoot: "/nonexistent",
     now: () => "2026-02-01T00:00:00Z",
     reader,
+    ...(monitorLog ? { monitorLog } : {}),
     ...(withLine
       ? { line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces } }
       : {}),
@@ -608,6 +616,70 @@ describe("GET /api/load：合併佇列早一步讀", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+});
+
+describe("GET /api/load：用時行", () => {
+  const capture = () => {
+    const lines: MonitorLogLine[] = [];
+    return { lines, writer: { write: (l: MonitorLogLine) => void lines.push(l) } as MonitorLogWriter };
+  };
+  const timingLines = (ls: MonitorLogLine[]) => ls.filter((l) => l.path === LOAD_TIMING_PATH);
+
+  it("打開一次後日誌多一行用時行，兩個欄位是非負整數", async () => {
+    const { lines, writer } = capture();
+    await events(make(fakeReader(), true, undefined, writer));
+    const t = timingLines(lines);
+    expect(t).toHaveLength(1);
+    const row = t[0] as unknown as Record<string, unknown>;
+    expect(Object.keys(row).sort()).toEqual(["assemble_ms", "kind", "path", "queue_ms", "status", "t"]);
+    for (const k of ["queue_ms", "assemble_ms"]) {
+      expect(Number.isInteger(row[k])).toBe(true);
+      expect(row[k] as number).toBeGreaterThanOrEqual(0);
+    }
+    expect(row.status).toBe(200);
+    expect(row.kind).toBe("");
+  });
+
+  it("queue_ms 量的是合併佇列自己讀了多久", async () => {
+    const { lines, writer } = capture();
+    const reader = {
+      ...fakeReader(),
+      getMergeQueue: async () => {
+        await sleep(80);
+        return { status: "ok", entries: [] };
+      },
+    } as unknown as ReadSource;
+    await events(make(reader, true, undefined, writer));
+    const row = timingLines(lines)[0] as unknown as { queue_ms: number };
+    expect(row.queue_ms).toBeGreaterThanOrEqual(70);
+  });
+
+  it("組任務丟例外時也寫一行，assemble_ms 仍是非負整數", async () => {
+    const { lines, writer } = capture();
+    const boom = () => ({
+      get: () => {
+        throw new Error("組不起來");
+      },
+    });
+    const evs = await events(make(fakeReader({ tasks: [issue(1)] }), true, boom, writer));
+    expect(evs.some((e) => e.type === "fail" && e.key === "tasks")).toBe(true);
+    const t = timingLines(lines);
+    expect(t).toHaveLength(1);
+    expect(Number.isInteger((t[0] as unknown as { assemble_ms: number }).assemble_ms)).toBe(true);
+  });
+
+  it("沒有寫入器就不寫，也不報錯", async () => {
+    const evs = await events(make(fakeReader()));
+    expect(idx(evs, "ready")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("日誌裡沒有任務內容", async () => {
+    const { lines, writer } = capture();
+    await events(make(fakeReader({ tasks: [issue(7)] }), true, undefined, writer));
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain("title");
+    expect(text).not.toContain("etag");
   });
 });
 
