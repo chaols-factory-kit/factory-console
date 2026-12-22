@@ -6,7 +6,6 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import { SEVERITY } from "../../shared/severity.ts";
 import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
-import { Heading } from "../heading/Heading.tsx";
 import { Blocked } from "../relations/Blocked.tsx";
 import { Children } from "../relations/Children.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
@@ -53,7 +52,7 @@ function PullRow({ task, pull, cache }: { task: Task; pull: PullRequest; cache: 
 function Block({ name, title, children }: { name: string; title: string; children: ReactNode }): ReactNode {
   return (
     <section data-info={name} aria-label={title}>
-      <Heading title={title} sub="" help={title} />
+      <h3 className="info-title">{title}</h3>
       {children}
     </section>
   );
