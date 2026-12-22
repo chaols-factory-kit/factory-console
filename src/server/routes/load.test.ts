@@ -258,6 +258,101 @@ describe("GET /api/load：失敗", () => {
   });
 });
 
+describe("GET /api/load：開著的先讀走過的路", () => {
+  const closed = (n: number): IssueRef => ({ ...issue(n), state: "closed" });
+  // 任務 1、3 開著，2、4 已關。完整清單依這個順序。
+  const mixed = [issue(1), closed(2), issue(3), closed(4)];
+
+  // 記下時間線讀的順序，與 listTasks 完成的時間點。
+  function tracked(opts: { listDelay?: number; failOpen?: boolean; failTimelineFor?: number; tasks?: IssueRef[] } = {}) {
+    const log: string[] = [];
+    const tasks = opts.tasks ?? mixed;
+    const base = fakeReader({ tasks });
+    const reader = {
+      ...base,
+      listTasks: async () => {
+        await sleep(opts.listDelay ?? 0);
+        log.push("listTasks done");
+        return tasks;
+      },
+      listOpenTasks: async () => {
+        if (opts.failOpen) throw new Error("開著的讀不到");
+        return tasks.filter((t) => t.state === "open");
+      },
+      getTimeline: async (n: number) => {
+        log.push(`timeline ${n}`);
+        if (n === opts.failTimelineFor) throw new Error(`時間線 ${n} 壞了`);
+        return [];
+      },
+    } as ReadSource;
+    return { reader, log };
+  }
+
+  it("listTasks 慢：開著那幾筆的走過的路在它完成之前就開始讀，已關的在它之後才讀", async () => {
+    const { reader, log } = tracked({ listDelay: 80 });
+    await events(make(reader));
+    const done = log.indexOf("listTasks done");
+    expect(log.indexOf("timeline 1")).toBeLessThan(done);
+    expect(log.indexOf("timeline 3")).toBeLessThan(done);
+    expect(log.indexOf("timeline 2")).toBeGreaterThan(done);
+    expect(log.indexOf("timeline 4")).toBeGreaterThan(done);
+    // 開著的只讀一次
+    expect(log.filter((l) => l === "timeline 1")).toHaveLength(1);
+  });
+
+  it("兩批都讀完才送 ready；timeline done 的筆數是完整清單", async () => {
+    const evs = await events(make(tracked({ listDelay: 40 }).reader));
+    expect(evs).toContainEqual({ type: "done", key: "timeline", total: 4 });
+    expect(idx(evs, "done", "timeline")).toBeLessThan(idx(evs, "ready"));
+  });
+
+  it("共用一個計數：total 是完整清單的數，done 只增不減，最後一次是 (4, 4)", async () => {
+    const evs = await events(make(tracked({ listDelay: 40 }).reader));
+    const counts = evs.filter((e) => e.type === "count" && e.key === "timeline") as Extract<LoadEvent, { type: "count" }>[];
+    expect(counts[counts.length - 1]).toEqual({ type: "count", key: "timeline", done: 4, total: 4 });
+    for (let k = 1; k < counts.length; k++) expect(counts[k]!.done).toBeGreaterThanOrEqual(counts[k - 1]!.done);
+  });
+
+  it("步驟與順序跟修前一樣：timeline 在 tasks done 之後才 run，ready 內容依完整清單的順序", async () => {
+    const evs = await events(make(tracked({ listDelay: 40 }).reader));
+    expect(idx(evs, "run", "timeline")).toBeGreaterThan(idx(evs, "done", "tasks"));
+    const ready = evs.find((e) => e.type === "ready");
+    expect(ready?.type === "ready" && ready.tasks.map((t) => t.number)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("開著那批的時間線失敗：timeline 的 fail，原文，沒有 ready", async () => {
+    const evs = await events(make(tracked({ listDelay: 40, failTimelineFor: 3 }).reader));
+    expect(evs).toContainEqual({ type: "fail", key: "timeline", reason: "時間線 3 壞了" });
+    expect(idx(evs, "ready")).toBe(-1);
+  });
+
+  it("listOpenTasks 失敗：timeline 的 fail，原文，沒有 ready", async () => {
+    const evs = await events(make(tracked({ failOpen: true }).reader));
+    expect(evs).toContainEqual({ type: "fail", key: "timeline", reason: "開著的讀不到" });
+    expect(idx(evs, "ready")).toBe(-1);
+  });
+
+  it("已關那批的時間線失敗：同樣是 timeline 的 fail", async () => {
+    const evs = await events(make(tracked({ failTimelineFor: 2 }).reader));
+    expect(evs).toContainEqual({ type: "fail", key: "timeline", reason: "時間線 2 壞了" });
+    expect(idx(evs, "ready")).toBe(-1);
+  });
+
+  it("noMajor 的篩選也套在開著那批：重大的開著任務不讀走過的路", async () => {
+    const major: IssueRef = { ...issue(3), labels: ["fac-sev-major"] };
+    const { reader, log } = tracked({ tasks: [issue(1), closed(2), major, closed(4)] });
+    const res = await call(make(reader), "/api/load?seed-severity=no-major");
+    const evs = (await res.text())
+      .split("\n")
+      .filter((l) => l !== "")
+      .map((l) => JSON.parse(l) as LoadEvent);
+    expect(log).not.toContain("timeline 3");
+    expect(evs).toContainEqual({ type: "done", key: "timeline", total: 3 });
+    const ready = evs.find((e) => e.type === "ready");
+    expect(ready?.type === "ready" && ready.tasks.map((t) => t.number)).toEqual([1, 2, 4]);
+  });
+});
+
 describe("GET /api/load：先讀與後讀", () => {
   const slowSpecs: ReadSource["listSpecFiles"] = async (onProgress) => {
     await sleep(60);
