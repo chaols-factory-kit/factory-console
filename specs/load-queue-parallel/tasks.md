@@ -1,14 +1,14 @@
 # 實作任務 — load-queue-parallel
 
-- [ ] 1. 執行清單只讀一次
-- [ ] 1.1 讀取來源多一個讀合併組執行清單的方法
+- [x] 1. 執行清單只讀一次
+- [x] 1.1 讀取來源多一個讀合併組執行清單的方法
   - `types.ts` 加 `MergeGroupRun`，`ReadSource` 加選用的 `getMergeGroupRuns`，`getQueueTrail` 加選用的第二個參數 `runs`
   - `github.ts` 實作 `getMergeGroupRuns`（讀不到回空清單，不丟例外）；`getQueueTrail` 有 `runs` 就用它，沒有就自己讀
   - `cached.ts` 透傳；`seed.ts` 兩處讀取來源回空清單，`getQueueTrail` 忽略第二個參數
   - 可觀察完成狀態：`github.queue.test.ts` 顯示 (a) 傳 `runs` 時 `getQueueTrail` 不再打執行清單的請求 (b) 沒傳時照現在讀一次，結果與修前相同 (c) `getMergeGroupRuns` 的請求失敗時回空清單、不丟例外
   - _Requirements: 2.3, 2.4_
   - _Boundary: 執行清單只讀一次_
-- [ ] 1.2 `readQueueInput` 共用一份執行清單
+- [x] 1.2 `readQueueInput` 共用一份執行清單
   - `wanted` 不空才呼叫 `getMergeGroupRuns` 一次，把那個 Promise 傳給每一次 `getQueueTrail`
   - reader 沒有 `getMergeGroupRuns` 就不傳第二個參數
   - 可觀察完成狀態：新增的 `line/queue.test.ts` 顯示 (a) 要讀經過的 PR 為 1、3、10 個時 `getMergeGroupRuns` 都只被呼叫 1 次，超過 1 就紅 (b) 0 個時被呼叫 0 次 (c) 執行清單讀失敗時經過照常、`ci_url` 為空 (d) 共用與不共用兩種做法，逐個 PR 的事件相同
