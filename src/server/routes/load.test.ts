@@ -612,6 +612,100 @@ describe("GET /api/load：重組只看成功的類", () => {
   });
 });
 
+describe("GET /api/load：合併佇列早一步讀", () => {
+  const okQueue = { status: "ok", entries: [] } as unknown as Awaited<ReturnType<ReadSource["getMergeQueue"]>>;
+
+  it("走過的路被拖慢：getMergeQueue 被呼叫的時間早於走過的路完成", async () => {
+    const base = fakeReader({ timelineDelayMs: 150 });
+    let queueAt = 0;
+    let timelineDoneAt = 0;
+    const reader = {
+      ...base,
+      getMergeQueue: async () => {
+        queueAt = Date.now();
+        return okQueue;
+      },
+      getTimeline: async (...a: Parameters<ReadSource["getTimeline"]>) => {
+        const r = await base.getTimeline(...a);
+        timelineDoneAt = Date.now();
+        return r;
+      },
+    } as ReadSource;
+    await events(make(reader));
+    expect(queueAt).toBeGreaterThan(0);
+    expect(timelineDoneAt).toBeGreaterThan(0);
+    expect(queueAt).toBeLessThan(timelineDoneAt);
+  });
+
+  it("ready 的任務內容與合併佇列照舊（任務清單與 /api/tasks 一致）", async () => {
+    const app = make(fakeReader({ timelineDelayMs: 20 }));
+    const evs = await events(app);
+    const ready = evs.find((e) => e.type === "ready");
+    const tasks = (await (await call(app, "/api/tasks")).json()) as { tasks: Task[] };
+    const later = evs.find((e) => e.type === "tasks");
+    expect(later?.type === "tasks" ? later.tasks : ready?.type === "ready" ? ready.tasks : null).toEqual(tasks.tasks);
+  });
+
+  it("合併佇列讀不到：照常送 ready，沒有 fail", async () => {
+    const reader = {
+      ...fakeReader(),
+      getMergeQueue: async () => {
+        throw new Error("讀不到");
+      },
+    } as ReadSource;
+    const evs = await events(make(reader));
+    expect(idx(evs, "ready")).toBeGreaterThanOrEqual(0);
+    expect(evs.some((e) => e.type === "fail")).toBe(false);
+  });
+
+  it("走過的路失敗、合併佇列永不完成：收得到 fail，不多等，沒有未處理的 rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const reader = {
+        ...fakeReader(),
+        getTimeline: async () => {
+          throw new Error("走過的路壞了");
+        },
+        getMergeQueue: () => new Promise<never>(() => {}),
+      } as ReadSource;
+      const t0 = Date.now();
+      const evs = await events(make(reader));
+      expect(Date.now() - t0).toBeLessThan(2000);
+      expect(evs.some((e) => e.type === "fail" && e.key === "timeline")).toBe(true);
+      expect(idx(evs, "ready")).toBe(-1);
+      await sleep(50);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("走過的路失敗、合併佇列也失敗：沒有未處理的 rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const reader = {
+        ...fakeReader(),
+        getTimeline: async () => {
+          await sleep(30);
+          throw new Error("走過的路壞了");
+        },
+        getMergeQueue: async () => {
+          throw new Error("佇列壞了");
+        },
+      } as ReadSource;
+      await events(make(reader));
+      await sleep(50);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});
+
 describe("GET /api/load：內容跟既有三條路由一樣", () => {
   it("ready 的 info 與 tasks、relations 的 body 對得上 /api/console、/api/tasks、/api/relations", async () => {
     const reader = fakeReader({

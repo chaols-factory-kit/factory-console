@@ -15,6 +15,7 @@ import type {
   EvidenceFile,
   GetTaskResult,
   IssueRef,
+  MergeGroupRun,
   OnProgress,
   PullInfo,
   PullMemo,
@@ -446,8 +447,27 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     return out;
   }
 
+  // 合併組的執行清單，一頁。讀不到回空清單，不丟例外。
+  async function readMergeGroupRuns(): Promise<MergeGroupRun[]> {
+    try {
+      const r = (await get("GET /repos/{owner}/{repo}/actions/runs", {
+        event: "merge_group",
+        per_page: PER_PAGE,
+      })) as Json;
+      const runs = (r.workflow_runs ?? []) as Json[];
+      return runs.map((x) => ({
+        branch: String(x.head_branch ?? ""),
+        at: String(x.created_at ?? ""),
+        url: String(x.html_url ?? ""),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
   const source: ReadSource = {
     rateLimit: () => lastRate,
+    getMergeGroupRuns: readMergeGroupRuns,
 
     // 預設分支那一版的一個檔。請求層的條件式請求讓檔沒變時不耗額度（304）。
     async readDefaultBranchFile(path: SettingsPath): Promise<DefaultBranchFile> {
@@ -603,20 +623,17 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     },
 
     // 一個 PR 的經過：時間線事件一次、merge group 的 run 清單一次。run 讀不到只是不連 CI。
-    async getQueueTrail(pull: number): Promise<QueueTrail> {
+    async getQueueTrail(pull: number, sharedRuns?: Promise<MergeGroupRun[]>): Promise<QueueTrail> {
       try {
         const [data, runs] = await Promise.all([
           graphql(QUEUE_TRAIL_QUERY, { owner, repo, n: pull }),
-          get("GET /repos/{owner}/{repo}/actions/runs", { event: "merge_group", per_page: PER_PAGE }).then(
-            (r) => ((r as Json).workflow_runs ?? []) as Json[],
-            () => [] as Json[],
-          ),
+          (sharedRuns ?? readMergeGroupRuns()).catch(() => [] as MergeGroupRun[]),
         ]);
         const nodes = (data.repository?.pullRequest?.timelineItems?.nodes ?? []) as Json[];
         const mark = `/pr-${pull}-`;
         const mine = runs
-          .filter((r) => String(r.head_branch ?? "").includes(mark))
-          .map((r) => ({ at: String(r.created_at ?? ""), url: String(r.html_url ?? "") }))
+          .filter((r) => r.branch.includes(mark))
+          .map((r) => ({ at: r.at, url: r.url }))
           .filter((r) => r.url !== "")
           .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
         const events: QueueEvent[] = nodes
