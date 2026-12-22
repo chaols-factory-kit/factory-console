@@ -477,7 +477,7 @@ describe("header 與外框", () => {
     const left = host.querySelector(".three-col-left");
     const right = host.querySelector('[data-block="info-rail"]');
     expect(left).not.toBeNull();
-    for (const name of ["task", "children", "runs", "decisions", "labels"]) {
+    for (const name of ["task", "children", "runs", "decisions", "history"]) {
       expect(right?.querySelector(`[data-info="${name}"]`), name).not.toBeNull();
     }
     await click(host, "triage");
@@ -890,6 +890,67 @@ describe("左欄 stepper 結構", () => {
       [...d.querySelectorAll('[role="tab"]')].map((e) => ["data-out", "data-link", "data-first", "data-last"].map((a) => e.getAttribute(a) ?? "-"));
     const list = [mk("body", "walked"), mk("triage", "walked"), mk("implement", "running"), mk("review", "ahead", "", false)];
     expect(attrs(render(list, "body"))).toEqual(attrs(render(list, "implement")));
+  });
+});
+
+describe("右欄決定：點了換站並捲到那一筆", () => {
+  const withDecisions = (): Task => {
+    const t = walking("審查", ["分辨", "規格", "實作", "審查"]);
+    t.decisions = [
+      { station: "review", at: "2026-01-01T00:00:00Z", what: "風險說明", result: "看過了", who: "owner" },
+      { station: "triage", at: "2026-01-01T00:01:00Z", what: "分辨", result: "簡單，直接做", who: "auto" },
+    ];
+    return t;
+  };
+  const proto = HTMLElement.prototype as { scrollIntoView?: unknown };
+  afterEach(() => {
+    delete proto.scrollIntoView;
+  });
+
+  it("點一筆分辨站的決定：網址換成分辨站，中欄那一筆帶 data-flash，scrollIntoView 呼叫一次", async () => {
+    const t = withDecisions();
+    const scroll = vi.fn();
+    proto.scrollIntoView = scroll;
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/review`);
+    const rows = host.querySelectorAll<HTMLAnchorElement>("a.decision-row");
+    expect(rows).toHaveLength(2);
+    await act(async () => rows[1]!.click());
+    await act(async () => {});
+    expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
+    const hit = host.querySelector<HTMLElement>(".three-col-mid [data-decision-key]")!;
+    expect(hit.textContent).toContain("簡單，直接做");
+    expect(hit.hasAttribute("data-flash")).toBe(true);
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("點一筆指到走不到的站：畫面留在原站，沒有錯誤，沒有捲動", async () => {
+    const t = withDecisions();
+    t.decisions = [{ station: "ship", at: "2026-01-01T00:00:00Z", what: "上線", result: "決定上線", who: "owner" }];
+    const scroll = vi.fn();
+    proto.scrollIntoView = scroll;
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/review`);
+    const shown = (): string | null => host.querySelector("article[data-station]")!.getAttribute("data-station");
+    const before = shown();
+    await act(async () => host.querySelector<HTMLAnchorElement>("a.decision-row")!.click());
+    await act(async () => {});
+    expect(shown()).toBe(before);
+    expect(scroll).not.toHaveBeenCalled();
+    expect(host.querySelector("[data-flash]")).toBeNull();
+  });
+
+  it("點之前與點之後 fetch 次數相同", async () => {
+    const t = withDecisions();
+    proto.scrollIntoView = vi.fn();
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      calls.push(String(input));
+      return new Response("{}", { status: 404 });
+    });
+    const { host } = await mount(t.number, [t], `#/task/${t.number}/review`);
+    const before = calls.length;
+    await act(async () => host.querySelectorAll<HTMLAnchorElement>("a.decision-row")[1]!.click());
+    await act(async () => {});
+    expect(calls.length).toBe(before);
   });
 });
 

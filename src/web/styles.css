@@ -2079,14 +2079,176 @@
 }
 .three-col-left,
 .three-col-right {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  overflow-y: auto;
   background: var(--mantine-color-default-hover);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 6px;
   padding: 8px;
+}
+.three-col-left {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.info-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+.info-rail {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.info-muted {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+.info-bold {
+  font-size: 14px;
+  font-weight: 600;
+}
+.info-one {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.info-two {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow: hidden;
+}
+.info-nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.info-rail > section + section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+/* 右欄「這筆任務」：欄位名固定寬不換行，值那一側可換行但 chip 不斷開。 */
+.info-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.info-facts .info-row {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+}
+.info-facts dt {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+.info-facts dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.info-facts .chip {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  white-space: nowrap;
+}
+/* 欄位下面的提示：卡住紅框、被擋住橘框。右欄只有這兩個提示的標題用粗體。 */
+.info-note {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--mantine-color-gray-5);
+  border-radius: 0 4px 4px 0;
+  min-width: 0;
+}
+.info-note[data-note="stuck"] {
+  border-left: 3px solid var(--mantine-color-red-6);
+  background: var(--mantine-color-red-light);
+}
+.info-note[data-note="blocked"] {
+  border-left: 3px solid var(--mantine-color-orange-6);
+  background: var(--mantine-color-gray-light);
+}
+.info-note .info-one {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.info-none {
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+}
+.info-sha {
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+.rail-q {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--mantine-color-dimmed);
+  flex: none;
+}
+.rail-q:hover,
+.rail-q[aria-expanded="true"] {
+  background: var(--mantine-color-default-hover);
+}
+.rail-pop {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 2px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.rail-pop p {
+  margin: 0 0 8px;
+  color: var(--mantine-color-dimmed);
+}
+.rail-pop ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.rail-pop li {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: var(--mantine-color-dimmed);
+}
+.rail-pop li b {
+  font-weight: 400;
+  color: var(--mantine-color-text);
+  white-space: nowrap;
+}
+.rail-pop li[data-now="true"] {
+  background: var(--mantine-color-default-hover);
+}
+.rail-pop li[data-now="true"] b {
+  font-weight: 600;
 }
 .three-col-mid {
   min-width: 0;
@@ -2223,6 +2385,7 @@
     bottom: 0;
     width: min(320px, 90vw);
     max-height: none;
+    overflow-y: auto;
     z-index: 10;
     padding: 40px 12px 12px;
     background: var(--mantine-color-body);
@@ -2403,7 +2566,6 @@
 /* 中間欄的閱讀排版（task-reading 第 1 塊）。全部掛在 .three-col-mid 底下，別處的 .text 不變。畫面稿：docs/design/task-three-columns/ */
 .three-col-mid .text {
   max-width: 40em;
-  margin: 0 auto;
   font-size: 17px;
   line-height: 1.9;
 }
@@ -2456,6 +2618,39 @@
 .text blockquote {
   padding: 2px 0 2px 18px;
   border-left: 3px solid var(--mantine-primary-color-filled);
+}
+/* 廠主的引用：名牌列（owner-quote 第 1 塊）。顏色吃主題變數，明暗同一份規則。畫面稿：docs/design/owner-quote/ */
+.text .owner-quote {
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--mantine-color-blue-filled) 45%, var(--mantine-color-default-border));
+  border-radius: 8px;
+  overflow: hidden;
+}
+.text .owner-quote > :not(.owner-quote-who) {
+  margin-left: 14px;
+  margin-right: 14px;
+}
+.text .owner-quote-who {
+  margin: 0 0 8px;
+  padding: 5px 14px;
+  background: var(--mantine-color-blue-light);
+  border-bottom: 1px solid color-mix(in srgb, var(--mantine-color-blue-filled) 25%, transparent);
+  font-size: 0.85em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.text .owner-quote-who::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--mantine-color-blue-filled);
+}
+.text .owner-quote-name {
+  font-weight: 700;
 }
 .text code {
   background: var(--mantine-color-default-hover);
@@ -5376,6 +5571,18 @@ svg.tabler-icon {
 .run-mark {
   font-size: 0.85em;
 }
+.kept-runs {
+  margin-top: 1rem;
+}
+.kept-runs-title {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+.kept-run-body {
+  border: 1px solid var(--mantine-color-default-border);
+  border-top: 0;
+  padding: 0.5rem;
+}
 .run-summary-text {
   margin: 0;
   white-space: pre-wrap;
@@ -5481,15 +5688,107 @@ svg.tabler-icon {
   margin: 8px 0 0;
 }
 
-/* 單選題跟文章的字同寬、水平置中。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
+/* 單選題跟文章的字同寬、靠左對齊標題。最大寬度與 .three-col-mid .text 同一個基準：40 個字 × 17px（單選題自己的字級不同，不能寫 40em）。 */
 .choice-question {
   width: 100%;
   max-width: calc(40 * 17px);
-  margin-inline: auto;
 }
 .choice-question .mantine-Radio-root {
   width: 100%;
 }
 .choice-question label {
   overflow-wrap: anywhere;
+}
+
+/* 各站中欄「決定過的」：站內容之後、決定按鈕之前。 */
+.decided-block {
+  margin-block: 16px;
+}
+.decided-title {
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--mantine-color-dimmed);
+}
+.decided-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.decided-item {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.decided-meta {
+  color: var(--mantine-color-dimmed);
+}
+.decided-time {
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.decided-result {
+  overflow-wrap: anywhere;
+}
+.decided-item[data-flash] {
+  animation: decided-flash 1.5s ease-out;
+}
+/* 右欄決定列：第一行站名、誰與動作、時間；第二行 result 兩行刪節號。不設高度上限與捲軸。 */
+.decision-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.decision-row {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.decision-row:hover,
+.decision-row:focus-visible {
+  background: var(--mantine-color-default-hover);
+}
+.decision-row-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.decision-row-station {
+  flex: none;
+  white-space: nowrap;
+}
+.decision-row-who {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.decision-row-time {
+  flex: none;
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.decision-row-result {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@keyframes decided-flash {
+  from {
+    background: var(--mantine-color-yellow-light);
+  }
+  to {
+    background: transparent;
+  }
 }

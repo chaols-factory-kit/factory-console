@@ -42,6 +42,16 @@ export function runOfSegments(seg: string, k?: string): number | "latest" | "unk
   return /^[1-9]\d{0,8}$/.test(k) ? Number(k) : "unknown";
 }
 
+// 歷史頁網址。
+export function historyHref(number: number): string {
+  return `#/task/${number}/history`;
+}
+
+// 網址 #/task/<編號>/history 的 history 段。後面多帶一段就認不得（回 false，照認不得的站處理）。
+export function historyOfSegments(seg: string, k?: string): boolean {
+  return seg === "history" && k === undefined;
+}
+
 // 還沒接上新畫面之前，TaskPage 只認站：規格四份開規格站，內文開現在的站（null）。
 export function pageStation(s: StepKey | "unknown" | null): StationKey | "unknown" | null {
   return s === "unknown" || s === null ? s : stationOfStep(s);

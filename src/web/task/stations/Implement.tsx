@@ -6,6 +6,9 @@ import { CI_STATE } from "../../detail/PullCard.tsx";
 import { Heading } from "../../heading/Heading.tsx";
 import { Text } from "../../Text.tsx";
 import { ResultFold } from "../ResultFold.tsx";
+import type { RunShare } from "../run/RunRail.tsx";
+import { StationRunningLog } from "./StationRunningLog.tsx";
+import { stationRunning } from "./stationRunning.ts";
 import { usePullDetail, type PullDetailCache, type PullDetailState } from "./usePullDetail.ts";
 
 const PR_STATE: Record<PullRequest["state"], string> = { open: "未合併", closed: "已關閉", merged: "已合併" };
@@ -82,22 +85,34 @@ function returnedOf(pulls: PullRequest[], state: PullDetailState): { number: num
 
 // 實作：退回原因（有才畫）放最上面；每個 PR（新到舊，只打開最新的）：一行（編號、狀態、CI）、說明全文、最下面收合的檔案清單。
 // 不畫 diff 內容。（specs/task-middle-column/design.md 6.5）
-export function Implement({ task, repo, detailCache }: { task: Task; repo: string; detailCache: PullDetailCache }): ReactNode {
+export function Implement({
+  task,
+  repo,
+  detailCache,
+  share = null,
+}: {
+  task: Task;
+  repo: string;
+  detailCache: PullDetailCache;
+  share?: RunShare | null;
+}): ReactNode {
   const state = usePullDetail(task.number, detailCache);
   const pulls = [...task.pulls].sort((a, b) => b.number - a.number);
   const returned = returnedOf(pulls, state);
+  const running = stationRunning(task, "implement");
+  const empty = !running && pulls.length === 0 && returned === null;
   return (
     <div className="station-panel-body" data-station-panel="implement">
+      {running ? <StationRunningLog share={share} /> : null}
       {returned === null ? null : (
         <section data-block="implement-returned" aria-label="退回原因">
           <Heading title="退回原因" sub={`PR #${returned.number}`} help="風險說明" />
           {returned.body.trim() === "" ? <MText>被退回過，沒有寫原因</MText> : <Text pull={returned.number}>{returned.body}</Text>}
         </section>
       )}
-      <section data-block="implement-pull" aria-label="PR">
-        {pulls.length === 0 ? (
-          <MText>還沒有 PR</MText>
-        ) : (
+      {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
+      {pulls.length === 0 ? null : (
+        <section data-block="implement-pull" aria-label="PR">
           <ResultFold
             items={pulls.map((p) => ({
               key: String(p.number),
@@ -116,8 +131,8 @@ export function Implement({ task, repo, detailCache }: { task: Task; repo: strin
               ),
             }))}
           />
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

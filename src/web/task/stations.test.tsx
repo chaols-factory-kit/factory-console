@@ -7,7 +7,9 @@ import type { Held } from "../detail/useQueueTrail.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Implement } from "./stations/Implement.tsx";
+import { Review } from "./stations/Review.tsx";
 import { Ship } from "./stations/Ship.tsx";
+import { Verify } from "./stations/Verify.tsx";
 import { RUNNING_LOG_FALLBACK_AT } from "./stations/runningLog.ts";
 import { Triage } from "./stations/Triage.tsx";
 import { Rounds } from "./Rounds.tsx";
@@ -562,9 +564,19 @@ describe("實作", () => {
     expect(returned.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("沒有 PR 只寫還沒有 PR", async () => {
-    const host = await mountWith([], []);
-    expect(host.textContent).toContain("還沒有 PR");
+  it("沒在跑、沒有 PR：整個 PR 區塊不畫，寫還沒有東西可看", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ pulls: [] })));
+    const host = await mount(
+      <Implement
+        task={makeTask({ pulls: [], place: { box: "實作", state: "queued", since: null } })}
+        repo="o/r"
+        detailCache={{ current: null }}
+      />,
+    );
+    expect(host.textContent).not.toContain("沒有 PR");
+    expect(host.textContent).not.toContain("還沒有 PR");
+    expect(host.querySelector('[data-block="implement-pull"]')).toBeNull();
+    expect(host.querySelector('[data-part="station-empty"]')?.textContent).toBe("還沒有東西可看");
     expect(host.querySelector("details")).toBeNull();
   });
 
@@ -629,6 +641,80 @@ describe("實作", () => {
     const host = await mountWith([pull()], [ok(9)]);
     expect(host.querySelector("pre.diff, [data-part='diff']")).toBeNull();
   });
+});
+
+describe("三站正在跑：中欄最上面放執行紀錄框", () => {
+  const SITES = [
+    { name: "實作", Comp: Implement },
+    { name: "審查", Comp: Review },
+    { name: "驗證", Comp: Verify },
+  ] as const;
+  const taskIn = (name: string, state: "running" | "queued", extra: Record<string, unknown> = {}): Task =>
+    makeTask({
+      line: {
+        current: name,
+        stations: ["分辨", name, "上線"].map((s) => station(s, { current: s === name })),
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+      },
+      place: { box: name, state, since: "2026-01-01T00:00:00Z" },
+      ...extra,
+    });
+  const calls = [{ name: "Read", input: "CONTEXT.md", status: "ok", error: null }];
+  const shareOf = (): never =>
+    ({ list: { phase: "loading" }, live: { n: 1, state: { phase: "loaded", record: { steps: [{ calls, tokens: null, cost_usd: null, cost_approx: true }] } } } }) as never;
+  const mountSite = (Comp: (typeof SITES)[number]["Comp"], task: Task, share: never | null): Promise<HTMLElement> =>
+    mount(<Comp task={task} repo="o/r" detailCache={{ current: null }} share={share} />);
+  const logOf = (host: HTMLElement): Element | null => host.querySelector('[data-block="station-log"]');
+
+  for (const { name, Comp } of SITES) {
+    describe(name, () => {
+      it("正在跑：框在最上面，下面的內容還在", async () => {
+        const host = await mountSite(Comp, taskIn(name, "running", { pulls: [pull()] }), shareOf());
+        const log = logOf(host)!;
+        expect(log).not.toBeNull();
+        expect(log.textContent).toContain("CONTEXT.md");
+        const below = host.querySelector('[data-pull], [data-block="implement-pull"]')!;
+        expect(below).not.toBeNull();
+        expect(log.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
+
+      it("沒在跑（待派工）：沒有框", async () => {
+        const host = await mountSite(Comp, taskIn(name, "queued", { pulls: [pull()] }), shareOf());
+        expect(logOf(host)).toBeNull();
+      });
+
+      it("跑完（live 為 null 而且不是 running）：框消失", async () => {
+        const host = await mountSite(Comp, taskIn(name, "queued", { pulls: [pull()] }), { list: { phase: "loading" }, live: null } as never);
+        expect(logOf(host)).toBeNull();
+      });
+
+      it("沒在跑、沒有 PR：不含「沒有 PR」，寫還沒有東西可看", async () => {
+        const host = await mountSite(Comp, taskIn(name, "queued", { pulls: [] }), null as never);
+        expect(host.textContent).not.toContain("沒有 PR");
+        expect(host.textContent).not.toContain("還沒有 PR");
+        expect(host.querySelector('[data-part="station-empty"]')?.textContent).toBe("還沒有東西可看");
+      });
+
+      it("正在跑、沒有 PR：有框，不寫還沒有東西可看", async () => {
+        const host = await mountSite(Comp, taskIn(name, "running", { pulls: [] }), shareOf());
+        expect(logOf(host)).not.toBeNull();
+        expect(host.querySelector('[data-part="station-empty"]')).toBeNull();
+      });
+
+      it("簡單任務與複雜任務（有無規格）畫面相同", async () => {
+        const a = await mountSite(Comp, taskIn(name, "running", { pulls: [pull()] }), shareOf());
+        // Mantine 每次 mount 產生不同的元件編號，比之前先抹掉。
+        const strip = (h: string): string => h.replace(/mantine-[a-z0-9]{9}\b/g, "mantine-id");
+        const html = strip(a.innerHTML);
+        cleanupTestRoots();
+        document.body.innerHTML = "";
+        const b = await mountSite(Comp, taskIn(name, "running", { pulls: [pull()], spec: { feature: "x" } }), shareOf());
+        expect(strip(b.innerHTML)).toBe(html);
+      });
+    });
+  }
 });
 
 describe("上線", () => {

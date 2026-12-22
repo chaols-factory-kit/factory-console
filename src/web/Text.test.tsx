@@ -189,3 +189,50 @@ describe("Text：lineMarks 原文行標記", () => {
     expect(render(md)).toBe(renderToStaticMarkup(<Text lineMarks={false}>{md}</Text>));
   });
 });
+
+describe("Text：廠主的引用畫名牌列", () => {
+  const owner = "> 選項怎麼長這樣?\n>\n> —— 廠主，2026-12-22 對話";
+  const other = "> 別人的引用";
+
+  it("命中：有名牌列，出現「廠主」與出處，沒有記號行文字，原話還在", () => {
+    const html = render(owner);
+    expect(html).toContain('class="owner-quote"');
+    expect(html).toContain('data-owner="2026-12-22 對話"');
+    expect(html).toMatch(/<div class="owner-quote-who">[^]*廠主[^]*2026-12-22 對話[^]*<\/div>/);
+    expect(html).toContain("選項怎麼長這樣?");
+    expect(html).not.toContain("——");
+    expect(html).not.toContain("廠主，");
+  });
+
+  it("沒命中：仍是單純的 <blockquote>", () => {
+    expect(render(other)).toBe("<div class=\"text\"><blockquote>\n<p>別人的引用</p>\n</blockquote></div>");
+    expect(render("> —— 廠主，只有記號")).not.toContain("owner-quote");
+  });
+
+  it("lineMarks 開關各跑一次，兩種引用都帶 data-src", () => {
+    const on = (m: string): string => renderToStaticMarkup(<Text lineMarks>{m}</Text>);
+    expect(on(owner)).toMatch(/<blockquote[^>]*class="owner-quote"[^>]*data-src="1-3"|<blockquote[^>]*data-src="1-3"[^>]*class="owner-quote"/);
+    expect(on(other)).toContain('<blockquote data-src="1-1">');
+    expect(render(owner)).not.toContain("data-src");
+  });
+
+  it("spec、shortPaths、taskLinks 的組合都畫得出名牌列", () => {
+    for (const props of [{ spec: true }, { shortPaths: true }, { taskLinks: true }, { spec: true, taskLinks: true, shortPaths: true }]) {
+      const html = renderToStaticMarkup(<Text {...props}>{owner}</Text>);
+      expect(html, JSON.stringify(props)).toContain("owner-quote-who");
+    }
+  });
+
+  it("出處含 HTML 標記：當純文字，DOM 裡沒有對應的元素", () => {
+    const html = render("> 話\n>\n> —— 廠主，<script>alert(1)</script><b>粗</b>");
+    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/<b>/i);
+    expect(html).toContain("&lt;b&gt;粗&lt;/b&gt;");
+    expect(html).toContain("owner-quote-who");
+  });
+
+  it("引用以外的內文，輸出與有沒有外掛無關", () => {
+    const md = "# 標題\n\n段落 [連結](#a)\n\n- 項\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+    expect(render(md)).not.toContain("owner-quote");
+  });
+});

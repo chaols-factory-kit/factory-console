@@ -86,6 +86,26 @@ describe("seed-verify", () => {
     expect(await run()).toEqual(inProcess);
   }, 30_000);
 
+  // task-full-history 1.3：把那一筆任務的時間線拿掉就失敗；沒有一天超過 20 列、沒有長句、沒有失敗的輪也各自失敗。
+  const fullHistoryCases = [
+    ["拿掉那筆任務的時間線", (dir) => drop(dir, "timeline/2381.json"), "沒有任何一筆任務的時間線"],
+    ["時間線只剩五則（沒有一天超過 20 列、沒有長句）", (dir) => put(dir, "timeline/2381.json", JSON.stringify(JSON.parse(read(dir, "timeline/2381.json")).slice(0, 5))), "某一天事件超過 20 列"],
+    [
+      "沒有失敗的輪",
+      (dir) => edit(dir, "run-logs/index.json", (d) => ({ ...d, 2381: d[2381].map((r) => ({ ...r, result: "success" })) })),
+      "有一輪結果是失敗",
+    ],
+  ];
+  for (const [name, mutate, message] of fullHistoryCases) {
+    it(`完整歷史：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
   // 用量頁第二區的初始資料（usage-timeline 3.1）：每一條檢查改壞一處，要失敗並指出。
   const timelineCases = [
     ["派工紀錄沒有 usage-limit 停派", "timeline/rounds.jsonl", (t) => t.replaceAll('"halt":"usage-limit"', '"halt":"max-starts"'), "沒有 usage-limit"],
@@ -360,6 +380,8 @@ describe("seed-verify", () => {
   const ADDED_BBW_OTHER = [311, 321, 322, 323, 324, 325, 326];
   // #9110–#9112 是 #2163 補的：9110 在實作框，9111 在待決定框，9112 在審查框之外（fac-in-pr）。
   const ADDED_PREVIEW_QUEUED = [9110];
+  // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
+  const ADDED_RUNNING_LOG = [2391, 2392, 2393];
   const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, ...ADDED_BBW_DECIDE]; // 待決定
   // #211–#219 是 gate-related-tasks 補的關聯任務：帶 fac-ready 的在實作框。
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
@@ -510,7 +532,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG]), "沒有任何一站開著 30 筆以上");
   });
 
   // task-severity B2：等級的初始資料。拿掉一種，要失敗並指出缺哪一種。

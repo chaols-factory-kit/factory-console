@@ -1,5 +1,6 @@
 import { Button, Text as MText } from "@mantine/core";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { decisionKey } from "./decisionKey.ts";
 import type { Task } from "../../shared/model.ts";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { reloadPage } from "../actions/common.tsx";
@@ -19,6 +20,9 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
+import { DecidedBlock } from "./stations/DecidedBlock.tsx";
+import { KeptRuns } from "./run/KeptRuns.tsx";
+import { stationEmpty } from "./stations/stationEmpty.ts";
 import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
@@ -33,7 +37,8 @@ import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
 import { ReadingToc, TOC_STEPS } from "./ReadingToc.tsx";
 
-import { stationOfStep } from "./stepHref.ts";
+import { stationOfStep, stepHref } from "./stepHref.ts";
+import { HistoryPage, useHistoryOf } from "./history/HistoryPage.tsx";
 import { specDocStep, specStationActive, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
 import { stepOfStation, taskSteps, type StepKey } from "./steps.ts";
@@ -83,6 +88,8 @@ export interface TaskPageProps {
   settled?: boolean;
   // 網址有 run 段時中間換成那一輪的執行紀錄。沒有這個欄位就是照舊。
   run?: number | "latest";
+  // 網址有 history 段時中間換成歷史頁，左欄右欄不動。
+  history?: boolean;
 }
 
 // 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
@@ -103,6 +110,7 @@ export function TaskPage({
   station = null,
   settled = true,
   run,
+  history = false,
 }: TaskPageProps): ReactNode {
   const settings = useGateSettingsContext();
   const relationMap = relations?.phase === "loaded" && relations.status === "ok" ? relations.relations : undefined;
@@ -167,6 +175,7 @@ export function TaskPage({
         station={station}
         settled={settled}
         run={run}
+        history={history}
       />
     </DraftProvider>
   );
@@ -198,9 +207,11 @@ function TaskPageBody({
   station,
   settled,
   run,
+  history,
 }: {
   settled: boolean;
   run: number | "latest" | undefined;
+  history: boolean;
   task: Task;
   tasks: Task[];
   queue: Task[];
@@ -223,6 +234,8 @@ function TaskPageBody({
   const [share, setShare] = useState<RunShare | null>(null);
   const inDrawer = useTaskNav().inDrawer;
   const task = listed;
+  // 歷史讀一次，右欄的入口與中欄的歷史頁共用。
+  const taskHistory = useHistoryOf(task);
   const parentNumber = parentNumberOf(task.number);
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
   const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : null;
@@ -258,6 +271,7 @@ function TaskPageBody({
     number: task.number,
     station,
     run,
+    history,
     current,
     filled,
     settled,
@@ -278,12 +292,39 @@ function TaskPageBody({
   const writingHere = docsListed && specStationActive(task) && selected === writingStep(specFeature, task);
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
-  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}`);
+  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}:${history ? "history" : ""}`);
+
+  // 歷史頁的「回到」：記最後一個不是歷史頁也不是執行紀錄的站。重整後沒有記，回到跟隨的現在那一站。
+  const backRef = useRef<{ href: string; label: string } | null>(null);
+  if (!history && run === undefined) {
+    const label =
+      selectedStation !== null ? stationOfKey(selectedStation) : selected === "body" ? "內文" : "子任務";
+    backRef.current = { href: follow.following ? stepHref(task.number) : stepHref(task.number, selected), label };
+  }
+  const back = backRef.current ?? { href: stepHref(task.number), label: stationOfKey(current) };
+
+  // 右欄點一筆決定：記下要捲的那一筆，站換好之後找得到就捲過去並標示。
+  const [jump, setJump] = useState<string | null>(null);
+  useEffect(() => {
+    if (jump === null) return;
+    const scope = scopeRef.current;
+    const hit = scope === null ? null : Array.from(scope.querySelectorAll<HTMLElement>("[data-decision-key]")).find((e) => e.dataset.decisionKey === jump);
+    if (hit !== undefined && hit !== null) {
+      hit.scrollIntoView({ block: "center" });
+      hit.setAttribute("data-flash", "");
+      hit.addEventListener("animationend", () => hit.removeAttribute("data-flash"), { once: true });
+      setJump(null);
+      return;
+    }
+    // 找不到：已經在那一筆所屬的站就是它不存在，清掉；否則等下一次換站。
+    const decision = (task.decisions ?? []).find((d) => decisionKey(task, d) === jump);
+    if (decision === undefined || decision.station === selectedStation) setJump(null);
+  }, [jump, selected, selectedStation, task]);
 
   const select = (key: StepKey): void => {
     // 現在在規格：點它預設開的那一份，等於點現在的站。
     if (key === currentStep || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
-    else if (key !== selected || run !== undefined) follow.pause(key);
+    else if (key !== selected || run !== undefined || history) follow.pause(key);
   };
 
   // 等你決定掛在哪一站由 stationStates 判。判不出來（待補充或待裁決沒有來源）而任務在待決定清單裡，
@@ -298,9 +339,12 @@ function TaskPageBody({
       relation={relation}
       {...(relations ? { relations } : {})}
       queueCache={queueCache}
+      repo={repo}
       selectedStation={selected === "subtasks" && currentStep === "subtasks" ? current : selectedStation}
       run={run}
       onShare={setShare}
+      history={taskHistory}
+      onJump={setJump}
     />
   );
 
@@ -314,8 +358,10 @@ function TaskPageBody({
             <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
           </nav>
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
-            {run === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
-            {run !== undefined ? (
+            {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
+            {history ? (
+              <HistoryPage number={task.number} history={taskHistory} back={back} />
+            ) : run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selected === "subtasks" ? (
               (task as { line?: Task["line"] }).line == null ? (
@@ -416,6 +462,7 @@ function Panel({
     return (
       <>
         <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
+        <DecidedBlock task={task} station={station} />
         {station === waitingStation ? (
           <div className="station-decide" data-part="decide">
             <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} />
@@ -424,6 +471,9 @@ function Panel({
       </>
     );
   }
+  // 這一站跑過的輪：原本內容與 DecidedBlock 之後、dock 之前。父任務（byChildren）上面已經先回傳，不放。
+  const openLatest = (station === "implement" || station === "review" || station === "verify") && stationEmpty(task, station);
+  const kept = <KeptRuns key={`${task.number}-${station}`} task={task} station={station} share={share} openLatest={openLatest} />;
   if (station === "triage" || station === "implement" || station === "ship") {
     const box = task.place?.box ?? null;
     const asksInTriage = box === "待補充" || box === "待裁決";
@@ -431,7 +481,7 @@ function Panel({
       station === "triage" ? (
         <Triage task={task} share={share} waiting={station === waitingStation && asksInTriage} />
       ) : station === "implement" ? (
-        <Implement task={task} repo={repo} detailCache={detailCache} />
+        <Implement task={task} repo={repo} detailCache={detailCache} share={share} />
       ) : (
         <Ship task={task} queueCache={queueCache} />
       );
@@ -443,6 +493,8 @@ function Panel({
       <>
         {waitingHere && !triageOwns ? <Ask task={task} /> : null}
         {body}
+        <DecidedBlock task={task} station={station} />
+        {kept}
         {waitingHere && !triageOwns ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
@@ -453,6 +505,8 @@ function Panel({
     return (
       <>
         <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} writing={writing} share={share} />
+        <DecidedBlock task={task} station={station} />
+        {kept}
         {dock}
       </>
     );
@@ -460,7 +514,9 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} repo={repo} />
+        <Review task={task} repo={repo} share={share} />
+        <DecidedBlock task={task} station={station} />
+        {kept}
         {dock}
       </>
     );
@@ -468,10 +524,18 @@ function Panel({
   if (station === "verify") {
     return (
       <>
-        <Verify task={task} repo={repo} />
+        <Verify task={task} repo={repo} share={share} />
+        <DecidedBlock task={task} station={station} />
+        {kept}
         {dock}
       </>
     );
   }
-  return dock;
+  return (
+    <>
+      <DecidedBlock task={task} station={station} />
+      {kept}
+      {dock}
+    </>
+  );
 }

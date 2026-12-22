@@ -111,6 +111,29 @@ describe("github 來源：任務", () => {
     expect(calls[0]?.params).toMatchObject({ owner: "o", repo: "r", state: "all" });
   });
 
+  describe("listTasksSince", () => {
+    const ISSUES = "GET /repos/{owner}/{repo}/issues";
+    it("請求帶 state=closed 與 since，濾掉 PR", async () => {
+      const { octokit, calls } = fake({
+        [ISSUES]: () => [
+          { number: 3, title: "c", body: "b", state: "closed", labels: [], created_at: "a", closed_at: "z" },
+          { number: 4, title: "pr", body: "", state: "closed", labels: [], created_at: "a", pull_request: {} },
+        ],
+      });
+      const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+      const tasks = await src.listTasksSince!("2026-01-01T00:00:00.000Z");
+      expect(tasks.map((t) => t.number)).toEqual([3]);
+      expect(tasks[0]).toMatchObject({ state: "closed", closed_at: "z" });
+      expect(calls[0]?.params).toMatchObject({ state: "closed", since: "2026-01-01T00:00:00.000Z" });
+    });
+
+    it("沒有任何一筆時回空清單", async () => {
+      const { octokit } = fake({ [ISSUES]: () => [] });
+      const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+      expect(await src.listTasksSince!("2026-01-01T00:00:00.000Z")).toEqual([]);
+    });
+  });
+
   describe("listTasks 的分頁", () => {
     const ISSUES = "GET /repos/{owner}/{repo}/issues";
     const mk = (n: number) => ({ number: n, title: `t${n}`, body: "", state: "open", labels: [], created_at: "a" });
@@ -188,6 +211,87 @@ describe("github 來源：任務", () => {
       const src = createGithubSource({ octokit, owner: "o", repo: "r" });
       await src.listTasks();
       expect(src.rateLimit?.()?.remaining).toBe(98);
+    });
+  });
+
+  describe("PR 清單的分頁", () => {
+    const PULLS = "GET /repos/{owner}/{repo}/pulls";
+    const pr = (n: number, updated_at: string) => ({
+      number: n,
+      title: `p${n}`,
+      body: "",
+      state: "closed",
+      merged_at: "m",
+      head: { sha: `s${n}`, ref: "b" },
+      updated_at,
+    });
+    const link = (last: number) => ({
+      link: `<https://api.github.com/x?page=2>; rel="next", <https://api.github.com/x?page=${last}>; rel="last"`,
+    });
+    // 每頁 100 筆，編號 = 頁碼 * 1000 + i，updated_at 由新到舊：頁碼越大越舊。
+    const stamp = (page: number, i: number) => `2026-01-${String(30 - page).padStart(2, "0")}T00:00:${String(59 - (i % 60)).padStart(2, "0")}Z`;
+    const fullPage = (page: number) => Array.from({ length: 100 }, (_, i) => pr(page * 1000 + i, stamp(page, i)));
+
+    function paged(opts: { last?: number; pages: number; sameStampPage?: number }) {
+      const inflight = { now: 0, max: 0, started: [] as number[], params: [] as Record<string, unknown>[] };
+      const octokit: OctokitLike = {
+        request: async (route, params = {}) => {
+          if (route !== PULLS) return { data: route.includes("check-runs") ? { check_runs: [] } : route.includes("/status") ? {} : [] };
+          const page = params.page as number;
+          inflight.started.push(page);
+          inflight.params.push(params);
+          inflight.now++;
+          inflight.max = Math.max(inflight.max, inflight.now);
+          await new Promise((r) => setTimeout(r, page === 1 ? 5 : 10 + (page % 7)));
+          inflight.now--;
+          const data = page < opts.pages ? fullPage(page) : [pr(page * 1000, stamp(page, 0))];
+          return { data, headers: page === 1 && opts.last ? link(opts.last) : {} };
+        },
+      };
+      const memo = { pull: async (_n: number, _u: string | undefined, _s: string, read: () => Promise<unknown>) => read() };
+      return { src: createGithubSource({ octokit, owner: "o", repo: "r" }), inflight, memo: memo as never };
+    }
+
+    it("listPullsLight：有 rel=last 時其餘頁在第一頁回來之後同時發", async () => {
+      const { src, inflight, memo } = paged({ last: 4, pages: 4 });
+      const out = await src.listPullsLight!(memo);
+      expect(inflight.started[0]).toBe(1);
+      expect(inflight.max).toBeGreaterThan(1);
+      expect([...inflight.started].sort()).toEqual([1, 2, 3, 4]);
+      expect(out).toHaveLength(301);
+      expect(out.slice(0, 100).map((p) => p.number)).toEqual(fullPage(1).map((p) => p.number));
+    });
+
+    it("listPullsLight：沒有 rel=last 時一頁一頁讀", async () => {
+      const { src, inflight, memo } = paged({ pages: 3 });
+      const out = await src.listPullsLight!(memo);
+      expect(inflight.max).toBe(1);
+      expect(inflight.started).toEqual([1, 2, 3]);
+      expect(out).toHaveLength(201);
+    });
+
+    it("listPullsUpdated：帶 sort=updated、direction=desc；沒給 stopBefore 就讀完", async () => {
+      const { src, inflight, memo } = paged({ last: 3, pages: 3 });
+      const out = await src.listPullsUpdated!(memo);
+      expect(inflight.params.every((p) => p.sort === "updated" && p.direction === "desc" && p.state === "all")).toBe(true);
+      expect(inflight.max).toBeGreaterThan(1);
+      expect(out).toHaveLength(201);
+    });
+
+    it("listPullsUpdated：給 stopBefore，讀到最後一筆比它舊的那一頁就停，那一頁照留", async () => {
+      const { src, inflight, memo } = paged({ pages: 5 });
+      // 第 2 頁最後一筆（i=99）的時間
+      const stopBefore = stamp(1, 99);
+      const out = await src.listPullsUpdated!(memo, stopBefore);
+      // 第 1 頁最後一筆等於 stopBefore，不嚴格較舊，要讀第 2 頁；第 2 頁最後一筆比它舊，停。
+      expect(inflight.started).toEqual([1, 2]);
+      expect(out).toHaveLength(200);
+    });
+
+    it("listPullsUpdated：最後一筆與 stopBefore 相同更新時間時照讀下一頁", async () => {
+      const { src, inflight, memo } = paged({ pages: 5 });
+      await src.listPullsUpdated!(memo, stamp(2, 99));
+      expect(inflight.started).toEqual([1, 2, 3]);
     });
   });
 

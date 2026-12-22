@@ -2,14 +2,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkLine, type MonitorLogLine } from "./record.ts";
+import { checkLine, LOAD_TIMING_PATH, type RequestLogLine } from "./record.ts";
 import { errorsReport, summarize, trafficReport } from "./summarize.ts";
 
 const SINCE = Date.parse("2026-12-07T00:00:00.000Z");
 const UNTIL = Date.parse("2026-12-08T00:00:00.000Z");
 const win = { since: SINCE, until: UNTIL };
 
-function row(t: string, path: string, status: number, kind = ""): MonitorLogLine {
+function row(t: string, path: string, status: number, kind = ""): RequestLogLine {
   return { t, path, status, kind };
 }
 
@@ -30,6 +30,28 @@ describe("summarize", () => {
     const s = summarize(tmpFile([j(good)]), win);
     expect(s.lines).toEqual([good]);
     expect(s.skipped).toBe(0);
+  });
+
+  it("用時行放進 timings，不進 lines，流量與錯誤統計不多算", () => {
+    const timing = { t: IN, path: LOAD_TIMING_PATH, status: 200, kind: "", queue_ms: 80, assemble_ms: 20 };
+    const file = tmpFile([j(row(IN, "/api/load", 200)), j(timing), j(row(IN, "/a", 500, "TypeError"))]);
+    const s = summarize(file, win);
+    expect(s.lines).toEqual([row(IN, "/api/load", 200), row(IN, "/a", 500, "TypeError")]);
+    expect(s.timings).toEqual([timing]);
+    expect(s.skipped).toBe(0);
+    expect(trafficReport(s, win).by_route).toEqual({ "/api/load": 1, "/a": 1 });
+    const e = errorsReport(s, win);
+    expect(e.server_errors).toBe(1);
+    expect(e.exceptions).toBe(1);
+  });
+
+  it("用時行也看窗：窗外的不進 timings", () => {
+    const out = { t: "2026-01-01T00:00:00.000Z", path: LOAD_TIMING_PATH, status: 200, kind: "", queue_ms: 1, assemble_ms: 1 };
+    expect(summarize(tmpFile([j(out)]), win).timings).toEqual([]);
+  });
+
+  it("日誌不存在時 timings 是空的", () => {
+    expect(summarize(join(mkdtempSync(join(tmpdir(), "msum-")), "nope.jsonl"), win).timings).toEqual([]);
   });
 
   it("5xx 算進 server_errors；沒有例外時 exceptions 是 0", () => {

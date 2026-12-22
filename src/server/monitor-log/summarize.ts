@@ -1,12 +1,14 @@
 import { readTextCached } from "../local/fs-cache.ts";
-import { checkLine, type MonitorLogLine } from "./record.ts";
+import { checkLine, isTimingLine, type RequestLogLine, type TimingLogLine } from "./record.ts";
 
 export interface Summary {
   log: "present" | "missing";
   // 整份日誌略過的行數，不論在不在窗內。
   skipped: number;
-  // 窗內（since ≤ t < until）的合格行。
-  lines: MonitorLogLine[];
+  // 窗內（since ≤ t < until）的合格一般行。
+  lines: RequestLogLine[];
+  // 窗內的用時行。不進 lines，流量與錯誤統計不會多算。
+  timings: TimingLogLine[];
 }
 
 export interface Window {
@@ -20,11 +22,12 @@ export function summarize(file: string, w: Window): Summary {
   try {
     text = readTextCached(file);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { log: "missing", skipped: 0, lines: [] };
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { log: "missing", skipped: 0, lines: [], timings: [] };
     throw e;
   }
   let skipped = 0;
-  const lines: MonitorLogLine[] = [];
+  const lines: RequestLogLine[] = [];
+  const timings: TimingLogLine[] = [];
   for (const raw of text.split("\n")) {
     if (raw === "") continue;
     let parsed: unknown;
@@ -40,9 +43,12 @@ export function summarize(file: string, w: Window): Summary {
       continue;
     }
     const t = Date.parse(line.t);
-    if (t >= w.since && t < w.until) lines.push(line);
+    if (t >= w.since && t < w.until) {
+      if (isTimingLine(line)) timings.push(line);
+      else lines.push(line);
+    }
   }
-  return { log: "present", skipped, lines };
+  return { log: "present", skipped, lines, timings };
 }
 
 function bump(into: Record<string, number>, key: string): void {
