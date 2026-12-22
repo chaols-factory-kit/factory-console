@@ -1,3 +1,4 @@
+import { List } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { DecisionStation, Task } from "../../../shared/model.ts";
 import { formatTime } from "../../time.ts";
@@ -12,18 +13,18 @@ export function DecidedBlock({ task, station }: { task: Task; station: DecisionS
   return (
     <section className="decided-block" aria-label="決定過的">
       <h3 className="decided-title">決定過的</h3>
-      <ul className="decided-list">
+      <List listStyleType="none" className="decided-list">
         {list.map((d) => (
-          <li key={decisionKey(task, d)} className="decided-item" data-decision-key={decisionKey(task, d)}>
+          <List.Item key={decisionKey(task, d)} className="decided-item" data-decision-key={decisionKey(task, d)}>
             <div className="decided-meta">
               {WHO[d.who]}
               {ACTION[d.station]}
               <span className="decided-time">{formatTime(d.at)}</span>
             </div>
             <div className="decided-result">{d.result}</div>
-          </li>
+          </List.Item>
         ))}
-      </ul>
+      </List>
     </section>
   );
 }
