@@ -13,7 +13,7 @@ import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 
 // 審查的「退回」：送既有的 step-back 事件，退到上一個標籤。沒有上一個就不畫。
-function DockStepBack({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
+export function DockStepBack({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
   const target = stepBackOf(task);
   const sb = useStepBackBody(task, target?.from ?? null);
   // 成功才清草稿；失敗草稿留著

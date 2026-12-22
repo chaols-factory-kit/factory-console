@@ -2164,8 +2164,32 @@ const stationRunKeepCases = [];
   }
 }
 
+// task-stepper-review 2.1：審查站中欄的兩種情況。
+// 一筆審查站有兩輪（同一個 PR 兩份風險說明、兩個 head），一筆停在審查關卡等看風險說明。
+const reviewStepperCases = [];
+{
+  const riskSevens = (p) => p.comments.map((c) => /^## 風險說明 — ([0-9a-f]{7})/.exec(c.body)?.[1]).filter(Boolean);
+  const issueOf = (p) => Number(/對應任務 #(\d+)/.exec(p.body)?.[1]);
+  const open = (n) => issues.find((i) => i.number === n && i.state === "open");
+  const cases = [
+    [
+      "審查站有兩輪（開著的任務、一個 PR 有兩份不同 head 的風險說明）",
+      pulls.some((p) => new Set(riskSevens(p)).size >= 2 && open(issueOf(p)) !== undefined),
+    ],
+    [
+      "停在審查關卡等看風險說明（開著、fac-review-flagged、PR 有風險說明）",
+      pulls.some((p) => riskSevens(p).length >= 1 && open(issueOf(p))?.labels.includes("fac-review-flagged")),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `審查站中欄的初始資料沒有「${name}」這一種（seed/issues.json、seed/pulls.json）`);
+    if (ok) reviewStepperCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`審查站中欄的初始資料 ${reviewStepperCases.length} 種各至少一筆：${reviewStepperCases.join("、")}。`);
   report.push(`這一站跑過的輪的初始資料 ${stationRunKeepCases.length} 種各至少一筆：${stationRunKeepCases.join("、")}。`);
   report.push(`完整歷史的初始資料 ${fullHistoryCases.length} 種各至少一筆：${fullHistoryCases.join("、")}。`);
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);

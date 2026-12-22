@@ -512,10 +512,9 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} repo={repo} share={share} />
+        <Review task={task} repo={repo} share={share} parent={parent} />
         <DecidedBlock task={task} station={station} />
         {kept}
-        {dock}
       </>
     );
   }

@@ -784,6 +784,8 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
         const log = logOf(host)!;
         expect(log).not.toBeNull();
         expect(log.textContent).toContain("CONTEXT.md");
+        // 審查站是 stepper：沒有風險說明時只有執行紀錄那一步，沒有「下面的內容」。
+        if (name === "審查") return;
         const below = host.querySelector('[data-pull], [data-block="implement-pull"]')!;
         expect(below).not.toBeNull();
         expect(log.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
