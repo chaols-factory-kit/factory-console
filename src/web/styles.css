@@ -5638,18 +5638,6 @@ svg.tabler-icon {
 .run-mark {
   font-size: 0.85em;
 }
-.kept-runs {
-  margin-top: 1rem;
-}
-.kept-runs-title {
-  font-size: 1rem;
-  margin: 0 0 0.5rem;
-}
-.kept-run-body {
-  border: 1px solid var(--mantine-color-default-border);
-  border-top: 0;
-  padding: 0.5rem;
-}
 .run-summary-text {
   margin: 0;
   white-space: pre-wrap;
