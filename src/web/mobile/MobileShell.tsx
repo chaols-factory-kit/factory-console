@@ -112,7 +112,7 @@ export function MobileShell({
         <Bell feed={feed} />
         <MobileAvatar info={info} />
       </header>
-      {toast !== null ? <GateTip toast={toast} feed={feed} hideDesktopAllow /> : null}
+      <GateTip toast={toast} feed={feed} hideDesktopAllow />
       <main className="m-main" data-paged={paged ? "true" : undefined} data-ready={ready ? "true" : undefined}>
         {paged && current !== null ? (
           <Pager tab={current} hrefOf={hrefOfTab} ready={ready} skipWaiting={gray} {...(renderTab === undefined ? {} : { renderTab })}>

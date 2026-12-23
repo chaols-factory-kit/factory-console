@@ -322,12 +322,11 @@
   }
 }
 
-/* 頁內提示：接在頂端下面，在文件流裡，不浮在內容上。叉與「還有 N 筆」夠大，標題折行。 */
+/* 頁內提示：右上角，左右各 8px 撐滿。叉與「還有 N 筆」夠大，標題折行。 */
 .m-shell .gate-tip {
-  position: static;
+  left: 8px;
+  right: 8px;
   width: auto;
-  max-height: none;
-  margin: 8px 16px 0;
 }
 
 .m-shell .gate-tip-head {
