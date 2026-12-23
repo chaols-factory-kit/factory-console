@@ -30,7 +30,9 @@ server 不改。動作怎麼送、落成哪種 GitHub 事件都不動（不變�
 | C. 按鈕外觀 | 「✓ 已送出」、成功字樣、同一排變灰的樣式，圖示 |
 | D. 成功後只重抓這一筆 | 單筆重抓，取代 `reloadPage` |
 | E. 失敗連結回到按鈕 | 連結、捲動、閃兩下、按鈕不在的處理 |
-| F. 把全部按鈕換過去 | 桌面 31 個與手機的各個送出點，改用 A 的 hook；手機拿掉「回待決定」連結、手機回答頁送出後不重開、手機合併標「已進佇列」、「跑派工」立刻鎖住 |
+| F1. 桌面的按鈕換過去 | 桌面的各個送出點改用 A 的 hook；「跑派工」立刻鎖住 |
+| F2. 手機的按鈕換過去 | 手機的各個送出點改用 A 的 hook；拿掉「回待決定」連結、回答頁送出後不重開、合併標「已進佇列」；加全站守門測試 |
+| G. 預覽造動作結果 | 預覽（seed 模式）沒有憑證，動作一律失敗，造不出成功，也造不出慢。加網址參數 `seed-action=ok｜fail｜slow`，並登記進 `contract.json` 的 `preview.scenarios`（見 4.5） |
 
 ## 4. Architecture
 
@@ -69,7 +71,9 @@ flowchart LR
 | `src/web/feedback/focusAction.ts` | 新增。捲到按鈕、閃兩下 |
 | `src/web/feedback/guard.test.ts` | 新增。全站守門：呼叫 `sendAction` 的檔案都要走 `useSend` |
 | `src/web/actions/common.tsx` | 改。`useSend` 改寫，`SendStatus` 不再畫「送出中」 |
-| `src/web/api.ts` | 不改介面 |
+| `src/web/api.ts` | 不改介面。`sendAction` 在網址有 `seed-action` 時把它帶給 server（G） |
+| `src/server/routes/actions.ts`、`src/server/routes/dispatch.ts`、`src/server/app.ts` | 改（G）。只在 seed 模式讀 `seed-action`，GitHub 模式連看都不看；`ok` 回成功不送任何事件，`fail` 回失敗，`slow` 先等 3 秒再回成功 |
+| `.factory/contract.json` | 改（G）。`preview.scenarios` 多一條 |
 | `src/web/notify/GateTip.tsx` | 改。兩段 |
 | `src/web/Shell.tsx` | 改。沒有關卡通知時卡也要能因為送出而出現 |
 | `src/web/mobile/MobileShell.tsx` | 改。同上 |
@@ -270,9 +274,9 @@ sequenceDiagram
 
 ## 10. Integration & Migration Notes
 
-上線順序：A（紀錄與 hook）→ B（卡）與 C（按鈕外觀）可以並行 → D（單筆重抓）→ E（連結）→ F（換按鈕）。
+上線順序：G（預覽造動作結果）與 A（紀錄與 hook）先，兩者互不等 → B（卡，等 G 與 A）、C（按鈕外觀）、D（單筆重抓）可以並行，C 與 D 等 A → E（連結）等 G、A、B、C → F1（桌面換按鈕）等前面全部 → F2（手機換按鈕與守門測試）等 F1。
 
-A 合併時，既有按鈕還是舊樣子（hook 的 `meta` 先選填），CI 保持綠。F 之後才把 `meta` 變成必填並開守門測試。見 `tasks.md`。
+A 合併時，既有按鈕還是舊樣子（hook 的 `meta` 先選填），CI 保持綠。F2 才把 `meta` 變成必填並開守門測試。見 `tasks.md`。
 
 沒有 server 改動，沒有資料遷移，部署照舊。
 
@@ -292,6 +296,7 @@ A 合併時，既有按鈕還是舊樣子（hook 的 `meta` 先選填），CI �
 
 | 規格 | 加的是同一個東西嗎 | 怎麼辦 |
 |---|---|---|
+| #1049 | 不是，只是改同一個檔案 `.factory/contract.json`。它改 `preview.up_command` 並加一條 `scenarios`；這一筆只在 `scenarios` 多加一條 `seed-action` | 不用等 |
 | #2602 | 不是，只是改同一個檔案 `src/web/App.tsx`。#2602 把任務清單過 `usePlacedTasks`；這一筆在 `App.tsx` 加 `SendFeed` 的提供者與單筆重抓 | 不用等。單筆重抓換進去的那一筆，要走 #2602 之後的清單（沒合併就走現在的清單），實作站合併時對一次 |
 
 ## 12. Requirements Traceability
@@ -319,4 +324,4 @@ A 合併時，既有按鈕還是舊樣子（hook 的 `meta` 先選填），CI �
 | 5.5 | 6.7 手機合併 |
 | 5.6 | 6.7 跑派工 |
 
-每一塊（6.1 到 6.7）都至少對到一條驗收條件。
+每一塊（6.1 到 6.7）都至少對到一條驗收條件。G（預覽造動作結果）不對到某一條，它是驗證站錄 1.1、2.1、3.1 的前提；沒有它預覽造不出成功與慢。
