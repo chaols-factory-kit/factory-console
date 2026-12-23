@@ -25,8 +25,8 @@
   - _Boundary: 等決定的固定列_
 - 驗證站證據：情境「待決定：題目很長」，1905×940。錄中欄捲到題目中間與捲到底各一張：題目完整、「要選一個」不跟下面的字疊、底部只有補充說明與三個按鈕且按得到
 
-- [ ] 3. 目錄按鈕在右上角
-- [ ] 3.1 按鈕、選單、留白、層級
+- [x] 3. 目錄按鈕在右上角
+- [x] 3.1 按鈕、選單、留白、層級
   - `src/web/styles.css`：`.reading-toc-button` 靠右（`margin-left: auto`）；`.reading-toc` 改 `right: 0; left: auto`，寬度設定不變；目錄外框的下一個兄弟加 `padding-right: 44px`；`z-index` 由 5 改 7；手機寬度（≤768px）的面板不動
   - `src/web/task/ReadingToc.tsx`：只改註解成右上角，結構、`data-*`、`aria-label` 不動
   - 可觀察完成狀態：測試讀樣式檔看得到目錄的 `z-index` 大於 `.spec-bar`、`.action-dock`、`.answer-bar`，`.reading-toc` 有 `right: 0`，按鈕有 `margin-left: auto`，下一個兄弟有 `padding-right: 44px`；`useReadingToc.test.tsx` 與其他現有找元素的測試不改也過

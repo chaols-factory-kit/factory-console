@@ -2335,11 +2335,14 @@
 .reading-toc-float {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 7;
   height: 0;
   overflow: visible;
   opacity: 0.7;
   transition: opacity 0.15s;
+}
+.reading-toc-float + * {
+  padding-right: 44px;
 }
 .reading-toc-float:hover,
 .reading-toc-float:active,
@@ -2352,6 +2355,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
+  margin-left: auto;
   border-radius: 6px;
   background: var(--mantine-color-body);
   border: 1px solid var(--mantine-color-default-border);
@@ -2359,7 +2363,8 @@
 .reading-toc {
   position: absolute;
   top: 36px;
-  left: 0;
+  right: 0;
+  left: auto;
   display: flex;
   flex-direction: column;
   width: max-content;
