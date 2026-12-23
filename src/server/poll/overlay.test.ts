@@ -6,6 +6,7 @@ import type { PollResponse } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
 import { closeSpecGates, createSeedSource } from "../source/seed.ts";
+import { writeSeedIssues, writeSeedPulls } from "../source/seed-data.ts";
 import { applyChange, gatesToClose, resolveSeedScript } from "./overlay.ts";
 
 const PORT = 4870;
@@ -26,14 +27,11 @@ beforeAll(() => {
     created_at: "2026-01-01T00:00:00Z",
     timeline: [{ type: "labeled", label: labels[0], at: "2026-01-01T00:00:00Z", actor: "seed-owner" }],
   });
-  writeFileSync(join(dir, "issues.json"), JSON.stringify({ issues: [issue(1, ["fac-ready"]), issue(2, ["fac-triage"])] }));
+  writeSeedIssues(dir, [issue(1, ["fac-ready"]), issue(2, ["fac-triage"])]);
   // reveal 專用的目錄：多一筆 hidden_until 的任務，不影響上面那組。
   hdir = mkdtempSync(join(tmpdir(), "overlay-hidden-"));
-  writeFileSync(
-    join(hdir, "issues.json"),
-    JSON.stringify({ issues: [issue(1, ["fac-ready"]), issue(2, ["fac-triage"]), { ...issue(3, ["fac-triage"]), hidden_until: "reveal" }] }),
-  );
-  writeFileSync(join(hdir, "pulls.json"), JSON.stringify({ pulls: [] }));
+  writeSeedIssues(hdir, [issue(1, ["fac-ready"]), issue(2, ["fac-triage"]), { ...issue(3, ["fac-triage"]), hidden_until: "reveal" }]);
+  writeSeedPulls(hdir, []);
   mkdirSync(join(hdir, "poll"));
   writeFileSync(
     join(hdir, "poll", "reveal.json"),
@@ -41,7 +39,7 @@ beforeAll(() => {
   );
   writeFileSync(join(hdir, "poll", "badreveal.json"), JSON.stringify({ issues: [{ number: 3, reveal: "yes" }] }));
   writeFileSync(join(hdir, "poll", "ghostreveal.json"), JSON.stringify({ issues: [{ number: 1, reveal: true }, { number: 99, reveal: true }] }));
-  writeFileSync(join(dir, "pulls.json"), JSON.stringify({ pulls: [] }));
+  writeSeedPulls(dir, []);
   mkdirSync(join(dir, "poll"));
   writeFileSync(
     join(dir, "poll", "x.json"),

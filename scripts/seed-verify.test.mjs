@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSeedIssues, readSeedPulls, writeSeedIssues, writeSeedPulls } from "../src/server/source/seed-data.ts";
 import { verifySeed } from "./seed-verify.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -58,8 +59,15 @@ function drop(dir, rel) {
 
 const read = (dir, rel) => readFileSync(join(dir, rel), "utf8");
 
+// 任務與 PR 的資料位置只有 seed-data 模組知道：這兩個名字經模組讀、改、寫；mutate 拿到的形狀是 { issues } 與 { pulls }。
+const ISSUES = Symbol("issues");
+const PULLS = Symbol("pulls");
+
 function edit(dir, file, fn) {
-  put(dir, file, JSON.stringify(fn(JSON.parse(read(dir, file))), null, 2));
+  // 複製一份再給 mutate：模組回的是共用快取，原地改會動到別的測試看到的資料。
+  if (file === ISSUES) writeSeedIssues(dir, fn(structuredClone({ issues: readSeedIssues(dir) })).issues);
+  else if (file === PULLS) writeSeedPulls(dir, fn(structuredClone({ pulls: readSeedPulls(dir) })).pulls);
+  else put(dir, file, JSON.stringify(fn(JSON.parse(read(dir, file))), null, 2));
 }
 
 const cleanup = (dir) => rmSync(dir, { recursive: true, force: true });
@@ -141,7 +149,7 @@ describe("seed-verify", () => {
 
   it("通知四類缺一類就失敗（拿掉三十天內關掉的獨立任務，「做完了」就沒了）", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         d.issues = d.issues.filter((i) => i.number !== 522);
         return d;
       });
@@ -152,7 +160,7 @@ describe("seed-verify", () => {
 
   it("刪掉帶兩個狀態標籤的那一筆就失敗", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         d.issues = d.issues.filter((i) => i.labels.filter((l) => /^fac-(?!kind-)/.test(l)).length < 2);
         return d;
       });
@@ -163,7 +171,7 @@ describe("seed-verify", () => {
 
   it("沒有走過表外的路的任務就失敗", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
@@ -177,7 +185,7 @@ describe("seed-verify", () => {
 
   it("缺一個狀態標籤就失敗", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         d.issues = d.issues.filter((i) => !i.labels.includes("fac-wont-do"));
         return d;
       });
@@ -188,7 +196,7 @@ describe("seed-verify", () => {
 
   it("證據 commit 全部都算數（沒有過期的）就失敗", () =>
     withSeed(async (dir) => {
-      edit(dir, "pulls.json", (d) => {
+      edit(dir, PULLS, (d) => {
         for (const p of d.pulls)
           p.comments = p.comments.map((c) => ({ ...c, body: c.body.replace(/證據 — [0-9a-f]{7}/, `證據 — ${p.head_sha.slice(0, 7)}`) }));
         return d;
@@ -200,7 +208,7 @@ describe("seed-verify", () => {
 
   it("任務標題不是合成的就失敗", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         d.issues[0].title = "#4 B1：server 骨架與設定";
         return d;
       });
@@ -222,7 +230,7 @@ describe("seed-verify", () => {
   for (const [name, has] of relationCases) {
     it(`缺「${name}」就失敗並指出`, () =>
       withSeed(async (dir) => {
-        edit(dir, "issues.json", (d) => {
+        edit(dir, ISSUES,(d) => {
           for (const i of d.issues) if (has(i, d.issues)) delete i.relations;
           return d;
         });
@@ -234,7 +242,7 @@ describe("seed-verify", () => {
 
   it("缺「沒有任何關係」就失敗並指出", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         d.issues.forEach((i, k) => {
           i.relations = { ...(i.relations ?? {}), mentioned_by: [...(i.relations?.mentioned_by ?? []), d.issues[(k + 1) % d.issues.length].number] };
         });
@@ -267,7 +275,7 @@ describe("seed-verify", () => {
   for (const [name, numbers] of historyCases) {
     it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () =>
       withSeed(async (dir) => {
-        edit(dir, "issues.json", (d) => {
+        edit(dir, ISSUES,(d) => {
           d.issues = d.issues.filter((i) => !numbers.includes(i.number) && i.number !== 516);
           return d;
         });
@@ -296,7 +304,7 @@ describe("seed-verify", () => {
 
   it("缺中間空一週就失敗並指出", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         d.issues = d.issues.filter((i) => i.number !== 9030);
         return d;
       });
@@ -322,7 +330,7 @@ describe("seed-verify", () => {
   for (const [name, message, mutate] of orderCases) {
     it(`缺更新日誌排序的「${name}」就失敗並指出`, () =>
       withSeed(async (dir) => {
-        edit(dir, "issues.json", mutate);
+        edit(dir, ISSUES,mutate);
         const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(message);
@@ -339,7 +347,7 @@ describe("seed-verify", () => {
           // 沒有 update.json 的規格（漏寫）略過。
         }
       }
-      edit(dir, "issues.json", (d) => ({ ...d, issues: d.issues.filter((i) => ![9050, 9051, 9013, 9014, 9022].includes(i.number)) }));
+      edit(dir, ISSUES,(d) => ({ ...d, issues: d.issues.filter((i) => ![9050, 9051, 9013, 9014, 9022].includes(i.number)) }));
       const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("一天沒有任何一則有 tier");
@@ -355,7 +363,7 @@ describe("seed-verify", () => {
 
   it("已關閉的任務沒有 closed_at 就失敗並指出編號", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", (d) => {
+      edit(dir, ISSUES,(d) => {
         delete d.issues.find((i) => i.number === 187).closed_at;
         return d;
       });
@@ -408,7 +416,7 @@ describe("seed-verify", () => {
     d.issues = d.issues.filter((i) => !isImplementBox(i) || ++seen <= n);
     return d;
   };
-  const failsWith = (mutate, expected, file = "issues.json") =>
+  const failsWith = (mutate, expected, file = ISSUES) =>
     withSeed(async (dir) => {
       edit(dir, file, mutate);
       const r = await run(dir);
@@ -488,7 +496,7 @@ describe("seed-verify", () => {
 
   it("實作框 13 筆不因這一條失敗", () =>
     withSeed(async (dir) => {
-      edit(dir, "issues.json", keepImplement(13));
+      edit(dir, ISSUES,keepImplement(13));
       const r = await run(dir);
       expect(r.stderr).not.toContain("實作框的任務不到");
     }));
@@ -676,7 +684,7 @@ describe("seed-verify", () => {
     const FILE = "poll/task-refresh.json";
     const NAME = "seed/poll/task-refresh.json";
     const hiddenNumber = () =>
-      JSON.parse(readFileSync(join(ROOT, "seed", "issues.json"), "utf8")).issues.find((i) => i.hidden_until === "task-refresh").number;
+      readSeedIssues(SEED).find((i) => i.hidden_until === "task-refresh").number;
 
     it("缺檔就失敗並指出", () =>
       withSeed(async (dir) => {
@@ -727,7 +735,7 @@ describe("seed-verify", () => {
 
   it("dispatch-running.json 只有異常框的任務：異常先判待決定，不算跑中", () =>
     withSeed(async (dir) => {
-      const issues = JSON.parse(read(dir, "issues.json")).issues;
+      const issues = readSeedIssues(dir);
       const anomaly = issues.filter((i) => i.state === "open" && i.labels.filter((l) => STATUS.test(l)).length >= 2);
       expect(anomaly.length).toBeGreaterThan(0);
       const running = {};
@@ -741,7 +749,7 @@ describe("seed-verify", () => {
   it("沒有排隊的任務就失敗", () =>
     // 每一筆開著的、不是異常框的任務都當成跑中。
     withSeed(async (dir) => {
-      const issues = JSON.parse(read(dir, "issues.json")).issues;
+      const issues = readSeedIssues(dir);
       const running = {};
       for (const i of issues) {
         if (i.state !== "open") continue;
@@ -867,7 +875,7 @@ describe("seed-verify", () => {
     ["在等：擋住者不在任務清單裡", (d) => void (byNum(d, 305).relations.blocked_by = [321])],
     ["在等：標題含沒有空格的長字串", (d) => void (byNum(d, 312).title = "範例：在等（標題短）")],
     ["待派工：擋住者全部已關掉", (d) => void (byNum(d, 306).relations.blocked_by = [321])],
-    ["待裁決：來源是上線", (d) => void d.pulls.forEach((p) => (p.state = "open")), "pulls.json"],
+    ["待裁決：來源是上線", (d) => void d.pulls.forEach((p) => (p.state = "open")), PULLS],
     [
       "待裁決：來源是分辨",
       (d) =>
@@ -968,7 +976,7 @@ describe("seed-verify", () => {
     };
 
     it("真的 seed/ 有那一則留言", () => {
-      const issues = JSON.parse(readFileSync(join(ROOT, "seed", "issues.json"), "utf8")).issues;
+      const issues = readSeedIssues(SEED);
       const n = issues.find((i) => i.number === 259);
       const c = n.timeline.find((e) => e.type === "commented");
       expect(c.actor).toBe("seed-owner");
@@ -1084,7 +1092,7 @@ describe("seed-verify", () => {
     withSeed(async (dir) => {
       const skills = ["fac-triage", "fac-spec", "fac-implement", "fac-review", "fac-verify", "fac-ship", "fac-monitor"];
       const spans = [];
-      for (const i of JSON.parse(read(dir, "issues.json")).issues) {
+      for (const i of readSeedIssues(dir)) {
         skills.forEach((skill, k) => {
           spans.push({
             spanId: `z${i.number}${k}`,

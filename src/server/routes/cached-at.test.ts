@@ -5,6 +5,7 @@ import type { Task } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
 import { createSeedSource } from "../source/seed.ts";
+import { readSeedIssues } from "../source/seed-data.ts";
 import { SEED_CACHE_AT } from "./read.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
@@ -26,7 +27,7 @@ function make(source: "seed" | "github" = "seed") {
 }
 const get = (app: ReturnType<typeof make>, path: string) => app.request(path, { headers: { Host: HOST } });
 
-const seeded = (JSON.parse(readFileSync(join(seedDir, "issues.json"), "utf8")) as { issues: { number: number }[] }).issues;
+const seeded = readSeedIssues(seedDir);
 const N = seeded[0]!.number;
 const M = seeded[1]!.number;
 

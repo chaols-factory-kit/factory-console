@@ -6,6 +6,7 @@ import type { PollResponse, SpecFeature } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { createLineContext } from "../main.ts";
 import { createSeedSource } from "../source/seed.ts";
+import { writeSeedIssues, writeSeedPulls } from "../source/seed-data.ts";
 
 // 預覽的規格讀取跟著 step：/api/specs* 與 /api/poll 套同一份 seed-script。
 const PORT = 4873;
@@ -26,8 +27,8 @@ beforeAll(() => {
     created_at: "2026-01-01T00:00:00Z",
     timeline: [{ type: "labeled", label: "fac-needs-spec", at: "2026-01-01T00:00:00Z", actor: "seed-owner" }],
   };
-  writeFileSync(join(dir, "issues.json"), JSON.stringify({ issues: [issue] }));
-  writeFileSync(join(dir, "pulls.json"), JSON.stringify({ pulls: [] }));
+  writeSeedIssues(dir, [issue]);
+  writeSeedPulls(dir, []);
   mkdirSync(join(dir, "specs", "demo"), { recursive: true });
   writeFileSync(
     join(dir, "specs", "demo", "spec.json"),

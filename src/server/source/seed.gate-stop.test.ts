@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { effective, REVIEW_GATE, VERIFY_GATE } from "../../shared/effective.ts";
 import { interpretSettings } from "../settings/gates.ts";
+import { readSeedIssues } from "./seed-data.ts";
 
 const seedDir = resolve(import.meta.dirname, "..", "..", "..", "seed");
 const read = (p: string) => readFileSync(join(seedDir, p), "utf8");
@@ -14,7 +15,7 @@ describe("seed：停在關卡的範例任務", () => {
     { ok: true, content: read("factory/gates.json"), sha: "g" },
     { ok: true, content: read("factory/factory-legacy.json"), sha: "f" },
   );
-  const issues = (JSON.parse(read("issues.json")) as { issues: { number: number; labels: string[] }[] }).issues;
+  const issues = readSeedIssues(seedDir);
   const cellsOf = (n: number) => {
     const issue = issues.find((i) => i.number === n);
     expect(issue).toBeDefined();

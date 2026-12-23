@@ -7,6 +7,7 @@ import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
 import { listSeedRuns } from "../runs/seed.ts";
 import { createSeedSource } from "../source/seed.ts";
+import { writeSeedIssues, writeSeedPulls } from "../source/seed-data.ts";
 import { resolveSeedScript, runningToAdd, setSeedSwitched } from "./overlay.ts";
 
 const HOST = "127.0.0.1:4870";
@@ -17,23 +18,18 @@ let dir: string;
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "running-switch-"));
-  writeFileSync(
-    join(dir, "issues.json"),
-    JSON.stringify({
-      issues: [
-        {
-          number: 1,
-          title: "範例：1",
-          body: "",
-          state: "open",
-          labels: ["fac-ready"],
-          created_at: "2026-01-01T00:00:00Z",
-          timeline: [{ type: "labeled", label: "fac-ready", at: "2026-01-01T00:00:00Z", actor: "seed-owner" }],
-        },
-      ],
-    }),
-  );
-  writeFileSync(join(dir, "pulls.json"), JSON.stringify({ pulls: [] }));
+  writeSeedIssues(dir, [
+    {
+      number: 1,
+      title: "範例：1",
+      body: "",
+      state: "open",
+      labels: ["fac-ready"],
+      created_at: "2026-01-01T00:00:00Z",
+      timeline: [{ type: "labeled", label: "fac-ready", at: "2026-01-01T00:00:00Z", actor: "seed-owner" }],
+    },
+  ]);
+  writeSeedPulls(dir, []);
   mkdirSync(join(dir, "poll"));
   writeFileSync(join(dir, "poll", "go.json"), JSON.stringify({ issues: [{ number: 1, running: true }] }));
   writeFileSync(join(dir, "poll", "bad.json"), JSON.stringify({ issues: [{ number: 1, running: "yes" }] }));

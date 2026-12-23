@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readSeedIssues } from "./seed-data.ts";
 
 // 預覽情境「待決定：題目很長」：seed 裡那一筆與合約宣告的登記要對得上。
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 
 type Issue = { number: number; state: string; labels: string[]; timeline?: { type: string; body?: string }[] };
-const issues = JSON.parse(readFileSync(join(ROOT, "seed", "issues.json"), "utf8")).issues as Issue[];
+const issues = readSeedIssues(join(ROOT, "seed")) as unknown as Issue[];
 const contract = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8")) as {
   preview: { scenarios: { name: string; how: string }[] };
 };

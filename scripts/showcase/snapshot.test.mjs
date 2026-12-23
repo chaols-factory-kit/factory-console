@@ -4,6 +4,7 @@ import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readSeedIssues } from "../../src/server/source/seed-data.ts";
 import { scanDir } from "../check-secrets.mjs";
 import { FIXED_PATHS, isDenied, reasonFor, SECRET_PATTERN, FIELD_PATTERNS } from "./allowlist.mjs";
 import { filterValue, REMOVED } from "./filter.mjs";
@@ -528,7 +529,7 @@ describe("writeSnapshot 與 runSnapshot", () => {
 
   it("首頁讀的檔（load、poll 與窗口內的任務檔）小於寫死的上限", async () => {
     // 以 seed/ 的任務數與內文當規模：每一筆任務放進 load、poll、tasks。已關掉的給剛關掉的時間，都在窗口內。
-    const seed = JSON.parse(readFileSync("seed/issues.json", "utf8")).issues;
+    const seed = readSeedIssues("seed");
     const tasks = seed.map((i) => ({
       number: i.number,
       title: i.title,

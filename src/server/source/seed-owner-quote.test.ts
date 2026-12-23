@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSeedIssues } from "./seed-data.ts";
 
 // 預覽的初始資料裡要有兩種引用，驗證站才錄得到名牌列與一條線的差別。
 describe("seed：廠主的引用", () => {
-  const issues = JSON.parse(readFileSync(new URL("../../../seed/issues.json", import.meta.url), "utf8")).issues as {
+  const issues = readSeedIssues(fileURLToPath(new URL("../../../seed", import.meta.url))) as unknown as {
     body: string;
     timeline: { body?: string }[];
   }[];

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Task } from "../shared/model.ts";
@@ -7,6 +6,7 @@ import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts"
 import { loadDispatchTable } from "./line/table.ts";
 import { readRelations } from "./routes/read.ts";
 import { createSeedSource } from "./source/seed.ts";
+import { readSeedIssues } from "./source/seed-data.ts";
 import type { ReadSource } from "./source/types.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -45,8 +45,9 @@ describe("GET /api/tasks", () => {
     const res = await get(make(), "/api/tasks");
     expect(res.status).toBe(200);
     const { tasks } = (await res.json()) as { tasks: Task[] };
-    const seeded = (JSON.parse(readFileSync(join(seedDir, "issues.json"), "utf8")) as { issues: { number: number; hidden_until?: string }[] }).issues.filter((i) => !i.hidden_until);
-    expect(tasks.map((t) => t.number)).toEqual(seeded.map((i) => i.number));
+    const seeded = readSeedIssues(seedDir).filter((i) => !i.hidden_until);
+    // 不靠順序：只看兩邊是同一批編號。
+    expect(tasks.map((t) => t.number).sort((a, b) => a - b)).toEqual(seeded.map((i) => i.number));
     for (const t of tasks) expect(t.line.stations).toHaveLength(7);
   });
 

@@ -6,6 +6,7 @@ import type { PageLoadEvent, SpecFeature } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { createLineContext } from "../main.ts";
 import { createSeedSource } from "../source/seed.ts";
+import { writeSeedIssues, writeSeedPulls } from "../source/seed-data.ts";
 import type { ReadSource } from "../source/types.ts";
 
 // /api/specs/:feature/load：第一次讀的串流。結果與 /api/specs/:feature 同一份。
@@ -17,8 +18,8 @@ let dir: string;
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "specs-load-"));
-  writeFileSync(join(dir, "issues.json"), JSON.stringify({ issues: [] }));
-  writeFileSync(join(dir, "pulls.json"), JSON.stringify({ pulls: [] }));
+  writeSeedIssues(dir, []);
+  writeSeedPulls(dir, []);
   mkdirSync(join(dir, "specs", "demo"), { recursive: true });
   writeFileSync(
     join(dir, "specs", "demo", "spec.json"),

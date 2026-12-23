@@ -5,32 +5,12 @@ import { matchPulls } from "../line/pull.ts";
 import { listDirCached, readBytesCached, readJsonCached, readTextCached } from "../local/fs-cache.ts";
 import { isDesignPath } from "../../shared/design-paths.ts";
 import type { SpecVersion } from "../../shared/model.ts";
-import { pullFileAnchor, type ChangeRequest, type RoundNote } from "../../shared/pull-detail.ts";
+import { pullFileAnchor } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
-import type {
-  DefaultBranchFile,
-  DesignFileResult,
-  EvidenceBlob,
-  EvidenceFile,
-  IssueRef,
-  PullInfo,
-  RawRelations,
-  ReadSource,
-  SpecFile,
-  TimelineEvent,
-} from "./types.ts";
+import { readSeedIssues, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
+import type { DefaultBranchFile, DesignFileResult, EvidenceBlob, EvidenceFile, IssueRef, PullInfo, RawRelations, ReadSource, SpecFile, TimelineEvent } from "./types.ts";
 
-interface SeedIssue extends IssueRef {
-  timeline: TimelineEvent[];
-  relations?: Partial<RawRelations>;
-  // 預覽用：getRelations 對這一筆丟例外，別筆不受影響。
-  relations_fail?: boolean;
-  // 預覽用：listTasks 略過它，直到變化檔 reveal（見 poll/overlay.ts）。值是變化檔的名稱。
-  hidden_until?: string;
-}
-interface SeedPull extends PullInfo {
-  diff: string;
-}
+export type { SeedIssue, SeedPull, SeedPullDetailEntry } from "./seed-data.ts";
 
 interface SeedQueueFile {
   entries?: QueueEntry[];
@@ -54,15 +34,6 @@ export function failSeedQueue(reader: ReadSource): ReadSource {
       return [];
     },
   };
-}
-
-interface SeedPullDetailEntry {
-  body: string;
-  files?: { path: string; additions: number; deletions: number }[];
-  // 檔案很多的情境：照數量與資料夾造，不用手寫一百多行。
-  files_generated?: { count: number; dir: string; ext: string };
-  change_request?: ChangeRequest;
-  round_notes?: RoundNote[];
 }
 
 // 預覽 ?seed-fail=pull-detail：這一個 PR 的細節讀不到，別的 PR 不受影響。
@@ -140,8 +111,8 @@ export function closeSpecGates(reader: ReadSource, numbers: ReadonlySet<number>)
 export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {}): ReadSource {
   const delayMs = opts.delayMs ?? 0;
   const pause = (): Promise<void> => (delayMs > 0 ? new Promise((r) => setTimeout(r, delayMs)) : Promise.resolve());
-  const issues = () => readJson<{ issues: SeedIssue[] }>(join(seedDir, "issues.json")).issues;
-  const pulls = () => readJson<{ pulls: SeedPull[] }>(join(seedDir, "pulls.json")).pulls;
+  const issues = () => readSeedIssues(seedDir);
+  const pulls = () => readSeedPulls(seedDir);
   const toRef = ({ timeline: _t, relations, relations_fail: _f, hidden_until: _h, ...issue }: SeedIssue): IssueRef =>
     copyOut({
       ...issue,
@@ -215,7 +186,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       await pause();
       const found = issues().find((i) => i.number === number);
       if (!found) return [];
-      // 時間線很長的任務放在 seed/timeline/<編號>.json，issues.json 裡的 timeline 留空。
+      // 時間線很長的任務放在 seed/timeline/<編號>.json，任務資料裡的 timeline 留空。
       const file = join(seedDir, "timeline", `${number}.json`);
       if (found.timeline.length === 0 && existsSync(file)) return copyOut(readJson<TimelineEvent[]>(file));
       return copyOut(found.timeline);
@@ -263,10 +234,9 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
         removed: events.filter((e) => e.kind === "removed").length,
       };
     },
-    // 預覽的 PR 細節在 seed/pull-details.json。沒有那一筆的 PR 當作說明空、沒改檔案、沒被要求修改。
+    // 預覽的 PR 細節由 seed-data 模組讀。沒有那一筆的 PR 當作說明空、沒改檔案、沒被要求修改。
     async getPullDetail(pull) {
-      const path = join(seedDir, "pull-details.json");
-      const entry = existsSync(path) ? readJson<{ details?: Record<string, SeedPullDetailEntry> }>(path).details?.[String(pull)] : undefined;
+      const entry = readSeedPullDetail(seedDir, pull);
       const gen = entry?.files_generated;
       const raw = gen
         ? Array.from({ length: gen.count }, (_, i) => ({ path: `${gen.dir}File${String(i + 1).padStart(3, "0")}${gen.ext}`, additions: i + 1, deletions: i % 7 }))
