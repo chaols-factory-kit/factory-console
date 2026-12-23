@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { Providers } from "../../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import type { RunShare } from "../run/RunRail.tsx";
+import { calibrateMs, minOf, normalizedMs, SAMPLES } from "./renderCost.ts";
 import { RERENDER_BUDGET_MS, RUNNING_LOG_FALLBACK_AT } from "./runningLog.ts";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 
@@ -81,12 +82,19 @@ describe("三站的執行紀錄框：重畫時間", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createTestRoot(host);
-    await render(n - 1);
-    const t0 = performance.now();
-    await render(n);
-    const ms = performance.now() - t0;
+    // 每次量之前先還原到 n-1 個動作，再量接上第 n 個的那一次重畫，取最小。
+    const rawMs = await minOf(SAMPLES, async () => {
+      await render(n - 1);
+      const t0 = performance.now();
+      await render(n);
+      return performance.now() - t0;
+    });
     expect(host.querySelectorAll(".run-call")).toHaveLength(n);
-    console.info(`[station-running-log 量測] 動作 ${n} 個：重畫 ${ms.toFixed(1)} 毫秒，退回線 ${RUNNING_LOG_FALLBACK_AT}`);
+    const calibMs = calibrateMs();
+    const ms = normalizedMs(rawMs, calibMs);
+    console.info(
+      `[station-running-log 量測] 動作 ${n} 個：重畫原始 ${rawMs.toFixed(1)} 毫秒，校準 ${calibMs.toFixed(2)} 毫秒，換算後 ${ms.toFixed(1)} 毫秒，退回線 ${RUNNING_LOG_FALLBACK_AT}`,
+    );
     expect(ms).toBeLessThanOrEqual(RERENDER_BUDGET_MS);
   });
 });

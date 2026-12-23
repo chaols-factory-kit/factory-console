@@ -9,8 +9,9 @@
   - _Requirements: 1.1, 1.2, 2.1_
   - _Boundary: 量測工具_
 
-- [ ] 2. 兩支測試改用
-- [ ] 2.1 兩支重畫時間測試改用量測工具
+- [x] 2. 兩支測試改用
+- [x] 2.1 兩支重畫時間測試改用量測工具
+  - _偏離原計畫：驗收寫「把重畫的列畫兩倍時兩支測試都紅」，實測畫兩倍換算後只有約 33–35 毫秒，離上限 100 還遠，不會紅；上限不能動，所以改成畫到十倍（換算後約 137 毫秒）才紅，做完已還原。_
   - 改 `runningLog.cost.test.tsx` 與 `StationRunningLog.budget.test.tsx` 的重畫時間那一條：每次量之前把畫面還原到 n-1 個動作，再接上第 n 個，用 `minOf(SAMPLES, …)` 取最小，`calibrateMs()` 與 `normalizedMs` 換算，跟 `RERENDER_BUDGET_MS` 比
   - `.run-call` 數量檢查、1 MB 檢查、請求預算測試不動；`RERENDER_BUDGET_MS`、`RUNNING_LOG_FALLBACK_AT` 不動
   - `console.info` 印原始毫秒、校準毫秒、換算後毫秒

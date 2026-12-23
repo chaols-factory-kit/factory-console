@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { Task } from "../../../shared/model.ts";
 import { Providers } from "../../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
+import { calibrateMs, minOf, normalizedMs, SAMPLES } from "./renderCost.ts";
 import { RECORD_BUDGET_BYTES, RERENDER_BUDGET_MS, RUNNING_LOG_FALLBACK_AT } from "./runningLog.ts";
 import { Triage } from "./Triage.tsx";
 
@@ -93,13 +94,20 @@ describe("正在跑的中欄：成本量測", () => {
         );
       });
     };
-    await render(n - 1);
-    const t0 = performance.now();
-    await render(n);
-    const ms = performance.now() - t0;
+    // 每次量之前先還原到 n-1 個動作，再量接上第 n 個的那一次重畫，取最小。
+    const rawMs = await minOf(SAMPLES, async () => {
+      await render(n - 1);
+      const t0 = performance.now();
+      await render(n);
+      return performance.now() - t0;
+    });
     expect(host.querySelectorAll(".run-call")).toHaveLength(n);
+    const calibMs = calibrateMs();
+    const ms = normalizedMs(rawMs, calibMs);
 
-    console.info(`[running-log 量測] 動作 ${n} 個：重畫 ${ms.toFixed(1)} 毫秒，record JSON ${bytes} 位元組，退回線 ${RUNNING_LOG_FALLBACK_AT}`);
+    console.info(
+      `[running-log 量測] 動作 ${n} 個：重畫原始 ${rawMs.toFixed(1)} 毫秒，校準 ${calibMs.toFixed(2)} 毫秒，換算後 ${ms.toFixed(1)} 毫秒，record JSON ${bytes} 位元組，退回線 ${RUNNING_LOG_FALLBACK_AT}`,
+    );
     expect(ms).toBeLessThanOrEqual(RERENDER_BUDGET_MS);
     expect(bytes).toBeLessThanOrEqual(RECORD_BUDGET_BYTES);
   });
