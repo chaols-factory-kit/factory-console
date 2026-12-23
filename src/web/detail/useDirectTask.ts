@@ -5,6 +5,7 @@ import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import type { Route } from "../route.ts";
 import { taskLoadUrl } from "./useFullTask.ts";
+import { readTaskOnce, type TaskOnce } from "./readTaskOnce.ts";
 
 // 直接開任務網址（開著或已關）時，先讀單筆，讀完就畫任務頁，不等整座工廠的 ready。
 // 規格見 specs/task-direct-open/design.md 6.4。
@@ -22,6 +23,9 @@ export interface DirectTask {
   // failed 時是回應文字或例外訊息的原文，其餘 null。
   reason: string | null;
   retry: () => void;
+  // 動作成功之後單筆重讀，換掉手上這一筆。失敗不換、不報錯。
+  // 已經讀到的（App 同一次重抓）可以直接帶進來，不再讀第二次。
+  refresh: (number: number, already?: TaskOnce | null) => Promise<void>;
   // 單筆讀取結束（成功、失敗、找不到都算）。useLoad 的 start 用它。
   settled: boolean;
 }
@@ -87,6 +91,7 @@ const NONE: DirectTask = {
   load: null,
   reason: null,
   retry: () => {},
+  refresh: () => Promise.resolve(),
   settled: false,
 };
 
@@ -150,14 +155,24 @@ export function useDirectTask(route: Route, hasReady: boolean): DirectTask {
     setAttempt((n) => n + 1);
   }, []);
 
-  if (number === null) return { ...NONE, retry };
+  // 動作成功之後單筆重讀：只換手上這一筆。不是這一筆、讀失敗都不動、不報錯。
+  const refresh = useCallback(
+    async (n: number, already?: TaskOnce | null): Promise<void> => {
+      const got = already === undefined ? await readTaskOnce(n) : already;
+      if (got === null) return;
+      setProgress((p) => (p === null || p.number !== n || p.task === null ? p : { ...p, task: got.task, neighbors: got.neighbors, relationsRead: got.relations }));
+    },
+    [],
+  );
+
+  if (number === null) return { ...NONE, retry, refresh };
   const mine = progress !== null && progress.number === number ? progress : null;
   // 沒有這一筆的進度而且進頁時 ready 已有：不是直接開網址。
-  if (mine === null && hasReady) return { ...NONE, retry };
+  if (mine === null && hasReady) return { ...NONE, retry, refresh };
   const relations = relationsStateOf(number, mine?.relationsRead ?? null);
-  if (mine?.notFound === true) return { ...NONE, phase: "not-found", relations, retry, settled: true };
-  if (mine?.failure != null) return { ...NONE, phase: "failed", reason: mine.failure, relations, retry, settled: true };
-  if (mine?.task != null) return { ...NONE, phase: "ready", task: mine.task, neighbors: mine.neighbors, relations, retry, settled: true };
+  if (mine?.notFound === true) return { ...NONE, phase: "not-found", relations, retry, refresh, settled: true };
+  if (mine?.failure != null) return { ...NONE, phase: "failed", reason: mine.failure, relations, retry, refresh, settled: true };
+  if (mine?.task != null) return { ...NONE, phase: "ready", task: mine.task, neighbors: mine.neighbors, relations, retry, refresh, settled: true };
   // 效果還沒跑的那一拍沒有進度，load 是 null。
-  return { ...NONE, phase: "loading", load: mine?.load ?? null, relations, retry };
+  return { ...NONE, phase: "loading", load: mine?.load ?? null, relations, retry, refresh };
 }

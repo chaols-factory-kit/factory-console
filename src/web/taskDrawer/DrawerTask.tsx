@@ -1,7 +1,7 @@
 import { Button, Text as MText } from "@mantine/core";
 import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
-import { reloadPage } from "../actions/common.tsx";
+import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { ReadyRegistry } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { parseRoute, type Route } from "../route.ts";
@@ -25,7 +25,7 @@ export function DrawerTask({
   pollAt,
   seedQuery,
   settled,
-  onReread = reloadPage,
+  onReread: onRereadProp,
 }: {
   number: number;
   tasks: Task[];
@@ -35,9 +35,11 @@ export function DrawerTask({
   pollAt: string | null;
   seedQuery: string;
   settled: boolean;
-  // 「找不到」的重試。預設是 App 一直在用的整頁重讀。
+  // 「找不到」的重試。預設是單筆重抓。
   onReread?: () => void;
 }): ReactNode {
+  const refreshTask = useRefreshTask();
+  const onReread = onRereadProp ?? ((): void => void refreshTask(number));
   const drawer = useTaskDrawer();
   const open = drawer?.open;
   // 站與輪只活在抽屜自己的狀態，不寫網址。

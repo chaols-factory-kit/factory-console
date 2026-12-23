@@ -44,8 +44,9 @@
   - _Requirements: 1.1, 1.4, 2.6_
   - _Boundary: C. 按鈕外觀_
 
-- [ ] 5. D. 成功後只重抓這一筆
-- [ ] 5.1 `refreshTask`
+- [x] 5. D. 成功後只重抓這一筆
+- [x] 5.1 `refreshTask`
+  - _偏離原計畫：App 不是把單筆換進 `usePoll` 的 `known`，而是另放一份「重抓結果」蓋在目前那份清單上，清單換成新的（下一次輪詢）就整份丟掉，以輪詢為準，所以沒有動 `mergePoll`。App 只讀一次 `/api/tasks/:number/load`，再把讀到的交給 `useDirectTask.refresh`，不讀第二次（請求預算 2）。重抓的任務不在清單裡時補在後面（抽屜的「找不到」重試用）。目前這一頁判斷也認抽屜開著的那一筆。新增 `detail/readTaskOnce.ts`、`feedback/RefreshTask.tsx`；沒有新增讀 `line.stations` 的檔案，`mergeSlim.test.tsx` 沒改。`useSend` 的預設 `onDone` 仍是 `reloadPage`，換成單筆重抓是 F1、F2 換按鈕時做。_
   - `useFullTask.ts` 與 `useDirectTask.ts` 各加 `refresh`；`App.tsx` 提供 `refreshTask(number)`
   - 取代 `src/web/task/TaskPage.tsx` 的 `onSpecDone = reloadPage` 與 `src/web/taskDrawer/DrawerTask.tsx` 的 `onReread = reloadPage`
   - 目前路由不是這一筆就不抓；抓失敗不換、不報錯

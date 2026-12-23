@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { decisionKey } from "./decisionKey.ts";
 import type { Task } from "../../shared/model.ts";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
-import { reloadPage } from "../actions/common.tsx";
+import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { decisionQueue } from "../decide/queue.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
@@ -104,7 +104,7 @@ export function TaskPage({
   relation,
   relations,
   spec = { phase: "idle" },
-  onSpecDone = reloadPage,
+  onSpecDone: onSpecDoneProp,
   glossary = { phase: "idle" },
   loading = false,
   full = { state: "ready", reason: null, retry: () => {} },
@@ -113,6 +113,9 @@ export function TaskPage({
   run,
   history = false,
 }: TaskPageProps): ReactNode {
+  const refreshTask = useRefreshTask();
+  // 預設：成功後只重抓這一筆，不整頁重讀。
+  const onSpecDone = onSpecDoneProp ?? ((): void => void (number === null ? undefined : refreshTask(number)));
   const settings = useGateSettingsContext();
   const relationMap = relations?.phase === "loaded" && relations.status === "ok" ? relations.relations : undefined;
   const parentNumberOf = (n: number): number | null => relationMap?.[n]?.parent ?? null;
