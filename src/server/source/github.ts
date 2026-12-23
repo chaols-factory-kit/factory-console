@@ -1,11 +1,12 @@
 import { Octokit } from "octokit";
 import type { QueueEvent, QueueState, QueueTrail } from "../../shared/queue.ts";
-import { classifyPullError, pullFileAnchor, type PullDetailResult } from "../../shared/pull-detail.ts";
+import { classifyPullError, isRoundNote, pullFileAnchor, type PullDetailResult } from "../../shared/pull-detail.ts";
 import type { RateInfo } from "../../shared/rate.ts";
 import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
 import { matchPulls } from "../line/pull.ts";
 import { isDesignPath } from "../../shared/design-paths.ts";
+import { SPEC_VERSION_MAX, type SpecVersion } from "../../shared/model.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
   CiState,
@@ -498,6 +499,35 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       return { kind: "found", data };
     },
 
+    // 規格檔案的歷史版本：列動過這個路徑的 commit（最近 SPEC_VERSION_MAX 筆），
+    // 每筆讀那一個 commit 裡這個檔案的 blob sha，再讀 blob。同一個 blob sha 只讀一次。只有 GET。
+    async readSpecVersions(path: string, ref?: string): Promise<SpecVersion[]> {
+      const branch = ref ?? (await defaultBranch());
+      const commits = (await get("GET /repos/{owner}/{repo}/commits", {
+        sha: branch,
+        path,
+        per_page: SPEC_VERSION_MAX,
+      })) as Json[];
+      const blobs = new Map<string, Promise<string>>();
+      const versions = await Promise.all(
+        commits.slice(0, SPEC_VERSION_MAX).map(async (c): Promise<SpecVersion | undefined> => {
+          const detail = (await get("GET /repos/{owner}/{repo}/commits/{ref}", { ref: String(c.sha) })) as Json;
+          const entry = ((detail.files ?? []) as Json[]).find((f) => f.filename === path);
+          if (!entry || entry.status === "removed" || typeof entry.sha !== "string") return undefined;
+          const blobSha = entry.sha;
+          let content = blobs.get(blobSha);
+          if (!content) {
+            content = get("GET /repos/{owner}/{repo}/git/blobs/{file_sha}", { file_sha: blobSha }).then((b) =>
+              Buffer.from(String((b as Json).content ?? ""), "base64").toString("utf8"),
+            );
+            blobs.set(blobSha, content);
+          }
+          return { at: String(c.commit?.committer?.date ?? ""), sha: blobSha, content: await content };
+        }),
+      );
+      return versions.filter((v): v is SpecVersion => v !== undefined).reverse();
+    },
+
     async listTasks(): Promise<IssueRef[]> {
       const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "all" });
       return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
@@ -666,11 +696,16 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     // 一個 PR 的細節：說明、檔案清單（分頁）、review 清單（分頁）。三讀只讀不寫，有一個失敗整個回 unreadable。
     async getPullDetail(pull: number): Promise<PullDetailResult> {
       try {
-        const [p, files, reviews] = await Promise.all([
+        const [p, files, reviews, comments] = await Promise.all([
           get("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: pull }) as Promise<Json>,
           getPaged("GET /repos/{owner}/{repo}/pulls/{pull_number}/files", { pull_number: pull }),
           getPaged("GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews", { pull_number: pull }),
+          getPaged("GET /repos/{owner}/{repo}/issues/{issue_number}/comments", { issue_number: pull }),
         ]);
+        const round_notes = comments
+          .filter((c) => typeof c.body === "string" && isRoundNote(c.body))
+          .map((c) => ({ body: String(c.body), at: String(c.created_at ?? "") }))
+          .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
         let latest: { body: string; at: string } | null = null;
         for (const r of reviews) {
           if (r.state !== "CHANGES_REQUESTED") continue;
@@ -688,6 +723,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
             anchor: pullFileAnchor(String(f.filename)),
           })),
           change_request: latest,
+          round_notes,
         };
       } catch (e) {
         return { number: pull, status: "unreadable", kind: classifyPullError(e), reason: errText(e) };

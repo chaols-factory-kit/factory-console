@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
+import { type SpecVersionsState, useSpecVersions } from "./useSpecVersions.ts";
+
+let urls: string[] = [];
+const okBody = { versions: [{ at: "2026-12-01T00:00:00Z", sha: "a", content: "第 1 版" }] };
+let reply: () => Promise<unknown> = async () => ({ ok: true, status: 200, json: async () => okBody });
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+beforeEach(() => {
+  vi.useFakeTimers();
+  urls = [];
+  reply = async () => ({ ok: true, status: 200, json: async () => okBody });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => (urls.push(url), reply())));
+});
+afterEach(() => {
+  expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  document.body.innerHTML = "";
+});
+
+let latest: SpecVersionsState = { phase: "idle" };
+function Probe({ feature, file, enabled }: { feature: string; file: string; enabled: boolean }): ReactNode {
+  latest = useSpecVersions(feature, file, enabled);
+  return null;
+}
+function mount(feature: string, file: string, enabled: boolean) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  const render = async (f: string, fl: string, en: boolean) => {
+    await act(async () => {
+      root.render(<Probe feature={f} file={fl} enabled={en} />);
+    });
+  };
+  return { render, root, ready: render(feature, file, enabled) };
+}
+
+describe("useSpecVersions", () => {
+  it("enabled 是 false：過再久也打 0 次請求", async () => {
+    await mount("f", "design.md", false).ready;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+    });
+    expect(urls).toHaveLength(0);
+    expect(latest.phase).toBe("idle");
+  });
+
+  it("展開後讀一次，之後收合再展開、過再久都不再讀", async () => {
+    const m = mount("f", "design.md", false);
+    await m.ready;
+    await m.render("f", "design.md", true);
+    expect(urls).toEqual(["/api/specs/f/versions/design.md"]);
+    expect(latest.phase).toBe("loaded");
+    await m.render("f", "design.md", false);
+    await m.render("f", "design.md", true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+    });
+    expect(urls).toHaveLength(1);
+  });
+
+  it("換一份檔案各讀一次", async () => {
+    const m = mount("f", "design.md", true);
+    await m.ready;
+    await m.render("f", "tasks.md", true);
+    await m.render("f", "design.md", true);
+    expect(urls).toEqual(["/api/specs/f/versions/design.md", "/api/specs/f/versions/tasks.md"]);
+  });
+
+  it("server 回空清單與原因：phase 是 unavailable，帶原因", async () => {
+    reply = async () => ({ ok: true, status: 200, json: async () => ({ versions: [], reason: "找不到" }) });
+    await mount("f", "design.md", true).ready;
+    expect(latest).toEqual({ phase: "unavailable", reason: "找不到" });
+  });
+
+  it("網路錯與 HTTP 錯也是 unavailable，不丟例外", async () => {
+    reply = async () => {
+      throw new Error("斷線");
+    };
+    await mount("f", "design.md", true).ready;
+    expect(latest).toEqual({ phase: "unavailable", reason: "斷線" });
+  });
+
+  it("卸載後晚到的回應丟掉", async () => {
+    let release: () => void = () => {};
+    reply = () => new Promise((r) => (release = () => r({ ok: true, status: 200, json: async () => okBody })));
+    const m = mount("f", "design.md", true);
+    await m.ready;
+    await act(async () => {
+      m.root.unmount();
+    });
+    await act(async () => {
+      release();
+    });
+    expect(urls).toHaveLength(1);
+  });
+});

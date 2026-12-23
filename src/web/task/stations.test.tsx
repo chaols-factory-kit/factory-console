@@ -132,10 +132,11 @@ describe("分辨", () => {
       ...extra,
     });
 
-  it("標題是「結果」；不畫描述、相關、等級，也沒有 PR、容器、動作紀錄", async () => {
+  it("步驟標題是「路線說明」；不畫描述、相關、等級，也沒有 PR、容器、動作紀錄", async () => {
     const host = await mount(<Triage task={withComments([comment("路線：fac-ready\n判斷：簡單。")])} />);
     expect(host.querySelector('[data-station-panel="triage"]')).not.toBeNull();
-    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("結果");
+    expect(host.querySelector("[data-stepper-title]")?.textContent).toBe("路線說明");
+    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("判斷：簡單。");
     expect(host.textContent).not.toContain("要做的事");
     expect(host.querySelector('[data-block="body"]')).toBeNull();
     expect(host.querySelector('[data-block="relations"]')).toBeNull();
@@ -178,57 +179,21 @@ describe("分辨", () => {
     expect(result.textContent).not.toContain("要不要做？");
   });
 
-  it("只有提問沒有路線說明：不寫「還沒有結果」，提問在問過的問題", async () => {
+  it("只有提問沒有路線說明：不寫「還沒有結果」，也不畫路線說明", async () => {
     const host = await mount(<Triage task={withComments([comment("要不要做？")])} />);
     expect(host.textContent).not.toContain("還沒有結果");
     expect(host.querySelector('[data-block="triage-result"]')).toBeNull();
-    expect(host.querySelector('[data-block="triage-asked"]')?.textContent).toContain("要不要做？");
   });
 
-  it("問過的問題：新的在前，沒有等回答時全部都放", async () => {
-    const t = withComments([comment("問一？"), comment("問二？"), comment("路線：fac-ready\n結果")]);
-    const host = await mount(<Triage task={t} />);
-    const fold = host.querySelector('[data-block="triage-asked"]')!;
-    expect(fold.tagName).toBe("DETAILS");
-    const text = fold.textContent ?? "";
-    expect(text).toContain("問一？");
-    expect(text).toContain("問二？");
-    expect(text.indexOf("問二？")).toBeLessThan(text.indexOf("問一？"));
-  });
-
-  it("等回答：問過的問題不含最新那一則提問", async () => {
-    const t = withComments([comment("舊問題？"), comment("路線：fac-ready\n結果"), comment("最新問題？")], {
-      status_labels: ["fac-needs-decision"],
-    });
-    const host = await mount(<Triage task={t} />);
-    const fold = host.querySelector('[data-block="triage-asked"]')!;
-    expect(fold.textContent).toContain("舊問題？");
-    expect(fold.textContent).not.toContain("最新問題？");
-  });
-
-  it("等回答而且只有一則提問：不顯示問過的問題", async () => {
-    const t = withComments([comment("唯一的問題？")], { status_labels: ["fac-needs-decision"] });
-    const host = await mount(<Triage task={t} />);
-    expect(host.querySelector('[data-block="triage-asked"]')).toBeNull();
-  });
-
-  it("舊路線說明收合在「以前的結果」，新的在前", async () => {
+  it("路線說明只展開最新一則；舊的不畫，也沒有「以前的結果」", async () => {
     const t = withComments([comment("路線：fac-needs-spec\n第一版"), comment("路線：fac-ready\n第二版"), comment("路線：fac-ready\n第三版")]);
     const host = await mount(<Triage task={t} />);
-    const fold = host.querySelector('[data-block="triage-previous"]')!;
-    expect(fold.tagName).toBe("DETAILS");
-    expect(fold.textContent).toContain("以前的結果");
-    const text = fold.textContent ?? "";
-    expect(text).toContain("第一版");
-    expect(text).toContain("第二版");
-    expect(text).not.toContain("第三版");
-    expect(text.indexOf("第二版")).toBeLessThan(text.indexOf("第一版"));
-    expect(host.querySelector('[data-block="triage-result"]')?.textContent).toContain("第三版");
-  });
-
-  it("只有一則路線說明：不顯示「以前的結果」", async () => {
-    const host = await mount(<Triage task={withComments([comment("路線：fac-ready\n結果")])} />);
+    const text = host.querySelector('[data-block="triage-result"]')?.textContent ?? "";
+    expect(text).toContain("第三版");
+    expect(text).not.toContain("第二版");
+    expect(host.textContent).not.toContain("以前的結果");
     expect(host.querySelector('[data-block="triage-previous"]')).toBeNull();
+    expect(host.querySelector('[data-block="triage-asked"]')).toBeNull();
   });
 
   const buttonTexts = (host: HTMLElement): string[] =>
@@ -237,14 +202,40 @@ describe("分辨", () => {
   const inStation = (extra: Record<string, unknown> = {}, comments: unknown[] = []): Task =>
     withComments(comments, { status_labels: ["fac-triage"], place: { box: "分辨", state: "queued", since: null }, ...extra });
 
-  it("待裁決：大標「問題」，題目與回答框在上，三顆按鈕在回答框下面", async () => {
-    const t = withComments([comment("路線：fac-ready\n說明"), comment("要不要做？")], {
-      status_labels: ["fac-needs-decision"],
-      place: { box: "待裁決", state: "waiting", since: "2026-01-01T00:00:00Z" },
+  const ev = (label: string, action: "labeled" | "unlabeled", at: string) => ({ label, action, at, actor: "u" });
+  // 分辨站問過廠主：第 1 輪貼 fac-triage，之後貼上 ask（還沒答）。
+  const asking = (ask: string, comments: unknown[], extra: Record<string, unknown> = {}): Task =>
+    makeTask({
+      status_labels: [ask],
+      place: { box: ask === "fac-needs-info" ? "待補充" : "待裁決", state: "waiting", since: null },
+      line: {
+        current: "實作",
+        stations: [
+          station("分辨", {
+            comments,
+            label_events: [
+              ev("fac-triage", "labeled", "2026-01-01T00:00:00Z"),
+              ev("fac-triage", "unlabeled", "2026-01-01T01:00:00Z"),
+              ev(ask, "labeled", "2026-01-01T01:00:00Z"),
+            ],
+          }),
+        ],
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+        waiting_items: [],
+      },
+      ...extra,
     });
+  const openTitles = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-stepper-title]")].filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.textContent ?? "");
+
+  it("待裁決：展開「問題」，題目與回答框在上，三顆按鈕在回答框下面", async () => {
+    const t = asking("fac-needs-decision", [comment("路線：fac-ready\n說明", { at: "2026-01-01T00:30:00Z" }), comment("要不要做？", { at: "2026-01-01T01:00:00Z" })]);
     const host = await mount(<Triage task={t} />);
+    expect(openTitles(host)).toEqual(["問題"]);
     const block = host.querySelector('[data-block="triage-question"]')!;
-    expect(block.textContent).toContain("問題");
+    expect(block.textContent).toContain("待裁決");
     expect(host.querySelector(".decide-answer"), "要有回答區").not.toBeNull();
     expect(buttonTexts(host)).toEqual(["送出回答", "送回分辨", "判定不做"]);
     expect(host.querySelector(".answer-bar")!.contains(host.querySelector('[data-part="triage-buttons"]'))).toBe(true);
@@ -252,24 +243,88 @@ describe("分辨", () => {
     expect(host.textContent).not.toContain("要你動手");
   });
 
-  it("待補充掛在別的站，現在看的不是等回答的那一站：照有結果畫，沒有回答區與按鈕", async () => {
-    const t = withComments([comment("路線：fac-ready\n上一則結果")], {
-      status_labels: ["fac-needs-info"],
-      place: { box: "待補充", state: "waiting", since: null },
-    });
+  it("待補充掛在別的站，現在看的不是等回答的那一站：問題不畫回答區與按鈕", async () => {
+    const t = asking("fac-needs-info", [comment("要不要做？", { at: "2026-01-01T01:00:00Z" })]);
     const host = await mount(<Triage task={t} waiting={false} />);
     expect(host.querySelector(".answer")).toBeNull();
     expect(buttonTexts(host)).toEqual([]);
-    expect(host.querySelector('[data-block="triage-result"]')!.textContent).toContain("上一則結果");
+    expect(openTitles(host)).toEqual(["問題"]);
   });
 
-  it("待補充：三顆按鈕，補上送回分辨與判定不做", async () => {
-    const t = withComments([comment("要不要做？")], {
-      status_labels: ["fac-needs-info"],
-      place: { box: "待補充", state: "waiting", since: null },
-    });
+  it("待補充：展開「問題」，三顆按鈕，補上送回分辨與判定不做", async () => {
+    const t = asking("fac-needs-info", [comment("要不要做？", { at: "2026-01-01T01:00:00Z" })]);
     const host = await mount(<Triage task={t} />);
+    expect(openTitles(host)).toEqual(["問題"]);
     expect(buttonTexts(host)).toEqual(["送出回答", "送回分辨", "判定不做"]);
+  });
+
+  const QUESTION = "### 問題 1：要不要做\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 做 | x |\n| B | 不做 | y |\n\n建議：A。";
+  const ownerReply = comment("選 B：不做", { at: "2026-01-02T12:00:00Z", from_account: false });
+  const answered = (decisions: unknown[], extraComments: unknown[] = []): Task =>
+    makeTask({
+      status_labels: ["fac-ready"],
+      place: { box: "實作", state: "queued", since: null },
+      decisions,
+      line: {
+        current: "實作",
+        stations: [
+          station("分辨", {
+            comments: [
+              comment(QUESTION, { at: "2026-01-01T01:00:00Z", from_account: true }),
+              ...extraComments,
+              comment("路線：fac-ready\n第二輪的說明", { at: "2026-01-03T01:00:00Z" }),
+            ],
+            label_events: [
+              ev("fac-triage", "labeled", "2026-01-01T00:00:00Z"),
+              ev("fac-triage", "unlabeled", "2026-01-01T01:00:00Z"),
+              ev("fac-needs-info", "labeled", "2026-01-01T01:00:00Z"),
+              ev("fac-needs-info", "unlabeled", "2026-01-03T00:00:00Z"),
+              ev("fac-triage", "labeled", "2026-01-03T00:00:00Z"),
+              ev("fac-triage", "unlabeled", "2026-01-03T01:00:00Z"),
+            ],
+          }),
+        ],
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+        waiting_items: [],
+      },
+    });
+  const reply = { station: "triage", at: "2026-01-02T00:00:00Z", what: "q", result: "選 A：做", who: "owner" };
+
+  it("兩輪：第 1 輪以問題收尾，預設只展開最後一輪的路線說明", async () => {
+    const host = await mount(<Triage task={answered([reply])} />);
+    expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent)).toEqual(["第 1 輪", "第 2 輪"]);
+    expect([...host.querySelectorAll("[data-stepper-title]")].map((b) => b.textContent)).toEqual(["問題", "路線說明"]);
+    expect(openTitles(host)).toEqual(["路線說明"]);
+    expect(host.querySelector('[data-block="triage-result"]')!.textContent).toContain("第二輪的說明");
+  });
+
+  it("答完的問題：點開看到題目與選項的摘要，下面引用廠主的回答", async () => {
+    const host = await mount(<Triage task={answered([reply])} />);
+    const title = host.querySelector<HTMLElement>("[data-stepper-title]")!;
+    await act(async () => title.click());
+    const block = host.querySelector('[data-block="triage-question"]')!;
+    expect(block.querySelector('[data-part="question-summary"]')!.textContent).toBe("要不要做（A 做；B 不做）");
+    expect(block.querySelector('[data-part="owner-answer"]')!.textContent).toContain("選 A：做");
+    expect(openTitles(host)).toEqual(["問題", "路線說明"]);
+    expect(buttonTexts(host)).toEqual([]);
+  });
+
+  it("答完的問題：廠主的回答是提問之後人寫的留言（task.decisions 沒有分辨站的紀錄時）", async () => {
+    const host = await mount(<Triage task={answered([], [ownerReply])} />);
+    await act(async () => host.querySelector<HTMLElement>("[data-stepper-title]")!.click());
+    const block = host.querySelector('[data-block="triage-question"]')!;
+    expect(block.querySelector('[data-part="question-summary"]')!.textContent).toBe("要不要做（A 做；B 不做）");
+    expect(block.querySelector('[data-part="owner-answer"]')!.textContent).toContain("選 B：不做");
+  });
+
+  it("答完的問題，回答被擠掉：只有摘要，不畫回答那一行", async () => {
+    const host = await mount(<Triage task={answered([])} />);
+    await act(async () => host.querySelector<HTMLElement>("[data-stepper-title]")!.click());
+    const block = host.querySelector('[data-block="triage-question"]')!;
+    expect(block.querySelector('[data-part="question-summary"]')).not.toBeNull();
+    expect(block.querySelector('[data-part="owner-answer"]')).toBeNull();
   });
 
   it("先放著：待開工、待裁決、分辨站是標籤；兩顆按鈕；沒有開始之後的步驟說明", async () => {
@@ -277,8 +332,17 @@ describe("分辨", () => {
       status_labels: ["fac-needs-decision"],
       body: "先放著，等廠主說開始。\n\n要做的事",
       place: { box: "待裁決", state: "waiting", since: null },
+      line: {
+        current: "實作",
+        stations: [station("分辨", { label_events: [ev("fac-needs-decision", "labeled", "2026-01-01T00:00:00Z")] })],
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+        waiting_items: [],
+      },
     });
     const host = await mount(<Triage task={t} />);
+    expect(openTitles(host)).toEqual(["待開工"]);
     const text = host.querySelector('[data-part="scene-text"]')!.textContent!;
     expect(text).toBe("現在是 待開工，標籤是 待裁決，還沒進 分辨站。按「開始」之後才進 分辨站。");
     expect(chipTexts(host)).toEqual(["待開工", "待裁決", "分辨站", "分辨站"]);
@@ -491,11 +555,33 @@ describe("分辨", () => {
     expect(host.textContent).not.toContain("要你動手");
   });
 
-  it("第二輪以上：這一輪是待派工，上一輪的結果收合在下面", async () => {
-    const host = await mount(<Triage task={inStation({}, [comment("路線：fac-needs-info\n上一輪的結果")])} />);
+  it("第二輪以上：這一輪是待派工，上一輪的問題收合在上面", async () => {
+    const t = inStation({
+      line: {
+        current: "分辨",
+        stations: [
+          station("分辨", {
+            comments: [comment(QUESTION, { at: "2026-01-01T01:00:00Z" })],
+            label_events: [
+              ev("fac-triage", "labeled", "2026-01-01T00:00:00Z"),
+              ev("fac-triage", "unlabeled", "2026-01-01T01:00:00Z"),
+              ev("fac-needs-info", "labeled", "2026-01-01T01:00:00Z"),
+              ev("fac-needs-info", "unlabeled", "2026-01-03T00:00:00Z"),
+              ev("fac-triage", "labeled", "2026-01-03T00:00:00Z"),
+            ],
+          }),
+        ],
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+        waiting_items: [],
+      },
+    });
+    const host = await mount(<Triage task={t} />);
+    expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent)).toEqual(["第 1 輪", "第 2 輪"]);
+    expect(openTitles(host)).toEqual(["待派工"]);
     expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
-    expect(host.querySelector('[data-block="triage-previous"]')!.textContent).toContain("上一輪的結果");
-    expect(host.querySelector('[data-block="triage-result"]')).toBeNull();
+    expect(host.querySelector('[data-block="triage-question"]')).toBeNull();
   });
 
   it("不正常：最上面一句說身上有哪幾個狀態標籤，下面照常，沒有按鈕", async () => {
@@ -512,6 +598,14 @@ describe("分辨", () => {
       status_labels: ["fac-needs-decision"],
       body: "先放著，等廠主說開始。\n\n要做的事",
       place: { box: "待裁決", state: "waiting", since: null },
+      line: {
+        current: "實作",
+        stations: [station("分辨", { label_events: [ev("fac-needs-decision", "labeled", "2026-01-01T00:00:00Z")] })],
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+        waiting_items: [],
+      },
     });
     const host = await mount(<Triage task={parked} />);
     const kinds = [...host.querySelectorAll(".chip")].map((c) => c.getAttribute("data-kind"));
@@ -538,8 +632,56 @@ describe("實作", () => {
     ...extra,
   });
 
+  const ev = (label: string, action: "labeled" | "unlabeled", at: string) => ({ label, action, at, actor: "u" });
+  const impl = (extra: Record<string, unknown>) => ({
+    station: "實作",
+    visited: true,
+    current: true,
+    skill: "",
+    label_events: [],
+    comments: [],
+    dispatch: null,
+    trace: null,
+    ...extra,
+  });
+  const RETURN_BODY = "<!-- fac-station: dispatch -->\n派工退回實作：預覽是好的，產品走不到任務寫的畫面\n\n細節全文";
+
+  // 實作站兩輪：第 1 輪開了 PR，派工退回，第 2 輪在同一個 PR 上修，現在停在審查。
+  const twoRounds = (): Task =>
+    makeTask({
+      place: { box: "審查", state: "queued", since: null },
+      pulls: [pull({ number: 9 })],
+      line: {
+        current: "審查",
+        stations: [
+          station("分辨"),
+          impl({
+            current: false,
+            label_events: [
+              ev("fac-ready", "labeled", "2026-12-01T00:00:00Z"),
+              ev("fac-in-pr", "labeled", "2026-12-01T01:00:00Z"),
+              ev("fac-ready", "labeled", "2026-12-02T00:00:00Z"),
+              ev("fac-in-pr", "labeled", "2026-12-02T02:00:00Z"),
+            ],
+            comments: [{ body: RETURN_BODY, at: "2026-12-01T23:00:00Z", station: "實作", presumed: false, impersonated: false }],
+          }),
+          station("上線"),
+        ],
+        edges: [],
+        waiting: [],
+        unknown_labels: [],
+      },
+    });
+
+  const RUNS = [
+    { n: 1, station: "實作", started_at: "2026-12-01T00:10:00.000Z", result: "success", log: "none", file: "a" },
+    { n: 2, station: "實作", started_at: "2026-12-02T00:10:00.000Z", result: "success", log: "none", file: "b" },
+  ];
+  const shareWithRuns = (): never => ({ list: { phase: "loaded", result: { status: "ok", runs: RUNS } }, live: null }) as never;
+  const NOTE = { body: "## 這一輪改了什麼\n\n- 補上測試", at: "2026-12-02T01:00:00Z" };
+
   // 路由回什麼，由各測試決定；null 表示整個請求失敗。
-  async function mountWith(pulls: PullRequest[], detail: unknown[] | null): Promise<HTMLElement> {
+  function stub(detail: unknown[] | null): void {
     vi.stubGlobal("fetch", async (input: unknown) => {
       const path = String(input).split("?")[0]!;
       urls.push(path);
@@ -548,56 +690,91 @@ describe("實作", () => {
       }
       return new Response("沒有預備回應", { status: 404 });
     });
+  }
+  async function mountWith(pulls: PullRequest[], detail: unknown[] | null): Promise<HTMLElement> {
+    stub(detail);
     return mount(<Implement task={makeTask({ pulls })} repo="o/r" detailCache={{ current: null }} />);
   }
+  async function mountTwo(detail: unknown[] | null = [ok(9, { round_notes: [NOTE] })]): Promise<HTMLElement> {
+    stub(detail);
+    return mount(<Implement task={twoRounds()} repo="o/r" detailCache={{ current: null }} share={shareWithRuns()} />);
+  }
+  const click = async (el: Element): Promise<void> => {
+    await act(async () => {
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  };
+  const titleOf = (host: HTMLElement, round: number, name: string): HTMLElement =>
+    [...[...host.querySelectorAll(".stepper-round-item")][round - 1]!.querySelectorAll<HTMLElement>("[data-stepper-title]")].find((b) => b.textContent === name)!;
+  const openTitles = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-stepper-title]")].filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.textContent ?? "");
 
-  it("先一行：PR 編號、狀態、CI；接著說明全文；檔案在最下面；整頁不含舊的退回區塊", async () => {
-    const host = await mountWith([pull()], [ok(9)]);
-    const line = host.querySelector('[data-part="implement-line"]')!;
+  it("兩輪：第 1 輪三步、第 2 輪四步，預設只展開最後一步", async () => {
+    const host = await mountTwo();
+    const rounds = [...host.querySelectorAll(".stepper-round-item")];
+    expect(rounds.map((r) => [...r.querySelectorAll("[data-stepper-title]")].map((b) => b.textContent))).toEqual([
+      ["待派工", "執行紀錄", "PR"],
+      ["退回原因", "待派工", "執行紀錄", "PR"],
+    ]);
+    expect(openTitles(host)).toEqual(["PR"]);
+  });
+
+  it("第 1 輪 PR：一行（編號、狀態、CI）加說明全文，檔案在最下面", async () => {
+    const host = await mountTwo();
+    await click(titleOf(host, 1, "PR"));
+    const pr = host.querySelectorAll('[data-pull="9"]')[0]!;
+    const line = pr.querySelector('[data-part="implement-line"]')!;
     expect(line.textContent).toContain("PR #9");
     expect(line.textContent).toContain("未合併");
     expect(line.querySelector('[data-field="ci"]')?.textContent).toBe("通過");
-    expect(line.querySelector<HTMLAnchorElement>('a[href="https://github.com/o/r/pull/9"]')).not.toBeNull();
-    const body = host.querySelector('[data-part="pull-body"]')!;
-    const files = host.querySelector('[data-part="pull-files"]')!;
+    const body = pr.querySelector('[data-part="pull-body"]')!;
+    expect(body.textContent).toContain("說明全文");
+    expect(pr.querySelector('[data-part="round-note"]')).toBeNull();
+    const files = pr.querySelector('[data-part="pull-files"]')!;
     expect(line.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(body.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const banned of ["上一輪為什麼被退回", "沒有紀錄", "exit code", "作者", "head commit"]) expect(host.textContent).not.toContain(banned);
   });
 
-  it("好幾個 PR 只有最新的打開", async () => {
-    const host = await mountWith([pull({ number: 5 }), pull({ number: 9 })], [ok(9), ok(5)]);
-    const folds = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] > details')];
-    expect(folds.map((d) => d.open)).toEqual([true, false]);
-    expect(folds[0]!.querySelector('[data-pull="9"]')).not.toBeNull();
+  it("第 2 輪 PR：一行加這一輪改了什麼，不放說明全文", async () => {
+    const host = await mountTwo();
+    const pr = host.querySelectorAll('[data-pull="9"]')[0]!;
+    expect(pr.querySelector('[data-part="round-note"]')?.textContent).toContain("補上測試");
+    expect(pr.querySelector('[data-part="pull-body"]')).toBeNull();
+    expect(pr.querySelector('[data-part="pull-files"]')).not.toBeNull();
   });
 
-  it("退回原因在最上面", async () => {
-    const host = await mountWith([pull()], [ok(9, { change_request: { body: "漏了測試", at: "2026-01-01T00:00:00Z" } })]);
+  it("第 2 輪 PR 沒有這一輪的留言：寫這一輪沒有寫改了什麼", async () => {
+    const host = await mountTwo([ok(9, { round_notes: [{ body: "## 這一輪改了什麼\n\n- 第 1 輪的", at: "2026-12-01T00:30:00Z" }] })]);
+    expect(host.querySelector('[data-part="round-note"]')?.textContent).toBe("這一輪沒有寫改了什麼。");
+    document.body.innerHTML = "";
+    const old = await mountTwo([ok(9)]);
+    expect(old.querySelector('[data-part="round-note"]')?.textContent).toBe("這一輪沒有寫改了什麼。");
+  });
+
+  it("第 2 輪退回原因展開是那一則全文", async () => {
+    const host = await mountTwo();
+    await click(titleOf(host, 2, "退回原因"));
     const returned = host.querySelector('[data-block="implement-returned"]')!;
-    const line = host.querySelector('[data-part="implement-line"]')!;
-    expect(returned.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(returned.textContent).toContain("派工退回實作：預覽是好的，產品走不到任務寫的畫面");
+    expect(returned.textContent).toContain("細節全文");
   });
 
-  it("沒在跑、沒有 PR：整個 PR 區塊不畫，寫還沒有東西可看", async () => {
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ pulls: [] })));
-    const host = await mount(
-      <Implement
-        task={makeTask({ pulls: [], place: { box: "實作", state: "queued", since: null } })}
-        repo="o/r"
-        detailCache={{ current: null }}
-      />,
-    );
-    expect(host.textContent).not.toContain("沒有 PR");
-    expect(host.textContent).not.toContain("還沒有 PR");
-    expect(host.querySelector('[data-block="implement-pull"]')).toBeNull();
-    expect(host.querySelector('[data-part="station-empty"]')?.textContent).toBe("還沒有東西可看");
-    expect(host.querySelector("details")).toBeNull();
+  it("PR 讀不到寫讀不到；整個請求失敗也是", async () => {
+    const host = await mountTwo([{ number: 9, status: "unreadable", kind: "rate_limit", reason: "限流了" }]);
+    expect(host.querySelector('[data-pull="9"]')?.textContent).toContain("讀不到（GitHub 限流）");
+    document.body.innerHTML = "";
+    const failed = await mountTwo(null);
+    expect(failed.querySelector('[data-pull="9"]')?.textContent).toContain("讀不到");
   });
 
-  it("說明全文、清單預設收合、標題有數量、檔名連到 GitHub 檔案頁", async () => {
-    const host = await mountWith([pull()], [ok(9)]);
-    expect(host.querySelector('[data-part="pull-body"]')?.textContent).toContain("說明全文");
+  it("讀取中寫讀取中", async () => {
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    const host = await mount(<Implement task={twoRounds()} repo="o/r" detailCache={{ current: null }} share={shareWithRuns()} />);
+    expect(host.textContent).toContain("讀取中");
+  });
+
+  it("檔案清單預設收合、標題有數量、檔名連到 GitHub 檔案頁", async () => {
+    const host = await mountTwo();
     const d = host.querySelector<HTMLDetailsElement>("details.pull-files")!;
     expect(d.open).toBe(false);
     expect(d.querySelector("summary")?.textContent).toBe("改了 1 個檔案");
@@ -605,56 +782,47 @@ describe("實作", () => {
     expect(a.getAttribute("href")).toBe("https://github.com/o/r/pull/9/files#diff-abc123");
     expect(a.target).toBe("_blank");
     expect(a.rel).toContain("noopener");
-    expect(a.textContent).toBe("src/a.ts");
-  });
-
-  it("說明空寫沒有說明；沒改檔案寫沒改檔案而且沒有 details", async () => {
-    const host = await mountWith([pull()], [ok(9, { body: "  ", files: [] })]);
-    expect(host.textContent).toContain("沒有說明");
-    expect(host.textContent).toContain("沒有改檔案");
-    expect(host.querySelector("details")).toBeNull();
-  });
-
-  it("多個 PR 新到舊各一張卡", async () => {
-    const host = await mountWith([pull({ number: 5 }), pull({ number: 9 })], [ok(9), ok(5)]);
-    const order = [...host.querySelectorAll("[data-pull]")].map((e) => e.getAttribute("data-pull"));
-    expect(order).toEqual(["9", "5"]);
-  });
-
-  it("被退回有內文才畫退回區塊；內文空寫沒有寫原因；沒被退回沒有區塊", async () => {
-    let host = await mountWith([pull()], [ok(9, { change_request: { body: "漏了測試", at: "2026-01-01T00:00:00Z" } })]);
-    expect(host.querySelector('[data-block="implement-returned"]')?.textContent).toContain("漏了測試");
-    document.body.innerHTML = "";
-    host = await mountWith([pull()], [ok(9, { change_request: { body: "", at: "2026-01-01T00:00:00Z" } })]);
-    expect(host.querySelector('[data-block="implement-returned"]')?.textContent).toContain("被退回過，沒有寫原因");
-    document.body.innerHTML = "";
-    host = await mountWith([pull()], [ok(9)]);
-    expect(host.querySelector('[data-block="implement-returned"]')).toBeNull();
-  });
-
-  it("單一 PR 讀不到寫讀不到加原因種類，另一個照常", async () => {
-    const host = await mountWith(
-      [pull({ number: 5 }), pull({ number: 9 })],
-      [{ number: 9, status: "unreadable", kind: "rate_limit", reason: "限流了" }, ok(5)],
-    );
-    expect(host.querySelector('[data-pull="9"]')?.textContent).toContain("讀不到（GitHub 限流）");
-    expect(host.querySelector('[data-pull="5"]')?.textContent).toContain("說明全文");
-  });
-
-  it("整個請求失敗，每個 PR 都寫讀不到，不畫空白", async () => {
-    const host = await mountWith([pull()], null);
-    expect(host.querySelector('[data-pull="9"]')?.textContent).toContain("讀不到");
-  });
-
-  it("讀取中寫讀取中", async () => {
-    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
-    const host = await mount(<Implement task={makeTask({ pulls: [pull()] })} repo="o/r" detailCache={{ current: null }} />);
-    expect(host.textContent).toContain("讀取中");
   });
 
   it("畫面不含 diff 內容", async () => {
-    const host = await mountWith([pull()], [ok(9)]);
+    const host = await mountTwo();
     expect(host.querySelector("pre.diff, [data-part='diff']")).toBeNull();
+  });
+
+  it("沒有任何一輪：寫還沒有東西可看", async () => {
+    stub([]);
+    const host = await mount(
+      <Implement task={makeTask({ place: { box: "分辨", state: "queued", since: null }, line: { current: "分辨", stations: [station("分辨")], edges: [], waiting: [], unknown_labels: [] } })} repo="o/r" detailCache={{ current: null }} />,
+    );
+    expect(host.querySelector('[data-part="station-empty"]')?.textContent).toBe("還沒有東西可看");
+  });
+
+  // 請求預算：數請求，超過上限就紅。
+  describe("請求預算", () => {
+    const PR_DETAIL_MAX = 1;
+    const RECORD_MAX = 0;
+
+    it("收合的步驟一段時間內不打紀錄路由，PR 細節一個任務只打一次", async () => {
+      vi.useFakeTimers();
+      try {
+        const host = await mountTwo();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(60_000);
+        });
+        expect(host.querySelector("[data-stepper-title]")).not.toBeNull();
+        expect(urls.filter((u) => u.endsWith("/record"))).toHaveLength(RECORD_MAX);
+        expect(urls.filter((u) => u.endsWith("/pull-detail"))).toHaveLength(PR_DETAIL_MAX);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("展開兩個步驟，PR 細節還是一次", async () => {
+      const host = await mountTwo();
+      await click(titleOf(host, 1, "PR"));
+      await click(titleOf(host, 2, "退回原因"));
+      expect(urls.filter((u) => u.endsWith("/pull-detail"))).toHaveLength(PR_DETAIL_MAX);
+    });
   });
 });
 
@@ -690,7 +858,10 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
         const log = logOf(host)!;
         expect(log).not.toBeNull();
         expect(log.textContent).toContain("CONTEXT.md");
-        const below = host.querySelector('[data-pull], [data-block="implement-pull"]')!;
+        // 審查站是 stepper：沒有風險說明時只有執行紀錄那一步，沒有「下面的內容」。
+        if (name === "審查") return;
+        // 實作站的 PR 在 stepper 的最後一步，標題在執行紀錄那一步之後。
+        const below = name === "實作" ? [...host.querySelectorAll("[data-stepper-title]")].at(-1)! : host.querySelector('[data-pull], [data-block="implement-pull"]')!;
         expect(below).not.toBeNull();
         expect(log.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       });
@@ -709,7 +880,9 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
         const host = await mountSite(Comp, taskIn(name, "queued", { pulls: [] }), null as never);
         expect(host.textContent).not.toContain("沒有 PR");
         expect(host.textContent).not.toContain("還沒有 PR");
-        expect(host.querySelector('[data-part="station-empty"]')?.textContent).toBe("還沒有東西可看");
+        // 實作站沒在跑、沒有 PR 時，stepper 有目前這一步的待派工，不寫還沒有東西可看。
+        if (name === "實作") expect(host.textContent).toContain("待派工");
+        else expect(host.querySelector('[data-part="station-empty"]')?.textContent).toBe("還沒有東西可看");
       });
 
       it("正在跑、沒有 PR：有框，不寫還沒有東西可看", async () => {
@@ -768,30 +941,57 @@ describe("上線", () => {
   const order = (host: HTMLElement): string[] =>
     [...host.querySelectorAll("[data-block]")].map((e) => e.getAttribute("data-block") ?? "");
 
-  it("部署結果在最上面，合併佇列在收合裡", async () => {
+  const titles = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-stepper-title]")].map((e) => e.textContent ?? "");
+  const openOf = (host: HTMLElement): string[] =>
+    [...host.querySelectorAll("[data-stepper-title]")].filter((e) => e.getAttribute("aria-expanded") === "true").map((e) => e.textContent ?? "");
+
+  it("第 1 輪，合併佇列與部署結果；預設只展開部署結果全文", async () => {
     const t = shipTask({}, [cm("已部署 v1")]);
     const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
-    expect(order(host)).toEqual(["deploy-result", "queue-trail"]);
-    const d = host.querySelector<HTMLDetailsElement>("details[data-part='queue']");
-    expect(d).not.toBeNull();
-    expect(d!.open).toBe(false);
-    expect(d!.querySelector('[data-block="queue-trail"]')).not.toBeNull();
+    expect(host.querySelector("[data-stepper-round]")?.textContent).toContain("第 1 輪");
+    expect(titles(host)).toEqual(["合併佇列", "部署結果"]);
+    expect(openOf(host)).toEqual(["部署結果"]);
+    expect(order(host)).toEqual(["deploy-result"]);
+    expect(host.querySelector('[data-block="deploy-result"]')?.textContent).toContain("已部署 v1");
+    // 請求預算：沒有目前的執行紀錄步驟時不打紀錄路由；合併佇列一個任務頁最多 1 次。
+    expect(urls.filter((u) => u.includes("/runs") || u.includes("/run-record"))).toHaveLength(0);
+    expect(urls.filter((u) => u.endsWith("/queue")).length).toBeLessThanOrEqual(1);
   });
 
-  it("PR 卡住（CI 紅、還沒合併）時佇列是打開的", async () => {
+  it("沒卡住時合併佇列收合，點標題後看得到經過", async () => {
+    const t = shipTask({}, [cm("已部署 v1")]);
+    const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
+    expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
+    await act(async () => {
+      host.querySelectorAll<HTMLElement>("[data-stepper-title]")[0]!.click();
+    });
+    expect(host.querySelector('[data-block="queue-trail"]')).not.toBeNull();
+    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(1);
+  });
+
+  it("PR 卡住（CI 紅、還沒合併）時只有合併佇列，而且展開", async () => {
     const t = shipTask({ pulls: [pull({ ci: "failure" })] }, [cm("已部署 v1")]);
     const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
-    expect(host.querySelector<HTMLDetailsElement>("details[data-part='queue']")!.open).toBe(true);
+    expect(titles(host)).toEqual(["合併佇列"]);
+    expect(openOf(host)).toEqual(["合併佇列"]);
+    expect(host.querySelector('[data-block="queue-trail"]')).not.toBeNull();
   });
 
-  it("還沒上線只寫還沒上線，不畫佇列也不發請求", async () => {
+  it("沒有部署留言時不畫部署結果", async () => {
+    const host = await mount(<Ship task={makeTask()} queueCache={{ current: null }} />);
+    expect(titles(host)).toEqual(["合併佇列"]);
+    expect(host.querySelector('[data-block="deploy-result"]')).toBeNull();
+  });
+
+  it("還沒上線只寫還沒上線，不畫 stepper 也不發請求", async () => {
     const t = makeTask();
     t.line.stations = t.line.stations.map((s) => (s.station === "上線" ? { ...s, visited: false } : s));
     const host = await mount(<Ship task={t} queueCache={{ current: null }} />);
     expect(host.textContent).toContain("還沒上線");
+    expect(host.querySelector(".stepper")).toBeNull();
     expect(host.querySelector('[data-block="queue-trail"]')).toBeNull();
-    expect(host.querySelector("details[data-part='queue']")).toBeNull();
-    expect(urls.filter((u) => u.endsWith("/queue"))).toHaveLength(0);
+    expect(urls.filter((u) => u.endsWith("/queue") || u.includes("/runs"))).toHaveLength(0);
   });
 });
 

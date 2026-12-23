@@ -103,6 +103,10 @@ describe("Heading：主標題與副標題都要有（R7.1）", () => {
     expect(html).toContain("要你做的事");
     expect(html).toContain("heading-sub");
   });
+  it("help 選填：給了有問號，沒給就沒有問號", () => {
+    expect(render(<Heading title="現在" sub="要你做的事" help="狀態" />)).toContain("help-button");
+    expect(render(<Heading title="現在" sub="要你做的事" />)).not.toContain("help-button");
+  });
   it("型別：沒給 sub 過不了型別檢查", () => {
     // @ts-expect-error sub 必填
     const bad = <Heading title="只有主標題" />;
