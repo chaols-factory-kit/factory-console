@@ -592,6 +592,37 @@ describe("底部動作列", () => {
     expect(css).toMatch(/\.action-dock\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
   });
 
+  it("等決定時固定列帶 data-flow，審查與驗證關卡不帶", async () => {
+    const dockOf = async (box: Parameters<typeof atBox>[0]): Promise<Element | null> => {
+      const t = atBox(box, { pulls: [pull()] });
+      const h = document.createElement("div");
+      document.body.append(h);
+      const r = createTestRoot(h);
+      await act(async () => {
+        r.render(<Providers><ActionDock task={t} /></Providers>);
+      });
+      const d = h.querySelector(".action-dock");
+      await act(async () => r.unmount());
+      return d;
+    };
+    for (const box of ["待補充", "待裁決"] as const) {
+      expect((await dockOf(box))?.getAttribute("data-flow")).toBe("true");
+    }
+    for (const box of ["審查關卡", "驗證關卡"] as const) {
+      const d = await dockOf(box);
+      expect(d).not.toBeNull();
+      expect(d?.hasAttribute("data-flow")).toBe(false);
+    }
+  });
+
+  it("等決定的固定列不貼底，回答列與既有固定列仍貼底", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
+    expect(css).toMatch(/\.action-dock\[data-flow="true"\]\s*\{[^}]*position:\s*static/);
+    expect(css).toMatch(/\.answer-bar\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
+    expect(css).toMatch(/\.action-dock\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
+  });
+
   it("前端這幾支不含 token，也不寫 localStorage", async () => {
     const { readFileSync } = await import("node:fs");
     for (const f of ["ActionDock", "Who", "Ask", "stations/Spec", "stations/Review", "stations/Verify"]) {
