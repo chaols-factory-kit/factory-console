@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import { matchPulls } from "../line/pull.ts";
 import { createCachedSource } from "./cached.ts";
 import { createGithubSource, type OctokitLike } from "./github.ts";
 import { createSeedSource } from "./seed.ts";
+import { writeSeedIssues, writeSeedPulls } from "./seed-data.ts";
 import type { PullInfo, ReadSource } from "./types.ts";
 
 type Row = Record<string, unknown>;
@@ -116,22 +117,12 @@ describe("seed 來源", () => {
     comments: [],
     diff: "diff --git a b",
   });
-  writeFileSync(
-    join(dir, "issues.json"),
-    JSON.stringify({
-      issues: [
-        { number: 1, title: "a", body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [], relations: { blocked_by: [3] } },
-        { number: 2, title: "b", body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [], relations: { blocked_by: [3] } },
-        { number: 3, title: "c", body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [] },
-      ],
-    }),
-  );
-  writeFileSync(
-    join(dir, "pulls.json"),
-    JSON.stringify({
-      pulls: [pull(22, "task/21", ""), pull(33, "feat/x", "Closes #31"), pull(44, "task/40", "fixes #40"), pull(45, "o/y", "fixes #40")],
-    }),
-  );
+  writeSeedIssues(dir, [
+    { number: 1, title: "a", body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [], relations: { blocked_by: [3] } },
+    { number: 2, title: "b", body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [], relations: { blocked_by: [3] } },
+    { number: 3, title: "c", body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [] },
+  ]);
+  writeSeedPulls(dir, [pull(22, "task/21", ""), pull(33, "feat/x", "Closes #31"), pull(44, "task/40", "fixes #40"), pull(45, "o/y", "fixes #40")]);
   const src = createSeedSource(dir);
 
   for (const [name, task] of [["分支符合", 21], ["只有內文關掉", 31], ["兩者都有", 40], ["都沒有", 99]] as const) {

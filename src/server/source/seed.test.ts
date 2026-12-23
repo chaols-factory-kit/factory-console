@@ -1,13 +1,33 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
 import { computeWaitingItems } from "../line/waiting.ts";
 import { readRelations } from "../routes/read.ts";
 import { createSeedSource, failSeedQueue } from "./seed.ts";
+import { readSeedIssues, writeSeedIssues, writeSeedPulls } from "./seed-data.ts";
 import type { PullInfo } from "./types.ts";
+
+// 請求預算用：數 fs-cache 被要了幾次檔（讀檔與列目錄），包一層，行為不變。
+const fsCalls = vi.hoisted(() => ({ n: 0 }));
+vi.mock("../local/fs-cache.ts", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../local/fs-cache.ts")>();
+  const count =
+    <A extends unknown[], R>(fn: (...a: A) => R) =>
+    (...a: A): R => {
+      fsCalls.n++;
+      return fn(...a);
+    };
+  return {
+    ...real,
+    readTextCached: count(real.readTextCached),
+    readBytesCached: count(real.readBytesCached),
+    readJsonCached: count(real.readJsonCached),
+    listDirCached: count(real.listDirCached),
+  };
+});
 
 const SEED = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "seed");
 const src = createSeedSource(SEED);
@@ -93,6 +113,18 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
   });
 });
 
+describe("seed 來源：請求預算", () => {
+  // listTasks() 一次要的檔：現在是 1 個（任務的大檔）。之後一筆一檔，是每筆任務一個加列目錄一次。
+  // 預算照任務數算，所以現在與之後都過；多讀任何別的檔（例如每筆任務再讀一次時間線）就會紅。
+  it("listTasks() 一次，要檔的次數不超過任務數加 1", async () => {
+    const total = readSeedIssues(SEED).length;
+    fsCalls.n = 0;
+    await src.listTasks();
+    expect(fsCalls.n).toBeGreaterThan(0);
+    expect(fsCalls.n).toBeLessThanOrEqual(total + 1);
+  });
+});
+
 describe("seed 來源：改了回傳值，下次再取不受影響", () => {
   it("任務：改 labels 與欄位", async () => {
     const s = createSeedSource(SEED);
@@ -152,7 +184,7 @@ describe("seed 來源：改了回傳值，下次再取不受影響", () => {
 
 describe("seed 來源：hidden_until", () => {
   it("真的 seed：帶 hidden_until 的任務不在 listTasks，但 listHiddenTasks 讀得到，也沒有 hidden_until 欄位", async () => {
-    const all = JSON.parse(readFileSync(join(SEED, "issues.json"), "utf8")).issues as { number: number; hidden_until?: string }[];
+    const all = readSeedIssues(SEED);
     const hidden = all.filter((i) => i.hidden_until !== undefined);
     expect(hidden.map((i) => i.hidden_until)).toEqual(["task-refresh"]);
     const listed = await src.listTasks();
@@ -168,15 +200,10 @@ describe("seed 來源：hidden_until", () => {
 describe("seed 來源：relations_fail（一筆任務的關係讀不到）", () => {
   const dir = mkdtempSync(join(tmpdir(), "seed-relfail-"));
   const base = { body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [] };
-  writeFileSync(
-    join(dir, "issues.json"),
-    JSON.stringify({
-      issues: [
-        { ...base, number: 1, title: "範例：壞的一筆", relations_fail: true, relations: { sub_issues: [2] } },
-        { ...base, number: 2, title: "範例：好的一筆", relations: { parent: 1 } },
-      ],
-    }),
-  );
+  writeSeedIssues(dir, [
+    { ...base, number: 1, title: "範例：壞的一筆", relations_fail: true, relations: { sub_issues: [2] } },
+    { ...base, number: 2, title: "範例：好的一筆", relations: { parent: 1 } },
+  ]);
   const s = createSeedSource(dir);
 
   it("getRelations 對那一筆丟例外，別筆照常", async () => {
@@ -204,7 +231,7 @@ describe("seed 來源：relations_fail（一筆任務的關係讀不到）", () 
   });
 
   it("真的 seed：恰好有一筆 relations_fail，而且它在關卡上", async () => {
-    const all = JSON.parse(readFileSync(join(SEED, "issues.json"), "utf8")).issues as { number: number; labels: string[]; relations_fail?: boolean }[];
+    const all = readSeedIssues(SEED);
     const failing = all.filter((i) => i.relations_fail === true);
     expect(failing).toHaveLength(1);
     expect(failing[0]!.labels.some((l) => ["fac-review-flagged", "fac-evidence", "fac-needs-spec"].includes(l))).toBe(true);
@@ -236,7 +263,7 @@ describe("seed 來源：onProgress 與延遲", () => {
 
   it("0 筆只收到 (0, 0)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "seed-empty-"));
-    writeFileSync(join(dir, "pulls.json"), JSON.stringify({ pulls: [] }));
+    writeSeedPulls(dir, []);
     const seen: [number, number][] = [];
     await createSeedSource(dir).listPulls((d, t) => seen.push([d, t]));
     await createSeedSource(dir).listSpecFiles((d, t) => seen.push([d, t]));
@@ -260,7 +287,7 @@ describe("seed 來源：onProgress 與延遲", () => {
 
 describe("seed 來源：關係", () => {
   const dir = mkdtempSync(join(tmpdir(), "seed-rel-"));
-  const write = (issues: unknown[]) => writeFileSync(join(dir, "issues.json"), JSON.stringify({ issues }));
+  const write = (issues: unknown[]) => writeSeedIssues(dir, issues);
   const base = { title: "範例：", body: "", state: "open", labels: [], created_at: "a", timeline: [] };
 
   it("沒有 relations 欄位回「沒有」，不丟例外", async () => {
@@ -289,7 +316,7 @@ describe("seed 來源：關係", () => {
 
   it("現有的 seed 照樣讀得到", async () => {
     const failing = new Set(
-      (JSON.parse(readFileSync(join(SEED, "issues.json"), "utf8")).issues as { number: number; relations_fail?: boolean }[])
+      readSeedIssues(SEED)
         .filter((i) => i.relations_fail === true)
         .map((i) => i.number),
     );

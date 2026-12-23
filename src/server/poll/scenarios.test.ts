@@ -6,6 +6,7 @@ import type { PollResponse, Task } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { createLineContext } from "../main.ts";
 import { createSeedSource } from "../source/seed.ts";
+import { readSeedIssues } from "../source/seed-data.ts";
 
 // 預覽情境：seed/poll/ 的兩個變化檔套在真的 seed/ 上，用 /api/poll 看結果。
 const PORT = 4872;
@@ -41,7 +42,7 @@ const byNumber = (tasks: Task[], n: number) => {
 
 describe("seed/poll 的變化檔", () => {
   it("每個變化檔的每一個任務編號都在 seed/issues.json 裡", () => {
-    const numbers = new Set((JSON.parse(readFileSync(join(SEED, "issues.json"), "utf8")) as { issues: { number: number }[] }).issues.map((i) => i.number));
+    const numbers = new Set(readSeedIssues(SEED).map((i) => i.number));
     const files = readdirSync(join(SEED, "poll")).filter((f) => f.endsWith(".json"));
     expect(files).toEqual(expect.arrayContaining(["change.json", "clear.json"]));
     for (const f of files) {

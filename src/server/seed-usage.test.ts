@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readTraceIndex } from "./local/traces.ts";
 import { readUsageRounds, usageOf } from "./local/usage-rounds.ts";
+import { readSeedIssues } from "./source/seed-data.ts";
 
 // usage-page 第 3 塊：預覽初始資料（design 第 10 節）。
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -42,7 +43,7 @@ describe("seed 的用量初始資料", () => {
     expect(f.dispatch.limit_cooldown_minutes).toBe(15);
     const u = JSON.parse(readFileSync(join(SEED, "usage.json"), "utf8"));
     expect(u.many_workers).toHaveLength(12);
-    const issues = JSON.parse(readFileSync(join(SEED, "issues.json"), "utf8")).issues as { number: number }[];
+    const issues = readSeedIssues(SEED);
     const known = new Set(issues.map((i) => i.number));
     const ws = u.many_workers as { task: number }[];
     expect(ws.some((w) => known.has(w.task))).toBe(true);

@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pendingGates } from "../src/shared/gate-notify.ts";
+import { readSeedIssues, readSeedPulls } from "../src/server/source/seed-data.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -35,10 +36,10 @@ const need = (ok, msg) => {
   if (!ok) problems.push(msg);
 };
 
-const allIssues = readJson("issues.json").issues;
+const allIssues = readSeedIssues(seed);
 // 帶 hidden_until 的任務打開時不在清單（src/server/source/seed.ts 略過它），其餘的檢查看的是打開時的清單。
 const issues = allIssues.filter((i) => i.hidden_until === undefined);
-const pulls = readJson("pulls.json").pulls;
+const pulls = readSeedPulls(seed);
 
 // 每一個狀態標籤至少一筆
 for (const l of STATUS_LABELS) {
@@ -1888,7 +1889,7 @@ if (nowOk) {
   need(comments(9131).some((b) => b.includes("**核准（依關卡設定）：`design`**")), "stepper-2：#9131 沒有設計自動核准的留言");
   need(read(join(specsDir, "stepper-auto", "spec.json"))?.approvals?.design?.approved === true, "stepper-2：specs/stepper-auto 的設計不是已核准");
   need(issues.some((i) => i.number === 9132 && i.labels.includes("fac-evidence")), "stepper-2：沒有停在驗證關卡的 #9132");
-  const pull = read(join(seed, "pulls.json"))?.pulls?.find((p) => p.branch === "task/9132");
+  const pull = readSeedPulls(seed).find((p) => p.branch === "task/9132");
   need(pull?.comments?.some((c) => c.body.startsWith("## 證據")), "stepper-2：#9132 的 PR 沒有證據留言");
 }
 
