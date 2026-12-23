@@ -1,6 +1,7 @@
 import { realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import type { EvidenceBlob, EvidenceFile } from "../source/types.ts";
+import { sameCommit } from "../evidence/layout.ts";
 import { listDirCached, readBytesCached } from "./fs-cache.ts";
 
 // 讀 local_path 底下 .factory/evidence/pr-<編號>/ 的證據檔。只認一個 PR 的證據資料夾。
@@ -14,7 +15,8 @@ const COMMIT_SUBDIRS = ["shots", "run1", "run2", "script"] as const;
 const COMMIT_DIR = /^[0-9a-f]{7,40}$/i;
 
 export interface LocalEvidence {
-  list(number: number): EvidenceFile[];
+  // 給了 commit 只列互為開頭（大小寫不分）的那個 commit 資料夾，不列老形狀。
+  list(number: number, commit?: string): EvidenceFile[];
   read(number: number, path: string): EvidenceBlob | undefined;
 }
 
@@ -57,7 +59,7 @@ function resolveDir(root: string, path: string): string | undefined {
 
 export function createLocalEvidence({ localPath }: { localPath: string }): LocalEvidence {
   return {
-    list(number) {
+    list(number, commit) {
       if (!validNumber(number)) return [];
       const root = resolveRoot(localPath, number);
       if (root === undefined) return [];
@@ -81,8 +83,8 @@ export function createLocalEvidence({ localPath }: { localPath: string }): Local
           }
         }
       };
-      // 老形狀：shots、run1 直接在 PR 底下。
-      for (const sub of SUBDIRS) listSub("", sub);
+      // 老形狀：shots、run1 直接在 PR 底下。指定 commit 時不列。
+      if (commit === undefined) for (const sub of SUBDIRS) listSub("", sub);
       // 新形狀：<commit 前七碼>/ 底下的 run1、run2、script、shots。
       let top: readonly string[] = [];
       try {
@@ -92,6 +94,7 @@ export function createLocalEvidence({ localPath }: { localPath: string }): Local
       }
       for (const d of top) {
         if (!COMMIT_DIR.test(d) || resolveDir(root, join(root, d)) === undefined) continue;
+        if (commit !== undefined && !sameCommit(d, commit)) continue;
         for (const sub of COMMIT_SUBDIRS) listSub(`${d}/`, sub);
       }
       return out;

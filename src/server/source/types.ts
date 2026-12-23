@@ -182,7 +182,8 @@ export interface ReadSource {
   // 增量讀。最近更新由新到舊往回讀，讀到最後一筆嚴格比 stopBefore 舊的那一頁就停。沒給 stopBefore 就從頭讀完。
   listPullsUpdated?(memo: PullMemo, stopBefore?: string): Promise<PullInfo[]>;
   // PR head commit 上 .factory/evidence/pr-<編號>/ 底下的檔案
-  listEvidence(number: number): Promise<EvidenceFile[]>;
+  // 給了 commit 只列那一輪的資料夾。
+  listEvidence(number: number, commit?: string): Promise<EvidenceFile[]>;
   readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined>;
   // 預設分支的合併佇列。讀不到回 unreadable，不回 off。不進快取。
   getMergeQueue(): Promise<QueueState>;

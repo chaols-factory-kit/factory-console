@@ -861,8 +861,8 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     },
 
     // 證據檔從本機讀，找不到就是沒有，不回頭問 GitHub。
-    async listEvidence(number: number): Promise<EvidenceFile[]> {
-      return localEvidence ? localEvidence.list(number) : [];
+    async listEvidence(number: number, commit?: string): Promise<EvidenceFile[]> {
+      return localEvidence ? localEvidence.list(number, commit) : [];
     },
 
     async readEvidence(number: number, path: string): Promise<EvidenceBlob | undefined> {
