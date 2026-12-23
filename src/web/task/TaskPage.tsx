@@ -521,10 +521,9 @@ function Panel({
   if (station === "verify") {
     return (
       <>
-        <Verify task={task} repo={repo} share={share} />
+        <Verify task={task} repo={repo} share={share} parent={parent} />
         <DecidedBlock task={task} station={station} />
         {kept}
-        {dock}
       </>
     );
   }

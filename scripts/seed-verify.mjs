@@ -2235,8 +2235,42 @@ const reviewStepperCases = [];
   }
 }
 
+// task-verify-stepper 2.2：驗證站中欄的兩種情況。
+// 一筆驗證站有兩輪（兩份證據、兩則驗證的決定紀錄），一筆停在驗證關卡、其中一個開著的 PR 沒有證據。
+const verifyStepperCases = [];
+{
+  const evidenceSevens = (p) => p.comments.map((c) => /^## 證據 — ([0-9a-f]{7})/.exec(c.body)?.[1]).filter(Boolean);
+  const issueOf = (p) => Number(/對應任務 #(\d+)/.exec(p.body)?.[1]);
+  const open = (n) => issues.find((i) => i.number === n && i.state === "open");
+  const decisionsOf = (i) => (i.timeline ?? []).filter((e) => e.type === "commented" && /^<!-- fac-station: dispatch -->\n派工：autopilot /.test(e.body ?? ""));
+  const openPullsOf = (n) => pulls.filter((p) => issueOf(p) === n && p.state === "open");
+  const cases = [
+    [
+      "驗證站有兩輪（開著的任務、兩份證據、兩則驗證的決定紀錄）",
+      pulls.some((p) => {
+        const n = issueOf(p);
+        const i = open(n);
+        return new Set(evidenceSevens(p)).size >= 2 && i !== undefined && decisionsOf(i).length >= 2;
+      }),
+    ],
+    [
+      "停在驗證關卡（開著、fac-evidence、一個開著的 PR 有證據、一個沒有）",
+      issues.some((i) => {
+        if (i.state !== "open" || !i.labels.includes("fac-evidence")) return false;
+        const ps = openPullsOf(i.number);
+        return ps.some((p) => evidenceSevens(p).length >= 1) && ps.some((p) => evidenceSevens(p).length === 0);
+      }),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, `驗證站中欄的初始資料沒有「${name}」這一種（seed/issues.json、seed/pulls.json）`);
+    if (ok) verifyStepperCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`驗證站中欄的初始資料 ${verifyStepperCases.length} 種各至少一筆：${verifyStepperCases.join("、")}。`);
   report.push(`審查站中欄的初始資料 ${reviewStepperCases.length} 種各至少一筆：${reviewStepperCases.join("、")}。`);
   report.push(`這一站跑過的輪的初始資料 ${stationRunKeepCases.length} 種各至少一筆：${stationRunKeepCases.join("、")}。`);
   report.push(`完整歷史的初始資料 ${fullHistoryCases.length} 種各至少一筆：${fullHistoryCases.join("、")}。`);

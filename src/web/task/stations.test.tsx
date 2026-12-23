@@ -858,8 +858,8 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
         const log = logOf(host)!;
         expect(log).not.toBeNull();
         expect(log.textContent).toContain("CONTEXT.md");
-        // 審查站是 stepper：沒有風險說明時只有執行紀錄那一步，沒有「下面的內容」。
-        if (name === "審查") return;
+        // 審查站與驗證站是 stepper：沒有風險說明或證據時只有執行紀錄那一步，沒有「下面的內容」。
+        if (name === "審查" || name === "驗證") return;
         // 實作站的 PR 在 stepper 的最後一步，標題在執行紀錄那一步之後。
         const below = name === "實作" ? [...host.querySelectorAll("[data-stepper-title]")].at(-1)! : host.querySelector('[data-pull], [data-block="implement-pull"]')!;
         expect(below).not.toBeNull();
@@ -894,7 +894,10 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
       it("簡單任務與複雜任務（有無規格）畫面相同", async () => {
         const a = await mountSite(Comp, taskIn(name, "running", { pulls: [pull()] }), shareOf());
         // Mantine 每次 mount 產生不同的元件編號，比之前先抹掉。
-        const strip = (h: string): string => h.replace(/mantine-[a-z0-9]{9}\b/g, "mantine-id");
+        const strip = (h: string): string => h.replace(/mantine-[a-z0-9]{1,9}\b/g, "mantine-id");
+        // 編號是 Math.random().toString(36).slice(2, 11)，結尾是 0 時少於 9 碼。
+        expect(strip('id="mantine-qsgl6e5g"')).toBe('id="mantine-id"');
+        expect(strip('id="mantine-qsgl6e5g1"')).toBe('id="mantine-id"');
         const html = strip(a.innerHTML);
         cleanupTestRoots();
         document.body.innerHTML = "";

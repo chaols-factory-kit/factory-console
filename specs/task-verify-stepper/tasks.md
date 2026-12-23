@@ -11,8 +11,8 @@
   - _Requirements: 1.1, 1.3, 1.5, 2.3_
   - _Boundary: A. 驗證站歷史_
 
-- [ ] 2. B. 驗證站接上
-- [ ] 2.1 重寫驗證站中欄與決定步驟
+- [x] 2. B. 驗證站接上
+- [x] 2.1 重寫驗證站中欄與決定步驟
   - `src/shared/effective.ts` 加 `VERIFY_GATE = "verify"`，只加常數；`verifySteps.ts` 改用它。
   - 新增 `src/web/task/stations/DoneRun.tsx`，從 `Review.tsx` 抽出做完的執行紀錄；`Review.tsx` 改引用它，行為不變。
   - 重寫 `src/web/task/stations/Verify.tsx`：外層 `station-panel-body verify-scene` 與 `data-station-panel="verify"`，裡面用 `Stepper` 與 `verifySteps`；四種步驟內容與圖示照 design 6.2 的表；不新增 API 欄位。
@@ -25,7 +25,8 @@
   - 驗證站證據：用 2.2 補的案例，電腦版與手機版各錄一次。兩輪案例展開證據與決定（舊輪縮圖列位置寫「檔案沒有留下來」），停在看證據後合併的案例展開「決定」看到退回原因框與兩顆按鈕。
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2_
   - _Boundary: B. 驗證站接上_
-- [ ] 2.2 初始資料補驗證站案例
+- [x] 2.2 初始資料補驗證站案例
+  - _偏離原計畫：「派工退回的決定」在 `decider.ts` 只認第一行以「派工：autopilot 」開頭的留言，所以第 1 輪的退回也寫成那個開頭（「派工：autopilot 退回實作：…」）。另外新增的停在關卡任務會讓「等廠主」的清單多一筆，所以 `routes.tasks.test.ts`、`seed-verify.test.mjs`、`seed/poll/clear.json` 各加了這一筆。_
   - `seed/issues.json` 補：驗證站有兩輪（兩份證據）的任務，其中第 1 輪有派工退回的決定、第 2 輪有 autopilot 排進合併佇列的決定；一筆停在看證據後合併的任務，其中一個開著的 PR 有證據、一個沒有證據。
   - `scripts/seed-verify.mjs` 的檢查涵蓋這兩種情況。
   - 這兩筆案例用 2.1 的畫面才錄得到，所以 2.1 與 2.2 在同一塊：實作站先補初始資料、再改畫面。

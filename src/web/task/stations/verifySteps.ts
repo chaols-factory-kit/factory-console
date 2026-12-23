@@ -1,13 +1,10 @@
-import { effective } from "../../../shared/effective.ts";
+import { effective, VERIFY_GATE } from "../../../shared/effective.ts";
 import type { GateSettings, PullRequest, PullRound, Decision, Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
 import { decisionsFor } from "./rounds.ts";
 
 // 驗證站的輪與步驟。純函式，不碰網路。（specs/task-verify-stepper/design.md 6.1）
-
-// B 會換成 effective.ts 的 VERIFY_GATE。
-const VERIFY_CELL = "verify";
 
 export type VerifyStepTitle = "待派工" | "執行紀錄" | "證據" | "決定";
 
@@ -103,7 +100,7 @@ export function verifySteps(
 
   const decisions = decisionsFor(task, "verify");
   const gateAuto =
-    settings !== null && settings.status === "ok" && effective(task, settings, parent).cells[VERIFY_CELL] !== "stop";
+    settings !== null && settings.status === "ok" && effective(task, settings, parent).cells[VERIFY_GATE] !== "stop";
 
   const rounds: VerifyRound[] = spans.map((span, i) => {
     const n = i + 1;
