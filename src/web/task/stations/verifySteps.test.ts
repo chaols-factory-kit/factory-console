@@ -88,17 +88,43 @@ describe("verifySteps", () => {
     expect(last?.runN).toBe(2);
   });
 
-  it("停在驗證關卡：最後一輪最後一步是 current 的決定", () => {
+  it("停在驗證關卡：沒有決定那一步，證據那一步標等廠主、帶「等你」", () => {
     const r = verifySteps(task({ pulls: [twoRounds()], box: "驗證關卡" }), []);
     expect(titles(r, 0)).toEqual(["證據"]);
-    expect(titles(r, 1)).toEqual(["證據", "決定"]);
-    expect(r.rounds[1]?.steps.at(-1)?.state).toBe("current");
+    expect(titles(r, 1)).toEqual(["證據"]);
+    const ev = r.rounds[1]?.steps[0];
+    expect(ev?.awaiting).toBe(true);
+    expect(r.rounds[0]?.steps[0]?.awaiting).toBeUndefined();
+    expect(ev?.time.note).toEqual({ prefix: "等你", since: Date.parse(T2) });
+    expect(ev?.time.at).toBe(Date.parse(T2));
+    expect(r.rounds[1]?.time.running).toBe(true);
   });
 
-  it("驗證那一格是自動過而沒有決定紀錄：沒有決定", () => {
+  it("驗證那一格是自動過而沒有決定紀錄：決定那一步寫自動核准", () => {
     const settings = { status: "ok", cells: { verify: "auto" }, presets: [] } as unknown as GateSettings;
     const r = verifySteps(task({ pulls: [twoRounds()], box: "驗證關卡" }), [], settings);
-    expect(titles(r, 1)).toEqual(["證據"]);
+    expect(titles(r, 1)).toEqual(["證據", "決定"]);
+    expect(r.rounds[1]?.steps[0]?.awaiting).toBeUndefined();
+    expect(r.rounds[1]?.steps[1]?.auto).toBe(true);
+    expect(r.rounds[1]?.steps[1]?.state).toBe("done");
+  });
+
+  it("時間：決定帶時間與等了多久；輪的時間行從開始到決定；讀不到的空著", () => {
+    const decisions = [decision("2026-12-01T02:00:00Z", "owner", "合併")];
+    const r = verifySteps(task({ pulls: [pull(1, [round("4ff73a2bbbb", T1)])], decisions }), [row(1, "2026-12-01T00:30:00Z")]);
+    const steps = r.rounds[0]!.steps;
+    expect(steps.map((s) => s.title)).toEqual(["待派工", "執行紀錄", "證據", "決定"]);
+    expect(steps[0]?.time).toEqual({ at: null, note: null });
+    expect(steps[1]?.time).toEqual({ at: Date.parse("2026-12-01T00:30:00Z"), note: null });
+    expect(steps[3]?.time).toEqual({
+      at: Date.parse("2026-12-01T02:00:00Z"),
+      note: { prefix: "等了", ms: 3600000 },
+    });
+    expect(r.rounds[0]?.time).toEqual({
+      from: Date.parse("2026-12-01T00:30:00Z"),
+      to: Date.parse("2026-12-01T02:00:00Z"),
+      running: false,
+    });
   });
 
   it("有決定紀錄：各輪的決定各自對到自己的輪，是 done", () => {
