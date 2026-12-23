@@ -367,7 +367,7 @@ export function createCachedSource(
     ...(inner.getMergeGroupRuns ? { getMergeGroupRuns: () => inner.getMergeGroupRuns!() } : {}),
     // 說明與檔案清單不進快取，直接透傳。
     getPullDetail: (pull) => inner.getPullDetail(pull),
-    listEvidence: (number) => inner.listEvidence(number),
+    listEvidence: (number, commit) => inner.listEvidence(number, commit),
     readEvidence: (number, path) => inner.readEvidence(number, path),
 
     async listSpecFiles(onProgress?: OnProgress): Promise<SpecFile[]> {

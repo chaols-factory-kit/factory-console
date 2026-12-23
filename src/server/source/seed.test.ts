@@ -84,6 +84,13 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
     expect(await src.readEvidence(p.number, "../../issues.json")).toBeUndefined();
     expect(await src.readEvidence(p.number, "nope.png")).toBeUndefined();
   });
+
+  it("給 commit 與沒給的結果相同", async () => {
+    const pulls = await src.listPulls();
+    for (const p of pulls) {
+      expect(await src.listEvidence(p.number, "abcdef0")).toEqual(await src.listEvidence(p.number));
+    }
+  });
 });
 
 describe("seed 來源：改了回傳值，下次再取不受影響", () => {

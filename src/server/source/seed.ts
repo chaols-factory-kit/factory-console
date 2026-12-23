@@ -301,7 +301,8 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async listSpecFilesLight(): Promise<SpecFile[]> {
       return source.listSpecFiles();
     },
-    async listEvidence(number): Promise<EvidenceFile[]> {
+    // 第二個參數（commit）接受並忽略。
+    async listEvidence(number, _commit?): Promise<EvidenceFile[]> {
       const dir = join(seedDir, "evidence", `pr-${number}`);
       return walk(dir).map((name) => ({ name, size: statSync(join(dir, name)).size }));
     },

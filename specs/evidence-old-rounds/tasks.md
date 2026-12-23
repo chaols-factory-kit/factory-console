@@ -1,14 +1,14 @@
 # 實作任務 — evidence-old-rounds
 
-- [ ] 1. A. 指定輪的列表與讀取
-- [ ] 1.1 本機列表與挑輪支援指定 commit
+- [x] 1. A. 指定輪的列表與讀取
+- [x] 1.1 本機列表與挑輪支援指定 commit
   - `evidence-files.ts` 的 `list(number, commit?)`：給了 commit 只列互為開頭的那個 commit 資料夾，不列老形狀
   - `layout.ts` 新增 `roundOf(files, commit)`：對不上回空，不退回最新一輪
   - `ReadSource.listEvidence(number, commit?)` 在 `types.ts`、`github.ts`、`cached.ts` 轉傳；`seed.ts` 接受並忽略
   - 可觀察完成狀態：測試裡兩個 commit 資料夾，指定其一只回它的檔案；指定不存在的 commit 回空；沒指定與改動前結果逐項相同；seed 給 commit 結果與沒給相同
   - _Requirements: 1.2, 2.1, 2.2, 2.4, 2.5, 4.1, 4.3_
   - _Boundary: A. 指定輪的列表與讀取_
-- [ ] 1.2 路由與索引收 commit 參數
+- [x] 1.2 路由與索引收 commit 參數
   - `toEvidenceIndex(files, commit?)`：有 commit 用 `roundOf`，其餘過濾排序不改
   - `evidence-index` 路由讀 `commit` 查詢參數；不合法 400，不呼叫來源
   - 可觀察完成狀態：路由測試：合法 commit 只回該輪（差異圖在前）；`commit=zzz` 回 400 且來源 `listEvidence` 沒被呼叫；沒有資料夾回 `{ files: [] }`；沒帶參數回應與改動前相同；錯誤訊息不含絕對路徑

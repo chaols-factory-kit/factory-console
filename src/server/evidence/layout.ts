@@ -25,10 +25,26 @@ function extOf(file: string): string {
 }
 
 // 一邊是另一邊的開頭就算同一個 commit，大小寫不分。
-function sameCommit(a: string, b: string): boolean {
+export function sameCommit(a: string, b: string): boolean {
   const x = a.toLowerCase();
   const y = b.toLowerCase();
   return x.startsWith(y) || y.startsWith(x);
+}
+
+// 指定 commit 的那一輪。只認 commit 資料夾，對不上就是空，不退回最新一輪。
+export function roundOf(files: readonly EvidenceFile[], commit: string): Round {
+  const matched = files.filter((f) => {
+    const top = f.name.split("/")[0] ?? "";
+    return f.name.includes("/") && COMMIT_DIR.test(top) && sameCommit(top, commit);
+  });
+  const dir = matched[0]?.name.split("/")[0];
+  if (dir === undefined) return { commit, files: [] };
+  return {
+    commit: dir,
+    files: matched
+      .filter((f) => f.name.startsWith(`${dir}/`))
+      .map((file) => ({ file, rel: file.name.split("/").slice(1) })),
+  };
 }
 
 export function latestRound(files: readonly EvidenceFile[], headSha?: string): Round {
