@@ -38,6 +38,19 @@ describe("web/api.ts", () => {
     expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
     expect(init.body).toBe('{"a":1}');
   });
+  it("頁面網址有 seed-action 就原樣加到請求網址；認不得的值與沒帶都不加", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const urls = async (search: string, path = "/api/tasks") => {
+      f.mockClear();
+      await sendAction(path, {}, { fetch: f as never, search });
+      return (f.mock.calls[0] as unknown as [string])[0];
+    };
+    expect(await urls("?seed-action=ok")).toBe("/api/tasks?seed-action=ok");
+    expect(await urls("?a=1&seed-action=slow")).toBe("/api/tasks?seed-action=slow");
+    expect(await urls("?seed-action=fail", "/api/tasks/1/gate?x=1")).toBe("/api/tasks/1/gate?x=1&seed-action=fail");
+    expect(await urls("?seed-action=evil")).toBe("/api/tasks");
+    expect(await urls("")).toBe("/api/tasks");
+  });
   it("不是同源的路徑不送", async () => {
     const f = vi.fn();
     for (const url of ["https://evil.example/x", "//evil.example/x", "api/tasks"]) {

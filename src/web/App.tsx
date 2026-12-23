@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { readTaskOnce } from "./detail/readTaskOnce.ts";
+import { RefreshTaskContext } from "./feedback/RefreshTask.tsx";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
 import { TaskRoute } from "./task/TaskRoute.tsx";
-import { TaskDrawerProvider } from "./taskDrawer/TaskDrawerContext.tsx";
+import { TaskDrawerProvider, useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
 import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
 import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
+import { SendFeedProvider } from "./feedback/SendFeed.tsx";
+import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
 import { loadGaps, pollGaps } from "./load/gaps.ts";
@@ -62,6 +66,28 @@ import { useVersion } from "./version/useVersion.ts";
 // 手機任務頁的規格清單：App 這一層沒有現成的，useSpecRefs 一掛上就多一個 /api/specs 請求，
 // 進頁不准有新請求（R6.5）。規格那一站用到它的那一塊（B）自己決定怎麼取。
 const NO_SPECS: SpecRef[] = [];
+const NO_TASKS: Task[] = [];
+
+// 單筆重抓的結果換進清單：有那一筆就換掉，沒有就補在後面。其他任務原樣。沒有要換的回原本那個陣列。
+export function overlayRefreshed(tasks: Task[], byNumber: ReadonlyMap<number, Task> | null): Task[] {
+  if (byNumber === null || byNumber.size === 0) return tasks;
+  const seen = new Set<number>();
+  const out = tasks.map((t) => {
+    const next = byNumber.get(t.number);
+    if (next === undefined) return t;
+    seen.add(t.number);
+    return next;
+  });
+  for (const [n, t] of byNumber) if (!seen.has(n)) out.push(t);
+  return out;
+}
+
+// 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
+function DrawerProbe({ target }: { target: { current: number | null } }): ReactNode {
+  const drawer = useTaskDrawer();
+  target.current = drawer?.current ?? null;
+  return null;
+}
 
 // 手機首頁用 useLoad 讀到的同一份 tasks。擋住進入的那一類失敗，就寫失敗與原因。
 function MobileHomeRoute({
@@ -147,7 +173,11 @@ function routeKeyOf(route: Route): string {
 export function App(): ReactNode {
   return (
     <GateSettingsProvider>
-      <AppBody />
+      <SendFeedProvider>
+        <RowLockProvider>
+          <AppBody />
+        </RowLockProvider>
+      </SendFeedProvider>
     </GateSettingsProvider>
   );
 }
@@ -240,8 +270,40 @@ function AppBody(): ReactNode {
     () => ({ show: liveShow, now: clockNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
     [liveShow, clockNow, poll.lastOk, poll.status, poll.stale],
   );
+  // 動作成功之後單筆重抓的結果，蓋在目前這份清單上。清單換成新的（下一次輪詢）就整份丟掉，以輪詢為準。
+  const baseTasks = poll.tasks ?? ready?.tasks ?? null;
+  const [refreshed, setRefreshed] = useState<{ base: Task[] | null; byNumber: Map<number, Task> } | null>(null);
+  const overlaid = useMemo(
+    () => overlayRefreshed(baseTasks ?? NO_TASKS, refreshed !== null && refreshed.base === baseTasks ? refreshed.byNumber : null),
+    [baseTasks, refreshed],
+  );
   // 會停的 clean 改放審查關卡、待決定，一次，改在清單進各畫面之前（review-clean-at-gate）。
-  const pageTasks = usePlacedTasks(useQueuedLocal(poll.tasks ?? ready?.tasks ?? []), relations);
+  const pageTasks = usePlacedTasks(useQueuedLocal(overlaid), relations);
+  const baseTasksRef = useRef(baseTasks);
+  baseTasksRef.current = baseTasks;
+  const routeRef = useRef(rawRoute);
+  routeRef.current = rawRoute;
+  const drawerRef = useRef<number | null>(null);
+  const directRef = useRef(direct);
+  directRef.current = direct;
+  const refreshTask = useCallback(async (number: number): Promise<void> => {
+    // 判斷用現在的值，不用按下去那一刻的值：已換頁就不抓。
+    const r = routeRef.current;
+    const here = (r.page === "task" || r.page === "m-task") && r.number === number;
+    if (!here && drawerRef.current !== number) return;
+    const got = await readTaskOnce(number);
+    if (got === null) return;
+    const still = routeRef.current;
+    const stillHere = ((still.page === "task" || still.page === "m-task") && still.number === number) || drawerRef.current === number;
+    if (!stillHere) return;
+    const base = baseTasksRef.current;
+    setRefreshed((prev) => {
+      const byNumber = new Map(prev !== null && prev.base === base ? prev.byNumber : []);
+      byNumber.set(number, got.task);
+      return { base, byNumber };
+    });
+    await directRef.current.refresh(number, got);
+  }, []);
   // 直接開的任務頁：ready 到手後，清單裡那一筆若是精簡版（已關），沿用單筆讀到的完整版，不再讀第二次。
   const directTask = direct.phase === "ready" ? direct.task : undefined;
   const mergedTaskPageTasks = useMemo(
@@ -583,17 +645,20 @@ function AppBody(): ReactNode {
           <RelationsNoticeContext.Provider value={relationsNotice}>
             <SubtaskProvider tasks={pageTasks} relations={relations}>
               <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
-                <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
+                <DrawerProbe target={drawerRef} />
+                <RefreshTaskContext.Provider value={refreshTask}>
+                  <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
+                  <TaskLinkDrawer
+                    tasks={pageTasks}
+                    relations={relations}
+                    now={clockNow === "" ? directNow : clockNow}
+                    repo={ready?.info.repo ?? ""}
+                    pollAt={poll.polled ? poll.lastOk : null}
+                    seedQuery={poll.seedQuery}
+                    settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
+                  />
+                </RefreshTaskContext.Provider>
                 {/* 抽屜是外層的兄弟節點，不在任務頁或首頁的樹裡：底下那一頁不重掛、不重讀。 */}
-                <TaskLinkDrawer
-                  tasks={pageTasks}
-                  relations={relations}
-                  now={clockNow === "" ? directNow : clockNow}
-                  repo={ready?.info.repo ?? ""}
-                  pollAt={poll.polled ? poll.lastOk : null}
-                  seedQuery={poll.seedQuery}
-                  settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
-                />
               </TaskDrawerProvider>
             </SubtaskProvider>
           </RelationsNoticeContext.Provider>
