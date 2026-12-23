@@ -3,6 +3,9 @@
 import { UnstyledButton } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NotificationItem } from "../../shared/notify.ts";
+import { SendRows } from "../feedback/SendRows.tsx";
+import { useSendFeed } from "../feedback/SendFeed.tsx";
+import { HelpButton } from "../help/HelpButton.tsx";
 import { Close } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { createClock } from "../poll/clock.ts";
@@ -23,19 +26,20 @@ interface Shown {
   now: string;
 }
 
-export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permission?: DesktopState; hideDesktopAllow?: boolean }): ReactNode {
+export function GateTip(props: { toast: ToastBatch | null; feed?: BellFeed | undefined; permission?: DesktopState; hideDesktopAllow?: boolean }): ReactNode {
   const { toast, feed, hideDesktopAllow = false } = props;
+  const sendFeed = useSendFeed();
   const [perm, setPerm] = useState<DesktopState>(props.permission ?? desktopState());
   const [shown, setShown] = useState<Shown | null>(null);
   // 記下被關掉的那一批；下一批新到是另一個物件，會取代它。
   const [dismissed, setDismissed] = useState<ToastBatch | null>(null);
   const [tick, setTick] = useState(0);
-  const latest = feed.latest;
+  const latest = feed?.latest;
 
-  // 新批一到取一次。同一個物件不重取；被新批取代就中斷舊的請求。失敗不畫。
+  // 新批一到取一次。同一個物件不重取；被新批取代就中斷舊的請求。失敗不畫。沒給 feed 就只畫上段。
   useEffect(() => {
     setShown(null);
-    if (toast === null) return;
+    if (toast === null || latest === undefined) return;
     const ctl = new AbortController();
     latest(ctl.signal).then(
       (page) => {
@@ -83,12 +87,18 @@ export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permi
     [clock, serverNow, tick],
   );
 
-  if (!open || shown === null || toast === null || shown.toast !== toast) return null;
+  const sendRows = sendFeed.rows();
+  const factoryOpen = open && shown !== null && toast !== null && shown.toast === toast;
+  if (!factoryOpen && sendRows.length === 0) return null;
 
-  const { items } = shown;
+  const items = factoryOpen && shown !== null ? shown.items : [];
   const more = items.length - MAX_SHOWN;
   const allow = (): void => {
     void Notification.requestPermission().then(() => setPerm(desktopState()));
+  };
+  const closeAll = (): void => {
+    if (toast !== null) setDismissed(toast);
+    sendFeed.dismissAll();
   };
 
   return (
@@ -105,21 +115,37 @@ export function GateTip(props: { toast: ToastBatch | null; feed: BellFeed; permi
       <div className="gate-tip-head">
         <b>新通知</b>
         {items.length >= 2 ? <span className="gate-tip-count">{items.length} 筆</span> : null}
-        <UnstyledButton type="button" className="gate-tip-close" aria-label="關閉" onClick={() => setDismissed(toast)}>
+        <UnstyledButton type="button" className="gate-tip-close" aria-label="關閉" onClick={closeAll}>
           <Icon of={Close} size={18} />
         </UnstyledButton>
       </div>
-      <div className="gate-tip-rows">
-        {items.slice(0, MAX_SHOWN).map((it) => (
-          <BellRow key={it.id} item={it} read={feed.read} now={now} onOpen={feed.mark} fresh />
-        ))}
-      </div>
-      {more > 0 ? (
+      {sendRows.length > 0 ? (
+        <section className="gate-tip-section" data-section="sent">
+          <div className="gate-tip-sub">
+            <b>你送出的</b>
+            <HelpButton block="你送出的" />
+          </div>
+          <SendRows rows={sendRows} onDismiss={sendFeed.dismiss} />
+        </section>
+      ) : null}
+      {factoryOpen && feed !== undefined ? (
+        <section className="gate-tip-section" data-section="factory">
+          <div className="gate-tip-sub">
+            <b>工廠來的</b>
+          </div>
+          <div className="gate-tip-rows">
+            {items.slice(0, MAX_SHOWN).map((it) => (
+              <BellRow key={it.id} item={it} read={feed.read} now={now} onOpen={feed.mark} fresh />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {factoryOpen && more > 0 ? (
         <UnstyledButton type="button" className="gate-tip-more" onClick={requestOpenBell}>
           還有 {more} 筆
         </UnstyledButton>
       ) : null}
-      {perm === "granted" || hideDesktopAllow ? null : (
+      {!factoryOpen || perm === "granted" || hideDesktopAllow ? null : (
         <div className="gate-tip-foot">
           {perm === "denied" ? (
             <span>瀏覽器已拒絕桌面通知。分頁標題與頁內提示仍然有效</span>

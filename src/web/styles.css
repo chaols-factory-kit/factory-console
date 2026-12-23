@@ -4763,6 +4763,14 @@ svg.tabler-icon {
 .gate-tip-rows {
   padding: 4px 16px;
 }
+.gate-tip-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 16px 0;
+  color: var(--bell-dim);
+  font-size: 13px;
+}
 .gate-tip-more {
   display: block;
   width: 100%;

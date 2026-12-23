@@ -1,0 +1,59 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 16px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+  border-left: 4px solid var(--bell-g, #237b3a);
+  border-radius: 6px;
+  background: var(--bell-gbg, #dcf5e2);
+}
+
+.fail {
+  border-left-color: var(--bell-r, #c92a2a);
+  background: var(--bell-rbg, #ffe3e3);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task {
+  margin-left: 6px;
+  color: var(--bell-dim, #6b737c);
+  font-size: 13px;
+}
+
+.reason {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.x {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 8px;
+  color: var(--bell-dim, #6b737c);
+}
+
+.more {
+  display: block;
+  width: 100%;
+  padding: 6px 0;
+  color: var(--bell-p, #7048e8);
+  font-size: 13px;
+  text-align: left;
+}
+
+.x:focus-visible,
+.more:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

@@ -25,8 +25,9 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 3.2_
   - _Boundary: A. 送出紀錄與共用 hook_
 
-- [ ] 3. B. 右上角那張卡
-- [ ] 3.1 `GateTip` 長成兩段
+- [x] 3. B. 右上角那張卡
+- [x] 3.1 `GateTip` 長成兩段
+  - _偏離原計畫：失敗列的「回到 #N 再按一次」連結是 E 塊（6.1）的事，這一塊沒畫。成功列的勾用圖示，不用文字符號，因為圖示守門測試不准。說明放在 `CONTEXT.md` 的區塊說明（「你送出的」），不是 `src/web/help/` 底下的檔案，因為說明內容讀自那裡。_
   - 改 `src/web/notify/GateTip.tsx`；新增 `src/web/feedback/SendRows.tsx` 與 `SendRows.module.css`
   - 改 `Shell.tsx`、`MobileShell.tsx`：永遠渲染 `GateTip`，由它判斷開不開
   - 手機位置改成右上角、左右各 8px；拿掉舊的位置規則
