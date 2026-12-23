@@ -2,6 +2,7 @@ import { Button, Group, Text as MText } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PlansResponse } from "../../../shared/annotate.ts";
 import { getPlans } from "../../api.ts";
+import { Busy } from "../../ready/ColumnBusy.tsx";
 import { Skel } from "../../skeleton/Skel.tsx";
 
 // 畫面方案的只讀顯示：方案放進方案伺服器那個來源的框架裡，不管核准了沒有都看得到。
@@ -39,9 +40,11 @@ export function SpecPlans({
   if (error !== null) return <MText role="alert">{error}</MText>;
   if (plans === null) {
     return (
-      <div role="status" aria-label="讀取中">
-        <Skel w="100%" h="12em" />
-      </div>
+      <Busy>
+        <div role="status" aria-label="讀取中">
+          <Skel w="100%" h="12em" />
+        </div>
+      </Busy>
     );
   }
   if (plans.plans.length === 0) return <MText className="round-none">還沒有畫面方案</MText>;

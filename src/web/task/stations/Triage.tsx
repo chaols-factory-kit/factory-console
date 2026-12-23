@@ -9,6 +9,7 @@ import { Triage as TriageActions, triageAvailable } from "../../actions/Triage.t
 import { Heading } from "../../heading/Heading.tsx";
 import { BoxIcon, StateDispatchWait, StateParked, StateRunning, Warn } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
+import { Busy, BusyWhen } from "../../ready/ColumnBusy.tsx";
 import { useStationRuns } from "../../standing/useStationRuns.ts";
 import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
@@ -98,9 +99,11 @@ export function Running({ share, station = "分辨" }: { share: RunShare | null;
         ) : note === null ? (
           <CallList calls={calls} />
         ) : (
-          <p data-part="log-note" role={phase === "loaded" || phase === "loading" ? "status" : "alert"}>
-            {note}
-          </p>
+          <BusyWhen loading={phase === "loading"}>
+            <p data-part="log-note" role={phase === "loaded" || phase === "loading" ? "status" : "alert"}>
+              {note}
+            </p>
+          </BusyWhen>
         )}
       </section>
     </>
@@ -129,7 +132,7 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
 export function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
   const state = useRunRecord(task.number, runN);
   if (runN === null) return <p data-part="log-note">這一輪沒有存執行紀錄</p>;
-  if (state === null || state.phase === "loading") return <p data-part="log-note" role="status">讀取中</p>;
+  if (state === null || state.phase === "loading") return <Busy><p data-part="log-note" role="status">讀取中</p></Busy>;
   if (state.phase === "failed") return <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
   if (state.result.status !== "ok") return <p data-part="log-note" role="alert">這一輪的執行紀錄讀不到</p>;
   return (

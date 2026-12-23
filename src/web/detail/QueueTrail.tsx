@@ -2,6 +2,7 @@ import { Anchor, Badge, Button, Card, List, Text as MText, Tooltip } from "@mant
 import { useState, type ReactNode } from "react";
 import type { QueueEvent, QueueTrail as Trail } from "../../shared/queue.ts";
 import { Heading } from "../heading/Heading.tsx";
+import { Busy } from "../ready/ColumnBusy.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { formatTime } from "../time.ts";
 import type { QueueTrailState } from "./useQueueTrail.ts";
@@ -80,10 +81,12 @@ export function QueueTrail({ state }: { state: QueueTrailState }): ReactNode {
     <section data-block="queue-trail" aria-label="合併佇列的經過">
       <Heading title="合併佇列的經過" sub={sub} help="合併佇列的經過" />
       <Card withBorder>{state.phase === "loading" ? (
-            <div role="status" aria-label="讀取中">
-              <Skel w="100%" h="1.5em" />
-              <Skel w="100%" h="1.5em" />
-            </div>
+            <Busy>
+              <div role="status" aria-label="讀取中">
+                <Skel w="100%" h="1.5em" />
+                <Skel w="100%" h="1.5em" />
+              </div>
+            </Busy>
           ) : <QueueTrailView trail={state.trail} />}</Card>
     </section>
   );
