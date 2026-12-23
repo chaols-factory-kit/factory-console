@@ -88,7 +88,9 @@ function parseMobile(hash: string): Route | null {
 }
 
 // 路由放在 hash 裡。伺服器只有一個頁面，不需要新增伺服器路由。
-export function parseRoute(hash: string): Route {
+export function parseRoute(rawHash: string): Route {
+  // 任務頁網址可以帶 ?focus=…（失敗連結用）。路由只看前半。
+  const hash = /^#\/(?:m\/)?task\//.test(rawHash) ? (rawHash.split("?")[0] as string) : rawHash;
   const mobile = parseMobile(hash);
   if (mobile) return mobile;
   if (/^#\/done\/?$/.test(hash)) return { page: "done" };

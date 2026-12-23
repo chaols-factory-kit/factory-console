@@ -11,6 +11,7 @@ import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
+import { useFocusAction } from "./feedback/focusAction.ts";
 import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
@@ -160,6 +161,12 @@ function ReadyProbe({ onChange }: { onChange: (ready: boolean) => void }): React
   useEffect(() => {
     onChange(ready);
   }, [ready, onChange]);
+  return null;
+}
+
+// 失敗列的連結帶 ?focus=…：這一頁 ready 之後捲到按鈕、閃兩下。
+function FocusProbe(): ReactNode {
+  useFocusAction(useIsReady());
   return null;
 }
 
@@ -644,7 +651,10 @@ function AppBody(): ReactNode {
               <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
                 <DrawerProbe target={drawerRef} />
                 <RefreshTaskContext.Provider value={refreshTask}>
-                  <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>{render()}</ReadyRegistry>
+                  <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
+                    {render()}
+                    <FocusProbe />
+                  </ReadyRegistry>
                   <TaskLinkDrawer
                     tasks={pageTasks}
                     relations={relations}
