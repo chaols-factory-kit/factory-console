@@ -1,0 +1,40 @@
+import { Button } from "@mantine/core";
+import type { ReactNode } from "react";
+import css from "./ActionButton.module.css";
+
+// 動作按鈕的四個樣子（docs/design/action-feedback/mock.html）。
+// idle：還沒按。sent：按下去那一刻，綠底「✓ 已送出」，不轉圈。
+// ok：結果回來了，顯示結果字樣。locked：同一排的其他按鈕，變灰。
+export type ActionButtonState = "idle" | "sent" | "ok" | "locked";
+
+export const SENT_TEXT = "✓ 已送出";
+
+export function ActionButton({
+  state = "idle",
+  label,
+  doneLabel,
+  primary = false,
+  onClick,
+}: {
+  state?: ActionButtonState;
+  label: ReactNode;
+  /** 結果字樣，例如「已核准」。沒給就寫「✓ 完成」 */
+  doneLabel?: string;
+  /** 主要按鈕（紫底）。沒給是次要（白底） */
+  primary?: boolean;
+  onClick?: () => void;
+}) {
+  const text = state === "sent" ? SENT_TEXT : state === "ok" ? `✓ ${doneLabel ?? "完成"}` : label;
+  const done = state === "sent" || state === "ok";
+  return (
+    <Button
+      className={`${css.btn} ${primary ? css.pri : css.sec} ${done ? css.sent : ""} ${state === "locked" ? css.off : ""}`}
+      data-state={state}
+      disabled={state !== "idle"}
+      onClick={onClick}
+      variant="default"
+    >
+      {text}
+    </Button>
+  );
+}

@@ -36,8 +36,8 @@
   - _Requirements: 2.1, 2.2, 3.1, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 5.3_
   - _Boundary: B. 右上角那張卡_
 
-- [ ] 4. C. 按鈕外觀
-- [ ] 4.1 `ActionButton` 與樣式
+- [x] 4. C. 按鈕外觀
+- [x] 4.1 `ActionButton` 與樣式
   - 新增 `src/web/feedback/ActionButton.tsx`，依 `docs/design/action-feedback/mock.html`：綠底「✓ 已送出」、成功字樣、同排變灰。樣式寫在 `*.module.css`
   - 不接任何既有按鈕，那是 F1 與 F2 的事；先放一個元件測試
   - 可觀察完成狀態：測試顯示四個 `state`（`idle`、`sent`、`ok`、`locked`）各自的文字與 `disabled`；`sent` 沒有「送出中」也沒有轉圈；`ok` 才有結果字樣；沒有用原生控件（過 `noDefaultControls.test.ts`）

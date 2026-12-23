@@ -1,0 +1,35 @@
+/* 依 docs/design/action-feedback/mock.html 的 .b 系列 */
+.btn {
+  font-weight: 600;
+  font-size: 13.5px;
+  border-radius: 8px;
+  padding: 7px 14px;
+  height: auto;
+}
+
+.pri {
+  background: #7048e8;
+  color: #fff;
+  border: 1px solid transparent;
+}
+
+.sec {
+  background: #fff;
+  color: #1a1b1e;
+  border: 1px solid #ced4da;
+}
+
+/* 已送出、成功：綠底。蓋過 Mantine disabled 的灰 */
+.btn.sent,
+.btn.sent:disabled {
+  background: #dcf5e2;
+  color: #237b3a;
+  border: 1px solid #b7e4c2;
+  opacity: 1;
+}
+
+/* 同一排被鎖住的：變灰 */
+.btn.off,
+.btn.off:disabled {
+  opacity: 0.45;
+}
