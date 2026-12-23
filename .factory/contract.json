@@ -7,6 +7,7 @@
     "address": "http://127.0.0.1:4870",
     "ready_timeout_seconds": 600,
     "ready_selector": "main[data-ready=\"true\"]",
+    "ready_wait_seconds": 60,
     "max_diff_ratio": 0.01,
     "scenarios": [
       {"name": "stepper 2：需求兩輪，第 1 輪退回，第 2 輪對話裡核准", "how": "seed 模式，開 #/task/9130/spec/requirements。中欄第 1 輪的「決定」是退回，下面有原因全文；第 2 輪的「決定」是核准，引用原話「2468 requirements 核准」，第 2 輪的時間是待派工 18 秒、決定等了 23 分 4 秒、共 24 分 24 秒", "from": "specs/task-stepper-2/"},
