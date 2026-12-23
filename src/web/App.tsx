@@ -28,7 +28,7 @@ import { computeRelationsNotice } from "./relations/routeUsesRelations.ts";
 import { pageTitle } from "./notify/title.ts";
 import { useBellFeed } from "./notify/useBellFeed.ts";
 import { useGateWatch } from "./notify/useGateWatch.ts";
-import { useHandlingCtx, useReviewGate } from "./state/useHandlingCtx.ts";
+import { useHandlingCtx, usePlacedTasks, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
 import { countByHandling } from "../shared/handling.ts";
 import { LiveAgeProvider } from "./nav/LiveAgeContext.tsx";
@@ -240,17 +240,20 @@ function AppBody(): ReactNode {
     () => ({ show: liveShow, now: clockNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
     [liveShow, clockNow, poll.lastOk, poll.status, poll.stale],
   );
-  const pageTasks = useQueuedLocal(poll.tasks ?? ready?.tasks ?? []);
+  // 會停的 clean 改放審查關卡、待決定，一次，改在清單進各畫面之前（review-clean-at-gate）。
+  const pageTasks = usePlacedTasks(useQueuedLocal(poll.tasks ?? ready?.tasks ?? []), relations);
   // 直接開的任務頁：ready 到手後，清單裡那一筆若是精簡版（已關），沿用單筆讀到的完整版，不再讀第二次。
   const directTask = direct.phase === "ready" ? direct.task : undefined;
-  const taskPageTasks = useMemo(
+  const mergedTaskPageTasks = useMemo(
     () => (directTask === undefined ? pageTasks : pageTasks.map((t) => (t.number === directTask.number && t.slim === true ? directTask : t))),
     [pageTasks, directTask],
   );
+  const taskPageTasks = usePlacedTasks(mergedTaskPageTasks, relations);
   // 第一次重讀回來之前 clockNow 是空的：直接開網址時先用打開頁面的那一刻。
   const [directNow] = useState(() => new Date().toISOString());
   // 單筆讀到之後、ready 之前：這一筆加上別筆卡片的標題與狀態。
-  const directTasks = useMemo(() => (directTask === undefined ? [] : [directTask, ...neighborTasks(direct.neighbors)]), [directTask, direct.neighbors]);
+  const rawDirectTasks = useMemo(() => (directTask === undefined ? [] : [directTask, ...neighborTasks(direct.neighbors)]), [directTask, direct.neighbors]);
+  const directTasks = usePlacedTasks(rawDirectTasks, direct.phase === "ready" ? direct.relations : relations);
   // 網址的編號不是正整數的，重讀也不會讓它出現，直接寫找不到。
   const pageLoading = !poll.polled && poll.stale === null && route.page === "task" && route.number !== null;
   // 待決定的通知。首頁用 usePoll 的輸出；其他頁（含手機）自己讀，不換掉頁面的 tasks。
@@ -263,7 +266,7 @@ function AppBody(): ReactNode {
   });
   // 手機泡泡的任務：會重讀的頁用 pageTasks（跟清單同一份），其他頁用背景讀取的 watch.tasks。
   // 都過 useQueuedLocal，送進佇列立刻反映。hook 不放在條件裡。
-  const watchedTasks = useQueuedLocal(watch.tasks ?? pageTasks);
+  const watchedTasks = usePlacedTasks(useQueuedLocal(watch.tasks ?? pageTasks), relations);
   const badgeTasks = onMobileLive ? pageTasks : watchedTasks;
   const badgeHandling = useHandlingCtx(badgeTasks, relations);
   // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就是 null，不當 0。
