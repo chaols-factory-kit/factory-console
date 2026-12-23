@@ -43,6 +43,35 @@ describe("decider", () => {
     expect(deriveDecisions([c("第一道 requirements 寫好了，已推到 `spec/1`。請核准或退回。")])).toEqual([]);
   });
 
+  it("#2492 那句「核准或退回」不產生決定", () => {
+    expect(deriveDecisions([c("第二道 `design` 寫好了，已推到 `spec/2492`。核准或退回。")])).toEqual([]);
+  });
+
+  it("gate 三道各一例", () => {
+    const mk = (g: string): string => `**代設核准：\`${g}\`**\n\n廠主原話：\n\n> 好\n\n| | |\n|---|---|\n| 出處 | 對話 |`;
+    const r = deriveDecisions([
+      c(mk("requirements"), "2026-01-01T00:00:00Z"),
+      c(mk("design"), "2026-01-01T00:01:00Z"),
+      c(mk("tasks"), "2026-01-01T00:02:00Z"),
+    ]);
+    expect(r.map((d) => d.gate)).toEqual(["requirements", "design", "tasks"]);
+  });
+
+  it("沒有 gate 的決定不填 gate", () => {
+    expect(deriveDecisions([c(MERGE)])[0]).not.toHaveProperty("gate");
+  });
+
+  it("quote 取廠主原話的引文，去掉 > 與署名行", () => {
+    const body = "**代設核准：`design`**\n\n廠主原話：\n\n> 2468 requirements 核准\n> 第二行\n> —— 廠主，對話\n\n| | |\n|---|---|\n| 出處 | 對話 |";
+    expect(deriveDecisions([c(body)])[0]?.quote).toBe("2468 requirements 核准\n第二行");
+  });
+
+  it("沒有原話不填 quote", () => {
+    const d = deriveDecisions([c(SETTING)])[0]!;
+    expect(d).not.toHaveProperty("quote");
+    expect(d.gate).toBe("tasks");
+  });
+
   it("出處是 factory.json 的 dispatch.autopilot 的預先核准是 auto", () => {
     const body =
       "**預先核准**：廠主看過嚴重性之後確認。\n\n廠主原話：\n\n> 整座工廠都開\n\n| | |\n|---|---|\n| 出處 | factory.json 的 dispatch.autopilot（對話） |";

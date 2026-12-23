@@ -36,6 +36,15 @@ describe("左欄 stepper 的 padding 與子站 L（task-head-stepper 第 3 塊�
     expect(bodyOf('.line-tab.step-tab-doc[data-link="done"]::before')).toMatch(/border-color:[^;]*green/);
   });
 
+  it("中欄 stepper：時間靠右、窄容器換行、骨架樣式、按鈕貼底（task-stepper-2 第 2 塊）", () => {
+    expect(bodyOf(".stepper-time")).toMatch(/margin-left:\s*auto/);
+    expect(bodyOf(".stepper")).toMatch(/container-type:\s*inline-size/);
+    expect(css).toMatch(/@container[^{]*max-width[^{]*\{[\s\S]*?\.stepper-time/);
+    expect(bodyOf(".stepper-skel-bar")).toMatch(/animation:/);
+    expect(bodyOf(".stepper-actions")).toMatch(/position:\s*sticky/);
+    expect(bodyOf(".stepper-actions")).toMatch(/bottom:\s*0/);
+  });
+
   it("舊的橫線沒有了", () => {
     expect(css).not.toMatch(/\.step-tab-doc\s+\.step-dot::before/);
     expect(css).not.toMatch(/\.step-tab-doc\[data-out="done"\]\s+\.step-dot::before/);

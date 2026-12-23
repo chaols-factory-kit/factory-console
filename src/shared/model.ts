@@ -520,6 +520,10 @@ export interface Decision {
   // 結果，取自留言。
   result: string;
   who: DecisionWho;
+  // 規格那一筆是哪一道。沒有就不填；舊快取沒有這個欄位。
+  gate?: "requirements" | "design" | "tasks";
+  // 留言裡「廠主原話：」下的引文。沒有原話就不填；舊快取沒有這個欄位。
+  quote?: string;
 }
 
 export interface PullRequest {

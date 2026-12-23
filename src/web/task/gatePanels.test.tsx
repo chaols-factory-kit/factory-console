@@ -416,13 +416,48 @@ describe("驗證站", () => {
     expect(line.textContent).toContain("bbbbbbb");
     expect(line.querySelector("a")?.textContent).toBe("看 diff");
     expect(cur!.textContent).toContain("新證據");
-    // 展開第 1 輪的證據：縮圖列位置寫檔案沒有留下來
+    // 展開第 1 輪的證據：多一次請求，網址帶那一輪的 commit
     await act(async () => titles[0]!.click());
     const old = evidenceBodies(host).find((b) => b.textContent?.includes("舊證據"))!;
-    expect(old.textContent).toContain("檔案沒有留下來");
+    expect(old.querySelector('[data-block="verify-thumbs"]')).not.toBeNull();
+    const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0])).filter((u) => u.includes("evidence-index"));
+    expect(urls).toEqual(["/api/pulls/900/evidence-index", "/api/pulls/900/evidence-index?commit=aaaaaaa"]);
+  });
+
+  it("舊輪收合再展開不再請求；舊輪空清單寫檔案沒有留下來；取列表失敗只剩文字說明", async () => {
+    const fetchMock = vi.fn(async (u: unknown) =>
+      String(u).includes("commit=")
+        ? new Response(JSON.stringify({ files: [] }), { status: 200 })
+        : new Response(JSON.stringify(index), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
+    const host = await mount(t, {}, "verify");
+    const count = (): number => fetchMock.mock.calls.filter((c) => String((c as unknown[])[0]).includes("commit=")).length;
+    expect(count()).toBe(0);
+    await act(async () => evidenceTitles(host)[0]!.click());
+    expect(count()).toBe(1);
+    const old = evidenceBodies(host).find((b) => b.textContent?.includes("舊證據"))!;
+    expect(old.querySelector(".evidence-missing")?.textContent).toContain("檔案沒有留下來");
+    await act(async () => evidenceTitles(host)[0]!.click());
+    await act(async () => evidenceTitles(host)[0]!.click());
+    expect(evidenceBodies(host).some((b) => b.textContent?.includes("舊證據"))).toBe(true);
+    expect(count()).toBe(1);
+  });
+
+  it("舊輪取列表失敗：只剩文字說明，沒有縮圖也沒有「檔案沒有留下來」", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: unknown) =>
+        String(u).includes("commit=") ? new Response("x", { status: 502 }) : new Response(JSON.stringify(index), { status: 200 }),
+      ),
+    );
+    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
+    const host = await mount(t, {}, "verify");
+    await act(async () => evidenceTitles(host)[0]!.click());
+    const old = evidenceBodies(host).find((b) => b.textContent?.includes("舊證據"))!;
     expect(old.querySelector('[data-block="verify-thumbs"]')).toBeNull();
-    const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
-    expect(urls.filter((u) => u.includes("evidence-index"))).toHaveLength(1);
+    expect(old.querySelector(".evidence-missing")).toBeNull();
   });
 
   it("縮圖列排在證據全文前面，清單裡的方案圖也列，點縮圖開燈箱", async () => {
@@ -483,7 +518,13 @@ describe("驗證站", () => {
     await act(async () => evidenceTitles(host)[0]!.click());
     const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
     expect(urls.filter((u) => /\/api\/tasks\/\d+\/runs\/\d+/.test(u))).toHaveLength(0);
-    expect(urls.filter((u) => u.includes("evidence-index"))).toHaveLength(1);
+    // 載入時只打最新一輪；展開一個舊輪多一次；再展開不重請求
+    expect(urls.filter((u) => u.includes("evidence-index"))).toHaveLength(2);
+    expect(urls.filter((u) => u.includes("commit="))).toHaveLength(1);
+    await act(async () => evidenceTitles(host)[0]!.click());
+    await act(async () => evidenceTitles(host)[0]!.click());
+    const after = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(after.filter((u) => u.includes("evidence-index"))).toHaveLength(2);
     expect(urls.length).toBeLessThanOrEqual(10);
   });
 

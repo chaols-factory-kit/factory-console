@@ -1867,6 +1867,31 @@ if (nowOk) {
   );
 }
 
+// task-stepper-2 1.1：三個情境。
+// 9130：需求兩輪，第 1 輪退回有原因，第 2 輪在對話裡核准有原話。
+// 9131：設計自動核准，任務上有一則工人請廠主「核准或退回」的留言。
+// 9132：驗證站停在關卡（fac-evidence），有一個帶證據留言的 PR。
+{
+  const read = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null);
+  const comments = (n) => (issues.find((i) => i.number === n)?.timeline ?? []).filter((e) => e.type === "commented").map((e) => e.body);
+  need(issues.some((i) => i.number === 9130 && i.labels.includes("fac-needs-spec")), "stepper-2：沒有 #9130");
+  need(comments(9130).some((b) => b.startsWith("## 廠主：退回 requirements") && b.split("\n").length > 3), "stepper-2：#9130 沒有帶原因全文的退回留言");
+  need(comments(9130).some((b) => b.includes("廠主原話：") && b.includes("> 2468 requirements 核准")), "stepper-2：#9130 沒有對話裡核准的原話");
+  const hist = read(join(seed, "spec-versions", "stepper-returned", "spec.json.json")) ?? [];
+  const flags = hist.map((v) => {
+    const a = JSON.parse(v.content).approvals.requirements;
+    return `${a.generated}/${a.approved}`;
+  });
+  need(flags.join(" ") === "true/false false/false true/false true/true", "stepper-2：stepper-returned 的歷史不是「寫好、退回、重寫、核准」四版");
+  need(read(join(specsDir, "stepper-returned", "spec.json"))?.issue === 9130, "stepper-2：specs/stepper-returned 沒有掛在 #9130");
+  need(comments(9131).some((b) => b.split("\n").some((l) => l.includes("核准或退回"))), "stepper-2：#9131 沒有工人請廠主核准的留言");
+  need(comments(9131).some((b) => b.includes("**核准（依關卡設定）：`design`**")), "stepper-2：#9131 沒有設計自動核准的留言");
+  need(read(join(specsDir, "stepper-auto", "spec.json"))?.approvals?.design?.approved === true, "stepper-2：specs/stepper-auto 的設計不是已核准");
+  need(issues.some((i) => i.number === 9132 && i.labels.includes("fac-evidence")), "stepper-2：沒有停在驗證關卡的 #9132");
+  const pull = read(join(seed, "pulls.json"))?.pulls?.find((p) => p.branch === "task/9132");
+  need(pull?.comments?.some((c) => c.body.startsWith("## 證據")), "stepper-2：#9132 的 PR 沒有證據留言");
+}
+
 const updateLogOrderCases = [];
 // update-log-redesign 2.1（Requirement 17）：更新日誌的初始資料涵蓋。
 // 用跟 GET /api/update-log 同一個組裝函式從 seed/ 算出清單，再數每一種情況。數字從 seed/ 讀，不寫死。

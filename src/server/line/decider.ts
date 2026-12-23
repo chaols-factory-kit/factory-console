@@ -19,7 +19,25 @@ function isQuoted(body: string): boolean {
   return lines.slice(i + 1).some((l) => /^>\s*\S/.test(l));
 }
 
-function classify(body: string): { station: DecisionStation; who: DecisionWho; result: string } | null {
+// 「廠主原話：」下的引文：去掉開頭的 >，去掉最後的「—— 廠主，…」署名行。沒有原話回 undefined。
+function quoteOf(body: string): string | undefined {
+  const lines = body.split(/\r?\n/);
+  const i = lines.findIndex((l) => l.trim() === "廠主原話：");
+  if (i < 0) return undefined;
+  const quoted: string[] = [];
+  for (const l of lines.slice(i + 1)) {
+    if (/^>/.test(l)) quoted.push(l.replace(/^>\s?/, ""));
+    else if (quoted.length > 0) break;
+    else if (l.trim() !== "") break;
+  }
+  while (quoted.length > 0 && /^\s*(——|—|--)\s*廠主/.test(quoted[quoted.length - 1]!)) quoted.pop();
+  const text = quoted.join("\n").trim();
+  return text === "" ? undefined : text;
+}
+
+type Classified = { station: DecisionStation; who: DecisionWho; result: string };
+
+function classify(body: string): Classified | null {
   const first = firstLine(body).trim();
   if (first.startsWith("派工：autopilot ")) {
     // 合併的是驗證關卡那一格。
@@ -27,7 +45,7 @@ function classify(body: string): { station: DecisionStation; who: DecisionWho; r
   }
   if (!first.includes("核准")) return null;
   // 工人來請廠主核准或退回，是在問，不是決定。
-  if (first.includes("請核准")) return null;
+  if (first.includes("請核准") || first.includes("核准或退回")) return null;
   const stage = SPEC_STAGES.find((s) => first.includes(`\`${s}\``));
   const station: DecisionStation = "spec";
   const result = first.replace(/[`*]/g, "");
@@ -51,12 +69,16 @@ export function deriveDecisions(comments: RawComment[]): Decision[] {
   for (const c of comments) {
     const hit = classify(c.body);
     if (!hit) continue;
+    const gate = hit.station === "spec" ? SPEC_STAGES.find((s) => firstLine(c.body).includes(`\`${s}\``)) : undefined;
+    const quote = quoteOf(c.body);
     out.push({
       station: hit.station,
       at: c.at,
       what: firstLine(c.body).replace(/[`*]/g, "").trim(),
       result: hit.result,
       who: hit.who,
+      ...(gate !== undefined ? { gate } : {}),
+      ...(quote !== undefined ? { quote } : {}),
     });
   }
   out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));

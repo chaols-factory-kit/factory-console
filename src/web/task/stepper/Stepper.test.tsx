@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { MantineProvider } from "@mantine/core";
 import { act } from "react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { Stepper, type RoundSpec } from "./Stepper.tsx";
+import { activeClockCount } from "./useNow.ts";
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -157,5 +158,149 @@ describe("Stepper", () => {
   it("有輪但整輪沒有步驟時不畫步驟", async () => {
     const { host } = await mount([{ n: 1, steps: [] }]);
     expect(host.querySelectorAll("[data-stepper-title]").length).toBe(0);
+  });
+});
+
+const T0 = new Date(2026, 11, 23, 12, 9, 0).getTime();
+const times = (host: HTMLElement, sel: string): string[] =>
+  [...host.querySelectorAll(sel)].map((e) => e.textContent ?? "");
+
+describe("Stepper 時間", () => {
+  it("每一步靠右有開始時間與經過多久", async () => {
+    const { host } = await mount([
+      {
+        n: 1,
+        steps: [
+          step("queue", "待派工", "done", { time: { at: T0, note: { prefix: "", ms: 18_000 } } }),
+          step("run", "執行紀錄", "done", { time: { at: null, note: null } }),
+          step("ask", "決定", "done", { time: { at: T0, note: { prefix: "等了", ms: 23 * 60_000 + 4_000 } } }),
+        ],
+      },
+    ]);
+    expect(times(host, "[data-stepper-at]")).toEqual(["12-23 12:09", "", "12-23 12:09"]);
+    expect(times(host, "[data-stepper-note]")).toEqual(["18 秒", "", "等了 23 分 4 秒"]);
+  });
+
+  it("標題按鈕只有固定字，時間不在標題裡", async () => {
+    const { host } = await mount([
+      { n: 1, steps: [step("queue", "待派工", "done", { time: { at: T0, note: { prefix: "", ms: 18_000 } } })] },
+    ]);
+    expect(titles(host)).toEqual(["待派工"]);
+  });
+
+  it("沒有 time 的步驟不畫時間格", async () => {
+    const { host } = await mount(TWO_ROUNDS);
+    expect(host.querySelector("[data-stepper-time]")).toBeNull();
+  });
+
+  it("輪的時間行：已結束與讀不到", async () => {
+    const { host } = await mount([
+      { n: 1, steps: [step("a", "甲")], time: { from: T0, to: T0 + 24 * 60_000 + 24_000, running: false } },
+      { n: 2, steps: [step("a", "甲")], time: { from: null, to: null, running: true } },
+    ]);
+    const rows = host.querySelectorAll("[data-stepper-round]");
+    expect(rows[0].querySelector("[data-stepper-round-time]")?.textContent).toContain("12-23 12:0912:33");
+    expect(rows[0].querySelector("[data-stepper-round-time] svg")).not.toBeNull();
+    expect(rows[0].querySelector("[data-stepper-round-time]")?.textContent).toContain("共 24 分 24 秒");
+    expect(rows[1].querySelector("[data-stepper-round-time]")).toBeNull();
+  });
+
+  describe("時鐘", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(T0 + 26 * 60_000);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("since 的 note 隨時鐘每秒更新", async () => {
+      const { host } = await mount([
+        { n: 1, steps: [step("a", "甲", "current", { time: { at: T0, note: { prefix: "等你", since: T0 } } })] },
+      ]);
+      expect(times(host, "[data-stepper-note]")).toEqual(["等你 26 分"]);
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(times(host, "[data-stepper-note]")).toEqual(["等你 27 分"]);
+    });
+
+    it("沒有 since 就不起計時器", async () => {
+      await mount([{ n: 1, steps: [step("a", "甲", "done", { time: { at: T0, note: { prefix: "", ms: 1000 } } })] }]);
+      expect(activeClockCount()).toBe(0);
+    });
+
+    it("請求預算：時鐘跑一分鐘不帶來網路請求", async () => {
+      const fetchSpy = vi.fn();
+      const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, "open");
+      vi.stubGlobal("fetch", fetchSpy);
+      await mount([
+        { n: 1, steps: [step("a", "甲", "current", { time: { at: T0, note: { prefix: "等你", since: T0 } } })] },
+      ]);
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+      const BUDGET = 0;
+      expect(fetchSpy.mock.calls.length).toBeLessThanOrEqual(BUDGET);
+      expect(xhrOpen.mock.calls.length).toBeLessThanOrEqual(BUDGET);
+      vi.unstubAllGlobals();
+      xhrOpen.mockRestore();
+    });
+  });
+});
+
+describe("Stepper reveal", () => {
+  const rounds = (): RoundSpec[] => [
+    {
+      n: 1,
+      steps: [step("queue", "待派工"), step("ask", "決定", "done", { decisionKey: "d-0" })],
+    },
+    { n: 2, steps: [step("run", "執行紀錄", "current")] },
+  ];
+
+  async function mountR(reveal: string | null) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const render = async (r: string | null): Promise<void> => {
+      await act(async () => {
+        root.render(
+          <MantineProvider>
+            <Stepper rounds={rounds()} reveal={r} />
+          </MantineProvider>,
+        );
+      });
+    };
+    await render(reveal);
+    return { host, render };
+  }
+
+  it("reveal 指到收著的步驟（用 decisionKey）就展開", async () => {
+    const { host } = await mountR("d-0");
+    expect(bodies(host)).toEqual(["內容-ask", "內容-run"]);
+  });
+
+  it("也可以用輪號加步驟名", async () => {
+    const { host } = await mountR("1-queue");
+    expect(bodies(host)).toEqual(["內容-queue", "內容-run"]);
+  });
+
+  it("只展開一次：廠主收合之後同一個 reveal 不再展開", async () => {
+    const { host, render } = await mountR("d-0");
+    await click(titleBtn(host, 1));
+    expect(bodies(host)).toEqual(["內容-run"]);
+    await render("d-0");
+    expect(bodies(host)).toEqual(["內容-run"]);
+  });
+
+  it("換一個 reveal 又會展開", async () => {
+    const { host, render } = await mountR("d-0");
+    await render("1-queue");
+    expect(bodies(host)).toEqual(["內容-queue", "內容-ask", "內容-run"]);
+  });
+
+  it("找不到的 reveal 什麼都不做", async () => {
+    const { host } = await mountR("nope");
+    expect(bodies(host)).toEqual(["內容-run"]);
   });
 });

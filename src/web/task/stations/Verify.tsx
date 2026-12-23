@@ -1,6 +1,7 @@
 import { Text as MText } from "@mantine/core";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
+import type { EvidenceRef } from "../../../shared/update-log.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { AnnotatableText } from "../../article-annotate/AnnotatableText.tsx";
 import { annotateOf, verifyDoc, verifyScope } from "../../article-annotate/gateDoc.ts";
@@ -22,7 +23,7 @@ import { VerifyThumbs } from "./VerifyThumbs.tsx";
 import { verifySteps, type VerifyStep } from "./verifySteps.ts";
 
 // 驗證站：照歷史排成一條 stepper，預設只展開最後一步（specs/task-verify-stepper/design.md 6.2）。
-// 證據檔只有最新一輪還在磁碟上：舊輪不請求，縮圖列位置寫「檔案沒有留下來」。
+// 每一輪畫自己的證據檔：最新一輪不帶 commit，舊輪展開才請求、帶那一輪的 commit（specs/evidence-old-rounds）。
 
 // 驗證站所有輪的那幾列。清單還沒讀到、沒有任何一輪都是空的。
 function stationRows(task: Task, share: RunShare | null): RunRow[] {
@@ -38,6 +39,7 @@ function stepSpec(
   mobile: boolean,
   running: boolean,
   lastEvidence: VerifyStep | undefined,
+  cache: Map<string, EvidenceRef[]>,
   step: VerifyStep,
 ): StepSpec {
   const base = { key: step.key, title: step.title, state: step.state };
@@ -78,7 +80,8 @@ function stepSpec(
               {newest ? (
                 <VerifyThumbs number={pull.number} annotate={annotateOf(task)} />
               ) : (
-                <MText className="evidence-files evidence-missing" c="dimmed">檔案沒有留下來</MText>
+                // 舊輪：步驟展開才掛上，帶那一輪的 commit；只讀，不給 annotate
+                <VerifyThumbs number={pull.number} commit={round.commit} cache={cache} />
               )}
               {round.evidence === null ? (
                 <MText className="round-none">沒有紀錄</MText>
@@ -119,6 +122,8 @@ export function Verify({
   parent?: Task | null;
 }): ReactNode {
   const mobile = useIsMobile();
+  // 舊輪讀過的證據清單：步驟收合會卸掉內容，留在這裡才不會再展開就再請求。
+  const cache = useRef(new Map<string, EvidenceRef[]>());
   const settings = useGateSettingsContext();
   const rows = useMemo(() => stationRows(task, share), [task, share]);
   const { rounds } = useMemo(() => verifySteps(task, rows, settings, parent), [task, rows, settings, parent]);
@@ -127,7 +132,7 @@ export function Verify({
   const lastEvidence = rounds.at(-1)?.steps.find((s) => s.title === "證據");
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
-    steps: r.steps.map((s) => stepSpec(task, repo, share, mobile, running, lastEvidence, s)),
+    steps: r.steps.map((s) => stepSpec(task, repo, share, mobile, running, lastEvidence, cache.current, s)),
   }));
   return (
     <div className="station-panel-body verify-scene" data-station-panel="verify">

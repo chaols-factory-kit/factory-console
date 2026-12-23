@@ -42,6 +42,28 @@ describe("ResultFold", () => {
     );
     expect([...c.querySelectorAll("details")].map((d) => d.open)).toEqual([true, false, false]);
   });
+  it("lazy：第一次展開才掛上內容，收合後留著", () => {
+    const c = mount(
+      <ResultFold
+        items={[
+          { key: "a", summary: "新", body: <p>A</p> },
+          { key: "b", summary: "舊", body: <p data-x="b">B</p>, lazy: true },
+        ]}
+      />,
+    );
+    const second = c.querySelectorAll("details")[1]!;
+    expect(second.querySelector('[data-x="b"]')).toBeNull();
+    act(() => {
+      second.open = true;
+      second.dispatchEvent(new Event("toggle"));
+    });
+    expect(second.querySelector('[data-x="b"]')).not.toBeNull();
+    act(() => {
+      second.open = false;
+      second.dispatchEvent(new Event("toggle"));
+    });
+    expect(second.querySelector('[data-x="b"]')).not.toBeNull();
+  });
   it("沒有結果：不畫", () => {
     expect(mount(<ResultFold items={[]} />).innerHTML).toBe("");
   });

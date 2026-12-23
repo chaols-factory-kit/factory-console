@@ -102,6 +102,47 @@ describe("DecisionRow", () => {
   });
 });
 
+describe("DecisionRow 有 gate", () => {
+  const gated = (gate: "requirements" | "design" | "tasks"): Decision => ({
+    station: "spec",
+    at: "2026-12-20T00:19:00Z",
+    what: "核准",
+    result: "代設核准：design",
+    who: "owner",
+    gate,
+  });
+
+  async function mountOne(d: Decision): Promise<HTMLAnchorElement> {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <Providers>
+          <DecisionRow task={task} decision={d} onJump={() => {}} />
+        </Providers>,
+      );
+    });
+    return host.querySelector<HTMLAnchorElement>("a.decision-row")!;
+  }
+
+  it("第二行是白話，網址帶那一道", async () => {
+    const want = { requirements: "需求與畫面", design: "設計", tasks: "拆單" } as const;
+    for (const g of ["requirements", "design", "tasks"] as const) {
+      const a = await mountOne(gated(g));
+      expect(a.querySelector(".decision-row-result")!.textContent).toBe(want[g]);
+      expect(a.getAttribute("href")).toBe(`#/task/7/spec/${g}`);
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("沒有 gate 的（含舊快取）照舊", async () => {
+    const a = await mountOne({ ...gated("design"), gate: undefined } as unknown as Decision);
+    expect(a.querySelector(".decision-row-result")!.textContent).toBe("代設核准：design");
+    expect(a.getAttribute("href")).toBe("#/task/7/spec");
+  });
+});
+
 describe("決定列的樣式", () => {
   const css = readFileSync(join(process.cwd(), "src/web/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const bodyOf = (selector: string): string =>

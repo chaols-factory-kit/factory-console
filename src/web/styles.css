@@ -815,8 +815,48 @@
   background: var(--bell-gbg);
   color: var(--bell-g);
 }
+/* 標籤照種類上色（specs/chip-colors）。沒有 data-kind 的（完成）維持原樣。 */
+.bell-row .bell-chip[data-kind] {
+  padding: 0 7px 0 5px;
+  border: 1px solid var(--chip-line);
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+}
+.bell-chip[data-kind="wait"] {
+  --chip-bg: var(--chip-wait-bg);
+  --chip-line: var(--chip-wait-line);
+  --chip-fg: var(--chip-wait-fg);
+}
+.bell-chip[data-kind="station"] {
+  --chip-bg: var(--chip-station-bg);
+  --chip-line: var(--chip-station-line);
+  --chip-fg: var(--chip-station-fg);
+}
+.bell-chip[data-kind="queue"] {
+  --chip-bg: var(--chip-queue-bg);
+  --chip-line: var(--chip-queue-line);
+  --chip-fg: var(--chip-queue-fg);
+}
+.bell-chip[data-kind="error"] {
+  --chip-bg: var(--chip-error-bg);
+  --chip-line: var(--chip-error-line);
+  --chip-fg: var(--chip-error-fg);
+}
+.bell-chip[data-kind="off"] {
+  --chip-bg: var(--chip-off-bg);
+  --chip-line: var(--chip-off-line);
+  --chip-fg: var(--chip-off-fg);
+}
+.bell-row .bell-chip[data-kind="off"] {
+  border-style: dashed;
+}
 .bell-row.is-past .bell-kind,
 .bell-row.is-past .bell-to {
+  background: var(--bell-chip);
+  color: var(--bell-dim);
+}
+.bell-row.is-past .bell-chip[data-kind] {
+  border-color: var(--bell-line);
   background: var(--bell-chip);
   color: var(--bell-dim);
 }
@@ -5638,18 +5678,6 @@ svg.tabler-icon {
 .run-mark {
   font-size: 0.85em;
 }
-.kept-runs {
-  margin-top: 1rem;
-}
-.kept-runs-title {
-  font-size: 1rem;
-  margin: 0 0 0.5rem;
-}
-.kept-run-body {
-  border: 1px solid var(--mantine-color-default-border);
-  border-top: 0;
-  padding: 0.5rem;
-}
 .run-summary-text {
   margin: 0;
   white-space: pre-wrap;
@@ -5857,6 +5885,7 @@ svg.tabler-icon {
   list-style: none;
   margin: 0;
   padding: 0;
+  container-type: inline-size;
 }
 .stepper-round {
   margin: 8px 0;
@@ -5913,10 +5942,82 @@ svg.tabler-icon {
   background: var(--mantine-color-blue-filled);
   color: #fff;
 }
+.stepper-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+/* 時間靠右：開始時間與經過多久。窄容器放不下時換到標題下面一行（手機版與詳細頁共用，用容器寬度不用視窗寬度）。 */
+.stepper-time {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 480px) {
+  .stepper-time {
+    flex-basis: 100%;
+    margin-left: 0;
+    margin-top: -8px;
+    padding-bottom: 4px;
+  }
+}
+.stepper-round-time {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* 內容那一步底部的按鈕（核准、退回、合併）：內容很長也看得到 */
+.stepper-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--mantine-color-body);
+}
+/* 骨架：照 stepper 排，不是一塊長方形 */
+.stepper-skel-bar {
+  display: block;
+  max-width: 100%;
+  border-radius: 4px;
+  background: var(--mantine-color-default-border);
+  animation: stepper-skel-pulse 1.4s ease-in-out infinite;
+}
+.stepper-skel-dot {
+  border-style: dashed;
+}
+.stepper-skel-title {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.stepper-skel-line {
+  max-width: 100%;
+  margin-bottom: 10px;
+}
+@keyframes stepper-skel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stepper-skel-bar {
+    animation: none;
+  }
+}
 .stepper-title {
   display: flex;
   align-items: center;
-  width: 100%;
   min-height: 44px;
   padding: 0;
   border: 0;
