@@ -894,7 +894,10 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
       it("簡單任務與複雜任務（有無規格）畫面相同", async () => {
         const a = await mountSite(Comp, taskIn(name, "running", { pulls: [pull()] }), shareOf());
         // Mantine 每次 mount 產生不同的元件編號，比之前先抹掉。
-        const strip = (h: string): string => h.replace(/mantine-[a-z0-9]{9}\b/g, "mantine-id");
+        const strip = (h: string): string => h.replace(/mantine-[a-z0-9]{1,9}\b/g, "mantine-id");
+        // 編號是 Math.random().toString(36).slice(2, 11)，結尾是 0 時少於 9 碼。
+        expect(strip('id="mantine-qsgl6e5g"')).toBe('id="mantine-id"');
+        expect(strip('id="mantine-qsgl6e5g1"')).toBe('id="mantine-id"');
         const html = strip(a.innerHTML);
         cleanupTestRoots();
         document.body.innerHTML = "";
