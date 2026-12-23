@@ -1,7 +1,7 @@
 # 實作任務 — task-verify-stepper
 
-- [ ] 1. A. 驗證站歷史
-- [ ] 1.1 驗證站的輪與步驟推導
+- [x] 1. A. 驗證站歷史
+- [x] 1.1 驗證站的輪與步驟推導
   - 新增 `src/web/task/stations/verifySteps.ts`：`verifySteps(task, rows, settings?, parent?)` 回 `{ rounds }`，型別 `VerifyStep`、`VerifyRound` 放在同一支。
   - 切輪、步驟何時有、狀態，照 design 6.1 的兩張表。
   - 「決定」的判法沿用審查站的 `effective(...).cells[...]`；驗證那一格的 id 用 `VERIFY_GATE`（B 才加常數，這一塊先在 `verifySteps.ts` 內用字串 `"verify"`，B 換成常數）。
