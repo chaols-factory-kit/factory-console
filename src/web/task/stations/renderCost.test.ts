@@ -49,12 +49,16 @@ describe("renderCost", () => {
   });
 
   it("做 2W 份計算的換算值大於 W 的 1.7 倍，而且超過 W 的 1.5 倍上限", async () => {
-    const one = await minOf(SAMPLES, () => timeOnce(W));
-    const calib1 = calibrateMs();
-    const two = await minOf(SAMPLES, () => timeOnce(W * 2));
-    const calib2 = calibrateMs();
-    const n1 = normalizedMs(one, calib1);
-    const n2 = normalizedMs(two, calib2);
+    // 先暖機，免得第一個量測背著 JIT 的成本
+    work(W * 2);
+    work(W * 2);
+    // 其他測試檔同時在跑時，5 次可能全被排程打斷，所以這裡多量幾次取最小
+    const one = await minOf(SAMPLES * 6, () => timeOnce(W));
+    const two = await minOf(SAMPLES * 6, () => timeOnce(W * 2));
+    // 兩個量測共用同一個校準值，兩次校準之間的機器負載差不會變成比值的誤差
+    const calib = calibrateMs();
+    const n1 = normalizedMs(one, calib);
+    const n2 = normalizedMs(two, calib);
     expect(n2).toBeGreaterThan(n1 * 1.7);
     // 上限放在 W 的 1.5 倍，2W 超過
     expect(n2).toBeGreaterThan(n1 * 1.5);
