@@ -19,7 +19,7 @@ export function VerifyDecided({ decision, auto = false }: { decision?: Decision;
   if (decision === undefined) {
     if (!auto) return null;
     return (
-      <section className="decided-block" aria-label="決定過的" data-part="verify-decided">
+      <section className="decided-block" aria-label="決定" data-part="verify-decided">
         <div className="decided-item">
           <div className="decided-result">自動核准</div>
         </div>
@@ -27,7 +27,7 @@ export function VerifyDecided({ decision, auto = false }: { decision?: Decision;
     );
   }
   return (
-    <section className="decided-block" aria-label="決定過的" data-part="verify-decided">
+    <section className="decided-block" aria-label="決定" data-part="verify-decided">
       <div className="decided-item">
         <div className="decided-meta">
           {WHO[decision.who]}

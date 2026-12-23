@@ -5795,23 +5795,9 @@ svg.tabler-icon {
   overflow-wrap: anywhere;
 }
 
-/* 各站中欄「決定過的」：站內容之後、決定按鈕之前。 */
+/* 決定那一步裡面的區塊（審查、驗證）。右欄跳轉標示的是 stepper 的那一步。 */
 .decided-block {
   margin-block: 16px;
-}
-.decided-title {
-  margin: 0 0 8px;
-  font-size: inherit;
-  font-weight: normal;
-  color: var(--mantine-color-dimmed);
-}
-.decided-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 .decided-item {
   padding: 4px 8px;
@@ -5827,7 +5813,8 @@ svg.tabler-icon {
 .decided-result {
   overflow-wrap: anywhere;
 }
-.decided-item[data-flash] {
+.decided-item[data-flash],
+.stepper-step[data-flash] {
   animation: decided-flash 1.5s ease-out;
 }
 /* 右欄決定列：第一行站名、誰與動作、時間；第二行 result 兩行刪節號。不設高度上限與捲軸。 */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import type { SpecVersion } from "../../../shared/model.ts";
 import { fetchSpecVersions } from "../../api.ts";
 
@@ -9,33 +9,45 @@ export type SpecVersionsState =
   | { phase: "loaded"; versions: SpecVersion[] }
   | { phase: "unavailable"; reason: string };
 
+// 讀到的歷史，一個任務一份。由 TaskPage 持有（跟 queueCache、detailCache 同一個做法），
+// 換任務整頁重掛就丟。切站再切回，規格站重掛，從這裡拿，不再打請求。
+export interface SpecVersionsCache {
+  states: Map<string, SpecVersionsState>;
+  listeners: Set<() => void>;
+}
+
+export function newSpecVersionsCache(): SpecVersionsCache {
+  return { states: new Map(), listeners: new Set() };
+}
+
 // 只在廠主展開某一輪的文件步驟（enabled 為 true）時才讀。一份檔案一次，讀過就留著，不輪詢。
-// 讀到一半換了別的檔案，那一次照樣讀完、存起來；只有卸載之後晚到的回應丟掉。
-export function useSpecVersions(feature: string, file: string, enabled: boolean): SpecVersionsState {
+// 讀到一半換了別的檔案或卸載，那一次照樣讀完、存進快取；只是不再叫已卸載的畫面重畫。
+// 沒給 cache 時快取只活在這個元件裡。
+export function useSpecVersions(feature: string, file: string, enabled: boolean, cache?: SpecVersionsCache): SpecVersionsState {
   const key = `${feature}/${file}`;
-  const [held, setHeld] = useState<Record<string, SpecVersionsState>>({});
-  const started = useRef(new Set<string>());
-  const mounted = useRef(true);
+  const own = useState<SpecVersionsCache>(newSpecVersionsCache)[0];
+  const store = cache ?? own;
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
-    mounted.current = true;
+    store.listeners.add(redraw);
     return () => {
-      mounted.current = false;
+      store.listeners.delete(redraw);
     };
-  }, []);
+  }, [store]);
 
   useEffect(() => {
-    if (!enabled || started.current.has(key)) return;
-    started.current.add(key);
+    if (!enabled || store.states.has(key)) return;
     const settle = (state: SpecVersionsState): void => {
-      if (mounted.current) setHeld((h) => ({ ...h, [key]: state }));
+      store.states.set(key, state);
+      for (const l of store.listeners) l();
     };
     settle({ phase: "loading" });
     fetchSpecVersions(feature, file).then(
       (r) => settle(r.versions.length === 0 ? { phase: "unavailable", reason: r.reason ?? "沒有歷史版本" } : { phase: "loaded", versions: r.versions }),
       (e: unknown) => settle({ phase: "unavailable", reason: e instanceof Error ? e.message : String(e) }),
     );
-  }, [enabled, key, feature, file]);
+  }, [enabled, key, feature, file, store]);
 
-  return held[key] ?? { phase: "idle" };
+  return store.states.get(key) ?? { phase: "idle" };
 }
