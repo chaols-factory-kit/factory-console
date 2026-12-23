@@ -1,0 +1,57 @@
+{
+  "issue": 2329,
+  "account": "factory-account",
+  "labels": ["fac-kind-bug", "fac-sev-normal"],
+  "state": "closed",
+  "timeline": [
+    { "type": "labeled", "label": "fac-needs-decision", "at": "2026-12-21T17:07:23Z", "actor": "owner" },
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-21T17:14:27Z", "actor": "owner" },
+    { "type": "unlabeled", "label": "fac-needs-decision", "at": "2026-12-21T17:14:27Z", "actor": "owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-21T17:29:08Z", "actor": "factory-account" },
+    { "type": "labeled", "label": "fac-needs-spec", "at": "2026-12-21T17:29:08Z", "actor": "factory-account" },
+    { "type": "labeled", "label": "fac-kind-bug", "at": "2026-12-21T17:29:08Z", "actor": "factory-account" },
+    { "type": "labeled", "label": "fac-sev-normal", "at": "2026-12-21T17:29:08Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）路線說明", "at": "2026-12-21T17:29:11Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）規格留言一", "at": "2026-12-21T17:34:35Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）規格留言二", "at": "2026-12-21T17:35:03Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）收尾留言", "at": "2026-12-21T19:24:30Z", "actor": "factory-account" },
+    { "type": "unlabeled", "label": "fac-needs-spec", "at": "2026-12-21T19:24:32Z", "actor": "factory-account" },
+    { "type": "closed", "at": "2026-12-21T19:24:36Z", "actor": "factory-account" }
+  ],
+  "rounds": {
+    "分辨": [
+      {
+        "id": "20261222-012845-fac-triage-2329.json",
+        "started_at": "2026-12-21T17:28:48.111Z",
+        "duration_ms": 27261,
+        "tools": [
+          { "name": "Bash", "input": "gh issue comment 2329 --body-file .factory/tmp/route-2329.md", "started_at": "2026-12-21T17:29:07.146Z", "denied": false, "failed": false }
+        ]
+      }
+    ],
+    "規格": [
+      {
+        "id": "20261222-013327-fac-spec-2329.json",
+        "started_at": "2026-12-21T17:33:29.557Z",
+        "duration_ms": 70997,
+        "tools": [
+          { "name": "Bash", "input": "gh issue comment 2329 --body-file .factory/tmp/2329-comment.md", "started_at": "2026-12-21T17:34:34.136Z", "denied": false, "failed": false }
+        ]
+      },
+      {
+        "id": "20261222-013508-fac-spec-2329.json",
+        "started_at": "2026-12-21T17:35:11.402Z",
+        "duration_ms": 166444,
+        "tools": []
+      },
+      {
+        "id": "20261222-032400-fac-spec-2329.json",
+        "started_at": "2026-12-21T19:24:03.354Z",
+        "duration_ms": 35558,
+        "tools": [
+          { "name": "Bash", "input": "gh issue comment 2329 --body-file .factory/tmp/close-2329.md", "started_at": "2026-12-21T19:24:29.623Z", "denied": false, "failed": false }
+        ]
+      }
+    ]
+  }
+}
