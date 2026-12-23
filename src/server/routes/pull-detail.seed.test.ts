@@ -9,6 +9,8 @@ import type { ReadSource } from "../source/types.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const HOST = "127.0.0.1:4875";
+// #2470 的 PR 編號。第 3 塊（實作站接上）再把任務與 PR 連起來。
+const SEED_PULL_2470 = 211;
 
 function build(counts?: Record<number, number>) {
   const inner = createSeedSource(join(ROOT, "seed"));
@@ -84,6 +86,19 @@ describe("seed 的 PR 細節：八種情況各有一筆", () => {
     const r = await detail(app, 258, "?seed-fail=pull-detail");
     expect(r.pulls[0]).toMatchObject({ number: 207, status: "unreadable" });
     expect(r.pulls[1]).toMatchObject({ number: 206, status: "ok" });
+  });
+});
+
+describe("seed 的 round_notes", () => {
+  it("#2470 的 PR 回兩則，由舊到新；沒有的 PR 回空陣列", async () => {
+    const src = createSeedSource(join(ROOT, "seed"));
+    const d = await src.getPullDetail(SEED_PULL_2470);
+    if (d.status !== "ok") throw new Error("應該是 ok");
+    expect(d.round_notes).toHaveLength(2);
+    expect(Date.parse(d.round_notes[0]!.at)).toBeLessThan(Date.parse(d.round_notes[1]!.at));
+    for (const n of d.round_notes) expect(n.body.split("\n")[0]).toMatch(/^#+ 這一輪改了什麼/);
+    const other = await src.getPullDetail(201);
+    expect(other).toMatchObject({ status: "ok", round_notes: [] });
   });
 });
 

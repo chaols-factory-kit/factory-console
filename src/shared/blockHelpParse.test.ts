@@ -88,32 +88,59 @@ const FINAL: Record<string, string> = {
   重讀: `控制台這一次沒有讀到新的資料，畫面上的資料停在最後一次讀到的時間。它會自己重試，讀到了這一區就會消失。`,
 };
 
+// help-slim 第 1 塊：15 條瘦身說明，逐字照 specs/help-slim/requirements.md「畫面」表。
+const SLIM: Record<string, string> = {
+  決定模式: "這是全域設定，整座工廠共用，個別任務可以用模式標籤覆寫。難撤銷 × 大範圍、待補充、待裁決、工人失敗，即使選自動照樣會停。",
+  產線圖: "整條產品產線的地圖，任務卡放在它所在的框裡。點框名只會開關右邊的視窗，不改任何任務。",
+  目前: "內容依任務所在的框不同。沒有鈕的框，不需要你動手。",
+  現在誰在動: "誰是派工、GitHub CI、合併佇列三者之一。三者都沒有在動，就是輪到廠主，那一列會寫理由。",
+  合併佇列的經過: "標題旁的「送進 N 次」「被踢 N 次」是全部經過的次數，不隨展開收起變動。原因一樣一直重複，多半是 code 的問題。",
+  經過: "「N 站」每站只算一次；「退回 N 次」是第二次以後再出現的步數。",
+  各站紀錄: "沒走過的站，分頁名稱會加「（沒走過）」。預設選目前所在的站。",
+  PR: "合併的鈕不在這裡，在「目前」。",
+  container: "資料來自存下來的檔案，必要時補 Docker，只能看，不能啟動或停止。「讀不到 Docker」不等於沒有容器，只是看不到。",
+  風險說明: "這是審查站寫的，是你決定前要讀的依據。落在難撤銷的格，就要去 GitHub 讀 diff 再決定。",
+  這一輪派了: "列的是按下「派工」之後，這一輪起了哪些工人。",
+  "關卡的 container 警示": "只在任務停在關卡、容器出狀況時才出現。讀不到 Docker 不代表正常。",
+  核准列: "只在這一道已產出、還沒核准、前一道已核准時出現。文件在你打開之後被改過，會重新載入並說明。",
+  時間線: "已完成頁。已關掉的任務依任務串排開，標題下的 N 是各串主任務與子任務的總數。",
+  手機答覆: "只有任務剛好帶待補充時才有回答欄，其他情況寫「這筆現在不在等回答」。歷史與關係要回電腦看。",
+};
+
 describe("真實的 CONTEXT.md", () => {
   const text = readFileSync(join(process.cwd(), "CONTEXT.md"), "utf8");
 
   it("解析出的區塊名單與換字之前相同", () => {
     expect(parseBlockHelp(text).blocks.map((b) => b.name)).toEqual([
-      "待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "決定模式", "產線圖", "重讀", "摘要", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄", "這一站跑過的輪", "標籤紀錄",
-      "描述", "PR", "container", "相關", "專有名詞", "決定頁頭", "風險說明",
+      "待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "決定模式", "產線圖", "重讀", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄",
+      "PR", "container", "風險說明",
       "這一輪派了", "關卡的 container 警示", "核准列", "時間線",
-      "手機首頁", "手機規格", "手機答覆",
+      "手機答覆",
     ]);
   });
 
-  it("「產線圖」說明：有任務的框有筆數，零筆的框不顯示數字", () => {
+  it("「產線圖」說明：純文字，點框名只開關視窗，不再列筆數規則", () => {
     const b = parseBlockHelp(text).blocks.find((x) => x.name === "產線圖")!;
-    expect(b.terms).toContain("框上的數字是那一框的筆數");
-    expect(b.terms).toContain("零筆的框不顯示數字，只顯示 icon 與框名");
-    expect(b.terms).toContain("「已完成 N 筆」");
-    expect(b.terms).toContain("點框名只會開關右邊的視窗");
-    expect(b.terms).not.toContain("切換下面的清單");
+    expect(b.plain).toBe(SLIM["產線圖"]);
+    expect(b.plain).toContain("點框名只會開關右邊的視窗");
+    expect(b.plain).not.toContain("零筆的框");
+    expect(b.plain).not.toContain("放滿兩排");
   });
 
-  it("產線圖的筆數說明：寫放滿兩排之後寫＋N 筆，不再寫放不下", () => {
-    const terms = parseBlockHelp(text).blocks.find((b) => b.name === "產線圖")!.terms!;
-    expect(terms).toContain("放滿兩排");
-    expect(terms).toContain("框上的數字是那一框的筆數");
-    expect(terms).not.toContain("框內放不下的寫");
+  it("瘦身的 15 條：說明與新說明逐字相同，是純文字，最多兩句，沒有實作細節", () => {
+    const blocks = parseBlockHelp(text).blocks;
+    for (const [name, slim] of Object.entries(SLIM)) {
+      const b = blocks.find((x) => x.name === name);
+      expect(b, name).toBeDefined();
+      expect(b!.plain, name).toBe(slim);
+      expect(b!.what, name).toBe("");
+      expect(b!.terms, name).toBe("");
+      expect(b!.learn, name).toBeUndefined();
+      expect((b!.plain!.match(/。/g) ?? []).length, `${name} 超過兩句`).toBeLessThanOrEqual(2);
+      for (const w of ["這一區是什麼", "名詞與筆數", "你該怎麼做", "想了解更多", "配對算出", "不分頁", "一次一輪", "每次開頁重算"]) {
+        expect(b!.plain, `${name} 含「${w}」`).not.toContain(w);
+      }
+    }
   });
 
   it("六條說明與定稿逐字相同，是純文字，不含小標題、「卡」名稱與位置字樣", () => {
@@ -141,14 +168,6 @@ describe("真實的 CONTEXT.md", () => {
     expect(text).not.toMatch(/^#### (待決定卡|重大卡|進行中卡|待派工卡|異常)$/m);
   });
 
-  it("「產線圖」說明：框標題兩個數字、等待中的卡片、來源", () => {
-    const b = parseBlockHelp(text).blocks.find((x) => x.name === "產線圖")!;
-    expect(b.terms).toContain("待派工 N ・等待中 M");
-    expect(b.terms).toContain("等待 #N");
-    expect(b.terms).toContain("來源不明");
-    expect(b.terms).not.toContain("停在這裡");
-  });
-
   it("名詞「等待中」「來源」在「這個產品」那一節，各有定義；「停在這裡」已拿掉", () => {
     const mine = text.slice(text.indexOf("## 這個產品"));
     for (const term of ["等待中", "來源"]) {
@@ -167,15 +186,6 @@ describe("真實的 CONTEXT.md", () => {
     expect(sec).toContain("內文第一行");
     expect(text).not.toContain("來源不從內文的字推");
     expect(text).not.toContain("「來源不明」兩種字");
-  });
-
-  it("「產線圖」說明：「規格」框的卡片有標籤，在等子任務時沒有", () => {
-    const b = parseBlockHelp(text).blocks.find((x) => x.name === "產線圖")!;
-    expect(b.terms).toContain("「規格」框的卡片有標籤，寫現在在需求、設計、拆任務哪一道；在等子任務時沒有標籤");
-  });
-
-  it("待裁決卡片說明的來源那一行補待開工", () => {
-    expect(text).toMatch(/來源：某站」，.*待開工.*來源不明/);
   });
 
   it("「這個產品」那一節沒有把「等廠主」當狀態名用", () => {

@@ -481,7 +481,7 @@ function Panel({
       ) : station === "implement" ? (
         <Implement task={task} repo={repo} detailCache={detailCache} share={share} />
       ) : (
-        <Ship task={task} queueCache={queueCache} />
+        <Ship task={task} queueCache={queueCache} share={share} />
       );
     const waitingHere = station === waitingStation;
     // 分辨等你回答時，問題、回答框在 Triage 自己的最上面，按鈕在最下面，這裡不再放問你什麼與底部列。
@@ -512,10 +512,9 @@ function Panel({
   if (station === "review") {
     return (
       <>
-        <Review task={task} repo={repo} share={share} />
+        <Review task={task} repo={repo} share={share} parent={parent} />
         <DecidedBlock task={task} station={station} />
         {kept}
-        {dock}
       </>
     );
   }

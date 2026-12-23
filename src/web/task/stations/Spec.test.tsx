@@ -68,6 +68,10 @@ async function mount(spec: SpecState, waiting: boolean, doc: DocTab | null = nul
     );
   });
   await act(async () => {});
+  // 預設只展開最後一步（決定）；這幾個測試看的是文件本身，所以把收著的步驟都展開。
+  for (const b of host.querySelectorAll<HTMLElement>('[data-stepper-title][aria-expanded="false"]')) {
+    await act(async () => b.click());
+  }
   return host;
 }
 const tabs = (h: HTMLElement): HTMLElement[] => [...h.querySelectorAll<HTMLElement>('[role="tab"]')];

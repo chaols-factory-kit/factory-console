@@ -5,7 +5,6 @@ import type { Task } from "../../../shared/model.ts";
 import { runRows } from "../../../shared/run-rows.ts";
 import { formatSpan } from "../../../shared/run-text.ts";
 import type { StationKey } from "../../../shared/task-stations.ts";
-import { HelpButton } from "../../help/HelpButton.tsx";
 import { formatTime } from "../../time.ts";
 import { RunRecordBody } from "./RunView.tsx";
 import { resultText, type RunShare } from "./RunRail.tsx";
@@ -42,7 +41,7 @@ export function KeptRuns({
   if (list === null || list.phase === "loading") body = <p role="status">讀取中</p>;
   else if (list.phase === "failed") body = <p role="alert">{`讀取失敗：${list.reason}`}</p>;
   else if (list.result.status === "unreadable") body = <p role="alert" data-run="unreadable">{`讀不到：${list.result.reason}`}</p>;
-  else if (rows.length === 0) body = <p className="run-empty">這一站還沒有跑過</p>;
+  else if (rows.length === 0) return null;
   else {
     const toggle = (n: number): void =>
       setOpen((prev) => {
@@ -80,8 +79,7 @@ export function KeptRuns({
   return (
     <section className="kept-runs" data-block="kept-runs" aria-label="這一站跑過的輪">
       <h3 className="kept-runs-title">
-        這一站跑過的輪
-        <HelpButton block="這一站跑過的輪" />
+        {rows.length === 0 ? "之前跑過的輪" : `之前跑過 ${rows.length} 輪`}
       </h3>
       {body}
     </section>

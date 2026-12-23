@@ -166,7 +166,8 @@ describe("seed-verify", () => {
       edit(dir, "issues.json", (d) => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
-        d.issues = d.issues.filter((i) => i.number !== 115 && i.number !== 308 && i.number !== 310 && i.number !== 814);
+        // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -368,7 +369,7 @@ describe("seed-verify", () => {
   const STATUS = /^fac-(?!kind-|sev-|gate-)/;
   // #163–#186 是 pipeline-standing 補的初始資料。要測「缺」，同一格補的那幾筆要一起拿掉，編號寫明。
   const ADDED_QUEUED = [163]; // 實作框
-  const ADDED_REVIEW = [166, 167, 168, 169]; // 審查關卡
+  const ADDED_REVIEW = [166, 167, 168, 169, 2472]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯）
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
   const ADDED_STOPPED = [801, 802, 803, 804]; // dispatch-stopped-owner 與 dispatch-stopped-merged 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
@@ -382,6 +383,8 @@ describe("seed-verify", () => {
   const ADDED_PREVIEW_QUEUED = [9110];
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
   const ADDED_RUNNING_LOG = [2391, 2392, 2393];
+  // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
+  const ADDED_STEPPER_BACK = [9114, 9115];
   const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, ...ADDED_BBW_DECIDE]; // 待決定
   // #211–#219 是 gate-related-tasks 補的關聯任務：帶 fac-ready 的在實作框。
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
@@ -391,7 +394,8 @@ describe("seed-verify", () => {
   // subtask-of-parent 補的主任務與子任務。它們也帶關卡與長標題，各種「缺一種」的測試要把它們一起拿掉。
   // #811–#816 是 parent-waiting-children 補的母任務與五筆子任務（規格框、實作框、待決定框、已關）。
   const ADDED_PARENT_WAITING = [811, 812, 813, 814, 815, 816];
-  const ADDED_SUBTASK = [501, 1201, ...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9120 是 task-stepper-spec 補的：規格框的需求被退回一次，現在在規格關卡等核准。
+  const ADDED_SUBTASK = [501, 1201, 9120,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -532,7 +536,20 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK]), "沒有任何一站開著 30 筆以上");
+  });
+
+  // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。
+  it("分辨站問過待補充又回來的任務拿掉就失敗", async () => {
+    await failsWith(dropIssues([9114]), "沒有「待補充」這一種");
+  });
+  it("分辨站問過待裁決又回來的任務拿掉就失敗", async () => {
+    await failsWith(dropIssues([9115]), "沒有「待裁決」這一種");
+  });
+
+  // task-stepper-implement 3.1：實作站被退回又做第二輪的任務。拿掉就要失敗。
+  it("實作站被退回又做第二輪的任務拿掉就失敗", async () => {
+    await failsWith(dropIssues([2470]), "實作站被退回又做第二輪的任務沒有");
   });
 
   // task-severity B2：等級的初始資料。拿掉一種，要失敗並指出缺哪一種。
@@ -782,7 +799,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [

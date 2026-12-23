@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { matchPulls } from "../line/pull.ts";
 import { listDirCached, readBytesCached, readJsonCached, readTextCached } from "../local/fs-cache.ts";
 import { isDesignPath } from "../../shared/design-paths.ts";
-import { pullFileAnchor, type ChangeRequest } from "../../shared/pull-detail.ts";
+import type { SpecVersion } from "../../shared/model.ts";
+import { pullFileAnchor, type ChangeRequest, type RoundNote } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
 import type {
   DefaultBranchFile,
@@ -61,6 +62,7 @@ interface SeedPullDetailEntry {
   // 檔案很多的情境：照數量與資料夾造，不用手寫一百多行。
   files_generated?: { count: number; dir: string; ext: string };
   change_request?: ChangeRequest;
+  round_notes?: RoundNote[];
 }
 
 // 預覽 ?seed-fail=pull-detail：這一個 PR 的細節讀不到，別的 PR 不受影響。
@@ -174,6 +176,14 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       if (!walk(root).includes(rel)) return { kind: "missing" };
       return { kind: "found", data: new Uint8Array(readBytesCached(join(root, rel))) };
     },
+    // 預覽：specs/<功能>/<檔> 的歷史版本寫死在 seed/spec-versions/<功能>/<檔>.json（由舊到新）。沒有那個檔就讀不到。
+    async readSpecVersions(path): Promise<SpecVersion[]> {
+      const m = /^specs\/([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9.]+)$/.exec(path);
+      const full = m ? join(seedDir, "spec-versions", m[1] as string, `${m[2] as string}.json`) : "";
+      // 訊息寫死，不含路徑。
+      if (!m || !existsSync(full)) throw new Error("預覽沒有這一份的歷史版本");
+      return copyOut(readJson<SpecVersion[]>(full));
+    },
     async listTasks() {
       return issues().filter((i) => i.hidden_until === undefined).map(toRef);
     },
@@ -267,6 +277,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
         body: entry?.body ?? "",
         files: raw.map((f) => ({ ...f, anchor: pullFileAnchor(f.path) })),
         change_request: entry?.change_request ? copyOut(entry.change_request) : null,
+        round_notes: copyOut(entry?.round_notes ?? []),
       };
     },
     async listSpecFiles(onProgress): Promise<SpecFile[]> {

@@ -1,6 +1,6 @@
 import type { PlansResponse, SubmitBody } from "../shared/annotate.ts";
 import type { HistoryResponse } from "../shared/history.ts";
-import type { ContainersResult, EventResult, StandingRuns } from "../shared/model.ts";
+import type { ContainersResult, EventResult, SpecVersionsResponse, StandingRuns } from "../shared/model.ts";
 import type { PullDetailResponse } from "../shared/pull-detail.ts";
 import type { QueueTrail } from "../shared/queue.ts";
 import type { RunLogResult, RunsResult } from "../shared/run-log.ts";
@@ -89,6 +89,16 @@ export async function fetchPullDetail(number: number, opts: { fetch?: typeof fet
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = (await res.json()) as Partial<PullDetailResponse> | null;
   if (Array.isArray(body?.pulls)) return body as PullDetailResponse;
+  throw new Error("回應讀不懂");
+}
+
+// 規格檔案的歷史版本。只讀。讀不到（網路、HTTP 錯誤、回應讀不懂）丟錯；server 讀不到歷史是 200 加空清單與原因。
+export async function fetchSpecVersions(feature: string, file: string, opts: { fetch?: typeof fetch } = {}): Promise<SpecVersionsResponse> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/specs/${encodeURIComponent(feature)}/versions/${encodeURIComponent(file)}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as Partial<SpecVersionsResponse> | null;
+  if (Array.isArray(body?.versions)) return body as SpecVersionsResponse;
   throw new Error("回應讀不懂");
 }
 

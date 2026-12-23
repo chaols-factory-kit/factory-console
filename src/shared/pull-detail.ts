@@ -21,6 +21,19 @@ export interface PullDetail {
   body: string;
   files: PullFile[];
   change_request: ChangeRequest | null;
+  // PR 留言裡標題是「這一輪改了什麼」的那幾則，由舊到新。只有 body 與 at，沒有留言者。舊資料缺這一欄，前端當空陣列。
+  round_notes: RoundNote[];
+}
+
+export interface RoundNote {
+  body: string;
+  at: string;
+}
+
+// 第一行（跳過站名註記那一行）是 # 開頭、標題字是「這一輪改了什麼」。
+export function isRoundNote(body: string): boolean {
+  const first = body.split("\n").find((l) => l.trim() !== "" && !/^<!--.*-->$/.test(l.trim()));
+  return first !== undefined && /^#+\s*這一輪改了什麼\s*$/.test(first.trim());
 }
 
 export type PullDetailErrorKind = "auth" | "not_found" | "rate_limit" | "network" | "other";

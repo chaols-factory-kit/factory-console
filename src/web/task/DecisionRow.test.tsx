@@ -87,6 +87,7 @@ describe("DecisionRow", () => {
     const host = await mount();
     const row = host.querySelector(".decision-row")!;
     expect(row.querySelector(".decision-row-station .chip")).not.toBeNull();
+    expect(row.querySelector(".decision-row-station .chip")!.getAttribute("data-kind")).toBe("station");
     expect(row.querySelector(".decision-row-time")).not.toBeNull();
   });
 

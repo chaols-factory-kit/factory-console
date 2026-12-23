@@ -98,6 +98,17 @@ describe("區塊說明覆蓋", () => {
     expect(JSON.stringify(b)).not.toContain("標題的");
   });
 
+  it("拿掉問號的 8 個名字，前端不再用、CONTEXT.md 也沒有；加回一條就紅並指出名稱", () => {
+    const gone = ["摘要", "標籤紀錄", "描述", "相關", "專有名詞", "決定頁頭", "手機首頁", "手機規格"];
+    const names = new Set(blockHelp.blocks.map((b) => b.name));
+    for (const name of gone) {
+      expect(used.has(name), `前端還在用「${name}」`).toBe(false);
+      expect(names.has(name), `CONTEXT.md 還有「${name}」`).toBe(false);
+    }
+    const back = context.replace("### 學習順序", "#### 摘要\n\n這一筆任務的概況。\n\n### 學習順序");
+    expect(coverageProblems(used, parseBlockHelp(back)).some((p) => p.includes("摘要") && p.includes("前端沒用到"))).toBe(true);
+  });
+
   it("學習順序的名詞找不到就失敗，並指出名詞", () => {
     const bad = context.replace("### 學習順序\n", "### 學習順序\n\n1. 不存在的名詞\n");
     expect(bad).not.toBe(context);
@@ -105,7 +116,8 @@ describe("區塊說明覆蓋", () => {
   });
 
   it("想了解更多的課名不在學習順序就失敗", () => {
-    const bad = context.replace("想了解更多：產品產線", "想了解更多：不存在的課");
-    expect(coverageProblems(used, parseBlockHelp(bad)).some((p) => p.includes("不存在的課"))).toBe(true);
+    const own = "### 區塊說明\n\n#### 自造\n\n##### 這一區是什麼\n\n好\n\n想了解更多：不存在的課\n\n### 學習順序\n\n1. 工廠\n";
+    const problems = coverageProblems(new Set(["自造"]), parseBlockHelp(own));
+    expect(problems.some((p) => p.includes("自造") && p.includes("不存在的課"))).toBe(true);
   });
 });

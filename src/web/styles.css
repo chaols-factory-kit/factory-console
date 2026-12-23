@@ -1,5 +1,9 @@
 /* 這個產品自己的靜態 CSS。Mantine 的變數與 class 來自 @mantine/core/styles.css。 */
 /* 版面：頂端一條、下面是內容區。顏色用 Mantine 的變數，亮暗自動跟。 */
+/* 能按的 Mantine 按鈕滑上去是手指。停用的不在這條裡，維持 Mantine 的禁止符號。 */
+.mantine-Button-root:not(:disabled):not([data-disabled]) {
+  cursor: pointer;
+}
 .shell {
   display: flex;
   flex-direction: column;
@@ -1167,11 +1171,42 @@
   --bell-fg: #1a1b1e;
   --bell-line: #e3e6ea;
   --bell-chip: #f1f3f5;
+  /* 標籤照種類上色（specs/chip-colors）。 */
+  --chip-wait-bg: #f3f0ff;
+  --chip-wait-line: #d0bfff;
+  --chip-wait-fg: #5f3dc4;
+  --chip-station-bg: #e7f5ff;
+  --chip-station-line: #a5d8ff;
+  --chip-station-fg: #1864ab;
+  --chip-queue-bg: #f1f3f5;
+  --chip-queue-line: #dee2e6;
+  --chip-queue-fg: #495057;
+  --chip-error-bg: #fff5f5;
+  --chip-error-line: #ffc9c9;
+  --chip-error-fg: #c92a2a;
+  --chip-off-bg: transparent;
+  --chip-off-line: #adb5bd;
+  --chip-off-fg: #868e96;
 }
 :root[data-mantine-color-scheme="dark"] {
   --bell-fg: #e9ecef;
   --bell-line: #3a3c42;
   --bell-chip: #34363c;
+  --chip-wait-bg: #251d3d;
+  --chip-wait-line: #5f3dc4;
+  --chip-wait-fg: #d0bfff;
+  --chip-station-bg: #1b2a3a;
+  --chip-station-line: #1971c2;
+  --chip-station-fg: #a5d8ff;
+  --chip-queue-bg: #2c2e33;
+  --chip-queue-line: #495057;
+  --chip-queue-fg: #ced4da;
+  --chip-error-bg: #3a1f1f;
+  --chip-error-line: #c92a2a;
+  --chip-error-fg: #ffa8a8;
+  --chip-off-bg: transparent;
+  --chip-off-line: #5c5f66;
+  --chip-off-fg: #909296;
   --map-line: #909296;
   --wait-accent: #b197fc;
   --map-waiting-bg: #251d3d;
@@ -5366,7 +5401,39 @@ svg.tabler-icon {
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+.chip[data-kind] {
+  border-color: var(--chip-line);
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+}
+.chip[data-kind="wait"] {
+  --chip-bg: var(--chip-wait-bg);
+  --chip-line: var(--chip-wait-line);
+  --chip-fg: var(--chip-wait-fg);
+}
+.chip[data-kind="station"] {
+  --chip-bg: var(--chip-station-bg);
+  --chip-line: var(--chip-station-line);
+  --chip-fg: var(--chip-station-fg);
+}
+.chip[data-kind="queue"] {
+  --chip-bg: var(--chip-queue-bg);
+  --chip-line: var(--chip-queue-line);
+  --chip-fg: var(--chip-queue-fg);
+}
+.chip[data-kind="error"] {
+  --chip-bg: var(--chip-error-bg);
+  --chip-line: var(--chip-error-line);
+  --chip-fg: var(--chip-error-fg);
+}
+.chip[data-kind="off"] {
+  --chip-bg: var(--chip-off-bg);
+  --chip-line: var(--chip-off-line);
+  --chip-fg: var(--chip-off-fg);
+  border-style: dashed;
+}
 .chip svg {
+  color: currentColor;
   width: 1em;
   height: 1em;
   margin-right: 3px;
@@ -5782,6 +5849,109 @@ svg.tabler-icon {
   line-clamp:2;
   overflow: hidden;
   overflow-wrap: anywhere;
+  min-width: 0;
+}
+/* 中欄 stepper 骨架（middle-stepper 第 1 塊）。畫面稿：docs/design/task-stepper/stepper.html。顏色用 Mantine 變數，淺色深色自己跟。 */
+.stepper,
+.stepper-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stepper-round {
+  margin: 8px 0;
+  padding-top: 6px;
+  border-top: 1px dashed var(--mantine-color-default-border);
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
+}
+.stepper-round-item:first-child > .stepper-round {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.stepper-step {
+  position: relative;
+  padding-left: 40px;
+}
+.stepper-step::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 30px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--mantine-color-default-border);
+}
+.stepper-step:last-child::before {
+  display: none;
+}
+.stepper-dot {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-dimmed);
+}
+.stepper-dot svg {
+  width: 16px;
+  height: 16px;
+}
+.stepper-dot[data-state="done"] {
+  border-color: var(--mantine-color-blue-filled);
+  color: var(--mantine-color-blue-filled);
+}
+.stepper-dot[data-state="current"] {
+  border-color: var(--mantine-color-blue-filled);
+  background: var(--mantine-color-blue-filled);
+  color: #fff;
+}
+.stepper-title {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--mantine-color-text);
+  cursor: pointer;
+}
+.stepper-step[data-state="current"] > .stepper-title {
+  color: var(--mantine-color-blue-filled);
+}
+.stepper-arrow {
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-right: 2px solid var(--mantine-color-dimmed);
+  border-bottom: 2px solid var(--mantine-color-dimmed);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.stepper-title[aria-expanded="true"] .stepper-arrow {
+  transform: rotate(45deg);
+}
+.stepper-body {
+  padding: 4px 0 20px;
+  min-width: 0;
+}
+/* 答完的問題：引用廠主的回答（middle-stepper 第 3 塊） */
+.stepper-quote {
+  margin: 8px 0 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--mantine-color-default-border);
   min-width: 0;
 }
 @keyframes decided-flash {
