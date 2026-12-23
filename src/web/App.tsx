@@ -9,6 +9,8 @@ import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
+import { SendFeedProvider } from "./feedback/SendFeed.tsx";
+import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
 import { loadGaps, pollGaps } from "./load/gaps.ts";
@@ -147,7 +149,11 @@ function routeKeyOf(route: Route): string {
 export function App(): ReactNode {
   return (
     <GateSettingsProvider>
-      <AppBody />
+      <SendFeedProvider>
+        <RowLockProvider>
+          <AppBody />
+        </RowLockProvider>
+      </SendFeedProvider>
     </GateSettingsProvider>
   );
 }
