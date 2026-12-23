@@ -10,6 +10,7 @@ import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
 import { Chip } from "../Chip.tsx";
+import { decisionKey } from "../decisionKey.ts";
 import { PrLine } from "../PrLine.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
@@ -101,6 +102,7 @@ function stepSpec(
     case "決定":
       return {
         ...base,
+        ...(step.decision === undefined ? {} : { decisionKey: decisionKey(task, step.decision) }),
         icon: <Icon of={BoxIcon.審查} size={16} />,
         children: <ReviewDecided task={task} auto={step.auto === true} />,
       };

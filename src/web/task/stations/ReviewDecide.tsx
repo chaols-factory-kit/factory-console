@@ -31,14 +31,14 @@ export function ReviewButtons({ task, parent = null }: { task: Task; parent?: Ta
 export function ReviewDecided({ task, auto = false }: { task: Task; auto?: boolean }): ReactNode {
   if (auto) {
     return (
-      <section className="decided-block" aria-label="決定過的" data-part="review-decided">
+      <section className="decided-block" aria-label="決定" data-part="review-decided">
         <div className="decided-result">自動核准</div>
       </section>
     );
   }
   const list = decisionsFor(task, "review");
   return (
-    <section className="decided-block" aria-label="決定過的" data-part="review-decided">
+    <section className="decided-block" aria-label="決定" data-part="review-decided">
       {list.map((d, i) => (
         <div key={`${d.at}-${i}`} className="decided-item">
           <div className="decided-meta">

@@ -3,6 +3,7 @@ import { MantineProvider } from "@mantine/core";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
+import { RevealContext } from "./RevealContext.ts";
 import { Stepper, type RoundSpec } from "./Stepper.tsx";
 import { activeClockCount } from "./useNow.ts";
 
@@ -302,5 +303,28 @@ describe("Stepper reveal", () => {
   it("找不到的 reveal 什麼都不做", async () => {
     const { host } = await mountR("nope");
     expect(bodies(host)).toEqual(["內容-run"]);
+  });
+
+  it("帶 decisionKey 的那一步，外層有 data-decision-key，右欄跳轉靠它找", async () => {
+    const { host } = await mountR(null);
+    const keyed = [...host.querySelectorAll("[data-decision-key]")];
+    expect(keyed.map((e) => e.getAttribute("data-decision-key"))).toEqual(["d-0"]);
+    expect(keyed[0]?.textContent).toContain("決定");
+  });
+
+  it("沒有 reveal 屬性時讀任務頁提供的 RevealContext", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <MantineProvider>
+          <RevealContext.Provider value="d-0">
+            <Stepper rounds={rounds()} />
+          </RevealContext.Provider>
+        </MantineProvider>,
+      );
+    });
+    expect(bodies(host)).toEqual(["內容-ask", "內容-run"]);
   });
 });

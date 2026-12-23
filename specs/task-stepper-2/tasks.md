@@ -86,8 +86,8 @@
   - _Boundary: F. 分辨、實作、上線的時間_
   - _偏離原計畫：design 的檔案表沒列 `stepClock.ts`。三站共用的時間換算（讀得到才給數字、輪的時間行取最晚的時間）收在新檔 `src/web/task/stations/stepClock.ts`，不各寫三份。`stations.test.tsx` 兩條舊測試原本比對整個輪標題，現在輪標題後面多了時間行，改成只比輪號。_
 
-- [ ] 8. G. 收尾
-- [ ] 8.1 拿掉「決定過的」、快取、跳轉、換骨架
+- [x] 8. G. 收尾
+- [x] 8.1 拿掉「決定過的」、快取、跳轉、換骨架
   - `TaskPage.tsx` 的每一支路徑不再放 `DecidedBlock`，刪 `DecidedBlock.tsx` 與測試
   - `useSpecVersions.ts` 的快取改由 `TaskPage` 持有，一個任務一份，離開任務頁就丟
   - 右欄跳轉找不到步驟時設 `reveal`，展開後再找一次
@@ -96,6 +96,7 @@
   - 驗證站證據：讀取中的骨架、390 寬的一張（手機寬度時間換到標題下面一行）
   - _Requirements: 3.1, 3.2, 4.7, 5.1, 5.2_
   - _Boundary: G. 收尾_
+  - _偏離原計畫：規格寫「跳轉找不到步驟時設 reveal」，而步驟外層原本沒有 `data-decision-key`（只有舊的決定過的區塊有），所以 `Stepper` 的每一步加上它，審查站與規格站的「決定」那一步也補 `decisionKey`。reveal 用 `RevealContext` 傳給七站各自的 `Stepper`，不一路傳屬性。分辨、實作、上線三站沒有「決定」那一步，點右欄那幾筆只換站，不展開也不標示。舊的一輪文件還沒讀到的那一小塊占位（在步驟裡面，不是整個中欄）沒有換成 `StepperSkel`。_
 
 ## 跟別的規格重疊
 

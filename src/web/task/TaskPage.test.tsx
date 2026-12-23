@@ -909,7 +909,7 @@ describe("右欄決定：點了換站並捲到那一筆", () => {
     delete proto.scrollIntoView;
   });
 
-  it("點一筆分辨站的決定：網址換成分辨站，中欄那一筆帶 data-flash，scrollIntoView 呼叫一次", async () => {
+  it("點一筆分辨站的決定：網址換成分辨站；分辨站的 stepper 沒有決定那一步，中欄沒有「決定過的」，也不捲動", async () => {
     const t = withDecisions();
     const scroll = vi.fn();
     proto.scrollIntoView = scroll;
@@ -919,10 +919,11 @@ describe("右欄決定：點了換站並捲到那一筆", () => {
     await act(async () => rows[1]!.click());
     await act(async () => {});
     expect(window.location.hash).toBe(`#/task/${t.number}/triage`);
-    const hit = host.querySelector<HTMLElement>(".three-col-mid [data-decision-key]")!;
-    expect(hit.textContent).toContain("簡單，直接做");
-    expect(hit.hasAttribute("data-flash")).toBe(true);
-    expect(scroll).toHaveBeenCalledTimes(1);
+    const mid = host.querySelector<HTMLElement>(".three-col-mid")!;
+    expect(mid.querySelector('[aria-label="決定過的"]')).toBeNull();
+    expect(mid.textContent).not.toContain("決定過的");
+    expect(mid.querySelector("[data-flash]")).toBeNull();
+    expect(scroll).not.toHaveBeenCalled();
   });
 
   it("點一筆指到走不到的站：畫面留在原站，沒有錯誤，沒有捲動", async () => {

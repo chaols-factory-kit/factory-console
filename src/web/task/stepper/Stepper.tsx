@@ -2,6 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Done, GoTo } from "../../icons/index.ts";
 import { formatClock, noteText, roundTimeText, type RoundTime, type StepTime, type TimeNote } from "./stepTime.ts";
+import { useReveal } from "./RevealContext.ts";
 import { useNow } from "./useNow.ts";
 import { useOpenState } from "./useOpenState.ts";
 
@@ -52,7 +53,9 @@ function RoundTimeLine({ time }: { time: RoundTime }): ReactNode {
   );
 }
 
-export function Stepper({ rounds, reveal = null }: { rounds: RoundSpec[]; reveal?: string | null }): ReactNode {
+export function Stepper({ rounds, reveal: revealProp = null }: { rounds: RoundSpec[]; reveal?: string | null }): ReactNode {
+  const fromPage = useReveal();
+  const reveal = revealProp ?? fromPage;
   const last = rounds[rounds.length - 1];
   const lastStep = last?.steps[last.steps.length - 1];
   const lastKey = last && lastStep ? stepKey(last.n, lastStep.key) : null;
@@ -95,7 +98,13 @@ export function Stepper({ rounds, reveal = null }: { rounds: RoundSpec[]; reveal
               const k = stepKey(r.n, s.key);
               const isOpen = open.isOpen(k);
               return (
-                <div key={k} className="stepper-step" data-state={s.state} role="listitem">
+                <div
+                  key={k}
+                  className="stepper-step"
+                  data-state={s.state}
+                  {...(s.decisionKey === undefined ? {} : { "data-decision-key": s.decisionKey })}
+                  role="listitem"
+                >
                   <span className="stepper-dot" data-stepper-dot data-state={s.state}>
                     {s.state === "done" ? <Done size={16} aria-hidden /> : s.icon}
                   </span>

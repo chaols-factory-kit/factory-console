@@ -128,7 +128,7 @@ describe("Spec 非 waiting", () => {
     for (const phase of ["loading", "idle"] as const) {
       const h = await mount({ phase }, false);
       expect(h.textContent).not.toContain("讀取規格中");
-      expect(h.querySelector('[role="status"][aria-label="讀取中"] .skel')).not.toBeNull();
+      expect(h.querySelector('[role="status"][aria-label="讀取中"] .stepper-skel-bar')).not.toBeNull();
       document.body.innerHTML = "";
     }
   });

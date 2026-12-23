@@ -21,19 +21,30 @@ import { SpecPlans } from "./SpecPlans.tsx";
 import { DoneDecision, DoneRun, OnOpen, WaitBody, WritingLog } from "./SpecSteps.tsx";
 import { specSteps, type SpecDoc, type SpecStep, type SpecVersionLike } from "./specSteps.ts";
 import { childOfRow, taskRows } from "./taskRows.ts";
-import { useSpecVersions, type SpecVersionsState } from "./useSpecVersions.ts";
+import { useSpecVersions, type SpecVersionsCache, type SpecVersionsState } from "./useSpecVersions.ts";
+import { decisionKey } from "../decisionKey.ts";
+import { StepperSkel } from "../stepper/StepperSkel.tsx";
 
 // 進來先開哪個：等你核准的那一道；沒有就開需求。
 export function defaultTab(feature: SpecFeature): DocTab {
   return approvableGate(feature) ?? "requirements";
 }
 
-// 規格還沒讀到：一塊長方形占位，外層 role="status"。
-function SpecSkel({ h }: { h: string }): ReactNode {
+// 規格還沒讀到：照 stepper 排的骨架。
+function SpecSkel(): ReactNode {
+  return (
+    <Busy>
+      <StepperSkel />
+    </Busy>
+  );
+}
+
+// 舊的一輪的那一版還沒讀到：只占那一步裡面的位置，外層 role="status"。
+function OldVersionSkel(): ReactNode {
   return (
     <Busy>
       <div role="status" aria-label="讀取中">
-        <Skel w="100%" h={h} />
+        <Skel w="100%" h="6em" />
       </div>
     </Busy>
   );
@@ -126,7 +137,10 @@ export function Spec({
   fetchPlans,
   writing = false,
   share = null,
+  versionsCache,
 }: {
+  // 讀過的歷史由任務頁持有：切站再切回不再讀。沒給就只活在這個元件裡。
+  versionsCache?: SpecVersionsCache;
   task: Task;
   tasks: Task[];
   spec: SpecState;
@@ -148,10 +162,10 @@ export function Spec({
   const rows = useMemo(() => stationRows(task, share), [task, share]);
 
   // 切輪靠 spec.json 的歷史：一份規格讀一次，快取。其他文件的歷史等廠主展開那一輪的文件才讀。
-  const history = useSpecVersions(feature?.name ?? "", "spec.json", feature !== null);
+  const history = useSpecVersions(feature?.name ?? "", "spec.json", feature !== null, versionsCache);
   const [wanted, setWanted] = useState<string | null>(null);
   const docFile = tab === "screen" ? null : FILE_OF[tab];
-  const docHistory = useSpecVersions(feature?.name ?? "", docFile ?? "requirements.md", feature !== null && docFile !== null && wanted === docFile);
+  const docHistory = useSpecVersions(feature?.name ?? "", docFile ?? "requirements.md", feature !== null && docFile !== null && wanted === docFile, versionsCache);
   const wantDoc = useCallback(() => setWanted(docFile), [docFile]);
 
   const specVersions: SpecVersionLike[] | null = useMemo(() => {
@@ -180,7 +194,7 @@ export function Spec({
         ) : spec.phase === "none" ? (
           <MText className="round-none">這筆任務沒有規格。</MText>
         ) : (
-          <SpecSkel h="12em" />
+          <SpecSkel />
         )}
       </section>
     );
@@ -189,7 +203,7 @@ export function Spec({
   if (specVersions === null) {
     return (
       <section data-block="spec-docs" aria-label="規格文件">
-        <SpecSkel h="12em" />
+        <SpecSkel />
         {bar}
       </section>
     );
@@ -257,16 +271,18 @@ export function Spec({
           return t !== null && t >= from && t < (to ?? Number.POSITIVE_INFINITY);
         };
         let body: ReactNode;
+        const d = s.auto === true ? undefined : (task.decisions ?? []).filter((x) => x.station === "spec" && x.who === "owner" && inWindow(x.at) && (x.gate === undefined || x.gate === gate)).at(-1);
+        // 右欄點這一筆決定時，靠它找到這一步。
+        const withKey = d === undefined ? base : { ...base, decisionKey: decisionKey(task, d) };
         if (s.outcome === "approved") {
           // 原話只在廠主自己核准、而且那一筆有原話時才引用；自動核准不引用。
-          const d = s.auto === true ? undefined : (task.decisions ?? []).filter((x) => x.station === "spec" && x.who === "owner" && inWindow(x.at) && (x.gate === undefined || x.gate === gate)).at(-1);
           body = <DoneDecision outcome="approved" auto={s.auto === true} quote={d?.quote ?? null} />;
         } else {
           const c = stationComments.filter((x) => inWindow(x.at) && x.body.startsWith(RETURN_HEAD(gate))).at(-1);
           const quote = c === undefined ? null : c.body.slice(RETURN_HEAD(gate).length).trim();
           body = <DoneDecision outcome="returned" quote={quote === "" ? null : quote} />;
         }
-        return { ...base, icon: <Icon of={BoxIcon.規格關卡} size={16} />, children: body };
+        return { ...withKey, icon: <Icon of={BoxIcon.規格關卡} size={16} />, children: body };
       }
       default: {
         // 還在等核准時，最後一輪的文件那一步就是最後一步：按鈕放在它的底部。
@@ -312,7 +328,7 @@ export function Spec({
 // 舊的一輪的那一版全文。歷史還沒讀到寫讀取中，讀不到只對這一輪寫原因，不擋其他步驟。
 function OldVersion({ feature, tab, state, at }: { feature: SpecFeature; tab: DocTab; state: SpecVersionsState; at: number | null }): ReactNode {
   if (tab === "screen") return null;
-  if (state.phase === "idle" || state.phase === "loading") return <SpecSkel h="6em" />;
+  if (state.phase === "idle" || state.phase === "loading") return <OldVersionSkel />;
   if (state.phase === "unavailable") return <p data-part="log-note" role="status">讀不到這一版</p>;
   const v = versionAt(state.versions, at);
   if (v === null) return <p data-part="log-note" role="status">讀不到這一版</p>;

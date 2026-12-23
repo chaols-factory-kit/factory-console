@@ -281,6 +281,8 @@ describe("規格站", () => {
     const decisions: Decision[] = [{ station: "spec", at: "2026-01-01T00:00:00Z", what: "q", result: "核准了", who: "owner" }];
     const host = await mount(atBox("規格關卡", { decisions }), { spec: { phase: "loaded", feature: feature() } }, "spec");
     expect(host.querySelector('[data-block="spec-decided"]')).toBeNull();
+    expect(host.querySelector('[aria-label="決定過的"]')).toBeNull();
+    expect(host.textContent).not.toContain("決定過的");
   });
 
   it("拆單分頁：每一列對上子任務與狀態，沒對上的只有列，沒有子任務不報錯", async () => {

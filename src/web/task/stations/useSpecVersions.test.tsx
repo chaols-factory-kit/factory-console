@@ -2,7 +2,7 @@
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
-import { type SpecVersionsState, useSpecVersions } from "./useSpecVersions.ts";
+import { newSpecVersionsCache, type SpecVersionsState, useSpecVersions } from "./useSpecVersions.ts";
 
 let urls: string[] = [];
 const okBody = { versions: [{ at: "2026-12-01T00:00:00Z", sha: "a", content: "第 1 版" }] };
@@ -71,6 +71,39 @@ describe("useSpecVersions", () => {
     await m.render("f", "tasks.md", true);
     await m.render("f", "design.md", true);
     expect(urls).toEqual(["/api/specs/f/versions/design.md", "/api/specs/f/versions/tasks.md"]);
+  });
+
+  it("請求預算：快取由外面持有時，卸載再掛回來（切站再切回）立刻是 loaded，不再打請求，上限 1 次", async () => {
+    const cache = newSpecVersionsCache();
+    const CachedProbe = ({ show }: { show: boolean }): ReactNode => {
+      latest = useSpecVersions("f", "spec.json", show, cache);
+      return null;
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => root.render(<CachedProbe show />));
+    expect(latest.phase).toBe("loaded");
+    await act(async () => root.render(<div />));
+    latest = { phase: "idle" };
+    await act(async () => root.render(<CachedProbe show />));
+    expect(latest.phase).toBe("loaded");
+    expect(urls).toHaveLength(1);
+  });
+
+  it("沒給快取時各元件各自讀：換一個快取就重讀", async () => {
+    const a = newSpecVersionsCache();
+    const b = newSpecVersionsCache();
+    const P = ({ c }: { c: ReturnType<typeof newSpecVersionsCache> }): ReactNode => {
+      latest = useSpecVersions("f", "spec.json", true, c);
+      return null;
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => root.render(<P c={a} />));
+    await act(async () => root.render(<P c={b} />));
+    expect(urls).toHaveLength(2);
   });
 
   it("server 回空清單與原因：phase 是 unavailable，帶原因", async () => {
