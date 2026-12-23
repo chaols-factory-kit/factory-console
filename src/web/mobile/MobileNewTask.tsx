@@ -2,8 +2,8 @@ import { Button, List, Textarea, TextInput } from "@mantine/core";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { releasedGates } from "../../shared/effective.ts";
 import type { EventResult } from "../../shared/model.ts";
-import { sendAction } from "../api.ts";
-import { SendStatus } from "../actions/common.tsx";
+import { useSend } from "../actions/common.tsx";
+import { ActionButton } from "../feedback/ActionButton.tsx";
 import { costOf } from "../settings/costs.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -20,9 +20,19 @@ export function MobileNewTask(): ReactNode {
   const [mode, setMode] = useState<"default" | "own">("default");
   const [chosen, setChosen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Extract<EventResult, { ok: true }> | null>(null);
+  // 新任務還沒有編號，成功不重抓；只清欄位。失敗在右上角的卡裡。
+  const { stateOf, send: post } = useSend(
+    (r) => {
+      setTitle("");
+      setBody("");
+      setMode("default");
+      setChosen(null);
+      if (r?.ok === true) setDone(r);
+    },
+    { task: null, actionKey: "-:new-task", label: "開新任務", doneLabel: "已開新任務", group: "m:new-task:-" },
+  );
+  const pending = stateOf() !== "idle";
 
   if (SHOWCASE) return null;
 
@@ -34,19 +44,9 @@ export function MobileNewTask(): ReactNode {
 
   const send = async (): Promise<void> => {
     setAsking(false);
-    setError(null);
     setDone(null);
     const payload = own && chosen !== null ? { title, body, labels: [chosen] } : { title, body };
-    const r = await sendAction("/api/tasks", payload, { onPending: setPending });
-    if (r.ok) {
-      setTitle("");
-      setBody("");
-      setMode("default");
-      setChosen(null);
-      setDone(r);
-    } else {
-      setError(r.error);
-    }
+    await post("/api/tasks", payload);
   };
 
   const submit = (e: FormEvent): void => {
@@ -105,9 +105,15 @@ export function MobileNewTask(): ReactNode {
           ) : null}
         </div>
       )}
-      <Button type="submit" disabled={pending || title.trim() === "" || needsChoice}>
-        開任務
-      </Button>
+      <ActionButton
+        type="submit"
+        primary
+        label="開任務"
+        doneLabel="已開任務"
+        actionKey="-:new-task"
+        state={stateOf()}
+        disabled={title.trim() === "" || needsChoice}
+      />
       {asking && usable !== null ? (
         <div className="m-new-task-confirm" role="group" aria-label="確認放掉關卡">
           <p>你要把這幾格改成自動決定：</p>
@@ -129,7 +135,6 @@ export function MobileNewTask(): ReactNode {
           </div>
         </div>
       ) : null}
-      <SendStatus pending={pending} error={error} />
       {done === null ? null : (
         <p role="status">
           已開出

@@ -80,8 +80,9 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.5, 2.6, 3.1, 3.2, 3.3, 5.1, 5.2, 5.6_
   - _Boundary: F1. 桌面的按鈕換過去_
 
-- [ ] 8. F2. 手機的按鈕換過去
-- [ ] 8.1 手機全部送出點與守門測試
+- [x] 8. F2. 手機的按鈕換過去
+- [x] 8.1 手機全部送出點與守門測試
+  - _偏離原計畫：`MobileGatePage.tsx` 沒有送出點，只有「這筆現在不在關卡」那一頁的返回連結「回待決定」，那不是送出成功後的連結，所以沒有拿掉。`MobileStepBack` 的 `onBusy` 屬性拿掉，改成同一頁共用 `group`（審查頁 `m:review:<編號>`、驗證頁 `m:verify:<編號>`）。`useSend` 的 `meta` 改必填之後，「沒給 meta」那條舊測試與沒給 meta 的分支一起刪掉。`showcase/guard.test.ts` 的「找得到要檢查的檔案」下限從 10 降到 5：送出點換成共用 hook 之後，直接呼叫 `sendAction(` 的檔案只剩 6 個，每個檔案要檢查旗標的那一條照舊。_
   - 換：`MobileAnswer.tsx`、`MobileGatePage.tsx`、`MobileNewTask.tsx`、`MobileReview.tsx`、`MobileStepBack.tsx`、`MobileVerify.tsx`
   - 拿掉「已退回。回待決定」「評論已送出。回待決定」「已標記看過了。回待決定」「成功。回待決定」這類連結
   - `MobileAnswer` 送出成功後按鈕不重新打開

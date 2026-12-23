@@ -144,29 +144,3 @@ describe("useSend 帶 meta", () => {
     expect(d.fetch).toHaveBeenCalledTimes(1);
   });
 });
-
-describe("useSend 沒給 meta", () => {
-  it("行為跟以前一樣：不登記、不鎖", async () => {
-    const d = deferredFetch();
-    vi.stubGlobal("fetch", d.fetch);
-    function Plain(): ReactNode {
-      const { error, send } = useSend(() => {});
-      return <button id="p" onClick={() => void send("/api/x", {})}>{error ?? "p"}</button>;
-    }
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    act(() => {
-      root?.render(
-        <SendFeedProvider>
-          <Plain />
-          <Rows />
-        </SendFeedProvider>,
-      );
-    });
-    click("p");
-    await d.reply(false);
-    expect(text("p")).toBe("壞了");
-    expect(text("rows")).toBe("");
-  });
-});

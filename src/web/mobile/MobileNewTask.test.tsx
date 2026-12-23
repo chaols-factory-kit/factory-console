@@ -8,6 +8,7 @@ import { Providers } from "../Providers.tsx";
 import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { all, settings } from "../settings/gateTestKit.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { MobileNewTask } from "./MobileNewTask.tsx";
 
 beforeAll(() => {
@@ -38,7 +39,9 @@ async function mount(): Promise<HTMLElement> {
   await act(async () => {
     root.render(
       <Providers>
-        <MobileNewTask />
+        <WithFeed>
+          <MobileNewTask />
+        </WithFeed>
       </Providers>,
     );
   });
@@ -138,6 +141,7 @@ describe("手機新任務頁", () => {
   });
 
   it("再送一筆時，上一次的已開出與錯誤先清掉", async () => {
+    vi.useFakeTimers();
     let n = 0;
     let release: (r: Response) => void = () => {};
     stubFetch(() => {
@@ -151,13 +155,17 @@ describe("手機新任務頁", () => {
     await fill(host, "一", "");
     await click(host);
     expect(host.textContent).toContain("已開出");
+    // 結果字樣停留 2 秒之後按鈕才回到可按
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
     await fill(host, "二", "");
     await click(host);
     expect(host.textContent).not.toContain("已開出");
     await act(async () => release(new Response(JSON.stringify({ ok: true }))));
   });
 
-  it("送出中顯示送出中且按鈕停用", async () => {
+  it("按下去那一刻是「✓ 已送出」、按鈕停用，沒有「送出中」", async () => {
     let release: (r: Response) => void = () => {};
     stubFetch(
       () =>
@@ -168,10 +176,11 @@ describe("手機新任務頁", () => {
     const host = await mount();
     await fill(host, "標題", "");
     await click(host);
-    expect(host.textContent).toContain("送出中");
-    expect(button(host).disabled).toBe(true);
-    await act(async () => release(new Response(JSON.stringify({ ok: true }))));
+    expect(host.textContent).toContain("已送出");
     expect(host.textContent).not.toContain("送出中");
+    expect(host.querySelector('button[data-state="sent"]')).not.toBeNull();
+    expect(button(host)?.disabled ?? true).toBe(true);
+    await act(async () => release(new Response(JSON.stringify({ ok: true }))));
   });
 
   it("不整頁重讀，閒置推進 60 秒零次請求", async () => {
@@ -193,7 +202,9 @@ describe("手機新任務頁", () => {
         root.render(
           <Providers>
             <GateSettingsContext.Provider value={s}>
-              <MobileNewTask />
+              <WithFeed>
+                <MobileNewTask />
+              </WithFeed>
             </GateSettingsContext.Provider>
           </Providers>,
         );
@@ -301,6 +312,7 @@ describe("手機新任務頁", () => {
     });
 
     it("成功後模式回到照預設；失敗維持模式", async () => {
+      vi.useFakeTimers();
       stubFetch(() => json({ ok: true }));
       const host = await mountWith(settings({ cells: all("auto"), preset: "autopilot" }));
       await fill(host, "標題", "");
@@ -310,6 +322,10 @@ describe("手機新任務頁", () => {
       expect(host.querySelector('[aria-label="這筆的模式"]')).toBeNull();
       expect(btn(host, "照預設").getAttribute("aria-pressed")).toBe("true");
 
+      // 結果字樣停留 2 秒之後按鈕才回到可按
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2500);
+      });
       stubFetch(() => json({ ok: false, error: "壞了" }, 502));
       await fill(host, "二", "");
       await press(btn(host, "這筆另外設"));
