@@ -1,6 +1,8 @@
 import { UnstyledButton } from "@mantine/core";
-import type { ReactNode } from "react";
-import { Done } from "../../icons/index.ts";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Done, GoTo } from "../../icons/index.ts";
+import { formatClock, noteText, roundTimeText, type RoundTime, type StepTime, type TimeNote } from "./stepTime.ts";
+import { useNow } from "./useNow.ts";
 import { useOpenState } from "./useOpenState.ts";
 
 // 任務頁中欄每一站共用的 stepper 骨架（middle-stepper 第 1 塊，design 6.1）。
@@ -14,19 +16,69 @@ export type StepSpec = {
   icon: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
+  time?: StepTime;
+  // 右欄用來找這一步（只有「決定」那一步帶）。
+  decisionKey?: string;
 };
 
-export type RoundSpec = { n: number; steps: StepSpec[] };
+export type RoundSpec = { n: number; steps: StepSpec[]; time?: RoundTime };
+
+export type { RoundTime, StepTime, TimeNote } from "./stepTime.ts";
 
 const NO_KEYS: readonly string[] = [];
 const stepKey = (n: number, key: string): string => `${n}-${key}`;
 
-export function Stepper({ rounds }: { rounds: RoundSpec[] }): ReactNode {
+// 只有帶 since 的 note 與還在跑的輪才吃時鐘；其他不起計時器。
+function NoteText({ note }: { note: TimeNote }): ReactNode {
+  const now = useNow("since" in note);
+  return noteText(note, now);
+}
+
+function RoundTimeLine({ time }: { time: RoundTime }): ReactNode {
+  const now = useNow(time.running && time.from !== null);
+  const t = roundTimeText(time, now);
+  if (t === null) return null;
+  return (
+    <span className="stepper-round-time" data-stepper-round-time>
+      <span>{t.start}</span>
+      {t.end === null ? null : (
+        <>
+          <GoTo size={14} aria-hidden />
+          <span>{t.end}</span>
+        </>
+      )}
+      {t.total === "" ? null : <span>{t.total}</span>}
+    </span>
+  );
+}
+
+export function Stepper({ rounds, reveal = null }: { rounds: RoundSpec[]; reveal?: string | null }): ReactNode {
   const last = rounds[rounds.length - 1];
   const lastStep = last?.steps[last.steps.length - 1];
   const lastKey = last && lastStep ? stepKey(last.n, lastStep.key) : null;
   const defaults = rounds.flatMap((r) => r.steps.filter((s) => s.defaultOpen).map((s) => stepKey(r.n, s.key)));
   const open = useOpenState(lastKey, defaults.length === 0 ? NO_KEYS : defaults);
+
+  // reveal：指到的步驟若收著就展開，同一個值只做一次。找不到就不標記，等資料進來再找。
+  const revealed = useRef<string | null>(null);
+  const openStep = open.open;
+  useEffect(() => {
+    if (reveal === null) {
+      revealed.current = null;
+      return;
+    }
+    if (revealed.current === reveal) return;
+    for (const r of rounds) {
+      for (const s of r.steps) {
+        const k = stepKey(r.n, s.key);
+        if (reveal === k || reveal === s.decisionKey) {
+          openStep(k);
+          revealed.current = reveal;
+          return;
+        }
+      }
+    }
+  }, [reveal, rounds, openStep]);
 
   if (rounds.length === 0) return null;
 
@@ -36,6 +88,7 @@ export function Stepper({ rounds }: { rounds: RoundSpec[] }): ReactNode {
         <div key={`round-${r.n}`} className="stepper-round-item" role="listitem">
           <div className="stepper-round" data-stepper-round>
             第 {r.n} 輪
+            {r.time ? <RoundTimeLine time={r.time} /> : null}
           </div>
           <div className="stepper-steps" role="list">
             {r.steps.map((s) => {
@@ -46,15 +99,23 @@ export function Stepper({ rounds }: { rounds: RoundSpec[] }): ReactNode {
                   <span className="stepper-dot" data-stepper-dot data-state={s.state}>
                     {s.state === "done" ? <Done size={16} aria-hidden /> : s.icon}
                   </span>
-                  <UnstyledButton
-                    className="stepper-title"
-                    data-stepper-title
-                    aria-expanded={isOpen}
-                    onClick={() => open.toggle(k)}
-                  >
-                    {s.title}
-                    <span className="stepper-arrow" data-stepper-arrow aria-hidden />
-                  </UnstyledButton>
+                  <div className="stepper-head">
+                    <UnstyledButton
+                      className="stepper-title"
+                      data-stepper-title
+                      aria-expanded={isOpen}
+                      onClick={() => open.toggle(k)}
+                    >
+                      {s.title}
+                      <span className="stepper-arrow" data-stepper-arrow aria-hidden />
+                    </UnstyledButton>
+                    {s.time ? (
+                      <span className="stepper-time" data-stepper-time>
+                        <span data-stepper-at>{s.time.at === null ? "" : formatClock(s.time.at)}</span>
+                        <span data-stepper-note>{s.time.note === null ? "" : <NoteText note={s.time.note} />}</span>
+                      </span>
+                    ) : null}
+                  </div>
                   {isOpen ? (
                     <div className="stepper-body" data-stepper-body>
                       {s.children}

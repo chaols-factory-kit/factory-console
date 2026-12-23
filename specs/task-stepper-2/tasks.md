@@ -12,8 +12,8 @@
   - _Requirements: 6.1, 6.2_
   - _Boundary: S. 初始資料與情境_
 
-- [ ] 2. A. 時間與骨架
-- [ ] 2.1 時間算法、時鐘、Stepper 的時間欄與 reveal
+- [x] 2. A. 時間與骨架
+- [x] 2.1 時間算法、時鐘、Stepper 的時間欄與 reveal
   - `stepTime.ts`：經過多久的格式、開始時間「12-23 12:09」、輪的時間行三種
   - `useNow.ts`：只有畫面上有 `since` 的 note 才起計時器，每秒一次，卸載就停
   - `Stepper.tsx`：步驟加 `time`、`decisionKey`，輪加 `time`，加 `reveal`
@@ -21,7 +21,7 @@
   - 可觀察完成狀態：請求預算測試：畫面開著一段時間，時鐘不帶來任何網路請求、不讀任何檔，上限寫死，超過就紅
   - _Requirements: 4.1, 4.3, 4.4, 4.5, 4.6_
   - _Boundary: A. 時間與骨架_
-- [ ] 2.2 骨架元件與樣式
+- [x] 2.2 骨架元件與樣式
   - `StepperSkel.tsx`：一個輪數、四個步驟，每個有圓點、標題、靠右的時間，最後一步下面幾行長短不同的字，外層 `role="status"`、`aria-label="讀取中"`
   - `styles.css`：時間靠右、容器查詢換行、骨架、按鈕貼底
   - 可觀察完成狀態：`StepperSkel.test.tsx` 看得到輪數、圓點、標題、時間、幾行字的形狀，不是一塊長方形；`stepperStyles.test.ts` 看得到時間靠右、窄容器換行、骨架樣式三者都存在
