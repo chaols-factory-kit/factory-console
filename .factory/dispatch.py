@@ -3136,13 +3136,70 @@ def risk_mismatch(factory: Path, number: int):
 
 
 def review_passed(factory: Path, outcomes, number: int, labels) -> bool:
-    """廠主看過這一輪的風險說明了沒：貼了標籤，或同一個 head 看過了。
+    """廠主看過這一輪的風險說明了沒：貼了標籤，或同一個 head 看過了，或改動跟看過的那個 head 一樣。
 
-    標籤派驗證站時就撕掉。驗證站停下來、廠主把任務送回來時 head 沒變，不用再看一次。"""
+    標籤派驗證站時就撕掉。驗證站停下來、廠主把任務送回來時 head 沒變，不用再看一次。
+    衝突或 CI 紅退回、實作站只把預設分支合進來，head 變了而這一筆改的東西沒變，也不用再看（腳手架 #320）。"""
     if reviewed_label(factory) in labels:
         return True
-    head = ((outcomes.get(REVIEW_HOLD_KEY) or {}).get(str(number)) or {}).get("passed")
-    return bool(head) and head == remote_head(factory, number)
+    mine = (outcomes.get(REVIEW_HOLD_KEY) or {}).get(str(number)) or {}
+    seen, head = mine.get("passed"), remote_head(factory, number)
+    if not seen or not head:
+        return False
+    if seen == head:
+        return True
+    if not same_change(factory, seen, head):
+        return False
+    print(f"#{number:<5} 風險說明看過 {seen[:7]}，{head[:7]} 改的東西一樣，沿用")
+    with WRITE_LOCK:
+        mine["passed"] = head
+        save_json(factory, OUTCOME_FILE, outcomes)
+    return True
+
+
+def own_lines(factory: Path, base: str, head: str):
+    """這一筆自己加減了哪些行：跟 base 的合併基點比。每一行去掉頭尾空白與行尾逗號，連檔名一起數。
+    減掉又加回同一行的抵掉。
+
+    不看上下文與行號：把預設分支合進來、解掉衝突，這一筆的行沒變，周圍變了。
+    JSON 陣列兩邊都往後加，解衝突時多一個逗號，所以也不看行尾逗號。讀不到回 None。"""
+    mb = git(["merge-base", f"origin/{base}", head], factory, check=False)
+    if mb.returncode != 0 or not mb.stdout.strip():
+        return None
+    d = git(["diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", mb.stdout.strip(), head],
+            factory, check=False)
+    if d.returncode != 0:
+        return None
+    seen, name, hunk = collections.Counter(), "", False
+    for line in d.stdout.splitlines():
+        if line.startswith("diff --git "):
+            name, hunk = line, False
+        elif line.startswith("@@"):
+            hunk = True
+        elif hunk and line[:1] in "+-":
+            seen[(name, line[0], line[1:].strip().rstrip(","))] += 1
+    # 同一個檔案減一行又加回同一行，只是行尾逗號變了，不算這一筆改的。
+    for (name, sign, text), n in list(seen.items()):
+        if sign == "-":
+            both = min(n, seen[(name, "+", text)])
+            seen[(name, "-", text)] -= both
+            seen[(name, "+", text)] -= both
+    return +seen
+
+
+def same_change(factory: Path, old: str, new: str) -> bool:
+    """兩個 head 改的東西一不一樣（腳手架 #320）。只認得出完全一樣：多一行、少一行都算不一樣。
+
+    廠主看過 old 的風險說明。new 只是把預設分支合進來，這一筆加減的行跟 old 一樣，看的就是同一件事。
+    舊的 head 不在本機、讀不到就當成不一樣 —— 寧可多停一次。"""
+    if not fetch(factory):
+        return False
+    for sha in (old, new):
+        if git(["cat-file", "-e", f"{sha}^{{commit}}"], factory, check=False).returncode != 0:
+            return False
+    base = default_branch(factory)
+    a, b = own_lines(factory, base, old), own_lines(factory, base, new)
+    return a is not None and b is not None and bool(a) and a == b
 
 
 def edit_labels(factory: Path, number: int, add=(), remove=()):
@@ -3935,20 +3992,30 @@ def queue_kick(factory: Path, outcomes, held, number: int, d, who: str = "autopi
     if not runs:
         return "stop", Why("queue-kicked", f"merge queue 把 {head} 退回來了：找不到 merge group 上的 CI，可能是有人把它移出隊列。"
                            "推新的 commit，或自己再排一次")
-    what = "merge group 上的 CI 被取消"
+    what, retry = "merge group 上的 CI 被取消", False
     if ends - {"cancelled", "skipped", "success"}:
         # 重排過的話有好幾次，看最後紅的那一次。
         red = max((r for r in runs if (r.get("conclusion") or "").upper() in CI_RED),
                   key=lambda r: r.get("createdAt") or "", default=None)
         front = kicked_by_front(factory, red, d.get("baseRefName") or default_branch(factory)) if red else None
-        if front is False:
+        if front is False and mine.get("red_retry") == head:
             return queue_red(factory, outcomes, held, number, d, red, who)
-        if front is None:
+        if front is False:
+            # 第一次真的紅，先重排一次。跟這一筆無關的誤紅（計時、外部服務）多半重跑就綠，
+            # 退回實作站的話它沒有東西可以修，還要多走審查與驗證一輪（腳手架 #320）。
+            # 哪些測試跟這一筆有關，綁產品技術，派工判不出來；重跑是唯一不綁的判法。
+            retry = True
+            what = "merge group 上的 CI 紅了，先重排一次，看是不是跟這一筆無關的誤紅"
+        elif front is None:
             return "stop", Why("queue-kicked", f"merge queue 把 {head} 退回來了：merge group 上的 CI 紅了，"
                                "判斷不了是不是這一筆的問題。推新的 commit，或自己再排一次")
-        what = "merge group 上的 CI 紅了，而排在前面的那一筆也沒合併，不一定是這一筆的問題"
+        else:
+            what = "merge group 上的 CI 紅了，而排在前面的那一筆也沒合併，不一定是這一筆的問題"
     again = mine.get("requeued") or {}
     times = again.get("n", 0) if again.get("head") == head else 0
+    if retry and times >= REQUEUE_MAX:
+        # 重排的次數被取消用完了，不再試，照真的紅退回。
+        return queue_red(factory, outcomes, held, number, d, red, who)
     if times >= REQUEUE_MAX:
         return "stop", Why("queue-kicked", f"merge queue 把 {head} 退回來了，{what}。"
                            f"自己重排了 {times} 次還是被踢，停下來")
@@ -3960,6 +4027,8 @@ def queue_kick(factory: Path, outcomes, held, number: int, d, who: str = "autopi
         return verdict, Why("queue-kicked", text) if verdict == "stop" else text
     mine.update({"requeued": {"head": head, "n": times + 1},
                  "queued_at": asked.strftime("%Y-%m-%dT%H:%M:%SZ")})
+    if retry:
+        mine["red_retry"] = head
     save_json(factory, OUTCOME_FILE, outcomes)
     print(f"       #{number} 被踢出隊列：{what}。重排 {head}（第 {times + 1} 次）")
     return "wait", f"{what}，重排了 {head}（第 {times + 1} 次）"
