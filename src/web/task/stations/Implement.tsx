@@ -130,7 +130,7 @@ function PullStep({ task, repo, state, step }: { task: Task; repo: string; state
 
 function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullDetailState, step: ImplementStep): StepSpec {
   // Stepper 自己會在 key 前面加輪號，這裡先拿掉 implementSteps 帶的輪號。
-  const base = { key: step.key.replace(/^\d+-/, ""), title: step.title, state: step.state };
+  const base = { key: step.key.replace(/^\d+-/, ""), title: step.title, state: step.state, time: step.time };
   switch (step.title) {
     case "退回原因":
       return {
@@ -196,6 +196,7 @@ export function Implement({
   }
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
+    time: r.time,
     steps: r.steps.map((s) => stepSpec(task, repo, share, pulls, s)),
   }));
   return (

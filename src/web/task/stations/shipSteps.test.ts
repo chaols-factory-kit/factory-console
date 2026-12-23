@@ -73,6 +73,26 @@ describe("shipSteps", () => {
     expect(states(r)).toEqual(["done", "done", "done", "done"]);
   });
 
+  it("時間：待派工與執行紀錄有經過多久，部署結果取最新留言的時間", () => {
+    const r = shipSteps(task({ events: WAITED, comments: DEPLOY }), [{ ...row(1, "2026-12-02T00:10:00Z"), duration_ms: 23_000 }]);
+    const [queue, wait, run, deployed] = r.rounds[0]?.steps ?? [];
+    const t0 = Date.parse("2026-12-02T00:00:00Z");
+    expect(queue?.time).toEqual({ at: t0, note: null });
+    expect(wait?.time).toEqual({ at: t0, note: { prefix: "", ms: 600_000 } });
+    expect(run?.time).toEqual({ at: Date.parse("2026-12-02T00:10:00Z"), note: { prefix: "", ms: 23_000 } });
+    expect(deployed?.time).toEqual({ at: Date.parse("2026-12-02T01:00:00Z"), note: null });
+    expect(r.rounds[0]?.time).toEqual({ from: t0, to: Date.parse("2026-12-02T01:00:00Z"), running: false });
+  });
+
+  it("時間：沒有標籤事件、輪列讀不到時間時，每一格都空著", () => {
+    const r = shipSteps(task({ place: { box: "上線", state: "queued", since: null } }), []);
+    expect(r.rounds[0]?.steps.map((s) => s.time)).toEqual([
+      { at: null, note: null },
+      { at: null, note: null },
+    ]);
+    expect(r.rounds[0]?.time).toEqual({ from: null, to: null, running: false });
+  });
+
   it("PR 卡住：只有合併佇列，而且是 current", () => {
     const r = shipSteps(task({ stuck: true, events: WAITED, comments: DEPLOY }), [row(1, "2026-12-02T00:10:00Z")]);
     expect(titles(r)).toEqual(["合併佇列"]);

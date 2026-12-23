@@ -78,12 +78,13 @@
   - _Requirements: 1.2, 1.5, 2.3, 4.2, 4.3_
   - _Boundary: E. 驗證站_
 
-- [ ] 7. F. 分辨、實作、上線的時間
-- [ ] 7.1 三站每一步與每一輪加時間
+- [x] 7. F. 分辨、實作、上線的時間
+- [x] 7.1 三站每一步與每一輪加時間
   - `triageSteps.ts`、`implementSteps.ts`、`shipSteps.ts` 與各自的 `Triage.tsx`、`Implement.tsx`、`Ship.tsx` 接時間；不改步驟，不動按鈕；`Triage.tsx`、`Ship.tsx` 沿用 #2473 與 #2552 已改的寫法
   - 可觀察完成狀態：三站的 steps 測試各看得到有時間的步驟與讀不到時間而時間空著的步驟；步驟的標題與切輪規則跟改之前一樣
   - _Requirements: 4.2, 4.3_
   - _Boundary: F. 分辨、實作、上線的時間_
+  - _偏離原計畫：design 的檔案表沒列 `stepClock.ts`。三站共用的時間換算（讀得到才給數字、輪的時間行取最晚的時間）收在新檔 `src/web/task/stations/stepClock.ts`，不各寫三份。`stations.test.tsx` 兩條舊測試原本比對整個輪標題，現在輪標題後面多了時間行，改成只比輪號。_
 
 - [ ] 8. G. 收尾
 - [ ] 8.1 拿掉「決定過的」、快取、跳轉、換骨架
