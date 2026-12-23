@@ -5,6 +5,17 @@
   "813": [
     { "file": "20261204-120000-fac-implement-813", "station": "實作", "started_at": "2026-12-04T12:00:00.000Z", "result": null, "log": "none", "when_switched": true }
   ],
+  "9130": [
+    { "file": "20261201-093020-fac-spec-9130", "station": "規格", "started_at": "2026-12-01T09:30:20.000Z", "result": "success", "log": "none" },
+    { "file": "20261202-100018-fac-spec-9130", "station": "規格", "started_at": "2026-12-02T10:00:18.000Z", "result": "success", "log": "none" }
+  ],
+  "9131": [
+    { "file": "20261203-091030-fac-spec-9131", "station": "規格", "started_at": "2026-12-03T09:10:30.000Z", "result": "success", "log": "none" },
+    { "file": "20261203-093040-fac-spec-9131", "station": "規格", "started_at": "2026-12-03T09:30:40.000Z", "result": "success", "log": "none" }
+  ],
+  "9132": [
+    { "file": "20261207-100000-fac-verify-9132", "station": "驗證", "started_at": "2026-12-07T10:00:00.000Z", "result": "success", "log": "none" }
+  ],
   "2391": [
     { "file": "20261204-115500-fac-implement-2391", "station": "實作", "started_at": "2026-12-04T11:55:00.000Z", "result": null, "log": "none" }
   ],
