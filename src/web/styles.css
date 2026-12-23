@@ -6064,3 +6064,19 @@ svg.tabler-icon {
     background: transparent;
   }
 }
+
+/* 失敗連結回到按鈕：閃兩下（700 毫秒 × 2）。減少動態時只換底色 */
+[data-action-key][data-flash] {
+  animation: action-flash 700ms ease-in-out 2;
+}
+@keyframes action-flash {
+  50% {
+    box-shadow: 0 0 0 4px #b197fc;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-action-key][data-flash] {
+    animation: none;
+    background: #e5dbff;
+  }
+}

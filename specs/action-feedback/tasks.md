@@ -56,8 +56,9 @@
   - _Requirements: 2.3, 2.4, 2.6_
   - _Boundary: D. 成功後只重抓這一筆_
 
-- [ ] 6. E. 失敗連結回到按鈕
-- [ ] 6.1 連結、捲動、閃兩下
+- [x] 6. E. 失敗連結回到按鈕
+- [x] 6.1 連結、捲動、閃兩下
+  - _偏離原計畫：任務頁網址帶 `?focus=` 時 `parseRoute` 要先拿掉查詢才認得編號，所以 `route.ts` 多了一行。`useSend` 的 `meta` 本來就有 `actionKey`，沒有改；`ActionButton` 多了選填的 `actionKey` 屬性，寫成 `data-action-key`。處理 `focus` 的 `FocusProbe` 放在 `App.tsx` 的登記處裡面。_
   - 新增 `src/web/feedback/focusAction.ts`；`SendRows.tsx` 的失敗列加連結「回到 #N 再按一次」
   - 按鈕帶 `data-action-key`：在 `ActionButton` 與 `useSend` 的 `meta` 對應
   - `focus` 參數用完從網址拿掉；`prefers-reduced-motion` 只換底色

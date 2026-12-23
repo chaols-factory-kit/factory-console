@@ -67,6 +67,18 @@ describe("ActionButton 四個 state", () => {
     expect(b.disabled).toBe(true);
   });
 
+  it("帶 actionKey 就有 data-action-key，不帶就沒有", () => {
+    expect(render("idle").hasAttribute("data-action-key")).toBe(false);
+    act(() => {
+      root.render(
+        <MantineProvider>
+          <ActionButton label="核准" actionKey="2598:approve-requirements" />
+        </MantineProvider>,
+      );
+    });
+    expect((host.querySelector("button") as HTMLButtonElement).getAttribute("data-action-key")).toBe("2598:approve-requirements");
+  });
+
   it("只有 idle 的點擊會呼叫 onClick", () => {
     const onClick = vi.fn();
     const idle = render("idle", onClick);

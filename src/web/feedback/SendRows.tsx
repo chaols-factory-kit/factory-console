@@ -2,6 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import { Close, Done } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { focusHref } from "./focusAction.ts";
 import type { SendEntry } from "./SendFeed.tsx";
 import css from "./SendRows.module.css";
 
@@ -37,6 +38,11 @@ function SendRow({ entry, onDismiss }: { entry: SendEntry; onDismiss: (id: numbe
           <b>送出失敗：{entry.label}</b>
           {num === "" ? null : <span className={css["task"]}>{num}</span>}
           <div className={css["reason"]}>{entry.reason}</div>
+          {entry.task === null ? null : (
+            <a className={css["back"]} href={focusHref(entry.task, entry.actionKey, window.location.hash.startsWith("#/m/"))}>
+              回到 #{entry.task} 再按一次
+            </a>
+          )}
         </div>
         <UnstyledButton type="button" className={css["x"]} aria-label={`關閉：${entry.label}`} onClick={() => onDismiss(entry.id)}>
           <Icon of={Close} size={16} />

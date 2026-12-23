@@ -36,6 +36,14 @@
   font-size: 13px;
 }
 
+.back {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--bell-p, #7048e8);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .x {
   display: inline-flex;
   padding: 4px;

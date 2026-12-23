@@ -17,7 +17,10 @@ export function ActionButton({
   doneLabel,
   primary = false,
   onClick,
+  actionKey,
 }: {
+  /** 同 useSend 的 meta.actionKey。失敗列的連結用它找回這顆按鈕 */
+  actionKey?: string;
   state?: ActionButtonState;
   label: ReactNode;
   /** 結果字樣，例如「已核准」。沒給就寫「完成」，前面都帶打勾圖示 */
@@ -32,6 +35,7 @@ export function ActionButton({
     <Button
       className={`${css.btn} ${primary ? css.pri : css.sec} ${done ? css.sent : ""} ${state === "locked" ? css.off : ""}`}
       data-state={state}
+      data-action-key={actionKey}
       disabled={state !== "idle"}
       onClick={onClick}
       variant="default"
