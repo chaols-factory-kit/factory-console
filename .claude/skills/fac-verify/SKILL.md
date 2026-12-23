@@ -305,7 +305,7 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 
 **截之前等畫面停下來**（腳手架 #247）。兩次截到的不一樣，常常不是產品不一樣，是其中一次截早了：動畫還在跑、資料分批讀回來還沒讀完、頁面還在長高。那種不一致會讓看證據那一格停下來，而廠主看了差異圖什麼都不用改。每一張 `toHaveScreenshot` 之前：
 
-1. `contract.json` 的 `preview.ready_selector` 不是 `null`，等它出現：`await expect(page.locator(<它>)).toBeVisible()`。
+1. `contract.json` 的 `preview.ready_selector` 不是 `null`，等它出現，最多等 `preview.ready_wait_seconds` 秒（沒有這一欄用 `30`）：`await expect(page.locator(<它>)).toBeVisible({ timeout: <秒數> * 1000 })`。Playwright 預設只等 5 秒，讀得慢的頁會逾時，看起來像產品走不到畫面。證據寫出實際等了幾秒：等得越久，真的變慢就越看不出來。
 2. 等網路停下來：`await page.waitForLoadState('networkidle')`。
 3. 選項明寫 `animations: 'disabled'` 與 `caret: 'hide'`。兩次的選項、視窗大小、`fullPage` 一個字都不能差。
 
