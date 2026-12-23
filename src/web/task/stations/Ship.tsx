@@ -40,7 +40,7 @@ function stepSpec(
   trail: ReturnType<typeof useQueueTrail>,
   step: ShipStep,
 ): StepSpec {
-  const base = { key: step.key, title: step.title, state: step.state };
+  const base = { key: step.key, title: step.title, state: step.state, time: step.time };
   switch (step.title) {
     case "合併佇列":
       return { ...base, icon: <Icon of={BoxIcon.上線} size={16} />, children: <QueueTrail state={trail} /> };
@@ -73,7 +73,7 @@ function Steps({ task, share, queueCache }: { task: Task; share: RunShare | null
   useReadyWhen("queue", trail.phase === "loaded");
   const rows = useMemo(() => stationRows(task, share, "上線"), [task, share]);
   const { rounds } = useMemo(() => shipSteps(task, rows), [task, rows]);
-  const specs: RoundSpec[] = rounds.map((r) => ({ n: r.n, steps: r.steps.map((s) => stepSpec(task, share, rows, trail, s)) }));
+  const specs: RoundSpec[] = rounds.map((r) => ({ n: r.n, time: r.time, steps: r.steps.map((s) => stepSpec(task, share, rows, trail, s)) }));
   return <Stepper rounds={specs} />;
 }
 

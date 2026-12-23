@@ -4,6 +4,7 @@ import { Heading } from "../../heading/Heading.tsx";
 import { Chip } from "../Chip.tsx";
 import { StateDispatchWait } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
+import { Busy, BusyWhen } from "../../ready/ColumnBusy.tsx";
 import { pickLog } from "../run/liveLog.ts";
 import { RunCalls } from "../run/RunCalls.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
@@ -36,9 +37,11 @@ export function WritingLog({ share }: { share: RunShare | null }): ReactNode {
           ))}
         </>
       ) : (
-        <p data-part="log-note" role={pick.kind === "failed" ? "alert" : "status"}>
-          {note}
-        </p>
+        <BusyWhen loading={pick.kind === "loading"}>
+          <p data-part="log-note" role={pick.kind === "failed" ? "alert" : "status"}>
+            {note}
+          </p>
+        </BusyWhen>
       )}
     </section>
   );
@@ -48,7 +51,7 @@ export function WritingLog({ share }: { share: RunShare | null }): ReactNode {
 export function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
   const state = useRunRecord(task.number, runN);
   if (runN === null) return <p data-part="log-note">這一輪沒有存執行紀錄</p>;
-  if (state === null || state.phase === "loading") return <p data-part="log-note" role="status">讀取中</p>;
+  if (state === null || state.phase === "loading") return <Busy><p data-part="log-note" role="status">讀取中</p></Busy>;
   if (state.phase === "failed") return <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
   if (state.result.status !== "ok") return <p data-part="log-note" role="alert">這一輪的執行紀錄讀不到</p>;
   return (
@@ -76,11 +79,12 @@ export function OnOpen({ onOpen, children }: { onOpen: () => void; children: Rea
   return children;
 }
 
-// 做完的決定：誰決定了什麼。退回的原文在 quote；被擠掉了就只寫「已退回」。
-export function DoneDecision({ outcome, result, quote }: { outcome: "approved" | "returned"; result: string | null; quote: string | null }): ReactNode {
+// 做完的決定：「你退回了」加原因全文、「你核准了」有原話才引用、「自動核准」不引用。
+export function DoneDecision({ outcome, auto = false, quote }: { outcome: "approved" | "returned"; auto?: boolean; quote: string | null }): ReactNode {
+  const head = outcome === "returned" ? "你退回了" : auto ? "自動核准" : "你核准了";
   return (
-    <section data-block="spec-decision" data-outcome={outcome} aria-label="決定">
-      <p data-part="scene-text">{outcome === "approved" ? (result ?? "已核准") : "已退回"}</p>
+    <section data-block="spec-decision" data-outcome={outcome} data-auto={auto ? "" : undefined} aria-label="決定">
+      <p data-part="scene-text">{head}</p>
       {quote === null ? null : (
         <div className="stepper-quote" data-part="owner-return">
           <Text>{quote}</Text>

@@ -12,14 +12,14 @@ import { GATE_LABEL, approvableGate, gateRequest, isDocStale, type Gate } from "
 // 按「退回」才顯示原因欄；原因空白時送出鈕不可按。
 export function SpecBar({
   feature,
-  viewing,
+  viewing = null,
   onView,
   onDone,
 }: {
   feature: SpecFeature;
-  // 文件區現在開的是哪一道（畫面分頁是 null）。
-  viewing: Gate | "screen" | null;
-  onView: (g: Gate) => void;
+  // 只有手機版還傳這兩個：它的核准列不在內容底下，要有地方跳到全文。桌面版按鈕就在那一份底下，不傳。
+  viewing?: Gate | "screen" | null;
+  onView?: (g: Gate) => void;
   onDone: () => void;
 }): ReactNode {
   const [returning, setReturning] = useState(false);
@@ -57,7 +57,7 @@ export function SpecBar({
     <div className="spec-bar" data-block="spec-bar" role="region" aria-label="核准列">
       <Group gap="xs">
         <Text fw={600}>{gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate]}：待核准</Text>
-        {viewing !== gate && (
+        {onView !== undefined && viewing !== gate && (
           <Button type="button" variant="subtle" size="compact-sm" className="spec-bar-full" onClick={() => onView(gate)}>
             看這一道的全文
           </Button>

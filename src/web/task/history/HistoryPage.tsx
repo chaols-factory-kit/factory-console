@@ -2,6 +2,7 @@ import { Box, Checkbox, UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { HISTORY_SOURCES, type HistoryEntry, type HistorySource } from "../../../shared/history.ts";
+import { Busy } from "../../ready/ColumnBusy.tsx";
 import { formatTime } from "../../time.ts";
 import css from "./history.module.css";
 import { HistoryRow, SOURCE_NAME } from "./HistoryRow.tsx";
@@ -67,7 +68,7 @@ export function HistoryPage({
       <section className={css.page} data-history="loading">
         {backLink}
         {title}
-        <p className={css.empty} role="status">讀取中</p>
+        <Busy><p className={css.empty} role="status">讀取中</p></Busy>
       </section>
     );
   }

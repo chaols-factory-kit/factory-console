@@ -7,6 +7,7 @@ import { CI_STATE } from "../../detail/PullCard.tsx";
 import { HelpButton } from "../../help/HelpButton.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning, Warn } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
+import { Busy } from "../../ready/ColumnBusy.tsx";
 import { Text } from "../../Text.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
@@ -97,7 +98,7 @@ function Files({ pull, repo, files }: { pull: PullRequest; repo: string; files: 
 }
 
 function Detail({ pull, repo, slot, step }: { pull: PullRequest; repo: string; slot: Slot; step: ImplementStep }): ReactNode {
-  if (slot.phase === "loading") return <MText data-state="loading">讀取中</MText>;
+  if (slot.phase === "loading") return <Busy><MText data-state="loading">讀取中</MText></Busy>;
   if (slot.phase === "failed") return <Unreadable kind="其他原因" reason={slot.reason} />;
   const r = slot.result;
   if (r === null) return <Unreadable kind="其他原因" reason="伺服器沒有回這個 PR" />;
@@ -129,7 +130,7 @@ function PullStep({ task, repo, state, step }: { task: Task; repo: string; state
 
 function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullDetailState, step: ImplementStep): StepSpec {
   // Stepper 自己會在 key 前面加輪號，這裡先拿掉 implementSteps 帶的輪號。
-  const base = { key: step.key.replace(/^\d+-/, ""), title: step.title, state: step.state };
+  const base = { key: step.key.replace(/^\d+-/, ""), title: step.title, state: step.state, time: step.time };
   switch (step.title) {
     case "退回原因":
       return {
@@ -195,6 +196,7 @@ export function Implement({
   }
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
+    time: r.time,
     steps: r.steps.map((s) => stepSpec(task, repo, share, pulls, s)),
   }));
   return (

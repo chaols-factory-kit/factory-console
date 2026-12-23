@@ -2,6 +2,7 @@ import { effective, REVIEW_GATE } from "../../../shared/effective.ts";
 import type { GateSettings, PullRequest, PullRound, Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
+import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
 import { decisionsFor } from "./rounds.ts";
 
 // 審查站的輪與步驟。純函式，不碰網路。（specs/task-stepper-review/design.md 6.1）
@@ -21,11 +22,17 @@ export interface ReviewStep {
   // 風險說明那一步才有。
   pull?: PullRequest;
   round?: PullRound;
+  // 風險說明那一步：停在審查關卡等廠主，按鈕畫在這一步底部。
+  waiting?: boolean;
+  // 決定那一步：關卡設定不是停，自動核准。
+  auto?: boolean;
+  time?: StepTime;
 }
 
 export interface ReviewRound {
   n: number;
   steps: ReviewStep[];
+  time?: RoundTime;
 }
 
 export interface ReviewSteps {
@@ -49,7 +56,7 @@ function sameCommit(a: string, b: string): boolean {
   return a.startsWith(b) || b.startsWith(a);
 }
 
-// settings 可省略（讀不到就當關卡是停的）。給了而且審查那一格不是 stop，就沒有「決定」。
+// settings 可省略（讀不到就當關卡是停的）。給了而且審查那一格不是 stop，內容出來之後「決定」寫自動核准。
 export function reviewSteps(
   task: Task,
   rows: RunRow[],
@@ -114,6 +121,7 @@ export function reviewSteps(
     };
 
     const live = isLast && here && span.note === null;
+    const roundStart = Number.isFinite(span.from) ? span.from : null;
     const failed = live && !running && (task.waiting_note?.code === "worker-failed" || latest?.result === "failure");
     const waitingNow = live && !running && !failed;
 
@@ -121,26 +129,76 @@ export function reviewSteps(
     // 第 1 輪讀不到開頭（負無限大）：起了工人就表示之前等過派工。
     const gap = firstRow !== undefined && (!Number.isFinite(span.from) || firstRow.t > span.from);
 
-    if (waitingNow && roundRows.length === 0) push("待派工", "current");
-    else if (gap) push("待派工", "done");
+    if (waitingNow && roundRows.length === 0) {
+      push("待派工", "current", { time: { at: roundStart, note: roundStart === null ? null : { prefix: "已等", since: roundStart } } });
+    } else if (gap) {
+      push("待派工", "done", {
+        time: { at: roundStart, note: roundStart === null || firstRow === undefined ? null : { prefix: "", ms: firstRow.t - roundStart } },
+      });
+    }
 
     if (roundRows.length > 0 || running || failed) {
-      push("執行紀錄", running || failed ? "current" : "done", { runN: latest?.n ?? null });
+      const startedAt = latest === undefined ? null : ms(latest.started_at);
+      const dur = latest?.duration_ms ?? null;
+      const live2 = running || failed;
+      push("執行紀錄", live2 ? "current" : "done", {
+        runN: latest?.n ?? null,
+        time: {
+          at: startedAt,
+          note:
+            startedAt === null
+              ? null
+              : running
+                ? { prefix: "已經", since: startedAt }
+                : dur === null
+                  ? null
+                  : { prefix: "", ms: dur },
+        },
+      });
     }
     // 跑過了、現在又在等派工：排在執行紀錄後面。
-    if (waitingNow && roundRows.length > 0) push("待派工", "current", { key: gap ? "-再等" : "" });
+    if (waitingNow && roundRows.length > 0) {
+      push("待派工", "current", { key: gap ? "-再等" : "", time: { at: null, note: null } });
+    }
+
+    // 決定：只有最後一輪，而且這一輪有風險說明。只在決定之後才有這一步。
+    // 等廠主的時候按鈕在風險說明那一步底部（waiting）。
+    let decideAt: number | null = null;
+    let waiting = false;
+    let auto = false;
+    let decided: { at: number } | null = null;
+    if (isLast && span.note !== null) {
+      const noteT = span.note.t;
+      const mineDecision = decisions
+        .map((d) => ({ d, at: ms(d.at) }))
+        .filter((x): x is { d: (typeof decisions)[number]; at: number } => x.at !== null && x.at >= noteT)
+        .at(-1);
+      if (mineDecision !== undefined) decided = { at: mineDecision.at };
+      else if (task.place?.box === "審查關卡" && !gateAuto) waiting = true;
+      else if (gateAuto) auto = true;
+      decideAt = decided?.at ?? (auto ? noteT : null);
+    }
 
     if (span.note !== null) {
-      push("風險說明", "done", { pull: span.note.pull, round: span.note.round });
+      push("風險說明", "done", {
+        pull: span.note.pull,
+        round: span.note.round,
+        waiting,
+        time: { at: span.note.t, note: waiting ? { prefix: "等你", since: span.note.t } : null },
+      });
     }
-
-    // 決定：只有最後一輪，而且這一輪有風險說明。
     if (isLast && span.note !== null) {
-      if (task.place?.box === "審查關卡" && !gateAuto) push("決定", "current");
-      else if (decisions.length > 0) push("決定", "done");
+      if (decided !== null) {
+        push("決定", "done", { time: { at: decided.at, note: { prefix: "等了", ms: Math.max(0, decided.at - span.note.t) } } });
+      } else if (auto) {
+        push("決定", "done", { auto: true, time: { at: span.note.t, note: null } });
+      }
     }
 
-    return { n, steps };
+    const from = roundStart ?? (firstRow === undefined ? null : firstRow.t);
+    const to = isLast ? decideAt : Number.isFinite(span.to) ? span.to : null;
+    const time: RoundTime = { from, to, running: from !== null && (live || waiting) };
+    return { n, steps, time };
   });
 
   return { rounds };

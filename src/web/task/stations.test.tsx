@@ -294,7 +294,9 @@ describe("分辨", () => {
 
   it("兩輪：第 1 輪以問題收尾，預設只展開最後一輪的路線說明", async () => {
     const host = await mount(<Triage task={answered([reply])} />);
-    expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent)).toEqual(["第 1 輪", "第 2 輪"]);
+    // 輪標題後面接著輪的時間行（task-stepper-2 第 7 塊），這裡只看輪號。
+    expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent?.replace(/^(第 \d+ 輪).*$/, "$1"))).toEqual(["第 1 輪", "第 2 輪"]);
+    expect(host.querySelectorAll("[data-stepper-round-time]")).toHaveLength(2);
     expect([...host.querySelectorAll("[data-stepper-title]")].map((b) => b.textContent)).toEqual(["問題", "路線說明"]);
     expect(openTitles(host)).toEqual(["路線說明"]);
     expect(host.querySelector('[data-block="triage-result"]')!.textContent).toContain("第二輪的說明");
@@ -578,7 +580,7 @@ describe("分辨", () => {
       },
     });
     const host = await mount(<Triage task={t} />);
-    expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent)).toEqual(["第 1 輪", "第 2 輪"]);
+    expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent?.replace(/^(第 \d+ 輪).*$/, "$1"))).toEqual(["第 1 輪", "第 2 輪"]);
     expect(openTitles(host)).toEqual(["待派工"]);
     expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
     expect(host.querySelector('[data-block="triage-question"]')).toBeNull();

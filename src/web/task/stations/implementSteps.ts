@@ -1,5 +1,7 @@
 import type { Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
+import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
+import { known, roundTime, runEnd, runTime, sinceTime, spanTime } from "./stepClock.ts";
 
 // 實作站的輪與步驟。純函式，不碰網路。（specs/task-stepper-implement/design.md 6.2）
 
@@ -19,11 +21,14 @@ export interface ImplementStep {
   body?: string;
   // PR 那一步才有：這一輪看的 PR 編號（任務身上編號最大的）。
   pull?: number;
+  // 開始時間與經過多久。讀不到的格是 null。
+  time: StepTime;
 }
 
 export interface ImplementRound {
   n: number;
   steps: ImplementStep[];
+  time: RoundTime;
 }
 
 export interface ImplementSteps {
@@ -91,13 +96,13 @@ export function implementSteps(task: Task, rows: RunRow[]): ImplementSteps {
     const isLast = i === starts.length - 1;
     const roundRows = mine.filter((m) => m.t >= start && m.t < next).map((m) => m.row);
     const steps: ImplementStep[] = [];
-    const push = (title: ImplementStepTitle, state: "done" | "current", extra: Partial<ImplementStep> = {}): void => {
-      steps.push({ key: `${n}-${title}`, title, state, from: start, to: next, ...extra });
+    const push = (title: ImplementStepTitle, state: "done" | "current", time: StepTime, extra: Partial<ImplementStep> = {}): void => {
+      steps.push({ key: `${n}-${title}`, title, state, from: start, to: next, time, ...extra });
     };
 
     if (n >= 2) {
       const returned = comments.filter((c) => c.t < start && isReturn(c.body)).at(-1);
-      if (returned !== undefined) push("退回原因", "done", { body: returned.body });
+      if (returned !== undefined) push("退回原因", "done", { at: returned.t, note: null }, { body: returned.body });
     }
 
     const firstRun = mine.find((m) => m.t >= start && m.t < next);
@@ -110,19 +115,33 @@ export function implementSteps(task: Task, rows: RunRow[]): ImplementSteps {
         : true);
     const failed = isLast && here && !running && (task.waiting_note?.code === "worker-failed" || latest?.result === "failure");
     const waitingNow = isLast && here && !running && !failed && !hasPr;
-    if (waitingNow && roundRows.length === 0) push("待派工", "current");
-    else if (gap) push("待派工", "done");
+    if (waitingNow && roundRows.length === 0) push("待派工", "current", sinceTime(known(start), "已等"));
+    else if (gap) push("待派工", "done", spanTime(known(start), firstRun?.t ?? null));
 
     if (roundRows.length > 0 || (isLast && (running || failed))) {
-      push("執行紀錄", isLast && (running || failed) ? "current" : "done", { runN: latest?.n ?? null });
+      push("執行紀錄", isLast && (running || failed) ? "current" : "done", runTime(latest, isLast && running), { runN: latest?.n ?? null });
     }
     if (waitingNow && roundRows.length > 0) {
-      steps.push({ key: `${n}-待派工${gap ? "-再等" : ""}`, title: "待派工", state: "current", from: start, to: next });
+      steps.push({
+        key: `${n}-待派工${gap ? "-再等" : ""}`,
+        title: "待派工",
+        state: "current",
+        from: start,
+        to: next,
+        time: sinceTime(runEnd(latest), "已等"),
+      });
     }
 
-    if (hasPr && pull !== null) push("PR", isLast && !running && !failed ? "current" : "done", { pull });
+    // PR：這一輪貼上 fac-in-pr 的時間。標籤事件缺的就讀不到。
+    const prAt = events.find((e) => e.action === "labeled" && e.label === IN_PR && e.t >= start && e.t < next)?.t ?? null;
+    if (hasPr && pull !== null) push("PR", isLast && !running && !failed ? "current" : "done", { at: prAt, note: null }, { pull });
 
-    rounds.push({ n, steps });
+    const stamps = [
+      Number.isFinite(next) ? next : null,
+      ...roundRows.map((r) => runEnd(r)),
+      prAt,
+    ];
+    rounds.push({ n, steps, time: roundTime(start, stamps, steps.some((s) => s.state === "current")) });
   });
 
   return { rounds };
