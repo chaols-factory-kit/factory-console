@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>中欄 stepper 第二版</title>
+<meta name="claude:search" content="任務頁中欄 stepper 第二版的畫面稿：核准與退回放在內容那一步，決定過的留一步，每一步有時間與經過多久，讀取中的骨架照 stepper 排。時間靠右對齊。上方按鈕切換情境。Task page history stepper mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--pick:light-dark(#e5dbff,#3b3054);--sk:light-dark(#e6e8ea,#3a3a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.75 system-ui,-apple-system,'Noto Sans TC','Noto Sans CJK TC','PingFang TC',sans-serif}
+button,textarea{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.grp b{font-size:14px;color:var(--dim);width:6em}
+.grp button{padding:2px 12px;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;cursor:pointer}
+.grp [aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
+#why{margin:4px 0 0;font-size:14px;color:var(--dim)}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;max-width:1080px;margin:16px auto;padding:0 16px;align-items:start}
+nav{background:var(--bg);border:1px dashed var(--line);border-radius:6px;padding:12px;font-size:14px;color:var(--dim)}
+nav p{margin:0;padding:4px 8px;border-radius:4px}nav .on{background:var(--pick);color:var(--ink);font-weight:600}nav small{display:block;font-weight:400}
+main{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:16px}
+.round{display:flex;flex-wrap:wrap;gap:0 12px;margin:12px 0 4px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px;color:var(--dim)}
+.round:first-child{border:0;margin-top:0;padding-top:0}.round b{color:var(--ink)}
+.step{position:relative;padding-left:40px}
+.step::before{content:"";position:absolute;left:13px;top:36px;bottom:-6px;width:2px;background:var(--line)}
+.step.last::before{display:none}
+.dot{position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;border:2px solid var(--blue);color:var(--blue);background:var(--bg);display:grid;place-items:center}
+.now>.dot{background:var(--blue);color:var(--on)}.dot svg{width:16px;height:16px}
+.t{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.t strong{font-size:18px;font-weight:600}.now>.t strong{color:var(--blue)}
+.t i{flex:none;width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(-45deg)}
+.t[aria-expanded=true] i{transform:rotate(45deg)}
+.when{margin-left:auto;display:flex;gap:16px;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.when span:last-child{min-width:7.5em;text-align:right}.now .when span:last-child{color:var(--blue)}
+.body{padding:4px 0 20px}.body p{margin:0 0 .9em}.body h2{font-size:20px;margin:0 0 .4em}.body h3{font-size:17px;margin:1.2em 0 .4em}
+.dim{color:var(--dim)}
+blockquote{margin:6px 0 0;padding:4px 12px;border-left:3px solid var(--line)}
+.bar{position:sticky;bottom:0;margin-top:16px;padding:12px 0;background:var(--bg);border-top:2px solid var(--line)}
+.bar>b{display:block;margin-bottom:6px}.bar textarea{display:block;width:100%;min-height:80px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-bottom:8px}
+.bar button{min-height:44px;padding:4px 20px;border-radius:6px;border:1px solid var(--line);background:none;font-weight:600;cursor:pointer;margin-right:8px}
+.bar .go{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.log{font-size:14px}.log div{padding:3px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sk{display:block;height:14px;border-radius:7px;background:var(--sk);animation:p 1.4s ease-in-out infinite}
+@keyframes p{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+.sk.dot{border:0;height:28px;border-radius:50%}.loading .t{cursor:default}.loading .when{align-items:center}.lines .sk{margin:0 0 14px}
+footer{max-width:1080px;margin:0 auto;padding:0 16px 32px;font-size:14px;color:var(--dim)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}nav{display:none}.t{flex-wrap:wrap;gap:0 8px;padding:6px 0}.when{order:9;width:100%;margin:0;gap:10px}.when span:last-child{min-width:0}}
+</style></head><body>
+<header><h1>任務頁中欄 stepper：第二版</h1>
+<div class="grp" id="scene"><b>情境</b></div><p id="why"></p></header>
+<div class="cols"><nav id="nav"></nav><main id="m"></main></div>
+<footer>#2468、#2492、#2470 的真實時間，時區是台北。「驗證：等你合併」是假設：#2470 實際是自動合併的。「等了」會跟著現在的時間走，稿裡停在 12:38。文件只放開頭。左欄是示意，上方按鈕不是產品的一部分。</footer>
+<script>{
+const V=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ok=V('<path d="M5 12l5 5l10-10"/>'),flag=V('<path d="M5 21V4h13l-3 5l3 5H5"/>');
+const wait='<p>待派工</p>',log=(...a)=>`<div class="log">${a.map(x=>`<div>${x}</div>`).join("")}</div>`;
+const bar=(name,go)=>`<div class="bar"><b>${name}</b><div class="ret" hidden><textarea aria-label="退回原因" placeholder="退回原因"></textarea></div><button class="go" type="button">${go}</button><button class="back" type="button">退回</button></div>`;
+const S=(title,at,took,body,now)=>({title,at,took,body,now});
+const req='<h2>需求文件 — dock-too-tall</h2><p>任務頁中欄的目錄按鈕，在等廠主決定的那一頁只露出上緣。原因不在按鈕：那一頁的底部固定列把工人問的整段題目都放進去，高度比畫面還高。</p><p class="dim">（下面是全文）</p>';
+const design='<h2>技術設計 — dock-too-tall</h2><h3>1. Overview</h3><p>等決定那一頁的底部固定列貼在底部，而工人問的整段題目也放在它裡面。題目一長（#2373 高 1587px），固定列比畫面高，整個中欄被蓋住，目錄按鈕也在下面。</p><p>這一筆做兩件事：</p><p>1. 等決定那一頁的固定列不再貼底，改回正常的文字流。題目跟著中欄捲。真正貼底的只剩補充說明、提示、三個按鈕。</p><p>2. 目錄按鈕從中欄左上角搬到右上角，選單往左下展開，層級高過所有貼底的列。</p><h3>2. Goals / Non-Goals</h3><p>固定列不比畫面高。題目完整。目錄按鈕整顆看得到、在右上角、不擋第一行字。三個按鈕還是固定在底部。</p><p class="dim">（下面是全文）</p>';
+const D={
+ design:{b:"設計：等你核准",why:"內容直接展開，核准與退回貼在同一步的底部。還沒決定，所以沒有「決定」那一步。",on:"設計",r:[
+  {n:1,span:"12-23 12:09 開始",sum:"已經 28 分",s:[S("待派工","12-23 12:09","58 秒",wait),S("執行紀錄","12-23 12:10","1 分 53 秒",log("載入　fac-spec","讀　specs/dock-too-tall/requirements.md","寫　specs/dock-too-tall/design.md")),S("設計","12-23 12:12","等你 26 分",design+bar("設計：待核准","核准"),1)]}]},
+ req:{b:"需求：決定過了",why:"決定過了才多一步「決定」，展開是你選了什麼、回了什麼。這裡不再出現設計的核准與退回，下面那塊「決定過的」也拿掉。",on:"需求",r:[
+  {n:1,span:"12-22 23:18 → 23:42",sum:"共 24 分 24 秒",s:[S("待派工","12-22 23:18","18 秒",wait),S("執行紀錄","12-22 23:18","1 分 7 秒",log("載入　fac-spec","讀　src/web/task/ActionDock.tsx","寫　specs/dock-too-tall/requirements.md")),S("需求","12-22 23:19","",req),S("決定","12-22 23:42","等了 23 分 4 秒",'<p><b>你退回了</b></p><blockquote>漏了內文驗收第 9 條：目錄按鈕搬到中欄右上角，選單往左下展開，不超出中欄右邊。Requirement 1 的「左上角」都改成右上角，畫面稿照右上角重畫。按鈕在右上角之後，不用在第一行上面空一行，拿掉「目錄按鈕上方留一列，第一行字往下」。驗收第 4 條照舊：1280 寬左右的畫面上，第一行字也不能被按鈕擋到。</blockquote>')]},
+  {n:2,span:"12-22 23:42 → 12-23 12:09",sum:"共 12 小時 26 分",s:[S("待派工","12-22 23:42","1 分 28 秒",wait),S("執行紀錄","12-22 23:44","39 秒",log("載入　fac-spec","改　specs/dock-too-tall/requirements.md","改　specs/dock-too-tall/ui/plan-a.html")),S("需求","12-22 23:44","",req),S("決定","12-23 12:09","等了 12 小時 24 分",'<p><b>你核准了</b><span class="dim">　在對話裡說的</span></p><blockquote>2468 requirements 核准</blockquote>')]}]},
+ auto:{b:"設計：自動核准",why:"派工自動核准的也有「決定」那一步，寫「自動核准」。",on:"設計",r:[
+  {n:1,span:"12-23 11:51 → 11:54",sum:"共 3 分 8 秒",s:[S("待派工","12-23 11:51","46 秒",wait),S("執行紀錄","12-23 11:52","2 分 6 秒",log("載入　fac-spec","寫　specs/task-verify-stepper/design.md")),S("設計","12-23 11:54","",'<h2>技術設計 — task-verify-stepper</h2><p class="dim">（全文）</p>'),S("決定","12-23 11:54","等了 35 秒","<p><b>自動核准</b></p>")]}]},
+ verify:{b:"驗證：等你合併",why:"審查與驗證照同一條規則：風險說明、證據展開，按鈕貼在同一步的底部。",on:"驗證",r:[
+  {n:2,span:"12-22 23:51 開始",sum:"",s:[S("待派工","12-22 23:51","20 秒",wait),S("執行紀錄","12-22 23:51","",log("載入　fac-verify","操作　滑到「開始」「判定不做」")),S("證據","12-22 23:55","等你",'<p class="dim">PR #2478　驗證的版本 23feac9　看 diff</p><h2>能按的按鈕滑上去是手指，停用的維持禁止符號。</h2><h3>為什麼做</h3><blockquote>1. 按鈕應該要是cursor pointer</blockquote><p style="margin-top:.9em">原本滑到按鈕上游標是箭頭。這一筆讓能按的按鈕變手指，不能按的不動。</p><p class="dim">（下面是縮圖與全文）</p>'+bar("看證據後合併","合併"),1)]}]},
+ load:{b:"讀取中",why:"骨架跟讀完的樣子同形：輪數一條、四步的圓點與標題、右邊的時間，最後一步展開成幾行字。",on:"設計"}};
+const N=[["分辨","完成"],["需求","已核准"],["畫面","已核准"],["設計","等你核准"],["任務","還沒寫"],["驗證",""]];
+const $=i=>document.getElementById(i);let sc="design";
+const sk=(w,c="")=>`<span class="sk ${c}" style="width:${w}"></span>`;
+const skel=()=>`<div class="loading" role="status" aria-label="讀取中"><div class="round">${sk("220px")}</div>${["54px","72px","36px","36px"].map((w,i)=>`<div class="step ${i==3?"last":""}">${sk("28px","dot")}<div class="t">${sk(w)}<span class="when">${sk("84px")}${sk("64px")}</span></div>${i==3?`<div class="body lines">${["42%","96%","91%","97%","63%","94%","78%"].map(x=>sk(x)).join("")}</div>`:""}</div>`).join("")}</div>`;
+const step=(s,l,o)=>`<section class="step ${s.now?"now":""} ${l?"last":""}"><span class="dot">${s.now?flag:ok}</span><button class="t" type="button" aria-expanded="${o}"><strong>${s.title}</strong><i></i><span class="when"><span>${s.at}</span><span>${s.took}</span></span></button><div class="body" ${o?"":"hidden"}>${s.body}</div></section>`;
+const draw=()=>{const d=D[sc];$("why").textContent=d.why;
+ $("nav").innerHTML=N.map(([a,b])=>`<p class="${a==d.on?"on":""}">${a}<small>${b}</small></p>`).join("");
+ $("m").innerHTML=d.r?d.r.map((r,k)=>`<div class="round"><b>第 ${r.n} 輪</b><span>${r.span}</span><span>${r.sum}</span></div>`+r.s.map((s,i)=>step(s,i==r.s.length-1,k==d.r.length-1&&i==r.s.length-1)).join("")).join(""):skel();
+ for(const b of $("scene").querySelectorAll("button"))b.setAttribute("aria-pressed",b.dataset.v==sc)};
+$("scene").insertAdjacentHTML("beforeend",Object.entries(D).map(([k,d])=>`<button type="button" data-v="${k}">${d.b}</button>`).join(""));
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.v){sc=b.dataset.v;draw()}
+ else if(b.classList.contains("t")){const o=b.getAttribute("aria-expanded")!="true";b.setAttribute("aria-expanded",o);b.nextElementSibling.hidden=!o}
+ else if(b.classList.contains("back")){b.parentNode.querySelector(".ret").hidden=false;b.textContent="送出退回"}});
+draw();
+}</script></body></html>
