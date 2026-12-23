@@ -110,6 +110,26 @@ function checkEvidenceImages(raw: unknown): { name: string; content: Buffer }[] 
   return out;
 }
 
+export const SEED_ACTION_FAIL = "預覽模擬的送出失敗";
+export const SEED_ACTION_SLOW_MS = 3000;
+
+// 預覽（seed 模式）造動作結果：網址的 seed-action=ok｜fail｜slow。
+// 只在 seed 模式掛上；GitHub 模式不呼叫它，連網址都不看。ok 與 slow 不送任何事件。
+// 沒帶或認不得就放行，照現在的路。
+export function seedActionGate(source: "github" | "seed") {
+  return async (c: Context, next: () => Promise<void>): Promise<Response | void> => {
+    if (source !== "seed" || c.req.method !== "POST") return next();
+    const want = new URL(c.req.url).searchParams.get("seed-action");
+    if (want === "ok") return c.json({ ok: true } satisfies EventResult);
+    if (want === "fail") return c.json(fail(SEED_ACTION_FAIL));
+    if (want === "slow") {
+      await new Promise((r) => setTimeout(r, SEED_ACTION_SLOW_MS));
+      return c.json({ ok: true } satisfies EventResult);
+    }
+    return next();
+  };
+}
+
 export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   // 先檢查憑證，再讀請求。沒有憑證時一律不碰 GitHub。
   const route = (path: string, run: (c: Context, body: Record<string, unknown>, events: EventContext) => Promise<EventResult>) =>

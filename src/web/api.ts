@@ -143,6 +143,17 @@ export interface SendOptions {
   fetch?: typeof fetch;
   // 送出中的開關。送出前 true，結束後 false。
   onPending?: (pending: boolean) => void;
+  // 頁面網址的 search。測試注入；沒給就讀 window.location.search。
+  search?: string;
+}
+
+const SEED_ACTION_VALUES = ["ok", "fail", "slow"];
+
+// 預覽造動作結果：頁面網址的 seed-action 只放行三個值，原樣帶給請求。server 只在 seed 模式才看。
+function withSeedAction(path: string, search: string): string {
+  const v = new URLSearchParams(search).get("seed-action");
+  if (v === null || !SEED_ACTION_VALUES.includes(v)) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}seed-action=${v}`;
 }
 
 function isResult(x: unknown): x is EventResult {
@@ -158,7 +169,8 @@ export async function sendAction(path: string, body: unknown, opts: SendOptions 
   const doFetch = opts.fetch ?? fetch;
   opts.onPending?.(true);
   try {
-    const res = await doFetch(path, {
+    const search = opts.search ?? (typeof window === "undefined" ? "" : window.location.search);
+    const res = await doFetch(withSeedAction(path, search), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

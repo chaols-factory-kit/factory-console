@@ -2,8 +2,9 @@
 
 順序：G 與 A 先，互不等。B 等 G 與 A（證據要用 G 的情境）。C、D 等 A。E 等 G、A、B、C（用 C 的 `ActionButton`）。F1 等 G、A、B、C、D、E。F2 等 F1。
 
-- [ ] 1. G. 預覽造動作結果
-- [ ] 1.1 預覽用的 `seed-action` 參數
+- [x] 1. G. 預覽造動作結果
+- [x] 1.1 預覽用的 `seed-action` 參數
+  - _偏離原計畫：規格寫在 `route()` 與 `dispatch.ts` 各自讀 `seed-action`，實際做成 `actions.ts` 匯出一個 `seedActionGate`，`app.ts` 用一個中介層掛在所有送出路由之前（含跑派工），所以 `route()` 與 `dispatch.ts` 沒改。行為相同，只讀一處，GitHub 模式不掛。_
   - 只在 seed 模式，`src/server/routes/actions.ts` 的 `route()`、`src/server/routes/dispatch.ts` 與 `src/server/app.ts` 讀請求網址的 `seed-action`。GitHub 模式連看都不看
   - `ok`：回成功，不送任何事件。`fail`：回失敗，原因寫「預覽模擬的送出失敗」。`slow`：等 3 秒再回成功。沒帶或認不得：照現在
   - `src/web/api.ts` 的 `sendAction` 在頁面網址有 `seed-action` 時，原樣加到請求網址上

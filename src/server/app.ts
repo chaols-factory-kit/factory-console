@@ -17,7 +17,7 @@ import type { ReadTail } from "./runs/run-logs.ts";
 import type { EventContext } from "./events/context.ts";
 import { registerDispatchRoutes } from "./routes/dispatch.ts";
 import { createPlaywrightScreenshotter, type Screenshotter } from "./annotate/screenshot.ts";
-import { ACTION_ROUTES, NO_CREDENTIAL, registerActionRoutes } from "./routes/actions.ts";
+import { ACTION_ROUTES, NO_CREDENTIAL, registerActionRoutes, seedActionGate } from "./routes/actions.ts";
 import type { Console, StandingRuns } from "../shared/model.ts";
 import { registerLoadRoutes } from "./routes/load.ts";
 import { registerSettingsLoadRoutes } from "./routes/settings-load.ts";
@@ -317,6 +317,8 @@ export function createApp(opts: AppOptions): Hono {
     now: () => (opts.now ? opts.now() : new Date().toISOString()),
     ...(opts.reports ? { dirs: opts.reports } : {}),
   });
+  // 預覽造動作結果。只在 seed 模式有作用，要在所有送出路由（含跑派工）之前。
+  app.use("/api/*", seedActionGate(opts.source));
   registerActionRoutes(app, {
     events: opts.events,
     reader: opts.reader,
