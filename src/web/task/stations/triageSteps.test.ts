@@ -158,8 +158,16 @@ describe("triageSteps", () => {
       events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z")],
     });
     const r = triageSteps(t, []);
+    const at = Date.parse("2026-12-01T00:00:00Z");
     expect(r.rounds[0]?.steps).toEqual([
-      { key: "1-待派工", title: "待派工", state: "current", from: Date.parse("2026-12-01T00:00:00Z"), to: Number.POSITIVE_INFINITY },
+      {
+        key: "1-待派工",
+        title: "待派工",
+        state: "current",
+        from: at,
+        to: Number.POSITIVE_INFINITY,
+        time: { at, note: { prefix: "已等", since: at } },
+      },
     ]);
   });
 
@@ -185,6 +193,48 @@ describe("triageSteps", () => {
       comments: [comment(QUESTION, "2026-12-01T01:00:00Z")],
     });
     expect(triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]).rounds[0]?.steps.at(-1)).toMatchObject({ key: "1-問題", title: "問題", state: "current" });
+  });
+
+  it("時間：有的步驟有開始時間與經過多久，輪的時間行從開頭到最後", () => {
+    const t = task({
+      events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z"), ev("fac-triage", "unlabeled", "2026-12-01T01:00:00Z")],
+      comments: [comment(ROUTE, "2026-12-01T01:00:00Z")],
+    });
+    const r = triageSteps(t, [{ ...row(1, "2026-12-01T00:10:00Z"), duration_ms: 67_000 }]);
+    const [wait, run, route] = r.rounds[0]?.steps ?? [];
+    const at0 = Date.parse("2026-12-01T00:00:00Z");
+    const at1 = Date.parse("2026-12-01T00:10:00Z");
+    expect(wait?.time).toEqual({ at: at0, note: { prefix: "", ms: 600_000 } });
+    expect(run?.time).toEqual({ at: at1, note: { prefix: "", ms: 67_000 } });
+    expect(route?.time).toEqual({ at: Date.parse("2026-12-01T01:00:00Z"), note: null });
+    expect(r.rounds[0]?.time).toEqual({ from: at0, to: Date.parse("2026-12-01T01:00:00Z"), running: false });
+  });
+
+  it("時間：正在跑的執行紀錄隨時鐘走，輪還沒結束", () => {
+    const t = task({
+      labels: ["fac-triage"],
+      place: { box: "分辨", state: "running", since: null },
+      events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z")],
+    });
+    const r = triageSteps(t, [row(1, "2026-12-01T00:10:00Z", null)]);
+    const at1 = Date.parse("2026-12-01T00:10:00Z");
+    expect(r.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.time).toEqual({ at: at1, note: { prefix: "已經", since: at1 } });
+    expect(r.rounds[0]?.time.running).toBe(true);
+  });
+
+  it("時間：讀不到的時間空著。失敗又沒有 duration_ms 的輪列只有開始時間；第 1 輪讀不到開頭，輪的時間行空著", () => {
+    const t = task({
+      labels: ["fac-triage"],
+      place: { box: "分辨", state: "queued", since: null },
+      events: [],
+      comments: [comment("隨便", "2026-12-01T00:20:00Z")],
+    });
+    const r = triageSteps(t, [row(1, "2026-12-01T00:10:00Z", "failure")]);
+    const run = r.rounds[0]?.steps.find((s) => s.title === "執行紀錄");
+    expect(run?.time).toEqual({ at: Date.parse("2026-12-01T00:10:00Z"), note: null });
+    const wait = r.rounds[0]?.steps.find((s) => s.title === "待派工");
+    expect(wait).toBeUndefined();
+    expect(r.rounds[0]?.time.from).toBeNull();
   });
 
   it("沒有分辨站資料：空的輪", () => {

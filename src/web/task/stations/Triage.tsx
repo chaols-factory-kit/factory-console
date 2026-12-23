@@ -209,7 +209,7 @@ function AnsweredQuestion({ task, step }: { task: Task; step: TriageStep }): Rea
 }
 
 function stepSpec(task: Task, share: RunShare | null, rows: RunRow[], waiting: boolean, step: TriageStep): StepSpec {
-  const base = { key: step.key, title: step.title, state: step.state };
+  const base = { key: step.key, title: step.title, state: step.state, time: step.time };
   const row = rows.at(-1) ?? null;
   switch (step.title) {
     case "待開工": {
@@ -297,6 +297,7 @@ export function Triage({ task, share = null, waiting = true }: { task: Task; sha
   const { rounds } = useMemo(() => triageSteps(task, rows), [task, rows]);
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
+    time: r.time,
     steps: r.steps.map((s) => {
       // 這一輪的輪列：只有這一輪的時間範圍內的。
       const mine = rows.filter((row) => {

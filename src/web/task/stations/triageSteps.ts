@@ -1,6 +1,8 @@
 import type { Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import { classifyComment } from "../../actions/decision.ts";
+import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
+import { known, roundTime, runEnd, runTime, sinceTime, spanTime } from "./stepClock.ts";
 
 // 分辨站的輪與步驟。純函式，不碰網路。（specs/middle-stepper/design.md 6.2）
 
@@ -17,11 +19,14 @@ export interface TriageStep {
   to: number;
   // 執行紀錄那一步才有：這一輪最後一次起工人的輪號。這一輪沒有輪列（正在跑、輪列還沒讀到）是 null。
   runN?: number | null;
+  // 開始時間與經過多久。讀不到的格是 null。
+  time: StepTime;
 }
 
 export interface TriageRound {
   n: number;
   steps: TriageStep[];
+  time: RoundTime;
 }
 
 export interface TriageSteps {
@@ -99,7 +104,15 @@ export function triageSteps(task: Task, rows: RunRow[]): TriageSteps {
 
   // 還停在先放著，而且還沒有任何一輪。
   if (starts.length === 0 && parkedAt !== null) {
-    return { rounds: [{ n: 1, steps: [{ key: "1-待開工", title: "待開工", state: "current", from: parkedAt, to: Number.POSITIVE_INFINITY }] }], note };
+    const parkedStep: TriageStep = {
+      key: "1-待開工",
+      title: "待開工",
+      state: "current",
+      from: parkedAt,
+      to: Number.POSITIVE_INFINITY,
+      time: sinceTime(parkedAt, "已放著"),
+    };
+    return { rounds: [{ n: 1, steps: [parkedStep], time: roundTime(parkedAt, [], true) }], note };
   }
 
   starts.forEach((start, i) => {
@@ -113,14 +126,19 @@ export function triageSteps(task: Task, rows: RunRow[]): TriageSteps {
     const left = !asked && (unlabeled || !isLast || !here);
     const roundRows = mine.filter((m) => m.t >= start && m.t < next).map((m) => m.row);
     const steps: TriageStep[] = [];
-    const push = (title: TriageStepTitle, state: "done" | "current", extra: { runN?: number | null; keySuffix?: string } = {}): void => {
+    const push = (
+      title: TriageStepTitle,
+      state: "done" | "current",
+      time: StepTime,
+      extra: { runN?: number | null; keySuffix?: string } = {},
+    ): void => {
       const parked = title === "待開工" && parkedAt !== null;
       const { keySuffix = "", ...rest } = extra;
-      steps.push({ key: `${n}-${title}${keySuffix}`, title, state, from: parked ? parkedAt : start, to: parked ? start : next, ...rest });
+      steps.push({ key: `${n}-${title}${keySuffix}`, title, state, from: parked ? parkedAt : start, to: parked ? start : next, time, ...rest });
     };
 
     if (n === 1 && parkedAt !== null) {
-      push("待開工", "done");
+      push("待開工", "done", spanTime(parkedAt, known(start)));
     }
 
     // 待派工：這一輪沒有起過工人（目前在等），或貼上之後到第一次起工人之間有時間差。
@@ -131,25 +149,33 @@ export function triageSteps(task: Task, rows: RunRow[]): TriageSteps {
       isLast && here && !running && !asked && (task.waiting_note?.code === "worker-failed" || latest?.result === "failure");
     // 現在在分辨站、沒在跑、也沒失敗：一定有目前這一步「待派工」。
     const waitingNow = isLast && here && !running && !asked && !left && !failed;
-    if (waitingNow && roundRows.length === 0) push("待派工", "current");
-    else if (gap) push("待派工", "done");
+    if (waitingNow && roundRows.length === 0) push("待派工", "current", sinceTime(known(start), "已等"));
+    else if (gap) push("待派工", "done", spanTime(known(start), firstRun?.t ?? null));
 
     // 執行紀錄：這一輪有輪列，或現在正在跑。
     if (roundRows.length > 0 || (isLast && (running || failed))) {
-      push("執行紀錄", isLast && (running || failed) ? "current" : "done", { runN: latest?.n ?? null });
+      push("執行紀錄", isLast && (running || failed) ? "current" : "done", runTime(latest, isLast && running), { runN: latest?.n ?? null });
     }
     // 跑過了、現在又在等派工（例如退回再來）：待派工排在執行紀錄後面。
-    if (waitingNow && roundRows.length > 0) push("待派工", "current", { keySuffix: gap ? "-再等" : "" });
+    if (waitingNow && roundRows.length > 0) push("待派工", "current", sinceTime(runEnd(latest), "已等"), { keySuffix: gap ? "-再等" : "" });
 
+    const inRoundComments = comments.filter((c) => c.t >= start && c.t < next);
     if (asked) {
       const stillAsking = isLast && ASK.some((l) => labels.includes(l));
-      push("問題", stillAsking ? "current" : "done");
+      const askedAt = inRoundComments.filter((c) => classifyComment(c.body) === "question").at(-1)?.t ?? null;
+      push("問題", stillAsking ? "current" : "done", stillAsking ? sinceTime(askedAt, "等你") : { at: askedAt, note: null });
     } else if (left) {
-      const hasRoute = comments.some((c) => c.t >= start && c.t < next && classifyComment(c.body) === "route");
-      if (hasRoute) push("路線說明", "done");
+      const routeAt = inRoundComments.filter((c) => classifyComment(c.body) === "route").at(-1)?.t ?? null;
+      if (routeAt !== null) push("路線說明", "done", { at: routeAt, note: null });
     }
 
-    rounds.push({ n, steps });
+    const stamps = [
+      Number.isFinite(next) ? next : null,
+      ...roundRows.map((r) => runEnd(r)),
+      ...inRoundComments.map((c) => c.t),
+      ...inRound.map((e) => e.t),
+    ];
+    rounds.push({ n, steps, time: roundTime(start, stamps, steps.some((s) => s.state === "current")) });
   });
 
   return { rounds, note };

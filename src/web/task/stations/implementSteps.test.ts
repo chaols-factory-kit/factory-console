@@ -55,6 +55,26 @@ const TWO_ROUNDS = [
 const TWO_ROWS = [row(1, "2026-12-01T00:10:00Z"), row(2, "2026-12-02T00:10:00Z")];
 
 describe("implementSteps", () => {
+  it("時間：待派工、執行紀錄、PR、退回原因各有開始時間；第 2 輪的輪時間從它的開頭起", () => {
+    const t = task({ events: TWO_ROUNDS, comments: [comment(RETURNED, "2026-12-01T23:59:00Z")], pulls: [10] });
+    const r = implementSteps(t, [{ ...row(1, "2026-12-01T00:10:00Z"), duration_ms: 90_000 }, row(2, "2026-12-02T00:10:00Z")]);
+    const [wait, run, pr] = r.rounds[0]?.steps ?? [];
+    expect(wait?.time).toEqual({ at: Date.parse("2026-12-01T00:00:00Z"), note: { prefix: "", ms: 600_000 } });
+    expect(run?.time).toEqual({ at: Date.parse("2026-12-01T00:10:00Z"), note: { prefix: "", ms: 90_000 } });
+    expect(pr?.time).toEqual({ at: Date.parse("2026-12-01T01:00:00Z"), note: null });
+    expect(r.rounds[1]?.steps[0]?.time).toEqual({ at: Date.parse("2026-12-01T23:59:00Z"), note: null });
+    expect(r.rounds[1]?.time.from).toBe(Date.parse("2026-12-02T00:00:00Z"));
+    expect(r.rounds[0]?.time).toMatchObject({ from: Date.parse("2026-12-01T00:00:00Z"), running: false });
+  });
+
+  it("時間：沒有任何標籤事件時，開始時間與經過多久都空著，輪的時間行也空著", () => {
+    const t = task({ place: { box: "實作", state: "queued", since: null } });
+    const r = implementSteps(t, [row(1, "2026-12-01T00:10:00Z", "failure")]);
+    const run = r.rounds[0]?.steps.find((s) => s.title === "執行紀錄");
+    expect(run?.time).toEqual({ at: Date.parse("2026-12-01T00:10:00Z"), note: null });
+    expect(r.rounds[0]?.time.from).toBeNull();
+  });
+
   it("#2470：第 1 輪是待派工、執行紀錄、PR，第 2 輪是退回原因、待派工、執行紀錄、PR", () => {
     const t = task({ events: TWO_ROUNDS, comments: [comment(RETURNED, "2026-12-01T23:59:00Z")], pulls: [10] });
     const r = implementSteps(t, TWO_ROWS);
