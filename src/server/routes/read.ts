@@ -28,7 +28,7 @@ import { isValidFeature, listSpecs, readSpec } from "../specs/specs.ts";
 import { isVersionFile, loadSpecVersions } from "../specs/versions.ts";
 import type { SpecVersionsResponse } from "../../shared/model.ts";
 import type { UpdateLogItem, UpdateLogResponse } from "../../shared/update-log.ts";
-import { isRecording, isSkipped, latestRound, posterFor } from "../evidence/layout.ts";
+import { isRecording, isSkipped, latestRound, posterFor, roundOf } from "../evidence/layout.ts";
 import { composeUpdateLog, evidencePullNumbers } from "../update-log/update-log.ts";
 import { createSeedRefreshing } from "../update-log/seed-refreshing.ts";
 import { createUpdateLogSnapshot, type UpdateLogStore } from "../update-log/snapshot.ts";
@@ -257,9 +257,10 @@ const EVIDENCE_KIND: Record<string, "image" | "video"> = {
 
 // 證據區要畫的檔案：用放法規則取最新一輪，留 shots/、run1/ 底下的圖片與錄影，以及方案圖（plan-*.png）。
 // run1/ 子資料夾裡的圖只留 -diff.png。-diff.png 排最前，其餘照名稱。
-export function toEvidenceIndex(files: EvidenceFile[]): EvidenceIndexResponse {
+// 給了 commit 就只取那一輪（對不上是空），其餘規則相同。
+export function toEvidenceIndex(files: EvidenceFile[], commit?: string): EvidenceIndexResponse {
   const out: EvidenceIndexResponse["files"] = [];
-  const round = latestRound(files).files;
+  const round = (commit === undefined ? latestRound(files) : roundOf(files, commit)).files;
   for (const { file, rel } of round) {
     if (isSkipped(rel)) continue;
     const base = rel[rel.length - 1] ?? "";
@@ -577,8 +578,11 @@ export function registerReadRoutes(
   app.get("/api/pulls/:number/evidence-index", async (c) => {
     if (!/^\d+$/.test(c.req.param("number"))) return c.text("PR 編號不合法", 400);
     if (!reader) return c.json({ files: [] } satisfies EvidenceIndexResponse);
+    const commit = c.req.query("commit");
+    if (commit !== undefined && !/^[0-9a-f]{7,40}$/i.test(commit)) return c.text("commit 不合法", 400);
     try {
-      return c.json(toEvidenceIndex(await reader.listEvidence(Number(c.req.param("number")))));
+      const n = Number(c.req.param("number"));
+      return c.json(toEvidenceIndex(await reader.listEvidence(n, commit), commit));
     } catch {
       // 訊息不帶原始錯誤：它可能含本機路徑（Requirement 2.4）。
       return c.text("讀取失敗：證據檔列表讀不到", 502);

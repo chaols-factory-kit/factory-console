@@ -1,0 +1,58 @@
+{
+  "issue": 2327,
+  "account": "factory-account",
+  "labels": ["fac-kind-bug", "fac-sev-normal"],
+  "state": "closed",
+  "timeline": [
+    { "type": "labeled", "label": "fac-needs-decision", "at": "2026-12-21T17:04:52Z", "actor": "owner" },
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-21T17:14:19Z", "actor": "owner" },
+    { "type": "unlabeled", "label": "fac-needs-decision", "at": "2026-12-21T17:14:19Z", "actor": "owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-21T17:34:43Z", "actor": "factory-account" },
+    { "type": "labeled", "label": "fac-needs-spec", "at": "2026-12-21T17:34:43Z", "actor": "factory-account" },
+    { "type": "labeled", "label": "fac-kind-bug", "at": "2026-12-21T17:34:43Z", "actor": "factory-account" },
+    { "type": "labeled", "label": "fac-sev-normal", "at": "2026-12-21T17:34:43Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）路線說明", "at": "2026-12-21T17:34:46Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）規格留言一", "at": "2026-12-21T17:36:39Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）規格留言二", "at": "2026-12-21T17:36:40Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）規格留言三", "at": "2026-12-21T17:37:09Z", "actor": "factory-account" },
+    { "type": "commented", "body": "（去識別）收尾留言", "at": "2026-12-22T07:34:06Z", "actor": "factory-account" },
+    { "type": "unlabeled", "label": "fac-needs-spec", "at": "2026-12-22T07:34:09Z", "actor": "factory-account" },
+    { "type": "closed", "at": "2026-12-22T07:34:12Z", "actor": "factory-account" }
+  ],
+  "rounds": {
+    "分辨": [
+      {
+        "id": "20261222-013427-fac-triage-2327.json",
+        "started_at": "2026-12-21T17:34:30.461Z",
+        "duration_ms": 18703,
+        "tools": [
+          { "name": "Bash", "input": "gh issue comment 2327 --body-file .factory/tmp/route-2327.md", "started_at": "2026-12-21T17:34:42.442Z", "denied": false, "failed": false }
+        ]
+      }
+    ],
+    "規格": [
+      {
+        "id": "20261222-013533-fac-spec-2327.json",
+        "started_at": "2026-12-21T17:35:35.860Z",
+        "duration_ms": 68462,
+        "tools": [
+          { "name": "Bash", "input": "gh issue comment 2327 --body-file .factory/tmp/comment-2327.md", "started_at": "2026-12-21T17:36:38.669Z", "denied": false, "failed": false }
+        ]
+      },
+      {
+        "id": "20261222-013714-fac-spec-2327.json",
+        "started_at": "2026-12-21T17:37:16.773Z",
+        "duration_ms": 155668,
+        "tools": []
+      },
+      {
+        "id": "20261222-153328-fac-spec-2327.json",
+        "started_at": "2026-12-22T07:33:31.850Z",
+        "duration_ms": 44760,
+        "tools": [
+          { "name": "Bash", "input": "gh issue comment 2327 --body-file .factory/tmp/close-2327.md", "started_at": "2026-12-22T07:34:05.429Z", "denied": false, "failed": false }
+        ]
+      }
+    ]
+  }
+}

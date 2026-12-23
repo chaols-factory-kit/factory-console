@@ -92,6 +92,49 @@ describe("GET /api/pulls/:number/evidence-index", () => {
     expect(called).toBe(0);
   });
 
+  it("commit 合法：只回該輪，並把 commit 傳給來源", async () => {
+    const seen: (string | undefined)[] = [];
+    const m = (name: string, mtime: number) => ({ name, size: 1, mtime });
+    const app = make(async (_n, commit) => {
+      seen.push(commit);
+      return [m("aaaaaaa/shots/old.png", 1), m("bbbbbbb/shots/new.png", 9)];
+    });
+    const body = (await (await get(app, "/api/pulls/5/evidence-index?commit=aaaaaaa")).json()) as {
+      files: { name: string }[];
+    };
+    expect(body.files.map((x) => x.name)).toEqual(["aaaaaaa/shots/old.png"]);
+    expect(seen).toEqual(["aaaaaaa"]);
+  });
+
+  it("commit 不合法回 400，來源沒被呼叫", async () => {
+    let called = 0;
+    const app = make(async () => {
+      called++;
+      return [];
+    });
+    for (const bad of ["zzz", "abcdef", "a".repeat(41), "../x"]) {
+      expect((await get(app, `/api/pulls/5/evidence-index?commit=${bad}`)).status).toBe(400);
+    }
+    expect(called).toBe(0);
+  });
+
+  it("沒有那個資料夾回空的 files", async () => {
+    const app = make(async () => [{ name: "bbbbbbb/shots/new.png", size: 1, mtime: 1 }]);
+    const res = await get(app, "/api/pulls/5/evidence-index?commit=ccccccc");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ files: [] });
+  });
+
+  it("沒帶 commit 時來源收到 undefined", async () => {
+    const seen: (string | undefined)[] = [];
+    const app = make(async (_n, commit) => {
+      seen.push(commit);
+      return [];
+    });
+    await get(app, "/api/pulls/5/evidence-index");
+    expect(seen).toEqual([undefined]);
+  });
+
   it("讀取失敗回 502，訊息不含路徑", async () => {
     const app = make(async () => {
       throw new Error("EACCES: /home/someone/secret/.factory/evidence/pr-5");
