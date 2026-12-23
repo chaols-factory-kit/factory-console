@@ -385,7 +385,7 @@ describe("seed-verify", () => {
   const ADDED_RUNNING_LOG = [2391, 2392, 2393];
   // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
   const ADDED_STEPPER_BACK = [9114, 9115];
-  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, ...ADDED_BBW_DECIDE]; // 待決定
+  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, ...ADDED_BBW_DECIDE]; // 待決定
   // #211–#219 是 gate-related-tasks 補的關聯任務：帶 fac-ready 的在實作框。
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
   // #251–#257 是 layout-overflow-fix 補的極端資料：全在實作框，讓同一站超過 30 筆。

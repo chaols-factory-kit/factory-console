@@ -1,13 +1,14 @@
 # 實作任務 — dock-too-tall
 
-- [ ] 1. 長題目的預覽情境
-- [ ] 1.1 初始資料加一筆題目很多的待裁決任務
+- [x] 1. 長題目的預覽情境
+- [x] 1.1 初始資料加一筆題目很多的待裁決任務
+  - _偏離原計畫：規格說題目放內文。但畫面讀題目是看工人停下來問的那則留言（「## 要廠主決定」），內文不會被讀成題目。所以 30 題放在 #9140 的那則留言，內文只有一句說明。測試也讀那則留言。另外 `seed/poll/clear.json`、`routes.tasks.test.ts` 的等廠主清單、`seed-verify.test.mjs` 的待決定清單各補了 9140，不然既有測試會紅_
   - `seed/issues.json` 加一筆：開著、帶 `fac-needs-decision`、沒有 `parked`。編號挑沒用過的 9 開頭編號
   - 內文照現有待裁決的格式（`### 問題 N`，每題一張選項表與一行建議），共 30 題，其中一題選項很長、一題字很長
   - 可觀察完成狀態：`npm run seed:verify` 過；測試讀 `seed/` 看得到這一筆帶 `fac-needs-decision`、沒有 `parked`，內文有 30 個 `### 問題`；現有比對筆數的測試照樣綠（不寫死筆數）
   - _Requirements: 2.1, 2.2, 2.3, 3.1_
   - _Boundary: 長題目的預覽情境_
-- [ ] 1.2 登記預覽情境
+- [x] 1.2 登記預覽情境
   - 改 `.factory/contract.json` 的 `preview.scenarios`，加 `{ name: "待決定：題目很長", how, from: "specs/dock-too-tall/" }`，`how` 照 design 第 6 節第 1 塊
   - 可觀察完成狀態：`contract.json` 的 `preview.scenarios` 有名為「待決定：題目很長」的一條，`how` 寫的編號就是 1.1 加的那一筆；合約宣告的檢查（若有）仍綠
   - _Requirements: 2.1_
