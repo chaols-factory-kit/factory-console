@@ -21,7 +21,9 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
-import { DecidedBlock } from "./stations/DecidedBlock.tsx";
+import { newSpecVersionsCache, type SpecVersionsCache } from "./stations/useSpecVersions.ts";
+import { RevealContext } from "./stepper/RevealContext.ts";
+import { StepperSkel } from "./stepper/StepperSkel.tsx";
 import { Ask } from "./Ask.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
@@ -56,13 +58,12 @@ import { FailedRunLink } from "./run/FailedRunLink.tsx";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
-// 整頁還沒讀到：標題一條膠囊、內容兩塊長方形。外層只有這一個 role="status"。
+// 整頁還沒讀到：標題一條膠囊、內容是照 stepper 排的骨架。role="status" 只在 StepperSkel 上，這裡不再包一層。
 function TaskPageSkel(): ReactNode {
   return (
-    <div role="status" aria-label="讀取中">
+    <div>
       <Skel shape="pill" w="40%" h="1.2em" />
-      <Skel w="100%" h="4em" />
-      <Skel w="100%" h="8em" />
+      <StepperSkel />
     </div>
   );
 }
@@ -230,6 +231,9 @@ function TaskPageBody({
   const queueCache = useRef<Held | null>(null);
   // PR 細節的讀取結果：切走再切回「實作」不重讀。
   const detailCache = useRef<HeldDetail | null>(null);
+  // 規格歷史的讀取結果：一個任務一份，切站再切回不重讀。換任務整頁重掛，跟著丟。
+  const versionsCache = useRef<SpecVersionsCache | null>(null);
+  versionsCache.current ??= newSpecVersionsCache();
   const inDrawer = useTaskNav().inDrawer;
   const task = listed;
   // 輪清單與正在跑的那一輪，任務頁讀一次，中間各站共用。不依賴右欄。
@@ -304,7 +308,13 @@ function TaskPageBody({
   const back = backRef.current ?? { href: stepHref(task.number), label: stationOfKey(current) };
 
   // 右欄點一筆決定：記下要捲的那一筆，站換好之後找得到就捲過去並標示。
+  // reveal：要中欄展開的那一步（Stepper 讀）。找不到那一步時設起來，展開之後再找一次。
   const [jump, setJump] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<string | null>(null);
+  const jumpTo = (key: string): void => {
+    setReveal(null);
+    setJump(key);
+  };
   useEffect(() => {
     if (jump === null) return;
     const scope = scopeRef.current;
@@ -313,13 +323,19 @@ function TaskPageBody({
       hit.scrollIntoView({ block: "center" });
       hit.setAttribute("data-flash", "");
       hit.addEventListener("animationend", () => hit.removeAttribute("data-flash"), { once: true });
+      setReveal(jump);
       setJump(null);
       return;
     }
-    // 找不到：已經在那一筆所屬的站就是它不存在，清掉；否則等下一次換站。
+    // 找不到：已經在那一筆所屬的站，先設 reveal 讓那一步展開，下一次再找；
+    // 設過了還找不到，就是它不存在，清掉。不在那一站就等下一次換站。
     const decision = (task.decisions ?? []).find((d) => decisionKey(task, d) === jump);
-    if (decision === undefined || decision.station === selectedStation) setJump(null);
-  }, [jump, selected, selectedStation, task]);
+    if (decision === undefined) setJump(null);
+    else if (decision.station === selectedStation) {
+      if (reveal === jump) setJump(null);
+      else setReveal(jump);
+    }
+  }, [jump, reveal, selected, selectedStation, task]);
 
   const select = (key: StepKey): void => {
     // 現在在規格：點它預設開的那一份，等於點現在的站。
@@ -341,7 +357,7 @@ function TaskPageBody({
       queueCache={queueCache}
       repo={repo}
       history={taskHistory}
-      onJump={setJump}
+      onJump={jumpTo}
     />
   );
 
@@ -358,6 +374,7 @@ function TaskPageBody({
           </ColumnBusyScope>
           <ColumnBusyScope name="col-middle">
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+            <RevealContext.Provider value={reveal}>
             {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {history ? (
               <HistoryPage number={task.number} history={taskHistory} back={back} />
@@ -398,11 +415,13 @@ function TaskPageBody({
                 glossary={glossary}
                 queueCache={queueCache}
                 detailCache={detailCache}
+                versionsCache={versionsCache.current}
                 byChildren={stations.find((s) => s.key === selectedStation)?.byChildren === true}
                 now={now}
               />
               </>
             )}
+            </RevealContext.Provider>
           </ReadingScope>
           </ColumnBusyScope>
           <ColumnBusyScope name="col-right">
@@ -437,6 +456,7 @@ function Panel({
   glossary,
   queueCache,
   detailCache,
+  versionsCache,
   byChildren,
   now,
 }: {
@@ -458,6 +478,7 @@ function Panel({
   glossary: GlossaryState;
   queueCache: React.MutableRefObject<Held | null>;
   detailCache: PullDetailCache;
+  versionsCache: SpecVersionsCache;
 }): ReactNode {
   if ((task as { line?: Task["line"] }).line == null) return <Removed />;
   if (byChildren) {
@@ -465,7 +486,6 @@ function Panel({
     return (
       <>
         <SubtaskList children={childNumbers} tasks={tasks} relations={relations} now={now} />
-        <DecidedBlock task={task} station={station} />
         {station === waitingStation ? (
           <div className="station-decide" data-part="decide">
             <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} />
@@ -493,7 +513,6 @@ function Panel({
       <>
         {waitingHere && !triageOwns ? <Ask task={task} /> : null}
         {body}
-        <DecidedBlock task={task} station={station} />
         {waitingHere && !triageOwns ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null}
       </>
     );
@@ -503,32 +522,12 @@ function Panel({
   if (station === "spec") {
     return (
       <>
-        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} writing={writing} share={share} />
-        <DecidedBlock task={task} station={station} />
+        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} writing={writing} share={share} versionsCache={versionsCache} />
         {dock}
       </>
     );
   }
-  if (station === "review") {
-    return (
-      <>
-        <Review task={task} repo={repo} share={share} parent={parent} />
-        <DecidedBlock task={task} station={station} />
-      </>
-    );
-  }
-  if (station === "verify") {
-    return (
-      <>
-        <Verify task={task} repo={repo} share={share} parent={parent} />
-        <DecidedBlock task={task} station={station} />
-      </>
-    );
-  }
-  return (
-    <>
-      <DecidedBlock task={task} station={station} />
-      {dock}
-    </>
-  );
+  if (station === "review") return <Review task={task} repo={repo} share={share} parent={parent} />;
+  if (station === "verify") return <Verify task={task} repo={repo} share={share} parent={parent} />;
+  return <>{dock}</>;
 }

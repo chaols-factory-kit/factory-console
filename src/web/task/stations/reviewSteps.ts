@@ -1,5 +1,5 @@
 import { effective, REVIEW_GATE } from "../../../shared/effective.ts";
-import type { GateSettings, PullRequest, PullRound, Task } from "../../../shared/model.ts";
+import type { Decision, GateSettings, PullRequest, PullRound, Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
 import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
@@ -26,6 +26,8 @@ export interface ReviewStep {
   waiting?: boolean;
   // 決定那一步：關卡設定不是停，自動核准。
   auto?: boolean;
+  // 決定那一步：廠主的那一筆決定。右欄跳轉靠它找到這一步。
+  decision?: Decision;
   time?: StepTime;
 }
 
@@ -166,14 +168,14 @@ export function reviewSteps(
     let decideAt: number | null = null;
     let waiting = false;
     let auto = false;
-    let decided: { at: number } | null = null;
+    let decided: { at: number; d: (typeof decisions)[number] } | null = null;
     if (isLast && span.note !== null) {
       const noteT = span.note.t;
       const mineDecision = decisions
         .map((d) => ({ d, at: ms(d.at) }))
         .filter((x): x is { d: (typeof decisions)[number]; at: number } => x.at !== null && x.at >= noteT)
         .at(-1);
-      if (mineDecision !== undefined) decided = { at: mineDecision.at };
+      if (mineDecision !== undefined) decided = { at: mineDecision.at, d: mineDecision.d };
       else if (task.place?.box === "審查關卡" && !gateAuto) waiting = true;
       else if (gateAuto) auto = true;
       decideAt = decided?.at ?? (auto ? noteT : null);
@@ -189,7 +191,7 @@ export function reviewSteps(
     }
     if (isLast && span.note !== null) {
       if (decided !== null) {
-        push("決定", "done", { time: { at: decided.at, note: { prefix: "等了", ms: Math.max(0, decided.at - span.note.t) } } });
+        push("決定", "done", { decision: decided.d, time: { at: decided.at, note: { prefix: "等了", ms: Math.max(0, decided.at - span.note.t) } } });
       } else if (auto) {
         push("決定", "done", { auto: true, time: { at: span.note.t, note: null } });
       }
