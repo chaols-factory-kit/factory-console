@@ -1,7 +1,7 @@
 # 實作任務 — review-clean-at-gate
 
-- [ ] 1. 預覽初始資料
-- [ ] 1.1 補四種任務進初始資料，並登記情境
+- [x] 1. 預覽初始資料
+- [x] 1.1 補四種任務進初始資料，並登記情境
   - `seed/issues.json` 補四筆任務，編號各挑沒用過的 9 開頭編號，不撞 #2468 那一份規格加的：
     1. 子任務沒有模式標籤、主任務帶 `fac-gate-engineer`、子任務帶 `fac-review-clean`、沒有 `fac-gate-reviewed`（#2565 的形狀，主任務也要在初始資料裡）
     2. 同上，但已貼 `fac-gate-reviewed`
