@@ -67,8 +67,9 @@
   - _Requirements: 3.3, 3.4, 3.5, 3.6_
   - _Boundary: E. 失敗連結回到按鈕_
 
-- [ ] 7. F1. 桌面的按鈕換過去
-- [ ] 7.1 桌面全部送出點改用共用 hook
+- [x] 7. F1. 桌面的按鈕換過去
+- [x] 7.1 桌面全部送出點改用共用 hook
+  - _偏離原計畫：`useSend` 多回 `stateOf(actionKey)`，給每顆按鈕自己的四種樣子；`send` 多接第三個參數 `over`（同一個 hook 底下好幾顆按鈕各自的 `actionKey`、動作名），`useSend` 多接第三個參數 `transport`（測試與需要自己攔結果的呼叫端換掉送出那一步）。`ChoiceQuestions.tsx`、`ArticleQuestion.tsx` 沒有送出點（只畫選項），沒有改。`Review` 與 `ReviewPanel` 多收選填的 `taskNumber`，失敗列才有「回到 #N」。設定頁與新任務沒有任務編號，成功後不重抓。跑派工按下去時 `useDispatch` 回傳的 `run.running` 先變 true。`AnnotatePage` 本身不呼叫 `sendAction`，所以直接登記進 `SendFeed`。測試用的 `WithFeed` 把右上角的失敗列與成功列攤在旁邊，既有測試改成看它。_
   - 先在 PR 內文列出桌面呼叫 `sendAction(` 與 `useSend(` 的全部檔案與按鈕，與廠主數的 31 比對，差幾個寫差幾個
   - 換：`Merge.tsx`、`Triage.tsx`、`StepBack.tsx`、`Review.tsx`、`WontDo.tsx`、`NewTask.tsx`、`AnswerBar.tsx`、`ChoiceQuestions.tsx`、`ArticleQuestion.tsx`、`Reviewed.tsx`、`ActionDock.tsx`、`SpecBar.tsx`、`TriageButtons.tsx`、`ApprovalBar.tsx`、`GateCard.tsx`、`SettingsContent.tsx`、`AnnotatePage.tsx`、`DispatchButton.tsx`
   - 每一個給 `meta`（任務編號、`actionKey`、白話動作名、`doneLabel`）與 `group`；失敗前綴統一

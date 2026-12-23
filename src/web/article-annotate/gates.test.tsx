@@ -11,6 +11,7 @@ import { MobileReview } from "../mobile/MobileReview.tsx";
 import { MobileStepBack } from "../mobile/MobileStepBack.tsx";
 import { MobileVerify } from "../mobile/MobileVerify.tsx";
 import { settings } from "../settings/gateTestKit.tsx";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { Review } from "../task/stations/Review.tsx";
 import { Verify } from "../task/stations/Verify.tsx";
@@ -89,7 +90,7 @@ async function mount(node: React.ReactNode): Promise<HTMLElement> {
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
-    root.render(<Providers>{node}</Providers>);
+    root.render(<Providers><WithFeed>{node}</WithFeed></Providers>);
   });
   return host;
 }

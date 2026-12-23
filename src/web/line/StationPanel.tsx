@@ -154,7 +154,7 @@ export function StationPanel({
         </StationName>
       </Title>
 
-      {task && station.station === "審查" ? openPulls.map((p) => <ReviewPanel key={p.number} pull={p} {...done} />) : null}
+      {task && station.station === "審查" ? openPulls.map((p) => <ReviewPanel key={p.number} pull={p} taskNumber={task.number} {...done} />) : null}
 
       {!station.visited && station.not_visited_note ? <MText className="not-visited">{station.not_visited_note}</MText> : null}
 

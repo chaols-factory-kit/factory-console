@@ -1,7 +1,9 @@
-import { Button, Code, Group, Stack, Text, Textarea, Title } from "@mantine/core";
-import { useState } from "react";
+import { Code, Group, Stack, Text, Textarea, Title } from "@mantine/core";
+import { useRef, useState } from "react";
 import { DOC_STALE, type EventResult, type SpecFeature } from "../../shared/model.ts";
+import { useSend } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
+import { ActionButton } from "../feedback/ActionButton.tsx";
 import { specDoc, specScope } from "../article-annotate/specDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
@@ -53,11 +55,25 @@ export const isDocStale = (r: EventResult): boolean => !r.ok && r.error === DOC_
 // showDoc 預設 true（規格功能頁）。任務頁的底部列傳 false：全文已經在「問你什麼」底下，不畫第二份。
 export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: SpecFeature; onDone: () => void; showDoc?: boolean }) {
   const [reason, setReason] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const gate = approvableGate(feature);
   // 只算這一道的標註。沒有來源任務就沒有標註。
   const ann = useAnnotationSubmit(specScope(feature), gate === null || feature.issue === null ? [] : [specDoc(feature, gate)]);
+  const acting = useRef<"approve" | "return">("approve");
+  const n = feature.issue;
+  const { stateOf, send: post } = useSend(
+    () => {
+      // 送出成功才清這一道的草稿；失敗草稿留著
+      if (acting.current === "return") ann.clear();
+      return onDone();
+    },
+    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}` },
+    async (path, body) => {
+      const r = await sendAction(path, body);
+      // 文件在畫面打開之後被改過：重新載入那一道文件，讓廠主重新看。
+      if (isDocStale(r)) void onDone();
+      return r;
+    },
+  );
 
   if (SHOWCASE) return null;
   if (!gate) return null;
@@ -82,18 +98,14 @@ export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: Spec
   const blocked = approveBlock(ann.count, "核准");
 
   const send = async (action: "approve" | "return") => {
-    setError(null);
+    acting.current = action;
     const body = gateRequest(feature, gate, action, sent);
-    const r = await sendAction(`/api/specs/${encodeURIComponent(feature.name)}/${action}`, body, { onPending: setPending });
-    if (r.ok) {
-      // 送出成功才清這一道的草稿；失敗草稿留著
-      if (action === "return") ann.clear();
-      onDone();
-      return;
-    }
-    setError(r.error);
-    // 文件在畫面打開之後被改過：重新載入那一道文件，讓廠主重新看。
-    if (isDocStale(r)) onDone();
+    const verb = action === "approve" ? "核准" : "退回";
+    await post(`/api/specs/${encodeURIComponent(feature.name)}/${action}`, body, {
+      actionKey: `${n ?? "-"}:spec-${action}`,
+      label: `${verb} ${gate}`,
+      doneLabel: `已${verb}${GATE_LABEL[gate]}`,
+    });
   };
 
   return (
@@ -106,19 +118,28 @@ export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: Spec
       {showDoc ? <Code block>{doc.content}</Code> : null}
       {feature.issue !== null && <Textarea label="退回原因" value={reason} onChange={(e) => setReason(e.target.value)} />}
       <Group gap="xs">
-        <Button type="button" disabled={pending || blocked !== null} onClick={() => void send("approve")}>
-          核准
-        </Button>
+        <ActionButton
+          primary
+          label="核准"
+          doneLabel={`已核准${GATE_LABEL[gate]}`}
+          actionKey={`${n ?? "-"}:spec-approve`}
+          state={stateOf(`${n ?? "-"}:spec-approve`)}
+          disabled={blocked !== null}
+          onClick={() => void send("approve")}
+        />
         {feature.issue !== null && (
-          <Button type="button" disabled={pending || reason.trim() === "" || st.disabled} onClick={() => void send("return")}>
-            退回
-          </Button>
+          <ActionButton
+            label="退回"
+            doneLabel={`已退回${GATE_LABEL[gate]}`}
+            actionKey={`${n ?? "-"}:spec-return`}
+            state={stateOf(`${n ?? "-"}:spec-return`)}
+            disabled={reason.trim() === "" || st.disabled}
+            onClick={() => void send("return")}
+          />
         )}
       </Group>
       {blocked !== null && <Text role="status">{blocked}</Text>}
       {st.hint !== null && <Text role="alert">{st.hint}</Text>}
-      {pending && <Text>送出中</Text>}
-      {error !== null && <Text role="alert">{error}</Text>}
     </Stack>
   );
 }

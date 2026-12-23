@@ -1,5 +1,6 @@
-import { Button, Textarea, UnstyledButton } from "@mantine/core";
+import { Textarea, UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ActionButton, type ActionButtonState } from "../feedback/ActionButton.tsx";
 
 // 回答畫面的底部列：補充說明（預設收起）、送出鈕、提示。
 // 固定在畫面底部靠樣式（sticky 或 fixed），這裡沒有捲動程式。
@@ -14,7 +15,14 @@ export function AnswerBar({
   hasOptions: boolean;
   note: string;
   onNote: (v: string) => void;
-  submit: { label: string; disabled: boolean; onClick: () => void };
+  submit: {
+    label: string;
+    disabled: boolean;
+    onClick: () => void;
+    state?: ActionButtonState;
+    doneLabel?: string;
+    actionKey?: string;
+  };
   hints: ReactNode;
   // 給了就用它取代送出鈕：分辨站的三顆按鈕並排在回答框下面（triage-middle-states R7.4）。
   actions?: ReactNode;
@@ -62,9 +70,15 @@ export function AnswerBar({
           </UnstyledButton>
         ) : null}
         {actions === undefined ? (
-          <Button type="button" disabled={submit.disabled} onClick={submit.onClick}>
-            {submit.label}
-          </Button>
+          <ActionButton
+            primary
+            label={submit.label}
+            state={submit.state ?? "idle"}
+            disabled={submit.disabled}
+            onClick={submit.onClick}
+            {...(submit.doneLabel === undefined ? {} : { doneLabel: submit.doneLabel })}
+            {...(submit.actionKey === undefined ? {} : { actionKey: submit.actionKey })}
+          />
         ) : null}
       </div>
       {actions}

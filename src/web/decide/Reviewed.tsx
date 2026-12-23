@@ -1,9 +1,9 @@
-import { Button, Text } from "@mantine/core";
-import { useState, type ReactNode } from "react";
+import { Text } from "@mantine/core";
+import type { ReactNode } from "react";
 import { effective, REVIEW_GATE } from "../../shared/effective.ts";
 import type { EventResult, GateSettings, Task } from "../../shared/model.ts";
-import { reloadPage } from "../actions/common.tsx";
-import { sendAction } from "../api.ts";
+import { useSend } from "../actions/common.tsx";
+import { ActionButton } from "../feedback/ActionButton.tsx";
 import { reviewDocs, reviewScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
@@ -28,34 +28,37 @@ export function Reviewed(props: {
   send?: (path: string, body: unknown) => Promise<EventResult>;
   onDone?: () => void;
 }): ReactNode {
-  const send = props.send ?? ((path, body) => sendAction(path, body));
-  const onDone = props.onDone ?? reloadPage;
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { stateOf, send } = useSend(
+    props.onDone,
+    {
+      task: props.task.number,
+      actionKey: `${props.task.number}:reviewed`,
+      label: "看過了",
+      doneLabel: "已標記看過了",
+      group: `dock:${props.task.number}`,
+    },
+    props.send,
+  );
   // 這一筆任務的審查標註；有就擋「看過了」，要先退回或刪掉
   const ann = useAnnotationSubmit(reviewScope(props.task.number), reviewDocs(props.task));
   const annBlock = approveBlock(ann.count, "看過了");
   if (SHOWCASE || !needsReviewed(props.task, props.settings, props.parent) || props.settings === null) return null;
   const label = props.settings.reviewed_label;
 
-  const press = async (): Promise<void> => {
-    setError(null);
-    setPending(true);
-    const r = await send(`/api/tasks/${props.task.number}/reviewed`, {});
-    setPending(false);
-    if (r.ok) onDone();
-    else setError(r.error);
-  };
-
   return (
     <div className="decide-reviewed" data-block="reviewed">
-      <Button variant="default" disabled={pending || annBlock !== null} onClick={() => void press()}>看過了</Button>
+      <ActionButton
+        label="看過了"
+        doneLabel="已標記看過了"
+        actionKey={`${props.task.number}:reviewed`}
+        state={stateOf()}
+        disabled={annBlock !== null}
+        onClick={() => void send(`/api/tasks/${props.task.number}/reviewed`, {})}
+      />
       {annBlock !== null ? <Text size="sm" role="status">{annBlock}</Text> : null}
       <Text size="sm">
         會在 #{props.task.number} 貼 {label}，不動狀態標籤。派工下一次排任務時派<StationName box="驗證">站</StationName>。
       </Text>
-      {pending ? <Text span role="status">送出中</Text> : null}
-      {error !== null ? <Text c="red" role="alert" className="send-error">送出失敗：{error}</Text> : null}
     </div>
   );
 }

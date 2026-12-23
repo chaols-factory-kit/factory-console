@@ -7,6 +7,7 @@ import { createApp } from "../../server/app.ts";
 import { loadDispatchTable } from "../../server/line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../../server/local/dispatch-state.ts";
 import { createSeedSource } from "../../server/source/seed.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Now } from "./Now.tsx";
@@ -57,7 +58,9 @@ async function mount(t: Task, onDone: () => void): Promise<HTMLElement> {
   await act(async () => {
     createTestRoot(host).render(
       <Providers>
-        <Now task={t} spec={{ phase: "idle" }} onSpecDone={() => {}} onDone={onDone} />
+        <WithFeed>
+          <Now task={t} spec={{ phase: "idle" }} onSpecDone={() => {}} onDone={onDone} />
+        </WithFeed>
       </Providers>,
     );
   });

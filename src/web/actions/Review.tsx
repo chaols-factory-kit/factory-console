@@ -1,11 +1,12 @@
-import { Button, Textarea } from "@mantine/core";
+import { Textarea } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import type { PullRequest } from "../../shared/model.ts";
+import { ActionButton } from "../feedback/ActionButton.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
-import { SendStatus, useSend } from "./common.tsx";
+import { useSend } from "./common.tsx";
 
 // 風險說明標題（## 風險說明 — <commit>）下面第一個非空行，就是「落在哪一格」。
 function riskLines(pull: PullRequest): string[] {
@@ -25,14 +26,23 @@ export function Review({
   diff,
   diffFailed = null,
   onDone,
+  taskNumber = null,
 }: {
   pull: PullRequest;
   diff: string | null;
   diffFailed?: string | null;
   onDone?: () => void;
+  // 這個 PR 屬於哪一筆任務。給了，失敗列才有「回到 #N」，成功後才只重抓這一筆。
+  taskNumber?: number | null;
 }): ReactNode {
   const [text, setText] = useDraft(`review:${pull.number}`);
-  const { pending, error, send } = useSend(onDone);
+  const { stateOf, send } = useSend(onDone, {
+    task: taskNumber,
+    actionKey: `${taskNumber ?? "-"}:review-comment:${pull.number}`,
+    label: `送出 PR #${pull.number} 的評論`,
+    doneLabel: `已送出 PR #${pull.number} 的評論`,
+    group: `dock:${taskNumber ?? "-"}`,
+  });
   if (SHOWCASE) return null;
   const cell = riskCell(pull);
   const lines = riskLines(pull);
@@ -59,15 +69,21 @@ export function Review({
         }}
       >
         <Textarea aria-label="評論" value={text} onChange={(e) => setText(e.currentTarget.value)} />
-        <Button type="submit" disabled={pending || text.trim() === ""}>送出評論</Button>
-        <SendStatus pending={pending} error={error} />
+        <ActionButton
+          type="submit"
+          label="送出評論"
+          doneLabel="已送出評論"
+          actionKey={`${taskNumber ?? "-"}:review-comment:${pull.number}`}
+          state={stateOf()}
+          disabled={text.trim() === ""}
+        />
       </form>
     </section>
   );
 }
 
 // 讀 diff 的外殼。讀失敗就把原因顯示在 diff 的位置。
-export function ReviewPanel({ pull, onDone }: { pull: PullRequest; onDone?: () => void }): ReactNode {
+export function ReviewPanel({ pull, onDone, taskNumber }: { pull: PullRequest; onDone?: () => void; taskNumber?: number | null }): ReactNode {
   const [diff, setDiff] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -88,5 +104,5 @@ export function ReviewPanel({ pull, onDone }: { pull: PullRequest; onDone?: () =
     };
   }, [pull.number]);
   if (SHOWCASE) return null;
-  return <Review pull={pull} diff={diff} diffFailed={failed} {...(onDone ? { onDone } : {})} />;
+  return <Review pull={pull} diff={diff} diffFailed={failed} {...(onDone ? { onDone } : {})} {...(taskNumber === undefined ? {} : { taskNumber })} />;
 }

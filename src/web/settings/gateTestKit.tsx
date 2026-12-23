@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { act } from "react";
 import { vi } from "vitest";
 import type { GateSettings, GateValue, Task } from "../../shared/model.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { createTestRoot } from "../testRoots.ts";
 import type { ReactNode } from "react";
@@ -67,7 +68,7 @@ export async function mount(el: ReactNode): Promise<void> {
   const host = document.createElement("div");
   document.body.append(host);
   await act(async () => {
-    createTestRoot(host).render(<Providers>{el}</Providers>);
+    createTestRoot(host).render(<Providers><WithFeed>{el}</WithFeed></Providers>);
   });
 }
 

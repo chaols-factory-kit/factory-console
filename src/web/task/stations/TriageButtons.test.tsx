@@ -3,6 +3,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../../shared/model.ts";
+import { WithFeed } from "../../feedback/WithFeed.tsx";
 import { Providers } from "../../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { TriageButtons } from "./TriageButtons.tsx";
@@ -54,7 +55,9 @@ async function mount(scene: "parked" | "failed" | "asking" | "deciding", onDone 
   await act(async () => {
     root.render(
       <Providers>
-        <TriageButtons task={task} scene={scene} onDone={onDone} submit={{ key: "submit", label: "送出回答", primary: true, onClick: () => {} }} />
+        <WithFeed>
+          <TriageButtons task={task} scene={scene} onDone={onDone} submit={{ key: "submit", label: "送出回答", primary: true, onClick: () => {} }} />
+        </WithFeed>
       </Providers>,
     );
   });
@@ -85,8 +88,9 @@ describe("TriageButtons", () => {
     const host = await mount("deciding");
     const row = host.querySelector('[data-part="triage-buttons"]')!;
     expect(row.querySelectorAll(":scope > button")).toHaveLength(3);
-    const variants = [...row.querySelectorAll("button")].map((b) => b.getAttribute("data-variant"));
-    expect(variants).toEqual(["filled", "default", "default"]);
+    // 主要實心（pri）、其他框線（sec）；樣式是 ActionButton 的 module
+    const looks = [...row.querySelectorAll("button")].map((b) => (b.className.includes("pri") ? "pri" : b.className.includes("sec") ? "sec" : "?"));
+    expect(looks).toEqual(["pri", "sec", "sec"]);
   });
 
   it("沒有舊的字：不做（fac-wont-do）、送回分辨（fac-triage）", async () => {
@@ -124,7 +128,7 @@ describe("TriageButtons", () => {
     const host = await mount("failed");
     const row = host.querySelector('[data-part="triage-buttons"]')!;
     expect(row.querySelectorAll(":scope > button")).toHaveLength(2);
-    expect([...row.querySelectorAll("button")].map((b) => b.getAttribute("data-variant"))).toEqual(["filled", "default"]);
+    expect([...row.querySelectorAll("button")].map((b) => (b.className.includes("pri") ? "pri" : "sec"))).toEqual(["pri", "sec"]);
   });
 
   it("重新派工請求預算：按一次只打一次 rerun，一次完成回呼（重讀），沒有別的請求", async () => {
@@ -159,8 +163,11 @@ describe("TriageButtons", () => {
   });
 
   it("判定不做與送回分辨打既有的 status 路由", async () => {
-    const host = await mount("deciding");
+    // 成功之後結果字樣停留、同一排鎖住，所以兩顆各按各的
+    let host = await mount("deciding");
     await click(host, "判定不做");
+    document.body.innerHTML = "";
+    host = await mount("deciding");
     await click(host, "送回分辨");
     expect(sent.map((s) => s.path)).toEqual(["/api/tasks/7/status", "/api/tasks/7/status"]);
     expect(sent.map((s) => (s.body as { to: string }).to)).toEqual(["fac-wont-do", "fac-triage"]);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotateMode, Pin, PlansResponse, SubmitBody } from "../../../shared/annotate.ts";
 import type { EventResult, SpecFeature } from "../../../shared/model.ts";
 import { getPlans, submitAnnotations } from "../../api.ts";
+import { useSendFeed } from "../../feedback/SendFeed.tsx";
 import { SHOWCASE } from "../../showcase/flag.ts";
 import { Skel } from "../../skeleton/Skel.tsx";
 import { approvableGate } from "../ApprovalBar.tsx";
@@ -101,6 +102,7 @@ export function AnnotatePage({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<EventResult | null>(null);
+  const feed = useSendFeed();
   const nextId = useRef(1);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const curPlan = names.find((p) => p.name === cur);
@@ -157,11 +159,23 @@ export function AnnotatePage({
       sha: feature.spec_json.sha,
       doc_sha: feature.files["requirements.md"]?.sha ?? "",
     };
+    const id = feed.begin({
+      task: feature.issue,
+      actionKey: `${feature.issue ?? "-"}:annotate-requirements`,
+      label: "標註並退回 requirements",
+      doneLabel: "已退回 requirements",
+    });
     try {
       const r = await send(body);
-      if (r.ok) setDone(r);
-      else setError(r.error);
+      if (r.ok) {
+        feed.settle(id, { ok: true });
+        setDone(r);
+      } else {
+        feed.settle(id, { ok: false, error: r.error });
+        setError(r.error);
+      }
     } catch (e) {
+      feed.settle(id, { ok: false, error: e instanceof Error ? e.message : String(e) });
       setError(`送不出去：${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setPending(false);

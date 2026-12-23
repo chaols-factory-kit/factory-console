@@ -1,7 +1,7 @@
-import { Button } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
-import { SendStatus, useSend } from "../../actions/common.tsx";
+import { useSend } from "../../actions/common.tsx";
+import { ActionButton, type ActionButtonState } from "../../feedback/ActionButton.tsx";
 import { Rerun } from "../../icons/index.ts";
 
 // 分辨站中欄的按鈕列：三顆一樣大、並排、隔一點空間；主要實心、其他框線。
@@ -12,6 +12,9 @@ export interface TriageButton {
   primary?: boolean;
   icon?: ReactNode;
   disabled?: boolean;
+  state?: ActionButtonState;
+  doneLabel?: string;
+  actionKey?: string;
   onClick: () => void;
 }
 
@@ -20,9 +23,17 @@ export function ButtonRow({ items }: { items: TriageButton[] }): ReactNode {
   return (
     <div className="triage-buttons" data-part="triage-buttons">
       {items.map((b) => (
-        <Button key={b.key} type="button" variant={b.primary ? "filled" : "default"} leftSection={b.icon} disabled={b.disabled === true} onClick={b.onClick}>
-          {b.label}
-        </Button>
+        <ActionButton
+          key={b.key}
+          primary={b.primary === true}
+          icon={b.icon}
+          label={b.label}
+          state={b.state ?? "idle"}
+          disabled={b.disabled === true}
+          onClick={b.onClick}
+          {...(b.doneLabel === undefined ? {} : { doneLabel: b.doneLabel })}
+          {...(b.actionKey === undefined ? {} : { actionKey: b.actionKey })}
+        />
       ))}
     </div>
   );
@@ -47,31 +58,44 @@ export function TriageButtons({
   submit?: TriageButton | undefined;
   onDone?: (() => void) | undefined;
 }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
-  const status = (to: string) => (): void => void send(`/api/tasks/${task.number}/status`, { to, seen: task.status_labels });
-  const wontDo: TriageButton = { key: "wont-do", label: "判定不做", disabled: pending, onClick: status("fac-wont-do") };
-  const back: TriageButton = { key: "back", label: "送回分辨", disabled: pending, onClick: status("fac-triage") };
+  const n = task.number;
+  const { stateOf, send } = useSend(onDone, {
+    task: n,
+    actionKey: `${n}:status`,
+    label: "改判狀態",
+    group: `dock:${n}`,
+  });
+  // 每顆按鈕各自的名字：失敗列與「回到按鈕」都靠它。
+  const one = (name: string, label: string, doneLabel: string) => ({
+    actionKey: `${n}:${name}`,
+    label,
+    doneLabel,
+    state: stateOf(`${n}:${name}`),
+  });
+  const status = (name: string, to: string, label: string, doneLabel: string) => (): void =>
+    void send(`/api/tasks/${n}/status`, { to, seen: task.status_labels }, { actionKey: `${n}:${name}`, label, doneLabel });
+  const wontDo: TriageButton = { key: "wont-do", ...one("wont-do", "判定不做", "已判定不做"), onClick: status("wont-do", "fac-wont-do", "判定不做", "已判定不做") };
+  const back: TriageButton = { key: "back", ...one("back", "送回分辨", "已送回分辨"), onClick: status("back", "fac-triage", "送回分辨", "已送回分辨") };
   const start: TriageButton = {
     key: "start",
-    label: "開始",
+    ...one("start", "開始", "已開始"),
     primary: true,
-    disabled: pending,
-    onClick: () => void send(`/api/tasks/${task.number}/start`, { seen: task.status_labels }),
+    onClick: () =>
+      void send(`/api/tasks/${n}/start`, { seen: task.status_labels }, { actionKey: `${n}:start`, label: "開始", doneLabel: "已開始" }),
   };
   const rerun: TriageButton = {
     key: "rerun",
-    label: "重新派工",
+    ...one("rerun", "重新派工", "已重新派工"),
     primary: true,
     icon: <Rerun size={16} />,
-    disabled: pending,
-    onClick: () => void send(`/api/tasks/${task.number}/rerun`, { seen: task.status_labels }),
+    onClick: () =>
+      void send(`/api/tasks/${n}/rerun`, { seen: task.status_labels }, { actionKey: `${n}:rerun`, label: "重新派工", doneLabel: "已重新派工" }),
   };
   const items: TriageButton[] =
     scene === "parked" ? [start, wontDo] : scene === "failed" ? [rerun, wontDo] :[...(submit === undefined ? [] : [submit]), back, wontDo];
   return (
     <div className="triage-actions">
       <ButtonRow items={items} />
-      <SendStatus pending={pending} error={error} />
     </div>
   );
 }

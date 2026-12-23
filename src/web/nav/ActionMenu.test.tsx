@@ -2,6 +2,7 @@
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { useDispatch } from "../dispatch/DispatchButton.tsx";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ActionMenu } from "./ActionMenu.tsx";
@@ -77,7 +78,9 @@ async function mount(): Promise<HTMLElement> {
   await act(async () => {
     createTestRoot(host).render(
       <Providers forceColorScheme="light">
-        <Harness />
+        <WithFeed>
+          <Harness />
+        </WithFeed>
       </Providers>,
     );
   });
@@ -299,7 +302,8 @@ describe("9 新任務視窗", () => {
     expect(dialog()).not.toBeNull();
     expect(fields().title.value).toBe("標題一");
     expect(fields().body.value).toBe("內文一");
-    expect(dialog()!.textContent).toContain("開不了");
+    // 失敗原因在右上角的卡裡（測試用 WithFeed 攤開），不在視窗裡
+    expect(document.body.textContent).toContain("開不了");
   });
 
   it("有填內容：點外面不關；Escape 與關閉鈕照關", async () => {

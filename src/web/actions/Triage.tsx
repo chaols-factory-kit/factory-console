@@ -1,4 +1,4 @@
-import { Button, NativeSelect } from "@mantine/core";
+import { NativeSelect } from "@mantine/core";
 import { useMemo, useState, type ReactNode } from "react";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import type { Task } from "../../shared/model.ts";
@@ -13,7 +13,9 @@ import { Text } from "../Text.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { TriageButtons } from "../task/stations/TriageButtons.tsx";
-import { reloadPage, SendStatus, useSend } from "./common.tsx";
+import { ActionButton } from "../feedback/ActionButton.tsx";
+import { useRefreshTask } from "../feedback/RefreshTask.tsx";
+import { useSend } from "./common.tsx";
 
 // 選項表。server 端也照這三張表擋。
 export const RETRIAGE_OPTIONS = ["fac-ready", "fac-needs-spec", "fac-needs-info", "fac-needs-decision", "fac-wont-do"] as const;
@@ -27,42 +29,52 @@ export function triageQuestion(task: Task): string | null {
 }
 
 function Retriage({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
+  const { stateOf, send } = useSend(onDone, {
+    task: task.number,
+    actionKey: `${task.number}:retriage`,
+    label: "改判狀態",
+    doneLabel: "已改判狀態",
+    group: `dock:${task.number}`,
+  });
   const current = task.status_labels[0] ?? "";
   const options = RETRIAGE_OPTIONS.filter((o) => o !== current);
   const [to, setTo] = useState<string>(options[0] ?? "");
   return (
     <div className="retriage">
       <NativeSelect label="改判狀態" data={[...options]} value={to} onChange={(e) => setTo(e.currentTarget.value)} />
-      <Button
-        type="button"
-        variant="default"
-        disabled={pending || to === ""}
+      <ActionButton
+        label="改判狀態"
+        doneLabel="已改判狀態"
+        actionKey={`${task.number}:retriage`}
+        state={stateOf()}
+        disabled={to === ""}
         onClick={() => void send(`/api/tasks/${task.number}/status`, { to, seen: task.status_labels })}
-      >
-        改判狀態
-      </Button>
-      <SendStatus pending={pending} error={error} />
+      />
     </div>
   );
 }
 
 function ChangeKind({ task, onDone }: { task: Task; onDone: (() => void) | undefined }): ReactNode {
-  const { pending, error, send } = useSend(onDone);
+  const { stateOf, send } = useSend(onDone, {
+    task: task.number,
+    actionKey: `${task.number}:kind`,
+    label: "改判類型",
+    doneLabel: "已改判類型",
+    group: `dock:${task.number}`,
+  });
   const options = KIND_OPTIONS.filter((o) => !task.kind_labels.includes(o));
   const [to, setTo] = useState<string>(options[0] ?? "");
   return (
     <div className="change-kind">
       <NativeSelect label="改判類型" data={[...options]} value={to} onChange={(e) => setTo(e.currentTarget.value)} />
-      <Button
-        type="button"
-        variant="default"
-        disabled={pending || to === "" || task.kind_labels.length > 1}
+      <ActionButton
+        label="改判類型"
+        doneLabel="已改判類型"
+        actionKey={`${task.number}:kind`}
+        state={stateOf()}
+        disabled={to === "" || task.kind_labels.length > 1}
         onClick={() => void send(`/api/tasks/${task.number}/kind`, { to, seen: task.kind_labels })}
-      >
-        改判類型
-      </Button>
-      <SendStatus pending={pending} error={error} />
+      />
     </div>
   );
 }
@@ -72,10 +84,20 @@ function Answer({ task, onDone, bare }: { task: Task; onDone: (() => void) | und
   const [text, setText] = useDraft("triage-answer");
   const scope = { task: task.number, station: "分辨" };
   const ann = useAnnotationSubmit(scope, ["triage"]);
-  const { pending, error, send } = useSend(() => {
-    ann.clear();
-    (onDone ?? reloadPage)();
-  });
+  const refresh = useRefreshTask();
+  const { stateOf, send } = useSend(
+    () => {
+      ann.clear();
+      return (onDone ?? (() => refresh(task.number)))();
+    },
+    {
+      task: task.number,
+      actionKey: `${task.number}:answer`,
+      label: "送出回答",
+      doneLabel: "已送出回答",
+      group: `dock:${task.number}`,
+    },
+  );
   const question = triageQuestion(task);
   const questions = useMemo(() => (question === null ? [] : inlineQuestions(parseQuestions(question))), [question]);
   const [picks, setPicks] = useState<Picks>({});
@@ -87,7 +109,10 @@ function Answer({ task, onDone, bare }: { task: Task; onDone: (() => void) | und
   const st = ann.state(sent);
   const submit = {
     label: st.label ?? "送出回答",
-    disabled: pending || body.trim() === "" || st.disabled,
+    disabled: body.trim() === "" || st.disabled,
+    state: stateOf(),
+    doneLabel: "已送出回答",
+    actionKey: `${task.number}:answer`,
     onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
   };
   return (
@@ -124,7 +149,6 @@ function Answer({ task, onDone, bare }: { task: Task; onDone: (() => void) | und
           <>
             {choosing && body === "" ? <span className="decide-hint">每一題都要選一個</span> : null}
             {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
-            <SendStatus pending={pending} error={error} />
           </>
         }
       />
@@ -143,10 +167,20 @@ export function decisionBody(hasOptions: boolean, choice: string | null, text: s
 function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void) | undefined; bare: boolean }): ReactNode {
   const scope = { task: task.number, station: "待裁決" };
   const ann = useAnnotationSubmit(scope, ["triage"]);
-  const { pending, error, send } = useSend(() => {
-    ann.clear();
-    (onDone ?? reloadPage)();
-  });
+  const refresh = useRefreshTask();
+  const { stateOf, send } = useSend(
+    () => {
+      ann.clear();
+      return (onDone ?? (() => refresh(task.number)))();
+    },
+    {
+      task: task.number,
+      actionKey: `${task.number}:answer`,
+      label: "送出回答",
+      doneLabel: "已送出回答",
+      group: `dock:${task.number}`,
+    },
+  );
   const parsed = useMemo(() => parseDecision(task), [task]);
   const [choice, setChoice] = useState<string | null>(null);
   const [extra, setExtra] = useDraft("decide-extra");
@@ -164,7 +198,10 @@ function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void)
   const st = ann.state(sent);
   const submit = {
     label: st.label ?? "送出回答",
-    disabled: pending || needChoice || body === "" || st.disabled,
+    disabled: needChoice || body === "" || st.disabled,
+    state: stateOf(),
+    doneLabel: "已送出回答",
+    actionKey: `${task.number}:answer`,
     onClick: () => void send(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }),
   };
   return (
@@ -202,7 +239,6 @@ function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void)
             {needChoice ? <span className="decide-hint">要選一個</span> : null}
             {st.hint ? <span className="decide-hint">{st.hint}</span> : null}
             <p className="decide-target">送出後會換成 {target}</p>
-            <SendStatus pending={pending} error={error} />
           </>
         }
       />

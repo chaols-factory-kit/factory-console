@@ -6,7 +6,8 @@ import { sendAction } from "../api.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { LoosenDialog } from "../settings/LoosenDialog.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
-import { reloadPage, SendStatus } from "./common.tsx";
+import { ActionButton } from "../feedback/ActionButton.tsx";
+import { useSend } from "./common.tsx";
 
 type SendFn = (path: string, body: unknown) => Promise<EventResult>;
 
@@ -15,10 +16,10 @@ type SendFn = (path: string, body: unknown) => Promise<EventResult>;
 // settings 沒給就用 App 讀的那一份（GateSettingsContext）；沒有或 null 是讀不到，只能照預設。
 // onDirtyChange：標題或內文有字就通知 true，都空就 false（視窗用它決定點外面關不關）。
 export function NewTask({
-  onDone = reloadPage,
+  onDone,
   onDirtyChange,
   settings: given,
-  send = (path, body) => sendAction(path, body),
+  send: transport = (path, body) => sendAction(path, body),
 }: {
   onDone?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -34,8 +35,12 @@ export function NewTask({
   const [mode, setMode] = useState<"default" | "own">("default");
   const [chosen, setChosen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // 新任務還沒有編號，沒有哪一筆可以重抓；開在別的地方的視窗由 onDone 自己關。
+  const { stateOf, send } = useSend(
+    onDone,
+    { task: null, actionKey: "-:new-task", label: "開新任務", doneLabel: "已開新任務", group: "new-task" },
+    transport,
+  );
   const dirty = title !== "" || body !== "";
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -48,13 +53,8 @@ export function NewTask({
 
   const doSend = async (): Promise<void> => {
     setAsking(false);
-    setError(null);
-    setPending(true);
     const payload = own && chosen !== null ? { title, body, labels: [chosen] } : { title, body };
-    const r = await send("/api/tasks", payload);
-    setPending(false);
-    if (r.ok) onDone();
-    else setError(r.error);
+    await send("/api/tasks", payload);
   };
 
   const needsChoice = own && chosen === null;
@@ -100,8 +100,15 @@ export function NewTask({
               ) : null}
             </>
           )}
-          <Button type="submit" disabled={pending || title.trim() === "" || needsChoice}>開任務</Button>
-          <SendStatus pending={pending} error={error} />
+          <ActionButton
+            type="submit"
+            primary
+            label="開任務"
+            doneLabel="已開任務"
+            actionKey="-:new-task"
+            state={stateOf()}
+            disabled={title.trim() === "" || needsChoice}
+          />
         </Stack>
       </form>
       {asking && usable !== null ? (

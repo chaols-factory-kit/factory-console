@@ -1,7 +1,9 @@
 import { Button, Group, Text, Textarea } from "@mantine/core";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { SpecFeature } from "../../../shared/model.ts";
+import { useSend } from "../../actions/common.tsx";
 import { sendAction } from "../../api.ts";
+import { ActionButton } from "../../feedback/ActionButton.tsx";
 import { specDoc, specScope } from "../../article-annotate/specDoc.ts";
 import { approveBlock } from "../../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../../article-annotate/useAnnotationSubmit.ts";
@@ -24,11 +26,25 @@ export function SpecBar({
 }): ReactNode {
   const [returning, setReturning] = useState(false);
   const [reason, setReason] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const gate = approvableGate(feature);
   // 只算這一道的標註。沒有來源任務就沒有標註。
   const ann = useAnnotationSubmit(specScope(feature), gate === null || feature.issue === null ? [] : [specDoc(feature, gate)]);
+  const acting = useRef<"approve" | "return">("approve");
+  const n = feature.issue;
+  const { stateOf, send: post } = useSend(
+    () => {
+      // 送出成功才清這一道的草稿；失敗草稿留著
+      if (acting.current === "return") ann.clear();
+      return onDone();
+    },
+    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}` },
+    async (path, body) => {
+      const r = await sendAction(path, body);
+      // 規格檔過期：動作沒成功，但畫面要重讀才跟得上
+      if (!r.ok && isDocStale(r)) void onDone();
+      return r;
+    },
+  );
 
   if (SHOWCASE) return null;
   if (!gate) return null;
@@ -37,19 +53,17 @@ export function SpecBar({
   const sent = ann.build(reason);
   const st = ann.state(sent);
   const blocked = approveBlock(ann.count, "核准");
+  const gateName = gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate];
 
   const send = async (action: "approve" | "return") => {
-    setError(null);
+    acting.current = action;
     const body = gateRequest(feature, gate, action, sent);
-    const r = await sendAction(`/api/specs/${encodeURIComponent(feature.name)}/${action}`, body, { onPending: setPending });
-    if (r.ok) {
-      // 送出成功才清這一道的草稿；失敗草稿留著
-      if (action === "return") ann.clear();
-      onDone();
-      return;
-    }
-    setError(r.error);
-    if (isDocStale(r)) onDone();
+    const verb = action === "approve" ? "核准" : "退回";
+    await post(`/api/specs/${encodeURIComponent(feature.name)}/${action}`, body, {
+      actionKey: `${n ?? "-"}:spec-${action}`,
+      label: `${verb} ${gate}`,
+      doneLabel: `已${verb} ${gateName}`,
+    });
   };
 
   const hasDoc = feature.files[`${gate}.md`] !== undefined;
@@ -71,26 +85,34 @@ export function SpecBar({
             <Textarea aria-label="退回原因" label="退回原因" value={reason} onChange={(e) => setReason(e.target.value)} />
           )}
           <Group gap="xs">
-            <Button type="button" disabled={pending || blocked !== null} onClick={() => void send("approve")}>
-              核准
-            </Button>
+            <ActionButton
+              primary
+              label="核准"
+              doneLabel={`已核准 ${gateName}`}
+              actionKey={`${n ?? "-"}:spec-approve`}
+              state={stateOf(`${n ?? "-"}:spec-approve`)}
+              disabled={blocked !== null}
+              onClick={() => void send("approve")}
+            />
             {feature.issue !== null &&
               (returning ? (
-                <Button type="button" disabled={pending || reason.trim() === "" || st.disabled} onClick={() => void send("return")}>
-                  送出退回
-                </Button>
+                <ActionButton
+                  primary
+                  label="送出退回"
+                  doneLabel={`已退回 ${gateName}`}
+                  actionKey={`${n ?? "-"}:spec-return`}
+                  state={stateOf(`${n ?? "-"}:spec-return`)}
+                  disabled={reason.trim() === "" || st.disabled}
+                  onClick={() => void send("return")}
+                />
               ) : (
-                <Button type="button" variant="default" disabled={pending} onClick={() => setReturning(true)}>
-                  退回
-                </Button>
+                <ActionButton label="退回" state={stateOf("returning")} onClick={() => setReturning(true)} />
               ))}
           </Group>
           {blocked !== null && <Text role="status">{blocked}</Text>}
           {st.hint !== null && <Text role="alert">{st.hint}</Text>}
         </>
       )}
-      {pending && <Text>送出中</Text>}
-      {error !== null && <Text role="alert">{error}</Text>}
     </div>
   );
 }

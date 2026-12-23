@@ -1,9 +1,10 @@
-import { Button, List } from "@mantine/core";
+import { List } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import { effective, releasedGates } from "../../shared/effective.ts";
 import type { EventResult, GateCell, GateSettings, Task } from "../../shared/model.ts";
-import { reloadPage } from "../actions/common.tsx";
+import { useSend } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
+import { ActionButton } from "../feedback/ActionButton.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { LoosenDialog } from "./LoosenDialog.tsx";
 
@@ -29,11 +30,11 @@ export function GateCard(props: {
   onDone?: () => void;
 }): ReactNode {
   const { task, settings } = props;
-  const send = props.send ?? defaultSend;
-  const onDone = props.onDone ?? reloadPage;
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const { stateOf, send } = useSend(
+    props.onDone,
+    { task: task.number, actionKey: `${task.number}:gate`, label: "換關卡模式", group: `gate:${task.number}` },
+    props.send ?? defaultSend,
+  );
   const [asking, setAsking] = useState<{ add: string | null; name: string; to: Record<string, GateCell> } | null>(null);
 
   if (SHOWCASE) return null;
@@ -48,17 +49,11 @@ export function GateCard(props: {
 
   const submit = async (add: string | null, name: string): Promise<void> => {
     setAsking(null);
-    setError(null);
-    setDone(null);
-    setPending(true);
-    const r = await send(`/api/tasks/${task.number}/gate`, { seen, add });
-    setPending(false);
-    if (r.ok) {
-      setDone(`已換成「${name}」`);
-      onDone();
-    } else {
-      setError(r.error);
-    }
+    await send(`/api/tasks/${task.number}/gate`, { seen, add }, {
+      actionKey: `${task.number}:gate:${add ?? "default"}`,
+      label: `換成「${name}」`,
+      doneLabel: `已換成「${name}」`,
+    });
   };
 
   const choose = (add: string | null, name: string, to: Record<string, GateCell>): void => {
@@ -84,22 +79,28 @@ export function GateCard(props: {
       {editable ? (
         <div className="gate-choices" role="group" aria-label="換模式">
           {settings.presets.map((p) => (
-            <Button key={p.id} variant="default" disabled={pending} onClick={() => choose(p.label, p.name, p.gates)}>
-              {p.name}
-            </Button>
+            <ActionButton
+              key={p.id}
+              label={p.name}
+              doneLabel={`已換成「${p.name}」`}
+              actionKey={`${task.number}:gate:${p.label}`}
+              state={stateOf(`${task.number}:gate:${p.label}`)}
+              onClick={() => choose(p.label, p.name, p.gates)}
+            />
           ))}
-          <Button variant="default" disabled={pending} onClick={() => choose(null, "照預設", settings.cells)}>
-            照預設
-          </Button>
+          <ActionButton
+            label="照預設"
+            doneLabel="已換成「照預設」"
+            actionKey={`${task.number}:gate:default`}
+            state={stateOf(`${task.number}:gate:default`)}
+            onClick={() => choose(null, "照預設", settings.cells)}
+          />
         </div>
       ) : (
         <p className="gate-locked">
           {task.state !== "open" ? "任務已經關掉，不能改模式" : "子任務沿用主任務，要改請到主任務"}
         </p>
       )}
-      {pending ? <span role="status">送出中</span> : null}
-      {error !== null ? <p role="alert" className="send-error">送出失敗：{error}</p> : null}
-      {done !== null && error === null ? <p role="status">{done}</p> : null}
       {asking !== null ? (
         <LoosenDialog
           released={released.map((id) => ({ id, name: settings.gates.find((g) => g.id === id)?.name ?? id }))}
