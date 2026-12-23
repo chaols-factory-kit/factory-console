@@ -15,8 +15,8 @@
   - _Boundary: 長題目的預覽情境_
 - 驗證：沒有可操作的畫面（只加初始資料與登記）。證據指向 seed 驗證與測試
 
-- [ ] 2. 等決定的固定列
-- [ ] 2.1 等決定時固定列不貼底
+- [x] 2. 等決定的固定列
+- [x] 2.1 等決定時固定列不貼底
   - `src/web/task/ActionDock.tsx`：`box === "待補充" || box === "待裁決"` 時，根元素帶 `data-flow="true"`，其他 box 不帶。`Triage`、`DecideAnswer`、`AnswerBar`、`TriageButtons` 與送出的路徑、body 不動
   - `src/web/styles.css`：加 `.action-dock[data-flow="true"] { position: static; }`，`margin-top`、`padding`、`border-top` 不動
   - `src/web/task/gatePanels.test.tsx`：加測試

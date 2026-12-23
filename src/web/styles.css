@@ -2875,6 +2875,7 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .spec-bar ~ .action-dock { position: static; }
+.action-dock[data-flow="true"] { position: static; }
 .answer-bar {
   position: sticky;
   bottom: 0;

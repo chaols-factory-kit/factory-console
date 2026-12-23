@@ -114,7 +114,14 @@ export function ActionDock({
     body = <Sentence task={task} />;
   }
   return (
-    <div className="action-dock" data-block="action-dock" role="region" aria-label="動作">
+    <div
+      className="action-dock"
+      data-block="action-dock"
+      // 等決定的列跟著內容走，不貼底（題目很長時貼底會蓋住題目）
+      {...(box === "待補充" || box === "待裁決" ? { "data-flow": "true" } : {})}
+      role="region"
+      aria-label="動作"
+    >
       {body}
       {pulls.map((p) => (
         <MText key={p.number} size="sm" className="decide-scope">{`一次只作用在 PR #${p.number}`}</MText>
