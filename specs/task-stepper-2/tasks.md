@@ -28,17 +28,18 @@
   - _Requirements: 4.1, 4.7, 5.1_
   - _Boundary: A. 時間與骨架_
 
-- [ ] 3. B. 決定資料與右欄
-- [ ] 3.1 decider 與 Decision 欄位
+- [x] 3. B. 決定資料與右欄
+- [x] 3.1 decider 與 Decision 欄位
   - `Decision` 加 `gate`、`quote`（可省略）
   - `decider.ts`：第一行含「核准或退回」或「請核准」的工人留言不算決定；填 `gate`；`quote` 取「廠主原話：」下的引文，去掉 `>` 與署名行
   - 可觀察完成狀態：`decider.test.ts` 看得到 #2492 那句「第二道 design 寫好了…核准或退回」不產生決定；`gate` 三道各有一例；有原話的 `quote` 等於原話、沒有原話不填
   - _Requirements: 2.2, 3.3, 6.4_
   - _Boundary: B. 決定資料與右欄_
-- [ ] 3.2 右欄第二行與跳轉
+- [x] 3.2 右欄第二行與跳轉
   - `decisionLine.ts`、`DecisionRow.tsx`：有 `gate` 時第二行寫「需求與畫面」「設計」「拆單」，沒有 `gate` 照舊寫 `result`
   - 點它到 `#/task/<n>/spec/<gate>` 並設 `reveal`，沒有 `gate` 照舊到那一站
   - 沿用 #2473 已指定的站名標籤種類，不另外取名
+  - _偏離原計畫：`Stepper` 的 `reveal` 屬於 A 塊，這一塊還沒有它。點右欄照舊呼叫 `onJump(key)`，網址換成那一道的文件；接 `reveal` 留給 G 塊（8.1「右欄跳轉找不到步驟時設 reveal」）。_
   - 可觀察完成狀態：`DecisionRow.test.tsx` 看得到有 `gate` 的那一列第二行是白話、網址帶那一道；沒有 `gate` 的（含舊快取）第二行與網址跟現在一樣；手機版的決定清單仍用 `result`
   - _Requirements: 3.2, 6.3, 6.5_
   - _Boundary: B. 決定資料與右欄_
