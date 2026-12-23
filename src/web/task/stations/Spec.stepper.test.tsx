@@ -124,12 +124,16 @@ describe("規格站中欄 stepper", () => {
     versionsOf = { "spec.json": RETURNED_ONCE, "requirements.md": REQ_VERSIONS };
   });
 
-  it("預設只展開最後一輪的最後一步；等核准時決定展開，有待核准、核准與退回", async () => {
+  it("預設只展開最後一輪的最後一步；等核准時文件展開、底部有待核准、核准與退回，沒有「決定」那一步", async () => {
     const h = await mount(feat(), true);
     const open = titles(h).filter((b) => b.getAttribute("aria-expanded") === "true");
     expect(open).toHaveLength(1);
-    expect(open[0]).toBe(titleOf(h, 2, "決定"));
+    expect(open[0]).toBe(titleOf(h, 2, "需求"));
+    const round2 = h.querySelectorAll<HTMLElement>(".stepper-round-item")[1]!;
+    expect([...round2.querySelectorAll("[data-stepper-title]")].map((b) => b.textContent)).not.toContain("決定");
+    expect(h.textContent).toContain("第二版全文");
     const bar = h.querySelector('[data-block="spec-bar"]')!;
+    expect(bar.closest("[data-stepper-body]")).toBe(titleOf(h, 2, "需求").closest(".stepper-step")!.querySelector("[data-stepper-body]"));
     expect(bar.textContent).toContain("需求與畫面：待核准");
     const names = [...bar.querySelectorAll("button")].map((b) => b.textContent);
     expect(names).toContain("核准");
@@ -143,17 +147,18 @@ describe("規格站中欄 stepper", () => {
     expect(docFetches()).toHaveLength(0);
   });
 
-  it("第 1 輪展開決定看得到退回原文", async () => {
+  it("第 1 輪展開決定：「你退回了」加退回原因全文", async () => {
     const h = await mount(feat(), true);
     await click(titleOf(h, 1, "決定"));
-    expect(h.querySelector('[data-block="spec-decision"][data-outcome="returned"]')?.textContent).toContain("範圍太大，先砍一半");
+    const d = h.querySelector('[data-block="spec-decision"][data-outcome="returned"]');
+    expect(d?.textContent).toContain("你退回了");
+    expect(d?.textContent).toContain("範圍太大，先砍一半");
   });
 
-  it("第 1 輪的需求是第 1 版全文，第 2 輪是第 2 版；同一份檔案最多讀 1 次", async () => {
+  it("第 1 輪的需求是第 1 版全文，第 2 輪（預設展開）是第 2 版；同一份檔案最多讀 1 次", async () => {
     const h = await mount(feat(), true);
     await click(titleOf(h, 1, "需求"));
     expect(h.textContent).toContain("第一版全文");
-    await click(titleOf(h, 2, "需求"));
     expect(h.textContent).toContain("第二版全文");
     // 收合再展開，不再讀。
     await click(titleOf(h, 1, "需求"));
@@ -161,11 +166,73 @@ describe("規格站中欄 stepper", () => {
     expect(docFetches()).toEqual(["/api/specs/demo/versions/requirements.md"]);
   });
 
-  it("自動過的關卡沒有決定", async () => {
+  it("自動核准有「決定」：寫「自動核准」，不引用原話", async () => {
     const pre = json(gates([true, true]), { preapproved: true });
     versionsOf = { "spec.json": [{ at: "2026-12-01T11:00:00Z", sha: "p1", content: pre }] };
-    const h = await mount(feature(pre, { "requirements.md": "全文" }), false);
-    expect(titles(h).map((b) => b.textContent)).not.toContain("決定");
+    const t = { ...task, decisions: [{ station: "spec", at: "2026-12-01T11:00:00Z", what: "核准", result: "核准", who: "owner", quote: "不該出現" }] } as unknown as Task;
+    const h = await mount(feature(pre, { "requirements.md": "全文" }), false, null, t);
+    expect(titles(h).map((b) => b.textContent)).toContain("決定");
+    const d = h.querySelector('[data-block="spec-decision"]');
+    expect(d?.textContent).toContain("自動核准");
+    expect(d?.textContent).not.toContain("不該出現");
+    expect(h.querySelector('[data-block="spec-bar"]')).toBeNull();
+  });
+
+  const APPROVED_AFTER_RETURN = [
+    { at: "2026-12-01T11:00:00Z", sha: "a1", content: json(gates([true, false])) },
+    { at: "2026-12-02T10:00:00Z", sha: "a2", content: json(gates([false, false])) },
+    { at: "2026-12-03T10:00:00Z", sha: "a3", content: json(gates([true, false])) },
+    { at: "2026-12-03T10:20:00Z", sha: "a4", content: json(gates([true, true])) },
+  ];
+  const decided = (quote: string | undefined): Task =>
+    ({
+      ...task,
+      place: { box: "設計", state: "queued" },
+      decisions: [{ station: "spec", at: "2026-12-03T10:20:00Z", what: "核准", result: "核准", who: "owner", gate: "requirements", ...(quote === undefined ? {} : { quote }) }],
+    }) as unknown as Task;
+
+  it("核准有原話：「你核准了」加原話", async () => {
+    versionsOf = { "spec.json": APPROVED_AFTER_RETURN, "requirements.md": REQ_VERSIONS };
+    const f = feature(APPROVED_AFTER_RETURN[3]!.content, { "requirements.md": "第二版全文" });
+    const h = await mount(f, false, null, decided("2468 requirements 核准"));
+    const d = h.querySelector('[data-block="spec-decision"][data-outcome="approved"]');
+    expect(d?.textContent).toContain("你核准了");
+    expect(d?.textContent).toContain("2468 requirements 核准");
+    expect(h.querySelector('[data-block="spec-bar"]')).toBeNull();
+  });
+
+  it("核准沒有原話：「你核准了」，不畫引用", async () => {
+    versionsOf = { "spec.json": APPROVED_AFTER_RETURN, "requirements.md": REQ_VERSIONS };
+    const f = feature(APPROVED_AFTER_RETURN[3]!.content, { "requirements.md": "第二版全文" });
+    const h = await mount(f, false, null, decided(undefined));
+    const d = h.querySelector('[data-block="spec-decision"][data-outcome="approved"]');
+    expect(d?.textContent).toContain("你核准了");
+    expect(d?.querySelector(".stepper-quote")).toBeNull();
+  });
+
+  it("需求與畫面同一道：兩份等核准時都有按鈕", async () => {
+    const h = await mount(feat(), true, "screen");
+    expect(h.querySelector('[data-block="spec-bar"]')).not.toBeNull();
+  });
+
+  it("等設計時設計全文展開、底部有按鈕；需求那一頁沒有按鈕", async () => {
+    const spec = json(gates([true, true], [true, false]));
+    versionsOf = {
+      "spec.json": [
+        { at: "2026-12-01T11:00:00Z", sha: "b1", content: json(gates([true, false])) },
+        { at: "2026-12-02T11:00:00Z", sha: "b2", content: json(gates([true, true])) },
+        { at: "2026-12-03T11:00:00Z", sha: "b3", content: spec },
+      ],
+    };
+    const f = feature(spec, { "requirements.md": "需", "design.md": "設計全文" });
+    const design = await mount(f, true, "design");
+    expect(design.textContent).toContain("設計全文");
+    expect(design.querySelector('[data-block="spec-bar"]')?.textContent).toContain("設計：待核准");
+    expect(titles(design).map((b) => b.textContent)).not.toContain("決定");
+    document.body.innerHTML = "";
+    const req = await mount(f, true, "requirements");
+    expect(req.querySelector('[data-block="spec-bar"]')).toBeNull();
+    expect([...req.querySelectorAll("button")].some((b) => b.textContent === "看這一道的全文")).toBe(false);
   });
 
   it("點左欄的設計：中欄是設計自己的 stepper，沒有需求的輪", async () => {

@@ -1,5 +1,6 @@
 import type { Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
+import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
 
 // 規格站每一份文件的輪與步驟。純函式，不碰網路。（specs/task-stepper-spec/design.md 6.1）
 
@@ -24,11 +25,16 @@ export interface SpecStep {
   runN?: number | null;
   // 決定那一步才有：null 是還在等核准。
   outcome?: "approved" | "returned" | null;
+  // 決定那一步才有：自動核准（派工或關卡設定替廠主過的）。
+  auto?: boolean;
+  // 這一步的開始時間與經過多久。讀不到的欄位空著。
+  time?: StepTime;
 }
 
 export interface SpecRound {
   n: number;
   steps: SpecStep[];
+  time?: RoundTime;
 }
 
 export interface SpecSteps {
@@ -164,25 +170,43 @@ export function specSteps(task: Task, doc: SpecDoc, rows: RunRow[], versions: Sp
     const push = (title: SpecStepTitle, state: "done" | "current", extra: Partial<SpecStep> = {}, suffix = ""): void => {
       steps.push({ key: `${n}-${title}${suffix}`, title, state, ...extra });
     };
+    const startKnown = Number.isFinite(startAt) ? startAt : null;
+    // 執行紀錄的時間：開始取那一輪最後一次起工人，經過多久取輪列的 duration_ms。
+    const runTime = (): StepTime => ({
+      at: latest === undefined ? null : ms(latest.started_at),
+      note: latest === undefined || latest.duration_ms === null ? null : { prefix: "", ms: latest.duration_ms },
+    });
     if (trailing) {
       // 還在寫：沒有文件那一步。
       const failed = !running && latest?.result === "failure";
       const waitingNow = !running && !failed;
       if (waitingNow && mine.length === 0) {
-        push("待派工", "current");
+        push("待派工", "current", { time: { at: startKnown, note: null } });
       } else {
-        if (gap) push("待派工", "done");
-        if (mine.length > 0 || running) push("執行紀錄", running || failed ? "current" : "done", { runN: latest?.n ?? null });
-        if (waitingNow && mine.length > 0) push("待派工", "current", {}, "-再等");
+        if (gap) push("待派工", "done", { time: { at: startKnown, note: { prefix: "", ms: (first as { t: number }).t - startAt } } });
+        if (mine.length > 0 || running) push("執行紀錄", running || failed ? "current" : "done", { runN: latest?.n ?? null, time: runTime() });
+        if (waitingNow && mine.length > 0) push("待派工", "current", { time: { at: null, note: null } }, "-再等");
       }
       return steps;
     }
     const done = r as RawRound;
-    if (gap) push("待派工", "done");
-    if (mine.length > 0) push("執行紀錄", "done", { runN: latest?.n ?? null });
-    push(DOC_TITLE[doc], "done", { versionIndex: done.produceIdx });
-    if (done.outcome === null) push("決定", "current", { outcome: null });
-    else if (!done.auto) push("決定", "done", { outcome: done.outcome });
+    if (gap) push("待派工", "done", { time: { at: startKnown, note: { prefix: "", ms: (first as { t: number }).t - startAt } } });
+    if (mine.length > 0) push("執行紀錄", "done", { runN: latest?.n ?? null, time: runTime() });
+    push(DOC_TITLE[doc], "done", {
+      versionIndex: done.produceIdx,
+      // 還在等這一道的核准：從寫好算起，隨時鐘走。
+      time: { at: done.produceAt, note: done.outcome === null ? { prefix: "等你", since: done.produceAt } : null },
+    });
+    if (done.outcome !== null) {
+      push("決定", "done", {
+        outcome: done.outcome,
+        auto: done.auto,
+        time: {
+          at: done.endAt,
+          note: done.auto || done.endAt === null ? null : { prefix: "等了", ms: done.endAt - done.produceAt },
+        },
+      });
+    }
     return steps;
   };
 
@@ -190,7 +214,11 @@ export function specSteps(task: Task, doc: SpecDoc, rows: RunRow[], versions: Sp
     const next = raw[k + 1]?.startAt ?? Number.POSITIVE_INFINITY;
     // 這一輪的工人在產出那一版之前起的。
     const endAt = Number.isFinite(r.produceAt) ? Math.min(r.produceAt, next) : next;
-    rounds.push({ n: k + 1, steps: stepsFor(k + 1, r.startAt, endAt, false, r) });
+    rounds.push({
+      n: k + 1,
+      steps: stepsFor(k + 1, r.startAt, endAt, false, r),
+      time: { from: Number.isFinite(r.startAt) ? r.startAt : null, to: r.endAt, running: r.outcome === null },
+    });
   });
 
   // 還在寫的那一輪：現在在規格站，這一份還沒寫好，而且輪到它了。
@@ -198,7 +226,11 @@ export function specSteps(task: Task, doc: SpecDoc, rows: RunRow[], versions: Sp
   const writingNow = here && prevApproved && (last === undefined || last.outcome === "returned") && (parsed.length > 0 || station !== undefined);
   if (writingNow) {
     const startAt = last === undefined ? firstStart : (last.endAt as number);
-    rounds.push({ n: raw.length + 1, steps: stepsFor(raw.length + 1, startAt, Number.POSITIVE_INFINITY, true, null) });
+    rounds.push({
+      n: raw.length + 1,
+      steps: stepsFor(raw.length + 1, startAt, Number.POSITIVE_INFINITY, true, null),
+      time: { from: Number.isFinite(startAt) ? startAt : null, to: null, running: true },
+    });
   }
 
   return { rounds };
