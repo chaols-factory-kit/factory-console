@@ -12,7 +12,7 @@ import type { SpecState } from "../detail/Now.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ActionDock } from "./ActionDock.tsx";
-import { ReviewDecide } from "./stations/ReviewDecide.tsx";
+import { ReviewDecided } from "./stations/ReviewDecide.tsx";
 import { TaskPage } from "./TaskPage.tsx";
 import { Who } from "./Who.tsx";
 
@@ -336,12 +336,13 @@ describe("審查站", () => {
     const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })] });
     const host = await mount(t, {}, "review");
     const heads = [...host.querySelectorAll("[data-stepper-round]")].map((e) => e.textContent?.trim());
-    expect(heads).toEqual(["第 1 輪", "第 2 輪"]);
-    // 停在關卡：最後一步是「決定」，預設展開的只有它。點第 2 輪的風險說明看內容。
+    expect(heads).toHaveLength(2);
+    expect(heads[0]).toMatch(/^第 1 輪/);
+    expect(heads[1]).toMatch(/^第 2 輪/);
+    // 停在關卡：最後一步是第 2 輪的風險說明，預設展開的只有它。
     expect(host.querySelectorAll("[data-stepper-body]")).toHaveLength(1);
     const risk = [...host.querySelectorAll<HTMLElement>("[data-stepper-title]")].filter((e) => e.textContent === "風險說明");
     expect(risk).toHaveLength(2);
-    await act(async () => risk[1]!.click());
     const bodies = [...host.querySelectorAll('[data-stepper-body]')].filter((b) => b.querySelector('[data-block="pr-line"]'));
     expect(bodies).toHaveLength(1);
     const line = bodies[0]!.querySelector('[data-block="pr-line"]')!;
@@ -356,12 +357,15 @@ describe("審查站", () => {
     expect(byLabel(host, "送出評論")).toBeUndefined();
   });
 
-  it("停在審查關卡：多一步「決定」並展開，有退回；沒有底部列", async () => {
+  it("停在審查關卡：風險說明展開、底部有按鈕、沒有「決定」那一步；沒有底部列", async () => {
     const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })] });
     const host = await mount(t, {}, "review");
     const titles = [...host.querySelectorAll("[data-stepper-title]")].map((e) => e.textContent);
-    expect(titles.at(-1)).toBe("決定");
-    expect(host.querySelector('[data-block="review-decide"]')).not.toBeNull();
+    expect(titles.at(-1)).toBe("風險說明");
+    expect(titles).not.toContain("決定");
+    const body = host.querySelector('[data-stepper-body]');
+    expect(body?.querySelector('[data-block="review-decide"]')).not.toBeNull();
+    expect(body?.querySelector('[data-block="pr-line"]')).not.toBeNull();
     expect(host.querySelector('[data-block="action-dock"]')).toBeNull();
   });
 
@@ -380,7 +384,7 @@ describe("審查站", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createTestRoot(host);
-    await act(async () => root.render(<Providers><ReviewDecide task={t} state="done" /></Providers>));
+    await act(async () => root.render(<Providers><ReviewDecided task={t} /></Providers>));
     expect(host.querySelector('[data-part="review-decided"]')?.textContent).toContain("退回了");
   });
 });
