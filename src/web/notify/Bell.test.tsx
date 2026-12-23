@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Relations } from "../../shared/model.ts";
 import { NOTIFY_PAGE_SIZE, type NotificationItem, type ReadState } from "../../shared/notify.ts";
 import { Providers } from "../Providers.tsx";
+import { chipKind } from "../task/chipKind.ts";
 import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -263,6 +264,31 @@ describe("一列", () => {
     await open();
     const tos = [...document.querySelectorAll(".bell-to")].map((e) => e.textContent);
     expect(tos).toEqual(["連續三次失敗", "異常"]);
+  });
+
+  it("標籤照種類：站名 station、待決定 wait、出問題 error、完成沒有 data-kind", async () => {
+    const wait = item(1);
+    const prob = item(2, { kind: "problem", to: { type: "box", box: "異常" }, reason: "連續三次失敗" });
+    const done = item(3, { kind: "done", from: { type: "box", box: "上線" }, to: { type: "closed" } });
+    await render(makeFeed({ tab: "all", tabs: { unread: EMPTY, all: ready([wait, prob, done]) } }));
+    await open();
+    const rows = document.querySelectorAll<HTMLElement>(".bell-row");
+    const kinds = (i: number): (string | null)[] =>
+      [...rows[i]!.querySelectorAll(".bell-chip")].map((c) => c.getAttribute("data-kind"));
+    expect(kinds(0)).toEqual(["station", "wait"]);
+    expect(kinds(1)).toEqual(["station", "error"]);
+    expect(kinds(2)).toEqual(["station", null]);
+  });
+
+  it("同一個框名在鈴鐺清單與任務頁的種類一樣", async () => {
+    const boxes = ["待補充", "待裁決", "規格關卡", "分辨", "實作", "不處理", "異常"] as const;
+    const items = boxes.map((box, i) => item(i + 1, { from: { type: "box", box }, to: { type: "box", box } }));
+    await render(makeFeed({ tab: "all", tabs: { unread: EMPTY, all: ready(items) } }));
+    await open();
+    const rows = document.querySelectorAll<HTMLElement>(".bell-row");
+    boxes.forEach((box, i) => {
+      expect(rows[i]!.querySelector(".bell-chip")!.getAttribute("data-kind")).toBe(chipKind(box));
+    });
   });
 
   it("未讀的列有紫點；已讀的沒有", async () => {
