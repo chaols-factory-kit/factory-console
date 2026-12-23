@@ -47,7 +47,8 @@ describe("ActionButton 四個 state", () => {
 
   it("sent：✓ 已送出，不可按，沒有送出中也沒有轉圈", () => {
     const b = render("sent");
-    expect(b.textContent).toBe("✓ 已送出");
+    expect(b.textContent).toBe(" 已送出");
+    expect(b.querySelector("svg")).not.toBeNull();
     expect(b.disabled).toBe(true);
     expect(b.textContent).not.toContain("送出中");
     expect(host.querySelector("[data-loading], .mantine-Loader-root")).toBeNull();
@@ -55,7 +56,8 @@ describe("ActionButton 四個 state", () => {
 
   it("ok：才有結果字樣，不可按", () => {
     const b = render("ok");
-    expect(b.textContent).toBe("✓ 已核准");
+    expect(b.textContent).toBe(" 已核准");
+    expect(b.querySelector("svg")).not.toBeNull();
     expect(b.disabled).toBe(true);
   });
 
