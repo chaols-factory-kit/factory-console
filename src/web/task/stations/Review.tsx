@@ -11,10 +11,9 @@ import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
 import { Chip } from "../Chip.tsx";
 import { PrLine } from "../PrLine.tsx";
-import { RunCalls } from "../run/RunCalls.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
-import { useRunRecord } from "../run/useRunRecord.ts";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
+import { DoneRun } from "./DoneRun.tsx";
 import { ReviewDecide } from "./ReviewDecide.tsx";
 import { reviewSteps, type ReviewStep } from "./reviewSteps.ts";
 import { StationRunningLog } from "./StationRunningLog.tsx";
@@ -29,20 +28,6 @@ function stationRows(task: Task, share: RunShare | null): RunRow[] {
   const list = share?.list;
   if (list === undefined || list.phase !== "loaded" || list.result.status !== "ok") return [];
   return runRows(list.result.runs, task.line?.stations ?? []).filter((r) => r.station === "審查");
-}
-
-// 做完的執行紀錄：展開才讀那一輪的紀錄，一輪一份。
-function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
-  const state = useRunRecord(task.number, runN);
-  if (runN === null) return <p data-part="log-note">這一輪沒有存執行紀錄</p>;
-  if (state === null || state.phase === "loading") return <p data-part="log-note" role="status">讀取中</p>;
-  if (state.phase === "failed") return <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
-  if (state.result.status !== "ok") return <p data-part="log-note" role="alert">這一輪的執行紀錄讀不到</p>;
-  return (
-    <section data-block="review-calls" data-log-mode="full" aria-label="執行紀錄">
-      <RunCalls steps={state.result.record.steps} />
-    </section>
-  );
 }
 
 function stepSpec(

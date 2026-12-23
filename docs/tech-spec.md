@@ -39,6 +39,19 @@ npm run check:fs-reads  # src/server/ 直接讀檔（繞過 fs-cache）就失敗
 
 要驗的是「某一筆在不在、長什麼樣」，就直接寫那一筆。要驗的是「全部都有」，就跟 `seed/` 比。
 
+**整套 `npm test` 在工人機器上要 11 到 18 分鐘**，超過一次指令的 10 分鐘上限。整套放背景跑，等它結束的通知；一邊改一邊驗，先跑碰到的那幾個目錄。計時類測試（`runningLog.cost`、`StationRunningLog.budget`）整批並行時可能誤紅：單獨重跑那一支，過了就在 PR 內文寫明重跑過、量到多少（#2386、#2389、#2392、#2409、#2414、#2443、#2475、#2510）。
+
+**全站守門測試**。碰到左邊那一種改動，右邊那一支會擋。開 PR 前一定要跑：
+
+| 改動 | 會擋的測試 |
+|---|---|
+| 新增讀 `line.stations` 或 `line.edges` 的檔案 | `src/web/poll/mergeSlim.test.tsx`：補它的讀取點清單 |
+| 畫面用原生控件 | `src/web/noDefaultControls.test.ts`：改用 Mantine 元件 |
+| 加或拿掉區塊的說明 | `src/web/help/coverage.test.ts` |
+| 圖示 | `src/web/icons/guard.test.ts` |
+
+這幾支只在 CI 紅了才被發現，退回一輪（`mergeSlim` #2387、#2496、#2504、#2507、#2513；`noDefaultControls` #2384、#2387、#2391）。
+
 ### Node 的版本規則
 
 Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版本線不夠：

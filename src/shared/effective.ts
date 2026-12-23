@@ -4,6 +4,7 @@
 import type { EffectiveGates, GateCell, GateSettings, Task } from "./model.ts";
 
 export const REVIEW_GATE = "review";
+export const VERIFY_GATE = "verify";
 // stop-if-ui 只對這一格有意思。
 export const REQUIREMENTS_GATE = "requirements";
 

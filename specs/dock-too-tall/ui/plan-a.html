@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>方案 A：題目留在中欄，底部只固定回答區</title>
+<style>
+  body { margin: 0; font: 14px/1.6 system-ui, sans-serif; background: #f1f3f5; color: #212529; }
+  .note { padding: 8px 12px; background: #fff3bf; font-size: 13px; }
+  .note button { margin-left: 8px; }
+  /* 假的中欄：高度固定 520px，自己捲動，模擬 940px 高的畫面 */
+  .mid { height: 520px; overflow: auto; margin: 12px auto; width: 640px; background: #fff; border: 1px solid #ced4da; border-radius: 6px; padding: 12px; box-sizing: border-box; position: relative; }
+  /* 目錄按鈕在中欄右上角，捲動時一直浮在那裡；選單往左下展開，不超出中欄右邊 */
+  .toc-float { position: sticky; top: 0; z-index: 7; height: 0; overflow: visible; }
+  .toc-btn { position: absolute; top: 0; right: 0; width: 32px; height: 32px; border: 1px solid #ced4da; border-radius: 6px; background: #fff; cursor: pointer; font-size: 16px; }
+  .toc-menu { display: none; position: absolute; top: 36px; right: 0; background: #fff; border: 1px solid #ced4da; border-radius: 6px; padding: 6px; width: 200px; }
+  .toc-menu[data-open="true"] { display: block; }
+  /* 第一行不在按鈕上面空一列；右邊留出按鈕的寬度，窄畫面第一行字也不被擋到 */
+  .first-line { margin: 0; padding-right: 44px; }
+  h4 { margin: 16px 0 6px; }
+  .opt { display: block; margin: 4px 0; padding: 6px 8px; border: 1px solid #dee2e6; border-radius: 4px; }
+  /* 底部固定列：只有回答區，不含題目 */
+  .answer-bar { position: sticky; bottom: 0; z-index: 5; margin-top: 12px; padding: 12px; background: #fff; border-top: 2px solid #ced4da; }
+  .answer-bar textarea { width: 100%; box-sizing: border-box; min-height: 40px; }
+  .hint { color: #e03131; font-size: 13px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .row button { padding: 6px 12px; }
+  .row .primary { background: #1c7ed6; color: #fff; border: 0; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="note">假資料。切換題目量：
+  <button onclick="fill(1)">1 題</button>
+  <button onclick="fill(6)">6 題</button>
+  <button onclick="fill(30)">30 題（很多）</button>
+  <button onclick="document.querySelector('.hint').hidden = !document.querySelector('.hint').hidden">顯示／隱藏「要選一個」</button>
+</div>
+<div class="mid" id="mid">
+  <div class="toc-float">
+    <button class="toc-btn" aria-label="目錄" onclick="document.getElementById('menu').dataset.open = document.getElementById('menu').dataset.open === 'true' ? 'false' : 'true'">☰</button>
+    <div class="toc-menu" id="menu" data-open="false">題目一<br>題目二<br>題目三</div>
+  </div>
+  <p class="first-line">工人問的題目（中欄的第一行字，右邊留出目錄按鈕的位置，不遮住；故意寫很長，看換行後不被按鈕擋到）。這一行很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長</p>
+  <div id="qs"></div>
+  <div class="answer-bar">
+    <textarea placeholder="補充說明"></textarea>
+    <div><span class="hint">要選一個</span></div>
+    <div class="row">
+      <button class="primary">送出回答</button>
+      <button>送回分辨</button>
+      <button>判定不做</button>
+    </div>
+  </div>
+</div>
+<script>
+  function fill(n) {
+    var h = '';
+    for (var i = 1; i <= n; i++) {
+      h += '<h4>題目 ' + i + '：這是一段很長的題目文字，用來看換行以後還看不看得完整，不會被切掉半行也不會跟下面的字疊在一起，一直寫一直寫一直寫一直寫一直寫一直寫一直寫</h4>';
+      h += '<label class="opt"><input type="radio" name="q' + i + '"> A：選項很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長</label>';
+      h += '<label class="opt"><input type="radio" name="q' + i + '"> B：短</label>';
+    }
+    document.getElementById('qs').innerHTML = h;
+  }
+  fill(30);
+</script>
+</body>
+</html>
