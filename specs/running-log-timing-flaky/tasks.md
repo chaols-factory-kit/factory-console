@@ -1,7 +1,7 @@
 # 實作任務 — running-log-timing-flaky
 
-- [ ] 1. 量測工具
-- [ ] 1.1 新增重畫量測工具與單元測試
+- [x] 1. 量測工具
+- [x] 1.1 新增重畫量測工具與單元測試
   - 新增 `src/web/task/stations/renderCost.ts`：`SAMPLES`、`REF_CALIB_MS`、`calibrateMs`、`minOf`、`normalizedMs`，介面照 design 6.1
   - `REF_CALIB_MS` 在機器閒置時量 `calibrateMs()` 取得，註解寫怎麼量的；PR 內文寫量到的範圍
   - 新增 `src/web/task/stations/renderCost.test.ts`：取最小值、換算、工作量加倍會紅，三組測試照 design 第 9 節
