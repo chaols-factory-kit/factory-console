@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8");
+
+function rule(selector: string): string {
+  const start = css.indexOf(`\n${selector} {`);
+  if (start < 0) throw new Error(`找不到 ${selector}`);
+  return css.slice(start, css.indexOf("}", start));
+}
+
+function z(selector: string): number {
+  const m = /z-index:\s*(\d+)/.exec(rule(selector));
+  if (m === null) throw new Error(`${selector} 沒有 z-index`);
+  return Number(m[1]);
+}
+
+describe("目錄按鈕在右上角", () => {
+  it("目錄的 z-index 大於 .spec-bar、.action-dock、.answer-bar", () => {
+    const toc = z(".reading-toc-float");
+    expect(toc).toBeGreaterThan(z(".spec-bar"));
+    expect(toc).toBeGreaterThan(z(".action-dock"));
+    expect(toc).toBeGreaterThan(z(".answer-bar"));
+  });
+
+  it("按鈕靠右", () => {
+    expect(rule(".reading-toc-button")).toMatch(/margin-left:\s*auto/);
+  });
+
+  it("選單靠右展開", () => {
+    const r = rule(".reading-toc");
+    expect(r).toMatch(/right:\s*0/);
+    expect(r).toMatch(/left:\s*auto/);
+  });
+
+  it("目錄外框的下一個兄弟右邊留 44px", () => {
+    expect(rule(".reading-toc-float + *")).toMatch(/padding-right:\s*44px/);
+  });
+});
