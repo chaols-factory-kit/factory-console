@@ -76,11 +76,12 @@ export function OnOpen({ onOpen, children }: { onOpen: () => void; children: Rea
   return children;
 }
 
-// 做完的決定：誰決定了什麼。退回的原文在 quote；被擠掉了就只寫「已退回」。
-export function DoneDecision({ outcome, result, quote }: { outcome: "approved" | "returned"; result: string | null; quote: string | null }): ReactNode {
+// 做完的決定：「你退回了」加原因全文、「你核准了」有原話才引用、「自動核准」不引用。
+export function DoneDecision({ outcome, auto = false, quote }: { outcome: "approved" | "returned"; auto?: boolean; quote: string | null }): ReactNode {
+  const head = outcome === "returned" ? "你退回了" : auto ? "自動核准" : "你核准了";
   return (
-    <section data-block="spec-decision" data-outcome={outcome} aria-label="決定">
-      <p data-part="scene-text">{outcome === "approved" ? (result ?? "已核准") : "已退回"}</p>
+    <section data-block="spec-decision" data-outcome={outcome} data-auto={auto ? "" : undefined} aria-label="決定">
+      <p data-part="scene-text">{head}</p>
       {quote === null ? null : (
         <div className="stepper-quote" data-part="owner-return">
           <Text>{quote}</Text>

@@ -14,9 +14,6 @@ import { approvableGate, gateStates, type Gate } from "../../specs/ApprovalBar.t
 import { AnnotateEntry } from "../../specs/annotate/AnnotatePage.tsx";
 import { Text } from "../../Text.tsx";
 import type { PlansResponse } from "../../../shared/annotate.ts";
-import { useTaskNav } from "../../taskDrawer/TaskNavContext.ts";
-import { stepHref } from "../stepHref.ts";
-import type { StepKey } from "../steps.ts";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { SpecBar } from "./SpecBar.tsx";
 import { SpecPlans } from "./SpecPlans.tsx";
@@ -68,7 +65,6 @@ function TasksView({ feature, children, tasks }: { feature: SpecFeature; childre
   );
 }
 
-const STEP_OF_GATE: Record<Gate, StepKey> = { requirements: "spec-requirements", design: "spec-design", tasks: "spec-tasks" };
 const FILE_OF: Record<Exclude<DocTab, "screen">, string> = { requirements: "requirements.md", design: "design.md", tasks: "tasks.md" };
 const gateOf = (tab: DocTab): Gate => (tab === "screen" ? "requirements" : tab);
 
@@ -143,7 +139,6 @@ export function Spec({
   // 右欄讀到的執行紀錄，中間共用。
   share?: RunShare | null;
 }): ReactNode {
-  const nav = useTaskNav();
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const tab: DocTab = doc ?? (feature === null ? "requirements" : defaultTab(feature));
   const children = relation !== undefined && relation.status === "ok" ? relation.children : [];
@@ -168,17 +163,9 @@ export function Spec({
     [specVersions, task, tab, rows],
   );
 
+  // 核准與退回只放在正在等核准的那一道；需求與畫面同一道，兩份都放。
   const bar =
-    waiting && feature !== null ? (
-      <SpecBar
-        feature={feature}
-        viewing={tab}
-        onView={(g) => {
-          nav.go(stepHref(task.number, STEP_OF_GATE[g]), { push: true });
-        }}
-        onDone={onSpecDone}
-      />
-    ) : null;
+    waiting && feature !== null && gateOf(tab) === approvableGate(feature) ? <SpecBar feature={feature} onDone={onSpecDone} /> : null;
 
   if (feature === null) {
     return (
@@ -248,8 +235,8 @@ export function Spec({
     );
   };
 
-  const stepSpec = (r: { n: number }, k: number, s: SpecStep): StepSpec => {
-    const base = { key: s.key, title: s.title, state: s.state };
+  const stepSpec = (r: { n: number; steps: SpecStep[] }, k: number, s: SpecStep): StepSpec => {
+    const base = { key: s.key, title: s.title, state: s.state, ...(s.time === undefined ? {} : { time: s.time }) };
     switch (s.title) {
       case "待派工":
         return { ...base, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody task={task} /> };
@@ -267,25 +254,40 @@ export function Spec({
           return t !== null && t >= from && t < (to ?? Number.POSITIVE_INFINITY);
         };
         let body: ReactNode;
-        if (s.outcome === null || s.outcome === undefined) {
-          barInStep = bar !== null;
-          body = bar;
-        } else if (s.outcome === "approved") {
-          const d = (task.decisions ?? []).filter((x) => x.station === "spec" && inWindow(x.at)).at(-1);
-          body = <DoneDecision outcome="approved" result={d?.result ?? null} quote={null} />;
+        if (s.outcome === "approved") {
+          // 原話只在廠主自己核准、而且那一筆有原話時才引用；自動核准不引用。
+          const d = s.auto === true ? undefined : (task.decisions ?? []).filter((x) => x.station === "spec" && x.who === "owner" && inWindow(x.at) && (x.gate === undefined || x.gate === gate)).at(-1);
+          body = <DoneDecision outcome="approved" auto={s.auto === true} quote={d?.quote ?? null} />;
         } else {
           const c = stationComments.filter((x) => inWindow(x.at) && x.body.startsWith(RETURN_HEAD(gate))).at(-1);
           const quote = c === undefined ? null : c.body.slice(RETURN_HEAD(gate).length).trim();
-          body = <DoneDecision outcome="returned" result={null} quote={quote === "" ? null : quote} />;
+          body = <DoneDecision outcome="returned" quote={quote === "" ? null : quote} />;
         }
         return { ...base, icon: <Icon of={BoxIcon.規格關卡} size={16} />, children: body };
       }
-      default:
-        return { ...base, icon: <Icon of={BoxIcon.規格} size={16} />, children: docBody(r, s) };
+      default: {
+        // 還在等核准時，最後一輪的文件那一步就是最後一步：按鈕放在它的底部。
+        const here = bar !== null && r.n === lastN && r.steps[r.steps.length - 1] === s;
+        if (here) barInStep = true;
+        return {
+          ...base,
+          icon: <Icon of={BoxIcon.規格} size={16} />,
+          children: (
+            <>
+              {docBody(r, s)}
+              {here ? bar : null}
+            </>
+          ),
+        };
+      }
     }
   };
 
-  const specs: RoundSpec[] = rounds.rounds.map((r, k) => ({ n: r.n, steps: r.steps.map((s) => stepSpec(r, k, s)) }));
+  const specs: RoundSpec[] = rounds.rounds.map((r, k) => ({
+    n: r.n,
+    steps: r.steps.map((s) => stepSpec(r, k, s)),
+    ...(r.time === undefined ? {} : { time: r.time }),
+  }));
   const empty = specs.length === 0;
 
   return (

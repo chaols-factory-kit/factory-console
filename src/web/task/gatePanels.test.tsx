@@ -199,7 +199,7 @@ describe("規格站", () => {
     expect(host.querySelector('[data-block="spec-docs"] .spec-toc')).toBeNull();
   });
 
-  it("核准列放在最後一輪的「決定」步驟裡、sticky，頁面上只有一組核准與退回", async () => {
+  it("核准列放在最後一輪的文件那一步裡、sticky，頁面上只有一組核准與退回", async () => {
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec");
     const bar = host.querySelector('[data-block="spec-bar"]')!;
     expect(bar).not.toBeNull();
@@ -219,10 +219,10 @@ describe("規格站", () => {
     expect(send.disabled).toBe(true);
   });
 
-  it("看別份時底部還在，寫「需求與畫面：待核准」或那一道，並有「看這一道的全文」", async () => {
+  it("看別道的文件時沒有核准列，也沒有「看這一道的全文」", async () => {
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec-requirements");
-    expect(host.textContent).toContain("設計：待核准");
-    expect([...host.querySelectorAll("button")].some((b) => b.textContent === "看這一道的全文")).toBe(true);
+    expect(host.querySelector('[data-block="spec-bar"]')).toBeNull();
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent === "看這一道的全文")).toBe(false);
   });
 
   it("等需求與畫面核准時，底部一列寫「需求與畫面：待核准」", async () => {
