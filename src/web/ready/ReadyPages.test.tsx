@@ -11,6 +11,25 @@ import { App } from "../App.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 
+// 記下每一項登記最後一次報的完成與否，失敗時列出「已登記而未完成」的名稱。
+const reported = vi.hoisted(() => new Map<string, boolean>());
+vi.mock("./ReadyRegistry.tsx", async (orig) => {
+  const real = await orig<typeof import("./ReadyRegistry.tsx")>();
+  const useReadyWhen = (key: string, done: boolean): void => {
+    reported.set(key, done);
+    real.useReadyWhen(key, done);
+  };
+  return {
+    ...real,
+    useReadyWhen,
+    ReadyWhen: ({ k, done }: { k: string; done: boolean }) => {
+      useReadyWhen(k, done);
+      return null;
+    },
+    useReadyNow: () => useReadyWhen("now", true),
+  };
+});
+
 // 逐頁驗 data-ready：讀取中沒有；讀完有；讀失敗有；「找不到」顯示後有；換頁清掉；輪詢重讀、重試不收回。
 // 假 fetch：每一條路徑可以卡住（hang）、放行（release）、回失敗。
 
@@ -376,6 +395,30 @@ describe("任務頁與決定頁", () => {
     await wait(30);
     expect(mark()).toBe("true");
   });
+});
+
+// seed 模式直接開網址的三個任務。涵蓋的邊界各不同（見名稱）。
+describe("任務頁：seed 任務直接開網址", () => {
+  const cases: [number, string][] = [
+    [112, "#112"],
+    [113, "#113"],
+    [9111, "#9111"],
+  ];
+  for (const [n, label] of cases) {
+    it(`${label}：上限內放上標記`, async () => {
+      const task = seedTasks.find((t) => t.number === n);
+      expect(task, `seed 裡沒有 #${n}`).toBeDefined();
+      reported.clear();
+      const all = seedTasks;
+      handlers["/api/relations"] = () => json({ status: "ok", relations: {} });
+      handlers["/api/specs"] = () => json({ specs: [] });
+      await mount(`#/task/${n}`);
+      await send({ type: "ready", info, tasks: all }, RELATIONS, ...SETTLED);
+      await wait(1500);
+      const pending = [...reported].filter(([, done]) => !done).map(([k]) => k);
+      expect(mark(), `未完成的項目：${pending.join("、") || "（無）"}；已登記：${[...reported.keys()].join("、")}`).toBe("true");
+    });
+  }
 });
 
 describe("已完成頁", () => {
