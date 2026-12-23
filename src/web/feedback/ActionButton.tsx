@@ -18,7 +18,15 @@ export function ActionButton({
   primary = false,
   onClick,
   actionKey,
+  icon,
+  type = "button",
+  disabled = false,
 }: {
+  /** 還沒按的時候放在字前面的圖示 */
+  icon?: ReactNode;
+  type?: "button" | "submit";
+  /** 這顆按鈕自己的條件不成立（例如沒填字）。只在 idle 有意義 */
+  disabled?: boolean;
   /** 同 useSend 的 meta.actionKey。失敗列的連結用它找回這顆按鈕 */
   actionKey?: string;
   state?: ActionButtonState;
@@ -36,10 +44,12 @@ export function ActionButton({
       className={`${css.btn} ${primary ? css.pri : css.sec} ${done ? css.sent : ""} ${state === "locked" ? css.off : ""}`}
       data-state={state}
       data-action-key={actionKey}
-      disabled={state !== "idle"}
+      type={type}
+      disabled={state !== "idle" || disabled}
       onClick={onClick}
       variant="default"
     >
+      {!done && icon}
       {done && <Icon of={Done} size={14} />}
       {done ? " " : null}
       {text}

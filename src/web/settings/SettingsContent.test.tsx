@@ -5,6 +5,7 @@ import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventResult, GateSettings } from "../../shared/model.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { GATE_NAMES } from "./gateTestKit.tsx";
 import { SettingsContent } from "./SettingsContent.tsx";
@@ -71,7 +72,9 @@ async function render(s: GateSettings, save: (b: unknown) => Promise<EventResult
   await act(async () => {
     createTestRoot(host).render(
       <Providers>
-        <SettingsContent load={load} save={save} />
+        <WithFeed>
+          <SettingsContent load={load} save={save} />
+        </WithFeed>
       </Providers>,
     );
   });
@@ -475,7 +478,7 @@ describe("SettingsContent", () => {
     await render(settings(), save);
     await typeParallel("4");
     await click(saveBtn());
-    expect(text()).toContain("送出中");
+    expect(text()).toContain("已送出");
     await act(async () => release({ ok: true }));
   });
 
@@ -537,7 +540,8 @@ describe("SettingsContent", () => {
     await render(settings(), async () => ({ ok: false, error: "沒有憑證，按鈕不會送出" }));
     await typeParallel("4");
     await click(saveBtn());
-    expect(text()).toContain("儲存失敗：沒有憑證，按鈕不會送出");
+    // 失敗在右上角的卡裡（測試用 WithFeed 攤開）
+    expect(text()).toContain("送出失敗：沒有憑證，按鈕不會送出");
     expect(text()).not.toContain("已儲存");
   });
 

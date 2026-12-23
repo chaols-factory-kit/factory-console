@@ -85,7 +85,7 @@ export function Now({
   if (box === "規格關卡") {
     body = <SpecGate spec={spec} onDone={onSpecDone} />;
   } else if (box === "審查關卡") {
-    body = pulls.length === 0 ? <MText>沒有開著的 PR</MText> : pulls.map((p) => <ReviewPanel key={p.number} pull={p} {...done} />);
+    body = pulls.length === 0 ? <MText>沒有開著的 PR</MText> : pulls.map((p) => <ReviewPanel key={p.number} pull={p} taskNumber={task.number} {...done} />);
   } else if (box === "驗證關卡") {
     body =
       pulls.length === 0 ? (

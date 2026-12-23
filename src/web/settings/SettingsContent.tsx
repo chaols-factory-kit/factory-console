@@ -1,5 +1,7 @@
 import { Badge, Button, List, NumberInput, SegmentedControl, Switch } from "@mantine/core";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useSend } from "../actions/common.tsx";
+import { ActionButton } from "../feedback/ActionButton.tsx";
 import type { EventResult, GateCell, GateSettings, LoadKey } from "../../shared/model.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { usePageLoad } from "../load/usePageLoad.ts";
@@ -130,6 +132,17 @@ export function SettingsContent(props: {
 }): ReactNode {
   const load = props.load ?? fetchSettings;
   const save: Save = props.save ?? ((body) => sendAction("/api/settings", body));
+  // 送出走共用的 hook：登記進送出紀錄、同一頁的儲存互相鎖住。結果另外留一份給這一頁的存檔列用。
+  const lastResult = useRef<EventResult | null>(null);
+  const { stateOf, send: post } = useSend(
+    () => undefined,
+    { task: null, actionKey: "-:settings", label: "儲存設定", group: "settings" },
+    async (_path, body) => {
+      const r = await save(body);
+      lastResult.current = r;
+      return r;
+    },
+  );
   const [settings, setSettings] = useState<GateSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // 兩區各一份草稿、各一組送出狀態。存的時候只送那一區。
@@ -221,7 +234,18 @@ export function SettingsContent(props: {
     }
     setConfirming(false);
     setZone(zone, { pending: true, error: null, done: false });
-    const r = await save(body);
+    lastResult.current = null;
+    await post("/api/settings", body, {
+      actionKey: `-:settings-${zone}`,
+      label: zone === "parallel" ? "儲存同時做幾筆" : "儲存決定模式",
+      doneLabel: "已儲存設定",
+    });
+    const r = lastResult.current as EventResult | null;
+    if (r === null) {
+      // 送出時被攔下（展示版）或沒有結果：不留在送出中
+      setZone(zone, IDLE);
+      return;
+    }
     if (r.ok) {
       // 讀回來才算完：重讀完成之前另一區的儲存不開放（要拿新的 sha）。
       await reload(zone);
@@ -262,14 +286,20 @@ export function SettingsContent(props: {
       <div className={`settings-save ${cls}`}>
         <span className="settings-save-status">
           {dirty && note !== null ? <span>{note}</span> : null}
-          {st.pending ? <span role="status">送出中</span> : null}
-          {st.error !== null ? <span className="settings-error" role="alert">儲存失敗：{st.error}</span> : null}
           {st.done && st.error === null && !st.pending ? <span role="status">已儲存</span> : null}
         </span>
         {dirty ? (
           <span className="settings-save-actions">
             <Button variant="default" disabled={st.pending} onClick={() => revert(zone)}>還原</Button>
-            <Button disabled={!canSave} onClick={onSave}>儲存</Button>
+            <ActionButton
+              primary
+              label="儲存"
+              doneLabel="已儲存"
+              actionKey={`-:settings-${zone}`}
+              state={stateOf(`-:settings-${zone}`)}
+              disabled={!canSave}
+              onClick={onSave}
+            />
           </span>
         ) : null}
       </div>

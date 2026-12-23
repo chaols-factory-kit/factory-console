@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecFeature, Task } from "../../shared/model.ts";
 import { MobileAnswer } from "../mobile/MobileAnswer.tsx";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { ApprovalBar } from "../specs/ApprovalBar.tsx";
 import { SpecBar } from "../task/stations/SpecBar.tsx";
@@ -71,7 +72,7 @@ async function mount(node: React.ReactNode): Promise<HTMLElement> {
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
-    root.render(<Providers>{node}</Providers>);
+    root.render(<Providers><WithFeed>{node}</WithFeed></Providers>);
   });
   return host;
 }

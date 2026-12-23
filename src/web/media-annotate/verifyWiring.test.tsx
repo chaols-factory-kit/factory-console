@@ -10,6 +10,7 @@ import { annotateOf, mediaDoc, verifyScope } from "../article-annotate/gateDoc.t
 import { draftKey, readDraft, resetStoreForTest, writeDraft } from "../article-annotate/store.ts";
 import type { MediaAnnotation as StoredMedia } from "../article-annotate/types.ts";
 import { MobileStepBack } from "../mobile/MobileStepBack.tsx";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 
@@ -94,7 +95,7 @@ async function mount(node: React.ReactNode): Promise<HTMLElement> {
   document.body.append(host);
   const root = createTestRoot(host);
   await act(async () => {
-    root.render(<Providers>{node}</Providers>);
+    root.render(<Providers><WithFeed>{node}</WithFeed></Providers>);
   });
   return host;
 }

@@ -220,7 +220,9 @@ describe("手機規格關卡", () => {
     stubFetch(feature(), () => new Promise<Response>((res) => (release = res)));
     const host = await mount();
     await click(btn(host, "核准")!);
-    expect(btn(host, "核准")!.disabled).toBe(true);
+    // 按下去的那顆變成「已送出」，另一顆鎖住
+    const sentBtn = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("已送出"));
+    expect(sentBtn!.disabled).toBe(true);
     expect(btn(host, "退回")!.disabled).toBe(true);
     await act(async () => {
       release(json({ ok: true }));

@@ -1,6 +1,7 @@
 import { Button, List } from "@mantine/core";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { DispatchRun } from "../../shared/model.ts";
+import { useSend } from "../actions/common.tsx";
 import { sendAction } from "../api.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { GoTo } from "../icons/index.ts";
@@ -111,14 +112,27 @@ export function useDispatch(): DispatchState {
     return () => clearInterval(t);
   }, [run?.running, refresh]);
 
-  const onRun = (): void => {
-    if (SHOWCASE) return;
-    setError(undefined);
-    void sendAction("/api/dispatch/run", {}).then((r) => {
+  // 送出走共用的 hook：結果進右上角的卡。
+  const { pending, send } = useSend(
+    () => refresh(),
+    { task: null, actionKey: "-:dispatch-run", label: "跑派工", doneLabel: "已跑派工", group: "dispatch" },
+    async (path, body) => {
+      const r = await sendAction(path, body);
       if (!r.ok) setError(r.error);
-      void refresh();
-    });
+      return r;
+    },
+  );
+
+  const onRun = (): void => {
+    if (SHOWCASE || pending) return;
+    setError(undefined);
+    void send("/api/dispatch/run", {}).then(() => refresh());
   };
 
-  return { run, error, onRun };
+  // 按下去的那一個 tick 就算進行中，不等輪詢回報 running；之後以輪詢為準。
+  const shown: DispatchRun | null = pending
+    ? { jobs: [], others: [], stdout: "", stderr: "", ...run, running: true }
+    : run;
+
+  return { run: shown, error, onRun };
 }
