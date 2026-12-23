@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Task, TaskLoadEvent } from "../../shared/model.ts";
 import { initialLoad, readEvents, reduceLoad, type LoadState } from "../load/useLoad.ts";
+import { readTaskOnce } from "./readTaskOnce.ts";
 
 export interface FullTask {
   task: Task | undefined;
@@ -10,6 +11,8 @@ export interface FullTask {
   // loading 時有值（讀取畫面用），其餘 null。
   load: LoadState | null;
   retry: () => void;
+  // 單筆重讀，換掉讀過的那一份。失敗不換、不報錯。
+  refresh: () => Promise<void>;
 }
 
 // 預覽參數：seed-task-slow 只放行整數（server 再夾 0 到 5000），seed-task-fail 只放行四個 key。
@@ -98,6 +101,15 @@ export function useFullTask(task: Task | undefined): FullTask {
     setAttempt((n) => n + 1);
   }, []);
 
+  // 動作成功之後單筆重讀：換掉讀過的那一份。失敗不換、不報錯。
+  const refresh = useCallback(async (): Promise<void> => {
+    if (number === undefined) return;
+    const got = await readTaskOnce(number);
+    if (got === null) return;
+    cache.current.set(number, got.task);
+    bump((n) => n + 1);
+  }, [number]);
+
   const full = task === undefined ? undefined : cache.current.get(task.number);
   // 只換 line、body、label_events、cached_at；其餘用清單裡最新的。換完就不是精簡版。
   const merged = useMemo(() => {
@@ -106,12 +118,12 @@ export function useFullTask(task: Task | undefined): FullTask {
     return { ...rest, line: full.line, body: full.body, label_events: full.label_events, ...(full.cached_at === undefined ? {} : { cached_at: full.cached_at }) } as Task;
   }, [task, full]);
 
-  if (task === undefined || task.slim !== true) return { task, state: "ready", reason: null, load: null, retry };
-  if (merged !== undefined) return { task: merged, state: "ready", reason: null, load: null, retry };
+  if (task === undefined || task.slim !== true) return { task, state: "ready", reason: null, load: null, retry, refresh };
+  if (merged !== undefined) return { task: merged, state: "ready", reason: null, load: null, retry, refresh };
   const mine = progress !== null && progress.number === task.number ? progress : null;
-  if (mine?.notFound === true) return { task, state: "not-found", reason: null, load: null, retry };
-  if (mine?.failure != null) return { task, state: "failed", reason: mine.failure, load: null, retry };
+  if (mine?.notFound === true) return { task, state: "not-found", reason: null, load: null, retry, refresh };
+  if (mine?.failure != null) return { task, state: "failed", reason: mine.failure, load: null, retry, refresh };
   // 效果還沒跑的那一拍沒有進度，load 是 null，畫面照舊畫占位。
   const load = mine?.load ?? null;
-  return { task, state: "loading", reason: null, load, retry };
+  return { task, state: "loading", reason: null, load, retry, refresh };
 }
