@@ -5,6 +5,7 @@ import type { Task } from "../../../shared/model.ts";
 import { runRows } from "../../../shared/run-rows.ts";
 import { formatSpan } from "../../../shared/run-text.ts";
 import type { StationKey } from "../../../shared/task-stations.ts";
+import { Busy } from "../../ready/ColumnBusy.tsx";
 import { formatTime } from "../../time.ts";
 import { RunRecordBody } from "./RunView.tsx";
 import { resultText, type RunShare } from "./RunRail.tsx";
@@ -38,7 +39,7 @@ export function KeptRuns({
   }
 
   let body: ReactNode;
-  if (list === null || list.phase === "loading") body = <p role="status">讀取中</p>;
+  if (list === null || list.phase === "loading") body = <Busy><p role="status">讀取中</p></Busy>;
   else if (list.phase === "failed") body = <p role="alert">{`讀取失敗：${list.reason}`}</p>;
   else if (list.result.status === "unreadable") body = <p role="alert" data-run="unreadable">{`讀不到：${list.result.reason}`}</p>;
   else if (rows.length === 0) return null;

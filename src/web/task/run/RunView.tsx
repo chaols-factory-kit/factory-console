@@ -5,6 +5,7 @@ import { formatCost, formatSpan, formatTokens, tokenTotal } from "../../../share
 import { HelpButton } from "../../help/HelpButton.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Done, Failed } from "../../icons/index.ts";
+import { Busy } from "../../ready/ColumnBusy.tsx";
 import { formatTime } from "../../time.ts";
 import { useTaskNav } from "../../taskDrawer/TaskNavContext.ts";
 import { runHref } from "../stepHref.ts";
@@ -94,7 +95,7 @@ export function RunRecordBody({ number, n, live }: { number: number; n: number; 
   // 開的是右欄正在輪詢的那一輪，而且右欄已經讀到：用它的，動作會一行一行接上來。
   const shared = live !== null && live.n === n && live.state.phase === "loaded" ? live.state.record : null;
   if (shared !== null) return <Body r={shared} />;
-  if (state === null || state.phase === "loading") return <p role="status">讀取中</p>;
+  if (state === null || state.phase === "loading") return <Busy><p role="status">讀取中</p></Busy>;
   if (state.phase === "failed") return <p role="alert">{`讀取失敗：${state.reason}`}</p>;
   const res = state.result;
   if (res.status === "no-record") return <p className="run-empty" data-run="no-record">{`這一輪沒有存執行紀錄：${res.reason}`}</p>;
@@ -130,10 +131,10 @@ export function RunView({ number, run, share }: { number: number; run: number | 
 
   let body: ReactNode;
   let n: number | null = null;
-  if (list.phase === "loading") body = <p role="status">讀取中</p>;
+  if (list.phase === "loading") body = <Busy><p role="status">讀取中</p></Busy>;
   else if (list.phase === "failed") body = <p role="alert">{`讀取失敗：${list.reason}`}</p>;
   else if (list.result.status === "unreadable") body = <p role="alert" data-run="unreadable">{`讀不到：${list.result.reason}`}</p>;
-  else if (run === "latest") body = latest === null ? <p className="run-empty">還沒有執行紀錄</p> : <p role="status">讀取中</p>;
+  else if (run === "latest") body = latest === null ? <p className="run-empty">還沒有執行紀錄</p> : <Busy><p role="status">讀取中</p></Busy>;
   else if (runs !== null && !runs.some((e) => e.n === run)) body = <p className="run-empty">{`沒有第 ${run} 輪`}</p>;
   else {
     n = run;

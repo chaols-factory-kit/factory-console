@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { RunStep } from "../../../shared/run-record.ts";
 import { Heading } from "../../heading/Heading.tsx";
+import { BusyWhen } from "../../ready/ColumnBusy.tsx";
 import { RunCalls } from "../run/RunCalls.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { RECENT_CALLS, runningLogMode } from "./runningLog.ts";
@@ -36,9 +37,11 @@ export function StationRunningLog({ share }: { share: RunShare | null }): ReactN
     <section data-block="station-log" data-log-state={logState} aria-label={title}>
       <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
       {note !== null ? (
-        <p data-part="log-note" role={logState === "failed" ? "alert" : "status"}>
-          {note}
-        </p>
+        <BusyWhen loading={logState === "loading"}>
+          <p data-part="log-note" role={logState === "failed" ? "alert" : "status"}>
+            {note}
+          </p>
+        </BusyWhen>
       ) : record !== null ? (
         <RunCalls steps={logState === "recent" ? recentStep : record.steps} />
       ) : null}

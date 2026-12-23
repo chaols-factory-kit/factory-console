@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { Busy } from "../ready/ColumnBusy.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { subtaskRows, sinceText, type SubtaskRow } from "./subtaskRows.ts";
 
@@ -61,7 +62,7 @@ export function SubtaskList({
       <h3>
         子任務{count === null ? null : <span className="subtask-count">{count}</span>}
       </h3>
-      {result.kind === "loading" ? <p>還在讀</p> : null}
+      {result.kind === "loading" ? <Busy><p>還在讀</p></Busy> : null}
       {result.kind === "failed" ? <p role="alert">{`讀取失敗：${result.reason}`}</p> : null}
       {result.kind === "empty" ? <p>還沒有子任務</p> : null}
       {result.kind === "rows" ? (

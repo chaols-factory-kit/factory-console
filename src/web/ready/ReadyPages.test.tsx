@@ -362,6 +362,32 @@ describe("任務頁與決定頁", () => {
     expect(mark()).toBe("true");
   });
 
+  // 三欄登記：標記出現的那一刻，三欄都沒有 role="status" 的骨架或讀取中；讀失敗當成讀完，欄內有失敗說明。
+  const columnStatus = (): number => document.querySelectorAll('.three-col-body [role="status"]').length;
+
+  it("任務頁：中欄的執行紀錄清單還在讀，沒有標記；讀完有，而且三欄沒有讀取中", async () => {
+    const runs = gate();
+    handlers[`/api/tasks/${OPEN.number}/runs`] = runs.handler;
+    await mount(`#/task/${OPEN.number}`);
+    await send(READY, RELATIONS, ...SETTLED);
+    await wait(30);
+    expect(document.querySelector('.three-col-body [role="status"]')).not.toBeNull();
+    expect(mark()).toBeNull();
+    runs.release(json({ status: "ok", runs: [] }));
+    await wait(30);
+    expect(mark()).toBe("true");
+    expect(columnStatus()).toBe(0);
+  });
+
+  it("任務頁：執行紀錄清單讀失敗，標記照樣有，欄內是失敗說明", async () => {
+    handlers[`/api/tasks/${OPEN.number}/runs`] = () => new Response("壞了", { status: 500 });
+    await mount(`#/task/${OPEN.number}`);
+    await send(READY, RELATIONS, ...SETTLED);
+    await wait(30);
+    expect(mark()).toBe("true");
+    expect(columnStatus()).toBe(0);
+  });
+
   it("從有標記的頁換頁，新頁讀完之前沒有", async () => {
     const specs = gate();
     handlers["/api/update-log"] = specs.handler;

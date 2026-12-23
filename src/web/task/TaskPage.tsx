@@ -11,6 +11,7 @@ import type { SpecState } from "../detail/Now.tsx";
 import type { GlossaryState } from "../detail/useGlossary.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import type { HeldDetail, PullDetailCache } from "./stations/usePullDetail.ts";
+import { ColumnBusyScope } from "../ready/ColumnBusy.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
@@ -351,10 +352,13 @@ function TaskPageBody({
         <ThreeColHead task={task} repo={repo} />
         <CacheNote task={task} now={now} />
         <div className="three-col-body" data-task-station={selectedStation ?? selected}>
-          <nav className="three-col-left" aria-label="步驟">
-            <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
-            <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
-          </nav>
+          <ColumnBusyScope name="col-left">
+            <nav className="three-col-left" aria-label="步驟">
+              <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
+              <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
+            </nav>
+          </ColumnBusyScope>
+          <ColumnBusyScope name="col-middle">
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {history ? (
@@ -402,13 +406,16 @@ function TaskPageBody({
               </>
             )}
           </ReadingScope>
-          {inDrawer ? (
-            <aside className="three-col-right" data-block="info-rail" data-open="true" aria-label="資訊">
-              {rail}
-            </aside>
-          ) : (
-            <InfoToggle>{rail}</InfoToggle>
-          )}
+          </ColumnBusyScope>
+          <ColumnBusyScope name="col-right">
+            {inDrawer ? (
+              <aside className="three-col-right" data-block="info-rail" data-open="true" aria-label="資訊">
+                {rail}
+              </aside>
+            ) : (
+              <InfoToggle>{rail}</InfoToggle>
+            )}
+          </ColumnBusyScope>
         </div>
       </article>
   );

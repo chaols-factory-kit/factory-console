@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { runRows } from "../../../shared/run-rows.ts";
 import type { Task } from "../../../shared/model.ts";
 import { keyOfStation, type StationKey } from "../../../shared/task-stations.ts";
+import { Busy } from "../../ready/ColumnBusy.tsx";
 import { runHref } from "../stepHref.ts";
 import type { RunShare } from "./RunRail.tsx";
 
@@ -12,9 +13,11 @@ export function FailedRunLink({ task, station, share }: { task: Task; station: S
   const list = share?.list;
   if (list === undefined || list.phase === "loading") {
     return (
-      <p data-part="failed-run" role="status">
-        讀取中
-      </p>
+      <Busy>
+        <p data-part="failed-run" role="status">
+          讀取中
+        </p>
+      </Busy>
     );
   }
   if (list.phase === "failed" || list.result.status !== "ok") return null;

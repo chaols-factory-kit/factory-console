@@ -9,6 +9,7 @@ import { Done } from "../../icons/index.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
 import type { RelationView } from "../../relations/useRelations.ts";
+import { Busy } from "../../ready/ColumnBusy.tsx";
 import { Skel } from "../../skeleton/Skel.tsx";
 import { approvableGate, gateStates, type Gate } from "../../specs/ApprovalBar.tsx";
 import { AnnotateEntry } from "../../specs/annotate/AnnotatePage.tsx";
@@ -33,9 +34,11 @@ export function defaultTab(feature: SpecFeature): DocTab {
 // 規格還沒讀到：一塊長方形占位，外層 role="status"。
 function SpecSkel({ h }: { h: string }): ReactNode {
   return (
-    <div role="status" aria-label="讀取中">
-      <Skel w="100%" h={h} />
-    </div>
+    <Busy>
+      <div role="status" aria-label="讀取中">
+        <Skel w="100%" h={h} />
+      </div>
+    </Busy>
   );
 }
 
