@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>動作按鈕：送出與結果</title><style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,"Noto Sans CJK TC",sans-serif;background:#f1f3f5;color:#1a1b1e}
+:root{--bg:#fff;--fg:#1a1b1e;--dim:#6b737c;--line:#e3e6ea;--chip:#f1f3f5;--p:#7048e8;--pbg:#ebe4ff;--r:#c92a2a;--rbg:#ffe3e3;--g:#237b3a;--gbg:#dcf5e2;--s1:#ffcf1a}
+.page{padding:24px 32px 40px;width:1500px}
+h2{font-size:18px;margin:28px 0 4px}h2:first-child{margin-top:0}.note{color:var(--dim);font-size:13px;margin:0 0 14px}
+.scenes{display:flex;gap:28px;align-items:flex-start}
+.scene{width:460px}.cap{font-size:13px;color:var(--dim);margin:0 0 6px;font-weight:600}
+.screen{position:relative;height:470px;border:1px solid var(--line);border-radius:10px;background:#fafbfc;overflow:hidden}
+.top{height:48px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:8px;font-weight:600}.top .sp{flex:1}
+.bell{width:30px;height:30px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;position:relative}.bell i{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:#fa5252}
+.body{padding:14px;color:var(--dim);font-size:13px}.ph{height:14px;background:#e9ecef;border-radius:4px;margin:8px 0}.ph.s{width:60%}
+.col{position:absolute;right:10px;top:56px;width:380px;display:flex;flex-direction:column;gap:8px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgb(0 0 0/.06),0 6px 16px rgb(0 0 0/.08),0 18px 44px rgb(0 0 0/.14);overflow:hidden}
+.res{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-left:4px solid var(--bar)}
+.res .ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:13px}
+.ok{--bar:var(--g)}.ok .ic{background:var(--gbg);color:var(--g)}.bad{--bar:var(--r)}.bad .ic{background:var(--rbg);color:var(--r)}
+.res .m{flex:1;min-width:0}.res b{font-size:13.5px}.res .why{font-size:12.5px;color:var(--fg);margin-top:2px}.res a{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--p);text-decoration:none}
+.res .x{color:var(--dim);font-size:15px;line-height:1}.res .t{font-size:11.5px;color:var(--dim)}
+.bar{height:3px;background:var(--gbg)}.bar i{display:block;height:100%;width:55%;background:var(--g)}
+.gate .hd{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);gap:8px}.gate .hd b{font-size:14px}.gate .hd .x{margin-left:auto;color:var(--dim)}
+.grow{display:flex;gap:10px;padding:10px 14px 10px 10px;border-left:4px solid var(--s1)}.grow .ic{width:26px;height:26px;border-radius:50%;background:var(--pbg);color:var(--p);display:grid;place-items:center;flex:none;font-size:12px}
+.chip{display:inline-block;font-size:12px;padding:1px 7px;border-radius:6px;background:var(--chip);color:var(--dim)}.chip.to{background:var(--pbg);color:var(--p);font-weight:700}
+.grow .tt{font-size:13px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:290px}
+.more{padding:8px 14px;font-size:12.5px;font-weight:600;color:var(--p);text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+/* B：併進同一張 */
+.merged .res{border-bottom:1px solid var(--line)}.merged .sec{font-size:11.5px;color:var(--dim);font-weight:600;padding:8px 14px 2px}
+/* C：一行小條 */
+.pill{display:flex;align-items:center;gap:8px;padding:7px 10px 7px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--line);box-shadow:0 4px 14px rgb(0 0 0/.12);font-size:13px;align-self:flex-end;max-width:380px}
+.pill.ok{border-color:#b7e4c2}.pill.bad{border-color:#ffc9c9;border-radius:12px;align-items:flex-start}
+.pill .ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}.pill.ok .ic{background:var(--gbg);color:var(--g)}.pill.bad .ic{background:var(--rbg);color:var(--r)}
+.pill a{color:var(--p);font-weight:600;text-decoration:none;white-space:nowrap}
+/* 按鈕 */
+.btns{display:flex;gap:24px;align-items:flex-start}.bx{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;width:280px}.bx .cap{margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}
+.b{font:600 13.5px Inter,"Noto Sans CJK TC",sans-serif;border-radius:8px;padding:7px 14px;border:1px solid transparent}
+.b.pri{background:#7048e8;color:#fff}.b.sec{background:#fff;color:var(--fg);border-color:#ced4da}
+.b.sent{background:var(--gbg);color:var(--g);border-color:#b7e4c2}.b.off{opacity:.45}
+.b.flash{box-shadow:0 0 0 3px #ffd8a8,0 0 0 6px #fff4e6}
+.bx small{display:block;color:var(--dim);font-size:12px;margin-top:10px}
+/* 手機 */
+.phone{width:300px;height:560px;border:1px solid var(--line);border-radius:22px;background:#fafbfc;overflow:hidden;position:relative}
+.phone .top{height:44px}.phone .col{width:auto;left:8px;right:8px;top:52px}
+.tbl{border-collapse:collapse;font-size:13px;margin-top:10px}.tbl td,.tbl th{border:1px solid var(--line);padding:6px 10px;text-align:left;background:#fff}
+.merged .res .x{margin-left:6px}.cnt{font-style:normal;font-size:11.5px;background:var(--fg);color:#fff;border-radius:9px;padding:1px 7px}.merged .more2{padding:8px 14px;font-size:12.5px;font-weight:600;color:var(--p);text-align:center;border-bottom:1px solid var(--line)}</style><div class="page">
+<h2>定案：版 B　送出的結果併進同一張「新通知」</h2>
+<p class="note">右上角只有一張卡。上段「你送出的」，下段「工廠來的」（就是現在的關卡通知）。</p>
+<div class="scenes">
+<div class="scene"><p class="cap">1. 一般情況</p><div class="screen"><div class="top">首頁<span class="sp"></span><span class="bell">🔔<i></i></span></div><div class="body"><div class="ph"></div><div class="ph s"></div><div class="ph"></div></div><div class="col"><div class="card gate merged"><div class="hd"><b>新通知</b><span class="x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div><div class="sec">你送出的</div><div class="res bad"><span class="ic">!</span><div class="m"><b>合併 PR #2609 失敗</b><div class="why">PR 有衝突，GitHub 不接受合併。</div><a>回到 #2604 再按一次 →</a></div><span class="x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div><div class="res ok"><span class="ic">✓</span><div class="m"><b>已核准 #2598 requirements</b><div class="t">剛剛</div></div></div><div class="sec">工廠來的</div><div class="grow"><span class="ic">👤</span><div><span class="chip">規格</span> → <span class="chip to">需求關卡</span><div class="tt"><b>#2611</b> 對話裡開單的內文範本補一節「先後順序」</div></div></div></div></div></div>
+<small class="note">失敗的固定排在最上面，各自有叉，關掉只關那一列。成功的幾秒後自己從卡裡消失。右上角的叉關掉整張卡。</small></div>
+<div class="scene"><p class="cap">2. 只有送出的結果，沒有關卡通知</p><div class="screen"><div class="top">任務 #2598<span class="sp"></span><span class="bell">🔔<i></i></span></div><div class="body"><div class="ph"></div><div class="ph s"></div><div class="ph"></div></div><div class="col"><div class="card gate merged"><div class="hd"><b>新通知</b><span class="x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div><div class="sec">你送出的</div><div class="res ok"><span class="ic">✓</span><div class="m"><b>已核准 #2598 requirements</b><div class="t">剛剛</div></div></div></div></div></div>
+<small class="note">沒有「工廠來的」就不出現那一段的標題。成功的那一列消失後，整張卡跟著收掉。</small></div>
+<div class="scene"><p class="cap">3. 同時很多則</p><div class="screen"><div class="top">任務 #2604<span class="sp"></span><span class="bell">🔔<i></i></span></div><div class="body"><div class="ph"></div><div class="ph s"></div><div class="ph"></div></div><div class="col"><div class="card gate merged"><div class="hd"><b>新通知</b><em class="cnt">5</em><span class="x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div><div class="sec">你送出的</div><div class="res bad"><span class="ic">!</span><div class="m"><b>合併 PR #2609 失敗</b><div class="why">PR 有衝突，GitHub 不接受合併。</div><a>回到 #2604 再按一次 →</a></div><span class="x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div><div class="res ok"><span class="ic">✓</span><div class="m"><b>已送回分辨 #2608</b><div class="t">剛剛</div></div></div><div class="res ok"><span class="ic">✓</span><div class="m"><b>已核准 #2598 requirements</b><div class="t">剛剛</div></div></div><div class="more2">還有 1 則，點了展開</div><div class="sec">工廠來的</div><div class="grow"><span class="ic">👤</span><div><span class="chip">規格</span> → <span class="chip to">需求關卡</span><div class="tt"><b>#2611</b> 對話裡開單的內文範本補一節「先後順序」</div></div></div></div></div></div>
+<small class="note">「你送出的」最多三列，其餘收成「還有 N 則」。「工廠來的」照現在的規則：最多三筆，其餘打開鈴鐺看。</small></div>
+</div>
+<h2>按鈕本身</h2>
+<p class="note">以規格關卡的「核准／退回」為例。31 個動作按鈕都一樣。</p>
+<div class="btns">
+ <div class="bx"><p class="cap">1. 還沒按</p><div class="row"><button class="b pri">核准</button><button class="b sec">退回</button></div></div>
+ <div class="bx"><p class="cap">2. 按下去的那一刻</p><div class="row"><button class="b sent">✓ 已送出</button><button class="b sec off">退回</button></div><small>不轉圈，不寫「送出中」。同一排一起鎖。人可以直接走。</small></div>
+ <div class="bx"><p class="cap">3a. 成功，人還在這頁</p><div class="row"><button class="b sent">✓ 已核准</button><button class="b sec off">退回</button></div><small>右上角跳綠的。只重抓這一筆，下一刻按鈕列換成下一站的樣子。</small></div>
+ <div class="bx"><p class="cap">3b. 失敗後點連結回來</p><div class="row"><button class="b pri flash">核准</button><button class="b sec">退回</button></div><small>捲到這個按鈕，閃兩下。已經打開，可以再按。</small></div>
+</div>
+
+<h2>手機</h2><div class="scenes"><div class="phone"><div class="top">待決定<span class="sp"></span><span class="bell">🔔<i></i></span></div><div class="body"><div class="ph"></div><div class="ph s"></div><div class="ph"></div><div class="ph s"></div></div><div class="col"><div class="card gate merged"><div class="hd"><b>新通知</b><span class="x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div><div class="sec">你送出的</div><div class="res bad"><span class="ic">!</span><div class="m"><b>合併 PR #2609 失敗</b><div class="why">PR 有衝突，GitHub 不接受合併。</div><a>回到 #2604 再按一次 →</a></div><span class="x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div><div class="res ok"><span class="ic">✓</span><div class="m"><b>已核准 #2598 requirements</b><div class="t">剛剛</div></div></div><div class="sec">工廠來的</div><div class="grow"><span class="ic">👤</span><div><span class="chip">規格</span> → <span class="chip to">需求關卡</span><div class="tt" style="width:200px"><b>#2611</b> 對話裡開單的內文範本補一節「先後順序」</div></div></div></div></div></div>
+<div class="scene"><p class="note" style="margin-top:20px">手機一樣在右上角，寬度撐滿左右各 8px。<br>現在手機送出後出現的「已退回。回待決定」那種連結拿掉，一律改成這張卡，按鈕原地變成「✓ 已送出」。</p></div></div></div>
