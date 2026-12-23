@@ -14,8 +14,9 @@
   - _Requirements: 1.1, 2.1, 3.1_
   - _Boundary: G. 預覽造動作結果_
 
-- [ ] 2. A. 送出紀錄與共用 hook
-- [ ] 2.1 `SendFeed` 與 `useSend` 改寫
+- [x] 2. A. 送出紀錄與共用 hook
+- [x] 2.1 `SendFeed` 與 `useSend` 改寫
+  - _偏離原計畫：`SendStatus` 這一塊沒有拿掉「送出中」與失敗文字，因為沒給 `meta` 的既有呼叫端行為要與現在相同，既有測試也在檢查它們；改成只對帶 `meta` 的呼叫端不畫，留給 F1、F2 換按鈕時做。`meta` 多了選填的 `group`（給同一排鎖住用）。請求預算只測了 POST 一次；單筆重抓是 D 塊，`onDone` 預設這一塊還是 `reloadPage`。_
   - 新增 `src/web/feedback/SendFeed.tsx`、`useRowLock.ts`
   - 改 `src/web/actions/common.tsx` 的 `useSend`：多接選填的 `meta`；按下去同一個 tick `pending` 為 true；成功呼叫 `onDone`；失敗不呼叫。`SendStatus` 不再畫「送出中」與失敗文字
   - `reloadPage` 保留匯出
