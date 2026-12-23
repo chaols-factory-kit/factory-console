@@ -2,6 +2,7 @@ import { effective, VERIFY_GATE } from "../../../shared/effective.ts";
 import type { GateSettings, PullRequest, PullRound, Decision, Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
+import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
 import { decisionsFor } from "./rounds.ts";
 
 // 驗證站的輪與步驟。純函式，不碰網路。（specs/task-verify-stepper/design.md 6.1）
@@ -23,11 +24,18 @@ export interface VerifyStep {
   round?: PullRound;
   // 決定那一步已決定時才有。
   decision?: Decision;
+  // 決定那一步：關卡設定不是停、沒有決定紀錄，寫「自動核准」。
+  auto?: boolean;
+  // 證據那一步：停在關卡等廠主，按鈕畫在這一步底部。
+  awaiting?: boolean;
+  // 時間。讀不到的 at 是 null、note 是 null。
+  time: StepTime;
 }
 
 export interface VerifyRound {
   n: number;
   steps: VerifyStep[];
+  time: RoundTime;
 }
 
 export interface VerifySteps {
@@ -109,10 +117,12 @@ export function verifySteps(
     const latest = roundRows.at(-1);
     const steps: VerifyStep[] = [];
     const base = { from: span.from, to: span.to };
+    const noTime: StepTime = { at: null, note: null };
     const push = (title: VerifyStepTitle, state: "done" | "current", extra: Partial<VerifyStep> = {}): void => {
       const { key: suffix = "", ...rest } = extra;
-      steps.push({ key: `${n}-${title}${suffix}`, title, state, ...base, ...rest });
+      steps.push({ key: `${n}-${title}${suffix}`, title, state, ...base, time: noTime, ...rest });
     };
+    const finite = (t: number): number | null => (Number.isFinite(t) ? t : null);
 
     const live = isLast && here && span.ev === null;
     const failed = live && !running && (task.waiting_note?.code === "worker-failed" || latest?.result === "failure");
@@ -122,18 +132,45 @@ export function verifySteps(
     // 第 1 輪讀不到開頭（負無限大）：起了工人就表示之前等過派工。
     const gap = firstRow !== undefined && (!Number.isFinite(span.from) || firstRow.t > span.from);
 
-    if (waitingNow && roundRows.length === 0) push("待派工", "current");
-    else if (gap) push("待派工", "done");
+    const startAt = finite(span.from);
+    const lastRow = mine.filter((m) => m.t >= span.from && m.t < span.to).at(-1);
+    const lastEnd = lastRow !== undefined && lastRow.row.duration_ms !== null ? lastRow.t + lastRow.row.duration_ms : null;
+
+    if (waitingNow && roundRows.length === 0) {
+      push("待派工", "current", {
+        time: { at: startAt, note: startAt === null ? null : { prefix: "已經", since: startAt } },
+      });
+    } else if (gap && firstRow !== undefined) {
+      push("待派工", "done", {
+        time: { at: startAt, note: startAt === null ? null : { prefix: "", ms: firstRow.t - startAt } },
+      });
+    }
 
     if (roundRows.length > 0 || running || failed) {
-      push("執行紀錄", running || failed ? "current" : "done", { runN: latest?.n ?? null });
+      const live2 = running && lastRow !== undefined;
+      push("執行紀錄", running || failed ? "current" : "done", {
+        runN: latest?.n ?? null,
+        time: {
+          at: lastRow?.t ?? null,
+          note: live2
+            ? { prefix: "已經", since: lastRow.t }
+            : lastRow !== undefined && lastRow.row.duration_ms !== null
+              ? { prefix: "", ms: lastRow.row.duration_ms }
+              : null,
+        },
+      });
     }
     // 跑過了、現在又在等派工：排在執行紀錄後面。
-    if (waitingNow && roundRows.length > 0) push("待派工", "current", { key: gap ? "-再等" : "" });
+    if (waitingNow && roundRows.length > 0) {
+      push("待派工", "current", {
+        key: gap ? "-再等" : "",
+        time: { at: lastEnd, note: lastEnd === null ? null : { prefix: "已經", since: lastEnd } },
+      });
+    }
 
+    let decidedAt: number | null = null;
+    let awaitingNow = false;
     if (span.ev !== null) {
-      push("證據", "done", { pull: span.ev.pull, round: span.ev.round });
-
       // 決定：落在這一輪結尾與下一輪開頭（下一輪第一個輪列、沒有輪列就是下一輪結尾）之間，取最晚的一則。
       const next = spans[i + 1];
       const nextRow = next === undefined ? undefined : mine.find((m) => m.t >= next.from && m.t < next.to);
@@ -142,11 +179,33 @@ export function verifySteps(
         const t = ms(d.at);
         return t !== null && t >= span.to && t < end;
       });
-      if (isLast && task.place?.box === "驗證關卡" && !gateAuto) push("決定", "current");
-      else if (decided !== undefined) push("決定", "done", { decision: decided });
+      awaitingNow = isLast && task.place?.box === "驗證關卡" && !gateAuto;
+      decidedAt = decided === undefined ? null : ms(decided.at);
+
+      push("證據", "done", {
+        pull: span.ev.pull,
+        round: span.ev.round,
+        ...(awaitingNow ? { awaiting: true } : {}),
+        time: { at: span.ev.t, note: awaitingNow ? { prefix: "等你", since: span.ev.t } : null },
+      });
+
+      // 「決定」只在決定之後。自動核准：關卡設定不是停，內容出來之後就是。
+      if (!awaitingNow) {
+        if (decided !== undefined) {
+          push("決定", "done", {
+            decision: decided,
+            time: { at: decidedAt, note: decidedAt === null ? null : { prefix: "等了", ms: decidedAt - span.ev.t } },
+          });
+        } else if (gateAuto) {
+          push("決定", "done", { auto: true });
+        }
+      }
     }
 
-    return { n, steps };
+    const roundStart = startAt ?? mine.find((m) => m.t >= span.from && m.t < span.to)?.t ?? null;
+    const pendingRound = span.ev === null || awaitingNow;
+    const roundEnd = decidedAt ?? (pendingRound ? null : span.ev === null ? null : span.ev.t);
+    return { n, steps, time: { from: roundStart, to: roundEnd, running: pendingRound } };
   });
 
   return { rounds };

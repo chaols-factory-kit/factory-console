@@ -403,13 +403,13 @@ describe("驗證站", () => {
     vi.stubGlobal("fetch", fetchMock);
     const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
     const host = await mount(t, {}, "verify");
-    const heads = [...host.querySelectorAll("[data-stepper-round]")].map((e) => e.textContent?.trim());
+    const heads = [...host.querySelectorAll("[data-stepper-round]")].map((e) => e.textContent?.trim().slice(0, 5));
     expect(heads).toEqual(["第 1 輪", "第 2 輪"]);
+    // 停在關卡：最後一步是證據，預設展開，按鈕在它底部，沒有「決定」那一步
     expect(host.querySelectorAll("[data-stepper-body]")).toHaveLength(1);
     const titles = evidenceTitles(host);
     expect(titles).toHaveLength(2);
-    // 展開第 2 輪（最後一輪）的證據
-    await act(async () => titles[1]!.click());
+    expect([...host.querySelectorAll("[data-stepper-title]")].some((e) => e.textContent === "決定")).toBe(false);
     const [cur] = evidenceBodies(host);
     const line = cur!.querySelector('[data-block="pr-line"]')!;
     expect(line.textContent).toContain("PR #900");
@@ -464,7 +464,6 @@ describe("驗證站", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
     const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
     const host = await mount(t, {}, "verify");
-    await act(async () => evidenceTitles(host)[1]!.click());
     const [cur] = evidenceBodies(host);
     const thumbs = cur!.querySelector('[data-block="verify-thumbs"]');
     const text = cur!.querySelector(".text");

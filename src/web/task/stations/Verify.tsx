@@ -18,7 +18,8 @@ import { DoneRun } from "./DoneRun.tsx";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 import { stationRunning } from "./stationRunning.ts";
 import { waitReason } from "./triageScene.ts";
-import { VerifyDecide } from "./VerifyDecide.tsx";
+import { decisionKey } from "../decisionKey.ts";
+import { VerifyButtons, VerifyDecided } from "./VerifyDecide.tsx";
 import { VerifyThumbs } from "./VerifyThumbs.tsx";
 import { verifySteps, type VerifyStep } from "./verifySteps.ts";
 
@@ -42,7 +43,7 @@ function stepSpec(
   cache: Map<string, EvidenceRef[]>,
   step: VerifyStep,
 ): StepSpec {
-  const base = { key: step.key, title: step.title, state: step.state };
+  const base = { key: step.key, title: step.title, state: step.state, time: step.time };
   switch (step.title) {
     case "待派工": {
       const reason = waitReason(task);
@@ -97,6 +98,7 @@ function stepSpec(
               ) : (
                 <Text pull={pull.number} shortPaths>{round.evidence.body}</Text>
               )}
+              {step.awaiting === true ? <VerifyButtons task={task} /> : null}
             </div>
           ),
       };
@@ -105,7 +107,8 @@ function stepSpec(
       return {
         ...base,
         icon: <Icon of={BoxIcon.驗證} size={16} />,
-        children: <VerifyDecide task={task} state={step.state} {...(step.decision === undefined ? {} : { decision: step.decision })} />,
+        ...(step.decision === undefined ? {} : { decisionKey: decisionKey(task, step.decision) }),
+        children: <VerifyDecided auto={step.auto === true} {...(step.decision === undefined ? {} : { decision: step.decision })} />,
       };
   }
 }
@@ -132,6 +135,7 @@ export function Verify({
   const lastEvidence = rounds.at(-1)?.steps.find((s) => s.title === "證據");
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
+    time: r.time,
     steps: r.steps.map((s) => stepSpec(task, repo, share, mobile, running, lastEvidence, cache.current, s)),
   }));
   return (
