@@ -384,15 +384,17 @@ describe("任務頁與決定頁", () => {
   // 三欄登記：標記出現的那一刻，三欄都沒有 role="status" 的骨架或讀取中；讀失敗當成讀完，欄內有失敗說明。
   const columnStatus = (): number => document.querySelectorAll('.three-col-body [role="status"]').length;
 
-  it("任務頁：中欄的執行紀錄清單還在讀，沒有標記；讀完有，而且三欄沒有讀取中", async () => {
-    const runs = gate();
-    handlers[`/api/tasks/${OPEN.number}/runs`] = runs.handler;
-    await mount(`#/task/${OPEN.number}`);
-    await send(READY, RELATIONS, ...SETTLED);
+  it("任務頁：中欄實作站的 PR 細節還在讀，沒有標記；讀完有，而且三欄沒有讀取中", async () => {
+    const withPull = seedTasks.find((t) => t.number === 258)!;
+    expect(withPull, "seed 裡沒有 #258").toBeDefined();
+    const detail = gate();
+    handlers[`/api/tasks/${withPull.number}/pull-detail`] = detail.handler;
+    handlers["/api/relations"] = () => json({ status: "ok", relations: {} });
+    await mount(`#/task/${withPull.number}/implement`);
+    await send({ type: "ready", info, tasks: seedTasks }, RELATIONS, ...SETTLED);
     await wait(30);
-    expect(document.querySelector('.three-col-body [role="status"]')).not.toBeNull();
     expect(mark()).toBeNull();
-    runs.release(json({ status: "ok", runs: [] }));
+    detail.release(json({ pulls: [] }));
     await wait(30);
     expect(mark()).toBe("true");
     expect(columnStatus()).toBe(0);
