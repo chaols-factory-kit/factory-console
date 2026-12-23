@@ -444,6 +444,41 @@ describe("GET /api/relations", () => {
     expect(await res.text()).toContain("列不出來");
   });
 
+  it("清單讀成功、每一筆關係讀都失敗：200，每一筆 unreadable", async () => {
+    const reader = fakeReader({ 1: new Error("壞一"), 2: new Error("壞二"), 3: new Error("壞三") });
+    const res = await get(make(reader));
+    expect(res.status).toBe(200);
+    const { status, relations } = (await res.json()) as RelationsResponse;
+    expect(status).toBe("ok");
+    expect(Object.keys(relations).sort()).toEqual(["1", "2", "3"]);
+    for (const n of [1, 2, 3]) expect(relations[n]?.status).toBe("unreadable");
+  });
+
+  it("關係讀丟的不是 Error（字串）：200，那一筆 unreadable", async () => {
+    const base = fakeReader({ 1: none, 2: none, 3: none });
+    const reader = {
+      ...base,
+      getRelations: async (n: number) => {
+        if (n === 2) throw "字串例外";
+        return base.getRelations(n);
+      },
+    } as ReadSource;
+    const res = await get(make(reader));
+    expect(res.status).toBe(200);
+    const { relations } = (await res.json()) as RelationsResponse;
+    expect(relations[2]?.status).toBe("unreadable");
+    expect(relations[1]?.status).toBe("ok");
+  });
+
+  it("?numbers= 且關係讀失敗：200", async () => {
+    const reader = fakeReader({ 5: new Error("壞了"), 7: new Error("也壞了") });
+    const res = await get(make(reader), "/api/relations?numbers=5,7");
+    expect(res.status).toBe(200);
+    const { relations } = (await res.json()) as RelationsResponse;
+    expect(relations[5]?.status).toBe("unreadable");
+    expect(relations[7]?.status).toBe("unreadable");
+  });
+
   it("同一份假資料連打兩次，回應相同", async () => {
     const app = make(fakeReader({ 1: { ...none, sub_issues: [2] }, 2: { ...none, parent: 1 }, 3: none }));
     const a = await (await get(app)).text();
