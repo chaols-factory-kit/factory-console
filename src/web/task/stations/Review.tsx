@@ -14,7 +14,7 @@ import { PrLine } from "../PrLine.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { DoneRun } from "./DoneRun.tsx";
-import { ReviewDecide } from "./ReviewDecide.tsx";
+import { ReviewButtons, ReviewDecided } from "./ReviewDecide.tsx";
 import { reviewSteps, type ReviewStep } from "./reviewSteps.ts";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 import { stationRunning } from "./stationRunning.ts";
@@ -40,7 +40,12 @@ function stepSpec(
   lastNote: ReviewStep | undefined,
   step: ReviewStep,
 ): StepSpec {
-  const base = { key: step.key, title: step.title, state: step.state };
+  const base = {
+    key: step.key,
+    title: step.title,
+    state: step.state,
+    ...(step.time === undefined ? {} : { time: step.time }),
+  };
   switch (step.title) {
     case "待派工": {
       const reason = waitReason(task);
@@ -88,6 +93,7 @@ function stepSpec(
               ) : (
                 <Text pull={pull.number}>{round.risk_note.body}</Text>
               )}
+              {step.waiting === true ? <ReviewButtons task={task} parent={parent} /> : null}
             </div>
           ),
       };
@@ -96,7 +102,7 @@ function stepSpec(
       return {
         ...base,
         icon: <Icon of={BoxIcon.審查} size={16} />,
-        children: <ReviewDecide task={task} parent={parent} state={step.state} />,
+        children: <ReviewDecided task={task} auto={step.auto === true} />,
       };
   }
 }
@@ -123,6 +129,7 @@ export function Review({
   const lastNote = rounds.at(-1)?.steps.find((s) => s.title === "風險說明");
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
+    ...(r.time === undefined ? {} : { time: r.time }),
     steps: r.steps.map((s) => stepSpec(task, repo, share, parent, mobile, running, lastNote, s)),
   }));
   return (
