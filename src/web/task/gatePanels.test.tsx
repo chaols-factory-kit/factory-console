@@ -393,23 +393,34 @@ describe("驗證站", () => {
 
   const index = { files: [{ name: "shot.png", kind: "image" }, { name: "plan/design.png", kind: "image" }] };
 
-  it("一行含 PR 編號、版本、看 diff；最新一輪展開、舊輪收合且不請求證據檔；沒有 Ask 與決定過的", async () => {
+  const evidenceTitles = (host: Element): HTMLElement[] =>
+    [...host.querySelectorAll<HTMLElement>("[data-stepper-title]")].filter((e) => e.textContent === "證據");
+  const evidenceBodies = (host: Element): Element[] =>
+    [...host.querySelectorAll("[data-stepper-body]")].filter((b) => b.querySelector('[data-block="pr-line"]'));
+
+  it("兩輪都標第 N 輪；停在關卡只展開「決定」；證據展開依序是一行 PR、縮圖列、全文；舊輪不請求證據檔", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(index), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    const decisions: Decision[] = [{ station: "verify", at: "2026-01-01T00:00:00Z", what: "q", result: "退回了", who: "owner" }];
-    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })], decisions });
+    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
     const host = await mount(t, {}, "verify");
-    const line = host.querySelector('[data-block="pr-line"]')!;
+    const heads = [...host.querySelectorAll("[data-stepper-round]")].map((e) => e.textContent?.trim());
+    expect(heads).toEqual(["第 1 輪", "第 2 輪"]);
+    expect(host.querySelectorAll("[data-stepper-body]")).toHaveLength(1);
+    const titles = evidenceTitles(host);
+    expect(titles).toHaveLength(2);
+    // 展開第 2 輪（最後一輪）的證據
+    await act(async () => titles[1]!.click());
+    const [cur] = evidenceBodies(host);
+    const line = cur!.querySelector('[data-block="pr-line"]')!;
     expect(line.textContent).toContain("PR #900");
     expect(line.textContent).toContain("bbbbbbb");
     expect(line.querySelector("a")?.textContent).toBe("看 diff");
-    const [cur, old] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
-    expect(cur!.open).toBe(true);
     expect(cur!.textContent).toContain("新證據");
-    expect(old!.open).toBe(false);
-    expect(old!.textContent).toContain("舊證據");
-    expect(old!.textContent).toContain("檔案沒有留下來");
-    expect(host.textContent).not.toContain("誰決定的");
+    // 展開第 1 輪的證據：縮圖列位置寫檔案沒有留下來
+    await act(async () => titles[0]!.click());
+    const old = evidenceBodies(host).find((b) => b.textContent?.includes("舊證據"))!;
+    expect(old.textContent).toContain("檔案沒有留下來");
+    expect(old.querySelector('[data-block="verify-thumbs"]')).toBeNull();
     const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
     expect(urls.filter((u) => u.includes("evidence-index"))).toHaveLength(1);
   });
@@ -418,7 +429,8 @@ describe("驗證站", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
     const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
     const host = await mount(t, {}, "verify");
-    const [cur] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
+    await act(async () => evidenceTitles(host)[1]!.click());
+    const [cur] = evidenceBodies(host);
     const thumbs = cur!.querySelector('[data-block="verify-thumbs"]');
     const text = cur!.querySelector(".text");
     expect(thumbs).not.toBeNull();
@@ -435,11 +447,12 @@ describe("驗證站", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 })));
     const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
     const host = await mount(t, {}, "verify");
-    const [cur] = [...host.querySelectorAll<HTMLDetailsElement>('[data-block="result-fold"] details')];
-    expect(cur!.querySelector(".evidence-missing")?.textContent).toContain("檔案沒有留下來");
+    await act(async () => evidenceTitles(host)[0]!.click());
+    const old = evidenceBodies(host).find((b) => b.textContent?.includes("舊證據"))!;
+    expect(old.querySelector(".evidence-missing")?.textContent).toContain("檔案沒有留下來");
   });
 
-  it("等你決定時底部有合併與退回；不在等你決定時沒有", async () => {
+  it("停在關卡：「決定」展開有合併與退回，沒有底部列；不在等你決定時沒有", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
     const ev = note("新證據", "bbbbbbb", "2026-01-02T00:00:00Z");
     const t = atBox("驗證關卡", {
@@ -448,43 +461,65 @@ describe("驗證站", () => {
       line: { ...atBox("驗證關卡").line!, previous_state: "fac-in-pr", anomaly: false } as never,
     });
     const host = await mount(t, {}, "verify");
-    const dock = host.querySelector('[data-block="action-dock"]')!;
-    expect(buttons(dock).some((b) => b.includes("合併"))).toBe(true);
-    expect(buttons(dock)).toContain("退回");
+    expect(host.querySelector('[data-block="action-dock"]')).toBeNull();
+    const decide = host.querySelector('[data-block="verify-decide"]')!;
+    expect(buttons(decide).some((b) => b.includes("合併"))).toBe(true);
+    expect(buttons(decide)).toContain("退回");
+    expect(decide.querySelector('textarea[aria-label="退回原因"]')).not.toBeNull();
     await act(async () => root.unmount());
     document.body.innerHTML = "";
     const other = await mount(t, {}, "triage");
     expect(other.querySelector('[data-block="action-dock"]')).toBeNull();
   });
 
+  it("請求預算：沒有目前的執行紀錄步驟時，不打單輪紀錄的路由；證據清單一個 PR 最多 1 次", async () => {
+    const fetchMock = vi.fn(async (u: unknown) =>
+      new Response(String(u).includes("evidence-index") ? JSON.stringify(index) : JSON.stringify({ runs: [] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
+    const host = await mount(t, {}, "verify");
+    await act(async () => evidenceTitles(host)[1]!.click());
+    await act(async () => evidenceTitles(host)[0]!.click());
+    const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(urls.filter((u) => /\/api\/tasks\/\d+\/runs\/\d+/.test(u))).toHaveLength(0);
+    expect(urls.filter((u) => u.includes("evidence-index"))).toHaveLength(1);
+    expect(urls.length).toBeLessThanOrEqual(10);
+  });
+
   it("沒有證據：不畫合併，寫「沒有證據，不能合併」", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ files: [] }), { status: 200 })));
-    const t = atBox("驗證關卡", { pulls: [pull()] });
+    // 另一個開著的 PR 有證據，才會有「決定」那一步；沒有證據的那個 PR 寫不能合併。
+    const t = atBox("驗證關卡", {
+      pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true }), pull({ number: 901, head_sha: "ccccccc" })],
+      status_labels: ["fac-evidence"],
+      line: { ...atBox("驗證關卡").line!, previous_state: "fac-in-pr", anomaly: false } as never,
+    });
     const host = await mount(t, {}, "verify");
-    const dock = host.querySelector('[data-block="action-dock"]')!;
-    expect(dock.textContent).toContain("沒有證據，不能合併");
-    expect(buttons(dock).some((b) => b.includes("合併"))).toBe(false);
-    expect(host.querySelector('[data-block="evidence"]')?.textContent).toContain("沒有紀錄");
+    const decide = host.querySelector('[data-block="verify-decide"]')!;
+    expect(decide.textContent).toContain("PR #901：沒有證據，不能合併");
+    expect(buttons(decide).filter((b) => b.includes("合併"))).toHaveLength(1);
   });
 });
 
 describe("底部動作列", () => {
   it("只在選中的站就是等你決定的那一站才出現；看別的站沒有", async () => {
-    // 審查站的決定在 stepper 裡（task-stepper-review），底部列改看驗證站。
-    const t = atBox("驗證關卡", { pulls: [pull({ risk_note: note("x", "bbbbbbb", "2026-01-02T00:00:00Z") })] });
-    const waitingHost = await mount(t, {}, "verify");
-    expect(waitingHost.querySelector('[data-block="action-dock"]')).not.toBeNull();
+    // 審查站與驗證站的決定都在 stepper 裡（task-stepper-review、task-verify-stepper），兩站都沒有底部列。
+    const ev = note("新證據", "bbbbbbb", "2026-01-02T00:00:00Z");
+    const t = atBox("驗證關卡", { pulls: [pull({ evidence: ev, evidence_valid: true })] });
+    const verifyHost = await mount(t, {}, "verify");
+    expect(verifyHost.querySelector('[data-block="action-dock"]')).toBeNull();
+    expect(verifyHost.querySelector('[data-block="verify-decide"]')).not.toBeNull();
     await act(async () => root.unmount());
     document.body.innerHTML = "";
     const other = await mount(t, {}, "triage");
     expect(other.querySelector('[data-block="action-dock"]')).toBeNull();
   });
 
-  it("底部列與右欄都沒有「其他動作」", async () => {
+  it("驗證站與右欄都沒有「其他動作」", async () => {
     const t = atBox("驗證關卡", { pulls: [pull()] });
     const host = await mount(t, {}, "verify");
-    const dock = host.querySelector('[data-block="action-dock"]')!;
-    expect(dock.querySelector('[data-block="other-actions"]')).toBeNull();
+    expect(host.querySelector('[data-block="other-actions"]')).toBeNull();
     expect(host.querySelector('[data-info="actions"]')).toBeNull();
   });
 
