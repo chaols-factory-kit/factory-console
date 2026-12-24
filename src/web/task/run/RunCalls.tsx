@@ -1,3 +1,4 @@
+import { List, UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon.tsx";
 import { Blocked, Failed } from "../../icons/index.ts";
@@ -55,12 +56,12 @@ function CallRow({
   const { verb, target } = describeCall(call);
   return (
     <li className="run-call" data-status={call.status} ref={rowRef}>
-      <button type="button" className="run-call-head" aria-expanded={open} onClick={onToggle}>
+      <UnstyledButton className="run-call-head" aria-expanded={open} onClick={onToggle}>
         <span className="run-call-n run-num">{n}</span>
         <span className="run-call-verb">{verb}</span>
         <span className="run-call-target">{target}</span>
         <StatusMark call={call} />
-      </button>
+      </UnstyledButton>
       {open ? (
         <div className="run-call-body">
           {call.input === "" ? null : <pre className="run-call-input">{call.input}</pre>}
@@ -125,9 +126,9 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
             <span key={i}>
               {i > 0 ? " · " : null}
               {/^\d+ 個失敗$/.test(p) ? (
-                <button type="button" className="run-failed-count" onClick={jumpToFailed}>
+                <UnstyledButton className="run-failed-count" onClick={jumpToFailed}>
                   {p}
-                </button>
+                </UnstyledButton>
               ) : (
                 p
               )}
@@ -146,11 +147,11 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
       ) : (
         <>
           {hidden > 0 ? (
-            <button type="button" className="run-more" onClick={() => setShowAll(true)}>
+            <UnstyledButton className="run-more" onClick={() => setShowAll(true)}>
               {`看前面 ${hidden} 個動作`}
-            </button>
+            </UnstyledButton>
           ) : null}
-          <ol className="run-call-list">
+          <List type="ordered" listStyleType="none" className="run-call-list">
             {visible.map((r) => (
               <CallRow
                 key={r.n}
@@ -160,7 +161,7 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
                 rowRef={r.n === firstFailedN ? (el) => (firstFailedRef.current = el) : undefined}
               />
             ))}
-          </ol>
+          </List>
         </>
       )}
     </section>
