@@ -2884,6 +2884,10 @@
   background: var(--mantine-color-body);
   border-top: 1px solid var(--mantine-color-default-border);
 }
+.spec-bar[data-flat="true"] {
+  margin-left: calc(-1 * var(--mid-pad));
+  padding-left: var(--mid-pad);
+}
 .spec-bar ~ .action-dock { position: static; }
 .action-dock[data-flow="true"] { position: static; }
 .answer-bar {

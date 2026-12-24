@@ -167,6 +167,13 @@ describe("Spec waiting", () => {
     expect(h.querySelector('[data-block="spec-bar"]')?.textContent).toContain("需求與畫面：待核准");
   });
 
+  it("規格歷史還在讀：只有骨架，沒有核准列", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const h = await mount({ phase: "loaded", feature: feature(NO_TASKS) }, true);
+    expect(h.querySelector('[data-block="spec-docs"]')).not.toBeNull();
+    expect(h.querySelector('[data-block="spec-bar"]')).toBeNull();
+  });
+
   it("waiting 讀不到：照舊寫讀不到", async () => {
     const h = await mount({ phase: "failed", reason: "HTTP 500" }, true);
     expect(h.textContent).toContain("讀不到規格：HTTP 500");
