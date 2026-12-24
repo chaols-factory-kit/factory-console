@@ -1,7 +1,7 @@
 # 實作任務 — decide-bar-unify
 
-- [ ] 1. A. 按鈕大小
-- [ ] 1.1 `ActionButton` 加 `decide`，四站的決定按鈕套用
+- [x] 1. A. 按鈕大小
+- [x] 1.1 `ActionButton` 加 `decide`，四站的決定按鈕套用
   - `ActionButton` 加選用屬性 `decide`，為 `true` 時套 `.decide`（`min-height: 44px`、`min-width: 9em`、`flex: none`）
   - SpecBar 的「核准」「退回」「送出退回」、`Reviewed` 的「看過了」、`DockStepBack` 的「退回」、`Merge` 的「合併」都帶 `decide`
   - SpecBar 的按鈕列間距改 8px；`.review-decide`、`.verify-decide` 改成 flex、可換行、間距 8px，不加線

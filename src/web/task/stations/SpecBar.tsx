@@ -84,8 +84,9 @@ export function SpecBar({
           {returning && feature.issue !== null && (
             <Textarea aria-label="退回原因" label="退回原因" value={reason} onChange={(e) => setReason(e.target.value)} />
           )}
-          <Group gap="xs">
+          <Group gap={8}>
             <ActionButton
+              decide
               primary
               label="核准"
               doneLabel={`已核准 ${gateName}`}
@@ -97,6 +98,7 @@ export function SpecBar({
             {feature.issue !== null &&
               (returning ? (
                 <ActionButton
+                  decide
                   primary
                   label="送出退回"
                   doneLabel={`已退回 ${gateName}`}
@@ -106,7 +108,10 @@ export function SpecBar({
                   onClick={() => void send("return")}
                 />
               ) : (
-                <ActionButton label="退回" state={stateOf("returning")} onClick={() => setReturning(true)} />
+                <ActionButton
+                  decide
+                  label="退回"
+                  state={stateOf("returning")} onClick={() => setReturning(true)} />
               ))}
           </Group>
           {blocked !== null && <Text role="status">{blocked}</Text>}
