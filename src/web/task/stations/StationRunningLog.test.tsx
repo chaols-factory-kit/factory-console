@@ -5,7 +5,6 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Providers } from "../../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import type { RunShare } from "../run/RunRail.tsx";
-import { RECENT_CALLS, RUNNING_LOG_FALLBACK_AT } from "./runningLog.ts";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 
 // 三站共用的執行紀錄框（specs/station-running-log/design.md 6.1、9）。
@@ -60,46 +59,53 @@ async function show(share: RunShare | null): Promise<void> {
 const box = (h: HTMLElement): HTMLElement => h.querySelector<HTMLElement>('[data-block="station-log"]')!;
 
 describe("StationRunningLog", () => {
-  it("動作不多：放整份", async () => {
+  it("動作不多：畫出每一列", async () => {
+    const h = await mount(loaded(8));
+    expect(box(h).dataset.logState).toBe("full");
+    expect(h.querySelectorAll(".run-call")).toHaveLength(8);
+  });
+
+  it("動作很多：最多畫最近 12 列，沒有舊的退回線", async () => {
+    const h = await mount(loaded(301));
+    expect(box(h).dataset.logState).toBe("full");
+    expect(h.querySelectorAll(".run-call")).toHaveLength(12);
+    expect(box(h).textContent).toContain("看前面 289 個動作");
+  });
+
+  it("沒有第二個「執行紀錄」標題，也沒有「工具呼叫」", async () => {
     const h = await mount(loaded(25));
-    expect(box(h).dataset.logState).toBe("full");
-    expect(h.querySelectorAll(".run-call")).toHaveLength(25);
+    expect(h.querySelector("h1, h2, h3, h4")).toBeNull();
+    expect(h.textContent).not.toContain("工具呼叫");
+    expect(h.textContent).not.toContain("最近的動作");
   });
 
-  it("剛好等於退回線仍放整份", async () => {
-    const h = await mount(loaded(RUNNING_LOG_FALLBACK_AT));
-    expect(box(h).dataset.logState).toBe("full");
-    expect(h.querySelectorAll(".run-call")).toHaveLength(RUNNING_LOG_FALLBACK_AT);
-  });
-
-  it("超過退回線：只有最近 5 個動作", async () => {
-    const n = RUNNING_LOG_FALLBACK_AT + 1;
-    const h = await mount(loaded(n));
-    expect(box(h).dataset.logState).toBe("recent");
-    const shown = [...h.querySelectorAll(".run-call-input")].map((e) => e.textContent);
-    expect(shown).toEqual(Array.from({ length: RECENT_CALLS }, (_, i) => `file-${n - RECENT_CALLS + i}`));
-  });
-
-  it("share 為 null：讀取中", async () => {
+  it("share 為 null：畫骨架", async () => {
     const h = await mount(null);
     expect(box(h).dataset.logState).toBe("loading");
-    expect(box(h).textContent).toContain("讀取中");
+    expect(box(h).querySelector(".run-log-skeleton")).not.toBeNull();
   });
 
-  it("live 為 null 或還在讀：讀取中", async () => {
+  it("live 為 null 或還在讀：畫骨架", async () => {
     const h = await mount({ list: { phase: "loading" }, live: null } as unknown as RunShare);
-    expect(box(h).textContent).toContain("讀取中");
+    expect(box(h).querySelector(".run-log-skeleton")).not.toBeNull();
     await show(withState({ phase: "loading" }));
     expect(box(h).dataset.logState).toBe("loading");
+    expect(box(h).querySelector(".run-log-skeleton")).not.toBeNull();
   });
 
-  it("讀回來沒有動作：這一輪還沒有動作", async () => {
+  it("讀回來沒有動作：沒有動作的那一句", async () => {
     const h = await mount(withState({ phase: "loaded", record: { steps: [{ calls: [], tokens: null, cost_usd: null, cost_approx: true }] } }));
     expect(box(h).dataset.logState).toBe("empty");
-    expect(box(h).textContent).toContain("這一輪還沒有動作");
+    expect(box(h).textContent).toContain("這一輪沒有存動作");
   });
 
-  for (const phase of ["failed", "no-record", "unreadable"] as const) {
+  it("沒存：這一輪沒有存執行紀錄", async () => {
+    const h = await mount(withState({ phase: "no-record", reason: "沒有檔案" }));
+    expect(box(h).dataset.logState).toBe("no-record");
+    expect(box(h).textContent).toBe("這一輪沒有存執行紀錄");
+  });
+
+  for (const phase of ["failed", "unreadable"] as const) {
     it(`${phase}：讀取失敗：原因，role=alert`, async () => {
       const h = await mount(withState({ phase, reason: "網路斷了" }));
       expect(box(h).dataset.logState).toBe("failed");
@@ -109,21 +115,21 @@ describe("StationRunningLog", () => {
   }
 
   it("框裡沒有按鈕", async () => {
-    for (const share of [loaded(10), loaded(RUNNING_LOG_FALLBACK_AT + 1), null, withState({ phase: "failed", reason: "x" })]) {
+    for (const share of [loaded(10), loaded(301), null, withState({ phase: "failed", reason: "x" })]) {
       const h = await mount(share);
       // 標題旁的說明鈕是每個區塊都有的（Heading 必填 help），不是動作按鈕。
-      const actions = [...box(h).querySelectorAll('button, [role="button"], a')].filter((e) => !(e.getAttribute("aria-label") ?? "").startsWith("說明："));
+      const actions = [...box(h).querySelectorAll('button, [role="button"], a')].filter((e) => !(e.getAttribute("aria-label") ?? "").startsWith("說明：") && !e.classList.contains("run-call-head") && !e.classList.contains("run-more") && !e.classList.contains("run-failed-count"));
       expect(actions).toHaveLength(0);
       document.body.innerHTML = "";
     }
   });
 
   it("新動作接在後面，舊動作的 DOM 節點沒被換掉", async () => {
-    const h = await mount(loaded(20));
+    const h = await mount(loaded(8));
     const before = [...h.querySelectorAll(".run-call")];
-    await show(loaded(21));
+    await show(loaded(9));
     const after = [...h.querySelectorAll(".run-call")];
-    expect(after).toHaveLength(21);
+    expect(after).toHaveLength(9);
     before.forEach((node, i) => expect(after[i]).toBe(node));
   });
 });

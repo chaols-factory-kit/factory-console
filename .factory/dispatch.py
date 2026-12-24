@@ -141,11 +141,12 @@ AUTOPILOT_FILE = ".factory/tmp/autopilot.md"
 # 有它，有建議又好撤銷的題目照建議走、寫在任務上，不停下來問。
 SUGGEST_FILE = ".factory/tmp/suggest-{n}.md"
 SUGGEST_SKILLS = {"fac-triage", "fac-spec"}
-# 規格拆出的一塊：派工寫明它要勾的是哪一份 tasks.md 的第幾塊（腳手架 #173）。
+# 規格拆出的子任務：派工寫明它要勾的是哪一份 tasks.md 的第幾項（腳手架 #173）。
 # skill 只說「在 tasks.md 勾掉」，工作對象本身也是一份 tasks.md 時，實作站勾了對象那份，自己那份整份漏勾。
 BLOCK_FILE = ".factory/tmp/block.md"
-# 子任務的標題，規格站照 fac-spec 6 開：「<feature> 第 K 塊：…」。
-BLOCK_TITLE_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*) 第 (\d+) 塊")
+# 子任務的標題，規格站照 fac-spec 6 開：「<feature> 子任務 K：…」。
+# 舊的標題寫「<feature> 第 K 塊：…」，已經開出去的不會改，兩種都認（腳手架 #322）。
+BLOCK_TITLE_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*) (?:子任務 (\d+)|第 (\d+) 塊)")
 # 實作站開 PR 之前把內文寫在這裡。PR 開不成的話，派工拿它替實作站開（腳手架 #202）。
 PR_BODY_FILE = ".factory/tmp/pr-body.md"
 # 實作站停下來要廠主選的時候，最後的輸出帶這個標題（fac-implement 3.1.2）。有它，派工就不替它推、不替它開 PR。
@@ -317,7 +318,7 @@ ANSWER_FILE = ".factory/tmp/answer-{n}.md"
 DEPS_FILE = ".factory/tmp/deps-{n}.md"
 # 規格站上一輪沒推出去的改動。派工存成 patch、重開乾淨的 worktree（腳手架 #244）。
 LEFTOVER_FILE = ".factory/tmp/leftover-{n}.patch"
-# tasks.md 的頂層塊：「- [ ] 1. <Boundary>」。子項目是「1.1」，不算（fac-spec 5）。
+# tasks.md 的頂層項目：「- [ ] 1. <Boundary>」。子項目是「1.1」，不算（fac-spec 5）。
 BLOCK_RE = re.compile(r"^- \[[ xX]\] (\d+)\. ", re.M)
 
 # 貼回任務的工人輸出，最多幾行。
@@ -1115,7 +1116,8 @@ def station_full(factory: Path, state, outcomes, number: int, label: str, statio
                           for i, r in enumerate(rows, 1))
         ((outcomes.get(STATION_KEY) or {}).get(key) or {}).pop(station, None)
         # 記成停下來：換回去再派時，write_answers 才會把廠主的回答抄給工人。
-        outcomes[key] = {**(outcomes.get(key) or {}), "result": "stopped", "at": now_utc()}
+        # 簽名換成這一站的標籤：重新派工要照它換回去，而最後結束的那一次可能是別站（腳手架 #326）。
+        outcomes[key] = {**(outcomes.get(key) or {}), "signature": label, "result": "stopped", "at": now_utc()}
         state[key] = STOPPED_LABEL
         save_json(factory, OUTCOME_FILE, outcomes)
         save_state(factory, state)
@@ -1590,7 +1592,7 @@ def make_spec_worktree(factory: Path, base: Path, number: int):
     上一輪留下、有沒 commit 改動的照舊接著用，成果不丟（腳手架 #21）。
 
     開之前先 fetch。一輪開頭 fetch 之後子任務可能剛合併，而它關掉的狀態是當下問 GitHub 的；
-    從舊的預設分支開，收尾的規格站會把做完的塊判成漏做（腳手架 #186）。fetch 失敗回 None，這一輪不派。"""
+    從舊的預設分支開，收尾的規格站會把做完的子任務判成漏做（腳手架 #186）。fetch 失敗回 None，這一輪不派。"""
     tree = base / f"spec-{number}"
     branch = f"spec/{number}"
     kept = factory / LEFTOVER_FILE.format(n=number)
@@ -1696,8 +1698,8 @@ def make_worktree(factory: Path, conf, number: int, skill: str = "fac-implement"
     它停在上一次開的那一刻，讀不到之後合併的規格（腳手架 #183）。
     新的也不從主 checkout 的 HEAD 開：主 checkout 上有工人在跑時派工不 pull，HEAD 可能是舊的。
 
-    開之前先 fetch，跟規格站一樣。「前一塊合併了沒」是當下問 GitHub 的，從哪裡開卻是本機的 origin；
-    前一塊在一輪開頭 fetch 之後才合併的話，worktree 裡沒有它（腳手架 #201）。fetch 失敗回 None，這一輪不派。
+    開之前先 fetch，跟規格站一樣。「前一筆合併了沒」是當下問 GitHub 的，從哪裡開卻是本機的 origin；
+    前一筆在一輪開頭 fetch 之後才合併的話，worktree 裡沒有它（腳手架 #201）。fetch 失敗回 None，這一輪不派。
     """
     root = (conf.get("isolation") or {}).get("worktree_root") or ""
     if not root or root.startswith("{{"):
@@ -1710,7 +1712,7 @@ def make_worktree(factory: Path, conf, number: int, skill: str = "fac-implement"
     tree = base / f"task-{number}"
     branch = f"task/{number}"
     if not fetch(factory):
-        print("       fetch 失敗。從舊的預設分支開會讀不到剛合併的那一塊，這一輪不派")
+        print("       fetch 失敗。從舊的預設分支開會讀不到剛合併的那一筆，這一輪不派")
         return None
 
     if tree.exists():
@@ -2140,7 +2142,7 @@ def write_rework(factory: Path, tree: Path, number: int):
 
 
 def block_of(factory: Path, number: int):
-    """這筆任務是哪一份規格的第幾塊。回 (feature, K)，不是規格拆出的一塊回 None（腳手架 #173）。"""
+    """這筆任務是哪一份規格的第幾項。回 (feature, K)，不是規格拆出的子任務回 None（腳手架 #173）。"""
     done = subprocess.run(["gh", "issue", "view", str(number), "--json", "title,parent",
                            "--jq", "[.title, (.parent.number // \"\")] | @tsv"],
                           cwd=factory, capture_output=True, text=True)
@@ -2150,17 +2152,17 @@ def block_of(factory: Path, number: int):
     m = BLOCK_TITLE_RE.match(title)
     if not m or not parent:
         return None
-    return m.group(1), int(m.group(2))
+    return m.group(1), int(m.group(2) or m.group(3))
 
 
 def unticked(text: str, k: int):
-    """tasks.md 裡第 k 塊還沒勾的那幾行：K. 本身與 K.1、K.2…。驗證站證據那幾行沒有核取方塊，不算。"""
+    """tasks.md 裡第 k 項還沒勾的那幾行：K. 本身與 K.1、K.2…。驗證站證據那幾行沒有核取方塊，不算。"""
     pat = re.compile(rf"^- \[ \] {k}(\.\d+)*\.?\s")
     return [l for l in text.splitlines() if pat.match(l)]
 
 
 def write_block_note(tree: Path, block):
-    """規格拆出的一塊就放 BLOCK_FILE，不是就拿掉 —— worktree 會留到下一輪。"""
+    """規格拆出的子任務就放 BLOCK_FILE，不是就拿掉 —— worktree 會留到下一輪。"""
     path = tree / BLOCK_FILE
     if block is None:
         path.unlink(missing_ok=True)
@@ -2168,17 +2170,17 @@ def write_block_note(tree: Path, block):
     feature, k = block
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        f"# 這一筆是 `specs/{feature}/tasks.md` 的第 {k} 塊\n\n"
+        f"# 這一筆是 `specs/{feature}/tasks.md` 的第 {k} 項（子任務 {k}）\n\n"
         "派工寫的（腳手架 #173）。\n\n"
         f"做完勾的是 **`specs/{feature}/tasks.md`** 裡 `{k}.` 開頭的那幾條：子項目 `{k}.1`、`{k}.2`…，"
         f"都勾完再勾父項目 `{k}.`。\n\n"
-        "這一塊的工作對象如果也是一份規格（例如改另一份 `tasks.md`），那一份的勾選不是你的進度，不要拿它代替。\n\n"
+        "這一筆的工作對象如果也是一份規格（例如改另一份 `tasks.md`），那一份的勾選不是你的進度，不要拿它代替。\n\n"
         f"autopilot 合併之前會看 PR 的 head 上這幾條勾了沒有。沒勾就退回給你。\n", encoding="utf-8")
-    print(f"       第 {k} 塊，寫了 {BLOCK_FILE}")
+    print(f"       第 {k} 項，寫了 {BLOCK_FILE}")
 
 
 def autopilot_unticked(factory: Path, outcomes, held, number: int, d):
-    """規格拆出的一塊，PR 的 head 上自己那一塊沒勾完：退回實作站（腳手架 #173）。回 None 表示沒事。
+    """規格拆出的子任務，PR 的 head 上自己那一項沒勾完：退回實作站（腳手架 #173）。回 None 表示沒事。
 
     head 上沒有那份 tasks.md 不算沒事：預設分支上有就退回，也沒有就停。結果每次都印（腳手架 #185）。
 
@@ -2186,7 +2188,7 @@ def autopilot_unticked(factory: Path, outcomes, held, number: int, d):
     它不讀 PR，判斷不了做完了沒。合併之前擋最便宜。計數跟衝突、CI 紅共用。"""
     block = block_of(factory, number)
     if block is None:
-        print("       合併前查勾選：不是規格拆出的塊")
+        print("       合併前查勾選：不是規格拆出的子任務")
         return None
     feature, k = block
     path = f"specs/{feature}/tasks.md"
@@ -2195,10 +2197,10 @@ def autopilot_unticked(factory: Path, outcomes, held, number: int, d):
     if git(["cat-file", "-e", f"{head}^{{commit}}"], factory, check=False).returncode != 0:
         # 本機沒有 head 這個 commit：讀不到不是檔案不在。等下一輪，不退回。
         print(f"       合併前查勾選：讀不到 head {head[:7]}" + ("" if fetched else "（fetch 失敗）"))
-        return "wait", f"讀不到 head {head[:7]}，下一輪再查第 {k} 塊勾了沒"
+        return "wait", f"讀不到 head {head[:7]}，下一輪再查第 {k} 項勾了沒"
     text = git(["show", f"{head}:{path}"], factory, check=False)
     if text.returncode != 0:
-        # 認得出是第幾塊，head 上卻沒有那份 tasks.md：worktree 從舊的預設分支開（腳手架 #185）。
+        # 認得出是第幾項，head 上卻沒有那份 tasks.md：worktree 從舊的預設分支開（腳手架 #185）。
         # 以前當成沒事放行，而合併之後規格站收尾就停住。
         base = default_branch(factory)
         git(["fetch", "-q", "origin", base], factory, check=False)
@@ -2210,22 +2212,22 @@ def autopilot_unticked(factory: Path, outcomes, held, number: int, d):
         if head and reworked_on(held, number) == head:
             return "stop", f"{reason}。對 {head[:7]} 退回過一次了，還是不行"
         body = (f"## autopilot 退回實作：head 沒有 `{path}`\n\n"
-                f"PR #{d['number']} 的 head `{head[:7]}` 上沒有 `{path}`，查不了第 {k} 塊勾了沒。"
+                f"PR #{d['number']} 的 head `{head[:7]}` 上沒有 `{path}`，查不了第 {k} 項勾了沒。"
                 f"`origin/{base}` 上有：這個分支從規格合併之前的預設分支開（腳手架 #185）。\n\n"
                 f"實作站：先把 `{base}` 合併進這個 PR 分支，照規格檢查做完的部分，"
-                f"勾 `{path}` 第 {k} 塊的那幾條，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。\n")
+                f"勾 `{path}` 第 {k} 項的那幾條，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。\n")
         return send_to_implement(factory, outcomes, held, number, head, reason, body)
     left = unticked(text.stdout, k)
     if not left:
-        print(f"       合併前查勾選：{path} 第 {k} 塊勾完了")
+        print(f"       合併前查勾選：{path} 第 {k} 項勾完了")
         return None
-    print(f"       合併前查勾選：{path} 第 {k} 塊還有 {len(left)} 條沒勾")
-    reason = f"{path} 第 {k} 塊還有 {len(left)} 條沒勾"
+    print(f"       合併前查勾選：{path} 第 {k} 項還有 {len(left)} 條沒勾")
+    reason = f"{path} 第 {k} 項還有 {len(left)} 條沒勾"
     if head and reworked_on(held, number) == head:
         return "stop", f"{reason}。對 {head[:7]} 退回過一次了，還是不行"
     listed = "\n".join(f"- `{l.strip()[:120]}`" for l in left[:10])
-    body = (f"## autopilot 退回實作：`specs/{feature}/tasks.md` 第 {k} 塊沒勾\n\n"
-            f"PR #{d['number']} 的 head `{head[:7]}` 上，這一筆自己那一塊還有這幾條沒勾：\n\n{listed}\n\n"
+    body = (f"## autopilot 退回實作：`specs/{feature}/tasks.md` 第 {k} 項沒勾\n\n"
+            f"PR #{d['number']} 的 head `{head[:7]}` 上，這一筆自己那一項還有這幾條沒勾：\n\n{listed}\n\n"
             "合併之後規格站收尾會停在這裡，下游的子任務跟著等（腳手架 #173）。\n\n"
             f"實作站：做完了就在同一個 PR 分支上勾 `specs/{feature}/tasks.md` 的這幾條，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。"
             "沒做完就做完。**範圍只有這幾條。** 工作對象如果是別的規格，那一份的勾選不算。\n")
@@ -2314,7 +2316,7 @@ def finish_for_worker(factory: Path, number: int, work, rework, now, tail):
     審查站與驗證站照常對新的 head 跑，關卡不少一個。
 
     分得出「做完了」與「停下來問」的是三件事：沒有「要廠主決定」那一段、
-    規格拆出的一塊自己那幾條都勾了、還沒有 PR 的話內文已經寫好（fac-implement 自檢過才寫）。"""
+    規格拆出的子任務自己那幾條都勾了、還沒有 PR 的話內文已經寫好（fac-implement 自檢過才寫）。"""
     if not work or not work["head"] or any(ASK_RE.match(l) for l in tail):
         return False, ""
     head, branch = work["head"], f"task/{number}"
@@ -2328,7 +2330,7 @@ def finish_for_worker(factory: Path, number: int, work, rework, now, tail):
     if block:
         text = git(["show", f"{head}:specs/{block[0]}/tasks.md"], factory, check=False)
         if text.returncode != 0 or unticked(text.stdout, block[1]):
-            return False, f"派工沒有替它推：`specs/{block[0]}/tasks.md` 第 {block[1]} 塊還沒勾完。"
+            return False, f"派工沒有替它推：`specs/{block[0]}/tasks.md` 第 {block[1]} 項還沒勾完。"
 
     body = factory / ".factory" / "tmp" / f"pr-body-{number}.md"
     kept = ""
@@ -2413,28 +2415,49 @@ def repo_name(factory: Path) -> str:
 def open_blockers(factory: Path, repo: str, number):
     """一筆任務還在擋人的 blocked-by。讀不到回 None。
 
-    還開著、而且它的 PR 還沒合併的才算（腳手架 #155）。後面那一塊要的是前面的 code 在預設分支上，
+    還開著、而且它的 PR 還沒合併的才算（腳手架 #155）。後面那一筆要的是前面的 code 在預設分支上，
     不是上線站把任務關掉。上線站停下來的話，等的那一串原本全部跟著停，而它們要的東西早就合併了。
-    沒有自己的 PR 的任務（拆成子任務的功能）照舊等它關掉：規格站收尾才關它，那時每一塊都做完了。"""
+    沒有自己的 PR 的任務（拆成子任務的功能）照舊等它關掉：規格站收尾才關它，那時每一筆都做完了。
+
+    別的 repo 的也等它關掉，不查 PR（腳手架 #326）。`task/<編號>` 是這個 repo 的分支，
+    拿別的 repo 的編號去查，會查到這裡同編號的 PR，剛好合併過就當成不用等。
+    這個 repo 的回 int，別的 repo 的回 "owner/name#N"，用 blocker_ref 印。"""
     done = subprocess.run(
         ["gh", "api", f"repos/{repo}/issues/{number}/dependencies/blocked_by",
-         "--jq", '[.[] | select(.state == "open") | .number]'],
+         "--jq", '[.[] | select(.state == "open") | [.number, (.repository_url // "")]]'],
         cwd=factory, capture_output=True, text=True,
     )
     if done.returncode != 0:
         return None
-    return [n for n in json.loads(done.stdout or "[]") if pr_state(factory, n) != "MERGED"]
+    out = []
+    for n, url in json.loads(done.stdout or "[]"):
+        other = other_repo(repo, url)
+        if other:
+            out.append(f"{other}#{n}")
+        elif pr_state(factory, n) != "MERGED":
+            out.append(n)
+    return out
+
+
+def other_repo(repo: str, url: str):
+    """blocked-by 掛的那一筆在別的 repo 就回 "owner/name"，同一個 repo 或看不出來回 None（腳手架 #326）。"""
+    name = "/".join((url or "").rstrip("/").split("/")[-2:])
+    return name if url and name.lower() != repo.lower() else None
+
+
+def blocker_ref(n) -> str:
+    return f"#{n}" if isinstance(n, int) else str(n)
 
 
 def waiting_on(factory: Path, repo: str, number: int):
     """這筆任務在等哪幾筆還開著的任務，每一筆印成「#N」。看 GitHub 的 blocked-by，不看內文（#1）。
 
-    規格站拆出的幾塊有先後。一起貼 fac-ready 的話，派工會並行開工，
-    後面那一塊在前面那一塊還沒合併時就開始寫，只能猜介面。
+    規格站拆出的幾筆子任務有先後。一起貼 fac-ready 的話，派工會並行開工，
+    後面那一筆在前面那一筆還沒合併時就開始寫，只能猜介面。
 
     母任務掛的也算（腳手架 #152）。廠主把 blocked-by 掛在他開的那一筆上，
     而實作派的是規格站拆出的子任務。不往上看一層，子任務照樣並行開工，擋住的只有不會被實作派到的母任務。
-    規格站不用把母任務的抄到每一塊：抄了之後廠主改母任務的，子任務不會跟著改。
+    規格站不用把母任務的抄到每一筆：抄了之後廠主改母任務的，子任務不會跟著改。
 
     讀不到就回 None：不知道就當作在等。"""
     mine = open_blockers(factory, repo, number)
@@ -2446,13 +2469,14 @@ def waiting_on(factory: Path, repo: str, number: int):
     )
     if done.returncode != 0:
         return None
-    ids = [f"#{n}" for n in mine]
+    ids = [blocker_ref(n) for n in mine]
     parent = done.stdout.strip()
     if parent:
         theirs = open_blockers(factory, repo, parent)
         if theirs is None:
             return None
-        ids += [f"#{n}（母任務 #{parent} 掛的）" for n in theirs if n != number and f"#{n}" not in ids]
+        ids += [f"{blocker_ref(n)}（母任務 #{parent} 掛的）" for n in theirs
+                if n != number and blocker_ref(n) not in ids]
         # 母任務的規格還在 spec/<母任務> 上、沒合併進預設分支：子任務從預設分支開，讀不到它（腳手架 #172）。
         if spec_branch_ref(factory, parent):
             ids.append(f"母任務 #{parent} 的規格 PR（spec/{parent} 還沒合併）")
@@ -2473,12 +2497,21 @@ def write_deps(factory: Path, cwd: Path, repo: str, number: int):
         if not who:
             continue
         done = subprocess.run(["gh", "api", f"repos/{repo}/issues/{who}/dependencies/blocked_by",
-                               "--jq", "[.[] | {number, state}]"], cwd=factory, capture_output=True, text=True)
+                               "--jq", "[.[] | {number, state, repository_url}]"], cwd=factory, capture_output=True, text=True)
         if done.returncode != 0:
             rows.append(f"| #{who} 掛的 | 讀不到 | | |")
             continue
         for dep in json.loads(done.stdout or "[]"):
             n = dep.get("number")
+            other = other_repo(repo, dep.get("repository_url"))
+            if other:
+                # 別的 repo 的不查 PR：task/<編號> 是這個 repo 的分支（腳手架 #326）。
+                ref = f"{other}#{n}"
+                if ref not in seen:
+                    seen.add(ref)
+                    rows.append(f"| {ref}{by} | {dep.get('state')} | 別的 repo，不查 | "
+                                f"{'不適用，任務關了' if dep.get('state') == 'closed' else '不適用，等它關掉'} |")
+                continue
             if n in seen or n == number:
                 continue
             seen.add(n)
@@ -2573,7 +2606,7 @@ def merges_missing(factory: Path, number: int) -> str:
 
 
 def spec_blocks(factory: Path, number: int):
-    """tasks.md 有幾塊。一塊一筆子任務（fac-spec 5.3）。讀不到回 None。"""
+    """tasks.md 有幾個頂層項目。一項一筆子任務（fac-spec 5.3）。讀不到回 None。"""
     with FETCH_LOCK:
         text = spec_text(factory, spec_locate(factory, number), "tasks.md")
     if text is None:
@@ -2582,12 +2615,13 @@ def spec_blocks(factory: Path, number: int):
 
 
 def children_mark(factory: Path, number: int):
-    """implementing 的規格，簽名多帶的記號。回 (記號, open_children 的結果, 塊數)。
+    """implementing 的規格，簽名多帶的記號。回 (記號, open_children 的結果, 項數)。
 
-    帶掛了幾筆子任務：規格站補一塊、開了子任務，照 6.2 留在 fac-needs-spec 等它，
+    帶掛了幾筆子任務：規格站補開一筆、開了子任務，照 6.2 留在 fac-needs-spec 等它，
     標籤、phase、三道核准都沒變，只有筆數變了。不帶的話派工判成停下來，換成 fac-needs-decision（腳手架 #129）。
     新的那一筆關了，筆數也跟派它時不一樣，所以會再派規格站回來收尾。
-    掛上的比 tasks.md 的塊數少，再帶「開了 N/M 塊」（腳手架 #122）。
+    掛上的比 tasks.md 的項數少，再帶「開了 N/M 塊」（腳手架 #122）。
+    記號的字不改：簽名是比字的，改了升級之後每一筆會被重派一次。
 
     派它時與它結束時都用這一個，兩邊的記號才比得起來。"""
     got = open_children(factory, number)
@@ -2789,6 +2823,42 @@ def gate_presets(factory: Path):
 
 def reviewed_label(factory: Path):
     return load_json(factory, GATES_FILE).get("reviewed_label") or "fac-gate-reviewed"
+
+
+def rerun_label(factory: Path):
+    return load_json(factory, GATES_FILE).get("rerun_label") or "fac-gate-rerun"
+
+
+def rerun_stuck(state, outcomes, key: str, sig: str) -> bool:
+    """標籤沒變而派工不會再派的那幾種：工人失敗、停下來、記成往前了卻沒變（腳手架 #326）。"""
+    last = outcomes.get(key) or {}
+    return state.get(key) == sig and last.get("signature") == sig \
+        and last.get("result") in ("failed", "stopped", "advanced")
+
+
+def rerun_home(state, outcomes, key: str):
+    """派工換成 fac-needs-decision 的那一筆，原本在哪個標籤（腳手架 #326）。不是派工換的回 None。
+
+    工人自己貼 fac-needs-decision 問廠主的不算：結果記的是往前了。那一種要的是回答，不是再跑一次。"""
+    last = outcomes.get(key) or {}
+    home = (last.get("signature") or "").split("|")[0]
+    if state.get(key) != STOPPED_LABEL or last.get("result") != "stopped":
+        return None
+    return home if home == NO_LABEL or home == SHIP_LABEL or DISPATCH.get(home, (None,))[0] else None
+
+
+def take_rerun(factory: Path, state, number: int, home=None) -> bool:
+    """用掉「重新派工」：先撕標籤，撕掉了才撤簽名。home 有給就順便從 fac-needs-decision 換回去。
+
+    順序不能反。先撤簽名而標籤撕不掉的話，工人又停下來時標籤還在，會自己一直重派。"""
+    add = [home] if home and home != NO_LABEL else []
+    remove = [rerun_label(factory)] + ([STOPPED_LABEL] if home else [])
+    if not edit_labels(factory, number, add=add, remove=remove):
+        return False
+    with WRITE_LOCK:
+        state.pop(str(number), None)
+        save_state(factory, state)
+    return True
 
 
 def parent_for_gates(factory: Path, number: int):
@@ -2999,7 +3069,7 @@ def write_rerun_note(cwd: Path, outcomes, number: int, head: str):
 def nothing_to_see(factory: Path, outcomes, number: int, rule):
     """停在「看證據後合併」，而關卡上沒有東西可看：派工替廠主合併（腳手架 #220）。回 (合併的依據或 None, 說明)。
 
-    廠主在主任務貼 PM 的模式是要看畫面，而沒有畫面的那幾塊也跟著停，證據只有一張首頁。那是空關卡。
+    廠主在主任務貼 PM 的模式是要看畫面，而沒有畫面的那幾筆也跟著停，證據只有一張首頁。那是空關卡。
     四件全部成立才放行，少一件就照舊停：停是從主任務沿用的、證據寫明整筆沒有可操作的畫面、
     好撤銷 × 小範圍、CI 全綠。廠主看過嚴重性之後確認的，2026-12-11。
 
@@ -3295,8 +3365,8 @@ def guard_gate_labels(factory: Path, conf, number: int, before, prefix=""):
         if shift == "keep":
             print(f"{prefix}       工人跑的時候關卡標籤變了，沒有變鬆。留著，下一次重排照它")
             add, drop = set(), set()
-    if seen in now:
-        drop.add(seen)
+    # 工人跑的時候貼的重新派工也撕掉：不撕的話，工人停下來之前替自己貼一張就會再跑一次（腳手架 #326）。
+    drop |= {seen, rerun_label(factory)} & now
     if not add and not drop:
         return ""
     ok = edit_labels(factory, number, sorted(add), sorted(drop))
@@ -3422,11 +3492,11 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
                        label: str = SHIP_LABEL):
     """PR 跟 base 衝突，派工自己走回頭的箭頭（腳手架 #130）。回 (結果, 理由)：reworked 或 stop。
 
-    同一個功能的幾塊並行做、碰同一批檔案，先合併一塊，後面的幾乎一定衝突。
+    同一個功能的幾筆子任務並行做、碰同一批檔案，先合併一筆，後面的幾乎一定衝突。
     解衝突是實作站的事，不是要廠主判斷的事。所以派工在任務上寫明哪幾個檔案衝突、換回 fac-ready，
     下一輪實作站在同一個 PR 上解，審查與驗證照常對新的 head 重跑。關卡不少一個。
 
-    不是兄弟塊的原本照樣停，2026-12-13 起也退回（腳手架 #238）：base 上的那一邊已經過了關卡，該讓的是這一邊。
+    不是兄弟子任務的原本照樣停，2026-12-13 起也退回（腳手架 #238）：base 上的那一邊已經過了關卡，該讓的是這一邊。
     同一個 head 退回過一次還衝突，也停 —— 實作站沒解掉，再退回只是繞圈。計數跟 CI 紅共用。
 
     auto 是 False 時，是關卡停在看證據的那一筆（腳手架 #238）。不退回的話廠主說合併才發現排不進隊列。
@@ -3443,7 +3513,7 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
         f"- 派工算不出來。自己把 `{base}` 合進來看"
     why = (f"腳手架升級換了共用檔案，這個 PR 是升級前切的。審查與驗證之前要先跟上 `{base}`，而它衝突了（腳手架 #269）。") \
         if label != SHIP_LABEL else \
-        ((f"這一筆是母任務 #{parent} 拆出的一塊。並行的幾塊碰同一批檔案時，先合併的會讓後面的衝突。" if parent else
+        ((f"這一筆是母任務 #{parent} 拆出的子任務。並行的幾筆碰同一批檔案時，先合併的會讓後面的衝突。" if parent else
             f"`{base}` 上先合併的那一邊已經過了關卡，要讓的是還沒合併的這一邊（腳手架 #238）。")
            + "autopilot 開著，所以派工自己走回頭的箭頭，不停下來等廠主（腳手架 #130）。") if auto else \
         (f"這一筆停在看證據等廠主，這段時間 `{base}` 往前了。衝突的 PR 合併不了，廠主在關卡上也只能退回，"
@@ -3452,7 +3522,7 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
             f"{why}\n\n"
             f"衝突的檔案：\n\n{listed}\n\n"
             f"實作站：在同一個 PR 分支上把 `{base}` 合進來，解掉衝突，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。"
-            f"**範圍只有解衝突**：讓這一塊在新的 `{base}` 上照原本的樣子動，同時不弄壞先合併的那一塊。不加別的。\n\n"
+            f"**範圍只有解衝突**：讓這一筆在新的 `{base}` 上照原本的樣子動，同時不弄壞先合併的那一筆。不加別的。\n\n"
             f"審查站與驗證站會對新的 head 重跑。autopilot 等新的風險說明與證據才合併。\n")
     return send_to_implement(factory, outcomes, held, number, head, reason, body, label)
 
@@ -3547,7 +3617,7 @@ def autopilot_ci_red(factory: Path, outcomes, held, number: int, d, bad, auto: b
             f"{why}\n\n"
             f"失敗的那幾行：\n\n{log}\n\n"
             "實作站：在同一個 PR 分支上修到 CI 綠，推上去，撕掉 `fac-ready`、換回 `fac-in-pr`。"
-            "**範圍只有讓 CI 綠**：多半是 base 上別的改動讓這一塊的型別或測試資料過時。不加別的。"
+            "**範圍只有讓 CI 綠**：多半是 base 上別的改動讓這一筆的型別或測試資料過時。不加別的。"
             "**不要刪測試或放寬檢查讓它綠** —— 審查站會列出來，autopilot 也就不會替你合併。\n\n"
             f"審查站與驗證站會對新的 head 重跑。同一個 head 再紅一次，{who}就停下來等廠主。\n")
     return send_to_implement(factory, outcomes, held, number, head, reason, body, label)
@@ -4066,9 +4136,9 @@ def autopilot_merge(factory: Path, ap, number: int, outcomes=None):
 
     head 落後 base 不是要廠主判斷的事。autopilot 自己 update-branch，一次一筆（腳手架 #125）。
     base 開了 merge queue 就不自己跟上，送進隊列，由隊列一次排好幾筆（腳手架 #157）。
-    跟兄弟塊衝突也不是。派工退回實作站，見 autopilot_conflict（腳手架 #130）。
+    跟兄弟子任務衝突也不是。派工退回實作站，見 autopilot_conflict（腳手架 #130）。
     CI 紅也不是。派工退回實作站，見 autopilot_ci_red（腳手架 #166）。
-    規格拆出的一塊沒勾自己那一塊也不是。派工退回實作站，見 autopilot_unticked（腳手架 #173）。
+    規格拆出的子任務沒勾自己那一項也不是。派工退回實作站，見 autopilot_unticked（腳手架 #173）。
     隊列裡的 CI 被取消也不是。派工自己重排，見 queue_kick（腳手架 #168）。
     隊列裡的 CI 紅了也不是。派工退回實作站，見 queue_red（腳手架 #222）。"""
     outcomes = outcomes if outcomes is not None else {}
@@ -5033,6 +5103,16 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if code == "pr-missing" and action == "run":
                 # 以前只印，不留言。任務看起來有人在處理，其實沒有人會動它（腳手架 #273）。
                 autopilot_hold(factory, outcomes, number, note.split("。")[0], "派工找不到可以合併的 PR")
+        rerun = rerun_label(factory) in labels
+        home = rerun_home(state, outcomes, key) if rerun and label == STOPPED_LABEL else None
+        if home:
+            # 廠主按了重新派工，而這一筆是派工換成待裁決的（腳手架 #326）。換回原本那一站，下一次重排派它。
+            back = "拿掉待裁決" if home == NO_LABEL else f"換回 {home}"
+            if action == "run" and not take_rerun(factory, state, number, home):
+                say(number, label, "gh-unreadable", "不派工。廠主要重新派工，但換不了標籤。下一次重排再試")
+            else:
+                say(number, label, "label-restored", f"廠主要重新派工。{back}，下一次重排再派")
+            continue
         if skill is None:
             say(number, label, code or LABEL_CODES.get(label, "held"), f"不派工。{note}", cause)
             # 記下它停在這裡。等廠主處理完回到原本的標籤，簽名就不一樣，會再派一次。
@@ -5080,9 +5160,9 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 continue
             total = got[1]
             if blocks and total < blocks:
-                # 開子任務開到一半斷了。只等開出來的那幾筆，少的塊要到全部上線後才發現（腳手架 #122）。
-                # 叫規格站回來補開。它照標題認得開過的那幾塊，不會重開（fac-spec 6）。
-                note = f"子任務只開了 {total} 筆，tasks.md 有 {blocks} 塊。叫規格站補開"
+                # 開子任務開到一半斷了。只等開出來的那幾筆，少的子任務要到全部上線後才發現（腳手架 #122）。
+                # 叫規格站回來補開。它照標題認得開過的那幾筆，不會重開（fac-spec 6）。
+                note = f"子任務只開了 {total} 筆，tasks.md 有 {blocks} 項。叫規格站補開"
             elif got[0]:
                 ids = "、".join(f"#{n}" for n in got[0])
                 say(number, label, "children", f"不派工。在等子任務 {ids}")
@@ -5091,7 +5171,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 late = merges_missing(factory, number)
                 if late:
                     # 子任務關了，它的合併 commit 本機的預設分支還沒有。這時叫規格站收尾，
-                    # 它讀到舊的 tasks.md，把做完的塊判成漏做（腳手架 #186）。下一次重排再看。
+                    # 它讀到舊的 tasks.md，把做完的子任務判成漏做（腳手架 #186）。下一次重排再看。
                     say(number, label, "fetch-pending", f"不派工。子任務都關了，但 {late} 的合併還沒 fetch 到")
                     continue
         if skill in WAIT_FOR_BLOCKERS and (skill != "fac-spec" or spec_reads_code(spec)):
@@ -5112,6 +5192,13 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                     + ("……" if len(gaps) > 4 else ""))
                 continue
         sig = f"{label}|{MERGED_MARK}" if ship else signature(label, spec) + kids
+        again = rerun and rerun_stuck(state, outcomes, key, sig)
+        if again and action == "run" and not take_rerun(factory, state, number):
+            say(number, label, "gh-unreadable", f"不派工。廠主要重新派工，但撕不掉標籤。下一次重排再試。{skill}")
+            continue
+        if again:
+            # 簽名撤掉了，往下照新的一次判：冷卻、位子、次數上限都照舊（腳手架 #326）。
+            print(f"#{number:<5} {label:22} 廠主要重新派工，再派同一站")
         if not synced and skill not in OWN_TREE and state.get(key) != sig:
             say(number, label, "main-diverged", f"不派工。主 checkout 跟 GitHub 分岔了，{skill} 會讀到舊檔")
             continue
@@ -5120,7 +5207,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if wait:
                 say(number, label, "limit-cooldown", f"不派工。等用量上限解除，還要約 {wait} 分鐘。{skill}")
                 continue
-        if state.get(key) == sig:
+        if state.get(key) == sig and not again:
             last = outcomes.get(key) or {}
             if last.get("signature") == sig and last.get("result") in ("failed", "stopped"):
                 word = "失敗了" if last["result"] == "failed" else "停下來了"
@@ -5175,7 +5262,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if skill == "fac-implement":
                 block = block_of(factory, number)
                 if block and not (tree / "specs" / block[0] / "tasks.md").is_file():
-                    # 規格拆出的一塊，worktree 裡卻沒有那份規格：規格 PR 還沒合併，或 worktree 從舊的
+                    # 規格拆出的子任務，worktree 裡卻沒有那份規格：規格 PR 還沒合併，或 worktree 從舊的
                     # 預設分支開。派了實作站只會讀不到規格、停下來（腳手架 #183）。不記簽名，下一次重排再看。
                     say(number, label, "spec-not-merged", f"worktree 裡沒有 specs/{block[0]}/。等規格進預設分支，這一輪不派")
                     drop_worktree(factory, tree)
@@ -5230,6 +5317,9 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                     outcomes.setdefault(REVIEW_HOLD_KEY, {}).setdefault(key, {})["passed"] = remote_head(factory, number)
                     save_json(factory, OUTCOME_FILE, outcomes)
             edit_labels(factory, number, remove=[reviewed_label(factory)])
+        if rerun and not again:
+            # 本來就要派，用不到。留著的話，這一次停下來會自己重派一次。
+            edit_labels(factory, number, remove=[rerun_label(factory)])
         # 起工人之前先記，不是之後。起到一半掛掉也不會被派第二次 ——
         # 開 PR、貼評論、部署都有副作用。見 docs/factory.md 5.5.4。
         with WRITE_LOCK:

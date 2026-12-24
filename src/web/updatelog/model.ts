@@ -294,5 +294,17 @@ export function evidenceSrc(e: EvidenceRef): string {
   return `/api/pulls/${e.pull}/evidence/${e.path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-export const listHref = (query: Query): string => `#/update-log${queryString(query)}`;
+// 光箱的項目：證據檔案，或文章裡的流程圖（淺色版 SVG 的網址）。
+export interface ArticleDiagram {
+  kind: "diagram";
+  name: string;
+  src: string;
+}
+export type LightboxItem = EvidenceRef | ArticleDiagram;
+
+export function lightboxSrc(e: LightboxItem): string {
+  return e.kind === "diagram" ? e.src : evidenceSrc(e);
+}
+
+export const listHref =(query: Query): string => `#/update-log${queryString(query)}`;
 export const itemHref = (issue: number, query: Query): string => `#/update-log/${issue}${queryString(query)}`;

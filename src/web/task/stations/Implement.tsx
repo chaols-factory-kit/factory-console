@@ -1,6 +1,7 @@
 import { List, Text as MText } from "@mantine/core";
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import type { PullRequest, Task } from "../../../shared/model.ts";
+import type { BlockView } from "../../../shared/waiting-on.ts";
 import type { PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { CI_STATE } from "../../detail/PullCard.tsx";
@@ -15,8 +16,10 @@ import { implementSteps, type ImplementStep } from "./implementSteps.ts";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 import { stationRunning } from "./stationRunning.ts";
 import { DoneRun } from "./Triage.tsx";
-import { waitReason } from "./triageScene.ts";
 import { usePullDetail, type PullDetailCache, type PullDetailState } from "./usePullDetail.ts";
+import { WaitBody } from "./WaitBody.tsx";
+import { waitLine } from "./waitLine.ts";
+import { WaitViewContext } from "./WaitViewContext.ts";
 
 const PR_STATE: Record<PullRequest["state"], string> = { open: "未合併", closed: "已關閉", merged: "已合併" };
 
@@ -128,7 +131,7 @@ function PullStep({ task, repo, state, step }: { task: Task; repo: string; state
   );
 }
 
-function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullDetailState, step: ImplementStep): StepSpec {
+function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullDetailState, view: BlockView | null, step: ImplementStep): StepSpec {
   // Stepper 自己會在 key 前面加輪號，這裡先拿掉 implementSteps 帶的輪號。
   const base = { key: step.key.replace(/^\d+-/, ""), title: step.title, state: step.state, time: step.time };
   switch (step.title) {
@@ -144,12 +147,8 @@ function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullD
         ),
       };
     case "待派工": {
-      const reason = waitReason(task);
-      return {
-        ...base,
-        icon: <Icon of={StateDispatchWait} size={16} />,
-        children: <p data-part="scene-text">待派工{reason === null ? "" : `：${reason}`}</p>,
-      };
+      const line = waitLine(task, view);
+      return { ...base, title: line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
     }
     case "執行紀錄": {
       const icon = <Icon of={StateRunning} size={16} />;
@@ -177,6 +176,7 @@ export function Implement({
   share?: RunShare | null;
 }): ReactNode {
   const pulls = usePullDetail(task.number, detailCache);
+  const view = useContext(WaitViewContext);
   const list = share?.list;
   const rows = useMemo<RunRow[]>(() => {
     if (list === undefined || list.phase !== "loaded" || list.result.status !== "ok") return [];
@@ -197,7 +197,7 @@ export function Implement({
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
     time: r.time,
-    steps: r.steps.map((s) => stepSpec(task, repo, share, pulls, s)),
+    steps: r.steps.map((s) => stepSpec(task, repo, share, pulls, view, s)),
   }));
   return (
     <div className="station-panel-body" data-station-panel="implement">

@@ -33,6 +33,23 @@ describe("from_account", () => {
   });
 });
 
+describe("id 與 url", () => {
+  const base = { body: "x", at: "2026-03-01T09:30:00Z", source: "issue" as const, actor: "o" };
+
+  it("原始留言有 id、url 就帶出去；舊資料沒有就缺值", () => {
+    const url = "https://github.com/a/b/issues/7#issuecomment-99";
+    const [withId, old] = attribute([{ ...base, id: 99, url }, base], states, table, "o");
+    expect(withId).toMatchObject({ id: 99, url });
+    expect(old).not.toHaveProperty("id");
+    expect(old).not.toHaveProperty("url");
+  });
+
+  it("標題規則命中的 PR 留言也帶 id", () => {
+    const [c] = attribute([{ ...base, source: "pull", body: "## 證據 — abc", id: 5 }], states, table, "o");
+    expect(c).toMatchObject({ station: "驗證", id: 5 });
+  });
+});
+
 describe("留言歸屬", () => {
   it("第一行是 `## 風險說明 — ` 的歸審查，不標推定（就算時間落在別的狀態）", () => {
     const [c] = attributeComments(

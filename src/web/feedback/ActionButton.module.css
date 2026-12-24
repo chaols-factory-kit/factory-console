@@ -8,23 +8,38 @@
 }
 
 .pri {
-  background: #7048e8;
-  color: #fff;
+  background: var(--mantine-color-violet-6);
+  color: var(--mantine-color-white);
   border: 1px solid transparent;
 }
 
+/* Mantine 的 hover 優先序比 .pri 高，不蓋的話滑上去會變回淺灰。
+   滑上去與按住（手機）都是深一點的紫，字維持白色。已送出與鎖住的是 disabled，不吃這一條 */
+.btn.pri:hover:not(:disabled),
+.btn.pri:active:not(:disabled) {
+  background: var(--mantine-color-violet-7);
+  color: var(--mantine-color-white);
+}
+
 .sec {
-  background: #fff;
-  color: #1a1b1e;
-  border: 1px solid #ced4da;
+  background: var(--mantine-color-white);
+  color: var(--mantine-color-dark-9);
+  border: 1px solid var(--mantine-color-gray-4);
+}
+
+/* 決定按鈕：跟待裁決頁「送出回答」一樣大。字比 9em 長就變寬，高度不變 */
+.decide {
+  min-height: 44px;
+  min-width: 9em;
+  flex: none;
 }
 
 /* 已送出、成功：綠底。蓋過 Mantine disabled 的灰 */
 .btn.sent,
 .btn.sent:disabled {
-  background: #dcf5e2;
-  color: #237b3a;
-  border: 1px solid #b7e4c2;
+  background: var(--mantine-color-green-1);
+  color: var(--mantine-color-green-8);
+  border: 1px solid var(--mantine-color-green-2);
   opacity: 1;
 }
 

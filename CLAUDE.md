@@ -75,7 +75,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 格標籤四個，也不是狀態，一筆只帶一個：`fac-sev-normal`（好撤銷 × 小範圍）、`fac-sev-notice`（好撤銷 × 大範圍）、`fac-sev-important`（難撤銷 × 小範圍）、`fac-sev-major`（難撤銷 × 大範圍）。分辨站貼，子任務由規格站開的時候貼，審查站判的格不一樣就改掉。
 
-關卡標籤五個，也不是狀態，只有廠主貼，工人不貼：`fac-gate-engineer`、`fac-gate-pm`、`fac-gate-general`、`fac-gate-autopilot` 是這一筆用哪個模式，蓋過預設，子任務沿用；`fac-gate-reviewed` 是看過風險說明了，派工用掉就撕。
+關卡標籤六個，也不是狀態，只有廠主貼，工人不貼：`fac-gate-engineer`、`fac-gate-pm`、`fac-gate-general`、`fac-gate-autopilot` 是這一筆用哪個模式，蓋過預設，子任務沿用；`fac-gate-reviewed` 是看過風險說明了，`fac-gate-rerun` 是工人停下來之後再派同一站一次，兩個都是派工用掉就撕。
 
 上線之後關掉任務。沒有 `fac-shipped` —— 關掉任務本身就是那個狀態。
 
@@ -136,7 +136,7 @@ python3 .factory/dispatch.py run --only <任務編號>
 
 他確認了：整座工廠就改 `dispatch.gates`，commit 訊息寫他確認的話，合併進預設分支；只有一筆就在那筆任務貼模式的標籤。改嚴不用確認。
 
-子任務沿用主任務的模式時，有一個例外：整筆沒有可操作的畫面、好撤銷 × 小範圍、CI 全綠的那一塊，「看證據後合併」由派工過。要它也停，就在那筆子任務自己貼模式標籤。
+子任務沿用主任務的模式時，有一個例外：整筆沒有可操作的畫面、好撤銷 × 小範圍、CI 全綠的那一筆，「看證據後合併」由派工過。要它也停，就在那筆子任務自己貼模式標籤。
 
 改了不用重啟，派工下一次排任務就用新的。這座工廠沒有 `dispatch.gates` 而有 `dispatch.autopilot` 的話照舊跑；要改的時候換成 `dispatch.gates`。見腳手架的 `docs/factory.md` 5.5.7。
 

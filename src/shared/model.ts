@@ -97,6 +97,9 @@ export interface Comment {
   impersonated: boolean;
   // 是設定的派工帳號寫的。舊資料沒有這格，當 false。
   from_account?: boolean;
+  // GitHub 留言的 id 與連結。舊資料沒有，就缺值，不猜。
+  id?: number;
+  url?: string;
 }
 
 export interface PathEdge {
@@ -486,6 +489,15 @@ export interface DesignOriginResponse {
   origin: string;
 }
 
+// GET /api/design-dir：設計稿資料夾的一層。資料夾在前，同類照檔名排。
+export interface DesignDirEntry {
+  name: string;
+  type: "file" | "dir";
+}
+export interface DesignDirResponse {
+  entries: DesignDirEntry[];
+}
+
 export interface EvidenceIndexResponse {
   files: { name: string; kind: "image" | "video"; poster?: string }[];
 }
@@ -558,6 +570,8 @@ export interface WaitingNote {
   human: boolean;
   reason: string;
   cause?: string;
+  // 派工寫這一筆的時間。不是字串時沒有這個欄位。
+  at?: string;
 }
 
 export interface Task {

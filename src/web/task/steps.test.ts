@@ -67,6 +67,27 @@ const stepOf = (steps: ReturnType<typeof taskSteps>, key: string) => steps.find(
 const withUi = { files: { "ui/a.html": { content: "", sha: "" } } };
 const noUi = { files: { "requirements.md": { content: "", sha: "" } } };
 
+describe("taskSteps：證據已收回", () => {
+  const evidence = { at: "2026-12-17T09:00:00Z", commit: "abc", body: "x" };
+  const withEvidence = (labels: string[]): Task => ({
+    ...task({ visited: ["分辨", "實作", "審查", "驗證"], current: "實作", box: "實作", state: "queued" }),
+    status_labels: labels,
+    pulls: [{ number: 5, rounds: [{ commit: "abc", risk_note: null, evidence, evidence_valid: true }] }],
+  }) as unknown as Task;
+
+  it("曾經有證據、標籤回 fac-ready：驗證寫證據已收回，不寫待派工", () => {
+    const note = stepOf(taskSteps(withEvidence(["fac-ready"]), null, [], null, NOW), "verify").note;
+    expect(note).toContain("證據已收回");
+    expect(note).not.toContain("待派工");
+  });
+
+  it("標籤不是 fac-ready、或從來沒有證據：不寫", () => {
+    expect(stepOf(taskSteps(withEvidence(["fac-evidence"]), null, [], null, NOW), "verify").note).not.toContain("證據已收回");
+    const none = { ...withEvidence(["fac-ready"]), pulls: [] } as unknown as Task;
+    expect(stepOf(taskSteps(none, null, [], null, NOW), "verify").note).not.toContain("證據已收回");
+  });
+});
+
 describe("taskSteps：七種狀態各一個案例", () => {
   it("walked：走過的站", () => {
     const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });

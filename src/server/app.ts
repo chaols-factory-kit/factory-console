@@ -10,6 +10,8 @@ import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
+import { createCiCache } from "./history/cache.ts";
+import { registerCiLogRoutes } from "./routes/ci-log.ts";
 import { registerHistoryRoutes } from "./routes/history.ts";
 import { registerRunLogRoutes } from "./routes/run-logs.ts";
 import { registerRunRecordRoutes } from "./routes/run-record.ts";
@@ -179,14 +181,17 @@ export function createApp(opts: AppOptions): Hono {
   registerAvatarRoutes(app, { account: opts.line?.account ?? null });
 
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
-  // 完整歷史：只有 GET，五種來源各自成敗。
+  // 完整歷史：只有 GET，七種來源各自成敗。跑完的 CI 的快取與失敗 log 路由共用一份。
+  const ciCache = createCiCache();
   registerHistoryRoutes(app, {
     reader: opts.reader,
     line: opts.line,
     source: opts.source,
+    ciCache,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.runs ? { dirs: opts.runs } : {}),
   });
+  registerCiLogRoutes(app, { reader: opts.reader, cache: ciCache });
   registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
   registerTaskLoadRoutes(app, { reader: opts.reader, line: opts.line, source: opts.source });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });

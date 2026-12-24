@@ -28,7 +28,44 @@ describe("parseDesignPaths", () => {
   });
 });
 
+describe("parseDesignPaths 舊寫法與資料夾", () => {
+  it("#2197：資料夾加說明，說明裡沒有 / 的片段不收", () => {
+    const b = body("- 在哪：`docs/design/article-annotate/` 加說明，說明裡有 `README.md`、`article.html`");
+    expect(parseDesignPaths(b)).toEqual(["docs/design/article-annotate/"]);
+  });
+  it("#2245：一個反引號片段加後面的文字", () => {
+    expect(parseDesignPaths(body("- 在哪：`docs/design/article-annotate/README.md` 第一節"))).toEqual([
+      "docs/design/article-annotate/README.md",
+    ]);
+  });
+  it("#1998：兩個片段用「、」隔開", () => {
+    expect(parseDesignPaths(body("- 在哪：`docs/design/a/x.html`、`docs/design/a/y.png`"))).toEqual([
+      "docs/design/a/x.html",
+      "docs/design/a/y.png",
+    ]);
+  });
+  it("#1988：一個片段加括號裡的另一個片段", () => {
+    expect(parseDesignPaths(body("- 在哪：`docs/design/a/x.html`（另見 `docs/design/a/y.md`）"))).toEqual([
+      "docs/design/a/x.html",
+      "docs/design/a/y.md",
+    ]);
+  });
+  it("沒有反引號的舊寫法結果不變", () => {
+    expect(parseDesignPaths(body("- 路徑: docs/design/a.md"))).toEqual(["docs/design/a.md"]);
+  });
+  it("反引號片段都沒有 / 就只收第一個", () => {
+    expect(parseDesignPaths(body("- 在哪：`a.md` 與 `b.md`"))).toEqual(["a.md"]);
+  });
+  it("空內文與沒有那一節回空陣列", () => {
+    expect(parseDesignPaths("")).toEqual([]);
+    expect(parseDesignPaths("沒有設計稿")).toEqual([]);
+  });
+});
+
 describe("designKind", () => {
+  it("結尾 / 是 folder", () => {
+    expect(designKind("docs/design/a/")).toBe("folder");
+  });
   it("http 與 https 是 link", () => {
     expect(designKind("http://a.test/x.html")).toBe("link");
     expect(designKind("https://a.test/x.png")).toBe("link");
@@ -49,6 +86,10 @@ describe("designKind", () => {
 describe("isDesignPath", () => {
   it("docs/design/ 底下收", () => {
     expect(isDesignPath("docs/design/a/b.html")).toBe(true);
+  });
+  it("資料夾收，docs/design/ 本身不收", () => {
+    expect(isDesignPath("docs/design/x/")).toBe(true);
+    expect(isDesignPath("docs/design/")).toBe(false);
   });
   it.each([
     "docs/other/a.html",

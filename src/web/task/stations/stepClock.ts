@@ -1,5 +1,5 @@
 import type { RunRow } from "../../../shared/run-rows.ts";
-import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
+import { WAIT_NOTE_MIN_MS, type RoundTime, type StepTime } from "../stepper/stepTime.ts";
 
 // 分辨、實作、上線三站的時間（task-stepper-2 第 7 塊，design 6.5）。純函式，不讀現在的時間。
 // 讀不到的一律是 null：開始時間與經過多久各自空著，不猜。
@@ -20,6 +20,14 @@ export const NO_TIME: StepTime = { at: null, note: null };
 // 做完的一步：開始到結束。兩頭有一頭讀不到，經過多久就空著。
 export function spanTime(at: number | null, end: number | null, prefix = ""): StepTime {
   return { at, note: at !== null && end !== null && end >= at ? { prefix, ms: end - at } : null };
+}
+
+// 做完的「待派工」不畫，等了多久併進「執行紀錄」的時間。
+// 開始或第一次起工人的時間讀不到、或差小於門檻，原樣回 base。
+export function waitedTime(start: number | null, firstRunAt: number | null, base: StepTime): StepTime {
+  if (start === null || firstRunAt === null || !Number.isFinite(start) || !Number.isFinite(firstRunAt)) return base;
+  const waited = firstRunAt - start;
+  return waited >= WAIT_NOTE_MIN_MS ? { ...base, waited } : base;
 }
 
 // 還在等的一步：從 at 到現在，隨時鐘走。

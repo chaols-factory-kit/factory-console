@@ -40,6 +40,7 @@ export function DockStepBack({ task, onDone }: { task: Task; onDone?: () => void
         <Textarea aria-label="退回原因" label="退回原因" value={sb.reason} onChange={(e) => sb.setReason(e.currentTarget.value)} />
       )}
       <ActionButton
+        decide
         label={`退回${sb.count > 0 ? `（帶 ${sb.count} 個標註）` : ""}`}
         doneLabel="已退回"
         actionKey={`${task.number}:step-back`}
@@ -94,11 +95,10 @@ export function ActionDock({
   const box = task.place?.box ?? null;
   const done = onDone ? { onDone } : {};
   const pulls = openPulls(task);
+  // 規格站的核准與退回在 SpecBar（規格站只有一組）。沒有內容就不畫容器，免得多一條線。
+  if (box === "規格關卡") return null;
   let body: ReactNode;
-  if (box === "規格關卡") {
-    // 規格站的核准與退回在 SpecBar（規格站只有一組）。
-    body = null;
-  } else if (box === "審查關卡") {
+  if (box === "審查關卡") {
     // 看過了與退回送的是既有的事件（reviewed、step-back），不新增種類。
     body =
       pulls.length === 0 ? (

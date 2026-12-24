@@ -1,0 +1,7 @@
+{"type":"init","model":"claude-sonnet-demo"}
+{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"CONTEXT.md"}}
+{"type":"tool_result","id":"t1"}
+{"type":"tool_use","id":"t2","name":"Edit","input":{"file_path":"src/demo/a01.ts"}}
+{"type":"tool_result","id":"t2"}
+{"type":"turn","usage":{"input_tokens":2000,"output_tokens":300,"cache_read_input_tokens":8000,"cache_creation_input_tokens":500}}
+{"type":"tool_use","id":"t3","name":"Bash","input":{"command":"npm test"}}

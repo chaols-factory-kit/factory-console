@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>任務頁中欄：待派工與等待中（寫死的假資料）</title>
+<style>
+  body { font: 14px/1.5 system-ui, "Noto Sans TC", sans-serif; margin: 0; padding: 16px; background: #f8f9fa; color: #212529; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .bar button { font: inherit; padding: 4px 10px; border: 1px solid #ced4da; border-radius: 6px; background: #fff; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #f3f0ff; border-color: #6741d9; font-weight: 700; }
+  .note { font-size: 12px; color: #868e96; margin: 0 0 12px; max-width: 520px; }
+  .col { width: 420px; max-width: 100%; background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 12px 14px; box-sizing: border-box; }
+  .col.narrow { width: 320px; }
+  .round { font-size: 12px; color: #868e96; margin-bottom: 8px; }
+  .step { position: relative; display: flex; gap: 10px; padding: 6px 0 10px; }
+  .step::before { content: ""; position: absolute; left: 9px; top: 26px; bottom: -4px; width: 2px; background: #2f9e44; }
+  .step:last-child::before { display: none; }
+  .dot { flex: none; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #ced4da; background: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .done .dot { background: #2f9e44; border-color: #2f9e44; color: #fff; }
+  .current .dot { border-color: #1c7ed6; color: #1c7ed6; box-shadow: 0 0 0 3px #d0ebff; }
+  .hold .dot { border-color: #f08c00; background: #fff3bf; color: #f08c00; }
+  .head { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+  .title { font-weight: 600; }
+  .time { font-size: 12px; color: #868e96; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .narrow .head { flex-direction: column; gap: 0; }
+  .text { font-size: 13px; color: #495057; overflow-wrap: anywhere; }
+  .text .wait { color: #e8590c; font-variant-numeric: tabular-nums; }
+  a.n { color: #1c7ed6; text-decoration: none; font-family: ui-monospace, monospace; font-size: 12px; }
+  a.n:hover { text-decoration: underline; }
+  .body { flex: 1; min-width: 0; }
+  .muted { color: #868e96; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<p class="note" id="note"></p>
+<div class="col" id="col"></div>
+<script>
+const link = (n) => '<a class="n" href="#/task/' + n + '">#' + n + '</a>';
+const links = (a) => a.map(link).join("、");
+const S = {
+  done: { label: "做完的一輪", note: "實作站第 1 輪：派工等了 2 小時 35 分才起工人。『待派工』那一步沒有了，等的時間寫在『執行紀錄』那一列。", steps: [
+    { st: "done", t: "執行紀錄", time: "12/24 14:10 · 跑了 8 分", text: "等了 2 小時 35 分", wait: 1 },
+    { st: "done", t: "PR", time: "12/24 14:18", text: "#2664" } ] },
+  short: { label: "等了 10 分鐘以內", note: "等得不久：『執行紀錄』那一列不寫等了多久。", steps: [
+    { st: "done", t: "執行紀錄", time: "12/24 14:10 · 跑了 8 分" },
+    { st: "done", t: "PR", time: "12/24 14:18", text: "#2664" } ] },
+  blocked: { label: "等待中（在等別筆）", note: "#2608 在等 #2602：這一步叫『等待中』，編號可以點。", steps: [
+    { st: "hold", t: "等待中", time: "12/24 13:02 · 已等 1 小時 5 分", text: "在等 " + link(2602) } ] },
+  blockedMany: { label: "等待中（很多筆）", note: "擋住的很多筆：只列前 3 筆，其餘寫『另 N 筆』（沿用卡片的上限）。", steps: [
+    { st: "hold", t: "等待中", time: "12/24 13:02 · 已等 1 小時 5 分", text: "在等 " + links([2602, 2631, 2640]) + " 另 4 筆" } ] },
+  children: { label: "待派工（在等子任務）", note: "#2643 在等子任務：照舊叫『待派工』，寫出還開著的子任務。", steps: [
+    { st: "current", t: "待派工", time: "12/24 12:30 · 已等 2 小時 1 分", text: "在等子任務 " + links([2646, 2647]) } ] },
+  short2: { label: "沒有編號的原因", note: "位子滿了、冷卻中這類沒有編號的，照現在的短句。", steps: [
+    { st: "current", t: "待派工", time: "12/24 14:40 · 已等 3 分", text: "並行的位子滿了" } ] },
+  unknown: { label: "讀不到原因", note: "讀不到原因：只寫名稱，不猜。", steps: [
+    { st: "current", t: "待派工", time: "12/24 14:40 · 已等 3 分", text: "" } ] },
+  again: { label: "跑過又在等", note: "跑過一次、現在又在等：執行紀錄在前，目前這一步在後。前一次等待的時間寫在執行紀錄那一列。", steps: [
+    { st: "done", t: "執行紀錄", time: "12/24 10:00 · 跑了 6 分", text: "等了 40 分", wait: 1 },
+    { st: "hold", t: "等待中", time: "12/24 10:06 · 已等 4 小時", text: "在等 " + link(2602) } ] },
+};
+let cur = "done", narrow = false;
+function draw() {
+  const bar = document.getElementById("bar");
+  bar.innerHTML = "";
+  Object.entries(S).forEach(([k, v]) => {
+    const b = document.createElement("button");
+    b.textContent = v.label; b.setAttribute("aria-pressed", k === cur);
+    b.onclick = () => { cur = k; draw(); };
+    bar.appendChild(b);
+  });
+  const w = document.createElement("button");
+  w.textContent = "窄畫面（手機）"; w.setAttribute("aria-pressed", narrow);
+  w.onclick = () => { narrow = !narrow; draw(); };
+  bar.appendChild(w);
+  const s = S[cur];
+  document.getElementById("note").textContent = s.note;
+  const col = document.getElementById("col");
+  col.className = "col" + (narrow ? " narrow" : "");
+  col.innerHTML = '<div class="round">第 1 輪</div>' + s.steps.map((x) =>
+    '<div class="step ' + x.st + '"><span class="dot">' + (x.st === "done" ? "✓" : x.st === "hold" ? "!" : "●") + '</span>' +
+    '<div class="body"><div class="head"><span class="title">' + x.t + '</span><span class="time">' + x.time + '</span></div>' +
+    (x.text ? '<div class="text">' + (x.wait ? '<span class="wait">' + x.text + '</span>' : x.text) + '</div>' : '') + '</div></div>').join("");
+}
+draw();
+</script>
+</body>
+</html>

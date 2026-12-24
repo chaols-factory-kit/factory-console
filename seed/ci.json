@@ -1,0 +1,24 @@
+{
+  "runs": {
+    "task/2381": [
+      {
+        "id": 238101,
+        "workflow": "CI",
+        "status": "completed",
+        "conclusion": "success",
+        "at": "2026-12-03T08:00:00Z",
+        "url": "",
+        "head_sha": "2381abc000000000000000000000000000002381",
+        "jobs": [
+          { "id": 2381011, "name": "test", "status": "completed", "conclusion": "success", "started_at": "2026-12-03T08:00:05Z", "completed_at": "2026-12-03T08:03:00Z", "url": "" }
+        ]
+      }
+    ]
+  },
+  "commits": {
+    "9801": [
+      { "sha": "2381abc000000000000000000000000000002381", "message": "範例：完整歷史的一個 commit", "at": "2026-12-03T07:50:00Z", "url": "" }
+    ]
+  },
+  "logs": {}
+}

@@ -7,6 +7,9 @@ export interface RawComment {
   actor: string;
   // 留言在任務上，還是在 PR 上。標題規則只認 PR 上的。
   source: "issue" | "pull";
+  // GitHub 留言 id 與連結。舊資料沒有就缺值。
+  id?: number;
+  url?: string;
 }
 
 // 狀態串的一項：這個狀態從什麼時候開始。
@@ -79,6 +82,24 @@ export function attributeComments(
   table: DispatchTable,
   account: string | null,
   periods: StationPeriod[] = [],
+): Comment[] {
+  const out = attribute(comments, states, table, account, periods);
+  return out.map((c, i) => {
+    const raw = comments[i] as RawComment;
+    return {
+      ...c,
+      ...(raw.id !== undefined ? { id: raw.id } : {}),
+      ...(raw.url !== undefined ? { url: raw.url } : {}),
+    };
+  });
+}
+
+function attribute(
+  comments: RawComment[],
+  states: StateEntry[],
+  table: DispatchTable,
+  account: string | null,
+  periods: StationPeriod[],
 ): Comment[] {
   const ordered = [...states].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return comments.map((c) => {

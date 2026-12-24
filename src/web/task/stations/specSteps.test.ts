@@ -61,9 +61,9 @@ describe("specSteps", () => {
   it("需求被退回一次：第 1 輪四步、決定是退回；第 2 輪四步、決定是等核准", () => {
     const r = specSteps(task({}), "requirements", ROWS, RETURNED_ONCE);
     expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
-    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "需求", "決定"]);
+    expect(titles(r, 0)).toEqual(["執行紀錄", "需求", "決定"]);
     // 還在等的輪沒有「決定」。
-    expect(titles(r, 1)).toEqual(["待派工", "執行紀錄", "需求"]);
+    expect(titles(r, 1)).toEqual(["執行紀錄", "需求"]);
     expect(r.rounds[0]?.steps.at(-1)).toMatchObject({ title: "決定", state: "done", outcome: "returned" });
     expect(r.rounds[0]?.steps.find((s) => s.title === "需求")).toMatchObject({ state: "done", versionIndex: 0 });
     expect(r.rounds[1]?.steps.find((s) => s.title === "需求")).toMatchObject({ state: "done", versionIndex: 2 });
@@ -74,8 +74,8 @@ describe("specSteps", () => {
   it("畫面與需求共用同樣的輪，產出那一步叫畫面", () => {
     const r = specSteps(task({}), "screen", ROWS, RETURNED_ONCE);
     expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
-    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "畫面", "決定"]);
-    expect(titles(r, 1)).toEqual(["待派工", "執行紀錄", "畫面"]);
+    expect(titles(r, 0)).toEqual(["執行紀錄", "畫面", "決定"]);
+    expect(titles(r, 1)).toEqual(["執行紀錄", "畫面"]);
   });
 
   it("廠主核准：決定是做完的核准", () => {
@@ -88,13 +88,13 @@ describe("specSteps", () => {
     // 同一版 generated 與 approved 一起變 true，spec.json 帶 preapproved。
     const pre = [ver("2026-12-01T01:00:00Z", [true, true], [false, false], [false, false], { preapproved: true })];
     const a = specSteps(task({ box: "實作" }), "requirements", [row(1, "2026-12-01T00:10:00Z")], pre);
-    expect(titles(a, 0)).toEqual(["待派工", "執行紀錄", "需求", "決定"]);
+    expect(titles(a, 0)).toEqual(["執行紀錄", "需求", "決定"]);
     expect(a.rounds[0]?.steps.at(-1)).toMatchObject({ outcome: "approved", auto: true });
     // 先 generated 再 approved，而任務上有一筆派工自動核准的決定。
     const auto: Decision = { station: "spec", at: "2026-12-01T01:30:00Z", what: "核准", result: "核准（依關卡設定）：requirements", who: "auto" };
     const vs = [ver("2026-12-01T01:00:00Z", [true, false]), ver("2026-12-01T01:30:00Z", [true, true])];
     const b = specSteps(task({ box: "實作", decisions: [auto] }), "requirements", [row(1, "2026-12-01T00:10:00Z")], vs);
-    expect(titles(b, 0)).toEqual(["待派工", "執行紀錄", "需求", "決定"]);
+    expect(titles(b, 0)).toEqual(["執行紀錄", "需求", "決定"]);
     expect(b.rounds[0]?.steps.at(-1)).toMatchObject({ outcome: "approved", auto: true });
   });
 
@@ -110,29 +110,28 @@ describe("specSteps", () => {
     const t = task({ box: "規格" });
     const d = specSteps(t, "design", rows, vs);
     expect(d.rounds).toHaveLength(1);
-    expect(titles(d, 0)).toEqual(["待派工", "執行紀錄", "設計", "決定"]);
+    expect(titles(d, 0)).toEqual(["執行紀錄", "設計", "決定"]);
     expect(d.rounds[0]?.steps.at(-1)).toMatchObject({ outcome: "approved", auto: false });
     expect(d.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.runN).toBe(2);
     expect(d.rounds[0]?.steps.at(-1)).toMatchObject({ outcome: "approved" });
     const k = specSteps(t, "tasks", rows, vs);
     expect(k.rounds).toHaveLength(1);
-    expect(titles(k, 0)).toEqual(["待派工", "執行紀錄", "拆單"]);
+    expect(titles(k, 0)).toEqual(["執行紀錄", "拆單"]);
     expect(k.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.runN).toBe(3);
     expect(k.rounds[0]?.steps.at(-1)).toMatchObject({ title: "拆單", time: { note: { prefix: "等你" } } });
   });
 
-  it("#2468 的例子逐數字對：待派工 18 秒、執行紀錄 1 分 7 秒、決定等了 23 分 4 秒、共 24 分 24 秒", () => {
+  it("#2468 的例子逐數字對：待派工 18 秒不畫也沒有 waited、執行紀錄 1 分 7 秒、決定等了 23 分 4 秒、共 24 分 24 秒", () => {
     const rows = [{ ...row(1, "2026-12-01T00:00:18Z"), duration_ms: 67_000 }];
     const vs = [ver("2026-12-01T00:01:20Z", [true, false]), ver("2026-12-01T00:24:24Z", [true, true])];
     const r = specSteps(task({ box: "實作" }), "requirements", rows, vs);
     const t0 = Date.parse("2026-12-01T00:00:00Z");
     const step = (title: string) => r.rounds[0]?.steps.find((s) => s.title === title);
-    expect(step("待派工")?.time).toEqual({ at: t0, note: { prefix: "", ms: 18_000 } });
+    expect(step("待派工")).toBeUndefined();
     expect(step("執行紀錄")?.time).toEqual({ at: t0 + 18_000, note: { prefix: "", ms: 67_000 } });
     expect(step("需求")?.time).toEqual({ at: t0 + 80_000, note: null });
     expect(step("決定")?.time).toEqual({ at: t0 + 1_464_000, note: { prefix: "等了", ms: 1_384_000 } });
     expect(noteText(step("決定")?.time?.note as TimeNote, 0)).toBe("等了 23 分 4 秒");
-    expect(noteText(step("待派工")?.time?.note as TimeNote, 0)).toBe("18 秒");
     expect(noteText(step("執行紀錄")?.time?.note as TimeNote, 0)).toBe("1 分 7 秒");
     expect(r.rounds[0]?.time).toEqual({ from: t0, to: t0 + 1_464_000, running: false });
     expect(roundTimeText(r.rounds[0]?.time as RoundTime, 0)?.total).toBe("共 24 分 24 秒");
@@ -163,7 +162,16 @@ describe("specSteps", () => {
     const r = specSteps(task({}), "requirements", rows, vs);
     expect(r.rounds.map((x) => x.n)).toEqual([1, 2, 3]);
     expect(r.rounds.map((x) => x.steps.at(-1)?.outcome)).toEqual(["returned", "returned", undefined]);
-    expect(new Set(r.rounds.flatMap((x) => x.steps.map((s) => s.key))).size).toBe(11);
+    expect(new Set(r.rounds.flatMap((x) => x.steps.map((s) => s.key))).size).toBe(8);
+  });
+
+  it("等了多久：10 分鐘整有 waited，9 分 59 秒沒有，讀不到開頭沒有", () => {
+    const vs = [ver("2026-12-01T01:00:00Z", [true, false])];
+    const run = (rowAt: string, events?: unknown[]) =>
+      specSteps(task(events === undefined ? {} : { events }), "requirements", [row(1, rowAt)], vs).rounds[0]?.steps.find((s) => s.title === "執行紀錄");
+    expect(run("2026-12-01T00:10:00Z")?.time?.waited).toBe(600_000);
+    expect(run("2026-12-01T00:09:59Z")?.time).not.toHaveProperty("waited");
+    expect(run("2026-12-01T00:10:00Z", [])?.time).not.toHaveProperty("waited");
   });
 
   it("退回之後規格站正在重寫：最後一輪是待派工或執行紀錄，沒有文件那一步", () => {
@@ -173,7 +181,7 @@ describe("specSteps", () => {
     expect(waiting.rounds).toHaveLength(2);
     expect(waiting.rounds[1]?.steps).toMatchObject([{ title: "待派工", state: "current" }]);
     const running = specSteps(task({ state: "running" }), "requirements", [...rows, row(2, "2026-12-01T03:00:00Z", null)], vs);
-    expect(running.rounds[1]?.steps).toMatchObject([{ title: "待派工", state: "done" }, { title: "執行紀錄", state: "current", runN: 2 }]);
+    expect(running.rounds[1]?.steps).toMatchObject([{ title: "執行紀錄", state: "current", runN: 2 }]);
   });
 
   it("還沒有任何版本、規格站正要寫第一份：只有待派工", () => {

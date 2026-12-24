@@ -322,7 +322,8 @@ async function main(): Promise<void> {
   // seed 模式的 now 啟動時讀一次，讀不到或不是 ISO 8601 就啟動失敗。
   const seedNow = config.source === "seed" ? readSeedNow(join(root, "seed")) : undefined;
   const baseLine = createLineContext(config, root);
-  const line: LineContext = baseLine;
+  // 留言連結用 owner/repo。seed 模式的 repo 不是真的，不產連結。
+  const line: LineContext = config.source === "github" ? { ...baseLine, repo: config.repo } : baseLine;
   // 送 GitHub 事件的環境。只有讀得到又有憑證時才有。repo 在這裡綁死。
   const events =
     octokit && reader ? createEventContext({ octokit, owner, repo: name, reader, account: line.account }) : undefined;

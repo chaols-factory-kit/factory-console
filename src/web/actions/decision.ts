@@ -51,15 +51,39 @@ function plain(s: string): string {
   return s.replace(/\*\*|`/g, "").trim();
 }
 
-function pickSource(task: Task): CommentWithAccount | null {
-  const all: CommentWithAccount[] = [];
+const DISPATCH_NOTE = /^\s*<!--\s*fac-station:\s*dispatch\s*-->\s*$/;
+
+// 站名註記是 dispatch。註記只用來挑哪一則來顯示，不代表權限。
+export function isDispatchComment(body: string): boolean {
+  return DISPATCH_NOTE.test(body.split(/\r?\n/, 1)[0] ?? "");
+}
+
+// 站名註記是 dispatch，而且第一行之後有「要廠主決定」標題。
+function isDispatchQuestion(body: string): boolean {
+  if (!isDispatchComment(body)) return false;
+  const lines = body.split(/\r?\n/);
+  return lines.slice(1).some((l) => {
+    const m = HEADING.exec(l);
+    return m !== null && m[2].includes("要廠主決定");
+  });
+}
+
+// 所有留言（不分站）裡，時間最晚的派工提問。挑不到回 null。
+export function pickSource(task: Task): CommentWithAccount | null {
+  let best: CommentWithAccount | null = null;
+  let bestAt = -Infinity;
   for (const s of task.line?.stations ?? []) {
-    for (const c of s.comments ?? []) all.push(c as CommentWithAccount);
+    for (const c of s.comments ?? []) {
+      if (!isDispatchQuestion(c.body)) continue;
+      const t = Date.parse(c.at);
+      const at = Number.isFinite(t) ? t : -Infinity;
+      if (best === null || at >= bestAt) {
+        best = c as CommentWithAccount;
+        bestAt = at;
+      }
+    }
   }
-  for (let i = all.length - 1; i >= 0; i--) {
-    if (all[i].from_account === true) return all[i];
-  }
-  return all.length > 0 ? all[all.length - 1] : null;
+  return best;
 }
 
 function splitQuestion(body: string): { question: string | null; rest: string } {

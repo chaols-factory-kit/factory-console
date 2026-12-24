@@ -469,7 +469,7 @@ describe("decide-answer 4.1 決定分頁", () => {
           ...s,
           comments:
             i === 0 && commentBody !== null
-              ? [{ body: commentBody, at: "2026-01-01T00:00:00Z", station: null, presumed: false, impersonated: false, from_account: true }]
+              ? [{ body: `<!-- fac-station: dispatch -->\n${commentBody}`, at: "2026-01-01T00:00:00Z", station: null, presumed: false, impersonated: false, from_account: true }]
               : [],
         })),
       } as Task["line"],

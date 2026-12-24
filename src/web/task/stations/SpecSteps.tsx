@@ -1,15 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
-import { Heading } from "../../heading/Heading.tsx";
-import { Chip } from "../Chip.tsx";
-import { StateDispatchWait } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
-import { Busy, BusyWhen } from "../../ready/ColumnBusy.tsx";
-import { pickLog } from "../run/liveLog.ts";
 import { RunCalls } from "../run/RunCalls.tsx";
+import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { useRunRecord } from "../run/useRunRecord.ts";
-import { waitReason } from "./triageScene.ts";
 
 // 規格站中欄四種步驟的內容（specs/task-stepper-spec/design.md 6.3）。
 // 動作清單沿用 pickLog 與 RunCalls，不重寫。
@@ -17,32 +12,26 @@ import { waitReason } from "./triageScene.ts";
 // 正在寫的那一份：放這一輪的執行紀錄，取自右欄已讀的 share.live，不另外請求。
 // 框一定畫：還沒讀到寫讀取中，失敗寫原因。
 export function WritingLog({ share }: { share: RunShare | null }): ReactNode {
-  const pick = pickLog(share?.live ?? null);
-  const note =
-    pick.kind === "loading" ? "讀取中" : pick.kind === "failed" ? `讀取失敗：${pick.reason}` : pick.kind === "empty" ? "這一輪還沒有動作" : null;
+  const live = share?.live ?? null;
+  const state = live === null ? null : live.state;
+  let kind: "loading" | "failed" | "no-record" | "empty" | "full";
+  let body: ReactNode;
+  if (state === null || state.phase === "loading") {
+    kind = "loading";
+    body = <RunLogSkeleton />;
+  } else if (state.phase === "no-record") {
+    kind = "no-record";
+    body = <p data-part="log-note" role="status">這一輪沒有存執行紀錄</p>;
+  } else if (state.phase !== "loaded") {
+    kind = "failed";
+    body = <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
+  } else {
+    kind = state.record.steps.some((s) => s.calls.length > 0) ? "full" : "empty";
+    body = <RunCalls steps={state.record.steps} record={state.record} />;
+  }
   return (
-    <section data-block="spec-log" data-log-state={pick.kind} aria-label="執行紀錄">
-      <Heading title="執行紀錄" sub="這一份正在寫" help="各站紀錄" order={3} />
-      {pick.kind === "full" ? (
-        <RunCalls steps={pick.steps} />
-      ) : pick.kind === "recent" ? (
-        <>
-          <p data-part="log-note" role="status">
-            {pick.note}
-          </p>
-          {pick.calls.map((c, i) => (
-            <p key={i} className="spec-log-call" data-status={c.status}>
-              {c.input === "" ? c.name : `${c.name} ${c.input}`}
-            </p>
-          ))}
-        </>
-      ) : (
-        <BusyWhen loading={pick.kind === "loading"}>
-          <p data-part="log-note" role={pick.kind === "failed" ? "alert" : "status"}>
-            {note}
-          </p>
-        </BusyWhen>
-      )}
+    <section data-block="spec-log" data-log-state={kind} aria-label="執行紀錄">
+      {body}
     </section>
   );
 }
@@ -51,23 +40,14 @@ export function WritingLog({ share }: { share: RunShare | null }): ReactNode {
 export function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
   const state = useRunRecord(task.number, runN);
   if (runN === null) return <p data-part="log-note">這一輪沒有存執行紀錄</p>;
-  if (state === null || state.phase === "loading") return <Busy><p data-part="log-note" role="status">讀取中</p></Busy>;
+  if (state === null || state.phase === "loading") return <RunLogSkeleton />;
   if (state.phase === "failed") return <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
-  if (state.result.status !== "ok") return <p data-part="log-note" role="alert">這一輪的執行紀錄讀不到</p>;
+  if (state.result.status === "no-record") return <p data-part="log-note" role="status">這一輪沒有存執行紀錄</p>;
+  if (state.result.status !== "ok") return <p data-part="log-note" role="alert">{`讀取失敗：${state.result.reason}`}</p>;
   return (
     <section data-block="spec-log" data-log-mode="full" aria-label="執行紀錄">
-      <RunCalls steps={state.result.record.steps} />
+      <RunCalls steps={state.result.record.steps} record={state.result.record} />
     </section>
-  );
-}
-
-export function WaitBody({ task }: { task: Task }): ReactNode {
-  const reason = waitReason(task);
-  return (
-    <p data-part="scene-text">
-      <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
-      {reason === null ? null : `：${reason}`}
-    </p>
   );
 }
 

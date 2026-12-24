@@ -182,6 +182,27 @@ describe("手機規格關卡", () => {
     expect(rule, "mobile.css 沒有 .m-shell .spec-bar").not.toBeNull();
     expect(rule![1]).toMatch(/position:\s*fixed/);
     expect(rule![1]).toMatch(/bottom:/);
+    expect(rule![1]).toMatch(/left:\s*0/);
+    expect(rule![1]).toMatch(/right:\s*0/);
+    const maxH = /max-height:\s*(\d+)vh/.exec(rule![1]);
+    expect(maxH, "核准列沒有 max-height（vh）").not.toBeNull();
+    // 文件底部留白不小於核准列最高的高度，最後一行不會被蓋住。
+    const doc = /\.m-doc\s*\{([^}]*)\}/.exec(css);
+    expect(doc, "mobile.css 沒有 .m-doc").not.toBeNull();
+    const pad = /padding-bottom:\s*([^;]+);/.exec(doc![1]);
+    expect(pad, ".m-doc 沒有 padding-bottom").not.toBeNull();
+    expect(pad![1]).toContain(`${maxH![1]}vh`);
+  });
+
+  it("手機核准列的決定按鈕帶 decide（44px）", async () => {
+    stubFetch(feature(), () => json({ ok: true }));
+    const host = await mount();
+    const bar = host.querySelector(".spec-bar") as HTMLElement;
+    for (const label of ["核准", "退回"]) {
+      expect(btn(bar, label)!.className, label).toMatch(/decide/);
+    }
+    await click(btn(host, "退回")!);
+    expect(btn(host, "送出退回")!.className).toMatch(/decide/);
   });
 
   it("原因空時送出退回停用；填了就可以按", async () => {

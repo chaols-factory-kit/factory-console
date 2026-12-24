@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "73b4b09",
-    "commit": "73b4b09afdd971da9912705bd106dac769a7de72"
+    "version": "8213881",
+    "commit": "8213881001b1d2bbc860a00f5add5f717fdd0c90"
   },
   "tier": "L3",
   "console": {
@@ -12,7 +12,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "cf14c3e2273f0207867b9577f00a9f363351a4d519024b6f83f1f882315a0150"
+      "sha256": "31bfb31809c78157af3335d64c590f51acb170df9953b2d8f2c1492699560837"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -24,7 +24,7 @@
     },
     ".claude/skills/fac-improve-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "3a3baca48544a3bf137e21dc43a6e3bad7f5e811ea71a7c128cd7b73c2f6fd22"
+      "sha256": "6c3a7e128c90f98a64ba2f83ddb93fb119f2e905183c8898ef22a2fa1ebd3a77"
     },
     ".claude/skills/fac-improve-triage/SKILL.md": {
       "mode": "file",
@@ -36,7 +36,7 @@
     },
     ".claude/skills/fac-intake/SKILL.md": {
       "mode": "file",
-      "sha256": "b120e3da6c307303caa4e74cb4663a30339e774ab66444954b8c2539dc8ff886"
+      "sha256": "e9493280fa5f438191463ed1ee5ac4d6dfaf0ee2bae8ae7488a8e8644b248d06"
     },
     ".claude/skills/fac-monitor/SKILL.md": {
       "mode": "file",
@@ -44,23 +44,23 @@
     },
     ".claude/skills/fac-review/SKILL.md": {
       "mode": "file",
-      "sha256": "a9fb167f4b6b32601a4d5f5ec3a0f9dfda46a7ec2befb04540561fe4c6f64d35"
+      "sha256": "6169fc5128108aaa8d0276580c762fadbe8a0882a72bbfd67bdd02f0032dbfa0"
     },
     ".claude/skills/fac-ship/SKILL.md": {
       "mode": "file",
-      "sha256": "77c290104e9992c88f0153939c0447c02d01c52c94f86fb9006ab44ebde8154b"
+      "sha256": "af3ba5ae65c2547710b990c6fbc25bda7767fa7cb793088ec4ae6367bdb01280"
     },
     ".claude/skills/fac-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "51e2c70c258a58f084dc4668cee0321f2925c985fcc3aaf986e2adbe43f71549"
+      "sha256": "13a0ec47d9770f9637ec49fdbda4829f90d040ac40fec74daac54b48ace1b9ba"
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
-      "sha256": "b70c4ee784d0bcfdd0874378c2cc9277c76326788778f0efa9b476e079d77e53"
+      "sha256": "a7ab43ae855722dad0a822cbf22ae27b905745be1aa3e6b3e2c2104f839c9fab"
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
-      "sha256": "ab22fb421b7d0d0c248b37d69fa6c5be97be20d5f465a671f6e2e88da77755e2"
+      "sha256": "4ed85bfad6b3fbddeca7c1496638e1d553adfd0a53d44a0668692bf7e4594fdd"
     },
     ".factory/app-token.py": {
       "mode": "file",
@@ -80,11 +80,11 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "2348a65e477e1d9ec32e63a15e4076940ce7374199c677fb9a495a679b722d14"
+      "sha256": "345e40366fc6bbd93b974bef5fd57748f8092f673907d02f86826c3dc75a214b"
     },
     ".factory/gates.json": {
       "mode": "file",
-      "sha256": "f19a996082647e75d40ab250d67a74c6db37d7674211dac189b2adf8dee2a0e9"
+      "sha256": "d7d2d47be6890dd860ddff2951637be983e10da459df89005273321cd36eaf92"
     },
     ".factory/gh-events.py": {
       "mode": "file",
@@ -132,15 +132,15 @@
     },
     ".github/workflows/factory-checks.yml": {
       "mode": "file",
-      "sha256": "4d1a69350d3cea56a1c0fce65d779e53ae1a4ec4325b9cb05b4151e0d37a3b2e"
+      "sha256": "c65918cb41542500202c95b20f79d073e819a401557db4ca513ed7a738f537bd"
     },
     "CLAUDE.md": {
       "mode": "region",
-      "sha256": "672805de94664689c0007f55052c2fad0eb46907821def89110a52a5fe16012c"
+      "sha256": "5b605fbf9c36b2f15337403f093114e9b5364660cf98655c1c1c9b60d2183ddb"
     },
     "CONTEXT.md": {
       "mode": "region",
-      "sha256": "e9b5dbfd4009e42c8f0b189a2aad4dc60a35a355a0f60d7d713bcde48ed2fbaa"
+      "sha256": "33c5618820c51cc3ce92cc2901186a51020a827c66f7ce33d8ca42d451b8c3a8"
     }
   },
   "profile": {

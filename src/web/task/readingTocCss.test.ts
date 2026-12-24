@@ -24,6 +24,10 @@ describe("目錄按鈕在右上角", () => {
     expect(toc).toBeGreaterThan(z(".answer-bar"));
   });
 
+  it("捲動後離上緣 12px，與中欄內距一樣，不貼頂", () => {
+    expect(rule(".reading-toc-float")).toMatch(/top:\s*12px/);
+  });
+
   it("按鈕靠右", () => {
     expect(rule(".reading-toc-button")).toMatch(/margin-left:\s*auto/);
   });

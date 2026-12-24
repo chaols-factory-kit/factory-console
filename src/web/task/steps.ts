@@ -1,5 +1,8 @@
 import type { SpecFeature, Task } from "../../shared/model.ts";
 import { keyOfStation, stationStates, type StationKey, type StationState } from "../../shared/task-stations.ts";
+import { roundsOf } from "../../shared/rounds.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
+import { stoppedKindName } from "../../shared/stoppedText.ts";
 import { gateStates } from "../specs/ApprovalBar.tsx";
 import { specStationActive } from "./specStep.ts";
 import { taskKind, type TaskKind } from "./taskKind.ts";
@@ -69,6 +72,12 @@ function workerFailed(task: Task, key: StationKey): boolean {
   if (rounds.length === 0) return false;
   const latest = rounds.reduce((a, b) => (Date.parse(b.started_at) > Date.parse(a.started_at) ? b : a));
   return latest.result === "failure";
+}
+
+// 任務曾經有證據，而現在狀態標籤回到 fac-ready：證據被退回了。
+function evidenceWithdrawn(task: Task): boolean {
+  if (!(task.status_labels ?? []).includes("fac-ready")) return false;
+  return (task.pulls ?? []).some((p) => roundsOf(p).some((r) => r.evidence != null));
 }
 
 const BY_CHILDREN: readonly StationKey[] = ["implement", "review", "verify"];
@@ -167,6 +176,7 @@ export function taskSteps(
   opts: { specTitle?: boolean } = {},
 ): Step[] {
   const out: Step[] = [{ key: "body", status: "walked", note: "", selectable: true, round: null, redo: false }];
+  const stopped = stoppedKind(task);
   let subtasksAdded = false;
   for (const s of stationStates(task, parent, kids).stations) {
     if (kind === "parent" && !subtasksAdded && s.key === "ship") {
@@ -185,13 +195,22 @@ export function taskSteps(
     const parts: string[] = [];
     if (round !== null) parts.push(`第 ${round} 輪`);
     if (s.redo) parts.push("退回，重走");
-    if (status === "running") {
+    // 停下來那四種：現在的站照種類名寫，不寫「待派工」（stopped-label-unchanged 需求 2.1）。
+    const stopName = stopped !== null && (s.status === "current" || s.status === "waiting") ? stoppedKindName(stopped) : null;
+    if (stopName !== null) parts.push(stopName);
+    else if (status === "running") {
       const t = elapsed(task.place?.since ?? null, now);
       if (t !== "") parts.push(t);
     } else if (status === "queued") parts.push("待派工");
     else if (status === "waiting") parts.push("待決定");
     else if (status === "failed") parts.push("工人失敗");
     else if (s.reason !== null && (status === "walked" || status === "skipped" || status === "ahead")) parts.push(s.reason);
+    // 驗證曾經有證據，現在標籤回 fac-ready（證據被退回）：寫「證據已收回」，不寫「待派工」。
+    if (s.key === "verify" && evidenceWithdrawn(task)) {
+      const i = parts.indexOf("待派工");
+      if (i >= 0) parts.splice(i, 1);
+      parts.push("證據已收回");
+    }
     // 任務頁：規格有四份可點時，「規格」自己是標題，不能點。
     const asTitle = opts.specTitle === true && s.key === "spec" && selectable;
     out.push({ key: s.key, status, note: parts.join("，"), selectable: asTitle ? false : selectable, round, redo: s.redo });

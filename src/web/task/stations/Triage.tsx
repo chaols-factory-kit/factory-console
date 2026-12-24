@@ -1,6 +1,7 @@
 import { Box } from "@mantine/core";
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
+import type { BlockView } from "../../../shared/waiting-on.ts";
 import type { RunCall } from "../../../shared/run-record.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { formatTokens } from "../../../shared/run-text.ts";
@@ -9,7 +10,6 @@ import { Triage as TriageActions, triageAvailable } from "../../actions/Triage.t
 import { Heading } from "../../heading/Heading.tsx";
 import { BoxIcon, StateDispatchWait, StateParked, StateRunning, Warn } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
-import { Busy, BusyWhen } from "../../ready/ColumnBusy.tsx";
 import { useStationRuns } from "../../standing/useStationRuns.ts";
 import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
@@ -17,12 +17,16 @@ import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { useRunRecord } from "../run/useRunRecord.ts";
 import { RunCalls } from "../run/RunCalls.tsx";
+import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { runHref } from "../stepHref.ts";
-import { RECENT_CALLS, runningLogMode } from "./runningLog.ts";
+import { RECENT_CALLS } from "./runningLog.ts";
 import { TriageButtons } from "./TriageButtons.tsx";
-import { sumTokens, triageScene, waitReason } from "./triageScene.ts";
+import { sumTokens, triageScene } from "./triageScene.ts";
 import { triageSteps, type TriageStep } from "./triageSteps.ts";
+import { WaitBody } from "./WaitBody.tsx";
+import { waitLine } from "./waitLine.ts";
+import { WaitViewContext } from "./WaitViewContext.ts";
 
 // 分辨站的中欄：照歷史排成一條 stepper，預設只展開最後一步（specs/middle-stepper/design.md 6.3）。
 // 站名、格名、狀態標籤用帶圖示的標籤；工人寫的字（路線說明、問題）照原樣，不換。
@@ -73,18 +77,15 @@ export function Running({ share, station = "分辨" }: { share: RunShare | null;
   const live = share?.live ?? null;
   const record = live !== null && live.state.phase === "loaded" ? live.state.record : null;
   const tokens = record === null ? null : sumTokens(record);
-  const allCalls = record === null ? [] : record.steps.flatMap((s) => s.calls);
-  const calls = allCalls.slice(-RECENT_CALLS);
-  // 動作太多就退回最近的動作（runningLog.ts）。整份用右欄點開同一份的 RunCalls，共用 share.live，不另外請求。
-  const full = record !== null && allCalls.length > 0 && runningLogMode(allCalls.length) === "full";
-  // 框一定畫。share 還是 null、右欄還沒讀到、右欄收起來（不讀）都是讀取中；不畫成空白。
+  // 一律用 RunCalls（最多畫最近 12 列），共用 share.live，不另外請求。標題由 stepper 那一步管。
+  // 框一定畫。share 還是 null、右欄還沒讀到、右欄收起來（不讀）都是讀取中；畫骨架，不畫成空白。
   const phase = live === null ? "loading" : live.state.phase;
-  let note: string | null = null;
-  if (phase === "loading") note = "讀取中";
-  else if (live !== null && (live.state.phase === "failed" || live.state.phase === "no-record" || live.state.phase === "unreadable"))
-    note = `讀取失敗：${live.state.reason}`;
-  else if (calls.length === 0) note = "這一輪還沒有動作";
-  const title = full ? "執行紀錄" : "最近的動作";
+  const hasCalls = record !== null && record.steps.some((s) => s.calls.length > 0);
+  let body: ReactNode;
+  if (record !== null) body = <RunCalls steps={record.steps} record={record} />;
+  else if (phase === "loading") body = <RunLogSkeleton />;
+  else if (phase === "no-record") body = <p data-part="log-note" role="status">這一輪沒有存執行紀錄</p>;
+  else body = <p data-part="log-note" role="alert">{`讀取失敗：${live !== null && "reason" in live.state ? live.state.reason : ""}`}</p>;
   return (
     <>
       <p data-part="scene-text" className="dim">
@@ -92,19 +93,13 @@ export function Running({ share, station = "分辨" }: { share: RunShare | null;
         {minutes === null ? null : `平常跑 ${minutes} 分鐘。`}
         {tokens === null ? null : `到目前為止用了 ${formatTokens(tokens)} token。`}
       </p>
-      <section data-block="triage-calls" data-log-state={note === null ? "calls" : phase === "loading" ? "loading" : calls.length === 0 && phase === "loaded" ? "empty" : "failed"} data-log-mode={full ? "full" : "recent"} aria-label={title}>
-        <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
-        {note === null && full && record !== null ? (
-          <RunCalls steps={record.steps} />
-        ) : note === null ? (
-          <CallList calls={calls} />
-        ) : (
-          <BusyWhen loading={phase === "loading"}>
-            <p data-part="log-note" role={phase === "loaded" || phase === "loading" ? "status" : "alert"}>
-              {note}
-            </p>
-          </BusyWhen>
-        )}
+      <section
+        data-block="triage-calls"
+        data-log-state={record !== null ? (hasCalls ? "calls" : "empty") : phase === "loading" ? "loading" : phase === "no-record" ? "no-record" : "failed"}
+        data-log-mode="full"
+        aria-label="執行紀錄"
+      >
+        {body}
       </section>
     </>
   );
@@ -132,12 +127,13 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
 export function DoneRun({ task, runN }: { task: Task; runN: number | null }): ReactNode {
   const state = useRunRecord(task.number, runN);
   if (runN === null) return <p data-part="log-note">這一輪沒有存執行紀錄</p>;
-  if (state === null || state.phase === "loading") return <Busy><p data-part="log-note" role="status">讀取中</p></Busy>;
+  if (state === null || state.phase === "loading") return <RunLogSkeleton />;
   if (state.phase === "failed") return <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
-  if (state.result.status !== "ok") return <p data-part="log-note" role="alert">這一輪的執行紀錄讀不到</p>;
+  if (state.result.status === "no-record") return <p data-part="log-note" role="status">這一輪沒有存執行紀錄</p>;
+  if (state.result.status !== "ok") return <p data-part="log-note" role="alert">{`讀取失敗：${state.result.reason}`}</p>;
   return (
     <section data-block="triage-calls" data-log-mode="full" aria-label="執行紀錄">
-      <RunCalls steps={state.result.record.steps} />
+      <RunCalls steps={state.result.record.steps} record={state.result.record} />
     </section>
   );
 }
@@ -211,7 +207,7 @@ function AnsweredQuestion({ task, step }: { task: Task; step: TriageStep }): Rea
   );
 }
 
-function stepSpec(task: Task, share: RunShare | null, rows: RunRow[], waiting: boolean, step: TriageStep): StepSpec {
+function stepSpec(task: Task, share: RunShare | null, rows: RunRow[], waiting: boolean, view: BlockView | null, step: TriageStep): StepSpec {
   const base = { key: step.key, title: step.title, state: step.state, time: step.time };
   const row = rows.at(-1) ?? null;
   switch (step.title) {
@@ -241,17 +237,8 @@ function stepSpec(task: Task, share: RunShare | null, rows: RunRow[], waiting: b
       };
     }
     case "待派工": {
-      const reason = waitReason(task);
-      return {
-        ...base,
-        icon: <Icon of={StateDispatchWait} size={16} />,
-        children: (
-          <p data-part="scene-text">
-            <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
-            {reason === null ? null : `：${reason}`}
-          </p>
-        ),
-      };
+      const line = waitLine(task, view);
+      return { ...base, title: line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
     }
     case "執行紀錄": {
       const icon = <Icon of={StateRunning} size={16} />;
@@ -296,6 +283,7 @@ function stepSpec(task: Task, share: RunShare | null, rows: RunRow[], waiting: b
 // waiting：這一頁正是等你回答的那一站。不是的話（例如待補充掛在別的站，現在看的是分辨站），
 // 先放著、待補充、待裁決的回答區與按鈕不畫，只畫題目的摘要。
 export function Triage({ task, share = null, waiting = true }: { task: Task; share?: RunShare | null; waiting?: boolean }): ReactNode {
+  const view = useContext(WaitViewContext);
   const rows = useMemo(() => stationRows(task, share), [task, share]);
   const { rounds } = useMemo(() => triageSteps(task, rows), [task, rows]);
   const specs: RoundSpec[] = rounds.map((r) => ({
@@ -307,7 +295,7 @@ export function Triage({ task, share = null, waiting = true }: { task: Task; sha
         const t = Date.parse(row.started_at ?? "");
         return Number.isFinite(t) && t >= s.from && t < s.to;
       });
-      return stepSpec(task, share, s.title === "執行紀錄" && s.state === "current" ? rows : mine, waiting, s);
+      return stepSpec(task, share, s.title === "執行紀錄" && s.state === "current" ? rows : mine, waiting, view, s);
     }),
   }));
   const found = triageScene(task, rows.at(-1)?.result === "failure" ? { outcome: "failure" } : null);

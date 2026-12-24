@@ -17,8 +17,11 @@ export function SpecBar({
   viewing = null,
   onView,
   onDone,
+  flat = false,
 }: {
   feature: SpecFeature;
+  // 不在步驟裡：沒有步驟縮排可以抵銷，左外距只抵銷框的內距。
+  flat?: boolean;
   // 只有手機版還傳這兩個：它的核准列不在內容底下，要有地方跳到全文。桌面版按鈕就在那一份底下，不傳。
   viewing?: Gate | "screen" | null;
   onView?: (g: Gate) => void;
@@ -68,7 +71,7 @@ export function SpecBar({
 
   const hasDoc = feature.files[`${gate}.md`] !== undefined;
   return (
-    <div className="spec-bar" data-block="spec-bar" role="region" aria-label="核准列">
+    <div className="spec-bar" data-block="spec-bar" {...(flat ? { "data-flat": "true" } : {})} role="region" aria-label="核准列">
       <Group gap="xs">
         <Text fw={600}>{gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate]}：待核准</Text>
         {onView !== undefined && viewing !== gate && (
@@ -84,8 +87,9 @@ export function SpecBar({
           {returning && feature.issue !== null && (
             <Textarea aria-label="退回原因" label="退回原因" value={reason} onChange={(e) => setReason(e.target.value)} />
           )}
-          <Group gap="xs">
+          <Group gap={8}>
             <ActionButton
+              decide
               primary
               label="核准"
               doneLabel={`已核准 ${gateName}`}
@@ -97,6 +101,7 @@ export function SpecBar({
             {feature.issue !== null &&
               (returning ? (
                 <ActionButton
+                  decide
                   primary
                   label="送出退回"
                   doneLabel={`已退回 ${gateName}`}
@@ -106,7 +111,10 @@ export function SpecBar({
                   onClick={() => void send("return")}
                 />
               ) : (
-                <ActionButton label="退回" state={stateOf("returning")} onClick={() => setReturning(true)} />
+                <ActionButton
+                  decide
+                  label="退回"
+                  state={stateOf("returning")} onClick={() => setReturning(true)} />
               ))}
           </Group>
           {blocked !== null && <Text role="status">{blocked}</Text>}

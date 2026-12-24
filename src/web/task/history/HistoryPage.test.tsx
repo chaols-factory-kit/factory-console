@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { MantineProvider } from "@mantine/core";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { HistoryEntry, HistoryResponse } from "../../../shared/history.ts";
+import { HISTORY_SOURCES, type HistoryEntry, type HistoryResponse } from "../../../shared/history.ts";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { HistoryPage } from "./HistoryPage.tsx";
 import type { HistoryState } from "./useTaskHistory.ts";
@@ -34,7 +34,7 @@ const e = (at: string, source: HistoryEntry["source"], text: string, extra: Part
   at,
   source,
   text,
-  raw: { event: `${source}-event`, label: "fac-ready", actor: "bot" },
+  parts: [{ at, text: `${source}-event`, ref: { kind: "none" } }],
   ...extra,
 });
 
@@ -46,7 +46,7 @@ const ENTRIES: HistoryEntry[] = [
   e(at("2026-12-22", 9, 0), "decision", "驗證：自動決定"),
   e(at("2026-12-22", 1, 0), "run", "實作站第 1 輪開始", { run: 1 }),
   e(at("2026-12-21", 23, 0), "pr", "開了 PR #9"),
-  e(at("2026-12-21", 8, 0), "dispatch", "等待：等廠主"),
+  e(at("2026-12-21", 8, 0), "ship", "上線：第 3 版"),
 ];
 
 const BACK = { href: "#/task/5/review", label: "審查站" };
@@ -83,16 +83,20 @@ describe("歷史頁", () => {
     expect(host.querySelector("p")?.textContent).toContain("5 筆");
     const days = [...host.querySelectorAll("[data-history-day]")].map((d) => d.getAttribute("data-history-day"));
     expect(days).toEqual(["2026-12-22", "2026-12-21"]);
-    expect(rows(host)).toEqual(["status", "decision", "run", "pr", "dispatch"]);
+    expect(rows(host)).toEqual(["status", "decision", "run", "pr", "ship"]);
   });
 
-  it("六個篩選各自只留該來源的列", async () => {
+  it("八個篩選：有列的來源只留該來源的列，沒有列的來源寫沒有紀錄", async () => {
     const { host } = await mount(loaded({ entries: ENTRIES }));
     const chips = [...host.querySelectorAll("[data-history-filter]")];
-    expect(chips.map((c) => c.getAttribute("data-history-filter"))).toEqual(["all", "status", "run", "pr", "decision", "dispatch"]);
-    for (const source of ["status", "run", "pr", "decision", "dispatch"]) {
+    expect(chips.map((c) => c.getAttribute("data-history-filter"))).toEqual(["all", "status", "run", "pr", "ci", "decision", "spec", "ship"]);
+    for (const source of ["status", "run", "pr", "decision", "ship"]) {
       await click(host.querySelector(`[data-history-filter="${source}"]`)!);
       expect(rows(host)).toEqual([source]);
+    }
+    for (const source of ["ci", "spec"]) {
+      await click(host.querySelector(`[data-history-filter="${source}"]`)!);
+      expect(rows(host)).toEqual([]);
     }
     await click(host.querySelector('[data-history-filter="all"]')!);
     expect(rows(host)).toHaveLength(5);
@@ -145,7 +149,7 @@ describe("歷史頁", () => {
   });
 
   it("全部都讀不到：整頁寫讀不到並給重試", async () => {
-    const all = (["status", "run", "pr", "decision", "dispatch"] as const).map((source) => ({ source, reason: "壞了" }));
+    const all = HISTORY_SOURCES.map((source) => ({ source, reason: "壞了" }));
     const { host, retry } = await mount(loaded({ failed: all }));
     expect(host.querySelector("[role=alert]")?.textContent).toContain("讀不到");
     const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "重試")!;

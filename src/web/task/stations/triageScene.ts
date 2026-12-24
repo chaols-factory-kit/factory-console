@@ -90,6 +90,15 @@ function under(task: Task, outcome: RunRecord["outcome"] | null): Exclude<Scene,
   return "result";
 }
 
+// 待裁決任務頁用不用新排版（specs/task-decide-page/design.md 6.4）：
+// 標籤只有 fac-needs-decision、不是先放著、而且挑得到派工那一則提問。其他一律照舊。
+// 分辨站停下來問的那一種不套用（#2653 的留言），由呼叫的一側用「等你決定的站」排除。
+export function decideLayout(task: Task): boolean {
+  if (task.status_labels.length !== 1 || task.status_labels[0] !== "fac-needs-decision") return false;
+  const parsed = parseDecision(task);
+  return !parsed.parked && parsed.source !== null;
+}
+
 // record：最新一輪的紀錄，只用 outcome。沒讀過就給 null。
 export function triageScene(task: Task, record: Pick<RunRecord, "outcome"> | null): SceneResult {
   const station = task.line?.stations.find((s) => s.station === "分辨");

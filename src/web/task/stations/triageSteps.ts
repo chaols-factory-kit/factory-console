@@ -2,7 +2,7 @@ import type { Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import { classifyComment } from "../../actions/decision.ts";
 import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
-import { known, roundTime, runEnd, runTime, sinceTime, spanTime } from "./stepClock.ts";
+import { known, roundTime, runEnd, runTime, sinceTime, spanTime, waitedTime } from "./stepClock.ts";
 
 // 分辨站的輪與步驟。純函式，不碰網路。（specs/middle-stepper/design.md 6.2）
 
@@ -150,11 +150,15 @@ export function triageSteps(task: Task, rows: RunRow[]): TriageSteps {
     // 現在在分辨站、沒在跑、也沒失敗：一定有目前這一步「待派工」。
     const waitingNow = isLast && here && !running && !asked && !left && !failed;
     if (waitingNow && roundRows.length === 0) push("待派工", "current", sinceTime(known(start), "已等"));
-    else if (gap) push("待派工", "done", spanTime(known(start), firstRun?.t ?? null));
 
-    // 執行紀錄：這一輪有輪列，或現在正在跑。
+    // 執行紀錄：這一輪有輪列，或現在正在跑。做完的「待派工」不畫，等了多久放在它的時間上。
     if (roundRows.length > 0 || (isLast && (running || failed))) {
-      push("執行紀錄", isLast && (running || failed) ? "current" : "done", runTime(latest, isLast && running), { runN: latest?.n ?? null });
+      push(
+        "執行紀錄",
+        isLast && (running || failed) ? "current" : "done",
+        gap ? waitedTime(known(start), firstRun?.t ?? null, runTime(latest, isLast && running)) : runTime(latest, isLast && running),
+        { runN: latest?.n ?? null },
+      );
     }
     // 跑過了、現在又在等派工（例如退回再來）：待派工排在執行紀錄後面。
     if (waitingNow && roundRows.length > 0) push("待派工", "current", sinceTime(runEnd(latest), "已等"), { keySuffix: gap ? "-再等" : "" });

@@ -336,7 +336,7 @@ describe("MobileAnswer 多題單選", () => {
 });
 
 describe("MobileAnswer 待裁決", () => {
-  const DECIDE = ["## 要廠主決定", "", "背景。", "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 照做 | 快 |", "| B | 不做 | 慢 |", "", "推薦：A。"].join("\n");
+  const DECIDE = ["<!-- fac-station: dispatch -->", "## 要廠主決定", "", "背景。", "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 照做 | 快 |", "| B | 不做 | 慢 |", "", "推薦：A。"].join("\n");
   const decide = (body = "原本的話"): Task =>
     task({ status_labels: ["fac-needs-decision"], body, comments: [{ body: DECIDE, at: "2026-01-10T09:30:00Z" }] });
 
@@ -387,7 +387,7 @@ const count = (text: string, part: string): number => text.split(part).length - 
 
 describe("MobileAnswer 提問只畫一份", () => {
   const two = (): Task => task({ comments: [{ body: TWO_Q, at: "2026-01-10T09:30:00Z" }] });
-  const DECIDE = ["## 要廠主決定", "", "背景一句。", "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 照做 | 快 |", "| B | 不做 | 慢 |", "", "推薦：A。"].join("\n");
+  const DECIDE = ["<!-- fac-station: dispatch -->", "## 要廠主決定", "", "背景一句。", "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 照做 | 快 |", "| B | 不做 | 慢 |", "", "推薦：A。"].join("\n");
 
   it("待補充：題目與選項的字各只出現一次，選項在文章裡", async () => {
     const host = await mount(two());
