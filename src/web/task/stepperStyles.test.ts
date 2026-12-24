@@ -45,6 +45,10 @@ describe("左欄 stepper 的 padding 與子站 L（task-head-stepper 第 3 塊�
     expect(bodyOf(".stepper-actions")).toMatch(/bottom:\s*0/);
   });
 
+  it("輪標題的時間：箭頭與兩邊的時間垂直置中", () => {
+    expect(bodyOf(".stepper-round-time")).toMatch(/align-items:\s*center\s*;/);
+  });
+
   it("舊的橫線沒有了", () => {
     expect(css).not.toMatch(/\.step-tab-doc\s+\.step-dot::before/);
     expect(css).not.toMatch(/\.step-tab-doc\[data-out="done"\]\s+\.step-dot::before/);
