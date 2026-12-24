@@ -1,7 +1,13 @@
 import { useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
-import { classifyComment } from "../../actions/decision.ts";
+import { classifyComment, parseDecision } from "../../actions/decision.ts";
+import { decideHead } from "../decide/decideHead.ts";
+import css from "../decide/decide.module.css";
+import { Passage } from "../decide/Passage.tsx";
+import { redLine } from "../decide/redLine.ts";
+import { parseWorkerText } from "../decide/WorkerText.ts";
+import type { HistoryState } from "../history/useTaskHistory.ts";
 import { Triage as TriageActions } from "../../actions/Triage.tsx";
 import { Heading } from "../../heading/Heading.tsx";
 import { BoxIcon, StateDispatchWait, StateParked } from "../../icons/index.ts";
@@ -11,7 +17,6 @@ import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Abnormal, Failed, Running, stationChip } from "./Triage.tsx";
 import { triageScene, waitReason, type SceneResult } from "./triageScene.ts";
-
 // 分辨站的情境畫面（九種情境各畫各的）。任務頁中欄已經改成 stepper（Triage.tsx），
 // 手機版與詳細頁照舊用這一份（specs/middle-stepper/requirements.md 5.4）。
 // （specs/triage-middle-states/design.md 6.3、6.4）
@@ -78,6 +83,54 @@ function SceneBody({ task, share, result, row }: { task: Task; share: RunShare |
         </section>
       );
   }
+}
+
+// 待裁決任務頁中欄（畫面稿 docs/design/task-decide/）：字頭、標題、副標、虛線框、「工人說」、題目與選項、
+// 回答與按鈕、每一輪（children，移到問題下面）。標題、副標、題目先畫；經過等 /history 回來才畫。
+// 工人的字認不出就全文從頭顯示，虛線框放在全文上面，不畫「工人說」。（specs/task-decide-page/design.md 6.4）
+export function DecideScene({ task, now, history, children }: { task: Task; now: string; history: HistoryState | undefined; children?: ReactNode }): ReactNode {
+  const parsed = useMemo(() => parseDecision(task), [task]);
+  const worker = useMemo(() => (parsed.source === null ? null : parseWorkerText(parsed.source.body)), [parsed]);
+  const head = decideHead(task, now);
+  const red = useMemo(() => redLine(task), [task]);
+  return (
+    <div className="station-panel-body" data-decide-page data-station-panel="decide">
+      {head.length === 0 ? null : (
+        <p className={css.head} data-part="decide-head">
+          {head.join(" · ")}
+        </p>
+      )}
+      {worker?.title == null ? null : (
+        <h2 className={css.title} data-part="decide-title">
+          {worker.title}
+        </h2>
+      )}
+      {worker?.subtitle == null ? null : (
+        <p className={css.subtitle} data-part="decide-subtitle">
+          {worker.subtitle}
+        </p>
+      )}
+      {worker === null && parsed.rest !== "" ? (
+        <div className={css.full} data-part="decide-full">
+          <Passage history={history} red={red} />
+          <Text taskLinks>{parsed.rest}</Text>
+        </div>
+      ) : (
+        <Passage history={history} red={red} />
+      )}
+      {worker?.said == null ? null : (
+        <blockquote className={css.said} data-part="decide-said">
+          {worker.said}
+        </blockquote>
+      )}
+      <TriageActions task={task} part="answer" page />
+      {children === undefined ? null : (
+        <div className={css.rounds} data-part="decide-rounds">
+          {children}
+        </div>
+      )}
+    </div>
+  );
 }
 
 // waiting：這一頁正是等你回答的那一站。不是的話（例如待補充掛在別的站，現在看的是分辨站），

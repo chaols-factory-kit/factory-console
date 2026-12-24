@@ -66,14 +66,15 @@
   - _Boundary: 出處與本機紀錄_
   - _偏離原計畫：(1) `/history` 的回應多一個選填的 `runsDir`（`.factory/runs/` 的絕對路徑，只有 github 模式給），複製指令用它拼。(2) 第 3 塊的 `run` 出處還是 `none`，這一塊沒有把 `run-actions.ts` 接進歷史讀出，所以畫面上 `local` 的標記有，但真實資料裡執行那一行還是顯示「這台機器上沒有這一輪的紀錄」；接進去留給後面。(3) 每一行第一眼的出處取第一筆原始紀錄的出處；展開按鈕是每一行自己的。_
 
-- [ ] 5. 待裁決任務頁排版
-- [ ] 5.1 工人的字拆解與判斷用不用新排版
+- [x] 5. 待裁決任務頁排版
+- [x] 5.1 工人的字拆解與判斷用不用新排版
   - `src/web/task/decide/WorkerText.ts` 新增：第一個 `#` 標題為標題、其後第一個段落為副標、單獨一行以「工人說」開頭的行為「工人說」；認不出任何一個整份回 `null`
   - `src/web/task/stations/triageScene.ts`：標籤是 `fac-needs-decision`、不是 `parked`、而且 `pickSource` 挑得到，才用新排版；待核准規格、看風險說明、看證據與挑不到的照舊
   - 可觀察完成狀態：測試看得到：認得出、認不出（整份 `null`）、只認出一部分各一個；待核准規格、看風險說明、看證據與 `parked` 不走新排版；挑不到派工那一則不走新排版
   - _Requirements: 1.4, 1.5, 3.2, 3.3, 6.1, 6.5_
   - _Boundary: 待裁決任務頁排版_
-- [ ] 5.2 中欄、經過與紅的那一條、右欄
+  - _偏離原計畫：判斷函式叫 `decideLayout`，放在 `triageScene.ts`；「分辨站停下來問的不套用」（#2653 留言）由 `TaskPage.tsx` 的 `Panel` 用「等你決定的站不是分辨」排除，不在 `decideLayout` 裡。標題的認法：第一個 `#` 標題若只是「要廠主決定」，標題取它後面第一行；「問題 N」的標題不當成工人的標題。_
+- [x] 5.2 中欄、經過與紅的那一條、右欄
   - `TriageScene.tsx`、`decide/Passage.tsx`、`decide/decide.module.css`：中欄由上而下為字頭（誰、幾點、等了多久）、標題、副標、虛線框（經過、紅的那一條）、「工人說」、題目與選項、回答與按鈕、每一輪；不出現設計稿 0.2 列的任何一項；經過在底色上看得出來
   - `Triage.tsx`：回答與按鈕跟在題目後面，不浮動
   - 紅的那一條只在停下原因有 CI 紅時畫；沒有 job 網址與行號就不畫第一行；標題、副標、題目先畫，經過等 `/history` 回來才畫
@@ -84,6 +85,7 @@
   - 驗證站證據：用情境 `decide-partial` 截一張，照設計稿 0.6
   - _Requirements: 1.1, 1.2, 1.3, 1.7, 3.4, 3.5, 4.2, 4.6, 6.1, 6.2, 7.3, 8.1, 8.2_
   - _Boundary: 待裁決任務頁排版_
+  - _偏離原計畫：(1) 桌面中欄實際接在 `TaskPage.tsx` 的 `Panel`（`TriageScene.tsx` 只有手機版與詳細頁在用，手機版照舊），所以新排版元件 `DecideScene` 放在 `TriageScene.tsx`，由 `Panel` 在「等你決定的站不是分辨、`decideLayout`、`triageAvailable`」時用，每一輪（實作站的 stepper）當 children 放在問題下面。(2) `Triage.tsx`（actions）加 `page` 參數：拿掉標題、副標、「工人說」那幾行（行數不變），回答列的 sticky 在 `[data-decide-page]` 底下關掉（`styles.css`）。(3) 經過取「廠主上一次回答之後（沒有就從頭）、最新的 12 行」，由舊到新；規格沒寫起訖，這是我定的。(4) 紅的那一條：job 網址認 `…/actions/runs/N/job/M`，行號認網址後的 `#step:步:行` 或同一行的「第 N 行」；第二行寫 PR 編號與 head，來自任務資料。(5) 右欄筆數本來就數 `entries.length`、最新一筆本來就是 `entries[0].text`，只把「筆」改成「件事」（設計稿 0.3）。(6) `help/coverage.test.ts` 不用補。_
 
 ## 跟別的規格重疊
 

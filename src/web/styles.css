@@ -2892,6 +2892,8 @@
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
 }
+/* 待裁決任務頁：回答與按鈕跟在題目後面，不貼底、不蓋字 */
+[data-decide-page] .answer-bar { position: static; }
 .answer-bar-row {
   display: flex;
   flex-wrap: wrap;
