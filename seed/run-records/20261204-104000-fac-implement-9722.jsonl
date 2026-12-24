@@ -1,0 +1,26 @@
+{"type":"init","model":"claude-sonnet-demo"}
+{"type":"tool_use","id":"t1","t":1796379000,"name":"Read","input":{"file_path":"CONTEXT.md"}}
+{"type":"tool_result","id":"t1","t":1796379002}
+{"type":"tool_use","id":"t2","t":1796379010,"name":"Read","input":{"file_path":"specs/demo/tasks.md"}}
+{"type":"tool_result","id":"t2","t":1796379012}
+{"type":"tool_use","id":"t3","t":1796379020,"name":"Grep","input":{"pattern":"RunCalls","path":"src/web"}}
+{"type":"tool_result","id":"t3","t":1796379022}
+{"type":"tool_use","id":"t4","t":1796379030,"name":"Edit","input":{"file_path":"src/web/demo/e01.test.ts"}}
+{"type":"tool_result","id":"t4","t":1796379032}
+{"type":"tool_use","id":"t5","t":1796379040,"name":"Edit","input":{"file_path":"src/web/demo/e01.ts"}}
+{"type":"tool_result","id":"t5","t":1796379042}
+{"type":"tool_use","id":"t6","t":1796379050,"name":"Bash","input":{"command":"npm test"}}
+{"type":"tool_result","id":"t6","t":1796379052,"is_error":true}
+{"type":"turn","usage":{"input_tokens":3200,"output_tokens":600,"cache_read_input_tokens":12000,"cache_creation_input_tokens":900}}
+{"type":"tool_use","id":"t7","t":1796379060,"name":"Bash","input":{"command":"npm run typecheck"}}
+{"type":"tool_result","id":"t7","t":1796379062}
+{"type":"tool_use","id":"t8","t":1796379070,"name":"Edit","input":{"file_path":"specs/demo/tasks.md"}}
+{"type":"tool_result","id":"t8","t":1796379072}
+{"type":"tool_use","id":"t9","t":1796379080,"name":"Bash","input":{"command":"git commit -m demo"}}
+{"type":"tool_result","id":"t9","t":1796379082}
+{"type":"tool_use","id":"t10","t":1796379090,"name":"Bash","input":{"command":"git push"}}
+{"type":"tool_result","id":"t10","t":1796379092}
+{"type":"tool_use","id":"t11","t":1796379100,"name":"Bash","input":{"command":"gh pr create --body-file .factory/tmp/pr-body.md"}}
+{"type":"tool_result","id":"t11","t":1796379102}
+{"type":"turn","usage":{"input_tokens":2800,"output_tokens":500,"cache_read_input_tokens":16000,"cache_creation_input_tokens":400}}
+{"type":"result","subtype":"success","is_error":false,"result":"範例：做完了，11 個動作，中間一次測試沒過，已處理。PR 已開。","total_cost_usd":0.21,"duration_ms":112000,"usage":{"input_tokens":6000,"output_tokens":1100,"cache_read_input_tokens":28000,"cache_creation_input_tokens":1300}}

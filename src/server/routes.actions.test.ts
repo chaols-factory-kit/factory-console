@@ -431,6 +431,29 @@ describe("POST /api/tasks/:number/step-back", () => {
     expect(t.writes()).toHaveLength(0);
   });
 
+  it("驗證（fac-evidence）退回換成 fac-ready，不管上一個標籤是什麼", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/110/step-back", { from: "fac-evidence", to: "fac-ready" });
+    expect(r.json.ok).toBe(true);
+    expect(t.writes()[0]!.params.labels).toEqual(["fac-ready"]);
+    expect(t.writes()[1]!.params.name).toBe("fac-evidence");
+  });
+
+  it("審查（fac-review-clean）退回換成 fac-ready", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/401/step-back", { from: "fac-review-clean", to: "fac-ready" });
+    expect(r.json.ok).toBe(true);
+    expect(t.writes()[0]!.params.labels).toEqual(["fac-ready"]);
+    expect(t.writes()[1]!.params.name).toBe("fac-review-clean");
+  });
+
+  it("驗證、審查的退回，to 兩個都不是時寫入次數是 0", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/110/step-back", { from: "fac-evidence", to: "fac-needs-spec" });
+    expect(r.json.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+  });
+
   it("關掉的任務不退回", async () => {
     const t = make();
     expect((await t.post("/api/tasks/113/step-back", { from: "fac-ready", to: "fac-triage" })).json.ok).toBe(false);

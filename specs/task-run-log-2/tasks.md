@@ -11,16 +11,17 @@
   - _Requirements: 8.4, 8.5_
   - _Boundary: B1 server 時間_
 
-- [ ] 2. B2 動作文字
-- [ ] 2.1 `callCost.ts` 與寫檔檔名
+- [x] 2. B2 動作文字
+- [x] 2.1 `callCost.ts` 與寫檔檔名
   - 新增 `src/web/task/run/callCost.ts`：`formatClock`、`formatDuration`、`formatCostShort`、`isSlow`、`isCostly`、`rowCosts`、`tokenLine`、`splitFeedback`，規則照 design 第 6 節 B2 的表；慢與貴的門檻寫成兩個具名常數
   - `callText.ts` 的 `describeCall`：`Read`、`Edit`、`Write` 的 `input` 被截短而解析失敗時，用規則式撈 `"file_path":"…"` 的第一個字串，撈不到才用 `raw`
   - 可觀察完成狀態：`callCost.test.ts` 斷言 `formatDuration` 的 `<1s`、`33s`、`1m8s`、`2m0s`、進行中、`null`；`formatCostShort` 的 `~$0.04`、`<$0.01`、`null`；`isSlow` 在 59999 為假、60000 為真；`isCostly` 在 `$0.055` 為真、`$0.054` 為假；`rowCosts` 只放在每個 step 的第一個動作；`tokenLine` 的讀是 input 加 cache_creation、不含 cache_read、單一動作不寫合計、tokens 為 `null` 回 `null`；`splitFeedback` 去掉「工廠回饋」那一節、沒有時原樣回傳。`callText.test.ts` 斷言被截短的寫檔顯示檔名
   - _Requirements: 2.3, 2.4, 2.5, 2.6, 3.1, 3.3, 3.4, 3.5, 5.1, 5.2, 5.3, 7.3_
   - _Boundary: B2 動作文字_
 
-- [ ] 3. B3 預覽情境
-- [ ] 3.1 預覽的輪帶 `t`，加新情境，登記進合約
+- [x] 3. B3 預覽情境
+- [x] 3.1 預覽的輪帶 `t`，加新情境，登記進合約
+  - _偏離原計畫：`seed-traces.ts` 不存在，`seed-traces.test.ts` 測的是 `seed/traces/`。預覽的動作紀錄在 `seed/run-records/`（輪的清單在 `seed/run-logs/index.json`），測試放在 `src/server/runs/seed-run-log.test.ts`。新任務編號 #9721 到 #9725。11 個動作那一輪帶 1 個失敗，不然 `seed-verify` 的「成功的一輪」會被它蓋住。分辨站、上線站、實作站失敗的三筆任務貼 `fac-ready` 而不是 `fac-needs-decision`，因為 `seed/poll/clear.json` 要求待決定清零。_
   - 動手前先 grep 確認 `seed-traces.ts` 與預覽輪實際在哪支檔
   - 改 #9701 的 seed，每個 `tool_use`、`tool_result` 補 `t`；其中一個動作間隔 1 分 42 秒、一個 step 費用 `~$0.06` 以上、失敗那一列也是慢的
   - 加幾個任務：做完 55 個動作含 4 個失敗與多種動詞（其中一筆 `Write` 的 `input` 是被截斷的半截 JSON）；做完 11 個動作；分辨站失敗；上線站失敗；實作站失敗且最後一個動作失敗

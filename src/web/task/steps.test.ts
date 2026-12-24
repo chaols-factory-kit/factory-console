@@ -115,7 +115,7 @@ describe("taskSteps：七種狀態各一個案例", () => {
     const s = stepOf(taskSteps(t, null, [], null, NOW), "spec");
     expect(s.status).toBe("skipped");
     expect(s.selectable).toBe(false);
-    expect(s.note).toBe("簡單任務，跳過");
+    expect(s.note).toBe("直接實作，跳過");
   });
   it("ahead：還沒走到，不能選", () => {
     const t = task({ visited: ["分辨"], current: "分辨", box: "分辨" });
@@ -333,7 +333,7 @@ describe("taskSteps：依任務種類列步驟", () => {
     const t = task({ visited: ["分辨", "實作"], current: "實作", box: "實作" });
     const steps = taskSteps(t, null, [], null, NOW);
     expect(keys(steps)).toEqual(["body", "triage", "spec", "implement", "review", "verify", "ship"]);
-    expect(stepOf(steps, "spec").note).toBe("簡單任務，跳過");
+    expect(stepOf(steps, "spec").note).toBe("直接實作，跳過");
   });
   it("不知道種類：全部列", () => {
     const t = task({ visited: ["分辨"], current: "分辨", box: "分辨" });

@@ -2,7 +2,7 @@
 export const TITLE_MAP: Record<string, string> = {
   Overview: "概述",
   "Goals / Non-Goals": "做與不做",
-  "Boundary Commitments": "邊界承諾",
+  "Boundary Commitments": "分成哪幾部分",
   Architecture: "架構",
   "File Structure Plan": "檔案結構規劃",
   "Components & Interfaces": "元件與介面",
@@ -16,13 +16,32 @@ export const TITLE_MAP: Record<string, string> = {
   "User Story": "使用者故事",
 };
 
-const REQUIREMENT = /^Requirement (\d+)(?::\s*(.*))?$/;
+// 任務每一項底下的標記。後面的值不動。
+export const LABEL_MAP: Record<string, string> = {
+  Requirements: "對應需求",
+  Boundary: "屬於哪一部分",
+};
 
-// 標題的顯示字。對不上的原樣回傳。
+// `_Requirements: 1.1_` 顯示成 `對應需求：1.1`。不是這兩種標記的原樣回傳。
+export function displayNote(text: string): string {
+  const m = /^_(Requirements|Boundary):\s*(.*?)_?\s*$/.exec(text.trim());
+  if (!m) return text;
+  return `${LABEL_MAP[m[1]!]}：${m[2]}`;
+}
+
+const REQUIREMENT = /^Requirement (\d+)(?::\s*(.*))?$/;
+const NUMBERED = /^(\d+(?:\.\d+)*\.?)\s+(.+)$/;
+
+// 標題的顯示字。對不上的原樣回傳。編號留著，只換編號後面的字。
 export function displayTitle(text: string): string {
   const t = text.trim();
   const mapped = TITLE_MAP[t];
   if (mapped !== undefined) return mapped;
+  const n = NUMBERED.exec(t);
+  if (n) {
+    const rest = TITLE_MAP[n[2]!.trim()];
+    if (rest !== undefined) return `${n[1]} ${rest}`;
+  }
   const m = REQUIREMENT.exec(t);
   if (m) return m[2] ? `需求 ${m[1]}：${m[2]}` : `需求 ${m[1]}`;
   return text;
