@@ -14,13 +14,13 @@
   - _Requirements: 5.1, 5.2_
   - _Boundary: 預覽情境_
 
-- [ ] 2. 認種類與組字
-- [ ] 2.1 等待時間欄位
+- [x] 2. 認種類與組字
+- [x] 2.1 等待時間欄位
   - `src/shared/model.ts` 的 `WaitingNote` 加選填 `at`；`src/server/local/dispatch-waiting.ts` 讀 `at`、`src/server/routes/read.ts` 的 `toWaitingNote` 帶出，只收字串，其他型別當作沒有
   - 可觀察完成狀態：測試看得到：`at` 是字串時帶出、不是字串時沒有這個欄位；`/api/load` 的測試與 `mergeSlim.test.tsx` 照舊全過
   - _Requirements: 1.3, 4.4, 4.5_
   - _Boundary: 認種類與組字_
-- [ ] 2.2 認種類與組字的純函式
+- [x] 2.2 認種類與組字的純函式
   - `src/web/actions/decision.ts` 加 `isDispatchComment`，與 `isDispatchQuestion` 共用站名註記的判斷
   - `src/shared/stoppedKind.ts`：`stoppedKind(task)` 回 `failed`、`stopped`、`stuck`、`cut` 或 `null`；前三種只認 `waiting_note.code`；`cut` 認標籤只有 `fac-needs-decision` 且最新一則派工貼的留言含固定片語；任務關了、分辨站、「還在等派工」的代號一律 `null`；`cut` 比 #2636 的 `decideLayout` 先判
   - `src/shared/stoppedText.ts`：`stoppedText(task, kind, now)` 回字頭、標題、副標、「要你做什麼」、最後輸出；標題與步驟寫死；副標是派工留言第一句原文（300 字上限）加標籤那一句，沒有留言就只有標籤那一句；最後輸出取第一組 `~~~~text` 之間的原文，拆不出回 `null`
@@ -28,6 +28,7 @@
   - `src/shared/handling.ts`：`worker-stopped`、`advanced-stuck` 也算要介入；`src/shared/waitingLine.ts` 補三個代號與被砍掉的第三行
   - 可觀察完成狀態：測試看得到：三個代號各認出一種；「還在等派工」的代號、分辨站、關掉的任務回 `null`；`cut` 認得出與留言沒有那個片語、不是派工貼的各一筆；`cut` 與 #2636 的提問標題同時存在時回 `cut`；四種的標題與步驟與 design 6.2、6.3 的表一致；沒有派工留言時副標不補字；最後輸出拆得出與拆不出各一筆；`taskHandling` 對三個代號回 owner；`stoppedKind` 與 `stoppedText` 不呼叫任何來源（請求預算）
   - 驗證：沒有可操作的畫面，證據指向測試
+  - _偏離原計畫：`stuck`「一行能複製的指令」驗不出來。`dispatch.py` 的 `signature` 只看標籤，沒有清簽名的入口，`--only` 繞不過；只有手改 `dispatch-state.json` 一條路，不能確定那一行真的能讓派工再派。照 design 6.3 只放文字（換標籤再換回來），不放指令。_
   - _Requirements: 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.4, 1.6, 1.7_
   - _Boundary: 認種類與組字_
 

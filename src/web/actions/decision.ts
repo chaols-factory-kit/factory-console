@@ -53,10 +53,15 @@ function plain(s: string): string {
 
 const DISPATCH_NOTE = /^\s*<!--\s*fac-station:\s*dispatch\s*-->\s*$/;
 
-// 站名註記是 dispatch，而且第一行之後有「要廠主決定」標題。註記只用來挑哪一則來顯示，不代表權限。
+// 站名註記是 dispatch。註記只用來挑哪一則來顯示，不代表權限。
+export function isDispatchComment(body: string): boolean {
+  return DISPATCH_NOTE.test(body.split(/\r?\n/, 1)[0] ?? "");
+}
+
+// 站名註記是 dispatch，而且第一行之後有「要廠主決定」標題。
 function isDispatchQuestion(body: string): boolean {
+  if (!isDispatchComment(body)) return false;
   const lines = body.split(/\r?\n/);
-  if (!DISPATCH_NOTE.test(lines[0] ?? "")) return false;
   return lines.slice(1).some((l) => {
     const m = HEADING.exec(l);
     return m !== null && m[2].includes("要廠主決定");

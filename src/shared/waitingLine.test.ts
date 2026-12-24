@@ -28,6 +28,31 @@ function task(labels: string[], code?: string, o: { human?: boolean; reason?: st
 
 const line = (t: Task): string | null => waitingLine(t, taskHandling(t, ctx));
 
+describe("停下來的三個代號與被砍掉", () => {
+  it.each(["worker-stopped", "advanced-stuck"])("%s 任何標籤都是 owner", (code) => {
+    for (const l of ["fac-ready", "fac-in-pr", "fac-review-clean", "fac-evidence"]) {
+      expect(taskHandling(task([l], code), ctx)).toBe("owner");
+    }
+  });
+  it("第三行各寫各的", () => {
+    expect(line(task(["fac-ready"], "worker-stopped"))).toBe("工人停了，看最後的輸出");
+    expect(line(task(["fac-ready"], "advanced-stuck"))).toBe("標籤沒變，看執行紀錄");
+  });
+  it("被砍掉：標籤只有待裁決、最新派工留言含片語，第三行寫被砍掉", () => {
+    const t = task(["fac-needs-decision"]);
+    (t.line as unknown as { stations: unknown[] }).stations = [
+      {
+        station: "實作",
+        comments: [{ body: "<!-- fac-station: dispatch -->\n派工：工人連續 3 次跑到一半被砍掉。", at: "2026-12-24T10:00:00Z" }],
+      },
+    ];
+    expect(line(t)).toBe("連續被砍掉，先看這台機器");
+  });
+  it("一般待裁決沒有第三行", () => {
+    expect(line(task(["fac-needs-decision"]))).toBeNull();
+  });
+});
+
 describe("taskHandling：waiting_note 三條改判 owner", () => {
   it("worker-failed 任何標籤都是 owner", () => {
     for (const l of ["fac-ready", "fac-in-pr", "fac-review-clean", "fac-evidence"]) {
