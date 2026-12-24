@@ -2,8 +2,8 @@
 
 順序：1 與 2 先（互不依賴），3 等 1 與 2，4 等 3，5 等 1 到 4。每一筆合併之後 `npm test` 都綠。
 
-- [ ] 1. B1 動作文字
-- [ ] 1.1 動詞、目標、總覽的字
+- [x] 1. B1 動作文字
+- [x] 1.1 動詞、目標、總覽的字
   - 新增 `src/web/task/run/callText.ts`：`describeCall`、`summaryLine`、`formatTokensShort`，規則照 design 第 6 節 B1
   - 新增 `src/web/task/run/callText.test.ts`
   - 可觀察完成狀態：測試涵蓋原稿動詞表每一列（Skill、Read、Glob、Grep、`grep`、Edit、Write、`gh`、`git`、`vitest`、`npm test`、其他指令、認不得的）；input 是被截斷的 JSON 字串時不拋例外，目標用字串本身；`vitest` 沒有範圍寫「全部」；總覽失敗 0 不寫失敗那一段、模型或 token 或費用是 null 不寫那一段、跑著時寫「token 還在算」而不寫 token 與費用；100 萬以上寫「N 萬」。`npm test` 綠
