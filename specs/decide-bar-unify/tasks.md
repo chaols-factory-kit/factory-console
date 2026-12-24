@@ -22,12 +22,13 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.5_
   - _Boundary: B. 規格頁的線_
 
-- [ ] 3. C. 待裁決、待補充的線
-- [ ] 3.1 待裁決、待補充的線碰到框
+- [x] 3. C. 待裁決、待補充的線
+- [x] 3.1 待裁決、待補充的線碰到框
   - 先看 #2653 合併後待裁決頁的樣子。線還在：`.answer-bar` 與 `.action-dock[data-flow="true"]` 的 `border-top` 左右碰到框，共用 B 的 CSS 變數
   - 線已經不在：照 `docs/design/task-decide/`，不加回來；在 PR 內文寫明
   - 可觀察完成狀態：線還在時，測試斷言那兩條規則的左右外距為負、粗細跟 `.spec-bar` 一樣；線已經不在時，測試斷言 `.answer-bar` 與等決定的 `.action-dock` 的規則沒有 `border-top`。`npm test` 綠
   - 驗證站證據：用現有初始資料，seed 模式開待裁決頁 #105，量線（若有）左右碰到框；再開一筆待補充任務
+  - _偏離原計畫：子任務 2 還沒合併，`.spec-bar` 現在仍是 2px、也還沒有共用變數。這一筆照設計稿寫 1px，變數 `--three-col-mid-pad` 先放在 `.three-col-mid`（子任務 2 接著用它）；規則掛在 `.three-col-mid` 底下，手機版不受影響_
   - _Requirements: 1.4, 1.6_
   - _Boundary: C. 待裁決、待補充的線_
 
