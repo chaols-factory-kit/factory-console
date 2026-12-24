@@ -6,11 +6,14 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import type { BlockView } from "../../shared/waiting-on.ts";
+import { WaitViewContext } from "./stations/WaitViewContext.ts";
 import { Implement } from "./stations/Implement.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Verify } from "./stations/Verify.tsx";
 import { Triage } from "./stations/Triage.tsx";
+import { TriageScene } from "./stations/TriageScene.tsx";
 import { Rounds } from "./Rounds.tsx";
 
 beforeAll(() => {
@@ -351,19 +354,85 @@ describe("分辨", () => {
     expect(host.textContent).not.toContain("拿掉");
   });
 
-  it("待派工：待派工是標籤，原因是短句；沒有按鈕", async () => {
+  it("待派工：沒有 context 時步驟叫待派工，內容是原因短句；沒有按鈕", async () => {
     const host = await mount(<Triage task={inStation({ waiting_note: { code: "slots-full", human: false, reason: "整句原文" } })} />);
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工：並行的位子滿了");
-    expect(chipTexts(host)).toEqual(["待派工"]);
+    expect(openTitles(host)).toEqual(["待派工"]);
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("並行的位子滿了");
     expect(host.textContent).not.toContain("整句原文");
     expect(buttonTexts(host)).toEqual([]);
   });
 
-  it("待派工：讀不到原因只寫待派工", async () => {
+  it("待派工：讀不到原因只寫步驟名稱", async () => {
     const host = await mount(<Triage task={inStation()} />);
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
+    expect(openTitles(host)).toEqual(["待派工"]);
+    expect(host.querySelector('[data-part="scene-text"]')).toBeNull();
     const unknown = await mount(<Triage task={inStation({ waiting_note: { code: "x-new", human: false, reason: "" } })} />);
-    expect(unknown.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
+    expect(openTitles(unknown)).toEqual(["待派工"]);
+    expect(unknown.querySelector('[data-part="scene-text"]')).toBeNull();
+  });
+
+  const waitingView = (numbers: number[]): BlockView => ({
+    kind: "waiting",
+    blockers: numbers.map((number) => ({ number, via: "self" as const, box: null, state: "queued" as const, waitingFor: [] })),
+  });
+
+  it("等待中：context 給 waiting，步驟叫等待中，寫在等 #編號且編號是連結", async () => {
+    const host = await mount(
+      <WaitViewContext.Provider value={waitingView([2602])}>
+        <Triage task={inStation()} />
+      </WaitViewContext.Provider>,
+    );
+    expect(openTitles(host)).toEqual(["等待中"]);
+    const body = host.querySelector('[data-part="scene-text"]')!;
+    expect(body.textContent).toBe("在等 #2602");
+    expect(body.querySelector("a")!.getAttribute("href")).toBe("#/task/2602");
+  });
+
+  it("等待中：五筆列三筆加另 2 筆", async () => {
+    const host = await mount(
+      <WaitViewContext.Provider value={waitingView([1, 2, 3, 4, 5])}>
+        <Triage task={inStation()} />
+      </WaitViewContext.Provider>,
+    );
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("在等 #1、#2、#3，另 2 筆");
+  });
+
+  it("等子任務：context 給 children，步驟照舊叫待派工，寫在等子任務與編號", async () => {
+    const view: BlockView = { kind: "children", open: [{ number: 2646, state: "queued", waitingFor: [] }, { number: 2647, state: "running", waitingFor: [] }], more: 0 };
+    const host = await mount(
+      <WaitViewContext.Provider value={view}>
+        <Triage task={inStation()} />
+      </WaitViewContext.Provider>,
+    );
+    expect(openTitles(host)).toEqual(["待派工"]);
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("在等子任務 #2646、#2647");
+  });
+
+  it("手機分辨站 waiting 情境：給 waiting 寫在等 #編號；沒有 context 寫短句", async () => {
+    const t = inStation({ waiting_note: { code: "slots-full", human: false, reason: "" } });
+    const withCtx = await mount(
+      <WaitViewContext.Provider value={waitingView([2602])}>
+        <TriageScene task={t} />
+      </WaitViewContext.Provider>,
+    );
+    expect(withCtx.querySelector("[data-wait-body]")!.textContent).toBe("在等 #2602");
+    expect(withCtx.querySelector("[data-wait-body] a")!.getAttribute("href")).toBe("#/task/2602");
+    const plain = await mount(<TriageScene task={t} />);
+    expect(plain.querySelector("[data-wait-body]")!.textContent).toBe("並行的位子滿了");
+  });
+
+  it("等待中：實作站的待派工那一步也讀 context", async () => {
+    const t = makeTask({
+      place: { box: "實作", state: "queued", since: "2026-01-01T00:00:00Z" },
+      line: { current: "實作", stations: [station("實作", { current: true })], edges: [], waiting: [], unknown_labels: [], waiting_items: [] },
+    });
+    const host = await mount(
+      <WaitViewContext.Provider value={waitingView([2602])}>
+        <Implement task={t} repo="o/r" detailCache={{ current: null }} />
+      </WaitViewContext.Provider>,
+    );
+    expect(openTitles(host)).toEqual(["等待中"]);
+    expect(host.textContent).toContain("在等 #2602");
   });
 
   const live = (tokens: unknown, calls: unknown[]) =>
@@ -585,7 +654,7 @@ describe("分辨", () => {
     const host = await mount(<Triage task={t} />);
     expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent?.replace(/^(第 \d+ 輪).*$/, "$1"))).toEqual(["第 1 輪", "第 2 輪"]);
     expect(openTitles(host)).toEqual(["待派工"]);
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
+    expect(host.querySelector('[data-part="scene-text"]')).toBeNull();
     expect(host.querySelector('[data-block="triage-question"]')).toBeNull();
   });
 
@@ -598,7 +667,7 @@ describe("分辨", () => {
     expect(kinds).toEqual(["error", "error"]);
   });
 
-  it("標籤種類：先放著那一句待開工與待裁決是 wait、分辨站是 station；待派工是 queue", async () => {
+  it("標籤種類：先放著那一句待開工與待裁決是 wait、分辨站是 station", async () => {
     const parked = withComments([], {
       status_labels: ["fac-needs-decision"],
       body: "先放著，等廠主說開始。\n\n要做的事",
@@ -615,8 +684,6 @@ describe("分辨", () => {
     const host = await mount(<Triage task={parked} />);
     const kinds = [...host.querySelectorAll(".chip")].map((c) => c.getAttribute("data-kind"));
     expect(kinds).toEqual(["wait", "wait", "station", "station"]);
-    const queued = await mount(<Triage task={inStation()} />);
-    expect(queued.querySelector(".chip")!.getAttribute("data-kind")).toBe("queue");
   });
 
   it("有結果：站名與標籤是標籤元件，工人寫的路線說明不是", async () => {

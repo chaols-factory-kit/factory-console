@@ -22,6 +22,8 @@ import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
 import { newSpecVersionsCache, type SpecVersionsCache } from "./stations/useSpecVersions.ts";
+import { waitingOn } from "../../shared/waiting-on.ts";
+import { WaitViewContext } from "./stations/WaitViewContext.ts";
 import { RevealContext } from "./stepper/RevealContext.ts";
 import { StepperSkel } from "./stepper/StepperSkel.tsx";
 import { Ask } from "./Ask.tsx";
@@ -257,6 +259,11 @@ function TaskPageBody({
   );
   const states = useMemo(() => stationStates(task, parent, kids), [task, parent, kids]);
   const { stations } = states;
+  // 排隊中的任務在等誰：算一次，各站「待派工」那一步讀（specs/task-queued-step/design.md 6 的 B4）。
+  const waitView = useMemo(
+    () => (task.state === "open" && task.place?.state === "queued" ? waitingOn(task, relations ?? { phase: "loading" }, tasks) : null),
+    [task, relations, tasks],
+  );
   // 開哪一站：等你決定的那一站（待決定併進它停下來的站），沒有就是現在所在的站。
   const statusWaiting = stations.find((s) => s.status === "waiting")?.key ?? null;
   const current: StationKey = statusWaiting ?? states.current;
@@ -383,6 +390,7 @@ function TaskPageBody({
           <ColumnBusyScope name="col-middle">
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
             <RevealContext.Provider value={reveal}>
+            <WaitViewContext.Provider value={waitView}>
             {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {history ? (
               <HistoryPage number={task.number} history={taskHistory} back={back} />
@@ -431,6 +439,7 @@ function TaskPageBody({
               />
               </>
             )}
+            </WaitViewContext.Provider>
             </RevealContext.Provider>
           </ReadingScope>
           </ColumnBusyScope>

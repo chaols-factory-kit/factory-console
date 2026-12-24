@@ -1,6 +1,7 @@
 import { Text as MText } from "@mantine/core";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useContext, useMemo, useRef, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
+import type { BlockView } from "../../../shared/waiting-on.ts";
 import type { EvidenceRef } from "../../../shared/update-log.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { AnnotatableText } from "../../article-annotate/AnnotatableText.tsx";
@@ -10,14 +11,15 @@ import { Icon } from "../../icons/Icon.tsx";
 import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
-import { Chip } from "../Chip.tsx";
 import { PrLine } from "../PrLine.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { DoneRun } from "./DoneRun.tsx";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 import { stationRunning } from "./stationRunning.ts";
-import { waitReason } from "./triageScene.ts";
+import { WaitBody } from "./WaitBody.tsx";
+import { waitLine } from "./waitLine.ts";
+import { WaitViewContext } from "./WaitViewContext.ts";
 import { decisionKey } from "../decisionKey.ts";
 import { VerifyButtons, VerifyDecided } from "./VerifyDecide.tsx";
 import { VerifyThumbs } from "./VerifyThumbs.tsx";
@@ -41,22 +43,14 @@ function stepSpec(
   running: boolean,
   lastEvidence: VerifyStep | undefined,
   cache: Map<string, EvidenceRef[]>,
+  view: BlockView | null,
   step: VerifyStep,
 ): StepSpec {
   const base = { key: step.key, title: step.title, state: step.state, time: step.time };
   switch (step.title) {
     case "待派工": {
-      const reason = waitReason(task);
-      return {
-        ...base,
-        icon: <Icon of={StateDispatchWait} size={16} />,
-        children: (
-          <p data-part="scene-text">
-            <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
-            {reason === null ? null : `：${reason}`}
-          </p>
-        ),
-      };
+      const line = waitLine(task, view);
+      return { ...base, title: line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
     }
     case "執行紀錄":
       return {
@@ -125,6 +119,7 @@ export function Verify({
   parent?: Task | null;
 }): ReactNode {
   const mobile = useIsMobile();
+  const view = useContext(WaitViewContext);
   // 舊輪讀過的證據清單：步驟收合會卸掉內容，留在這裡才不會再展開就再請求。
   const cache = useRef(new Map<string, EvidenceRef[]>());
   const settings = useGateSettingsContext();
@@ -136,7 +131,7 @@ export function Verify({
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
     time: r.time,
-    steps: r.steps.map((s) => stepSpec(task, repo, share, mobile, running, lastEvidence, cache.current, s)),
+    steps: r.steps.map((s) => stepSpec(task, repo, share, mobile, running, lastEvidence, cache.current, view, s)),
   }));
   return (
     <div className="station-panel-body verify-scene" data-station-panel="verify">

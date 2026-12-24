@@ -1,13 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
-import { Chip } from "../Chip.tsx";
-import { StateDispatchWait } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
 import { RunCalls } from "../run/RunCalls.tsx";
 import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { useRunRecord } from "../run/useRunRecord.ts";
-import { waitReason } from "./triageScene.ts";
 
 // 規格站中欄四種步驟的內容（specs/task-stepper-spec/design.md 6.3）。
 // 動作清單沿用 pickLog 與 RunCalls，不重寫。
@@ -51,16 +48,6 @@ export function DoneRun({ task, runN }: { task: Task; runN: number | null }): Re
     <section data-block="spec-log" data-log-mode="full" aria-label="執行紀錄">
       <RunCalls steps={state.result.record.steps} record={state.result.record} />
     </section>
-  );
-}
-
-export function WaitBody({ task }: { task: Task }): ReactNode {
-  const reason = waitReason(task);
-  return (
-    <p data-part="scene-text">
-      <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
-      {reason === null ? null : `：${reason}`}
-    </p>
   );
 }
 
