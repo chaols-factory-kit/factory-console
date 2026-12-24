@@ -32,8 +32,8 @@
   - _Requirements: 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.4, 1.6, 1.7_
   - _Boundary: 認種類與組字_
 
-- [ ] 3. 任務頁排版
-- [ ] 3.1 中欄
+- [x] 3. 任務頁排版
+- [x] 3.1 中欄
   - `src/web/task/stopped/StoppedScene.tsx`、`Todo.tsx`、`LastOutput.tsx` 新增，`decide/decide.module.css` 加樣式；中欄由上而下：字頭、標題、副標、虛線框（只有經過，`Passage` 的 `red` 給 `null`）、最後的輸出（收合，沒有就不畫）、要你做什麼、每一輪；`failed` 與 `cut` 的標題標紅
   - `src/web/task/TaskPage.tsx` 的 `Panel` 多一個分支，放在 `decideLayout` 分支之前：`stoppedKind(task) !== null` 就畫它，每一輪當 children
   - 不畫「題目與選項」「回答框」「按鈕」；用 Mantine 元件，不用原生控件；`help/coverage.test.ts` 視情況補
@@ -43,9 +43,10 @@
   - 驗證站證據：用情境 `stopped-stuck` 截一張，對照第三個分頁；沒有派工留言時不畫那一行
   - 驗證站證據：用情境 `stopped-cut` 截一張，對照第四個分頁
   - 驗證站證據：用情境 `stopped-still-waiting` 截一張，證明沒有套上這個排版
+  - _偏離原計畫：測試只到 `StoppedScene`、`steps`、`InfoRail` 這一層。整頁（`TaskPage`）掛起來的「還在等派工沒套用」與請求預算沒有另外寫測試：`Panel` 只多一層包裝，沒有新請求，`/history` 照舊由 `useHistoryOf` 讀一次。`help/coverage.test.ts` 沒補，整份 `src/web` 與 `src/shared` 的測試跑過，只有一筆「不准直接寫 `<ol>`」失敗，已改用 Mantine 的 `List`。_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 3.1, 3.2, 3.3, 3.4, 3.5, 4.3, 4.5, 5.1, 5.2_
   - _Boundary: 任務頁排版_
-- [ ] 3.2 左欄與右欄
+- [x] 3.2 左欄與右欄
   - `src/web/task/steps.ts`：左欄那一站照種類名寫，不寫「待派工」
   - `src/web/task/InfoRail.tsx`：「誰處理」多寫種類名；歷史最新一筆是 `entries[0].text`，`stuck` 沒有派工留言時，先查那一行長什麼樣，不是停手那一行就只補字、不改併行規則
   - 可觀察完成狀態：測試看得到：四種的左欄那一站各寫出種類名、不寫「待派工」；右欄「誰處理」寫出種類名；右欄最新一筆等於完整歷史第一眼的第一行；「還在等派工」的任務照現在畫

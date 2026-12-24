@@ -1,6 +1,8 @@
 import type { SpecFeature, Task } from "../../shared/model.ts";
 import { keyOfStation, stationStates, type StationKey, type StationState } from "../../shared/task-stations.ts";
 import { roundsOf } from "../../shared/rounds.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
+import { stoppedKindName } from "../../shared/stoppedText.ts";
 import { gateStates } from "../specs/ApprovalBar.tsx";
 import { specStationActive } from "./specStep.ts";
 import { taskKind, type TaskKind } from "./taskKind.ts";
@@ -174,6 +176,7 @@ export function taskSteps(
   opts: { specTitle?: boolean } = {},
 ): Step[] {
   const out: Step[] = [{ key: "body", status: "walked", note: "", selectable: true, round: null, redo: false }];
+  const stopped = stoppedKind(task);
   let subtasksAdded = false;
   for (const s of stationStates(task, parent, kids).stations) {
     if (kind === "parent" && !subtasksAdded && s.key === "ship") {
@@ -192,7 +195,10 @@ export function taskSteps(
     const parts: string[] = [];
     if (round !== null) parts.push(`第 ${round} 輪`);
     if (s.redo) parts.push("退回，重走");
-    if (status === "running") {
+    // 停下來那四種：現在的站照種類名寫，不寫「待派工」（stopped-label-unchanged 需求 2.1）。
+    const stopName = stopped !== null && (s.status === "current" || s.status === "waiting") ? stoppedKindName(stopped) : null;
+    if (stopName !== null) parts.push(stopName);
+    else if (status === "running") {
       const t = elapsed(task.place?.since ?? null, now);
       if (t !== "") parts.push(t);
     } else if (status === "queued") parts.push("待派工");
