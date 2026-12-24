@@ -143,6 +143,15 @@ describe("Text spec：標題與編號", () => {
     expect(displayNote("_Boundary: Web UI_")).toBe("屬於哪一部分：Web UI");
     expect(displayNote("細節一")).toBe("細節一");
   });
+  it("任務頁內容：子項底下的 Requirements、Boundary 換成中文，值不變", () => {
+    const md = "- [ ] 1. 做事\n  - [ ] 1.1 子項\n    - 細節\n    - _Requirements: 1.1, 2.3_\n    - _Boundary: Web UI_\n";
+    const out = html(md, true);
+    expect(out).toContain("對應需求：1.1, 2.3");
+    expect(out).toContain("屬於哪一部分：Web UI");
+    expect(out).not.toContain("Requirements:");
+    expect(out).not.toContain("Boundary:");
+    expect(html(md, false)).toContain("Requirements: 1.1, 2.3");
+  });
   it("Requirement N: 標題 → 需求 N：標題", () => {
     expect(html("### Requirement 10: 文件怎麼顯示\n", true)).toContain("需求 10：文件怎麼顯示</h3>");
   });

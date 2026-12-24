@@ -1,4 +1,4 @@
-import { displayTitle } from "./titles.ts";
+import { displayNote, displayTitle } from "./titles.ts";
 
 // 渲染用語法樹的外掛。只碰標題的字與驗收條件清單前面的編號，不碰句子。
 // 它改的是語法樹，輸入的原文字串不會被改寫。
@@ -39,6 +39,14 @@ function walk(parent: Node, state: { req: string | null }): void {
     if (inCriteria && !done && node.type === "list" && node.ordered === true) {
       done = true;
       if (state.req !== null) numberItems(node, state.req);
+      continue;
+    }
+    if (node.type === "emphasis") {
+      const raw = textOf(node);
+      if (raw !== null) {
+        const shown = displayNote(`_${raw}_`);
+        if (shown !== `_${raw}_`) node.children = [{ type: "text", value: shown }];
+      }
       continue;
     }
     if (node.children) walk(node, state);
