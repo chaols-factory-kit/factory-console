@@ -63,20 +63,20 @@ describe("StationRunningLog", () => {
   it("動作不多：放整份", async () => {
     const h = await mount(loaded(25));
     expect(box(h).dataset.logState).toBe("full");
-    expect(h.querySelectorAll(".run-call")).toHaveLength(25);
+    expect(h.querySelectorAll(".run-call")).toHaveLength(12); // 新版最多畫最近 12 列
   });
 
   it("剛好等於退回線仍放整份", async () => {
     const h = await mount(loaded(RUNNING_LOG_FALLBACK_AT));
     expect(box(h).dataset.logState).toBe("full");
-    expect(h.querySelectorAll(".run-call")).toHaveLength(RUNNING_LOG_FALLBACK_AT);
+    expect(h.querySelectorAll(".run-call")).toHaveLength(12);
   });
 
   it("超過退回線：只有最近 5 個動作", async () => {
     const n = RUNNING_LOG_FALLBACK_AT + 1;
     const h = await mount(loaded(n));
     expect(box(h).dataset.logState).toBe("recent");
-    const shown = [...h.querySelectorAll(".run-call-input")].map((e) => e.textContent);
+    const shown = [...h.querySelectorAll(".run-call-target")].map((e) => e.textContent);
     expect(shown).toEqual(Array.from({ length: RECENT_CALLS }, (_, i) => `file-${n - RECENT_CALLS + i}`));
   });
 
@@ -112,18 +112,18 @@ describe("StationRunningLog", () => {
     for (const share of [loaded(10), loaded(RUNNING_LOG_FALLBACK_AT + 1), null, withState({ phase: "failed", reason: "x" })]) {
       const h = await mount(share);
       // 標題旁的說明鈕是每個區塊都有的（Heading 必填 help），不是動作按鈕。
-      const actions = [...box(h).querySelectorAll('button, [role="button"], a')].filter((e) => !(e.getAttribute("aria-label") ?? "").startsWith("說明："));
+      const actions = [...box(h).querySelectorAll('button, [role="button"], a')].filter((e) => !(e.getAttribute("aria-label") ?? "").startsWith("說明：") && !e.classList.contains("run-call-head"));
       expect(actions).toHaveLength(0);
       document.body.innerHTML = "";
     }
   });
 
   it("新動作接在後面，舊動作的 DOM 節點沒被換掉", async () => {
-    const h = await mount(loaded(20));
+    const h = await mount(loaded(8));
     const before = [...h.querySelectorAll(".run-call")];
-    await show(loaded(21));
+    await show(loaded(9));
     const after = [...h.querySelectorAll(".run-call")];
-    expect(after).toHaveLength(21);
+    expect(after).toHaveLength(9);
     before.forEach((node, i) => expect(after[i]).toBe(node));
   });
 });

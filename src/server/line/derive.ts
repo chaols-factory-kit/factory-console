@@ -20,6 +20,8 @@ export interface LineInput {
   account: string | null;
   // 這一次請求讀好的動作紀錄索引。同一次請求的每一筆任務共用一份。
   traces: TraceIndex;
+  // owner/repo。留言連結要用。沒給就不產連結。
+  repo?: string;
 }
 
 type LabelTimelineEvent = Extract<TimelineEvent, { type: "labeled" | "unlabeled" }>;
@@ -148,7 +150,26 @@ export function deriveLine(input: LineInput): Line {
   const previous = chain.length >= 2 ? (chain.at(-2) as StateEntry).label : null;
 
   const raw: RawComment[] = [
-    ...timeline.flatMap((e) => (e.type === "commented" ? [{ body: e.body, at: e.at, source: "issue" as const, actor: e.actor }] : [])),
+    ...timeline.flatMap((e) =>
+      e.type === "commented"
+        ? [
+            {
+              body: e.body,
+              at: e.at,
+              source: "issue" as const,
+              actor: e.actor,
+              ...(e.id !== undefined
+                ? {
+                    id: e.id,
+                    ...(input.repo !== undefined
+                      ? { url: `https://github.com/${input.repo}/issues/${task.number}#issuecomment-${e.id}` }
+                      : {}),
+                  }
+                : {}),
+            },
+          ]
+        : [],
+    ),
     ...pulls.flatMap((p) => p.comments.map((c) => ({ body: c.body, at: c.at, source: "pull" as const, actor: c.actor }))),
   ];
   // 七站各查一次。期間用它，下面 stations 那段重用。

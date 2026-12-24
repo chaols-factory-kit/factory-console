@@ -94,8 +94,6 @@ describe("RunView", () => {
     expect(host.textContent).toContain("約 $1.50");
     expect(host.textContent).toContain("claude-x");
     expect(host.textContent).toContain("做完了");
-    expect(host.textContent).toContain("約 $0.12");
-    expect(host.textContent).toContain("1,234");
   });
 
   it("失敗有訊息：標失敗並顯示訊息", async () => {
@@ -137,26 +135,24 @@ describe("RunView", () => {
     expect(b.textContent).not.toContain("沒有存執行紀錄");
   });
 
-  it("只看失敗", async () => {
+  it("沒有「只看失敗」", async () => {
     const host = await show(ok(record({ steps: [step([call({ name: "OkCall" }), call({ name: "BadCall", status: "failed" })])] })));
     expect(host.textContent).toContain("OkCall");
-    const box = host.querySelector<HTMLInputElement>(".run-only-failed input[type=checkbox]")!;
-    await act(async () => {
-      box.click();
-    });
-    expect(host.textContent).not.toContain("OkCall");
-    expect(host.textContent).toContain("BadCall");
+    expect(host.textContent).not.toContain("只看失敗");
   });
 
-  it("超過 100 個動作全都在清單裡，清單自己捲動", async () => {
+  it("超過 12 個動作只畫最近 12 列，沒有內層捲動框", async () => {
     const calls = Array.from({ length: 120 }, (_, i) => call({ name: `C${i}` }));
     const host = await show(ok(record({ steps: [step(calls)] })));
-    expect(host.querySelectorAll(".run-call").length).toBe(120);
-    expect(host.querySelector(".run-calls-scroll")).not.toBeNull();
+    expect(host.querySelectorAll(".run-call").length).toBe(12);
+    expect(host.querySelector(".run-calls-scroll")).toBeNull();
   });
 
   it("含 HTML 的內容當純文字", async () => {
     const host = await show(ok(record({ summary: "<img src=x onerror=alert(1)>", steps: [step([call({ input: "<b>x</b>" })])] })));
+    await act(async () => {
+      host.querySelector<HTMLElement>(".run-call-head")!.click();
+    });
     expect(host.querySelector("img")).toBeNull();
     expect(host.querySelector(".run-call-input b")).toBeNull();
     expect(host.querySelector(".run-call-input")?.textContent).toBe("<b>x</b>");

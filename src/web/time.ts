@@ -7,6 +7,13 @@ export function formatTime(iso: string): string {
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
 
+// 時分秒，本地時區。展開列的原始紀錄用：「03:20:41」。
+export function formatClockSeconds(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+}
+
 // 只有時與分，本地時區。頂端的更新時間用：「03:20」。
 export function formatClock(iso: string): string {
   const d = new Date(iso);

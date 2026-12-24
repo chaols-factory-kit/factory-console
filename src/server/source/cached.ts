@@ -353,6 +353,9 @@ export function createCachedSource(
     // 設計稿：展開才讀，不進快取。
     readDesignFile: inner.readDesignFile ? (path) => inner.readDesignFile!(path) : undefined,
 
+    // 設計稿資料夾：展開才讀，不進快取。
+    listDesignDir: inner.listDesignDir ? (path) => inner.listDesignDir!(path) : undefined,
+
     // 規格的歷史版本：展開才讀，不進快取。
     readSpecVersions: inner.readSpecVersions ? (path, ref) => inner.readSpecVersions!(path, ref) : undefined,
 
@@ -365,6 +368,11 @@ export function createCachedSource(
     getMergeQueue: () => inner.getMergeQueue(),
     getQueueTrail: (pull, runs) => (runs ? inner.getQueueTrail(pull, runs) : inner.getQueueTrail(pull)),
     ...(inner.getMergeGroupRuns ? { getMergeGroupRuns: () => inner.getMergeGroupRuns!() } : {}),
+    // CI 與 commit 不進這一層快取（跑完的 CI 由 history/cache.ts 記），直接透傳。
+    ...(inner.listCiRuns ? { listCiRuns: (branch: string) => inner.listCiRuns!(branch) } : {}),
+    ...(inner.listCiJobs ? { listCiJobs: (runId: number) => inner.listCiJobs!(runId) } : {}),
+    ...(inner.listPullCommits ? { listPullCommits: (pull: number) => inner.listPullCommits!(pull) } : {}),
+    ...(inner.getJobLog ? { getJobLog: (jobId: number) => inner.getJobLog!(jobId) } : {}),
     // 說明與檔案清單不進快取，直接透傳。
     getPullDetail: (pull) => inner.getPullDetail(pull),
     listEvidence: (number, commit) => inner.listEvidence(number, commit),
@@ -389,6 +397,7 @@ export function createCachedSource(
   if (inner.rateLimit) source.rateLimit = () => inner.rateLimit!();
   if (!source.readDefaultBranchFile) delete source.readDefaultBranchFile;
   if (!source.readDesignFile) delete source.readDesignFile;
+  if (!source.listDesignDir) delete source.listDesignDir;
   if (!source.readSpecVersions) delete source.readSpecVersions;
   if (!source.listPullsLight) delete source.listPullsLight;
   if (!source.listOpenPullsLight) delete source.listOpenPullsLight;

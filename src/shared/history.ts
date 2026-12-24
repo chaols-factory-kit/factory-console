@@ -1,21 +1,29 @@
-// 完整歷史：五種來源合成的一份清單。server 與前端共用。不存任何資料。
+// 完整歷史：七種來源合成的一份清單。server 與前端共用。不存任何資料。
 
-export const HISTORY_SOURCES = ["status", "run", "pr", "decision", "dispatch"] as const;
+export const HISTORY_SOURCES = ["status", "pr", "ci", "run", "decision", "spec", "ship"] as const;
 export type HistorySource = (typeof HISTORY_SOURCES)[number];
 
-export interface HistoryRaw {
-  event: string;
-  label?: string;
-  actor?: string;
+// 出處。github 指到 GitHub 那一筆；local 指到 .factory/runs/ 底下的檔與行號；none 是讀不到出處，畫面不畫連結。
+export type HistoryRef =
+  | { kind: "github"; href: string }
+  | { kind: "local"; file: string; lines: number[] }
+  | { kind: "none" };
+
+// 組成一行的一筆原始紀錄。at 帶秒。
+export interface HistoryPart {
+  at: string;
+  text: string;
+  ref: HistoryRef;
 }
 
+// 一行：同一秒、同一起因的原始紀錄併成一行。
 export interface HistoryEntry {
-  // ISO 字串，排序用。
+  // ISO 字串，排序用。取該組第一筆的時間。
   at: string;
   source: HistorySource;
-  // 一句白話，不含換行。
+  // 第一眼那一句，取該組第一筆的白話，不含換行。
   text: string;
-  raw: HistoryRaw;
+  parts: HistoryPart[];
   // 第幾輪。只有 run 來源有。
   run?: number;
 }
@@ -29,4 +37,6 @@ export interface HistoryResponse {
   // 新到舊。
   entries: HistoryEntry[];
   failed: HistoryFailure[];
+  // .factory/runs/ 的絕對路徑。本機紀錄的複製指令用。server 沒有這個目錄就缺值。
+  runsDir?: string;
 }
