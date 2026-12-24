@@ -4,6 +4,7 @@ import type { RunRow } from "../../../shared/run-rows.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
 import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
 import { decisionsFor } from "./rounds.ts";
+import { waitedTime } from "./stepClock.ts";
 
 // 審查站的輪與步驟。純函式，不碰網路。（specs/task-stepper-review/design.md 6.1）
 
@@ -133,29 +134,27 @@ export function reviewSteps(
 
     if (waitingNow && roundRows.length === 0) {
       push("待派工", "current", { time: { at: roundStart, note: roundStart === null ? null : { prefix: "已等", since: roundStart } } });
-    } else if (gap) {
-      push("待派工", "done", {
-        time: { at: roundStart, note: roundStart === null || firstRow === undefined ? null : { prefix: "", ms: firstRow.t - roundStart } },
-      });
     }
 
+    // 做完的「待派工」不畫，等了多久放在執行紀錄的時間上。
     if (roundRows.length > 0 || running || failed) {
       const startedAt = latest === undefined ? null : ms(latest.started_at);
       const dur = latest?.duration_ms ?? null;
       const live2 = running || failed;
+      const run: StepTime = {
+        at: startedAt,
+        note:
+          startedAt === null
+            ? null
+            : running
+              ? { prefix: "已經", since: startedAt }
+              : dur === null
+                ? null
+                : { prefix: "", ms: dur },
+      };
       push("執行紀錄", live2 ? "current" : "done", {
         runN: latest?.n ?? null,
-        time: {
-          at: startedAt,
-          note:
-            startedAt === null
-              ? null
-              : running
-                ? { prefix: "已經", since: startedAt }
-                : dur === null
-                  ? null
-                  : { prefix: "", ms: dur },
-        },
+        time: gap ? waitedTime(roundStart, firstRow?.t ?? null, run) : run,
       });
     }
     // 跑過了、現在又在等派工：排在執行紀錄後面。

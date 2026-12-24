@@ -1,7 +1,7 @@
 import type { Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
-import { known, roundTime, runEnd, runTime, sinceTime, spanTime } from "./stepClock.ts";
+import { known, roundTime, runEnd, runTime, sinceTime, waitedTime } from "./stepClock.ts";
 
 // 實作站的輪與步驟。純函式，不碰網路。（specs/task-stepper-implement/design.md 6.2）
 
@@ -116,10 +116,16 @@ export function implementSteps(task: Task, rows: RunRow[]): ImplementSteps {
     const failed = isLast && here && !running && (task.waiting_note?.code === "worker-failed" || latest?.result === "failure");
     const waitingNow = isLast && here && !running && !failed && !hasPr;
     if (waitingNow && roundRows.length === 0) push("待派工", "current", sinceTime(known(start), "已等"));
-    else if (gap) push("待派工", "done", spanTime(known(start), firstRun?.t ?? null));
 
+    // 做完的「待派工」不畫，等了多久放在執行紀錄的時間上。
     if (roundRows.length > 0 || (isLast && (running || failed))) {
-      push("執行紀錄", isLast && (running || failed) ? "current" : "done", runTime(latest, isLast && running), { runN: latest?.n ?? null });
+      const run = runTime(latest, isLast && running);
+      push(
+        "執行紀錄",
+        isLast && (running || failed) ? "current" : "done",
+        gap ? waitedTime(known(start), firstRun?.t ?? null, run) : run,
+        { runN: latest?.n ?? null },
+      );
     }
     if (waitingNow && roundRows.length > 0) {
       steps.push({

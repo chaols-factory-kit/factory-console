@@ -64,7 +64,7 @@ describe("triageSteps", () => {
     });
     const r = triageSteps(t, [row(1, "2026-12-02T00:10:00Z")]);
     expect(r.rounds).toHaveLength(1);
-    expect(titles(r, 0)).toEqual(["待開工", "待派工", "執行紀錄", "路線說明"]);
+    expect(titles(r, 0)).toEqual(["待開工", "執行紀錄", "路線說明"]);
     expect(r.rounds[0]?.steps.every((s) => s.state === "done")).toBe(true);
     expect(r.note).toBeNull();
   });
@@ -84,8 +84,8 @@ describe("triageSteps", () => {
       });
       const r = triageSteps(t, [row(1, "2026-12-01T00:10:00Z"), row(2, "2026-12-03T00:10:00Z")]);
       expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
-      expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "問題"]);
-      expect(titles(r, 1)).toEqual(["待派工", "執行紀錄", "路線說明"]);
+      expect(titles(r, 0)).toEqual(["執行紀錄", "問題"]);
+      expect(titles(r, 1)).toEqual(["執行紀錄", "路線說明"]);
       expect(r.rounds[0]?.steps.at(-1)?.state).toBe("done");
     }
   });
@@ -95,7 +95,7 @@ describe("triageSteps", () => {
       events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z"), ev("fac-triage", "unlabeled", "2026-12-01T01:00:00Z")],
       comments: [comment(ROUTE, "2026-12-01T01:00:00Z")],
     });
-    expect(titles(triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]), 0)).toEqual(["待派工", "執行紀錄", "路線說明"]);
+    expect(titles(triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]), 0)).toEqual(["執行紀錄", "路線說明"]);
   });
 
   it("還停在先放著：只有待開工，而且是目前這一步", () => {
@@ -116,11 +116,10 @@ describe("triageSteps", () => {
     });
     const r = triageSteps(t, [row(1, "2026-12-01T00:10:00Z", "success")]);
     expect(r.rounds[0]?.steps.map((s) => [s.title, s.state])).toEqual([
-      ["待派工", "done"],
       ["執行紀錄", "done"],
       ["待派工", "current"],
     ]);
-    expect(new Set(r.rounds[0]?.steps.map((s) => s.key)).size).toBe(3);
+    expect(new Set(r.rounds[0]?.steps.map((s) => s.key)).size).toBe(2);
   });
 
   it("執行紀錄那一步帶這一輪最後一次的輪號", () => {
@@ -137,7 +136,7 @@ describe("triageSteps", () => {
       events: [ev("fac-triage", "labeled", "2026-12-01T00:00:00Z"), ev("fac-triage", "unlabeled", "2026-12-01T01:00:00Z")],
       comments: [comment(ROUTE, "2026-12-01T01:00:00Z", { impersonated: true })],
     });
-    expect(titles(triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]), 0)).toEqual(["待派工", "執行紀錄"]);
+    expect(titles(triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]), 0)).toEqual(["執行紀錄"]);
   });
 
   it("標籤不是剛好一個：回傳說明，步驟照常", () => {
@@ -148,7 +147,7 @@ describe("triageSteps", () => {
     });
     const r = triageSteps(t, [row(1, "2026-12-01T00:10:00Z")]);
     expect(r.note).not.toBeNull();
-    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "路線說明"]);
+    expect(titles(r, 0)).toEqual(["執行紀錄", "路線說明"]);
   });
 
   it("現在在分辨站、沒在跑：待派工是目前這一步", () => {
@@ -201,13 +200,26 @@ describe("triageSteps", () => {
       comments: [comment(ROUTE, "2026-12-01T01:00:00Z")],
     });
     const r = triageSteps(t, [{ ...row(1, "2026-12-01T00:10:00Z"), duration_ms: 67_000 }]);
-    const [wait, run, route] = r.rounds[0]?.steps ?? [];
+    const [run, route] = r.rounds[0]?.steps ?? [];
     const at0 = Date.parse("2026-12-01T00:00:00Z");
     const at1 = Date.parse("2026-12-01T00:10:00Z");
-    expect(wait?.time).toEqual({ at: at0, note: { prefix: "", ms: 600_000 } });
-    expect(run?.time).toEqual({ at: at1, note: { prefix: "", ms: 67_000 } });
+    // 等了 10 分鐘整：做完的待派工不畫，waited 放在執行紀錄上。
+    expect(run?.time).toEqual({ at: at1, note: { prefix: "", ms: 67_000 }, waited: 600_000 });
     expect(route?.time).toEqual({ at: Date.parse("2026-12-01T01:00:00Z"), note: null });
     expect(r.rounds[0]?.time).toEqual({ from: at0, to: Date.parse("2026-12-01T01:00:00Z"), running: false });
+  });
+
+  it("等了多久：9 分 59 秒沒有 waited，第 1 輪讀不到開頭沒有 waited，步驟裡沒有做完的待派工", () => {
+    const mk = (labeledAt: string) =>
+      task({
+        events: [ev("fac-triage", "labeled", labeledAt), ev("fac-triage", "unlabeled", "2026-12-01T01:00:00Z")],
+        comments: [comment(ROUTE, "2026-12-01T01:00:00Z")],
+      });
+    const short = triageSteps(mk("2026-12-01T00:00:01Z"), [row(1, "2026-12-01T00:10:00Z")]);
+    expect(short.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.time).not.toHaveProperty("waited");
+    expect(short.rounds[0]?.steps.some((s) => s.title === "待派工")).toBe(false);
+    const noStart = triageSteps(task({ events: [], comments: [comment(ROUTE, "2026-12-01T01:00:00Z")] }), [row(1, "2026-12-01T00:10:00Z")]);
+    expect(noStart.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.time).not.toHaveProperty("waited");
   });
 
   it("時間：正在跑的執行紀錄隨時鐘走，輪還沒結束", () => {
@@ -218,7 +230,7 @@ describe("triageSteps", () => {
     });
     const r = triageSteps(t, [row(1, "2026-12-01T00:10:00Z", null)]);
     const at1 = Date.parse("2026-12-01T00:10:00Z");
-    expect(r.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.time).toEqual({ at: at1, note: { prefix: "已經", since: at1 } });
+    expect(r.rounds[0]?.steps.find((s) => s.title === "執行紀錄")?.time).toEqual({ at: at1, note: { prefix: "已經", since: at1 }, waited: 600_000 });
     expect(r.rounds[0]?.time.running).toBe(true);
   });
 

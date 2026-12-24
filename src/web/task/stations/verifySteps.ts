@@ -4,6 +4,7 @@ import type { RunRow } from "../../../shared/run-rows.ts";
 import { roundsOf } from "../../../shared/rounds.ts";
 import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
 import { decisionsFor } from "./rounds.ts";
+import { waitedTime } from "./stepClock.ts";
 
 // 驗證站的輪與步驟。純函式，不碰網路。（specs/task-verify-stepper/design.md 6.1）
 
@@ -140,24 +141,22 @@ export function verifySteps(
       push("待派工", "current", {
         time: { at: startAt, note: startAt === null ? null : { prefix: "已經", since: startAt } },
       });
-    } else if (gap && firstRow !== undefined) {
-      push("待派工", "done", {
-        time: { at: startAt, note: startAt === null ? null : { prefix: "", ms: firstRow.t - startAt } },
-      });
     }
 
+    // 做完的「待派工」不畫，等了多久放在執行紀錄的時間上。
     if (roundRows.length > 0 || running || failed) {
       const live2 = running && lastRow !== undefined;
+      const run: StepTime = {
+        at: lastRow?.t ?? null,
+        note: live2
+          ? { prefix: "已經", since: lastRow.t }
+          : lastRow !== undefined && lastRow.row.duration_ms !== null
+            ? { prefix: "", ms: lastRow.row.duration_ms }
+            : null,
+      };
       push("執行紀錄", running || failed ? "current" : "done", {
         runN: latest?.n ?? null,
-        time: {
-          at: lastRow?.t ?? null,
-          note: live2
-            ? { prefix: "已經", since: lastRow.t }
-            : lastRow !== undefined && lastRow.row.duration_ms !== null
-              ? { prefix: "", ms: lastRow.row.duration_ms }
-              : null,
-        },
+        time: gap ? waitedTime(startAt, firstRow?.t ?? null, run) : run,
       });
     }
     // 跑過了、現在又在等派工：排在執行紀錄後面。
