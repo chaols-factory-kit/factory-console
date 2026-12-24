@@ -2,14 +2,14 @@
 
 順序：1 與 5 可以先做。2 不依賴別的。3 等 1、2。4 等 1。6 等 3、5。5 另外等 #2598。
 
-- [ ] 1. B1 退回去向
-- [ ] 1.1 共用函式 `returnTarget` 與前端 `returnTargetOf`
+- [x] 1. B1 退回去向
+- [x] 1.1 共用函式 `returnTarget` 與前端 `returnTargetOf`
   - 新增 `src/shared/return-target.ts` 與測試。`current` 是 `fac-review-clean`、`fac-review-flagged`、`fac-evidence` 回 `fac-ready`，其他回 `previous`
   - `src/web/actions/StepBack.tsx` 加 `returnTargetOf(task)`，回 `{ from, to }`，沒有狀態標籤或任務異常回 `null`。`stepBackOf` 不動
   - 可觀察完成狀態：`return-target.test.ts` 對三個標籤回 `fac-ready`、對其他標籤回 `previous`；`returnTargetOf` 對驗證、審查任務回 `to: fac-ready`，對沒有狀態標籤回 `null`
   - _Requirements: 7.1, 7.2_
   - _Boundary: B1 退回去向_
-- [ ] 1.2 server 的 `step-back` 換目標
+- [x] 1.2 server 的 `step-back` 換目標
   - `src/server/routes/actions.ts` 的目標由 `returnTarget(current, previous)` 算；請求的 `to` 等於算出的目標或等於 `previous` 都收，兩個都不是回 `STALE`
   - 拿掉對這三種標籤「沒有上一個狀態標籤」的擋；來源任務標籤不是剛好一個照舊拒絕；驗證、commit 圖、留言、換標籤的順序不變
   - 可觀察完成狀態：路由測試涵蓋：驗證、審查的退回換成 `fac-ready`；`previous` 是 `null` 也能退到 `fac-ready`；`to` 是 `previous`（右欄舊請求）也收；`to` 兩個都不是回 `STALE`；規格的退回不經過這一條
