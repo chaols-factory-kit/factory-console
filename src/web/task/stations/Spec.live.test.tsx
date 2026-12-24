@@ -78,16 +78,26 @@ async function mount(spec: SpecState, writing: boolean, share: RunShare | null):
   return host;
 }
 const box = (h: HTMLElement): HTMLElement | null => h.querySelector<HTMLElement>('[data-block="spec-log"]');
+// 動作清單預設縮成一條。要看列就先點「展開動作」。
+async function expandCalls(h: HTMLElement): Promise<void> {
+  const btn = [...h.querySelectorAll("button")].find((b) => b.textContent === "展開動作");
+  if (btn === undefined) return;
+  await act(async () => {
+    btn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
 
 describe("Spec 正在寫的那一份", () => {
   it("正在寫、規格還讀不到：放執行紀錄", async () => {
     const h = await mount({ phase: "none" }, true, shareLoaded(3));
+    await expandCalls(h);
     expect(box(h)?.querySelectorAll(".run-call")).toHaveLength(3);
     expect(h.textContent).not.toContain("這筆任務沒有規格");
   });
 
   it("正在寫、規格讀到而這一份沒寫好：放執行紀錄，不寫「還沒寫」", async () => {
     const h = await mount({ phase: "loaded", feature: feature(false) }, true, shareLoaded(2));
+    await expandCalls(h);
     expect(box(h)?.querySelectorAll(".run-call")).toHaveLength(2);
     expect(h.querySelector("[data-doc-empty]")).toBeNull();
   });
@@ -123,10 +133,12 @@ describe("Spec 正在寫的那一份", () => {
     expect(box(h)?.textContent).toBe("這一輪沒有存執行紀錄");
   });
 
-  it("動作超過上限：最多畫 12 列，沒有標題與工具呼叫", async () => {
+  it("動作超過上限：縮著不畫列，展開全畫，沒有標題與工具呼叫", async () => {
     const h = await mount({ phase: "none" }, true, shareLoaded(FULL_LOG_MAX_CALLS + 1));
-    expect(box(h)?.querySelectorAll(".run-call")).toHaveLength(12);
-    expect(box(h)?.textContent).toContain("看前面 189 個動作");
+    expect(box(h)?.querySelectorAll(".run-call")).toHaveLength(0);
+    await expandCalls(h);
+    expect(box(h)?.querySelectorAll(".run-call")).toHaveLength(FULL_LOG_MAX_CALLS + 1);
+    expect(box(h)?.textContent).not.toContain("看前面");
     expect(box(h)?.textContent).not.toContain("工具呼叫");
     expect(box(h)?.querySelector("h1, h2, h3, h4")).toBeNull();
   });
@@ -150,11 +162,12 @@ describe("Spec 正在寫的那一份", () => {
       });
     };
     await render(FULL_LOG_MAX_CALLS - 1);
+    await expandCalls(host);
     const t0 = performance.now();
     await render(FULL_LOG_MAX_CALLS);
     const ms = performance.now() - t0;
     console.info(`[spec-live 量測] 動作 ${FULL_LOG_MAX_CALLS} 個：整份重畫 ${ms.toFixed(1)} 毫秒`);
-    expect(host.querySelectorAll(".run-call")).toHaveLength(12); // 新版最多畫最近 12 列
+    expect(host.querySelectorAll(".run-call")).toHaveLength(FULL_LOG_MAX_CALLS); // 展開後全畫
     expect(ms).toBeLessThanOrEqual(FULL_LOG_RERENDER_BUDGET_MS);
   });
 });

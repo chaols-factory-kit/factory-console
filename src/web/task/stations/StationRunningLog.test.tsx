@@ -57,19 +57,30 @@ async function show(share: RunShare | null): Promise<void> {
   });
 }
 const box = (h: HTMLElement): HTMLElement => h.querySelector<HTMLElement>('[data-block="station-log"]')!;
+// 動作清單預設縮成一條。要看列就先點「展開動作」。
+async function expandCalls(h: HTMLElement): Promise<void> {
+  const btn = [...h.querySelectorAll("button")].find((b) => b.textContent === "展開動作");
+  if (btn === undefined) return;
+  await act(async () => {
+    btn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
 
 describe("StationRunningLog", () => {
   it("動作不多：畫出每一列", async () => {
     const h = await mount(loaded(8));
     expect(box(h).dataset.logState).toBe("full");
+    await expandCalls(h);
     expect(h.querySelectorAll(".run-call")).toHaveLength(8);
   });
 
-  it("動作很多：最多畫最近 12 列，沒有舊的退回線", async () => {
+  it("動作很多：縮著不畫列，展開全畫，沒有退回線", async () => {
     const h = await mount(loaded(301));
     expect(box(h).dataset.logState).toBe("full");
-    expect(h.querySelectorAll(".run-call")).toHaveLength(12);
-    expect(box(h).textContent).toContain("看前面 289 個動作");
+    expect(h.querySelectorAll(".run-call")).toHaveLength(0);
+    await expandCalls(h);
+    expect(h.querySelectorAll(".run-call")).toHaveLength(301);
+    expect(box(h).textContent).not.toContain("看前面");
   });
 
   it("沒有第二個「執行紀錄」標題，也沒有「工具呼叫」", async () => {
@@ -117,8 +128,8 @@ describe("StationRunningLog", () => {
   it("框裡沒有按鈕", async () => {
     for (const share of [loaded(10), loaded(301), null, withState({ phase: "failed", reason: "x" })]) {
       const h = await mount(share);
-      // 標題旁的說明鈕是每個區塊都有的（Heading 必填 help），不是動作按鈕。
-      const actions = [...box(h).querySelectorAll('button, [role="button"], a')].filter((e) => !(e.getAttribute("aria-label") ?? "").startsWith("說明：") && !e.classList.contains("run-call-head") && !e.classList.contains("run-more") && !e.classList.contains("run-failed-count"));
+      // 標題旁的說明鈕是每個區塊都有的（Heading 必填 help），不是動作按鈕。展開與收起動作是清單自己的開關。
+      const actions = [...box(h).querySelectorAll('button, [role="button"], a')].filter((e) => !(e.getAttribute("aria-label") ?? "").startsWith("說明：") && !e.classList.contains("run-call-head") && !e.classList.contains("run-fold") && !e.classList.contains("run-failed-count"));
       expect(actions).toHaveLength(0);
       document.body.innerHTML = "";
     }
@@ -126,6 +137,7 @@ describe("StationRunningLog", () => {
 
   it("新動作接在後面，舊動作的 DOM 節點沒被換掉", async () => {
     const h = await mount(loaded(8));
+    await expandCalls(h);
     const before = [...h.querySelectorAll(".run-call")];
     await show(loaded(9));
     const after = [...h.querySelectorAll(".run-call")];
