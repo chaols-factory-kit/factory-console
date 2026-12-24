@@ -111,6 +111,16 @@ describe("describeCall 被截斷的輸入", () => {
     expect(() => describeCall(call("Read", cut))).not.toThrow();
     expect(describeCall(call("Read", cut))).toEqual({ verb: "讀", target: cut });
   });
+  it("被截短的寫檔、讀、改顯示檔名", () => {
+    const cut = '{"file_path":"/a/b.ts","content":"export const x = 1;\\nexport const y';
+    expect(describeCall(call("Write", cut))).toEqual({ verb: "寫", target: "/a/b.ts" });
+    expect(describeCall(call("Read", cut))).toEqual({ verb: "讀", target: "/a/b.ts" });
+    expect(describeCall(call("Edit", cut))).toEqual({ verb: "改", target: "/a/b.ts" });
+  });
+  it("檔名有跳脫字元時還原", () => {
+    const cut = '{"file_path":"/a/\\"q\\".ts","content":"xx';
+    expect(describeCall(call("Write", cut))).toEqual({ verb: "寫", target: '/a/"q".ts' });
+  });
   it("截斷的 Bash 仍是指令，目標是字串本身", () => {
     const cut = '{"command":"gh issue vi';
     expect(describeCall(call("Bash", cut))).toEqual({ verb: "指令", target: cut });
