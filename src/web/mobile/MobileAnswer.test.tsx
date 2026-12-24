@@ -5,6 +5,7 @@ import type { Station, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { MobileAnswer } from "./MobileAnswer.tsx";
 
 beforeAll(() => {
@@ -68,7 +69,9 @@ async function mount(t: Task | null, failure: string | null = null): Promise<HTM
   await act(async () => {
     root.render(
       <Providers>
-        <MobileAnswer task={t} failure={failure} number={7} />
+        <WithFeed>
+          <MobileAnswer task={t} failure={failure} number={7} />
+        </WithFeed>
       </Providers>,
     );
   });
@@ -180,7 +183,38 @@ describe("MobileAnswer 送出", () => {
     expect(host.textContent).toContain("要填回答");
   });
 
-  it("送出回答：打 /answer，body 與 seen 正確；成功有成功字樣與回首頁連結", async () => {
+  it("成功之後按鈕不重新打開，也沒有回待決定連結", async () => {
+    vi.useFakeTimers();
+    try {
+      stubFetch({ body: { ok: true } });
+      const host = await mount(task());
+      await type(host, "答");
+      await click(button(host, "送出回答")!);
+      await act(async () => {
+        vi.advanceTimersByTime(10_000);
+      });
+      const all = [...host.querySelectorAll<HTMLButtonElement>("button[data-action-key]")];
+      expect(all.length).toBeGreaterThan(0);
+      expect(all.every((b) => b.disabled)).toBe(true);
+      expect(host.textContent).not.toContain("回待決定");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("按下去那一刻是「✓ 已送出」，沒有「送出中」", async () => {
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", () => new Promise<Response>((res) => (release = res)));
+    const host = await mount(task());
+    await type(host, "答");
+    await click(button(host, "送出回答")!);
+    const sent = host.querySelector('button[data-state="sent"]') as HTMLButtonElement;
+    expect(sent.textContent).toContain("已送出");
+    expect(host.textContent).not.toContain("送出中");
+    await act(async () => release(new Response(JSON.stringify({ ok: true }))));
+  });
+
+  it("送出回答：打 /answer，body 與 seen 正確；成功有成功字樣，沒有回待決定連結", async () => {
     const f = stubFetch({ body: { ok: true } });
     const host = await mount(task());
     await type(host, "A 與 B 兩欄");
@@ -190,7 +224,8 @@ describe("MobileAnswer 送出", () => {
     expect(path).toBe("/api/tasks/7/answer");
     expect(JSON.parse(init.body as string)).toEqual({ body: "A 與 B 兩欄", seen: ["fac-needs-info"] });
     expect(host.textContent).toContain("成功");
-    expect(host.querySelector('a[href="#/m"]:not(.m-back)')).not.toBeNull();
+    expect(host.textContent).not.toContain("回待決定");
+    expect(host.querySelector('a[href="#/m"]:not(.m-back)')).toBeNull();
   });
 
   it("失敗：畫面有原文，沒有成功字樣", async () => {

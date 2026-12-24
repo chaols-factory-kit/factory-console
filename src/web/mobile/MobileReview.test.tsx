@@ -8,6 +8,7 @@ import { deriveSeverity } from "../../shared/severity.ts";
 import { settings, stubMatchMedia } from "../settings/gateTestKit.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { MobileReview } from "./MobileReview.tsx";
 
 beforeAll(stubMatchMedia);
@@ -63,7 +64,9 @@ async function render(t: Task, s = settings()): Promise<{ host: HTMLElement; rer
     await act(async () => {
       root.render(
         <Providers>
-          <MobileReview task={x} repo="o/r" settings={s} parent={null} />
+          <WithFeed>
+            <MobileReview task={x} repo="o/r" settings={s} parent={null} />
+          </WithFeed>
         </Providers>,
       );
     });
@@ -216,7 +219,7 @@ describe("手機審查畫面：第一屏", () => {
 });
 
 describe("手機審查畫面：看過了", () => {
-  it("body 帶 seen，成功不重讀並出現回首頁", async () => {
+  it("body 帶 seen，成功不重讀，沒有回待決定連結", async () => {
     const f = stubFetch();
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
@@ -227,7 +230,9 @@ describe("手機審查畫面：看過了", () => {
     expect(p[0]![0]).toBe("/api/tasks/7/reviewed");
     expect(JSON.parse(p[0]![1].body as string)).toEqual({ seen: ["fac-review-flagged"] });
     expect(reload).not.toHaveBeenCalled();
-    expect(host.querySelector('a[href="#/m"]')).not.toBeNull();
+    expect(host.textContent).toContain("已標記看過了");
+    expect(host.textContent).not.toContain("回待決定");
+    expect(host.querySelector('a[href="#/m"]')).toBeNull();
   });
 
   it("失敗顯示「送出失敗：原文」", async () => {
@@ -298,7 +303,10 @@ describe("手機審查畫面：評論", () => {
     host.querySelector("details.m-step-back")!.setAttribute("open", "");
     await click(button(host, "送出評論"));
     expect(button(host, "看過了")!.disabled).toBe(true);
-    expect(button(host, "送出評論")!.disabled).toBe(true);
+    const sent = host.querySelector('button[data-state="sent"]') as HTMLButtonElement;
+    expect(sent.textContent).toContain("已送出");
+    expect(sent.disabled).toBe(true);
+    expect(host.textContent).not.toContain("送出中");
     expect(button(host, "退回到")!.disabled).toBe(true);
     await act(async () => {
       release(new Response(JSON.stringify({ ok: true })));

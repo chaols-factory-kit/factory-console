@@ -25,7 +25,8 @@ describe("展示版：寫入的地方都有旗標檢查", () => {
 
   it("找得到要檢查的檔案（測試自己沒有空轉）", () => {
     const writers = files.filter((f) => !DEFINES.has(relative(WEB, f)) && WRITES.test(readFileSync(f, "utf8")));
-    expect(writers.length).toBeGreaterThanOrEqual(10);
+    // 送出點都換成共用的 hook 之後，直接呼叫 sendAction 的檔案只剩 6 個。只擋測試空轉，不擋每個檔案的旗標檢查。
+    expect(writers.length).toBeGreaterThanOrEqual(5);
   });
 
   it("每一個會送 POST 的檔案都 import 了 SHOWCASE 並用它", () => {

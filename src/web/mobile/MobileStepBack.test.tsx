@@ -5,6 +5,7 @@ import type { Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { MobileStepBack } from "./MobileStepBack.tsx";
 
 beforeAll(() => {
@@ -52,7 +53,9 @@ async function mount(t: Task): Promise<HTMLElement> {
   await act(async () => {
     root.render(
       <Providers>
-        <MobileStepBack task={t} />
+        <WithFeed>
+          <MobileStepBack task={t} />
+        </WithFeed>
       </Providers>,
     );
   });
@@ -107,7 +110,23 @@ describe("MobileStepBack", () => {
     expect(path).toBe("/api/tasks/7/step-back");
     expect(JSON.parse(init.body as string)).toEqual({ from: "fac-evidence", to: "fac-in-pr" });
     expect(reload).not.toHaveBeenCalled();
-    expect(host.querySelector('a[href="#/m"]')).not.toBeNull();
+    expect(host.textContent).toContain("已退回");
+    expect(host.textContent).not.toContain("回待決定");
+    expect(host.querySelector('a[href="#/m"]')).toBeNull();
+  });
+
+  it("按下去那一刻是「✓ 已送出」，沒有「送出中」", async () => {
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", () => new Promise<Response>((res) => (release = res)));
+    const host = await mount(task());
+    host.querySelector("details")!.open = true;
+    await click(button(host, "退回到 fac-in-pr")!);
+    await click(button(host, "確定退回")!);
+    const sent = host.querySelector('button[data-state="sent"]') as HTMLButtonElement;
+    expect(sent.textContent).toContain("已送出");
+    expect(sent.disabled).toBe(true);
+    expect(host.textContent).not.toContain("送出中");
+    await act(async () => release(new Response(JSON.stringify({ ok: true }))));
   });
 
   it("失敗顯示「送出失敗：原文」", async () => {
