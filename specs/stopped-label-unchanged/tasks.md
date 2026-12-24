@@ -1,7 +1,7 @@
 # 實作任務 — stopped-label-unchanged
 
-- [ ] 1. 預覽情境
-- [ ] 1.1 seed 加五筆任務並登記情境
+- [x] 1. 預覽情境
+- [x] 1.1 seed 加五筆任務並登記情境
   - `seed/issues.json`、`seed/dispatch-waiting.json`、`seed/timeline`、`seed/run-logs` 加五筆任務，任務編號 9200 到 9204（先查沒人用過）
   - 9200 工人失敗：等待代號 `worker-failed`，有派工留言（第一句寫結束碼、下面有 `~~~~text` 的最後輸出）
   - 9201 工人停了沒寫問題：代號 `worker-stopped`，有派工留言與最後輸出
