@@ -10,8 +10,8 @@
   - _Requirements: 預覽情境（支撐驗證站證據）_
   - _Boundary: B1 預覽造情境_
 
-- [ ] 2. B2 光箱收媒體清單
-- [ ] 2.1 `Lightbox` 項目放寬、一張時精簡、流程圖白底
+- [x] 2. B2 光箱收媒體清單
+- [x] 2.1 `Lightbox` 項目放寬、一張時精簡、流程圖白底
   - 改 `src/web/updatelog/Lightbox.tsx`：`items` 型別改 `LightboxItem[]`（`EvidenceRef` 或 `ArticleDiagram`）；加選填 `hideSingle`
   - 改 `src/web/updatelog/model.ts`：加 `lightboxSrc`，`evidenceSrc` 不動
   - 改 `src/web/updatelog/updatelog.css`：流程圖外框白底、圖寬度用明確像素

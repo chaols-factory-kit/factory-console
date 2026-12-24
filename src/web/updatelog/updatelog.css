@@ -609,6 +609,11 @@ button.ul-thumb:hover {
   background: #fff;
   border-radius: 4px;
 }
+/* 流程圖：白底外框；圖寬度由 Lightbox 用 SVG 的寬度設成明確像素，放大靠 transform。 */
+.ul-xf.diagram {
+  background: #fff;
+  border-radius: 4px;
+}
 .ul-bad {
   color: #ffa8a8;
 }
