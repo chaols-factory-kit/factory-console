@@ -50,6 +50,9 @@ import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Body } from "./stations/Body.tsx";
 import { Triage } from "./stations/Triage.tsx";
+import { DecideScene } from "./stations/TriageScene.tsx";
+import { decideLayout } from "./stations/triageScene.ts";
+import type { HistoryState } from "./history/useTaskHistory.ts";
 import { triageAvailable } from "../actions/Triage.tsx";
 import { RunView } from "./run/RunView.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
@@ -421,6 +424,7 @@ function TaskPageBody({
                 versionsCache={versionsCache.current}
                 byChildren={stations.find((s) => s.key === selectedStation)?.byChildren === true}
                 now={now}
+                history={taskHistory}
               />
               </>
             )}
@@ -462,7 +466,9 @@ function Panel({
   versionsCache,
   byChildren,
   now,
+  history,
 }: {
+  history: HistoryState | undefined;
   share: RunShare | null;
   writing: boolean;
   byChildren: boolean;
@@ -509,6 +515,14 @@ function Panel({
         <Ship task={task} queueCache={queueCache} share={share} />
       );
     const waitingHere = station === waitingStation;
+    // 其他站的工人停下來問、任務停在待裁決：中欄換成待裁決的排版。分辨站停下來問的照舊（#2653）。
+    if (waitingHere && station !== "triage" && decideLayout(task) && triageAvailable(task)) {
+      return (
+        <DecideScene task={task} now={now} history={history}>
+          {body}
+        </DecideScene>
+      );
+    }
     // 分辨等你回答時，問題、回答框在 Triage 自己的最上面，按鈕在最下面，這裡不再放問你什麼與底部列。
     // 回答區回傳空的時候（狀態標籤不是剛好一個、任務有異常），底部列照舊放，才看得到為什麼不能按。
     const triageOwns = station === "triage" && asksInTriage && triageAvailable(task);

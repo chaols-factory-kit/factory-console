@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Task } from "../../../shared/model.ts";
-import { sumTokens, triageScene, waitReason, WAIT_REASONS } from "./triageScene.ts";
+import { decideLayout, sumTokens, triageScene, waitReason, WAIT_REASONS } from "./triageScene.ts";
 
 const comment = (body: string, extra: Record<string, unknown> = {}) => ({
   body,
@@ -33,6 +33,38 @@ function task(extra: Record<string, unknown> = {}, comments: unknown[] = []): Ta
     ...extra,
   } as unknown as Task;
 }
+
+describe("decideLayout：待裁決任務頁用不用新排版", () => {
+  const ask = "<!-- fac-station: dispatch -->\n## 要廠主決定\n\n標題\n\n### 問題 1：選哪個\n| 選項 | 做法 |\n|---|---|\n| A | 甲 |\n";
+  const dispatched = (body: string) => comment(body, { station: "實作" });
+
+  it("待裁決、不是先放著、挑得到派工那一則：用新排版", () => {
+    const t = task({ status_labels: ["fac-needs-decision"] }, [dispatched(ask)]);
+    expect(decideLayout(t)).toBe(true);
+  });
+
+  it("挑不到派工那一則：不用", () => {
+    const t = task({ status_labels: ["fac-needs-decision"] }, [dispatched("<!-- fac-station: verify -->\n## 證據\n")]);
+    expect(decideLayout(t)).toBe(false);
+    expect(decideLayout(task({ status_labels: ["fac-needs-decision"] }, []))).toBe(false);
+  });
+
+  it("先放著：不用", () => {
+    const t = task({ status_labels: ["fac-needs-decision"], body: "先放著，等廠主說開始。" }, [dispatched(ask)]);
+    expect(decideLayout(t)).toBe(false);
+  });
+
+  it("待核准規格、看風險說明、看證據、待補充：不用", () => {
+    for (const label of ["fac-needs-spec", "fac-review-flagged", "fac-review-clean", "fac-evidence", "fac-needs-info"]) {
+      expect(decideLayout(task({ status_labels: [label] }, [dispatched(ask)]))).toBe(false);
+    }
+  });
+
+  it("標籤不只一個：不用", () => {
+    const t = task({ status_labels: ["fac-needs-decision", "fac-ready"] }, [dispatched(ask)]);
+    expect(decideLayout(t)).toBe(false);
+  });
+});
 
 describe("triageScene", () => {
   it("先放著：待裁決而且內文第一行是先放著", () => {
