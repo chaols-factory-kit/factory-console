@@ -1,0 +1,9 @@
+{"type":"init","model":"claude-sonnet-demo"}
+{"type":"tool_use","id":"t1","t":1796379600,"name":"Read","input":{"file_path":"CONTEXT.md"}}
+{"type":"tool_result","id":"t1","t":1796379602}
+{"type":"tool_use","id":"t2","t":1796379610,"name":"Bash","input":{"command":"gh issue view 9723 --json body"}}
+{"type":"tool_result","id":"t2","t":1796379612}
+{"type":"tool_use","id":"t3","t":1796379620,"name":"Bash","input":{"command":"gh issue edit 9723 --add-label fac-ready"}}
+{"type":"tool_result","id":"t3","t":1796379622,"is_error":true}
+{"type":"turn","usage":{"input_tokens":2200,"output_tokens":300,"cache_read_input_tokens":6000,"cache_creation_input_tokens":500}}
+{"type":"result","subtype":"error_during_execution","is_error":true,"result":"範例：貼不上標籤，停下來了。","total_cost_usd":0.05,"duration_ms":30000,"usage":{"input_tokens":2200,"output_tokens":300,"cache_read_input_tokens":6000,"cache_creation_input_tokens":500}}
