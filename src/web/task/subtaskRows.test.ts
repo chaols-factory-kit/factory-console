@@ -63,6 +63,17 @@ describe("subtaskRows：排序", () => {
     expect(r.rows.map((x) => x.number)).toEqual([6, 8, 5, 4, 7, 50, 99]);
     expect(r.rows.slice(-2).every((x) => x.missing)).toBe(true);
   });
+  it("新舊寫法一起照 K 由小到大，沒有 K 的排後面各依編號", () => {
+    const tasks = [
+      open(5, "foo 子任務 3：丙"),
+      open(6, "foo 第 1 塊：甲"),
+      open(7, "沒有 K B"),
+      open(4, "沒有 K A"),
+      open(8, "foo 子任務 2：乙"),
+    ];
+    const r = rowsOf(subtaskRows([5, 6, 7, 4, 8], tasks, loaded(), NOW));
+    expect(r.rows.map((x) => x.number)).toEqual([6, 8, 5, 4, 7]);
+  });
   it("missing 只帶編號", () => {
     const r = rowsOf(subtaskRows([9], [], loaded(), NOW));
     expect(r.rows).toEqual([{ missing: true, number: 9 }]);

@@ -23,6 +23,12 @@ describe("splitBlockTitle", () => {
   it.each([
     ["foo-bar 第 3 塊：清單畫面", { block: 3, name: "清單畫面" }],
     ["foo-bar 第 3 塊: 清單畫面", { block: 3, name: "清單畫面" }],
+    ["action-feedback 子任務 8：手機的按鈕換過去", { block: 8, name: "手機的按鈕換過去" }],
+    ["action-feedback 子任務 8: 手機的按鈕換過去", { block: 8, name: "手機的按鈕換過去" }],
+    ["foo 子任務8：緊貼", { block: 8, name: "緊貼" }],
+    ["foo 子任務 1：   ", { block: 1, name: "foo 子任務 1：   " }],
+    ["foo 子任務 2：<b>粗</b>", { block: 2, name: "<b>粗</b>" }],
+    ["foo 子任務 X：不是數字", { block: null, name: "foo 子任務 X：不是數字" }],
     ["隨便一個標題", { block: null, name: "隨便一個標題" }],
     ["foo 第 1 塊：   ", { block: 1, name: "foo 第 1 塊：   " }],
     ["foo 第 12 塊：", { block: 12, name: "foo 第 12 塊：" }],
@@ -49,6 +55,16 @@ describe("subtaskView：寫 of 與去代號", () => {
   it("parent 在清單：of 帶編號與主任務標題，標題去掉代號", () => {
     const c = child("foo-bar 第 12 塊：算法");
     expect(subtaskView(c, [PARENT, c], withParent)).toEqual({ of: { number: 10, title: "主任務標題" }, shown: "算法", full: c.title });
+  });
+  it("新寫法：有主任務 #2614 時顯示拿掉開頭的名稱，舊寫法同結果", () => {
+    const p = { number: 2614, title: "主" };
+    const rels = loaded({ 11: rel({ parent: 2614 }) });
+    const a = subtaskView(child("action-feedback 子任務 8：手機的按鈕換過去"), [p], rels);
+    const b = subtaskView(child("action-feedback 第 8 塊：手機的按鈕換過去"), [p], rels);
+    expect(a.shown).toBe("手機的按鈕換過去");
+    expect(a.of).toEqual({ number: 2614, title: "主" });
+    expect(b.shown).toBe(a.shown);
+    expect(b.of).toEqual(a.of);
   });
   it("主任務標題空字串：title 是 null", () => {
     const c = child("foo 第 1 塊：算法");

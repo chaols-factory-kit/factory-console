@@ -18,14 +18,15 @@ interface Titled {
 }
 
 // 規格站開子任務的標題：<feature> 第 <K> 塊：<Boundary 名稱>。冒號全形半形都收。
-const PREFIX = /^[A-Za-z][\w-]*\s+第\s*(\d+)\s*塊\s*[：:]\s*/;
+// 新寫法是「<feature> 子任務 K：」，舊寫法「<feature> 第 K 塊：」照認。
+const PREFIX = /^[A-Za-z][\w-]*\s+(?:子任務\s*(\d+)|第\s*(\d+)\s*塊)\s*[：:]\s*/;
 
 // 拆出塊號與名稱。沒有前綴：block 是 null，name 是原標題。去掉前綴之後是空的：name 是原標題。
 export function splitBlockTitle(title: string): { block: number | null; name: string } {
   const m = PREFIX.exec(title);
   if (m === null) return { block: null, name: title };
   const rest = title.slice(m[0].length);
-  return { block: Number(m[1]), name: rest.trim() === "" ? title : rest };
+  return { block: Number(m[1] ?? m[2]), name: rest.trim() === "" ? title : rest };
 }
 
 export function titleIndex(tasks: readonly Titled[]): TitleIndex {
