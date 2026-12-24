@@ -12,8 +12,8 @@
   - _Requirements: 1.1, 2.2, 3.1, 3.2, 3.4, 4.1, 4.2_
   - _Boundary: 預覽情境_
 
-- [ ] 2. 標籤元件與對照表
-- [ ] 2.1 圖示、對照表與三個標籤元件
+- [x] 2. 標籤元件與對照表
+- [x] 2.1 圖示、對照表與三個標籤元件
   - 在 `src/web/icons/index.ts` 加圖示名，圖示照設計稿 README「圖示與顏色」表
   - 新增 `tagTable.ts`（`kindTag`、`routeTag`）、`SeverityTag.tsx`、`KindTag.tsx`、`RouteTag.tsx`，形狀照現有 `Chip`
   - 在 `src/web/styles.css` 加標籤樣式：標籤不從中間斷開、一組不拆行，只用現有變數
