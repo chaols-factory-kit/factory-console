@@ -68,13 +68,49 @@ function isDispatchQuestion(body: string): boolean {
   });
 }
 
-// 所有留言（不分站）裡，時間最晚的派工提問。挑不到回 null。
+export type AskedStation = "審查" | "驗證" | "規格";
+
+// 任務停在待裁決、只帶 fac-needs-decision，而且停下來的是審查、驗證、規格其中一站，才回站名。其他回 null。
+export function askedStation(task: Task): AskedStation | null {
+  if (task.place?.box !== "待裁決") return null;
+  const labels = task.status_labels ?? [];
+  if (labels.length !== 1 || labels[0] !== "fac-needs-decision") return null;
+  const from = task.place.stopped_from;
+  return from === "審查" || from === "驗證" || from === "規格" ? from : null;
+}
+
+const LAST_OUTPUT_LINE = "最後的輸出";
+
+// 派工留言「下面是它最後的輸出」之後第一個程式碼框裡的原文。沒有那一行或沒有框回 null。框沒關就一路到結尾。
+export function lastOutput(body: string): string | null {
+  const lines = body.split(/\r?\n/);
+  const at = lines.findIndex((l) => l.includes(LAST_OUTPUT_LINE));
+  if (at < 0) return null;
+  for (let i = at + 1; i < lines.length; i++) {
+    const open = FENCE.exec(lines[i]);
+    if (!open) continue;
+    const marker = open[1];
+    const inner: string[] = [];
+    for (let j = i + 1; j < lines.length; j++) {
+      const close = FENCE.exec(lines[j]);
+      if (close && close[1][0] === marker[0] && close[1].length >= marker.length && close[2].trim() === "") break;
+      inner.push(lines[j]);
+    }
+    return inner.join("\n");
+  }
+  return null;
+}
+
+// 挑問題的來源。停下來的是審查、驗證、規格時，只看那一站、時間最晚的派工留言，不要求有標題。
+// 否則是所有留言（不分站）裡，時間最晚的派工提問。挑不到回 null。
 export function pickSource(task: Task): CommentWithAccount | null {
+  const asked = askedStation(task);
   let best: CommentWithAccount | null = null;
   let bestAt = -Infinity;
   for (const s of task.line?.stations ?? []) {
+    if (asked !== null && s.station !== asked) continue;
     for (const c of s.comments ?? []) {
-      if (!isDispatchQuestion(c.body)) continue;
+      if (asked !== null ? !isDispatchComment(c.body) : !isDispatchQuestion(c.body)) continue;
       const t = Date.parse(c.at);
       const at = Number.isFinite(t) ? t : -Infinity;
       if (best === null || at >= bestAt) {
@@ -327,7 +363,21 @@ export function parseDecision(task: Task): ParsedDecision {
   if (!source) {
     return { parked, source: null, question: null, rest: "", options: [], recommended: null };
   }
-  const { question, rest } = splitQuestion(source.body);
+  let { question, rest } = splitQuestion(source.body);
+  if (question === null && askedStation(task) !== null) {
+    const out = lastOutput(source.body);
+    if (out !== null) {
+      question = out;
+      rest = "";
+    } else {
+      const lines = source.body.split(/\r?\n/).slice(1);
+      const first = lines.findIndex((l) => l.trim() !== "");
+      if (first >= 0) {
+        question = lines[first].trim();
+        rest = lines.slice(first + 1).join("\n").trim();
+      }
+    }
+  }
   const options = question === null ? [] : parseOptions(question);
   const recommended = question === null ? null : findRecommended(question, options);
   return { parked, source, question, rest, options, recommended };

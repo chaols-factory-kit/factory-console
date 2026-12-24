@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { Task } from "../../shared/model.js";
 import {
   articleSegments,
+  askedStation,
   classifyComment,
   decisionQuestions,
   inlineQuestions,
+  lastOutput,
   latestQuestion,
   parseDecision,
   parseQuestions,
+  pickSource,
 } from "./decision.js";
 
 type C = { body: string; from_account?: boolean; at?: string; note?: string | null };
@@ -467,5 +470,148 @@ describe("新寫法：建議、問題 N、選項｜做法｜影響", () => {
     expect(parsed.options[0]!.effect).toBe("好");
     expect(parsed.recommended).toBe("B");
     expect(decisionQuestions(parsed)).toHaveLength(1);
+  });
+});
+
+// 停下來那一站的挑法。規格見 specs/stopped-station-question/design.md 6.1。
+type SC = { body: string; at: string };
+
+function stoppedTask(
+  stoppedFrom: string | null,
+  stations: Record<string, SC[]>,
+  opts: { box?: string; labels?: string[] } = {},
+): Task {
+  return {
+    body: "內文",
+    status_labels: opts.labels ?? ["fac-needs-decision"],
+    place: { box: opts.box ?? "待裁決", stopped_from: stoppedFrom },
+    line: {
+      stations: Object.entries(stations).map(([station, comments]) => ({
+        station,
+        comments: comments.map((c) => ({ ...c, station: null, presumed: false, impersonated: false })),
+      })),
+    },
+  } as unknown as Task;
+}
+
+const OLD_QUESTION = `${DISPATCH}\n## 要廠主決定\n\n### 問題 1：舊的\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 甲 | 乙 |\n\n建議：A。`;
+const OUTPUT = "第一行\n第二行\n| A | 這不是選項 |";
+const REVIEW_STOPPED = `${DISPATCH}\n派工：\`fac-review\` 的工人停下來了。\n\n下面是它最後的輸出。\n\n~~~~text\n${OUTPUT}\n~~~~\n`;
+
+describe("askedStation", () => {
+  const one = (from: string | null, o: { box?: string; labels?: string[] } = {}) =>
+    askedStation(stoppedTask(from, {}, o));
+
+  it("審查、驗證、規格回站名", () => {
+    expect(one("審查")).toBe("審查");
+    expect(one("驗證")).toBe("驗證");
+    expect(one("規格")).toBe("規格");
+  });
+
+  it("實作、上線、分辨、來源不明、null 回 null", () => {
+    expect(one("實作")).toBeNull();
+    expect(one("上線")).toBeNull();
+    expect(one("分辨")).toBeNull();
+    expect(one("來源不明")).toBeNull();
+    expect(one(null)).toBeNull();
+  });
+
+  it("不在待裁決回 null", () => {
+    expect(one("審查", { box: "進行中" })).toBeNull();
+  });
+
+  it("狀態標籤不只 fac-needs-decision 回 null", () => {
+    expect(one("審查", { labels: ["fac-needs-decision", "fac-ready"] })).toBeNull();
+    expect(one("審查", { labels: [] })).toBeNull();
+  });
+});
+
+describe("lastOutput", () => {
+  it("取「最後的輸出」之後第一個程式碼框的原文", () => {
+    expect(lastOutput(REVIEW_STOPPED)).toBe(OUTPUT);
+  });
+
+  it("框沒關：一路到結尾", () => {
+    expect(lastOutput(`${DISPATCH}\n下面是它最後的輸出。\n\n~~~~text\n甲\n乙`)).toBe("甲\n乙");
+  });
+
+  it("沒有那一行或沒有框回 null", () => {
+    expect(lastOutput(`${DISPATCH}\n~~~~text\n甲\n~~~~`)).toBeNull();
+    expect(lastOutput(`${DISPATCH}\n下面是它最後的輸出。\n沒有框`)).toBeNull();
+  });
+
+  it("有兩個框：取那一行之後的第一個", () => {
+    const body = `~~~\n前面的\n~~~\n下面是它最後的輸出。\n~~~~text\n要的\n~~~~\n~~~\n後面的\n~~~`;
+    expect(lastOutput(body)).toBe("要的");
+  });
+});
+
+describe("pickSource 與 parseDecision：停下來的站", () => {
+  const reviewTask = (reviewComments: SC[]) =>
+    stoppedTask("審查", {
+      實作: [{ body: OLD_QUESTION, at: "2026-12-20T00:00:00Z" }],
+      審查: reviewComments,
+    });
+
+  it("#2608 的形狀：挑審查站最新一則沒標題的，不是前一輪實作站有標題的", () => {
+    const t = reviewTask([{ body: REVIEW_STOPPED, at: "2026-12-21T00:00:00Z" }]);
+    expect(pickSource(t)?.body).toBe(REVIEW_STOPPED);
+    expect(parseDecision(t).question).toBe(OUTPUT);
+  });
+
+  it("最後輸出裡像選項的行不報錯，認不出選項就沒有選項", () => {
+    const d = parseDecision(reviewTask([{ body: REVIEW_STOPPED, at: "2026-12-21T00:00:00Z" }]));
+    expect(d.question).toBe(OUTPUT);
+  });
+
+  it("同一站多則：挑時間最晚的；時間相同取後面那一則", () => {
+    const a = `${DISPATCH}\n舊的`;
+    const b = `${DISPATCH}\n新的`;
+    expect(pickSource(reviewTask([{ body: b, at: "2026-12-22T00:00:00Z" }, { body: a, at: "2026-12-21T00:00:00Z" }]))?.body).toBe(b);
+    expect(pickSource(reviewTask([{ body: a, at: "2026-12-21T00:00:00Z" }, { body: b, at: "2026-12-21T00:00:00Z" }]))?.body).toBe(b);
+  });
+
+  it("站名註記不是 dispatch 或沒有註記：不挑，也不退回別站的", () => {
+    expect(pickSource(reviewTask([{ body: "<!-- fac-station: fac-review -->\n文字", at: "2026-12-21T00:00:00Z" }]))).toBeNull();
+    expect(pickSource(reviewTask([{ body: "沒有註記\n下面是它最後的輸出。\n~~~\nx\n~~~", at: "2026-12-21T00:00:00Z" }]))).toBeNull();
+    expect(pickSource(reviewTask([]))).toBeNull();
+  });
+
+  it("沒有最後輸出：取站名註記之後第一個非空行", () => {
+    const t = reviewTask([{ body: `${DISPATCH}\n\n工人沒有說話。\n第二行`, at: "2026-12-21T00:00:00Z" }]);
+    const d = parseDecision(t);
+    expect(d.question).toBe("工人沒有說話。");
+    expect(d.rest).toBe("第二行");
+  });
+
+  it("停下來那一站的留言有標題：照舊拆", () => {
+    const t = stoppedTask("驗證", { 驗證: [{ body: OLD_QUESTION, at: "2026-12-21T00:00:00Z" }] });
+    const d = parseDecision(t);
+    expect(d.options.map((o) => o.id)).toEqual(["A"]);
+    expect(d.recommended).toBe("A");
+  });
+
+  it("驗證站、規格站各看自己那一站", () => {
+    const body = `${DISPATCH}\n下面是它最後的輸出。\n~~~\n驗證的\n~~~`;
+    const v = stoppedTask("驗證", { 實作: [{ body: OLD_QUESTION, at: "2026-12-22T00:00:00Z" }], 驗證: [{ body, at: "2026-12-21T00:00:00Z" }] });
+    expect(parseDecision(v).question).toBe("驗證的");
+    const s = stoppedTask("規格", { 規格: [{ body: body.replace("驗證的", "規格的"), at: "2026-12-21T00:00:00Z" }] });
+    expect(parseDecision(s).question).toBe("規格的");
+  });
+
+  it("實作、上線、分辨與不在待裁決：照舊，全部留言裡最晚、有標題的", () => {
+    const late = `${DISPATCH}\n## 要廠主決定\n晚的`;
+    const noTitle = { body: REVIEW_STOPPED, at: "2026-12-23T00:00:00Z" };
+    for (const from of ["實作", "上線", "分辨"]) {
+      const t = stoppedTask(from, {
+        實作: [{ body: OLD_QUESTION, at: "2026-12-20T00:00:00Z" }, { body: late, at: "2026-12-21T00:00:00Z" }],
+        審查: [noTitle],
+      });
+      expect(pickSource(t)?.body).toBe(late);
+    }
+    const off = stoppedTask("審查", { 實作: [{ body: late, at: "2026-12-21T00:00:00Z" }], 審查: [noTitle] }, { box: "進行中" });
+    expect(pickSource(off)?.body).toBe(late);
+    const none = stoppedTask("審查", { 審查: [noTitle] }, { box: "進行中" });
+    expect(pickSource(none)).toBeNull();
   });
 });
