@@ -26,7 +26,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const call = (over: Partial<RunCall> = {}): RunCall => ({ name: "Bash", input: '{"command":"ls"}', status: "ok", error: null, ...over });
+const call = (over: Partial<RunCall> = {}): RunCall => ({ name: "Bash", input: '{"command":"ls"}', status: "ok", error: null, started_at_ms: null, duration_ms: null, ...over });
 const step = (calls: RunCall[]): RunStep => ({ calls, tokens: null, cost_usd: null, cost_approx: true });
 const record = (over: Partial<RunRecord> = {}): RunRecord => ({
   station: "實作",
