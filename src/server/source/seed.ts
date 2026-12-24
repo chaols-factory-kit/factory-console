@@ -8,7 +8,7 @@ import type { SpecVersion } from "../../shared/model.ts";
 import { pullFileAnchor } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
 import { readSeedIssues, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
-import type { DefaultBranchFile, DesignFileResult, EvidenceBlob, EvidenceFile, IssueRef, PullInfo, RawRelations, ReadSource, SpecFile, TimelineEvent } from "./types.ts";
+import type { CiJob, CiRun, PullCommit, DefaultBranchFile, DesignFileResult, EvidenceBlob, EvidenceFile, IssueRef, PullInfo, RawRelations, ReadSource, SpecFile, TimelineEvent } from "./types.ts";
 
 export type { SeedIssue, SeedPull, SeedPullDetailEntry } from "./seed-data.ts";
 
@@ -16,6 +16,15 @@ interface SeedQueueFile {
   entries?: QueueEntry[];
   // 鍵是 PR 編號。沒有的 PR 從沒進過佇列。
   trails?: Record<string, QueueEvent[]>;
+}
+
+interface SeedCiFile {
+  // 鍵是分支名。
+  runs?: Record<string, (CiRun & { jobs?: CiJob[] })[]>;
+  // 鍵是 PR 編號。
+  commits?: Record<string, PullCommit[]>;
+  // 鍵是 job 編號。
+  logs?: Record<string, string>;
 }
 
 // 預覽 ?seed-fail=queue：佇列清單與經過都讀不到。只放在 seed 這一側，github.ts 叫不到它。
@@ -123,6 +132,10 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     const path = join(seedDir, "merge-queue.json");
     return existsSync(path) ? readJson<SeedQueueFile>(path) : undefined;
   };
+  const ciFile = (): SeedCiFile | undefined => {
+    const path = join(seedDir, "ci.json");
+    return existsSync(path) ? readJson<SeedCiFile>(path) : undefined;
+  };
   const strip = ({ diff: _diff, ...pull }: SeedPull): PullInfo => copyOut(pull);
 
   const source: ReadSource = {
@@ -224,6 +237,20 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     },
     async getMergeGroupRuns() {
       return [];
+    },
+    // 預覽的 CI 與 commit 在 seed/ci.json。檔不在就當沒有。
+    async listCiRuns(branch) {
+      return copyOut((ciFile()?.runs?.[branch] ?? []).map(({ jobs: _jobs, ...run }) => run));
+    },
+    async listCiJobs(runId) {
+      const all = Object.values(ciFile()?.runs ?? {}).flat();
+      return copyOut(all.find((r) => r.id === runId)?.jobs ?? []);
+    },
+    async listPullCommits(pull) {
+      return copyOut(ciFile()?.commits?.[String(pull)] ?? []);
+    },
+    async getJobLog(jobId) {
+      return ciFile()?.logs?.[String(jobId)] ?? "";
     },
     async getQueueTrail(pull) {
       const events = copyOut(queueFile()?.trails?.[String(pull)] ?? []);

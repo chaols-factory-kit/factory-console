@@ -9,12 +9,14 @@ export const SOURCE_NAME: Record<HistorySource, string> = {
   run: "執行",
   pr: "PR",
   decision: "決定",
-  dispatch: "派工",
+  ci: "CI",
+  spec: "規格",
+  ship: "上線",
 };
 
 // 一列：時間、來源（色點加字）、一句白話。run 的列有進那一輪的連結。勾了原始資料多一行等寬字。
 export function HistoryRow({ number, entry, raw }: { number: number; entry: HistoryEntry; raw: boolean }): ReactNode {
-  const rawText = [entry.raw.event, entry.raw.label, entry.raw.actor].filter((s): s is string => s !== undefined && s !== "").join("　");
+  const rawText = entry.parts.map((p) => p.text).join("　");
   return (
     <li className={css.row} data-history-row data-source={entry.source}>
       <span className={css.time}>{formatClock(entry.at)}</span>

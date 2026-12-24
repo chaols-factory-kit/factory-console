@@ -30,8 +30,8 @@
   - _Boundary: 提問來源與出處欄位_
   - _偏離原計畫：「證據已收回」寫在左欄的 `src/web/task/steps.ts`，不是 `verifySteps.ts`（左欄的字從那裡來；`verifySteps.ts` 是中欄的步驟）。`Implement.tsx` 與 `implementSteps.ts` 本來就不取證據留言，沒有改程式，只補了測試。_
 
-- [ ] 3. 完整歷史讀出
-- [ ] 3.1 歷史形狀、併行與新來源的讀取
+- [x] 3. 完整歷史讀出
+- [x] 3.1 歷史形狀、併行與新來源的讀取
   - `src/shared/history.ts`：`HistoryEntry` 改成一行，帶 `parts[]`（`at` 帶秒、`text`、`ref`）與 `run`；`ref` 三種：`github`、`local`、`none`；`HISTORY_SOURCES` 由五種變七種（`status`、`pr`、`ci`、`run`、`decision`、`spec`、`ship`）
   - `src/server/history/build.ts`：先收原始紀錄，再把同一秒、同一起因的併成一行；派工推算出來的併進它根據的那一筆
   - `src/server/history/ci.ts`、`specs.ts` 新增：CI 的 run 與 job、規格三道核准與上線，讀成原始紀錄
@@ -40,7 +40,8 @@
   - 可觀察完成狀態：測試看得到：同一秒的標籤與派工留言併成一行、不同秒不併；七種來源各有一行的樣子；一個來源丟錯時其他來源照出且 `failed` 只有它；沒有任何紀錄時 `entries` 是空陣列
   - _Requirements: 4.1, 4.3, 4.4, 4.5, 6.3, 3.1_
   - _Boundary: 完整歷史讀出_
-- [ ] 3.2 快取與失敗 log 路由
+  - _偏離原計畫：(1) `ReadSource` 加的四個方法（`listCiRuns`、`listCiJobs`、`listPullCommits`、`getJobLog`）是選填，舊的測試替身不用跟著改；CI 拆成「run 清單」與「每個 run 的 job」兩個方法，這樣跑完的 run 的 job 才能只讀一次。(2) 規格三道核准讀的是任務上的核准留言（已經解成 decisions），不是 spec.json 的 commit：spec.json 沒有每一道的時間，而讀 commit 歷史每一版要多打好幾次請求。所以規格的核准從 `decision` 移到 `spec`，`decision` 只剩其他站的決定。(3) 上線讀 `.factory/deploy/status.json`，檔裡 `issues` 寫了這一筆才列，沒寫不猜；預覽沒有這個檔，所以預覽沒有上線列。(4) 派工推算的等待與停手併進同一秒的標籤那一行；`dispatch` 不再是來源。(5) 預覽的 CI 與 commit 放在新檔 `seed/ci.json`（只有 #2381）。(6) `run` 的出處這一塊先是 `none`，本機紀錄的行號是第 4 塊。_
+- [x] 3.2 快取與失敗 log 路由
   - `src/server/history/cache.ts`：以 run id 為鍵，`completed` 的 run 永久快取，只存記憶體
   - `src/server/routes/ci-log.ts`：`GET /api/ci/jobs/:id/failure`，`:id` 必須是純數字，只回失敗的那幾行（最多 40 行），只讀；`app.ts` 掛上
   - `src/server/routes/history.ts` 回新形狀

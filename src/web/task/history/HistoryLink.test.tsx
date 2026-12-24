@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const entry = (extra: Partial<HistoryEntry> = {}): HistoryEntry =>
-  ({ at: "2026-12-22T01:00:00Z", source: "status", text: "進實作站", raw: { event: "labeled" }, ...extra }) as HistoryEntry;
+  ({ at: "2026-12-22T01:00:00Z", source: "status", text: "進實作站", parts: [], ...extra }) as HistoryEntry;
 
 async function mount(history: HistoryState | undefined): Promise<HTMLElement> {
   const host = document.createElement("div");

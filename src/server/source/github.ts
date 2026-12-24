@@ -9,7 +9,10 @@ import { isDesignPath } from "../../shared/design-paths.ts";
 import { SPEC_VERSION_MAX, type SpecVersion } from "../../shared/model.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
+  CiJob,
+  CiRun,
   CiState,
+  PullCommit,
   DefaultBranchFile,
   DesignFileResult,
   EvidenceBlob,
@@ -802,6 +805,52 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       const found = await Promise.all(refs.map((n) => getPullRaw(n)));
       const pulls = await Promise.all(found.filter((p): p is Json => p !== undefined).map((p) => toPull(p)));
       return matchPulls(number, pulls);
+    },
+
+    // CI：只有 GET。一個分支一次請求。
+    async listCiRuns(branch: string): Promise<CiRun[]> {
+      const r = (await get("GET /repos/{owner}/{repo}/actions/runs", { branch, per_page: PER_PAGE })) as Json;
+      return ((r.workflow_runs ?? []) as Json[]).map((x) => ({
+        id: Number(x.id),
+        workflow: String(x.name ?? ""),
+        status: x.status === "completed" ? "completed" : x.status === "in_progress" ? "in_progress" : "queued",
+        conclusion: typeof x.conclusion === "string" ? x.conclusion : null,
+        at: String(x.created_at ?? ""),
+        url: String(x.html_url ?? ""),
+        head_sha: String(x.head_sha ?? ""),
+      }));
+    },
+
+    async listCiJobs(runId: number): Promise<CiJob[]> {
+      const r = (await get("GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs", { run_id: runId, per_page: PER_PAGE })) as Json;
+      return ((r.jobs ?? []) as Json[]).map((j) => {
+        const failed = ((j.steps ?? []) as Json[]).find((s) => s.conclusion === "failure");
+        return {
+          id: Number(j.id),
+          name: String(j.name ?? ""),
+          status: String(j.status ?? ""),
+          conclusion: typeof j.conclusion === "string" ? j.conclusion : null,
+          ...(typeof j.started_at === "string" ? { started_at: j.started_at } : {}),
+          ...(typeof j.completed_at === "string" ? { completed_at: j.completed_at } : {}),
+          url: String(j.html_url ?? ""),
+          ...(failed ? { failed_step: String(failed.name ?? "") } : {}),
+        };
+      });
+    },
+
+    async listPullCommits(pull: number): Promise<PullCommit[]> {
+      const rows = (await get("GET /repos/{owner}/{repo}/pulls/{pull_number}/commits", { pull_number: pull, per_page: PER_PAGE })) as Json[];
+      return rows.map((c) => ({
+        sha: String(c.sha ?? ""),
+        message: String(c.commit?.message ?? ""),
+        at: String(c.commit?.committer?.date ?? c.commit?.author?.date ?? ""),
+        url: String(c.html_url ?? ""),
+      }));
+    },
+
+    async getJobLog(jobId: number): Promise<string> {
+      const text = await get("GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs", { job_id: jobId });
+      return typeof text === "string" ? text : "";
     },
 
     async getBlocking(number: number): Promise<number[]> {

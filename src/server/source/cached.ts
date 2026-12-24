@@ -365,6 +365,11 @@ export function createCachedSource(
     getMergeQueue: () => inner.getMergeQueue(),
     getQueueTrail: (pull, runs) => (runs ? inner.getQueueTrail(pull, runs) : inner.getQueueTrail(pull)),
     ...(inner.getMergeGroupRuns ? { getMergeGroupRuns: () => inner.getMergeGroupRuns!() } : {}),
+    // CI 與 commit 不進這一層快取（跑完的 CI 由 history/cache.ts 記），直接透傳。
+    ...(inner.listCiRuns ? { listCiRuns: (branch: string) => inner.listCiRuns!(branch) } : {}),
+    ...(inner.listCiJobs ? { listCiJobs: (runId: number) => inner.listCiJobs!(runId) } : {}),
+    ...(inner.listPullCommits ? { listPullCommits: (pull: number) => inner.listPullCommits!(pull) } : {}),
+    ...(inner.getJobLog ? { getJobLog: (jobId: number) => inner.getJobLog!(jobId) } : {}),
     // 說明與檔案清單不進快取，直接透傳。
     getPullDetail: (pull) => inner.getPullDetail(pull),
     listEvidence: (number, commit) => inner.listEvidence(number, commit),
