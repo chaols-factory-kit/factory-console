@@ -82,16 +82,16 @@ describe("MobileStepBack", () => {
     const host = await mount(task());
     const d = host.querySelector("details")!;
     expect(d.open).toBe(false);
-    expect(host.textContent).toContain("fac-in-pr");
+    expect(host.textContent).toContain("fac-ready");
   });
 
   it("按退回只出確認，零次送出；取消不送", async () => {
     const f = stubFetch();
     const host = await mount(task());
     host.querySelector("details")!.open = true;
-    await click(button(host, "退回到 fac-in-pr")!);
+    await click(button(host, "退回到 fac-ready")!);
     expect(f).toHaveBeenCalledTimes(0);
-    expect(host.textContent).toContain("會把這一筆從 fac-evidence 退回 fac-in-pr");
+    expect(host.textContent).toContain("會把這一筆從 fac-evidence 退回 fac-ready");
     await click(button(host, "取消")!);
     expect(f).toHaveBeenCalledTimes(0);
     expect(button(host, "確定退回")).toBeUndefined();
@@ -103,12 +103,12 @@ describe("MobileStepBack", () => {
     vi.stubGlobal("location", { ...window.location, reload });
     const host = await mount(task());
     host.querySelector("details")!.open = true;
-    await click(button(host, "退回到 fac-in-pr")!);
+    await click(button(host, "退回到 fac-ready")!);
     await click(button(host, "確定退回")!);
     expect(f).toHaveBeenCalledTimes(1);
     const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(path).toBe("/api/tasks/7/step-back");
-    expect(JSON.parse(init.body as string)).toEqual({ from: "fac-evidence", to: "fac-in-pr" });
+    expect(JSON.parse(init.body as string)).toEqual({ from: "fac-evidence", to: "fac-ready" });
     expect(reload).not.toHaveBeenCalled();
     expect(host.textContent).toContain("已退回");
     expect(host.textContent).not.toContain("回待決定");
@@ -120,7 +120,7 @@ describe("MobileStepBack", () => {
     vi.stubGlobal("fetch", () => new Promise<Response>((res) => (release = res)));
     const host = await mount(task());
     host.querySelector("details")!.open = true;
-    await click(button(host, "退回到 fac-in-pr")!);
+    await click(button(host, "退回到 fac-ready")!);
     await click(button(host, "確定退回")!);
     const sent = host.querySelector('button[data-state="sent"]') as HTMLButtonElement;
     expect(sent.textContent).toContain("已送出");
@@ -133,7 +133,7 @@ describe("MobileStepBack", () => {
     stubFetch(409, { ok: false, error: "STALE 變了" });
     const host = await mount(task());
     host.querySelector("details")!.open = true;
-    await click(button(host, "退回到 fac-in-pr")!);
+    await click(button(host, "退回到 fac-ready")!);
     await click(button(host, "確定退回")!);
     expect(host.textContent).toContain("送出失敗：STALE 變了");
     expect(host.querySelector('a[href="#/m"]')).toBeNull();
@@ -142,9 +142,39 @@ describe("MobileStepBack", () => {
   it("四格都出現，含 major", async () => {
     for (const level of ["fac-sev-normal", "fac-sev-notice", "fac-sev-important", "fac-sev-major"]) {
       const host = await mount(task({ level }));
-      expect(button(host, "退回到 fac-in-pr")).not.toBeUndefined();
+      expect(button(host, "退回到 fac-ready")).not.toBeUndefined();
       document.body.innerHTML = "";
     }
+  });
+
+  it("審查站：確認字句寫退回 fac-ready，送出的 to 是 fac-ready", async () => {
+    for (const label of ["fac-review-clean", "fac-review-flagged"]) {
+      const f = stubFetch();
+      const host = await mount(task({ status_labels: [label] }));
+      host.querySelector("details")!.open = true;
+      await click(button(host, "退回到 fac-ready")!);
+      expect(host.textContent).toContain(`會把這一筆從 ${label} 退回 fac-ready`);
+      await click(button(host, "確定退回")!);
+      const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(init.body as string)).toEqual({ from: label, to: "fac-ready" });
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("驗證、審查的上一個標籤是 null 也能退回 fac-ready", async () => {
+    const host = await mount(task({ prev: null }));
+    expect(button(host, "退回到 fac-ready")).not.toBeUndefined();
+  });
+
+  it("其他站照舊退回上一個標籤", async () => {
+    const f = stubFetch();
+    const host = await mount(task({ status_labels: ["fac-ready"], prev: "fac-triage" }));
+    host.querySelector("details")!.open = true;
+    await click(button(host, "退回到 fac-triage")!);
+    expect(host.textContent).toContain("會把這一筆從 fac-ready 退回 fac-triage");
+    await click(button(host, "確定退回")!);
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ from: "fac-ready", to: "fac-triage" });
   });
 
   it("不能退回時不出按鈕並寫原因", async () => {
@@ -160,7 +190,7 @@ describe("MobileStepBack", () => {
     expect(button(two, "退回到")).toBeUndefined();
     expect(two.textContent).toContain("狀態標籤");
     document.body.innerHTML = "";
-    const none = await mount(task({ prev: null }));
+    const none = await mount(task({ status_labels: ["fac-ready"], prev: null }));
     expect(button(none, "退回到")).toBeUndefined();
     expect(none.textContent).toContain("沒有上一個");
   });

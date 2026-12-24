@@ -46,11 +46,12 @@
   - _Requirements: 1.3, 2.8, 5.1, 5.2, 5.3, 5.4, 7.6_
   - _Boundary: B3 三站接上與貼底_
 
-- [ ] 4. B4 手機版去向
-- [ ] 4.1 手機版退回目標與確認字句
+- [x] 4. B4 手機版去向
+- [x] 4.1 手機版退回目標與確認字句
   - `src/web/mobile/MobileStepBack.tsx` 的目標與確認字句改用 `returnTargetOf`，排版不動；補 `MobileStepBack.test.tsx`
   - 手機版規格頁共用 `SpecBar`，在 390 寬下確認不超出；超出就在任務上回報，不自己改手機版設計
   - 可觀察完成狀態：手機版驗證與審查的確認字句寫「退回 `fac-ready`」，送出的請求 `to` 是 `fac-ready`；測試涵蓋兩站
+  - _偏離原計畫：規格站的 `SpecBar` 還是舊的（子任務 3 還沒做），390 寬的檢查現在只能看舊樣式：`.m-shell .spec-bar` 是 `left: 0; right: 0` 加 `overflow-y: auto`，沒有橫向超出的設定。換成 `ReturnBar` 之後要在子任務 3 之後再看一次。_
   - _Requirements: 7.4, 7.5_
   - _Boundary: B4 手機版去向_
 
