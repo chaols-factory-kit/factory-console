@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Task } from "../../../shared/model.ts";
-import { decideLayout, sumTokens, triageScene, waitReason, WAIT_REASONS } from "./triageScene.ts";
+import { parseWorkerText } from "../decide/WorkerText.ts";
+import { decideLayout,sumTokens, triageScene, waitReason, WAIT_REASONS } from "./triageScene.ts";
 
 const comment = (body: string, extra: Record<string, unknown> = {}) => ({
   body,
@@ -161,6 +162,14 @@ describe("waitReason", () => {
     expect(waitReason(task({ waiting_note: { code: "slots-full", human: false, reason: "x" } }))).toBe("並行的位子滿了");
     expect(waitReason(task({ waiting_note: { code: "no-such-code", human: false, reason: "x" } }))).toBeNull();
     expect(waitReason(task())).toBeNull();
+  });
+
+  it("初始資料的 decide-partial（#9191）：挑得到提問，用新排版，工人的字認不出", () => {
+    const seed = JSON.parse(readFileSync("seed/issues.json", "utf8")) as { issues: { number: number; timeline: { type: string; body?: string }[] }[] };
+    const body = seed.issues.find((i) => i.number === 9191)?.timeline.find((e) => e.type === "commented")?.body ?? "";
+    const t = task({ status_labels: ["fac-needs-decision"] }, [comment(body)]);
+    expect(decideLayout(t)).toBe(true);
+    expect(parseWorkerText(body)).toBeNull();
   });
 
   it("跟 dispatch.py 的 WAIT_CODES 一模一樣", () => {
