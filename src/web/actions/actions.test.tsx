@@ -17,7 +17,7 @@ import { TestShell } from "../testing.tsx";
 import { Merge, mergeBlockers } from "./Merge.tsx";
 import { NewTask } from "./NewTask.tsx";
 import { Review, riskCell } from "./Review.tsx";
-import { stepBackOf } from "./StepBack.tsx";
+import { returnTargetOf, stepBackOf } from "./StepBack.tsx";
 import { Triage } from "./Triage.tsx";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
@@ -84,6 +84,14 @@ describe("7.3 退回上一個標籤", () => {
 
   it("關掉的任務沒有退回按鈕", () => {
     expect(stepBackOf(task(113))).toBeNull();
+  });
+
+  it("returnTargetOf：驗證、審查回 fac-ready，其他回上一個，沒有狀態標籤回 null", () => {
+    expect(returnTargetOf(task(110))).toEqual({ from: "fac-evidence", to: "fac-ready" });
+    expect(returnTargetOf(task(401))).toEqual({ from: "fac-review-clean", to: "fac-ready" });
+    expect(returnTargetOf(task(112))).toEqual({ from: "fac-ready", to: "fac-review-flagged" });
+    expect(returnTargetOf(task(113))).toBeNull();
+    expect(returnTargetOf(task(111))).toBeNull();
   });
 
   it("實作、上線、監控三站的資訊面板裡 button 只有退回那一顆", () => {

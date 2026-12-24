@@ -19,8 +19,9 @@
   - _Requirements: 2.3, 2.4, 2.5, 2.6, 3.1, 3.3, 3.4, 3.5, 5.1, 5.2, 5.3, 7.3_
   - _Boundary: B2 動作文字_
 
-- [ ] 3. B3 預覽情境
-- [ ] 3.1 預覽的輪帶 `t`，加新情境，登記進合約
+- [x] 3. B3 預覽情境
+- [x] 3.1 預覽的輪帶 `t`，加新情境，登記進合約
+  - _偏離原計畫：`seed-traces.ts` 不存在，`seed-traces.test.ts` 測的是 `seed/traces/`。預覽的動作紀錄在 `seed/run-records/`（輪的清單在 `seed/run-logs/index.json`），測試放在 `src/server/runs/seed-run-log.test.ts`。新任務編號 #9721 到 #9725。11 個動作那一輪帶 1 個失敗，不然 `seed-verify` 的「成功的一輪」會被它蓋住。分辨站、上線站、實作站失敗的三筆任務貼 `fac-ready` 而不是 `fac-needs-decision`，因為 `seed/poll/clear.json` 要求待決定清零。_
   - 動手前先 grep 確認 `seed-traces.ts` 與預覽輪實際在哪支檔
   - 改 #9701 的 seed，每個 `tool_use`、`tool_result` 補 `t`；其中一個動作間隔 1 分 42 秒、一個 step 費用 `~$0.06` 以上、失敗那一列也是慢的
   - 加幾個任務：做完 55 個動作含 4 個失敗與多種動詞（其中一筆 `Write` 的 `input` 是被截斷的半截 JSON）；做完 11 個動作；分辨站失敗；上線站失敗；實作站失敗且最後一個動作失敗

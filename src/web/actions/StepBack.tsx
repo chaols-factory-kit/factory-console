@@ -1,6 +1,7 @@
 import { Textarea } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { returnTarget } from "../../shared/return-target.ts";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -13,6 +14,15 @@ export function stepBackOf(task: Task): { from: string; to: string } | null {
   if (task.state !== "open" || task.line.anomaly || to === null) return null;
   if (task.status_labels.length !== 1) return null;
   return { from: task.status_labels[0] as string, to };
+}
+
+// 退回去向：驗證、審查回 fac-ready，其他回上一個。沒有狀態標籤、任務異常、關掉、去向算不出，就沒有。
+export function returnTargetOf(task: Task): { from: string; to: string } | null {
+  if (task.state !== "open" || task.line.anomaly) return null;
+  if (task.status_labels.length !== 1) return null;
+  const from = task.status_labels[0] as string;
+  const to = returnTarget(from, task.line.previous_state);
+  return to === null ? null : { from, to };
 }
 
 export function StepBack({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Done, LoadWait } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { parseTasks } from "./parseTasks.ts";
+import { displayNote } from "./titles.ts";
 
 const Mark = ({ done }: { done: boolean }): ReactNode => <Icon of={done ? Done : LoadWait} size={14} />;
 
@@ -35,7 +36,7 @@ export function TasksList({ markdown }: { markdown: string }): ReactNode {
             {expanded ? (
               <div className="ul-task-body">
                 {r.notes.map((t, i) => (
-                  <p key={i}>{t}</p>
+                  <p key={i}>{displayNote(t)}</p>
                 ))}
                 {r.children.map((c) => (
                   <div key={c.id} data-done={c.done}>
