@@ -7,7 +7,7 @@
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "design": {
       "generated": false,
@@ -18,5 +18,9 @@
       "approved": false
     }
   },
-  "updated_at": "2026-12-24T14:46:05Z"
+  "updated_at": "2026-12-24T15:02:06Z",
+  "preapproved": {
+    "setting": "這一筆的模式標籤：一般人。派工替廠主過的：design、tasks、review",
+    "at": "2026-12-24T15:02:06Z"
+  }
 }
