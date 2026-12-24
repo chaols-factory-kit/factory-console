@@ -33,8 +33,8 @@
   - _Requirements: 2.1, 2.2, 3.1, 3.3, 4.1, 5.1, 5.2_
   - _Boundary: B5 預覽情境_
 
-- [ ] 4. B3 畫面
-- [ ] 4.1 時間格的「等了 N」與等待內容元件
+- [x] 4. B3 畫面
+- [x] 4.1 時間格的「等了 N」與等待內容元件
   - 改 `Stepper.tsx`：`time.waited` 有值就多畫 `data-stepper-wait`，「等了 」加 `formatElapsed`
   - 新增 `WaitBody.tsx` 與測試：吃 `WaitLine`，畫「在等 #編號」或「在等子任務 #編號」，編號是連結，`more > 0` 寫「另 N 筆」，沒有編號寫短句，短句也沒有就不畫
   - 改 `src/web/styles.css`：「等了 N」橘色，窄畫面換到標題下面，沿用 `docs/design/task-stepper-2/README.md` 的時間規則

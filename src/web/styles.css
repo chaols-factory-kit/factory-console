@@ -6080,6 +6080,9 @@ svg.tabler-icon {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.stepper-wait {
+  color: var(--mantine-color-orange-text);
+}
 @container (max-width: 480px) {
   .stepper-time {
     flex-basis: 100%;
