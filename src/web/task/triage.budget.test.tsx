@@ -143,7 +143,7 @@ describe("分辨站中欄的請求預算", () => {
     await run(<WithRail t={task({ place: { box: "分辨", state: "running", since: null } })} />);
     expect(recordHits()).toBeGreaterThan(0);
     expect(recordHits()).toBeLessThanOrEqual(RUNNING_RECORD_MAX);
-    expect(document.body.textContent).toContain("Read");
+    expect(document.body.textContent).toContain("讀");
   });
 
   it("工人失敗：失敗那一輪的紀錄讀一次", async () => {

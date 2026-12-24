@@ -21,8 +21,9 @@
   - _Requirements: 2.1, 2.2, 2.3, 3.1, 4.1, 4.3, 5.2, 5.3_
   - _Boundary: B4 預覽情境_
 
-- [ ] 3. B2 動作清單
-- [ ] 3.1 新版 `RunCalls`
+- [x] 3. B2 動作清單
+- [x] 3.1 新版 `RunCalls`
+  - _偏離原計畫：規格寫 B5 才改的舊測試（`stations.test.tsx`、`StationRunningLog*.test.tsx`、`runningLog.cost.test.tsx`、`Spec.live.test.tsx`、`triage.budget.test.tsx`、`RunView.test.tsx`），因為換上新版後那些測試對舊的列樣式與 300 列斷言會紅，這一筆只做最小改動讓它們綠（類別名、列數改 12、拿掉內層捲動與只看失敗的斷言）。B5 照原計畫再改。_
   - 改 `src/web/task/run/RunCalls.tsx`：一行一個動作（編號、動詞、目標、狀態）、點列展開、失敗列預設展開、被擋、進行中、12 個上限與「看前面 N 個動作」、總覽的失敗數按鈕、工人最後說與總覽（有帶 `record` 才畫）、刪掉「只看失敗」
   - 改 `src/web/styles.css`：新列樣式、失敗紅底、拿掉內層捲動框、手機寬度一列不換行並截斷加「…」
   - 新增 `src/web/task/run/RunCalls.test.tsx`
