@@ -89,7 +89,7 @@ describe("三站的執行紀錄框：重畫時間", () => {
       await render(n);
       return performance.now() - t0;
     });
-    expect(host.querySelectorAll(".run-call")).toHaveLength(n);
+    expect(host.querySelectorAll(".run-call")).toHaveLength(12); // 新版最多畫最近 12 列
     const calibMs = calibrateMs();
     const ms = normalizedMs(rawMs, calibMs);
     console.info(

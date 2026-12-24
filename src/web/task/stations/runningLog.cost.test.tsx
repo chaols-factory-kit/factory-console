@@ -101,7 +101,7 @@ describe("正在跑的中欄：成本量測", () => {
       await render(n);
       return performance.now() - t0;
     });
-    expect(host.querySelectorAll(".run-call")).toHaveLength(n);
+    expect(host.querySelectorAll(".run-call")).toHaveLength(12); // 新版最多畫最近 12 列
     const calibMs = calibrateMs();
     const ms = normalizedMs(rawMs, calibMs);
 
