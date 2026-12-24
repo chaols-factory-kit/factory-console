@@ -470,6 +470,8 @@ a.m-card:focus-visible {
   bottom: calc(56px + env(safe-area-inset-bottom));
   z-index: 9;
   margin: 0;
+  padding-left: 12px;
+  padding-right: 12px;
   max-height: 50vh;
   overflow-y: auto;
 }
