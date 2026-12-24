@@ -16,14 +16,14 @@
   - _Requirements: 7.1, 7.2, 7.3, 7.6, 7.7_
   - _Boundary: B1 退回去向_
 
-- [ ] 2. B2 ReturnBar 元件
-- [ ] 2.1 標註的清空與復原
+- [x] 2. B2 ReturnBar 元件
+- [x] 2.1 標註的清空與復原
   - `src/web/article-annotate/store.ts` 加 `snapshotDrafts`；`useAnnotationSubmit.ts` 加 `clearAll`（回傳 snapshot 並清掉）與 `restore`
   - 只動草稿，不碰網路與憑證
   - 可觀察完成狀態：測試中 `clearAll` 後 `count` 是 0，`restore(snapshot)` 後 `count` 與標註內容回到清空之前
   - _Requirements: 4.1, 4.4_
   - _Boundary: B2 ReturnBar 元件_
-- [ ] 2.2 `ReturnBar` 四個狀態
+- [x] 2.2 `ReturnBar` 四個狀態
   - 新增 `src/web/task/ReturnBar.tsx` 與 `ReturnBar.module.css`，介面照 design 第 6 節：`primary`、`scope`、`docs`、`hint`、`onSubmit`、`returnLabel`
   - 平常、退回、有標註、清空之後四個畫面；標註從 0 變多自動切退回、游標不跳、原因欄一行高點進去變高不縮回；送出字樣帶 N；刪光標註回平常或留下；清空標註與復原；送出失敗不收、失敗原因 `role="alert"`
   - 貼底 `position: sticky; bottom: 0`、不透明底色、上面 1px 的線、左右碰到中欄的框；DOM 上有 `data-sticky="bottom"`、`data-rule="1px"`；按鈕大小照 `decide`
