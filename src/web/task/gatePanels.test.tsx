@@ -226,6 +226,14 @@ describe("規格站", () => {
     expect(css).toMatch(/\.three-col-mid\s*\{[^}]*--mid-pad:\s*12px;[^}]*padding:\s*var\(--mid-pad\)/);
   });
 
+  it("核准列不在步驟裡（flat）：左外距只抵銷框的內距，不凸出中欄", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
+    const rule = /\.spec-bar\[data-flat="true"\]\s*\{([^}]*)\}/.exec(css)![1]!;
+    expect(rule).toMatch(/margin-left:\s*calc\(-1\s*\*\s*var\(--mid-pad\)\)/);
+    expect(rule).toMatch(/padding-left:\s*var\(--mid-pad\)/);
+  });
+
   it("規格關卡不畫空的 action-dock，審查關卡仍有", async () => {
     const dockHost = async (box: Parameters<typeof atBox>[0]): Promise<Element | null> => {
       const h = document.createElement("div");
