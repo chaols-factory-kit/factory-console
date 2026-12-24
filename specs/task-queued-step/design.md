@@ -87,7 +87,8 @@ flowchart LR
 | `src/web/task/stations.test.tsx` | 改 | B4 |
 | `src/web/task/triage.budget.test.tsx` | 改 | B4 |
 | `src/server/source/seed.ts` | 改 | B5 |
-| `.factory/contract.json` | 改，只動 `preview.scenarios` | B5 |
+| `seed/dispatch-waiting.json` | 改 | B5 |
+| `.factory/contract.json` | 改，只動 `preview.scenarios` | B2、B5 |
 
 `seed.ts` 的實際造法（哪個檔、哪個函式）B5 動手時先 grep 確認；表裡寫的是現在放任務關係與輪列的那一支。
 
