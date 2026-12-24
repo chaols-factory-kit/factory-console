@@ -390,7 +390,8 @@ describe("seed-verify", () => {
   // #9110–#9112 是 #2163 補的：9110 在實作框，9111 在待決定框，9112 在審查框之外（fac-in-pr）。
   const ADDED_PREVIEW_QUEUED = [9110];
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
-  const ADDED_RUNNING_LOG = [2391, 2392, 2393];
+  // #9701–#9704 是 task-run-log 補的：9702、9703、9704 在實作框。
+  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704];
   // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
   const ADDED_STEPPER_BACK = [9114, 9115];
   const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, ...ADDED_BBW_DECIDE]; // 待決定
@@ -1282,7 +1283,7 @@ describe("seed-verify", () => {
     // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。
     [
       "有失敗與被擋的一輪",
-      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl"],
+      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl"],
       (t) => t.replaceAll(',"denied":true', ""),
     ],
     ["正在跑的一輪", "run-records/docker.json", (t) => t.replaceAll('"running"', '"gone"')],

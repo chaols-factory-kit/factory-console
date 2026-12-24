@@ -10,6 +10,11 @@
     "ready_wait_seconds": 60,
     "max_diff_ratio": 0.01,
     "scenarios": [
+      {"name": "執行紀錄：做完、有失敗、超過 12 個動作", "how": "seed 模式，開 #/task/9701，實作站那一步。一輪 26 個動作，含 1 個失敗、1 個被擋，有總結、模型與總計；看失敗紅底、「看前面 N 個動作」與總覽", "from": "specs/task-run-log/"},
+      {"name": "執行紀錄：工人剛起來", "how": "seed 模式，開 #/task/9702，實作站那一步。這一輪跑著、還沒有任何動作，畫「剛起來」那一句", "from": "specs/task-run-log/"},
+      {"name": "執行紀錄：讀不到", "how": "seed 模式，開 #/task/9703，實作站第 1 輪。紀錄讀不到，畫讀不到的原因", "from": "specs/task-run-log/"},
+      {"name": "執行紀錄：沒有存紀錄", "how": "seed 模式，開 #/task/9703，實作站第 2 輪。沒有存紀錄，Docker 也沒有 log，畫沒有存的原因", "from": "specs/task-run-log/"},
+      {"name": "執行紀錄：跑著、最後一個動作進行中", "how": "seed 模式，開 #/task/9704，實作站那一步。這一輪跑著，最後一個動作是進行中，看轉圈與 token 還在算", "from": "specs/task-run-log/"},
       {"name": "stepper 2：需求兩輪，第 1 輪退回，第 2 輪對話裡核准", "how": "seed 模式，開 #/task/9130/spec/requirements。中欄第 1 輪的「決定」是退回，下面有原因全文；第 2 輪的「決定」是核准，引用原話「2468 requirements 核准」，第 2 輪的時間是待派工 18 秒、決定等了 23 分 4 秒、共 24 分 24 秒", "from": "specs/task-stepper-2/"},
       {"name": "stepper 2：設計自動核准", "how": "seed 模式，開 #/task/9131/spec/design。設計那一輪的「決定」寫自動核准，沒有引用；右欄「第二道 design 寫好了…核准或退回」那則留言不算一筆決定", "from": "specs/task-stepper-2/"},
       {"name": "stepper 2：驗證站停在看證據後合併", "how": "seed 模式，開 #/task/9132/verify。任務帶 fac-evidence，PR #9824 有證據留言；證據那一步展開，等廠主按合併", "from": "specs/task-stepper-2/"},
