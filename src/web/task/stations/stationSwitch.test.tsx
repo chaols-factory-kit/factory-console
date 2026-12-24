@@ -87,7 +87,7 @@ const recordOf = (box: Station): RunRecord => ({
   total: null,
   alive: "running",
   source: "files",
-  steps: [{ calls: [{ name: "Read", input: "a.ts", status: "ok", error: null }], tokens: null, cost_usd: null, cost_approx: true }],
+  steps: [{ calls: [{ name: "Read", input: "a.ts", status: "ok", error: null, started_at_ms: null, duration_ms: null }], tokens: null, cost_usd: null, cost_approx: true }],
   docker_lines: null,
 });
 
