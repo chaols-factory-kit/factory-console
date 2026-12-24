@@ -130,7 +130,7 @@ describe("設計稿區", () => {
 
   it("(e) 圖片展開成 img、.md 展開成文章", async () => {
     responses["/api/design-file"] = () => new Response("# 標題\n\n段落", { status: 200 });
-    const { host } = await mount(bodyOf("docs/design/a b.png", "docs/design/n.md"));
+    const { host } = await mount(bodyOf("`docs/design/a b.png`", "docs/design/n.md"));
     await click(toggle(rows(host)[0]!));
     const img = host.querySelector("img")!;
     expect(img.getAttribute("src")).toBe(`/api/design-file?path=${encodeURIComponent("docs/design/a b.png")}`);
