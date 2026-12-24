@@ -1116,7 +1116,8 @@ def station_full(factory: Path, state, outcomes, number: int, label: str, statio
                           for i, r in enumerate(rows, 1))
         ((outcomes.get(STATION_KEY) or {}).get(key) or {}).pop(station, None)
         # 記成停下來：換回去再派時，write_answers 才會把廠主的回答抄給工人。
-        outcomes[key] = {**(outcomes.get(key) or {}), "result": "stopped", "at": now_utc()}
+        # 簽名換成這一站的標籤：重新派工要照它換回去，而最後結束的那一次可能是別站（腳手架 #326）。
+        outcomes[key] = {**(outcomes.get(key) or {}), "signature": label, "result": "stopped", "at": now_utc()}
         state[key] = STOPPED_LABEL
         save_json(factory, OUTCOME_FILE, outcomes)
         save_state(factory, state)
@@ -2416,15 +2417,36 @@ def open_blockers(factory: Path, repo: str, number):
 
     還開著、而且它的 PR 還沒合併的才算（腳手架 #155）。後面那一筆要的是前面的 code 在預設分支上，
     不是上線站把任務關掉。上線站停下來的話，等的那一串原本全部跟著停，而它們要的東西早就合併了。
-    沒有自己的 PR 的任務（拆成子任務的功能）照舊等它關掉：規格站收尾才關它，那時每一筆都做完了。"""
+    沒有自己的 PR 的任務（拆成子任務的功能）照舊等它關掉：規格站收尾才關它，那時每一筆都做完了。
+
+    別的 repo 的也等它關掉，不查 PR（腳手架 #326）。`task/<編號>` 是這個 repo 的分支，
+    拿別的 repo 的編號去查，會查到這裡同編號的 PR，剛好合併過就當成不用等。
+    這個 repo 的回 int，別的 repo 的回 "owner/name#N"，用 blocker_ref 印。"""
     done = subprocess.run(
         ["gh", "api", f"repos/{repo}/issues/{number}/dependencies/blocked_by",
-         "--jq", '[.[] | select(.state == "open") | .number]'],
+         "--jq", '[.[] | select(.state == "open") | [.number, (.repository_url // "")]]'],
         cwd=factory, capture_output=True, text=True,
     )
     if done.returncode != 0:
         return None
-    return [n for n in json.loads(done.stdout or "[]") if pr_state(factory, n) != "MERGED"]
+    out = []
+    for n, url in json.loads(done.stdout or "[]"):
+        other = other_repo(repo, url)
+        if other:
+            out.append(f"{other}#{n}")
+        elif pr_state(factory, n) != "MERGED":
+            out.append(n)
+    return out
+
+
+def other_repo(repo: str, url: str):
+    """blocked-by 掛的那一筆在別的 repo 就回 "owner/name"，同一個 repo 或看不出來回 None（腳手架 #326）。"""
+    name = "/".join((url or "").rstrip("/").split("/")[-2:])
+    return name if url and name.lower() != repo.lower() else None
+
+
+def blocker_ref(n) -> str:
+    return f"#{n}" if isinstance(n, int) else str(n)
 
 
 def waiting_on(factory: Path, repo: str, number: int):
@@ -2447,13 +2469,14 @@ def waiting_on(factory: Path, repo: str, number: int):
     )
     if done.returncode != 0:
         return None
-    ids = [f"#{n}" for n in mine]
+    ids = [blocker_ref(n) for n in mine]
     parent = done.stdout.strip()
     if parent:
         theirs = open_blockers(factory, repo, parent)
         if theirs is None:
             return None
-        ids += [f"#{n}（母任務 #{parent} 掛的）" for n in theirs if n != number and f"#{n}" not in ids]
+        ids += [f"{blocker_ref(n)}（母任務 #{parent} 掛的）" for n in theirs
+                if n != number and blocker_ref(n) not in ids]
         # 母任務的規格還在 spec/<母任務> 上、沒合併進預設分支：子任務從預設分支開，讀不到它（腳手架 #172）。
         if spec_branch_ref(factory, parent):
             ids.append(f"母任務 #{parent} 的規格 PR（spec/{parent} 還沒合併）")
@@ -2474,12 +2497,21 @@ def write_deps(factory: Path, cwd: Path, repo: str, number: int):
         if not who:
             continue
         done = subprocess.run(["gh", "api", f"repos/{repo}/issues/{who}/dependencies/blocked_by",
-                               "--jq", "[.[] | {number, state}]"], cwd=factory, capture_output=True, text=True)
+                               "--jq", "[.[] | {number, state, repository_url}]"], cwd=factory, capture_output=True, text=True)
         if done.returncode != 0:
             rows.append(f"| #{who} 掛的 | 讀不到 | | |")
             continue
         for dep in json.loads(done.stdout or "[]"):
             n = dep.get("number")
+            other = other_repo(repo, dep.get("repository_url"))
+            if other:
+                # 別的 repo 的不查 PR：task/<編號> 是這個 repo 的分支（腳手架 #326）。
+                ref = f"{other}#{n}"
+                if ref not in seen:
+                    seen.add(ref)
+                    rows.append(f"| {ref}{by} | {dep.get('state')} | 別的 repo，不查 | "
+                                f"{'不適用，任務關了' if dep.get('state') == 'closed' else '不適用，等它關掉'} |")
+                continue
             if n in seen or n == number:
                 continue
             seen.add(n)
@@ -2791,6 +2823,42 @@ def gate_presets(factory: Path):
 
 def reviewed_label(factory: Path):
     return load_json(factory, GATES_FILE).get("reviewed_label") or "fac-gate-reviewed"
+
+
+def rerun_label(factory: Path):
+    return load_json(factory, GATES_FILE).get("rerun_label") or "fac-gate-rerun"
+
+
+def rerun_stuck(state, outcomes, key: str, sig: str) -> bool:
+    """標籤沒變而派工不會再派的那幾種：工人失敗、停下來、記成往前了卻沒變（腳手架 #326）。"""
+    last = outcomes.get(key) or {}
+    return state.get(key) == sig and last.get("signature") == sig \
+        and last.get("result") in ("failed", "stopped", "advanced")
+
+
+def rerun_home(state, outcomes, key: str):
+    """派工換成 fac-needs-decision 的那一筆，原本在哪個標籤（腳手架 #326）。不是派工換的回 None。
+
+    工人自己貼 fac-needs-decision 問廠主的不算：結果記的是往前了。那一種要的是回答，不是再跑一次。"""
+    last = outcomes.get(key) or {}
+    home = (last.get("signature") or "").split("|")[0]
+    if state.get(key) != STOPPED_LABEL or last.get("result") != "stopped":
+        return None
+    return home if home == NO_LABEL or home == SHIP_LABEL or DISPATCH.get(home, (None,))[0] else None
+
+
+def take_rerun(factory: Path, state, number: int, home=None) -> bool:
+    """用掉「重新派工」：先撕標籤，撕掉了才撤簽名。home 有給就順便從 fac-needs-decision 換回去。
+
+    順序不能反。先撤簽名而標籤撕不掉的話，工人又停下來時標籤還在，會自己一直重派。"""
+    add = [home] if home and home != NO_LABEL else []
+    remove = [rerun_label(factory)] + ([STOPPED_LABEL] if home else [])
+    if not edit_labels(factory, number, add=add, remove=remove):
+        return False
+    with WRITE_LOCK:
+        state.pop(str(number), None)
+        save_state(factory, state)
+    return True
 
 
 def parent_for_gates(factory: Path, number: int):
@@ -3297,8 +3365,8 @@ def guard_gate_labels(factory: Path, conf, number: int, before, prefix=""):
         if shift == "keep":
             print(f"{prefix}       工人跑的時候關卡標籤變了，沒有變鬆。留著，下一次重排照它")
             add, drop = set(), set()
-    if seen in now:
-        drop.add(seen)
+    # 工人跑的時候貼的重新派工也撕掉：不撕的話，工人停下來之前替自己貼一張就會再跑一次（腳手架 #326）。
+    drop |= {seen, rerun_label(factory)} & now
     if not add and not drop:
         return ""
     ok = edit_labels(factory, number, sorted(add), sorted(drop))
@@ -5035,6 +5103,16 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if code == "pr-missing" and action == "run":
                 # 以前只印，不留言。任務看起來有人在處理，其實沒有人會動它（腳手架 #273）。
                 autopilot_hold(factory, outcomes, number, note.split("。")[0], "派工找不到可以合併的 PR")
+        rerun = rerun_label(factory) in labels
+        home = rerun_home(state, outcomes, key) if rerun and label == STOPPED_LABEL else None
+        if home:
+            # 廠主按了重新派工，而這一筆是派工換成待裁決的（腳手架 #326）。換回原本那一站，下一次重排派它。
+            back = "拿掉待裁決" if home == NO_LABEL else f"換回 {home}"
+            if action == "run" and not take_rerun(factory, state, number, home):
+                say(number, label, "gh-unreadable", "不派工。廠主要重新派工，但換不了標籤。下一次重排再試")
+            else:
+                say(number, label, "label-restored", f"廠主要重新派工。{back}，下一次重排再派")
+            continue
         if skill is None:
             say(number, label, code or LABEL_CODES.get(label, "held"), f"不派工。{note}", cause)
             # 記下它停在這裡。等廠主處理完回到原本的標籤，簽名就不一樣，會再派一次。
@@ -5114,6 +5192,13 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                     + ("……" if len(gaps) > 4 else ""))
                 continue
         sig = f"{label}|{MERGED_MARK}" if ship else signature(label, spec) + kids
+        again = rerun and rerun_stuck(state, outcomes, key, sig)
+        if again and action == "run" and not take_rerun(factory, state, number):
+            say(number, label, "gh-unreadable", f"不派工。廠主要重新派工，但撕不掉標籤。下一次重排再試。{skill}")
+            continue
+        if again:
+            # 簽名撤掉了，往下照新的一次判：冷卻、位子、次數上限都照舊（腳手架 #326）。
+            print(f"#{number:<5} {label:22} 廠主要重新派工，再派同一站")
         if not synced and skill not in OWN_TREE and state.get(key) != sig:
             say(number, label, "main-diverged", f"不派工。主 checkout 跟 GitHub 分岔了，{skill} 會讀到舊檔")
             continue
@@ -5122,7 +5207,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if wait:
                 say(number, label, "limit-cooldown", f"不派工。等用量上限解除，還要約 {wait} 分鐘。{skill}")
                 continue
-        if state.get(key) == sig:
+        if state.get(key) == sig and not again:
             last = outcomes.get(key) or {}
             if last.get("signature") == sig and last.get("result") in ("failed", "stopped"):
                 word = "失敗了" if last["result"] == "failed" else "停下來了"
@@ -5232,6 +5317,9 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                     outcomes.setdefault(REVIEW_HOLD_KEY, {}).setdefault(key, {})["passed"] = remote_head(factory, number)
                     save_json(factory, OUTCOME_FILE, outcomes)
             edit_labels(factory, number, remove=[reviewed_label(factory)])
+        if rerun and not again:
+            # 本來就要派，用不到。留著的話，這一次停下來會自己重派一次。
+            edit_labels(factory, number, remove=[rerun_label(factory)])
         # 起工人之前先記，不是之後。起到一半掛掉也不會被派第二次 ——
         # 開 PR、貼評論、部署都有副作用。見 docs/factory.md 5.5.4。
         with WRITE_LOCK:
