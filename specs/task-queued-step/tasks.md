@@ -1,7 +1,7 @@
 # 實作任務 — task-queued-step
 
-- [ ] 1. B1 等待內容
-- [ ] 1.1 等待內容的純函式
+- [x] 1. B1 等待內容
+- [x] 1.1 等待內容的純函式
   - 新增 `src/web/task/stations/waitLine.ts` 與測試：`waitLine(task, view)` 回 `title`、`numbers`、`more`、`text`
   - `view.kind === "waiting"` 才是「等待中」，其他（含 null）是「待派工」
   - 沒有編號時 `text` 取 `waitReason(task)`
