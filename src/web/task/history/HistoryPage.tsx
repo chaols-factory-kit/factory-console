@@ -127,7 +127,7 @@ export function HistoryPage({
             <h3 className={css.day}>{g.label}</h3>
             <Box component="ul" className={css.list}>
               {g.items.map((e, i) => (
-                <HistoryRow key={`${e.at}-${e.source}-${i}`} number={number} entry={e} raw={raw} />
+                <HistoryRow key={`${e.at}-${e.source}-${i}`} number={number} entry={e} raw={raw} {...(history.response.runsDir !== undefined ? { runsDir: history.response.runsDir } : {})} />
               ))}
             </Box>
           </div>
