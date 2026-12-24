@@ -11,8 +11,9 @@
   - _Requirements: 1.2, 1.5, 1.6, 1.7, 4.2_
   - _Boundary: B1 動作文字_
 
-- [ ] 2. B4 預覽情境
-- [ ] 2.1 在預覽造出新版要錄的幾種輪
+- [x] 2. B4 預覽情境
+- [x] 2.1 在預覽造出新版要錄的幾種輪
+  - _偏離原計畫：規格寫「改 seed 的輪資料（`seed-traces.ts`）」，實際沒有這個檔案，輪的資料在 `seed/run-logs/index.json`、`seed/run-records/`、`seed/issues.json`、`seed/dispatch-running.json`，測試放新檔 `src/server/runs/seed-run-log.test.ts`。另外「讀不到」的輪原本造不出來（單輪只會是 no-record），在 `run-record-seed.ts` 加了預覽專用的 `docker.json` 欄位 `unreadable`。_
   - 改 seed 的輪資料（先 grep `src/server/seed-traces.ts` 與它的測試確認實際檔案）：加做完含失敗與被擋且超過 12 個動作的一輪、工人剛起來沒有動作的一輪、讀不到的一輪、沒有存紀錄的一輪、跑著而最後一個動作是進行中的一輪
   - 改 `.factory/contract.json` 的 `preview.scenarios`：每一種各登記一條，`name`、`how`、`from` 寫 `specs/task-run-log/`（任務內文寫明這句，實作站才准改那一份）
   - 可觀察完成狀態：seed 測試斷言五種輪各存在，形狀分別是（26 個動作、含 1 個 `failed`、1 個 `blocked`、有 `summary`、`model`、`total`）、（`alive: "running"` 且沒有動作）、（unreadable）、（no-record）、（`alive: "running"` 且最後一個動作 `pending`）；`contract.json` 是合法 JSON，`preview.scenarios` 有五條 `from` 為 `specs/task-run-log/`；`npm test` 與 `npm run seed:verify` 綠

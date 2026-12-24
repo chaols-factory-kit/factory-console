@@ -28,6 +28,19 @@
   "2393": [
     { "file": "20261204-115600-fac-verify-2393", "station": "驗證", "started_at": "2026-12-04T11:56:00.000Z", "result": null, "log": "none" }
   ],
+  "9701": [
+    { "file": "20261204-100000-fac-implement-9701", "station": "實作", "started_at": "2026-12-04T10:00:00.000Z", "result": "success", "log": "saved" }
+  ],
+  "9702": [
+    { "file": "20261204-115800-fac-implement-9702", "station": "實作", "started_at": "2026-12-04T11:58:00.000Z", "result": null, "log": "none" }
+  ],
+  "9703": [
+    { "file": "20261204-110000-fac-implement-9703", "station": "實作", "started_at": "2026-12-04T11:00:00.000Z", "result": "failure", "log": "unreadable" },
+    { "file": "20261204-113000-fac-implement-9703", "station": "實作", "started_at": "2026-12-04T11:30:00.000Z", "result": "failure", "log": "none" }
+  ],
+  "9704": [
+    { "file": "20261204-115700-fac-implement-9704", "station": "實作", "started_at": "2026-12-04T11:57:00.000Z", "result": null, "log": "none" }
+  ],
   "2470": [
     { "file": "20261201-094000-fac-implement-2470", "station": "實作", "started_at": "2026-12-01T09:40:00.000Z", "result": "success", "log": "none" },
     { "file": "20261202-093000-fac-implement-2470", "station": "實作", "started_at": "2026-12-02T09:30:00.000Z", "result": "success", "log": "none" }
