@@ -41,8 +41,9 @@
   - _Requirements: 5.1_
   - _Boundary: B3 骨架_
 
-- [ ] 5. B5 接線
-- [ ] 5.1 各站與 run 段頁換用新版
+- [x] 5. B5 接線
+- [x] 5.1 各站與 run 段頁換用新版
+  - _偏離原計畫：規格沒列，但拿掉 `RUNNING_LOG_FALLBACK_AT` 等常數後，只量測它們的 `runningLog.cost.test.tsx` 與 `runningLog.test.ts` 失去對象，一併刪掉。`Spec.live.test.tsx` 的三條舊斷言（讀取中文字、還沒有動作、只列最近的）對新版會紅，照新版改。`WritingLog` 不再用 `pickLog`，`liveLog.ts` 留著沒動。`RunView` 的舊總覽表（結果、開始、跑多久）拿掉，由 `RunCalls` 的一行總覽取代。_
   - 改 `StationRunningLog.tsx`、`Triage.tsx`（`Running`、`DoneRun`）、`SpecSteps.tsx`（`WritingLog`、`DoneRun`）、`DoneRun.tsx`、`RunView.tsx`：拿掉重複標題與「工具呼叫」，`RunCalls` 傳 `record`，讀取中換成 `RunLogSkeleton`，讀不到寫紅字原因，沒存寫「這一輪沒有存執行紀錄」
   - 改 `runningLog.ts`：拿掉 300 個動作的退回線與沒人引用的量測常數，留 `RECENT_CALLS`
   - 改測試：`StationRunningLog.test.tsx`、`StationRunningLog.budget.test.tsx`（改成數 fetch 次數為零新增、300 個動作畫的列不超過 12）、`RunView.test.tsx`、`stations.test.tsx`
