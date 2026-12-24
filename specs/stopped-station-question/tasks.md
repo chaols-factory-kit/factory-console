@@ -1,7 +1,7 @@
 # 實作任務 — stopped-station-question
 
-- [ ] 1. B1 挑問題
-- [ ] 1.1 讓挑問題認得停下來的站，並取最後輸出
+- [x] 1. B1 挑問題
+- [x] 1.1 讓挑問題認得停下來的站，並取最後輸出
   - `src/web/actions/decision.ts`：新增 `askedStation(task)` 與 `lastOutput(body)`
   - `pickSource`：`askedStation` 是站名時，只看那一站的留言，挑時間最晚、站名註記是 `dispatch` 的那一則，不要求有標題；沒有就回 null。`askedStation` 是 null 時照舊
   - `parseDecision`：`askedStation` 不是 null 而留言沒有「要廠主決定」標題時，`question` 取 `lastOutput`，沒有就取站名註記之後第一個非空行
