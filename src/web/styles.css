@@ -5509,6 +5509,16 @@ svg.tabler-icon {
   width: 9em;
   min-height: 44px;
 }
+.review-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.verify-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .triage-scene {
   line-height: inherit;
 }

@@ -66,6 +66,7 @@ export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; o
     <div className="merge">
       {pull.ci === "none" ? <p className="no-ci">沒有 CI</p> : null}
       <ActionButton
+        decide
         primary
         label={`合併 PR #${pull.number}`}
         doneLabel={`已送出合併 PR #${pull.number}`}
