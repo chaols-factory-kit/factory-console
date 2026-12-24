@@ -61,7 +61,7 @@ description: 上線站。確認三個關卡都過了，然後觸發部署。它�
 gh pr view task/<任務編號> --json number,state,mergedAt,mergeCommit,headRefOid,statusCheckRollup
 ```
 
-這一行就拿得到前三個確認要的東西：合併了沒、什麼時候合併、CI 的顏色。證據貼上的時間在 PR 的留言裡，用 `gh pr view <PR> --comments` 讀。
+這一行就拿得到前三個確認要的東西：合併了沒、什麼時候合併、CI 的顏色。證據貼上的時間在 PR 的留言裡，用 `gh pr view <PR> --json comments` 讀。**不要再加 `--comments`**：它跟 `--json` 一起用，`gh` 直接拒絕（腳手架 #324）。
 
 **找不到就停下來回報。** 不要從 `git log` 的合併 commit 反推，那靠的是 commit 訊息的寫法，有時對、有時不對（腳手架 #84）。
 
