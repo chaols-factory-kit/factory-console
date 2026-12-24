@@ -2,8 +2,8 @@
 
 順序：1 與 2 可並行 → 3（等 1）→ 4（等 1、2、3）→ 5（等 2、4）→ 6（等 4、5）。
 
-- [ ] 1. B1 server 時間
-- [ ] 1.1 `RunCall` 多帶開始時間與花多久
+- [x] 1. B1 server 時間
+- [x] 1.1 `RunCall` 多帶開始時間與花多久
   - `src/shared/run-record.ts` 的 `RunCall` 加 `started_at_ms`、`duration_ms`，兩個都是 `number | null`，必填
   - `src/server/runs/run-record.ts` 在 `build()` 既有的事件迴圈裡算：`tool_use` 的 `t` 乘 1000 四捨五入；`tool_result` 的 `t` 減 `tool_use` 的 `t`，下限 0；同一個 id 的第二個 `tool_result` 不覆寫；讀不到是 `null`
   - 全部 `RunCall` 的 fixture 補兩個欄位（以型別檢查找出）：`run-record.test.ts`、`RunView.test.tsx`、`RunCalls.test.tsx`、`callText.test.ts`、`RunRail.running.test.tsx`
@@ -11,8 +11,8 @@
   - _Requirements: 8.4, 8.5_
   - _Boundary: B1 server 時間_
 
-- [ ] 2. B2 動作文字
-- [ ] 2.1 `callCost.ts` 與寫檔檔名
+- [x] 2. B2 動作文字
+- [x] 2.1 `callCost.ts` 與寫檔檔名
   - 新增 `src/web/task/run/callCost.ts`：`formatClock`、`formatDuration`、`formatCostShort`、`isSlow`、`isCostly`、`rowCosts`、`tokenLine`、`splitFeedback`，規則照 design 第 6 節 B2 的表；慢與貴的門檻寫成兩個具名常數
   - `callText.ts` 的 `describeCall`：`Read`、`Edit`、`Write` 的 `input` 被截短而解析失敗時，用規則式撈 `"file_path":"…"` 的第一個字串，撈不到才用 `raw`
   - 可觀察完成狀態：`callCost.test.ts` 斷言 `formatDuration` 的 `<1s`、`33s`、`1m8s`、`2m0s`、進行中、`null`；`formatCostShort` 的 `~$0.04`、`<$0.01`、`null`；`isSlow` 在 59999 為假、60000 為真；`isCostly` 在 `$0.055` 為真、`$0.054` 為假；`rowCosts` 只放在每個 step 的第一個動作；`tokenLine` 的讀是 input 加 cache_creation、不含 cache_read、單一動作不寫合計、tokens 為 `null` 回 `null`；`splitFeedback` 去掉「工廠回饋」那一節、沒有時原樣回傳。`callText.test.ts` 斷言被截短的寫檔顯示檔名

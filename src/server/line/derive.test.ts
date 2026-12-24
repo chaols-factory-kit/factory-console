@@ -214,6 +214,10 @@ describe("一定畫的路：每一條至少一筆合成 timeline", () => {
     expect(edgeCount(line, "分辨", "實作")).toBe(1);
     expect(line.stations.find((s) => s.station === "規格")?.visited).toBe(false);
     expect(line.stations.find((s) => s.station === "規格")?.not_visited_note).toMatch(/跳過/);
+    const notes = line.stations.flatMap((s) => (s.not_visited_note ? [s.not_visited_note] : [])).join("\n");
+    expect(notes).not.toMatch(/簡單|複雜/);
+    expect(notes).toContain("直接實作");
+    expect(notes).toContain("先寫規格");
   });
 
   it("停靠：分辨→三個停靠點", () => {

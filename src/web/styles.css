@@ -6220,3 +6220,38 @@ svg.tabler-icon {
     background: #e5dbff;
   }
 }
+
+/* 三種標籤（等級、類型、路線）的樣式。只用現有變數，不寫色碼。這一段要放在檔案最後。 */
+.tag-group {
+  white-space: nowrap;
+}
+.tag-note {
+  margin-left: 4px;
+}
+.tag-sev {
+  border-color: var(--tag-sev-bg, transparent);
+  background: var(--tag-sev-bg, transparent);
+  color: var(--tag-sev-fg, var(--sev-sub));
+}
+.tag-sev[data-sev="normal"] {
+  --tag-sev-bg: transparent;
+  border-color: var(--sev-sub);
+  color: var(--sev-sub);
+}
+.tag-sev[data-sev="notice"] {
+  --tag-sev-bg: var(--sev-s1);
+  --tag-sev-fg: var(--mantine-color-black);
+}
+.tag-sev[data-sev="important"] {
+  --tag-sev-bg: var(--sev-s2);
+  --tag-sev-fg: var(--mantine-color-black);
+}
+.tag-sev[data-sev="major"] {
+  --tag-sev-bg: var(--sev-s3);
+  --tag-sev-fg: var(--sev-s3-on);
+}
+.tag-sev[data-sev="none"] {
+  border-style: dashed;
+  border-color: var(--sev-sub);
+  color: var(--sev-sub);
+}

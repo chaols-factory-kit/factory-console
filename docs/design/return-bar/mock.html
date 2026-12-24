@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>退回的按鈕列</title><style>
+*{box-sizing:border-box}body{margin:0 auto;padding:20px 16px;max-width:820px;font:15px/1.6 "Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;color:#1a1b1e;background:#fff}
+button,textarea,input{font:inherit}[hidden]{display:none!important}
+.ctl{background:#f8f9fa;border-radius:8px;padding:12px 14px;margin-bottom:20px;font-size:14px}
+.ctl>div{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0}.ctl b{width:3em}.ctl label{cursor:pointer}
+.col{border:1px solid #ced4da;border-radius:6px;padding:16px 16px 16px 48px;position:relative}
+h1{font-size:18px;margin:0 0 6px}.col p{margin:0 0 12px}
+.s{cursor:pointer;border-radius:3px;border:0;background:none;padding:0 2px;text-align:left;color:inherit}.s:hover{background:#f1f3f5}.s[aria-pressed=true]{background:#fff3bf}.s:focus-visible{outline:2px solid #7048e8}
+.tip{color:#5c636a;font-size:13px}textarea.low{min-height:42px;height:42px;overflow:hidden}
+.stick #bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #ced4da;margin:0 -16px -16px -48px;padding:12px 16px 12px 48px}
+@media(max-width:500px){.stick #bar{margin-left:-16px;padding-left:16px}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.b{font-weight:600;font-size:13.5px;min-width:9em;height:44px;padding:7px 14px;border-radius:8px;border:1px solid #ced4da;background:#fff;color:#1a1b1e;cursor:pointer}
+.b.p{background:#7048e8;color:#fff;border-color:transparent}.b.t{border-color:transparent;min-width:0}
+.b:disabled{background:#f1f3f5;color:#868e96;border-color:transparent;cursor:not-allowed}
+.b:focus-visible{outline:2px solid #7048e8;outline-offset:2px}
+.lab{display:block;font-weight:600;font-size:14px}.hint{color:#5c636a;font-size:13px;margin-bottom:6px}
+textarea{display:block;width:100%;min-height:88px;border:1px solid #ced4da;border-radius:8px;padding:9px 12px;margin-bottom:10px;resize:vertical}
+textarea:focus{outline:none;border-color:#7048e8}
+.note{font-size:14px;margin-top:8px}.err{color:#c92a2a}
+.over{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;border-radius:8px;padding:18px;width:100%;max-width:520px}
+.log{color:#5c636a;font-size:14px;margin-top:14px}
+@media(max-width:500px){.col{padding-left:16px}}
+</style></head><body>
+<div class="ctl" id="ctl">
+<div><b>哪站</b><label><input type="radio" name="s" value="verify" checked> 驗證</label><label><input type="radio" name="s" value="review"> 審查</label><label><input type="radio" name="s" value="spec"> 規格</label></div>
+<div><b>情境</b><label><input type="checkbox" id="fail"> 送出會失敗</label><button type="button" id="reset">從頭來</button></div>
+</div>
+<div class="col"><h1 id="title"></h1><p class="tip">點一句話就加上標註，再點一次刪掉（真的產品是選字）。</p><div id="doc"></div><div id="bar"></div></div>
+<div class="log" id="log" role="status"></div>
+<script>
+const ST={verify:{t:"證據",d:"這是合成的證據內容。",ok:"合併 PR #203",done:"PR #203 已送去合併。",verb:"合併",to:"實作站"},
+review:{t:"風險說明",d:"這是合成的風險說明。",ok:"看過了",done:"已標成看過了，往驗證站走。",verb:"看過了",to:"實作站"},
+spec:{t:"需求",d:"這是合成的規格內容。",ok:"核准",done:"需求與畫面已核准。",verb:"核准",to:"規格站"}};
+const $=i=>document.getElementById(i),pick=n=>document.querySelector(`[name=${n}]:checked`).value;
+const LINES={verify:["設計的十二節標題都顯示中文。","任務底下的標記還是英文。","手機版沒有錄到。","目錄的字跟標題一致。","對照表沒有的標題照原樣。","兩次比對一致。","錄影在附件。","資安檢查通過。","預覽有起來，初始資料重置成功。","沒看到的：很窄的視窗。","這一站不判定。","要不要合併由你決定。"],review:["這次只改顯示用的字。","沒有新增依賴。","測試只測了函式，沒測畫面。","沒有碰到權限。","沒有碰到資料遷移。","沒有刪測試。","範圍照任務寫的。","沒有動規格檔案。","好撤銷，小範圍。","執行成本沒有變。","看一眼第三點就好。"],spec:["一打開就看得到標題是中文。","編號要留著。","對照表沒有的標題照原樣。","目錄跟標題一致。","手機版也一樣。","檔案內容不變。","舊的規格也適用。","不做語系切換。","不改範本。","測試要渲染畫面。"]};
+let undo=null,marks=new Set(),tall=false,open=false,text="",sent=null,err=false;
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
+const btn=(l,c,f,dis)=>{const b=mk("button","b "+c,l);b.type="button";b.disabled=!!dis;b.onclick=f;return b};
+function draw(focus){
+ const v="B",k=pick("s"),s=ST[k],ann=marks.size,bar=$("bar");
+ $("title").textContent=s.t;document.querySelector(".col").classList.add("stick");
+ $("doc").replaceChildren(...LINES[k].map((t,i)=>{const q=mk("p"),x=mk("button","s",t);x.type="button";x.setAttribute("aria-pressed",marks.has(i));x.disabled=!!sent;
+  x.onclick=()=>{undo=null;marks.has(i)?marks.delete(i):marks.add(i);
+   if(v==="B"){if(marks.size)open=true;else{open=!!text.trim();if(!open)tall=false}}
+   draw();$("doc").querySelectorAll(".s")[i].focus({preventScroll:true})};q.append(x);return q}));
+ bar.replaceChildren();
+ if(sent){const b=btn("✓ "+(sent==="ok"?"已送出":"已退回"),"",()=>{},true);const r=mk("div","row");r.append(b);bar.append(r);
+  $("log").textContent=sent==="ok"?s.done:`已回到${s.to}。工人會讀到：「${text.trim()||"（只有標註）"}」${ann?`，加上 ${ann} 個標註`:""}`;return}
+ $("log").textContent="";
+ const ok=()=>btn(s.ok,"p",()=>{sent="ok";draw()},ann);
+ const form=()=>{const f=mk("div");const l=mk("label","lab","退回原因");l.htmlFor="why";f.append(l);
+  const hi=mk("div","hint",`送出後回到${s.to}，工人照這段話改。`);if(v!=="A")f.append(hi);
+  const ta=mk("textarea");ta.id="why";ta.value=text;if(v!=="A")ta.placeholder=ann?"可以不填，標註就是理由":"哪裡不對、要改成怎樣";if(v==="B"&&!tall&&!text&&!focus){ta.className="low";hi.hidden=true}ta.onfocus=()=>{tall=true;ta.className="";hi.hidden=false};f.append(ta);
+  const go=btn("送出退回"+(ann?`（帶 ${ann} 個標註）`:""),"p",()=>{if($("fail").checked){err=true;draw()}else{sent="back";open=false;draw()}},!text.trim()&&!ann);
+  ta.oninput=()=>{text=ta.value;go.disabled=!text.trim()&&!ann};
+  const r=mk("div","row");if(v==="A")r.append(ok());r.append(go);
+  if(v==="B"&&ann)r.append(btn("清空標註","t",()=>{undo=marks;marks=new Set();open=false;tall=false;err=false;draw()}));else if(v!=="A")r.append(btn("取消","t",()=>{open=false;tall=false;err=false;draw()}));f.append(r);
+  if(err)f.append(mk("div","note err","沒有送出：連不到 GitHub。字還在，可以再按一次。"));return f};
+ const normal=()=>{const r=mk("div","row");r.append(ok(),btn("退回","",()=>{undo=null;open=true;draw(true)}));return r};
+ if(open&&v!=="C")bar.append(form());
+ else{bar.append(normal());if(open){const o=mk("div","over"),m=mk("div","modal");m.setAttribute("role","dialog");m.setAttribute("aria-label","退回");m.append(form());o.append(m);bar.append(o)}}
+ if(ann&&(!open||v==="A"))bar.append(mk("div","note",`有 ${ann} 個標註，不能${s.verb}。先退回，或刪掉標註。`));
+ if(undo&&!sent){const u=mk("div","row note");u.setAttribute("role","status");u.append(mk("span","tip",`已清空 ${undo.size} 個標註`),btn("復原","t",()=>{marks=undo;undo=null;open=true;draw()}));bar.append(u)}
+ if(focus)$("why").focus();
+}
+const reset=()=>{open=false;text="";undo=null;marks=new Set();tall=false;sent=null;err=false;draw()};
+document.querySelectorAll("[name=s]").forEach(e=>e.onchange=reset);
+$("fail").onchange=()=>{err=false;draw()};$("reset").onclick=reset;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&open&&false){open=false;err=false;draw()}});
+draw();
+</script></body></html>

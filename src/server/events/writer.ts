@@ -1,4 +1,4 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十五個（加了 removeStatusLabel，rerun-dispatch 第 1 塊）。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共十五個（加了 addRerunLabel，rerun-all-stations 第 1 塊，取代 removeStatusLabel）。表外的不送。
 // 十四個是加了 setTaskBody（triage-middle-states 第 2 塊，「開始」改內文）。stripParkedLine 只處理字串，不送事件。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
 // 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
@@ -157,22 +157,26 @@ export function swapStatusLabel(ctx: EventContext, a: SwapArgs & { remove: strin
   return swapLabel(ctx, STATUS_LABELS, a);
 }
 
-// 2a. 只撕一個狀態標籤，不貼任何標籤，不動別的標籤與內文（rerun-dispatch 第 1 塊）。
-// 送出前重讀：現在的狀態標籤要跟畫面看到的一樣，而且 remove 要在裡面。
-export async function removeStatusLabel(
-  ctx: EventContext,
-  a: { issue: number; seen: string[]; remove: string },
-): Promise<EventResult> {
-  if (!STATUS_LABELS.includes(a.remove)) return { ok: false, error: `不認得的標籤：${a.remove}` };
-  if (!a.seen.includes(a.remove)) return { ok: false, error: STALE };
+// 2a. 重新派工：只貼 gates.json 的 rerun_label，不撕任何標籤，不動內文（rerun-all-stations 第 1 塊）。
+// 名稱只從預設分支的 gates.json 讀，讀不到、不是非空字串就失敗，不猜。一次只讀一次檔、一次任務。
+// 送出前重讀：已關掉、狀態標籤跟 seen 不同、已經帶著 rerun 標籤，都不貼。
+export async function addRerunLabel(ctx: EventContext, a: { issue: number; seen: string[] }): Promise<EventResult> {
+  if (!ctx.reader.readDefaultBranchFile) return { ok: false, error: "這個讀取來源讀不了 gates.json，不送" };
+  let label: unknown;
+  try {
+    const g = await ctx.reader.readDefaultBranchFile(GATES_JSON);
+    label = (JSON.parse(g.content) as { rerun_label?: unknown } | null)?.rerun_label;
+  } catch (e) {
+    return { ok: false, error: `讀不到或讀不懂 gates.json，不送：${e instanceof Error ? e.message : String(e)}` };
+  }
+  if (typeof label !== "string" || label === "") return { ok: false, error: "gates.json 沒有 rerun_label，不送" };
   try {
     const now = await issueNow(ctx, a.issue);
+    if (now.state !== "open") return { ok: false, error: `任務 #${a.issue} 已經關掉，不重新派工` };
     const status = now.labels.filter((l) => STATUS_LABELS.includes(l));
     if ([...status].sort().join("\n") !== [...a.seen].sort().join("\n")) return { ok: false, error: STALE };
-    await ctx.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}", {
-      issue_number: a.issue,
-      name: a.remove,
-    });
+    if (now.labels.includes(label)) return { ok: false, error: "已經按過，等派工再派" };
+    await ctx.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", { issue_number: a.issue, labels: [label] });
     return { ok: true };
   } catch (e) {
     return failure(e);
