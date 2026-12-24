@@ -1,0 +1,248 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>任務頁：待決定精簡</title><style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 Inter,"Noto Sans CJK TC",sans-serif;background:#f7f8fa;color:#1a1b1e}
+:root{--bg:#fff;--fg:#1a1b1e;--dim:#6b737c;--faint:#9aa1a9;--line:#e3e6ea;--chip:#f1f3f5;--p:#7048e8;--pbg:#f3efff;--b:#228be6;--r:#c92a2a;--rbg:#fff0f0;--g:#2f9e44;--gbg:#e6f6ea;--y:#b7791f;--ybg:#fff7e0}
+a{color:var(--p);text-decoration:none}
+code{font:12.5px ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+/* 頂列（照現在） */
+.top{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:12px}
+.top b{font-size:20px}.nav{display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:12px;margin:0 auto}
+.nav span{padding:6px 14px;border-radius:9px;color:var(--dim);font-size:16px}.nav .on{background:#fff;color:var(--fg);font-weight:600}
+.upd{font-size:12px;color:var(--faint)}.ib{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;font-size:13px}.act{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:18px;padding:6px 14px;font-weight:600}
+/* 麵包屑與標題（照現在） */
+.head{padding:16px 16px 10px}
+.crumb{font-size:15px}.crumb a{color:#1c3faa;text-decoration:underline}
+.title{font-size:18px;margin-top:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.num{font-size:12px;padding:0 6px;border-radius:5px;background:var(--chip);color:var(--dim)}.num.on{background:var(--pbg);color:var(--p)}
+.ptitle{color:var(--dim)}.sep{color:var(--faint)}
+.cols{display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:16px;padding:0 16px 40px;align-items:start}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:10px}
+/* 左欄（照現在，字改） */
+.steps{padding:10px 8px}
+.st{display:flex;gap:10px;padding:8px 10px;border-radius:8px;position:relative}
+.st .d{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;color:#fff;z-index:1}
+.st .d.ok{background:#40c057}.st .d.now{background:#fff;border:2px solid #fab005;color:#fab005}.st .d.wait{background:#fff;border:2px dashed var(--faint);color:var(--dim)}.st .d.off{background:#fff;border:2px solid var(--line)}
+.st .k{font-size:16px}.st .s{font-size:12px;color:var(--dim)}
+.st.on{background:#ece5ff}.st.on .k{font-weight:600}.st.muted .k{color:var(--faint)}
+.follow{border-top:1px solid var(--line);margin:8px 4px 0;padding:12px 10px 4px;font-size:13px;color:var(--dim)}.follow i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#74c0fc;margin-right:8px}
+/* 中欄 */
+.mid{padding:16px 18px;position:relative}
+.toc{position:absolute;top:12px;right:12px;width:32px;height:32px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--dim);opacity:.7;font-size:14px}
+.who{font-size:12.5px;color:var(--dim)}
+.lead{border-left:4px solid var(--y);padding:2px 40px 2px 14px}
+.lead h1{font-size:18px;font-weight:600;margin:2px 0 4px}
+.lead p{margin:0}
+.sec{margin-top:18px}
+.sec>h3{font-size:12.5px;font-weight:600;color:var(--dim);margin:0 0 6px}
+.sec>h3 .hint{font-weight:400;color:var(--faint);margin-left:8px}
+.byc{border:1px dashed var(--line);border-radius:10px;padding:10px 14px 12px;margin-top:14px}
+.byc>.tag{font-size:11.5px;color:var(--faint)}
+.ev{list-style:none;margin:0;padding:0}
+.ev>li{display:grid;grid-template-columns:46px 14px 1fr;gap:8px;align-items:start;padding:3px 0}
+.ev .t{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;padding-top:1px}
+.ev .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--faint)}
+.ev .dot.r{background:var(--r)}.ev .dot.y{background:var(--y)}.ev .dot.g{background:var(--g)}
+.l,.one{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.one{padding:3px 0}
+.w{color:var(--dim);font-size:12.5px}
+.car{display:inline-block;width:6px;height:6px;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(-45deg);margin:0 4px 2px 0}
+.car.o{transform:rotate(45deg)}
+.src{font-size:11.5px;padding:0 6px;border-radius:5px;white-space:nowrap}
+.src.gh{color:var(--p);background:var(--pbg)}.src.loc{color:var(--y);background:var(--ybg)}
+.raw{list-style:none;margin:6px 0 4px;padding:6px 10px;background:var(--chip);border-radius:8px}
+.raw li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:2px 0;font-size:13px}
+.raw .rt{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.raw li.pick{display:block}.pick .row1{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.cmd{display:flex;align-items:center;gap:8px;background:#1a1b1e;color:#e9ecef;border-radius:7px;padding:6px 10px;margin:4px 0 2px}
+.cmd .lab{font-size:11.5px;color:#adb5bd;white-space:nowrap}.cmd .sh{background:none;border:0;color:#e9ecef;font-size:12px;flex:1;min-width:0;overflow-wrap:anywhere}
+.cmd .cp{font-size:12px;border:1px solid #495057;border-radius:5px;padding:1px 8px;white-space:nowrap}
+.gap{font-size:12px;color:var(--dim)}
+.says{margin-top:14px;padding:8px 12px;background:var(--chip);border-radius:8px}
+.says b{font-weight:600;font-size:12.5px;color:var(--dim);margin-right:6px}
+.ask h2{font-size:15.5px;font-weight:600;margin:18px 0 8px}
+.ask h2 .w{font-weight:400;margin-left:8px}
+.opt{display:grid;grid-template-columns:20px 1fr;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px}
+.opt .rd{width:16px;height:16px;border-radius:50%;border:2px solid var(--faint);margin-top:3px}
+.opt.sel{border-color:var(--p);background:var(--pbg)}.opt.sel .rd{border:5px solid var(--p)}
+.opt .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.opt .h b{font-weight:600}.opt .eff{font-size:13px;color:var(--dim);margin-top:2px}
+.rec{font-size:11.5px;padding:0 7px;border-radius:6px;background:var(--gbg);color:var(--g);font-weight:600}
+.note{width:100%;min-height:56px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--faint);margin-top:4px}
+.bar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 18px;font-weight:600;font-size:13.5px}
+.btn.pri{background:var(--p);border-color:var(--p);color:#fff}.btn.sm{padding:4px 12px;font-size:12.5px;font-weight:500}
+.bar .after{font-size:12.5px;color:var(--dim)}
+.minor{display:flex;gap:6px;margin-top:8px}
+hr.div{border:0;border-top:1px dashed var(--line);margin:20px 0 12px}
+/* 輪（照現在） */
+.round{font-size:13px;color:var(--dim);margin:8px 0 2px}
+.rs{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:7px 0}
+.rs .c{width:24px;height:24px;border-radius:50%;border:2px solid var(--b);color:var(--b);display:grid;place-items:center;font-size:12px}
+.rs .c.f{background:var(--b);color:#fff}
+.rs .n{font-size:17px;font-weight:600}.rs .m{font-size:12.5px;color:var(--dim)}
+.rsd{margin:0 0 6px 38px}
+.rsd .pl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-block;padding:1px 9px;border-radius:7px;background:var(--chip);font-size:13px;white-space:nowrap}
+.chip.r{background:var(--rbg);color:var(--r)}
+.rsd p{margin:6px 0}
+.dashed{border-top:1px dashed var(--line);margin:6px 0}
+/* 右欄（照現在） */
+.rail{padding:14px 12px}
+.rail h4{font-size:12px;color:var(--dim);font-weight:600;margin:0 0 8px}
+.row{display:grid;grid-template-columns:72px 1fr;align-items:center;padding:5px 0;font-size:13px}
+.row .k{color:var(--dim)}.q{display:inline-grid;place-items:center;width:14px;height:14px;border:1px solid var(--faint);border-radius:50%;font-size:9px;color:var(--faint);margin-left:6px}
+.mono{font:12.5px ui-monospace,Menlo,monospace;color:var(--dim)}
+.alert{background:var(--rbg);border-left:3px solid var(--r);padding:8px 10px;margin:8px 0;font-size:13px}.alert b{font-weight:600}.alert a{display:block;font-size:12.5px;margin-top:2px}
+.rail hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.hl{border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;justify-content:space-between}.hl span{color:var(--dim);font-size:12.5px}
+.last{font-size:12px;color:var(--dim);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 完整歷史 */
+.frame{margin:8px 16px 40px}
+.frame>.cap{font-size:13px;color:var(--dim);font-weight:600;margin:0 0 6px}
+.hist{padding:18px 24px;width:900px}
+.hist h2{font-size:16px;font-weight:600;margin:0 0 2px}.hist .sub{font-size:12.5px;color:var(--dim);margin-bottom:12px}
+.day{font-size:12px;color:var(--faint);margin:8px 0 4px}
+.ev.slice{background:var(--ybg);border-radius:8px;margin:2px -8px;padding:2px 8px}
+.legend2{font-size:12.5px;color:var(--dim);margin-top:12px;display:flex;gap:14px;flex-wrap:wrap}
+</style>
+<body>
+<div class="top"><b>Factory Console</b><div class="nav"><span class="on">產線</span><span>已完成</span><span>更新日誌</span><span>前情知識</span><span>用量</span></div><span class="upd">5 秒前更新</span><span class="ib"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span class="act"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> 動作</span><span class="ib"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="ib">CF</span></div>
+
+<div class="head">
+  <div class="crumb"><a>產線</a> / #2623</div>
+  <div class="title"><span class="num">2614</span><span class="ptitle">動作按鈕統一：按下去就可以離開，結果出現在右上角</span><span class="sep">/</span><span class="num on">2623</span><span>F2. 手機的按鈕換過去</span><a class="src gh">GitHub ↗</a></div>
+</div>
+
+<div class="cols">
+  <!-- 左欄 -->
+  <div class="panel steps">
+    <div class="st"><span class="d ok">✓</span><div><div class="k">內文</div></div></div>
+    <div class="st on"><span class="d now">●</span><div><div class="k">實作</div><div class="s">第 2 輪，待裁決</div></div></div>
+    <div class="st"><span class="d ok">✓</span><div><div class="k">審查</div><div class="s">完成</div></div></div>
+    <div class="st"><span class="d wait"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><div class="k">驗證</div><div class="s">證據已收回</div></div></div>
+    <div class="st muted"><span class="d off"></span><div><div class="k">上線</div></div></div>
+    <div class="follow"><i></i>跟隨中</div>
+  </div>
+
+  <!-- 中欄 -->
+  <div class="panel mid">
+    <span class="toc" title="目錄"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/><path d="M9 6h11M9 12h11M9 18h11"/></svg></span>
+
+    <!-- A 工人的問題：全文照原樣、照原順序 -->
+    <div class="who">實作站停下 · 派工 12-24 04:29 貼上 · 等了 6 小時</div>
+    <div class="lead">
+      <h1>CI 紅了一條測試，工人說跟這筆任務無關，停下來問你怎麼往下走</h1>
+      <p>要讓 CI 變綠只能動那條測試：刪掉或放寬門檻不准，改穩又超出這一輪的範圍。</p>
+    </div>
+
+    <!-- B 控制台從紀錄整理：不是工人寫的 -->
+    <div class="byc">
+      <div class="tag">控制台從紀錄整理</div>
+      <div class="sec" style="margin-top:6px">
+        <h3>經過<span class="hint">完整歷史的 04:21–04:29 那一段</span></h3>
+        <ul class="ev">
+          <li><span class="t">04:21</span><span class="dot r"></span><div class="l"><span class="car"></span>PR #2633 的 CI 紅了：<code>factory-checks</code><span class="src gh">CI ↗</span></div></li>
+          <li><span class="t">04:27</span><span class="dot g"></span><div class="l"><span class="car"></span>驗證站貼了證據<span class="src gh">PR ↗</span></div></li>
+          <li><span class="t">04:27</span><span class="dot y"></span><div><div class="l"><span class="car o"></span>派工看到 CI 紅，自動退回實作<span class="w">autopilot</span></div>
+            <ul class="raw">
+              <li><span class="rt">04:27:37</span>標籤 <code>fac-evidence</code> 換成 <code>fac-ready</code><span class="src gh">任務 ↗</span></li>
+              <li><span class="rt">04:27:39</span>派工留言「autopilot 退回實作：PR #2633 的 CI 紅了」<span class="src gh">任務 ↗</span></li>
+            </ul></div></li>
+          <li><span class="t">04:28</span><span class="dot"></span><div class="l"><span class="car"></span>實作站第 2 輪跑了 22 秒，沒有新的 commit<span class="src loc">本機紀錄</span></div></li>
+          <li><span class="t">04:29</span><span class="dot y"></span><div class="l"><span class="car"></span>換成待裁決，派工不再派<span class="src gh">任務 ↗</span></div></li>
+        </ul>
+      </div>
+      <div class="sec">
+        <h3>紅的那一條</h3>
+        <div class="one"><span class="car"></span>616 個測試檔只有 <code>renderCost.test.ts</code> 紅<span class="src gh">CI ↗</span><span class="src gh">測試檔 ↗</span></div>
+        <div class="one"><span class="car"></span>PR 改的 15 個檔案沒有它量的 <code>renderCost.ts</code><span class="src gh">PR ↗</span></div>
+        <div class="one"><span class="car"></span>本機單獨重跑，結束碼 0<span class="src loc">本機紀錄</span></div>
+      </div>
+    </div>
+
+    <!-- A 工人的問題（接續） -->
+    <div class="says"><b>工人說</b>這個測試量的是機器跑固定計算的時間，跟手機按鈕這一塊沒有關係。</div>
+    <div class="ask">
+      <h2>1　這筆任務怎麼往下走？</h2>
+      <div class="opt sel"><span class="rd"></span><div><div class="h"><b>重跑 CI，綠了就繼續</b><span class="rec">建議</span></div><div class="eff">重跑本身就是在驗「是不是真的無關」：綠了表示是機器忙，紅了就退回實作</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h"><b>我覺得有關，退回實作修</b></div><div class="eff">工人會在這筆的 PR 裡找原因</div></div></div>
+      <h2>2　那條測試要不要修？<span class="w">不影響第 1 題，這筆不用等它</span></h2>
+      <div class="opt sel"><span class="rd"></span><div><div class="h"><b>另開一筆任務，把它改穩</b><span class="rec">建議</span></div><div class="eff">開了先停在待裁決，改的是檢查本身，要你同意</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h"><b>先不管</b></div><div class="eff">下次機器忙的時候，別的任務還可能被它擋下</div></div></div>
+      <div class="note">回答</div>
+      <div class="bar"><span class="btn pri">送出回答</span><span class="after">送出後會換成 fac-ready</span></div>
+      <div class="minor"><span class="btn sm">送回分辨</span><span class="btn sm">判定不做</span></div>
+    </div>
+
+    <hr class="div">
+
+    <!-- C 每一輪（照現在） -->
+    <div class="round">第 1 輪　12-24 01:23 → 04:27　共 3 小時 4 分</div>
+    <div class="rs"><span class="c">✓</span><span class="n">待派工 ›</span><span class="m">12-24 01:23　2 小時 35 分</span></div>
+    <div class="rs"><span class="c">✓</span><span class="n">執行紀錄 ›</span><span class="m">12-24 03:58　16 分 17 秒</span></div>
+    <div class="rs"><span class="c">✓</span><span class="n">PR ›</span><span class="m"></span></div>
+    <div class="dashed"></div>
+    <div class="round">第 2 輪　12-24 04:27 開始　已經 6 小時 27 分</div>
+    <div class="rs"><span class="c">✓</span><span class="n">待派工 ›</span><span class="m">12-24 04:27　1 分 12 秒</span></div>
+    <div class="rs"><span class="c">✓</span><span class="n">執行紀錄 ›</span><span class="m">12-24 04:28　22 秒</span></div>
+    <div class="rs"><span class="c f"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="n">PR <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span><span class="m"></span></div>
+    <div class="rsd">
+      <div class="pl"><a>PR #2633</a><span class="chip">開著</span><span class="chip r">CI 失敗</span></div>
+      <p>這一輪沒有寫改了什麼。</p>
+      <div class="l"><span class="car"></span>改了 15 個檔案</div>
+    </div>
+  </div>
+
+  <!-- 右欄（照現在） -->
+  <div class="panel rail">
+    <h4>這筆任務</h4>
+    <div class="row"><span class="k">等級</span><span><span class="chip">一般</span><span class="q">?</span></span></div>
+    <div class="row"><span class="k">類型</span><span><span class="chip">還沒分類</span><span class="q">?</span></span></div>
+    <div class="row"><span class="k">誰處理</span><span><span class="chip">親自決定</span><span class="q">?</span></span></div>
+    <div class="row"><span class="k">PR</span><span><a class="chip">#2633</a> <span class="chip">開著</span><span class="q">?</span></span></div>
+    <div class="row"><span class="k">CI</span><span><span class="chip">失敗</span><span class="q">?</span></span></div>
+    <div class="row"><span class="k">commit</span><span class="mono">d7373d7</span></div>
+    <div class="alert"><b>CI 失敗，PR 卡住了</b><a>看合併佇列的經過</a></div>
+    <hr>
+    <h4>決定</h4>
+    <div style="color:var(--dim);font-size:13px">沒有決定</div>
+    <hr>
+    <h4>歷史</h4>
+    <div class="hl">完整歷史<span>12 件事</span></div>
+    <div class="last">12-24 04:29　換成待裁決，派工不再派</div>
+  </div>
+</div>
+
+<div class="frame">
+  <p class="cap">點右欄「完整歷史」打開（在中欄）</p>
+  <div class="panel hist">
+    <h2>完整歷史</h2>
+    <div class="sub">從開任務到現在 · 12 件事</div>
+    <div class="day">12-24</div>
+    <ul class="ev">
+      <li><span class="t">01:23</span><span class="dot g"></span><div class="l"><span class="car"></span>規格站開了這筆，#2614 的子任務 8<span class="src gh">任務 ↗</span></div></li>
+      <li><span class="t">03:58</span><span class="dot"></span><div class="l"><span class="car"></span>實作站第 1 輪跑了 16 分鐘<span class="src loc">本機紀錄</span></div></li>
+      <li><span class="t">04:15</span><span class="dot g"></span><div class="l"><span class="car"></span>開了 PR #2633，換到審查<span class="src gh">PR ↗</span><span class="src gh">任務 ↗</span></div></li>
+      <li><span class="t">04:15</span><span class="dot"></span><div class="l"><span class="car"></span>CI 開始跑：<code>factory-checks</code><span class="src gh">CI ↗</span></div></li>
+      <li><span class="t">04:16</span><span class="dot g"></span><div class="l"><span class="car"></span>審查站貼了風險說明，標兩點，等級改成一般<span class="src gh">PR ↗</span><span class="src gh">任務 ↗</span></div></li>
+      <li><span class="t">04:16</span><span class="dot"></span><div class="l"><span class="car"></span>驗證站第 1 輪開始<span class="src loc">本機紀錄</span></div></li>
+    </ul>
+    <ul class="ev slice">
+      <li><span class="t">04:21</span><span class="dot r"></span><div class="l"><span class="car"></span>PR #2633 的 CI 紅了：<code>factory-checks</code><span class="src gh">CI ↗</span></div></li>
+      <li><span class="t">04:27</span><span class="dot g"></span><div class="l"><span class="car"></span>驗證站貼了證據<span class="src gh">PR ↗</span></div></li>
+      <li><span class="t">04:27</span><span class="dot y"></span><div class="l"><span class="car"></span>派工看到 CI 紅，自動退回實作<span class="w">autopilot</span></div></li>
+      <li><span class="t">04:28</span><span class="dot"></span><div><div class="l"><span class="car o"></span>實作站第 2 輪跑了 22 秒，沒有新的 commit<span class="src loc">本機紀錄</span></div>
+        <ul class="raw">
+          <li><span class="rt">04:28:53</span>跑 <code>gh issue view 2623</code><span class="src loc">第 5 行</span></li>
+          <li><span class="rt">04:28:58</span>跑 <code>git status --short</code><span class="src loc">第 17 行</span></li>
+          <li class="pick"><div class="row1"><span class="rt">04:29:02</span>跑 <code>npx vitest run src/web/task/stations/renderCost.test.ts</code>，結束碼 0<span class="src loc">第 25、27 行</span></div>
+            <div class="cmd"><span class="lab">在這台機器上看原始紀錄</span><code class="sh">sed -n '25p;27p' /home/ucnsa/orca/factory-console/.factory/runs/20261224-042849-fac-implement-2623.jsonl</code><span class="cp">複製</span></div>
+            <div class="gap">紀錄只留指令與結束碼（<code>is_error: false</code>），輸出沒有留。「6 條全過」只在工人最後的輸出裡。</div></li>
+          <li><span class="rt">04:29:13</span>結束，12 輪，沒有寫檔、沒有 commit<span class="src loc">第 29 行</span></li>
+          <li><span class="rt">　</span><span style="color:var(--dim)">另外 7 個載入、讀檔、找檔的動作沒有列出 · 看整份執行紀錄</span></li>
+        </ul></div></li>
+      <li><span class="t">04:29</span><span class="dot y"></span><div class="l"><span class="car"></span>換成待裁決，派工不再派<span class="src gh">任務 ↗</span></div></li>
+    </ul>
+    <div class="legend2"><span><span class="src gh">任務 ↗</span> 開 GitHub，捲到那一筆</span><span><span class="src loc">本機紀錄</span> 只在這台機器上，改過看不出來</span><span><span style="background:var(--ybg);padding:0 6px;border-radius:5px">底色</span> 中欄「經過」那一段</span></div>
+  </div>
+</div>
+</body></html>
