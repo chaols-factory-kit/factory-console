@@ -58,8 +58,25 @@ describe("readDispatchWaiting", () => {
       }),
     );
     expect(readDispatchWaiting(p)).toEqual({
-      5: { label: "fac-evidence", code: "ci-running", human: false, reason: "r" },
+      5: { label: "fac-evidence", code: "ci-running", human: false, reason: "r", at: "t" },
     });
+  });
+
+  it("at 只收字串，其他型別當作沒有", () => {
+    const p = write(
+      "at.json",
+      JSON.stringify({
+        at: "t",
+        halt: false,
+        tasks: [
+          { number: 1, label: null, code: "held", human: false, reason: "r", at: 5 },
+          { number: 2, label: null, code: "held", human: false, reason: "r" },
+        ],
+      }),
+    );
+    const out = readDispatchWaiting(p);
+    expect("at" in (out[1] ?? {})).toBe(false);
+    expect("at" in (out[2] ?? {})).toBe(false);
   });
 
   it("正常檔以任務編號為鍵，label 可為 null", () => {
@@ -75,8 +92,8 @@ describe("readDispatchWaiting", () => {
       }),
     );
     expect(readDispatchWaiting(p)).toEqual({
-      7: { label: null, code: "slots-full", human: false, reason: "忙" },
-      8: { label: "fac-evidence", code: "held", human: true, reason: "看差異圖" },
+      7: { label: null, code: "slots-full", human: false, reason: "忙", at: "t" },
+      8: { label: "fac-evidence", code: "held", human: true, reason: "看差異圖", at: "t" },
     });
   });
 

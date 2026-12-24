@@ -10,6 +10,8 @@ export interface WaitingRecord {
   reason: string;
   // 派工給的原因代號。只收字串，其他型別當作沒有。
   cause?: string;
+  // 派工寫這一筆的時間。只收字串，其他型別當作沒有。
+  at?: string;
 }
 
 // seed 模式讀 seed/ 底下的對應檔案，其他讀 local_path 底下的。
@@ -44,6 +46,7 @@ export function readDispatchWaiting(path: string): Record<number, WaitingRecord>
       human: r.human,
       reason: typeof r.reason === "string" ? r.reason : "",
       ...(typeof r.cause === "string" ? { cause: r.cause } : {}),
+      ...(typeof r.at === "string" ? { at: r.at } : {}),
     };
   }
   return out;

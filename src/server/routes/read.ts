@@ -83,6 +83,7 @@ function toWaitingNote(
     human: rec.human,
     reason,
     ...(typeof rec.cause === "string" && rec.cause !== "" ? { cause: rec.cause } : {}),
+    ...(typeof rec.at === "string" ? { at: rec.at } : {}),
   };
 }
 
