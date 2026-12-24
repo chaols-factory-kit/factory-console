@@ -383,6 +383,78 @@ describe("MobileAnswer 待裁決", () => {
   });
 });
 
+// 審查、驗證、規格站停下來。規格見 specs/stopped-station-question/design.md 6.3。
+describe("MobileAnswer 三站停下來", () => {
+  const DISPATCH = "<!-- fac-station: dispatch -->";
+  const OLD = [DISPATCH, "## 要廠主決定", "", "更早一輪的題目。", "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 舊做法 | 舊 |", "| B | 另一個 | 慢 |", "", "推薦：A。"].join("\n");
+  const TITLED = (what: string): string =>
+    [DISPATCH, "## 要廠主決定", "", `${what}站的題目。`, "", "| 代號 | 做法 | 選了會怎樣 |", "|---|---|---|", "| A | 新做法 | 快 |", "| B | 不做 | 慢 |", "", "推薦：A。"].join("\n");
+  const NO_TITLE = (what: string): string =>
+    `${DISPATCH}\n派工：工人停下來了。\n\n下面是它最後的輸出。\n\n~~~~text\n${what}站最後說的話\n~~~~\n`;
+
+  function stopped(from: "審查" | "驗證" | "規格", body: string): Task {
+    return task({
+      status_labels: ["fac-needs-decision"],
+      place: { box: "待裁決", stopped_from: from },
+      line: {
+        stations: [
+          stationOf("實作", [{ body: OLD, at: "2026-01-12T08:00:00Z" }]),
+          stationOf("規格", from === "規格" ? [{ body, at: "2026-01-10T09:30:00Z" }] : [{ body: "<!-- fac-station: dispatch -->\n別站的話", at: "2026-01-11T09:30:00Z" }]),
+          stationOf("審查", from === "審查" ? [{ body, at: "2026-01-10T09:30:00Z" }] : []),
+          stationOf("驗證", from === "驗證" ? [{ body, at: "2026-01-10T09:30:00Z" }] : []),
+        ],
+        waiting: [],
+        waiting_items: [],
+      },
+    } as unknown as Partial<Task>);
+  }
+
+  const STATIONS = ["審查", "驗證", "規格"] as const;
+
+  for (const from of STATIONS) {
+    it(`${from}站停下來、有標題：題目是那一站的，不是更早一輪或別站的`, async () => {
+      const host = await mount(stopped(from, TITLED(from)));
+      const text = host.textContent ?? "";
+      expect(text).toContain(`${from}站的題目。`);
+      expect(text).not.toContain("更早一輪的題目。");
+      expect(text).not.toContain("別站的話");
+      expect(radios(host).length).toBeGreaterThanOrEqual(3);
+    });
+
+    it(`${from}站停下來、沒有標題：題目是最後輸出，送出打 /answer`, async () => {
+      const f = stubFetch({ body: { ok: true } });
+      const host = await mount(stopped(from, NO_TITLE(from)));
+      const text = host.textContent ?? "";
+      expect(text).toContain(`${from}站最後說的話`);
+      expect(text).not.toContain("更早一輪的題目。");
+      expect(text).not.toContain("別站的話");
+      await type(host, "照做");
+      await click(button(host, "送出回答")!);
+      const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+      expect(path).toBe("/api/tasks/7/answer");
+      expect(JSON.parse(init.body as string)).toEqual({ body: "照做", seen: ["fac-needs-decision"] });
+    });
+  }
+
+  it("有標題：選了送出打 /answer，內文是「選 A：…」", async () => {
+    const f = stubFetch({ body: { ok: true } });
+    const host = await mount(stopped("審查", TITLED("審查")));
+    await pickValue(host, 0, "A");
+    await click(button(host, "送出回答")!);
+    const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/tasks/7/answer");
+    expect(JSON.parse(init.body as string)).toEqual({ body: "選 A：新做法", seen: ["fac-needs-decision"] });
+  });
+
+  it("停下來的是實作站：照舊挑有標題的那一則，不看審查站沒標題的", async () => {
+    const t = stopped("審查", NO_TITLE("審查"));
+    (t.place as { stopped_from: string }).stopped_from = "實作";
+    const host = await mount(t);
+    expect(host.textContent).toContain("更早一輪的題目。");
+    expect(host.textContent).not.toContain("審查站最後說的話");
+  });
+});
+
 const count = (text: string, part: string): number => text.split(part).length - 1;
 
 describe("MobileAnswer 提問只畫一份", () => {
