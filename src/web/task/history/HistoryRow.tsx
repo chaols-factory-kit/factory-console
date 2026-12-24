@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { UnstyledButton } from "@mantine/core";
+import { Box, UnstyledButton } from "@mantine/core";
 import type { HistoryEntry, HistoryPart, HistorySource } from "../../../shared/history.ts";
 import { fetchCiFailure } from "../../api.ts";
 import { formatClock, formatClockSeconds } from "../../time.ts";
@@ -88,11 +88,11 @@ export function HistoryRow({ number, entry, raw, runsDir }: { number: number; en
         </UnstyledButton>
       </span>
       {open ? (
-        <ul className={css.parts} data-history-parts>
+        <Box component="ul" className={css.parts} data-history-parts>
           {entry.parts.map((p, i) => (
             <PartLine key={`${p.at}-${i}`} source={entry.source} part={p} runsDir={runsDir} isRun={isRun} open={open} />
           ))}
-        </ul>
+        </Box>
       ) : null}
       {raw ? (
         <code className={css.raw} data-history-raw>

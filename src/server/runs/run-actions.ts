@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { readTextCached } from "../local/fs-cache.ts";
 
 // 只讀。把一份 .factory/runs/*.jsonl 讀成動作清單：行號、動作種類、指令、結束碼。
 // 輸出內容不留，只留 is_error 與大小。檔案不存在回缺值，不丟錯。
@@ -117,7 +117,7 @@ export function readRunActions(runsDir: string, file: string): RunActionsResult 
   const dir = resolve(runsDir);
   let text: string;
   try {
-    text = readFileSync(join(dir, file), "utf8");
+    text = readTextCached(join(dir, file));
   } catch {
     return { status: "missing" };
   }
