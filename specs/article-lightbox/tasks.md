@@ -1,12 +1,13 @@
 # 實作任務 — article-lightbox
 
-- [ ] 1. B1 預覽造情境
-- [ ] 1.1 加一篇有圖、影片、流程圖、壞圖的證據文章，並登記情境
+- [x] 1. B1 預覽造情境
+- [x] 1.1 加一篇有圖、影片、流程圖、壞圖的證據文章，並登記情境
   - 改 `seed/evidence/pr-9531/summary.md`：三張圖（其中一張檔名很長）、一支影片、一張流程圖、一張不存在的圖。圖與影片引用同一個資料夾現有的檔案，不新增二進位檔
   - 另加一則只有一張圖的文章與一則含不存在的圖的文章，放在 `seed/evidence/` 底下現有的別的 PR 資料夾，照現有放法
   - 改 `.factory/contract.json` 的 `preview.scenarios`：加「文章裡的圖：多張／一張／讀不到」，`name`、`how`、`from` 寫 `specs/article-lightbox/`（任務內文寫明「改 `contract.json` 的 `preview.scenarios`」）
   - 可觀察完成狀態：seed 測試斷言那三篇文章的圖數與順序（3 圖加 1 影片加 1 流程圖加 1 壞圖；1 圖；含壞圖）；`contract.json` 是合法 JSON，`preview.scenarios` 有一條 `from` 為 `specs/article-lightbox/`；`npm test` 與 `npm run seed:verify` 綠
   - 驗證：沒有可操作的畫面
+  - _偏離原計畫：pr-9531 資料夾裡沒有影片，也只有兩張截圖，而證據路徑不准 `..`。影片與第三張圖不新增檔案，改用絕對網址 `/api/pulls/9533/evidence/…` 指到別的 PR 資料夾現有的檔；檔名很長的那一張，是同一張截圖加一長串查詢字串。另外兩則放在 pr-9532（含壞圖）與 pr-9533（一張圖），兩邊原本沒有 summary.md_
   - _Requirements: 預覽情境（支撐驗證站證據）_
   - _Boundary: B1 預覽造情境_
 
