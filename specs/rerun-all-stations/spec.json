@@ -3,8 +3,7 @@
   "issue": 2661,
   "language": "zh-TW",
   "created_at": "2026-12-24T07:00:00Z",
-  "phase": "design-generated",
-  "hold": "design 有 1 題要廠主答：各站只靠事件做不到再派同一站",
+  "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -15,11 +14,11 @@
       "approved": true
     },
     "tasks": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true
     }
   },
-  "updated_at": "2026-12-24T15:15:02Z",
+  "updated_at": "2026-12-24T15:17:13Z",
   "preapproved": {
     "setting": "factory.json 的 dispatch.autopilot",
     "at": "2026-12-24T06:20:50Z",
