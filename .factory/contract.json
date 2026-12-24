@@ -111,6 +111,7 @@
       {"name": "分辨：等你選，有選項", "how": "seed 模式，開 #/task/9111，點「分辨」那一步：回答區在最上面，選項 A、B 與推薦 A", "from": "specs/task-middle-column/"},
       {"name": "浮動目錄：標題夠多", "how": "seed 模式，開 #/task/9112，點「需求」那一步（規格底下的一格，需求文件有五個標題）。電腦版：目錄的按鈕與選單出現，選單點一項會捲到那個標題。手機版還沒有目錄（task-middle-column 第 9 塊才做），那一塊上線後再補手機的看法", "from": "specs/task-middle-column/"},
       {"name": "設計稿讀取失敗", "how": "seed 模式，開 #/task/9113（內文有「廠主附的設計稿」那一節），展開路徑含 seed-fail/ 的那一列：寫「讀取失敗」與「重試」，按重試一樣失敗。這一條要等任務頁的設計稿區（task-design-preview 第 2 塊）上線才看得到畫面", "from": "specs/task-design-preview/"},
+      {"name": "設計稿資料夾讀取失敗", "how": "seed 模式，開 #/task/9113，展開路徑含 seed-fail/ 的資料夾列：寫「讀取失敗」與「重試」，按重試一樣失敗。其他資料夾列：docs/design/seed-demo/（有檔案、內層資料夾、不能預覽的檔）、many-files/（很多檔）、not-merged-folder/（尚未合併，看不到）。這一條要等任務頁的資料夾列（design-folder-preview 第 2 塊）上線才看得到畫面", "from": "specs/design-folder-preview/"},
       {"name": "會停的 clean：子任務沒有模式標籤，主任務帶工程師模式", "how": "seed 模式，開 #9151（主任務 #9150 帶 fac-gate-engineer）。帶 fac-review-clean、沒有 fac-gate-reviewed；審查那一格沿用主任務是停。該在審查關卡、待決定", "from": "specs/review-clean-at-gate/"},
       {"name": "會停的 clean：已貼看過了", "how": "seed 模式，開 #9153（主任務 #9152 帶 fac-gate-engineer）。形狀同上，但已貼 fac-gate-reviewed。該在驗證框、待派工", "from": "specs/review-clean-at-gate/"},
       {"name": "會停的 clean：審查那一格是自動", "how": "seed 模式，開 #9154。帶 fac-review-clean，沒有模式標籤也沒有主任務，預覽預設五格全自動。位置維持在驗證框、待派工", "from": "specs/review-clean-at-gate/"},

@@ -353,6 +353,9 @@ export function createCachedSource(
     // 設計稿：展開才讀，不進快取。
     readDesignFile: inner.readDesignFile ? (path) => inner.readDesignFile!(path) : undefined,
 
+    // 設計稿資料夾：展開才讀，不進快取。
+    listDesignDir: inner.listDesignDir ? (path) => inner.listDesignDir!(path) : undefined,
+
     // 規格的歷史版本：展開才讀，不進快取。
     readSpecVersions: inner.readSpecVersions ? (path, ref) => inner.readSpecVersions!(path, ref) : undefined,
 
@@ -389,6 +392,7 @@ export function createCachedSource(
   if (inner.rateLimit) source.rateLimit = () => inner.rateLimit!();
   if (!source.readDefaultBranchFile) delete source.readDefaultBranchFile;
   if (!source.readDesignFile) delete source.readDesignFile;
+  if (!source.listDesignDir) delete source.listDesignDir;
   if (!source.readSpecVersions) delete source.readSpecVersions;
   if (!source.listPullsLight) delete source.listPullsLight;
   if (!source.listOpenPullsLight) delete source.listOpenPullsLight;
