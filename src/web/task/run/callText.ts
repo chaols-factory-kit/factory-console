@@ -26,6 +26,22 @@ function str(obj: Record<string, unknown> | null, key: string): string | null {
   return typeof v === "string" ? v : null;
 }
 
+// input 被截短、JSON 解析不了時，用規則式撈 "file_path":"…" 的第一個字串。撈不到回 null。
+function salvageFilePath(input: string): string | null {
+  const m = /"file_path"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(input);
+  if (m?.[1] === undefined) return null;
+  try {
+    const v: unknown = JSON.parse(m[1]);
+    return typeof v === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function filePath(obj: Record<string, unknown> | null, raw: string): string {
+  return str(obj, "file_path") ?? (obj === null ? salvageFilePath(raw) : null) ?? raw;
+}
+
 function afterWord(command: string, word: string): string {
   return command.trim().slice(word.length).trim();
 }
@@ -55,11 +71,11 @@ export function describeCall(call: RunCall): CallText {
     case "Skill":
       return { verb: "載入", target: str(obj, "skill") ?? raw };
     case "Read":
-      return { verb: "讀", target: str(obj, "file_path") ?? raw };
+      return { verb: "讀", target: filePath(obj, raw) };
     case "Edit":
-      return { verb: "改", target: str(obj, "file_path") ?? raw };
+      return { verb: "改", target: filePath(obj, raw) };
     case "Write":
-      return { verb: "寫", target: str(obj, "file_path") ?? raw };
+      return { verb: "寫", target: filePath(obj, raw) };
     case "Glob":
       return { verb: "找檔案", target: str(obj, "pattern") ?? raw };
     case "Grep": {
