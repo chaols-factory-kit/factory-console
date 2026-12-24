@@ -12,14 +12,14 @@
     },
     "design": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "tasks": {
       "generated": false,
       "approved": false
     }
   },
-  "updated_at": "2026-12-24T06:22:26Z",
+  "updated_at": "2026-12-24T15:15:02Z",
   "preapproved": {
     "setting": "factory.json 的 dispatch.autopilot",
     "at": "2026-12-24T06:20:50Z",
