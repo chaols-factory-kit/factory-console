@@ -314,6 +314,13 @@ OWN_TREE = {"fac-implement", "fac-verify", "fac-spec"}
 STOPPED_LABEL = "fac-needs-decision"
 # 再派一筆上一輪停下來的任務時，派工把之後的留言與現在的內文抄進工人的目錄。
 ANSWER_FILE = ".factory/tmp/answer-{n}.md"
+# 審查站要讀的 diff，派工用本地的 git 先產好（腳手架 #333）。`gh pr diff` 超過 300 個檔案回 406，
+# 而審查站不該多拿 `gh api`：規則只比對開頭，給了讀就給了寫。
+REVIEW_DIFF_FILE = ".factory/tmp/review-diff-{n}.patch"
+REVIEW_FILES_FILE = ".factory/tmp/review-files-{n}.md"
+# 一個目錄新增超過這麼多個檔案，只列數量、放兩個當例子，不整批放進 diff。
+REVIEW_COLLAPSE_AT = 20
+REVIEW_SAMPLES = 2
 # 這筆任務等的那幾筆現在怎樣了。派工查、寫給規格站與實作站，工人不自己推測（腳手架 #242）。
 DEPS_FILE = ".factory/tmp/deps-{n}.md"
 # 規格站上一輪沒推出去的改動。派工存成 patch、重開乾淨的 worktree（腳手架 #244）。
@@ -2785,6 +2792,68 @@ def write_answers(factory: Path, cwd: Path, number: int):
     print(f"       上一輪停下來了。{len(after)} 則留言與內文抄進 {ANSWER_FILE.format(n=number)}")
 
 
+def write_review_diff(factory: Path, cwd: Path, number: int):
+    """審查站的 diff 與檔案清單，派工先產好放進工人的目錄（腳手架 #333）。
+
+    PR 超過 300 個檔案，`gh pr diff` 回 406，審查站只能停下來。派工本來就有 git，工人用 Read 讀就好，不多給權限。
+    跟合併基點比（三個點），跟 PR 頁面上的 diff 一樣。同一個目錄新增一大批檔案（例如一筆一檔的初始資料）只列數量，
+    放兩個當例子：整批展開的話，真正要審的那幾個檔案會淹在裡面。刪掉的檔案只寫刪了，不印原本的內容（`-D`）。產不出來就拿掉舊的，審查站照舊用 `gh pr diff`。"""
+    diff_path = cwd / REVIEW_DIFF_FILE.format(n=number)
+    list_path = cwd / REVIEW_FILES_FILE.format(n=number)
+    diff_path.unlink(missing_ok=True)
+    list_path.unlink(missing_ok=True)
+    if not fetch(factory):
+        print("       fetch 失敗。審查站的 diff 沒有先產，它照舊用 gh pr diff")
+        return
+    base, head = f"origin/{default_branch(factory)}", f"origin/task/{number}"
+    sha = git(["rev-parse", head], factory, check=False).stdout.strip()
+    names = git(["diff", "--name-status", "-M", f"{base}...{head}"], factory, check=False)
+    if not sha or names.returncode != 0:
+        print(f"       讀不到 {head}。審查站的 diff 沒有先產，它照舊用 gh pr diff")
+        return
+    rows = []
+    for line in names.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2:
+            rows.append((parts[0][:1], parts[-1]))
+    added = {}
+    for kind, path in rows:
+        if kind == "A":
+            added.setdefault(path.rsplit("/", 1)[0] if "/" in path else ".", []).append(path)
+    folded = {d: sorted(ps) for d, ps in added.items() if len(ps) > REVIEW_COLLAPSE_AT}
+    hidden = {p for ps in folded.values() for p in ps[REVIEW_SAMPLES:]}
+    shown = [p for _, p in rows if p not in hidden]
+    patch = git(["diff", "-M", "-D", f"{base}...{head}", "--", *[f":(literal){p}" for p in shown]],
+                factory, check=False) if shown else None
+    diff_path.parent.mkdir(parents=True, exist_ok=True)
+    if patch is not None and patch.returncode == 0:
+        diff_path.write_text(patch.stdout, encoding="utf-8")
+    dirs = {}
+    for kind, path in rows:
+        d = path.rsplit("/", 1)[0] if "/" in path else "."
+        dirs.setdefault(d, {}).setdefault(kind, 0)
+        dirs[d][kind] += 1
+    kinds = (("A", "新增"), ("M", "修改"), ("D", "刪除"), ("R", "改名"))
+    lines = [f"# #{number} 的 PR 改了哪些檔案", "",
+             f"派工用本地的 git 產的（腳手架 #333）：`{base}...{head}`，head 是 `{sha}`。"
+             f"風險說明第一行的 commit 照 `fac-review` 第 5 節拿，對不上這個 head 就以 GitHub 為準。", "",
+             f"一共 {len(rows)} 個檔案。diff 在 `{REVIEW_DIFF_FILE.format(n=number)}`。", "",
+             "| 目錄 | " + " | ".join(n for _, n in kinds) + " | 其他 |",
+             "|---|" + "---|" * (len(kinds) + 1)]
+    for d in sorted(dirs):
+        c = dirs[d]
+        other = sum(v for k, v in c.items() if k not in dict(kinds))
+        lines.append(f"| `{d}` | " + " | ".join(str(c.get(k, "")) for k, _ in kinds) + f" | {other or ''} |")
+    if folded:
+        lines += ["", "## 沒有逐檔放進 diff 的", "",
+                  f"同一個目錄新增超過 {REVIEW_COLLAPSE_AT} 個檔案，只放前 {REVIEW_SAMPLES} 個當例子。"
+                  "**風險說明要寫出這幾個目錄沒有逐檔看。**", ""]
+        for d, ps in sorted(folded.items()):
+            lines.append(f"- `{d}/`：新增 {len(ps)} 個。例子：" + "、".join(f"`{p}`" for p in ps[:REVIEW_SAMPLES]))
+    list_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"       審查站的 diff：{len(rows)} 個檔案，{len(hidden)} 個只列數量。寫進 {REVIEW_FILES_FILE.format(n=number)}")
+
+
 def to_decision(factory: Path, number: int, sig: str):
     """工人停下來：把任務換到 fac-needs-decision（腳手架 #116）。回原本的標籤，換不了回 None。
 
@@ -4678,6 +4747,15 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
                     rows[-1]["result"] = result
         outcomes[key] = {"signature": sig, "skill": skill, "result": result,
                          "exit": code, "blocked": len(blocked), "started": started, "at": at}
+        # 哪幾站停下來問過、還沒再跑過一次（腳手架 #333）。廠主回答之後任務可能先回實作站（例如衝突），
+        # 只看上一輪的結果的話，答案抄給了實作工人，停下來的那一站再派時拿不到，停在同一處。
+        waiting = set(before.get("answers_for") or [])
+        if result not in ("limit", "cut"):
+            waiting.discard(skill)
+        if result == "stopped":
+            waiting.add(skill)
+        if waiting:
+            outcomes[key]["answers_for"] = sorted(waiting)
         if result in ("limit", "cut"):
             # 這一輪不算數。上一輪停下來問的答案還沒有人讀到，重派時要再抄一次。
             if before.get("result") == "stopped" or before.get("answers"):
@@ -5308,8 +5386,10 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             repo = repo or repo_name(factory)
             write_deps(factory, cwd, repo, number)
         last = outcomes.get(key) or {}
-        if last.get("result") == "stopped" or last.get("answers"):
+        if last.get("result") == "stopped" or last.get("answers") or skill in (last.get("answers_for") or []):
             write_answers(factory, cwd, number)
+        if skill == "fac-review":
+            write_review_diff(factory, cwd, number)
         if reviewed_label(factory) in labels:
             # 看過的是這一輪的風險說明。用掉就撕，下一輪要重看。撕不掉也沒關係，工人結束時會再撕一次。
             if label in REVIEW_LABELS:
