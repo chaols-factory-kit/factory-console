@@ -18,10 +18,10 @@ export function taskRows(md: string): TaskRow[] {
   return rows;
 }
 
-// 子任務標題 `<名稱> 第 K 塊：…` 的 K。對不上就是 null。
+// 子任務標題 `<名稱> 子任務 K：…`（新）或 `<名稱> 第 K 塊：…`（舊）的 K。不錨開頭。對不上就是 null。
 export function blockOf(title: string): number | null {
-  const m = /第\s*(\d+)\s*塊[：:]/.exec(title);
-  return m ? Number(m[1]) : null;
+  const m = /(?:子任務\s*(\d+)|第\s*(\d+)\s*塊)\s*[：:]/.exec(title);
+  return m ? Number(m[1] ?? m[2]) : null;
 }
 
 // 每一列對上的子任務（用編號 K 對頂層項目的編號）。沒對上的列是 undefined。
