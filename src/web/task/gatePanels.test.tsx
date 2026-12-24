@@ -205,9 +205,41 @@ describe("規格站", () => {
     expect(bar).not.toBeNull();
     expect(bar.closest("[data-stepper-body]")).not.toBeNull();
     const { readFileSync } = await import("node:fs");
-    expect(readFileSync(join(ROOT, "src/web/styles.css"), "utf8")).toMatch(/\.spec-bar\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
+    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
+    expect(css).toMatch(/\.spec-bar\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
     expect(buttons(host).filter((b) => b === "核准")).toHaveLength(1);
     expect(buttons(host).filter((b) => b === "退回")).toHaveLength(1);
+  });
+
+  it("核准列的線 1px、左右負外距碰到框、貼底時背景不透明、z-index 不降", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
+    const rule = /\.spec-bar\s*\{([^}]*)\}/.exec(css)![1]!;
+    expect(rule).toMatch(/border-top:\s*1px\s+solid/);
+    expect(rule).toMatch(/margin:\s*12px\s+calc\(-1\s*\*\s*var\(--mid-pad\)\)\s+0\s+calc\(-40px\s*-\s*var\(--mid-pad\)\)/);
+    expect(rule).toMatch(/padding:[^;]*var\(--mid-pad\)/);
+    expect(rule).toMatch(/position:\s*sticky/);
+    expect(rule).toMatch(/bottom:\s*0/);
+    expect(rule).toMatch(/background:\s*var\(--mantine-color-body\)/);
+    expect(Number(/z-index:\s*(\d+)/.exec(rule)![1])).toBeGreaterThanOrEqual(6);
+    // 內距放在一個變數，中欄框與核准列共用
+    expect(css).toMatch(/\.three-col-mid\s*\{[^}]*--mid-pad:\s*12px;[^}]*padding:\s*var\(--mid-pad\)/);
+  });
+
+  it("規格關卡不畫空的 action-dock，審查關卡仍有", async () => {
+    const dockHost = async (box: Parameters<typeof atBox>[0]): Promise<Element | null> => {
+      const h = document.createElement("div");
+      document.body.append(h);
+      const r = createTestRoot(h);
+      await act(async () => {
+        r.render(<Providers><ActionDock task={atBox(box, { pulls: [pull()] })} /></Providers>);
+      });
+      const d = h.querySelector('[data-block="action-dock"]');
+      await act(async () => r.unmount());
+      return d;
+    };
+    expect(await dockHost("規格關卡")).toBeNull();
+    expect(await dockHost("審查關卡")).not.toBeNull();
   });
 
   it("按退回才出現原因欄；原因空白送出鈕不可按", async () => {

@@ -2332,8 +2332,9 @@
   background: var(--mantine-color-body);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 6px;
+  --mid-pad: 12px;
   --three-col-mid-pad: 12px;
-  padding: var(--three-col-mid-pad);
+  padding: var(--mid-pad);
 }
 .reading-toc-float {
   position: sticky;
@@ -2873,14 +2874,15 @@
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
 }
+/* 核准列的線碰到中欄的框：負的左右外距抵銷步驟縮排（40px）與框的內距（--mid-pad），內距再用 padding 補回，按鈕與標題對齊內文左緣 */
 .spec-bar {
   position: sticky;
   bottom: 0;
   z-index: 6;
-  margin-top: 12px;
-  padding: 12px;
+  margin: 12px calc(-1 * var(--mid-pad)) 0 calc(-40px - var(--mid-pad));
+  padding: 12px var(--mid-pad) 12px calc(40px + var(--mid-pad));
   background: var(--mantine-color-body);
-  border-top: 2px solid var(--mantine-color-default-border);
+  border-top: 1px solid var(--mantine-color-default-border);
 }
 .spec-bar ~ .action-dock { position: static; }
 .action-dock[data-flow="true"] { position: static; }
