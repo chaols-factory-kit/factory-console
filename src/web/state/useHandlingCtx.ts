@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { HandlingCtx } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
+import { applyReviewStop } from "../../shared/review-stop.ts";
 import type { ReviewGate } from "../decide/queue.ts";
 import { useSubtaskContext } from "../relations/SubtaskContext.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
@@ -31,6 +32,20 @@ export function useHandlingCtx(tasks: Task[], relations?: RelationsState): Handl
       },
     };
   }, [settings, parentOf, tasks]);
+}
+
+// 會停的 clean 改放審查關卡、待決定（設計 6.4）。設定沒讀到就原樣回傳。不發請求。
+export function usePlacedTasks(tasks: Task[], relations?: RelationsState): Task[] {
+  const settings = useGateSettingsContext();
+  const parentOf = useParentOf(relations);
+  return useMemo(() => {
+    if (settings === null) return tasks;
+    const byNumber = new Map(tasks.map((t) => [t.number, t]));
+    return applyReviewStop(tasks, settings, (t) => {
+      const p = parentOf(t.number);
+      return p === null ? null : (byNumber.get(p) ?? null);
+    });
+  }, [tasks, settings, parentOf]);
 }
 
 // relations 有給就用它：App 在 SubtaskProvider 外面（同 useHandlingCtx）。
