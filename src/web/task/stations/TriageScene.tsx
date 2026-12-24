@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { classifyComment, parseDecision } from "../../actions/decision.ts";
@@ -10,13 +10,16 @@ import { parseWorkerText } from "../decide/WorkerText.ts";
 import type { HistoryState } from "../history/useTaskHistory.ts";
 import { Triage as TriageActions } from "../../actions/Triage.tsx";
 import { Heading } from "../../heading/Heading.tsx";
-import { BoxIcon, StateDispatchWait, StateParked } from "../../icons/index.ts";
+import { BoxIcon, StateParked } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
 import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Abnormal, Failed, Running, stationChip } from "./Triage.tsx";
-import { triageScene, waitReason, type SceneResult } from "./triageScene.ts";
+import { triageScene, type SceneResult } from "./triageScene.ts";
+import { WaitBody } from "./WaitBody.tsx";
+import { waitLine } from "./waitLine.ts";
+import { WaitViewContext } from "./WaitViewContext.ts";
 // 分辨站的情境畫面（九種情境各畫各的）。任務頁中欄已經改成 stepper（Triage.tsx），
 // 手機版與詳細頁照舊用這一份（specs/middle-stepper/requirements.md 5.4）。
 // （specs/triage-middle-states/design.md 6.3、6.4）
@@ -40,6 +43,12 @@ function Fold({ block, title, items }: { block: string; title: string; items: st
       ))}
     </details>
   );
+}
+
+// 手機分辨站的「待派工」情境：在等誰由任務頁放進 context（沒有就是「待派工」加短句）。
+function Waiting({ task }: { task: Task }): ReactNode {
+  const view = useContext(WaitViewContext);
+  return <WaitBody line={waitLine(task, view)} />;
 }
 
 function SceneBody({ task, share, result, row }: { task: Task; share: RunShare | null; result: SceneResult; row: RunRow | null }): ReactNode {
@@ -66,15 +75,8 @@ function SceneBody({ task, share, result, row }: { task: Task; share: RunShare |
       return <Running share={share} />;
     case "failed":
       return <Failed task={task} row={row} />;
-    case "waiting": {
-      const reason = waitReason(task);
-      return (
-        <p data-part="scene-text">
-          <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
-          {reason === null ? null : `：${reason}`}
-        </p>
-      );
-    }
+    case "waiting":
+      return <Waiting task={task} />;
     case "result":
       return result.latest === null ? null : (
         <section data-block="triage-result" aria-label="結果">

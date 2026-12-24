@@ -43,8 +43,8 @@
   - _Requirements: 2.1, 2.2, 3.2, 3.3, 4.1, 5.1, 5.2_
   - _Boundary: B3 畫面_
 
-- [ ] 5. B4 接線
-- [ ] 5.1 各站目前這一步換成「等待中」或「待派工」，寫在等誰
+- [x] 5. B4 接線
+- [x] 5.1 各站目前這一步換成「等待中」或「待派工」，寫在等誰
   - 新增 `WaitViewContext.ts`（值是 `BlockView | null`，預設 null）
   - 改 `TaskPage.tsx`、`MobileStepper.tsx`：任務 `open` 且 `place.state === "queued"` 才 `useMemo` 呼叫 `waitingOn`，放進 context；其他放 null
   - 改 `Triage.tsx`、`Implement.tsx`、`Review.tsx`、`Verify.tsx`、`Ship.tsx`、`Spec.tsx`：「待派工」那一步讀 context，用 `waitLine` 的 `title`，內容用 `WaitBody`

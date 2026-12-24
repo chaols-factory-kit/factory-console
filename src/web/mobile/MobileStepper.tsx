@@ -1,6 +1,8 @@
 import { UnstyledButton } from "@mantine/core";
-import { useRef, type MutableRefObject, type ReactNode } from "react";
+import { useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { waitingOn } from "../../shared/waiting-on.ts";
+import { WaitViewContext } from "../task/stations/WaitViewContext.ts";
 import { stationStates } from "../../shared/task-stations.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -98,6 +100,11 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   const queueCache = useRef<Held | null>(null);
   const detailCache = useRef<HeldDetail | null>(null);
   const waitingKey = states.stations.find((s) => s.status === "waiting")?.key ?? null;
+  // 排隊中的任務在等誰：算一次，各站「待派工」那一步讀（specs/task-queued-step/design.md 6 的 B4）。
+  const waitView = useMemo(
+    () => (task.state === "open" && task.place?.state === "queued" ? waitingOn(task, relations, tasks) : null),
+    [task, relations, tasks],
+  );
 
   const content = (key: StepKey): ReactNode => {
     if (key === "body") return <Body task={task} relation={relation} />;
@@ -138,7 +145,7 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   return (
     <ReadingScope scopeRef={scopeRef} id="m-step-content" className="m-step-content" role="region" aria-labelledby={`m-step-${selected}`}>
       {TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
-      {content(selected)}
+      <WaitViewContext.Provider value={waitView}>{content(selected)}</WaitViewContext.Provider>
     </ReadingScope>
   );
 }

@@ -1,19 +1,21 @@
 import { Card, Text as MText } from "@mantine/core";
-import { useMemo, type MutableRefObject, type ReactNode } from "react";
+import { useContext, useMemo, type MutableRefObject, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
+import type { BlockView } from "../../../shared/waiting-on.ts";
 import { QueueTrail } from "../../detail/QueueTrail.tsx";
 import { type Held, useQueueTrail } from "../../detail/useQueueTrail.ts";
 import { BoxIcon, StateDispatchWait, StateRunning } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
 import { Text } from "../../Text.tsx";
-import { Chip } from "../Chip.tsx";
 import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { DoneRun, Failed, Running, stationRows } from "./Triage.tsx";
 import { shipSteps, type ShipStep } from "./shipSteps.ts";
-import { waitReason } from "./triageScene.ts";
+import { WaitBody } from "./WaitBody.tsx";
+import { waitLine } from "./waitLine.ts";
+import { WaitViewContext } from "./WaitViewContext.ts";
 
 // 上線站的中欄：照歷史排成一條 stepper，預設只展開最後一步（specs/ship-stepper/design.md 6）。
 
@@ -38,6 +40,7 @@ function stepSpec(
   share: RunShare | null,
   rows: ReturnType<typeof stationRows>,
   trail: ReturnType<typeof useQueueTrail>,
+  view: BlockView | null,
   step: ShipStep,
 ): StepSpec {
   const base = { key: step.key, title: step.title, state: step.state, time: step.time };
@@ -45,17 +48,8 @@ function stepSpec(
     case "合併佇列":
       return { ...base, icon: <Icon of={BoxIcon.上線} size={16} />, children: <QueueTrail state={trail} /> };
     case "待派工": {
-      const reason = waitReason(task);
-      return {
-        ...base,
-        icon: <Icon of={StateDispatchWait} size={16} />,
-        children: (
-          <p data-part="scene-text">
-            <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
-            {reason === null ? null : `：${reason}`}
-          </p>
-        ),
-      };
+      const line = waitLine(task, view);
+      return { ...base, title: line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
     }
     case "執行紀錄": {
       const icon = <Icon of={StateRunning} size={16} />;
@@ -69,11 +63,12 @@ function stepSpec(
 }
 
 function Steps({ task, share, queueCache }: { task: Task; share: RunShare | null; queueCache: MutableRefObject<Held | null> }): ReactNode {
+  const view = useContext(WaitViewContext);
   const trail = useQueueTrail(task.number, queueCache);
   useReadyWhen("queue", trail.phase === "loaded");
   const rows = useMemo(() => stationRows(task, share, "上線"), [task, share]);
   const { rounds } = useMemo(() => shipSteps(task, rows), [task, rows]);
-  const specs: RoundSpec[] = rounds.map((r) => ({ n: r.n, time: r.time, steps: r.steps.map((s) => stepSpec(task, share, rows, trail, s)) }));
+  const specs: RoundSpec[] = rounds.map((r) => ({ n: r.n, time: r.time, steps: r.steps.map((s) => stepSpec(task, share, rows, trail, view, s)) }));
   return <Stepper rounds={specs} />;
 }
 

@@ -1,5 +1,5 @@
 import { List, Text as MText } from "@mantine/core";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { SpecFeature, Task } from "../../../shared/model.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import type { SpecState } from "../../detail/Now.tsx";
@@ -18,7 +18,10 @@ import type { PlansResponse } from "../../../shared/annotate.ts";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { SpecBar } from "./SpecBar.tsx";
 import { SpecPlans } from "./SpecPlans.tsx";
-import { DoneDecision, DoneRun, OnOpen, WaitBody, WritingLog } from "./SpecSteps.tsx";
+import { DoneDecision, DoneRun, OnOpen, WritingLog } from "./SpecSteps.tsx";
+import { WaitBody } from "./WaitBody.tsx";
+import { waitLine } from "./waitLine.ts";
+import { WaitViewContext } from "./WaitViewContext.ts";
 import { specSteps, type SpecDoc, type SpecStep, type SpecVersionLike } from "./specSteps.ts";
 import { childOfRow, taskRows } from "./taskRows.ts";
 import { useSpecVersions, type SpecVersionsCache, type SpecVersionsState } from "./useSpecVersions.ts";
@@ -156,6 +159,7 @@ export function Spec({
   // 右欄讀到的執行紀錄，中間共用。
   share?: RunShare | null;
 }): ReactNode {
+  const waitView = useContext(WaitViewContext);
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const tab: DocTab = doc ?? (feature === null ? "requirements" : defaultTab(feature));
   const children = relation !== undefined && relation.status === "ok" ? relation.children : [];
@@ -255,8 +259,10 @@ export function Spec({
   const stepSpec = (r: { n: number; steps: SpecStep[] }, k: number, s: SpecStep): StepSpec => {
     const base = { key: s.key, title: s.title, state: s.state, ...(s.time === undefined ? {} : { time: s.time }) };
     switch (s.title) {
-      case "待派工":
-        return { ...base, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody task={task} /> };
+      case "待派工": {
+        const line = waitLine(task, waitView);
+        return { ...base, title: line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
+      }
       case "執行紀錄":
         return {
           ...base,

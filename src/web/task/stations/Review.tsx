@@ -1,6 +1,7 @@
 import { Text as MText } from "@mantine/core";
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
+import type { BlockView } from "../../../shared/waiting-on.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { AnnotatableText } from "../../article-annotate/AnnotatableText.tsx";
 import { reviewDoc, reviewScope } from "../../article-annotate/gateDoc.ts";
@@ -9,7 +10,6 @@ import { Icon } from "../../icons/Icon.tsx";
 import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
-import { Chip } from "../Chip.tsx";
 import { decisionKey } from "../decisionKey.ts";
 import { PrLine } from "../PrLine.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
@@ -19,7 +19,9 @@ import { ReviewButtons, ReviewDecided } from "./ReviewDecide.tsx";
 import { reviewSteps, type ReviewStep } from "./reviewSteps.ts";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 import { stationRunning } from "./stationRunning.ts";
-import { waitReason } from "./triageScene.ts";
+import { WaitBody } from "./WaitBody.tsx";
+import { waitLine } from "./waitLine.ts";
+import { WaitViewContext } from "./WaitViewContext.ts";
 
 // 審查站：照歷史排成一條 stepper，預設只展開最後一步（specs/task-stepper-review/design.md 6.2）。
 // 「難撤銷 × 大範圍」那一塊放在 stepper 上面，不屬於任何一輪。
@@ -39,6 +41,7 @@ function stepSpec(
   mobile: boolean,
   running: boolean,
   lastNote: ReviewStep | undefined,
+  view: BlockView | null,
   step: ReviewStep,
 ): StepSpec {
   const base = {
@@ -49,17 +52,8 @@ function stepSpec(
   };
   switch (step.title) {
     case "待派工": {
-      const reason = waitReason(task);
-      return {
-        ...base,
-        icon: <Icon of={StateDispatchWait} size={16} />,
-        children: (
-          <p data-part="scene-text">
-            <Chip icon={StateDispatchWait} kind="queue">待派工</Chip>
-            {reason === null ? null : `：${reason}`}
-          </p>
-        ),
-      };
+      const line = waitLine(task, view);
+      return { ...base, title: line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
     }
     case "執行紀錄":
       return {
@@ -121,6 +115,7 @@ export function Review({
   parent?: Task | null;
 }): ReactNode {
   const mobile = useIsMobile();
+  const view = useContext(WaitViewContext);
   const settings = useGateSettingsContext();
   const rows = useMemo(() => stationRows(task, share), [task, share]);
   const { rounds } = useMemo(() => reviewSteps(task, rows, settings, parent), [task, rows, settings, parent]);
@@ -132,7 +127,7 @@ export function Review({
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,
     ...(r.time === undefined ? {} : { time: r.time }),
-    steps: r.steps.map((s) => stepSpec(task, repo, share, parent, mobile, running, lastNote, s)),
+    steps: r.steps.map((s) => stepSpec(task, repo, share, parent, mobile, running, lastNote, view, s)),
   }));
   return (
     <div className="station-panel-body review-scene" data-station-panel="review">

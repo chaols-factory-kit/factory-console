@@ -8,6 +8,14 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { useRunShare } from "./run/useRunShare.ts";
 import { RUNNING_POLL_MS } from "./run/useRunningRecord.ts";
 import { Triage } from "./stations/Triage.tsx";
+import { TaskPage } from "./TaskPage.tsx";
+import { waitingOn } from "../../shared/waiting-on.ts";
+
+// 數 waitingOn 被叫幾次：包一層，照樣呼叫真的那一支。
+vi.mock("../../shared/waiting-on.ts", async (orig) => {
+  const m = await orig<typeof import("../../shared/waiting-on.ts")>();
+  return { ...m, waitingOn: vi.fn(m.waitingOn) };
+});
 
 // 分辨站中欄的請求預算（specs/triage-middle-states/design.md 8、9）。
 // 假時間跑 30 秒，數每一支路徑被打幾次。
@@ -151,5 +159,38 @@ describe("分辨站中欄的請求預算", () => {
     await run(<WithRail t={task({ waiting_note: { code: "worker-failed", human: true, reason: "" } })} />);
     expect(counts["/api/tasks/7/runs/2/record"]).toBe(1);
     expect(recordHits()).toBe(1);
+  });
+});
+
+// 在等誰的請求預算（specs/task-queued-step/design.md 8.1、9）。
+// 任務頁照輪詢每 10 秒換一次資料：10 次更新，waitingOn 最多算 10 次，而且不多打任何請求。
+const POLLS = 10;
+// 改動前（沒有 WaitViewContext）同一個情境走完的 fetch 次數。接線不新增請求，所以只能不多於它。
+const FETCH_BEFORE = 2;
+
+describe("在等誰的請求預算", () => {
+  it(`${POLLS} 次輪詢更新：waitingOn 最多叫 ${POLLS} 次，fetch 不多於改動前`, async () => {
+    const relations = { phase: "loaded" as const, status: "ok" as const, relations: {} };
+    const queued = (): Task => task({ place: { box: "分辨", state: "queued", since: null, blocker_station: "實作" } });
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    const page = (tasks: Task[]) => (
+      <Providers>
+        <TaskPage number={7} raw="7" tasks={tasks} now="2026-01-01T00:00:00Z" repo="o/r" relations={relations} station={null} />
+      </Providers>
+    );
+    vi.mocked(waitingOn).mockClear();
+    for (let i = 0; i < POLLS; i++) {
+      await act(async () => {
+        root.render(page([queued()]));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+    }
+    expect(vi.mocked(waitingOn).mock.calls.length).toBeGreaterThan(0);
+    expect(vi.mocked(waitingOn).mock.calls.length).toBeLessThanOrEqual(POLLS);
+    expect(Object.values(counts).reduce((a, c) => a + c, 0)).toBeLessThanOrEqual(FETCH_BEFORE);
   });
 });
