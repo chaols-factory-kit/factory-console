@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const entry = (extra: Partial<HistoryEntry> = {}): HistoryEntry =>
-  ({ at: "2026-12-22T01:00:00Z", source: "status", text: "進實作站", raw: { event: "labeled" }, ...extra }) as HistoryEntry;
+  ({ at: "2026-12-22T01:00:00Z", source: "status", text: "進實作站", parts: [], ...extra }) as HistoryEntry;
 
 async function mount(history: HistoryState | undefined): Promise<HTMLElement> {
   const host = document.createElement("div");
@@ -41,7 +41,7 @@ describe("HistoryLink", () => {
     const a = host.querySelector<HTMLAnchorElement>("a[data-history-link]")!;
     expect(a.getAttribute("href")).toBe("#/task/12/history");
     expect(a.textContent).toContain("完整歷史");
-    expect(a.textContent).toContain("2 筆");
+    expect(a.textContent).toContain("2 件事");
     const last = host.querySelector<HTMLElement>("[data-history-last]")!;
     expect(last.textContent).toContain("最新的一句");
     expect(last.textContent).not.toContain("舊的");
@@ -50,7 +50,7 @@ describe("HistoryLink", () => {
 
   it("沒有事件：0 與「還沒有紀錄」", async () => {
     const host = await mount(loaded([]));
-    expect(host.textContent).toContain("0 筆");
+    expect(host.textContent).toContain("0 件事");
     expect(host.textContent).toContain("還沒有紀錄");
   });
 
@@ -73,7 +73,7 @@ describe("HistoryLink", () => {
 
   it("有來源讀不到但有列：照列出的算", async () => {
     const host = await mount(loaded([entry()], [{ source: "run", reason: "x" }]));
-    expect(host.textContent).toContain("1 筆");
+    expect(host.textContent).toContain("1 件事");
   });
 });
 

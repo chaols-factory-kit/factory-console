@@ -15,8 +15,8 @@
   - _Requirements: 4.1, 4.2_
   - _Boundary: 認得標題_
 
-- [ ] 2. 初始資料與名詞
-- [ ] 2.1 初始資料補新舊並排的子任務
+- [x] 2. 初始資料與名詞
+- [x] 2.1 初始資料補新舊並排的子任務
   - 加一個合成主任務 #524，停在規格站，下面掛兩筆子任務：「`demo-title 子任務 1：…`」與「`demo-title 第 2 塊：…`」，主任務的 `sub_issues` 列出它們，子任務的 `parent` 指向它
   - 加 `seed/specs/title-demo/` 的 `spec.json`（`issue` 是 #524，`phase` 是 `implementing`）與 `tasks.md`，頂層項目 1、2 對得上兩筆，形狀照 `seed/specs/parent-demo/`
   - `scripts/seed-verify.mjs` 的 `SYNTHETIC_SUBTASK` 兩種寫法都放行，仍要求 `demo-` 開頭；`seed-verify.test.mjs` 補通過與不通過的案例
@@ -25,7 +25,8 @@
   - 驗證站證據：用這一塊加的資料，錄 #524 的任務頁與產線，新舊兩筆並排（初始資料就造得出來，不需要登記新情境）
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 2.3_
   - _Boundary: 初始資料與名詞_
-- [ ] 2.2 名詞表改成新寫法
+  - _偏離原計畫：規格沒列 `seed/poll/clear.json` 與 `scripts/seed-verify.test.mjs`、`src/server/routes.specs.test.ts` 的既有案例。#524 停在規格站，會讓「clear 套用後待決定 0 筆」「中排拿掉後沒有任務」「一站 30 筆」「規格清單」四處對不上，所以 clear.json 補 #524 換成 fac-ready，三個測試的排除清單與清單各補 524、525、526、title-demo。#2598 還沒合併，資料加在現有的 `seed/issues.json`。_
+- [x] 2.2 名詞表改成新寫法
   - `CONTEXT.md`「這個產品」那一節講子任務標題的地方改成「`<英文代號> 子任務 K：`」，寫明舊寫法「`<英文代號> 第 K 塊：`」照舊認得；講子任務的句子不用「塊」指子任務
   - 「工廠運作」那一節不動
   - 可觀察完成狀態：「這個產品」那一節沒有指子任務的「塊」，且寫了兩種寫法與舊的照認；「工廠運作」那一節與改動前一字不差。`npm test` 綠（名詞表的測試照常過）

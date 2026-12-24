@@ -112,6 +112,17 @@ export async function fetchHistory(number: number, opts: { fetch?: typeof fetch 
   throw new Error("回應讀不懂");
 }
 
+// 失敗的 CI job 的那幾行 log。只在使用者展開一個失敗的 CI 時呼叫。id 必須是純數字，讀不到丟錯。
+export async function fetchCiFailure(jobId: string, opts: { fetch?: typeof fetch } = {}): Promise<string[]> {
+  if (!/^\d+$/.test(jobId)) throw new Error("job 編號不合法");
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/ci/jobs/${jobId}/failure`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { lines?: unknown } | null;
+  if (Array.isArray(body?.lines)) return body.lines.filter((l): l is string => typeof l === "string");
+  throw new Error("回應讀不懂");
+}
+
 // 站內時間：只讀的 GET，不帶任何東西。讀不到一律丟錯，由呼叫端放 null。
 export async function fetchStandingRuns(opts: { fetch?: typeof fetch } = {}): Promise<StandingRuns> {
   const doFetch = opts.fetch ?? fetch;

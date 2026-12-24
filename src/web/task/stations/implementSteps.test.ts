@@ -115,6 +115,13 @@ describe("implementSteps", () => {
     expect(titles(implementSteps(t, TWO_ROWS), 1)).not.toContain("退回原因");
   });
 
+  it("證據留言（就算被歸到實作）不出現在實作那一步", () => {
+    const evidence = comment("<!-- fac-station: fac-verify -->\n## 證據 — abc\n\n全文", "2026-12-01T23:59:00Z");
+    const t = task({ events: TWO_ROUNDS, comments: [evidence], pulls: [10] });
+    const r = implementSteps(t, TWO_ROWS);
+    expect(r.rounds[1]?.steps.map((s) => s.body ?? "").join("")).not.toContain("證據");
+  });
+
   it("沒有 PR 不畫 PR 步驟", () => {
     const t = task({ events: TWO_ROUNDS.slice(0, 2), pulls: [], place: { box: "實作", state: "running", since: null } });
     const r = implementSteps(t, [row(1, "2026-12-01T00:10:00Z", null)]);

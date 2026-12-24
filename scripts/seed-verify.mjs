@@ -2097,7 +2097,7 @@ const taskRunRecordCases = [];
 
 // 全部合成：任務與 PR 的標題都以「範例：」開頭，不會是這個 repo 真實任務的標題。
 // 例外：子任務的標題必須以英文代號開頭（subtask-of-parent），合成的代號一律是 demo-
-const SYNTHETIC_SUBTASK = /^demo-[\w-]+ 第 \d+ 塊：/;
+const SYNTHETIC_SUBTASK = /^demo-[\w-]+ (?:第 \d+ 塊|子任務 \d+)：/;
 for (const x of [...allIssues, ...pulls]) {
   need(x.title.startsWith("範例：") || SYNTHETIC_SUBTASK.test(x.title),`#${x.number} 的標題不是合成的（要以「範例：」開頭）：${x.title}`);
 }

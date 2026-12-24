@@ -6,8 +6,9 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MermaidBlock } from "./MermaidBlock.tsx";
 
 const initialize = vi.hoisted(() => vi.fn());
+const render = vi.hoisted(() => vi.fn());
 vi.mock("mermaid", () => ({
-  default: { initialize, render: () => new Promise(() => {}) },
+  default: { initialize, render },
 }));
 
 beforeAll(() => {
@@ -33,6 +34,8 @@ describe("MermaidBlock 主題", () => {
   for (const [scheme, theme] of [["dark", "dark"], ["light", "default"]] as const) {
     it(`${scheme} 主題時 mermaid 收到 ${theme}，securityLevel 仍是 strict`, async () => {
       initialize.mockClear();
+      // 畫圖是串列的，前一張不結束，下一張不會開始。這裡讓它馬上失敗，才不會卡住下一個測試。
+      render.mockRejectedValue(new Error("測試用"));
       const host = document.createElement("div");
       document.body.appendChild(host);
       const root = createTestRoot(host);
@@ -50,6 +53,7 @@ describe("MermaidBlock 主題", () => {
 
 describe("MermaidBlock 載入中", () => {
   it("畫長方形占位，不寫「流程圖載入中」", async () => {
+    render.mockReturnValue(new Promise(() => {}));
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createTestRoot(host);
