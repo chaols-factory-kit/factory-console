@@ -13,14 +13,15 @@
   - _Requirements: 1.1, 1.3, 1.4, 2.1, 3.1, 3.2_
   - _Boundary: 預覽初始資料_
 
-- [ ] 2. 會停的 clean 改放審查關卡
-- [ ] 2.1 新增共用判法與套用函式
+- [x] 2. 會停的 clean 改放審查關卡
+- [x] 2.1 新增共用判法與套用函式
   - 新增 `src/shared/review-stop.ts`：`isReviewStopping`（設計 6.1 四個條件，讀不出設定回 `false`）、`applyReviewStop`（設計 6.2，不符合的回傳原物件）
   - 新增 `src/shared/review-stop.test.ts`：#2565 的形狀、子任務自己有模式標籤蓋過主任務、貼了 `fac-gate-reviewed`、審查那一格是自動（沒標籤照預設）、`fac-review-flagged`、設定 `status` 不是 `ok`、沒有 `reviewed_label`、`place.state` 是 `running`、`place` 是 `null`、空清單
   - 可觀察完成狀態：上述每一種情況在 `review-stop.test.ts` 各有一個測試且通過；不符合的任務回傳的物件與輸入是同一個參考；空清單回空清單
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 3.1, 3.2, 3.3_
   - _Boundary: 會停的 clean 改放審查關卡_
-- [ ] 2.2 套用在任務清單，決定頁改用同一個判法
+- [x] 2.2 套用在任務清單，決定頁改用同一個判法
+  - _偏離原計畫：決定頁原本把 clean 與 flagged 都算「審查結果」，所以 `isReviewStopping` 多收一個可選的第四個參數（預設只算 clean），另匯出 `reviewCellStops`、`reviewSeen` 給決定頁拿掉已看過的那些；行為不變_
   - `src/web/state/useHandlingCtx.ts` 新增 `usePlacedTasks`：依任務清單、設定、關係，設定沒讀到就原樣回傳
   - `src/web/App.tsx`：給產線圖、任務頁、首頁狀態卡、手機版清單用的每一份任務清單（含直接開的任務頁那一份 `taskPageTasks`）都過 `usePlacedTasks`
   - `src/web/decide/queue.ts`：`waitingOnOwner` 判斷「會停且還沒看過」改呼叫 `isReviewStopping`，行為不變
