@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "8213881",
-    "commit": "8213881001b1d2bbc860a00f5add5f717fdd0c90"
+    "version": "f557f04",
+    "commit": "f557f04b020af217ae485ac783b8b1b51d0ee8d6"
   },
   "tier": "L3",
   "console": {
@@ -12,7 +12,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "31bfb31809c78157af3335d64c590f51acb170df9953b2d8f2c1492699560837"
+      "sha256": "fc3fd3a6400a2abd1e342c295c21994c6506cdfab7c2cca7c69468e5da91ae01"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -60,7 +60,7 @@
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
-      "sha256": "4ed85bfad6b3fbddeca7c1496638e1d553adfd0a53d44a0668692bf7e4594fdd"
+      "sha256": "7ca28718fc76111cb8a24f571c5fa9738f1bfb8b32939e0f0affa2dc08444f51"
     },
     ".factory/app-token.py": {
       "mode": "file",
