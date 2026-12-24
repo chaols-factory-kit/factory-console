@@ -5699,38 +5699,93 @@ svg.tabler-icon {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.run-calls-scroll {
-  max-height: 32rem;
-  overflow: auto;
-  border: 1px solid var(--mantine-color-default-border);
-}
-.run-step {
+.run-calls {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.4rem 0.6rem;
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
 }
-.run-step-calls {
+.run-last-said {
+  border-left: 3px solid var(--mantine-color-default-border);
+  padding-left: 0.6rem;
+}
+.run-last-said-label {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.8em;
+}
+.run-overview-line {
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+}
+.run-failed-count,
+.run-more {
+  font: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.run-failed-count {
+  color: var(--mantine-color-red-text);
+}
+.run-more {
+  align-self: flex-start;
+  color: var(--mantine-color-anchor);
+}
+.run-starting {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.run-call-list {
   list-style: none;
   margin: 0;
   padding: 0;
   min-width: 0;
-  flex: 1;
 }
-.run-step-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  white-space: nowrap;
+.run-call {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  min-width: 0;
+}
+.run-call[data-status="failed"] {
+  background: var(--mantine-color-red-light);
+}
+.run-call-head {
+  display: grid;
+  grid-template-columns: 2.5ch auto minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0.3rem 0.5rem;
+  cursor: pointer;
+}
+.run-call-n {
   color: var(--mantine-color-dimmed);
+  text-align: right;
 }
-.run-call-name {
+.run-call-verb {
   font-weight: 600;
+  white-space: nowrap;
+}
+.run-call-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .run-call-mark {
-  margin-left: 0.5rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
+.run-call[data-status="failed"] .run-call-verb,
 .run-call[data-status="failed"] .run-call-mark,
 .run-call[data-status="failed"] .run-call-error {
   color: var(--mantine-color-red-text);
@@ -5738,8 +5793,29 @@ svg.tabler-icon {
 .run-call[data-status="blocked"] .run-call-mark {
   color: var(--mantine-color-blue-text);
 }
+.run-call-spin {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border: 2px solid var(--mantine-color-default-border);
+  border-top-color: var(--mantine-primary-color-filled);
+  border-radius: 50%;
+  animation: run-call-spin 0.9s linear infinite;
+}
+@keyframes run-call-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.run-call-body {
+  padding: 0 0.5rem 0.4rem 3.2rem;
+}
 .run-call-input,
-.run-call-error,
+.run-call-error {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .run-docker-lines {
   margin: 0.2rem 0 0;
   white-space: pre-wrap;

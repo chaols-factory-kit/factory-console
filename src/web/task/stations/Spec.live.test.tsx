@@ -147,7 +147,7 @@ describe("Spec 正在寫的那一份", () => {
     await render(FULL_LOG_MAX_CALLS);
     const ms = performance.now() - t0;
     console.info(`[spec-live 量測] 動作 ${FULL_LOG_MAX_CALLS} 個：整份重畫 ${ms.toFixed(1)} 毫秒`);
-    expect(host.querySelectorAll(".run-call")).toHaveLength(FULL_LOG_MAX_CALLS);
+    expect(host.querySelectorAll(".run-call")).toHaveLength(12); // 新版最多畫最近 12 列
     expect(ms).toBeLessThanOrEqual(FULL_LOG_RERENDER_BUDGET_MS);
   });
 });
