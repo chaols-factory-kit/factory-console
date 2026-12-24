@@ -12,8 +12,8 @@
   - _Requirements: 1.1, 2.2, 3.1, 3.2, 3.4, 4.1, 4.2_
   - _Boundary: 預覽情境_
 
-- [ ] 2. 標籤元件與對照表
-- [ ] 2.1 圖示、對照表與三個標籤元件
+- [x] 2. 標籤元件與對照表
+- [x] 2.1 圖示、對照表與三個標籤元件
   - 在 `src/web/icons/index.ts` 加圖示名，圖示照設計稿 README「圖示與顏色」表
   - 新增 `tagTable.ts`（`kindTag`、`routeTag`）、`SeverityTag.tsx`、`KindTag.tsx`、`RouteTag.tsx`，形狀照現有 `Chip`
   - 在 `src/web/styles.css` 加標籤樣式：標籤不從中間斷開、一組不拆行，只用現有變數
@@ -43,8 +43,8 @@
   - _Requirements: 2.1, 2.4, 4.2, 4.3, 5.1_
   - _Boundary: 右欄與手機版_
 
-- [ ] 5. 舊詞
-- [ ] 5.1 換掉控制台自己導出的「簡單」「複雜」
+- [x] 5. 舊詞
+- [x] 5.1 換掉控制台自己導出的「簡單」「複雜」
   - 改 `src/shared/task-stations.ts`：「簡單任務，跳過」寫成「直接實作，跳過」
   - 改 `src/server/line/derive.ts` 的三處（分辨站說明、規格站說明、跳過規格關卡的說明），改用「直接實作」「先寫規格」的說法
   - 同一筆改引用舊字的既有測試
