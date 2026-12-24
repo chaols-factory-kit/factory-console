@@ -13,10 +13,12 @@ import {
   IconBell,
   IconBolt,
   IconBrandGithub,
+  IconBug,
   IconCheck,
   IconChecks,
   IconChevronDown,
   IconChevronRight,
+  IconCircle,
   IconCircleDashed,
   IconCircleOff,
   IconCircleX,
@@ -26,6 +28,7 @@ import {
   IconDots,
   IconEqual,
   IconExternalLink,
+  IconEye,
   IconFileText,
   IconFlag,
   IconGitFork,
@@ -40,12 +43,17 @@ import {
   IconPlayerPause,
   IconPlayerPlay,
   IconPlayerPlayFilled,
+  IconPlayerTrackNext,
   IconPlus,
   IconRefresh,
+  IconRoute,
   IconSearch,
   IconSettings,
   IconSignRight,
+  IconSparkles,
   IconSun,
+  IconTool,
+  IconTypography,
   IconUpload,
   IconUser,
   IconVideo,
@@ -81,6 +89,19 @@ export const Warn = IconAlertCircle;
 export const SeverityMajor = IconAlertTriangleFilled;
 export const SeverityImportant = IconAlertTriangle;
 export const SeverityUnrated = IconHelpCircle;
+// 等級標籤（specs/triage-tags）：一般、留意、重要、重大。重要與重大沿用上面兩個。
+export const SeverityNormal = IconCircle;
+export const SeverityNotice = IconEye;
+
+// 類型標籤：錯誤修正、新功能、文字、雜務。
+export const KindBug = IconBug;
+export const KindFeature = IconSparkles;
+export const KindCopy = IconTypography;
+export const KindChore = IconTool;
+
+// 路線標籤：直接實作、先寫規格。退回沿用 GoBack。
+export const RouteDirect = IconPlayerTrackNext;
+export const RouteSpec = IconRoute;
 
 export const Help = IconHelpCircle;
 
