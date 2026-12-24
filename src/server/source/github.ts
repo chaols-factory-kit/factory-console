@@ -6,11 +6,12 @@ import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
 import { matchPulls } from "../line/pull.ts";
 import { isDesignPath } from "../../shared/design-paths.ts";
-import { SPEC_VERSION_MAX, type SpecVersion } from "../../shared/model.ts";
+import { type DesignDirEntry, SPEC_VERSION_MAX, type SpecVersion } from "../../shared/model.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
   CiState,
   DefaultBranchFile,
+  DesignDirResult,
   DesignFileResult,
   EvidenceBlob,
   EvidenceFile,
@@ -497,6 +498,29 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       if (data.length > MAX_DESIGN_BYTES) throw new Error("檔案太大");
       if (data.length === 0 && typeof f.size === "number" && f.size > 0) throw new Error("檔案太大");
       return { kind: "found", data };
+    },
+
+    // 設計稿資料夾的一層。只有 404、回檔案、沒有項目是 missing；其他錯誤丟例外。資料夾在前，同類照檔名排。
+    async listDesignDir(path: string): Promise<DesignDirResult> {
+      if (!isDesignPath(path) || !path.endsWith("/")) throw new Error("路徑不是設計稿資料夾");
+      const ref = await defaultBranch();
+      let f: Json;
+      try {
+        f = (await get("GET /repos/{owner}/{repo}/contents/{path}", { path: path.slice(0, -1), ref })) as Json;
+      } catch (e) {
+        if ((e as { status?: number } | null)?.status === 404) return { kind: "missing" };
+        throw e;
+      }
+      if (!Array.isArray(f)) return { kind: "missing" };
+      const entries: DesignDirEntry[] = [];
+      for (const x of f as Json[]) {
+        if (typeof x.name !== "string") continue;
+        if (x.type === "file") entries.push({ name: x.name, type: "file" });
+        else if (x.type === "dir") entries.push({ name: x.name, type: "dir" });
+      }
+      if (entries.length === 0) return { kind: "missing" };
+      entries.sort((a, b) => (a.type === b.type ? (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : a.type === "dir" ? -1 : 1));
+      return { kind: "found", entries };
     },
 
     // 規格檔案的歷史版本：列動過這個路徑的 commit（最近 SPEC_VERSION_MAX 筆），

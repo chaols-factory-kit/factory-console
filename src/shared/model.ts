@@ -486,6 +486,15 @@ export interface DesignOriginResponse {
   origin: string;
 }
 
+// GET /api/design-dir：設計稿資料夾的一層。資料夾在前，同類照檔名排。
+export interface DesignDirEntry {
+  name: string;
+  type: "file" | "dir";
+}
+export interface DesignDirResponse {
+  entries: DesignDirEntry[];
+}
+
 export interface EvidenceIndexResponse {
   files: { name: string; kind: "image" | "video"; poster?: string }[];
 }

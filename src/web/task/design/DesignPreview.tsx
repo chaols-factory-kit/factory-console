@@ -18,7 +18,7 @@ type Load =
   | { status: "missing" }
   | { status: "failed" };
 
-const KIND_LABEL = { html: "網頁", image: "圖片", md: "文件", link: "連結", unsupported: "其他" } as const;
+const KIND_LABEL = { html: "網頁", image: "圖片", md: "文件", link: "連結", folder: "其他", unsupported: "其他" } as const;
 
 const fileUrl = (path: string): string => `/api/design-file?path=${encodeURIComponent(path)}`;
 
@@ -90,7 +90,8 @@ function Row({ path, getOrigin }: { path: string; getOrigin: () => Promise<Origi
   }
 
   const outside = !isDesignPath(path);
-  const unsupported = kind === "unsupported";
+  // 資料夾列的畫面是第 2 塊。在那之前資料夾照舊寫「不支援預覽」。
+  const unsupported = kind === "unsupported" || kind === "folder";
   const expandable = !outside && !unsupported;
 
   const onToggle = (): void => {
