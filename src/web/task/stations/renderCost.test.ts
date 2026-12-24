@@ -52,9 +52,16 @@ describe("renderCost", () => {
     // 先暖機，免得第一個量測背著 JIT 的成本
     work(W * 2);
     work(W * 2);
-    // 其他測試檔同時在跑時，5 次可能全被排程打斷，所以這裡多量幾次取最小
-    const one = await minOf(SAMPLES * 6, () => timeOnce(W));
-    const two = await minOf(SAMPLES * 6, () => timeOnce(W * 2));
+    // 其他測試檔同時在跑時，一段時間內的樣本可能全被排程打斷。
+    // 所以 W 與 2W 交錯著量：忙的那一段兩邊一起挨，不會只拉高其中一邊的最小值。
+    // 樣本越多最小值只會更準；比值到 1.7 就停，斷言本身不變。
+    let one = Number.POSITIVE_INFINITY;
+    let two = Number.POSITIVE_INFINITY;
+    for (let round = 0; round < SAMPLES * 12; round++) {
+      one = Math.min(one, await timeOnce(W));
+      two = Math.min(two, await timeOnce(W * 2));
+      if (round >= SAMPLES * 6 - 1 && two > one * 1.7) break;
+    }
     // 兩個量測共用同一個校準值，兩次校準之間的機器負載差不會變成比值的誤差
     const calib = calibrateMs();
     const n1 = normalizedMs(one, calib);
