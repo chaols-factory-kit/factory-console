@@ -1,5 +1,5 @@
 // 讀取來源的介面。github.ts 與 seed.ts 各實作一份，回一樣的形狀。
-import type { SpecVersion } from "../../shared/model.ts";
+import type { DesignDirEntry, SpecVersion } from "../../shared/model.ts";
 import type { QueueState, QueueTrail } from "../../shared/queue.ts";
 
 // 合併組的一次執行。branch 含 /pr-<編號>-，at 是建立時間，url 是執行頁。
@@ -158,6 +158,9 @@ export type SettingsPath = ".factory/gates.json" | ".factory/factory.json";
 // 預設分支 docs/design/ 底下的一個檔。只有 404（與資料夾）是 missing，其他錯誤一律丟例外。
 export type DesignFileResult = { kind: "found"; data: Uint8Array } | { kind: "missing" };
 
+// 預設分支 docs/design/ 底下一個資料夾的一層。只有 404、回的是檔案、沒有項目是 missing，其他錯誤一律丟例外。
+export type DesignDirResult = { kind: "found"; entries: DesignDirEntry[] } | { kind: "missing" };
+
 export interface DefaultBranchFile {
   content: string;
   sha: string;
@@ -180,6 +183,8 @@ export interface ReadSource {
   readDefaultBranchFile?(path: SettingsPath, variant?: string): Promise<DefaultBranchFile>;
   // 設計稿。路徑要過 isDesignPath，不過丟例外。超過 1 MB 丟例外。不進快取。
   readDesignFile?(path: string): Promise<DesignFileResult>;
+  // 設計稿資料夾的一層，預設分支。路徑要過 isDesignPath 而且以 / 結尾，不然丟例外。資料夾在前，不截斷。不進快取。
+  listDesignDir?(path: string): Promise<DesignDirResult>;
   listTasks(): Promise<IssueRef[]>;
   // 輪詢用。state=open 的任務，排掉 PR。形狀同 listTasks。
   listOpenTasks(): Promise<IssueRef[]>;

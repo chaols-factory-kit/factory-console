@@ -5,5 +5,7 @@
   "123": { "skill": "fac-implement", "signature": "fac-ready", "started": "2026-01-19T09:00:00Z" },
   "2391": { "skill": "fac-implement", "signature": "fac-ready", "started": "2026-12-04T11:55:00Z" },
   "2392": { "skill": "fac-review", "signature": "fac-in-pr", "started": "2026-12-04T11:50:00Z" },
-  "2393": { "skill": "fac-verify", "signature": "fac-review-clean", "started": "2026-12-04T11:56:00Z" }
+  "2393": { "skill": "fac-verify", "signature": "fac-review-clean", "started": "2026-12-04T11:56:00Z" },
+  "9702": { "skill": "fac-implement", "signature": "fac-ready", "started": "2026-12-04T11:58:00Z" },
+  "9704": { "skill": "fac-implement", "signature": "fac-ready", "started": "2026-12-04T11:57:00Z" }
 }

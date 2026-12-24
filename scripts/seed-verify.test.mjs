@@ -175,7 +175,7 @@ describe("seed-verify", () => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
-        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115].includes(i.number));
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -210,6 +210,27 @@ describe("seed-verify", () => {
     withSeed(async (dir) => {
       edit(dir, ISSUES,(d) => {
         d.issues[0].title = "#4 B1：server 骨架與設定";
+        return d;
+      });
+      const r = await run(dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("合成");
+    }));
+
+  it("子任務標題用新寫法、英文代號是 demo- 開頭就通過", () =>
+    withSeed(async (dir) => {
+      edit(dir, ISSUES, (d) => {
+        d.issues[0].title = "demo-title 子任務 3：新寫法";
+        return d;
+      });
+      const r = await run(dir);
+      expect(r.stderr).not.toContain("的標題不是合成的");
+    }));
+
+  it("子任務標題用新寫法、英文代號不是 demo- 開頭就失敗", () =>
+    withSeed(async (dir) => {
+      edit(dir, ISSUES, (d) => {
+        d.issues[0].title = "action-feedback 子任務 3：新寫法";
         return d;
       });
       const r = await run(dir);
@@ -390,10 +411,11 @@ describe("seed-verify", () => {
   // #9110–#9112 是 #2163 補的：9110 在實作框，9111 在待決定框，9112 在審查框之外（fac-in-pr）。
   const ADDED_PREVIEW_QUEUED = [9110];
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
-  const ADDED_RUNNING_LOG = [2391, 2392, 2393];
+  // #9701–#9704 是 task-run-log 補的：9702、9703、9704 在實作框。
+  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704];
   // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
   const ADDED_STEPPER_BACK = [9114, 9115];
-  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, ...ADDED_BBW_DECIDE]; // 待決定
+  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, 9190, 9191, ...ADDED_BBW_DECIDE]; // 待決定
   // #211–#219 是 gate-related-tasks 補的關聯任務：帶 fac-ready 的在實作框。
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
   // #251–#257 是 layout-overflow-fix 補的極端資料：全在實作框，讓同一站超過 30 筆。
@@ -429,7 +451,7 @@ describe("seed-verify", () => {
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       // #1301–#1305 是 spec-stage-label 補的，也在規格框。#9130、#9131 是 task-stepper-2 補的：規格已核准，不在關卡上。
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !(i.number >= 1301 && i.number <= 1305) && ![9130, 9131].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],
@@ -544,7 +566,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 525, 526]), "沒有任何一站開著 30 筆以上");
   });
 
   // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。
@@ -557,7 +579,7 @@ describe("seed-verify", () => {
 
   // task-stepper-implement 3.1：實作站被退回又做第二輪的任務。拿掉就要失敗。
   it("實作站被退回又做第二輪的任務拿掉就失敗", async () => {
-    await failsWith(dropIssues([2470]), "實作站被退回又做第二輪的任務沒有");
+    await failsWith(dropIssues([2470, 9190]), "實作站被退回又做第二輪的任務沒有");
   });
 
   // task-severity B2：等級的初始資料。拿掉一種，要失敗並指出缺哪一種。
@@ -1282,7 +1304,7 @@ describe("seed-verify", () => {
     // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。
     [
       "有失敗與被擋的一輪",
-      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl"],
+      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl"],
       (t) => t.replaceAll(',"denied":true', ""),
     ],
     ["正在跑的一輪", "run-records/docker.json", (t) => t.replaceAll('"running"', '"gone"')],
