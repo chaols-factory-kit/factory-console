@@ -2,7 +2,7 @@ import type { Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import { prStuck } from "../InfoRail.tsx";
 import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
-import { parse, roundTime, runEnd, runTime, sinceTime, spanTime } from "./stepClock.ts";
+import { parse, roundTime, runEnd, runTime, sinceTime, waitedTime } from "./stepClock.ts";
 
 // 上線站的輪與步驟。純函式，不碰網路。（specs/ship-stepper/design.md 6.1）
 // 上線站不會被退回，所以只有第 1 輪，或沒有輪（還沒上線）。
@@ -72,10 +72,11 @@ export function shipSteps(task: Task, rows: RunRow[]): ShipSteps {
   const gap = firstRun !== undefined && firstEvent !== null && firstEvent < firstRun.t;
 
   if (waitingNow) push("待派工", "current", sinceTime(firstEvent, "已等"));
-  else if (gap) push("待派工", "done", spanTime(firstEvent, firstRun?.t ?? null));
 
+  // 做完的「待派工」不畫，等了多久放在執行紀錄的時間上。
   if (mine.length > 0 || running || failed) {
-    push("執行紀錄", running || failed ? "current" : "done", runTime(latest, running), latest?.n ?? null);
+    const run = runTime(latest, running);
+    push("執行紀錄", running || failed ? "current" : "done", gap ? waitedTime(firstEvent, firstRun?.t ?? null, run) : run, latest?.n ?? null);
   }
 
   // 部署結果：最新一則非冒充留言的時間。

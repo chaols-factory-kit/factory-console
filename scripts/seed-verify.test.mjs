@@ -425,7 +425,9 @@ describe("seed-verify", () => {
   // #811–#816 是 parent-waiting-children 補的母任務與五筆子任務（規格框、實作框、待決定框、已關）。
   const ADDED_PARENT_WAITING = [811, 812, 813, 814, 815, 816];
   // #9120 是 task-stepper-spec 補的：規格框的需求被退回一次，現在在規格關卡等核准。
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9711–#9720 是 task-queued-step 補的：做完的一輪等了多久、在等別的任務、在等子任務的母任務、沒有編號的原因、跑過又在等。
+  const ADDED_QUEUED_STEP = [9711, 9712, 9713, 9714, 9715, 9716, 9717, 9718, 9719, 9720];
+  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -451,7 +453,7 @@ describe("seed-verify", () => {
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       // #1301–#1305 是 spec-stage-label 補的，也在規格框。#9130、#9131 是 task-stepper-2 補的：規格已核准，不在關卡上。
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],
@@ -892,7 +894,7 @@ describe("seed-verify", () => {
   const bbwCases = [
     ["在等：自己有還開著的擋住者", (d) => void d.issues.forEach((i) => i.relations && delete i.relations.blocked_by)],
     ["在等：主任務掛的擋住者（自己沒有）", (d) => void delete byNum(d, 311).relations.blocked_by],
-    ["在等：多個擋住者", (d) => void [303, 304, 314].forEach((n) => (byNum(d, n).relations.blocked_by = [321]))],
+    ["在等：多個擋住者", (d) => void [303, 304, 314, 9714].forEach((n) => (byNum(d, n).relations.blocked_by = [321]))],
     ["在等：很多個擋住者（至少六個）", (d) => void (byNum(d, 304).relations.blocked_by = [321, 322])],
     ["在等：擋住者不在任務清單裡", (d) => void (byNum(d, 305).relations.blocked_by = [321])],
     ["在等：標題含沒有空格的長字串", (d) => void (byNum(d, 312).title = "範例：在等（標題短）")],
@@ -1284,7 +1286,7 @@ describe("seed-verify", () => {
     ["held（短）", (r) => r.code === "held" && Array.from(r.reason).length <= 80],
     ["held（超過 80 字）", (r) => r.code === "held" && Array.from(r.reason).length > 80],
     ["標籤對不上", (r) => r.number === 169],
-    ["代號不在表上", (r) => r.number === 166 || r.code === "worker-stopped" || r.code === "advanced-stuck"], // 後兩個代號等 waitingLine 補上才在表上
+    ["代號不在表上", (r) => r.number === 166 || r.number === 9719 || r.code === "worker-stopped" || r.code === "advanced-stuck"], // worker-stopped、advanced-stuck 等 waitingLine 補上才在表上
     ["human 是 true", (r) => r.human === true],
     ["已標合併中", (r) => r.number === 108],
   ]) {

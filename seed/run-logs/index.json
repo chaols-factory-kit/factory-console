@@ -44,6 +44,15 @@
   "9704": [
     { "file": "20261204-115700-fac-implement-9704", "station": "實作", "started_at": "2026-12-04T11:57:00.000Z", "result": null, "log": "none" }
   ],
+  "9711": [
+    { "file": "20261204-113500-fac-implement-9711", "station": "實作", "started_at": "2026-12-04T11:35:00.000Z", "result": "success", "log": "none" }
+  ],
+  "9712": [
+    { "file": "20261204-090500-fac-implement-9712", "station": "實作", "started_at": "2026-12-04T09:05:00.000Z", "result": "success", "log": "none" }
+  ],
+  "9720": [
+    { "file": "20261204-092000-fac-implement-9720", "station": "實作", "started_at": "2026-12-04T09:20:00.000Z", "result": "success", "log": "none" }
+  ],
   "2470": [
     { "file": "20261201-094000-fac-implement-2470", "station": "實作", "started_at": "2026-12-01T09:40:00.000Z", "result": "success", "log": "none" },
     { "file": "20261202-093000-fac-implement-2470", "station": "實作", "started_at": "2026-12-02T09:30:00.000Z", "result": "success", "log": "none" }

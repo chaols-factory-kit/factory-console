@@ -57,7 +57,7 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   const note = task.waiting_note;
   if (note !== undefined) {
     if (note.human === true) return "owner";
-    if (note.code === "worker-failed") return "owner";
+    if (note.code === "worker-failed" || note.code === "worker-stopped" || note.code === "advanced-stuck") return "owner";
     if (task.status_labels.includes("fac-needs-spec") && note.code === "held" && note.cause === "spec-hold") return "owner";
     if (task.status_labels.includes("fac-evidence") && (note.code === "pr-missing" || note.code === "held")) return "owner";
   }

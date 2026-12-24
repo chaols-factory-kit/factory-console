@@ -63,7 +63,7 @@ describe("toTask 的 waiting_note", () => {
   it("標籤對得上才有", () => {
     const p = setup([{ number: 1, label: "fac-evidence", code: "ci-running", human: false, reason: "等 CI" }], "a.json");
     const [t] = build(p, [issue(1, ["fac-evidence"])]);
-    expect(t?.waiting_note).toEqual({ code: "ci-running", human: false, reason: "等 CI" });
+    expect(t?.waiting_note).toEqual({ code: "ci-running", human: false, reason: "等 CI", at: "t" });
   });
 
   it("標籤對不上沒有", () => {
@@ -128,6 +128,28 @@ describe("toTask 的 waiting_note", () => {
     }
   });
 
+  it("at：字串照放；數字、沒有時沒有這個欄位", () => {
+    const p = join(dir, "at.json");
+    writeFileSync(
+      p,
+      JSON.stringify({
+        at: "t",
+        halt: false,
+        tasks: [
+          { number: 1, label: null, code: "worker-failed", human: false, reason: "r", at: "2026-12-04T10:00:00Z" },
+          { number: 2, label: null, code: "worker-failed", human: false, reason: "r", at: 5 },
+          { number: 3, label: null, code: "worker-failed", human: false, reason: "r" },
+        ],
+      }),
+    );
+    const [a, b, c] = build(p, [1, 2, 3].map((n) => issue(n, [])));
+    expect(a?.waiting_note?.at).toBe("2026-12-04T10:00:00Z");
+    for (const t of [b, c]) {
+      expect(t?.waiting_note).toBeDefined();
+      expect("at" in (t?.waiting_note ?? {})).toBe(false);
+    }
+  });
+
   it("欄位型別不對不填；reason 不是字串當空字串", () => {
     const p = setup(
       [
@@ -140,7 +162,7 @@ describe("toTask 的 waiting_note", () => {
     const [a, b, c] = build(p, [1, 2, 3].map((n) => issue(n, ["fac-evidence"])));
     expect(a?.waiting_note).toBeUndefined();
     expect(b?.waiting_note).toBeUndefined();
-    expect(c?.waiting_note).toEqual({ code: "held", human: false, reason: "" });
+    expect(c?.waiting_note).toEqual({ code: "held", human: false, reason: "", at: "t" });
   });
 
   it("reason 當資料：只是字串，不變形", () => {

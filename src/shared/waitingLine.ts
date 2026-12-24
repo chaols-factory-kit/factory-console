@@ -2,6 +2,7 @@
 import type { Handling } from "./handling.ts";
 import type { Task } from "./model.ts";
 import { isQueued } from "./queue.ts";
+import { stoppedKind } from "./stoppedKind.ts";
 
 const AUTO_LINES: { label: string; code: string; text: string }[] = [
   { label: "fac-review-flagged", code: "slots-full", text: "工人忙線" },
@@ -36,9 +37,13 @@ export function waitingLine(task: Task, handling: Handling): string | null {
     const hit = note === undefined ? undefined : AUTO_LINES.find((l) => labels.includes(l.label) && l.code === note.code);
     return hit?.text ?? "準備上線";
   }
+  // 連續被砍掉：派工沒給專屬代號，靠 stoppedKind 認留言的固定片語。
+  if (handling === "owner" && stoppedKind(task) === "cut") return "連續被砍掉，先看這台機器";
   if (note === undefined) return null;
   if (handling === "owner") {
     if (note.code === "worker-failed") return "工人失敗，看留言";
+    if (note.code === "worker-stopped") return "工人停了，看最後的輸出";
+    if (note.code === "advanced-stuck") return "標籤沒變，看執行紀錄";
     if (labels.includes("fac-evidence") && note.code === "pr-missing") return "PR 不見了，看要重做還是關掉";
     if (labels.includes("fac-evidence") && note.code === "held") {
       const cause = note.cause;

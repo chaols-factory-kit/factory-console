@@ -570,6 +570,8 @@ export interface WaitingNote {
   human: boolean;
   reason: string;
   cause?: string;
+  // 派工寫這一筆的時間。不是字串時沒有這個欄位。
+  at?: string;
 }
 
 export interface Task {
