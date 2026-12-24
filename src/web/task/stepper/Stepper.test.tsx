@@ -66,6 +66,20 @@ async function click(el: HTMLElement): Promise<void> {
   });
 }
 
+describe("Stepper 等了 N", () => {
+  it("waited 有值畫「等了 2 小時 35 分」，放在 note 之後", async () => {
+    const { host } = await mount([{ n: 1, steps: [step("run", "執行紀錄", "done", { time: { at: null, note: null, waited: 9_300_000 } })] }]);
+    const w = host.querySelector("[data-stepper-wait]");
+    expect(w?.textContent).toBe("等了 2 小時 35 分");
+    expect(w?.previousElementSibling?.hasAttribute("data-stepper-note")).toBe(true);
+  });
+
+  it("沒有 waited 就沒有 data-stepper-wait", async () => {
+    const { host } = await mount([{ n: 1, steps: [step("run", "執行紀錄", "done", { time: { at: null, note: null } })] }]);
+    expect(host.querySelector("[data-stepper-wait]")).toBeNull();
+  });
+});
+
 describe("Stepper", () => {
   it("輪與步驟照傳入順序由上往下，不排序", async () => {
     const { host } = await mount([

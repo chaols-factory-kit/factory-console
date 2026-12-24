@@ -1,7 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Done, GoTo } from "../../icons/index.ts";
-import { formatClock, noteText, roundTimeText, type RoundTime, type StepTime, type TimeNote } from "./stepTime.ts";
+import { formatClock, formatElapsed, noteText, roundTimeText, type RoundTime, type StepTime, type TimeNote } from "./stepTime.ts";
 import { useReveal } from "./RevealContext.ts";
 import { useNow } from "./useNow.ts";
 import { useOpenState } from "./useOpenState.ts";
@@ -122,6 +122,11 @@ export function Stepper({ rounds, reveal: revealProp = null }: { rounds: RoundSp
                       <span className="stepper-time" data-stepper-time>
                         <span data-stepper-at>{s.time.at === null ? "" : formatClock(s.time.at)}</span>
                         <span data-stepper-note>{s.time.note === null ? "" : <NoteText note={s.time.note} />}</span>
+                        {s.time.waited === undefined ? null : (
+                          <span className="stepper-wait" data-stepper-wait>
+                            等了 {formatElapsed(s.time.waited)}
+                          </span>
+                        )}
                       </span>
                     ) : null}
                   </div>
