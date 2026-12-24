@@ -41,7 +41,11 @@
 | `src/web/task/stations/Review.tsx` | 新增選填屬性 `asking`；為真時不畫「還沒有東西可看」 | B2 |
 | `src/web/task/stations/Verify.tsx` | 同 `Review`：新增選填屬性 `asking` | B2 |
 | `src/web/task/TaskPage.stoppedStation.test.tsx` | 新增：三站停下來的畫面測試 | B2 |
+| `seed/issues/9205.json`、`9206.json`、`9207.json` | 新增（等 #2598 拆完一筆一檔） | B2 |
+| `.factory/contract.json` | `preview.scenarios` 加 `stopped-station-question` | B2 |
 | `src/web/mobile/MobileAnswer.test.tsx` | 補三站停下來的挑法 | B3 |
+
+預覽情境（4.5）：`preview.scenarios` 現在沒有「三站停下來而且沒有標題」的情境（最接近的 `stopped-cut` 沒有標題，但它走的是停下來的排版，不是這一份）。B2 新增初始資料 #9205（審查）、#9206（驗證）、#9207（規格），登記為 `stopped-station-question`，排在改畫面那一筆之前。
 
 不動：`Spec.tsx`、`ReviewDecide.tsx`、`VerifyDecide.tsx`、`SpecBar.tsx`、`ActionDock.tsx`、`styles.css`、`.factory/contract.json`。
 
@@ -183,3 +187,5 @@ B1 先做，B2、B3 靠它。B1 單獨合併不改畫面行為（三站沒有人
 |---|---|---|
 | #2774 return-bar | 這一份沒有列入它改的那幾個檔案 | 不用等 |
 | #2670 article-lightbox | 不是，只是改同一個檔案 `src/web/task/stations/Verify.tsx`。它在證據文章的 `Text` 傳 `annotate`，這一筆加選填屬性 `asking` | 不用等 |
+| #1049 showcase-preview、#2737 task-run-log-2、#2742 triage-tags | 不是，只是改同一個檔案 `.factory/contract.json`，各加各的情境 | 不用等 |
+| #2598 seed-one-file-each | 不是，它把 `seed/issues.json` 拆成一筆一檔。這一筆加的資料放新位置 | 初始資料那一筆等它（`--blocked-by 2598`） |
