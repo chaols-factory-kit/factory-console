@@ -17,8 +17,11 @@ export function SpecBar({
   viewing = null,
   onView,
   onDone,
+  flat = false,
 }: {
   feature: SpecFeature;
+  // 不在步驟裡：沒有步驟縮排可以抵銷，左外距只抵銷框的內距。
+  flat?: boolean;
   // 只有手機版還傳這兩個：它的核准列不在內容底下，要有地方跳到全文。桌面版按鈕就在那一份底下，不傳。
   viewing?: Gate | "screen" | null;
   onView?: (g: Gate) => void;
@@ -68,7 +71,7 @@ export function SpecBar({
 
   const hasDoc = feature.files[`${gate}.md`] !== undefined;
   return (
-    <div className="spec-bar" data-block="spec-bar" role="region" aria-label="核准列">
+    <div className="spec-bar" data-block="spec-bar" {...(flat ? { "data-flat": "true" } : {})} role="region" aria-label="核准列">
       <Group gap="xs">
         <Text fw={600}>{gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate]}：待核准</Text>
         {onView !== undefined && viewing !== gate && (
