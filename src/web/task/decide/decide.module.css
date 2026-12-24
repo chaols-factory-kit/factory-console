@@ -15,6 +15,36 @@
   overflow-wrap: anywhere;
 }
 
+.titleRed {
+  border-left-color: var(--mantine-color-red-7);
+}
+
+.output {
+  margin: 6px 0 0;
+  font: 12px ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mantine-color-dimmed);
+}
+
+.todo {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 10px;
+}
+
+.todoTitle {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.todoList {
+  margin: 0;
+  padding-left: 20px;
+}
+
 .subtitle {
   margin: 6px 0 0;
   color: var(--mantine-color-dimmed);

@@ -12,6 +12,10 @@ const KIND_NAME: Record<StoppedKind, string> = {
   cut: "連續被砍掉",
 };
 
+export function stoppedKindName(kind: StoppedKind): string {
+  return KIND_NAME[kind];
+}
+
 const TITLE: Record<StoppedKind, string> = {
   failed: "工人失敗了，任務的狀態沒有往前",
   stopped: "工人停下來了，沒有寫問題",

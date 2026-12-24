@@ -124,6 +124,34 @@ describe("InfoRail 目錄", () => {
   });
 });
 
+describe("InfoRail 停下來那幾種", () => {
+  const names = { "worker-failed": "工人失敗", "worker-stopped": "工人停了", "advanced-stuck": "標籤沒變" } as const;
+  for (const [code, name] of Object.entries(names)) {
+    it(`誰處理多寫種類名：${name}`, async () => {
+      const t = makeTask({ status_labels: ["fac-ready"], pulls: [], waiting_note: { code, reason: "x" } });
+      const { host } = await mount(t, okRelation());
+      expect(rowText(host, "who")).toContain(name);
+    });
+  }
+
+  it("還在等派工的任務照現在畫，不多寫種類名", async () => {
+    const t = makeTask({ status_labels: ["fac-ready"], pulls: [], waiting_note: { code: "slots-full", reason: "忙線" } });
+    const { host } = await mount(t, okRelation());
+    expect(row(host, "who")!.querySelectorAll(".chip").length).toBe(1);
+  });
+
+  it("歷史最新一筆等於完整歷史的第一筆", async () => {
+    const entries = [
+      { at: "2026-12-24T09:12:00Z", source: "status", text: "工人失敗，派工不再派", parts: [] },
+      { at: "2026-12-24T09:03:00Z", source: "status", text: "派工起了工人", parts: [] },
+    ];
+    const history = { phase: "loaded", response: { entries, failed: [] } } as unknown as HistoryState;
+    const t = makeTask({ status_labels: ["fac-ready"], pulls: [], waiting_note: { code: "worker-failed", reason: "x" } });
+    const { host } = await mount(t, okRelation(), [t], { current: null }, undefined, history);
+    expect(host.querySelector("[data-history-last]")!.textContent).toContain(entries[0]!.text);
+  });
+});
+
 describe("InfoRail 區塊標題", () => {
   it("每個區塊一個 .info-title，沒有說明按鈕", async () => {
     const { host } = await mount(makeTask(), okRelation());

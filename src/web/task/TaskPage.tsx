@@ -52,6 +52,8 @@ import { Body } from "./stations/Body.tsx";
 import { Triage } from "./stations/Triage.tsx";
 import { DecideScene } from "./stations/TriageScene.tsx";
 import { decideLayout } from "./stations/triageScene.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
+import { StoppedScene } from "./stopped/StoppedScene.tsx";
 import type { HistoryState } from "./history/useTaskHistory.ts";
 import { triageAvailable } from "../actions/Triage.tsx";
 import { RunView } from "./run/RunView.tsx";
@@ -406,6 +408,7 @@ function TaskPageBody({
               {failedLinkHere ? <FailedRunLink task={task} station={selectedStation} share={share} /> : null}
               <Panel
                 station={selectedStation}
+                currentStation={current}
                 doc={DOC_OF_STEP[selected] ?? null}
                 waitingStation={waitingStation}
                 share={share}
@@ -445,8 +448,31 @@ function TaskPageBody({
   );
 }
 
+type PanelProps = Parameters<typeof PanelBody>[0];
+
+// 停下來那四種（工人失敗、工人停了、標籤沒變、連續被砍掉）：現在停的那一站，中欄換成它的排版，
+// 在待裁決排版（decideLayout）之前判；每一輪（站自己的內容）放在下面。
+function Panel(props: PanelProps & { currentStation: StationKey }): ReactNode {
+  const { currentStation, ...rest } = props;
+  const stopped = stoppedKind(props.task);
+  if (
+    stopped !== null &&
+    props.station === currentStation &&
+    props.station !== "triage" &&
+    !props.byChildren &&
+    (props.task as { line?: Task["line"] }).line != null
+  ) {
+    return (
+      <StoppedScene task={props.task} kind={stopped} now={props.now} history={props.history}>
+        <PanelBody {...rest} plain />
+      </StoppedScene>
+    );
+  }
+  return <PanelBody {...rest} />;
+}
+
 // 每一站先放沿用現有元件的最小面板（第 4、5 塊替換）。只畫選中的那一站，沒開的不掛載。
-function Panel({
+function PanelBody({
   station,
   doc,
   waitingStation,
@@ -467,7 +493,10 @@ function Panel({
   byChildren,
   now,
   history,
+  plain = false,
 }: {
+  // 停下來那四種的排版已經畫了題目以外的東西：這裡不再畫待裁決排版、題目、回答框與按鈕。
+  plain?: boolean;
   history: HistoryState | undefined;
   share: RunShare | null;
   writing: boolean;
@@ -514,7 +543,7 @@ function Panel({
       ) : (
         <Ship task={task} queueCache={queueCache} share={share} />
       );
-    const waitingHere = station === waitingStation;
+    const waitingHere = station === waitingStation && !plain;
     // 其他站的工人停下來問、任務停在待裁決：中欄換成待裁決的排版。分辨站停下來問的照舊（#2653）。
     if (waitingHere && station !== "triage" && decideLayout(task) && triageAvailable(task)) {
       return (
@@ -534,7 +563,7 @@ function Panel({
       </>
     );
   }
-  const waiting = station === waitingStation;
+  const waiting = station === waitingStation && !plain;
   const dock = waiting ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null;
   if (station === "spec") {
     return (
