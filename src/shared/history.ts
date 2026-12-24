@@ -37,4 +37,6 @@ export interface HistoryResponse {
   // 新到舊。
   entries: HistoryEntry[];
   failed: HistoryFailure[];
+  // .factory/runs/ 的絕對路徑。本機紀錄的複製指令用。server 沒有這個目錄就缺值。
+  runsDir?: string;
 }

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import type { CiCache } from "../history/cache.ts";
 import type { DeployStatus } from "../history/specs.ts";
@@ -118,7 +118,7 @@ async function compose(
         : { status: "ok", runs: [], more: false },
   );
   const deploy = opts.source === "github" && opts.dirs ? await part(() => readDeploy(opts.dirs!.runsDir)) : undefined;
-  return buildHistory({
+  const built = buildHistory({
     core,
     queues,
     runs,
@@ -129,4 +129,5 @@ async function compose(
     account: opts.line?.account ?? null,
     table: opts.line!.table,
   });
+  return opts.source === "github" && opts.dirs ? { ...built, runsDir: resolve(opts.dirs.runsDir) } : built;
 }
