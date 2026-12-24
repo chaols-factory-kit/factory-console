@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>任務頁中欄：執行紀錄改版</title>
+<meta name="claude:search" content="任務頁中欄 stepper 執行紀錄那一步的畫面稿：一行一個動作、工人最後說、總覽一行、失敗紅底展開、讀取中骨架照新版排。Task page run log mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#d5d5d5);--soft:light-dark(#f4f5f6,#2b2b2b);--line:light-dark(#d5d9dd,#454545);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1971c2,#4dabf7);--on:light-dark(#fff,#10202e);--pick:light-dark(#e5dbff,#3b3054);--sk:light-dark(#e6e8ea,#3a3a3a);--red:light-dark(#c92a2a,#ff8787);--redbg:light-dark(#fff5f5,#3a2222);--tag:light-dark(#eef1f4,#333)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.75 system-ui,-apple-system,'Noto Sans TC','Noto Sans CJK TC','PingFang TC',sans-serif}
+button{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+header{padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.grp b{font-size:14px;color:var(--dim);width:4em}
+.grp button{padding:2px 12px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;cursor:pointer}
+.grp [aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
+#why{margin:4px 0 0;font-size:14px;color:var(--dim)}
+.cols{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;max-width:1080px;margin:16px auto;padding:0 16px;align-items:start}
+nav{background:var(--bg);border:1px dashed var(--line);border-radius:6px;padding:12px;font-size:14px;color:var(--dim)}
+nav p{margin:0;padding:4px 8px;border-radius:4px}nav .on{background:var(--pick);color:var(--ink);font-weight:600}nav small{display:block;font-weight:400}
+main{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:16px}
+.round{display:flex;flex-wrap:wrap;gap:0 12px;margin:0 0 4px;font-size:14px;color:var(--dim)}.round b{color:var(--ink)}
+/* stepper 外框，照第二版 */
+.step{position:relative;padding-left:40px}
+.step::before{content:"";position:absolute;left:13px;top:36px;bottom:-6px;width:2px;background:var(--line)}
+.step.last::before{display:none}
+.dot{position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;border:2px solid var(--blue);color:var(--blue);background:var(--bg);display:grid;place-items:center}
+.now>.dot{background:var(--blue);color:var(--on)}.dot svg{width:16px;height:16px}
+.t{display:flex;align-items:center;gap:8px;width:100%;min-height:44px}
+.t strong{font-size:18px;font-weight:600}.now>.t strong{color:var(--blue)}
+.when{margin-left:auto;display:flex;gap:16px;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.when span:last-child{min-width:7.5em;text-align:right}.now .when span:last-child{color:var(--blue)}
+.body{padding:4px 0 20px}
+.dim{color:var(--dim)}
+/* 一輪的總覽：一行 */
+.sum{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--dim);margin:0 0 10px;font-variant-numeric:tabular-nums}
+.sum b{color:var(--ink);font-weight:600}.sum .bad{color:var(--red);font-weight:600;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.said{margin:0 0 14px;padding:8px 12px;border-left:3px solid var(--blue);background:var(--soft);border-radius:0 6px 6px 0;font-size:15px}
+.said b{display:block;font-size:13px;color:var(--dim);font-weight:600}
+.said p{margin:0}
+/* 一行一個動作 */
+.acts{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.act{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:2.2em 4.2em minmax(0,1fr) auto;gap:10px;align-items:baseline;width:100%;padding:5px 4px;border:0;background:none;text-align:left;cursor:pointer}
+.row:hover{background:var(--soft)}
+.n{color:var(--dim);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.v{font-size:13px;padding:0 6px;border-radius:4px;background:var(--tag);text-align:center;white-space:nowrap}
+.tg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk{font-size:13px;white-space:nowrap}
+.act[data-s=failed] .row{background:var(--redbg)}.act[data-s=failed] .mk,.act[data-s=failed] .v{color:var(--red);font-weight:600}
+.act[data-s=pending] .mk{color:var(--blue)}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid var(--blue);border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-1px;margin-right:4px}
+@keyframes r{to{transform:rotate(1turn)}}
+.more{padding:8px 4px 4px 0;margin-left:calc(2.2em + 10px)}
+.more pre{margin:0 0 6px;padding:8px 10px;background:var(--soft);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:14rem;overflow:auto}
+.more pre.err{background:var(--redbg);color:var(--red)}
+.fold{display:block;width:100%;padding:6px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--blue);font-size:14px;cursor:pointer;text-align:left}
+/* 骨架 */
+.sk{display:block;height:14px;border-radius:7px;background:var(--sk);animation:p 1.4s ease-in-out infinite}
+@keyframes p{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.sk,.spin{animation:none}}
+.sk.dot{border:0;height:28px;border-radius:50%}
+.skrow{display:grid;grid-template-columns:2.2em 4.2em minmax(0,1fr);gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.sksum{display:flex;gap:18px;margin:4px 0 14px}
+.note{margin:6px 0 0;font-size:15px}.note.err{color:var(--red)}
+.wait{display:flex;align-items:center;gap:8px;color:var(--dim);padding:10px 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+footer{max-width:1080px;margin:0 auto;padding:0 16px 32px;font-size:14px;color:var(--dim)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}nav{display:none}.t{flex-wrap:wrap;gap:0 8px}.when{order:9;width:100%;margin:0;gap:10px}.when span:last-child{min-width:0}
+ .step{padding-left:0}.step::before,.step>.dot{display:none}.row{grid-template-columns:3.6em minmax(0,1fr) auto}.row .n{display:none}.more{margin-left:0}.skrow{grid-template-columns:3.6em minmax(0,1fr)}.skrow>:first-child{display:none}}
+</style></head><body>
+<header><h1>任務頁中欄：執行紀錄改版</h1>
+<div class="grp" id="scene"><b>情境</b></div>
+<p id="why"></p></header>
+<div class="cols"><nav id="nav"></nav><main id="m"></main></div>
+<footer>資料是 #2664 實作站第 2 輪的真實紀錄（12-24 14:24 開始，台北時間）。「跑著」是把同一輪截在第 17 個動作。左欄是示意，上方按鈕不是產品的一部分。點一列看完整內容。</footer>
+<script>{
+const RAW=[
+["Skill","ok",{skill:"fac-implement",args:"2664"}],
+["Bash","ok",{command:"gh issue view 2664 --comments"}],
+["Glob","ok",{pattern:".factory/tmp/*"}],
+["Bash","ok",{command:"gh issue view 2664 --json title,body,labels --jq '.title, .body, [.labels[].name]'"}],
+["Grep","ok",{pattern:"cursor:\\s*pointer",glob:"*.{css,scss}",output_mode:"content",head_limit:30}],
+["Read","ok",{file_path:"src/web/styles.css",limit:25}],
+["Grep","ok",{pattern:"cursor:\\s*(default|auto)",path:"src/web",output_mode:"content"}],
+["Bash","ok",{command:"grep -n -B8 \"cursor: default\" src/web/styles.css"}],
+["Grep","ok",{pattern:"repo-chip-empty|follow-btn",path:"src/web",glob:"*.tsx",output_mode:"content"}],
+["Read","ok",{file_path:"src/web/task/FollowButton.tsx",offset:12,limit:25}],
+["Grep","ok",{pattern:"mantine-Button-root",glob:"!node_modules",output_mode:"files_with_matches"}],
+["Grep","ok",{pattern:"mantine-Button-root",path:"src/web/theme.test.ts",output_mode:"content","-B":8,"-A":12}],
+["Edit","ok",{file_path:"src/web/theme.test.ts",old_string:"  it(\"不能按的按鈕不被這條規則碰到…",new_string:"  it(\"UnstyledButton 與 ActionIcon 也是手指，而且排除 aria-disabled…"}],
+["Edit","ok",{file_path:"src/web/theme.test.ts",old_string:"    expect(css).toMatch(/\\.mantine-Button-root:not\\(:disabled\\)…",new_string:"…"}],
+["Bash","failed",{command:"npx vitest run src/web/theme.test.ts"},"Exit code 1\n RUN  v5.1.2 /home/ucnsa/orca/.worktrees/task-2664\n ❯ src/web/theme.test.ts (3 tests | 1 failed) 62ms\n   ❯ 按鈕游標 (3)\n     × UnstyledButton 與 ActionIcon 也是手指，而且排除 aria-disabled 38ms\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n FAIL  src/web/theme.test.ts …"],
+["Edit","ok",{file_path:"src/web/styles.css",old_string:"/* 能按的 Mantine 按鈕滑上去是手指。停用的不在這條裡，維持 Mantine 的禁止符號。 */…",new_string:"…"}],
+["Bash","ok",{command:"npx vitest run src/web"}],
+["Write","ok",{file_path:"docs/update-log/2664.json",content:"{\n  \"title\": \"能按的按鈕滑上去都是手指\"\n}\n"}],
+["Write","ok",{file_path:".factory/tmp/pr-body.md",content:"## 這次做了什麼\n\n把全域游標規則從只管 Button，擴大到 UnstyledButton 與 ActionIcon，並排除停用與 aria-disabled 的按鈕。…"}],
+["Read","ok",{file_path:"/tmp/claude-1000/-home-ucnsa-orca--worktrees-task-2664/ee9de336-…/tasks/ba6x6w2pp.output"}],
+["Bash","ok",{command:"npx vitest run src/web/theme.test.ts src/web/actions/actions.test.tsx",timeout:300000}],
+["Bash","ok",{command:"git add src/web/styles.css src/web/theme.test.ts docs/update-log/2664.json"}],
+["Bash","ok",{command:"git commit -m \"#2664 能按的按鈕滑上去都是手指\" -m \"Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\""}],
+["Bash","ok",{command:"git push -u origin task/2664"}],
+["Bash","ok",{command:"gh pr create --title \"#2664 能按的按鈕滑上去都是手指\" --body-file .factory/tmp/pr-body.md"}],
+["Bash","ok",{command:"gh issue edit 2664 --remove-label fac-ready --add-label fac-in-pr"}]];
+const SAID="任務 #2664 已開 PR #2668，任務標籤已從 fac-ready 換成 fac-in-pr。改了 src/web/styles.css 開頭那條游標規則，原本只管 Button，現在也管 UnstyledButton 與 ActionIcon。";
+
+// 把工具名翻成白話的動詞，目標只留最有用的那一段。
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function say([name,,i]){
+ if(name==="Skill")return["載入",i.skill,"skill"];
+ if(name==="Read")return["讀",i.file_path.replace(/^\/tmp\/.*\/tasks\//,"背景輸出 "),"read"];
+ if(name==="Glob")return["找檔案",i.pattern,"find"];
+ if(name==="Grep")return["搜尋",`${i.pattern}　${i.path||i.glob||""}`,"find"];
+ if(name==="Edit")return["改",i.file_path,"edit"];
+ if(name==="Write")return["寫",i.file_path,"edit"];
+ const c=i.command;
+ if(/^gh /.test(c))return["GitHub",c.replace(/^gh /,""),"gh"];
+ if(/^git /.test(c))return["git",c.replace(/^git /,""),"git"];
+ if(/vitest|npm (run )?test/.test(c))return["測試",c.replace(/^npx vitest run ?/,"")||"全部","test"];
+ if(/^grep /.test(c))return["搜尋",c.replace(/^grep /,""),"find"];
+ return["指令",c,"cmd"];
+}
+
+const ok='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10-10"/></svg>';
+const play='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const sk=(w,c="")=>`<span class="sk ${c}" style="width:${w}"></span>`;
+
+let ver="A",sc="done",showAll=false;
+const V={A:{why:"每一列：動詞、目標、狀態。完整內容收進點開。token 與費用只在總覽一行。超過 12 列就只放最近的，上面一顆「看前面 N 個動作」。"}};
+const S={done:{b:"做完",at:"12-24 14:24",took:"3 分 11 秒"},run:{b:"跑著",at:"12-24 14:24",took:"已經 2 分"},
+         load:{b:"讀取中"},empty:{b:"工人剛起來"},fail:{b:"讀不到"}};
+
+function rowsOf(calls,base=0){
+ return calls.map((c,k)=>{const[v,tg]=say(c),s=c[1],n=base+k+1;
+  const mk=s==="failed"?"失敗":s==="pending"?'<span class="spin"></span>進行中':"";
+  const full=esc(JSON.stringify(c[2],null,1).replace(/^\{\n|\n\}$/g,"").replace(/^ "?(\w+)"?:/gm,"$1："));
+  return `<li class="act" data-s="${s}"><button class="row" type="button" aria-expanded="${s==="failed"}"><span class="n">${n}</span><span class="v">${v}</span><span class="tg mono">${esc(tg)}</span><span class="mk">${mk}</span></button><div class="more" ${s==="failed"?"":"hidden"}>${c[3]?`<pre class="err mono">${esc(c[3])}</pre>`:""}<pre class="mono">${full}</pre></div></li>`}).join("");
+}
+function viewA(calls){
+ const LIM=12,hide=!showAll&&calls.length>LIM?calls.length-LIM:0;
+ return (hide?`<button class="fold" type="button" data-all>看前面 ${hide} 個動作</button>`:"")+`<ul class="acts">${rowsOf(calls.slice(hide),hide)}</ul>`;
+}
+function summary(calls,done){
+ const bad=calls.filter(c=>c[1]==="failed").length;
+ return `<div class="sum"><span><b>${calls.length}</b> 個動作</span>${bad?`<button class="bad" type="button" data-jump>${bad} 個失敗</button>`:""}<span>Sonnet 5.5</span>${done?`<span>token <b>110 萬</b></span><span>約 <b>$0.31</b></span>`:`<span>token 還在算</span>`}</div>`;
+}
+function body(){
+ if(sc==="load")return `<div role="status" aria-label="讀取中"><div class="sksum">${sk("72px")}${sk("80px")}${sk("110px")}</div>${["38%","62%","24%","71%","45%","58%","33%","66%"].map((w,i)=>`<div class="skrow">${sk("1.2em")}${sk("100%")}${sk(w)}</div>`).join("")}</div>`;
+ if(sc==="fail")return `<p class="note err" role="alert">這一輪的執行紀錄讀不到：容器已經收掉，也沒有存檔。</p><p class="dim" style="font-size:14px;margin:4px 0 0">其他步驟照常看得到。</p>`;
+ if(sc==="empty")return `${summary([],false)}<div class="wait"><span class="spin"></span>工人起來了，還沒有動作</div>`;
+ let calls=RAW;
+ if(sc==="run"){calls=RAW.slice(0,17).map((c,k)=>k===16?[c[0],"pending",c[2]]:c)}
+ const said=sc==="done"?`<div class="said"><b>工人最後說</b><p>${esc(SAID)}</p></div>`:"";
+ return said+summary(calls,sc==="done")+viewA(calls);
+}
+function stepHead(){
+ const s=S[sc],now=sc!=="done";
+ if(sc==="load")return `<div class="round">${sk("180px")}</div><section class="step last">${sk("28px","dot")}<div class="t">${sk("72px")}<span class="when">${sk("84px")}${sk("64px")}</span></div><div class="body">${body()}</div></section>`;
+ return `<div class="round"><b>第 2 輪</b><span>12-24 14:24 ${sc==="done"?"→ 14:27":"開始"}</span></div>
+ <section class="step ${now?"now":""} last"><span class="dot">${now?play:ok}</span><div class="t"><strong>執行紀錄</strong><span class="when"><span>${s.at||""}</span><span>${s.took||""}</span></span></div><div class="body">${body()}</div></section>`;
+}
+const $=i=>document.getElementById(i);
+const draw=()=>{$("why").textContent=V[ver].why;
+ $("nav").innerHTML=[["內文",""],["分辨","完成"],["規格","簡單任務，跳過"],["實作",sc==="done"?"完成":"跑著"],["審查",""],["驗證",""]].map(([a,b])=>`<p class="${a==="實作"?"on":""}">${a}<small>${b}</small></p>`).join("");
+ $("m").innerHTML=stepHead();
+ for(const b of document.querySelectorAll("#scene button"))b.setAttribute("aria-pressed",b.dataset.s===sc);};
+$("scene").insertAdjacentHTML("beforeend",Object.entries(S).map(([k,d])=>`<button type="button" data-s="${k}">${d.b}</button>`).join(""));
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.s){sc=b.dataset.s;showAll=false;draw()}
+ else if(b.hasAttribute("data-all")){showAll=true;draw()}
+ else if(b.hasAttribute("data-jump")){showAll=true;draw();document.querySelector('.act[data-s=failed]')?.scrollIntoView({block:"center"})}
+ else if(b.classList.contains("row")||b.classList.contains("ph-h")){const o=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",o);b.nextElementSibling.hidden=!o}});
+draw();
+}</script></body></html>

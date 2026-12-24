@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>決定的按鈕列</title><style>
+*{box-sizing:border-box}body{margin:0;padding:20px;width:900px;font:16px/1.55 "Noto Sans CJK TC",sans-serif;color:#1a1b1e;background:#fff}
+h2{font-size:15px;margin:22px 0 8px}h2:first-child{margin-top:0}
+.col{border:1px solid #ced4da;border-radius:6px;overflow:hidden}
+.in{padding:12px 12px 20px 52px}.in b{font-size:18px}.in p{margin:8px 0 0}
+.long{height:150px;overflow:hidden;padding-bottom:0}
+.bar{border-top:1px solid #ced4da;background:#fff;padding:12px 12px 12px 52px}
+.bar .t{font-weight:600;margin-bottom:8px}.row{display:flex;gap:8px}
+button{font:600 13.5px "Noto Sans CJK TC",sans-serif;min-width:9em;height:44px;padding:7px 14px;border-radius:8px;border:1px solid #ced4da;background:#fff;color:#1a1b1e}
+button.p{background:#7048e8;color:#fff;border-color:transparent}
+</style><body>
+<h2>規格：核准與退回</h2>
+<div class="col"><div class="in"><b>需求</b><p>這是合成的規格內容。</p></div><div class="bar"><div class="t">需求與畫面：待核准</div><div class="row"><button class="p">核准</button><button>退回</button></div></div></div>
+<h2>規格很長：按鈕列貼在畫面底部，內文從它後面捲過去</h2>
+<div class="col"><div class="in long"><b>需求</b><p>第一段合成的規格內容。</p><p>第二段合成的規格內容。</p><p>第三段合成的規格內容。</p><p>第四段合成的規格內容。</p></div><div class="bar"><div class="t">需求與畫面：待核准</div><div class="row"><button class="p">核准</button><button>退回</button></div></div></div>
+<h2>驗證：合併與退回（字長的可以變寬，高度一樣）</h2>
+<div class="col"><div class="in"><b>證據</b><p>這是合成的證據內容。</p></div><div class="bar" style="border-top:0;padding-top:0"><div class="row"><button class="p">合併 PR #203</button><button>退回</button></div></div></div>
+</body></html>
