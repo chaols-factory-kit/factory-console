@@ -1,9 +1,18 @@
+import { MantineProvider } from "@mantine/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { rewriteEvidenceSrc, Text } from "./Text.tsx";
 
 const render = (md: string, pull?: number): string =>
   renderToStaticMarkup(pull === undefined ? <Text>{md}</Text> : <Text pull={pull}>{md}</Text>);
+
+// 載入得了的圖片與影片，外框帶 Mantine 的按鈕，所以要有 MantineProvider（應用程式裡本來就有）。
+const renderMedia = (md: string, pull: number): string =>
+  renderToStaticMarkup(
+    <MantineProvider>
+      <Text pull={pull}>{md}</Text>
+    </MantineProvider>,
+  );
 
 describe("Text：註腳與連結", () => {
   const md = "字[^1]。\n\n[外部](https://example.com)\n\n[^1]: 說明";
@@ -127,16 +136,16 @@ describe("Text：進來的東西是資料", () => {
   });
 
   it("證據位址留在證據路徑上", () => {
-    const html = render("![截圖](/api/pulls/7/evidence/shot.png)", 7);
+    const html = renderMedia("![截圖](/api/pulls/7/evidence/shot.png)", 7);
     expect(html).toContain('src="/api/pulls/7/evidence/shot.png"');
   });
 
   it("相對檔名改寫成 /api/pulls/:number/evidence/*", () => {
-    expect(render("![截圖](shot.png)", 7)).toContain('src="/api/pulls/7/evidence/shot.png"');
+    expect(renderMedia("![截圖](shot.png)", 7)).toContain('src="/api/pulls/7/evidence/shot.png"');
   });
 
   it("錄影畫成 video，位址一樣改寫", () => {
-    const html = render("![錄影](run.webm)", 7);
+    const html = renderMedia("![錄影](run.webm)", 7);
     expect(html).toContain("<video");
     expect(html).toContain('src="/api/pulls/7/evidence/run.webm"');
   });
