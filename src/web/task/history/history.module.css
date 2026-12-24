@@ -144,8 +144,16 @@
   background: #d9480f;
 }
 
-.dot[data-source="dispatch"] {
-  background: #8c959f;
+.dot[data-source="ci"] {
+  background: #0a7ea4;
+}
+
+.dot[data-source="spec"] {
+  background: #5f3dc4;
+}
+
+.dot[data-source="ship"] {
+  background: #2b8a3e;
 }
 
 .text {
@@ -158,6 +166,60 @@
 .runLink {
   white-space: nowrap;
   font-size: 0.85rem;
+}
+
+.tail {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.parts {
+  grid-column: 3 / -1;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.partText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.srcLink {
+  text-decoration: none;
+}
+
+.srcNote {
+  color: var(--mantine-color-dimmed, #6b7280);
+  font-size: 0.8rem;
+}
+
+.failure {
+  flex-basis: 100%;
+  margin: 0;
+  font-family: var(--mantine-font-family-monospace, ui-monospace, monospace);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .raw {

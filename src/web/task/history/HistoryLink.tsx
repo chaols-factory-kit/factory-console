@@ -14,7 +14,7 @@ export function HistoryLink({ number, history }: { number: number; history: Hist
       <a className={css.link} href={historyHref(number)} data-history-link>
         <span className={css.name}>完整歷史</span>
         {loaded === null ? null : (
-          <span className={css.count} data-history-count>{`${loaded.entries.length} 筆`}</span>
+          <span className={css.count} data-history-count>{`${loaded.entries.length} 件事`}</span>
         )}
       </a>
       {loaded !== null ? (

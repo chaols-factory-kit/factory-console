@@ -260,7 +260,7 @@ describe("InfoRail 五區", () => {
       response: { entries: [{ at: "2026-12-22T01:00:00Z", source: "status", text: "進審查站", raw: { event: "labeled" } }], failed: [] },
     } as never;
     const { host } = await mount(makeTask(), okRelation(), undefined, undefined, undefined, history);
-    expect(section(host, "history").textContent).toContain("1 筆");
+    expect(section(host, "history").textContent).toContain("1 件事");
     expect(section(host, "history").textContent).toContain("進審查站");
     expect(urls.some((u) => u.endsWith("/history"))).toBe(false);
   });

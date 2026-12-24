@@ -10,7 +10,6 @@ import { Implement } from "./stations/Implement.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Verify } from "./stations/Verify.tsx";
-import { RUNNING_LOG_FALLBACK_AT } from "./stations/runningLog.ts";
 import { Triage } from "./stations/Triage.tsx";
 import { Rounds } from "./Rounds.tsx";
 
@@ -381,17 +380,17 @@ describe("分辨", () => {
     expect(text).toContain("分辨站");
     expect(text).toContain("到目前為止用了 1,234 token。");
     expect(text).not.toContain("平常跑");
-    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("執行紀錄");
-    expect(host.querySelector('[data-block="triage-calls"] h2')).not.toBeNull();
-    expect(host.querySelector(".run-call-name")?.textContent).toBe("Read");
-    expect(host.querySelector(".run-call-input")?.textContent).toBe("CONTEXT.md");
+    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).not.toContain("工具呼叫");
+    expect(host.querySelector('[data-block="triage-calls"] h2')).toBeNull();
+    expect(host.querySelector(".run-call-verb")?.textContent).toBe("讀");
+    expect(host.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
     expect(host.querySelector('[data-part="scene-text"]')!.classList.contains("dim")).toBe(true);
     expect(buttonTexts(host)).toEqual([]);
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-part="scene-text"]')!.textContent).not.toContain("token");
   });
 
-  it("動作清單（動作太多退回最近的動作）：種類對照、未知名照原名、沒有呼叫不畫列、沒有時間欄", async () => {
+  it("動作清單（動作太多只畫最近 12 列）：動詞對照、失敗標出、沒有呼叫不畫列、沒有時間欄", async () => {
     const t = inStation({ place: { box: "分辨", state: "running", since: null } });
     const filler = Array.from({ length: 300 }, () => ({ name: "Read", input: "x", status: "ok", error: null }));
     const calls = [
@@ -402,10 +401,10 @@ describe("分辨", () => {
       { name: "Grep", input: "d", status: "ok", error: null },
     ];
     const host = await mount(<Triage task={t} share={live(null, calls)} />);
-    const rows = [...host.querySelectorAll('[data-block="triage-calls"] li')];
-    expect(rows.map((r) => r.children[0]!.textContent)).toEqual(["讀", "讀", "指令", "寫", "Grep"]);
-    expect(rows.every((r) => r.children.length === 2)).toBe(true);
-    expect(rows[2]!.getAttribute("data-status")).toBe("failed");
+    const rows = [...host.querySelectorAll('[data-block="triage-calls"] .run-call')];
+    expect(rows).toHaveLength(12);
+    expect(rows.slice(-4).map((r) => r.querySelector(".run-call-target")!.textContent)).toEqual(["a", "b", "c", "d"]);
+    expect(rows.at(-3)!.getAttribute("data-status")).toBe("failed");
     expect(host.querySelector("time")).toBeNull();
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-block="triage-calls"] li')).toBeNull();
@@ -426,33 +425,38 @@ describe("分辨", () => {
     const frame = (host: HTMLElement): string => host.querySelector('[data-block="triage-calls"]')?.textContent ?? "";
     const state = (s: unknown) => ({ list: { phase: "loading" }, live: { n: 1, state: s } }) as never;
 
-    it("share 是 null（右欄還沒交過來）：畫框，寫讀取中", async () => {
+    it("share 是 null（右欄還沒交過來）：畫框，畫骨架", async () => {
       const host = await mount(<Triage task={running()} share={null} />);
-      expect(frame(host)).toContain("讀取中");
+      expect(host.querySelector('[data-block="triage-calls"] .run-log-skeleton')).not.toBeNull();
     });
 
-    it("右欄還沒讀到、右欄收起來不讀（live 是 null）：畫框，寫讀取中", async () => {
+    it("右欄還沒讀到、右欄收起來不讀（live 是 null）：畫框，畫骨架", async () => {
       const host = await mount(<Triage task={running()} share={{ list: { phase: "loading" }, live: null } as never} />);
-      expect(frame(host)).toContain("讀取中");
+      expect(host.querySelector('[data-block="triage-calls"] .run-log-skeleton')).not.toBeNull();
       expect(buttonTexts(host)).toEqual([]);
     });
 
-    it("讀到了、這一輪還沒有動作：寫這一輪還沒有動作", async () => {
+    it("讀到了、這一輪還沒有動作：寫這一輪沒有存動作", async () => {
       const host = await mount(<Triage task={running()} share={live(null, [])} />);
-      expect(frame(host)).toContain("這一輪還沒有動作");
+      expect(frame(host)).toContain("這一輪沒有存動作");
     });
 
-    it("讀取失敗：寫讀取失敗與原因，不畫成空的", async () => {
+    it("沒存：寫這一輪沒有存執行紀錄", async () => {
+      const host = await mount(<Triage task={running()} share={state({ phase: "no-record", reason: "x" })} />);
+      expect(frame(host)).toBe("這一輪沒有存執行紀錄");
+    });
+
+    it("讀取失敗：寫讀取失敗與原因（紅字），不畫成空的", async () => {
       const host = await mount(<Triage task={running()} share={state({ phase: "failed", reason: "連不上" })} />);
       expect(frame(host)).toContain("讀取失敗：連不上");
-      expect(frame(host)).not.toContain("這一輪還沒有動作");
+      expect(host.querySelector('[data-block="triage-calls"] [role="alert"]')).not.toBeNull();
     });
 
     it("有動作：列出動作，沒有按鈕", async () => {
       const calls = [{ name: "Read", input: "CONTEXT.md", status: "ok", error: null }];
       const host = await mount(<Triage task={running()} share={live(null, calls)} />);
-      expect(host.querySelector(".run-call-name")?.textContent).toBe("Read");
-      expect(host.querySelector(".run-call-input")?.textContent).toBe("CONTEXT.md");
+      expect(host.querySelector(".run-call-verb")?.textContent).toBe("讀");
+      expect(host.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
       expect(buttonTexts(host)).toEqual([]);
     });
 
@@ -472,7 +476,7 @@ describe("分辨", () => {
       const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(8))])} />);
       const box = host.querySelector('[data-block="triage-calls"]')!;
       expect(box.getAttribute("data-log-mode")).toBe("full");
-      expect(box.querySelector(".run-calls-scroll")).not.toBeNull();
+      expect(box.querySelector(".run-calls")).not.toBeNull();
       expect(box.querySelectorAll(".run-call")).toHaveLength(8);
       expect(box.textContent).toContain("file-0.md");
       expect(buttonTexts(host)).toEqual([]);
@@ -499,22 +503,21 @@ describe("分辨", () => {
       before.forEach((node, i) => expect(after[i]).toBe(node));
     });
 
-    it("剛好在退回線：整份。多一個：只有最近 5 個動作", async () => {
-      const at = await mount(<Triage task={running()} share={shareOf([step(makeCalls(RUNNING_LOG_FALLBACK_AT))])} />);
-      expect(at.querySelector('[data-block="triage-calls"]')!.getAttribute("data-log-mode")).toBe("full");
-      expect(at.querySelectorAll(".run-call")).toHaveLength(RUNNING_LOG_FALLBACK_AT);
-      const over = await mount(<Triage task={running()} share={shareOf([step(makeCalls(RUNNING_LOG_FALLBACK_AT + 1))])} />);
-      const box = over.querySelector('[data-block="triage-calls"]')!;
-      expect(box.getAttribute("data-log-mode")).toBe("recent");
-      expect(box.textContent).toContain("最近的動作");
-      expect(box.querySelectorAll(".triage-calls-list > li")).toHaveLength(5);
-      expect(box.querySelector(".run-calls")).toBeNull();
-      expect(box.textContent).toContain(`file-${RUNNING_LOG_FALLBACK_AT}.md`);
-      expect(box.textContent).not.toContain("file-0.md");
+    it("300 個動作與 301 個動作：都只畫最近 12 列，沒有退回線", async () => {
+      for (const n of [300, 301]) {
+        const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(n))])} />);
+        const box = host.querySelector('[data-block="triage-calls"]')!;
+        expect(box.getAttribute("data-log-mode")).toBe("full");
+        expect(box.querySelectorAll(".run-call")).toHaveLength(12);
+        expect(box.querySelector(".triage-calls-list")).toBeNull();
+        expect(box.textContent).not.toContain("最近的動作");
+        expect(box.textContent).toContain(`file-${n - 1}.md`);
+        expect(box.textContent).not.toContain("file-0.md");
+      }
     });
 
-    it("超過退回線時最近的動作會更新", async () => {
-      const total = RUNNING_LOG_FALLBACK_AT + 2;
+    it("很多動作時最近的動作會更新", async () => {
+      const total = 302;
       const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(total))])} />);
       expect(host.textContent).toContain(`file-${total - 1}.md`);
     });

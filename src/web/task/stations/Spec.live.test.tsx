@@ -100,9 +100,9 @@ describe("Spec 正在寫的那一份", () => {
     expect(h.textContent).toContain("甲");
   });
 
-  it("live 沒有：框照畫，寫讀取中", async () => {
+  it("live 沒有：框照畫，畫骨架", async () => {
     const h = await mount({ phase: "none" }, true, null);
-    expect(box(h)?.textContent).toContain("讀取中");
+    expect(box(h)?.querySelector(".run-log-skeleton")).not.toBeNull();
   });
 
   it("live 失敗：框照畫，寫原因", async () => {
@@ -112,16 +112,23 @@ describe("Spec 正在寫的那一份", () => {
     expect(box(h)?.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  it("沒有動作：框照畫，寫還沒有動作", async () => {
+  it("沒有動作：框照畫，寫沒有動作", async () => {
     const h = await mount({ phase: "none" }, true, shareLoaded(0));
-    expect(box(h)?.textContent).toContain("這一輪還沒有動作");
+    expect(box(h)?.textContent).toContain("這一輪沒有存動作");
   });
 
-  it("動作超過上限：只列最近的並帶說明", async () => {
+  it("沒存：寫這一輪沒有存執行紀錄", async () => {
+    const share = { list: { phase: "loading" }, live: { n: 1, state: { phase: "no-record", reason: "x" } } } as unknown as RunShare;
+    const h = await mount({ phase: "none" }, true, share);
+    expect(box(h)?.textContent).toBe("這一輪沒有存執行紀錄");
+  });
+
+  it("動作超過上限：最多畫 12 列，沒有標題與工具呼叫", async () => {
     const h = await mount({ phase: "none" }, true, shareLoaded(FULL_LOG_MAX_CALLS + 1));
-    expect(box(h)?.textContent).toContain("動作很多，只列最近的");
-    expect(box(h)?.querySelectorAll(".run-call").length ?? 0).toBe(0);
-    expect(box(h)?.querySelectorAll(".spec-log-call")).toHaveLength(5);
+    expect(box(h)?.querySelectorAll(".run-call")).toHaveLength(12);
+    expect(box(h)?.textContent).toContain("看前面 189 個動作");
+    expect(box(h)?.textContent).not.toContain("工具呼叫");
+    expect(box(h)?.querySelector("h1, h2, h3, h4")).toBeNull();
   });
 
   it("不另外發請求", async () => {
@@ -147,7 +154,7 @@ describe("Spec 正在寫的那一份", () => {
     await render(FULL_LOG_MAX_CALLS);
     const ms = performance.now() - t0;
     console.info(`[spec-live 量測] 動作 ${FULL_LOG_MAX_CALLS} 個：整份重畫 ${ms.toFixed(1)} 毫秒`);
-    expect(host.querySelectorAll(".run-call")).toHaveLength(FULL_LOG_MAX_CALLS);
+    expect(host.querySelectorAll(".run-call")).toHaveLength(12); // 新版最多畫最近 12 列
     expect(ms).toBeLessThanOrEqual(FULL_LOG_RERENDER_BUDGET_MS);
   });
 });

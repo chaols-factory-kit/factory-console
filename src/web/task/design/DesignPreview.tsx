@@ -1,7 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { designKind, isDesignPath, parseDesignPaths } from "../../../shared/design-paths.ts";
-import type { DesignOriginResponse } from "../../../shared/model.ts";
+import type { DesignDirEntry, DesignDirResponse, DesignOriginResponse } from "../../../shared/model.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { Collapsed, Expanded } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
@@ -18,7 +18,7 @@ type Load =
   | { status: "missing" }
   | { status: "failed" };
 
-const KIND_LABEL = { html: "網頁", image: "圖片", md: "文件", link: "連結", unsupported: "其他" } as const;
+const KIND_LABEL = { html: "網頁", image: "圖片", md: "文件", link: "連結", folder: "資料夾", unsupported: "其他" } as const;
 
 const fileUrl = (path: string): string => `/api/design-file?path=${encodeURIComponent(path)}`;
 
@@ -49,12 +49,45 @@ export function DesignPreview({ body }: { body: string }): ReactNode {
   );
 }
 
-function Row({ path, getOrigin }: { path: string; getOrigin: () => Promise<Origin> }): ReactNode {
+type DirLoad =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ok"; entries: DesignDirEntry[] }
+  | { status: "missing" }
+  | { status: "failed" };
+
+const dirUrl = (path: string): string => `/api/design-dir?path=${encodeURIComponent(path)}`;
+
+function Row({
+  path,
+  getOrigin,
+  depth = 0,
+  name,
+}: {
+  path: string;
+  getOrigin: () => Promise<Origin>;
+  depth?: number;
+  name?: string;
+}): ReactNode {
   const kind = designKind(path);
   const [open, setOpen] = useState(false);
   const [load, setLoad] = useState<Load>({ status: "idle" });
+  const [dir, setDir] = useState<DirLoad>({ status: "idle" });
   const [origin, setOrigin] = useState<Origin>({ status: "idle" });
   const started = useRef(false);
+
+  // 資料夾：只讀這一層。內層資料夾自己的列展開時才讀。
+  const readDir = useCallback(async (): Promise<void> => {
+    setDir({ status: "loading" });
+    try {
+      const res = await fetch(dirUrl(path));
+      if (res.status === 404) setDir({ status: "missing" });
+      else if (!res.ok) setDir({ status: "failed" });
+      else setDir({ status: "ok", entries: ((await res.json()) as DesignDirResponse).entries });
+    } catch {
+      setDir({ status: "failed" });
+    }
+  }, [path]);
 
   const readText = useCallback(async (): Promise<void> => {
     setLoad({ status: "loading" });
@@ -99,6 +132,7 @@ function Row({ path, getOrigin }: { path: string; getOrigin: () => Promise<Origi
     if (!next || started.current) return;
     started.current = true;
     if (kind === "md") void readText();
+    else if (kind === "folder") void readDir();
     else if (kind === "html") void getOrigin().then(setOrigin);
   };
 
@@ -107,8 +141,20 @@ function Row({ path, getOrigin }: { path: string; getOrigin: () => Promise<Origi
     else setLoad({ status: "idle" });
   };
 
+  const tag =
+    kind === "folder"
+      ? dir.status === "ok"
+        ? `資料夾 · ${dir.entries.filter((e) => e.type === "file").length} 個檔案`
+        : "資料夾"
+      : KIND_LABEL[kind];
+
   return (
-    <div data-design-row className={css.row}>
+    <div
+      data-design-row
+      data-depth={depth}
+      className={depth > 0 ? `${css.row} ${css.nested}` : css.row}
+      style={{ "--depth": depth } as CSSProperties}
+    >
       <div className={css.head}>
         {expandable ? (
           <UnstyledButton
@@ -123,13 +169,30 @@ function Row({ path, getOrigin }: { path: string; getOrigin: () => Promise<Origi
           </UnstyledButton>
         ) : null}
         <span className={css.path} data-design-path title={path}>
-          {path}
+          {name ?? path}
         </span>
-        <span className={css.tag}>{KIND_LABEL[kind]}</span>
+        <span className={css.tag}>{tag}</span>
         {outside ? <span className={css.warn}>路徑不在設計稿資料夾</span> : unsupported ? <span className={css.dim}>不支援預覽</span> : null}
       </div>
       {expandable && open ? (
         <div data-design-body className={css.body}>
+          {kind === "folder" ? (
+            dir.status === "ok" ? (
+              <div className={css.children}>
+                {dir.entries.map((e) => (
+                  <Row
+                    key={e.name}
+                    path={`${path}${e.name}${e.type === "dir" ? "/" : ""}`}
+                    name={e.name}
+                    depth={depth + 1}
+                    getOrigin={getOrigin}
+                  />
+                ))}
+              </div>
+            ) : (
+              <DirStatus load={dir} onRetry={() => void readDir()} />
+            )
+          ) : null}
           {kind === "html" ? <HtmlBody path={path} origin={origin} /> : null}
           {kind === "image" ? <ImageBody path={path} load={load} onError={() => void probeImage()} onRetry={retry} /> : null}
           {kind === "md" ? <MdBody load={load} onRetry={retry} /> : null}
@@ -137,6 +200,11 @@ function Row({ path, getOrigin }: { path: string; getOrigin: () => Promise<Origi
       ) : null}
     </div>
   );
+}
+
+function DirStatus({ load, onRetry }: { load: DirLoad; onRetry: () => void }): ReactNode {
+  if (load.status === "ok" || load.status === "idle") return null;
+  return <Status load={load} onRetry={onRetry} />;
 }
 
 function Status({ load, onRetry }: { load: Load; onRetry: () => void }): ReactNode {

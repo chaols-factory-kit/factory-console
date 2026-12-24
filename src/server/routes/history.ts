@@ -1,4 +1,8 @@
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import type { Hono } from "hono";
+import type { CiCache } from "../history/cache.ts";
+import type { DeployStatus } from "../history/specs.ts";
 import type { HistoryResponse } from "../../shared/history.ts";
 import type { QueueTrail } from "../../shared/queue.ts";
 import type { RunsResult } from "../../shared/run-log.ts";
@@ -18,6 +22,8 @@ export interface HistoryRouteOptions {
   seedDir?: string;
   // .factory/runs/ 與 .factory/traces/。沒給就當沒有存檔。
   dirs?: { runsDir: string; traceDir: string };
+  // 跑完的 CI 的快取。與失敗 log 路由共用同一份，只存記憶體。
+  ciCache: CiCache;
 }
 
 const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -65,8 +71,36 @@ export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): voi
         pullsForQueue.map(async (pull) => ({ pull, trail: await reader.getQueueTrail(pull).catch((e: unknown): QueueTrail => ({ status: "unreadable", reason: reasonOf(e) })) })),
       ),
     );
-    return c.json(await compose(opts, number, core, queues));
+    // CI 與 commit：每個 PR 各一次清單請求。跑完的 CI 的 job 讀快取。核心那一組讀不到就沒有 PR 可查，也就沒有這兩個來源的請求。
+    const matched = core.ok ? core.value.pulls : [];
+    const ci = reader.listCiRuns
+      ? await part(() => Promise.all(matched.map(async (p) => ({ pull: p.number, runs: await opts.ciCache.runsFor(reader, p.branch) }))))
+      : undefined;
+    const commits = reader.listPullCommits
+      ? await part(() => Promise.all(matched.map(async (p) => ({ pull: p.number, commits: await reader.listPullCommits!(p.number) }))))
+      : undefined;
+    return c.json(await compose(opts, number, core, queues, { ...(ci ? { ci } : {}), ...(commits ? { commits } : {}) }));
   });
+}
+
+async function readDeploy(runsDir: string): Promise<DeployStatus | null> {
+  let text: string;
+  try {
+    text = await readFile(join(runsDir, "..", "deploy", "status.json"), "utf8");
+  } catch (e) {
+    if ((e as { code?: string }).code === "ENOENT") return null;
+    throw new Error("上線狀態檔讀不了");
+  }
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    throw new Error("上線狀態檔格式不對");
+  }
+  const o = v as Record<string, unknown> | null;
+  if (!o || typeof o.version !== "string" || typeof o.at !== "string" || typeof o.result !== "string") throw new Error("上線狀態檔格式不對");
+  const issues = Array.isArray(o.issues) ? o.issues.filter((n): n is number => typeof n === "number") : undefined;
+  return { version: o.version, at: o.at, result: o.result, ...(issues ? { issues } : {}) };
 }
 
 async function compose(
@@ -74,6 +108,7 @@ async function compose(
   number: number,
   core: HistoryInput["core"],
   queues: HistoryInput["queues"],
+  extra: Pick<HistoryInput, "ci" | "commits"> = {},
 ): Promise<HistoryResponse> {
   const runs = await part<RunsResult>(() =>
     opts.source === "seed"
@@ -82,5 +117,17 @@ async function compose(
         ? listRuns(opts.dirs.runsDir, opts.dirs.traceDir, number)
         : { status: "ok", runs: [], more: false },
   );
-  return buildHistory({ core, queues, runs, account: opts.line?.account ?? null, table: opts.line!.table });
+  const deploy = opts.source === "github" && opts.dirs ? await part(() => readDeploy(opts.dirs!.runsDir)) : undefined;
+  const built = buildHistory({
+    core,
+    queues,
+    runs,
+    ...extra,
+    ...(deploy ? { deploy } : {}),
+    number,
+    ...(opts.line?.repo !== undefined ? { repo: opts.line.repo } : {}),
+    account: opts.line?.account ?? null,
+    table: opts.line!.table,
+  });
+  return opts.source === "github" && opts.dirs ? { ...built, runsDir: resolve(opts.dirs.runsDir) } : built;
 }

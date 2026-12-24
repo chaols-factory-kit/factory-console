@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文章裡的圖都能放大 — 方案</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1b1e; --dim:#6b7280; --line:#dee2e6; --card:#f8f9fa; --btn:#fff; --diagram-bg:#fff; --node:#e7f5ff; --node-line:#1c7ed6; --text:#1a1b1e; }
+  body.dark { --bg:#1a1b1e; --fg:#e9ecef; --dim:#9aa2ab; --line:#373a40; --card:#25262b; --btn:#2c2e33; --diagram-bg:#1a1b1e; --node:#1b3a57; --node-line:#74c0fc; --text:#e9ecef; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.7 system-ui,"Noto Sans TC",sans-serif; background:var(--bg); color:var(--fg); }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--card); position:sticky; top:0; z-index:5; }
+  .bar b { margin-right:8px; }
+  .bar button { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:var(--btn); color:var(--fg); cursor:pointer; }
+  .bar button[aria-pressed="true"] { border-color:#7950f2; background:#7950f2; color:#fff; }
+  .group { display:flex; gap:6px; align-items:center; }
+  .group > span { color:var(--dim); font-size:12px; }
+  main { max-width:680px; margin:0 auto; padding:16px; }
+  h2 { font-size:20px; margin:24px 0 8px; }
+  .fig { position:relative; margin:16px 0; border:1px solid var(--line); border-radius:8px; background:var(--card); overflow:hidden; }
+  .fig .zoom { position:absolute; top:8px; right:8px; z-index:2; font:inherit; font-size:13px; padding:3px 10px; border:1px solid var(--line); border-radius:8px; background:var(--btn); color:var(--fg); cursor:pointer; opacity:.92; }
+  .fig .zoom:hover, .fig .zoom:focus-visible { opacity:1; outline:2px solid #7950f2; }
+  .fig.opens { cursor:zoom-in; }
+  .fig svg, .fig .img { display:block; width:100%; }
+  .fig .img { height:200px; background:linear-gradient(135deg,#74c0fc,#b197fc); display:flex; align-items:center; justify-content:center; color:#fff; font-size:18px; }
+  .fig .vid { height:200px; background:#111; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; cursor:default; }
+  .fig .cap { padding:4px 12px; font-size:12px; color:var(--dim); border-top:1px solid var(--line); }
+  .fig.broken .img { background:var(--card); color:var(--dim); height:60px; }
+  /* 流程圖在文章裡跟著明暗；放進光箱一律用白底淺色版 */
+  .dg-node { fill:var(--node); stroke:var(--node-line); }
+  .dg-text { fill:var(--text); font-size:13px; }
+  .dg-line { stroke:var(--dim); fill:none; }
+  /* 光箱：沿用現有的深色外框，圖是白底 */
+  .lb { position:fixed; inset:0; z-index:100; display:none; grid-template:56px minmax(0,1fr) auto / minmax(0,1fr) 220px; background:#101113; color:#e9ecef; }
+  .lb.on { display:grid; }
+  .lb.single { grid-template-columns:minmax(0,1fr); }
+  .lb.single .side, .lb.single .nav { display:none; }
+  .lb header { grid-column:1/-1; display:flex; gap:12px; align-items:center; padding:0 16px; border-bottom:1px solid #2c2e33; }
+  .lb header span { color:#9aa2ab; font-variant-numeric:tabular-nums; }
+  .lb button { font:inherit; color:inherit; background:none; border:1px solid #4a4d54; border-radius:8px; height:34px; padding:0 12px; cursor:pointer; }
+  .lb header .x { margin-left:auto; }
+  .stage { display:grid; grid-template-columns:48px minmax(0,1fr) 48px; min-height:0; }
+  .lb.single .stage { grid-template-columns:minmax(0,1fr); }
+  .nav { border:0 !important; font-size:30px; height:auto !important; }
+  .nav:disabled { opacity:.2; cursor:default; }
+  .view { overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:0; padding:16px 0; }
+  .view .xf { background:#fff; color:#1a1b1e; border-radius:4px; width:min(100%,640px); transform-origin:center; transition:transform .1s; }
+  .view .xf svg { display:block; width:100%; }
+  .view .xf .img { height:340px; background:linear-gradient(135deg,#74c0fc,#b197fc); display:flex; align-items:center; justify-content:center; color:#fff; font-size:22px; }
+  .view .xf .vid { height:340px; background:#111; color:#fff; display:flex; align-items:center; justify-content:center; }
+  .view .bad { color:#ffa8a8; }
+  .foot { grid-column:1/-1; text-align:center; padding:6px 16px 14px; }
+  .foot p { margin:0 0 6px; color:#ced4da; overflow-wrap:anywhere; }
+  .tools { display:flex; gap:10px; justify-content:center; align-items:center; font-variant-numeric:tabular-nums; }
+  .side { grid-row:2/4; grid-column:2; border-left:1px solid #2c2e33; overflow:auto; padding:12px; }
+  .sb { display:grid !important; grid-template-columns:72px minmax(0,1fr); gap:8px; width:100%; height:auto !important; text-align:left; padding:5px !important; font-size:12px; border-color:transparent !important; margin-bottom:4px; }
+  .sb[aria-current="true"] { background:#3a2f5e; color:#fff; }
+  .sb i { display:block; width:72px; height:46px; background:#fff; border-radius:4px; font-style:normal; font-size:10px; color:#1a1b1e; text-align:center; line-height:46px; }
+  .sb span { overflow-wrap:anywhere; }
+  .note { font-size:13px; color:var(--dim); border-left:3px solid #7950f2; padding:2px 10px; margin:12px 0; }
+  @media (max-width:640px) {
+    .lb { grid-template:52px minmax(0,1fr) auto auto / minmax(0,1fr); }
+    .stage { grid-template-columns:minmax(0,1fr); }
+    .nav { display:none; }
+    .side { grid-row:auto; grid-column:1; display:flex; gap:8px; overflow-x:auto; border-left:0; border-top:1px solid #2c2e33; }
+    .sb { flex:none; width:84px; grid-template-columns:1fr; }
+    .sb span { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>方案：文章裡的圖都能放大</b>
+  <div class="group"><span>明暗</span><button id="m-light" aria-pressed="true">淺色</button><button id="m-dark" aria-pressed="false">深色</button></div>
+  <div class="group"><span>這篇文章有</span><button id="n-many" aria-pressed="true">三張（圖、流程圖、影片）</button><button id="n-one" aria-pressed="false">只有一張</button><button id="n-bad" aria-pressed="false">讀不到的圖</button></div>
+</div>
+<main>
+  <h2>技術設計（文章）</h2>
+  <p>下面是一篇文章。圖片、影片、流程圖的右上角都有「放大」。點圖片或流程圖本身也會開；影片點下去是播放，要放大按右上角。</p>
+
+  <div class="fig opens" id="f-dg" data-k="dg">
+    <button class="zoom" aria-label="放大：流程圖">放大</button>
+    <svg viewBox="0 0 520 120" role="img" aria-label="流程圖">
+      <path class="dg-line" d="M110 60H150M270 60H310M430 60H450"/>
+      <rect class="dg-node" x="10" y="35" width="100" height="50" rx="8"/><text class="dg-text" x="60" y="65" text-anchor="middle">讀文章</text>
+      <rect class="dg-node" x="150" y="35" width="120" height="50" rx="8"/><text class="dg-text" x="210" y="65" text-anchor="middle">收集圖</text>
+      <rect class="dg-node" x="310" y="35" width="120" height="50" rx="8"/><text class="dg-text" x="370" y="65" text-anchor="middle">開光箱</text>
+      <rect class="dg-node" x="450" y="35" width="60" height="50" rx="8"/><text class="dg-text" x="480" y="65" text-anchor="middle">關閉</text>
+    </svg>
+    <div class="cap">流程圖（文章裡的樣子，跟著明暗）</div>
+  </div>
+
+  <p>接著一張截圖：</p>
+  <div class="fig opens" id="f-img" data-k="img">
+    <button class="zoom" aria-label="放大：截圖">放大</button>
+    <div class="img">截圖 desktop-1280.png</div>
+    <div class="cap">desktop-1280.png</div>
+  </div>
+
+  <p>再來一段錄影：</p>
+  <div class="fig" id="f-vid" data-k="vid">
+    <button class="zoom" aria-label="放大：錄影">放大</button>
+    <div class="vid" id="vid-body">▶ 點這裡是播放（不開光箱）</div>
+    <div class="cap">flow-2.webm</div>
+  </div>
+  <p class="note">文章裡沒有圖時，不出現任何按鈕。</p>
+</main>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="圖：技術設計">
+  <header><b>技術設計</b><span id="lb-n">1 / 3</span><button class="x" id="lb-x">關閉</button></header>
+  <div class="stage">
+    <button class="nav" id="lb-prev" aria-label="上一張">‹</button>
+    <div class="view" id="lb-view"></div>
+    <button class="nav" id="lb-next" aria-label="下一張">›</button>
+  </div>
+  <aside class="side" id="lb-side" aria-label="這篇文章的全部圖"></aside>
+  <div class="foot">
+    <p id="lb-cap"></p>
+    <div class="tools"><button id="z-out" aria-label="縮小">−</button><span id="z-v">100%</span><button id="z-in" aria-label="放大">＋</button><button id="z-rst">重置</button></div>
+  </div>
+</div>
+
+<script>
+  var $ = function (s) { return document.querySelector(s); };
+  var DG = '<svg viewBox="0 0 520 120"><path d="M110 60H150M270 60H310M430 60H450" stroke="#555" fill="none"/>' +
+    '<g fill="#e7f5ff" stroke="#1c7ed6"><rect x="10" y="35" width="100" height="50" rx="8"/><rect x="150" y="35" width="120" height="50" rx="8"/><rect x="310" y="35" width="120" height="50" rx="8"/><rect x="450" y="35" width="60" height="50" rx="8"/></g>' +
+    '<g fill="#1a1b1e" font-size="13" text-anchor="middle"><text x="60" y="65">讀文章</text><text x="210" y="65">收集圖</text><text x="370" y="65">開光箱</text><text x="480" y="65">關閉</text></g></svg>';
+  var ALL = [
+    { k: 'dg', name: '流程圖 1', html: DG, thumb: '流程圖' },
+    { k: 'img', name: 'desktop-1280.png（長檔名也要換行不被截掉：evidence-desktop-1280-viewport-after-change.png）', html: '<div class="img">截圖 desktop-1280.png</div>', thumb: '截圖' },
+    { k: 'vid', name: 'flow-2.webm', html: '<div class="vid">▶ 錄影</div>', thumb: '影片' }
+  ];
+  var mode = 'many', items = [], idx = 0, zoom = 1, opener = null;
+
+  function setMode(m) {
+    mode = m;
+    ['many', 'one', 'bad'].forEach(function (x) { $('#n-' + x).setAttribute('aria-pressed', String(x === m)); });
+    $('#f-img').style.display = m === 'one' ? 'none' : '';
+    $('#f-vid').style.display = m === 'one' ? 'none' : '';
+    $('#f-img').classList.toggle('broken', m === 'bad');
+    $('#f-img .img').textContent = m === 'bad' ? '［圖片未載入：desktop-1280.png］' : '截圖 desktop-1280.png';
+    $('#f-img .zoom').style.display = m === 'bad' ? 'none' : '';
+    $('#f-img').classList.toggle('opens', m !== 'bad');
+  }
+  function openable() {
+    return ALL.filter(function (a) { return !(mode === 'one' && a.k !== 'dg') && !(mode === 'bad' && a.k === 'img'); });
+  }
+  function show(i) {
+    idx = Math.min(Math.max(0, i), items.length - 1); zoom = 1;
+    var a = items[idx];
+    $('#lb-view').innerHTML = '<div class="xf" id="xf">' + a.html + '</div>';
+    $('#lb-n').textContent = items.length > 1 ? (idx + 1) + ' / ' + items.length : '';
+    $('#lb-cap').textContent = a.name;
+    $('#lb-prev').disabled = idx === 0; $('#lb-next').disabled = idx === items.length - 1;
+    $('#lb-side').innerHTML = items.map(function (it, j) {
+      return '<button class="sb" data-i="' + j + '" aria-current="' + (j === idx) + '"><i>' + it.thumb + '</i><span>' + it.name + '</span></button>';
+    }).join('');
+    applyZoom();
+  }
+  function applyZoom() { $('#xf').style.transform = 'scale(' + zoom + ')'; $('#z-v').textContent = Math.round(zoom * 100) + '%'; }
+  function open(k, from) {
+    opener = from; items = openable();
+    $('#lb').classList.toggle('single', items.length < 2);
+    $('#lb').classList.add('on');
+    show(Math.max(0, items.findIndex(function (a) { return a.k === k; })));
+    $('#lb-x').focus();
+  }
+  function close() { $('#lb').classList.remove('on'); if (opener) opener.focus(); }
+
+  ['dg', 'img'].forEach(function (k) {
+    var f = $('#f-' + k);
+    f.addEventListener('click', function (e) { if (mode === 'bad' && k === 'img') return; open(k, f.querySelector('.zoom')); });
+  });
+  document.querySelectorAll('.zoom').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.stopPropagation(); open(b.parentNode.dataset.k, b); });
+  });
+  $('#vid-body').addEventListener('click', function () { var b = $('#vid-body'); b.textContent = b.dataset.p ? '▶ 點這裡是播放（不開光箱）' : '⏸ 播放中（沒有開光箱）'; b.dataset.p = b.dataset.p ? '' : '1'; });
+  $('#lb-x').onclick = close;
+  $('#lb-prev').onclick = function () { show(idx - 1); };
+  $('#lb-next').onclick = function () { show(idx + 1); };
+  $('#lb-side').onclick = function (e) { var b = e.target.closest('.sb'); if (b) show(Number(b.dataset.i)); };
+  $('#z-in').onclick = function () { zoom = Math.min(8, zoom * 1.5); applyZoom(); };
+  $('#z-out').onclick = function () { zoom = Math.max(1, zoom / 1.5); applyZoom(); };
+  $('#z-rst').onclick = function () { zoom = 1; applyZoom(); };
+  document.addEventListener('keydown', function (e) {
+    if (!$('#lb').classList.contains('on')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowLeft') show(idx - 1);
+    if (e.key === 'ArrowRight') show(idx + 1);
+  });
+  $('#m-light').onclick = function () { document.body.classList.remove('dark'); $('#m-light').setAttribute('aria-pressed', 'true'); $('#m-dark').setAttribute('aria-pressed', 'false'); };
+  $('#m-dark').onclick = function () { document.body.classList.add('dark'); $('#m-dark').setAttribute('aria-pressed', 'true'); $('#m-light').setAttribute('aria-pressed', 'false'); };
+  $('#n-many').onclick = function () { setMode('many'); };
+  $('#n-one').onclick = function () { setMode('one'); };
+  $('#n-bad').onclick = function () { setMode('bad'); };
+</script>
+</body>
+</html>

@@ -86,16 +86,23 @@ async function show(result: RunRecordResult, run: number | "latest" = 3): Promis
 const ok = (r: RunRecord): RunRecordResult => ({ status: "ok", record: r });
 
 describe("RunView", () => {
-  it("成功：總覽有結果、跑多久、token 加總、約略費用、模型", async () => {
+  it("成功：一份總覽有動作數、模型、token、約略費用，加上工人最後說", async () => {
     const host = await show(ok(record()));
-    expect(host.textContent).toContain("成功");
-    expect(host.textContent).toContain("2 分 5 秒");
-    expect(host.textContent).toContain("10");
-    expect(host.textContent).toContain("約 $1.50");
-    expect(host.textContent).toContain("claude-x");
+    const overview = host.querySelector(".run-overview-line")?.textContent ?? "";
+    expect(overview).toContain("1 個動作");
+    expect(overview).toContain("claude-x");
+    expect(overview).toContain("token 10");
+    expect(overview).toContain("約 $1.50");
+    expect(host.textContent).toContain("工人最後說");
     expect(host.textContent).toContain("做完了");
-    expect(host.textContent).toContain("約 $0.12");
-    expect(host.textContent).toContain("1,234");
+  });
+
+  it("沒有第二個「執行紀錄」標題與「工具呼叫」，也沒有舊的總覽表", async () => {
+    const host = await show(ok(record()));
+    expect(host.textContent).not.toContain("工具呼叫");
+    expect(host.textContent).not.toContain("執行紀錄");
+    expect(host.querySelector("dl.run-overview")).toBeNull();
+    expect(host.querySelectorAll(".run-overview-line")).toHaveLength(1);
   });
 
   it("失敗有訊息：標失敗並顯示訊息", async () => {
@@ -116,47 +123,60 @@ describe("RunView", () => {
     expect(host.querySelector('[data-status="failed"]')?.textContent).toContain("失敗");
   });
 
-  it("沒有總結、沒有動作", async () => {
+  it("沒有總結、沒有動作：不畫工人最後說，寫沒有存動作", async () => {
     const host = await show(ok(record({ summary: null, steps: [] })));
-    expect(host.textContent).toContain("這一輪沒有總結");
+    expect(host.textContent).not.toContain("工人最後說");
     expect(host.textContent).toContain("這一輪沒有存動作");
   });
 
-  it("缺值寫沒有，不是 0", async () => {
+  it("缺值不寫那一段，不寫成 0", async () => {
     const host = await show(ok(record({ total: null, model: null, started_at: null })));
-    expect(host.querySelector(".run-span")?.textContent).toBe("沒有");
-    expect(host.textContent).toContain("沒有");
+    expect(host.querySelector(".run-overview-line")?.textContent).toBe("1 個動作");
+  });
+
+  it("讀取中畫骨架", async () => {
+    routes["/runs/3/record"] = { status: 200, body: { status: "ok", record: record() } };
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <MantineProvider>
+          <RunView number={7} run={3} share={{ list: { phase: "loading" }, live: null } as never} />
+        </MantineProvider>,
+      );
+    });
+    expect(host.querySelector(".run-log-skeleton")).not.toBeNull();
   });
 
   it("no-record 與 unreadable 字不同", async () => {
     const a = await show({ status: "no-record", reason: "沒檔" });
-    expect(a.textContent).toContain("這一輪沒有存執行紀錄：沒檔");
+    expect(a.textContent).toContain("這一輪沒有存執行紀錄");
+    expect(a.textContent).not.toContain("沒檔");
     document.body.innerHTML = "";
     const b = await show({ status: "unreadable", reason: "壞檔" });
     expect(b.textContent).toContain("讀不到：壞檔");
     expect(b.textContent).not.toContain("沒有存執行紀錄");
   });
 
-  it("只看失敗", async () => {
+  it("沒有「只看失敗」", async () => {
     const host = await show(ok(record({ steps: [step([call({ name: "OkCall" }), call({ name: "BadCall", status: "failed" })])] })));
     expect(host.textContent).toContain("OkCall");
-    const box = host.querySelector<HTMLInputElement>(".run-only-failed input[type=checkbox]")!;
-    await act(async () => {
-      box.click();
-    });
-    expect(host.textContent).not.toContain("OkCall");
-    expect(host.textContent).toContain("BadCall");
+    expect(host.textContent).not.toContain("只看失敗");
   });
 
-  it("超過 100 個動作全都在清單裡，清單自己捲動", async () => {
+  it("超過 12 個動作只畫最近 12 列，沒有內層捲動框", async () => {
     const calls = Array.from({ length: 120 }, (_, i) => call({ name: `C${i}` }));
     const host = await show(ok(record({ steps: [step(calls)] })));
-    expect(host.querySelectorAll(".run-call").length).toBe(120);
-    expect(host.querySelector(".run-calls-scroll")).not.toBeNull();
+    expect(host.querySelectorAll(".run-call").length).toBe(12);
+    expect(host.querySelector(".run-calls-scroll")).toBeNull();
   });
 
   it("含 HTML 的內容當純文字", async () => {
     const host = await show(ok(record({ summary: "<img src=x onerror=alert(1)>", steps: [step([call({ input: "<b>x</b>" })])] })));
+    await act(async () => {
+      host.querySelector<HTMLElement>(".run-call-head")!.click();
+    });
     expect(host.querySelector("img")).toBeNull();
     expect(host.querySelector(".run-call-input b")).toBeNull();
     expect(host.querySelector(".run-call-input")?.textContent).toBe("<b>x</b>");
