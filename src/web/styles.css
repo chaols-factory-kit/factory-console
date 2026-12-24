@@ -5816,6 +5816,36 @@ svg.tabler-icon {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.run-log-skeleton {
+  min-width: 0;
+}
+.run-log-skeleton-round {
+  margin: 0 0 0.25rem;
+}
+.run-log-skeleton-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.run-log-skeleton-when {
+  margin-left: auto;
+  display: flex;
+  gap: 1rem;
+}
+.run-log-skeleton-sum {
+  display: flex;
+  gap: 1.1rem;
+  margin: 0.25rem 0 0.9rem;
+}
+.run-log-skeleton-row {
+  display: grid;
+  grid-template-columns: 2.2em 4.2em minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.25rem;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
 .run-docker-lines {
   margin: 0.2rem 0 0;
   white-space: pre-wrap;
