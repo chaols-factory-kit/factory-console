@@ -1,0 +1,15 @@
+{
+  "body": "## 這次做了什麼\n\n設定頁加一個開關，預設關閉。\n\n| 項目 | 說明 |\n|---|---|\n| 開關 | 寫在設定頁最上面 |\n| 預設 | 關閉 |\n| 儲存 | 不存，重新整理就回預設 |\n\n```ts\nexport function toggle(on: boolean): boolean {\n  return !on;\n}\n```\n\n## 不包含\n\n- 不改別頁\n- 不存狀態\n",
+  "files": [
+    {
+      "path": "src/web/settings/Toggle.tsx",
+      "additions": 42,
+      "deletions": 3
+    },
+    {
+      "path": "src/web/settings/Toggle.test.tsx",
+      "additions": 58,
+      "deletions": 0
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "number": 117,
+  "title": "範例：搬家第一步（子任務，已關掉）",
+  "body": "子任務之一。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-01-16T09:20:00Z",
+  "closed_at": "2026-01-16T15:00:00Z",
+  "relations": {
+    "parent": 116
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-01-16T09:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-01-16T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-01-16T09:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "closed",
+      "at": "2026-01-16T15:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

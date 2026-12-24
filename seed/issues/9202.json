@@ -1,0 +1,31 @@
+{
+  "number": 9202,
+  "title": "範例：記成往前了，標籤沒變",
+  "body": "合成資料。stopped-label-unchanged：情境 stopped-stuck。派工記成這一輪往前了，標籤卻沒變，沒有派工留言，有一輪執行紀錄。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-22T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-22T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-22T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-22T09:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

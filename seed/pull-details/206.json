@@ -1,0 +1,10 @@
+{
+  "body": "同一筆任務的第一個 PR。",
+  "files": [
+    {
+      "path": "src/server/first.ts",
+      "additions": 5,
+      "deletions": 1
+    }
+  ]
+}

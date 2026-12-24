@@ -1,0 +1,37 @@
+{
+  "number": 116,
+  "title": "範例：搬家（父任務）",
+  "body": "拆成兩筆子任務。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-01-16T09:00:00Z",
+  "relations": {
+    "sub_issues": [
+      117,
+      118
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-01-16T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-01-16T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-01-16T09:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

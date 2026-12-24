@@ -1,0 +1,43 @@
+{
+  "number": 9701,
+  "title": "範例：實作站做完一輪，26 個動作含一個失敗與一個被擋",
+  "body": "合成資料。task-run-log：做完的一輪，有總結、模型與總計。",
+  "state": "open",
+  "labels": [
+    "fac-in-pr",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T11:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "number": 9012,
+  "title": "範例：更新日誌 B3（小事）",
+  "body": "合成資料。有規格，update.json 的 minor 是 true。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-19T12:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-19T12:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

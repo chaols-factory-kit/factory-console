@@ -1,0 +1,73 @@
+{
+  "number": 9114,
+  "title": "範例：分辨站問過一次待補充，廠主答完又回來",
+  "body": "合成資料。middle-stepper：分辨站第 1 輪以待補充收尾（題目有選項，廠主回答了），第 2 輪有路線說明。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-copy"
+  ],
+  "created_at": "2026-12-16T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-16T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "### 問題 1：要改哪一句字\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 只改標題那一句 | 只動一處 |\n| B | 整頁的字都改 | 動很多處 |\n\n建議：A。標題最明顯。",
+      "at": "2026-12-16T09:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-info",
+      "at": "2026-12-16T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-16T09:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "選 A：只改標題那一句",
+      "at": "2026-12-16T11:00:00Z",
+      "actor": "someone-else"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-16T11:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-info",
+      "at": "2026-12-16T11:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "類型：fac-kind-copy。格：好撤銷 × 小範圍\n路線：簡單，因為只改標題那一句字，六條都不碰\n不包含：不改畫面排版",
+      "at": "2026-12-16T11:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-16T11:31:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-16T11:31:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "number": 212,
+  "title": "範例：多語系的子任務（已關掉）",
+  "body": "合成資料。#103 的子任務之一，已經做完。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-11-22T09:00:00Z",
+  "closed_at": "2026-11-23T09:00:00Z",
+  "relations": {
+    "parent": 103
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-11-22T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-11-22T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-11-22T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "closed",
+      "at": "2026-11-23T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

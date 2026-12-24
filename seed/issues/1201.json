@@ -1,0 +1,26 @@
+{
+  "number": 1201,
+  "title": "範例：四位數編號的主任務",
+  "body": "合成資料。subtask-of-parent：四位數編號的主任務。",
+  "state": "open",
+  "labels": [
+    "fac-triage",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-05T08:20:00Z",
+  "relations": {
+    "sub_issues": [
+      514,
+      515,
+      516
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-05T08:20:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

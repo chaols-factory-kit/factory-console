@@ -1,0 +1,31 @@
+{
+  "number": 255,
+  "title": "範例：實作站排隊（極端：二十八）",
+  "body": "合成資料。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-03T09:40:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-03T09:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-03T10:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-03T10:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

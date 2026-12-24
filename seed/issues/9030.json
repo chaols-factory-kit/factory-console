@@ -1,0 +1,18 @@
+{
+  "number": 9030,
+  "title": "範例：更新日誌 G1（九月底，後面隔一週）",
+  "body": "合成資料。有規格、有流程圖與表格的文件，沒有證據。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-09-20T09:00:00Z",
+  "closed_at": "2026-10-01T10:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-01T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

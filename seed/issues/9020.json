@@ -1,0 +1,18 @@
+{
+  "number": 9020,
+  "title": "範例：更新日誌 D1（有規格、沒有自己的 PR）",
+  "body": "合成資料。有規格、phase 是 done、已關，pulls 裡沒有它的 PR。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-17T10:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-17T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

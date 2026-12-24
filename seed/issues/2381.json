@@ -1,0 +1,12 @@
+{
+  "number": 2381,
+  "title": "範例：完整歷史，五種來源都有、一天事件很多、有一句很長",
+  "body": "合成資料。task-full-history：時間線在 seed/timeline/2381.json。已開 PR，派工停手；有一輪失敗；PR 有風險說明、證據與合併佇列的經過。",
+  "state": "open",
+  "labels": [
+    "fac-in-pr",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-02T08:00:00Z",
+  "timeline": []
+}

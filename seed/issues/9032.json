@@ -1,0 +1,18 @@
+{
+  "number": 9032,
+  "title": "範例：更新日誌 G3（只有錄影）",
+  "body": "合成資料。有規格，證據只有一支錄影。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-16T14:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-16T14:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

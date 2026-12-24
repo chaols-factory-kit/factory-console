@@ -1,0 +1,19 @@
+{
+  "number": 603,
+  "title": "範例：用量頁第二區的已關閉子任務 603",
+  "body": "合成資料。用量頁第二區的前後比較數完成幾筆用。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-11-27T09:00:00Z",
+  "closed_at": "2026-11-29T16:00:00Z",
+  "relations": {
+    "parent": 1201
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-11-29T16:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

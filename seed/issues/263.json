@@ -1,0 +1,31 @@
+{
+  "number": 263,
+  "title": "範例：真的要廠主裁決",
+  "body": "合成資料。decide-three-groups：帶 fac-needs-decision，內文第一行不是先放著那一句，是真的要裁決。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T07:20:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-04T07:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:30:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

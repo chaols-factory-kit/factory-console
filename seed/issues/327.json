@@ -1,0 +1,31 @@
+{
+  "number": 327,
+  "title": "範例：規格在打開之後才推進",
+  "body": "合成資料。停在規格關卡，requirements 已核准、design 未核准。變化檔 spec-advance 的第 1 步讓 design 變成已核准，spec-auto-refresh 用它看決定頁的規格跟著重讀。",
+  "state": "open",
+  "labels": [
+    "fac-needs-spec",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T09:10:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-04T09:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:40:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

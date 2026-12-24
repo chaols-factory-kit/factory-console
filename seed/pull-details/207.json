@@ -1,0 +1,10 @@
+{
+  "body": "同一筆任務的第二個 PR，編號比較新。",
+  "files": [
+    {
+      "path": "src/server/second.ts",
+      "additions": 9,
+      "deletions": 2
+    }
+  ]
+}

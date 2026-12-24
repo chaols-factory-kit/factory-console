@@ -1,0 +1,16 @@
+{
+  "number": 9113,
+  "title": "範例：內文附了設計稿",
+  "body": "合成資料。設計稿預覽：內文有「廠主附的設計稿」那一節，列出各種情況。\n\n## 廠主附的設計稿\n\n- 名分：首頁（只是名字，不是路徑）\n- 在哪：`docs/design/seed-demo/home.html`\n- 路徑：docs/design/seed-demo/shot.svg\n- 在哪：docs/design/seed-demo/notes.md\n- 在哪：docs/design/seed-demo/a-very-long-folder-name-for-testing/another-quite-long-folder-name/yet-another-long-folder-name-here/the-design-file-with-a-long-name.html\n- 路徑：docs/design/seed-demo/not-merged-yet.html\n- 在哪：docs/design/seed-fail/broken.html\n- 在哪：https://example.com/design/figma-link\n- 在哪：docs/design/seed-demo/spec.pdf\n- 在哪：`docs/design/seed-demo/`\n- 在哪：`docs/design/many-files/`\n- 在哪：`docs/design/not-merged-folder/`\n- 在哪：`docs/design/seed-fail/folder/`\n- 路徑：docs/design/seed-demo/inner/ 加說明，說明裡有 README.md\n- 在哪：docs/other/outside.html\n\n## 別的\n\n- 在哪：docs/design/seed-demo/ignored.html\n",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-09-01T09:00:00Z",
+  "closed_at": "2026-09-01T10:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-09-01T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

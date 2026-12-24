@@ -1,0 +1,38 @@
+{
+  "number": 260,
+  "title": "範例：同時帶實作與 PR 兩個狀態標籤、沒有要廠主做的標籤",
+  "body": "合成資料。同時帶 fac-ready 與 fac-in-pr，不帶 fac-needs-info、fac-needs-decision、fac-evidence、fac-wont-do。status-fix 用它看異常任務出現在待決定區。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-in-pr",
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-12-04T08:30:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T10:30:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
