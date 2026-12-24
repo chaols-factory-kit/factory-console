@@ -31,8 +31,8 @@
   - _Requirements: 1.4, 1.6_
   - _Boundary: C. 待裁決、待補充的線_
 
-- [ ] 4. D. 手機版核准列
-- [ ] 4.1 手機版核准列按鈕 44px、不超出畫面
+- [x] 4. D. 手機版核准列
+- [x] 4.1 手機版核准列按鈕 44px、不超出畫面
   - 確認 `.m-shell .spec-bar` 的按鈕列換行後不超出畫面，按鈕高 44px；`.m-doc` 底部留白不夠就加大
   - 更新 `MobileSpec.test.tsx` 讀 `.m-shell .spec-bar` 規則的斷言
   - 可觀察完成狀態：測試斷言手機版核准列的按鈕帶 `decide`、`.m-shell .spec-bar` 規則仍有 `position: fixed`、`left: 0`、`right: 0`、`max-height`，且 `.m-doc` 的底部留白不小於核准列的高度。`npm test` 綠
