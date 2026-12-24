@@ -1,10 +1,11 @@
 import { UnstyledButton } from "@mantine/core";
-import { useRef, type ReactNode } from "react";
+import { useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { stationStates } from "../../shared/task-stations.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
+import { useRunShare } from "../task/run/useRunShare.ts";
 import { Implement } from "../task/stations/Implement.tsx";
 import { Review } from "../task/stations/Review.tsx";
 import { Ship } from "../task/stations/Ship.tsx";
@@ -70,6 +71,12 @@ function GateLink({ task, specs }: { task: Task; specs: SpecRef[] }): ReactNode 
   );
 }
 
+// 實作站要輪清單才排得出「執行紀錄」那一列與「等了 N」。電腦版由任務頁讀，手機在這一格掛上時才讀。
+function ImplementWithRuns({ task, repo, detailCache }: { task: Task; repo: string; detailCache: MutableRefObject<HeldDetail | null> }): ReactNode {
+  const share = useRunShare(task);
+  return <Implement task={task} repo={repo} detailCache={detailCache} share={share} />;
+}
+
 export interface StepContentProps {
   task: Task;
   tasks: Task[];
@@ -112,7 +119,7 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
     const gate = !sub && station === waitingKey;
     let body: ReactNode = null;
     if (station === "triage") body = <Triage task={task} />;
-    else if (station === "implement") body = <Implement task={task} repo={repo} detailCache={detailCache} />;
+    else if (station === "implement") body = <ImplementWithRuns task={task} repo={repo} detailCache={detailCache} />;
     else if (station === "review") body = <Review task={task} repo={repo} />;
     else if (station === "verify") body = <Verify task={task} repo={repo} />;
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;

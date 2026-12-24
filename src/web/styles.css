@@ -2333,6 +2333,7 @@
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 6px;
   --mid-pad: 12px;
+  --three-col-mid-pad: 12px;
   padding: var(--mid-pad);
 }
 .reading-toc-float {
@@ -2893,6 +2894,15 @@
   padding: 12px;
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
+}
+/* 待裁決、待補充的線：1px，左右碰到中欄的框（負外距抵銷框的內距，內容用 padding 補回左緣）。畫面稿：docs/design/decide-bar/ */
+.three-col-mid .answer-bar,
+.three-col-mid .action-dock[data-flow="true"] {
+  border-top: 1px solid var(--mantine-color-default-border);
+  margin-left: calc(-1 * var(--three-col-mid-pad));
+  margin-right: calc(-1 * var(--three-col-mid-pad));
+  padding-left: calc(var(--three-col-mid-pad) + 12px);
+  padding-right: calc(var(--three-col-mid-pad) + 12px);
 }
 /* 待裁決任務頁：回答與按鈕跟在題目後面，不貼底、不蓋字 */
 [data-decide-page] .answer-bar { position: static; }
@@ -6081,6 +6091,9 @@ svg.tabler-icon {
   color: var(--mantine-color-dimmed);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.stepper-wait {
+  color: var(--mantine-color-orange-text);
 }
 @container (max-width: 480px) {
   .stepper-time {

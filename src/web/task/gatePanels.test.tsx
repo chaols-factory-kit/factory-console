@@ -655,6 +655,25 @@ describe("底部動作列", () => {
     expect(css).toMatch(/\.action-dock\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
   });
 
+  it("待裁決、待補充的線在中欄框裡左右碰到框，1px", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
+    const rule = (sel: string): string => {
+      const m = css.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`));
+      expect(m, sel).not.toBeNull();
+      return m?.[1] ?? "";
+    };
+    // 兩個選擇器同一條規則，所以兩條都吃到同樣的線
+    {
+      const body = rule('\\.three-col-mid \\.answer-bar,\\s*\\.three-col-mid \\.action-dock\\[data-flow="true"\\]');
+      expect(body).toMatch(/border-top:\s*1px solid/);
+      expect(body).toMatch(/margin-left:\s*calc\(-1 \* var\(--three-col-mid-pad\)\)/);
+      expect(body).toMatch(/margin-right:\s*calc\(-1 \* var\(--three-col-mid-pad\)\)/);
+      expect(body).toMatch(/padding-left:\s*calc\(var\(--three-col-mid-pad\)\s*\+\s*12px\)/);
+    }
+    expect(rule("\\.three-col-mid")).toMatch(/--three-col-mid-pad:\s*12px/);
+  });
+
   it("前端這幾支不含 token，也不寫 localStorage", async () => {
     const { readFileSync } = await import("node:fs");
     for (const f of ["ActionDock", "Who", "Ask", "stations/Spec", "stations/Review", "stations/Verify"]) {
