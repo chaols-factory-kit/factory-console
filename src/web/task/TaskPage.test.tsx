@@ -222,7 +222,7 @@ describe("分頁列", () => {
     expect(stationStates(t, null).stations.find((s) => s.key === "spec")?.status).toBe("skipped");
     const { host } = await mount(t.number, [t]);
     expect(tabOf(host, "spec").getAttribute("aria-disabled")).toBe("true");
-    expect(tabOf(host, "spec").textContent).toContain("簡單任務，跳過");
+    expect(tabOf(host, "spec").textContent).toContain("直接實作，跳過");
     expect(tabOf(host, "review").getAttribute("aria-disabled")).toBe("true");
   });
 
