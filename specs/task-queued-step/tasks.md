@@ -22,8 +22,9 @@
   - _Requirements: 1.1, 1.2, 2.1, 2.2, 2.3_
   - _Boundary: B2 等了多久_
 
-- [ ] 3. B5 預覽情境
-- [ ] 3.1 初始資料造出要錄的情境，登記進合約
+- [x] 3. B5 預覽情境
+- [x] 3.1 初始資料造出要錄的情境，登記進合約
+  - _偏離原計畫：現有的初始資料沒有一種剛好對得上（擋住者沒有剛好 1 筆與 5 筆的實作站任務、母任務還開著的子任務是 3 筆、沒有做完的一輪等了多久的資料），所以全部新增。初始資料放在 `seed/issues.json`（#9711 到 #9720）、`seed/run-logs/index.json`、`seed/dispatch-waiting.json` 與 `seed/specs/queued-step-demo/`，不在 `seed.ts`（它只讀檔）。母任務 #9715 也加進 `seed/poll/clear.json`，`routes.specs.test.ts` 的功能清單多了 `queued-step-demo`。七條情境裡「在等別的任務」的 1 筆與 5 筆合成一條_
   - 動手前先讀 `seed/dispatch-waiting.json`、`src/server/line/place.ts` 的 `blockerStation` 與 `awaitingChildren`、`src/server/source/seed.ts` 的關係與任務，查下面每一種現在造不造得出來；造得出的只登記，造不出的才補初始資料。#2598 若已把任務資料搬進模組，改搬過去的位置
   - 要有的情境：做完的一輪等超過 10 分鐘（一筆）、等 10 分鐘以內（一筆）、在等別的任務的任務（擋住者 1 筆、5 筆）、在等子任務的母任務（還開著 2 筆）、沒有編號的原因（位子滿了）、讀不到原因（代號不認得）、跑過又在等
   - 改 `.factory/contract.json` 的 `preview.scenarios`：每一種各登記一條，`name`、`how`、`from` 寫 `specs/task-queued-step/`（任務內文寫明「改 `contract.json` 的 `preview.scenarios`」，實作站才准改那一份）
