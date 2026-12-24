@@ -65,21 +65,26 @@ const WAITED = [ev("fac-ready", "labeled", "2026-12-02T00:00:00Z")];
 const DEPLOY = [comment("已部署", "2026-12-02T01:00:00Z")];
 
 describe("shipSteps", () => {
-  it("#2470 形狀：第 1 輪四步，全部 done", () => {
+  it("#2470 形狀：第 1 輪三步，全部 done，沒有做完的待派工", () => {
     const r = shipSteps(task({ events: WAITED, comments: DEPLOY }), [row(1, "2026-12-02T00:10:00Z")]);
     expect(r.rounds).toHaveLength(1);
     expect(r.rounds[0]?.n).toBe(1);
-    expect(titles(r)).toEqual(["合併佇列", "待派工", "執行紀錄", "部署結果"]);
-    expect(states(r)).toEqual(["done", "done", "done", "done"]);
+    expect(titles(r)).toEqual(["合併佇列", "執行紀錄", "部署結果"]);
+    expect(states(r)).toEqual(["done", "done", "done"]);
   });
 
-  it("時間：待派工與執行紀錄有經過多久，部署結果取最新留言的時間", () => {
+  it("等了多久：10 分鐘整有 waited，9 分 59 秒沒有", () => {
+    const run = (rowAt: string) => shipSteps(task({ events: WAITED, comments: DEPLOY }), [row(1, rowAt)]).rounds[0]?.steps.find((s) => s.title === "執行紀錄");
+    expect(run("2026-12-02T00:10:00Z")?.time.waited).toBe(600_000);
+    expect(run("2026-12-02T00:09:59Z")?.time).not.toHaveProperty("waited");
+  });
+
+  it("時間：執行紀錄有經過多久與等了多久，部署結果取最新留言的時間", () => {
     const r = shipSteps(task({ events: WAITED, comments: DEPLOY }), [{ ...row(1, "2026-12-02T00:10:00Z"), duration_ms: 23_000 }]);
-    const [queue, wait, run, deployed] = r.rounds[0]?.steps ?? [];
+    const [queue, run, deployed] = r.rounds[0]?.steps ?? [];
     const t0 = Date.parse("2026-12-02T00:00:00Z");
     expect(queue?.time).toEqual({ at: t0, note: null });
-    expect(wait?.time).toEqual({ at: t0, note: { prefix: "", ms: 600_000 } });
-    expect(run?.time).toEqual({ at: Date.parse("2026-12-02T00:10:00Z"), note: { prefix: "", ms: 23_000 } });
+    expect(run?.time).toEqual({ at: Date.parse("2026-12-02T00:10:00Z"), note: { prefix: "", ms: 23_000 }, waited: 600_000 });
     expect(deployed?.time).toEqual({ at: Date.parse("2026-12-02T01:00:00Z"), note: null });
     expect(r.rounds[0]?.time).toEqual({ from: t0, to: Date.parse("2026-12-02T01:00:00Z"), running: false });
   });

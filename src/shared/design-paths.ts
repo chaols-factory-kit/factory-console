@@ -1,7 +1,7 @@
 // 任務內文「廠主附的設計稿」那一節的路徑解析與驗證。server 與前端共用。
 // 規格：specs/task-design-preview/design.md 6.1。
 
-export type DesignKind = "html" | "image" | "md" | "link" | "unsupported";
+export type DesignKind = "html" | "image" | "md" | "link" | "folder" | "unsupported";
 
 const SECTION_TITLE = "廠主附的設計稿";
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
@@ -29,14 +29,32 @@ export function parseDesignPaths(body: string): string[] {
     if (level === 0) continue;
     const f = FIELD.exec(line);
     if (!f) continue;
-    const value = (f[1] as string).trim().replace(/^`+|`+$/g, "").trim();
-    if (value !== "" && !out.includes(value)) out.push(value);
+    for (const value of extractPaths((f[1] as string).trim())) {
+      if (!out.includes(value)) out.push(value);
+    }
   }
   return out;
 }
 
+// 欄位值取路徑（design 6.1）。有反引號：含 `/` 或 http 開頭的片段都收，都沒有就只收第一個。
+// 沒有反引號：從頭取到第一個空白、括號或分隔符號之前。
+function extractPaths(value: string): string[] {
+  if (value.includes("`")) {
+    const frags = [...value.matchAll(/`([^`]*)`/g)].map((m) => (m[1] as string).trim()).filter((s) => s !== "");
+    if (frags.length === 0) {
+      const stripped = value.replace(/`+/g, "").trim();
+      return stripped === "" ? [] : [stripped];
+    }
+    const paths = frags.filter((s) => s.includes("/") || /^http/i.test(s));
+    return paths.length > 0 ? paths : [frags[0] as string];
+  }
+  const head = value.split(/[\s（(、，,]/)[0]?.trim() ?? "";
+  return head === "" ? [] : [head];
+}
+
 export function designKind(path: string): DesignKind {
   if (/^https?:\/\//i.test(path)) return "link";
+  if (path.endsWith("/")) return "folder";
   const m = /\.([A-Za-z0-9]+)$/.exec(path);
   const ext = m ? (m[1] as string).toLowerCase() : "";
   if (ext === "html" || ext === "htm") return "html";
@@ -48,7 +66,7 @@ export function designKind(path: string): DesignKind {
 // 只認 docs/design/ 底下。擋 `..`、反斜線、百分號、空字元、連續斜線、開頭斜線。
 export function isDesignPath(path: string): boolean {
   if (typeof path !== "string" || path.length > MAX_LENGTH) return false;
-  if (!path.startsWith("docs/design/")) return false;
+  if (!path.startsWith("docs/design/") || path.length <= "docs/design/".length) return false;
   if (path.startsWith("/") || path.includes("..") || path.includes("\\") || path.includes("%") || path.includes("\0")) return false;
   if (path.includes("//")) return false;
   return true;

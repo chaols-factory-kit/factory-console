@@ -1,0 +1,125 @@
+/* 待裁決任務頁中欄（畫面稿 docs/design/task-decide/）。文字只分淡色與一般。色一律用 Mantine 的變數。 */
+.head {
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  margin: 8px 0 0;
+  padding-left: 12px;
+  border-left: 4px solid var(--mantine-color-yellow-5);
+  font-size: 1.4rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.titleRed {
+  border-left-color: var(--mantine-color-red-7);
+}
+
+.output {
+  margin: 6px 0 0;
+  font: 12px ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mantine-color-dimmed);
+}
+
+.todo {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 10px;
+}
+
+.todoTitle {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.todoList {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  color: var(--mantine-color-dimmed);
+  overflow-wrap: anywhere;
+}
+
+.passage {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: 6px;
+  background: var(--mantine-color-default-hover);
+}
+
+.passageTitle {
+  margin: 0 0 6px;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.8rem;
+}
+
+.passageList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.passageRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dimmed);
+}
+
+.red {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--mantine-color-default-border);
+}
+
+.redTitle {
+  margin: 0 0 4px;
+  color: var(--mantine-color-red-7);
+  font-size: 0.85rem;
+}
+
+.said {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-default-hover);
+  overflow-wrap: anywhere;
+}
+
+.full {
+  margin: 12px 0;
+}
+
+.rounds {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--mantine-color-default-border);
+}
+
+.note {
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.85rem;
+}

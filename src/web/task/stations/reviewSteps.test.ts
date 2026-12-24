@@ -51,15 +51,15 @@ const T2 = "2026-12-02T01:00:00Z";
 const twoRounds = () => pull(1, [round("23feac9aaaa", T2), round("4ff73a2bbbb", T1)]);
 
 describe("reviewSteps", () => {
-  it("#2470 形狀：兩份風險說明有第 1 輪與第 2 輪，各自待派工、執行紀錄、風險說明", () => {
+  it("#2470 形狀：兩份風險說明有第 1 輪與第 2 輪，各自執行紀錄、風險說明", () => {
     const rows = [row(1, "2026-12-01T00:30:00Z"), row(2, "2026-12-02T00:30:00Z")];
     const r = reviewSteps(task({ pulls: [twoRounds()] }), rows);
     expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
-    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "風險說明"]);
-    expect(titles(r, 1)).toEqual(["待派工", "執行紀錄", "風險說明"]);
-    expect(r.rounds[0]?.steps[2]?.round?.commit.slice(0, 7)).toBe("4ff73a2");
-    expect(r.rounds[1]?.steps[2]?.round?.commit.slice(0, 7)).toBe("23feac9");
-    expect(r.rounds[1]?.steps[1]?.runN).toBe(2);
+    expect(titles(r, 0)).toEqual(["執行紀錄", "風險說明"]);
+    expect(titles(r, 1)).toEqual(["執行紀錄", "風險說明"]);
+    expect(r.rounds[0]?.steps[1]?.round?.commit.slice(0, 7)).toBe("4ff73a2");
+    expect(r.rounds[1]?.steps[1]?.round?.commit.slice(0, 7)).toBe("23feac9");
+    expect(r.rounds[1]?.steps[0]?.runN).toBe(2);
     expect(r.rounds.flatMap((x) => x.steps).every((s) => s.state === "done")).toBe(true);
   });
 
@@ -128,10 +128,12 @@ describe("reviewSteps", () => {
   it("待派工與執行紀錄帶時間，讀不到的空著", () => {
     const rows = [{ ...row(1, "2026-12-01T00:30:00Z"), duration_ms: 67000 }, row(2, "2026-12-02T00:30:00Z")];
     const r = reviewSteps(task({ pulls: [twoRounds()] }), rows);
-    const run1 = r.rounds[0]?.steps[1];
+    // 第 1 輪讀不到開頭：沒有 waited。第 2 輪等了很久：有 waited，待派工那一步不畫。
+    const run1 = r.rounds[0]?.steps[0];
     expect(run1?.time).toEqual({ at: Date.parse("2026-12-01T00:30:00Z"), note: { prefix: "", ms: 67000 } });
-    expect(r.rounds[1]?.steps[1]?.time?.note).toBeNull();
-    expect(r.rounds[0]?.steps[0]?.time?.at).toBeNull();
+    expect(r.rounds[1]?.steps[0]?.time?.note).toBeNull();
+    expect(r.rounds[1]?.steps[0]?.time?.waited).toBe(Date.parse("2026-12-02T00:30:00Z") - Date.parse(T1));
+    expect(r.rounds.flatMap((x) => x.steps).some((s) => s.title === "待派工")).toBe(false);
     expect(r.rounds[1]?.time?.from).toBe(Date.parse(T1));
   });
 

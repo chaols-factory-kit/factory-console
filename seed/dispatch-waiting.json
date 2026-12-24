@@ -14,6 +14,12 @@
     { "number": 169, "label": "fac-evidence", "code": "ci-running", "human": false, "reason": "標籤跟任務現在對不上：任務已換成審查標記，這一筆是舊的", "at": "2026-12-04T11:50:00Z" },
     { "number": 166, "label": "fac-review-flagged", "code": "unknown-code-for-preview", "human": false, "reason": "代號不在表上", "at": "2026-12-04T11:50:00Z" },
     { "number": 168, "label": "fac-review-flagged", "code": "held", "cause": "other", "human": true, "reason": "派工要廠主親自看", "at": "2026-12-04T11:50:00Z" },
-    { "number": 108, "label": "fac-review-clean", "code": "ci-running", "human": false, "reason": "已標合併中的任務，不寫第三行", "at": "2026-12-04T11:50:00Z" }
+    { "number": 9718, "label": "fac-ready", "code": "slots-full", "human": false, "reason": "工人都在忙，等有空的位子", "at": "2026-12-04T11:50:00Z" },
+    { "number": 9719, "label": "fac-ready", "code": "unknown-code-for-queued-step", "human": false, "reason": "代號不在表上", "at": "2026-12-04T11:50:00Z" },
+    { "number": 108, "label": "fac-review-clean", "code": "ci-running", "human": false, "reason": "已標合併中的任務，不寫第三行", "at": "2026-12-04T11:50:00Z" },
+    { "number": 9200, "label": "fac-ready", "code": "worker-failed", "human": false, "reason": "工人失敗，沒有留下 PR 更新", "at": "2026-12-04T11:50:00Z" },
+    { "number": 9201, "label": "fac-ready", "code": "worker-stopped", "human": false, "reason": "工人停下來了，沒有寫問題，標籤沒有換", "at": "2026-12-04T11:50:00Z" },
+    { "number": 9202, "label": "fac-ready", "code": "advanced-stuck", "human": false, "reason": "派工記成這一輪往前了，標籤卻沒變", "at": "2026-12-04T11:50:00Z" },
+    { "number": 9204, "label": "fac-ready", "code": "slots-full", "human": false, "reason": "工人都在忙，等有空的位子", "at": "2026-12-04T11:50:00Z" }
   ]
 }

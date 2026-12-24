@@ -2332,7 +2332,9 @@
   background: var(--mantine-color-body);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 6px;
-  padding: 12px;
+  --mid-pad: 12px;
+  --three-col-mid-pad: 12px;
+  padding: var(--mid-pad);
 }
 .reading-toc-float {
   position: sticky;
@@ -2872,14 +2874,19 @@
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
 }
+/* 核准列的線碰到中欄的框：負的左右外距抵銷步驟縮排（40px）與框的內距（--mid-pad），內距再用 padding 補回，按鈕與標題對齊內文左緣 */
 .spec-bar {
   position: sticky;
   bottom: 0;
   z-index: 6;
-  margin-top: 12px;
-  padding: 12px;
+  margin: 12px calc(-1 * var(--mid-pad)) 0 calc(-40px - var(--mid-pad));
+  padding: 12px var(--mid-pad) 12px calc(40px + var(--mid-pad));
   background: var(--mantine-color-body);
-  border-top: 2px solid var(--mantine-color-default-border);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.spec-bar[data-flat="true"] {
+  margin-left: calc(-1 * var(--mid-pad));
+  padding-left: var(--mid-pad);
 }
 .spec-bar ~ .action-dock { position: static; }
 .action-dock[data-flow="true"] { position: static; }
@@ -2892,6 +2899,17 @@
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
 }
+/* 待裁決、待補充的線：1px，左右碰到中欄的框（負外距抵銷框的內距，內容用 padding 補回左緣）。畫面稿：docs/design/decide-bar/ */
+.three-col-mid .answer-bar,
+.three-col-mid .action-dock[data-flow="true"] {
+  border-top: 1px solid var(--mantine-color-default-border);
+  margin-left: calc(-1 * var(--three-col-mid-pad));
+  margin-right: calc(-1 * var(--three-col-mid-pad));
+  padding-left: calc(var(--three-col-mid-pad) + 12px);
+  padding-right: calc(var(--three-col-mid-pad) + 12px);
+}
+/* 待裁決任務頁：回答與按鈕跟在題目後面，不貼底、不蓋字 */
+[data-decide-page] .answer-bar { position: static; }
 .answer-bar-row {
   display: flex;
   flex-wrap: wrap;
@@ -5507,6 +5525,16 @@ svg.tabler-icon {
   width: 9em;
   min-height: 44px;
 }
+.review-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.verify-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .triage-scene {
   line-height: inherit;
 }
@@ -5699,38 +5727,93 @@ svg.tabler-icon {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.run-calls-scroll {
-  max-height: 32rem;
-  overflow: auto;
-  border: 1px solid var(--mantine-color-default-border);
-}
-.run-step {
+.run-calls {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.4rem 0.6rem;
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
 }
-.run-step-calls {
+.run-last-said {
+  border-left: 3px solid var(--mantine-color-default-border);
+  padding-left: 0.6rem;
+}
+.run-last-said-label {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.8em;
+}
+.run-overview-line {
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+}
+.run-failed-count,
+.run-more {
+  font: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.run-failed-count {
+  color: var(--mantine-color-red-text);
+}
+.run-more {
+  align-self: flex-start;
+  color: var(--mantine-color-anchor);
+}
+.run-starting {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.run-call-list {
   list-style: none;
   margin: 0;
   padding: 0;
   min-width: 0;
-  flex: 1;
 }
-.run-step-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  white-space: nowrap;
+.run-call {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  min-width: 0;
+}
+.run-call[data-status="failed"] {
+  background: var(--mantine-color-red-light);
+}
+.run-call-head {
+  display: grid;
+  grid-template-columns: 2.5ch auto minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0.3rem 0.5rem;
+  cursor: pointer;
+}
+.run-call-n {
   color: var(--mantine-color-dimmed);
+  text-align: right;
 }
-.run-call-name {
+.run-call-verb {
   font-weight: 600;
+  white-space: nowrap;
+}
+.run-call-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .run-call-mark {
-  margin-left: 0.5rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
+.run-call[data-status="failed"] .run-call-verb,
 .run-call[data-status="failed"] .run-call-mark,
 .run-call[data-status="failed"] .run-call-error {
   color: var(--mantine-color-red-text);
@@ -5738,8 +5821,59 @@ svg.tabler-icon {
 .run-call[data-status="blocked"] .run-call-mark {
   color: var(--mantine-color-blue-text);
 }
+.run-call-spin {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border: 2px solid var(--mantine-color-default-border);
+  border-top-color: var(--mantine-primary-color-filled);
+  border-radius: 50%;
+  animation: run-call-spin 0.9s linear infinite;
+}
+@keyframes run-call-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.run-call-body {
+  padding: 0 0.5rem 0.4rem 3.2rem;
+}
 .run-call-input,
-.run-call-error,
+.run-call-error {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-log-skeleton {
+  min-width: 0;
+}
+.run-log-skeleton-round {
+  margin: 0 0 0.25rem;
+}
+.run-log-skeleton-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.run-log-skeleton-when {
+  margin-left: auto;
+  display: flex;
+  gap: 1rem;
+}
+.run-log-skeleton-sum {
+  display: flex;
+  gap: 1.1rem;
+  margin: 0.25rem 0 0.9rem;
+}
+.run-log-skeleton-row {
+  display: grid;
+  grid-template-columns: 2.2em 4.2em minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.25rem;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
 .run-docker-lines {
   margin: 0.2rem 0 0;
   white-space: pre-wrap;
@@ -5962,6 +6096,9 @@ svg.tabler-icon {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.stepper-wait {
+  color: var(--mantine-color-orange-text);
+}
 @container (max-width: 480px) {
   .stepper-time {
     flex-basis: 100%;
@@ -5972,6 +6109,7 @@ svg.tabler-icon {
 }
 .stepper-round-time {
   display: inline-flex;
+  align-items: center;
   gap: 8px;
   margin-left: 12px;
   font-size: 13px;

@@ -6,12 +6,14 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import type { BlockView } from "../../shared/waiting-on.ts";
+import { WaitViewContext } from "./stations/WaitViewContext.ts";
 import { Implement } from "./stations/Implement.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Verify } from "./stations/Verify.tsx";
-import { RUNNING_LOG_FALLBACK_AT } from "./stations/runningLog.ts";
 import { Triage } from "./stations/Triage.tsx";
+import { TriageScene } from "./stations/TriageScene.tsx";
 import { Rounds } from "./Rounds.tsx";
 
 beforeAll(() => {
@@ -352,19 +354,85 @@ describe("分辨", () => {
     expect(host.textContent).not.toContain("拿掉");
   });
 
-  it("待派工：待派工是標籤，原因是短句；沒有按鈕", async () => {
+  it("待派工：沒有 context 時步驟叫待派工，內容是原因短句；沒有按鈕", async () => {
     const host = await mount(<Triage task={inStation({ waiting_note: { code: "slots-full", human: false, reason: "整句原文" } })} />);
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工：並行的位子滿了");
-    expect(chipTexts(host)).toEqual(["待派工"]);
+    expect(openTitles(host)).toEqual(["待派工"]);
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("並行的位子滿了");
     expect(host.textContent).not.toContain("整句原文");
     expect(buttonTexts(host)).toEqual([]);
   });
 
-  it("待派工：讀不到原因只寫待派工", async () => {
+  it("待派工：讀不到原因只寫步驟名稱", async () => {
     const host = await mount(<Triage task={inStation()} />);
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
+    expect(openTitles(host)).toEqual(["待派工"]);
+    expect(host.querySelector('[data-part="scene-text"]')).toBeNull();
     const unknown = await mount(<Triage task={inStation({ waiting_note: { code: "x-new", human: false, reason: "" } })} />);
-    expect(unknown.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
+    expect(openTitles(unknown)).toEqual(["待派工"]);
+    expect(unknown.querySelector('[data-part="scene-text"]')).toBeNull();
+  });
+
+  const waitingView = (numbers: number[]): BlockView => ({
+    kind: "waiting",
+    blockers: numbers.map((number) => ({ number, via: "self" as const, box: null, state: "queued" as const, waitingFor: [] })),
+  });
+
+  it("等待中：context 給 waiting，步驟叫等待中，寫在等 #編號且編號是連結", async () => {
+    const host = await mount(
+      <WaitViewContext.Provider value={waitingView([2602])}>
+        <Triage task={inStation()} />
+      </WaitViewContext.Provider>,
+    );
+    expect(openTitles(host)).toEqual(["等待中"]);
+    const body = host.querySelector('[data-part="scene-text"]')!;
+    expect(body.textContent).toBe("在等 #2602");
+    expect(body.querySelector("a")!.getAttribute("href")).toBe("#/task/2602");
+  });
+
+  it("等待中：五筆列三筆加另 2 筆", async () => {
+    const host = await mount(
+      <WaitViewContext.Provider value={waitingView([1, 2, 3, 4, 5])}>
+        <Triage task={inStation()} />
+      </WaitViewContext.Provider>,
+    );
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("在等 #1、#2、#3，另 2 筆");
+  });
+
+  it("等子任務：context 給 children，步驟照舊叫待派工，寫在等子任務與編號", async () => {
+    const view: BlockView = { kind: "children", open: [{ number: 2646, state: "queued", waitingFor: [] }, { number: 2647, state: "running", waitingFor: [] }], more: 0 };
+    const host = await mount(
+      <WaitViewContext.Provider value={view}>
+        <Triage task={inStation()} />
+      </WaitViewContext.Provider>,
+    );
+    expect(openTitles(host)).toEqual(["待派工"]);
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("在等子任務 #2646、#2647");
+  });
+
+  it("手機分辨站 waiting 情境：給 waiting 寫在等 #編號；沒有 context 寫短句", async () => {
+    const t = inStation({ waiting_note: { code: "slots-full", human: false, reason: "" } });
+    const withCtx = await mount(
+      <WaitViewContext.Provider value={waitingView([2602])}>
+        <TriageScene task={t} />
+      </WaitViewContext.Provider>,
+    );
+    expect(withCtx.querySelector("[data-wait-body]")!.textContent).toBe("在等 #2602");
+    expect(withCtx.querySelector("[data-wait-body] a")!.getAttribute("href")).toBe("#/task/2602");
+    const plain = await mount(<TriageScene task={t} />);
+    expect(plain.querySelector("[data-wait-body]")!.textContent).toBe("並行的位子滿了");
+  });
+
+  it("等待中：實作站的待派工那一步也讀 context", async () => {
+    const t = makeTask({
+      place: { box: "實作", state: "queued", since: "2026-01-01T00:00:00Z" },
+      line: { current: "實作", stations: [station("實作", { current: true })], edges: [], waiting: [], unknown_labels: [], waiting_items: [] },
+    });
+    const host = await mount(
+      <WaitViewContext.Provider value={waitingView([2602])}>
+        <Implement task={t} repo="o/r" detailCache={{ current: null }} />
+      </WaitViewContext.Provider>,
+    );
+    expect(openTitles(host)).toEqual(["等待中"]);
+    expect(host.textContent).toContain("在等 #2602");
   });
 
   const live = (tokens: unknown, calls: unknown[]) =>
@@ -381,17 +449,17 @@ describe("分辨", () => {
     expect(text).toContain("分辨站");
     expect(text).toContain("到目前為止用了 1,234 token。");
     expect(text).not.toContain("平常跑");
-    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("執行紀錄");
-    expect(host.querySelector('[data-block="triage-calls"] h2')).not.toBeNull();
-    expect(host.querySelector(".run-call-name")?.textContent).toBe("Read");
-    expect(host.querySelector(".run-call-input")?.textContent).toBe("CONTEXT.md");
+    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).not.toContain("工具呼叫");
+    expect(host.querySelector('[data-block="triage-calls"] h2')).toBeNull();
+    expect(host.querySelector(".run-call-verb")?.textContent).toBe("讀");
+    expect(host.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
     expect(host.querySelector('[data-part="scene-text"]')!.classList.contains("dim")).toBe(true);
     expect(buttonTexts(host)).toEqual([]);
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-part="scene-text"]')!.textContent).not.toContain("token");
   });
 
-  it("動作清單（動作太多退回最近的動作）：種類對照、未知名照原名、沒有呼叫不畫列、沒有時間欄", async () => {
+  it("動作清單（動作太多只畫最近 12 列）：動詞對照、失敗標出、沒有呼叫不畫列、沒有時間欄", async () => {
     const t = inStation({ place: { box: "分辨", state: "running", since: null } });
     const filler = Array.from({ length: 300 }, () => ({ name: "Read", input: "x", status: "ok", error: null }));
     const calls = [
@@ -402,10 +470,10 @@ describe("分辨", () => {
       { name: "Grep", input: "d", status: "ok", error: null },
     ];
     const host = await mount(<Triage task={t} share={live(null, calls)} />);
-    const rows = [...host.querySelectorAll('[data-block="triage-calls"] li')];
-    expect(rows.map((r) => r.children[0]!.textContent)).toEqual(["讀", "讀", "指令", "寫", "Grep"]);
-    expect(rows.every((r) => r.children.length === 2)).toBe(true);
-    expect(rows[2]!.getAttribute("data-status")).toBe("failed");
+    const rows = [...host.querySelectorAll('[data-block="triage-calls"] .run-call')];
+    expect(rows).toHaveLength(12);
+    expect(rows.slice(-4).map((r) => r.querySelector(".run-call-target")!.textContent)).toEqual(["a", "b", "c", "d"]);
+    expect(rows.at(-3)!.getAttribute("data-status")).toBe("failed");
     expect(host.querySelector("time")).toBeNull();
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-block="triage-calls"] li')).toBeNull();
@@ -426,33 +494,38 @@ describe("分辨", () => {
     const frame = (host: HTMLElement): string => host.querySelector('[data-block="triage-calls"]')?.textContent ?? "";
     const state = (s: unknown) => ({ list: { phase: "loading" }, live: { n: 1, state: s } }) as never;
 
-    it("share 是 null（右欄還沒交過來）：畫框，寫讀取中", async () => {
+    it("share 是 null（右欄還沒交過來）：畫框，畫骨架", async () => {
       const host = await mount(<Triage task={running()} share={null} />);
-      expect(frame(host)).toContain("讀取中");
+      expect(host.querySelector('[data-block="triage-calls"] .run-log-skeleton')).not.toBeNull();
     });
 
-    it("右欄還沒讀到、右欄收起來不讀（live 是 null）：畫框，寫讀取中", async () => {
+    it("右欄還沒讀到、右欄收起來不讀（live 是 null）：畫框，畫骨架", async () => {
       const host = await mount(<Triage task={running()} share={{ list: { phase: "loading" }, live: null } as never} />);
-      expect(frame(host)).toContain("讀取中");
+      expect(host.querySelector('[data-block="triage-calls"] .run-log-skeleton')).not.toBeNull();
       expect(buttonTexts(host)).toEqual([]);
     });
 
-    it("讀到了、這一輪還沒有動作：寫這一輪還沒有動作", async () => {
+    it("讀到了、這一輪還沒有動作：寫這一輪沒有存動作", async () => {
       const host = await mount(<Triage task={running()} share={live(null, [])} />);
-      expect(frame(host)).toContain("這一輪還沒有動作");
+      expect(frame(host)).toContain("這一輪沒有存動作");
     });
 
-    it("讀取失敗：寫讀取失敗與原因，不畫成空的", async () => {
+    it("沒存：寫這一輪沒有存執行紀錄", async () => {
+      const host = await mount(<Triage task={running()} share={state({ phase: "no-record", reason: "x" })} />);
+      expect(frame(host)).toBe("這一輪沒有存執行紀錄");
+    });
+
+    it("讀取失敗：寫讀取失敗與原因（紅字），不畫成空的", async () => {
       const host = await mount(<Triage task={running()} share={state({ phase: "failed", reason: "連不上" })} />);
       expect(frame(host)).toContain("讀取失敗：連不上");
-      expect(frame(host)).not.toContain("這一輪還沒有動作");
+      expect(host.querySelector('[data-block="triage-calls"] [role="alert"]')).not.toBeNull();
     });
 
     it("有動作：列出動作，沒有按鈕", async () => {
       const calls = [{ name: "Read", input: "CONTEXT.md", status: "ok", error: null }];
       const host = await mount(<Triage task={running()} share={live(null, calls)} />);
-      expect(host.querySelector(".run-call-name")?.textContent).toBe("Read");
-      expect(host.querySelector(".run-call-input")?.textContent).toBe("CONTEXT.md");
+      expect(host.querySelector(".run-call-verb")?.textContent).toBe("讀");
+      expect(host.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
       expect(buttonTexts(host)).toEqual([]);
     });
 
@@ -472,7 +545,7 @@ describe("分辨", () => {
       const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(8))])} />);
       const box = host.querySelector('[data-block="triage-calls"]')!;
       expect(box.getAttribute("data-log-mode")).toBe("full");
-      expect(box.querySelector(".run-calls-scroll")).not.toBeNull();
+      expect(box.querySelector(".run-calls")).not.toBeNull();
       expect(box.querySelectorAll(".run-call")).toHaveLength(8);
       expect(box.textContent).toContain("file-0.md");
       expect(buttonTexts(host)).toEqual([]);
@@ -499,22 +572,21 @@ describe("分辨", () => {
       before.forEach((node, i) => expect(after[i]).toBe(node));
     });
 
-    it("剛好在退回線：整份。多一個：只有最近 5 個動作", async () => {
-      const at = await mount(<Triage task={running()} share={shareOf([step(makeCalls(RUNNING_LOG_FALLBACK_AT))])} />);
-      expect(at.querySelector('[data-block="triage-calls"]')!.getAttribute("data-log-mode")).toBe("full");
-      expect(at.querySelectorAll(".run-call")).toHaveLength(RUNNING_LOG_FALLBACK_AT);
-      const over = await mount(<Triage task={running()} share={shareOf([step(makeCalls(RUNNING_LOG_FALLBACK_AT + 1))])} />);
-      const box = over.querySelector('[data-block="triage-calls"]')!;
-      expect(box.getAttribute("data-log-mode")).toBe("recent");
-      expect(box.textContent).toContain("最近的動作");
-      expect(box.querySelectorAll(".triage-calls-list > li")).toHaveLength(5);
-      expect(box.querySelector(".run-calls")).toBeNull();
-      expect(box.textContent).toContain(`file-${RUNNING_LOG_FALLBACK_AT}.md`);
-      expect(box.textContent).not.toContain("file-0.md");
+    it("300 個動作與 301 個動作：都只畫最近 12 列，沒有退回線", async () => {
+      for (const n of [300, 301]) {
+        const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(n))])} />);
+        const box = host.querySelector('[data-block="triage-calls"]')!;
+        expect(box.getAttribute("data-log-mode")).toBe("full");
+        expect(box.querySelectorAll(".run-call")).toHaveLength(12);
+        expect(box.querySelector(".triage-calls-list")).toBeNull();
+        expect(box.textContent).not.toContain("最近的動作");
+        expect(box.textContent).toContain(`file-${n - 1}.md`);
+        expect(box.textContent).not.toContain("file-0.md");
+      }
     });
 
-    it("超過退回線時最近的動作會更新", async () => {
-      const total = RUNNING_LOG_FALLBACK_AT + 2;
+    it("很多動作時最近的動作會更新", async () => {
+      const total = 302;
       const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(total))])} />);
       expect(host.textContent).toContain(`file-${total - 1}.md`);
     });
@@ -582,7 +654,7 @@ describe("分辨", () => {
     const host = await mount(<Triage task={t} />);
     expect([...host.querySelectorAll("[data-stepper-round]")].map((r) => r.textContent?.replace(/^(第 \d+ 輪).*$/, "$1"))).toEqual(["第 1 輪", "第 2 輪"]);
     expect(openTitles(host)).toEqual(["待派工"]);
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("待派工");
+    expect(host.querySelector('[data-part="scene-text"]')).toBeNull();
     expect(host.querySelector('[data-block="triage-question"]')).toBeNull();
   });
 
@@ -595,7 +667,7 @@ describe("分辨", () => {
     expect(kinds).toEqual(["error", "error"]);
   });
 
-  it("標籤種類：先放著那一句待開工與待裁決是 wait、分辨站是 station；待派工是 queue", async () => {
+  it("標籤種類：先放著那一句待開工與待裁決是 wait、分辨站是 station", async () => {
     const parked = withComments([], {
       status_labels: ["fac-needs-decision"],
       body: "先放著，等廠主說開始。\n\n要做的事",
@@ -612,8 +684,6 @@ describe("分辨", () => {
     const host = await mount(<Triage task={parked} />);
     const kinds = [...host.querySelectorAll(".chip")].map((c) => c.getAttribute("data-kind"));
     expect(kinds).toEqual(["wait", "wait", "station", "station"]);
-    const queued = await mount(<Triage task={inStation()} />);
-    expect(queued.querySelector(".chip")!.getAttribute("data-kind")).toBe("queue");
   });
 
   it("有結果：站名與標籤是標籤元件，工人寫的路線說明不是", async () => {
@@ -711,12 +781,12 @@ describe("實作", () => {
   const openTitles = (host: HTMLElement): string[] =>
     [...host.querySelectorAll("[data-stepper-title]")].filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.textContent ?? "");
 
-  it("兩輪：第 1 輪三步、第 2 輪四步，預設只展開最後一步", async () => {
+  it("兩輪：第 1 輪兩步、第 2 輪三步（沒有做完的待派工），預設只展開最後一步", async () => {
     const host = await mountTwo();
     const rounds = [...host.querySelectorAll(".stepper-round-item")];
     expect(rounds.map((r) => [...r.querySelectorAll("[data-stepper-title]")].map((b) => b.textContent))).toEqual([
-      ["待派工", "執行紀錄", "PR"],
-      ["退回原因", "待派工", "執行紀錄", "PR"],
+      ["執行紀錄", "PR"],
+      ["退回原因", "執行紀錄", "PR"],
     ]);
     expect(openTitles(host)).toEqual(["PR"]);
   });

@@ -11,8 +11,8 @@
   - _Requirements: 預覽情境（支撐驗證站證據）_
   - _Boundary: B1 預覽造情境_
 
-- [ ] 2. B2 光箱收媒體清單
-- [ ] 2.1 `Lightbox` 項目放寬、一張時精簡、流程圖白底
+- [x] 2. B2 光箱收媒體清單
+- [x] 2.1 `Lightbox` 項目放寬、一張時精簡、流程圖白底
   - 改 `src/web/updatelog/Lightbox.tsx`：`items` 型別改 `LightboxItem[]`（`EvidenceRef` 或 `ArticleDiagram`）；加選填 `hideSingle`
   - 改 `src/web/updatelog/model.ts`：加 `lightboxSrc`，`evidenceSrc` 不動
   - 改 `src/web/updatelog/updatelog.css`：流程圖外框白底、圖寬度用明確像素
@@ -22,14 +22,15 @@
   - _Requirements: 1.2, 3.1, 3.3, 4.1, 4.2, 5.1, 5.2, 7.2_
   - _Boundary: B2 光箱收媒體清單_
 
-- [ ] 3. B3 流程圖淺色版
-- [ ] 3.1 抽出畫流程圖的函式，一次一張，提供淺色版網址
+- [x] 3. B3 流程圖淺色版
+- [x] 3.1 抽出畫流程圖的函式，一次一張，提供淺色版網址
   - 新增 `src/web/docs/mermaidRender.ts`：`renderDiagram`（串列，每次先 `initialize`）與 `lightSvgUrl`
   - 改 `src/web/docs/MermaidBlock.tsx`：改走 `renderDiagram`，畫面行為不變
   - 可觀察完成狀態：測試（模擬 mermaid）斷言同時呼叫 `renderDiagram` 兩次、主題不同時，`render` 是一個接一個被呼叫，而且各用各的主題；`lightSvgUrl` 一律用 `default` 主題，失敗回 `null`；`MermaidBlock` 的現有測試全綠
   - 驗證：沒有可操作的畫面（文章裡的流程圖看起來沒變）
   - _Requirements: 4.3_
   - _Boundary: B3 流程圖淺色版_
+  - _偏離原計畫：`MermaidBlock.test.tsx` 原本的模擬讓 `render` 永不結束。畫圖改成串列後，前一個測試沒結束的那張會卡住後面所有的圖，主題測試因此失敗。改成主題測試讓 `render` 馬上失敗，只有「載入中」那一條維持不結束。測試要斷言的東西沒變。_
 
 - [ ] 4. B4 文章登記與放大按鈕
 - [ ] 4.1 `Text` 的圖片、影片、流程圖加登記與按鈕，點了開光箱

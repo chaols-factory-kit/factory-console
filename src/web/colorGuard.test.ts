@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 // 現有寫死色碼的檔案，一行一個。清單只減不增：
 // 檔案清乾淨了就必須拿掉，新檔案不准加進來。
 export const PENDING: string[] = [
-  "feedback/ActionButton.module.css",
   "feedback/SendRows.module.css",
   "media-annotate/MarkCard.module.css",
   "mobile/mobile.css",

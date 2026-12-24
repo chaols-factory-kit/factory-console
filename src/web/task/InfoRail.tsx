@@ -4,6 +4,8 @@ import { taskHandling } from "../../shared/handling.ts";
 import { kindName } from "../../shared/kind-name.ts";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { SEVERITY } from "../../shared/severity.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
+import { stoppedKindName } from "../../shared/stoppedText.ts";
 import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
 import { openBlockers } from "../relations/graph.ts";
@@ -140,6 +142,7 @@ export function InfoRail({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
+  const stopped = stoppedKind(task);
   const pull = task.pulls.filter((p) => p.state === "open").at(-1) ?? task.pulls.at(-1);
   const level = task.severity.level;
   const [helpOpen, setHelpOpen] = useState<RailHelpKey | null>(null);
@@ -160,6 +163,7 @@ export function InfoRail({
           </FactRow>
           <FactRow rowKey="who" label="誰處理" helpKey="who" openKey={helpOpen} onToggle={toggleHelp} current={[HANDLING_NAME[handling]]}>
             <Tag>{HANDLING_NAME[handling]}</Tag>
+            {stopped === null ? null : <Tag>{stoppedKindName(stopped)}</Tag>}
           </FactRow>
           <FactRow rowKey="pr" label="PR" helpKey="pr" openKey={helpOpen} onToggle={toggleHelp} current={pull ? [PR_STATE_NAME[pull.state]] : []}>
             {pull === undefined ? (

@@ -264,6 +264,25 @@ describe("步驟列", () => {
     return props(t, { tasks: [parent, t], relations: loaded({ 90: rel({ children: [t.number] }), [t.number]: rel({ parent: 90 }) }) });
   };
 
+  it("實作站讀輪清單：做完的一輪有「執行紀錄」那一列，列上有「等了 N」", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) =>
+        String(input).split("?")[0]!.endsWith("/runs")
+          ? new Response(JSON.stringify({ status: "ok", runs: [{ n: 1, station: "實作", started_at: "2026-12-04T11:35:00.000Z", result: "success", log: "none", file: "a" }] }))
+          : new Response("{}", { status: 500 }),
+      ),
+    );
+    const t = onImplement(7, { place: { box: "審查", state: "queued", since: "2026-12-04T13:00:00Z" } } as never);
+    const impl = t.line.stations[2] as never as { label_events: unknown[] };
+    impl.label_events = [{ label: "fac-ready", action: "labeled", at: "2026-12-04T09:00:00Z", actor: "u" }];
+    const host = await render(<MobileTask {...asChild(t)} />);
+    await click(stepBtn(host, "implement"));
+    await act(async () => {});
+    const wait = contentBox(host).querySelector("[data-stepper-wait]");
+    expect(wait?.textContent).toContain("等了 2 小時 35 分");
+  });
+
   it("正在跑的圓點帶 running 狀態，工人失敗的帶 failed；樣式有外框", async () => {
     const run = await render(<MobileTask {...asChild(onImplement(5))} />);
     expect(stepBtn(run, "implement").closest<HTMLElement>(".m-step")!.dataset.status).toBe("running");

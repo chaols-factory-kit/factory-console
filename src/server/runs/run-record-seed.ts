@@ -15,6 +15,8 @@ const ALIVE = new Set<string>(["running", "gone", "unknown"]);
 interface DockerEntry {
   alive: RunAlive;
   lines: LogLine[];
+  // 預覽專用：寫了就把這一輪當成讀不到，理由是這串字。
+  unreadable: string | null;
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -26,10 +28,10 @@ function dockerEntryOf(dir: string, stem: string): DockerEntry {
   try {
     doc = readJsonCached(join(dir, "docker.json"));
   } catch {
-    return { alive: "gone", lines: [] };
+    return { alive: "gone", lines: [], unreadable: null };
   }
   const e = isObj(doc) ? doc[stem] : undefined;
-  if (!isObj(e)) return { alive: "gone", lines: [] };
+  if (!isObj(e)) return { alive: "gone", lines: [], unreadable: null };
   const alive = typeof e.alive === "string" && ALIVE.has(e.alive) ? (e.alive as RunAlive) : "gone";
   const lines: LogLine[] = [];
   if (Array.isArray(e.lines)) {
@@ -37,7 +39,7 @@ function dockerEntryOf(dir: string, stem: string): DockerEntry {
       if (isObj(l) && typeof l.text === "string") lines.push({ at: typeof l.at === "string" ? l.at : null, text: l.text });
     }
   }
-  return { alive, lines };
+  return { alive, lines, unreadable: typeof e.unreadable === "string" ? e.unreadable : null };
 }
 
 // 沒有這一輪回 null（路由回 404）。
@@ -61,6 +63,7 @@ export function readSeedRunRecord(
     // 目錄不在：這一輪沒有紀錄，下面兩個檔案都讀不到。
   }
   const docker = dockerEntryOf(dir, run.file);
+  if (docker.unreadable !== null) return { status: "unreadable", reason: docker.unreadable };
   return composeRun(
     dir,
     { stem: run.file, station: run.entry.station },

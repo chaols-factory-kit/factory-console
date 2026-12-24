@@ -6,11 +6,15 @@ import { getCredential } from "../credential.ts";
 import { createLocalEvidence } from "../local/evidence-files.ts";
 import { matchPulls } from "../line/pull.ts";
 import { isDesignPath } from "../../shared/design-paths.ts";
-import { SPEC_VERSION_MAX, type SpecVersion } from "../../shared/model.ts";
+import { type DesignDirEntry, SPEC_VERSION_MAX, type SpecVersion } from "../../shared/model.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
+  CiJob,
+  CiRun,
   CiState,
+  PullCommit,
   DefaultBranchFile,
+  DesignDirResult,
   DesignFileResult,
   EvidenceBlob,
   EvidenceFile,
@@ -499,6 +503,29 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       return { kind: "found", data };
     },
 
+    // 設計稿資料夾的一層。只有 404、回檔案、沒有項目是 missing；其他錯誤丟例外。資料夾在前，同類照檔名排。
+    async listDesignDir(path: string): Promise<DesignDirResult> {
+      if (!isDesignPath(path) || !path.endsWith("/")) throw new Error("路徑不是設計稿資料夾");
+      const ref = await defaultBranch();
+      let f: Json;
+      try {
+        f = (await get("GET /repos/{owner}/{repo}/contents/{path}", { path: path.slice(0, -1), ref })) as Json;
+      } catch (e) {
+        if ((e as { status?: number } | null)?.status === 404) return { kind: "missing" };
+        throw e;
+      }
+      if (!Array.isArray(f)) return { kind: "missing" };
+      const entries: DesignDirEntry[] = [];
+      for (const x of f as Json[]) {
+        if (typeof x.name !== "string") continue;
+        if (x.type === "file") entries.push({ name: x.name, type: "file" });
+        else if (x.type === "dir") entries.push({ name: x.name, type: "dir" });
+      }
+      if (entries.length === 0) return { kind: "missing" };
+      entries.sort((a, b) => (a.type === b.type ? (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : a.type === "dir" ? -1 : 1));
+      return { kind: "found", entries };
+    },
+
     // 規格檔案的歷史版本：列動過這個路徑的 commit（最近 SPEC_VERSION_MAX 筆），
     // 每筆讀那一個 commit 裡這個檔案的 blob sha，再讀 blob。同一個 blob sha 只讀一次。只有 GET。
     async readSpecVersions(path: string, ref?: string): Promise<SpecVersion[]> {
@@ -802,6 +829,52 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
       const found = await Promise.all(refs.map((n) => getPullRaw(n)));
       const pulls = await Promise.all(found.filter((p): p is Json => p !== undefined).map((p) => toPull(p)));
       return matchPulls(number, pulls);
+    },
+
+    // CI：只有 GET。一個分支一次請求。
+    async listCiRuns(branch: string): Promise<CiRun[]> {
+      const r = (await get("GET /repos/{owner}/{repo}/actions/runs", { branch, per_page: PER_PAGE })) as Json;
+      return ((r.workflow_runs ?? []) as Json[]).map((x) => ({
+        id: Number(x.id),
+        workflow: String(x.name ?? ""),
+        status: x.status === "completed" ? "completed" : x.status === "in_progress" ? "in_progress" : "queued",
+        conclusion: typeof x.conclusion === "string" ? x.conclusion : null,
+        at: String(x.created_at ?? ""),
+        url: String(x.html_url ?? ""),
+        head_sha: String(x.head_sha ?? ""),
+      }));
+    },
+
+    async listCiJobs(runId: number): Promise<CiJob[]> {
+      const r = (await get("GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs", { run_id: runId, per_page: PER_PAGE })) as Json;
+      return ((r.jobs ?? []) as Json[]).map((j) => {
+        const failed = ((j.steps ?? []) as Json[]).find((s) => s.conclusion === "failure");
+        return {
+          id: Number(j.id),
+          name: String(j.name ?? ""),
+          status: String(j.status ?? ""),
+          conclusion: typeof j.conclusion === "string" ? j.conclusion : null,
+          ...(typeof j.started_at === "string" ? { started_at: j.started_at } : {}),
+          ...(typeof j.completed_at === "string" ? { completed_at: j.completed_at } : {}),
+          url: String(j.html_url ?? ""),
+          ...(failed ? { failed_step: String(failed.name ?? "") } : {}),
+        };
+      });
+    },
+
+    async listPullCommits(pull: number): Promise<PullCommit[]> {
+      const rows = (await get("GET /repos/{owner}/{repo}/pulls/{pull_number}/commits", { pull_number: pull, per_page: PER_PAGE })) as Json[];
+      return rows.map((c) => ({
+        sha: String(c.sha ?? ""),
+        message: String(c.commit?.message ?? ""),
+        at: String(c.commit?.committer?.date ?? c.commit?.author?.date ?? ""),
+        url: String(c.html_url ?? ""),
+      }));
+    },
+
+    async getJobLog(jobId: number): Promise<string> {
+      const text = await get("GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs", { job_id: jobId });
+      return typeof text === "string" ? text : "";
     },
 
     async getBlocking(number: number): Promise<number[]> {

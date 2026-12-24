@@ -1,6 +1,7 @@
 import { useComputedColorScheme } from "@mantine/core";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Skel } from "../skeleton/Skel.tsx";
+import { renderDiagram } from "./mermaidRender.ts";
 
 // 文件有流程圖才會渲染到這裡，mermaid 也才動態載入。嚴格模式：圖裡的 HTML 與腳本會被清掉。
 type Result = { svg: string } | { error: string };
@@ -13,14 +14,8 @@ export function MermaidBlock({ source }: { source: string }): ReactNode {
   useEffect(() => {
     let alive = true;
     (async () => {
-      try {
-        const mermaid = (await import("mermaid")).default;
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: scheme === "dark" ? "dark" : "default" });
-        const { svg } = await mermaid.render(id, source);
-        if (alive) setResult({ svg });
-      } catch (e) {
-        if (alive) setResult({ error: e instanceof Error ? e.message : String(e) });
-      }
+      const r = await renderDiagram(source, scheme === "dark" ? "dark" : "default", id);
+      if (alive) setResult(r);
     })();
     return () => {
       alive = false;

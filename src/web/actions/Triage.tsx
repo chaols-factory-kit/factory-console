@@ -9,6 +9,7 @@ import { OWN, questionsBody, type Owns, type Picks } from "./ChoiceQuestions.tsx
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useDraft } from "../task/DraftStore.tsx";
+import { blankConsumed, parseWorkerText } from "../task/decide/WorkerText.ts";
 import { Text } from "../Text.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
@@ -164,7 +165,9 @@ export function decisionBody(hasOptions: boolean, choice: string | null, text: s
   return note === "" ? `選 ${choice}：${text}` : `選 ${choice}：${text}\n\n${note}`;
 }
 
-function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void) | undefined; bare: boolean }): ReactNode {
+// page：待裁決任務頁的新排版。標題、副標、「工人說」由頁面畫，這裡把那幾行從題目文字拿掉（行數不變，選項位置不動）；
+// 工人的字認不出時，全文由頁面畫在上面，這裡不再收進「執行紀錄」。回答與按鈕跟在題目後面。
+function DecideAnswer({ task, onDone, bare, page = false }: { task: Task; onDone: (() => void) | undefined; bare: boolean; page?: boolean }): ReactNode {
   const scope = { task: task.number, station: "待裁決" };
   const ann = useAnnotationSubmit(scope, ["triage"]);
   const refresh = useRefreshTask();
@@ -192,7 +195,9 @@ function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void)
   // 選了自己寫，自己寫的字取代補充說明的位置。
   const body = decisionBody(hasOptions, choice, picked?.text ?? null, choice === OWN ? (owns[0] ?? "") : extra);
   const needChoice = hasOptions && choice === null;
-  const shown = parsed.question ?? parsed.source?.body ?? null;
+  const worker = useMemo(() => (page && parsed.source !== null ? parseWorkerText(parsed.source.body) : null), [page, parsed]);
+  const asked = parsed.question ?? parsed.source?.body ?? null;
+  const shown = asked !== null && worker !== null ? blankConsumed(asked, worker.consumed) : asked;
   const target = decisionTarget(task.line.previous_state ?? null);
   const sent = body === "" ? body : ann.build(body);
   const st = ann.state(sent);
@@ -222,7 +227,7 @@ function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void)
       ) : (
         <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile={false} />
       )}
-      {parsed.question !== null && parsed.rest !== "" ? (
+      {parsed.question !== null && parsed.rest !== "" && !(page && worker === null) ? (
         <details className="decide-rest">
           <summary>執行紀錄</summary>
           <Text>{parsed.rest}</Text>
@@ -247,12 +252,12 @@ function DecideAnswer({ task, onDone, bare }: { task: Task; onDone: (() => void)
 }
 
 // 先放著：開始、判定不做。其他待裁決：題目、回答框，下面是送出回答、送回分辨、判定不做三顆並排。
-function Decide({ task, onDone, section }: { task: Task; onDone: (() => void) | undefined; section: "all" | "answer" }): ReactNode {
+function Decide({ task, onDone, section, page }: { task: Task; onDone: (() => void) | undefined; section: "all" | "answer"; page: boolean }): ReactNode {
   const parked = useMemo(() => parseDecision(task).parked, [task]);
   return (
     <div className="decide">
       {section === "all" ? <h4>待決定</h4> : null}
-      {parked ? <TriageButtons task={task} scene="parked" onDone={onDone} /> : <DecideAnswer task={task} onDone={onDone} bare={section === "answer"} />}
+      {parked ? <TriageButtons task={task} scene="parked" onDone={onDone} /> : <DecideAnswer task={task} onDone={onDone} bare={section === "answer"} page={page} />}
     </div>
   );
 }
@@ -265,7 +270,7 @@ export function triageAvailable(task: Task): boolean {
 // 分辨站的面板：回答、決定、改判。只有開著的任務有。
 // part：decide 只畫回答與待決定；other 只畫改判狀態與改判類型；不帶就是兩個都畫。
 // answer 跟 decide 一樣，只是待決定不畫「待決定」小標。分辨站中欄用它。
-export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void; part?: "decide" | "other" | "answer" }): ReactNode {
+export function Triage({ task, onDone, part, page = false }: { task: Task; onDone?: () => void; part?: "decide" | "other" | "answer"; page?: boolean }): ReactNode {
   if (!triageAvailable(task)) return null;
   const current = task.status_labels[0];
   const showDecide = part !== "other";
@@ -274,7 +279,7 @@ export function Triage({ task, onDone, part }: { task: Task; onDone?: () => void
   return (
     <div className="triage">
       {showDecide && current === "fac-needs-info" ? <Answer task={task} onDone={onDone} bare={part === "answer"} /> : null}
-      {showDecide && current === "fac-needs-decision" ? <Decide task={task} onDone={onDone} section={section} /> : null}
+      {showDecide && current === "fac-needs-decision" ? <Decide task={task} onDone={onDone} section={section} page={page} /> : null}
       {showOther && current !== "fac-needs-decision" ? <Retriage task={task} onDone={onDone} /> : null}
       {showOther ? <ChangeKind task={task} onDone={onDone} /> : null}
     </div>

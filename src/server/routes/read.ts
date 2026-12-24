@@ -1,7 +1,7 @@
 import { extname, resolve, sep } from "node:path";
 import type { Hono } from "hono";
 import { designKind, isDesignPath } from "../../shared/design-paths.ts";
-import type { DesignOriginResponse, DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingNote } from "../../shared/model.ts";
+import type { DesignDirResponse, DesignOriginResponse, DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingNote } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { readGlossary } from "../glossary/glossary.ts";
 import { deriveLine, deriveTaskDecisions, stateChain, taskLabelEvents } from "../line/derive.ts";
@@ -83,6 +83,7 @@ function toWaitingNote(
     human: rec.human,
     reason,
     ...(typeof rec.cause === "string" && rec.cause !== "" ? { cause: rec.cause } : {}),
+    ...(typeof rec.at === "string" ? { at: rec.at } : {}),
   };
 }
 
@@ -554,6 +555,23 @@ export function registerReadRoutes(
           "X-Content-Type-Options": "nosniff",
         },
       });
+    } catch {
+      // 不帶原始錯誤：它可能含本機路徑。
+      return c.text("讀取失敗", 502, { "Cache-Control": "no-store" });
+    }
+  });
+
+  // 設計稿資料夾的一層。只讀預設分支，不快取。
+  app.get("/api/design-dir", async (c) => {
+    const path = c.req.query("path") ?? "";
+    if (!isDesignPath(path)) return c.text("路徑不在設計稿資料夾", 400);
+    if (designKind(path) !== "folder") return c.text("不支援預覽", 400);
+    if (!reader?.listDesignDir) return c.text("找不到", 404);
+    try {
+      const r = await reader.listDesignDir(path);
+      if (r.kind === "missing") return c.text("尚未合併，看不到", 404, { "Cache-Control": "no-store" });
+      const entries = r.entries.filter((e) => !/[/\\%\0]|\.\./.test(e.name));
+      return c.json({ entries } satisfies DesignDirResponse, 200, { "Cache-Control": "no-store" });
     } catch {
       // 不帶原始錯誤：它可能含本機路徑。
       return c.text("讀取失敗", 502, { "Cache-Control": "no-store" });

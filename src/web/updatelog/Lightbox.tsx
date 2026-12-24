@@ -13,7 +13,7 @@ import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
 import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useIsMobile } from "../useIsMobile.ts";
-import { evidenceSrc } from "./model.ts";
+import { lightboxSrc, type LightboxItem } from "./model.ts";
 import { Thumb } from "./Thumbs.tsx";
 
 export const ZOOM_MIN = 1;
@@ -92,14 +92,17 @@ export function Lightbox({
   from,
   onClose,
   annotate,
+  hideSingle,
 }: {
-  items: EvidenceRef[];
+  items: LightboxItem[];
   start: number;
   title: string;
   from: HTMLElement | null;
   onClose: () => void;
   /** 選填：傳了才開證據標註（驗證關卡等廠主決定時）。沒傳，輸出與行為都不變。 */
   annotate?: { task: number };
+  /** 選填：為真而且只有一項時，不畫上一張、下一張、側欄、頁碼。預設假。 */
+  hideSingle?: boolean;
 }): ReactNode {
   const [index, setIndex] = useState(Math.min(Math.max(0, start), Math.max(0, items.length - 1)));
   const [zoom, setZoom] = useState(1);
@@ -116,11 +119,14 @@ export function Lightbox({
 
   // 證據標註（只有傳了 annotate 才用得到）。
   const cur = items[index];
-  const marks = useMediaMarks(annotate?.task ?? 0, cur?.pull ?? 0, cur?.name ?? "");
+  const isDiagram = cur?.kind === "diagram";
+  const single = hideSingle === true && items.length === 1;
+  const [diagW, setDiagW] = useState<{ i: number; w: number } | null>(null);
+  const marks = useMediaMarks(annotate?.task ?? 0, cur !== undefined && cur.kind !== "diagram" ? cur.pull : 0, cur?.name ?? "");
   const [natural, setNatural] = useState<{ i: number; size: Size } | null>(null);
   const xfRef = useRef<HTMLDivElement>(null);
   const markHot = useRef(false);
-  const an = annotate !== undefined && !failed.has(index);
+  const an = annotate !== undefined && !failed.has(index) && !isDiagram;
   const isVideo = cur?.kind === "video";
   const imgSize = an && natural !== null && natural.i === index ? natural.size : null;
   const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo });
@@ -230,12 +236,15 @@ export function Lightbox({
   goRef.current = go;
   const indexRef = useRef(index);
   indexRef.current = index;
+  const singleRef = useRef(single);
+  singleRef.current = single;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") {
         if (!composingRef.current) closeRef.current();
       }
+      else if (singleRef.current) return;
       else if (e.key === "ArrowLeft") goRef.current(indexRef.current - 1);
       else if (e.key === "ArrowRight") goRef.current(indexRef.current + 1);
     };
@@ -375,9 +384,11 @@ export function Lightbox({
     >
       <header className="ul-lh">
         <b>{title}</b>
-        <span>
-          {index + 1} / {items.length}
-        </span>
+        {single ? <span /> : (
+          <span>
+            {index + 1} / {items.length}
+          </span>
+        )}
         <UnstyledButton
           type="button"
           onClick={() => {
@@ -388,7 +399,7 @@ export function Lightbox({
         </UnstyledButton>
       </header>
       <div className="ul-st">
-        {narrow ? null : (
+        {narrow || single ? null : (
           <UnstyledButton type="button" aria-label="上一張" disabled={index === 0} onClick={() => go(index - 1)}>
             ‹
           </UnstyledButton>
@@ -410,12 +421,24 @@ export function Lightbox({
               讀不到：{e.name}
             </p>
           ) : (
-            <div className={an ? "ul-xf an" : "ul-xf"} ref={xfRef} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
-              {e.kind === "video" ? (
+            <div className={`ul-xf${an ? " an" : ""}${e.kind === "diagram" ? " diagram" : ""}`} ref={xfRef} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+              {e.kind === "diagram" ? (
+                <img
+                  key={index}
+                  src={e.src}
+                  alt={e.name}
+                  style={diagW !== null && diagW.i === index ? { width: diagW.w } : undefined}
+                  onError={markBad}
+                  onLoad={(ev) => {
+                    const w = ev.currentTarget.naturalWidth;
+                    if (w > 0) setDiagW({ i: index, w });
+                  }}
+                />
+              ) : e.kind === "video" ? (
                 <video
                   key={index}
                   ref={setVideo}
-                  src={evidenceSrc(e)}
+                  src={lightboxSrc(e)}
                   preload="metadata"
                   playsInline
                   aria-label={e.name}
@@ -433,7 +456,7 @@ export function Lightbox({
               ) : (
                 <img
                   key={index}
-                  src={evidenceSrc(e)}
+                  src={lightboxSrc(e)}
                   alt={e.name}
                   onError={markBad}
                   onLoad={
@@ -462,7 +485,7 @@ export function Lightbox({
             </div>
           )}
         </div>
-        {narrow ? null : (
+        {narrow || single ? null : (
           <UnstyledButton type="button" aria-label="下一張" disabled={index === items.length - 1} onClick={() => go(index + 1)}>
             ›
           </UnstyledButton>
@@ -519,16 +542,18 @@ export function Lightbox({
           ) : null}
         </div>
       </div>
-      <aside className="ul-side" aria-label="全部證據" ref={sideRef}>
-        {items.map((it, i) => (
-          <UnstyledButton key={i} type="button" className="ul-sb" aria-current={i === index} data-index={i} onClick={() => go(i)}>
-            <span className="ul-thumb">
-              <Thumb e={it} label={it.name} />
-            </span>
-            <span>{it.name}</span>
-          </UnstyledButton>
-        ))}
-      </aside>
+      {single ? null : (
+        <aside className="ul-side" aria-label="全部證據" ref={sideRef}>
+          {items.map((it, i) => (
+            <UnstyledButton key={i} type="button" className="ul-sb" aria-current={i === index} data-index={i} onClick={() => go(i)}>
+              <span className="ul-thumb">
+                {it.kind === "diagram" ? <img src={it.src} loading="lazy" alt="" /> : <Thumb e={it} label={it.name} />}
+              </span>
+              <span>{it.name}</span>
+            </UnstyledButton>
+          ))}
+        </aside>
+      )}
       {vidOn && !narrow && vmarks.length > 0 ? (
         <aside className="ul-mside" aria-label="標註列表">
           {list}
