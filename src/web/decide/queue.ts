@@ -1,4 +1,4 @@
-import { effective, REVIEW_GATE } from "../../shared/effective.ts";
+import { BOTH_REVIEW_STATES, isReviewStopping, reviewCellStops, reviewSeen } from "../../shared/review-stop.ts";
 import type { GateSettings, Task } from "../../shared/model.ts";
 import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { compareSince, waitingTasks } from "../map/PipelineMap.tsx";
@@ -19,19 +19,17 @@ export function waitingOnOwner(tasks: Task[], gate?: ReviewGate): Task[] {
   if (!gate || gate.settings.status !== "ok" || gate.settings.reviewed_label === "") return base;
   const { settings } = gate;
   const byNumber = new Map(tasks.map((t) => [t.number, t]));
-  const stopsReview = (t: Task): boolean => {
+  const parentOf = (t: Task): Task | undefined => {
     const parentNumber = gate.parentOf(t.number);
-    const parent = parentNumber === null ? undefined : byNumber.get(parentNumber);
-    return effective(t, settings, parent).cells[REVIEW_GATE] === "stop";
+    return parentNumber === null ? undefined : byNumber.get(parentNumber);
   };
   const atReview = (t: Task): boolean => t.state === "open" && t.status_labels.some((l) => REVIEWED_STATES.includes(l));
-  const seen = (t: Task): boolean => (t.gate_labels ?? []).includes(settings.reviewed_label);
 
-  const kept = base.filter((t) => !(atReview(t) && stopsReview(t) && seen(t)));
+  const kept = base.filter((t) => !(atReview(t) && reviewCellStops(t, settings, parentOf(t)) && reviewSeen(t, settings)));
   const inKept = new Set(kept.map((t) => t.number));
   // 加進來的在等廠主：place 照它改成 waiting，排序與畫面才跟其他待決定一致。
   const added = tasks
-    .filter((t) => atReview(t) && !inKept.has(t.number) && stopsReview(t) && !seen(t))
+    .filter((t) => !inKept.has(t.number) && isReviewStopping(t, settings, parentOf(t), BOTH_REVIEW_STATES))
     .map((t): Task => (t.place && t.place.state !== "waiting" ? { ...t, place: { ...t.place, state: "waiting" } } : t));
   return [...kept, ...added].sort(compareSince);
 }
