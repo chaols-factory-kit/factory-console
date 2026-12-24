@@ -714,12 +714,12 @@ describe("實作", () => {
   const openTitles = (host: HTMLElement): string[] =>
     [...host.querySelectorAll("[data-stepper-title]")].filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.textContent ?? "");
 
-  it("兩輪：第 1 輪三步、第 2 輪四步，預設只展開最後一步", async () => {
+  it("兩輪：第 1 輪兩步、第 2 輪三步（沒有做完的待派工），預設只展開最後一步", async () => {
     const host = await mountTwo();
     const rounds = [...host.querySelectorAll(".stepper-round-item")];
     expect(rounds.map((r) => [...r.querySelectorAll("[data-stepper-title]")].map((b) => b.textContent))).toEqual([
-      ["待派工", "執行紀錄", "PR"],
-      ["退回原因", "待派工", "執行紀錄", "PR"],
+      ["執行紀錄", "PR"],
+      ["退回原因", "執行紀錄", "PR"],
     ]);
     expect(openTitles(host)).toEqual(["PR"]);
   });

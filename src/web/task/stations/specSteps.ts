@@ -1,6 +1,7 @@
 import type { Task } from "../../../shared/model.ts";
 import type { RunRow } from "../../../shared/run-rows.ts";
 import type { RoundTime, StepTime } from "../stepper/stepTime.ts";
+import { waitedTime } from "./stepClock.ts";
 
 // 規格站每一份文件的輪與步驟。純函式，不碰網路。（specs/task-stepper-spec/design.md 6.1）
 
@@ -172,10 +173,14 @@ export function specSteps(task: Task, doc: SpecDoc, rows: RunRow[], versions: Sp
     };
     const startKnown = Number.isFinite(startAt) ? startAt : null;
     // 執行紀錄的時間：開始取那一輪最後一次起工人，經過多久取輪列的 duration_ms。
-    const runTime = (): StepTime => ({
-      at: latest === undefined ? null : ms(latest.started_at),
-      note: latest === undefined || latest.duration_ms === null ? null : { prefix: "", ms: latest.duration_ms },
-    });
+    // 做完的「待派工」不畫，等了多久（超過 10 分鐘才有）放在這一步的時間上。
+    const runTime = (): StepTime => {
+      const base: StepTime = {
+        at: latest === undefined ? null : ms(latest.started_at),
+        note: latest === undefined || latest.duration_ms === null ? null : { prefix: "", ms: latest.duration_ms },
+      };
+      return gap ? waitedTime(startKnown, first?.t ?? null, base) : base;
+    };
     if (trailing) {
       // 還在寫：沒有文件那一步。
       const failed = !running && latest?.result === "failure";
@@ -183,14 +188,12 @@ export function specSteps(task: Task, doc: SpecDoc, rows: RunRow[], versions: Sp
       if (waitingNow && mine.length === 0) {
         push("待派工", "current", { time: { at: startKnown, note: null } });
       } else {
-        if (gap) push("待派工", "done", { time: { at: startKnown, note: { prefix: "", ms: (first as { t: number }).t - startAt } } });
         if (mine.length > 0 || running) push("執行紀錄", running || failed ? "current" : "done", { runN: latest?.n ?? null, time: runTime() });
         if (waitingNow && mine.length > 0) push("待派工", "current", { time: { at: null, note: null } }, "-再等");
       }
       return steps;
     }
     const done = r as RawRound;
-    if (gap) push("待派工", "done", { time: { at: startKnown, note: { prefix: "", ms: (first as { t: number }).t - startAt } } });
     if (mine.length > 0) push("執行紀錄", "done", { runN: latest?.n ?? null, time: runTime() });
     push(DOC_TITLE[doc], "done", {
       versionIndex: done.produceIdx,

@@ -1,7 +1,9 @@
 // 中欄 stepper 的時間算法與格式（task-stepper-2 第 2 塊，design 6.1）。純函式，不讀現在的時間：現在由呼叫端傳入。
 
 export type TimeNote = { prefix: string; ms: number } | { prefix: string; since: number };
-export type StepTime = { at: number | null; note: TimeNote | null };
+// waited：做完的「待派工」不畫了，等了多久（毫秒）帶在「執行紀錄」的時間上。只有等超過 WAIT_NOTE_MIN_MS 才有。
+export type StepTime = { at: number | null; note: TimeNote | null; waited?: number };
+export const WAIT_NOTE_MIN_MS = 10 * 60 * 1000;
 export type RoundTime = { from: number | null; to: number | null; running: boolean };
 
 const pad = (n: number): string => String(n).padStart(2, "0");

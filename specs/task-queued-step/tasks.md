@@ -10,8 +10,8 @@
   - _Requirements: 3.1, 3.3, 3.4, 4.1, 5.1, 5.2_
   - _Boundary: B1 等待內容_
 
-- [ ] 2. B2 等了多久
-- [ ] 2.1 六站做完的「待派工」不排，等了多久放進執行紀錄的時間
+- [x] 2. B2 等了多久
+- [x] 2.1 六站做完的「待派工」不排，等了多久放進執行紀錄的時間
   - 改 `stepTime.ts`：`StepTime` 多 `waited?: number`，匯出 `WAIT_NOTE_MIN_MS`（10 分鐘）
   - 改 `stepClock.ts`：新增 `waitedTime`，開始或第一次起工人的時間讀不到、或差小於門檻，原樣回；否則多帶 `waited`
   - 改 `triageSteps.ts`、`implementSteps.ts`、`specSteps.ts`、`reviewSteps.ts`、`verifySteps.ts`、`shipSteps.ts`：`gap` 時不再排做完的「待派工」，改用 `waitedTime` 包「執行紀錄」的 `time`；目前這一步的「待派工」（含跑過又在等）照舊

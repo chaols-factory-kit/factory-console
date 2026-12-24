@@ -56,11 +56,15 @@ describe("verifySteps", () => {
     const rows = [row(1, "2026-12-01T00:30:00Z"), row(2, "2026-12-02T00:30:00Z")];
     const r = verifySteps(task({ pulls: [twoRounds()] }), rows);
     expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
-    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "證據"]);
-    expect(titles(r, 1)).toEqual(["待派工", "執行紀錄", "證據"]);
-    expect(r.rounds[0]?.steps[2]?.round?.commit.slice(0, 7)).toBe("4ff73a2");
-    expect(r.rounds[1]?.steps[2]?.round?.commit.slice(0, 7)).toBe("23feac9");
-    expect(r.rounds[1]?.steps[1]?.runN).toBe(2);
+    expect(titles(r, 0)).toEqual(["執行紀錄", "證據"]);
+    expect(titles(r, 1)).toEqual(["執行紀錄", "證據"]);
+    expect(r.rounds[0]?.steps[1]?.round?.commit.slice(0, 7)).toBe("4ff73a2");
+    expect(r.rounds[1]?.steps[1]?.round?.commit.slice(0, 7)).toBe("23feac9");
+    expect(r.rounds[1]?.steps[0]?.runN).toBe(2);
+    // 第 1 輪讀不到開頭沒有 waited；第 2 輪等了 23 小時以上有 waited；步驟裡沒有做完的待派工。
+    expect(r.rounds[0]?.steps[0]?.time).not.toHaveProperty("waited");
+    expect(r.rounds[1]?.steps[0]?.time.waited).toBe(Date.parse("2026-12-02T00:30:00Z") - Date.parse(T1));
+    expect(r.rounds.flatMap((x) => x.steps).some((s) => s.title === "待派工")).toBe(false);
     expect(r.rounds.flatMap((x) => x.steps).every((s) => s.state === "done")).toBe(true);
   });
 
@@ -113,10 +117,9 @@ describe("verifySteps", () => {
     const decisions = [decision("2026-12-01T02:00:00Z", "owner", "合併")];
     const r = verifySteps(task({ pulls: [pull(1, [round("4ff73a2bbbb", T1)])], decisions }), [row(1, "2026-12-01T00:30:00Z")]);
     const steps = r.rounds[0]!.steps;
-    expect(steps.map((s) => s.title)).toEqual(["待派工", "執行紀錄", "證據", "決定"]);
-    expect(steps[0]?.time).toEqual({ at: null, note: null });
-    expect(steps[1]?.time).toEqual({ at: Date.parse("2026-12-01T00:30:00Z"), note: null });
-    expect(steps[3]?.time).toEqual({
+    expect(steps.map((s) => s.title)).toEqual(["執行紀錄", "證據", "決定"]);
+    expect(steps[0]?.time).toEqual({ at: Date.parse("2026-12-01T00:30:00Z"), note: null });
+    expect(steps[2]?.time).toEqual({
       at: Date.parse("2026-12-01T02:00:00Z"),
       note: { prefix: "等了", ms: 3600000 },
     });
@@ -134,8 +137,8 @@ describe("verifySteps", () => {
     ];
     const rows = [row(1, "2026-12-01T00:30:00Z"), row(2, "2026-12-02T00:30:00Z")];
     const r = verifySteps(task({ pulls: [twoRounds()], decisions }), rows);
-    expect(titles(r, 0)).toEqual(["待派工", "執行紀錄", "證據", "決定"]);
-    expect(titles(r, 1)).toEqual(["待派工", "執行紀錄", "證據", "決定"]);
+    expect(titles(r, 0)).toEqual(["執行紀錄", "證據", "決定"]);
+    expect(titles(r, 1)).toEqual(["執行紀錄", "證據", "決定"]);
     expect(r.rounds[0]?.steps.at(-1)?.state).toBe("done");
     expect(r.rounds[0]?.steps.at(-1)?.decision?.who).toBe("dispatch");
     expect(r.rounds[1]?.steps.at(-1)?.decision?.who).toBe("autopilot");
