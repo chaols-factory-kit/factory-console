@@ -1,0 +1,125 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>工人停下來但標籤沒變：四種情況</title><style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 Inter,"Noto Sans CJK TC",sans-serif;background:#f7f8fa;color:#1a1b1e;padding:20px}
+:root{--bg:#fff;--fg:#1a1b1e;--dim:#6b737c;--faint:#9aa1a9;--line:#e3e6ea;--chip:#f1f3f5;--p:#7048e8;--pbg:#f3efff;--r:#c92a2a;--rbg:#fff0f0;--g:#2f9e44;--y:#b7791f;--ybg:#fff7e0}
+code{font:12.5px ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+h1{font-size:18px;margin:0 0 4px}.intro{color:var(--dim);margin:0 0 14px;max-width:880px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 14px;font:inherit;cursor:pointer;color:var(--dim)}
+.tabs button.on{background:var(--pbg);color:var(--p);border-color:var(--p);font-weight:600}
+.case{display:none}.case.on{display:block}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr) 280px;gap:16px;align-items:start}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.steps{padding:10px 8px}
+.st{display:flex;gap:10px;padding:8px 10px;border-radius:8px}
+.st .d{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;color:#fff}
+.st .d.ok{background:#40c057}.st .d.now{background:#fff;border:2px solid #fab005;color:#fab005}.st .d.off{background:#fff;border:2px solid var(--line)}
+.st .k{font-size:16px}.st .s{font-size:12px;color:var(--dim)}.st.on{background:#ece5ff}.st.on .k{font-weight:600}
+.mid{padding:16px 18px}
+.who{font-size:12.5px;color:var(--dim)}
+.lead{border-left:4px solid var(--r);padding:2px 12px}
+.lead h2{font-size:18px;font-weight:600;margin:2px 0 4px}.lead p{margin:0}
+.byc{border:1px dashed var(--line);border-radius:10px;padding:10px 14px 12px;margin-top:14px}
+.byc>.tag{font-size:11.5px;color:var(--faint)}
+.byc h3{font-size:12.5px;font-weight:600;color:var(--dim);margin:8px 0 4px}
+.ev{list-style:none;margin:0;padding:0}.ev li{display:grid;grid-template-columns:46px 14px 1fr;gap:8px;padding:3px 0}
+.t{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}.dot{width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--faint)}
+.dot.r{background:var(--r)}.dot.y{background:var(--y)}.dot.g{background:var(--g)}
+.src{font-size:11.5px;padding:0 6px;border-radius:5px;margin-left:6px;white-space:nowrap}.gh{color:var(--p);background:var(--pbg)}.loc{color:var(--y);background:var(--ybg)}
+.says{margin-top:14px;padding:8px 12px;background:var(--chip);border-radius:8px}.says b{font-size:12.5px;color:var(--dim);margin-right:6px}
+.says pre{margin:6px 0 0;font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap;color:var(--dim)}
+.todo{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.todo h3{font-size:13px;margin:0 0 6px}.todo ol{margin:0;padding-left:20px}.todo li{margin:3px 0}
+.cmd{display:flex;gap:8px;align-items:center;background:#1a1b1e;color:#e9ecef;border-radius:7px;padding:6px 10px;margin:6px 0 0;font:12px ui-monospace,Menlo,monospace}
+.cmd span{flex:1;overflow-wrap:anywhere}.cmd i{font-style:normal;border:1px solid #495057;border-radius:5px;padding:1px 8px;font-size:12px}
+hr.div{border:0;border-top:1px dashed var(--line);margin:18px 0 10px}
+.round{font-size:13px;color:var(--dim)}.rs{display:flex;gap:10px;padding:5px 0;font-size:16px;font-weight:600}.rs small{font-weight:400;font-size:12.5px;color:var(--dim);margin-left:auto}
+.rs.x{color:var(--r)}
+.rail{padding:14px 12px;font-size:13px}.rail h4{font-size:12px;color:var(--dim);margin:0 0 8px}
+.row{display:grid;grid-template-columns:72px 1fr;padding:4px 0}.row .k{color:var(--dim)}
+.chip{display:inline-block;padding:1px 9px;border-radius:7px;background:var(--chip);font-size:13px}
+.hl{border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;justify-content:space-between;margin-top:6px}.hl span{color:var(--dim)}
+.last{font-size:12px;color:var(--dim);margin-top:6px}
+.note{margin:14px 0 0;font-size:12.5px;color:var(--dim)}
+</style>
+<body>
+<h1>工人停下來但標籤沒變：四種情況</h1>
+<p class="intro">只畫中欄與它帶動的左欄、右欄那幾格。排版與 <code>docs/design/task-decide/</code> 同一套：字頭、標題、副標、虛線框「控制台從紀錄整理」、「工人說」、要你做什麼、每一輪。頂列、標題列、右欄其他列照現在。例子是假資料，只示範每一句的形狀；每一句的來源與規則在 requirements 的「畫面」那一節。</p>
+<div class="tabs" id="tabs"></div>
+
+<!-- 1 失敗 -->
+<div class="case on" id="c1"><div class="cols">
+<div class="panel steps"><div class="st"><span class="d ok">✓</span><div class="k">內文</div></div><div class="st on"><span class="d now">●</span><div><div class="k">實作</div><div class="s">第 1 輪，工人失敗</div></div></div><div class="st"><span class="d off"></span><div class="k">審查</div></div><div class="st"><span class="d off"></span><div class="k">驗證</div></div><div class="st"><span class="d off"></span><div class="k">上線</div></div></div>
+<div class="panel mid">
+<div class="who">實作站 · 工人失敗 · 派工 12-24 09:12 貼上 · 等了 2 小時</div>
+<div class="lead"><h2>實作站的工人失敗了，任務沒有往前，派工不會再派</h2><p>結束碼 1，沒有新的 commit。標籤還是 <code>fac-ready</code>。</p></div>
+<div class="byc"><div class="tag">控制台從紀錄整理</div>
+<h3>經過</h3><ul class="ev">
+<li><span class="t">09:03</span><span class="dot"></span><div>派工起了實作站的工人<span class="src gh">任務 ↗</span></div></li>
+<li><span class="t">09:12</span><span class="dot r"></span><div>工人結束，結束碼 1，跑了 4 分鐘，沒有 commit<span class="src loc">本機紀錄</span></div></li>
+<li><span class="t">09:12</span><span class="dot y"></span><div>派工貼了失敗留言，同一個簽名不再派<span class="src gh">任務 ↗</span></div></li></ul></div>
+<div class="says"><b>最後的輸出</b>派工留言裡原樣引用，收合，點開看全文<pre>Error: 無法讀取 specs/…（最後 6 行，原文）</pre></div>
+<div class="todo"><h3>要你做什麼</h3><ol><li>點開上面的最後的輸出，看它卡在哪。</li><li>跟任務內容無關（機器、網路）：照「工人失敗」處理，讓派工再派。</li><li>跟任務內容有關：在任務留言補說明，再換回標籤。</li></ol></div>
+<hr class="div"><div class="round">第 1 輪　12-24 09:03 開始</div><div class="rs">待派工 ›<small>09:03</small></div><div class="rs x">執行紀錄 ›<small>09:12　4 分鐘，失敗</small></div></div>
+<div class="panel rail"><h4>這筆任務</h4><div class="row"><span class="k">誰處理</span><span class="chip">工人失敗</span></div><div class="row"><span class="k">PR</span>沒有</div><h4 style="margin-top:12px">歷史</h4><div class="hl">完整歷史<span>3 件事</span></div><div class="last">12-24 09:12　工人失敗，派工不再派</div></div>
+</div></div>
+
+<!-- 2 停了沒寫問題 -->
+<div class="case" id="c2"><div class="cols">
+<div class="panel steps"><div class="st"><span class="d ok">✓</span><div class="k">內文</div></div><div class="st on"><span class="d now">●</span><div><div class="k">審查</div><div class="s">第 1 輪，工人停了</div></div></div><div class="st"><span class="d off"></span><div class="k">驗證</div></div><div class="st"><span class="d off"></span><div class="k">上線</div></div></div>
+<div class="panel mid">
+<div class="who">審查站 · 工人停了 · 派工 12-24 10:40 貼上 · 等了 1 小時</div>
+<div class="lead"><h2>審查站的工人結束了，標籤沒變，也沒寫要你決定的問題</h2><p>派工不知道它是做完還是做不下去，所以不再派。</p></div>
+<div class="byc"><div class="tag">控制台從紀錄整理</div>
+<h3>經過</h3><ul class="ev">
+<li><span class="t">10:31</span><span class="dot"></span><div>派工起了審查站的工人<span class="src gh">任務 ↗</span></div></li>
+<li><span class="t">10:40</span><span class="dot"></span><div>工人結束，結束碼 0，沒有貼風險說明<span class="src loc">本機紀錄</span></div></li>
+<li><span class="t">10:40</span><span class="dot y"></span><div>派工貼了停下來的留言<span class="src gh">任務 ↗</span></div></li></ul></div>
+<div class="says"><b>工人說</b>原文引用它最後的輸出，不摘要<pre>（原文）</pre></div>
+<div class="todo"><h3>要你做什麼</h3><ol><li>看上面最後的輸出，確認它有沒有做完。</li><li>沒做完：讓派工再派這一站。</li><li>做完了只是沒貼：自己把標籤換到下一步。</li></ol></div>
+<hr class="div"><div class="round">第 1 輪　12-24 10:31 開始</div><div class="rs">待派工 ›<small>10:31</small></div><div class="rs x">執行紀錄 ›<small>10:40　9 分鐘，沒有產出</small></div></div>
+<div class="panel rail"><h4>這筆任務</h4><div class="row"><span class="k">誰處理</span><span class="chip">工人停了</span></div><h4 style="margin-top:12px">歷史</h4><div class="hl">完整歷史<span>3 件事</span></div><div class="last">12-24 10:40　工人停了，派工不再派</div></div>
+</div></div>
+
+<!-- 3 記成往前，標籤沒變 -->
+<div class="case" id="c3"><div class="cols">
+<div class="panel steps"><div class="st"><span class="d ok">✓</span><div class="k">內文</div></div><div class="st on"><span class="d now">●</span><div><div class="k">實作</div><div class="s">第 1 輪，沒有往前</div></div></div><div class="st"><span class="d off"></span><div class="k">審查</div></div><div class="st"><span class="d off"></span><div class="k">驗證</div></div><div class="st"><span class="d off"></span><div class="k">上線</div></div></div>
+<div class="panel mid">
+<div class="who">實作站 · 沒有往前 · 派工 12-24 11:05 貼上 · 等了 3 小時</div>
+<div class="lead"><h2>實作站的工人說做完了，但標籤沒換，派工不再派</h2><p>工人記成往前了，任務上還是 <code>fac-ready</code>，也沒有 PR。</p></div>
+<div class="byc"><div class="tag">控制台從紀錄整理</div>
+<h3>經過</h3><ul class="ev">
+<li><span class="t">10:41</span><span class="dot"></span><div>派工起了實作站的工人<span class="src gh">任務 ↗</span></div></li>
+<li><span class="t">11:05</span><span class="dot g"></span><div>工人結束，結束碼 0，記成往前<span class="src loc">本機紀錄</span></div></li>
+<li><span class="t">11:05</span><span class="dot y"></span><div>任務的標籤沒變，沒有開 PR，派工不再派<span class="src gh">任務 ↗</span></div></li></ul></div>
+<div class="says"><b>工人說</b>原文引用它最後的輸出<pre>（原文）</pre></div>
+<div class="todo"><h3>要你做什麼</h3><ol><li>看執行紀錄，確認它有沒有真的做事。</li><li>有做：到 GitHub 把標籤換成它該在的那一個。</li><li>沒做：讓派工再派。</li></ol>
+<div class="cmd"><span>sed -n '1,40p' /…/.factory/runs/20261224-104100-fac-implement-2656.jsonl</span><i>複製</i></div></div>
+<hr class="div"><div class="round">第 1 輪　12-24 10:41 開始</div><div class="rs">待派工 ›<small>10:41</small></div><div class="rs">執行紀錄 ›<small>11:05　24 分鐘</small></div></div>
+<div class="panel rail"><h4>這筆任務</h4><div class="row"><span class="k">誰處理</span><span class="chip">標籤沒變</span></div><h4 style="margin-top:12px">歷史</h4><div class="hl">完整歷史<span>3 件事</span></div><div class="last">12-24 11:05　標籤沒變，派工不再派</div></div>
+</div></div>
+
+<!-- 4 被砍掉 -->
+<div class="case" id="c4"><div class="cols">
+<div class="panel steps"><div class="st"><span class="d ok">✓</span><div class="k">內文</div></div><div class="st on"><span class="d now">●</span><div><div class="k">實作</div><div class="s">第 1 輪，被砍掉 3 次</div></div></div><div class="st"><span class="d off"></span><div class="k">審查</div></div><div class="st"><span class="d off"></span><div class="k">驗證</div></div><div class="st"><span class="d off"></span><div class="k">上線</div></div></div>
+<div class="panel mid">
+<div class="who">實作站 · 被砍掉 · 派工 12-24 13:20 貼上 · 等了 20 分鐘</div>
+<div class="lead"><h2>實作站的工人連續 3 次跑到一半被砍掉，派工不再重派</h2><p>問題在這台機器，不在這筆任務。</p></div>
+<div class="byc"><div class="tag">控制台從紀錄整理</div>
+<h3>經過</h3><ul class="ev">
+<li><span class="t">12:41</span><span class="dot r"></span><div>第 1 次被砍掉，跑了 6 分鐘<span class="src loc">本機紀錄</span></div></li>
+<li><span class="t">12:58</span><span class="dot r"></span><div>第 2 次被砍掉，跑了 3 分鐘<span class="src loc">本機紀錄</span></div></li>
+<li><span class="t">13:19</span><span class="dot r"></span><div>第 3 次被砍掉，跑了 9 分鐘<span class="src loc">本機紀錄</span></div></li>
+<li><span class="t">13:20</span><span class="dot y"></span><div>派工貼了留言，不再重派<span class="src gh">任務 ↗</span></div></li></ul></div>
+<div class="todo"><h3>要你做什麼</h3><ol><li>先看這台機器：有沒有重開、記憶體夠不夠、行程有沒有被砍。</li><li>機器好了，讓派工再派。這筆任務本身不用改。</li></ol></div>
+<hr class="div"><div class="round">第 1 輪　12-24 12:35 開始</div><div class="rs x">執行紀錄 ›<small>被砍掉 3 次</small></div></div>
+<div class="panel rail"><h4>這筆任務</h4><div class="row"><span class="k">誰處理</span><span class="chip">被砍掉</span></div><h4 style="margin-top:12px">歷史</h4><div class="hl">完整歷史<span>4 件事</span></div><div class="last">12-24 13:20　連續被砍掉，派工不再重派</div></div>
+</div></div>
+
+<p class="note">這一份只有一個方案：排版照 #2636，沒有第二種版面可挑。要挑的是「要你做什麼」那一格的內容，見任務上的「要廠主決定」。</p>
+<script>
+const names=["工人失敗","停了沒寫問題","標籤沒變","連續被砍掉"];
+const tabs=document.getElementById("tabs");
+names.forEach((n,i)=>{const b=document.createElement("button");b.textContent=(i+1)+" "+n;if(!i)b.className="on";b.onclick=()=>{document.querySelectorAll(".case").forEach(c=>c.classList.remove("on"));document.getElementById("c"+(i+1)).classList.add("on");tabs.querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.className="on"};tabs.appendChild(b)});
+</script>
+</body></html>
