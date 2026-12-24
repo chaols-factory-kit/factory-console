@@ -1,6 +1,6 @@
 import { Button, NativeSelect } from "@mantine/core";
-import { useMemo, useState, type ReactNode } from "react";
-import type { EventResult, Task } from "../../shared/model.ts";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import type { Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { AnswerBar } from "../actions/AnswerBar.tsx";
 import { ArticleQuestion } from "../actions/ArticleQuestion.tsx";
@@ -10,7 +10,9 @@ import { DECISION_OPTIONS, decisionBody } from "../actions/Triage.tsx";
 import { Text } from "../Text.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
-import { sendAction } from "../api.ts";
+import { useSend } from "../actions/common.tsx";
+import { ActionButton, type ActionButtonState } from "../feedback/ActionButton.tsx";
+import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { StationName } from "../icons/StationName.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -32,16 +34,6 @@ const BACK = (
     ‹ 待決定
   </a>
 );
-
-function Done({ result }: { result: EventResult | null }): ReactNode {
-  if (result === null) return null;
-  if (!result.ok) return <p role="alert">失敗：{result.error}</p>;
-  return (
-    <p role="status">
-      成功。 <a href="#/m">回待決定</a>
-    </p>
-  );
-}
 
 function AnswerHeading({ task }: { task: Task }): ReactNode {
   const view = useSubtask(task);
@@ -73,8 +65,6 @@ export function MobileAnswer({
 }): ReactNode {
   const [text, setText] = useState("");
   const [hint, setHint] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<EventResult | null>(null);
   const [picks, setPicks] = useState<Picks>({});
   const [owns, setOwns] = useState<Owns>({});
   const current = task?.status_labels[0] ?? "";
@@ -87,6 +77,24 @@ export function MobileAnswer({
   const decided = useMemo(() => (decision === null ? [] : decisionQuestions(decision)), [decision]);
   const scope = { task: task?.number ?? 0, station: task?.status_labels[0] === "fac-needs-decision" ? "待裁決" : "分辨" };
   const ann = useAnnotationSubmit(scope, ["triage"]);
+  const refresh = useRefreshTask();
+  const taskNumber = task?.number ?? null;
+  const running = useRef<{ key: string; answered: boolean } | null>(null);
+  // 成功之後按鈕不再打開，直到離開這一頁。值是成功的那一顆的 actionKey。
+  const [succeeded, setSucceeded] = useState<string | null>(null);
+  const { stateOf: hookState, send } = useSend(
+    async () => {
+      const cur = running.current;
+      if (cur === null) return;
+      // 送出成功才清草稿；失敗草稿留著
+      if (cur.answered) ann.clear();
+      setSucceeded(cur.key);
+      if (taskNumber !== null) await refresh(taskNumber);
+    },
+    { task: taskNumber, actionKey: `${taskNumber ?? "-"}:answer`, label: "回答", doneLabel: "已送出", group: `m:answer:${taskNumber ?? "-"}` },
+  );
+  const stateOf = (key: string): ActionButtonState =>
+    succeeded !== null ? (succeeded === key ? "ok" : "locked") : hookState(key);
 
   if (SHOWCASE) return null;
   const bar = banners === undefined ? null : <MobileBanners {...banners} />;
@@ -134,12 +142,17 @@ export function MobileAnswer({
   const st = ann.state(sent);
   const annotate = { scope, mobile: true };
 
-  const run = async (path: string, payload: unknown, answered = false): Promise<void> => {
-    setResult(null);
-    const r = await sendAction(path, payload, { onPending: setPending });
-    // 送出成功才清草稿；失敗原樣顯示，草稿留著
-    if (r.ok && answered) ann.clear();
-    setResult(r);
+  const answerKey = `${task.number}:answer`;
+  const statusKey = (to: string): string => `${task.number}:status:${to}`;
+  const run = async (
+    path: string,
+    payload: unknown,
+    key: string,
+    over: { label: string; doneLabel: string },
+    answered = false,
+  ): Promise<void> => {
+    running.current = { key, answered };
+    await send(path, payload, { actionKey: key, ...over });
   };
   const submit = (): void => {
     if (body.trim() === "") {
@@ -147,14 +160,21 @@ export function MobileAnswer({
       return;
     }
     setHint(false);
-    void run(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }, true);
+    void run(`/api/tasks/${task.number}/answer`, { body: sent, seen: task.status_labels }, answerKey, { label: "回答", doneLabel: "已送出" }, true);
   };
   const answerBox = (
     <AnswerBar
       hasOptions={choosing}
       note={text}
       onNote={setText}
-      submit={{ label: st.label ?? "送出回答", disabled: pending || needChoice || st.disabled, onClick: submit }}
+      submit={{
+        label: st.label ?? "送出回答",
+        disabled: needChoice || st.disabled,
+        onClick: submit,
+        state: stateOf(answerKey),
+        doneLabel: "已送出回答",
+        actionKey: answerKey,
+      }}
       hints={
         <>
           {hint && !choosing ? <p role="alert">要填回答</p> : null}
@@ -234,17 +254,24 @@ export function MobileAnswer({
         <>
           {parked ? null : answerBox}
           <div className="m-decide-actions">
-            {DECISION_OPTIONS.map((o) => (
-              <Button
-                key={o}
-                type="button"
-                variant="default"
-                disabled={pending}
-                onClick={() => void run(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels })}
-              >
-                {o === "fac-triage" ? "送回分辨" : "不做"}
-              </Button>
-            ))}
+            {DECISION_OPTIONS.map((o) => {
+              const name = o === "fac-triage" ? "送回分辨" : "不做";
+              return (
+                <ActionButton
+                  key={o}
+                  label={name}
+                  doneLabel={o === "fac-triage" ? "已送回分辨" : "已判不做"}
+                  actionKey={statusKey(o)}
+                  state={stateOf(statusKey(o))}
+                  onClick={() =>
+                    void run(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels }, statusKey(o), {
+                      label: name,
+                      doneLabel: o === "fac-triage" ? "已送回分辨" : "已判不做",
+                    })
+                  }
+                />
+              );
+            })}
           </div>
         </>
       ) : waiting ? (
@@ -252,20 +279,25 @@ export function MobileAnswer({
           {answerBox}
           <div>
             <NativeSelect label="改判狀態" data={[...options]} value={chosen} onChange={(e) => setTo(e.currentTarget.value)} />
-            <Button
-              type="button"
-              variant="default"
-              disabled={pending || chosen === ""}
-              onClick={() => void run(`/api/tasks/${task.number}/status`, { to: chosen, seen: task.status_labels })}
-            >
-              改判
-            </Button>
+            <ActionButton
+              label="改判"
+              doneLabel="已改判"
+              actionKey={statusKey(chosen)}
+              state={stateOf(statusKey(chosen))}
+              disabled={chosen === ""}
+              onClick={() =>
+                void run(`/api/tasks/${task.number}/status`, { to: chosen, seen: task.status_labels }, statusKey(chosen), {
+                  label: `改判成 ${chosen}`,
+                  doneLabel: "已改判",
+                })
+              }
+            />
           </div>
         </>
       ) : (
         <p>這筆現在不在等回答</p>
       )}
-      <Done result={result} />
+      {succeeded !== null ? <p role="status">成功。</p> : null}
       <p>歷史與關係，請在電腦版看。</p>
     </section>
   );

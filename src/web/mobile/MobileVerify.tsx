@@ -1,9 +1,11 @@
 import { Button, Checkbox } from "@mantine/core";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
-import { SendStatus } from "../actions/common.tsx";
-import { sendAction } from "../api.ts";
+import { useSend } from "../actions/common.tsx";
+import { markQueuedLocal } from "../actions/queuedLocal.ts";
+import { ActionButton } from "../feedback/ActionButton.tsx";
+import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { annotateOf, verifyDoc, verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
@@ -28,30 +30,42 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   // 一次只有一個確認開著：asking 是哪一個 PR 的編號。
   const [asking, setAsking] = useState<number | null>(null);
   const [ack, setAck] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Record<number, Done>>({});
+  const merging = useRef<number | null>(null);
+  const group = `m:verify:${task.number}`;
+  const mergeKey = (n: number): string => `${task.number}:merge:${n}`;
+  const refresh = useRefreshTask();
+  // 跟桌面 Merge.tsx 同一段：送進佇列就先記下「已進佇列」，畫面不重抓。
+  const { stateOf, send } = useSend(
+    async (r) => {
+      const pullNumber = merging.current;
+      if (pullNumber === null) return;
+      const queued = r?.ok === true && r.queued === true;
+      const position = queued && r?.ok === true && typeof r.position === "number" ? r.position : null;
+      if (queued) markQueuedLocal(pullNumber, position);
+      setDone((d) => ({ ...d, [pullNumber]: { queued, position } }));
+      if (!queued) await refresh(task.number);
+    },
+    { task: task.number, actionKey: `${task.number}:merge`, label: "合併 PR", group },
+  );
   const pulls = task.pulls.filter((p) => p.state === "open");
   const mustRead = needsDiffRead(task);
   const reads = useDiffReads(task, mustRead);
   const accountable = needsAck(task);
   // 送出中與成功後，全部停用到畫面換掉。
-  const locked = pending || Object.keys(done).length > 0;
+  const locked = stateOf(`${task.number}:merge`) !== "idle" || Object.keys(done).length > 0;
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
   const annotate = annotateOf(task);
 
   const merge = async (pull: PullRequest): Promise<void> => {
     if (SHOWCASE || locked) return;
-    setError(null);
-    setAsking(null);
-    const r = await sendAction(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha }, { onPending: setPending });
-    if (!r.ok) {
-      setError(r.error);
-      return;
-    }
-    const position = r.queued === true && typeof r.position === "number" ? r.position : null;
-    setDone((d) => ({ ...d, [pull.number]: { queued: r.queued === true, position } }));
+    merging.current = pull.number;
+    await send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha }, {
+      actionKey: mergeKey(pull.number),
+      label: `合併 PR #${pull.number}`,
+      doneLabel: `已送出合併 PR #${pull.number}`,
+    });
   };
 
   return (
@@ -111,22 +125,25 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                 <Button
                   type="button"
                   disabled={locked || blockers.length > 0 || !readDone || annBlock !== null}
-                  onClick={() => {
-                    setAsking(pull.number);
-                    setError(null);
-                  }}
+                  onClick={() => setAsking(pull.number)}
                 >
                   合併 PR
                 </Button>
-                {asking === pull.number && !locked ? (
+                {asking === pull.number && result === undefined ? (
                   <div role="group" aria-label="確認合併">
                     <p>{CONFIRM_TEXT}</p>
                     {accountable ? (
                       <Checkbox label="我認帳" checked={ack} onChange={(e) => setAck(e.currentTarget.checked)} />
                     ) : null}
-                    <Button type="button" disabled={locked || (accountable && !ack)} onClick={() => void merge(pull)}>
-                      確定合併
-                    </Button>
+                    <ActionButton
+                      primary
+                      label="確定合併"
+                      doneLabel={`已送出合併 PR #${pull.number}`}
+                      actionKey={mergeKey(pull.number)}
+                      state={stateOf(mergeKey(pull.number))}
+                      disabled={locked || (accountable && !ack)}
+                      onClick={() => void merge(pull)}
+                    />
                     <Button type="button" variant="default" onClick={() => setAsking(null)}>
                       取消
                     </Button>
@@ -140,8 +157,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
           </article>
         );
       })}
-      <SendStatus pending={pending} error={error} />
-      <MobileStepBack task={task} disabled={locked} />
+      <MobileStepBack task={task} disabled={locked} group={group} />
     </section>
   );
 }
