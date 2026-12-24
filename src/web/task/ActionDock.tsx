@@ -40,6 +40,7 @@ export function DockStepBack({ task, onDone }: { task: Task; onDone?: () => void
         <Textarea aria-label="退回原因" label="退回原因" value={sb.reason} onChange={(e) => sb.setReason(e.currentTarget.value)} />
       )}
       <ActionButton
+        decide
         label={`退回${sb.count > 0 ? `（帶 ${sb.count} 個標註）` : ""}`}
         doneLabel="已退回"
         actionKey={`${task.number}:step-back`}

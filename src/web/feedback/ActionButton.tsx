@@ -21,7 +21,10 @@ export function ActionButton({
   icon,
   type = "button",
   disabled = false,
+  decide = false,
 }: {
+  /** 決定按鈕：跟待裁決頁「送出回答」一樣大（高 44px、寬至少 9em） */
+  decide?: boolean;
   /** 還沒按的時候放在字前面的圖示 */
   icon?: ReactNode;
   type?: "button" | "submit";
@@ -41,7 +44,7 @@ export function ActionButton({
   const text = state === "sent" ? SENT_TEXT : state === "ok" ? (doneLabel ?? "完成") : label;
   return (
     <Button
-      className={`${css.btn} ${primary ? css.pri : css.sec} ${done ? css.sent : ""} ${state === "locked" ? css.off : ""}`}
+      className={`${css.btn} ${primary ? css.pri : css.sec} ${done ? css.sent : ""} ${state === "locked" ? css.off : ""}${decide ? ` ${css.decide}` : ""}`}
       data-state={state}
       data-action-key={actionKey}
       type={type}

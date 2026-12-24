@@ -27,6 +27,13 @@
   border: 1px solid var(--mantine-color-gray-4);
 }
 
+/* 決定按鈕：跟待裁決頁「送出回答」一樣大。字比 9em 長就變寬，高度不變 */
+.decide {
+  min-height: 44px;
+  min-width: 9em;
+  flex: none;
+}
+
 /* 已送出、成功：綠底。蓋過 Mantine disabled 的灰 */
 .btn.sent,
 .btn.sent:disabled {
