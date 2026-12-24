@@ -23,6 +23,8 @@
       {"name": "重讀的間隔縮短", "how": "seed 模式，網址加 ?seed-poll-ms=2000", "from": "specs/pipeline-standing/"},
       {"name": "重讀變了、讀不到、變回來", "how": "seed 模式，網址加 ?seed-poll-ms=2000&seed-poll-script=change:change,fail,ok；沒有任務在等你用 change:clear", "from": "specs/pipeline-standing/"},
       {"name": "待決定：題目很長", "how": "seed 模式，開 #/task/9140，點它正在等的那一站。1905×940 的畫面：底部只有補充說明與三個按鈕，題目在中欄裡捲動", "from": "specs/dock-too-tall/"},
+      {"name": "decide-ci-red", "how": "seed 模式，開 #/task/9190。任務是待裁決，有 PR #9590 與紅的 CI，派工貼的提問有標題、副標、「工人說」、題目與選項、CI job 網址與行號，另有一輪實作站的執行紀錄；驗證站的證據貼過又被派工退回", "from": "specs/task-decide-page/"},
+      {"name": "decide-partial", "how": "seed 模式，開 #/task/9191。任務是待裁決，派工貼的提問認不出標題與副標，沒有 CI 網址，沒有 PR", "from": "specs/task-decide-page/"},
       {"name": "待派工變進行中", "how": "seed 模式，網址加 ?seed-poll-script=ok,ok,change:task-running-switch，開 #813 的任務頁（先看到待派工）。即時資料每 10 秒讀一次，第 3 次（約 20 秒後）起 #813 變進行中，右欄不重整就出現標「正在跑」的一輪，中欄換成那一輪。重新整理會回到待派工", "from": "specs/running-switch-live/"},
       {"name": "等了多久加速往前走", "how": "seed 模式，網址加 ?seed-speed=60", "from": "specs/pipeline-standing/"},
       {"name": "沒有任何重大的任務", "how": "seed 模式，網址加 ?seed-severity=no-major", "from": "specs/task-severity/"},
