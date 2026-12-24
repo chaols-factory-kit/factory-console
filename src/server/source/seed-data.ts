@@ -1,12 +1,13 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readJsonCached } from "../local/fs-cache.ts";
+import { listDirCached, readJsonCached } from "../local/fs-cache.ts";
 import type { ChangeRequest, RoundNote } from "../../shared/pull-detail.ts";
 import type { IssueRef, PullInfo, RawRelations, TimelineEvent } from "./types.ts";
 
 // 預覽資料（seed/）的任務、PR 與 PR 細節，只有這一個檔案知道它們放在哪裡。
 // 限制：seed-verify.mjs 直接 import 這個檔，所以只用 Node 內建模組與可抹除的 TypeScript 語法。
-// 第一塊：仍是舊的三個大檔。每一次呼叫重讀（檔沒變就走 fs-cache）。
+// 一筆一檔：seed/issues/、seed/pulls/、seed/pull-details/ 底下的 <編號>.json，照編號由小到大。
+// 每一次呼叫重讀（檔沒變就走 fs-cache）。
 
 export interface SeedIssue extends IssueRef {
   timeline: TimelineEvent[];
@@ -30,9 +31,9 @@ export interface SeedPullDetailEntry {
   round_notes?: RoundNote[];
 }
 
-const ISSUES_FILE = "issues.json";
-const PULLS_FILE = "pulls.json";
-const DETAILS_FILE = "pull-details.json";
+const ISSUES_DIR = "issues";
+const PULLS_DIR = "pulls";
+const DETAILS_DIR = "pull-details";
 
 function load<T>(path: string): T {
   try {
@@ -43,45 +44,63 @@ function load<T>(path: string): T {
   }
 }
 
-// 照編號由小到大。每一筆都要有整數 number、不能重複，錯了丟錯並指出是哪一個檔。
-function sortByNumber<T extends { number: number }>(items: readonly T[] | undefined, key: string, path: string): T[] {
-  if (!Array.isArray(items)) throw new Error(`seed 檔 ${path} 沒有 ${key} 陣列`);
-  const seen = new Set<number>();
-  for (const item of items) {
-    if (!Number.isInteger(item?.number)) throw new Error(`seed 檔 ${path} 有一筆沒有整數的 number`);
-    if (seen.has(item.number)) throw new Error(`seed 檔 ${path} 的 number ${item.number} 重複`);
-    seen.add(item.number);
+// 讀一個目錄裡每一個 <數字>.json，照編號由小到大。目錄不存在回空陣列。
+// 編號以檔內 number 為準：不是整數、或跟檔名不一致，丟錯並指出檔名。檔名不是 <數字>.json 的不讀。
+// 目錄簽名（每個檔的名稱、大小、修改時間）沒變就回上次解析好的，不逐檔再讀：一筆一檔之後，
+// 逐檔 stat 加解析每次呼叫約 30 毫秒，輪詢與測試都會被拖慢（design 第 8 節）。
+const parsed = new Map<string, { signature: string; items: unknown[] }>();
+
+function readDir<T extends { number: number }>(seedDir: string, dirName: string): T[] {
+  const dir = join(seedDir, dirName);
+  if (!existsSync(dir)) return [];
+  const listing = listDirCached(dir, { suffix: ".json" });
+  const hit = parsed.get(dir);
+  if (hit !== undefined && hit.signature === listing.signature) return [...(hit.items as T[])];
+  const out: T[] = [];
+  for (const name of listing.names) {
+    const m = /^(\d+)\.json$/.exec(name);
+    if (!m) continue;
+    const path = join(dir, name);
+    const item = load<T>(path);
+    if (!Number.isInteger(item?.number)) throw new Error(`seed 檔 ${path} 沒有整數的 number`);
+    if (item.number !== Number(m[1])) throw new Error(`seed 檔 ${path} 的 number ${item.number} 跟檔名不一致`);
+    out.push(item);
   }
-  return [...items].sort((a, b) => a.number - b.number);
+  out.sort((a, b) => a.number - b.number);
+  parsed.set(dir, { signature: listing.signature, items: out });
+  return [...out];
 }
 
 export function readSeedIssues(seedDir: string): SeedIssue[] {
-  const path = join(seedDir, ISSUES_FILE);
-  return sortByNumber(load<{ issues?: SeedIssue[] }>(path).issues, "issues", path);
+  return readDir<SeedIssue>(seedDir, ISSUES_DIR);
 }
 
 export function readSeedPulls(seedDir: string): SeedPull[] {
-  const path = join(seedDir, PULLS_FILE);
-  return sortByNumber(load<{ pulls?: SeedPull[] }>(path).pulls, "pulls", path);
+  return readDir<SeedPull>(seedDir, PULLS_DIR);
 }
 
 // 沒有那一筆（或沒有檔）回 undefined。
 export function readSeedPullDetail(seedDir: string, number: number): SeedPullDetailEntry | undefined {
-  const path = join(seedDir, DETAILS_FILE);
+  const path = join(seedDir, DETAILS_DIR, `${number}.json`);
   if (!existsSync(path)) return undefined;
-  return load<{ details?: Record<string, SeedPullDetailEntry> }>(path).details?.[String(number)];
+  return load<SeedPullDetailEntry>(path);
 }
 
-// 給測試用：把陣列寫成目前的位置。先刪掉原來的路徑再寫：原來是指回真 seed/ 的符號連結時，不會寫穿它。
-function write(path: string, body: unknown): void {
-  rmSync(path, { force: true });
-  writeFileSync(path, JSON.stringify(body, null, 2));
+// 給測試用：把陣列寫成一筆一檔。先清掉原來的目錄再寫：原來是指回真 seed/ 的符號連結時，不會寫穿它。
+function writeDir(seedDir: string, dirName: string, items: readonly unknown[]): void {
+  const dir = join(seedDir, dirName);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  for (const item of items) {
+    const n = (item as { number?: unknown })?.number;
+    writeFileSync(join(dir, `${n}.json`), JSON.stringify(item, null, 2));
+  }
 }
 
 export function writeSeedIssues(seedDir: string, issues: readonly unknown[]): void {
-  write(join(seedDir, ISSUES_FILE), { issues });
+  writeDir(seedDir, ISSUES_DIR, issues);
 }
 
 export function writeSeedPulls(seedDir: string, pulls: readonly unknown[]): void {
-  write(join(seedDir, PULLS_FILE), { pulls });
+  writeDir(seedDir, PULLS_DIR, pulls);
 }

@@ -731,7 +731,7 @@ describe("seed-verify", () => {
     }, 30_000);
 
     it("reveal 的編號不在 issues.json 就失敗並指出", async () => {
-      await failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, number: 99999 } : e)) }), `${NAME} 的 reveal #99999 不在 seed/issues.json 裡`, FILE);
+      await failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, number: 99999 } : e)) }), `${NAME} 的 reveal #99999 不在 seed/issues/ 裡`, FILE);
     });
 
     it("reveal 的任務套用前就在清單（沒有 hidden_until）就失敗並指出", async () => {

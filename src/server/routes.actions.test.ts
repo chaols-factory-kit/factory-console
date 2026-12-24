@@ -14,7 +14,7 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const seedDir = join(ROOT, "seed");
 const table = loadDispatchTable(ROOT);
 
-// 假 Octokit 讀到的標籤。照 seed/issues.json。
+// 假 Octokit 讀到的標籤。照 seed/issues/。
 const LABELS: Record<number, string[]> = {
   101: ["fac-triage", "fac-kind-feature"],
   102: ["fac-ready", "fac-kind-copy"],
