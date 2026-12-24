@@ -26,8 +26,8 @@ export interface IssueRef {
 }
 
 export type TimelineEvent =
-  | { type: "labeled" | "unlabeled"; label: string; at: string; actor: string }
-  | { type: "commented"; body: string; at: string; actor: string }
+  | { type: "labeled" | "unlabeled"; label: string; at: string; actor: string; id?: number }
+  | { type: "commented"; body: string; at: string; actor: string; id?: number }
   | { type: "cross-referenced"; pull_number: number; at: string }
   | { type: "closed" | "reopened"; at: string; actor: string };
 

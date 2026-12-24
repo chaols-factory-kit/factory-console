@@ -50,6 +50,8 @@ export interface LineContext {
   runningStations?: () => Map<number, Station>;
   // dispatch-waiting.json 的內容。每一次呼叫重讀（過 fs-cache）；沒給就是沒有理由。
   waitingRecords?: () => Record<number, WaitingRecord>;
+  // owner/repo。留言連結用。沒給就不產連結。
+  repo?: string;
 }
 
 // 預覽情境 ?seed-cache=<編號> 用的固定過去時間。只有 seed 模式才讀那個參數。
@@ -112,6 +114,7 @@ export function toTask(
     waiting_items: waitingItems,
     account: line.account,
     traces,
+    ...(line.repo !== undefined ? { repo: line.repo } : {}),
   });
   const place = derivePlace({
     task: issue,

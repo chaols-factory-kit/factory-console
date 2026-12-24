@@ -613,10 +613,22 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
         switch (e.event) {
           case "labeled":
           case "unlabeled":
-            out.push({ type: e.event, label: String(e.label?.name), at, actor: String(e.actor?.login ?? "") });
+            out.push({
+              type: e.event,
+              label: String(e.label?.name),
+              at,
+              actor: String(e.actor?.login ?? ""),
+              ...(typeof e.id === "number" ? { id: e.id } : {}),
+            });
             break;
           case "commented":
-            out.push({ type: "commented", body: e.body ?? "", at, actor: String(e.user?.login ?? e.actor?.login ?? "") });
+            out.push({
+              type: "commented",
+              body: e.body ?? "",
+              at,
+              actor: String(e.user?.login ?? e.actor?.login ?? ""),
+              ...(typeof e.id === "number" ? { id: e.id } : {}),
+            });
             break;
           case "cross-referenced":
             if (e.source?.issue?.pull_request !== undefined) {
