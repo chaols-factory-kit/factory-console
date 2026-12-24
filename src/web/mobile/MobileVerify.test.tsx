@@ -5,8 +5,10 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
+import { applyQueuedLocal } from "../actions/queuedLocal.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
 import { MobileVerify } from "./MobileVerify.tsx";
 
 beforeAll(() => {
@@ -65,7 +67,9 @@ async function mount(t: Task): Promise<HTMLElement> {
   await act(async () => {
     root.render(
       <Providers>
-        <MobileVerify task={t} repo="o/r" />
+        <WithFeed>
+          <MobileVerify task={t} repo="o/r" />
+        </WithFeed>
       </Providers>,
     );
   });
@@ -143,9 +147,29 @@ describe("MobileVerify", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]![0]).toBe("/api/pulls/11/merge");
     expect(JSON.parse((sent[0]![1] as RequestInit).body as string)).toEqual({ headSha: "sha11" });
-    expect(host.textContent).toContain("第 2 位");
+    expect(host.textContent).toContain("已送進合併佇列，第 2 位");
     expect(button(host, "合併 PR")!.disabled).toBe(true);
     expect(reload).not.toHaveBeenCalled();
+    // 跟桌面同一段：記下「已進佇列」，輪詢回來之前畫面先讀得到
+    const marked = applyQueuedLocal([task("fac-sev-normal", [pull(11)])]);
+    expect(marked[0]!.pulls[0]!.queue).toEqual({ position: 2, state: "QUEUED" });
+  });
+
+  it("按下去那一刻是「✓ 已送出」，沒有「送出中」，也沒有回待決定連結", async () => {
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", (url: string) =>
+      String(url).includes("evidence-index")
+        ? Promise.resolve(new Response(JSON.stringify({ files: [] })))
+        : new Promise<Response>((res) => (release = res)),
+    );
+    const host = await mount(task("fac-sev-normal", [pull(11)]));
+    await click(button(host, "合併 PR")!);
+    await click(button(host, "確定合併")!);
+    const sent = host.querySelector('button[data-state="sent"]') as HTMLButtonElement;
+    expect(sent.textContent).toContain("已送出");
+    expect(host.textContent).not.toContain("送出中");
+    expect(host.textContent).not.toContain("回待決定");
+    await act(async () => release(new Response(JSON.stringify({ ok: true }))));
   });
 
   it("important 沒勾「我認帳」時確定合併停用", async () => {

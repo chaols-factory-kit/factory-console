@@ -1,8 +1,10 @@
 import { Button, Textarea } from "@mantine/core";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
-import { SendStatus, useSend } from "../actions/common.tsx";
+import { useSend } from "../actions/common.tsx";
 import { useStepBackBody } from "../actions/useStepBackBody.ts";
+import { ActionButton } from "../feedback/ActionButton.tsx";
+import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { stepBackOf } from "./gateRules.ts";
 
 function whyNot(task: Task): string {
@@ -13,30 +15,37 @@ function whyNot(task: Task): string {
 }
 
 // 收起的退回區。按退回先出確認，確定才送。成功不整頁重讀。
-// disabled：同一個畫面別處在送出時，從外面停用。onBusy：把自己送出中的狀態報給外面。
+// disabled：同一個畫面別處在送出時，從外面停用。group：同一頁的按鈕共用的鎖，沒給就只鎖自己。
 export function MobileStepBack({
   task,
   disabled = false,
-  onBusy,
+  group,
 }: {
   task: Task;
   disabled?: boolean;
-  onBusy?: (busy: boolean) => void;
+  group?: string;
 }): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
   const target = stepBackOf(task);
   const sb = useStepBackBody(task, target?.from ?? null);
-  const { pending, error, send } = useSend(() => {
-    sb.clear();
-    setDone(true);
-  });
+  const refresh = useRefreshTask();
+  const { stateOf, send } = useSend(
+    () => {
+      sb.clear();
+      setDone(true);
+      return refresh(task.number);
+    },
+    {
+      task: task.number,
+      actionKey: `${task.number}:step-back`,
+      label: "退回上一站",
+      doneLabel: "已退回",
+      group: group ?? `m:step-back:${task.number}`,
+    },
+  );
   const [drawing, setDrawing] = useState(false);
   const [drawError, setDrawError] = useState<string | null>(null);
-  const busy = pending || drawing;
-  useEffect(() => {
-    onBusy?.(busy);
-  }, [onBusy, busy]);
   const go = async (t: { from: string; to: string }): Promise<void> => {
     setDrawError(null);
     setDrawing(true);
@@ -48,6 +57,7 @@ export function MobileStepBack({
     }
     await send(`/api/tasks/${task.number}/step-back`, p.data);
   };
+  const state = stateOf();
 
   return (
     <details className="m-step-back">
@@ -55,42 +65,42 @@ export function MobileStepBack({
       {target === null ? (
         <p>{whyNot(task)}</p>
       ) : done ? (
-        <p role="status">
-          已退回。 <a href="#/m">回待決定</a>
-        </p>
+        <p role="status">已退回。</p>
       ) : (
         <>
           {sb.withReason && (
             <Textarea aria-label="退回原因" label="退回原因" value={sb.reason} onChange={(e) => sb.setReason(e.currentTarget.value)} />
           )}
           {sb.state.hint !== null && <p role="alert">{sb.state.hint}</p>}
-          {confirming && !busy && !disabled ? (
+          {confirming && state === "idle" && !drawing && !disabled ? (
             <div role="group" aria-label="確認退回">
               <p>
                 會把這一筆從 {target.from} 退回 {target.to}
                 {sb.count > 0 ? `，帶 ${sb.count} 個標註` : ""}
               </p>
-              <Button
-                type="button"
+              <ActionButton
+                label="確定退回"
+                doneLabel="已退回"
+                actionKey={`${task.number}:step-back`}
+                state={state}
                 disabled={sb.state.disabled}
                 onClick={() => {
                   setConfirming(false);
                   void go(target);
                 }}
-              >
-                確定退回
-              </Button>
+              />
               <Button type="button" variant="default" onClick={() => setConfirming(false)}>
                 取消
               </Button>
             </div>
+          ) : state !== "idle" ? (
+            <ActionButton label={`退回到 ${target.to}`} doneLabel="已退回" actionKey={`${task.number}:step-back`} state={state} />
           ) : (
-            <Button type="button" variant="default" disabled={busy || disabled} onClick={() => setConfirming(true)}>
+            <Button type="button" variant="default" disabled={drawing || disabled} onClick={() => setConfirming(true)}>
               退回到 {target.to}
             </Button>
           )}
           {drawError !== null && <p role="alert">畫不出標示圖，沒有送出：{drawError}</p>}
-          <SendStatus pending={pending} error={error} />
         </>
       )}
     </details>

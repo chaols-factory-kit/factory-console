@@ -1,8 +1,10 @@
-import { Button, Textarea } from "@mantine/core";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Textarea } from "@mantine/core";
+import { useState, type ReactNode } from "react";
 import type { GateSettings, PullRequest, Task } from "../../shared/model.ts";
 import { riskCell } from "../actions/Review.tsx";
-import { SendStatus, useSend } from "../actions/common.tsx";
+import { useSend } from "../actions/common.tsx";
+import { ActionButton } from "../feedback/ActionButton.tsx";
+import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { reviewDoc, reviewDocs, reviewScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
@@ -82,27 +84,29 @@ function PullSection({
   pull,
   taskNumber,
   stale,
-  disabled,
-  mark,
+  group,
   repo,
   reads,
 }: {
   pull: PullRequest;
   taskNumber: number;
   stale: boolean;
-  disabled: boolean;
-  mark: (key: string, busy: boolean) => void;
+  group: string;
   repo: string;
   reads: PullReads | null;
 }): ReactNode {
   const [text, setText] = useState("");
   const [hint, setHint] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const { pending, error, send } = useSend(() => setSent(true));
-  const key = `comment:${pull.number}`;
-  useEffect(() => {
-    mark(key, pending);
-  }, [mark, key, pending]);
+  const refresh = useRefreshTask();
+  const actionKey = `${taskNumber}:review-comment:${pull.number}`;
+  const { stateOf, send } = useSend(
+    () => {
+      setSent(true);
+      return refresh(taskNumber);
+    },
+    { task: taskNumber, actionKey, label: `評論 PR #${pull.number}`, doneLabel: "評論已送出", group },
+  );
 
   const cell = riskCell(pull);
   const rest = riskRest(pull);
@@ -140,17 +144,12 @@ function PullSection({
       <details className="m-review-comment">
         <summary>評論</summary>
         {sent ? (
-          <p role="status">
-            評論已送出。 <a href="#/m">回待決定</a>
-          </p>
+          <p role="status">評論已送出。</p>
         ) : (
           <>
             <Textarea aria-label="評論" value={text} onChange={(e) => setText(e.currentTarget.value)} />
-            <Button type="button" disabled={pending || disabled} onClick={submit}>
-              送出評論
-            </Button>
+            <ActionButton label="送出評論" doneLabel="評論已送出" actionKey={actionKey} state={stateOf()} onClick={submit} />
             {hint !== null ? <p role="alert">{hint}</p> : null}
-            <SendStatus pending={pending} error={error} />
           </>
         )}
       </details>
@@ -175,14 +174,16 @@ export function MobileReview({
   const [loaded] = useState(() => [...task.status_labels]);
   const stale = !sameSet(loaded, task.status_labels);
   const [reviewed, setReviewed] = useState(false);
-  const [busy, setBusy] = useState<Record<string, boolean>>({});
-  const mark = useCallback((key: string, b: boolean): void => setBusy((p) => (p[key] === b ? p : { ...p, [key]: b })), []);
-  const markBack = useCallback((b: boolean): void => mark("step-back", b), [mark]);
-  const seenSend = useSend(() => setReviewed(true));
-  useEffect(() => {
-    mark("reviewed", seenSend.pending);
-  }, [mark, seenSend.pending]);
-  const anyBusy = Object.values(busy).some(Boolean);
+  const group = `m:review:${task.number}`;
+  const refresh = useRefreshTask();
+  const seenKey = `${task.number}:reviewed`;
+  const seenSend = useSend(
+    () => {
+      setReviewed(true);
+      return refresh(task.number);
+    },
+    { task: task.number, actionKey: seenKey, label: "標記看過了", doneLabel: "已標記看過了", group },
+  );
   const ann = useAnnotationSubmit(reviewScope(task.number), reviewDocs(task));
   const annBlock = approveBlock(ann.count, "看過了");
 
@@ -210,14 +211,16 @@ export function MobileReview({
       {pulls.length === 0 ? <p>沒有開著的 PR</p> : null}
       {canMark ? (
         reviewed ? (
-          <p role="status">
-            已標記看過了。 <a href="#/m">回待決定</a>
-          </p>
+          <p role="status">已標記看過了。</p>
         ) : (
           <div className="m-review-reviewed">
-            <Button
-              type="button"
-              disabled={anyBusy || notReady || annBlock !== null}
+            <ActionButton
+              primary
+              label="看過了"
+              doneLabel="已標記看過了"
+              actionKey={seenKey}
+              state={seenSend.stateOf()}
+              disabled={notReady || annBlock !== null}
               onClick={() => {
                 if (anyStale) {
                   setSeenHint("畫面已過期，請重新整理");
@@ -226,20 +229,17 @@ export function MobileReview({
                 setSeenHint(null);
                 void seenSend.send(`/api/tasks/${task.number}/reviewed`, { seen: loaded });
               }}
-            >
-              看過了
-            </Button>
+            />
             {waitText !== null ? <p className="m-review-wait">{waitText}</p> : null}
             {seenHint !== null ? <p role="alert">{seenHint}</p> : null}
             {annBlock !== null ? <p role="status">{annBlock}</p> : null}
-            <SendStatus pending={seenSend.pending} error={seenSend.error} />
           </div>
         )
       ) : null}
       {pulls.map((p) => (
-        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} disabled={anyBusy} mark={mark} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
+        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} group={group} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
       ))}
-      <MobileStepBack task={task} disabled={anyBusy} onBusy={markBack} />
+      <MobileStepBack task={task} group={group} />
     </div>
   );
 }

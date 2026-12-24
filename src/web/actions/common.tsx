@@ -24,8 +24,8 @@ export interface UseSendMeta extends SendMeta {
 export type DoneFn = (r?: EventResult) => void | Promise<void>;
 
 export function useSend(
-  onDone?: DoneFn,
-  meta?: UseSendMeta,
+  onDone: DoneFn | undefined,
+  meta: UseSendMeta,
   // 測試或呼叫端換掉送出的那一步。沒給就是 sendAction。
   transport?: (path: string, body: unknown) => Promise<EventResult>,
 ): {
@@ -56,12 +56,6 @@ export function useSend(
   const send = async (path: string, body: unknown, over?: Partial<UseSendMeta>): Promise<void> => {
     if (SHOWCASE) return;
     setError(null);
-    if (meta === undefined) {
-      const r = transport ? await transport(path, body) : await sendAction(path, body, { onPending: setPending });
-      if (r.ok) await (onDone ?? reloadPage)(r);
-      else setError(r.error);
-      return;
-    }
     const m: UseSendMeta = { ...meta, ...over };
     const id = feed.begin(m);
     lock.hold();
