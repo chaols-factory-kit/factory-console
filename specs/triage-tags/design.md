@@ -21,6 +21,7 @@
 | B. 中欄路線說明 | 解析工人寫的路線說明，把等級、類型、路線三格畫成標籤 |
 | C. 右欄與手機版 | 右欄、手機版任務頁的等級、類型改用 A |
 | D. 舊詞 | 控制台自己導出的「簡單」「複雜」換掉 |
+| E. 預覽情境 | 初始資料加路線說明留言，涵蓋所有的值；在 `contract.json` 登記情境。預覽現在沒有這一類情境，要先於 B、C 做 |
 
 ## 4. Architecture
 
@@ -55,6 +56,8 @@ B 在畫面上換字，不改留言原文。`Text` 元件照舊負責其他行�
 | `src/web/mobile/MobileTaskHead.tsx` | 改：等級、類型兩列改用 A | C |
 | `src/shared/task-stations.ts` | 改：「簡單任務，跳過」寫成「直接實作，跳過」 | D |
 | `src/server/line/derive.ts` | 改：三處的「簡單」「複雜」換成「直接實作」「先寫規格」的說法 | D |
+| `seed/issues/`（#2598 合併後的位置，一筆一檔） | 新增：加幾個新編號的任務檔，路線說明留言涵蓋四等級、四類型、三路線與認不得的值。#2598 還沒合併前，現在的檔是 `seed/issues.json`，不在這裡改 | E |
+| `.factory/contract.json` | 改：`preview.scenarios` 登記新情境 | E |
 
 ## 6. Components & Interfaces
 
@@ -158,7 +161,7 @@ flowchart LR
 
 ## 10. Integration & Migration Notes
 
-順序：A 先，B、C 接著（可並行），D 與它們無關可並行。D 改的字被現有測試引用，同一筆改測試。
+順序：E 先（B、C 要錄的畫面靠它），A 次之，B、C 接著（可並行），D 與它們無關可並行。D 改的字被現有測試引用，同一筆改測試。
 
 ## 11. Open Questions / Risks
 
