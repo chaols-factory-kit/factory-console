@@ -79,7 +79,7 @@ describe("writer 的介面", () => {
         "markReviewed",
         "mergePull",
         "postComment",
-        "removeStatusLabel",
+        "addRerunLabel",
         "setGateLabel",
         "submitReview",
         "swapKindLabel",
@@ -109,41 +109,85 @@ describe("writer 的介面", () => {
     expect(f.writes()).toHaveLength(0);
   });
 
-  it("removeStatusLabel：只送一個 DELETE，不貼任何標籤", async () => {
-    const f = fake({
-      "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-triage", "fac-kind-bug", "fac-sev-normal"]),
-      "DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}": () => ({}),
+  it("removeStatusLabel 已經不在 writer 裡", () => {
+    expect("removeStatusLabel" in writer).toBe(false);
+  });
+
+  describe("addRerunLabel", () => {
+    const ISSUE_GET = "GET /repos/{owner}/{repo}/issues/{issue_number}";
+    const LABELS_POST = "POST /repos/{owner}/{repo}/issues/{issue_number}/labels";
+    // 名稱故意不是 fac-gate-rerun，證明不是寫死的。
+    const gates = (doc: unknown = { rerun_label: "from-gates-json" }) => JSON.stringify(doc);
+
+    function rerunCtx(handlers: Record<string, Handler>, file: (() => Promise<{ content: string; sha: string }>) | null) {
+      const f = fake(handlers);
+      let reads = 0;
+      const rd = {
+        ...(file ? { readDefaultBranchFile: async () => { reads += 1; return file(); } } : {}),
+      } as unknown as ReadSource;
+      const ctx = createEventContext({ octokit: f.octokit, owner: "o", repo: "r", reader: rd, account: ACCOUNT });
+      return { ...f, ctx, reads: () => reads };
+    }
+    const ok = (text = gates()) => async () => ({ content: text, sha: "g" });
+    const base = (labels = ["fac-ready", "fac-kind-bug"], state = "open"): Record<string, Handler> => ({
+      [ISSUE_GET]: () => ({ state, labels: labels.map((name) => ({ name })) }),
+      [LABELS_POST]: () => ({}),
     });
-    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
-    expect(r).toEqual({ ok: true });
-    expect(f.writes()).toHaveLength(1);
-    expect(f.writes()[0]!.route).toBe("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}");
-    expect(f.writes()[0]!.params).toMatchObject({ issue_number: 7, name: "fac-triage" });
-  });
+    const SEEN = ["fac-ready"];
 
-  it("removeStatusLabel：狀態標籤跟畫面看到的不同，不送", async () => {
-    const f = fake({ "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-ready"]) });
-    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
-    expect(r).toEqual({ ok: false, error: STALE });
-    expect(f.writes()).toHaveLength(0);
-  });
-
-  it("removeStatusLabel：不是狀態標籤、或不在 seen 裡，不送也不讀", async () => {
-    const f = fake({});
-    expect((await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-kind-bug"], remove: "fac-kind-bug" })).ok).toBe(false);
-    expect((await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-ready"], remove: "fac-triage" })).ok).toBe(false);
-    expect(f.calls).toHaveLength(0);
-  });
-
-  it("removeStatusLabel：GitHub 失敗回失敗與狀態碼", async () => {
-    const f = fake({
-      "GET /repos/{owner}/{repo}/issues/{issue_number}": issueLabels(["fac-triage"]),
-      "DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}": () => {
-        throw Object.assign(new Error("GitHub 說不行"), { status: 422 });
-      },
+    it("貼的是 gates.json 的 rerun_label，只一次貼標籤，沒有撕標籤、沒有改內文", async () => {
+      const t = rerunCtx(base(), ok());
+      expect(await writer.addRerunLabel(t.ctx, { issue: 7, seen: SEEN })).toEqual({ ok: true });
+      expect(t.writes()).toHaveLength(1);
+      expect(t.writes()[0]!.route).toBe(LABELS_POST);
+      expect(t.writes()[0]!.params).toMatchObject({ issue_number: 7, labels: ["from-gates-json"] });
+      expect(t.reads()).toBe(1);
+      expect(t.calls.filter((c) => c.route === ISSUE_GET)).toHaveLength(1);
     });
-    const r = await writer.removeStatusLabel(ctxOf(f.octokit), { issue: 7, seen: ["fac-triage"], remove: "fac-triage" });
-    expect(r).toEqual({ ok: false, status: 422, error: "GitHub 說不行" });
+
+    it.each([
+      ["讀不到 gates.json", () => rerunCtx(base(), async () => { throw new Error("讀不到"); })],
+      ["來源不能讀預設分支的檔", () => rerunCtx(base(), null)],
+      ["不是合法的 JSON", () => rerunCtx(base(), ok("{"))],
+      ["沒有 rerun_label", () => rerunCtx(base(), ok(gates({ reviewed_label: "x" })))],
+      ["rerun_label 是空字串", () => rerunCtx(base(), ok(gates({ rerun_label: "" })))],
+      ["rerun_label 不是字串", () => rerunCtx(base(), ok(gates({ rerun_label: 3 })))],
+    ])("%s：失敗，沒有任何寫入", async (_n, mk) => {
+      const t = mk();
+      const r = await writer.addRerunLabel(t.ctx, { issue: 7, seen: SEEN });
+      expect(r.ok).toBe(false);
+      expect(t.writes()).toHaveLength(0);
+    });
+
+    it("已關掉：失敗，沒有寫入", async () => {
+      const t = rerunCtx(base(["fac-ready"], "closed"), ok());
+      const r = await writer.addRerunLabel(t.ctx, { issue: 7, seen: SEEN });
+      expect(r.ok).toBe(false);
+      expect((r as { error: string }).error).toContain("已經關掉");
+      expect(t.writes()).toHaveLength(0);
+    });
+
+    it("seen 過期：回 STALE，沒有寫入", async () => {
+      const t = rerunCtx(base(["fac-needs-decision"]), ok());
+      expect(await writer.addRerunLabel(t.ctx, { issue: 7, seen: SEEN })).toEqual({ ok: false, error: STALE });
+      expect(t.writes()).toHaveLength(0);
+    });
+
+    it("已經帶著 rerun 標籤：失敗，訊息寫已經按過，沒有寫入", async () => {
+      const t = rerunCtx(base(["fac-ready", "from-gates-json"]), ok());
+      const r = await writer.addRerunLabel(t.ctx, { issue: 7, seen: SEEN });
+      expect(r.ok).toBe(false);
+      expect((r as { error: string }).error).toContain("已經按過，等派工再派");
+      expect(t.writes()).toHaveLength(0);
+    });
+
+    it("GitHub 失敗：回失敗與狀態碼，不回成功", async () => {
+      const t = rerunCtx(
+        { ...base(), [LABELS_POST]: () => { throw Object.assign(new Error("GitHub 說不行"), { status: 422 }); } },
+        ok(),
+      );
+      expect(await writer.addRerunLabel(t.ctx, { issue: 7, seen: SEEN })).toEqual({ ok: false, status: 422, error: "GitHub 說不行" });
+    });
   });
 
   it("stripParkedLine：拿掉第一行與後面一個空行，其他內文不動", () => {

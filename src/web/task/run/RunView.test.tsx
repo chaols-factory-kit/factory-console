@@ -43,7 +43,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const call = (over: Partial<RunCall> = {}): RunCall => ({ name: "Bash", input: "ls", status: "ok", error: null, ...over });
+const call = (over: Partial<RunCall> = {}): RunCall => ({ name: "Bash", input: "ls", status: "ok", error: null, started_at_ms: null, duration_ms: null, ...over });
 const step = (calls: RunCall[]): RunStep => ({
   calls,
   tokens: { input: 1000, output: 200, cache_read: 30, cache_creation: 4 },

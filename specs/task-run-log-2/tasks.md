@@ -2,8 +2,8 @@
 
 順序：1 與 2 可並行 → 3（等 1）→ 4（等 1、2、3）→ 5（等 2、4）→ 6（等 4、5）。
 
-- [ ] 1. B1 server 時間
-- [ ] 1.1 `RunCall` 多帶開始時間與花多久
+- [x] 1. B1 server 時間
+- [x] 1.1 `RunCall` 多帶開始時間與花多久
   - `src/shared/run-record.ts` 的 `RunCall` 加 `started_at_ms`、`duration_ms`，兩個都是 `number | null`，必填
   - `src/server/runs/run-record.ts` 在 `build()` 既有的事件迴圈裡算：`tool_use` 的 `t` 乘 1000 四捨五入；`tool_result` 的 `t` 減 `tool_use` 的 `t`，下限 0；同一個 id 的第二個 `tool_result` 不覆寫；讀不到是 `null`
   - 全部 `RunCall` 的 fixture 補兩個欄位（以型別檢查找出）：`run-record.test.ts`、`RunView.test.tsx`、`RunCalls.test.tsx`、`callText.test.ts`、`RunRail.running.test.tsx`

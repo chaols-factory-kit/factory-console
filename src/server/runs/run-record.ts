@@ -53,6 +53,10 @@ function num(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
 }
 
+function finiteT(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
 function tokensOf(usage: unknown): StepTokens | null {
   if (usage === null || typeof usage !== "object") return null;
   const u = usage as Record<string, unknown>;
@@ -147,6 +151,8 @@ function build(events: Ev[], logFails: string[]): Built {
   let pending: RunCall[] = [];
   const byId = new Map<string, RunCall>();
   const failedCalls: RunCall[] = [];
+  const startT = new Map<RunCall, number | null>();
+  const ended = new Set<RunCall>();
 
   for (const ev of events) {
     switch (ev.type) {
@@ -159,14 +165,25 @@ function build(events: Ev[], logFails: string[]): Built {
           input: cleanText(inputText(ev.input), INPUT_MAX_CHARS),
           status: "pending",
           error: null,
+          started_at_ms: finiteT(ev.t) === null ? null : Math.round(finiteT(ev.t)! * 1000),
+          duration_ms: null,
         };
         pending.push(call);
-        if (typeof ev.id === "string") byId.set(ev.id, call);
+        if (typeof ev.id === "string") {
+          byId.set(ev.id, call);
+          startT.set(call, finiteT(ev.t));
+        }
         break;
       }
       case "tool_result": {
         const call = typeof ev.id === "string" ? byId.get(ev.id) : undefined;
         if (call === undefined) break;
+        if (!ended.has(call)) {
+          ended.add(call);
+          const t0 = startT.get(call) ?? null;
+          const t1 = finiteT(ev.t);
+          if (t0 !== null && t1 !== null) call.duration_ms = Math.max(0, Math.round((t1 - t0) * 1000));
+        }
         if (ev.is_error === true) {
           call.status = ev.denied === true ? "blocked" : "failed";
           failedCalls.push(call);

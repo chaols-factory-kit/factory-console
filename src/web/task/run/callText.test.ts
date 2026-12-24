@@ -8,6 +8,8 @@ function call(name: string, input: unknown): RunCall {
     input: typeof input === "string" ? input : JSON.stringify(input),
     status: "ok",
     error: null,
+    started_at_ms: null,
+    duration_ms: null,
   };
 }
 
