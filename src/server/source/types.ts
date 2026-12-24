@@ -73,6 +73,37 @@ export interface PullMemo {
   ): Promise<PullInfo>;
 }
 
+// CI 的一個 job。failed_step 只有紅的 job 才有：紅在哪一步的名字。
+export interface CiJob {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  started_at?: string;
+  completed_at?: string;
+  url: string;
+  failed_step?: string;
+}
+
+// CI 的一次執行（workflow run）。jobs 由 listCiJobs 另外讀，不在 listCiRuns 裡。
+export interface CiRun {
+  id: number;
+  workflow: string;
+  status: "queued" | "in_progress" | "completed";
+  conclusion: string | null;
+  at: string;
+  url: string;
+  head_sha: string;
+}
+
+// PR 的一個 commit。
+export interface PullCommit {
+  sha: string;
+  message: string;
+  at: string;
+  url: string;
+}
+
 export interface SpecFile {
   path: string; // 例：specs/console/design.md
   content: string;
@@ -197,6 +228,14 @@ export interface ReadSource {
   getQueueTrail(pull: number, runs?: Promise<MergeGroupRun[]>): Promise<QueueTrail>;
   // 合併組的執行清單，一頁。讀不到回空清單，不丟例外。不進快取。沒有這個方法的來源當作沒有執行清單。
   getMergeGroupRuns?(): Promise<MergeGroupRun[]>;
+  // 一個分支的 CI 執行清單，一次請求，新到舊。不含 job。不進快取（快取在 server/history/cache.ts）。只讀。
+  listCiRuns?(branch: string): Promise<CiRun[]>;
+  // 一次執行的 job。只讀。
+  listCiJobs?(runId: number): Promise<CiJob[]>;
+  // 一個 PR 的 commit 清單，一次請求，由舊到新。只讀。
+  listPullCommits?(pull: number): Promise<PullCommit[]>;
+  // 一個 job 的 log 全文。只有使用者展開失敗的 CI 才呼叫。只讀。
+  getJobLog?(jobId: number): Promise<string>;
   // 一個 PR 的說明、檔案清單、最新一則要求修改。三讀有一個失敗整個回 unreadable。不進快取。
   getPullDetail(pull: number): Promise<PullDetailResult>;
   // GitHub 最後一次回應（含失敗）給的額度。還沒有、或標頭缺或壞就是 undefined。seed 沒有。

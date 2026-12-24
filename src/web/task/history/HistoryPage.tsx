@@ -10,8 +10,8 @@ import { useTaskHistory, type HistoryState } from "./useTaskHistory.ts";
 
 type Filter = "all" | HistorySource;
 const FILTER_NAME: Record<Filter, string> = { all: "全部", ...SOURCE_NAME };
-// 畫面稿的順序：全部、狀態、執行、PR、決定、派工。
-const ORDER: Filter[] = ["all", "status", "run", "pr", "decision", "dispatch"];
+// 篩選的順序：全部、狀態、執行、PR、CI、決定、規格、上線。
+const ORDER: Filter[] = ["all", "status", "run", "pr", "ci", "decision", "spec", "ship"];
 
 const p2 = (n: number): string => String(n).padStart(2, "0");
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];

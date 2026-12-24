@@ -144,8 +144,16 @@
   background: #d9480f;
 }
 
-.dot[data-source="dispatch"] {
-  background: #8c959f;
+.dot[data-source="ci"] {
+  background: #0a7ea4;
+}
+
+.dot[data-source="spec"] {
+  background: #5f3dc4;
+}
+
+.dot[data-source="ship"] {
+  background: #2b8a3e;
 }
 
 .text {
