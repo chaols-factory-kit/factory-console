@@ -11,8 +11,8 @@
   - _Requirements: 8.1, 8.2_
   - _Boundary: 預覽情境_
 
-- [ ] 2. 提問來源與出處欄位
-- [ ] 2.1 留言與時間線事件帶 id 與連結
+- [x] 2. 提問來源與出處欄位
+- [x] 2.1 留言與時間線事件帶 id 與連結
   - `src/shared/model.ts` 的 `Comment` 加選填 `id`、`url`
   - `src/server/source/types.ts`、`github.ts` 的 `commented`、`labeled`、`unlabeled` 事件帶 `id`
   - `src/server/line/comments.ts` 留言帶 `id`、`url`（`https://github.com/<repo>/issues/<n>#issuecomment-<id>`）；舊資料沒有就缺值
@@ -20,13 +20,15 @@
   - 可觀察完成狀態：測試看得到留言有 `id` 與 `url`、舊資料缺值時不出錯；`/api/load` 的回應測試與 `mergeSlim.test.tsx` 照舊全過
   - _Requirements: 7.1, 5.1_
   - _Boundary: 提問來源與出處欄位_
-- [ ] 2.2 提問來源改抓派工那一則
+  - _偏離原計畫：`url` 在 `derive.ts` 產（要 owner/repo），所以 `LineContext` 與 `LineInput` 加選填 `repo`，只有 github 模式給；seed 模式只有 `id`、沒有 `url`。`/api/load` 的測試與 `mergeSlim.test.tsx` 不受影響，`id`、`url` 留在 `/api/load`。_
+- [x] 2.2 提問來源改抓派工那一則
   - `src/web/actions/decision.ts` 的 `pickSource`：挑站名註記是 `dispatch`、而且第一行之後有「要廠主決定」標題的最新一則；挑不到回 `null`
   - `src/web/task/stations/Implement.tsx` 只放實作站那一輪的結果，不放證據全文
   - `src/web/task/stations/verifySteps.ts`：任務曾經有證據、現在證據被退回（標籤回 `fac-ready`）時，左欄驗證寫「證據已收回」，不寫「待派工」
   - 可觀察完成狀態：測試看得到：證據留言比派工留言晚貼，仍挑派工那一則；沒有派工那一則回 `null`；有證據時「實作」那一步不出現證據全文；證據被退回時左欄驗證是「證據已收回」
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 1.6_
   - _Boundary: 提問來源與出處欄位_
+  - _偏離原計畫：「證據已收回」寫在左欄的 `src/web/task/steps.ts`，不是 `verifySteps.ts`（左欄的字從那裡來；`verifySteps.ts` 是中欄的步驟）。`Implement.tsx` 與 `implementSteps.ts` 本來就不取證據留言，沒有改程式，只補了測試。_
 
 - [ ] 3. 完整歷史讀出
 - [ ] 3.1 歷史形狀、併行與新來源的讀取

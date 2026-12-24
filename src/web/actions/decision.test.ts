@@ -10,7 +10,15 @@ import {
   parseQuestions,
 } from "./decision.js";
 
-type C = { body: string; from_account?: boolean };
+type C = { body: string; from_account?: boolean; at?: string; note?: string | null };
+
+const DISPATCH = "<!-- fac-station: dispatch -->";
+
+// 預設：有「要廠主決定」標題的留言補上派工的站名註記，跟真的派工留言一樣。note: null 不補。
+function noted(c: C): string {
+  if (c.note === null || c.body.startsWith("<!--") || !c.body.includes("要廠主決定")) return c.body;
+  return `${c.note ?? DISPATCH}\n${c.body}`;
+}
 
 function task(body: string, comments: C[]): Task {
   return {
@@ -19,8 +27,8 @@ function task(body: string, comments: C[]): Task {
       stations: [
         {
           comments: comments.map((c) => ({
-            body: c.body,
-            at: "2026-12-15T00:00:00Z",
+            body: noted(c),
+            at: c.at ?? "2026-12-15T00:00:00Z",
             station: null,
             presumed: false,
             impersonated: false,
@@ -86,12 +94,40 @@ describe("parseDecision", () => {
     expect(d.options[0].text).toBe("新的");
   });
 
-  it("找不到那一段：question 是 null，source 有值", () => {
-    const d = parseDecision(task("x", [{ body: "## 別的\n內容", from_account: true }]));
+  it("沒有派工那一則（沒有「要廠主決定」標題）：source 是 null", () => {
+    const d = parseDecision(task("x", [{ body: `${DISPATCH}\n## 別的\n內容`, from_account: true }]));
     expect(d.question).toBeNull();
-    expect(d.source).not.toBeNull();
+    expect(d.source).toBeNull();
     expect(d.options).toEqual([]);
     expect(d.recommended).toBeNull();
+  });
+
+  it("站名註記不是 dispatch、或沒有註記：不挑", () => {
+    const body = "## 要廠主決定\nA. 甲";
+    expect(parseDecision(task("x", [{ body, note: "<!-- fac-station: fac-verify -->" }])).source).toBeNull();
+    expect(parseDecision(task("x", [{ body, note: null }])).source).toBeNull();
+  });
+
+  it("證據留言比派工留言晚貼，仍挑派工那一則", () => {
+    const ask = "## 要廠主決定\nA. 派工的";
+    const evidence = "<!-- fac-station: fac-verify -->\n## 證據 — 驗證\n## 要廠主決定\nA. 證據裡的";
+    const d = parseDecision(
+      task("x", [
+        { body: ask, at: "2026-12-15T00:00:00Z" },
+        { body: evidence, at: "2026-12-16T00:00:00Z", note: null },
+      ]),
+    );
+    expect(d.options[0].text).toBe("派工的");
+  });
+
+  it("多則派工提問取最新一則", () => {
+    const d = parseDecision(
+      task("x", [
+        { body: "## 要廠主決定\nA. 舊", at: "2026-12-15T00:00:00Z" },
+        { body: "## 要廠主決定\nA. 新", at: "2026-12-16T00:00:00Z" },
+      ]),
+    );
+    expect(d.options[0].text).toBe("新");
   });
 
   it("沒有留言：source 是 null", () => {
@@ -119,15 +155,11 @@ describe("parseDecision", () => {
     expect(d.options).toEqual([]);
   });
 
-  it("優先取派工帳號最後一則；from_account 全缺值時退回最後一則", () => {
+  it("同一時間的兩則：取後面那一則", () => {
     const mine = "## 要廠主決定\nA. 派工的";
     const other = "## 要廠主決定\nA. 別人的";
-    const d1 = parseDecision(
-      task("x", [{ body: mine, from_account: true }, { body: other, from_account: false }]),
-    );
-    expect(d1.options[0].text).toBe("派工的");
-    const d2 = parseDecision(task("x", [{ body: mine }, { body: other }]));
-    expect(d2.options[0].text).toBe("別人的");
+    const d = parseDecision(task("x", [{ body: mine, from_account: true }, { body: other, from_account: false }]));
+    expect(d.options[0].text).toBe("別人的");
   });
 });
 
@@ -350,7 +382,7 @@ describe("latestQuestion、inlineQuestions、decisionQuestions", () => {
       body: "x",
       state: "open",
       status_labels: ["fac-needs-decision"],
-      line: { stations: [{ station: "分辨", comments: [{ body: `## 要廠主決定\n\n${TABLE}`, at: "2026-01-01T00:00:00Z" }] }] },
+      line: { stations: [{ station: "分辨", comments: [{ body: `${DISPATCH}\n## 要廠主決定\n\n${TABLE}`, at: "2026-01-01T00:00:00Z" }] }] },
     } as unknown as Task;
     const parsed = parseDecision(task);
     const qs = decisionQuestions(parsed);

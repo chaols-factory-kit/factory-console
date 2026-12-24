@@ -97,6 +97,9 @@ export interface Comment {
   impersonated: boolean;
   // 是設定的派工帳號寫的。舊資料沒有這格，當 false。
   from_account?: boolean;
+  // GitHub 留言的 id 與連結。舊資料沒有，就缺值，不猜。
+  id?: number;
+  url?: string;
 }
 
 export interface PathEdge {
