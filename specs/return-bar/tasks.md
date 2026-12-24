@@ -32,19 +32,21 @@
   - _Requirements: 1.4, 1.5, 2.1–2.7, 3.1–3.10, 4.1–4.6, 5.1–5.5, 6.1–6.3_
   - _Boundary: B2 ReturnBar 元件_
 
-- [ ] 3. B3 三站接上與貼底
-- [ ] 3.1 驗證、審查接上
+- [x] 3. B3 三站接上與貼底
+- [x] 3.1 驗證、審查接上
   - `ActionDock.tsx`（`DockStepBack`、`VerifyGateActions`、審查關卡那一段）、`stations/VerifyDecide.tsx`、`stations/ReviewDecide.tsx` 改用 `ReturnBar`，主要按鈕分別是「合併 PR #N」、「看過了」；送出用 `returnTargetOf` 的 `to`
   - `.merge-annotated`、`.decide-scope` 的說明字放在按鈕列上面一行，不放進貼底那排；`needsReviewed` 為假時只有「退回」一顆
   - 可觀察完成狀態：驗證頁平常只有「合併 PR #N」與「退回」兩顆；審查頁只有「看過了」與「退回」；按「退回」之後主要按鈕收起來、有原因欄；送出的請求 `to` 是 `fac-ready`
   - _Requirements: 1.1, 1.2, 2.1, 2.3, 2.4, 5.1, 7.1, 7.2_
   - _Boundary: B3 三站接上與貼底_
-- [ ] 3.2 規格頁接上，拿掉舊樣式
+  - _偏離原計畫：`ReturnBar` 的 `onSubmit` 多傳第二個參數（原因本身），驗證的退回要用它重新組帶標示圖的內容；另加選填的 `locked`，合併或看過了送出中時鎖住「退回」，維持原本同一排互鎖。新增 `useReturnSubmit`（送出退回）、`ReviewedNote`（看過了的說明字）、`Merge`／`Reviewed` 的 `withNote`，讓說明字能放到按鈕列上面。審查與驗證不再包 `.action-dock`，包了就貼不住底。_
+- [x] 3.2 規格頁接上，拿掉舊樣式
   - `stations/SpecBar.tsx` 的退回改用 `ReturnBar`，主要按鈕是「核准」，說明字寫「回到規格站」，送出仍走 `specs/<名稱>/return`
   - `src/web/styles.css` 拿掉三站不再用的 `.action-dock`、`.spec-bar` 那幾條，其餘不動。`mobile.css` 的 `.m-shell .spec-bar` 留著
   - 可觀察完成狀態：規格頁平常只有「核准」與「退回」，按「退回」後沒有「核准」，說明字是「送出後回到規格站，工人照這段話改。」；三站的按鈕列都貼底、上面有 1px 的線
   - _Requirements: 1.3, 2.8, 5.1, 5.2, 5.3, 5.4, 7.6_
   - _Boundary: B3 三站接上與貼底_
+  - _偏離原計畫：`.spec-bar` 沒有整條拿掉，留下一條只設 `--return-bar-inset` 與 `display: contents` 的外殼規則（手機版的 `.m-shell .spec-bar` 要靠這個 class 固定在底部），並加選填的 `--return-bar-inset-left` 讓規格頁在步驟裡的縮排碰到框。`mobile.css` 的規則只加了兩行變數。沒有來源任務的規格沒有「退回」，只畫「核准」，不貼底。_
 
 - [ ] 4. B4 手機版去向
 - [ ] 4.1 手機版退回目標與確認字句
