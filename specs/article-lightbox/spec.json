@@ -1,0 +1,22 @@
+{
+  "feature_name": "article-lightbox",
+  "issue": 2670,
+  "language": "zh-TW",
+  "created_at": "2026-12-24T07:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-24T06:45:51Z"
+}
