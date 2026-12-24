@@ -3,22 +3,22 @@
   "issue": 2634,
   "language": "zh-TW",
   "created_at": "2026-12-24T05:30:00Z",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
       "approved": true
     },
     "design": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true
     },
     "tasks": {
       "generated": false,
       "approved": false
     }
   },
-  "updated_at": "2026-12-24T05:12:03Z",
+  "updated_at": "2026-12-24T05:13:56Z",
   "preapproved": {
     "setting": "factory.json 的 dispatch.autopilot",
     "at": "2026-12-24T05:12:03Z",
