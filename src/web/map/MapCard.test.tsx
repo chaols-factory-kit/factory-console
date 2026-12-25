@@ -338,9 +338,9 @@ describe("MapCard 母任務在等子任務", () => {
   };
   const line = (el: HTMLElement): string => el.querySelector(".mc-block")!.textContent!.replace(/\s+/g, " ").trim();
 
-  it("children：寫「在等子任務」加編號，每個編號是連結，前面有狀態圖示", () => {
+  it("children：寫「等待子任務」加編號，每個編號是連結，前面有狀態圖示", () => {
     const el = render({ kind: "children", open: [child(10, "running"), child(11, "queued")], more: 0 });
-    expect(line(el)).toBe("在等子任務 #10 #11");
+    expect(line(el)).toBe("等待子任務 #10 #11");
     expect(el.querySelector(".mc-block")!.getAttribute("data-block")).toBe("children");
     const links = [...el.querySelectorAll("a.mc-blocker")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/task/10", "#/task/11"]);
@@ -357,7 +357,7 @@ describe("MapCard 母任務在等子任務", () => {
   it("children：停在待裁決的子任務旁邊不寫來源，只留圖示；連結的 title 仍寫狀態文字", () => {
     const el = render({ kind: "children", open: [child(11, "waiting")], more: 0 });
     expect(el.querySelector(".mc-owner")).toBeNull();
-    expect(line(el)).toBe("在等子任務 #11");
+    expect(line(el)).toBe("等待子任務 #11");
     expect(el.querySelector(".mc-block .state-icon")).not.toBeNull();
     expect(el.querySelector("a.mc-blocker")!.getAttribute("title")).toBe("#11 待決定");
   });
@@ -379,10 +379,10 @@ describe("MapCard 母任務在等子任務", () => {
     expect(el.querySelectorAll(".mc-block")).toHaveLength(1);
   });
 
-  it("spawning：寫「在等規格站補開子任務 N/M」，不寫「在等子任務」", () => {
+  it("spawning：寫「等待規格站補開子任務 N/M」，不寫「等待子任務」", () => {
     const el = render({ kind: "spawning", got: 2, blocks: 4 });
-    expect(line(el)).toBe("在等規格站補開子任務 2/4");
-    expect(line(el)).not.toContain("在等子任務");
+    expect(line(el)).toBe("等待規格站補開子任務 2/4");
+    expect(line(el)).not.toContain("等待子任務");
   });
 
   it("merging：寫「子任務都關了，等合併」", () => {

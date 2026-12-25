@@ -393,7 +393,7 @@ describe("分辨", () => {
     );
     expect(openTitles(host)).toEqual(["等待中"]);
     const body = host.querySelector('[data-part="scene-text"]')!;
-    expect(body.textContent).toBe("在等 #2602");
+    expect(body.textContent).toBe("等待 #2602");
     expect(body.querySelector("a")!.getAttribute("href")).toBe("#/task/2602");
   });
 
@@ -403,7 +403,7 @@ describe("分辨", () => {
         <Triage task={inStation()} />
       </WaitViewContext.Provider>,
     );
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("在等 #1、#2、#3，另 2 筆");
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("等待 #1、#2、#3，另 2 筆");
   });
 
   it("等子任務：context 給 children，步驟照舊叫待派工，寫在等子任務與編號", async () => {
@@ -414,7 +414,7 @@ describe("分辨", () => {
       </WaitViewContext.Provider>,
     );
     expect(openTitles(host)).toEqual(["待派工"]);
-    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("在等子任務 #2646、#2647");
+    expect(host.querySelector('[data-part="scene-text"]')!.textContent).toBe("等待子任務 #2646、#2647");
   });
 
   it("手機分辨站 waiting 情境：給 waiting 寫在等 #編號；沒有 context 寫短句", async () => {
@@ -424,7 +424,7 @@ describe("分辨", () => {
         <TriageScene task={t} />
       </WaitViewContext.Provider>,
     );
-    expect(withCtx.querySelector("[data-wait-body]")!.textContent).toBe("在等 #2602");
+    expect(withCtx.querySelector("[data-wait-body]")!.textContent).toBe("等待 #2602");
     expect(withCtx.querySelector("[data-wait-body] a")!.getAttribute("href")).toBe("#/task/2602");
     const plain = await mount(<TriageScene task={t} />);
     expect(plain.querySelector("[data-wait-body]")!.textContent).toBe("並行的位子滿了");
@@ -441,7 +441,7 @@ describe("分辨", () => {
       </WaitViewContext.Provider>,
     );
     expect(openTitles(host)).toEqual(["等待中"]);
-    expect(host.textContent).toContain("在等 #2602");
+    expect(host.textContent).toContain("等待 #2602");
   });
 
   const live = (tokens: unknown, calls: unknown[]) =>

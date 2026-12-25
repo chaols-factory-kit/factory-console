@@ -160,6 +160,8 @@ describe("sumTokens", () => {
 describe("waitReason", () => {
   it("代號對短句；不認得、沒有等待檔都是 null", () => {
     expect(waitReason(task({ waiting_note: { code: "slots-full", human: false, reason: "x" } }))).toBe("並行的位子滿了");
+    expect(waitReason(task({ waiting_note: { code: "blocked-by", human: false, reason: "x" } }))).toBe("等待 blocked-by 的任務合併");
+    expect(waitReason(task({ waiting_note: { code: "children", human: false, reason: "x" } }))).toBe("等待子任務");
     expect(waitReason(task({ waiting_note: { code: "no-such-code", human: false, reason: "x" } }))).toBeNull();
     expect(waitReason(task())).toBeNull();
   });
