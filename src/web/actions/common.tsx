@@ -6,6 +6,7 @@ import { SHOWCASE } from "../showcase/flag.ts";
 import type { ActionButtonState } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { useSendFeed, type SendMeta } from "../feedback/SendFeed.tsx";
+import { beginDecision, settleDecision, type Signature } from "./sentDecision.ts";
 import { useRowLock } from "../feedback/useRowLock.ts";
 
 // 沒給 meta 的舊呼叫端才用整頁重讀。給了 meta 的走單筆重抓（refreshTask）。
@@ -18,6 +19,10 @@ export const OK_HOLD_MS = 2000;
 // 第三個參數 meta 選填：給了，就登記進送出紀錄，並用 group 鎖住同一排；沒給，行為與以前相同。
 export interface UseSendMeta extends SendMeta {
   group?: string;
+  // 七種決定動作才設。看到才記進「已送出的決定」；沒設的行為不變。
+  decision?: boolean;
+  // 按下那一刻該筆的 place。decision 時用來判放手。沒給就記成 null。
+  seenAt?: Signature;
 }
 
 // 成功之後做的事。拿得到伺服器回的結果（例如合併回「已進佇列」）。
@@ -62,7 +67,10 @@ export function useSend(
     // 同一個同步的 tick 內就是已送出。
     setPending(true);
     setActive({ key: m.actionKey, phase: "sent" });
+    const decided = m.decision === true && m.task !== null ? m.task : null;
+    if (decided !== null) beginDecision(decided, m.seenAt ?? { box: null, since: null });
     const fail = (reason: string): void => {
+      if (decided !== null) settleDecision(decided, false);
       feed.settle(id, { ok: false, error: reason });
       setPending(false);
       setActive(null);
@@ -74,6 +82,7 @@ export function useSend(
         fail(r.error);
         return;
       }
+      if (decided !== null) settleDecision(decided, true);
       feed.settle(id, { ok: true });
       setPending(false);
       setActive({ key: m.actionKey, phase: "ok" });
