@@ -122,8 +122,27 @@ describe("StoppedScene：四種各畫一份，順序與畫面稿一致", () => {
       expect(host.querySelector(".decide-answer")).toBeNull();
       expect(host.querySelector("textarea")).toBeNull();
       expect(host.querySelector("[data-part=red-line]")).toBeNull();
-      // 唯一的按鈕是「最後的輸出」的收合開關
-      for (const b of host.querySelectorAll("button")) expect(b.closest("[data-part=stopped-output]")).not.toBeNull();
+      // 只有「最後的輸出」的收合開關與重新派工
+      for (const b of host.querySelectorAll("button")) {
+        expect(b.closest("[data-part=stopped-output]") !== null || b.closest("[data-part=rerun]") !== null).toBe(true);
+      }
+    });
+
+    it(`${kind}：要你做什麼後面有一顆重新派工，標籤沒有被動`, async () => {
+      const host = await mount(<StoppedScene task={task(kind)} kind={kind} now={NOW} history={loaded} />);
+      const btns = host.querySelectorAll("[data-part=rerun] button");
+      expect(btns.length).toBe(1);
+      expect(btns[0]!.textContent).toContain("重新派工");
+      const todo = host.querySelector("[data-part=stopped-todo]")!;
+      const rerun = host.querySelector("[data-part=rerun]")!;
+      expect(todo.compareDocumentPosition(rerun) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it(`${kind}：有工人在跑不畫按鈕`, async () => {
+      const t = task(kind);
+      (t as unknown as { place: { state: string } }).place.state = "running";
+      const host = await mount(<StoppedScene task={t} kind={kind} now={NOW} history={loaded} />);
+      expect(host.querySelector("[data-part=rerun]")).toBeNull();
     });
   }
 
