@@ -1,0 +1,70 @@
+{
+  "number": 9736,
+  "title": "範例：子任務沒有模式標籤、停在驗證關卡、有證據",
+  "body": "合成資料。gate-parent-loading：沒有模式標籤，主任務 #9735 帶 fac-gate-engineer。帶 fac-evidence、PR #9826 有證據。該在驗證關卡、待決定。",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-24T07:05:00Z",
+  "relations": {
+    "parent": 9735
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-24T07:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-24T07:15:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-24T07:15:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-24T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-24T08:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-24T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-24T08:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-24T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-24T10:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

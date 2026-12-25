@@ -364,6 +364,14 @@ export function registerReadRoutes(
       return c.json({ status: "no-credential", relations: {} });
     }
     if (source === "seed" && c.req.query("seed-fail") === "relations") return c.text("讀取失敗：預覽模擬的讀取失敗", 502);
+    // 預覽情境 seed-relations-slow=<毫秒>：只有 seed 模式才讀。整數夾在 0 到 5000，不是整數當沒有。
+    if (source === "seed") {
+      const slow = c.req.query("seed-relations-slow");
+      if (slow !== undefined && /^\d+$/.test(slow)) {
+        const ms = Math.min(5000, Number(slow));
+        if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+      }
+    }
     // ?numbers=：只讀指定的幾筆，不讀清單。去重、安全正整數、最多 200 個。
     const rawNumbers = c.req.query("numbers");
     if (rawNumbers !== undefined) {

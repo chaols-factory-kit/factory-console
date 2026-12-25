@@ -1,0 +1,49 @@
+{
+  "number": 9735,
+  "title": "範例：驗證關卡子任務的主任務（工程師模式）",
+  "body": "合成資料。gate-parent-loading：帶 fac-gate-engineer 的主任務，子任務 #9736 沒有自己的模式標籤，沿用它。預覽用 ?seed-relations-slow=4000 把關聯讀慢，看子任務的決定那一步在主任務還沒讀到時怎麼畫。",
+  "state": "open",
+  "labels": [
+    "fac-in-pr",
+    "fac-kind-feature",
+    "fac-gate-engineer"
+  ],
+  "created_at": "2026-12-24T07:00:00Z",
+  "relations": {
+    "sub_issues": [
+      9736
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-24T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-24T07:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-24T07:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-24T07:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-24T07:30:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
