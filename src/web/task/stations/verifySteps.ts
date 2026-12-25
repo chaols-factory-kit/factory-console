@@ -27,6 +27,8 @@ export interface VerifyStep {
   decision?: Decision;
   // 決定那一步：關卡設定不是停、沒有決定紀錄，寫「自動核准」。
   auto?: boolean;
+  // 決定那一步：主任務還沒讀到（loading）或讀不到（failed），關卡設定算不出來。不寫自動核准、不畫按鈕。
+  unknown?: "loading" | "failed";
   // 證據那一步：停在關卡等廠主，按鈕畫在這一步底部。
   awaiting?: boolean;
   // 時間。讀不到的 at 是 null、note 是 null。
@@ -66,6 +68,7 @@ export function verifySteps(
   rows: RunRow[],
   settings: GateSettings | null = null,
   parent: Pick<Task, "gate_labels"> | null = null,
+  parentGate: "known" | "loading" | "failed" = "known",
 ): VerifySteps {
   const pulls = task.pulls ?? [];
 
@@ -108,8 +111,14 @@ export function verifySteps(
   if (pending) spans.push({ from: lastEv?.t ?? Number.NEGATIVE_INFINITY, to: Number.POSITIVE_INFINITY, ev: null });
 
   const decisions = decisionsFor(task, "verify");
+  // 主任務還不知道：關卡設定算不出來，不算自動核准、不給等你決定。settings 讀不到照舊。
+  const unknownGate: "loading" | "failed" | null =
+    parentGate !== "known" && settings !== null && settings.status === "ok" ? parentGate : null;
   const gateAuto =
-    settings !== null && settings.status === "ok" && effective(task, settings, parent).cells[VERIFY_GATE] !== "stop";
+    unknownGate === null &&
+    settings !== null &&
+    settings.status === "ok" &&
+    effective(task, settings, parent).cells[VERIFY_GATE] !== "stop";
 
   const rounds: VerifyRound[] = spans.map((span, i) => {
     const n = i + 1;
@@ -178,7 +187,7 @@ export function verifySteps(
         const t = ms(d.at);
         return t !== null && t >= span.to && t < end;
       });
-      awaitingNow = isLast && task.place?.box === "驗證關卡" && !gateAuto;
+      awaitingNow = isLast && task.place?.box === "驗證關卡" && !gateAuto && unknownGate === null;
       decidedAt = decided === undefined ? null : ms(decided.at);
 
       push("證據", "done", {
@@ -197,6 +206,8 @@ export function verifySteps(
           });
         } else if (gateAuto) {
           push("決定", "done", { auto: true });
+        } else if (isLast && unknownGate !== null) {
+          push("決定", "current", { unknown: unknownGate });
         }
       }
     }
