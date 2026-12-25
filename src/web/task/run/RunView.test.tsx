@@ -84,6 +84,14 @@ async function show(result: RunRecordResult, run: number | "latest" = 3): Promis
   return host;
 }
 const ok = (r: RunRecord): RunRecordResult => ({ status: "ok", record: r });
+// 動作清單預設縮成一條。要看列就先點「展開動作」。
+async function expandCalls(host: HTMLElement): Promise<void> {
+  const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "展開動作");
+  if (btn === undefined) return;
+  await act(async () => {
+    btn.click();
+  });
+}
 
 describe("RunView", () => {
   it("成功：一份總覽有動作數、模型、token、約略費用，加上工人最後說", async () => {
@@ -113,11 +121,13 @@ describe("RunView", () => {
 
   it("失敗沒有訊息：寫沒有存錯誤訊息", async () => {
     const host = await show(ok(record({ steps: [step([call({ status: "failed", error: { kind: "not-saved" } })])] })));
+    await expandCalls(host);
     expect(host.textContent).toContain("沒有存錯誤訊息");
   });
 
   it("被擋與失敗分開", async () => {
     const host = await show(ok(record({ steps: [step([call({ status: "blocked" }), call({ status: "failed" })])] })));
+    await expandCalls(host);
     expect(host.querySelector('[data-status="blocked"]')?.textContent).toContain("被擋");
     expect(host.querySelector('[data-status="blocked"]')?.textContent).not.toContain("失敗");
     expect(host.querySelector('[data-status="failed"]')?.textContent).toContain("失敗");
@@ -161,19 +171,23 @@ describe("RunView", () => {
 
   it("沒有「只看失敗」", async () => {
     const host = await show(ok(record({ steps: [step([call({ name: "OkCall" }), call({ name: "BadCall", status: "failed" })])] })));
+    await expandCalls(host);
     expect(host.textContent).toContain("OkCall");
     expect(host.textContent).not.toContain("只看失敗");
   });
 
-  it("超過 12 個動作只畫最近 12 列，沒有內層捲動框", async () => {
+  it("120 個動作：縮著不畫列，展開全畫，沒有內層捲動框", async () => {
     const calls = Array.from({ length: 120 }, (_, i) => call({ name: `C${i}` }));
     const host = await show(ok(record({ steps: [step(calls)] })));
-    expect(host.querySelectorAll(".run-call").length).toBe(12);
+    expect(host.querySelectorAll(".run-call").length).toBe(0);
+    await expandCalls(host);
+    expect(host.querySelectorAll(".run-call").length).toBe(120);
     expect(host.querySelector(".run-calls-scroll")).toBeNull();
   });
 
   it("含 HTML 的內容當純文字", async () => {
     const host = await show(ok(record({ summary: "<img src=x onerror=alert(1)>", steps: [step([call({ input: "<b>x</b>" })])] })));
+    await expandCalls(host);
     await act(async () => {
       host.querySelector<HTMLElement>(".run-call-head")!.click();
     });

@@ -31,20 +31,21 @@
   - _Requirements: （無，4.5 規定的前置，供驗證站錄情境）_
   - _Boundary: B3 預覽情境_
 
-- [ ] 4. B4 動作清單
-- [ ] 4.1 `RunCalls` 重寫，含 `CallRow`、`CallFilter`、樣式、顏色對比
+- [x] 4. B4 動作清單
+- [x] 4.1 `RunCalls` 重寫，含 `CallRow`、`CallFilter`、樣式、顏色對比
   - 動手前讀 `docs/design/task-run-log-2/README.md` 與 `mock.html`；做不到或覺得不該照做就停下來問廠主（Requirement 9）
   - `RunCalls.tsx` 照 design 第 6 節 B4 的行為表：縮成一條、展開由舊到新上下各一條收起、不用 `<details>`、刪 `RUN_CALLS_LIMIT`、跑著或失敗縮著時留一列、篩選超過 12 個才出現、點「N 個失敗」展開並選失敗、一列的順序與沒有編號、紅底失敗與被擋、標色用 `data-warn`、點開多一行 `tokenLine`、手機只放開始時間、動詞、目標、花多久；開工前 grep `@media` 確認手機斷點
   - 新增 `CallRow.tsx`、`CallFilter.tsx`
   - `styles.css` 加新樣式與 `--warn-on-danger`，淺色的值量到與失敗紅底對比 4.5 以上
   - 暫時保留舊的工人最後說，由 B5 換掉
+  - _偏離原計畫：B4 讓各站預設縮成一條，`stations.test.tsx`、`Spec.live.test.tsx`、`StationRunningLog.test.tsx`、`RunView.test.tsx` 裡數列與找動作的測試會紅，所以這一筆先把它們改成先點「展開動作」再斷言；接線與預算測試的完整改寫仍是 B6_
   - 可觀察完成狀態：`RunCalls.test.tsx` 斷言預設縮成一條且沒有 `<details>`、沒有任何列；點開由舊到新、上下各一條收起、再點縮回；沒有「看前面」；12 個沒有篩選、13 個有；篩選數量與排序、沒有失敗不放「失敗」；點「N 個失敗」在 13 個以上時只看失敗；一列由左到右且沒有編號；慢與貴的格有 `data-warn`；點開一列有 token 行；跑著縮著時下面留進行中那一列且沒有費用；失敗輪縮著時留最後一列。對比測試讀 `styles.css` 算出深淺色疊在失敗紅底上都在 4.5 以上，低於就紅。測試的證據項目另寫在下面
   - 驗證站證據：用 #9701 的新版情境（慢的與貴的標色、疊在失敗紅底上）、55 個動作情境（縮起、展開、只看失敗）、11 個動作情境（沒有篩選）、#9704（還在跑），手機寬度一張，深淺色各一張，並與 `mock.html` 並排
   - _Requirements: 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 2.6, 2.7, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 5.2, 5.3, 6.1, 6.2, 8.6, 9.1_
   - _Boundary: B4 動作清單_
 
-- [ ] 5. B5 工人最後說
-- [ ] 5.1 `RunLastSaid` 放在動作下面
+- [x] 5. B5 工人最後說
+- [x] 5.1 `RunLastSaid` 放在動作下面
   - 新增 `RunLastSaid.tsx`：接 `record`，畫在動作下面；用 `Text`（動手時確認它吃 Markdown 字串）；套用 `splitFeedback`；拿掉左邊的線
   - `record.outcome` 是 `null`、`summary` 空、或去掉「工廠回饋」之後空，不畫
   - 刪掉 B4 暫時保留的舊工人最後說

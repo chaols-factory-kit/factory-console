@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 const call = (over: Partial<RunCall> = {}): RunCall => ({ name: "Bash", input: '{"command":"ls"}', status: "ok", error: null, started_at_ms: null, duration_ms: null, ...over });
-const step = (calls: RunCall[]): RunStep => ({ calls, tokens: null, cost_usd: null, cost_approx: true });
+const step = (calls: RunCall[], over: Partial<RunStep> = {}): RunStep => ({ calls, tokens: null, cost_usd: null, cost_approx: true, ...over });
 const record = (over: Partial<RunRecord> = {}): RunRecord => ({
   station: "實作",
   started_at: "2026-12-01T01:00:00Z",
@@ -62,85 +62,94 @@ const click = async (el: Element): Promise<void> => {
 };
 const rows = (h: HTMLElement): Element[] => [...h.querySelectorAll(".run-call")];
 const head = (row: Element): HTMLElement => row.querySelector<HTMLElement>(".run-call-head")!;
+const button = (h: HTMLElement, text: string | RegExp): HTMLElement =>
+  [...h.querySelectorAll<HTMLElement>("button")].find((b) => (typeof text === "string" ? b.textContent === text : text.test(b.textContent ?? "")))!;
+const buttons = (h: HTMLElement, text: string): HTMLElement[] => [...h.querySelectorAll<HTMLElement>("button")].filter((b) => b.textContent === text);
+const chips = (h: HTMLElement): string[] => [...h.querySelectorAll(".run-filter-chip")].map((c) => c.textContent ?? "");
 
-describe("RunCalls", () => {
-  it("失敗列預設展開並顯示錯誤文字", async () => {
-    const h = await render([step([call({ status: "failed", error: { kind: "text", text: "壞了 exit 1" } })])]);
-    expect(head(rows(h)[0]!).getAttribute("aria-expanded")).toBe("true");
-    expect(h.querySelector(".run-call-error")?.textContent).toBe("壞了 exit 1");
+// n 個動作：第 i 個動詞照 verbs 輪流，名字帶序號好看順序。
+const nCalls = (n: number, over: (i: number) => Partial<RunCall> = () => ({})): RunCall[] =>
+  Array.from({ length: n }, (_, i) => call({ name: i % 3 === 0 ? "Bash" : i % 3 === 1 ? "Read" : "Edit", input: JSON.stringify({ command: `c${i}`, file_path: `f${i}` }), ...over(i) }));
+
+describe("RunCalls 縮起與展開", () => {
+  it("預設縮成一條，沒有 details，沒有任何列", async () => {
+    const h = await render([step(nCalls(5))], record());
+    const open = button(h, "展開動作");
+    expect(open.getAttribute("aria-expanded")).toBe("false");
+    expect(h.querySelector("details")).toBeNull();
+    expect(rows(h)).toHaveLength(0);
   });
 
-  it("not-saved 寫沒有存錯誤訊息", async () => {
-    const h = await render([step([call({ status: "failed", error: { kind: "not-saved" } })])]);
-    expect(h.querySelector(".run-call-error")?.textContent).toBe("沒有存錯誤訊息");
-  });
-
-  it("被擋列寫被擋，data-status 與失敗不同", async () => {
-    const h = await render([step([call({ status: "blocked" }), call({ status: "failed" })])]);
-    const [blocked, failed] = rows(h);
-    expect(blocked!.textContent).toContain("被擋");
-    expect(blocked!.textContent).not.toContain("失敗");
-    expect(blocked!.getAttribute("data-status")).toBe("blocked");
-    expect(blocked!.getAttribute("data-status")).not.toBe(failed!.getAttribute("data-status"));
-  });
-
-  it("一列有編號、動詞、目標；成功列預設收合，點了切換 aria-expanded", async () => {
-    const h = await render([step([call({ name: "Read", input: '{"file_path":"CONTEXT.md"}' })])]);
-    const row = rows(h)[0]!;
-    expect(row.querySelector(".run-call-n")?.textContent).toBe("1");
-    expect(row.querySelector(".run-call-verb")?.textContent).toBe("讀");
-    expect(row.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
-    expect(head(row).getAttribute("aria-expanded")).toBe("false");
-    expect(row.querySelector(".run-call-input")).toBeNull();
-    await click(head(row));
-    expect(head(row).getAttribute("aria-expanded")).toBe("true");
-    expect(row.querySelector(".run-call-input")?.textContent).toBe('{"file_path":"CONTEXT.md"}');
-    await click(head(row));
-    expect(head(row).getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("失敗列可以收合", async () => {
-    const h = await render([step([call({ status: "failed", error: { kind: "text", text: "x" } })])]);
-    await click(head(rows(h)[0]!));
-    expect(head(rows(h)[0]!).getAttribute("aria-expanded")).toBe("false");
-  });
-
-  const many = (): RunStep[] => {
-    const calls = Array.from({ length: 26 }, (_, i) => call({ name: `C${i + 1}` }));
-    calls[2] = call({ name: "C3", status: "failed", error: { kind: "text", text: "第三個壞了" } });
-    return [step(calls.slice(0, 13)), step(calls.slice(13))];
-  };
-
-  it("26 個動作只畫最後 12 列，點看前面 14 個動作後全畫，編號不重編", async () => {
-    const h = await render(many(), record());
-    expect(rows(h)).toHaveLength(12);
-    expect(rows(h)[0]!.querySelector(".run-call-n")?.textContent).toBe("15");
-    const more = [...h.querySelectorAll("button")].find((b) => b.textContent === "看前面 14 個動作")!;
-    expect(more).toBeDefined();
-    await click(more);
+  it("點開由舊到新，上下各一條收起；再點縮回；沒有看前面", async () => {
+    const h = await render([step(nCalls(26))], record());
+    await click(button(h, "展開動作"));
     expect(rows(h)).toHaveLength(26);
-    expect(rows(h)[0]!.querySelector(".run-call-n")?.textContent).toBe("1");
-    expect(rows(h)[25]!.querySelector(".run-call-n")?.textContent).toBe("26");
+    expect(rows(h)[0]!.textContent).toContain("c0");
+    expect(rows(h)[25]!.textContent).toContain("f25");
+    expect(buttons(h, "收起動作")).toHaveLength(2);
     expect(h.textContent).not.toContain("看前面");
+    const section = h.querySelector(".run-calls")!;
+    const list = h.querySelector(".run-call-list")!;
+    const kids = [...section.children].filter((k) => !k.classList.contains("run-last-said"));
+    expect(kids.at(-1)?.textContent).toBe("收起動作");
+    expect(list.nextElementSibling?.textContent).toBe("收起動作");
+    // 上面那一條在列表之前，中間可以夾篩選。
+    expect(kids.filter((k) => k.textContent === "收起動作" && kids.indexOf(k) < kids.indexOf(list))).toHaveLength(1);
+    await click(buttons(h, "收起動作")[1]!);
+    expect(rows(h)).toHaveLength(0);
+    expect(button(h, "展開動作")).toBeDefined();
+  });
+});
+
+describe("RunCalls 篩選", () => {
+  it("12 個沒有篩選，13 個有", async () => {
+    const h12 = await render([step(nCalls(12))], record());
+    await click(button(h12, "展開動作"));
+    expect(h12.querySelector(".run-filter")).toBeNull();
+    document.body.innerHTML = "";
+    const h13 = await render([step(nCalls(13))], record());
+    expect(h13.querySelector(".run-filter")).toBeNull();
+    await click(button(h13, "展開動作"));
+    expect(h13.querySelector(".run-filter")).not.toBeNull();
   });
 
-  it("12 個以內沒有看前面", async () => {
-    const h = await render([step(Array.from({ length: 12 }, () => call()))]);
+  it("數量與排序：全部、失敗、動詞由多到少，同數量照先後；篩選後照樣由舊到新", async () => {
+    // 15 個：Bash 5（0,3,6,9,12）、Read 5（1,4,7,10,13）、Edit 5（2,5,8,11,14）；再讓 Edit 多一個。
+    const calls = nCalls(15, (i) => (i === 3 ? { status: "failed" as const } : {}));
+    calls.push(call({ name: "Edit", input: '{"file_path":"x"}' }));
+    const h = await render([step(calls)], record());
+    await click(button(h, "展開動作"));
+    expect(chips(h)).toEqual(["全部 16", "失敗 1", "改 6", "指令 5", "讀 5"]);
+    await click(button(h, "讀 5"));
+    expect(rows(h)).toHaveLength(5);
+    expect(rows(h)[0]!.textContent).toContain("f1");
+    expect(rows(h)[4]!.textContent).toContain("f13");
+    expect(buttons(h, "收起動作")).toHaveLength(2);
+  });
+
+  it("沒有失敗不放「失敗」", async () => {
+    const h = await render([step(nCalls(13))], record());
+    await click(button(h, "展開動作"));
+    expect(chips(h).some((c) => c.startsWith("失敗"))).toBe(false);
+  });
+
+  it("點「N 個失敗」：13 個以上展開並只看失敗", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const calls = nCalls(13, (i) => (i === 2 || i === 9 ? { status: "failed" as const } : {}));
+    const h = await render([step(calls)], record());
+    await click(h.querySelector<HTMLElement>(".run-failed-count")!);
+    expect(rows(h)).toHaveLength(2);
+    expect(rows(h).every((r) => r.getAttribute("data-status") === "failed")).toBe(true);
+    expect(h.querySelector(".run-filter-chip[aria-pressed=true]")?.textContent).toBe("失敗 2");
+  });
+
+  it("點「N 個失敗」：12 個以內只展開，不篩", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const calls = nCalls(12, (i) => (i === 2 ? { status: "failed" as const } : {}));
+    const h = await render([step(calls)], record());
+    await click(h.querySelector<HTMLElement>(".run-failed-count")!);
     expect(rows(h)).toHaveLength(12);
-    expect(h.textContent).not.toContain("看前面");
-  });
-
-  it("點總覽的失敗數：全部展開，對第一個失敗呼叫 scrollIntoView", async () => {
-    const spy = vi.fn();
-    Element.prototype.scrollIntoView = spy;
-    const h = await render(many(), record());
-    const btn = h.querySelector<HTMLElement>(".run-failed-count")!;
-    expect(btn.textContent).toBe("1 個失敗");
-    await click(btn);
-    expect(rows(h)).toHaveLength(26);
-    for (const r of rows(h)) expect(head(r).getAttribute("aria-expanded")).toBe("true");
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.contexts[0]).toBe(rows(h)[2]);
+    expect(h.querySelector(".run-filter")).toBeNull();
   });
 
   it("沒有失敗，總覽沒有失敗數按鈕", async () => {
@@ -148,33 +157,141 @@ describe("RunCalls", () => {
     expect(h.querySelector(".run-failed-count")).toBeNull();
     expect(h.querySelector(".run-overview-line")?.textContent).toContain("1 個動作");
   });
+});
 
-  it("沒有「只看失敗」", async () => {
-    const h = await render([step([call({ status: "failed" })])], record());
-    expect(h.textContent).not.toContain("只看失敗");
-    expect(h.querySelector("input[type=checkbox]")).toBeNull();
+describe("RunCalls 一列", () => {
+  const expandOne = async (c: RunCall, s: Partial<RunStep> = {}): Promise<{ h: HTMLElement; row: Element }> => {
+    const h = await render([step([c], s)], record());
+    await click(button(h, "展開動作"));
+    return { h, row: rows(h)[0]! };
+  };
+
+  it("由左到右：開始時間、動詞、目標、失敗、花多久、費用；沒有編號", async () => {
+    const t = new Date(2026, 11, 24, 14, 42, 14).getTime();
+    const { row } = await expandOne(
+      call({ name: "Read", input: '{"file_path":"CONTEXT.md"}', status: "failed", error: { kind: "text", text: "壞" }, started_at_ms: t, duration_ms: 68_000 }),
+      { cost_usd: 0.04 },
+    );
+    const cells = [...head(row).children].map((c) => c.className.split(" ")[0]);
+    expect(cells).toEqual(["run-call-time", "run-call-verb", "run-call-target", "run-call-mark", "run-call-dur", "run-call-cost"]);
+    expect(row.querySelector(".run-call-time")?.textContent).toBe("14:42:14");
+    expect(row.querySelector(".run-call-verb")?.textContent).toBe("讀");
+    expect(row.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
+    expect(row.querySelector(".run-call-mark")?.textContent).toContain("失敗");
+    expect(row.querySelector(".run-call-dur")?.textContent).toBe("1m8s");
+    expect(row.querySelector(".run-call-cost")?.textContent).toBe("~$0.04");
+    expect(row.querySelector(".run-call-n")).toBeNull();
   });
 
-  it("styles.css 的執行紀錄清單沒有固定高與 overflow", () => {
-    const css = readFileSync(join(process.cwd(), "src/web/styles.css"), "utf8");
-    expect(css).not.toContain(".run-calls-scroll");
-    // 清單本身與展開的內容：沒有固定高、不捲動。目標欄的截斷要 overflow: hidden，不在這裡查。
-    const blocks = [...css.matchAll(/(\.run-calls|\.run-call-list|\.run-call|\.run-call-body|\.run-call-input,\s*\.run-call-error)\s*\{([^}]*)\}/g)];
-    expect(blocks.length).toBeGreaterThanOrEqual(5);
-    for (const [, sel, body] of blocks) {
-      expect(body, sel).not.toMatch(/overflow\s*:\s*(auto|scroll)/);
-      expect(body, sel).not.toMatch(/(?<![-\w])(max-)?height\s*:/);
-    }
-    expect(css).toMatch(/\.run-call-target\s*\{[^}]*text-overflow:\s*ellipsis/);
-    expect(css).toMatch(/\.run-call-target\s*\{[^}]*white-space:\s*nowrap/);
+  it("慢與貴的格有 data-warn，一般的沒有", async () => {
+    const slow = await expandOne(call({ duration_ms: 60_000 }), { cost_usd: 0.06 });
+    expect(slow.row.querySelector(".run-call-dur")?.hasAttribute("data-warn")).toBe(true);
+    expect(slow.row.querySelector(".run-call-cost")?.hasAttribute("data-warn")).toBe(true);
+    document.body.innerHTML = "";
+    const fast = await expandOne(call({ duration_ms: 59_000 }), { cost_usd: 0.05 });
+    expect(fast.row.querySelector(".run-call-dur")?.hasAttribute("data-warn")).toBe(false);
+    expect(fast.row.querySelector(".run-call-cost")?.hasAttribute("data-warn")).toBe(false);
   });
 
-  it("最後一列 pending 寫進行中", async () => {
+  it("費用只在一次回應的第一列", async () => {
+    const h = await render([step([call(), call()], { cost_usd: 0.04 })], record());
+    await click(button(h, "展開動作"));
+    expect(rows(h)[0]!.querySelector(".run-call-cost")?.textContent).toBe("~$0.04");
+    expect(rows(h)[1]!.querySelector(".run-call-cost")?.textContent).toBe("");
+  });
+
+  it("成功列預設收合，點開多一行 token 行，再點縮回", async () => {
+    const { row } = await expandOne(call({ name: "Read", input: '{"file_path":"CONTEXT.md"}' }), {
+      tokens: { input: 7, output: 244, cache_read: 99999, cache_creation: 14_600 },
+      cost_usd: 0.04,
+    });
+    expect(head(row).getAttribute("aria-expanded")).toBe("false");
+    expect(row.querySelector(".run-call-tokens")).toBeNull();
+    await click(head(row));
+    expect(row.querySelector(".run-call-tokens")?.textContent).toContain("token +");
+    expect(row.querySelector(".run-call-tokens")?.textContent).toContain("~$0.04");
+    expect(row.querySelector(".run-call-input")?.textContent).toBe('{"file_path":"CONTEXT.md"}');
+    await click(head(row));
+    expect(head(row).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("token 讀不到就沒有那一行", async () => {
+    const { row } = await expandOne(call());
+    await click(head(row));
+    expect(row.querySelector(".run-call-tokens")).toBeNull();
+  });
+
+  it("失敗列預設展開並顯示錯誤文字，可以收合", async () => {
+    const { h, row } = await expandOne(call({ status: "failed", error: { kind: "text", text: "壞了 exit 1" } }));
+    expect(head(row).getAttribute("aria-expanded")).toBe("true");
+    expect(h.querySelector(".run-call-error")?.textContent).toBe("壞了 exit 1");
+    await click(head(row));
+    expect(head(rows(h)[0]!).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("not-saved 寫沒有存錯誤訊息", async () => {
+    const { h } = await expandOne(call({ status: "failed", error: { kind: "not-saved" } }));
+    expect(h.querySelector(".run-call-error")?.textContent).toBe("沒有存錯誤訊息");
+  });
+
+  it("被擋列寫被擋，data-status 與失敗不同", async () => {
+    const h = await render([step([call({ status: "blocked" }), call({ status: "failed" })])]);
+    await click(button(h, "展開動作"));
+    const [blocked, failed] = rows(h);
+    expect(blocked!.textContent).toContain("被擋");
+    expect(blocked!.textContent).not.toContain("失敗");
+    expect(blocked!.getAttribute("data-status")).not.toBe(failed!.getAttribute("data-status"));
+  });
+
+  it("內容當純文字", async () => {
+    const { h } = await expandOne(call({ status: "failed", input: "<b>x</b>", error: { kind: "text", text: "<i>e</i>" } }));
+    expect(h.querySelector(".run-call b")).toBeNull();
+    expect(h.querySelector(".run-call i")).toBeNull();
+    expect(h.querySelector(".run-call-input")?.textContent).toBe("<b>x</b>");
+  });
+});
+
+describe("RunCalls 縮著時留一列", () => {
+  it("跑著：下面留進行中那一列，沒有費用", async () => {
+    const h = await render(
+      [step([call(), call({ status: "pending" })], { cost_usd: 0.09 })],
+      record({ alive: "running", outcome: null }),
+    );
+    expect(rows(h)).toHaveLength(1);
+    expect(rows(h)[0]!.textContent).toContain("進行中");
+    expect(rows(h)[0]!.querySelector(".run-call-cost")?.textContent).toBe("");
+    expect(h.textContent).toContain("展開動作");
+  });
+
+  it("跑著而最後一個不是 pending：留最後一列", async () => {
+    const h = await render([step([call({ input: '{"command":"a"}' }), call({ input: '{"command":"b"}' })])], record({ alive: "running", outcome: null }));
+    expect(rows(h)).toHaveLength(1);
+    expect(rows(h)[0]!.textContent).toContain("b");
+  });
+
+  it("展開時不重複畫那一列", async () => {
     const h = await render([step([call(), call({ status: "pending" })])], record({ alive: "running", outcome: null }));
-    expect(rows(h)[1]!.textContent).toContain("進行中");
-    expect(rows(h)[0]!.textContent).not.toContain("進行中");
+    await click(button(h, "展開動作"));
+    expect(rows(h)).toHaveLength(2);
   });
 
+  it("失敗輪：留最後一列", async () => {
+    const h = await render(
+      [step([call(), call({ status: "failed", error: { kind: "text", text: "停在這" } })], { cost_usd: 0.04 })],
+      record({ outcome: "failure" }),
+    );
+    expect(rows(h)).toHaveLength(1);
+    expect(rows(h)[0]!.getAttribute("data-status")).toBe("failed");
+    expect(rows(h)[0]!.querySelector(".run-call-cost")?.textContent).toBe("");
+  });
+
+  it("做完而且成功：縮著沒有任何列", async () => {
+    const h = await render([step([call()])], record());
+    expect(rows(h)).toHaveLength(0);
+  });
+});
+
+describe("RunCalls 空與其他", () => {
   it("沒有動作而跑著：工人起來了，還沒有動作", async () => {
     const h = await render([], record({ alive: "running", outcome: null, summary: null }));
     expect(h.textContent).toContain("工人起來了，還沒有動作");
@@ -186,15 +303,14 @@ describe("RunCalls", () => {
     expect(h.textContent).toContain("這一輪沒有存動作");
   });
 
-  it("有帶 record 才畫工人最後說與總覽", async () => {
+  it("有帶 record 才畫總覽；工人最後說由 RunLastSaid 畫", async () => {
     const without = await render([step([call()])]);
     expect(without.textContent).not.toContain("工人最後說");
     expect(without.querySelector(".run-overview-line")).toBeNull();
     document.body.innerHTML = "";
     const h = await render([step([call()])], record());
-    expect(h.textContent).toContain("工人最後說");
-    expect(h.textContent).toContain("做完了");
     expect(h.querySelector(".run-overview-line")?.textContent).toContain("Sonnet 5.5");
+    expect(h.querySelector(".run-summary-text")).toBeNull();
   });
 
   it("跑著（outcome null）不畫工人最後說", async () => {
@@ -202,11 +318,64 @@ describe("RunCalls", () => {
     expect(h.textContent).not.toContain("工人最後說");
     expect(h.textContent).toContain("token 還在算");
   });
+});
 
-  it("內容當純文字", async () => {
-    const h = await render([step([call({ status: "failed", input: "<b>x</b>", error: { kind: "text", text: "<i>e</i>" } })])]);
-    expect(h.querySelector(".run-call b")).toBeNull();
-    expect(h.querySelector(".run-call i")).toBeNull();
-    expect(h.querySelector(".run-call-input")?.textContent).toBe("<b>x</b>");
+describe("styles.css", () => {
+  const css = readFileSync(join(process.cwd(), "src/web/styles.css"), "utf8");
+
+  it("執行紀錄清單沒有固定高與 overflow", () => {
+    expect(css).not.toContain(".run-calls-scroll");
+    const blocks = [...css.matchAll(/(\.run-calls|\.run-call-list|\.run-call|\.run-call-body|\.run-call-input,\s*\.run-call-error)\s*\{([^}]*)\}/g)];
+    expect(blocks.length).toBeGreaterThanOrEqual(5);
+    for (const [, sel, body] of blocks) {
+      expect(body, sel).not.toMatch(/overflow\s*:\s*(auto|scroll)/);
+      expect(body, sel).not.toMatch(/(?<![-\w])(max-)?height\s*:/);
+    }
+    expect(css).toMatch(/\.run-call-target\s*\{[^}]*text-overflow:\s*ellipsis/);
+    expect(css).toMatch(/\.run-call-target\s*\{[^}]*white-space:\s*nowrap/);
+  });
+
+  it("手機斷點把費用與失敗字拿掉", () => {
+    expect(css).toMatch(/@media \(max-width: 640px\)\s*\{\s*\.run-call-head\s*\{[^}]*\}\s*\.run-call-mark,\s*\.run-call-cost\s*\{\s*display:\s*none/);
+  });
+
+  it("手機的開始時間不折行，動詞欄每一列一樣寬", () => {
+    expect(css).toMatch(/\.run-call-time\s*\{[^}]*white-space:\s*nowrap/);
+    const mobile = css.match(/@media \(max-width: 640px\)\s*\{\s*\.run-call-head\s*\{([^}]*)\}/)![1]!;
+    expect(mobile).toMatch(/grid-template-columns:\s*[\d.]+ch\s+[\d.]+em\s+minmax/);
+  });
+
+  // 慢與貴的字疊在失敗紅底上，深淺色都要 4.5 以上。
+  const lum = (hex: string): number => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string): number => {
+    const [x, y] = [lum(a), lum(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const block = (start: RegExp): string => {
+    const m = start.exec(css);
+    expect(m, String(start)).not.toBeNull();
+    return css.slice(m!.index, css.indexOf("\n}", m!.index));
+  };
+  const get = (body: string, name: string): string => {
+    const m = new RegExp(`${name}:\\s*([^;]+);`).exec(body);
+    expect(m, name).not.toBeNull();
+    return m![1]!.trim();
+  };
+
+  it("--warn-on-danger 疊在失敗紅底上，淺色與深色都在 4.5 以上", () => {
+    const light = block(/^:root\s*\{/m);
+    const dark = block(/^:root\[data-mantine-color-scheme="dark"\]\s*\{/m);
+    const lightFg = get(light, "--warn-on-danger");
+    const darkWarn = get(dark, "--warn");
+    const darkFgRaw = get(dark, "--warn-on-danger");
+    const darkFg = darkFgRaw === "var(--warn)" ? darkWarn : darkFgRaw;
+    expect(ratio(lightFg, get(light, "--run-failed-bg"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(darkFg, get(dark, "--run-failed-bg"))).toBeGreaterThanOrEqual(4.5);
   });
 });
