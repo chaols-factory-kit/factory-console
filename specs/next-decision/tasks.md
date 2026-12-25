@@ -1,7 +1,7 @@
 # 實作任務 — next-decision
 
-- [ ] 1. A 下一筆算法
-- [ ] 1.1 純函式 `pickNext` 與單元測試
+- [x] 1. A 下一筆算法
+- [x] 1.1 純函式 `pickNext` 與單元測試
   - 新增 `src/shared/nextDecision.ts`：`pickNext(queue, ctx, skip)` 回 `{ next, remaining }`
   - 只留 `taskHandling(t, ctx) === "owner"`，去掉帶 `fac-wont-do` 的，去掉編號在 `skip` 裡的；不改 `handling.ts`
   - 順序沿用傳進來的 `queue`（已照 `compareWaiting` 排好），不再排序
