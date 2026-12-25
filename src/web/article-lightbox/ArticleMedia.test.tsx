@@ -3,6 +3,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
+import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { Text } from "../Text.tsx";
 
 const render = vi.hoisted(() => vi.fn());
@@ -69,6 +70,43 @@ const zooms = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HT
 const lb = (): HTMLElement | null => document.querySelector<HTMLElement>(".ul-lb");
 const page = (): string => lb()?.querySelector(".ul-lh span")?.textContent ?? "";
 const click = (el: Element): Promise<void> => act(async () => void el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+
+describe("AnnotatableText：分段文章共用一個登記簿", () => {
+  const parts = [
+    { kind: "text" as const, markdown: "![一](a.png)", from: 0 },
+    { kind: "text" as const, markdown: "![二](b.png)", from: 2 },
+    { kind: "text" as const, markdown: "![三](c.png)", from: 4 },
+  ];
+  const scope = { task: 7, station: "verify" };
+  const names = (): (string | null | undefined)[] => [...lb()!.querySelectorAll(".ul-side .ul-sb")].map((b) => b.lastElementChild?.textContent);
+
+  it("分成三段、每段一張圖：光箱是三項，順序照原文", async () => {
+    const host = await mount(
+      <AnnotatableText doc="d" markdown="![一](a.png)\n\n![二](b.png)\n\n![三](c.png)" scope={scope} textProps={{ pull: 7 }} mobile={false} parts={parts} />,
+    );
+    await click(zooms(host)[2]!);
+    await flush();
+    expect(page()).toBe("3 / 3");
+    expect(names()).toEqual(["a.png", "b.png", "c.png"]);
+  });
+
+  it("傳了 annotate 光箱可標註；沒傳就不能", async () => {
+    const md = "![一](a.png)";
+    const one = [{ kind: "text" as const, markdown: md, from: 0 }];
+    const a = await mount(<AnnotatableText doc="d" markdown={md} scope={scope} textProps={{ pull: 7, annotate: { task: 7 } }} mobile={false} parts={one} />);
+    await click(zooms(a)[0]!);
+    await flush();
+    expect(document.querySelector(".ul-lb.an")).not.toBeNull();
+    await click([...lb()!.querySelectorAll("button")].find((b) => b.textContent === "關閉")!);
+    await flush();
+    document.body.innerHTML = "";
+    const b = await mount(<AnnotatableText doc="d" markdown={md} scope={scope} textProps={{ pull: 7 }} mobile={false} parts={one} />);
+    await click(zooms(b)[0]!);
+    await flush();
+    expect(lb()).not.toBeNull();
+    expect(document.querySelector(".ul-lb.an")).toBeNull();
+  });
+});
 
 describe("Text：放大按鈕", () => {
   it("三張圖、一支影片、一張流程圖，每一個都有「放大」按鈕", async () => {

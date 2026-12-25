@@ -46,8 +46,8 @@
   - _Requirements: 1.1, 1.3, 1.4, 1.5, 2.2, 3.2, 3.4, 6.1, 6.2, 8.1, 8.2, 8.3_
   - _Boundary: B4 文章登記與放大按鈕_
 
-- [ ] 5. B5 各處接上
-- [ ] 5.1 分段文章共用登記簿，驗證站文章傳標註參數
+- [x] 5. B5 各處接上
+- [x] 5.1 分段文章共用登記簿，驗證站文章傳標註參數
   - 改 `src/web/article-annotate/AnnotatableText.tsx`：最外層提供一個登記簿
   - 改 `src/web/task/stations/Verify.tsx` 與 `src/web/mobile/MobileVerify.tsx`：畫證據文章的 `Text` 傳 `annotate={annotateOf(task)}`
   - 可觀察完成狀態：測試斷言：`AnnotatableText` 分成三段、每段一張圖時，光箱是三項、順序照原文；任務帶 `fac-evidence` 時，從證據文章點開的截圖有「加標註」，沒帶時沒有；任務內文、各站文章、留言、規格頁的文件（各抽一個呼叫端）點圖都開光箱
