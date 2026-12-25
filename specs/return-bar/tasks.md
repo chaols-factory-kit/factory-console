@@ -57,8 +57,8 @@
   - _Requirements: 7.4, 7.5_
   - _Boundary: B4 手機版去向_
 
-- [ ] 5. B5 初始資料與情境
-- [ ] 5.1 一筆長內文的驗證任務
+- [x] 5. B5 初始資料與情境
+- [x] 5.1 一筆長內文的驗證任務
   - 等 #2598 做完，資料寫到它搬完之後的位置（以 #2598 的規格為準），不往舊的 `seed/issues.json`、`seed/pulls.json`、`seed/pull-details.json` 加
   - 加一筆帶 `fac-evidence` 的任務、它的 PR 與證據，內文與風險說明長到按鈕列貼底時會蓋住後面的字，讓「合併 PR #N」出得來
   - `.factory/contract.json` 的 `preview.scenarios` 登記一條：`name`、`how`（開哪個網址、捲到哪裡）、`from`
