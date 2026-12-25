@@ -1,0 +1,9 @@
+{"type":"init","model":"claude-sonnet-demo"}
+{"type":"tool_use","id":"t1","t":1796380200,"name":"Read","input":{"file_path":".factory/security.md"}}
+{"type":"tool_result","id":"t1","t":1796380202}
+{"type":"tool_use","id":"t2","t":1796380210,"name":"Bash","input":{"command":"gh pr view --json mergedAt"}}
+{"type":"tool_result","id":"t2","t":1796380212}
+{"type":"tool_use","id":"t3","t":1796380220,"name":"Bash","input":{"command":"gh workflow run deploy"}}
+{"type":"tool_result","id":"t3","t":1796380222,"is_error":true}
+{"type":"turn","usage":{"input_tokens":2400,"output_tokens":300,"cache_read_input_tokens":7000,"cache_creation_input_tokens":500}}
+{"type":"result","subtype":"error_during_execution","is_error":true,"result":"範例：觸發不了部署，停下來了。","total_cost_usd":0.06,"duration_ms":40000,"usage":{"input_tokens":2400,"output_tokens":300,"cache_read_input_tokens":7000,"cache_creation_input_tokens":500}}

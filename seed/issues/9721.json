@@ -1,0 +1,43 @@
+{
+  "number": 9721,
+  "title": "範例：實作站做完一輪，55 個動作含 4 個失敗",
+  "body": "合成資料。task-run-log-2：超過 12 個動作才有篩選。多種動詞，其中一筆 Write 的輸入是被截斷的半截 JSON。",
+  "state": "open",
+  "labels": [
+    "fac-in-pr",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T10:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T10:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T10:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T11:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

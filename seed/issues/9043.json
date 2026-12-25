@@ -1,0 +1,22 @@
+{
+  "number": 9043,
+  "title": "範例：T3 的子任務（重大）",
+  "body": "合成資料。有父任務 #9042，帶重大的格。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature",
+    "fac-sev-major"
+  ],
+  "created_at": "2026-10-01T09:30:00Z",
+  "closed_at": "2026-10-21T11:00:00Z",
+  "relations": {
+    "parent": 9042
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-21T11:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

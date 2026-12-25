@@ -1,0 +1,67 @@
+{
+  "number": 2473,
+  "title": "範例：驗證站有兩輪",
+  "body": "合成資料。task-verify-stepper：驗證站走過兩輪（兩份證據）。第 1 輪被派工退回，第 2 輪由 autopilot 排進合併佇列。",
+  "state": "open",
+  "labels": [
+    "fac-review-clean",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-06T07:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-06T07:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T07:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-06T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-06T08:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-06T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-06T08:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工：autopilot 退回實作：第一輪證據的匯出按鈕沒有反應。\n\n| | |\n|---|---|\n| 原因 | 證據顯示按鈕沒有下載檔案 |",
+      "at": "2026-12-06T09:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工：autopilot 把 PR #9821 排進合併佇列。\n\n| | |\n|---|---|\n| 證據 | 第二輪兩次操作結果一致 |",
+      "at": "2026-12-06T11:40:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

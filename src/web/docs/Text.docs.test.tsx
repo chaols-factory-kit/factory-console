@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Text } from "../Text.tsx";
-import { TITLE_MAP } from "./titles.ts";
+import { TITLE_MAP, displayNote, tocOf } from "./titles.ts";
 
 const mm = vi.hoisted(() => ({
   loads: 0,
@@ -125,6 +125,33 @@ describe("Text spec：標題與編號", () => {
       expect(html(`## ${en}\n`, false)).toContain(en.replace("&", "&amp;"));
     });
   }
+  it("有編號的標題：編號留著，字換成中文", () => {
+    expect(html("## 1. Overview\n", true)).toContain(">1. 概述</h2>");
+    expect(html("## 2. Boundary Commitments\n", true)).toContain(">2. 分成哪幾部分</h2>");
+    expect(html("## 1. Overview\n", false)).toContain("1. Overview");
+  });
+  it("有編號而對照表沒有的標題照原樣", () => {
+    expect(html("### 6.1 A. rerun 路由（Full Block）\n", true)).toContain("6.1 A. rerun 路由（Full Block）");
+  });
+  it("目錄與標題一致", () => {
+    const toc = tocOf("## 1. Overview\n", true);
+    expect(toc[0]!.text).toBe("1. 概述");
+    expect(html("## 1. Overview\n", true)).toContain(`id="${toc[0]!.id}"`);
+  });
+  it("任務標記：Requirements、Boundary 換成中文，值不變", () => {
+    expect(displayNote("_Requirements: 1.1, 2.3_")).toBe("對應需求：1.1, 2.3");
+    expect(displayNote("_Boundary: Web UI_")).toBe("屬於哪一部分：Web UI");
+    expect(displayNote("細節一")).toBe("細節一");
+  });
+  it("任務頁內容：子項底下的 Requirements、Boundary 換成中文，值不變", () => {
+    const md = "- [ ] 1. 做事\n  - [ ] 1.1 子項\n    - 細節\n    - _Requirements: 1.1, 2.3_\n    - _Boundary: Web UI_\n";
+    const out = html(md, true);
+    expect(out).toContain("對應需求：1.1, 2.3");
+    expect(out).toContain("屬於哪一部分：Web UI");
+    expect(out).not.toContain("Requirements:");
+    expect(out).not.toContain("Boundary:");
+    expect(html(md, false)).toContain("Requirements: 1.1, 2.3");
+  });
   it("Requirement N: 標題 → 需求 N：標題", () => {
     expect(html("### Requirement 10: 文件怎麼顯示\n", true)).toContain("需求 10：文件怎麼顯示</h3>");
   });

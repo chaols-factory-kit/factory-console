@@ -1,0 +1,50 @@
+/* 依 docs/design/return-bar/mock.html。貼底、上面 1px 的線、左右碰到中欄的框。
+   左右負外距抵銷中欄框的內距（跟舊的 .spec-bar 同一個做法），padding 補回去。 */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+  margin: 0 calc(-1 * var(--return-bar-inset, 16px)) calc(-1 * var(--return-bar-inset, 16px)) calc(-1 * var(--return-bar-inset-left, var(--return-bar-inset, 16px)));
+  padding: 12px var(--return-bar-inset, 16px) 12px var(--return-bar-inset-left, var(--return-bar-inset, 16px));
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hint {
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+}
+
+/* 沒有框，寬度照字 */
+.text {
+  min-width: 0;
+  flex: none;
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.error {
+  color: var(--mantine-color-red-8);
+  font-size: 14px;
+  margin-top: 8px;
+}

@@ -1,0 +1,10 @@
+{
+  "body": "",
+  "files": [
+    {
+      "path": "src/web/list/Pager.tsx",
+      "additions": 12,
+      "deletions": 4
+    }
+  ]
+}

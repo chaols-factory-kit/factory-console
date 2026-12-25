@@ -1,61 +1,61 @@
 {"type":"init","model":"claude-sonnet-demo"}
-{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"CONTEXT.md"}}
-{"type":"tool_result","id":"t1"}
-{"type":"tool_use","id":"t2","name":"Read","input":{"file_path":"specs/demo/tasks.md"}}
-{"type":"tool_result","id":"t2"}
-{"type":"tool_use","id":"t3","name":"Grep","input":{"pattern":"RunCalls","path":"src/web"}}
-{"type":"tool_result","id":"t3"}
+{"type":"tool_use","id":"t1","t":1796378400,"name":"Read","input":{"file_path":"CONTEXT.md"}}
+{"type":"tool_result","id":"t1","t":1796378402}
+{"type":"tool_use","id":"t2","t":1796378412,"name":"Read","input":{"file_path":"specs/demo/tasks.md"}}
+{"type":"tool_result","id":"t2","t":1796378414}
+{"type":"tool_use","id":"t3","t":1796378424,"name":"Grep","input":{"pattern":"RunCalls","path":"src/web"}}
+{"type":"tool_result","id":"t3","t":1796378426}
 {"type":"turn","usage":{"input_tokens":3200,"output_tokens":400,"cache_read_input_tokens":12000,"cache_creation_input_tokens":900}}
-{"type":"tool_use","id":"t4","name":"Read","input":{"file_path":"src/web/demo/a01.ts"}}
-{"type":"tool_result","id":"t4"}
-{"type":"tool_use","id":"t5","name":"Read","input":{"file_path":"src/web/demo/a02.ts"}}
-{"type":"tool_result","id":"t5"}
-{"type":"tool_use","id":"t6","name":"Read","input":{"file_path":"src/web/demo/a03.ts"}}
-{"type":"tool_result","id":"t6"}
-{"type":"tool_use","id":"t7","name":"Edit","input":{"file_path":"src/web/demo/a01.test.ts"}}
-{"type":"tool_result","id":"t7"}
+{"type":"tool_use","id":"t4","t":1796378436,"name":"Read","input":{"file_path":"src/web/demo/a01.ts"}}
+{"type":"tool_result","id":"t4","t":1796378438}
+{"type":"tool_use","id":"t5","t":1796378448,"name":"Read","input":{"file_path":"src/web/demo/a02.ts"}}
+{"type":"tool_result","id":"t5","t":1796378450}
+{"type":"tool_use","id":"t6","t":1796378460,"name":"Read","input":{"file_path":"src/web/demo/a03.ts"}}
+{"type":"tool_result","id":"t6","t":1796378462}
+{"type":"tool_use","id":"t7","t":1796378472,"name":"Edit","input":{"file_path":"src/web/demo/a01.test.ts"}}
+{"type":"tool_result","id":"t7","t":1796378474}
 {"type":"turn","usage":{"input_tokens":2800,"output_tokens":700,"cache_read_input_tokens":18000,"cache_creation_input_tokens":600}}
-{"type":"tool_use","id":"t8","name":"Bash","input":{"command":"npm test"}}
-{"type":"tool_result","id":"t8"}
-{"type":"tool_use","id":"t9","name":"Edit","input":{"file_path":"src/web/demo/a01.ts"}}
-{"type":"tool_result","id":"t9"}
-{"type":"tool_use","id":"t10","name":"Edit","input":{"file_path":"src/web/demo/a02.ts"}}
-{"type":"tool_result","id":"t10"}
-{"type":"tool_use","id":"t11","name":"Read","input":{"file_path":"src/web/demo/a04.ts"}}
-{"type":"tool_result","id":"t11"}
+{"type":"tool_use","id":"t8","t":1796378484,"name":"Bash","input":{"command":"npm test"}}
+{"type":"tool_result","id":"t8","t":1796378486}
+{"type":"tool_use","id":"t9","t":1796378496,"name":"Edit","input":{"file_path":"src/web/demo/a01.ts"}}
+{"type":"tool_result","id":"t9","t":1796378498}
+{"type":"tool_use","id":"t10","t":1796378508,"name":"Edit","input":{"file_path":"src/web/demo/a02.ts"}}
+{"type":"tool_result","id":"t10","t":1796378510}
+{"type":"tool_use","id":"t11","t":1796378520,"name":"Read","input":{"file_path":"src/web/demo/a04.ts"}}
+{"type":"tool_result","id":"t11","t":1796378522}
 {"type":"turn","usage":{"input_tokens":3500,"output_tokens":900,"cache_read_input_tokens":22000,"cache_creation_input_tokens":500}}
-{"type":"tool_use","id":"t12","name":"Edit","input":{"file_path":"src/web/demo/a04.ts"}}
-{"type":"tool_result","id":"t12"}
-{"type":"tool_use","id":"t13","name":"Bash","input":{"command":"npm run typecheck"}}
-{"type":"tool_result","id":"t13"}
-{"type":"tool_use","id":"t14","name":"Bash","input":{"command":"npm test -- a04"}}
-{"type":"tool_result","id":"t14","is_error":true}
-{"type":"tool_use","id":"t15","name":"Read","input":{"file_path":"src/web/demo/a04.test.ts"}}
-{"type":"tool_result","id":"t15"}
+{"type":"tool_use","id":"t12","t":1796378532,"name":"Edit","input":{"file_path":"src/web/demo/a04.ts"}}
+{"type":"tool_result","id":"t12","t":1796378534}
+{"type":"tool_use","id":"t13","t":1796378544,"name":"Bash","input":{"command":"npm run typecheck"}}
+{"type":"tool_result","id":"t13","t":1796378546}
+{"type":"tool_use","id":"t14","t":1796378556,"name":"Bash","input":{"command":"npm test -- a04"}}
+{"type":"tool_result","id":"t14","t":1796378658,"is_error":true}
+{"type":"tool_use","id":"t15","t":1796378668,"name":"Read","input":{"file_path":"src/web/demo/a04.test.ts"}}
+{"type":"tool_result","id":"t15","t":1796378670}
 {"type":"turn","usage":{"input_tokens":4100,"output_tokens":800,"cache_read_input_tokens":26000,"cache_creation_input_tokens":700}}
-{"type":"tool_use","id":"t16","name":"Edit","input":{"file_path":"src/web/demo/a04.ts"}}
-{"type":"tool_result","id":"t16"}
-{"type":"tool_use","id":"t17","name":"Bash","input":{"command":"npm test -- a04"}}
-{"type":"tool_result","id":"t17"}
-{"type":"tool_use","id":"t18","name":"Grep","input":{"pattern":"TODO","path":"src/web/demo"}}
-{"type":"tool_result","id":"t18"}
+{"type":"tool_use","id":"t16","t":1796378680,"name":"Edit","input":{"file_path":"src/web/demo/a04.ts"}}
+{"type":"tool_result","id":"t16","t":1796378682}
+{"type":"tool_use","id":"t17","t":1796378692,"name":"Bash","input":{"command":"npm test -- a04"}}
+{"type":"tool_result","id":"t17","t":1796378694}
+{"type":"tool_use","id":"t18","t":1796378704,"name":"Grep","input":{"pattern":"TODO","path":"src/web/demo"}}
+{"type":"tool_result","id":"t18","t":1796378706}
 {"type":"turn","usage":{"input_tokens":3000,"output_tokens":500,"cache_read_input_tokens":28000,"cache_creation_input_tokens":300}}
-{"type":"tool_use","id":"t19","name":"Read","input":{"file_path":"src/web/demo/a05.ts"}}
-{"type":"tool_result","id":"t19"}
-{"type":"tool_use","id":"t20","name":"Bash","input":{"command":"curl http://example.invalid/demo"}}
-{"type":"tool_result","id":"t20","is_error":true,"denied":true}
-{"type":"tool_use","id":"t21","name":"Edit","input":{"file_path":"src/web/demo/a05.ts"}}
-{"type":"tool_result","id":"t21"}
-{"type":"tool_use","id":"t22","name":"Bash","input":{"command":"npm test"}}
-{"type":"tool_result","id":"t22"}
+{"type":"tool_use","id":"t19","t":1796378716,"name":"Read","input":{"file_path":"src/web/demo/a05.ts"}}
+{"type":"tool_result","id":"t19","t":1796378718}
+{"type":"tool_use","id":"t20","t":1796378728,"name":"Bash","input":{"command":"curl http://example.invalid/demo"}}
+{"type":"tool_result","id":"t20","t":1796378730,"is_error":true,"denied":true}
+{"type":"tool_use","id":"t21","t":1796378740,"name":"Edit","input":{"file_path":"src/web/demo/a05.ts"}}
+{"type":"tool_result","id":"t21","t":1796378742}
+{"type":"tool_use","id":"t22","t":1796378752,"name":"Bash","input":{"command":"npm test"}}
+{"type":"tool_result","id":"t22","t":1796378754}
 {"type":"turn","usage":{"input_tokens":3300,"output_tokens":600,"cache_read_input_tokens":30000,"cache_creation_input_tokens":400}}
-{"type":"tool_use","id":"t23","name":"Bash","input":{"command":"npm run lint"}}
-{"type":"tool_result","id":"t23"}
-{"type":"tool_use","id":"t24","name":"Edit","input":{"file_path":"specs/demo/tasks.md"}}
-{"type":"tool_result","id":"t24"}
-{"type":"tool_use","id":"t25","name":"Bash","input":{"command":"git commit -m demo"}}
-{"type":"tool_result","id":"t25"}
-{"type":"tool_use","id":"t26","name":"Bash","input":{"command":"gh pr create --body-file .factory/tmp/pr-body.md"}}
-{"type":"tool_result","id":"t26"}
+{"type":"tool_use","id":"t23","t":1796378764,"name":"Bash","input":{"command":"npm run lint"}}
+{"type":"tool_result","id":"t23","t":1796378766}
+{"type":"tool_use","id":"t24","t":1796378776,"name":"Edit","input":{"file_path":"specs/demo/tasks.md"}}
+{"type":"tool_result","id":"t24","t":1796378778}
+{"type":"tool_use","id":"t25","t":1796378788,"name":"Bash","input":{"command":"git commit -m demo"}}
+{"type":"tool_result","id":"t25","t":1796378790}
+{"type":"tool_use","id":"t26","t":1796378800,"name":"Bash","input":{"command":"gh pr create --body-file .factory/tmp/pr-body.md"}}
+{"type":"tool_result","id":"t26","t":1796378802}
 {"type":"turn","usage":{"input_tokens":2500,"output_tokens":500,"cache_read_input_tokens":31000,"cache_creation_input_tokens":200}}
 {"type":"result","subtype":"success","is_error":false,"result":"範例：做完了，26 個動作，中間一次測試沒過、一次指令被擋，都已處理。PR 已開。","total_cost_usd":0.84,"duration_ms":412000,"usage":{"input_tokens":22400,"output_tokens":4400,"cache_read_input_tokens":167000,"cache_creation_input_tokens":3600}}

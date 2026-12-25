@@ -175,7 +175,7 @@ describe("seed-verify", () => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
-        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203].includes(i.number));
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -412,15 +412,16 @@ describe("seed-verify", () => {
   const ADDED_PREVIEW_QUEUED = [9110];
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
   // #9701–#9704 是 task-run-log 補的：9702、9703、9704 在實作框。
-  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704];
+  // #9721–#9725 是 task-run-log-2 補的：55 個動作、11 個動作、分辨站失敗、上線站失敗、實作站失敗。
+  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704, 9721, 9722, 9723, 9724, 9725];
   // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
   const ADDED_STEPPER_BACK = [9114, 9115];
-  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, 9190, 9191, 9203, ...ADDED_BBW_DECIDE]; // 待決定
+  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, 9190, 9191, 9203, 9205, 9206, 9207, ...ADDED_BBW_DECIDE]; // 待決定
   // #211–#219 是 gate-related-tasks 補的關聯任務：帶 fac-ready 的在實作框。
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
   // #251–#257 是 layout-overflow-fix 補的極端資料：全在實作框，讓同一站超過 30 筆。
   const ADDED_EXTREME_QUEUED = [251, 252, 253, 254, 255, 256, 257];
-  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_INFO, ...ADDED_STOPPED, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264];
+  const ADDED_ALL = [...ADDED_BBW_QUEUED, ...ADDED_BBW_DECIDE, ...ADDED_BBW_OTHER, ...ADDED_QUEUED,...ADDED_SEV_QUEUED, ...ADDED_RELATED_QUEUED, ...ADDED_EXTREME_QUEUED, 164, 165, ...ADDED_REVIEW, ...ADDED_INFO, ...ADDED_STOPPED, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 262, 263, 264, 9205, 9206, 9207];
   // subtask-of-parent 補的主任務與子任務。它們也帶關卡與長標題，各種「缺一種」的測試要把它們一起拿掉。
   // #811–#816 是 parent-waiting-children 補的母任務與五筆子任務（規格框、實作框、待決定框、已關）。
   const ADDED_PARENT_WAITING = [811, 812, 813, 814, 815, 816];
@@ -568,7 +569,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734]), "沒有任何一站開著 30 筆以上");
   });
 
   // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。
@@ -731,7 +732,7 @@ describe("seed-verify", () => {
     }, 30_000);
 
     it("reveal 的編號不在 issues.json 就失敗並指出", async () => {
-      await failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, number: 99999 } : e)) }), `${NAME} 的 reveal #99999 不在 seed/issues.json 裡`, FILE);
+      await failsWith((d) => ({ issues: d.issues.map((e) => (e.reveal ? { ...e, number: 99999 } : e)) }), `${NAME} 的 reveal #99999 不在 seed/issues/ 裡`, FILE);
     });
 
     it("reveal 的任務套用前就在清單（沒有 hidden_until）就失敗並指出", async () => {

@@ -1,0 +1,18 @@
+{
+  "number": 193,
+  "title": "範例：衍生鏈的第一張",
+  "body": "合成資料。已完成頁：三張主單依序衍生的第一張。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-03-14T09:00:00Z",
+  "closed_at": "2026-03-15T09:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-03-15T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

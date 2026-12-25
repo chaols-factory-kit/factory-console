@@ -27,7 +27,10 @@ export function Reviewed(props: {
   settings: GateSettings | null;
   send?: (path: string, body: unknown) => Promise<EventResult>;
   onDone?: () => void;
+  /** 假：說明字不畫在這裡，由 ReviewedNote 放在按鈕列上面 */
+  withNote?: boolean;
 }): ReactNode {
+  const withNote = props.withNote ?? true;
   const { stateOf, send } = useSend(
     props.onDone,
     {
@@ -43,7 +46,6 @@ export function Reviewed(props: {
   const ann = useAnnotationSubmit(reviewScope(props.task.number), reviewDocs(props.task));
   const annBlock = approveBlock(ann.count, "看過了");
   if (SHOWCASE || !needsReviewed(props.task, props.settings, props.parent) || props.settings === null) return null;
-  const label = props.settings.reviewed_label;
 
   return (
     <div className="decide-reviewed" data-block="reviewed">
@@ -56,10 +58,22 @@ export function Reviewed(props: {
         disabled={annBlock !== null}
         onClick={() => void send(`/api/tasks/${props.task.number}/reviewed`, {})}
       />
+      {withNote ? <ReviewedNote task={props.task} parent={props.parent ?? null} settings={props.settings} /> : null}
+    </div>
+  );
+}
+
+// 「看過了」的說明字與標註擋住的提示。放在按鈕列上面一行。
+export function ReviewedNote(props: { task: Task; parent?: Task | null; settings: GateSettings | null }): ReactNode {
+  const ann = useAnnotationSubmit(reviewScope(props.task.number), reviewDocs(props.task));
+  const annBlock = approveBlock(ann.count, "看過了");
+  if (SHOWCASE || !needsReviewed(props.task, props.settings, props.parent) || props.settings === null) return null;
+  return (
+    <>
       {annBlock !== null ? <Text size="sm" role="status">{annBlock}</Text> : null}
       <Text size="sm">
-        會在 #{props.task.number} 貼 {label}，不動狀態標籤。派工下一次排任務時派<StationName box="驗證">站</StationName>。
+        會在 #{props.task.number} 貼 {props.settings.reviewed_label}，不動狀態標籤。派工下一次排任務時派<StationName box="驗證">站</StationName>。
       </Text>
-    </div>
+    </>
   );
 }

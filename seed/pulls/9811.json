@@ -1,0 +1,23 @@
+{
+  "number": 9811,
+  "title": "範例：審查站兩輪",
+  "body": "對應任務 #2471",
+  "branch": "task/2471",
+  "state": "open",
+  "head_sha": "23feac9000000000000000000000000000002471",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 風險說明 — 4ff73a2\n\n落在哪一格：難撤銷 × 小範圍。\n\n1 點。\n\n### 1. 第一輪：動到匯出格式",
+      "at": "2026-12-05T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "body": "## 風險說明 — 23feac9\n\n落在哪一格：好撤銷 × 小範圍。\n\n沒有。第一輪標出的匯出格式已經改回來。",
+      "at": "2026-12-05T13:00:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

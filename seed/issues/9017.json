@@ -1,0 +1,18 @@
+{
+  "number": 9017,
+  "title": "範例：更新日誌 A1",
+  "body": "合成資料。更新日誌：同一天一般的則超過 8 則。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-20T10:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-20T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

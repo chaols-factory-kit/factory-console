@@ -1,0 +1,19 @@
+{
+  "number": 310,
+  "title": "範例：待裁決（讀不出來源）",
+  "body": "合成資料。blocked-by-who：時間線上沒有上一個狀態標籤。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-03T09:30:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-03T09:30:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "number": 514,
+  "title": "demo-feature 第 4 塊：手機版",
+  "body": "合成資料。subtask-of-parent：標題照規格站格式，停在驗證關卡，有通知。",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-05T08:33:00Z",
+  "relations": {
+    "parent": 1201
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-05T08:33:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-05T08:43:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-05T08:43:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-05T09:32:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-05T09:32:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-05T10:31:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-05T10:31:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-05T11:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-05T11:30:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

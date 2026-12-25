@@ -1,0 +1,19 @@
+{
+  "number": 9040,
+  "title": "範例：更新日誌 T1（修正，最晚關掉）",
+  "body": "合成資料。update-log-order：一天三層齊，寫入順序與顯示順序不同。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-bug",
+    "fac-sev-normal"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-21T14:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-21T14:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "number": 201,
+  "title": "範例：設定頁加一個開關",
+  "body": "對應任務 #107",
+  "branch": "task/107",
+  "state": "open",
+  "head_sha": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+  "ci": "pending",
+  "reviews": [],
+  "comments": [],
+  "diff": "diff --git a/example/file-201.txt b/example/file-201.txt\n--- a/example/file-201.txt\n+++ b/example/file-201.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

@@ -1,0 +1,12 @@
+{
+  "number": 9501,
+  "title": "範例：更新日誌 A1",
+  "body": "對應任務 #9017",
+  "branch": "task/9017",
+  "state": "merged",
+  "head_sha": "9017000000000000000000000000000000009017",
+  "ci": "success",
+  "reviews": [],
+  "comments": [],
+  "diff": "diff --git a/example/file-9501.txt b/example/file-9501.txt\n--- a/example/file-9501.txt\n+++ b/example/file-9501.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

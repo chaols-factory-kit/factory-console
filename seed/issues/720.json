@@ -1,0 +1,19 @@
+{
+  "number": 720,
+  "title": "範例：家族用的單獨任務，沒有任何關係",
+  "body": "合成資料。card-family-highlight：開著，沒有 relations，也沒有別筆指到它。",
+  "state": "open",
+  "labels": [
+    "fac-triage",
+    "fac-kind-copy"
+  ],
+  "created_at": "2026-12-06T09:30:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T09:30:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

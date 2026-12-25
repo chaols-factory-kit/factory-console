@@ -1,0 +1,31 @@
+{
+  "number": 262,
+  "title": "範例：先放著，等廠主說開始",
+  "body": "先放著，等廠主說開始。\n合成資料。decide-three-groups：待決定的三種之一，內文第一行是先放著那一句，不是真的要裁決。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-04T07:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-04T07:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

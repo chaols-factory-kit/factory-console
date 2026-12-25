@@ -1,0 +1,19 @@
+{
+  "number": 189,
+  "title": "範例：已完成的子單（二）",
+  "body": "合成資料。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-03-01T09:30:00Z",
+  "closed_at": "2026-03-06T09:00:00Z",
+  "relations": {
+    "parent": 187
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-03-06T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

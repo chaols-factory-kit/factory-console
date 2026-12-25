@@ -1,0 +1,41 @@
+{
+  "number": 304,
+  "title": "範例：在等（六個擋住者）",
+  "body": "合成資料。blocked-by-who：擋住者很多，卡片放不下要收成「＋N」。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-02T09:30:00Z",
+  "relations": {
+    "blocked_by": [
+      321,
+      322,
+      323,
+      324,
+      325,
+      326
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-02T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-02T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-02T10:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

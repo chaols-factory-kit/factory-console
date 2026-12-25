@@ -1,0 +1,18 @@
+{
+  "number": 9047,
+  "title": "範例：更新日誌 T7（新舊混合，舊的功能）",
+  "body": "合成資料。update-log-order：沒有 tier 的舊的一則。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-22T08:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-22T08:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

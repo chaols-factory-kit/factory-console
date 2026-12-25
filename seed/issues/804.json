@@ -1,0 +1,66 @@
+{
+  "number": 804,
+  "title": "範例：派工停手之後 PR 已合併",
+  "body": "合成資料。dispatch-stopped-merged：派工停手留言之後有一個已合併的 PR，任務還開著，伺服器應回 dispatch_stopped.merged_at。",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-07T08:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-07T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-07T08:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-07T08:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-07T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-07T09:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-07T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-07T10:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "派工：autopilot 沒有合併這一筆，等你。\n理由：驗證站兩次比對不一致，要你看差異圖",
+      "at": "2026-12-07T10:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "cross-referenced",
+      "pull_number": 9804,
+      "at": "2026-12-07T09:00:05Z"
+    }
+  ]
+}

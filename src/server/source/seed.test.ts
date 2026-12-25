@@ -105,6 +105,24 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
     expect(await src.readEvidence(p.number, "nope.png")).toBeUndefined();
   });
 
+  it("文章裡的圖情境：多張、一張、讀不到的圖數與順序", async () => {
+    const read = async (n: number) => new TextDecoder().decode((await src.readEvidence(n, "summary.md"))!.data);
+    // 依出現順序列出：圖、影片、流程圖。
+    const kinds = (md: string) =>
+      [...md.matchAll(/!\[[^\]]*\]\(([^)]+)\)|<video\s|```mermaid/g)].map((m) =>
+        m[0].startsWith("![") ? "img" : m[0].startsWith("<video") ? "video" : "diagram",
+      );
+    const many = await read(9531);
+    expect(kinds(many)).toEqual(["img", "img", "img", "video", "diagram", "img"]);
+    const srcs = [...many.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]!);
+    expect(srcs[2]!.length).toBeGreaterThan(80);
+    expect(srcs[3]).toContain("not-exist");
+    expect(kinds(await read(9533))).toEqual(["img"]);
+    const broken = await read(9532);
+    expect(kinds(broken)).toEqual(["img"]);
+    expect(await src.readEvidence(9532, "shots/not-exist.png")).toBeUndefined();
+  });
+
   it("給 commit 與沒給的結果相同", async () => {
     const pulls = await src.listPulls();
     for (const p of pulls) {
@@ -279,8 +297,10 @@ describe("seed 來源：onProgress 與延遲", () => {
       await slow.getRelations(t.number).catch(() => undefined);
     }
     expect(Date.now() - t0).toBeGreaterThanOrEqual(n * 2 * 15 - 20);
+    // 列清單要讀一筆一檔的目錄，不屬於「等 delayMs」，放在計時之外。
+    const first = (await src.listTasks()).slice(0, n);
     const t1 = Date.now();
-    for (const t of (await src.listTasks()).slice(0, n)) await src.getTimeline(t.number);
+    for (const t of first) await src.getTimeline(t.number);
     expect(Date.now() - t1).toBeLessThan(n * 15);
   }, 20000);
 });

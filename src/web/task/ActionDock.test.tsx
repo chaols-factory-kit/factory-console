@@ -130,24 +130,37 @@ describe("ActionDock 不再放其他動作", () => {
     const host = await mountWithSettings(task("審查關卡", "fac-review-clean", { pulls: [pull()] }), f);
     const back = [...host.querySelectorAll("button")].find((b) => b.textContent === "退回")!;
     await act(async () => back.click());
+    // 按「退回」只是展開原因欄，還沒送
+    expect(f.mock.calls.some((c) => String((c as unknown[])[0]).includes("/step-back"))).toBe(false);
+    const ta = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="退回原因"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, "有一點不對");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const send = [...host.querySelectorAll("button")].find((b) => b.textContent === "送出退回")!;
+    await act(async () => send.click());
     const call = f.mock.calls.find((c) => String((c as unknown[])[0]).includes("/step-back"));
     expect(String((call as unknown[])[0])).toBe("/api/tasks/7/step-back");
   });
 
-  it("審查退回有原因欄，原因進 body（#2216）", async () => {
+  it("審查退回：按了退回才有原因欄，原因進 body，去向是 fac-ready（#2216）", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const host = await mountWithSettings(task("審查關卡", "fac-review-clean", { pulls: [pull()] }), f);
+    expect(host.querySelector('textarea[aria-label="退回原因"]')).toBeNull();
+    const back = [...host.querySelectorAll("button")].find((b) => b.textContent === "退回")!;
+    await act(async () => back.click());
     const ta = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="退回原因"]');
     expect(ta).not.toBeNull();
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, "第二點不對");
       ta!.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const back = [...host.querySelectorAll("button")].find((b) => (b.textContent ?? "").startsWith("退回"))!;
-    await act(async () => back.click());
+    const send = [...host.querySelectorAll("button")].find((b) => (b.textContent ?? "").startsWith("送出退回"))!;
+    await act(async () => send.click());
     const call = f.mock.calls.find((c) => String((c as unknown[])[0]).includes("/step-back")) as unknown[];
-    const sent = JSON.parse(String((call[1] as { body: string }).body)) as { body?: string };
+    const sent = JSON.parse(String((call[1] as { body: string }).body)) as { body?: string; to?: string };
     expect(sent.body ?? "").toContain("第二點不對");
+    expect(sent.to).toBe("fac-ready");
   });
 
   it("驗證沒有證據：文字不變，不畫合併", async () => {
