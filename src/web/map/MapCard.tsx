@@ -72,7 +72,7 @@ function Children({ view }: { view: Extract<BlockView, { kind: "children" }> }):
   return (
     <span className="mc-block" data-block="children">
       <span className="mc-block-text">
-        在等子任務{" "}
+        等待子任務{" "}
         {view.open.map((c, i) => (
           <Fragment key={c.number}>
             {i > 0 ? " " : null}
@@ -97,7 +97,7 @@ function Children({ view }: { view: Extract<BlockView, { kind: "children" }> }):
 
 // 補開與等合併是固定字，沒有連結。
 function parentNote(view: BlockView): string | null {
-  if (view.kind === "spawning") return `在等規格站補開子任務 ${view.got}/${view.blocks}`;
+  if (view.kind === "spawning") return `等待規格站補開子任務 ${view.got}/${view.blocks}`;
   if (view.kind === "merging") return "子任務都關了，等合併";
   return null;
 }

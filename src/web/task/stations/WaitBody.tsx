@@ -5,7 +5,7 @@ import type { WaitLine } from "./waitLine.ts";
 // 編號的網址格式與 remarkTaskLinks 一樣：#/task/<編號>。
 export function WaitBody({ line }: { line: WaitLine }): ReactNode {
   if (line.numbers.length > 0) {
-    const lead = line.title === "等待中" ? "在等 " : "在等子任務 ";
+    const lead = line.title === "等待中" ? "等待 " : "等待子任務 ";
     return (
       <p data-part="scene-text" data-wait-body>
         {lead}

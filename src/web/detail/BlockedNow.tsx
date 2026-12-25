@@ -61,7 +61,7 @@ export function BlockedNow({
       ) : null}
       {view.kind === "children" ? (
         <dl className="kv blocked-by" data-block="children">
-          <dt>在等子任務</dt>
+          <dt>等待子任務</dt>
           <dd>
             {view.open.map((c) => (
               <div key={c.number} className="blocker">
@@ -75,7 +75,7 @@ export function BlockedNow({
       ) : null}
       {view.kind === "spawning" ? (
         <MText data-block="spawning">
-          在等規格站補開子任務 {view.got}/{view.blocks}
+          等待規格站補開子任務 {view.got}/{view.blocks}
         </MText>
       ) : null}
       {view.kind === "merging" ? <MText data-block="merging">子任務都關了，等合併</MText> : null}
