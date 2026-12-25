@@ -31,6 +31,7 @@
       {"name": "待派工：跑過又在等", "how": "seed 模式，開 #/task/9720/implement。第一輪跑完、沒有 PR，現在又在等派工，「執行紀錄」之後還有一步目前的「待派工」", "from": "specs/task-queued-step/"},
       {"name": "stepper 2：驗證站停在看證據後合併", "how": "seed 模式，開 #/task/9132/verify。任務帶 fac-evidence，PR #9824 有證據留言；證據那一步展開，等廠主按合併", "from": "specs/task-stepper-2/"},
       {"name": "文章裡的圖：多張／一張／讀不到", "how": "seed 模式，驗證站的證據文章：多張的在 PR #9531（三張圖、一支影片、一張流程圖、一張讀不到的圖），一張的在 PR #9533，含讀不到的圖的在 PR #9532。點圖開光箱，按「放大」、前後切換、縮放流程圖；深色與淺色、390 寬各看一次", "from": "specs/article-lightbox/"},
+      {"name": "文章裡的圖：各處接上", "how": "seed 模式。#9780 帶 fac-evidence：開 #/task/9780/verify（手機 #/m/task/9780），證據文章三張圖，點開光箱是三項、順序照原文，有「加標註」。#9781 沒帶 fac-evidence：開 #/task/9781/verify，證據文章一張圖，點開沒有「加標註」。任務內文、留言、規格頁沒有圖可錄：那幾處的文字不帶 PR 編號，圖載不出來，另開任務處理", "from": "specs/article-lightbox/"},
       {"name": "展示版", "how": "seed 模式，開 http://127.0.0.1:4870/showcase/（網址要有結尾的斜線）。純靜態檔，資料讀的是用 seed 產的樣本快照（up_command 建好放進 dist/showcase），server 只在 seed 模式送這個路徑。看頂端列的快照時間，以及產線地圖、站的抽屜、任務頁、動作紀錄頁都沒有動作控制項", "from": "specs/showcase-snapshot/"},
       {"name": "用在哪裡：更新中", "how": "seed 模式，用量頁網址加 ?seed-where=slow，按「24 小時」或「全部」，那一區在新數字回來之前寫「更新中」，約 3 秒後消失", "from": "specs/usage-updating-ready/"},
       {"name": "怎麼變化：更新中", "how": "seed 模式，用量頁網址加 ?seed-timeline=slow，按「24 小時」或「全部」，那一區在新數字回來之前寫「更新中」，約 3 秒後消失", "from": "specs/usage-updating-ready/"},
