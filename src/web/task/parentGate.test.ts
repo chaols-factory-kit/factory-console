@@ -44,8 +44,12 @@ describe("parentGateOf", () => {
   it("讀到了，沒有主任務：known，parent 是 null", () => {
     expect(parentGateOf(5, loaded({ 5: rel() }), rel(), [task(5)])).toEqual({ state: "known", parent: null });
   });
+  it("主任務在 tasks 裡但只有卡片（直接開子任務網址，沒有 gate_labels）：loading", () => {
+    const stub = task(4);
+    expect(parentGateOf(5, loaded({ 5: rel({ parent: 4 }) }), rel({ parent: 4 }), [task(5), stub])).toEqual({ state: "loading" });
+  });
   it("讀到了，主任務在 tasks 裡：known，parent 是那一筆", () => {
-    const p = task(4);
+    const p = { ...task(4), gate_labels: [] } as Task;
     expect(parentGateOf(5, loaded({ 5: rel({ parent: 4 }) }), rel({ parent: 4 }), [task(5), p])).toEqual({ state: "known", parent: p });
   });
   it("讀到了，主任務不在 tasks 裡：loading", () => {

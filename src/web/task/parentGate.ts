@@ -22,5 +22,7 @@ export function parentGateOf(
   if (relation.status !== "ok") return { state: "failed" };
   if (relation.parent === null) return { state: "known", parent: null };
   const parent = tasks.find((t) => t.number === relation.parent);
-  return parent === undefined ? { state: "loading" } : { state: "known", parent };
+  // 直接開子任務網址時，主任務先只有卡片（編號、標題、狀態），沒有 gate_labels：還算不出關卡設定，等整座工廠讀完。
+  if (parent === undefined || parent.gate_labels === undefined) return { state: "loading" };
+  return { state: "known", parent };
 }
