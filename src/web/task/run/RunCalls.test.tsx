@@ -340,6 +340,12 @@ describe("styles.css", () => {
     expect(css).toMatch(/@media \(max-width: 640px\)\s*\{\s*\.run-call-head\s*\{[^}]*\}\s*\.run-call-mark,\s*\.run-call-cost\s*\{\s*display:\s*none/);
   });
 
+  it("手機的開始時間不折行，動詞欄每一列一樣寬", () => {
+    expect(css).toMatch(/\.run-call-time\s*\{[^}]*white-space:\s*nowrap/);
+    const mobile = css.match(/@media \(max-width: 640px\)\s*\{\s*\.run-call-head\s*\{([^}]*)\}/)![1]!;
+    expect(mobile).toMatch(/grid-template-columns:\s*[\d.]+ch\s+[\d.]+em\s+minmax/);
+  });
+
   // 慢與貴的字疊在失敗紅底上，深淺色都要 4.5 以上。
   const lum = (hex: string): number => {
     const [r, g, b] = [1, 3, 5].map((i) => {

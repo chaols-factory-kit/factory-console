@@ -5854,6 +5854,7 @@ svg.tabler-icon {
 }
 .run-call-time {
   color: var(--mantine-color-dimmed);
+  white-space: nowrap;
 }
 .run-call-dur,
 .run-call-cost {
@@ -5918,7 +5919,8 @@ svg.tabler-icon {
 /* 手機：列上只留開始時間、動詞、目標、花多久。費用在點開的 token 行。 */
 @media (max-width: 640px) {
   .run-call-head {
-    grid-template-columns: 8ch auto minmax(0, 1fr) auto;
+    grid-template-columns: 9.5ch 4.5em minmax(0, 1fr) auto;
+    gap: 0.4rem;
   }
   .run-call-mark,
   .run-call-cost {
