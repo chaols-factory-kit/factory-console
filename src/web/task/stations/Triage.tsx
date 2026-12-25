@@ -1,13 +1,10 @@
-import { Box } from "@mantine/core";
 import { useContext, useMemo, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import type { BlockView } from "../../../shared/waiting-on.ts";
-import type { RunCall } from "../../../shared/run-record.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { formatTokens } from "../../../shared/run-text.ts";
 import { classifyComment, parseQuestions } from "../../actions/decision.ts";
 import { Triage as TriageActions, triageAvailable } from "../../actions/Triage.tsx";
-import { Heading } from "../../heading/Heading.tsx";
 import { BoxIcon, StateDispatchWait, StateParked, StateRunning, Warn } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { useStationRuns } from "../../standing/useStationRuns.ts";
@@ -20,7 +17,6 @@ import { RunCalls } from "../run/RunCalls.tsx";
 import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { runHref } from "../stepHref.ts";
-import { RECENT_CALLS } from "./runningLog.ts";
 import { TriageButtons } from "./TriageButtons.tsx";
 import { sumTokens, triageScene } from "./triageScene.ts";
 import { triageSteps, type TriageStep } from "./triageSteps.ts";
@@ -32,9 +28,6 @@ import { WaitViewContext } from "./WaitViewContext.ts";
 // 站名、格名、狀態標籤用帶圖示的標籤；工人寫的字（路線說明、問題）照原樣，不換。
 // 左欄與右欄已有的東西（狀態短句、等級、類型、執行紀錄清單）這裡不放。
 
-// 動作紀錄的工具名（Read、Bash、Write 是實際出現的值）對成白話的種類；不在表上的照原名。
-const CALL_KIND: Record<string, string> = { Read: "讀", Bash: "指令", Write: "寫" };
-
 export const stationChip = <Chip icon={BoxIcon.分辨} kind={chipKind("分辨")}>分辨站</Chip>;
 
 // 分辨站所有輪的那幾列，由舊到新。清單還沒讀到、沒有任何一輪都是空的。
@@ -44,30 +37,6 @@ export function stationRows(task: Task, share: RunShare | null, station: string 
   return runRows(list.result.runs, task.line?.stations ?? [])
     .filter((r) => r.station === station)
     .sort((a, b) => a.n - b.n);
-}
-
-// 清單用 Mantine 的 Box 當 ul（src/web/ 不准直接寫預設控件）。
-function CallList({ calls }: { calls: RunCall[] }): ReactNode {
-  return (
-    <Box component="ul" className="triage-calls-list">
-      {calls.map((c, i) => (
-        <li key={i} data-status={c.status}>
-          <span data-part="call-kind">{CALL_KIND[c.name] ?? c.name}</span>
-          <span data-part="call-input">{c.input}</span>
-        </li>
-      ))}
-    </Box>
-  );
-}
-
-function Calls({ title, calls }: { title: string; calls: RunCall[] }): ReactNode {
-  if (calls.length === 0) return null;
-  return (
-    <section data-block="triage-calls" aria-label={title}>
-      <Heading title={title} sub="工具呼叫" help="各站紀錄" order={2} />
-      <CallList calls={calls} />
-    </section>
-  );
 }
 
 export function Running({ share, station = "分辨" }: { share: RunShare | null; station?: "分辨" | "上線" }): ReactNode {
@@ -109,7 +78,7 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
   const failed = row !== null && row.result === "failure" ? row : null;
   const state = useRunRecord(task.number, failed === null ? null : failed.n);
   const record = state !== null && state.phase === "loaded" && state.result.status === "ok" ? state.result.record : null;
-  const calls = record === null ? [] : record.steps.flatMap((s) => s.calls).slice(-RECENT_CALLS);
+  const hasCalls = record !== null && record.steps.some((s) => s.calls.length > 0);
   return (
     <>
       {failed === null ? null : (
@@ -117,7 +86,11 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
           <a href={runHref(task.number, failed.n)}>看這一輪的執行紀錄</a>
         </p>
       )}
-      <Calls title="失敗前最後的動作" calls={calls} />
+      {record !== null && hasCalls ? (
+        <section data-block="triage-calls" data-log-mode="full" aria-label="執行紀錄">
+          <RunCalls steps={record.steps} record={record} />
+        </section>
+      ) : null}
       {triageAvailable(task) ? <TriageButtons task={task} scene="failed" /> : null}
     </>
   );
