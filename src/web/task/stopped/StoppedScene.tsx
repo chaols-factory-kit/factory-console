@@ -9,6 +9,7 @@ import { waitedText } from "../decide/decideHead.ts";
 import { Passage } from "../decide/Passage.tsx";
 import type { HistoryState } from "../history/useTaskHistory.ts";
 import { LastOutput } from "./LastOutput.tsx";
+import { RerunButton } from "./RerunButton.tsx";
 import { Todo } from "./Todo.tsx";
 
 // 停下來那四種的中欄（畫面稿 specs/stopped-label-unchanged/ui/four-cases.html）：
@@ -55,6 +56,7 @@ export function StoppedScene({
       <Passage history={history} red={null} />
       <LastOutput output={text.output} />
       <Todo steps={text.todo} />
+      {task.place?.state === "running" ? null : <RerunButton task={task} station={station} />}
       {children === undefined ? null : (
         <div className={css.rounds} data-part="decide-rounds">
           {children}

@@ -15,8 +15,9 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.5_
   - _Boundary: A. 貼標籤事件與路由_
 
-- [ ] 2. B. 中欄按鈕
-- [ ] 2.1 重新派工按鈕放進「要你做什麼」後面
+- [x] 2. B. 中欄按鈕
+- [x] 2.1 重新派工按鈕放進「要你做什麼」後面
+  - _偏離原計畫：`useSend` 失敗時不留原因（只交給右上角的紀錄），所以按鈕用它的 `transport` 參數接住路由回的 `error`，寫在按鈕下面。_
   - 新增 `src/web/task/stopped/RerunButton.tsx`：實心、重新整理圖示、寬 9em，樣子照 `ui/rerun-button.html`；站名用 `StationName`；打 `/api/tasks/:number/rerun`，帶 `seen: task.status_labels`
   - `StoppedScene.tsx` 在 `Todo` 後面放它；有工人在跑（`runningTasks`）不畫
   - 送出中停用；失敗與沒有憑證在按鈕下面一行紅字，寫路由回的原因

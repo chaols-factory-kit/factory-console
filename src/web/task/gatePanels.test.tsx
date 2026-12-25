@@ -240,6 +240,19 @@ describe("規格站", () => {
     expect(rule).toMatch(/--return-bar-inset-left:\s*var\(--mid-pad\)/);
   });
 
+  it("驗證頁與審查頁的外殼不佔版面（display: contents），貼底才有空間作用；左右碰到中欄框", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
+    for (const name of ["verify-decide", "review-decide"]) {
+      const m = new RegExp(`\\.${name}:not\\(\\.m-shell \\.${name}\\)\\s*\\{([^}]*)\\}`).exec(css);
+      expect(m, `styles.css 沒有 .${name}（桌面）的規則`).not.toBeNull();
+      const rule = m![1]!;
+      expect(rule).toMatch(/display:\s*contents/);
+      expect(rule).toMatch(/--return-bar-inset:\s*var\(--mid-pad\)/);
+      expect(rule).toMatch(/--return-bar-inset-left:\s*calc\(40px \+ var\(--mid-pad\)\)/);
+    }
+  });
+
   it("規格關卡不畫空的 action-dock，審查關卡有自己貼底的按鈕列", async () => {
     const dockHost = async (box: Parameters<typeof atBox>[0]): Promise<Element | null> => {
       const h = document.createElement("div");

@@ -1,12 +1,13 @@
 import { UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import { taskHandling } from "../../shared/handling.ts";
-import { kindName } from "../../shared/kind-name.ts";
 import type { Task } from "../../shared/model.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { staleNote } from "../detail/CacheNote.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
-import { SeverityBadge } from "../severity/SeverityBadge.tsx";
+import { KindTag } from "../task/tags/KindTag.tsx";
+import { SeverityTag } from "../task/tags/SeverityTag.tsx";
+import { kindTag } from "../task/tags/tagTable.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
@@ -19,10 +20,16 @@ const mobileHref = (n: number): string => `#/m/task/${n}`;
 // 手機任務頁頂端（specs/mobile-task-page-subtract 的 A）。只讀：唯一的 button 是狀態那一行，按了只換展開哪一站。
 // 標題是別人寫的字，一律當文字節點放。
 
-function SeverityRow({ task }: { task: Task }): ReactNode {
-  const s = task.severity;
-  if (s.level !== null) return <SeverityBadge severity={s} />;
-  return <span>{s.conflict ? "等級標籤互相矛盾" : "還沒有人標等級"}</span>;
+function KindRow({ task }: { task: Task }): ReactNode {
+  const kinds = task.kind_labels.flatMap((l) => kindTag(l) ?? []);
+  if (kinds.length === 0) return <>還沒分類</>;
+  return (
+    <>
+      {kinds.map((k) => (
+        <KindTag key={k.key} tag={k} />
+      ))}
+    </>
+  );
 }
 
 function PullRow({ task }: { task: Task }): ReactNode {
@@ -124,10 +131,12 @@ export function MobileTaskHead({
       <dl className="m-task-facts">
         <dt>等級</dt>
         <dd>
-          <SeverityRow task={task} />
+          <SeverityTag severity={task.severity} />
         </dd>
         <dt>類型</dt>
-        <dd>{kindName(task.kind_labels) ?? "還沒分類"}</dd>
+        <dd>
+          <KindRow task={task} />
+        </dd>
         <dt>誰處理</dt>
         <dd>{HANDLING_NAME[handling]}</dd>
         <dt>PR</dt>

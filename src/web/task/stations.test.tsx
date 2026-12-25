@@ -118,6 +118,15 @@ async function mount(node: React.ReactNode): Promise<HTMLElement> {
   return host;
 }
 
+// 動作清單預設縮成一條。要看列就先點「展開動作」。
+async function expandCalls(host: HTMLElement): Promise<void> {
+  const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "展開動作");
+  if (btn === undefined) return;
+  await act(async () => {
+    btn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
+
 describe("分辨", () => {
   const comment = (body: string, extra: Record<string, unknown> = {}) => ({
     body,
@@ -451,6 +460,7 @@ describe("分辨", () => {
     expect(text).not.toContain("平常跑");
     expect(host.querySelector('[data-block="triage-calls"]')!.textContent).not.toContain("工具呼叫");
     expect(host.querySelector('[data-block="triage-calls"] h2')).toBeNull();
+    await expandCalls(host);
     expect(host.querySelector(".run-call-verb")?.textContent).toBe("讀");
     expect(host.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
     expect(host.querySelector('[data-part="scene-text"]')!.classList.contains("dim")).toBe(true);
@@ -459,7 +469,7 @@ describe("分辨", () => {
     expect(none.querySelector('[data-part="scene-text"]')!.textContent).not.toContain("token");
   });
 
-  it("動作清單（動作太多只畫最近 12 列）：動詞對照、失敗標出、沒有呼叫不畫列、沒有時間欄", async () => {
+  it("動作清單（展開後全部畫出來）：動詞對照、失敗標出、沒有呼叫不畫列", async () => {
     const t = inStation({ place: { box: "分辨", state: "running", since: null } });
     const filler = Array.from({ length: 300 }, () => ({ name: "Read", input: "x", status: "ok", error: null }));
     const calls = [
@@ -470,11 +480,11 @@ describe("分辨", () => {
       { name: "Grep", input: "d", status: "ok", error: null },
     ];
     const host = await mount(<Triage task={t} share={live(null, calls)} />);
+    await expandCalls(host);
     const rows = [...host.querySelectorAll('[data-block="triage-calls"] .run-call')];
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(304);
     expect(rows.slice(-4).map((r) => r.querySelector(".run-call-target")!.textContent)).toEqual(["a", "b", "c", "d"]);
     expect(rows.at(-3)!.getAttribute("data-status")).toBe("failed");
-    expect(host.querySelector("time")).toBeNull();
     const none = await mount(<Triage task={t} share={live(null, [])} />);
     expect(none.querySelector('[data-block="triage-calls"] li')).toBeNull();
   });
@@ -524,6 +534,7 @@ describe("分辨", () => {
     it("有動作：列出動作，沒有按鈕", async () => {
       const calls = [{ name: "Read", input: "CONTEXT.md", status: "ok", error: null }];
       const host = await mount(<Triage task={running()} share={live(null, calls)} />);
+      await expandCalls(host);
       expect(host.querySelector(".run-call-verb")?.textContent).toBe("讀");
       expect(host.querySelector(".run-call-target")?.textContent).toBe("CONTEXT.md");
       expect(buttonTexts(host)).toEqual([]);
@@ -546,6 +557,7 @@ describe("分辨", () => {
       const box = host.querySelector('[data-block="triage-calls"]')!;
       expect(box.getAttribute("data-log-mode")).toBe("full");
       expect(box.querySelector(".run-calls")).not.toBeNull();
+      await expandCalls(host);
       expect(box.querySelectorAll(".run-call")).toHaveLength(8);
       expect(box.textContent).toContain("file-0.md");
       expect(buttonTexts(host)).toEqual([]);
@@ -565,6 +577,7 @@ describe("分辨", () => {
         });
       };
       await render(3);
+      await expandCalls(host);
       const before = Array.from(host.querySelectorAll(".run-call"));
       await render(4);
       const after = Array.from(host.querySelectorAll(".run-call"));
@@ -572,22 +585,25 @@ describe("分辨", () => {
       before.forEach((node, i) => expect(after[i]).toBe(node));
     });
 
-    it("300 個動作與 301 個動作：都只畫最近 12 列，沒有退回線", async () => {
+    it("300 個動作與 301 個動作：縮著不畫列，展開全畫，沒有退回線", async () => {
       for (const n of [300, 301]) {
         const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(n))])} />);
         const box = host.querySelector('[data-block="triage-calls"]')!;
         expect(box.getAttribute("data-log-mode")).toBe("full");
-        expect(box.querySelectorAll(".run-call")).toHaveLength(12);
+        expect(box.querySelectorAll(".run-call")).toHaveLength(0);
+        await expandCalls(host);
+        expect(box.querySelectorAll(".run-call")).toHaveLength(n);
         expect(box.querySelector(".triage-calls-list")).toBeNull();
         expect(box.textContent).not.toContain("最近的動作");
         expect(box.textContent).toContain(`file-${n - 1}.md`);
-        expect(box.textContent).not.toContain("file-0.md");
+        expect(box.textContent).toContain("file-0.md");
       }
     });
 
-    it("很多動作時最近的動作會更新", async () => {
+    it("很多動作時展開後最後一個動作在", async () => {
       const total = 302;
       const host = await mount(<Triage task={running()} share={shareOf([step(makeCalls(total))])} />);
+      await expandCalls(host);
       expect(host.textContent).toContain(`file-${total - 1}.md`);
     });
   });
@@ -929,6 +945,7 @@ describe("三站正在跑：中欄最上面放執行紀錄框", () => {
         const host = await mountSite(Comp, taskIn(name, "running", { pulls: [pull()] }), shareOf());
         const log = logOf(host)!;
         expect(log).not.toBeNull();
+        await expandCalls(host);
         expect(log.textContent).toContain("CONTEXT.md");
         // 審查站與驗證站是 stepper：沒有風險說明或證據時只有執行紀錄那一步，沒有「下面的內容」。
         if (name === "審查" || name === "驗證") return;

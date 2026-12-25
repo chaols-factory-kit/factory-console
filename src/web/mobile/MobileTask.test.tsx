@@ -123,9 +123,9 @@ describe("手機任務頁：第一屏", () => {
 
   it("等級是 null 與 conflict 各寫各的", async () => {
     const none = await render(<MobileTask {...props({ task: mk(5, { severity: { level: null, labels: [], conflict: false } }) })} />);
-    expect(none.textContent).toContain("還沒有人標等級");
+    expect(none.textContent).toContain("還沒分級");
     const bad = await render(<MobileTask {...props({ task: mk(6, { severity: { level: null, labels: ["a", "b"], conflict: true } }) })} />);
-    expect(bad.textContent).toContain("等級標籤互相矛盾");
+    expect(bad.textContent).toContain("標籤互相矛盾");
   });
 
   it("很長的標題完整出現在文件裡", async () => {
