@@ -56,7 +56,7 @@ function task(over: Partial<Task> & { level?: string } = {}): Task {
   } as unknown as Task;
 }
 
-async function render(t: Task, s = settings()): Promise<{ host: HTMLElement; rerender: (t: Task) => Promise<void> }> {
+async function render(t: Task, s = settings(), gate: "known" | "loading" | "failed" = "known"): Promise<{ host: HTMLElement; rerender: (t: Task) => Promise<void> }> {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
@@ -65,7 +65,7 @@ async function render(t: Task, s = settings()): Promise<{ host: HTMLElement; rer
       root.render(
         <Providers>
           <WithFeed>
-            <MobileReview task={x} repo="o/r" settings={s} parent={null} />
+            <MobileReview task={x} repo="o/r" settings={s} parent={null} parentGate={gate} />
           </WithFeed>
         </Providers>,
       );
@@ -136,6 +136,27 @@ describe("手機審查畫面：第一屏", () => {
     const { host } = await render(task({ pulls: [pull({ risk_note: null })] }));
     expect(host.textContent).toContain("讀不到風險說明");
     expect(button(host, "看過了")).toBeUndefined();
+  });
+
+  it("主任務還沒讀到：不畫看過了，寫讀取中", async () => {
+    stubFetch();
+    const { host } = await render(task(), settings(), "loading");
+    expect(button(host, "看過了")).toBeUndefined();
+    expect(host.querySelector("[data-part='review-parent-unknown']")?.textContent).toBe("讀取中");
+  });
+
+  it("主任務讀不到：不畫看過了，寫讀不到主任務的資料", async () => {
+    stubFetch();
+    const { host } = await render(task(), settings(), "failed");
+    expect(button(host, "看過了")).toBeUndefined();
+    expect(host.querySelector("[data-part='review-parent-unknown']")?.textContent).toBe("讀不到主任務的資料");
+  });
+
+  it("主任務已知：照舊有看過了，沒有讀取中", async () => {
+    stubFetch();
+    const { host } = await render(task());
+    expect(button(host, "看過了")).not.toBeUndefined();
+    expect(host.querySelector("[data-part='review-parent-unknown']")).toBeNull();
   });
 
   it("major 與沒分級：有看過了與讀 diff，沒讀完時停用", async () => {
