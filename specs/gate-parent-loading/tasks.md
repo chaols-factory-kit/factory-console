@@ -9,8 +9,8 @@
   - _Requirements: 1.3, 2.1_
   - _Boundary: B1 預覽情境_
 
-- [ ] 2. 判斷與步驟
-- [ ] 2.1 主任務三態與兩站的決定那一步
+- [x] 2. 判斷與步驟
+- [x] 2.1 主任務三態與兩站的決定那一步
   - 新增 `src/web/task/parentGate.ts`：`ParentGate` 與 `parentGateOf`，規則照 design 第 6 節 B2 的表
   - `verifySteps`、`reviewSteps` 多收第五個參數 `parentGate`，預設已知
   - 驗證站的 `unknown` 欄位、審查站的 `unknown` 欄位，不是已知時不算自動核准、不給等你決定

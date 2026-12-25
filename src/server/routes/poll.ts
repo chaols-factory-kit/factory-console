@@ -9,7 +9,7 @@ import { readTraceIndex } from "../local/traces.ts";
 import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedSwitched } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
-import type { LineContext } from "./read.ts";
+import { lineFor, type LineContext } from "./read.ts";
 
 // 預覽模擬的失敗，訊息寫死，不含路徑與憑證。
 export const SIM_FAIL = "預覽模擬的讀取失敗";
@@ -100,7 +100,8 @@ export function registerPollRoutes(
       // 只讀開著的。沒有 open 參數等於空的。
       // 變化檔帶動作紀錄目錄：這一次的重讀多出那幾輪（opts.seedDir 在 seed 模式才有 traces）。
       const extra = sim.traces !== undefined && opts.seedDir ? readTraceIndex(join(opts.seedDir, "poll", sim.traces)) : undefined;
-      let seen = extra ? { ...line, traces: () => mergeTraces(line.traces(), extra) } : line;
+      const base = lineFor(line, opts.source, c.req.query("seed-fail"));
+      let seen = extra ? { ...base, traces: () => mergeTraces(base.traces(), extra) } : base;
       // 預覽：變化檔指定的「算進行中」疊在派工紀錄上。只有 seed 模式；github 模式 sim.change 永遠是空的，也不寫旗標。
       if (opts.source === "seed") {
         const add = sim.running ?? new Set<number>();

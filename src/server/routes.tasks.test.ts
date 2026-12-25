@@ -4,6 +4,7 @@ import type { Task } from "../shared/model.ts";
 import { createApp } from "./app.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
 import { loadDispatchTable } from "./line/table.ts";
+import { slimClosed } from "./poll/slim.ts";
 import { readRelations } from "./routes/read.ts";
 import { createSeedSource } from "./source/seed.ts";
 import { readSeedIssues } from "./source/seed-data.ts";
@@ -17,7 +18,7 @@ const table = loadDispatchTable(ROOT);
 const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 804, 814, 2474, 9111, 9120, 9132, 9140, 9190, 9191, 9203, 9205, 9206, 9207, 9726, 9736, 9780];
 const seedDir = join(ROOT, "seed");
 
-function make(over: { reader?: ReadSource; withLine?: boolean } = {}) {
+function make(over: { reader?: ReadSource; withLine?: boolean; account?: string | null } = {}) {
   const reader = over.reader ?? createSeedSource(seedDir);
   return createApp({
     port: PORT,
@@ -31,7 +32,7 @@ function make(over: { reader?: ReadSource; withLine?: boolean } = {}) {
       : {
           line: {
             table,
-            account: "seed-owner",
+            account: over.account === undefined ? "seed-owner" : over.account,
             dispatchRecords: () => readDispatchState(dispatchStatePath({ source: "seed", local_path: ROOT, seedDir })),
             traces: () => ({ get: () => [] }),
           },
@@ -113,6 +114,42 @@ describe("GET /api/tasks", () => {
     expect(byN(108).pulls.map((p) => [p.number, p.evidence_valid])).toEqual([[202, false]]);
     expect(byN(110).pulls.map((p) => [p.number, p.evidence_valid])).toEqual([[203, true]]);
     expect(byN(101).pulls).toEqual([]);
+  });
+
+  it("帳號是 null：任務帶 account_unknown，證據與風險說明都不採信", async () => {
+    const { tasks } = (await (await get(make({ account: null }), "/api/tasks")).json()) as { tasks: Task[] };
+    const t = tasks.find((x) => x.number === 110) as Task;
+    expect(t.account_unknown).toBe(true);
+    expect(t.pulls.length).toBeGreaterThan(0);
+    for (const p of t.pulls) {
+      expect(p.evidence).toBeNull();
+      expect(p.risk_note).toBeNull();
+      expect(p.evidence_valid).toBe(false);
+    }
+    expect(t.pulls.flatMap((p) => p.impersonated_notes ?? []).length).toBeGreaterThan(0);
+  });
+
+  it("帳號有值：沒有 account_unknown 欄位，證據照常出現", async () => {
+    const { tasks } = (await (await get(make(), "/api/tasks")).json()) as { tasks: Task[] };
+    expect(tasks.every((x) => !("account_unknown" in x))).toBe(true);
+    const t = tasks.find((x) => x.number === 110) as Task;
+    expect(t.pulls[0]?.evidence).not.toBeNull();
+  });
+
+  it("帳號已知而另一個帳號貼證據：仍在 impersonated_notes", async () => {
+    const { tasks } = (await (await get(make({ account: "someone-else" }), "/api/tasks")).json()) as { tasks: Task[] };
+    const t = tasks.find((x) => x.number === 110) as Task;
+    expect(t.account_unknown).toBeUndefined();
+    expect(t.pulls[0]?.evidence).toBeNull();
+    expect((t.pulls[0]?.impersonated_notes ?? []).length).toBeGreaterThan(0);
+  });
+
+  it("已關掉任務的瘦版保留 account_unknown", async () => {
+    const { tasks } = (await (await get(make({ account: null }), "/api/tasks")).json()) as { tasks: Task[] };
+    const closed = tasks.find((x) => x.number === 113) as Task;
+    const [slim] = slimClosed([closed]);
+    expect(slim?.slim).toBe(true);
+    expect(slim?.account_unknown).toBe(true);
   });
 
   it("關掉而且 PR 合併了的任務，現在的站是上線", async () => {

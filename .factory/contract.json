@@ -122,6 +122,7 @@
       {"name": "合併佇列：被踢過", "how": "seed 模式，開 #203 對應任務的詳細頁，「合併佇列的經過」有 22 筆，預設 6 筆加總數與「展開全部」，其中一筆原因 300 字以上，有幾筆 failed_checks 帶 CI 連結", "from": "specs/merge-queue-visible/"},
       {"name": "合併佇列：讀不到", "how": "seed 模式，網址加 ?seed-fail=queue。卡片不帶「合併中」，詳細頁寫讀不到與原因", "from": "specs/merge-queue-visible/"},
       {"name": "實作站：PR 細節讀不到", "how": "seed 模式，網址加 ?seed-fail=pull-detail。點開 #258 的實作站，編號 207 那個 PR 寫讀不到與原因，206 照常", "from": "specs/implement-pr-body-files/"},
+      {"name": "帳號還問不到", "how": "seed 模式，網址加 ?seed-fail=account。開有 PR 的任務（例如 #110）的審查站與驗證站，中欄寫「還不知道你的 GitHub 帳號，證據先不顯示」，合併鈕不可用；不加參數就沒有那一句", "from": "specs/account-retry/"},
       {"name": "展示版", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
       {"name": "跑太快的站補顯示進行中", "how": "seed 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:hold-fast`。第一次輪詢之後，會補的那筆卡片在原本那一站顯示進行中 1 秒再換框；不補的那筆直接換框", "from": "specs/station-run-hold/"},
       {"name": "關鍵詞說明：順序固定", "how": "seed 模式，網址加 ?seed-tip-order=fixed。讀取畫面的詞照 CONTEXT.md 順序；不加參數每次載入順序隨機", "from": "specs/tip-random-order/"},
