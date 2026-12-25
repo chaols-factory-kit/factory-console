@@ -1,13 +1,13 @@
 # 實作任務 — tag-help-popover
 
-- [ ] 1. A. 說明內容與視窗元件
-- [ ] 1.1 新增五組說明文字
+- [x] 1. A. 說明內容與視窗元件
+- [x] 1.1 新增五組說明文字
   - 新增 `src/web/task/tagHelp.ts` 與 `tagHelp.test.ts`：`TagHelpKey`、`TAG_HELP`
   - 文字逐字抄 `docs/design/triage-tags/README.md` 的「內容」，沒有小標；等級的 `side` 是標籤右邊的淡色字
   - 可觀察完成狀態：測試把原稿五組文字寫成預期值，逐字相同；值名與 `SEVERITY`、`HANDLING_NAME`、`kindName` 一致；每一句不超過 15 個全形字
   - _Requirements: 4.3, 4.4_
   - _Boundary: A. 說明內容與視窗元件_
-- [ ] 1.2 新增標籤按鈕與視窗元件
+- [x] 1.2 新增標籤按鈕與視窗元件
   - 新增 `src/web/task/TagHelp.tsx` 與 `TagHelp.test.tsx`：`tag-trigger` 按鈕（含 `Expanded` 箭頭、`aria-*`）、`tag-help-pop` 視窗、`data-now`、往上開、Esc、點外面、卸載拆監聽
   - 在 `src/web/styles.css` 加 `.tag-trigger`、`.tag-help-pop` 的規則，值照設計第 6 節的樣式表；不寫 `transition`、`animation`
   - 新增 `src/web/task/tagHelpStyle.test.ts`
