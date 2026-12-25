@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // ReturnBar 的基本狀態。逐條版面測試在子任務 6。
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { draftKey, resetStoreForTest, type StoredText, writeDraft } from "../article-annotate/store.ts";
@@ -88,6 +90,15 @@ describe("ReturnBar", () => {
     expect(document.body.textContent).toContain("已清空 2 個標註");
     press("復原");
     expect(buttons()).toEqual(["送出退回（帶 2 個標註）", "清空標註"]);
+  });
+
+  it("樣式：貼底、不透明底色、上面 1px 的線（改壞任一條就紅）", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/web/task/ReturnBar.module.css"), "utf8");
+    const bar = /\.bar\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(bar).toMatch(/position:\s*sticky/);
+    expect(bar).toMatch(/bottom:\s*0/);
+    expect(bar).toMatch(/background:\s*var\(--mantine-color-body\)/);
+    expect(bar).toMatch(/border-top:\s*1px\s+solid/);
   });
 
   it("送出失敗：原因欄不收，失敗原因 role=alert", async () => {

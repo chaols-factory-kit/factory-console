@@ -66,8 +66,8 @@
   - _Requirements: 8.5_
   - _Boundary: B5 初始資料與情境_
 
-- [ ] 6. B6 測試
-- [ ] 6.1 三站的版面測試
+- [x] 6. B6 測試
+- [x] 6.1 三站的版面測試
   - 新增 `src/web/task/ReturnBar.test.tsx`；改 `ActionDock.test.tsx`、`stations/Spec.stepper.test.tsx`、`mobile/MobileSpec.test.tsx` 到新的按鈕列
   - 平常（兩顆、沒有原因欄、送出退回、取消）、按了退回（有原因欄、沒有主要按鈕、沒字沒標註時送出退回停用）、貼底與 1px 線（讀 `data-sticky`、`data-rule` 或樣式，不靠 class 名稱），三站各一份
   - 可觀察完成狀態：把貼底、線、原因欄任一條改壞，測試就紅；`help/coverage.test.ts` 綠
