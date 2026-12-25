@@ -113,6 +113,46 @@ describe("verifySteps", () => {
     expect(r.rounds[1]?.steps[1]?.state).toBe("done");
   });
 
+  it.each(["loading", "failed"] as const)("主任務是 %s：決定那一步帶 unknown，沒有 auto、沒有 awaiting", (gate) => {
+    const settings = { status: "ok", cells: { verify: "auto" }, presets: [] } as unknown as GateSettings;
+    const r = verifySteps(task({ pulls: [twoRounds()], box: "驗證關卡" }), [], settings, null, gate);
+    expect(titles(r, 1)).toEqual(["證據", "決定"]);
+    expect(r.rounds[1]?.steps[0]?.awaiting).toBeUndefined();
+    const d = r.rounds[1]?.steps[1];
+    expect(d?.unknown).toBe(gate);
+    expect(d?.auto).toBeUndefined();
+    expect(d?.state).toBe("current");
+    expect(d?.key).toBe("2-決定");
+  });
+
+  it("主任務不是已知而關卡設定是停：不給 awaiting，決定那一步帶 unknown", () => {
+    const settings = { status: "ok", cells: { verify: "stop" }, presets: [] } as unknown as GateSettings;
+    const r = verifySteps(task({ pulls: [twoRounds()], box: "驗證關卡" }), [], settings, null, "loading");
+    expect(r.rounds[1]?.steps[0]?.awaiting).toBeUndefined();
+    expect(r.rounds[1]?.steps[1]?.unknown).toBe("loading");
+  });
+
+  it("主任務不是已知而已有決定紀錄：照舊寫決定", () => {
+    const settings = { status: "ok", cells: { verify: "auto" }, presets: [] } as unknown as GateSettings;
+    const decisions = [decision("2026-12-02T02:00:00Z", "owner", "合併")];
+    const r = verifySteps(task({ pulls: [twoRounds()], box: "驗證關卡", decisions }), [], settings, null, "failed");
+    const d = r.rounds[1]?.steps[1];
+    expect(d?.decision).toBeDefined();
+    expect(d?.unknown).toBeUndefined();
+  });
+
+  it("主任務不是已知而 settings 讀不到：照舊", () => {
+    const r = verifySteps(task({ pulls: [twoRounds()], box: "驗證關卡" }), [], null, null, "loading");
+    expect(r.rounds[1]?.steps[0]?.awaiting).toBe(true);
+    expect(titles(r, 1)).toEqual(["證據"]);
+  });
+
+  it("主任務是已知：與不帶第五個參數相同", () => {
+    const settings = { status: "ok", cells: { verify: "auto" }, presets: [] } as unknown as GateSettings;
+    const t = task({ pulls: [twoRounds()], box: "驗證關卡" });
+    expect(verifySteps(t, [], settings, null, "known")).toEqual(verifySteps(t, [], settings, null));
+  });
+
   it("時間：決定帶時間與等了多久；輪的時間行從開始到決定；讀不到的空著", () => {
     const decisions = [decision("2026-12-01T02:00:00Z", "owner", "合併")];
     const r = verifySteps(task({ pulls: [pull(1, [round("4ff73a2bbbb", T1)])], decisions }), [row(1, "2026-12-01T00:30:00Z")]);

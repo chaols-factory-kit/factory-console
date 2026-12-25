@@ -27,6 +27,8 @@ export interface ReviewStep {
   waiting?: boolean;
   // 決定那一步：關卡設定不是停，自動核准。
   auto?: boolean;
+  // 決定那一步：主任務還沒讀到（loading）或讀不到（failed），關卡設定算不出來。不寫自動核准、不畫按鈕。
+  unknown?: "loading" | "failed";
   // 決定那一步：廠主的那一筆決定。右欄跳轉靠它找到這一步。
   decision?: Decision;
   time?: StepTime;
@@ -65,6 +67,7 @@ export function reviewSteps(
   rows: RunRow[],
   settings: GateSettings | null = null,
   parent: Pick<Task, "gate_labels"> | null = null,
+  parentGate: "known" | "loading" | "failed" = "known",
 ): ReviewSteps {
   const pulls = task.pulls ?? [];
 
@@ -108,8 +111,14 @@ export function reviewSteps(
   if (pending) spans.push({ from: lastNote?.t ?? Number.NEGATIVE_INFINITY, to: Number.POSITIVE_INFINITY, note: null });
 
   const decisions = decisionsFor(task, "review");
+  // 主任務還不知道：關卡設定算不出來，不算自動核准、不給等你決定。settings 讀不到照舊。
+  const unknownGate: "loading" | "failed" | null =
+    parentGate !== "known" && settings !== null && settings.status === "ok" ? parentGate : null;
   const gateAuto =
-    settings !== null && settings.status === "ok" && effective(task, settings, parent).cells[REVIEW_GATE] !== "stop";
+    unknownGate === null &&
+    settings !== null &&
+    settings.status === "ok" &&
+    effective(task, settings, parent).cells[REVIEW_GATE] !== "stop";
 
   const rounds: ReviewRound[] = spans.map((span, i) => {
     const n = i + 1;
@@ -175,7 +184,7 @@ export function reviewSteps(
         .filter((x): x is { d: (typeof decisions)[number]; at: number } => x.at !== null && x.at >= noteT)
         .at(-1);
       if (mineDecision !== undefined) decided = { at: mineDecision.at, d: mineDecision.d };
-      else if (task.place?.box === "審查關卡" && !gateAuto) waiting = true;
+      else if (task.place?.box === "審查關卡" && !gateAuto && unknownGate === null) waiting = true;
       else if (gateAuto) auto = true;
       decideAt = decided?.at ?? (auto ? noteT : null);
     }
@@ -193,6 +202,8 @@ export function reviewSteps(
         push("決定", "done", { decision: decided.d, time: { at: decided.at, note: { prefix: "等了", ms: Math.max(0, decided.at - span.note.t) } } });
       } else if (auto) {
         push("決定", "done", { auto: true, time: { at: span.note.t, note: null } });
+      } else if (unknownGate !== null) {
+        push("決定", "current", { unknown: unknownGate });
       }
     }
 
