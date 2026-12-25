@@ -174,3 +174,58 @@ describe("ActionDock 不再放其他動作", () => {
     expect([...host.querySelectorAll("button")].map((b) => b.textContent)).toContain("送出回答");
   });
 });
+
+// 子任務 6（Requirement 8.1–8.4）：驗證與審查的按鈕列版面。貼底與線讀 data 屬性，不靠 class 名稱。
+const withEvidence = (): PullRequest =>
+  ({
+    ...(pull() as unknown as Record<string, unknown>),
+    risk_note: { body: "## 風險說明 — bbbbbbb\n\n落在小範圍", at: "2026-01-10T09:30:00Z", commit: "bbbbbbb" },
+    evidence: { body: "## 證據 — 9\n\n證據內文", at: "2026-01-10T09:30:00Z", commit: "bbbbbbb" },
+    evidence_valid: true,
+  }) as unknown as PullRequest;
+
+const names = (host: HTMLElement): string[] => [...host.querySelectorAll("button")].map((b) => b.textContent ?? "");
+const press = async (host: HTMLElement, label: string): Promise<void> => {
+  const b = [...host.querySelectorAll("button")].find((x) => x.textContent === label)!;
+  await act(async () => b.click());
+};
+const typeInto = async (ta: HTMLTextAreaElement, v: string): Promise<void> => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, v);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+describe("按鈕列版面：驗證與審查各一份", () => {
+  const stations = [
+    { name: "驗證", primary: "合併 PR #9", t: () => task("驗證關卡", "fac-evidence", { pulls: [withEvidence()] }) },
+    { name: "審查", primary: "看過了", t: () => task("審查關卡", "fac-review-clean", { pulls: [pull()] }) },
+  ];
+  for (const s of stations) {
+    it(`${s.name}・平常：${s.primary}與退回兩顆，沒有原因欄`, async () => {
+      const host = await mountWithSettings(s.t());
+      expect(names(host)).toEqual([s.primary, "退回"]);
+      expect(host.querySelector("textarea")).toBeNull();
+    });
+
+    it(`${s.name}・按了退回：有原因欄，沒有${s.primary}，沒字沒標註時送出退回停用`, async () => {
+      const host = await mountWithSettings(s.t());
+      await press(host, "退回");
+      expect(host.querySelector('textarea[aria-label="退回原因"]')).not.toBeNull();
+      expect(names(host)).not.toContain(s.primary);
+      const send = [...host.querySelectorAll("button")].find((b) => b.textContent === "送出退回") as HTMLButtonElement;
+      expect(send.disabled).toBe(true);
+      await typeInto(host.querySelector("textarea")!, "不對");
+      expect(send.disabled).toBe(false);
+    });
+
+    it(`${s.name}・貼底與上面 1px 的線`, async () => {
+      const host = await mountWithSettings(s.t());
+      const bar = host.querySelector('[data-block="return-bar"]')!;
+      expect(bar.getAttribute("data-sticky")).toBe("bottom");
+      expect(bar.getAttribute("data-rule")).toBe("1px");
+      // 不再包 .action-dock：包了就貼不住底
+      expect(bar.closest(".action-dock")).toBeNull();
+    });
+  }
+});

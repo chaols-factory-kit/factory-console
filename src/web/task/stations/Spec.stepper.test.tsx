@@ -142,6 +142,21 @@ describe("規格站中欄 stepper", () => {
     expect(h.querySelector('textarea[aria-label="退回原因"]')).not.toBeNull();
   });
 
+  it("按鈕列（R8）：平常兩顆沒有原因欄；按退回有原因欄、沒有核准、沒字時送出退回停用；貼底與 1px 線", async () => {
+    const h = await mount(feat(), true);
+    const bar = h.querySelector('[data-block="return-bar"]')!;
+    const labels = (): string[] => [...bar.querySelectorAll("button")].map((b) => b.textContent ?? "");
+    expect(labels()).toEqual(["核准", "退回"]);
+    expect(bar.querySelector("textarea")).toBeNull();
+    expect(bar.getAttribute("data-sticky")).toBe("bottom");
+    expect(bar.getAttribute("data-rule")).toBe("1px");
+    await click([...bar.querySelectorAll("button")].find((b) => b.textContent === "退回")!);
+    expect(bar.querySelector('textarea[aria-label="退回原因"]')).not.toBeNull();
+    expect(labels()).not.toContain("核准");
+    const send = [...bar.querySelectorAll("button")].find((b) => b.textContent === "送出退回") as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+  });
+
   it("沒有展開文件步驟時，除了 spec.json 之外一次歷史版本都不讀", async () => {
     await mount(feat(), true);
     expect(docFetches()).toHaveLength(0);
