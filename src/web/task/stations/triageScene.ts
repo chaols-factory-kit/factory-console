@@ -62,9 +62,16 @@ export const WAIT_REASONS: Record<string, string> = {
   "main-diverged": "主 checkout 跟 GitHub 分岔了",
 };
 
+// 畫面上的字。WAIT_REASONS 跟派工逐字比對要留原字，這兩句開頭的「在等」在畫面上寫「等待」。
+const SHOWN_AS: Record<string, string> = {
+  "blocked-by": "等待 blocked-by 的任務合併",
+  children: "等待子任務",
+};
+
 export function waitReason(task: Task): string | null {
   const code = task.waiting_note?.code;
   if (code === undefined) return null;
+  if (Object.hasOwn(SHOWN_AS, code)) return SHOWN_AS[code] as string;
   return Object.hasOwn(WAIT_REASONS, code) ? (WAIT_REASONS[code] as string) : null;
 }
 

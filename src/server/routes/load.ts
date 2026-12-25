@@ -10,7 +10,7 @@ import { LOAD_TIMING_PATH } from "../monitor-log/record.ts";
 import type { MonitorLogWriter } from "../monitor-log/writer.ts";
 import { failSeedQueue } from "../source/seed.ts";
 import { createNotifyContext } from "../notify/context.ts";
-import { assembleTasks, readRelations, readTimelines, type LineContext } from "./read.ts";
+import { assembleTasks, lineFor, readRelations, readTimelines, type LineContext } from "./read.ts";
 import { filterDecision, seedDecision } from "./seedDecision.ts";
 
 // 擋住進入的某一類失敗後丟這個，讓其他類停手。事件已經送出，不再有第二個。
@@ -18,7 +18,7 @@ const STOP = Symbol("stop");
 
 // 預覽用的失敗開關只認這三個值，其他值丟掉。
 // 前端 useLoad.ts 的 SEED_FAIL_VALUES 與 contract.json 的登記要同一組，有測試守。
-export const SEED_FAIL_KEYS = ["specs", "traces", "relations-no-credential", "relations", "relations-once", "queue", "pull-detail"] as const;
+export const SEED_FAIL_KEYS = ["specs", "traces", "relations-no-credential", "relations", "relations-once", "queue", "pull-detail", "account"] as const;
 type SeedFailKey = (typeof SEED_FAIL_KEYS)[number];
 
 function seedFailKeys(raw: string | undefined): Set<SeedFailKey> {
@@ -295,7 +295,10 @@ export function registerLoadRoutes(
       const bothSettled = late.specs !== undefined && late.traces !== undefined;
       const assembleStart = performance.now();
       try {
-        const assembled = filterBoard(assembleTasks(issues, timelines, pulls, readySpecs, line, readyTraces, undefined, queue), board);
+        const assembled = filterBoard(
+          assembleTasks(issues, timelines, pulls, readySpecs, lineFor(line, opts.source, c.req.query("seed-fail")), readyTraces, undefined, queue),
+          board,
+        );
         const tasks = slimClosed(await shapeDecision(assembled));
         emit({ type: "ready", info, tasks });
       } catch (e) {
@@ -313,7 +316,7 @@ export function registerLoadRoutes(
               if (!s.ok && !t.ok) return;
               try {
                 const assembled = filterBoard(
-                  assembleTasks(issues, timelines, pulls, s.ok ? s.v : [], line, t.ok ? t.v : noTraces, undefined, queue),
+                  assembleTasks(issues, timelines, pulls, s.ok ? s.v : [], lineFor(line, opts.source, c.req.query("seed-fail")), t.ok ? t.v : noTraces, undefined, queue),
                   board,
                 );
                 emit({ type: "tasks", tasks: slimClosed(await shapeDecision(assembled)) });

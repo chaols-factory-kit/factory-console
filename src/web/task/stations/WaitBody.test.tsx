@@ -27,7 +27,7 @@ async function mount(line: WaitLine): Promise<HTMLElement> {
 describe("WaitBody", () => {
   it("等待中：在等 #編號，編號是連結指到那一筆", async () => {
     const host = await mount({ title: "等待中", numbers: [2602], more: 0, text: null });
-    expect(host.textContent).toBe("在等 #2602");
+    expect(host.textContent).toBe("等待 #2602");
     const a = host.querySelector("a");
     expect(a?.getAttribute("href")).toBe("#/task/2602");
     expect(a?.textContent).toBe("#2602");
@@ -35,7 +35,7 @@ describe("WaitBody", () => {
 
   it("待派工有編號：在等子任務，多筆用頓號", async () => {
     const host = await mount({ title: "待派工", numbers: [2646, 2647], more: 0, text: null });
-    expect(host.textContent).toBe("在等子任務 #2646、#2647");
+    expect(host.textContent).toBe("等待子任務 #2646、#2647");
     expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#/task/2646", "#/task/2647"]);
   });
 

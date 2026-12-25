@@ -111,6 +111,46 @@ describe("reviewSteps", () => {
     expect(titles(r, 1)).toEqual(["風險說明"]);
   });
 
+  it.each(["loading", "failed"] as const)("主任務是 %s：決定那一步帶 unknown，沒有 auto、沒有 waiting", (gate) => {
+    const settings = { status: "ok", cells: { review: "auto" }, presets: [] } as unknown as GateSettings;
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], settings, null, gate);
+    expect(titles(r, 1)).toEqual(["風險說明", "決定"]);
+    expect(r.rounds[1]?.steps[0]?.waiting).toBe(false);
+    const d = r.rounds[1]?.steps[1];
+    expect(d?.unknown).toBe(gate);
+    expect(d?.auto).toBeUndefined();
+    expect(d?.state).toBe("current");
+    expect(d?.key).toBe("2-決定");
+  });
+
+  it("主任務不是已知而關卡設定是停：不給 waiting，決定那一步帶 unknown", () => {
+    const settings = { status: "ok", cells: { review: "stop" }, presets: [] } as unknown as GateSettings;
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], settings, null, "loading");
+    expect(r.rounds[1]?.steps[0]?.waiting).toBe(false);
+    expect(r.rounds[1]?.steps[1]?.unknown).toBe("loading");
+  });
+
+  it("主任務不是已知而已有決定紀錄：照舊寫決定", () => {
+    const settings = { status: "ok", cells: { review: "auto" }, presets: [] } as unknown as GateSettings;
+    const decisions = [{ station: "review", at: "2026-12-02T01:23:04Z", what: "", result: "看過了", who: "owner" }];
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡", decisions }), [], settings, null, "failed");
+    const d = r.rounds[1]?.steps[1];
+    expect(d?.decision).toBeDefined();
+    expect(d?.unknown).toBeUndefined();
+  });
+
+  it("主任務不是已知而 settings 讀不到：照舊", () => {
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], null, null, "loading");
+    expect(r.rounds[1]?.steps[0]?.waiting).toBe(true);
+    expect(titles(r, 1)).toEqual(["風險說明"]);
+  });
+
+  it("主任務是已知：與不帶第五個參數相同", () => {
+    const settings = { status: "ok", cells: { review: "auto" }, presets: [] } as unknown as GateSettings;
+    const t = task({ pulls: [twoRounds()], box: "審查關卡" });
+    expect(reviewSteps(t, [], settings, null, "known")).toEqual(reviewSteps(t, [], settings, null));
+  });
+
   it("已經決定過：決定是 done，等了多久從風險說明算", () => {
     const decisions = [{ station: "review", at: "2026-12-02T01:23:04Z", what: "", result: "看過了", who: "owner" }];
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "驗證關卡", decisions }), []);

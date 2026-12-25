@@ -597,6 +597,8 @@ export interface Task {
   dispatch_stopped?: DispatchStopped;
   // 派工等待檔對得上任務現在的狀態標籤才有。沒有就是沒有理由，照舊。
   waiting_note?: WaitingNote;
+  // 還問不到廠主的 GitHub 帳號才有。這時證據與風險說明都不採信。帳號已知就沒有這個欄位。
+  account_unknown?: true;
   // 關掉的任務才有，ISO 字串。開著的任務沒有這個欄位。
   closed_at?: string;
   // 這一筆的時間線是從快取回的才有，值是當初讀 GitHub 的時間（ISO）。讀線上的沒有這個欄位。

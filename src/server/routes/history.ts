@@ -13,7 +13,7 @@ import { readQueueInput } from "../line/queue.ts";
 import { listRuns } from "../runs/run-logs.ts";
 import { listSeedRuns } from "../runs/seed.ts";
 import type { ReadSource } from "../source/types.ts";
-import { queueReader, toTask, type LineContext } from "./read.ts";
+import { lineFor, queueReader, toTask, type LineContext } from "./read.ts";
 
 export interface HistoryRouteOptions {
   reader: ReadSource | undefined;
@@ -61,7 +61,7 @@ export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): voi
       const [pulls, specs] = await Promise.all([reader.listPulls(), reader.listSpecFiles()]);
       const queue = await readQueueInput(queueReader(reader, opts.source, c.req.query("seed-fail")), [issue], pulls);
       const timeline = await reader.getTimeline(number);
-      const task = toTask(issue, timeline, pulls, specs, line, line.traces(), queue);
+      const task = toTask(issue, timeline, pulls, specs, lineFor(line, opts.source, c.req.query("seed-fail")), line.traces(), queue);
       const matched = matchPulls(number, pulls);
       pullsForQueue = matched.map((p) => p.number);
       return { task, timeline, pulls: matched };

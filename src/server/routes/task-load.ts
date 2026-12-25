@@ -10,7 +10,7 @@ import type {
 import type { Source } from "../config.ts";
 import { readQueueInput } from "../line/queue.ts";
 import type { OnProgress, ReadSource } from "../source/types.ts";
-import { SEED_CACHE_AT, queueReader, seedCacheNumber, toTask, type LineContext } from "./read.ts";
+import { SEED_CACHE_AT, lineFor, queueReader, seedCacheNumber, toTask, type LineContext } from "./read.ts";
 
 // 一項失敗或找不到之後丟這個，讓其他項停手。事件已經送出，不再有第二個。
 const STOP = Symbol("stop");
@@ -170,7 +170,7 @@ export function registerTaskLoadRoutes(
 
       let task: Task;
       try {
-        task = toTask(issue, tl.timeline, pulls, specs, line!, line!.traces(), tl.queue);
+        task = toTask(issue, tl.timeline, pulls, specs, lineFor(line!, opts.source, c.req.query("seed-fail")), line!.traces(), tl.queue);
         if (staleAt !== undefined) task = { ...task, cached_at: staleAt };
         if (number === seedCache) task = { ...task, cached_at: SEED_CACHE_AT };
       } catch (e) {
