@@ -1,7 +1,7 @@
 # 實作任務 — gate-parent-loading
 
-- [ ] 1. 預覽情境
-- [ ] 1.1 預覽造得出「關聯慢」與停在驗證關卡的子任務
+- [x] 1. 預覽情境
+- [x] 1.1 預覽造得出「關聯慢」與停在驗證關卡的子任務
   - `/api/relations` 加 `seed-relations-slow=<毫秒>`：只有 seed 模式讀，整數夾在 0 到 5000，不是整數當沒有
   - 初始資料加一筆停在驗證關卡的子任務（帶 `fac-evidence`、有證據、不帶模式標籤），它的主任務帶 `fac-gate-engineer`
   - 改 `contract.json` 的 `preview.scenarios`：登記「驗證站：主任務還沒讀到」，`from` 寫 `specs/gate-parent-loading/`

@@ -58,6 +58,7 @@
       {"name": "一筆任務的關係讀不到", "how": "seed 模式，開那一筆（見 seed/ 裡標 relations_fail 的任務）", "from": "specs/gate-related-tasks/"},
       {"name": "整份關係沒有憑證", "how": "seed 模式，網址加 ?seed-fail=relations-no-credential。首頁最上面有沒有憑證標示", "from": "specs/gate-related-tasks/"},
       {"name": "關聯讀取失敗而有憑證", "how": "seed 模式，網址加 ?seed-fail=relations。重試一樣失敗", "from": "specs/relations-retry-credential/"},
+      {"name": "驗證站：主任務還沒讀到", "how": "seed 模式，開 #9736（停在驗證關卡的子任務，主任務 #9735 帶 fac-gate-engineer），網址加 ?seed-relations-slow=4000。關聯慢 4 秒才回", "from": "specs/gate-parent-loading/"},
       {"name": "關聯讀取失敗，重試一次就好", "how": "seed 模式，網址加 ?seed-fail=relations-once。第一次讀失敗，按重試之後讀得到", "from": "specs/relations-retry-credential/"},
       {"name": "通知：新到好幾筆", "how": "`seed` 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:arrivals`", "from": "specs/gate-notify/"},
       {"name": "提示：新到一筆", "how": "`seed` 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:single`。亮色與深色各看一次；窄螢幕看一次；按叉收起後鈴鐺紅點還在", "from": "specs/toast-bell-style/"},

@@ -336,19 +336,33 @@ describe("seed-script 與 step（頁內提示的那一批）", () => {
     make(createSeedSource(seedDir), { ms: Date.parse(SEED_NOW) }, source);
   const decisions = (p: NotificationPage, n: number) => p.items.filter((i) => i.number === n && i.kind === "decision");
 
+  // 初始資料的通知多過一頁（20 筆）時，舊的那幾筆不在第一頁。把每一頁串起來看。
+  const pageAll = async (qs: string): Promise<NotificationPage> => {
+    const app = seedApp();
+    const first = await page(app, qs);
+    const items = [...first.items];
+    let next = first.next;
+    while (next !== null) {
+      const more = await page(app, `${qs}&after=${encodeURIComponent(next)}`);
+      items.push(...more.items);
+      next = more.next;
+    }
+    return { ...first, items, next: null };
+  };
+
   it("change:single：#120 多一筆待決定的通知，沒帶時沒有", async () => {
-    const clean = await page(seedApp(), "tab=all");
+    const clean = await pageAll("tab=all");
     expect(decisions(clean, 120)).toHaveLength(0);
-    const sim = await page(seedApp(), "tab=all&seed-script=change:single&step=1");
+    const sim = await pageAll("tab=all&seed-script=change:single&step=1");
     expect(decisions(sim, 120)).toHaveLength(1);
-  });
+  }, 30_000);
 
   it("change:problem：#112 多一筆出問題的通知", async () => {
-    const clean = await page(seedApp(), "tab=all");
+    const clean = await pageAll("tab=all");
     expect(clean.items.filter((i) => i.number === 112 && i.kind === "problem")).toHaveLength(0);
-    const sim = await page(seedApp(), "tab=all&seed-script=change:problem&step=1");
+    const sim = await pageAll("tab=all&seed-script=change:problem&step=1");
     expect(sim.items.filter((i) => i.number === 112 && i.kind === "problem")).toHaveLength(1);
-  });
+  }, 30_000);
 
   it("模擬不寫進暫存：之後不帶參數的請求回到沒有變化的樣子", async () => {
     const app = seedApp();

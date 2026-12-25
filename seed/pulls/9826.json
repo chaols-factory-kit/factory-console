@@ -1,0 +1,23 @@
+{
+  "number": 9826,
+  "title": "範例：子任務停在驗證關卡、主任務帶工程師模式",
+  "body": "對應任務 #9736",
+  "branch": "task/9736",
+  "state": "open",
+  "head_sha": "a1b2c3d000000000000000000000000000009736",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 風險說明 — a1b2c3d\n\n落在哪一格：好撤銷 × 小範圍。直接合併。\n\n沒有要特別看的點。",
+      "at": "2026-12-24T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "body": "## 證據 — a1b2c3d\n\n子任務停在驗證關卡，證據已經貼上。兩次操作結果一致。\n\n### 看到了什麼\n\n開子任務頁，決定那一步等主任務讀到之後才換成按鈕。\n\n### 兩次比對\n\n兩次操作的畫面一致，沒有差別。\n\n### 沒有拍到的\n\n合併之後的畫面不在這一份證據裡。",
+      "at": "2026-12-24T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}
