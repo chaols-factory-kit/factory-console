@@ -18,13 +18,13 @@
     {
       "type": "labeled",
       "label": "fac-ready",
-      "at": "2026-12-04T11:15:00Z",
+      "at": "2026-12-04T11:05:00Z",
       "actor": "seed-owner"
     },
     {
       "type": "unlabeled",
       "label": "fac-triage",
-      "at": "2026-12-04T11:15:02Z",
+      "at": "2026-12-04T11:05:02Z",
       "actor": "seed-owner"
     }
   ]

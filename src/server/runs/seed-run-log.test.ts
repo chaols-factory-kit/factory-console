@@ -53,10 +53,18 @@ describe("seed 的 task-run-log 情境", () => {
   });
 
   it("11 個動作：有 t（有一個失敗，讓「成功的一輪」那一種留給 #112 的檢查）", () => {
-    const rec = record(9722, 1);
+    const rec = record(9722, 2);
     const calls = rec.steps.flatMap((s) => s.calls);
     expect(calls).toHaveLength(11);
     expect(calls.filter((c) => c.status === "failed")).toHaveLength(1);
+    expect(calls.every((c) => c.started_at_ms !== null)).toBe(true);
+  });
+
+  it("規格站（#9722 第 1 輪）：做完、有動作、都有 t", () => {
+    const rec = record(9722, 1);
+    expect(rec.outcome).toBe("success");
+    const calls = rec.steps.flatMap((s) => s.calls);
+    expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((c) => c.started_at_ms !== null)).toBe(true);
   });
 

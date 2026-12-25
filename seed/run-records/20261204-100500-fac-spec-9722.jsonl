@@ -1,0 +1,13 @@
+{"type":"init","model":"claude-sonnet-demo"}
+{"type":"tool_use","id":"t1","t":1796378700,"name":"Read","input":{"file_path":"CONTEXT.md"}}
+{"type":"tool_result","id":"t1","t":1796378702}
+{"type":"tool_use","id":"t2","t":1796378710,"name":"Read","input":{"file_path":"SPEC.md"}}
+{"type":"tool_result","id":"t2","t":1796378712,"is_error":true}
+{"type":"tool_use","id":"t3","t":1796378720,"name":"Write","input":{"file_path":"specs/demo/requirements.md"}}
+{"type":"tool_result","id":"t3","t":1796378725}
+{"type":"tool_use","id":"t4","t":1796378730,"name":"Write","input":{"file_path":"specs/demo/design.md"}}
+{"type":"tool_result","id":"t4","t":1796378735}
+{"type":"tool_use","id":"t5","t":1796378740,"name":"Bash","input":{"command":"git commit -m demo"}}
+{"type":"tool_result","id":"t5","t":1796378742}
+{"type":"turn","usage":{"input_tokens":2200,"output_tokens":500,"cache_read_input_tokens":6000,"cache_creation_input_tokens":400}}
+{"type":"result","subtype":"success","is_error":false,"result":"範例：需求與設計寫好了。","total_cost_usd":0.05,"duration_ms":45000,"usage":{"input_tokens":2200,"output_tokens":500,"cache_read_input_tokens":6000,"cache_creation_input_tokens":400}}
