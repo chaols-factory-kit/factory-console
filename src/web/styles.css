@@ -2264,6 +2264,7 @@
   grid-template-columns: 4.2em minmax(0, 1fr);
   gap: 4px 8px;
   align-items: center;
+  position: relative;
 }
 .info-facts dt {
   font-size: 13px;
@@ -2316,6 +2317,78 @@
   font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: nowrap;
   color: var(--mantine-color-dimmed);
+}
+/* 右欄標籤按鈕：平常外框透明（不動版面），滑過與鍵盤聚焦才現形。沒有動畫。 */
+.tag-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 1px 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tag-trigger:hover,
+.tag-trigger:focus-visible,
+.tag-trigger[aria-expanded="true"] {
+  border-color: var(--mantine-color-default-border);
+}
+.tag-trigger svg {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+/* 說明視窗：掛在 .info-row 上，左右貼齊列的兩邊，浮在上面，下面的列不動。 */
+.tag-help-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 300;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.tag-help-pop[data-flip="up"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.tag-help-pop p {
+  margin: 0;
+}
+.tag-help-lead {
+  color: var(--mantine-color-dimmed);
+}
+.tag-help-v {
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.tag-help-v:first-of-type,
+.tag-help-lead + .tag-help-v {
+  margin-top: 8px;
+}
+.tag-help-side {
+  margin-left: 8px;
+  color: var(--mantine-color-dimmed);
+}
+.tag-help-means {
+  color: var(--mantine-color-dimmed);
+}
+.tag-help-pop [data-now="true"] {
+  background: var(--mantine-color-default-hover);
+}
+.tag-help-pop [data-now="true"] .tag-help-means {
+  font-weight: 600;
 }
 .rail-q {
   display: inline-grid;
