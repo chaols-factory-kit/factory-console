@@ -1,0 +1,32 @@
+{
+  "number": 205,
+  "title": "範例：等級留意的任務",
+  "body": "合成資料。等級：留意。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature",
+    "sev-notice"
+  ],
+  "created_at": "2026-12-04T08:20:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:30:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

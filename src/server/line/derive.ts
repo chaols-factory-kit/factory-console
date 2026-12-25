@@ -56,8 +56,8 @@ export function stateChain(timeline: TimelineEvent[], table: DispatchTable): Sta
 }
 
 const STATION_DOES: Record<Station, string> = {
-  分辨: "判斷類型、該不該做、簡單還是複雜",
-  規格: "複雜的任務先寫規格，三道核准各是一個關卡",
+  分辨: "判斷類型、該不該做、直接實作還是先寫規格",
+  規格: "要先寫規格的任務寫三份規格，三道核准各是一個關卡",
   實作: "寫 code，開一個 PR",
   審查: "讀 PR 的 diff，產出風險說明",
   驗證: "讓電腦操作預覽，產出證據",
@@ -76,7 +76,7 @@ function notVisitedNote(
   const laterVisited = STATIONS.some((s, i) => i > index && visited.has(s));
   let why: string;
   if (laterVisited) {
-    why = station === "規格" ? "這筆任務是簡單任務，跳過了規格關卡" : "這筆任務跳過了這一站";
+    why = station === "規格" ? "這筆任務直接實作，跳過了規格關卡" : "這筆任務跳過了這一站";
   } else if (closed) {
     why = "這筆任務已經關掉，沒有走到這一站";
   } else if (anomaly) {

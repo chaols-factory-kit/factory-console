@@ -1,0 +1,55 @@
+{
+  "number": 169,
+  "title": "範例：審查標記了一點（丁）",
+  "body": "合成資料。",
+  "state": "open",
+  "labels": [
+    "fac-review-flagged",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-04T11:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T11:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T11:05:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T11:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T11:20:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-flagged",
+      "at": "2026-12-04T11:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T11:40:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

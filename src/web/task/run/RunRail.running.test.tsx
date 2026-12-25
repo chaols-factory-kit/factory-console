@@ -37,7 +37,7 @@ let runList: RunEntry[];
 let record: RunRecord;
 let shared: RunShare | null;
 
-const call = (name: string, input = ""): RunCall => ({ name, input, status: "ok", error: null });
+const call = (name: string, input = ""): RunCall => ({ name, input, status: "ok", error: null, started_at_ms: null, duration_ms: null });
 const recordOf = (names: string[], extra: Partial<RunRecord> = {}): RunRecord => ({
   station: "實作",
   started_at: "2026-01-01T00:00:00Z",

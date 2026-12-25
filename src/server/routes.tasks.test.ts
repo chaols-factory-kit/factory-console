@@ -14,7 +14,7 @@ const PORT = 4870;
 const HOST = `127.0.0.1:${PORT}`;
 const table = loadDispatchTable(ROOT);
 // 等廠主的任務：原本的 103–106、110、114，加上補的 126、127（決定）、135–138（補資訊）、139–148（決定）、111／258／260（異常框）、259（status-fix）、308–310（blocked-by-who 的待裁決來源）、514／515（subtask-of-parent 的驗證關卡與待決定的子任務）。
-const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 804, 814, 2474, 9111, 9120, 9132, 9140, 9190, 9191, 9203];
+const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 804, 814, 2474, 9111, 9120, 9132, 9140, 9190, 9191, 9203, 9205, 9206, 9207, 9726];
 const seedDir = join(ROOT, "seed");
 
 function make(over: { reader?: ReadSource; withLine?: boolean } = {}) {
@@ -128,6 +128,21 @@ describe("GET /api/tasks", () => {
     expect(Object.keys(waiting).map(Number)).toEqual(WAITING_NUMBERS);
     expect(waiting[103]).toEqual(["核准或退回 requirements"]);
     expect(waiting[114]).toEqual(["核准或退回 design"]);
+  });
+
+  it("初始資料：#9205、#9206、#9207 停下來的站依序是審查、驗證、規格，留言歸到那一站、沒有標題", async () => {
+    const { tasks } = (await (await get(make(), "/api/tasks")).json()) as { tasks: Task[] };
+    const by = (n: number) => tasks.find((t) => t.number === n) as Task;
+    const want: [number, "審查" | "驗證" | "規格"][] = [[9205, "審查"], [9206, "驗證"], [9207, "規格"]];
+    for (const [n, station] of want) {
+      const t = by(n);
+      expect(t.place?.box, `#${n}`).toBe("待裁決");
+      expect(t.place?.stopped_from, `#${n}`).toBe(station);
+      const last = t.line.stations.find((s) => s.station === station)?.comments.at(-1)?.body ?? "";
+      expect(last, `#${n}`).toContain("下面是它最後的輸出");
+      expect(last, `#${n}`).not.toContain("要廠主決定");
+    }
+    expect(by(9205).pulls).toHaveLength(0);
   });
 
   it("初始資料：分辨站留言（#9110 問過兩次、#9111 等你選帶選項）", async () => {

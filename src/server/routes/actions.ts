@@ -8,6 +8,8 @@ import type { Screenshotter } from "../annotate/screenshot.ts";
 import { checkImage, submitAnnotations } from "../annotate/submit.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { decisionTarget } from "../../shared/decision-target.ts";
+import { returnTarget } from "../../shared/return-target.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { firstLine } from "../line/comments.ts";
 import type { EventContext } from "../events/context.ts";
 import { KIND_LABELS, STALE } from "../events/labels.ts";
@@ -290,8 +292,10 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     if (task.status_labels.length !== 1) return fail("這筆任務沒有剛好一個狀態標籤，不能退回");
     const current = task.status_labels[0] as string;
     const previous = task.line.previous_state;
-    if (previous === null) return fail("這筆任務沒有上一個狀態標籤");
-    if (from !== current || to !== previous) return fail(STALE);
+    const target = returnTarget(current, previous);
+    if (target === null) return fail("這筆任務沒有上一個狀態標籤");
+    // 新的退回帶算出的去向；右欄「其他動作」的舊請求帶 previous，也收。
+    if (from !== current || (to !== target && to !== previous)) return fail(STALE);
     // 標示圖（選填，空清單視為沒帶）。全部驗過才動手；任何一張不合整個拒絕，什麼都不寫。
     // 順序：驗證、commit 圖、留言、換標籤。分支與路徑由 task.number 組，請求帶的不看。
     let files: { name: string; content: Buffer }[] = [];
@@ -322,7 +326,7 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
         return files.length > 0 ? { ...commented, error: `圖已 commit，留言沒成。${commented.error}` } : commented;
       }
     }
-    return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add: previous, remove: current });
+    return writer.swapStatusLabel(events, { issue: task.number, seen: [current], add: target, remove: current });
   });
 
   // 5a. 不處理的任務：現在的狀態標籤要剛好是 fac-wont-do。只作用在路徑上這一筆。
@@ -362,22 +366,22 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     });
   });
 
-  // 5b. 重新派工：分辨站工人失敗的任務，撕掉 fac-triage，派工下一次排任務就再派一次。
-  // 只撕一個標籤，不貼任何標籤，不碰派工與它的狀態檔。第二次按會被步驟 2 擋下。
+  // 5b. 重新派工：停下來的四種情況（stoppedKind），或分辨站單一 fac-triage 加 worker-failed。
+  // 只貼 gates.json 的 rerun_label，不撕任何標籤，不碰派工與它的狀態檔。第二次按會被事件擋下。
   route("/api/tasks/:number/rerun", async (c, body, events) => {
     const seen = strList(body.seen);
     if (!seen) return fail("缺少畫面上的狀態標籤");
     const task = await freshTask(c, seen);
     if (!isTask(task)) return task;
-    if (!sameSet(task.status_labels, ["fac-triage"])) {
-      return fail(`這筆任務現在的狀態標籤是 ${task.status_labels.join("、") || "（沒有）"}，不是剛好一個 fac-triage，不能重新派工`);
-    }
-    const code = task.waiting_note?.code;
-    if (code !== "worker-failed") {
-      return fail(`這筆任務現在的等待理由是 ${code ?? "（沒有）"}，不是 worker-failed，不能重新派工`);
+    const triageFailed = sameSet(task.status_labels, ["fac-triage"]) && task.waiting_note?.code === "worker-failed";
+    if (stoppedKind(task) === null && !triageFailed) {
+      const code = task.waiting_note?.code;
+      return fail(
+        `這筆任務現在的狀態標籤是 ${task.status_labels.join("、") || "（沒有）"}，等待理由是 ${code ?? "（沒有）"}，不是停下來的四種情況，不能重新派工`,
+      );
     }
     if (deps.line?.runningTasks?.().has(task.number)) return fail("這筆任務現在有工人在跑，不能重新派工");
-    return writer.removeStatusLabel(events, { issue: task.number, seen: ["fac-triage"], remove: "fac-triage" });
+    return writer.addRerunLabel(events, { issue: task.number, seen: task.status_labels });
   });
 
   // 6. 送 PR review。只送評論，event 是 writer 固定的，請求帶什麼都不看。

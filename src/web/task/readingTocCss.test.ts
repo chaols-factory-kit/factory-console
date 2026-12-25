@@ -17,9 +17,10 @@ function z(selector: string): number {
 }
 
 describe("目錄按鈕在右上角", () => {
-  it("目錄的 z-index 大於 .spec-bar、.action-dock、.answer-bar", () => {
+  it("目錄的 z-index 大於 ReturnBar、.action-dock、.answer-bar", () => {
     const toc = z(".reading-toc-float");
-    expect(toc).toBeGreaterThan(z(".spec-bar"));
+    const bar = readFileSync(resolve(import.meta.dirname, "ReturnBar.module.css"), "utf8");
+    expect(toc).toBeGreaterThan(Number(/z-index:\s*(\d+)/.exec(bar)![1]));
     expect(toc).toBeGreaterThan(z(".action-dock"));
     expect(toc).toBeGreaterThan(z(".answer-bar"));
   });

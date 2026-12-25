@@ -1,0 +1,31 @@
+{
+  "number": 9719,
+  "title": "範例：排隊中，原因的代號不認得",
+  "body": "合成資料。task-queued-step：派工等待檔的代號不在表上，畫面只能寫步驟名稱。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T11:41:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T11:41:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

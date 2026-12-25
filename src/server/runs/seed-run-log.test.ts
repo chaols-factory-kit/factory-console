@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { RunRecord } from "../../shared/run-record.ts";
@@ -23,6 +24,66 @@ describe("seed 的 task-run-log 情境", () => {
     expect(rec.model).not.toBeNull();
     expect(rec.total).not.toBeNull();
     expect(rec.alive).toBe("gone");
+  });
+
+  it("做完（#9701）：每個動作有開始時間與花多久，有一個慢（1 分 42 秒）且是失敗，有一個 step 貴", () => {
+    const rec = record(9701, 1);
+    const calls = rec.steps.flatMap((s) => s.calls);
+    for (const c of calls) {
+      expect(c.started_at_ms).not.toBeNull();
+      expect(c.duration_ms).not.toBeNull();
+    }
+    const slow = calls.filter((c) => (c.duration_ms ?? 0) >= 60_000);
+    expect(slow).toHaveLength(1);
+    expect(slow[0]?.duration_ms).toBe(102_000);
+    expect(slow[0]?.status).toBe("failed");
+    expect(rec.steps.some((s) => Math.round((s.cost_usd ?? 0) * 100) >= 6)).toBe(true);
+  });
+
+  it("55 個動作：4 個失敗、有 t、多種動詞、一筆 Write 的輸入是半截 JSON", () => {
+    const rec = record(9721, 1);
+    const calls = rec.steps.flatMap((s) => s.calls);
+    expect(calls).toHaveLength(55);
+    expect(calls.filter((c) => c.status === "failed")).toHaveLength(4);
+    expect(calls.every((c) => c.started_at_ms !== null && c.duration_ms !== null)).toBe(true);
+    expect(new Set(calls.map((c) => c.name)).size).toBeGreaterThanOrEqual(5);
+    const cut = calls.filter((c) => c.name === "Write" && c.input.includes("file_path") && !c.input.trimEnd().endsWith("}"));
+    expect(cut).toHaveLength(1);
+    expect(() => JSON.parse(cut[0]!.input)).toThrow();
+  });
+
+  it("11 個動作：有 t（有一個失敗，讓「成功的一輪」那一種留給 #112 的檢查）", () => {
+    const rec = record(9722, 1);
+    const calls = rec.steps.flatMap((s) => s.calls);
+    expect(calls).toHaveLength(11);
+    expect(calls.filter((c) => c.status === "failed")).toHaveLength(1);
+    expect(calls.every((c) => c.started_at_ms !== null)).toBe(true);
+  });
+
+  it("分辨站、上線站、實作站失敗：outcome 是失敗，有動作，最後一個動作是失敗", () => {
+    for (const task of [9723, 9724, 9725]) {
+      const rec = record(task, 1);
+      expect(rec.outcome).toBe("failure");
+      const calls = rec.steps.flatMap((s) => s.calls);
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls.every((c) => c.started_at_ms !== null)).toBe(true);
+      expect(calls.at(-1)?.status).toBe("failed");
+    }
+  });
+
+  it("contract.json 的 preview.scenarios 登記了這幾種情境，每一條有 name、how、from", () => {
+    const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const s = contract.preview.scenarios;
+    for (const e of s) {
+      expect(typeof e.name).toBe("string");
+      expect(typeof e.how).toBe("string");
+      expect(typeof e.from).toBe("string");
+    }
+    for (const task of ["9701", "9721", "9722", "9723", "9724", "9725"]) {
+      expect(s.some((e) => e.how.includes(`#/task/${task}`) && e.from === "specs/task-run-log-2/")).toBe(true);
+    }
   });
 
   it("工人剛起來：alive 是 running，沒有動作", () => {

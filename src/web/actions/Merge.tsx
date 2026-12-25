@@ -26,7 +26,18 @@ export function mergeBlockers(task: Task, pull: PullRequest): string[] {
 export const queuedText = (position: number | null): string =>
   position === null ? "已送進合併佇列" : `已送進合併佇列，第 ${position} 位`;
 
-export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; onDone?: () => void }): ReactNode {
+// withNote 為假：標註擋合併的那一行字不畫在這裡，由呼叫端放在按鈕列上面（ReturnBar 貼底那排只放按鈕）。
+export function Merge({
+  task,
+  pull,
+  onDone,
+  withNote = true,
+}: {
+  task: Task;
+  pull: PullRequest;
+  onDone?: () => void;
+  withNote?: boolean;
+}): ReactNode {
   const [queued, setQueued] = useState<{ position: number | null } | null>(null);
   const refresh = useRefreshTask();
   const key = `${task.number}:merge:${pull.number}`;
@@ -75,7 +86,7 @@ export function Merge({ task, pull, onDone }: { task: Task; pull: PullRequest; o
         disabled={queued !== null || annBlock !== null}
         onClick={() => void send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha })}
       />
-      {annBlock !== null ? <p role="status" className="merge-annotated">{annBlock}</p> : null}
+      {withNote && annBlock !== null ? <p role="status" className="merge-annotated">{annBlock}</p> : null}
       {queued !== null ? <p role="status" className="merge-queued">{queuedText(queued.position)}</p> : null}
     </div>
   );

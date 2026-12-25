@@ -182,6 +182,47 @@ describe("兩個檔案都空", () => {
   });
 });
 
+describe("動作的時間", () => {
+  const at = (ev: object, t?: unknown) => ({ ...ev, t });
+  const calls = (evs: object[]) => rec(mk({ [`${STEM}.jsonl`]: j(init, ...evs, turn(1, 1)) })).steps.flatMap((s) => s.calls);
+
+  it("有 tool_result：開始時間與花多久是數字", () => {
+    const [c] = calls([at(use("a"), 10.0004), at(res("a"), 12.5)]);
+    expect(c!.started_at_ms).toBe(10000);
+    expect(c!.duration_ms).toBe(2500);
+  });
+
+  it("沒有 tool_result（進行中）：duration_ms 是 null", () => {
+    const [c] = calls([at(use("a"), 10)]);
+    expect(c!.started_at_ms).toBe(10000);
+    expect(c!.duration_ms).toBeNull();
+  });
+
+  it("缺 t：兩個欄位是 null", () => {
+    const [noUse, noRes] = calls([use("a"), at(res("a"), 5), at(use("b"), 3), res("b")]);
+    expect(noUse!.started_at_ms).toBeNull();
+    expect(noUse!.duration_ms).toBeNull();
+    expect(noRes!.started_at_ms).toBe(3000);
+    expect(noRes!.duration_ms).toBeNull();
+  });
+
+  it("t 不是有限數字：null", () => {
+    const [c] = calls([at(use("a"), "x"), at(res("a"), Number.NaN)]);
+    expect(c!.started_at_ms).toBeNull();
+    expect(c!.duration_ms).toBeNull();
+  });
+
+  it("負數是 0", () => {
+    const [c] = calls([at(use("a"), 10), at(res("a"), 9)]);
+    expect(c!.duration_ms).toBe(0);
+  });
+
+  it("重複的 tool_result 取第一次", () => {
+    const [c] = calls([at(use("a"), 10), at(res("a"), 11), at(res("a"), 20)]);
+    expect(c!.duration_ms).toBe(1000);
+  });
+});
+
 describe("讀檔次數", () => {
   it(".jsonl 與 .log 各開一次", () => {
     const runs = mk({ [`${STEM}.jsonl`]: j(...THREE_STEPS), [`${STEM}.log`]: "x\n" });

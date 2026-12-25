@@ -1,0 +1,14 @@
+{
+  "body": "已合併的 PR，被要求修改但沒寫內文。",
+  "files": [
+    {
+      "path": "src/server/merged.ts",
+      "additions": 3,
+      "deletions": 3
+    }
+  ],
+  "change_request": {
+    "body": "",
+    "at": "2026-12-03T10:00:00Z"
+  }
+}

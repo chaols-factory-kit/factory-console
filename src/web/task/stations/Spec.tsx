@@ -208,7 +208,6 @@ export function Spec({
     return (
       <section data-block="spec-docs" aria-label="規格文件">
         <SpecSkel />
-        {bar}
       </section>
     );
   }
@@ -326,7 +325,7 @@ export function Spec({
       ) : (
         <Stepper rounds={specs} />
       )}
-      {barInStep ? null : bar}
+      {barInStep || feature === null ? null : bar === null ? null : <SpecBar feature={feature} onDone={onSpecDone} flat />}
     </section>
   );
 }

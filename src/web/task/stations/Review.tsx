@@ -108,11 +108,14 @@ export function Review({
   repo,
   share = null,
   parent = null,
+  asking = false,
 }: {
   task: Task;
   repo: string;
   share?: RunShare | null;
   parent?: Task | null;
+  // 這一站停下來問、上面已經有問題：不畫「還沒有東西可看」。
+  asking?: boolean;
 }): ReactNode {
   const mobile = useIsMobile();
   const view = useContext(WaitViewContext);
@@ -122,7 +125,7 @@ export function Review({
   // 難撤銷 × 大範圍：要逐行讀 diff。連到編號最新的 PR；沒有 PR 只寫字。其他格與標籤矛盾（level 是 null）都不畫。
   const latest = task.pulls.reduce<number | null>((m, p) => (m === null || p.number > m ? p.number : m), null);
   const running = stationRunning(task, "review");
-  const empty = !running && rounds.length === 0 && task.pulls.length === 0 && task.severity.level !== "major";
+  const empty = !asking && !running && rounds.length === 0 && task.pulls.length === 0 && task.severity.level !== "major";
   const lastNote = rounds.at(-1)?.steps.find((s) => s.title === "風險說明");
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,

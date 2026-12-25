@@ -119,6 +119,16 @@ export function clearDraft(key: string): void {
   writeDraft(key, []);
 }
 
+/** 讀出一組鍵的草稿，給復原用。沒有草稿的鍵不收。 */
+export function snapshotDrafts(keys: string[]): Record<string, StoredAnnotation[]> {
+  const out: Record<string, StoredAnnotation[]> = {};
+  for (const k of keys) {
+    const list = readDraft(k);
+    if (list.length > 0) out[k] = [...list];
+  }
+  return out;
+}
+
 /** 同一份草稿的則數，不解析別的。 */
 export function countDrafts(keys: string[]): number {
   let n = 0;

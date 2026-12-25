@@ -14,6 +14,9 @@ import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { HistoryLink } from "./history/HistoryLink.tsx";
 import type { HistoryState } from "./history/useTaskHistory.ts";
+import { KindTag } from "./tags/KindTag.tsx";
+import { SeverityTag } from "./tags/SeverityTag.tsx";
+import { kindTag } from "./tags/tagTable.ts";
 import { DecisionRow } from "./DecisionRow.tsx";
 import { decisionKey } from "./decisionKey.ts";
 import { HelpButton, HelpPop } from "./HelpPop.tsx";
@@ -149,6 +152,7 @@ export function InfoRail({
   const toggleHelp = (key: RailHelpKey): void => setHelpOpen((cur) => (cur === key ? null : key));
   const sevText = level === null ? (task.severity.conflict ? "標籤互相矛盾" : "還沒分級") : SEVERITY[level].name;
   const kindText = kindName(task.kind_labels) ?? "還沒分類";
+  const kinds = task.kind_labels.flatMap((l) => kindTag(l) ?? []);
   const blockedBy = relation !== undefined && relation.status === "ok" ? relation.blocked_by : [];
   const decisions = task.decisions ?? [];
   return (
@@ -156,10 +160,10 @@ export function InfoRail({
       <Block name="task" title="這筆任務">
         <dl className="info-facts">
           <FactRow rowKey="sev" label="等級" helpKey="sev" openKey={helpOpen} onToggle={toggleHelp} current={[sevText]}>
-            <Tag>{sevText}</Tag>
+            <SeverityTag severity={task.severity} />
           </FactRow>
           <FactRow rowKey="kind" label="類型" helpKey="kind" openKey={helpOpen} onToggle={toggleHelp} current={[kindText]}>
-            <Tag>{kindText}</Tag>
+            {kinds.length === 0 ? <Tag>還沒分類</Tag> : kinds.map((k) => <KindTag key={k.key} tag={k} />)}
           </FactRow>
           <FactRow rowKey="who" label="誰處理" helpKey="who" openKey={helpOpen} onToggle={toggleHelp} current={[HANDLING_NAME[handling]]}>
             <Tag>{HANDLING_NAME[handling]}</Tag>

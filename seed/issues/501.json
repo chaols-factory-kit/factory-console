@@ -1,0 +1,41 @@
+{
+  "number": 501,
+  "title": "範例：標題很長的主任務，用來看子任務的標題行放不放得下主任務全名，所以這一句要寫到超過六十個字才夠長，現在再多寫一小段，確保真的超過",
+  "body": "合成資料。subtask-of-parent：三位數編號、標題很長的主任務。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-05T08:00:00Z",
+  "relations": {
+    "sub_issues": [
+      511,
+      512,
+      513,
+      517,
+      518,
+      519
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-05T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-05T08:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-05T08:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
