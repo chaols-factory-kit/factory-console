@@ -6,7 +6,8 @@ const CACHE_MS = 60 * 60 * 1000;
 
 export interface AvatarOptions {
   // 唯一放行的 login（resolveAccount 的結果，也就是廠主）。認不出來就全部 404。
-  account: string | null;
+  // 給函式就在請求時讀，帳號晚一點問到也認得。
+  account: string | null | (() => string | null);
   // 測試注入。預設是全域 fetch。
   fetch?: typeof fetch;
   now?: () => number;
@@ -29,7 +30,8 @@ export function registerAvatarRoutes(app: Hono, opts: AvatarOptions): void {
 
   app.get("/api/avatar/:login", async (c) => {
     const login = c.req.param("login");
-    if (!LOGIN_RE.test(login) || opts.account === null || login !== opts.account) return c.text("找不到", 404);
+    const account = typeof opts.account === "function" ? opts.account() : opts.account;
+    if (!LOGIN_RE.test(login) || account === null || login !== account) return c.text("找不到", 404);
 
     const hit = cache.get(login);
     const respond = (v: Cached) =>

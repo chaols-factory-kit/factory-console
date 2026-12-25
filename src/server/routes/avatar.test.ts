@@ -20,6 +20,15 @@ describe("GET /api/avatar/:login", () => {
     expect(calls).toBe(0);
   });
 
+  it("帳號晚一點問到：請求時才讀，問到之後認得它", async () => {
+    let current: string | null = null;
+    const app = new Hono();
+    registerAvatarRoutes(app, { account: () => current, fetch: (async () => png()) as typeof fetch });
+    expect((await app.request("/api/avatar/owner-1")).status).toBe(404);
+    current = "owner-1";
+    expect((await app.request("/api/avatar/owner-1")).status).toBe(200);
+  });
+
   it("不是允許的 login 404", async () => {
     let calls = 0;
     const app = setup((async () => { calls++; return png(); }) as typeof fetch);

@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { homedir, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveAccount } from "./account.ts";
+import { createAccountHolder, resolveAccount } from "./account.ts";
 import { createApp, type AppOptions } from "./app.ts";
 import { createPlanApp } from "./annotate/plan-server.ts";
 import { loadConfig, readConfigFile } from "./config.ts";
@@ -163,7 +163,8 @@ export function startupLines(o: {
 export function createLineContext(
   config: { source: "github" | "seed"; local_path: string; account?: string },
   root: string,
-  account: string | null = resolveAccount(config),
+  // 給函式（帳號持有者的 get）就每次讀都問它。
+  account: string | null | (() => string | null) = resolveAccount(config),
 ): LineContext {
   const table = loadDispatchTable(config.local_path);
   const statePath = dispatchStatePath({
@@ -176,7 +177,9 @@ export function createLineContext(
     config.source === "seed" ? join(root, "seed", "traces") : join(config.local_path, ".factory", "traces");
   return {
     table,
-    account,
+    get account() {
+      return typeof account === "function" ? account() : account;
+    },
     dispatchRecords: () => readDispatchState(statePath),
     dispatchOutcomes: () =>
       readDispatchOutcome(
@@ -321,12 +324,23 @@ async function main(): Promise<void> {
 
   // seed 模式的 now 啟動時讀一次，讀不到或不是 ISO 8601 就啟動失敗。
   const seedNow = config.source === "seed" ? readSeedNow(join(root, "seed")) : undefined;
-  const baseLine = createLineContext(config, root);
+  // 帳號問不到時每 30 秒再問一次，問到就停。設定檔明寫與 seed 模式本來就有，不起計時。
+  const accountHolder = createAccountHolder(config);
+  accountHolder.start();
+  const baseLine = createLineContext(config, root, accountHolder.get);
   // 留言連結用 owner/repo。seed 模式的 repo 不是真的，不產連結。
-  const line: LineContext = config.source === "github" ? { ...baseLine, repo: config.repo } : baseLine;
+  // 展開會把 account 的 getter 變成固定值，所以改用 defineProperty 補回去。
+  const line: LineContext =
+    config.source === "github"
+      ? Object.defineProperty({ ...baseLine, repo: config.repo }, "account", {
+          get: accountHolder.get,
+          enumerable: true,
+          configurable: true,
+        })
+      : baseLine;
   // 送 GitHub 事件的環境。只有讀得到又有憑證時才有。repo 在這裡綁死。
   const events =
-    octokit && reader ? createEventContext({ octokit, owner, repo: name, reader, account: line.account }) : undefined;
+    octokit && reader ? createEventContext({ octokit, owner, repo: name, reader, account: accountHolder.get }) : undefined;
 
   // 日誌只在 github 模式寫。seed（預覽）不建 writer，中介層根本不存在。
   const monitorLogWriter =

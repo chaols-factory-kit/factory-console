@@ -19,7 +19,8 @@ export interface EventContextOptions {
   owner: string;
   repo: string;
   reader: ReadSource;
-  account: string | null;
+  // 字串或 null 是固定值；給函式就每次讀都問它（帳號可能晚一點才問到）。
+  account: string | null | (() => string | null);
 }
 
 export function createEventContext({ octokit, owner, repo, reader, account }: EventContextOptions): EventContext {
@@ -27,6 +28,8 @@ export function createEventContext({ octokit, owner, repo, reader, account }: Ev
     // owner 與 repo 放在最後，蓋掉呼叫端帶的任何值。
     request: (route, params = {}) => octokit.request(route, { ...params, owner, repo }),
     reader,
-    account,
+    get account() {
+      return typeof account === "function" ? account() : account;
+    },
   };
 }
