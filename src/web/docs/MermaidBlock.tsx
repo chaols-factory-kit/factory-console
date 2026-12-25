@@ -1,5 +1,6 @@
 import { useComputedColorScheme } from "@mantine/core";
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { ArticleMedia } from "../article-lightbox/ArticleMedia.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { renderDiagram } from "./mermaidRender.ts";
 
@@ -33,7 +34,12 @@ export function MermaidBlock({ source }: { source: string }): ReactNode {
     );
   }
   if (result === null) return <DiagramSkel />;
-  return <DiagramImage svg={result.svg} />;
+  // 畫好了才登記。畫不出來、還在畫的不登記。
+  return (
+    <ArticleMedia media={{ kind: "diagram", source }}>
+      <DiagramImage svg={result.svg} />
+    </ArticleMedia>
+  );
 }
 
 function DiagramSkel(): ReactNode {

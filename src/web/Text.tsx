@@ -1,6 +1,7 @@
 import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId, useMemo } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ArticleMedia, ArticleMediaScope } from "./article-lightbox/ArticleMedia.tsx";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
 import { remarkOwnerQuote } from "./docs/remarkOwnerQuote.ts";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
@@ -110,6 +111,7 @@ export function Text({
   taskLinks = false,
   lineMarks = false,
   lineOffset = 0,
+  annotate,
 }: {
   children: string;
   pull?: number;
@@ -120,6 +122,8 @@ export function Text({
   lineMarks?: boolean;
   /** 這一段文字在整份文章的第幾行之後。文章分段畫的時候，行號才對得到整份。預設 0。 */
   lineOffset?: number;
+  /** 選填：傳了，從文章點開的截圖與錄影可以加標註。沒傳就不標註。 */
+  annotate?: { task: number };
 }): ReactNode {
   const clobberPrefix = `${useId()}-`;
   // components 的函式每次 render 都換新的，React 會當成不同元件、把 DOM 拆掉重放，使用者選的字就沒了。
@@ -226,8 +230,13 @@ export function Text({
           img: ({ src, alt }) => {
             const url = typeof src === "string" ? rewriteEvidenceSrc(src, pull) : null;
             if (url === null) return <span className="blocked-img">［圖片未載入：{alt ?? ""}］</span>;
-            if (VIDEO.test(url)) return <video src={url} controls />;
-            return <img src={url} alt={alt ?? ""} />;
+            if (VIDEO.test(url))
+              return (
+                <ArticleMedia media={{ kind: "video", url }}>{(fail) => <video src={url} controls onError={fail} />}</ArticleMedia>
+              );
+            return (
+              <ArticleMedia media={{ kind: "image", url }}>{(fail) => <img src={url} alt={alt ?? ""} onError={fail} />}</ArticleMedia>
+            );
           },
           a: ({ href, children: kids, ...rest }) => {
             const url = typeof href === "string" ? href : "";
@@ -237,15 +246,17 @@ export function Text({
   };
   }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix, taskLinks]);
   return (
-    <div className="text">
-      <Markdown
-        remarkRehypeOptions={{ clobberPrefix }}
-        remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
-        components={components}
-      >
-        {typeof children === "string" ? children.replace(STATION_NOTE_LINE, "") : children}
-      </Markdown>
-    </div>
+    <ArticleMediaScope {...(annotate === undefined ? {} : { annotate })}>
+      <div className="text">
+        <Markdown
+          remarkRehypeOptions={{ clobberPrefix }}
+          remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
+          components={components}
+        >
+          {typeof children === "string" ? children.replace(STATION_NOTE_LINE, "") : children}
+        </Markdown>
+      </div>
+    </ArticleMediaScope>
   );
 }
 
