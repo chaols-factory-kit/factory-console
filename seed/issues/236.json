@@ -1,0 +1,19 @@
+{
+  "number": 236,
+  "title": "範例：審查關卡那一筆的子任務第 7 步（已關掉）",
+  "body": "合成資料。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-11-01T09:00:00Z",
+  "closed_at": "2026-11-02T09:00:00Z",
+  "relations": {
+    "parent": 168
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-11-02T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

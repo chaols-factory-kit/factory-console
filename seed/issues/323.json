@@ -1,0 +1,19 @@
+{
+  "number": 323,
+  "title": "範例：擋住者丙（還開著）",
+  "body": "合成資料。blocked-by-who：擋住者。",
+  "state": "open",
+  "labels": [
+    "fac-triage",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-02T08:30:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-02T08:30:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

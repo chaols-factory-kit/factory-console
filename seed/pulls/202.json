@@ -1,0 +1,23 @@
+{
+  "number": 202,
+  "title": "範例：列表分頁",
+  "body": "對應任務 #108",
+  "branch": "task/108",
+  "state": "open",
+  "head_sha": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 風險說明 — 2b3c4d5\n\n落在哪一格：難撤銷 × 小範圍。要簽名認帳。\n\n1 點。\n\n### 1. 動到分頁參數",
+      "at": "2026-01-09T12:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "body": "## 證據 — 9999999\n\n[摘要](/api/pulls/202/evidence/summary.md)",
+      "at": "2026-01-09T12:30:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file-202.txt b/example/file-202.txt\n--- a/example/file-202.txt\n+++ b/example/file-202.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

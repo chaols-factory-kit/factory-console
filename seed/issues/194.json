@@ -1,0 +1,18 @@
+{
+  "number": 194,
+  "title": "範例：衍生鏈的第二張",
+  "body": "衍生自 #193\n合成資料。已完成頁：衍生自第一張。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-03-16T09:00:00Z",
+  "closed_at": "2026-03-17T09:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-03-17T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

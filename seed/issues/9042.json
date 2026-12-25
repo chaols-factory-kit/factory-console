@@ -1,0 +1,19 @@
+{
+  "number": 9042,
+  "title": "範例：更新日誌 T3（新增，主任務一般）",
+  "body": "合成資料。update-log-order：主任務一般，子任務 #9043 重大，這一則的等級由子任務帶來。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature",
+    "fac-sev-normal"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-21T12:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-21T12:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

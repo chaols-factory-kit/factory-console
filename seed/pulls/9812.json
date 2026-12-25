@@ -1,0 +1,18 @@
+{
+  "number": 9812,
+  "title": "範例：審查站停在關卡",
+  "body": "對應任務 #2472",
+  "branch": "task/2472",
+  "state": "open",
+  "head_sha": "5a6b7c8000000000000000000000000000002472",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 風險說明 — 5a6b7c8\n\n落在哪一格：難撤銷 × 小範圍。要簽名認帳。\n\n1 點。\n\n### 1. 動到資料格式",
+      "at": "2026-12-05T11:00:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

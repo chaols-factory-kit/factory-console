@@ -1,0 +1,37 @@
+{
+  "number": 9715,
+  "title": "範例：在等子任務的母任務（還開著 2 筆）",
+  "body": "合成資料。task-queued-step：規格 phase 是 implementing，底下 2 筆子任務都還開著。",
+  "state": "open",
+  "labels": [
+    "fac-needs-spec",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T09:00:00Z",
+  "relations": {
+    "sub_issues": [
+      9716,
+      9717
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-04T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

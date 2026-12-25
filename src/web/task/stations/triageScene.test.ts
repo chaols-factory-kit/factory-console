@@ -165,8 +165,8 @@ describe("waitReason", () => {
   });
 
   it("初始資料的 decide-partial（#9191）：挑得到提問，用新排版，工人的字認不出", () => {
-    const seed = JSON.parse(readFileSync("seed/issues.json", "utf8")) as { issues: { number: number; timeline: { type: string; body?: string }[] }[] };
-    const body = seed.issues.find((i) => i.number === 9191)?.timeline.find((e) => e.type === "commented")?.body ?? "";
+    const seed = JSON.parse(readFileSync("seed/issues/9191.json", "utf8")) as { number: number; timeline: { type: string; body?: string }[] };
+    const body = seed.timeline.find((e) => e.type === "commented")?.body ?? "";
     const t = task({ status_labels: ["fac-needs-decision"] }, [comment(body)]);
     expect(decideLayout(t)).toBe(true);
     expect(parseWorkerText(body)).toBeNull();

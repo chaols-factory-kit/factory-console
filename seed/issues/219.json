@@ -1,0 +1,58 @@
+{
+  "number": 219,
+  "title": "範例：關聯裡標題與內文都很長的一筆，長到一行放不下，要看左欄的卡片會不會換行而不是把欄位撐開，也要看展開之後內文區是不是自己捲動",
+  "body": "合成資料。第 1 行：這是很長的內文，用來看內文區的高度上限。\n第 2 行：這是很長的內文，用來看內文區的高度上限。\n第 3 行：這是很長的內文，用來看內文區的高度上限。\n第 4 行：這是很長的內文，用來看內文區的高度上限。\n第 5 行：這是很長的內文，用來看內文區的高度上限。\n第 6 行：這是很長的內文，用來看內文區的高度上限。\n第 7 行：這是很長的內文，用來看內文區的高度上限。\n第 8 行：這是很長的內文，用來看內文區的高度上限。\n第 9 行：這是很長的內文，用來看內文區的高度上限。\n第 10 行：這是很長的內文，用來看內文區的高度上限。\n第 11 行：很長的一行沒有空格 ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\n第 12 行：這是很長的內文，用來看內文區的高度上限。\n第 13 行：這是很長的內文，用來看內文區的高度上限。\n第 14 行：這是很長的內文，用來看內文區的高度上限。\n第 15 行：這是很長的內文，用來看內文區的高度上限。\n第 16 行：這是很長的內文，用來看內文區的高度上限。\n第 17 行：這是很長的內文，用來看內文區的高度上限。\n第 18 行：這是很長的內文，用來看內文區的高度上限。\n第 19 行：這是很長的內文，用來看內文區的高度上限。\n第 20 行：這是很長的內文，用來看內文區的高度上限。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-11-30T11:00:00Z",
+  "relations": {
+    "parent": 168
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-11-30T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-info",
+      "at": "2026-11-30T11:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-11-30T11:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-info",
+      "at": "2026-12-01T09:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-01T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

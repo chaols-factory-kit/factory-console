@@ -1,0 +1,73 @@
+{
+  "number": 9115,
+  "title": "範例：分辨站問過一次待裁決，廠主答完又回來",
+  "body": "合成資料。middle-stepper：分辨站第 1 輪以待裁決收尾（題目有選項，廠主回答了），第 2 輪有路線說明。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-17T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-17T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "## 要廠主決定\n\n這一筆想在首頁加匯出功能，但內文沒寫匯出什麼格式。\n\n### 問題 1：匯出什麼格式\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 只匯出 CSV | 簡單，Excel 打得開 |\n| B | 匯出 CSV 與 PDF | 多一種格式，要多做版面 |\n\n建議：A。先做最常用的一種。",
+      "at": "2026-12-17T09:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-17T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-17T09:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "選 A：只匯出 CSV",
+      "at": "2026-12-17T11:00:00Z",
+      "actor": "someone-else"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-17T11:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-17T11:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "類型：fac-kind-feature。格：好撤銷 × 小範圍\n路線：簡單，因為只加一個匯出 CSV 的按鈕\n不包含：不做 PDF",
+      "at": "2026-12-17T11:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-17T11:31:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-17T11:31:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "number": 200,
+  "title": "範例：已完成的主單，帶三張子單",
+  "body": "合成資料。已完成頁：三張子單的脈絡。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-03-26T09:00:00Z",
+  "closed_at": "2026-03-30T09:00:00Z",
+  "relations": {
+    "sub_issues": [
+      201,
+      202,
+      203
+    ]
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-03-30T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

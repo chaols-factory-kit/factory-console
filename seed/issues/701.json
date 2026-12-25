@@ -1,0 +1,31 @@
+{
+  "number": 701,
+  "title": "範例：家族標出的主任務，底下有八個開著的子任務",
+  "body": "合成資料。card-family-highlight：開著的主任務，八個開著的子任務散在實作、分辨、審查三個框。",
+  "state": "open",
+  "labels": [
+    "fac-triage",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-06T08:00:00Z",
+  "relations": {
+    "sub_issues": [
+      711,
+      712,
+      713,
+      714,
+      715,
+      716,
+      717,
+      718
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T08:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

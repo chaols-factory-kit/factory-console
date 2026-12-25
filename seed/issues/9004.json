@@ -1,0 +1,18 @@
+{
+  "number": 9004,
+  "title": "範例：更新日誌 A4",
+  "body": "合成資料。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-20T11:30:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-20T11:30:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

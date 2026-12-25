@@ -1,0 +1,19 @@
+{
+  "number": 516,
+  "title": "demo-feature 第 6 塊：已完成頁",
+  "body": "合成資料。subtask-of-parent：已關掉的子任務，主任務還開著。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-12-05T08:35:00Z",
+  "closed_at": "2026-12-05T12:00:00Z",
+  "relations": {
+    "parent": 1201
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-12-05T12:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

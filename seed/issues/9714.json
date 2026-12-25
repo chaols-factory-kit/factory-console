@@ -1,0 +1,40 @@
+{
+  "number": 9714,
+  "title": "範例：在等別的任務（擋住者 5 筆）",
+  "body": "合成資料。task-queued-step：自己擋，擋住者 5 筆都還開著，畫面列前 3 筆。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T09:00:00Z",
+  "relations": {
+    "blocked_by": [
+      9701,
+      9702,
+      9703,
+      9704,
+      9132
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

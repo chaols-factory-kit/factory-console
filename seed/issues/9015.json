@@ -1,0 +1,18 @@
+{
+  "number": 9015,
+  "title": "範例：更新日誌 C3（小事）",
+  "body": "合成資料。有規格，minor 是 true。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-18T12:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-18T12:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

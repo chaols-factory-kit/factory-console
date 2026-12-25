@@ -1,0 +1,56 @@
+{
+  "number": 2472,
+  "title": "範例：審查站停在看風險說明那一關",
+  "body": "合成資料。task-stepper-review：審查站停在審查關卡，等廠主看風險說明。",
+  "state": "open",
+  "labels": [
+    "fac-review-flagged",
+    "fac-kind-feature",
+    "fac-gate-engineer"
+  ],
+  "created_at": "2026-12-05T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-05T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-05T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-05T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-05T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-05T10:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-flagged",
+      "at": "2026-12-05T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-05T11:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

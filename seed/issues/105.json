@@ -1,0 +1,36 @@
+{
+  "number": 105,
+  "title": "範例：換掉整個樣式框架",
+  "body": "想換框架。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-01-07T09:00:00Z",
+  "relations": {
+    "blocked_by": [
+      215
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-01-07T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-01-07T09:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-01-07T09:20:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

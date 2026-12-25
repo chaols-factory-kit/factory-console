@@ -1,0 +1,31 @@
+{
+  "number": 1305,
+  "title": "範例：這一筆的標題很長很長，長到卡片一行放不下，用來看規格標籤會不會被截斷",
+  "body": "合成資料。spec-stage-label：規格框，標題很長，標籤是拆任務。",
+  "state": "open",
+  "labels": [
+    "fac-needs-spec",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-12T12:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-12T12:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-12T12:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-12T12:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

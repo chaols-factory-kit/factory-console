@@ -1,0 +1,8 @@
+{
+  "body": "修正頁籤順序。檔案很多，用來看清單的長度與長路徑。",
+  "files_generated": {
+    "count": 120,
+    "dir": "src/web/some/very/deeply/nested/directory/with/a/long/path/for/wrapping/check/",
+    "ext": ".tsx"
+  }
+}
