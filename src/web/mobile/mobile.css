@@ -464,6 +464,8 @@ a.m-card:focus-visible {
 
 /* 手機規格站：核准與退回固定在畫面底部，分頁列的上方。 */
 .m-shell .spec-bar {
+  --return-bar-inset: 0px;
+  --return-bar-inset-left: 0px;
   position: fixed;
   left: 0;
   right: 0;

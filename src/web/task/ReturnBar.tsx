@@ -16,7 +16,10 @@ export function ReturnBar({
   hint,
   onSubmit,
   returnLabel,
+  locked = false,
 }: {
+  /** 同一排別的按鈕（主要按鈕）在送出中：「退回」先鎖住，不能同時按 */
+  locked?: boolean;
   /** 主要按鈕。null：平常只有「退回」一顆 */
   primary: ReactNode | null;
   scope: DraftScope;
@@ -24,7 +27,7 @@ export function ReturnBar({
   /** 說明那一行，例如「送出後回到實作站，工人照這段話改。」 */
   hint: string;
   /** 送出。傳進來的是原因接上標註之後的字。失敗回 ok: false，元件不收 */
-  onSubmit: (body: string) => Promise<EventResult>;
+  onSubmit: (body: string, reason: string) => Promise<EventResult>;
   /** 送出成功之後按鈕上的字，例如「已退回」 */
   returnLabel: string;
 }): ReactNode {
@@ -108,7 +111,7 @@ export function ReturnBar({
     setPhase("sent");
     let r: EventResult;
     try {
-      r = await onSubmit(ann.build(reason));
+      r = await onSubmit(ann.build(reason), reason);
     } catch (e) {
       r = { ok: false, error: e instanceof Error ? e.message : String(e) } as EventResult;
     }
@@ -173,7 +176,13 @@ export function ReturnBar({
         <>
           <div className={css.row}>
             {primary}
-            <ActionButton decide label="退回" state={phase === "ok" ? "ok" : "idle"} doneLabel={returnLabel} onClick={openReturn} />
+            <ActionButton
+              decide
+              label="退回"
+              state={phase === "ok" ? "ok" : locked ? "locked" : "idle"}
+              doneLabel={returnLabel}
+              onClick={openReturn}
+            />
           </div>
           {cleared !== null && (
             <div className={css.note} role="status">

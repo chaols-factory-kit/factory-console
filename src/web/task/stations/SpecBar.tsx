@@ -1,6 +1,6 @@
-import { Button, Group, Text, Textarea } from "@mantine/core";
-import { useRef, useState, type ReactNode } from "react";
-import type { SpecFeature } from "../../../shared/model.ts";
+import { Button, Group, Text } from "@mantine/core";
+import { useRef, type ReactNode } from "react";
+import type { EventResult, SpecFeature } from "../../../shared/model.ts";
 import { useSend } from "../../actions/common.tsx";
 import { sendAction } from "../../api.ts";
 import { ActionButton } from "../../feedback/ActionButton.tsx";
@@ -9,6 +9,7 @@ import { approveBlock } from "../../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../../article-annotate/useAnnotationSubmit.ts";
 import { SHOWCASE } from "../../showcase/flag.ts";
 import { GATE_LABEL, approvableGate, gateRequest, isDocStale, type Gate } from "../../specs/ApprovalBar.tsx";
+import { ReturnBar } from "../ReturnBar.tsx";
 
 // 規格站固定在底部的核准與退回。規格站只有這一組。
 // 按「退回」才顯示原因欄；原因空白時送出鈕不可按。
@@ -27,12 +28,11 @@ export function SpecBar({
   onView?: (g: Gate) => void;
   onDone: () => void;
 }): ReactNode {
-  const [returning, setReturning] = useState(false);
-  const [reason, setReason] = useState("");
   const gate = approvableGate(feature);
   // 只算這一道的標註。沒有來源任務就沒有標註。
   const ann = useAnnotationSubmit(specScope(feature), gate === null || feature.issue === null ? [] : [specDoc(feature, gate)]);
   const acting = useRef<"approve" | "return">("approve");
+  const last = useRef<EventResult | null>(null);
   const n = feature.issue;
   const { stateOf, send: post } = useSend(
     () => {
@@ -43,6 +43,7 @@ export function SpecBar({
     { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}` },
     async (path, body) => {
       const r = await sendAction(path, body);
+      last.current = r;
       // 規格檔過期：動作沒成功，但畫面要重讀才跟得上
       if (!r.ok && isDocStale(r)) void onDone();
       return r;
@@ -52,24 +53,38 @@ export function SpecBar({
   if (SHOWCASE) return null;
   if (!gate) return null;
 
-  // 沒有標註時 sent 就是原本的原因，一個字不動
-  const sent = ann.build(reason);
-  const st = ann.state(sent);
   const blocked = approveBlock(ann.count, "核准");
   const gateName = gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate];
 
-  const send = async (action: "approve" | "return") => {
+  const doSend = async (action: "approve" | "return", text: string): Promise<EventResult> => {
     acting.current = action;
-    const body = gateRequest(feature, gate, action, sent);
+    last.current = null;
+    const body = gateRequest(feature, gate, action, text);
     const verb = action === "approve" ? "核准" : "退回";
     await post(`/api/specs/${encodeURIComponent(feature.name)}/${action}`, body, {
       actionKey: `${n ?? "-"}:spec-${action}`,
       label: `${verb} ${gate}`,
       doneLabel: `已${verb} ${gateName}`,
     });
+    return last.current ?? { ok: false, error: "沒有送出" };
   };
+  const send = (action: "approve"): Promise<EventResult> => doSend(action, "");
+  // 退回：ReturnBar 傳進來的是原因接上標註之後的字
+  const sendReturn = (body: string): Promise<EventResult> => doSend("return", body);
 
   const hasDoc = feature.files[`${gate}.md`] !== undefined;
+  const approve = (
+    <ActionButton
+      decide
+      primary
+      label="核准"
+      doneLabel={`已核准 ${gateName}`}
+      actionKey={`${n ?? "-"}:spec-approve`}
+      state={stateOf(`${n ?? "-"}:spec-approve`)}
+      disabled={blocked !== null}
+      onClick={() => void send("approve")}
+    />
+  );
   return (
     <div className="spec-bar" data-block="spec-bar" {...(flat ? { "data-flat": "true" } : {})} role="region" aria-label="核准列">
       <Group gap="xs">
@@ -84,41 +99,21 @@ export function SpecBar({
         <Text role="alert">全文載入失敗，所以不顯示核准與退回</Text>
       ) : (
         <>
-          {returning && feature.issue !== null && (
-            <Textarea aria-label="退回原因" label="退回原因" value={reason} onChange={(e) => setReason(e.target.value)} />
-          )}
-          <Group gap={8}>
-            <ActionButton
-              decide
-              primary
-              label="核准"
-              doneLabel={`已核准 ${gateName}`}
-              actionKey={`${n ?? "-"}:spec-approve`}
-              state={stateOf(`${n ?? "-"}:spec-approve`)}
-              disabled={blocked !== null}
-              onClick={() => void send("approve")}
-            />
-            {feature.issue !== null &&
-              (returning ? (
-                <ActionButton
-                  decide
-                  primary
-                  label="送出退回"
-                  doneLabel={`已退回 ${gateName}`}
-                  actionKey={`${n ?? "-"}:spec-return`}
-                  state={stateOf(`${n ?? "-"}:spec-return`)}
-                  disabled={reason.trim() === "" || st.disabled}
-                  onClick={() => void send("return")}
-                />
-              ) : (
-                <ActionButton
-                  decide
-                  label="退回"
-                  state={stateOf("returning")} onClick={() => setReturning(true)} />
-              ))}
-          </Group>
           {blocked !== null && <Text role="status">{blocked}</Text>}
-          {st.hint !== null && <Text role="alert">{st.hint}</Text>}
+          {feature.issue === null ? (
+            // 沒有來源任務就沒有地方可以退回
+            <Group gap={8}>{approve}</Group>
+          ) : (
+            <ReturnBar
+              primary={approve}
+              scope={specScope(feature)}
+              docs={[specDoc(feature, gate)]}
+              hint="送出後回到規格站，工人照這段話改。"
+              returnLabel={`已退回 ${gateName}`}
+              locked={stateOf("returning") === "locked"}
+              onSubmit={sendReturn}
+            />
+          )}
         </>
       )}
     </div>

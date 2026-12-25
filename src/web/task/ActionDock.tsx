@@ -1,76 +1,87 @@
-import { Text as MText, Textarea } from "@mantine/core";
+import { Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest, Task } from "../../shared/model.ts";
-import { Merge } from "../actions/Merge.tsx";
-import { useSend } from "../actions/common.tsx";
-import { ActionButton } from "../feedback/ActionButton.tsx";
-import { useRefreshTask } from "../feedback/RefreshTask.tsx";
-import { stepBackOf } from "../actions/StepBack.tsx";
+import { Merge, canMerge, mergeBlockers } from "../actions/Merge.tsx";
 import { Triage } from "../actions/Triage.tsx";
-import { useStepBackBody } from "../actions/useStepBackBody.ts";
+import { useReturnSubmit } from "../actions/useReturnSubmit.ts";
+import { verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
+import { approveBlock } from "../article-annotate/submit.ts";
+import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { Sentence, type SpecState } from "../detail/Now.tsx";
 import { sourceText } from "../detail/sourceText.ts";
-import { Reviewed } from "../decide/Reviewed.tsx";
+import { Reviewed, ReviewedNote, needsReviewed } from "../decide/Reviewed.tsx";
+import { useRowLock } from "../feedback/useRowLock.ts";
+import { ReturnBar } from "./ReturnBar.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 
-// 審查的「退回」：送既有的 step-back 事件，退到上一個標籤。沒有上一個就不畫。
-export function DockStepBack({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
-  const target = stepBackOf(task);
-  const sb = useStepBackBody(task, target?.from ?? null);
-  // 成功才清草稿；失敗草稿留著
-  const refresh = useRefreshTask();
-  const { stateOf, send } = useSend(
-    () => {
-      sb.clear();
-      return (onDone ?? (() => refresh(task.number)))();
-    },
-    {
-      task: task.number,
-      actionKey: `${task.number}:step-back`,
-      label: "退回上一站",
-      doneLabel: "已退回",
-      group: `dock:${task.number}`,
-    },
-  );
-  if (SHOWCASE || target === null) return null;
+const openPulls = (t: Task): PullRequest[] => t.pulls.filter((p) => p.state === "open");
+
+const RETURN_HINT = "送出後回到實作站，工人照這段話改。";
+
+// 退回去向算不出來時只剩主要按鈕，沒有退回。
+function WithReturn({ task, primary, onDone }: { task: Task; primary: ReactNode; onDone?: () => void }): ReactNode {
+  const r = useReturnSubmit(task, onDone);
+  // 合併或看過了送出中，同一排的「退回」鎖住
+  const lock = useRowLock(`dock:${task.number}`);
+  if (SHOWCASE) return null;
+  if (r.target === null) return <div className="return-bar-primary-only">{primary}</div>;
   return (
-    <div className="dock-step-back">
-      {sb.withReason && (
-        <Textarea aria-label="退回原因" label="退回原因" value={sb.reason} onChange={(e) => sb.setReason(e.currentTarget.value)} />
-      )}
-      <ActionButton
-        decide
-        label={`退回${sb.count > 0 ? `（帶 ${sb.count} 個標註）` : ""}`}
-        doneLabel="已退回"
-        actionKey={`${task.number}:step-back`}
-        state={stateOf()}
-        disabled={sb.state.disabled}
-        onClick={() => void send(`/api/tasks/${task.number}/step-back`, sb.body === null ? target : { ...target, body: sb.body })}
-      />
-      {sb.state.hint !== null && <p role="alert">{sb.state.hint}</p>}
-    </div>
+    <ReturnBar primary={primary} scope={r.scope} docs={r.docs} hint={RETURN_HINT} returnLabel="已退回" locked={lock.locked} onSubmit={r.submit} />
   );
 }
 
-const openPulls = (t: Task): PullRequest[] => t.pulls.filter((p) => p.state === "open");
+// 「一次只作用在 PR #N」：放在按鈕列上面一行，不放進貼底那排。
+function Scope({ pulls }: { pulls: PullRequest[] }): ReactNode {
+  return (
+    <>
+      {pulls.map((p) => (
+        <MText key={p.number} size="sm" className="decide-scope">{`一次只作用在 PR #${p.number}`}</MText>
+      ))}
+    </>
+  );
+}
 
-// 驗證關卡的動作：合併與退回。退回送既有的 step-back 事件，不新增種類。
+// 驗證關卡的動作：合併與退回。退回送既有的 step-back 事件，去向是 fac-ready。
 // 底部列與驗證站「決定」步驟共用。
 export function VerifyGateActions({ task, onDone }: { task: Task; onDone?: () => void }): ReactNode {
+  const pulls = openPulls(task);
+  const done = onDone ? { onDone } : {};
+  // 標註擋合併的那一行字放在按鈕列上面
+  const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
+  const annBlock = approveBlock(ann.count, "合併");
+  if (pulls.length === 0) return <MText>沒有開著的 PR</MText>;
+  const primary = pulls.map((p) =>
+    p.evidence === null ? (
+      <MText key={p.number} className="dock-no-evidence">{`PR #${p.number}：沒有證據，不能合併`}</MText>
+    ) : (
+      <Merge key={p.number} task={task} pull={p} withNote={false} {...done} />
+    ),
+  );
+  return (
+    <>
+      <Scope pulls={pulls} />
+      {annBlock !== null && pulls.some((p) => p.evidence !== null && canMerge(p) && mergeBlockers(task, p).length === 0) ?<p role="status" className="merge-annotated">{annBlock}</p> : null}
+      <WithReturn task={task} primary={primary} {...done} />
+    </>
+  );
+}
+
+// 審查關卡的動作：看過了與退回。
+export function ReviewGateActions({ task, parent, onDone }: { task: Task; parent?: Task | null; onDone?: () => void }): ReactNode {
+  const settings = useGateSettingsContext();
   const pulls = openPulls(task);
   const done = onDone ? { onDone } : {};
   if (pulls.length === 0) return <MText>沒有開著的 PR</MText>;
   return (
     <>
-      {pulls.map((p) =>
-        p.evidence === null ? (
-          <MText key={p.number} className="dock-no-evidence">{`PR #${p.number}：沒有證據，不能合併`}</MText>
-        ) : (
-          <Merge key={p.number} task={task} pull={p} {...done} />
-        ),
-      )}
-      <DockStepBack task={task} {...done} />
+      <Scope pulls={pulls} />
+      <ReviewedNote task={task} parent={parent ?? null} settings={settings} />
+      <WithReturn
+        task={task}
+        primary={needsReviewed(task, settings, parent ?? null) ? <Reviewed task={task} parent={parent ?? null} settings={settings} withNote={false} {...done} /> : null}
+        {...done}
+      />
     </>
   );
 }
@@ -91,27 +102,17 @@ export function ActionDock({
   onSpecDone?: () => void;
   onDone?: () => void;
 }): ReactNode {
-  const settings = useGateSettingsContext();
   const box = task.place?.box ?? null;
   const done = onDone ? { onDone } : {};
   const pulls = openPulls(task);
   // 規格站的核准與退回在 SpecBar（規格站只有一組）。沒有內容就不畫容器，免得多一條線。
   if (box === "規格關卡") return null;
+  // 審查與驗證的按鈕列自己貼底、自己有線，不再包一層容器（包了就貼不住底）。
+  // 看過了、合併與退回送的是既有的事件（reviewed、merge、step-back），不新增種類。
+  if (box === "審查關卡") return <ReviewGateActions task={task} parent={parent ?? null} {...done} />;
+  if (box === "驗證關卡") return <VerifyGateActions task={task} {...done} />;
   let body: ReactNode;
-  if (box === "審查關卡") {
-    // 看過了與退回送的是既有的事件（reviewed、step-back），不新增種類。
-    body =
-      pulls.length === 0 ? (
-        <MText>沒有開著的 PR</MText>
-      ) : (
-        <>
-          <Reviewed task={task} parent={parent ?? null} settings={settings} {...done} />
-          <DockStepBack task={task} {...done} />
-        </>
-      );
-  } else if (box === "驗證關卡") {
-    body = <VerifyGateActions task={task} {...done} />;
-  } else if (box === "待補充" || box === "待裁決") {
+  if (box === "待補充" || box === "待裁決") {
     const from = sourceText(task);
     body = (
       <>

@@ -2914,22 +2914,14 @@
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
 }
-/* 核准列的線碰到中欄的框：負的左右外距抵銷步驟縮排（40px）與框的內距（--mid-pad），內距再用 padding 補回，按鈕與標題對齊內文左緣 */
-.spec-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 6;
-  margin: 12px calc(-1 * var(--mid-pad)) 0 calc(-40px - var(--mid-pad));
-  padding: 12px var(--mid-pad) 12px calc(40px + var(--mid-pad));
-  background: var(--mantine-color-body);
-  border-top: 1px solid var(--mantine-color-default-border);
-}
-.spec-bar[data-flat="true"] {
-  margin-left: calc(-1 * var(--mid-pad));
-  padding-left: var(--mid-pad);
-}
-.spec-bar ~ .action-dock { position: static; }
 .action-dock[data-flow="true"] { position: static; }
+/* 規格頁的核准列只剩一層外殼：本身不佔版面，貼底與線都在 ReturnBar。這裡只給它左右碰到中欄框的內縮（步驟縮排 40px） */
+.spec-bar:not(.m-shell .spec-bar) {
+  display: contents;
+  --return-bar-inset: var(--mid-pad);
+  --return-bar-inset-left: calc(40px + var(--mid-pad));
+}
+.spec-bar[data-flat="true"]:not(.m-shell .spec-bar) { --return-bar-inset-left: var(--mid-pad); }
 .answer-bar {
   position: sticky;
   bottom: 0;
@@ -5564,16 +5556,6 @@ svg.tabler-icon {
   flex: none;
   width: 9em;
   min-height: 44px;
-}
-.review-decide {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.verify-decide {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .triage-scene {
   line-height: inherit;

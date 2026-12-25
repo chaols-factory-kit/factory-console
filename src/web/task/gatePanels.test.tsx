@@ -79,6 +79,13 @@ function atBox(box: string, over: Partial<Task> = {}): Task {
   return { ...base, ...over };
 }
 
+// 審查、驗證的按鈕列要有狀態標籤才算得出退回去向
+function gateLabel(box: string): Partial<Task> {
+  const label = box === "審查關卡" ? "fac-review-clean" : box === "驗證關卡" ? "fac-evidence" : null;
+  if (label === null) return {};
+  return { status_labels: [label], line: { ...atBox(box).line!, previous_state: "fac-in-pr", anomaly: false } as never };
+}
+
 const feature = (): SpecFeature => ({
   name: "demo",
   issue: 1,
@@ -204,9 +211,7 @@ describe("規格站", () => {
     const bar = host.querySelector('[data-block="spec-bar"]')!;
     expect(bar).not.toBeNull();
     expect(bar.closest("[data-stepper-body]")).not.toBeNull();
-    const { readFileSync } = await import("node:fs");
-    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
-    expect(css).toMatch(/\.spec-bar\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
+    expect(bar.querySelector('[data-sticky="bottom"][data-rule="1px"]')).not.toBeNull();
     expect(buttons(host).filter((b) => b === "核准")).toHaveLength(1);
     expect(buttons(host).filter((b) => b === "退回")).toHaveLength(1);
   });
@@ -214,14 +219,16 @@ describe("規格站", () => {
   it("核准列的線 1px、左右負外距碰到框、貼底時背景不透明、z-index 不降", async () => {
     const { readFileSync } = await import("node:fs");
     const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
-    const rule = /\.spec-bar\s*\{([^}]*)\}/.exec(css)![1]!;
+    const rule = /\.bar\s*\{([^}]*)\}/.exec(readFileSync(join(ROOT, "src/web/task/ReturnBar.module.css"), "utf8"))![1]!;
     expect(rule).toMatch(/border-top:\s*1px\s+solid/);
-    expect(rule).toMatch(/margin:\s*12px\s+calc\(-1\s*\*\s*var\(--mid-pad\)\)\s+0\s+calc\(-40px\s*-\s*var\(--mid-pad\)\)/);
-    expect(rule).toMatch(/padding:[^;]*var\(--mid-pad\)/);
+    expect(rule).toMatch(/margin:[^;]*-1\s*\*\s*var\(--return-bar-inset/);
+    expect(rule).toMatch(/padding:[^;]*var\(--return-bar-inset/);
     expect(rule).toMatch(/position:\s*sticky/);
     expect(rule).toMatch(/bottom:\s*0/);
     expect(rule).toMatch(/background:\s*var\(--mantine-color-body\)/);
     expect(Number(/z-index:\s*(\d+)/.exec(rule)![1])).toBeGreaterThanOrEqual(6);
+    // 規格頁的外殼把中欄框的內距交給 ReturnBar
+    expect(css).toMatch(/\.spec-bar:not\([^)]*\)\s*\{[^}]*--return-bar-inset:\s*var\(--mid-pad\)/);
     // 內距放在一個變數，中欄框與核准列共用
     expect(css).toMatch(/\.three-col-mid\s*\{[^}]*--mid-pad:\s*12px;[^}]*padding:\s*var\(--mid-pad\)/);
   });
@@ -229,20 +236,19 @@ describe("規格站", () => {
   it("核准列不在步驟裡（flat）：左外距只抵銷框的內距，不凸出中欄", async () => {
     const { readFileSync } = await import("node:fs");
     const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
-    const rule = /\.spec-bar\[data-flat="true"\]\s*\{([^}]*)\}/.exec(css)![1]!;
-    expect(rule).toMatch(/margin-left:\s*calc\(-1\s*\*\s*var\(--mid-pad\)\)/);
-    expect(rule).toMatch(/padding-left:\s*var\(--mid-pad\)/);
+    const rule = /\.spec-bar\[data-flat="true"\][^{]*\{([^}]*)\}/.exec(css)![1]!;
+    expect(rule).toMatch(/--return-bar-inset-left:\s*var\(--mid-pad\)/);
   });
 
-  it("規格關卡不畫空的 action-dock，審查關卡仍有", async () => {
+  it("規格關卡不畫空的 action-dock，審查關卡有自己貼底的按鈕列", async () => {
     const dockHost = async (box: Parameters<typeof atBox>[0]): Promise<Element | null> => {
       const h = document.createElement("div");
       document.body.append(h);
       const r = createTestRoot(h);
       await act(async () => {
-        r.render(<Providers><ActionDock task={atBox(box, { pulls: [pull()] })} /></Providers>);
+        r.render(<Providers><ActionDock task={atBox(box, { pulls: [pull()], ...gateLabel(box) })} /></Providers>);
       });
-      const d = h.querySelector('[data-block="action-dock"]');
+      const d = h.querySelector('[data-block="action-dock"], [data-block="return-bar"]');
       await act(async () => r.unmount());
       return d;
     };
@@ -545,6 +551,10 @@ describe("驗證站", () => {
     const decide = host.querySelector('[data-block="verify-decide"]')!;
     expect(buttons(decide).some((b) => b.includes("合併"))).toBe(true);
     expect(buttons(decide)).toContain("退回");
+    // 平常沒有原因欄，按「退回」才有
+    expect(decide.querySelector('textarea[aria-label="退回原因"]')).toBeNull();
+    expect(decide.querySelector('[data-sticky="bottom"][data-rule="1px"]')).not.toBeNull();
+    await act(async () => [...decide.querySelectorAll("button")].find((b) => b.textContent === "退回")!.click());
     expect(decide.querySelector('textarea[aria-label="退回原因"]')).not.toBeNull();
     await act(async () => root.unmount());
     document.body.innerHTML = "";
@@ -634,23 +644,25 @@ describe("底部動作列", () => {
 
   it("等決定時固定列帶 data-flow，審查與驗證關卡不帶", async () => {
     const dockOf = async (box: Parameters<typeof atBox>[0]): Promise<Element | null> => {
-      const t = atBox(box, { pulls: [pull()] });
+      const t = atBox(box, { pulls: [pull()], ...gateLabel(box) });
       const h = document.createElement("div");
       document.body.append(h);
       const r = createTestRoot(h);
       await act(async () => {
         r.render(<Providers><ActionDock task={t} /></Providers>);
       });
-      const d = h.querySelector(".action-dock");
+      const d = h.querySelector(".action-dock, [data-block='return-bar']");
       await act(async () => r.unmount());
       return d;
     };
     for (const box of ["待補充", "待裁決"] as const) {
       expect((await dockOf(box))?.getAttribute("data-flow")).toBe("true");
     }
+    // 審查與驗證是 ReturnBar：自己貼底，不是 action-dock，也不帶 data-flow
     for (const box of ["審查關卡", "驗證關卡"] as const) {
       const d = await dockOf(box);
       expect(d).not.toBeNull();
+      expect(d?.getAttribute("data-sticky")).toBe("bottom");
       expect(d?.hasAttribute("data-flow")).toBe(false);
     }
   });
