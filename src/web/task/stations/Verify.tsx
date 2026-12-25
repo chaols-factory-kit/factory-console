@@ -108,7 +108,13 @@ function stepSpec(
         ...base,
         icon: <Icon of={BoxIcon.驗證} size={16} />,
         ...(step.decision === undefined ? {} : { decisionKey: decisionKey(task, step.decision) }),
-        children: <VerifyDecided auto={step.auto === true} {...(step.decision === undefined ? {} : { decision: step.decision })} />,
+        children: (
+          <VerifyDecided
+            auto={step.auto === true}
+            {...(step.unknown === undefined ? {} : { unknown: step.unknown })}
+            {...(step.decision === undefined ? {} : { decision: step.decision })}
+          />
+        ),
       };
   }
 }
@@ -118,12 +124,15 @@ export function Verify({
   repo,
   share = null,
   parent = null,
+  parentGate = "known",
   asking = false,
 }: {
   task: Task;
   repo: string;
   share?: RunShare | null;
   parent?: Task | null;
+  // 主任務讀到了沒：不是 known 就不算關卡設定，決定那一步寫讀取中或讀不到。
+  parentGate?: "known" | "loading" | "failed";
   // 這一站停下來問、上面已經有問題：不畫「還沒有東西可看」。
   asking?: boolean;
 }): ReactNode {
@@ -133,7 +142,7 @@ export function Verify({
   const cache = useRef(new Map<string, EvidenceRef[]>());
   const settings = useGateSettingsContext();
   const rows = useMemo(() => stationRows(task, share), [task, share]);
-  const { rounds } = useMemo(() => verifySteps(task, rows, settings, parent), [task, rows, settings, parent]);
+  const { rounds } = useMemo(() => verifySteps(task, rows, settings, parent, parentGate), [task, rows, settings, parent, parentGate]);
   const running = stationRunning(task, "verify");
   const empty = !asking && !running && rounds.length === 0 && task.pulls.length === 0;
   const lastEvidence = rounds.at(-1)?.steps.find((s) => s.title === "證據");

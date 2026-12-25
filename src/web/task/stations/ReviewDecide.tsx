@@ -16,7 +16,22 @@ export function ReviewButtons({ task, parent = null }: { task: Task; parent?: Ta
 }
 
 // 已決定：「決定」那一步的內容。自動核准只寫一行字。
-export function ReviewDecided({ task, auto = false }: { task: Task; auto?: boolean }): ReactNode {
+export function ReviewDecided({
+  task,
+  auto = false,
+  unknown,
+}: {
+  task: Task;
+  auto?: boolean;
+  unknown?: "loading" | "failed";
+}): ReactNode {
+  if (unknown !== undefined) {
+    return (
+      <section className="decided-block" aria-label="決定" data-part="review-decided" data-unknown={unknown}>
+        <div className="decided-result">{unknown === "loading" ? "讀取中" : "讀不到主任務的資料"}</div>
+      </section>
+    );
+  }
   if (auto) {
     return (
       <section className="decided-block" aria-label="決定" data-part="review-decided">
