@@ -21,8 +21,8 @@
   - _Requirements: 3.6, 4.1, 4.3, 5.3, 5.4, 5.5, 5.6_
   - _Boundary: B 已送出的決定_
 
-- [ ] 3. F 預覽情境
-- [ ] 3.1 讓預覽造得出「只剩不處理」「沒有下一筆」
+- [x] 3. F 預覽情境
+- [x] 3.1 讓預覽造得出「只剩不處理」「沒有下一筆」
   - 先查 seed 資料現在有幾筆親自決定、`seed-action=ok｜fail｜slow` 能造出哪些
   - 不夠就加新的網址參數與對應的初始資料，並登記進 `.factory/contract.json` 的 `preview.scenarios`（`name`、`how`、`from`）
   - 內文要寫明「改 `contract.json` 的 `preview.scenarios`」

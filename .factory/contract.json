@@ -139,7 +139,9 @@
       {"name": "會停的 clean：審查那一格是自動", "how": "seed 模式，開 #9154。帶 fac-review-clean，沒有模式標籤也沒有主任務，預覽預設五格全自動。位置維持在驗證框、待派工", "from": "specs/review-clean-at-gate/"},
       {"name": "會停的 clean：審查標出風險", "how": "seed 模式，開 #9155。帶 fac-review-flagged。位置照現在，不被改寫", "from": "specs/review-clean-at-gate/"},
       {"name": "手機與窄視窗", "how": "寬度小於 640 走手機版殼：任務頁的網址是 #/m/task/<編號>，開 #/task/<編號> 會落在待決定清單。640 到 900 寬走電腦版殼，右欄變成抽屜，拍抽屜用 800 寬。只有電腦版的畫面，390 寬那一張寫「手機版沒有這個畫面」，不算缺口", "from": "docs/factory-log.md 2026-12-23 外迴圈驗證站"},
-      {"name": "預覽造動作結果", "how": "seed 模式，網址加 ?seed-action=ok｜fail｜slow。ok：任何動作按鈕立刻回成功，不送 GitHub 事件。fail：回失敗，原因「預覽模擬的送出失敗」。slow：3 秒後回成功。沒帶就照舊（沒有憑證，動作一律失敗）", "from": "specs/action-feedback/"}
+      {"name": "預覽造動作結果", "how": "seed 模式，網址加 ?seed-action=ok｜fail｜slow。ok：任何動作按鈕立刻回成功，不送 GitHub 事件。fail：回失敗，原因「預覽模擬的送出失敗」。slow：3 秒後回成功。沒帶就照舊（沒有憑證，動作一律失敗）", "from": "specs/action-feedback/"},
+      {"name": "下一筆：只剩不處理", "how": "seed 模式，開首頁加 ?seed-decision=only-wont-do（參數要在 # 之前，再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆要決定的，加上帶 fac-wont-do 的不處理。點那一筆要決定的，在決定頁按核准或對應的按鈕，成功後下一筆那一條沒有可決定的下一筆，只剩不處理的", "from": "specs/next-decision/"},
+      {"name": "下一筆：沒有下一筆", "how": "seed 模式，開首頁加 ?seed-decision=last（再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆，沒有不處理的。點它，在決定頁按核准或對應的按鈕，成功後那一條只寫結果字加「都決定完了」，沒有按鈕", "from": "specs/next-decision/"}
     ]
   },
   "seed": {

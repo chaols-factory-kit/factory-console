@@ -123,6 +123,9 @@ export function loadUrl(search: string): string {
   // seed-board 只放行 empty、bottom-empty（specs/pipeline-map-empty-width/design.md 6.1）。
   const board = params.get("seed-board");
   if (board === "empty" || board === "bottom-empty") parts.push(`seed-board=${board}`);
+  // seed-decision 只放行 last、only-wont-do（specs/next-decision/design.md F）。與 server 的 SEED_DECISION_MODES 同一組。
+  const decision = params.get("seed-decision");
+  if (decision === "last" || decision === "only-wont-do") parts.push(`seed-decision=${decision}`);
   return parts.length === 0 ? "/api/load" : `/api/load?${parts.join("&")}`;
 }
 
