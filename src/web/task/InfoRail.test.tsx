@@ -182,6 +182,13 @@ describe("InfoRail 五區", () => {
     for (const k of ["sev", "kind", "who", "pr", "ci"]) expect(row(host, k)!.querySelector(".chip"), k).not.toBeNull();
   });
 
+  it("等級與類型用跟中欄一樣的標籤元件", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect(row(host, "sev")!.querySelector("[data-tag='severity'] .chip.tag-sev")).not.toBeNull();
+    expect(row(host, "sev")!.querySelector("[data-tag='severity'] .tag-note")).not.toBeNull();
+    expect(row(host, "kind")!.querySelector("[data-tag='kind'] .chip")).not.toBeNull();
+  });
+
   it("等級：沒分級寫還沒分級、互相矛盾寫標籤互相矛盾；類型沒有寫還沒分類", async () => {
     const a = await mount(makeTask({ severity: { level: null, labels: [], conflict: false }, kind_labels: [] }), okRelation());
     expect(rowText(a.host, "sev")).toContain("還沒分級");

@@ -122,7 +122,7 @@ describe("手機任務頁頂端", () => {
     const facts = head(host).querySelector("dl")!;
     expect(facts.querySelectorAll("dt")).toHaveLength(5);
     const t = facts.textContent!;
-    expect(t).toContain("還沒有人標等級");
+    expect(t).toContain("還沒分級");
     expect(t).toContain("還沒分類");
     expect(t).toContain("還沒有 PR");
     expect(t).toMatch(/被擋住沒有/);
@@ -141,10 +141,19 @@ describe("手機任務頁頂端", () => {
     expect(t).not.toContain("還沒有 PR");
   });
 
+  it("等級與類型用跟中欄一樣的標籤元件", async () => {
+    const task = mk(5, { kind_labels: ["fac-kind-feature"] });
+    const host = await render(<MobileTask {...props({ task })} />);
+    const facts = head(host).querySelector("dl")!;
+    expect(facts.querySelector("[data-tag='severity'] .chip.tag-sev[data-sev='normal']")).not.toBeNull();
+    expect(facts.querySelector("[data-tag='severity'] .tag-note")).not.toBeNull();
+    expect(facts.querySelector("[data-tag='kind'] .chip")!.textContent).toContain("新功能");
+  });
+
   it("等級標籤互相矛盾", async () => {
     const task = mk(5, { severity: { level: null, labels: ["a", "b"], conflict: true } });
     const host = await render(<MobileTask {...props({ task })} />);
-    expect(head(host).textContent).toContain("等級標籤互相矛盾");
+    expect(head(host).textContent).toContain("標籤互相矛盾");
   });
 
   it("被擋住每筆一個連結；讀不到寫讀不到", async () => {
