@@ -158,6 +158,18 @@ describe("設計稿區", () => {
     expect(fileCalls()).toBe(2);
   });
 
+  it("圖片展開後有放大按鈕，按了開光箱，光箱裡是同一張圖", async () => {
+    const { host } = await mount(bodyOf("docs/design/a.png"));
+    await click(toggle(rows(host)[0]!));
+    const zoom = host.querySelector<HTMLElement>("button[aria-label='放大']")!;
+    expect(zoom).not.toBeNull();
+    await click(zoom);
+    const dialog = document.querySelector("[role='dialog']")!;
+    expect(dialog).not.toBeNull();
+    const src = `/api/design-file?path=${encodeURIComponent("docs/design/a.png")}`;
+    expect([...dialog.querySelectorAll("img")].some((i) => i.getAttribute("src") === src)).toBe(true);
+  });
+
   it("圖片 404：onError 後顯示尚未合併", async () => {
     responses["/api/design-file"] = () => new Response("尚未合併，看不到", { status: 404 });
     const { host } = await mount(bodyOf("docs/design/a.png"));

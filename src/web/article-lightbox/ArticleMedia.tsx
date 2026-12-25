@@ -24,7 +24,7 @@ export function ArticleMediaScope({ annotate, children }: { annotate?: { task: n
   );
 }
 
-export type MediaSpec = { kind: "image" | "video"; url: string } | { kind: "diagram"; source: string };
+export type MediaSpec = { kind: "image" | "video"; url: string } | { kind: "diagram"; source: string } | { kind: "picture"; url: string; name: string };
 
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement ?? null; p !== null; p = p.parentElement) {
@@ -48,11 +48,13 @@ export function ArticleMedia({ media, children }: { media: MediaSpec; children: 
   const alive = useRef(true);
 
   const what = media.kind === "diagram" ? media.source : media.url;
+  const pictureName = media.kind === "picture" ? media.name : "";
   const entryMedia = useMemo((): Media | null => {
     if (media.kind === "diagram") return { kind: "diagram", source: what };
+    if (media.kind === "picture") return { kind: "picture", src: what, name: pictureName };
     const ref = evidenceRefOf(what, media.kind);
     return ref === null ? null : { kind: media.kind, ref };
-  }, [media.kind, what]);
+  }, [media.kind, what, pictureName]);
   const fail = useMemo(() => () => setFailed(true), []);
 
   useEffect(() => {
@@ -118,7 +120,11 @@ export function ArticleMedia({ media, children }: { media: MediaSpec; children: 
     <>
       <span
         ref={elRef}
-        className={media.kind === "diagram" ? "article-media article-media-diagram" : `article-media article-media-${media.kind}`}
+        className={
+          media.kind === "diagram"
+            ? "article-media article-media-diagram"
+            : `article-media article-media-${media.kind === "picture" ? "image" : media.kind}`
+        }
         aria-busy={busy ? true : undefined}
         onClick={onBox}
       >
