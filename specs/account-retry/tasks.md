@@ -40,8 +40,8 @@
   - _Requirements: 2.2, 2.3, 2.4, 3.3_
   - _Boundary: B4 手機版說明_
 
-- [ ] 5. B5 預覽情境
-- [ ] 5.1 `?seed-fail=account`
+- [x] 5. B5 預覽情境
+- [x] 5.1 `?seed-fail=account`
   - `src/server/routes/read.ts` 新增 `lineFor(line, source, raw)`：只有 seed 模式且參數含 `account` 才回 `account: null` 的那份；`read.ts`、`history.ts`、`task-load.ts` 讀任務與輪詢的路徑都用它
   - `src/server/routes/load.ts` 的 `SEED_FAIL_KEYS` 與 `src/web/load/useLoad.ts` 的 `SEED_FAIL_VALUES` 都加 `account`
   - 改 `contract.json` 的 `preview.scenarios`：登記「帳號還問不到」，`how` 寫 seed 模式網址加 `?seed-fail=account`，開有 PR 的任務的審查站與驗證站；`from` 寫 `specs/account-retry/`（任務內文寫明這句）
