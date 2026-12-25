@@ -184,7 +184,9 @@ describe("InfoRail 五區", () => {
   it("等級與類型用跟中欄一樣的標籤元件", async () => {
     const { host } = await mount(makeTask(), okRelation());
     expect(row(host, "sev")!.querySelector("[data-tag='severity'] .chip.tag-sev")).not.toBeNull();
-    expect(row(host, "sev")!.querySelector("[data-tag='severity'] .tag-note")).not.toBeNull();
+    // 右欄按鈕裡只有標籤與小箭頭，「好撤銷 × 大範圍」在視窗裡。
+    expect(row(host, "sev")!.querySelector(".tag-note")).toBeNull();
+    expect(row(host, "sev")!.textContent).not.toContain("好撤銷");
     expect(row(host, "kind")!.querySelector("[data-tag='kind'] .chip")).not.toBeNull();
   });
 

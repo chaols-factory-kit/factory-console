@@ -146,7 +146,7 @@ export function InfoRail({
       <Block name="task" title="這筆任務">
         <dl className="info-facts">
           <FactRow rowKey="sev" label="等級">
-            {help("sev", level === null ? [] : [sevText], <SeverityTag severity={task.severity} />)}
+            {help("sev", level === null ? [] : [sevText], <SeverityTag severity={task.severity} bare />)}
           </FactRow>
           <FactRow rowKey="kind" label="類型">
             {help("kind", kinds.length === 0 ? [] : [kindText], kinds.length === 0 ? <Tag>還沒分類</Tag> : kinds.map((k) => <KindTag key={k.key} tag={k} />))}

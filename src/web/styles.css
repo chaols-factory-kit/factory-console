@@ -2357,6 +2357,8 @@
   font-size: 14px;
   line-height: 1.6;
   white-space: nowrap;
+  /* 放不下時在視窗裡捲動；max-height 由元件開的時候量好設上去。 */
+  overflow-y: auto;
 }
 .tag-help-pop[data-flip="up"] {
   top: auto;
@@ -2365,8 +2367,10 @@
 .tag-help-pop p {
   margin: 0;
 }
-.tag-help-lead {
-  color: var(--mantine-color-dimmed);
+.tag-help-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .tag-help-v {
   margin: 0 -6px;
@@ -2378,16 +2382,14 @@
   margin-top: 8px;
 }
 .tag-help-side {
-  margin-left: 8px;
-  color: var(--mantine-color-dimmed);
-}
-.tag-help-means {
   color: var(--mantine-color-dimmed);
 }
 .tag-help-pop [data-now="true"] {
   background: var(--mantine-color-default-hover);
 }
+.tag-help-pop [data-now="true"] .tag-help-side,
 .tag-help-pop [data-now="true"] .tag-help-means {
+  color: inherit;
   font-weight: 600;
 }
 .three-col-mid {
