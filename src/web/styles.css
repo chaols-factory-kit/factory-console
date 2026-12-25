@@ -2927,6 +2927,17 @@
   --return-bar-inset-left: calc(40px + var(--mid-pad));
 }
 .spec-bar[data-flat="true"]:not(.m-shell .spec-bar) { --return-bar-inset-left: var(--mid-pad); }
+/* 驗證頁與審查頁的外殼同一個道理：它只有按鈕列那麼高的話，裡面的 sticky 沒有空間可以貼底。不佔版面，貼底才作用 */
+.verify-decide:not(.m-shell .verify-decide) {
+  display: contents;
+  --return-bar-inset: var(--mid-pad);
+  --return-bar-inset-left: calc(40px + var(--mid-pad));
+}
+.review-decide:not(.m-shell .review-decide) {
+  display: contents;
+  --return-bar-inset: var(--mid-pad);
+  --return-bar-inset-left: calc(40px + var(--mid-pad));
+}
 .answer-bar {
   position: sticky;
   bottom: 0;
