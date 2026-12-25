@@ -5,6 +5,7 @@ import { CallFilter, buildFilterItems, FILTER_ALL, FILTER_FAILED } from "./CallF
 import { CallRow, type CallRowData } from "./CallRow.tsx";
 import { rowCosts, tokenLine } from "./callCost.ts";
 import { describeCall, summaryLine } from "./callText.ts";
+import { RunLastSaid } from "./RunLastSaid.tsx";
 
 // 動作清單。預設縮成一條「展開動作」，點開由舊到新全部列出，上下各一條「收起動作」。
 // 動作超過 FILTER_MIN 個才有篩選。縮著時，跑著或失敗的那一輪留一列，看得出停在哪。
@@ -109,12 +110,6 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
 
   return (
     <section className="run-calls" aria-label="動作清單">
-      {record !== null && record.outcome !== null && record.summary !== null && record.summary !== "" ? (
-        <div className="run-last-said">
-          <div className="run-last-said-label">工人最後說</div>
-          <p className="run-summary-text">{record.summary}</p>
-        </div>
-      ) : null}
       {record === null ? null : (
         <p className="run-overview-line">
           {parts.map((p, i) => (
@@ -160,6 +155,7 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
           )}
         </>
       )}
+      <RunLastSaid record={record} />
     </section>
   );
 }

@@ -90,7 +90,7 @@ describe("RunCalls 縮起與展開", () => {
     expect(h.textContent).not.toContain("看前面");
     const section = h.querySelector(".run-calls")!;
     const list = h.querySelector(".run-call-list")!;
-    const kids = [...section.children];
+    const kids = [...section.children].filter((k) => !k.classList.contains("run-last-said"));
     expect(kids.at(-1)?.textContent).toBe("收起動作");
     expect(list.nextElementSibling?.textContent).toBe("收起動作");
     // 上面那一條在列表之前，中間可以夾篩選。
@@ -303,15 +303,14 @@ describe("RunCalls 空與其他", () => {
     expect(h.textContent).toContain("這一輪沒有存動作");
   });
 
-  it("有帶 record 才畫工人最後說與總覽（暫時保留舊的）", async () => {
+  it("有帶 record 才畫總覽；工人最後說由 RunLastSaid 畫", async () => {
     const without = await render([step([call()])]);
     expect(without.textContent).not.toContain("工人最後說");
     expect(without.querySelector(".run-overview-line")).toBeNull();
     document.body.innerHTML = "";
     const h = await render([step([call()])], record());
-    expect(h.textContent).toContain("工人最後說");
-    expect(h.textContent).toContain("做完了");
     expect(h.querySelector(".run-overview-line")?.textContent).toContain("Sonnet 5.5");
+    expect(h.querySelector(".run-summary-text")).toBeNull();
   });
 
   it("跑著（outcome null）不畫工人最後說", async () => {
