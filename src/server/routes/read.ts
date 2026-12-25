@@ -61,6 +61,15 @@ export function seedCacheNumber(source: Source | undefined, raw: string | undefi
   return source === "seed" && raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
+// 預覽 ?seed-fail=account：預覽的帳號是固定值，造不出「問不到」。
+// 只有 seed 模式才讀那個參數，github 模式連看都不看。
+export function lineFor(line: LineContext, source: Source | undefined, raw: string | undefined): LineContext;
+export function lineFor(line: LineContext | undefined, source: Source | undefined, raw: string | undefined): LineContext | undefined;
+export function lineFor(line: LineContext | undefined, source: Source | undefined, raw: string | undefined): LineContext | undefined {
+  if (line === undefined || source !== "seed" || !(raw ?? "").split(",").includes("account")) return line;
+  return { ...line, account: null };
+}
+
 const WAITING_REASON_MAX = 300;
 
 // design 6.1 規則 1–5。關掉的、沒有那一筆、標籤對不上都不填。reason 只當字串。
@@ -347,7 +356,7 @@ export function registerReadRoutes(
       const traces = line.traces();
       const timelines = await readTimelines(reader, issues);
       const queue = await readQueueInput(queueReader(reader, source, c.req.query("seed-fail")), issues, pulls);
-      const tasks = assembleTasks(issues, timelines, pulls, specs, line, traces, undefined, queue);
+      const tasks = assembleTasks(issues, timelines, pulls, specs, lineFor(line, source, c.req.query("seed-fail")), traces, undefined, queue);
       const seeded = seedCacheNumber(source, c.req.query("seed-cache"));
       return c.json({ tasks: tasks.map((t) => (t.number === seeded ? { ...t, cached_at: SEED_CACHE_AT } : t)) });
     } catch (e) {
@@ -398,7 +407,7 @@ export function registerReadRoutes(
       if (found.kind !== "found") return c.text("找不到", 404);
       const issue = found.issue;
       const queue = await readQueueInput(queueReader(reader, source, c.req.query("seed-fail")), [issue], pulls);
-      const task = toTask(issue, await reader.getTimeline(number), pulls, specs, line, line.traces(), queue);
+      const task = toTask(issue, await reader.getTimeline(number), pulls, specs, lineFor(line, source, c.req.query("seed-fail")), line.traces(), queue);
       return c.json(number === seedCacheNumber(source, c.req.query("seed-cache")) ? { ...task, cached_at: SEED_CACHE_AT } : task);
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
