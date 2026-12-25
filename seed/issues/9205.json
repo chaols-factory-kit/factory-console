@@ -1,0 +1,91 @@
+{
+  "number": 9205,
+  "title": "範例：審查站停下來，沒有標題",
+  "body": "合成資料。stopped-station-question：情境 stopped-station-question。審查站的工人停下來，派工把任務換成待裁決。前面有一則實作站已經答過、帶標題的提問。沒有 PR，沒有風險說明。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-01T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-01T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-01T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-01T10:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n## 要廠主決定\n\nfac-implement 做到一半，問匯出檔要不要加標題列。\n\n### 問題 1：匯出檔要不要加標題列\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 加標題列 | 欄位一看就懂 |\n| B | 不加 | 檔案跟舊的一樣 |\n\n建議：A。標題列讓人看得懂欄位。",
+      "at": "2026-12-01T10:00:30Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-01T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-01T11:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-01T12:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-01T12:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-01T14:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-01T14:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工：fac-review 停下來了，標籤沒有換成風險說明，已換成待裁決。\n\n下面是它最後的輸出：\n\n~~~~text\n我讀了這一筆的 diff，但分支上沒有可以比對的基準。\n要不要改成對預設分支的最新一版來審？還是等廠主說明基準？\n~~~~",
+      "at": "2026-12-01T14:00:30Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

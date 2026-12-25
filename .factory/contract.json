@@ -47,6 +47,7 @@
       {"name": "stopped-quiet", "how": "seed 模式，開 #/task/9201。標籤沒變，派工的等待代號是工人停了沒寫問題，派工留言有最後的輸出", "from": "specs/stopped-label-unchanged/"},
       {"name": "stopped-stuck", "how": "seed 模式，開 #/task/9202。標籤沒變，派工的等待代號是記成往前了標籤沒變，沒有派工留言，有一輪實作站的執行紀錄", "from": "specs/stopped-label-unchanged/"},
       {"name": "stopped-cut", "how": "seed 模式，開 #/task/9203。標籤是待裁決，派工留言第一句寫「跑到一半被砍掉」，沒有「要廠主決定」標題", "from": "specs/stopped-label-unchanged/"},
+      {"name": "stopped-station-question", "how": "seed 模式，開 #/task/9205、#/task/9206、#/task/9207。三筆都是待裁決、派工留言沒有「要廠主決定」標題、有最後的輸出；9205 停在審查站（前面另有實作站已答過的提問，沒有 PR、沒有風險說明），9206 停在驗證站，9207 停在規格站。手機版看 9205（視窗寬 390）", "from": "specs/stopped-station-question/"},
       {"name": "stopped-still-waiting", "how": "seed 模式，開 #/task/9204。派工的等待代號是工人都在忙，給前四種對照，不該套上停下來的排版", "from": "specs/stopped-label-unchanged/"},
       {"name": "decide-partial", "how": "seed 模式，開 #/task/9191。任務是待裁決，派工貼的提問認不出標題與副標，沒有 CI 網址，沒有 PR", "from": "specs/task-decide-page/"},
       {"name": "待派工變進行中", "how": "seed 模式，網址加 ?seed-poll-script=ok,ok,change:task-running-switch，開 #813 的任務頁（先看到待派工）。即時資料每 10 秒讀一次，第 3 次（約 20 秒後）起 #813 變進行中，右欄不重整就出現標「正在跑」的一輪，中欄換成那一輪。重新整理會回到待派工", "from": "specs/running-switch-live/"},

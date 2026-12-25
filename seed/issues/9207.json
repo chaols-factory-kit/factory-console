@@ -1,0 +1,49 @@
+{
+  "number": 9207,
+  "title": "範例：規格站停下來，沒有標題",
+  "body": "合成資料。stopped-station-question：情境 stopped-station-question。規格站的工人停下來，派工把任務換成待裁決。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-01T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-01T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-01T12:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-01T12:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工：fac-spec 停下來了，標籤沒有換，已換成待裁決。\n\n下面是它最後的輸出：\n\n~~~~text\n任務內文說要「讓匯出更快」，但沒有寫現在多慢、要快到多少。\n要先量一次現在的速度，還是請廠主給一個目標？\n~~~~",
+      "at": "2026-12-01T12:00:30Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
