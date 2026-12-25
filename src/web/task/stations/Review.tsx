@@ -10,6 +10,7 @@ import { Icon } from "../../icons/Icon.tsx";
 import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
+import { AccountUnknownNote } from "../AccountUnknownNote.tsx";
 import { decisionKey } from "../decisionKey.ts";
 import { PrLine } from "../PrLine.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
@@ -31,6 +32,11 @@ function stationRows(task: Task, share: RunShare | null): RunRow[] {
   const list = share?.list;
   if (list === undefined || list.phase !== "loaded" || list.result.status !== "ok") return [];
   return runRows(list.result.runs, task.line?.stations ?? []).filter((r) => r.station === "審查");
+}
+
+// 這一輪沒有風險說明：帳號還問不到就寫明原因，否則照舊。
+function Empty({ task }: { task: Task }): ReactNode {
+  return task.account_unknown === true ? <AccountUnknownNote /> : <MText className="round-none">沒有紀錄</MText>;
 }
 
 function stepSpec(
@@ -70,12 +76,12 @@ function stepSpec(
         icon: <Icon of={BoxIcon.審查} size={16} />,
         children:
           pull === undefined || round === undefined ? (
-            <MText className="round-none">沒有紀錄</MText>
+            <Empty task={task} />
           ) : (
             <div className="review-pull" data-pull={pull.number}>
               <PrLine pull={pull.number} version={round.commit} repo={repo} showDiff />
               {round.risk_note === null ? (
-                <MText className="round-none">沒有紀錄</MText>
+                <Empty task={task} />
               ) : step === lastNote ? (
                 // 最後一輪的風險說明可標註；以前的輪次只讀
                 <AnnotatableText
@@ -145,6 +151,8 @@ export function Review({
           )}
         </section>
       ) : null}
+      {/* 帳號問不到時伺服器不給任何一輪，stepper 沒有風險說明那一步可以放字，所以放在它上面 */}
+      {task.account_unknown === true && lastNote === undefined && task.pulls.length > 0 ? <AccountUnknownNote /> : null}
       <Stepper rounds={specs} />
     </div>
   );
