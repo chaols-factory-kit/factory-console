@@ -49,4 +49,8 @@ describe("RouteNote 渲染", () => {
     expect(out).toMatch(/class="tag-group" data-part="kind-group"/);
     expect(out).toContain("route-note-row");
   });
+  it("待裁決與退回同一種外層，大小一樣", () => {
+    const html = renderToStaticMarkup(<RouteNote body={"類型：chore。等級：難撤銷 × 大範圍\n路線：退回待裁決，因為要換資料庫"} />);
+    expect(html).toMatch(/<span class="tag-group"><span class="chip"[^>]*>(?:(?!<\/span><\/span>).)*待裁決/s);
+  });
 });

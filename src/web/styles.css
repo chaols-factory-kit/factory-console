@@ -6351,3 +6351,7 @@ svg.tabler-icon {
   row-gap: 8px;
   margin-bottom: 8px;
 }
+/* 路線那一行：標籤、標籤、逗號之間只隔標籤自己的邊距，照原稿。 */
+.route-note-row[data-part="route-line"] {
+  column-gap: 0;
+}

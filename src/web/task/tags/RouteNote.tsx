@@ -19,7 +19,11 @@ function Row({ row }: { row: NoteRow }): ReactNode {
         <span className="tag-group">
           路線：<RouteTag tag={row.tag} />
         </span>
-        {row.waiting ? <Chip icon={BoxIcon.待裁決} kind={chipKind("待裁決")}>待裁決</Chip> : null}
+        {row.waiting ? (
+          <span className="tag-group">
+            <Chip icon={BoxIcon.待裁決} kind={chipKind("待裁決")}>待裁決</Chip>
+          </span>
+        ) : null}
         {row.rest === "" ? null : <span>{row.rest}</span>}
       </div>
     );
