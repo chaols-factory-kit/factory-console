@@ -19,6 +19,15 @@ describe("main", () => {
     expect(ctx.dispatchRecords()[103]?.phase).toBe("requirements-generated");
   });
 
+  it("帳號給函式：LineContext.account 每次讀都拿現在的值", () => {
+    const root = resolve(import.meta.dirname, "..", "..");
+    let current: string | null = null;
+    const ctx = createLineContext({ source: "seed", local_path: root }, root, () => current);
+    expect(ctx.account).toBeNull();
+    current = "owner-1";
+    expect(ctx.account).toBe("owner-1");
+  });
+
   describe("動作紀錄索引", () => {
     function traceDoc(task: number, spanId: string) {
       const a = (key: string, value: object) => ({ key, value });

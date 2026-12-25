@@ -2,8 +2,9 @@
 
 順序：1 與 2 先做，可以並行。5 等 2。3 與 4 等 2 與 5（預覽要先造得出「帳號還問不到」才錄得到）。
 
-- [ ] 1. B1 帳號持有者與再問
-- [ ] 1.1 帳號持有者與計時
+- [x] 1. B1 帳號持有者與再問
+- [x] 1.1 帳號持有者與計時
+  - _偏離原計畫：規格寫持有者回 `get`、`retry`、`stop`。實際多一個 `start`，計時放在持有者裡（`main.ts` 呼叫 `start()`），`stop` 清掉它。行為一樣，測試不用碰 `main.ts`_
   - 在 `src/server/account.ts` 新增 `createAccountHolder`，回 `get`、`retry`、`stop`。起始值用既有的 `resolveAccount`，順序不變
   - `retry` 只在 `get()` 是 `null` 時再呼叫一次 `gh api user`；上一次還沒回就跳過；問不到維持 `null`，不丟錯
   - `src/server/main.ts`：帳號是 `null` 才起每 30 秒一次的計時，問到就清掉

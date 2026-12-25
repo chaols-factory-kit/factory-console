@@ -178,7 +178,7 @@ export function createApp(opts: AppOptions): Hono {
   });
 
   // 頭像代抓：只放行設定帳號，不帶憑證。
-  registerAvatarRoutes(app, { account: opts.line?.account ?? null });
+  registerAvatarRoutes(app, { account: () => opts.line?.account ?? null });
 
   registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
   // 完整歷史：只有 GET，七種來源各自成敗。跑完的 CI 的快取與失敗 log 路由共用一份。
