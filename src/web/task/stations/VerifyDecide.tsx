@@ -15,8 +15,25 @@ export function VerifyButtons({ task }: { task: Task }): ReactNode {
 }
 
 // 「決定」那一步的內容：誰決定了什麼；自動核准寫「自動核准」。
-export function VerifyDecided({ decision, auto = false }: { decision?: Decision; auto?: boolean }): ReactNode {
+export function VerifyDecided({
+  decision,
+  auto = false,
+  unknown,
+}: {
+  decision?: Decision;
+  auto?: boolean;
+  unknown?: "loading" | "failed";
+}): ReactNode {
   if (decision === undefined) {
+    if (unknown !== undefined) {
+      return (
+        <section className="decided-block" aria-label="決定" data-part="verify-decided" data-unknown={unknown}>
+          <div className="decided-item">
+            <div className="decided-result">{unknown === "loading" ? "讀取中" : "讀不到主任務的資料"}</div>
+          </div>
+        </section>
+      );
+    }
     if (!auto) return null;
     return (
       <section className="decided-block" aria-label="決定" data-part="verify-decided">

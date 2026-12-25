@@ -104,7 +104,7 @@ function stepSpec(
         ...base,
         ...(step.decision === undefined ? {} : { decisionKey: decisionKey(task, step.decision) }),
         icon: <Icon of={BoxIcon.審查} size={16} />,
-        children: <ReviewDecided task={task} auto={step.auto === true} />,
+        children: <ReviewDecided task={task} auto={step.auto === true} {...(step.unknown === undefined ? {} : { unknown: step.unknown })} />,
       };
   }
 }
@@ -114,12 +114,15 @@ export function Review({
   repo,
   share = null,
   parent = null,
+  parentGate = "known",
   asking = false,
 }: {
   task: Task;
   repo: string;
   share?: RunShare | null;
   parent?: Task | null;
+  // 主任務讀到了沒：不是 known 就不算關卡設定，決定那一步寫讀取中或讀不到。
+  parentGate?: "known" | "loading" | "failed";
   // 這一站停下來問、上面已經有問題：不畫「還沒有東西可看」。
   asking?: boolean;
 }): ReactNode {
@@ -127,7 +130,7 @@ export function Review({
   const view = useContext(WaitViewContext);
   const settings = useGateSettingsContext();
   const rows = useMemo(() => stationRows(task, share), [task, share]);
-  const { rounds } = useMemo(() => reviewSteps(task, rows, settings, parent), [task, rows, settings, parent]);
+  const { rounds } = useMemo(() => reviewSteps(task, rows, settings, parent, parentGate), [task, rows, settings, parent, parentGate]);
   // 難撤銷 × 大範圍：要逐行讀 diff。連到編號最新的 PR；沒有 PR 只寫字。其他格與標籤矛盾（level 是 null）都不畫。
   const latest = task.pulls.reduce<number | null>((m, p) => (m === null || p.number > m ? p.number : m), null);
   const running = stationRunning(task, "review");

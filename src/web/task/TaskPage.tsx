@@ -1,6 +1,7 @@
 import { Button, Text as MText } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { decisionKey } from "./decisionKey.ts";
+import { parentGateOf } from "./parentGate.ts";
 import type { Task } from "../../shared/model.ts";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
@@ -595,11 +596,13 @@ function PanelBody({
     );
   }
   if (station === "review" || station === "verify") {
+    // 主任務讀到了沒：不是已知就不算關卡設定（specs/gate-parent-loading/design.md 6 的 B3）。
+    const parentGate = parentGateOf(task.number, relations, relation, tasks).state;
     const panel =
       station === "review" ? (
-        <Review task={task} repo={repo} share={share} parent={parent} asking={asking} />
+        <Review task={task} repo={repo} share={share} parent={parent} parentGate={parentGate} asking={asking} />
       ) : (
-        <Verify task={task} repo={repo} share={share} parent={parent} asking={asking} />
+        <Verify task={task} repo={repo} share={share} parent={parent} parentGate={parentGate} asking={asking} />
       );
     return asking ? (
       <DecideScene task={task} now={now} history={history}>

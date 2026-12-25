@@ -18,8 +18,8 @@
   - _Requirements: 1.1, 1.2, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 4.1, 4.2, 4.3, 5.1_
   - _Boundary: B2 判斷與步驟_
 
-- [ ] 3. 桌面畫面
-- [ ] 3.1 桌面審查站與驗證站畫讀取中與讀不到
+- [x] 3. 桌面畫面
+- [x] 3.1 桌面審查站與驗證站畫讀取中與讀不到
   - `TaskPage` 用 `parentGateOf` 算三態，傳給 `Review`、`Verify`
   - `Verify`、`Review` 收 `parentGate`，傳給 steps
   - `VerifyDecided`、`ReviewDecided` 多收 `unknown`，寫「讀取中」或「讀不到主任務的資料」，不寫「自動核准」
