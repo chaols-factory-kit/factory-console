@@ -80,6 +80,22 @@ describe("預覽情境 seed-decision", { timeout: 60_000 }, () => {
     expect(wontDo(left[0] as Task)).toBe(false);
   });
 
+  it("親自決定只算在等人的：進行中的重大任務不算，留下的那一筆也不是進行中", async () => {
+    const all = await owners(await load("seed", ""));
+    expect(all.some((t) => t.place?.state === "running")).toBe(false);
+    const left = await owners(await load("seed", "?seed-decision=last"));
+    expect(left[0]?.place?.state).not.toBe("running");
+  });
+
+  it("輪詢也套同一個情境：/api/poll 帶 seed-decision，親自決定一樣只剩一筆", async () => {
+    const app = make("seed");
+    const res = await app.request("/api/poll?open=&seed-decision=last", { headers: { Host: HOST } });
+    const body = (await res.json()) as { tasks: Task[] };
+    expect(await owners(body.tasks)).toHaveLength(1);
+    const plain = await app.request("/api/poll?open=", { headers: { Host: HOST } });
+    expect((await owners(((await plain.json()) as { tasks: Task[] }).tasks)).length).toBeGreaterThan(1);
+  });
+
   it("only-wont-do：除了現在那一筆，剩下的全是不處理，而且有不處理的", async () => {
     const all = await owners(await load("seed", ""));
     const left = await owners(await load("seed", "?seed-decision=only-wont-do"));

@@ -9,7 +9,9 @@ import { readTraceIndex } from "../local/traces.ts";
 import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedSwitched } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
+import { createNotifyContext } from "../notify/context.ts";
 import { lineFor, type LineContext } from "./read.ts";
+import { filterDecision, seedDecision } from "./seedDecision.ts";
 
 // 預覽模擬的失敗，訊息寫死，不含路徑與憑證。
 export const SIM_FAIL = "預覽模擬的讀取失敗";
@@ -112,6 +114,11 @@ export function registerPollRoutes(
         }
       }
       const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""));
+      // 預覽情境 seed-decision：重讀也要拿掉同一批，不然第一次重讀就把它們換回來。只有 seed 模式才讀。
+      const decision = opts.source === "seed" ? seedDecision(c.req.query("seed-decision")) : undefined;
+      if (decision !== undefined) {
+        read.tasks = filterDecision(read.tasks, decision, await createNotifyContext(reader).handling(read.tasks, now));
+      }
       // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整（沒有缺口）才餵，只放開著的任務。
       if (opts.openCache && source === reader && read.gaps.length === 0) {
         opts.openCache.feed({ now, tasks: read.tasks.filter((t) => t.state === "open") });

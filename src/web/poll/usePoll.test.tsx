@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Console, PollResponse, Task } from "../../shared/model.ts";
 import { POLL_INTERVAL_MS } from "../../shared/poll.ts";
-import { usePoll, type PollView } from "./usePoll.ts";
+import { seedDecisionQuery, usePoll, type PollView } from "./usePoll.ts";
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -380,6 +380,14 @@ describe("預覽模擬參數", () => {
     await mount({ search: "?seed-poll-ms=2000" });
     await advance(2_000);
     expect(calls[0]!.url).not.toContain("seed-script");
+  });
+});
+
+describe("seed-decision 帶給重讀", () => {
+  it("只放行 last、only-wont-do", () => {
+    expect(seedDecisionQuery("?seed-decision=last")).toBe("&seed-decision=last");
+    expect(seedDecisionQuery("?a=1&seed-decision=only-wont-do")).toBe("&seed-decision=only-wont-do");
+    for (const s of ["", "?seed-decision=all", "?seed-decision="]) expect(seedDecisionQuery(s)).toBe("");
   });
 });
 
