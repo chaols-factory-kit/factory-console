@@ -12,29 +12,33 @@ button.p{background:#7048e8;border-color:#7048e8;color:#fff}button.s{background:
 button.x{border:0;background:none;min-width:0;padding:0 10px;color:#5c636b}
 .done{color:#237b3a;font-weight:700;white-space:nowrap}.nx{flex:1;min-width:240px;font-size:13px;line-height:1.4}.nx b,.nx span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nx span{color:#5c636b}.nx{overflow:hidden}
 .ph{max-width:360px;height:520px;border-radius:22px}.w{margin-top:32px}
+.ph .bar .btns{order:-1;flex-basis:100%}.btns{display:flex;gap:8px;align-items:center}
+.err{color:#c92a2a;font-weight:700;flex-basis:100%}.cols{display:flex;gap:24px;flex-wrap:wrap}.li{width:360px;max-width:100%;background:#fff;border:1px solid #ced4da;border-radius:10px;padding:12px}
+.li h3{font-size:14px;margin:0 0 8px}.cd{border:1px solid #dee2e6;border-left:4px solid #7048e8;border-radius:8px;padding:8px 12px;margin-top:8px;font-size:13px}.cd b{display:block}.cd.off{background:#f1f3f5;border-color:#dee2e6;color:#6b737c;cursor:not-allowed}.cd.off i{font-style:normal;float:right;font-weight:700}
 </style><div class="page"><h1>決定完，接下一筆</h1><p class="n">每一格都可以按「核准」。任務編號與標題是真的，內文是假的。</p>
-<div class="ctl"><b>情境</b><label><input type="radio" name="q" value="many" checked> 還有別的要決定</label><label><input type="radio" name="q" value="last"> 這是最後一筆</label><button id="re">從頭來</button></div>
-<div class="g" id="g"></div><div class="w"><h2>手機版</h2><p class="n">同一條，下一筆自己一行。</p><div id="ph"></div></div></div>
+<div class="ctl"><b>情境</b><label><input type="radio" name="q" value="many" checked> 還有別的要決定</label><label><input type="radio" name="q" value="last"> 這是最後一筆</label><label><input type="radio" name="q" value="fail"> 送出會失敗</label><button id="re">從頭來</button></div>
+<div class="g" id="g"></div><div class="w"><h2>手機版</h2><p class="n">同一條。按鈕在上、字在下，「決定下一筆」不落在剛按的「核准」那裡。</p><div id="ph"></div></div><div class="w"><h2>首頁的待決定列表</h2><p class="n">跟著上面電腦版第一次按的「核准」變。</p><div class="cols"><div class="li" id="li"></div></div></div></div>
 <script>
 const Q=[["2758","task-run-log-2 子任務 4：動作清單","審查","看過了"],["2690","article-lightbox 子任務 5：B5 各處接上","驗證","合併 PR"],["2779","return-bar 子任務 5：初始資料與情境","驗證","合併 PR"],["2749","triage-tags 子任務 1：預覽情境","驗證","合併 PR"]];
 const FIRST=["2774","驗證、審查、規格的退回：按鈕列貼底","規格","核准"];
 const V={A:["電腦版","不蓋內文，不會自己消失。要留就不用理它，或按「留在這裡」收掉。"]};
 const last=()=>document.querySelector("[name=q]:checked").value==="last";
+function list0(m){const card=(t,off)=>`<div class="cd ${off?"off":""}">${off?"<i>已送出</i>":""}#${t[0]} · ${t[2]}<b>${t[1]}</b></div>`;const rest=last()?[]:Q;
+ li.innerHTML=`<h3>親自決定 ${rest.length+(m==="on"?1:0)}</h3>`+(m==="on"?card(FIRST):"")+rest.map(t=>card(t)).join("")+(m==="off"?card(FIRST,1):"")+(m==="gone"&&!rest.length?"沒有任務":"")}
 function make(v,el,phone){let i=-1,st="idle",tm;const list=()=>last()?[]:Q;
- const cur=()=>i<0?FIRST:list()[i];const nxt=()=>list()[i+1];
+ let ok=false;const res=()=>{const c=cur();return ok?"✓ 已"+(c[3]==="核准"?"核准":c[3]==="看過了"?"看過":"送進合併佇列"):"✓ 已送出"};const cur=()=>i<0?FIRST:list()[i];const nxt=()=>list()[i+1];
  const nx=()=>`<div class="nx"><b>#${nxt()[0]} ${nxt()[1]}</b><span>${nxt()[2]}，還有 ${list().length-i-1} 筆等你決定</span></div>`;
- const go=()=>{clearTimeout(tm);i++;st="idle";draw()};const stay=()=>{st="stay";draw()};
+ const go=()=>{ok=false;i++;st="idle";draw()};const stay=()=>{st="stay";draw()};
  function draw(){const c=cur(),n=nxt();let bar="",over="";
-  if(st==="idle")bar=`<button class="p" data-a="send">${c[3]}</button><button>退回</button>`;
-  if(st==="sent")bar=`<button class="s" disabled>✓ 已送出</button><button class="o" disabled>退回</button>`;
-  const stayBar=`<span class="n" style="margin:0">（這一筆往下走了，按鈕列照現在換成下一站的樣子）</span>`;
-  if(st==="stay")bar=stayBar;
-  if(st==="ok"){const dn=`<span class="done">✓ 已${c[3]==="核准"?"核准":c[3]==="看過了"?"看過":"送進合併佇列"}</span>`;
-   bar=n?dn+nx()+`<button class="p" data-a="go">決定下一筆</button><button class="x" data-a="stay">留在這裡</button>`:dn+`<span>都決定完了</span>`;
-}
+  const b0=`<button class="p" data-a="send">${c[3]}</button><button>退回</button>`;
+  if(st==="idle")bar=b0;
+  if(st==="fail")bar=`<span class="err">（右上角照現在顯示：送出失敗與原因）</span>`+b0;
+  if(st==="stay")bar=ok?`<span class="n" style="margin:0">（這一筆往下走了，按鈕列照現在換成下一站的樣子）</span>`:`<button class="s" disabled>✓ 已送出</button><button class="o" disabled>退回</button>`;
+  if(st==="ok"){const dn=`<span class="done">${res()}</span>`;bar=n?dn+nx()+`<div class="btns"><button class="p" data-a="go">決定下一筆</button><button class="x" data-a="stay">留在這裡</button></div>`:dn+`<span>都決定完了</span>`}
+  if(v==="A"&&!phone&&i<0)list0(st==="idle"||st==="fail"?"on":ok?"gone":"off");
   el.innerHTML=`<div class="f ${phone?"ph":""}"><div class="h"><small>${c[2]}</small>#${c[0]} ${c[1]}</div><div class="t">${"<p>這裡是要你看的內文。決定完可能還想回頭再看一眼。</p>".repeat(9)}</div><div class="bar">${bar}</div>${over}</div>`;
-  el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>({send(){st="sent";draw();tm=setTimeout(()=>{st="ok";draw()},700)},go,stay})[b.dataset.a]())}
- draw();return()=>{clearTimeout(tm);i=-1;st="idle";draw()}}
+  el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>({send(){ok=false;st="ok";draw();const at=i;tm=setTimeout(()=>{if(document.querySelector("[name=q]:checked").value==="fail"){if(i===at){st="fail";draw()}if(at<0&&!phone)list0("on")}else{if(at<0&&!phone)list0("gone");if(i===at){ok=true;draw()}}},3000)},go,stay})[b.dataset.a]())}
+ draw();return()=>{clearTimeout(tm);ok=false;i=-1;st="idle";draw()}}
 const R=[];for(const v in V){const s=document.createElement("section");s.id="v"+v;s.innerHTML=`<h2>${V[v][0]}</h2><p class="n">${V[v][1]}</p><div></div>`;g.append(s);R.push(make(v,s.lastChild))}R.push(make("A",ph,true));
 re.onclick=()=>R.forEach(f=>f());document.querySelectorAll("[name=q]").forEach(r=>r.onchange=()=>R.forEach(f=>f()));
 </script></html>
