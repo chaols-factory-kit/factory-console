@@ -11,6 +11,7 @@ import { Icon } from "../../icons/Icon.tsx";
 import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
+import { AccountUnknownNote } from "../AccountUnknownNote.tsx";
 import { PrLine } from "../PrLine.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
@@ -33,6 +34,11 @@ function stationRows(task: Task, share: RunShare | null): RunRow[] {
   const list = share?.list;
   if (list === undefined || list.phase !== "loaded" || list.result.status !== "ok") return [];
   return runRows(list.result.runs, task.line?.stations ?? []).filter((r) => r.station === "驗證");
+}
+
+// 這一輪沒有證據：帳號還問不到就寫明原因，否則照舊。
+function Empty({ task }: { task: Task }): ReactNode {
+  return task.account_unknown === true ? <AccountUnknownNote /> : <MText className="round-none">沒有紀錄</MText>;
 }
 
 function stepSpec(
@@ -68,7 +74,7 @@ function stepSpec(
         icon: <Icon of={BoxIcon.驗證} size={16} />,
         children:
           pull === undefined || round === undefined ? (
-            <MText className="round-none">沒有紀錄</MText>
+            <Empty task={task} />
           ) : (
             <div className="verify-pull" data-pull={pull.number}>
               <PrLine pull={pull.number} version={round.commit} repo={repo} showDiff />
@@ -79,7 +85,7 @@ function stepSpec(
                 <VerifyThumbs number={pull.number} commit={round.commit} cache={cache} />
               )}
               {round.evidence === null ? (
-                <MText className="round-none">沒有紀錄</MText>
+                <Empty task={task} />
               ) : newest ? (
                 // 最後一輪的證據全文可標註；以前的輪次只讀
                 <AnnotatableText
@@ -139,6 +145,8 @@ export function Verify({
   return (
     <div className="station-panel-body verify-scene" data-station-panel="verify">
       {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
+      {/* 帳號問不到時伺服器不給任何一輪，stepper 沒有證據那一步可以放字，所以放在它上面 */}
+      {task.account_unknown === true && lastEvidence === undefined && task.pulls.length > 0 ? <AccountUnknownNote /> : null}
       <Stepper rounds={specs} />
     </div>
   );
