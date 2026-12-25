@@ -7,7 +7,7 @@
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "design": {
       "generated": false,
@@ -18,5 +18,11 @@
       "approved": false
     }
   },
-  "updated_at": "2026-12-25T17:35:19Z"
+  "updated_at": "2026-12-25T17:35:45Z",
+  "preapproved": {
+    "setting": "factory.json 的 dispatch.autopilot",
+    "at": "2026-12-25T17:35:45Z",
+    "quote": "整座工廠都開",
+    "source": "Claude Code 對話，2026-12-08，回答 autopilot 的嚴重性提醒（之前定的：「難撤銷又大範圍 => 這個繼續卡住」「都合併」）"
+  }
 }
