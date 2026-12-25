@@ -12,6 +12,7 @@ import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { EvidenceFiles } from "../line/EvidenceFiles.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { AccountUnknownNote } from "../task/AccountUnknownNote.tsx";
 import { VerifyThumbs } from "../task/stations/VerifyThumbs.tsx";
 import { Text } from "../Text.tsx";
 import { ciText, needsAck, needsDiffRead } from "./gateRules.ts";
@@ -99,7 +100,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
               </h3>
             ) : null}
             {pull.evidence === null ? (
-              <p>沒有證據</p>
+              task.account_unknown === true ? <AccountUnknownNote /> : <p>沒有證據</p>
             ) : (
               <div className="m-verify-evidence">
                 {annotate !== undefined ? <VerifyThumbs number={pull.number} annotate={annotate} /> : <EvidenceFiles number={pull.number} />}
