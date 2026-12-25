@@ -1,0 +1,18 @@
+{
+  "number": 205,
+  "title": "範例：修正頁籤順序",
+  "body": "對應任務 #113",
+  "branch": "task/113",
+  "state": "merged",
+  "head_sha": "5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 證據 — 5e6f708",
+      "at": "2026-01-04T12:00:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file-205.txt b/example/file-205.txt\n--- a/example/file-205.txt\n+++ b/example/file-205.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

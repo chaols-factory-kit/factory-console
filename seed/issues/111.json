@@ -1,0 +1,39 @@
+{
+  "number": 111,
+  "title": "範例：標籤被手動貼壞了",
+  "body": "兩個狀態標籤同時在。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-in-pr",
+    "fac-kind-bug",
+    "fac-sev-important"
+  ],
+  "created_at": "2026-01-12T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-01-12T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-01-12T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-01-12T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-01-12T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

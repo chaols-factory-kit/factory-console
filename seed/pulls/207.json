@@ -1,0 +1,12 @@
+{
+  "number": 207,
+  "title": "範例：同一筆任務的第二個 PR",
+  "body": "對應任務 #258",
+  "branch": "task/258",
+  "state": "open",
+  "head_sha": "708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3",
+  "ci": "pending",
+  "reviews": [],
+  "comments": [],
+  "diff": "diff --git a/example/file-207.txt b/example/file-207.txt\n--- a/example/file-207.txt\n+++ b/example/file-207.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

@@ -1,0 +1,60 @@
+{
+  "number": 214,
+  "title": "範例：先做這一筆，審查關卡那一筆才能繼續（兩邊互相擋住）",
+  "body": "合成資料。#109 在等它，它也在等 #109。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-11-25T09:00:00Z",
+  "relations": {
+    "blocked_by": [
+      109
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-11-25T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-info",
+      "at": "2026-11-25T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-11-25T09:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-11-26T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-info",
+      "at": "2026-11-26T09:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-11-26T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-11-26T09:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

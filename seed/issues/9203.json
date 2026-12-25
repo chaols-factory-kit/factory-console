@@ -1,0 +1,49 @@
+{
+  "number": 9203,
+  "title": "範例：連續被砍掉",
+  "body": "合成資料。stopped-label-unchanged：情境 stopped-cut。工人連續跑到一半被砍掉，派工把任務換成待裁決，沒有問題可以答。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-22T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-22T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-22T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-22T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-22T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-22T11:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工：這一筆的工人連續 3 次跑到一半被砍掉，已換成待裁決，先不再派。",
+      "at": "2026-12-22T11:00:30Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

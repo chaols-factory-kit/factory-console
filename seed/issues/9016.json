@@ -1,0 +1,18 @@
+{
+  "number": 9016,
+  "title": "範例：更新日誌 B4（有規格、漏寫）",
+  "body": "合成資料。有規格但沒有 update.json。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-19T13:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-19T13:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

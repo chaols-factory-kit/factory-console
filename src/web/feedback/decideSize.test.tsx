@@ -27,15 +27,11 @@ describe("決定按鈕統一大小", () => {
     expect(r).toMatch(/min-width:\s*9em/);
     expect(r).toMatch(/flex:\s*none/);
   });
-  it("審查、驗證的按鈕列是 flex、可換行、間距 8px，沒有線", () => {
-    const css = read("../styles.css");
-    for (const s of [".review-decide", ".verify-decide"]) {
-      const r = rule(css, s);
-      expect(r).toMatch(/display:\s*flex/);
-      expect(r).toMatch(/flex-wrap:\s*wrap/);
-      expect(r).toMatch(/gap:\s*8px/);
-      expect(r).not.toMatch(/border-top/);
-    }
+  it("三站的按鈕列（ReturnBar）是 flex、可換行、間距 8px", () => {
+    const r = rule(read("../task/ReturnBar.module.css"), ".row");
+    expect(r).toMatch(/display:\s*flex/);
+    expect(r).toMatch(/flex-wrap:\s*wrap/);
+    expect(r).toMatch(/gap:\s*8px/);
   });
   it("「送出回答」維持 9em、44px", () => {
     const r = rule(read("../styles.css"), ".triage-buttons > button");
@@ -44,9 +40,9 @@ describe("決定按鈕統一大小", () => {
   });
   it("四處決定按鈕的原始碼都帶 decide", () => {
     const src = (p: string): string => read(p);
-    expect(src("../task/stations/SpecBar.tsx").match(/\n\s+decide\b/g)?.length).toBe(3);
+    expect(src("../task/stations/SpecBar.tsx")).toMatch(/\n\s+decide\b/);
     expect(src("../decide/Reviewed.tsx")).toMatch(/\n\s+decide\b/);
-    expect(src("../task/ActionDock.tsx")).toMatch(/\n\s+decide\b/);
+    expect(src("../task/ReturnBar.tsx").match(/\n\s+decide\b/g)?.length).toBe(2);
     expect(src("../actions/Merge.tsx")).toMatch(/\n\s+decide\b/);
   });
 });

@@ -1,0 +1,37 @@
+{
+  "number": 259,
+  "title": "範例：停在待裁決、派工紀錄對得上的任務",
+  "body": "合成資料。只帶 fac-needs-decision，dispatch-state.json 記的是 fac-needs-decision，dispatch-outcome.json 的簽名是別的標籤。status-fix 用它看「待裁決不顯示進行中」。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-04T08:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "## 要廠主決定\n\n兩條路都做得通，要選一條。\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 先改伺服器 | 回答路徑先到位，畫面晚一輪 |\n| B | 先改畫面 | 畫面先看得到，送出暫時接不上 |\n\n我推薦 A，因為畫面要讀伺服器新加的欄位。\n\n## 執行紀錄\n\n- 讀了規格三份。\n- 跑了測試，全綠。\n- 停在這裡等廠主選。",
+      "at": "2026-12-04T09:00:30Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

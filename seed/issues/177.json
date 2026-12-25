@@ -1,0 +1,31 @@
+{
+  "number": 177,
+  "title": "範例：要廠主決定（一）",
+  "body": "合成資料。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T11:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-04T11:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T11:30:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

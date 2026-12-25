@@ -1,0 +1,31 @@
+{
+  "number": 165,
+  "title": "範例：再等 10 秒就滿 4 小時",
+  "body": "相對 seed/now.txt 等了 3 小時 59 分 50 秒。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-04T07:50:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:50:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-04T08:00:10Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:00:12Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

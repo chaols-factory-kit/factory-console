@@ -573,16 +573,41 @@ function PanelBody({
     );
   }
   const waiting = station === waitingStation && !plain;
-  const dock = waiting ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null;
+  // 審查、驗證、規格停下來問、任務停在待裁決：中欄換成待裁決的排版，站自己的內容放在問題下面。
+  const asking = waiting && (station === "review" || station === "verify" || station === "spec") && decideLayout(task) && triageAvailable(task);
+  const dock = waiting && !asking ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null;
   if (station === "spec") {
+    const specPanel = (
+      <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting && !asking} onSpecDone={onSpecDone} writing={writing} share={share} versionsCache={versionsCache} />
+    );
+    if (asking) {
+      return (
+        <DecideScene task={task} now={now} history={history}>
+          {specPanel}
+        </DecideScene>
+      );
+    }
     return (
       <>
-        <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting} onSpecDone={onSpecDone} writing={writing} share={share} versionsCache={versionsCache} />
+        {specPanel}
         {dock}
       </>
     );
   }
-  if (station === "review") return <Review task={task} repo={repo} share={share} parent={parent} />;
-  if (station === "verify") return <Verify task={task} repo={repo} share={share} parent={parent} />;
+  if (station === "review" || station === "verify") {
+    const panel =
+      station === "review" ? (
+        <Review task={task} repo={repo} share={share} parent={parent} asking={asking} />
+      ) : (
+        <Verify task={task} repo={repo} share={share} parent={parent} asking={asking} />
+      );
+    return asking ? (
+      <DecideScene task={task} now={now} history={history}>
+        {panel}
+      </DecideScene>
+    ) : (
+      panel
+    );
+  }
   return <>{dock}</>;
 }
