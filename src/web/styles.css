@@ -5761,8 +5761,7 @@ svg.tabler-icon {
   min-width: 0;
 }
 .run-last-said {
-  border-left: 3px solid var(--mantine-color-default-border);
-  padding-left: 0.6rem;
+  min-width: 0;
 }
 .run-last-said-label {
   color: var(--mantine-color-dimmed);
