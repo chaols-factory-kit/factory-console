@@ -430,7 +430,9 @@ describe("seed-verify", () => {
   const ADDED_QUEUED_STEP = [9711, 9712, 9713, 9714, 9715, 9716, 9717, 9718, 9719, 9720];
   // #9780、#9781 是 article-lightbox 補的：文章裡有圖的證據。一個停在驗證關卡，一個停在審查關卡。
   const ADDED_LIGHTBOX = [9780, 9781];
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_LIGHTBOX, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9735、#9736 是 gate-parent-loading 補的：帶模式標籤的主任務，與它停在驗證關卡的子任務。
+  const ADDED_GATE_PARENT = [9735, 9736];
+  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_LIGHTBOX, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -1263,7 +1265,7 @@ describe("seed-verify", () => {
 
     it("拿掉沿用主任務套餐的子任務就失敗並指出", async () => {
       await failsWith((d) => {
-        for (const i of d.issues) if ([402, 9150, 9152].includes(i.relations?.parent)) i.labels.push("fac-gate-general");
+        for (const i of d.issues) if ([402, 9150, 9152, 9735].includes(i.relations?.parent)) i.labels.push("fac-gate-general");
         return d;
       }, missing("沿用主任務套餐的子任務（自己沒有套餐標籤）"));
     });
