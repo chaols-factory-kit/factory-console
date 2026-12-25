@@ -10,6 +10,7 @@ import { reviewDoc, reviewDocs, reviewScope } from "../article-annotate/gateDoc.
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { needsReviewed } from "../decide/Reviewed.tsx";
+import { AccountUnknownNote } from "../task/AccountUnknownNote.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { needsDiffRead } from "./gateRules.ts";
 import { MobileDiffReader } from "./MobileDiffReader.tsx";
@@ -87,7 +88,9 @@ function PullSection({
   group,
   repo,
   reads,
+  accountUnknown,
 }: {
+  accountUnknown: boolean;
   pull: PullRequest;
   taskNumber: number;
   stale: boolean;
@@ -128,7 +131,7 @@ function PullSection({
     <section className="m-review-pull" aria-label={`PR #${pull.number} 的審查`}>
       <h3>PR #{pull.number}</h3>
       {pull.risk_note === null ? (
-        <p role="alert">讀不到風險說明，不能當成沒有風險。</p>
+        accountUnknown ? <AccountUnknownNote /> : <p role="alert">讀不到風險說明，不能當成沒有風險。</p>
       ) : rest === "" ? (
         <>
           {cell !== null ? <p className="risk-cell">{cell}</p> : null}
@@ -237,7 +240,7 @@ export function MobileReview({
         )
       ) : null}
       {pulls.map((p) => (
-        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} group={group} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
+        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} accountUnknown={task.account_unknown === true} group={group} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
       ))}
       <MobileStepBack task={task} group={group} />
     </div>
