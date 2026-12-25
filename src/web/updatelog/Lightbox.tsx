@@ -370,7 +370,7 @@ export function Lightbox({
   // 掛到 body：手機版分頁在會位移的橫帶裡，fixed 會跟著橫帶偏出畫面。
   return createPortal(
     <div
-      className={annotate !== undefined ? "ul-lb an" : "ul-lb"}
+      className={`ul-lb${annotate !== undefined ? " an" : ""}${single ? " one" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={`證據：${title}`}
@@ -398,7 +398,7 @@ export function Lightbox({
           關閉
         </UnstyledButton>
       </header>
-      <div className="ul-st">
+      <div className={single ? "ul-st one" : "ul-st"}>
         {narrow || single ? null : (
           <UnstyledButton type="button" aria-label="上一張" disabled={index === 0} onClick={() => go(index - 1)}>
             ‹
