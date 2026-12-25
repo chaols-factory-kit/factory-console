@@ -459,6 +459,8 @@ describe("分辨", () => {
     expect(text).toContain("到目前為止用了 1,234 token。");
     expect(text).not.toContain("平常跑");
     expect(host.querySelector('[data-block="triage-calls"]')!.textContent).not.toContain("工具呼叫");
+    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).not.toContain("失敗前最後的動作");
+    expect(host.querySelector(".triage-calls-list")).toBeNull();
     expect(host.querySelector('[data-block="triage-calls"] h2')).toBeNull();
     await expandCalls(host);
     expect(host.querySelector(".run-call-verb")?.textContent).toBe("讀");
@@ -639,8 +641,13 @@ describe("分辨", () => {
     const t = inStation({ waiting_note: { code: "worker-failed", human: true, reason: "" } });
     const host = await mount(<Triage task={t} share={share} />);
     expect(host.querySelector('a[href="#/task/7/run/4"]')?.textContent).toBe("看這一輪的執行紀錄");
-    expect(host.querySelector('[data-block="triage-calls"]')!.textContent).toContain("失敗前最後的動作");
-    expect(host.querySelector('[data-status="failed"]')?.textContent).toContain("gh issue view");
+    const box = host.querySelector('[data-block="triage-calls"]')!;
+    expect(box.querySelector(".run-calls")).not.toBeNull();
+    expect(box.textContent).not.toContain("失敗前最後的動作");
+    expect(box.textContent).not.toContain("工具呼叫");
+    expect(host.querySelector(".triage-calls-list")).toBeNull();
+    await expandCalls(host);
+    expect(host.querySelector('.run-call[data-status="failed"]')?.textContent).toContain("gh issue view");
     expect(buttonTexts(host)).toEqual(["重新派工", "判定不做"]);
     expect(host.textContent).not.toContain("要你動手");
   });

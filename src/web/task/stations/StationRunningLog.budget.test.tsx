@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, Profiler } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "../../Providers.tsx";
@@ -79,10 +79,45 @@ async function render(count: number): Promise<HTMLElement> {
 }
 
 describe("三站的執行紀錄框：畫的列數", () => {
-  it("300 個動作畫的列不超過 12", async () => {
+  it("300 個動作縮著畫的列數不超過 1 加 1，展開畫的列數等於 300", async () => {
     const host = await render(300);
-    expect(host.querySelectorAll(".run-call").length).toBeLessThanOrEqual(12);
-    expect(host.querySelectorAll(".run-call").length).toBeGreaterThan(0);
+    // 縮著：一條收合加進行中那一列。
+    expect(host.querySelectorAll(".run-call").length).toBeLessThanOrEqual(1 + 1);
+    const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "展開動作")!;
+    await act(async () => {
+      btn.click();
+    });
+    expect(host.querySelectorAll(".run-call")).toHaveLength(300);
+  });
+
+  it("300 個動作展開時重畫次數不超過寫死的上限", async () => {
+    const MAX_COMMITS = 4;
+    let commits = 0;
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <Providers>
+          <Profiler id="log" onRender={() => (commits += 1)}>
+            <StationRunningLog share={shareOf(300)} />
+          </Profiler>
+        </Providers>,
+      );
+    });
+    commits = 0;
+    const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "展開動作")!;
+    await act(async () => {
+      btn.click();
+    });
+    expect(commits).toBeLessThanOrEqual(MAX_COMMITS);
+  });
+
+  it("沒有舊清單與舊標題", async () => {
+    const host = await render(30);
+    expect(host.querySelector(".triage-calls-list")).toBeNull();
+    expect(host.textContent).not.toContain("失敗前最後的動作");
+    expect(host.textContent).not.toContain("工具呼叫");
   });
 });
 

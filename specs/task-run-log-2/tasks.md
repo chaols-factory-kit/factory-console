@@ -54,8 +54,9 @@
   - _Requirements: 1.1, 7.1, 7.2, 7.3, 7.4_
   - _Boundary: B5 工人最後說_
 
-- [ ] 6. B6 接線與舊清單
-- [ ] 6.1 各站換用新清單，刪舊的
+- [x] 6. B6 接線與舊清單
+- [x] 6.1 各站換用新清單，刪舊的
+  - _偏離原計畫：`RECENT_CALLS` 在 `runningLog.ts` 只剩這個常數，刪常數後整支檔案沒有內容，所以整支刪掉；`liveLog.ts` 有另一個同名常數，沒動。失敗畫面沒有動作時不畫框。_
   - `Triage.tsx` 的 `Failed`：工人失敗時讀那一輪紀錄後畫 `RunCalls`，刪 `Calls`、`CallList`、`CALL_KIND`、標題「失敗前最後的動作」與副標「工具呼叫」；`Running`、`DoneRun` 確認不重複畫
   - `runningLog.ts` 刪 `RECENT_CALLS`（沒人引用才刪）
   - `styles.css` 刪 `.triage-calls-list` 與它的子規則

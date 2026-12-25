@@ -113,6 +113,17 @@ describe("RunView", () => {
     expect(host.querySelectorAll(".run-overview-line")).toHaveLength(1);
   });
 
+  it("單看一輪的頁：順序是總覽、動作、工人最後說，工人最後說只有一份", async () => {
+    const host = await show(ok(record()));
+    await expandCalls(host);
+    const overview = host.querySelector(".run-overview-line")!;
+    const list = host.querySelector(".run-call-list")!;
+    const said = host.querySelector(".run-last-said")!;
+    expect(host.querySelectorAll(".run-last-said")).toHaveLength(1);
+    expect(overview.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("失敗有訊息：標失敗並顯示訊息", async () => {
     const host = await show(ok(record({ outcome: "failure", steps: [step([call({ status: "failed", error: { kind: "text", text: "壞了 exit 1" } })])] })));
     expect(host.textContent).toContain("失敗");

@@ -5652,27 +5652,6 @@ svg.tabler-icon {
 .triage-scene .dim {
   color: var(--mantine-color-dimmed);
 }
-/* 動作清單：每列一條線，種類與內容兩欄。 */
-.triage-calls-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.triage-calls-list > li {
-  display: grid;
-  grid-template-columns: 4em 1fr;
-  gap: 8px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--bell-line);
-  min-width: 0;
-}
-.triage-calls-list > li > span:last-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.triage-calls-list > li[data-status="failed"] {
-  color: var(--mantine-color-red-7);
-}
 /* 橫幅兩級的共用樣式。色碼只在檔頭的 :root 那一組定義，底色用實色（banner.test.ts 量得到）。
    重＝紅，中＝橘（額度用完用 out 紅）。 */
 .banner {

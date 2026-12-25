@@ -17,14 +17,26 @@
     },
     {
       "type": "labeled",
-      "label": "fac-ready",
-      "at": "2026-12-04T10:10:00Z",
+      "label": "fac-needs-spec",
+      "at": "2026-12-04T10:02:00Z",
       "actor": "seed-owner"
     },
     {
       "type": "unlabeled",
       "label": "fac-triage",
+      "at": "2026-12-04T10:02:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-spec",
       "at": "2026-12-04T10:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T10:10:00Z",
       "actor": "seed-owner"
     },
     {

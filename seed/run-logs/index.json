@@ -48,6 +48,7 @@
     { "file": "20261204-103000-fac-implement-9721", "station": "實作", "started_at": "2026-12-04T10:30:00.000Z", "result": "success", "log": "none" }
   ],
   "9722": [
+    { "file": "20261204-100500-fac-spec-9722", "station": "規格", "started_at": "2026-12-04T10:05:00.000Z", "result": "success", "log": "none" },
     { "file": "20261204-104000-fac-implement-9722", "station": "實作", "started_at": "2026-12-04T10:40:00.000Z", "result": "success", "log": "none" }
   ],
   "9723": [
