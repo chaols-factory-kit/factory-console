@@ -1,0 +1,31 @@
+{
+  "number": 252,
+  "title": "範例：實作站排隊（極端：標題很長，長到站卡片一行放不下， 要看標題會不會以刪節號收尾， 而不是把卡片撐開）",
+  "body": "合成資料。標題超過 60 字，但沒有連續 40 字元的無空格長字串。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-03T09:10:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-03T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-03T09:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-03T09:40:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

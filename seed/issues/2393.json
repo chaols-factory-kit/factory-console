@@ -1,0 +1,55 @@
+{
+  "number": 2393,
+  "title": "範例：驗證站正在跑，執行紀錄一行一行接上來",
+  "body": "合成資料。station-running-log：驗證站正在跑的任務，帶一輪有動作的執行紀錄。",
+  "state": "open",
+  "labels": [
+    "fac-review-clean",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T10:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T11:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1661,6 +1661,46 @@
   max-width: 100%;
   height: auto;
 }
+/* 文章裡的圖片、影片、流程圖：外框 + 右上角「放大」按鈕。按鈕不能被選字選到。 */
+.article-media {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.article-media-diagram {
+  display: block;
+}
+.article-media-image,
+.article-media-diagram {
+  cursor: zoom-in;
+}
+.article-media-zoom {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.article-media-zoom::before {
+  content: "⤢";
+  font-size: 16px;
+  line-height: 1;
+}
+.article-media-zoom:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
 /* 右欄：按鈕與長字換行，不橫向捲動。 */
 .decision-right {
   grid-area: right;
@@ -2879,22 +2919,14 @@
   background: var(--mantine-color-body);
   border-top: 2px solid var(--mantine-color-default-border);
 }
-/* 核准列的線碰到中欄的框：負的左右外距抵銷步驟縮排（40px）與框的內距（--mid-pad），內距再用 padding 補回，按鈕與標題對齊內文左緣 */
-.spec-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 6;
-  margin: 12px calc(-1 * var(--mid-pad)) 0 calc(-40px - var(--mid-pad));
-  padding: 12px var(--mid-pad) 12px calc(40px + var(--mid-pad));
-  background: var(--mantine-color-body);
-  border-top: 1px solid var(--mantine-color-default-border);
-}
-.spec-bar[data-flat="true"] {
-  margin-left: calc(-1 * var(--mid-pad));
-  padding-left: var(--mid-pad);
-}
-.spec-bar ~ .action-dock { position: static; }
 .action-dock[data-flow="true"] { position: static; }
+/* 規格頁的核准列只剩一層外殼：本身不佔版面，貼底與線都在 ReturnBar。這裡只給它左右碰到中欄框的內縮（步驟縮排 40px） */
+.spec-bar:not(.m-shell .spec-bar) {
+  display: contents;
+  --return-bar-inset: var(--mid-pad);
+  --return-bar-inset-left: calc(40px + var(--mid-pad));
+}
+.spec-bar[data-flat="true"]:not(.m-shell .spec-bar) { --return-bar-inset-left: var(--mid-pad); }
 .answer-bar {
   position: sticky;
   bottom: 0;
@@ -5529,16 +5561,6 @@ svg.tabler-icon {
   flex: none;
   width: 9em;
   min-height: 44px;
-}
-.review-decide {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.verify-decide {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .triage-scene {
   line-height: inherit;

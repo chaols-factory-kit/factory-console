@@ -1,0 +1,43 @@
+{
+  "number": 9130,
+  "title": "範例：規格需求兩輪，第 1 輪退回，第 2 輪在對話裡核准",
+  "body": "合成資料。task-stepper-2：形狀像 #2468。需求第 1 輪被廠主退回（有原因全文），第 2 輪在對話裡核准（有原話）。",
+  "state": "open",
+  "labels": [
+    "fac-needs-spec",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-01T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-01T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "## 廠主：退回 requirements\n\n範圍太大，先砍掉匯出那一塊，只留看得到的。\n\n另外「進度」兩個字要說清楚是哪一種進度：是任務走到哪一站，還是一站裡面做到哪一步。",
+      "at": "2026-12-02T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: approve-spec -->\n**代設核准：`requirements`**\n\n廠主原話：\n\n> 2468 requirements 核准\n>\n> —— 廠主，Claude Code 對話，2026-12-02\n\n| | |\n|---|---|\n| 出處 | Claude Code 對話，2026-12-02 |\n| 核准的版本 | v4 |\n| 核准的 commit | a1b2c3d |\n\n由 `.factory/approve-spec.sh` 寫的。要撤回就在這裡留言，並把 `requirements` 的 `generated` 改回 `false`。",
+      "at": "2026-12-02T10:24:24Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "number": 9041,
+  "title": "範例：更新日誌 T2（改進，重要）",
+  "body": "合成資料。update-log-order：等級重要。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature",
+    "fac-sev-important"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-21T13:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-21T13:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

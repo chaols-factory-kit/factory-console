@@ -112,11 +112,14 @@ export function Verify({
   repo,
   share = null,
   parent = null,
+  asking = false,
 }: {
   task: Task;
   repo: string;
   share?: RunShare | null;
   parent?: Task | null;
+  // 這一站停下來問、上面已經有問題：不畫「還沒有東西可看」。
+  asking?: boolean;
 }): ReactNode {
   const mobile = useIsMobile();
   const view = useContext(WaitViewContext);
@@ -126,7 +129,7 @@ export function Verify({
   const rows = useMemo(() => stationRows(task, share), [task, share]);
   const { rounds } = useMemo(() => verifySteps(task, rows, settings, parent), [task, rows, settings, parent]);
   const running = stationRunning(task, "verify");
-  const empty = !running && rounds.length === 0 && task.pulls.length === 0;
+  const empty = !asking && !running && rounds.length === 0 && task.pulls.length === 0;
   const lastEvidence = rounds.at(-1)?.steps.find((s) => s.title === "證據");
   const specs: RoundSpec[] = rounds.map((r) => ({
     n: r.n,

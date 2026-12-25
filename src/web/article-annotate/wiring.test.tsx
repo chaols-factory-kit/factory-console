@@ -203,7 +203,8 @@ describe("規格三道", () => {
     expect(host.textContent).toContain("有 1 個標註，要先退回或刪掉");
     await click(button(host, "退回")!);
     await type(host.querySelector("textarea")!, "設計要改");
-    await click(button(host, "送出退回")!);
+    // 有標註時送出鈕寫「送出退回（帶 N 個標註）」
+    await click(button(host, "送出退回（帶 1 個標註）")!);
     const reason = String(calls[0].body.reason);
     expect(calls[0].url).toBe("/api/specs/console/return");
     expect(reason.startsWith("設計要改\n\n## 標註（共 1 個）")).toBe(true);
@@ -230,7 +231,7 @@ describe("規格三道", () => {
     const host = await mount(<SpecBar feature={f} viewing="design" onView={() => {}} onDone={() => {}} />);
     await click(button(host, "退回")!);
     await type(host.querySelector("textarea")!, "設計要改");
-    await click(button(host, "送出退回")!);
+    await click(button(host, "送出退回（帶 1 個標註）")!);
     expect(host.textContent).toContain("GitHub 說：不行");
     expect(readDraft(draftKey(scope, specDoc(f, "design")))).toHaveLength(1);
   });

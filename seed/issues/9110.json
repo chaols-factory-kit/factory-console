@@ -1,0 +1,49 @@
+{
+  "number": 9110,
+  "title": "範例：分辨站問過兩次才有路線說明",
+  "body": "合成資料。分辨那一步：最新一則路線說明加中文類型，更早的兩則收合成「問過的問題」。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-copy"
+  ],
+  "created_at": "2026-12-15T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-15T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "請問要改的是哪一個畫面的哪一句字？",
+      "at": "2026-12-15T09:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "請問新的字要寫成什麼？",
+      "at": "2026-12-15T09:20:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "類型：fac-kind-copy。格：好撤銷 × 小範圍\n路線：簡單，因為只改一句字，六條都不碰\n不包含：不改畫面排版",
+      "at": "2026-12-15T09:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-15T09:41:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-15T09:41:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

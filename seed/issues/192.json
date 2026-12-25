@@ -1,0 +1,23 @@
+{
+  "number": 192,
+  "title": "範例：已完成的主單，沒有子單",
+  "body": "合成資料。已完成頁：沒有子單的主單。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-copy"
+  ],
+  "created_at": "2026-03-12T09:00:00Z",
+  "closed_at": "2026-03-13T09:00:00Z",
+  "relations": {
+    "blocked_by": [
+      113
+    ]
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-03-13T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

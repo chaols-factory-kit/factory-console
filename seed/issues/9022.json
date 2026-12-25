@@ -1,0 +1,18 @@
+{
+  "number": 9022,
+  "title": "範例：沒有父任務的第 2 塊：獨立的一件事",
+  "body": "合成資料。沒有父任務、沒有規格、有已合併的 PR，標題帶「第 2 塊：」，更新日誌照放。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-15T10:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-15T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "number": 331,
+  "title": "範例：在等（擋住者是進行中的任務）",
+  "body": "合成資料。blocker-state：擋住者 #121 正在跑。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-02T10:40:00Z",
+  "relations": {
+    "blocked_by": [
+      121
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-02T10:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-02T11:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-02T11:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

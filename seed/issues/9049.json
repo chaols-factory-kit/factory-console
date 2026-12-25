@@ -1,0 +1,18 @@
+{
+  "number": 9049,
+  "title": "範例：更新日誌 T9（整天沒有層）",
+  "body": "合成資料。update-log-order：這一天沒有任何一則有 tier。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-10-01T09:00:00Z",
+  "closed_at": "2026-10-23T09:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-23T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "number": 717,
+  "title": "demo-family 第 7 塊：等看證據",
+  "body": "合成資料。card-family-highlight：#701 的子任務，PR 開了，停在審查。",
+  "state": "open",
+  "labels": [
+    "fac-in-pr",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-06T08:26:00Z",
+  "relations": {
+    "parent": 701
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T08:26:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-06T08:36:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T08:36:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-06T09:36:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-06T09:36:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

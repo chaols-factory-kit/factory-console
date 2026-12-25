@@ -1,0 +1,73 @@
+{
+  "number": 2470,
+  "title": "範例：實作站做了兩輪，第 1 輪被退回",
+  "body": "合成資料。task-stepper-implement：實作站第 1 輪開了 PR，派工退回實作，第 2 輪在同一個 PR 上修。",
+  "state": "open",
+  "labels": [
+    "fac-in-pr",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-01T08:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-01T09:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-01T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-01T11:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工退回實作：預覽是好的，產品走不到任務寫的畫面\n\n請照 fac-implement 3.1.1.2 先重現再改。\n\n- 預覽裡點進任務頁，看不到實作站的第 2 輪\n- 沒有補測試",
+      "at": "2026-12-02T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-02T09:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-02T09:05:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-02T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-02T11:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

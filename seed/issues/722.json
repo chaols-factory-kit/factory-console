@@ -1,0 +1,22 @@
+{
+  "number": 722,
+  "title": "demo-layered 第 2 塊：最下面一層",
+  "body": "合成資料。card-family-highlight：#721 的子任務。",
+  "state": "open",
+  "labels": [
+    "fac-triage",
+    "fac-kind-chore"
+  ],
+  "created_at": "2026-12-06T10:40:00Z",
+  "relations": {
+    "parent": 721
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T10:40:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "number": 9190,
+  "title": "範例：待裁決，資料齊全，CI 紅了",
+  "body": "合成資料。task-decide-page：情境 decide-ci-red。實作站開了 PR，驗證站的證據貼過又被派工退回，第二輪實作之後 CI 紅了，停在待裁決。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-21T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-21T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-21T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-21T09:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-21T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-21T10:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "cross-referenced",
+      "pull_number": 9590,
+      "at": "2026-12-21T10:00:05Z"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-21T11:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-21T11:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工退回實作：證據裡匯出按鈕沒有反應。\n\n| | |\n|---|---|\n| 原因 | 證據顯示按鈕沒有下載檔案 |",
+      "at": "2026-12-21T12:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-21T12:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-evidence",
+      "at": "2026-12-21T12:00:04Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-21T14:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-21T14:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n## 要廠主決定\n\n實作站第二輪做完，PR 的 CI 紅了，停下來問要怎麼處理。\n\n紅的那一條：https://github.com/seed-owner/seed-repo/actions/runs/9590001/job/9590101#step:6:41\n\n工人說：紅的是舊的測試，跟這次改的匯出無關。\n\n### 問題 1：紅的測試怎麼辦\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 這一筆順手修好那條舊測試 | PR 變大，審查要多看一處 |\n| B | 另開一筆任務修，這一筆先合併 | 這一筆維持小，舊測試之後再處理 |\n\n建議：B。舊測試不在這一筆範圍。",
+      "at": "2026-12-21T14:00:30Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "number": 9804,
+  "title": "範例：派工停手之後已合併",
+  "body": "對應任務 #804",
+  "branch": "task/804",
+  "state": "merged",
+  "merged_at": "2026-12-07T11:00:00Z",
+  "head_sha": "9804000000000000000000000000000000009804",
+  "ci": "success",
+  "reviews": [],
+  "comments": [],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

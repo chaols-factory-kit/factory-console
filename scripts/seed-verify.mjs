@@ -362,7 +362,7 @@ for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "�
     need(issues.some((i) => re.test(i.title)), `沒有標題含 ${standing.long_word_min} 字元以上沒有空格的長字串的任務`);
   }
 
-  // 兩個變化檔：存在、合法、每個編號都在 issues.json 裡。
+  // 兩個變化檔：存在、合法、每個編號都在 seed/issues/ 裡。
   const numbers = new Set(allIssues.map((i) => i.number));
   for (const name of ["change", "clear", "arrivals", "move-three", "task-refresh", "single", "problem", "hold-fast"]) {
     const rel = `poll/${name}.json`;
@@ -394,12 +394,12 @@ for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "�
     need(valid, `seed/${rel} 的形狀不合法（要有非空的 issues，每筆有整數 number）`);
     if (valid) {
       for (const e of list) {
-        need(numbers.has(e.number), `seed/${rel} 的${e.reveal ? " reveal" : ""} #${e.number} 不在 seed/issues.json 裡`);
+        need(numbers.has(e.number), `seed/${rel} 的${e.reveal ? " reveal" : ""} #${e.number} 不在 seed/issues/ 裡`);
       }
     }
   }
 
-  // task-page-refresh：task-refresh 變化檔。reveal 的任務套用前不在清單（issues.json 那一筆帶 hidden_until）、套用後在清單；
+  // task-page-refresh：task-refresh 變化檔。reveal 的任務套用前不在清單（seed/issues/ 那一筆帶 hidden_until）、套用後在清單；
   // 同一個檔也換一筆既有任務的標籤。套用的方式照 src/server/poll/overlay.ts 的 applyChange。
   {
     const rel = "poll/task-refresh.json";
@@ -413,10 +413,10 @@ for (const [box, name] of [["規格關卡", "規格關卡"], ["審查關卡", "�
       const entries = doc.issues.filter((e) => e !== null && typeof e === "object" && Number.isInteger(e.number));
       const reveals = entries.filter((e) => e.reveal === true);
       const hiddenIssues = allIssues.filter((i) => i.hidden_until === "task-refresh");
-      need(hiddenIssues.length > 0, "seed/issues.json 沒有帶 hidden_until: \"task-refresh\" 的任務");
+      need(hiddenIssues.length > 0, "seed/issues/ 沒有帶 hidden_until: \"task-refresh\" 的任務");
       for (const e of reveals) {
         const found = allIssues.find((i) => i.number === e.number);
-        if (found) need(found.hidden_until !== undefined, `seed/${rel} 的 reveal #${e.number} 套用前就在清單（seed/issues.json 那一筆沒有 hidden_until）`);
+        if (found) need(found.hidden_until !== undefined, `seed/${rel} 的 reveal #${e.number} 套用前就在清單（seed/issues/ 那一筆沒有 hidden_until）`);
       }
       const visibleAfter = new Set([
         ...issues.map((i) => i.number),
@@ -945,7 +945,7 @@ need(existsSync(tracesDir), "seed/traces/ 不存在");
     const deployed = (i.timeline ?? []).some((e) => e.type === "commented" && e.actor === "seed-owner" && /fac-ship/.test(e.body ?? ""));
     return merged && ranShip && deployed;
   });
-  need(ok, "沒有一筆走過上線（有已合併的 PR、上線輪列與部署留言）的任務（seed/issues.json、seed/pulls.json、seed/run-logs/）");
+  need(ok, "沒有一筆走過上線（有已合併的 PR、上線輪列與部署留言）的任務（seed/issues/、seed/pulls/、seed/run-logs/）");
 }
 
 // station-run-hold 1.2（specs/station-run-hold design 6.3）：hold-fast 變化檔套用後，
@@ -2081,8 +2081,8 @@ const taskRunRecordCases = [];
     need(ok, `執行紀錄的初始資料沒有「${name}」這一種`);
     if (ok) taskRunRecordCases.push(name);
   }
-  // 正在跑的任務要對得到 seed/issues.json 的任務。
-  for (const [k] of runningTasks) need(allIssues.some((i) => String(i.number) === k), `seed/run-logs/index.json 的 #${k} 對不到 seed/issues.json 的任務`);
+  // 正在跑的任務要對得到 seed/issues/ 的任務。
+  for (const [k] of runningTasks) need(allIssues.some((i) => String(i.number) === k), `seed/run-logs/index.json 的 #${k} 對不到 seed/issues/ 的任務`);
 
   // contract.json：一條 from 是 specs/task-run-record/ 的情境、容許清單三個 selector、allowance_why 十四項、up_command 與 address 不動。
   const cfile = join(root, ".factory", "contract.json");
@@ -2103,7 +2103,7 @@ for (const x of [...allIssues, ...pulls]) {
 }
 
 // waiting-reason-line 3.1（specs/waiting-reason-line design 6.3）：派工等待檔涵蓋每一種代號與五種極端情況。
-// 每一筆都要對到 seed/issues.json 裡開著的任務。
+// 每一筆都要對到 seed/issues/ 裡開著的任務。
 const waitingCases = [];
 {
   const WAITING_CODES = ["slots-full", "ci-running", "mergeable-pending", "merged", "main-checkout-busy", "worker-failed", "pr-missing", "held"];
@@ -2125,7 +2125,7 @@ const waitingCases = [];
   const queuedPulls = new Set((readOptional("merge-queue.json").entries ?? []).map((e) => e.pull));
   const isMergingNum = (n) => pulls.some((p) => p.branch === `task/${n}` && p.state === "open" && queuedPulls.has(p.number));
   for (const r of recs) {
-    need(openByNum.has(r?.number), `seed/dispatch-waiting.json 的 #${r?.number} 不在 seed/issues.json 開著的任務裡`);
+    need(openByNum.has(r?.number), `seed/dispatch-waiting.json 的 #${r?.number} 不在 seed/issues/ 開著的任務裡`);
     need(
       ["number", "code", "reason", "at"].every((k) => r?.[k] !== undefined) && typeof r.human === "boolean" && "label" in r,
       `seed/dispatch-waiting.json 的 #${r?.number} 缺欄位（要有 number、label、code、human、reason、at）`,
@@ -2159,7 +2159,7 @@ const fullHistoryCases = [];
     const n = Number(f.slice(0, -5));
     const issue = allIssues.find((i) => i.number === n && i.hidden_until === undefined);
     if (issue === undefined) {
-      need(false, `seed/timeline/${f} 的任務 #${n} 不在 seed/issues.json 裡`);
+      need(false, `seed/timeline/${f} 的任務 #${n} 不在 seed/issues/ 裡`);
       continue;
     }
     let events;
@@ -2256,7 +2256,7 @@ const reviewStepperCases = [];
     ],
   ];
   for (const [name, ok] of cases) {
-    need(ok, `審查站中欄的初始資料沒有「${name}」這一種（seed/issues.json、seed/pulls.json）`);
+    need(ok, `審查站中欄的初始資料沒有「${name}」這一種（seed/issues/、seed/pulls/）`);
     if (ok) reviewStepperCases.push(name);
   }
 }
@@ -2289,7 +2289,7 @@ const verifyStepperCases = [];
     ],
   ];
   for (const [name, ok] of cases) {
-    need(ok, `驗證站中欄的初始資料沒有「${name}」這一種（seed/issues.json、seed/pulls.json）`);
+    need(ok, `驗證站中欄的初始資料沒有「${name}」這一種（seed/issues/、seed/pulls/）`);
     if (ok) verifyStepperCases.push(name);
   }
 }

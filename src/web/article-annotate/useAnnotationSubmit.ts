@@ -5,9 +5,22 @@ import { useCallback, useSyncExternalStore } from "react";
 import { openMediaSource } from "../media-annotate/openSource.ts";
 import { buildUploads, defaultUploadDeps, type UploadDeps, type UploadImage } from "../media-annotate/uploads.ts";
 import { withAnnotations } from "./format.ts";
-import { anyWriting, clearDraft, type DraftScope, draftKey, readDraft, subscribe } from "./store.ts";
+import {
+  anyWriting,
+  clearDraft,
+  type DraftScope,
+  draftKey,
+  readDraft,
+  snapshotDrafts,
+  type StoredAnnotation,
+  subscribe,
+  writeDraft,
+} from "./store.ts";
 import { type SubmitState, submitState } from "./submit.ts";
 import type { Annotation } from "./types.ts";
+
+/** 鍵是文件的草稿鍵 */
+export type AnnotationSnapshot = Record<string, StoredAnnotation[]>;
 
 export interface AnnotationSubmit {
   count: number;
@@ -19,6 +32,10 @@ export interface AnnotationSubmit {
   state: (built: string) => SubmitState;
   /** 送出成功：清掉這一處涵蓋的所有草稿 */
   clear: () => void;
+  /** 清空這一處的標註，回傳清空之前的草稿（給 restore） */
+  clearAll: () => AnnotationSnapshot;
+  /** 把 clearAll 回傳的草稿寫回去 */
+  restore: (snapshot: AnnotationSnapshot) => void;
   /** 送出前：有證據標註就先畫標示圖，帶 images。畫不出來回原因，不送。 */
   prepare: (text: string, issue: number, deps?: UploadDeps) => Promise<Prepared>;
 }
@@ -53,5 +70,15 @@ export function useAnnotationSubmit(scope: DraftScope, docs: string[]): Annotati
       extra: { images: up.images, images_dir: up.imagesDir },
     };
   };
-  return { count, drafting, build, state, clear, prepare };
+  // 清空：先讀出每個鍵的草稿，再清掉。回傳的 snapshot 給 restore 用。只動草稿，不打請求。
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const clearAll = useCallback((): AnnotationSnapshot => {
+    const snapshot = snapshotDrafts(keys);
+    keys.forEach((k) => clearDraft(k));
+    return snapshot;
+  }, [joined]);
+  const restore = useCallback((snapshot: AnnotationSnapshot): void => {
+    for (const [k, list] of Object.entries(snapshot)) writeDraft(k, list);
+  }, []);
+  return { count, drafting, build, state, clear, clearAll, restore, prepare };
 }

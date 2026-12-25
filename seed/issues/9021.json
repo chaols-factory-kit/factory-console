@@ -1,0 +1,21 @@
+{
+  "number": 9021,
+  "title": "範例：B1：D1 的子任務",
+  "body": "合成資料。有父任務 #9020，標題不是「第 K 塊：」，更新日誌不放。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-10-01T09:30:00Z",
+  "closed_at": "2026-10-16T10:00:00Z",
+  "relations": {
+    "parent": 9020
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-10-16T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "number": 703,
+  "title": "範例：三層的最上面，主任務",
+  "body": "合成資料。card-family-highlight：#721 的主任務。",
+  "state": "open",
+  "labels": [
+    "fac-triage",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-06T10:00:00Z",
+  "relations": {
+    "sub_issues": [
+      721
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-06T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

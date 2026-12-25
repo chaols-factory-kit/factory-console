@@ -1,0 +1,31 @@
+{
+  "number": 9702,
+  "title": "範例：實作站剛起來，還沒有動作",
+  "body": "合成資料。task-run-log：跑著的一輪，還沒有任何動作。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T09:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T09:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

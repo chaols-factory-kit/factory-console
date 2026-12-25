@@ -1,0 +1,55 @@
+{
+  "number": 401,
+  "title": "範例：審查那一格是停、風險說明乾淨、還沒看過",
+  "body": "合成資料。factory-settings：整座工廠的審查那一格是停（舊 autopilot 對到工程師套餐）而且沒有 fac-gate-reviewed，算進待決定。",
+  "state": "open",
+  "labels": [
+    "fac-review-clean",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T07:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T07:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T08:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-04T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T09:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

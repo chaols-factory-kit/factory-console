@@ -137,7 +137,7 @@ const traceDoc = (spans) => ({
   ],
 });
 
-// 任務 #601 到 #612 的關閉時間（seed/issues.json 裡寫同一組）。
+// 任務 #601 到 #612 的關閉時間（seed/issues/ 裡寫同一組）。
 export const CLOSED = {
   601: "2026-11-28T15:00:00Z",
   602: "2026-11-29T10:00:00Z",

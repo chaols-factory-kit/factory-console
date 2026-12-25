@@ -1,0 +1,37 @@
+{
+  "number": 9111,
+  "title": "範例：分辨站等你選，而且有選項",
+  "body": "合成資料。分辨那一步：等你選，留言帶「要廠主決定」與 A、B 兩個選項和推薦。",
+  "state": "open",
+  "labels": [
+    "fac-needs-decision",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-15T10:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-15T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-decision",
+      "at": "2026-12-15T10:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-15T10:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "## 要廠主決定\n\n這一筆想在首頁加匯出功能，但內文沒寫匯出什麼格式。\n\n### 選項\n\n| 代號 | 做法 | 選了會怎樣 |\n|---|---|---|\n| A | 只匯出 CSV | 簡單，Excel 打得開 |\n| B | 匯出 CSV 與 PDF | 多一種格式，要多做版面 |\n\n推薦：A。先做最常用的一種。",
+      "at": "2026-12-15T10:31:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

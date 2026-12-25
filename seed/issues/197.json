@@ -1,0 +1,18 @@
+{
+  "number": 197,
+  "title": "範例：只有這一筆的脈絡",
+  "body": "合成資料。已完成頁：沒有關係，也沒有人衍生自它。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-copy"
+  ],
+  "created_at": "2026-03-22T09:00:00Z",
+  "closed_at": "2026-03-23T09:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-03-23T09:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
