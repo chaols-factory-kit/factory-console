@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>決定完，接下一筆</title><style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 Inter,"Noto Sans CJK TC","Noto Sans TC",sans-serif;background:#f1f3f5;color:#1a1b1e}
+.page{padding:24px;max-width:1500px;margin:auto}h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 2px}.n{color:#5c636b;font-size:13px;margin:0 0 10px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#e9ecef;border-radius:8px;padding:10px 14px;margin:14px 0 20px}
+.g{max-width:760px}
+.f{position:relative;height:430px;background:#fff;border:1px solid #ced4da;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.h{padding:12px 20px;border-bottom:1px solid #e3e6ea;font-weight:700}.h small{display:block;font-weight:400;color:#5c636b}
+.t{flex:1;overflow:auto;padding:14px 20px}.t p{margin:0 0 12px}
+.bar{border-top:1px solid #dee2e6;padding:12px 20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:69px}
+button{font:600 14px inherit;font-family:inherit;border-radius:8px;height:44px;min-width:9em;padding:0 16px;border:1px solid #ced4da;background:#fff;color:#1a1b1e;cursor:pointer}
+button.p{background:#7048e8;border-color:#7048e8;color:#fff}button.s{background:#dcf5e2;color:#237b3a;border-color:#b7e4c2}button:disabled{cursor:default}button.o{opacity:.45}
+button.x{border:0;background:none;min-width:0;padding:0 10px;color:#5c636b}
+.done{color:#237b3a;font-weight:700;white-space:nowrap}.nx{flex:1;min-width:240px;font-size:13px;line-height:1.4}.nx b,.nx span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nx span{color:#5c636b}.nx{overflow:hidden}
+.ph{max-width:360px;height:520px;border-radius:22px}.w{margin-top:32px}
+</style><div class="page"><h1>決定完，接下一筆</h1><p class="n">每一格都可以按「核准」。任務編號與標題是真的，內文是假的。</p>
+<div class="ctl"><b>情境</b><label><input type="radio" name="q" value="many" checked> 還有別的要決定</label><label><input type="radio" name="q" value="last"> 這是最後一筆</label><button id="re">從頭來</button></div>
+<div class="g" id="g"></div><div class="w"><h2>手機版</h2><p class="n">同一條，下一筆自己一行。</p><div id="ph"></div></div></div>
+<script>
+const Q=[["2758","task-run-log-2 子任務 4：動作清單","審查","看過了"],["2690","article-lightbox 子任務 5：B5 各處接上","驗證","合併 PR"],["2779","return-bar 子任務 5：初始資料與情境","驗證","合併 PR"],["2749","triage-tags 子任務 1：預覽情境","驗證","合併 PR"]];
+const FIRST=["2774","驗證、審查、規格的退回：按鈕列貼底","規格","核准"];
+const V={A:["電腦版","不蓋內文，不會自己消失。要留就不用理它，或按「留在這裡」收掉。"]};
+const last=()=>document.querySelector("[name=q]:checked").value==="last";
+function make(v,el,phone){let i=-1,st="idle",tm;const list=()=>last()?[]:Q;
+ const cur=()=>i<0?FIRST:list()[i];const nxt=()=>list()[i+1];
+ const nx=()=>`<div class="nx"><b>#${nxt()[0]} ${nxt()[1]}</b><span>${nxt()[2]}，還有 ${list().length-i-1} 筆等你決定</span></div>`;
+ const go=()=>{clearTimeout(tm);i++;st="idle";draw()};const stay=()=>{st="stay";draw()};
+ function draw(){const c=cur(),n=nxt();let bar="",over="";
+  if(st==="idle")bar=`<button class="p" data-a="send">${c[3]}</button><button>退回</button>`;
+  if(st==="sent")bar=`<button class="s" disabled>✓ 已送出</button><button class="o" disabled>退回</button>`;
+  const stayBar=`<span class="n" style="margin:0">（這一筆往下走了，按鈕列照現在換成下一站的樣子）</span>`;
+  if(st==="stay")bar=stayBar;
+  if(st==="ok"){const dn=`<span class="done">✓ 已${c[3]==="核准"?"核准":c[3]==="看過了"?"看過":"送進合併佇列"}</span>`;
+   bar=n?dn+nx()+`<button class="p" data-a="go">決定下一筆</button><button class="x" data-a="stay">留在這裡</button>`:dn+`<span>都決定完了</span>`;
+}
+  el.innerHTML=`<div class="f ${phone?"ph":""}"><div class="h"><small>${c[2]}</small>#${c[0]} ${c[1]}</div><div class="t">${"<p>這裡是要你看的內文。決定完可能還想回頭再看一眼。</p>".repeat(9)}</div><div class="bar">${bar}</div>${over}</div>`;
+  el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>({send(){st="sent";draw();tm=setTimeout(()=>{st="ok";draw()},700)},go,stay})[b.dataset.a]())}
+ draw();return()=>{clearTimeout(tm);i=-1;st="idle";draw()}}
+const R=[];for(const v in V){const s=document.createElement("section");s.id="v"+v;s.innerHTML=`<h2>${V[v][0]}</h2><p class="n">${V[v][1]}</p><div></div>`;g.append(s);R.push(make(v,s.lastChild))}R.push(make("A",ph,true));
+re.onclick=()=>R.forEach(f=>f());document.querySelectorAll("[name=q]").forEach(r=>r.onchange=()=>R.forEach(f=>f()));
+</script></html>
