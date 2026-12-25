@@ -568,6 +568,13 @@ button.ul-thumb:hover {
   min-width: 0;
   min-height: 0;
 }
+/* 只有一項（hideSingle）：不畫切換鈕與側欄，格線也不留它們的位置 */
+.ul-lb.one {
+  grid-template: 56px minmax(0, 1fr) / minmax(0, 1fr);
+}
+.ul-st.one {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
 .ul-st > button {
   font-size: 30px;
   color: #ced4da;

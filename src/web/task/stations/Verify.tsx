@@ -86,7 +86,7 @@ function stepSpec(
                   doc={verifyDoc(pull.number)}
                   markdown={round.evidence.body}
                   scope={verifyScope(task.number)}
-                  textProps={{ pull: pull.number, shortPaths: true }}
+                  textProps={{ pull: pull.number, shortPaths: true, ...(annotateOf(task) === undefined ? {} : { annotate: { task: task.number } }) }}
                   mobile={mobile}
                 />
               ) : (

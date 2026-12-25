@@ -1,0 +1,74 @@
+{
+  "number": 9780,
+  "title": "範例：文章裡的圖，帶 fac-evidence",
+  "body": "合成資料。article-lightbox：證據文章有三張圖，任務帶 fac-evidence。",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature",
+    "fac-gate-engineer"
+  ],
+  "created_at": "2025-12-24T07:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2025-12-24T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2025-12-24T07:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2025-12-24T07:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2025-12-24T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2025-12-24T08:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2025-12-24T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2025-12-24T08:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "審查站已經看過，沒有要標的點。",
+      "at": "2025-12-24T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2025-12-24T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-review-clean",
+      "at": "2025-12-24T10:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

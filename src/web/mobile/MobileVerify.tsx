@@ -103,7 +103,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
             ) : (
               <div className="m-verify-evidence">
                 {annotate !== undefined ? <VerifyThumbs number={pull.number} annotate={annotate} /> : <EvidenceFiles number={pull.number} />}
-                <AnnotatableText doc={verifyDoc(pull.number)} markdown={pull.evidence.body} scope={verifyScope(task.number)} textProps={{ pull: pull.number }} mobile />
+                <AnnotatableText doc={verifyDoc(pull.number)} markdown={pull.evidence.body} scope={verifyScope(task.number)} textProps={{ pull: pull.number, ...(annotate === undefined ? {} : { annotate }) }} mobile />
               </div>
             )}
             <details className="m-verify-risk">

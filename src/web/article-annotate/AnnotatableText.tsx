@@ -6,6 +6,7 @@
 import { type ComponentProps, type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@mantine/core";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { ArticleMediaScope } from "../article-lightbox/ArticleMedia.tsx";
 import { Text } from "../Text.tsx";
 import { AnnotateBar, useKeyboardInset } from "./AnnotateBar.tsx";
 import { AnnotationCard } from "./AnnotationCard.tsx";
@@ -17,7 +18,7 @@ import { draftKey, setWriting } from "./store.ts";
 import { useAnnotations } from "./useAnnotations.ts";
 import { useSentenceMode } from "./useSentenceMode.ts";
 
-type TextProps = Pick<ComponentProps<typeof Text>, "pull" | "spec" | "shortPaths" | "taskLinks">;
+type TextProps = Pick<ComponentProps<typeof Text>, "pull" | "spec" | "shortPaths" | "taskLinks" | "annotate">;
 
 /**
  * 文章分段畫時用（待補充與待裁決：文字段之間夾著選項）。
@@ -278,6 +279,7 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
   return (
     <div className="annotate-host" ref={host}>
       <div ref={root} className="annotate-root">
+        <ArticleMediaScope {...(textProps?.annotate === undefined ? {} : { annotate: textProps.annotate })}>
         {parts === undefined ? (
           <Text {...textProps} lineMarks>
             {markdown}
@@ -295,6 +297,7 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
             ),
           )
         )}
+        </ArticleMediaScope>
       </div>
       {mobile && sentence.active && !open && <AnnotateBar onAdd={beginSentences} onCancel={sentence.clear} />}
       {pickable && !pending && (

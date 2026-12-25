@@ -58,6 +58,16 @@ describe("hideSingle", () => {
     await mount(lb([img("a.png")], { hideSingle: true }));
     expect(hasChrome()).toEqual([false, false, false, false]);
   });
+  it("為真且一項：格線不留切換鈕與側欄的位置（帶 one 類別）", async () => {
+    await mount(lb([img("a.png")], { hideSingle: true }));
+    expect(dlg().classList.contains("one")).toBe(true);
+    expect(dlg().querySelector(".ul-st")!.classList.contains("one")).toBe(true);
+  });
+  it("為真且兩項：沒有 one 類別", async () => {
+    await mount(lb([img("a.png"), img("b.png")], { hideSingle: true }));
+    expect(dlg().classList.contains("one")).toBe(false);
+    expect(dlg().querySelector(".ul-st")!.classList.contains("one")).toBe(false);
+  });
   it("為真且兩項：都有", async () => {
     await mount(lb([img("a.png"), img("b.png")], { hideSingle: true }));
     expect(hasChrome()).toEqual([true, true, true, true]);

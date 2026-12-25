@@ -428,7 +428,9 @@ describe("seed-verify", () => {
   // #9120 是 task-stepper-spec 補的：規格框的需求被退回一次，現在在規格關卡等核准。
   // #9711–#9720 是 task-queued-step 補的：做完的一輪等了多久、在等別的任務、在等子任務的母任務、沒有編號的原因、跑過又在等。
   const ADDED_QUEUED_STEP = [9711, 9712, 9713, 9714, 9715, 9716, 9717, 9718, 9719, 9720];
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9780、#9781 是 article-lightbox 補的：文章裡有圖的證據。一個停在驗證關卡，一個停在審查關卡。
+  const ADDED_LIGHTBOX = [9780, 9781];
+  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_LIGHTBOX, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -832,7 +834,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, ...ADDED_LIGHTBOX, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [

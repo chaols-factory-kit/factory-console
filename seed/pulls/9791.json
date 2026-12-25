@@ -1,0 +1,18 @@
+{
+  "number": 9791,
+  "title": "範例：文章裡的圖，帶證據的任務",
+  "body": "對應任務 #9780",
+  "branch": "task/9780",
+  "state": "open",
+  "head_sha": "a1b2c3d000000000000000000000000000009780",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 證據 — a1b2c3d\n\n第一段：列表的畫面。\n\n![列表 A](shots/list-a.png)\n\n第二段：換成另一個排序。\n\n![列表 B](shots/list-b.png)\n\n第三段：按下去之後。\n\n![單張截圖](shots/s1.png)\n\n三張圖都在這一篇裡，順序照原文。",
+      "at": "2025-12-24T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}
