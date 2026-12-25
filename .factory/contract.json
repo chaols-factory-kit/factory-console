@@ -30,7 +30,7 @@
       {"name": "待派工：讀不到原因（代號不認得）", "how": "seed 模式，開 #/task/9719/implement。排隊中，派工等待檔的代號不在表上，這一步叫「待派工」，只寫步驟名稱，不猜原因", "from": "specs/task-queued-step/"},
       {"name": "待派工：跑過又在等", "how": "seed 模式，開 #/task/9720/implement。第一輪跑完、沒有 PR，現在又在等派工，「執行紀錄」之後還有一步目前的「待派工」", "from": "specs/task-queued-step/"},
       {"name": "stepper 2：驗證站停在看證據後合併", "how": "seed 模式，開 #/task/9132/verify。任務帶 fac-evidence，PR #9824 有證據留言；證據那一步展開，等廠主按合併", "from": "specs/task-stepper-2/"},
-      {"name": "按鈕列貼底：長內文的驗證頁", "how": "seed 模式，開 #/task/9726/verify。任務帶 fac-evidence，PR #9825 有風險說明與證據，內文與風險說明都很長，高度超過一個畫面。平常看一次，捲到中間看按鈕列貼底、蓋在字上，再捲到底，最後一段（「看到這一行，表示已經捲到內文的最底」）完整露出來，「合併 PR #9825」按得到", "from": "specs/return-bar/"},
+      {"name": "按鈕列貼底：長內文的驗證頁", "how": "seed 模式，開 #/task/9726/verify。任務帶 fac-evidence，PR #9825 的證據文章很長，驗證頁高度超過一個畫面（1280x720 要捲）。平常看一次，捲到中間看字從按鈕列後面經過，再捲到底，最後一句（「看到這一行，表示已經捲到證據的最底」）沒有被按鈕列蓋住，「合併 PR #9825」按得到", "from": "specs/return-bar/"},
       {"name": "文章裡的圖：多張／一張／讀不到", "how": "seed 模式，驗證站的證據文章：多張的在 PR #9531（三張圖、一支影片、一張流程圖、一張讀不到的圖），一張的在 PR #9533，含讀不到的圖的在 PR #9532。點圖開光箱，按「放大」、前後切換、縮放流程圖；深色與淺色、390 寬各看一次", "from": "specs/article-lightbox/"},
       {"name": "展示版", "how": "seed 模式，開 http://127.0.0.1:4870/showcase/（網址要有結尾的斜線）。純靜態檔，資料讀的是用 seed 產的樣本快照（up_command 建好放進 dist/showcase），server 只在 seed 模式送這個路徑。看頂端列的快照時間，以及產線地圖、站的抽屜、任務頁、動作紀錄頁都沒有動作控制項", "from": "specs/showcase-snapshot/"},
       {"name": "用在哪裡：更新中", "how": "seed 模式，用量頁網址加 ?seed-where=slow，按「24 小時」或「全部」，那一區在新數字回來之前寫「更新中」，約 3 秒後消失", "from": "specs/usage-updating-ready/"},
