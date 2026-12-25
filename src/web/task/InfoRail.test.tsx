@@ -160,8 +160,7 @@ describe("InfoRail 區塊標題", () => {
     for (const b of Array.from(blocks)) {
       expect(b.querySelectorAll("h3.info-title").length).toBe(1);
       expect(b.querySelector('h3.info-title [aria-label="說明"]')).toBeNull();
-      // 區塊層級沒有問號；問號只在「這筆任務」的列上。
-      if (b.getAttribute("data-info") !== "task") expect(b.querySelector('[aria-label="說明"]')).toBeNull();
+      expect(b.querySelector('[aria-label="說明"]')).toBeNull();
     }
   });
 });
@@ -220,32 +219,69 @@ describe("InfoRail 五區", () => {
     expect(row(host, "sha")).toBeNull();
   });
 
-  it("commit 那一列沒有問號；其他五列各有一個", async () => {
+  const trigger = (host: HTMLElement, k: string): HTMLButtonElement | null => row(host, k)?.querySelector<HTMLButtonElement>("button.tag-trigger") ?? null;
+
+  it("沒有問號；五個標籤各有一個按鈕，commit 與中欄沒有", async () => {
     const { host } = await mount(makeTask(), okRelation());
-    expect(row(host, "sha")!.querySelector('[aria-label="說明"]')).toBeNull();
-    for (const k of ["sev", "kind", "who", "pr", "ci"]) expect(row(host, k)!.querySelectorAll('[aria-label="說明"]'), k).toHaveLength(1);
+    expect(host.querySelector('[aria-label="說明"]')).toBeNull();
+    for (const k of ["sev", "kind", "who", "pr", "ci"]) expect(row(host, k)!.querySelectorAll("button.tag-trigger"), k).toHaveLength(1);
+    expect(row(host, "sha")!.querySelector("button")).toBeNull();
+    expect(section(host, "decisions").querySelector(".tag-trigger")).toBeNull();
   });
 
-  it("問號：點開、再點收起、點另一個收起前一個；說明框在該列裡面，現在的值有標", async () => {
+  it("點標籤開視窗、再點關、點另一個關掉前一個；現在的值有標", async () => {
     const { host } = await mount(makeTask(), okRelation());
-    const q = (k: string): HTMLButtonElement => row(host, k)!.querySelector<HTMLButtonElement>('[aria-label="說明"]')!;
-    expect(host.querySelector(".rail-pop")).toBeNull();
-    await act(async () => q("sev").click());
-    expect(row(host, "sev")!.querySelector(".rail-pop")).not.toBeNull();
+    expect(host.querySelector(".tag-help-pop")).toBeNull();
+    await act(async () => trigger(host, "sev")!.click());
+    expect(row(host, "sev")!.querySelector(".tag-help-pop")).not.toBeNull();
     expect(row(host, "sev")!.querySelector('[data-now="true"]')!.textContent).toContain("留意");
-    await act(async () => q("kind").click());
-    expect(host.querySelectorAll(".rail-pop")).toHaveLength(1);
-    expect(row(host, "sev")!.querySelector(".rail-pop")).toBeNull();
-    expect(row(host, "kind")!.querySelector(".rail-pop")).not.toBeNull();
-    await act(async () => q("kind").click());
-    expect(host.querySelector(".rail-pop")).toBeNull();
+    await act(async () => trigger(host, "kind")!.click());
+    expect(host.querySelectorAll(".tag-help-pop")).toHaveLength(1);
+    expect(row(host, "sev")!.querySelector(".tag-help-pop")).toBeNull();
+    expect(row(host, "kind")!.querySelector(".tag-help-pop")).not.toBeNull();
+    await act(async () => trigger(host, "kind")!.click());
+    expect(host.querySelector(".tag-help-pop")).toBeNull();
   });
 
-  it("渲染並點開五個問號：fetch 0 次（執行紀錄清單除外）", async () => {
+  it("PR 編號是連結，不在按鈕裡；沒有 PR 時那一列沒有按鈕", async () => {
+    const { host } = await mount(makeTask(), okRelation(), undefined, undefined, "o/r");
+    expect(row(host, "pr")!.querySelector("a")!.closest("button")).toBeNull();
+    expect(trigger(host, "pr")!.textContent).toContain("開著");
+    expect(trigger(host, "pr")!.textContent).not.toContain("#9");
+    await rerenderOf(host, makeTask({ pulls: [] }));
+    expect(trigger(host, "pr")).toBeNull();
+    expect(rowText(host, "pr")).toContain("還沒有");
+  });
+
+  it("沒分級、沒分類：標籤也有按鈕，現在的值一項都不標", async () => {
+    const { host } = await mount(makeTask({ severity: { level: null, labels: [], conflict: false }, kind_labels: [] }), okRelation());
+    for (const k of ["sev", "kind"]) {
+      expect(trigger(host, k), k).not.toBeNull();
+      await act(async () => trigger(host, k)!.click());
+      expect(row(host, k)!.querySelector(".tag-help-pop"), k).not.toBeNull();
+      expect(row(host, k)!.querySelector('[data-now="true"]'), k).toBeNull();
+    }
+    expect(trigger(host, "kind")!.textContent).toContain("還沒分類");
+  });
+
+  it("類型有多個標籤時共用一個按鈕", async () => {
+    const { host } = await mount(makeTask({ kind_labels: ["fac-kind-feature", "fac-kind-bug"] }), okRelation());
+    expect(row(host, "kind")!.querySelectorAll("button.tag-trigger")).toHaveLength(1);
+    expect(trigger(host, "kind")!.querySelectorAll("[data-tag='kind']").length).toBeGreaterThan(1);
+  });
+
+  it("誰處理：停下原因在按鈕外面", async () => {
+    const t = makeTask({ status_labels: ["fac-ready"], pulls: [], waiting_note: { code: "worker-failed", reason: "x" } });
+    const { host } = await mount(t, okRelation());
+    expect(trigger(host, "who")!.textContent).not.toContain("工人失敗");
+    expect(rowText(host, "who")).toContain("工人失敗");
+  });
+
+  it("渲染並點開五個標籤：fetch 0 次", async () => {
     const { host } = await mount(makeTask(), okRelation());
     const before = urls.length;
     for (const k of ["sev", "kind", "who", "pr", "ci"]) {
-      await act(async () => row(host, k)!.querySelector<HTMLButtonElement>('[aria-label="說明"]')!.click());
+      await act(async () => trigger(host, k)!.click());
     }
     expect(urls.length).toBe(before);
   });
