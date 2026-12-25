@@ -153,6 +153,7 @@ export function toTask(
     decisions: deriveTaskDecisions(timeline, matched),
     ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(waitingNote ? { waiting_note: waitingNote } : {}),
+    ...(line.account === null ? { account_unknown: true as const } : {}),
     ...(issue.closed_at ? { closed_at: issue.closed_at } : {}),
   };
 }

@@ -52,6 +52,24 @@ describe("GET /api/poll（A 輪詢讀取 1.4）", () => {
     expect(body.gaps).toEqual([]);
   });
 
+  it("帳號是 null：輪詢送出的開著的任務帶 account_unknown", async () => {
+    const app = createApp({
+      port: PORT,
+      repo: "a/b",
+      source: "seed",
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      now: () => NOW,
+      seedDir,
+      reader: createSeedSource(seedDir),
+      line: { ...line(), account: null },
+    });
+    const body = (await (await get(app as ReturnType<typeof make>, "/api/poll")).json()) as PollResponse;
+    const open = body.tasks.filter((t) => t.state === "open");
+    expect(open.length).toBeGreaterThan(0);
+    expect(open.every((t) => t.account_unknown === true)).toBe(true);
+  });
+
   it("tasks 與同一份資料的 /api/tasks 一致（place 也是）", async () => {
     const app = make(createSeedSource(seedDir));
     const poll = (await (await get(app, "/api/poll")).json()) as PollResponse;
