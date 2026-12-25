@@ -5,7 +5,7 @@ import { useSend } from "../actions/common.tsx";
 import { useStepBackBody } from "../actions/useStepBackBody.ts";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
-import { stepBackOf } from "./gateRules.ts";
+import { returnTargetOf } from "../actions/StepBack.tsx";
 
 function whyNot(task: Task): string {
   if (task.state !== "open") return "這筆已關掉，不能退回。";
@@ -27,7 +27,7 @@ export function MobileStepBack({
 }): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
-  const target = stepBackOf(task);
+  const target = returnTargetOf(task);
   const sb = useStepBackBody(task, target?.from ?? null);
   const refresh = useRefreshTask();
   const { stateOf, send } = useSend(
