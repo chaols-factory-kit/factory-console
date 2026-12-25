@@ -6277,3 +6277,11 @@ svg.tabler-icon {
   border-color: var(--sev-sub);
   color: var(--sev-sub);
 }
+.route-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  margin-bottom: 8px;
+}
