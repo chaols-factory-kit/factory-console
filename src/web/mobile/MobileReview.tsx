@@ -167,11 +167,14 @@ export function MobileReview({
   repo,
   settings,
   parent,
+  parentGate = "known",
 }: {
   task: Task;
   repo: string;
   settings: GateSettings | null;
   parent: Pick<Task, "gate_labels"> | null;
+  // 主任務讀到了沒。不是 known 就不算關卡設定，不畫「看過了」。
+  parentGate?: "known" | "loading" | "failed";
 }): ReactNode {
   // 載入時的狀態標籤。之後 App 重讀換了 task，拿現在的跟它比。
   const [loaded] = useState(() => [...task.status_labels]);
@@ -196,7 +199,10 @@ export function MobileReview({
   const headChanged = off && pulls.some((p) => diff.pulls[p.number]?.headChanged === true);
   const anyStale = stale || headChanged;
   const [seenHint, setSeenHint] = useState<string | null>(null);
-  const canMark = needsReviewed(task, settings, parent) && pulls.length > 0 && pulls.every((p) => p.risk_note !== null);
+  const hasNotes = pulls.length > 0 && pulls.every((p) => p.risk_note !== null);
+  const canMark = parentGate === "known" && needsReviewed(task, settings, parent) && hasNotes;
+  // 還不知道主任務：不知道要不要「看過了」，寫明而不是不吭聲。
+  const unknownGate = parentGate !== "known" && settings !== null && settings.status === "ok" && hasNotes;
   const notReady = off && !diff.ready;
   const waitText = !notReady
     ? null
@@ -212,6 +218,11 @@ export function MobileReview({
     <div className="m-review">
       <MobileGateHead task={task} pull={pulls[0] ?? null} repo={repo} />
       {pulls.length === 0 ? <p>沒有開著的 PR</p> : null}
+      {unknownGate ? (
+        <p data-part="review-parent-unknown" data-unknown={parentGate}>
+          {parentGate === "loading" ? "讀取中" : "讀不到主任務的資料"}
+        </p>
+      ) : null}
       {canMark ? (
         reviewed ? (
           <p role="status">已標記看過了。</p>

@@ -14,6 +14,7 @@ import { Ship } from "../task/stations/Ship.tsx";
 import { TriageScene as Triage } from "../task/stations/TriageScene.tsx";
 import type { HeldDetail } from "../task/stations/usePullDetail.ts";
 import { Verify } from "../task/stations/Verify.tsx";
+import { parentGateOf } from "../task/parentGate.ts";
 import { MARK, STATUS_NAME, stepLabel } from "../task/StepRail.tsx";
 import { ReadingScope } from "../task/ReadingScope.tsx";
 import { ReadingToc, TOC_STEPS } from "../task/ReadingToc.tsx";
@@ -127,8 +128,17 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
     let body: ReactNode = null;
     if (station === "triage") body = <Triage task={task} />;
     else if (station === "implement") body = <ImplementWithRuns task={task} repo={repo} detailCache={detailCache} />;
-    else if (station === "review") body = <Review task={task} repo={repo} />;
-    else if (station === "verify") body = <Verify task={task} repo={repo} />;
+    else if (station === "review" || station === "verify") {
+      // 主任務讀到了沒：不是已知就不算關卡設定（specs/gate-parent-loading/design.md 6 的 B4）。
+      const pg = parentGateOf(task.number, relations, relation, tasks);
+      const parent = pg.state === "known" ? pg.parent : null;
+      body =
+        station === "review" ? (
+          <Review task={task} repo={repo} parent={parent} parentGate={pg.state} />
+        ) : (
+          <Verify task={task} repo={repo} parent={parent} parentGate={pg.state} />
+        );
+    }
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
     else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;
     // 各站元件自己放全文，這裡不再放留言區。

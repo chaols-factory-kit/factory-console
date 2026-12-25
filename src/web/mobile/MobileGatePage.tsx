@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import type { ParentGate } from "../task/parentGate.ts";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileReview } from "./MobileReview.tsx";
 import { MobileVerify } from "./MobileVerify.tsx";
@@ -13,6 +14,8 @@ export function gateKindOf(task: Task): GateKind | null {
   if (task.status_labels.includes("fac-evidence")) return "verify";
   return null;
 }
+
+const KNOWN_NONE = (): ParentGate => ({ state: "known", parent: null });
 
 const BACK = (
   <a className="m-back" href="#/m">
@@ -28,15 +31,15 @@ export function MobileGatePage({
   failure,
   number,
   repo = "",
-  parentOf = () => null,
+  parentGateOf = KNOWN_NONE,
 }: {
   kind: GateKind;
   tasks: Task[] | null;
   failure: string | null;
   number: number | null;
   repo?: string;
-  // 主任務。判「看過了」要不要出現時，沿用主任務的模式。
-  parentOf?: (task: Task) => Pick<Task, "gate_labels"> | null;
+  // 主任務讀到了沒。判「看過了」要不要出現時，沿用主任務的模式；還不知道就不畫。
+  parentGateOf?: (task: Task) => ParentGate;
 }): ReactNode {
   const settings = useGateSettingsContext();
   const name = kind === "review" ? "審查" : "驗證";
@@ -78,10 +81,11 @@ export function MobileGatePage({
     );
   }
   if (kind === "review") {
+    const pg = parentGateOf(task);
     return (
       <section aria-label={name}>
         {BACK}
-        <MobileReview key={task.number} task={task} repo={repo} settings={settings} parent={parentOf(task)} />
+        <MobileReview key={task.number} task={task} repo={repo} settings={settings} parent={pg.state === "known" ? pg.parent : null} parentGate={pg.state} />
       </section>
     );
   }

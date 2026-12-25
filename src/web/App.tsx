@@ -26,6 +26,7 @@ import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
 import { ReadyRegistry, ReadyWhen, useIsReady, useReadyWhen } from "./ready/ReadyRegistry.tsx";
 import { parseRoute, type Route } from "./route.ts";
+import { parentGateOf } from "./task/parentGate.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
 import { RelationsNoticeContext } from "./relations/RelationsNoticeContext.ts";
@@ -497,7 +498,7 @@ function AppBody(): ReactNode {
             failure={mobileFailure(load)}
             number={rawRoute.number}
             repo={ready?.info.repo ?? ""}
-            parentOf={handling.parent}
+            parentGateOf={(t) => parentGateOf(t.number, relations, relationOf(relations, t.number), pageTasks)}
           />,
           tasksReg,
         );
