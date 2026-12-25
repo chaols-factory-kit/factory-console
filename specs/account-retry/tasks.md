@@ -13,8 +13,8 @@
   - _Requirements: 1.1, 1.2, 1.5_
   - _Boundary: B1 帳號持有者與再問_
 
-- [ ] 2. B2 任務帶帳號未知旗標
-- [ ] 2.1 `account_unknown`
+- [x] 2. B2 任務帶帳號未知旗標
+- [x] 2.1 `account_unknown`
   - `src/shared/model.ts` 的 `Task` 加 `account_unknown?: true`
   - `src/server/routes/read.ts` 的 `toTask`：`line.account === null` 時加上這個欄位，否則不加。採信規則（`toPullRequest`）一行不動
   - 已關掉任務的瘦版保留這個欄位
