@@ -4,28 +4,45 @@
   "body": "合成資料。task-run-log-2：上線站最後一輪失敗。",
   "state": "open",
   "labels": [
-    "fac-ready",
+    "fac-in-pr",
     "fac-kind-feature"
   ],
-  "created_at": "2026-12-04T10:30:00Z",
+  "created_at": "2026-12-04T09:30:00Z",
   "timeline": [
     {
       "type": "labeled",
       "label": "fac-triage",
-      "at": "2026-12-04T10:30:00Z",
+      "at": "2026-12-04T09:30:00Z",
       "actor": "seed-owner"
     },
     {
       "type": "labeled",
       "label": "fac-ready",
-      "at": "2026-12-04T11:05:00Z",
+      "at": "2026-12-04T09:40:00Z",
       "actor": "seed-owner"
     },
     {
       "type": "unlabeled",
       "label": "fac-triage",
-      "at": "2026-12-04T11:05:02Z",
+      "at": "2026-12-04T09:40:02Z",
       "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T10:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "cross-referenced",
+      "pull_number": 9724,
+      "at": "2026-12-04T10:00:05Z"
     }
   ]
 }

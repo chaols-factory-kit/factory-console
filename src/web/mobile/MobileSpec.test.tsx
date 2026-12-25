@@ -194,6 +194,21 @@ describe("手機規格關卡", () => {
     expect(pad![1]).toContain(`${maxH![1]}vh`);
   });
 
+  it("按鈕列（R8）：平常兩顆沒有原因欄；按退回有原因欄、沒有核准；貼底與 1px 線", async () => {
+    stubFetch(feature(), () => json({ ok: true }));
+    const host = await mount();
+    const bar = host.querySelector('[data-block="return-bar"]') as HTMLElement;
+    const labels = (): string[] => [...bar.querySelectorAll("button")].map((b) => b.textContent ?? "");
+    expect(labels()).toEqual(["核准", "退回"]);
+    expect(bar.querySelector("textarea")).toBeNull();
+    expect(bar.getAttribute("data-sticky")).toBe("bottom");
+    expect(bar.getAttribute("data-rule")).toBe("1px");
+    await click(btn(host, "退回")!);
+    expect(bar.querySelector('textarea[aria-label="退回原因"]')).not.toBeNull();
+    expect(labels()).not.toContain("核准");
+    expect(btn(host, "送出退回")!.disabled).toBe(true);
+  });
+
   it("手機核准列的決定按鈕帶 decide（44px）", async () => {
     stubFetch(feature(), () => json({ ok: true }));
     const host = await mount();

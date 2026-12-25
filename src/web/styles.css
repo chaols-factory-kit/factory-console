@@ -1169,6 +1169,9 @@
   --age-gray-bg: #e5dbff;
   /* 首頁「有資料沒讀到」標示的警告色。不用紅色，紅色留給整個畫面停住的失敗。 */
   --warn: #b35900;
+  /* 執行紀錄：失敗列的紅底，以及疊在它上面的慢與貴的字色（--warn 疊在紅底上只有 4.37）。 */
+  --run-failed-bg: #fff0f0;
+  --warn-on-danger: #9c4c00;
   /* 換框的卡片閃的顏色：底色與外圈。 */
   --flash-bg: #ffe8a3;
   --flash-ring: #e67700;
@@ -1281,6 +1284,8 @@
   --banner-out-main: #ffc9c9;
   --banner-out-sub: #ffa8a8;
   --warn: #d29922;
+  --run-failed-bg: #3b2020;
+  --warn-on-danger: var(--warn);
   --flash-bg: #5c4300;
   --flash-ring: #ffa94d;
   --line-visited: #51cf66;
@@ -2259,6 +2264,7 @@
   grid-template-columns: 4.2em minmax(0, 1fr);
   gap: 4px 8px;
   align-items: center;
+  position: relative;
 }
 .info-facts dt {
   font-size: 13px;
@@ -2311,6 +2317,78 @@
   font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: nowrap;
   color: var(--mantine-color-dimmed);
+}
+/* 右欄標籤按鈕：平常外框透明（不動版面），滑過與鍵盤聚焦才現形。沒有動畫。 */
+.tag-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 1px 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tag-trigger:hover,
+.tag-trigger:focus-visible,
+.tag-trigger[aria-expanded="true"] {
+  border-color: var(--mantine-color-default-border);
+}
+.tag-trigger svg {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+/* 說明視窗：掛在 .info-row 上，左右貼齊列的兩邊，浮在上面，下面的列不動。 */
+.tag-help-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 300;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.tag-help-pop[data-flip="up"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.tag-help-pop p {
+  margin: 0;
+}
+.tag-help-lead {
+  color: var(--mantine-color-dimmed);
+}
+.tag-help-v {
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.tag-help-v:first-of-type,
+.tag-help-lead + .tag-help-v {
+  margin-top: 8px;
+}
+.tag-help-side {
+  margin-left: 8px;
+  color: var(--mantine-color-dimmed);
+}
+.tag-help-means {
+  color: var(--mantine-color-dimmed);
+}
+.tag-help-pop [data-now="true"] {
+  background: var(--mantine-color-default-hover);
+}
+.tag-help-pop [data-now="true"] .tag-help-means {
+  font-weight: 600;
 }
 .rail-q {
   display: inline-grid;
@@ -2922,6 +3000,17 @@
   --return-bar-inset-left: calc(40px + var(--mid-pad));
 }
 .spec-bar[data-flat="true"]:not(.m-shell .spec-bar) { --return-bar-inset-left: var(--mid-pad); }
+/* 驗證頁與審查頁的外殼同一個道理：它只有按鈕列那麼高的話，裡面的 sticky 沒有空間可以貼底。不佔版面，貼底才作用 */
+.verify-decide:not(.m-shell .verify-decide) {
+  display: contents;
+  --return-bar-inset: var(--mid-pad);
+  --return-bar-inset-left: calc(40px + var(--mid-pad));
+}
+.review-decide:not(.m-shell .review-decide) {
+  display: contents;
+  --return-bar-inset: var(--mid-pad);
+  --return-bar-inset-left: calc(40px + var(--mid-pad));
+}
 .answer-bar {
   position: sticky;
   bottom: 0;
@@ -5563,27 +5652,6 @@ svg.tabler-icon {
 .triage-scene .dim {
   color: var(--mantine-color-dimmed);
 }
-/* 動作清單：每列一條線，種類與內容兩欄。 */
-.triage-calls-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.triage-calls-list > li {
-  display: grid;
-  grid-template-columns: 4em 1fr;
-  gap: 8px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--bell-line);
-  min-width: 0;
-}
-.triage-calls-list > li > span:last-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.triage-calls-list > li[data-status="failed"] {
-  color: var(--mantine-color-red-7);
-}
 /* 橫幅兩級的共用樣式。色碼只在檔頭的 :root 那一組定義，底色用實色（banner.test.ts 量得到）。
    重＝紅，中＝橘（額度用完用 out 紅）。 */
 .banner {
@@ -5756,8 +5824,7 @@ svg.tabler-icon {
   min-width: 0;
 }
 .run-last-said {
-  border-left: 3px solid var(--mantine-color-default-border);
-  padding-left: 0.6rem;
+  min-width: 0;
 }
 .run-last-said-label {
   color: var(--mantine-color-dimmed);
@@ -5767,21 +5834,53 @@ svg.tabler-icon {
   margin: 0;
   color: var(--mantine-color-dimmed);
 }
-.run-failed-count,
-.run-more {
+.run-failed-count {
   font: inherit;
   background: transparent;
   border: 0;
   padding: 0;
   cursor: pointer;
   text-decoration: underline;
-}
-.run-failed-count {
   color: var(--mantine-color-red-text);
 }
-.run-more {
-  align-self: flex-start;
+.run-fold {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  font-size: 0.9em;
   color: var(--mantine-color-anchor);
+  background: var(--mantine-color-default-hover);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.run-fold:hover {
+  text-decoration: underline;
+}
+.run-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.run-filter-chip {
+  font: inherit;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.run-filter-chip[aria-pressed="true"] {
+  border-color: var(--mantine-color-anchor);
+  color: var(--mantine-color-anchor);
+}
+.run-filter-chip[data-kind="failed"] {
+  border-color: var(--mantine-color-red-text);
+  color: var(--mantine-color-red-text);
+}
+.run-filter-chip[data-kind="failed"][aria-pressed="true"] {
+  background: var(--run-failed-bg);
 }
 .run-starting {
   display: flex;
@@ -5799,11 +5898,11 @@ svg.tabler-icon {
   min-width: 0;
 }
 .run-call[data-status="failed"] {
-  background: var(--mantine-color-red-light);
+  background: var(--run-failed-bg);
 }
 .run-call-head {
   display: grid;
-  grid-template-columns: 2.5ch auto minmax(0, 1fr) auto;
+  grid-template-columns: 8ch auto minmax(0, 1fr) 4.5em 5.5em 5em;
   gap: 0.6rem;
   align-items: baseline;
   width: 100%;
@@ -5815,9 +5914,28 @@ svg.tabler-icon {
   padding: 0.3rem 0.5rem;
   cursor: pointer;
 }
-.run-call-n {
+.run-call-time {
   color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+.run-call-dur,
+.run-call-cost {
   text-align: right;
+  white-space: nowrap;
+}
+.run-call-dur[data-warn],
+.run-call-cost[data-warn] {
+  color: var(--warn);
+  font-weight: 700;
+}
+.run-call[data-status="failed"] .run-call-dur[data-warn],
+.run-call[data-status="failed"] .run-call-cost[data-warn] {
+  color: var(--warn-on-danger);
+}
+.run-call-tokens {
+  margin: 0.2rem 0 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.9em;
 }
 .run-call-verb {
   font-weight: 600;
@@ -5858,7 +5976,18 @@ svg.tabler-icon {
   }
 }
 .run-call-body {
-  padding: 0 0.5rem 0.4rem 3.2rem;
+  padding: 0 0.5rem 0.4rem 8.6ch;
+}
+/* 手機：列上只留開始時間、動詞、目標、花多久。費用在點開的 token 行。 */
+@media (max-width: 640px) {
+  .run-call-head {
+    grid-template-columns: 9.5ch 4.5em minmax(0, 1fr) auto;
+    gap: 0.4rem;
+  }
+  .run-call-mark,
+  .run-call-cost {
+    display: none;
+  }
 }
 .run-call-input,
 .run-call-error {
@@ -6276,4 +6405,16 @@ svg.tabler-icon {
   border-style: dashed;
   border-color: var(--sev-sub);
   color: var(--sev-sub);
+}
+.route-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  margin-bottom: 8px;
+}
+/* 路線那一行：標籤、標籤、逗號之間只隔標籤自己的邊距，照原稿。 */
+.route-note-row[data-part="route-line"] {
+  column-gap: 0;
 }

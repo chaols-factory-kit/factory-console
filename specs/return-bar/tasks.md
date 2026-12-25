@@ -57,8 +57,8 @@
   - _Requirements: 7.4, 7.5_
   - _Boundary: B4 手機版去向_
 
-- [ ] 5. B5 初始資料與情境
-- [ ] 5.1 一筆長內文的驗證任務
+- [x] 5. B5 初始資料與情境
+- [x] 5.1 一筆長內文的驗證任務
   - 等 #2598 做完，資料寫到它搬完之後的位置（以 #2598 的規格為準），不往舊的 `seed/issues.json`、`seed/pulls.json`、`seed/pull-details.json` 加
   - 加一筆帶 `fac-evidence` 的任務、它的 PR 與證據，內文與風險說明長到按鈕列貼底時會蓋住後面的字，讓「合併 PR #N」出得來
   - `.factory/contract.json` 的 `preview.scenarios` 登記一條：`name`、`how`（開哪個網址、捲到哪裡）、`from`
@@ -66,8 +66,8 @@
   - _Requirements: 8.5_
   - _Boundary: B5 初始資料與情境_
 
-- [ ] 6. B6 測試
-- [ ] 6.1 三站的版面測試
+- [x] 6. B6 測試
+- [x] 6.1 三站的版面測試
   - 新增 `src/web/task/ReturnBar.test.tsx`；改 `ActionDock.test.tsx`、`stations/Spec.stepper.test.tsx`、`mobile/MobileSpec.test.tsx` 到新的按鈕列
   - 平常（兩顆、沒有原因欄、送出退回、取消）、按了退回（有原因欄、沒有主要按鈕、沒字沒標註時送出退回停用）、貼底與 1px 線（讀 `data-sticky`、`data-rule` 或樣式，不靠 class 名稱），三站各一份
   - 可觀察完成狀態：把貼底、線、原因欄任一條改壞，測試就紅；`help/coverage.test.ts` 綠

@@ -21,6 +21,14 @@
   color: var(--mantine-color-white);
 }
 
+/* 不能按的主要按鈕：灰底灰字（docs/design/return-bar）。
+   放在 .sent 與 .off 前面：已送出的綠底與鎖住的變灰照舊蓋過它 */
+.btn.pri:disabled {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-6);
+  border: 1px solid transparent;
+}
+
 .sec {
   background: var(--mantine-color-white);
   color: var(--mantine-color-dark-9);

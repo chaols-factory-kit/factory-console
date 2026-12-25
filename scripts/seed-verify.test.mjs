@@ -400,7 +400,7 @@ describe("seed-verify", () => {
   const ADDED_QUEUED = [163]; // 實作框
   const ADDED_REVIEW = [166, 167, 168, 169, 2472, 9155]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯。#9155 是 review-clean-at-gate 補的 flagged，沒有關聯）
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
-  const ADDED_STOPPED = [801, 802, 803, 804, 2474, 9132]; // dispatch-stopped-owner、dispatch-stopped-merged、task-verify-stepper 補的：停在驗證關卡，沒有關聯
+  const ADDED_STOPPED = [801, 802, 803, 804, 2474, 9132, 9726]; // #9726 是 return-bar 補的長內文驗證任務。 dispatch-stopped-owner、dispatch-stopped-merged、task-verify-stepper 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
   const ADDED_SEV_QUEUED = [204, 205, 206, 208, 209, 210];
   // #259 是 status-fix 補的：只帶 fac-needs-decision，在待決定框。
@@ -569,7 +569,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734]), "沒有任何一站開著 30 筆以上");
   });
 
   // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。

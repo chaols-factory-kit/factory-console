@@ -51,6 +51,7 @@ export function Reviewed(props: {
     <div className="decide-reviewed" data-block="reviewed">
       <ActionButton
         decide
+        primary
         label="看過了"
         doneLabel="已標記看過了"
         actionKey={`${props.task.number}:reviewed`}
