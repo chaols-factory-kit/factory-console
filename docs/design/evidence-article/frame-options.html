@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>文章圖片外框的選項</title>
+<meta name="claude:search" content="文章裡截圖外框的四種做法並排比較：細邊框、陰影、邊框加陰影、灰底托住，亮色與暗色都有。Options for framing screenshots in an article.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#f1f3f5,#1a1a1a);--ink:light-dark(#000,#c9c9c9);--dim:light-dark(#5c636a,#a3a3a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.7 system-ui,-apple-system,'Noto Sans TC','PingFang TC','Noto Sans CJK TC',sans-serif}
+main{max-width:1040px;margin:auto;padding:28px 16px 48px}h1{font-size:26px;margin:0 0 4px;line-height:1.3}h2{font-size:18px;margin:32px 0 2px}.note{margin:0 0 10px;color:var(--dim);font-size:15px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.t{border-radius:6px;padding:18px 20px}.l{background:#fff;color:#000;--line:#ced4da;--soft:#f1f3f5;--sh:0 2px 10px rgb(0 0 0/.18)}.d{background:#242424;color:#c9c9c9;--line:#5c5f66;--soft:#3b3b3b;--sh:0 2px 12px rgb(0 0 0/.7)}
+.t p{margin:0 0 10px}.t p:last-child{margin:0}.f{margin:0 0 16px}.f img{display:block;width:100%;height:auto}
+.a img{border:1px solid var(--line);border-radius:6px}.b img{box-shadow:var(--sh);border-radius:6px}.c img{border:1px solid var(--line);box-shadow:var(--sh);border-radius:6px}
+.g{background:var(--soft);padding:14px;border-radius:8px}.g img{border-radius:4px}
+</style></head><body><main><h1>文章圖片的外框</h1><p class="note">每一種左邊是亮色、右邊是暗色。錄影用同一種。截圖是真的證據。</p><div id="o"></div></main>
+<script>{
+const o=[['','現在：什麼都沒有','白底截圖跟文字連在一起，分不出來。'],['a','A. 細邊框','最輕。邊界清楚，但跟截圖裡產品自己的框線長得像。'],['b','B. 陰影','亮色看得出浮起來，暗色幾乎看不到陰影。'],['c','C. 細邊框加陰影','亮色暗色都有邊界，亮色多一層浮起來的感覺。'],['g','D. 灰底托住','截圖外圍一圈灰底，跟截圖裡的框線最不會混淆。圖會小一點。']];
+const t=(k,c)=>`<div class="t ${c}"><p>按鈕旁顯示一行提示。</p><div class="f ${k}"><img src="bar.png" alt="按鈕與提示"></div><p>「現在誰在動」也會顯示查不到。</p><div class="f ${k}"><img src="moving.png" alt="查不到的原因"></div><p>接著的文字。</p></div>`;
+document.getElementById('o').innerHTML=o.map(([k,h,n])=>`<h2>${h}</h2><p class="note">${n}</p><div class="pair">${t(k,'l')}${t(k,'d')}</div>`).join('');
+}</script></body></html>
