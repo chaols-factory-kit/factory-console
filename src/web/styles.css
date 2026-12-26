@@ -76,6 +76,71 @@
 .repo-chip-dot-new {
   background: var(--mantine-color-blue-filled);
 }
+/* 產品頭像：三層（外圈、縫、本體）都在容器之內。亮暗同一組顏色，只有縫跟背景走。 */
+.product-avatar {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.product-avatar > i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.product-avatar-ring {
+  inset: 0;
+}
+.product-avatar-gap {
+  background: var(--mantine-color-body);
+}
+.product-avatar-s0 {
+  border-radius: 50%;
+}
+.product-avatar-s1 {
+  border-radius: 28%;
+}
+.product-avatar-s2 {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+}
+.product-avatar-s3 {
+  border-radius: 50% 50% 0 50%;
+}
+.product-avatar-p1 {
+  background-image: repeating-linear-gradient(45deg, var(--p) 0 3px, transparent 3px 8px);
+}
+.product-avatar-p2 {
+  background-image: radial-gradient(var(--p) 1.5px, transparent 1.7px);
+  background-size: 7px 7px;
+}
+.product-avatar-p3 {
+  background-image: linear-gradient(var(--p) 0 0);
+  background-size: 100% 50%;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+.product-avatar-empty {
+  border-radius: 50%;
+  background: var(--age-gray-bg);
+}
+/* 紅點、藍點：壓在右上角外面，留 2px 背景色的縫。 */
+.product-avatar-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--mantine-color-body);
+  border-radius: 50%;
+  background: var(--mantine-color-red-filled);
+}
+.product-avatar-dot-new {
+  background: var(--mantine-color-blue-filled);
+}
 .repo-popover {
   position: absolute;
   top: 100%;

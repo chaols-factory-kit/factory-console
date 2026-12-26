@@ -1,13 +1,13 @@
 # 實作任務 — product-avatar
 
-- [ ] 1. 算樣式與共用頭像元件
-- [ ] 1.1 `productStyle` 純函式與固定測試
+- [x] 1. 算樣式與共用頭像元件
+- [x] 1.1 `productStyle` 純函式與固定測試
   - 新增 `src/web/avatar/productStyle.ts`：名稱進、樣式出。算法逐字照 `docs/design/product-avatar/mock.html`（FNV-1a 加最後混一次、底色、形狀、外圈色、花紋、字色、花紋色）
   - 新增 `src/web/avatar/productStyle.test.ts`：對照 README 的表，六個名稱各自斷言 `h`、底色、形狀、外圈、花紋、字色、縮寫
   - 可觀察完成狀態：測試通過；故意把算法改一個位元，六個名稱的測試會紅。`shop-admin` 是白字、`factory-console` 是黑字。黑字的花紋色是變淺的、白字的花紋色是變深的。名稱含非 ASCII 時照 UTF-8 位元組算
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.10, 3.1, 3.2, 3.3, 3.4_
   - _Boundary: 算樣式與共用頭像元件_
-- [ ] 1.2 `ProductAvatar` 元件與共用樣式
+- [x] 1.2 `ProductAvatar` 元件與共用樣式
   - 新增 `src/web/avatar/ProductAvatar.tsx`：收 `repo`、`size`、`ring`、`gap`、`fontSize`、`dot`；切出最後一個 `/` 之後的名稱；三層（外圈、縫、本體）都在容器之內；縮寫呼叫既有的 `repoInitials`，傳不含 org 的名稱；紅點、藍點壓在右上角外面留 2px 背景色縫；整顆 `aria-hidden`
   - 在 `src/web/styles.css` 加頭像三層、四種形狀、四種花紋、點的共用規則，亮暗用同一組顏色，縫的顏色跟背景色走
   - 新增 `src/web/avatar/ProductAvatar.test.tsx`
