@@ -145,7 +145,8 @@
       {"name": "手機與窄視窗", "how": "寬度小於 640 走手機版殼：任務頁的網址是 #/m/task/<編號>，開 #/task/<編號> 會落在待決定清單。640 到 900 寬走電腦版殼，右欄變成抽屜，拍抽屜用 800 寬。只有電腦版的畫面，390 寬那一張寫「手機版沒有這個畫面」，不算缺口", "from": "docs/factory-log.md 2026-12-23 外迴圈驗證站"},
       {"name": "預覽造動作結果", "how": "seed 模式，網址加 ?seed-action=ok｜fail｜slow。ok：任何動作按鈕立刻回成功，不送 GitHub 事件。fail：回失敗，原因「預覽模擬的送出失敗」。slow：3 秒後回成功。沒帶就照舊（沒有憑證，動作一律失敗）", "from": "specs/action-feedback/"},
       {"name": "下一筆：只剩不處理", "how": "seed 模式，開首頁加 ?seed-decision=only-wont-do（參數要在 # 之前，再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆要決定的，加上帶 fac-wont-do 的不處理。點那一筆要決定的，在決定頁按核准或對應的按鈕，成功後下一筆那一條沒有可決定的下一筆，只剩不處理的", "from": "specs/next-decision/"},
-      {"name": "下一筆：沒有下一筆", "how": "seed 模式，開首頁加 ?seed-decision=last（再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆，沒有不處理的。點它，在決定頁按核准或對應的按鈕，成功後那一條只寫結果字加「都決定完了」，沒有按鈕", "from": "specs/next-decision/"}
+      {"name": "下一筆：沒有下一筆", "how": "seed 模式，開首頁加 ?seed-decision=last（再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆，沒有不處理的。點它，在決定頁按核准或對應的按鈕，成功後那一條只寫結果字加「都決定完了」，沒有按鈕", "from": "specs/next-decision/"},
+      {"name": "PR 那一列：一個與兩個以上的 PR", "how": "seed 模式。兩個以上的 PR：驗證站開 #/task/2474/verify，審查站開 #/task/2474/review，實作站開 #/task/258/implement。一個 PR：驗證站開 #/task/9132/verify，審查站開 #/task/110/review，實作站開 #/task/2470/implement。舊的輪次開 #/task/2473/verify 展開第 1 輪。手機開 #/m/task/<編號> 再點那一站；頂端看 #/m/task/110（有 PR）與 #/m/task/9731（沒有 PR）", "from": "specs/pr-row/"}
     ]
   },
   "seed": {
