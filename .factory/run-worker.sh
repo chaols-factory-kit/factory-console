@@ -59,6 +59,8 @@ fi
 # 不管允許清單有沒有給 Write —— 2026-12-02 實測，只給 Read 的工人照樣寫得出檔案。
 # 那等於把 tools.json 整張架空。
 #
+# --model 與 --effort 七站共用（任務 #2888）。拿掉那一行，工人就回到 claude 自己的預設。
+#
 # 寫法守則是提示層，四層裡最弱的一層。它讓撞牆少了，擋不住。
 # factory-console 加上它之後，148 個動作撞牆約 7 個（腳手架 #27）。
 worker=(claude -p "載入 $skill 這份 skill，然後用它處理任務 #$task。
@@ -75,6 +77,7 @@ worker=(claude -p "載入 $skill 這份 skill，然後用它處理任務 #$task�
 - gh 的 JSON 輸出用 --jq 篩，不要接 python。
 - 被擋一次就換成上面的寫法。換了還是被擋，就照 skill 寫的做；skill 沒寫就停下來回報，不要找別的路繞過去。" \
   --allowedTools "${allowed[@]}" \
+  --model claude-sonnet-5-6 --effort high \
   --output-format stream-json --verbose --include-partial-messages)
 
 # --include-partial-messages 讓串流多送 message_delta，那裡才有每一次呼叫最後的輸出 token。

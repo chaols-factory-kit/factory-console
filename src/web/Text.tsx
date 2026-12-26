@@ -2,6 +2,7 @@ import { Children, type CSSProperties, createContext, isValidElement, type React
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArticleMedia, ArticleMediaScope } from "./article-lightbox/ArticleMedia.tsx";
+import { useArticlePull } from "./article-lightbox/pullSource.tsx";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
 import { remarkOwnerQuote } from "./docs/remarkOwnerQuote.ts";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
@@ -105,7 +106,7 @@ function CellCode({ className, children: kids }: { className?: string; children?
 // taskLinks：純文字裡的 #123 變成 #/task/123 的連結。預設不開。
 export function Text({
   children,
-  pull,
+  pull: ownPull,
   spec,
   shortPaths = false,
   taskLinks = false,
@@ -126,6 +127,9 @@ export function Text({
   annotate?: { task: number };
 }): ReactNode {
   const clobberPrefix = `${useId()}-`;
+  // 自己帶編號的（證據、風險說明、PR 內文）用自己的，沒帶的才問外層的來源。
+  const sourcePull = useArticlePull();
+  const pull = ownPull ?? sourcePull;
   // components 的函式每次 render 都換新的，React 會當成不同元件、把 DOM 拆掉重放，使用者選的字就沒了。
   // 所以只在它真的吃到的參數變了才重造。
   const components = useMemo((): Components => {
