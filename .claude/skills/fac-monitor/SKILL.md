@@ -144,7 +144,7 @@ description: 監控站。盯產品有沒有壞、有沒有被用、工人有沒�
 | span 的欄位 | 意思 |
 |---|---|
 | `fac.task`、`fac.skill` | 哪一筆、哪一站 |
-| `fac.result`、`fac.exit_code` | 這一輪成功沒有。`fac.result` 是 `success`、`error`、`limit`、`no-result` 其中一個 |
+| `fac.result`、`fac.exit_code` | 這一輪成功沒有。`fac.result` 是 `success`、`error`、`limit`、`offline`、`no-result` 其中一個 |
 | `fac.num_turns` | 輪數 |
 | `llm.token_count.total` | token |
 | `startTimeUnixNano`、`endTimeUnixNano` | 這一輪從開始到結束。兩個相減就是跑了多久 |
@@ -173,7 +173,7 @@ span 只有工人的動作，沒有終端使用者寫的字。第 1 節照樣適
 
 | 看什麼 | 寫進帳本的條件 |
 |---|---|
-| 失敗 | 同一站對同一筆任務失敗 `failed_runs` 輪以上。`fac.result` 是 `limit` 的不算：那是撞到用量上限，派工已經重派，是外部的事 |
+| 失敗 | 同一站對同一筆任務失敗 `failed_runs` 輪以上。`fac.result` 是 `limit` 或 `offline` 的不算：那是撞到用量上限或斷網，派工已經重派，是外部的事 |
 | token、時間 | 某一輪的 token，或跑的時間（end − start），達到同一站其他輪中位數的 `ratio_to_median` 倍。同一站少於 `min_runs` 輪不比 |
 | 重試次數 | 同一站反覆重試，而最後還是停下來回報 |
 | 輪數 | 一筆任務的輪數明顯高於同類型的其他筆 |
