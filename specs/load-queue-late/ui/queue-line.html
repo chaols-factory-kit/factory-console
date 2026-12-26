@@ -67,6 +67,22 @@
   .chip { display:inline-block; font-size:12px; padding:0 8px; border-radius:10px; background:#1f6feb33; color:var(--run); margin-top:4px; }
   .chip[hidden] { display:none; }
   .note { margin:14px 0 0; font-size:12px; color:var(--dim); }
+
+  /* 待決定列表與任務頁 */
+  .chip.check { background:transparent; border:1px solid var(--run); }
+  h2 { font-size:15px; margin:14px 0 6px; }
+  .wl { display:block; width:100%; text-align:left; font:inherit; color:inherit; border:1px solid var(--line); border-radius:10px; background:var(--panel); padding:10px 12px; margin-bottom:8px; cursor:pointer; min-width:0; }
+  .wl b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .wl .s { font-size:13px; color:var(--dim); }
+  .wl.check { opacity:.75; }
+  .moving { border:1px solid var(--line); border-radius:10px; background:var(--panel); padding:10px 12px; margin:10px 0; font-size:14px; overflow-wrap:anywhere; }
+  .dock { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+  .dock .btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .dock button { font:inherit; padding:8px 16px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  .dock button.main { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  .dock button:disabled { opacity:.4; cursor:not-allowed; }
+  .why-line { margin:0 0 8px; font-size:13px; color:var(--dim); overflow-wrap:anywhere; }
+  .why-line.warn { color:var(--warn); }
 </style>
 </head>
 <body>
@@ -74,6 +90,8 @@
   畫面：
   <button data-v="load" class="on">讀取畫面</button>
   <button data-v="home">進入之後的首頁</button>
+  <button data-v="list">待決定列表</button>
+  <button data-v="task">任務頁</button>
   <span class="sep"></span>
   <span id="loadOpts">佇列：
     <button data-l="run" class="on">在讀</button>
@@ -110,17 +128,37 @@
   <!-- 進入之後的首頁 -->
   <section id="v-home" hidden>
     <div class="top">ChaoLiou/factory-console</div>
-    <div class="pend" id="pend" role="status"><span class="dot"></span><span>合併佇列還在讀。讀完之前，卡片先不標「合併中」。</span></div>
+    <div class="pend" id="pend" role="status"><span class="dot"></span><span>合併佇列還在讀。讀完之前，卡片先不標「合併中」，停在驗證關卡的先標「確認是否在合併中」。</span></div>
     <div class="gap" id="gap" hidden>
       <button type="button" id="gtg" aria-expanded="false"><span><span id="ghead"></span><span class="sub" id="gsub"></span></span></button>
       <div class="glist" id="glist" hidden></div>
     </div>
     <div class="cards">
-      <div class="card"><b>#2811 驗證關卡上的一筆</b><span class="s">等廠主看證據</span><br><span class="chip" id="chipQ" hidden>合併中　第 1 位</span></div>
+      <div class="card"><b>#2811 驗證關卡上的一筆</b><span class="s">驗證關卡</span><br><span class="chip" id="chipQ" hidden>合併中　第 1 位</span><span class="chip check" id="chipC">確認是否在合併中</span></div>
       <div class="card"><b>#2845 實作中</b><span class="s">跑中</span></div>
       <div class="card"><b>#2850 一個很長很長很長很長很長很長很長很長很長的任務標題</b><span class="s">待裁決</span></div>
     </div>
     <p class="note" id="hnote"></p>
+  </section>
+
+  <!-- 待決定列表 -->
+  <section id="v-list" hidden>
+    <h2>待決定任務　<span class="num" id="wcount"></span></h2>
+    <div class="why-line" id="wtabs"></div>
+    <div id="wlist"></div>
+    <p class="note">列出的是「親自決定」那一段。待確認的排在最後、不算筆數，仍可點進任務頁。</p>
+  </section>
+
+  <!-- 任務頁（驗證關卡） -->
+  <section id="v-task" hidden>
+    <div class="top">#2811 驗證關卡上的一筆　·　PR #2900</div>
+    <div class="moving" id="moving"></div>
+    <div class="moving">證據（示意）：錄影與截圖</div>
+    <div class="dock">
+      <p class="why-line" id="dwhy"></p>
+      <div class="btns"><button class="main" id="bmerge">合併 PR #2900</button><button id="bback">退回</button></div>
+    </div>
+    <p class="note" id="tnote"></p>
   </section>
 </div></div>
 
@@ -175,6 +213,8 @@
     $('pend').hidden = !pend;
     $('gap').hidden = !fail;
     $('chipQ').hidden = !(s === 'done1' || s === 'doneN');
+    $('chipC').hidden = !pend;
+    renderList(s); renderTask(s);
     if (fail) {
       $('ghead').textContent = '⚠ 有 1 類資料沒讀到';
       $('gsub').textContent = '合併佇列';
@@ -191,7 +231,35 @@
       longfail:'失敗原因很長：在框內換行，超過高度就在框裡捲動，不撐破版面。'
     }[s];
   }
-  $('gtg').onclick = function(){ var o = $('gtg').getAttribute('aria-expanded')==='true'; $('gtg').setAttribute('aria-expanded', String(!o)); $('glist').hidden = o; };
+  function renderList(s) {
+    // 第三欄為真：停在驗證關卡、有開著的 PR。
+    var all = [[2850,'一個很長很長很長很長很長很長很長很長很長的任務標題','待裁決',false],
+               [2811,'驗證關卡上的一筆','驗證關卡',true],[2812,'另一筆停在驗證關卡','驗證關卡',true]];
+    var queued = s === 'done1' ? [2811] : s === 'doneN' ? [2811,2812] : [];
+    var shown = all.filter(function(t){ return queued.indexOf(t[0]) < 0; });
+    var isCheck = function(t){ return s === 'pend' && t[3]; };
+    shown.sort(function(a,b){ return (isCheck(a)?1:0) - (isCheck(b)?1:0); });
+    var n = shown.filter(function(t){ return !isCheck(t); }).length;
+    $('wcount').textContent = n + ' 筆';
+    $('wtabs').textContent = '親自決定 ' + n + '　待開工 0　自動決定 0';
+    $('wlist').innerHTML = shown.map(function(t){
+      return '<button class="wl' + (isCheck(t)?' check':'') + '"><b title="' + t[1] + '">#' + t[0] + ' ' + t[1] + '</b><span class="s">' + t[2] + '</span>' +
+             (isCheck(t) ? '<br><span class="chip check">確認是否在合併中</span>' : '') + '</button>';
+    }).join('');
+    $('wlist').querySelectorAll('.wl').forEach(function(b){ b.onclick = function(){ document.querySelector('[data-v="task"]').click(); }; });
+  }
+  function renderTask(s) {
+    var pend = s === 'pend', fail = s === 'fail' || s === 'longfail', queued = s === 'done1' || s === 'doneN';
+    var reason = s === 'longfail' ? LONG : '讀取失敗：502 Bad Gateway';
+    $('moving').textContent = '現在誰在動：' + (pend ? '確認是否在合併中' : fail ? '讀不到：' + reason : queued ? '合併佇列：排隊，第 1 位' : '待決定：還沒按合併');
+    $('dwhy').textContent = pend ? '合併佇列還在讀，讀完才能按' : fail ? '合併佇列沒讀到，可能已經在排隊' : queued ? '已送進合併佇列，第 1 位' : '';
+    $('dwhy').className = 'why-line' + (fail ? ' warn' : '');
+    $('bmerge').disabled = pend || queued;
+    $('bback').disabled = pend;
+    $('tnote').textContent = pend ? '「退回」要不要一起不能按，是要廠主回答的那一題。這裡照建議畫。' : queued ? '排隊中的任務照現在的畫法，這裡只是示意。' : '';
+  }
+
+  $('gtg').onclick =function(){ var o = $('gtg').getAttribute('aria-expanded')==='true'; $('gtg').setAttribute('aria-expanded', String(!o)); $('glist').hidden = o; };
 
   function pick(sel, attr, cb) {
     document.querySelectorAll(sel).forEach(function(b){ b.onclick = function(){
@@ -199,7 +267,7 @@
       b.classList.add('on'); cb(b.dataset[attr]);
     }; });
   }
-  pick('[data-v]','v',function(v){ $('v-load').hidden = v!=='load'; $('v-home').hidden = v!=='home'; $('loadOpts').hidden = v!=='load'; $('homeOpts').hidden = v!=='home'; });
+  pick('[data-v]','v',function(v){ $('v-load').hidden = v!=='load'; $('v-home').hidden = v!=='home'; $('v-list').hidden = v!=='list'; $('v-task').hidden = v!=='task'; $('loadOpts').hidden = v!=='load'; $('homeOpts').hidden = v==='load'; });
   pick('[data-l]','l',renderLoad);
   pick('[data-h]','h',renderHome);
   pick('[data-w]','w',function(w){ $('frame').className = 'frame' + (w==='phone' ? ' phone' : ''); });
