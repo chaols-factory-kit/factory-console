@@ -206,6 +206,61 @@ Claude 給了三個版本：A 按鈕列原地換掉、B 置中視窗、C 右上�
 
 廠主 2026-12-26 在對話裡定的（「後面的原話 沒有上下文不知道在回答什麼」）。
 
+### 4.2 不是每件事都用字寫
+
+照內容挑形式。同一件事不要圖、表、字各寫一次。
+
+| 內容 | 用什麼 |
+|---|---|
+| 照順序走的流程、狀態變化、一連串判斷 | Mermaid 圖 |
+| 幾個條件、幾個選項比較 | 表格 |
+| 畫面長怎樣、改前改後 | mock 或截圖 |
+| 一兩句講得完 | 文字，不硬湊圖 |
+
+圖這樣畫：
+
+| 規則 | 為什麼 |
+|---|---|
+| 用直的（`flowchart TD`） | 橫的在手機上只看得到左半邊 |
+| 最多三個判斷。更多就把同一類的併成一格，細節放表 | 全部畫進去會很長，線也擠在一起 |
+| 結果上色，不同結果不同色 | 一眼看出有幾種結果 |
+| 每一格只放簡短的字，大約八個字以內 | 再長會被擠成兩行 |
+| 放不下的，字尾加 ①②③，緊接在圖下面用表展開 | 圖看大方向，要細節再查表 |
+| 沒有記號的那一格，光看圖就要懂。每個記號在表裡都要有一列 | 漏一列，讀的人就不知道那一格在說什麼 |
+| 圖裡不用 `<br/>` | 控制台會整張破掉（#2932）。修好了就拿掉這一條 |
+
+例子，#2928 的驗收改寫：
+
+````
+### 1. 沒有畫面的子任務，在驗證關卡標什麼
+
+```mermaid
+flowchart TD
+  Q1(條件都成立？①) -->|是| Q2(CI 失敗？)
+  Q1 -->|缺一個| H([親自決定])
+  Q2 -->|是| Q3(派工停了？②)
+  Q2 -->|全綠、還在跑| A([自動③])
+  Q3 -->|還沒| A
+  Q3 -->|停了| H
+  classDef auto fill:#dcfce7,stroke:#16a34a,color:#14532d
+  classDef me fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+  class A auto
+  class H me
+```
+
+| 記號 | 說明 |
+|---|---|
+| ① | 四個都要成立：模式是沿用主任務的、證據寫明整筆沒有可操作的畫面、好撤銷 × 小範圍、證據與風險說明都是對最新的 commit 寫的 |
+| ② | CI 第一次失敗，派工會自己退回實作站。同一個 commit 再失敗，派工才停下來 |
+| ③ | 不算進「親自決定」的筆數。產線圖、待決定任務、任務頁、桌面通知都一致 |
+
+例子：#2902 四個都成立、CI 全綠，要標「自動」。#2880 的證據沒寫沒有畫面，要標「親自決定」。
+````
+
+2026-12-27 在控制台預覽看過：電腦亮色、手機亮色、手機深色都看得清楚。廠主在對話裡定的（「如果有文字太長 可以允許 圖裡先用簡短文字 然後標註記號 在圖的下方把有記號想表達的事情展開」）。
+
+出處：流程用圖（8.10），記號與緊接在下面的表（8.11），條件用表格（8.12）。三個判斷與八個字是試出來的，不是研究的數字。
+
 ## 5. 看完證據之後
 
 證據出來時，主動帶廠主逐條對驗收。落差分兩種：
@@ -302,3 +357,21 @@ Andy Grove，*High Output Management*，1983。監督多密，看這個人在這
 GitHub Spec Kit，2025。這座工廠的規格站分 requirements、design、tasks 三份，是同一個思路。
 
 - [GitHub 公告](https://github.blog/news-insights/product-news/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/)
+
+### 8.10 圖什麼時候比字好
+
+Jill Larkin、Herbert Simon，*Why a Diagram is (Sometimes) Worth Ten Thousand Words*，Cognitive Science，1987。圖把相關的東西放在同一個位置，找起來快。但隨便一張圖不會比較好，要畫得用得上這一點。
+
+- [全文](https://mechanism.ucsd.edu/bill/teaching/F12/cs200/Readings/larkin.whyadiagramissometimesworth.1987.pdf)
+
+### 8.11 圖與說明放在一起
+
+Richard Mayer、Roxana Moreno，*Nine Ways to Reduce Cognitive Load in Multimedia Learning*，Educational Psychologist，2003。說明緊靠著它講的圖，並用記號標出重點，讀起來比較省力。
+
+- [全文](https://www.uky.edu/~gmswan3/575/9_ways_to_reduce_CL.pdf)
+
+### 8.12 複雜的關係用表格
+
+美國政府的白話寫作指南。表格不只放數字，也用來把複雜的關係講清楚。
+
+- [Plain Language Guide：Design](https://digital.gov/guides/plain-language/design)
