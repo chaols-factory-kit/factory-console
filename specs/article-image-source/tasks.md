@@ -17,8 +17,11 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 3.1, 3.2, 3.3, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: B1 來源與 Text 退而求其次_
 
-- [ ] 2. B2 各處接上
-- [ ] 2.1 各處外層包上來源
+- [x] 2. B2 各處接上
+- [x] 2.1 各處外層包上來源
+  - _偏離原計畫：規格列 `TaskDrawerContext.tsx`、`LineView.tsx`、`StationTabs.tsx` 要包。實際上抽屜的內容走 `TaskPage`，`TaskDrawerContext.tsx` 不畫任何內容；`LineView.tsx`、`StationTabs.tsx` 只剩測試在用。這三個不改，任務頁與抽屜包在 `TaskPage.tsx` 一處_
+  - _偏離原計畫：規格沒提 `DesignPreview.tsx`。它在任務頁裡畫設計稿的文件，不是任務文字，相對路徑的圖不能拿 PR 證據圖頂替，所以在那裡把來源清掉_
+  - _偏離原計畫：規格寫沿用 B3 的預覽情境。#9782 的一般留言在現在的任務頁沒有地方畫，改成分辨站的路線說明，多加一輪分辨的標籤事件；`preview.scenarios` 那一條的網址跟著改，手機規格頁改開 `#/m/specs/image-demo`_
   - `src/web/App.tsx` 電腦版與手機版外層包 `TaskPullsProvider`
   - 任務頁、抽屜、各站、手機任務頁、手機待裁決、手機規格頁（`TaskPage.tsx`、`TaskDrawerContext.tsx`、`LineView.tsx`、`StationTabs.tsx`、`MobileTask.tsx`、`MobileAnswer.tsx`、`MobileSpec.tsx`）用手上的 `task.pulls` 包 `ArticlePullSource`
   - `src/web/docs/SpecDocs.tsx` 用 `feature.issue` 包 `ArticlePullSource`

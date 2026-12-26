@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { readTaskOnce } from "./detail/readTaskOnce.ts";
 import { RefreshTaskContext } from "./feedback/RefreshTask.tsx";
+import { TaskPullsProvider } from "./article-lightbox/pullSource.tsx";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
 import { reconcile } from "./actions/sentDecision.ts";
@@ -666,7 +667,9 @@ function AppBody(): ReactNode {
     </Shell>
   );
   };
+  // 規格頁只知道任務編號，靠這份清單找那一筆的 PR。包在最外面，電腦、手機、抽屜都在裡面。
   return (
+    <TaskPullsProvider tasks={ready === null ? directTasks : pageTasks}>
     <VersionProvider value={version}>
       <UsageMenuProvider value={usageMenu}>
         <LiveAgeProvider value={liveAge}>
@@ -698,5 +701,6 @@ function AppBody(): ReactNode {
         </LiveAgeProvider>
       </UsageMenuProvider>
     </VersionProvider>
+    </TaskPullsProvider>
   );
 }

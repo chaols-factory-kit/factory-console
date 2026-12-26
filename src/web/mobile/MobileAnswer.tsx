@@ -10,6 +10,7 @@ import { DECISION_OPTIONS, decisionBody } from "../actions/Triage.tsx";
 import { Text } from "../Text.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
+import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { useSend } from "../actions/common.tsx";
 import { ActionButton, type ActionButtonState } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
@@ -186,54 +187,28 @@ export function MobileAnswer({
   );
 
   return (
-    <section aria-label="回答">
-      {bar}
-      {BACK}
-      <div className="heading-row">
-        <AnswerHeading task={task} />
-        <HelpButton block="手機答覆" />
-      </div>
-      <h3>廠主原本寫的話</h3>
-      <div className="m-text">
-        <Text taskLinks>{task.body}</Text>
-      </div>
-      {deciding ? (
-        <>
-          <h3>工人問的題目</h3>
-          {shown === null ? (
-            <p>找不到題目</p>
-          ) : (
-            <div className="m-text">
-              {inline ? (
-                <ArticleQuestion
-                  markdown={shown}
-                  questions={asked}
-                  picks={picks}
-                  owns={owns}
-                  onPicks={setPicks}
-                  onOwns={setOwns}
-                  annotate={annotate}
-                />
-              ) : (
-                <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile />
-              )}
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <h3>
-            <StationName box="分辨">站的提問</StationName>
-          </h3>
-          {question === null ? (
-            <p>讀不到提問</p>
-          ) : (
-            <>
-              <p className="m-ask-at">{formatTime(question.at)}</p>
+    <ArticlePullSource pulls={task.pulls}>
+      <section aria-label="回答">
+        {bar}
+        {BACK}
+        <div className="heading-row">
+          <AnswerHeading task={task} />
+          <HelpButton block="手機答覆" />
+        </div>
+        <h3>廠主原本寫的話</h3>
+        <div className="m-text">
+          <Text taskLinks>{task.body}</Text>
+        </div>
+        {deciding ? (
+          <>
+            <h3>工人問的題目</h3>
+            {shown === null ? (
+              <p>找不到題目</p>
+            ) : (
               <div className="m-text">
                 {inline ? (
                   <ArticleQuestion
-                    markdown={question.body}
+                    markdown={shown}
                     questions={asked}
                     picks={picks}
                     owns={owns}
@@ -242,63 +217,91 @@ export function MobileAnswer({
                     annotate={annotate}
                   />
                 ) : (
-                  <AnnotatableText doc="triage" markdown={question.body} scope={scope} mobile />
+                  <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile />
                 )}
               </div>
-            </>
-          )}
-        </>
-      )}
-      {parked ? <p>先放著：這筆還沒開始，先不用回答。</p> : null}
-      {deciding ? (
-        <>
-          {parked ? null : answerBox}
-          <div className="m-decide-actions">
-            {DECISION_OPTIONS.map((o) => {
-              const name = o === "fac-triage" ? "送回分辨" : "不做";
-              return (
-                <ActionButton
-                  key={o}
-                  label={name}
-                  doneLabel={o === "fac-triage" ? "已送回分辨" : "已判不做"}
-                  actionKey={statusKey(o)}
-                  state={stateOf(statusKey(o))}
-                  onClick={() =>
-                    void run(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels }, statusKey(o), {
-                      label: name,
-                      doneLabel: o === "fac-triage" ? "已送回分辨" : "已判不做",
-                    })
-                  }
-                />
-              );
-            })}
-          </div>
-        </>
-      ) : waiting ? (
-        <>
-          {answerBox}
-          <div>
-            <NativeSelect label="改判狀態" data={[...options]} value={chosen} onChange={(e) => setTo(e.currentTarget.value)} />
-            <ActionButton
-              label="改判"
-              doneLabel="已改判"
-              actionKey={statusKey(chosen)}
-              state={stateOf(statusKey(chosen))}
-              disabled={chosen === ""}
-              onClick={() =>
-                void run(`/api/tasks/${task.number}/status`, { to: chosen, seen: task.status_labels }, statusKey(chosen), {
-                  label: `改判成 ${chosen}`,
-                  doneLabel: "已改判",
-                })
-              }
-            />
-          </div>
-        </>
-      ) : (
-        <p>這筆現在不在等回答</p>
-      )}
-      {succeeded !== null ? <p role="status">成功。</p> : null}
-      <p>歷史與關係，請在電腦版看。</p>
-    </section>
+            )}
+          </>
+        ) : (
+          <>
+            <h3>
+              <StationName box="分辨">站的提問</StationName>
+            </h3>
+            {question === null ? (
+              <p>讀不到提問</p>
+            ) : (
+              <>
+                <p className="m-ask-at">{formatTime(question.at)}</p>
+                <div className="m-text">
+                  {inline ? (
+                    <ArticleQuestion
+                      markdown={question.body}
+                      questions={asked}
+                      picks={picks}
+                      owns={owns}
+                      onPicks={setPicks}
+                      onOwns={setOwns}
+                      annotate={annotate}
+                    />
+                  ) : (
+                    <AnnotatableText doc="triage" markdown={question.body} scope={scope} mobile />
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        )}
+        {parked ? <p>先放著：這筆還沒開始，先不用回答。</p> : null}
+        {deciding ? (
+          <>
+            {parked ? null : answerBox}
+            <div className="m-decide-actions">
+              {DECISION_OPTIONS.map((o) => {
+                const name = o === "fac-triage" ? "送回分辨" : "不做";
+                return (
+                  <ActionButton
+                    key={o}
+                    label={name}
+                    doneLabel={o === "fac-triage" ? "已送回分辨" : "已判不做"}
+                    actionKey={statusKey(o)}
+                    state={stateOf(statusKey(o))}
+                    onClick={() =>
+                      void run(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels }, statusKey(o), {
+                        label: name,
+                        doneLabel: o === "fac-triage" ? "已送回分辨" : "已判不做",
+                      })
+                    }
+                  />
+                );
+              })}
+            </div>
+          </>
+        ) : waiting ? (
+          <>
+            {answerBox}
+            <div>
+              <NativeSelect label="改判狀態" data={[...options]} value={chosen} onChange={(e) => setTo(e.currentTarget.value)} />
+              <ActionButton
+                label="改判"
+                doneLabel="已改判"
+                actionKey={statusKey(chosen)}
+                state={stateOf(statusKey(chosen))}
+                disabled={chosen === ""}
+                onClick={() =>
+                  void run(`/api/tasks/${task.number}/status`, { to: chosen, seen: task.status_labels }, statusKey(chosen), {
+                    label: `改判成 ${chosen}`,
+                    doneLabel: "已改判",
+                  })
+                }
+              />
+            </div>
+          </>
+        ) : (
+          <p>這筆現在不在等回答</p>
+        )}
+        {succeeded !== null ? <p role="status">成功。</p> : null}
+        <p>歷史與關係，請在電腦版看。</p>
+      </section>
+    </ArticlePullSource>
   );
 }

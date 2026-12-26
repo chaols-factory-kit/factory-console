@@ -3,6 +3,7 @@ import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useSt
 import { designKind, isDesignPath, parseDesignPaths } from "../../../shared/design-paths.ts";
 import type { DesignDirEntry, DesignDirResponse, DesignOriginResponse } from "../../../shared/model.ts";
 import { ArticleMedia, ArticleMediaScope } from "../../article-lightbox/ArticleMedia.tsx";
+import { ArticlePullSource } from "../../article-lightbox/pullSource.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Collapsed, Expanded } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
@@ -268,6 +269,12 @@ function ImageBody({ path, load, onError, onRetry }: { path: string; load: Load;
 }
 
 function MdBody({ load, onRetry }: { load: Load; onRetry: () => void }): ReactNode {
-  if (load.status === "ok") return <Text>{load.text}</Text>;
+  // 設計稿不是任務文字：它的相對路徑指設計稿資料夾，不能拿任務 PR 的證據圖頂替。
+  if (load.status === "ok")
+    return (
+      <ArticlePullSource pulls={undefined}>
+        <Text>{load.text}</Text>
+      </ArticlePullSource>
+    );
   return <Status load={load} onRetry={onRetry} />;
 }
