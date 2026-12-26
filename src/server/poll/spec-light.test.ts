@@ -20,8 +20,17 @@ function fake(opts: { truncated?: boolean } = {}) {
       switch (route) {
         case "GET /repos/{owner}/{repo}":
           return { data: { default_branch: "main" } };
-        case "GET /repos/{owner}/{repo}/branches":
-          return { data: [] };
+        case "POST /graphql":
+          return {
+            data: {
+              data: {
+                repository: {
+                  defaultBranchRef: { target: { oid: "M1" } },
+                  refs: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+                },
+              },
+            },
+          };
         case "GET /repos/{owner}/{repo}/git/trees/{tree_sha}":
           return {
             data: {
@@ -66,7 +75,7 @@ const known = (...shas: string[]) =>
 const sortByPath = <T extends { path: string }>(xs: T[]) => [...xs].sort((a, b) => a.path.localeCompare(b.path));
 
 describe("listSpecFilesLight（A 輪詢讀取 1.3）", () => {
-  it("known 全有時只有三次呼叫（預設分支、tree、branches）", async () => {
+  it("known 全有時只有三次呼叫（預設分支、tree、spec 分支查詢）", async () => {
     const { octokit, calls } = fake();
     const src = createGithubSource({ octokit, owner: "o", repo: "r" });
     const out = await src.listSpecFilesLight!(known("sha-a1", "sha-a2", "sha-b1"));

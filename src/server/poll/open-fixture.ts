@@ -120,11 +120,19 @@ export function openFixture(size: OpenFixtureSize) {
           return { data: { check_runs: [] } };
         case "GET /repos/{owner}/{repo}/commits/{ref}/status":
           return { data: { statuses: [] } };
-        case "GET /repos/{owner}/{repo}/branches":
-          return { data: [] };
-        // 合併佇列：清單一次、ruleset 一次。
+        // 合併佇列：清單一次、ruleset 一次。spec 分支查詢一次。兩種 GraphQL 共用這一份回應。
         case "POST /graphql":
-          return { data: { data: { repository: { defaultBranchRef: { name: "main" }, mergeQueue: { entries: { nodes: [] } } } } } };
+          return {
+            data: {
+              data: {
+                repository: {
+                  defaultBranchRef: { name: "main", target: { oid: "M1" } },
+                  mergeQueue: { entries: { nodes: [] } },
+                  refs: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+                },
+              },
+            },
+          };
         case "GET /repos/{owner}/{repo}/rules/branches/{branch}":
           return { data: [{ type: "merge_queue" }] };
         case "GET /repos/{owner}/{repo}/git/trees/{tree_sha}":

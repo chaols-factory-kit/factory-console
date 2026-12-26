@@ -54,7 +54,6 @@ function fakeOctokit(opts: { openPulls?: boolean } = {}) {
     "GET /repos/{owner}/{repo}": { default_branch: "main" },
     "GET /repos/{owner}/{repo}/git/trees/{tree_sha}": { tree: blobs, truncated: false },
     "GET /repos/{owner}/{repo}/git/blobs/{file_sha}": { content: b64("# 實作任務\n") },
-    "GET /repos/{owner}/{repo}/branches": [{ name: "main", commit: { sha: "head" } }],
     "GET /repos/{owner}/{repo}/issues": issues,
     "GET /repos/{owner}/{repo}/issues/{issue_number}/timeline": [],
     "GET /repos/{owner}/{repo}/pulls": pulls,
@@ -62,8 +61,16 @@ function fakeOctokit(opts: { openPulls?: boolean } = {}) {
     "GET /repos/{owner}/{repo}/issues/{issue_number}/comments": [],
     "GET /repos/{owner}/{repo}/commits/{ref}/check-runs": { check_runs: [] },
     "GET /repos/{owner}/{repo}/commits/{ref}/status": { statuses: [] },
-    // 合併佇列：清單一次、ruleset 一次。
-    "POST /graphql": { data: { repository: { defaultBranchRef: { name: "main" }, mergeQueue: { entries: { nodes: [] } } } } },
+    // 合併佇列：清單一次、ruleset 一次。spec 分支查詢一次。兩種 GraphQL 共用這一份回應。
+    "POST /graphql": {
+      data: {
+        repository: {
+          defaultBranchRef: { name: "main", target: { oid: "head" } },
+          mergeQueue: { entries: { nodes: [] } },
+          refs: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+        },
+      },
+    },
     "GET /repos/{owner}/{repo}/rules/branches/{branch}": [{ type: "merge_queue" }],
   };
   const octokit: OctokitLike = {

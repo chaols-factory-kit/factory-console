@@ -152,6 +152,14 @@ export interface DiskStore {
   save(snapshot: DiskSnapshot): Promise<void>;
 }
 
+// 「已合併的分支 head」的存放。併進預設分支就不會變回沒併，所以只記分支 head（spec-branch-fast）。
+export interface MergedStore {
+  // 讀不到、壞掉、版本不認得：回 []。
+  load(): Promise<string[]>;
+  // 寫整份清單。寫不了就 reject，由呼叫端吞掉。
+  save(heads: string[]): Promise<void>;
+}
+
 // 設定只讀預設分支上這兩個檔。路徑是固定的兩個值，沒有任何參數能換成別的檔。
 export type SettingsPath = ".factory/gates.json" | ".factory/factory.json";
 

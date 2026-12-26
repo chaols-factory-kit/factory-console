@@ -5,7 +5,7 @@
 // 經過（getQueueTrail）只在詳細頁與「停在驗證關卡、PR 開著、沒排在佇列」的任務讀，固定資料裡沒有那種任務。
 export const QUEUE_READS = 2;
 
-// 暖的一次（memo 已暖、資料不放開著的 PR）：repo、tree、branches、issues 一頁、pulls 一頁，加佇列。
+// 暖的一次（memo 已暖、資料不放開著的 PR）：repo、tree、spec 分支查詢、issues 一頁、pulls 一頁，加佇列。
 export const WARM_POLL_BUDGET = 6 + QUEUE_READS;
 
 // 一頁最多 100 筆（github.ts 的 PER_PAGE）。沒有資料也要讀一頁。
@@ -19,7 +19,8 @@ export interface PollFixtureSize {
 }
 
 // 冷的一次（新的 createMemo()）。照 github.ts 現況：
-//   規格：repo 1 + tree 1 + 每個檔案內容 1 + branches 1（overlaySpecBranches，沒有 spec 分支就只讀清單）
+//   規格：repo 1 + tree 1 + 每個檔案內容 1 + spec 分支查詢 1（overlaySpecBranches 的 GraphQL，每 100 條一次）
+//         + 每個沒確認過的 spec 分支 head 一次 compare（這裡的固定資料沒有 spec 分支，是 0）
 //   任務：issues 頁數 + 每筆任務時間線 1 頁
 //   PR：pulls 頁數 + 每個 PR 4 次（reviews、comments、check-runs、status）
 export function coldPollBudget(fixture: PollFixtureSize): number {
@@ -30,7 +31,7 @@ export function coldPollBudget(fixture: PollFixtureSize): number {
 }
 
 // 暖的一次，資料裡有開著的 PR：開著的 PR 的細節不進 memo，每次重讀那 4 次。
-// 底數用實測校正：暖的平常次數是 5（repo、tree、branches、issues、pulls），不是設計寫的 4。
+// 底數用實測校正：暖的平常次數是 5（repo、tree、spec 分支查詢、issues、pulls），不是設計寫的 4。
 const WARM_BASE = 5 + QUEUE_READS;
 export function warmPollBudgetWithOpen(openPulls: number): number {
   return WARM_BASE + 4 * openPulls;
@@ -44,7 +45,7 @@ export function warmPollBudgetForIssues(issues: number): number {
 
 // 開著的版本（poll-open-only 6.3）。暖的一輪：
 //   兩份開著的清單（任務、PR 各一頁）
-//   規格 3 次（repo、tree、branches）
+//   規格 3 次（repo、tree、spec 分支查詢）
 //   開著的 PR 的細節每個 4 次
 //   消失的每筆任務：單筆 1、時間線 1，它的每個 PR 5 次（單筆 1 加細節 4）
 // 開著的與消失的都不超過一頁（100 筆）。已關的筆數不在公式裡，這就是「不隨歷史長」。

@@ -20,6 +20,7 @@ import type {
   EvidenceFile,
   GetTaskResult,
   IssueRef,
+  MergedStore,
   MergeGroupRun,
   OnProgress,
   PullInfo,
@@ -60,6 +61,8 @@ export interface GithubSourceOptions {
   repo: string;
   // 本機的專案資料夾。證據檔從它底下讀。沒給就當沒有證據檔。
   localPath?: string | undefined;
+  // 已合併的分支 head 存哪。沒給就只記在記憶體。
+  mergedStore?: MergedStore | undefined;
 }
 
 const PER_PAGE = 100;
@@ -73,6 +76,9 @@ const QUEUE_LIST_QUERY =
   "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){defaultBranchRef{name} mergeQueue{entries(first:100){nodes{position state pullRequest{number}}}}}}";
 const QUEUE_TRAIL_QUERY =
   "query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){timelineItems(first:100,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason}}}}}}";
+// 只要 spec/ 底下的分支，同一次回應帶預設分支的 head。回來的 name 不含 refPrefix。
+const SPEC_REFS_QUERY =
+  'query($owner:String!,$repo:String!,$cursor:String){repository(owner:$owner,name:$repo){defaultBranchRef{target{oid}} refs(refPrefix:"refs/heads/spec/",first:100,after:$cursor){nodes{name target{oid}} pageInfo{hasNextPage endCursor}}}}';
 
 function isNotFound(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { status?: number }).status === 404;
@@ -85,8 +91,9 @@ export function createOctokitFromCredential(): OctokitLike | undefined {
 }
 
 // 這個檔案沒有模組層級的快取。每一次呼叫都重打 GitHub。
-// 唯一的例外：compare 的結果以（分支 head sha、預設分支 head sha）為鍵，記在 createGithubSource 的閉包裡。
-export function createGithubSource({ octokit, owner, repo, localPath }: GithubSourceOptions): ReadSource {
+// 唯一的例外：compare 的結果記在 createGithubSource 的閉包裡。已合併的只用分支 head 記（給了 mergedStore 就跨重啟），
+// 未合併的以（分支 head sha、預設分支 head sha）為鍵。
+export function createGithubSource({ octokit, owner, repo, localPath, mergedStore }: GithubSourceOptions): ReadSource {
   const base = { owner, repo };
   const localEvidence = localPath ? createLocalEvidence({ localPath }) : undefined;
 
@@ -112,7 +119,7 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     return (await getWithHeaders(route, params)).data;
   }
 
-  // 限流器：只包 getRelations 的請求。失敗也釋放名額（finally）。
+  // 限流器：同時發的那幾種請求共用。失敗也釋放名額（finally）。
   let inflight = 0;
   const waiting: (() => void)[] = [];
 
@@ -365,43 +372,104 @@ export function createGithubSource({ octokit, owner, repo, localPath }: GithubSo
     );
   }
 
-  // compare 的結果，以（分支 head sha、預設分支 head sha）為鍵。這個 source 活多久就記多久。
-  const mergedMemo = new Map<string, boolean>();
+  // 已合併的分支 head。併進預設分支就不會變回沒併，所以不看預設分支 head。
+  const mergedHeads = new Set<string>();
+  // 未合併的，鍵是（分支 head sha、預設分支 head sha）：預設分支一動就要重問。只在記憶體。
+  const unmergedKeys = new Set<string>();
+  // 建立 source 時就開始讀，只讀一次。讀失敗當成空的。
+  const loaded: Promise<void> = mergedStore
+    ? Promise.resolve()
+        .then(() => mergedStore.load())
+        .then((heads) => heads.forEach((h) => mergedHeads.add(h)))
+        .catch(() => {})
+    : Promise.resolve();
 
-  async function isMerged(defaultName: string, defaultSha: string, name: string, sha: string): Promise<boolean> {
-    const key = `${sha}:${defaultSha}`;
-    const hit = mergedMemo.get(key);
-    if (hit !== undefined) return hit;
-    const cmp = (await get("GET /repos/{owner}/{repo}/compare/{basehead}", {
-      basehead: `${defaultName}...${name}`,
-    })) as Json;
-    if (typeof cmp.ahead_by !== "number") throw new Error(`讀不到 ${defaultName}...${name} 的 ahead_by`);
-    const merged = cmp.ahead_by === 0;
-    mergedMemo.set(key, merged);
-    return merged;
+  // save 排成一條鏈，不同時寫。失敗吞掉，記下還沒寫成，下一次讀取再寫。
+  let unsaved = false;
+  let saving: Promise<void> = Promise.resolve();
+  function saveMerged(store: MergedStore): Promise<void> {
+    saving = saving
+      .then(() => store.save([...mergedHeads]))
+      .then(
+        () => {
+          unsaved = false;
+        },
+        () => {
+          unsaved = true;
+        },
+      );
+    return saving;
+  }
+
+  type SpecBranch = { name: string; n: number; sha: string };
+
+  // spec/<n> 分支清單與預設分支 head。預設分支 head 用第一頁的。
+  async function listSpecBranches(): Promise<{ defaultSha: string; branches: SpecBranch[] }> {
+    let defaultSha = "";
+    const branches: SpecBranch[] = [];
+    let cursor: string | null = null;
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const data: Json = await graphql(SPEC_REFS_QUERY, { owner, repo, cursor });
+      const refs = data.repository?.refs;
+      if (!Array.isArray(refs?.nodes)) throw new Error("讀不到 spec 分支清單");
+      if (page === 1) defaultSha = String(data.repository.defaultBranchRef?.target?.oid ?? "");
+      for (const node of refs.nodes as Json[]) {
+        const name = `spec/${String(node.name)}`;
+        const n = isSpecBranchName(name);
+        if (n === null) continue;
+        const sha = String(node.target?.oid ?? "");
+        if (!sha) throw new Error(`讀不到分支 ${name} 的 head`);
+        branches.push({ name, n, sha });
+      }
+      if (!refs.pageInfo?.hasNextPage) break;
+      cursor = String(refs.pageInfo.endCursor);
+    }
+    return { defaultSha, branches };
+  }
+
+  // 問還沒確認過的分支是不是已合併（ahead_by 是 0）。同一個 head 只問一次，同時發、走限流。
+  // compare 用 sha 不用分支名：清單讀完之後分支可能又動了，結果不可以記到舊的 head 上。
+  // 成功的全部記下並寫出去之後，才丟出第一個錯誤：問成功的不因為別條失敗而重問。
+  async function confirmMerged(defaultName: string, defaultSha: string, branches: SpecBranch[]): Promise<void> {
+    const ask = [...new Set(branches.map((b) => b.sha))].filter(
+      (sha) => !mergedHeads.has(sha) && !unmergedKeys.has(`${sha}:${defaultSha}`),
+    );
+    let found = false;
+    const results = await Promise.allSettled(
+      ask.map(async (sha) => {
+        const basehead = `${defaultName}...${sha}`;
+        const cmp = (await limited("GET /repos/{owner}/{repo}/compare/{basehead}", { basehead })) as Json;
+        if (typeof cmp.ahead_by !== "number") throw new Error(`讀不到 ${basehead} 的 ahead_by`);
+        if (cmp.ahead_by === 0) {
+          mergedHeads.add(sha);
+          found = true;
+        } else {
+          unmergedKeys.add(`${sha}:${defaultSha}`);
+        }
+      }),
+    );
+    if (mergedStore && (found || unsaved)) await saveMerged(mergedStore);
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) throw failed.reason;
   }
 
   // 把未合併的 spec/<n> 分支疊在預設分支那一版上。判法同 spec-branch.ts：ahead_by 是 0 才算已合併。
-  // 為了請求預算，預設分支 head 從 branches 清單取，不逐條呼叫 locateSpecBranch。
+  // 為了請求預算，預設分支 head 跟分支清單同一次讀，不逐條呼叫 locateSpecBranch。
   async function overlaySpecBranches(
     base: SpecFile[],
     defaultName: string,
     known: ReadonlyMap<string, string>,
   ): Promise<SpecFile[]> {
-    const branches = await getPaged("GET /repos/{owner}/{repo}/branches");
-    const specBranches = branches
-      .map((b) => ({ name: String(b.name), n: isSpecBranchName(String(b.name)), sha: String(b.commit?.sha ?? "") }))
-      .filter((b): b is { name: string; n: number; sha: string } => b.n !== null);
-    if (specBranches.length === 0) return base;
-
-    const defaultSha = String(branches.find((b) => b.name === defaultName)?.commit?.sha ?? "");
-    if (!defaultSha) throw new Error(`讀不到預設分支 ${defaultName} 的 head`);
+    await loaded;
+    const { defaultSha, branches: specBranches } = await listSpecBranches();
+    if (specBranches.length > 0 && !defaultSha) throw new Error(`讀不到預設分支 ${defaultName} 的 head`);
+    await confirmMerged(defaultName, defaultSha, specBranches);
 
     const baseShas = new Map(base.map((f) => [f.path, f.sha]));
     // feature -> 宣稱它的分支
     const claims = new Map<string, { ref: string; entries: Json[] }[]>();
     for (const b of specBranches) {
-      if (await isMerged(defaultName, defaultSha, b.name, b.sha)) continue;
+      if (mergedHeads.has(b.sha)) continue;
       const tree = (await get("GET /repos/{owner}/{repo}/git/trees/{tree_sha}", {
         tree_sha: b.sha,
         recursive: "1",

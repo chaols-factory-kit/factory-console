@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGithubSource, type OctokitLike } from "./github.ts";
+import type { MergedStore } from "./types.ts";
 
 type Handler = (params: Record<string, unknown>) => unknown;
 
@@ -88,9 +89,29 @@ describe("github 來源：額度", () => {
   });
 });
 
+// 查 spec 分支那一次 GraphQL 的假回應。回應裡的 name 跟 GitHub 一樣去掉 spec/ 前綴。
+// 一頁 100 條，cursor 是下一頁的起點。
+function refsReply(branches: { name: string; sha: string }[], params: Record<string, unknown> = {}, head = "M1") {
+  const from = Number((params.variables as { cursor?: string | null } | undefined)?.cursor ?? 0);
+  const next = from + 100;
+  return {
+    data: {
+      repository: {
+        defaultBranchRef: { target: { oid: head } },
+        refs: {
+          nodes: branches
+            .slice(from, next)
+            .map((b) => ({ name: b.name.replace(/^spec\//, ""), target: { oid: b.sha } })),
+          pageInfo: { hasNextPage: next < branches.length, endCursor: next < branches.length ? String(next) : null },
+        },
+      },
+    },
+  };
+}
+
 const BASE: Record<string, Handler> = {
   "GET /repos/{owner}/{repo}": () => ({ default_branch: "main" }),
-  "GET /repos/{owner}/{repo}/branches": () => [],
+  "POST /graphql": (p) => refsReply([], p),
 };
 
 describe("github 來源：任務", () => {
@@ -763,7 +784,7 @@ describe("github 來源：specs 與證據", () => {
         request: async (route, params = {}) => {
           const p = params as Record<string, string>;
           if (route === "GET /repos/{owner}/{repo}") return { data: { default_branch: "main" } };
-          if (route === "GET /repos/{owner}/{repo}/branches") return { data: [] };
+          if (route === "POST /graphql") return { data: refsReply([], p) };
           if (route === CONTENTS) {
             if (p.path === "specs")
               return { data: names(n).map((x) => ({ type: "file", path: `specs/${x}.md`, sha: shaOf(x) })) };
@@ -920,6 +941,7 @@ function branchRepo(opts: {
   branches: Record<string, { sha: string; ahead: number; files: Record<string, string> }>;
   blobs: Record<string, string>; // sha -> 內容
   branchesFail?: boolean;
+  head?: string; // 預設分支的 head
 }) {
   const toTree = (files: Record<string, string>) => ({
     truncated: false,
@@ -927,16 +949,19 @@ function branchRepo(opts: {
   });
   return fake({
     ...BASE,
-    "GET /repos/{owner}/{repo}/branches": () => {
+    "POST /graphql": (p) => {
       if (opts.branchesFail) throw Object.assign(new Error("boom"), { status: 500 });
-      return [
-        { name: "main", commit: { sha: "M1" } },
-        ...Object.entries(opts.branches).map(([name, b]) => ({ name, commit: { sha: b.sha } })),
-      ];
+      return refsReply(
+        Object.entries(opts.branches).map(([name, b]) => ({ name, sha: b.sha })),
+        p,
+        opts.head,
+      );
     },
     "GET /repos/{owner}/{repo}/compare/{basehead}": (p) => {
-      const name = String(p.basehead).split("...")[1] as string;
-      return { ahead_by: opts.branches[name]?.ahead ?? 0 };
+      const head = String(p.basehead).split("...")[1] as string;
+      const b = Object.values(opts.branches).find((x) => x.sha === head);
+      if (!b) throw Object.assign(new Error(`compare 要用 sha，收到 ${head}`), { status: 404 });
+      return { ahead_by: b.ahead };
     },
     "GET /repos/{owner}/{repo}/git/trees/{tree_sha}": (p) => {
       if (p.tree_sha === "main") return toTree(opts.main);
@@ -1088,6 +1113,284 @@ describe("github 來源：疊上未合併的 spec 分支", () => {
     expect(calls.length).toBeLessThanOrEqual(5);
     expect(calls.filter((c) => c.route.includes("compare")).length).toBe(0);
     expect(calls.filter((c) => c.route.includes("blobs")).length).toBe(0);
+  });
+});
+
+describe("github 來源：找規格分支", () => {
+  const COMPARE = "GET /repos/{owner}/{repo}/compare/{basehead}";
+  type Call = { route: string; params: Record<string, unknown> };
+  const asked = (calls: Call[]) =>
+    calls.filter((c) => c.route === COMPARE).map((c) => String(c.params.basehead).split("...")[1] as string);
+  const queries = (calls: Call[]) => calls.filter((c) => c.route === "POST /graphql");
+
+  // n 條 spec 分支，head 是 H1…Hn，預設全部已合併。
+  const many = (n: number, ahead = 0) =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`spec/${i + 1}`, { sha: `H${i + 1}`, ahead, files: {} }]),
+    ) as Record<string, { sha: string; ahead: number; files: Record<string, string> }>;
+
+  const repoOf = (
+    branches: Record<string, { sha: string; ahead: number; files: Record<string, string> }>,
+    blobs: Record<string, string> = {},
+  ) => {
+    const opts = { main: {} as Record<string, string>, branches, blobs, head: "M1" };
+    return { opts, ...branchRepo(opts) };
+  };
+
+  const source = (octokit: OctokitLike, mergedStore?: MergedStore) =>
+    createGithubSource({ octokit, owner: "o", repo: "r", ...(mergedStore ? { mergedStore } : {}) });
+
+  const read = (src: ReturnType<typeof source>) => src.listSpecFilesLight!(new Map());
+
+  function memStore() {
+    const state = { heads: [] as string[], loads: 0, saves: [] as string[][] };
+    const store: MergedStore = {
+      load: async () => {
+        state.loads++;
+        return [...state.heads];
+      },
+      save: async (heads) => {
+        state.saves.push([...heads]);
+        state.heads = [...heads];
+      },
+    };
+    return { store, state };
+  }
+
+  it("只查 spec/ 開頭的分支與預設分支 head，不讀分支清單；不是任務編號的不疊也不 compare", async () => {
+    const { octokit, calls } = repoOf(
+      {
+        "spec/7": { sha: "B1", ahead: 1, files: { "specs/f/spec.json": "s7" } },
+        "spec/abc": { sha: "B2", ahead: 1, files: { "specs/g/spec.json": "s7" } },
+        "spec/12/a": { sha: "B3", ahead: 1, files: { "specs/h/spec.json": "s7" } },
+      },
+      { s7: specJson(7) },
+    );
+    const files = await read(source(octokit));
+    expect(files.map((f) => [f.path, f.ref])).toEqual([["specs/f/spec.json", "spec/7"]]);
+    expect(calls.filter((c) => c.route === "GET /repos/{owner}/{repo}/branches")).toEqual([]);
+    expect(queries(calls)).toHaveLength(1);
+    const query = String(queries(calls)[0]?.params.query);
+    expect(query).toContain('refPrefix:"refs/heads/spec/"');
+    expect(query).toContain("defaultBranchRef{target{oid}}");
+    expect(queries(calls)[0]?.params.variables).toMatchObject({ owner: "o", repo: "r" });
+    // basehead 是預設分支名加分支 head 的 sha
+    expect(calls.filter((c) => c.route === COMPARE).map((c) => c.params.basehead)).toEqual(["main...B1"]);
+  });
+
+  it("超過 100 條照 pageInfo 翻頁，第二頁的分支也疊得到", async () => {
+    const { octokit, calls } = repoOf(
+      { ...many(150), "spec/999": { sha: "U1", ahead: 1, files: { "specs/f/spec.json": "s999" } } },
+      { s999: specJson(999) },
+    );
+    const files = await read(source(octokit));
+    expect(queries(calls).map((c) => (c.params.variables as { cursor: unknown }).cursor)).toEqual([null, "100"]);
+    expect(asked(calls)).toHaveLength(151);
+    expect(files.map((f) => f.ref)).toEqual(["spec/999"]);
+  });
+
+  it("翻頁的上限是 50 頁", async () => {
+    let n = 0;
+    const { octokit, calls } = fake({
+      ...BASE,
+      "GET /repos/{owner}/{repo}/git/trees/{tree_sha}": () => ({ truncated: false, tree: [] }),
+      "POST /graphql": () => ({
+        data: {
+          repository: {
+            defaultBranchRef: { target: { oid: "M1" } },
+            refs: { nodes: [], pageInfo: { hasNextPage: true, endCursor: String(++n) } },
+          },
+        },
+      }),
+    });
+    await read(source(octokit));
+    expect(queries(calls)).toHaveLength(50);
+  });
+
+  it("沒有任何 spec 分支只發查詢，不發 compare", async () => {
+    const { octokit, calls } = repoOf({});
+    await read(source(octokit));
+    expect(queries(calls)).toHaveLength(1);
+    expect(asked(calls)).toEqual([]);
+  });
+
+  const refs = (nodes: unknown[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
+  const node = { name: "7", target: { oid: "B1" } };
+  for (const [label, body] of [
+    ["回應帶 errors", { errors: [{ message: "壞了" }] }],
+    ["沒有 refs", { data: { repository: { defaultBranchRef: { target: { oid: "M1" } } } } }],
+    ["有規格分支但沒有預設分支 head", { data: { repository: { defaultBranchRef: null, refs: refs([node]) } } }],
+    [
+      "某一條沒有 oid",
+      { data: { repository: { defaultBranchRef: { target: { oid: "M1" } }, refs: refs([node, { name: "8" }]) } } },
+    ],
+  ] as const) {
+    it(`${label}：整次讀取失敗`, async () => {
+      const { octokit, calls } = fake({
+        ...BASE,
+        "GET /repos/{owner}/{repo}/git/trees/{tree_sha}": () => ({ truncated: false, tree: [] }),
+        [COMPARE]: () => ({ ahead_by: 0 }),
+        "POST /graphql": () => body,
+      });
+      await expect(read(source(octokit))).rejects.toThrow();
+      expect(asked(calls)).toEqual([]);
+    });
+  }
+
+  it("預設分支 head 換了只重問未合併的；分支 head 換了重問那一條", async () => {
+    const { octokit, calls, opts } = repoOf({ ...many(3), "spec/9": { sha: "U1", ahead: 1, files: {} } });
+    const src = source(octokit);
+    await read(src);
+    expect(asked(calls).sort()).toEqual(["H1", "H2", "H3", "U1"]);
+
+    calls.length = 0;
+    await read(src);
+    expect(asked(calls)).toEqual([]);
+
+    opts.head = "M2";
+    calls.length = 0;
+    await read(src);
+    expect(asked(calls)).toEqual(["U1"]);
+
+    (opts.branches["spec/2"] as { sha: string }).sha = "H2b";
+    calls.length = 0;
+    await read(src);
+    expect(asked(calls)).toEqual(["H2b"]);
+  });
+
+  it("兩條分支指向同一個 head 只問一次", async () => {
+    const { octokit, calls } = repoOf({
+      "spec/1": { sha: "SAME", ahead: 0, files: {} },
+      "spec/2": { sha: "SAME", ahead: 0, files: {} },
+    });
+    await read(source(octokit));
+    expect(asked(calls)).toEqual(["SAME"]);
+  });
+
+  it("存放：200 條已合併的分支，第二個 source 發 0 次 compare；只存已合併的 head", async () => {
+    const { octokit, calls } = repoOf({ ...many(200), "spec/999": { sha: "U1", ahead: 1, files: {} } });
+    const { store, state } = memStore();
+    await read(source(octokit, store));
+    expect(state.saves).toHaveLength(1);
+    expect(state.heads.sort()).toEqual(Array.from({ length: 200 }, (_, i) => `H${i + 1}`).sort());
+
+    calls.length = 0;
+    const second = source(octokit, store);
+    await read(second);
+    expect(asked(calls)).toEqual(["U1"]);
+    // 沒有新的已合併就不寫
+    expect(state.saves).toHaveLength(1);
+    // 一個 source 只讀一次
+    await read(second);
+    expect(state.loads).toBe(2);
+  });
+
+  it("存放的 load 失敗：當成沒有記憶，照常回規格", async () => {
+    const { octokit, calls } = repoOf(many(2));
+    const store: MergedStore = {
+      load: () => Promise.reject(new Error("讀不了")),
+      save: async () => {},
+    };
+    await expect(read(source(octokit, store))).resolves.toEqual([]);
+    expect(asked(calls).sort()).toEqual(["H1", "H2"]);
+  });
+
+  it("存放的 save 失敗：照常回規格，下一次讀取再寫", async () => {
+    const { octokit, calls } = repoOf(many(2));
+    const saves: string[][] = [];
+    let fail = true;
+    const store: MergedStore = {
+      load: async () => [],
+      save: async (heads) => {
+        saves.push([...heads].sort());
+        if (fail) throw new Error("寫不了");
+      },
+    };
+    const src = source(octokit, store);
+    await expect(read(src)).resolves.toEqual([]);
+    fail = false;
+    calls.length = 0;
+    await read(src);
+    await read(src);
+    expect(asked(calls)).toEqual([]);
+    expect(saves).toEqual([
+      ["H1", "H2"],
+      ["H1", "H2"],
+    ]);
+  });
+
+  it("同時讀兩次：save 一次寫完才寫下一次", async () => {
+    const { octokit } = repoOf(many(2));
+    const stats = { inflight: 0, max: 0, saves: 0 };
+    const store: MergedStore = {
+      load: async () => [],
+      save: async () => {
+        stats.saves++;
+        stats.inflight++;
+        stats.max = Math.max(stats.max, stats.inflight);
+        await new Promise((r) => setTimeout(r, 5));
+        stats.inflight--;
+      },
+    };
+    const src = source(octokit, store);
+    await Promise.all([read(src), read(src)]);
+    expect(stats.saves).toBe(2);
+    expect(stats.max).toBe(1);
+  });
+
+  it("一條 compare 失敗：讀取失敗，成功的先記下並寫，下一次只重問失敗那一條", async () => {
+    const inner = repoOf(many(3));
+    let fail = true;
+    const octokit: OctokitLike = {
+      request: async (route, params = {}) => {
+        const res = await inner.octokit.request(route, params);
+        if (route === COMPARE) {
+          if (fail && String(params.basehead).endsWith("...H1")) throw new Error("第一條壞了");
+          // 別條比失敗的那一條晚回來
+          await new Promise((r) => setTimeout(r, 5));
+        }
+        return res;
+      },
+    };
+    const { store, state } = memStore();
+    const src = source(octokit, store);
+    await expect(read(src)).rejects.toThrow("第一條壞了");
+    expect(state.heads.sort()).toEqual(["H2", "H3"]);
+
+    fail = false;
+    inner.calls.length = 0;
+    await read(src);
+    expect(asked(inner.calls)).toEqual(["H1"]);
+  });
+
+  it("200 條沒有記憶、每個請求 0.4 秒：5 秒內完成，同時在飛大於 1、不超過 50", async () => {
+    vi.useFakeTimers();
+    try {
+      const inner = repoOf(many(200));
+      const stats = { inflight: 0, max: 0 };
+      const octokit: OctokitLike = {
+        request: async (route, params = {}) => {
+          stats.inflight++;
+          stats.max = Math.max(stats.max, stats.inflight);
+          await new Promise((r) => setTimeout(r, 400));
+          stats.inflight--;
+          return inner.octokit.request(route, params);
+        },
+      };
+      let settled = false;
+      const p = read(source(octokit)).then((files) => {
+        settled = true;
+        return files;
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(settled).toBe(true);
+      expect(await p).toEqual([]);
+      expect(asked(inner.calls)).toHaveLength(200);
+      expect(stats.max).toBeGreaterThan(1);
+      expect(stats.max).toBeLessThanOrEqual(50);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
