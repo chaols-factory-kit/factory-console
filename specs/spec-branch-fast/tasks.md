@@ -2,8 +2,8 @@
 
 順序：1 先，2 等 1（用 1 定義的介面），3 等 1 與 2。
 
-- [ ] 1. 找規格分支
-- [ ] 1.1 只問 `spec/` 開頭的分支，已合併的不重問，要問的同時問
+- [x] 1. 找規格分支
+- [x] 1.1 只問 `spec/` 開頭的分支，已合併的不重問，要問的同時問
   - `github.ts` 的 `overlaySpecBranches` 改用一次 GraphQL 查詢取 `spec/` 分支與預設分支 head，超過 100 條照 `pageInfo` 翻頁，頁數上限同 `MAX_PAGES`
   - 分支名接回 `spec/` 之後照舊過 `isSpecBranchName`
   - 查詢失敗、回應帶 `errors`、有規格分支但讀不到預設分支 head 或某一條沒有 `oid`，整次讀取失敗
