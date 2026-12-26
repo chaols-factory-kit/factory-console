@@ -193,7 +193,7 @@ describe("RepoChip 頂端身分", () => {
     const h = await mount({ info: { ...info, repo: "owner/some-repo" } });
     await open(h);
     const p = pop(h)!;
-    expect(p.querySelector(".repo-popover-avatar")!.textContent).toBe("OR");
+    expect(p.querySelector(".repo-popover-avatar")!.textContent).toBe("SR");
     const name = p.querySelector<HTMLElement>(".repo-popover-repo")!;
     expect(name.textContent).toBe("some-repo");
     expect(name.getAttribute("title")).toBe("some-repo");
@@ -346,9 +346,80 @@ describe("RepoChip 圓鈕的點", () => {
   });
 });
 
+// jsdom 會把顏色正規化，所以拿同一個值先過一次 style 再比。
+const norm = (c: string): string => {
+  const el = document.createElement("i");
+  el.style.backgroundColor = c;
+  return el.style.backgroundColor;
+};
+
+describe("RepoChip 產品頭像", () => {
+  const body = (root: ParentNode): HTMLElement => root.querySelector<HTMLElement>(".product-avatar-body")!;
+
+  it("factory-console：綠底點點、藍圈水滴、黑字 FC", async () => {
+    const h = await mount({ info: { ...info, repo: "o/factory-console", has_credential: true } });
+    const av = button(h).querySelector<HTMLElement>(".product-avatar")!;
+    expect(av.style.width).toBe("36px");
+    expect(av.style.height).toBe("36px");
+    expect(body(av).textContent).toBe("FC");
+    expect(body(av).className).toContain("product-avatar-s3");
+    expect(body(av).className).toContain("product-avatar-p2");
+    expect(body(av).style.backgroundColor).toBe(norm("#52bd28"));
+    expect(body(av).style.color).toBe(norm("#000"));
+    expect(av.querySelector<HTMLElement>(".product-avatar-ring")!.style.background).toBe(norm("#2688d9"));
+  });
+
+  it("shop-admin：紫底素面、綠圈六角、白字 SA", async () => {
+    const h = await mount({ info: { ...info, repo: "o/shop-admin", has_credential: true } });
+    const av = button(h).querySelector<HTMLElement>(".product-avatar")!;
+    expect(body(av).textContent).toBe("SA");
+    expect(body(av).className).toContain("product-avatar-s2");
+    expect(body(av).className).toContain("product-avatar-p0");
+    expect(body(av).style.backgroundColor).toBe(norm("#7f28bd"));
+    expect(body(av).style.color).toBe(norm("#fff"));
+    expect(av.querySelector<HTMLElement>(".product-avatar-ring")!.style.background).toBe(norm("#26d950"));
+  });
+
+  it("右上角 36px、外圈 2.5px、縫 1.5px、字 13px", async () => {
+    const h = await mount({ info: { ...info, has_credential: true } });
+    const av = button(h).querySelector<HTMLElement>(".product-avatar")!;
+    expect(av.querySelector<HTMLElement>(".product-avatar-gap")!.style.inset).toBe("2.5px");
+    expect(body(av).style.inset).toBe("4px");
+    expect(body(av).style.fontSize).toBe("13px");
+  });
+
+  it("選單裡 40px、字 14px", async () => {
+    const h = await mount({ info: { ...info, has_credential: true } });
+    await open(h);
+    const av = pop(h)!.querySelector<HTMLElement>(".product-avatar")!;
+    expect(av.style.width).toBe("40px");
+    expect(av.style.height).toBe("40px");
+    expect(body(av).style.fontSize).toBe("14px");
+  });
+
+  it("沒有資料：灰圓，不畫三層", async () => {
+    const h = await mount({ info: null });
+    expect(button(h).querySelector(".product-avatar-body")).toBeNull();
+    expect(button(h).className).toContain("repo-chip-empty");
+  });
+
+  it("點用頭像的點樣式，位置不變", async () => {
+    const h = await mount({});
+    expect(dots(h)[0]!.className).toContain("product-avatar-dot");
+    const h2 = await mount({ version: newer, info: { ...info, has_credential: true } });
+    expect(dots(h2)[0]!.className).toContain("product-avatar-dot-new");
+  });
+});
+
 describe("RepoChip 樣式規則", () => {
   const css = (): string => readFileSync(join(import.meta.dirname, "..", "styles.css"), "utf8");
   const block = (sel: string): string => new RegExp(`\\.${sel}\\s*\\{[^}]*\\}`).exec(css())?.[0] ?? "";
+
+  it("styles.css：圓鈕沒有舊的圓框，hover 沒有背景色", () => {
+    expect(block("repo-chip-button")).not.toMatch(/border:\s*1px/);
+    expect(block("repo-chip-button")).not.toMatch(/background:\s*var/);
+    expect(css()).not.toMatch(/\.repo-chip-button:hover/);
+  });
 
   it("styles.css：圓鈕沒有自己的寬高（與鈴鐺共用 round-btn），紅點定位在圓鈕角上", () => {
     expect(block("repo-chip-button")).not.toMatch(/(^|[^-])(width|height):/);

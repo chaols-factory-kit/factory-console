@@ -139,7 +139,7 @@ describe("2.1 頂端一條", () => {
     expect(bar(host).querySelector(".theme-menu")).toBeNull();
     expect(part(host, "title").textContent).toBe("Factory Console");
     expect(bar(host).textContent).not.toContain("工廠控制台");
-    expect(part(host, "repo").textContent).toBe("O/");
+    expect(part(host, "repo").textContent).toBe("R");
     expect(part(host, "repo").getAttribute("aria-label")).toBe("o/r");
     // 跑派工與新任務收進動作按鈕：平常頂端沒有這兩顆按鈕。
     expect(btn(host, "派工")).toHaveLength(0);
