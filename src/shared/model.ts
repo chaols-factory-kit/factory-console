@@ -596,6 +596,9 @@ export interface Task {
   pulls: PullRequest[];
   // 停在驗證關卡、有開著的 PR，而合併佇列還沒讀到或讀失敗才有。讀到了（含沒有合併佇列）沒有這個欄位。
   queue_check?: QueueCheck;
+  // 停在驗證關卡、關卡上沒有東西可看（整筆沒有可操作的畫面、好撤銷 × 小範圍、CI 沒有停住）才有。
+  // 要不要因此算自動決定，還要看模式沿用自誰：見 shared/handling.ts。
+  nothing_to_see?: true;
   // 誰在哪一站決定了什麼，由舊到新，每站最近 20 筆。精簡版也帶。舊資料沒有這個欄位時當作 []。
   decisions?: Decision[];
   // 派工停手留言（autopilot 沒有合併這一筆）晚於最近一次狀態標籤才有。沒停手就沒有這個欄位。
