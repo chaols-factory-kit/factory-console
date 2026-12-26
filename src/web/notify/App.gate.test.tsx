@@ -51,9 +51,9 @@ let watches: string[] = [];
 let pollAnswers: (() => Response)[] = [];
 let watchAnswers: (() => Response)[] = [];
 
-function stub(initial: Task[]): void {
+function stub(initial: Task[], repo: string = info.repo): void {
   const events: LoadEvent[] = [
-    { type: "ready", info, tasks: initial },
+    { type: "ready", info: { ...info, repo }, tasks: initial },
     { type: "done", key: "specs", total: null },
     { type: "done", key: "traces", total: null },
     { type: "done", key: "relations", total: null },
@@ -144,11 +144,11 @@ describe("通知接線", () => {
   it("電腦版：第一次打開沒有提示、標題帶筆數；新到一筆後提示出現、筆數加一", async () => {
     stub([task(1, "fac-evidence")]);
     const host = await mount();
-    expect(document.title).toBe("(1) Factory Console");
+    expect(document.title).toBe("(1) r");
     expect(host.querySelector(".gate-tip")).toBeNull();
     pollAnswers.push(good([task(1, "fac-evidence"), task(2, "fac-needs-spec")]));
     await wait(700);
-    expect(document.title).toBe("(2) Factory Console");
+    expect(document.title).toBe("(2) r");
     const tip = host.querySelector(".gate-tip")!;
     expect(tip.textContent).toContain("#2");
     expect(tip.textContent).toContain("規格關卡");
@@ -159,17 +159,39 @@ describe("通知接線", () => {
     expect(notifyCalls.filter((u) => u.includes("tab=all"))).toHaveLength(1);
   });
 
-  it("0 筆：標題只有「Factory Console」", async () => {
+  it("0 筆：標題只有產品名稱", async () => {
     stub([task(1, null)]);
     await mount();
+    expect(document.title).toBe("r");
+  });
+
+  it.each([false, true])("指到產品（手機版 %j）：標題是產品名稱，分頁圖示換上", async (narrow) => {
+    mobile = narrow;
+    stub([task(1, null)], "org/shop-admin");
+    await mount();
+    expect(document.title).toBe("shop-admin");
+    expect(document.head.querySelector('link[rel="icon"]')?.getAttribute("href")).toMatch(/^blob:/);
+  });
+
+  it("指到產品、有 3 筆待決定：名稱前面帶筆數", async () => {
+    stub([task(1, "fac-evidence"), task(2, "fac-needs-info"), task(3, "fac-needs-spec")], "org/shop-admin");
+    await mount();
+    expect(document.title).toBe("(3) shop-admin");
+  });
+
+  it("還沒讀到名稱：標題是「Factory Console」，沒有分頁圖示", async () => {
+    stub([]);
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    await mount();
     expect(document.title).toBe("Factory Console");
+    expect(document.head.querySelector('link[rel="icon"]')).toBeNull();
   });
 
   it("手機版：標題照樣跟著筆數，hook 順序沒壞", async () => {
     mobile = true;
     stub([task(1, "fac-evidence"), task(2, "fac-needs-info")]);
     await mount();
-    expect(document.title).toBe("(2) Factory Console");
+    expect(document.title).toBe("(2) r");
   });
 
   it("非首頁：只打 /api/notify-watch，讀到新的就更新標題，頁面的 tasks 不被換", async () => {
@@ -178,11 +200,11 @@ describe("通知接線", () => {
     stub([task(1, null)]);
     watchAnswers.push(goodWatch([task(1, "fac-evidence")]));
     await mount();
-    expect(document.title).toBe("Factory Console");
+    expect(document.title).toBe("r");
     await wait(700);
     expect(watches.length).toBeGreaterThanOrEqual(1);
     expect(polls).toHaveLength(0);
-    expect(document.title).toBe("(1) Factory Console");
+    expect(document.title).toBe("(1) r");
   });
 
   it("首頁讀到新筆數、切到別頁：標題仍是新筆數，不退回打開時的舊值", async () => {
@@ -190,17 +212,17 @@ describe("通知接線", () => {
     watchAnswers.push(goodWatch([task(1, "fac-evidence"), task(2, "fac-needs-spec")]));
     await mount();
     await wait(700);
-    expect(document.title).toBe("(2) Factory Console");
+    expect(document.title).toBe("(2) r");
     await act(async () => {
       window.location.hash = "#/specs";
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(document.title).toBe("(2) Factory Console");
+    expect(document.title).toBe("(2) r");
     await act(async () => {
       window.location.hash = "#/done";
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(document.title).toBe("(2) Factory Console");
+    expect(document.title).toBe("(2) r");
   });
 
   it("背景讀取只有一份：非首頁切頁不重複起", async () => {
