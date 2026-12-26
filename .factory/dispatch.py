@@ -157,6 +157,9 @@ ASK_RE = re.compile(r"^#*\s*要廠主決定\s*$")
 BROKEN_RE = re.compile(r"^#+\s*產品走不到任務寫的畫面\s*$")
 # 證據留言裡單獨一行，整筆都沒有可操作的畫面才寫（fac-verify 3.4.1）。派工靠它認出關卡上沒有東西可看的那一筆（腳手架 #220）。
 NO_SCREEN_RE = re.compile(r"^整筆沒有可操作的畫面：是\s*$", re.M)
+# 規格站在子任務內文寫的那一行（fac-spec 5.3 第三關）。驗證站說沒有畫面之外，規格也要這樣說（腳手架 #338）。
+# 容許前面有清單符號或粗體，「驗證」與「沒有可操作的畫面」之間只准有冒號與空白。
+SPEC_NO_SCREEN_RE = re.compile(r"^[\s>*_-]*驗證[：:][\s*_]*沒有可操作的畫面", re.M)
 # 驗證站兩次比對不一致時單獨寫這一行（fac-verify 7.1，腳手架 #240）。有它，看證據那一格不分模式一律停。
 MISMATCH_RE = re.compile(r"^兩次比對不一致：是\s*$", re.M)
 # 替實作站推、開 PR，GitHub 暫時出錯時隔幾秒再試。factory-console #763 連試三次都失敗，隔一段時間就成功。
@@ -3193,8 +3196,8 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
     """停在「看證據後合併」，而關卡上沒有東西可看：派工替廠主合併（腳手架 #220）。回 (合併的依據或 None, 說明)。
 
     廠主在主任務貼 PM 的模式是要看畫面，而沒有畫面的那幾筆也跟著停，證據只有一張首頁。那是空關卡。
-    四件全部成立才放行，少一件就照舊停：停是從主任務沿用的、證據寫明整筆沒有可操作的畫面、
-    好撤銷 × 小範圍、CI 全綠。廠主看過嚴重性之後確認的，2026-12-11。
+    五件全部成立才放行，少一件就照舊停：停是從主任務沿用的、證據寫明整筆沒有可操作的畫面、
+    任務內文也寫了「驗證：沒有可操作的畫面」（腳手架 #338）、好撤銷 × 小範圍、CI 全綠。廠主看過嚴重性之後確認的，2026-12-11。
 
     這裡只看要不要放行。能不能合併（衝突、勾選、隊列）照舊由 autopilot_merge 看。"""
     if not rule.get("inherited"):
@@ -3212,6 +3215,13 @@ def nothing_to_see(factory: Path, outcomes, number: int, rule):
         return None, why
     if not NO_SCREEN_RE.search(evidence):
         return None, ""
+    # 有沒有畫面不只聽驗證站的：規格站拆的時候也要說這一筆沒有畫面（腳手架 #338）。改嚴，不多放行。
+    body = subprocess.run(["gh", "issue", "view", str(number), "--json", "body"],
+                          cwd=factory, capture_output=True, text=True)
+    if body.returncode != 0:
+        return None, "驗證站說沒有可操作的畫面，但讀不到任務內文，對不了規格"
+    if not SPEC_NO_SCREEN_RE.search(json.loads(body.stdout).get("body") or ""):
+        return None, "驗證站說沒有可操作的畫面，但規格沒說這一筆沒有畫面"
     m = QUADRANT_RE.search(risk)
     if not m or m.groups() != ("好撤銷", "小範圍"):
         return None, "沒有可操作的畫面，但不是好撤銷 × 小範圍"
