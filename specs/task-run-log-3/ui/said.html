@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案：工人中途說的話，插在動作裡</title>
+<style>
+body{font:14px/1.5 system-ui,sans-serif;margin:16px;max-width:720px;color:#222}
+h3{margin:20px 0 6px;font-size:13px;color:#666}
+.fold,.sel{background:none;border:1px solid #ccc;border-radius:4px;padding:2px 8px;cursor:pointer;margin:4px 4px 4px 0}
+.sel[aria-pressed=true]{background:#e7f0ff;border-color:#4c8bf5}
+ul{list-style:none;padding:0;margin:0}
+li{border-bottom:1px solid #eee}
+.row{display:flex;gap:8px;padding:4px 6px;width:100%;box-sizing:border-box;background:none;border:0;text-align:left;font:inherit;cursor:pointer}
+.t{font-variant-numeric:tabular-nums;color:#666;flex:none}
+.v{flex:none;width:3.5em}
+.g{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d{flex:none;font-variant-numeric:tabular-nums;color:#666}
+li.said{background:#f6f3ff}
+li.said .v{color:#5b3fb5;font-weight:600}
+li.said .body{padding:2px 6px 8px 6px;white-space:pre-wrap}
+li.fail{background:#fff0f0}
+.last{margin-top:12px;padding-top:8px;border-top:2px solid #ccc}
+.last b{display:block;font-size:12px;color:#666}
+.m .d,.m .cost{display:none}
+</style>
+<p>寫死的假資料。點「展開動作」。中途說的話是淡紫底的一列，動詞欄寫「工人說」，點開看全文；平時只露第一行。</p>
+<p>
+ <button class="sel" data-f="all" aria-pressed="true">全部 14</button>
+ <button class="sel" data-f="said" aria-pressed="false">工人說 2</button>
+ <button class="sel" data-f="fail" aria-pressed="false">失敗 1</button>
+ <span style="color:#888">（動作超過 12 個才出現篩選。這裡只示範）</span>
+</p>
+<div id="app"></div>
+<script>
+const rows=[
+["00:41:02","讀檔","src/server/runs/run-record.ts","3s"],
+["00:41:20","改檔","src/server/runs/run-record.ts","1s"],
+["00:42:11","跑指令","bun test","1m8s","fail"],
+["00:42:50","工人說","測試放到背景了，我先等它跑完再繼續。\n（中途停下來說的整段話，Markdown 排好版，點開看全文。）"],
+["00:58:07","跑指令","bun test","33s"],
+["00:58:40","工人說","測試過了。還要補手機版的樣式，接著做。"],
+["00:59:10","改檔","src/web/task/run/RunCalls.tsx","<1s"],
+];
+let open=new Set(),f="all",expanded=false;
+function render(){
+ const el=document.getElementById("app");
+ const mk=(cls)=>{
+  const vis=rows.filter(r=>f==="all"||(f==="said"&&r[1]==="工人說")||(f==="fail"&&r[4]==="fail"));
+  return `<button class="fold" onclick="expanded=!expanded;render()">${expanded?"收起動作":"展開動作"}</button>`+(expanded?`<ul>${vis.map((r,i)=>{
+   const said=r[1]==="工人說",k=r[0];
+   return `<li class="${said?"said":""} ${r[4]==="fail"?"fail":""}"><button class="row" onclick="open.has('${k}')?open.delete('${k}'):open.add('${k}');render()"><span class="t">${r[0]}</span><span class="v">${r[1]}</span><span class="g">${said&&!open.has(k)?r[2].split("\n")[0]:r[2]}</span><span class="d">${said?"":r[3]}</span></button>${said&&open.has(k)?`<div class="body">${r[2]}</div>`:""}</li>`}).join("")}</ul>`:"");
+ };
+ el.innerHTML=`<div>${mk()}</div><div class="last"><b>工人最後說</b>全部做完了，PR 開好了。</div>
+ <h3>手機（窄）：只放時間、動詞、第一行</h3><div class="m" style="max-width:340px;border:1px solid #ddd;padding:6px"><ul>${rows.slice(2,6).map(r=>`<li class="${r[1]==="工人說"?"said":""}"><div class="row"><span class="t">${r[0]}</span><span class="v">${r[1]}</span><span class="g">${r[2].split("\n")[0]}</span></div></li>`).join("")}</ul></div>`;
+ document.querySelectorAll(".sel").forEach(b=>{b.onclick=()=>{f=b.dataset.f;expanded=true;document.querySelectorAll(".sel").forEach(x=>x.setAttribute("aria-pressed",x===b));render()}});
+}
+render();
+</script>
