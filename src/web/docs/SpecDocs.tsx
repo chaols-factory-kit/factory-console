@@ -4,6 +4,7 @@ import type { SpecFeature } from "../../shared/model.ts";
 import { GATE_LABEL, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { specDoc, specScope } from "../article-annotate/specDoc.ts";
+import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { Text } from "../Text.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
 import { tocOf } from "./titles.ts";
@@ -116,39 +117,42 @@ export function SpecDocs({
       </nav>
     );
 
+  // 規格裡的圖，從這份規格對應任務的最新 PR 找；蓋掉外層任務的來源。
   return (
-    <div className="spec-docs" data-narrow={isNarrow}>
-      {showTabs ? (
-      <div role="tablist">
-        {tabs.map((t) => {
-          const st = t === "screen" ? null : stateOf(feature, t);
-          return (
-            <UnstyledButton
-              key={t}
-              role="tab"
-              aria-selected={t === tab}
-              disabled={st === "unwritten"}
-              onClick={() => {
-                setPicked(t);
-                onTab?.(t);
-              }}
-              px="sm"
-              py="xs"
-            >
-              {label(t)}
-              {st && <span className="spec-tab-state">{STATE_LABEL[st]}</span>}
-            </UnstyledButton>
-          );
-        })}
-      </div>
-      ) : null}
-      <div className="spec-docs-body" style={{ display: "flex", flexDirection: isNarrow ? "column" : "row-reverse", gap: 16 }}>
-        {tocNode}
-        <div role="tabpanel" data-doc={tab} style={{ flex: 1, minWidth: 0 }}>
-          {body}
+    <ArticlePullSource issue={feature.issue}>
+      <div className="spec-docs" data-narrow={isNarrow}>
+        {showTabs ? (
+        <div role="tablist">
+          {tabs.map((t) => {
+            const st = t === "screen" ? null : stateOf(feature, t);
+            return (
+              <UnstyledButton
+                key={t}
+                role="tab"
+                aria-selected={t === tab}
+                disabled={st === "unwritten"}
+                onClick={() => {
+                  setPicked(t);
+                  onTab?.(t);
+                }}
+                px="sm"
+                py="xs"
+              >
+                {label(t)}
+                {st && <span className="spec-tab-state">{STATE_LABEL[st]}</span>}
+              </UnstyledButton>
+            );
+          })}
+        </div>
+        ) : null}
+        <div className="spec-docs-body" style={{ display: "flex", flexDirection: isNarrow ? "column" : "row-reverse", gap: 16 }}>
+          {tocNode}
+          <div role="tabpanel" data-doc={tab} style={{ flex: 1, minWidth: 0 }}>
+            {body}
+          </div>
         </div>
       </div>
-    </div>
+    </ArticlePullSource>
   );
 }
 
