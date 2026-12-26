@@ -2024,7 +2024,8 @@ const runRecordCases = [];
   }
   const blank = (t) => t.trim() === "";
   const cases = [
-    ["成功的一輪", stems.some((s) => events(s).some((e) => e.type === "result" && e.subtype === "success" && e.is_error !== true) && !events(s).some((e) => e.type === "tool_result" && e.is_error === true))],
+    // 跑著的輪中途停下也會寫 result（task-run-log-3），不算做完。
+    ["成功的一輪", stems.some((s) => dockerDoc[s]?.alive !== "running" && events(s).some((e) => e.type === "result" && e.subtype === "success" && e.is_error !== true) && !events(s).some((e) => e.type === "tool_result" && e.is_error === true))],
     [
       "有失敗與被擋的一輪",
       stems.some((s) => events(s).some((e) => e.type === "tool_result" && e.is_error === true && e.denied !== true) && events(s).some((e) => e.type === "tool_result" && e.denied === true)),
