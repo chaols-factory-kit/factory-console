@@ -5,6 +5,7 @@ import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
 import { useSend } from "./common.tsx";
+import { signatureOf } from "./sentDecision.ts";
 
 // 判斷不做的理由：「分辨」站最後一則留言；沒有就取所有站最後一則；都沒有就是 null。
 export function wontDoReason(task: Task): string | null {
@@ -23,6 +24,8 @@ export function WontDoActions({ task, onDone }: { task: Task; onDone?: () => voi
     actionKey: `${task.number}:close`,
     label: "關掉",
     group: `dock:${task.number}`,
+    decision: true,
+    seenAt: signatureOf(task),
   });
   const [reason, setReason] = useDraft("wontdo-reason");
   if (task.state !== "open" || task.status_labels.length !== 1 || task.status_labels[0] !== "fac-wont-do") return null;
