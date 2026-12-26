@@ -151,7 +151,9 @@
       {"name": "合併之後：依序四段", "how": "seed 模式，網址在 # 前面加 `?seed-poll-script=ok,change:ship-waiting,change:ship-running,change:ship-gone&seed-poll-ms=15000`。電腦開首頁，手機網址最後加 `#/m/line`，點開「驗證關卡」看 #9840（框上畫不下它，只有點開的清單有）。每 15 秒走一段：合併中、等上線、上線中、消失", "from": "specs/merged-awaiting-ship/"},
       {"name": "合併之後：上線沒成功", "how": "seed 模式直接開首頁，看 #9841", "from": "specs/merged-awaiting-ship/"},
       {"name": "PR 那一列：一個與兩個以上的 PR", "how": "seed 模式。兩個以上的 PR：驗證站開 #/task/2474/verify，審查站開 #/task/2474/review，實作站開 #/task/258/implement。一個 PR：驗證站開 #/task/9132/verify，審查站開 #/task/110/review，實作站開 #/task/2470/implement。舊的輪次開 #/task/2473/verify 展開第 1 輪。手機開 #/m/task/<編號> 再點那一站；頂端看 #/m/task/110（有 PR）與 #/m/task/9731（沒有 PR）", "from": "specs/pr-row/"},
-      {"name": "沒有畫面的子任務：自動與親自", "how": "seed 模式，不加參數。首頁看 #9861 到 #9865 的標記與第三行，再開 #/task/9861 看右欄的「誰處理」。#9860 帶 `fac-gate-pm`", "from": "specs/no-screen-auto-mark/"}
+      {"name": "沒有畫面的子任務：自動與親自", "how": "seed 模式，不加參數。首頁看 #9861 到 #9865 的標記與第三行，再開 #/task/9861 看右欄的「誰處理」。#9860 帶 `fac-gate-pm`", "from": "specs/no-screen-auto-mark/"},
+      {"name": "光箱：驗證站的截圖與錄影，可加標註", "how": "seed 模式，開 #/task/110/verify（手機開 #/m/task/110 再點驗證站），點縮圖。PR #203 有一張截圖與一支 17 秒、畫面寫著第幾秒的錄影。標註存在瀏覽器裡", "from": "specs/lightbox-rework/"},
+      {"name": "光箱：很多張的縮圖列，沒有標註", "how": "seed 模式，開 #/update-log，找 #9033 那一則（八張截圖加一支錄影）點縮圖", "from": "specs/lightbox-rework/"}
     ]
   },
   "seed": {

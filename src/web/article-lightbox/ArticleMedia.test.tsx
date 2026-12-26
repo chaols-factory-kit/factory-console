@@ -97,7 +97,7 @@ describe("AnnotatableText：分段文章共用一個登記簿", () => {
     await click(zooms(a)[0]!);
     await flush();
     expect(document.querySelector(".ul-lb.an")).not.toBeNull();
-    await click([...lb()!.querySelectorAll("button")].find((b) => b.textContent === "關閉")!);
+    await click(lb()!.querySelector('button[aria-label="關閉"]')!);
     await flush();
     document.body.innerHTML = "";
     const b = await mount(<AnnotatableText doc="d" markdown={md} scope={scope} textProps={{ pull: 7 }} mobile={false} parts={one} />);
@@ -196,7 +196,7 @@ describe("Text：放大按鈕", () => {
     await click(zooms(host)[0]!);
     await flush();
     y = 0; // 光箱開著的時候頁面被捲走
-    await click([...lb()!.querySelectorAll("button")].find((b) => b.textContent === "關閉")!);
+    await click(lb()!.querySelector('button[aria-label="關閉"]')!);
     await flush();
     expect(lb()).toBeNull();
     expect(scrollTo).toHaveBeenCalledWith(expect.anything(), 120);
@@ -208,7 +208,7 @@ describe("Text：放大按鈕", () => {
     await flush();
     const revoke = URL.revokeObjectURL as unknown as ReturnType<typeof vi.fn>;
     revoke.mockClear();
-    await click([...lb()!.querySelectorAll("button")].find((b) => b.textContent === "關閉")!);
+    await click(lb()!.querySelector('button[aria-label="關閉"]')!);
     await flush();
     expect(revoke).toHaveBeenCalled();
   });
