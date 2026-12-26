@@ -37,8 +37,8 @@
   - _Boundary: 磁碟存放_
   - 驗證：沒有可操作的畫面
 
-- [ ] 3. 接線
-- [ ] 3.1 github 模式建磁碟存放，交給找規格分支
+- [x] 3. 接線
+- [x] 3.1 github 模式建磁碟存放，交給找規格分支
   - `main.ts` 在 github 模式而且拿得到 `octokit` 時建存放，跟現有磁碟快取同一個條件
   - `buildReader` 多一個選項，往下傳給 `createGithubSource`
   - seed 模式不讀也不寫
