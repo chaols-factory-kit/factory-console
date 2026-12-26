@@ -240,7 +240,7 @@ describe("版面與頂端一條（R1.1、R1.2、R1.6）", () => {
     await render(info);
     const bar = document.querySelector("header.top-bar")!;
     expect(bar.querySelector(".repo-chip-button")!.getAttribute("aria-label")).toBe("seed/example");
-    expect(bar.querySelector(".repo-chip-button")!.textContent).toBe("SE");
+    expect(bar.querySelector(".repo-chip-button")!.textContent).toBe("EX");
     expect(bar.querySelector(".repo-chip-dot")).not.toBeNull();
     expect(bar.textContent).not.toContain("GitHub 未登入");
     await act(async () => bar.querySelector<HTMLButtonElement>(".repo-chip-button")!.click());

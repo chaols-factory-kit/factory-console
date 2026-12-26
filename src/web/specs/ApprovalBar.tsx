@@ -9,6 +9,8 @@ import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { useSeenAt } from "../task/DecisionQueueContext.tsx";
+import { NextBar } from "../task/NextBar.tsx";
 
 export const GATES = ["requirements", "design", "tasks"] as const;
 export type Gate = (typeof GATES)[number];
@@ -60,13 +62,14 @@ export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: Spec
   const ann = useAnnotationSubmit(specScope(feature), gate === null || feature.issue === null ? [] : [specDoc(feature, gate)]);
   const acting = useRef<"approve" | "return">("approve");
   const n = feature.issue;
+  const seenAt = useSeenAt(n);
   const { stateOf, send: post } = useSend(
     () => {
       // 送出成功才清這一道的草稿；失敗草稿留著
       if (acting.current === "return") ann.clear();
       return onDone();
     },
-    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}` },
+    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}`, decision: true, seenAt },
     async (path, body) => {
       const r = await sendAction(path, body);
       // 文件在畫面打開之後被改過：重新載入那一道文件，讓廠主重新看。
@@ -76,7 +79,8 @@ export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: Spec
   );
 
   if (SHOWCASE) return null;
-  if (!gate) return null;
+  // 送出之後重讀，這一道不再是待核准：條要留著，不跟著按鈕列一起消失。
+  if (!gate) return n === null ? null : <NextBar task={{ number: n }}>{null}</NextBar>;
 
   // 全文就在 feature 裡。沒有就是載入失敗，不給按鈕。
   const doc = feature.files[`${gate}.md`];
@@ -108,7 +112,7 @@ export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: Spec
     });
   };
 
-  return (
+  const section = (
     <Stack component="section" gap="xs">
       <Group gap="xs" wrap="nowrap">
         <Title order={3}>{GATE_LABEL[gate]}：待核准</Title>
@@ -142,4 +146,5 @@ export function ApprovalBar({ feature, onDone, showDoc = true }: { feature: Spec
       {st.hint !== null && <Text role="alert">{st.hint}</Text>}
     </Stack>
   );
+  return n === null ? section : <NextBar task={{ number: n }}>{section}</NextBar>;
 }

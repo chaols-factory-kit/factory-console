@@ -38,16 +38,11 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--mantine-color-default-border);
-  background: var(--mantine-color-body);
+  border: 0;
+  background: none;
   color: var(--mantine-color-text);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
-}
-.repo-chip-button:hover {
-  background: var(--mantine-color-default-hover);
 }
 .repo-chip-button:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
@@ -58,22 +53,73 @@
   background: var(--age-gray-bg);
   cursor: default;
 }
-.repo-chip-name {
-  white-space: nowrap;
-}
-/* 沒憑證的紅點：壓在圓鈕右上角。 */
+/* 紅點、藍點：外觀與位置來自 .product-avatar-dot，壓在圓鈕右上角；兩者不同時畫。 */
 .repo-chip-dot {
   position: absolute;
-  top: 0;
-  right: 0;
+}
+/* 產品頭像：三層（外圈、縫、本體）都在容器之內。亮暗同一組顏色，只有縫跟背景走。 */
+.product-avatar {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.product-avatar > i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.product-avatar-ring {
+  inset: 0;
+}
+.product-avatar-gap {
+  background: var(--mantine-color-body);
+}
+.product-avatar-s0 {
+  border-radius: 50%;
+}
+.product-avatar-s1 {
+  border-radius: 28%;
+}
+.product-avatar-s2 {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+}
+.product-avatar-s3 {
+  border-radius: 50% 50% 0 50%;
+}
+.product-avatar-p1 {
+  background-image: repeating-linear-gradient(45deg, var(--p) 0 3px, transparent 3px 8px);
+}
+.product-avatar-p2 {
+  background-image: radial-gradient(var(--p) 1.5px, transparent 1.7px);
+  background-size: 7px 7px;
+}
+.product-avatar-p3 {
+  background-image: linear-gradient(var(--p) 0 0);
+  background-size: 100% 50%;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+.product-avatar-empty {
+  border-radius: 50%;
+  background: var(--age-gray-bg);
+}
+/* 紅點、藍點：壓在右上角外面，留 2px 背景色的縫。 */
+.product-avatar-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
   width: 10px;
   height: 10px;
   border: 2px solid var(--mantine-color-body);
   border-radius: 50%;
   background: var(--mantine-color-red-filled);
 }
-/* 新版本的藍點：和紅點同一個位置，兩者不同時畫。 */
-.repo-chip-dot-new {
+.product-avatar-dot-new {
   background: var(--mantine-color-blue-filled);
 }
 .repo-popover {
@@ -102,14 +148,8 @@
 .repo-popover-avatar {
   display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--mantine-color-default-border);
-  font-size: 14px;
-  font-weight: 600;
 }
 .repo-popover-id {
   flex: 1;
@@ -2940,6 +2980,38 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .action-dock[data-flow="true"] { position: static; }
+/* 下一筆那一條（next-decision）。畫面稿：docs/design/next-decision/。原本的按鈕列藏在 next-bar-slot 裡，不卸掉。 */
+.next-bar-slot { display: contents; }
+.next-bar-slot[hidden] { display: none; }
+.next-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 12px;
+  min-height: 69px;
+  background: var(--mantine-color-body);
+  border-top: 2px solid var(--mantine-color-default-border);
+}
+.next-bar[data-flow="true"] { position: static; }
+.next-bar-done { display: inline-flex; align-items: center; gap: 4px; color: #237b3a; font-weight: 700; white-space: nowrap; }
+.next-bar-info { flex: 1; min-width: 240px; overflow: hidden; font-size: 13px; line-height: 1.4; }
+.next-bar-info b,
+.next-bar-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-bar-info span { color: var(--mantine-color-dimmed); }
+/* 「決定下一筆」放在右側，不落在剛按的那顆按鈕的位置 */
+.next-bar-btns { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.next-bar-go { min-width: 9em; height: 44px; background: #7048e8; }
+.next-bar-last { color: var(--mantine-color-dimmed); }
+/* 寬度不夠：按鈕在上、字在下，與手機同一個排法 */
+@container (max-width: 560px) {
+  .next-bar-btns { order: -1; flex-basis: 100%; margin-left: 0; }
+}
 /* 規格頁的核准列只剩一層外殼：本身不佔版面，貼底與線都在 ReturnBar。這裡只給它左右碰到中欄框的內縮（步驟縮排 40px） */
 .spec-bar:not(.m-shell .spec-bar) {
   display: contents;

@@ -9,6 +9,8 @@ import { approveBlock } from "../../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../../article-annotate/useAnnotationSubmit.ts";
 import { SHOWCASE } from "../../showcase/flag.ts";
 import { GATE_LABEL, approvableGate, gateRequest, isDocStale, type Gate } from "../../specs/ApprovalBar.tsx";
+import { useSeenAt } from "../DecisionQueueContext.tsx";
+import { NextBar } from "../NextBar.tsx";
 import { ReturnBar } from "../ReturnBar.tsx";
 
 // 規格站固定在底部的核准與退回。規格站只有這一組。
@@ -34,13 +36,14 @@ export function SpecBar({
   const acting = useRef<"approve" | "return">("approve");
   const last = useRef<EventResult | null>(null);
   const n = feature.issue;
+  const seenAt = useSeenAt(n);
   const { stateOf, send: post } = useSend(
     () => {
       // 送出成功才清這一道的草稿；失敗草稿留著
       if (acting.current === "return") ann.clear();
       return onDone();
     },
-    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}` },
+    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}`, decision: true, seenAt },
     async (path, body) => {
       const r = await sendAction(path, body);
       last.current = r;
@@ -51,7 +54,8 @@ export function SpecBar({
   );
 
   if (SHOWCASE) return null;
-  if (!gate) return null;
+  // 送出之後重讀，這一道不再是待核准：條要留著，不跟著按鈕列一起消失。
+  if (!gate) return n === null ? null : <NextBar task={{ number: n }}>{null}</NextBar>;
 
   const blocked = approveBlock(ann.count, "核准");
   const gateName = gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate];
@@ -85,7 +89,7 @@ export function SpecBar({
       onClick={() => void send("approve")}
     />
   );
-  return (
+  const bar = (
     <div className="spec-bar" data-block="spec-bar" {...(flat ? { "data-flat": "true" } : {})} role="region" aria-label="核准列">
       <Group gap="xs">
         <Text fw={600}>{gate === "requirements" ? "需求與畫面" : GATE_LABEL[gate]}：待核准</Text>
@@ -118,4 +122,5 @@ export function SpecBar({
       )}
     </div>
   );
+  return n === null ? bar : <NextBar task={{ number: n }}>{bar}</NextBar>;
 }

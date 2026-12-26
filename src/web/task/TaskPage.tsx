@@ -28,6 +28,7 @@ import { WaitViewContext } from "./stations/WaitViewContext.ts";
 import { RevealContext } from "./stepper/RevealContext.ts";
 import { StepperSkel } from "./stepper/StepperSkel.tsx";
 import { Ask } from "./Ask.tsx";
+import { NextBarOrphan } from "./NextBar.tsx";
 import { Review } from "./stations/Review.tsx";
 import { Spec } from "./stations/Spec.tsx";
 import { Verify } from "./stations/Verify.tsx";
@@ -443,6 +444,7 @@ function TaskPageBody({
             </WaitViewContext.Provider>
             </RevealContext.Provider>
           </ReadingScope>
+          <NextBarOrphan task={task} />
           </ColumnBusyScope>
           <ColumnBusyScope name="col-right">
             {inDrawer ? (
