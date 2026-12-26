@@ -56,6 +56,8 @@ function fakeReader(f: Fake = {}): ReadSource {
   const specs = f.specs ?? [spec("specs/a/spec.json")];
   return {
     ...base,
+    // 合併佇列馬上回，不讓讀檔的快慢決定 ready 帶不帶結果。佇列比 ready 晚的情況在 load.queue.test.ts。
+    getMergeQueue: async () => ({ status: "off" }),
     listTasks: async () => tasks,
     listOpenTasks: async () => tasks.filter((t) => t.state === "open"),
     listPulls:
@@ -163,14 +165,8 @@ describe("GET /api/load：事件順序", () => {
   });
 
   it("specs、traces 在 ready 之前就完成：relations 事件是最後一個", async () => {
-    const reader = fakeReader({
-      listPulls: async (onProgress) => {
-        await sleep(60);
-        onProgress?.(0, 0);
-        return [];
-      },
-    });
-    const evs = await events(make(reader));
+    // 走過的路慢：規格、動作紀錄、合併佇列都先完成。
+    const evs = await events(make(fakeReader({ timelineDelayMs: 60 })));
     expect(idx(evs, "tasks")).toBe(-1);
     expect(evs[evs.length - 1]?.type).toBe("relations");
   });
@@ -379,15 +375,8 @@ describe("GET /api/load：先讀與後讀", () => {
   });
 
   it("三，兩類在 ready 之前就完成：沒有 tasks 事件，ready 帶完整的", async () => {
-    // 讓擋住進入的 pulls 慢，specs 與 traces 一定先完成
-    const reader = fakeReader({
-      listPulls: async (onProgress) => {
-        await sleep(60);
-        onProgress?.(0, 0);
-        return [];
-      },
-    });
-    const app = make(reader);
+    // 讓擋住進入的走過的路慢，specs、traces、合併佇列一定先完成
+    const app = make(fakeReader({ timelineDelayMs: 60 }));
     const evs = await events(app);
     expect(idx(evs, "done", "specs")).toBeLessThan(idx(evs, "ready"));
     expect(idx(evs, "done", "traces")).toBeLessThan(idx(evs, "ready"));
@@ -515,12 +504,6 @@ describe("GET /api/load：重組只看成功的類", () => {
     await sleep(60);
     throw new Error("規格讀不了");
   };
-  // 讓 ready 一定晚於兩類（擋住進入的 pulls 慢）。
-  const slowPulls: ReadSource["listPulls"] = async (onProgress) => {
-    await sleep(60);
-    onProgress?.(0, 0);
-    return [];
-  };
 
   const readyTasks = (evs: LoadEvent[]): Task[] => {
     const r = evs.find((e) => e.type === "ready");
@@ -550,7 +533,8 @@ describe("GET /api/load：重組只看成功的類", () => {
   });
 
   it("兩類都成功、都在 ready 之前結束：ready 帶完整的，沒有 tasks 事件", async () => {
-    const evs = await events(make(fakeReader({ listSpecFiles: okSpecs, listPulls: slowPulls }), true, withRounds));
+    // 走過的路慢：ready 一定晚於兩類與合併佇列。
+    const evs = await events(make(fakeReader({ listSpecFiles: okSpecs, timelineDelayMs: 60 }), true, withRounds));
     expect(traced(readyTasks(evs))).toBe(true);
     expect(waitingOf(readyTasks(evs))).toContainEqual([1, ["核准或退回 requirements"]]);
     expect(idx(evs, "tasks")).toBe(-1);
@@ -654,7 +638,7 @@ describe("GET /api/load：合併佇列早一步讀", () => {
     expect(later?.type === "tasks" ? later.tasks : ready?.type === "ready" ? ready.tasks : null).toEqual(tasks.tasks);
   });
 
-  it("合併佇列讀不到：照常送 ready，沒有 fail", async () => {
+  it("合併佇列讀不到：照常送 ready，只有 queue 那一行 fail", async () => {
     const reader = {
       ...fakeReader(),
       getMergeQueue: async () => {
@@ -663,7 +647,7 @@ describe("GET /api/load：合併佇列早一步讀", () => {
     } as ReadSource;
     const evs = await events(make(reader));
     expect(idx(evs, "ready")).toBeGreaterThanOrEqual(0);
-    expect(evs.some((e) => e.type === "fail")).toBe(false);
+    expect(evs.filter((e) => e.type === "fail")).toEqual([{ type: "fail", key: "queue", reason: "讀不到" }]);
   });
 
   it("走過的路失敗、合併佇列永不完成：收得到 fail，不多等，沒有未處理的 rejection", async () => {

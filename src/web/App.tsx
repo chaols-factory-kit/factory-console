@@ -274,6 +274,9 @@ function AppBody(): ReactNode {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuUsage = useUsage(menuOpen);
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
+  // 合併佇列還沒讀到：畫面用的還是打開那一次的清單（還沒有任何一次重讀成功），而且佇列那一行沒結束。
+  const queueState = load.lines.find((l) => l.key === "queue")?.state;
+  const queuePending = ready !== null && !poll.polled && (queueState === "wait" || queueState === "run");
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
   // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁），展示版不畫。
@@ -400,6 +403,7 @@ function AppBody(): ReactNode {
       quota,
       readAt: poll.polled ? poll.lastOk : null,
       gaps: poll.gaps === null ? loadGaps(load.lines) : pollGaps(poll.gaps),
+      queuePending,
       stale: poll.stale,
       intervalMs: poll.intervalMs,
     };
@@ -609,6 +613,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
         <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
+        <ReadyWhen k="queue" done={!queuePending} />
         <Home
           tasks={homeTasks}
           now={clockNow}
@@ -616,6 +621,7 @@ function AppBody(): ReactNode {
           stale={poll.stale}
           intervalMs={poll.intervalMs}
           gaps={poll.gaps === null ? loadGaps(load.lines) : pollGaps(poll.gaps)}
+          queuePending={queuePending}
           relations={relations}
           quota={quota}
           info={state.info}

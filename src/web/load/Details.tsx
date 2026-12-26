@@ -13,6 +13,7 @@ export const TEXT: Record<LoadKey, { name: string; sub: string }> = {
   specs: { name: "規格檔案", sub: "specs/ 底下的每一份文件" },
   traces: { name: "動作紀錄", sub: "筆電上的動作紀錄檔" },
   timeline: { name: "每筆任務走過的路", sub: "每一筆任務的標籤與留言" },
+  queue: { name: "合併佇列", sub: "預設分支上排隊中的 PR" },
   relations: { name: "任務之間的關係", sub: "拆分、先後、衍生" },
   gates: { name: "關卡設定", sub: "預設分支上的 .factory/gates.json" },
   factory: { name: "工廠設定", sub: "預設分支上的 .factory/factory.json" },
@@ -69,12 +70,12 @@ function Group(props: { id: string; title: string; lines: LoadLine[]; failed: bo
 export function Details(props: { lines: LoadLine[]; failed: boolean; now: number; flat?: boolean }): ReactNode {
   const { lines, failed, now, flat } = props;
   // 畫面因為失敗停住時展開：擋住進入的一類失敗，或換頁後那一頁要的一類失敗（App 傳 failed）。
-  // 之後廠主可以再收。
-  const stuckOnFail = lines.some((l) => l.state === "fail" && (failed || BLOCKING.has(l.key)));
-  const [open, setOpen] = useState(stuckOnFail);
+  // 合併佇列失敗也展開：它不擋進入，但要看得到原因。之後廠主可以再收。
+  const autoOpen = lines.some((l) => l.state === "fail" && (failed || BLOCKING.has(l.key) || l.key === "queue"));
+  const [open, setOpen] = useState(autoOpen);
   useEffect(() => {
-    if (stuckOnFail) setOpen(true);
-  }, [stuckOnFail]);
+    if (autoOpen) setOpen(true);
+  }, [autoOpen]);
   const doneCount = lines.filter((l) => l.state === "done").length;
   return (
     <div className="details">

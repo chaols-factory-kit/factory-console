@@ -119,8 +119,9 @@ export function registerPollRoutes(
       if (decision !== undefined) {
         read.tasks = filterDecision(read.tasks, decision, await createNotifyContext(reader).handling(read.tasks, now));
       }
-      // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整（沒有缺口）才餵，只放開著的任務。
-      if (opts.openCache && source === reader && read.gaps.length === 0) {
+      // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整才餵，只放開著的任務。
+      // 合併佇列缺口不算不完整：任務上帶著 queue_check，通知照樣算得對。
+      if (opts.openCache && source === reader && read.gaps.every((g) => g.key === "queue")) {
         opts.openCache.feed({ now, tasks: read.tasks.filter((t) => t.state === "open") });
       }
       // 額度在讀完之後才問：這一次讀的標頭才算數。沒有就不放這個欄位。

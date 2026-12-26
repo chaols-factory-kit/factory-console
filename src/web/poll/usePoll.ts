@@ -45,7 +45,9 @@ function parseBody(raw: unknown): PollResponse {
   const b = raw as Partial<PollResponse> | null;
   const gapsOk =
     Array.isArray(b?.gaps) &&
-    b.gaps.every((g) => g !== null && typeof g === "object" && (g.key === "specs" || g.key === "traces" || g.key === "gone") && typeof g.reason === "string");
+    b.gaps.every(
+      (g) => g !== null && typeof g === "object" && (g.key === "specs" || g.key === "traces" || g.key === "queue" || g.key === "gone") && typeof g.reason === "string",
+    );
   if (b === null || typeof b !== "object" || typeof b.now !== "string" || !Array.isArray(b.tasks) || !gapsOk) {
     throw new Error("回應讀不懂");
   }

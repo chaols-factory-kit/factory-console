@@ -36,8 +36,9 @@
   - _Requirements: 5.1, 7.4, 8.4, 8.5_
   - _Boundary: 關卡按鈕與任務頁認得佇列沒定_
 
-- [ ] 2. 佇列改在進去之後讀
-- [ ] 2.1 ready 不等合併佇列
+- [x] 2. 佇列改在進去之後讀
+- [x] 2.1 ready 不等合併佇列
+  - _偏離原計畫：串流事件沒有 `stage` 這一種。開始讀時送既有的 `run`_
   - `src/server/routes/load.ts`：ready 只等設定、任務、PR、走過的路。組任務時佇列讀完就用結果，還沒就用 `pending`
   - 組任務排成一條，一次只跑一個，開始跑的時候才讀當下的規格、動作紀錄、佇列
   - 佇列事件用既有的 `stage`、`done`、`fail`，`key` 是 `queue`。開始讀時送 `stage`
@@ -49,14 +50,15 @@
   - 可觀察完成狀態：測試裡佇列卡住不回，ready 照樣送出。佇列先回、後回、比規格快、比規格慢，最後一份清單都同時帶規格、動作紀錄、佇列。佇列失敗仍進得去。一次 `/api/load` 讀合併佇列剛好 1 次，超過就紅。用時紀錄只有時間、固定路徑、狀態碼與兩個毫秒數
   - _Requirements: 1.1, 1.2, 1.3, 3.5, 3.6, 4.1_
   - _Boundary: 佇列改在進去之後讀_
-- [ ] 2.2 讀取畫面的「合併佇列」那一行
+- [x] 2.2 讀取畫面的「合併佇列」那一行
   - `src/web/load/useLoad.ts` 的 `LOAD_KEYS` 依序是 `console`、`tasks`、`pulls`、`timeline`、`queue`、`specs`、`traces`、`relations`。`queue` 不進 `BLOCKING`
   - `src/web/load/Details.tsx`：名稱「合併佇列」，副標「預設分支上排隊中的 PR」，失敗時自動展開
   - 退路：ready 之後串流斷了而佇列那一行沒結束，或 `tasks` 在 ready 之後失敗，就把手上清單的 `pending` 改成 `unreadable`，原因用斷掉的原因
   - 可觀察完成狀態：測試裡這一行在走過的路之後、規格檔案之前，標「不擋進入」，百分比不含它。讀完顯示 PR 筆數與秒數，0 筆寫 0。失敗照原文顯示原因並展開。串流中斷後沒有任何任務還是 `pending`
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 5.1_
   - _Boundary: 佇列改在進去之後讀_
-- [ ] 2.3 首頁的細列與缺口標示
+- [x] 2.3 首頁的細列與缺口標示
+  - _偏離原計畫：細列的樣式沒有寫進 `src/web/styles.css`。`docs/tech-spec.md` 不准再加全域 class，所以放在新檔 `src/web/load/QueuePendingBanner.module.css`_
   - 新檔 `src/web/load/QueuePendingBanner.tsx`。字是「合併佇列還在讀。讀完之前，卡片先不標『合併中』，停在驗證關卡的先標『確認是否在合併中』。」
   - `queuePending`：還沒有任何一次重讀成功，而且佇列那一行是 `wait` 或 `run`。在 `src/web/App.tsx` 算
   - 沒有任何沒定的任務時也畫。電腦放在 `src/web/Home.tsx` 的缺口標示旁，手機放在 `src/web/mobile/MobileBanners.tsx`
@@ -67,7 +69,8 @@
   - 可觀察完成狀態：測試裡佇列在讀時首頁有細列，讀到或讀失敗之後沒有。讀失敗時缺口標示多一類，寫出原因原文，跟規格檔案、動作紀錄一起失敗時類別數是對的。佇列是空的時沒有卡片標「合併中」。重讀回 `queue` 缺口不會被當成讀不懂
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 4.2, 4.3, 4.4, 5.1, 5.2_
   - _Boundary: 佇列改在進去之後讀_
-- [ ] 2.4 預覽情境
+- [x] 2.4 預覽情境
+  - _偏離原計畫：驗證站證據 (b)、(d) 要在讀取畫面看到「合併佇列」那一行完成或失敗。預覽裡 PR 是最後讀完的擋住類，佇列在它之後才開始讀，ready 之後約 0.1 秒才回，讀取畫面拍不到。程式照設計不改。(b)、(d) 改拍那一行的位置、「不擋進入」與等待中，(d) 加拍進去後的缺口標示。完成與失敗的樣子由 `src/web/load/useLoad.queue.test.tsx` 驗_
   - `src/server/routes/load.ts` 認得 `seed-queue-slow=<毫秒>`，只有 seed 模式讀，上限 60000，只放慢 `/api/load` 的佇列讀取
   - `src/web/load/useLoad.ts` 的 `loadUrl` 帶 `seed-queue-slow` 與 `seed-load-slow`
   - `seed-load-slow` 照舊不套在合併佇列的讀取上，讀取畫面才看得到佇列那一行完成的樣子

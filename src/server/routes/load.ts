@@ -4,8 +4,8 @@ import { deriveSeverity } from "../../shared/severity.ts";
 import type { Source } from "../config.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import { slimClosed } from "../poll/slim.ts";
-import type { IssueRef, OnProgress, ReadSource, SpecFile } from "../source/types.ts";
-import { readQueueInput } from "../line/queue.ts";
+import type { IssueRef, OnProgress, PullInfo, ReadSource, SpecFile } from "../source/types.ts";
+import { readQueueInput, type QueueInput } from "../line/queue.ts";
 import { LOAD_TIMING_PATH } from "../monitor-log/record.ts";
 import type { MonitorLogWriter } from "../monitor-log/writer.ts";
 import { failSeedQueue } from "../source/seed.ts";
@@ -62,6 +62,14 @@ export function seedLoadSlowMs(raw: string | undefined): number {
   return Math.min(Number(raw), SEED_LOAD_SLOW_MAX);
 }
 
+// 預覽情境 seed-queue-slow：只放慢合併佇列的讀取（毫秒），看得到「還沒讀到」。見 specs/load-queue-late/design.md B。
+export const SEED_QUEUE_SLOW_MAX = 60_000;
+
+export function seedQueueSlowMs(raw: string | undefined): number {
+  if (raw === undefined || !/^\d+$/.test(raw)) return 0;
+  return Math.min(Number(raw), SEED_QUEUE_SLOW_MAX);
+}
+
 type Timeline = Awaited<ReturnType<ReadSource["getTimeline"]>>;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -92,6 +100,8 @@ export function registerLoadRoutes(
     // 預覽情境 seed-load-slow。只有 seed 模式才讀，github 模式連看都不看。
     const slowMs = opts.source === "seed" ? seedLoadSlowMs(c.req.query("seed-load-slow")) : 0;
     const slowWait = (): Promise<void> => (slowMs > 0 ? new Promise((r) => setTimeout(r, slowMs)) : Promise.resolve());
+    // 預覽情境 seed-queue-slow。只有 seed 模式才讀。
+    const queueSlowMs = opts.source === "seed" ? seedQueueSlowMs(c.req.query("seed-queue-slow")) : 0;
     const enc = new TextEncoder();
     let stopped = false;
     let controller: ReadableStreamDefaultController<Uint8Array>;
@@ -140,7 +150,7 @@ export function registerLoadRoutes(
       (done, total) =>
         emit({ type: "count", key, done, total });
 
-    // 用時行：ready 之後（或組任務丟例外時）寫一次。沒有寫入器就不寫；寫入器自己吞掉失敗。
+    // 用時行：ready 組好（或組任務丟例外）、合併佇列也讀完之後寫一次。沒有寫入器就不寫；寫入器自己吞掉失敗。
     // 只有時間、固定路徑、狀態碼與兩個毫秒數，沒有任務內容。
     let queueMs = 0;
     const writeTiming = (assembleMs: number): void => {
@@ -272,59 +282,114 @@ export function registerLoadRoutes(
         return { relationsP };
       });
 
-      // 合併佇列：任務與 PR 都到了就開始，不等走過的路。佇列讀不到不擋進入：readQueueInput 自己把失敗記成 unreadable。
+      // 合併佇列不擋進入：任務與 PR 都到了就開始讀，ready 不等它。見 specs/load-queue-late/design.md B。
       // queue_ms 只量 readQueueInput 自己讀了多久，不含等任務與 PR 的時間。
-      const queueP =Promise.all([issuesP, pullsP]).then(async ([issues, pulls]) => {
+      const queueSource = simulated.has("queue") ? failSeedQueue(reader) : reader;
+      // 沒有讀佇列的能力：沒有東西可以等，不寫「還沒讀到」。
+      const hasQueue = typeof queueSource.getMergeQueue === "function";
+      const queueP = Promise.all([issuesP, pullsP]).then(async ([issues, pulls]): Promise<QueueInput | undefined> => {
+        emit({ type: "run", key: "queue" });
+        if (queueSlowMs > 0) await new Promise((r) => setTimeout(r, queueSlowMs));
         const start = performance.now();
         try {
-          return await readQueueInput(simulated.has("queue") ? failSeedQueue(reader) : reader, issues, pulls);
+          return await readQueueInput(queueSource, issues, pulls);
+        } catch (e) {
+          return { state: { status: "unreadable", reason: message(e) }, trails: new Map(), now: Date.now() };
         } finally {
           queueMs = elapsedMs(start);
         }
       });
-      // 走過的路先失敗時 queueP 沒人等，不能變成沒處理的 rejection。
-      queueP.catch(() => {});
 
-      // 擋住進入的四類都 done 才送 ready。
-      const [{ relationsP }, { issues, timelines }, pulls, queue] = await Promise.all([afterTasks, readTimelineBatches(reader), pullsP, queueP]);
-      const noTraces: TraceIndex = { get: () => [] };
-      // 兩類各自決定：成功就用讀到的，失敗或還沒結束就用空的。
-      const readySpecs = late.specs?.ok ? late.specs.v : [];
-      const readyTraces = late.traces?.ok ? late.traces.v : noTraces;
-      // ready 送出時兩類都已結束：ready 本身就是用成功的那幾類組的那一次，不再組。
-      const bothSettled = late.specs !== undefined && late.traces !== undefined;
-      const assembleStart = performance.now();
-      try {
+      // 組任務的工作排成一條：一次只跑一個，開始跑的時候才讀當下的規格、動作紀錄、佇列，後送的清單不會比先送的舊。
+      let chain: Promise<unknown> = Promise.resolve();
+      const inLine = (job: () => Promise<void>): Promise<void> => {
+        const next = chain.then(job);
+        chain = next.catch(() => {});
+        return next;
+      };
+      let queueRead: { input: QueueInput | undefined } | undefined; // 佇列讀回來才有
+      let listStarted = false; // ready 那一份已經排進去
+      let readySent = false;
+      let listHasLate = false; // 送出去的清單是在規格與動作紀錄都結束之後組的
+      let listHasQueue = false; // 送出去的清單帶到佇列的結果
+
+      const emitQueueLine = (input: QueueInput | undefined): void => {
+        const state = input?.state;
+        if (state?.status === "unreadable") emit({ type: "fail", key: "queue", reason: state.reason });
+        else emit({ type: "done", key: "queue", total: state?.status === "ok" ? state.entries.length : 0 });
+      };
+
+      // 第一次組要等擋住進入的四類。之後的 sendTasks 都在 ready 之後才會跑，用同一批資料。
+      let base: { issues: IssueRef[]; timelines: Timeline[]; pulls: PullInfo[] } | undefined;
+      const assemble = async (): Promise<Task[]> => {
+        const { issues, timelines, pulls } = base!;
+        const specs = late.specs?.ok ? late.specs.v : [];
+        const traces: TraceIndex = late.traces?.ok ? late.traces.v : { get: () => [] };
+        const queue: QueueInput | undefined = queueRead
+          ? queueRead.input
+          : hasQueue
+            ? { state: { status: "pending" }, trails: new Map(), now: Date.now() }
+            : undefined;
         const assembled = filterBoard(
-          assembleTasks(issues, timelines, pulls, readySpecs, lineFor(line, opts.source, c.req.query("seed-fail")), readyTraces, undefined, queue),
+          assembleTasks(issues, timelines, pulls, specs, lineFor(line, opts.source, c.req.query("seed-fail")), traces, undefined, queue),
           board,
         );
-        const tasks = slimClosed(await shapeDecision(assembled));
-        emit({ type: "ready", info, tasks });
-      } catch (e) {
-        emit({ type: "fail", key: "tasks", reason: message(e) });
-        writeTiming(elapsedMs(assembleStart));
+        return slimClosed(await shapeDecision(assembled));
+      };
+      // 組一次並送出。壞的是組任務清單，標在 tasks，原因照原文。
+      const sendList = async (toEvent: (tasks: Task[]) => LoadEvent): Promise<boolean> => {
+        const hasLate = late.specs !== undefined && late.traces !== undefined;
+        const hasResult = queueRead !== undefined || !hasQueue;
+        try {
+          emit(toEvent(await assemble()));
+        } catch (e) {
+          emit({ type: "fail", key: "tasks", reason: message(e) });
+          return false;
+        }
+        listHasLate = hasLate;
+        listHasQueue = hasResult;
+        return true;
+      };
+
+      // 佇列讀完：上一份清單沒帶到結果，就先送 tasks 再送那一行的 done 或 fail。
+      const queueDone = queueP.then((input) => {
+        queueRead = { input };
+        // 清單還沒開始組：ready 會帶到結果，那一行現在就結束。
+        if (!listStarted) return emitQueueLine(input);
+        return inLine(async () => {
+          if (readySent && !listHasQueue) await sendList((tasks) => ({ type: "tasks", tasks }));
+          emitQueueLine(input);
+        });
+      });
+      // 走過的路先失敗時沒人等它，不能變成沒處理的 rejection。
+      queueDone.catch(() => {});
+
+      // 擋住進入的四類都 done 才送 ready。
+      const [{ relationsP }, { issues, timelines }, pulls] = await Promise.all([afterTasks, readTimelineBatches(reader), pullsP]);
+      base = { issues, timelines, pulls };
+      let assembleMs = 0;
+      listStarted = true;
+      await inLine(async () => {
+        const start = performance.now();
+        readySent = await sendList((tasks) => ({ type: "ready", info, tasks }));
+        assembleMs = elapsedMs(start);
+      });
+      const timingDone = queueDone.then(() => writeTiming(assembleMs));
+      if (!readySent) {
+        await timingDone;
         return;
       }
-      writeTiming(elapsedMs(assembleStart));
 
-      // ready 時還有一類沒結束：兩類都結束後，至少一類成功，就用成功的那幾類再組一次，送一次 tasks 事件。
+      // ready 時規格或動作紀錄還沒結束：兩類都結束後，至少一類成功，就再組一次。已經有清單帶到就不送。
       // 與關係同時進行，不互等。
-      const completeP = bothSettled
+      const completeP = listHasLate
         ? Promise.resolve()
-        : Promise.all([specsP, tracesP]).then(async ([s, t]) => {
-              if (!s.ok && !t.ok) return;
-              try {
-                const assembled = filterBoard(
-                  assembleTasks(issues, timelines, pulls, s.ok ? s.v : [], lineFor(line, opts.source, c.req.query("seed-fail")), t.ok ? t.v : noTraces, undefined, queue),
-                  board,
-                );
-                emit({ type: "tasks", tasks: slimClosed(await shapeDecision(assembled)) });
-              } catch (e) {
-                // 壞的是組任務清單，標在 tasks，原因照原文。
-                emit({ type: "fail", key: "tasks", reason: message(e) });
-              }
-            });
+        : Promise.all([specsP, tracesP]).then(([s, t]) =>
+            inLine(async () => {
+              if (listHasLate || (!s.ok && !t.ok)) return;
+              await sendList((tasks) => ({ type: "tasks", tasks }));
+            }),
+          );
 
       // 關係整份讀失敗：送 relations 的 fail，不關串流，其餘照常。
       const relationsDone = relationsP.then(
@@ -334,7 +399,8 @@ export function registerLoadRoutes(
         },
         (e: unknown) => emit({ type: "fail", key: "relations", reason: message(e) }),
       );
-      await Promise.all([completeP, relationsDone]);
+      // 串流等合併佇列那一份送完才關。
+      await Promise.all([completeP, relationsDone, timingDone]);
     }
 
     const stream = new ReadableStream<Uint8Array>({
