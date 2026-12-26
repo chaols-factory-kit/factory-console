@@ -2,6 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { designKind, isDesignPath, parseDesignPaths } from "../../../shared/design-paths.ts";
 import type { DesignDirEntry, DesignDirResponse, DesignOriginResponse } from "../../../shared/model.ts";
+import { ArticleMedia, ArticleMediaScope } from "../../article-lightbox/ArticleMedia.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Collapsed, Expanded } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
@@ -246,7 +247,24 @@ function HtmlBody({ path, origin }: { path: string; origin: Origin }): ReactNode
 
 function ImageBody({ path, load, onError, onRetry }: { path: string; load: Load; onError: () => void; onRetry: () => void }): ReactNode {
   if (load.status === "missing" || load.status === "failed" || load.status === "loading") return <Status load={load} onRetry={onRetry} />;
-  return <img className={css.image} src={fileUrl(path)} alt={path} onError={onError} />;
+  const url = fileUrl(path);
+  return (
+    <ArticleMediaScope>
+      <ArticleMedia media={{ kind: "picture", url, name: path.split("/").pop() ?? path }}>
+        {(fail) => (
+          <img
+            className={css.image}
+            src={url}
+            alt={path}
+            onError={() => {
+              fail();
+              onError();
+            }}
+          />
+        )}
+      </ArticleMedia>
+    </ArticleMediaScope>
+  );
 }
 
 function MdBody({ load, onRetry }: { load: Load; onRetry: () => void }): ReactNode {

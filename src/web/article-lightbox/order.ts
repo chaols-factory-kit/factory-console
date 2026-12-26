@@ -2,7 +2,11 @@ import type { EvidenceRef } from "../../shared/update-log.ts";
 import type { LightboxItem } from "../updatelog/model.ts";
 
 // 文章登記簿的一項。只活在畫面上。
-export type Media = { kind: "image" | "video"; ref: EvidenceRef } | { kind: "diagram"; source: string };
+export type Media =
+  | { kind: "image" | "video"; ref: EvidenceRef }
+  | { kind: "diagram"; source: string }
+  // 不是證據的一般圖片（例如設計稿）。網址直接給光箱。
+  | { kind: "picture"; src: string; name: string };
 
 export interface Entry {
   id: string;
@@ -61,6 +65,11 @@ export async function buildItems(
   let n = 0;
   ordered.forEach((e, i) => {
     const m = e.media;
+    if (m.kind === "picture") {
+      if (e.id === clickedId) start = items.length;
+      items.push({ kind: "diagram", name: m.name, src: m.src });
+      return;
+    }
     if (m.kind === "diagram") {
       const url = resolved[i] ?? null;
       if (url === null) return;
