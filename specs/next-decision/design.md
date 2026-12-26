@@ -137,7 +137,7 @@ Signature = { box: string | null; since: string | null }   // 按下那一刻該
 
 ### D 首頁灰卡（Summary Only）
 
-`WaitingList` 讀 `useSentDecisions()`：有 `sent`，或有 `ok` 還沒放手的，在親自決定那一組裡改畫成灰卡（不是連結、`aria-disabled`、標「已送出」），排在那一組最後；組的筆數不算它。`ok` 還沒放手但判定不做成功的，照 `sent` 以外的路徑：換成「確認不做，關掉任務」那張卡，不灰。
+`WaitingList` 讀 `useSentDecisions()`：有 `sent` 的，在親自決定那一組裡改畫成灰卡（不是連結、`aria-disabled`、標「已送出」），排在那一組最後。有 `ok` 還沒放手的不畫（需求 5.3、5.4：成功就清掉，讀回新資料之前不閃回）。兩種都不算進筆數，上方狀態卡的待決定卡也一樣不算。已帶 `fac-wont-do` 的照原樣畫「確認不做，關掉任務」那張卡，不灰。
 
 ### E 手機版（Summary Only）
 

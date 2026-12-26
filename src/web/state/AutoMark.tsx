@@ -130,8 +130,14 @@ export function groupWaiting(
   return out;
 }
 
-// 畫成灰卡的：本機記著已送出（sent 或 ok 還沒放手），而且不是已經帶 fac-wont-do 的。
+// 本機記著已送出的（sent 或 ok 還沒放手），而且不是已經帶 fac-wont-do 的。不算進筆數。
+// sent 畫成灰卡；ok 不畫（isClearedCard）。
 // 判定不做成功之後帶 fac-wont-do，換成「確認不做，關掉任務」那張卡，不灰。
 export function isSentCard(t: Task, sent: ReadonlyMap<number, Sent>): boolean {
   return sent.has(t.number) && !t.status_labels.includes("fac-wont-do");
+}
+
+// 成功了、讀回的資料還沒更新：整張拿掉。放手（reconcile）之前不會回來。
+export function isClearedCard(t: Task, sent: ReadonlyMap<number, Sent>): boolean {
+  return isSentCard(t, sent) && sent.get(t.number)?.phase === "ok";
 }
