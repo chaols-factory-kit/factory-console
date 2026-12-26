@@ -6,6 +6,7 @@ import { verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { signatureOf } from "./sentDecision.ts";
 import { useSend } from "./common.tsx";
 import { markQueuedLocal } from "./queuedLocal.ts";
 
@@ -58,6 +59,8 @@ export function Merge({
       label: `合併 PR #${pull.number}`,
       doneLabel: `已送出合併 PR #${pull.number}`,
       group: `dock:${task.number}`,
+      decision: true,
+      seenAt: signatureOf(task),
     },
   );
   // 這一筆任務的驗證標註；有就擋合併，要先退回或刪掉

@@ -2940,6 +2940,38 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .action-dock[data-flow="true"] { position: static; }
+/* 下一筆那一條（next-decision）。畫面稿：docs/design/next-decision/。原本的按鈕列藏在 next-bar-slot 裡，不卸掉。 */
+.next-bar-slot { display: contents; }
+.next-bar-slot[hidden] { display: none; }
+.next-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 12px;
+  min-height: 69px;
+  background: var(--mantine-color-body);
+  border-top: 2px solid var(--mantine-color-default-border);
+}
+.next-bar[data-flow="true"] { position: static; }
+.next-bar-done { display: inline-flex; align-items: center; gap: 4px; color: #237b3a; font-weight: 700; white-space: nowrap; }
+.next-bar-info { flex: 1; min-width: 240px; overflow: hidden; font-size: 13px; line-height: 1.4; }
+.next-bar-info b,
+.next-bar-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-bar-info span { color: var(--mantine-color-dimmed); }
+/* 「決定下一筆」放在右側，不落在剛按的那顆按鈕的位置 */
+.next-bar-btns { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.next-bar-go { min-width: 9em; height: 44px; background: #7048e8; }
+.next-bar-last { color: var(--mantine-color-dimmed); }
+/* 寬度不夠：按鈕在上、字在下，與手機同一個排法 */
+@container (max-width: 560px) {
+  .next-bar-btns { order: -1; flex-basis: 100%; margin-left: 0; }
+}
 /* 規格頁的核准列只剩一層外殼：本身不佔版面，貼底與線都在 ReturnBar。這裡只給它左右碰到中欄框的內縮（步驟縮排 40px） */
 .spec-bar:not(.m-shell .spec-bar) {
   display: contents;
