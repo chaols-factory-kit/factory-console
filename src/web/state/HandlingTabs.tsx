@@ -17,7 +17,10 @@ export function HandlingTabs({
   label,
   render,
   initial = "owner",
+  muted,
 }: {
+  // 灰卡：畫得出來，但不算進筆數。
+  muted?: (t: Task) => boolean;
   groups: Record<Handling, Task[]>;
   label: string;
   render: (t: Task, handling: Handling) => ReactNode;
@@ -59,7 +62,7 @@ export function HandlingTabs({
             onClick={() => setSelected(handling)}
             onKeyDown={(e) => onKeyDown(e, i)}
           >
-            {title} <span className="handling-tab-count num-tabular">{groups[handling].length}</span>
+            {title} <span className="handling-tab-count num-tabular">{muted === undefined ? groups[handling].length : groups[handling].filter((t) => !muted(t)).length}</span>
           </UnstyledButton>
         ))}
       </div>

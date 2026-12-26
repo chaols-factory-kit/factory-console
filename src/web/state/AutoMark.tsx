@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { compareWaiting, taskHandling, type Handling, type HandlingCtx } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
 import { waitingLine, waitingTitle } from "../../shared/waitingLine.ts";
+import type { Sent } from "../actions/sentDecision.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Refresh } from "../icons/index.ts";
 
@@ -115,8 +116,22 @@ export const SECTIONS: { handling: Handling; title: string }[] = [
 ];
 
 // 以同一個比較函式排好，再依三種分組。三組都在，沒有的是空陣列。
-export function groupWaiting(tasks: Task[], ctx: HandlingCtx): Record<Handling, Task[]> {
+// 給了 sent，親自決定那一組裡已送出的移到最後（相對順序不變）。
+export function groupWaiting(
+  tasks: Task[],
+  ctx: HandlingCtx,
+  sent?: ReadonlyMap<number, Sent>,
+): Record<Handling, Task[]> {
   const out: Record<Handling, Task[]> = { owner: [], parked: [], auto: [] };
   for (const t of [...tasks].sort(compareWaiting(ctx))) out[taskHandling(t, ctx)].push(t);
+  if (sent !== undefined && sent.size > 0) {
+    out.owner = [...out.owner.filter((t) => !isSentCard(t, sent)), ...out.owner.filter((t) => isSentCard(t, sent))];
+  }
   return out;
+}
+
+// 畫成灰卡的：本機記著已送出（sent 或 ok 還沒放手），而且不是已經帶 fac-wont-do 的。
+// 判定不做成功之後帶 fac-wont-do，換成「確認不做，關掉任務」那張卡，不灰。
+export function isSentCard(t: Task, sent: ReadonlyMap<number, Sent>): boolean {
+  return sent.has(t.number) && !t.status_labels.includes("fac-wont-do");
 }
