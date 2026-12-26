@@ -33,6 +33,8 @@ import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
 import { RelationsNoticeContext } from "./relations/RelationsNoticeContext.ts";
 import { computeRelationsNotice } from "./relations/routeUsesRelations.ts";
 import { pageTitle } from "./notify/title.ts";
+import { productName } from "./avatar/ProductAvatar.tsx";
+import { useTabIcon } from "./avatar/useTabIcon.ts";
 import { useBellFeed } from "./notify/useBellFeed.ts";
 import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx, usePlacedTasks, useReviewGate } from "./state/useHandlingCtx.ts";
@@ -379,9 +381,13 @@ function AppBody(): ReactNode {
   // 鈴鐺的資料只在這裡讀一次，電腦與手機外殼共用，不會各打一次請求。
   const feed = useBellFeed({ info: ready?.info ?? null });
   const titleOwner = watch.pendingByHandling.owner;
+  // 分頁標題與圖示寫正在看的產品。
+  const repo = ready?.info.repo ?? "";
+  const product = productName(repo);
   useEffect(() => {
-    document.title = pageTitle(titleOwner);
-  }, [titleOwner]);
+    document.title = pageTitle(titleOwner, product);
+  }, [titleOwner, product]);
+  useTabIcon(repo);
   // hook 都在這一行前面，順序才不會變。後面各路徑照舊 return，外面統一包 SubtaskProvider。
   const render = (): ReactNode => {
   // 手機外殼。回答畫面（F 塊）還沒有，先放建置中；現有外殼與行為不動。
