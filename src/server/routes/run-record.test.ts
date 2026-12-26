@@ -149,6 +149,45 @@ describe("GET /api/tasks/:number/runs/:n/record", () => {
     expect(body.status === "ok" && body.record.alive).toBe("unknown");
   });
 
+  describe("同一站後面已經有新的一輪", () => {
+    const NEXT = "20260102-120000-fac-implement-7";
+    // 第 2 輪跑著：有一筆中途的 result，後面還在做。
+    const NEXT_EVENTS = j(
+      { type: "init", model: "m-1" },
+      { type: "result", subtype: "success", is_error: false, result: "等一下" },
+      { type: "tool_use", id: "b", name: "Bash", input: { command: "ls" } },
+    );
+    const record = async (app: ReturnType<typeof make>, n: number) =>
+      (await (await get(app, `/api/tasks/7/runs/${n}/record`)).json()) as RunRecordResult;
+
+    it("第 1 輪做完、第 2 輪正在跑：打開第 1 輪照舊有成功與最後說的話，不問 Docker", async () => {
+      const { runs, traces } = factory({ [`${STEM}.jsonl`]: EVENTS, [`${NEXT}.jsonl`]: NEXT_EVENTS });
+      const d = fakeDocker();
+      const app = make({ runs: { runsDir: runs, traceDir: traces }, docker: d.run });
+      const first = await record(app, 1);
+      expect(first.status === "ok" && first.record).toMatchObject({ alive: "gone", outcome: "success", summary: "完成" });
+      expect(d.calls).toEqual([]);
+      const second = await record(app, 2);
+      expect(second.status === "ok" && second.record).toMatchObject({ alive: "running", outcome: null, summary: null });
+    });
+
+    it("第 1 輪的兩個檔案都空：不拿第 2 輪容器的 log", async () => {
+      const { runs, traces } = factory({ [`${STEM}.jsonl`]: "", [`${STEM}.log`]: "", [`${NEXT}.jsonl`]: NEXT_EVENTS });
+      const d = fakeDocker();
+      const first = await record(make({ runs: { runsDir: runs, traceDir: traces }, docker: d.run }), 1);
+      expect(first.status).toBe("no-record");
+      expect(d.calls).toEqual([]);
+    });
+
+    it("後面那一輪是別站的：這一輪照舊問 Docker", async () => {
+      const { runs, traces } = factory({ [`${STEM}.jsonl`]: EVENTS, ["20260102-120000-fac-review-7.jsonl"]: NEXT_EVENTS });
+      const d = fakeDocker();
+      const first = await record(make({ runs: { runsDir: runs, traceDir: traces }, docker: d.run }), 1);
+      expect(first.status === "ok" && first.record.alive).toBe("running");
+      expect(d.calls.map((a) => a[0])).toEqual(["ps", "inspect"]);
+    });
+  });
+
   describe("請求預算", () => {
     it("兩個檔案有內容：各開一次，ps+inspect 一組，沒有 logs", async () => {
       const { runs, traces } = factory({ [`${STEM}.jsonl`]: EVENTS, [`${STEM}.log`]: "10:00:00  hi\n" });
