@@ -718,7 +718,7 @@ export interface PollResponse {
   // 沒有這個欄位（舊的回應）當成空的。
   gone?: GoneEntry[];
   // 這一次沒讀到的幾類。空的就是都讀到。
-  gaps: { key: "specs" | "traces" | "gone"; reason: string }[];
+  gaps: { key: "specs" | "traces" | "queue" | "gone"; reason: string }[];
   // GitHub 最後一次回應給的額度。沒有就不帶這個欄位（seed 模式）。
   rate?: RateInfo;
 }

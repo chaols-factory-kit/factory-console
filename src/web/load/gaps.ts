@@ -1,7 +1,7 @@
 import { TEXT } from "./Details.tsx";
 import { LOAD_KEYS, type LoadLine } from "./useLoad.ts";
 
-export type GapKey = "specs" | "traces";
+export type GapKey = "specs" | "traces" | "queue";
 export interface LoadGap {
   key: GapKey;
   name: string;
@@ -13,6 +13,7 @@ export interface LoadGap {
 export const GAP_EFFECT: Record<GapKey, string> = {
   specs: "可能少列「待核准規格」的任務",
   traces: "任務走過哪幾站可能不完整",
+  queue: "卡片可能少標「合併中」",
 };
 
 const isGapKey = (k: string): k is GapKey => k in GAP_EFFECT;
@@ -23,7 +24,7 @@ export function pollGaps(gaps: { key: GapKey | "gone"; reason: string }[]): Load
   return gaps.filter((g): g is { key: GapKey; reason: string } => g.key !== "gone").map((g) => ({ key: g.key, name: TEXT[g.key].name, reason: g.reason, effect: GAP_EFFECT[g.key] }));
 }
 
-// 規格檔案與動作紀錄裡讀失敗的那幾類，照 LOAD_KEYS 的順序。其他類與其他狀態都不算。
+// 合併佇列、規格檔案、動作紀錄裡讀失敗的那幾類，照 LOAD_KEYS 的順序。其他類與其他狀態都不算。
 export function loadGaps(lines: LoadLine[]): LoadGap[] {
   return LOAD_KEYS.flatMap((key) => {
     const line = lines.find((l) => l.key === key);
