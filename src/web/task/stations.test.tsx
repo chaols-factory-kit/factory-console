@@ -652,6 +652,23 @@ describe("分辨", () => {
     expect(host.textContent).not.toContain("要你動手");
   });
 
+  it("工人失敗而只有工人說的話、沒有動作：分辨站失敗那一段照樣畫", async () => {
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      const path = String(input).split("?")[0]!;
+      if (path.endsWith("/runs/4/record"))
+        return new Response(JSON.stringify({ status: "ok", record: { steps: [], said: [{ at_ms: null, text: "先停一下", after_calls: 0 }] } }));
+      return new Response("沒有預備回應", { status: 404 });
+    });
+    const share = {
+      list: { phase: "loaded", result: { status: "ok", runs: [{ n: 4, station: "分辨", skill: "fac-triage", result: "failure", started_at: "2026-12-05T14:00:00Z", log: "ok" }] } },
+      live: null,
+    } as never;
+    const t = inStation({ waiting_note: { code: "worker-failed", human: true, reason: "" } });
+    const host = await mount(<Triage task={t} share={share} />);
+    await expandCalls(host);
+    expect(host.querySelector('[data-block="triage-calls"] .run-said')?.textContent).toContain("先停一下");
+  });
+
   it("第二輪以上：這一輪是待派工，上一輪的問題收合在上面", async () => {
     const t = inStation({
       line: {
