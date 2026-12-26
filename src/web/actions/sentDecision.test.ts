@@ -99,6 +99,41 @@ describe("sentDecision", () => {
     expect(read().get(1)).toMatchObject({ phase: "sent", barOpen: false });
   });
 
+  const bar = (n: number): mod.Sent | null => mod.useBar(n);
+
+  it("成功後那一筆不在待決定：記錄放手，條留著，留在這裡才收", () => {
+    beginDecision(1, signatureOf(task(1)));
+    settleDecision(1, true, 1000);
+    reconcile([], 2000);
+    expect(read().has(1)).toBe(false);
+    expect(bar(1)).toMatchObject({ phase: "ok", barOpen: true });
+    closeBar(1);
+    expect(bar(1)).toBeNull();
+  });
+
+  it("成功後那一筆往下走到不用廠主的地方：條留著", () => {
+    beginDecision(1, signatureOf(task(1, "實作")));
+    settleDecision(1, true, 1000);
+    reconcile([task(1, "審查")], 2000, () => false);
+    expect(bar(1)).not.toBeNull();
+  });
+
+  it("留著的條：那一筆又要廠主決定就收掉，換回它自己的按鈕", () => {
+    beginDecision(1, signatureOf(task(1)));
+    settleDecision(1, true, 1000);
+    reconcile([], 2000);
+    reconcile([task(1, "審查")], 3000);
+    expect(bar(1)).toBeNull();
+  });
+
+  it("條已經收掉的，放手之後不留", () => {
+    beginDecision(1, signatureOf(task(1)));
+    closeBar(1);
+    settleDecision(1, true, 1000);
+    reconcile([], 2000);
+    expect(bar(1)).toBeNull();
+  });
+
   it("請求預算：連續決定兩筆並跑 10 輪 reconcile，fetch 上限 0", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

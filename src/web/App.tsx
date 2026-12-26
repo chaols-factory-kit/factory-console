@@ -40,7 +40,7 @@ import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx, usePlacedTasks, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
 import { DecisionQueueProvider, type DecisionQueueValue } from "./task/DecisionQueueContext.tsx";
-import { countByHandling } from "../shared/handling.ts";
+import { countByHandling, taskHandling } from "../shared/handling.ts";
 import { LiveAgeProvider } from "./nav/LiveAgeContext.tsx";
 import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
 import { MobilePageSkel } from "./mobile/MobilePageSkel.tsx";
@@ -352,8 +352,8 @@ function AppBody(): ReactNode {
   );
   // 每一輪新清單交給「已送出的決定」判放手。只在記憶體裡掃，不打請求。
   useEffect(() => {
-    if (waitingQueue !== null) reconcile(waitingQueue);
-  }, [waitingQueue]);
+    if (waitingQueue !== null) reconcile(waitingQueue, Date.now(), (t) => taskHandling(t, badgeHandling) !== "auto");
+  }, [waitingQueue, badgeHandling]);
   // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
   const nextQueue = useMemo<DecisionQueueValue>(
     () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling }),

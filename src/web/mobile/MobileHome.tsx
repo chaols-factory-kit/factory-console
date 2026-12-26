@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Task, WaitingItem } from "../../shared/model.ts";
 import { StationName } from "../icons/StationName.tsx";
-import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
-import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
+import { useSentDecisions } from "../actions/sentDecision.ts";
+import { groupWaiting, isClearedCard, isSentCard, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { firstFilled, HandlingTabs } from "../state/HandlingTabs.tsx";
 import { UiTag } from "../state/UiTag.tsx";
 import { useHandlingCtx, useReviewGate } from "../state/useHandlingCtx.ts";
@@ -96,7 +97,8 @@ export function MobileHome({ banners, relations, ...props }: MobileHomeProps): R
 }
 
 // 編號後接不能點的 of #M，標題去掉英文代號。關係靠 context，不新增請求。
-function CardTitle({ task }: { task: Task }): ReactNode {
+// sent：已送出的灰卡不畫畫面標記。
+function CardTitle({ task, sent = false }: { task: Task; sent?: boolean }): ReactNode {
   const v = useSubtask(task);
   return (
     <div className="title-row">
@@ -111,7 +113,7 @@ function CardTitle({ task }: { task: Task }): ReactNode {
         {"　"}
         {v.shown}
       </p>
-      <UiTag task={task} />
+      {sent ? null : <UiTag task={task} />}
     </div>
   );
 }
@@ -119,6 +121,7 @@ function CardTitle({ task }: { task: Task }): ReactNode {
 function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactNode {
   const ctx = useHandlingCtx(tasks ?? EMPTY_TASKS);
   const gate = useReviewGate();
+  const sent = useSentDecisions();
   if (failure !== null) {
     return (
       <section aria-label="待決定">
@@ -127,16 +130,30 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
     );
   }
   if (tasks === null) return <MobilePageSkel />;
-  const list = decisionQueue(tasks, gate);
+  // 灰卡的判法與電腦版的 WaitingList 同一個：親自決定裡已送出的灰掉、不算筆數，成功的整張拿掉。
+  const muted = (t: Task): boolean => taskHandling(t, ctx) === "owner" && isSentCard(t, sent);
+  const list = decisionQueue(tasks, gate).filter((t) => !(muted(t) && isClearedCard(t, sent)));
   if (list.length === 0) return <p>沒有任務待決定</p>;
-  const groups = groupWaiting(list, ctx);
+  const groups = groupWaiting(list, ctx, sent);
   return (
     <section aria-label="待決定">
       <HandlingTabs
         groups={groups}
         label="待決定"
         initial={firstFilled(groups)}
+        muted={muted}
         render={(t, handling) => {
+          if (handling === "owner" && isSentCard(t, sent)) {
+            return (
+              <div key={t.number} className="m-card m-card-sent" aria-disabled="true" data-sent="">
+                <p className="m-card-kind">
+                  {kindText(resolve(t, specs))}
+                  <span className="waiting-sent-tag">已送出</span>
+                </p>
+                <CardTitle task={t} sent />
+              </div>
+            );
+          }
           const r = resolve(t, specs);
           const since = t.place?.since ?? null;
           const body = (

@@ -393,6 +393,47 @@ a.m-card:focus-visible {
   font-size: 13px;
 }
 
+/* 已送出的灰卡（next-decision）。畫法與電腦版的 .waiting-card-sent 一樣；「已送出」靠右。 */
+.m-card-sent {
+  color: var(--mantine-color-gray-7);
+  background: var(--mantine-color-gray-1);
+  opacity: 0.8;
+  filter: grayscale(1);
+  cursor: default;
+  pointer-events: none;
+}
+.m-card-sent .m-card-kind {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 下一筆那一條（next-decision）。貼底的照樣貼在分頁列上方；跟在題目後面的（data-flow）留在原位。
+   按鈕在上、字在下。畫面稿：docs/design/next-decision/mock.html 手機版。 */
+.m-shell .next-bar:not([data-flow]) {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + env(safe-area-inset-bottom));
+  z-index: 9;
+  margin: 0;
+}
+.m-shell .next-bar-btns {
+  order: -1;
+  flex-basis: 100%;
+  margin-left: 0;
+}
+.m-shell .next-bar-btns .next-bar-go {
+  justify-content: center;
+}
+/* 跟在內文後面的那一條長在原地，剛按的那顆在左邊：「決定下一筆」改靠右，不蓋到它（next-decision 2.6）。 */
+.m-shell .next-bar[data-flow="true"] .next-bar-btns {
+  flex-direction: row-reverse;
+}
+.m-main:has(.next-bar:not([data-flow])) {
+  padding-bottom: calc(56px + 200px + env(safe-area-inset-bottom));
+}
+
 /* 子任務的 of #M：窄螢幕可換行，長字串不撐開版面。只限手機外殼，桌面版產線圖卡片照 styles.css 不換行。 */
 .m-shell .of-parent {
   font-size: 11px;

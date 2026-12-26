@@ -11,6 +11,8 @@ import { Text } from "../Text.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { useSend } from "../actions/common.tsx";
+import { signatureOf } from "../actions/sentDecision.ts";
+import { NextBar } from "../task/NextBar.tsx";
 import { ActionButton, type ActionButtonState } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { HelpButton } from "../help/HelpButton.tsx";
@@ -52,18 +54,22 @@ function AnswerHeading({ task }: { task: Task }): ReactNode {
   );
 }
 
-export function MobileAnswer({
-  task,
-  failure,
-  number,
-  banners,
-}: {
+interface MobileAnswerProps {
   task: Task | null;
   failure: string | null;
   number: number | null;
   banners?: MobileBannersProps;
-}): ReactNode {
+}
+
+// key：從這一頁按「決定下一筆」到另一筆的回答頁，上一筆的字與成功狀態不帶過去。
+export function MobileAnswer(props: MobileAnswerProps): ReactNode {
+  return <AnswerPage key={props.number ?? "none"} {...props} />;
+}
+
+function AnswerPage({ task, failure, number, banners }: MobileAnswerProps): ReactNode {
   const [text, setText] = useState("");
+  // 按下去那一刻的按鈕列是不是跟在題目後面（先放著的那一筆沒有貼底的回答列）。
+  const [flowAtPress, setFlowAtPress] = useState(false);
   const [hint, setHint] = useState(false);
   const [picks, setPicks] = useState<Picks>({});
   const [owns, setOwns] = useState<Owns>({});
@@ -91,7 +97,15 @@ export function MobileAnswer({
       setSucceeded(cur.key);
       if (taskNumber !== null) await refresh(taskNumber);
     },
-    { task: taskNumber, actionKey: `${taskNumber ?? "-"}:answer`, label: "回答", doneLabel: "已送出", group: `m:answer:${taskNumber ?? "-"}` },
+    {
+      task: taskNumber,
+      actionKey: `${taskNumber ?? "-"}:answer`,
+      label: "回答",
+      doneLabel: "已送出",
+      group: `m:answer:${taskNumber ?? "-"}`,
+      decision: true,
+      seenAt: signatureOf(task),
+    },
   );
   const stateOf = (key: string): ActionButtonState =>
     succeeded !== null ? (succeeded === key ? "ok" : "locked") : hookState(key);
@@ -148,10 +162,11 @@ export function MobileAnswer({
     path: string,
     payload: unknown,
     key: string,
-    over: { label: string; doneLabel: string },
+    over: { label: string; doneLabel: string; decision?: boolean },
     answered = false,
   ): Promise<void> => {
     running.current = { key, answered };
+    setFlowAtPress(parked);
     await send(path, payload, { actionKey: key, ...over });
   };
   const submit = (): void => {
@@ -250,53 +265,57 @@ export function MobileAnswer({
         </>
       )}
       {parked ? <p>先放著：這筆還沒開始，先不用回答。</p> : null}
-      {deciding ? (
-        <>
-          {parked ? null : answerBox}
-          <div className="m-decide-actions">
-            {DECISION_OPTIONS.map((o) => {
-              const name = o === "fac-triage" ? "送回分辨" : "不做";
-              return (
-                <ActionButton
-                  key={o}
-                  label={name}
-                  doneLabel={o === "fac-triage" ? "已送回分辨" : "已判不做"}
-                  actionKey={statusKey(o)}
-                  state={stateOf(statusKey(o))}
-                  onClick={() =>
-                    void run(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels }, statusKey(o), {
-                      label: name,
-                      doneLabel: o === "fac-triage" ? "已送回分辨" : "已判不做",
-                    })
-                  }
-                />
-              );
-            })}
-          </div>
-        </>
-      ) : waiting ? (
-        <>
-          {answerBox}
-          <div>
-            <NativeSelect label="改判狀態" data={[...options]} value={chosen} onChange={(e) => setTo(e.currentTarget.value)} />
-            <ActionButton
-              label="改判"
-              doneLabel="已改判"
-              actionKey={statusKey(chosen)}
-              state={stateOf(statusKey(chosen))}
-              disabled={chosen === ""}
-              onClick={() =>
-                void run(`/api/tasks/${task.number}/status`, { to: chosen, seen: task.status_labels }, statusKey(chosen), {
-                  label: `改判成 ${chosen}`,
-                  doneLabel: "已改判",
-                })
-              }
-            />
-          </div>
-        </>
-      ) : (
-        <p>這筆現在不在等回答</p>
-      )}
+      <NextBar task={task} flow={flowAtPress}>
+        {deciding ? (
+          <>
+            {parked ? null : answerBox}
+            <div className="m-decide-actions">
+              {DECISION_OPTIONS.map((o) => {
+                const name = o === "fac-triage" ? "送回分辨" : "不做";
+                return (
+                  <ActionButton
+                    key={o}
+                    label={name}
+                    doneLabel={o === "fac-triage" ? "已送回分辨" : "已判不做"}
+                    actionKey={statusKey(o)}
+                    state={stateOf(statusKey(o))}
+                    onClick={() =>
+                      void run(`/api/tasks/${task.number}/status`, { to: o, seen: task.status_labels }, statusKey(o), {
+                        label: name,
+                        doneLabel: o === "fac-triage" ? "已送回分辨" : "已判不做",
+                      })
+                    }
+                  />
+                );
+              })}
+            </div>
+          </>
+        ) : waiting ? (
+          <>
+            {answerBox}
+            <div>
+              <NativeSelect label="改判狀態" data={[...options]} value={chosen} onChange={(e) => setTo(e.currentTarget.value)} />
+              <ActionButton
+                label="改判"
+                doneLabel="已改判"
+                actionKey={statusKey(chosen)}
+                state={stateOf(statusKey(chosen))}
+                disabled={chosen === ""}
+                onClick={() =>
+                  // 改判不是決定動作，不出現下一筆那一條。
+                  void run(`/api/tasks/${task.number}/status`, { to: chosen, seen: task.status_labels }, statusKey(chosen), {
+                    label: `改判成 ${chosen}`,
+                    doneLabel: "已改判",
+                    decision: false,
+                  })
+                }
+              />
+            </div>
+          </>
+        ) : (
+          <p>這筆現在不在等回答</p>
+        )}
+      </NextBar>
       {succeeded !== null ? <p role="status">成功。</p> : null}
       <p>歷史與關係，請在電腦版看。</p>
     </section>

@@ -18,17 +18,37 @@ export interface Sent {
   barOpen: boolean;
   // 成功之後結果字要寫的字（例如「已核准」）。下一筆那一條用。
   doneLabel?: string;
+  // 按下去那一刻的網址（hash）。人還在這一頁，放手之後條才留著。
+  page: string;
 }
 
 // 成功之後超過這麼久還沒放手，就放手。免得成功了但狀態沒變的任務永遠被藏。
 export const OK_GIVE_UP_MS = 120_000;
 
 let store: ReadonlyMap<number, Sent> = new Map();
+// 記錄放手了、條還要留著的那幾筆（需求 2.4：條不會自己消失）。不影響灰卡與下一筆的算法。
+let kept: ReadonlyMap<number, Sent> = new Map();
 const listeners = new Set<() => void>();
 
-function commit(next: Map<number, Sent>): void {
+function commit(next: ReadonlyMap<number, Sent>, nextKept: ReadonlyMap<number, Sent> = kept): void {
   store = next;
+  kept = nextKept;
   for (const l of listeners) l();
+}
+
+const currentPage = (): string => (typeof window === "undefined" ? "" : window.location.hash);
+
+const without = (map: ReadonlyMap<number, Sent>, task: number): Map<number, Sent> => {
+  const next = new Map(map);
+  next.delete(task);
+  return next;
+};
+
+// 離開那一頁，留著的條就丟掉。
+if (typeof window !== "undefined") {
+  window.addEventListener("hashchange", () => {
+    if (kept.size > 0) commit(store, new Map());
+  });
 }
 
 function subscribe(l: () => void): () => void {
@@ -43,8 +63,8 @@ export function signatureOf(t: Task | null | undefined): Signature {
 // 按下那一刻。同一筆又按就用後者覆蓋。
 export function beginDecision(task: number, sig: Signature, doneLabel?: string): void {
   const next = new Map(store);
-  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, ...(doneLabel === undefined ? {} : { doneLabel }) });
-  commit(next);
+  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, page: currentPage(), ...(doneLabel === undefined ? {} : { doneLabel }) });
+  commit(next, without(kept, task));
 }
 
 // 成功改 ok 並記時間；失敗整筆刪掉（卡片恢復，條收掉）。
@@ -59,6 +79,10 @@ export function settleDecision(task: number, ok: boolean, now: number = Date.now
 
 // 「留在這裡」：條收掉，灰卡照舊。
 export function closeBar(task: number): void {
+  if (kept.has(task)) {
+    commit(store, without(kept, task));
+    return;
+  }
   const cur = store.get(task);
   if (cur === undefined || !cur.barOpen) return;
   const next = new Map(store);
@@ -68,12 +92,27 @@ export function closeBar(task: number): void {
 
 // 每一輪新清單進來時呼叫。queue 是現在待決定的清單（decisionQueue 的結果）。
 // 只刪 ok：那一筆不在待決定，或它的 place 跟按下那一刻不同，或 ok 之後超過 120 秒。
+// needsOwner：待決定清單裡的那一筆是不是要廠主動手（自動決定的不算）。
+// 放手時條還開著、那一筆又不用廠主、人還在按下去那一頁：條移到 kept 留著。
 // 不打任何請求。
-export function reconcile(queue: readonly Task[], now: number = Date.now()): void {
-  if (store.size === 0) return;
+export function reconcile(
+  queue: readonly Task[],
+  now: number = Date.now(),
+  needsOwner: (t: Task) => boolean = () => true,
+): void {
+  if (store.size === 0 && kept.size === 0) return;
   const byNumber = new Map<number, Task>();
   for (const t of queue) byNumber.set(t.number, t);
   let next: Map<number, Sent> | null = null;
+  let nextKept: Map<number, Sent> | null = null;
+  // 留著的條：那一筆又要廠主決定了，收掉，換回它自己的按鈕。
+  for (const s of kept.values()) {
+    const cur = byNumber.get(s.task);
+    if (cur !== undefined && needsOwner(cur)) {
+      nextKept ??= new Map(kept);
+      nextKept.delete(s.task);
+    }
+  }
   for (const s of store.values()) {
     if (s.phase !== "ok") continue;
     const cur = byNumber.get(s.task);
@@ -84,16 +123,26 @@ export function reconcile(queue: readonly Task[], now: number = Date.now()): voi
     if (gone || moved || renewed || stale) {
       next ??= new Map(store);
       next.delete(s.task);
+      if (s.barOpen && (cur === undefined || !needsOwner(cur)) && s.page === currentPage()) {
+        nextKept ??= new Map(kept);
+        nextKept.set(s.task, s);
+      }
     }
   }
-  if (next !== null) commit(next);
+  if (next !== null || nextKept !== null) commit(next ?? store, nextKept ?? kept);
 }
 
 export function clearSentDecisions(): void {
-  if (store.size === 0) return;
-  commit(new Map());
+  if (store.size === 0 && kept.size === 0) return;
+  commit(new Map(), new Map());
 }
 
 export function useSentDecisions(): ReadonlyMap<number, Sent> {
   return useSyncExternalStore(subscribe, () => store, () => store);
+}
+
+// 這一筆那一條要畫的記錄：還沒放手的，或放手之後留著的。
+export function useBar(task: number): Sent | null {
+  const get = (): Sent | null => store.get(task) ?? kept.get(task) ?? null;
+  return useSyncExternalStore(subscribe, get, get);
 }
