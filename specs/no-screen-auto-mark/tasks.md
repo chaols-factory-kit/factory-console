@@ -2,8 +2,8 @@
 
 順序：1 → 2。任務 2 的證據要靠任務 1 的初始資料。
 
-- [ ] 1. 預覽造得出五種情況
-- [ ] 1.1 初始資料加一筆主任務、五筆子任務與它們的 PR
+- [x] 1. 預覽造得出五種情況
+- [x] 1.1 初始資料加一筆主任務、五筆子任務與它們的 PR
   - 新增 `seed/issues/9860.json`：開著的主任務，帶 `fac-gate-pm`，寫法照 #9735
   - 新增 `seed/issues/9861.json` 到 `seed/issues/9865.json`：#9860 的子任務，帶 `fac-evidence` 與 `fac-sev-normal`
   - #9865 自己也帶 `fac-gate-pm`
@@ -16,13 +16,15 @@
   - 可觀察完成狀態：seed 模式讀得到 #9861 到 #9865 五筆停在驗證關卡的子任務，各有一個開著的 PR；`checks.json` 擋合併的檢查全部通過
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
   - _Boundary: 預覽造得出五種情況_
-- [ ] 1.2 檢查與預覽情境登記
+  - _偏離原計畫：design 的檔案清單沒有 `seed/poll/clear.json`。`seed:verify` 要求套用它之後待決定是 0 筆，所以五筆子任務也加進去_
+- [x] 1.2 檢查與預覽情境登記
   - `scripts/seed-verify.mjs` 檢查五種情況都在
   - `.factory/contract.json` 的 `preview.scenarios` 加一條，`name`、`how`、`from` 照 `design.md` 第 6 節 A
   - 可觀察完成狀態：`npm run seed:verify` 通過；五種情況拿掉任何一種它就失敗；`contract.json` 有「沒有畫面的子任務：自動與親自」那一條
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
   - _Boundary: 預覽造得出五種情況_
   - 驗證站證據：情境「沒有畫面的子任務：自動與親自」，電腦與 390 寬手機，首頁有 #9861 到 #9865 五張卡
+  - _偏離原計畫：新的兩筆等待紀錄 `human` 是 `true`，原本「human 是 true 的」那一條檢查會被它們頂替。那一條改成只認代號 `held`，原本的紀錄拿掉照樣失敗_
 
 - [ ] 2. 判法加上例外
 - [ ] 2.1 讀 CI 時記下派工還會不會接手
