@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { matchPulls } from "../line/pull.ts";
 import { readSeedPulls } from "./seed-data.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
@@ -16,6 +17,14 @@ describe("pr-row 的初始資料與情境", () => {
     expect(note?.body.startsWith("## 風險說明 — c3d4e5f\n")).toBe(true);
     expect(note?.at).toBe("2026-12-06T08:30:00Z");
     expect(note?.actor).toBe("seed-owner");
+  });
+  // 兩個以上的 PR 才寫得出 PR #<編號>。多的那一個是已關掉的，才不會讓 #2474 變成「多PR」異常。
+  it("#2474 對得到兩個 PR：開著的 #9822 與已關掉的 #9820", () => {
+    const mine = matchPulls(2474, readSeedPulls(join(ROOT, "seed")));
+    expect(mine.map((p) => [p.number, p.state]).sort()).toEqual([
+      [9820, "closed"],
+      [9822, "open"],
+    ]);
   });
   it("contract.json 合法，且有「PR 那一列：一個與兩個以上的 PR」，三個欄位都有值", () => {
     const doc = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8"));

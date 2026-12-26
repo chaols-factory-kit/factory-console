@@ -940,6 +940,43 @@ button.m-status-card {
   overflow-wrap: anywhere;
 }
 
+/* PR、CI、commit 三列（specs/pr-row）：PR 編號可點範圍 44px。 */
+.m-task-facts [data-row="pr"] {
+  align-self: center;
+}
+
+.m-task-facts dd[data-row="pr"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.m-task-facts dd[data-row] .chip {
+  margin: 0;
+}
+
+.m-task-pr-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.m-task-pr-link .chip {
+  color: var(--mantine-color-anchor);
+}
+
+.m-task-facts .info-sha {
+  font-size: 13px;
+}
+
+/* 中欄的「看 diff」在手機上高 44px。 */
+.m-task .pr-line-diff {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
 /* 標題列的主任務連結與 GitHub 圖示：可點範圍不低於 44px。 */
 .m-task-title .crumb-parent,
 .m-task-title .crumb-gh {
