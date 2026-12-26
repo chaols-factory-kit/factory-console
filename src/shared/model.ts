@@ -50,7 +50,12 @@ export interface Place {
   // 規格框的任務現在在哪一道。只有 box 是規格、phase 不是 implementing／done 才有值，否則 null。
   // 舊的快取沒有這個欄位，讀的一側當 null。
   spec_stage?: "需求" | "設計" | "拆任務" | null;
+  // 合併過、還沒關的任務上線到哪。不是這種任務沒有這個欄位（舊的快取也當沒有）。
+  ship?: ShipState;
 }
+
+// 等上線、上線中、上線沒成功。
+export type ShipState = "waiting" | "running" | "failed";
 
 export interface GlossaryEntry {
   term: string;
@@ -470,7 +475,7 @@ export interface WaitingItem {
   gate?: "requirements" | "design" | "tasks";
   // 這一條在等哪一格。spec-gate 是它的 gate，fac-evidence 是 verify。審查由前端補。
   cell?: "requirements" | "design" | "tasks" | "review" | "verify";
-  // 該筆 spec.json 有非空的 hold 字串。只填在 spec-gate。
+  // 不論關卡設定都要廠主親自決定。spec-gate 是該筆 spec.json 有非空的 hold 字串；另外只有「上線沒成功」那一條會填。
   hold?: true;
   // 該筆規格有畫面稿（specs/<feature>/ui/ 底下有檔案）。只填在 spec-gate。
   has_ui?: true;

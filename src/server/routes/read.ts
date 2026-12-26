@@ -1,12 +1,14 @@
 import { extname, resolve, sep } from "node:path";
 import type { Hono } from "hono";
 import { designKind, isDesignPath } from "../../shared/design-paths.ts";
-import type { DesignDirResponse, DesignOriginResponse, DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingNote } from "../../shared/model.ts";
+import type { DesignDirResponse, DesignOriginResponse, DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingItem, WaitingNote } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
+import { SHIP_TEXT } from "../../shared/ship.ts";
 import { readGlossary } from "../glossary/glossary.ts";
 import { deriveLine, deriveTaskDecisions, stateChain, taskLabelEvents } from "../line/derive.ts";
 import { findDispatchStopped } from "../line/stopped.ts";
 import { derivePlace } from "../line/place.ts";
+import { shipOf } from "../line/ship.ts";
 import type { DispatchOutcome } from "../local/dispatch-outcome.ts";
 import type { WaitingRecord } from "../local/dispatch-waiting.ts";
 import type { TraceIndex } from "../local/traces.ts";
@@ -113,7 +115,18 @@ export function toTask(
   // 被移出超過一輪沒人接手：加一條 hold 的項目，算親自決定。
   const queued = isQueued({ pulls: pullViews });
   const kicked = queued || issue.state !== "open" ? undefined : kickedItem(matched, queue);
-  const waitingItems = queued ? [] : [...computeWaitingItems(issue, statusLabels, specs), ...(kicked ? [kicked] : [])];
+  const running = line.runningTasks?.().has(issue.number) ?? false;
+  const runningStation = line.runningStations?.().get(issue.number);
+  const waitingNote = toWaitingNote(issue, statusLabels, line);
+  // 合併過、還沒關的任務：廠主沒有東西要合併，原本的項目整份換掉。只有上線沒成功要廠主動手。
+  const ship = shipOf({ state: issue.state, statusLabels, pulls: matched, running, runningStation, note: waitingNote });
+  const waitingItems: WaitingItem[] = ship
+    ? ship.state === "failed"
+      ? [{ kind: "other", text: SHIP_TEXT.failed, hold: true }]
+      : []
+    : queued
+      ? []
+      : [...computeWaitingItems(issue, statusLabels, specs), ...(kicked ? [kicked] : [])];
   const derived = deriveLine({
     task: issue,
     timeline,
@@ -133,9 +146,10 @@ export function toTask(
     timeline,
     specs,
     table: line.table,
-    running: line.runningTasks?.().has(issue.number) ?? false,
-    runningStation: line.runningStations?.().get(issue.number),
+    running,
+    runningStation,
     queued,
+    ...(ship ? { ship } : {}),
   });
   // design 6.2：異常框、而且沒有要廠主做的標籤（waiting 是空的），才補異常原因。waiting 與 waiting_items 同長同序。
   let finalLine = derived;
@@ -144,8 +158,7 @@ export function toTask(
     const items = anomalyWaitingItems(statusLabels, pullCount, derived.unknown_labels);
     finalLine = { ...derived, waiting: items.map((i) => i.text), waiting_items: items };
   }
-  const waitingNote = toWaitingNote(issue, statusLabels, line);
-  const stopped = issue.state === "closed" ? null : findDispatchStopped(timeline, stateChain(timeline, line.table), line.account, matched);
+  const stopped =issue.state === "closed" ? null : findDispatchStopped(timeline, stateChain(timeline, line.table), line.account, matched);
   // 佇列還沒讀到或讀失敗：停在驗證關卡、有開著的 PR 的那幾筆不能當成一定沒在排隊。
   const state = queue?.state;
   const queueCheck =

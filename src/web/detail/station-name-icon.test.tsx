@@ -59,7 +59,8 @@ describe("任務頁與決定頁的站名帶圖示（station-name-icon 3.1、3.2�
     const html = render(<Now task={t} spec={idle} onSpecDone={() => {}} />);
     const box = (t.place as NonNullable<Task["place"]>).box;
     expect(html.split(ICON).length - 1).toBeGreaterThanOrEqual(2);
-    expect(html).toMatch(new RegExp(`${box}站：`));
+    // 站名包在兩層 span 裡，比畫面上的字，不比原始 HTML。
+    expect(html.replace(/<[^>]+>/g, "")).toContain(`${box}站：`);
   });
 
   it("「目前」沒位置：沒有圖示，仍寫「已關掉」", () => {
