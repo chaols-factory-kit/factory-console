@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>產品頭像配色</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1b1e);--ink:light-dark(#1f2328,#e6e6e6);--sub:light-dark(#5c636a,#a6a7ab);--line:light-dark(#dee2e6,#373a40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1080px;margin:auto;padding:28px 16px 56px}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px}h2{font-size:21px;margin:36px 0 2px}p{margin:0 0 12px;color:var(--sub);max-width:46em}
+label{display:block;font-weight:600;margin-top:20px}
+textarea{width:100%;height:172px;margin-top:6px;padding:10px 12px;font:16px/1.5 ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px}
+textarea:focus-visible{outline:2px solid #228be6}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.pane{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.l{background:#fff;color:#1f2328;--d:#dee2e6;--b:#fff}.k{background:#242424;color:#c9c9c9;--d:#424242;--b:#242424}
+.row{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--d)}.row:last-child{border:0}
+.row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.s2{clip-path:polygon(50% 0,96% 25%,96% 75%,50% 100%,4% 75%,4% 25%)}
+.p1{background-image:repeating-linear-gradient(45deg,var(--p) 0 3px,transparent 3px 8px)}.p2{background-image:radial-gradient(var(--p) 1.5px,transparent 1.7px);background-size:7px 7px}.p3{background-image:linear-gradient(var(--p) 0 0);background-size:100% 50%;background-repeat:no-repeat;background-position:bottom}
+.w{position:relative;flex:none;width:36px;height:36px}.w.big{width:40px;height:40px}
+.w i{position:absolute;display:grid;place-items:center;font:600 12px/1 system-ui,sans-serif}.w i:nth-child(1){inset:0}.w i:nth-child(2){inset:2.5px;background:var(--b)}.w i:nth-child(3){inset:4px}
+.w i.s0{border-radius:50%}.w i.s1{border-radius:28%}.w i.s2{border-radius:0}.w i.s3{border-radius:50% 50% 0 50%}
+.w b{position:absolute;top:-1px;right:-1px;width:10px;height:10px;border:2px solid var(--b);border-radius:50%}
+</style></head><body><main>
+<h1>產品頭像配色</h1>
+<p>每一列是一個產品，也就是控制台看那座工廠時的右上角。同一個名稱永遠算出同一個樣式，字是黑或白，挑對比高的那個。</p>
+<label for="names">repo 名稱，一行一個（除了第一個，都是範例，可以改成你的）</label>
+<textarea id="names" spellcheck="false">factory-console
+blog-site
+shop-admin
+photo-album
+team-calendar
+note-app</textarea>
+<h2 style="font-size:26px">定案的樣式</h2><p>每一列由左到右：平常、沒有憑證（紅點）、有新版本（藍點）、選單裡的大頭像。整顆維持原本的大小，外圈畫在裡面。</p>
+<div id="mix"></div>
+</main><script>{
+const hash=s=>{let h=2166136261;for(const c of new TextEncoder().encode(s))h=Math.imul(h^c,16777619);h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;return h>>>0};
+const hsl=(h,s,l)=>{const f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)};
+const lum=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+const ink=x=>{const l=lum(x);return 1.05/(l+.05)>=(l+.05)/.05?'#fff':'#000'};
+const ini=s=>{const p=s.split(/[-_.\s]+/).filter(Boolean);return(p[1]?[...p[0]][0]+[...p[1]][0]:[...(p[0]||'')].slice(0,2).join('')).toUpperCase()};
+const T=document.getElementById('names');
+const mix=N=>{const Q=document.getElementById('mix'),pair=document.createElement('div');pair.className='pair';
+for(const m of['l','k']){const p=document.createElement('div');p.className='pane '+m;for(const n of N){const name=n.split('/').pop(),h=hash(name),hue=h%360,c=hsl(hue,.65,.45),g=hsl((hue+90+(h>>>12)%181)%360,.7,.5),sh='s'+(h>>>9)%4,row=document.createElement('div'),t=document.createElement('span');row.className='row';t.textContent=name;row.append(t);
+for(const d of['','#e03131','#228be6','big']){const w=document.createElement('div');w.className='w '+(d=='big'?d:'');const L=[0,1,2].map(()=>{const i=document.createElement('i');i.className=sh;w.append(i);return i});L[0].style.background=g;L[2].style.backgroundColor=c;L[2].style.color=ink(c);L[2].style.setProperty('--p',ink(c)=='#fff'?'#0004':'#fff7');L[2].classList.add('p'+(h>>>21)%4);L[2].textContent=ini(name);if(d[0]=='#'){const b=document.createElement('b');b.style.background=d;w.append(b)}row.append(w)}
+p.append(row)}pair.append(p)}Q.replaceChildren(pair)};
+const draw=()=>mix(T.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,30));
+T.addEventListener('input',draw);draw();
+}</script>
+</body></html>
