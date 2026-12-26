@@ -64,7 +64,7 @@ describe("GET /api/specs", () => {
     // 後面那幾個 ulog-* 是更新日誌的預覽初始資料（全部 phase 是 done）。
     const ulog = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "b1", "b2", "b3", "b4", "c1", "d1", "g1", "g2", "g3", "g4", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"].map((s) => `ulog-${s}`);
     // stage-* 是 spec-stage-label 的預覽初始資料（規格框的需求、設計、拆任務）。
-    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "gamma", "in-pr-demo", "parent-demo", "plan-demo", "queued-step-demo", "refresh-demo", "stage-design", "stage-long", "stage-req", "stage-tasks", "stepper-auto", "stepper-demo", "stepper-returned", "title-demo", "toc-demo", ...ulog]);
+    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "gamma", "image-demo", "in-pr-demo","parent-demo", "plan-demo", "queued-step-demo", "refresh-demo", "stage-design", "stage-long", "stage-req", "stage-tasks", "stepper-auto", "stepper-demo", "stepper-returned", "title-demo", "toc-demo", ...ulog]);
   });
 
   it("沒有讀取來源回 404", async () => {

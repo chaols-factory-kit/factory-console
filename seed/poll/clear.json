@@ -64,6 +64,7 @@
     { "number": 9131, "labels": ["fac-ready"], "close_spec_gates": true, "timeline_add": [{ "type": "labeled", "label": "fac-ready", "at": "2026-12-04T11:59:00Z", "actor": "seed-owner" }] },
     { "number": 9132,"labels": ["fac-ready"], "timeline_add": [{ "type": "labeled", "label": "fac-ready", "at": "2026-12-07T11:59:00Z", "actor": "seed-owner" }] },
     { "number": 9780, "labels": ["fac-ready"], "timeline_add": [{ "type": "labeled", "label": "fac-ready", "at": "2026-12-24T11:59:00Z", "actor": "seed-owner" }] },
+    { "number": 9782, "labels": ["fac-ready"], "timeline_add": [{ "type": "labeled", "label": "fac-ready", "at": "2026-12-04T11:59:00Z", "actor": "seed-owner" }] },
     { "number": 9781, "labels": ["fac-ready"], "timeline_add": [{ "type": "labeled", "label": "fac-ready", "at": "2026-12-24T11:59:00Z", "actor": "seed-owner" }] },
     { "number": 9155, "labels": ["fac-ready"], "timeline_add": [{ "type": "labeled", "label": "fac-ready", "at": "2026-12-20T11:59:00Z", "actor": "seed-owner" }] },
     { "number": 9190, "labels": ["fac-ready"], "timeline_add": [{ "type": "labeled", "label": "fac-ready", "at": "2026-12-21T14:59:00Z", "actor": "seed-owner" }] },

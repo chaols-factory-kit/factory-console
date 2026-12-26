@@ -1,0 +1,31 @@
+{
+  "number": 9783,
+  "title": "範例：文章裡的圖，還沒有 PR",
+  "body": "合成資料。article-image-source：引用的圖跟 #9782 一樣，但這一筆還沒有 PR。\n\n![內文的列表 A](shots/list-a.png)\n\n![內文的列表 B](shots/list-b.png)\n\n下面這一張在證據資料夾裡沒有。\n\n![內文讀不到的圖](shots/not-exist.png)",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T08:05:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T08:15:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:15:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
