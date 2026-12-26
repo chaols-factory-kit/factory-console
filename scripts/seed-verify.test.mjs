@@ -401,7 +401,7 @@ describe("seed-verify", () => {
   const ADDED_QUEUED = [163]; // 實作框
   const ADDED_REVIEW = [166, 167, 168, 169, 2472, 9155]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯。#9155 是 review-clean-at-gate 補的 flagged，沒有關聯）
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
-  const ADDED_STOPPED = [801, 802, 803, 804, 2474, 9132, 9726]; // #9726 是 return-bar 補的長內文驗證任務。 dispatch-stopped-owner、dispatch-stopped-merged、task-verify-stepper 補的：停在驗證關卡，沒有關聯
+  const ADDED_STOPPED = [801, 802, 803, 804, 2474, 9132, 9726, 9840, 9841]; // #9726 是 return-bar 補的長內文驗證任務。#9840、#9841 是 merged-awaiting-ship 補的。dispatch-stopped-owner、dispatch-stopped-merged、task-verify-stepper 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
   const ADDED_SEV_QUEUED = [204, 205, 206, 208, 209, 210];
   // #259 是 status-fix 補的：只帶 fac-needs-decision，在待決定框。
@@ -434,7 +434,9 @@ describe("seed-verify", () => {
   const ADDED_LIGHTBOX = [9780, 9781];
   // #9735、#9736 是 gate-parent-loading 補的：帶模式標籤的主任務，與它停在驗證關卡的子任務。
   const ADDED_GATE_PARENT = [9735, 9736];
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_LIGHTBOX, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9860–#9865 是 no-screen-auto-mark 補的：帶 fac-gate-pm 的主任務與五筆停在驗證關卡、沒有畫面的子任務。
+  const ADDED_NO_SCREEN = [9860, 9861, 9862, 9863, 9864, 9865];
+  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -1267,7 +1269,7 @@ describe("seed-verify", () => {
 
     it("拿掉沿用主任務套餐的子任務就失敗並指出", async () => {
       await failsWith((d) => {
-        for (const i of d.issues) if ([402, 9150, 9152, 9735].includes(i.relations?.parent)) i.labels.push("fac-gate-general");
+        for (const i of d.issues) if ([402, 9150, 9152, 9735, 9860].includes(i.relations?.parent)) i.labels.push("fac-gate-general");
         return d;
       }, missing("沿用主任務套餐的子任務（自己沒有套餐標籤）"));
     });
@@ -1293,7 +1295,7 @@ describe("seed-verify", () => {
     ["held（短）", (r) => r.code === "held" && Array.from(r.reason).length <= 80],
     ["held（超過 80 字）", (r) => r.code === "held" && Array.from(r.reason).length > 80],
     ["標籤對不上", (r) => r.number === 169],
-    ["代號不在表上", (r) => r.number === 166 || r.number === 9719 || r.code === "worker-stopped" || r.code === "advanced-stuck"], // worker-stopped、advanced-stuck 等 waitingLine 補上才在表上
+    ["代號不在表上", (r) => r.number === 166 || r.number === 9719 || r.code === "worker-stopped" || r.code === "advanced-stuck" || r.code === "evidence"], // worker-stopped、advanced-stuck 等 waitingLine 補上才在表上
     ["human 是 true", (r) => r.human === true],
     ["已標合併中", (r) => r.number === 108],
   ]) {
@@ -1306,8 +1308,62 @@ describe("seed-verify", () => {
       }));
   }
 
+  // no-screen-auto-mark 1.2：沒有畫面的子任務五種情況，各拿掉一種就失敗並指出。
+  const dropTask = (n) => (dir) => edit(dir, ISSUES, (d) => {
+    d.issues = d.issues.filter((i) => i.number !== n);
+    return d;
+  });
+  const editPull = (n, fn) => (dir) => edit(dir, PULLS, (d) => {
+    fn(d.pulls.find((p) => p.number === n));
+    return d;
+  });
+  const noScreenCases = [
+    ["拿掉 #9861", dropTask(9861), "符合放行條件、CI 全綠"],
+    ["拿掉 #9862", dropTask(9862), "符合放行條件、CI 還在跑"],
+    ["拿掉 #9863", dropTask(9863), "符合放行條件、CI 失敗、派工還沒停下來"],
+    ["拿掉 #9864", dropTask(9864), "CI 失敗、派工停下來"],
+    ["拿掉 #9865", dropTask(9865), "自己貼 PM 模式標籤、其餘條件都成立"],
+    ["主任務沒有模式標籤", (dir) => edit(dir, ISSUES, (d) => {
+      const p = d.issues.find((i) => i.number === 9860);
+      p.labels = p.labels.filter((l) => l !== "fac-gate-pm");
+      return d;
+    }), "符合放行條件、CI 全綠"],
+    ["證據沒有寫沒有畫面", editPull(9871, (p) => {
+      for (const c of p.comments) c.body = c.body.replace("整筆沒有可操作的畫面：是", "整筆沒有可操作的畫面：否");
+    }), "符合放行條件、CI 全綠"],
+    ["證據寫兩次比對不一致", editPull(9871, (p) => {
+      p.comments.at(-1).body += "\n\n兩次比對不一致：是";
+    }), "符合放行條件、CI 全綠"],
+    ["風險說明不是好撤銷 × 小範圍", editPull(9871, (p) => {
+      p.comments[0].body = p.comments[0].body.replace("好撤銷 × 小範圍", "好撤銷 × 大範圍");
+    }), "符合放行條件、CI 全綠"],
+    ["證據的 commit 碼對不上 head", editPull(9871, (p) => {
+      p.head_sha = "f".repeat(40);
+    }), "符合放行條件、CI 全綠"],
+    ["CI 紅的沒有 ci_followup", editPull(9873, (p) => {
+      delete p.ci_followup;
+    }), "符合放行條件、CI 失敗、派工還沒停下來"],
+    ["等 CI 的紀錄換了理由", (dir) => edit(dir, "dispatch-waiting.json", (d) => {
+      d.tasks.find((r) => r.number === 9862).reason = "不派工。待核准：看證據，然後合併或退回";
+      return d;
+    }), "符合放行條件、CI 還在跑"],
+    ["停下來那一筆沒有等待紀錄", (dir) => edit(dir, "dispatch-waiting.json", (d) => {
+      d.tasks = d.tasks.filter((r) => r.number !== 9864);
+      return d;
+    }), "CI 失敗、派工停下來"],
+  ];
+  for (const [name, mutate, message] of noScreenCases) {
+    it(`沒有畫面的子任務：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(`沒有畫面的子任務的初始資料沒有「${message}」`);
+      }));
+  }
+
   // run-record 3.1：五種各拿掉一種就失敗並指出。
-  const RR = (stem, ext) => `run-records/20261203-${stem}.${ext}`;
+  const RR =(stem, ext) => `run-records/20261203-${stem}.${ext}`;
   const runRecordCases = [
     ["成功的一輪", RR("101500-fac-implement-112", "jsonl"), (t) => t.replaceAll('"subtype":"success"', '"subtype":"error_x"')],
     // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。

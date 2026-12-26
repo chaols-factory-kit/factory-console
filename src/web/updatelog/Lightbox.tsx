@@ -351,6 +351,12 @@ export function Lightbox({
     }, DOUBLE_TAP_MS);
   };
   const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
+  // 播放列的拖曳聽在 document 上（Mantine）。光箱掛在 body，React 也聽在 body，
+  // 在這裡擋掉的話手指拖不動、放手也不算結束。
+  const stopTouch = (ev: SyntheticEvent): void => {
+    if (ev.target instanceof Element && ev.target.closest(".ul-seek") !== null) return;
+    ev.stopPropagation();
+  };
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
   const vidOn = an && isVideo && !bad;
   const list = (
@@ -379,8 +385,8 @@ export function Lightbox({
       onPointerUp={stop}
       onPointerCancel={stop}
       onTouchStart={stop}
-      onTouchMove={stop}
-      onTouchEnd={stop}
+      onTouchMove={stopTouch}
+      onTouchEnd={stopTouch}
     >
       <header className="ul-lh">
         <b>{title}</b>
