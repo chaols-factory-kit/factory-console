@@ -149,7 +149,8 @@
       {"name": "下一筆：只剩不處理", "how": "seed 模式，開首頁加 ?seed-decision=only-wont-do（參數要在 # 之前，再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆要決定的，加上帶 fac-wont-do 的不處理。點那一筆要決定的，在決定頁按核准或對應的按鈕，成功後下一筆那一條沒有可決定的下一筆，只剩不處理的", "from": "specs/next-decision/"},
       {"name": "下一筆：沒有下一筆", "how": "seed 模式，開首頁加 ?seed-decision=last（再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆，沒有不處理的。點它，在決定頁按核准或對應的按鈕，成功後那一條只寫結果字加「都決定完了」，沒有按鈕", "from": "specs/next-decision/"},
       {"name": "合併之後：依序四段", "how": "seed 模式，網址在 # 前面加 `?seed-poll-script=ok,change:ship-waiting,change:ship-running,change:ship-gone&seed-poll-ms=15000`。電腦開首頁，手機網址最後加 `#/m/line`，點開「驗證關卡」看 #9840（框上畫不下它，只有點開的清單有）。每 15 秒走一段：合併中、等上線、上線中、消失", "from": "specs/merged-awaiting-ship/"},
-      {"name": "合併之後：上線沒成功", "how": "seed 模式直接開首頁，看 #9841", "from": "specs/merged-awaiting-ship/"}
+      {"name": "合併之後：上線沒成功", "how": "seed 模式直接開首頁，看 #9841", "from": "specs/merged-awaiting-ship/"},
+      {"name": "PR 那一列：一個與兩個以上的 PR", "how": "seed 模式。兩個以上的 PR：驗證站開 #/task/2474/verify，審查站開 #/task/2474/review，實作站開 #/task/258/implement。一個 PR：驗證站開 #/task/9132/verify，審查站開 #/task/110/review，實作站開 #/task/2470/implement。舊的輪次開 #/task/2473/verify 展開第 1 輪。手機開 #/m/task/<編號> 再點那一站；頂端看 #/m/task/110（有 PR）與 #/m/task/9731（沒有 PR）", "from": "specs/pr-row/"}
     ]
   },
   "seed": {
