@@ -8,7 +8,7 @@ import { SHOWCASE } from "../showcase/flag.ts";
 import { hasNewVersion, type VersionState } from "../version/useVersion.ts";
 import { versionLabel } from "../version/versionLabel.ts";
 import type { UsageState } from "../usage/useUsage.ts";
-import { repoInitials } from "./repoInitials.ts";
+import { ProductAvatar } from "../avatar/ProductAvatar.tsx";
 import { UsageMenuSection } from "./UsageMenuSection.tsx";
 
 export const NO_DATA = "還沒有資料";
@@ -96,8 +96,9 @@ export function RepoChip({
 
   // 紅點優先：沒有憑證是現在就壞的事，新版本可以晚點做。兩個點同一個位置，只畫一個。
   let dot: ReactNode = null;
-  if (!data.has_credential) dot = <span className="repo-chip-dot" role="img" aria-label="沒有憑證" />;
-  else if (isNew) dot = <span className="repo-chip-dot repo-chip-dot-new" role="img" aria-label="有新版本" />;
+  if (!data.has_credential) dot = <span className="repo-chip-dot product-avatar-dot" role="img" aria-label="沒有憑證" />;
+  else if (isNew)
+    dot = <span className="repo-chip-dot repo-chip-dot-new product-avatar-dot product-avatar-dot-new" role="img" aria-label="有新版本" />;
 
   let versionRow: ReactNode;
   const tab = version.loaded;
@@ -130,16 +131,14 @@ export function RepoChip({
         aria-controls={popId}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="repo-chip-name" aria-hidden="true">
-          {repoInitials(data.repo)}
-        </span>
+        <ProductAvatar repo={data.repo} size={36} ring={2.5} gap={1.5} fontSize={13} />
         {dot}
       </UnstyledButton>
       {open ? (
         <div className="repo-popover" id={popId} role="group" aria-label="repo 資訊">
           <div className="repo-popover-head">
             <span className="repo-popover-avatar" aria-hidden="true">
-              {repoInitials(data.repo)}
+              <ProductAvatar repo={data.repo} size={40} ring={2.5} gap={1.5} fontSize={14} />
             </span>
             <div className="repo-popover-id">
               <div className="repo-popover-title">

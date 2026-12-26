@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Console, VersionInfo } from "../../shared/model.ts";
@@ -95,6 +96,50 @@ describe("MobileAvatar 點", () => {
     document.body.innerHTML = "";
     const d = await mount({ info: withCred, version: same });
     expect(dots(d.host)).toHaveLength(0);
+  });
+});
+
+const face = (root: ParentNode): HTMLElement => root.querySelector<HTMLElement>(".product-avatar")!;
+const layer = (root: ParentNode, kind: string): HTMLElement => root.querySelector<HTMLElement>(`.product-avatar-${kind}`)!;
+
+describe("MobileAvatar 頭像尺寸", () => {
+  it("頂端：可點範圍 44px css、頭像 32px、外圈 2px、縫 1px、字 13px", async () => {
+    const { host } = await mount({ info: withCred });
+    const a = face(button(host));
+    expect(a.style.width).toBe("32px");
+    expect(a.style.height).toBe("32px");
+    expect(layer(a, "gap").style.inset).toBe("2px");
+    expect(layer(a, "body").style.inset).toBe("3px");
+    expect(layer(a, "body").style.fontSize).toBe("13px");
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    const rule = css.match(/\.m-header \.m-avatar \{[^}]*\}/)![0];
+    expect(rule).toContain("width: 44px");
+    expect(rule).toContain("height: 44px");
+    expect(rule).not.toContain("border-radius");
+    expect(css).not.toMatch(/\.m-header \.m-avatar:hover/);
+  });
+
+  it("選單：頭像 40px、字 14px", async () => {
+    const { host } = await mount({ info: withCred });
+    await click(button(host));
+    const a = face(dialog()!);
+    expect(a.style.width).toBe("40px");
+    expect(layer(a, "body").style.fontSize).toBe("14px");
+  });
+
+  it("名稱算出的樣式：同名不同帳號相同，不同名稱不同", async () => {
+    const a = await mount({ info: { ...withCred, repo: "x/shop-admin" } });
+    const one = layer(button(a.host), "body").className;
+    document.body.innerHTML = "";
+    const b = await mount({ info: { ...withCred, repo: "y/shop-admin" } });
+    expect(layer(button(b.host), "body").className).toBe(one);
+    expect(layer(button(b.host), "body").textContent).toBe("SA");
+  });
+
+  it("沒資料：灰圓，不算樣式", async () => {
+    const { host } = await mount({ info: null });
+    expect(face(button(host)).classList.contains("product-avatar-empty")).toBe(true);
+    expect(host.querySelector(".product-avatar-body")).toBeNull();
   });
 });
 

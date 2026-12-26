@@ -7,7 +7,9 @@ import { CardBoxIcon } from "../icons/index.ts";
 import { SEVERITY } from "../../shared/severity.ts";
 import { BAR } from "../map/MapCard.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
-import { groupWaiting, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { taskHandling } from "../../shared/handling.ts";
+import { useSentDecisions } from "../actions/sentDecision.ts";
+import { groupWaiting, isSentCard, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
 import { UiTag } from "../state/UiTag.tsx";
 import { waitingTasks } from "../map/PipelineMap.tsx";
@@ -33,7 +35,10 @@ export function WaitingList({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks);
   const list = waitingTasks(tasks);
-  const groups = groupWaiting(list, ctx);
+  const sent = useSentDecisions();
+  const groups = groupWaiting(list, ctx, sent);
+  const muted = (t: Task): boolean => taskHandling(t, ctx) === "owner" && isSentCard(t, sent);
+  const shownCount = list.filter((t) => !muted(t)).length;
   const sub = useSubtaskContext();
   const card = (t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
     const place = t.place!;
@@ -41,13 +46,18 @@ export function WaitingList({
     const rel = relationLine(t, relations, tasks);
     const level = t.severity.level;
     const levelName = level === null ? "還沒分級" : SEVERITY[level].name;
+    const off = handling === "owner" && isSentCard(t, sent);
+    const Root = off ? "div" : "a";
+    const rootProps = off
+      ? { "aria-disabled": true as const, "data-sent": "" }
+      : { href: `#/task/${t.number}` };
     return (
-      <a
+      <Root
         key={t.number}
         data-card=""
-        href={`#/task/${t.number}`}
+        {...rootProps}
         data-handling-of={handling}
-        className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}`}
+        className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}${off ? " waiting-card-sent" : ""}`}
         title={view.of === null ? levelName : `${levelName}\n${view.full}\n${ofNote(view.of)}`}
       >
         <div className="waiting-card-head">
@@ -55,35 +65,37 @@ export function WaitingList({
           <span className="waiting-box">{place.box}</span>
           <span className="task-no">#{t.number}</span>
           {view.of === null ? null : <OfParent of={view.of} link={false} />}
-          <AgeBadge now={now} since={place.since} />
+          {off ? <span className="waiting-sent-tag">已送出</span> : <AgeBadge now={now} since={place.since} />}
         </div>
         <div className="title-row">
           <p className="waiting-title" title={view.shown}>{view.shown}</p>
-          <UiTag task={t} />
+          {off ? null : <UiTag task={t} />}
         </div>
-        {handling === "parked" ? null : (
+        {off || handling === "parked" ? null : (
           <p className="waiting-what">
             <TaskHandlingNote task={t} handling={handling} />
           </p>
         )}
-        <div className="waiting-foot">
-          {rel === null ? (
-            <span className="waiting-rel" role="status" aria-label="讀取中">
-              <Skel shape="pill" w={72} h={12} />
-            </span>
-          ) : (
-            <span className="waiting-rel">{rel}</span>
-          )}
-        </div>
-      </a>
+        {off ? null : (
+          <div className="waiting-foot">
+            {rel === null ? (
+              <span className="waiting-rel" role="status" aria-label="讀取中">
+                <Skel shape="pill" w={72} h={12} />
+              </span>
+            ) : (
+              <span className="waiting-rel">{rel}</span>
+            )}
+          </div>
+        )}
+      </Root>
     );
   };
   return (
     <section aria-label="待決定" className="waiting-col">
       <div className="waiting-scroll">
-      <Heading title="待決定任務" sub={`${list.length} 筆`} help="待決定任務" />
+      <Heading title="待決定任務" sub={`${shownCount} 筆`} help="待決定任務" />
       {list.length === 0 ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
-      {list.length === 0 ? null : <HandlingTabs groups={groups} label="待決定" render={card} />}
+      {list.length === 0 ? null : <HandlingTabs groups={groups} label="待決定" render={card} muted={muted} />}
       </div>
     </section>
   );
