@@ -175,7 +175,8 @@ describe("seed-verify", () => {
         // #308、#310 是 blocked-by-who 的「來源是上線」與「讀不出來源」：驗證之後、分辨之後直接停在待裁決，也是表外的路，一起拿掉。
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
-        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207].includes(i.number));
+        // #9782 是 article-image-source 補的：實作之後直接停在待裁決，一起拿掉。
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207, 9782].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -409,14 +410,15 @@ describe("seed-verify", () => {
   const ADDED_BBW_DECIDE = [308, 309, 310];
   const ADDED_BBW_OTHER = [311, 321, 322, 323, 324, 325, 326];
   // #9110–#9112 是 #2163 補的：9110 在實作框，9111 在待決定框，9112 在審查框之外（fac-in-pr）。
-  const ADDED_PREVIEW_QUEUED = [9110];
+  // #9783 是 article-image-source 補的：還沒有 PR，在實作框。
+  const ADDED_PREVIEW_QUEUED = [9110, 9783];
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
   // #9701–#9704 是 task-run-log 補的：9702、9703、9704 在實作框。
   // #9721–#9725 是 task-run-log-2 補的：55 個動作、11 個動作、分辨站失敗、上線站失敗、實作站失敗。
   const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704, 9721, 9722, 9723, 9724, 9725];
   // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
   const ADDED_STEPPER_BACK = [9114, 9115];
-  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, 9190, 9191, 9203, 9205, 9206, 9207, ...ADDED_BBW_DECIDE]; // 待決定
+  const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, 9190, 9191, 9203, 9205, 9206, 9207, 9782, ...ADDED_BBW_DECIDE]; // 待決定
   // #211–#219 是 gate-related-tasks 補的關聯任務：帶 fac-ready 的在實作框。
   const ADDED_RELATED_QUEUED = [211, 213, 214, 215, 216, 217, 219];
   // #251–#257 是 layout-overflow-fix 補的極端資料：全在實作框，讓同一站超過 30 筆。
@@ -573,7 +575,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734, 9782]), "沒有任何一站開著 30 筆以上");
   });
 
   // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。

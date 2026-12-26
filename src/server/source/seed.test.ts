@@ -123,6 +123,49 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
     expect(await src.readEvidence(9532, "shots/not-exist.png")).toBeUndefined();
   });
 
+  it("文章裡的圖情境：任務內文、留言、提問、規格都引用最新 PR 的截圖，另有一筆沒有 PR", async () => {
+    const images = (md: string) => [...md.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]!);
+    const task = async (n: number) => {
+      const found = await src.getTask(n);
+      if (found.kind !== "found") throw new Error(`沒有 #${n}`);
+      return found.issue;
+    };
+
+    const pulls = await src.listPullsForTask(9782);
+    expect(pulls.length).toBeGreaterThan(0);
+    const latest = Math.max(...pulls.map((p) => p.number));
+    const comments = (await src.getTimeline(9782)).flatMap((e) => (e.type === "commented" ? [e.body ?? ""] : []));
+    const isQuestion = (c: string) => c.startsWith("<!-- fac-station: dispatch -->") && c.includes("## 要廠主決定");
+    const requirements = (await src.listSpecFiles()).find((f) => f.path === "specs/image-demo/requirements.md")!;
+
+    const articles = {
+      內文: (await task(9782)).body,
+      留言: comments.find((c) => !isQuestion(c)) ?? "",
+      提問: comments.find(isQuestion) ?? "",
+      規格: requirements.content,
+    };
+    const files = (await src.listEvidence(latest)).map((f) => f.name);
+    for (const [where, md] of Object.entries(articles)) {
+      const srcs = images(md);
+      expect(srcs.filter((s) => files.includes(s)).length, `${where} 的截圖`).toBeGreaterThan(0);
+      expect(srcs.filter((s) => !files.includes(s)), `${where} 的讀不到的圖`).toEqual(["shots/not-exist.png"]);
+    }
+
+    expect(await src.listPullsForTask(9783)).toEqual([]);
+    expect(images((await task(9783)).body)).toEqual(images(articles.內文));
+    // 共用 PR #9791 不能把原本掛它的任務拿掉。
+    expect((await src.listPullsForTask(9780)).map((p) => p.number)).toEqual([latest]);
+  });
+
+  it("文章裡的圖情境登記在 contract.json 的 preview.scenarios", () => {
+    const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const found = contract.preview.scenarios.find((s) => s.name === "文章裡的圖：任務內文與留言");
+    expect(found?.how).toBeTruthy();
+    expect(found?.from).toBeTruthy();
+  });
+
   it("給 commit 與沒給的結果相同", async () => {
     const pulls = await src.listPulls();
     for (const p of pulls) {
