@@ -25,8 +25,8 @@
   - _Boundary: 找規格分支_
   - 驗證：沒有可操作的畫面
 
-- [ ] 2. 磁碟存放
-- [ ] 2.1 新增 `merged-store.ts`，依 repo 讀寫已合併的分支 head
+- [x] 2. 磁碟存放
+- [x] 2.1 新增 `merged-store.ts`，依 repo 讀寫已合併的分支 head
   - `src/server/source/merged-store.ts` 匯出 `mergedPath` 與 `createMergedStore`，實作 `MergedStore`
   - 路徑是 `<home>/.local/share/factory-console/cache/<owner>__<repo>.merged-branches.json`
   - 寫法照 `disk-store.ts`：目錄 `0700`、檔案 `0600`、先寫暫存檔再 `rename`
