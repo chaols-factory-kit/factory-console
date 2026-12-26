@@ -658,9 +658,9 @@ export interface RelationsResponse {
   relations: Record<number, Relations>;
 }
 
-// 打開控制台時 /api/load 讀的七類資料。順序照 design 6.1。
+// 打開控制台時 /api/load 讀的八類資料。畫面上的順序在 useLoad.ts 的 LOAD_KEYS。
 // gates、factory、weekly 是設定頁與用量每週的項目（specs/loading-screen-slow-pages/design.md 6.1），首頁不讀。
-export type LoadKey = "console" | "tasks" | "pulls" | "specs" | "traces" | "timeline" | "relations" | "gates" | "factory" | "weekly";
+export type LoadKey = "console" | "tasks" | "pulls" | "specs" | "traces" | "timeline" | "queue" | "relations" | "gates" | "factory" | "weekly";
 
 // /api/load 一行一個。名稱與說明不在事件裡，前端照 key 對。
 export type LoadEvent =
@@ -718,7 +718,7 @@ export interface PollResponse {
   // 沒有這個欄位（舊的回應）當成空的。
   gone?: GoneEntry[];
   // 這一次沒讀到的幾類。空的就是都讀到。
-  gaps: { key: "specs" | "traces" | "gone"; reason: string }[];
+  gaps: { key: "specs" | "traces" | "queue" | "gone"; reason: string }[];
   // GitHub 最後一次回應給的額度。沒有就不帶這個欄位（seed 模式）。
   rate?: RateInfo;
 }
