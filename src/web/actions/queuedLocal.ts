@@ -32,8 +32,10 @@ export function applyQueuedLocal(tasks: Task[], marks: ReadonlyMap<number, numbe
   const out = tasks.map((t) => {
     if (!t.pulls.some((p) => p.state === "open" && p.queue == null && marks.has(p.number))) return t;
     changed = true;
+    // 知道它在排隊了，就不再是「還沒定」。
+    const { queue_check: _checked, ...rest } = t;
     return {
-      ...t,
+      ...rest,
       pulls: t.pulls.map((p) =>
         p.state === "open" && p.queue == null && marks.has(p.number)
           ? { ...p, queue: { position: marks.get(p.number) ?? 0, state: "QUEUED" } }

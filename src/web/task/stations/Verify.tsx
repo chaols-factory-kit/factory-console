@@ -6,6 +6,7 @@ import type { EvidenceRef } from "../../../shared/update-log.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { AnnotatableText } from "../../article-annotate/AnnotatableText.tsx";
 import { annotateOf, verifyDoc, verifyScope } from "../../article-annotate/gateDoc.ts";
+import { QueueCheckMoving } from "../../detail/QueueCheckMoving.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
@@ -153,6 +154,7 @@ export function Verify({
   }));
   return (
     <div className="station-panel-body verify-scene" data-station-panel="verify">
+      <QueueCheckMoving task={task} />
       {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
       {/* 帳號問不到時伺服器不給任何一輪，stepper 沒有證據那一步可以放字，所以放在它上面 */}
       {task.account_unknown === true && lastEvidence === undefined && task.pulls.length > 0 ? <AccountUnknownNote /> : null}

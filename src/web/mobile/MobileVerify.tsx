@@ -1,9 +1,12 @@
 import { Button, Checkbox } from "@mantine/core";
 import { useRef, useState, type ReactNode } from "react";
+import { isQueueChecking } from "../../shared/handling.ts";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
 import { useSend } from "../actions/common.tsx";
 import { markQueuedLocal } from "../actions/queuedLocal.ts";
+import { QueueCheckNote } from "../actions/QueueCheckNote.tsx";
+import { QueueCheckMoving } from "../detail/QueueCheckMoving.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
@@ -58,9 +61,11 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
   const annotate = annotateOf(task);
+  // 合併佇列還沒讀到：不知道是不是已經在排隊，合併與退回都先不能按。
+  const checking = isQueueChecking(task);
 
   const merge = async (pull: PullRequest): Promise<void> => {
-    if (SHOWCASE || locked) return;
+    if (SHOWCASE || locked || checking) return;
     merging.current = pull.number;
     await send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha }, {
       actionKey: mergeKey(pull.number),
@@ -75,6 +80,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
         ‹ 待決定
       </a>
       <MobileGateHead task={task} pull={pulls[0] ?? null} repo={repo} />
+      <QueueCheckMoving task={task} />
       {pulls.length === 0 ? <p>沒有開著的 PR</p> : null}
       {pulls.map((pull) => {
         const result = done[pull.number];
@@ -125,7 +131,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                 {annBlock !== null ? <p role="status">{annBlock}</p> : null}
                 <Button
                   type="button"
-                  disabled={locked || blockers.length > 0 || !readDone || annBlock !== null}
+                  disabled={locked || checking || blockers.length > 0 || !readDone || annBlock !== null}
                   onClick={() => setAsking(pull.number)}
                 >
                   合併 PR
@@ -142,7 +148,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                       doneLabel={`已送出合併 PR #${pull.number}`}
                       actionKey={mergeKey(pull.number)}
                       state={stateOf(mergeKey(pull.number))}
-                      disabled={locked || (accountable && !ack)}
+                      disabled={locked || checking || (accountable && !ack)}
                       onClick={() => void merge(pull)}
                     />
                     <Button type="button" variant="default" onClick={() => setAsking(null)}>
@@ -158,7 +164,8 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
           </article>
         );
       })}
-      <MobileStepBack task={task} disabled={locked} group={group} />
+      {task.queue_check !== undefined && !SHOWCASE ? <QueueCheckNote check={task.queue_check} /> : null}
+      <MobileStepBack task={task} disabled={locked || checking} group={group} />
     </section>
   );
 }

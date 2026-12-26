@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
+import { isQueueChecking } from "../../shared/handling.ts";
 import type { PullRequest, Task } from "../../shared/model.ts";
+import { QueueCheckNote } from "./QueueCheckNote.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
@@ -66,6 +68,8 @@ export function Merge({
   // 這一筆任務的驗證標註；有就擋合併，要先退回或刪掉
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
+  // 合併佇列還沒讀到：不知道是不是已經在排隊，先不能按。
+  const checking = isQueueChecking(task);
   if (SHOWCASE || !canMerge(pull)) return null;
   const blockers = mergeBlockers(task, pull);
   if (blockers.length > 0) {
@@ -86,9 +90,10 @@ export function Merge({
         doneLabel={`已送出合併 PR #${pull.number}`}
         actionKey={key}
         state={stateOf()}
-        disabled={queued !== null || annBlock !== null}
+        disabled={queued !== null || annBlock !== null || checking}
         onClick={() => void send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha })}
       />
+      {withNote && task.queue_check !== undefined ? <QueueCheckNote check={task.queue_check} /> : null}
       {withNote && annBlock !== null ? <p role="status" className="merge-annotated">{annBlock}</p> : null}
       {queued !== null ? <p role="status" className="merge-queued">{queuedText(queued.position)}</p> : null}
     </div>

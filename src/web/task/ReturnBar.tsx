@@ -17,9 +17,15 @@ export function ReturnBar({
   onSubmit,
   returnLabel,
   locked = false,
+  blocked = false,
+  note = null,
 }: {
   /** 同一排別的按鈕（主要按鈕）在送出中：「退回」先鎖住，不能同時按 */
   locked?: boolean;
+  /** 現在整個不能退回：第一顆「退回」與表單的送出都鎖 */
+  blocked?: boolean;
+  /** 按鈕列上方的一行，跟按鈕一起貼底 */
+  note?: ReactNode;
   /** 主要按鈕。null：平常只有「退回」一顆 */
   primary: ReactNode | null;
   scope: DraftScope;
@@ -128,10 +134,11 @@ export function ReturnBar({
 
   const n = ann.count;
   const st = ann.state(ann.build(reason));
-  const canSubmit = (reason.trim() !== "" || n > 0) && !st.disabled;
+  const canSubmit = (reason.trim() !== "" || n > 0) && !st.disabled && !blocked;
 
   return (
     <div className={css.bar} data-block="return-bar" data-sticky="bottom" data-rule="1px" role="region" aria-label="決定列">
+      {note}
       {returning ? (
         <div className={css.form}>
           <Textarea
@@ -179,7 +186,7 @@ export function ReturnBar({
             <ActionButton
               decide
               label="退回"
-              state={phase === "ok" ? "ok" : locked ? "locked" : "idle"}
+              state={phase === "ok" ? "ok" : locked || blocked ? "locked" : "idle"}
               doneLabel={returnLabel}
               onClick={openReturn}
             />

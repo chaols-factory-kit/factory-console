@@ -54,9 +54,9 @@ function parseBody(raw: unknown): PollResponse {
   return { ...rest, gone: Array.isArray(rest.gone) ? rest.gone : [], ...(rate ? { rate } : {}) };
 }
 
-// 預覽造失敗：網址的 seed-fail 只把 specs、traces 帶給重讀，其餘丟掉。重讀不帶它，橫幅會在第一次重讀被換掉。
+// 預覽造失敗：網址的 seed-fail 只把 specs、traces、queue 帶給重讀，其餘丟掉。重讀不帶它，橫幅與「讀不到」會在第一次重讀被換掉。
 function seedFailQuery(search: string): string {
-  const keep = (new URLSearchParams(search).get("seed-fail") ?? "").split(",").filter((v) => v === "specs" || v === "traces");
+  const keep = (new URLSearchParams(search).get("seed-fail") ?? "").split(",").filter((v) => v === "specs" || v === "traces" || v === "queue");
   return keep.length === 0 ? "" : `&seed-fail=${keep.join(",")}`;
 }
 

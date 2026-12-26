@@ -2,8 +2,8 @@
 
 順序是 1 → 2 → 3。每一個頂層項目是一筆子任務。每一筆的測試檔跟著改，放在原檔旁邊。
 
-- [ ] 1. 關卡按鈕與任務頁認得佇列沒定
-- [ ] 1.1 任務帶 `queue_check`
+- [x] 1. 關卡按鈕與任務頁認得佇列沒定
+- [x] 1.1 任務帶 `queue_check`
   - `src/shared/model.ts` 加可省略的 `Task.queue_check`：`{ status: "pending" }` 或 `{ status: "unreadable"; reason: string }`
   - `src/server/routes/read.ts` 的 `toTask` 在三個條件都成立時才寫：佇列是 `pending` 或 `unreadable`、任務停在驗證關卡、有開著的 PR
   - 沒有合併佇列（`off`）與讀取來源沒有讀佇列的能力時，不寫
@@ -13,7 +13,8 @@
   - 可觀察完成狀態：測試涵蓋 `pending`、`unreadable`、讀到、沒有合併佇列、不在驗證關卡、沒有開著的 PR 六種。只有前兩種的任務帶 `queue_check`
   - _Requirements: 7.1, 8.1, 8.3_
   - _Boundary: 關卡按鈕與任務頁認得佇列沒定_
-- [ ] 1.2 合併與退回照 `queue_check` 畫
+- [x] 1.2 合併與退回照 `queue_check` 畫
+  - _偏離原計畫：按鈕旁那一行沒有寫進 `src/web/styles.css`。`docs/tech-spec.md` 不准再加全域 class，所以做成電腦與手機共用的新檔 `src/web/actions/QueueCheckNote.tsx`，樣式用 Mantine 的屬性_
   - `pending`：合併畫出來但不能按，退回不能按，兩顆共用一行「合併佇列還在讀，讀完才能按」
   - `unreadable`：兩顆照原條件，旁邊黃字「合併佇列沒讀到，可能已經在排隊」
   - 合併原本就有擋住的理由時，照原本不畫合併。`pending` 時退回照樣不能按
@@ -24,7 +25,7 @@
   - 可觀察完成狀態：測試在電腦與手機各驗三種狀態。`pending` 時兩顆不能按，表單開著也送不出去。`unreadable` 時兩顆照原條件並有黃字。沒有欄位時跟今天一樣
   - _Requirements: 5.1, 7.1, 7.2, 7.3, 8.1, 8.3_
   - _Boundary: 關卡按鈕與任務頁認得佇列沒定_
-- [ ] 1.3 任務頁的「現在誰在動」
+- [x] 1.3 任務頁的「現在誰在動」
   - 新檔 `src/web/detail/QueueCheckMoving.tsx`，只在有 `queue_check` 時畫
   - `pending`：標題「現在誰在動」，一行「確認是否在合併中」，不寫「待決定」
   - `unreadable`：沿用 `MovingNowView` 的「讀不到：原因」

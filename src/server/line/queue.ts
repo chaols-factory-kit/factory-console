@@ -5,7 +5,8 @@ import { matchPulls } from "./pull.ts";
 
 // 組 Task 要用的佇列資料。state 一次讀一份；trails 只有「停在驗證關卡、PR 開著、沒排在佇列裡」的那幾個 PR 才讀。
 export interface QueueInput {
-  state: QueueState;
+  // pending：還在讀，清單先組出來。readQueueInput 不回它。QueueState 本身不加：writer.ts 把它以外的值當成可以直接合併。
+  state: QueueState | { status: "pending" };
   // PR 編號 → 經過的事件。沒讀到（或讀失敗）的 PR 不在裡面。
   trails: Map<number, QueueEvent[]>;
   now: number;

@@ -1,7 +1,7 @@
 import type { ImpersonatedNote, PullNote, PullRequest, PullRound } from "../../shared/model.ts";
-import type { QueueState } from "../../shared/queue.ts";
 import type { PullInfo } from "../source/types.ts";
 import { contentFirstLine, EVIDENCE_TITLE, RISK_TITLE } from "./comments.ts";
+import type { QueueInput } from "./queue.ts";
 
 const CLOSING_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)(?!\d)/gi;
 
@@ -48,8 +48,8 @@ function impersonatedOf(pull: PullInfo, account: string | null): ImpersonatedNot
   return out;
 }
 
-// 開著的 PR 排在佇列裡才有值。佇列沒開、讀不到、PR 已合併或關閉都是 undefined（不帶欄位）。
-export function queueOf(pull: Pick<PullInfo, "number" | "state">, queue: QueueState | undefined): PullRequest["queue"] {
+// 開著的 PR 排在佇列裡才有值。佇列沒開、還沒讀到、讀不到、PR 已合併或關閉都是 undefined（不帶欄位）。
+export function queueOf(pull: Pick<PullInfo, "number" | "state">, queue: QueueInput["state"] | undefined): PullRequest["queue"] {
   if (pull.state !== "open" || queue?.status !== "ok") return undefined;
   const entry = queue.entries.find((e) => e.pull === pull.number);
   return entry ? { position: entry.position, state: entry.state } : undefined;
@@ -90,7 +90,7 @@ export function roundsOfNotes(riskNotes: PullNote[], evidenceNotes: PullNote[], 
     }));
 }
 
-export function toPullRequest(pull: PullInfo, account: string | null, queue?: QueueState): PullRequest {
+export function toPullRequest(pull: PullInfo, account: string | null, queue?: QueueInput["state"]): PullRequest {
   const inQueue = queueOf(pull, queue);
   const evidenceNotes = notesOf(pull, "## 證據", account);
   const riskNotes = notesOf(pull, "## 風險說明", account);
