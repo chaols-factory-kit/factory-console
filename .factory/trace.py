@@ -61,6 +61,10 @@ MAX = 500
 # 派工把它記成 limit 並重派；這裡記成 error 的話，監控站只讀 span，會把它算成失敗（腳手架 #60）。
 # 只在 is_error 的那一輪比對。派工那邊對應的是結束碼不是 0（腳手架 #198）。
 LIMIT_RE = re.compile(r"hit your .{0,40}limit|usage limit|rate limit", re.I)
+# 斷網結束的樣子。**跟 dispatch.py 的 NET_RE 是同一條，改一邊要改另一邊**（腳手架 #336）。
+# 派工把它放回隊列重派；記成 error 的話監控站會把它算成工人的錯。只比對 is_error 的結果那一段的每一行。
+NET_RE = re.compile(r"^\W*API Error:.*\b(ECONNREFUSED|ECONNRESET|ENETUNREACH|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|ETIMEDOUT)\b"
+                    r"|^\W*Unable to connect to API", re.I)
 
 
 def short(v):
@@ -226,6 +230,9 @@ def build(events, a, repo, now):
     elif result.get("is_error") and LIMIT_RE.search(str(result.get("result") or "")):
         # 只比對失敗的那一輪。成功的報告寫到「rate limit」不算（腳手架 #198）。
         outcome = "limit"
+    elif result.get("is_error") and any(NET_RE.search(l.strip())
+                                        for l in str(result.get("result") or "").splitlines()):
+        outcome = "offline"
     elif result.get("is_error") or result.get("subtype") != "success":
         outcome = "error"
     else:

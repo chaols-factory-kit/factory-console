@@ -289,7 +289,7 @@ export interface TimelineUsagePoint {
   tokens: number | null;
 }
 
-export type HaltReason = "github-quota" | "usage-limit" | "code-changed" | "max-starts" | "docker-down" | "github-app" | "off-default-branch" | "other";
+export type HaltReason = "github-quota" | "usage-limit" | "code-changed" | "max-starts" | "docker-down" | "github-app" | "off-default-branch" | "network-down" | "other";
 
 export interface HaltSpan {
   from: string;

@@ -14,6 +14,7 @@ const HALT_CLASS: Record<HaltReason, string> = {
   "docker-down": "tl-halt-gray",
   "github-app": "tl-halt-gray",
   "off-default-branch": "tl-halt-yellow",
+  "network-down": "tl-halt-red",
   other: "tl-halt-gray",
 };
 

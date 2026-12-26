@@ -28,10 +28,12 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -197,6 +199,54 @@ KILLED_CODES = {129, 137, 143}
 CUT_MAX = 3
 # 次數記在 dispatch-outcome.json 的這一格。不是數字，控制台不讀它。
 CUTS_KEY = "cuts"
+
+
+# 工人斷網結束的樣子（腳手架 #336）。trace.py 的 NET_RE 是同一條，改一邊要改另一邊。
+# **只比對失敗的那一輪，而且只看最後幾行裡 `API Error` 開頭的那一行**，或 Claude Code 自己的
+# 「Unable to connect to API」。工人的測試也會印 ECONNREFUSED，比對整段輸出會把真的失敗當成斷網。
+NET_RE = re.compile(r"^\W*API Error:.*\b(ECONNREFUSED|ECONNRESET|ENETUNREACH|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|ETIMEDOUT)\b"
+                    r"|^\W*Unable to connect to API", re.I)
+NET_TAIL = 8
+# 斷網之後記在 dispatch-outcome.json 的這一格。有它就先確認連得到模型的 API，才起新的工人。
+OFFLINE_KEY = "offline"
+NET_PROBE_SECONDS = 5
+
+
+def hit_network(code: int, tail) -> bool:
+    """這一輪是不是斷網結束的。成功的一輪一律不是（腳手架 #336）。"""
+    lines = [l.strip() for l in tail if l.strip()][-NET_TAIL:]
+    return code != 0 and any(NET_RE.search(l) for l in lines)
+
+
+def api_reachable() -> bool:
+    """連得到模型的 API 嗎。只開 TCP 連線，不送請求、不花用量（腳手架 #336）。
+
+    有 HTTPS_PROXY 就連它，有 ANTHROPIC_BASE_URL 就連它，都沒有連 api.anthropic.com。"""
+    base = (os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+            or os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com")
+    u = urllib.parse.urlsplit(base if "://" in base else "http://" + base)
+    try:
+        port = u.port or (443 if u.scheme == "https" else 80)
+        socket.create_connection((u.hostname, port), timeout=NET_PROBE_SECONDS).close()
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def network_down(factory: Path, outcomes):
+    """上一次有工人斷網結束，而現在還連不到模型的 API，回一句原因。其他情況回 None（腳手架 #336）。
+
+    只在斷過之後才試：平常不多一道會誤判的檢查。連得到就拿掉那一格。"""
+    since = outcomes.get(OFFLINE_KEY)
+    if not since:
+        return None
+    if api_reachable():
+        with WRITE_LOCK:
+            outcomes.pop(OFFLINE_KEY, None)
+            save_json(factory, OUTCOME_FILE, outcomes)
+        print(f"\n網路   連得到模型的 API 了。斷網結束的那幾筆照常再派")
+        return None
+    return f"連不到模型的 API（{since} UTC 起有工人斷網結束）"
 
 
 def hit_limit(code: int, tail) -> bool:
@@ -429,6 +479,7 @@ HALT_REASONS = {
     "docker-down": "Docker 連不到，工人起不來",
     "github-app": "設了 GitHub App 卻換不到權杖",
     "off-default-branch": "主 checkout 不在預設分支上",
+    "network-down": "連不到模型的 API，等網路恢復",
 }
 
 # 每一次排任務，每一筆為什麼往下走或沒往下走（腳手架 #273）。整份覆寫，不進版本控制。
@@ -1141,7 +1192,7 @@ def station_full(factory: Path, state, outcomes, number: int, label: str, statio
                    cwd=factory, capture_output=True, text=True)
 
 
-def cut_off(factory: Path, state, outcomes, key: str, skill: str, sig, tail=()):
+def cut_off(factory: Path, state, outcomes, key: str, skill: str, sig, tail=(), why="killed"):
     """工人跑到一半被砍掉。撤掉簽名讓它重派，回 "cut"（腳手架 #203）。
 
     同一個簽名連續第 CUT_MAX 次就不放回去，換成 fac-needs-decision 等人，回 "stopped"：
@@ -1152,7 +1203,7 @@ def cut_off(factory: Path, state, outcomes, key: str, skill: str, sig, tail=()):
         rec = cuts.get(key) or {}
         count = rec.get("count", 0) + 1 if rec.get("signature") == sig else 1
         if count < CUT_MAX:
-            cuts[key] = {"signature": sig, "skill": skill, "count": count, "at": now_utc()}
+            cuts[key] = {"signature": sig, "skill": skill, "count": count, "at": now_utc(), "why": why}
             state.pop(key, None)
             save_json(factory, OUTCOME_FILE, outcomes)
             save_state(factory, state)
@@ -1164,7 +1215,8 @@ def cut_off(factory: Path, state, outcomes, key: str, skill: str, sig, tail=()):
         state[key] = STOPPED_LABEL if moved else sig
         save_state(factory, state)
         save_json(factory, OUTCOME_FILE, outcomes)
-    report(factory, int(key), skill, "cut", 0, tail, [], moved)
+    report(factory, int(key), skill, "cut", 0, tail, [], moved,
+           extra="最後一次是斷網：工人連不到模型的 API。" if why == "network" else "")
     return "stopped"
 
 
@@ -1202,9 +1254,11 @@ def write_resumed(cwd: Path, number: int, skill: str, sig, outcomes):
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
+    how = ("斷網，連不到模型的 API（腳手架 #336）" if rec.get("why") == "network"
+           else "機器重開，或行程被砍掉")
     path.write_text(
         f"# #{number} 上一輪跑到一半被砍掉了\n\n"
-        f"派工寫的（腳手架 #203）。上一個 `{skill}` 的工人沒有跑完：機器重開，或行程被砍掉。"
+        f"派工寫的（腳手架 #203）。上一個 `{skill}` 的工人沒有跑完：{how}。"
         f"它不是自己失敗的。這是連續第 {rec['count']} 次，時間是 {rec['at']}（UTC）。\n\n"
         "**它可能已經做了一部分，而且做了的留在 GitHub 上。** 動手之前先照你那份 skill 的"
         "「上一輪斷在一半」查做到哪，做過的不要再做一次。\n", encoding="utf-8")
@@ -1536,7 +1590,7 @@ def report(factory: Path, number: int, skill: str, result: str, code: int, tail,
         "stopped": f"派工：`{skill}` 的工人結束了，但任務的狀態沒有變。它停下來了，要人看一眼。",
         "mismatch": f"派工：`{skill}` 的風險說明對不上這個 PR。派工停下來，要人看一眼。",
         "advanced": f"派工：`{skill}` 的工人做完了，過程中被擋了 {len(blocked)} 次。",
-        "cut": f"派工：`{skill}` 的工人連續 {CUT_MAX} 次跑到一半被砍掉（機器重開、記憶體不夠，或行程被砍）。"
+        "cut": f"派工：`{skill}` 的工人連續 {CUT_MAX} 次跑到一半被砍掉（機器重開、記憶體不夠、行程被砍，或斷網）。"
                "派工停下來，不再重派。先看這台機器怎麼了。",
     }[result]
     body = head + "\n" + (f"\n{extra}\n" if extra else "")
@@ -4397,6 +4451,64 @@ def spec_pr_verdict(factory: Path, held, d):
     return "merged", "三道都核准了"
 
 
+# 合併了卻沒刪的 spec/<n> 多久掃一次（腳手架 #335）。記在 dispatch-outcome.json 的這一格。
+SPEC_SWEEP_KEY = "spec_sweep"
+SPEC_SWEEP_MINUTES = 60
+SPEC_SWEEP_BATCH = 50
+SPEC_SWEEP_ASK = 100
+
+
+def sweep_spec_branches(factory: Path, outcomes, open_heads):
+    """刪掉已經合併的 spec/<n>（腳手架 #335）。
+
+    走 merge queue 的規格 PR 只送進隊列，合併的時候派工不在場，分支一直留著；
+    控制台找還沒合併的規格時每一條都要問一次 GitHub。不走隊列的那條路用 --delete-branch，本來就刪。
+    三個條件都成立才刪：沒有開著的 PR、head 在預設分支裡、head 就是某個已合併 PR 的 head。
+    刪的時候帶 --force-with-lease：收尾的規格站剛推了新的一版，head 變了就不刪。
+    已經累積的也在第一次掃的時候一起清掉。不碰 task/*。"""
+    last = outcomes.get(SPEC_SWEEP_KEY) or ""
+    try:
+        if last and datetime.now(timezone.utc) - datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=timezone.utc) < timedelta(minutes=SPEC_SWEEP_MINUTES):
+            return
+    except ValueError:
+        pass
+    base = f"origin/{default_branch(factory)}"
+    refs = git(["for-each-ref", "--format=%(refname:strip=3) %(objectname)", "refs/remotes/origin/spec/"],
+               factory, check=False).stdout.split("\n")
+    left = {}
+    for line in refs:
+        name, _, sha = line.partition(" ")
+        if not SPEC_BRANCH_RE.match(name) or name in open_heads or not sha:
+            continue
+        if git(["merge-base", "--is-ancestor", sha, base], factory, check=False).returncode == 0:
+            left[name] = sha
+    outcomes[SPEC_SWEEP_KEY] = now_utc()
+    if not left:
+        return
+    gone = []
+    # 一條問一次：PR 有幾千筆的 repo，列最近的幾百筆會漏掉舊的。一次最多問 SPEC_SWEEP_ASK 條，其餘下一次。
+    for n, sha in sorted(left.items())[:SPEC_SWEEP_ASK]:
+        done = subprocess.run(["gh", "pr", "list", "--state", "merged", "--head", n, "--limit", "20",
+                               "--json", "headRefOid", "--jq", "[.[].headRefOid]"],
+                              cwd=factory, capture_output=True, text=True)
+        if done.returncode != 0:
+            print("規格PR 讀不到已合併的 PR，這一次不再刪 spec 分支")
+            break
+        if sha in json.loads(done.stdout or "[]"):
+            gone.append((n, sha))
+    deleted = 0
+    for i in range(0, len(gone), SPEC_SWEEP_BATCH):
+        part = gone[i:i + SPEC_SWEEP_BATCH]
+        argv = ["push", "--porcelain"] + [f"--force-with-lease=refs/heads/{n}:{sha}" for n, sha in part]
+        argv += ["origin"] + [f":refs/heads/{n}" for n, _ in part]
+        out = git(argv, factory, check=False)
+        deleted += sum(1 for l in out.stdout.splitlines() if l.startswith("-\t"))
+    if gone:
+        print(f"規格PR 刪掉已經合併的規格分支 {deleted} 條" + (f"（{len(gone) - deleted} 條沒刪成）" if deleted < len(gone) else ""))
+        fetch(factory)
+
+
 def merge_spec_prs(factory: Path, outcomes):
     """規格 PR 核准完就合併（腳手架 #172）。停下來的在任務上說一次為什麼。"""
     done = subprocess.run(
@@ -4433,7 +4545,9 @@ def merge_spec_prs(factory: Path, outcomes):
                         "子任務要等它合併才開工 —— 它們從預設分支讀規格（腳手架 #172）。\n", encoding="utf-8")
         subprocess.run(station_marked(["gh", "issue", "comment", number, "--body-file", str(path)]),
                        cwd=factory, capture_output=True, text=True)
-    if changed:
+    before = outcomes.get(SPEC_SWEEP_KEY)
+    sweep_spec_branches(factory, outcomes, {d.get("headRefName") for d in json.loads(done.stdout or "[]")})
+    if changed or outcomes.get(SPEC_SWEEP_KEY) != before:
         save_json(factory, OUTCOME_FILE, outcomes)
 
 
@@ -4611,6 +4725,15 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
         result = cut_off(factory, state, outcomes, key, skill, sig, tail)
         print(f"{prefix}       工人跑到一半被砍掉了（結束碼 {code}）。"
               + ("放回隊列" if result == "cut" else f"連續 {CUT_MAX} 次，停下來等人看"))
+    elif hit_network(code, tail):
+        # 斷網。工人沒有錯，照被砍掉處理：放回隊列、不算次數、連續 CUT_MAX 次才停（腳手架 #336）。
+        # 記下斷過，網路恢復之前不起新的工人，不然斷網期間很快就用完那幾次。
+        counted = False
+        with WRITE_LOCK:
+            outcomes.setdefault(OFFLINE_KEY, at)
+        result = cut_off(factory, state, outcomes, key, skill, sig, tail, why="network")
+        print(f"{prefix}       工人斷網結束（連不到模型的 API）。"
+              + ("放回隊列，網路恢復再派" if result == "cut" else f"連續 {CUT_MAX} 次，停下來等人看"))
     else:
         if skill == "fac-spec":
             # 規格站推到 spec/<n>。先跟上，簽名才讀得到它剛推的那一版（腳手架 #172）。
@@ -4907,6 +5030,7 @@ def main(argv):
     code = code_hash()
     stale = False
     low = None
+    low_net = None
     down = None
     try:
         while True:
@@ -4946,6 +5070,19 @@ def main(argv):
                 settle(running, results)
                 continue
             low = None
+            offline = network_down(factory, outcomes) if action == "run" else None
+            if offline:
+                if logging:
+                    log_round(factory, quota, len(running), 0, "network-down")
+                if offline != low_net:
+                    print(f"\n網路   {offline}。不派新的工人")
+                low_net = offline
+                first = False
+                if not running:
+                    break
+                settle(running, results)
+                continue
+            low_net = None
             was, down = down, sandbox_down(conf) if action == "run" else None
             if action == "run" and not down:
                 app = use_app_identity(factory)
