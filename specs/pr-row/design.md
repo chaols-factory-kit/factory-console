@@ -72,8 +72,8 @@
 
 | 欄位 | 值 |
 |---|---|
-| `name` | `兩個以上的 PR：驗證、審查、實作站` |
-| `how` | seed 模式。驗證站開 `#/task/2474/verify`，審查站開 `#/task/2474/review`，實作站開 `#/task/258/implement`。手機把 `#/task/` 換成 `#/m/task/`，再點那一站 |
+| `name` | `PR 那一列：一個與兩個以上的 PR` |
+| `how` | seed 模式。兩個以上的 PR：驗證站開 `#/task/2474/verify`，審查站開 `#/task/2474/review`，實作站開 `#/task/258/implement`。一個 PR：驗證站開 `#/task/9132/verify`，審查站開 `#/task/110/review`，實作站開 `#/task/2470/implement`。舊的輪次開 `#/task/2473/verify` 展開第 1 輪。手機開 `#/m/task/<編號>` 再點那一站；頂端看 `#/m/task/110`（有 PR）與 `#/m/task/9731`（沒有 PR） |
 | `from` | `specs/pr-row/` |
 
 ### B2 中欄那一列與手機頂端（Full Block）
