@@ -613,6 +613,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
         <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
+        <ReadyWhen k="queue" done={!queuePending} />
         <Home
           tasks={homeTasks}
           now={clockNow}
