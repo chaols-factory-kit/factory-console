@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { RunRecord } from "../../shared/run-record.ts";
+import { splitFeedback } from "../../web/task/run/callCost.ts";
 import { readSeedRunRecord } from "./run-record-seed.ts";
 
 // task-run-log B4：預覽初始資料裡五種輪各存在，形狀對（specs/task-run-log design 10）。
@@ -113,5 +114,45 @@ describe("seed 的 task-run-log 情境", () => {
     expect(rec.alive).toBe("running");
     const calls = rec.steps.flatMap((s) => s.calls);
     expect(calls.at(-1)?.status).toBe("pending");
+  });
+
+  // task-run-log-3 design 第 6 節的初始資料。
+  it("做完、中途停過（#9701）：said 有 2 筆、都有時間，第一筆多行而且含工廠回饋，summary 有字", () => {
+    const rec = record(9701, 1);
+    expect(rec.said).toHaveLength(2);
+    const [first, second] = rec.said!;
+    expect(first!.text.split("\n").length).toBeGreaterThan(1);
+    expect(first!.text).toContain("## 工廠回饋");
+    expect(splitFeedback(first!.text)).not.toBe("");
+    expect(splitFeedback(second!.text)).not.toBe("");
+    const calls = rec.steps.flatMap((s) => s.calls);
+    for (const s of rec.said!) {
+      expect(s.at_ms).not.toBeNull();
+      // 插在兩批動作之間：時間在前一個與後一個動作中間。
+      expect(s.at_ms!).toBeGreaterThan(calls[s.after_calls - 1]!.started_at_ms!);
+      expect(s.at_ms!).toBeLessThan(calls[s.after_calls]!.started_at_ms!);
+    }
+    expect(rec.summary).toBeTruthy();
+    expect(rec.outcome).toBe("success");
+  });
+
+  it("跑著、中途停過（#9704）：said 有 1 筆在第二與第三個動作之間，outcome 是 null，最後一個動作仍是進行中", () => {
+    const rec = record(9704, 1);
+    expect(rec.said).toHaveLength(1);
+    expect(rec.said![0]!.after_calls).toBe(2);
+    expect(rec.said![0]!.at_ms).not.toBeNull();
+    expect(rec.outcome).toBeNull();
+    expect(rec.summary).toBeNull();
+    expect(rec.steps.flatMap((s) => s.calls).at(-1)?.status).toBe("pending");
+  });
+
+  it("contract.json 登記了「執行紀錄：中途停下來說話」", () => {
+    const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const e = contract.preview.scenarios.find((x) => x.name === "執行紀錄：中途停下來說話");
+    expect(e?.how).toContain("#/task/9701");
+    expect(e?.how).toContain("#/task/9704");
+    expect(e?.from).toBe("specs/task-run-log-3/");
   });
 });

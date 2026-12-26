@@ -39,6 +39,13 @@ export interface RunTotal {
 
 export type RunAlive = "running" | "gone" | "unknown";
 
+// 工人停下來說的一次話。
+export interface RunSaid {
+  at_ms: number | null; // result 事件的 t 換成毫秒。讀不到是 null
+  text: string; // 去 ANSI、遮憑證、拿掉路徑、截斷到 SUMMARY_MAX_CHARS
+  after_calls: number; // 它前面有幾個 tool_use。畫面照這個插
+}
+
 export interface RunRecord {
   station: Station;
   started_at: string | null;
@@ -50,6 +57,9 @@ export interface RunRecord {
   source: "files" | "docker";
   steps: RunStep[];
   docker_lines: LogLine[] | null;
+  // 中途停下來說的話。還在跑時是全部；結束後最後一次在 summary，不在這裡。
+  // server 一律填，沒有就是空陣列。
+  said?: RunSaid[];
 }
 
 export type RunRecordResult =

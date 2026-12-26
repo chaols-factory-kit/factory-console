@@ -15,6 +15,7 @@
 {"type":"tool_use","id":"t7","t":1796378472,"name":"Edit","input":{"file_path":"src/web/demo/a01.test.ts"}}
 {"type":"tool_result","id":"t7","t":1796378474}
 {"type":"turn","usage":{"input_tokens":2800,"output_tokens":700,"cache_read_input_tokens":18000,"cache_creation_input_tokens":600}}
+{"type":"result","t":1796378480,"subtype":"success","is_error":false,"result":"範例：讀完了，先停下來。\n\n**現況：**\n\n- 規格的第 1 項還沒做\n- 要改的是 `src/web/demo/`\n\n接著跑一次測試。\n\n## 工廠回饋\n\n- 缺：範例的回饋，畫面上不顯示"}
 {"type":"tool_use","id":"t8","t":1796378484,"name":"Bash","input":{"command":"npm test"}}
 {"type":"tool_result","id":"t8","t":1796378486}
 {"type":"tool_use","id":"t9","t":1796378496,"name":"Edit","input":{"file_path":"src/web/demo/a01.ts"}}
@@ -40,6 +41,7 @@
 {"type":"tool_use","id":"t18","t":1796378704,"name":"Grep","input":{"pattern":"TODO","path":"src/web/demo"}}
 {"type":"tool_result","id":"t18","t":1796378706}
 {"type":"turn","usage":{"input_tokens":3000,"output_tokens":500,"cache_read_input_tokens":28000,"cache_creation_input_tokens":300}}
+{"type":"result","t":1796378710,"subtype":"success","is_error":false,"result":"範例：整套測試放到背景跑，等它結束的通知。"}
 {"type":"tool_use","id":"t19","t":1796378716,"name":"Read","input":{"file_path":"src/web/demo/a05.ts"}}
 {"type":"tool_result","id":"t19","t":1796378718}
 {"type":"tool_use","id":"t20","t":1796378728,"name":"Bash","input":{"command":"curl http://example.invalid/demo"}}
