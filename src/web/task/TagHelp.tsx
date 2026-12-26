@@ -2,6 +2,10 @@ import { UnstyledButton } from "@mantine/core";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Expanded } from "../icons/index.ts";
+import { SEVERITY, SEVERITY_LEVELS } from "../../shared/severity.ts";
+import { KindTag } from "./tags/KindTag.tsx";
+import { SeverityTag } from "./tags/SeverityTag.tsx";
+import { kindTag } from "./tags/tagTable.ts";
 import { TAG_HELP, type TagHelpKey } from "./tagHelp.ts";
 
 // 右欄標籤：點了在標籤下方開說明視窗。視窗是 position: absolute，掛在 .info-row 上，
@@ -17,10 +21,24 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-// 下方放不下、而上方放得下就往上；兩邊都放不下選較大的一邊。
-function shouldFlip(pop: HTMLElement): boolean {
+// 值名稱畫成標籤：等級與類型用右欄那一列同一個元件，其他用同一個 .chip。
+function NameTag({ helpKey, name }: { helpKey: TagHelpKey; name: string }): ReactNode {
+  if (helpKey === "sev") {
+    const level = SEVERITY_LEVELS.find((l) => SEVERITY[l].name === name);
+    if (level) return <SeverityTag severity={{ level, labels: [], conflict: false }} bare />;
+  }
+  if (helpKey === "kind") {
+    const tag = kindTag(name);
+    if (tag) return <KindTag tag={tag} />;
+  }
+  return <span className="chip">{name}</span>;
+}
+
+// 下方放不下、而上方放得下就往上；兩邊都放不下選較大的一邊。room 是選定那一邊剩下的高度，
+// 視窗比它高就在裡面捲動，不被切掉。
+function place(pop: HTMLElement): { flip: boolean; room: number } {
   const row = pop.parentElement;
-  if (!row) return false;
+  if (!row) return { flip: false, room: Infinity };
   const need = pop.getBoundingClientRect().height + GAP;
   const rowRect = row.getBoundingClientRect();
   const scroller = scrollParent(row);
@@ -29,9 +47,9 @@ function shouldFlip(pop: HTMLElement): boolean {
   const top = Math.max(0, box ? box.top : 0);
   const below = bottom - rowRect.bottom;
   const above = rowRect.top - top;
-  if (need <= below) return false;
-  if (need <= above) return true;
-  return above > below;
+  if (need <= below) return { flip: false, room: below - GAP };
+  if (need <= above) return { flip: true, room: above - GAP };
+  return above > below ? { flip: true, room: above - GAP } : { flip: false, room: below - GAP };
 }
 
 export function TagHelp({
@@ -59,8 +77,10 @@ export function TagHelp({
   useLayoutEffect(() => {
     const pop = popRef.current;
     if (!open || !pop) return;
-    if (shouldFlip(pop)) pop.setAttribute("data-flip", "up");
+    const { flip, room } = place(pop);
+    if (flip) pop.setAttribute("data-flip", "up");
     else pop.removeAttribute("data-flip");
+    pop.style.maxHeight = Number.isFinite(room) && room > 0 ? `${Math.floor(room)}px` : "";
   }, [open]);
 
   // 只在開著時掛監聽，關了與卸載都拆掉。
@@ -111,7 +131,7 @@ export function TagHelp({
           {help.v.map((v) => (
             <div key={v.name} className="tag-help-v" data-now={current.includes(v.name) ? "true" : undefined}>
               <div className="tag-help-name">
-                {v.name}
+                <NameTag helpKey={helpKey} name={v.name} />
                 {v.side ? <span className="tag-help-side">{v.side}</span> : null}
               </div>
               <p className="tag-help-means">{v.means}</p>

@@ -89,6 +89,32 @@ describe("TagHelp", () => {
     expect(p.textContent).toContain("一定停下來等你讀 diff");
   });
 
+  it("視窗裡每個值的名稱是標籤：等級與類型同右欄元件，其他是 chip", () => {
+    mount(<Rows keys={["sev", "kind", "ci"]} current={[]} />);
+    click(trigger("sev"));
+    const sevNames = pop()!.querySelectorAll(".tag-help-name [data-tag='severity'] .chip.tag-sev");
+    expect(sevNames.length).toBe(4);
+    expect(pop()!.querySelector(".tag-help-name .tag-note")).toBeNull();
+    click(trigger("kind"));
+    expect(pop()!.querySelectorAll(".tag-help-name [data-tag='kind'] .chip").length).toBe(4);
+    click(trigger("ci"));
+    expect(pop()!.querySelectorAll(".tag-help-name > .chip").length).toBe(4);
+  });
+
+  it("視窗比剩下的高度高：設 max-height 在裡面捲動", () => {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 330 });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const z = { left: 0, right: 0, width: 0, x: 0, toJSON: () => ({}) };
+      if (this.classList.contains("tag-help-pop")) return { ...z, top: 0, bottom: 400, height: 400, y: 0 };
+      if (this.classList.contains("info-row")) return { ...z, top: 100, bottom: 130, height: 30, y: 100 };
+      return { ...z, top: 0, bottom: 0, height: 0, y: 0 };
+    });
+    mount(<Rows />);
+    click(trigger());
+    // 下方 200、上方 100：選下方，高度上限 200 - 4。
+    expect(pop()!.style.maxHeight).toBe("196px");
+  });
+
   it("Esc 關掉並把焦點還給按鈕", () => {
     mount(<Rows />);
     click(trigger());

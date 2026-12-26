@@ -1,5 +1,5 @@
 import { Button, Text as MText } from "@mantine/core";
-import { useState, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useState, type MutableRefObject, type ReactNode } from "react";
 import { taskHandling } from "../../shared/handling.ts";
 import { kindName } from "../../shared/kind-name.ts";
 import type { PullRequest, Task } from "../../shared/model.ts";
@@ -19,8 +19,8 @@ import { SeverityTag } from "./tags/SeverityTag.tsx";
 import { kindTag } from "./tags/tagTable.ts";
 import { DecisionRow } from "./DecisionRow.tsx";
 import { decisionKey } from "./decisionKey.ts";
-import { HelpButton, HelpPop } from "./HelpPop.tsx";
-import type { RailHelpKey } from "./railHelp.ts";
+import { TagHelp } from "./TagHelp.tsx";
+import type { TagHelpKey } from "./tagHelp.ts";
 
 const noJump = (): void => {};
 
@@ -82,32 +82,12 @@ function Tag({ children, tone }: { children: ReactNode; tone?: string }): ReactN
   );
 }
 
-// 一列：欄位名、值（chip）、問號；說明框開在這一列裡面、值的正下方。
-function FactRow({
-  rowKey,
-  label,
-  helpKey,
-  openKey,
-  onToggle,
-  current,
-  children,
-}: {
-  rowKey: string;
-  label: string;
-  helpKey?: RailHelpKey;
-  openKey: RailHelpKey | null;
-  onToggle: (key: RailHelpKey) => void;
-  current?: readonly string[];
-  children: ReactNode;
-}): ReactNode {
+// 一列：欄位名、值。要說明的標籤由呼叫的人用 TagHelp 包起來。
+function FactRow({ rowKey, label, children }: { rowKey: string; label: string; children: ReactNode }): ReactNode {
   return (
     <div className="info-row" data-row={rowKey}>
       <dt className="info-muted">{label}</dt>
-      <dd>
-        {children}
-        {helpKey ? <HelpButton helpKey={helpKey} open={openKey === helpKey} onToggle={onToggle} /> : null}
-      </dd>
-      {helpKey && openKey === helpKey ? <HelpPop helpKey={helpKey} current={current ?? []} /> : null}
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -148,8 +128,14 @@ export function InfoRail({
   const stopped = stoppedKind(task);
   const pull = task.pulls.filter((p) => p.state === "open").at(-1) ?? task.pulls.at(-1);
   const level = task.severity.level;
-  const [helpOpen, setHelpOpen] = useState<RailHelpKey | null>(null);
-  const toggleHelp = (key: RailHelpKey): void => setHelpOpen((cur) => (cur === key ? null : key));
+  const [helpOpen, setHelpOpen] = useState<TagHelpKey | null>(null);
+  const toggleHelp = (key: TagHelpKey): void => setHelpOpen((cur) => (cur === key ? null : key));
+  const closeHelp = useCallback((): void => setHelpOpen(null), []);
+  const help = (key: TagHelpKey, current: readonly string[], children: ReactNode): ReactNode => (
+    <TagHelp helpKey={key} open={helpOpen === key} onToggle={toggleHelp} onClose={closeHelp} current={current}>
+      {children}
+    </TagHelp>
+  );
   const sevText = level === null ? (task.severity.conflict ? "標籤互相矛盾" : "還沒分級") : SEVERITY[level].name;
   const kindText = kindName(task.kind_labels) ?? "還沒分類";
   const kinds = task.kind_labels.flatMap((l) => kindTag(l) ?? []);
@@ -159,17 +145,17 @@ export function InfoRail({
     <div className="info-rail">
       <Block name="task" title="這筆任務">
         <dl className="info-facts">
-          <FactRow rowKey="sev" label="等級" helpKey="sev" openKey={helpOpen} onToggle={toggleHelp} current={[sevText]}>
-            <SeverityTag severity={task.severity} />
+          <FactRow rowKey="sev" label="等級">
+            {help("sev", level === null ? [] : [sevText], <SeverityTag severity={task.severity} bare />)}
           </FactRow>
-          <FactRow rowKey="kind" label="類型" helpKey="kind" openKey={helpOpen} onToggle={toggleHelp} current={[kindText]}>
-            {kinds.length === 0 ? <Tag>還沒分類</Tag> : kinds.map((k) => <KindTag key={k.key} tag={k} />)}
+          <FactRow rowKey="kind" label="類型">
+            {help("kind", kinds.length === 0 ? [] : [kindText], kinds.length === 0 ? <Tag>還沒分類</Tag> : kinds.map((k) => <KindTag key={k.key} tag={k} />))}
           </FactRow>
-          <FactRow rowKey="who" label="誰處理" helpKey="who" openKey={helpOpen} onToggle={toggleHelp} current={[HANDLING_NAME[handling]]}>
-            <Tag>{HANDLING_NAME[handling]}</Tag>
+          <FactRow rowKey="who" label="誰處理">
+            {help("who", [HANDLING_NAME[handling]], <Tag>{HANDLING_NAME[handling]}</Tag>)}
             {stopped === null ? null : <Tag>{stoppedKindName(stopped)}</Tag>}
           </FactRow>
-          <FactRow rowKey="pr" label="PR" helpKey="pr" openKey={helpOpen} onToggle={toggleHelp} current={pull ? [PR_STATE_NAME[pull.state]] : []}>
+          <FactRow rowKey="pr" label="PR">
             {pull === undefined ? (
               <span className="info-none">還沒有</span>
             ) : (
@@ -181,16 +167,16 @@ export function InfoRail({
                 ) : (
                   <Tag>#{pull.number}</Tag>
                 )}
-                <Tag>{PR_STATE_NAME[pull.state]}</Tag>
+                {help("pr", [PR_STATE_NAME[pull.state]], <Tag>{PR_STATE_NAME[pull.state]}</Tag>)}
               </>
             )}
           </FactRow>
           {pull === undefined ? null : (
             <>
-              <FactRow rowKey="ci" label="CI" helpKey="ci" openKey={helpOpen} onToggle={toggleHelp} current={[CI_NAME[pull.ci]]}>
-                <Tag>{CI_NAME[pull.ci]}</Tag>
+              <FactRow rowKey="ci" label="CI">
+                {help("ci", [CI_NAME[pull.ci]], <Tag>{CI_NAME[pull.ci]}</Tag>)}
               </FactRow>
-              <FactRow rowKey="sha" label="commit" openKey={helpOpen} onToggle={toggleHelp}>
+              <FactRow rowKey="sha" label="commit">
                 <span className="info-sha">{pull.head_sha.slice(0, 7)}</span>
               </FactRow>
             </>

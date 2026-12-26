@@ -25,10 +25,4 @@ describe("右欄「這筆任務」的 chip 列樣式", () => {
   it("chip 不從中間斷開", () => {
     expect(bodyOf(".info-facts .chip")).toMatch(/white-space:\s*nowrap/);
   });
-
-  it("說明框不用 position: absolute，與列同寬", () => {
-    const body = bodyOf(".rail-pop");
-    expect(body).not.toMatch(/position:\s*absolute/);
-    expect(body).toMatch(/grid-column:\s*1\s*\/\s*-1/);
-  });
 });
