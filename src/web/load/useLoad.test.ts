@@ -267,6 +267,15 @@ describe("useLoad：runLoad 轉送 seed-fail", () => {
     );
   });
 
+  it("?seed-decision：只放行 last、only-wont-do，其他值丟掉，與別的參數並存", async () => {
+    expect(await urlFor("?seed-decision=last")).toBe("/api/load?seed-decision=last");
+    expect(await urlFor("?seed-decision=only-wont-do")).toBe("/api/load?seed-decision=only-wont-do");
+    expect(await urlFor("?seed-decision=all")).toBe("/api/load");
+    expect(await urlFor("?seed-decision=")).toBe("/api/load");
+    expect(await urlFor("?seed-decision=Last")).toBe("/api/load");
+    expect(await urlFor("?seed-board=empty&seed-decision=last")).toBe("/api/load?seed-board=empty&seed-decision=last");
+  });
+
   it("?seed-fail=relations-no-credential：帶過去，可與其他值並存", async () => {
     expect(await urlFor("?seed-fail=relations-no-credential")).toBe("/api/load?seed-fail=relations-no-credential");
     expect(await urlFor("?seed-fail=specs,relations-no-credential")).toBe("/api/load?seed-fail=specs,relations-no-credential");

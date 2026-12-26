@@ -9,7 +9,9 @@ import { readQueueInput } from "../line/queue.ts";
 import { LOAD_TIMING_PATH } from "../monitor-log/record.ts";
 import type { MonitorLogWriter } from "../monitor-log/writer.ts";
 import { failSeedQueue } from "../source/seed.ts";
+import { createNotifyContext } from "../notify/context.ts";
 import { assembleTasks, lineFor, readRelations, readTimelines, type LineContext } from "./read.ts";
+import { filterDecision, seedDecision } from "./seedDecision.ts";
 
 // 擋住進入的某一類失敗後丟這個，讓其他類停手。事件已經送出，不再有第二個。
 const STOP = Symbol("stop");
@@ -85,6 +87,8 @@ export function registerLoadRoutes(
     const noMajor = opts.source === "seed" && c.req.query("seed-severity") === "no-major";
     // 預覽情境 seed-board。只有 seed 模式才讀。
     const board = opts.source === "seed" ? seedBoard(c.req.query("seed-board")) : undefined;
+    // 預覽情境 seed-decision。只有 seed 模式才讀，github 模式連看都不看。
+    const decision = opts.source === "seed" ? seedDecision(c.req.query("seed-decision")) : undefined;
     // 預覽情境 seed-load-slow。只有 seed 模式才讀，github 模式連看都不看。
     const slowMs = opts.source === "seed" ? seedLoadSlowMs(c.req.query("seed-load-slow")) : 0;
     const slowWait = (): Promise<void> => (slowMs > 0 ? new Promise((r) => setTimeout(r, slowMs)) : Promise.resolve());
@@ -152,6 +156,11 @@ export function registerLoadRoutes(
 
     async function run(): Promise<void> {
       const { reader, line } = opts;
+      // seed-decision：用設定與主任務判誰是親自決定，再照模式拿掉。沒帶就原樣回。
+      const shapeDecision = async (tasks: Task[]): Promise<Task[]> =>
+        decision === undefined
+          ? tasks
+          : filterDecision(tasks, decision, await createNotifyContext(reader).handling(tasks, new Date().toISOString()));
       emit({ type: "run", key: "console" });
       let info: Console;
       try {
@@ -286,7 +295,11 @@ export function registerLoadRoutes(
       const bothSettled = late.specs !== undefined && late.traces !== undefined;
       const assembleStart = performance.now();
       try {
-        const tasks = slimClosed(filterBoard(assembleTasks(issues, timelines, pulls, readySpecs, lineFor(line, opts.source, c.req.query("seed-fail")), readyTraces, undefined, queue), board));
+        const assembled = filterBoard(
+          assembleTasks(issues, timelines, pulls, readySpecs, lineFor(line, opts.source, c.req.query("seed-fail")), readyTraces, undefined, queue),
+          board,
+        );
+        const tasks = slimClosed(await shapeDecision(assembled));
         emit({ type: "ready", info, tasks });
       } catch (e) {
         emit({ type: "fail", key: "tasks", reason: message(e) });
@@ -299,18 +312,14 @@ export function registerLoadRoutes(
       // 與關係同時進行，不互等。
       const completeP = bothSettled
         ? Promise.resolve()
-        : Promise.all([specsP, tracesP]).then(([s, t]) => {
+        : Promise.all([specsP, tracesP]).then(async ([s, t]) => {
               if (!s.ok && !t.ok) return;
               try {
-                emit({
-                  type: "tasks",
-                  tasks: slimClosed(
-                    filterBoard(
-                      assembleTasks(issues, timelines, pulls, s.ok ? s.v : [], lineFor(line, opts.source, c.req.query("seed-fail")), t.ok ? t.v : noTraces, undefined, queue),
-                      board,
-                    ),
-                  ),
-                });
+                const assembled = filterBoard(
+                  assembleTasks(issues, timelines, pulls, s.ok ? s.v : [], lineFor(line, opts.source, c.req.query("seed-fail")), t.ok ? t.v : noTraces, undefined, queue),
+                  board,
+                );
+                emit({ type: "tasks", tasks: slimClosed(await shapeDecision(assembled)) });
               } catch (e) {
                 // 壞的是組任務清單，標在 tasks，原因照原文。
                 emit({ type: "fail", key: "tasks", reason: message(e) });

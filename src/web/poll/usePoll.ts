@@ -60,6 +60,12 @@ function seedFailQuery(search: string): string {
   return keep.length === 0 ? "" : `&seed-fail=${keep.join(",")}`;
 }
 
+// 預覽情境 seed-decision：只放行 last、only-wont-do，帶給重讀。重讀不帶它，被拿掉的任務會在第一次重讀回來。
+export function seedDecisionQuery(search: string): string {
+  const v = new URLSearchParams(search).get("seed-decision");
+  return v === "last" || v === "only-wont-do" ? `&seed-decision=${v}` : "";
+}
+
 // 首頁每 10 秒重讀一次 /api/poll。只在首頁（active）而且已經 ready（info 不是 null）時跑。
 // 請求結束才排下一次；同時只有一個請求；離開首頁中止並取消排程；回首頁立刻發一次。
 // 失敗不動 tasks，只記 stale。seed 模式才讀網址的 seed-poll-ms 與 seed-poll-script，GitHub 模式連看都不看。
@@ -117,7 +123,7 @@ export function usePoll(input: {
       try {
         known.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
         const seedQ = seed ? `&step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
-        const failQ = seed ? seedFailQuery(search) : "";
+        const failQ = seed ? seedFailQuery(search) + seedDecisionQuery(search) : "";
         const url = `/api/poll?open=${openNumbers(known.current).join(",")}${seedQ}${failQ}`;
         const query = seedQ.slice(1);
         const res = await fetch(url, { signal: mine.signal });
