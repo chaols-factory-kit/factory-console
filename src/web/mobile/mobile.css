@@ -399,14 +399,30 @@ a.m-card:focus-visible {
   font-size: 13px;
 }
 
-/* 子任務的 of #M：窄螢幕可換行，長字串不撐開版面。只限手機外殼，桌面版產線圖卡片照 styles.css 不換行。 */
+/* 子任務的 of #M：很短，整個一起換行，不從中間斷開。只限手機外殼。 */
 .m-shell .of-parent {
   font-size: 11px;
   font-weight: 300;
   color: #868e96;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   min-width: 0;
+}
+
+/* 待決定的子任務卡：「#N of #M」一行，標題另起一行、太長截斷。 */
+.m-card-no {
+  display: block;
+  white-space: nowrap;
+}
+
+.m-card-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 兩行的卡，「有畫面」標籤仍在標題那一行。 */
+.title-row:has(.m-card-name) {
+  align-items: last baseline;
 }
 
 .m-card-desktop {

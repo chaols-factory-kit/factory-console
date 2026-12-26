@@ -95,21 +95,26 @@ export function MobileHome({ banners, relations, ...props }: MobileHomeProps): R
   );
 }
 
-// 編號後接不能點的 of #M，標題去掉英文代號。關係靠 context，不新增請求。
+// 子任務：編號後接不能點的 of #M 一行，去掉英文代號的標題另一行。其他照一行。關係靠 context，不新增請求。
 function CardTitle({ task }: { task: Task }): ReactNode {
   const v = useSubtask(task);
   return (
     <div className="title-row">
       <p className="m-card-title">
-        #{task.number}
-        {v.of === null ? null : (
+        {v.of === null ? (
           <>
-            {" "}
-            <OfParent of={v.of} link={false} />
+            #{task.number}
+            {"　"}
+            {v.shown}
+          </>
+        ) : (
+          <>
+            <span className="m-card-no">
+              #{task.number} <OfParent of={v.of} link={false} />
+            </span>
+            <span className="m-card-name">{v.shown}</span>
           </>
         )}
-        {"　"}
-        {v.shown}
       </p>
       <UiTag task={task} />
     </div>
