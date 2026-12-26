@@ -16,6 +16,8 @@ export interface Sent {
   seenAt: Signature;
   okAt?: number;
   barOpen: boolean;
+  // 成功之後結果字要寫的字（例如「已核准」）。下一筆那一條用。
+  doneLabel?: string;
 }
 
 // 成功之後超過這麼久還沒放手，就放手。免得成功了但狀態沒變的任務永遠被藏。
@@ -39,9 +41,9 @@ export function signatureOf(t: Task | null | undefined): Signature {
 }
 
 // 按下那一刻。同一筆又按就用後者覆蓋。
-export function beginDecision(task: number, sig: Signature): void {
+export function beginDecision(task: number, sig: Signature, doneLabel?: string): void {
   const next = new Map(store);
-  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true });
+  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, ...(doneLabel === undefined ? {} : { doneLabel }) });
   commit(next);
 }
 
@@ -93,5 +95,5 @@ export function clearSentDecisions(): void {
 }
 
 export function useSentDecisions(): ReadonlyMap<number, Sent> {
-  return useSyncExternalStore(subscribe, () => store);
+  return useSyncExternalStore(subscribe, () => store, () => store);
 }

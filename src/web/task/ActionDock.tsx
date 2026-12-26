@@ -11,6 +11,7 @@ import { Sentence, type SpecState } from "../detail/Now.tsx";
 import { sourceText } from "../detail/sourceText.ts";
 import { Reviewed, ReviewedNote, needsReviewed } from "../decide/Reviewed.tsx";
 import { useRowLock } from "../feedback/useRowLock.ts";
+import { NextBar } from "./NextBar.tsx";
 import { ReturnBar } from "./ReturnBar.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -109,8 +110,21 @@ export function ActionDock({
   if (box === "規格關卡") return null;
   // 審查與驗證的按鈕列自己貼底、自己有線，不再包一層容器（包了就貼不住底）。
   // 看過了、合併與退回送的是既有的事件（reviewed、merge、step-back），不新增種類。
-  if (box === "審查關卡") return <ReviewGateActions task={task} parent={parent ?? null} {...done} />;
-  if (box === "驗證關卡") return <VerifyGateActions task={task} {...done} />;
+  // 決定一送出，按鈕列原地換成「下一筆」那一條（NextBar）。
+  if (box === "審查關卡") {
+    return (
+      <NextBar task={task}>
+        <ReviewGateActions task={task} parent={parent ?? null} {...done} />
+      </NextBar>
+    );
+  }
+  if (box === "驗證關卡") {
+    return (
+      <NextBar task={task}>
+        <VerifyGateActions task={task} {...done} />
+      </NextBar>
+    );
+  }
   let body: ReactNode;
   if (box === "待補充" || box === "待裁決") {
     const from = sourceText(task);
@@ -125,19 +139,22 @@ export function ActionDock({
   } else {
     body = <Sentence task={task} />;
   }
+  const flow = box === "待補充" || box === "待裁決";
   return (
-    <div
-      className="action-dock"
-      data-block="action-dock"
-      // 等決定的列跟著內容走，不貼底（題目很長時貼底會蓋住題目）
-      {...(box === "待補充" || box === "待裁決" ? { "data-flow": "true" } : {})}
-      role="region"
-      aria-label="動作"
-    >
-      {body}
-      {pulls.map((p) => (
-        <MText key={p.number} size="sm" className="decide-scope">{`一次只作用在 PR #${p.number}`}</MText>
-      ))}
-    </div>
+    <NextBar task={task} flow={flow}>
+      <div
+        className="action-dock"
+        data-block="action-dock"
+        // 等決定的列跟著內容走，不貼底（題目很長時貼底會蓋住題目）
+        {...(flow ? { "data-flow": "true" } : {})}
+        role="region"
+        aria-label="動作"
+      >
+        {body}
+        {pulls.map((p) => (
+          <MText key={p.number} size="sm" className="decide-scope">{`一次只作用在 PR #${p.number}`}</MText>
+        ))}
+      </div>
+    </NextBar>
   );
 }

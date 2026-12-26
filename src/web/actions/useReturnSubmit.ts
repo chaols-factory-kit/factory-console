@@ -9,6 +9,7 @@ import { sendAction } from "../api.ts";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useSend } from "./common.tsx";
+import { signatureOf } from "./sentDecision.ts";
 import { returnTargetOf } from "./StepBack.tsx";
 
 export interface ReturnSubmit {
@@ -39,6 +40,8 @@ export function useReturnSubmit(task: Task, onDone?: () => void): ReturnSubmit {
       label: "退回",
       doneLabel: "已退回",
       group: `dock:${task.number}`,
+      decision: true,
+      seenAt: signatureOf(task),
     },
     async (path, body) => {
       const r = await sendAction(path, body);

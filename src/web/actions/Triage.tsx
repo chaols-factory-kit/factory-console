@@ -17,6 +17,7 @@ import { TriageButtons } from "../task/stations/TriageButtons.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { useSend } from "./common.tsx";
+import { signatureOf } from "./sentDecision.ts";
 
 // 選項表。server 端也照這三張表擋。
 export const RETRIAGE_OPTIONS = ["fac-ready", "fac-needs-spec", "fac-needs-info", "fac-needs-decision", "fac-wont-do"] as const;
@@ -97,6 +98,8 @@ function Answer({ task, onDone, bare }: { task: Task; onDone: (() => void) | und
       label: "送出回答",
       doneLabel: "已送出回答",
       group: `dock:${task.number}`,
+      decision: true,
+      seenAt: signatureOf(task),
     },
   );
   const question = triageQuestion(task);
@@ -182,6 +185,8 @@ function DecideAnswer({ task, onDone, bare, page = false }: { task: Task; onDone
       label: "送出回答",
       doneLabel: "已送出回答",
       group: `dock:${task.number}`,
+      decision: true,
+      seenAt: signatureOf(task),
     },
   );
   const parsed = useMemo(() => parseDecision(task), [task]);

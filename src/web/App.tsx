@@ -37,6 +37,7 @@ import { useBellFeed } from "./notify/useBellFeed.ts";
 import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx, usePlacedTasks, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
+import { DecisionQueueProvider, type DecisionQueueValue } from "./task/DecisionQueueContext.tsx";
 import { countByHandling } from "../shared/handling.ts";
 import { LiveAgeProvider } from "./nav/LiveAgeContext.tsx";
 import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
@@ -351,6 +352,11 @@ function AppBody(): ReactNode {
   useEffect(() => {
     if (waitingQueue !== null) reconcile(waitingQueue);
   }, [waitingQueue]);
+  // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
+  const nextQueue = useMemo<DecisionQueueValue>(
+    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling }),
+    [ready, tasksFailed, pageTasks, reviewGate, handling],
+  );
   const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
   // 待決定全部筆數（親自、待開工、自動決定）。null 不當 0，分頁列才不會在讀取中誤灰。
@@ -663,10 +669,12 @@ function AppBody(): ReactNode {
               <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
                 <DrawerProbe target={drawerRef} />
                 <RefreshTaskContext.Provider value={refreshTask}>
+                  <DecisionQueueProvider value={nextQueue}>
                   <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
                     {render()}
                     <FocusProbe />
                   </ReadyRegistry>
+                  </DecisionQueueProvider>
                   <TaskLinkDrawer
                     tasks={pageTasks}
                     relations={relations}

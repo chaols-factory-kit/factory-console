@@ -31,14 +31,15 @@
   - _Requirements: 3.5, 4.4_
   - _Boundary: F 預覽情境_
 
-- [ ] 4. C 任務頁的下一筆那一條
-- [ ] 4.1 `NextBar` 與電腦版任務頁的七種決定動作
+- [x] 4. C 任務頁的下一筆那一條
+- [x] 4.1 `NextBar` 與電腦版任務頁的七種決定動作
   - 新增 `src/web/task/NextBar.tsx`；改 `ActionDock.tsx`、`stations/SpecBar.tsx`、`specs/ApprovalBar.tsx` 把按鈕列包進它
   - 七種動作的 `meta` 加 `decision: true`：`decide/Reviewed.tsx`、`actions/Merge.tsx`、`actions/Triage.tsx`、`actions/WontDo.tsx`、`actions/useReturnSubmit.ts`、`stations/TriageButtons.tsx`，以及核准用的 `ApprovalBar.tsx`
   - 「決定下一筆」連到 `taskStationHref(next.number)`；掛上後 500 毫秒內不吃點擊，放在右側
   - 樣式改 `src/web/styles.css`；版面逐條對照 `docs/design/next-decision/` 的 `mock.html`、`sent.png`、`ok.png`、`last.png`、`fail.png`
   - 可觀察完成狀態：元件測試涵蓋七種動作各出現同一條、成功只換結果字、失敗恢復按鈕、500 毫秒內連按不跳、沒有下一筆只寫「都決定完了」、同一筆又有東西要決定時換成它自己的按鈕、寬度不夠時按鈕在上字在下
   - 驗證站證據：用 `seed-action=ok`、`fail`、`slow` 錄「剛按下去」「成功」「失敗」，用任務 3 登記的情境錄「沒有下一筆」「只剩不處理」，對照 `sent.png`、`ok.png`、`last.png`、`fail.png`
+  - _偏離原計畫：(1) 條開著的時候原本的按鈕列只是藏起來（`hidden`），不卸掉，「留在這裡」之後還沒有結果時，按鈕才還是「已送出」、不能再按（2.3）。(2) 按鈕列所在的站在成功重讀之後可能已不是等決定的站，整個按鈕列被卸掉，條會跟著消失；所以任務頁中欄最後加了 `NextBarOrphan`，沒有按鈕列掛著 NextBar 的時候由它畫同一條。(3) 清單與判處理方式的東西由 App 經 `DecisionQueueProvider` 給，不新增請求；規格的核准只有任務編號，用 `useSeenAt` 從這份清單取按下那一刻的 place。(4) `beginDecision` 多收一個選填的 `doneLabel`，結果字用它。(5) 七種動作都傳 `seenAt: signatureOf(task)`（#2835 留言）。_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: C 任務頁的下一筆那一條_
 

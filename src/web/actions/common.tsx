@@ -68,7 +68,7 @@ export function useSend(
     setPending(true);
     setActive({ key: m.actionKey, phase: "sent" });
     const decided = m.decision === true && m.task !== null ? m.task : null;
-    if (decided !== null) beginDecision(decided, m.seenAt ?? { box: null, since: null });
+    if (decided !== null) beginDecision(decided, m.seenAt ?? { box: null, since: null }, m.doneLabel);
     const fail = (reason: string): void => {
       if (decided !== null) settleDecision(decided, false);
       feed.settle(id, { ok: false, error: reason });

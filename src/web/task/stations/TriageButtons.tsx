@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { useSend } from "../../actions/common.tsx";
+import { signatureOf } from "../../actions/sentDecision.ts";
 import { ActionButton, type ActionButtonState } from "../../feedback/ActionButton.tsx";
 import { Rerun } from "../../icons/index.ts";
 
@@ -64,6 +65,8 @@ export function TriageButtons({
     actionKey: `${n}:status`,
     label: "改判狀態",
     group: `dock:${n}`,
+    decision: true,
+    seenAt: signatureOf(task),
   });
   // 每顆按鈕各自的名字：失敗列與「回到按鈕」都靠它。
   const one = (name: string, label: string, doneLabel: string) => ({

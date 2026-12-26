@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { effective, REVIEW_GATE } from "../../shared/effective.ts";
 import type { EventResult, GateSettings, Task } from "../../shared/model.ts";
 import { useSend } from "../actions/common.tsx";
+import { signatureOf } from "../actions/sentDecision.ts";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { reviewDocs, reviewScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
@@ -39,6 +40,8 @@ export function Reviewed(props: {
       label: "看過了",
       doneLabel: "已標記看過了",
       group: `dock:${props.task.number}`,
+      decision: true,
+      seenAt: signatureOf(props.task),
     },
     props.send,
   );
