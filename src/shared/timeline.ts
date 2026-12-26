@@ -10,6 +10,7 @@ export const HALT_REASON_TEXT = {
   "docker-down": "Docker 連不到，工人起不來",
   "github-app": "設了 GitHub App 卻換不到權杖",
   "off-default-branch": "主 checkout 不在預設分支上",
+  "network-down": "連不到模型的 API，等網路恢復",
 } as const;
 
 export type KnownHalt = keyof typeof HALT_REASON_TEXT;
