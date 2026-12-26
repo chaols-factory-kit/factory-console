@@ -954,6 +954,7 @@ button.m-status-card {
 
 .m-task-facts dd[data-row] .chip {
   margin: 0;
+  font-size: 14px;
 }
 
 .m-task-pr-link {
