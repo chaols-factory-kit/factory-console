@@ -146,6 +146,12 @@ export function toTask(
   }
   const waitingNote = toWaitingNote(issue, statusLabels, line);
   const stopped = issue.state === "closed" ? null : findDispatchStopped(timeline, stateChain(timeline, line.table), line.account, matched);
+  // 佇列還沒讀到或讀失敗：停在驗證關卡、有開著的 PR 的那幾筆不能當成一定沒在排隊。
+  const state = queue?.state;
+  const queueCheck =
+    (state?.status === "pending" || state?.status === "unreadable") && place?.box === "驗證關卡" && matched.some((p) => p.state === "open")
+      ? state
+      : undefined;
   return {
     number: issue.number,
     title: issue.title,
@@ -159,6 +165,7 @@ export function toTask(
     label_events: taskLabelEvents(timeline, line.table),
     place,
     pulls: pullViews,
+    ...(queueCheck ? { queue_check: queueCheck } : {}),
     decisions: deriveTaskDecisions(timeline, matched),
     ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(waitingNote ? { waiting_note: waitingNote } : {}),

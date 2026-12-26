@@ -18,6 +18,11 @@ export function isParked(task: Task): boolean {
   return first.replace(/\r/g, "").trim() === PARKED_LINE;
 }
 
+// 合併佇列還沒讀到：不知道這一筆是不是已經在排隊。讀失敗不算，照原本的判法。
+export function isQueueChecking(task: Pick<Task, "queue_check">): boolean {
+  return task.queue_check?.status === "pending";
+}
+
 // 判斷要用的兩樣東西：設定（null 是還沒讀到）與主任務。
 export interface HandlingCtx {
   settings: GateSettings | null;

@@ -1,7 +1,9 @@
 import { Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
+import { isQueueChecking } from "../../shared/handling.ts";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { Merge, canMerge, mergeBlockers } from "../actions/Merge.tsx";
+import { QueueCheckNote } from "../actions/QueueCheckNote.tsx";
 import { Triage } from "../actions/Triage.tsx";
 import { useReturnSubmit } from "../actions/useReturnSubmit.ts";
 import { verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
@@ -21,14 +23,44 @@ const openPulls = (t: Task): PullRequest[] => t.pulls.filter((p) => p.state === 
 const RETURN_HINT = "送出後回到實作站，工人照這段話改。";
 
 // 退回去向算不出來時只剩主要按鈕，沒有退回。
-function WithReturn({ task, primary, onDone }: { task: Task; primary: ReactNode; onDone?: () => void }): ReactNode {
+// blocked：退回整個不能送（合併佇列還沒讀到）。note：按鈕列上方的一行，跟按鈕一起貼底。
+function WithReturn({
+  task,
+  primary,
+  onDone,
+  blocked = false,
+  note = null,
+}: {
+  task: Task;
+  primary: ReactNode;
+  onDone?: () => void;
+  blocked?: boolean;
+  note?: ReactNode;
+}): ReactNode {
   const r = useReturnSubmit(task, onDone);
   // 合併或看過了送出中，同一排的「退回」鎖住
   const lock = useRowLock(`dock:${task.number}`);
   if (SHOWCASE) return null;
-  if (r.target === null) return <div className="return-bar-primary-only">{primary}</div>;
+  if (r.target === null) {
+    return (
+      <div className="return-bar-primary-only">
+        {note}
+        {primary}
+      </div>
+    );
+  }
   return (
-    <ReturnBar primary={primary} scope={r.scope} docs={r.docs} hint={RETURN_HINT} returnLabel="已退回" locked={lock.locked} onSubmit={r.submit} />
+    <ReturnBar
+      primary={primary}
+      scope={r.scope}
+      docs={r.docs}
+      hint={RETURN_HINT}
+      returnLabel="已退回"
+      locked={lock.locked}
+      blocked={blocked}
+      note={note}
+      onSubmit={r.submit}
+    />
   );
 }
 
@@ -63,7 +95,13 @@ export function VerifyGateActions({ task, onDone }: { task: Task; onDone?: () =>
     <>
       <Scope pulls={pulls} />
       {annBlock !== null && pulls.some((p) => p.evidence !== null && canMerge(p) && mergeBlockers(task, p).length === 0) ?<p role="status" className="merge-annotated">{annBlock}</p> : null}
-      <WithReturn task={task} primary={primary} {...done} />
+      <WithReturn
+        task={task}
+        primary={primary}
+        blocked={isQueueChecking(task)}
+        note={task.queue_check === undefined ? null : <QueueCheckNote check={task.queue_check} />}
+        {...done}
+      />
     </>
   );
 }

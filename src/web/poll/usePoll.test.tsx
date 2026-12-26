@@ -358,16 +358,16 @@ describe("預覽模擬參數", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("seed 模式 ?seed-fail=specs,traces,queue：網址帶 specs,traces，其餘丟掉", async () => {
+  it("seed 模式 ?seed-fail=specs,traces,queue：網址帶這三個，其餘丟掉", async () => {
     await mount({ search: "?seed-poll-ms=2000&seed-fail=specs,traces,queue,junk" });
     await advance(2_000);
-    expect(new URL(calls[0]!.url, "http://x").searchParams.get("seed-fail")).toBe("specs,traces");
+    expect(new URL(calls[0]!.url, "http://x").searchParams.get("seed-fail")).toBe("specs,traces,queue");
   });
 
-  it("seed 模式 ?seed-fail=queue：網址沒有 seed-fail", async () => {
+  it("seed 模式 ?seed-fail=queue：重讀也帶它，不然第一次重讀就把「讀不到」蓋掉", async () => {
     await mount({ search: "?seed-poll-ms=2000&seed-fail=queue" });
     await advance(2_000);
-    expect(calls[0]!.url).not.toContain("seed-fail");
+    expect(new URL(calls[0]!.url, "http://x").searchParams.get("seed-fail")).toBe("queue");
   });
 
   it("GitHub 模式 ?seed-fail=specs：網址沒有 seed-fail", async () => {
