@@ -27,8 +27,8 @@
   - _Requirements: 1.8, 1.9, 2.4, 3.4, 4.1, 4.2, 4.4, 4.5, 5.2, 6.1, 6.2, 6.3_
   - _Boundary: 電腦版接上_
 
-- [ ] 3. 手機版接上
-- [ ] 3.1 `MobileAvatar` 換成 `ProductAvatar`
+- [x] 3. 手機版接上
+- [x] 3.1 `MobileAvatar` 換成 `ProductAvatar`
   - `src/web/mobile/MobileAvatar.tsx`：頂端按鈕仍是 44px × 44px 的可點範圍，裡面放 32px 的 `ProductAvatar`（外圈 2px、縫 1px、字 13px）；選單頭像 40px、字 14px。紅點與藍點、全螢幕選單、回上一頁關閉都不動
   - `src/web/mobile/mobile.css`：頂端可點範圍裡放 32px 頭像，拿掉舊的圓框與 hover 灰底；選單頭像 40px
   - 補 `src/web/mobile/MobileAvatar.test.tsx`

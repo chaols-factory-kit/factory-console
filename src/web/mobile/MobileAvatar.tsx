@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Console } from "../../shared/model.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Close, External } from "../icons/index.ts";
-import { repoInitials } from "../nav/repoInitials.ts";
+import { ProductAvatar } from "../avatar/ProductAvatar.tsx";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useUsageMenuContext } from "../usage/UsageMenuContext.tsx";
 import { hasNewVersion } from "../version/useVersion.ts";
@@ -58,7 +58,7 @@ function AvatarMenu({
     <div className="m-avatar-menu" role="dialog" aria-modal="true" aria-label="repo 資訊">
       <div className="m-avatar-head">
         <span className="m-avatar-initials" aria-hidden="true">
-          {repoInitials(repo)}
+          <ProductAvatar repo={repo} size={40} ring={2.5} gap={1.5} fontSize={14} />
         </span>
         <div className="m-avatar-id">
           <div className="m-avatar-title">
@@ -145,7 +145,11 @@ export function MobileAvatar({
   }, [shown]);
 
   if (data === null) {
-    return <UnstyledButton type="button" className="m-avatar m-avatar-empty" aria-label="repo 資訊" disabled />;
+    return (
+      <UnstyledButton type="button" className="m-avatar m-avatar-empty" aria-label="repo 資訊" disabled>
+        <ProductAvatar repo="" size={32} ring={2} gap={1} fontSize={13} />
+      </UnstyledButton>
+    );
   }
 
   let dot: ReactNode = null;
@@ -162,9 +166,7 @@ export function MobileAvatar({
         aria-expanded={shown}
         onClick={() => setOpen(true)}
       >
-        <span className="m-avatar-name" aria-hidden="true">
-          {repoInitials(data.repo)}
-        </span>
+        <ProductAvatar repo={data.repo} size={32} ring={2} gap={1} fontSize={13} />
         {dot}
       </UnstyledButton>
       {shown ? <AvatarMenu repo={data.repo} hasCredential={data.has_credential} onClose={() => setOpen(false)} onReload={onReload} /> : null}
