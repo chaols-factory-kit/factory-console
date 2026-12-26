@@ -35,9 +35,9 @@ const fetchOf = (body: ReadableStream<Uint8Array>, status = 200): typeof fetch =
 const line = (s: LoadState, key: string) => s.lines.find((l) => l.key === key)!;
 
 describe("useLoad：reduceLoad", () => {
-  it("固定七行，一開始都是 wait", () => {
+  it("固定八行，一開始都是 wait", () => {
     const s = initialLoad(5);
-    expect(s.lines.map((l) => l.key)).toEqual(["console", "tasks", "pulls", "specs", "traces", "timeline", "relations"]);
+    expect(s.lines.map((l) => l.key)).toEqual(["console", "tasks", "pulls", "timeline", "queue", "specs", "traces", "relations"]);
     expect(s.lines.every((l) => l.state === "wait")).toBe(true);
     expect(s.startedAt).toBe(5);
     expect(s.ready).toBeNull();

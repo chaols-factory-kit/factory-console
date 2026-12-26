@@ -125,6 +125,7 @@
       {"name": "合併佇列：在佇列裡", "how": "seed 模式，不加參數。#202 排在合併佇列第 1 位，首頁卡片帶「合併中」，詳細頁「現在誰在動」寫合併佇列排隊", "from": "specs/merge-queue-visible/"},
       {"name": "合併佇列：被踢過", "how": "seed 模式，開 #203 對應任務的詳細頁，「合併佇列的經過」有 22 筆，預設 6 筆加總數與「展開全部」，其中一筆原因 300 字以上，有幾筆 failed_checks 帶 CI 連結", "from": "specs/merge-queue-visible/"},
       {"name": "合併佇列：讀不到", "how": "seed 模式，網址加 ?seed-fail=queue。卡片不帶「合併中」，詳細頁寫讀不到與原因", "from": "specs/merge-queue-visible/"},
+      {"name": "合併佇列：還沒讀到", "how": "seed 模式，網址在 # 前面加 ?seed-queue-slow=30000&seed-poll-ms=60000。開首頁，再點進 #9132 的驗證站", "from": "specs/load-queue-late/"},
       {"name": "實作站：PR 細節讀不到", "how": "seed 模式，網址加 ?seed-fail=pull-detail。點開 #258 的實作站，編號 207 那個 PR 寫讀不到與原因，206 照常", "from": "specs/implement-pr-body-files/"},
       {"name": "帳號還問不到", "how": "seed 模式，網址加 ?seed-fail=account。開有 PR 的任務（例如 #110）的審查站與驗證站，中欄寫「還不知道你的 GitHub 帳號，證據先不顯示」，合併鈕不可用；不加參數就沒有那一句", "from": "specs/account-retry/"},
       {"name": "展示版", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
@@ -149,7 +150,9 @@
       {"name": "下一筆：只剩不處理", "how": "seed 模式，開首頁加 ?seed-decision=only-wont-do（參數要在 # 之前，再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆要決定的，加上帶 fac-wont-do 的不處理。點那一筆要決定的，在決定頁按核准或對應的按鈕，成功後下一筆那一條沒有可決定的下一筆，只剩不處理的", "from": "specs/next-decision/"},
       {"name": "下一筆：沒有下一筆", "how": "seed 模式，開首頁加 ?seed-decision=last（再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆，沒有不處理的。點它，在決定頁按核准或對應的按鈕，成功後那一條只寫結果字加「都決定完了」，沒有按鈕", "from": "specs/next-decision/"},
       {"name": "合併之後：依序四段", "how": "seed 模式，網址在 # 前面加 `?seed-poll-script=ok,change:ship-waiting,change:ship-running,change:ship-gone&seed-poll-ms=15000`。電腦開首頁，手機網址最後加 `#/m/line`，點開「驗證關卡」看 #9840（框上畫不下它，只有點開的清單有）。每 15 秒走一段：合併中、等上線、上線中、消失", "from": "specs/merged-awaiting-ship/"},
-      {"name": "合併之後：上線沒成功", "how": "seed 模式直接開首頁，看 #9841", "from": "specs/merged-awaiting-ship/"}
+      {"name": "合併之後：上線沒成功", "how": "seed 模式直接開首頁，看 #9841", "from": "specs/merged-awaiting-ship/"},
+      {"name": "PR 那一列：一個與兩個以上的 PR", "how": "seed 模式。兩個以上的 PR：驗證站開 #/task/2474/verify，審查站開 #/task/2474/review，實作站開 #/task/258/implement。一個 PR：驗證站開 #/task/9132/verify，審查站開 #/task/110/review，實作站開 #/task/2470/implement。舊的輪次開 #/task/2473/verify 展開第 1 輪。手機開 #/m/task/<編號> 再點那一站；頂端看 #/m/task/110（有 PR）與 #/m/task/9731（沒有 PR）", "from": "specs/pr-row/"},
+      {"name": "沒有畫面的子任務：自動與親自", "how": "seed 模式，不加參數。首頁看 #9861 到 #9865 的標記與第三行，再開 #/task/9861 看右欄的「誰處理」。#9860 帶 `fac-gate-pm`", "from": "specs/no-screen-auto-mark/"}
     ]
   },
   "seed": {

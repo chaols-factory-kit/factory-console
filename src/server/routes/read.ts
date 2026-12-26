@@ -31,6 +31,7 @@ import { isVersionFile, loadSpecVersions } from "../specs/versions.ts";
 import type { SpecVersionsResponse } from "../../shared/model.ts";
 import type { UpdateLogItem, UpdateLogResponse } from "../../shared/update-log.ts";
 import { isRecording, isSkipped, latestRound, posterFor, roundOf } from "../evidence/layout.ts";
+import { parseRange } from "../evidence/range.ts";
 import { composeUpdateLog, evidencePullNumbers } from "../update-log/update-log.ts";
 import { createSeedRefreshing } from "../update-log/seed-refreshing.ts";
 import { createUpdateLogSnapshot, type UpdateLogStore } from "../update-log/snapshot.ts";
@@ -333,6 +334,20 @@ export function isSafeEvidencePath(raw: string): boolean {
   const base = resolve("/evidence-base");
   const full = resolve(base, decoded);
   return full.startsWith(base + sep);
+}
+
+function videoResponse(data: Uint8Array, type: string, header: string | undefined): Response {
+  const size = data.byteLength;
+  const range = parseRange(header, size);
+  const headers: Record<string, string> = { "Accept-Ranges": "bytes" };
+  if (range === "unsatisfiable") {
+    return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${size}` } });
+  }
+  const part = range === "whole" ? data : data.subarray(range.start, range.end + 1);
+  headers["Content-Type"] = type;
+  headers["Content-Length"] = String(part.byteLength);
+  if (range !== "whole") headers["Content-Range"] = `bytes ${range.start}-${range.end}/${size}`;
+  return new Response(part as BodyInit, { status: range === "whole" ? 200 : 206, headers });
 }
 
 // /api/relations?numbers= 一次最多收幾個編號。
@@ -658,11 +673,10 @@ export function registerReadRoutes(
     try {
       const blob = await reader.readEvidence(Number(c.req.param("number")), decodeURIComponent(rest));
       if (!blob) return c.text("找不到", 404);
-      return new Response(blob.data as BodyInit, {
-        headers: {
-          "Content-Type": EVIDENCE_MIME[extname(blob.name).toLowerCase()] ?? "text/plain; charset=utf-8",
-        },
-      });
+      const type = EVIDENCE_MIME[extname(blob.name).toLowerCase()] ?? "text/plain; charset=utf-8";
+      // 只有錄影收分段：播放器要拖到任何時間。圖片與文字照舊整份。
+      if (type.startsWith("video/")) return videoResponse(blob.data, type, c.req.header("Range"));
+      return new Response(blob.data as BodyInit, { headers: { "Content-Type": type } });
     } catch (e) {
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
