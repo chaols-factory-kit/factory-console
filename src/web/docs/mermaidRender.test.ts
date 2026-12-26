@@ -81,6 +81,36 @@ describe("renderDiagram 串列", () => {
   });
 });
 
+describe("換行標籤", () => {
+  // mermaid 清理 HTML 之後，<br> 沒有收尾。<img> 只收合法的 XML。
+  const dirty =
+    '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div xmlns="http://www.w3.org/1999/xhtml">' +
+    '<p>甲<br>乙<br />丙<br class="x">丁<br/>戊</p></div></foreignObject></svg>';
+
+  it("畫出來的 SVG 是合法的 XML，每一個換行都在", async () => {
+    mocks.render.mockImplementationOnce(() => Promise.resolve({ svg: dirty }));
+    const r = await renderDiagram("x", "default", "a");
+    const svg = "svg" in r ? r.svg : "";
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    expect(doc.querySelector("parsererror")).toBeNull();
+    expect(doc.querySelectorAll("br")).toHaveLength(4);
+    expect(doc.querySelector('br[class="x"]')).not.toBeNull();
+  });
+
+  it("光箱用的淺色版也一樣", async () => {
+    let blob: Blob | null = null;
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => ((blob = b), "blob:light")) }));
+    mocks.render.mockImplementationOnce(() => Promise.resolve({ svg: dirty }));
+    await lightSvgUrl("x");
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob!);
+    });
+    expect(new DOMParser().parseFromString(text, "image/svg+xml").querySelector("parsererror")).toBeNull();
+  });
+});
+
 describe("lightSvgUrl", () => {
   it("一律用 default 主題，回 Blob 網址", async () => {
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:light") }));

@@ -17,6 +17,7 @@
       {"name": "執行紀錄：讀不到", "how": "seed 模式，開 #/task/9703，實作站第 1 輪。紀錄讀不到，畫讀不到的原因", "from": "specs/task-run-log/"},
       {"name": "執行紀錄：沒有存紀錄", "how": "seed 模式，開 #/task/9703，實作站第 2 輪。沒有存紀錄，Docker 也沒有 log，畫沒有存的原因", "from": "specs/task-run-log/"},
       {"name": "執行紀錄：跑著、最後一個動作進行中", "how": "seed 模式，開 #/task/9704，實作站那一步。這一輪跑著，最後一個動作是進行中，看轉圈與 token 還在算", "from": "specs/task-run-log/"},
+      {"name": "執行紀錄：中途停下來說話", "how": "seed 模式，開 #/task/9701（做完）與 #/task/9704（跑著），實作站那一步。9701 中途停兩次，最後有「工人最後說」；9704 中途停一次，沒有「工人最後說」", "from": "specs/task-run-log-3/"},
       {"name": "執行紀錄 2：做完、55 個動作、4 個失敗", "how": "seed 模式，開 #/task/9721，實作站那一步。一輪 55 個動作，超過 12 個才有篩選；4 個失敗，多種動詞，其中一筆 Write 的輸入是被截斷的半截 JSON，列上要顯示檔名；看篩選、點「4 個失敗」", "from": "specs/task-run-log-2/"},
       {"name": "執行紀錄 2：做完、只有 11 個動作", "how": "seed 模式，開 #/task/9722，實作站那一步。一輪 11 個動作，沒有篩選", "from": "specs/task-run-log-2/"},
       {"name": "執行紀錄 2：分辨站失敗", "how": "seed 模式，開 #/task/9723，分辨站那一步。最後一輪失敗，有動作；舊清單換成新的動作清單", "from": "specs/task-run-log-2/"},
@@ -36,6 +37,7 @@
       {"name": "文章裡的圖：多張／一張／讀不到", "how": "seed 模式，驗證站的證據文章：多張的在 PR #9531（三張圖、一支影片、一張流程圖、一張讀不到的圖），一張的在 PR #9533，含讀不到的圖的在 PR #9532。點圖開光箱，按「放大」、前後切換、縮放流程圖；深色與淺色、390 寬各看一次", "from": "specs/article-lightbox/"},
       {"name": "文章裡的圖：各處接上", "how": "seed 模式。#9780 帶 fac-evidence：開 #/task/9780/verify（手機 #/m/task/9780），證據文章三張圖，點開光箱是三項、順序照原文，有「加標註」。#9781 沒帶 fac-evidence：開 #/task/9781/verify，證據文章一張圖，點開沒有「加標註」。任務內文、留言、規格頁沒有圖可錄：那幾處的文字不帶 PR 編號，圖載不出來，另開任務處理", "from": "specs/article-lightbox/"},
       {"name": "文章裡的圖：任務內文與留言", "how": "seed 模式。#9782 有 PR #9791（每篇兩張截圖加一張讀不到的圖）：開 #/task/9782，任務內文、留言、待裁決的提問各點圖開光箱；開 #/task/9782/spec/requirements，規格頁點圖開光箱。手機：#/m/task/9782、#/m/answer/9782、#/m/spec/image-demo，390 寬各看一次。#9783 還沒有 PR：開 #/task/9783（手機 #/m/task/9783），內文的圖寫「圖片未載入」、沒有放大鈕", "from": "specs/article-image-source/"},
+      {"name": "流程圖：框裡換行，以及圖檔載不出來", "how": "seed 模式。圖的框裡有 `<br/>` 的一張、圖檔載不出來的一張（原始碼裡有 `#1;`，畫出來的圖檔不是合法的 XML）。任務內文：開 #/task/9782 的「內文」（手機 #/m/task/9782 的「內文」）。留言：同一頁「待決定」那一塊的提問（手機 #/m/answer/9782），只有框裡換行的那一張。規格頁：開 #/task/9782/spec/requirements 按「需求」；手機開 #/m/spec/plan-demo。光箱：在框裡換行的那一張按「放大」。深色與淺色各看一次", "from": "任務 #2932"},
       {"name": "展示版", "how": "seed 模式，開 http://127.0.0.1:4870/showcase/（網址要有結尾的斜線）。純靜態檔，資料讀的是用 seed 產的樣本快照（up_command 建好放進 dist/showcase），server 只在 seed 模式送這個路徑。看頂端列的快照時間，以及產線地圖、站的抽屜、任務頁、動作紀錄頁都沒有動作控制項", "from": "specs/showcase-snapshot/"},
       {"name": "用在哪裡：更新中", "how": "seed 模式，用量頁網址加 ?seed-where=slow，按「24 小時」或「全部」，那一區在新數字回來之前寫「更新中」，約 3 秒後消失", "from": "specs/usage-updating-ready/"},
       {"name": "怎麼變化：更新中", "how": "seed 模式，用量頁網址加 ?seed-timeline=slow，按「24 小時」或「全部」，那一區在新數字回來之前寫「更新中」，約 3 秒後消失", "from": "specs/usage-updating-ready/"},
@@ -146,6 +148,8 @@
       {"name": "預覽造動作結果", "how": "seed 模式，網址加 ?seed-action=ok｜fail｜slow。ok：任何動作按鈕立刻回成功，不送 GitHub 事件。fail：回失敗，原因「預覽模擬的送出失敗」。slow：3 秒後回成功。沒帶就照舊（沒有憑證，動作一律失敗）", "from": "specs/action-feedback/"},
       {"name": "下一筆：只剩不處理", "how": "seed 模式，開首頁加 ?seed-decision=only-wont-do（參數要在 # 之前，再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆要決定的，加上帶 fac-wont-do 的不處理。點那一筆要決定的，在決定頁按核准或對應的按鈕，成功後下一筆那一條沒有可決定的下一筆，只剩不處理的", "from": "specs/next-decision/"},
       {"name": "下一筆：沒有下一筆", "how": "seed 模式，開首頁加 ?seed-decision=last（再加 seed-action=ok 立刻成功）。待決定列表的親自決定只剩 1 筆，沒有不處理的。點它，在決定頁按核准或對應的按鈕，成功後那一條只寫結果字加「都決定完了」，沒有按鈕", "from": "specs/next-decision/"},
+      {"name": "合併之後：依序四段", "how": "seed 模式，網址在 # 前面加 `?seed-poll-script=ok,change:ship-waiting,change:ship-running,change:ship-gone&seed-poll-ms=15000`。電腦開首頁，手機網址最後加 `#/m/line`，點開「驗證關卡」看 #9840（框上畫不下它，只有點開的清單有）。每 15 秒走一段：合併中、等上線、上線中、消失", "from": "specs/merged-awaiting-ship/"},
+      {"name": "合併之後：上線沒成功", "how": "seed 模式直接開首頁，看 #9841", "from": "specs/merged-awaiting-ship/"},
       {"name": "PR 那一列：一個與兩個以上的 PR", "how": "seed 模式。兩個以上的 PR：驗證站開 #/task/2474/verify，審查站開 #/task/2474/review，實作站開 #/task/258/implement。一個 PR：驗證站開 #/task/9132/verify，審查站開 #/task/110/review，實作站開 #/task/2470/implement。舊的輪次開 #/task/2473/verify 展開第 1 輪。手機開 #/m/task/<編號> 再點那一站；頂端看 #/m/task/110（有 PR）與 #/m/task/9731（沒有 PR）", "from": "specs/pr-row/"}
     ]
   },
