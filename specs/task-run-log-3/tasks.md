@@ -2,8 +2,8 @@
 
 順序：1 先，2 後。2 要 1 的欄位與初始資料。
 
-- [ ] 1. 紀錄資料與預覽情境
-- [ ] 1.1 型別與 server 合成
+- [x] 1. 紀錄資料與預覽情境
+- [x] 1.1 型別與 server 合成
   - `src/shared/run-record.ts` 加 `RunSaid` 型別與選填的 `RunRecord.said`，照 `design.md` 第 6 節
   - `src/server/runs/run-record.ts` 收每一筆 `result`，照第 6 節的判斷表決定還在不在跑
   - `said` 的文字做跟 `summary` 一樣的去 ANSI、遮憑證、拿掉路徑、截斷
@@ -11,7 +11,7 @@
   - 可觀察完成狀態：測試裡，中途有兩筆 `result` 的一輪，跑著時 `outcome` 與 `summary` 是 `null`、`said` 有全部；結束時 `summary` 是最後一筆、`said` 是前面幾筆；沒有 `result` 時 `said` 是空陣列；一次合成仍然只開 `.jsonl` 與 `.log` 各一次
   - _Requirements: 1.1, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 5.1, 5.2_
   - _Boundary: 紀錄資料與預覽情境_
-- [ ] 1.2 初始資料與情境登記
+- [x] 1.2 初始資料與情境登記
   - `seed/run-records/20261204-100000-fac-implement-9701.jsonl` 在兩批動作之間插兩筆帶 `t` 的中途 `result`。第一筆有多行與 Markdown，含「工廠回饋」一節
   - `seed/run-records/20261204-115700-fac-implement-9704.jsonl` 在第二個與第三個動作之間插一筆帶 `t` 的中途 `result`
   - `src/server/runs/seed-run-log.test.ts` 守這兩份的中途 `result`

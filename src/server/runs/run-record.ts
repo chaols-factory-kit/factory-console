@@ -7,6 +7,7 @@ import type {
   RunCall,
   RunRecord,
   RunRecordResult,
+  RunSaid,
   RunStep,
   RunTotal,
   StepTokens,
@@ -139,9 +140,10 @@ interface Built {
   summary: string | null;
   total: RunTotal | null;
   steps: RunStep[];
+  said: RunSaid[];
 }
 
-function build(events: Ev[], logFails: string[]): Built {
+function build(events: Ev[], logFails: string[], alive: RunAlive): Built {
   let model: string | null = null;
   let outcome: RunRecord["outcome"] = null;
   let summary: string | null = null;
@@ -153,8 +155,14 @@ function build(events: Ev[], logFails: string[]): Built {
   const failedCalls: RunCall[] = [];
   const startT = new Map<RunCall, number | null>();
   const ended = new Set<RunCall>();
+  // 每一筆 result 一格。沒有文字的記 null，「最後一筆」才算得對。
+  const stops: (RunSaid | null)[] = [];
+  let callCount = 0;
+  // 最後一筆 result 之後還有事件：工人被叫醒繼續做了。
+  let resumed = false;
 
   for (const ev of events) {
+    if (ev.type === "tool_use" || ev.type === "tool_result" || ev.type === "turn") resumed = true;
     switch (ev.type) {
       case "init":
         if (typeof ev.model === "string") model = cleanText(ev.model, 200);
@@ -169,6 +177,7 @@ function build(events: Ev[], logFails: string[]): Built {
           duration_ms: null,
         };
         pending.push(call);
+        callCount += 1;
         if (typeof ev.id === "string") {
           byId.set(ev.id, call);
           startT.set(call, finiteT(ev.t));
@@ -206,6 +215,13 @@ function build(events: Ev[], logFails: string[]): Built {
           duration_ms: typeof ev.duration_ms === "number" && Number.isFinite(ev.duration_ms) ? ev.duration_ms : null,
           tokens: tokensOf(ev.usage),
         };
+        const t = finiteT(ev.t);
+        stops.push(
+          summary === null || summary.trim() === ""
+            ? null
+            : { at_ms: t === null ? null : Math.round(t * 1000), text: summary, after_calls: callCount },
+        );
+        resumed = false;
         break;
       }
       default:
@@ -228,7 +244,11 @@ function build(events: Ev[], logFails: string[]): Built {
       for (const s of steps) if (s.tokens !== null) s.cost_usd = (rawCost * weightOf(s.tokens)) / sum;
     }
   }
-  return { model, outcome, summary, total, steps };
+
+  // 一輪可以停好幾次（design task-run-log-3 第 6 節）。還在跑時不給 outcome 與 summary。
+  const running = alive === "running" || (alive === "unknown" && resumed);
+  const said = (running ? stops : stops.slice(0, -1)).filter((s): s is RunSaid => s !== null);
+  return { model, outcome: running ? null : outcome, summary: running ? null : summary, total, steps, said };
 }
 
 function readOne(readTail: ReadTail, path: string): { read: TailRead | null; reason: string | null } {
@@ -290,6 +310,7 @@ export function composeRun(
           source: "docker",
           steps: [],
           docker_lines: docker.map((x) => ({ at: x.at, text: cleanText(x.text, 20000) })),
+          said: [],
         },
       };
     }
@@ -300,7 +321,7 @@ export function composeRun(
     };
   }
 
-  const b = build(events, logFails);
+  const b = build(events, logFails, state.alive);
   return {
     status: "ok",
     record: {
@@ -314,6 +335,7 @@ export function composeRun(
       source: "files",
       steps: b.steps,
       docker_lines: null,
+      said: b.said,
     },
   };
 }

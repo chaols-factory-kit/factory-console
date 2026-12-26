@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { defaultReadTail, type ReadTail } from "./run-logs.ts";
-import { cleanText, readRunRecord, type RunStateInput } from "./run-record.ts";
+import { cleanText, readRunRecord, SUMMARY_MAX_CHARS, type RunStateInput } from "./run-record.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -223,7 +223,140 @@ describe("動作的時間", () => {
   });
 });
 
+// task-run-log-3 design 第 6 節：每一次停下來說的話。
+describe("中途停下來說的話", () => {
+  const RUNNING: RunStateInput = { alive: "running", dockerLines: null };
+  const UNKNOWN: RunStateInput = { alive: "unknown", dockerLines: null };
+  const said = (text: unknown, t?: number) => result({ result: text, t });
+  const run = (evs: object[], state: RunStateInput) => rec(mk({ [`${STEM}.jsonl`]: j(init, ...evs) }), state);
+  // 三次停下來：第一次在 1 個動作後，第二次在 3 個動作後，第三次在 4 個動作後。
+  const THREE_RESULTS = [
+    use("a"), res("a"), turn(1, 1), said("第一次", 10),
+    use("b"), res("b"), use("c"), res("c"), turn(1, 1), said("第二次", 20.0004),
+    use("d"), res("d"), turn(1, 1), result({ result: "第三次", t: 30, total_cost_usd: 0.9 }),
+  ];
+  const ALL = [
+    { at_ms: 10000, text: "第一次", after_calls: 1 },
+    { at_ms: 20000, text: "第二次", after_calls: 3 },
+    { at_ms: 30000, text: "第三次", after_calls: 4 },
+  ];
+
+  it("跑著：outcome 與 summary 是 null，said 有全部，total 照最後一筆", () => {
+    const r = run(THREE_RESULTS, RUNNING);
+    expect(r.outcome).toBeNull();
+    expect(r.summary).toBeNull();
+    expect(r.said).toEqual(ALL);
+    expect(r.total?.cost_usd).toBe(0.9);
+  });
+
+  it("結束：summary 是最後一筆，said 是前面幾筆", () => {
+    const r = run(THREE_RESULTS, GONE);
+    expect(r.outcome).toBe("success");
+    expect(r.summary).toBe("第三次");
+    expect(r.said).toEqual(ALL.slice(0, 2));
+    expect(r.total?.cost_usd).toBe(0.9);
+  });
+
+  it.each([
+    ["tool_use", use("z")],
+    ["tool_result", res("a")],
+    ["turn", turn(1, 1)],
+  ])("unknown，最後一筆 result 之後還有 %s：還在跑", (_name, after) => {
+    const r = run([use("a"), said("停一下"), after], UNKNOWN);
+    expect(r.outcome).toBeNull();
+    expect(r.summary).toBeNull();
+    expect(r.said!.map((s) => s.text)).toEqual(["停一下"]);
+  });
+
+  it("unknown，後面沒有事件：當成結束", () => {
+    const r = run([use("a"), said("停一下"), use("b"), said("做完")], UNKNOWN);
+    expect(r.outcome).toBe("success");
+    expect(r.summary).toBe("做完");
+    expect(r.said!.map((s) => s.text)).toEqual(["停一下"]);
+  });
+
+  it("gone，後面還有事件：照樣當成結束", () => {
+    const r = run([said("停一下"), use("a")], GONE);
+    expect(r.outcome).toBe("success");
+    expect(r.summary).toBe("停一下");
+    expect(r.said).toEqual([]);
+  });
+
+  it("running，後面沒有事件：還在跑", () => {
+    const r = run([use("a"), said("停一下")], RUNNING);
+    expect(r.outcome).toBeNull();
+    expect(r.summary).toBeNull();
+    expect(r.said!.map((s) => s.text)).toEqual(["停一下"]);
+  });
+
+  it("結束而且是失敗：outcome 照最後一筆", () => {
+    const r = run([said("停一下"), result({ is_error: true, result: "壞了" })], GONE);
+    expect(r.outcome).toBe("failure");
+    expect(r.summary).toBe("壞了");
+    expect(r.said!.map((s) => s.text)).toEqual(["停一下"]);
+  });
+
+  it("文字是空的或不是字串：不進 said", () => {
+    const r = run([said(""), said("   \n"), said(undefined), said(42), said("\u001b[31m\u001b[0m"), said("有字")], RUNNING);
+    expect(r.said!.map((s) => s.text)).toEqual(["有字"]);
+  });
+
+  it("只有一筆 result、已結束：said 是空的", () => {
+    expect(run([use("a"), said("做完")], GONE).said).toEqual([]);
+  });
+
+  it("沒有 result：said 是空陣列", () => {
+    const r = run([use("a"), res("a")], RUNNING);
+    expect(r.said).toEqual([]);
+    expect(r.outcome).toBeNull();
+    expect(r.summary).toBeNull();
+  });
+
+  it("最後一筆沒有文字、已結束：summary 沒有字，前面幾筆留在 said", () => {
+    const r = run([said("第一次"), said("第二次"), said(null)], GONE);
+    expect(r.outcome).toBe("success");
+    expect(r.summary).toBeNull();
+    expect(r.said!.map((s) => s.text)).toEqual(["第一次", "第二次"]);
+  });
+
+  it("沒有 t：at_ms 是 null，位置照檔案順序", () => {
+    const r = run([use("a"), said("停一下"), use("b")], RUNNING);
+    expect(r.said).toEqual([{ at_ms: null, text: "停一下", after_calls: 1 }]);
+  });
+
+  it("Docker 退路：said 是空陣列", () => {
+    const r = rec(mk({ [`${STEM}.jsonl`]: "" }), { alive: "running", dockerLines: [{ at: null, text: "x" }] });
+    expect(r.said).toEqual([]);
+  });
+
+  it("只讀尾端：被切掉的那幾筆不列", () => {
+    const tail: ReadTail = (p) => defaultReadTail(p, 400);
+    const body = j(said("切掉的"), use("pad", "Bash", { command: "x".repeat(500) }), use("a"), said("留下的"), use("b"));
+    const r = rec(mk({ [`${STEM}.jsonl`]: body }), RUNNING, tail);
+    expect(r.said).toEqual([{ at_ms: null, text: "留下的", after_calls: 1 }]);
+  });
+
+  it("said 也去 ANSI、遮憑證、拿掉路徑、截斷", () => {
+    const token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2";
+    const dirty = `\u001b[31m紅\u001b[0m ${token} /home/u/orca/.worktrees/task-1/src/a.ts`;
+    const r = run([said(dirty), said("y".repeat(SUMMARY_MAX_CHARS + 10))], RUNNING);
+    expect(r.said![0]!.text).toBe("紅 [已遮] src/a.ts");
+    expect(r.said![1]!.text).toBe("y".repeat(SUMMARY_MAX_CHARS) + "…");
+  });
+});
+
 describe("讀檔次數", () => {
+  it("中途有多筆 result：.jsonl 與 .log 照樣各開一次", () => {
+    const evs = [init, use("a"), result({ result: "一" }), use("b"), result({ result: "二" }), use("c"), result()];
+    const runs = mk({ [`${STEM}.jsonl`]: j(...evs), [`${STEM}.log`]: "x\n" });
+    const opened: string[] = [];
+    rec(runs, GONE, (p, m) => {
+      opened.push(p);
+      return defaultReadTail(p, m);
+    });
+    expect(opened.sort()).toEqual([join(runs, `${STEM}.jsonl`), join(runs, `${STEM}.log`)]);
+  });
+
   it(".jsonl 與 .log 各開一次", () => {
     const runs = mk({ [`${STEM}.jsonl`]: j(...THREE_STEPS), [`${STEM}.log`]: "x\n" });
     const opened: string[] = [];
