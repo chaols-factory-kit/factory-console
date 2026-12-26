@@ -3,6 +3,7 @@ import { readTaskOnce } from "./detail/readTaskOnce.ts";
 import { RefreshTaskContext } from "./feedback/RefreshTask.tsx";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
+import { reconcile } from "./actions/sentDecision.ts";
 import { TaskRoute } from "./task/TaskRoute.tsx";
 import { TaskDrawerProvider, useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
 import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
@@ -342,8 +343,15 @@ function AppBody(): ReactNode {
   // 待決定筆數：與電腦版首頁同一個過濾。還沒讀完或 tasks 那一類失敗就是 null，不當 0。
   const tasksFailed = load.lines.some((l) => l.key === "tasks" && l.state === "fail");
   // 泡泡只算「親自決定」：待開工與自動決定不算，判法與待決定頁分段同一個（countByHandling）。
-  const handlingCounts =
-    ready === null || tasksFailed ? null : countByHandling(decisionQueue(badgeTasks, reviewGate), badgeHandling);
+  const waitingQueue = useMemo(
+    () => (ready === null || tasksFailed ? null : decisionQueue(badgeTasks, reviewGate)),
+    [ready, tasksFailed, badgeTasks, reviewGate],
+  );
+  // 每一輪新清單交給「已送出的決定」判放手。只在記憶體裡掃，不打請求。
+  useEffect(() => {
+    if (waitingQueue !== null) reconcile(waitingQueue);
+  }, [waitingQueue]);
+  const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
   // 待決定全部筆數（親自、待開工、自動決定）。null 不當 0，分頁列才不會在讀取中誤灰。
   const waitingTotal = handlingCounts === null ? null : handlingCounts.owner + handlingCounts.parked + handlingCounts.auto;

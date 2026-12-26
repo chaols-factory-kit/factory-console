@@ -10,14 +10,15 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.7_
   - _Boundary: A 下一筆算法_
 
-- [ ] 2. B 已送出的決定
-- [ ] 2.1 記憶體裡的 sent／ok 記錄、放手與請求預算測試
+- [x] 2. B 已送出的決定
+- [x] 2.1 記憶體裡的 sent／ok 記錄、放手與請求預算測試
   - 新增 `src/web/actions/sentDecision.ts`：`beginDecision`、`settleDecision`、`closeBar`、`reconcile`、`useSentDecisions`
   - `reconcile`：新清單裡那一筆不在待決定，或 `place` 跟 `seenAt` 不同，就放手；`okAt` 之後超過 120 秒也放手
   - `src/web/actions/common.tsx`：`UseSendMeta` 加 `decision`，`useSend` 看到才呼叫 B；其他送出不變
   - `src/web/App.tsx`：每一輪新清單交給 `reconcile`
   - 新增 `src/web/actions/sentDecision.test.ts`，含請求預算：連續決定兩筆並跑 10 輪 `reconcile`，數 `fetch` 次數，上限 0
   - 可觀察完成狀態：測試涵蓋 sent → ok → 放手、失敗整筆刪掉、`place` 變了放手、120 秒保底、同一筆又有東西要決定；請求預算測試在 `commands.test` 裡，超過上限就紅；沒有加 `decision` 的送出（新任務、重跑、設定）行為不變。這一筆還沒有任何畫面讀它，沒有可操作的畫面
+  - _偏離原計畫：`UseSendMeta` 除了 `decision` 也加了 `seenAt`（按下那一刻的 place），`reconcile` 收的是 `decisionQueue` 的結果。`seenAt` 由子任務 4 的呼叫端傳入；沒傳就記 null。_
   - _Requirements: 3.6, 4.1, 4.3, 5.3, 5.4, 5.5, 5.6_
   - _Boundary: B 已送出的決定_
 
