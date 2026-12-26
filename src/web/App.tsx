@@ -88,6 +88,11 @@ export function overlayRefreshed(tasks: Task[], byNumber: ReadonlyMap<number, Ta
   return out;
 }
 
+// 手機做決定的三頁：回答、審查、驗證。
+function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" }> {
+  return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify";
+}
+
 // 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
 function DrawerProbe({ target }: { target: { current: number | null } }): ReactNode {
   const drawer = useTaskDrawer();
@@ -285,17 +290,22 @@ function AppBody(): ReactNode {
     () => ({ show: liveShow, now: clockNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
     [liveShow, clockNow, poll.lastOk, poll.status, poll.stale],
   );
-  // 動作成功之後單筆重抓的結果，蓋在目前這份清單上。清單換成新的（下一次輪詢）就整份丟掉，以輪詢為準。
+  // 動作成功之後單筆重抓的結果，蓋在目前這份清單上。下一次輪詢回來就整份丟掉，以輪詢為準。
+  // 打開那一次晚到的清單（合併佇列、規格檔案、動作紀錄讀完補送）不丟：它用的是打開時讀的任務資料，比單筆重抓的舊。
   const baseTasks = poll.tasks ?? ready?.tasks ?? null;
-  const [refreshed, setRefreshed] = useState<{ base: Task[] | null; byNumber: Map<number, Task> } | null>(null);
-  const overlaid = useMemo(
-    () => overlayRefreshed(baseTasks ?? NO_TASKS, refreshed !== null && refreshed.base === baseTasks ? refreshed.byNumber : null),
-    [baseTasks, refreshed],
-  );
+  // heldOn：在手機決定頁上抓到的那一次。
+  const [refreshed, setRefreshed] = useState<{ polled: Task[] | null; byNumber: Map<number, Task>; heldOn: Route | null } | null>(null);
+  // 還停在送出的那一次決定頁，那一筆先不蓋：一蓋，「已送出」的畫面會整頁換掉。離開就蓋，再回來也蓋。
+  const held = refreshed !== null && refreshed.heldOn === rawRoute && isMobileDecisionRoute(rawRoute) ? rawRoute.number : null;
+  const overlaid = useMemo(() => {
+    let byNumber = refreshed !== null && refreshed.polled === poll.tasks ? refreshed.byNumber : null;
+    if (byNumber !== null && held !== null) byNumber = new Map([...byNumber].filter(([n]) => n !== held));
+    return overlayRefreshed(baseTasks ?? NO_TASKS, byNumber);
+  }, [baseTasks, poll.tasks, refreshed, held]);
   // 會停的 clean 改放審查關卡、待決定，一次，改在清單進各畫面之前（review-clean-at-gate）。
   const pageTasks = usePlacedTasks(useQueuedLocal(overlaid), relations);
-  const baseTasksRef = useRef(baseTasks);
-  baseTasksRef.current = baseTasks;
+  const polledRef = useRef(poll.tasks);
+  polledRef.current = poll.tasks;
   const routeRef = useRef(rawRoute);
   routeRef.current = rawRoute;
   const drawerRef = useRef<number | null>(null);
@@ -303,19 +313,17 @@ function AppBody(): ReactNode {
   directRef.current = direct;
   const refreshTask = useCallback(async (number: number): Promise<void> => {
     // 判斷用現在的值，不用按下去那一刻的值：已換頁就不抓。
-    const r = routeRef.current;
-    const here = (r.page === "task" || r.page === "m-task") && r.number === number;
-    if (!here && drawerRef.current !== number) return;
+    const onPageOf = (r: Route): boolean => (r.page === "task" || r.page === "m-task" || isMobileDecisionRoute(r)) && r.number === number;
+    if (!onPageOf(routeRef.current) && drawerRef.current !== number) return;
     const got = await readTaskOnce(number);
     if (got === null) return;
-    const still = routeRef.current;
-    const stillHere = ((still.page === "task" || still.page === "m-task") && still.number === number) || drawerRef.current === number;
-    if (!stillHere) return;
-    const base = baseTasksRef.current;
+    if (!onPageOf(routeRef.current) && drawerRef.current !== number) return;
+    const polled = polledRef.current;
+    const heldOn = isMobileDecisionRoute(routeRef.current) ? routeRef.current : null;
     setRefreshed((prev) => {
-      const byNumber = new Map(prev !== null && prev.base === base ? prev.byNumber : []);
+      const byNumber = new Map(prev !== null && prev.polled === polled ? prev.byNumber : []);
       byNumber.set(number, got.task);
-      return { base, byNumber };
+      return { polled, byNumber, heldOn };
     });
     await directRef.current.refresh(number, got);
   }, []);
