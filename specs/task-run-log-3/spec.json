@@ -3,7 +3,7 @@
   "issue": 2793,
   "language": "zh-TW",
   "created_at": "2026-12-26T09:00:00Z",
-  "phase": "design-generated",
+  "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -14,11 +14,11 @@
       "approved": true
     },
     "tasks": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true
     }
   },
-  "updated_at": "2026-12-26T10:16:46Z",
+  "updated_at": "2026-12-26T10:18:09Z",
   "preapproved": {
     "setting": "這一筆的模式標籤：PM。派工替廠主過的：design、tasks、review",
     "at": "2026-12-26T10:16:46Z"
