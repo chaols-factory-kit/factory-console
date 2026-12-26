@@ -123,6 +123,7 @@
       {"name": "合併佇列：在佇列裡", "how": "seed 模式，不加參數。#202 排在合併佇列第 1 位，首頁卡片帶「合併中」，詳細頁「現在誰在動」寫合併佇列排隊", "from": "specs/merge-queue-visible/"},
       {"name": "合併佇列：被踢過", "how": "seed 模式，開 #203 對應任務的詳細頁，「合併佇列的經過」有 22 筆，預設 6 筆加總數與「展開全部」，其中一筆原因 300 字以上，有幾筆 failed_checks 帶 CI 連結", "from": "specs/merge-queue-visible/"},
       {"name": "合併佇列：讀不到", "how": "seed 模式，網址加 ?seed-fail=queue。卡片不帶「合併中」，詳細頁寫讀不到與原因", "from": "specs/merge-queue-visible/"},
+      {"name": "合併佇列：還沒讀到", "how": "seed 模式，網址在 # 前面加 ?seed-queue-slow=30000&seed-poll-ms=60000。開首頁，再點進 #9132 的驗證站", "from": "specs/load-queue-late/"},
       {"name": "實作站：PR 細節讀不到", "how": "seed 模式，網址加 ?seed-fail=pull-detail。點開 #258 的實作站，編號 207 那個 PR 寫讀不到與原因，206 照常", "from": "specs/implement-pr-body-files/"},
       {"name": "帳號還問不到", "how": "seed 模式，網址加 ?seed-fail=account。開有 PR 的任務（例如 #110）的審查站與驗證站，中欄寫「還不知道你的 GitHub 帳號，證據先不顯示」，合併鈕不可用；不加參數就沒有那一句", "from": "specs/account-retry/"},
       {"name": "展示版", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
