@@ -1,0 +1,78 @@
+{
+  "number": 9841,
+  "title": "範例：合併之後上線沒成功",
+  "body": "合成資料。merged-awaiting-ship：PR #9843 已合併，上線站的工人失敗。",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T08:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T08:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "cross-referenced",
+      "pull_number": 9843,
+      "at": "2026-12-04T09:00:00Z"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T09:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T09:00:04Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-04T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T09:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-04T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-04T10:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "上線站的工人失敗，這一筆還沒上線。（合成資料）",
+      "at": "2026-12-04T11:50:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

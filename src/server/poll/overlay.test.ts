@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PollResponse } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
+import { readDispatchWaiting } from "../local/dispatch-waiting.ts";
 import { closeSpecGates, createSeedSource } from "../source/seed.ts";
 import { writeSeedIssues, writeSeedPulls } from "../source/seed-data.ts";
 import { applyChange, gatesToClose, resolveSeedScript } from "./overlay.ts";
@@ -190,6 +191,190 @@ describe("applyChange", () => {
 
   it("close_spec_gates 不是布林：整個 seed-script 當沒帶", () => {
     expect(resolveSeedScript(dir, "change:badgates", "1")).toEqual({ fail: false });
+  });
+});
+
+describe("合併之後的三個欄位：merged_at、running_station、closed_at", () => {
+  const MERGED = "2026-01-02T00:00:00Z";
+  const CLOSED = "2026-01-03T00:00:00Z";
+  let mdir: string;
+
+  beforeAll(() => {
+    mdir = mkdtempSync(join(tmpdir(), "overlay-merged-"));
+    const issue = (number: number, label: string) => ({
+      number,
+      title: `範例：${number}`,
+      body: "",
+      state: "open",
+      labels: [label],
+      created_at: "2026-01-01T00:00:00Z",
+      timeline: [{ type: "labeled", label, at: "2026-01-01T00:00:00Z", actor: "seed-owner" }],
+    });
+    const pull = (number: number, task: number) => ({
+      number,
+      title: `範例：PR ${number}`,
+      body: "",
+      branch: `task/${task}`,
+      state: "open",
+      head_sha: `${number}`.padStart(40, "0"),
+      ci: "success",
+      reviews: [],
+      comments: [],
+      diff: "",
+    });
+    writeSeedIssues(mdir, [issue(1, "fac-evidence"), issue(2, "fac-evidence"), issue(3, "fac-review-flagged")]);
+    writeSeedPulls(mdir, [pull(11, 1), pull(12, 2)]);
+    mkdirSync(join(mdir, "poll"));
+    const change = (name: string, fields: Record<string, unknown>, number = 1) =>
+      writeFileSync(join(mdir, "poll", `${name}.json`), JSON.stringify({ issues: [{ number, ...fields }] }));
+    change("merged", { merged_at: MERGED });
+    change("closed", { closed_at: CLOSED });
+    change("station", { running: true, running_station: "驗證" }, 3);
+    change("stationonly", { running_station: "驗證" }, 3);
+    change("badmerged", { merged_at: 1 });
+    change("baddate", { merged_at: "昨天" });
+    change("badclosed", { closed_at: true });
+    change("badstation", { running: true, running_station: "部署" });
+  });
+
+  const changed = (name: string) => {
+    const r = resolveSeedScript(mdir, `change:${name}`, "1");
+    if (r.fail || !r.change) throw new Error("應該有變化");
+    return applyChange(createSeedSource(mdir), r.change);
+  };
+  const app = (source: "seed" | "github") =>
+    createApp({
+      port: PORT,
+      repo: "a/b",
+      source,
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      now: () => "2026-02-01T00:00:00Z",
+      seedDir: mdir,
+      reader: createSeedSource(mdir),
+      line: {
+        table: loadDispatchTable(ROOT),
+        account: "seed-owner",
+        dispatchRecords: () => ({}),
+        traces: () => ({ get: () => [] }),
+      },
+    });
+  const read = async (a: ReturnType<typeof app>, q: string) =>
+    (await (await a.request(`/api/poll${q}`, { headers: { Host: HOST } })).json()) as PollResponse;
+
+  it("merged_at：這筆任務的 PR 在每一個讀 PR 的入口都是已合併，別筆不動", async () => {
+    const src = changed("merged");
+    const done = { number: 11, state: "merged", merged_at: MERGED };
+    const list = await src.listPulls();
+    expect(list.find((p) => p.number === 11)).toMatchObject(done);
+    expect(list.find((p) => p.number === 12)?.state).toBe("open");
+    expect(await src.getPull(11)).toMatchObject(done);
+    expect((await src.getPull(12))?.state).toBe("open");
+    expect(await src.listPullsForTask(1)).toMatchObject([done]);
+    expect((await src.listPullsForTask(2))[0]?.state).toBe("open");
+  });
+
+  it("closed_at：不在開著的清單，單筆與完整清單讀回已關", async () => {
+    const src = changed("closed");
+    expect((await src.listOpenTasks()).map((t) => t.number)).toEqual([2, 3]);
+    expect(await src.getTask(1)).toMatchObject({ kind: "found", issue: { state: "closed", closed_at: CLOSED } });
+    expect((await src.listTasks()).find((t) => t.number === 1)).toMatchObject({ state: "closed", closed_at: CLOSED });
+  });
+
+  it("running_station：跟 running 一起寫，併進在跑的站", async () => {
+    const box = async (q: string) => (await read(app("seed"), q)).tasks.find((t) => t.number === 3)?.place?.box;
+    expect(await box("")).toBe("審查關卡");
+    expect(await box("?step=1&seed-script=change:station")).toBe("驗證");
+    // 沒有 running 就沒有工人在跑
+    expect(await box("?step=1&seed-script=change:stationonly")).toBe("審查關卡");
+  });
+
+  it.each(["badmerged", "baddate", "badclosed", "badstation"])("%s：整個 seed-script 當沒帶", (name) => {
+    expect(resolveSeedScript(mdir, `fail,change:${name}`, "1")).toEqual({ fail: false });
+  });
+
+  it("GitHub 模式帶了三個欄位，重讀跟不帶一樣", async () => {
+    const a = app("github");
+    const plain = await read(a, "");
+    for (const name of ["merged", "closed", "station"]) {
+      expect(await read(a, `?step=1&seed-script=change:${name}`)).toEqual(plain);
+    }
+  });
+});
+
+// 兩筆初始資料與三個變化檔（specs/merged-awaiting-ship/ 子任務 1）。讀真的 seed/。
+describe("初始資料：合併之後的幾段", () => {
+  const SEED = join(ROOT, "seed");
+  const SCRIPT = "ok,change:ship-waiting,change:ship-running,change:ship-gone";
+  const waiting = () => readDispatchWaiting(join(SEED, "dispatch-waiting.json"));
+  const app = () =>
+    createApp({
+      port: PORT,
+      repo: "a/b",
+      source: "seed",
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      now: () => "2026-12-04T12:00:00Z",
+      seedDir: SEED,
+      reader: createSeedSource(SEED),
+      line: {
+        table: loadDispatchTable(ROOT),
+        account: "seed-owner",
+        dispatchRecords: () => ({}),
+        traces: () => ({ get: () => [] }),
+        waitingRecords: waiting,
+      },
+    });
+  const read = async (q: string) =>
+    (await (await app().request(`/api/poll${q}`, { headers: { Host: HOST } })).json()) as PollResponse;
+  const step = (n: number) => read(`?step=${n}&seed-script=${SCRIPT}&open=9840`);
+
+  it("照情境重讀四次，#9840 依序是合併中、已合併、上線站在跑、不在清單", async () => {
+    const task = async (n: number) => (await step(n)).tasks.find((t) => t.number === 9840);
+
+    const first = await task(1);
+    expect(first?.status_labels).toEqual(["fac-evidence"]);
+    expect(first?.pulls).toMatchObject([{ number: 9842, state: "open", queue: { state: "QUEUED" } }]);
+    expect(first?.pulls[0]?.evidence).not.toBeNull();
+
+    const second = await task(2);
+    expect(second?.pulls).toMatchObject([{ number: 9842, state: "merged" }]);
+    expect(second?.pulls[0]?.queue).toBeUndefined();
+    expect(second?.place?.state).not.toBe("running");
+
+    const third = await task(3);
+    expect(third?.pulls).toMatchObject([{ number: 9842, state: "merged" }]);
+    expect(third?.place?.state).toBe("running");
+
+    const last = await step(4);
+    expect(last.tasks.find((t) => t.number === 9840)).toBeUndefined();
+    expect(last.gone).toMatchObject([{ number: 9840, result: "closed" }]);
+    // 讀四次真的 seed/，一次一秒多
+  }, 30_000);
+
+  it("#9841：PR 已合併，工人失敗的等待紀錄晚於合併時間", async () => {
+    const task = (await read("")).tasks.find((t) => t.number === 9841);
+    expect(task?.status_labels).toEqual(["fac-evidence"]);
+    expect(task?.pulls).toMatchObject([{ number: 9843, state: "merged" }]);
+    expect(task?.waiting_note?.code).toBe("worker-failed");
+    const merged = (await createSeedSource(SEED).getPull(9843))?.merged_at;
+    expect(Date.parse(task?.waiting_note?.at ?? "")).toBeGreaterThan(Date.parse(merged ?? ""));
+  });
+
+  it("兩筆的時間線都提到自己的 PR", async () => {
+    const src = createSeedSource(SEED);
+    for (const [task, pull] of [[9840, 9842], [9841, 9843]] as const) {
+      expect(await src.getTimeline(task)).toContainEqual(expect.objectContaining({ type: "cross-referenced", pull_number: pull }));
+    }
+  });
+
+  it("contract.json 登記了兩條情境", () => {
+    const contract = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const mine = contract.preview.scenarios.filter((s) => s.from === "specs/merged-awaiting-ship/");
+    expect(mine.map((s) => s.name)).toEqual(["合併之後：依序四段", "合併之後：上線沒成功"]);
+    expect(mine[0]?.how).toContain(`?seed-poll-script=${SCRIPT}&seed-poll-ms=15000`);
   });
 });
 
