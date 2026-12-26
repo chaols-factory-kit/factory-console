@@ -3270,6 +3270,23 @@ a.waiting-card:focus-visible {
   outline: 2px solid var(--mantine-color-blue-6);
   outline-offset: 2px;
 }
+div.waiting-card-sent {
+  display: block;
+  color: inherit;
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-7);
+  opacity: 0.8;
+  filter: grayscale(1);
+  cursor: default;
+  pointer-events: none;
+}
+.waiting-sent-tag {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 @media (max-width: 1099px) {
   .standing-grid {
     grid-template-columns: minmax(0, 1fr);
