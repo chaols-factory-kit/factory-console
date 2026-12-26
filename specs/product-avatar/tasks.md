@@ -16,8 +16,8 @@
   - _Boundary: 算樣式與共用頭像元件_
   - 驗證：沒有可操作的畫面
 
-- [ ] 2. 電腦版接上
-- [ ] 2.1 `RepoChip` 換成 `ProductAvatar`
+- [x] 2. 電腦版接上
+- [x] 2.1 `RepoChip` 換成 `ProductAvatar`
   - `src/web/nav/RepoChip.tsx`：右上角按鈕內容換成 `ProductAvatar`（36px、外圈 2.5px、縫 1.5px、字 13px）；選單頭像換成 40px、字 14px。紅點優先的判斷、選單、`onOpenChange`、停用灰圓都不動
   - `src/web/styles.css`：拿掉右上角按鈕舊的圓框與 hover 灰底
   - 補 `src/web/nav/RepoChip.test.tsx`

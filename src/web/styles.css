@@ -38,16 +38,11 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--mantine-color-default-border);
-  background: var(--mantine-color-body);
+  border: 0;
+  background: none;
   color: var(--mantine-color-text);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
-}
-.repo-chip-button:hover {
-  background: var(--mantine-color-default-hover);
 }
 .repo-chip-button:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
@@ -58,23 +53,9 @@
   background: var(--age-gray-bg);
   cursor: default;
 }
-.repo-chip-name {
-  white-space: nowrap;
-}
-/* 沒憑證的紅點：壓在圓鈕右上角。 */
+/* 紅點、藍點：外觀與位置來自 .product-avatar-dot，壓在圓鈕右上角；兩者不同時畫。 */
 .repo-chip-dot {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--mantine-color-body);
-  border-radius: 50%;
-  background: var(--mantine-color-red-filled);
-}
-/* 新版本的藍點：和紅點同一個位置，兩者不同時畫。 */
-.repo-chip-dot-new {
-  background: var(--mantine-color-blue-filled);
 }
 /* 產品頭像：三層（外圈、縫、本體）都在容器之內。亮暗同一組顏色，只有縫跟背景走。 */
 .product-avatar {
@@ -167,14 +148,8 @@
 .repo-popover-avatar {
   display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--mantine-color-default-border);
-  font-size: 14px;
-  font-weight: 600;
 }
 .repo-popover-id {
   flex: 1;
