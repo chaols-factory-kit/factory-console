@@ -50,9 +50,9 @@ async function show(state: LoadState, props: { compact?: boolean; title?: string
 }
 
 describe("initialLoad 帶 keys", () => {
-  it("不帶 keys 是首頁那七項", () => {
+  it("不帶 keys 是首頁那八項", () => {
     expect(initialLoad(5).lines.map((l) => l.key)).toEqual(LOAD_KEYS);
-    expect(initialLoad(5).lines).toHaveLength(7);
+    expect(initialLoad(5).lines).toHaveLength(8);
   });
   it("帶兩項時 lines 恰為那兩行", () => {
     expect(initialLoad(5, ["gates", "factory"]).lines.map((l) => l.key)).toEqual(["gates", "factory"]);

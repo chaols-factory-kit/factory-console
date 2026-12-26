@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import type { Console, LoadEvent, LoadKey, Task } from "../../shared/model.ts";
 import { toRelationsState, type RelationsState } from "../relations/useRelations.ts";
 
-// 七行，順序照 specs/console-loading/design.md 6.1。
-export const LOAD_KEYS: LoadKey[] = ["console", "tasks", "pulls", "specs", "traces", "timeline", "relations"];
+// 八行，順序照 specs/load-queue-late/design.md B。
+export const LOAD_KEYS: LoadKey[] = ["console", "tasks", "pulls", "timeline", "queue", "specs", "traces", "relations"];
 
-// 擋住進入的四類。其餘三類（specs、traces、relations）進去之後再讀。見 specs/console-loading-lazy/design.md 6.1。
+// 擋住進入的四類。其餘四類（queue、specs、traces、relations）進去之後再讀。見 specs/console-loading-lazy/design.md 6.1。
 export const BLOCKING: Set<LoadKey> = new Set<LoadKey>(["console", "tasks", "pulls", "timeline"]);
 
 export interface LoadLine {
@@ -58,6 +58,13 @@ function failLines(s: LoadState, pick: (l: LoadLine) => boolean, reason: string,
   };
 }
 
+// 合併佇列不會再回來了：手上清單的「還沒讀到」改成讀不到。不改的話，沒有重讀的手機頁會一直鎖著。
+function giveUpQueue(s: LoadState, reason: string): LoadState {
+  if (s.ready === null || !s.ready.tasks.some((t) => t.queue_check?.status === "pending")) return s;
+  const tasks = s.ready.tasks.map((t): Task => (t.queue_check?.status === "pending" ? { ...t, queue_check: { status: "unreadable", reason } } : t));
+  return { ...s, ready: { ...s.ready, tasks } };
+}
+
 export function reduceLoad(s: LoadState, a: LoadAction, at: number): LoadState {
   switch (a.type) {
     case "run":
@@ -77,6 +84,8 @@ export function reduceLoad(s: LoadState, a: LoadAction, at: number): LoadState {
     }
     case "fail": {
       const next = failLines(s, (l) => l.key === a.key, a.reason, at);
+      // ready 之後任務清單組不出來：不會有下一份清單帶佇列的結果了。
+      if (a.key === "tasks") return giveUpQueue(next, a.reason);
       return a.key === "relations" && s.relations.phase === "loading"
         ? { ...next, relations: { phase: "failed", reason: a.reason } }
         : next;
@@ -90,13 +99,16 @@ export function reduceLoad(s: LoadState, a: LoadAction, at: number): LoadState {
     case "http-fail":
       return failLines(s, (l) => l.key === (s.lines.find((x) => x.state !== "done")?.key ?? "console"), a.reason, at);
     case "broken": {
+      // 進去之後才斷：還沒讀完的不擋類（合併佇列、規格檔案、動作紀錄、關係）標失敗，不停下來。
+      // 只動還沒結束的行，已經失敗的原因不會被蓋掉。
+      if (s.ready !== null) {
+        const queue = s.lines.find((l) => l.key === "queue")?.state;
+        const next = failLines(s, (l) => l.state !== "done" && l.state !== "fail" && !BLOCKING.has(l.key), a.reason, at);
+        const withQueue = queue === "wait" || queue === "run" ? giveUpQueue(next, a.reason) : next;
+        return s.relations.phase === "loading" ? { ...withQueue, relations: { phase: "failed", reason: a.reason } } : withQueue;
+      }
       // 已經有一行失敗（server 送了 fail 再關串流）：原因已經在那一行，不再蓋掉。
       if (s.failed) return s;
-      // 進去之後才斷：還沒讀完的不擋類（規格檔案、動作紀錄、關係）標失敗，不停下來。
-      if (s.ready !== null) {
-        const next = failLines(s, (l) => l.state !== "done" && l.state !== "fail" && !BLOCKING.has(l.key), a.reason, at);
-        return s.relations.phase === "loading" ? { ...next, relations: { phase: "failed", reason: a.reason } } : next;
-      }
       const running = s.lines.filter((l) => l.state === "run");
       if (running.some((l) => BLOCKING.has(l.key))) return failLines(s, (l) => l.state === "run", a.reason, at);
       // 在讀的都是不擋類（或沒有在讀的）：擋住進入的第一個沒讀完的也標失敗，不然畫面不知道停在哪。
@@ -126,6 +138,11 @@ export function loadUrl(search: string): string {
   // seed-decision 只放行 last、only-wont-do（specs/next-decision/design.md F）。與 server 的 SEED_DECISION_MODES 同一組。
   const decision = params.get("seed-decision");
   if (decision === "last" || decision === "only-wont-do") parts.push(`seed-decision=${decision}`);
+  // seed-load-slow、seed-queue-slow 只放行整數，上限由 server 收。
+  for (const name of ["seed-load-slow", "seed-queue-slow"]) {
+    const ms = params.get(name);
+    if (ms !== null && /^\d+$/.test(ms)) parts.push(`${name}=${ms}`);
+  }
   return parts.length === 0 ? "/api/load" : `/api/load?${parts.join("&")}`;
 }
 

@@ -73,12 +73,12 @@ describe("Details", () => {
     expect(rows(host)).toHaveLength(0);
   });
 
-  it("二，點一下變 true、七行都在、分兩組、後三行有「不擋進入」", async () => {
+  it("二，點一下變 true、八行都在、分兩組、後四行有「不擋進入」", async () => {
     const host = await show(initialLoad(0));
     await click(toggle(host));
     expect(toggle(host).getAttribute("aria-expanded")).toBe("true");
     const all = rows(host);
-    expect(all.map((r) => r.dataset.key)).toEqual(["console", "tasks", "pulls", "timeline", "specs", "traces", "relations"]);
+    expect(all.map((r) => r.dataset.key)).toEqual(["console", "tasks", "pulls", "timeline", "queue", "specs", "traces", "relations"]);
     const groups = [...host.querySelectorAll<HTMLElement>("[data-group]")];
     expect(groups.map((g) => g.dataset.group)).toEqual(["blocking", "later"]);
     expect(groups[0]!.textContent).toContain("擋住進入");
@@ -87,7 +87,7 @@ describe("Details", () => {
       "console", "tasks", "pulls", "timeline",
     ]);
     for (const r of all) {
-      const later = ["specs", "traces", "relations"].includes(r.dataset.key!);
+      const later = ["queue", "specs", "traces", "relations"].includes(r.dataset.key!);
       expect(r.textContent?.includes("不擋進入"), r.dataset.key).toBe(later);
     }
   });
@@ -122,15 +122,15 @@ describe("Details", () => {
     expect(css).toMatch(/\.details-toggle \.chev\[data-open="true"\]\s*\{\s*transform: rotate\(90deg\)/);
   });
 
-  it("三，收起來那一行寫「詳細　3／7」，0 項寫「0／7」", async () => {
-    expect(toggle(await show(initialLoad(0))).textContent).toBe("詳細　0／7");
+  it("三，收起來那一行寫「詳細　3／8」，0 項寫「0／8」", async () => {
+    expect(toggle(await show(initialLoad(0))).textContent).toBe("詳細　0／8");
     document.body.innerHTML = "";
     const s = apply([
       { type: "done", key: "console", total: null },
       { type: "done", key: "tasks", total: 1 },
       { type: "done", key: "specs", total: 2 },
     ]);
-    expect(toggle(await show(s)).textContent).toBe("詳細　3／7");
+    expect(toggle(await show(s)).textContent).toBe("詳細　3／8");
   });
 
   it("四，擋住進入的一類 fail：沒點就是展開、原因原文、再點一下收起", async () => {
