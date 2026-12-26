@@ -7,6 +7,7 @@ import { beginDecision, clearSentDecisions, reconcile, settleDecision, signature
 import { Providers } from "../Providers.tsx";
 import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { StatusRow } from "./StatusRow.tsx";
 import { WaitingList } from "./WaitingList.tsx";
 
 const NOW = "2026-01-10T12:00:00Z";
@@ -71,14 +72,21 @@ const wrap = (node: ReactNode): ReactNode => (
   </Providers>
 );
 
-async function mount(tasks: Task[]): Promise<{ host: HTMLElement; set: (t: Task[]) => Promise<void> }> {
+async function mount(tasks: Task[], withStatus = false): Promise<{ host: HTMLElement; set: (t: Task[]) => Promise<void> }> {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
   const set = async (t: Task[]): Promise<void> => {
     await act(async () => {
-      root.render(wrap(<WaitingList tasks={t} now={NOW} />));
+      root.render(
+        wrap(
+          <>
+            {withStatus ? <StatusRow tasks={t} now={NOW} gaps={[]} /> : null}
+            <WaitingList tasks={t} now={NOW} />
+          </>,
+        ),
+      );
     });
   };
   await set(tasks);
@@ -106,14 +114,24 @@ describe("首頁灰卡", () => {
     expect(host.querySelectorAll("a.waiting-card").length).toBe(4);
   });
 
-  it("成功後在讀回新資料之前還是灰的，不閃回；讀回後清掉", async () => {
+  it("成功那一刻灰卡就消失，讀回新資料前後都不閃回", async () => {
     const { host, set } = await mount(five);
     await act(async () => {
       beginDecision(1, signatureOf(five[0]));
+    });
+    await act(async () => {
       settleDecision(1, true);
     });
-    expect(host.querySelectorAll(".waiting-card-sent").length).toBe(1);
+    expect(nos(host)).toEqual([2, 3, 4, 5]);
+    expect(host.querySelector(".waiting-card-sent")).toBeNull();
     expect(count(host)).toBe("4");
+    expect(host.textContent).toContain("4 筆");
+    // 讀回來的還是舊資料：照樣不出現。
+    await act(async () => {
+      reconcile([...five]);
+    });
+    await set([...five]);
+    expect(nos(host)).toEqual([2, 3, 4, 5]);
     const rest = five.slice(1);
     await act(async () => {
       reconcile(rest);
@@ -135,6 +153,26 @@ describe("首頁灰卡", () => {
     expect(count(host)).toBe("5");
     expect(host.querySelector(".waiting-card-sent")).toBeNull();
     expect(host.querySelectorAll("a.waiting-card").length).toBe(5);
+  });
+
+  it("上方狀態卡的筆數跟列表一起少；失敗後兩處都加回來", async () => {
+    const { host } = await mount(five, true);
+    const card = (attr: string): string => host.querySelector(`[data-cell="waiting"] [${attr}]`)!.textContent ?? "";
+    expect([card("data-count"), card("data-owner"), count(host)]).toEqual(["5", "5", "5"]);
+    await act(async () => {
+      beginDecision(1, signatureOf(five[0]));
+    });
+    expect([card("data-count"), card("data-owner"), count(host)]).toEqual(["4", "4", "4"]);
+    expect(host.querySelector('[data-cell="waiting"]')!.textContent).not.toContain("#1任務 1");
+    await act(async () => {
+      settleDecision(1, false);
+    });
+    expect([card("data-count"), card("data-owner"), count(host)]).toEqual(["5", "5", "5"]);
+    await act(async () => {
+      beginDecision(1, signatureOf(five[0]));
+      settleDecision(1, true);
+    });
+    expect([card("data-count"), card("data-owner"), count(host)]).toEqual(["4", "4", "4"]);
   });
 
   it("判定不做成功：帶 fac-wont-do 的換成「確認不做，關掉任務」那張卡，不灰", async () => {

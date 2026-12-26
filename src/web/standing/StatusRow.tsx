@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
+import { useSentDecisions } from "../actions/sentDecision.ts";
 import type { LoadGap } from "../load/gaps.ts";
 import type { PollStamp } from "../poll/stamps.ts";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
@@ -25,7 +26,8 @@ export function StatusRow({
 }): ReactNode {
   const runs = useStationRuns(pollAt);
   const handling = useHandlingCtx(tasks);
-  const cards = computeCards(tasks, now, runs, relations, handling);
+  const sent = useSentDecisions();
+  const cards = computeCards(tasks, now, runs, relations, handling, sent);
   const lessSpecs = gaps.some((g) => g.key === "specs");
   return (
     <section id="waiting" aria-label="待決定" className="map-stats">

@@ -9,7 +9,7 @@ import { BAR } from "../map/MapCard.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { taskHandling } from "../../shared/handling.ts";
 import { useSentDecisions } from "../actions/sentDecision.ts";
-import { groupWaiting, isSentCard, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { groupWaiting, isClearedCard, isSentCard, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
 import { UiTag } from "../state/UiTag.tsx";
 import { waitingTasks } from "../map/PipelineMap.tsx";
@@ -36,9 +36,11 @@ export function WaitingList({
   const ctx = useHandlingCtx(tasks);
   const list = waitingTasks(tasks);
   const sent = useSentDecisions();
-  const groups = groupWaiting(list, ctx, sent);
   const muted = (t: Task): boolean => taskHandling(t, ctx) === "owner" && isSentCard(t, sent);
-  const shownCount = list.filter((t) => !muted(t)).length;
+  // 送出成功的整張拿掉，不等讀回新資料。
+  const visible = list.filter((t) => !(muted(t) && isClearedCard(t, sent)));
+  const groups = groupWaiting(visible, ctx, sent);
+  const shownCount = visible.filter((t) => !muted(t)).length;
   const sub = useSubtaskContext();
   const card = (t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
     const place = t.place!;
@@ -94,8 +96,8 @@ export function WaitingList({
     <section aria-label="待決定" className="waiting-col">
       <div className="waiting-scroll">
       <Heading title="待決定任務" sub={`${shownCount} 筆`} help="待決定任務" />
-      {list.length === 0 ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
-      {list.length === 0 ? null : <HandlingTabs groups={groups} label="待決定" render={card} muted={muted} />}
+      {visible.length === 0 ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
+      {visible.length === 0 ? null :<HandlingTabs groups={groups} label="待決定" render={card} muted={muted} />}
       </div>
     </section>
   );
