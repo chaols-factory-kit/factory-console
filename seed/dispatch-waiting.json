@@ -20,6 +20,7 @@
     { "number": 9200, "label": "fac-ready", "code": "worker-failed", "human": false, "reason": "工人失敗，沒有留下 PR 更新", "at": "2026-12-04T11:50:00Z" },
     { "number": 9201, "label": "fac-ready", "code": "worker-stopped", "human": false, "reason": "工人停下來了，沒有寫問題，標籤沒有換", "at": "2026-12-04T11:50:00Z" },
     { "number": 9202, "label": "fac-ready", "code": "advanced-stuck", "human": false, "reason": "派工記成這一輪往前了，標籤卻沒變", "at": "2026-12-04T11:50:00Z" },
-    { "number": 9204, "label": "fac-ready", "code": "slots-full", "human": false, "reason": "工人都在忙，等有空的位子", "at": "2026-12-04T11:50:00Z" }
+    { "number": 9204, "label": "fac-ready", "code": "slots-full", "human": false, "reason": "工人都在忙，等有空的位子", "at": "2026-12-04T11:50:00Z" },
+    { "number": 9841, "label": "fac-evidence", "code": "worker-failed", "human": false, "reason": "上線站的工人失敗", "at": "2026-12-04T11:50:00Z" }
   ]
 }

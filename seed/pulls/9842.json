@@ -1,0 +1,18 @@
+{
+  "number": 9842,
+  "title": "範例：合併之後依序走四段",
+  "body": "對應任務 #9840",
+  "branch": "task/9840",
+  "state": "open",
+  "head_sha": "a1b2c3d000000000000000000000000000009840",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 證據 — a1b2c3d\n\n匯出按鈕點了會下載檔案，兩次操作結果一致。",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

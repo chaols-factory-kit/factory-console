@@ -1,0 +1,10 @@
+{
+  "issues": [
+    {
+      "number": 9840,
+      "merged_at": "2026-12-04T11:55:00Z",
+      "closed_at": "2026-12-04T11:59:00Z",
+      "timeline_add": [{ "type": "closed", "at": "2026-12-04T11:59:00Z", "actor": "seed-owner" }]
+    }
+  ]
+}
