@@ -142,6 +142,68 @@ describe("GET /api/notify-watch", () => {
     expect(((await stale.json()) as NotifyWatchResponse).tasks.length).toBe(2);
   });
 
+  it("開著的 PR 清單讀失敗、沒有舊的：回 502，內文不含路徑", async () => {
+    const reader = {
+      ...countingReader({}),
+      listOpenPullsLight: async (): Promise<PullInfo[]> => {
+        throw new Error("ENOENT /home/secret/dir/pulls.json");
+      },
+    } as ReadSource;
+    const res = await get(make(reader, { ms: T }, "github"), "/api/notify-watch");
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("/home/secret");
+  });
+
+  it("時間線讀失敗、沒有舊的：回 502，內文不含路徑", async () => {
+    const reader = {
+      ...countingReader({}),
+      getTimeline: async (): Promise<TimelineEvent[]> => {
+        throw new Error("ENOENT /home/secret/dir/timeline.json");
+      },
+    } as ReadSource;
+    const res = await get(make(reader, { ms: T }, "github"), "/api/notify-watch");
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("/home/secret");
+  });
+
+  it("讀取丟的不是 Error（字串）：回 502", async () => {
+    const reader = {
+      ...countingReader({}),
+      listOpenTasks: async (): Promise<IssueRef[]> => {
+        throw "boom /home/secret/x";
+      },
+    } as ReadSource;
+    const res = await get(make(reader, { ms: T }, "github"), "/api/notify-watch");
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("/home/secret");
+  });
+
+  it("時間線讀失敗、暫存有舊的且已過期：回 200 與舊的那一份", async () => {
+    const fail = { on: false };
+    const base = countingReader({});
+    const reader = {
+      ...base,
+      getTimeline: async (n: number): Promise<TimelineEvent[]> => {
+        if (fail.on) throw new Error("timeline down");
+        return base.getTimeline(n);
+      },
+    } as ReadSource;
+    const clock = { ms: T };
+    const app = make(reader, clock, "github");
+    expect((await watch(app)).tasks.length).toBe(2);
+    fail.on = true;
+    clock.ms += 20_000;
+    const stale = await get(app, "/api/notify-watch");
+    expect(stale.status).toBe(200);
+    expect(((await stale.json()) as NotifyWatchResponse).tasks.length).toBe(2);
+  });
+
+  it("seed 模式帶讓模擬失敗的參數：回 200，不是 502", async () => {
+    const app = make(createSeedSource(seedDir), { ms: Date.parse(SEED_NOW) });
+    const res = await get(app, "/api/notify-watch?step=1&seed-script=fail");
+    expect(res.status).toBe(200);
+  });
+
   it("/api/poll 讀完餵暫存：10 秒內打 /api/notify-watch 沒有新增讀取", async () => {
     const counts: Record<string, number> = {};
     const clock = { ms: T };
