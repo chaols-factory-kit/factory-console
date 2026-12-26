@@ -2,15 +2,15 @@
 
 順序：B1 與 B3 可以並行。B2 等 B1 與 B3（B2 要錄的情境與初始資料在 B3）。
 
-- [ ] 1. B1 來源與 Text 退而求其次
-- [ ] 1.1 新增來源與最新 PR 的算法
+- [x] 1. B1 來源與 Text 退而求其次
+- [x] 1.1 新增來源與最新 PR 的算法
   - 新增 `src/web/article-lightbox/pullSource.tsx`：`latestPullNumber`、`ArticlePullSource`（`pulls` 版與 `issue` 版）、`useArticlePull`、`TaskPullsProvider`
   - 最內層的來源蓋過外層；`issue` 是 `null` 或查不到任務時值是 `undefined`
   - 提供的值是一個數字或 `undefined`，不是物件
   - 可觀察完成狀態：單元測試看得到：多個 PR 取編號最大的、開著與合併與關掉不影響、空的回 `undefined`；巢狀時內層蓋過外層；`issue` 對不到任務時是 `undefined`
   - _Requirements: 1.3, 2.5_
   - _Boundary: B1 來源與 Text 退而求其次_
-- [ ] 1.2 `Text` 沒收到 `pull` 時用來源
+- [x] 1.2 `Text` 沒收到 `pull` 時用來源
   - 改 `src/web/Text.tsx`：`pull` 沒傳才用 `useArticlePull()`；`rewriteEvidenceSrc` 不改
   - 實作站先查 `mergeSlim` 與 `Task.pulls`：精簡版沒帶 `pulls` 的話，那種任務退成「圖片未載入」，在 PR 內文寫明，不新增 API
   - 可觀察完成狀態：元件測試看得到：外層有來源、`Text` 不傳 `pull`，圖載成 `/api/pulls/N/evidence/…` 且有放大鈕；`Text` 傳了 `pull` 而外層來源是別的號碼，用傳的那個；來源沒有 PR 時顯示「圖片未載入」且沒有放大鈕；外部網址、`//`、`/` 開頭、含 `..`、反斜線都不載入；圖載入失敗是壞圖沒有放大鈕；點圖開光箱，兩張以上有切換與側欄；整個 `src/` 沒有新的外部請求位址
