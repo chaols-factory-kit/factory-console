@@ -1,0 +1,26 @@
+{
+  "feature_name": "product-avatar",
+  "issue": 2876,
+  "language": "zh-TW",
+  "created_at": "2026-12-26T00:00:00Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "updated_at": "2026-12-26T07:23:52Z",
+  "preapproved": {
+    "setting": "這一筆的模式標籤：PM。派工替廠主過的：design、tasks、review",
+    "at": "2026-12-26T07:22:32Z"
+  }
+}
