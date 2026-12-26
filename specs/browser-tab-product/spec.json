@@ -1,0 +1,22 @@
+{
+  "feature_name": "browser-tab-product",
+  "issue": 2877,
+  "language": "zh-TW",
+  "created_at": "2026-12-26T04:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-26T03:22:14Z"
+}
