@@ -38,7 +38,7 @@
 
 中位數拿同一站「其他輪」算：全部歷史，扣掉那一輪自己。只有這段期間的輪才會被挑出來。
 同一站（扣掉自己）少於 min_runs 輪不比。
-失敗是 fac.result 為 error 或 no-result。limit 不算：那是撞到用量上限，派工已經重派。
+失敗是 fac.result 為 error 或 no-result。limit 與 offline 不算：那是撞到用量上限或斷網，派工已經重派。
 
 用法：.factory/trace-stats.py [--since <YYYY-MM-DD、ISO 8601 或 run 編號 YYYYMMDD-HHMMSS>]
 不給 --since 就是過去七天。
