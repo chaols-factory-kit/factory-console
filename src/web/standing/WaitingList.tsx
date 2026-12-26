@@ -65,27 +65,28 @@ export function WaitingList({
           <span className="waiting-box">{place.box}</span>
           <span className="task-no">#{t.number}</span>
           {view.of === null ? null : <OfParent of={view.of} link={false} />}
-          <AgeBadge now={now} since={place.since} />
+          {off ? <span className="waiting-sent-tag">已送出</span> : <AgeBadge now={now} since={place.since} />}
         </div>
         <div className="title-row">
           <p className="waiting-title" title={view.shown}>{view.shown}</p>
-          {off ? <span className="waiting-sent-tag">已送出</span> : null}
-          <UiTag task={t} />
+          {off ? null : <UiTag task={t} />}
         </div>
-        {handling === "parked" ? null : (
+        {off || handling === "parked" ? null : (
           <p className="waiting-what">
             <TaskHandlingNote task={t} handling={handling} />
           </p>
         )}
-        <div className="waiting-foot">
-          {rel === null ? (
-            <span className="waiting-rel" role="status" aria-label="讀取中">
-              <Skel shape="pill" w={72} h={12} />
-            </span>
-          ) : (
-            <span className="waiting-rel">{rel}</span>
-          )}
-        </div>
+        {off ? null : (
+          <div className="waiting-foot">
+            {rel === null ? (
+              <span className="waiting-rel" role="status" aria-label="讀取中">
+                <Skel shape="pill" w={72} h={12} />
+              </span>
+            ) : (
+              <span className="waiting-rel">{rel}</span>
+            )}
+          </div>
+        )}
       </Root>
     );
   };

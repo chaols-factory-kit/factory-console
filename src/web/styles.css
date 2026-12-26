@@ -3201,12 +3201,15 @@ a.waiting-card:focus-visible {
 div.waiting-card-sent {
   display: block;
   color: inherit;
-  opacity: 0.55;
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-7);
+  opacity: 0.8;
   filter: grayscale(1);
   cursor: default;
   pointer-events: none;
 }
 .waiting-sent-tag {
+  margin-left: auto;
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 700;
