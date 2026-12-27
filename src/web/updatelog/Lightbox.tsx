@@ -5,18 +5,20 @@ import type { EvidenceRef } from "../../shared/update-log.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, type TapPoint } from "./lightbox-gesture.ts";
 import { clampRect, type Rect, type Size, toNatural } from "../media-annotate/geometry.ts";
 import { createLongPress } from "../media-annotate/gesture.ts";
-import { MarkCard } from "../media-annotate/MarkCard.tsx";
+import { MarkCard, type SpanActions } from "../media-annotate/MarkCard.tsx";
 import { MarkLayer } from "../media-annotate/MarkLayer.tsx";
 import { MarkList } from "../media-annotate/MarkList.tsx";
 import { Timeline } from "../media-annotate/Timeline.tsx";
 import { useMarkCounts } from "../media-annotate/useMarkCounts.ts";
 import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
+import { useRangeRecording } from "../media-annotate/useRangeRecording.ts";
 import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
 import { AddMark, Close, MediaPause, MediaPlay, Next, Previous, StripCollapse, StripExpand, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useIsMobile } from "../useIsMobile.ts";
 import { Filmstrip, mmss, type Lengths } from "./Filmstrip.tsx";
 import { LbButton } from "./LbButton.tsx";
+import { LightboxHint } from "./LightboxHint.tsx";
 import css from "./Lightbox.module.css";
 import { lightboxSrc, type LightboxItem } from "./model.ts";
 import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
@@ -130,8 +132,9 @@ export function Lightbox({
   const an = annotate !== undefined && !failed.has(index) && !isDiagram;
   const isVideo = cur?.kind === "video";
   const imgSize = an && natural !== null && natural.i === index ? natural.size : null;
-  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo });
-  ctx.current = { an, size: imgSize, marks, video, isVideo };
+  const rec = useRangeRecording(an && isVideo ? video : null);
+  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo, rec });
+  ctx.current = { an, size: imgSize, marks, video, isVideo, rec };
   // 錄影：這一支的標註照開頭時間排；編號照這個順序
   const vmarks = useMemo(
     () => (isVideo ? [...marks.marks].filter((m) => m.t !== null).sort((a, b) => (a.t?.start ?? 0) - (b.t?.start ?? 0)) : []),
@@ -146,14 +149,52 @@ export function Lightbox({
     video.pause();
     video.currentTime = t;
   };
+  // 連續標註：正在標的那一則，列表與時間軸用記憶體裡的結尾
+  const liveId = rec.live?.id ?? null;
+  const tmarks = useMemo(
+    () => (rec.live === null ? vmarks : vmarks.map((m) => (m.id === rec.live?.id && m.t !== null ? { ...m, t: { start: m.t.start, end: rec.live.end } } : m))),
+    [vmarks, rec.live],
+  );
+  const lit = useMemo(() => (liveId === null ? vm.active : [...vm.active, liveId]), [vm.active, liveId]);
+  // 點列表、紅線、紅框：先停正在標的那一則再跳時間，不然結尾會變成別則的開頭
   const jump = (id: string): void => {
+    rec.finish();
     const m = vmarks.find((x) => x.id === id);
     if (m?.t) stopAt(m.t.start);
     marks.open(id);
   };
-  const jumpRef = useRef(jump);
-  jumpRef.current = jump;
-  const onJump = useCallback((id: string): void => jumpRef.current(id), []);
+  const resume = (id: string): void => {
+    const m = vmarks.find((x) => x.id === id);
+    if (m?.t) rec.start(id, m.t.start, (end) => marks.setSpan(id, end));
+  };
+  const unspan = (id: string): void => {
+    const m = vmarks.find((x) => x.id === id);
+    if (!m?.t) return;
+    marks.setSpan(id, m.t.start);
+    stopAt(m.t.start);
+  };
+  const done = (): void => {
+    rec.finish();
+    marks.cancel();
+  };
+  const drop = (id: string): void => {
+    rec.finish();
+    marks.remove(id);
+  };
+  // 傳給列表的函式固定不變，列表才不會跟著光箱重畫
+  const acts = useRef({ jump, resume, unspan, done, drop });
+  acts.current = { jump, resume, unspan, done, drop };
+  const fixed = useMemo(
+    () => ({
+      jump: (id: string): void => acts.current.jump(id),
+      resume: (id: string): void => acts.current.resume(id),
+      unspan: (id: string): void => acts.current.unspan(id),
+      done: (): void => acts.current.done(),
+      drop: (id: string): void => acts.current.drop(id),
+    }),
+    [],
+  );
+  const span = useMemo<SpanActions>(() => ({ liveId, onResume: fixed.resume, onStop: rec.finish, onUnspan: fixed.unspan }), [liveId, fixed, rec.finish]);
   const natPt = (pt: { x: number; y: number }): { x: number; y: number } | null => {
     const el = xfRef.current;
     const size = ctx.current.size;
@@ -164,11 +205,13 @@ export function Lightbox({
   const lp = useRef(
     createLongPress({
       onPress: (pt) => {
-        const { an: on, size, marks: mk, video: v, isVideo: vid } = ctx.current;
+        const { an: on, size, marks: mk, video: v, isVideo: vid, rec: r } = ctx.current;
         const c = natPt(pt);
         if (!on || size === null || c === null || (vid && v === null)) return;
         const w = size.w * 0.2;
         const h = size.h * 0.2;
+        // 開框前先停正在標的那一則
+        r.finish();
         // 錄影：先停住再取時間
         let t: { start: number; end: number } | null = null;
         if (vid && v !== null) {
@@ -236,6 +279,7 @@ export function Lightbox({
       if (!single) go(index + d);
     },
     video: isVideo && !failed.has(index) ? video : null,
+    stopRecording: rec.live !== null ? rec.finish : null,
   });
 
   useEffect(
@@ -355,13 +399,14 @@ export function Lightbox({
   const toggleOn = hasStrip && !narrow;
   const list = (
     <MarkList
-      marks={vmarks}
-      active={vm.active}
+      marks={tmarks}
+      active={lit}
       card={marks.card}
-      onJump={onJump}
-      onCancel={marks.cancel}
+      onJump={fixed.jump}
+      onCancel={fixed.done}
       onEditNote={marks.editNote}
-      onRemove={marks.remove}
+      onRemove={fixed.drop}
+      span={span}
     />
   );
 
@@ -473,7 +518,7 @@ export function Lightbox({
                   size={imgSize}
                   isPressed={lp.fired}
                   hot={markHot}
-                  onOpen={marks.open}
+                  onOpen={isVideo ? fixed.jump : marks.open}
                   onSetRect={marks.setRect}
                 />
               ) : null}
@@ -500,6 +545,7 @@ export function Lightbox({
                   let t: { start: number; end: number } | null = null;
                   if (isVideo) {
                     if (video === null) return;
+                    rec.finish();
                     video.pause();
                     t = { start: video.currentTime, end: video.currentTime };
                   }
@@ -514,15 +560,11 @@ export function Lightbox({
           <div className="ul-foot">
             <div className="ul-vm">
               <Timeline
-                marks={vmarks}
+                marks={tmarks}
                 duration={vm.duration}
                 pending={marks.card !== null && marks.card.mode === "new" ? marks.card.t : null}
                 openId={cardId}
-                onOpen={onJump}
-                onEnd={(end) => {
-                  marks.setEnd(end);
-                  if (video !== null) video.currentTime = end;
-                }}
+                onOpen={fixed.jump}
               />
               {marks.card !== null && marks.card.mode === "new" ? (
                 <MarkCard inline card={marks.card} marks={vmarks} onNote={marks.setNote} onCommit={marks.commit} onCancel={marks.cancel} onEditNote={marks.editNote} onRemove={marks.remove} />
@@ -532,6 +574,7 @@ export function Lightbox({
           </div>
         ) : null}
       </div>
+      {liveId !== null ? <LightboxHint text={mobile ? "標註中，按暫停就停在這裡" : "標註中，按空白鍵就停在這裡"} /> : null}
       {hasStrip && (narrow || stripOpen) ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
       {vidOn && !narrow && vmarks.length > 0 ? (
         <aside className={`ul-mside ${css.marks}`} aria-label="標註列表">

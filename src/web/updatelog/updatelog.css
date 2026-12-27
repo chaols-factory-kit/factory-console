@@ -694,23 +694,15 @@ button.ul-thumb:hover {
 .ul-tl-m.on {
   outline: 2px solid #fff;
 }
+/* 還沒加上的那一則：一個點 */
 .ul-tl-p {
   position: absolute;
   top: 4px;
+  width: 10px;
   height: 10px;
+  margin-left: -5px;
   background: rgba(224, 49, 49, 0.5);
-}
-.ul-tl-dot {
-  position: absolute;
-  top: 2px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  background: #fff;
-  border: 2px solid #e03131;
   border-radius: 50%;
-  touch-action: none;
-  cursor: ew-resize;
 }
 .ul-mlist {
   list-style: none;
