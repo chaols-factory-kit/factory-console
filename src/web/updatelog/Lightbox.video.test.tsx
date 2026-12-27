@@ -89,7 +89,7 @@ async function mount(annotate: boolean): Promise<void> {
 const dlg = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const q = (s: string): HTMLElement | null => dlg().querySelector<HTMLElement>(s);
 const qa = (s: string): HTMLElement[] => [...dlg().querySelectorAll<HTMLElement>(s)];
-const btn = (name: string): HTMLElement | undefined => qa("button").find((b) => b.textContent === name);
+const btn = (name: string): HTMLElement | undefined => qa("button").find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
 
 async function ptr(target: Element, type: string, id: number, x: number, y: number): Promise<void> {
   const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
@@ -266,7 +266,7 @@ describe("手指拖播放列", () => {
   };
   // 播放列寬 400、影片長 100：x=200 是 50 秒
   const bar = (): HTMLElement => {
-    const el = q(".ul-seek .mantine-Slider-trackContainer")!;
+    const el = q('[data-lb="seek"] .mantine-Slider-trackContainer')!;
     el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 20, right: 400, bottom: 20, x: 0, y: 0, toJSON: () => ({}) });
     return el;
   };

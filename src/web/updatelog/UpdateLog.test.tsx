@@ -596,8 +596,8 @@ describe("燈箱", () => {
     await open(2);
     const d = dlg()!;
     expect(d.querySelector(".ul-xf video")).not.toBeNull();
-    expect(d.querySelector(".ul-vc")).not.toBeNull();
-    expect(d.querySelector(".ul-xf")!.contains(d.querySelector(".ul-vc"))).toBe(false);
+    expect(d.querySelector('[aria-label="播放列"]')).not.toBeNull();
+    expect(d.querySelector(".ul-xf")!.contains(d.querySelector('[aria-label="播放列"]'))).toBe(false);
   });
 
   it("縮放到上限與下限就停；切換時重置", async () => {

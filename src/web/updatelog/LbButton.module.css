@@ -1,0 +1,40 @@
+/* 光箱的圖示按鈕。照 docs/design/lightbox-rework/mock.html 的 .ib。 */
+.wrap {
+  --lb-size: 38px;
+  display: inline-flex;
+  flex: none;
+}
+/* 兩個 class：蓋得過 updatelog.css 的 .ul-lb button */
+.wrap > .btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--lb-size);
+  height: var(--lb-size);
+  border-radius: 8px;
+  color: var(--mantine-color-gray-4);
+}
+.wrap > .btn:hover {
+  background: var(--mantine-color-dark-6);
+  color: var(--mantine-color-white);
+}
+.wrap > .btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mantine-color-violet-9) 55%, transparent);
+  color: var(--mantine-color-white);
+}
+/* 停用：滑鼠事件交給外層，提示才出得來 */
+.wrap > .btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+  pointer-events: none;
+}
+/* 換張：佔滿整欄 */
+.wrap.fill > .btn {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+@media (max-width: 640px) {
+  .wrap {
+    --lb-size: 44px;
+  }
+}
