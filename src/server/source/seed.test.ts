@@ -13,7 +13,8 @@ import { readSeedIssues, writeSeedIssues, writeSeedPulls } from "./seed-data.ts"
 import type { PullInfo } from "./types.ts";
 
 // 請求預算用：數 fs-cache 被要了幾次檔（讀檔與列目錄），包一層，行為不變。
-const fsCalls = vi.hoisted(() => ({ n: 0 }));
+// dirs 另外數列目錄：列一次目錄會逐檔 lstat，貴的是它。
+const fsCalls = vi.hoisted(() => ({ n: 0, dirs: 0 }));
 vi.mock("../local/fs-cache.ts", async (importOriginal) => {
   const real = await importOriginal<typeof import("../local/fs-cache.ts")>();
   const count =
@@ -22,12 +23,16 @@ vi.mock("../local/fs-cache.ts", async (importOriginal) => {
       fsCalls.n++;
       return fn(...a);
     };
+  const listDir = count(real.listDirCached);
   return {
     ...real,
     readTextCached: count(real.readTextCached),
     readBytesCached: count(real.readBytesCached),
     readJsonCached: count(real.readJsonCached),
-    listDirCached: count(real.listDirCached),
+    listDirCached: (...a: Parameters<typeof listDir>) => {
+      fsCalls.dirs++;
+      return listDir(...a);
+    },
   };
 });
 
@@ -273,6 +278,51 @@ describe("seed 來源：請求預算", () => {
     await src.listTasks();
     expect(fsCalls.n).toBeGreaterThan(0);
     expect(fsCalls.n).toBeLessThanOrEqual(total + 1);
+  });
+
+  // 用編號查一筆，只讀那一筆的檔。掃整個 issues/ 的話，讀全部任務的時間線就是任務數的平方（#3015）。
+  it.each(["getTimeline", "getRelations", "getTask"] as const)("%s 查一筆，只讀一個檔、不列目錄", async (method) => {
+    const found = readSeedIssues(SEED).find((i) => i.timeline.length > 0 && i.relations_fail !== true && i.hidden_until === undefined)!;
+    fsCalls.n = 0;
+    fsCalls.dirs = 0;
+    await src[method](found.number);
+    expect({ n: fsCalls.n, dirs: fsCalls.dirs }).toEqual({ n: 1, dirs: 0 });
+  });
+});
+
+describe("seed 來源：用編號查一筆", () => {
+  const base = { body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z" };
+  const event = { type: "labeled", label: "fac-ready", at: "2026-01-01T00:00:00Z", actor: "x" };
+  const make = () => {
+    const dir = mkdtempSync(join(tmpdir(), "seed-one-"));
+    writeSeedIssues(dir, [{ ...base, number: 7, title: "範例：原本的標題", timeline: [event] }]);
+    return { dir, file: join(dir, "issues", "7.json"), source: createSeedSource(dir) };
+  };
+
+  it("沒有那一筆：getTask 是 deleted，時間線與關係是空的", async () => {
+    const { source } = make();
+    for (const n of [8, -1, 7.5, Number.NaN]) {
+      expect(await source.getTask(n)).toEqual({ kind: "deleted" });
+      expect(await source.getTimeline(n)).toEqual([]);
+      expect(await source.getRelations(n)).toEqual({ sub_issues: [], blocked_by: [], mentioned_by: [] });
+    }
+  });
+
+  it("檔改了，下一次就讀到新的", async () => {
+    const { file, source } = make();
+    expect(await source.getTimeline(7)).toHaveLength(1);
+    writeFileSync(file, JSON.stringify({ ...base, number: 7, title: "範例：改過的標題", timeline: [event, event] }));
+    expect(await source.getTimeline(7)).toHaveLength(2);
+    const one = await source.getTask(7);
+    expect(one.kind === "found" && one.issue.title).toBe("範例：改過的標題");
+  });
+
+  it("檔裡的 number 跟檔名不一致、或不是合法的 JSON，丟錯並指出檔名", async () => {
+    const { file, source } = make();
+    writeFileSync(file, JSON.stringify({ ...base, number: 9, title: "範例：放錯", timeline: [] }));
+    await expect(source.getTask(7)).rejects.toThrow("7.json");
+    writeFileSync(file, "{壞掉");
+    await expect(source.getTimeline(7)).rejects.toThrow("7.json");
   });
 });
 
