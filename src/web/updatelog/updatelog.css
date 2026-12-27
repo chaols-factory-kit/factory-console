@@ -560,6 +560,8 @@ button.ul-thumb:hover {
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
 }
 .ul-view {
+  /* 手機版點影片的圖示（TapFlash）疊在這一格上 */
+  position: relative;
   overflow: hidden;
   touch-action: none;
   cursor: zoom-in;

@@ -191,7 +191,7 @@ describe("圖示按鈕", () => {
     phone = true;
     await mount([img("a.png")]);
     vi.useFakeTimers();
-    await hover(byName("放大")!);
+    await hover(byName("關閉")!);
     expect(tooltip()).toBeNull();
   });
 
@@ -234,16 +234,16 @@ describe("底部那一列", () => {
     expect(byName("加標註")).toBeNull();
   });
 
-  it("手機：播放按鈕與縮放按鈕照舊在，沒有加標註", async () => {
+  it("手機：只剩播放列與時間，沒有任何按鈕", async () => {
     phone = true;
     await mount([vid], { annotate: true });
-    expect(barItems()).toEqual(["播放（空白鍵）", "seek", "time", "縮小", "zoom", "放大"]);
+    expect(barItems()).toEqual(["seek", "time"]);
   });
 
-  it("手機：圖片也有這一列", async () => {
+  it("手機：圖片沒有這一列", async () => {
     phone = true;
     await mount([img("a.png")]);
-    expect(barItems()).toEqual(["縮小", "zoom", "放大"]);
+    expect(q("[data-lb='bar']")).toBeNull();
   });
 
   it("這一列在會縮放的容器與圖的外面；下面沒有第二條時間軸", async () => {

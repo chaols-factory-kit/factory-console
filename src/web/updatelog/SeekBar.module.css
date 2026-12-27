@@ -46,7 +46,7 @@
 .seek .mark[aria-current="true"] {
   outline: 2px solid var(--mantine-color-white);
 }
-/* 手機版光箱的播放鈕高 44px，軌道往上抬，跟它對齊 */
+/* 手機版光箱的時間那一行高 44px，軌道往上抬，跟它對齊 */
 :is([data-view="upright"], [data-view="wide"]) .seek {
   margin-bottom: 3px;
 }

@@ -1,0 +1,29 @@
+/* 照 docs/design/lightbox-rework/mock.html 的 #flash。疊在圖那一格上面，不吃手指。 */
+.flash {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 76px;
+  height: 76px;
+  padding: 0 14px;
+  font-size: 18px;
+  white-space: nowrap;
+  color: var(--mantine-color-white);
+  background: color-mix(in srgb, var(--mantine-color-black) 72%, transparent);
+  border-radius: 38px;
+  pointer-events: none;
+}
+.flash[data-side="left"] {
+  left: 20%;
+}
+.flash[data-side="right"] {
+  left: 80%;
+}
+/* 原稿的圖示是實心的 */
+.flash svg {
+  fill: currentColor;
+}

@@ -3,7 +3,7 @@
 /** 左右位移達到它才算換張 */
 export const SWIPE_MIN_PX = 48;
 /** 兩次點擊的間隔上限 */
-export const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_MS = 260;
 /** 兩次點擊的距離上限 */
 export const DOUBLE_TAP_PX = 30;
 /** 按下到放開位移在它以內才算點擊 */

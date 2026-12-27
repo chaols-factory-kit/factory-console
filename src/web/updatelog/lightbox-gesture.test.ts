@@ -13,7 +13,7 @@ import {
 describe("常數", () => {
   it("起始值照設計", () => {
     expect(SWIPE_MIN_PX).toBe(48);
-    expect(DOUBLE_TAP_MS).toBe(300);
+    expect(DOUBLE_TAP_MS).toBe(260);
     expect(DOUBLE_TAP_PX).toBe(30);
     expect(TAP_MAX_PX).toBe(10);
     expect(DOUBLE_TAP_ZOOM).toBe(3);
@@ -61,11 +61,11 @@ describe("isDoubleTap", () => {
     expect(isDoubleTap(null, { x: 100, y: 100, t: 1100 })).toBe(false);
     expect(isDoubleTap(undefined, { x: 100, y: 100, t: 1100 })).toBe(false);
   });
-  it("剛好 300ms 且 30px 內為 true", () => {
-    expect(isDoubleTap(prev, { x: 130, y: 100, t: 1300 })).toBe(true);
+  it("剛好 260ms 且 30px 內為 true", () => {
+    expect(isDoubleTap(prev, { x: 130, y: 100, t: 1260 })).toBe(true);
   });
-  it("間隔超過 300ms 為 false", () => {
-    expect(isDoubleTap(prev, { x: 100, y: 100, t: 1301 })).toBe(false);
+  it("間隔超過 260ms 為 false", () => {
+    expect(isDoubleTap(prev, { x: 100, y: 100, t: 1261 })).toBe(false);
   });
   it("距離超過 30px 為 false", () => {
     expect(isDoubleTap(prev, { x: 131, y: 100, t: 1100 })).toBe(false);
