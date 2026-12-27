@@ -110,6 +110,28 @@ describe("露出 tasks（手機泡泡用）", () => {
   });
 });
 
+describe("合併佇列還沒定的任務", () => {
+  const pendingTask = (n: number): Task => ({ ...mk(n, "fac-evidence"), queue_check: { status: "pending" } }) as Task;
+
+  it("不算進數字，但記成看過：讀完回來不通知", async () => {
+    const set = await mount({ homeTasks: [pendingTask(1), mk(2, "fac-needs-spec")] });
+    expect(view.pendingCount).toBe(1);
+    expect(view.pendingByHandling).toEqual({ owner: 1, parked: 0, auto: 0 });
+    await set({ homeTasks: [mk(1, "fac-evidence"), mk(2, "fac-needs-spec")] });
+    expect(view.pendingCount).toBe(2);
+    expect(view.pendingByHandling).toEqual({ owner: 2, parked: 0, auto: 0 });
+    expect(sent).toHaveLength(0);
+    expect(view.toast).toBeNull();
+  });
+
+  it("進來之後才出現的沒定任務：當下不通知，之後也不通知", async () => {
+    const set = await mount({ homeTasks: [] });
+    await set({ homeTasks: [pendingTask(1)] });
+    await set({ homeTasks: [mk(1, "fac-evidence")] });
+    expect(sent).toHaveLength(0);
+  });
+});
+
 describe("首頁：用 usePoll 的輸出", () => {
   it("沒有任務時 pendingCount 是 0、batch 是空的", async () => {
     await mount({ homeTasks: [] });

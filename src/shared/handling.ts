@@ -106,7 +106,7 @@ const sinceOf = (t: Task): number => {
 
 const RANK: Record<Handling, number> = { owner: 0, parked: 1, auto: 2 };
 
-// 要介入、先放著、代處理三段；段內再等級高的在前，再等最久的在前（沒有 since 的最後），最後編號小的在前。
+// 要介入、先放著、代處理三段；段內合併佇列還沒定的排最後，再等級高的在前，再等最久的在前（沒有 since 的最後），最後編號小的在前。
 export function compareWaiting(ctx: HandlingCtx): (a: Task, b: Task) => number {
   const cache = new Map<number, Handling>();
   const of = (t: Task): Handling => {
@@ -121,6 +121,7 @@ export function compareWaiting(ctx: HandlingCtx): (a: Task, b: Task) => number {
     const ha = of(a);
     const hb = of(b);
     if (ha !== hb) return RANK[ha] - RANK[hb];
+    if (isQueueChecking(a) !== isQueueChecking(b)) return isQueueChecking(a) ? 1 : -1;
     const sev = compareSeverity(a.severity, b.severity);
     if (sev !== 0) return sev;
     const ta = sinceOf(a);
@@ -130,9 +131,10 @@ export function compareWaiting(ctx: HandlingCtx): (a: Task, b: Task) => number {
   };
 }
 
+// 合併佇列還沒定的不算：它可能已經在合併。
 export function countByHandling(tasks: Task[], ctx: HandlingCtx): { owner: number; parked: number; auto: number } {
   const out = { owner: 0, parked: 0, auto: 0 };
-  for (const t of tasks) out[taskHandling(t, ctx)] += 1;
+  for (const t of tasks) if (!isQueueChecking(t)) out[taskHandling(t, ctx)] += 1;
   return out;
 }
 

@@ -7,10 +7,11 @@ import { CardBoxIcon } from "../icons/index.ts";
 import { SEVERITY } from "../../shared/severity.ts";
 import { BAR } from "../map/MapCard.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
-import { taskHandling } from "../../shared/handling.ts";
+import { isQueueChecking, taskHandling } from "../../shared/handling.ts";
 import { useSentDecisions } from "../actions/sentDecision.ts";
 import { groupWaiting, isClearedCard, isSentCard, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
+import { CHECKING_CARD, QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { UiTag } from "../state/UiTag.tsx";
 import { waitingTasks } from "../map/PipelineMap.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
@@ -40,7 +41,9 @@ export function WaitingList({
   // 送出成功的整張拿掉，不等讀回新資料。
   const visible = list.filter((t) => !(muted(t) && isClearedCard(t, sent)));
   const groups = groupWaiting(visible, ctx, sent);
-  const shownCount = visible.filter((t) => !muted(t)).length;
+  // 畫得出來但不算進筆數：已送出的灰卡，與合併佇列還沒定的。
+  const uncounted = (t: Task): boolean => muted(t) || isQueueChecking(t);
+  const shownCount = visible.filter((t) => !uncounted(t)).length;
   const sub = useSubtaskContext();
   const card = (t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
     const place = t.place!;
@@ -49,6 +52,8 @@ export function WaitingList({
     const level = t.severity.level;
     const levelName = level === null ? "還沒分級" : SEVERITY[level].name;
     const off = handling === "owner" && isSentCard(t, sent);
+    // 合併佇列還沒定：標記取代「要廠主做什麼」那一句。
+    const checking = !off && isQueueChecking(t);
     const Root = off ? "div" : "a";
     const rootProps = off
       ? { "aria-disabled": true as const, "data-sent": "" }
@@ -59,7 +64,7 @@ export function WaitingList({
         data-card=""
         {...rootProps}
         data-handling-of={handling}
-        className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}${off ? " waiting-card-sent" : ""}`}
+        className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}${off ? " waiting-card-sent" : ""}${checking ? ` ${CHECKING_CARD}` : ""}`}
         title={view.of === null ? levelName : `${levelName}\n${view.full}\n${ofNote(view.of)}`}
       >
         <div className="waiting-card-head">
@@ -73,7 +78,8 @@ export function WaitingList({
           <p className="waiting-title" title={view.shown}>{view.shown}</p>
           {off ? null : <UiTag task={t} />}
         </div>
-        {off || handling === "parked" ? null : (
+        {checking ? <QueueCheckChip /> : null}
+        {off || checking || handling === "parked" ? null : (
           <p className="waiting-what">
             <TaskHandlingNote task={t} handling={handling} />
           </p>
@@ -97,7 +103,7 @@ export function WaitingList({
       <div className="waiting-scroll">
       <Heading title="待決定任務" sub={`${shownCount} 筆`} help="待決定任務" />
       {visible.length === 0 ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
-      {visible.length === 0 ? null :<HandlingTabs groups={groups} label="待決定" render={card} muted={muted} />}
+      {visible.length === 0 ? null :<HandlingTabs groups={groups} label="待決定" render={card} muted={uncounted} />}
       </div>
     </section>
   );

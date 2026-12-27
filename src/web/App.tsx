@@ -40,7 +40,7 @@ import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx, usePlacedTasks, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
 import { DecisionQueueProvider, type DecisionQueueValue } from "./task/DecisionQueueContext.tsx";
-import { countByHandling } from "../shared/handling.ts";
+import { countByHandling, isQueueChecking } from "../shared/handling.ts";
 import { LiveAgeProvider } from "./nav/LiveAgeContext.tsx";
 import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
 import { MobilePageSkel } from "./mobile/MobilePageSkel.tsx";
@@ -348,6 +348,7 @@ function AppBody(): ReactNode {
     info: ready?.info ?? null,
     homeTasks: onHome ? (poll.tasks ?? ready?.tasks ?? null) : (ready?.tasks ?? null),
     handling,
+    queuePending,
   });
   // 手機泡泡的任務：會重讀的頁用 pageTasks（跟清單同一份），其他頁用背景讀取的 watch.tasks。
   // 都過 useQueuedLocal，送進佇列立刻反映。hook 不放在條件裡。
@@ -372,9 +373,10 @@ function AppBody(): ReactNode {
   );
   const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
-  // 待決定全部筆數（親自、待開工、自動決定）。null 不當 0，分頁列才不會在讀取中誤灰。
-  const waitingTotal = handlingCounts === null ? null : handlingCounts.owner + handlingCounts.parked + handlingCounts.auto;
-  // 打開手機版的第一個落點：有親自決定停在待決定頁，否則換到產線頁。只判一次。
+  // 待決定頁列出的全部筆數，含合併佇列還沒定的。null 不當 0，分頁列才不會在讀取中誤灰。
+  const waitingTotal = waitingQueue === null ? null : waitingQueue.length;
+  const anyQueueChecking = waitingQueue?.some(isQueueChecking) ?? false;
+  // 打開手機版的第一個落點：有親自決定或合併佇列還沒定的停在待決定頁，否則換到產線頁。只判一次。
   const landingDecided = useRef(false);
   useEffect(() => {
     if (landingDecided.current || !isMobile) return;
@@ -384,8 +386,8 @@ function AppBody(): ReactNode {
     }
     if (!tasksFailed && (pending === null || !relationsSettled)) return;
     landingDecided.current = true;
-    if (pending === null || pending === 0) window.location.replace("#/m/line");
-  }, [isMobile, rawRoute.page, tasksFailed, pending, relationsSettled]);
+    if (pending === null || (pending === 0 && !anyQueueChecking)) window.location.replace("#/m/line");
+  }, [isMobile, rawRoute.page, tasksFailed, pending, anyQueueChecking, relationsSettled]);
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；
   // 手機沒有 usePoll（lastOk 不動），跟 useGateWatch 自己讀成功的次數。電腦與手機外殼共用。
   const version = useVersion(ready !== null, `${poll.lastOk ?? ""}|${watch.reads}`);

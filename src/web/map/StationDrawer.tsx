@@ -1,6 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isQueueChecking } from "../../shared/handling.ts";
 import type { Box as MapBox, Task } from "../../shared/model.ts";
 import type { BlockView } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -8,6 +9,7 @@ import { BoxIcon, Close } from "../icons/index.ts";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
+import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
 import { cardState, isMerging } from "./cardState.ts";
 import { taskHref } from "./taskHref.ts";
@@ -47,6 +49,7 @@ export function StationCard({
           合併中
         </span>
       ) : null}
+      {isQueueChecking(task) ? <QueueCheckChip /> : null}
     </a>
   );
 }

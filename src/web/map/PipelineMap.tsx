@@ -2,7 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { type FamilyMark, familyOf } from "../../shared/family.ts";
 import type { Box, Relations, Task } from "../../shared/model.ts";
-import { taskHandling } from "../../shared/handling.ts";
+import { isQueueChecking, taskHandling } from "../../shared/handling.ts";
 import { compareSeverity } from "../../shared/severity.ts";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
@@ -194,7 +194,8 @@ function BoxView({
       </div>
     );
   }
-  const waits = tasks.filter((t) => t.place?.state === "waiting").length;
+  // 合併佇列還沒定的不叫廠主：它可能已經在合併。
+  const waits = tasks.filter((t) => t.place?.state === "waiting" && !isQueueChecking(t)).length;
   const runs = tasks.filter((t) => t.place?.state === "running").length;
   const tone = waits > 0 ? "has-waiting" : runs > 0 ? "has-running" : "idle";
   // 有等待中的任務，標題把待派工與等待中分開寫；沒有就照舊。不知道與還沒讀的兩邊都不算。
