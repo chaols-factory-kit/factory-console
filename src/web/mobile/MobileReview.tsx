@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 import type { GateSettings, PullRequest, Task } from "../../shared/model.ts";
 import { riskCell } from "../actions/Review.tsx";
 import { useSend } from "../actions/common.tsx";
+import { signatureOf } from "../actions/sentDecision.ts";
+import { NextBar } from "../task/NextBar.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
@@ -180,6 +182,8 @@ export function MobileReview({
   const [loaded] = useState(() => [...task.status_labels]);
   const stale = !sameSet(loaded, task.status_labels);
   const [reviewed, setReviewed] = useState(false);
+  // 按下去的是哪一處：下一筆那一條畫在那裡。
+  const [from, setFrom] = useState<"seen" | "back" | null>(null);
   const group = `m:review:${task.number}`;
   const refresh = useRefreshTask();
   const seenKey = `${task.number}:reviewed`;
@@ -188,7 +192,7 @@ export function MobileReview({
       setReviewed(true);
       return refresh(task.number);
     },
-    { task: task.number, actionKey: seenKey, label: "標記看過了", doneLabel: "已標記看過了", group },
+    { task: task.number, actionKey: seenKey, label: "標記看過了", doneLabel: "已標記看過了", group, decision: true, seenAt: signatureOf(task) },
   );
   const ann = useAnnotationSubmit(reviewScope(task.number), reviewDocs(task));
   const annBlock = approveBlock(ann.count, "看過了");
@@ -223,37 +227,40 @@ export function MobileReview({
           {parentGate === "loading" ? "讀取中" : "讀不到主任務的資料"}
         </p>
       ) : null}
-      {canMark ? (
-        reviewed ? (
-          <p role="status">已標記看過了。</p>
-        ) : (
-          <div className="m-review-reviewed">
-            <ActionButton
-              primary
-              label="看過了"
-              doneLabel="已標記看過了"
-              actionKey={seenKey}
-              state={seenSend.stateOf()}
-              disabled={notReady || annBlock !== null}
-              onClick={() => {
-                if (anyStale) {
-                  setSeenHint("畫面已過期，請重新整理");
-                  return;
-                }
-                setSeenHint(null);
-                void seenSend.send(`/api/tasks/${task.number}/reviewed`, { seen: loaded });
-              }}
-            />
-            {waitText !== null ? <p className="m-review-wait">{waitText}</p> : null}
-            {seenHint !== null ? <p role="alert">{seenHint}</p> : null}
-            {annBlock !== null ? <p role="status">{annBlock}</p> : null}
-          </div>
-        )
-      ) : null}
+      <NextBar task={task} flow show={from === "seen"}>
+        {canMark ? (
+          reviewed ? (
+            <p role="status">已標記看過了。</p>
+          ) : (
+            <div className="m-review-reviewed">
+              <ActionButton
+                primary
+                label="看過了"
+                doneLabel="已標記看過了"
+                actionKey={seenKey}
+                state={seenSend.stateOf()}
+                disabled={notReady || annBlock !== null}
+                onClick={() => {
+                  if (anyStale) {
+                    setSeenHint("畫面已過期，請重新整理");
+                    return;
+                  }
+                  setSeenHint(null);
+                  setFrom("seen");
+                  void seenSend.send(`/api/tasks/${task.number}/reviewed`, { seen: loaded });
+                }}
+              />
+              {waitText !== null ? <p className="m-review-wait">{waitText}</p> : null}
+              {seenHint !== null ? <p role="alert">{seenHint}</p> : null}
+              {annBlock !== null ? <p role="status">{annBlock}</p> : null}
+            </div>
+          )
+        ) : null}
+      </NextBar>
       {pulls.map((p) => (
         <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} accountUnknown={task.account_unknown === true} group={group} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
       ))}
-      <MobileStepBack task={task} group={group} />
+      <MobileStepBack task={task} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />
     </div>
   );
 }

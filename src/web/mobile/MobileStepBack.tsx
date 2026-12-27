@@ -2,7 +2,9 @@ import { Button, Textarea } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { useSend } from "../actions/common.tsx";
+import { signatureOf } from "../actions/sentDecision.ts";
 import { useStepBackBody } from "../actions/useStepBackBody.ts";
+import { NextBar } from "../task/NextBar.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { returnTargetOf } from "../actions/StepBack.tsx";
@@ -16,14 +18,19 @@ function whyNot(task: Task): string {
 
 // 收起的退回區。按退回先出確認，確定才送。成功不整頁重讀。
 // disabled：同一個畫面別處在送出時，從外面停用。group：同一頁的按鈕共用的鎖，沒給就只鎖自己。
+// onSend：送出前叫一次。showBar：下一筆那一條要不要畫在這一區（按下去的是這裡才畫）。
 export function MobileStepBack({
   task,
   disabled = false,
   group,
+  onSend,
+  showBar = true,
 }: {
   task: Task;
   disabled?: boolean;
   group?: string;
+  onSend?: () => void;
+  showBar?: boolean;
 }): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
@@ -42,6 +49,8 @@ export function MobileStepBack({
       label: "退回上一站",
       doneLabel: "已退回",
       group: group ?? `m:step-back:${task.number}`,
+      decision: true,
+      seenAt: signatureOf(task),
     },
   );
   const [drawing, setDrawing] = useState(false);
@@ -55,11 +64,13 @@ export function MobileStepBack({
       setDrawError(p.reason);
       return;
     }
+    onSend?.();
     await send(`/api/tasks/${task.number}/step-back`, p.data);
   };
   const state = stateOf();
 
   return (
+    <NextBar task={task} flow show={showBar}>
     <details className="m-step-back">
       <summary>退回</summary>
       {target === null ? (
@@ -104,5 +115,6 @@ export function MobileStepBack({
         </>
       )}
     </details>
+    </NextBar>
   );
 }

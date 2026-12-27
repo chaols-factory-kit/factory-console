@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import type { ParentGate } from "../task/parentGate.ts";
+import { NextBarOrphan } from "../task/NextBar.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileReview } from "./MobileReview.tsx";
 import { MobileVerify } from "./MobileVerify.tsx";
@@ -25,16 +26,7 @@ const BACK = (
   </a>
 );
 
-// 審查與驗證兩個手機畫面共用的外殼。先放空殼：之後的塊換掉裡面那一段。
-// 任務標題是別人寫的，一律當文字節點放。
-export function MobileGatePage({
-  kind,
-  tasks,
-  failure,
-  number,
-  repo = "",
-  parentGateOf = KNOWN_NONE,
-}: {
+interface MobileGatePageProps {
   kind: GateKind;
   tasks: Task[] | null;
   failure: string | null;
@@ -42,7 +34,21 @@ export function MobileGatePage({
   repo?: string;
   // 主任務讀到了沒。判「看過了」要不要出現時，沿用主任務的模式；還不知道就不畫。
   parentGateOf?: (task: Task) => ParentGate;
-}): ReactNode {
+}
+
+// 審查與驗證兩個手機畫面共用的外殼。
+// 成功之後這一筆可能已經不在關卡上（或任務關了），下一筆那一條照樣要在，所以放在最外面接手。
+export function MobileGatePage(props: MobileGatePageProps): ReactNode {
+  return (
+    <>
+      <GateBody {...props} />
+      {props.number === null ? null : <NextBarOrphan task={{ number: props.number }} />}
+    </>
+  );
+}
+
+// 任務標題是別人寫的，一律當文字節點放。
+function GateBody({ kind, tasks, failure, number, repo = "", parentGateOf = KNOWN_NONE }: MobileGatePageProps): ReactNode {
   const settings = useGateSettingsContext();
   const name = kind === "review" ? "審查" : "驗證";
   if (failure !== null) {
@@ -91,5 +97,6 @@ export function MobileGatePage({
       </section>
     );
   }
-  return <MobileVerify task={task} repo={repo} />;
+  // key：從這一頁按「決定下一筆」到另一筆的驗證頁，上一筆的狀態不帶過去。
+  return <MobileVerify key={task.number} task={task} repo={repo} />;
 }

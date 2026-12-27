@@ -14,6 +14,7 @@ import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
 import { TasksList } from "../docs/TasksList.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SpecBar } from "../task/stations/SpecBar.tsx";
+import { NextBarOrphan } from "../task/NextBar.tsx";
 import { RelationsNoticeContext, useRelationsNotice, type RelationsNotice } from "../relations/RelationsNoticeContext.ts";
 import { relationOf, useClosedRelations, type RelationsState } from "../relations/useRelations.ts";
 import { GATES, GATE_LABEL, approvableGate, gateStates, type Gate } from "../specs/ApprovalBar.tsx";
@@ -207,6 +208,9 @@ export function MobileSpec({
   const gate: Gate | null = approvableGate(feature);
   const doc = gate === null ? undefined : feature.files[`${gate}.md`];
 
+  // 送出之後重讀，核准列可能整個不畫了：下一筆那一條照樣要在，貼底。
+  const orphan = feature.issue === null ? null : <NextBarOrphan task={{ number: feature.issue }} flow={false} />;
+
   const head = (
     <header className="m-spec-head">
       <div className="heading-row">
@@ -234,6 +238,7 @@ export function MobileSpec({
         {top}
         {BACK}
         {head}
+        {orphan}
       </section>
     );
   }
@@ -246,6 +251,7 @@ export function MobileSpec({
         {head}
         {done ? <p role="status">成功：已送出</p> : null}
         <p>這一筆現在沒有要核准的</p>
+        {orphan}
       </section>
     );
   }
@@ -257,6 +263,7 @@ export function MobileSpec({
         {BACK}
         {head}
         <p role="alert">{gate}.md 讀不到，所以不顯示核准與退回</p>
+        {orphan}
       </section>
     );
   }
@@ -285,7 +292,8 @@ export function MobileSpec({
       <article className="m-doc" aria-label={`${tab}.md 全文`}>
         <SpecDocs feature={feature} narrow annotate tab={tab} onTab={setPicked} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
       </article>
-      {done ? null : <SpecBar feature={feature} viewing={tab} onView={setPicked} onDone={() => void onDone()} />}
+      {/* 走到這裡就是有一道要核准：同一筆馬上又有下一道時，核准列換成它自己的按鈕。 */}
+      <SpecBar feature={feature} viewing={tab} onView={setPicked} onDone={() => void onDone()} />
     </section>
   );
 }

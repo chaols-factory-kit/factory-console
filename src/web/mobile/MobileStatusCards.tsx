@@ -2,6 +2,7 @@ import { UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
+import { useSentDecisions } from "../actions/sentDecision.ts";
 import type { PollStamp } from "../poll/stamps.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
@@ -21,7 +22,9 @@ interface MobileStatusCardsProps {
 export function MobileStatusCards({ tasks, now, pollAt = null, relations = { phase: "loading" } }: MobileStatusCardsProps): ReactNode {
   const runs = useStationRuns(pollAt);
   const handling = useHandlingCtx(tasks);
-  const cards = computeCards(tasks, now, runs, relations, handling);
+  // 已送出的決定不算進待決定卡，跟電腦版同一個判法。
+  const sent = useSentDecisions();
+  const cards = computeCards(tasks, now, runs, relations, handling, sent);
   const [open, setOpen] = useState<CellKey | null>(null);
   const opened = cards.find((c) => c.key === open) ?? null;
   return (

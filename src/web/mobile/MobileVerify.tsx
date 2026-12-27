@@ -6,6 +6,8 @@ import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
 import { useSend } from "../actions/common.tsx";
 import { markQueuedLocal } from "../actions/queuedLocal.ts";
 import { QueueCheckNote } from "../actions/QueueCheckNote.tsx";
+import { signatureOf } from "../actions/sentDecision.ts";
+import { NextBar } from "../task/NextBar.tsx";
 import { QueueCheckMoving } from "../detail/QueueCheckMoving.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
@@ -50,6 +52,8 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const [ack, setAck] = useState(false);
   const [done, setDone] = useState<Record<number, Done>>({});
   const merging = useRef<number | null>(null);
+  // 按下去的是哪一處：下一筆那一條畫在那裡。PR 編號是合併那一區，"back" 是退回那一區。
+  const [from, setFrom] = useState<number | "back" | null>(null);
   const group = `m:verify:${task.number}`;
   const mergeKey = (n: number): string => `${task.number}:merge:${n}`;
   const refresh = useRefreshTask();
@@ -64,7 +68,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
       setDone((d) => ({ ...d, [pullNumber]: { queued, position } }));
       if (!queued) await refresh(task.number);
     },
-    { task: task.number, actionKey: `${task.number}:merge`, label: "合併 PR", group },
+    { task: task.number, actionKey: `${task.number}:merge`, label: "合併 PR", group, decision: true, seenAt: signatureOf(task) },
   );
   const pulls = task.pulls.filter((p) => p.state === "open");
   const mustRead = needsDiffRead(task);
@@ -80,6 +84,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const merge = async (pull: PullRequest): Promise<void> => {
     if (SHOWCASE || locked || checking) return;
     merging.current = pull.number;
+    setFrom(pull.number);
     await send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha }, {
       actionKey: mergeKey(pull.number),
       label: `合併 PR #${pull.number}`,
@@ -129,7 +134,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
             </details>
             {mustRead && pr !== undefined ? <MobileDiffReader pull={pull} reads={pr} repo={repo} /> : null}
             {mergeable ? (
-              <>
+              <NextBar task={task} flow show={from === pull.number}>
                 {blockers.length > 0 ? (
                   <div className="m-verify-blockers">
                     {blockers.map((b) => (
@@ -169,13 +174,13 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                 {result !== undefined ? (
                   <p role="status">{result.queued ? queuedText(result.position) : "已合併"}</p>
                 ) : null}
-              </>
+              </NextBar>
             ) : null}
           </article>
         );
       })}
       {task.queue_check !== undefined && !SHOWCASE ? <QueueCheckNote check={task.queue_check} /> : null}
-      <MobileStepBack task={task} disabled={locked || checking} group={group} />
+      <MobileStepBack task={task} disabled={locked || checking} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />
     </section>
   );
 }
