@@ -12,7 +12,7 @@ import { useMarkCounts } from "../media-annotate/useMarkCounts.ts";
 import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
 import { useRangeRecording } from "../media-annotate/useRangeRecording.ts";
 import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
-import { AddMark, Close, MarkListToggle, MediaPause, MediaPlay, Next, Previous, StripCollapse, StripExpand, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
+import { AddMark, Close, MarkListToggle, MediaPause, MediaPlay, Next, Previous, StripCollapse, StripExpand, TurnPhone, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { holdLayout } from "../useIsMobile.ts";
 import { Filmstrip, mmss, type Lengths } from "./Filmstrip.tsx";
@@ -24,6 +24,7 @@ import { PhoneLightbox } from "./phoneLightbox.ts";
 import { SeekBar } from "./SeekBar.tsx";
 import { TapFlash, type Flash } from "./TapFlash.tsx";
 import { SKIP_SECONDS, createVideoTaps } from "./taps.ts";
+import { localBox, localPoint } from "./turn.ts";
 import { useAtStart } from "./useAtStart.ts";
 import { useIdleFade } from "./useIdleFade.ts";
 import { useLightboxView } from "./useLightboxView.ts";
@@ -49,7 +50,7 @@ export const pinchZoom = (startZoom: number, d0: number, d1: number): number => 
 const NO_MARKS: MediaAnnotation[] = [];
 
 // 影片的播放列放在會縮放的容器外面，在畫面下方那一列，不跟著縮放。
-function VideoBar({ video, phone, marks, nums, openId, onOpen }: { video: HTMLVideoElement | null; phone: boolean } & Pick<Parameters<typeof SeekBar>[0], "marks" | "nums" | "openId" | "onOpen">): ReactNode {
+function VideoBar({ video, phone, turned, marks, nums, openId, onOpen }: { video: HTMLVideoElement | null; phone: boolean } & Pick<Parameters<typeof SeekBar>[0], "turned" | "marks" | "nums" | "openId" | "onOpen">): ReactNode {
   const [t, setT] = useState(0);
   const [d, setD] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -80,6 +81,7 @@ function VideoBar({ video, phone, marks, nums, openId, onOpen }: { video: HTMLVi
         />
       )}
       <SeekBar
+        turned={turned}
         time={t}
         duration={d}
         marks={marks}
@@ -99,7 +101,7 @@ function VideoBar({ video, phone, marks, nums, openId, onOpen }: { video: HTMLVi
 
 // 燈箱：從點的那一張開始，前後切換，圖與影片都能縮放拖曳。
 // 電腦版有按鈕與最下面的縮圖列；手機版用手勢（specs/lightbox-phone-landscape/design.md 6.2），
-// 橫拿時畫面撐滿高度（6.3）。
+// 橫拿時畫面撐滿高度（6.3）。直拿時按轉橫按鈕或點影片播放，光箱自己轉 90 度（6.4）。
 // 關閉（Esc、電腦版點外面、關閉鈕）之後焦點回到點開它的那個縮圖，列表不動。
 export function Lightbox({
   items,
@@ -133,8 +135,15 @@ export function Lightbox({
   // 手機版光箱的每一件事都看 phone。手機橫拿時控制台是電腦版，光箱照樣是手機版。
   const view = useLightboxView();
   const phone = view !== "desk";
-  // 橫向版面
-  const wide = view === "landscape";
+  // 廠主要橫向；這次打開已經自己按過轉回直向；打開的那一則點進了文字（收起或換一則就清掉）。
+  // 三個都只記在這一次打開的光箱，換張不動。
+  const [turnWant, setTurnWant] = useState(false);
+  const [noAuto, setNoAuto] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // 手機真的轉橫了就不用自己轉；轉回直拿是直向版面
+  useEffect(() => {
+    if (view === "landscape") setTurnWant(false);
+  }, [view]);
   useBackCloses(true, onClose, phone);
   // 開著的時候控制台不換版面，轉向才不會把光箱拆掉
   useEffect(() => holdLayout(), []);
@@ -155,18 +164,27 @@ export function Lightbox({
   const mode = an ? (marks.card?.mode ?? null) : null;
   const drafting = mode === "draft";
   const hit = phone ? MIN_BOX_PHONE : MIN_BOX_DESK;
+  // 打字時鍵盤是直的：先轉回直向，寫完再轉回來
+  const typing = mode === "new" || editing;
+  // 自己轉橫
+  const turned = view === "upright" && turnWant && !typing;
+  // 橫向版面
+  const wide = view === "landscape" || turned;
   // 這一下按下去的事：從哪裡開始、拖過沒有、長按做了什麼
   const onDraft = useRef(false);
   const redraw = useRef<Point | null>(null);
   const dragged = useRef(false);
   const held = useRef<"begin" | "write" | null>(null);
+  // 這一指長按開了輸入框：放手時版面可能換回直向，瀏覽器補的 mousedown 會落在別的東西上、把焦點搶走
+  const keepFocus = useRef(false);
   // 第一指有沒有算長按：沒算的話，第二指也不算，不然會被當成單指長按而擋住兩指縮放
   const pressable = useRef(false);
   // 按在虛線框圓點疊進框裡那一塊的那一指：停多久都要拖得動，所以放手時才看是不是長按
   const dot = useRef<(Point & { id: number; at: number }) | null>(null);
   // 長按的回呼只建立一次，要用的東西從這裡拿最新的
-  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo, rec, hit });
-  ctx.current = { an, size: imgSize, marks, video, isVideo, rec, hit };
+  const autoTurn = view === "upright" && !noAuto;
+  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo, rec, hit, turned, autoTurn });
+  ctx.current = { an, size: imgSize, marks, video, isVideo, rec, hit, turned, autoTurn };
   // 錄影：這一支的標註照開頭時間排；編號照這個順序
   const vmarks = useMemo(
     () => (isVideo ? [...marks.marks].filter((m) => m.t !== null).sort((a, b) => (a.t?.start ?? 0) - (b.t?.start ?? 0)) : []),
@@ -233,11 +251,14 @@ export function Lightbox({
     const el = xfRef.current;
     const size = ctx.current.size;
     if (el === null || size === null) return null;
-    const b = el.getBoundingClientRect();
+    const b = localBox(el.getBoundingClientRect(), ctx.current.turned, window.innerWidth);
     return toNatural(pt, { pan: { x: 0, y: 0 }, zoom: 1, box: { left: b.left, top: b.top, width: b.width, height: b.height }, size });
   };
   // 最小尺寸照畫面上看到的大小：圖在畫面上的寬含縮放
-  const minBox = (size: Size): Size => minSide(ctx.current.hit, size, xfRef.current?.getBoundingClientRect().width ?? 0);
+  const minBox = (size: Size): Size => {
+    const el = xfRef.current;
+    return minSide(ctx.current.hit, size, el === null ? 0 : localBox(el.getBoundingClientRect(), ctx.current.turned, window.innerWidth).width);
+  };
   // 出虛線框，中心在 c（原圖像素）。「加標註」與長按都走這裡
   const openDraft = (c: Point): void => {
     const { an: on, size, marks: mk, video: v, isVideo: vid, rec: r } = ctx.current;
@@ -318,8 +339,7 @@ export function Lightbox({
   const atStart = useAtStart(isVideo ? video : null);
   // 橫向版面的標註列表：打開光箱時收著，換張與轉向不重置
   const [listOpen, setListOpen] = useState(false);
-  // 打開的那一則點進了文字：收起或換一則就清掉
-  const [editing, setEditing] = useState(false);
+  // 打開的那一則收起或換一則：不算點進了文字
   useEffect(() => setEditing(false), [cardId]);
   const startEdit = useCallback(() => setEditing(true), []);
   // 拖紅框、畫框中：橫向的標題與底部那一列立刻讓開
@@ -343,7 +363,12 @@ export function Lightbox({
         // 等的這一下裡出了虛線框：不做事
         if (v === null || (mk.card !== null && mk.card.mode !== "view")) return;
         if (r.live !== null) r.finish();
-        else togglePlay(v);
+        else {
+          const starting = v.paused;
+          togglePlay(v);
+          // 直向點影片開始播：自動轉橫。直的錄影、讀不到寬高、按過轉回直向都不轉
+          if (starting && ctx.current.autoTurn && v.videoHeight > 0 && v.videoWidth >= v.videoHeight) setTurnWant(true);
+        }
         setFlash({ kind: v.paused ? "pause" : "play" });
       },
       onSkip: (side, total) => {
@@ -413,9 +438,11 @@ export function Lightbox({
   const onWheel = (ev: ReactWheelEvent): void => {
     if (!composingRef.current) setZ(zoom * (ev.deltaY < 0 ? 1.2 : 1 / 1.2));
   };
+  // 手指座標在這裡換一次，之後記下來與傳出去的都是光箱自己的座標（自己轉橫時跟螢幕不同）
+  const local = (ev: ReactPointerEvent): Point => localPoint({ x: ev.clientX, y: ev.clientY }, turned, window.innerWidth);
   // 手指：兩指縮放、單指拖曳（放大之後才拖得動）。滑鼠一樣走這一組。
-  const startDrag = (ev: ReactPointerEvent): void => {
-    drag.current = { x: ev.clientX, y: ev.clientY, px: pan.x, py: pan.y };
+  const startDrag = (p: Point): void => {
+    drag.current = { ...p, px: pan.x, py: pan.y };
   };
   // 一次按下只走一種，照 design 6.5 的手勢表。框的角自己處理，不會走到這裡；虛線框的角疊進框裡那一塊例外。
   const onDown = (ev: ReactPointerEvent): void => {
@@ -423,15 +450,16 @@ export function Lightbox({
     if (composingRef.current) return;
     const first = touches.current.size === 0 || (touches.current.size === 1 && touches.current.has(ev.pointerId));
     const target = ev.target instanceof Element ? ev.target : null;
-    touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    const pt = local(ev);
+    touches.current.set(ev.pointerId, pt);
     if (first) {
-      start0.current = { x: ev.clientX, y: ev.clientY, multi: false };
+      start0.current = { ...pt, multi: false };
       dragged.current = false;
       held.current = null;
       onMark.current = target?.closest(".ul-mk") != null;
       onDraft.current = drafting && target?.closest(".ul-mk.draft") != null;
       const onDot = onDraft.current && target?.closest("[data-corner]") != null;
-      dot.current = onDot ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, at: Date.now() } : null;
+      dot.current = onDot ? { id: ev.pointerId, ...pt, at: Date.now() } : null;
       // 虛線框還在的時候，框外長按什麼都不做
       pressable.current = an && !onDot && (!drafting || onDraft.current);
     } else {
@@ -445,34 +473,35 @@ export function Lightbox({
       pinch.current = { d: distance(a, b), zoom };
       drag.current = null;
     } else if (zoom > 1 && !markHot.current) {
-      startDrag(ev);
+      startDrag(pt);
     } else if (drafting && !phone && zoom === 1 && ev.pointerType !== "touch" && ev.pointerType !== "pen" && target?.closest(".ul-mk") == null) {
       // 虛線框還在，電腦沒放大時在框外用滑鼠拖：畫一個新的換掉
-      redraw.current = { x: ev.clientX, y: ev.clientY };
+      redraw.current = pt;
     }
-    if (pressable.current) lp.down(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pressable.current) lp.down(ev.pointerId, pt);
   };
   const onMove = (ev: ReactPointerEvent): void => {
+    const pt = local(ev);
     if (touches.current.has(ev.pointerId)) {
-      touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      touches.current.set(ev.pointerId, pt);
       const s = start0.current;
-      if (s !== null && Math.hypot(ev.clientX - s.x, ev.clientY - s.y) > TAP_MAX_PX) {
+      if (s !== null && distance(s, pt) > TAP_MAX_PX) {
         dragged.current = true;
         taps.cancel();
       }
     }
     // 跟紅框開始改大小同一個門檻：拖過就不是長按，拖回原處也一樣
     const h = dot.current;
-    if (h !== null && h.id === ev.pointerId && distance(h, { x: ev.clientX, y: ev.clientY }) > MOVE_TOLERANCE) dot.current = null;
+    if (h !== null && h.id === ev.pointerId && distance(h, pt) > MOVE_TOLERANCE) dot.current = null;
     if (an) {
-      lp.move(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      lp.move(ev.pointerId, pt);
       // 長按到了再拖是在畫框，不是拖曳畫面
       if (lp.fired()) return;
     }
     if (redraw.current !== null && dragged.current) {
       // 拖出圖外面也收得到
       ev.currentTarget.setPointerCapture?.(ev.pointerId);
-      drawDraft(redraw.current, { x: ev.clientX, y: ev.clientY });
+      drawDraft(redraw.current, pt);
       return;
     }
     const p = pinch.current;
@@ -482,15 +511,16 @@ export function Lightbox({
       return;
     }
     const d = drag.current;
-    if (d !== null) setPan({ x: d.px + ev.clientX - d.x, y: d.py + ev.clientY - d.y });
+    if (d !== null) setPan({ x: d.px + pt.x - d.x, y: d.py + pt.y - d.y });
   };
   // 單指放手：位移小算點擊（錄影交給 taps，其他連點兩下縮放），橫向夠大交給 decideSwipe。兩指全程不算。
   const onGesture = (ev: ReactPointerEvent): void => {
     const s = start0.current;
     if (s === null || s.multi || touches.current.size > 0) return;
     start0.current = null;
-    const dx = ev.clientX - s.x;
-    const dy = ev.clientY - s.y;
+    const pt = local(ev);
+    const dx = pt.x - s.x;
+    const dy = pt.y - s.y;
     if (Math.hypot(dx, dy) <= TAP_MAX_PX) {
       if (isVideo) {
         lastTap.current = null;
@@ -498,12 +528,12 @@ export function Lightbox({
         if (onMark.current || drafting || mode === "new") taps.cancel();
         else {
           // 左右照圖那一格分
-          const cell = ev.currentTarget.getBoundingClientRect();
-          taps.tap(ev.clientX < cell.left + cell.width / 2 ? -1 : 1);
+          const cell = localBox(ev.currentTarget.getBoundingClientRect(), turned, window.innerWidth);
+          taps.tap(pt.x < cell.left + cell.width / 2 ? -1 : 1);
         }
         return;
       }
-      const now: TapPoint = { x: ev.clientX, y: ev.clientY, t: Date.now() };
+      const now: TapPoint = { ...pt, t: Date.now() };
       if (isDoubleTap(lastTap.current, now)) {
         lastTap.current = null;
         setZ(zoom === 1 ? DOUBLE_TAP_ZOOM : 1);
@@ -543,6 +573,7 @@ export function Lightbox({
       lastTap.current = null;
       // 手機瀏覽器只在手指的事件裡才叫得出鍵盤：放手時再對焦一次
       if (pressed && held.current === "write" && ev.type === "pointerup") {
+        keepFocus.current = ev.pointerType === "touch";
         const field = ev.currentTarget.closest('[role="dialog"]')?.querySelector<HTMLTextAreaElement>("[data-mcard] textarea");
         field?.blur();
         field?.focus({ preventScroll: true });
@@ -615,6 +646,7 @@ export function Lightbox({
     <div
       className={`ul-lb ${css.layout}${annotate !== undefined ? " an" : ""}${single ? " one" : ""}`}
       data-view={wide ? "wide" : view}
+      data-turned={turned ? "" : undefined}
       data-list={wide && listOpen && hasList ? "open" : undefined}
       data-idle={idle || (wide && boxDrag) ? "" : undefined}
       role="dialog"
@@ -635,6 +667,20 @@ export function Lightbox({
             {index + 1} / {items.length}
           </span>
         )}
+        {view === "upright" ? (
+          <LbButton
+            icon={TurnPhone}
+            label={turned ? "轉回直向" : "轉成橫向"}
+            pressed={turned}
+            className={css.turn}
+            onClick={() => {
+              if (typing) return;
+              // 自己按了轉回直向：這次打開不再自動轉
+              if (turned) setNoAuto(true);
+              setTurnWant(!turned);
+            }}
+          />
+        ) : null}
         <LbButton
           icon={Close}
           label="關閉"
@@ -655,6 +701,11 @@ export function Lightbox({
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={onUp}
+          onTouchEnd={(ev) => {
+            if (!keepFocus.current) return;
+            keepFocus.current = false;
+            ev.preventDefault();
+          }}
           onClick={onViewClick}
         >
           {bad ? (
@@ -718,6 +769,7 @@ export function Lightbox({
                   hit={hit}
                   zoom={zoom}
                   mobile={phone}
+                  turned={turned}
                   onDragging={setBoxDrag}
                 />
               ) : null}
@@ -729,7 +781,7 @@ export function Lightbox({
         {/* 手機版沒有按鈕：錄影只剩播放列與時間，圖片與流程圖整列不畫 */}
         {!phone || videoShown ? (
           <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
-            {videoShown ? <VideoBar video={video} phone={phone} marks={an ? tmarks : NO_MARKS} nums={nums} openId={cardId} onOpen={fixed.jump} /> : null}
+            {videoShown ? <VideoBar video={video} phone={phone} turned={turned} marks={an ? tmarks : NO_MARKS} nums={nums} openId={cardId} onOpen={fixed.jump} /> : null}
             {wide && hasList ? (
               <LbButton
                 icon={MarkListToggle}
@@ -795,6 +847,7 @@ export function Lightbox({
           onRemove={marks.remove}
           sheet={phone}
           corner={wide}
+          onEdit={startEdit}
           box={() => xfRef.current?.querySelector(`[data-mark="${cardId ?? "new"}"]`) ?? null}
         />
       ) : null}

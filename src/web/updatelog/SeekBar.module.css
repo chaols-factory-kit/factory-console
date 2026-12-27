@@ -19,6 +19,28 @@
   border-color: var(--mantine-color-white);
   background: var(--mantine-color-white);
 }
+/* 光箱自己轉橫：拉桿只畫、不吃手指（它只認螢幕的左右），拖曳走蓋在它上面的 .drag。
+   橫向版面給播放列開了手指，這裡要連子元素一起關。 */
+.seek[data-turned] > .slider,
+.seek[data-turned] > .slider * {
+  pointer-events: none;
+}
+/* 左右跟軌道一樣寬，位置才對得上紅線；手指可以按的範圍再往兩端多一點。紅線在它上面 */
+.drag {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: calc(0.25rem * var(--mantine-scale));
+  right: calc(0.25rem * var(--mantine-scale));
+  touch-action: none;
+  cursor: pointer;
+}
+.drag::before {
+  content: "";
+  position: absolute;
+  inset: 0 -10px;
+}
 /* 紅線那一層蓋在拉桿上，本身不吃點擊。左右縮排跟軌道一樣（Slider 的 size={4}） */
 .marks {
   position: absolute;
