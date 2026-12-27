@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readSeedIssues, readSeedPullDetail, readSeedPulls, writeSeedIssues, writeSeedPulls } from "./seed-data.ts";
+import { readSeedIssue, readSeedIssues, readSeedPull, readSeedPullDetail, readSeedPulls, writeSeedIssues, writeSeedPulls } from "./seed-data.ts";
+import { createSeedSource } from "./seed.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "seed-data-"));
 const issue = (number: number) => ({ number, title: `範例：${number}`, body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z", timeline: [] });
@@ -90,5 +91,41 @@ describe("seed-data：PR 細節與每次重讀", () => {
     expect(readSeedIssues(dir)).toHaveLength(1);
     writeSeedIssues(dir, [issue(1), issue(2)]);
     expect(readSeedIssues(dir)).toHaveLength(2);
+  });
+});
+
+describe("seed-data：只讀一筆", () => {
+  it("有就回那一筆，沒有那一筆或沒有目錄回 undefined，改了檔案就讀到新的", () => {
+    const dir = tmp();
+    expect(readSeedIssue(dir, 1)).toBeUndefined();
+    expect(readSeedPull(dir, 1)).toBeUndefined();
+    writeSeedIssues(dir, [issue(1)]);
+    writeSeedPulls(dir, [pull(1)]);
+    expect(readSeedIssue(dir, 1)?.title).toBe("範例：1");
+    expect(readSeedPull(dir, 1)?.branch).toBe("task/1");
+    expect(readSeedIssue(dir, 2)).toBeUndefined();
+    put(dir, "issues", "1.json", JSON.stringify({ ...issue(1), title: "範例：改過的標題" }));
+    expect(readSeedIssue(dir, 1)?.title).toBe("範例：改過的標題");
+  });
+
+  it("檔內 number 跟檔名不一致：丟錯並指出檔名", () => {
+    const dir = tmp();
+    put(dir, "issues", "5.json", JSON.stringify(issue(6)));
+    expect(() => readSeedIssue(dir, 5)).toThrow(/5\.json.*跟檔名不一致/);
+  });
+
+  // 每問一筆就掃整個目錄，檢查 seed 的測試會慢好幾倍。別筆壞掉而這一筆照樣讀得到，就表示沒有去碰別筆。
+  it("來源照編號問一筆時不碰別筆的檔案", async () => {
+    const dir = tmp();
+    writeSeedIssues(dir, [issue(1)]);
+    writeSeedPulls(dir, [pull(1)]);
+    put(dir, "issues", "2.json", "{壞");
+    put(dir, "pulls", "2.json", "{壞");
+    const source = createSeedSource(dir);
+    expect((await source.getTask(1)).kind).toBe("found");
+    expect(await source.getTimeline(1)).toEqual([]);
+    expect((await source.getRelations(1)).sub_issues).toEqual([]);
+    expect((await source.getPull(1))?.number).toBe(1);
+    expect(await source.getDiff(1)).toBe("");
   });
 });

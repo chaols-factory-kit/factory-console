@@ -44,8 +44,23 @@ function load<T>(path: string): T {
   }
 }
 
+// 編號以檔內 number 為準：不是整數、或跟檔名不一致，丟錯並指出檔名。
+function loadNumbered<T extends { number: number }>(path: string, number: number): T {
+  const item = load<T>(path);
+  if (!Number.isInteger(item?.number)) throw new Error(`seed 檔 ${path} 沒有整數的 number`);
+  if (item.number !== number) throw new Error(`seed 檔 ${path} 的 number ${item.number} 跟檔名不一致`);
+  return item;
+}
+
+// 只讀一筆。一次呼叫只碰一個檔：照編號找一筆不要用 readDir，它每次都 lstat 整個目錄。
+// 沒有那一筆（或沒有目錄）回 undefined。
+function readOne<T extends { number: number }>(seedDir: string, dirName: string, number: number): T | undefined {
+  const path = join(seedDir, dirName, `${number}.json`);
+  return existsSync(path) ? loadNumbered<T>(path, number) : undefined;
+}
+
 // 讀一個目錄裡每一個 <數字>.json，照編號由小到大。目錄不存在回空陣列。
-// 編號以檔內 number 為準：不是整數、或跟檔名不一致，丟錯並指出檔名。檔名不是 <數字>.json 的不讀。
+// 檔名不是 <數字>.json 的不讀。
 // 目錄簽名（每個檔的名稱、大小、修改時間）沒變就回上次解析好的，不逐檔再讀：一筆一檔之後，
 // 逐檔 stat 加解析每次呼叫約 30 毫秒，輪詢與測試都會被拖慢（design 第 8 節）。
 const parsed = new Map<string, { signature: string; items: unknown[] }>();
@@ -61,10 +76,7 @@ function readDir<T extends { number: number }>(seedDir: string, dirName: string)
     const m = /^(\d+)\.json$/.exec(name);
     if (!m) continue;
     const path = join(dir, name);
-    const item = load<T>(path);
-    if (!Number.isInteger(item?.number)) throw new Error(`seed 檔 ${path} 沒有整數的 number`);
-    if (item.number !== Number(m[1])) throw new Error(`seed 檔 ${path} 的 number ${item.number} 跟檔名不一致`);
-    out.push(item);
+    out.push(loadNumbered<T>(path, Number(m[1])));
   }
   out.sort((a, b) => a.number - b.number);
   parsed.set(dir, { signature: listing.signature, items: out });
@@ -77,6 +89,14 @@ export function readSeedIssues(seedDir: string): SeedIssue[] {
 
 export function readSeedPulls(seedDir: string): SeedPull[] {
   return readDir<SeedPull>(seedDir, PULLS_DIR);
+}
+
+export function readSeedIssue(seedDir: string, number: number): SeedIssue | undefined {
+  return readOne<SeedIssue>(seedDir, ISSUES_DIR, number);
+}
+
+export function readSeedPull(seedDir: string, number: number): SeedPull | undefined {
+  return readOne<SeedPull>(seedDir, PULLS_DIR, number);
 }
 
 // 沒有那一筆（或沒有檔）回 undefined。

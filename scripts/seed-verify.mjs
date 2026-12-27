@@ -10,8 +10,11 @@ import { readSeedIssues, readSeedPulls } from "../src/server/source/seed-data.ts
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+// 這個 repo 的派工表，跟 seedDir 無關。讀它要起一個 python，所以一個程序只讀一次；讀失敗不記。
+let repoTable;
+
 // 檢查 seedDir，回 problems（缺的每一項，不含「seed 缺：」前綴）與 report（通過時印的每一行）。
-// 函式內不印、不結束程序、不讀 process.argv；模組層級沒有可變狀態。
+// 函式內不印、不結束程序、不讀 process.argv；模組層級的可變狀態只有下面的派工表。
 // 函式本體沒有縮排：整段原本是頂層程式碼，不縮排才看得出 diff 只動了頭尾。
 export async function verifySeed(seedDir) {
 const seed = resolve(seedDir);
@@ -1448,7 +1451,7 @@ if (nowOk) {
         import("../src/server/notify/derive.ts"),
       ]);
     const source = createSeedSource(seed);
-    const table = loadDispatchTable(root);
+    const table = (repoTable ??= loadDispatchTable(root));
     const line = {
       table,
       account: "seed-owner",

@@ -7,7 +7,7 @@ import { isDesignPath } from "../../shared/design-paths.ts";
 import type { DesignDirEntry, SpecVersion } from "../../shared/model.ts";
 import { pullFileAnchor } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
-import { readSeedIssues, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
+import { readSeedIssue, readSeedIssues, readSeedPull, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
 import type { CiJob, CiRun, PullCommit, DefaultBranchFile, DesignDirResult, DesignFileResult, EvidenceBlob, EvidenceFile, IssueRef, PullInfo, RawRelations, ReadSource, SpecFile, TimelineEvent } from "./types.ts";
 
 export type { SeedIssue, SeedPull, SeedPullDetailEntry } from "./seed-data.ts";
@@ -195,15 +195,15 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return issues().filter((i) => i.hidden_until === undefined && i.state === "open").map(toRef);
     },
     async getTask(number) {
-      const found = issues().find((i) => i.number === number && i.hidden_until === undefined);
-      return found ? { kind: "found", issue: toRef(found) } : { kind: "deleted" };
+      const found = readSeedIssue(seedDir, number);
+      return found && found.hidden_until === undefined ? { kind: "found", issue: toRef(found) } : { kind: "deleted" };
     },
     async listHiddenTasks() {
       return issues().filter((i) => i.hidden_until !== undefined).map(toRef);
     },
     async getRelations(number): Promise<RawRelations> {
       await pause();
-      const found = issues().find((i) => i.number === number);
+      const found = readSeedIssue(seedDir, number);
       // 訊息寫死，不含路徑與憑證。
       if (found?.relations_fail === true) throw new Error("預覽模擬的關係讀取失敗");
       const r = found?.relations;
@@ -217,7 +217,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     },
     async getTimeline(number) {
       await pause();
-      const found = issues().find((i) => i.number === number);
+      const found = readSeedIssue(seedDir, number);
       if (!found) return [];
       // 時間線很長的任務放在 seed/timeline/<編號>.json，任務資料裡的 timeline 留空。
       const file = join(seedDir, "timeline", `${number}.json`);
@@ -234,7 +234,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return all;
     },
     async getPull(number) {
-      const p = pulls().find((x) => x.number === number);
+      const p = readSeedPull(seedDir, number);
       return p ? strip(p) : undefined;
     },
     async listPullsForTask(number) {
@@ -248,7 +248,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return [...new Set(out)].sort((a, b) => a - b);
     },
     async getDiff(number) {
-      return pulls().find((x) => x.number === number)?.diff;
+      return readSeedPull(seedDir, number)?.diff;
     },
     // 預覽的佇列資料在 seed/merge-queue.json。檔不在就當預覽沒開佇列、沒有經過。
     async getMergeQueue() {
