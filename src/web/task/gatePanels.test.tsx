@@ -494,7 +494,19 @@ describe("驗證站", () => {
   const evidenceBodies = (host: Element): Element[] =>
     [...host.querySelectorAll("[data-stepper-body]")].filter((b) => b.querySelector('[data-block="pr-line"]'));
 
-  it("兩輪都標第 N 輪；停在關卡只展開「決定」；證據展開依序是一行 PR、縮圖列、全文；舊輪不請求證據檔", async () => {
+  // a 在 b 前面
+  const before = (a: Element, b: Element): boolean => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  // 一輪證據裡由上到下：一行 PR、全文、其他截圖與錄影，全文前面沒有縮圖
+  const expectOrder = (body: Element): void => {
+    const line = body.querySelector('[data-block="pr-line"]')!;
+    const text = body.querySelector(".text")!;
+    const others = body.querySelector('[data-block="verify-thumbs"]')!;
+    expect(before(line, text)).toBe(true);
+    expect(before(text, others)).toBe(true);
+    expect([...body.querySelectorAll(".ul-thumbs")].every((t) => before(text, t))).toBe(true);
+  };
+
+  it("兩輪都標第 N 輪；停在關卡只展開「決定」；證據展開依序是一行 PR、全文、其他截圖與錄影；舊輪不請求證據檔", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(index), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
@@ -513,9 +525,50 @@ describe("驗證站", () => {
     // 展開第 1 輪的證據：多一次請求，網址帶那一輪的 commit
     await act(async () => titles[0]!.click());
     const old = evidenceBodies(host).find((b) => b.textContent?.includes("舊證據"))!;
-    expect(old.querySelector('[data-block="verify-thumbs"]')).not.toBeNull();
+    // 舊的輪次同樣的順序
+    expectOrder(old);
+    expectOrder(evidenceBodies(host).find((b) => b.textContent?.includes("新證據"))!);
     const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0])).filter((u) => u.includes("evidence-index"));
     expect(urls).toEqual(["/api/pulls/900/evidence-index", "/api/pulls/900/evidence-index?commit=aaaaaaa"]);
+  });
+
+  it("兩個 PR：每一個 PR 那一段各自是全文在前、其他截圖與錄影在後，用到的各算各的", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
+    const one = note("第一個 PR 的證據\n\n![圖](shot.png)", "bbbbbbb", "2026-01-02T00:00:00Z");
+    const two = note("第二個 PR 的證據", "ccccccc", "2026-01-03T00:00:00Z");
+    const t = atBox("驗證關卡", {
+      pulls: [
+        pull({ rounds: [{ commit: "bbbbbbb", risk_note: null, evidence: one, evidence_valid: true }], evidence: one, evidence_valid: true }),
+        pull({
+          number: 901,
+          head_sha: "ccccccc",
+          rounds: [{ commit: "ccccccc", risk_note: null, evidence: two, evidence_valid: true }],
+          evidence: two,
+          evidence_valid: true,
+        }),
+      ],
+    });
+    const host = await mount(t, {}, "verify");
+    // 停在關卡只展開最後一步；另一個 PR 那一輪點開
+    await act(async () => evidenceTitles(host)[0]!.click());
+    const bodies = evidenceBodies(host);
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) expectOrder(body);
+    const summaries = bodies.map((b) => b.querySelector('[data-block="verify-thumbs"] summary')!.textContent);
+    expect(summaries).toEqual(["其他截圖與錄影（1）", "其他截圖與錄影（2）"]);
+  });
+
+  it("最新一輪：文章用到的不列在其他截圖與錄影裡", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
+    const ev = note("新證據\n\n![圖](shot.png)", "bbbbbbb", "2026-01-02T00:00:00Z");
+    const t = atBox("驗證關卡", {
+      pulls: [pull({ rounds: [{ commit: "bbbbbbb", risk_note: null, evidence: ev, evidence_valid: true }], evidence: ev, evidence_valid: true })],
+    });
+    const host = await mount(t, {}, "verify");
+    const [cur] = evidenceBodies(host);
+    const others = cur!.querySelector('[data-block="verify-thumbs"]')!;
+    expect(others.querySelector("summary")!.textContent).toBe("其他截圖與錄影（1）");
+    expect([...others.querySelectorAll("button.ul-thumb")].map((b) => b.getAttribute("aria-label"))).toEqual(["截圖：plan/design.png"]);
   });
 
   it("舊輪收合再展開不再請求；舊輪空清單寫檔案沒有留下來；取列表失敗只剩文字說明", async () => {
@@ -554,7 +607,7 @@ describe("驗證站", () => {
     expect(old.querySelector(".evidence-missing")).toBeNull();
   });
 
-  it("縮圖列排在證據全文前面，清單裡的方案圖也列，點縮圖開燈箱", async () => {
+  it("證據全文在前，其他截圖與錄影在後、預設收合；清單裡的方案圖也列，點縮圖開燈箱", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(index), { status: 200 })));
     const t = atBox("驗證關卡", { pulls: [pull({ rounds, evidence: rounds[0]!.evidence, evidence_valid: true })] });
     const host = await mount(t, {}, "verify");
@@ -562,7 +615,10 @@ describe("驗證站", () => {
     const thumbs = cur!.querySelector('[data-block="verify-thumbs"]');
     const text = cur!.querySelector(".text");
     expect(thumbs).not.toBeNull();
-    expect(Boolean(thumbs!.compareDocumentPosition(text!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(before(text!, thumbs!)).toBe(true);
+    expect((thumbs as HTMLDetailsElement).open).toBe(false);
+    // 決定按鈕照舊在最後
+    expect(before(thumbs!, cur!.querySelector('[data-block="verify-decide"]')!)).toBe(true);
     const cells = [...thumbs!.querySelectorAll("button.ul-thumb")];
     expect(cells.map((b) => b.getAttribute("aria-label"))).toEqual(["截圖：shot.png", "截圖：plan/design.png"]);
     await act(async () => {

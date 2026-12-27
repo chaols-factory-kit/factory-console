@@ -1,6 +1,6 @@
 import { Text as MText } from "@mantine/core";
 import { useContext, useMemo, useRef, type ReactNode } from "react";
-import type { Task } from "../../../shared/model.ts";
+import type { PullRequest, PullRound, Task } from "../../../shared/model.ts";
 import type { BlockView } from "../../../shared/waiting-on.ts";
 import type { EvidenceRef } from "../../../shared/update-log.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
@@ -19,6 +19,7 @@ import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { DoneRun } from "./DoneRun.tsx";
 import { StationRunningLog } from "./StationRunningLog.tsx";
 import { stationRunning } from "./stationRunning.ts";
+import { useArticleFiles } from "./useArticleFiles.ts";
 import { WaitBody } from "./WaitBody.tsx";
 import { waitLine } from "./waitLine.ts";
 import { WaitViewContext } from "./WaitViewContext.ts";
@@ -40,6 +41,58 @@ function stationRows(task: Task, share: RunShare | null): RunRow[] {
 // 這一輪沒有證據：帳號還問不到就寫明原因，否則照舊。
 function Empty({ task }: { task: Task }): ReactNode {
   return task.account_unknown === true ? <AccountUnknownNote /> : <MText className="round-none">沒有紀錄</MText>;
+}
+
+// 一輪的證據：PR 資訊、證據全文、其他截圖與錄影、決定按鈕（specs/evidence-article-layout/design.md 6.4）。
+// 最新一輪的全文可標註、清單不帶 commit；以前的輪次只讀，步驟展開才掛上、帶那一輪的 commit。
+function EvidenceRound({
+  task,
+  repo,
+  mobile,
+  pull,
+  round,
+  newest,
+  awaiting,
+  cache,
+}: {
+  task: Task;
+  repo: string;
+  mobile: boolean;
+  pull: PullRequest;
+  round: PullRound;
+  newest: boolean;
+  awaiting: boolean;
+  cache: Map<string, EvidenceRef[]>;
+}): ReactNode {
+  const [article, used] = useArticleFiles(round.evidence?.body ?? null);
+  return (
+    <div className="verify-pull" data-pull={pull.number}>
+      <PrLine pull={pull.number} repo={repo} showNumber={task.pulls.length > 1} />
+      {round.evidence === null ? (
+        <Empty task={task} />
+      ) : (
+        <div ref={article}>
+          {newest ? (
+            <AnnotatableText
+              doc={verifyDoc(pull.number)}
+              markdown={round.evidence.body}
+              scope={verifyScope(task.number)}
+              textProps={{ pull: pull.number, shortPaths: true, ...(annotateOf(task) === undefined ? {} : { annotate: { task: task.number } }) }}
+              mobile={mobile}
+            />
+          ) : (
+            <Text pull={pull.number} shortPaths>{round.evidence.body}</Text>
+          )}
+        </div>
+      )}
+      {newest ? (
+        <VerifyThumbs number={pull.number} annotate={annotateOf(task)} used={used} />
+      ) : (
+        <VerifyThumbs number={pull.number} commit={round.commit} cache={cache} used={used} />
+      )}
+      {awaiting ? <VerifyButtons task={task} /> : null}
+    </div>
+  );
 }
 
 function stepSpec(
@@ -77,30 +130,16 @@ function stepSpec(
           pull === undefined || round === undefined ? (
             <Empty task={task} />
           ) : (
-            <div className="verify-pull" data-pull={pull.number}>
-              <PrLine pull={pull.number} repo={repo} showNumber={task.pulls.length > 1} />
-              {newest ? (
-                <VerifyThumbs number={pull.number} annotate={annotateOf(task)} />
-              ) : (
-                // 舊輪：步驟展開才掛上，帶那一輪的 commit；只讀，不給 annotate
-                <VerifyThumbs number={pull.number} commit={round.commit} cache={cache} />
-              )}
-              {round.evidence === null ? (
-                <Empty task={task} />
-              ) : newest ? (
-                // 最後一輪的證據全文可標註；以前的輪次只讀
-                <AnnotatableText
-                  doc={verifyDoc(pull.number)}
-                  markdown={round.evidence.body}
-                  scope={verifyScope(task.number)}
-                  textProps={{ pull: pull.number, shortPaths: true, ...(annotateOf(task) === undefined ? {} : { annotate: { task: task.number } }) }}
-                  mobile={mobile}
-                />
-              ) : (
-                <Text pull={pull.number} shortPaths>{round.evidence.body}</Text>
-              )}
-              {step.awaiting === true ? <VerifyButtons task={task} /> : null}
-            </div>
+            <EvidenceRound
+              task={task}
+              repo={repo}
+              mobile={mobile}
+              pull={pull}
+              round={round}
+              newest={newest}
+              awaiting={step.awaiting === true}
+              cache={cache}
+            />
           ),
       };
     }

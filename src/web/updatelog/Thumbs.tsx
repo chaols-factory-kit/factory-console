@@ -38,12 +38,20 @@ export function Thumb({ e }: { e: EvidenceRef; label?: string }): ReactNode {
   return <img src={evidenceSrc(e)} loading="lazy" alt="" />;
 }
 
-// 縮圖列。沒有證據整個不畫（不留位置）。放得下幾格由容器寬度決定。
-export function Thumbs({ evidence, onOpen }: { evidence: EvidenceRef[]; onOpen: (index: number, from: HTMLElement) => void }): ReactNode {
+// 縮圖列。沒有證據整個不畫（不留位置）。放得下幾格由容器寬度決定；all 是全部列出，換行由外層樣式給。
+export function Thumbs({
+  evidence,
+  onOpen,
+  all = false,
+}: {
+  evidence: EvidenceRef[];
+  onOpen: (index: number, from: HTMLElement) => void;
+  all?: boolean;
+}): ReactNode {
   const ref = useRef<HTMLDivElement | null>(null);
   const slots = useSlots(ref);
   if (evidence.length === 0) return null;
-  const { shown, rest, first } = pickThumbs(evidence, slots);
+  const { shown, rest, first } = pickThumbs(evidence, all ? evidence.length : slots);
   return (
     <div className="ul-thumbs" ref={ref}>
       {shown.map((i) => {

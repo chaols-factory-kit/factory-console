@@ -6,6 +6,7 @@ import {
   IconAlertTriangle,
   IconAlertTriangleFilled,
   IconArrowBackUp,
+  IconArrowBarToLeft,
   IconArrowDown,
   IconArrowRight,
   IconArrowUp,
@@ -49,6 +50,8 @@ import {
   IconPlayerPause,
   IconPlayerPlay,
   IconPlayerPlayFilled,
+  IconPlayerRecord,
+  IconPlayerStop,
   IconPlayerTrackNext,
   IconPlus,
   IconRefresh,
@@ -184,6 +187,10 @@ export const PlayMark = IconPlayerPlayFilled;
 // 打開的那一則標註：完成、刪掉。
 export const MarkFinish = IconCheck;
 export const MarkDelete = IconTrash;
+// 錄影的連續標註：繼續標註、停在這裡、取消連續。
+export const MarkResume = IconPlayerRecord;
+export const MarkStop = IconPlayerStop;
+export const MarkUnspan = IconArrowBarToLeft;
 
 export const Expanded =IconChevronDown;
 export const Collapsed = IconChevronRight;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
-import { activeAt, clampRect, formatTime, lanes, resizeCorner, toNatural, toScreen, type View } from "./geometry.ts";
+import { activeAt, clampRect, clock, formatTime, lanes, resizeCorner, toNatural, toScreen, type View } from "./geometry.ts";
 
 const size = { w: 800, h: 450 };
 const view = (over: Partial<View> = {}): View => ({
@@ -131,6 +131,16 @@ describe("activeAt", () => {
   });
   it("圖片標註（沒有時間）永遠不亮", () => {
     expect(activeAt([m("img", null)], 0)).toEqual([]);
+  });
+});
+
+describe("clock", () => {
+  it("m:ss，無條件捨去；無效的數字當 0", () => {
+    expect(clock(6)).toBe("0:06");
+    expect(clock(9.99)).toBe("0:09");
+    expect(clock(75.25)).toBe("1:15");
+    expect(clock(Number.NaN)).toBe("0:00");
+    expect(clock(-3)).toBe("0:00");
   });
 });
 

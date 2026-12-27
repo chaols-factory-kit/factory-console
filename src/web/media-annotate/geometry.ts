@@ -127,6 +127,12 @@ export function activeAt(marks: MediaAnnotation[], now: number): string[] {
   return out;
 }
 
+/** 畫面上的時間：秒 → m:ss，無條件捨去。無效的數字當 0。送出的文字用下面的 formatTime。 */
+export function clock(sec: number): string {
+  const total = Number.isFinite(sec) ? Math.max(0, Math.floor(sec)) : 0;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
 /** 秒 → m:ss.s，例如 4.5 → 0:04.5。無效的數字當 0。 */
 export function formatTime(sec: number): string {
   const total = Number.isFinite(sec) && sec > 0 ? Math.round(sec * 10) / 10 : 0;

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案 B：任務頁只能看，按鈕另開一頁</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#242424);--ink:light-dark(#111,#c9c9c9);--soft:light-dark(#f1f3f5,#1a1a1a);--line:light-dark(#ced4da,#424242);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1c7ed6,#4dabf7);--fill:light-dark(#1c7ed6,#1864ab);--red:light-dark(#c92a2a,#ff8787)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.6 system-ui,'Noto Sans TC','PingFang TC',sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}.note{color:var(--dim);font-size:14px;margin:0 0 8px}
+.phone{width:390px;max-width:100%;margin:12px auto 0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-wrap:anywhere}
+.back,.link{display:flex;align-items:center;min-height:44px;border:0;background:none;padding:0;color:var(--blue);font:inherit}
+h2{font-size:19px;line-height:1.35;margin:0 0 8px}
+.head{margin:0;color:var(--dim);font-size:14px}
+.title{margin:8px 0 0;padding-left:12px;border-left:4px solid var(--red);font-size:20px;line-height:1.4}
+.sub{margin:6px 0 0;color:var(--dim)}
+pre{margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:var(--dim)}
+.todo{margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px}.todo ol{margin:4px 0 0;padding-left:20px}
+.enter{display:flex;justify-content:center;align-items:center;width:100%;min-height:44px;border:1px solid var(--blue);border-radius:6px;background:none;color:var(--blue);font:700 16px inherit}
+.go{min-height:44px;width:9em;border:0;border-radius:6px;background:var(--fill);color:#fff;font:700 16px inherit}.go:disabled{opacity:.6}
+.hint{color:var(--dim);font-size:14px}
+</style></head><body><main>
+<h1>方案 B：任務頁只能看，按鈕另開一頁</h1>
+<p class="note">跟手機做決定的做法一樣：任務頁給你看，要動手就點進另一頁。比 A 多點一下。只畫「工人失敗」一種，另外三種字不同、版面一樣。</p>
+<div class="phone" id="phone"></div>
+</main>
+<script>
+const S={page:'task',open:false,send:'idle'};
+const phone=document.getElementById('phone');
+const title='<h2>#2910 執行紀錄只在跑完才寫最後一句</h2>';
+function draw(){
+ phone.innerHTML=S.page==='task'?`<div class="back">‹ 產線</div>${title}
+<p class="hint">（頂端清單與步驟列照現在，選著「實作」）</p>
+<p class="head">實作站 · 工人失敗 · 派工 12-26 09:12 貼上 · 等了 2 小時</p>
+<h3 class="title">工人失敗了，任務的狀態沒有往前</h3><p class="sub">派工：實作站的工人結束碼 1。 標籤現在是 fac-ready。</p>
+<button class="link" data-a="open" aria-expanded="${S.open}">${S.open?'收起最後的輸出':'最後的輸出（點開看全文）'}</button>${S.open?'<pre>Error: 找不到設定檔\n    at runner.js:12</pre>':''}
+<div class="todo"><b>要你做什麼</b><ol><li>看最後的輸出。</li><li>跟這筆任務無關（機器、網路、用量）：把標籤換成別的、等派工看過，再換回來，讓派工再派。</li><li>跟這筆任務有關：補說明，再把標籤換回來。</li></ol></div>
+<button class="enter" data-a="enter">去重新派工 ›</button>`
+:`<button class="back" data-a="back">‹ 回到任務</button>${title}
+<p class="head">實作站 · 工人失敗</p><p>按下去：記成一個 GitHub 事件。派工下一次排任務時再派實作站。</p>
+<button class="go" data-a="go" ${S.send==='idle'?'':'disabled'}>${S.send==='idle'?'↻ 重新派工':S.send==='sending'?'送出中…':'已重新派工'}</button>`;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const a=b.dataset.a;
+ if(a==='open')S.open=!S.open;
+ if(a==='enter')S.page='send';
+ if(a==='back')S.page='task';
+ if(a==='go'){S.send='sending';setTimeout(()=>{S.send='ok';draw()},900)}
+ draw();
+});
+draw();
+</script></body></html>

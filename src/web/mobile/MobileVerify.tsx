@@ -13,9 +13,9 @@ import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { annotateOf, verifyDoc, verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
-import { EvidenceFiles } from "../line/EvidenceFiles.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { AccountUnknownNote } from "../task/AccountUnknownNote.tsx";
+import { useArticleFiles } from "../task/stations/useArticleFiles.ts";
 import { VerifyThumbs } from "../task/stations/VerifyThumbs.tsx";
 import { Text } from "../Text.tsx";
 import { ciText, needsAck, needsDiffRead } from "./gateRules.ts";
@@ -27,6 +27,20 @@ import { MobileStepBack } from "./MobileStepBack.tsx";
 const CONFIRM_TEXT = "合併會直接上線，上線站不回滾，壞了要你自己回滾";
 
 type Done ={ queued: boolean; position: number | null };
+
+// 一個 PR 的那一段：證據全文，再來文章沒用到的截圖與錄影（specs/evidence-article-layout/design.md 6.4）。
+function Evidence({ task, pull, body }: { task: Task; pull: PullRequest; body: string }): ReactNode {
+  const [article, used] = useArticleFiles(body);
+  const annotate = annotateOf(task);
+  return (
+    <div className="m-verify-evidence">
+      <div ref={article}>
+        <AnnotatableText doc={verifyDoc(pull.number)} markdown={body} scope={verifyScope(task.number)} textProps={{ pull: pull.number, ...(annotate === undefined ? {} : { annotate }) }} mobile />
+      </div>
+      <VerifyThumbs number={pull.number} annotate={annotate} used={used} />
+    </div>
+  );
+}
 
 // 手機驗證畫面：看證據，然後合併或退回。合併會直接上線，所以先確認，難撤銷 × 小範圍還要勾「我認帳」。
 // 難撤銷 × 大範圍與沒分級：「合併 PR」要在手機上把 diff 讀完才可按，確認區也要勾「我認帳」。
@@ -60,7 +74,6 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const locked = stateOf(`${task.number}:merge`) !== "idle" || Object.keys(done).length > 0;
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
-  const annotate = annotateOf(task);
   // 合併佇列還沒讀到：不知道是不是已經在排隊，合併與退回都先不能按。
   const checking = isQueueChecking(task);
 
@@ -108,10 +121,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
             {pull.evidence === null ? (
               task.account_unknown === true ? <AccountUnknownNote /> : <p>沒有證據</p>
             ) : (
-              <div className="m-verify-evidence">
-                {annotate !== undefined ? <VerifyThumbs number={pull.number} annotate={annotate} /> : <EvidenceFiles number={pull.number} />}
-                <AnnotatableText doc={verifyDoc(pull.number)} markdown={pull.evidence.body} scope={verifyScope(task.number)} textProps={{ pull: pull.number, ...(annotate === undefined ? {} : { annotate }) }} mobile />
-              </div>
+              <Evidence task={task} pull={pull} body={pull.evidence.body} />
             )}
             <details className="m-verify-risk">
               <summary>風險說明</summary>

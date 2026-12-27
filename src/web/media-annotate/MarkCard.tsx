@@ -4,7 +4,7 @@
 import { Textarea, UnstyledButton } from "@mantine/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
-import { MarkDelete, MarkFinish } from "../icons/index.ts";
+import { MarkDelete, MarkFinish, MarkResume, MarkStop, MarkUnspan } from "../icons/index.ts";
 import { LbButton } from "../updatelog/LbButton.tsx";
 import { anchor } from "./anchor.ts";
 import css from "./MarkCard.module.css";
@@ -16,6 +16,15 @@ import type { Card } from "./useMediaMarks.ts";
  */
 export type OpenAt = "inline" | "beside" | "sheet";
 
+/** 錄影打開的那一則：繼續標註、停在這裡、取消連續 */
+export interface SpanActions {
+  /** 正在標哪一則 */
+  liveId: string | null;
+  onResume: (id: string) => void;
+  onStop: () => void;
+  onUnspan: (id: string) => void;
+}
+
 interface OpenProps {
   mark: MediaAnnotation;
   /** 第幾則 */
@@ -26,10 +35,19 @@ interface OpenProps {
   onEditNote: (id: string, note: string) => void;
   onCancel: () => void;
   onRemove: (id: string) => void;
+  span?: SpanActions;
+}
+
+/** 一個時刻、正在標、一段時間，各一顆 */
+function SpanButton({ mark, span }: { mark: MediaAnnotation; span: SpanActions }): ReactNode {
+  if (span.liveId === mark.id) return <LbButton icon={MarkStop} label="停在這裡" className={css.stop} onClick={span.onStop} />;
+  if (mark.t === null) return null;
+  if (mark.t.end > mark.t.start) return <LbButton icon={MarkUnspan} label="取消連續，只標開頭" onClick={() => span.onUnspan(mark.id)} />;
+  return <LbButton icon={MarkResume} label="繼續標註，影片會開始播" className={css.resume} onClick={() => span.onResume(mark.id)} />;
 }
 
 /** 這一塊用標註 id 當 key：換一則、收起再打開，「打開時的字」都重新記。 */
-function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove }: OpenProps): ReactNode {
+function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: OpenProps): ReactNode {
   const [openedWith] = useState(mark.note);
   const [text, setText] = useState(mark.note);
   const ref = useRef<HTMLDivElement>(null);
@@ -82,6 +100,7 @@ function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove }: OpenProp
       />
       <div className={css.row}>
         <LbButton icon={MarkDelete} label="刪掉" className={css.del} onClick={() => onRemove(mark.id)} />
+        {span !== undefined ? <SpanButton mark={mark} span={span} /> : null}
         <LbButton icon={MarkFinish} label="完成" className={css.ok} onClick={onCancel} />
       </div>
     </div>
@@ -103,7 +122,10 @@ export function MarkCard({
   inline = false,
   sheet = false,
   box,
+  span,
 }: {
+  /** 錄影才傳 */
+  span?: SpanActions;
   /** 在列表或時間軸下面，不浮在畫面上 */
   inline?: boolean;
   /** 手機：浮出的卡片放畫面底部 */
@@ -122,7 +144,7 @@ export function MarkCard({
     const m = marks.find((x) => x.id === card.id);
     if (m === undefined) return null;
     const at: OpenAt = inline ? "inline" : sheet ? "sheet" : "beside";
-    return <OpenMark key={m.id} mark={m} n={marks.indexOf(m) + 1} at={at} box={box} onEditNote={onEditNote} onCancel={onCancel} onRemove={onRemove} />;
+    return <OpenMark key={m.id} mark={m} n={marks.indexOf(m) + 1} at={at} box={box} onEditNote={onEditNote} onCancel={onCancel} onRemove={onRemove} span={span} />;
   }
   return (
     <div className={inline ? `${css.card} ${css.inline}` : css.card} data-mcard={inline ? "inline" : "float"} role="group" aria-label="新增標註">
