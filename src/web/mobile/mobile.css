@@ -244,6 +244,11 @@
   overflow-wrap: anywhere;
 }
 
+/* 任務頁的浮鈕出現時，底部再讓出它（離分頁列 16px、高 44px），捲到底的最後一段才在它上面。 */
+.m-main:has(.m-float) {
+  padding-bottom: calc(56px + 16px + 44px + 12px + env(safe-area-inset-bottom));
+}
+
 /* 左右拖換頁的橫帶：五個分頁根路由才有。外層不出橫向捲軸，直捲歸窗格，橫拖歸手勢。 */
 .m-main[data-paged="true"] {
   padding: 0;
