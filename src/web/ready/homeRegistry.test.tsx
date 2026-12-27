@@ -18,6 +18,7 @@ const TOP_BLOCKS = [
   { component: "CredentialBanner", key: "relations" },
   { component: "QuotaBanner", key: "quota" },
   { component: "LoadGapBanner", key: "gaps" },
+  { component: "QueuePendingBanner", key: "queue" },
 ] as const;
 
 beforeAll(() => {
@@ -154,6 +155,19 @@ describe("首頁頂端非同步區塊都要登記", () => {
     await wait(700);
     expect(mark()).toBeNull();
     quota.release(json({ quota: null }));
+    await wait(30);
+    expect(mark()).toBe("true");
+  });
+
+  it("QueuePending（queue）佇列還在讀而且重讀沒成功過，沒有 data-ready", async () => {
+    // 重讀失敗：gaps 那一格算完成，但清單還是打開那一次的，細列還在。
+    pollAnswer = () => new Response("讀取失敗", { status: 502 });
+    await mountHome();
+    await send(READY, RELATIONS, { type: "run", key: "queue" });
+    await wait(1800);
+    expect(document.querySelector('[role="status"] [aria-hidden="true"]')).not.toBeNull();
+    expect(mark()).toBeNull();
+    await send({ type: "done", key: "queue", total: 0 });
     await wait(30);
     expect(mark()).toBe("true");
   });

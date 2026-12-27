@@ -387,13 +387,45 @@ describe("規格站", () => {
 const byLabel = (host: Element, t: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll("button")].find((b) => b.textContent === t);
 
+// specs/pr-row：驗證站、審查站那一列。一個 PR 只有「看 diff」，兩個以上（含已關掉的）才寫編號。
+describe("驗證站、審查站的 PR 那一列", () => {
+  const rounds = [
+    { commit: "bbbbbbb", risk_note: note("新的風險說明", "bbbbbbb", "2026-01-02T00:00:00Z"), evidence: note("新證據", "bbbbbbb", "2026-01-02T00:00:00Z"), evidence_valid: true },
+    { commit: "aaaaaaa", risk_note: note("舊的風險說明", "aaaaaaa", "2026-01-01T00:00:00Z"), evidence: note("舊證據", "aaaaaaa", "2026-01-01T00:00:00Z"), evidence_valid: false },
+  ];
+  const main = pull({ rounds, risk_note: rounds[0]!.risk_note, evidence: rounds[0]!.evidence, evidence_valid: true });
+  const closed = pull({ number: 800, state: "closed", branch: "task/800" });
+
+  // 展開全部的輪次，拿每一列 PR 的字。
+  async function lines(box: string, station: string, pulls: PullRequest[]): Promise<string[]> {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ files: [] }), { status: 200 }));
+    const host = await mount(atBox(box, { pulls }), {}, station);
+    for (const b of host.querySelectorAll<HTMLElement>('[data-stepper-title][aria-expanded="false"]')) {
+      await act(async () => b.click());
+    }
+    return [...host.querySelectorAll('[data-block="pr-line"]')].map((l) => l.textContent ?? "");
+  }
+
+  for (const [name, box, station] of [
+    ["審查站", "審查關卡", "review"],
+    ["驗證站", "驗證關卡", "verify"],
+  ] as const) {
+    it(`${name}：一個 PR 時每一輪都只有「看 diff」，沒有版本`, async () => {
+      expect(await lines(box, station, [main])).toEqual(["看 diff", "看 diff"]);
+    });
+    it(`${name}：兩個以上（含已關掉的）時每一輪都多 PR #<編號>，沒有版本`, async () => {
+      expect(await lines(box, station, [closed, main])).toEqual(["PR #900看 diff", "PR #900看 diff"]);
+    });
+  }
+});
+
 describe("審查站", () => {
   const rounds = [
     { commit: "bbbbbbb", risk_note: note("新的風險說明", "bbbbbbb", "2026-01-02T00:00:00Z"), evidence: null, evidence_valid: false },
     { commit: "aaaaaaa", risk_note: note("舊的風險說明", "aaaaaaa", "2026-01-01T00:00:00Z"), evidence: null, evidence_valid: false },
   ];
 
-  it("兩輪都標第 N 輪；只有最後一輪的風險說明展開，先是一行 PR、版本、看 diff，接著全文", async () => {
+  it("兩輪都標第 N 輪；只有最後一輪的風險說明展開，先是一行看 diff，接著全文", async () => {
     const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })] });
     const host = await mount(t, {}, "review");
     const heads = [...host.querySelectorAll("[data-stepper-round]")].map((e) => e.textContent?.trim());
@@ -407,11 +439,10 @@ describe("審查站", () => {
     const bodies = [...host.querySelectorAll('[data-stepper-body]')].filter((b) => b.querySelector('[data-block="pr-line"]'));
     expect(bodies).toHaveLength(1);
     const line = bodies[0]!.querySelector('[data-block="pr-line"]')!;
-    expect(line.textContent).toContain("PR #900");
-    expect(line.textContent).toContain("bbbbbbb");
+    expect(line.textContent).toBe("看 diff");
     const a = line.querySelector("a")!;
-    expect(a.textContent).toBe("看 diff");
     expect(a.getAttribute("href")).toBe("https://github.com/seed-owner/example/pull/900/files");
+    expect(a.getAttribute("target")).toBe("_blank");
     expect(bodies[0]!.textContent).toContain("新的風險說明");
     expect(host.textContent).not.toContain("舊的風險說明");
     expect(host.querySelector("pre.diff")).toBeNull();
@@ -477,9 +508,7 @@ describe("驗證站", () => {
     expect([...host.querySelectorAll("[data-stepper-title]")].some((e) => e.textContent === "決定")).toBe(false);
     const [cur] = evidenceBodies(host);
     const line = cur!.querySelector('[data-block="pr-line"]')!;
-    expect(line.textContent).toContain("PR #900");
-    expect(line.textContent).toContain("bbbbbbb");
-    expect(line.querySelector("a")?.textContent).toBe("看 diff");
+    expect(line.textContent).toBe("看 diff");
     expect(cur!.textContent).toContain("新證據");
     // 展開第 1 輪的證據：多一次請求，網址帶那一輪的 commit
     await act(async () => titles[0]!.click());

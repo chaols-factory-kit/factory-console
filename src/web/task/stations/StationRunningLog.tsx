@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RunCalls } from "../run/RunCalls.tsx";
+import { hasRunRows, RunCalls } from "../run/RunCalls.tsx";
 import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 
@@ -23,7 +23,7 @@ export function StationRunningLog({ share }: { share: RunShare | null }): ReactN
     logState = "failed";
     body = <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
   } else {
-    logState = state.record.steps.some((s) => s.calls.length > 0) ? "full" : "empty";
+    logState = hasRunRows(state.record) ? "full" : "empty";
     body = <RunCalls steps={state.record.steps} record={state.record} />;
   }
   return (

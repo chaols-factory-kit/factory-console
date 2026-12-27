@@ -11,10 +11,14 @@ import { MarkList } from "../media-annotate/MarkList.tsx";
 import { Timeline } from "../media-annotate/Timeline.tsx";
 import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
 import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
+import { AddMark, Close, MediaPause, MediaPlay, Next, Previous, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useIsMobile } from "../useIsMobile.ts";
+import { LbButton } from "./LbButton.tsx";
+import css from "./Lightbox.module.css";
 import { lightboxSrc, type LightboxItem } from "./model.ts";
 import { Thumb } from "./Thumbs.tsx";
+import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
 
 export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 8;
@@ -30,7 +34,7 @@ const mmss =(s: number): string => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-// 影片的播放列放在會縮放的容器外面，固定在畫面下方，不跟著縮放。
+// 影片的播放列放在會縮放的容器外面，在畫面下方那一列，不跟著縮放。
 function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
   const [t, setT] = useState(0);
   const [d, setD] = useState(0);
@@ -50,20 +54,21 @@ function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
     };
   }, [video]);
   return (
-    <div className="ul-vc" role="group" aria-label="播放列">
-      <UnstyledButton
-        type="button"
+    <div className={css.transport} role="group" aria-label="播放列">
+      <LbButton
+        icon={playing ? MediaPause : MediaPlay}
+        label={playing ? "暫停（空白鍵）" : "播放（空白鍵）"}
         onClick={() => {
-          if (video === null) return;
-          if (video.paused) void video.play()?.catch(() => {});
-          else video.pause();
+          if (video !== null) togglePlay(video);
         }}
-      >
-        {playing ? "暫停" : "播放"}
-      </UnstyledButton>
+      />
       <Slider
-        className="ul-seek"
+        className={css.seek}
+        data-lb="seek"
         aria-label="播放位置"
+        color="violet.4"
+        size={4}
+        thumbSize={16}
         min={0}
         max={d || 1}
         step={0.1}
@@ -73,7 +78,7 @@ function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
           if (video !== null) video.currentTime = v;
         }}
       />
-      <span>
+      <span className={css.time} data-lb="time">
         {mmss(t)} / {mmss(d)}
       </span>
     </div>
@@ -232,28 +237,22 @@ export function Lightbox({
     lp.cancel();
     markHot.current = false;
   };
-  const goRef = useRef(go);
-  goRef.current = go;
-  const indexRef = useRef(index);
-  indexRef.current = index;
-  const singleRef = useRef(single);
-  singleRef.current = single;
+  useLightboxKeys({
+    onEscape: () => {
+      if (!composingRef.current) closeRef.current();
+    },
+    onStep: (d) => {
+      if (!single) go(index + d);
+    },
+    video: isVideo && !failed.has(index) ? video : null,
+  });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
-        if (!composingRef.current) closeRef.current();
-      }
-      else if (singleRef.current) return;
-      else if (e.key === "ArrowLeft") goRef.current(indexRef.current - 1);
-      else if (e.key === "ArrowRight") goRef.current(indexRef.current + 1);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
+  useEffect(
+    () => () => {
       from?.focus();
-    };
-  }, [from]);
+    },
+    [from],
+  );
 
   const e = items[index];
   if (e === undefined) return null;
@@ -351,6 +350,12 @@ export function Lightbox({
     }, DOUBLE_TAP_MS);
   };
   const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
+  // 播放列的拖曳聽在 document 上（Mantine）。光箱掛在 body，React 也聽在 body，
+  // 在這裡擋掉的話手指拖不動、放手也不算結束。
+  const stopTouch = (ev: SyntheticEvent): void => {
+    if (ev.target instanceof Element && ev.target.closest('[data-lb="seek"]') !== null) return;
+    ev.stopPropagation();
+  };
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
   const vidOn = an && isVideo && !bad;
   const list = (
@@ -379,8 +384,8 @@ export function Lightbox({
       onPointerUp={stop}
       onPointerCancel={stop}
       onTouchStart={stop}
-      onTouchMove={stop}
-      onTouchEnd={stop}
+      onTouchMove={stopTouch}
+      onTouchEnd={stopTouch}
     >
       <header className="ul-lh">
         <b>{title}</b>
@@ -389,23 +394,20 @@ export function Lightbox({
             {index + 1} / {items.length}
           </span>
         )}
-        <UnstyledButton
-          type="button"
+        <LbButton
+          icon={Close}
+          label="關閉"
+          className={css.close}
           onClick={() => {
             if (!composingRef.current) onClose();
           }}
-        >
-          關閉
-        </UnstyledButton>
+        />
       </header>
       <div className={single ? "ul-st one" : "ul-st"}>
-        {narrow || single ? null : (
-          <UnstyledButton type="button" aria-label="上一張" disabled={index === 0} onClick={() => go(index - 1)}>
-            ‹
-          </UnstyledButton>
-        )}
+        {narrow || single ? null : <LbButton icon={Previous} label="上一張" side="left" disabled={index === 0} onClick={() => go(index - 1)} />}
         <div
           className={zoom > 1 ? "ul-view z" : "ul-view"}
+          data-lb="view"
           data-zoom={zoom.toFixed(2)}
           onWheel={onWheel}
           onPointerDown={onDown}
@@ -485,43 +487,42 @@ export function Lightbox({
             </div>
           )}
         </div>
-        {narrow || single ? null : (
-          <UnstyledButton type="button" aria-label="下一張" disabled={index === items.length - 1} onClick={() => go(index + 1)}>
-            ›
-          </UnstyledButton>
-        )}
+        {narrow || single ? null : <LbButton icon={Next} label="下一張" side="right" disabled={index === items.length - 1} onClick={() => go(index + 1)} />}
         <div className="ul-foot">
           <p className="ul-cap">{e.name}</p>
-          <div className="ul-tools">
-            <UnstyledButton type="button" aria-label="縮小" onClick={() => setZ(zoom / 1.5)}>
-              −
-            </UnstyledButton>
-            <span className="ul-zv">{Math.round(zoom * 100)}%</span>
-            <UnstyledButton type="button" aria-label="放大" onClick={() => setZ(zoom * 1.5)}>
-              ＋
-            </UnstyledButton>
-            <UnstyledButton type="button" onClick={() => setZ(1)}>
-              重置
-            </UnstyledButton>
+        </div>
+        <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
+          {e.kind === "video" && !bad ? <VideoBar video={video} /> : null}
+          <div className={css.tools}>
+            {e.kind === "video" && !bad ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
+            <LbButton icon={ZoomOut} label="縮小" disabled={zoom <= ZOOM_MIN} onClick={() => setZ(zoom / 1.5)} />
+            <span className={css.pct} data-lb="zoom">
+              {Math.round(zoom * 100)}%
+            </span>
+            <LbButton icon={ZoomIn} label="放大" onClick={() => setZ(zoom * 1.5)} />
+            {zoom > ZOOM_MIN ? <LbButton icon={ZoomReset} label="還原大小" onClick={() => setZ(1)} /> : null}
             {an && !mobile && imgSize !== null ? (
-              <UnstyledButton
-                type="button"
-                onClick={() => {
-                  let t: { start: number; end: number } | null = null;
-                  if (isVideo) {
-                    if (video === null) return;
-                    video.pause();
-                    t = { start: video.currentTime, end: video.currentTime };
-                  }
-                  marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize, t);
-                }}
-              >
-                加標註
-              </UnstyledButton>
+              <>
+                <span className={css.sep} data-lb="sep" aria-hidden="true" />
+                <LbButton
+                  icon={AddMark}
+                  label="加標註"
+                  onClick={() => {
+                    let t: { start: number; end: number } | null = null;
+                    if (isVideo) {
+                      if (video === null) return;
+                      video.pause();
+                      t = { start: video.currentTime, end: video.currentTime };
+                    }
+                    marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize, t);
+                  }}
+                />
+              </>
             ) : null}
           </div>
-          {e.kind === "video" && !bad ? <VideoBar video={video} /> : null}
-          {vidOn ? (
+        </div>
+        {vidOn ? (
+          <div className="ul-foot">
             <div className="ul-vm">
               <Timeline
                 marks={vmarks}
@@ -539,8 +540,8 @@ export function Lightbox({
               ) : null}
               {narrow && !marks.composing ? list : null}
             </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
       {single ? null : (
         <aside className="ul-side" aria-label="全部證據" ref={sideRef}>

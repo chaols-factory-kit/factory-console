@@ -78,7 +78,7 @@ function stepSpec(
             <Empty task={task} />
           ) : (
             <div className="verify-pull" data-pull={pull.number}>
-              <PrLine pull={pull.number} version={round.commit} repo={repo} showDiff />
+              <PrLine pull={pull.number} repo={repo} showNumber={task.pulls.length > 1} />
               {newest ? (
                 <VerifyThumbs number={pull.number} annotate={annotateOf(task)} />
               ) : (

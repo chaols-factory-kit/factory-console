@@ -106,3 +106,84 @@ describe("GET /api/pulls/:number/evidence/*", () => {
     expect(calls).toEqual(["evidence 1 shot.png", "evidence 1 shot.png"]);
   });
 });
+
+describe("GET /api/pulls/:number/evidence/* 的 Range（#2953）", () => {
+  const BYTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const files = () =>
+    reader({
+      readEvidence: async (_n: number, p: string) => ({
+        name: p,
+        data: new Uint8Array(p.startsWith("empty") ? [] : BYTES),
+      }),
+    });
+  const ask = (path: string, range?: string) =>
+    make(files().src).request(`/api/pulls/1/evidence/${path}`, { headers: { Host: HOST, ...(range !== undefined ? { Range: range } : {}) } });
+  const body = async (res: Response) => [...new Uint8Array(await res.arrayBuffer())];
+
+  it("錄影沒要分段：200、整支，寫明收分段", async () => {
+    for (const name of ["run.webm", "run.mp4"]) {
+      const res = await ask(name);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("accept-ranges")).toBe("bytes");
+      expect(res.headers.get("content-length")).toBe("10");
+      expect(res.headers.get("content-range")).toBeNull();
+      expect(await body(res)).toEqual(BYTES);
+    }
+  });
+
+  it.each([
+    ["bytes=2-5", "bytes 2-5/10", [2, 3, 4, 5]],
+    ["bytes=0-", "bytes 0-9/10", BYTES],
+    ["bytes=7-", "bytes 7-9/10", [7, 8, 9]],
+    ["bytes=9-9", "bytes 9-9/10", [9]],
+    ["bytes=-3", "bytes 7-9/10", [7, 8, 9]],
+    ["bytes=-999", "bytes 0-9/10", BYTES],
+    ["bytes=8-999", "bytes 8-9/10", [8, 9]],
+  ])("%s：206、只回那一段", async (range, contentRange, expected) => {
+    const res = await ask("run.webm", range);
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-range")).toBe(contentRange);
+    expect(res.headers.get("content-length")).toBe(String(expected.length));
+    expect(res.headers.get("accept-ranges")).toBe("bytes");
+    expect(res.headers.get("content-type")).toBe("video/webm");
+    expect(await body(res)).toEqual(expected);
+  });
+
+  it.each([
+    ["run.webm", "bytes=10-", "bytes */10"],
+    ["run.webm", "bytes=20-30", "bytes */10"],
+    ["run.webm", "bytes=-0", "bytes */10"],
+    ["empty.webm", "bytes=0-", "bytes */0"],
+    ["empty.webm", "bytes=-1", "bytes */0"],
+  ])("%s %s 超出檔案：416", async (name, range, contentRange) => {
+    const res = await ask(name, range);
+    expect(res.status).toBe(416);
+    expect(res.headers.get("content-range")).toBe(contentRange);
+    expect(await body(res)).toEqual([]);
+  });
+
+  it.each(["bytes=5-2", "bytes=-", "bytes=a-b", "bytes=0-1,4-5", "items=0-1", ""])("看不懂或多段的 %j：照舊回整支", async (range) => {
+    const res = await ask("run.webm", range);
+    expect(res.status).toBe(200);
+    expect(await body(res)).toEqual(BYTES);
+  });
+
+  it("圖片帶 Range 照舊回整份", async () => {
+    for (const range of ["bytes=2-5", "bytes=99-"]) {
+      const res = await ask("shot.png", range);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-range")).toBeNull();
+      expect(await body(res)).toEqual(BYTES);
+    }
+  });
+
+  it("壞路徑帶 Range 一樣 400，不碰來源", async () => {
+    const { src, calls } = reader();
+    const app = make(src);
+    for (const path of ["..%2fx.webm", "a%5c..%5cx.webm", "a//x.webm"]) {
+      const res = await app.request(`/api/pulls/1/evidence/${path}`, { headers: { Host: HOST, Range: "bytes=0-1" } });
+      expect(res.status).toBe(400);
+    }
+    expect(calls).toEqual([]);
+  });
+});

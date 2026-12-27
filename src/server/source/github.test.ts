@@ -708,6 +708,61 @@ describe("github 來源：PR", () => {
   });
 });
 
+// 派工只把 failure、timed_out、startup_failure 當紅的。specs/no-screen-auto-mark/design.md B1。
+describe("github 來源：CI 紅的時候派工還會不會接手（ci_followup）", () => {
+  const raw = { number: 7, title: "p", body: null, state: "open", merged_at: null, head: { ref: "task/6", sha: "abcdef1234" } };
+  const done = (conclusion: string) => ({ status: "completed", conclusion });
+  const running = { status: "in_progress", conclusion: null };
+
+  function withCi(runs: unknown[], statuses: { state: string }[] = []) {
+    const { octokit, calls } = fake({
+      ...BASE,
+      "GET /repos/{owner}/{repo}/pulls": () => [raw],
+      "GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews": () => [],
+      "GET /repos/{owner}/{repo}/issues/{issue_number}/comments": () => [],
+      "GET /repos/{owner}/{repo}/commits/{ref}/check-runs": () => ({ check_runs: runs }),
+      "GET /repos/{owner}/{repo}/commits/{ref}/status": () => ({ statuses }),
+    });
+    return { src: createGithubSource({ octokit, owner: "o", repo: "r" }), calls };
+  }
+
+  it.each<[string, unknown[], { state: string }[], string, boolean]>([
+    ["全綠", [done("success"), done("skipped"), done("neutral")], [{ state: "success" }], "success", false],
+    ["在跑", [done("success"), running], [], "pending", false],
+    ["commit status 在跑", [done("success")], [{ state: "pending" }], "pending", false],
+    ["沒有任何 CI", [], [], "none", false],
+    ["紅：failure", [done("failure"), done("success")], [], "failure", true],
+    ["紅：timed_out", [done("timed_out")], [], "failure", true],
+    ["紅：startup_failure", [done("startup_failure")], [], "failure", true],
+    ["紅加在跑", [done("failure"), running], [], "failure", true],
+    ["取消", [done("cancelled"), done("success")], [], "failure", false],
+    ["要人按", [done("action_required")], [], "failure", false],
+    ["取消加在跑", [done("cancelled"), running], [], "failure", true],
+    ["取消加 commit status 在跑", [done("cancelled")], [{ state: "pending" }], "failure", true],
+    ["commit status failure 不算紅的", [done("success")], [{ state: "failure" }], "failure", false],
+    ["commit status error 不算紅的", [], [{ state: "error" }], "failure", false],
+    ["commit status 紅加在跑", [running], [{ state: "failure" }], "failure", true],
+  ])("%s", async (_name, runs, statuses, ci, followup) => {
+    const [p] = await withCi(runs, statuses).src.listPulls();
+    expect(p?.ci).toBe(ci);
+    // 沒有就不寫欄位，不是寫 false。
+    expect(p && "ci_followup" in p).toBe(followup);
+    expect(p?.ci_followup).toBe(followup ? true : undefined);
+  });
+
+  it("請求預算：讀一次 PR 清單的請求跟以前一樣，紅的也不多打", async () => {
+    const { src, calls } = withCi([done("cancelled"), running, done("failure")], [{ state: "pending" }]);
+    await src.listPulls();
+    expect(calls.map((c) => c.route).sort()).toEqual([
+      "GET /repos/{owner}/{repo}/commits/{ref}/check-runs",
+      "GET /repos/{owner}/{repo}/commits/{ref}/status",
+      "GET /repos/{owner}/{repo}/issues/{issue_number}/comments",
+      "GET /repos/{owner}/{repo}/pulls",
+      "GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews",
+    ]);
+  });
+});
+
 describe("github 來源：specs 與證據", () => {
   it("specs 從預設分支讀，帶 ref 與 sha", async () => {
     const { octokit, calls } = fake({

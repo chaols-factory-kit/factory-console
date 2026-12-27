@@ -59,7 +59,7 @@ const lb = (items: EvidenceRef[], start: number, onClose: () => void = () => {})
 const dlg = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const view = (): HTMLElement => dlg().querySelector<HTMLElement>(".ul-view")!;
 const counter = (): string => dlg().querySelector(".ul-lh span")!.textContent ?? "";
-const zoomText = (): string => dlg().querySelector(".ul-zv")!.textContent ?? "";
+const zoomText = (): string => dlg().querySelector('[data-lb="zoom"]')!.textContent ?? "";
 const transformOf = (): string => dlg().querySelector<HTMLElement>(".ul-xf")!.style.transform;
 
 async function ptr(target: Element, type: string, id: number, x: number, y: number): Promise<Event> {

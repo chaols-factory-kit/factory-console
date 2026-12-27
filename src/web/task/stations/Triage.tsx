@@ -14,7 +14,7 @@ import { RouteNote } from "../tags/RouteNote.tsx";
 import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { useRunRecord } from "../run/useRunRecord.ts";
-import { RunCalls } from "../run/RunCalls.tsx";
+import { hasRunRows, RunCalls } from "../run/RunCalls.tsx";
 import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { runHref } from "../stepHref.ts";
@@ -51,7 +51,7 @@ export function Running({ share, station = "分辨" }: { share: RunShare | null;
   // 一律用 RunCalls（最多畫最近 12 列），共用 share.live，不另外請求。標題由 stepper 那一步管。
   // 框一定畫。share 還是 null、右欄還沒讀到、右欄收起來（不讀）都是讀取中；畫骨架，不畫成空白。
   const phase = live === null ? "loading" : live.state.phase;
-  const hasCalls = record !== null && record.steps.some((s) => s.calls.length > 0);
+  const hasCalls = record !== null && hasRunRows(record);
   let body: ReactNode;
   if (record !== null) body = <RunCalls steps={record.steps} record={record} />;
   else if (phase === "loading") body = <RunLogSkeleton />;
@@ -80,7 +80,7 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
   const failed = row !== null && row.result === "failure" ? row : null;
   const state = useRunRecord(task.number, failed === null ? null : failed.n);
   const record = state !== null && state.phase === "loaded" && state.result.status === "ok" ? state.result.record : null;
-  const hasCalls = record !== null && record.steps.some((s) => s.calls.length > 0);
+  const hasCalls = record !== null && hasRunRows(record);
   return (
     <>
       {failed === null ? null : (

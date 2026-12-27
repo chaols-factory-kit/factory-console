@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoadKey } from "../../shared/model.ts";
-import { GAP_EFFECT, loadGaps } from "./gaps.ts";
+import { GAP_EFFECT, loadGaps, pollGaps } from "./gaps.ts";
 import { initialLoad, reduceLoad, type LoadAction } from "./useLoad.ts";
 
 const lines = (actions: LoadAction[]) => actions.reduce((s, a) => reduceLoad(s, a, 1000), initialLoad(0)).lines;
@@ -46,7 +46,17 @@ describe("loadGaps", () => {
     expect(loadGaps(base)[0]?.reason).toBe("沒有原因文字");
   });
 
-  it("GAP_EFFECT 只有兩類", () => {
-    expect(Object.keys(GAP_EFFECT).sort()).toEqual(["specs", "traces"]);
+  it("GAP_EFFECT 只有三類", () => {
+    expect(Object.keys(GAP_EFFECT).sort()).toEqual(["queue", "specs", "traces"]);
+  });
+
+  it("queue fail：回合併佇列一項；重讀回來的缺口畫成同一種", () => {
+    const item = { key: "queue", name: "合併佇列", reason: "502", effect: "卡片可能少標「合併中」" };
+    expect(loadGaps(lines([fail("queue", "502")]))).toEqual([item]);
+    expect(pollGaps([{ key: "queue", reason: "502" }])).toEqual([item]);
+  });
+
+  it("三類都 fail：照 LOAD_KEYS 順序", () => {
+    expect(loadGaps(lines([fail("traces"), fail("specs"), fail("queue")])).map((g) => g.key)).toEqual(["queue", "specs", "traces"]);
   });
 });
