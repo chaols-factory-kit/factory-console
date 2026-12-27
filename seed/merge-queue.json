@@ -4,6 +4,16 @@
     { "pull": 9842, "position": 2, "state": "QUEUED" }
   ],
   "trails": {
+    "9590": [
+      { "at": "2026-12-21T10:10:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-12-21T10:20:00Z", "kind": "removed", "reason": "MERGE_CONFLICT", "ci_url": null },
+      { "at": "2026-12-21T10:30:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-12-21T10:45:00Z", "kind": "removed", "reason": null, "ci_url": null },
+      { "at": "2026-12-21T12:30:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-12-21T12:55:00Z", "kind": "removed", "reason": "合併群組的檢查失敗：匯出功能的舊測試在合併群組裡紅了，期待下載的檔名是 export.csv，實際拿到的是帶日期的檔名。同一條測試在分支上單獨跑是綠的，要跟預設分支合在一起才會重現，所以問題多半出在兩邊各改了一半：預設分支先改了檔名的組法，這一筆還照舊的寫。重送之前要先決定是改測試還是改檔名，兩邊都有人在用。這一段是合成資料，為了預覽「原因很長」要整段折行寫出、不能截斷而寫的，所以故意寫到超過兩百個字，手機寬度下會折成很多行，最後這一句看得到就表示沒有被切掉。", "ci_url": null },
+      { "at": "2026-12-21T13:20:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-12-21T13:45:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": "https://example.invalid/actions/runs/9590001" }
+    ],
     "9801": [
       { "at": "2026-12-03T09:00:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
       { "at": "2026-12-03T09:20:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": null }
