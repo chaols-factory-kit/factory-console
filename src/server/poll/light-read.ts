@@ -1,6 +1,6 @@
 import type { GoneEntry, PollResponse, Task } from "../../shared/model.ts";
 import type { TraceIndex } from "../local/traces.ts";
-import { readQueueInput } from "../line/queue.ts";
+import { readQueueInput, type QueueInput } from "../line/queue.ts";
 import { assembleTasks, type LineContext } from "../routes/read.ts";
 import type { PullInfo, ReadSource, SpecFile, TimelineEvent } from "../source/types.ts";
 import { STATIONS } from "../../shared/model.ts";
@@ -72,6 +72,11 @@ export interface LightReadOptions {
   skipPullBackfill?: boolean;
 }
 
+// 合併佇列讀不到是一個缺口：清單照樣回，任務上帶 queue_check。
+function queueGap(queue: QueueInput | undefined, gaps: Gaps): void {
+  if (queue?.state.status === "unreadable") gaps.push({ key: "queue", reason: queue.state.reason });
+}
+
 // 輪詢用的輕量讀取，只讀開著的。不讀關係。
 // 開著的任務清單、開著的 PR 清單、時間線讀不到就丟例外（整次失敗，不看哪些消失）；規格與動作紀錄各自成敗，進 gaps。
 // open：用戶端說它手上算開著的編號（已去重）。不在開著清單裡的最多讀 GONE_PER_ROUND 筆，結果放進 gone。
@@ -135,6 +140,7 @@ export async function lightRead(
   if (!opts.skipPullBackfill) await addPulls([...new Set(read.timelines.flatMap(missing))]);
 
   const queue = await readQueueInput(reader, read.issues, pulls);
+  queueGap(queue, gaps);
   const tasks: Task[] = assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap, queue);
 
   const present = new Set(read.issues.map((i) => i.number));
@@ -200,6 +206,7 @@ export async function lightReadAll(
   const wrap = closedWrap(line, now, memo, specs, traces);
 
   const queue = await readQueueInput(reader, read.issues, pulls);
+  queueGap(queue, gaps);
   const tasks: Task[] = slimClosed(assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap, queue));
   return { tasks, gone: [], gaps };
 }

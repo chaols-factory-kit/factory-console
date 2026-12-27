@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { MantineProvider } from "@mantine/core";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -136,9 +137,84 @@ describe("手機任務頁頂端", () => {
     const host = await render(<MobileTask {...props({ task })} />);
     const t = head(host).querySelector("dl")!.textContent!;
     expect(t).toContain("一般");
-    expect(t).toContain("PR #12");
-    expect(t).toContain("CI success");
+    expect(t).toContain("#12");
+    expect(t).toContain("通過");
     expect(t).not.toContain("還沒有 PR");
+  });
+
+  // specs/pr-row：PR 那一列換成 PR、CI、commit 三列，內容跟電腦右欄一樣。
+  describe("PR、CI、commit 三列", () => {
+    const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, state: "open", ci: "success", head_sha: "abcdef1234567", ...over });
+    const show = async (pulls: unknown[], over: Partial<MobileTaskProps> = {}): Promise<HTMLElement> =>
+      head(await render(<MobileTask {...props({ task: mk(5, { pulls: pulls as never }), ...over })} />)).querySelector<HTMLElement>("dl")!;
+    const cell = (dl: HTMLElement, row: string): HTMLElement | null => dl.querySelector<HTMLElement>(`dd[data-row="${row}"]`);
+    const chips = (dl: HTMLElement, row: string): string[] => [...cell(dl, row)!.querySelectorAll(".chip")].map((c) => c.textContent ?? "");
+    const labels = (dl: HTMLElement): string[] => [...dl.querySelectorAll("dt")].map((d) => d.textContent ?? "");
+
+    it("有 PR：三列在原本 PR 那一列的位置，其他列照舊", async () => {
+      const dl = await show([pr(12)]);
+      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "PR", "CI", "commit", "被擋住"]);
+      for (const row of ["pr", "ci", "sha"]) expect(dl.querySelector(`dt[data-row="${row}"]`)).not.toBeNull();
+      expect(chips(dl, "pr")).toEqual(["#12", "開著"]);
+      expect(chips(dl, "ci")).toEqual(["通過"]);
+      expect(cell(dl, "sha")!.querySelector(".info-sha")!.textContent).toBe("abcdef1");
+    });
+
+    it("#<編號> 開那個 PR、新分頁，是唯一能點的", async () => {
+      const dl = await show([pr(12)]);
+      const a = cell(dl, "pr")!.querySelector<HTMLAnchorElement>("a.m-task-pr-link")!;
+      expect(a.textContent).toBe("#12");
+      expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/pull/12");
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")).toContain("noopener");
+      expect(cell(dl, "pr")!.querySelectorAll("a")).toHaveLength(1);
+      expect(cell(dl, "ci")!.querySelector("a, button")).toBeNull();
+    });
+
+    it("沒有 repo 名稱：#<編號> 照寫但不能點", async () => {
+      const dl = await show([pr(12)], { repo: "" });
+      expect(chips(dl, "pr")).toEqual(["#12", "開著"]);
+      expect(cell(dl, "pr")!.querySelector("a")).toBeNull();
+    });
+
+    it.each([
+      ["open", "開著"],
+      ["merged", "已合併"],
+      ["closed", "已關掉"],
+    ])("PR 狀態 %s 寫 %s", async (state, name) => {
+      expect(chips(await show([pr(12, { state })]), "pr")).toEqual(["#12", name]);
+    });
+
+    it.each([
+      ["success", "通過"],
+      ["failure", "失敗"],
+      ["pending", "跑著"],
+      ["none", "沒有"],
+    ])("CI %s 寫 %s", async (ci, name) => {
+      expect(chips(await show([pr(12, { ci })]), "ci")).toEqual([name]);
+    });
+
+    it("兩個以上的 PR：寫最後一個開著的，沒有開著的寫最後一個", async () => {
+      const open = await show([pr(11), pr(12, { state: "closed" })]);
+      expect(chips(open, "pr")).toEqual(["#11", "開著"]);
+      const none = await show([pr(11, { state: "merged" }), pr(12, { state: "closed" })]);
+      expect(chips(none, "pr")).toEqual(["#12", "已關掉"]);
+    });
+
+    it("沒有 PR：PR 列寫「還沒有 PR」，沒有 CI 與 commit 兩列", async () => {
+      const dl = await show([]);
+      expect(cell(dl, "pr")!.textContent).toBe("還沒有 PR");
+      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "PR", "被擋住"]);
+    });
+
+    it("mobile.css：「看 diff」與 PR 連結高 44px", () => {
+      const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+      for (const selector of [".m-task .pr-line-diff", ".m-task-pr-link"]) {
+        const rule = css.split("}").find((r) => r.split("{")[0]!.trim().endsWith(selector));
+        expect(rule, `mobile.css 沒有 ${selector}`).toBeDefined();
+        expect(rule).toMatch(/min-height:\s*44px/);
+      }
+    });
   });
 
   it("等級與類型用跟中欄一樣的標籤元件", async () => {

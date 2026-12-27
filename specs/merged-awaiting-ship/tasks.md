@@ -2,8 +2,8 @@
 
 順序是 1 → 2 → 3。4 等 2。每一個頂層項目是一筆子任務。每一筆的測試檔跟著改，放在原檔旁邊。
 
-- [ ] 1. 預覽演出合併之後的幾段
-- [ ] 1.1 預覽的變化認得合併、上線站在跑、關掉
+- [x] 1. 預覽演出合併之後的幾段
+- [x] 1.1 預覽的變化認得合併、上線站在跑、關掉
   - `src/server/poll/overlay.ts` 的變化檔，每一筆任務多三個可省略的欄位：`merged_at`、`running_station`、`closed_at`。意思照 `design.md` 第 6 節 A
   - `merged_at` 讓這筆任務的 PR 在所有讀 PR 的入口都是已合併
   - `closed_at` 讓這筆任務不在開著的清單，單筆讀回已關
@@ -12,7 +12,7 @@
   - 可觀察完成狀態：測試裡三個欄位各自生效。型別不對時整套演法當沒帶。GitHub 模式的重讀跟今天一樣
   - _Requirements: 5.1_
   - _Boundary: 預覽演出合併之後的幾段_
-- [ ] 1.2 兩筆初始資料與情境登記
+- [x] 1.2 兩筆初始資料與情境登記
   - #9840：帶 `fac-evidence`，開著的 PR #9842，有證據留言，排進 `seed/merge-queue.json`
   - #9841：帶 `fac-evidence`，已合併的 PR #9843。`seed/dispatch-waiting.json` 加一筆 `worker-failed`，時間晚於合併時間
   - 兩筆的時間線都要提到自己的 PR
@@ -20,6 +20,7 @@
   - 改 `.factory/contract.json` 的 `preview.scenarios`，加兩條，`name`、`how`、`from` 照 `design.md` 第 6 節 A
   - 寫死筆數的現有測試與 `scripts/seed-verify.mjs` 撞到的話一起改
   - 可觀察完成狀態：照情境的網址重讀四次，#9840 依序是「PR 開著而且在佇列裡」「PR 已合併」「上線站在跑」「不在清單」。#9841 的等待紀錄讀得到。`contract.json` 有那兩條。`npm test` 全綠
+  - _偏離原計畫：design 寫「開首頁看 #9840」就看得到「合併中」，實際上排在佇列裡的排在等廠主的後面，產線圖的框畫不到它，右側視窗的卡又沒有「合併中」字樣。改成 `src/web/map/StationDrawer.tsx` 的卡跟產線圖的卡一樣帶「合併中」（這一筆原本只加預覽資料），情境的 `how` 改寫成點開「驗證關卡」看_
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 預覽演出合併之後的幾段_
 

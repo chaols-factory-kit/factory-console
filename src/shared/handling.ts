@@ -1,7 +1,7 @@
 // 待決定的處理方式：代處理（auto）或要介入（owner）。前後端同一份，純函式。
 // 判法見 specs/decide-auto-mark/design.md 6.1。
-import { effective, REQUIREMENTS_GATE } from "./effective.ts";
-import type { GateSettings, Task, WaitingItem } from "./model.ts";
+import { effective, REQUIREMENTS_GATE, VERIFY_GATE } from "./effective.ts";
+import type { GateSettings, Task, WaitingItem, WaitingNote } from "./model.ts";
 import { compareSeverity } from "./severity.ts";
 
 export type Handling = "auto" | "owner" | "parked";
@@ -31,6 +31,21 @@ export interface HandlingCtx {
 
 const ALWAYS_OWNER = ["fac-needs-info", "fac-needs-decision", "fac-wont-do"];
 
+// 子任務沿用主任務的模式停在「看證據後合併」，而關卡上沒有東西可看：派工替廠主過。
+// 任務自己貼的模式（source 是 own）不適用。見 specs/no-screen-auto-mark/design.md B3。
+function passesNoScreen(task: Task, settings: GateSettings | null, parent: Pick<Task, "gate_labels"> | null): boolean {
+  if (task.nothing_to_see !== true || settings === null || settings.status !== "ok") return false;
+  const gates = effective(task, settings, parent);
+  return gates.source === "parent" && gates.cells[VERIFY_GATE] === "stop";
+}
+
+// 派工在等 CI 全綠：它記成要人看，其實下一輪會自己合併。開頭這一句抄自 dispatch.py。
+const CI_WAIT_REASON = "不派工。沒有可操作的畫面，等 CI 全綠。";
+
+function isCiWait(note: WaitingNote): boolean {
+  return note.code === "evidence" && note.reason.startsWith(CI_WAIT_REASON);
+}
+
 // item 沒給 cell 就是不認得，回 owner，不猜。
 export function handlingOf(
   task: Task,
@@ -46,6 +61,7 @@ export function handlingOf(
   if (item.cell === undefined) return "owner";
   const value = effective(task, settings, parent).cells[item.cell];
   if (value === "auto") return "auto";
+  if (value === "stop" && item.cell === VERIFY_GATE && passesNoScreen(task, settings, parent)) return "auto";
   // stop-if-ui 只在需求那一格有意思：有畫面才親自，沒有就代處理。別格出現它保底親自。
   if (value === "stop-if-ui" && item.cell === REQUIREMENTS_GATE) return item.has_ui === true ? "owner" : "auto";
   return "owner";
@@ -61,7 +77,7 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   // 派工等待檔的理由改判親自決定。判法見 specs/waiting-reason-line/design.md 6.2。
   const note = task.waiting_note;
   if (note !== undefined) {
-    if (note.human === true) return "owner";
+    if (note.human === true && !(isCiWait(note) && passesNoScreen(task, ctx.settings, ctx.parent(task)))) return "owner";
     if (note.code === "worker-failed" || note.code === "worker-stopped" || note.code === "advanced-stuck") return "owner";
     if (task.status_labels.includes("fac-needs-spec") && note.code === "held" && note.cause === "spec-hold") return "owner";
     if (task.status_labels.includes("fac-evidence") && (note.code === "pr-missing" || note.code === "held")) return "owner";

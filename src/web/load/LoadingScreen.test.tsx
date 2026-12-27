@@ -118,11 +118,11 @@ describe("LoadingScreen 預設畫面", () => {
 });
 
 describe("LoadingScreen", () => {
-  it("外層 class 是 loading-screen，七行，名稱與說明照 ui/loading.html", async () => {
+  it("外層 class 是 loading-screen，八行，名稱與說明照 ui/loading.html", async () => {
     const host = await show(initialLoad(0));
     await expand(host);
     expect(host.querySelector(".loading-screen")).not.toBeNull();
-    expect(rows(host)).toHaveLength(7);
+    expect(rows(host)).toHaveLength(8);
     const text = host.textContent ?? "";
     for (const w of [
       "控制台設定", "看哪個 repo、有沒有 GitHub 權杖",
@@ -174,12 +174,12 @@ describe("LoadingScreen", () => {
     expect(row(host, "tasks").textContent).toContain("1.3s");
   });
 
-  it("後三行有「不擋進入」，前四行沒有", async () => {
+  it("後四行有「不擋進入」，前四行沒有", async () => {
     const host = await show(initialLoad(0));
     await expand(host);
     expect(row(host, "relations").textContent).toContain("不擋進入");
     expect(row(host, "console").textContent).not.toContain("不擋進入");
-    expect(host.textContent?.match(/不擋進入/g)).toHaveLength(3);
+    expect(host.textContent?.match(/不擋進入/g)).toHaveLength(4);
   });
 
   it("百分比只算擋住進入的四行", () => {

@@ -9,7 +9,8 @@ export function renderDiagram(source: string, theme: "default" | "dark", id: str
       const mermaid = (await import("mermaid")).default;
       mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme });
       const { svg } = await mermaid.render(id, source);
-      return { svg };
+      // 嚴格模式清理 HTML 時會把 <br/> 寫回 <br>。<img> 只收合法的 XML，一個沒收尾整張就載不出來。
+      return { svg: svg.replace(/<br(\s[^<>]*?)?\/?>/g, "<br$1/>") };
     } catch (e) {
       return { error: e instanceof Error ? e.message : String(e) };
     }
