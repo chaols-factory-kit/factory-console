@@ -14,7 +14,7 @@ import type { WaitingRecord } from "../local/dispatch-waiting.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import { nothingToSee } from "../line/no-screen.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
-import { kickedItem, readQueueInput, type QueueInput } from "../line/queue.ts";
+import { kickedItem, readQueueInput, withMerged, type QueueInput } from "../line/queue.ts";
 import { isQueued } from "../../shared/queue.ts";
 import type { DispatchTable } from "../line/table.ts";
 import { anomalyWaitingItems, computeWaitingItems } from "../line/waiting.ts";
@@ -109,7 +109,7 @@ export function toTask(
   traces: TraceIndex,
   queue?: QueueInput,
 ): Task {
-  const matched = matchPulls(issue.number, pulls);
+  const matched = withMerged(matchPulls(issue.number, pulls), queue);
   const statusLabels = issue.labels.filter((l) => line.table.statusLabels.has(l));
   const dispatch = line.dispatchRecords()[issue.number];
   const pullViews = matched.map((p) => toPullRequest(p, line.account, queue?.state));

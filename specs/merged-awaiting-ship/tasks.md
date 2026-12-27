@@ -72,8 +72,8 @@
   - _Requirements: 1.5, 4.4_
   - _Boundary: 畫面寫出等上線與上線中_
 
-- [ ] 4. 合併那一刻不閃回看證據
-- [ ] 4.1 佇列經過帶回合併時間
+- [x] 4. 合併那一刻不閃回看證據
+- [x] 4.1 佇列經過帶回合併時間
   - `src/shared/queue.ts` 的 `QueueTrail`（`ok`）加可省略的 `merged_at`
   - `src/server/source/github.ts` 的經過查詢多要 `mergedAt`。不多打請求
   - `src/server/source/seed.ts` 從 `seed/merge-queue.json` 可省略的 `merged`（PR 編號對時間）回 `merged_at`
@@ -82,7 +82,7 @@
   - 可觀察完成狀態：測試裡 PR 清單寫開著、佇列沒有它、經過寫已合併，任務的 `Place.ship` 是 `waiting`，沒有「看證據，然後合併或退回」。經過讀失敗、佇列讀不到時跟今天一樣。一次組任務讀經過的次數跟今天一樣，超過就紅
   - _Requirements: 2.10_
   - _Boundary: 合併那一刻不閃回看證據_
-- [ ] 4.2 背景通知也看得到已合併的 PR
+- [x] 4.2 背景通知也看得到已合併的 PR
   - `src/server/poll/light-read.ts`：不補讀 PR 的那條路，對開著、帶 `fac-evidence` 的任務照樣補讀時間線提到的 PR
   - 其他任務照舊不補
   - 可觀察完成狀態：測試裡背景通知讀到合併過的任務時，它是等上線，不算進通知。同一個 PR 在 5 分鐘內最多讀 1 次，超過就紅

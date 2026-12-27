@@ -9,6 +9,8 @@ export interface QueueInput {
   state: QueueState | { status: "pending" };
   // PR 編號 → 經過的事件。沒讀到（或讀失敗）的 PR 不在裡面。
   trails: Map<number, QueueEvent[]>;
+  // PR 編號 → 合併時間。讀經過時已經合併的那幾個；PR 清單比佇列先讀，可能還寫開著。
+  merged?: Map<number, string>;
   now: number;
 }
 
@@ -30,6 +32,7 @@ export async function readQueueInput(
     state = { status: "unreadable", reason: e instanceof Error ? e.message : String(e) };
   }
   const trails = new Map<number, QueueEvent[]>();
+  const merged = new Map<number, string>();
   if (state.status === "ok" && typeof reader.getQueueTrail === "function") {
     const inQueue = new Set(state.entries.map((e) => e.pull));
     const wanted = new Set<number>();
@@ -46,14 +49,25 @@ export async function readQueueInput(
       [...wanted].map(async (n) => {
         try {
           const trail = runs ? await reader.getQueueTrail(n, runs) : await reader.getQueueTrail(n);
-          if (trail.status === "ok") trails.set(n, trail.events);
+          if (trail.status === "ok") {
+            trails.set(n, trail.events);
+            if (trail.merged_at !== undefined) merged.set(n, trail.merged_at);
+          }
         } catch {
           // 讀不到經過：不猜它被踢過。
         }
       }),
     );
   }
-  return { state, trails, now };
+  return { state, trails, merged, now };
+}
+
+// 讀經過時已經合併的，不管清單寫什麼都當成已合併。合併不會倒退。
+export function withMerged(pulls: PullInfo[], queue: QueueInput | undefined): PullInfo[] {
+  return pulls.map((p) => {
+    const at = queue?.merged?.get(p.number);
+    return at === undefined ? p : { ...p, state: "merged", merged_at: at };
+  });
 }
 
 // 這一筆任務有沒有 PR 被移出、超過一輪沒人接手。

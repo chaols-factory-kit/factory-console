@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -418,6 +418,14 @@ describe("seed 來源：合併佇列", () => {
     expect(t.events[21]?.kind).toBe("removed");
     expect(t.events.some((e) => (e.reason ?? "").length >= 300)).toBe(true);
     expect(t.events.some((e) => e.ci_url !== null)).toBe(true);
+  });
+
+  it("getQueueTrail：merge-queue.json 的 merged 有這個 PR 就帶 merged_at，沒有就不帶欄位", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "seed-merged-"));
+    writeFileSync(join(dir, "merge-queue.json"), JSON.stringify({ merged: { "7": "2026-12-14T04:00:00Z" } }));
+    const src = createSeedSource(dir);
+    expect(await src.getQueueTrail(7)).toMatchObject({ status: "ok", merged_at: "2026-12-14T04:00:00Z" });
+    expect("merged_at" in (await src.getQueueTrail(8))).toBe(false);
   });
 
   it("failSeedQueue（?seed-fail=queue）：兩個都回 unreadable，不是 off", async () => {

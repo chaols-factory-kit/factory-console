@@ -75,7 +75,7 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 const QUEUE_LIST_QUERY =
   "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){defaultBranchRef{name} mergeQueue{entries(first:100){nodes{position state pullRequest{number}}}}}}";
 const QUEUE_TRAIL_QUERY =
-  "query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){timelineItems(first:100,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason}}}}}}";
+  "query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){mergedAt timelineItems(first:100,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason}}}}}}";
 // 只要 spec/ 底下的分支，同一次回應帶預設分支的 head。回來的 name 不含 refPrefix。
 const SPEC_REFS_QUERY =
   'query($owner:String!,$repo:String!,$cursor:String){repository(owner:$owner,name:$repo){defaultBranchRef{target{oid}} refs(refPrefix:"refs/heads/spec/",first:100,after:$cursor){nodes{name target{oid}} pageInfo{hasNextPage endCursor}}}}';
@@ -779,6 +779,7 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
           (sharedRuns ?? readMergeGroupRuns()).catch(() => [] as MergeGroupRun[]),
         ]);
         const nodes = (data.repository?.pullRequest?.timelineItems?.nodes ?? []) as Json[];
+        const mergedAt: unknown = data.repository?.pullRequest?.mergedAt;
         const mark = `/pr-${pull}-`;
         const mine = runs
           .filter((r) => r.branch.includes(mark))
@@ -800,6 +801,7 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
           events,
           enqueued: events.filter((e) => e.kind === "enqueued").length,
           removed: events.filter((e) => e.kind === "removed").length,
+          ...(typeof mergedAt === "string" ? { merged_at: mergedAt } : {}),
         };
       } catch (e) {
         return { status: "unreadable", reason: errText(e) };
