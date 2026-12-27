@@ -1,14 +1,13 @@
-import { Slider } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { createPortal } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
+import type { MediaAnnotation } from "../article-annotate/types.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, type TapPoint } from "./lightbox-gesture.ts";
 import { minSide, type Rect, type Size, toNatural } from "../media-annotate/geometry.ts";
 import { createLongPress } from "../media-annotate/gesture.ts";
 import { MarkCard, type SpanActions } from "../media-annotate/MarkCard.tsx";
 import { MarkLayer } from "../media-annotate/MarkLayer.tsx";
 import { MarkList } from "../media-annotate/MarkList.tsx";
-import { Timeline } from "../media-annotate/Timeline.tsx";
 import { useMarkCounts } from "../media-annotate/useMarkCounts.ts";
 import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
 import { useRangeRecording } from "../media-annotate/useRangeRecording.ts";
@@ -21,6 +20,7 @@ import { LbButton } from "./LbButton.tsx";
 import { LightboxHint } from "./LightboxHint.tsx";
 import css from "./Lightbox.module.css";
 import { lightboxSrc, type LightboxItem } from "./model.ts";
+import { SeekBar } from "./SeekBar.tsx";
 import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
 
 export const ZOOM_MIN = 1;
@@ -40,8 +40,10 @@ export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.
 // 雙指縮放：兩指的距離從 d0 變 d1，倍率照比例；起始距離是 0 就不動。
 export const pinchZoom = (startZoom: number, d0: number, d1: number): number => (d0 <= 0 ? startZoom : clampZoom(startZoom * (d1 / d0)));
 
+const NO_MARKS: MediaAnnotation[] = [];
+
 // 影片的播放列放在會縮放的容器外面，在畫面下方那一列，不跟著縮放。
-function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
+function VideoBar({ video, marks, nums, openId, onOpen }: { video: HTMLVideoElement | null } & Pick<Parameters<typeof SeekBar>[0], "marks" | "nums" | "openId" | "onOpen">): ReactNode {
   const [t, setT] = useState(0);
   const [d, setD] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -52,7 +54,7 @@ function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
       setD(Number.isFinite(video.duration) ? video.duration : 0);
       setPlaying(!video.paused);
     };
-    const evs = ["timeupdate", "loadedmetadata", "play", "pause", "ended"] as const;
+    const evs = ["timeupdate", "loadedmetadata", "durationchange", "play", "pause", "ended"] as const;
     for (const e of evs) video.addEventListener(e, upd);
     upd();
     return () => {
@@ -68,19 +70,14 @@ function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
           if (video !== null) togglePlay(video);
         }}
       />
-      <Slider
-        className={css.seek}
-        data-lb="seek"
-        aria-label="播放位置"
-        color="violet.4"
-        size={4}
-        thumbSize={16}
-        min={0}
-        max={d || 1}
-        step={0.1}
-        label={null}
-        value={Math.min(t, d || 1)}
-        onChange={(v) => {
+      <SeekBar
+        time={t}
+        duration={d}
+        marks={marks}
+        nums={nums}
+        openId={openId}
+        onOpen={onOpen}
+        onSeek={(v) => {
           if (video !== null) video.currentTime = v;
         }}
       />
@@ -166,7 +163,7 @@ export function Lightbox({
     video.pause();
     video.currentTime = t;
   };
-  // 連續標註：正在標的那一則，列表與時間軸用記憶體裡的結尾
+  // 連續標註：正在標的那一則，列表與紅線用記憶體裡的結尾
   const liveId = rec.live?.id ?? null;
   const tmarks = useMemo(
     () => (rec.live === null ? vmarks : vmarks.map((m) => (m.id === rec.live?.id && m.t !== null ? { ...m, t: { start: m.t.start, end: rec.live.end } } : m))),
@@ -633,7 +630,7 @@ export function Lightbox({
         </div>
         {narrow || single ? null : <LbButton icon={Next} label="下一張" side="right" disabled={index === items.length - 1} onClick={() => go(index + 1)} />}
         <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
-          {e.kind === "video" && !bad ? <VideoBar video={video} /> : null}
+          {e.kind === "video" && !bad ? <VideoBar video={video} marks={an ? tmarks : NO_MARKS} nums={nums} openId={cardId} onOpen={fixed.jump} /> : null}
           <div className={css.tools}>
             {e.kind === "video" && !bad ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
             <LbButton icon={ZoomOut} label="縮小" disabled={zoom <= ZOOM_MIN} onClick={() => setZ(zoom / 1.5)} />
@@ -658,18 +655,9 @@ export function Lightbox({
             {toggleOn ? <LbButton icon={stripOpen ? StripCollapse : StripExpand} label={stripOpen ? "收起縮圖列" : "展開縮圖列"} onClick={() => setStripOpen((o) => !o)} /> : null}
           </div>
         </div>
-        {vidOn ? (
+        {vidOn && narrow && vmarks.length > 0 ? (
           <div className="ul-foot">
-            <div className="ul-vm">
-              <Timeline
-                marks={tmarks}
-                duration={vm.duration}
-                pending={marks.card !== null && marks.card.mode !== "view" ? marks.card.t : null}
-                openId={cardId}
-                onOpen={fixed.jump}
-              />
-              {narrow ? list : null}
-            </div>
+            <div className="ul-vm">{list}</div>
           </div>
         ) : null}
       </div>

@@ -723,36 +723,12 @@ button.ul-thumb:hover {
   top: calc(-8px / var(--ul-zoom, 1) - 1px);
 }
 
-/* 錄影：時間軸、紅線、列表 */
+/* 錄影的列表。手機在播放列下面，中間一條線 */
 .ul-vm {
   padding: 0 16px 8px;
   max-height: 40vh;
   overflow: auto;
-}
-.ul-tl {
-  position: relative;
-  background: #1d1e22;
-  border-radius: 4px;
-}
-.ul-tl-m {
-  position: absolute;
-  height: 10px;
-  min-width: 8px;
-  background: #e03131 !important;
-  border-radius: 5px;
-}
-.ul-tl-m.on {
-  outline: 2px solid #fff;
-}
-/* 還沒加上的那一則：一個點 */
-.ul-tl-p {
-  position: absolute;
-  top: 4px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  background: rgba(224, 49, 49, 0.5);
-  border-radius: 50%;
+  border-top: 1px solid #2c2e33;
 }
 .ul-mlist {
   list-style: none;

@@ -338,9 +338,21 @@ describe("其他的停法", () => {
   it("點紅線也是先停再跳；點正在標的這一條，標好的那段留著", async () => {
     await mount();
     await recordA();
-    await click(q('.ul-tl-m[data-mark="a"]')!);
+    await click(q('[data-lb="marks"] [data-mark="a"]')!);
     expect(span("a")).toEqual({ start: 6, end: 9.4 });
     expect(time).toBe(6);
+  });
+
+  it("正在標的那一條紅線看得出來，跟著變長；長到重疊就換排", async () => {
+    await mount();
+    await recordA(9);
+    const red = (id: string): HTMLElement => q(`[data-lb="marks"] [data-mark="${id}"]`)!;
+    expect(red("a").getAttribute("aria-current")).toBe("true");
+    expect(red("a").style.width).toBe("10%");
+    expect(red("b").dataset.lane).toBe("0");
+    await at(15);
+    expect(red("a").style.width).toBe("30%");
+    expect(red("b").dataset.lane).toBe("1");
   });
 
   it("點別則的紅框：跟點列表一樣，先停再跳到那一則的開頭", async () => {
@@ -458,12 +470,11 @@ describe("新加的那一則", () => {
 });
 
 describe("沒有拖紅點，沒開標註沒有列表", () => {
-  it("新加標註時，時間軸上沒有可以拖的結尾圓點", async () => {
+  it("新加標註時，播放列上沒有可以拖的結尾圓點", async () => {
     await mount();
     await press("加標註");
     expect(q('[aria-label="標註的結尾"]')).toBeNull();
-    expect(q(".ul-tl-dot")).toBeNull();
-    expect(q(".ul-tl-p")).not.toBeNull();
+    expect(q('[data-lb="marks"] [data-mark]')).toBeNull();
   });
 
   it("沒開標註的光箱沒有列表，也沒有提示", async () => {
