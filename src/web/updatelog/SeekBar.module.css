@@ -46,12 +46,10 @@
 .seek .mark[aria-current="true"] {
   outline: 2px solid var(--mantine-color-white);
 }
-@media (max-width: 640px) {
-  /* 手機的播放鈕高 44px，軌道往上抬，跟它對齊 */
-  .seek {
-    margin-bottom: 3px;
-  }
-  .seek .mark::after {
-    inset: -6px -8px -2px;
-  }
+/* 手機版光箱的播放鈕高 44px，軌道往上抬，跟它對齊 */
+:is([data-view="upright"], [data-view="wide"]) .seek {
+  margin-bottom: 3px;
+}
+:is([data-view="upright"], [data-view="wide"]) .seek .mark::after {
+  inset: -6px -8px -2px;
 }

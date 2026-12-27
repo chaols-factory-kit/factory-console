@@ -603,20 +603,32 @@ button.ul-thumb:hover {
   grid-column: 1 / -1;
   min-width: 0;
 }
-/* 手機的燈箱：箭頭的欄位拿掉，圖與影片撐滿寬。 */
-@media (max-width: 640px) {
-  .ul-st {
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-  }
-  .ul-xf {
-    width: 100%;
-  }
-  .ul-xf img,
-  .ul-xf video {
-    width: 100%;
-    height: auto;
-    max-height: 100%;
-  }
+/* 手機版光箱（data-view 是 upright 或 wide）：箭頭的欄位拿掉。
+   看屬性不看 @media：手機橫拿時寬度超過 640。 */
+.ul-lb:is([data-view="upright"], [data-view="wide"]) .ul-st {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+/* 直向：圖與影片撐滿寬。橫向不撐：高度不夠，撐寬會把元素壓扁，紅框跟圖對不上。 */
+.ul-lb[data-view="upright"] .ul-xf {
+  width: 100%;
+}
+.ul-lb[data-view="upright"] .ul-xf :is(img, video) {
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+}
+/* 橫向：百分比的上限只夾高、不縮寬。改照圖那一格的寬高算，元素的外框才等於看到的圖。
+   高度只有三百多：圖上下不留白，下面的標註列表限高，影像才看得到。 */
+.ul-lb[data-view="wide"] .ul-view {
+  container-type: size;
+  padding: 0;
+}
+.ul-lb[data-view="wide"] .ul-vm {
+  max-height: 20vh;
+}
+.ul-lb[data-view="wide"] .ul-xf :is(img, video) {
+  max-width: 100cqw;
+  max-height: 100cqh;
 }
 
 /* 證據標註：只作用在 annotate 開的燈箱（.ul-xf.an 與它的卡片）。 */

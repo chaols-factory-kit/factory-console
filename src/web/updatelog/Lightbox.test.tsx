@@ -292,13 +292,15 @@ describe("手機版光箱", () => {
     }
   });
 
-  it("樣式：640px 以下 .ul-st 單欄、.ul-xf 與圖片影片寬 100%", () => {
+  it("樣式：手機版光箱 .ul-st 單欄；直向的 .ul-xf 與圖片影片寬 100%", () => {
     const css = readFileSync(resolve("src/web/updatelog/updatelog.css"), "utf8");
-    const media = css.slice(css.lastIndexOf("@media (max-width: 640px)"));
-    const rule = (sel: string): string => new RegExp(`(?:^|[\\s,}])${sel.replace(/[.]/g, "\\.")}\\s*(?:,[^{]*)?\\{([^}]*)\\}`).exec(media)?.[1] ?? "";
-    expect(rule(".ul-st")).toMatch(/grid-template:[^;/]*\/\s*minmax\(0,\s*1fr\)\s*;/);
-    expect(rule(".ul-xf")).toMatch(/width:\s*100%/);
-    const img = /\.ul-xf img,\s*\.ul-xf video\s*\{([^}]*)\}/.exec(media)?.[1] ?? "";
+    const rule = (sel: string): string => {
+      const at = css.indexOf(`\n${sel} {`);
+      return at === -1 ? "" : css.slice(at, css.indexOf("}", at));
+    };
+    expect(rule('.ul-lb:is([data-view="upright"], [data-view="wide"]) .ul-st')).toMatch(/grid-template:[^;/]*\/\s*minmax\(0,\s*1fr\)\s*;/);
+    expect(rule('.ul-lb[data-view="upright"] .ul-xf')).toMatch(/width:\s*100%/);
+    const img = rule('.ul-lb[data-view="upright"] .ul-xf :is(img, video)');
     expect(img).toMatch(/width:\s*100%/);
     expect(img).toMatch(/height:\s*auto/);
     expect(img).toMatch(/max-height:\s*100%/);

@@ -24,7 +24,8 @@ beforeAll(() => {
 function setMobile(on: boolean): void {
   mobile = on;
   window.matchMedia = ((query: string) => ({
-    matches: mobile && query.includes("max-width: 639"),
+    // 控制台（639.98px）與光箱（640px）兩個查詢在手機上一起成立
+    matches: mobile && /max-width: (639|640)/.test(query),
     media: query,
     onchange: null,
     addEventListener: () => {},

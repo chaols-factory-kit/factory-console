@@ -14,13 +14,15 @@ import { useRangeRecording } from "../media-annotate/useRangeRecording.ts";
 import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
 import { AddMark, Close, MediaPause, MediaPlay, Next, Previous, StripCollapse, StripExpand, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
 import { useBackCloses } from "../overlayHistory.ts";
-import { useIsMobile } from "../useIsMobile.ts";
+import { holdLayout } from "../useIsMobile.ts";
 import { Filmstrip, mmss, type Lengths } from "./Filmstrip.tsx";
 import { LbButton } from "./LbButton.tsx";
 import { LightboxHint } from "./LightboxHint.tsx";
 import css from "./Lightbox.module.css";
 import { lightboxSrc, type LightboxItem } from "./model.ts";
+import { PhoneLightbox } from "./phoneLightbox.ts";
 import { SeekBar } from "./SeekBar.tsx";
+import { useLightboxView } from "./useLightboxView.ts";
 import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
 
 export const ZOOM_MIN = 1;
@@ -88,9 +90,6 @@ function VideoBar({ video, marks, nums, openId, onOpen }: { video: HTMLVideoElem
   );
 }
 
-// 窄螢幕的斷點，跟 updatelog.css 的 @media 同一個數字。
-const matchNarrow = (): MediaQueryList | null => (typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 640px)") : null);
-
 // 燈箱：從點的那一張開始，前後切換，最下面的縮圖列跳轉，圖與影片都能縮放拖曳。
 // 關閉（Esc、點外面、關閉鈕）之後焦點回到點開它的那個縮圖，列表不動。
 export function Lightbox({
@@ -122,8 +121,12 @@ export function Lightbox({
   const pinch = useRef<{ d: number; zoom: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const mobile = useIsMobile();
-  useBackCloses(true, onClose, mobile);
+  // 手機版光箱的每一件事都看 phone。手機橫拿時控制台是電腦版，光箱照樣是手機版。
+  const view = useLightboxView();
+  const phone = view !== "desk";
+  useBackCloses(true, onClose, phone);
+  // 開著的時候控制台不換版面，轉向才不會把光箱拆掉
+  useEffect(() => holdLayout(), []);
 
   // 證據標註（只有傳了 annotate 才用得到）。
   const cur = items[index];
@@ -140,7 +143,7 @@ export function Lightbox({
   const rec = useRangeRecording(an && isVideo ? video : null);
   const mode = an ? (marks.card?.mode ?? null) : null;
   const drafting = mode === "draft";
-  const hit = mobile ? MIN_BOX_PHONE : MIN_BOX_DESK;
+  const hit = phone ? MIN_BOX_PHONE : MIN_BOX_DESK;
   // 這一下按下去的事：從哪裡開始、拖過沒有、長按做了什麼
   const onDraft = useRef(false);
   const redraw = useRef<Point | null>(null);
@@ -291,8 +294,7 @@ export function Lightbox({
     };
   }, [video, drafting, dropDraft, retime]);
   useEffect(() => () => lp.cancel(), [lp]);
-  // 手機版（窄螢幕）：單指滑動換張、連點兩下縮放。沒有 matchMedia 當電腦版。
-  const [narrow, setNarrow] = useState(() => matchNarrow()?.matches ?? false);
+  // 手機版光箱：單指滑動換張、連點兩下縮放。
   const start0 = useRef<{ x: number; y: number; multi: boolean } | null>(null);
   const lastTap = useRef<TapPoint | null>(null);
   const closeTimer = useRef<number | null>(null);
@@ -301,15 +303,6 @@ export function Lightbox({
   const [lengths, setLengths] = useState<Lengths>({});
   const onLength = useCallback((i: number, seconds: number | null): void => setLengths((l) => ({ ...l, [i]: seconds })), []);
   const counts = useMarkCounts(annotate?.task ?? null, items);
-
-  useEffect(() => {
-    const m = matchNarrow();
-    if (m === null) return;
-    const upd = (): void => setNarrow(m.matches);
-    upd();
-    m.addEventListener?.("change", upd);
-    return () => m.removeEventListener?.("change", upd);
-  }, []);
 
   useEffect(
     () => () => {
@@ -391,7 +384,7 @@ export function Lightbox({
       drag.current = null;
     } else if (zoom > 1 && !markHot.current) {
       startDrag(ev);
-    } else if (drafting && !mobile && zoom === 1 && ev.pointerType !== "touch" && ev.pointerType !== "pen" && target?.closest(".ul-mk") == null) {
+    } else if (drafting && !phone && zoom === 1 && ev.pointerType !== "touch" && ev.pointerType !== "pen" && target?.closest(".ul-mk") == null) {
       // 虛線框還在，電腦沒放大時在框外用滑鼠拖：畫一個新的換掉
       redraw.current = { x: ev.clientX, y: ev.clientY };
     }
@@ -479,12 +472,12 @@ export function Lightbox({
         field?.blur();
         field?.focus({ preventScroll: true });
       }
-    } else if (narrow && ev.type === "pointerup") onGesture(ev);
+    } else if (phone && ev.type === "pointerup") onGesture(ev);
     else if (touches.current.size === 0) start0.current = null;
   };
-  // 窄螢幕等一個連點的間隔，第二次點擊到了就取消。
+  // 手機版等一個連點的間隔，第二次點擊到了就取消。
   const afterTap = (act: () => void): void => {
-    if (!narrow) return act();
+    if (!phone) return act();
     if (closeTimer.current !== null) {
       window.clearTimeout(closeTimer.current);
       closeTimer.current = null;
@@ -517,10 +510,10 @@ export function Lightbox({
   };
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
   const vidOn = an && isVideo && !bad;
-  const addOn = an && !mobile && imgSize !== null;
+  const addOn = an && !phone && imgSize !== null;
   // 只有一張時縮圖列與開關都沒有；開關只有電腦版有，手機一律顯示。
   const hasStrip = items.length > 1;
-  const toggleOn = hasStrip && !narrow;
+  const toggleOn = hasStrip && !phone;
   const list = (
     <MarkList
       marks={tmarks}
@@ -534,10 +527,11 @@ export function Lightbox({
     />
   );
 
-  // 掛到 body：手機版分頁在會位移的橫帶裡，fixed 會跟著橫帶偏出畫面。
-  return createPortal(
+  // 換版面只換樣式（data-view），不搬元素：影片、紅框、列表、輸入框轉向前後是同一個。
+  const box = (
     <div
       className={`ul-lb ${css.layout}${annotate !== undefined ? " an" : ""}${single ? " one" : ""}`}
+      data-view={view === "landscape" ? "wide" : view}
       role="dialog"
       aria-modal="true"
       aria-label={`證據：${title}`}
@@ -566,7 +560,7 @@ export function Lightbox({
         />
       </header>
       <div className={single ? "ul-st one" : "ul-st"}>
-        {narrow || single ? null : <LbButton icon={Previous} label="上一張" side="left" disabled={index === 0} onClick={() => go(index - 1)} />}
+        {phone || single ? null : <LbButton icon={Previous} label="上一張" side="left" disabled={index === 0} onClick={() => go(index - 1)} />}
         <div
           className={zoom > 1 ? "ul-view z" : "ul-view"}
           data-lb="view"
@@ -646,13 +640,13 @@ export function Lightbox({
                   onWrite={marks.write}
                   hit={hit}
                   zoom={zoom}
-                  mobile={mobile}
+                  mobile={phone}
                 />
               ) : null}
             </div>
           )}
         </div>
-        {narrow || single ? null : <LbButton icon={Next} label="下一張" side="right" disabled={index === items.length - 1} onClick={() => go(index + 1)} />}
+        {phone || single ? null : <LbButton icon={Next} label="下一張" side="right" disabled={index === items.length - 1} onClick={() => go(index + 1)} />}
         <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
           {e.kind === "video" && !bad ? <VideoBar video={video} marks={an ? tmarks : NO_MARKS} nums={nums} openId={cardId} onOpen={fixed.jump} /> : null}
           <div className={css.tools}>
@@ -679,16 +673,16 @@ export function Lightbox({
             {toggleOn ? <LbButton icon={stripOpen ? StripCollapse : StripExpand} label={stripOpen ? "收起縮圖列" : "展開縮圖列"} onClick={() => setStripOpen((o) => !o)} /> : null}
           </div>
         </div>
-        {vidOn && narrow && vmarks.length > 0 ? (
+        {vidOn && phone && vmarks.length > 0 ? (
           <div className="ul-foot">
             <div className="ul-vm">{list}</div>
           </div>
         ) : null}
       </div>
-      {liveId !== null ? <LightboxHint text={mobile ? "標註中，按暫停就停在這裡" : "標註中，按空白鍵就停在這裡"} /> : null}
-      {drafting ? <LightboxHint text={mobile ? "拖動紅框，長按框內寫標註" : "拖動紅框，雙擊框內寫標註"} /> : null}
-      {hasStrip && (narrow || stripOpen) ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
-      {vidOn && !narrow && vmarks.length > 0 ? (
+      {liveId !== null ? <LightboxHint text={phone ? "標註中，按暫停就停在這裡" : "標註中，按空白鍵就停在這裡"} /> : null}
+      {drafting ? <LightboxHint text={phone ? "拖動紅框，長按框內寫標註" : "拖動紅框，雙擊框內寫標註"} /> : null}
+      {hasStrip && (phone || stripOpen) ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
+      {vidOn && !phone && vmarks.length > 0 ? (
         <aside className={`ul-mside ${css.marks}`} aria-label="標註列表">
           {list}
         </aside>
@@ -703,11 +697,12 @@ export function Lightbox({
           onCancel={marks.cancel}
           onEditNote={marks.editNote}
           onRemove={marks.remove}
-          sheet={narrow}
+          sheet={phone}
           box={() => xfRef.current?.querySelector(`[data-mark="${cardId ?? "new"}"]`) ?? null}
         />
       ) : null}
-    </div>,
-    document.body,
+    </div>
   );
+  // 掛到 body：手機版分頁在會位移的橫帶裡，fixed 會跟著橫帶偏出畫面。
+  return createPortal(<PhoneLightbox.Provider value={phone}>{box}</PhoneLightbox.Provider>, document.body);
 }

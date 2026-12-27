@@ -33,8 +33,7 @@
   height: 100%;
   border-radius: 0;
 }
-@media (max-width: 640px) {
-  .wrap {
-    --lb-size: 44px;
-  }
+/* 手機版光箱 */
+:is([data-view="upright"], [data-view="wide"]) .wrap {
+  --lb-size: 44px;
 }

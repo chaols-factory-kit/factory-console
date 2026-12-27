@@ -195,11 +195,12 @@ describe("圖示按鈕", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("樣式：電腦 38 × 38，640px 以下 44 × 44", () => {
+  it("樣式：電腦 38 × 38，手機版光箱 44 × 44", () => {
     const css = readFileSync(resolve("src/web/updatelog/LbButton.module.css"), "utf8");
-    const media = css.slice(css.indexOf("@media (max-width: 640px)"));
-    expect(css.slice(0, css.indexOf("@media"))).toMatch(/--lb-size:\s*38px/);
-    expect(media).toMatch(/--lb-size:\s*44px/);
+    const phoneAt = css.indexOf(':is([data-view="upright"], [data-view="wide"]) .wrap');
+    expect(phoneAt).toBeGreaterThan(-1);
+    expect(css.slice(0, phoneAt)).toMatch(/--lb-size:\s*38px/);
+    expect(css.slice(phoneAt)).toMatch(/--lb-size:\s*44px/);
     expect(css).toMatch(/width:\s*var\(--lb-size\)/);
     expect(css).toMatch(/height:\s*var\(--lb-size\)/);
   });
