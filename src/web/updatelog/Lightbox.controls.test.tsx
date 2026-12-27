@@ -245,12 +245,11 @@ describe("底部那一列", () => {
     expect(barItems()).toEqual(["縮小", "zoom", "放大"]);
   });
 
-  it("這一列在會縮放的容器與圖的外面；原本的時間軸在它下面", async () => {
+  it("這一列在會縮放的容器與圖的外面；下面沒有第二條時間軸", async () => {
     await mount([vid], { annotate: true });
     expect(q("[data-lb='view']")!.contains(bar())).toBe(false);
-    const axis = q('[aria-label="標註時間軸"]')!;
-    expect(bar().contains(axis)).toBe(false);
-    expect(bar().compareDocumentPosition(axis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(q('[aria-label="標註時間軸"]')).toBeNull();
+    expect(q(".ul-foot")).toBeNull();
   });
 
   it("標註列表：電腦在右邊、手機在播放列下面", async () => {

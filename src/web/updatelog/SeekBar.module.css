@@ -1,0 +1,57 @@
+/* 播放列與紅線。見 specs/lightbox-rework/design.md 6.6。 */
+/* 高度由元件照排數給；拉桿貼著下緣，紅線從軌道上面往上疊。 */
+.seek {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  min-width: 80px;
+  margin: 0 10px;
+}
+/* 軌道的中心離下緣 19px。光箱永遠是深色底，軌道不跟著亮色主題走 */
+.seek > .slider {
+  flex: 1;
+  margin-bottom: 15px;
+  --slider-track-bg: var(--mantine-color-dark-4);
+}
+/* 白色圓鈕 */
+.seek :global(.mantine-Slider-thumb) {
+  border-color: var(--mantine-color-white);
+  background: var(--mantine-color-white);
+}
+/* 紅線那一層蓋在拉桿上，本身不吃點擊。左右縮排跟軌道一樣（Slider 的 size={4}） */
+.marks {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: calc(0.25rem * var(--mantine-scale));
+  right: calc(0.25rem * var(--mantine-scale));
+  pointer-events: none;
+}
+/* 兩個 class：蓋得過 .ul-lb button 的 background: none */
+.seek .mark {
+  position: absolute;
+  height: 8px;
+  min-width: 8px;
+  border-radius: 4px;
+  background: var(--mantine-color-red-8);
+  pointer-events: auto;
+}
+.seek .mark::after {
+  content: "";
+  position: absolute;
+  inset: -4px -4px -2px;
+}
+.seek .mark[aria-current="true"] {
+  outline: 2px solid var(--mantine-color-white);
+}
+@media (max-width: 640px) {
+  /* 手機的播放鈕高 44px，軌道往上抬，跟它對齊 */
+  .seek {
+    margin-bottom: 3px;
+  }
+  .seek .mark::after {
+    inset: -6px -8px -2px;
+  }
+}

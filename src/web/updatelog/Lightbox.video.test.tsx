@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EvidenceRef } from "../../shared/update-log.ts";
@@ -111,28 +113,92 @@ const type = async (s: string): Promise<void> => {
   });
 };
 
+// 播放列上的紅線
+const red = (id: string): HTMLElement | null => q(`[data-lb="marks"] [data-mark="${id}"]`);
+const reds = (): HTMLElement[] => qa('[data-lb="marks"] [data-mark]');
+const seekbar = (): HTMLElement => q('[data-lb="seekbar"]')!;
+
 describe("沒傳 annotate", () => {
-  it("版面不變：沒有時間軸、列表，外框沒有 an", async () => {
+  it("只有播放列：沒有紅線、列表，外框沒有 an", async () => {
+    // 沒開標註的光箱讀的是任務 0 的草稿鍵；那裡有東西也不能畫出來
+    writeDraft(draftKey(verifyScope(0), mediaDoc(7)), [mark("a", 10, 30)]);
     await mount(false);
-    expect(q(".ul-tl, .ul-mlist, .ul-mside")).toBeNull();
+    expect(q('[data-lb="seek"]')).not.toBeNull();
+    expect(reds()).toHaveLength(0);
+    expect(q(".ul-mlist, .ul-mside")).toBeNull();
     expect(dlg().classList.contains("an")).toBe(false);
   });
 });
 
-describe("時間軸與紅線", () => {
+describe("播放列上的紅線", () => {
   it("紅線依 lanes 分排：重疊換排，不重疊同一排", async () => {
     seed(mark("a", 10, 30), mark("b", 20, 40), mark("c", 50, 50));
     await mount(true);
-    const lane = (id: string): string | undefined => q(`.ul-tl-m[data-mark="${id}"]`)?.dataset.lane;
-    expect(lane("a")).toBe("0");
-    expect(lane("b")).toBe("1");
-    expect(lane("c")).toBe("0");
+    expect(red("a")?.dataset.lane).toBe("0");
+    expect(red("b")?.dataset.lane).toBe("1");
+    expect(red("c")?.dataset.lane).toBe("0");
+  });
+
+  it("紅線畫在播放列上，只有這一條時間軸", async () => {
+    seed(mark("a", 10, 30));
+    await mount(true);
+    expect(q('[data-lb="bar"]')!.contains(red("a"))).toBe(true);
+    expect(seekbar().contains(q('[data-lb="seek"]'))).toBe(true);
+    expect(seekbar().contains(red("a"))).toBe(true);
+    // 紅線疊在拉桿上，不在拉桿裡面：按紅線不會開始拖
+    expect(q('[data-lb="seek"]')!.contains(red("a"))).toBe(false);
+    expect(q('[aria-label="標註時間軸"]')).toBeNull();
+    expect(q(".ul-foot")).toBeNull();
+  });
+
+  it("位置與長度照時間；編號跟列表一樣", async () => {
+    seed(mark("b", 50, 50), mark("a", 10, 30));
+    await mount(true);
+    expect(red("a")!.style.left).toBe("10%");
+    expect(red("a")!.style.width).toBe("20%");
+    expect(red("b")!.style.left).toBe("50%");
+    expect(red("b")!.style.width).toBe("0%");
+    expect(red("a")!.getAttribute("aria-label")).toBe("標註 1，0:10");
+    expect(red("b")!.getAttribute("aria-label")).toBe("標註 2，0:50");
+  });
+
+  it("重疊時往上疊，播放列跟著變高；第一排貼著軌道", async () => {
+    seed(mark("a", 10, 30));
+    await mount(true);
+    const one = parseFloat(seekbar().style.height);
+    const oneTop = parseFloat(red("a")!.style.top);
+    cleanupTestRoots();
+    document.body.innerHTML = "";
+
+    seed(mark("a", 10, 30), mark("b", 20, 40));
+    await mount(true);
+    const two = parseFloat(seekbar().style.height);
+    expect(two).toBeGreaterThan(one);
+    // 第二排在第一排上面
+    expect(parseFloat(red("b")!.style.top)).toBeLessThan(parseFloat(red("a")!.style.top));
+    // 第一排離播放列底部一樣遠
+    expect(two - parseFloat(red("a")!.style.top)).toBe(one - oneTop);
+  });
+
+  it("手機一樣畫在播放列上", async () => {
+    narrow = true;
+    seed(mark("a", 10, 30), mark("b", 20, 40));
+    await mount(true);
+    expect(red("a")?.dataset.lane).toBe("0");
+    expect(red("b")?.dataset.lane).toBe("1");
+    expect(q('[aria-label="標註時間軸"]')).toBeNull();
+  });
+
+  it("只有紅線吃點擊，其他地方照舊拖得到播放列", () => {
+    const css = readFileSync(resolve("src/web/updatelog/SeekBar.module.css"), "utf8");
+    expect(css).toMatch(/\.marks\s*\{[^}]*pointer-events:\s*none/);
+    expect(css).toMatch(/\.seek \.mark\s*\{[^}]*pointer-events:\s*auto/);
   });
 
   it("點紅線開那一則，列表跟著展開，並跳到開頭、停住", async () => {
     seed(mark("a", 10, 30), mark("b", 50, 50));
     await mount(true);
-    await click(q('.ul-tl-m[data-mark="b"]')!);
+    await click(red("b")!);
     expect(time).toBe(50);
     expect(pause).toHaveBeenCalled();
     expect(q('.ul-mli[data-mark="b"]')!.getAttribute("aria-current")).toBe("true");
@@ -147,7 +213,8 @@ describe("時間軸與紅線", () => {
     await mount(true);
     await click(q('.ul-mli[data-mark="a"] .ul-mli-h')!);
     expect(time).toBe(10);
-    expect(q('.ul-tl-m[data-mark="a"]')!.className).toContain("on");
+    expect(red("a")!.getAttribute("aria-current")).toBe("true");
+    expect(red("b")!.getAttribute("aria-current")).toBe("false");
     expect(q('[data-mcard="float"]')).toBeNull();
     expect(q('.ul-mk[data-mark="a"]')).not.toBeNull();
   });
@@ -155,10 +222,11 @@ describe("時間軸與紅線", () => {
   it("刪掉不再問，框、紅線、列表都消失", async () => {
     seed(mark("a", 10, 30));
     await mount(true);
-    await click(q('.ul-tl-m[data-mark="a"]')!);
+    await click(red("a")!);
     await click(btn("刪掉")!);
     expect(readDraft(KEY)).toHaveLength(0);
-    expect(q(".ul-tl-m, .ul-mlist, .ul-mk")).toBeNull();
+    expect(reds()).toHaveLength(0);
+    expect(q(".ul-mlist, .ul-mk")).toBeNull();
   });
 });
 
@@ -166,7 +234,8 @@ describe("列表", () => {
   it("沒有標註時沒有列表", async () => {
     await mount(true);
     expect(q(".ul-mlist, .ul-mside")).toBeNull();
-    expect(q(".ul-tl")).not.toBeNull();
+    expect(q('[data-lb="seek"]')).not.toBeNull();
+    expect(reds()).toHaveLength(0);
   });
 
   it("照開頭時間排；播到的那一則亮起", async () => {
@@ -188,7 +257,7 @@ describe("列表", () => {
     expect(q(".ul-vm .ul-mlist")).toBeNull();
   });
 
-  it("手機：列表在時間軸下面", async () => {
+  it("手機：列表在播放列下面", async () => {
     seed(mark("a", 10, 30));
     narrow = true;
     await mount(true);
@@ -226,7 +295,8 @@ describe("長按加標註", () => {
       vi.advanceTimersByTime(LONG_PRESS_MS);
     });
     expect(pause).toHaveBeenCalled();
-    expect(q(".ul-tl-p")).not.toBeNull();
+    // 還沒加上的那一則，播放列上不畫東西（原稿）
+    expect(reds()).toHaveLength(0);
     await act(async () => {
       q('.ul-mk[data-mark="new"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     });
