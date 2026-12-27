@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
 import { toPullRequest } from "../line/pull.ts";
+import { deriveDecisions } from "../line/decider.ts";
 import { computeWaitingItems } from "../line/waiting.ts";
 import { readRelations, toEvidenceIndex } from "../routes/read.ts";
 import { createSeedSource, failSeedQueue } from "./seed.ts";
@@ -509,6 +510,14 @@ describe("seed 來源：合併佇列", () => {
     expect(t.events.some((e) => e.ci_url !== null)).toBe(true);
   });
 
+  it("getQueueTrail：merge-queue.json 的 merged 有這個 PR 就帶 merged_at，沒有就不帶欄位", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "seed-merged-"));
+    writeFileSync(join(dir, "merge-queue.json"), JSON.stringify({ merged: { "7": "2026-12-14T04:00:00Z" } }));
+    const src = createSeedSource(dir);
+    expect(await src.getQueueTrail(7)).toMatchObject({ status: "ok", merged_at: "2026-12-14T04:00:00Z" });
+    expect("merged_at" in (await src.getQueueTrail(8))).toBe(false);
+  });
+
   it("failSeedQueue（?seed-fail=queue）：兩個都回 unreadable，不是 off", async () => {
     const src = failSeedQueue(createSeedSource(SEED));
     expect((await src.getMergeQueue()).status).toBe("unreadable");
@@ -525,6 +534,43 @@ describe("contract.json：合併佇列的預覽情境", () => {
     expect(mine).toHaveLength(3);
     expect(mine.map((s) => s.name).join("|")).toMatch(/在佇列裡.*被踢過.*讀不到/);
     expect(mine.some((s) => s.how.includes("?seed-fail=queue"))).toBe(true);
+  });
+});
+
+describe("mobile-task-info 的預覽資料", () => {
+  it("#9590 的經過有 8 筆，含很長的原因、沒寫原因的被移出、CI 網址，而且不在佇列裡", async () => {
+    const src = createSeedSource(SEED);
+    const t = await src.getQueueTrail(9590);
+    expect(t.status).toBe("ok");
+    if (t.status !== "ok") return;
+    expect(t.events).toHaveLength(8);
+    expect(t.enqueued).toBe(4);
+    expect(t.removed).toBe(4);
+    const times = t.events.map((e) => Date.parse(e.at));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(t.events.some((e) => (e.reason ?? "").length >= 200)).toBe(true);
+    expect(t.events.some((e) => e.kind === "removed" && e.reason === null)).toBe(true);
+    expect(t.events.some((e) => e.ci_url !== null)).toBe(true);
+    const q = await src.getMergeQueue();
+    expect(q.status === "ok" && q.entries.some((e) => e.pull === 9590)).toBe(false);
+  });
+
+  it("#2473 新的那一筆決定寫得很長，仍以「派工：autopilot 」開頭", async () => {
+    const timeline = await createSeedSource(SEED).getTimeline(2473);
+    const decisions = deriveDecisions(
+      timeline.flatMap((e) => (e.type === "commented" ? [{ body: e.body, at: e.at, actor: e.actor, source: "issue" as const }] : [])),
+    );
+    expect(decisions).toHaveLength(2);
+    expect(decisions[1]?.result.startsWith("派工：autopilot ")).toBe(true);
+    expect(decisions[1]?.result.length).toBeGreaterThanOrEqual(80);
+  });
+
+  it("contract.json 登記了三條手機任務頁的情境", () => {
+    const path = join(SEED, "..", ".factory", "contract.json");
+    const c = JSON.parse(readFileSync(path, "utf8")) as { preview: { scenarios: { name: string; how: string; from: string }[] } };
+    const mine = c.preview.scenarios.filter((s) => s.from === "specs/mobile-task-info/");
+    expect(mine.map((s) => s.name)).toEqual(["手機任務頁：停下來的原因", "手機任務頁：PR 卡住的提示", "手機任務頁：可以點的決定"]);
+    expect(mine.every((s) => s.how.startsWith("seed 模式"))).toBe(true);
   });
 });
 

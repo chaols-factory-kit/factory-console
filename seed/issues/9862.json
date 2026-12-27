@@ -1,7 +1,7 @@
 {
   "number": 9862,
   "title": "範例：沒有畫面的子任務、CI 還在跑",
-  "body": "合成資料。no-screen-auto-mark：停在驗證關卡，整筆沒有可操作的畫面，好撤銷 × 小範圍。自己沒有模式標籤，主任務 #9860 帶 fac-gate-pm。PR #9872 的 CI 還在跑，派工記的理由是在等 CI 全綠。",
+  "body": "合成資料。no-screen-auto-mark：停在驗證關卡，整筆沒有可操作的畫面，好撤銷 × 小範圍。自己沒有模式標籤，主任務 #9860 帶 fac-gate-pm。PR #9872 的 CI 還在跑，派工記的理由是在等 CI 全綠。\n\n驗證：沒有可操作的畫面",
   "state": "open",
   "labels": [
     "fac-evidence",

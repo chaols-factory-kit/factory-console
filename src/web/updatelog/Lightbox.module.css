@@ -1,4 +1,21 @@
-/* 光箱的底部一列。自己佔 .ul-st 的一個格線列，不蓋住圖。見 specs/lightbox-rework/design.md 6.1。 */
+/* 光箱的版面與底部一列。見 specs/lightbox-rework/design.md 6.1、6.2。 */
+/* 標題列、圖與操作、縮圖列（Filmstrip，第 1 欄第 3 列）；右邊那一欄給標註列表，沒有就是 0 寬。 */
+.layout {
+  grid-template: 56px minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+}
+.layout > :global(.ul-st) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.layout > .marks {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  width: 280px;
+  overflow: auto;
+  padding: 12px;
+  border-left: 1px solid var(--mantine-color-dark-6);
+}
+/* 底部一列自己佔 .ul-st 的一個格線列，不蓋住圖。 */
 .bar {
   grid-column: 1 / -1;
   display: flex;
@@ -63,6 +80,9 @@
   margin-left: auto;
 }
 @media (max-width: 640px) {
+  .layout {
+    grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
   .bar {
     padding: 4px 6px;
   }

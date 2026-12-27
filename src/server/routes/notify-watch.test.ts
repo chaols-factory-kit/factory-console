@@ -226,6 +226,71 @@ describe("GET /api/notify-watch", () => {
   });
 });
 
+// 背景通知不補讀 PR，合併過的任務看起來像沒有 PR。開著、帶 fac-evidence 的要照樣補讀。
+describe("GET /api/notify-watch：合併過的任務", () => {
+  const MERGED_AT = new Date(T - 3_600_000).toISOString();
+  const issue = (n: number, label: string): IssueRef => ({
+    number: n,
+    title: `範例：通知 ${n}`,
+    body: "",
+    state: "open",
+    labels: [label],
+    created_at: new Date(T - 86_400_000).toISOString(),
+    updated_at: new Date(T - 3_600_000).toISOString(),
+  });
+  const merged: PullInfo = {
+    number: 3001,
+    title: "",
+    body: "",
+    branch: "task/1001",
+    state: "merged",
+    head_sha: "abc1234",
+    ci: "success",
+    reviews: [],
+    comments: [],
+    merged_at: MERGED_AT,
+  };
+  // 1001 帶 fac-evidence，1002 帶 fac-needs-decision。兩筆的時間線都提到一個不在開著清單裡的 PR。
+  function mergedReader(asked: number[]): ReadSource {
+    const issues = [issue(1001, "fac-evidence"), issue(1002, "fac-needs-decision")];
+    return {
+      ...countingReader({}),
+      listOpenTasks: async () => issues,
+      getTimeline: async (n: number): Promise<TimelineEvent[]> => [
+        { type: "labeled", label: issues[n - 1001]!.labels[0]!, at: MERGED_AT, actor: "x" },
+        { type: "cross-referenced", pull_number: n + 2000, at: MERGED_AT },
+      ],
+      getPull: async (n: number) => {
+        asked.push(n);
+        return n === 3001 ? merged : undefined;
+      },
+    } as ReadSource;
+  }
+
+  it("是等上線，不算進通知；沒帶 fac-evidence 的任務照舊不補讀", async () => {
+    const asked: number[] = [];
+    const body = await watch(make(mergedReader(asked), { ms: T }, "github"));
+    const t = body.tasks.find((x) => x.number === 1001);
+    expect(t?.place?.ship).toBe("waiting");
+    expect(t?.line.waiting_items).toEqual([]);
+    expect(pendingGates(body.tasks).map((g) => g.number)).toEqual([1002]);
+    expect(asked).toEqual([3001]);
+  });
+
+  it("請求預算：同一個已合併的 PR，5 分鐘內最多讀 1 次", async () => {
+    const asked: number[] = [];
+    const clock = { ms: T };
+    const app = make(mergedReader(asked), clock, "github");
+    // 最後一次是第 4 分 50 秒。
+    for (let t = 0; t < 5 * 60_000; t += 10_000) {
+      await watch(app);
+      await flush();
+      clock.ms += 10_000;
+    }
+    expect(asked).toEqual([3001]);
+  });
+});
+
 describe("請求預算", () => {
   it("60 秒、3 個分頁每 10 秒各打一次：開著的任務與 PR 清單各不超過 8 次，規格與 getPull 為 0", async () => {
     const counts: Record<string, number> = {};

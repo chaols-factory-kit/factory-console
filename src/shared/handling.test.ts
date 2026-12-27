@@ -244,6 +244,18 @@ describe("taskHandling：沒有東西可看的子任務", () => {
     it("在等 CI 全綠：auto", () => {
       expect(taskHandling(withNote(note("evidence", CI_WAIT)), pm)).toBe("auto");
     });
+    const NOT_SAID = "不派工。驗證站說沒有可操作的畫面，但規格沒說這一筆沒有畫面。待核准：看證據，然後合併或退回";
+    it("規格沒說沒有畫面的舊紀錄，內文現在有那一行了：auto", () => {
+      expect(taskHandling(withNote(note("evidence", NOT_SAID)), pm)).toBe("auto");
+    });
+    it("規格沒說沒有畫面，內文仍沒有那一行：owner", () => {
+      const { nothing_to_see: _drop, ...plain } = withNote(note("evidence", NOT_SAID));
+      expect(taskHandling(plain, pm)).toBe("owner");
+    });
+    it("讀不到任務內文：owner", () => {
+      const unreadable = "不派工。驗證站說沒有可操作的畫面，但讀不到任務內文，對不了規格。待核准：看證據，然後合併或退回";
+      expect(taskHandling(withNote(note("evidence", unreadable)), pm)).toBe("owner");
+    });
     it("同一個 code 換別的理由：owner", () => {
       expect(taskHandling(withNote(note("evidence", "不派工。CI 紅了。沒有可操作的畫面，但 CI 紅了")), pm)).toBe("owner");
       expect(taskHandling(withNote(note("evidence", "不派工。待核准：看證據，然後合併或退回")), pm)).toBe("owner");

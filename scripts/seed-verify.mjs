@@ -2297,7 +2297,8 @@ const verifyStepperCases = [];
 }
 
 // no-screen-auto-mark 1.2（specs/no-screen-auto-mark design 6 A）：停在驗證關卡、沒有畫面的子任務五種情況。
-// 放行條件抄自 design B2；帳號是 seed 模式的 seed-owner。
+// no-screen-body-line 1.3 加第六種：內文沒有那一行。
+// 放行條件抄自 no-screen-auto-mark design B2，內文那一行抄自 no-screen-body-line design A1；帳號是 seed 模式的 seed-owner。
 const noScreenCases = [];
 {
   const MODE_LABELS = ["fac-gate-engineer", "fac-gate-pm", "fac-gate-general"];
@@ -2307,7 +2308,8 @@ const noScreenCases = [];
   // 照留言時間取工廠帳號寫的最新一則。
   const latest = (p, head) =>
     p.comments.filter((c) => c.actor === "seed-owner" && c.body.startsWith(head)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1)?.body;
-  // 放行條件成立（模式標籤貼在誰身上、CI、派工紀錄除外）就回那一筆的 PR。
+  const hasSpecLine = (i) => /^[\s>*_-]*驗證[：:][\s*_]*沒有可操作的畫面/m.test(i.body ?? "");
+  // 放行條件成立（模式標籤貼在誰身上、CI、派工紀錄、任務內文那一行除外）就回那一筆的 PR。
   const eligiblePull = (i) => {
     const status = i.labels.filter(isStatus);
     if (i.state !== "open" || status.length !== 1 || status[0] !== "fac-evidence") return null;
@@ -2328,12 +2330,13 @@ const noScreenCases = [];
       quadrant[2] === "小範圍";
     return ok ? open[0] : null;
   };
-  const found = issues.flatMap((i) => {
+  const eligible = issues.flatMap((i) => {
     const pull = eligiblePull(i);
     if (pull === null) return [];
     const note = waiting.find((r) => r.number === i.number && r.label === "fac-evidence");
-    return [{ own: i.labels.filter((l) => l.startsWith("fac-gate-")), pull, note }];
+    return [{ own: i.labels.filter((l) => l.startsWith("fac-gate-")), pull, note, said: hasSpecLine(i) }];
   });
+  const found = eligible.filter((f) => f.said);
   const inherited = found.filter((f) => f.own.length === 0);
   const stopped = (n) => n?.human === true && !String(n.reason).startsWith(CI_WAIT);
   const cases = [
@@ -2345,6 +2348,10 @@ const noScreenCases = [];
     ["符合放行條件、CI 失敗、派工還沒停下來", inherited.some((f) => f.pull.ci === "failure" && f.pull.ci_followup === true && f.note === undefined)],
     ["CI 失敗、派工停下來", inherited.some((f) => f.pull.ci === "failure" && stopped(f.note))],
     ["自己貼 PM 模式標籤、其餘條件都成立", found.some((f) => f.own.includes("fac-gate-pm") && f.pull.ci === "success")],
+    [
+      "其餘條件都成立、內文沒有那一行",
+      eligible.some((f) => !f.said && f.own.length === 0 && f.pull.ci === "success" && f.note === undefined),
+    ],
   ];
   for (const [name, ok] of cases) {
     // 不寫等待檔的檔名：等待檔那幾條的測試靠檔名認是自己那一條紅的。
