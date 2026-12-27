@@ -1,0 +1,56 @@
+/* 其他截圖與錄影。樣子照 docs/design/evidence-article/article.html。 */
+.more {
+  border-top: 1px solid var(--mantine-color-default-border);
+  margin-top: 20px;
+}
+
+.summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--mantine-color-dimmed);
+  font-size: 15px;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  flex: none;
+  background: currentColor;
+  clip-path: polygon(25% 8%, 83% 50%, 25% 92%);
+}
+
+.more[open] .summary::before {
+  transform: rotate(90deg);
+}
+
+.summary:hover {
+  color: var(--mantine-color-text);
+}
+
+/* 展開後全部列出，換行 */
+.more :global(.ul-thumbs) {
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+
+.more :global(.ul-thumb) {
+  height: 52px;
+  border-radius: 4px;
+}
+
+/* 檔案不在 */
+.gone {
+  border-top: 1px solid var(--mantine-color-default-border);
+  margin: 20px 0 0;
+  padding-top: 10px;
+  font-size: 15px;
+}
