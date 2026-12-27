@@ -1,6 +1,7 @@
 import { Button } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
@@ -151,39 +152,41 @@ function TaskBody({
     );
   }
   return (
-    <div className="m-task">
-      {back}
-      <MobileTaskHead
-        task={task}
-        tasks={tasks}
-        relation={relation}
-        relations={relations}
-        repo={repo}
-        now={now}
-        status={statusLine(task, steps, current)}
-        onStatus={() => choose(stepOfStation(kind, current))}
-        moved={moved}
-        specs={specs}
-      />
-      {fullPending ? (
-        <SectionSkel />
-      ) : (
-        failed ?? (
-          <>
-            <div ref={stepperRef}>
-              <MobileStepper steps={steps} selected={selected} onSelect={choose} idPrefix="m-" />
-            </div>
-            <div ref={contentRef}>
-              <RevealContext.Provider value={jump.reveal}>
-                <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
-              </RevealContext.Provider>
-            </div>
-            <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={choose} contentRef={contentRef} />
-          </>
-        )
-      )}
-      <MobileTaskLists task={shown} tasks={tasks} relation={relation} onDecision={jump.pick} />
-    </div>
+    <ArticlePullSource pulls={shown.pulls}>
+      <div className="m-task">
+        {back}
+        <MobileTaskHead
+          task={task}
+          tasks={tasks}
+          relation={relation}
+          relations={relations}
+          repo={repo}
+          now={now}
+          status={statusLine(task, steps, current)}
+          onStatus={() => choose(stepOfStation(kind, current))}
+          moved={moved}
+          specs={specs}
+        />
+        {fullPending ? (
+          <SectionSkel />
+        ) : (
+          failed ?? (
+            <>
+              <div ref={stepperRef}>
+                <MobileStepper steps={steps} selected={selected} onSelect={choose} idPrefix="m-" />
+              </div>
+              <div ref={contentRef}>
+                <RevealContext.Provider value={jump.reveal}>
+                  <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
+                </RevealContext.Provider>
+              </div>
+              <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={choose} contentRef={contentRef} />
+            </>
+          )
+        )}
+        <MobileTaskLists task={shown} tasks={tasks} relation={relation} onDecision={jump.pick} />
+      </div>
+    </ArticlePullSource>
   );
 }
 
