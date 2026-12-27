@@ -39,11 +39,16 @@ function passesNoScreen(task: Task, settings: GateSettings | null, parent: Pick<
   return gates.source === "parent" && gates.cells[VERIFY_GATE] === "stop";
 }
 
-// 派工在等 CI 全綠：它記成要人看，其實下一輪會自己合併。開頭這一句抄自 dispatch.py。
-const CI_WAIT_REASON = "不派工。沒有可操作的畫面，等 CI 全綠。";
+// 過時的等待紀錄：派工記成要人看，其實不用叫廠主。開頭這兩句抄自 dispatch.py。
+// 第一句是在等 CI 全綠，下一輪會自己合併。第二句是內文沒有那一行；
+// 它只在 nothing_to_see 成立時略過（下面跟 passesNoScreen 一起判），那表示內文現在有那一行了。
+const OUTDATED_REASONS = [
+  "不派工。沒有可操作的畫面，等 CI 全綠。",
+  "不派工。驗證站說沒有可操作的畫面，但規格沒說這一筆沒有畫面。",
+];
 
-function isCiWait(note: WaitingNote): boolean {
-  return note.code === "evidence" && note.reason.startsWith(CI_WAIT_REASON);
+function isOutdatedWait(note: WaitingNote): boolean {
+  return note.code === "evidence" && OUTDATED_REASONS.some((r) => note.reason.startsWith(r));
 }
 
 // item 沒給 cell 就是不認得，回 owner，不猜。
@@ -77,7 +82,7 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   // 派工等待檔的理由改判親自決定。判法見 specs/waiting-reason-line/design.md 6.2。
   const note = task.waiting_note;
   if (note !== undefined) {
-    if (note.human === true && !(isCiWait(note) && passesNoScreen(task, ctx.settings, ctx.parent(task)))) return "owner";
+    if (note.human === true && !(isOutdatedWait(note) && passesNoScreen(task, ctx.settings, ctx.parent(task)))) return "owner";
     if (note.code === "worker-failed" || note.code === "worker-stopped" || note.code === "advanced-stuck") return "owner";
     if (task.status_labels.includes("fac-needs-spec") && note.code === "held" && note.cause === "spec-hold") return "owner";
     if (task.status_labels.includes("fac-evidence") && (note.code === "pr-missing" || note.code === "held")) return "owner";
