@@ -217,6 +217,65 @@ describe("手機任務頁頂端", () => {
     });
   });
 
+  // specs/mobile-task-info Requirement 1：停下來的原因寫在「誰處理」旁邊。
+  describe("誰處理與停下來的原因", () => {
+    const who = async (task: Task): Promise<HTMLElement> => head(await render(<MobileTask {...props({ task })} />)).querySelector<HTMLElement>('dd[data-row="who"]')!;
+    const chips = (dd: HTMLElement): string[] => [...dd.querySelectorAll("span.chip")].map((c) => c.textContent ?? "");
+    const waiting = (code: string): Task => mk(5, { status_labels: ["fac-needs-decision"], waiting_note: { code } as never });
+
+    it.each([
+      ["worker-failed", "工人失敗"],
+      ["worker-stopped", "工人停了"],
+      ["advanced-stuck", "標籤沒變"],
+    ])("%s：多一個寫著%s的標籤，兩個都不能點", async (code, name) => {
+      const dd = await who(waiting(code));
+      expect(chips(dd)).toHaveLength(2);
+      expect(chips(dd)[1]).toBe(name);
+      expect(dd.querySelector("a, button")).toBeNull();
+    });
+
+    it("連續被砍掉：同一套判法", async () => {
+      const task = mk(5, { status_labels: ["fac-needs-decision"] });
+      const body = "<!-- fac-station: dispatch -->\n派工：工人跑到一半被砍掉";
+      task.line = { ...task.line, stations: [{ comments: [{ at: "2026-01-10T09:00:00Z", body }] }] } as unknown as Task["line"];
+      const dd = await who(task);
+      expect(chips(dd)[1]).toBe("連續被砍掉");
+      expect(dd.querySelector("a, button")).toBeNull();
+    });
+
+    it("沒停下來：只有誰處理那一個標籤", async () => {
+      const dd = await who(mk(5));
+      expect(chips(dd)).toHaveLength(1);
+      expect(dd.textContent).toBe(chips(dd)[0]);
+      expect(dd.querySelector("a, button")).toBeNull();
+    });
+  });
+
+  // specs/mobile-task-info Requirement 2：提示放在清單下面。內容與經過見 MobileStuckNote.test.tsx。
+  describe("PR 卡住的提示", () => {
+    const show = async (pulls: unknown[]): Promise<HTMLElement> => head(await render(<MobileTask {...props({ task: mk(5, { pulls: pulls as never }) })} />));
+    const red = (number: number, over: Record<string, unknown> = {}) => ({ number, state: "open", ci: "failure", head_sha: "abcdef1234567", ...over });
+
+    it("放在頂端清單下面，剛打開是收著的，不發請求", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      const h = await show([red(12)]);
+      const note = h.querySelector<HTMLElement>("[data-part='stuck']")!;
+      expect(note.previousElementSibling).toBe(h.querySelector("dl"));
+      expect(note.querySelector("[aria-expanded]")!.getAttribute("aria-expanded")).toBe("false");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("看的是 PR 那一列寫的那一個", async () => {
+      const h = await show([red(11), red(12, { ci: "success" })]);
+      expect(h.querySelector("[data-part='stuck']")).toBeNull();
+    });
+
+    it("沒有 PR 沒有提示", async () => {
+      expect((await show([])).querySelector("[data-part='stuck']")).toBeNull();
+    });
+  });
+
   it("等級與類型用跟中欄一樣的標籤元件", async () => {
     const task = mk(5, { kind_labels: ["fac-kind-feature"] });
     const host = await render(<MobileTask {...props({ task })} />);
