@@ -1,7 +1,7 @@
 # 實作任務 — mobile-task-info
 
-- [ ] 1. B1 初始資料
-- [ ] 1.1 補合併佇列經過與很長的決定，登記三條預覽情境
+- [x] 1. B1 初始資料
+- [x] 1.1 補合併佇列經過與很長的決定，登記三條預覽情境
   - 改 `seed/merge-queue.json`：`trails` 加 `9590`，照 `design.md` 第 6 節 B1
   - 改 `seed/issues/2473.json`：第二則派工留言的第一行接長
   - 改 `contract.json` 的 `preview.scenarios`：加「手機任務頁：停下來的原因」「手機任務頁：PR 卡住的提示」「手機任務頁：可以點的決定」三條
