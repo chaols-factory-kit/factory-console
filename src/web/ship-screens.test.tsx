@@ -180,9 +180,13 @@ describe.each(SHIPS)("%s", (ship) => {
       />,
     );
     expect(host.querySelector('[data-part="status"]')?.textContent).toBe(`上線，${text}`);
-    const who = [...host.querySelectorAll("dt")].find((d) => d.textContent === "誰處理")?.nextElementSibling?.textContent;
-    expect(who).toBe(ship === "failed" ? "親自決定" : "自動");
+    const who = [...host.querySelectorAll("dt")].find((d) => d.textContent === "誰處理")?.nextElementSibling;
+    // 一格可能有兩個標記：誰處理，加停下來的原因。只有上線沒成功是停下來的。
+    const chips = [...(who?.querySelectorAll(".chip") ?? [])].map((c) => c.textContent);
+    expect(chips).toEqual(ship === "failed" ? ["親自決定", "工人失敗"] : ["自動"]);
     expect(host.querySelector('[data-part="go-decide"]')).toBeNull();
+    // 合併過的沒有開著的 PR，不畫卡住的提示。
+    expect(host.querySelector('[data-part="stuck"]')).toBeNull();
   });
 
   it("主任務的子任務清單寫這個字", async () => {

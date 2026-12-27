@@ -2,6 +2,8 @@ import { UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import { taskHandling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
+import { stoppedKindName } from "../../shared/stoppedText.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { staleNote } from "../detail/CacheNote.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
@@ -15,6 +17,7 @@ import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
 import { CI_NAME, PR_STATE_NAME, shownPull } from "../task/pullFacts.ts";
 import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
+import { MobileStuckNote } from "./MobileStuckNote.tsx";
 
 const mobileHref = (n: number): string => `#/m/task/${n}`;
 
@@ -131,6 +134,9 @@ export function MobileTaskHead({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = shownHandling(task, taskHandling(task, ctx));
+  // 停下來的原因與卡住的提示，判法都跟電腦右欄同一套。
+  const stopped = stoppedKind(task);
+  const pull = shownPull(task);
   // 規格關卡要對規格清單；頁面沒給清單（手機分支進頁不讀）就在這一格掛上時才讀一次。
   const needsSpecs = specs.length === 0 && task.line.waiting_items.some((i) => i.kind === "spec-gate");
   return (
@@ -169,14 +175,18 @@ export function MobileTaskHead({
         <dd>
           <KindRow task={task} />
         </dd>
-        <dt>誰處理</dt>
-        <dd>{HANDLING_NAME[handling]}</dd>
+        <dt data-row="who">誰處理</dt>
+        <dd data-row="who">
+          <span className="chip">{HANDLING_NAME[handling]}</span>
+          {stopped === null ? null : <span className="chip">{stoppedKindName(stopped)}</span>}
+        </dd>
         <PullRows task={task} repo={repo} />
         <dt>被擋住</dt>
         <dd>
           <BlockedByRow relation={relation} />
         </dd>
       </dl>
+      {pull === undefined ? null : <MobileStuckNote task={task} pull={pull} />}
     </header>
   );
 }

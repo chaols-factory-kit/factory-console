@@ -26,24 +26,51 @@ function pull(over: Partial<PullInfo> = {}): PullInfo {
     head_sha: HEAD, ci: "success", reviews: [], comments: [risk(), evidence()], ...over,
   };
 }
-const sees = (over: Partial<PullInfo> = {}): boolean => nothingToSee([pull(over)], "bot");
+const LINE = "驗證：沒有可操作的畫面";
+const sees = (over: Partial<PullInfo> = {}): boolean => nothingToSee([pull(over)], "bot", LINE);
+const seesBody = (body: unknown): boolean => nothingToSee([pull()], "bot", body);
 
-describe("nothingToSee：七個條件全部成立", () => {
+describe("nothingToSee：任務內文那一行", () => {
+  it.each([
+    ["單獨一行", "驗證：沒有可操作的畫面"],
+    ["清單符號", "- 驗證：沒有可操作的畫面"],
+    ["引用符號、半形冒號", "> 驗證: 沒有可操作的畫面"],
+    ["整行粗體", "**驗證：沒有可操作的畫面**"],
+    ["前後有別的行", "做這件事。\n\n驗證：沒有可操作的畫面\n\n其他。"],
+    ["CRLF 換行", "做這件事。\r\n驗證：沒有可操作的畫面\r\n其他。\r\n"],
+    ["半形冒號、沒有空格", "驗證:沒有可操作的畫面"],
+  ])("算：%s", (_name, body) => {
+    expect(seesBody(body)).toBe(true);
+  });
+
+  it.each([
+    ["在句子中間", "內文要寫「驗證：沒有可操作的畫面」"],
+    ["粗體只包「驗證」", "**驗證**：沒有可操作的畫面"],
+    ["沒有那一行", "做這件事。"],
+    ["空字串", ""],
+    ["undefined", undefined],
+    ["null", null],
+  ])("不算：%s", (_name, body) => {
+    expect(seesBody(body)).toBe(false);
+  });
+});
+
+describe("nothingToSee：其他七個條件全部成立", () => {
   it("全部成立回 true", () => {
     expect(sees()).toBe(true);
   });
 
   describe("1 開著的 PR 剛好一個", () => {
     it("沒有開著的", () => {
-      expect(nothingToSee([], "bot")).toBe(false);
+      expect(nothingToSee([], "bot", LINE)).toBe(false);
       expect(sees({ state: "merged" })).toBe(false);
       expect(sees({ state: "closed" })).toBe(false);
     });
     it("兩個開著的", () => {
-      expect(nothingToSee([pull(), pull({ number: 10 })], "bot")).toBe(false);
+      expect(nothingToSee([pull(), pull({ number: 10 })], "bot", LINE)).toBe(false);
     });
     it("旁邊有關掉的不算數", () => {
-      expect(nothingToSee([pull({ number: 8, state: "closed", comments: [] }), pull()], "bot")).toBe(true);
+      expect(nothingToSee([pull({ number: 8, state: "closed", comments: [] }), pull()], "bot", LINE)).toBe(true);
     });
   });
 
@@ -59,7 +86,7 @@ describe("nothingToSee：七個條件全部成立", () => {
       expect(sees({ comments: [risk({ actor: "someone" }), evidence()] })).toBe(false);
     });
     it("帳號問不到回 false", () => {
-      expect(nothingToSee([pull()], null)).toBe(false);
+      expect(nothingToSee([pull()], null, LINE)).toBe(false);
     });
     it("第一行是站名註記照樣認得", () => {
       const tagged = { ...evidence(), body: `<!-- fac-station: fac-verify -->\n${evidence().body}` };
@@ -116,12 +143,19 @@ describe("toTask 的 nothing_to_see", () => {
   const line: LineContext = { table, dispatchRecords: () => ({}), account: "bot", traces: () => ({ get: () => [] }) };
   const build = (labels: string[], over: Partial<IssueRef> = {}, pulls: PullInfo[] = [pull()]) =>
     toTask(
-      { number: 7, title: "t", body: "", state: "open", labels, created_at: "2026-01-01T00:00:00Z", ...over } as IssueRef,
+      { number: 7, title: "t", body: LINE, state: "open", labels, created_at: "2026-01-01T00:00:00Z", ...over } as IssueRef,
       [], pulls, [], line, { get: () => [] },
     );
 
   it("停在驗證關卡而條件成立：true", () => {
     expect(build(["fac-evidence", "fac-sev-normal"]).nothing_to_see).toBe(true);
+  });
+
+  it("同一筆任務內文加上那一行才有，拿掉就沒有", () => {
+    const labels = ["fac-evidence", "fac-sev-normal"];
+    expect(build(labels, { body: "做這件事。" })).not.toHaveProperty("nothing_to_see");
+    expect(build(labels, { body: `做這件事。\n\n${LINE}` }).nothing_to_see).toBe(true);
+    expect(build(labels, { body: "做這件事。" })).not.toHaveProperty("nothing_to_see");
   });
 
   it("不在驗證關卡沒有這個欄位", () => {

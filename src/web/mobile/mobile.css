@@ -244,6 +244,11 @@
   overflow-wrap: anywhere;
 }
 
+/* 任務頁的浮鈕出現時，底部再讓出它（離分頁列 16px、高 44px），捲到底的最後一段才在它上面。 */
+.m-main:has(.m-float) {
+  padding-bottom: calc(56px + 16px + 44px + 12px + env(safe-area-inset-bottom));
+}
+
 /* 左右拖換頁的橫帶：五個分頁根路由才有。外層不出橫向捲軸，直捲歸窗格，橫拖歸手勢。 */
 .m-main[data-paged="true"] {
   padding: 0;
@@ -957,11 +962,14 @@ button.m-status-card {
 }
 
 /* PR、CI、commit 三列（specs/pr-row）：PR 編號可點範圍 44px。 */
-.m-task-facts [data-row="pr"] {
+.m-task-facts [data-row="pr"],
+.m-task-facts [data-row="who"] {
   align-self: center;
 }
 
-.m-task-facts dd[data-row="pr"] {
+/* 「誰處理」的值與停下來的原因（specs/mobile-task-info）跟 PR 那一列同一種排法。 */
+.m-task-facts dd[data-row="pr"],
+.m-task-facts dd[data-row="who"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -986,6 +994,53 @@ button.m-status-card {
 
 .m-task-facts .info-sha {
   font-size: 13px;
+}
+
+/* PR 卡住的提示與合併佇列的經過（specs/mobile-task-info）：紅底、紅色左框。能按的都高 44px。 */
+.m-task-stuck {
+  margin: 10px 0 8px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--mantine-color-red-6);
+  border-radius: 0 4px 4px 0;
+  background: var(--mantine-color-red-light);
+  overflow-wrap: anywhere;
+}
+
+.m-task-stuck strong {
+  display: block;
+}
+
+.m-task-stuck button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mantine-color-anchor);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 兩層 class：蓋過 Mantine List 自己的字級。 */
+.m-task .m-task-trail {
+  font-size: 14px;
+}
+
+.m-task-trail li {
+  padding: 6px 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.m-task-trail .chip {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* 「那一次的 CI」留在那一句裡，不套外殼那條整行的 flex。 */
+.m-task .m-task-trail a {
+  display: inline-flex;
+  min-height: 44px;
+  color: var(--mantine-color-anchor);
 }
 
 /* 中欄的「看 diff」在手機上高 44px。 */
@@ -1070,9 +1125,81 @@ button.m-status-card {
   cursor: pointer;
 }
 
-.m-task-text {
-  white-space: pre-wrap;
+/* 決定（specs/mobile-task-info 的 B3）：展開用的三角形，收著與展開各一個，只顯示一個。 */
+.m-decisions-arrow {
+  display: inline-flex;
+  margin-right: 8px;
+  color: var(--mantine-color-dimmed);
+}
+
+.m-task-sec:not([open]) .m-decisions-arrow[data-when="open"],
+.m-task-sec[open] .m-decisions-arrow[data-when="closed"] {
+  display: none;
+}
+
+/* 一筆兩行，整筆能點。要贏過外殼的 .m-shell button（橫排、置中）。 */
+.m-task .m-decision {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-decision-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m-task .m-decision-head .chip {
+  flex: none;
+  margin: 0;
+  font-size: 14px;
+}
+
+.m-decision-who {
+  min-width: 0;
+}
+
+.m-decision-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.m-decision-result {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--mantine-color-dimmed);
+  font-size: 15px;
   overflow-wrap: anywhere;
+}
+
+/* 減少動態：點決定亮的那一步不跑動畫，畫外框。 */
+@media (prefers-reduced-motion: reduce) {
+  .m-task .stepper-step[data-flash] {
+    animation: none;
+    outline: 2px solid var(--mantine-color-blue-filled);
+    outline-offset: 2px;
+  }
 }
 
 .m-task-comments {

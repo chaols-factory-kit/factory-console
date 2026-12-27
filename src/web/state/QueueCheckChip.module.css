@@ -1,0 +1,40 @@
+/* 照 specs/load-queue-late/ui/queue-line.html 的 .chip.check：藍框藍字，沒有底色。跟「合併中」講同一件事，只差知不知道。 */
+.chip {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 0 8px;
+  border: 1px solid var(--mantine-color-blue-6);
+  border-radius: 10px;
+  color: var(--mantine-color-blue-6);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* 待決定卡的列：列高固定，標記不可以被擠到下一列底下。寬卡一行，標題截斷、標記不縮不換行。 */
+a.row > .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 窄卡的列是固定 52px，斷點跟 styles.css 的 .status-item 同一個。這時是三行：膠囊與編號、標題、標記，各 16px。 */
+@container (max-width: 279px) {
+  a.row {
+    row-gap: 0;
+  }
+  a.row > * {
+    padding-block: 0;
+    line-height: 16px;
+  }
+  a.row > .chip {
+    line-height: 14px;
+  }
+}
+
+/* 方案的 .wl.check：清單裡還沒定的那幾張稍微淡一點，照樣點得進去。 */
+.card {
+  opacity: 0.75;
+}

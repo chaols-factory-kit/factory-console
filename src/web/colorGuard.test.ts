@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest";
 // 檔案清乾淨了就必須拿掉，新檔案不准加進來。
 export const PENDING: string[] = [
   "feedback/SendRows.module.css",
-  "media-annotate/MarkCard.module.css",
   "mobile/mobile.css",
   "styles.css",
   "task/design/DesignPreview.module.css",

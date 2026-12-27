@@ -25,7 +25,9 @@ export function useLightboxKeys(keys: Keys): void {
     const onDown = (e: KeyboardEvent): void => {
       const k = ref.current;
       if (e.key === "Escape") {
-        if (!e.isComposing) k.onEscape();
+        // 游標在打開那一則的字裡：光箱不關（lightbox-rework design 6.5）
+        const inNote = e.target instanceof Element && e.target.closest("[data-mcard-note]") !== null;
+        if (!e.isComposing && !inNote) k.onEscape();
         return;
       }
       if (isTyping(e.target)) return;

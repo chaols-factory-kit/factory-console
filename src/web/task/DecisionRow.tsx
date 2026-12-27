@@ -5,10 +5,8 @@ import { formatTime } from "../time.ts";
 import { Chip } from "./Chip.tsx";
 import { chipKind } from "./chipKind.ts";
 import { decisionKey } from "./decisionKey.ts";
-import { ACTION, STATION, WHO } from "./decisionLine.ts";
+import { ACTION, GATE_TEXT, STATION, WHO } from "./decisionLine.ts";
 import { stepHref } from "./stepHref.ts";
-
-const GATE_TEXT = { requirements: "需求與畫面", design: "設計", tasks: "拆單" } as const;
 
 // 右欄一筆決定：整列一個連結。第一行站名、誰決定與動作、時間；第二行 result，最多兩行。
 export function DecisionRow({

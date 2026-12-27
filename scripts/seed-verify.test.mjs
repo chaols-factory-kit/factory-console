@@ -432,11 +432,14 @@ describe("seed-verify", () => {
   const ADDED_QUEUED_STEP = [9711, 9712, 9713, 9714, 9715, 9716, 9717, 9718, 9719, 9720];
   // #9780、#9781 是 article-lightbox 補的：文章裡有圖的證據。一個停在驗證關卡，一個停在審查關卡。
   const ADDED_LIGHTBOX = [9780, 9781];
+  // #9784 是 evidence-article-layout 補的：兩輪證據文章，停在驗證關卡，沒有關聯。
+  const ADDED_ARTICLE_LAYOUT = [9784];
   // #9735、#9736 是 gate-parent-loading 補的：帶模式標籤的主任務，與它停在驗證關卡的子任務。
   const ADDED_GATE_PARENT = [9735, 9736];
   // #9860–#9865 是 no-screen-auto-mark 補的：帶 fac-gate-pm 的主任務與五筆停在驗證關卡、沒有畫面的子任務。
-  const ADDED_NO_SCREEN = [9860, 9861, 9862, 9863, 9864, 9865];
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9866 是 no-screen-body-line 補的：內文沒有那一行的子任務。
+  const ADDED_NO_SCREEN = [9860, 9861, 9862, 9863, 9864, 9865, 9866];
+  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -840,7 +843,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, ...ADDED_LIGHTBOX, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [
@@ -1308,7 +1311,12 @@ describe("seed-verify", () => {
       }));
   }
 
-  // no-screen-auto-mark 1.2：沒有畫面的子任務五種情況，各拿掉一種就失敗並指出。
+  // no-screen-auto-mark 1.2、no-screen-body-line 1.3：沒有畫面的子任務六種情況，各拿掉一種就失敗並指出。
+  const editBody = (n, fn) => (dir) => edit(dir, ISSUES, (d) => {
+    const i = d.issues.find((x) => x.number === n);
+    i.body = fn(i.body);
+    return d;
+  });
   const dropTask = (n) => (dir) => edit(dir, ISSUES, (d) => {
     d.issues = d.issues.filter((i) => i.number !== n);
     return d;
@@ -1323,6 +1331,9 @@ describe("seed-verify", () => {
     ["拿掉 #9863", dropTask(9863), "符合放行條件、CI 失敗、派工還沒停下來"],
     ["拿掉 #9864", dropTask(9864), "CI 失敗、派工停下來"],
     ["拿掉 #9865", dropTask(9865), "自己貼 PM 模式標籤、其餘條件都成立"],
+    ["拿掉 #9866", dropTask(9866), "其餘條件都成立、內文沒有那一行"],
+    ["#9861 的內文拿掉那一行", editBody(9861, (b) => b.replace("\n驗證：沒有可操作的畫面", "")), "符合放行條件、CI 全綠"],
+    ["#9866 的內文補上那一行", editBody(9866, (b) => `${b}\n\n驗證：沒有可操作的畫面`), "其餘條件都成立、內文沒有那一行"],
     ["主任務沒有模式標籤", (dir) => edit(dir, ISSUES, (d) => {
       const p = d.issues.find((i) => i.number === 9860);
       p.labels = p.labels.filter((l) => l !== "fac-gate-pm");

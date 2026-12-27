@@ -359,10 +359,8 @@ export function Lightbox({
       active={vm.active}
       card={marks.card}
       onJump={onJump}
-      onNote={marks.setNote}
       onCancel={marks.cancel}
-      onEdit={marks.startEdit}
-      onSave={marks.saveEdit}
+      onEditNote={marks.editNote}
       onRemove={marks.remove}
     />
   );
@@ -527,7 +525,7 @@ export function Lightbox({
                 }}
               />
               {marks.card !== null && marks.card.mode === "new" ? (
-                <MarkCard inline card={marks.card} marks={vmarks} onNote={marks.setNote} onCommit={marks.commit} onCancel={marks.cancel} onEdit={marks.startEdit} onSave={marks.saveEdit} onRemove={marks.remove} />
+                <MarkCard inline card={marks.card} marks={vmarks} onNote={marks.setNote} onCommit={marks.commit} onCancel={marks.cancel} onEditNote={marks.editNote} onRemove={marks.remove} />
               ) : null}
               {narrow && !marks.composing ? list : null}
             </div>
@@ -547,9 +545,10 @@ export function Lightbox({
           onNote={marks.setNote}
           onCommit={marks.commit}
           onCancel={marks.cancel}
-          onEdit={marks.startEdit}
-          onSave={marks.saveEdit}
+          onEditNote={marks.editNote}
           onRemove={marks.remove}
+          sheet={narrow}
+          box={() => xfRef.current?.querySelector(`[data-mark="${cardId}"]`) ?? null}
         />
       ) : null}
     </div>,

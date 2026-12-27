@@ -32,6 +32,11 @@ export function prStuck(task: Task, pull: PullRequest): boolean {
   return task.dispatch_stopped !== undefined && !task.dispatch_stopped.merged_at;
 }
 
+// 卡住的那一句。手機任務頁也用它。
+export function stuckText(pull: PullRequest): string {
+  return pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併";
+}
+
 // 展開才掛載：useQueueTrail 在這個元件裡，沒展開就不存在，也不發請求。
 function TrailBody({ number, cache }: { number: number; cache: MutableRefObject<Held | null> }): ReactNode {
   return <QueueTrail state={useQueueTrail(number, cache)} />;
@@ -43,7 +48,7 @@ function StuckRow({ task, pull, cache }: { task: Task; pull: PullRequest; cache:
   if (!prStuck(task, pull)) return null;
   return (
     <div className="info-note" data-note="stuck" data-info-row="pr">
-      <div className="info-bold">{pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併"}</div>
+      <div className="info-bold">{stuckText(pull)}</div>
       <Button type="button" variant="subtle" size="compact-xs" data-info-toggle="queue" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {open ? "收起合併佇列的經過" : "看合併佇列的經過"}
       </Button>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arrivals, pendingGates, type PendingGate } from "../../shared/gate-notify.ts";
-import { type HandlingCtx, isParked, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
+import { type HandlingCtx, isParked, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import type { Console, Task } from "../../shared/model.ts";
 import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
@@ -30,6 +30,8 @@ export function useGateWatch(input: {
   search?: string;
   // 判處理方式用的設定與關係。沒給就全當親自決定。
   handling?: HandlingCtx;
+  // 載入的那一份清單還在等合併佇列。背景讀取的清單不知道這件事，這段時間用 homeTasks。
+  queuePending?: boolean;
 }): GateWatch {
   const { info, homeTasks } = input;
   const search = input.search ?? globalThis.location?.search ?? "";
@@ -84,21 +86,24 @@ export function useGateWatch(input: {
     };
   }, [ready, seed, script, intervalMs]);
 
-  const tasks = own ?? homeTasks;
+  const tasks = input.queuePending === true ? homeTasks : (own ?? homeTasks);
   const handlingCtx = input.handling ?? NO_HANDLING_CTX;
   const pending = useMemo(() => (tasks === null ? [] : pendingGates(tasks, handlingCtx)), [tasks, handlingCtx]);
-  // 分頁標題的三個數字：親自決定與自動決定照關卡項目數，合計等於 pending.length；待開工不進 pending，另外照任務算。
+  // 合併佇列還沒定的：記成看過，不算進數字、不通知。
+  const checking = useMemo(() => new Set((tasks ?? []).filter(isQueueChecking).map((t) => t.number)), [tasks]);
+  const counted = useMemo(() => pending.filter((g) => !checking.has(g.number)), [pending, checking]);
+  // 分頁標題的三個數字：親自決定與自動決定照關卡項目數，合計等於 counted.length；待開工不進 pending，另外照任務算。
   const pendingByHandling = useMemo(() => {
     const byNumber = new Map((tasks ?? []).map((t) => [t.number, t]));
     const out = { owner: 0, parked: 0, auto: 0 };
-    for (const g of pending) {
+    for (const g of counted) {
       const t = byNumber.get(g.number);
       if (t !== undefined && taskHandling(t, handlingCtx) === "auto") out.auto += 1;
       else out.owner += 1;
     }
     for (const t of tasks ?? []) if (t.state === "open" && isParked(t)) out.parked += 1;
     return out;
-  }, [tasks, pending, handlingCtx]);
+  }, [tasks, counted, handlingCtx]);
 
   useEffect(() => {
     if (tasks === null) return;
@@ -117,15 +122,16 @@ export function useGateWatch(input: {
       knownProblems.current.add(k);
       freshProblems.push(n);
     }
-    const fresh = arrivals(pending, known.current);
+    const arrived = arrivals(pending, known.current);
+    for (const g of arrived) known.current.add(g.key);
+    const fresh = arrived.filter((g) => !checking.has(g.number));
     if (fresh.length === 0 && freshProblems.length === 0) return;
     if (fresh.length > 0) {
-      for (const g of fresh) known.current.add(g.key);
       setBatch(fresh);
       sendDesktop(fresh);
     }
     setToast({ gates: fresh, problems: freshProblems });
-  }, [tasks, pending]);
+  }, [tasks, pending, checking]);
 
-  return { pendingCount: pending.length, pendingByHandling, batch, toast, reads, tasks };
+  return { pendingCount: counted.length, pendingByHandling, batch, toast, reads, tasks };
 }
