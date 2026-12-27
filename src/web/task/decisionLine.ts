@@ -1,10 +1,5 @@
-import { decisionText } from "../../shared/decision-text.ts";
-import type { Decision } from "../../shared/model.ts";
-import { formatTime } from "../time.ts";
-
+// 決定那幾個字，電腦右欄與手機決定區共用。
 export { ACTION, STATION, WHO } from "../../shared/decision-text.ts";
 
-// 一筆決定寫成一句短句：「規格：自動核准　12-20 00:19」。不貼整段留言。
-export function decisionLine(d: Decision): string {
-  return `${decisionText(d)}　${formatTime(d.at).slice(5)}`;
-}
+// 規格那一筆是哪一道。
+export const GATE_TEXT = { requirements: "需求與畫面", design: "設計", tasks: "拆單" } as const;

@@ -33,8 +33,8 @@
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
   - _Boundary: B2 頂端_
 
-- [ ] 3. B3 決定
-- [ ] 3.1 決定的樣子
+- [x] 3. B3 決定
+- [x] 3.1 決定的樣子
   - 新增 `MobileDecisions.tsx`；`MobileTaskLists.tsx` 改用它
   - `GATE_TEXT` 搬到 `decisionLine.ts`，`DecisionRow.tsx` 改從那裡拿；拿掉沒有人用的 `decisionLine` 函式與它的測試
   - 畫面照 `mock.html` 第 3 樣
@@ -42,14 +42,16 @@
   - 驗證站證據：情境「手機任務頁：可以點的決定」。收起、展開、很長的結果只有兩行、#9731 沒有決定
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12_
   - _Boundary: B3 決定_
-- [ ] 3.2 點了決定
+  - _偏離原計畫：design.md 寫測試補在 `MobileTaskLists.test.tsx` 與 `MobileTask.test.tsx`。實作時新的測試另開 `MobileDecisions.test.tsx` 與 `MobileTaskJump.test.tsx`（兩份現有的檔只改被新樣子影響的幾條），畫面與行為不受影響_
+  - _偏離原計畫：design.md 的檔案清單沒列圖示庫。原稿的「決定」前面有展開用的三角形，外殼讓瀏覽器自己的那一個不見了，文字符號又不准用。改成在 `src/web/icons/index.ts` 加兩個實心三角形圖示_
+- [x] 3.2 點了決定
   - 新增 `useDecisionJump.ts`；改 `MobileTask.tsx`，照 `design.md` 第 6 節 B3
   - `mobile.css` 加減少動態時的外框
   - 可觀察完成狀態：測試看得到點驗證、審查的決定換到那一站、收著的那一步展開、`scrollIntoView` 叫在那一步上而且那時內容已經在、那一步帶 `data-flash`；點規格的只換到規格、沒有 `data-flash`；找不到那一步只換站；步驟列沒有那一站時什麼都不變；已選著那一站再點照樣捲、亮；自己換走再換回來不自動展開；網址不變
   - 驗證站證據：同一條情境。#2473 點舊的與新的各一次，含減少動態一次；#9130 點規格的決定
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13_
   - _Boundary: B3 決定_
-- [ ] 3.3 共同的規則（決定這一半）
+- [x] 3.3 共同的規則（決定這一半）
   - 每一筆高 44px 以上；亮暗都清楚；結果是文字節點
   - 可觀察完成狀態：測試讀 `mobile.css` 看得到決定那一筆 `min-height` 是 44px；結果含 `<script>` 時畫面上是文字；`MobileTask.test.tsx` 的按鈕清單只多決定那幾顆；沒有 `form`、`textarea`、`input`
   - 驗證站證據：亮色、暗色各一次，寬 360 沒有橫向捲軸

@@ -1120,9 +1120,81 @@ button.m-status-card {
   cursor: pointer;
 }
 
-.m-task-text {
-  white-space: pre-wrap;
+/* 決定（specs/mobile-task-info 的 B3）：展開用的三角形，收著與展開各一個，只顯示一個。 */
+.m-decisions-arrow {
+  display: inline-flex;
+  margin-right: 8px;
+  color: var(--mantine-color-dimmed);
+}
+
+.m-task-sec:not([open]) .m-decisions-arrow[data-when="open"],
+.m-task-sec[open] .m-decisions-arrow[data-when="closed"] {
+  display: none;
+}
+
+/* 一筆兩行，整筆能點。要贏過外殼的 .m-shell button（橫排、置中）。 */
+.m-task .m-decision {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-decision-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m-task .m-decision-head .chip {
+  flex: none;
+  margin: 0;
+  font-size: 14px;
+}
+
+.m-decision-who {
+  min-width: 0;
+}
+
+.m-decision-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.m-decision-result {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--mantine-color-dimmed);
+  font-size: 15px;
   overflow-wrap: anywhere;
+}
+
+/* 減少動態：點決定亮的那一步不跑動畫，畫外框。 */
+@media (prefers-reduced-motion: reduce) {
+  .m-task .stepper-step[data-flash] {
+    animation: none;
+    outline: 2px solid var(--mantine-color-blue-filled);
+    outline-offset: 2px;
+  }
 }
 
 .m-task-comments {
