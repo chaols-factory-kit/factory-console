@@ -14,6 +14,8 @@ interface Keys {
   onStep: (d: -1 | 1) => void;
   /** 正在顯示、讀得到的那一支錄影；不是錄影就是 null */
   video: HTMLVideoElement | null;
+  /** 正在標連續標註：Esc 只停，光箱不關。沒在標就是 null */
+  stopRecording: (() => void) | null;
 }
 
 const isTyping = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable === true || t.matches("input, textarea, select"));
@@ -25,9 +27,10 @@ export function useLightboxKeys(keys: Keys): void {
     const onDown = (e: KeyboardEvent): void => {
       const k = ref.current;
       if (e.key === "Escape") {
-        // 游標在打開那一則的字裡：光箱不關（lightbox-rework design 6.5）
-        const inNote = e.target instanceof Element && e.target.closest("[data-mcard-note]") !== null;
-        if (!e.isComposing && !inNote) k.onEscape();
+        // 順序照 lightbox-rework design 6.5：組字中不管；正在標就停；游標在打開那一則的字裡光箱不關
+        if (e.isComposing) return;
+        if (k.stopRecording !== null) return k.stopRecording();
+        if (!(e.target instanceof Element && e.target.closest("[data-mcard-note]") !== null)) k.onEscape();
         return;
       }
       if (isTyping(e.target)) return;

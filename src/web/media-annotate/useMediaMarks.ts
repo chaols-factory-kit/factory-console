@@ -1,6 +1,6 @@
 // 燈箱裡證據標註的狀態：草稿（存在瀏覽器）與目前開著的卡片。
 // 見 specs/media-annotate/design.md 6.1、6.4。
-// 寫草稿只在加上、打字改已經加上的那一則、刪掉、放手移動框的時候；拖框中不寫。不碰網路。
+// 寫草稿只在加上、打字改已經加上的那一則、刪掉、放手移動框、停下連續標註、取消連續的時候；拖框中、正在標的時候不寫。不碰網路。
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { mediaDoc, verifyScope } from "../article-annotate/gateDoc.ts";
@@ -21,8 +21,8 @@ export interface UseMediaMarks {
   composing: boolean;
   /** 開一個新框的輸入卡。框會被夾在原圖內 */
   begin: (rect: Rect, size: Size, t?: { start: number; end: number } | null) => void;
-  /** 錄影：時間軸圓點往右拖，改還沒加上的那一則的結尾（不小於開頭）。不寫草稿 */
-  setEnd: (end: number) => void;
+  /** 已經加上的那一則：只改時間的結尾，寫草稿 */
+  setSpan: (id: string, end: number) => void;
   /** 長按再拖：換掉還沒加上的那個框，不寫草稿 */
   reshape: (rect: Rect) => void;
   setNote: (note: string) => void;
@@ -68,9 +68,17 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     (rect: Rect, size: Size, t: { start: number; end: number } | null = null) => setCard({ mode: "new", rect: clampRect(rect, size), size, note: "", t }),
     [],
   );
-  const setEnd = useCallback(
-    (end: number) => setCard((c) => (c !== null && c.mode === "new" && c.t !== null ? { ...c, t: { start: c.t.start, end: Math.max(c.t.start, end) } } : c)),
-    [],
+  const setSpan = useCallback(
+    (id: string, end: number) => {
+      const list = readDraft(key);
+      // 刪掉的那一則再寫沒有效果
+      if (!list.some((a) => a.id === id)) return;
+      writeDraft(
+        key,
+        list.map((a) => (a.id === id && isMedia(a) && a.t !== null ? { ...a, t: { start: a.t.start, end } } : a)),
+      );
+    },
+    [key],
   );
   const reshape = useCallback((rect: Rect) => setCard((c) => (c !== null && c.mode === "new" ? { ...c, rect: clampRect(rect, c.size) } : c)), []);
   const setNote = useCallback((note: string) => setCard((c) => (c?.mode === "new" ? { ...c, note } : c)), []);
@@ -91,7 +99,8 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
       note: card.note,
     };
     writeDraft(key, [...readDraft(key), a]);
-    setCard(null);
+    // 錄影：加上之後直接打開，馬上按得到「繼續標註」。圖片照舊收起
+    setCard(a.t !== null ? { mode: "view", id: a.id } : null);
   }, [card, key, pull, file]);
 
   const editNote = useCallback(
@@ -125,5 +134,5 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     [key],
   );
 
-  return { marks, card, composing, begin, setEnd, reshape, setNote, commit, cancel, open, editNote, remove, setRect };
+  return { marks, card, composing, begin, setSpan, reshape, setNote, commit, cancel, open, editNote, remove, setRect };
 }

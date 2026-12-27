@@ -1,0 +1,17 @@
+/* 照 docs/design/lightbox-rework/mock.html 的 #hint。
+   放在光箱格線「圖與操作」那一格的上緣（Lightbox.module.css），不佔位置、不擋手指。 */
+.hint {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  justify-self: center;
+  z-index: 4;
+  margin-top: 10px;
+  padding: 4px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--mantine-color-dark-9);
+  background: var(--mantine-color-gray-2);
+  border-radius: 8px;
+  pointer-events: none;
+}

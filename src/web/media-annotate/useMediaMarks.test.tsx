@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from "react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mediaDoc, verifyScope } from "../article-annotate/gateDoc.ts";
 import { anyWriting, draftKey, readDraft, resetStoreForTest, writeDraft } from "../article-annotate/store.ts";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
@@ -65,6 +65,18 @@ describe("useMediaMarks：打開直接改字", () => {
     await act(async () => m().editNote("m1", "新的字"));
     expect(readDraft(KEY)).toEqual([{ ...OLD, note: "新的字" }, other]);
     expect(Object.keys(readDraft(KEY)[0]!).sort()).toEqual(Object.keys(OLD).sort());
+  });
+
+  it("setSpan 只改結尾；沒有那一則就不寫", async () => {
+    const timed = { ...OLD, t: { start: 3, end: 3 } };
+    writeDraft(KEY, [timed]);
+    const m = await probe();
+    await act(async () => m().setSpan("m1", 8));
+    expect(readDraft(KEY)).toEqual([{ ...timed, t: { start: 3, end: 8 } }]);
+    const set = vi.spyOn(Storage.prototype, "setItem");
+    await act(async () => m().setSpan("沒有這一則", 9));
+    expect(set).not.toHaveBeenCalled();
+    set.mockRestore();
   });
 
   it("打開一則不算寫到一半", async () => {

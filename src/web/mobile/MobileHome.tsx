@@ -178,24 +178,35 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
   );
 }
 
-// 規格關卡要連到功能名稱：讀 /api/specs 的列表。讀不到就是空的，卡片當 other。
-export function useSpecRefs(): SpecRef[] {
-  const [specs, setSpecs] = useState<SpecRef[]>([]);
+// 規格清單的讀取結果。讀取中、讀失敗與「清單裡沒有這一筆」要分得出來。
+export type SpecList = { phase: "loading" } | { phase: "loaded"; specs: SpecRef[] } | { phase: "failed"; reason: string };
+
+export function useSpecList(): SpecList {
+  const [list, setList] = useState<SpecList>({ phase: "loading" });
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
         const res = await fetch("/api/specs");
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = (await res.json()) as { specs?: SpecRef[] };
-        if (alive && Array.isArray(body.specs)) setSpecs(body.specs);
-      } catch {
-        // 讀不到：卡片當 other，寫「回電腦做」。
+        if (!Array.isArray(body.specs)) throw new Error("回應格式不對");
+        if (alive) setList({ phase: "loaded", specs: body.specs });
+      } catch (e) {
+        if (alive) setList({ phase: "failed", reason: e instanceof Error ? e.message : String(e) });
       }
     })();
     return () => {
       alive = false;
     };
   }, []);
-  return specs;
+  return list;
+}
+
+const NO_REFS: SpecRef[] = [];
+
+// 規格關卡要連到功能名稱：讀 /api/specs 的列表。還沒讀到與讀不到都是空的，卡片當 other，寫「回電腦做」。
+export function useSpecRefs(): SpecRef[] {
+  const list = useSpecList();
+  return list.phase === "loaded" ? list.specs : NO_REFS;
 }

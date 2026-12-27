@@ -5,6 +5,7 @@ import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { PlayMark } from "../icons/index.ts";
+import { clock } from "../media-annotate/geometry.ts";
 import css from "./Filmstrip.module.css";
 import { thumbScrollLeft } from "./lightbox-gesture.ts";
 import { evidenceSrc, type LightboxItem } from "./model.ts";
@@ -13,10 +14,8 @@ import { Thumb } from "./Thumbs.tsx";
 /** 錄影長度，用第幾張當鍵。沒有這個鍵是還沒讀到；null 是讀不到 */
 export type Lengths = Readonly<Record<number, number | null>>;
 
-export const mmss = (s: number): string => {
-  const t = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-};
+/** 同 geometry.ts 的 clock：畫面上的時間只有一種寫法 */
+export const mmss = clock;
 
 export function Filmstrip({
   items,

@@ -62,6 +62,18 @@
 .row > .ok > button:hover {
   background: var(--mantine-color-violet-6);
 }
+/* 繼續標註：紅色的圓。停在這裡：紅底 */
+.row > .resume > button,
+.row > .resume > button:hover {
+  color: var(--mantine-color-red-4);
+}
+.row > .stop > button {
+  color: var(--mantine-color-white);
+  background: var(--mantine-color-red-8);
+}
+.row > .stop > button:hover {
+  background: var(--mantine-color-red-7);
+}
 .beside,
 .sheet {
   position: absolute;
