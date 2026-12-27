@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { decisionKey } from "./decisionKey.ts";
 import { parentGateOf } from "./parentGate.ts";
 import type { Task } from "../../shared/model.ts";
+import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { decisionQueue } from "../decide/queue.ts";
@@ -170,27 +171,30 @@ export function TaskPage({
   }
   // 編號當 key：換任務整頁重掛，草稿清空、「已經到…」的基準重算。
   // DraftProvider 在外面：TaskPageBody 要讀「有沒有字」來決定跟隨中要不要切。
+  // 這一筆任務的內文、留言、提問裡的圖，從它最新的 PR 找。整頁與抽屜都走這裡。
   return (
-    <DraftProvider key={task.number}>
-      <TaskPageBody
-        task={task}
-        tasks={tasks}
-        queue={queue}
-        now={now}
-        repo={repo}
-        relation={relation}
-        relations={relations}
-        relationMap={relationMap}
-        parentNumberOf={parentNumberOf}
-        spec={spec}
-        onSpecDone={onSpecDone}
-        glossary={glossary}
-        station={station}
-        settled={settled}
-        run={run}
-        history={history}
-      />
-    </DraftProvider>
+    <ArticlePullSource pulls={task.pulls}>
+      <DraftProvider key={task.number}>
+        <TaskPageBody
+          task={task}
+          tasks={tasks}
+          queue={queue}
+          now={now}
+          repo={repo}
+          relation={relation}
+          relations={relations}
+          relationMap={relationMap}
+          parentNumberOf={parentNumberOf}
+          spec={spec}
+          onSpecDone={onSpecDone}
+          glossary={glossary}
+          station={station}
+          settled={settled}
+          run={run}
+          history={history}
+        />
+      </DraftProvider>
+    </ArticlePullSource>
   );
 }
 

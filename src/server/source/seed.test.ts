@@ -1,17 +1,20 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
+import { toPullRequest } from "../line/pull.ts";
+import { deriveDecisions } from "../line/decider.ts";
 import { computeWaitingItems } from "../line/waiting.ts";
-import { readRelations } from "../routes/read.ts";
+import { readRelations, toEvidenceIndex } from "../routes/read.ts";
 import { createSeedSource, failSeedQueue } from "./seed.ts";
 import { readSeedIssues, writeSeedIssues, writeSeedPulls } from "./seed-data.ts";
 import type { PullInfo } from "./types.ts";
 
 // 請求預算用：數 fs-cache 被要了幾次檔（讀檔與列目錄），包一層，行為不變。
-const fsCalls = vi.hoisted(() => ({ n: 0 }));
+// dirs 另外數列目錄：列一次目錄會逐檔 lstat，貴的是它。
+const fsCalls = vi.hoisted(() => ({ n: 0, dirs: 0 }));
 vi.mock("../local/fs-cache.ts", async (importOriginal) => {
   const real = await importOriginal<typeof import("../local/fs-cache.ts")>();
   const count =
@@ -20,12 +23,16 @@ vi.mock("../local/fs-cache.ts", async (importOriginal) => {
       fsCalls.n++;
       return fn(...a);
     };
+  const listDir = count(real.listDirCached);
   return {
     ...real,
     readTextCached: count(real.readTextCached),
     readBytesCached: count(real.readBytesCached),
     readJsonCached: count(real.readJsonCached),
-    listDirCached: count(real.listDirCached),
+    listDirCached: (...a: Parameters<typeof listDir>) => {
+      fsCalls.dirs++;
+      return listDir(...a);
+    },
   };
 });
 
@@ -174,6 +181,94 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
   });
 });
 
+// evidence-article-layout 子任務 1（design 6.1）：#9784 停在驗證關卡，PR #9793 有兩輪證據文章。
+describe("seed 來源：證據文章分章的初始資料", () => {
+  const HEADINGS = ["待確認", "任務起源", "功能展示", "未驗證項目", "影響與風險", "驗證紀錄"];
+  const article = async (commit: string): Promise<string> => {
+    const pull = await src.getPull(9793);
+    return pull?.comments.find((c) => c.body.startsWith(`## 證據 — ${commit}\n`))?.body ?? "";
+  };
+  const section = (md: string, title: string): string => md.split(/^### /m).find((s) => s.startsWith(`${title}\n`)) ?? "";
+  // 文章裡直接顯示的圖與錄影。路徑從 commit 資料夾開始，用角括號包住。
+  const shown = (md: string): string[] => [...md.matchAll(/!\[[^\]]*\]\(<([^>]+)>\)/g)].map((m) => m[1]!);
+  // 這一輪的清單分成：文章用到、沒用到；截圖、錄影各自算。
+  const tally = async (commit: string) => {
+    const files = toEvidenceIndex(await src.listEvidence(9793), commit).files;
+    const used = shown(await article(commit));
+    const count = (inArticle: boolean, kind: string) => files.filter((f) => used.includes(f.name) === inArticle && f.kind === kind).length;
+    return {
+      missing: used.filter((u) => !files.some((f) => f.name === u)),
+      used: { image: count(true, "image"), video: count(true, "video") },
+      unused: { image: count(false, "image"), video: count(false, "video") },
+    };
+  };
+
+  it("#9784 開著、停在驗證關卡，對到開著的 PR #9793，head 是 f000002", async () => {
+    const task = await src.getTask(9784);
+    expect(task.kind === "found" && task.issue.state).toBe("open");
+    expect(task.kind === "found" && task.issue.labels).toContain("fac-evidence");
+    expect((await src.listPullsForTask(9784)).map((p) => p.number)).toEqual([9793]);
+    const pull = await src.getPull(9793);
+    expect(pull?.state).toBe("open");
+    expect(pull?.head_sha.startsWith("f000002")).toBe(true);
+  });
+
+  it("兩則證據照新舊排出兩輪，中間有一次退回", async () => {
+    const pull = (await src.getPull(9793))!;
+    const rounds = toPullRequest(pull, "seed-owner").rounds!;
+    expect(rounds.map((r) => r.commit)).toEqual(["f000002", "0f00001"]);
+    const [newest, oldest] = rounds.map((r) => Date.parse(r.evidence!.at));
+    const returned = (await src.getTimeline(9784)).filter(
+      (e) => e.type === "labeled" && e.label === "fac-ready" && Date.parse(e.at) > oldest! && Date.parse(e.at) < newest!,
+    );
+    expect(returned).toHaveLength(1);
+  });
+
+  it("兩則文章都是六個標題、順序不變", async () => {
+    for (const commit of ["0f00001", "f000002"]) {
+      const titles = [...(await article(commit)).matchAll(/^### (.+)$/gm)].map((m) => m[1]);
+      expect(titles, commit).toEqual(HEADINGS);
+    }
+  });
+
+  it("新那一輪：待確認有一張圖，驗證紀錄有幾行字", async () => {
+    const md = await article("f000002");
+    expect(shown(section(md, "待確認"))).toHaveLength(1);
+    const lines = section(md, "驗證紀錄").split("\n").slice(1).filter((l) => l.trim() !== "");
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("新那一輪：用到兩張截圖與一段錄影，沒用到至少四張截圖與一段錄影", async () => {
+    const t = await tally("f000002");
+    expect(t.missing).toEqual([]);
+    expect(t.used).toEqual({ image: 2, video: 1 });
+    expect(t.unused.image).toBeGreaterThanOrEqual(4);
+    expect(t.unused.video).toBe(1);
+  });
+
+  it("舊那一輪：用到一張截圖，沒用到兩張截圖", async () => {
+    const t = await tally("0f00001");
+    expect(t.missing).toEqual([]);
+    expect(t.used).toEqual({ image: 1, video: 0 });
+    expect(t.unused).toEqual({ image: 2, video: 0 });
+  });
+
+  it("不帶 commit 的清單回新那一輪，不帶舊那一輪的", async () => {
+    const names = toEvidenceIndex(await src.listEvidence(9793)).files.map((f) => f.name);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((n) => !n.startsWith("f000002/"))).toEqual([]);
+  });
+
+  it("情境登記在 contract.json 的 preview.scenarios", () => {
+    const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const found = contract.preview.scenarios.find((s) => s.name === "證據文章：分章、其他截圖與錄影、錄影封面");
+    for (const url of ["#/task/9784/verify", "#/m/task/9784", "#/m/verify/9784"]) expect(found?.how).toContain(url);
+    expect(found?.from).toBe("specs/evidence-article-layout/");
+  });
+});
+
 describe("seed 來源：請求預算", () => {
   // listTasks() 一次要的檔：現在是 1 個（任務的大檔）。之後一筆一檔，是每筆任務一個加列目錄一次。
   // 預算照任務數算，所以現在與之後都過；多讀任何別的檔（例如每筆任務再讀一次時間線）就會紅。
@@ -183,6 +278,51 @@ describe("seed 來源：請求預算", () => {
     await src.listTasks();
     expect(fsCalls.n).toBeGreaterThan(0);
     expect(fsCalls.n).toBeLessThanOrEqual(total + 1);
+  });
+
+  // 用編號查一筆，只讀那一筆的檔。掃整個 issues/ 的話，讀全部任務的時間線就是任務數的平方（#3015）。
+  it.each(["getTimeline", "getRelations", "getTask"] as const)("%s 查一筆，只讀一個檔、不列目錄", async (method) => {
+    const found = readSeedIssues(SEED).find((i) => i.timeline.length > 0 && i.relations_fail !== true && i.hidden_until === undefined)!;
+    fsCalls.n = 0;
+    fsCalls.dirs = 0;
+    await src[method](found.number);
+    expect({ n: fsCalls.n, dirs: fsCalls.dirs }).toEqual({ n: 1, dirs: 0 });
+  });
+});
+
+describe("seed 來源：用編號查一筆", () => {
+  const base = { body: "", state: "open", labels: [], created_at: "2026-01-01T00:00:00Z" };
+  const event = { type: "labeled", label: "fac-ready", at: "2026-01-01T00:00:00Z", actor: "x" };
+  const make = () => {
+    const dir = mkdtempSync(join(tmpdir(), "seed-one-"));
+    writeSeedIssues(dir, [{ ...base, number: 7, title: "範例：原本的標題", timeline: [event] }]);
+    return { dir, file: join(dir, "issues", "7.json"), source: createSeedSource(dir) };
+  };
+
+  it("沒有那一筆：getTask 是 deleted，時間線與關係是空的", async () => {
+    const { source } = make();
+    for (const n of [8, -1, 7.5, Number.NaN]) {
+      expect(await source.getTask(n)).toEqual({ kind: "deleted" });
+      expect(await source.getTimeline(n)).toEqual([]);
+      expect(await source.getRelations(n)).toEqual({ sub_issues: [], blocked_by: [], mentioned_by: [] });
+    }
+  });
+
+  it("檔改了，下一次就讀到新的", async () => {
+    const { file, source } = make();
+    expect(await source.getTimeline(7)).toHaveLength(1);
+    writeFileSync(file, JSON.stringify({ ...base, number: 7, title: "範例：改過的標題", timeline: [event, event] }));
+    expect(await source.getTimeline(7)).toHaveLength(2);
+    const one = await source.getTask(7);
+    expect(one.kind === "found" && one.issue.title).toBe("範例：改過的標題");
+  });
+
+  it("檔裡的 number 跟檔名不一致、或不是合法的 JSON，丟錯並指出檔名", async () => {
+    const { file, source } = make();
+    writeFileSync(file, JSON.stringify({ ...base, number: 9, title: "範例：放錯", timeline: [] }));
+    await expect(source.getTask(7)).rejects.toThrow("7.json");
+    writeFileSync(file, "{壞掉");
+    await expect(source.getTimeline(7)).rejects.toThrow("7.json");
   });
 });
 
@@ -420,6 +560,14 @@ describe("seed 來源：合併佇列", () => {
     expect(t.events.some((e) => e.ci_url !== null)).toBe(true);
   });
 
+  it("getQueueTrail：merge-queue.json 的 merged 有這個 PR 就帶 merged_at，沒有就不帶欄位", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "seed-merged-"));
+    writeFileSync(join(dir, "merge-queue.json"), JSON.stringify({ merged: { "7": "2026-12-14T04:00:00Z" } }));
+    const src = createSeedSource(dir);
+    expect(await src.getQueueTrail(7)).toMatchObject({ status: "ok", merged_at: "2026-12-14T04:00:00Z" });
+    expect("merged_at" in (await src.getQueueTrail(8))).toBe(false);
+  });
+
   it("failSeedQueue（?seed-fail=queue）：兩個都回 unreadable，不是 off", async () => {
     const src = failSeedQueue(createSeedSource(SEED));
     expect((await src.getMergeQueue()).status).toBe("unreadable");
@@ -436,6 +584,43 @@ describe("contract.json：合併佇列的預覽情境", () => {
     expect(mine).toHaveLength(3);
     expect(mine.map((s) => s.name).join("|")).toMatch(/在佇列裡.*被踢過.*讀不到/);
     expect(mine.some((s) => s.how.includes("?seed-fail=queue"))).toBe(true);
+  });
+});
+
+describe("mobile-task-info 的預覽資料", () => {
+  it("#9590 的經過有 8 筆，含很長的原因、沒寫原因的被移出、CI 網址，而且不在佇列裡", async () => {
+    const src = createSeedSource(SEED);
+    const t = await src.getQueueTrail(9590);
+    expect(t.status).toBe("ok");
+    if (t.status !== "ok") return;
+    expect(t.events).toHaveLength(8);
+    expect(t.enqueued).toBe(4);
+    expect(t.removed).toBe(4);
+    const times = t.events.map((e) => Date.parse(e.at));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(t.events.some((e) => (e.reason ?? "").length >= 200)).toBe(true);
+    expect(t.events.some((e) => e.kind === "removed" && e.reason === null)).toBe(true);
+    expect(t.events.some((e) => e.ci_url !== null)).toBe(true);
+    const q = await src.getMergeQueue();
+    expect(q.status === "ok" && q.entries.some((e) => e.pull === 9590)).toBe(false);
+  });
+
+  it("#2473 新的那一筆決定寫得很長，仍以「派工：autopilot 」開頭", async () => {
+    const timeline = await createSeedSource(SEED).getTimeline(2473);
+    const decisions = deriveDecisions(
+      timeline.flatMap((e) => (e.type === "commented" ? [{ body: e.body, at: e.at, actor: e.actor, source: "issue" as const }] : [])),
+    );
+    expect(decisions).toHaveLength(2);
+    expect(decisions[1]?.result.startsWith("派工：autopilot ")).toBe(true);
+    expect(decisions[1]?.result.length).toBeGreaterThanOrEqual(80);
+  });
+
+  it("contract.json 登記了三條手機任務頁的情境", () => {
+    const path = join(SEED, "..", ".factory", "contract.json");
+    const c = JSON.parse(readFileSync(path, "utf8")) as { preview: { scenarios: { name: string; how: string; from: string }[] } };
+    const mine = c.preview.scenarios.filter((s) => s.from === "specs/mobile-task-info/");
+    expect(mine.map((s) => s.name)).toEqual(["手機任務頁：停下來的原因", "手機任務頁：PR 卡住的提示", "手機任務頁：可以點的決定"]);
+    expect(mine.every((s) => s.how.startsWith("seed 模式"))).toBe(true);
   });
 });
 

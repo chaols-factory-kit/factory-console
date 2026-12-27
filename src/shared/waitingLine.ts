@@ -2,14 +2,13 @@
 import type { Handling } from "./handling.ts";
 import type { Task } from "./model.ts";
 import { isQueued } from "./queue.ts";
+import { SHIP_TEXT } from "./ship.ts";
 import { stoppedKind } from "./stoppedKind.ts";
 
 const AUTO_LINES: { label: string; code: string; text: string }[] = [
   { label: "fac-review-flagged", code: "slots-full", text: "工人忙線" },
   { label: "fac-evidence", code: "ci-running", text: "CI 進行中" },
   { label: "fac-evidence", code: "mergeable-pending", text: "GitHub 檢查衝突中" },
-  { label: "fac-evidence", code: "merged", text: "準備上線" },
-  { label: "fac-evidence", code: "main-checkout-busy", text: "準備上線" },
   { label: "fac-evidence", code: "verify-rerun", text: "重跑驗證中" },
 ];
 
@@ -32,11 +31,9 @@ export function waitingLine(task: Task, handling: Handling): string | null {
   const note = task.waiting_note;
   if (isQueued({ pulls: task.pulls ?? [] })) return null;
   const labels = task.status_labels;
-  // 停手之後 PR 已合併：查不到對照（含沒有等待檔）寫準備上線。見 specs/dispatch-stopped-merged/design.md 6.2。
-  if (handling === "auto" && task.dispatch_stopped?.merged_at) {
-    const hit = note === undefined ? undefined : AUTO_LINES.find((l) => labels.includes(l.label) && l.code === note.code);
-    return hit?.text ?? "準備上線";
-  }
+  // 合併過、還沒關的：只有上線沒成功有第三行。見 specs/merged-awaiting-ship/design.md 第 6 節 B。
+  const ship = task.place?.ship;
+  if (ship !== undefined) return ship === "failed" ? SHIP_TEXT.failed : null;
   // 連續被砍掉：派工沒給專屬代號，靠 stoppedKind 認留言的固定片語。
   if (handling === "owner" && stoppedKind(task) === "cut") return "連續被砍掉，先看這台機器";
   if (note === undefined) return null;

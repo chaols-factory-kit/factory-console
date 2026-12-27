@@ -1,0 +1,54 @@
+{
+  "number": 9860,
+  "title": "範例：沒有畫面的子任務的主任務（PM 模式）",
+  "body": "合成資料。no-screen-auto-mark：帶 fac-gate-pm 的主任務。子任務 #9861 到 #9866 停在驗證關卡、整筆沒有可操作的畫面，各是一種情況。",
+  "state": "open",
+  "labels": [
+    "fac-in-pr",
+    "fac-kind-feature",
+    "fac-gate-pm"
+  ],
+  "created_at": "2026-12-04T07:00:00Z",
+  "relations": {
+    "sub_issues": [
+      9861,
+      9862,
+      9863,
+      9864,
+      9865,
+      9866
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T07:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:10:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T07:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T07:30:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

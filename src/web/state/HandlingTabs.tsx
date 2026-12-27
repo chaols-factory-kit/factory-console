@@ -19,7 +19,7 @@ export function HandlingTabs({
   initial = "owner",
   muted,
 }: {
-  // 灰卡：畫得出來，但不算進筆數。
+  // 畫得出來，但不算進筆數（灰卡、合併佇列還沒定的）。
   muted?: (t: Task) => boolean;
   groups: Record<Handling, Task[]>;
   label: string;

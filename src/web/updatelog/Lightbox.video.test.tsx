@@ -44,7 +44,6 @@ beforeEach(() => {
     const el = this as HTMLElement;
     const c = el.classList;
     if (c?.contains("ul-xf") || c?.contains("ul-ml")) return { left: 100, top: 100, width: 500, height: 250, right: 600, bottom: 350, x: 100, y: 100, toJSON: () => ({}) };
-    if (c?.contains("ul-tl")) return { left: 0, top: 0, width: 400, height: 24, right: 400, bottom: 24, x: 0, y: 0, toJSON: () => ({}) };
     return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) };
   };
   vi.useFakeTimers();
@@ -89,7 +88,7 @@ async function mount(annotate: boolean): Promise<void> {
 const dlg = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const q = (s: string): HTMLElement | null => dlg().querySelector<HTMLElement>(s);
 const qa = (s: string): HTMLElement[] => [...dlg().querySelectorAll<HTMLElement>(s)];
-const btn = (name: string): HTMLElement | undefined => qa("button").find((b) => b.textContent === name);
+const btn = (name: string): HTMLElement | undefined => qa("button").find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
 
 async function ptr(target: Element, type: string, id: number, x: number, y: number): Promise<void> {
   const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
@@ -116,7 +115,7 @@ describe("沒傳 annotate", () => {
   it("版面不變：沒有時間軸、列表，外框沒有 an", async () => {
     await mount(false);
     expect(q(".ul-tl, .ul-mlist, .ul-mside")).toBeNull();
-    expect(dlg().className).toBe("ul-lb");
+    expect(dlg().classList.contains("an")).toBe(false);
   });
 });
 
@@ -138,8 +137,9 @@ describe("時間軸與紅線", () => {
     expect(pause).toHaveBeenCalled();
     expect(q('.ul-mli[data-mark="b"]')!.getAttribute("aria-current")).toBe("true");
     expect(q('.ul-mli[data-mark="a"]')!.getAttribute("aria-current")).toBe("false");
-    expect(btn("修改")).toBeDefined();
+    expect(q('.ul-mli[data-mark="b"] textarea')).not.toBeNull();
     expect(btn("刪掉")).toBeDefined();
+    expect(btn("完成")).toBeDefined();
   });
 
   it("點列表一則跳到那一刻、紅線亮起；錄影不跳浮在畫面上的卡片", async () => {
@@ -211,7 +211,7 @@ describe("列表", () => {
   });
 });
 
-describe("長按與圓點", () => {
+describe("長按加標註", () => {
   it("播放中長按先停住再取時間，加上之後寫一個時刻", async () => {
     await mount(true);
     time = 12.5;
@@ -220,7 +220,7 @@ describe("長按與圓點", () => {
       vi.advanceTimersByTime(LONG_PRESS_MS);
     });
     expect(pause).toHaveBeenCalled();
-    expect(q(".ul-tl-dot")).not.toBeNull();
+    expect(q(".ul-tl-p")).not.toBeNull();
     await type("這裡");
     await click(btn("加上")!);
     const [m] = readDraft(KEY) as MediaAnnotation[];
@@ -228,28 +228,47 @@ describe("長按與圓點", () => {
     expect(m.file).toBe("v.webm");
   });
 
-  it("圓點往右拖成時間段，畫面跟著走；往左不小於開頭", async () => {
-    await mount(true);
-    time = 20;
-    await ptr(q(".ul-view")!, "pointerdown", 1, 300, 200);
+});
+
+// #2953：播放列的拖曳聽在 document 上，光箱擋掉觸控事件的話手指拖不動、放手也不算結束。
+describe("手指拖播放列", () => {
+  const touch = async (el: Element, type: string, x: number): Promise<void> => {
+    const ev = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(ev, { changedTouches: [{ clientX: x, clientY: 10 }] });
     await act(async () => {
-      vi.advanceTimersByTime(LONG_PRESS_MS);
+      el.dispatchEvent(ev);
+      vi.advanceTimersByTime(20);
     });
-    const dot = q(".ul-tl-dot")!;
-    // 時間軸寬 400、影片長 100：x=200 是 50 秒
-    await ptr(dot, "pointerdown", 2, 80, 10);
-    await ptr(dot, "pointermove", 2, 200, 10);
+  };
+  // 播放列寬 400、影片長 100：x=200 是 50 秒
+  const bar = (): HTMLElement => {
+    const el = q('[data-lb="seek"] .mantine-Slider-trackContainer')!;
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 20, right: 400, bottom: 20, x: 0, y: 0, toJSON: () => ({}) });
+    return el;
+  };
+
+  it("手指拖到哪裡，影片就跳到哪裡", async () => {
+    await mount(false);
+    const el = bar();
+    await touch(el, "touchstart", 0);
+    await touch(el, "touchmove", 200);
     expect(time).toBe(50);
-    await ptr(dot, "pointermove", 2, 40, 10);
-    expect(time).toBe(20);
-    await ptr(dot, "pointerup", 2, 40, 10);
-    await ptr(dot, "pointermove", 2, 300, 10);
-    expect(time).toBe(20);
-    await ptr(dot, "pointerdown", 2, 80, 10);
-    await ptr(dot, "pointermove", 2, 120, 10);
-    await type("一段");
-    await click(btn("加上")!);
-    const [m] = readDraft(KEY) as MediaAnnotation[];
-    expect(m.t).toEqual({ start: 20, end: 30 });
+    await touch(el, "touchmove", 300);
+    expect(time).toBe(75);
+    await touch(el, "touchend", 300);
+  });
+
+  it("放手就結束：之後別處的滑鼠事件不再改時間", async () => {
+    await mount(false);
+    const el = bar();
+    await touch(el, "touchstart", 200);
+    expect(time).toBe(50);
+    await touch(el, "touchend", 200);
+    // 手機點別的鈕時，瀏覽器會在那個位置補送滑鼠事件
+    await act(async () => {
+      dlg().dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 0, clientY: 10 }));
+      vi.advanceTimersByTime(20);
+    });
+    expect(time).toBe(50);
   });
 });

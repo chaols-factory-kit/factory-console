@@ -79,7 +79,7 @@ function stepSpec(
             <Empty task={task} />
           ) : (
             <div className="review-pull" data-pull={pull.number}>
-              <PrLine pull={pull.number} version={round.commit} repo={repo} showDiff />
+              <PrLine pull={pull.number} repo={repo} showNumber={task.pulls.length > 1} />
               {round.risk_note === null ? (
                 <Empty task={task} />
               ) : step === lastNote ? (

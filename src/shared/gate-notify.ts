@@ -20,7 +20,9 @@ function gatesOf(task: Task): GateName[] {
   if (labels.includes("fac-in-pr") && (labels.includes("fac-review-clean") || labels.includes("fac-review-flagged"))) {
     out.push("審查關卡");
   }
-  if (labels.includes("fac-evidence")) out.push("驗證關卡");
+  // 合併過、等上線或上線中的：廠主已經按過合併，不是關卡。上線沒成功的照舊。
+  const ship = task.place?.ship;
+  if (labels.includes("fac-evidence") && ship !== "waiting" && ship !== "running") out.push("驗證關卡");
   if (labels.includes("fac-needs-info")) out.push("待補充");
   if (labels.includes("fac-needs-decision")) out.push("待裁決");
   return out;

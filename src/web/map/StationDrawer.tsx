@@ -1,6 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isQueueChecking } from "../../shared/handling.ts";
 import type { Box as MapBox, Task } from "../../shared/model.ts";
 import type { BlockView } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -8,12 +9,14 @@ import { BoxIcon, Close } from "../icons/index.ts";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
+import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
-import { cardState } from "./cardState.ts";
+import { cardState, isMerging } from "./cardState.ts";
 import { taskHref } from "./taskHref.ts";
 
 // 視窗裡的一張卡：第一行編號、等級、等多久或狀態；第二行完整標題。整張是連到詳細頁的連結，沒有按鈕。
 // 待決定才畫等多久；其他畫狀態。排隊的任務在等別的任務就寫「等待中」。標題當文字節點，不截斷。
+// PR 排在合併佇列裡的，跟產線圖的卡一樣帶「合併中」：框裡畫不下的那幾筆只有這裡看得到。
 export function StationCard({
   task,
   now,
@@ -41,6 +44,12 @@ export function StationCard({
         </span>
       </span>
       <span className="sc-title">{sub.shown}</span>
+      {isMerging(task) ? (
+        <span className="mc-merging" data-merging="">
+          合併中
+        </span>
+      ) : null}
+      {isQueueChecking(task) ? <QueueCheckChip /> : null}
     </a>
   );
 }

@@ -23,7 +23,7 @@ flowchart LR
 | 層 | 是什麼 | 在哪 |
 |---|---|---|
 | 腳手架 | 產生工廠的那個東西 | [chaols-factory-kit/factory-scaffold](https://github.com/chaols-factory-kit/factory-scaffold) |
-| 工廠 | 這個 repo。八站、三個關卡、派工、工人 | `.factory/`、`.claude/skills/` |
+| 工廠 | 這個 repo。七站、三個關卡、派工、工人 | `.factory/`、`.claude/skills/` |
 | 產品 | 控制台本身 | `src/`、`SPEC.md` |
 
 這個 repo 有一點特別：**控制台同時是產品，也是工廠的依賴。**
@@ -50,14 +50,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  A[入口] --> B[分辨] --> C[規格] --> D[實作] --> E[審查] --> F[驗證] --> G[上線] --> H[監控]
+  B[分辨] --> C[規格] --> D[實作] --> E[審查] --> F[驗證] --> G[上線] --> H[監控]
   B -.-> D
   E -.-> D
   F -.-> D
-  H -.-> A
+  H -.-> B
 ```
 
-圖是產品產線的八站。實線是一定畫的路，虛線是簡單任務跳過規格關卡與三條回頭的箭頭。規格、審查、驗證是三個關卡。
+圖是產品產線的七站。實線是一定畫的路，虛線是簡單任務跳過規格關卡與三條回頭的箭頭。規格、審查、驗證是三個關卡。
+
+沒有入口站（腳手架 #268）。任務開了就進分辨站。
 
 ### 看
 
@@ -82,13 +84,12 @@ flowchart LR
 
 | 站 | 按鈕 |
 |---|---|
-| 入口 | 開新任務 |
 | 分辨 | 回答提問、改判（含類型標籤） |
 | 規格 | 三道各自核准或退回。按鈕旁一定是那一道的全文 |
 | 審查 | 看風險說明、讀 diff、送 PR review |
 | 驗證 | 看證據、合併 PR。沒有證據就沒有合併按鈕 |
 | 任何一站 | 退回上一個標籤，讓那一站重跑 |
-| 全域 | 跑一輪派工 |
+| 全域 | 開新任務、跑一輪派工。兩個都在頂端那一條，不在圖上 |
 
 ### 不做
 
@@ -165,7 +166,11 @@ npm start
 | `repo` | 看哪一個 GitHub repo，`<owner>/<name>` | 從 `local_path` 的 origin 推 |
 | `local_path` | 那座工廠在筆電上的位置 | 往上找有 `.factory/manifest.json` 的目錄 |
 | `port` | 埠 | `4870` |
+| `annotate_port` | 方案的埠。只綁 `127.0.0.1`，跟控制台不同 origin | `4879`（展示版是 `4871`） |
 | `source` | `github` 或 `seed` | `github` |
+| `lan` | 區網模式。只有明確開才開；`seed` 模式一律關 | 關 |
+| `lan_pairing` | 區網模式要不要配對 | `lan` 開著就是要 |
+| `account` | 工人留言用的帳號 | 問 `gh` |
 
 `CONSOLE_SOURCE=seed` 蓋過設定檔，讀 `seed/` 的合成資料，不跑 `gh auth token`。預覽就是這樣起的。
 
@@ -177,7 +182,11 @@ npm run seed:verify     # 檢查 seed/ 涵蓋每一種情況
 npm run check:secrets   # 掃 dist/ 有沒有像憑證的字串
 npm run check:node      # Node 版本低於最低修補版本就失敗
 npm run check:lockfile  # package-lock.json 單獨變動就失敗
+npm run check:fs-reads  # 掃 src/server/ 有沒有繞過 fs-cache 直接讀檔
+npm run check:css-dup   # stylelint，只擋重複的選擇器
 ```
+
+完整清單見 `package.json` 的 `scripts`。
 
 ---
 

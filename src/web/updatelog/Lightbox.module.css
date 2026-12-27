@@ -1,0 +1,95 @@
+/* 光箱的版面與底部一列。見 specs/lightbox-rework/design.md 6.1、6.2。 */
+/* 標題列、圖與操作、縮圖列（Filmstrip，第 1 欄第 3 列）；右邊那一欄給標註列表，沒有就是 0 寬。 */
+.layout {
+  grid-template: 56px minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+}
+.layout > :global(.ul-st) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.layout > .marks {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  width: 280px;
+  overflow: auto;
+  padding: 12px;
+  border-left: 1px solid var(--mantine-color-dark-6);
+}
+/* 底部一列自己佔 .ul-st 的一個格線列，不蓋住圖。 */
+.bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--mantine-color-dark-6);
+}
+/* 播放、播放列、時間 */
+.transport {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.seek {
+  flex: 1 1 0;
+  min-width: 80px;
+  margin: 0 10px;
+}
+/* 光箱永遠是深色底，軌道不跟著亮色主題走 */
+.transport > .seek {
+  --slider-track-bg: var(--mantine-color-dark-4);
+}
+/* 白色圓鈕 */
+.seek :global(.mantine-Slider-thumb) {
+  border-color: var(--mantine-color-white);
+  background: var(--mantine-color-white);
+}
+.time,
+.pct {
+  color: var(--mantine-color-gray-6);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.time {
+  font-size: 13px;
+}
+.pct {
+  min-width: 48px;
+  text-align: center;
+  font-size: 14px;
+}
+/* 縮放與加標註：換行時一起換 */
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--mantine-color-dark-4);
+}
+.close {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .layout {
+    grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .bar {
+    padding: 4px 6px;
+  }
+  .transport {
+    flex-basis: 100%;
+  }
+  .sep {
+    display: none;
+  }
+}

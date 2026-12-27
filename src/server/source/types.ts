@@ -54,6 +54,8 @@ export interface PullInfo {
   state: "open" | "closed" | "merged";
   head_sha: string;
   ci: CiState;
+  // ci 是 failure 而派工還會接手（紅成 code 的問題，或還有東西在跑）才寫。沒有就當派工不接手：舊的快取沒有這個欄位。
+  ci_followup?: true;
   reviews: Review[];
   comments: PullComment[];
   // mergeable_state 是 behind 才是 true。unknown 當作不落後。github.ts 一律填；沒有的來源（舊的快取、測試）當 false。

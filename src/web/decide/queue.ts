@@ -1,6 +1,6 @@
 import { BOTH_REVIEW_STATES, isReviewStopping, reviewCellStops, reviewSeen } from "../../shared/review-stop.ts";
 import type { GateSettings, Task } from "../../shared/model.ts";
-import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
+import { compareWaiting, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { compareSince, waitingTasks } from "../map/PipelineMap.tsx";
 
 // 審查那一格要看的東西：設定，與每筆任務的主任務編號（沒有就 null）。
@@ -57,10 +57,12 @@ export function decisionQueue(tasks: Task[], gate?: ReviewGate): Task[] {
   return waitingOnOwner(tasks, gate).sort(compareWaiting(ctx));
 }
 
+// 合併佇列還沒定的不當前後筆；目前這一筆自己沒定時 index 是 null，不畫。
 export function neighbours(queue: Task[], number: number): Neighbours {
-  const i = queue.findIndex((t) => t.number === number);
-  if (i < 0) return { index: null, total: queue.length, prev: null, next: null };
-  return { index: i, total: queue.length, prev: queue[i - 1] ?? null, next: queue[i + 1] ?? null };
+  const settled = queue.filter((t) => !isQueueChecking(t));
+  const i = settled.findIndex((t) => t.number === number);
+  if (i < 0) return { index: null, total: settled.length, prev: null, next: null };
+  return { index: i, total: settled.length, prev: settled[i - 1] ?? null, next: settled[i + 1] ?? null };
 }
 
 // 等最久的那一筆。主導覽「等你決定」的目標。

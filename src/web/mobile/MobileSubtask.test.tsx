@@ -90,12 +90,22 @@ const titles = (h: HTMLElement): string[] => [...h.querySelectorAll(".m-card-tit
 describe("手機首頁：子任務", () => {
   it("子任務是 #N of #M、標題不含英文代號；非子任務照舊", async () => {
     const h = await mount(loaded, home);
-    expect(titles(h)).toEqual(["#11 of #10　手機版", "#12　一般任務"]);
+    expect(titles(h)).toEqual(["#11 of #10手機版", "#12　一般任務"]);
     expect(h.querySelector(".m-card-title a")).toBeNull();
     expect(h.querySelector(".m-card-title span.of-parent")).not.toBeNull();
   });
+  it("子任務卡：編號與 of #M 一行、標題另一行，沒有多的空格；非子任務不分行（#2965）", async () => {
+    const h = await mount(loaded, home);
+    const [sub, other] = [...h.querySelectorAll(".m-card-title")];
+    expect([...sub!.children].map((e) => [e.className, e.textContent])).toEqual([
+      ["m-card-no", "#11 of #10"],
+      ["m-card-name", "手機版"],
+    ]);
+    expect(other!.querySelector(".m-card-no, .m-card-name")).toBeNull();
+  });
   it("關係 loading：照原標題，卡片數量、「回電腦做」不變", async () => {
     const h = await mount(loading, home);
+    expect(h.querySelector(".m-card-no")).toBeNull();
     expect(titles(h)).toEqual(["#11　demo-x 第 2 塊：手機版", "#12　一般任務"]);
     expect(h.querySelectorAll("article")).toHaveLength(2);
     expect(h.querySelectorAll(".m-card-desktop")).toHaveLength(2);
@@ -143,11 +153,24 @@ describe("手機任務頁頂端：子任務", () => {
 });
 
 describe("手機版樣式", () => {
-  it("mobile.css 的 .of-parent 可換行、不撐開", () => {
+  // 規則字串：選擇器在行首，取它那一塊宣告。
+  const rule = (selector: string): string => {
     const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
-    const block = /\.m-shell \.of-parent\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(block).toContain("overflow-wrap: anywhere");
-    expect(block).toContain("white-space: normal");
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, "m").exec(css)?.[1] ?? "";
+  };
+  it("mobile.css 的 of #N 不從中間斷開（#2965）", () => {
+    expect(rule(".m-shell .of-parent")).toContain("white-space: nowrap");
+  });
+  it("mobile.css：子任務卡的編號行不折行，標題另起一行、太長截斷（#2965）", () => {
+    expect(rule(".m-card-no")).toContain("display: block");
+    expect(rule(".m-card-no")).toContain("white-space: nowrap");
+    expect(rule(".m-card-name")).toContain("display: block");
+    expect(rule(".m-card-name")).toContain("overflow: hidden");
+    expect(rule(".m-card-name")).toContain("text-overflow: ellipsis");
+  });
+  it("mobile.css：子任務卡的「有畫面」標籤留在標題那一行（#2965）", () => {
+    expect(rule(".title-row:has(.m-card-name)")).toContain("align-items: last baseline");
   });
   it("mobile.css 沒有不限定 .m-shell 的 .of-parent（#1361：不蓋掉桌面版產線圖卡片）", () => {
     const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");

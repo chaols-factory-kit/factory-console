@@ -16,6 +16,12 @@
       "actor": "seed-owner"
     },
     {
+      "type": "commented",
+      "body": "路線：複雜。要先寫白話規格。\n\n這是一則引用截圖的留言。\n\n![留言的列表 A](shots/list-a.png)\n\n![留言的列表 B](shots/list-b.png)\n\n![留言讀不到的圖](shots/not-exist.png)",
+      "at": "2026-12-04T08:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
       "type": "labeled",
       "label": "fac-needs-spec",
       "at": "2026-12-04T08:10:00Z",
@@ -29,13 +35,25 @@
     },
     {
       "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-04T08:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
       "label": "fac-ready",
       "at": "2026-12-04T09:00:00Z",
       "actor": "seed-owner"
     },
     {
       "type": "unlabeled",
-      "label": "fac-needs-spec",
+      "label": "fac-triage",
       "at": "2026-12-04T09:00:02Z",
       "actor": "seed-owner"
     },
@@ -43,12 +61,6 @@
       "type": "cross-referenced",
       "pull_number": 9792,
       "at": "2026-12-04T10:00:00Z"
-    },
-    {
-      "type": "commented",
-      "body": "這是一則引用截圖的留言。\n\n![留言的列表 A](shots/list-a.png)\n\n![留言的列表 B](shots/list-b.png)\n\n![留言讀不到的圖](shots/not-exist.png)",
-      "at": "2026-12-04T10:30:00Z",
-      "actor": "seed-owner"
     },
     {
       "type": "labeled",

@@ -172,6 +172,119 @@ function stoppedNoMerge(): Task {
   return { ...task({ items: [{ cell: "design" } as WaitingItem] }), dispatch_stopped: { at: "2026-01-02T00:00:00Z", reason: "r" } } as Task;
 }
 
+// specs/no-screen-auto-mark/design.md B3。三種模式的值照 .factory/gates.json。
+describe("taskHandling：沒有東西可看的子任務", () => {
+  const preset = (id: string, label: string, requirements: string, design: string, verify = "stop") => ({
+    id, name: id, label, gates: { requirements, design, tasks: design, review: design, verify },
+  });
+  const s = {
+    ...settings,
+    presets: [
+      preset("engineer", "fac-gate-engineer", "stop", "stop"),
+      preset("pm", "fac-gate-pm", "stop", "auto"),
+      preset("general", "fac-gate-general", "stop-if-ui", "auto"),
+      preset("autopilot", "fac-gate-autopilot", "auto", "auto", "auto"),
+    ],
+    cells: { requirements: "stop", design: "stop", tasks: "stop", review: "stop", verify: "stop" },
+  } as unknown as GateSettings;
+
+  const PARENTS = ["fac-gate-engineer", "fac-gate-pm", "fac-gate-general"];
+  const under = (label: string | null, st: GateSettings | null = s): HandlingCtx => ({
+    settings: st,
+    parent: () => (label === null ? null : { gate_labels: [label] }),
+  });
+  const CI_WAIT = "不派工。沒有可操作的畫面，等 CI 全綠。待核准：看證據，然後合併或退回";
+  const note = (code: string, reason: string): Task["waiting_note"] => ({ code, human: true, reason });
+  const stuck = (o: Over = {}, extra: Partial<Task> = {}): Task => ({
+    ...task({ labels: ["fac-evidence"], box: "驗證關卡", items: [{ kind: "other", text: "看證據", cell: "verify" }], ...o }),
+    nothing_to_see: true,
+    ...extra,
+  });
+
+  it.each(PARENTS)("沿用主任務的 %s：auto", (label) => {
+    expect(taskHandling(stuck(), under(label))).toBe("auto");
+  });
+
+  it("沒有 nothing_to_see 照舊", () => {
+    const { nothing_to_see: _drop, ...plain } = stuck();
+    expect(taskHandling(plain, under("fac-gate-pm"))).toBe("owner");
+  });
+
+  it.each(PARENTS)("自己貼 %s：照舊 owner", (label) => {
+    expect(taskHandling(stuck({ gate_labels: [label] }), under("fac-gate-pm"))).toBe("owner");
+  });
+
+  it("主任務沒貼、主任務讀不到、設定讀不到：照舊 owner", () => {
+    expect(taskHandling(stuck(), under(null))).toBe("owner");
+    expect(taskHandling(stuck(), { settings: s, parent: () => ({ gate_labels: [] }) })).toBe("owner");
+    expect(taskHandling(stuck(), under("fac-gate-pm", null))).toBe("owner");
+    expect(taskHandling(stuck(), under("fac-gate-pm", { ...s, status: "unreadable" } as GateSettings))).toBe("owner");
+  });
+
+  it("重大、hold、異常框、要廠主回答的標籤：照舊 owner", () => {
+    expect(taskHandling(stuck({ level: "major" }), under("fac-gate-pm"))).toBe("owner");
+    expect(taskHandling(stuck({ items: [{ kind: "other", text: "x", cell: "verify", hold: true }] }), under("fac-gate-pm"))).toBe("owner");
+    expect(taskHandling(stuck({ box: "異常" }), under("fac-gate-pm"))).toBe("owner");
+    expect(taskHandling(stuck({ labels: ["fac-evidence", "fac-needs-decision"], body: "要裁決" }), under("fac-gate-pm"))).toBe("owner");
+  });
+
+  it("只作用在驗證那一格", () => {
+    expect(taskHandling(stuck({ items: [{ kind: "spec-gate", text: "x", cell: "requirements" }] }), under("fac-gate-pm"))).toBe("owner");
+    expect(taskHandling(stuck({ items: [{ kind: "other", text: "x", cell: "review" }] }), under("fac-gate-engineer"))).toBe("owner");
+  });
+
+  it("那一格本來就是 auto 照舊 auto", () => {
+    expect(taskHandling(stuck(), under("fac-gate-autopilot"))).toBe("auto");
+  });
+
+  describe("加派工的等待紀錄", () => {
+    const pm = under("fac-gate-pm");
+    const withNote = (n: Task["waiting_note"]): Task => stuck({}, { waiting_note: n });
+
+    it("在等 CI 全綠：auto", () => {
+      expect(taskHandling(withNote(note("evidence", CI_WAIT)), pm)).toBe("auto");
+    });
+    const NOT_SAID = "不派工。驗證站說沒有可操作的畫面，但規格沒說這一筆沒有畫面。待核准：看證據，然後合併或退回";
+    it("規格沒說沒有畫面的舊紀錄，內文現在有那一行了：auto", () => {
+      expect(taskHandling(withNote(note("evidence", NOT_SAID)), pm)).toBe("auto");
+    });
+    it("規格沒說沒有畫面，內文仍沒有那一行：owner", () => {
+      const { nothing_to_see: _drop, ...plain } = withNote(note("evidence", NOT_SAID));
+      expect(taskHandling(plain, pm)).toBe("owner");
+    });
+    it("讀不到任務內文：owner", () => {
+      const unreadable = "不派工。驗證站說沒有可操作的畫面，但讀不到任務內文，對不了規格。待核准：看證據，然後合併或退回";
+      expect(taskHandling(withNote(note("evidence", unreadable)), pm)).toBe("owner");
+    });
+    it("同一個 code 換別的理由：owner", () => {
+      expect(taskHandling(withNote(note("evidence", "不派工。CI 紅了。沒有可操作的畫面，但 CI 紅了")), pm)).toBe("owner");
+      expect(taskHandling(withNote(note("evidence", "不派工。待核准：看證據，然後合併或退回")), pm)).toBe("owner");
+    });
+    it("在等 CI 的字出現在別的 code：owner", () => {
+      expect(taskHandling(withNote(note("held", CI_WAIT)), pm)).toBe("owner");
+    });
+    it("在等 CI 但沿用的條件不成立：owner", () => {
+      expect(taskHandling(stuck({ gate_labels: ["fac-gate-pm"] }, { waiting_note: note("evidence", CI_WAIT) }), pm)).toBe("owner");
+      const { nothing_to_see: _drop, ...plain } = withNote(note("evidence", CI_WAIT));
+      expect(taskHandling(plain, pm)).toBe("owner");
+    });
+    it("在等 CI 但是重大：owner", () => {
+      expect(taskHandling(stuck({ level: "major" }, { waiting_note: note("evidence", CI_WAIT) }), pm)).toBe("owner");
+    });
+    it("沒有紀錄：auto", () => {
+      expect(taskHandling(stuck(), pm)).toBe("auto");
+    });
+    it("停手留言：owner", () => {
+      const stopped = stuck({}, { waiting_note: note("evidence", CI_WAIT), dispatch_stopped: { at: "2026-01-02T00:00:00Z", reason: "r" } });
+      expect(taskHandling(stopped, pm)).toBe("owner");
+    });
+    it("worker-failed 與 held 照舊排在前面", () => {
+      expect(taskHandling(withNote({ code: "worker-failed", human: false, reason: "" }), pm)).toBe("owner");
+      expect(taskHandling(withNote({ code: "held", human: false, reason: "" }), pm)).toBe("owner");
+    });
+  });
+});
+
 describe("compareWaiting", () => {
   const sorted = (ts: Task[], c: HandlingCtx = ctx) => [...ts].sort(compareWaiting(c)).map((t) => t.number);
   it("要介入在代處理之前，即使代處理等級較高、等較久", () => {

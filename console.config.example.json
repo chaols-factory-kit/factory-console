@@ -2,5 +2,9 @@
   "repo": "owner/name",
   "local_path": "/path/to/the/factory",
   "port": 4870,
-  "source": "github"
+  "annotate_port": 4879,
+  "source": "github",
+  "lan": false,
+  "lan_pairing": true,
+  "account": "some-bot[bot]"
 }

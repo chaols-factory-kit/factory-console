@@ -209,7 +209,8 @@ describe("首頁（電腦與手機）", () => {
   it("輪詢失敗也算完成", async () => {
     pollAnswer = () => new Response("壞了", { status: 500 });
     await mount("");
-    await send(READY, RELATIONS);
+    // 重讀沒成功過的話，首頁還要等合併佇列讀完。
+    await send(READY, RELATIONS, { type: "done", key: "queue", total: 0 });
     await wait(700);
     expect(mark()).toBe("true");
   });

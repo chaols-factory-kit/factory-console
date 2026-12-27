@@ -93,5 +93,5 @@ describe("useVideoMarks", () => {
 function ListCounter({ active, onRender }: { active: string[]; onRender: () => void }): ReactNode {
   onRender();
   const noop = (): void => {};
-  return <MarkList marks={marks} active={active} card={null} onJump={noop} onNote={noop} onCancel={noop} onEdit={noop} onSave={noop} onRemove={noop} />;
+  return <MarkList marks={marks} active={active} card={null} onJump={noop} onCancel={noop} onEditNote={noop} onRemove={noop} />;
 }
