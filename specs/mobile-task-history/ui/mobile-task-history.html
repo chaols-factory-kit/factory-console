@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機任務頁的完整歷史（方案）</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#242424);--ink:light-dark(#000,#c9c9c9);--soft:light-dark(#f1f3f5,#1a1a1a);--line:light-dark(#ced4da,#424242);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1c7ed6,#4dabf7)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.6 system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif}
+main{max-width:420px;margin:0 auto;padding:12px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:14px}
+.ctl button{border:1px solid var(--line);border-radius:4px;padding:4px 8px;background:var(--bg)}
+.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:var(--blue)}
+.phone{width:100%;max-width:390px;height:700px;overflow-y:auto;overflow-x:hidden;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 16px 24px;overflow-wrap:anywhere}
+.back{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--blue)}
+h2{font-size:20px;font-weight:400;margin:4px 0}
+.sec{border-top:1px solid var(--line)}
+.sec h3{font-size:16px;margin:8px 0 4px}
+.sum{display:flex;align-items:center;min-height:44px;border-top:1px solid var(--line)}
+.entry{display:block;width:100%;min-height:44px;padding:8px 0;border-top:1px solid var(--line)}
+.entry .top{display:flex;justify-content:space-between;gap:12px;color:var(--blue)}
+.entry .cnt{color:var(--dim);white-space:nowrap}
+.entry .last{display:flex;gap:8px;font-size:14px;color:var(--dim)}
+.entry .last time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.entry .last span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fail{font-size:14px;margin:0 0 8px}
+.dim{color:var(--dim)}
+.meta{margin:0 0 8px;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:999px;white-space:nowrap;text-align:center;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.raw-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:var(--dim)}
+.day{margin:16px 0 0;font-size:14px;font-weight:400;color:var(--dim);font-variant-numeric:tabular-nums}
+ul{list-style:none;margin:0;padding:0}
+.row{border-top:1px solid var(--line);padding:4px 0 8px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:44px;font-size:14px;color:var(--dim)}
+.head time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.src{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,#8c959f)}
+.tail{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+.link{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.badge{border-radius:4px;padding:0 6px;font-size:12px;white-space:nowrap;background:light-dark(#f3f0ff,#2f2a45);color:light-dark(#6741d9,#b197fc)}
+.badge.local{background:light-dark(#fff9db,#3d3416);color:light-dark(#8a6100,#ffd43b)}
+.badge.none{background:var(--soft);color:var(--dim)}
+.text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.parts{margin-top:6px;padding-left:12px;border-left:2px solid var(--line)}
+.parts li{padding:4px 0;font-size:14px}
+.parts pre{margin:4px 0 0;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+code{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<div class="ctl" id="ctl" aria-label="切換情境"></div>
+<div class="phone" id="phone"></div>
+<p class="dim" style="font-size:13px">編號、時間與文字都是假資料。任務頁上半段省略，只畫入口那一段。</p>
+</main>
+<script>
+const CASES = [['normal','一般'],['many','很多筆、很長的字'],['one','只有一筆'],['empty','沒有紀錄'],['loading','讀取中'],['part','一個來源讀不到'],['fail','全部讀不到']];
+const SRC = {status:['狀態','#0969da'],run:['執行','#1a7f37'],pr:['PR','#8250df'],ci:['CI','#0a7ea4'],decision:['決定','#d9480f'],spec:['規格','#5f3dc4'],ship:['上線','#2b8a3e']};
+const long = '審查站的風險說明第 3 輪：這次改到手機任務頁的讀取方式，每次進頁多讀一次歷史，網址是 https://example.invalid/a/very/long/path/that/does/not/have/any/space/inside/it/at/all';
+const NORMAL = [
+  ['12-26','15:02','ci','CI 第 2 次：失敗（test）','gh','CI ↗',['CI job test：失敗'],['FAIL  src/web/mobile/example.test.tsx','AssertionError: expected 2 to be 3']],
+  ['12-26','14:48','pr','PR #2999 送進合併佇列','gh','PR ↗',['PR #2999 送進合併佇列','合併佇列第 1 位']],
+  ['12-26','13:10','decision','廠主核准需求','gh','任務 ↗',['廠主核准 requirements：照建議']],
+  ['12-25','21:05','run','實作站第 1 輪：做完','local','第 12、13 行',['實作站第 1 輪開始','實作站第 1 輪：做完']],
+  ['12-25','20:12','status','狀態換成：可以實作','gh','任務 ↗',['撕掉 fac-needs-spec','貼上 fac-ready']],
+  ['12-25','19:00','spec','需求寫好了','gh','任務 ↗',['規格站寫好 requirements.md']],
+];
+const ONE = [['12-24','09:00','status','任務開了','gh','任務 ↗',['任務開了']]];
+let many = [['12-26','16:30','pr',long,'gh','PR ↗',[long]],['12-26','16:00','run','實作站第 4 輪：跑著','none','無出處',['實作站第 4 輪開始']]];
+for (let i = 0; i < 60; i++) {
+  const m = 23 * 60 - (i % 20) * 7;
+  const time = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  many.push(['12-' + (25 - Math.floor(i / 20)), time, Object.keys(SRC)[i % 7], '第 ' + (60 - i) + ' 件事', 'gh', '任務 ↗', ['第 ' + (60 - i) + ' 件事']]);
+}
+NORMAL.push(['12-24','09:00','ship','上線了','gh','任務 ↗',['上線了']]);
+const DATA = {normal:NORMAL, many:many, one:ONE, empty:[], loading:[], part:NORMAL.filter(e => e[2] !== 'ci'), fail:[]};
+let cur = 'normal', page = 'task', filter = 'all', raw = false;
+const open = new Set();
+const phone = document.getElementById('phone');
+const ctl = document.getElementById('ctl');
+
+function entry() {
+  const list = DATA[cur];
+  let count = '', last = '', after = '';
+  if (cur !== 'loading' && cur !== 'fail') {
+    count = `<span class="cnt">${list.length} 件事</span>`;
+    const e = list[0];
+    last = `<span class="last">${e ? `<time>${e[0]} ${e[1]}</time><span>${e[3]}</span>` : '<span>還沒有紀錄</span>'}</span>`;
+  }
+  if (cur === 'fail') after = '<p class="fail">讀不到：HTTP 500</p>';
+  return `<button type="button" class="entry" data-go="history"><span class="top"><span>完整歷史</span>${count}</span>${last}</button>${after}`;
+}
+
+function taskPage() {
+  return `<a class="back" href="#">‹ 產線</a>
+  <h2>#2999 手機任務頁看得到一筆任務的完整歷史</h2>
+  <p class="dim">（頂端清單與步驟列照現在的樣子，這裡省略）</p>
+  <div class="sec"><h3>子任務</h3><p>沒有子任務</p></div>
+  <div class="sum">▸ 決定（2）</div>
+  ${entry()}`;
+}
+
+function sourceRef(e) {
+  if (e[4] === 'local') return `<span class="src"><span class="badge local">本機紀錄</span>${e[5]}</span>`;
+  if (e[4] === 'none') return '<span class="badge none">無出處</span>';
+  return `<a class="link" href="#"><span class="badge">${e[5]}</span></a>`;
+}
+
+function row(e, i) {
+  const key = e[0] + e[1] + e[2] + i;
+  const on = open.has(key);
+  const [name, color] = SRC[e[2]];
+  const parts = on ? `<ul class="parts">${e[6].map(p => `<li>${p}${e[7] ? `<pre>${e[7].join('\n')}</pre>` : ''}</li>`).join('')}</ul>` : '';
+  return `<li class="row"><div class="head"><time>${e[1]}</time><span class="src"><span class="dot" style="--c:${color}"></span>${name}</span>
+    <span class="tail">${sourceRef(e)}<button type="button" class="chip" data-open="${key}" aria-expanded="${on}">${on ? '收合' : '展開'}</button></span></div>
+    <div class="text">${e[3]}</div>${parts}${raw ? `<code>${e[6].join('　')}</code>` : ''}</li>`;
+}
+
+function historyPage() {
+  const head = '<button type="button" class="back" data-go="task">‹ 回到任務</button><h2>完整歷史</h2>';
+  if (cur === 'loading') return head + '<p class="dim">讀取中</p>';
+  if (cur === 'fail') return head + '<p>讀不到：HTTP 500</p><button type="button" class="chip">重試</button>';
+  const all = DATA[cur];
+  const shown = filter === 'all' ? all : all.filter(e => e[2] === filter);
+  const range = all.length ? `　${all[all.length - 1][0]} ${all[all.length - 1][1]} 到 ${all[0][0]} ${all[0][1]}` : '';
+  const chips = [['all', '全部'], ...['status','run','pr','ci','decision','spec','ship'].map(k => [k, SRC[k][0]])]
+    .map(([k, n]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${n}</button>`).join('');
+  let body = '';
+  if (!all.length) body = '<p class="dim">還沒有紀錄</p>';
+  else if (!shown.length) body = '<p class="dim">這個來源沒有紀錄</p>';
+  else {
+    const days = [...new Set(shown.map(e => e[0]))];
+    body = days.map(d => `<h3 class="day">${d}</h3><ul>${shown.filter(e => e[0] === d).map(row).join('')}</ul>`).join('');
+  }
+  const warn = cur === 'part' ? '<p>CI讀不到：GitHub 回 502</p>' : '';
+  return `${head}<p class="meta">#2999　${all.length} 筆${range}</p><div class="chips">${chips}</div>
+    <label class="raw-toggle"><input type="checkbox" id="raw" ${raw ? 'checked' : ''}>原始資料</label>${warn}${body}`;
+}
+
+function draw(top) {
+  ctl.innerHTML = CASES.map(([k, n]) => `<button type="button" data-case="${k}" aria-pressed="${cur === k}">${n}</button>`).join('');
+  phone.innerHTML = page === 'task' ? taskPage() : historyPage();
+  if (top) phone.scrollTop = 0;
+}
+
+ctl.onclick = ev => {
+  const b = ev.target.closest('[data-case]');
+  if (!b) return;
+  cur = b.dataset.case; filter = 'all'; open.clear(); draw(true);
+};
+phone.onclick = ev => {
+  if (ev.target.closest('a')) ev.preventDefault();
+  const go = ev.target.closest('[data-go]');
+  const f = ev.target.closest('[data-filter]');
+  const o = ev.target.closest('[data-open]');
+  if (go) { page = go.dataset.go; filter = 'all'; raw = false; open.clear(); draw(true); }
+  else if (f) { filter = f.dataset.filter; draw(false); }
+  else if (o) { const k = o.dataset.open; open.has(k) ? open.delete(k) : open.add(k); draw(false); }
+};
+phone.onchange = ev => { if (ev.target.id === 'raw') { raw = ev.target.checked; draw(false); } };
+draw(true);
+</script>
+</body>
+</html>
