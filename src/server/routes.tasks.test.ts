@@ -15,7 +15,7 @@ const PORT = 4870;
 const HOST = `127.0.0.1:${PORT}`;
 const table = loadDispatchTable(ROOT);
 // 等廠主的任務：原本的 103–106、110、114，加上補的 126、127（決定）、135–138（補資訊）、139–148（決定）、111／258／260（異常框）、259（status-fix）、308–310（blocked-by-who 的待裁決來源）、514／515（subtask-of-parent 的驗證關卡與待決定的子任務）、9861–9866（no-screen-auto-mark 與 no-screen-body-line 沒有畫面的子任務）。
-const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 804, 814, 2474, 9111, 9120, 9132, 9140, 9190, 9191, 9203, 9205, 9206, 9207, 9726, 9736, 9780, 9782, 9841, 9861, 9862, 9863, 9864, 9865, 9866];
+const WAITING_NUMBERS = [103, 104, 105, 106, 110, 111, 114, 160, 161, 162, 164, 165, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 258, 259, 260, 262, 263, 264, 308, 309, 310, 327, 514, 515, 801, 802, 803, 814, 2474, 9111, 9120, 9132, 9140, 9190, 9191, 9203, 9205, 9206, 9207, 9726, 9736, 9780, 9782, 9861, 9862, 9863, 9864, 9865, 9866];
 const seedDir = join(ROOT, "seed");
 
 function make(over: { reader?: ReadSource; withLine?: boolean; account?: string | null } = {}) {
@@ -165,6 +165,10 @@ describe("GET /api/tasks", () => {
     expect(Object.keys(waiting).map(Number)).toEqual(WAITING_NUMBERS);
     expect(waiting[103]).toEqual(["核准或退回 requirements"]);
     expect(waiting[114]).toEqual(["核准或退回 design"]);
+    // 合併過、還沒關的在等上線，不在清單。這裡沒給派工的等待紀錄，所以 #9841 也是；它的上線沒成功在 read.ship.test.ts。
+    for (const n of [804, 9841]) {
+      expect(tasks.find((t) => t.number === n)?.place, `#${n}`).toMatchObject({ box: "上線", ship: "waiting" });
+    }
   });
 
   it("初始資料：#9205、#9206、#9207 停下來的站依序是審查、驗證、規格，留言歸到那一站、沒有標題", async () => {

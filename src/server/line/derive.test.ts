@@ -195,12 +195,12 @@ describe("一定畫的路：每一條至少一筆合成 timeline", () => {
     expect(line.current).toBe("驗證");
   });
 
-  it("上線與監控：PR 合併了，驗證→上線，現在所在的站是上線只在任務關了時", () => {
+  it("上線與監控：PR 合併了，驗證→上線，任務還帶 fac-evidence 或已關掉，現在所在的站都是上線", () => {
     const tl = [...move(null, "fac-evidence", 0)];
     const open = deriveLine(input({ labels: ["fac-evidence"], timeline: tl, pulls: [pull({ state: "merged" })] }));
     expect(edgeCount(open, "驗證", "上線")).toBe(1);
     expect(open.stations.find((s) => s.station === "上線")?.visited).toBe(true);
-    expect(open.current).toBe("驗證");
+    expect(open.current).toBe("上線");
     const closed = deriveLine(
       input({ labels: [], timeline: tl, pulls: [pull({ state: "merged" })], task: { state: "closed" } as IssueRef }),
     );
