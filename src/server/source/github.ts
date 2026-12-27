@@ -215,7 +215,10 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
 
   const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-  async function ciState(sha: string): Promise<CiState> {
+  // 派工只把這三種當紅的（dispatch.py 的 CI_RED）。取消、要人按的在 ci 裡也是 failure，但派工不接手。
+  const CI_RED = ["failure", "timed_out", "startup_failure"];
+
+  async function ciState(sha: string): Promise<Pick<PullInfo, "ci" | "ci_followup">> {
     const runs = ((await get("GET /repos/{owner}/{repo}/commits/{ref}/check-runs", { ref: sha })) as Json)
       .check_runs as Json[];
     const status = (await get("GET /repos/{owner}/{repo}/commits/{ref}/status", { ref: sha })) as Json;
@@ -229,10 +232,13 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
     for (const s of (status.statuses ?? []) as Json[]) {
       states.push(s.state === "success" ? "success" : s.state === "pending" ? "pending" : "failure");
     }
-    if (states.length === 0) return "none";
-    if (states.includes("failure")) return "failure";
-    if (states.includes("pending")) return "pending";
-    return "success";
+    if (states.length === 0) return { ci: "none" };
+    if (states.includes("failure")) {
+      const followup = runs.some((r) => r.status === "completed" && CI_RED.includes(r.conclusion)) || states.includes("pending");
+      return { ci: "failure", ...(followup ? { ci_followup: true as const } : {}) };
+    }
+    if (states.includes("pending")) return { ci: "pending" };
+    return { ci: "success" };
   }
 
   async function toPull(p: Json): Promise<PullInfo> {
@@ -250,7 +256,7 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
       branch: String(p.head.ref),
       state: p.merged_at ? "merged" : p.state === "open" ? "open" : "closed",
       head_sha: sha,
-      ci,
+      ...ci,
       // 清單裡沒有 mergeable_state，單筆才有。unknown 與沒有都當作不落後。
       behind: p.mergeable_state === "behind",
       reviews: reviews.map((r) => ({

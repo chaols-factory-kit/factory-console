@@ -742,10 +742,10 @@ describe("實作", () => {
   const RETURN_BODY = "<!-- fac-station: dispatch -->\n派工退回實作：預覽是好的，產品走不到任務寫的畫面\n\n細節全文";
 
   // 實作站兩輪：第 1 輪開了 PR，派工退回，第 2 輪在同一個 PR 上修，現在停在審查。
-  const twoRounds = (): Task =>
+  const twoRounds = (pulls: PullRequest[] = [pull({ number: 9 })]): Task =>
     makeTask({
       place: { box: "審查", state: "queued", since: null },
-      pulls: [pull({ number: 9 })],
+      pulls,
       line: {
         current: "審查",
         stations: [
@@ -814,20 +814,51 @@ describe("實作", () => {
     expect(openTitles(host)).toEqual(["PR"]);
   });
 
-  it("第 1 輪 PR：一行（編號、狀態、CI）加說明全文，檔案在最下面", async () => {
+  it("第 1 輪 PR：只有一個 PR 時沒有那一列，直接是說明全文，檔案在最下面", async () => {
     const host = await mountTwo();
     await click(titleOf(host, 1, "PR"));
     const pr = host.querySelectorAll('[data-pull="9"]')[0]!;
-    const line = pr.querySelector('[data-part="implement-line"]')!;
-    expect(line.textContent).toContain("PR #9");
-    expect(line.textContent).toContain("未合併");
-    expect(line.querySelector('[data-field="ci"]')?.textContent).toBe("通過");
+    expect(pr.querySelector('[data-part="implement-line"]')).toBeNull();
     const body = pr.querySelector('[data-part="pull-body"]')!;
+    expect(pr.firstElementChild).toBe(body);
     expect(body.textContent).toContain("說明全文");
     expect(pr.querySelector('[data-part="round-note"]')).toBeNull();
     const files = pr.querySelector('[data-part="pull-files"]')!;
-    expect(line.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(body.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("只有一個 PR 時第 2 輪直接是這一輪改了什麼", async () => {
+    const host = await mountTwo();
+    expect(host.querySelector('[data-part="implement-line"]')).toBeNull();
+    expect(host.querySelector('[data-pull="9"]')!.firstElementChild!.getAttribute("data-part")).toBe("round-note");
+  });
+
+  it("兩個以上的 PR：每一輪 PR 的內容上面一列，寫可點的編號、狀態、CI", async () => {
+    stub([ok(9, { round_notes: [NOTE] })]);
+    const t = twoRounds([pull({ number: 5, state: "closed" }), pull({ number: 9 })]);
+    const host = await mount(<Implement task={t} repo="o/r" detailCache={{ current: null }} share={shareWithRuns()} />);
+    await click(titleOf(host, 1, "PR"));
+    const blocks = [...host.querySelectorAll('[data-pull="9"]')];
+    expect(blocks).toHaveLength(2);
+    for (const b of blocks) {
+      const line = b.querySelector('[data-part="implement-line"]')!;
+      expect(b.firstElementChild).toBe(line);
+      expect([...line.children].map((c) => c.textContent)).toEqual(["PR #9", "開著", "CI 通過"]);
+      const a = line.querySelector("a")!;
+      expect(a.getAttribute("href")).toBe("https://github.com/o/r/pull/9");
+      expect(a.target).toBe("_blank");
+    }
+  });
+
+  it.each([
+    ["open", "success", "開著", "CI 通過"],
+    ["merged", "failure", "已合併", "CI 失敗"],
+    ["closed", "pending", "已關掉", "CI 跑著"],
+    ["open", "none", "開著", "CI 沒有"],
+  ] as const)("那一列的用字：%s、%s", async (state, ci, stateName, ciName) => {
+    const host = await mountWith([pull({ number: 5 }), pull({ number: 9, state, ci })], [ok(9)]);
+    const line = host.querySelector('[data-part="implement-line"]')!;
+    expect([...line.children].map((c) => c.textContent)).toEqual(["PR #9", stateName, ciName]);
   });
 
   it("第 2 輪 PR：一行加這一輪改了什麼，不放說明全文", async () => {

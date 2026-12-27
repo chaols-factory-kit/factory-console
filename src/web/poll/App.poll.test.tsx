@@ -48,6 +48,8 @@ let pollAnswers: (() => Response)[] = [];
 function stub(initial: Task[]): void {
   const events: LoadEvent[] = [
     { type: "ready", info, tasks: initial },
+    // server 一定送合併佇列的結果；沒送的話串流結束會算斷線。
+    { type: "done", key: "queue", total: 0 },
     { type: "done", key: "specs", total: null },
     { type: "done", key: "traces", total: null },
     { type: "relations", body: { status: "ok", relations: {} } },

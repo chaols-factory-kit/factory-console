@@ -19,6 +19,7 @@ import { SeverityTag } from "./tags/SeverityTag.tsx";
 import { kindTag } from "./tags/tagTable.ts";
 import { DecisionRow } from "./DecisionRow.tsx";
 import { decisionKey } from "./decisionKey.ts";
+import { CI_NAME, PR_STATE_NAME, shownPull } from "./pullFacts.ts";
 import { TagHelp } from "./TagHelp.tsx";
 import type { TagHelpKey } from "./tagHelp.ts";
 
@@ -70,9 +71,6 @@ function BlockedNote({ blockedBy, tasks }: { blockedBy: number[]; tasks: Task[] 
     </div>
   );
 }
-
-const PR_STATE_NAME: Record<PullRequest["state"], string> = { open: "開著", merged: "已合併", closed: "已關掉" };
-const CI_NAME: Record<PullRequest["ci"], string> = { success: "通過", failure: "失敗", pending: "跑著", none: "沒有" };
 
 function Tag({ children, tone }: { children: ReactNode; tone?: string }): ReactNode {
   return (
@@ -126,7 +124,7 @@ export function InfoRail({
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
   const stopped = stoppedKind(task);
-  const pull = task.pulls.filter((p) => p.state === "open").at(-1) ?? task.pulls.at(-1);
+  const pull = shownPull(task);
   const level = task.severity.level;
   const [helpOpen, setHelpOpen] = useState<TagHelpKey | null>(null);
   const toggleHelp = (key: TagHelpKey): void => setHelpOpen((cur) => (cur === key ? null : key));
