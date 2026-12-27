@@ -14,6 +14,8 @@ import {
   IconBolt,
   IconBrandGithub,
   IconBug,
+  IconCaretDownFilled,
+  IconCaretRightFilled,
   IconCheck,
   IconChecks,
   IconChevronDown,
@@ -181,6 +183,9 @@ export const PlayMark = IconPlayerPlayFilled;
 
 export const Expanded =IconChevronDown;
 export const Collapsed = IconChevronRight;
+// 收合區塊（details）的實心三角形：外殼拿掉瀏覽器自己的那一個，這裡補回一樣的樣子。
+export const DetailsOpen = IconCaretDownFilled;
+export const DetailsClosed = IconCaretRightFilled;
 
 // 十五個框各自的圖示。
 export const BoxIcon: Record<Box, typeof IconFlag> = {
