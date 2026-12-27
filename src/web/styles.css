@@ -3075,6 +3075,20 @@
 
 /* 不等決定的站（task-line-tabs 第 4 塊）：一輪一段、每一站最下面的收合紀錄。 */
 .station-panel-body { display: grid; gap: 12px; }
+/* 文章上面的 PR 那一列（specs/pr-row）：灰色小字，各項有間距，「看 diff」靠右。 */
+.pr-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
+}
+.pr-line-diff { margin-left: auto; }
+/* 原稿的字與圖示隔 6px。 */
+.pr-line-diff [data-position="right"] { margin-inline-start: 6px; }
+.pr-line > a:not(.pr-line-diff) { color: var(--mantine-color-anchor); }
 .pull-files { margin-top: 8px; }
 .pull-files summary { cursor: pointer; }
 .pull-files li { overflow-wrap: anywhere; }
