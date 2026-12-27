@@ -125,7 +125,7 @@ export function DecideScene({ task, now, history, children }: { task: Task; now:
           {worker.said}
         </blockquote>
       )}
-      <TriageActions task={task} part="answer" page />
+      <TriageActions task={task} part="answer" page nextBar />
       {children === undefined ? null : (
         <div className={css.rounds} data-part="decide-rounds">
           {children}
