@@ -88,6 +88,14 @@ describe("pendingGates", () => {
     expect(pendingGates([task(5, ["fac-evidence"])])[0].gate).toBe("驗證關卡");
   });
 
+  it("合併過、等上線或上線中的不算關卡；上線沒成功的照舊", () => {
+    const shipped = (n: number, ship: "waiting" | "running" | "failed"): Task =>
+      ({ ...task(n, ["fac-evidence"]), place: { box: "上線", state: "queued", since: null, ship } }) as unknown as Task;
+    expect(pendingGates([shipped(1, "waiting"), shipped(2, "running"), shipped(3, "failed")]).map((p) => [p.number, p.gate])).toEqual([
+      [3, "驗證關卡"],
+    ]);
+  });
+
   it("fac-needs-info 落在待補充", () => {
     expect(pendingGates([task(6, ["fac-needs-info"])])[0].gate).toBe("待補充");
   });
