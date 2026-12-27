@@ -10,6 +10,7 @@ import { derivePlace } from "../line/place.ts";
 import type { DispatchOutcome } from "../local/dispatch-outcome.ts";
 import type { WaitingRecord } from "../local/dispatch-waiting.ts";
 import type { TraceIndex } from "../local/traces.ts";
+import { nothingToSee } from "../line/no-screen.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
 import { kickedItem, readQueueInput, type QueueInput } from "../line/queue.ts";
 import { isQueued } from "../../shared/queue.ts";
@@ -153,6 +154,9 @@ export function toTask(
     (state?.status === "pending" || state?.status === "unreadable") && place?.box === "驗證關卡" && matched.some((p) => p.state === "open")
       ? state
       : undefined;
+  // 只算停在驗證關卡的那幾筆：任務開著、狀態標籤只有 fac-evidence。
+  const nothing =
+    issue.state === "open" && statusLabels.length === 1 && statusLabels[0] === "fac-evidence" && nothingToSee(matched, line.account);
   return {
     number: issue.number,
     title: issue.title,
@@ -167,6 +171,7 @@ export function toTask(
     place,
     pulls: pullViews,
     ...(queueCheck ? { queue_check: queueCheck } : {}),
+    ...(nothing ? { nothing_to_see: true as const } : {}),
     decisions: deriveTaskDecisions(timeline, matched),
     ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(waitingNote ? { waiting_note: waitingNote } : {}),

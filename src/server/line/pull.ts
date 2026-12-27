@@ -18,7 +18,7 @@ export function matchPulls(taskNumber: number, pulls: PullInfo[]): PullInfo[] {
 }
 
 // 只認設定帳號寫的留言。認不出設定帳號（null）就沒有人算數。
-function notesOf(pull: PullInfo, title: string, account: string | null): PullNote[] {
+export function notesOf(pull: PullInfo, title: string, account: string | null): PullNote[] {
   const re = new RegExp(`^${title} — ([0-9a-f]{7,40})(?![0-9a-f])`, "i");
   const out: { note: PullNote; time: number; index: number }[] = [];
   pull.comments.forEach((c, index) => {
@@ -32,7 +32,7 @@ function notesOf(pull: PullInfo, title: string, account: string | null): PullNot
   return out.map((x) => x.note);
 }
 
-function matchesHead(note: PullNote, head: string): boolean {
+export function matchesHead(note: PullNote, head: string): boolean {
   return head.toLowerCase().startsWith(note.commit.toLowerCase());
 }
 

@@ -26,14 +26,14 @@
   - 驗證站證據：情境「沒有畫面的子任務：自動與親自」，電腦與 390 寬手機，首頁有 #9861 到 #9865 五張卡
   - _偏離原計畫：新的兩筆等待紀錄 `human` 是 `true`，原本「human 是 true 的」那一條檢查會被它們頂替。那一條改成只認代號 `held`，原本的紀錄拿掉照樣失敗_
 
-- [ ] 2. 判法加上例外
-- [ ] 2.1 讀 CI 時記下派工還會不會接手
+- [x] 2. 判法加上例外
+- [x] 2.1 讀 CI 時記下派工還會不會接手
   - `src/server/source/types.ts` 的 `PullInfo` 加可省略的 `ci_followup?: true`
   - `src/server/source/github.ts` 讀 CI 時照 `design.md` B1 寫它，用同一份回應
   - 可觀察完成狀態：測試涵蓋全綠、在跑、紅、紅加在跑、取消、取消加在跑、commit status 紅、沒有任何 CI；只有「紅」「紅加在跑」「取消加在跑」這類符合 B1 的寫出 `ci_followup`；讀一次 PR 清單的請求數跟改之前一樣，超過就失敗
   - _Requirements: 1.2, 1.3, 2.8, 2.9_
   - _Boundary: 判法加上例外_
-- [ ] 2.2 server 算出「沒有東西可看」
+- [x] 2.2 server 算出「沒有東西可看」
   - 新增 `src/server/line/no-screen.ts` 的 `nothingToSee`，七個條件照 `design.md` B2
   - `src/server/line/pull.ts` 取留言與對 head 的兩個函式讓它用得到
   - `src/shared/model.ts` 加 `Task.nothing_to_see`
@@ -41,7 +41,7 @@
   - 可觀察完成狀態：測試裡七個條件各有一個反例回 `false`；帳號問不到回 `false`；較舊而對得上 head 的證據後面還有一則對不上的回 `false`；不在驗證關卡的任務沒有 `nothing_to_see` 這個欄位
   - _Requirements: 2.3, 2.5, 2.6, 2.7, 2.10_
   - _Boundary: 判法加上例外_
-- [ ] 2.3 `taskHandling` 加例外
+- [x] 2.3 `taskHandling` 加例外
   - `src/shared/handling.ts` 照 `design.md` B3 加 `passesNoScreen` 與 `isCiWait`，改那兩個地方
   - 新增 `src/shared/handling.dispatch.test.ts`，讀 `.factory/dispatch.py` 對在等 CI 的那一句、「不派工。」、三種紅的結果
   - 可觀察完成狀態：測試裡工程師、PM、一般人三種主任務模式都回 `auto`；自己貼模式、主任務沒貼、主任務讀不到、設定讀不到、重大、`hold` 都跟改之前一樣
@@ -50,13 +50,14 @@
   - 可觀察完成狀態：派工原始碼的那幾個字改掉，對字的測試就失敗
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.4, 2.11, 3.1, 3.2, 3.3, 3.4_
   - _Boundary: 判法加上例外_
-- [ ] 2.4 名詞表補上例外
+- [x] 2.4 名詞表補上例外
   - `CONTEXT.md` 的「親自決定」「自動決定」各加一句，內容照 `design.md` B4
   - 「區塊說明」的「待決定」寫在現有的「自動決定」那一行裡，最多兩句
   - 可觀察完成狀態：三處都寫到子任務沿用主任務的模式、沒有可操作的畫面、好撤銷 × 小範圍、派工停下來改算親自決定；`checks.json` 擋合併的檢查全部通過
   - _Requirements: 3.5_
   - _Boundary: 判法加上例外_
   - 驗證站證據：情境「沒有畫面的子任務：自動與親自」，電腦與 390 寬手機，五張卡的標記與第三行、三個筆數、#9861 與 #9864 任務頁的「誰處理」
+  - _偏離原計畫：design 沒提到「區塊說明」的「待決定」整段被 `src/shared/blockHelpParse.test.ts` 照 #1256 定稿逐字比對。照需求 3.5 在那一段補一句，測試裡釘住的那一段同步改成一樣的字，其他檢查不動_
 
 ## 跟別的規格重疊
 
