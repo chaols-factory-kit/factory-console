@@ -1,8 +1,9 @@
 import { Code, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { Fragment, type ReactNode } from "react";
 import type { FamilyMark } from "../../shared/family.ts";
-import { isParked } from "../../shared/handling.ts";
+import { isParked, isQueueChecking } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
+import { shipText } from "../../shared/ship.ts";
 import { waitingLine, waitingTitle } from "../../shared/waitingLine.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Family } from "../icons/index.ts";
@@ -11,6 +12,7 @@ import { BLOCKERS_SHOWN, type BlockView, type RelationsInput, sourceText } from 
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
+import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
 import { cardState, isMerging } from "./cardState.ts";
 import { Skel } from "../skeleton/Skel.tsx";
@@ -148,19 +150,23 @@ export function MapCard({
   const stage = place?.box === "規格" ? (place.spec_stage ?? null) : null;
   // 畫面上只寫標籤，框名已經是「規格」；報讀與提示照舊帶「規格：」，聽的人看不到外面的框。
   const stageText = stage;
-  const label = `${full}，${levelName}${suffix}${note}${stage === null ? "" : `，規格：${stage}`}`;
+  // 合併過、還沒關的：卡片寫上線到哪。
+  const ship = shipText(place);
+  const label = `${full}，${levelName}${suffix}${note}${stage === null ? "" : `，規格：${stage}`}${ship === null ? "" : `，${ship}`}`;
   const source = place?.box === "待裁決" ? sourceText(task) : null;
   const className = `map-card ${BAR[level]}${place === null ? "" : ` ${place.state}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};
-  // 第三行：自動或要動手的卡才有，字由 waitingLine 給。
+  // 第三行：自動或要動手的卡才有，字由 waitingLine 給。等上線、上線中沒有那一行，寫上線到哪。
   const waitingHandling = auto ? "auto" : isParked(task) ? "parked" : "owner";
-  const waiting = waitingLine(task, waitingHandling);
+  // 合併佇列還沒定的不寫第三行：它可能已經在合併，不叫廠主動手。
+  const checking = isQueueChecking(task);
+  const waiting = checking ? null : (waitingLine(task, waitingHandling) ?? ship);
   const waitingHint = waitingTitle(task, waitingHandling);
 
   const body = (
     <>
       <span className="mc-head">
-        {shown === null ? null : <StateIcon state={shown} compact />}
+        {shown === null ? null : <StateIcon state={shown} compact text={ship} />}
         <Code className="mc-no" fz="xs" bg="transparent" px={0}>
           #{task.number}
         </Code>
@@ -185,6 +191,7 @@ export function MapCard({
           合併中
         </span>
       ) : null}
+      {checking ? <QueueCheckChip /> : null}
       {waiting === null ? null : (
         <span className="mc-waiting-line" data-waiting-line="" {...(waitingHint === undefined ? {} : { title: waitingHint })}>
           {waiting}

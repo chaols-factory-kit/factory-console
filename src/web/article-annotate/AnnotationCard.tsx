@@ -49,6 +49,14 @@ export function AnnotationCard({
   }, [writing, text, onWriting]);
   useEffect(() => () => onWriting?.(false), [onWriting]);
 
+  // 在文章最後面往下打開時，按鈕會落在畫面外：位置定了就捲到看得到（任務 #3021）。
+  // 只有電腦版給數字的 top；手機固定在底部、舊版那張在內文裡，都不捲。
+  const actions = useRef<HTMLDivElement>(null);
+  const top = style?.top;
+  useEffect(() => {
+    if (typeof top === "number") actions.current?.scrollIntoView?.({ block: "nearest" });
+  }, [top, mode]);
+
   const esc = (e: KeyboardEvent): void => {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -66,7 +74,7 @@ export function AnnotationCard({
       ) : (
         <p className="annotate-note">{note}</p>
       )}
-      <div className="annotate-actions">
+      <div className="annotate-actions" ref={actions}>
         {writing ? (
           <>
             <Button size="compact-sm" disabled={!ok} onClick={() => ok && onSave(text)}>

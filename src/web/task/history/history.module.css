@@ -235,3 +235,74 @@
   line-clamp: 2;
   overflow: hidden;
 }
+
+/* 手機歷史頁（specs/mobile-task-history）。差別全部放在 .mobile 底下，上面電腦版的規則不動。
+   按鈕與連結的 44 像素由手機外殼（mobile.css 的 .m-shell）給。 */
+.mobile {
+  overflow-wrap: anywhere;
+}
+
+/* 第一行時間、來源、出處、展開；第二行一句白話；展開的原始紀錄與原始資料各佔整行。
+   元素順序不換，用 order 排。 */
+.mobile .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+}
+
+.mobile .time,
+.mobile .meta span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 第一行放不下就換行。 */
+.mobile .tail {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-left: auto;
+  white-space: normal;
+}
+
+.mobile .src {
+  flex-wrap: wrap;
+}
+
+.mobile .text {
+  order: 1;
+  flex-basis: 100%;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.mobile .parts {
+  order: 2;
+  flex-basis: 100%;
+}
+
+.mobile .raw {
+  order: 3;
+  flex-basis: 100%;
+}
+
+.mobile .chip {
+  justify-content: center;
+  min-width: 44px;
+}
+
+.mobile .rawToggle :global(.mantine-Checkbox-body) {
+  align-items: center;
+}
+
+.mobile .rawToggle label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}

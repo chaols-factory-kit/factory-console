@@ -1,32 +1,27 @@
+import { Button } from "@mantine/core";
 import type { ReactNode } from "react";
-import { formatTime } from "../time.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { External } from "../icons/index.ts";
 
-// 一行標頭：PR 編號、版本、時間，右邊「看 diff」連到 GitHub 的 files 頁。
-// （specs/task-middle-column/design.md 6.1）
+// 驗證站、審查站文章上面那一列：右邊「看 diff」連到 GitHub 的 files 頁。
+// 右欄已經有的不重複；兩個以上的 PR 才在左邊寫編號。（specs/pr-row/design.md 第 6 節 B2）
 
-export function PrLine({
-  pull,
-  version,
-  at,
-  repo,
-  showDiff,
-}: {
-  pull: number;
-  version?: string;
-  at?: string;
-  repo: string;
-  showDiff: boolean;
-}): ReactNode {
+export function PrLine({ pull, repo, showNumber }: { pull: number; repo: string; showNumber: boolean }): ReactNode {
   return (
     <div className="pr-line" data-block="pr-line">
-      <span>PR #{pull}</span>
-      {version === undefined || version === "" ? null : <span>{version.slice(0, 7)}</span>}
-      {at === undefined || at === "" ? null : <span>{formatTime(at)}</span>}
-      {showDiff ? (
-        <a className="pr-line-diff" href={`https://github.com/${repo}/pull/${pull}/files`} target="_blank" rel="noreferrer noopener">
-          看 diff
-        </a>
-      ) : null}
+      {showNumber ? <span>PR #{pull}</span> : null}
+      <Button
+        component="a"
+        variant="default"
+        size="xs"
+        className="pr-line-diff"
+        rightSection={<Icon of={External} size={13} />}
+        href={`https://github.com/${repo}/pull/${pull}/files`}
+        target="_blank"
+        rel="noreferrer noopener"
+      >
+        看 diff
+      </Button>
     </div>
   );
 }

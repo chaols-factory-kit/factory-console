@@ -1,6 +1,7 @@
 import { Text as MText } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { PullRequest, SpecFeature, Task, TaskState } from "../../shared/model.ts";
+import { shipText } from "../../shared/ship.ts";
 import { Merge } from "../actions/Merge.tsx";
 import { ReviewPanel } from "../actions/Review.tsx";
 import { StepBack } from "../actions/StepBack.tsx";
@@ -37,7 +38,7 @@ export function Sentence({ task }: { task: Task }): ReactNode {
   if (place.box === "上線" || place.box === "監控") {
     return (
       <MText>
-        <StationName box={place.box}>站</StationName>：{STATE_TEXT[place.state]}。
+        <StationName box={place.box}>站</StationName>：{shipText(place) ?? STATE_TEXT[place.state]}。
       </MText>
     );
   }
@@ -121,7 +122,7 @@ export function Now({
       "已關掉"
     ) : (
       <>
-        <StationName box={task.place.box} /> · {STATE_TEXT[task.place.state]}
+        <StationName box={task.place.box} /> · {shipText(task.place) ?? STATE_TEXT[task.place.state]}
       </>
     );
   return (

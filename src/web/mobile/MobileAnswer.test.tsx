@@ -3,6 +3,7 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Station, Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { WithFeed } from "../feedback/WithFeed.tsx";
@@ -27,6 +28,8 @@ afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  // 已送出的決定是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
 });
 
 function stationOf(station: Station, comments: { body: string; at: string }[]) {
@@ -125,9 +128,10 @@ describe("MobileAnswer 畫面", () => {
     }
   });
 
-  it("沒有歷史與關係，有「在電腦版看」的提示", async () => {
+  it("不畫歷史與關係，也不叫廠主回電腦看", async () => {
     const host = await mount(task());
-    expect(host.textContent).toContain("在電腦版看");
+    expect(host.textContent).not.toContain("歷史與關係");
+    expect(host.textContent).not.toContain("電腦版");
     expect(host.textContent).not.toContain("關聯");
   });
 

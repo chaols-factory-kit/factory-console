@@ -237,10 +237,11 @@ describe("手機三處不橫向捲動（寬度斷言）", () => {
     expect(/\.m-shell \.spec-docs pre[^{]*\{[^}]*overflow-x:\s*auto/.test(mobileCss)).toBe(true);
   });
 
-  it("手機燈箱：側欄變橫條在自己裡面捲，不是第二欄", () => {
-    const m = /@media \(max-width: 640px\)\s*\{([\s\S]*?)\n\}/.exec(logCss.slice(logCss.indexOf(".ul-sb > span:last-child")));
+  it("手機燈箱：單欄，底下的縮圖列在自己裡面捲", () => {
+    const css = (name: string): string => readFileSync(resolve(process.cwd(), `src/web/updatelog/${name}.module.css`), "utf8");
+    const m = /@media \(max-width: 640px\)\s*\{([\s\S]*?)\n\}/.exec(css("Lightbox"));
     expect(m).not.toBeNull();
-    expect(m![1]).toMatch(/\.ul-lb\s*\{[^}]*\/\s*minmax\(0,\s*1fr\)/);
-    expect(m![1]).toMatch(/\.ul-side\s*\{[^}]*overflow-x:\s*auto/);
+    expect(m![1]).toMatch(/\.layout\s*\{[^}]*\/\s*minmax\(0,\s*1fr\)\s*;/);
+    expect(css("Filmstrip")).toMatch(/\.strip\s*\{[^}]*overflow-x:\s*auto/);
   });
 });

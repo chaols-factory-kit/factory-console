@@ -38,19 +38,22 @@ function Glyph({ state }: { state: StateKind }): ReactNode {
 
 // 圓形圖示加文字。不只靠顏色：圖示形狀不同，旁邊還有字。
 // compact：窄框用。不畫字，狀態字放在 aria-label，報讀器照樣讀得到。
+// text：換掉狀態字，圖示不變。合併過的任務用（shared/ship.ts）。
 export function StateIcon({
   state,
   large = false,
   compact = false,
+  text,
 }: {
   state: StateKind;
   large?: boolean;
   compact?: boolean;
+  text?: string | null | undefined;
 }): ReactNode {
-  const look = LOOK[state];
+  const word = text ?? LOOK[state].text;
   if (compact) {
     return (
-      <span className={`state-icon ${state}`} role="img" aria-label={look.text} title={look.text}>
+      <span className={`state-icon ${state}`} role="img" aria-label={word} title={word}>
         <Glyph state={state} />
       </span>
     );
@@ -58,7 +61,7 @@ export function StateIcon({
   return (
     <span className={`state-icon ${state}${large ? " large" : ""}`}>
       <Glyph state={state} />
-      <span className="state-text">{look.text}</span>
+      <span className="state-text">{word}</span>
     </span>
   );
 }

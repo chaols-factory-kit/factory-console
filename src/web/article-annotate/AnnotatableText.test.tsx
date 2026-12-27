@@ -300,6 +300,75 @@ describe("AnnotatableText：舊版與缺少的瀏覽器功能", () => {
   });
 });
 
+// 卡片在最後一段往下打開，按鈕會落在畫面外（任務 #3021）。jsdom 沒有版面，這裡只釘「有捲、捲的是按鈕那一排」。
+describe("AnnotatableText：卡片的按鈕捲進畫面", () => {
+  const el = Element.prototype as unknown as { scrollIntoView?: (arg?: unknown) => void };
+  let calls: { el: Element; arg: unknown }[];
+  beforeEach(() => {
+    calls = [];
+    el.scrollIntoView = function (this: Element, arg?: unknown) {
+      calls.push({ el: this, arg });
+    };
+    stubHighlights();
+    stubRects();
+  });
+  afterEach(() => {
+    delete el.scrollIntoView;
+  });
+
+  const actions = (): Element => document.querySelector(".annotate-actions") as Element;
+  function openNew(): void {
+    mount();
+    selectIn(q("p") as Element, 0, 3);
+    click(btn("加標註") as Element);
+  }
+
+  it("新的一則：捲到「加上」「取消」那一排，只捲到看得到為止", () => {
+    openNew();
+    expect(calls.at(-1)).toEqual({ el: actions(), arg: { block: "nearest" } });
+  });
+
+  it("打開已經加上的標註、再按「修改」，一樣捲", () => {
+    openNew();
+    type("甲");
+    click(btn("加上") as Element);
+    calls = [];
+    click(q("p") as Element, { clientX: 5, clientY: 5 });
+    expect(calls.at(-1)).toEqual({ el: actions(), arg: { block: "nearest" } });
+    calls = [];
+    click(btn("修改") as Element);
+    expect(calls.at(-1)).toEqual({ el: actions(), arg: { block: "nearest" } });
+  });
+
+  it("打字不會每個字都捲", () => {
+    openNew();
+    calls = [];
+    type("一");
+    type("一二");
+    expect(calls).toEqual([]);
+  });
+
+  it("手機的卡片固定在底部，按鈕不捲", () => {
+    openNew();
+    type("甲");
+    click(btn("加上") as Element);
+    cleanupTestRoots();
+    document.body.innerHTML = '<div id="host"></div>';
+    host = document.getElementById("host") as HTMLDivElement;
+    calls = [];
+    act(() => {
+      createTestRoot(host).render(
+        <MantineProvider>
+          <AnnotatableText doc="triage" markdown={MD} scope={scope} mobile />
+        </MantineProvider>,
+      );
+    });
+    click(q("p") as Element, { clientX: 5, clientY: 5 });
+    expect(btn("修改")).not.toBeNull();
+    expect(calls.filter((c) => c.el.classList.contains("annotate-actions"))).toEqual([]);
+  });
+});
+
 describe("AnnotatableText：請求預算", () => {
   it("整個流程 fetch 0 次，setItem 只在加上時寫（刪掉走 removeItem）", () => {
     stubHighlights();

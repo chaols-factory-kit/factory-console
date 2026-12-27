@@ -161,10 +161,6 @@
 .ul-search {
   flex: 0 1 220px;
 }
-.ul-seek {
-  flex: 0 1 520px;
-  min-width: 80px;
-}
 .ul-pop .ul-opt {
   display: flex;
   width: 100%;
@@ -524,7 +520,6 @@ button.ul-thumb:hover {
   inset: 0;
   z-index: 1000;
   display: grid;
-  grid-template: 56px minmax(0, 1fr) / minmax(0, 1fr) 260px;
   background: #101113;
   color: #e9ecef;
 }
@@ -554,37 +549,15 @@ button.ul-thumb:hover {
   border: 0;
   padding: 0;
 }
-.ul-lh button {
-  margin-left: auto;
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid #4a4d54;
-  border-radius: 8px;
-  white-space: nowrap;
-}
 .ul-st {
   display: grid;
   grid-template: minmax(0, 1fr) auto / 56px minmax(0, 1fr) 56px;
   min-width: 0;
   min-height: 0;
 }
-/* 只有一項（hideSingle）：不畫切換鈕與側欄，格線也不留它們的位置 */
-.ul-lb.one {
-  grid-template: 56px minmax(0, 1fr) / minmax(0, 1fr);
-}
+/* 只有一項（hideSingle）：不畫切換鈕，格線也不留它們的位置 */
 .ul-st.one {
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-}
-.ul-st > button {
-  font-size: 30px;
-  color: #ced4da;
-}
-.ul-st > button:hover:not(:disabled) {
-  background: #1d1e22;
-}
-.ul-st > button:disabled {
-  opacity: 0.2;
-  cursor: default;
 }
 .ul-view {
   overflow: hidden;
@@ -596,6 +569,8 @@ button.ul-thumb:hover {
   min-height: 0;
   min-width: 0;
   padding: 16px 0;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .ul-view.z {
   cursor: grab;
@@ -628,92 +603,8 @@ button.ul-thumb:hover {
   grid-column: 1 / -1;
   min-width: 0;
 }
-.ul-cap {
-  text-align: center;
-  margin: 0;
-  padding: 2px 16px 4px;
-  color: #ced4da;
-}
-.ul-tools {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 10px 16px 4px;
-  font-variant-numeric: tabular-nums;
-}
-.ul-tools button {
-  min-width: 34px;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid #4a4d54;
-  border-radius: 8px;
-  white-space: nowrap;
-}
-.ul-zv {
-  min-width: 64px;
-  text-align: center;
-}
-.ul-vc {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 6px 16px 14px;
-}
-.ul-vc input {
-  flex: 0 1 520px;
-  min-width: 40px;
-  accent-color: #b197fc;
-}
-.ul-vc span {
-  color: #9aa2ab;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.ul-vc button {
-  min-width: 56px;
-  height: 34px;
-  border: 1px solid #4a4d54;
-  border-radius: 8px;
-}
-.ul-side {
-  border-left: 1px solid #2c2e33;
-  overflow: auto;
-  padding: 12px;
-}
-.ul-sb {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  padding: 5px;
-  border-radius: 8px;
-  font-size: 12px;
-  color: #ced4da;
-}
-.ul-sb .ul-thumb {
-  width: 84px;
-  height: 52px;
-  border-color: #3a3c42;
-}
-.ul-sb:hover {
-  background: #1d1e22;
-}
-.ul-sb[aria-current="true"] {
-  background: #3a2f5e;
-  color: #fff;
-}
-.ul-sb > span:last-child {
-  overflow-wrap: anywhere;
-}
-/* 手機的燈箱：側欄變成底下一條橫向的縮圖列（在自己裡面捲，頁面不捲）；箭頭變窄。 */
+/* 手機的燈箱：箭頭的欄位拿掉，圖與影片撐滿寬。 */
 @media (max-width: 640px) {
-  .ul-lb {
-    grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
-  }
   .ul-st {
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   }
@@ -725,30 +616,6 @@ button.ul-thumb:hover {
     width: 100%;
     height: auto;
     max-height: 100%;
-  }
-  .ul-side {
-    position: relative;
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-left: 0;
-    border-top: 1px solid #2c2e33;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-  }
-  .ul-sb {
-    flex: none;
-    width: 96px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ul-sb .ul-thumb {
-    width: 84px;
-  }
-  .ul-sb > span:last-child {
-    display: none;
-  }
-  .ul-vc input {
-    flex: 1 1 0;
   }
 }
 
@@ -772,13 +639,31 @@ button.ul-thumb:hover {
   pointer-events: auto;
   touch-action: none;
   cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .ul-mk.on {
   background: rgba(224, 49, 49, 0.18);
 }
+/* 可以點的範圍至少最小尺寸。框在會縮放的容器裡，所以除以倍率 */
+.ul-mk::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(calc(100% + 4px), calc(var(--ul-hit, 24px) / var(--ul-zoom, 1)));
+  height: max(calc(100% + 4px), calc(var(--ul-hit, 24px) / var(--ul-zoom, 1)));
+}
+/* 還沒加上的框：虛線。寫字中改實線 */
 .ul-mk.draft {
   border-style: dashed;
-  pointer-events: none;
+  background: rgba(224, 49, 49, 0.09);
+}
+.ul-mk.draft.w {
+  border-style: solid;
+  cursor: default;
 }
 .ul-mk-n {
   position: static;
@@ -790,69 +675,68 @@ button.ul-thumb:hover {
   background: #e03131;
   font-size: 12px;
 }
+/* 角的抓取範圍往框外長。看得到的那一點在 ::after，有一半疊進框裡，整個抓得到 */
 .ul-mk-h {
   position: absolute;
-  width: 14px;
-  height: 14px;
+  width: calc(22px / var(--ul-zoom, 1));
+  height: calc(22px / var(--ul-zoom, 1));
+  cursor: nwse-resize;
+}
+.ul-mk-h.nw {
+  right: calc(100% + 2px);
+  bottom: calc(100% + 2px);
+}
+.ul-mk-h.se {
+  left: calc(100% + 2px);
+  top: calc(100% + 2px);
+}
+.ul-mk-h::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(14px / var(--ul-zoom, 1));
+  height: calc(14px / var(--ul-zoom, 1));
   background: #fff;
   border: 2px solid #e03131;
 }
-.ul-mk-h.nw {
-  left: -8px;
-  top: -8px;
-  cursor: nwse-resize;
+/* 圓點的中心落在框線上 */
+.ul-mk-h.nw::after {
+  right: calc(-7px / var(--ul-zoom, 1) - 1px);
+  bottom: calc(-7px / var(--ul-zoom, 1) - 1px);
 }
-.ul-mk-h.se {
-  right: -8px;
-  bottom: -8px;
-  cursor: nwse-resize;
+.ul-mk-h.se::after {
+  left: calc(-7px / var(--ul-zoom, 1) - 1px);
+  top: calc(-7px / var(--ul-zoom, 1) - 1px);
+}
+/* 虛線框的角照原稿：白色圓點 */
+.ul-mk.draft .ul-mk-h::after {
+  width: calc(16px / var(--ul-zoom, 1));
+  height: calc(16px / var(--ul-zoom, 1));
+  border-radius: 50%;
+}
+.ul-mk.draft .ul-mk-h.nw::after {
+  right: calc(-8px / var(--ul-zoom, 1) - 1px);
+  bottom: calc(-8px / var(--ul-zoom, 1) - 1px);
+}
+.ul-mk.draft .ul-mk-h.se::after {
+  left: calc(-8px / var(--ul-zoom, 1) - 1px);
+  top: calc(-8px / var(--ul-zoom, 1) - 1px);
 }
 
-/* 錄影：時間軸、紅線、列表 */
+/* 錄影的列表。手機在播放列下面，中間一條線 */
 .ul-vm {
   padding: 0 16px 8px;
   max-height: 40vh;
   overflow: auto;
-}
-.ul-tl {
-  position: relative;
-  background: #1d1e22;
-  border-radius: 4px;
-}
-.ul-tl-m {
-  position: absolute;
-  height: 10px;
-  min-width: 8px;
-  background: #e03131 !important;
-  border-radius: 5px;
-}
-.ul-tl-m.on {
-  outline: 2px solid #fff;
-}
-.ul-tl-p {
-  position: absolute;
-  top: 4px;
-  height: 10px;
-  background: rgba(224, 49, 49, 0.5);
-}
-.ul-tl-dot {
-  position: absolute;
-  top: 2px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  background: #fff;
-  border: 2px solid #e03131;
-  border-radius: 50%;
-  touch-action: none;
-  cursor: ew-resize;
+  border-top: 1px solid #2c2e33;
 }
 .ul-mlist {
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
 }
-.ul-mli-h {
+/* 兩個 class：蓋得過 .ul-lb button 的 padding: 0 */
+.ul-lb .ul-mli-h {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -861,11 +745,17 @@ button.ul-thumb:hover {
   text-align: left;
   border-radius: 6px;
 }
-.ul-mli.lit > .ul-mli-h {
+/* 亮起與打開都是整一項（打開的那一項底下有輸入框與按鈕） */
+.ul-mli {
+  border-radius: 8px;
+  padding: 2px;
+}
+.ul-mli.lit {
   background: #3a2f5e;
 }
-.ul-mli[aria-current="true"] > .ul-mli-h {
+.ul-mli[aria-current="true"] {
   outline: 1px solid #e03131;
+  outline-offset: -1px;
 }
 .ul-mli-t {
   overflow: hidden;
@@ -874,38 +764,4 @@ button.ul-thumb:hover {
 }
 .ul-mk > .ul-mk-n {
   position: absolute;
-}
-/* 電腦版：縮圖移到畫面下方一列，右邊是列表。只在 annotate 開的燈箱。 */
-@media (min-width: 641px) {
-  .ul-lb.an {
-    grid-template: 56px minmax(0, 1fr) auto / minmax(0, 1fr) auto;
-  }
-  .ul-lb.an > .ul-st {
-    grid-column: 1;
-  }
-  .ul-lb.an > .ul-side {
-    grid-column: 1;
-    grid-row: 3;
-    display: flex;
-    gap: 8px;
-    border-left: 0;
-    border-top: 1px solid #2c2e33;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  .ul-lb.an > .ul-sb {
-    flex: none;
-  }
-  .ul-lb.an > .ul-side .ul-sb {
-    flex: none;
-    width: 160px;
-  }
-  .ul-lb.an > .ul-mside {
-    grid-column: 2;
-    grid-row: 2 / 4;
-    width: 280px;
-    overflow: auto;
-    padding: 12px;
-    border-left: 1px solid #2c2e33;
-  }
 }

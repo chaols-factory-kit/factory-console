@@ -69,6 +69,9 @@ const MD = [
 const zooms = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('button[aria-label="放大"]')];
 const lb = (): HTMLElement | null => document.querySelector<HTMLElement>(".ul-lb");
 const page = (): string => lb()?.querySelector(".ul-lh span")?.textContent ?? "";
+// 縮圖列不寫檔名：截圖看圖的網址最後一段，錄影與流程圖看種類
+const strip = (): (string | undefined)[] =>
+  [...lb()!.querySelectorAll<HTMLElement>('[data-lb="strip"] button')].map((b) => (b.dataset.kind === "image" ? b.querySelector("img")!.getAttribute("src")!.split("/").pop() : b.dataset.kind));
 const click = (el: Element): Promise<void> => act(async () => void el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
 
 describe("AnnotatableText：分段文章共用一個登記簿", () => {
@@ -78,8 +81,6 @@ describe("AnnotatableText：分段文章共用一個登記簿", () => {
     { kind: "text" as const, markdown: "![三](c.png)", from: 4 },
   ];
   const scope = { task: 7, station: "verify" };
-  const names = (): (string | null | undefined)[] => [...lb()!.querySelectorAll(".ul-side .ul-sb")].map((b) => b.lastElementChild?.textContent);
-
   it("分成三段、每段一張圖：光箱是三項，順序照原文", async () => {
     const host = await mount(
       <AnnotatableText doc="d" markdown="![一](a.png)\n\n![二](b.png)\n\n![三](c.png)" scope={scope} textProps={{ pull: 7 }} mobile={false} parts={parts} />,
@@ -87,7 +88,7 @@ describe("AnnotatableText：分段文章共用一個登記簿", () => {
     await click(zooms(host)[2]!);
     await flush();
     expect(page()).toBe("3 / 3");
-    expect(names()).toEqual(["a.png", "b.png", "c.png"]);
+    expect(strip()).toEqual(["a.png", "b.png", "c.png"]);
   });
 
   it("傳了 annotate 光箱可標註；沒傳就不能", async () => {
@@ -97,7 +98,7 @@ describe("AnnotatableText：分段文章共用一個登記簿", () => {
     await click(zooms(a)[0]!);
     await flush();
     expect(document.querySelector(".ul-lb.an")).not.toBeNull();
-    await click([...lb()!.querySelectorAll("button")].find((b) => b.textContent === "關閉")!);
+    await click(lb()!.querySelector('button[aria-label="關閉"]')!);
     await flush();
     document.body.innerHTML = "";
     const b = await mount(<AnnotatableText doc="d" markdown={md} scope={scope} textProps={{ pull: 7 }} mobile={false} parts={one} />);
@@ -120,8 +121,7 @@ describe("Text：放大按鈕", () => {
     await flush();
     expect(lb()).not.toBeNull();
     expect(page()).toBe("3 / 5");
-    const names = [...lb()!.querySelectorAll(".ul-side .ul-sb")].map((b) => b.lastElementChild?.textContent);
-    expect(names).toEqual(["a.png", "b.png", "c.png", "run.webm", "流程圖 1"]);
+    expect(strip()).toEqual(["a.png", "b.png", "c.png", "video", "diagram"]);
   });
 
   it("點流程圖開光箱，start 是那一張，用淺色版畫", async () => {
@@ -164,13 +164,13 @@ describe("Text：放大按鈕", () => {
     expect(host.textContent).toContain("圖片未載入");
   });
 
-  it("只有一項：光箱沒有切換與側欄", async () => {
+  it("只有一項：光箱沒有切換與縮圖列", async () => {
     const host = await mount(<Text pull={7}>{"![一](a.png)"}</Text>);
     await click(zooms(host)[0]!);
     await flush();
     expect(lb()).not.toBeNull();
     expect(lb()!.querySelector('[aria-label="上一張"]')).toBeNull();
-    expect(lb()!.querySelector(".ul-side")).toBeNull();
+    expect(lb()!.querySelector('[data-lb="strip"]')).toBeNull();
   });
 
   it("按鈕不在選字裡，段落的 data-src 不變", async () => {
@@ -196,7 +196,7 @@ describe("Text：放大按鈕", () => {
     await click(zooms(host)[0]!);
     await flush();
     y = 0; // 光箱開著的時候頁面被捲走
-    await click([...lb()!.querySelectorAll("button")].find((b) => b.textContent === "關閉")!);
+    await click(lb()!.querySelector('button[aria-label="關閉"]')!);
     await flush();
     expect(lb()).toBeNull();
     expect(scrollTo).toHaveBeenCalledWith(expect.anything(), 120);
@@ -208,7 +208,7 @@ describe("Text：放大按鈕", () => {
     await flush();
     const revoke = URL.revokeObjectURL as unknown as ReturnType<typeof vi.fn>;
     revoke.mockClear();
-    await click([...lb()!.querySelectorAll("button")].find((b) => b.textContent === "關閉")!);
+    await click(lb()!.querySelector('button[aria-label="關閉"]')!);
     await flush();
     expect(revoke).toHaveBeenCalled();
   });

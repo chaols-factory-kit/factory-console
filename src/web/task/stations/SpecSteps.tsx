@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { Text } from "../../Text.tsx";
-import { RunCalls } from "../run/RunCalls.tsx";
+import { hasRunRows, RunCalls } from "../run/RunCalls.tsx";
 import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { useRunRecord } from "../run/useRunRecord.ts";
@@ -26,7 +26,7 @@ export function WritingLog({ share }: { share: RunShare | null }): ReactNode {
     kind = "failed";
     body = <p data-part="log-note" role="alert">{`讀取失敗：${state.reason}`}</p>;
   } else {
-    kind = state.record.steps.some((s) => s.calls.length > 0) ? "full" : "empty";
+    kind = hasRunRows(state.record) ? "full" : "empty";
     body = <RunCalls steps={state.record.steps} record={state.record} />;
   }
   return (

@@ -44,6 +44,14 @@ function load<T>(path: string): T {
   }
 }
 
+// 編號以檔內 number 為準：不是整數、或跟檔名不一致，丟錯並指出檔名。
+function loadNumbered<T extends { number: number }>(path: string, fileNumber: number): T {
+  const item = load<T>(path);
+  if (!Number.isInteger(item?.number)) throw new Error(`seed 檔 ${path} 沒有整數的 number`);
+  if (item.number !== fileNumber) throw new Error(`seed 檔 ${path} 的 number ${item.number} 跟檔名不一致`);
+  return item;
+}
+
 // 讀一個目錄裡每一個 <數字>.json，照編號由小到大。目錄不存在回空陣列。
 // 編號以檔內 number 為準：不是整數、或跟檔名不一致，丟錯並指出檔名。檔名不是 <數字>.json 的不讀。
 // 目錄簽名（每個檔的名稱、大小、修改時間）沒變就回上次解析好的，不逐檔再讀：一筆一檔之後，
@@ -60,11 +68,7 @@ function readDir<T extends { number: number }>(seedDir: string, dirName: string)
   for (const name of listing.names) {
     const m = /^(\d+)\.json$/.exec(name);
     if (!m) continue;
-    const path = join(dir, name);
-    const item = load<T>(path);
-    if (!Number.isInteger(item?.number)) throw new Error(`seed 檔 ${path} 沒有整數的 number`);
-    if (item.number !== Number(m[1])) throw new Error(`seed 檔 ${path} 的 number ${item.number} 跟檔名不一致`);
-    out.push(item);
+    out.push(loadNumbered<T>(join(dir, name), Number(m[1])));
   }
   out.sort((a, b) => a.number - b.number);
   parsed.set(dir, { signature: listing.signature, items: out });
@@ -73,6 +77,15 @@ function readDir<T extends { number: number }>(seedDir: string, dirName: string)
 
 export function readSeedIssues(seedDir: string): SeedIssue[] {
   return readDir<SeedIssue>(seedDir, ISSUES_DIR);
+}
+
+// 用編號查一筆，只讀那一個檔。用 readSeedIssues 找的話，每查一筆就 lstat 整個目錄，
+// 讀全部任務的時間線就是任務數的平方。沒有那一筆回 undefined。
+export function readSeedIssue(seedDir: string, number: number): SeedIssue | undefined {
+  if (!Number.isInteger(number) || number < 0) return undefined;
+  const path = join(seedDir, ISSUES_DIR, `${number}.json`);
+  if (!existsSync(path)) return undefined;
+  return loadNumbered<SeedIssue>(path, number);
 }
 
 export function readSeedPulls(seedDir: string): SeedPull[] {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { readTaskOnce } from "./detail/readTaskOnce.ts";
 import { RefreshTaskContext } from "./feedback/RefreshTask.tsx";
+import { TaskPullsProvider } from "./article-lightbox/pullSource.tsx";
 import type { Task } from "../shared/model.ts";
 import { useQueuedLocal } from "./actions/queuedLocal.ts";
 import { reconcile } from "./actions/sentDecision.ts";
@@ -40,7 +41,7 @@ import { useGateWatch } from "./notify/useGateWatch.ts";
 import { useHandlingCtx, usePlacedTasks, useReviewGate } from "./state/useHandlingCtx.ts";
 import { decisionQueue } from "./decide/queue.ts";
 import { DecisionQueueProvider, type DecisionQueueValue } from "./task/DecisionQueueContext.tsx";
-import { countByHandling } from "../shared/handling.ts";
+import { countByHandling, isQueueChecking, taskHandling } from "../shared/handling.ts";
 import { LiveAgeProvider } from "./nav/LiveAgeContext.tsx";
 import { MobileGatePage } from "./mobile/MobileGatePage.tsx";
 import { MobilePageSkel } from "./mobile/MobilePageSkel.tsx";
@@ -86,6 +87,11 @@ export function overlayRefreshed(tasks: Task[], byNumber: ReadonlyMap<number, Ta
   });
   for (const [n, t] of byNumber) if (!seen.has(n)) out.push(t);
   return out;
+}
+
+// 手機做決定的三頁：回答、審查、驗證。
+function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" }> {
+  return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify";
 }
 
 // 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
@@ -274,6 +280,9 @@ function AppBody(): ReactNode {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuUsage = useUsage(menuOpen);
   const usageMenu = useMemo(() => ({ state: menuUsage, onOpenChange: setMenuOpen }), [menuUsage]);
+  // 合併佇列還沒讀到：畫面用的還是打開那一次的清單（還沒有任何一次重讀成功），而且佇列那一行沒結束。
+  const queueState = load.lines.find((l) => l.key === "queue")?.state;
+  const queuePending = ready !== null && !poll.polled && (queueState === "wait" || queueState === "run");
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
   // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁），展示版不畫。
@@ -282,17 +291,22 @@ function AppBody(): ReactNode {
     () => ({ show: liveShow, now: clockNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
     [liveShow, clockNow, poll.lastOk, poll.status, poll.stale],
   );
-  // 動作成功之後單筆重抓的結果，蓋在目前這份清單上。清單換成新的（下一次輪詢）就整份丟掉，以輪詢為準。
+  // 動作成功之後單筆重抓的結果，蓋在目前這份清單上。下一次輪詢回來就整份丟掉，以輪詢為準。
+  // 打開那一次晚到的清單（合併佇列、規格檔案、動作紀錄讀完補送）不丟：它用的是打開時讀的任務資料，比單筆重抓的舊。
   const baseTasks = poll.tasks ?? ready?.tasks ?? null;
-  const [refreshed, setRefreshed] = useState<{ base: Task[] | null; byNumber: Map<number, Task> } | null>(null);
-  const overlaid = useMemo(
-    () => overlayRefreshed(baseTasks ?? NO_TASKS, refreshed !== null && refreshed.base === baseTasks ? refreshed.byNumber : null),
-    [baseTasks, refreshed],
-  );
+  // heldOn：在手機決定頁上抓到的那一次。
+  const [refreshed, setRefreshed] = useState<{ polled: Task[] | null; byNumber: Map<number, Task>; heldOn: Route | null } | null>(null);
+  // 還停在送出的那一次決定頁，那一筆先不蓋：一蓋，「已送出」的畫面會整頁換掉。離開就蓋，再回來也蓋。
+  const held = refreshed !== null && refreshed.heldOn === rawRoute && isMobileDecisionRoute(rawRoute) ? rawRoute.number : null;
+  const overlaid = useMemo(() => {
+    let byNumber = refreshed !== null && refreshed.polled === poll.tasks ? refreshed.byNumber : null;
+    if (byNumber !== null && held !== null) byNumber = new Map([...byNumber].filter(([n]) => n !== held));
+    return overlayRefreshed(baseTasks ?? NO_TASKS, byNumber);
+  }, [baseTasks, poll.tasks, refreshed, held]);
   // 會停的 clean 改放審查關卡、待決定，一次，改在清單進各畫面之前（review-clean-at-gate）。
   const pageTasks = usePlacedTasks(useQueuedLocal(overlaid), relations);
-  const baseTasksRef = useRef(baseTasks);
-  baseTasksRef.current = baseTasks;
+  const polledRef = useRef(poll.tasks);
+  polledRef.current = poll.tasks;
   const routeRef = useRef(rawRoute);
   routeRef.current = rawRoute;
   const drawerRef = useRef<number | null>(null);
@@ -300,19 +314,17 @@ function AppBody(): ReactNode {
   directRef.current = direct;
   const refreshTask = useCallback(async (number: number): Promise<void> => {
     // 判斷用現在的值，不用按下去那一刻的值：已換頁就不抓。
-    const r = routeRef.current;
-    const here = (r.page === "task" || r.page === "m-task") && r.number === number;
-    if (!here && drawerRef.current !== number) return;
+    const onPageOf = (r: Route): boolean => (r.page === "task" || r.page === "m-task" || isMobileDecisionRoute(r)) && r.number === number;
+    if (!onPageOf(routeRef.current) && drawerRef.current !== number) return;
     const got = await readTaskOnce(number);
     if (got === null) return;
-    const still = routeRef.current;
-    const stillHere = ((still.page === "task" || still.page === "m-task") && still.number === number) || drawerRef.current === number;
-    if (!stillHere) return;
-    const base = baseTasksRef.current;
+    if (!onPageOf(routeRef.current) && drawerRef.current !== number) return;
+    const polled = polledRef.current;
+    const heldOn = isMobileDecisionRoute(routeRef.current) ? routeRef.current : null;
     setRefreshed((prev) => {
-      const byNumber = new Map(prev !== null && prev.base === base ? prev.byNumber : []);
+      const byNumber = new Map(prev !== null && prev.polled === polled ? prev.byNumber : []);
       byNumber.set(number, got.task);
-      return { base, byNumber };
+      return { polled, byNumber, heldOn };
     });
     await directRef.current.refresh(number, got);
   }, []);
@@ -337,6 +349,7 @@ function AppBody(): ReactNode {
     info: ready?.info ?? null,
     homeTasks: onHome ? (poll.tasks ?? ready?.tasks ?? null) : (ready?.tasks ?? null),
     handling,
+    queuePending,
   });
   // 手機泡泡的任務：會重讀的頁用 pageTasks（跟清單同一份），其他頁用背景讀取的 watch.tasks。
   // 都過 useQueuedLocal，送進佇列立刻反映。hook 不放在條件裡。
@@ -352,8 +365,8 @@ function AppBody(): ReactNode {
   );
   // 每一輪新清單交給「已送出的決定」判放手。只在記憶體裡掃，不打請求。
   useEffect(() => {
-    if (waitingQueue !== null) reconcile(waitingQueue);
-  }, [waitingQueue]);
+    if (waitingQueue !== null) reconcile(waitingQueue, Date.now(), (t) => taskHandling(t, badgeHandling) !== "auto");
+  }, [waitingQueue, badgeHandling]);
   // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
   const nextQueue = useMemo<DecisionQueueValue>(
     () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling }),
@@ -361,9 +374,10 @@ function AppBody(): ReactNode {
   );
   const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
-  // 待決定全部筆數（親自、待開工、自動決定）。null 不當 0，分頁列才不會在讀取中誤灰。
-  const waitingTotal = handlingCounts === null ? null : handlingCounts.owner + handlingCounts.parked + handlingCounts.auto;
-  // 打開手機版的第一個落點：有親自決定停在待決定頁，否則換到產線頁。只判一次。
+  // 待決定頁列出的全部筆數，含合併佇列還沒定的。null 不當 0，分頁列才不會在讀取中誤灰。
+  const waitingTotal = waitingQueue === null ? null : waitingQueue.length;
+  const anyQueueChecking = waitingQueue?.some(isQueueChecking) ?? false;
+  // 打開手機版的第一個落點：有親自決定或合併佇列還沒定的停在待決定頁，否則換到產線頁。只判一次。
   const landingDecided = useRef(false);
   useEffect(() => {
     if (landingDecided.current || !isMobile) return;
@@ -373,8 +387,8 @@ function AppBody(): ReactNode {
     }
     if (!tasksFailed && (pending === null || !relationsSettled)) return;
     landingDecided.current = true;
-    if (pending === null || pending === 0) window.location.replace("#/m/line");
-  }, [isMobile, rawRoute.page, tasksFailed, pending, relationsSettled]);
+    if (pending === null || (pending === 0 && !anyQueueChecking)) window.location.replace("#/m/line");
+  }, [isMobile, rawRoute.page, tasksFailed, pending, anyQueueChecking, relationsSettled]);
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；
   // 手機沒有 usePoll（lastOk 不動），跟 useGateWatch 自己讀成功的次數。電腦與手機外殼共用。
   const version = useVersion(ready !== null, `${poll.lastOk ?? ""}|${watch.reads}`);
@@ -400,6 +414,7 @@ function AppBody(): ReactNode {
       quota,
       readAt: poll.polled ? poll.lastOk : null,
       gaps: poll.gaps === null ? loadGaps(load.lines) : pollGaps(poll.gaps),
+      queuePending,
       stale: poll.stale,
       intervalMs: poll.intervalMs,
     };
@@ -474,6 +489,7 @@ function AppBody(): ReactNode {
           tasks={preReady ? (direct.phase === "ready" ? directTasks : null) : taskPageTasks}
           number={rawRoute.number}
           raw={rawRoute.raw}
+          history={rawRoute.history === true}
           failure={mobileFailure(load)}
           relations={relations}
           relation={rawRoute.number === null ? undefined : relationOf(relations, rawRoute.number)}
@@ -609,6 +625,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
         <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
+        <ReadyWhen k="queue" done={!queuePending} />
         <Home
           tasks={homeTasks}
           now={clockNow}
@@ -616,6 +633,7 @@ function AppBody(): ReactNode {
           stale={poll.stale}
           intervalMs={poll.intervalMs}
           gaps={poll.gaps === null ? loadGaps(load.lines) : pollGaps(poll.gaps)}
+          queuePending={queuePending}
           relations={relations}
           quota={quota}
           info={state.info}
@@ -666,7 +684,9 @@ function AppBody(): ReactNode {
     </Shell>
   );
   };
+  // 規格頁只知道任務編號，靠這份清單找那一筆的 PR。包在最外面，電腦、手機、抽屜都在裡面。
   return (
+    <TaskPullsProvider tasks={ready === null ? directTasks : pageTasks}>
     <VersionProvider value={version}>
       <UsageMenuProvider value={usageMenu}>
         <LiveAgeProvider value={liveAge}>
@@ -698,5 +718,6 @@ function AppBody(): ReactNode {
         </LiveAgeProvider>
       </UsageMenuProvider>
     </VersionProvider>
+    </TaskPullsProvider>
   );
 }

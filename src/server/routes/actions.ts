@@ -289,6 +289,8 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     const task = await freshTask(c, null);
     if (!isTask(task)) return task;
     if (task.line.anomaly) return fail("這筆任務異常，不能退回");
+    // 合併過、還沒關的（place.ship）：畫面上沒有退回的鈕，直接打這個路由的也不收。
+    if (task.place?.ship !== undefined) return fail("這筆任務的 PR 已經合併，不能退回");
     if (task.status_labels.length !== 1) return fail("這筆任務沒有剛好一個狀態標籤，不能退回");
     const current = task.status_labels[0] as string;
     const previous = task.line.previous_state;

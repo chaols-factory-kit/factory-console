@@ -2,8 +2,10 @@ import { UnstyledButton } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
+import { useSentDecisions } from "../actions/sentDecision.ts";
 import type { PollStamp } from "../poll/stamps.ts";
 import { Skel } from "../skeleton/Skel.tsx";
+import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { computeCards, type CellKey } from "../standing/cells.ts";
 import { useStationRuns } from "../standing/useStationRuns.ts";
@@ -20,7 +22,9 @@ interface MobileStatusCardsProps {
 export function MobileStatusCards({ tasks, now, pollAt = null, relations = { phase: "loading" } }: MobileStatusCardsProps): ReactNode {
   const runs = useStationRuns(pollAt);
   const handling = useHandlingCtx(tasks);
-  const cards = computeCards(tasks, now, runs, relations, handling);
+  // 已送出的決定不算進待決定卡，跟電腦版同一個判法。
+  const sent = useSentDecisions();
+  const cards = computeCards(tasks, now, runs, relations, handling, sent);
   const [open, setOpen] = useState<CellKey | null>(null);
   const opened = cards.find((c) => c.key === open) ?? null;
   return (
@@ -61,7 +65,16 @@ export function MobileStatusCards({ tasks, now, pollAt = null, relations = { pha
             opened.items.map((item) => (
               <a key={item.number} href={item.href} className="m-card-row">
                 <span className="m-card-num num-tabular">#{item.number}</span>
-                <span className="m-card-title">{item.title ?? "（沒有標題）"}</span>
+                <span className="m-card-title">
+                  {item.title ?? "（沒有標題）"}
+                  {/* 標記另起一行：跟標題擠同一行，字會斷在中間。 */}
+                  {item.checking === true ? (
+                    <>
+                      <br />
+                      <QueueCheckChip />
+                    </>
+                  ) : null}
+                </span>
                 <span className="m-card-pill">{item.pill}</span>
               </a>
             ))

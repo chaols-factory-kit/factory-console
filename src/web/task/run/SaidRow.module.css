@@ -1,0 +1,31 @@
+/* 「工人說」那一列。淡紫底，跟失敗的紅底分得開；另有「工人說」三個字，不只靠顏色。 */
+.said {
+  min-width: 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  /* 用最淺的那一階：列上的時間是灰字，底深了看不清。 */
+  background: var(--mantine-color-violet-0);
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .said {
+  background: var(--mantine-color-violet-light);
+}
+
+/* 沒有花多久與費用兩格，第一行吃掉剩下的寬度。 */
+.said .head {
+  grid-template-columns: 8ch auto minmax(0, 1fr);
+}
+
+.verb {
+  color: var(--mantine-color-violet-8);
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .verb {
+  color: var(--mantine-color-violet-2);
+}
+
+/* 手機：欄寬跟動作列一樣，時間與動詞上下對得齊。 */
+@media (max-width: 640px) {
+  .said .head {
+    grid-template-columns: 9.5ch 4.5em minmax(0, 1fr);
+  }
+}

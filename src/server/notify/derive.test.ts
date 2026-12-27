@@ -122,6 +122,45 @@ describe("四類各一筆", () => {
   });
 });
 
+describe("合併過、還沒關的任務", () => {
+  const MERGED_AT = ago(500);
+  const merged = (ship: "waiting" | "running" | "failed", waiting_items: unknown[] = []): Task => ({
+    ...task({ events: [ev("fac-evidence", ago(1000))] }),
+    status_labels: ["fac-evidence"],
+    gate_labels: [],
+    line: { waiting: [], waiting_items, anomaly_reasons: [] },
+    place: { box: "上線", state: "queued", since: MERGED_AT, ship },
+  }) as unknown as Task;
+  const verifyOnly = (verify: "auto" | "stop", review: "auto" | "stop"): HandlingCtx => ({
+    settings: {
+      ...autoHandling.settings,
+      cells: { requirements: "auto", design: "auto", tasks: "auto", review, verify },
+    } as unknown as GateSettings,
+    parent: () => null,
+  });
+
+  it.each(["waiting", "running"] as const)("%s：驗證關卡那一則留著、標成處理過，去處是上線，時間是合併時間", (ship) => {
+    const out = run([merged(ship)]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({
+      kind: "decision",
+      to: { type: "box", box: "驗證關卡" },
+      handled: { to: { type: "box", box: "上線" }, at: MERGED_AT },
+    });
+  });
+
+  it("照驗證那一格判要不要有這一則，不看審查那一格", () => {
+    expect(run([merged("waiting")], { handling: verifyOnly("stop", "auto") })).toHaveLength(1);
+    expect(run([merged("waiting")], { handling: verifyOnly("auto", "stop") })).toEqual([]);
+  });
+
+  it("上線沒成功：照舊是沒處理的", () => {
+    const item = { kind: "other", text: "上線沒成功，看留言", hold: true };
+    const [n] = run([merged("failed", [item])], { handling: autoHandling });
+    expect(n).toMatchObject({ to: { type: "box", box: "驗證關卡" }, handled: null });
+  });
+});
+
 describe("不處理", () => {
   it("貼上 fac-wont-do 產生一則，to 是不處理", () => {
     const [n] = run([task({ events: [ev("fac-wont-do", ago(1000))] })]);

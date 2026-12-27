@@ -6,6 +6,8 @@ import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
 import { useSend } from "../actions/common.tsx";
 import { markQueuedLocal } from "../actions/queuedLocal.ts";
 import { QueueCheckNote } from "../actions/QueueCheckNote.tsx";
+import { signatureOf } from "../actions/sentDecision.ts";
+import { NextBar } from "../task/NextBar.tsx";
 import { QueueCheckMoving } from "../detail/QueueCheckMoving.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
@@ -13,9 +15,9 @@ import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { annotateOf, verifyDoc, verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
-import { EvidenceFiles } from "../line/EvidenceFiles.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { AccountUnknownNote } from "../task/AccountUnknownNote.tsx";
+import { useArticleFiles } from "../task/stations/useArticleFiles.ts";
 import { VerifyThumbs } from "../task/stations/VerifyThumbs.tsx";
 import { Text } from "../Text.tsx";
 import { ciText, needsAck, needsDiffRead } from "./gateRules.ts";
@@ -28,6 +30,20 @@ const CONFIRM_TEXT = "合併會直接上線，上線站不回滾，壞了要你�
 
 type Done ={ queued: boolean; position: number | null };
 
+// 一個 PR 的那一段：證據全文，再來文章沒用到的截圖與錄影（specs/evidence-article-layout/design.md 6.4）。
+function Evidence({ task, pull, body }: { task: Task; pull: PullRequest; body: string }): ReactNode {
+  const [article, used] = useArticleFiles(body);
+  const annotate = annotateOf(task);
+  return (
+    <div className="m-verify-evidence">
+      <div ref={article}>
+        <AnnotatableText doc={verifyDoc(pull.number)} markdown={body} scope={verifyScope(task.number)} textProps={{ pull: pull.number, chapters: true, ...(annotate === undefined ? {} : { annotate }) }} mobile />
+      </div>
+      <VerifyThumbs number={pull.number} annotate={annotate} used={used} />
+    </div>
+  );
+}
+
 // 手機驗證畫面：看證據，然後合併或退回。合併會直接上線，所以先確認，難撤銷 × 小範圍還要勾「我認帳」。
 // 難撤銷 × 大範圍與沒分級：「合併 PR」要在手機上把 diff 讀完才可按，確認區也要勾「我認帳」。
 export function MobileVerify({ task, repo }: { task: Task; repo: string }): ReactNode {
@@ -36,6 +52,8 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const [ack, setAck] = useState(false);
   const [done, setDone] = useState<Record<number, Done>>({});
   const merging = useRef<number | null>(null);
+  // 按下去的是哪一處：下一筆那一條畫在那裡。PR 編號是合併那一區，"back" 是退回那一區。
+  const [from, setFrom] = useState<number | "back" | null>(null);
   const group = `m:verify:${task.number}`;
   const mergeKey = (n: number): string => `${task.number}:merge:${n}`;
   const refresh = useRefreshTask();
@@ -50,7 +68,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
       setDone((d) => ({ ...d, [pullNumber]: { queued, position } }));
       if (!queued) await refresh(task.number);
     },
-    { task: task.number, actionKey: `${task.number}:merge`, label: "合併 PR", group },
+    { task: task.number, actionKey: `${task.number}:merge`, label: "合併 PR", group, decision: true, seenAt: signatureOf(task) },
   );
   const pulls = task.pulls.filter((p) => p.state === "open");
   const mustRead = needsDiffRead(task);
@@ -60,13 +78,13 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const locked = stateOf(`${task.number}:merge`) !== "idle" || Object.keys(done).length > 0;
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
-  const annotate = annotateOf(task);
   // 合併佇列還沒讀到：不知道是不是已經在排隊，合併與退回都先不能按。
   const checking = isQueueChecking(task);
 
   const merge = async (pull: PullRequest): Promise<void> => {
     if (SHOWCASE || locked || checking) return;
     merging.current = pull.number;
+    setFrom(pull.number);
     await send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha }, {
       actionKey: mergeKey(pull.number),
       label: `合併 PR #${pull.number}`,
@@ -108,10 +126,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
             {pull.evidence === null ? (
               task.account_unknown === true ? <AccountUnknownNote /> : <p>沒有證據</p>
             ) : (
-              <div className="m-verify-evidence">
-                {annotate !== undefined ? <VerifyThumbs number={pull.number} annotate={annotate} /> : <EvidenceFiles number={pull.number} />}
-                <AnnotatableText doc={verifyDoc(pull.number)} markdown={pull.evidence.body} scope={verifyScope(task.number)} textProps={{ pull: pull.number, ...(annotate === undefined ? {} : { annotate }) }} mobile />
-              </div>
+              <Evidence task={task} pull={pull} body={pull.evidence.body} />
             )}
             <details className="m-verify-risk">
               <summary>風險說明</summary>
@@ -119,7 +134,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
             </details>
             {mustRead && pr !== undefined ? <MobileDiffReader pull={pull} reads={pr} repo={repo} /> : null}
             {mergeable ? (
-              <>
+              <NextBar task={task} flow show={from === pull.number}>
                 {blockers.length > 0 ? (
                   <div className="m-verify-blockers">
                     {blockers.map((b) => (
@@ -159,13 +174,13 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                 {result !== undefined ? (
                   <p role="status">{result.queued ? queuedText(result.position) : "已合併"}</p>
                 ) : null}
-              </>
+              </NextBar>
             ) : null}
           </article>
         );
       })}
       {task.queue_check !== undefined && !SHOWCASE ? <QueueCheckNote check={task.queue_check} /> : null}
-      <MobileStepBack task={task} disabled={locked || checking} group={group} />
+      <MobileStepBack task={task} disabled={locked || checking} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />
     </section>
   );
 }

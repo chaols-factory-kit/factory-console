@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Task, WaitingItem } from "../../shared/model.ts";
 import { StationName } from "../icons/StationName.tsx";
-import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
-import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { compareWaiting, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
+import { useSentDecisions } from "../actions/sentDecision.ts";
+import { groupWaiting, isClearedCard, isSentCard, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { firstFilled, HandlingTabs } from "../state/HandlingTabs.tsx";
+import { CHECKING_CARD, QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { UiTag } from "../state/UiTag.tsx";
 import { useHandlingCtx, useReviewGate } from "../state/useHandlingCtx.ts";
 import { decisionQueue } from "../decide/queue.ts";
@@ -34,7 +36,8 @@ export type Resolved =
   | { kind: "triage-question"; item: WaitingItem; href: string; decide?: true }
   | { kind: "review-gate"; item: WaitingItem; href: string }
   | { kind: "verify-gate"; item: WaitingItem; href: string }
-  | { kind: "other"; item: WaitingItem };
+  // merged：PR 已經合併、上線沒成功。卡片第一行寫「上線」，點進手機任務頁。
+  | { kind: "other"; item: WaitingItem; merged?: true };
 
 const REVIEW_TEXT = "看風險說明，決定要不要往下走";
 const VERIFY_TEXT = "看證據，然後合併或退回";
@@ -64,7 +67,8 @@ export function resolve(task: Task, specs: SpecRef[]): Resolved {
     }
   }
   const first = task.line.waiting_items[0] ?? { kind: "other" as const, text: task.line.waiting[0] ?? "" };
-  return { kind: "other", item: { ...first, kind: "other" } };
+  const other: Resolved = { kind: "other", item: { ...first, kind: "other" } };
+  return task.place?.ship === undefined ? other : { ...other, merged: true };
 }
 
 export function kindText(r: Resolved): ReactNode {
@@ -73,7 +77,7 @@ export function kindText(r: Resolved): ReactNode {
   if (r.kind === "triage-question") return <StationName box="分辨">站的提問</StationName>;
   if (r.kind === "review-gate") return "審查關卡";
   if (r.kind === "verify-gate") return "驗證關卡";
-  return r.item.text;
+  return r.merged === true ? "上線" : r.item.text;
 }
 
 interface MobileHomeProps {
@@ -95,23 +99,29 @@ export function MobileHome({ banners, relations, ...props }: MobileHomeProps): R
   );
 }
 
-// 編號後接不能點的 of #M，標題去掉英文代號。關係靠 context，不新增請求。
-function CardTitle({ task }: { task: Task }): ReactNode {
+// 子任務：編號後接不能點的 of #M 一行，去掉英文代號的標題另一行。其他照一行。關係靠 context，不新增請求。
+// sent：已送出的灰卡不畫畫面標記。
+function CardTitle({ task, sent = false }: { task: Task; sent?: boolean }): ReactNode {
   const v = useSubtask(task);
   return (
     <div className="title-row">
       <p className="m-card-title">
-        #{task.number}
-        {v.of === null ? null : (
+        {v.of === null ? (
           <>
-            {" "}
-            <OfParent of={v.of} link={false} />
+            #{task.number}
+            {"　"}
+            {v.shown}
+          </>
+        ) : (
+          <>
+            <span className="m-card-no">
+              #{task.number} <OfParent of={v.of} link={false} />
+            </span>
+            <span className="m-card-name">{v.shown}</span>
           </>
         )}
-        {"　"}
-        {v.shown}
       </p>
-      <UiTag task={task} />
+      {sent ? null : <UiTag task={task} />}
     </div>
   );
 }
@@ -119,6 +129,7 @@ function CardTitle({ task }: { task: Task }): ReactNode {
 function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactNode {
   const ctx = useHandlingCtx(tasks ?? EMPTY_TASKS);
   const gate = useReviewGate();
+  const sent = useSentDecisions();
   if (failure !== null) {
     return (
       <section aria-label="待決定">
@@ -127,18 +138,38 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
     );
   }
   if (tasks === null) return <MobilePageSkel />;
-  const list = decisionQueue(tasks, gate);
+  // 灰卡的判法與電腦版的 WaitingList 同一個：親自決定裡已送出的灰掉、不算筆數，成功的整張拿掉。
+  const muted = (t: Task): boolean => taskHandling(t, ctx) === "owner" && isSentCard(t, sent);
+  const list = decisionQueue(tasks, gate).filter((t) => !(muted(t) && isClearedCard(t, sent)));
   if (list.length === 0) return <p>沒有任務待決定</p>;
-  const groups = groupWaiting(list, ctx);
+  const groups = groupWaiting(list, ctx, sent);
+  // 畫得出來但不算進筆數：已送出的灰卡，與合併佇列還沒定的。
+  const uncounted = (t: Task): boolean => muted(t) || isQueueChecking(t);
   return (
     <section aria-label="待決定">
       <HandlingTabs
         groups={groups}
         label="待決定"
         initial={firstFilled(groups)}
+        muted={uncounted}
         render={(t, handling) => {
+          if (handling === "owner" && isSentCard(t, sent)) {
+            return (
+              <div key={t.number} className="m-card m-card-sent" aria-disabled="true" data-sent="">
+                <p className="m-card-kind">
+                  {kindText(resolve(t, specs))}
+                  <span className="waiting-sent-tag">已送出</span>
+                </p>
+                <CardTitle task={t} sent />
+              </div>
+            );
+          }
           const r = resolve(t, specs);
+          const href = r.kind !== "other" ? r.href : r.merged === true ? `#/m/task/${t.number}` : null;
           const since = t.place?.since ?? null;
+          // 合併佇列還沒定：標記取代「要廠主做什麼」的兩行。
+          const checking = isQueueChecking(t);
+          const cardClass = checking ? `m-card ${CHECKING_CARD}` : "m-card";
           const body = (
             <>
               <p className="m-card-kind">{kindText(r)}</p>
@@ -147,18 +178,18 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
                 {since === null ? "" : `（${formatTime(since)} 起）`}
               </p>
               <CardTitle task={t} />
-              <TaskHandlingNote task={t} handling={handling} />
+              {checking ? <QueueCheckChip /> : <TaskHandlingNote task={t} handling={handling} />}
               {t.place?.box === "待裁決" ? <p className="m-card-source">{stoppedFromText(t)}</p> : null}
-              <p className="m-card-what">{r.item.text}</p>
-              {r.kind === "other" ? <p className="m-card-desktop">回電腦做</p> : null}
+              {checking ? null : <p className="m-card-what">{r.item.text}</p>}
+              {href === null ? <p className="m-card-desktop">回電腦做</p> : null}
             </>
           );
-          return r.kind === "other" ? (
-            <article key={t.number} className="m-card" data-kind={r.kind}>
+          return href === null ? (
+            <article key={t.number} className={cardClass} data-kind={r.kind}>
               {body}
             </article>
           ) : (
-            <a key={t.number} className="m-card" data-kind={r.kind} href={r.href}>
+            <a key={t.number} className={cardClass} data-kind={r.kind} href={href}>
               {body}
             </a>
           );
@@ -168,24 +199,35 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
   );
 }
 
-// 規格關卡要連到功能名稱：讀 /api/specs 的列表。讀不到就是空的，卡片當 other。
-export function useSpecRefs(): SpecRef[] {
-  const [specs, setSpecs] = useState<SpecRef[]>([]);
+// 規格清單的讀取結果。讀取中、讀失敗與「清單裡沒有這一筆」要分得出來。
+export type SpecList = { phase: "loading" } | { phase: "loaded"; specs: SpecRef[] } | { phase: "failed"; reason: string };
+
+export function useSpecList(): SpecList {
+  const [list, setList] = useState<SpecList>({ phase: "loading" });
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
         const res = await fetch("/api/specs");
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = (await res.json()) as { specs?: SpecRef[] };
-        if (alive && Array.isArray(body.specs)) setSpecs(body.specs);
-      } catch {
-        // 讀不到：卡片當 other，寫「回電腦做」。
+        if (!Array.isArray(body.specs)) throw new Error("回應格式不對");
+        if (alive) setList({ phase: "loaded", specs: body.specs });
+      } catch (e) {
+        if (alive) setList({ phase: "failed", reason: e instanceof Error ? e.message : String(e) });
       }
     })();
     return () => {
       alive = false;
     };
   }, []);
-  return specs;
+  return list;
+}
+
+const NO_REFS: SpecRef[] = [];
+
+// 規格關卡要連到功能名稱：讀 /api/specs 的列表。還沒讀到與讀不到都是空的，卡片當 other，寫「回電腦做」。
+export function useSpecRefs(): SpecRef[] {
+  const list = useSpecList();
+  return list.phase === "loaded" ? list.specs : NO_REFS;
 }

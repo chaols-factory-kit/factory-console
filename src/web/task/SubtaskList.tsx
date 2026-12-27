@@ -27,7 +27,7 @@ function Row({ row, index, now }: { row: SubtaskRow; index: number; now: string 
     where = "等前一項";
     time = "";
   } else {
-    where = `${row.where.station}${row.status === null ? "" : `，${STATUS_TEXT[row.status]}`}`;
+    where = row.where.ship ?? `${row.where.station}${row.status === null ? "" : `，${STATUS_TEXT[row.status]}`}`;
     time = sinceText(row.since, now);
   }
   return (

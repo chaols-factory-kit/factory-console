@@ -287,10 +287,12 @@ describe("App 接上 useLoad", () => {
 
   describe("首頁標示「有資料沒讀到」", () => {
     const ready: LoadEvent = { type: "ready", info, tasks: [] };
+    // 串流結束時合併佇列那一行沒結束會算斷線；server 一定送它的結果，假串流也要送。
+    const queueDone: LoadEvent = { type: "done", key: "queue", total: 0 };
     const gapBtn = (host: HTMLElement): HTMLButtonElement | null => host.querySelector(".load-gap button[aria-expanded]");
 
     it("沒有失敗（讀完、還在讀）：首頁沒有標示", async () => {
-      stubLoad([ready, { type: "done", key: "specs", total: null }, { type: "done", key: "traces", total: null }]);
+      stubLoad([ready, queueDone, { type: "done", key: "specs", total: null }, { type: "done", key: "traces", total: null }]);
       expect((await mount()).querySelector(".load-gap")).toBeNull();
       document.body.innerHTML = "";
       stubOpenLoad([ready, { type: "run", key: "specs" }, { type: "run", key: "traces" }]);
@@ -298,7 +300,7 @@ describe("App 接上 useLoad", () => {
     });
 
     it("specs、traces fail：首頁最上面有標示，預設收起，寫兩類", async () => {
-      stubLoad([ready, { type: "fail", key: "specs", reason: "規格讀不了" }, { type: "fail", key: "traces", reason: "紀錄讀不了" }]);
+      stubLoad([ready, queueDone, { type: "fail", key: "specs", reason: "規格讀不了" }, { type: "fail", key: "traces", reason: "紀錄讀不了" }]);
       const host = await mount();
       expect(gapBtn(host)!.textContent).toContain("有 2 類資料沒讀到");
       expect(gapBtn(host)!.getAttribute("aria-expanded")).toBe("false");

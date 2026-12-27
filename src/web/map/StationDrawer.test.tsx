@@ -215,6 +215,37 @@ describe("StationCard", () => {
     t.place!.since = null;
     expect((await card(t)).textContent).toContain("不知道等多久");
   });
+
+  it("PR 開著而且排在合併佇列裡才寫「合併中」，其餘照舊", async () => {
+    const withPull = (pull: object): Task => {
+      const t = task(6, "驗證關卡", "queued");
+      t.pulls = [pull] as never;
+      return t;
+    };
+    const queue = { position: 2, state: "QUEUED" };
+
+    const q = await card(withPull({ number: 7, state: "open", queue }));
+    expect(q.querySelector("[data-merging]")!.textContent).toBe("合併中");
+    expect(q.textContent).toContain("待派工");
+
+    for (const pull of [{ number: 7, state: "open" }, { number: 7, state: "merged", queue }]) {
+      const c = await card(withPull(pull));
+      expect(c.querySelector("[data-merging]")).toBeNull();
+      expect(c.textContent).not.toContain("合併中");
+    }
+  });
+
+  // 產線圖的框只畫前幾張，排在佇列裡的排在等廠主的後面，常常只有視窗裡看得到它。
+  it("框裡畫不下的那一筆，點開視窗看得到「合併中」", async () => {
+    const waiting = [11, 12, 13, 14, 15, 16].map((n) => task(n, "驗證關卡", "waiting"));
+    const merging = task(17, "驗證關卡", "queued");
+    merging.pulls = [{ number: 18, state: "open", queue: { position: 1, state: "QUEUED" } }] as never;
+    const host = await mount([...waiting, merging]);
+    expect(host.querySelector('[data-box="驗證關卡"]')!.textContent).not.toContain("#17");
+    await click(head(host, "驗證關卡"));
+    const found = [...drawer(host)!.querySelectorAll(".station-card")].find((c) => c.textContent!.includes("#17"))!;
+    expect(found.textContent).toContain("合併中");
+  });
 });
 
 describe("請求預算", () => {
