@@ -35,7 +35,8 @@ export type Resolved =
   | { kind: "triage-question"; item: WaitingItem; href: string; decide?: true }
   | { kind: "review-gate"; item: WaitingItem; href: string }
   | { kind: "verify-gate"; item: WaitingItem; href: string }
-  | { kind: "other"; item: WaitingItem };
+  // merged：PR 已經合併、上線沒成功。卡片第一行寫「上線」，點進手機任務頁。
+  | { kind: "other"; item: WaitingItem; merged?: true };
 
 const REVIEW_TEXT = "看風險說明，決定要不要往下走";
 const VERIFY_TEXT = "看證據，然後合併或退回";
@@ -65,7 +66,8 @@ export function resolve(task: Task, specs: SpecRef[]): Resolved {
     }
   }
   const first = task.line.waiting_items[0] ?? { kind: "other" as const, text: task.line.waiting[0] ?? "" };
-  return { kind: "other", item: { ...first, kind: "other" } };
+  const other: Resolved = { kind: "other", item: { ...first, kind: "other" } };
+  return task.place?.ship === undefined ? other : { ...other, merged: true };
 }
 
 export function kindText(r: Resolved): ReactNode {
@@ -74,7 +76,7 @@ export function kindText(r: Resolved): ReactNode {
   if (r.kind === "triage-question") return <StationName box="分辨">站的提問</StationName>;
   if (r.kind === "review-gate") return "審查關卡";
   if (r.kind === "verify-gate") return "驗證關卡";
-  return r.item.text;
+  return r.merged === true ? "上線" : r.item.text;
 }
 
 interface MobileHomeProps {
@@ -145,6 +147,7 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
         muted={isQueueChecking}
         render={(t, handling) => {
           const r = resolve(t, specs);
+          const href = r.kind !== "other" ? r.href : r.merged === true ? `#/m/task/${t.number}` : null;
           const since = t.place?.since ?? null;
           // 合併佇列還沒定：標記取代「要廠主做什麼」的兩行。
           const checking = isQueueChecking(t);
@@ -160,15 +163,15 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
               {checking ? <QueueCheckChip /> : <TaskHandlingNote task={t} handling={handling} />}
               {t.place?.box === "待裁決" ? <p className="m-card-source">{stoppedFromText(t)}</p> : null}
               {checking ? null : <p className="m-card-what">{r.item.text}</p>}
-              {r.kind === "other" ? <p className="m-card-desktop">回電腦做</p> : null}
+              {href === null ? <p className="m-card-desktop">回電腦做</p> : null}
             </>
           );
-          return r.kind === "other" ? (
+          return href === null ? (
             <article key={t.number} className={cardClass} data-kind={r.kind}>
               {body}
             </article>
           ) : (
-            <a key={t.number} className={cardClass} data-kind={r.kind} href={r.href}>
+            <a key={t.number} className={cardClass} data-kind={r.kind} href={href}>
               {body}
             </a>
           );

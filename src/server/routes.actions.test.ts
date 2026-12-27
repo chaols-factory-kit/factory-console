@@ -460,6 +460,22 @@ describe("POST /api/tasks/:number/step-back", () => {
     expect(t.writes()).toHaveLength(0);
   });
 
+  // #9841 的 PR 已經合併（specs/merged-awaiting-ship/design.md 第 6 節 C）。
+  it("PR 已經合併的任務不退回：說明已經合併，不 commit 圖、不留言、不換標籤", async () => {
+    const t = make();
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8, 1)]);
+    const r = await t.post("/api/tasks/9841/step-back", {
+      from: "fac-evidence",
+      to: "fac-ready",
+      body: "這一段要改",
+      images: [{ name: "annot-1.png", data: png.toString("base64") }],
+      images_dir: "20261220-101500",
+    });
+    expect(r.json.ok).toBe(false);
+    expect(r.json.error).toContain("已經合併");
+    expect(t.writes()).toHaveLength(0);
+  });
+
   it("找不到的任務回失敗", async () => {
     const t = make();
     expect((await t.post("/api/tasks/9999/step-back", { from: "a", to: "b" })).json.ok).toBe(false);

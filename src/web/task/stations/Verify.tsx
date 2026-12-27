@@ -44,7 +44,7 @@ function Empty({ task }: { task: Task }): ReactNode {
 }
 
 // 一輪的證據：PR 資訊、證據全文、其他截圖與錄影、決定按鈕（specs/evidence-article-layout/design.md 6.4）。
-// 最新一輪的全文可標註、清單不帶 commit；以前的輪次只讀，步驟展開才掛上、帶那一輪的 commit。
+// 最新一輪的全文可標註（PR 已經合併的只讀）、清單不帶 commit；以前的輪次只讀，步驟展開才掛上、帶那一輪的 commit。
 function EvidenceRound({
   task,
   repo,
@@ -72,7 +72,7 @@ function EvidenceRound({
         <Empty task={task} />
       ) : (
         <div ref={article}>
-          {newest ? (
+          {newest && task.place?.ship === undefined ? (
             <AnnotatableText
               doc={verifyDoc(pull.number)}
               markdown={round.evidence.body}

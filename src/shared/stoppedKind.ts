@@ -43,6 +43,8 @@ export function dispatchFirstLine(body: string): string {
 export function stoppedKind(task: Task): StoppedKind | null {
   if (task.state !== "open") return null;
   if (task.place?.box === "分辨" || task.place?.stopped_from === "分辨") return null;
+  // 合併過、等上線或上線中：留著的失敗紀錄是舊的，不畫停下來。
+  if (task.place?.ship === "waiting" || task.place?.ship === "running") return null;
   const code = task.waiting_note?.code;
   if (code !== undefined && Object.hasOwn(BY_CODE, code)) return BY_CODE[code] ?? null;
   const labels = task.status_labels;

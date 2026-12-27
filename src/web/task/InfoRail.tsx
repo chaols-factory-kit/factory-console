@@ -10,7 +10,7 @@ import { QueueTrail } from "../detail/QueueTrail.tsx";
 import { useQueueTrail, type Held } from "../detail/useQueueTrail.ts";
 import { openBlockers } from "../relations/graph.ts";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
-import { HANDLING_NAME } from "../state/AutoMark.tsx";
+import { HANDLING_NAME, shownHandling } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { HistoryLink } from "./history/HistoryLink.tsx";
 import type { HistoryState } from "./history/useTaskHistory.ts";
@@ -127,7 +127,7 @@ export function InfoRail({
   onJump?: ((key: string) => void) | undefined;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
-  const handling = taskHandling(task, ctx);
+  const handling = shownHandling(task, taskHandling(task, ctx));
   const stopped = stoppedKind(task);
   const pull = shownPull(task);
   const level = task.severity.level;

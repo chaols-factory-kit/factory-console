@@ -11,7 +11,7 @@ import { KindTag } from "../task/tags/KindTag.tsx";
 import { SeverityTag } from "../task/tags/SeverityTag.tsx";
 import { kindTag } from "../task/tags/tagTable.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
-import { HANDLING_NAME } from "../state/AutoMark.tsx";
+import { HANDLING_NAME, shownHandling } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
@@ -133,7 +133,7 @@ export function MobileTaskHead({
   moved: StationKey | null;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
-  const handling = taskHandling(task, ctx);
+  const handling = shownHandling(task, taskHandling(task, ctx));
   // 停下來的原因與卡住的提示，判法都跟電腦右欄同一套。
   const stopped = stoppedKind(task);
   const pull = shownPull(task);

@@ -52,22 +52,25 @@
   - _Requirements: 6.1, 6.2_
   - _Boundary: 已合併的任務怎麼算_
 
-- [ ] 3. 畫面寫出等上線與上線中
-- [ ] 3.1 卡片、清單、任務頁的字
+- [x] 3. 畫面寫出等上線與上線中
+- [x] 3.1 卡片、清單、任務頁的字
   - 有 `Place.ship` 時，原本寫「待派工」「進行中」「看證據，合併或退回」的地方改寫 `src/shared/ship.ts` 給的字
   - 檔案：`src/web/map/MapCard.tsx`、`src/web/state/StateIcon.tsx`、`src/web/state/AutoMark.tsx`、`src/web/task/steps.ts`、`src/web/task/stations/shipSteps.ts`、`src/web/task/stations/Ship.tsx`、`src/web/detail/Now.tsx`、`src/web/decide/Header.tsx`
   - 上線站「已等」多久從 `Place.since` 算
   - `src/shared/task-stations.ts`：`failed` 時輪到廠主的是上線站
   - 不加新的全域 class
   - 可觀察完成狀態：測試在電腦與手機各驗三種值。卡片、清單、任務頁的步驟與標頭寫同一個字。沒有 `Place.ship` 的任務跟今天一樣
+  - _偏離原計畫：列的檔案不夠寫出同一個字。右側視窗的卡、子任務清單、右欄、手機頂端、合併前的舊紀錄（停下來的畫面與等待原因）也要改，一併改了_
+  - _偏離原計畫：任務內文要「誰處理」寫「自動」。只改那一格顯示的字，分法、篩選與通知照舊_
   - _Requirements: 2.2, 2.3, 3.3, 4.2, 4.3_
   - _Boundary: 畫面寫出等上線與上線中_
-- [ ] 3.2 合併過的不給合併與退回
+- [x] 3.2 合併過的不給合併與退回
   - `src/web/actions/StepBack.tsx`：有 `Place.ship` 就沒有退回
   - `src/web/mobile/MobileGatePage.tsx`：有 `Place.ship` 不進驗證關卡的手機頁
   - `src/web/article-annotate/gateDoc.ts`：有 `Place.ship` 不給批註證據
   - `src/server/routes/actions.ts`：合併過任務的退回要求拒絕，說明已經合併
   - 可觀察完成狀態：測試裡三種值在電腦與手機都沒有合併、退回、批註的鈕。直接打退回的路由被拒絕，GitHub 上沒有多任何事件
+  - _偏離原計畫：手機「待決定」清單裡上線沒成功的卡，原本連到驗證關卡的手機頁，那一頁不再給合併過的任務進。design 沒寫改連哪裡，改連手機的任務頁。驗證關卡的批註除了 `gateDoc.ts`，`Verify.tsx` 的證據文字與手機清單的卡也一起拿掉_
   - 驗證站證據：電腦與 390 寬手機都要。情境「合併之後：依序四段」：每一段卡片與任務頁的字，合併過之後沒有合併與退回，中間沒有出現「看證據，然後合併或退回」。情境「合併之後：上線沒成功」：卡片、清單、任務頁都寫「上線沒成功，看留言」
   - _Requirements: 1.5, 4.4_
   - _Boundary: 畫面寫出等上線與上線中_

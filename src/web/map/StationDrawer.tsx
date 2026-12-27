@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { isQueueChecking } from "../../shared/handling.ts";
 import type { Box as MapBox, Task } from "../../shared/model.ts";
+import { shipText } from "../../shared/ship.ts";
 import type { BlockView } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, Close } from "../icons/index.ts";
@@ -29,6 +30,7 @@ export function StationCard({
   const place = task.place;
   const state = cardState(task, view);
   const sub = useSubtask(task);
+  const ship = shipText(place);
   return (
     <a
       className="station-card"
@@ -40,10 +42,16 @@ export function StationCard({
         {sub.of === null ? null : <OfParent of={sub.of} link={false} />}
         <SeverityBadge severity={task.severity} />
         <span className="sc-state">
-          {place?.state === "waiting" ? <AgeBadge now={now} since={place.since} /> : state === null ? null : <StateIcon state={state} />}
+          {place?.state === "waiting" ? <AgeBadge now={now} since={place.since} /> : state === null ? null : <StateIcon state={state} text={ship} />}
         </span>
       </span>
       <span className="sc-title">{sub.shown}</span>
+      {/* 上線沒成功是待決定，右上角畫的是等多久，字另寫一行。 */}
+      {place?.state === "waiting" && ship !== null ? (
+        <span className="mc-waiting-line" data-ship="">
+          {ship}
+        </span>
+      ) : null}
       {isMerging(task) ? (
         <span className="mc-merging" data-merging="">
           合併中

@@ -103,6 +103,8 @@ function waitingKey(task: Task): StationKey | null {
     const k = s ? keyOfStation(s as Station) : null;
     return k ?? lastWalked(task);
   };
+  // 合併過、上線沒成功：框是上線，要廠主動手的就是上線站。
+  if (place.ship === "failed") return "ship";
   switch (place.box) {
     case "規格關卡":
       return "spec";

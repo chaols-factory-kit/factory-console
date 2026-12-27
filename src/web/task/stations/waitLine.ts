@@ -22,5 +22,12 @@ export function waitLine(task: Task, view: BlockView | null): WaitLine {
   if (view?.kind === "children") {
     return { title: "待派工", numbers: view.open.map((c) => c.number), more: view.more, text: null };
   }
-  return { title: "待派工", numbers: [], more: 0, text: waitReason(task) };
+  return { title: "待派工", numbers: [], more: 0, text: task.place?.ship === undefined ? waitReason(task) : shipReason(task) };
+}
+
+// 合併過、還沒關的：合併前寫下的理由是舊的（例如「看證據，然後合併或退回」），只寫晚於合併時間的那一則。
+function shipReason(task: Task): string | null {
+  const note = task.waiting_note;
+  if (note === undefined || note.code === "evidence") return null;
+  return Date.parse(note.at ?? "") > Date.parse(task.place?.since ?? "") ? waitReason(task) : null;
 }

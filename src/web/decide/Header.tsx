@@ -3,7 +3,8 @@ import { SEVERITY } from "../../shared/severity.ts";
 import type { ReactNode } from "react";
 import type { Handling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
-import { HANDLING_NAME, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { shipText } from "../../shared/ship.ts";
+import { HANDLING_NAME, shownHandling, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { Heading } from "../heading/Heading.tsx";
 import { shownState } from "../map/cardState.ts";
@@ -34,14 +35,16 @@ export function Header({
   const view =
     task.state === "open" && place?.state === "queued" ? waitingOn(task, relations ?? { phase: "loading" }, tasks) : undefined;
   const shown = shownState(task, view);
+  const ship = shipText(place);
   return (
     <section data-block="decide-header" aria-label="頂端" className="decide-header">
       <div className="decide-header-main">
-        {shown === null ? null : <StateIcon state={shown} large />}
+        {shown === null ? null : <StateIcon state={shown} large text={ship} />}
         <div className="decide-header-title">
           <Heading
             title={<CrumbTitle number={task.number} title={task.title} />}
-            sub={place === null || shown === null ? "已關掉" : `${place.box} · ${stateText(shown)}`}          />
+            sub={place === null || shown === null ? "已關掉" : `${place.box} · ${ship ?? stateText(shown)}`}
+          />
           <Group gap="xs" my="xs" className="labels">
             {task.status_labels.map((l) => (
               <Badge key={l} className="label status" variant="light" color="blue" tt="none">{l}</Badge>
@@ -49,8 +52,8 @@ export function Header({
             {task.kind_labels.map((l) => (
               <Badge key={l} className="label kind" variant="outline" color="grape" tt="none">{l}</Badge>
             ))}
-            <span className="handling-kind" data-handling-kind={handling}>{HANDLING_NAME[handling]}</span>
-            {place === null ? null : <TaskHandlingNote task={task} handling={handling} />}
+            <span className="handling-kind" data-handling-kind={shownHandling(task, handling)}>{HANDLING_NAME[shownHandling(task, handling)]}</span>
+            {place === null ? null : <TaskHandlingNote task={task} handling={shownHandling(task, handling)} />}
             <SeverityBadge severity={task.severity} />
             {place?.state === "waiting" ? <AgeBadge now={now} since={place.since} /> : null}
           </Group>
