@@ -278,7 +278,8 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
 
   return (
     <div className="annotate-host" ref={host}>
-      <div ref={root} className="annotate-root">
+      {/* data-article-root：分段畫的文章，錄影封面要找整篇的第一張圖 */}
+      <div ref={root} className="annotate-root" data-article-root="">
         <ArticleMediaScope {...(textProps?.annotate === undefined ? {} : { annotate: textProps.annotate })}>
         {parts === undefined ? (
           <Text {...textProps} lineMarks>

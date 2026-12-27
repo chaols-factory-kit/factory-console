@@ -1,0 +1,61 @@
+/* 文章裡的圖片與錄影：外圍灰底、錄影的 ▶。見 specs/evidence-article-layout/design.md 6.2。 */
+.frame {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  /* 同一段裡連著放的兩張，灰底不黏成一塊。段落最後一張的下緣併進段距。 */
+  margin-bottom: 8px;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--mantine-color-gray-1);
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .frame {
+  background: var(--mantine-color-dark-5);
+}
+
+/* 蓋掉 .article-media 的 inline-block，灰底下緣才不會比其他三邊寬。 */
+.frame > :global(.article-media) {
+  display: block;
+  width: fit-content;
+}
+
+/* 類別寫兩次：蓋得過 .text img。 */
+.frame.frame img,
+.frame.frame video {
+  display: block;
+  border: 0;
+  box-shadow: none;
+  border-radius: 4px;
+}
+
+.video {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.video > .play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mantine-color-black) 65%, transparent);
+  color: var(--mantine-color-white);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.video > .play:focus-visible {
+  outline: 2px solid var(--mantine-color-white);
+  outline-offset: 1px;
+}

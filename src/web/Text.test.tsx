@@ -38,7 +38,7 @@ describe("Text：註腳與連結", () => {
     );
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
-    const parts = html.split('<div class="text">').slice(1);
+    const parts = html.split('<div class="text"').slice(1);
     expect(parts.length).toBe(2);
     for (const part of parts) {
       for (const m of part.matchAll(/href="#([^"]+)"/g)) {
@@ -214,7 +214,7 @@ describe("Text：廠主的引用畫名牌列", () => {
   });
 
   it("沒命中：仍是單純的 <blockquote>", () => {
-    expect(render(other)).toBe("<div class=\"text\"><blockquote>\n<p>別人的引用</p>\n</blockquote></div>");
+    expect(render(other)).toBe("<div class=\"text\" data-article-root=\"\"><blockquote>\n<p>別人的引用</p>\n</blockquote></div>");
     expect(render("> —— 廠主，只有記號")).not.toContain("owner-quote");
   });
 

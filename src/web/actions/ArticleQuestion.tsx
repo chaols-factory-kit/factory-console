@@ -77,7 +77,8 @@ export function ArticleQuestion({
   };
 
   return (
-    <div className="article-question">
+    // 不能標註時文章分成幾個 Text 畫，整篇的範圍標在這一層（可標註時 AnnotatableText 自己標）
+    <div className="article-question" {...(annotate ? {} : { "data-article-root": "" })}>
       {annotate ? (
         <AnnotatableText
           doc="triage"
