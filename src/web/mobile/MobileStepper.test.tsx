@@ -348,6 +348,55 @@ describe("各站內容與留言", () => {
     expect(contentBox(none).querySelector("a")).toBeNull();
   });
 
+  // 規格清單由這一格自己讀（App 給空的）：讀取中、讀失敗、沒有規格三種分開（#3002）。
+  const openSpecStep = async (answer: () => Promise<Response>): Promise<HTMLElement> => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) => (String(input) === "/api/specs" ? answer() : new Response("{}", { status: 500 }))),
+    );
+    const host = await render(<MobileTask {...props(onImplement(5))} />);
+    await click(stepBtn(host, "spec"));
+    await act(async () => {});
+    return contentBox(host);
+  };
+  const list = (specs: unknown): Promise<Response> => Promise.resolve(new Response(JSON.stringify({ specs })));
+
+  it("規格清單還沒讀回來寫讀取中，不寫沒有規格；讀回來換成看規格", async () => {
+    let answer: (r: Response) => void = () => {};
+    const box = await openSpecStep(() => new Promise((res) => (answer = res)));
+    expect(box.querySelector('[role="status"]')?.textContent).toBe("讀取中");
+    expect(box.textContent).not.toContain("沒有規格");
+    expect(box.querySelector("a")).toBeNull();
+    await act(async () => answer(new Response(JSON.stringify({ specs: [{ name: "feat", issue: 5 }] }))));
+    expect(box.querySelector("a")!.getAttribute("href")).toBe("#/m/spec/feat");
+    expect(box.textContent).not.toContain("讀取中");
+  });
+
+  it("規格清單讀回來而且沒有這一筆，才寫沒有規格", async () => {
+    const box = await openSpecStep(() => list([{ name: "x", issue: 9 }]));
+    expect(box.textContent).toContain("這筆任務沒有規格");
+    expect(box.textContent).not.toContain("讀取中");
+    expect(box.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("規格清單是空的也算讀到了：寫沒有規格", async () => {
+    const box = await openSpecStep(() => list([]));
+    expect(box.textContent).toContain("這筆任務沒有規格");
+    expect(box.textContent).not.toContain("讀取中");
+  });
+
+  it.each([
+    ["HTTP 錯誤", () => Promise.resolve(new Response("x", { status: 502 })), "讀不到規格：HTTP 502"],
+    ["連不上", () => Promise.reject(new Error("Failed to fetch")), "讀不到規格：Failed to fetch"],
+    ["回應沒有清單", () => Promise.resolve(new Response("{}")), "讀不到規格：回應格式不對"],
+  ])("規格清單讀失敗（%s）寫讀不到與原因，不寫沒有規格", async (_name, answer, text) => {
+    const box = await openSpecStep(answer);
+    expect(box.querySelector('[role="alert"]')?.textContent).toBe(text);
+    expect(box.textContent).not.toContain("沒有規格");
+    expect(box.textContent).not.toContain("讀取中");
+    expect(box.querySelector("a")).toBeNull();
+  });
+
   it("規格底下四步：能選的選了顯示規格連結", async () => {
     const host = await render(<MobileTask {...props(onImplement(5), { specs: [{ name: "feat", issue: 5 }] })} />);
     const btn = stepBtn(host, "spec-requirements");

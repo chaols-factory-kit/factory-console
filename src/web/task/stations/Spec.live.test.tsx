@@ -127,6 +127,15 @@ describe("Spec 正在寫的那一份", () => {
     expect(box(h)?.textContent).toContain("這一輪沒有存動作");
   });
 
+  it("只有工人說的話、沒有動作：算有內容", async () => {
+    const record = { steps: [], said: [{ at_ms: null, text: "先停一下", after_calls: 0 }] };
+    const share = { list: { phase: "loading" }, live: { n: 1, state: { phase: "loaded", record } } } as unknown as RunShare;
+    const h = await mount({ phase: "none" }, true, share);
+    expect(box(h)?.dataset.logState).toBe("full");
+    await expandCalls(h);
+    expect(box(h)?.querySelectorAll(".run-said")).toHaveLength(1);
+  });
+
   it("沒存：寫這一輪沒有存執行紀錄", async () => {
     const share = { list: { phase: "loading" }, live: { n: 1, state: { phase: "no-record", reason: "x" } } } as unknown as RunShare;
     const h = await mount({ phase: "none" }, true, share);

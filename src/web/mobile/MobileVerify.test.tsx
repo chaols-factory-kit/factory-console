@@ -270,6 +270,46 @@ describe("MobileVerify", () => {
     expect(host.querySelectorAll('[aria-label="確認合併"]')).toHaveLength(1);
   });
 
+  // a 在 b 前面
+  const before = (a: Element, b: Element): boolean => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  function stubIndex(): void {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("evidence-index")
+          ? new Response(JSON.stringify({ files: [{ name: "a.png", kind: "image" }, { name: "b.png", kind: "image" }] }))
+          : new Response(JSON.stringify({ ok: true })),
+      ),
+    );
+  }
+
+  const withImage = (n: number): PullRequest => pull(n, { evidence: { body: "證據內文\n\n![圖](a.png)" } as PullRequest["evidence"] });
+
+  it("順序：頁首、每一個 PR 一段證據全文、其他截圖與錄影；兩個 PR 各自照順序", async () => {
+    stubIndex();
+    const host = await mount(task("fac-sev-normal", [withImage(11), withImage(12)]));
+    const arts = [...host.querySelectorAll("article")];
+    expect(arts).toHaveLength(2);
+    for (const art of arts) {
+      const text = art.querySelector(".m-verify-evidence .text")!;
+      const others = art.querySelector('[data-block="verify-thumbs"]')!;
+      expect(before(text, others)).toBe(true);
+      expect([...art.querySelectorAll(".ul-thumbs")].every((t) => before(text, t))).toBe(true);
+      expect(others.querySelector("summary")!.textContent).toBe("其他截圖與錄影（1）");
+      expect(before(others, button(art as HTMLElement, "合併 PR")!)).toBe(true);
+    }
+  });
+
+  it("不能標註時也只列文章沒用到的，不再一張一張原尺寸列出", async () => {
+    stubIndex();
+    const host = await mount(task("fac-sev-normal", [withImage(11)], ["fac-in-pr"]));
+    expect(host.querySelector('[data-block="verify-thumbs"] summary')?.textContent).toBe("其他截圖與錄影（1）");
+    expect(host.querySelector("figure.evidence-file")).toBeNull();
+    const text = host.querySelector(".m-verify-evidence .text")!;
+    expect(before(text, host.querySelector('[data-block="verify-thumbs"]')!)).toBe(true);
+  });
+
   it("閒置推進 60 秒，不新增請求", async () => {
     vi.useFakeTimers();
     try {

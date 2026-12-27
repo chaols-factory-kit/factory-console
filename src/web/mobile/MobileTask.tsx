@@ -1,25 +1,31 @@
 import { Button } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
 import { RelationsBar } from "../relations/RelationsBar.tsx";
+import { useHistoryOf } from "../task/history/HistoryPage.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { stepOfStation, taskSteps, type StepKey } from "../task/steps.ts";
+import { RevealContext } from "../task/stepper/RevealContext.ts";
 import { taskKind } from "../task/taskKind.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
 import type { SpecRef } from "./MobileHome.tsx";
+import { MobileHistory } from "./MobileHistory.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileStepFloat } from "./MobileStepFloat.tsx";
 import { initialStep, MobileStepper, StepContent } from "./MobileStepper.tsx";
 import { MobileTaskHead } from "./MobileTaskHead.tsx";
 import { MobileTaskLists } from "./MobileTaskLists.tsx";
+import { useDecisionJump } from "./useDecisionJump.ts";
 
-// 手機任務頁（specs/mobile-task-page）。只讀：沒有任何會送出的東西，唯一的 button 是失敗時的重試。
+// 手機任務頁（specs/mobile-task-page）。網址多 /history 就畫手機歷史頁（specs/mobile-task-history）。會送出的只有停下來那一塊的「重新派工」（specs/mobile-stopped-detail）；
+// 其餘的 button 只換畫面上看哪裡、與失敗時的重試。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
 
 export interface MobileTaskProps {
@@ -38,6 +44,8 @@ export interface MobileTaskProps {
   // 畫面上的現在，由 App 的時鐘傳進來。
   now: string;
   onRetry: () => void;
+  // 網址是歷史頁。
+  history?: boolean;
   // 直接開網址、單筆還沒讀完（或失敗、找不到）：整頁換成這一份。其餘時候不給。
   direct?: { phase: "loading" | "failed" | "not-found"; load: LoadState | null; reason: string | null; retry: () => void };
 }
@@ -77,6 +85,7 @@ function TaskBody({
   repo,
   specs,
   now,
+  history,
 }: {
   task: Task;
   tasks: Task[];
@@ -85,10 +94,13 @@ function TaskBody({
   repo: string;
   specs: SpecRef[];
   now: string;
+  history: boolean;
 }): ReactNode {
   // 已關任務在清單裡是精簡版，進頁讀一次完整版。開著的不讀，也不發請求。
   const full = useFullTask(task);
   const shown = full.task ?? task;
+  // 歷史頁才讀歷史。已關任務等完整版讀完再讀：精簡版與完整版的留言數不同，會讀兩次。
+  const taskHistory = useHistoryOf(shown, history && full.state !== "loading");
   // 狀態那一行與剛移走提醒用的步驟：規格四步用不到，不讀規格。
   const parentNumber = relation !== undefined && relation.status === "ok" ? relation.parent : null;
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
@@ -106,6 +118,12 @@ function TaskBody({
   const selected: StepKey = steps.some((s) => s.key === picked) ? picked : initialStep(task, steps, states, kind);
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const jump = useDecisionJump({ steps, select: setSelected, contentRef });
+  // 廠主自己換步驟：先清掉點決定留下的展開與亮，換回來時不自己展開。
+  const choose = (key: StepKey): void => {
+    jump.clear();
+    setSelected(key);
+  };
   // 主任務的實作、審查、驗證由「子任務」代表，所以拿步驟比，不拿站比。
   const onCurrent = selected === stepOfStation(kind, current);
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
@@ -142,42 +160,48 @@ function TaskBody({
       </div>
     );
   }
+  // 歷史頁換掉任務頁。TaskBody 不重掛，回任務頁時選著的那一步還在。
+  if (history) return <MobileHistory number={task.number} history={taskHistory} />;
   return (
-    <div className="m-task">
-      {back}
-      <MobileTaskHead
-        task={task}
-        tasks={tasks}
-        relation={relation}
-        relations={relations}
-        repo={repo}
-        now={now}
-        status={statusLine(task, steps, current)}
-        onStatus={() => setSelected(stepOfStation(kind, current))}
-        moved={moved}
-        specs={specs}
-      />
-      {fullPending ? (
-        <SectionSkel />
-      ) : (
-        failed ?? (
-          <>
-            <div ref={stepperRef}>
-              <MobileStepper steps={steps} selected={selected} onSelect={setSelected} idPrefix="m-" />
-            </div>
-            <div ref={contentRef}>
-              <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
-            </div>
-            <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={setSelected} contentRef={contentRef} />
-          </>
-        )
-      )}
-      <MobileTaskLists task={shown} tasks={tasks} relation={relation} />
-    </div>
+    <ArticlePullSource pulls={shown.pulls}>
+      <div className="m-task">
+        {back}
+        <MobileTaskHead
+          task={task}
+          tasks={tasks}
+          relation={relation}
+          relations={relations}
+          repo={repo}
+          now={now}
+          status={statusLine(task, steps, current)}
+          onStatus={() => choose(stepOfStation(kind, current))}
+          moved={moved}
+          specs={specs}
+        />
+        {fullPending ? (
+          <SectionSkel />
+        ) : (
+          failed ?? (
+            <>
+              <div ref={stepperRef}>
+                <MobileStepper steps={steps} selected={selected} onSelect={choose} idPrefix="m-" />
+              </div>
+              <div ref={contentRef}>
+                <RevealContext.Provider value={jump.reveal}>
+                  <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
+                </RevealContext.Provider>
+              </div>
+              <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={choose} contentRef={contentRef} />
+            </>
+          )
+        )}
+        <MobileTaskLists task={shown} tasks={tasks} relation={relation} onDecision={jump.pick} />
+      </div>
+    </ArticlePullSource>
   );
 }
 
-export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, specs, now, onRetry, direct }: MobileTaskProps): ReactNode {
+export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, specs, now, onRetry, direct, history = false }: MobileTaskProps): ReactNode {
   if (direct !== undefined) {
     if (direct.phase === "not-found") return <Notice><p>找不到 #{number ?? raw}</p></Notice>;
     if (direct.phase === "failed") {
@@ -217,7 +241,7 @@ export function MobileTask({ tasks, number, raw, failure, relations, relation, r
       <div className="m-banners">
         <RelationsBar />
       </div>
-      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} specs={specs} now={now} />
+      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} specs={specs} now={now} history={history} />
     </>
   );
 }

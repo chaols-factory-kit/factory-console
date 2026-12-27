@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MantineProvider } from "@mantine/core";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Text } from "../Text.tsx";
@@ -8,6 +9,16 @@ import { ResultFold } from "./ResultFold.tsx";
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
 });
 
 afterEach(() => {
@@ -70,17 +81,32 @@ describe("ResultFold", () => {
 });
 
 describe("PrLine", () => {
-  it("看 diff 連到該 PR 的 files 頁", () => {
-    const c = mount(<PrLine pull={42} version="abcdef1234" at="2026-12-19T01:00:00Z" repo="o/r" showDiff />);
-    const a = c.querySelector("a")!;
-    expect(a.textContent).toBe("看 diff");
+  const line = (showNumber: boolean): HTMLElement =>
+    mount(
+      <MantineProvider>
+        <PrLine pull={42} repo="o/r" showNumber={showNumber} />
+      </MantineProvider>,
+    ).querySelector<HTMLElement>('[data-block="pr-line"]')!;
+
+  it("不寫編號時整列只有「看 diff」，連到該 PR 的 files 頁、新分頁", () => {
+    const l = line(false);
+    expect(l.textContent).toBe("看 diff");
+    const a = l.querySelector("a")!;
     expect(a.getAttribute("href")).toBe("https://github.com/o/r/pull/42/files");
     expect(a.getAttribute("target")).toBe("_blank");
-    expect(c.textContent).toContain("PR #42");
-    expect(c.textContent).toContain("abcdef1");
+    expect(a.getAttribute("rel")).toContain("noopener");
   });
-  it("showDiff 為假：沒有連結", () => {
-    expect(mount(<PrLine pull={1} repo="o/r" showDiff={false} />).querySelector("a")).toBeNull();
+  it("寫編號時在「看 diff」前面多 PR #<編號>", () => {
+    const l = line(true);
+    expect(l.textContent).toBe("PR #42看 diff");
+    expect(l.firstElementChild!.textContent).toBe("PR #42");
+    expect(l.lastElementChild!.textContent).toBe("看 diff");
+  });
+  it("「看 diff」是有框的次要按鈕，帶一個圖示", () => {
+    const a = line(false).querySelector("a")!;
+    expect(a.getAttribute("data-variant")).toBe("default");
+    expect(a.classList.contains("pr-line-diff")).toBe(true);
+    expect(a.querySelector("svg")).not.toBeNull();
   });
 });
 

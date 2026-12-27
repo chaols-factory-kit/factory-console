@@ -4,12 +4,12 @@ import type { PullRequest, Task } from "../../../shared/model.ts";
 import type { BlockView } from "../../../shared/waiting-on.ts";
 import type { PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
-import { CI_STATE } from "../../detail/PullCard.tsx";
 import { HelpButton } from "../../help/HelpButton.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning, Warn } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { Busy } from "../../ready/ColumnBusy.tsx";
 import { Text } from "../../Text.tsx";
+import { CI_NAME, PR_STATE_NAME } from "../pullFacts.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { implementSteps, type ImplementStep } from "./implementSteps.ts";
@@ -20,8 +20,6 @@ import { usePullDetail, type PullDetailCache, type PullDetailState } from "./use
 import { WaitBody } from "./WaitBody.tsx";
 import { waitLine } from "./waitLine.ts";
 import { WaitViewContext } from "./WaitViewContext.ts";
-
-const PR_STATE: Record<PullRequest["state"], string> = { open: "未合併", closed: "已關閉", merged: "已合併" };
 
 const ERROR_KIND: Record<PullDetailErrorKind, string> = {
   auth: "沒有權限",
@@ -119,13 +117,16 @@ function PullStep({ task, repo, state, step }: { task: Task; repo: string; state
   if (p === undefined) return null;
   return (
     <div data-pull={p.number}>
-      <div className="pr-line" data-part="implement-line">
-        <a href={`https://github.com/${repo}/pull/${p.number}`} target="_blank" rel="noreferrer noopener">
-          PR #{p.number}
-        </a>
-        <span>{PR_STATE[p.state]}</span>
-        <span data-field="ci">{CI_STATE[p.ci]}</span>
-      </div>
+      {/* 只有一個 PR 時右欄全有，不畫這一列（specs/pr-row） */}
+      {task.pulls.length > 1 ? (
+        <div className="pr-line" data-part="implement-line">
+          <a href={`https://github.com/${repo}/pull/${p.number}`} target="_blank" rel="noreferrer noopener">
+            PR #{p.number}
+          </a>
+          <span>{PR_STATE_NAME[p.state]}</span>
+          <span data-field="ci">CI {CI_NAME[p.ci]}</span>
+        </div>
+      ) : null}
       <Detail pull={p} repo={repo} slot={slotOf(state, p.number)} step={step} />
     </div>
   );

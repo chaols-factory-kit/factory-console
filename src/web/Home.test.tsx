@@ -444,8 +444,10 @@ describe("首頁是一張產線圖（seed 模式）", () => {
         expect(a.querySelector("[data-title]"), c.box).not.toBeNull();
         expect(a.querySelector(".state-text"), c.box).toBeNull();
         const icon = a.querySelector(".state-icon");
-        expect(icon?.getAttribute("aria-label"), c.box).toMatch(/進行中|待決定|待派工/);
-        expect(icon?.getAttribute("title"), c.box).toMatch(/進行中|待決定|待派工/);
+        // 合併過的任務在上線框，圖示的字是上線到哪（specs/merged-awaiting-ship/）。
+        const word = c.box === "上線" ? /進行中|待決定|待派工|等上線|上線中|上線沒成功，看留言/ : /進行中|待決定|待派工/;
+        expect(icon?.getAttribute("aria-label"), c.box).toMatch(word);
+        expect(icon?.getAttribute("title"), c.box).toMatch(word);
       }
     }
     expect(seen).toBeGreaterThan(0);
@@ -465,15 +467,17 @@ describe("首頁是一張產線圖（seed 模式）", () => {
     expect(boxEl(host, "監控").querySelector(".box-icon svg")).not.toBeNull();
   });
 
-  it("上線沒有任務，但有待裁決的任務以它為來源：上線框縮成直欄、找不到「停在這裡」，卡片不重複畫", async () => {
+  it("有待裁決的任務以上線為來源：找不到「停在這裡」，卡片只畫在待裁決框、不在上線框重複畫", async () => {
     const host = await mount();
     const stays = open.filter((t) => t.place!.box === "待裁決" && t.place!.stopped_from === "上線");
     expect(stays.length).toBeGreaterThan(0);
-    const el = boxEl(host, "上線");
-    expect(open.some((t) => t.place!.box === "上線")).toBe(false);
-    expect(el.hasAttribute("data-empty")).toBe(true);
     expect(host.textContent).not.toContain("停在這裡");
-    expect(el.querySelector(".map-card")).toBeNull();
+    // 上線框裡只有合併過、還沒關的任務。
+    const shipping = open.filter((t) => t.place!.box === "上線");
+    expect(shipping.every((t) => t.place!.ship !== undefined)).toBe(true);
+    for (const a of boxEl(host, "上線").querySelectorAll(".map-card")) {
+      expect(shipping.some((t) => a.getAttribute("href")?.endsWith(`/${t.number}`))).toBe(true);
+    }
     // 待裁決框一次最多畫 cap 張，其餘在「＋N 筆」裡；不論畫了幾張，都只會在待裁決框、最多一張。
     for (const t of stays) {
       const cards = [...host.querySelectorAll(`.map-card[href$="/${t.number}"]`)];

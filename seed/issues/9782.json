@@ -1,7 +1,7 @@
 {
   "number": 9782,
   "title": "範例：文章裡的圖，任務內文與留言",
-  "body": "合成資料。article-image-source：任務內文、留言、待裁決的提問、規格頁都引用最新 PR 的證據圖。\n\n![內文的列表 A](shots/list-a.png)\n\n![內文的列表 B](shots/list-b.png)\n\n下面這一張在證據資料夾裡沒有。\n\n![內文讀不到的圖](shots/not-exist.png)",
+  "body": "合成資料。article-image-source：任務內文、留言、待裁決的提問、規格頁都引用最新 PR 的證據圖。\n\n![內文的列表 A](shots/list-a.png)\n\n![內文的列表 B](shots/list-b.png)\n\n下面這一張在證據資料夾裡沒有。\n\n![內文讀不到的圖](shots/not-exist.png)\n\n下面這一張流程圖的框裡有換行。\n\n```mermaid\nflowchart LR\n  A[任務開了<br/>分辨站先看] --> B[實作<br/>寫 code]\n```\n\n下面這一張的圖檔載不出來。\n\n```mermaid\nflowchart LR\n  A[\"這張圖的圖檔是壞的 #1;\"] --> B[看原始碼]\n```",
   "state": "open",
   "labels": [
     "fac-needs-decision",
@@ -13,6 +13,12 @@
       "type": "labeled",
       "label": "fac-triage",
       "at": "2026-12-04T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "路線：複雜。要先寫白話規格。\n\n這是一則引用截圖的留言。\n\n![留言的列表 A](shots/list-a.png)\n\n![留言的列表 B](shots/list-b.png)\n\n![留言讀不到的圖](shots/not-exist.png)",
+      "at": "2026-12-04T08:05:00Z",
       "actor": "seed-owner"
     },
     {
@@ -29,13 +35,25 @@
     },
     {
       "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-04T08:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
       "label": "fac-ready",
       "at": "2026-12-04T09:00:00Z",
       "actor": "seed-owner"
     },
     {
       "type": "unlabeled",
-      "label": "fac-needs-spec",
+      "label": "fac-triage",
       "at": "2026-12-04T09:00:02Z",
       "actor": "seed-owner"
     },
@@ -43,12 +61,6 @@
       "type": "cross-referenced",
       "pull_number": 9792,
       "at": "2026-12-04T10:00:00Z"
-    },
-    {
-      "type": "commented",
-      "body": "這是一則引用截圖的留言。\n\n![留言的列表 A](shots/list-a.png)\n\n![留言的列表 B](shots/list-b.png)\n\n![留言讀不到的圖](shots/not-exist.png)",
-      "at": "2026-12-04T10:30:00Z",
-      "actor": "seed-owner"
     },
     {
       "type": "labeled",
@@ -64,7 +76,7 @@
     },
     {
       "type": "commented",
-      "body": "<!-- fac-station: dispatch -->\n## 要廠主決定\n\n這一筆要挑列表的排法，實作站停下來問。兩張是現在的樣子。\n\n![提問的列表 A](shots/list-a.png)\n\n![提問的列表 B](shots/list-b.png)\n\n![提問讀不到的圖](shots/not-exist.png)\n\n### 問題 1：列表用哪一種排法\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 照第一張 | 一次看得到比較多筆 |\n| B | 照第二張 | 每一筆看得比較清楚 |\n\n建議：A。跟現在的其他列表一致。",
+      "body": "<!-- fac-station: dispatch -->\n## 要廠主決定\n\n這一筆要挑列表的排法，實作站停下來問。兩張是現在的樣子。\n\n![提問的列表 A](shots/list-a.png)\n\n![提問的列表 B](shots/list-b.png)\n\n![提問讀不到的圖](shots/not-exist.png)\n\n```mermaid\nflowchart LR\n  A[提問留言裡的圖<br/>也有換行] --> B[照樣畫]\n```\n\n### 問題 1：列表用哪一種排法\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 照第一張 | 一次看得到比較多筆 |\n| B | 照第二張 | 每一筆看得比較清楚 |\n\n建議：A。跟現在的其他列表一致。",
       "at": "2026-12-04T11:00:30Z",
       "actor": "seed-owner"
     }

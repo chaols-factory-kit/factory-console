@@ -18,12 +18,18 @@ type Held = { number: number; key: string; state: HistoryState };
 
 // 掛載讀一次；換任務或數量變了才再讀；卸載之後晚到的回應丟掉。
 // 重讀的時候先留著舊的結果，不閃回讀取中。
-export function useTaskHistory(number: number, counts: HistoryCounts): HistoryState & { retry: () => void } {
+// enabled 是 false 就不發請求。關掉再打開、數量沒變，不重讀。
+export function useTaskHistory(number: number, counts: HistoryCounts, enabled = true): HistoryState & { retry: () => void } {
   const key = `${counts.labels}/${counts.pulls}/${counts.comments}`;
   const [held, setHeld] = useState<Held | null>(null);
   const [nonce, setNonce] = useState(0);
+  // 要讀哪一份。不讀的時候停在上一份，所以進行中的請求不會被丟掉。
+  const [asked, setAsked] = useState<{ number: number; key: string } | null>(null);
+  if (enabled && (asked === null || asked.number !== number || asked.key !== key)) setAsked({ number, key });
 
   useEffect(() => {
+    if (asked === null) return;
+    const { number, key } = asked;
     let alive = true;
     fetchHistory(number).then(
       (response) => alive && setHeld({ number, key, state: { phase: "loaded", response } }),
@@ -32,7 +38,7 @@ export function useTaskHistory(number: number, counts: HistoryCounts): HistorySt
     return () => {
       alive = false;
     };
-  }, [number, key, nonce]);
+  }, [asked, nonce]);
 
   const state: HistoryState = held !== null && held.number === number ? held.state : { phase: "loading" };
   return { ...state, retry: () => setNonce((n) => n + 1) };

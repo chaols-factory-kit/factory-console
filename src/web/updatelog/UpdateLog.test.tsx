@@ -576,7 +576,7 @@ describe("燈箱", () => {
     expect(transformOf()).toMatch(/^translate\(0px/);
   });
 
-  it("從點的那一張開始；按鈕與左右鍵切換；側欄點了跳過去", async () => {
+  it("從點的那一張開始；按鈕與左右鍵切換；縮圖列點了跳過去", async () => {
     await open(1);
     expect(counter()).toBe("2 / 3");
     expect(dlg()!.querySelector(".ul-view img")!.getAttribute("src")).toBe("/api/pulls/7/evidence/abc1234/shots/b.png");
@@ -587,7 +587,7 @@ describe("燈箱", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
     });
     expect(counter()).toBe("2 / 3");
-    await click(dlg()!.querySelectorAll(".ul-sb")[2]);
+    await click(dlg()!.querySelectorAll('[data-lb="strip"] button')[2]);
     expect(counter()).toBe("3 / 3");
     expect(dlg()!.querySelector<HTMLButtonElement>('[aria-label="下一張"]')!.disabled).toBe(true);
   });
@@ -596,8 +596,8 @@ describe("燈箱", () => {
     await open(2);
     const d = dlg()!;
     expect(d.querySelector(".ul-xf video")).not.toBeNull();
-    expect(d.querySelector(".ul-vc")).not.toBeNull();
-    expect(d.querySelector(".ul-xf")!.contains(d.querySelector(".ul-vc"))).toBe(false);
+    expect(d.querySelector('[aria-label="播放列"]')).not.toBeNull();
+    expect(d.querySelector(".ul-xf")!.contains(d.querySelector('[aria-label="播放列"]'))).toBe(false);
   });
 
   it("縮放到上限與下限就停；切換時重置", async () => {

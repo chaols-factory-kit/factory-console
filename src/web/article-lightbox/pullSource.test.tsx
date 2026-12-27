@@ -154,13 +154,13 @@ describe("Text：沒收到 pull 時用來源", () => {
     expect(zooms(host)).toHaveLength(0);
   });
 
-  it("點圖開光箱；兩張以上有切換與側欄", async () => {
+  it("點圖開光箱；兩張以上有切換與縮圖列", async () => {
     const host = await mount(within(<Text>{"![一](a.png)\n\n![二](b.png)"}</Text>, 6));
     await click(host.querySelectorAll("img")[1]!);
     await flush();
     expect(lb()).not.toBeNull();
     expect(lb()!.querySelector('[aria-label="上一張"]')).not.toBeNull();
-    expect(lb()!.querySelector(".ul-side")).not.toBeNull();
+    expect(lb()!.querySelector('[data-lb="strip"]')).not.toBeNull();
   });
 });
 

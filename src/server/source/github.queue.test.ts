@@ -147,6 +147,23 @@ describe("getQueueTrail", () => {
     expect(sharedTrail).toEqual(ownTrail);
   });
 
+  it("已合併的帶 merged_at，同一次查詢拿到；沒合併的不帶欄位", async () => {
+    const data = (mergedAt: string | null) => ({
+      data: { repository: { pullRequest: { mergedAt, timelineItems: { nodes: [] } } } },
+    });
+    const done = fake({ [GQL]: () => data("2026-12-14T04:00:00Z"), [RUNS]: () => ({ workflow_runs: [] }) });
+    const trail = await createGithubSource({ octokit: done.octokit, owner: "o", repo: "r" }).getQueueTrail(7);
+    expect(trail).toMatchObject({ status: "ok", merged_at: "2026-12-14T04:00:00Z" });
+    const queries = done.calls.filter((c) => c.route === GQL);
+    expect(queries).toHaveLength(1);
+    expect(String(queries[0]?.params.query)).toContain("mergedAt");
+    expect(done.calls).toHaveLength(2);
+
+    const open = fake({ [GQL]: () => data(null), [RUNS]: () => ({ workflow_runs: [] }) });
+    const t = await createGithubSource({ octokit: open.octokit, owner: "o", repo: "r" }).getQueueTrail(7);
+    expect("merged_at" in t).toBe(false);
+  });
+
   it("getMergeGroupRuns 請求失敗回空清單，不丟例外", async () => {
     const broken = fake({}); // RUNS 會 404
     const src = createGithubSource({ octokit: broken.octokit, owner: "o", repo: "r" });

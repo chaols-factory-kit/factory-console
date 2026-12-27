@@ -26,7 +26,8 @@ export type Route =
   | { page: "m-answer"; number: number | null; raw: string }
   | { page: "m-review"; number: number | null; raw: string }
   | { page: "m-verify"; number: number | null; raw: string }
-  | { page: "m-task"; number: number | null; raw: string };
+  // history：手機的歷史頁（#/m/task/<編號>/history）才有。
+  | { page: "m-task"; number: number | null; raw: string; history?: true };
 
 function decoded(s: string): string | null {
   try {
@@ -78,10 +79,11 @@ function parseMobile(hash: string): Route | null {
     return { page: g[1] === "review" ? "m-review" : "m-verify", number: taskNumber(raw), raw };
   }
   // 整段比對：task（任務頁）與 tasks 只差一個 s，不能互相誤判。
-  const mt = /^#\/m\/task\/([^/]*)\/?$/.exec(hash);
+  // history 段後面多帶一段就認不得，落到手機首頁。
+  const mt = /^#\/m\/task\/([^/]*)(\/history)?\/?$/.exec(hash);
   if (mt) {
     const raw = decoded(mt[1] as string) ?? (mt[1] as string);
-    return { page: "m-task", number: taskNumber(raw), raw };
+    return { page: "m-task", number: taskNumber(raw), raw, ...(mt[2] === undefined ? {} : { history: true as const }) };
   }
   if (/^#\/m\//.test(hash)) return { page: "m-home" };
   return null;

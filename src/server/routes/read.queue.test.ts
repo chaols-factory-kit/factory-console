@@ -172,6 +172,51 @@ describe("請求預算", () => {
   });
 });
 
+// PR 清單比合併佇列先讀。兩次讀之間合併完成：清單還寫開著、佇列裡已經沒有它。
+describe("合併那一刻不閃回看證據", () => {
+  const ok: QueueState = { status: "ok", entries: [] };
+  const MERGED_AT = "2026-12-14T02:00:00Z";
+  const merged: QueueTrail = { status: "ok", events: [], enqueued: 1, removed: 0, merged_at: MERGED_AT };
+
+  it("經過寫已合併：任務是等上線，沒有「看證據」", async () => {
+    for (const url of ["/api/tasks", "/api/tasks/20"]) {
+      const app = make({ queue: ok, pulls: [mine], trail: merged });
+      const res = await app.request(url, { headers: { Host: HOST } });
+      const body = (await res.json()) as Task & { tasks?: Task[] };
+      const t = body.tasks ? (body.tasks.find((x) => x.number === 20) as Task) : body;
+      expect(t.place?.ship).toBe("waiting");
+      expect(t.place?.box).toBe("上線");
+      expect(t.place?.since).toBe(MERGED_AT);
+      expect(t.pulls[0]?.state).toBe("merged");
+      expect(t.line.waiting).toEqual([]);
+      expect(t.line.waiting_items).toEqual([]);
+    }
+  });
+
+  it("經過讀失敗：跟今天一樣", async () => {
+    const t = await taskOf(make({ queue: ok, pulls: [mine], trail: { status: "unreadable", reason: "x" } }));
+    expect(t.place?.ship).toBeUndefined();
+    expect(t.pulls[0]?.state).toBe("open");
+    expect(t.line.waiting_items?.map((i) => i.text)).toEqual(["看證據，然後合併或退回"]);
+  });
+
+  it("佇列讀不到或沒開：不讀經過，跟今天一樣", async () => {
+    for (const queue of [{ status: "unreadable", reason: "x" }, { status: "off" }] as QueueState[]) {
+      const counts: Record<string, number> = {};
+      const t = await taskOf(make({ queue, pulls: [mine], trail: merged, counts }));
+      expect(counts).toEqual({ getMergeQueue: 1 });
+      expect(t.place?.ship).toBeUndefined();
+      expect(t.line.waiting_items?.map((i) => i.text)).toEqual(["看證據，然後合併或退回"]);
+    }
+  });
+
+  it("請求預算：一次組任務，經過照舊只讀一次", async () => {
+    const counts: Record<string, number> = {};
+    await taskOf(make({ queue: ok, pulls: [mine], trail: merged, counts }));
+    expect(counts).toEqual({ getMergeQueue: 1, getQueueTrail: 1 });
+  });
+});
+
 describe("?seed-fail=queue", () => {
   it("seed 模式：讀不到佇列，卡片不帶 queue", async () => {
     const t = await taskOf(make({ queue: okQueue, pulls: [mine] }), "/api/tasks?seed-fail=queue");

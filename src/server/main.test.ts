@@ -3,8 +3,11 @@ import { createServer } from "node:net";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { startServer, createLineContext, planLan, startupLines, BIND_HOSTNAME, DEFAULT_PORT } from "./main.ts";
+import { startServer, buildReader, createLineContext, planLan, startupLines, BIND_HOSTNAME, DEFAULT_PORT } from "./main.ts";
 import { createPairing } from "./pairing.ts";
+import type { OctokitLike } from "./source/github.ts";
+import { createMergedStore, mergedPath } from "./source/merged-store.ts";
+import type { MergedStore } from "./source/types.ts";
 
 describe("main", () => {
   it("local_path 指到沒有 dispatch.py 的目錄，啟動失敗", () => {
@@ -114,6 +117,71 @@ describe("main", () => {
     expect(s.addresses.map((a) => a.address)).toEqual(["127.0.0.1", "127.0.0.2"]);
     expect(s.addresses.map((a) => a.address)).not.toContain("0.0.0.0");
     s.close();
+  });
+});
+
+describe("buildReader 的已合併分支存放", () => {
+  const COMPARE = "GET /repos/{owner}/{repo}/compare/{basehead}";
+
+  // 兩條 spec 分支，都已合併。
+  function fakeOctokit() {
+    const routes: string[] = [];
+    const octokit: OctokitLike = {
+      request: async (route) => {
+        routes.push(route);
+        if (route === "GET /repos/{owner}/{repo}") return { data: { default_branch: "main" } };
+        if (route === "GET /repos/{owner}/{repo}/git/trees/{tree_sha}") return { data: { truncated: false, tree: [] } };
+        if (route === COMPARE) return { data: { ahead_by: 0 } };
+        if (route === "POST /graphql") {
+          const nodes = [1, 2].map((n) => ({ name: String(n), target: { oid: `H${n}` } }));
+          const refs = { nodes, pageInfo: { hasNextPage: false, endCursor: null } };
+          return { data: { data: { repository: { defaultBranchRef: { target: { oid: "M1" } }, refs } } } };
+        }
+        throw Object.assign(new Error(`沒有假的 ${route}`), { status: 404 });
+      },
+    };
+    return { octokit, compares: () => routes.filter((r) => r === COMPARE).length, routes };
+  }
+
+  const reader = (source: "github" | "seed", octokit: OctokitLike, mergedStore: MergedStore) =>
+    buildReader({
+      source,
+      seedDir: resolve(import.meta.dirname, "..", "..", "seed"),
+      seedDelayMs: 0,
+      octokit,
+      owner: "o",
+      repo: "r",
+      now: () => 0,
+      mergedStore,
+    }).reader!;
+
+  it("github 模式：第二個 reader 讀回磁碟上的存放，已合併的分支不再 compare", async () => {
+    const file = mergedPath(mkdtempSync(join(tmpdir(), "merged-wiring-")), "o", "r");
+
+    const first = fakeOctokit();
+    await reader("github", first.octokit, createMergedStore({ file, repo: "o/r" })).listSpecFiles();
+    expect(first.compares()).toBe(2);
+
+    const second = fakeOctokit();
+    await reader("github", second.octokit, createMergedStore({ file, repo: "o/r" })).listSpecFiles();
+    expect(second.routes).toContain("POST /graphql");
+    expect(second.compares()).toBe(0);
+  });
+
+  it("seed 模式：給了存放，load 與 save 都沒有被叫", async () => {
+    const called: string[] = [];
+    const store: MergedStore = {
+      load: async () => {
+        called.push("load");
+        return [];
+      },
+      save: async () => {
+        called.push("save");
+      },
+    };
+    const files = await reader("seed", fakeOctokit().octokit, store).listSpecFiles();
+    expect(files.length).toBeGreaterThan(0);
+    expect(called).toEqual([]);
   });
 });
 

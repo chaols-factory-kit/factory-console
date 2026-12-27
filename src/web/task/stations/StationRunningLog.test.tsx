@@ -110,6 +110,14 @@ describe("StationRunningLog", () => {
     expect(box(h).textContent).toContain("這一輪沒有存動作");
   });
 
+  it("只有工人說的話、沒有動作：算有內容", async () => {
+    const said = [{ at_ms: null, text: "先停一下", after_calls: 0 }];
+    const h = await mount(withState({ phase: "loaded", record: { steps: [], said } }));
+    expect(box(h).dataset.logState).toBe("full");
+    await expandCalls(h);
+    expect(box(h).querySelectorAll(".run-said")).toHaveLength(1);
+  });
+
   it("沒存：這一輪沒有存執行紀錄", async () => {
     const h = await mount(withState({ phase: "no-record", reason: "沒有檔案" }));
     expect(box(h).dataset.logState).toBe("no-record");

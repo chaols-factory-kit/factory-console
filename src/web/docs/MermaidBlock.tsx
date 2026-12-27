@@ -10,6 +10,8 @@ type Result = { svg: string } | { error: string };
 export function MermaidBlock({ source }: { source: string }): ReactNode {
   const id = "mmd-" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const [result, setResult] = useState<Result | null>(null);
+  // 圖檔載不出來的那一張 SVG。換主題畫出別的 SVG 就再試一次。
+  const [broken, setBroken] = useState<string | null>(null);
   const scheme = useComputedColorScheme("light");
 
   useEffect(() => {
@@ -23,21 +25,21 @@ export function MermaidBlock({ source }: { source: string }): ReactNode {
     };
   }, [id, source, scheme]);
 
-  if (result !== null && "error" in result) {
+  if (result === null) return <DiagramSkel />;
+  if ("error" in result || result.svg === broken) {
     return (
       <div className="mermaid-failed" role="alert">
-        <p>流程圖畫不出來：{result.error}</p>
+        <p>流程圖畫不出來：{"error" in result ? result.error : "圖檔載不出來"}</p>
         <pre>
           <code>{source}</code>
         </pre>
       </div>
     );
   }
-  if (result === null) return <DiagramSkel />;
   // 畫好了才登記。畫不出來、還在畫的不登記。
   return (
     <ArticleMedia media={{ kind: "diagram", source }}>
-      <DiagramImage svg={result.svg} />
+      <DiagramImage svg={result.svg} onError={() => setBroken(result.svg)} />
     </ArticleMedia>
   );
 }
@@ -60,7 +62,7 @@ function naturalWidth(svg: string): number | null {
 }
 
 // SVG 做成 Blob 網址、用 <img> 顯示。不把 SVG 插進頁面：行內樣式會被 CSP 擋掉，插進頁面也要用 HTML 插入。
-function DiagramImage({ svg }: { svg: string }): ReactNode {
+function DiagramImage({ svg, onError }: { svg: string; onError: () => void }): ReactNode {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     const u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
@@ -73,7 +75,7 @@ function DiagramImage({ svg }: { svg: string }): ReactNode {
     w === null ? undefined : { width: `${w}px`, maxWidth: "100%", minWidth: `${Math.round(w * MIN_SCALE)}px` };
   return (
     <div className="mermaid-diagram" style={{ overflowX: "auto" }}>
-      <img src={url} alt="流程圖" style={style} />
+      <img src={url} alt="流程圖" style={style} onError={onError} />
     </div>
   );
 }

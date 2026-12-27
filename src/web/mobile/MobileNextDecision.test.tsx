@@ -456,6 +456,14 @@ describe("手機首頁的灰卡", () => {
     expect(off.textContent).toContain("已送出");
   });
 
+  it("已送出的與合併佇列還沒定的同時在：兩筆都不算筆數", async () => {
+    const mixed = [list[0]!, { ...list[1]!, queue_check: { status: "pending" } } as Task, list[2]!];
+    const { host } = await mount(<MobileHome tasks={mixed} now="2026-01-10T00:00:00Z" failure={null} specs={[]} />);
+    expect(ownerCount(host)).toBe("2");
+    await send();
+    expect(ownerCount(host)).toBe("1");
+  });
+
   it("成功：清掉", async () => {
     const { host } = await mount(home());
     await send();

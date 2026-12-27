@@ -1,6 +1,7 @@
 import type { SpecFeature, Task } from "../../shared/model.ts";
 import { keyOfStation, stationStates, type StationKey, type StationState } from "../../shared/task-stations.ts";
 import { roundsOf } from "../../shared/rounds.ts";
+import { shipText } from "../../shared/ship.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { stoppedKindName } from "../../shared/stoppedText.ts";
 import { gateStates } from "../specs/ApprovalBar.tsx";
@@ -185,9 +186,12 @@ export function taskSteps(
     }
     if (leftOut(kind, s.key)) continue;
     let status: StepStatus;
+    // 合併過、還沒關的：上線那一步寫上線到哪，不寫待派工、跑了多久、工人失敗。
+    const ship = s.key === "ship" ? shipText(task.place) : null;
     if (s.status === "current") {
       if (task.place?.state === "running") status = "running";
-      else if (workerFailed(task, s.key)) status = "failed";
+      // 等上線是 server 判的：合併前那一輪失敗的紀錄不算。
+      else if (ship === null && workerFailed(task, s.key)) status = "failed";
       else status = "queued";
     } else status = s.status;
     const selectable = clickable(s);
@@ -197,7 +201,8 @@ export function taskSteps(
     if (s.redo) parts.push("退回，重走");
     // 停下來那四種：現在的站照種類名寫，不寫「待派工」（stopped-label-unchanged 需求 2.1）。
     const stopName = stopped !== null && (s.status === "current" || s.status === "waiting") ? stoppedKindName(stopped) : null;
-    if (stopName !== null) parts.push(stopName);
+    if (ship !== null) parts.push(ship);
+    else if (stopName !== null) parts.push(stopName);
     else if (status === "running") {
       const t = elapsed(task.place?.since ?? null, now);
       if (t !== "") parts.push(t);

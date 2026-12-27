@@ -1,6 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { WaitViewContext } from "../task/stations/WaitViewContext.ts";
 import { stationStates } from "../../shared/task-stations.ts";
@@ -24,10 +25,12 @@ import { useReadingToc } from "../task/useReadingToc.ts";
 import { stepOfStation, type Step, type StepKey } from "../task/steps.ts";
 import { SubtaskList } from "../task/SubtaskList.tsx";
 import type { TaskKind } from "../task/taskKind.ts";
-import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
+import { kindText, resolve, useSpecList, type SpecList, type SpecRef } from "./MobileHome.tsx";
+import { MobileStopped } from "./MobileStopped.tsx";
 
 // 手機任務頁的直步驟列（specs/mobile-task-page-subtract 第 2 塊）。
-// 分兩塊：stepper 一塊，被選著那一站的內容一塊（specs/mobile-task-step-tabs 第 1 塊）。只讀：沒有任何會送出的東西。
+// 分兩塊：stepper 一塊，被選著那一站的內容一塊（specs/mobile-task-step-tabs 第 1 塊）。
+// 會送出的只有停下來那一塊的「重新派工」（specs/mobile-stopped-detail），其餘只讀。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
 
 type States = ReturnType<typeof stationStates>;
@@ -42,16 +45,19 @@ export function initialStep(task: Task, steps: Step[], states: States, kind: Tas
 }
 
 // 規格清單：呼叫端給了就用；沒給（App 手機分支進頁不讀）就在這一格掛上時才讀一次。
-function Fetched({ children }: { children: (s: SpecRef[]) => ReactNode }): ReactNode {
-  return children(useSpecRefs());
+function Fetched({ children }: { children: (l: SpecList) => ReactNode }): ReactNode {
+  return children(useSpecList());
 }
 
-function WithSpecs({ given, children }: { given: SpecRef[]; children: (s: SpecRef[]) => ReactNode }): ReactNode {
-  return given.length > 0 ? children(given) : <Fetched>{children}</Fetched>;
+function WithSpecs({ given, children }: { given: SpecRef[]; children: (l: SpecList) => ReactNode }): ReactNode {
+  return given.length > 0 ? children({ phase: "loaded", specs: given }) : <Fetched>{children}</Fetched>;
 }
 
-function SpecLink({ task, specs }: { task: Task; specs: SpecRef[] }): ReactNode {
-  const hit = specs.find((s) => s.issue === task.number);
+// 讀到清單而且沒有這一筆，才能寫沒有規格。
+function SpecLink({ task, list }: { task: Task; list: SpecList }): ReactNode {
+  if (list.phase === "loading") return <p role="status">讀取中</p>;
+  if (list.phase === "failed") return <p role="alert">讀不到規格：{list.reason}</p>;
+  const hit = list.specs.find((s) => s.issue === task.number);
   if (hit === undefined) return <p>這筆任務沒有規格</p>;
   return (
     <a className="m-step-go" href={`#/m/spec/${encodeURIComponent(hit.name)}`}>
@@ -101,6 +107,10 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   const queueCache = useRef<Held | null>(null);
   const detailCache = useRef<HeldDetail | null>(null);
   const waitingKey = states.stations.find((s) => s.status === "waiting")?.key ?? null;
+  // 停下來的說明只在停下來的那一站（等你決定的站，沒有就是現在的站）。分辨站照原本畫；
+  // 由子任務代表的站不畫（specs/mobile-stopped-detail/design.md 6 的四個條件）。
+  const stopped = stoppedKind(task);
+  const stoppedAt = states.stations.find((s) => s.key === (waitingKey ?? states.current) && s.key !== "triage" && !s.byChildren)?.key ?? null;
   // 排隊中的任務在等誰：算一次，各站「待派工」那一步讀（specs/task-queued-step/design.md 6 的 B4）。
   const waitView = useMemo(
     () => (task.state === "open" && task.place?.state === "queued" ? waitingOn(task, relations, tasks) : null),
@@ -140,14 +150,15 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
         );
     }
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
-    else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;
+    else if (station === "spec") body = <WithSpecs given={specs}>{(l) => <SpecLink task={task} list={l} />}</WithSpecs>;
     // 各站元件自己放全文，這裡不再放留言區。
     // 規格關卡要靠規格清單才連得到；其他關卡不用，不多讀。
     const needSpecs = task.line.waiting_items.some((i) => i.kind === "spec-gate");
     return (
       <>
+        {stopped !== null && key === stoppedAt ? <MobileStopped task={task} kind={stopped} stationKey={stoppedAt} now={now} /> : null}
         {body}
-        {gate ? needSpecs ? <WithSpecs given={specs}>{(s) => <GateLink task={task} specs={s} />}</WithSpecs> : <GateLink task={task} specs={specs} /> : null}
+        {gate ? needSpecs ? <WithSpecs given={specs}>{(l) => <GateLink task={task} specs={l.phase === "loaded" ? l.specs : []} />}</WithSpecs> : <GateLink task={task} specs={specs} /> : null}
       </>
     );
   };

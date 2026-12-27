@@ -1,0 +1,85 @@
+/* 證據文章分章（evidence-article-layout 子任務 3）。樣子照 docs/design/evidence-article/article.html。
+   class 重複寫兩次是為了蓋過 .three-col-mid .text 與 .m-shell summary 的排版。 */
+
+/* 「待確認」整章的藍色細框 */
+.ask {
+  border: 1px solid var(--mantine-color-blue-7);
+  border-radius: 6px;
+  padding: 14px 18px;
+  margin: 0 0 1.2em;
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .ask {
+  border-color: var(--mantine-color-blue-4);
+}
+
+.ask.ask > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin: 0 0 0.3em;
+}
+
+div.ask.ask > p {
+  margin-bottom: 0.6em;
+}
+
+.ask.ask > :last-child {
+  margin-bottom: 0;
+}
+
+/* 「驗證紀錄」整章：收合時只露出標題那一行 */
+.record {
+  margin-top: 20px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.record.record > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.record > summary::-webkit-details-marker {
+  display: none;
+}
+
+.record > summary::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 12px;
+  margin-right: 8px;
+  background: currentcolor;
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+}
+
+.record[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.record.record > summary:hover {
+  color: var(--mantine-color-text);
+}
+
+.record.record > summary > :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.record.record > :not(summary) {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--mantine-color-dimmed);
+}
+
+details.record.record > :is(ul, ol) {
+  margin: 0 0 12px;
+  padding-left: 1.3em;
+}
+
+.record.record > :is(ul, ol) > li {
+  margin: 0;
+}

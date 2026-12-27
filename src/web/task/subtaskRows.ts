@@ -2,13 +2,15 @@
 // 規則見 specs/parent-station-subtasks/design.md 6.2。
 
 import type { Task } from "../../shared/model.ts";
+import { shipText } from "../../shared/ship.ts";
 import { splitBlockTitle } from "../../shared/subtask.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 
 export type RowWhere =
   | { kind: "shipped" }
   | { kind: "waiting-prev" }
-  | { kind: "at"; station: string };
+  // ship：合併過、還沒關的子任務上線到哪的字，有就整格寫它。
+  | { kind: "at"; station: string; ship?: string };
 
 export type SubtaskRow =
   | { missing: true; number: number }
@@ -71,7 +73,9 @@ export function subtaskRows(
     // 這個子任務的關係沒讀到（沒有這一筆、或這一筆不是 ok）就不寫等前一塊。
     const mine = relations.relations[n];
     const blocked = mine !== undefined && mine.status === "ok" && mine.blocked_by.some((b) => byNumber.get(b)?.state === "open");
-    if (blocked) {
+    const ship = shipText(task.place);
+    // 已經合併的不等前一項。
+    if (blocked && ship === null) {
       rows.push({ missing: false, number: n, name, block, where: { kind: "waiting-prev" }, status: null, since: null });
       continue;
     }
@@ -81,7 +85,7 @@ export function subtaskRows(
       number: n,
       name,
       block,
-      where: { kind: "at", station },
+      where: ship === null ? { kind: "at", station } : { kind: "at", station, ship },
       status: task.place?.state ?? null,
       since: task.place?.since ?? null,
     });

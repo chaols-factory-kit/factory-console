@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { MantineProvider } from "@mantine/core";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -136,9 +137,143 @@ describe("手機任務頁頂端", () => {
     const host = await render(<MobileTask {...props({ task })} />);
     const t = head(host).querySelector("dl")!.textContent!;
     expect(t).toContain("一般");
-    expect(t).toContain("PR #12");
-    expect(t).toContain("CI success");
+    expect(t).toContain("#12");
+    expect(t).toContain("通過");
     expect(t).not.toContain("還沒有 PR");
+  });
+
+  // specs/pr-row：PR 那一列換成 PR、CI、commit 三列，內容跟電腦右欄一樣。
+  describe("PR、CI、commit 三列", () => {
+    const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, state: "open", ci: "success", head_sha: "abcdef1234567", ...over });
+    const show = async (pulls: unknown[], over: Partial<MobileTaskProps> = {}): Promise<HTMLElement> =>
+      head(await render(<MobileTask {...props({ task: mk(5, { pulls: pulls as never }), ...over })} />)).querySelector<HTMLElement>("dl")!;
+    const cell = (dl: HTMLElement, row: string): HTMLElement | null => dl.querySelector<HTMLElement>(`dd[data-row="${row}"]`);
+    const chips = (dl: HTMLElement, row: string): string[] => [...cell(dl, row)!.querySelectorAll(".chip")].map((c) => c.textContent ?? "");
+    const labels = (dl: HTMLElement): string[] => [...dl.querySelectorAll("dt")].map((d) => d.textContent ?? "");
+
+    it("有 PR：三列在原本 PR 那一列的位置，其他列照舊", async () => {
+      const dl = await show([pr(12)]);
+      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "PR", "CI", "commit", "被擋住"]);
+      for (const row of ["pr", "ci", "sha"]) expect(dl.querySelector(`dt[data-row="${row}"]`)).not.toBeNull();
+      expect(chips(dl, "pr")).toEqual(["#12", "開著"]);
+      expect(chips(dl, "ci")).toEqual(["通過"]);
+      expect(cell(dl, "sha")!.querySelector(".info-sha")!.textContent).toBe("abcdef1");
+    });
+
+    it("#<編號> 開那個 PR、新分頁，是唯一能點的", async () => {
+      const dl = await show([pr(12)]);
+      const a = cell(dl, "pr")!.querySelector<HTMLAnchorElement>("a.m-task-pr-link")!;
+      expect(a.textContent).toBe("#12");
+      expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/pull/12");
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")).toContain("noopener");
+      expect(cell(dl, "pr")!.querySelectorAll("a")).toHaveLength(1);
+      expect(cell(dl, "ci")!.querySelector("a, button")).toBeNull();
+    });
+
+    it("沒有 repo 名稱：#<編號> 照寫但不能點", async () => {
+      const dl = await show([pr(12)], { repo: "" });
+      expect(chips(dl, "pr")).toEqual(["#12", "開著"]);
+      expect(cell(dl, "pr")!.querySelector("a")).toBeNull();
+    });
+
+    it.each([
+      ["open", "開著"],
+      ["merged", "已合併"],
+      ["closed", "已關掉"],
+    ])("PR 狀態 %s 寫 %s", async (state, name) => {
+      expect(chips(await show([pr(12, { state })]), "pr")).toEqual(["#12", name]);
+    });
+
+    it.each([
+      ["success", "通過"],
+      ["failure", "失敗"],
+      ["pending", "跑著"],
+      ["none", "沒有"],
+    ])("CI %s 寫 %s", async (ci, name) => {
+      expect(chips(await show([pr(12, { ci })]), "ci")).toEqual([name]);
+    });
+
+    it("兩個以上的 PR：寫最後一個開著的，沒有開著的寫最後一個", async () => {
+      const open = await show([pr(11), pr(12, { state: "closed" })]);
+      expect(chips(open, "pr")).toEqual(["#11", "開著"]);
+      const none = await show([pr(11, { state: "merged" }), pr(12, { state: "closed" })]);
+      expect(chips(none, "pr")).toEqual(["#12", "已關掉"]);
+    });
+
+    it("沒有 PR：PR 列寫「還沒有 PR」，沒有 CI 與 commit 兩列", async () => {
+      const dl = await show([]);
+      expect(cell(dl, "pr")!.textContent).toBe("還沒有 PR");
+      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "PR", "被擋住"]);
+    });
+
+    it("mobile.css：「看 diff」與 PR 連結高 44px", () => {
+      const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+      for (const selector of [".m-task .pr-line-diff", ".m-task-pr-link"]) {
+        const rule = css.split("}").find((r) => r.split("{")[0]!.trim().endsWith(selector));
+        expect(rule, `mobile.css 沒有 ${selector}`).toBeDefined();
+        expect(rule).toMatch(/min-height:\s*44px/);
+      }
+    });
+  });
+
+  // specs/mobile-task-info Requirement 1：停下來的原因寫在「誰處理」旁邊。
+  describe("誰處理與停下來的原因", () => {
+    const who = async (task: Task): Promise<HTMLElement> => head(await render(<MobileTask {...props({ task })} />)).querySelector<HTMLElement>('dd[data-row="who"]')!;
+    const chips = (dd: HTMLElement): string[] => [...dd.querySelectorAll("span.chip")].map((c) => c.textContent ?? "");
+    const waiting = (code: string): Task => mk(5, { status_labels: ["fac-needs-decision"], waiting_note: { code } as never });
+
+    it.each([
+      ["worker-failed", "工人失敗"],
+      ["worker-stopped", "工人停了"],
+      ["advanced-stuck", "標籤沒變"],
+    ])("%s：多一個寫著%s的標籤，兩個都不能點", async (code, name) => {
+      const dd = await who(waiting(code));
+      expect(chips(dd)).toHaveLength(2);
+      expect(chips(dd)[1]).toBe(name);
+      expect(dd.querySelector("a, button")).toBeNull();
+    });
+
+    it("連續被砍掉：同一套判法", async () => {
+      const task = mk(5, { status_labels: ["fac-needs-decision"] });
+      const body = "<!-- fac-station: dispatch -->\n派工：工人跑到一半被砍掉";
+      task.line = { ...task.line, stations: [{ comments: [{ at: "2026-01-10T09:00:00Z", body }] }] } as unknown as Task["line"];
+      const dd = await who(task);
+      expect(chips(dd)[1]).toBe("連續被砍掉");
+      expect(dd.querySelector("a, button")).toBeNull();
+    });
+
+    it("沒停下來：只有誰處理那一個標籤", async () => {
+      const dd = await who(mk(5));
+      expect(chips(dd)).toHaveLength(1);
+      expect(dd.textContent).toBe(chips(dd)[0]);
+      expect(dd.querySelector("a, button")).toBeNull();
+    });
+  });
+
+  // specs/mobile-task-info Requirement 2：提示放在清單下面。內容與經過見 MobileStuckNote.test.tsx。
+  describe("PR 卡住的提示", () => {
+    const show = async (pulls: unknown[]): Promise<HTMLElement> => head(await render(<MobileTask {...props({ task: mk(5, { pulls: pulls as never }) })} />));
+    const red = (number: number, over: Record<string, unknown> = {}) => ({ number, state: "open", ci: "failure", head_sha: "abcdef1234567", ...over });
+
+    it("放在頂端清單下面，剛打開是收著的，不發請求", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      const h = await show([red(12)]);
+      const note = h.querySelector<HTMLElement>("[data-part='stuck']")!;
+      expect(note.previousElementSibling).toBe(h.querySelector("dl"));
+      expect(note.querySelector("[aria-expanded]")!.getAttribute("aria-expanded")).toBe("false");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("看的是 PR 那一列寫的那一個", async () => {
+      const h = await show([red(11), red(12, { ci: "success" })]);
+      expect(h.querySelector("[data-part='stuck']")).toBeNull();
+    });
+
+    it("沒有 PR 沒有提示", async () => {
+      expect((await show([])).querySelector("[data-part='stuck']")).toBeNull();
+    });
   });
 
   it("等級與類型用跟中欄一樣的標籤元件", async () => {
