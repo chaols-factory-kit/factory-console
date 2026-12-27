@@ -159,7 +159,8 @@
       {"name": "手機任務頁：停下來的原因", "how": "seed 模式，寬 390。`#/m/task/9200` 工人失敗、`#/m/task/9201` 工人停了、`#/m/task/9202` 標籤沒變、`#/m/task/9203` 連續被砍掉；`#/m/task/110` 沒停下來", "from": "specs/mobile-task-info/"},
       {"name": "手機任務頁：PR 卡住的提示", "how": "seed 模式，寬 390。`#/m/task/9190` CI 失敗，經過 8 筆，有很長的原因、沒寫原因、CI 連結；`#/m/task/2381` 派工停手；`#/m/task/9864` 展開寫「還沒進過合併佇列」；`#/m/task/110` 與 `#/m/task/9731` 沒有提示。讀取失敗：網址在 `#` 前面加 `?seed-fail=queue`", "from": "specs/mobile-task-info/"},
       {"name": "手機任務頁：可以點的決定", "how": "seed 模式，寬 390。`#/m/task/2473`：兩筆驗證的決定，先點「內文」那一步再點決定看換站；舊的那一筆在收著的第 1 輪。`#/m/task/9130`：一筆規格的決定。`#/m/task/9731`：沒有決定", "from": "specs/mobile-task-info/"},
-      {"name": "手機完整歷史頁", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381/history`，亮色與暗色各看一次；展開一列、勾「原始資料」各看一次。`#/m/task/999999/history` 是找不到", "from": "specs/mobile-task-history/"}
+      {"name": "手機完整歷史頁", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381/history`，亮色與暗色各看一次；展開一列、勾「原始資料」各看一次。`#/m/task/999999/history` 是找不到", "from": "specs/mobile-task-history/"},
+      {"name": "手機任務頁：完整歷史入口", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381`，捲到最下面；按入口到歷史頁，再按「‹ 回到任務」", "from": "specs/mobile-task-history/"}
     ]
   },
   "seed": {
