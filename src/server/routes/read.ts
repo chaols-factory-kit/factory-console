@@ -169,7 +169,7 @@ export function toTask(
       : undefined;
   // 只算停在驗證關卡的那幾筆：任務開著、狀態標籤只有 fac-evidence。
   const nothing =
-    issue.state === "open" && statusLabels.length === 1 && statusLabels[0] === "fac-evidence" && nothingToSee(matched, line.account);
+    issue.state === "open" && statusLabels.length === 1 && statusLabels[0] === "fac-evidence" && nothingToSee(matched, line.account, issue.body);
   return {
     number: issue.number,
     title: issue.title,
