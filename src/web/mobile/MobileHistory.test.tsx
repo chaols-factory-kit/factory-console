@@ -247,6 +247,15 @@ describe("手機歷史頁的樣式", () => {
   });
 });
 
+describe("手機歷史頁：預覽情境", () => {
+  it("contract.json 是合法 JSON，有「手機完整歷史頁」，三個欄位都不空", () => {
+    const contract = JSON.parse(readFileSync(resolve(__dirname, "../../../.factory/contract.json"), "utf8")) as { preview: { scenarios: { name: string; how: string; from: string }[] } };
+    const scenario = contract.preview.scenarios.find((s) => s.name === "手機完整歷史頁");
+    expect(scenario?.how).toContain("#/m/task/2381/history");
+    expect(scenario?.from).toBe("specs/mobile-task-history/");
+  });
+});
+
 describe("手機歷史頁：進得去、回得去", () => {
   it("有「‹ 回到任務」連到任務頁、標題「完整歷史」，不畫任務頁", async () => {
     const { host } = await open("#/m/task/12/history");
@@ -267,6 +276,16 @@ describe("手機歷史頁：進得去、回得去", () => {
   it("掛上時把視窗捲回最上面", async () => {
     await open("#/m/task/12/history");
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+});
+
+describe("手機歷史頁：scrollTo 有回傳值的瀏覽器", () => {
+  it("回任務頁不會整頁壞掉", async () => {
+    // 新版 Chromium 的 scrollTo 回傳 Promise。effect 把它交出去的話，卸載時 React 會拿它當清除函式呼叫。
+    window.scrollTo = vi.fn(() => Promise.resolve()) as unknown as typeof window.scrollTo;
+    const { host, go } = await open("#/m/task/12/history");
+    await go("#/m/task/12");
+    expect(host.querySelector("[data-part='task-head']")).not.toBeNull();
   });
 });
 
