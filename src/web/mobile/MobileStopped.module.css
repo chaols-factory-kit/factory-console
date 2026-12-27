@@ -1,0 +1,10 @@
+/* 手機停下來的說明。字的樣式沿用 decide.module.css，這裡只管手機多要的折行與可按高度。 */
+.stopped {
+  min-width: 0;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+
+.stopped [data-part="stopped-output"] button {
+  min-height: 44px;
+}

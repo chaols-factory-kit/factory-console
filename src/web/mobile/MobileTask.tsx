@@ -21,7 +21,8 @@ import { MobileTaskHead } from "./MobileTaskHead.tsx";
 import { MobileTaskLists } from "./MobileTaskLists.tsx";
 import { useDecisionJump } from "./useDecisionJump.ts";
 
-// 手機任務頁（specs/mobile-task-page）。只讀：沒有任何會送出的東西，button 只換畫面上看哪裡、與失敗時的重試。
+// 手機任務頁（specs/mobile-task-page）。會送出的只有停下來那一塊的「重新派工」（specs/mobile-stopped-detail）；
+// 其餘的 button 只換畫面上看哪裡、與失敗時的重試。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
 
 export interface MobileTaskProps {
