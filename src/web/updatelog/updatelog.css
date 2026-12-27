@@ -520,7 +520,6 @@ button.ul-thumb:hover {
   inset: 0;
   z-index: 1000;
   display: grid;
-  grid-template: 56px minmax(0, 1fr) / minmax(0, 1fr) 260px;
   background: #101113;
   color: #e9ecef;
 }
@@ -556,10 +555,7 @@ button.ul-thumb:hover {
   min-width: 0;
   min-height: 0;
 }
-/* 只有一項（hideSingle）：不畫切換鈕與側欄，格線也不留它們的位置 */
-.ul-lb.one {
-  grid-template: 56px minmax(0, 1fr) / minmax(0, 1fr);
-}
+/* 只有一項（hideSingle）：不畫切換鈕，格線也不留它們的位置 */
 .ul-st.one {
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
 }
@@ -605,49 +601,8 @@ button.ul-thumb:hover {
   grid-column: 1 / -1;
   min-width: 0;
 }
-.ul-cap {
-  text-align: center;
-  margin: 0;
-  padding: 2px 16px 4px;
-  color: #ced4da;
-}
-.ul-side {
-  border-left: 1px solid #2c2e33;
-  overflow: auto;
-  padding: 12px;
-}
-.ul-sb {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  padding: 5px;
-  border-radius: 8px;
-  font-size: 12px;
-  color: #ced4da;
-}
-.ul-sb .ul-thumb {
-  width: 84px;
-  height: 52px;
-  border-color: #3a3c42;
-}
-.ul-sb:hover {
-  background: #1d1e22;
-}
-.ul-sb[aria-current="true"] {
-  background: #3a2f5e;
-  color: #fff;
-}
-.ul-sb > span:last-child {
-  overflow-wrap: anywhere;
-}
-/* 手機的燈箱：側欄變成底下一條橫向的縮圖列（在自己裡面捲，頁面不捲）；箭頭變窄。 */
+/* 手機的燈箱：箭頭的欄位拿掉，圖與影片撐滿寬。 */
 @media (max-width: 640px) {
-  .ul-lb {
-    grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
-  }
   .ul-st {
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   }
@@ -659,27 +614,6 @@ button.ul-thumb:hover {
     width: 100%;
     height: auto;
     max-height: 100%;
-  }
-  .ul-side {
-    position: relative;
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-left: 0;
-    border-top: 1px solid #2c2e33;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-  }
-  .ul-sb {
-    flex: none;
-    width: 96px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ul-sb .ul-thumb {
-    width: 84px;
-  }
-  .ul-sb > span:last-child {
-    display: none;
   }
 }
 
@@ -805,38 +739,4 @@ button.ul-thumb:hover {
 }
 .ul-mk > .ul-mk-n {
   position: absolute;
-}
-/* 電腦版：縮圖移到畫面下方一列，右邊是列表。只在 annotate 開的燈箱。 */
-@media (min-width: 641px) {
-  .ul-lb.an {
-    grid-template: 56px minmax(0, 1fr) auto / minmax(0, 1fr) auto;
-  }
-  .ul-lb.an > .ul-st {
-    grid-column: 1;
-  }
-  .ul-lb.an > .ul-side {
-    grid-column: 1;
-    grid-row: 3;
-    display: flex;
-    gap: 8px;
-    border-left: 0;
-    border-top: 1px solid #2c2e33;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  .ul-lb.an > .ul-sb {
-    flex: none;
-  }
-  .ul-lb.an > .ul-side .ul-sb {
-    flex: none;
-    width: 160px;
-  }
-  .ul-lb.an > .ul-mside {
-    grid-column: 2;
-    grid-row: 2 / 4;
-    width: 280px;
-    overflow: auto;
-    padding: 12px;
-    border-left: 1px solid #2c2e33;
-  }
 }

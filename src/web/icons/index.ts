@@ -36,6 +36,8 @@ import {
   IconHelpCircle,
   IconHourglass,
   IconInfoCircle,
+  IconLayoutBottombarCollapse,
+  IconLayoutBottombarExpand,
   IconLayoutDashboard,
   IconLinkOff,
   IconList,
@@ -172,6 +174,10 @@ export const ZoomOut = IconZoomOut;
 export const ZoomIn = IconZoomIn;
 export const ZoomReset = IconZoomReset;
 export const AddMark = IconMessagePlus;
+export const StripCollapse = IconLayoutBottombarCollapse;
+export const StripExpand = IconLayoutBottombarExpand;
+// 錄影縮圖右下角的播放記號。
+export const PlayMark = IconPlayerPlayFilled;
 
 export const Expanded =IconChevronDown;
 export const Collapsed = IconChevronRight;

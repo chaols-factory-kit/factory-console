@@ -1,23 +1,24 @@
-import { Slider, UnstyledButton } from "@mantine/core";
+import { Slider } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { createPortal } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
-import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, thumbScrollLeft, type TapPoint } from "./lightbox-gesture.ts";
+import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, type TapPoint } from "./lightbox-gesture.ts";
 import { clampRect, type Rect, type Size, toNatural } from "../media-annotate/geometry.ts";
 import { createLongPress } from "../media-annotate/gesture.ts";
 import { MarkCard } from "../media-annotate/MarkCard.tsx";
 import { MarkLayer } from "../media-annotate/MarkLayer.tsx";
 import { MarkList } from "../media-annotate/MarkList.tsx";
 import { Timeline } from "../media-annotate/Timeline.tsx";
+import { useMarkCounts } from "../media-annotate/useMarkCounts.ts";
 import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
 import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
-import { AddMark, Close, MediaPause, MediaPlay, Next, Previous, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
+import { AddMark, Close, MediaPause, MediaPlay, Next, Previous, StripCollapse, StripExpand, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useIsMobile } from "../useIsMobile.ts";
+import { Filmstrip, mmss, type Lengths } from "./Filmstrip.tsx";
 import { LbButton } from "./LbButton.tsx";
 import css from "./Lightbox.module.css";
 import { lightboxSrc, type LightboxItem } from "./model.ts";
-import { Thumb } from "./Thumbs.tsx";
 import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
 
 export const ZOOM_MIN = 1;
@@ -28,11 +29,6 @@ export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 // 雙指縮放：兩指的距離從 d0 變 d1，倍率照比例；起始距離是 0 就不動。
 export const pinchZoom = (startZoom: number, d0: number, d1: number): number => (d0 <= 0 ? startZoom : clampZoom(startZoom * (d1 / d0)));
-
-const mmss =(s: number): string => {
-  const t = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-};
 
 // 影片的播放列放在會縮放的容器外面，在畫面下方那一列，不跟著縮放。
 function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
@@ -88,7 +84,7 @@ function VideoBar({ video }: { video: HTMLVideoElement | null }): ReactNode {
 // 窄螢幕的斷點，跟 updatelog.css 的 @media 同一個數字。
 const matchNarrow = (): MediaQueryList | null => (typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 640px)") : null);
 
-// 燈箱：從點的那一張開始，前後切換，側欄跳轉，圖與影片都能縮放拖曳。
+// 燈箱：從點的那一張開始，前後切換，最下面的縮圖列跳轉，圖與影片都能縮放拖曳。
 // 關閉（Esc、點外面、關閉鈕）之後焦點回到點開它的那個縮圖，列表不動。
 export function Lightbox({
   items,
@@ -106,7 +102,7 @@ export function Lightbox({
   onClose: () => void;
   /** 選填：傳了才開證據標註（驗證關卡等廠主決定時）。沒傳，輸出與行為都不變。 */
   annotate?: { task: number };
-  /** 選填：為真而且只有一項時，不畫上一張、下一張、側欄、頁碼。預設假。 */
+  /** 選填：為真而且只有一項時，不畫上一張、下一張、頁碼。預設假。只有一項時一律沒有縮圖列。 */
   hideSingle?: boolean;
 }): ReactNode {
   const [index, setIndex] = useState(Math.min(Math.max(0, start), Math.max(0, items.length - 1)));
@@ -200,7 +196,11 @@ export function Lightbox({
   const start0 = useRef<{ x: number; y: number; multi: boolean } | null>(null);
   const lastTap = useRef<TapPoint | null>(null);
   const closeTimer = useRef<number | null>(null);
-  const sideRef = useRef<HTMLElement | null>(null);
+  // 縮圖列：收起只記在這一次打開的光箱；錄影長度讀一次就記著。
+  const [stripOpen, setStripOpen] = useState(true);
+  const [lengths, setLengths] = useState<Lengths>({});
+  const onLength = useCallback((i: number, seconds: number | null): void => setLengths((l) => ({ ...l, [i]: seconds })), []);
+  const counts = useMarkCounts(annotate?.task ?? null, items);
 
   useEffect(() => {
     const m = matchNarrow();
@@ -217,15 +217,6 @@ export function Lightbox({
     },
     [],
   );
-
-  // 換張時縮圖列捲到現在那一張（只在窄螢幕）。
-  useEffect(() => {
-    const side = sideRef.current;
-    if (!narrow || side === null) return;
-    const item = side.querySelector<HTMLElement>(`[data-index="${index}"]`);
-    if (item === null) return;
-    side.scrollLeft = thumbScrollLeft({ itemLeft: item.offsetLeft, itemWidth: item.offsetWidth, viewWidth: side.clientWidth, current: side.scrollLeft });
-  }, [index, narrow]);
 
   const go = (i: number): void => {
     setIndex(Math.min(Math.max(0, i), items.length - 1));
@@ -358,6 +349,10 @@ export function Lightbox({
   };
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
   const vidOn = an && isVideo && !bad;
+  const addOn = an && !mobile && imgSize !== null;
+  // 只有一張時縮圖列與開關都沒有；開關只有電腦版有，手機一律顯示。
+  const hasStrip = items.length > 1;
+  const toggleOn = hasStrip && !narrow;
   const list = (
     <MarkList
       marks={vmarks}
@@ -375,7 +370,7 @@ export function Lightbox({
   // 掛到 body：手機版分頁在會位移的橫帶裡，fixed 會跟著橫帶偏出畫面。
   return createPortal(
     <div
-      className={`ul-lb${annotate !== undefined ? " an" : ""}${single ? " one" : ""}`}
+      className={`ul-lb ${css.layout}${annotate !== undefined ? " an" : ""}${single ? " one" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={`證據：${title}`}
@@ -488,9 +483,6 @@ export function Lightbox({
           )}
         </div>
         {narrow || single ? null : <LbButton icon={Next} label="下一張" side="right" disabled={index === items.length - 1} onClick={() => go(index + 1)} />}
-        <div className="ul-foot">
-          <p className="ul-cap">{e.name}</p>
-        </div>
         <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
           {e.kind === "video" && !bad ? <VideoBar video={video} /> : null}
           <div className={css.tools}>
@@ -501,24 +493,23 @@ export function Lightbox({
             </span>
             <LbButton icon={ZoomIn} label="放大" onClick={() => setZ(zoom * 1.5)} />
             {zoom > ZOOM_MIN ? <LbButton icon={ZoomReset} label="還原大小" onClick={() => setZ(1)} /> : null}
-            {an && !mobile && imgSize !== null ? (
-              <>
-                <span className={css.sep} data-lb="sep" aria-hidden="true" />
-                <LbButton
-                  icon={AddMark}
-                  label="加標註"
-                  onClick={() => {
-                    let t: { start: number; end: number } | null = null;
-                    if (isVideo) {
-                      if (video === null) return;
-                      video.pause();
-                      t = { start: video.currentTime, end: video.currentTime };
-                    }
-                    marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize, t);
-                  }}
-                />
-              </>
+            {addOn || toggleOn ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
+            {addOn ? (
+              <LbButton
+                icon={AddMark}
+                label="加標註"
+                onClick={() => {
+                  let t: { start: number; end: number } | null = null;
+                  if (isVideo) {
+                    if (video === null) return;
+                    video.pause();
+                    t = { start: video.currentTime, end: video.currentTime };
+                  }
+                  marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize, t);
+                }}
+              />
             ) : null}
+            {toggleOn ? <LbButton icon={stripOpen ? StripCollapse : StripExpand} label={stripOpen ? "收起縮圖列" : "展開縮圖列"} onClick={() => setStripOpen((o) => !o)} /> : null}
           </div>
         </div>
         {vidOn ? (
@@ -543,20 +534,9 @@ export function Lightbox({
           </div>
         ) : null}
       </div>
-      {single ? null : (
-        <aside className="ul-side" aria-label="全部證據" ref={sideRef}>
-          {items.map((it, i) => (
-            <UnstyledButton key={i} type="button" className="ul-sb" aria-current={i === index} data-index={i} onClick={() => go(i)}>
-              <span className="ul-thumb">
-                {it.kind === "diagram" ? <img src={it.src} loading="lazy" alt="" /> : <Thumb e={it} label={it.name} />}
-              </span>
-              <span>{it.name}</span>
-            </UnstyledButton>
-          ))}
-        </aside>
-      )}
+      {hasStrip && (narrow || stripOpen) ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
       {vidOn && !narrow && vmarks.length > 0 ? (
-        <aside className="ul-mside" aria-label="標註列表">
+        <aside className={`ul-mside ${css.marks}`} aria-label="標註列表">
           {list}
         </aside>
       ) : null}

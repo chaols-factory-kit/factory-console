@@ -576,7 +576,7 @@ describe("燈箱", () => {
     expect(transformOf()).toMatch(/^translate\(0px/);
   });
 
-  it("從點的那一張開始；按鈕與左右鍵切換；側欄點了跳過去", async () => {
+  it("從點的那一張開始；按鈕與左右鍵切換；縮圖列點了跳過去", async () => {
     await open(1);
     expect(counter()).toBe("2 / 3");
     expect(dlg()!.querySelector(".ul-view img")!.getAttribute("src")).toBe("/api/pulls/7/evidence/abc1234/shots/b.png");
@@ -587,7 +587,7 @@ describe("燈箱", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
     });
     expect(counter()).toBe("2 / 3");
-    await click(dlg()!.querySelectorAll(".ul-sb")[2]);
+    await click(dlg()!.querySelectorAll('[data-lb="strip"] button')[2]);
     expect(counter()).toBe("3 / 3");
     expect(dlg()!.querySelector<HTMLButtonElement>('[aria-label="下一張"]')!.disabled).toBe(true);
   });

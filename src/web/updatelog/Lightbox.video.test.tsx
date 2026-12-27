@@ -116,7 +116,7 @@ describe("沒傳 annotate", () => {
   it("版面不變：沒有時間軸、列表，外框沒有 an", async () => {
     await mount(false);
     expect(q(".ul-tl, .ul-mlist, .ul-mside")).toBeNull();
-    expect(dlg().className).toBe("ul-lb");
+    expect(dlg().classList.contains("an")).toBe(false);
   });
 });
 
