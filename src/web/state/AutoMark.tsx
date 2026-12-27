@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { compareWaiting, taskHandling, type Handling, type HandlingCtx } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
+import { shipText } from "../../shared/ship.ts";
 import { waitingLine, waitingTitle } from "../../shared/waitingLine.ts";
 import type { Sent } from "../actions/sentDecision.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -15,6 +16,13 @@ export const HANDLING_NAME: Record<Handling, string> = {
   parked: "待開工",
   auto: "自動",
 };
+
+// 任務頁「誰處理」那一格寫哪一種。合併過、等上線或上線中的沒有東西要廠主做，寫自動。
+// 只用在這一格：它們不在待決定裡，分段、筆數、通知不看這一個。
+export function shownHandling(task: Task, handling: Handling): Handling {
+  const ship = task.place?.ship;
+  return ship === "waiting" || ship === "running" ? "auto" : handling;
+}
 
 // 桌面通知標題的標記：通知沒有待決定的脈絡，照舊寫全。
 export const NOTIFY_AUTO_NAME = "自動決定";
@@ -56,8 +64,11 @@ export function noteText(task: Task, handling: Handling = "owner"): NoteText {
   const gate = first?.cell !== undefined ? (CELL_NAME[first.cell] ?? box) : box;
   const labels = task.status_labels;
   const anomaly = anomalyNote((task.line?.waiting ?? [])[0] ?? "");
+  // 合併過、還沒關的：沒有東西要合併或退回，寫上線到哪。
+  const ship = shipText(task.place);
   let what: string;
-  if (task.dispatch_stopped !== undefined && !task.dispatch_stopped.merged_at) what = task.dispatch_stopped.reason ?? "派工停手，等你";
+  if (ship !== null) what = ship;
+  else if (task.dispatch_stopped !== undefined && !task.dispatch_stopped.merged_at) what = task.dispatch_stopped.reason ?? "派工停手，等你";
   else if (labels.includes("fac-needs-info")) what = "回答分辨站的提問";
   else if (labels.includes("fac-needs-decision")) what = "決定要做還是不做";
   else if (labels.includes("fac-wont-do")) what = "確認不做，關掉任務";
@@ -66,7 +77,7 @@ export function noteText(task: Task, handling: Handling = "owner"): NoteText {
   else if (labels.includes("fac-review-flagged")) what = "看風險說明，決定要不要往下走";
   else if (anomaly !== undefined) what = anomaly;
   else what = box === "" ? "要你處理" : `在${box}等你`;
-  return { what, gate: gate === "" ? "關卡" : gate, reason: waitingLine(task, handling), title: waitingTitle(task, handling) };
+  return { what, gate: gate === "" ? "關卡" : gate, reason: waitingLine(task, handling) ?? ship, title: waitingTitle(task, handling) };
 }
 
 export function HandlingNote({

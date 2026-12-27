@@ -87,8 +87,8 @@ function stepSpec(
               )}
               {round.evidence === null ? (
                 <Empty task={task} />
-              ) : newest ? (
-                // 最後一輪的證據全文可標註；以前的輪次只讀
+              ) : newest && task.place?.ship === undefined ? (
+                // 最後一輪的證據全文可標註；以前的輪次、PR 已經合併的只讀
                 <AnnotatableText
                   doc={verifyDoc(pull.number)}
                   markdown={round.evidence.body}

@@ -9,7 +9,7 @@ import { KindTag } from "../task/tags/KindTag.tsx";
 import { SeverityTag } from "../task/tags/SeverityTag.tsx";
 import { kindTag } from "../task/tags/tagTable.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
-import { HANDLING_NAME } from "../state/AutoMark.tsx";
+import { HANDLING_NAME, shownHandling } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
@@ -130,7 +130,7 @@ export function MobileTaskHead({
   moved: StationKey | null;
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
-  const handling = taskHandling(task, ctx);
+  const handling = shownHandling(task, taskHandling(task, ctx));
   // 規格關卡要對規格清單；頁面沒給清單（手機分支進頁不讀）就在這一格掛上時才讀一次。
   const needsSpecs = specs.length === 0 && task.line.waiting_items.some((i) => i.kind === "spec-gate");
   return (

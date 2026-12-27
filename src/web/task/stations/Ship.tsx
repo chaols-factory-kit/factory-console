@@ -43,13 +43,13 @@ function stepSpec(
   view: BlockView | null,
   step: ShipStep,
 ): StepSpec {
-  const base = { key: step.key, title: step.title, state: step.state, time: step.time };
+  const base = { key: step.key, title: step.label ?? step.title, state: step.state, time: step.time };
   switch (step.title) {
     case "合併佇列":
       return { ...base, icon: <Icon of={BoxIcon.上線} size={16} />, children: <QueueTrail state={trail} /> };
     case "待派工": {
       const line = waitLine(task, view);
-      return { ...base, title: line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
+      return { ...base, title: step.label ?? line.title, icon: <Icon of={StateDispatchWait} size={16} />, children: <WaitBody line={line} /> };
     }
     case "執行紀錄": {
       const icon = <Icon of={StateRunning} size={16} />;

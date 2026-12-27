@@ -444,8 +444,10 @@ describe("首頁是一張產線圖（seed 模式）", () => {
         expect(a.querySelector("[data-title]"), c.box).not.toBeNull();
         expect(a.querySelector(".state-text"), c.box).toBeNull();
         const icon = a.querySelector(".state-icon");
-        expect(icon?.getAttribute("aria-label"), c.box).toMatch(/進行中|待決定|待派工/);
-        expect(icon?.getAttribute("title"), c.box).toMatch(/進行中|待決定|待派工/);
+        // 合併過的任務在上線框，圖示的字是上線到哪（specs/merged-awaiting-ship/）。
+        const word = c.box === "上線" ? /進行中|待決定|待派工|等上線|上線中|上線沒成功，看留言/ : /進行中|待決定|待派工/;
+        expect(icon?.getAttribute("aria-label"), c.box).toMatch(word);
+        expect(icon?.getAttribute("title"), c.box).toMatch(word);
       }
     }
     expect(seen).toBeGreaterThan(0);
