@@ -9,6 +9,9 @@ import type { MediaAnnotation } from "../article-annotate/types.ts";
 import { clampRect, type Rect, type Size } from "./geometry.ts";
 
 export type Card =
+  /** 虛線紅框：先把框調好，還沒有輸入框 */
+  | { mode: "draft"; rect: Rect; size: Size; t: { start: number; end: number } | null }
+  /** 輸入框開著：框定了，寫字中 */
   | { mode: "new"; rect: Rect; size: Size; note: string; t: { start: number; end: number } | null }
   /** 打開已經加上的那一則：就是可以改的 */
   | { mode: "view"; id: string };
@@ -19,12 +22,18 @@ export interface UseMediaMarks {
   card: Card | null;
   /** 新增寫到一半：這時候 Esc 與「關閉」不關燈箱。改已經加上的字打了就存，不算 */
   composing: boolean;
-  /** 開一個新框的輸入卡。框會被夾在原圖內 */
-  begin: (rect: Rect, size: Size, t?: { start: number; end: number } | null) => void;
+  /** 出虛線框。框會被夾在原圖內、不小於 min。寫字中不做事 */
+  begin: (rect: Rect, size: Size, t?: { start: number; end: number } | null, min?: Size) => void;
+  /** 虛線框定了，開輸入框 */
+  write: () => void;
   /** 已經加上的那一則：只改時間的結尾，寫草稿 */
   setSpan: (id: string, end: number) => void;
-  /** 長按再拖：換掉還沒加上的那個框，不寫草稿 */
-  reshape: (rect: Rect) => void;
+  /** 移動、改大小、重畫虛線框，不寫草稿 */
+  reshape: (rect: Rect, min?: Size) => void;
+  /** 虛線框的時刻跟著影片走；寫字之後就固定了 */
+  retime: (at: number) => void;
+  /** 丟掉虛線框。輸入框開著或打開某一則時不做事 */
+  dropDraft: () => void;
   setNote: (note: string) => void;
   /** 「加上」 */
   commit: () => void;
@@ -64,10 +73,13 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     return () => setWriting(key, false);
   }, [key, hasText]);
 
+  // 寫到一半的字不被蓋掉：輸入框開著時 begin 與 open 都不做事
   const begin = useCallback(
-    (rect: Rect, size: Size, t: { start: number; end: number } | null = null) => setCard({ mode: "new", rect: clampRect(rect, size), size, note: "", t }),
+    (rect: Rect, size: Size, t: { start: number; end: number } | null = null, min?: Size) =>
+      setCard((c) => (c?.mode === "new" ? c : { mode: "draft", rect: clampRect(rect, size, min), size, t })),
     [],
   );
+  const write = useCallback(() => setCard((c) => (c?.mode === "draft" ? { ...c, mode: "new", note: "" } : c)), []);
   const setSpan = useCallback(
     (id: string, end: number) => {
       const list = readDraft(key);
@@ -80,13 +92,16 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     },
     [key],
   );
-  const reshape = useCallback((rect: Rect) => setCard((c) => (c !== null && c.mode === "new" ? { ...c, rect: clampRect(rect, c.size) } : c)), []);
+  const reshape = useCallback((rect: Rect, min?: Size) => setCard((c) => (c?.mode === "draft" ? { ...c, rect: clampRect(rect, c.size, min) } : c)), []);
+  const retime = useCallback((at: number) => setCard((c) => (c?.mode === "draft" && c.t !== null && c.t.start !== at ? { ...c, t: { start: at, end: at } } : c)), []);
+  const dropDraft = useCallback(() => setCard((c) => (c?.mode === "draft" ? null : c)), []);
   const setNote = useCallback((note: string) => setCard((c) => (c?.mode === "new" ? { ...c, note } : c)), []);
   const cancel = useCallback(() => setCard(null), []);
-  const open = useCallback((id: string) => setCard({ mode: "view", id }), []);
+  const open = useCallback((id: string) => setCard((c) => (c?.mode === "new" ? c : { mode: "view", id })), []);
 
   const commit = useCallback(() => {
-    if (card === null || card.mode !== "new") return;
+    // 空的不加
+    if (card === null || card.mode !== "new" || card.note.trim() === "") return;
     const a: MediaAnnotation = {
       kind: "media",
       id: newId(),
@@ -134,5 +149,5 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     [key],
   );
 
-  return { marks, card, composing, begin, setSpan, reshape, setNote, commit, cancel, open, editNote, remove, setRect };
+  return { marks, card, composing, begin, write, setSpan, reshape, retime, dropDraft, setNote, commit, cancel, open, editNote, remove, setRect };
 }

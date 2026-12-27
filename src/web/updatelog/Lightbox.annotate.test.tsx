@@ -91,6 +91,19 @@ async function longPress(x: number, y: number): Promise<void> {
   await ptr(view(), "pointerdown", 1, x, y);
   await wait(LONG_PRESS_MS);
 }
+const draft = (): HTMLElement | null => dlg().querySelector<HTMLElement>('[data-mark="new"]');
+// 虛線框調好之後，雙擊框內開輸入框
+const write = async (): Promise<void> => {
+  await act(async () => {
+    draft()!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  });
+};
+// 長按出框、放手、開輸入框
+async function box(x: number, y: number): Promise<void> {
+  await longPress(x, y);
+  await ptr(view(), "pointerup", 1, x, y);
+  await write();
+}
 const type = async (s: string): Promise<void> => {
   const ta = dlg().querySelector<HTMLTextAreaElement>("textarea")!;
   await act(async () => {
@@ -116,12 +129,12 @@ describe("沒傳 annotate", () => {
 });
 
 describe("長按出框", () => {
-  it("滿 500 毫秒出框並開輸入框，倍率不變", async () => {
+  it("滿 500 毫秒出虛線框，不開輸入框，倍率不變", async () => {
     await mount(lb(true));
     await loaded();
     await longPress(300, 200);
     expect(dlg().querySelector('[data-mark="new"]')).not.toBeNull();
-    expect(dlg().querySelector("textarea")).not.toBeNull();
+    expect(dlg().querySelector("textarea")).toBeNull();
     expect(dlg().querySelector('[data-lb="zoom"]')!.textContent).toBe("100%");
     // 加上之前沒有草稿
     expect(localStorage.getItem(KEY)).toBeNull();
@@ -134,7 +147,7 @@ describe("長按出框", () => {
     await wait(LONG_PRESS_MS - 50);
     await ptr(view(), "pointerup", 1, 300, 200);
     await wait(1000);
-    expect(dlg().querySelector("textarea")).toBeNull();
+    expect(draft()).toBeNull();
   });
 
   it("移動超過 10 像素不出框", async () => {
@@ -143,7 +156,7 @@ describe("長按出框", () => {
     await ptr(view(), "pointerdown", 1, 300, 200);
     await ptr(view(), "pointermove", 1, 315, 200);
     await wait(LONG_PRESS_MS);
-    expect(dlg().querySelector("textarea")).toBeNull();
+    expect(draft()).toBeNull();
   });
 
   it("兩指不出框", async () => {
@@ -152,7 +165,7 @@ describe("長按出框", () => {
     await ptr(view(), "pointerdown", 1, 300, 200);
     await ptr(view(), "pointerdown", 2, 400, 250);
     await wait(LONG_PRESS_MS);
-    expect(dlg().querySelector("textarea")).toBeNull();
+    expect(draft()).toBeNull();
   });
 
   it("長按再拖直接畫框，框的範圍用原圖像素", async () => {
@@ -161,6 +174,7 @@ describe("長按出框", () => {
     await longPress(200, 150);
     await ptr(view(), "pointermove", 1, 300, 200);
     await ptr(view(), "pointerup", 1, 300, 200);
+    await write();
     await type("這裡不對");
     await act(async () => btn("加上")!.click());
     const [a] = readDraft(KEY);
@@ -172,7 +186,7 @@ describe("長按出框", () => {
   it("換張之後沒有新標註，沒寫完的框也收掉", async () => {
     await mount(lb(true));
     await loaded();
-    await longPress(300, 200);
+    await box(300, 200);
     expect(dlg().querySelector("textarea")).not.toBeNull();
     await act(async () => btn("下一張")!.click());
     expect(dlg().querySelector("textarea")).toBeNull();
@@ -192,7 +206,7 @@ describe("長按出框", () => {
 
 describe("加上、修改、刪掉", () => {
   async function addOne(): Promise<void> {
-    await longPress(300, 200);
+    await box(300, 200);
     await type("原本的字");
     await act(async () => btn("加上")!.click());
   }
@@ -202,7 +216,7 @@ describe("加上、修改、刪掉", () => {
     const remove = vi.spyOn(Storage.prototype, "removeItem");
     await mount(lb(true));
     await loaded();
-    await longPress(300, 200);
+    await box(300, 200);
     await type("原本的字");
     expect(set).not.toHaveBeenCalled();
     await act(async () => btn("加上")!.click());
@@ -251,9 +265,8 @@ describe("加上、修改、刪掉", () => {
     await ptr(mark, "pointerdown", 1, 300, 200);
     await wait(LONG_PRESS_MS);
     await ptr(mark, "pointerup", 1, 300, 200);
-    expect(dlg().querySelector('[data-mark="new"]')).not.toBeNull();
-    expect(dlg().querySelector("textarea")).not.toBeNull();
-    expect(dlg().querySelector("[data-mcard-note]")).toBeNull();
+    expect(draft()).not.toBeNull();
+    expect(dlg().querySelector("textarea")).toBeNull();
   });
 });
 
@@ -262,7 +275,7 @@ describe("寫到一半", () => {
     const onClose = vi.fn();
     await mount(lb(true, onClose));
     await loaded();
-    await longPress(300, 200);
+    await box(300, 200);
     await key("Escape");
     await act(async () => btn("關閉")!.click());
     expect(onClose).not.toHaveBeenCalled();
@@ -294,7 +307,7 @@ describe("請求預算", () => {
     vi.stubGlobal("fetch", f);
     await mount(lb(true));
     await loaded();
-    await longPress(300, 200);
+    await box(300, 200);
     await type("字");
     await act(async () => btn("加上")!.click());
     await longPress(200, 150);

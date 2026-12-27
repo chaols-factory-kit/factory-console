@@ -86,6 +86,36 @@ describe("useMediaMarks：打開直接改字", () => {
     expect(m().composing).toBe(false);
     expect(anyWriting([KEY])).toBe(false);
     await act(async () => m().begin({ x: 0, y: 0, w: 10, h: 10 }, { w: 1000, h: 500 }));
+    // 虛線框還不算寫到一半
+    expect(m().composing).toBe(false);
+    await act(async () => m().write());
     expect(m().composing).toBe(true);
+  });
+
+  it("虛線框不寫草稿；寫字中 begin、open、reshape、dropDraft 都不做事", async () => {
+    writeDraft(KEY, [OLD]);
+    const m = await probe();
+    const set = vi.spyOn(Storage.prototype, "setItem");
+    const size = { w: 1000, h: 500 };
+    await act(async () => m().begin({ x: 0, y: 0, w: 10, h: 10 }, size, { start: 3, end: 3 }, { w: 48, h: 48 }));
+    expect(m().card).toEqual({ mode: "draft", rect: { x: 0, y: 0, w: 48, h: 48 }, size, t: { start: 3, end: 3 } });
+    await act(async () => m().retime(9));
+    await act(async () => m().write());
+    const writing = { mode: "new", rect: { x: 0, y: 0, w: 48, h: 48 }, size, t: { start: 9, end: 9 }, note: "" };
+    expect(m().card).toEqual(writing);
+    await act(async () => {
+      m().begin({ x: 100, y: 100, w: 10, h: 10 }, size);
+      m().open("m1");
+      m().reshape({ x: 100, y: 100, w: 100, h: 100 });
+      m().retime(20);
+      m().dropDraft();
+    });
+    expect(m().card).toEqual(writing);
+    // 空的不加
+    await act(async () => m().setNote("  \n "));
+    await act(async () => m().commit());
+    expect(m().card?.mode).toBe("new");
+    expect(set).not.toHaveBeenCalled();
+    set.mockRestore();
   });
 });
