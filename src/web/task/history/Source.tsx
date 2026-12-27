@@ -28,7 +28,8 @@ function safeHref(href: string): boolean {
 
 // 出處標記。github 紫色新分頁開；local 黃色「本機紀錄」加行號與複製；none 不畫連結。
 // runsDir 是 server 回的 .factory/runs/ 絕對路徑；沒有就當本機沒有那份紀錄。
-export function Source({ source, runsDir, isRun }: { source: HistoryRef; runsDir: string | undefined; isRun: boolean }): ReactNode {
+// mobile：local 只寫標籤與行號。指令要在筆電的終端機跑，手機上用不到。
+export function Source({ source, runsDir, isRun, mobile = false }: { source: HistoryRef; runsDir: string | undefined; isRun: boolean; mobile?: boolean }): ReactNode {
   if (source.kind === "github" && safeHref(source.href)) {
     return (
       <Anchor href={source.href} target="_blank" rel="noopener noreferrer" className={css.srcLink} data-source-kind="github">
@@ -40,8 +41,8 @@ export function Source({ source, runsDir, isRun }: { source: HistoryRef; runsDir
   }
   if (source.kind === "local") {
     const path = runsDir === undefined ? null : `${runsDir.replace(/\/+$/, "")}/${source.file}`;
-    const cmd = path === null ? null : sedCommand(source.lines, path);
-    if (path === null) {
+    const cmd = path === null || mobile ? null : sedCommand(source.lines, path);
+    if (path === null && !mobile) {
       return (
         <span className={css.src} data-source-kind="local-missing">
           <Badge color="yellow" variant="light" component="span">本機紀錄</Badge>

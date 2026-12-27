@@ -8,7 +8,7 @@ export function MobileHistory({ number, history }: { number: number; history: Hi
   useLayoutEffect(() => window.scrollTo(0, 0), []);
   return (
     <div className="m-task">
-      <HistoryPage number={number} history={history} back={{ href: `#/m/task/${number}`, label: "任務" }} />
+      <HistoryPage number={number} history={history} back={{ href: `#/m/task/${number}`, label: "任務" }} mobile />
     </div>
   );
 }

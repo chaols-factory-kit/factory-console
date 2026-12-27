@@ -44,13 +44,13 @@ function useCiFailure(jobId: string | null, open: boolean): Failure | null {
   return open && jobId !== null ? state : null;
 }
 
-function PartLine({ source, part, runsDir, isRun, open }: { source: HistorySource; part: HistoryPart; runsDir: string | undefined; isRun: boolean; open: boolean }): ReactNode {
+function PartLine({ source, part, runsDir, isRun, open, mobile }: { source: HistorySource; part: HistoryPart; runsDir: string | undefined; isRun: boolean; open: boolean; mobile: boolean }): ReactNode {
   const failure = useCiFailure(failedJobId(source, part), open);
   return (
     <li className={css.part} data-history-part>
       <span className={css.time}>{formatClockSeconds(part.at)}</span>
       <span className={css.partText}>{part.text}</span>
-      <Source source={part.ref} runsDir={runsDir} isRun={isRun} />
+      <Source source={part.ref} runsDir={runsDir} isRun={isRun} mobile={mobile} />
       {failure?.phase === "loading" ? <span className={css.srcNote} data-history-failure="loading">讀取中</span> : null}
       {failure?.phase === "failed" ? <span className={css.srcNote} data-history-failure="failed">讀不到失敗的 log</span> : null}
       {failure?.phase === "ok" ? (
@@ -62,7 +62,8 @@ function PartLine({ source, part, runsDir, isRun, open }: { source: HistorySourc
 
 // 三層：第一眼一行（時間、來源、一句白話、出處）；展開列原始紀錄帶秒；每筆各有出處。
 // 勾了原始資料多一行等寬字。
-export function HistoryRow({ number, entry, raw, runsDir }: { number: number; entry: HistoryEntry; raw: boolean; runsDir?: string }): ReactNode {
+// mobile：不畫「看這一輪」（手機沒有執行紀錄頁），出處不放複製。元素順序兩邊一樣，手機的排版靠樣式表。
+export function HistoryRow({ number, entry, raw, runsDir, mobile = false }: { number: number; entry: HistoryEntry; raw: boolean; runsDir?: string; mobile?: boolean }): ReactNode {
   const [open, setOpen] = useState(false);
   const rawText = entry.parts.map((p) => p.text).join("　");
   const isRun = entry.source === "run";
@@ -77,8 +78,8 @@ export function HistoryRow({ number, entry, raw, runsDir }: { number: number; en
         {entry.text}
       </span>
       <span className={css.tail}>
-        <Source source={entry.parts[0]?.ref ?? { kind: "none" }} runsDir={runsDir} isRun={isRun} />
-        {entry.run !== undefined ? (
+        <Source source={entry.parts[0]?.ref ?? { kind: "none" }} runsDir={runsDir} isRun={isRun} mobile={mobile} />
+        {!mobile && entry.run !== undefined ? (
           <a className={css.runLink} href={runHref(number, entry.run)} data-history-run>
             看這一輪
           </a>
@@ -90,7 +91,7 @@ export function HistoryRow({ number, entry, raw, runsDir }: { number: number; en
       {open ? (
         <Box component="ul" className={css.parts} data-history-parts>
           {entry.parts.map((p, i) => (
-            <PartLine key={`${p.at}-${i}`} source={entry.source} part={p} runsDir={runsDir} isRun={isRun} open={open} />
+            <PartLine key={`${p.at}-${i}`} source={entry.source} part={p} runsDir={runsDir} isRun={isRun} open={open} mobile={mobile} />
           ))}
         </Box>
       ) : null}
