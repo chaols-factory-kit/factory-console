@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { loadDispatchTable, tableFromEntries } from "../src/server/line/table.ts";
 import { readSeedIssues, readSeedPulls, writeSeedIssues, writeSeedPulls } from "../src/server/source/seed-data.ts";
 import { verifySeed } from "./seed-verify.mjs";
 
@@ -11,9 +12,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(ROOT, "scripts", "seed-verify.mjs");
 const SEED = join(ROOT, "seed");
 
+// 派工表讀一次，兩百多次檢查共用。
+const TABLE = loadDispatchTable(ROOT);
+
 // 同程序呼叫檢查函式，把結果整成命令列外殼會有的 status、stderr、stdout。
 const run = async (seedDir) => {
-  const { problems, report } = await verifySeed(seedDir ?? SEED);
+  const { problems, report } = await verifySeed(seedDir ?? SEED, { table: TABLE });
   return {
     status: problems.length > 0 ? 1 : 0,
     stderr: problems.map((p) => `seed 缺：${p}\n`).join(""),
@@ -93,6 +97,12 @@ describe("seed-verify", () => {
     expect(r.stdout).toBe(inProcess.stdout);
     expect(await run()).toEqual(inProcess);
   }, 30_000);
+
+  // 呼叫端給了派工表就用它，不再起 python3 讀一次。給空的表，靠派工表算的通知就少了。
+  it("給了派工表就用給的那一份", async () => {
+    const { problems } = await verifySeed(SEED, { table: tableFromEntries({}) });
+    expect(problems.join("\n")).toContain("用 seed/ 算出的通知沒有");
+  });
 
   // task-full-history 1.3：把那一筆任務的時間線拿掉就失敗；沒有一天超過 20 列、沒有長句、沒有失敗的輪也各自失敗。
   const fullHistoryCases = [

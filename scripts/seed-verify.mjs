@@ -13,7 +13,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // 檢查 seedDir，回 problems（缺的每一項，不含「seed 缺：」前綴）與 report（通過時印的每一行）。
 // 函式內不印、不結束程序、不讀 process.argv；模組層級沒有可變狀態。
 // 函式本體沒有縮排：整段原本是頂層程式碼，不縮排才看得出 diff 只動了頭尾。
-export async function verifySeed(seedDir) {
+// opts.table：呼叫端讀好的派工表。它跟 seedDir 無關，一次讀一次要起一個 python3；不給就自己讀。
+export async function verifySeed(seedDir, opts = {}) {
 const seed = resolve(seedDir);
 
 const STATUS_LABELS = [
@@ -1448,7 +1449,7 @@ if (nowOk) {
         import("../src/server/notify/derive.ts"),
       ]);
     const source = createSeedSource(seed);
-    const table = loadDispatchTable(root);
+    const table = opts.table ?? loadDispatchTable(root);
     const line = {
       table,
       account: "seed-owner",

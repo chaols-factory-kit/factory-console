@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [blockHelpPlugin()],
   test: {
     environment: "node",
+    // 每一支畫面測試都重新載入一次這幾個套件，先打包成少數幾個檔。
+    deps: { optimizer: { client: { enabled: true, include: ["@mantine/core", "@mantine/hooks", "@tabler/icons-react"] } } },
     setupFiles: ["./src/web/testSetup.ts"],
     // 只限本機：同時開太多會擠到逾時。CI 不限。不放寬逾時。
     ...(process.env.CI ? {} : { maxWorkers: 2 }),
