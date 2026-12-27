@@ -198,7 +198,7 @@ function stepSpec(task: Task, share: RunShare | null, rows: RunRow[], waiting: b
                 現在是 <Chip icon={StateParked} kind="wait">待開工</Chip>，標籤是 <Chip icon={BoxIcon.待裁決} kind={chipKind("待裁決")}>待裁決</Chip>，還沒進 {stationChip}。按「開始」之後才進{" "}
                 {stationChip}。
               </p>
-              {waiting ? <TriageActions task={task} part="answer" /> : null}
+              {waiting ? <TriageActions task={task} part="answer" nextBar /> : null}
             </>
           ) : comments.length === 0 ? (
             <p data-part="scene-text" className="dim">這段期間沒有留言。</p>
@@ -232,7 +232,7 @@ function stepSpec(task: Task, share: RunShare | null, rows: RunRow[], waiting: b
               <p data-part="scene-text">
                 <Chip icon={BoxIcon[waitingLabel]} kind={chipKind(waitingLabel)}>{waitingLabel}</Chip>
               </p>
-              <TriageActions task={task} part="answer" />
+              <TriageActions task={task} part="answer" nextBar />
             </section>
           ) : (
             <AnsweredQuestion task={task} step={step} />

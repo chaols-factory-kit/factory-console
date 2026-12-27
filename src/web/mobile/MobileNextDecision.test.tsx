@@ -407,6 +407,55 @@ describe("手機規格頁", () => {
     return host;
   }
 
+  const tabOf = (h: Element, label: string): HTMLButtonElement => [...h.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => (b.textContent ?? "").startsWith(label))!;
+  const shownDoc = (h: Element): string | undefined => (h.querySelector('[role="tabpanel"]') as HTMLElement).dataset.doc;
+  const nextRound = async (): Promise<void> => {
+    await act(async () => reconcile([task(7, "規格關卡", "fac-needs-spec", { place: { box: "規格關卡", state: "waiting", since: "2026-02-02T00:00:00Z" } })]));
+  };
+
+  it("先切過分頁再核准：出現下一道的「核准」時，全文是下一道的（#3046）", async () => {
+    const host = await mountSpec(1, 2);
+    await click(tabOf(host, "需求"));
+    expect(shownDoc(host)).toBe("requirements");
+    await press(host, "看這一道的全文");
+    await click(tabOf(host, "需求"));
+    await press(host, "核准");
+    await nextRound();
+    expect(host.querySelector(".spec-bar")!.textContent).toContain("待核准");
+    expect(shownDoc(host)).toBe("tasks");
+    // 同一道裡照樣可以切去看別份
+    await click(tabOf(host, "需求"));
+    expect(shownDoc(host)).toBe("requirements");
+  });
+
+  it("送出失敗：停在原本點的分頁", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        withSpecLoad((_url, init) =>
+          init?.method === "POST" ? new Response(JSON.stringify({ ok: false, error: "壞了" })) : new Response(JSON.stringify(feature(1))),
+        ),
+      ),
+    );
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <TestShell>
+          <GateSettingsContext.Provider value={settings()}>
+            <DecisionQueueProvider value={{ queue: QUEUE, ctx }}>
+              <MobileSpec name="console" tasks={[task(7, "規格關卡", "fac-needs-spec")]} relations={{ phase: "loading" }} />
+            </DecisionQueueProvider>
+          </GateSettingsContext.Provider>
+        </TestShell>,
+      );
+    });
+    await click(tabOf(host, "需求"));
+    await press(host, "核准");
+    expect(shownDoc(host)).toBe("requirements");
+  });
+
   it("核准最後一道：沒有要核准的了，條還在而且貼底", async () => {
     const host = await mountSpec(2, 3);
     await press(host, "核准");

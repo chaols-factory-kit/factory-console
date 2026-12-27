@@ -447,8 +447,9 @@ function TaskPageBody({
             )}
             </WaitViewContext.Provider>
             </RevealContext.Provider>
+            {/* 放在中欄裡面：放在外面會多佔格線的一格，跑到右欄。 */}
+            <NextBarOrphan task={task} />
           </ReadingScope>
-          <NextBarOrphan task={task} />
           </ColumnBusyScope>
           <ColumnBusyScope name="col-right">
             {inDrawer ? (

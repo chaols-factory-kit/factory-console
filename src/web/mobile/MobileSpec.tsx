@@ -88,7 +88,8 @@ export function MobileSpec({
   const hasFeature = useRef(false);
   const rereadWanted = useRef(false);
   const lastOkAt = useRef("");
-  const [picked, setPicked] = useState<DocTab | null>(null);
+  // 點過的分頁只在點的那一道有效：核准之後換到下一道，全文要跟著是下一道的。
+  const [picked, setPicked] = useState<{ at: Gate; tab: DocTab } | null>(null);
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -279,7 +280,8 @@ export function MobileSpec({
     }
   };
 
-  const tab: DocTab = picked ?? gate;
+  const tab: DocTab = picked?.at === gate ? picked.tab : gate;
+  const pick = (t: DocTab): void => setPicked({ at: gate, tab: t });
   const tasksDoc = feature.files["tasks.md"];
 
   return (
@@ -290,10 +292,10 @@ export function MobileSpec({
       {done ? <p role="status">成功：已送出</p> : null}
       {stale ? <p role="alert">文件在你打開之後被改過，已重新載入，請重讀</p> : null}
       <article className="m-doc" aria-label={`${tab}.md 全文`}>
-        <SpecDocs feature={feature} narrow annotate tab={tab} onTab={setPicked} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
+        <SpecDocs feature={feature} narrow annotate tab={tab} onTab={pick} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
       </article>
       {/* 走到這裡就是有一道要核准：同一筆馬上又有下一道時，核准列換成它自己的按鈕。 */}
-      <SpecBar feature={feature} viewing={tab} onView={setPicked} onDone={() => void onDone()} />
+      <SpecBar feature={feature} viewing={tab} onView={pick} onDone={() => void onDone()} />
     </section>
   );
 }
