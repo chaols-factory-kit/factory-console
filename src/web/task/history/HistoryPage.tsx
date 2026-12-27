@@ -35,12 +35,16 @@ function groupByDay(entries: HistoryEntry[]): { key: string; label: string; item
 }
 
 // 任務頁讀一次 /history，右欄與歷史頁共用：三個數字任一個變了才重讀（useTaskHistory）。
-export function useHistoryOf(task: Task): HistoryState & { retry: () => void } {
-  return useTaskHistory(task.number, {
-    labels: (task.label_events ?? []).length,
-    pulls: task.pulls.length,
-    comments: (task.line?.stations ?? []).reduce((n, s) => n + s.comments.length, 0),
-  });
+export function useHistoryOf(task: Task, enabled = true): HistoryState & { retry: () => void } {
+  return useTaskHistory(
+    task.number,
+    {
+      labels: (task.label_events ?? []).length,
+      pulls: task.pulls.length,
+      comments: (task.line?.stations ?? []).reduce((n, s) => n + s.comments.length, 0),
+    },
+    enabled,
+  );
 }
 
 // 歷史頁：標題、六個篩選、原始資料開關、依日期分組的列表。篩選與開關是頁內狀態，不進網址。

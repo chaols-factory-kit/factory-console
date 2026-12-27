@@ -26,17 +26,17 @@ afterEach(() => {
 });
 
 let latest: HistoryState = { phase: "loading" };
-function Probe({ n, counts }: { n: number; counts: HistoryCounts }): ReactNode {
-  latest = useTaskHistory(n, counts);
+function Probe({ n, counts, enabled }: { n: number; counts: HistoryCounts; enabled?: boolean }): ReactNode {
+  latest = useTaskHistory(n, counts, enabled);
   return null;
 }
 function mount() {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
-  const render = async (n: number, counts: HistoryCounts) => {
+  const render = async (n: number, counts: HistoryCounts, enabled?: boolean) => {
     await act(async () => {
-      root.render(<Probe n={n} counts={{ ...counts }} />);
+      root.render(<Probe n={n} counts={{ ...counts }} {...(enabled === undefined ? {} : { enabled })} />);
     });
   };
   return { render };
@@ -85,6 +85,40 @@ describe("useTaskHistory", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
     await render(8, C);
     expect(latest.phase).toBe("loading");
+  });
+
+  it("enabled 是 false 不發請求，打開才讀；關掉再打開、數量沒變不重讀", async () => {
+    const { render } = mount();
+    await render(7, C, false);
+    expect(urls).toHaveLength(0);
+    expect(latest.phase).toBe("loading");
+    await render(7, C, true);
+    expect(urls).toHaveLength(1);
+    await render(7, C, false);
+    expect(latest.phase).toBe("loaded");
+    await render(7, C, true);
+    expect(urls).toHaveLength(1);
+  });
+
+  it("關著的時候數量變了不讀，打開才讀一次", async () => {
+    const { render } = mount();
+    await render(7, C);
+    await render(7, { ...C, comments: 5 }, false);
+    expect(urls).toHaveLength(1);
+    await render(7, { ...C, comments: 5 }, true);
+    expect(urls).toHaveLength(2);
+  });
+
+  it("讀到一半關掉，晚到的回應照樣收下", async () => {
+    let done: (v: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn((url: string) => (urls.push(url), new Promise((r) => (done = r)))));
+    const { render } = mount();
+    await render(7, C, true);
+    await render(7, C, false);
+    await act(async () => done({ ok: true, status: 200, json: async () => body }));
+    expect(latest.phase).toBe("loaded");
+    await render(7, C, true);
+    expect(urls).toHaveLength(1);
   });
 
   it("讀不到：failed 帶原因", async () => {

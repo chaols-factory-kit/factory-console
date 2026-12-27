@@ -1,7 +1,7 @@
 # 實作任務 — mobile-task-history
 
 - [ ] 1. 手機歷史頁
-- [ ] 1.1 手機的歷史網址與歷史頁
+- [x] 1.1 手機的歷史網址與歷史頁
   - `src/web/route.ts` 認 `#/m/task/<編號>/history`，`m-task` 多回傳 `history: true`
   - `src/web/task/stepHref.ts` 加 `mobileHistoryHref`
   - `useTaskHistory` 與 `useHistoryOf` 多一個 `enabled`，預設 true

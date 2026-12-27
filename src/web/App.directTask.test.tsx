@@ -210,6 +210,21 @@ describe("直接開任務網址：手機", () => {
     expect(document.querySelectorAll(`a[href="#/m/task/${PARENT}"]`)).toHaveLength(1);
   });
 
+  it("直接開歷史網址：單筆讀完就是歷史頁；ready 後不重讀歷史", async () => {
+    window.scrollTo = vi.fn() as typeof window.scrollTo;
+    await mount(`#/m/task/${N}/history`);
+    await sendTask(TASK_EVENT);
+    await wait(30);
+    const title = document.querySelector("[data-history] h2");
+    expect(title?.textContent).toBe("完整歷史");
+    expect(document.querySelector("[data-history-back]")?.getAttribute("href")).toBe(`#/m/task/${N}`);
+    expect(document.querySelector(".m-task-title")).toBeNull();
+    await sendLoad(READY);
+    await wait(30);
+    expect(document.querySelector("[data-history] h2")?.textContent).toBe("完整歷史");
+    expect(count(`/api/tasks/${N}/history`)).toBe(1);
+  });
+
   it("單筆失敗：原文與重試，整座工廠照樣開始", async () => {
     await mount(`#/m/task/${N}`);
     await sendTask({ type: "fail", key: "tasks", reason: "手機壞了" });

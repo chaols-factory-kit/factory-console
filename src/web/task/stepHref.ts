@@ -47,6 +47,11 @@ export function historyHref(number: number): string {
   return `#/task/${number}/history`;
 }
 
+// 手機歷史頁網址。
+export function mobileHistoryHref(number: number): string {
+  return `#/m/task/${number}/history`;
+}
+
 // 網址 #/task/<編號>/history 的 history 段。後面多帶一段就認不得（回 false，照認不得的站處理）。
 export function historyOfSegments(seg: string, k?: string): boolean {
   return seg === "history" && k === undefined;

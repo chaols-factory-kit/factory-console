@@ -489,6 +489,7 @@ function AppBody(): ReactNode {
           tasks={preReady ? (direct.phase === "ready" ? directTasks : null) : taskPageTasks}
           number={rawRoute.number}
           raw={rawRoute.raw}
+          history={rawRoute.history === true}
           failure={mobileFailure(load)}
           relations={relations}
           relation={rawRoute.number === null ? undefined : relationOf(relations, rawRoute.number)}
