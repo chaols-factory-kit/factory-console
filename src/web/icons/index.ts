@@ -17,6 +17,7 @@ import {
   IconCheck,
   IconChecks,
   IconChevronDown,
+  IconChevronLeft,
   IconChevronRight,
   IconCircle,
   IconCircleDashed,
@@ -39,6 +40,7 @@ import {
   IconLinkOff,
   IconList,
   IconLoader2,
+  IconMessagePlus,
   IconMoon,
   IconPlayerPause,
   IconPlayerPlay,
@@ -58,6 +60,9 @@ import {
   IconUser,
   IconVideo,
   IconX,
+  IconZoomIn,
+  IconZoomOut,
+  IconZoomReset,
 } from "@tabler/icons-react";
 import type { Box } from "../../shared/model.ts";
 import type { Where } from "../../shared/notify.ts";
@@ -157,6 +162,16 @@ export const ChangeSame = IconEqual;
 
 // 任務頁中欄左上角的目錄按鈕。
 export const TocIcon = IconList;
+
+// 光箱的按鈕（specs/lightbox-rework）。關閉沿用 Close。
+export const Previous = IconChevronLeft;
+export const Next = IconChevronRight;
+export const MediaPlay = IconPlayerPlay;
+export const MediaPause = IconPlayerPause;
+export const ZoomOut = IconZoomOut;
+export const ZoomIn = IconZoomIn;
+export const ZoomReset = IconZoomReset;
+export const AddMark = IconMessagePlus;
 
 export const Expanded =IconChevronDown;
 export const Collapsed = IconChevronRight;

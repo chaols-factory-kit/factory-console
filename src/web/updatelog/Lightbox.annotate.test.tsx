@@ -122,7 +122,7 @@ describe("長按出框", () => {
     await longPress(300, 200);
     expect(dlg().querySelector('[data-mark="new"]')).not.toBeNull();
     expect(dlg().querySelector("textarea")).not.toBeNull();
-    expect(dlg().querySelector(".ul-zv")!.textContent).toBe("100%");
+    expect(dlg().querySelector('[data-lb="zoom"]')!.textContent).toBe("100%");
     // 加上之前沒有草稿
     expect(localStorage.getItem(KEY)).toBeNull();
   });
@@ -183,10 +183,10 @@ describe("長按出框", () => {
     await mount(lb(true));
     await loaded();
     await act(async () => btn("放大")!.click());
-    expect(dlg().querySelector(".ul-zv")!.textContent).toBe("150%");
+    expect(dlg().querySelector('[data-lb="zoom"]')!.textContent).toBe("150%");
     await longPress(300, 200);
     expect(dlg().querySelector('[data-mark="new"]')).not.toBeNull();
-    expect(dlg().querySelector(".ul-zv")!.textContent).toBe("150%");
+    expect(dlg().querySelector('[data-lb="zoom"]')!.textContent).toBe("150%");
   });
 });
 
