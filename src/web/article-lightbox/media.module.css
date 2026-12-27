@@ -37,6 +37,11 @@
   max-width: 100%;
 }
 
+/* 寬與比例照錄影（ArticleVideo 給），最寬到欄寬（.text video）。封面比例不同時整張放進這個框。 */
+.video > video {
+  object-fit: contain;
+}
+
 .video > .play {
   position: absolute;
   top: 50%;

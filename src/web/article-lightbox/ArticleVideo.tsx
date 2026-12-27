@@ -11,21 +11,40 @@ function articleRootOf(el: Element): Element | null {
   return root;
 }
 
-// 文章裡的錄影。封面是整篇的第一張圖，中央放 ▶；文章沒有圖就只是原生的錄影。
-export function ArticleVideo({ src, onError }: { src: string; onError: () => void }): ReactNode {
+// 文章裡的錄影。讀到錄影的尺寸之後，框照錄影自己的大小，封面是整篇的第一張圖，中央放 ▶。
+// 文章沒有圖、錄影讀不到，就只是原生的錄影。
+export function ArticleVideo({ src, broken, onError }: { src: string; broken: boolean; onError: () => void }): ReactNode {
   const ref = useRef<HTMLVideoElement>(null);
-  const [poster, setPoster] = useState<string | null>(null);
+  const [first, setFirst] = useState<string | null>(null);
   // 記的是播過的位址：換了一支錄影，▶ 要回來。
   const [played, setPlayed] = useState<string | null>(null);
+  // 一樣記著位址：換了一支錄影，要等新的那一支讀到尺寸。
+  const [meta, setMeta] = useState<{ src: string; width: number; height: number } | null>(null);
+  const size = !broken && meta?.src === src ? meta : null;
+  // 不給尺寸的話，按 ▶ 之前瀏覽器照封面圖排版，按了才換成錄影的大小，下面的內容會跳。
+  const poster = size === null ? null : first;
   // 每次畫完都從 DOM 重讀，文章換了內容封面才跟著換。圖排在錄影後面也讀得到。
   useLayoutEffect(() => {
     const video = ref.current;
-    const first = video === null ? null : articleRootOf(video)?.querySelector('img[src^="/api/pulls/"]');
-    setPoster(first?.getAttribute("src") ?? null);
+    const img = video === null ? null : articleRootOf(video)?.querySelector('img[src^="/api/pulls/"]');
+    setFirst(img?.getAttribute("src") ?? null);
   });
   return (
     <span className={css.video}>
-      <video ref={ref} src={src} poster={poster ?? undefined} controls onError={onError} onPlay={() => setPlayed(src)} />
+      <video
+        ref={ref}
+        src={src}
+        preload="metadata"
+        poster={poster ?? undefined}
+        style={size === null ? undefined : { width: size.width, aspectRatio: `${size.width} / ${size.height}` }}
+        controls
+        onLoadedMetadata={(e) => {
+          const { videoWidth: width, videoHeight: height } = e.currentTarget;
+          if (width > 0 && height > 0) setMeta({ src, width, height });
+        }}
+        onError={onError}
+        onPlay={() => setPlayed(src)}
+      />
       {poster !== null && played !== src ? (
         // 播不了（瀏覽器拒絕）就留著原生控制列，不另外報錯。
         <UnstyledButton type="button" className={css.play} aria-label="播放" onClick={() => void ref.current?.play().catch(() => {})}>

@@ -271,7 +271,7 @@ function FramedMedia({ kind, url, alt }: { kind: "image" | "video"; url: string;
             setBroken(url);
             fail();
           };
-          return kind === "video" ? <ArticleVideo src={url} onError={onError} /> : <img src={url} alt={alt} onError={onError} />;
+          return kind === "video" ? <ArticleVideo src={url} broken={broken === url} onError={onError} /> : <img src={url} alt={alt} onError={onError} />;
         }}
       </ArticleMedia>
     </span>

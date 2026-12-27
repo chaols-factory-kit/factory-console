@@ -60,6 +60,13 @@ async function mount(node: ReactNode): Promise<{ host: HTMLElement; update: (nex
 
 const fire = (el: Element, type: string): Promise<void> => act(async () => void el.dispatchEvent(new Event(type, { bubbles: type === "click" })));
 
+// jsdom 不讀錄影檔：尺寸由測試給，再發 loadedmetadata。
+async function load(el: HTMLVideoElement, width = 1280, height = 720): Promise<void> {
+  Object.defineProperty(el, "videoWidth", { value: width, configurable: true });
+  Object.defineProperty(el, "videoHeight", { value: height, configurable: true });
+  await fire(el, "loadedmetadata");
+}
+
 const FRAME = "[data-media-frame]";
 const img = (host: HTMLElement, name: string): HTMLImageElement => host.querySelector<HTMLImageElement>(`img[src$="${name}"]`)!;
 const video = (host: HTMLElement): HTMLVideoElement => host.querySelector("video")!;
@@ -133,6 +140,7 @@ describe("錄影的封面與 ▶", () => {
 
   it("圖在錄影前：封面是第一張圖，中央有 ▶", async () => {
     const { host } = await mount(<Text pull={7}>{"![一](a.png)\n\n![二](b.png)\n\n![錄影](run.webm)"}</Text>);
+    await load(video(host));
     expect(poster(host)).toBe("/api/pulls/7/evidence/a.png");
     expect(playButtons(host)).toHaveLength(1);
     expect(video(host).hasAttribute("controls")).toBe(true);
@@ -140,6 +148,7 @@ describe("錄影的封面與 ▶", () => {
 
   it("圖在錄影後：一樣拿得到封面", async () => {
     const { host } = await mount(<Text pull={7}>{"![錄影](run.webm)\n\n![一](a.png)"}</Text>);
+    await load(video(host));
     expect(poster(host)).toBe("/api/pulls/7/evidence/a.png");
     expect(playButtons(host)).toHaveLength(1);
   });
@@ -152,6 +161,7 @@ describe("錄影的封面與 ▶", () => {
     const { host } = await mount(
       <AnnotatableText doc="d" markdown={"![錄影](run.webm)\n\n![一](a.png)"} scope={{ task: 7, station: "verify" }} textProps={{ pull: 7 }} mobile={false} parts={parts} />,
     );
+    await load(video(host));
     expect(poster(host)).toBe("/api/pulls/7/evidence/a.png");
     expect(playButtons(host)).toHaveLength(1);
   });
@@ -171,6 +181,7 @@ describe("錄影的封面與 ▶", () => {
       ),
     );
     expect(host.querySelectorAll(".text")).toHaveLength(2);
+    await load(video(host));
     expect(poster(host)).toBe("/api/pulls/7/evidence/a.png");
     expect(playButtons(host)).toHaveLength(1);
   });
@@ -182,12 +193,14 @@ describe("錄影的封面與 ▶", () => {
         <Text pull={7}>{"![錄影](run.webm)"}</Text>
       </>,
     );
+    await load(video(host));
     expect(poster(host)).toBeNull();
     expect(playButtons(host)).toHaveLength(0);
   });
 
   it("沒有圖的文章：沒有封面也沒有 ▶", async () => {
     const { host } = await mount(<Text pull={7}>{"![錄影](run.webm)\n\n![外面的](https://evil.example/x.png)"}</Text>);
+    await load(video(host));
     expect(poster(host)).toBeNull();
     expect(playButtons(host)).toHaveLength(0);
     expect(video(host).hasAttribute("controls")).toBe(true);
@@ -195,6 +208,7 @@ describe("錄影的封面與 ▶", () => {
 
   it("文章換了內容：封面跟著重讀", async () => {
     const { host, update } = await mount(<Text pull={7}>{"![一](a.png)\n\n![錄影](run.webm)"}</Text>);
+    await load(video(host));
     await update(<Text pull={7}>{"![二](b.png)\n\n![錄影](run.webm)"}</Text>);
     expect(poster(host)).toBe("/api/pulls/7/evidence/b.png");
     await update(<Text pull={7}>{"![錄影](run.webm)"}</Text>);
@@ -205,6 +219,7 @@ describe("錄影的封面與 ▶", () => {
   it("按 ▶ 呼叫 play；開始播放後 ▶ 不見", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async () => {});
     const { host } = await mount(<Text pull={7}>{"![一](a.png)\n\n![錄影](run.webm)"}</Text>);
+    await load(video(host));
     await act(async () => void playButtons(host)[0]!.click());
     expect(play).toHaveBeenCalledTimes(1);
     expect(play.mock.contexts[0]).toBe(video(host));
@@ -219,11 +234,76 @@ describe("錄影的封面與 ▶", () => {
         {"前面 ![一](a.png) 中間 ![錄影](run.webm) 後面"}
       </Text>,
     );
+    await load(video(host));
     const p = host.querySelector("p")!;
     expect(p.getAttribute("data-src")).toBe("1-1");
     expect(p.textContent).toBe("前面  中間  後面");
     await act(async () => void playButtons(host)[0]!.click());
     expect(document.querySelector(".ul-lb")).toBeNull();
     expect(host.querySelectorAll('button[aria-label="放大"]')).toHaveLength(2);
+  });
+});
+
+// jsdom 不排版：量的是交給瀏覽器的寬與比例。實際寬高在預覽裡量。
+describe("錄影的大小照錄影自己的尺寸", () => {
+  const size = (host: HTMLElement): [string, string] => [video(host).style.width, video(host).style.aspectRatio];
+  const ARTICLE_WITH_VIDEO = "![一](a.png)\n\n![錄影](run.webm)";
+
+  it("讀到尺寸之前沒有封面與 ▶；讀到之後寬與比例照錄影，按 ▶ 前後不變", async () => {
+    const { host } = await mount(<Text pull={7}>{ARTICLE_WITH_VIDEO}</Text>);
+    expect(video(host).getAttribute("preload")).toBe("metadata");
+    expect(video(host).hasAttribute("poster")).toBe(false);
+    expect(playButtons(host)).toHaveLength(0);
+
+    await load(video(host), 800, 450);
+    expect(video(host).hasAttribute("poster")).toBe(true);
+    expect(playButtons(host)).toHaveLength(1);
+    expect(size(host)).toEqual(["800px", "800 / 450"]);
+
+    await fire(video(host), "play");
+    expect(size(host)).toEqual(["800px", "800 / 450"]);
+  });
+
+  it("換了一支錄影：尺寸與封面等新的那一支讀到", async () => {
+    const { host, update } = await mount(<Text pull={7}>{ARTICLE_WITH_VIDEO}</Text>);
+    await load(video(host), 800, 450);
+    await update(<Text pull={7}>{"![一](a.png)\n\n![錄影](other.webm)"}</Text>);
+    expect(size(host)).toEqual(["", ""]);
+    expect(video(host).hasAttribute("poster")).toBe(false);
+    expect(playButtons(host)).toHaveLength(0);
+  });
+
+  it("封面比例不同：整張放進錄影的框，不變形、不裁掉；最寬到欄寬", () => {
+    const css = readFileSync(resolve("src/web/article-lightbox/media.module.css"), "utf8");
+    const at = css.indexOf(".video > video {");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(css.slice(at, css.indexOf("}", at))).toContain("object-fit: contain");
+    const global = readFileSync(resolve("src/web/styles.css"), "utf8");
+    expect(global).toMatch(/\.text img,\s*\.text video\s*\{[^}]*max-width:\s*100%[^}]*height:\s*auto/);
+  });
+});
+
+describe("錄影讀不到", () => {
+  const ARTICLE_WITH_VIDEO = "![一](a.png)\n\n![錄影](run.webm)";
+
+  function expectPlain(host: HTMLElement): void {
+    expect(video(host).hasAttribute("poster")).toBe(false);
+    expect(video(host).hasAttribute("controls")).toBe(true);
+    expect(playButtons(host)).toHaveLength(0);
+    expect(video(host).closest(FRAME)).toBeNull();
+  }
+
+  it("不畫封面與 ▶，照原本的錄影顯示", async () => {
+    const { host } = await mount(<Text pull={7}>{ARTICLE_WITH_VIDEO}</Text>);
+    await fire(video(host), "error");
+    expectPlain(host);
+  });
+
+  it("讀到尺寸之後才壞掉：一樣拿掉，重讀到尺寸也不畫回來", async () => {
+    const { host } = await mount(<Text pull={7}>{ARTICLE_WITH_VIDEO}</Text>);
+    await load(video(host));
+    await fire(video(host), "error");
+    await load(video(host));
+    expectPlain(host);
   });
 });
