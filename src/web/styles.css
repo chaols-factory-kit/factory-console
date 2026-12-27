@@ -1714,7 +1714,9 @@
 .article-media-diagram {
   cursor: zoom-in;
 }
-.article-media-zoom {
+/* 第二個選擇器：手機規格頁在更新日誌裡，不加它的話 .update-log button 的重設會蓋掉深色底與白箭頭。 */
+.article-media-zoom,
+.ul-m.update-log button.article-media-zoom {
   position: absolute;
   top: 6px;
   right: 6px;
