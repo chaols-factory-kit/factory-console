@@ -1,0 +1,73 @@
+/* 光箱最下面的縮圖列。樣子照 docs/design/lightbox-rework/mock.html 的 #thumbs。 */
+.strip {
+  position: relative;
+  grid-column: 1;
+  grid-row: 3;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+}
+/* 兩個 class：蓋得過 updatelog.css 的 .ul-lb button */
+.strip .cell {
+  position: relative;
+  flex: none;
+  width: 96px;
+  line-height: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  opacity: 0.6;
+}
+.strip .cell:hover {
+  opacity: 1;
+}
+.strip .cell[aria-current="true"] {
+  border-color: var(--mantine-color-violet-3);
+  opacity: 1;
+}
+/* 沒有截圖的錄影只剩灰底 */
+.pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.6;
+  background: var(--mantine-color-dark-5);
+}
+.cell[data-kind="diagram"] .pic {
+  background: var(--mantine-color-white);
+}
+.pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  pointer-events: none;
+}
+.count,
+.len {
+  position: absolute;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--mantine-color-white);
+  font-variant-numeric: tabular-nums;
+}
+.count {
+  left: 3px;
+  top: 3px;
+  background: var(--mantine-color-red-8);
+  border-radius: 8px;
+}
+.len {
+  right: 3px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 16px;
+  background: color-mix(in srgb, var(--mantine-color-black) 75%, transparent);
+  border-radius: 4px;
+}

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>證據節點編排畫面稿</title>
+<meta name="claude:search" content="任務頁證據節點的編排畫面稿：PR 資訊、證據全文、收起來的其他截圖與錄影。含展開、沒有其他檔案、檔案不在與手機。Mock-up of the evidence step layout.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#242424);--ink:light-dark(#000,#c9c9c9);--soft:light-dark(#f1f3f5,#1a1a1a);--hover:light-dark(#f8f9fa,#3b3b3b);--line:light-dark(#ced4da,#424242);--btn:light-dark(#fff,#2e2e2e);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1c7ed6,#4dabf7);--fill:#1c7ed6;--thumb:light-dark(#dee2e6,#3b3b3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.6 system-ui,-apple-system,'Noto Sans TC','PingFang TC','Noto Sans CJK TC',sans-serif}
+main{max-width:800px;margin:auto;padding:28px 16px 48px}
+h1{font-size:26px;line-height:1.3;margin:0 0 4px}
+h2{font-size:18px;margin:36px 0 2px}
+.note{margin:0 0 10px;color:var(--dim);font-size:15px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:16px 20px;overflow-wrap:anywhere}
+a{color:var(--blue)}
+/* 一個節點 */
+.step{position:relative;padding-left:40px}
+.dot{position:absolute;left:0;top:7px;width:28px;height:28px;border:2px solid var(--blue);border-radius:50%;display:grid;place-items:center;color:var(--blue)}
+.dot svg{width:15px;height:15px}
+.head{display:flex;flex-wrap:wrap;align-items:center;min-height:44px;font-weight:700}
+.head small{margin-left:auto;font-weight:400;font-size:13px;color:var(--dim)}
+/* 這次要做的那一列 */
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:14px;font-size:14px;color:var(--dim)}
+.diff{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--btn);color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap}
+.diff:hover{background:var(--hover)}.diff svg{width:13px;height:13px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.phone .diff{min-height:44px;padding:0 16px}
+.thumbs{display:flex;gap:6px;margin-bottom:20px}
+.thumbs i{width:72px;height:52px;border-radius:4px;background:var(--thumb);display:grid;place-items:center;font-style:normal;font-size:14px;color:var(--dim)}
+.art{font-size:17px;line-height:1.9}.art p{margin:0 0 .8em}.art h3{font-size:21px;line-height:1.5;margin:0 0 .4em}
+.phone{max-width:390px}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;align-items:center}
+.facts dt{font-weight:700}.facts dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.facts code{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}
+.chip{padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:14px;color:var(--ink)}
+.hit{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}.hit .chip{color:var(--blue)}
+
+.more{border-top:1px solid var(--line);margin-top:20px}.more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--dim);font-size:15px;list-style:none}.more summary::-webkit-details-marker{display:none}
+.more summary svg{width:12px;height:12px;margin-right:8px;flex:none}.more[open] summary svg{transform:rotate(90deg)}.more summary:hover{color:var(--ink)}
+.more .thumbs{flex-wrap:wrap;margin:0 0 12px}.gone{color:var(--dim);font-size:15px;border-top:1px solid var(--line);margin:20px 0 0;padding-top:10px}
+.pic{height:150px;border-radius:6px;background:var(--thumb);display:grid;place-items:center;color:var(--dim);font-size:15px;margin:0 0 1em}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:16px -20px -16px;padding:12px 20px;background:var(--bg);border-top:1px solid var(--line);border-radius:0 0 6px 6px}
+.bar span{min-height:44px;min-width:9em;display:grid;place-items:center;border:1px solid var(--line);border-radius:4px;font-weight:600;font-size:14px;padding:0 12px}.bar .go{background:light-dark(#7048e8,#6741d9);color:#fff;border-color:transparent}
+.art h4{font-size:18px;margin:1.2em 0 .3em}
+</style></head><body><main>
+<h1>證據節點的編排</h1>
+<p class="note">文章與編號是範例，圖用灰塊代替。順序：PR 資訊、證據全文、其他截圖與錄影。</p>
+<h2>現在</h2><p class="note">縮圖擋在文章前面，文章裡又出現一次同樣的圖。</p><div class="card" data-k="old"></div>
+<h2>改成這樣</h2><p class="note">先讀文章。文章沒用到的收在最後一行，數字寫有幾個。等你決定時，按鈕照舊貼在畫面底部，這裡只畫位置。</p><div class="card" data-k="new" data-bar></div>
+<h2>點開「其他截圖與錄影」</h2><p class="note">全部列出來，截圖在前、錄影在後。點一張開光箱，只在這幾個之間切換。</p><div class="card" data-k="new" data-open></div>
+<h2>文章全部用到了</h2><p class="note">最後那一行不出現。</p><div class="card" data-k="none"></div>
+<h2>檔案已經不在</h2><p class="note">一樣寫「檔案沒有留下來」，移到文章後面。</p><div class="card" data-k="gone"></div>
+<h2>手機</h2><p class="note">同一個順序。上面收著，下面點開。</p>
+<div class="card phone" data-k="new"></div><div class="card phone" style="margin-top:12px" data-k="new" data-open></div>
+</main><script>{
+const ext='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/></svg>';
+const tri='<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1l7 5-7 5z"/></svg>';
+const th=(a,b)=>'<div class="thumbs">'+'<i>圖</i>'.repeat(a)+'<i>▶</i>'.repeat(b)+'</div>';
+for(const e of document.querySelectorAll('[data-k]')){const d=e.dataset,k=d.k;
+const art=`<div class="art"><h3>證據 — 6b795a7</h3><p><b>做完之後，你在右上角看得到這個產品的頭像。</b></p>${k==='none'||k==='gone'?'<p>（文章其餘部分）</p>':`<h4>怎麼運作</h4><p>打開控制台，右上角是頭像。</p><div class="pic">文章裡的圖</div><h4>沒看到的</h4><p>都看到了。</p>`}</div>`;
+const end=k==='new'?`<details class="more"${'open' in d?' open':''}><summary>${tri}其他截圖與錄影（10）</summary>${th(8,2)}</details>`:k==='gone'?'<p class="gone">檔案沒有留下來</p>':'';
+e.innerHTML=`<div class="step"><span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 8 3.5 3.5L13 5"/></svg></span><div class="head">證據<small>14:20</small></div><div class="row"><a class="diff" href="#diff">看 diff${ext}</a></div>${k==='old'?th(5,1):''}${art}${end}</div>${'bar' in d?'<div class="bar"><span class="go">合併 PR #2910</span><span>退回</span></div>':''}`}
+document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()});
+}</script></body></html>

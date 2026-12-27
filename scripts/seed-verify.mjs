@@ -2024,7 +2024,8 @@ const runRecordCases = [];
   }
   const blank = (t) => t.trim() === "";
   const cases = [
-    ["成功的一輪", stems.some((s) => events(s).some((e) => e.type === "result" && e.subtype === "success" && e.is_error !== true) && !events(s).some((e) => e.type === "tool_result" && e.is_error === true))],
+    // 跑著的輪中途停下也會寫 result（task-run-log-3），不算做完。
+    ["成功的一輪", stems.some((s) => dockerDoc[s]?.alive !== "running" && events(s).some((e) => e.type === "result" && e.subtype === "success" && e.is_error !== true) && !events(s).some((e) => e.type === "tool_result" && e.is_error === true))],
     [
       "有失敗與被擋的一輪",
       stems.some((s) => events(s).some((e) => e.type === "tool_result" && e.is_error === true && e.denied !== true) && events(s).some((e) => e.type === "tool_result" && e.denied === true)),
@@ -2136,7 +2137,8 @@ const waitingCases = [];
     [`held 而理由超過 ${LONG_REASON} 字`, recs.some((r) => r.code === "held" && r.label === statusOf(r.number) && Array.from(String(r.reason)).length > LONG_REASON)],
     ["標籤跟任務現在對不上的", recs.some((r) => openByNum.has(r.number) && r.label !== statusOf(r.number))],
     ["代號不在表上的", recs.some((r) => typeof r.code === "string" && !WAITING_CODES.includes(r.code))],
-    ["human 是 true 的", recs.some((r) => r.human === true)],
+    // 只認 held：沒有畫面的子任務那兩筆（代號 evidence）也是 true，由它自己的檢查管。
+    ["human 是 true 的", recs.some((r) => r.human === true && r.code === "held")],
     ["任務已標合併中的", recs.some((r) => isMergingNum(r.number) && r.label === statusOf(r.number))],
   ];
   for (const [name, ok] of cases) {
@@ -2294,8 +2296,73 @@ const verifyStepperCases = [];
   }
 }
 
+// no-screen-auto-mark 1.2（specs/no-screen-auto-mark design 6 A）：停在驗證關卡、沒有畫面的子任務五種情況。
+// no-screen-body-line 1.3 加第六種：內文沒有那一行。
+// 放行條件抄自 no-screen-auto-mark design B2，內文那一行抄自 no-screen-body-line design A1；帳號是 seed 模式的 seed-owner。
+const noScreenCases = [];
+{
+  const MODE_LABELS = ["fac-gate-engineer", "fac-gate-pm", "fac-gate-general"];
+  const CI_WAIT = "不派工。沒有可操作的畫面，等 CI 全綠。";
+  const waiting = readOptional("dispatch-waiting.json").tasks ?? [];
+  const byNumber = new Map(issues.map((i) => [i.number, i]));
+  // 照留言時間取工廠帳號寫的最新一則。
+  const latest = (p, head) =>
+    p.comments.filter((c) => c.actor === "seed-owner" && c.body.startsWith(head)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1)?.body;
+  const hasSpecLine = (i) => /^[\s>*_-]*驗證[：:][\s*_]*沒有可操作的畫面/m.test(i.body ?? "");
+  // 放行條件成立（模式標籤貼在誰身上、CI、派工紀錄、任務內文那一行除外）就回那一筆的 PR。
+  const eligiblePull = (i) => {
+    const status = i.labels.filter(isStatus);
+    if (i.state !== "open" || status.length !== 1 || status[0] !== "fac-evidence") return null;
+    const parent = byNumber.get(i.relations?.parent);
+    if (parent?.state !== "open" || !parent.labels.some((l) => MODE_LABELS.includes(l))) return null;
+    const open = pulls.filter((p) => p.branch === `task/${i.number}` && p.state === "open");
+    if (open.length !== 1) return null;
+    const seven = open[0].head_sha.slice(0, 7);
+    const evidence = latest(open[0], "## 證據 — ");
+    const risk = latest(open[0], "## 風險說明 — ");
+    const quadrant = /落在哪一格：\s*(好撤銷|難撤銷)\s*[×xX]\s*(小範圍|大範圍)/.exec(risk ?? "");
+    const ok =
+      evidence?.startsWith(`## 證據 — ${seven}`) &&
+      risk?.startsWith(`## 風險說明 — ${seven}`) &&
+      /^整筆沒有可操作的畫面：是\s*$/m.test(evidence) &&
+      !/^兩次比對不一致：是\s*$/m.test(evidence) &&
+      quadrant?.[1] === "好撤銷" &&
+      quadrant[2] === "小範圍";
+    return ok ? open[0] : null;
+  };
+  const eligible = issues.flatMap((i) => {
+    const pull = eligiblePull(i);
+    if (pull === null) return [];
+    const note = waiting.find((r) => r.number === i.number && r.label === "fac-evidence");
+    return [{ own: i.labels.filter((l) => l.startsWith("fac-gate-")), pull, note, said: hasSpecLine(i) }];
+  });
+  const found = eligible.filter((f) => f.said);
+  const inherited = found.filter((f) => f.own.length === 0);
+  const stopped = (n) => n?.human === true && !String(n.reason).startsWith(CI_WAIT);
+  const cases = [
+    ["符合放行條件、CI 全綠", inherited.some((f) => f.pull.ci === "success" && f.note === undefined)],
+    [
+      "符合放行條件、CI 還在跑",
+      inherited.some((f) => f.pull.ci === "pending" && f.note?.code === "evidence" && String(f.note.reason).startsWith(CI_WAIT)),
+    ],
+    ["符合放行條件、CI 失敗、派工還沒停下來", inherited.some((f) => f.pull.ci === "failure" && f.pull.ci_followup === true && f.note === undefined)],
+    ["CI 失敗、派工停下來", inherited.some((f) => f.pull.ci === "failure" && stopped(f.note))],
+    ["自己貼 PM 模式標籤、其餘條件都成立", found.some((f) => f.own.includes("fac-gate-pm") && f.pull.ci === "success")],
+    [
+      "其餘條件都成立、內文沒有那一行",
+      eligible.some((f) => !f.said && f.own.length === 0 && f.pull.ci === "success" && f.note === undefined),
+    ],
+  ];
+  for (const [name, ok] of cases) {
+    // 不寫等待檔的檔名：等待檔那幾條的測試靠檔名認是自己那一條紅的。
+    need(ok, `沒有畫面的子任務的初始資料沒有「${name}」這一種（seed/issues/、seed/pulls/、派工等待檔）`);
+    if (ok) noScreenCases.push(name);
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`沒有畫面的子任務 ${noScreenCases.length} 種各至少一筆：${noScreenCases.join("、")}。`);
   report.push(`驗證站中欄的初始資料 ${verifyStepperCases.length} 種各至少一筆：${verifyStepperCases.join("、")}。`);
   report.push(`審查站中欄的初始資料 ${reviewStepperCases.length} 種各至少一筆：${reviewStepperCases.join("、")}。`);
   report.push(`這一站跑過的輪的初始資料 ${stationRunKeepCases.length} 種各至少一筆：${stationRunKeepCases.join("、")}。`);

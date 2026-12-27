@@ -61,9 +61,13 @@ export function registerRunRecordRoutes(app: Hono, opts: RunRecordRouteOptions):
     } else {
       const runsDir = opts.dirs.runsDir;
       let stem: string | undefined;
+      // 同一站後面已經有新的一輪：這一輪算做完。
+      let superseded = false;
       let scanFailed = false;
       try {
-        stem = scanRuns(runsDir, task).runs[n - 1]?.stem;
+        const runs = scanRuns(runsDir, task).runs;
+        stem = runs[n - 1]?.stem;
+        superseded = runs.slice(n).some((r) => r.station === runs[n - 1]?.station);
       } catch {
         scanFailed = true;
       }
@@ -71,6 +75,9 @@ export function registerRunRecordRoutes(app: Hono, opts: RunRecordRouteOptions):
         result = readRunRecord(runsDir, task, n, { alive: "unknown", dockerLines: null }, readTail);
       } else if (stem === undefined) {
         result = null;
+      } else if (superseded) {
+        // 工人容器用 --rm 起，這一輪的已經不在。現在找得到的是新那一輪的，所以不問 Docker。
+        result = readRunRecord(runsDir, task, n, { alive: "gone", dockerLines: null }, readTail);
       } else {
         const docker = opts.docker ?? defaultDockerRun;
         const skill = SKILL_RE.exec(stem)?.[1] ?? "";

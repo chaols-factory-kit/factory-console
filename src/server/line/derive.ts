@@ -5,6 +5,7 @@ import type { TraceIndex } from "../local/traces.ts";
 import type { IssueRef, PullInfo, TimelineEvent } from "../source/types.ts";
 import { attributeComments, PERIOD_GRACE_MS, type RawComment, type StateEntry, type StationPeriod } from "./comments.ts";
 import { buildEdges } from "./paths.ts";
+import { isMergedAwaiting } from "./ship.ts";
 import { labelStation, STATION_SKILL, type DispatchTable } from "./table.ts";
 
 export interface LineInput {
@@ -137,6 +138,8 @@ export function deriveLine(input: LineInput): Line {
   let current: PathNode | null;
   if (labelAnomaly) current = null;
   else if (task.state === "closed") current = merged ? "上線" : null;
+  // 合併過、還沒關：標籤還是 fac-evidence，但已經輪到上線站。
+  else if (isMergedAwaiting(task.state, nowLabels, pulls)) current = "上線";
   else {
     const last = chain.at(-1);
     if (!last) current = "分辨";

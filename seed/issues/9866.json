@@ -1,0 +1,71 @@
+{
+  "number": 9866,
+  "title": "範例：沒有畫面的子任務、內文沒有那一行",
+  "body": "合成資料。no-screen-body-line：停在驗證關卡，整筆沒有可操作的畫面，好撤銷 × 小範圍。自己沒有模式標籤，主任務 #9860 帶 fac-gate-pm。PR #9876 的 CI 全綠。內文沒有單獨寫「驗證：沒有可操作的畫面」那一行，只在這一句中間提到它。",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature",
+    "fac-sev-normal"
+  ],
+  "created_at": "2026-12-04T07:05:00Z",
+  "relations": {
+    "parent": 9860
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T07:15:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:15:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T08:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T08:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-04T08:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T08:30:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-04T10:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-review-clean",
+      "at": "2026-12-04T10:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

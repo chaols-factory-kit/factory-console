@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>手機任務頁補齊右欄畫面稿</title>
+<meta name="claude:search" content="手機任務頁的畫面稿：工人停下來的原因、PR 卡住的提示、可以點的決定，各有現在與改後對照，最後一支手機可以按。Mobile task page mock-up with before and after.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#242424);--ink:light-dark(#000,#c9c9c9);--soft:light-dark(#f1f3f5,#1a1a1a);--line:light-dark(#ced4da,#424242);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1c7ed6,#4dabf7);--red:light-dark(#c92a2a,#ff8787);--redbg:light-dark(#fff0f0,#3a2323);--flash:light-dark(#fff3bf,#4d4320)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.6 system-ui,-apple-system,'Noto Sans TC','PingFang TC','Noto Sans CJK TC',sans-serif}
+main{max-width:840px;margin:auto;padding:28px 16px 48px}
+h1{font-size:26px;line-height:1.3;margin:0 0 4px}h2{font-size:18px;margin:36px 0 2px}
+.note{margin:0 0 10px;color:var(--dim);font-size:15px}
+.pair{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+figure{margin:0;flex:1 1 320px;max-width:390px}figcaption{font-size:14px;color:var(--dim);margin-bottom:4px}
+.phone{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;align-items:center}
+dt{font-weight:700}dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}
+.chip{padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:14px;white-space:nowrap}
+.hit{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}.hit .chip{color:var(--blue)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.stuck{margin-top:10px;padding:8px 12px;border-left:3px solid light-dark(#fa5252,#fa5252);border-radius:0 4px 4px 0;background:var(--redbg)}
+.stuck b{display:block}.stuck button{min-height:44px;color:var(--blue)}
+.trail{font-size:14px;padding:0;margin:0;list-style:none}.trail li{padding:6px 0;border-top:1px solid var(--line)}.trail a{color:var(--blue)}.trail .chip{font-size:13px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}summary::before{content:"▸";margin-right:8px;color:var(--dim)}[open]>summary::before{content:"▾"}
+.old{margin:0;padding:2px 0}
+.dec{display:block;width:100%;min-height:44px;padding:8px 4px;border-top:1px solid var(--line)}.dec:hover{background:var(--soft)}
+.dec span:first-child{display:flex;align-items:center;gap:8px}.dec time{margin-left:auto;font-size:14px;color:var(--dim);white-space:nowrap}
+.dec .res{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--dim);font-size:15px;margin-top:2px}
+.steps{display:flex;flex-direction:column;margin:12px 0;border-top:1px solid var(--line)}
+.steps button{display:flex;gap:10px;align-items:center;min-height:44px;padding:0 8px;border-radius:6px}.steps button::before{content:"✓";width:22px;height:22px;border-radius:50%;background:#2b8a3e;color:#fff;font-size:13px;display:grid;place-items:center;flex:none}
+.steps [aria-current=true]{background:light-dark(#f3f0ff,#2f2a45);font-weight:700}
+.now{border-top:1px solid var(--line);padding-top:12px;min-height:180px}.box{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-top:8px}
+.box.on{animation:f 1.5s ease-out}@keyframes f{0%,40%{background:var(--flash)}}
+@media(prefers-reduced-motion:reduce){.box.on{animation:none;outline:2px solid var(--blue)}}
+.scroll{height:640px;overflow-y:auto}
+</style></head><body><main>
+<h1>手機任務頁補上電腦右欄有的三樣</h1>
+<p class="note">編號、時間與文字是範例。改後的樣子以 #2936 做完為準，所以 PR 已經是三列。</p>
+
+<h2>1. 工人停下來的原因</h2>
+<p class="note">寫在「誰處理」旁邊，跟電腦同樣的字：工人失敗、工人停了、標籤沒變、連續被砍掉。沒停就不出現。</p>
+<div class="pair">
+<figure><figcaption>現在</figcaption><div class="phone"><dl><dt>類型</dt><dd><span class="chip">修錯</span></dd><dt>誰處理</dt><dd>親自決定</dd></dl></div></figure>
+<figure><figcaption>改成這樣</figcaption><div class="phone"><dl><dt>類型</dt><dd><span class="chip">修錯</span></dd><dt>誰處理</dt><dd><span class="chip">親自決定</span><span class="chip">工人失敗</span></dd></dl></div></figure>
+</div>
+
+<h2>2. PR 卡住的提示</h2>
+<p class="note">CI 失敗，或派工停手而 PR 還沒合併，才出現。放在頂端清單下面，平常收著，點了才讀合併佇列的經過。</p>
+<div class="pair">
+<figure><figcaption>現在：只看得到 CI failure</figcaption><div class="phone"><dl><dt>PR</dt><dd>PR #2910　CI failure</dd><dt>被擋住</dt><dd>沒有</dd></dl></div></figure>
+<figure><figcaption>改成這樣，收著</figcaption><div class="phone" data-stuck="CI 失敗，PR 卡住了" data-ci="失敗"></div></figure>
+<figure><figcaption>點開之後</figcaption><div class="phone" data-stuck="CI 失敗，PR 卡住了" data-ci="失敗" data-open></div></figure>
+<figure><figcaption>派工停手時，換一句話</figcaption><div class="phone" data-stuck="派工停手，PR 還沒合併" data-ci="通過"></div></figure>
+</div>
+
+<h2>3. 決定可以點</h2>
+<p class="note">一樣在最下面、預設收起。展開後每一筆兩行，整筆都能點。</p>
+<div class="pair">
+<figure><figcaption>現在：只有字，不能點</figcaption><div class="phone"><details open><summary>決定（3）</summary><p class="old">驗證：退回，手機版的按鈕太小　12-26 14:20</p><p class="old">審查：看過了　12-26 11:05</p><p class="old">規格：核准　12-25 20:12</p></details></div></figure>
+<figure><figcaption>改成這樣</figcaption><div class="phone"><details open><summary>決定（3）</summary><div data-dec></div></details></div></figure>
+</div>
+
+<h2>點了決定會怎樣</h2>
+<p class="note">這一支可以按。往下捲到「決定」，點一筆：上面換到那一站，捲到那個決定，亮一下。</p>
+<div class="phone scroll" id="demo" style="max-width:390px" tabindex="0" aria-label="可以操作的手機畫面">
+<b style="font-size:20px">#2910 執行紀錄只在跑完才寫最後一句</b>
+<dl style="margin-top:8px"><dt>誰處理</dt><dd><span class="chip">自動</span></dd><dt>PR</dt><dd><a class="hit" href="#pr"><span class="chip">#2910</span></a><span class="chip">開著</span></dd><dt>CI</dt><dd><span class="chip">通過</span></dd><dt>commit</dt><dd><code>6b795a7</code></dd><dt>被擋住</dt><dd>沒有</dd></dl>
+<div class="steps" id="steps"></div><div class="now" id="now"></div>
+<details open><summary>決定（3）</summary><div data-dec></div></details>
+</div>
+</main>
+<script>{
+const D=[['驗證','你退回','12-26 14:20','手機版的按鈕太小，手指按不到，請改成跟其他頁一樣高'],['審查','你決定','12-26 11:05','看過了'],['規格','你核准','12-25 20:12','需求與畫面']];
+const decs=D.map((d,i)=>`<button type="button" class="dec" data-i="${i}"><span><span class="chip">${d[0]}</span>${d[1]}<time>${d[2]}</time></span><span class="res">${d[3]}</span></button>`).join('');
+for(const e of document.querySelectorAll('[data-dec]'))e.innerHTML=decs;
+const trail='<ul class="trail"><li>12-26 15:02 <span class="chip">被移出</span> CI 沒過 <a href="#ci">那一次的 CI</a></li><li>12-26 14:48 <span class="chip">送進</span></li></ul>';
+const draw=(e,open)=>{e.innerHTML=`<dl><dt>PR</dt><dd><a class="hit" href="#pr"><span class="chip">#2910</span></a><span class="chip">開著</span></dd><dt>CI</dt><dd><span class="chip">${e.dataset.ci}</span></dd><dt>commit</dt><dd><code>6b795a7</code></dd><dt>被擋住</dt><dd>沒有</dd></dl><div class="stuck"><b>${e.dataset.stuck}</b><button type="button" aria-expanded="${open}">${open?'收起':'看'}合併佇列的經過</button>${open?trail:''}</div>`;e.querySelector('button').onclick=()=>draw(e,!open)};
+for(const e of document.querySelectorAll('[data-stuck]'))draw(e,'open' in e.dataset);
+const steps=document.getElementById('steps'),now=document.getElementById('now'),demo=document.getElementById('demo');
+const show=(name,hit)=>{steps.innerHTML=['規格','實作','審查','驗證'].map(s=>`<button type="button" aria-current="${s===name}">${s}</button>`).join('');
+const d=D.find(x=>x[0]===name);now.innerHTML=`<b>${name}</b><p style="margin:6px 0">這一站的內容。</p>${d?`<div class="box${hit?' on':''}"><b>決定</b><br>${d[1]}　${d[2]}<br>${d[3]}</div>`:''}`;
+if(hit){const b=now.querySelector('.box');demo.scrollTop+=b.getBoundingClientRect().top-demo.getBoundingClientRect().top-260}};
+show('實作');
+steps.onclick=e=>{const b=e.target.closest('button');if(b)show(b.textContent)};
+demo.addEventListener('click',e=>{const b=e.target.closest('.dec');if(b)show(D[b.dataset.i][0],true)});
+document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()});
+}</script></body></html>

@@ -26,6 +26,7 @@ async function knownSpecs(reader: ReadSource, memo: Memo | undefined): Promise<S
 }
 
 // 通知用的輕量讀取：開著的任務、開著的 PR、時間線。規格 0 次新讀取，PR 細節與消失的任務不讀。
+// 只補讀帶 fac-evidence 那幾筆已經不在開著清單裡的 PR（見 light-read.ts 的 skipPullBackfill）。
 // 組任務重用 lightRead 的 assembleTasks 路徑，不複製。
 export async function readOpenForNotify(
   reader: ReadSource,

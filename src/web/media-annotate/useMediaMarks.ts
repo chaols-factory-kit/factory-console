@@ -1,6 +1,6 @@
 // 燈箱裡證據標註的狀態：草稿（存在瀏覽器）與目前開著的卡片。
 // 見 specs/media-annotate/design.md 6.1、6.4。
-// 寫草稿只在加上、修改、刪掉、放手移動框的時候；拖框中不寫。不碰網路。
+// 寫草稿只在加上、打字改已經加上的那一則、刪掉、放手移動框的時候；拖框中不寫。不碰網路。
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { mediaDoc, verifyScope } from "../article-annotate/gateDoc.ts";
@@ -10,14 +10,14 @@ import { clampRect, type Rect, type Size } from "./geometry.ts";
 
 export type Card =
   | { mode: "new"; rect: Rect; size: Size; note: string; t: { start: number; end: number } | null }
-  | { mode: "view"; id: string }
-  | { mode: "edit"; id: string; note: string };
+  /** 打開已經加上的那一則：就是可以改的 */
+  | { mode: "view"; id: string };
 
 export interface UseMediaMarks {
   /** 這一個檔的標註 */
   marks: MediaAnnotation[];
   card: Card | null;
-  /** 新增或修改寫到一半：這時候 Esc 與「關閉」不關燈箱 */
+  /** 新增寫到一半：這時候 Esc 與「關閉」不關燈箱。改已經加上的字打了就存，不算 */
   composing: boolean;
   /** 開一個新框的輸入卡。框會被夾在原圖內 */
   begin: (rect: Rect, size: Size, t?: { start: number; end: number } | null) => void;
@@ -31,9 +31,8 @@ export interface UseMediaMarks {
   /** 「取消」或收起 */
   cancel: () => void;
   open: (id: string) => void;
-  startEdit: () => void;
-  /** 「修改」存檔 */
-  saveEdit: () => void;
+  /** 改已經加上的那一則的字：直接寫草稿 */
+  editNote: (id: string, note: string) => void;
   /** 「刪掉」：不再問 */
   remove: (id: string) => void;
   /** 放手之後才寫：移動或調整大小 */
@@ -58,8 +57,8 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
   // 換張或換 PR：沒寫完的丟掉，不建立任何標註。
   useEffect(() => setCard(null), [key, file]);
 
-  const composing = card !== null && card.mode !== "view";
-  const hasText = card !== null && card.mode !== "view" && card.note.trim() !== "";
+  const composing = card?.mode === "new";
+  const hasText = card?.mode === "new" && card.note.trim() !== "";
   useEffect(() => {
     setWriting(key, hasText);
     return () => setWriting(key, false);
@@ -74,7 +73,7 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     [],
   );
   const reshape = useCallback((rect: Rect) => setCard((c) => (c !== null && c.mode === "new" ? { ...c, rect: clampRect(rect, c.size) } : c)), []);
-  const setNote = useCallback((note: string) => setCard((c) => (c !== null && c.mode !== "view" ? { ...c, note } : c)), []);
+  const setNote = useCallback((note: string) => setCard((c) => (c?.mode === "new" ? { ...c, note } : c)), []);
   const cancel = useCallback(() => setCard(null), []);
   const open = useCallback((id: string) => setCard({ mode: "view", id }), []);
 
@@ -95,22 +94,15 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     setCard(null);
   }, [card, key, pull, file]);
 
-  const startEdit = useCallback(() => {
-    setCard((c) => {
-      if (c === null || c.mode !== "view") return c;
-      const m = readDraft(key).find((a) => a.id === c.id);
-      return m !== undefined && isMedia(m) ? { mode: "edit", id: c.id, note: m.note } : c;
-    });
-  }, [key]);
-
-  const saveEdit = useCallback(() => {
-    if (card === null || card.mode !== "edit") return;
-    writeDraft(
-      key,
-      readDraft(key).map((a) => (a.id === card.id && isMedia(a) ? { ...a, note: card.note } : a)),
-    );
-    setCard({ mode: "view", id: card.id });
-  }, [card, key]);
+  const editNote = useCallback(
+    (id: string, note: string) => {
+      writeDraft(
+        key,
+        readDraft(key).map((a) => (a.id === id && isMedia(a) ? { ...a, note } : a)),
+      );
+    },
+    [key],
+  );
 
   const remove = useCallback(
     (id: string) => {
@@ -133,5 +125,5 @@ export function useMediaMarks(task: number, pull: number, file: string): UseMedi
     [key],
   );
 
-  return { marks, card, composing, begin, setEnd, reshape, setNote, commit, cancel, open, startEdit, saveEdit, remove, setRect };
+  return { marks, card, composing, begin, setEnd, reshape, setNote, commit, cancel, open, editNote, remove, setRect };
 }

@@ -60,7 +60,7 @@ function useNow(stop: boolean): number {
   return now;
 }
 
-// only：只列那幾類，進度與已完成幾項也只算那幾類。不給就是全部七類。
+// only：只列那幾類，進度與已完成幾項也只算那幾類。不給就是全部八類。
 // compact：不畫品牌字與 repo、不撐滿視窗，詳細不分組。title：讀取中的標題，預設沿用「正在讀取工廠」。
 // 失敗與額度用完的標題不受 title 影響。noTip：不畫底下輪播的名詞說明。
 export function LoadingScreen(props: { state: LoadState; only?: LoadKey[]; compact?: boolean; title?: string; noTip?: boolean }): ReactNode {

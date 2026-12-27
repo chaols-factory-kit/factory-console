@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>證據節點資訊列畫面稿</title>
+<meta name="claude:search" content="任務頁中欄證據節點最上面那一列的畫面稿：現在與改後對照，加上多個 PR、審查站、實作站與手機的樣子，跟右欄重複的資訊都拿掉。Mock-up of the info row on the evidence step, before and after.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#242424);--ink:light-dark(#000,#c9c9c9);--soft:light-dark(#f1f3f5,#1a1a1a);--hover:light-dark(#f8f9fa,#3b3b3b);--line:light-dark(#ced4da,#424242);--btn:light-dark(#fff,#2e2e2e);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1c7ed6,#4dabf7);--fill:#1c7ed6;--thumb:light-dark(#dee2e6,#3b3b3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.6 system-ui,-apple-system,'Noto Sans TC','PingFang TC','Noto Sans CJK TC',sans-serif}
+main{max-width:800px;margin:auto;padding:28px 16px 48px}
+h1{font-size:26px;line-height:1.3;margin:0 0 4px}
+h2{font-size:18px;margin:36px 0 2px}
+.note{margin:0 0 10px;color:var(--dim);font-size:15px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:16px 20px;overflow-wrap:anywhere}
+a{color:var(--blue)}
+/* 一個節點 */
+.step{position:relative;padding-left:40px}
+.dot{position:absolute;left:0;top:7px;width:28px;height:28px;border:2px solid var(--blue);border-radius:50%;display:grid;place-items:center;color:var(--blue)}
+.dot svg{width:15px;height:15px}
+.head{display:flex;flex-wrap:wrap;align-items:center;min-height:44px;font-weight:700}
+.head small{margin-left:auto;font-weight:400;font-size:13px;color:var(--dim)}
+/* 這次要做的那一列 */
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:14px;font-size:14px;color:var(--dim)}
+.diff{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--btn);color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap}
+.diff:hover{background:var(--hover)}.diff svg{width:13px;height:13px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.phone .diff{min-height:44px;padding:0 16px}
+.thumbs{display:flex;gap:6px;margin-bottom:20px}
+.thumbs i{width:72px;height:52px;border-radius:4px;background:var(--thumb);display:grid;place-items:center;font-style:normal;font-size:14px;color:var(--dim)}
+.art{font-size:17px;line-height:1.9}.art p{margin:0 0 .8em}.art h3{font-size:21px;line-height:1.5;margin:0 0 .4em}
+.phone{max-width:390px}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;align-items:center}
+.facts dt{font-weight:700}.facts dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.facts code{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}
+.chip{padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:14px;color:var(--ink)}
+.hit{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}.hit .chip{color:var(--blue)}
+</style></head><body><main>
+<h1>證據節點最上面那一列</h1>
+<p class="note">只有這一列是新的。文章內容是範例，縮圖用灰塊代替。</p>
+
+<h2>現在</h2>
+<p class="note">三樣東西黏在一起，看不出哪裡斷開。</p>
+<div class="card">PR #29106b795a7<a href="#now" id="now">看 diff</a></div>
+
+<h2>改成這樣</h2>
+<p class="note">只留「看 diff」。版本在文章第一行，PR 編號在右欄（手機在頂端），這裡都不重複。</p>
+<div class="card" data-step="證據" data-title="證據 — 6b795a7"></div>
+
+<h2>有兩個以上的 PR</h2>
+<p class="note">右欄只列一個 PR，所以這時才寫出編號。</p>
+<div class="card" data-step="證據" data-title="證據 — 6b795a7" data-pr="PR #2910"></div>
+
+<h2>審查站</h2>
+<p class="note">同一個樣子。版本一樣在文章第一行。</p>
+<div class="card" data-step="風險說明" data-title="風險說明 — 6b795a7"></div>
+
+<h2>電腦的實作站，只有一個 PR</h2>
+<p class="note">PR、狀態、CI 右欄都有，所以沒有這一列，直接從 PR 說明開始。</p>
+<div class="card" data-step="PR" data-title="改了什麼" data-none></div>
+
+<h2>電腦的實作站，有兩個以上的 PR</h2>
+<p class="note">內容不動，只把間距補上。</p>
+<div class="card" data-step="PR" data-title="改了什麼" data-impl></div>
+
+<h2>手機的證據節點</h2>
+<p class="note">排法一樣，按鈕加高到 44px，手指好按。上面是一個 PR，下面是兩個以上。</p>
+<div class="card phone" data-step="證據" data-title="證據 — 6b795a7"></div>
+<div class="card phone" style="margin-top:12px" data-step="證據" data-title="證據 — 6b795a7" data-pr="PR #2910"></div>
+
+<h2>手機的實作站</h2>
+<p class="note">跟電腦同一條規則。上面是一個 PR，下面是兩個以上。</p>
+<div class="card phone" data-step="PR" data-title="改了什麼" data-none></div>
+<div class="card phone" style="margin-top:12px" data-step="PR" data-title="改了什麼" data-impl></div>
+
+<h2>手機頂端，現在</h2>
+<p class="note">PR 不能點，沒寫開著還是已合併，CI 是英文。</p>
+<div class="card phone"><dl class="facts"><dt>誰處理</dt><dd>你</dd><dt>PR</dt><dd>PR #2910　CI success</dd><dt>被擋住</dt><dd>沒有</dd></dl></div>
+
+<h2>手機頂端，改成這樣</h2>
+<p class="note">PR、CI、commit 三列的內容跟電腦右欄一樣，PR 可以點。其他列不動。</p>
+<div class="card phone"><dl class="facts"><dt>誰處理</dt><dd>你</dd><dt>PR</dt><dd><a class="hit" href="#pr"><span class="chip">#2910</span></a><span class="chip">開著</span></dd><dt>CI</dt><dd><span class="chip">通過</span></dd><dt>commit</dt><dd><code>6b795a7</code></dd><dt>被擋住</dt><dd>沒有</dd></dl></div>
+</main>
+<script>{
+const out='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/></svg>';
+const body={
+證據:'<p><b>做完之後，你在右上角看得到這個產品的頭像。</b></p>',
+風險說明:'<p>落在哪一格：好撤銷 × 小範圍。</p>',
+PR:'<p>右上角多了產品的頭像。</p>'};
+const tick='<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 8 3.5 3.5L13 5"/></svg></span>';
+for(const e of document.querySelectorAll('[data-step]')){
+const d=e.dataset;
+const row='none' in d?'':'impl' in d?'<div class="row"><a href="#impl">PR #2910</a><span>開著</span><span>CI 通過</span></div>':`<div class="row">${d.pr?`<span>${d.pr}</span>`:''}<a class="diff" href="#diff">看 diff${out}</a></div>`;
+const thumbs=d.step==='證據'?'<div class="thumbs"><i>圖</i><i>圖</i><i>▶</i></div>':'';
+e.innerHTML=`<div class="step">${tick}<div class="head">${d.step}<small>14:20</small></div>${row}${thumbs}<div class="art"><h3>${d.title}</h3>${body[d.step]}</div></div>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()});
+}</script></body></html>

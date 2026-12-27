@@ -1,0 +1,6 @@
+{
+  "title": "任務頁的 PR 那一列不再黏成一串",
+  "summary": "驗證與審查站的那一列只留「看 diff」，有兩個以上的 PR 才多寫編號；實作站只有一個 PR 時整列拿掉。手機頂端改成寫 PR 狀態、CI 與 commit，PR 編號可以點開。",
+  "minor": false,
+  "tier": "improved"
+}

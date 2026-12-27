@@ -8,6 +8,7 @@ import { SeverityMajor } from "../icons/index.ts";
 import { StationName } from "../icons/StationName.tsx";
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
+import { CHECKING_ROW, QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
 import type { Card, CellKey } from "./cells.ts";
@@ -75,7 +76,7 @@ function pillOf(item: Card["items"][number]): ReactNode {
 function ItemRow({ item, animate }: { item: Card["items"][number]; animate: boolean }): ReactNode {
   const sub = useSubtask({ number: item.number, title: item.title ?? "" });
   return (
-    <a className={animate ? "status-item is-enter" : "status-item"} href={item.href}>
+    <a className={["status-item", animate ? "is-enter" : "", item.checking === true ? CHECKING_ROW : ""].filter(Boolean).join(" ")} href={item.href}>
       <span className={item.alert ? "status-pill is-alert" : "status-pill"}>{pillOf(item)}</span>
       <Code fz="xs" className="status-no">
         #{item.number}
@@ -88,6 +89,7 @@ function ItemRow({ item, animate }: { item: Card["items"][number]; animate: bool
           </Text>
         </Tooltip>
       )}
+      {item.checking === true ? <QueueCheckChip /> : null}
       {item.auto === true ? <HandlingNote handling="auto" label={HANDLING_NAME.auto} /> : null}
     </a>
   );
@@ -170,7 +172,8 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
   const alert = card.items.some((i) => i.alert);
   // 待決定卡有親自決定的任務：筆數與「親自決定」的數字改成待決定的代表色。
   const ownerHot = card.key === "waiting" && card.handling !== undefined && card.handling.owner > 0;
-  const faded =card.count === 0 && !card.blockedPending;
+  // 筆數是 0 但清單有東西（只有合併佇列還沒定的那幾筆）不變淡。
+  const faded = card.count === 0 && card.items.length === 0 && !card.blockedPending;
   const cls = ["status-card", `is-${card.key}`, faded ? "is-zero" : ""].filter(Boolean).join(" ");
 
   return (

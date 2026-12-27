@@ -1,12 +1,12 @@
 import type { Hono } from "hono";
-import type { PollResponse } from "../../shared/model.ts";
+import type { PollResponse, Station } from "../../shared/model.ts";
 import type { Source } from "../config.ts";
 import type { NotifyCache } from "../notify/cache.ts";
 import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { join } from "node:path";
 import { readTraceIndex } from "../local/traces.ts";
-import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedSwitched } from "../poll/overlay.ts";
+import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedSwitched, stationsToAdd } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 import { createNotifyContext } from "../notify/context.ts";
@@ -23,18 +23,20 @@ export function simulatedReader(
   source: Source,
   seedDir: string | undefined,
   query: (name: string) => string | undefined,
-): { fail: true } | { fail: false; reader: ReadSource; traces?: string; running?: Set<number> } {
+): { fail: true } | { fail: false; reader: ReadSource; traces?: string; running?: Set<number>; stations?: Map<number, Station> } {
   if (source !== "seed" || !seedDir) return { fail: false, reader };
   const sim = resolveSeedScript(seedDir, query("seed-script"), query("step"));
   if (sim.fail) return { fail: true };
   const base = sim.change ? closeSpecGates(applyChange(reader, sim.change), gatesToClose(sim.change)) : reader;
   const out = seedFailsQueue(query("seed-fail")) ? failSeedQueue(base) : base;
   const running = runningToAdd(sim.change);
+  const stations = stationsToAdd(sim.change);
   return {
     fail: false,
     reader: out,
     ...(sim.change?.traces === undefined ? {} : { traces: sim.change.traces }),
     ...(running.size > 0 ? { running } : {}),
+    ...(stations.size > 0 ? { stations } : {}),
   };
 }
 
@@ -112,6 +114,11 @@ export function registerPollRoutes(
           const baseRunning = seen.runningTasks;
           seen = { ...seen, runningTasks: () => new Set([...(baseRunning?.() ?? []), ...add]) };
         }
+        const stations = sim.stations;
+        if (stations) {
+          const baseStations = seen.runningStations;
+          seen = { ...seen, runningStations: () => new Map([...(baseStations?.() ?? []), ...stations]) };
+        }
       }
       const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""));
       // 預覽情境 seed-decision：重讀也要拿掉同一批，不然第一次重讀就把它們換回來。只有 seed 模式才讀。
@@ -119,8 +126,9 @@ export function registerPollRoutes(
       if (decision !== undefined) {
         read.tasks = filterDecision(read.tasks, decision, await createNotifyContext(reader).handling(read.tasks, now));
       }
-      // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整（沒有缺口）才餵，只放開著的任務。
-      if (opts.openCache && source === reader && read.gaps.length === 0) {
+      // 餵開著的暫存：只有真實來源（沒被模擬）、讀得完整才餵，只放開著的任務。
+      // 合併佇列缺口不算不完整：任務上帶著 queue_check，通知照樣算得對。
+      if (opts.openCache && source === reader && read.gaps.every((g) => g.key === "queue")) {
         opts.openCache.feed({ now, tasks: read.tasks.filter((t) => t.state === "open") });
       }
       // 額度在讀完之後才問：這一次讀的標頭才算數。沒有就不放這個欄位。

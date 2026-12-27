@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { RunCall, RunRecord, RunStep } from "../../../shared/run-record.ts";
+import type { RunCall, RunRecord, RunSaid, RunStep } from "../../../shared/run-record.ts";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { RunCalls } from "./RunCalls.tsx";
 
@@ -317,6 +317,151 @@ describe("RunCalls 空與其他", () => {
     const h = await render([step([call()])], record({ alive: "running", outcome: null }));
     expect(h.textContent).not.toContain("工人最後說");
     expect(h.textContent).toContain("token 還在算");
+  });
+});
+
+describe("RunCalls 工人說", () => {
+  const AT = new Date(2026, 11, 26, 0, 42, 50).getTime();
+  const said = (after_calls: number, text: string, at_ms: number | null = AT): RunSaid => ({ at_ms, text, after_calls });
+  const saidRows = (h: HTMLElement): Element[] => [...h.querySelectorAll(".run-said")];
+  // 清單裡的列照畫面上的順序：動作寫它的目標，說的話寫「說:第一行」。
+  const order = (h: HTMLElement): string[] =>
+    [...h.querySelectorAll(".run-call-list > li")].map((li) =>
+      li.classList.contains("run-said") ? `說:${li.querySelector(".run-call-target")?.textContent}` : (li.querySelector(".run-call-target")?.textContent ?? ""),
+    );
+  const cmds = (...names: string[]): RunCall[] => names.map((n) => call({ input: JSON.stringify({ command: n }) }));
+  const expand = async (steps: RunStep[], rec: RunRecord): Promise<HTMLElement> => {
+    const h = await render(steps, rec);
+    await click(button(h, "展開動作"));
+    return h;
+  };
+
+  it("照 after_calls 插在動作之間，可以在最前與最後", async () => {
+    const h = await expand(
+      [step(cmds("a", "b")), step(cmds("c"))],
+      record({ said: [said(0, "開工前"), said(2, "停一"), said(3, "停二"), said(3, "停三")] }),
+    );
+    expect(order(h)).toEqual(["說:開工前", "a", "b", "說:停一", "c", "說:停二", "說:停三"]);
+  });
+
+  it("一列由左到右：開始時間、「工人說」、第一行；沒有花多久與費用", async () => {
+    const h = await expand([step(cmds("a"), { cost_usd: 0.09 })], record({ said: [said(1, "\n\n先停一下。\n第二行")] }));
+    const row = saidRows(h)[0]!;
+    const cells = [...head(row).children].map((c) => c.className.split(" ")[0]);
+    expect(cells).toEqual(["run-call-time", "run-call-verb", "run-call-target"]);
+    expect(row.querySelector(".run-call-time")?.textContent).toBe("00:42:50");
+    expect(row.querySelector(".run-call-verb")?.textContent).toBe("工人說");
+    expect(row.querySelector(".run-call-target")?.textContent).toBe("先停一下。");
+    expect(row.querySelector(".run-call-dur")).toBeNull();
+    expect(row.querySelector(".run-call-cost")).toBeNull();
+  });
+
+  it("預設收合；點開看全文，Markdown 排好版，看不到「工廠回饋」；再點縮回", async () => {
+    const h = await expand([step(cmds("a"))], record({ said: [said(1, "讀完了。\n\n**現況：**\n\n- 一\n\n## 工廠回饋\n\n- 缺：不顯示")] }));
+    const row = saidRows(h)[0]!;
+    expect(head(row).getAttribute("aria-expanded")).toBe("false");
+    expect(row.querySelector(".text")).toBeNull();
+    await click(head(row));
+    expect(head(row).getAttribute("aria-expanded")).toBe("true");
+    expect(row.querySelector(".text strong")?.textContent).toBe("現況：");
+    expect(row.querySelector(".text li")?.textContent).toBe("一");
+    expect(row.textContent).not.toContain("工廠回饋");
+    expect(row.textContent).not.toContain("不顯示");
+    await click(head(row));
+    expect(row.querySelector(".text")).toBeNull();
+  });
+
+  it("去掉「工廠回饋」之後是空的不列，也不算進數量", async () => {
+    const h = await expand([step(nCalls(13))], record({ said: [said(1, "## 工廠回饋\n\n- 缺：x"), said(2, "  \n ")] }));
+    expect(saidRows(h)).toHaveLength(0);
+    expect(chips(h)[0]).toBe("全部 13");
+    expect(chips(h).some((c) => c.startsWith("工人說"))).toBe(false);
+  });
+
+  it("at_ms 是 null：時間留空，位置不變", async () => {
+    const h = await expand([step(cmds("a", "b"))], record({ said: [said(1, "沒時間", null)] }));
+    expect(saidRows(h)[0]!.querySelector(".run-call-time")?.textContent).toBe("");
+    expect(order(h)).toEqual(["a", "說:沒時間", "b"]);
+  });
+
+  it("縮著時說的話跟動作一起收起；留的那一列只留動作", async () => {
+    const h = await render(
+      [step(cmds("a", "b"))],
+      record({ alive: "running", outcome: null, summary: null, said: [said(2, "停著")] }),
+    );
+    expect(saidRows(h)).toHaveLength(0);
+    expect(rows(h)).toHaveLength(1);
+    expect(rows(h)[0]!.textContent).toContain("b");
+  });
+
+  it("跑著變結束：最近一次從清單消失，出現在「工人最後說」", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    const steps = [step(cmds("a"))];
+    const show = async (rec: RunRecord): Promise<void> => {
+      await act(async () => {
+        root.render(
+          <MantineProvider>
+            <RunCalls steps={steps} record={rec} />
+          </MantineProvider>,
+        );
+      });
+    };
+    await show(record({ alive: "running", outcome: null, summary: null, said: [said(1, "第一次"), said(1, "最近一次")] }));
+    await click(button(host, "展開動作"));
+    expect(order(host)).toEqual(["a", "說:第一次", "說:最近一次"]);
+    expect(host.textContent).not.toContain("工人最後說");
+    await show(record({ summary: "最近一次", said: [said(1, "第一次")] }));
+    expect(order(host)).toEqual(["a", "說:第一次"]);
+    expect(host.querySelector(".run-last-said")?.textContent).toContain("最近一次");
+  });
+
+  it("篩選門檻與「全部」算兩種列的合計；總覽只算動作", async () => {
+    const h12 = await expand([step(nCalls(10))], record({ said: [said(1, "x"), said(2, "y")] }));
+    expect(h12.querySelector(".run-filter")).toBeNull();
+    document.body.innerHTML = "";
+    const h13 = await expand([step(nCalls(11))], record({ said: [said(1, "x"), said(2, "y")] }));
+    expect(chips(h13)[0]).toBe("全部 13");
+    expect(h13.querySelector(".run-overview-line")?.textContent).toContain("11 個動作");
+  });
+
+  it("「工人說」排在失敗之後、動詞之前；選它只剩說的話", async () => {
+    const calls = nCalls(13, (i) => (i === 2 ? { status: "failed" as const } : {}));
+    const h = await expand([step(calls)], record({ said: [said(1, "停一"), said(5, "停二")] }));
+    expect(chips(h).slice(0, 3)).toEqual(["全部 15", "失敗 1", "工人說 2"]);
+    await click(button(h, "工人說 2"));
+    expect(order(h)).toEqual(["說:停一", "說:停二"]);
+  });
+
+  it("選失敗或某一種動詞時沒有說的話", async () => {
+    const calls = nCalls(13, (i) => (i === 2 ? { status: "failed" as const } : {}));
+    const h = await expand([step(calls)], record({ said: [said(1, "停一")] }));
+    await click(button(h, "失敗 1"));
+    expect(saidRows(h)).toHaveLength(0);
+    expect(rows(h)).toHaveLength(1);
+    await click(button(h, /^讀 /));
+    expect(saidRows(h)).toHaveLength(0);
+    expect(rows(h).length).toBeGreaterThan(0);
+  });
+
+  it("沒有說的話就沒有「工人說」這一項", async () => {
+    const h = await expand([step(nCalls(13))], record({ said: [] }));
+    expect(chips(h).some((c) => c.startsWith("工人說"))).toBe(false);
+  });
+
+  it("只有說的話而沒有動作：照樣列出，不寫沒有動作", async () => {
+    for (const rec of [
+      record({ said: [said(0, "只說話")] }),
+      record({ alive: "running", outcome: null, summary: null, said: [said(0, "只說話")] }),
+    ]) {
+      const h = await render([], rec);
+      expect(h.textContent).not.toContain("這一輪沒有存動作");
+      expect(h.textContent).not.toContain("工人起來了");
+      await click(button(h, "展開動作"));
+      expect(order(h)).toEqual(["說:只說話"]);
+      document.body.innerHTML = "";
+    }
   });
 });
 
