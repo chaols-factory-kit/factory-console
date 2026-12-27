@@ -22,6 +22,8 @@ import css from "./Lightbox.module.css";
 import { lightboxSrc, type LightboxItem } from "./model.ts";
 import { PhoneLightbox } from "./phoneLightbox.ts";
 import { SeekBar } from "./SeekBar.tsx";
+import { TapFlash, type Flash } from "./TapFlash.tsx";
+import { SKIP_SECONDS, createVideoTaps } from "./taps.ts";
 import { useLightboxView } from "./useLightboxView.ts";
 import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
 
@@ -45,7 +47,7 @@ export const pinchZoom = (startZoom: number, d0: number, d1: number): number => 
 const NO_MARKS: MediaAnnotation[] = [];
 
 // 影片的播放列放在會縮放的容器外面，在畫面下方那一列，不跟著縮放。
-function VideoBar({ video, marks, nums, openId, onOpen }: { video: HTMLVideoElement | null } & Pick<Parameters<typeof SeekBar>[0], "marks" | "nums" | "openId" | "onOpen">): ReactNode {
+function VideoBar({ video, phone, marks, nums, openId, onOpen }: { video: HTMLVideoElement | null; phone: boolean } & Pick<Parameters<typeof SeekBar>[0], "marks" | "nums" | "openId" | "onOpen">): ReactNode {
   const [t, setT] = useState(0);
   const [d, setD] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -65,13 +67,16 @@ function VideoBar({ video, marks, nums, openId, onOpen }: { video: HTMLVideoElem
   }, [video]);
   return (
     <div className={css.transport} role="group" aria-label="播放列">
-      <LbButton
-        icon={playing ? MediaPause : MediaPlay}
-        label={playing ? "暫停（空白鍵）" : "播放（空白鍵）"}
-        onClick={() => {
-          if (video !== null) togglePlay(video);
-        }}
-      />
+      {/* 手機版點影片就播放或暫停，不畫按鈕 */}
+      {phone ? null : (
+        <LbButton
+          icon={playing ? MediaPause : MediaPlay}
+          label={playing ? "暫停（空白鍵）" : "播放（空白鍵）"}
+          onClick={() => {
+            if (video !== null) togglePlay(video);
+          }}
+        />
+      )}
       <SeekBar
         time={t}
         duration={d}
@@ -90,8 +95,9 @@ function VideoBar({ video, marks, nums, openId, onOpen }: { video: HTMLVideoElem
   );
 }
 
-// 燈箱：從點的那一張開始，前後切換，最下面的縮圖列跳轉，圖與影片都能縮放拖曳。
-// 關閉（Esc、點外面、關閉鈕）之後焦點回到點開它的那個縮圖，列表不動。
+// 燈箱：從點的那一張開始，前後切換，圖與影片都能縮放拖曳。
+// 電腦版有按鈕與最下面的縮圖列；手機版用手勢（specs/lightbox-phone-landscape/design.md 6.2）。
+// 關閉（Esc、電腦版點外面、關閉鈕）之後焦點回到點開它的那個縮圖，列表不動。
 export function Lightbox({
   items,
   start,
@@ -294,10 +300,34 @@ export function Lightbox({
     };
   }, [video, drafting, dropDraft, retime]);
   useEffect(() => () => lp.cancel(), [lp]);
-  // 手機版光箱：單指滑動換張、連點兩下縮放。
+  // 手機版光箱：單指滑動換張；圖片與流程圖連點兩下縮放；錄影點一下播放或暫停、點兩下快轉。
   const start0 = useRef<{ x: number; y: number; multi: boolean } | null>(null);
   const lastTap = useRef<TapPoint | null>(null);
-  const closeTimer = useRef<number | null>(null);
+  // 這一下是按在紅框上：打開那一則，不算點影片
+  const onMark = useRef(false);
+  const foldTimer = useRef<number | null>(null);
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const clearFlash = useCallback(() => setFlash(null), []);
+  // 這一次打開播過哪幾張
+  const [played, setPlayed] = useState<ReadonlySet<number>>(new Set());
+  const taps = useRef(
+    createVideoTaps({
+      onSingle: () => {
+        const { video: v, rec: r, marks: mk } = ctx.current;
+        // 等的這一下裡出了虛線框：不做事
+        if (v === null || (mk.card !== null && mk.card.mode !== "view")) return;
+        if (r.live !== null) r.finish();
+        else togglePlay(v);
+        setFlash({ kind: v.paused ? "pause" : "play" });
+      },
+      onSkip: (side, total) => {
+        const v = ctx.current.video;
+        if (v === null) return;
+        v.currentTime = between(v.currentTime + side * SKIP_SECONDS, Number.isFinite(v.duration) ? v.duration : Infinity);
+        setFlash({ kind: "skip", side, total });
+      },
+    }),
+  ).current;
   // 縮圖列：收起只記在這一次打開的光箱；錄影長度讀一次就記著。
   const [stripOpen, setStripOpen] = useState(true);
   const [lengths, setLengths] = useState<Lengths>({});
@@ -306,9 +336,10 @@ export function Lightbox({
 
   useEffect(
     () => () => {
-      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      if (foldTimer.current !== null) window.clearTimeout(foldTimer.current);
+      taps.cancel();
     },
-    [],
+    [taps],
   );
 
   const go = (i: number): void => {
@@ -319,6 +350,8 @@ export function Lightbox({
     pinch.current = null;
     drag.current = null;
     lp.cancel();
+    taps.cancel();
+    setFlash(null);
     markHot.current = false;
     redraw.current = null;
     onDraft.current = false;
@@ -368,6 +401,7 @@ export function Lightbox({
       start0.current = { x: ev.clientX, y: ev.clientY, multi: false };
       dragged.current = false;
       held.current = null;
+      onMark.current = target?.closest(".ul-mk") != null;
       onDraft.current = drafting && target?.closest(".ul-mk.draft") != null;
       const onDot = onDraft.current && target?.closest("[data-corner]") != null;
       dot.current = onDot ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, at: Date.now() } : null;
@@ -375,6 +409,7 @@ export function Lightbox({
       pressable.current = an && !onDot && (!drafting || onDraft.current);
     } else {
       dot.current = null;
+      taps.cancel();
       if (start0.current !== null) start0.current.multi = true;
     }
     redraw.current = null;
@@ -394,7 +429,10 @@ export function Lightbox({
     if (touches.current.has(ev.pointerId)) {
       touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const s = start0.current;
-      if (s !== null && Math.hypot(ev.clientX - s.x, ev.clientY - s.y) > TAP_MAX_PX) dragged.current = true;
+      if (s !== null && Math.hypot(ev.clientX - s.x, ev.clientY - s.y) > TAP_MAX_PX) {
+        dragged.current = true;
+        taps.cancel();
+      }
     }
     // 跟紅框開始改大小同一個門檻：拖過就不是長按，拖回原處也一樣
     const h = dot.current;
@@ -419,7 +457,7 @@ export function Lightbox({
     const d = drag.current;
     if (d !== null) setPan({ x: d.px + ev.clientX - d.x, y: d.py + ev.clientY - d.y });
   };
-  // 單指放手：位移小算點擊（連點兩下縮放），橫向夠大交給 decideSwipe。兩指全程不算。
+  // 單指放手：位移小算點擊（錄影交給 taps，其他連點兩下縮放），橫向夠大交給 decideSwipe。兩指全程不算。
   const onGesture = (ev: ReactPointerEvent): void => {
     const s = start0.current;
     if (s === null || s.multi || touches.current.size > 0) return;
@@ -427,10 +465,20 @@ export function Lightbox({
     const dx = ev.clientX - s.x;
     const dy = ev.clientY - s.y;
     if (Math.hypot(dx, dy) <= TAP_MAX_PX) {
+      if (isVideo) {
+        lastTap.current = null;
+        // 紅框上、虛線框或輸入框開著：點一下與點兩下都不做事
+        if (onMark.current || drafting || mode === "new") taps.cancel();
+        else {
+          // 左右照圖那一格分
+          const cell = ev.currentTarget.getBoundingClientRect();
+          taps.tap(ev.clientX < cell.left + cell.width / 2 ? -1 : 1);
+        }
+        return;
+      }
       const now: TapPoint = { x: ev.clientX, y: ev.clientY, t: Date.now() };
       if (isDoubleTap(lastTap.current, now)) {
         lastTap.current = null;
-        if (items[index]?.kind === "video") ev.preventDefault();
         setZ(zoom === 1 ? DOUBLE_TAP_ZOOM : 1);
       } else {
         lastTap.current = now;
@@ -478,28 +526,28 @@ export function Lightbox({
   // 手機版等一個連點的間隔，第二次點擊到了就取消。
   const afterTap = (act: () => void): void => {
     if (!phone) return act();
-    if (closeTimer.current !== null) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
+    if (foldTimer.current !== null) {
+      window.clearTimeout(foldTimer.current);
+      foldTimer.current = null;
       return;
     }
-    closeTimer.current = window.setTimeout(() => {
-      closeTimer.current = null;
+    foldTimer.current = window.setTimeout(() => {
+      foldTimer.current = null;
       act();
     }, DOUBLE_TAP_MS);
   };
-  // 點圖外面的空白或圖上沒有框的地方。有打開的那一則只收起它；沒有就照舊：點空白關光箱
+  // 點圖外面的空白或圖上沒有框的地方。有打開的那一則只收起它；沒有的話電腦版點空白關光箱，手機版不關
   const onViewClick = (ev: ReactMouseEvent): void => {
     // 拖過的那一次、長按放手，瀏覽器補的 click 不算
     if (dragged.current || held.current !== null) return;
     if (ev.target instanceof Element && ev.target.closest(".ul-mk") !== null) return;
     if (mode === "new" || mode === "draft") return;
     if (mode === "view") {
-      // 正在標：不收起（原稿）
-      if (rec.live === null) afterTap(marks.cancel);
+      // 手機版點錄影只管播放，打開的那一則留著。正在標：不收起（原稿）
+      if (!(phone && isVideo) && rec.live === null) afterTap(marks.cancel);
       return;
     }
-    if (ev.target === ev.currentTarget) afterTap(() => closeRef.current());
+    if (!phone && ev.target === ev.currentTarget) closeRef.current();
   };
   const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
   // 播放列的拖曳聽在 document 上（Mantine）。光箱掛在 body，React 也聽在 body，
@@ -510,10 +558,10 @@ export function Lightbox({
   };
   const markBad = (): void => setFailed((s) => new Set(s).add(index));
   const vidOn = an && isVideo && !bad;
-  const addOn = an && !phone && imgSize !== null;
-  // 只有一張時縮圖列與開關都沒有；開關只有電腦版有，手機一律顯示。
-  const hasStrip = items.length > 1;
-  const toggleOn = hasStrip && !phone;
+  const videoShown = isVideo && !bad;
+  const addOn = an && imgSize !== null;
+  // 只有一張時縮圖列與開關都沒有。手機版也沒有。
+  const hasStrip = !phone && items.length > 1;
   const list = (
     <MarkList
       marks={tmarks}
@@ -599,6 +647,7 @@ export function Lightbox({
                   playsInline
                   aria-label={e.name}
                   onError={markBad}
+                  onPlay={() => setPlayed((s) => (s.has(index) ? s : new Set(s).add(index)))}
                   onLoadedMetadata={
                     an
                       ? (ev) => {
@@ -645,43 +694,49 @@ export function Lightbox({
               ) : null}
             </div>
           )}
+          {phone ? <TapFlash flash={videoShown ? flash : null} big={videoShown && !played.has(index) && !drafting && mode !== "new"} onDone={clearFlash} /> : null}
         </div>
         {phone || single ? null : <LbButton icon={Next} label="下一張" side="right" disabled={index === items.length - 1} onClick={() => go(index + 1)} />}
-        <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
-          {e.kind === "video" && !bad ? <VideoBar video={video} marks={an ? tmarks : NO_MARKS} nums={nums} openId={cardId} onOpen={fixed.jump} /> : null}
-          <div className={css.tools}>
-            {e.kind === "video" && !bad ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
-            <LbButton icon={ZoomOut} label="縮小" disabled={zoom <= ZOOM_MIN} onClick={() => setZ(zoom / 1.5)} />
-            <span className={css.pct} data-lb="zoom">
-              {Math.round(zoom * 100)}%
-            </span>
-            <LbButton icon={ZoomIn} label="放大" onClick={() => setZ(zoom * 1.5)} />
-            {zoom > ZOOM_MIN ? <LbButton icon={ZoomReset} label="還原大小" onClick={() => setZ(1)} /> : null}
-            {addOn || toggleOn ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
-            {addOn ? (
-              <LbButton
-                icon={AddMark}
-                label="加標註"
-                pressed={mode === "draft" || mode === "new"}
-                onClick={() => {
-                  // 虛線框還在：再按一次丟掉。寫字中不做事
-                  if (mode === "draft") marks.dropDraft();
-                  else if (mode !== "new") openDraft({ x: imgSize.w / 2, y: imgSize.h / 2 });
-                }}
-              />
-            ) : null}
-            {toggleOn ? <LbButton icon={stripOpen ? StripCollapse : StripExpand} label={stripOpen ? "收起縮圖列" : "展開縮圖列"} onClick={() => setStripOpen((o) => !o)} /> : null}
+        {/* 手機版沒有按鈕：錄影只剩播放列與時間，圖片與流程圖整列不畫 */}
+        {!phone || videoShown ? (
+          <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
+            {videoShown ? <VideoBar video={video} phone={phone} marks={an ? tmarks : NO_MARKS} nums={nums} openId={cardId} onOpen={fixed.jump} /> : null}
+            {phone ? null : (
+              <div className={css.tools}>
+                {videoShown ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
+                <LbButton icon={ZoomOut} label="縮小" disabled={zoom <= ZOOM_MIN} onClick={() => setZ(zoom / 1.5)} />
+                <span className={css.pct} data-lb="zoom">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <LbButton icon={ZoomIn} label="放大" onClick={() => setZ(zoom * 1.5)} />
+                {zoom > ZOOM_MIN ? <LbButton icon={ZoomReset} label="還原大小" onClick={() => setZ(1)} /> : null}
+                {addOn || hasStrip ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
+                {addOn ? (
+                  <LbButton
+                    icon={AddMark}
+                    label="加標註"
+                    pressed={mode === "draft" || mode === "new"}
+                    onClick={() => {
+                      // 虛線框還在：再按一次丟掉。寫字中不做事
+                      if (mode === "draft") marks.dropDraft();
+                      else if (mode !== "new") openDraft({ x: imgSize.w / 2, y: imgSize.h / 2 });
+                    }}
+                  />
+                ) : null}
+                {hasStrip ? <LbButton icon={stripOpen ? StripCollapse : StripExpand} label={stripOpen ? "收起縮圖列" : "展開縮圖列"} onClick={() => setStripOpen((o) => !o)} /> : null}
+              </div>
+            )}
           </div>
-        </div>
+        ) : null}
         {vidOn && phone && vmarks.length > 0 ? (
           <div className="ul-foot">
             <div className="ul-vm">{list}</div>
           </div>
         ) : null}
       </div>
-      {liveId !== null ? <LightboxHint text={phone ? "標註中，按暫停就停在這裡" : "標註中，按空白鍵就停在這裡"} /> : null}
+      {liveId !== null ? <LightboxHint text={phone ? "標註中，點影片就停在這裡" : "標註中，按空白鍵就停在這裡"} /> : null}
       {drafting ? <LightboxHint text={phone ? "拖動紅框，長按框內寫標註" : "拖動紅框，雙擊框內寫標註"} /> : null}
-      {hasStrip && (phone || stripOpen) ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
+      {hasStrip && stripOpen ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
       {vidOn && !phone && vmarks.length > 0 ? (
         <aside className={`ul-mside ${css.marks}`} aria-label="標註列表">
           {list}

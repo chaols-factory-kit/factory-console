@@ -131,7 +131,7 @@ describe("版面", () => {
     sideways();
     await mount([img]);
     vi.useFakeTimers();
-    const b = byName("放大")!;
+    const b = byName("關閉")!;
     await act(async () => {
       b.parentElement!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       b.parentElement!.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));

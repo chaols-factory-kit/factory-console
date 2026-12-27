@@ -81,6 +81,3 @@
 .layout:is([data-view="upright"], [data-view="wide"]) .time {
   line-height: 44px;
 }
-.layout:is([data-view="upright"], [data-view="wide"]) .sep {
-  display: none;
-}

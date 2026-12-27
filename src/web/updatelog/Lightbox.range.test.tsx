@@ -221,11 +221,11 @@ describe("邊播邊標", () => {
     expect(item("a").className).toContain("lit");
   });
 
-  it("手機的提示寫按暫停", async () => {
+  it("手機的提示寫點影片", async () => {
     narrow = true;
     await mount();
     await recordA();
-    expect(hint()).toBe("標註中，按暫停就停在這裡");
+    expect(hint()).toBe("標註中，點影片就停在這裡");
   });
 
   it("送 40 次 timeupdate 不寫草稿；停下來寫一次", async () => {

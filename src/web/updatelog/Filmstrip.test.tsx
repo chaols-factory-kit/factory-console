@@ -150,10 +150,10 @@ describe("縮圖列", () => {
     expect(byName("收起縮圖列")).not.toBeNull();
   });
 
-  it("手機：沒有開關，縮圖列在", async () => {
+  it("手機：沒有縮圖列，也沒有開關", async () => {
     phone = true;
     await mount(items, { annotate: true });
-    expect(cells()).toHaveLength(3);
+    expect(strip()).toBeNull();
     expect(byName("收起縮圖列")).toBeNull();
     expect(byName("展開縮圖列")).toBeNull();
   });

@@ -643,7 +643,7 @@ describe("點空白只收起打開的那一則", () => {
     await tap(image, 400, 300, "touch");
     await wait(DOUBLE_TAP_MS + 50);
     expect(card()).not.toBeNull();
-    expect(q('[data-lb="zoom"]')!.textContent).toBe("300%");
+    expect(view().dataset.zoom).toBe("3.00");
   });
 
   it("錄影：打開的那一項收起，光箱不關；正在標的時候點空白什麼都不做", async () => {
@@ -920,7 +920,7 @@ describe("停一下才動", () => {
     await wait(LONG_PRESS_MS);
     await ptr(view(), "pointermove", 100, 130, "touch", 1);
     await ptr(view(), "pointermove", 300, 130, "touch", 2);
-    expect(q('[data-lb="zoom"]')!.textContent).toBe("200%");
+    expect(view().dataset.zoom).toBe("2.00");
     await release(view(), [100, 130], "touch", 1);
     await release(view(), [300, 130], "touch", 2);
     expect(frame()).not.toBeNull();

@@ -59,7 +59,8 @@ const lb = (items: EvidenceRef[], start: number, onClose: () => void = () => {})
 const dlg = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const view = (): HTMLElement => dlg().querySelector<HTMLElement>(".ul-view")!;
 const counter = (): string => dlg().querySelector(".ul-lh span")!.textContent ?? "";
-const zoomText = (): string => dlg().querySelector('[data-lb="zoom"]')!.textContent ?? "";
+// 手機版沒有倍率的字，讀圖那一格帶的倍率
+const zoomText = (): string => `${Math.round(Number(view().dataset["zoom"]) * 100)}%`;
 const transformOf = (): string => dlg().querySelector<HTMLElement>(".ul-xf")!.style.transform;
 
 async function ptr(target: Element, type: string, id: number, x: number, y: number): Promise<Event> {
@@ -165,17 +166,15 @@ describe("手機版光箱", () => {
     expect(counter()).toBe("1 / 3");
   });
 
-  it("窄螢幕連點空白處兩下不關，單點一下等計時後才關", async () => {
+  it("窄螢幕點空白處不關，點一下、點兩下都一樣", async () => {
     const onClose = vi.fn();
     await mount(lb(three, 0, onClose));
     await click(view());
+    await wait(DOUBLE_TAP_MS + 50);
+    await click(view());
     await click(view());
     await wait(DOUBLE_TAP_MS + 50);
     expect(onClose).not.toHaveBeenCalled();
-    await click(view());
-    expect(onClose).not.toHaveBeenCalled();
-    await wait(DOUBLE_TAP_MS + 50);
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("電腦版點空白處立刻關", async () => {
@@ -186,26 +185,19 @@ describe("手機版光箱", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("點完空白處就卸載，計時器清掉", async () => {
-    const onClose = vi.fn();
-    const { render } = await mount(lb(three, 0, onClose));
-    await click(view());
-    await render(null);
-    await wait(DOUBLE_TAP_MS + 50);
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("影片連點兩下只縮放，不播放，事件被 preventDefault", async () => {
+  it("影片連點兩下不縮放，也不播放", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async () => {});
-    await mount(lb([ev("v.mp4", "video"), ev("a.png")], 0));
+    const { render } = await mount(lb([ev("v.mp4", "video"), ev("a.png")], 0));
     await tap();
-    const second = await tap();
-    expect(zoomText()).toBe("300%");
-    expect(second.defaultPrevented).toBe(true);
+    await tap();
+    expect(zoomText()).toBe("100%");
     expect(play).not.toHaveBeenCalled();
+    // 快轉之後的那一串還在等，卸載要清掉
+    await render(null);
   });
 
-  it("換張後縮圖列捲到現在那一張，aria-current 跟著", async () => {
+  it("電腦版換張後縮圖列捲到現在那一張，aria-current 跟著", async () => {
+    narrow = false;
     vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
       return Number(this.getAttribute("data-index") ?? 0) * 100;
     });
@@ -216,8 +208,9 @@ describe("手機版光箱", () => {
       return this.getAttribute("data-lb") === "strip" ? 200 : 0;
     });
     await mount(lb(three, 0));
-    await swipe(200, 100);
-    await swipe(200, 100);
+    // 電腦版沒有滑動換張，按「下一張」
+    await click(dlg().querySelector('[aria-label="下一張"]')!);
+    await click(dlg().querySelector('[aria-label="下一張"]')!);
     const side = dlg().querySelector<HTMLElement>('[data-lb="strip"]')!;
     expect(side.scrollLeft).toBe(thumbScrollLeft({ itemLeft: 200, itemWidth: 90, viewWidth: 200, current: 0 }));
     expect(side.scrollLeft).toBe(145);
