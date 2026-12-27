@@ -2444,7 +2444,7 @@
 .reading-toc-float {
   position: sticky;
   top: 12px;
-  z-index: 7;
+  z-index: 8;
   height: 0;
   overflow: visible;
   opacity: 0.7;
@@ -6103,7 +6103,8 @@ svg.tabler-icon {
 }
 .annotate-card {
   position: absolute;
-  z-index: 4;
+  /* 往下打開會蓋到貼底的按鈕列，要畫在它上面；右上角的目錄（8）仍在卡片上面 */
+  z-index: 7;
   width: 340px;
   max-width: calc(100vw - 24px);
   padding: 10px 12px;
@@ -6129,6 +6130,8 @@ svg.tabler-icon {
   display: flex;
   gap: 8px;
   margin-top: 8px;
+  /* 捲進畫面時下面留卡片的內距與框線 */
+  scroll-margin-bottom: 12px;
 }
 .annotate-stale-list {
   margin: 8px 0 0;
