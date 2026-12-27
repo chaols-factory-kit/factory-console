@@ -675,7 +675,7 @@ button.ul-thumb:hover {
   background: #e03131;
   font-size: 12px;
 }
-/* 角的抓取範圍只往框外長，不佔框裡面；看得到的那一點在 ::after，不吃事件 */
+/* 角的抓取範圍往框外長。看得到的那一點在 ::after，有一半疊進框裡，整個抓得到 */
 .ul-mk-h {
   position: absolute;
   width: calc(22px / var(--ul-zoom, 1));
@@ -698,7 +698,6 @@ button.ul-thumb:hover {
   height: calc(14px / var(--ul-zoom, 1));
   background: #fff;
   border: 2px solid #e03131;
-  pointer-events: none;
 }
 /* 圓點的中心落在框線上 */
 .ul-mk-h.nw::after {

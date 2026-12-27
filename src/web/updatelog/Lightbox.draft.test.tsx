@@ -704,7 +704,7 @@ describe("最小尺寸", () => {
     expect(box(mark())).toEqual({ x: 540, y: 200, w: 48, h: 48 });
   });
 
-  it("可以點的範圍與角的大小跟著倍率除回來；角只往框外長，看得到的圓點不吃事件", async () => {
+  it("可以點的範圍與角的大小跟著倍率除回來；角往框外長，看得到的圓點也抓得到", async () => {
     await mount();
     await click(byName("放大")!);
     await add();
@@ -721,7 +721,116 @@ describe("最小尺寸", () => {
     expect(rule(".ul-mk-h")).toMatch(/var\(--ul-zoom/);
     expect(rule(".ul-mk-h.nw")).toMatch(/right:\s*calc\(100% \+ 2px\)[\s\S]*bottom:\s*calc\(100% \+ 2px\)/);
     expect(rule(".ul-mk-h.se")).toMatch(/left:\s*calc\(100% \+ 2px\)[\s\S]*top:\s*calc\(100% \+ 2px\)/);
-    expect(rule(".ul-mk-h::after")).toMatch(/pointer-events:\s*none/);
+    // 看得到的那一點要吃得到事件，照原稿
+    expect(rule(".ul-mk-h::after")).not.toMatch(/pointer-events/);
+  });
+});
+
+// 看得到的圓點、方塊有一半疊進框裡。那一塊事件落在角上，位置算框內。
+// 上面的假 getBoundingClientRect：框在畫面上 (287,193) 起、125×63。
+describe("角上看得到的那一點", () => {
+  const INSIDE: [number, number] = [408, 252];
+  const OUTSIDE: [number, number] = [420, 264];
+  const old = (): HTMLElement => q('.ul-mk[data-mark="old"]')!;
+  const at = async (el: Element, type: string, [x, y]: [number, number]): Promise<void> => fire(el, new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+
+  it("按住框裡的那一塊拖：改大小，對面的角不動", async () => {
+    await mount();
+    await add();
+    await drag(corner("se"), INSIDE, [463, 281]);
+    expect(box()).toEqual({ x: 375, y: 187.5, w: 351, h: 174.5 });
+    // 拖過就不是長按
+    await wait(LONG_PRESS_MS);
+    expect(field()).toBeNull();
+  });
+
+  it("電腦雙擊框裡的那一塊：開輸入框；框外的那一塊不開", async () => {
+    await mount();
+    await add();
+    await at(corner("se"), "dblclick", OUTSIDE);
+    expect(field()).toBeNull();
+    await at(corner("se"), "dblclick", INSIDE);
+    expect(field()).not.toBeNull();
+  });
+
+  it("手機長按框裡的那一塊：開輸入框；框外的那一塊不開", async () => {
+    narrow = true;
+    await mount();
+    await hold(view(), 300, 200);
+    await ptr(view(), "pointerup", 300, 200, "touch");
+    await hold(corner("se"), ...OUTSIDE);
+    await ptr(corner("se"), "pointerup", ...OUTSIDE, "touch");
+    expect(field()).toBeNull();
+    const before = box();
+    await hold(corner("se"), ...INSIDE);
+    await ptr(corner("se"), "pointerup", ...INSIDE, "touch");
+    expect(field()).not.toBeNull();
+    expect(box()).toEqual(before);
+  });
+
+  it("手機從框裡的那一塊往旁邊拖：只改大小，不換張", async () => {
+    narrow = true;
+    await mount();
+    await hold(view(), 300, 200);
+    await ptr(view(), "pointerup", 300, 200, "touch");
+    await drag(corner("se"), INSIDE, [200, 252], "touch");
+    expect(page()).toBe("1 / 2");
+    expect(box().w).toBe(88);
+    // 這一下收乾淨了：下一次長按照樣有用
+    await hold(frame()!, 300, 200);
+    expect(field()).not.toBeNull();
+  });
+
+  it("放大中從框裡的那一塊拖：畫面不跟著走", async () => {
+    await mount();
+    await click(byName("放大")!);
+    await add();
+    const xf = (): string => q<HTMLElement>(".ul-xf")!.style.transform;
+    const before = xf();
+    await drag(corner("se"), INSIDE, [463, 281]);
+    expect(xf()).toBe(before);
+  });
+
+  it("虛線框：在框裡的那一塊點一下就放手，不算長按", async () => {
+    await mount();
+    await add();
+    const before = box();
+    await drag(corner("se"), INSIDE, INSIDE);
+    await wait(LONG_PRESS_MS);
+    expect(field()).toBeNull();
+    expect(box()).toEqual(before);
+  });
+
+  it("只點一下角：不改大小也不移動", async () => {
+    writeDraft(KEY, [saved("old", "a.png")]);
+    await mount();
+    const mark = box(old());
+    await drag(corner("nw", old()), [291, 197], [293, 198]);
+    await drag(corner("se", old()), OUTSIDE, [422, 265]);
+    expect(box(old())).toEqual(mark);
+  });
+
+  it("已經加上的框：點框裡的那一塊打開那一則，框外的那一塊不打開", async () => {
+    writeDraft(KEY, [saved("old", "a.png")]);
+    await mount();
+    await drag(corner("se", old()), OUTSIDE, OUTSIDE);
+    expect(card()).toBeNull();
+    await drag(corner("se", old()), INSIDE, INSIDE);
+    expect(card()).not.toBeNull();
+  });
+
+  it("比最小尺寸小的框：可以點的範圍裡、壓在角上的那一下也打開", async () => {
+    writeDraft(KEY, [saved("old", "a.png")]);
+    await mount();
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      return this.classList.contains("ul-mk") ? rect(300, 200, 10, 10) : real.call(this);
+    };
+    // 框 300–310，可以點的範圍是置中的 24：293–317
+    await drag(corner("se", old()), [320, 205], [320, 205]);
+    expect(card()).toBeNull();
+    await drag(corner("se", old()), [315, 205], [315, 205]);
+    expect(card()).not.toBeNull();
   });
 });
 

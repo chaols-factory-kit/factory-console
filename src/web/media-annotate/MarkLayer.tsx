@@ -15,6 +15,14 @@ type Mode = "move" | "nw" | "se";
 // 還沒加上的那一個框
 const DRAFT = "new";
 
+const onCorner = (t: EventTarget): boolean => t instanceof Element && t.closest("[data-corner]") !== null;
+
+// 落點算不算框內：框本身；框比最小尺寸小的話，是置中的最小可點範圍（跟 CSS 的 ::before 同一個算法）
+const within = (el: Element, x: number, y: number, hit: number): boolean => {
+  const b = el.getBoundingClientRect();
+  return Math.abs(x - (b.left + b.width / 2)) <= Math.max(b.width, hit) / 2 && Math.abs(y - (b.top + b.height / 2)) <= Math.max(b.height, hit) / 2;
+};
+
 const pct = (r: Rect, s: Size): { left: string; top: string; width: string; height: string } => ({
   left: `${(r.x / s.w) * 100}%`,
   top: `${(r.y / s.h) * 100}%`,
@@ -59,7 +67,8 @@ export function MarkLayer({
   mobile: boolean;
 }): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: string; mode: Mode; from: Point; rect0: Rect; moved: boolean } | null>(null);
+  // inside：按在角上，但落點在框內
+  const drag = useRef<{ id: string; mode: Mode; from: Point; rect0: Rect; moved: boolean; inside: boolean } | null>(null);
   const [live, setLive] = useState<{ id: string; rect: Rect } | null>(null);
   const writing = card?.mode === "new";
 
@@ -72,10 +81,13 @@ export function MarkLayer({
 
   const down = (ev: ReactPointerEvent<HTMLElement>, id: string, rect: Rect, mode: Mode): void => {
     if (ref.current === null || writing) return;
-    // 角：自己處理，不讓長按與畫面拖曳看到
-    if (mode !== "move") ev.stopPropagation();
+    // 角上的按下冒到框上來的那一次：角已經接手了
+    if (mode === "move" && onCorner(ev.target)) return;
+    const inside = mode !== "move" && within(ev.currentTarget.parentElement as Element, ev.clientX, ev.clientY, hit);
+    // 角：自己處理，不讓長按與畫面拖曳看到。虛線框疊進框裡的那一塊例外，燈箱要看得到才能長按寫字
+    if (mode !== "move" && !(inside && id === DRAFT)) ev.stopPropagation();
     else hot.current = true;
-    drag.current = { id, mode, from: { x: ev.clientX, y: ev.clientY }, rect0: rect, moved: false };
+    drag.current = { id, mode, from: { x: ev.clientX, y: ev.clientY }, rect0: rect, moved: false, inside };
     ev.currentTarget.setPointerCapture?.(ev.pointerId);
   };
   const move = (ev: ReactPointerEvent<HTMLElement>): void => {
@@ -102,9 +114,10 @@ export function MarkLayer({
     if (d.moved && live !== null && live.id === d.id) {
       if (d.id === DRAFT) onSetDraft(live.rect);
       else onSetRect(d.id, live.rect);
-    } else if (!d.moved && d.mode === "move" && d.id !== DRAFT && !isPressed()) onOpen(d.id);
+    } else if (!d.moved && (d.mode === "move" || d.inside) && d.id !== DRAFT && !isPressed()) onOpen(d.id);
     setLive(null);
-    if (d.mode !== "move") ev.stopPropagation();
+    // 按下時沒讓燈箱看到的，放手也不讓它看到
+    if (d.mode !== "move" && !(d.inside && d.id === DRAFT)) ev.stopPropagation();
   };
   const cancel = (): void => {
     drag.current = null;
@@ -169,8 +182,8 @@ export function MarkLayer({
           onMouseDown={writing ? (ev) => ev.preventDefault() : undefined}
           onContextMenu={(ev) => ev.preventDefault()}
           onDoubleClick={(ev) => {
-            // 手機用長按；角上的雙擊不算
-            if (!mobile && !(ev.target instanceof Element && ev.target.closest("[data-corner]") !== null)) onWrite();
+            // 手機用長按；角在框外的那一塊不算
+            if (!mobile && (!onCorner(ev.target) || within(ev.currentTarget, ev.clientX, ev.clientY, hit))) onWrite();
           }}
           onKeyDown={(ev) => {
             if (ev.key !== "Enter") return;
