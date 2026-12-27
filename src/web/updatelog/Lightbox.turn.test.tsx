@@ -140,7 +140,7 @@ describe("版面", () => {
     expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
-  it("手機橫拿寫標註：提示是長按，輸入框放底部", async () => {
+  it("手機橫拿寫標註：提示是長按，輸入框放右上角", async () => {
     sideways();
     await mount([img]);
     await act(async () => void q("[data-lb='view'] img")!.dispatchEvent(new Event("load")));
@@ -155,7 +155,7 @@ describe("版面", () => {
     vi.useRealTimers();
     expect(q('[role="status"]')!.textContent).toBe("拖動紅框，長按框內寫標註");
     await fire(q('.ul-mk[data-mark="new"]')!, new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    expect(q('[data-mcard="sheet"]')).not.toBeNull();
+    expect(q('[data-mcard="corner"]')).not.toBeNull();
   });
 });
 
@@ -281,10 +281,11 @@ describe("樣式", () => {
     expect(media).toMatch(/max-height:\s*100cqh/);
   });
 
-  // 橫拿高度只有三百多：列表照直向的 40vh 排在下面，圖那一格會被擠到沒有
-  it("橫向的標註列表限高、圖上下不留白，影像才看得到", () => {
+  // 橫拿高度只有三百多：列表排在右邊，不跟圖搶高度
+  it("橫向的標註列表在右邊那一欄、圖上下不留白", () => {
     const css = read("updatelog.css");
-    expect(rule(css, `\\.ul-lb\\[data-view="wide"\\] \\.ul-vm`)).toMatch(/max-height:\s*20vh/);
+    expect(rule(css, `\\.ul-lb\\[data-view="wide"\\] \\.ul-foot`)).toMatch(/grid-area:\s*1 \/ 2/);
+    expect(rule(css, `\\.ul-lb\\[data-view="wide"\\] \\.ul-vm`)).toMatch(/max-height:\s*none/);
     expect(rule(css, `\\.ul-lb\\[data-view="wide"\\] \\.ul-view`)).toMatch(/padding:\s*0\s*;/);
   });
 

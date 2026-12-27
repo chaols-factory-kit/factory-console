@@ -619,18 +619,68 @@ button.ul-thumb:hover {
   height: auto;
   max-height: 100%;
 }
-/* 橫向：百分比的上限只夾高、不縮寬。改照圖那一格的寬高算，元素的外框才等於看到的圖。
-   高度只有三百多：圖上下不留白，下面的標註列表限高，影像才看得到。 */
+/* 橫向版面（specs/lightbox-phone-landscape/design.md 6.3）：圖撐滿高度，標題與底部那一列疊在上面，
+   標註列表在右邊，平常收著。 */
+.ul-lb[data-view="wide"] .ul-st {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+}
+/* 照圖那一格的寬高算：百分比的上限只夾高、不縮寬 */
 .ul-lb[data-view="wide"] .ul-view {
+  grid-area: 1 / 1;
   container-type: size;
   padding: 0;
 }
-.ul-lb[data-view="wide"] .ul-vm {
-  max-height: 20vh;
-}
+/* 等比放到最大，元素的外框等於看到的圖，紅框才對得齊。--lb-r 是寬除以高，Lightbox 量到才給 */
 .ul-lb[data-view="wide"] .ul-xf :is(img, video) {
+  width: min(100cqw, calc(100cqh * var(--lb-r)));
+  height: min(100cqh, calc(100cqw / var(--lb-r)));
   max-width: 100cqw;
   max-height: 100cqh;
+}
+/* 標題列疊在圖上，只有按鈕吃手指 */
+.ul-lb[data-view="wide"] .ul-lh {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  background: linear-gradient(#101113d9, #10111300);
+  border: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.ul-lb[data-view="wide"] .ul-lh button {
+  pointer-events: auto;
+}
+.ul-lb[data-view="wide"] .ul-foot {
+  display: none;
+  grid-area: 1 / 2;
+}
+.ul-lb[data-view="wide"][data-list="open"] .ul-foot {
+  display: block;
+  width: 270px;
+  min-height: 0;
+  border-left: 1px solid #2c2e33;
+}
+.ul-lb[data-view="wide"][data-list="open"] .ul-lh {
+  right: 270px;
+}
+.ul-lb[data-view="wide"] .ul-vm {
+  height: 100%;
+  max-height: none;
+  padding: 0 8px 8px;
+  border-top: 0;
+}
+/* 淡出與拖框中：看不到也按不到 */
+.ul-lb[data-view="wide"][data-idle] .ul-lh,
+.ul-lb[data-view="wide"][data-idle] [data-lb="bar"] {
+  opacity: 0;
+}
+.ul-lb[data-view="wide"][data-idle] .ul-lh *,
+.ul-lb[data-view="wide"][data-idle] [data-lb="bar"] * {
+  pointer-events: none !important;
 }
 
 /* 證據標註：只作用在 annotate 開的燈箱（.ul-xf.an 與它的卡片）。 */

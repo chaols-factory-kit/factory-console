@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
@@ -12,7 +12,7 @@ import { useMarkCounts } from "../media-annotate/useMarkCounts.ts";
 import { useMediaMarks } from "../media-annotate/useMediaMarks.ts";
 import { useRangeRecording } from "../media-annotate/useRangeRecording.ts";
 import { useVideoMarks } from "../media-annotate/useVideoMarks.ts";
-import { AddMark, Close, MediaPause, MediaPlay, Next, Previous, StripCollapse, StripExpand, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
+import { AddMark, Close, MarkListToggle, MediaPause, MediaPlay, Next, Previous, StripCollapse, StripExpand, ZoomIn, ZoomOut, ZoomReset } from "../icons/index.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { holdLayout } from "../useIsMobile.ts";
 import { Filmstrip, mmss, type Lengths } from "./Filmstrip.tsx";
@@ -24,6 +24,8 @@ import { PhoneLightbox } from "./phoneLightbox.ts";
 import { SeekBar } from "./SeekBar.tsx";
 import { TapFlash, type Flash } from "./TapFlash.tsx";
 import { SKIP_SECONDS, createVideoTaps } from "./taps.ts";
+import { useAtStart } from "./useAtStart.ts";
+import { useIdleFade } from "./useIdleFade.ts";
 import { useLightboxView } from "./useLightboxView.ts";
 import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
 
@@ -96,7 +98,8 @@ function VideoBar({ video, phone, marks, nums, openId, onOpen }: { video: HTMLVi
 }
 
 // 燈箱：從點的那一張開始，前後切換，圖與影片都能縮放拖曳。
-// 電腦版有按鈕與最下面的縮圖列；手機版用手勢（specs/lightbox-phone-landscape/design.md 6.2）。
+// 電腦版有按鈕與最下面的縮圖列；手機版用手勢（specs/lightbox-phone-landscape/design.md 6.2），
+// 橫拿時畫面撐滿高度（6.3）。
 // 關閉（Esc、電腦版點外面、關閉鈕）之後焦點回到點開它的那個縮圖，列表不動。
 export function Lightbox({
   items,
@@ -130,6 +133,8 @@ export function Lightbox({
   // 手機版光箱的每一件事都看 phone。手機橫拿時控制台是電腦版，光箱照樣是手機版。
   const view = useLightboxView();
   const phone = view !== "desk";
+  // 橫向版面
+  const wide = view === "landscape";
   useBackCloses(true, onClose, phone);
   // 開著的時候控制台不換版面，轉向才不會把光箱拆掉
   useEffect(() => holdLayout(), []);
@@ -278,7 +283,9 @@ export function Lightbox({
       },
       onDrag: (from0, to) => {
         // 長按出框之後不放直接拖：照拖的範圍畫
-        if (held.current === "begin") drawDraft(from0, to);
+        if (held.current !== "begin") return;
+        setBoxDrag(true);
+        drawDraft(from0, to);
       },
       onEnd: () => {},
     }),
@@ -308,8 +315,27 @@ export function Lightbox({
   const foldTimer = useRef<number | null>(null);
   const [flash, setFlash] = useState<Flash | null>(null);
   const clearFlash = useCallback(() => setFlash(null), []);
-  // 這一次打開播過哪幾張
-  const [played, setPlayed] = useState<ReadonlySet<number>>(new Set());
+  const atStart = useAtStart(isVideo ? video : null);
+  // 橫向版面的標註列表：打開光箱時收著，換張與轉向不重置
+  const [listOpen, setListOpen] = useState(false);
+  // 打開的那一則點進了文字：收起或換一則就清掉
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [cardId]);
+  const startEdit = useCallback(() => setEditing(true), []);
+  // 拖紅框、畫框中：橫向的標題與底部那一列立刻讓開
+  const [boxDrag, setBoxDrag] = useState(false);
+  useEffect(() => {
+    if (!boxDrag) return;
+    // 拖到一半那個框不見了（影片播過它的時間）的話，放手事件不會到它身上
+    const end = (): void => setBoxDrag(false);
+    document.addEventListener("pointerup", end, true);
+    document.addEventListener("pointercancel", end, true);
+    return () => {
+      document.removeEventListener("pointerup", end, true);
+      document.removeEventListener("pointercancel", end, true);
+    };
+  }, [boxDrag]);
+  const idle = useIdleFade(wide, mode === "draft" || mode === "new");
   const taps = useRef(
     createVideoTaps({
       onSingle: () => {
@@ -356,6 +382,7 @@ export function Lightbox({
     redraw.current = null;
     onDraft.current = false;
     dot.current = null;
+    setBoxDrag(false);
   };
   useLightboxKeys({
     onEscape: () => closeRef.current(),
@@ -562,6 +589,12 @@ export function Lightbox({
   const addOn = an && imgSize !== null;
   // 只有一張時縮圖列與開關都沒有。手機版也沒有。
   const hasStrip = !phone && items.length > 1;
+  const hasList = vidOn && vmarks.length > 0;
+  // 橫向版面的圖與影片照寬高比放到最大，元素的外框等於看到的圖（updatelog.css）
+  const ratio = phone && natural !== null && natural.i === index ? natural.size.w / natural.size.h : null;
+  const measure = (w: number, h: number): void => {
+    if (w > 0 && h > 0) setNatural({ i: index, size: { w, h } });
+  };
   const list = (
     <MarkList
       marks={tmarks}
@@ -572,6 +605,8 @@ export function Lightbox({
       onEditNote={marks.editNote}
       onRemove={fixed.drop}
       span={span}
+      corner={wide && editing}
+      onEdit={startEdit}
     />
   );
 
@@ -579,7 +614,9 @@ export function Lightbox({
   const box = (
     <div
       className={`ul-lb ${css.layout}${annotate !== undefined ? " an" : ""}${single ? " one" : ""}`}
-      data-view={view === "landscape" ? "wide" : view}
+      data-view={wide ? "wide" : view}
+      data-list={wide && listOpen && hasList ? "open" : undefined}
+      data-idle={idle || (wide && boxDrag) ? "" : undefined}
       role="dialog"
       aria-modal="true"
       aria-label={`證據：${title}`}
@@ -625,17 +662,23 @@ export function Lightbox({
               讀不到：{e.name}
             </p>
           ) : (
-            <div className={`ul-xf${an ? " an" : ""}${e.kind === "diagram" ? " diagram" : ""}`} ref={xfRef} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+            <div
+              className={`ul-xf${an ? " an" : ""}${e.kind === "diagram" ? " diagram" : ""}`}
+              ref={xfRef}
+              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, ...(ratio === null ? {} : { "--lb-r": ratio }) } as CSSProperties}
+            >
               {e.kind === "diagram" ? (
                 <img
                   key={index}
                   src={e.src}
                   alt={e.name}
-                  style={diagW !== null && diagW.i === index ? { width: diagW.w } : undefined}
+                  // 橫向版面放到最大，不用固定的像素寬
+                  style={!wide && diagW !== null && diagW.i === index ? { width: diagW.w } : undefined}
                   onError={markBad}
                   onLoad={(ev) => {
-                    const w = ev.currentTarget.naturalWidth;
+                    const { naturalWidth: w, naturalHeight: h } = ev.currentTarget;
                     if (w > 0) setDiagW({ i: index, w });
+                    measure(w, h);
                   }}
                 />
               ) : e.kind === "video" ? (
@@ -647,15 +690,7 @@ export function Lightbox({
                   playsInline
                   aria-label={e.name}
                   onError={markBad}
-                  onPlay={() => setPlayed((s) => (s.has(index) ? s : new Set(s).add(index)))}
-                  onLoadedMetadata={
-                    an
-                      ? (ev) => {
-                          const { videoWidth: w, videoHeight: h } = ev.currentTarget;
-                          if (w > 0 && h > 0) setNatural({ i: index, size: { w, h } });
-                        }
-                      : undefined
-                  }
+                  onLoadedMetadata={(ev) => measure(ev.currentTarget.videoWidth, ev.currentTarget.videoHeight)}
                   onContextMenu={an ? (ev) => ev.preventDefault() : undefined}
                 />
               ) : (
@@ -664,14 +699,7 @@ export function Lightbox({
                   src={lightboxSrc(e)}
                   alt={e.name}
                   onError={markBad}
-                  onLoad={
-                    an
-                      ? (ev) => {
-                          const { naturalWidth: w, naturalHeight: h } = ev.currentTarget;
-                          if (w > 0 && h > 0) setNatural({ i: index, size: { w, h } });
-                        }
-                      : undefined
-                  }
+                  onLoad={(ev) => measure(ev.currentTarget.naturalWidth, ev.currentTarget.naturalHeight)}
                   onContextMenu={an ? (ev) => ev.preventDefault() : undefined}
                 />
               )}
@@ -690,17 +718,29 @@ export function Lightbox({
                   hit={hit}
                   zoom={zoom}
                   mobile={phone}
+                  onDragging={setBoxDrag}
                 />
               ) : null}
             </div>
           )}
-          {phone ? <TapFlash flash={videoShown ? flash : null} big={videoShown && !played.has(index) && !drafting && mode !== "new"} onDone={clearFlash} /> : null}
+          {phone ? <TapFlash flash={videoShown ? flash : null} big={videoShown && atStart && !drafting && mode !== "new"} onDone={clearFlash} /> : null}
         </div>
         {phone || single ? null : <LbButton icon={Next} label="下一張" side="right" disabled={index === items.length - 1} onClick={() => go(index + 1)} />}
         {/* 手機版沒有按鈕：錄影只剩播放列與時間，圖片與流程圖整列不畫 */}
         {!phone || videoShown ? (
           <div className={css.bar} data-lb="bar" role="group" aria-label="操作列">
             {videoShown ? <VideoBar video={video} phone={phone} marks={an ? tmarks : NO_MARKS} nums={nums} openId={cardId} onOpen={fixed.jump} /> : null}
+            {wide && hasList ? (
+              <LbButton
+                icon={MarkListToggle}
+                label={listOpen ? "收起標註列表" : "標註列表"}
+                pressed={listOpen}
+                onClick={() => {
+                  if (listOpen) setEditing(false);
+                  setListOpen(!listOpen);
+                }}
+              />
+            ) : null}
             {phone ? null : (
               <div className={css.tools}>
                 {videoShown ? <span className={css.sep} data-lb="sep" aria-hidden="true" /> : null}
@@ -728,7 +768,8 @@ export function Lightbox({
             )}
           </div>
         ) : null}
-        {vidOn && phone && vmarks.length > 0 ? (
+        {/* 直向排在播放列下面；橫向是右邊那一欄，收著時只是不顯示 */}
+        {phone && hasList ? (
           <div className="ul-foot">
             <div className="ul-vm">{list}</div>
           </div>
@@ -737,7 +778,7 @@ export function Lightbox({
       {liveId !== null ? <LightboxHint text={phone ? "標註中，點影片就停在這裡" : "標註中，按空白鍵就停在這裡"} /> : null}
       {drafting ? <LightboxHint text={phone ? "拖動紅框，長按框內寫標註" : "拖動紅框，雙擊框內寫標註"} /> : null}
       {hasStrip && stripOpen ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
-      {vidOn && !phone && vmarks.length > 0 ? (
+      {!phone && hasList ? (
         <aside className={`ul-mside ${css.marks}`} aria-label="標註列表">
           {list}
         </aside>
@@ -753,6 +794,7 @@ export function Lightbox({
           onEditNote={marks.editNote}
           onRemove={marks.remove}
           sheet={phone}
+          corner={wide}
           box={() => xfRef.current?.querySelector(`[data-mark="${cardId ?? "new"}"]`) ?? null}
         />
       ) : null}

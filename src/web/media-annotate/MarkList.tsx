@@ -18,11 +18,14 @@ interface Props {
   onEditNote: (id: string, note: string) => void;
   onRemove: (id: string) => void;
   span?: SpanActions;
+  /** 打開的那一則放右上角（手機橫拿，點進了字） */
+  corner?: boolean;
+  onEdit?: () => void;
 }
 
 const noop = (): void => {};
 
-function MarkListView({ marks, active, card, onJump, onCancel, onEditNote, onRemove, span }: Props): ReactNode {
+function MarkListView({ marks, active, card, onJump, onCancel, onEditNote, onRemove, span, corner, onEdit }: Props): ReactNode {
   if (marks.length === 0) return null;
   return (
     <div className="ul-mlist" role="list" aria-label="標註列表">
@@ -37,7 +40,7 @@ function MarkListView({ marks, active, card, onJump, onCancel, onEditNote, onRem
               {/* 打開的那一項字在輸入框裡，不重複寫 */}
               {open ? null : <span className="ul-mli-t">{m.note}</span>}
             </UnstyledButton>
-            {open ? <MarkCard inline card={card} marks={marks} onNote={noop} onCommit={noop} onCancel={onCancel} onEditNote={onEditNote} onRemove={onRemove} span={span} /> : null}
+            {open ? <MarkCard inline card={card} marks={marks} onNote={noop} onCommit={noop} onCancel={onCancel} onEditNote={onEditNote} onRemove={onRemove} span={span} corner={corner} onEdit={onEdit} /> : null}
           </div>
         );
       })}

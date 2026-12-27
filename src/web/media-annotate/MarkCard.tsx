@@ -13,9 +13,10 @@ import type { Card } from "./useMediaMarks.ts";
 
 /**
  * 打開的那一則放哪裡：inline 在列表那一項裡（錄影）；
- * 圖片是一張浮出的卡片，beside 在框旁邊（電腦），sheet 在畫面底部（手機）。
+ * 圖片是一張浮出的卡片，beside 在框旁邊（電腦），sheet 在畫面底部（手機直拿）。
+ * corner 在右上角（手機橫拿），鍵盤從下面出來蓋不到。只換樣式，輸入框是同一個元素。
  */
-export type OpenAt = "inline" | "beside" | "sheet";
+export type OpenAt = "inline" | "beside" | "sheet" | "corner";
 
 /** 錄影打開的那一則：繼續標註、停在這裡、取消連續 */
 export interface SpanActions {
@@ -37,6 +38,8 @@ interface OpenProps {
   onCancel: () => void;
   onRemove: (id: string) => void;
   span?: SpanActions;
+  /** 點進了打開的那一則的字 */
+  onEdit?: () => void;
 }
 
 /** 一個時刻、正在標、一段時間，各一顆 */
@@ -77,7 +80,7 @@ function useBeside(ref: RefObject<HTMLDivElement | null>, at: OpenAt, box?: () =
 }
 
 /** 這一塊用標註 id 當 key：換一則、收起再打開，「打開時的字」都重新記。 */
-function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: OpenProps): ReactNode {
+function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span, onEdit }: OpenProps): ReactNode {
   const [openedWith] = useState(mark.note);
   const [text, setText] = useState(mark.note);
   const ref = useRef<HTMLDivElement>(null);
@@ -96,6 +99,7 @@ function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: Op
         classNames={{ input: css.field }}
         rows={2}
         value={text}
+        onFocus={onEdit}
         onChange={(e) => {
           const v = e.currentTarget.value;
           setText(v);
@@ -117,7 +121,7 @@ function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: Op
 const CARD_W = 280;
 const CARD_H = 130;
 
-/** 新增的輸入框：游標一出現就在裡面。電腦在框旁邊；手機蓋在畫面底部，讓開鍵盤。 */
+/** 新增的輸入框：游標一出現就在裡面。電腦在框旁邊；手機直拿蓋在畫面底部，讓開鍵盤；橫拿在右上角。 */
 function NewMark({
   note,
   at,
@@ -127,7 +131,7 @@ function NewMark({
   onCancel,
 }: {
   note: string;
-  at: "beside" | "sheet";
+  at: "beside" | "sheet" | "corner";
   box?: () => Element | null;
   onNote: (s: string) => void;
   onCommit: () => void;
@@ -170,11 +174,16 @@ export function MarkCard({
   onRemove,
   inline = false,
   sheet = false,
+  corner = false,
   box,
   span,
+  onEdit,
 }: {
   /** 錄影才傳 */
   span?: SpanActions;
+  /** 手機橫拿：放右上角，蓋過 inline 與 sheet */
+  corner?: boolean;
+  onEdit?: () => void;
   /** 打開的那一則在列表那一項裡，不浮在畫面上 */
   inline?: boolean;
   /** 手機：浮出的卡片放畫面底部 */
@@ -192,10 +201,10 @@ export function MarkCard({
   if (card.mode === "view") {
     const m = marks.find((x) => x.id === card.id);
     if (m === undefined) return null;
-    const at: OpenAt = inline ? "inline" : sheet ? "sheet" : "beside";
-    return <OpenMark key={m.id} mark={m} n={marks.indexOf(m) + 1} at={at} box={box} onEditNote={onEditNote} onCancel={onCancel} onRemove={onRemove} span={span} />;
+    const at: OpenAt = corner ? "corner" : inline ? "inline" : sheet ? "sheet" : "beside";
+    return <OpenMark key={m.id} mark={m} n={marks.indexOf(m) + 1} at={at} box={box} onEditNote={onEditNote} onCancel={onCancel} onRemove={onRemove} span={span} onEdit={onEdit} />;
   }
   // 虛線框還沒有輸入框
   if (card.mode === "draft") return null;
-  return <NewMark note={card.note} at={sheet ? "sheet" : "beside"} box={box} onNote={onNote} onCommit={onCommit} onCancel={onCancel} />;
+  return <NewMark note={card.note} at={corner ? "corner" : sheet ? "sheet" : "beside"} box={box} onNote={onNote} onCommit={onCommit} onCancel={onCancel} />;
 }

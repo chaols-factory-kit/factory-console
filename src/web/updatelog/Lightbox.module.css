@@ -81,3 +81,28 @@
 .layout:is([data-view="upright"], [data-view="wide"]) .time {
   line-height: 44px;
 }
+/* 橫向版面：只有一格，底部那一列疊在圖的下緣。只有按鈕與播放列吃手指（按鈕與播放列以外點下去是點圖） */
+.layout[data-view="wide"] {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.layout[data-view="wide"] > :global(.ul-st) {
+  grid-row: 1;
+}
+.layout[data-view="wide"] .bar {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 6;
+  flex-wrap: nowrap;
+  padding: 10px max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left));
+  background: linear-gradient(transparent, color-mix(in srgb, var(--mantine-color-black) 85%, transparent) 40%);
+  border: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.layout[data-view="wide"] .bar button,
+.layout[data-view="wide"] .bar [data-lb="seekbar"] {
+  pointer-events: auto;
+}
+.layout[data-view="wide"] .transport {
+  flex: 1 1 0;
+}

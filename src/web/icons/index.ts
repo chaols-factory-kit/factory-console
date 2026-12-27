@@ -182,6 +182,8 @@ export const ZoomReset = IconZoomReset;
 export const AddMark = IconMessagePlus;
 export const StripCollapse = IconLayoutBottombarCollapse;
 export const StripExpand = IconLayoutBottombarExpand;
+// 手機橫向的標註列表：打開與收起同一顆。
+export const MarkListToggle = IconList;
 // 錄影的播放記號：縮圖右下角、文章裡封面的中央。
 export const PlayMark = IconPlayerPlayFilled;
 // 打開的那一則標註：完成、刪掉。輸入框：加上（跟完成同一個）、取消。
