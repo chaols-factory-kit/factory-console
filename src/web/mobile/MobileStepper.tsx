@@ -24,7 +24,7 @@ import { useReadingToc } from "../task/useReadingToc.ts";
 import { stepOfStation, type Step, type StepKey } from "../task/steps.ts";
 import { SubtaskList } from "../task/SubtaskList.tsx";
 import type { TaskKind } from "../task/taskKind.ts";
-import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
+import { kindText, resolve, useSpecList, type SpecList, type SpecRef } from "./MobileHome.tsx";
 
 // 手機任務頁的直步驟列（specs/mobile-task-page-subtract 第 2 塊）。
 // 分兩塊：stepper 一塊，被選著那一站的內容一塊（specs/mobile-task-step-tabs 第 1 塊）。只讀：沒有任何會送出的東西。
@@ -42,16 +42,19 @@ export function initialStep(task: Task, steps: Step[], states: States, kind: Tas
 }
 
 // 規格清單：呼叫端給了就用；沒給（App 手機分支進頁不讀）就在這一格掛上時才讀一次。
-function Fetched({ children }: { children: (s: SpecRef[]) => ReactNode }): ReactNode {
-  return children(useSpecRefs());
+function Fetched({ children }: { children: (l: SpecList) => ReactNode }): ReactNode {
+  return children(useSpecList());
 }
 
-function WithSpecs({ given, children }: { given: SpecRef[]; children: (s: SpecRef[]) => ReactNode }): ReactNode {
-  return given.length > 0 ? children(given) : <Fetched>{children}</Fetched>;
+function WithSpecs({ given, children }: { given: SpecRef[]; children: (l: SpecList) => ReactNode }): ReactNode {
+  return given.length > 0 ? children({ phase: "loaded", specs: given }) : <Fetched>{children}</Fetched>;
 }
 
-function SpecLink({ task, specs }: { task: Task; specs: SpecRef[] }): ReactNode {
-  const hit = specs.find((s) => s.issue === task.number);
+// 讀到清單而且沒有這一筆，才能寫沒有規格。
+function SpecLink({ task, list }: { task: Task; list: SpecList }): ReactNode {
+  if (list.phase === "loading") return <p role="status">讀取中</p>;
+  if (list.phase === "failed") return <p role="alert">讀不到規格：{list.reason}</p>;
+  const hit = list.specs.find((s) => s.issue === task.number);
   if (hit === undefined) return <p>這筆任務沒有規格</p>;
   return (
     <a className="m-step-go" href={`#/m/spec/${encodeURIComponent(hit.name)}`}>
@@ -140,14 +143,14 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
         );
     }
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
-    else if (station === "spec") body = <WithSpecs given={specs}>{(s) => <SpecLink task={task} specs={s} />}</WithSpecs>;
+    else if (station === "spec") body = <WithSpecs given={specs}>{(l) => <SpecLink task={task} list={l} />}</WithSpecs>;
     // 各站元件自己放全文，這裡不再放留言區。
     // 規格關卡要靠規格清單才連得到；其他關卡不用，不多讀。
     const needSpecs = task.line.waiting_items.some((i) => i.kind === "spec-gate");
     return (
       <>
         {body}
-        {gate ? needSpecs ? <WithSpecs given={specs}>{(s) => <GateLink task={task} specs={s} />}</WithSpecs> : <GateLink task={task} specs={specs} /> : null}
+        {gate ? needSpecs ? <WithSpecs given={specs}>{(l) => <GateLink task={task} specs={l.phase === "loaded" ? l.specs : []} />}</WithSpecs> : <GateLink task={task} specs={specs} /> : null}
       </>
     );
   };
