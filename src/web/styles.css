@@ -6089,14 +6089,24 @@ svg.tabler-icon {
 .annotate-host {
   position: relative;
 }
+/* 不用 light-dark()：打包時它被改寫成沒有定義的變數，底色變透明。 */
 ::highlight(notes) {
-  background: light-dark(#ffec99, #5c4a00);
+  background: #ffec99;
 }
 ::highlight(pick) {
-  background: light-dark(#a5d8ff, #1c5a8c);
+  background: #a5d8ff;
 }
 ::highlight(active) {
-  background: light-dark(#ffd43b, #8a6d00);
+  background: #ffd43b;
+}
+:root[data-mantine-color-scheme="dark"] ::highlight(notes) {
+  background: #5c4a00;
+}
+:root[data-mantine-color-scheme="dark"] ::highlight(pick) {
+  background: #1c5a8c;
+}
+:root[data-mantine-color-scheme="dark"] ::highlight(active) {
+  background: #8a6d00;
 }
 .annotate-add {
   font-weight: 700;
