@@ -35,7 +35,7 @@ function Evidence({ task, pull, body }: { task: Task; pull: PullRequest; body: s
   return (
     <div className="m-verify-evidence">
       <div ref={article}>
-        <AnnotatableText doc={verifyDoc(pull.number)} markdown={body} scope={verifyScope(task.number)} textProps={{ pull: pull.number, ...(annotate === undefined ? {} : { annotate }) }} mobile />
+        <AnnotatableText doc={verifyDoc(pull.number)} markdown={body} scope={verifyScope(task.number)} textProps={{ pull: pull.number, chapters: true, ...(annotate === undefined ? {} : { annotate }) }} mobile />
       </div>
       <VerifyThumbs number={pull.number} annotate={annotate} used={used} />
     </div>

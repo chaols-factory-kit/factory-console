@@ -77,11 +77,11 @@ function EvidenceRound({
               doc={verifyDoc(pull.number)}
               markdown={round.evidence.body}
               scope={verifyScope(task.number)}
-              textProps={{ pull: pull.number, shortPaths: true, ...(annotateOf(task) === undefined ? {} : { annotate: { task: task.number } }) }}
+              textProps={{ pull: pull.number, shortPaths: true, chapters: true, ...(annotateOf(task) === undefined ? {} : { annotate: { task: task.number } }) }}
               mobile={mobile}
             />
           ) : (
-            <Text pull={pull.number} shortPaths>{round.evidence.body}</Text>
+            <Text pull={pull.number} shortPaths chapters>{round.evidence.body}</Text>
           )}
         </div>
       )}

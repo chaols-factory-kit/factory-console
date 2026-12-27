@@ -267,6 +267,138 @@ describe("手機任務頁：只讀", () => {
   });
 });
 
+// 停下來的任務：派工的等待代號是工人失敗，停在 over 給的那一站（沒給是實作）。
+function stoppedTask(number = 5, over: Partial<Task> = {}, station: Comment["station"] = "實作"): Task {
+  const base = mk(number);
+  const body = ["<!-- fac-station: dispatch -->", "派工：工人結束，結束碼 1。", "", "~~~~text", "Error: 無法讀取", "~~~~"].join("\n");
+  return mk(number, {
+    status_labels: ["fac-ready"],
+    line: {
+      ...base.line,
+      current: station,
+      stations: [{ station, visited: true, current: true, label_events: [], trace: null, comments: [comment(body, "2026-01-10T09:00:00Z", station)] }],
+    } as never,
+    place: { box: station, state: "waiting", since: "2026-01-10T09:00:00Z" } as never,
+    waiting_note: { code: "worker-failed", reason: "工人結束" } as never,
+    ...over,
+  });
+}
+
+const content = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>("#m-step-content")!;
+const stoppedBlock = (host: HTMLElement): HTMLElement | null => host.querySelector<HTMLElement>('[data-part="mobile-stopped"]');
+const selectedStep = (host: HTMLElement): string =>
+  host.querySelector('.m-stepper [aria-current="true"]')!.closest("[data-step]")!.getAttribute("data-step")!;
+const pickStep = async (host: HTMLElement, key: string): Promise<void> => {
+  await act(async () => host.querySelector<HTMLButtonElement>(`#m-step-${key}`)!.click());
+};
+
+describe("手機任務頁：停下來的說明", () => {
+  it("一進頁就選著停下來的那一站，說明在原本內容之上，原本內容照舊在", async () => {
+    const host = await render(<MobileTask {...props({ task: stoppedTask() })} />);
+    expect(selectedStep(host)).toBe("implement");
+    const block = stoppedBlock(host)!;
+    expect(block.textContent).toContain("工人失敗了，任務的狀態沒有往前");
+    expect(block.parentElement).toBe(content(host));
+    // 前面只可能是浮動目錄；後面是實作站原本的內容。
+    expect(block.previousElementSibling?.textContent ?? "").toBe("");
+    const after: string[] = [];
+    for (let el = block.nextElementSibling; el !== null; el = el.nextElementSibling) after.push(el.textContent ?? "");
+    expect(after.join("")).toContain("第 1 輪");
+    expect(after.join("")).toContain("執行紀錄");
+  });
+
+  it("停在審查站：選著審查站，也畫", async () => {
+    const host = await render(<MobileTask {...props({ task: stoppedTask(5, {}, "審查") })} />);
+    expect(selectedStep(host)).toBe("review");
+    expect(stoppedBlock(host)).not.toBeNull();
+  });
+
+  it("停在待裁決（連續被砍掉）：掛在停下來的那一站", async () => {
+    const t = stoppedTask(5, {
+      status_labels: ["fac-needs-decision"],
+      place: { box: "待裁決", state: "waiting", since: "2026-01-10T09:00:00Z", stopped_from: "實作" } as never,
+      waiting_note: { code: "needs-decision", reason: "待裁決" } as never,
+    });
+    t.line.stations[0]!.comments![0]!.body = "<!-- fac-station: dispatch -->\n派工：同一筆連續兩次跑到一半被砍掉。";
+    const host = await render(<MobileTask {...props({ task: t })} />);
+    expect(selectedStep(host)).toBe("implement");
+    expect(stoppedBlock(host)!.getAttribute("data-stopped")).toBe("cut");
+  });
+
+  it("選著別的步驟（內文、別的站）不畫，選回來又畫", async () => {
+    const task = stoppedTask();
+    task.line.stations.unshift({ station: "分辨", visited: true, comments: [] } as never);
+    const host = await render(<MobileTask {...props({ task })} />);
+    for (const key of ["body", "triage"]) {
+      await pickStep(host, key);
+      expect(selectedStep(host)).toBe(key);
+      expect(stoppedBlock(host), key).toBeNull();
+    }
+    await pickStep(host, "implement");
+    expect(stoppedBlock(host)).not.toBeNull();
+  });
+
+  it("停在規格站：規格那一站畫，底下四步不畫", async () => {
+    const host = await render(<MobileTask {...props({ task: stoppedTask(5, {}, "規格") })} />);
+    expect(selectedStep(host)).toBe("spec");
+    expect(stoppedBlock(host)).not.toBeNull();
+    await pickStep(host, "spec-requirements");
+    expect(selectedStep(host)).toBe("spec-requirements");
+    expect(stoppedBlock(host)).toBeNull();
+  });
+
+  it("停在分辨站照現在畫", async () => {
+    // 第二筆的 place.box 不是分辨（異常框掛在最後走過的站），只靠站別擋。
+    for (const over of [{}, { place: { box: "異常", state: "waiting", since: null } as never }]) {
+      const host = await render(<MobileTask {...props({ task: stoppedTask(5, over, "分辨") })} />);
+      expect(selectedStep(host)).toBe("triage");
+      expect(stoppedBlock(host)).toBeNull();
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("停下來的那一站由子任務代表：不畫", async () => {
+    const task = stoppedTask();
+    const tasks = [task, mk(1, { title: "母" }), mk(8, { title: "子" })];
+    // 主任務：步驟列只有「子任務」那一格。
+    const main = await render(<MobileTask {...props({ task, tasks, relations: loaded({ 5: rel({ children: [8] }), 8: rel({ parent: 5 }) }) })} />);
+    expect(selectedStep(main)).toBe("subtasks");
+    expect(stoppedBlock(main)).toBeNull();
+    document.body.innerHTML = "";
+    // 自己是子任務又有子任務：步驟列有實作站，但那一站由子任務代表。
+    const both = await render(<MobileTask {...props({ task, tasks, relations: loaded({ 5: rel({ parent: 1, children: [8] }) }) })} />);
+    await pickStep(both, "implement");
+    expect(selectedStep(both)).toBe("implement");
+    expect(stoppedBlock(both)).toBeNull();
+  });
+
+  it("還在等派工、已經關掉，都不畫", async () => {
+    const queued = await render(<MobileTask {...props({ task: stoppedTask(5, { waiting_note: { code: "slots-full", reason: "忙線" } as never }) })} />);
+    expect(stoppedBlock(queued)).toBeNull();
+    document.body.innerHTML = "";
+    const task = stoppedTask(5, { state: "closed", place: null });
+    vi.stubGlobal("fetch", vi.fn(async () => ndjson({ type: "task", task })));
+    const closed = await render(<MobileTask {...props({ task })} />);
+    await pickStep(closed, "implement");
+    expect(stoppedBlock(closed)).toBeNull();
+  });
+
+  it("整頁會送出的按鈕只有「重新派工」一顆", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ ok: false, error: "沒有憑證，按鈕不會送出" })));
+    vi.stubGlobal("fetch", f);
+    const host = await render(<MobileTask {...props({ task: stoppedTask() })} />);
+    expect(host.querySelector("form, textarea, input, select")).toBeNull();
+    const posts = (): string[] =>
+      (f.mock.calls as unknown as [string, RequestInit?][]).filter(([, init]) => (init?.method ?? "GET") !== "GET").map(([url]) => url);
+    // 步驟列的按鈕只換畫面；其餘每一顆都按一次。
+    for (const b of [...host.querySelectorAll("button")].filter((x) => x.closest(".m-stepper") === null)) {
+      if (b.getAttribute("data-part") === "status") continue;
+      await act(async () => b.click());
+    }
+    expect(posts()).toEqual(["/api/tasks/5/rerun"]);
+  });
+});
+
 describe("手機任務頁：讀取中、失敗、找不到", () => {
   it("tasks 還沒讀完", async () => {
     const host = await render(<MobileTask {...props({ tasks: null })} />);
