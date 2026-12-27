@@ -78,26 +78,23 @@ describe("taskHandling：waiting_note 三條改判 owner", () => {
   });
 });
 
-describe("waitingLine：停手之後已合併", () => {
+describe("waitingLine：合併之後（Place.ship）", () => {
+  const shipped = (ship: "waiting" | "running" | "failed", t: Task): Task =>
+    ({ ...t, place: { box: "上線", state: "queued", since: null, ship } }) as Task;
   const stoppedMerged = (t: Task): Task => ({ ...t, dispatch_stopped: { at: "2026-01-02T00:00:00Z", reason: "派工停手", merged_at: "2026-01-03T00:00:00Z" } }) as Task;
-  it("代號 merged 寫準備上線", () => {
-    expect(line(stoppedMerged(task(["fac-evidence"], "merged")))).toBe("準備上線");
+
+  it.each(["waiting", "running"] as const)("%s 沒有第三行，停手過、代號 merged 都一樣", (ship) => {
+    expect(waitingLine(shipped(ship, task(["fac-evidence"], "merged")), "auto")).toBeNull();
+    expect(waitingLine(shipped(ship, stoppedMerged(task(["fac-evidence"]))), "auto")).toBeNull();
+    expect(waitingLine(shipped(ship, task(["fac-evidence"], "worker-failed")), "owner")).toBeNull();
   });
-  it("沒有等待檔也寫準備上線", () => {
-    expect(line(stoppedMerged(task(["fac-evidence"])))).toBe("準備上線");
+  it.each(["worker-failed", "station-full", "main-diverged"])("failed 不論代號是 %s 都寫上線沒成功", (code) => {
+    expect(waitingLine(shipped("failed", task(["fac-evidence"], code)), "owner")).toBe("上線沒成功，看留言");
   });
-  it("查不到對照的代號也寫準備上線", () => {
-    expect(line(stoppedMerged(task(["fac-evidence"], "unknown-code")))).toBe("準備上線");
-  });
-  it("排在佇列裡回 null", () => {
-    const t = { ...stoppedMerged(task(["fac-evidence"], "merged")), pulls: [{ state: "open", queue: { position: 1 } }] } as unknown as Task;
-    expect(waitingLine(t, "auto")).toBe(null);
-  });
-  it("沒有 merged_at 且沒有等待檔仍回 null", () => {
-    expect(waitingLine(task(["fac-evidence"]), "auto")).toBe(null);
-  });
-  it("owner 不寫準備上線", () => {
-    expect(waitingLine(stoppedMerged(task(["fac-evidence"])), "owner")).toBe(null);
+  it("準備上線那一行不再出現", () => {
+    expect(line(stoppedMerged(task(["fac-evidence"], "merged")))).toBeNull();
+    expect(line(stoppedMerged(task(["fac-evidence"])))).toBeNull();
+    expect(line(task(["fac-evidence"], "main-checkout-busy"))).toBeNull();
   });
 });
 
@@ -152,12 +149,10 @@ describe("waitingLine：design 6.2 表", () => {
     expect(waitingTitle(task(["fac-evidence"], "held", { cause: "mismatch", reason: "" }), "owner")).toBeUndefined();
     expect(waitingTitle(task(["fac-evidence"], "nope", { reason: "x" }), "owner")).toBeUndefined();
   });
-  it("自動四種", () => {
+  it("自動三種", () => {
     expect(line(task(["fac-review-flagged"], "slots-full"))).toBe("工人忙線");
     expect(line(task(["fac-evidence"], "ci-running"))).toBe("CI 進行中");
     expect(line(task(["fac-evidence"], "mergeable-pending"))).toBe("GitHub 檢查衝突中");
-    expect(line(task(["fac-evidence"], "merged"))).toBe("準備上線");
-    expect(line(task(["fac-evidence"], "main-checkout-busy"))).toBe("準備上線");
   });
   it("代號不在表回 null", () => {
     expect(line(task(["fac-evidence"], "nope"))).toBeNull();

@@ -88,9 +88,16 @@ export function deriveNotifications(input: DeriveInput): NotificationItem[] {
       return null;
     };
 
+    // 合併過、等上線或上線中：驗證關卡那一則留著，標成處理過。
+    const ship = task.place?.ship;
+    const shipping = ship === "waiting" || ship === "running";
     let owner: boolean | null = null;
     const needsOwner = (): boolean => {
-      if (owner === null) owner = taskHandling(task, handling) !== "auto";
+      // 這種任務沒有等廠主的項目。照合併前的驗證那一格判，那一則才不會跟著消失。
+      const judged: Task = shipping
+        ? { ...task, line: { ...task.line, waiting_items: [{ kind: "other", text: "", cell: "verify" }] } }
+        : task;
+      if (owner === null) owner = taskHandling(judged, handling) !== "auto";
       return owner;
     };
     const level = task.severity?.level ?? null;
@@ -116,6 +123,10 @@ export function deriveNotifications(input: DeriveInput): NotificationItem[] {
                 handled = { to, at: iso(Date.parse(nx.at)) };
                 break;
               }
+            }
+            // 標籤還在，但 PR 已經合併。沒有合併時間時 since 是貼標籤的時間。
+            if (handled === null && shipping && gate.key === "verify") {
+              handled = { to: box("上線"), at: iso(Date.parse(task.place?.since ?? ev.at)) };
             }
             out.push({
               id,

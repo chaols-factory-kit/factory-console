@@ -1,5 +1,6 @@
-import type { Box, Line, Place, Station, TaskState } from "../../shared/model.ts";
+import type { Box, Line, Place, ShipState, Station, TaskState } from "../../shared/model.ts";
 import type { IssueRef, SpecFile, TimelineEvent } from "../source/types.ts";
+import type { Ship } from "./ship.ts";
 import type { DispatchTable } from "./table.ts";
 
 export interface PlaceInput {
@@ -15,7 +16,11 @@ export interface PlaceInput {
   runningStation?: Station;
   // 這筆任務開著的 PR 排在合併佇列裡（isQueued）。沒給當 false。
   queued?: boolean;
+  // 合併過、還沒關的任務上線到哪（ship.ts）。不是這種任務沒給。
+  ship?: Ship;
 }
+
+const SHIP_STATE: Record<ShipState, TaskState> = { waiting: "queued", running: "running", failed: "waiting" };
 
 const GATES = ["requirements", "design", "tasks"] as const;
 
@@ -50,6 +55,7 @@ function hasOpenGate(spec: SpecJson | undefined): boolean {
 
 function boxOf(i: PlaceInput, label: string | undefined, spec: SpecJson | undefined): Box {
   if (i.line.anomaly) return "異常";
+  if (i.ship !== undefined) return "上線";
   if (label === undefined) return "分辨";
   if (label === "fac-needs-spec" && hasOpenGate(spec)) return "規格關卡";
   // 驗證站正在跑：卡片在驗證框。沒有人在跑（真的停下來等廠主）才留在審查關卡。
@@ -160,6 +166,8 @@ export function derivePlace(i: PlaceInput): Place | null {
   // design 6.1：異常框先判待決定；進行中只看這筆任務在不在 dispatch-running.json。
   let state: TaskState;
   if (box === "異常") state = "waiting";
+  // 合併過的看上線到哪，不看在跑紀錄：在跑的是別的站時不算進行中。
+  else if (i.ship !== undefined) state = SHIP_STATE[i.ship.state];
   else if (i.running) state = "running";
   // PR 排在合併佇列裡：不是在等廠主，關卡框也不算待決定。不用 running：進行中只看 dispatch-running.json。
   else if (i.queued === true) state = "queued";
@@ -172,12 +180,14 @@ export function derivePlace(i: PlaceInput): Place | null {
   return {
     box,
     state,
-    since: sinceOf(i, box, label, state, spec),
+    // 合併過的從 PR 合併的時間起算；沒有合併時間照原本的算法。
+    since: i.ship?.merged_at ?? sinceOf(i, box, label, state, spec),
     blocker_station: blockerStation(i, box, label, spec),
     stopped_from: stoppedFrom(i, box),
     awaiting_children: awaitingChildren,
     spec_blocks: awaitingChildren ? specBlocks(i.task.number, i.specs) : null,
     spec_stage: specStageOf(box, spec),
+    ...(i.ship !== undefined ? { ship: i.ship.state } : {}),
   };
 }
 
