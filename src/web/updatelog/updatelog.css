@@ -717,7 +717,8 @@ button.ul-thumb:hover {
   margin: 8px 0 0;
   padding: 0;
 }
-.ul-mli-h {
+/* 兩個 class：蓋得過 .ul-lb button 的 padding: 0 */
+.ul-lb .ul-mli-h {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -726,11 +727,17 @@ button.ul-thumb:hover {
   text-align: left;
   border-radius: 6px;
 }
-.ul-mli.lit > .ul-mli-h {
+/* 亮起與打開都是整一項（打開的那一項底下有輸入框與按鈕） */
+.ul-mli {
+  border-radius: 8px;
+  padding: 2px;
+}
+.ul-mli.lit {
   background: #3a2f5e;
 }
-.ul-mli[aria-current="true"] > .ul-mli-h {
+.ul-mli[aria-current="true"] {
   outline: 1px solid #e03131;
+  outline-offset: -1px;
 }
 .ul-mli-t {
   overflow: hidden;

@@ -138,8 +138,9 @@ describe("時間軸與紅線", () => {
     expect(pause).toHaveBeenCalled();
     expect(q('.ul-mli[data-mark="b"]')!.getAttribute("aria-current")).toBe("true");
     expect(q('.ul-mli[data-mark="a"]')!.getAttribute("aria-current")).toBe("false");
-    expect(btn("修改")).toBeDefined();
+    expect(q('.ul-mli[data-mark="b"] textarea')).not.toBeNull();
     expect(btn("刪掉")).toBeDefined();
+    expect(btn("完成")).toBeDefined();
   });
 
   it("點列表一則跳到那一刻、紅線亮起；錄影不跳浮在畫面上的卡片", async () => {

@@ -1,3 +1,4 @@
+/* 新增標註的輸入卡 */
 .card {
   position: absolute;
   left: 50%;
@@ -6,23 +7,18 @@
   z-index: 2;
   width: min(420px, calc(100% - 24px));
   padding: 10px 12px;
-  color: #f1f3f5;
-  background: #1d1e22;
-  border: 1px solid #495057;
+  color: var(--mantine-color-gray-1);
+  background: var(--mantine-color-dark-7);
+  border: 1px solid var(--mantine-color-dark-4);
   border-radius: 8px;
-}
-.note {
-  margin: 0 0 8px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .input {
   width: 100%;
   box-sizing: border-box;
   font: inherit;
   color: inherit;
-  background: #101113;
-  border: 1px solid #495057;
+  background: var(--mantine-color-dark-9);
+  border: 1px solid var(--mantine-color-dark-4);
   border-radius: 4px;
   padding: 6px;
 }
@@ -36,4 +32,59 @@
   transform: none;
   width: auto;
   margin: 6px 0;
+}
+
+/* 打開已經加上的那一則。照 docs/design/lightbox-rework/mock.html 的 #card 與 .ed。 */
+.open {
+  color: var(--mantine-color-gray-1);
+}
+.open .field {
+  font-size: 16px;
+  color: var(--mantine-color-gray-2);
+  background: var(--mantine-color-dark-9);
+  border-color: var(--mantine-color-dark-4);
+  border-radius: 7px;
+}
+.row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+.del {
+  margin-right: auto;
+}
+/* 蓋得過 LbButton 的底色 */
+.row > .ok > button {
+  color: var(--mantine-color-white);
+  background: var(--mantine-color-violet-7);
+}
+.row > .ok > button:hover {
+  background: var(--mantine-color-violet-6);
+}
+.beside,
+.sheet {
+  position: absolute;
+  z-index: 2;
+  background: var(--mantine-color-dark-7);
+  border: 1px solid var(--mantine-color-dark-4);
+}
+/* 左上角由 anchor.ts 算 */
+.beside {
+  left: 0;
+  top: 0;
+  width: 280px;
+  padding: 10px;
+  border-radius: 10px;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--mantine-color-black) 65%, transparent);
+}
+.sheet {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px;
+  border-radius: 14px 14px 0 0;
+}
+.inline {
+  padding: 0 6px 6px;
 }
