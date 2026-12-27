@@ -4,8 +4,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
+import { toPullRequest } from "../line/pull.ts";
 import { computeWaitingItems } from "../line/waiting.ts";
-import { readRelations } from "../routes/read.ts";
+import { readRelations, toEvidenceIndex } from "../routes/read.ts";
 import { createSeedSource, failSeedQueue } from "./seed.ts";
 import { readSeedIssues, writeSeedIssues, writeSeedPulls } from "./seed-data.ts";
 import type { PullInfo } from "./types.ts";
@@ -171,6 +172,94 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
     for (const p of pulls) {
       expect(await src.listEvidence(p.number, "abcdef0")).toEqual(await src.listEvidence(p.number));
     }
+  });
+});
+
+// evidence-article-layout 子任務 1（design 6.1）：#9784 停在驗證關卡，PR #9793 有兩輪證據文章。
+describe("seed 來源：證據文章分章的初始資料", () => {
+  const HEADINGS = ["待確認", "任務起源", "功能展示", "未驗證項目", "影響與風險", "驗證紀錄"];
+  const article = async (commit: string): Promise<string> => {
+    const pull = await src.getPull(9793);
+    return pull?.comments.find((c) => c.body.startsWith(`## 證據 — ${commit}\n`))?.body ?? "";
+  };
+  const section = (md: string, title: string): string => md.split(/^### /m).find((s) => s.startsWith(`${title}\n`)) ?? "";
+  // 文章裡直接顯示的圖與錄影。路徑從 commit 資料夾開始，用角括號包住。
+  const shown = (md: string): string[] => [...md.matchAll(/!\[[^\]]*\]\(<([^>]+)>\)/g)].map((m) => m[1]!);
+  // 這一輪的清單分成：文章用到、沒用到；截圖、錄影各自算。
+  const tally = async (commit: string) => {
+    const files = toEvidenceIndex(await src.listEvidence(9793), commit).files;
+    const used = shown(await article(commit));
+    const count = (inArticle: boolean, kind: string) => files.filter((f) => used.includes(f.name) === inArticle && f.kind === kind).length;
+    return {
+      missing: used.filter((u) => !files.some((f) => f.name === u)),
+      used: { image: count(true, "image"), video: count(true, "video") },
+      unused: { image: count(false, "image"), video: count(false, "video") },
+    };
+  };
+
+  it("#9784 開著、停在驗證關卡，對到開著的 PR #9793，head 是 f000002", async () => {
+    const task = await src.getTask(9784);
+    expect(task.kind === "found" && task.issue.state).toBe("open");
+    expect(task.kind === "found" && task.issue.labels).toContain("fac-evidence");
+    expect((await src.listPullsForTask(9784)).map((p) => p.number)).toEqual([9793]);
+    const pull = await src.getPull(9793);
+    expect(pull?.state).toBe("open");
+    expect(pull?.head_sha.startsWith("f000002")).toBe(true);
+  });
+
+  it("兩則證據照新舊排出兩輪，中間有一次退回", async () => {
+    const pull = (await src.getPull(9793))!;
+    const rounds = toPullRequest(pull, "seed-owner").rounds!;
+    expect(rounds.map((r) => r.commit)).toEqual(["f000002", "0f00001"]);
+    const [newest, oldest] = rounds.map((r) => Date.parse(r.evidence!.at));
+    const returned = (await src.getTimeline(9784)).filter(
+      (e) => e.type === "labeled" && e.label === "fac-ready" && Date.parse(e.at) > oldest! && Date.parse(e.at) < newest!,
+    );
+    expect(returned).toHaveLength(1);
+  });
+
+  it("兩則文章都是六個標題、順序不變", async () => {
+    for (const commit of ["0f00001", "f000002"]) {
+      const titles = [...(await article(commit)).matchAll(/^### (.+)$/gm)].map((m) => m[1]);
+      expect(titles, commit).toEqual(HEADINGS);
+    }
+  });
+
+  it("新那一輪：待確認有一張圖，驗證紀錄有幾行字", async () => {
+    const md = await article("f000002");
+    expect(shown(section(md, "待確認"))).toHaveLength(1);
+    const lines = section(md, "驗證紀錄").split("\n").slice(1).filter((l) => l.trim() !== "");
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("新那一輪：用到兩張截圖與一段錄影，沒用到至少四張截圖與一段錄影", async () => {
+    const t = await tally("f000002");
+    expect(t.missing).toEqual([]);
+    expect(t.used).toEqual({ image: 2, video: 1 });
+    expect(t.unused.image).toBeGreaterThanOrEqual(4);
+    expect(t.unused.video).toBe(1);
+  });
+
+  it("舊那一輪：用到一張截圖，沒用到兩張截圖", async () => {
+    const t = await tally("0f00001");
+    expect(t.missing).toEqual([]);
+    expect(t.used).toEqual({ image: 1, video: 0 });
+    expect(t.unused).toEqual({ image: 2, video: 0 });
+  });
+
+  it("不帶 commit 的清單回新那一輪，不帶舊那一輪的", async () => {
+    const names = toEvidenceIndex(await src.listEvidence(9793)).files.map((f) => f.name);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((n) => !n.startsWith("f000002/"))).toEqual([]);
+  });
+
+  it("情境登記在 contract.json 的 preview.scenarios", () => {
+    const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const found = contract.preview.scenarios.find((s) => s.name === "證據文章：分章、其他截圖與錄影、錄影封面");
+    for (const url of ["#/task/9784/verify", "#/m/task/9784", "#/m/verify/9784"]) expect(found?.how).toContain(url);
+    expect(found?.from).toBe("specs/evidence-article-layout/");
   });
 });
 
