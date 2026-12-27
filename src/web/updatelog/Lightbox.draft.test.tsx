@@ -834,6 +834,100 @@ describe("角上看得到的那一點", () => {
   });
 });
 
+// 停一下才動：按住圓點停一下再拖是改大小；兩指停一下再拉開是縮放。
+describe("停一下才動", () => {
+  const INSIDE: [number, number] = [408, 252];
+  /** 手機：長按出虛線框，放手 */
+  async function phoneDraft(items?: EvidenceRef[]): Promise<void> {
+    narrow = true;
+    await mount(items);
+    await hold(view(), 300, 200);
+    await ptr(view(), "pointerup", 300, 200, "touch");
+  }
+  const release = (el: Element, [x, y]: [number, number], pointerType = "touch", id = 1): Promise<Event> => ptr(el, "pointerup", x, y, pointerType, id);
+
+  for (const [name, items] of [["圖片", two], ["錄影", [vid]]] as const) {
+    it(`電腦、${name}：按住圓點停一下再拖，改大小，不跳出輸入框`, async () => {
+      await mount([...items]);
+      await add();
+      await hold(corner("se"), ...INSIDE, "mouse");
+      expect(field()).toBeNull();
+      await ptr(corner("se"), "pointermove", 463, 281);
+      await release(corner("se"), [463, 281], "mouse");
+      expect(box()).toEqual({ x: 375, y: 187.5, w: 351, h: 174.5 });
+      expect(field()).toBeNull();
+    });
+
+    it(`手機、${name}：按住圓點停一下再拖，改大小，不跳出輸入框`, async () => {
+      await phoneDraft([...items]);
+      const before = box();
+      await hold(corner("se"), ...INSIDE);
+      expect(field()).toBeNull();
+      await ptr(corner("se"), "pointermove", 463, 281, "touch");
+      await release(corner("se"), [463, 281]);
+      expect(box().w).toBeGreaterThan(before.w);
+      expect(field()).toBeNull();
+    });
+  }
+
+  it("手機、最小的框：長按圓點疊進框裡的那一塊，放手才開輸入框，游標在裡面", async () => {
+    await phoneDraft();
+    await drag(corner("se"), [400, 250], [0, 0], "touch");
+    const before = box();
+    expect([before.w, before.h]).toEqual([88, 88]);
+    await hold(corner("se"), ...INSIDE);
+    expect(field()).toBeNull();
+    await release(corner("se"), INSIDE);
+    expect(field()).not.toBeNull();
+    expect(document.activeElement).toBe(field());
+    expect(box()).toEqual(before);
+    await click(frame()!);
+    await wait(DOUBLE_TAP_MS + 50);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("按住圓點拖出去又拖回原處，放手不開輸入框", async () => {
+    await phoneDraft();
+    await hold(corner("se"), ...INSIDE);
+    await ptr(corner("se"), "pointermove", 463, 281, "touch");
+    await ptr(corner("se"), "pointermove", ...INSIDE, "touch");
+    await release(corner("se"), INSIDE);
+    expect(field()).toBeNull();
+  });
+
+  it("按住圓點被瀏覽器取消：不開輸入框", async () => {
+    await phoneDraft();
+    await hold(corner("se"), ...INSIDE);
+    await ptr(corner("se"), "pointercancel", ...INSIDE, "touch");
+    expect(field()).toBeNull();
+  });
+
+  it("按住圓點時第二指落下停一下：不開輸入框", async () => {
+    await phoneDraft();
+    await ptr(corner("se"), "pointerdown", ...INSIDE, "touch");
+    await ptr(view(), "pointerdown", 150, 130, "touch", 2);
+    await wait(LONG_PRESS_MS);
+    expect(field()).toBeNull();
+    await release(view(), [150, 130], "touch", 2);
+    await release(corner("se"), INSIDE);
+    expect(field()).toBeNull();
+  });
+
+  it("兩指放在框外停一下再拉開：照樣縮放，框留著", async () => {
+    await phoneDraft();
+    await ptr(view(), "pointerdown", 150, 130, "touch", 1);
+    await ptr(view(), "pointerdown", 250, 130, "touch", 2);
+    await wait(LONG_PRESS_MS);
+    await ptr(view(), "pointermove", 100, 130, "touch", 1);
+    await ptr(view(), "pointermove", 300, 130, "touch", 2);
+    expect(q('[data-lb="zoom"]')!.textContent).toBe("200%");
+    await release(view(), [100, 130], "touch", 1);
+    await release(view(), [300, 130], "touch", 2);
+    expect(frame()).not.toBeNull();
+    expect(field()).toBeNull();
+  });
+});
+
 describe("浮出的輸入框疊在播放列上面", () => {
   it("層級高過播放列拉桿的把手", () => {
     const read = (file: string): string => readFileSync(resolve(file), "utf8");

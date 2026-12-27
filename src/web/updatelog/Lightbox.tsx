@@ -1,10 +1,10 @@
 import { Slider } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, type TapPoint } from "./lightbox-gesture.ts";
 import { minSide, type Rect, type Size, toNatural } from "../media-annotate/geometry.ts";
-import { createLongPress } from "../media-annotate/gesture.ts";
+import { createLongPress, LONG_PRESS_MS, MOVE_TOLERANCE } from "../media-annotate/gesture.ts";
 import { MarkCard, type SpanActions } from "../media-annotate/MarkCard.tsx";
 import { MarkLayer } from "../media-annotate/MarkLayer.tsx";
 import { MarkList } from "../media-annotate/MarkList.tsx";
@@ -149,6 +149,10 @@ export function Lightbox({
   const redraw = useRef<Point | null>(null);
   const dragged = useRef(false);
   const held = useRef<"begin" | "write" | null>(null);
+  // 第一指有沒有算長按：沒算的話，第二指也不算，不然會被當成單指長按而擋住兩指縮放
+  const pressable = useRef(false);
+  // 按在虛線框圓點疊進框裡那一塊的那一指：停多久都要拖得動，所以放手時才看是不是長按
+  const dot = useRef<(Point & { id: number; at: number }) | null>(null);
   // 長按的回呼只建立一次，要用的東西從這裡拿最新的
   const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo, rec, hit });
   ctx.current = { an, size: imgSize, marks, video, isVideo, rec, hit };
@@ -328,6 +332,7 @@ export function Lightbox({
     markHot.current = false;
     redraw.current = null;
     onDraft.current = false;
+    dot.current = null;
   };
   useLightboxKeys({
     onEscape: () => closeRef.current(),
@@ -362,7 +367,7 @@ export function Lightbox({
   const startDrag = (ev: ReactPointerEvent): void => {
     drag.current = { x: ev.clientX, y: ev.clientY, px: pan.x, py: pan.y };
   };
-  // 一次按下只走一種，照 design 6.5 的手勢表。框的角自己處理，不會走到這裡。
+  // 一次按下只走一種，照 design 6.5 的手勢表。框的角自己處理，不會走到這裡；虛線框的角疊進框裡那一塊例外。
   const onDown = (ev: ReactPointerEvent): void => {
     // 寫字中：拖、長按都不做事
     if (composingRef.current) return;
@@ -374,7 +379,14 @@ export function Lightbox({
       dragged.current = false;
       held.current = null;
       onDraft.current = drafting && target?.closest(".ul-mk.draft") != null;
-    } else if (start0.current !== null) start0.current.multi = true;
+      const onDot = onDraft.current && target?.closest("[data-corner]") != null;
+      dot.current = onDot ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, at: Date.now() } : null;
+      // 虛線框還在的時候，框外長按什麼都不做
+      pressable.current = an && !onDot && (!drafting || onDraft.current);
+    } else {
+      dot.current = null;
+      if (start0.current !== null) start0.current.multi = true;
+    }
     redraw.current = null;
     if (touches.current.size === 2) {
       const [a, b] = [...touches.current.values()] as [Point, Point];
@@ -386,8 +398,7 @@ export function Lightbox({
       // 虛線框還在，電腦沒放大時在框外用滑鼠拖：畫一個新的換掉
       redraw.current = { x: ev.clientX, y: ev.clientY };
     }
-    // 虛線框還在的時候，框外長按什麼都不做
-    if (an && (!drafting || onDraft.current || !first)) lp.down(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pressable.current) lp.down(ev.pointerId, { x: ev.clientX, y: ev.clientY });
   };
   const onMove = (ev: ReactPointerEvent): void => {
     if (touches.current.has(ev.pointerId)) {
@@ -395,6 +406,9 @@ export function Lightbox({
       const s = start0.current;
       if (s !== null && Math.hypot(ev.clientX - s.x, ev.clientY - s.y) > TAP_MAX_PX) dragged.current = true;
     }
+    // 跟紅框開始改大小同一個門檻：拖過就不是長按，拖回原處也一樣
+    const h = dot.current;
+    if (h !== null && h.id === ev.pointerId && distance(h, { x: ev.clientX, y: ev.clientY }) > MOVE_TOLERANCE) dot.current = null;
     if (an) {
       lp.move(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       // 長按到了再拖是在畫框，不是拖曳畫面
@@ -438,7 +452,17 @@ export function Lightbox({
     if (r !== 0) go(index + r);
   };
   const onUp = (ev: ReactPointerEvent): void => {
-    const pressed = an && lp.fired();
+    let pressed = an && lp.fired();
+    const h = dot.current;
+    if (h !== null && h.id === ev.pointerId) {
+      dot.current = null;
+      if (ev.type === "pointerup" && Date.now() - h.at >= LONG_PRESS_MS) {
+        // 輸入框要在這個手指事件裡就畫出來，下面才對得到焦
+        flushSync(marks.write);
+        held.current = "write";
+        pressed = true;
+      }
+    }
     if (an) lp.up(ev.pointerId);
     markHot.current = false;
     touches.current.delete(ev.pointerId);
