@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { ArticleMedia, ArticleMediaScope } from "./article-lightbox/ArticleMedia.tsx";
 import { useArticlePull } from "./article-lightbox/pullSource.tsx";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
+import { rehypeEvidenceChapters } from "./docs/rehypeEvidenceChapters.ts";
 import { remarkOwnerQuote } from "./docs/remarkOwnerQuote.ts";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
 import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
@@ -49,6 +50,8 @@ const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkOwnerQuote];
 const PLAIN_PLUGINS = [remarkGfm, remarkOwnerQuote];
 const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks, remarkOwnerQuote];
 const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks, remarkOwnerQuote];
+const CHAPTER_PLUGINS = [rehypeEvidenceChapters];
+const NO_PLUGINS: [] = [];
 
 const isMermaid = (el: unknown): el is ReactElement<{ className?: string; children?: ReactNode }> =>
   isValidElement(el) && /\blanguage-mermaid\b/.test((el.props as { className?: string }).className ?? "");
@@ -113,6 +116,7 @@ export function Text({
   lineMarks = false,
   lineOffset = 0,
   annotate,
+  chapters = false,
 }: {
   children: string;
   pull?: number;
@@ -125,6 +129,8 @@ export function Text({
   lineOffset?: number;
   /** 選填：傳了，從文章點開的截圖與錄影可以加標註。沒傳就不標註。 */
   annotate?: { task: number };
+  /** 證據全文才傳：「待確認」整章加框，「驗證紀錄」整章收合。預設不開，輸出不變。 */
+  chapters?: boolean;
 }): ReactNode {
   const clobberPrefix = `${useId()}-`;
   // 自己帶編號的（證據、風險說明、PR 內文）用自己的，沒帶的才問外層的來源。
@@ -255,6 +261,7 @@ export function Text({
         <Markdown
           remarkRehypeOptions={{ clobberPrefix }}
           remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
+          rehypePlugins={chapters ? CHAPTER_PLUGINS : NO_PLUGINS}
           components={components}
         >
           {typeof children === "string" ? children.replace(STATION_NOTE_LINE, "") : children}
