@@ -23,21 +23,49 @@ function compute(): boolean {
   return window.innerWidth >= MIN_REAL_WIDTH && window.matchMedia(QUERY).matches && !wantsDesktop();
 }
 
-// 「電腦版」連結按下去呼叫。記下來，並讓 useIsMobile 立刻重算。
+// 版面鎖：光箱開著時不換外殼。見 specs/lightbox-phone-landscape/design.md 6.1。
+// held 是打開那一刻的值；holders 是開著的光箱數。
+let held: boolean | null = null;
+let holders = 0;
+
+function read(): boolean {
+  const now = compute();
+  if (held === null) return now;
+  // 全部關掉之後，現在的值跟鎖住的一樣才解鎖。整頁截圖的寬度不算。
+  if (holders === 0 && now === held && window.innerWidth >= MIN_REAL_WIDTH) held = null;
+  return held ?? now;
+}
+
+/** 鎖住 useIsMobile 的值，回傳放開的函式。只在觸控裝置有作用。 */
+export function holdLayout(): () => void {
+  if (typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: coarse)").matches) return () => {};
+  held = read();
+  holders += 1;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    holders -= 1;
+    read();
+  };
+}
+
+// 「電腦版」連結按下去呼叫。記下來，解開版面鎖，並讓 useIsMobile 立刻重算。
 export function preferDesktop(): void {
   try {
     window.sessionStorage.setItem(KEY, "1");
   } catch {
     // 寫不進去就不記，這一次的切換照樣不會發生。
   }
+  held = null;
   window.dispatchEvent(new Event(EVENT));
 }
 
 export function useIsMobile(): boolean {
-  const [mobile, setMobile] = useState<boolean>(compute);
+  const [mobile, setMobile] = useState<boolean>(read);
   useEffect(() => {
     const mq = window.matchMedia(QUERY);
-    const update = (): void => setMobile(compute());
+    const update = (): void => setMobile(read());
     mq.addEventListener("change", update);
     window.addEventListener(EVENT, update);
     update();

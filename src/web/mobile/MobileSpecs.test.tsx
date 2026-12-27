@@ -239,9 +239,7 @@ describe("手機三處不橫向捲動（寬度斷言）", () => {
 
   it("手機燈箱：單欄，底下的縮圖列在自己裡面捲", () => {
     const css = (name: string): string => readFileSync(resolve(process.cwd(), `src/web/updatelog/${name}.module.css`), "utf8");
-    const m = /@media \(max-width: 640px\)\s*\{([\s\S]*?)\n\}/.exec(css("Lightbox"));
-    expect(m).not.toBeNull();
-    expect(m![1]).toMatch(/\.layout\s*\{[^}]*\/\s*minmax\(0,\s*1fr\)\s*;/);
+    expect(css("Lightbox")).toMatch(/\.layout:is\(\[data-view="upright"\], \[data-view="wide"\]\)\s*\{[^}]*\/\s*minmax\(0,\s*1fr\)\s*;/);
     expect(css("Filmstrip")).toMatch(/\.strip\s*\{[^}]*overflow-x:\s*auto/);
   });
 });

@@ -68,20 +68,19 @@
 .close {
   margin-left: auto;
 }
-@media (max-width: 640px) {
-  .layout {
-    grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
-  }
-  .bar {
-    padding: 4px 6px;
-  }
-  .transport {
-    flex-basis: 100%;
-  }
-  .time {
-    line-height: 44px;
-  }
-  .sep {
-    display: none;
-  }
+/* 手機版光箱：看 data-view 不看 @media，手機橫拿時寬度超過 640 */
+.layout:is([data-view="upright"], [data-view="wide"]) {
+  grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.layout:is([data-view="upright"], [data-view="wide"]) .bar {
+  padding: 4px 6px;
+}
+.layout:is([data-view="upright"], [data-view="wide"]) .transport {
+  flex-basis: 100%;
+}
+.layout:is([data-view="upright"], [data-view="wide"]) .time {
+  line-height: 44px;
+}
+.layout:is([data-view="upright"], [data-view="wide"]) .sep {
+  display: none;
 }
