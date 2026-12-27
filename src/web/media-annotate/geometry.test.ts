@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
-import { activeAt, clampRect, clock, formatTime, lanes, resizeCorner, toNatural, toScreen, type View } from "./geometry.ts";
+import { activeAt, clampRect, clock, formatTime, lanes, minSide, resizeCorner, toNatural, toScreen, type View } from "./geometry.ts";
 
 const size = { w: 800, h: 450 };
 const view = (over: Partial<View> = {}): View => ({
@@ -70,6 +70,44 @@ describe("resizeCorner", () => {
   it("只有 nw 與 se 兩個角（型別上別的角編譯不過）", () => {
     // @ts-expect-error ne 不是可以拖的角
     resizeCorner(r, "ne", { x: 0, y: 0 }, size);
+  });
+});
+
+describe("最小尺寸（照畫面上看到的大小）", () => {
+  // 原圖 800×450 在畫面上寬 400：每畫面像素 2 個原圖像素
+  const min = minSide(24, size, 400);
+
+  it("畫面像素換成原圖像素", () => {
+    expect(min).toEqual({ w: 48, h: 48 });
+    expect(minSide(44, size, 400)).toEqual({ w: 88, h: 88 });
+  });
+
+  it("角拖到對角停在最小尺寸", () => {
+    const r = { x: 100, y: 100, w: 200, h: 100 };
+    expect(resizeCorner(r, "se", { x: 0, y: 0 }, size, min)).toEqual({ x: 100, y: 100, w: 48, h: 48 });
+    expect(resizeCorner(r, "nw", { x: 800, y: 450 }, size, min)).toEqual({ x: 252, y: 152, w: 48, h: 48 });
+  });
+
+  it("靠邊放不下就整個往內移，寬高保住最小尺寸", () => {
+    expect(clampRect({ x: 795, y: 448, w: 1, h: 1 }, size, min)).toEqual({ x: 752, y: 402, w: 48, h: 48 });
+    expect(resizeCorner({ x: 790, y: 440, w: 10, h: 10 }, "se", { x: 800, y: 450 }, size, min)).toEqual({ x: 752, y: 402, w: 48, h: 48 });
+    expect(resizeCorner({ x: 0, y: 0, w: 10, h: 10 }, "nw", { x: 5, y: 5 }, size, min)).toEqual({ x: 0, y: 0, w: 48, h: 48 });
+  });
+
+  it("放大之後，畫面上一樣大，原圖像素比較少", () => {
+    // 倍率 3：圖在畫面上寬 1200
+    expect(minSide(24, size, 1200)).toEqual({ w: 16, h: 16 });
+  });
+
+  it("圖比最小尺寸小：最多就是整張圖", () => {
+    const tiny = { w: 20, h: 10 };
+    const m = minSide(44, tiny, 20);
+    expect(m).toEqual({ w: 20, h: 10 });
+    expect(clampRect({ x: 5, y: 5, w: 1, h: 1 }, tiny, m)).toEqual({ x: 0, y: 0, w: 20, h: 10 });
+  });
+
+  it("量不到圖在畫面上的寬：用原本的下限", () => {
+    expect(minSide(24, size, 0)).toEqual({ w: 8, h: 8 });
   });
 });
 

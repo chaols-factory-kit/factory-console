@@ -55,10 +55,21 @@ export function toScreen(pt: Point, view: View): Point {
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(Math.max(n, lo), hi);
 
-/** 框留在 0..size 內，寬高至少 MIN_SIDE（原圖比 MIN_SIDE 小就取原圖大小）。 */
-export function clampRect(r: Rect, size: Size): Rect {
-  const w = clamp(r.w, Math.min(MIN_SIDE, size.w), size.w);
-  const h = clamp(r.h, Math.min(MIN_SIDE, size.h), size.h);
+const FLOOR: Size = { w: MIN_SIDE, h: MIN_SIDE };
+
+/**
+ * 畫面上 screenPx 那麼長，換成原圖像素。shownWidth 是圖在畫面上的寬（含縮放）。
+ * 不超過原圖；量不到寬就用 MIN_SIDE。
+ */
+export function minSide(screenPx: number, size: Size, shownWidth: number): Size {
+  const side = shownWidth > 0 ? (screenPx * size.w) / shownWidth : MIN_SIDE;
+  return { w: Math.min(side, size.w), h: Math.min(side, size.h) };
+}
+
+/** 框留在 0..size 內，寬高至少 min（原圖比它小就取原圖大小）。靠邊放不下就整個往內移。 */
+export function clampRect(r: Rect, size: Size, min: Size = FLOOR): Rect {
+  const w = clamp(r.w, Math.min(min.w, size.w), size.w);
+  const h = clamp(r.h, Math.min(min.h, size.h), size.h);
   return {
     x: clamp(r.x, 0, size.w - w),
     y: clamp(r.y, 0, size.h - h),
@@ -69,21 +80,21 @@ export function clampRect(r: Rect, size: Size): Rect {
 
 /**
  * 拖角調整大小。只有左上（nw）與右下（se）兩個角。對面的角不動；
- * 拖過對面的角時停在最小寬高，不翻轉。
+ * 拖過對面的角時停在最小寬高，不翻轉；靠邊放不下就整個往內移。
  */
-export function resizeCorner(r: Rect, corner: "nw" | "se", to: Point, size: Size): Rect {
-  const minW = Math.min(MIN_SIDE, size.w);
-  const minH = Math.min(MIN_SIDE, size.h);
+export function resizeCorner(r: Rect, corner: "nw" | "se", to: Point, size: Size, min: Size = FLOOR): Rect {
+  const minW = Math.min(min.w, size.w);
+  const minH = Math.min(min.h, size.h);
   if (corner === "nw") {
     const right = r.x + r.w;
     const bottom = r.y + r.h;
-    const x = clamp(to.x, 0, right - minW);
-    const y = clamp(to.y, 0, bottom - minH);
-    return { x, y, w: right - x, h: bottom - y };
+    const x = Math.max(0, Math.min(to.x, right - minW));
+    const y = Math.max(0, Math.min(to.y, bottom - minH));
+    return clampRect({ x, y, w: right - x, h: bottom - y }, size, min);
   }
-  const x2 = clamp(to.x, r.x + minW, size.w);
-  const y2 = clamp(to.y, r.y + minH, size.h);
-  return { x: r.x, y: r.y, w: x2 - r.x, h: y2 - r.y };
+  const x2 = Math.min(size.w, Math.max(to.x, r.x + minW));
+  const y2 = Math.min(size.h, Math.max(to.y, r.y + minH));
+  return clampRect({ x: r.x, y: r.y, w: x2 - r.x, h: y2 - r.y }, size, min);
 }
 
 type Span = { start: number; end: number };

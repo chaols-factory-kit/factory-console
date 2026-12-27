@@ -337,6 +337,9 @@ describe("空白鍵", () => {
     const onClose = vi.fn();
     await mount([vid, img("a.png")], { annotate: true, onClose });
     await click(byName("加標註")!);
+    await act(async () => {
+      q('.ul-mk[data-mark="new"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
     const ta = q("textarea")!;
     ta.focus();
     expect((await key("keydown", " ", {}, ta)).defaultPrevented).toBe(false);

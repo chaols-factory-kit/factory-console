@@ -184,8 +184,9 @@ export const StripCollapse = IconLayoutBottombarCollapse;
 export const StripExpand = IconLayoutBottombarExpand;
 // 錄影縮圖右下角的播放記號。
 export const PlayMark = IconPlayerPlayFilled;
-// 打開的那一則標註：完成、刪掉。
+// 打開的那一則標註：完成、刪掉。輸入框：加上（跟完成同一個）、取消。
 export const MarkFinish = IconCheck;
+export const MarkCancel = IconX;
 export const MarkDelete = IconTrash;
 // 錄影的連續標註：繼續標註、停在這裡、取消連續。
 export const MarkResume = IconPlayerRecord;

@@ -1,10 +1,11 @@
 // 標註卡片：新增的輸入框，或打開已經加上的那一則直接改字。
-// 見 specs/lightbox-rework/design.md 6.3。打字就存；「刪掉」直接刪，不再問。
+// 見 specs/lightbox-rework/design.md 6.3、6.5。打字就存；「刪掉」直接刪，不再問。
 
-import { Textarea, UnstyledButton } from "@mantine/core";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Textarea } from "@mantine/core";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useKeyboardInset } from "../article-annotate/AnnotateBar.tsx";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
-import { MarkDelete, MarkFinish, MarkResume, MarkStop, MarkUnspan } from "../icons/index.ts";
+import { MarkCancel, MarkDelete, MarkFinish, MarkResume, MarkStop, MarkUnspan } from "../icons/index.ts";
 import { LbButton } from "../updatelog/LbButton.tsx";
 import { anchor } from "./anchor.ts";
 import css from "./MarkCard.module.css";
@@ -46,11 +47,8 @@ function SpanButton({ mark, span }: { mark: MediaAnnotation; span: SpanActions }
   return <LbButton icon={MarkResume} label="繼續標註，影片會開始播" className={css.resume} onClick={() => span.onResume(mark.id)} />;
 }
 
-/** 這一塊用標註 id 當 key：換一則、收起再打開，「打開時的字」都重新記。 */
-function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: OpenProps): ReactNode {
-  const [openedWith] = useState(mark.note);
-  const [text, setText] = useState(mark.note);
-  const ref = useRef<HTMLDivElement>(null);
+/** 卡片放在紅框旁邊（at 是 beside 才動它） */
+function useBeside(ref: RefObject<HTMLDivElement | null>, at: OpenAt, box?: () => Element | null): void {
   const [, setResized] = useState(0);
 
   useEffect(() => {
@@ -58,11 +56,6 @@ function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: Op
     const on = (): void => setResized((n) => n + 1);
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
-  }, [at]);
-
-  // 列表自己捲：打開的那一項連按鈕都要看得到
-  useEffect(() => {
-    if (at === "inline") ref.current?.scrollIntoView?.({ block: "nearest" });
   }, [at]);
 
   // 每次重畫都重算：縮放、拖畫面、拖框放手之後，光箱都會重畫
@@ -81,6 +74,19 @@ function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: Op
     el.style.left = `${p.x}px`;
     el.style.top = `${p.y}px`;
   });
+}
+
+/** 這一塊用標註 id 當 key：換一則、收起再打開，「打開時的字」都重新記。 */
+function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: OpenProps): ReactNode {
+  const [openedWith] = useState(mark.note);
+  const [text, setText] = useState(mark.note);
+  const ref = useRef<HTMLDivElement>(null);
+  useBeside(ref, at, box);
+
+  // 列表自己捲：打開的那一項連按鈕都要看得到
+  useEffect(() => {
+    if (at === "inline") ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [at]);
 
   return (
     <div ref={ref} className={`${css.open} ${css[at]}`} data-mcard={at} role="group" aria-label={`標註 ${n}`}>
@@ -111,6 +117,49 @@ function OpenMark({ mark, n, at, box, onEditNote, onCancel, onRemove, span }: Op
 const CARD_W = 280;
 const CARD_H = 130;
 
+/** 新增的輸入框：游標一出現就在裡面。電腦在框旁邊；手機蓋在畫面底部，讓開鍵盤。 */
+function NewMark({
+  note,
+  at,
+  box,
+  onNote,
+  onCommit,
+  onCancel,
+}: {
+  note: string;
+  at: "beside" | "sheet";
+  box?: () => Element | null;
+  onNote: (s: string) => void;
+  onCommit: () => void;
+  onCancel: () => void;
+}): ReactNode {
+  const ref = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const inset = useKeyboardInset();
+  useBeside(ref, at, box);
+  useLayoutEffect(() => field.current?.focus({ preventScroll: true }), []);
+
+  return (
+    <div ref={ref} className={`${css.open} ${css[at]}`} style={at === "sheet" ? { bottom: inset } : undefined} data-mcard={at} role="group" aria-label="新增標註">
+      <Textarea
+        ref={field}
+        aria-label="標註的字"
+        placeholder="哪裡不對？"
+        classNames={{ input: css.field }}
+        rows={3}
+        value={note}
+        onChange={(e) => onNote(e.currentTarget.value)}
+        onKeyDown={(e) => e.stopPropagation()}
+      />
+      <div className={css.row}>
+        <LbButton icon={MarkCancel} label="取消" onClick={onCancel} />
+        {/* 空的不加，游標留在輸入框 */}
+        <LbButton icon={MarkFinish} label="加上" className={css.ok} onClick={() => (note.trim() === "" ? field.current?.focus() : onCommit())} />
+      </div>
+    </div>
+  );
+}
+
 export function MarkCard({
   card,
   marks,
@@ -126,11 +175,11 @@ export function MarkCard({
 }: {
   /** 錄影才傳 */
   span?: SpanActions;
-  /** 在列表或時間軸下面，不浮在畫面上 */
+  /** 打開的那一則在列表那一項裡，不浮在畫面上 */
   inline?: boolean;
   /** 手機：浮出的卡片放畫面底部 */
   sheet?: boolean;
-  /** 電腦：打開的那一則放在這個紅框旁邊 */
+  /** 電腦：卡片放在這個紅框旁邊 */
   box?: () => Element | null;
   card: Card;
   marks: MediaAnnotation[];
@@ -146,24 +195,7 @@ export function MarkCard({
     const at: OpenAt = inline ? "inline" : sheet ? "sheet" : "beside";
     return <OpenMark key={m.id} mark={m} n={marks.indexOf(m) + 1} at={at} box={box} onEditNote={onEditNote} onCancel={onCancel} onRemove={onRemove} span={span} />;
   }
-  return (
-    <div className={inline ? `${css.card} ${css.inline}` : css.card} data-mcard={inline ? "inline" : "float"} role="group" aria-label="新增標註">
-      <Textarea
-        aria-label="標註的字"
-        className={css.input}
-        rows={3}
-        value={card.note}
-        onChange={(e) => onNote(e.currentTarget.value)}
-        onKeyDown={(e) => e.stopPropagation()}
-      />
-      <div className={css.btns}>
-        <UnstyledButton type="button" onClick={onCommit}>
-          加上
-        </UnstyledButton>
-        <UnstyledButton type="button" onClick={onCancel}>
-          取消
-        </UnstyledButton>
-      </div>
-    </div>
-  );
+  // 虛線框還沒有輸入框
+  if (card.mode === "draft") return null;
+  return <NewMark note={card.note} at={sheet ? "sheet" : "beside"} box={box} onNote={onNote} onCommit={onCommit} onCancel={onCancel} />;
 }

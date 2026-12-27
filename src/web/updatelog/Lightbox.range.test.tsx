@@ -403,7 +403,8 @@ describe("其他的停法", () => {
     await recordA();
     await press("加標註");
     expect(span("a")).toEqual({ start: 6, end: 9.4 });
-    expect(hint()).toBeNull();
+    // 提示換成虛線框那一句
+    expect(hint()).toBe("拖動紅框，雙擊框內寫標註");
   });
 
   it("長按開新框：先停正在標的那一則", async () => {
@@ -415,7 +416,7 @@ describe("其他的停法", () => {
       vi.advanceTimersByTime(LONG_PRESS_MS);
     });
     expect(span("a")).toEqual({ start: 6, end: 9.4 });
-    expect(hint()).toBeNull();
+    expect(hint()).toBe("拖動紅框，雙擊框內寫標註");
   });
 });
 
@@ -441,11 +442,14 @@ describe("新加的那一則", () => {
     time = 6;
     await press("加標註");
     await act(async () => {
+      q('.ul-mk[data-mark="new"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    await act(async () => {
       const ta = q("textarea") as HTMLTextAreaElement;
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, "這裡");
       ta.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click([...dlg().querySelectorAll("button")].find((b) => b.textContent === "加上")!);
+    await press("加上");
     const [m] = readDraft(KEY) as MediaAnnotation[];
     expect(m!.t).toEqual({ start: 6, end: 6 });
     expect(item(m!.id).getAttribute("aria-current")).toBe("true");

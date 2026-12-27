@@ -1,40 +1,4 @@
-/* 新增標註的輸入卡 */
-.card {
-  position: absolute;
-  left: 50%;
-  bottom: 96px;
-  transform: translateX(-50%);
-  z-index: 2;
-  width: min(420px, calc(100% - 24px));
-  padding: 10px 12px;
-  color: var(--mantine-color-gray-1);
-  background: var(--mantine-color-dark-7);
-  border: 1px solid var(--mantine-color-dark-4);
-  border-radius: 8px;
-}
-.input {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  color: inherit;
-  background: var(--mantine-color-dark-9);
-  border: 1px solid var(--mantine-color-dark-4);
-  border-radius: 4px;
-  padding: 6px;
-}
-.btns {
-  display: flex;
-  gap: 12px;
-  margin-top: 8px;
-}
-.card.inline {
-  position: static;
-  transform: none;
-  width: auto;
-  margin: 6px 0;
-}
-
-/* 打開已經加上的那一則。照 docs/design/lightbox-rework/mock.html 的 #card 與 .ed。 */
+/* 新增的輸入框與打開的那一則。照 docs/design/lightbox-rework/mock.html 的 #card 與 .ed。 */
 .open {
   color: var(--mantine-color-gray-1);
 }
@@ -77,7 +41,8 @@
 .beside,
 .sheet {
   position: absolute;
-  z-index: 2;
+  /* 高過播放列拉桿的把手（Mantine 是 3） */
+  z-index: 4;
   background: var(--mantine-color-dark-7);
   border: 1px solid var(--mantine-color-dark-4);
 }

@@ -196,7 +196,7 @@ describe("列表", () => {
     expect(q(".ul-mside")).toBeNull();
   });
 
-  it("手機寫字時列表收起，取消後回來", async () => {
+  it("手機寫字時列表不收起，輸入框蓋在畫面底部", async () => {
     narrow = true;
     seed(mark("a", 10, 30));
     await mount(true);
@@ -204,8 +204,14 @@ describe("列表", () => {
     await act(async () => {
       vi.advanceTimersByTime(LONG_PRESS_MS);
     });
+    await ptr(q(".ul-view")!, "pointerup", 1, 300, 200);
+    await ptr(q('.ul-mk[data-mark="new"]')!, "pointerdown", 1, 300, 200);
+    await act(async () => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
     expect(q("textarea")).not.toBeNull();
-    expect(q(".ul-mlist")).toBeNull();
+    expect(q('[data-mcard="sheet"]')).not.toBeNull();
+    expect(q(".ul-mlist")).not.toBeNull();
     await click(btn("取消")!);
     expect(q(".ul-mlist")).not.toBeNull();
   });
@@ -221,6 +227,9 @@ describe("長按加標註", () => {
     });
     expect(pause).toHaveBeenCalled();
     expect(q(".ul-tl-p")).not.toBeNull();
+    await act(async () => {
+      q('.ul-mk[data-mark="new"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
     await type("這裡");
     await click(btn("加上")!);
     const [m] = readDraft(KEY) as MediaAnnotation[];

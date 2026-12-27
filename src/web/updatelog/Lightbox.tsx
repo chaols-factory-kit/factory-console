@@ -1,9 +1,9 @@
 import { Slider } from "@mantine/core";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { createPortal } from "react-dom";
 import type { EvidenceRef } from "../../shared/update-log.ts";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, TAP_MAX_PX, decideSwipe, isDoubleTap, type TapPoint } from "./lightbox-gesture.ts";
-import { clampRect, type Rect, type Size, toNatural } from "../media-annotate/geometry.ts";
+import { minSide, type Rect, type Size, toNatural } from "../media-annotate/geometry.ts";
 import { createLongPress } from "../media-annotate/gesture.ts";
 import { MarkCard, type SpanActions } from "../media-annotate/MarkCard.tsx";
 import { MarkLayer } from "../media-annotate/MarkLayer.tsx";
@@ -26,6 +26,14 @@ import { togglePlay, useLightboxKeys } from "./useLightboxKeys.ts";
 export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 8;
 export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+
+/** 紅框在畫面上最小的邊長（畫面像素，不是原圖像素） */
+const MIN_BOX_PHONE = 44;
+const MIN_BOX_DESK = 24;
+/** 剛出來的虛線框占原圖寬高的幾分之幾。照 docs/design/lightbox-rework/mock.html */
+const DRAFT_SHARE = 0.25;
+
+const between = (n: number, hi: number): number => Math.max(0, Math.min(n, hi));
 
 export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -133,8 +141,17 @@ export function Lightbox({
   const isVideo = cur?.kind === "video";
   const imgSize = an && natural !== null && natural.i === index ? natural.size : null;
   const rec = useRangeRecording(an && isVideo ? video : null);
-  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo, rec });
-  ctx.current = { an, size: imgSize, marks, video, isVideo, rec };
+  const mode = an ? (marks.card?.mode ?? null) : null;
+  const drafting = mode === "draft";
+  const hit = mobile ? MIN_BOX_PHONE : MIN_BOX_DESK;
+  // 這一下按下去的事：從哪裡開始、拖過沒有、長按做了什麼
+  const onDraft = useRef(false);
+  const redraw = useRef<Point | null>(null);
+  const dragged = useRef(false);
+  const held = useRef<"begin" | "write" | null>(null);
+  // 長按的回呼只建立一次，要用的東西從這裡拿最新的
+  const ctx = useRef({ an, size: imgSize, marks, video: null as HTMLVideoElement | null, isVideo, rec, hit });
+  ctx.current = { an, size: imgSize, marks, video, isVideo, rec, hit };
   // 錄影：這一支的標註照開頭時間排；編號照這個順序
   const vmarks = useMemo(
     () => (isVideo ? [...marks.marks].filter((m) => m.t !== null).sort((a, b) => (a.t?.start ?? 0) - (b.t?.start ?? 0)) : []),
@@ -142,7 +159,7 @@ export function Lightbox({
   );
   const vm = useVideoMarks(an && isVideo ? video : null, vmarks);
   const nums = useMemo(() => Object.fromEntries(vmarks.map((m, i) => [m.id, i + 1])), [vmarks]);
-  const cardId = marks.card !== null && marks.card.mode !== "new" ? marks.card.id : null;
+  const cardId = marks.card?.mode === "view" ? marks.card.id : null;
   const shown = useMemo(() => (isVideo ? vmarks.filter((m) => vm.active.includes(m.id) || m.id === cardId) : marks.marks), [isVideo, vmarks, vm.active, cardId, marks.marks]);
   const stopAt = (t: number): void => {
     if (video === null) return;
@@ -158,6 +175,8 @@ export function Lightbox({
   const lit = useMemo(() => (liveId === null ? vm.active : [...vm.active, liveId]), [vm.active, liveId]);
   // 點列表、紅線、紅框：先停正在標的那一則再跳時間，不然結尾會變成別則的開頭
   const jump = (id: string): void => {
+    // 輸入框開著：不打開別則，影片也不跳
+    if (composingRef.current) return;
     rec.finish();
     const m = vmarks.find((x) => x.id === id);
     if (m?.t) stopAt(m.t.start);
@@ -195,44 +214,81 @@ export function Lightbox({
     [],
   );
   const span = useMemo<SpanActions>(() => ({ liveId, onResume: fixed.resume, onStop: rec.finish, onUnspan: fixed.unspan }), [liveId, fixed, rec.finish]);
-  const natPt = (pt: { x: number; y: number }): { x: number; y: number } | null => {
+  const natPt = (pt: Point): Point | null => {
     const el = xfRef.current;
     const size = ctx.current.size;
     if (el === null || size === null) return null;
     const b = el.getBoundingClientRect();
     return toNatural(pt, { pan: { x: 0, y: 0 }, zoom: 1, box: { left: b.left, top: b.top, width: b.width, height: b.height }, size });
   };
+  // 最小尺寸照畫面上看到的大小：圖在畫面上的寬含縮放
+  const minBox = (size: Size): Size => minSide(ctx.current.hit, size, xfRef.current?.getBoundingClientRect().width ?? 0);
+  // 出虛線框，中心在 c（原圖像素）。「加標註」與長按都走這裡
+  const openDraft = (c: Point): void => {
+    const { an: on, size, marks: mk, video: v, isVideo: vid, rec: r } = ctx.current;
+    if (!on || size === null || (vid && v === null)) return;
+    // 開框前先停正在標的那一則
+    r.finish();
+    // 錄影：先停住再取時間
+    let t: { start: number; end: number } | null = null;
+    if (vid && v !== null) {
+      v.pause();
+      t = { start: v.currentTime, end: v.currentTime };
+    }
+    const w = size.w * DRAFT_SHARE;
+    const h = size.h * DRAFT_SHARE;
+    mk.begin({ x: c.x - w / 2, y: c.y - h / 2, w, h }, size, t, minBox(size));
+  };
+  // 從一點拖到另一點畫虛線框；超出圖的部分夾回來
+  const drawDraft = (from0: Point, to: Point): void => {
+    const { size, marks: mk } = ctx.current;
+    const a = natPt(from0);
+    const b = natPt(to);
+    if (size === null || a === null || b === null) return;
+    const xs = [between(a.x, size.w), between(b.x, size.w)];
+    const ys = [between(a.y, size.h), between(b.y, size.h)];
+    const r: Rect = { x: Math.min(...xs), y: Math.min(...ys), w: Math.abs(xs[0]! - xs[1]!), h: Math.abs(ys[0]! - ys[1]!) };
+    mk.reshape(r, minBox(size));
+  };
   const lp = useRef(
     createLongPress({
       onPress: (pt) => {
-        const { an: on, size, marks: mk, video: v, isVideo: vid, rec: r } = ctx.current;
-        const c = natPt(pt);
-        if (!on || size === null || c === null || (vid && v === null)) return;
-        const w = size.w * 0.2;
-        const h = size.h * 0.2;
-        // 開框前先停正在標的那一則
-        r.finish();
-        // 錄影：先停住再取時間
-        let t: { start: number; end: number } | null = null;
-        if (vid && v !== null) {
-          v.pause();
-          t = { start: v.currentTime, end: v.currentTime };
+        // 虛線框還在：長按框裡面開輸入框
+        if (ctx.current.marks.card?.mode === "draft") {
+          if (onDraft.current) {
+            held.current = "write";
+            ctx.current.marks.write();
+          }
+          return;
         }
-        mk.begin({ x: c.x - w / 2, y: c.y - h / 2, w, h }, size, t);
+        const c = natPt(pt);
+        if (c === null) return;
+        held.current = "begin";
+        openDraft(c);
       },
       onDrag: (from0, to) => {
-        const { an: on, size, marks: mk } = ctx.current;
-        const a = natPt(from0);
-        const b = natPt(to);
-        if (!on || size === null || a === null || b === null) return;
-        const r: Rect = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
-        mk.reshape(clampRect(r, size));
+        // 長按出框之後不放直接拖：照拖的範圍畫
+        if (held.current === "begin") drawDraft(from0, to);
       },
       onEnd: () => {},
     }),
   ).current;
   const composingRef = useRef(false);
   composingRef.current = an && marks.composing;
+  // 虛線框還沒寫字：播放就丟掉；拖播放列，時刻跟著改
+  const { dropDraft, retime } = marks;
+  useEffect(() => {
+    if (video === null || !drafting) return;
+    const follow = (): void => retime(video.currentTime);
+    video.addEventListener("play", dropDraft);
+    video.addEventListener("seeked", follow);
+    video.addEventListener("timeupdate", follow);
+    return () => {
+      video.removeEventListener("play", dropDraft);
+      video.removeEventListener("seeked", follow);
+      video.removeEventListener("timeupdate", follow);
+    };
+  }, [video, drafting, dropDraft, retime]);
   useEffect(() => () => lp.cancel(), [lp]);
   // 手機版（窄螢幕）：單指滑動換張、連點兩下縮放。沒有 matchMedia 當電腦版。
   const [narrow, setNarrow] = useState(() => matchNarrow()?.matches ?? false);
@@ -270,16 +326,18 @@ export function Lightbox({
     drag.current = null;
     lp.cancel();
     markHot.current = false;
+    redraw.current = null;
+    onDraft.current = false;
   };
   useLightboxKeys({
-    onEscape: () => {
-      if (!composingRef.current) closeRef.current();
-    },
+    onEscape: () => closeRef.current(),
     onStep: (d) => {
       if (!single) go(index + d);
     },
     video: isVideo && !failed.has(index) ? video : null,
     stopRecording: rec.live !== null ? rec.finish : null,
+    writing: mode === "new",
+    dropDraft: drafting ? marks.dropDraft : null,
   });
 
   useEffect(
@@ -297,30 +355,56 @@ export function Lightbox({
     setZoom(c);
     if (c === 1) setPan({ x: 0, y: 0 });
   };
-  const onWheel = (ev: ReactWheelEvent): void => setZ(zoom * (ev.deltaY < 0 ? 1.2 : 1 / 1.2));
+  const onWheel = (ev: ReactWheelEvent): void => {
+    if (!composingRef.current) setZ(zoom * (ev.deltaY < 0 ? 1.2 : 1 / 1.2));
+  };
   // 手指：兩指縮放、單指拖曳（放大之後才拖得動）。滑鼠一樣走這一組。
   const startDrag = (ev: ReactPointerEvent): void => {
     drag.current = { x: ev.clientX, y: ev.clientY, px: pan.x, py: pan.y };
   };
+  // 一次按下只走一種，照 design 6.5 的手勢表。框的角自己處理，不會走到這裡。
   const onDown = (ev: ReactPointerEvent): void => {
+    // 寫字中：拖、長按都不做事
+    if (composingRef.current) return;
+    const first = touches.current.size === 0 || (touches.current.size === 1 && touches.current.has(ev.pointerId));
+    const target = ev.target instanceof Element ? ev.target : null;
     touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    if (touches.current.size === 1) start0.current = { x: ev.clientX, y: ev.clientY, multi: false };
-    else if (start0.current !== null) start0.current.multi = true;
+    if (first) {
+      start0.current = { x: ev.clientX, y: ev.clientY, multi: false };
+      dragged.current = false;
+      held.current = null;
+      onDraft.current = drafting && target?.closest(".ul-mk.draft") != null;
+    } else if (start0.current !== null) start0.current.multi = true;
+    redraw.current = null;
     if (touches.current.size === 2) {
       const [a, b] = [...touches.current.values()] as [Point, Point];
       pinch.current = { d: distance(a, b), zoom };
       drag.current = null;
     } else if (zoom > 1 && !markHot.current) {
       startDrag(ev);
+    } else if (drafting && !mobile && zoom === 1 && ev.pointerType !== "touch" && ev.pointerType !== "pen" && target?.closest(".ul-mk") == null) {
+      // 虛線框還在，電腦沒放大時在框外用滑鼠拖：畫一個新的換掉
+      redraw.current = { x: ev.clientX, y: ev.clientY };
     }
-    if (an) lp.down(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    // 虛線框還在的時候，框外長按什麼都不做
+    if (an && (!drafting || onDraft.current || !first)) lp.down(ev.pointerId, { x: ev.clientX, y: ev.clientY });
   };
   const onMove = (ev: ReactPointerEvent): void => {
-    if (touches.current.has(ev.pointerId)) touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touches.current.has(ev.pointerId)) {
+      touches.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const s = start0.current;
+      if (s !== null && Math.hypot(ev.clientX - s.x, ev.clientY - s.y) > TAP_MAX_PX) dragged.current = true;
+    }
     if (an) {
       lp.move(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       // 長按到了再拖是在畫框，不是拖曳畫面
       if (lp.fired()) return;
+    }
+    if (redraw.current !== null && dragged.current) {
+      // 拖出圖外面也收得到
+      ev.currentTarget.setPointerCapture?.(ev.pointerId);
+      drawDraft(redraw.current, { x: ev.clientX, y: ev.clientY });
+      return;
     }
     const p = pinch.current;
     if (p !== null && touches.current.size >= 2) {
@@ -360,20 +444,26 @@ export function Lightbox({
     touches.current.delete(ev.pointerId);
     pinch.current = null;
     drag.current = null;
+    redraw.current = null;
     // 兩指放掉一指之後，剩下的那一指接著拖。
     const left = [...touches.current.entries()][0];
     if (left !== undefined && zoom > 1) drag.current = { x: left[1].x, y: left[1].y, px: pan.x, py: pan.y };
-    if (pressed) {
-      // 長按放手：不算點擊也不算滑動
+    if (pressed || onDraft.current) {
+      // 長按放手、在虛線框上的那一下：不算點擊也不算滑動
       start0.current = null;
       lastTap.current = null;
+      // 手機瀏覽器只在手指的事件裡才叫得出鍵盤：放手時再對焦一次
+      if (pressed && held.current === "write" && ev.type === "pointerup") {
+        const field = ev.currentTarget.closest('[role="dialog"]')?.querySelector<HTMLTextAreaElement>("[data-mcard] textarea");
+        field?.blur();
+        field?.focus({ preventScroll: true });
+      }
     } else if (narrow && ev.type === "pointerup") onGesture(ev);
     else if (touches.current.size === 0) start0.current = null;
   };
-  // 點空白處關閉。窄螢幕等一個連點的間隔，第二次點擊到了就取消。
-  const onBlank = (): void => {
-    if (composingRef.current) return;
-    if (!narrow) return onClose();
+  // 窄螢幕等一個連點的間隔，第二次點擊到了就取消。
+  const afterTap = (act: () => void): void => {
+    if (!narrow) return act();
     if (closeTimer.current !== null) {
       window.clearTimeout(closeTimer.current);
       closeTimer.current = null;
@@ -381,8 +471,21 @@ export function Lightbox({
     }
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = null;
-      closeRef.current();
+      act();
     }, DOUBLE_TAP_MS);
+  };
+  // 點圖外面的空白或圖上沒有框的地方。有打開的那一則只收起它；沒有就照舊：點空白關光箱
+  const onViewClick = (ev: ReactMouseEvent): void => {
+    // 拖過的那一次、長按放手，瀏覽器補的 click 不算
+    if (dragged.current || held.current !== null) return;
+    if (ev.target instanceof Element && ev.target.closest(".ul-mk") !== null) return;
+    if (mode === "new" || mode === "draft") return;
+    if (mode === "view") {
+      // 正在標：不收起（原稿）
+      if (rec.live === null) afterTap(marks.cancel);
+      return;
+    }
+    if (ev.target === ev.currentTarget) afterTap(() => closeRef.current());
   };
   const stop = (ev: SyntheticEvent): void => ev.stopPropagation();
   // 播放列的拖曳聽在 document 上（Mantine）。光箱掛在 body，React 也聽在 body，
@@ -452,9 +555,7 @@ export function Lightbox({
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={onUp}
-          onClick={(ev) => {
-            if (ev.target === ev.currentTarget) onBlank();
-          }}
+          onClick={onViewClick}
         >
           {bad ? (
             <p role="alert" className="ul-bad">
@@ -520,6 +621,11 @@ export function Lightbox({
                   hot={markHot}
                   onOpen={isVideo ? fixed.jump : marks.open}
                   onSetRect={marks.setRect}
+                  onSetDraft={marks.reshape}
+                  onWrite={marks.write}
+                  hit={hit}
+                  zoom={zoom}
+                  mobile={mobile}
                 />
               ) : null}
             </div>
@@ -541,15 +647,11 @@ export function Lightbox({
               <LbButton
                 icon={AddMark}
                 label="加標註"
+                pressed={mode === "draft" || mode === "new"}
                 onClick={() => {
-                  let t: { start: number; end: number } | null = null;
-                  if (isVideo) {
-                    if (video === null) return;
-                    rec.finish();
-                    video.pause();
-                    t = { start: video.currentTime, end: video.currentTime };
-                  }
-                  marks.begin({ x: imgSize.w * 0.4, y: imgSize.h * 0.4, w: imgSize.w * 0.2, h: imgSize.h * 0.2 }, imgSize, t);
+                  // 虛線框還在：再按一次丟掉。寫字中不做事
+                  if (mode === "draft") marks.dropDraft();
+                  else if (mode !== "new") openDraft({ x: imgSize.w / 2, y: imgSize.h / 2 });
                 }}
               />
             ) : null}
@@ -562,26 +664,25 @@ export function Lightbox({
               <Timeline
                 marks={tmarks}
                 duration={vm.duration}
-                pending={marks.card !== null && marks.card.mode === "new" ? marks.card.t : null}
+                pending={marks.card !== null && marks.card.mode !== "view" ? marks.card.t : null}
                 openId={cardId}
                 onOpen={fixed.jump}
               />
-              {marks.card !== null && marks.card.mode === "new" ? (
-                <MarkCard inline card={marks.card} marks={vmarks} onNote={marks.setNote} onCommit={marks.commit} onCancel={marks.cancel} onEditNote={marks.editNote} onRemove={marks.remove} />
-              ) : null}
-              {narrow && !marks.composing ? list : null}
+              {narrow ? list : null}
             </div>
           </div>
         ) : null}
       </div>
       {liveId !== null ? <LightboxHint text={mobile ? "標註中，按暫停就停在這裡" : "標註中，按空白鍵就停在這裡"} /> : null}
+      {drafting ? <LightboxHint text={mobile ? "拖動紅框，長按框內寫標註" : "拖動紅框，雙擊框內寫標註"} /> : null}
       {hasStrip && (narrow || stripOpen) ? <Filmstrip items={items} index={index} lengths={lengths} counts={counts} onLength={onLength} onPick={go} /> : null}
       {vidOn && !narrow && vmarks.length > 0 ? (
         <aside className={`ul-mside ${css.marks}`} aria-label="標註列表">
           {list}
         </aside>
       ) : null}
-      {an && !isVideo && marks.card !== null ? (
+      {/* 浮出的卡片：新增的輸入框（圖片與錄影），或圖片打開的那一則 */}
+      {an && marks.card !== null && (marks.card.mode === "new" || (!isVideo && marks.card.mode === "view")) ? (
         <MarkCard
           card={marks.card}
           marks={marks.marks}
@@ -591,7 +692,7 @@ export function Lightbox({
           onEditNote={marks.editNote}
           onRemove={marks.remove}
           sheet={narrow}
-          box={() => xfRef.current?.querySelector(`[data-mark="${cardId}"]`) ?? null}
+          box={() => xfRef.current?.querySelector(`[data-mark="${cardId ?? "new"}"]`) ?? null}
         />
       ) : null}
     </div>,
