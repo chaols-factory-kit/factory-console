@@ -125,9 +125,10 @@ describe("MobileAnswer 畫面", () => {
     }
   });
 
-  it("沒有歷史與關係，有「在電腦版看」的提示", async () => {
+  it("不畫歷史與關係，也不叫廠主回電腦看", async () => {
     const host = await mount(task());
-    expect(host.textContent).toContain("在電腦版看");
+    expect(host.textContent).not.toContain("歷史與關係");
+    expect(host.textContent).not.toContain("電腦版");
     expect(host.textContent).not.toContain("關聯");
   });
 

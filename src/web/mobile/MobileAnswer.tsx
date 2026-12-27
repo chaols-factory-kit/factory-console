@@ -300,7 +300,6 @@ export function MobileAnswer({
           <p>這筆現在不在等回答</p>
         )}
         {succeeded !== null ? <p role="status">成功。</p> : null}
-        <p>歷史與關係，請在電腦版看。</p>
       </section>
     </ArticlePullSource>
   );

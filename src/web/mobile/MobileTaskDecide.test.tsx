@@ -172,7 +172,7 @@ describe("去決定按鈕", () => {
     expect(decideLink(host)!.getAttribute("href")).toBe(before);
   });
 
-  it("點它不送出請求；進頁推進 60 秒也沒有請求", async () => {
+  it("點它不送出請求；進頁推進 60 秒只有讀 1 次歷史", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(() => Promise.resolve(new Response("{}")));
     vi.stubGlobal("fetch", fetchMock);
@@ -184,7 +184,7 @@ describe("去決定按鈕", () => {
     const a = decideLink(host)!;
     a.addEventListener("click", (e) => e.preventDefault());
     await act(async () => a.click());
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls).toEqual([["/api/tasks/51/history"]]);
   });
 
   it("mobile.css 有 min-height: 44px", () => {

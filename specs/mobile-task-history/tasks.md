@@ -26,8 +26,8 @@
   - _Boundary: 手機歷史頁_
 - 驗證站證據：情境「手機完整歷史頁」。390 寬的歷史頁亮色與暗色各一張；文字最長的那一列；來源最多的那一天；360 寬一張看得出沒有橫向捲軸；展開一列一張。電腦版 `#/task/2381/history` 一張，看得出沒變
 
-- [ ] 2. 任務頁入口
-- [ ] 2.1 任務頁最下面的「完整歷史」
+- [x] 2. 任務頁入口
+- [x] 2.1 任務頁最下面的「完整歷史」
   - 新增 `MobileHistoryEntry` 與它的樣式，放在 `MobileTaskLists` 之後
   - `TaskBody` 的 `useHistoryOf` 改成完整版不在讀就讀，入口與歷史頁共用
   - 改 `.factory/contract.json` 的 `preview.scenarios`，加一條：`name`「手機任務頁：完整歷史入口」，`how`「seed 模式，寬 390 與 360。開 `#/m/task/2381`，捲到最下面；按入口到歷史頁，再按「‹ 回到任務」」，`from`「specs/mobile-task-history/」
@@ -35,7 +35,7 @@
   - 可觀察完成狀態：測試看得到入口在「決定」之後、連到 `#/m/task/<編號>/history`；讀取中只有「完整歷史」；0 筆寫「0 件事」與「還沒有紀錄」；有資料寫件數、最近一筆的時間與一句；讀不到寫原因而連結仍在；任務頁掛上走 60 秒 `/history` 剛好 1 次，切到歷史頁再回來仍是 1 次；標籤數變了才再讀一次；已關任務只讀 1 次歷史；樣式表的入口不低於 44 像素；`contract.json` 有那一條
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 5.2, 5.6, 6.1, 6.3, 6.4, 6.5_
   - _Boundary: 任務頁入口_
-- [ ] 2.2 拿掉「回電腦看歷史」的字
+- [x] 2.2 拿掉「回電腦看歷史」的字
   - `src/web/mobile/MobileAnswer.tsx` 拿掉「歷史與關係，請在電腦版看。」整句
   - `CONTEXT.md` 的「手機答覆」區塊說明拿掉「歷史與關係要回電腦看。」
   - `src/web/mobile/MobileAnswer.test.tsx` 與 `src/shared/blockHelpParse.test.ts` 跟著改

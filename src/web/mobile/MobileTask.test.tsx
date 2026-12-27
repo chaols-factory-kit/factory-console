@@ -434,17 +434,17 @@ describe("手機任務頁：請求預算", () => {
     vi.useFakeTimers();
   });
 
-  it("開著的任務 fetch 0 次，推進 60 秒也不增加", async () => {
-    const f = vi.fn();
+  it("開著的任務只讀 1 次歷史，推進 60 秒也不增加", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ entries: [], failed: [] })));
     vi.stubGlobal("fetch", f);
     await render(<MobileTask {...props()} />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(f).toHaveBeenCalledTimes(0);
+    expect(f.mock.calls.map((c) => (c as unknown as [string])[0])).toEqual(["/api/tasks/5/history"]);
   });
 
-  it("已關任務 fetch 1 次（/api/tasks/7/load），推進 60 秒不增加，內文與留言換成完整版", async () => {
+  it("已關任務讀完整版與歷史各 1 次，推進 60 秒不增加，內文與留言換成完整版", async () => {
     const full = mk(7, { body: "完整內文" });
     full.line.stations = [{ station: "實作", comments: [comment("完整留言", "2026-01-01T00:00:00Z")] }] as never;
     const f = vi.fn(async () => ndjson({ type: "task", task: full }));
@@ -456,7 +456,7 @@ describe("手機任務頁：請求預算", () => {
     // 讀取畫面的關鍵詞說明另外讀 /api/glossary，不算任務的請求。
     const urls = f.mock.calls.map((c) => (c as unknown as [string])[0]).filter((u) => u.startsWith("/api/tasks/"));
     // 已關任務一進頁預設展開上線；這一筆沒走過上線，不畫佇列，也不讀它。
-    expect(urls).toEqual(["/api/tasks/7/load"]);
+    expect(urls).toEqual(["/api/tasks/7/load", "/api/tasks/7/history"]);
     // 已關任務預設展開上線；內文那一步按開來看。
     await act(async () => host.querySelector<HTMLButtonElement>("#m-step-body")!.click());
     expect(host.textContent).toContain("完整內文");

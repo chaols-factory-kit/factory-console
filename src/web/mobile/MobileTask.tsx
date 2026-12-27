@@ -17,6 +17,7 @@ import { taskKind } from "../task/taskKind.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
 import type { SpecRef } from "./MobileHome.tsx";
 import { MobileHistory } from "./MobileHistory.tsx";
+import { MobileHistoryEntry } from "./MobileHistoryEntry.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileStepFloat } from "./MobileStepFloat.tsx";
 import { initialStep, MobileStepper, StepContent } from "./MobileStepper.tsx";
@@ -99,8 +100,8 @@ function TaskBody({
   // 已關任務在清單裡是精簡版，進頁讀一次完整版。開著的不讀，也不發請求。
   const full = useFullTask(task);
   const shown = full.task ?? task;
-  // 歷史頁才讀歷史。已關任務等完整版讀完再讀：精簡版與完整版的留言數不同，會讀兩次。
-  const taskHistory = useHistoryOf(shown, history && full.state !== "loading");
+  // 進任務頁讀一次歷史，入口與歷史頁共用。已關任務等完整版讀完再讀：精簡版與完整版的留言數不同，會讀兩次。
+  const taskHistory = useHistoryOf(shown, full.state !== "loading");
   // 狀態那一行與剛移走提醒用的步驟：規格四步用不到，不讀規格。
   const parentNumber = relation !== undefined && relation.status === "ok" ? relation.parent : null;
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
@@ -196,6 +197,7 @@ function TaskBody({
           )
         )}
         <MobileTaskLists task={shown} tasks={tasks} relation={relation} onDecision={jump.pick} />
+        <MobileHistoryEntry number={task.number} history={taskHistory} />
       </div>
     </ArticlePullSource>
   );

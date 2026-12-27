@@ -300,9 +300,9 @@ describe("手機歷史頁：何時讀", () => {
     expect(urls).toContain("/api/tasks/12/history");
   });
 
-  it("任務頁（沒有 history）不發任何請求", async () => {
+  it("任務頁（沒有 history）也讀 1 次，給最下面的入口", async () => {
     await open("#/m/task/12");
-    expect(urls).toEqual([]);
+    expect(urls).toEqual(["/api/tasks/12/history"]);
   });
 
   it("歷史頁、任務頁、歷史頁來回只讀 1 次", async () => {

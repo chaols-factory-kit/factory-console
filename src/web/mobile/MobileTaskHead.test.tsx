@@ -263,7 +263,8 @@ describe("手機任務頁頂端", () => {
       const note = h.querySelector<HTMLElement>("[data-part='stuck']")!;
       expect(note.previousElementSibling).toBe(h.querySelector("dl"));
       expect(note.querySelector("[aria-expanded]")!.getAttribute("aria-expanded")).toBe("false");
-      expect(fetchMock).not.toHaveBeenCalled();
+      // 任務頁自己讀一次歷史（最下面的入口）；提示收著的時候不多讀。
+      expect(fetchMock.mock.calls.filter(([url]) => !String(url).endsWith("/history"))).toEqual([]);
     });
 
     it("看的是 PR 那一列寫的那一個", async () => {
@@ -328,15 +329,16 @@ describe("手機任務頁頂端", () => {
     const buttons = [...head(host).querySelectorAll("button")];
     expect(buttons).toHaveLength(1);
     expect(buttons[0]!.getAttribute("type")).toBe("button");
+    const before = fetchMock.mock.calls.length;
     await act(async () => buttons[0]!.click());
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.length).toBe(before);
   });
 
-  it("請求預算：開著的任務進頁 fetch 為 0 次", async () => {
+  it("請求預算：開著的任務進頁只讀 1 次歷史", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await render(<MobileTask {...props()} />);
-    expect(fetchMock).toHaveBeenCalledTimes(0);
+    expect(fetchMock.mock.calls).toEqual([["/api/tasks/5/history"]]);
   });
 
   it("剛移走：現在的站換了而廠主沒在看它，寫移走提醒", async () => {
