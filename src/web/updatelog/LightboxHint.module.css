@@ -15,3 +15,12 @@
   border-radius: 8px;
   pointer-events: none;
 }
+/* 手機橫向：格線只有一列，標題疊在上面，往下讓開它 */
+[data-view="wide"] .hint {
+  grid-row: 1;
+  margin-top: 52px;
+}
+/* 列表打開時置中在圖上 */
+[data-view="wide"][data-list="open"] .hint {
+  margin-right: 270px;
+}

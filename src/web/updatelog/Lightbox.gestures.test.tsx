@@ -455,15 +455,18 @@ describe("圖片與流程圖", () => {
 describe("畫面上的回饋", () => {
   const big = (): boolean => flash()?.dataset["kind"] === "big";
 
-  it("還沒播過的錄影中間有大的播放圖示；播過就沒有，換走再回來也沒有", async () => {
+  it("停在 0:00 沒在播的錄影中間有大的播放圖示；播起來就沒有，停在別的時間也沒有", async () => {
     await mount([vid, img("a.png")]);
     expect(big()).toBe(true);
     expect(flash()!.querySelector("svg")).not.toBeNull();
+    paused = false;
     await fire(video(), new Event("play"));
     expect(flash()).toBeNull();
-    await swipe(300, 100);
+    time = 5;
+    paused = true;
+    await fire(video(), new Event("pause"));
     expect(flash()).toBeNull();
-    await swipe(100, 300);
+    await swipe(300, 100);
     expect(flash()).toBeNull();
   });
 

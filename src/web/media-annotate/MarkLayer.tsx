@@ -44,7 +44,10 @@ export function MarkLayer({
   zoom,
   mobile,
   nums,
+  onDragging,
 }: {
+  /** 拖框（移動或改大小）開始與結束 */
+  onDragging?: (dragging: boolean) => void;
   /** 錄影：編號照整份列表，不是照畫面上現在有的這幾個 */
   nums?: Record<string, number>;
   marks: MediaAnnotation[];
@@ -96,6 +99,7 @@ export function MarkLayer({
     const dx = ev.clientX - d.from.x;
     const dy = ev.clientY - d.from.y;
     if (!d.moved && Math.hypot(dx, dy) <= MOVE_TOLERANCE) return;
+    if (!d.moved) onDragging?.(true);
     d.moved = true;
     if (d.mode === "move") {
       const a = nat(d.from);
@@ -111,6 +115,7 @@ export function MarkLayer({
     drag.current = null;
     hot.current = false;
     if (d === null) return;
+    if (d.moved) onDragging?.(false);
     if (d.moved && live !== null && live.id === d.id) {
       if (d.id === DRAFT) onSetDraft(live.rect);
       else onSetRect(d.id, live.rect);
@@ -120,6 +125,7 @@ export function MarkLayer({
     if (d.mode !== "move" && !(d.inside && d.id === DRAFT)) ev.stopPropagation();
   };
   const cancel = (): void => {
+    if (drag.current?.moved) onDragging?.(false);
     drag.current = null;
     hot.current = false;
     setLive(null);

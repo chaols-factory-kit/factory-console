@@ -65,3 +65,21 @@
 .inline {
   padding: 0 6px 6px;
 }
+/* 手機橫拿：右上角，鍵盤從下面出來蓋不到。高過橫向版面的標題列（6） */
+.corner {
+  position: absolute;
+  z-index: 8;
+  top: 8px;
+  right: max(12px, env(safe-area-inset-right));
+  width: 290px;
+  padding: 8px;
+  background: var(--mantine-color-dark-7);
+  border: 1px solid var(--mantine-color-dark-4);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--mantine-color-black) 65%, transparent);
+}
+/* 鍵盤上面剩不到一半的高度：輸入框矮一點 */
+.corner .field {
+  height: 58px;
+  min-height: 58px;
+}
