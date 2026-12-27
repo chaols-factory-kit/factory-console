@@ -6,6 +6,7 @@ import type { VersionState } from "./version/useVersion.ts";
 import { QuotaBanner } from "./quota/QuotaBanner.tsx";
 import type { LoadGap } from "./load/gaps.ts";
 import { LoadGapBanner } from "./load/LoadGapBanner.tsx";
+import { QueuePendingBanner } from "./load/QueuePendingBanner.tsx";
 import { PipelineMap, tasksInBox } from "./map/PipelineMap.tsx";
 import { classifyQueued } from "./map/classify.ts";
 import { StationDrawer } from "./map/StationDrawer.tsx";
@@ -24,7 +25,8 @@ export const NO_CREDENTIAL = "沒有憑證，按鈕不會送出";
 // 已完成的任務不在首頁列出；圖底部有「已完成 N 筆 →」連到已完成頁。
 // now 是 server 給的現在；沒給就算不出等了多久（AgeBadge 寫「不知道等多久」）。
 // pollAt 是最後一次輪詢成功的時間（poll.lastOk）；它一變，狀態那一列才重讀站內時間。
-// gaps 是規格檔案、動作紀錄讀失敗的那幾類；有的話最上面多一條標示。
+// gaps 是合併佇列、規格檔案、動作紀錄讀失敗的那幾類；有的話最上面多一條標示。
+// queuePending：合併佇列還在讀，多一條細列。
 // relations 給右欄每張卡的關聯那一行；沒給或讀不到，那一行寫「還沒有資料」。
 export function Home({
   tasks,
@@ -33,6 +35,7 @@ export function Home({
   stale = null,
   intervalMs = POLL_INTERVAL_MS,
   gaps = [],
+  queuePending = false,
   relations,
   quota = null,
   info,
@@ -47,6 +50,7 @@ export function Home({
   stale?: Stale | null;
   intervalMs?: number;
   gaps?: LoadGap[];
+  queuePending?: boolean;
   relations?: RelationsState;
 }): ReactNode {
   const { shown, toggle, close, initialScroll, onScroll } = useStationDrawer();
@@ -56,6 +60,7 @@ export function Home({
     <Stack gap="md" className="home-page">
       <CredentialBanner info={info} version={version} relations={relations} />
       <QuotaBanner quota={quota} readAt={pollAt} />
+      <QueuePendingBanner show={queuePending} />
       <LoadGapBanner gaps={gaps} />
       {/* 重讀失敗只渲染一次，一律中級：在其他橫幅之後、狀態列之前。 */}
       <StaleBanner stale={stale} intervalMs={intervalMs} />

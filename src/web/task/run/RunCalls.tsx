@@ -1,18 +1,42 @@
 import { List, UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { RunRecord, RunStep } from "../../../shared/run-record.ts";
-import { CallFilter, buildFilterItems, FILTER_ALL, FILTER_FAILED } from "./CallFilter.tsx";
+import { CallFilter, buildFilterItems, FILTER_ALL, FILTER_FAILED, FILTER_SAID } from "./CallFilter.tsx";
 import { CallRow, type CallRowData } from "./CallRow.tsx";
 import { rowCosts, tokenLine } from "./callCost.ts";
 import { describeCall, summaryLine } from "./callText.ts";
 import { RunLastSaid } from "./RunLastSaid.tsx";
+import { SaidRow, saidRowsOf, type SaidRowData } from "./SaidRow.tsx";
 
 // 動作清單。預設縮成一條「展開動作」，點開由舊到新全部列出，上下各一條「收起動作」。
-// 動作超過 FILTER_MIN 個才有篩選。縮著時，跑著或失敗的那一輪留一列，看得出停在哪。
+// 工人中途說的話照發生的順序插在動作之間。列（動作加說的話）超過 FILTER_MIN 個才有篩選。
+// 縮著時，跑著或失敗的那一輪留一列動作，看得出停在哪。
 // 失敗與被擋分開：失敗用紅底與紅字，被擋用另一種圖示與字，兩者都有文字，不只靠顏色。
-// 內容一律當純文字。
+// 動作的內容一律當純文字；說的話排 Markdown。
 
 const FILTER_MIN = 12;
+
+type Item = { kind: "call"; row: CallRowData } | { kind: "said"; row: SaidRowData };
+
+// 這一輪的清單有沒有東西可列。只有說的話而沒有動作也算。
+export function hasRunRows(record: RunRecord): boolean {
+  return record.steps.some((s) => s.calls.length > 0) || saidRowsOf(record).length > 0;
+}
+
+// 照 after_calls 插。那是檔案裡的順序，不拿時間排，讀不到時間也排得對。
+function merge(calls: CallRowData[], said: SaidRowData[]): Item[] {
+  const out: Item[] = [];
+  let k = 0;
+  const takeSaid = (upTo: number): void => {
+    for (; k < said.length && said[k]!.after_calls <= upTo; k++) out.push({ kind: "said", row: said[k]! });
+  };
+  calls.forEach((row, i) => {
+    takeSaid(i);
+    out.push({ kind: "call", row });
+  });
+  takeSaid(Number.POSITIVE_INFINITY);
+  return out;
+}
 
 function flatten(steps: RunStep[], running: boolean): CallRowData[] {
   // 還在跑的那一輪不寫費用。
@@ -49,8 +73,12 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
   const running = record?.alive === "running";
   const failedRun = record?.outcome === "failure";
   const rows = flatten(steps, running);
+  const said = saidRowsOf(record);
+  const total = rows.length + said.length;
   // 展開的列：沒動過的失敗列預設展開，所以存「被使用者翻過的」。
   const [flipped, setFlipped] = useState<ReadonlySet<number>>(new Set());
+  // 說的話預設收合，存點開的那幾列。
+  const [openSaid, setOpenSaid] = useState<ReadonlySet<number>>(new Set());
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState(FILTER_ALL);
   const [jumps, setJumps] = useState(0);
@@ -74,20 +102,32 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
     });
   };
 
+  const toggleSaid = (index: number): void => {
+    setOpenSaid((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
   const jumpToFailed = (): void => {
     setExpanded(true);
-    setFilter(rows.length > FILTER_MIN ? FILTER_FAILED : FILTER_ALL);
+    setFilter(total > FILTER_MIN ? FILTER_FAILED : FILTER_ALL);
     setJumps((j) => j + 1);
   };
 
-  const showFilter = expanded && rows.length > FILTER_MIN;
-  const items = showFilter ? buildFilterItems(rows.map((r) => describeCall(r.call).verb), failed.length) : [];
+  const showFilter = expanded && total > FILTER_MIN;
+  const items = showFilter ? buildFilterItems(rows.map((r) => describeCall(r.call).verb), failed.length, said.length) : [];
   const selected = items.some((i) => i.key === filter) ? filter : FILTER_ALL;
+  const all = merge(rows, said);
+  // 選失敗或某一種動詞時，說的話不列。
   const visible = !showFilter || selected === FILTER_ALL
-    ? rows
-    : rows.filter((r) =>
-        selected === FILTER_FAILED ? r.call.status === "failed" : `verb:${describeCall(r.call).verb}` === selected,
-      );
+    ? all
+    : all.filter((it) => {
+        if (it.kind === "said") return selected === FILTER_SAID;
+        return selected === FILTER_FAILED ? it.row.call.status === "failed" : `verb:${describeCall(it.row.call).verb}` === selected;
+      });
 
   const renderRow = (r: CallRowData): ReactNode => (
     <CallRow
@@ -126,7 +166,7 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
           ))}
         </p>
       )}
-      {rows.length === 0 ? (
+      {total === 0 ? (
         running ? (
           <p className="run-empty run-starting">
             <span className="run-call-spin" aria-hidden="true" /> 工人起來了，還沒有動作
@@ -139,7 +179,13 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
           {fold("top")}
           {showFilter ? <CallFilter items={items} selected={selected} onSelect={setFilter} /> : null}
           <List type="ordered" listStyleType="none" className="run-call-list">
-            {visible.map(renderRow)}
+            {visible.map((it) =>
+              it.kind === "call" ? (
+                renderRow(it.row)
+              ) : (
+                <SaidRow key={`said-${it.row.index}`} row={it.row} open={openSaid.has(it.row.index)} onToggle={() => toggleSaid(it.row.index)} />
+              ),
+            )}
           </List>
           {fold("end")}
         </>

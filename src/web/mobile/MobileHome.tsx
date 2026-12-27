@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Task, WaitingItem } from "../../shared/model.ts";
 import { StationName } from "../icons/StationName.tsx";
-import { compareWaiting, type HandlingCtx, NO_HANDLING_CTX } from "../../shared/handling.ts";
+import { compareWaiting, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { groupWaiting, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { firstFilled, HandlingTabs } from "../state/HandlingTabs.tsx";
+import { CHECKING_CARD, QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { UiTag } from "../state/UiTag.tsx";
 import { useHandlingCtx, useReviewGate } from "../state/useHandlingCtx.ts";
 import { decisionQueue } from "../decide/queue.ts";
@@ -95,21 +96,26 @@ export function MobileHome({ banners, relations, ...props }: MobileHomeProps): R
   );
 }
 
-// 編號後接不能點的 of #M，標題去掉英文代號。關係靠 context，不新增請求。
+// 子任務：編號後接不能點的 of #M 一行，去掉英文代號的標題另一行。其他照一行。關係靠 context，不新增請求。
 function CardTitle({ task }: { task: Task }): ReactNode {
   const v = useSubtask(task);
   return (
     <div className="title-row">
       <p className="m-card-title">
-        #{task.number}
-        {v.of === null ? null : (
+        {v.of === null ? (
           <>
-            {" "}
-            <OfParent of={v.of} link={false} />
+            #{task.number}
+            {"　"}
+            {v.shown}
+          </>
+        ) : (
+          <>
+            <span className="m-card-no">
+              #{task.number} <OfParent of={v.of} link={false} />
+            </span>
+            <span className="m-card-name">{v.shown}</span>
           </>
         )}
-        {"　"}
-        {v.shown}
       </p>
       <UiTag task={task} />
     </div>
@@ -136,9 +142,13 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
         groups={groups}
         label="待決定"
         initial={firstFilled(groups)}
+        muted={isQueueChecking}
         render={(t, handling) => {
           const r = resolve(t, specs);
           const since = t.place?.since ?? null;
+          // 合併佇列還沒定：標記取代「要廠主做什麼」的兩行。
+          const checking = isQueueChecking(t);
+          const cardClass = checking ? `m-card ${CHECKING_CARD}` : "m-card";
           const body = (
             <>
               <p className="m-card-kind">{kindText(r)}</p>
@@ -147,18 +157,18 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
                 {since === null ? "" : `（${formatTime(since)} 起）`}
               </p>
               <CardTitle task={t} />
-              <TaskHandlingNote task={t} handling={handling} />
+              {checking ? <QueueCheckChip /> : <TaskHandlingNote task={t} handling={handling} />}
               {t.place?.box === "待裁決" ? <p className="m-card-source">{stoppedFromText(t)}</p> : null}
-              <p className="m-card-what">{r.item.text}</p>
+              {checking ? null : <p className="m-card-what">{r.item.text}</p>}
               {r.kind === "other" ? <p className="m-card-desktop">回電腦做</p> : null}
             </>
           );
           return r.kind === "other" ? (
-            <article key={t.number} className="m-card" data-kind={r.kind}>
+            <article key={t.number} className={cardClass} data-kind={r.kind}>
               {body}
             </article>
           ) : (
-            <a key={t.number} className="m-card" data-kind={r.kind} href={r.href}>
+            <a key={t.number} className={cardClass} data-kind={r.kind} href={r.href}>
               {body}
             </a>
           );

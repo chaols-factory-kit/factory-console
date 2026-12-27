@@ -1,5 +1,5 @@
 import type { Box, StandingRuns, Station, Task } from "../../shared/model.ts";
-import { compareWaiting, countByHandling, type HandlingCtx, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
+import { compareWaiting, countByHandling, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 import type { Sent } from "../actions/sentDecision.ts";
@@ -29,6 +29,8 @@ export interface CardItem {
   href: string;
   // 只有待決定卡的項目可能是 true：這一筆是自動決定，要畫標記。
   auto?: boolean;
+  // 只有待決定卡的項目可能是 true：合併佇列還沒定，要畫標記。
+  checking?: boolean;
   // 只有重大與重要卡的項目有這一格：膠囊要畫的圖示。null 是沒有位置，不畫。
   mark?: CardMark;
 }
@@ -85,9 +87,14 @@ function itemOf(task: Task, pill: string, href: string, alert = false): CardItem
   return { number: task.number, title, pill, alert, href };
 }
 
+// 在等廠主決定。合併佇列還沒定的那一筆可能已經在合併，不寫「決定」。
+function asksOwner(task: Task): boolean {
+  return task.place?.state === "waiting" && !isQueueChecking(task);
+}
+
 function markOf(task: Task): CardMark {
   if (task.place === null) return null;
-  return task.place.state === "waiting" ? { kind: "decide" } : { kind: "box", box: task.place.box };
+  return asksOwner(task) ? { kind: "decide" } : { kind: "box", box: task.place.box };
 }
 
 function sinceSpan(now: number, task: Task): string {
@@ -148,6 +155,7 @@ export function computeCards(
   const waitingItems = [...waiting].sort(compareWaiting(handling)).map((x) => ({
     ...itemOf(x, sinceSpan(t, x), `#/task/${x.number}`),
     auto: taskHandling(x, handling) === "auto",
+    ...(isQueueChecking(x) ? { checking: true } : {}),
   }));
   const waitingCount = countByHandling(waiting, handling);
   const majorItems = [...major]
@@ -159,7 +167,7 @@ export function computeCards(
       return bySince(a, b);
     })
     .map((x) => ({
-      ...itemOf(x, x.place === null ? "—" : x.place.state === "waiting" ? "決定" : x.place.box, `#/task/${x.number}`),
+      ...itemOf(x, x.place === null ? "—" : asksOwner(x) ? "決定" : x.place.box, `#/task/${x.number}`),
       mark: markOf(x),
     }));
   const runningList = runningItems(running, t, runs);
@@ -169,7 +177,8 @@ export function computeCards(
     {
       key: "waiting",
       label: "待決定",
-      count: waiting.length,
+      // 合併佇列還沒定的照樣列在 items，不算進筆數。
+      count: waiting.filter((x) => !isQueueChecking(x)).length,
       items: waitingItems,
       failed: false,
       max: null,

@@ -16,6 +16,8 @@ interface SeedQueueFile {
   entries?: QueueEntry[];
   // 鍵是 PR 編號。沒有的 PR 從沒進過佇列。
   trails?: Record<string, QueueEvent[]>;
+  // PR 編號 → 合併時間。模擬「清單還寫開著、讀經過時已經合併」。
+  merged?: Record<string, string>;
 }
 
 interface SeedCiFile {
@@ -271,12 +273,15 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return ciFile()?.logs?.[String(jobId)] ?? "";
     },
     async getQueueTrail(pull) {
-      const events = copyOut(queueFile()?.trails?.[String(pull)] ?? []);
+      const file = queueFile();
+      const events = copyOut(file?.trails?.[String(pull)] ?? []);
+      const mergedAt = file?.merged?.[String(pull)];
       return {
         status: "ok",
         events,
         enqueued: events.filter((e) => e.kind === "enqueued").length,
         removed: events.filter((e) => e.kind === "removed").length,
+        ...(mergedAt !== undefined ? { merged_at: mergedAt } : {}),
       };
     },
     // 預覽的 PR 細節由 seed-data 模組讀。沒有那一筆的 PR 當作說明空、沒改檔案、沒被要求修改。

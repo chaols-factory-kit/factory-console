@@ -59,7 +59,7 @@ const lb = (items: EvidenceRef[], start: number, onClose: () => void = () => {})
 const dlg = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const view = (): HTMLElement => dlg().querySelector<HTMLElement>(".ul-view")!;
 const counter = (): string => dlg().querySelector(".ul-lh span")!.textContent ?? "";
-const zoomText = (): string => dlg().querySelector(".ul-zv")!.textContent ?? "";
+const zoomText = (): string => dlg().querySelector('[data-lb="zoom"]')!.textContent ?? "";
 const transformOf = (): string => dlg().querySelector<HTMLElement>(".ul-xf")!.style.transform;
 
 async function ptr(target: Element, type: string, id: number, x: number, y: number): Promise<Event> {
@@ -210,25 +210,25 @@ describe("手機版光箱", () => {
       return Number(this.getAttribute("data-index") ?? 0) * 100;
     });
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains("ul-sb") ? 90 : 0;
+      return this.hasAttribute("data-index") ? 90 : 0;
     });
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains("ul-side") ? 200 : 0;
+      return this.getAttribute("data-lb") === "strip" ? 200 : 0;
     });
     await mount(lb(three, 0));
     await swipe(200, 100);
     await swipe(200, 100);
-    const side = dlg().querySelector<HTMLElement>(".ul-side")!;
+    const side = dlg().querySelector<HTMLElement>('[data-lb="strip"]')!;
     expect(side.scrollLeft).toBe(thumbScrollLeft({ itemLeft: 200, itemWidth: 90, viewWidth: 200, current: 0 }));
     expect(side.scrollLeft).toBe(145);
-    expect(dlg().querySelector('.ul-sb[data-index="2"]')!.getAttribute("aria-current")).toBe("true");
+    expect(side.querySelector('[data-index="2"]')!.getAttribute("aria-current")).toBe("true");
   });
 
-  it("電腦版不寫縮圖列的 scrollLeft", async () => {
+  it("電腦版的縮圖列也在下面，打開時捲到目前那一張", async () => {
     narrow = false;
     vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(500);
     await mount(lb(three, 2));
-    expect(dlg().querySelector<HTMLElement>(".ul-side")!.scrollLeft).toBe(0);
+    expect(dlg().querySelector<HTMLElement>('[data-lb="strip"]')!.scrollLeft).toBe(thumbScrollLeft({ itemLeft: 500, itemWidth: 0, viewWidth: 0, current: 0 }));
   });
 
   it("光箱開著時外層收不到指標與觸控事件，關了就收得到", async () => {
