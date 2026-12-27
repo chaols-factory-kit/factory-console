@@ -35,26 +35,34 @@ function groupByDay(entries: HistoryEntry[]): { key: string; label: string; item
 }
 
 // 任務頁讀一次 /history，右欄與歷史頁共用：三個數字任一個變了才重讀（useTaskHistory）。
-export function useHistoryOf(task: Task): HistoryState & { retry: () => void } {
-  return useTaskHistory(task.number, {
-    labels: (task.label_events ?? []).length,
-    pulls: task.pulls.length,
-    comments: (task.line?.stations ?? []).reduce((n, s) => n + s.comments.length, 0),
-  });
+export function useHistoryOf(task: Task, enabled = true): HistoryState & { retry: () => void } {
+  return useTaskHistory(
+    task.number,
+    {
+      labels: (task.label_events ?? []).length,
+      pulls: task.pulls.length,
+      comments: (task.line?.stations ?? []).reduce((n, s) => n + s.comments.length, 0),
+    },
+    enabled,
+  );
 }
 
 // 歷史頁：標題、六個篩選、原始資料開關、依日期分組的列表。篩選與開關是頁內狀態，不進網址。
+// mobile：手機歷史頁（specs/mobile-task-history）。排版的差別放在樣式表的 .mobile 底下。
 export function HistoryPage({
   number,
   history,
   back,
+  mobile = false,
 }: {
   number: number;
   history: HistoryState & { retry: () => void };
   back: { href: string; label: string };
+  mobile?: boolean;
 }): ReactNode {
   const [filter, setFilter] = useState<Filter>("all");
   const [raw, setRaw] = useState(false);
+  const page = mobile ? `${css.page} ${css.mobile}` : css.page;
 
   const backLink = (
     <a className={css.back} href={back.href} data-history-back>
@@ -65,7 +73,7 @@ export function HistoryPage({
 
   if (history.phase === "loading") {
     return (
-      <section className={css.page} data-history="loading">
+      <section className={page} data-history="loading">
         {backLink}
         {title}
         <Busy><p className={css.empty} role="status">讀取中</p></Busy>
@@ -77,7 +85,7 @@ export function HistoryPage({
   if (failedAll) {
     const reason = history.phase === "failed" ? history.reason : (history.response.failed[0]?.reason ?? "");
     return (
-      <section className={css.page} data-history="failed">
+      <section className={page} data-history="failed">
         {backLink}
         {title}
         <p className={css.warn} role="alert">{`讀不到：${reason}`}</p>
@@ -88,14 +96,32 @@ export function HistoryPage({
 
   const { entries, failed } = history.response;
   const shown = filter === "all" ? entries : entries.filter((e) => e.source === filter);
-  const range =
-    entries.length === 0 ? "" : `${formatTime((entries.at(-1) as HistoryEntry).at)} 到 ${formatTime((entries[0] as HistoryEntry).at)}`;
+  // 最早、最新。
+  const times = entries.length === 0 ? null : ([formatTime((entries.at(-1) as HistoryEntry).at), formatTime((entries[0] as HistoryEntry).at)] as const);
+  const range = times === null ? "" : `${times[0]} 到 ${times[1]}`;
 
   return (
-    <section className={css.page} data-history="ready">
+    <section className={page} data-history="ready">
       {backLink}
       {title}
-      <p className={css.meta}>{[`#${number}`, `${entries.length} 筆`, range].filter((s) => s !== "").join("　")}</p>
+      {mobile ? (
+        // 手機同樣的字，每一段包起來，才能各自不換行。
+        <p className={css.meta}>
+          <span>{`#${number}`}</span>
+          {"　"}
+          <span>{`${entries.length} 筆`}</span>
+          {times === null ? null : (
+            <>
+              {"　"}
+              <span>{times[0]}</span>
+              {" 到 "}
+              <span>{times[1]}</span>
+            </>
+          )}
+        </p>
+      ) : (
+        <p className={css.meta}>{[`#${number}`, `${entries.length} 筆`, range].filter((s) => s !== "").join("　")}</p>
+      )}
       <div className={css.toolbar}>
         <div className={css.chips} role="group" aria-label="來源">
           {ORDER.map((f) => (
@@ -127,7 +153,7 @@ export function HistoryPage({
             <h3 className={css.day}>{g.label}</h3>
             <Box component="ul" className={css.list}>
               {g.items.map((e, i) => (
-                <HistoryRow key={`${e.at}-${e.source}-${i}`} number={number} entry={e} raw={raw} {...(history.response.runsDir !== undefined ? { runsDir: history.response.runsDir } : {})} />
+                <HistoryRow key={`${e.at}-${e.source}-${i}`} number={number} entry={e} raw={raw} mobile={mobile} {...(history.response.runsDir !== undefined ? { runsDir: history.response.runsDir } : {})} />
               ))}
             </Box>
           </div>

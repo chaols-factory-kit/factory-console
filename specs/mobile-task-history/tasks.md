@@ -1,7 +1,7 @@
 # 實作任務 — mobile-task-history
 
-- [ ] 1. 手機歷史頁
-- [ ] 1.1 手機的歷史網址與歷史頁
+- [x] 1. 手機歷史頁
+- [x] 1.1 手機的歷史網址與歷史頁
   - `src/web/route.ts` 認 `#/m/task/<編號>/history`，`m-task` 多回傳 `history: true`
   - `src/web/task/stepHref.ts` 加 `mobileHistoryHref`
   - `useTaskHistory` 與 `useHistoryOf` 多一個 `enabled`，預設 true
@@ -11,7 +11,7 @@
   - 可觀察完成狀態：測試看得到 `#/m/task/12/history` 解析出 `history: true`、`#/m/task/12` 沒有那個欄位、`#/m/task/12/history/3` 落到手機首頁；掛上歷史頁有「‹ 回到任務」且連到 `#/m/task/12`、有標題「完整歷史」；找不到的編號寫「找不到 #<編號>」；假時鐘走 60 秒 `/history` 剛好 1 次；任務頁（沒有 `history`）的請求次數跟現在一樣
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.12_
   - _Boundary: 手機歷史頁_
-- [ ] 1.2 手機的排版與拿掉的兩樣
+- [x] 1.2 手機的排版與拿掉的兩樣
   - `HistoryPage`、`HistoryRow`、`Source` 加 `mobile` 開關，只有手機傳
   - `history.module.css` 的手機規則全部放在 `.mobile` 底下：列換成兩行、白話最多兩行、時間與編號不換行、「原始資料」的 label 不低於 44 像素
   - 手機不畫「看這一輪」；本機紀錄只寫「本機紀錄」與行號
@@ -19,7 +19,7 @@
   - 可觀察完成狀態：測試看得到手機版沒有「看這一輪」、本機紀錄沒有複製鈕而有行號（有沒有 `runsDir` 都一樣）、篩選與「原始資料」照作用且不改網址、沒有紀錄與篩完沒有的兩句、部分與全部讀不到加重試；讀樣式表看得到 `.mobile` 底下有兩行截斷、`nowrap`、44 像素、`overflow-wrap: anywhere`；既有的 `HistoryPage.test.tsx` 與 `Source.test.tsx` 原有案例不改就過
   - _Requirements: 2.7, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.13, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.1, 6.2_
   - _Boundary: 手機歷史頁_
-- [ ] 1.3 預覽情境
+- [x] 1.3 預覽情境
   - 改 `.factory/contract.json` 的 `preview.scenarios`，加一條：`name`「手機完整歷史頁」，`how`「seed 模式，寬 390 與 360。開 `#/m/task/2381/history`，亮色與暗色各看一次；展開一列、勾「原始資料」各看一次。`#/m/task/999999/history` 是找不到」，`from`「specs/mobile-task-history/」
   - 可觀察完成狀態：`contract.json` 是合法 JSON，有那一條，三個欄位都不空；`npm test` 全綠
   - _Requirements: 8.2, 8.3_
