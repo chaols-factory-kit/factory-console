@@ -91,6 +91,21 @@ describe("readQueueInput：執行清單只讀一次", () => {
     expect(input?.trails.get(1001)).toEqual([]);
   });
 
+  it("經過帶合併時間的 PR 收進 merged；沒帶的不收", async () => {
+    const reader = {
+      getMergeQueue: async () => ({ status: "ok" as const, entries: [] }),
+      getQueueTrail: async (n: number) => ({
+        status: "ok" as const,
+        events: [],
+        enqueued: 0,
+        removed: 0,
+        ...(n === 1001 ? { merged_at: REMOVED_AT } : {}),
+      }),
+    } as unknown as ReadSource;
+    const input = await readQueueInput(reader, [issue(1), issue(2)], [pull(1), pull(2)]);
+    expect([...(input?.merged ?? [])]).toEqual([[1001, REMOVED_AT]]);
+  });
+
   it("共用與不共用，逐個 PR 的事件相同", async () => {
     const runs: MergeGroupRun[] = [1, 2, 3].map((n) => ({
       branch: `gh-readonly-queue/main/pr-${n + 1000}-abc`,
