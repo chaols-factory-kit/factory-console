@@ -2,6 +2,8 @@ import { UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import { taskHandling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
+import { stoppedKind } from "../../shared/stoppedKind.ts";
+import { stoppedKindName } from "../../shared/stoppedText.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { staleNote } from "../detail/CacheNote.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
@@ -13,7 +15,9 @@ import { HANDLING_NAME } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
+import { CI_NAME, PR_STATE_NAME, shownPull } from "../task/pullFacts.ts";
 import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
+import { MobileStuckNote } from "./MobileStuckNote.tsx";
 
 const mobileHref = (n: number): string => `#/m/task/${n}`;
 
@@ -32,10 +36,41 @@ function KindRow({ task }: { task: Task }): ReactNode {
   );
 }
 
-function PullRow({ task }: { task: Task }): ReactNode {
-  const pull = task.pulls.filter((p) => p.state === "open").at(-1) ?? task.pulls.at(-1);
-  if (pull === undefined) return <>還沒有 PR</>;
-  return <>{`PR #${pull.number}　CI ${pull.ci}`}</>;
+// PR、CI、commit 三列，內容跟電腦右欄一樣（specs/pr-row/design.md 第 6 節 B2）。沒有 PR 只有 PR 那一列。
+function PullRows({ task, repo }: { task: Task; repo: string }): ReactNode {
+  const pull = shownPull(task);
+  if (pull === undefined) {
+    return (
+      <>
+        <dt data-row="pr">PR</dt>
+        <dd data-row="pr">還沒有 PR</dd>
+      </>
+    );
+  }
+  const number = <span className="chip">#{pull.number}</span>;
+  return (
+    <>
+      <dt data-row="pr">PR</dt>
+      <dd data-row="pr">
+        {repo === "" ? (
+          number
+        ) : (
+          <a className="m-task-pr-link" href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
+            {number}
+          </a>
+        )}
+        <span className="chip">{PR_STATE_NAME[pull.state]}</span>
+      </dd>
+      <dt data-row="ci">CI</dt>
+      <dd data-row="ci">
+        <span className="chip">{CI_NAME[pull.ci]}</span>
+      </dd>
+      <dt data-row="sha">commit</dt>
+      <dd data-row="sha">
+        <span className="info-sha">{pull.head_sha.slice(0, 7)}</span>
+      </dd>
+    </>
+  );
 }
 
 function BlockedByRow({ relation }: { relation: RelationView | undefined }): ReactNode {
@@ -99,6 +134,9 @@ export function MobileTaskHead({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
+  // 停下來的原因與卡住的提示，判法都跟電腦右欄同一套。
+  const stopped = stoppedKind(task);
+  const pull = shownPull(task);
   // 規格關卡要對規格清單；頁面沒給清單（手機分支進頁不讀）就在這一格掛上時才讀一次。
   const needsSpecs = specs.length === 0 && task.line.waiting_items.some((i) => i.kind === "spec-gate");
   return (
@@ -137,17 +175,18 @@ export function MobileTaskHead({
         <dd>
           <KindRow task={task} />
         </dd>
-        <dt>誰處理</dt>
-        <dd>{HANDLING_NAME[handling]}</dd>
-        <dt>PR</dt>
-        <dd>
-          <PullRow task={task} />
+        <dt data-row="who">誰處理</dt>
+        <dd data-row="who">
+          <span className="chip">{HANDLING_NAME[handling]}</span>
+          {stopped === null ? null : <span className="chip">{stoppedKindName(stopped)}</span>}
         </dd>
+        <PullRows task={task} repo={repo} />
         <dt>被擋住</dt>
         <dd>
           <BlockedByRow relation={relation} />
         </dd>
       </dl>
+      {pull === undefined ? null : <MobileStuckNote task={task} pull={pull} />}
     </header>
   );
 }

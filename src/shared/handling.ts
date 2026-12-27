@@ -1,7 +1,7 @@
 // 待決定的處理方式：代處理（auto）或要介入（owner）。前後端同一份，純函式。
 // 判法見 specs/decide-auto-mark/design.md 6.1。
-import { effective, REQUIREMENTS_GATE } from "./effective.ts";
-import type { GateSettings, Task, WaitingItem } from "./model.ts";
+import { effective, REQUIREMENTS_GATE, VERIFY_GATE } from "./effective.ts";
+import type { GateSettings, Task, WaitingItem, WaitingNote } from "./model.ts";
 import { compareSeverity } from "./severity.ts";
 
 export type Handling = "auto" | "owner" | "parked";
@@ -31,6 +31,26 @@ export interface HandlingCtx {
 
 const ALWAYS_OWNER = ["fac-needs-info", "fac-needs-decision", "fac-wont-do"];
 
+// 子任務沿用主任務的模式停在「看證據後合併」，而關卡上沒有東西可看：派工替廠主過。
+// 任務自己貼的模式（source 是 own）不適用。見 specs/no-screen-auto-mark/design.md B3。
+function passesNoScreen(task: Task, settings: GateSettings | null, parent: Pick<Task, "gate_labels"> | null): boolean {
+  if (task.nothing_to_see !== true || settings === null || settings.status !== "ok") return false;
+  const gates = effective(task, settings, parent);
+  return gates.source === "parent" && gates.cells[VERIFY_GATE] === "stop";
+}
+
+// 過時的等待紀錄：派工記成要人看，其實不用叫廠主。開頭這兩句抄自 dispatch.py。
+// 第一句是在等 CI 全綠，下一輪會自己合併。第二句是內文沒有那一行；
+// 它只在 nothing_to_see 成立時略過（下面跟 passesNoScreen 一起判），那表示內文現在有那一行了。
+const OUTDATED_REASONS = [
+  "不派工。沒有可操作的畫面，等 CI 全綠。",
+  "不派工。驗證站說沒有可操作的畫面，但規格沒說這一筆沒有畫面。",
+];
+
+function isOutdatedWait(note: WaitingNote): boolean {
+  return note.code === "evidence" && OUTDATED_REASONS.some((r) => note.reason.startsWith(r));
+}
+
 // item 沒給 cell 就是不認得，回 owner，不猜。
 export function handlingOf(
   task: Task,
@@ -46,6 +66,7 @@ export function handlingOf(
   if (item.cell === undefined) return "owner";
   const value = effective(task, settings, parent).cells[item.cell];
   if (value === "auto") return "auto";
+  if (value === "stop" && item.cell === VERIFY_GATE && passesNoScreen(task, settings, parent)) return "auto";
   // stop-if-ui 只在需求那一格有意思：有畫面才親自，沒有就代處理。別格出現它保底親自。
   if (value === "stop-if-ui" && item.cell === REQUIREMENTS_GATE) return item.has_ui === true ? "owner" : "auto";
   return "owner";
@@ -61,7 +82,7 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   // 派工等待檔的理由改判親自決定。判法見 specs/waiting-reason-line/design.md 6.2。
   const note = task.waiting_note;
   if (note !== undefined) {
-    if (note.human === true) return "owner";
+    if (note.human === true && !(isOutdatedWait(note) && passesNoScreen(task, ctx.settings, ctx.parent(task)))) return "owner";
     if (note.code === "worker-failed" || note.code === "worker-stopped" || note.code === "advanced-stuck") return "owner";
     if (task.status_labels.includes("fac-needs-spec") && note.code === "held" && note.cause === "spec-hold") return "owner";
     if (task.status_labels.includes("fac-evidence") && (note.code === "pr-missing" || note.code === "held")) return "owner";
@@ -85,7 +106,7 @@ const sinceOf = (t: Task): number => {
 
 const RANK: Record<Handling, number> = { owner: 0, parked: 1, auto: 2 };
 
-// 要介入、先放著、代處理三段；段內再等級高的在前，再等最久的在前（沒有 since 的最後），最後編號小的在前。
+// 要介入、先放著、代處理三段；段內合併佇列還沒定的排最後，再等級高的在前，再等最久的在前（沒有 since 的最後），最後編號小的在前。
 export function compareWaiting(ctx: HandlingCtx): (a: Task, b: Task) => number {
   const cache = new Map<number, Handling>();
   const of = (t: Task): Handling => {
@@ -100,6 +121,7 @@ export function compareWaiting(ctx: HandlingCtx): (a: Task, b: Task) => number {
     const ha = of(a);
     const hb = of(b);
     if (ha !== hb) return RANK[ha] - RANK[hb];
+    if (isQueueChecking(a) !== isQueueChecking(b)) return isQueueChecking(a) ? 1 : -1;
     const sev = compareSeverity(a.severity, b.severity);
     if (sev !== 0) return sev;
     const ta = sinceOf(a);
@@ -109,9 +131,10 @@ export function compareWaiting(ctx: HandlingCtx): (a: Task, b: Task) => number {
   };
 }
 
+// 合併佇列還沒定的不算：它可能已經在合併。
 export function countByHandling(tasks: Task[], ctx: HandlingCtx): { owner: number; parked: number; auto: number } {
   const out = { owner: 0, parked: 0, auto: 0 };
-  for (const t of tasks) out[taskHandling(t, ctx)] += 1;
+  for (const t of tasks) if (!isQueueChecking(t)) out[taskHandling(t, ctx)] += 1;
   return out;
 }
 

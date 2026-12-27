@@ -19,6 +19,7 @@ import { SeverityTag } from "./tags/SeverityTag.tsx";
 import { kindTag } from "./tags/tagTable.ts";
 import { DecisionRow } from "./DecisionRow.tsx";
 import { decisionKey } from "./decisionKey.ts";
+import { CI_NAME, PR_STATE_NAME, shownPull } from "./pullFacts.ts";
 import { TagHelp } from "./TagHelp.tsx";
 import type { TagHelpKey } from "./tagHelp.ts";
 
@@ -29,6 +30,11 @@ export function prStuck(task: Task, pull: PullRequest): boolean {
   if (pull.state !== "open") return false;
   if (pull.ci === "failure") return true;
   return task.dispatch_stopped !== undefined && !task.dispatch_stopped.merged_at;
+}
+
+// 卡住的那一句。手機任務頁也用它。
+export function stuckText(pull: PullRequest): string {
+  return pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併";
 }
 
 // 展開才掛載：useQueueTrail 在這個元件裡，沒展開就不存在，也不發請求。
@@ -42,7 +48,7 @@ function StuckRow({ task, pull, cache }: { task: Task; pull: PullRequest; cache:
   if (!prStuck(task, pull)) return null;
   return (
     <div className="info-note" data-note="stuck" data-info-row="pr">
-      <div className="info-bold">{pull.ci === "failure" ? "CI 失敗，PR 卡住了" : "派工停手，PR 還沒合併"}</div>
+      <div className="info-bold">{stuckText(pull)}</div>
       <Button type="button" variant="subtle" size="compact-xs" data-info-toggle="queue" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {open ? "收起合併佇列的經過" : "看合併佇列的經過"}
       </Button>
@@ -70,9 +76,6 @@ function BlockedNote({ blockedBy, tasks }: { blockedBy: number[]; tasks: Task[] 
     </div>
   );
 }
-
-const PR_STATE_NAME: Record<PullRequest["state"], string> = { open: "開著", merged: "已合併", closed: "已關掉" };
-const CI_NAME: Record<PullRequest["ci"], string> = { success: "通過", failure: "失敗", pending: "跑著", none: "沒有" };
 
 function Tag({ children, tone }: { children: ReactNode; tone?: string }): ReactNode {
   return (
@@ -126,7 +129,7 @@ export function InfoRail({
   const ctx = useHandlingCtx(tasks, relations);
   const handling = taskHandling(task, ctx);
   const stopped = stoppedKind(task);
-  const pull = task.pulls.filter((p) => p.state === "open").at(-1) ?? task.pulls.at(-1);
+  const pull = shownPull(task);
   const level = task.severity.level;
   const [helpOpen, setHelpOpen] = useState<TagHelpKey | null>(null);
   const toggleHelp = (key: TagHelpKey): void => setHelpOpen((cur) => (cur === key ? null : key));

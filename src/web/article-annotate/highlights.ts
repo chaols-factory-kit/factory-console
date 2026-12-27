@@ -120,10 +120,17 @@ function rectsOf(r: Range): DOMRect[] {
   return typeof r.getClientRects === "function" ? [...r.getClientRects()] : [];
 }
 
-/** 這個點落在哪一則的範圍裡。有重疊時取最後一則（畫在最上面的）。 */
+// 收合起來的 details 裡的字看不到，瀏覽器卻照樣回矩形。summary 那一行看得到。
+function folded(node: Node): boolean {
+  const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  return el !== null && el.closest("details:not([open])") !== null && el.closest("summary") === null;
+}
+
+/** 這個點落在哪一則的範圍裡。有重疊時取最後一則（畫在最上面的）。看不到的不算。 */
 export function hitTest(ranges: Map<string, Range>, x: number, y: number): string | null {
   let hit: string | null = null;
   for (const [id, r] of ranges) {
+    if (folded(r.startContainer)) continue;
     if (rectsOf(r).some((q) => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom)) hit = id;
   }
   return hit;

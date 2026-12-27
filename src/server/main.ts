@@ -32,8 +32,9 @@ import { createGithubSource, createOctokitFromCredential, type OctokitLike } fro
 import { createQuotaOctokit, createQuotaTracker, type QuotaTracker } from "./source/quota.ts";
 import { createSeedSource } from "./source/seed.ts";
 import { cachePath, createDiskStore } from "./source/disk-store.ts";
+import { createMergedStore, mergedPath } from "./source/merged-store.ts";
 import { createUpdateLogStore } from "./update-log/snapshot.ts";
-import type { DiskStore, ReadSource } from "./source/types.ts";
+import type { DiskStore, MergedStore, ReadSource } from "./source/types.ts";
 
 // 寫死。不從設定讀。
 export const BIND_HOSTNAME = "127.0.0.1";
@@ -271,6 +272,8 @@ export function buildReader(o: {
   quota?: QuotaTracker;
   // 磁碟存放。只有 github 模式用；seed 模式即使給了也不接。
   store?: DiskStore;
+  // 已合併的分支 head 存哪。只有 github 模式用；seed 模式即使給了也不讀不寫。
+  mergedStore?: MergedStore | undefined;
   // 本機的專案資料夾，證據檔從它底下讀。只有 github 模式用。
   localPath?: string | undefined;
   // 規格工人在不在跑。規格目錄樹的快取時間隨它縮短。
@@ -285,6 +288,7 @@ export function buildReader(o: {
       owner: o.owner,
       repo: o.repo,
       localPath: o.localPath,
+      mergedStore: o.mergedStore,
     }),
     o.now,
     o.store,
@@ -307,9 +311,15 @@ async function main(): Promise<void> {
     config.source === "github" && octokit
       ? createDiskStore({ file: cachePath(homedir(), owner, name), repo: config.repo })
       : undefined;
+  // 已合併的分支 head 另開一個檔，建的條件跟磁碟快取一樣。
+  const mergedStore =
+    config.source === "github" && octokit
+      ? createMergedStore({ file: mergedPath(homedir(), owner, name), repo: config.repo })
+      : undefined;
   const { reader } = buildReader({
     ...(quota ? { quota } : {}),
     ...(store ? { store } : {}),
+    ...(mergedStore ? { mergedStore } : {}),
     source: config.source,
     seedDir: join(root, "seed"),
     seedDelayMs: config.seed_delay_ms,

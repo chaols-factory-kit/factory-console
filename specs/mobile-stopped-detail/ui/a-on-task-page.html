@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案 A：重新派工按鈕就在任務頁</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#242424);--ink:light-dark(#111,#c9c9c9);--soft:light-dark(#f1f3f5,#1a1a1a);--line:light-dark(#ced4da,#424242);--dim:light-dark(#5c636a,#a3a3a3);--blue:light-dark(#1c7ed6,#4dabf7);--fill:light-dark(#1c7ed6,#1864ab);--red:light-dark(#c92a2a,#ff8787);--yellow:light-dark(#fab005,#fcc419);--on:light-dark(#f3f0ff,#2f2a45)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.6 system-ui,'Noto Sans TC','PingFang TC',sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}.note{color:var(--dim);font-size:14px;margin:0 0 8px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.ctl b{font-size:14px;width:6em;align-self:center}
+.ctl button{font:14px/1.4 inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.ctl button[aria-pressed=true]{border-color:var(--blue);color:var(--blue);font-weight:700}
+.phone{width:390px;max-width:100%;margin:12px auto 0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-wrap:anywhere}
+.phone.narrow{width:360px}
+.back{display:flex;align-items:center;min-height:44px;color:var(--blue)}
+h2{font-size:19px;line-height:1.35;margin:0 0 4px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0}dt{font-weight:700}dd{margin:0;display:flex;flex-wrap:wrap;gap:4px}
+.chip{padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:14px;white-space:nowrap}
+.steps{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:12px 0;padding:4px 0}
+.steps button{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;padding:0 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left}
+.steps button i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:none}
+.steps button.done i{background:#40c057;border-color:#40c057}.steps button.stop i{border-color:var(--yellow)}
+.steps button small{color:var(--dim);margin-left:auto}
+.steps [aria-current=true]{background:var(--on);font-weight:700}
+.head{margin:0;color:var(--dim);font-size:14px}
+.title{margin:8px 0 0;padding-left:12px;border-left:4px solid var(--yellow);font-size:20px;line-height:1.4}
+.title.red{border-left-color:var(--red)}
+.sub{margin:6px 0 0;color:var(--dim)}
+.link{display:flex;align-items:center;min-height:44px;border:0;background:none;padding:0;color:var(--blue);font:inherit}
+pre{margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:var(--dim)}
+.todo{margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px}.todo b{font-size:14px}.todo ol{margin:4px 0 0;padding-left:20px}
+.go{min-height:44px;width:9em;border:0;border-radius:6px;background:var(--fill);color:#fff;font:700 16px inherit;margin-top:4px}
+.go:disabled{opacity:.6}
+.err{color:var(--red);font-size:14px;margin:8px 0 0}.hint{color:var(--dim);font-size:14px;margin:8px 0 0}
+.rest{margin-top:16px;border-top:1px dashed var(--line);padding-top:8px;color:var(--dim)}
+.rest div{display:flex;align-items:center;min-height:44px;gap:8px}.rest div span{margin-left:auto;font-size:14px}
+</style></head><body><main>
+<h1>方案 A：按鈕就在任務頁</h1>
+<p class="note">跟電腦版一樣的位置：「要你做什麼」下面。編號與文字是假資料。可以點：上面換情況，手機裡換站、展開最後的輸出、按重新派工。</p>
+<div class="ctl" data-k="kind"><b>停下來的</b><button data-v="failed">工人失敗</button><button data-v="stopped">工人停了</button><button data-v="stuck">標籤沒變</button><button data-v="cut">連續被砍掉</button><button data-v="none">沒有停</button></div>
+<div class="ctl" data-k="out"><b>最後的輸出</b><button data-v="long">很長</button><button data-v="one">一行</button><button data-v="no">沒有</button></div>
+<div class="ctl" data-k="result"><b>按下去</b><button data-v="ok">成功</button><button data-v="fail">送出失敗</button><button data-v="nocred">沒有憑證</button></div>
+<div class="ctl" data-k="width"><b>手機寬度</b><button data-v="390">390</button><button data-v="360">360</button></div>
+<div class="phone" id="phone"></div>
+</main>
+<script>
+const RESEND='把標籤換成別的、等派工看過，再換回來，讓派工再派。';
+const K={
+failed:{name:'工人失敗',title:'工人失敗了，任務的狀態沒有往前',red:true,sub:'派工：實作站的工人結束碼 1，沒有新的 commit。 標籤現在是 fac-ready。',todo:['看最後的輸出。','跟這筆任務無關（機器、網路、用量）：'+RESEND,'跟這筆任務有關：補說明，再把標籤換回來。']},
+stopped:{name:'工人停了',title:'工人停下來了，沒有寫問題',sub:'派工：實作站的工人做完了，標籤沒有換。 標籤現在是 fac-ready。',todo:['看最後的輸出，確認做完沒。','沒做完：'+RESEND,'做完了：自己把標籤換到下一步。']},
+stuck:{name:'標籤沒變',title:'工人記成往前了，標籤卻沒變',sub:'標籤現在是 fac-ready。',todo:['看執行紀錄，確認工人有沒有做。','有做：自己換標籤。','沒做：'+RESEND]},
+cut:{name:'連續被砍掉',title:'工人連續跑到一半被砍掉',red:true,sub:'派工：同一筆連續兩次跑到一半被砍掉。 標籤現在是 fac-needs-decision。',todo:['先看這台機器怎麼了（重開、記憶體、行程被砍）。','機器好了再讓派工再派：'+RESEND,'問題不在這筆任務，不用改任務內文。']}};
+const OUT={long:'Error: ENOENT: no such file or directory, open \'/work/specs/a-very-long-feature-name-that-never-ends/design.md\'\n'+Array.from({length:14},(_,i)=>'    at step '+(i+1)+' (file:///work/node_modules/.bin/very/long/path/runner.js:'+(100+i)+':13)').join('\n'),one:'做到一半，找不到設定檔。',no:''};
+const S={kind:'failed',out:'long',result:'ok',width:'390',step:'實作',open:false,send:'idle'};
+const phone=document.getElementById('phone');
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function block(){
+ const k=K[S.kind];
+ if(!k||S.step!=='實作')return '';
+ const out=OUT[S.out];
+ const done=S.send==='ok';
+ return `<p class="head">實作站 · ${k.name} · 派工 12-26 09:12 貼上 · 等了 2 小時</p>
+<h3 class="title${k.red?' red':''}">${k.title}</h3><p class="sub">${k.sub}</p>
+${out?`<button class="link" data-a="open" aria-expanded="${S.open}">${S.open?'收起最後的輸出':'最後的輸出（點開看全文）'}</button>${S.open?`<pre>${esc(out)}</pre>`:''}`:''}
+<div class="todo"><b>要你做什麼</b><ol>${k.todo.map(t=>`<li>${t}</li>`).join('')}</ol></div>
+<button class="go" data-a="go" ${S.send==='sending'||done?'disabled':''}>${S.send==='sending'?'送出中…':done?'已重新派工':'↻ 重新派工'}</button>
+${S.send==='fail'?'<p class="err" role="alert">送出失敗：GitHub 回了 502</p>':''}${S.send==='nocred'?'<p class="err" role="alert">沒有憑證，按鈕不會送出</p>':''}
+<p class="hint">按下去：記成一個 GitHub 事件。派工下一次排任務時再派實作站。</p>`;
+}
+function draw(){
+ for(const c of document.querySelectorAll('.ctl'))for(const b of c.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===S[c.dataset.k]);
+ phone.className='phone'+(S.width==='360'?' narrow':'');
+ const k=K[S.kind];
+ const steps=[['內文','done',''],['規格','done','完成'],['實作','stop',k?k.name:'待派工'],['審查','','還沒走到'],['驗證','','還沒走到']];
+ phone.innerHTML=`<div class="back">‹ 產線</div>
+<h2>#2910 執行紀錄只在跑完才寫最後一句，長標題會折行不會撐出畫面</h2>
+<dl><dt>等級</dt><dd><span class="chip">留意</span></dd><dt>誰處理</dt><dd><span class="chip">親自決定</span>${k?`<span class="chip">${k.name}</span>`:''}</dd><dt>PR</dt><dd>還沒有 PR</dd><dt>被擋住</dt><dd>沒有</dd></dl>
+<div class="steps">${steps.map(([n,c,w])=>`<button class="${c}" data-a="step" data-s="${n}" aria-current="${S.step===n}"><i></i>${n}<small>${w}</small></button>`).join('')}</div>
+${block()}
+${S.step==='實作'?'<div class="rest"><div>第 1 輪　12-26 09:03 開始</div><div>執行紀錄 ›<span>4 分鐘</span></div></div>':`<p class="note">「${S.step}」這一站照現在的內容。停下來的那一塊只在停下來的那一站。</p>`}
+<div class="rest"><div>子任務<span>沒有子任務</span></div><div>▸ 決定（1）</div></div>`;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const c=b.closest('.ctl');
+ if(c){S[c.dataset.k]=b.dataset.v;S.send='idle';if(c.dataset.k!=='width'){S.step='實作';S.open=false}}
+ else if(b.dataset.a==='step')S.step=b.dataset.s;
+ else if(b.dataset.a==='open')S.open=!S.open;
+ else if(b.dataset.a==='go'){S.send='sending';setTimeout(()=>{S.send=S.result;draw()},900)}
+ draw();
+});
+draw();
+</script></body></html>

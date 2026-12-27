@@ -24,7 +24,8 @@ export interface QueueEvent {
 }
 
 export type QueueTrail =
-  | { status: "ok"; events: QueueEvent[]; enqueued: number; removed: number }
+  // merged_at：讀經過的那一刻 PR 已經合併才有。
+  | { status: "ok"; events: QueueEvent[]; enqueued: number; removed: number; merged_at?: string }
   | { status: "unreadable"; reason: string };
 
 // PR 開著、而且排在合併佇列裡。

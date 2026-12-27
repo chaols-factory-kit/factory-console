@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { MantineProvider } from "@mantine/core";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -161,6 +163,26 @@ describe("手機任務頁：浮著的按鈕", () => {
     await act(async () => vi.advanceTimersByTime(60_000));
     // 實作站自己讀既有路由一次；按鈕與面板沒有加任何請求。
     expect(fetchSpy.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("手機任務頁：捲到底時最後一段在浮著的按鈕上面（#3003）", () => {
+  const css = readFileSync(join(import.meta.dirname, "mobile.css"), "utf8");
+  const bodyOf = (selector: RegExp): string => new RegExp(`(?:^|\\n)${selector.source}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+  const valueOf = (body: string, prop: string): string => new RegExp(`(?:^|\\n)\\s*${prop}:\\s*([^;]+);`).exec(body)?.[1] ?? "";
+  const px = (value: string): number => [...value.matchAll(/(\d+)px/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+
+  it("按鈕出現時，內容區底部比按鈕的頂端再多 12px，含 safe area", () => {
+    const float = bodyOf(/\.m-float/);
+    const floatTop = px(valueOf(float, "bottom")) + px(valueOf(float, "min-height"));
+    expect(floatTop).toBeGreaterThan(0);
+    const padding = valueOf(bodyOf(/\.m-main:has\(\.m-float\)/), "padding-bottom");
+    expect(padding).toContain("env(safe-area-inset-bottom)");
+    expect(px(padding)).toBeGreaterThanOrEqual(floatTop + 12);
+  });
+
+  it("按鈕沒出現時，內容區底部照舊只讓分頁列", () => {
+    expect(valueOf(bodyOf(/\.m-main/), "padding-bottom")).toBe("calc(56px + 12px + env(safe-area-inset-bottom))");
   });
 });
 

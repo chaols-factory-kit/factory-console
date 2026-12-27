@@ -6,6 +6,7 @@ import {
   IconAlertTriangle,
   IconAlertTriangleFilled,
   IconArrowBackUp,
+  IconArrowBarToLeft,
   IconArrowDown,
   IconArrowRight,
   IconArrowUp,
@@ -14,9 +15,12 @@ import {
   IconBolt,
   IconBrandGithub,
   IconBug,
+  IconCaretDownFilled,
+  IconCaretRightFilled,
   IconCheck,
   IconChecks,
   IconChevronDown,
+  IconChevronLeft,
   IconChevronRight,
   IconCircle,
   IconCircleDashed,
@@ -35,14 +39,19 @@ import {
   IconHelpCircle,
   IconHourglass,
   IconInfoCircle,
+  IconLayoutBottombarCollapse,
+  IconLayoutBottombarExpand,
   IconLayoutDashboard,
   IconLinkOff,
   IconList,
   IconLoader2,
+  IconMessagePlus,
   IconMoon,
   IconPlayerPause,
   IconPlayerPlay,
   IconPlayerPlayFilled,
+  IconPlayerRecord,
+  IconPlayerStop,
   IconPlayerTrackNext,
   IconPlus,
   IconRefresh,
@@ -53,11 +62,15 @@ import {
   IconSparkles,
   IconSun,
   IconTool,
+  IconTrash,
   IconTypography,
   IconUpload,
   IconUser,
   IconVideo,
   IconX,
+  IconZoomIn,
+  IconZoomOut,
+  IconZoomReset,
 } from "@tabler/icons-react";
 import type { Box } from "../../shared/model.ts";
 import type { Where } from "../../shared/notify.ts";
@@ -158,8 +171,32 @@ export const ChangeSame = IconEqual;
 // 任務頁中欄左上角的目錄按鈕。
 export const TocIcon = IconList;
 
+// 光箱的按鈕（specs/lightbox-rework）。關閉沿用 Close。
+export const Previous = IconChevronLeft;
+export const Next = IconChevronRight;
+export const MediaPlay = IconPlayerPlay;
+export const MediaPause = IconPlayerPause;
+export const ZoomOut = IconZoomOut;
+export const ZoomIn = IconZoomIn;
+export const ZoomReset = IconZoomReset;
+export const AddMark = IconMessagePlus;
+export const StripCollapse = IconLayoutBottombarCollapse;
+export const StripExpand = IconLayoutBottombarExpand;
+// 錄影縮圖右下角的播放記號。
+export const PlayMark = IconPlayerPlayFilled;
+// 打開的那一則標註：完成、刪掉。
+export const MarkFinish = IconCheck;
+export const MarkDelete = IconTrash;
+// 錄影的連續標註：繼續標註、停在這裡、取消連續。
+export const MarkResume = IconPlayerRecord;
+export const MarkStop = IconPlayerStop;
+export const MarkUnspan = IconArrowBarToLeft;
+
 export const Expanded =IconChevronDown;
 export const Collapsed = IconChevronRight;
+// 收合區塊（details）的實心三角形：外殼拿掉瀏覽器自己的那一個，這裡補回一樣的樣子。
+export const DetailsOpen = IconCaretDownFilled;
+export const DetailsClosed = IconCaretRightFilled;
 
 // 十五個框各自的圖示。
 export const BoxIcon: Record<Box, typeof IconFlag> = {

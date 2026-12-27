@@ -50,7 +50,12 @@ export interface Place {
   // 規格框的任務現在在哪一道。只有 box 是規格、phase 不是 implementing／done 才有值，否則 null。
   // 舊的快取沒有這個欄位，讀的一側當 null。
   spec_stage?: "需求" | "設計" | "拆任務" | null;
+  // 合併過、還沒關的任務上線到哪。不是這種任務沒有這個欄位（舊的快取也當沒有）。
+  ship?: ShipState;
 }
+
+// 等上線、上線中、上線沒成功。
+export type ShipState = "waiting" | "running" | "failed";
 
 export interface GlossaryEntry {
   term: string;
@@ -470,7 +475,7 @@ export interface WaitingItem {
   gate?: "requirements" | "design" | "tasks";
   // 這一條在等哪一格。spec-gate 是它的 gate，fac-evidence 是 verify。審查由前端補。
   cell?: "requirements" | "design" | "tasks" | "review" | "verify";
-  // 該筆 spec.json 有非空的 hold 字串。只填在 spec-gate。
+  // 不論關卡設定都要廠主親自決定。spec-gate 是該筆 spec.json 有非空的 hold 字串；另外只有「上線沒成功」那一條會填。
   hold?: true;
   // 該筆規格有畫面稿（specs/<feature>/ui/ 底下有檔案）。只填在 spec-gate。
   has_ui?: true;
@@ -596,6 +601,9 @@ export interface Task {
   pulls: PullRequest[];
   // 停在驗證關卡、有開著的 PR，而合併佇列還沒讀到或讀失敗才有。讀到了（含沒有合併佇列）沒有這個欄位。
   queue_check?: QueueCheck;
+  // 停在驗證關卡、關卡上沒有東西可看（證據與任務內文都寫沒有可操作的畫面、好撤銷 × 小範圍、CI 沒有停住）才有。
+  // 要不要因此算自動決定，還要看模式沿用自誰：見 shared/handling.ts。
+  nothing_to_see?: true;
   // 誰在哪一站決定了什麼，由舊到新，每站最近 20 筆。精簡版也帶。舊資料沒有這個欄位時當作 []。
   decisions?: Decision[];
   // 派工停手留言（autopilot 沒有合併這一筆）晚於最近一次狀態標籤才有。沒停手就沒有這個欄位。
@@ -658,9 +666,9 @@ export interface RelationsResponse {
   relations: Record<number, Relations>;
 }
 
-// 打開控制台時 /api/load 讀的七類資料。順序照 design 6.1。
+// 打開控制台時 /api/load 讀的八類資料。畫面上的順序在 useLoad.ts 的 LOAD_KEYS。
 // gates、factory、weekly 是設定頁與用量每週的項目（specs/loading-screen-slow-pages/design.md 6.1），首頁不讀。
-export type LoadKey = "console" | "tasks" | "pulls" | "specs" | "traces" | "timeline" | "relations" | "gates" | "factory" | "weekly";
+export type LoadKey = "console" | "tasks" | "pulls" | "specs" | "traces" | "timeline" | "queue" | "relations" | "gates" | "factory" | "weekly";
 
 // /api/load 一行一個。名稱與說明不在事件裡，前端照 key 對。
 export type LoadEvent =
@@ -718,7 +726,7 @@ export interface PollResponse {
   // 沒有這個欄位（舊的回應）當成空的。
   gone?: GoneEntry[];
   // 這一次沒讀到的幾類。空的就是都讀到。
-  gaps: { key: "specs" | "traces" | "gone"; reason: string }[];
+  gaps: { key: "specs" | "traces" | "queue" | "gone"; reason: string }[];
   // GitHub 最後一次回應給的額度。沒有就不帶這個欄位（seed 模式）。
   rate?: RateInfo;
 }

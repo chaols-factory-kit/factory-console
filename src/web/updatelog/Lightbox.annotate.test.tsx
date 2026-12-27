@@ -122,7 +122,7 @@ describe("長按出框", () => {
     await longPress(300, 200);
     expect(dlg().querySelector('[data-mark="new"]')).not.toBeNull();
     expect(dlg().querySelector("textarea")).not.toBeNull();
-    expect(dlg().querySelector(".ul-zv")!.textContent).toBe("100%");
+    expect(dlg().querySelector('[data-lb="zoom"]')!.textContent).toBe("100%");
     // 加上之前沒有草稿
     expect(localStorage.getItem(KEY)).toBeNull();
   });
@@ -183,10 +183,10 @@ describe("長按出框", () => {
     await mount(lb(true));
     await loaded();
     await act(async () => btn("放大")!.click());
-    expect(dlg().querySelector(".ul-zv")!.textContent).toBe("150%");
+    expect(dlg().querySelector('[data-lb="zoom"]')!.textContent).toBe("150%");
     await longPress(300, 200);
     expect(dlg().querySelector('[data-mark="new"]')).not.toBeNull();
-    expect(dlg().querySelector(".ul-zv")!.textContent).toBe("150%");
+    expect(dlg().querySelector('[data-lb="zoom"]')!.textContent).toBe("150%");
   });
 });
 
@@ -197,7 +197,7 @@ describe("加上、修改、刪掉", () => {
     await act(async () => btn("加上")!.click());
   }
 
-  it("加上才寫草稿；點紅框跳卡片；修改與刪掉各寫一次；刪掉不再問", async () => {
+  it("加上才寫草稿；點紅框跳卡片；改字寫一次、刪掉一次；刪掉不再問", async () => {
     const set = vi.spyOn(Storage.prototype, "setItem");
     const remove = vi.spyOn(Storage.prototype, "removeItem");
     await mount(lb(true));
@@ -212,11 +212,9 @@ describe("加上、修改、刪掉", () => {
     const mark = dlg().querySelector<HTMLElement>("[data-mark]:not([data-mark=new])")!;
     await ptr(mark, "pointerdown", 1, 300, 200);
     await ptr(mark, "pointerup", 1, 300, 200);
-    expect(dlg().querySelector("[data-mcard-note]")!.textContent).toBe("原本的字");
+    expect(dlg().querySelector<HTMLTextAreaElement>("[data-mcard-note]")!.value).toBe("原本的字");
 
-    await act(async () => btn("修改")!.click());
     await type("改過的字");
-    await act(async () => btn("存檔")!.click());
     expect(set).toHaveBeenCalledTimes(2);
     expect((readDraft(KEY)[0] as { note: string }).note).toBe("改過的字");
 

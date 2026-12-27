@@ -58,7 +58,9 @@ async function loadSeed(): Promise<{ info: Console; tasks: Task[] }> {
   });
   const get = (p: string) => app.request(p, { headers: { Host: "127.0.0.1:4870" } });
   const info = (await (await get("/api/console")).json()) as Console;
-  const { tasks } = (await (await get("/api/tasks")).json()) as { tasks: Task[] };
+  const all = (await (await get("/api/tasks")).json()) as { tasks: Task[] };
+  // 這一條只要產線圖上有一個任務連結。整份三百多筆畫三次，整套一起跑時會超過時間上限。
+  const tasks = all.tasks.filter((t) => t.state === "open").slice(0, 20);
   return { info, tasks };
 }
 

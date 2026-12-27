@@ -1,7 +1,7 @@
 import { Code, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { Fragment, type ReactNode } from "react";
 import type { FamilyMark } from "../../shared/family.ts";
-import { isParked } from "../../shared/handling.ts";
+import { isParked, isQueueChecking } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
 import { waitingLine, waitingTitle } from "../../shared/waitingLine.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -11,6 +11,7 @@ import { BLOCKERS_SHOWN, type BlockView, type RelationsInput, sourceText } from 
 import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
+import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
 import { cardState, isMerging } from "./cardState.ts";
 import { Skel } from "../skeleton/Skel.tsx";
@@ -154,7 +155,9 @@ export function MapCard({
   const flashAttr = flash ? { "data-flash": "" } : {};
   // 第三行：自動或要動手的卡才有，字由 waitingLine 給。
   const waitingHandling = auto ? "auto" : isParked(task) ? "parked" : "owner";
-  const waiting = waitingLine(task, waitingHandling);
+  // 合併佇列還沒定的不寫第三行：它可能已經在合併，不叫廠主動手。
+  const checking = isQueueChecking(task);
+  const waiting = checking ? null : waitingLine(task, waitingHandling);
   const waitingHint = waitingTitle(task, waitingHandling);
 
   const body = (
@@ -185,6 +188,7 @@ export function MapCard({
           合併中
         </span>
       ) : null}
+      {checking ? <QueueCheckChip /> : null}
       {waiting === null ? null : (
         <span className="mc-waiting-line" data-waiting-line="" {...(waitingHint === undefined ? {} : { title: waitingHint })}>
           {waiting}

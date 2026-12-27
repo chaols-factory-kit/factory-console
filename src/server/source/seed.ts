@@ -7,7 +7,7 @@ import { isDesignPath } from "../../shared/design-paths.ts";
 import type { DesignDirEntry, SpecVersion } from "../../shared/model.ts";
 import { pullFileAnchor } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
-import { readSeedIssues, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
+import { readSeedIssue, readSeedIssues, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
 import type { CiJob, CiRun, PullCommit, DefaultBranchFile, DesignDirResult, DesignFileResult, EvidenceBlob, EvidenceFile, IssueRef, PullInfo, RawRelations, ReadSource, SpecFile, TimelineEvent } from "./types.ts";
 
 export type { SeedIssue, SeedPull, SeedPullDetailEntry } from "./seed-data.ts";
@@ -16,6 +16,8 @@ interface SeedQueueFile {
   entries?: QueueEntry[];
   // 鍵是 PR 編號。沒有的 PR 從沒進過佇列。
   trails?: Record<string, QueueEvent[]>;
+  // PR 編號 → 合併時間。模擬「清單還寫開著、讀經過時已經合併」。
+  merged?: Record<string, string>;
 }
 
 interface SeedCiFile {
@@ -121,6 +123,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
   const delayMs = opts.delayMs ?? 0;
   const pause = (): Promise<void> => (delayMs > 0 ? new Promise((r) => setTimeout(r, delayMs)) : Promise.resolve());
   const issues = () => readSeedIssues(seedDir);
+  const issue = (number: number) => readSeedIssue(seedDir, number);
   const pulls = () => readSeedPulls(seedDir);
   const toRef = ({ timeline: _t, relations, relations_fail: _f, hidden_until: _h, ...issue }: SeedIssue): IssueRef =>
     copyOut({
@@ -193,15 +196,15 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return issues().filter((i) => i.hidden_until === undefined && i.state === "open").map(toRef);
     },
     async getTask(number) {
-      const found = issues().find((i) => i.number === number && i.hidden_until === undefined);
-      return found ? { kind: "found", issue: toRef(found) } : { kind: "deleted" };
+      const found = issue(number);
+      return found && found.hidden_until === undefined ? { kind: "found", issue: toRef(found) } : { kind: "deleted" };
     },
     async listHiddenTasks() {
       return issues().filter((i) => i.hidden_until !== undefined).map(toRef);
     },
     async getRelations(number): Promise<RawRelations> {
       await pause();
-      const found = issues().find((i) => i.number === number);
+      const found = issue(number);
       // 訊息寫死，不含路徑與憑證。
       if (found?.relations_fail === true) throw new Error("預覽模擬的關係讀取失敗");
       const r = found?.relations;
@@ -215,7 +218,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     },
     async getTimeline(number) {
       await pause();
-      const found = issues().find((i) => i.number === number);
+      const found = issue(number);
       if (!found) return [];
       // 時間線很長的任務放在 seed/timeline/<編號>.json，任務資料裡的 timeline 留空。
       const file = join(seedDir, "timeline", `${number}.json`);
@@ -271,12 +274,15 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return ciFile()?.logs?.[String(jobId)] ?? "";
     },
     async getQueueTrail(pull) {
-      const events = copyOut(queueFile()?.trails?.[String(pull)] ?? []);
+      const file = queueFile();
+      const events = copyOut(file?.trails?.[String(pull)] ?? []);
+      const mergedAt = file?.merged?.[String(pull)];
       return {
         status: "ok",
         events,
         enqueued: events.filter((e) => e.kind === "enqueued").length,
         removed: events.filter((e) => e.kind === "removed").length,
+        ...(mergedAt !== undefined ? { merged_at: mergedAt } : {}),
       };
     },
     // 預覽的 PR 細節由 seed-data 模組讀。沒有那一筆的 PR 當作說明空、沒改檔案、沒被要求修改。

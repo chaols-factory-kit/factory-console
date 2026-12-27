@@ -119,8 +119,8 @@ describe("/api/poll 的 seed-fail（首頁橫幅不被重讀蓋掉）", () => {
   it("seed-fail=specs,traces：兩類都在", async () => {
     expect((await gapsOf("?seed-fail=traces,specs")).map((g) => g.key).sort()).toEqual(["specs", "traces"]);
   });
-  it("seed-fail=queue：不產生缺口", async () => {
-    expect(await gapsOf("?seed-fail=queue")).toEqual([]);
+  it("seed-fail=queue：gaps 有 queue，原因與 /api/load 同一句", async () => {
+    expect(await gapsOf("?seed-fail=queue")).toEqual([{ key: "queue", reason: "預覽模擬的佇列讀取失敗" }]);
   });
   it("GitHub 模式連看都不看 seed-fail", async () => {
     expect(await gapsOf("?seed-fail=specs", "github")).toEqual([]);

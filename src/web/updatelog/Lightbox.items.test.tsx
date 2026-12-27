@@ -49,16 +49,16 @@ const dlg = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialo
 const hasChrome = (): boolean[] => [
   dlg().querySelector('[aria-label="上一張"]') !== null,
   dlg().querySelector('[aria-label="下一張"]') !== null,
-  dlg().querySelector(".ul-side") !== null,
+  dlg().querySelector('[data-lb="strip"]') !== null,
   (dlg().querySelector(".ul-lh span")?.textContent ?? "") !== "",
 ];
 
 describe("hideSingle", () => {
-  it("為真且一項：沒有上一張、下一張、側欄、頁碼", async () => {
+  it("為真且一項：沒有上一張、下一張、縮圖列、頁碼", async () => {
     await mount(lb([img("a.png")], { hideSingle: true }));
     expect(hasChrome()).toEqual([false, false, false, false]);
   });
-  it("為真且一項：格線不留切換鈕與側欄的位置（帶 one 類別）", async () => {
+  it("為真且一項：格線不留切換鈕的位置（帶 one 類別）", async () => {
     await mount(lb([img("a.png")], { hideSingle: true }));
     expect(dlg().classList.contains("one")).toBe(true);
     expect(dlg().querySelector(".ul-st")!.classList.contains("one")).toBe(true);
@@ -72,16 +72,16 @@ describe("hideSingle", () => {
     await mount(lb([img("a.png"), img("b.png")], { hideSingle: true }));
     expect(hasChrome()).toEqual([true, true, true, true]);
   });
-  it("沒傳：一項也照舊畫", async () => {
+  it("沒傳：一項照舊有換張與頁碼，只是沒有縮圖列", async () => {
     await mount(lb([img("a.png")]));
-    expect(hasChrome()).toEqual([true, true, true, true]);
+    expect(hasChrome()).toEqual([true, true, false, true]);
   });
   it("為真且一項：鍵盤左右不動", async () => {
     await mount(lb([img("a.png")], { hideSingle: true }));
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
     });
-    expect(dlg().querySelector(".ul-cap")!.textContent).toBe("a.png");
+    expect(dlg().querySelector('[data-lb="view"] img')!.getAttribute("alt")).toBe("a.png");
   });
 });
 

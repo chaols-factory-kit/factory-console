@@ -1,6 +1,6 @@
 import type { GoneEntry, PollResponse, Task } from "../../shared/model.ts";
 import type { TraceIndex } from "../local/traces.ts";
-import { readQueueInput } from "../line/queue.ts";
+import { readQueueInput, type QueueInput } from "../line/queue.ts";
 import { assembleTasks, type LineContext } from "../routes/read.ts";
 import type { PullInfo, ReadSource, SpecFile, TimelineEvent } from "../source/types.ts";
 import { STATIONS } from "../../shared/model.ts";
@@ -66,10 +66,16 @@ function closedWrap(
 }
 
 // specs：呼叫端自己給規格來源（通知輕量讀取用，不向 GitHub 讀規格）。
-// skipPullBackfill：不補讀「時間線提到、不在開著清單裡」的 PR（通知輕量讀取不發 getPull）。
+// skipPullBackfill：不補讀「時間線提到、不在開著清單裡」的 PR（通知輕量讀取用）。
+// 開著、帶 fac-evidence 的任務例外：PR 可能已經合併，不補讀的話看起來像沒有 PR，會通知廠主去看證據。
 export interface LightReadOptions {
   specs?: () => Promise<SpecFile[]>;
   skipPullBackfill?: boolean;
+}
+
+// 合併佇列讀不到是一個缺口：清單照樣回，任務上帶 queue_check。
+function queueGap(queue: QueueInput | undefined, gaps: Gaps): void {
+  if (queue?.state.status === "unreadable") gaps.push({ key: "queue", reason: queue.state.reason });
 }
 
 // 輪詢用的輕量讀取，只讀開著的。不讀關係。
@@ -132,9 +138,13 @@ export async function lightRead(
         }),
     );
   };
-  if (!opts.skipPullBackfill) await addPulls([...new Set(read.timelines.flatMap(missing))]);
+  const backfill = opts.skipPullBackfill
+    ? read.timelines.filter((_, k) => read.issues[k]?.labels.includes("fac-evidence"))
+    : read.timelines;
+  await addPulls([...new Set(backfill.flatMap(missing))]);
 
   const queue = await readQueueInput(reader, read.issues, pulls);
+  queueGap(queue, gaps);
   const tasks: Task[] = assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap, queue);
 
   const present = new Set(read.issues.map((i) => i.number));
@@ -200,6 +210,7 @@ export async function lightReadAll(
   const wrap = closedWrap(line, now, memo, specs, traces);
 
   const queue = await readQueueInput(reader, read.issues, pulls);
+  queueGap(queue, gaps);
   const tasks: Task[] = slimClosed(assembleTasks(read.issues, read.timelines, pulls, specs, line, traces, wrap, queue));
   return { tasks, gone: [], gaps };
 }
