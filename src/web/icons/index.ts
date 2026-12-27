@@ -57,6 +57,7 @@ import {
   IconSparkles,
   IconSun,
   IconTool,
+  IconTrash,
   IconTypography,
   IconUpload,
   IconUser,
@@ -178,6 +179,9 @@ export const StripCollapse = IconLayoutBottombarCollapse;
 export const StripExpand = IconLayoutBottombarExpand;
 // 錄影縮圖右下角的播放記號。
 export const PlayMark = IconPlayerPlayFilled;
+// 打開的那一則標註：完成、刪掉。
+export const MarkFinish = IconCheck;
+export const MarkDelete = IconTrash;
 
 export const Expanded =IconChevronDown;
 export const Collapsed = IconChevronRight;
