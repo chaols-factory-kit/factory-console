@@ -186,7 +186,8 @@ describe("seed-verify", () => {
         // #814 也是（實作之後直接停在待裁決），一起拿掉。
         // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
         // #9782 是 article-image-source 補的：實作之後直接停在待裁決，一起拿掉。
-        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207, 9782].includes(i.number));
+        // #9887 是 station-drawer-card 補的子任務：實作之後直接停在待裁決，一起拿掉。
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207, 9782, 9887].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -302,7 +303,8 @@ describe("seed-verify", () => {
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
-    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, ...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
+    // #9884 是 station-drawer-card 補的：已關的子單，主單 #9883 還開著。
+    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, 9884,...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
   ];
   for (const [name, numbers] of historyCases) {
     it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () =>
@@ -451,7 +453,9 @@ describe("seed-verify", () => {
   // #9860–#9865 是 no-screen-auto-mark 補的：帶 fac-gate-pm 的主任務與五筆停在驗證關卡、沒有畫面的子任務。
   // #9866 是 no-screen-body-line 補的：內文沒有那一行的子任務。
   const ADDED_NO_SCREEN = [9860, 9861, 9862, 9863, 9864, 9865, 9866];
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9880–#9889 是 station-drawer-card 補的：三筆主任務（規格框）與它們的子任務（實作框、待決定框、已關）。
+  const ADDED_DRAWER = [9880, 9881, 9882, 9883, 9884, 9885, 9886, 9887, 9888, 9889];
+  const ADDED_SUBTASK = [...ADDED_DRAWER, 501, 1201, 9120, 9130, 9131,...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -477,7 +481,7 @@ describe("seed-verify", () => {
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       // #1301–#1305 是 spec-stage-label 補的，也在規格框。#9130、#9131 是 task-stepper-2 補的：規格已核准，不在關卡上。
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_DRAWER.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) &&!(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],
@@ -849,6 +853,9 @@ describe("seed-verify", () => {
         // parent-waiting-children 補的待決定子任務 #814，與母任務列的 sub_issues。
         delete byNum(d, 814).relations;
         byNum(d, 811).relations.sub_issues = byNum(d, 811).relations.sub_issues.filter((n) => n !== 814);
+        // station-drawer-card 補的待決定子任務 #9887，與主任務列的 sub_issues。
+        delete byNum(d, 9887).relations;
+        byNum(d, 9885).relations.sub_issues = byNum(d, 9885).relations.sub_issues.filter((n) => n !== 9887);
       },
     ],
     [
