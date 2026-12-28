@@ -103,9 +103,11 @@ export function formatTokensShort(n: number | null): string {
 }
 
 // 讀不到的段不放進陣列。呼叫端用「 · 」接。
-export function summaryLine(record: RunRecord, callCount: number, failedCount: number): string[] {
+// failedCount 只算到最後都沒過的；laterCount 是沒過、後來過了的。
+export function summaryLine(record: RunRecord, callCount: number, failedCount: number, laterCount = 0): string[] {
   const parts = [`${callCount} 個動作`];
   if (failedCount > 0) parts.push(`${failedCount} 個失敗`);
+  if (laterCount > 0) parts.push(`${laterCount} 個後來過了`);
   if (record.model !== null) parts.push(record.model);
   if (record.alive === "running") {
     parts.push("token 還在算");
