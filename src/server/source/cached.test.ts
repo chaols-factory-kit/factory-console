@@ -297,6 +297,78 @@ describe("cached：規格", () => {
   });
 });
 
+describe("cached：寫完規格就丟掉規格清單快取（forgetSpecFiles）", () => {
+  const file = (content: string): SpecFile => ({ path: "specs/a/x.md", content, sha: `sha-${content}` });
+
+  // 第一次讀卡住，要手動放行；之後的讀馬上回「新」。
+  function slowFirstRead() {
+    const f = fake();
+    let release!: (files: SpecFile[]) => void;
+    const first = new Promise<SpecFile[]>((resolve) => (release = resolve));
+    const reads = { count: 0 };
+    f.inner.listSpecFilesLight = async () => (++reads.count === 1 ? first : [file("新")]);
+    return { inner: f.inner, reads, release };
+  }
+
+  it("呼叫後的下一次讀是重讀的", async () => {
+    const f = fake({ specs: [file("舊")] });
+    const c = createCachedSource(f.inner, () => 1000);
+    await c.listSpecFiles();
+    c.forgetSpecFiles?.();
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(2);
+  });
+
+  it("呼叫前發出、呼叫後才回來的舊讀取：回給原本的呼叫端，不進快取", async () => {
+    const s = slowFirstRead();
+    const c = createCachedSource(s.inner, () => 1000);
+    const before = c.listSpecFiles();
+    await vi.waitFor(() => expect(s.reads.count).toBe(1));
+    c.forgetSpecFiles?.();
+    s.release([file("舊")]);
+    expect(await before).toEqual([file("舊")]);
+    expect(await c.listSpecFiles()).toEqual([file("新")]);
+  });
+
+  it("舊讀取比呼叫後的新讀取晚回來：不蓋掉新的", async () => {
+    const s = slowFirstRead();
+    const c = createCachedSource(s.inner, () => 1000);
+    const before = c.listSpecFiles();
+    await vi.waitFor(() => expect(s.reads.count).toBe(1));
+    c.forgetSpecFiles?.();
+    expect(await c.listSpecFiles()).toEqual([file("新")]);
+    s.release([file("舊")]);
+    await before;
+    expect(await c.listSpecFiles()).toEqual([file("新")]);
+    expect(s.reads.count).toBe(2);
+  });
+
+  it("請求預算：呼叫後 60 秒內每秒讀一次，實際讀 6 次；60 秒之後回到 TREE_TTL_MS", async () => {
+    const f = fake({ specs: [file("舊")] });
+    let t = 1000;
+    const c = createCachedSource(f.inner, () => t);
+    await c.listSpecFiles();
+    c.forgetSpecFiles?.();
+    const start = t;
+    for (let second = 0; second < 60; second++) {
+      t = start + second * 1000;
+      await c.listSpecFiles();
+    }
+    expect(f.calls.tree).toBe(1 + 6);
+
+    const lastRead = start + 5 * SPEC_RUNNING_TTL_MS;
+    t = lastRead + TREE_TTL_MS - 1;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(7);
+    t += 1;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(8);
+    t += SPEC_RUNNING_TTL_MS;
+    await c.listSpecFiles();
+    expect(f.calls.tree).toBe(8);
+  });
+});
+
 describe("cached：規格工人在跑時縮短規格檔清單的快取", () => {
   const specs: SpecFile[] = [{ path: "specs/a/x.md", content: "hello", sha: "sha1" }];
 
@@ -409,11 +481,11 @@ describe("cached：失敗與 refresh", () => {
     expect(f.calls.getTimeline).toBe(2);
   });
 
-  it("快取層只多一個 ready，沒有別的控制方法（#2103 B）", async () => {
+  it("快取層只多 ready 與 forgetSpecFiles，沒有別的控制方法（#2103 B、#3094）", async () => {
     const f = fake({ tasks: () => [task(1, "closed")] });
     const c = createCachedSource(f.inner, () => 0);
     const extra = Object.keys(c).filter((k) => !(k in f.inner) && k !== "ready");
-    expect(extra).toEqual([]);
+    expect(extra).toEqual(["forgetSpecFiles"]);
   });
 });
 

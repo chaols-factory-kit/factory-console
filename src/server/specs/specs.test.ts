@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createEventContext, type EventRequester } from "../events/context.ts";
+import { createCachedSource } from "../source/cached.ts";
 import type { ReadSource, SpecFile } from "../source/types.ts";
 import { approveGate, editSpecFile, listSpecs, readSpec, returnGate } from "./specs.ts";
 
@@ -489,6 +490,57 @@ describe("退回", () => {
     expect((r as { error: string }).error).toContain("`spec.json` 已經退回，原因沒留成");
     expect((r as { error: string }).error).toContain("comment boom");
     expect(JSON.parse(w.store.get("specs/console/spec.json") as string).approvals.design.generated).toBe(false);
+  });
+});
+
+describe("寫完規格就丟掉快取", () => {
+  // 核准、退回與之後的讀，走同一個快取來源。時鐘不動，快取不會自己過期。
+  function cachedWorld(opts: Parameters<typeof world>[1] = {}) {
+    const w = world(base(), opts);
+    let reads = 0;
+    const reader = createCachedSource(
+      {
+        listSpecFiles: async (): Promise<SpecFile[]> => {
+          reads++;
+          return [...w.store.entries()].map(([path, content]) => ({ path, content, sha: sha(content) }));
+        },
+      } as unknown as ReadSource,
+      () => 0,
+    );
+    const designGate = async () => {
+      const spec = await readSpec(reader, "console");
+      return JSON.parse(spec!.spec_json.content).approvals.design;
+    };
+    return { ...w, ctx: { ...w.ctx, reader }, designGate, reads: () => reads };
+  }
+  const args = { gate: "design", reason: "重寫", sha: sha(SJ), doc_sha: sha("# design\n舊\n"), now: NOW };
+
+  it("核准成功後讀到新的 spec.json", async () => {
+    const w = cachedWorld();
+    expect((await approveGate(w.ctx, "console", args)).ok).toBe(true);
+    expect(await w.designGate()).toEqual({ generated: true, approved: true });
+  });
+
+  it("退回成功後讀到新的 spec.json", async () => {
+    const w = cachedWorld();
+    expect((await returnGate(w.ctx, "console", args)).ok).toBe(true);
+    expect(await w.designGate()).toEqual({ generated: false, approved: false });
+  });
+
+  it("commit 成功而留言失敗：快取不丟", async () => {
+    const w = cachedWorld({ commentFails: true });
+    expect((await returnGate(w.ctx, "console", args)).ok).toBe(false);
+    expect(await w.designGate()).toEqual({ generated: true, approved: false });
+    expect(w.reads()).toBe(1);
+  });
+
+  it("commit 失敗：核准與退回都不丟快取", async () => {
+    for (const gate of [approveGate, returnGate]) {
+      const w = cachedWorld({ putFails: true });
+      expect((await gate(w.ctx, "console", args)).ok).toBe(false);
+      await w.designGate();
+      expect(w.reads()).toBe(1);
+    }
   });
 });
 
