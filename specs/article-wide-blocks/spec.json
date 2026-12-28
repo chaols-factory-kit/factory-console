@@ -1,0 +1,22 @@
+{
+  "feature_name": "article-wide-blocks",
+  "issue": 3068,
+  "language": "zh-TW",
+  "created_at": "2026-12-28T00:00:00Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "updated_at": "2026-12-28T06:39:14Z"
+}
