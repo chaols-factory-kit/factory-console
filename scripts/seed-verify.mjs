@@ -2097,9 +2097,42 @@ const taskRunRecordCases = [];
   }
 }
 
+// task-split-order 1.2（specs/task-split-order design B1）：五份規格、它們的任務與拆單的退回歷史。
+{
+  const read = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null);
+  const numbers = new Set(issues.map((i) => i.number));
+  // 每一份規格要的任務。第一個是規格掛的那一筆；#9917 是 #9916 要等的別的功能。
+  const SPLIT = {
+    "split-wait": [9901],
+    "split-plain": [9902],
+    "split-open": [9910, 9911, 9912, 9913, 9914, 9915, 9916, 9917],
+    "split-unreadable": [9920, 9921, 9922],
+    "split-single": [9930, 9931],
+  };
+  for (const [name, wanted] of Object.entries(SPLIT)) {
+    const dir = join(specsDir, name);
+    const complete = ["spec.json", "requirements.md", "tasks.md"].every((f) => existsSync(join(dir, f)));
+    need(
+      complete && read(join(dir, "spec.json"))?.issue === wanted[0],
+      `task-split-order 的初始資料缺 specs/${name}/（spec.json、requirements.md、tasks.md，掛在 #${wanted[0]}）`,
+    );
+    for (const n of wanted) need(numbers.has(n), `task-split-order 的初始資料缺任務 #${n}`);
+  }
+  const history = join(seed, "spec-versions", "split-wait");
+  const flags = (read(join(history, "spec.json.json")) ?? []).map((v) => JSON.parse(v.content).approvals.tasks.generated);
+  need(flags.join(" ") === "true false true", "task-split-order：split-wait 的 spec.json 歷史不是「拆單寫好、退回、再寫好」三版");
+  const docs = read(join(history, "tasks.md.json")) ?? [];
+  need(docs.length === 2 && docs[0].content !== docs[1].content, "task-split-order：split-wait 的 tasks.md 歷史不是兩個不同的版本");
+  need(
+    issues.find((i) => i.number === 9901)?.timeline?.some((e) => e.type === "commented" && e.body.startsWith("## 廠主：退回 tasks")),
+    "task-split-order：split-wait 的任務上沒有退回 tasks 的留言",
+  );
+}
+
 // 全部合成：任務與 PR 的標題都以「範例：」開頭，不會是這個 repo 真實任務的標題。
-// 例外：子任務的標題必須以英文代號開頭（subtask-of-parent），合成的代號一律是 demo-
-const SYNTHETIC_SUBTASK = /^demo-[\w-]+ (?:第 \d+ 塊|子任務 \d+)：/;
+// 例外：子任務的標題必須以英文代號開頭（subtask-of-parent），合成的代號是 demo- 開頭，
+// 或 task-split-order 那三份有子任務的合成規格（代號要跟規格名稱一樣）。
+const SYNTHETIC_SUBTASK = /^(?:demo-[\w-]+ (?:第 \d+ 塊|子任務 \d+)|split-(?:open|unreadable|single) 子任務 \d+)：/;
 for (const x of [...allIssues, ...pulls]) {
   need(x.title.startsWith("範例：") || SYNTHETIC_SUBTASK.test(x.title),`#${x.number} 的標題不是合成的（要以「範例：」開頭）：${x.title}`);
 }

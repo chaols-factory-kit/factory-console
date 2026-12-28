@@ -1,0 +1,5 @@
+[
+  { "at": "2026-12-04T09:00:00Z", "sha": "seedv1splitwaitjson00000000000000000000001", "content": "{\"feature_name\":\"split-wait\",\"issue\":9901,\"phase\":\"tasks-generated\",\"approvals\":{\"requirements\":{\"generated\":true,\"approved\":true},\"design\":{\"generated\":true,\"approved\":true},\"tasks\":{\"generated\":true,\"approved\":false}}}" },
+  { "at": "2026-12-04T10:00:00Z", "sha": "seedv2splitwaitjson00000000000000000000002", "content": "{\"feature_name\":\"split-wait\",\"issue\":9901,\"phase\":\"design-approved\",\"approvals\":{\"requirements\":{\"generated\":true,\"approved\":true},\"design\":{\"generated\":true,\"approved\":true},\"tasks\":{\"generated\":false,\"approved\":false}}}" },
+  { "at": "2026-12-04T10:30:00Z", "sha": "seedv3splitwaitjson00000000000000000000003", "content": "{\"feature_name\":\"split-wait\",\"issue\":9901,\"phase\":\"tasks-generated\",\"approvals\":{\"requirements\":{\"generated\":true,\"approved\":true},\"design\":{\"generated\":true,\"approved\":true},\"tasks\":{\"generated\":true,\"approved\":false}}}" }
+]

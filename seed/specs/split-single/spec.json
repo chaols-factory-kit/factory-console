@@ -1,0 +1,13 @@
+{
+  "feature_name": "split-single",
+  "issue": 9930,
+  "language": "zh-TW",
+  "created_at": "2026-12-03T09:10:00Z",
+  "updated_at": "2026-12-03T12:00:00Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": { "generated": true, "approved": true },
+    "design": { "generated": true, "approved": true },
+    "tasks": { "generated": true, "approved": true }
+  }
+}
