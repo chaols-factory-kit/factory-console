@@ -48,6 +48,10 @@ try:
 except ModuleNotFoundError:
     # 控制台單獨載入這一份讀 DISPATCH，旁邊不一定有它。載入得了，但不派。
     sandbox = None
+try:
+    import remote  # noqa: E402
+except ModuleNotFoundError:
+    remote = None
 
 # 標籤 → 載入哪一份 skill。None 表示刻意不派工。
 DISPATCH = {
@@ -268,6 +272,18 @@ LIMIT_COOLDOWN_MINUTES = 15
 
 # 並行的位子最多開到幾個。設定隨時改得了，執行緒池開頭就要開夠（腳手架 #188）。
 PARALLEL_MAX = 32
+# 可以派到輔機的站（腳手架 #354）。第一階段只有驗證站：它不推 commit，只有證據要收回來。
+REMOTE_OK = {"fac-verify"}
+# 輔機用不了，幾秒內不再試它。這段時間都在主機跑。
+MACHINE_RETRY_SECONDS = 300
+# 這一輪派到輔機的：任務編號 → {"machine", "id"}。跟 dispatch-running.json 記的一樣。
+SENT = {}
+MACHINE_OFF = {}
+# 不算工人失敗、放回隊列的結果。remote 是還沒起工人輔機就用不了。
+NOT_COUNTED = ("limit", "cut", "remote")
+# 證據沒有從輔機收回來的那幾筆，放 dispatch-outcome.json 的這一格：編號 → 派它時的標籤。
+# 在這裡面的，不進核准、不自動合併，先換回標籤重跑驗證站。
+LOST_KEY = "evidence_lost"
 
 # 可以並行的站。實作站各在自己的 worktree，審查站只讀，
 # 驗證站有自己的 verify-<n> worktree 與自己的 container，只把證據搬回工廠（腳手架 #128）。
@@ -1045,6 +1061,75 @@ def note_pid(factory: Path, key: str, pid: int):
             save_json(factory, RUNNING_FILE, running)
 
 
+def note_machine(factory: Path, key: str, machine: str, run_id: str, labels):
+    """記下這一筆在哪一台輔機跑。沒有這一格就是在主機。主機重開之後靠它接回來（腳手架 #354）。"""
+    with WRITE_LOCK:
+        running = load_json(factory, RUNNING_FILE)
+        if key in running:
+            running[key].update(machine=machine, remote_id=run_id, labels=sorted(labels))
+            save_json(factory, RUNNING_FILE, running)
+    SENT[int(key)] = {"machine": machine, "id": run_id}
+
+
+def remote_env(machine: str, run_id: str, argv, slot=None):
+    """叫 sandbox.py 把這個工人起在輔機上。環境變數一路經過 run-worker.sh 傳到那裡。"""
+    env = [f"FAC_MACHINE={machine}", f"FAC_REMOTE_ID={run_id}"]
+    if slot:
+        env.append(f"FAC_DEPS_SLOT={json.dumps(slot)}")
+    return ["env", *env, *argv]
+
+
+def pick_machine(factory: Path, conf, skill: str, running):
+    """這一筆派到哪一台輔機。沒有就回 None，在主機跑。
+
+    先用輔機：主機的位子留給只能在主機跑的站。派之前自己再問一次，不看檔案裡的記號。"""
+    if remote is None or skill not in REMOTE_OK or skill not in container_skills(conf):
+        return None
+    try:
+        listed = remote.machines(conf)
+    except ValueError as e:
+        print(f"輔機   {e}。都在主機跑")
+        return None
+    for m in listed:
+        used = sum(1 for n in running if (SENT.get(n) or {}).get("machine") == m["name"])
+        if used >= m["slots"] or time.monotonic() - MACHINE_OFF.get(m["name"], float("-inf")) < MACHINE_RETRY_SECONDS:
+            continue
+        why = remote.ready(factory, m, conf)
+        if not why:
+            return m["name"]
+        MACHINE_OFF[m["name"]] = time.monotonic()
+        print(f"輔機   {m['name']} 現在不能派：{why}。先在主機跑，{MACHINE_RETRY_SECONDS // 60} 分鐘後再看")
+    return None
+
+
+def lost_evidence(factory: Path, outcomes, number: int, prefix="") -> bool:
+    """證據沒有收回來的這一筆，換回派它時的標籤，重跑驗證站（腳手架 #354）。還沒換好就回 False。
+
+    驗證站是先貼證據留言、換 fac-evidence，檔案之後才收回來。不換回去的話，
+    沒有證據的這一筆進得了核准與自動合併。換不了（例如 GitHub 連不到）就留著，下一次排任務再試。"""
+    back = (outcomes.get(LOST_KEY) or {}).get(str(number))
+    if not back:
+        return True
+    now = current_signature(factory, number)
+    if now == UNREAD:
+        return False
+    if (now or "").split("|")[0] == SHIP_LABEL:
+        print(f"{prefix}       證據留言貼了，檔案沒有收回來。換回 {back}，重跑驗證站")
+        if not edit_labels(factory, number, add=[back], remove=[SHIP_LABEL]):
+            return False
+    with WRITE_LOCK:
+        outcomes[LOST_KEY].pop(str(number), None)
+        save_json(factory, OUTCOME_FILE, outcomes)
+    return True
+
+
+def mark_lost(factory: Path, outcomes, key: str, skill: str, sig: str):
+    if skill in VERIFY_TREE:
+        with WRITE_LOCK:
+            outcomes.setdefault(LOST_KEY, {})[key] = sig.split("|")[0]
+            save_json(factory, OUTCOME_FILE, outcomes)
+
+
 def container_skills(conf):
     """跑在 container 裡的站。沒有映像就一站都不算。"""
     c = (conf.get("worker") or {}).get("container") or {}
@@ -1272,23 +1357,39 @@ def cut_off(factory: Path, state, outcomes, key: str, skill: str, sig, tail=(), 
         save_state(factory, state)
         save_json(factory, OUTCOME_FILE, outcomes)
     report(factory, int(key), skill, "cut", 0, tail, [], moved,
-           extra="最後一次是斷網：工人連不到模型的 API。" if why == "network" else "")
+           extra="最後一次是斷網：工人連不到模型的 API。" if why == "network" else
+           "最後一次是輔機斷線太久或不見了，結果收不回來。" if why == "remote" else "")
     return "stopped"
 
 
-def recover(factory: Path, state, outcomes):
+def recover(factory: Path, conf, state, outcomes):
     """拿到鎖之後、清掉 dispatch-running.json 之前：裡面還在的每一筆都是被腰斬的（腳手架 #203）。
 
     起工人之前就記了簽名（5.5.4），而行程被砍掉就沒有人寫結果。不放回去的話，
     那一筆每一輪都印「已經派過了」，沒有失敗留言，也沒有提醒。
-    簽名跟記下的不一樣，就是還沒起工人，或結果已經寫了，不用動。監控站沒有結果，自己會再起。"""
-    back, held = [], []
+    簽名跟記下的不一樣，就是還沒起工人，或結果已經寫了，不用動。監控站沒有結果，自己會再起。
+
+    跑在輔機上的不算被腰斬：工人還在那邊跑，或結果還在那邊。留在 dispatch-running.json，
+    回它們的 (編號, 紀錄)，呼叫的人接回來（腳手架 #354）。"""
+    back, held, away = [], [], {}
     for key, rec in load_json(factory, RUNNING_FILE).items():
         sig = rec.get("signature") if isinstance(rec, dict) else None
         if not key.isdigit() or not sig or state.get(key) != sig:
             continue
         skill = rec.get("skill") or ""
-        if cut_off(factory, state, outcomes, key, skill, sig) == "cut":
+        if remote and rec.get("remote_id") and remote.unfinished(factory, rec["remote_id"]):
+            away[key] = rec
+            continue
+        why = "killed"
+        if rec.get("remote_id"):
+            # 輔機那邊有結局了，主機在寫結果之前斷的。收齊的證據還在 worktree 裡，先搬回來；沒有就是沒收到。
+            tree = (factory / ((conf.get("isolation") or {}).get("worktree_root") or "")).resolve() / f"verify-{key}"
+            if (tree / EVIDENCE_DIR).is_dir():
+                drop_verify_tree(factory, tree)
+            else:
+                why = "remote"
+                mark_lost(factory, outcomes, key, skill, sig)
+        if cut_off(factory, state, outcomes, key, skill, sig, why=why) == "cut":
             back.append(f"#{key} {skill}")
         else:
             held.append(f"#{key} {skill}")
@@ -1299,7 +1400,42 @@ def recover(factory: Path, state, outcomes):
         print(f"復原   上一輪派工被砍掉了。放回隊列：{'、'.join(back)}")
     if held:
         print(f"復原   連續 {CUT_MAX} 次跑到一半被砍掉，不再重派，等人看：{'、'.join(held)}")
-    save_json(factory, RUNNING_FILE, {})
+    if away:
+        print("復原   還在輔機上的，接回來：" + "、".join(f"#{k} {r['skill']}（{r.get('machine')}）" for k, r in away.items()))
+    save_json(factory, RUNNING_FILE, away)
+    return away
+
+
+def rejoin(factory: Path, conf, state, outcomes, worker, away, pool, running):
+    """主機重開之後，接回輔機上的工人（腳手架 #354）。跟新起的一樣佔位子、一樣判結果。
+
+    run-worker.sh 只准驗證站停在 PR 分支的 head。主機不在的時候 PR 往前了，或 worktree 不見了，
+    那一輪的證據就不能用：叫輔機停掉，放回隊列。"""
+    base = (factory / ((conf.get("isolation") or {}).get("worktree_root") or "")).resolve()
+    for key, rec in away.items():
+        number, skill = int(key), rec["skill"]
+        tree = base / f"verify-{number}"
+        head = git(["rev-parse", "HEAD"], tree, check=False).stdout.strip() if tree.is_dir() else ""
+        same = head and head == git(["rev-parse", f"origin/task/{number}"], factory, check=False).stdout.strip()
+        if same:
+            argv, cwd = remote_env(rec["machine"], rec["remote_id"], worker_argv(worker, skill, number)), tree
+        else:
+            argv, cwd = end_argv(factory, rec["remote_id"]), factory
+        SENT[number] = {"machine": rec["machine"], "id": rec["remote_id"]}
+        job = (number, skill, rec["signature"], argv, cwd, tree, None, rec.get("labels") or [])
+        running[pool.submit(finish, factory, conf, state, outcomes, job, f"#{number} │ ")] = job
+
+
+def ask_machines(factory: Path, conf):
+    """問每一台輔機的狀況。它只給人看，出什麼錯都不能讓派工停下來。"""
+    try:
+        remote.refresh(factory, conf)
+    except Exception as e:  # noqa: BLE001
+        print(f"輔機   問不到狀況：{type(e).__name__} {e}")
+
+
+def end_argv(factory: Path, run_id: str):
+    return [sys.executable, str(factory / ".factory" / "remote.py"), "end", run_id, str(factory)]
 
 
 def write_resumed(cwd: Path, number: int, skill: str, sig, outcomes):
@@ -1310,6 +1446,16 @@ def write_resumed(cwd: Path, number: int, skill: str, sig, outcomes):
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
+    if rec.get("why") == "remote":
+        # 那一輪的檔案在輔機上，收不回來。照「做過的不要再做」查的話，看到證據留言就不錄了。
+        path.write_text(
+            f"# #{number} 上一輪的檔案沒有收回來\n\n"
+            f"派工寫的（腳手架 #354）。上一個 `{skill}` 的工人跑在輔機上，輔機斷線太久或不見了。"
+            f"它不是自己失敗的。這是連續第 {rec['count']} 次，時間是 {rec['at']}（UTC）。\n\n"
+            "**整輪重做。** GitHub 上可能已經有它貼的證據留言，但留言指的檔案不存在，不算數。"
+            "照你那份 skill 從頭錄、從頭貼一則新的。\n", encoding="utf-8")
+        print(f"       上一輪在輔機上，沒有收回來。寫了 {RESUMED_FILE.format(n=number)}")
+        return
     how = ("斷網，連不到模型的 API（腳手架 #336）" if rec.get("why") == "network"
            else "機器重開，或行程被砍掉")
     path.write_text(
@@ -1998,10 +2144,11 @@ def build_deps(factory: Path, conf, want, root: Path, name: str) -> bool:
     return True
 
 
-def copy_deps(factory: Path, tree: Path, conf, skill: str) -> bool:
+def copy_deps(factory: Path, tree: Path, conf, skill: str, away: bool = False):
     """依賴沒變就複製現成的（腳手架 #353）。複製好了回 True；其他都回 False，呼叫端照舊裝。
 
-    每個工人拿自己的複本，不用硬連結：硬連結改到的是同一份檔案。"""
+    每個工人拿自己的複本，不用硬連結：硬連結改到的是同一份檔案。
+    away 是工人要跑在輔機：這裡不複製，回 {slot, paths}，由 remote.py 在那一台複製（腳手架 #354）。"""
     note = tree / DEPS_NOTE
     want = deps_conf(factory, conf, skill)
     try:
@@ -2026,6 +2173,10 @@ def copy_deps(factory: Path, tree: Path, conf, skill: str) -> bool:
             if not build_deps(factory, conf, want, root, name):
                 return False
         started = time.monotonic()
+        if away:
+            os.utime(slot)
+            note_deps(tree, want)
+            return {"slot": str(slot), "paths": want[3]}
         for p in want[3]:
             done = subprocess.run(["cp", "-a", str(slot / p), str(clear_path(tree, p))], capture_output=True, text=True)
             if done.returncode != 0:
@@ -4998,6 +5149,12 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
     checked = git(["rev-parse", "HEAD"], tree, check=False).stdout.strip() if tree and skill in VERIFY_TREE else ""
     try:
         code, tail, blocked = run_worker(argv, cwd, prefix, lambda pid: note_pid(factory, key, pid))
+        away = SENT.get(number)
+        if away and remote.unfinished(factory, away["id"]):
+            # 主機這一側的行程先死了，輔機上的還在。停掉它再放回隊列，不然會有兩個工人做同一筆（腳手架 #354）。
+            print(f"{prefix}       主機這一側斷了，{away['machine']} 上可能還在跑。先停掉它")
+            run_worker(end_argv(factory, away["id"]), factory, prefix)
+            code = remote.LOST
         if tree and skill == "fac-implement":
             work = committed_work(tree, number)
     finally:
@@ -5024,10 +5181,26 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
             state.pop(key, None)
             save_state(factory, state)
         print(f"{prefix}       撞到用量上限。撤掉簽名，冷卻之後重派")
+    elif away and code == remote.NOT_STARTED:
+        # 還沒起工人。不是工人失敗，不留言，下一次重排在主機跑（腳手架 #354）。
+        result = "remote"
+        counted = False
+        MACHINE_OFF[away["machine"]] = time.monotonic()
+        with WRITE_LOCK:
+            uncount_start(outcomes, key)
+            state.pop(key, None)
+            save_state(factory, state)
+        print(f"{prefix}       {away['machine']} 用不了，還沒起工人。放回隊列，改在主機跑")
     elif code < 0 or code in KILLED_CODES or (code and skill in container_skills(conf) and sandbox_down(conf)):
         # 從外面被砍掉，或關機時執行層比派工先死。工人沒有錯，不記成失敗（腳手架 #203）。
         counted = False
-        result = cut_off(factory, state, outcomes, key, skill, sig, tail)
+        lost = bool(away) and code == remote.LOST
+        if lost:
+            MACHINE_OFF[away["machine"]] = time.monotonic()
+            # 先記再換標籤：換到一半斷了，下一次排任務也擋得住它。
+            mark_lost(factory, outcomes, key, skill, sig)
+            lost_evidence(factory, outcomes, number, prefix)
+        result = cut_off(factory, state, outcomes, key, skill, sig, tail, why="remote" if lost else "killed")
         print(f"{prefix}       工人跑到一半被砍掉了（結束碼 {code}）。"
               + ("放回隊列" if result == "cut" else f"連續 {CUT_MAX} 次，停下來等人看"))
     elif hit_network(code, tail):
@@ -5162,7 +5335,7 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
         gate_hold(factory, state, number, unclear, prefix)
     if sent_back:
         result = "no-commit"
-    if result not in ("limit", "cut"):
+    if result not in NOT_COUNTED:
         collect_feedback(factory, skill, number, result, code, tail, blocked)
     with WRITE_LOCK:
         stations = (outcomes.get(STATION_KEY) or {}).get(key) or {}
@@ -5178,19 +5351,20 @@ def finish(factory: Path, conf, state, outcomes, job, prefix):
         # 哪幾站停下來問過、還沒再跑過一次（腳手架 #333）。廠主回答之後任務可能先回實作站（例如衝突），
         # 只看上一輪的結果的話，答案抄給了實作工人，停下來的那一站再派時拿不到，停在同一處。
         waiting = set(before.get("answers_for") or [])
-        if result not in ("limit", "cut"):
+        if result not in NOT_COUNTED:
             waiting.discard(skill)
         if result == "stopped":
             waiting.add(skill)
         if waiting:
             outcomes[key]["answers_for"] = sorted(waiting)
-        if result in ("limit", "cut"):
+        if result in NOT_COUNTED:
             # 這一輪不算數。上一輪停下來問的答案還沒有人讀到，重派時要再抄一次。
             if before.get("result") == "stopped" or before.get("answers"):
                 outcomes[key]["answers"] = True
         else:
             (outcomes.get(CUTS_KEY) or {}).pop(key, None)
         save_json(factory, OUTCOME_FILE, outcomes)
+        SENT.pop(number, None)
         mark_done(factory, key)
     return result
 
@@ -5267,9 +5441,13 @@ def main(argv):
     conf = load_factory(factory)
 
     held = None
+    away = {}
     state = load_state(factory)
     outcomes = load_json(factory, OUTCOME_FILE)
     if action == "run":
+        if remote:
+            # 在拿鎖之前問：一輪派工跑多久，都不會擋住它（腳手架 #354）。
+            ask_machines(factory, conf)
         held = lock(factory)
         if held is None:
             print("另一輪派工正在跑。這一輪不做事。")
@@ -5304,7 +5482,7 @@ def main(argv):
             if only is None:
                 log_round(factory, rate_limits(factory), 0, 0, "github-app")
             return 0
-        recover(factory, state, outcomes)
+        away = recover(factory, conf, state, outcomes)
         trim_rounds(factory, conf)
         trim_evidence(factory, conf)
 
@@ -5325,7 +5503,7 @@ def main(argv):
     # 再並行跑一批，等整批結束才重排。先做完的那一筆要陪最慢的那一筆等。
     # 現在一個工人結束就重排，空出的位子馬上補。還是同一個行程、同一把鎖，狀態檔只有它寫。
     # plan 只看一次。--only 是廠主點名一站：起那一個工人，等它結束，不重排。
-    pool = ThreadPoolExecutor(max_workers=PARALLEL_MAX + 1) if action == "run" else None
+    pool = ThreadPoolExecutor(max_workers=PARALLEL_MAX * 2 + 1) if action == "run" else None
     running = {}
     results = []
     starts = 0
@@ -5341,6 +5519,8 @@ def main(argv):
     low_net = None
     down = None
     try:
+        if away:
+            rejoin(factory, conf, state, outcomes, worker, away, pool, running)
         while True:
             # 主 checkout 上有工人在寫（分辨、規格、上線）就不 pull，不要從它腳下換檔（腳手架 #117）。
             main_busy = [f"#{job[0]} {job[1]}" for job in running.values() if job[1] not in PARALLEL_OK]
@@ -5415,6 +5595,9 @@ def main(argv):
                 continue
             if action == "run":
                 fresh_image(factory, conf)
+                if remote and only is None:
+                    # cron 隔很久才叫一次的工廠，由接力問。另外一條執行緒：輔機沒回應時不要擋住重排。
+                    threading.Thread(target=ask_machines, args=(factory, conf), daemon=True).start()
             if action == "run" and only is None:
                 with WRITE_LOCK:
                     merge_spec_prs(factory, outcomes)
@@ -5517,7 +5700,8 @@ def settle(running, results):
 def code_hash():
     """這支程式與執行層那一份在磁碟上的內容。升級換掉哪一份，接力都看得到（腳手架 #176）。"""
     try:
-        both = b"".join(Path(f).resolve().read_bytes() for f in (__file__, sandbox and sandbox.__file__) if f)
+        both = b"".join(Path(f).resolve().read_bytes() for f in
+                        (__file__, sandbox and sandbox.__file__, remote and remote.__file__) if f)
         return hashlib.sha256(both).hexdigest()
     except OSError:
         return None
@@ -5546,6 +5730,7 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
     for number, label, skill, note, labels in jobs:
         key = str(number)
         ship = False
+        away = None
         code = None
         cause = ""
         if action == "run" and label != SHIP_LABEL:
@@ -5575,6 +5760,11 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 # 開任務的那一方可能還沒貼上標籤。分辨站接到一筆已經判過的子任務，會改掉它的標籤（腳手架 #268）。
                 say(number, label, "just-opened", f"不派工。剛開出來 {int(age)} 秒，等標籤貼上")
                 continue
+        if label == SHIP_LABEL and action == "run" and key in (outcomes.get(LOST_KEY) or {}):
+            done = lost_evidence(factory, outcomes, number)
+            say(number, label, "label-restored" if done else "gh-unreadable",
+                "不派工。證據沒有從輔機收回來，" + ("換回標籤了，下一次重排再驗一次" if done else "標籤還換不回去，下一次重排再試"))
+            continue
         if label == SHIP_LABEL:
             # 上線站的觸發是「廠主合併了 PR」，不是標籤（腳手架 #110）。
             pr = pr_state(factory, number)
@@ -5765,7 +5955,8 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             continue
         if action == "run":
             if skill in PARALLEL_OK:
-                if sum(1 for j in running.values() if j[1] in PARALLEL_OK) >= parallel:
+                away = pick_machine(factory, conf, skill, [j[0] for j in running.values()])
+                if not away and sum(1 for j in running.values() if j[1] in PARALLEL_OK and j[0] not in SENT) >= parallel:
                     say(number, label, "slots-full", f"等位子。並行的 {parallel} 個位子都有工人。{skill}")
                     continue
             elif any(j[1] not in PARALLEL_OK for j in running.values()):
@@ -5838,7 +6029,12 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 continue
             cwd = tree
             # 驗證站的依賴由預覽的指令裝。有現成的就先放好；沒有就照舊讓它自己裝（腳手架 #353）。
-            copy_deps(factory, tree, conf, skill)
+            slot = copy_deps(factory, tree, conf, skill, away=bool(away))
+            if away:
+                run_id = f"{skill}-{number}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
+                note_machine(factory, key, away, run_id, labels)
+                argv = remote_env(away, run_id, argv, slot or None)
+                print(f"       派到 {away}")
         if skill in SUGGEST_SKILLS:
             rule_now = gates_for(factory, conf, ap, number, labels)
             write_suggest_note(cwd, number, rule_now)

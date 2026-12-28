@@ -6,7 +6,7 @@
 用哪一種讀 .factory/factory.json 的 worker.container.sandbox。沒寫就是 docker。
 現在只有 docker 一種。填了別的，派工印出原因、不派，不會偷偷退回 docker。
 
-每一種都要有這七個動作：
+每一種都要有這十二個動作：
 
     down()    起不了工人的原因，一句話。起得了回 None。每一次重排都叫，要快
     alive()   帶這些標籤、而且看得到這個目錄的工人還在不在跑
@@ -15,6 +15,13 @@
     labels()  映像上的標籤。沒有這個映像回 None。派工每一次重排都叫，要快
     keep()    把現在的映像另外留一個名字，新的壞了換得回去
     watch()   給人看的：怎麼看它的進度
+    ps()      帶這個標籤的工人：[{name, task, skill, state}]
+    stop()    停掉一個，等它收尾幾秒，不行就砍掉
+    entrypoint()  映像自己的起始指令。沒有回空清單
+    save()    把映像寫到標準輸出的指令（argv）
+    load()    從標準輸入讀回映像的指令（argv）
+
+後五個給輔機用（.factory/remote.py，腳手架 #354）。工人跑在哪一台跟用哪一種執行層是兩件事。
 
 run() 的約定，換哪一種都要守。遠端的執行層沒有這台機器的磁碟，最難的是第 1、2 條：
 
@@ -97,6 +104,28 @@ class Docker:
     def watch(self, name):
         return f"docker logs -f {name}"
 
+    def ps(self, label):
+        done = subprocess.run(["docker", "ps", "--filter", f"label={label}", "--format",
+                               '{{.Names}}\t{{.Label "fac.task"}}\t{{.Label "fac.skill"}}\t{{.State}}'],
+                              capture_output=True, text=True, timeout=20)
+        rows = [line.split("\t") for line in done.stdout.splitlines()] if done.returncode == 0 else []
+        return [{"name": r[0], "task": r[1], "skill": r[2], "state": r[3]} for r in rows if len(r) == 4]
+
+    def stop(self, name):
+        subprocess.run(["docker", "stop", "-t", "10", name], capture_output=True)
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+
+    def entrypoint(self, image):
+        done = subprocess.run(["docker", "image", "inspect", "--format", "{{json .Config.Entrypoint}}", image],
+                              capture_output=True, text=True, timeout=20)
+        return (json.loads(done.stdout) or []) if done.returncode == 0 else []
+
+    def save(self, image):
+        return ["docker", "save", image]
+
+    def load(self):
+        return ["docker", "load"]
+
 
 KINDS = {"docker": Docker}
 
@@ -128,6 +157,11 @@ def main(argv):
         box = pick(conf)
     except ValueError as e:
         sys.exit(str(e))
+    if os.environ.get("FAC_MACHINE"):
+        # 派工把這一筆派到輔機（腳手架 #354）。照樣等它結束、回它的結束碼。
+        sys.dont_write_bytecode = True
+        import remote
+        sys.exit(remote.run(a, argv[cut + 1:]))
     if a.name:
         print(f"container：{a.name}（{a.image}）。看進度：{box.watch(a.name)}", file=sys.stderr, flush=True)
     cmd = box.run(a.image, argv[cut + 1:], cwd=a.cwd, name=a.name, env=a.env,

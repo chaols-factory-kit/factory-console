@@ -3,7 +3,7 @@
   "product_form": "web",
   "design": { "system": "docs/design-system.md" },
   "preview": {
-    "up_command": "npm ci && npm run build && node scripts/showcase/start.mjs && npm run showcase:seed && npm run build:showcase && cp -r .factory/tmp/showcase-seed/. dist/showcase/ && CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start",
+    "up_command": "(sha256sum -c --status .factory/tmp/deps.sha256 || npm ci) && npm run build && node scripts/showcase/start.mjs && npm run showcase:seed && npm run build:showcase && cp -r .factory/tmp/showcase-seed/. dist/showcase/ && CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start",
     "address": "http://127.0.0.1:4870",
     "ready_timeout_seconds": 600,
     "ready_selector": "main[data-ready=\"true\"]",
