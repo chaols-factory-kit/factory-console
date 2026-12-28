@@ -1,74 +1,159 @@
 import { UnstyledButton } from "@mantine/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { isQueueChecking } from "../../shared/handling.ts";
 import type { Box as MapBox, Task } from "../../shared/model.ts";
-import { shipText } from "../../shared/ship.ts";
-import type { BlockView } from "../../shared/waiting-on.ts";
+import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, Close } from "../icons/index.ts";
-import { OfParent, ofNote, useSubtask } from "../relations/SubtaskContext.tsx";
+import { ofNote, useSubtask, useSubtaskContext } from "../relations/SubtaskContext.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
+import { Skel } from "../skeleton/Skel.tsx";
 import { AgeBadge } from "../state/AgeBadge.tsx";
+import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
-import { cardState, isMerging } from "./cardState.ts";
+import { useAutoNumbers } from "../state/useHandlingCtx.ts";
+import { cardFacts, type CardFacts, type CardRef, NOTE_LABEL, NOTE_ORDER, type NoteKind } from "./cardFacts.ts";
+import { classifyQueued } from "./classify.ts";
+import { BAR } from "./MapCard.tsx";
+import { orderInBox, tasksInBox } from "./PipelineMap.tsx";
 import { taskHref } from "./taskHref.ts";
 
-// 視窗裡的一張卡：第一行編號、等級、等多久或狀態；第二行完整標題。整張是連到詳細頁的連結，沒有按鈕。
-// 待決定才畫等多久；其他畫狀態。排隊的任務在等別的任務就寫「等待中」。標題當文字節點，不截斷。
-// PR 排在合併佇列裡的，跟產線圖的卡一樣帶「合併中」：框裡畫不下的那幾筆只有這裡看得到。
+// 別的任務：每一組「狀態圖示加編號」是一個連結。
+function Refs({ items }: { items: CardRef[] }): ReactNode {
+  return items.map((r) => (
+    <a key={r.number} className="sc-ref" href={`#/task/${r.number}`} title={r.title}>
+      <StateIcon state={r.state} compact />
+      <span>#{r.number}</span>
+    </a>
+  ));
+}
+
+// 說明每一種的內容；null 是這張卡沒有這一行。卡片資料多一種而這裡沒接，tsc 就紅。
+const NOTES: Record<NoteKind, (facts: CardFacts) => ReactNode> = {
+  // 第一行右邊已經寫了的（等上線、上線中）不重寫。
+  reason: (f) => (f.reason === null || f.reason.onState ? null : f.reason.text),
+  stage: (f) => f.stage,
+  source: (f) => f.source?.detail ?? null,
+  progress: (f) => f.progress?.detail ?? null,
+  blockers: (f) => (f.blockers === null ? null : <Refs items={f.blockers} />),
+  children: (f) => (f.children === null ? null : <Refs items={f.children.all} />),
+  relations: (f) =>
+    f.relations === null ? null : f.relations.state === "pending" ? (
+      <span role="status" aria-label="讀取中">
+        <Skel shape="pill" w={72} h={12} />
+      </span>
+    ) : (
+      f.relations.detail
+    ),
+  // 只有編號是連結。標題是一般的字，點了去這一筆。
+  parent: (f) =>
+    f.parent === null ? null : (
+      <>
+        <a className="sc-num" href={`#/task/${f.parent.number}`}>
+          #{f.parent.number}
+        </a>
+        {f.parent.title === null ? null : ` ${f.parent.title}`}
+      </>
+    ),
+  subtasks: (f) => f.subtasks,
+};
+
+// 第一行右邊：待決定畫人像加等多久（異常框寫「待決定」），其他畫狀態，有上線的字就寫上線的字。
+function HeadState({ facts, now }: { facts: CardFacts; now: string }): ReactNode {
+  const { icon, place } = facts.state;
+  if (place !== "waiting") return icon === null ? null : <StateIcon state={icon} text={facts.ship} fact="state" />;
+  if (facts.age === null) return <StateIcon state="waiting" fact="state" />;
+  return (
+    <>
+      <StateIcon state="waiting" compact text={facts.ship} fact="state" />
+      {/* 字照舊掛 age-badge，證據比對才會跳過它。 */}
+      <span className="sc-fact" data-fact="age">
+        <AgeBadge now={now} since={facts.age.since} />
+      </span>
+    </>
+  );
+}
+
+// 視窗裡的一張卡。內容與產線圖的卡出自同一份 cardFacts，不少於它。
+// a.sc-main 用 ::after 鋪滿整張卡；別的任務的連結疊在上面。卡上只有連結，沒有按鈕。
 export function StationCard({
   task,
   now,
   view,
+  relations,
+  auto = false,
 }: {
   task: Task;
   now: string;
   view?: BlockView | undefined;
+  relations?: RelationsInput | undefined;
+  auto?: boolean;
 }): ReactNode {
-  const place = task.place;
-  const state = cardState(task, view);
   const sub = useSubtask(task);
-  const ship = shipText(place);
+  const context = useSubtaskContext();
+  const facts = cardFacts(task, { view, relations: relations ?? context.relations, auto, sub, titles: context.index });
+  const { number, title } = facts;
+  const rows = NOTE_ORDER.flatMap((kind) => {
+    const value = NOTES[kind](facts);
+    if (value === null) return [];
+    const body = (
+      <>
+        <span className="sc-label">{NOTE_LABEL[kind]}</span>
+        <span className="sc-value">{value}</span>
+      </>
+    );
+    // 「原因」有完整理由時整行是連到這一筆的連結，滑鼠停上去看得到；鍵盤由 a.sc-main 走，這裡不停。
+    const hint = kind === "reason" ? facts.reason?.hint : undefined;
+    return hint === undefined ? (
+      <div key={kind} className="sc-note" data-fact={kind}>
+        {body}
+      </div>
+    ) : (
+      <a key={kind} className="sc-note" data-fact={kind} href={taskHref(task)} title={hint} tabIndex={-1}>
+        {body}
+      </a>
+    );
+  });
+  const className = `station-card ${BAR[facts.severity.level ?? "unrated"]}${facts.state.place === null ? "" : ` ${facts.state.place}`}${facts.state.icon === "holding" ? " holding" : ""}`;
   return (
-    <a
-      className="station-card"
-      href={taskHref(task)}
-      title={sub.of === null ? undefined : `#${task.number} ${sub.full}（${ofNote(sub.of)}）`}
-    >
-      <span className="sc-head">
-        <span className="task-no">#{task.number}</span>
-        {sub.of === null ? null : <OfParent of={sub.of} link={false} />}
-        <SeverityBadge severity={task.severity} />
-        <span className="sc-state">
-          {place?.state === "waiting" ? <AgeBadge now={now} since={place.since} /> : state === null ? null : <StateIcon state={state} text={ship} />}
+    <div className={className}>
+      <a className="sc-main" href={taskHref(task)} title={title.of === null ? undefined : `#${number} ${title.full}（${ofNote(title.of)}）`}>
+        <span className="sc-head">
+          <span className="task-no" data-fact="title">
+            #{number}
+          </span>
+          <span className="sc-fact" data-fact="severity">
+            <SeverityBadge severity={task.severity} />
+          </span>
+          {facts.auto ? <HandlingNote handling="auto" label={HANDLING_NAME.auto} fact="auto" /> : null}
+          <span className="sc-state">
+            <HeadState facts={facts} now={now} />
+          </span>
         </span>
-      </span>
-      <span className="sc-title">{sub.shown}</span>
-      {/* 上線沒成功是待決定，右上角畫的是等多久，字另寫一行。 */}
-      {place?.state === "waiting" && ship !== null ? (
-        <span className="mc-waiting-line" data-ship="">
-          {ship}
+        <span className="sc-title" data-fact="title">
+          {title.shown}
         </span>
-      ) : null}
-      {isMerging(task) ? (
-        <span className="mc-merging" data-merging="">
-          合併中
-        </span>
-      ) : null}
-      {isQueueChecking(task) ? <QueueCheckChip /> : null}
-    </a>
+        {facts.merging ? (
+          <span className="mc-merging" data-fact="merging" data-merging="">
+            合併中
+          </span>
+        ) : null}
+        {facts.checking ? <QueueCheckChip fact="checking" /> : null}
+      </a>
+      {rows.length === 0 ? null : <div className="sc-notes">{rows}</div>}
+    </div>
   );
 }
 
 // 固定在右側、全高的視窗，沒有遮罩。沒開的時候 Home 不渲染它。
-// 換站時 Home 傳新的 name 與 tasks，清單區用 key 重掛，捲動位置回到頂端（或照 initialScroll）。
+// 換站時 Home 傳新的 name，清單區用 key 重掛，捲動位置回到頂端（或照 initialScroll）。
+// tasks 是全部任務：自己取這一站，順序照產線圖的框。
 export function StationDrawer({
   name,
   tasks,
   now,
-  kinds,
+  relations,
   initialScroll = 0,
   onScroll,
   onClose,
@@ -76,11 +161,16 @@ export function StationDrawer({
   name: MapBox;
   tasks: Task[];
   now: string;
-  kinds?: ReadonlyMap<number, BlockView>;
+  relations?: RelationsInput | undefined;
   initialScroll?: number;
   onScroll?: (top: number) => void;
   onClose: () => void;
 }): ReactNode {
+  const context = useSubtaskContext();
+  const known = relations ?? context.relations;
+  const kinds = classifyQueued(tasks, known);
+  const autos = useAutoNumbers(tasks, known);
+  const inBox = orderInBox(tasksInBox(tasks, name), kinds);
   // 滑入：掛上之後下一個影格才加 open。減少動態時直接就是 open（CSS 也會關掉 transition）。
   const [open, setOpen] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
@@ -96,27 +186,27 @@ export function StationDrawer({
           <Icon of={BoxIcon[name]} />
         </span>
         <span className="sd-name">{name}</span>
-        <span className="sd-count">{tasks.length} 筆</span>
+        <span className="sd-count">{inBox.length} 筆</span>
         <UnstyledButton type="button" className="sd-close" aria-label="關閉" onClick={onClose}>
           <Icon of={Close} size={16} />
         </UnstyledButton>
       </div>
-      <DrawerList key={name} tasks={tasks} now={now} kinds={kinds} initialScroll={initialScroll} onScroll={onScroll} />
+      <DrawerList key={name} initialScroll={initialScroll} onScroll={onScroll}>
+        {inBox.map((t) => (
+          <StationCard key={t.number} task={t} now={now} view={kinds.get(t.number)} relations={known} auto={autos.has(t.number)} />
+        ))}
+      </DrawerList>
     </aside>,
     document.body,
   );
 }
 
 function DrawerList({
-  tasks,
-  now,
-  kinds,
+  children,
   initialScroll,
   onScroll,
 }: {
-  tasks: Task[];
-  now: string;
-  kinds: ReadonlyMap<number, BlockView> | undefined;
+  children: ReactNode[];
   initialScroll: number;
   onScroll: ((top: number) => void) | undefined;
 }): ReactNode {
@@ -128,11 +218,7 @@ function DrawerList({
   }, []);
   return (
     <div ref={ref} className="sd-list" onScroll={(e) => onScroll?.(e.currentTarget.scrollTop)}>
-      {tasks.length === 0 ? (
-        <p className="sd-empty">現在沒有任務</p>
-      ) : (
-        tasks.map((t) => <StationCard key={t.number} task={t} now={now} view={kinds?.get(t.number)} />)
-      )}
+      {children.length === 0 ? <p className="sd-empty">現在沒有任務</p> : children}
     </div>
   );
 }

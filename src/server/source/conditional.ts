@@ -2,7 +2,17 @@ import type { OctokitLike } from "./github.ts";
 
 type Response = { data: unknown; headers?: Record<string, unknown> };
 
+// Octokit 當 JSON 解析的那幾種。解析失敗它不丟例外，把原文當字串交回來。
+const JSON_TYPES = ["application/json", "application/graphql-response+json", "application/scim+json"];
+
+function isIncomplete(res: Response): boolean {
+  if (typeof res.data !== "string") return false;
+  const type = String(res.headers?.["content-type"] ?? "");
+  return JSON_TYPES.includes((type.split(";")[0] as string).trim().toLowerCase());
+}
+
 // 請求層。只處理 GET：帶 ETag 的條件式請求，以及同一時間同一個請求只發一次。
+// 不完整的回應當作讀取失敗，不存。
 // 只在記憶體。不看憑證，也不把 data 或 ETag 寫進日誌。
 export function createConditionalOctokit(inner: OctokitLike): OctokitLike {
   const stored = new Map<string, { etag: string; response: Response }>();
@@ -22,6 +32,8 @@ export function createConditionalOctokit(inner: OctokitLike): OctokitLike {
       : params;
     try {
       const res = (await inner.request(route, sendParams)) as Response;
+      // 帶著回應標頭丟出去，上一層照樣記得到額度。
+      if (isIncomplete(res)) throw Object.assign(new Error("GitHub 的回應不完整"), { response: { headers: res.headers } });
       const etag = res.headers?.etag;
       if (typeof etag === "string" && etag !== "") stored.set(key, { etag, response: res });
       return res;

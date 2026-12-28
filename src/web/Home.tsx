@@ -7,8 +7,7 @@ import { QuotaBanner } from "./quota/QuotaBanner.tsx";
 import type { LoadGap } from "./load/gaps.ts";
 import { LoadGapBanner } from "./load/LoadGapBanner.tsx";
 import { QueuePendingBanner } from "./load/QueuePendingBanner.tsx";
-import { PipelineMap, tasksInBox } from "./map/PipelineMap.tsx";
-import { classifyQueued } from "./map/classify.ts";
+import { PipelineMap } from "./map/PipelineMap.tsx";
 import { StationDrawer } from "./map/StationDrawer.tsx";
 import { BackCloses, useStationDrawer } from "./map/useStationDrawer.ts";
 import { POLL_INTERVAL_MS } from "../shared/poll.ts";
@@ -54,7 +53,6 @@ export function Home({
   relations?: RelationsState;
 }): ReactNode {
   const { shown, toggle, close, initialScroll, onScroll } = useStationDrawer();
-  const kinds = classifyQueued(tasks, relations ?? { phase: "loading" });
 
   return (
     <Stack gap="md" className="home-page">
@@ -73,9 +71,9 @@ export function Home({
       {shown === null ? null : (
         <StationDrawer
           name={shown}
-          tasks={tasksInBox(tasks, shown)}
+          tasks={tasks}
           now={now}
-          kinds={kinds}
+          {...(relations === undefined ? {} : { relations })}
           initialScroll={initialScroll}
           onScroll={onScroll}
           onClose={close}

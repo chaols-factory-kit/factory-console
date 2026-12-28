@@ -3950,32 +3950,145 @@ div.waiting-card-sent {
   font-size: 14px;
   opacity: 0.7;
 }
+/* 抽屜的卡。外框跟產線圖同一套：左邊色條是等級，紫框是待決定，虛線框是等待中。
+   整張可以點是 .sc-main::after 鋪滿的；別的任務的連結疊在它上面。
+   下面外框四條的先後不能換：等待中把左邊改回實線，沒分級再改成虛線。 */
 .station-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--map-idle-border);
+  border-left: 4px solid var(--sev-sub);
   border-radius: 6px;
   background: var(--mantine-color-body);
   color: inherit;
   font-size: 14px;
+}
+.station-card.bar-major {
+  border-left-color: var(--sev-s3);
+}
+.station-card.bar-important {
+  border-left-color: var(--sev-s2);
+}
+.station-card.bar-notice {
+  border-left-color: var(--sev-s1);
+}
+.station-card.bar-normal {
+  border-left-color: var(--sev-sub);
+}
+.station-card.waiting {
+  border-top-color: var(--map-waiting-border);
+  border-right-color: var(--map-waiting-border);
+  border-bottom-color: var(--map-waiting-border);
+}
+.station-card.holding {
+  border-style: dashed dashed dashed solid;
+}
+.station-card.bar-unrated {
+  border-left-style: dashed;
+  border-left-color: var(--sev-sub);
+}
+.sc-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: inherit;
   text-decoration: none;
+}
+/* 往外蓋到邊框（左邊 4px、其他 1px），聚焦框因此畫在整張卡。 */
+.sc-main::after {
+  content: "";
+  position: absolute;
+  inset: -1px -1px -1px -4px;
+  border-radius: 6px;
+}
+.sc-main:focus-visible {
+  outline: none;
+}
+.sc-main:focus-visible::after {
+  outline: 2px solid var(--mantine-color-blue-6);
+  outline-offset: 1px;
 }
 .sc-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
 }
+/* 只為了掛 data-fact，不佔版面。 */
+.sc-fact {
+  display: contents;
+}
+/* 疊在鋪滿的那一層上面，停上去看得到圖示的狀態字；它在連結裡，點了照樣去這一筆。 */
 .sc-state {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
   flex: none;
 }
 .sc-title {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.sc-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--map-idle-border);
+  font-size: 12px;
+}
+.sc-note {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+a.sc-note {
+  position: relative;
+  z-index: 1;
+}
+.sc-label {
+  color: var(--mantine-color-dimmed);
+}
+.sc-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sc-value .state-glyph {
+  width: 16px;
+  height: 16px;
+}
+.sc-ref {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.sc-num {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
 }
 .waiting-foot {
   display: flex;

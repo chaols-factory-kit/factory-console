@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { HandlingCtx } from "../../shared/handling.ts";
+import { type HandlingCtx, taskHandling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
 import { applyReviewStop } from "../../shared/review-stop.ts";
 import type { ReviewGate } from "../decide/queue.ts";
@@ -32,6 +32,16 @@ export function useHandlingCtx(tasks: Task[], relations?: RelationsState): Handl
       },
     };
   }, [settings, parentOf, tasks]);
+}
+
+// 哪幾筆要畫「自動」：開著、待決定、判出來是自動決定。產線圖與抽屜的卡用同一個。
+// tasks 要傳全部任務：子任務的模式要查主任務。
+export function useAutoNumbers(tasks: Task[], relations?: RelationsState): ReadonlySet<number> {
+  const ctx = useHandlingCtx(tasks, relations);
+  return useMemo(
+    () => new Set(tasks.filter((t) => t.state === "open" && t.place?.state === "waiting" && taskHandling(t, ctx) === "auto").map((t) => t.number)),
+    [tasks, ctx],
+  );
 }
 
 // 會停的 clean 改放審查關卡、待決定（設計 6.4）。設定沒讀到就原樣回傳。不發請求。

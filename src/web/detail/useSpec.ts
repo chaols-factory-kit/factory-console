@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SpecFeature, Task } from "../../shared/model.ts";
+import { useSpecDecision, useSpecWrites } from "../actions/decidedSpec.ts";
 import { specStationActive } from "../task/specStep.ts";
 import type { SpecState } from "./Now.tsx";
 
@@ -10,6 +11,7 @@ class NoSpec extends Error {}
 // 規格站在跑或待派工：跟規格關卡一樣跟輪詢重讀，但列表找不到是 none（還沒寫出來）。
 // 在規格關卡：stamp（首頁輪詢最後一次成功的時間戳）換了就重讀，列表找不到是 failed。
 // 不在規格關卡：只讀打開那一次，列表找不到是 none。
+// 這一筆的規格在這個分頁寫成功一次就馬上重讀；手上這一版有成功的決定紀錄時跟著輪詢重讀，直到讀到新版。
 // 重讀不回 loading、失敗不蓋掉舊的、舊回應不蓋新的、內容相同不換物件。
 // seedQuery 是預覽用的模擬參數，GitHub 模式是空字串。它不是 effect 的依賴：它跟 stamp 一起換。
 export function useSpec(task: Task | undefined, stamp: string | null = null, seedQuery = ""): SpecState {
@@ -17,10 +19,15 @@ export function useSpec(task: Task | undefined, stamp: string | null = null, see
   const inGate = task?.place?.box === "規格關卡";
   // 規格站在跑或待派工：規格正在被寫，也跟輪詢重讀。
   const active = task !== undefined && specStationActive(task);
-  const follows = inGate || active;
+  const [state, setState] = useState<SpecState>({ phase: "idle" });
+  const writes = useSpecWrites(wanted);
+  // 決定成功了、手上還是決定前的那一版。讀到新版（sha 換了）紀錄就對不上。
+  const loaded = state.phase === "loaded" && state.feature.issue === wanted ? state.feature : null;
+  const behind = useSpecDecision(loaded)?.phase === "ok";
+  const follows = inGate || active || behind;
   // 不跟輪詢：依賴裡的 stamp 換成固定值。
   const stampDep = follows ? stamp : null;
-  const [state, setState] = useState<SpecState>({ phase: "idle" });
+  const seenWrites = useRef(writes);
   const name = useRef<string | null>(null);
   const seq = useRef(0);
   const lastWanted = useRef<number | null>(null);
@@ -34,8 +41,10 @@ export function useSpec(task: Task | undefined, stamp: string | null = null, see
       setState({ phase: "idle" });
       return;
     }
-    // 不跟輪詢（離開規格關卡與規格站）且這一筆已經讀過：不重讀。
-    if (!follows && lastWanted.current === wanted) return;
+    const wrote = seenWrites.current !== writes;
+    seenWrites.current = writes;
+    // 不跟輪詢（離開規格關卡與規格站）、沒有剛寫過、這一筆已經讀過：不重讀。
+    if (!follows && !wrote && lastWanted.current === wanted) return;
     if (lastWanted.current !== wanted) {
       lastWanted.current = wanted;
       name.current = null;
@@ -95,6 +104,6 @@ export function useSpec(task: Task | undefined, stamp: string | null = null, see
     return () => {
       alive = false;
     };
-  }, [wanted, inGate, active, stampDep]);
+  }, [wanted, inGate, active, stampDep, writes]);
   return state;
 }
