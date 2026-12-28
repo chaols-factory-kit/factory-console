@@ -1,0 +1,12 @@
+{
+  "number": 9890,
+  "title": "範例：子任務關了、PR 還沒合併",
+  "body": "對應任務 #9884",
+  "branch": "task/9884",
+  "state": "open",
+  "head_sha": "a9884de000000000000000000000000000009884",
+  "ci": "success",
+  "reviews": [],
+  "comments": [],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

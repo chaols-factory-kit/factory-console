@@ -84,6 +84,11 @@ RUNNING_FILE = ".factory/dispatch-running.json"
 LOCK_FILE = ".factory/dispatch-run.lock"
 CONTRACT_FILE = ".factory/contract.json"
 CHECKS_FILE = ".factory/checks.json"
+# 裝好的依賴對應哪幾個檔案，sha256sum -c 讀得懂的格式。預覽的指令靠它決定要不要再裝（腳手架 #353）。
+DEPS_NOTE = ".factory/tmp/deps.sha256"
+# 現成的依賴多久沒用就刪；做失敗了多久再試。
+DEPS_KEEP_DAYS = 7
+DEPS_RETRY_SECONDS = 3600
 FACTORY_FILE = ".factory/factory.json"
 # 人要介入的五格與四個模式（腳手架 #188）。共用的。這座工廠選了什麼在 factory.json 的 dispatch.gates。
 GATES_FILE = ".factory/gates.json"
@@ -1867,6 +1872,173 @@ def make_worktree(factory: Path, conf, number: int, skill: str = "fac-implement"
     return tree
 
 
+def deps_conf(factory: Path, conf, skill: str):
+    """依賴存一份現成的要用到什麼（腳手架 #353）。回 (映像, 指令, 看哪些檔案, 存哪些目錄)，不用就回 None。
+
+    看哪些檔案、存哪些目錄是產品技術，寫在 checks.json 的 install_cache，派工不猜。
+    只給跑在 container 裡的站用：不在 container 裡的工人碰得到存的那一份。"""
+    try:
+        checks = json.loads((factory / CHECKS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    want = checks.get("install_cache") or {}
+    cmd = (checks.get("commands") or {}).get("install") or ""
+    c = (conf.get("worker") or {}).get("container") or {}
+    if not isinstance(want, dict) or want.get("applicable") is False or not cmd or cmd.startswith("{{"):
+        return None
+    key, paths = want.get("key") or [], want.get("paths") or []
+    if not key or not paths or skill not in (c.get("skills") or []) or not c.get("image"):
+        return None
+    names = [*key, *paths] if isinstance(key, list) and isinstance(paths, list) else [None]
+    if any(not isinstance(n, str) or not n.strip("./") or n.startswith("/") or ".." in Path(n).parts for n in names):
+        print("依賴   checks.json 的 install_cache 要是相對路徑的清單，而且不准有 ..。這一輪照舊裝")
+        return None
+    return c["image"], cmd, key, paths
+
+
+def deps_root(factory: Path) -> Path:
+    """存的那一份放在工廠外面。工廠的目錄整個掛進工人的 container，而且寫得進去：
+    放在裡面，一個工人就改得到後面每一個工人的依賴。"""
+    base = Path(os.environ.get("FAC_DEPS_DIR") or Path.home() / ".cache" / "factory-deps").resolve()
+    return base / f"{factory.name}-{hashlib.sha256(str(factory.resolve()).encode()).hexdigest()[:8]}"
+
+
+def deps_key(conf, want, read) -> str:
+    """存的那一份的名字：看的檔案、指令、存哪些目錄、映像，有一樣變了就是另一份。read(檔名) 回內容或 None。"""
+    image, cmd, key, paths = want
+    h = hashlib.sha256()
+    for part in (cmd, json.dumps(paths), json.dumps(sandbox.pick(conf).labels(image), sort_keys=True)):
+        h.update(part.encode() + b"\0")
+    for name in key:
+        body = read(name)
+        h.update(name.encode() + b"\0" + (b"-" if body is None else hashlib.sha256(body).digest()))
+    return h.hexdigest()[:24]
+
+
+def plain_file(tree: Path, name: str):
+    """worktree 裡的一般檔案。分支是工人寫的，符號連結不跟過去。"""
+    path = tree / name
+    if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(tree.resolve()):
+        return None
+    return path.read_bytes()
+
+
+def clear_path(tree: Path, name: str) -> Path:
+    """清掉 worktree 裡的這個目錄，回它的路徑。
+
+    這一步跑在廠主的機器上，不在 container 裡。上層目錄被換成指到外面的符號連結的話，不准寫過去。"""
+    path = tree / name
+    if not path.parent.resolve().is_relative_to(tree.resolve()):
+        raise OSError(f"{name} 的上層指到 worktree 外面")
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.exists():
+        shutil.rmtree(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def note_deps(tree: Path, want):
+    """記下裝好的依賴對應哪幾個檔案。預覽的指令用 `sha256sum -c` 看它，對得上就不用再裝一次。"""
+    lines = []
+    for name in want[2]:
+        body = plain_file(tree, name)
+        if body is not None:
+            lines.append(f"{hashlib.sha256(body).hexdigest()}  {name}\n")
+    note = tree / DEPS_NOTE
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text("".join(lines), encoding="utf-8")
+
+
+def build_deps(factory: Path, conf, want, root: Path, name: str) -> bool:
+    """從預設分支做一份。不從工人的分支做：套件設定是工人寫得到的，做出來的卻要給每一個工人用。
+
+    同一時間只有一輪派工，而準備 worktree 都在主迴圈，所以沒有兩個人同時做。"""
+    failed = root / f"{name}.failed"
+    if failed.is_file() and time.time() - failed.stat().st_mtime < DEPS_RETRY_SECONDS:
+        return False
+    image, cmd, _, paths = want
+    tree = (factory / (conf.get("isolation") or {}).get("worktree_root", "")).resolve() / "deps-build"
+    draft = root / f".building-{name}"
+    print(f"       依賴還沒有現成的，從預設分支做一份（在 {image} 裡，不給權杖）：{cmd}")
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        for old in root.glob(".building-*"):
+            shutil.rmtree(old)
+        git(["worktree", "remove", "--force", str(tree)], factory, check=False)
+        made = git(["worktree", "add", "--detach", str(tree), f"origin/{default_branch(factory)}"], factory, check=False)
+        if made.returncode != 0:
+            raise OSError(made.stderr.strip()[-300:])
+        done = subprocess.run(sandbox.pick(conf).run(image, ["-c", cmd], cwd=tree, paths=[(tree, tree, False)],
+                                                     entrypoint="bash"),
+                              capture_output=True, text=True, errors="replace")
+        if done.returncode != 0:
+            raise OSError("\n".join((done.stdout + done.stderr).strip().splitlines()[-8:]))
+        for p in paths:
+            if (tree / p).is_symlink() or not (tree / p).is_dir():
+                raise OSError(f"裝完沒有 {p} 這個目錄")
+            (draft / p).parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(tree / p), str(draft / p))
+        # 先寫到磁碟再換名字。斷電之後看得到這個名字，裡面就是完整的。
+        os.sync()
+        os.rename(draft, root / name)
+    except OSError as e:
+        print(f"       做不出來，這一輪照舊裝，一小時後再試：\n{e}")
+        try:
+            failed.touch()
+        except OSError:
+            pass
+        return False
+    finally:
+        shutil.rmtree(draft, ignore_errors=True)
+        git(["worktree", "remove", "--force", str(tree)], factory, check=False)
+    for old in root.iterdir():
+        if old.name != name and time.time() - old.stat().st_mtime > DEPS_KEEP_DAYS * 86400:
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
+    return True
+
+
+def copy_deps(factory: Path, tree: Path, conf, skill: str) -> bool:
+    """依賴沒變就複製現成的（腳手架 #353）。複製好了回 True；其他都回 False，呼叫端照舊裝。
+
+    每個工人拿自己的複本，不用硬連結：硬連結改到的是同一份檔案。"""
+    note = tree / DEPS_NOTE
+    want = deps_conf(factory, conf, skill)
+    try:
+        note.unlink(missing_ok=True)
+        if want is None:
+            return False
+
+        def on_default(name):
+            done = subprocess.run(["git", "show", f"origin/{default_branch(factory)}:{name}"], cwd=factory, capture_output=True)
+            return done.stdout if done.returncode == 0 else None
+
+        name = deps_key(conf, want, lambda n: plain_file(tree, n))
+        root = deps_root(factory)
+        if root.is_relative_to(factory.resolve()):
+            print("依賴   FAC_DEPS_DIR 在工廠目錄裡，工人改得到。不用現成的，照舊裝")
+            return False
+        slot = root / name
+        if not slot.is_dir():
+            if deps_key(conf, want, on_default) != name:
+                print("       依賴跟預設分支不一樣，不用現成的")
+                return False
+            if not build_deps(factory, conf, want, root, name):
+                return False
+        started = time.monotonic()
+        for p in want[3]:
+            done = subprocess.run(["cp", "-a", str(slot / p), str(clear_path(tree, p))], capture_output=True, text=True)
+            if done.returncode != 0:
+                raise OSError(done.stderr.strip()[-300:])
+        os.utime(slot)
+        note_deps(tree, want)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"       複製現成的依賴失敗，照舊裝：{e}")
+        return False
+    print(f"       依賴沒變，複製現成的（{time.monotonic() - started:.0f} 秒）")
+    return True
+
+
 def install(factory: Path, tree: Path, conf, skill: str) -> bool:
     """在 worktree 裡裝依賴。新 worktree 沒有依賴，工人第一次跑測試就失敗（#26）。
 
@@ -1882,6 +2054,8 @@ def install(factory: Path, tree: Path, conf, skill: str) -> bool:
            .get("install") or "")
     if not cmd or cmd.startswith("{{"):
         return True
+    if copy_deps(factory, tree, conf, skill):
+        return True
     c = (conf.get("worker") or {}).get("container") or {}
     if skill in (c.get("skills") or []) and c.get("image"):
         print(f"       裝依賴（在 {c['image']} 裡，不給權杖）：{cmd}")
@@ -1895,6 +2069,9 @@ def install(factory: Path, tree: Path, conf, skill: str) -> bool:
         tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-8:])
         print(f"       裝依賴失敗，這一輪不起工人：\n{tail}")
         return False
+    want = deps_conf(factory, conf, skill)
+    if want:
+        note_deps(tree, want)
     return True
 
 
@@ -5660,6 +5837,8 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
                 mark_done(factory, key)
                 continue
             cwd = tree
+            # 驗證站的依賴由預覽的指令裝。有現成的就先放好；沒有就照舊讓它自己裝（腳手架 #353）。
+            copy_deps(factory, tree, conf, skill)
         if skill in SUGGEST_SKILLS:
             rule_now = gates_for(factory, conf, ap, number, labels)
             write_suggest_note(cwd, number, rule_now)

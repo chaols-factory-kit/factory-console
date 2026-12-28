@@ -1,6 +1,7 @@
 // 選取對到 Markdown 原文。見 specs/article-annotate/design.md 6.2。
 // 行號一律 1 起算、含頭含尾。quote 一律從傳入的 markdown 切出，不從畫面的字拼。
 
+import { itemLabel } from "../docs/titles.ts";
 import type { Picked, TextAnnotation as Annotation } from "./types.ts";
 
 const SPEC_LABEL: Record<string, string> = { requirements: "需求", design: "設計", tasks: "拆單" };
@@ -30,16 +31,19 @@ export function findRuns(lines: string[], needle: string[]): number[] {
   return out;
 }
 
+// 拆單的項目行畫成標題，位置也當標題看。
+const TASK_ITEM = /^\s*- \[[ xX]\] (\d+(?:\.\d+)*)\.?[ \t]+(.*)$/;
+
+function headingOf(line: string, items: boolean): string | null {
+  const item = items ? TASK_ITEM.exec(line) : null;
+  if (item) return `${itemLabel(item[1]!)} ${item[2]}`;
+  return HEADING.exec(line)?.[1] ?? null;
+}
+
 function placeOf(doc: string, lines: string[], startIdx: number): string {
-  let heading: string | null = null;
-  for (let i = startIdx; i >= 0; i--) {
-    const m = HEADING.exec(lines[i]);
-    if (m) {
-      heading = m[1];
-      break;
-    }
-  }
   const spec = /^spec:[^:]*:(requirements|design|tasks)$/.exec(doc);
+  let heading: string | null = null;
+  for (let i = startIdx; i >= 0 && heading === null; i--) heading = headingOf(lines[i]!, spec?.[1] === "tasks");
   const pr = /^(?:review|verify):(\d+)$/.exec(doc);
   const head = spec ? SPEC_LABEL[spec[1]] : pr ? `PR #${pr[1]}` : null;
   if (head && heading) return `${head} › ${heading}`;
