@@ -68,6 +68,8 @@
   height: 100%;
   overflow: auto;
   padding: 12px;
+  /* 設計稿區貼在頂端的列抵銷上面的內距，貼在標頭正下方。跟 padding 一起改。 */
+  --sticky-base: -12px;
 }
 .state {
   display: flex;
