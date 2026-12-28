@@ -1,0 +1,25 @@
+{
+  "number": 9888,
+  "title": "範例：drawer-children 子任務 3：在等子任務 1",
+  "body": "合成資料。station-drawer-card：#9885 的子任務，被 #9886 擋住。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-04T07:22:00Z",
+  "relations": {
+    "parent": 9885,
+    "blocked_by": [
+      9886
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T07:22:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
