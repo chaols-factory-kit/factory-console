@@ -27,9 +27,9 @@
   - _Requirements: 1.4, 1.6, 3.2_
   - _Boundary: 預覽內容_
 
-- [ ] 2. 打開與點擊
+- [x] 2. 打開與點擊
 
-- [ ] 2.1 自動打開第一個資料夾與 README
+- [x] 2.1 自動打開第一個資料夾與 README
   - 照 `design.md` 6.2「哪一列自動打開」的兩張表。
   - `README.md` 只認自動打開的資料夾第一層、檔名完全相同的那一個。
   - 原稿在 `docs/design/design-preview-open/`，效力是必須遵循。
@@ -39,14 +39,14 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 3.1, 3.2, 3.3, 3.4, 3.5, 7.1_
   - _Boundary: 打開與點擊_
 
-- [ ] 2.2 記住收起來的路徑
+- [x] 2.2 記住收起來的路徑
   - 新增 `src/web/task/design/designClosed.ts`，照 `design.md` 6.2「記住收起的路徑」。
   - `TaskPage.tsx` 的 `TaskPageBody` 與 `MobileTask.tsx` 的 `TaskBody` 提供記錄。
   - 可觀察完成狀態：`DesignPreview.test.tsx` 看到：收起後卸掉再掛（同一份記錄）不打開，也 0 次讀取；換一份記錄又打開；再打開過的那一列照常自動打開。
   - _Requirements: 2.1, 2.2, 2.3, 1.8_
   - _Boundary: 打開與點擊_
 
-- [ ] 2.3 整條能點
+- [x] 2.3 整條能點
   - 照 `design.md` 6.2「整條能點」那張表。
   - 高度用 `--head-h`：電腦 38px；寬 600px 以下與手機外殼裡 44px。
   - 可觀察完成狀態：`DesignPreview.test.tsx` 看到：按那一條的路徑字與標籤都能開收；`aria-label` 帶那一列顯示的字；不能預覽的與連結照舊；樣式檔有 `--head-h` 的兩個值。`npm test`、`npm run build`、`npm run check:css-dup` 通過。

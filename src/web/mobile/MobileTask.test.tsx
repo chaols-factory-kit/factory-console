@@ -292,6 +292,22 @@ const pickStep = async (host: HTMLElement, key: string): Promise<void> => {
   await act(async () => host.querySelector<HTMLButtonElement>(`#m-step-${key}`)!.click());
 };
 
+describe("手機任務頁：設計稿收起來的狀態（design-preview-open 2.2）", () => {
+  it("收起第一個資料夾，換到別步再回內文，還是收著", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (String(url).startsWith("/api/design-dir") ? Response.json({ entries: [] }) : new Response("x", { status: 500 }))));
+    const host = await render(<MobileTask {...props({ task: mk(5, { body: "## 廠主附的設計稿\n\n- 在哪：docs/design/f/\n" }) })} />);
+    const folder = (): HTMLElement => host.querySelector<HTMLElement>("[data-design-toggle]")!;
+    const start = selectedStep(host);
+    await pickStep(host, "body");
+    expect(folder().getAttribute("aria-expanded")).toBe("true");
+    await act(async () => folder().click());
+    await pickStep(host, start);
+    expect(host.querySelector('[data-block="design-preview"]')).toBeNull();
+    await pickStep(host, "body");
+    expect(folder().getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("手機任務頁：停下來的說明", () => {
   it("一進頁就選著停下來的那一站，說明在原本內容之上，原本內容照舊在", async () => {
     const host = await render(<MobileTask {...props({ task: stoppedTask() })} />);

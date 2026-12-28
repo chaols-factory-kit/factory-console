@@ -55,6 +55,7 @@ import { Implement } from "./stations/Implement.tsx";
 import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Body } from "./stations/Body.tsx";
+import { DesignClosedContext } from "./design/designClosed.ts";
 import { Triage } from "./stations/Triage.tsx";
 import { DecideScene } from "./stations/TriageScene.tsx";
 import { decideLayout } from "./stations/triageScene.ts";
@@ -251,6 +252,8 @@ function TaskPageBody({
   // 規格歷史的讀取結果：一個任務一份，切站再切回不重讀。換任務整頁重掛，跟著丟。
   const versionsCache = useRef<SpecVersionsCache | null>(null);
   versionsCache.current ??= newSpecVersionsCache();
+  // 廠主收起來的設計稿列：切到別站再回內文還是收著。換任務整頁重掛，跟著丟。
+  const [designClosed] = useState(() => new Set<string>());
   const inDrawer = useTaskNav().inDrawer;
   const task = listed;
   // 輪清單與正在跑的那一輪，任務頁讀一次，中間各站共用。不依賴右欄。
@@ -396,6 +399,7 @@ function TaskPageBody({
           </ColumnBusyScope>
           <ColumnBusyScope name="col-middle">
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className={`handling-tabpanel three-col-mid ${widthCss.article}`}>
+            <DesignClosedContext.Provider value={designClosed}>
             <RevealContext.Provider value={reveal}>
             <WaitViewContext.Provider value={waitView}>
             {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
@@ -448,6 +452,7 @@ function TaskPageBody({
             )}
             </WaitViewContext.Provider>
             </RevealContext.Provider>
+            </DesignClosedContext.Provider>
             {/* 放在中欄裡面：放在外面會多佔格線的一格，跑到右欄。 */}
             <NextBarOrphan task={task} />
           </ReadingScope>
