@@ -87,7 +87,10 @@ export function HandlingNote({
   reason = null,
   title,
   label,
+  fact,
 }: {
+  // 任務卡的 data-fact（map/cardFacts.ts 的種類）。
+  fact?: string | undefined;
   handling: Handling;
   what?: string;
   gate?: string;
@@ -105,6 +108,7 @@ export function HandlingNote({
     <span
       className={`auto-mark handling-note handling-note-${handling}`}
       data-handling-note={handling}
+      data-fact={fact}
       {...(title === undefined || label !== undefined ? {} : { title })}
       {...(handling === "auto" ? { "data-auto-mark": "" } : {})}
     >

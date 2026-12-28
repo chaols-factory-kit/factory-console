@@ -2,9 +2,9 @@ import { UnstyledButton } from "@mantine/core";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { type FamilyMark, familyOf } from "../../shared/family.ts";
 import type { Box, Relations, Task } from "../../shared/model.ts";
-import { isQueueChecking, taskHandling } from "../../shared/handling.ts";
+import { isQueueChecking } from "../../shared/handling.ts";
 import { compareSeverity } from "../../shared/severity.ts";
-import { useHandlingCtx } from "../state/useHandlingCtx.ts";
+import { useAutoNumbers } from "../state/useHandlingCtx.ts";
 import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, GoBack, GoTo } from "../icons/index.ts";
@@ -246,10 +246,7 @@ export function PipelineMap({
 }): ReactNode {
   const relations: RelationsInput = relationsProp ?? { phase: "loading" };
   // 判法與待決定卡同一個來源：taskHandling。
-  const handlingCtx = useHandlingCtx(tasks, relationsProp);
-  const autos = new Set(
-    tasks.filter((t) => t.state === "open" && t.place?.state === "waiting" && taskHandling(t, handlingCtx) === "auto").map((t) => t.number),
-  );
+  const autos = useAutoNumbers(tasks, relationsProp);
   // 與狀態五格同一份分類。
   const kinds = classifyQueued(tasks, relations);
   // 顯示清單：補顯示的那幾筆留在原站、進行中。只有畫框與換框閃用它，其餘照真實 tasks。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Box, Place, Relations, Task, TaskState } from "./model.ts";
-import { blockerState, QUEUED_STATE, sourceText, sourceWord, waitingOn, type RelationsInput } from "./waiting-on.ts";
+import { blockerState, QUEUED_STATE, readRelations, sourceText, sourceWord, waitingOn, type RelationsInput } from "./waiting-on.ts";
 
 const place = (over: Partial<Place> = {}): Place => ({
   box: "實作",
@@ -203,6 +203,27 @@ describe("讀不到", () => {
   });
 });
 
+describe("readRelations：只看這一筆自己的關聯讀不讀得到", () => {
+  const t = open(7, { state: "running" });
+  const stale: RelationsInput = { phase: "loaded", status: "ok", relations: {}, refreshFailed: true };
+
+  it("讀到了：ok。進行中的任務也一樣判", () => {
+    expect(readRelations(t, loaded({ 7: rel() }))).toBe("ok");
+  });
+
+  it("讀不到：failed（整批失敗、沒有憑證、這一筆 unreadable、重讀失敗過而沒有這一筆）", () => {
+    expect(readRelations(t, { phase: "failed", reason: "502" })).toBe("failed");
+    expect(readRelations(t, { phase: "loaded", status: "no-credential", relations: {} })).toBe("failed");
+    expect(readRelations(t, loaded({ 7: rel({ status: "unreadable" }) }))).toBe("failed");
+    expect(readRelations(t, stale)).toBe("failed");
+  });
+
+  it("還沒讀到：pending（讀取中、關聯比任務舊）", () => {
+    expect(readRelations(t, { phase: "loading" })).toBe("pending");
+    expect(readRelations(t, loaded({}))).toBe("pending");
+  });
+});
+
 describe("母任務在等子任務", () => {
   const parentPlace: Partial<Place> = { box: "規格", blocker_station: false, awaiting_children: true, spec_blocks: null };
   const parent = (over: Partial<Place> = {}): T => open(1, { ...parentPlace, ...over });
@@ -223,7 +244,8 @@ describe("母任務在等子任務", () => {
   it("1 筆開著：children，只列開著的，帶狀態", () => {
     const all = [parent(), closed(2), kid(3, { state: "running" })];
     const v = waitingOn(all[0]!, kidsOf(2, 3), all);
-    expect(v).toEqual({ kind: "children", open: [{ number: 3, state: "running", waitingFor: [] }], more: 0 });
+    const item = { number: 3, state: "running", waitingFor: [] };
+    expect(v).toEqual({ kind: "children", open: [item], more: 0, all: [item] });
   });
 
   it("3 筆開著：全列，more 是 0", () => {
@@ -238,6 +260,7 @@ describe("母任務在等子任務", () => {
     const v = waitingOn(all[0]!, kidsOf(9, 5, 7, 6), all);
     expect(v.kind === "children" && v.open.map((c) => c.number)).toEqual([5, 6, 7]);
     expect(v.kind === "children" && v.more).toBe(1);
+    expect(v.kind === "children" && v.all?.map((c) => c.number)).toEqual([5, 6, 7, 9]);
   });
 
   it("關一筆，下次少一筆", () => {

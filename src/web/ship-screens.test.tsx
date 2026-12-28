@@ -131,9 +131,16 @@ describe.each(SHIPS)("%s", (ship) => {
     expect(`${host.textContent}${labelsOf(host)}`).not.toMatch(/待派工|進行中|看證據/);
   });
 
-  it("站視窗的清單寫這個字", async () => {
+  it("站視窗的卡寫這個字：上線沒成功寫在「原因」，其他寫在第一行右邊", async () => {
     const host = await mount(<StationCard task={task()} now={NOW} />);
-    expect(host.textContent).toContain(text);
+    const reason = host.querySelector('.sc-note[data-fact="reason"]');
+    if (ship === "failed") {
+      expect(reason?.querySelector(".sc-label")?.textContent).toBe("原因");
+      expect(reason?.querySelector(".sc-value")?.textContent).toBe(text);
+    } else {
+      expect(reason).toBeNull();
+      expect(host.querySelector(".sc-state")?.textContent).toBe(text);
+    }
     expect(host.textContent).not.toMatch(/待派工|進行中/);
   });
 
