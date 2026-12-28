@@ -235,6 +235,70 @@ describe("github 來源：任務", () => {
     });
   });
 
+  describe("只給下一頁、不給總頁數的分頁", () => {
+    const mk = (n: number) => ({ number: n, title: `t${n}`, body: "", state: "open", labels: [], created_at: "a" });
+    // GitHub 任務清單現在的樣子：有下一頁時 Link 只有 rel="next"。超過結尾的頁回空清單。
+    function nextOnly(opts: { total: number; delay?: number; fail?: (page: number) => boolean; insertAfterFirst?: boolean }) {
+      // 由新到舊：編號大的在前。
+      const rows = Array.from({ length: opts.total }, (_, i) => mk(opts.total - i));
+      const seen = { started: [] as number[] };
+      const octokit: OctokitLike = {
+        request: async (_route, params = {}) => {
+          const page = params.page as number;
+          seen.started.push(page);
+          await new Promise((r) => setTimeout(r, opts.delay ?? 1));
+          if (opts.fail?.(page)) throw new Error(`第 ${page} 頁壞了`);
+          const data = rows.slice((page - 1) * 100, page * 100);
+          const headers = page * 100 < rows.length ? { link: `<https://api.github.com/x?after=c${page}>; rel="next"` } : {};
+          if (page === 1 && opts.insertAfterFirst) rows.unshift(mk(opts.total + 1));
+          return { data, headers };
+        },
+      };
+      return { src: createGithubSource({ octokit, owner: "o", repo: "r" }), seen };
+    }
+    const numbers = (total: number) => Array.from({ length: total }, (_, i) => total - i);
+
+    it("32 頁、每一頁要 1 秒：10 秒內讀完", async () => {
+      vi.useFakeTimers();
+      try {
+        const { src } = nextOnly({ total: 3134, delay: 1000 });
+        let got: number | undefined;
+        const reading = src.listTasks().then((t) => (got = t.length));
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(got).toBe(3134);
+        await reading;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([101, 200, 1700, 1701, 3134])("%i 筆：筆數與順序跟一頁一頁讀的一樣", async (total) => {
+      const { src } = nextOnly({ total });
+      expect((await src.listTasks()).map((t) => t.number)).toEqual(numbers(total));
+    });
+
+    it("超過結尾多問的那幾頁失敗，不影響結果", async () => {
+      const { src } = nextOnly({ total: 250, fail: (page) => page > 3 });
+      expect((await src.listTasks()).map((t) => t.number)).toEqual(numbers(250));
+    });
+
+    it("結尾以前的任何一頁失敗，listTasks 拒絕", async () => {
+      const { src } = nextOnly({ total: 3134, fail: (page) => page === 20 });
+      await expect(src.listTasks()).rejects.toThrow("第 20 頁壞了");
+    });
+
+    it("讀到一半多開了一筆，同一筆不出現兩次", async () => {
+      const { src } = nextOnly({ total: 250, insertAfterFirst: true });
+      expect((await src.listTasks()).map((t) => t.number)).toEqual(numbers(250));
+    });
+
+    it("最多讀到 50 頁", async () => {
+      const { src, seen } = nextOnly({ total: 8000 });
+      expect(await src.listTasks()).toHaveLength(5000);
+      expect(Math.max(...seen.started)).toBe(50);
+    });
+  });
+
   describe("PR 清單的分頁", () => {
     const PULLS = "GET /repos/{owner}/{repo}/pulls";
     const pr = (n: number, updated_at: string) => ({
