@@ -16,9 +16,10 @@ import { filterDecision, seedDecision } from "./seedDecision.ts";
 // 擋住進入的某一類失敗後丟這個，讓其他類停手。事件已經送出，不再有第二個。
 const STOP = Symbol("stop");
 
-// 預覽用的失敗開關只認這三個值，其他值丟掉。
+// 預覽用的失敗開關只認清單裡的值，其他值丟掉。
 // 前端 useLoad.ts 的 SEED_FAIL_VALUES 與 contract.json 的登記要同一組，有測試守。
-export const SEED_FAIL_KEYS = ["specs", "traces", "relations-no-credential", "relations", "relations-once", "queue", "pull-detail", "account"] as const;
+// tasks 只讓整座工廠的任務清單讀取失敗，單筆讀取不看它。
+export const SEED_FAIL_KEYS = ["specs", "traces", "relations-no-credential", "relations", "relations-once", "queue", "pull-detail", "account", "tasks"] as const;
 type SeedFailKey = (typeof SEED_FAIL_KEYS)[number];
 
 function seedFailKeys(raw: string | undefined): Set<SeedFailKey> {
@@ -189,7 +190,7 @@ export function registerLoadRoutes(
 
       const keepIssues = (all: IssueRef[]): IssueRef[] =>
         noMajor ? all.filter((i) => deriveSeverity(i.labels).level !== "major") : all;
-      const issuesP = stage("tasks", async () => keepIssues(await reader.listTasks()), (r) => r.length);
+      const issuesP = stage("tasks", async () => (simulated.has("tasks") ? simFail() : keepIssues(await reader.listTasks())), (r) => r.length);
       const pullsP = stage("pulls", () => reader.listPulls(counter("pulls")), (r) => r.length);
       // 不擋進入的兩類：丟例外只送那一類的 fail，不關串流。結果記在 late 裡，ready 時看有沒有讀完。
       const late: { specs?: { ok: true; v: SpecFile[] } | { ok: false }; traces?: { ok: true; v: TraceIndex } | { ok: false } } = {};
