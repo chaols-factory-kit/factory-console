@@ -1,5 +1,5 @@
 import { UnstyledButton } from "@mantine/core";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { PlayMark } from "../icons/index.ts";
 import css from "./media.module.css";
@@ -36,7 +36,17 @@ export function ArticleVideo({ src, broken, onError }: { src: string; broken: bo
         src={src}
         preload="metadata"
         poster={poster ?? undefined}
-        style={size === null ? undefined : { width: size.width, aspectRatio: `${size.width} / ${size.height}` }}
+        // 兩個變數給任務頁中間欄的樣式：限高時照比例算寬（task/articleWidth.module.css）。
+        style={
+          size === null
+            ? undefined
+            : ({
+                width: size.width,
+                aspectRatio: `${size.width} / ${size.height}`,
+                "--video-width": `${size.width}px`,
+                "--video-ratio": String(size.width / size.height),
+              } as CSSProperties)
+        }
         controls
         onLoadedMetadata={(e) => {
           const { videoWidth: width, videoHeight: height } = e.currentTarget;
