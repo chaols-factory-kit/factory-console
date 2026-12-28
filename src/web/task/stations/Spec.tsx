@@ -22,7 +22,7 @@ import { DoneDecision, DoneRun, OnOpen, WritingLog } from "./SpecSteps.tsx";
 import { WaitBody } from "./WaitBody.tsx";
 import { waitLine } from "./waitLine.ts";
 import { WaitViewContext } from "./WaitViewContext.ts";
-import { specSteps, type SpecDoc, type SpecStep, type SpecVersionLike } from "./specSteps.ts";
+import { specSteps, type SpecDoc, type SpecStep, type SpecSteps, type SpecVersionLike } from "./specSteps.ts";
 import { useSpecVersions, type SpecVersionsCache, type SpecVersionsState } from "./useSpecVersions.ts";
 import { decisionKey } from "../decisionKey.ts";
 import { StepperSkel } from "../stepper/StepperSkel.tsx";
@@ -77,15 +77,23 @@ function stationRows(task: Task, share: RunShare | null): RunRow[] {
     .sort((a, b) => a.n - b.n);
 }
 
-// 歷史讀不到時：只有現在這一版 spec.json，當成一輪。時間取所有已知時間的最後一刻，才排得進去。
-function standIn(feature: SpecFeature, task: Task, rows: RunRow[]): SpecVersionLike[] {
+// 歷史讀不到、或還沒跟上時：現在這一版 spec.json 當成最後一版。時間取所有已知時間的最後一刻，才排得進去。
+function standIn(feature: SpecFeature, task: Task, rows: RunRow[], known: SpecVersionLike[]): SpecVersionLike {
   const times = [
+    ...known.map((v) => ms(v.at)),
     ...rows.map((r) => ms(r.started_at)),
     ...(task.decisions ?? []).map((d) => ms(d.at)),
     ...(task.line?.stations.flatMap((s) => s.label_events.map((e) => ms(e.at))) ?? []),
   ].filter((t): t is number => t !== null);
   const at = times.length === 0 ? "2000-01-01T00:00:00Z" : new Date(Math.max(...times) + 1).toISOString();
-  return [{ at, sha: feature.spec_json.sha, content: feature.spec_json.content }];
+  return { at, sha: feature.spec_json.sha, content: feature.spec_json.content };
+}
+
+// 現在的 spec.json 說這一份寫好了，排出來的最後一輪卻沒有它的那一步，或那一輪已經退回：歷史還沒跟上。
+function lacksDoc(feature: SpecFeature, tab: DocTab, built: SpecSteps): boolean {
+  if (gateStates(feature)?.[gateOf(tab)].generated !== true) return false;
+  const last = built.rounds.at(-1)?.steps ?? [];
+  return !last.some((s) => s.versionIndex !== undefined) || last.some((s) => s.outcome === "returned");
 }
 
 // 這一輪的那一版：不晚於產出那一刻（容許 spec.json 比文件晚幾十秒進 commit）的最後一版。
@@ -133,24 +141,28 @@ export function Spec({
   const mobile = useIsMobile();
   const rows = useMemo(() => stationRows(task, share), [task, share]);
 
-  // 切輪靠 spec.json 的歷史：一份規格讀一次，快取。其他文件的歷史等廠主展開那一輪的文件才讀。
-  const history = useSpecVersions(feature?.name ?? "", "spec.json", feature !== null, versionsCache);
+  // 切輪靠 spec.json 的歷史：快取，檔案變了才重讀。其他文件的歷史等廠主展開那一輪的文件才讀。
+  const history = useSpecVersions(feature?.name ?? "", "spec.json", feature !== null, versionsCache, feature?.spec_json.sha);
   const [wanted, setWanted] = useState<string | null>(null);
   const docFile = tab === "screen" ? null : FILE_OF[tab];
-  const docHistory = useSpecVersions(feature?.name ?? "", docFile ?? "requirements.md", feature !== null && docFile !== null && wanted === docFile, versionsCache);
+  const docHistory = useSpecVersions(feature?.name ?? "", docFile ?? "requirements.md", feature !== null && docFile !== null && wanted === docFile, versionsCache, feature?.files[docFile ?? "requirements.md"]?.sha);
   const wantDoc = useCallback(() => setWanted(docFile), [docFile]);
 
-  const specVersions: SpecVersionLike[] | null = useMemo(() => {
-    if (feature === null) return null;
-    if (history.phase === "loaded") return history.versions;
-    if (history.phase === "unavailable") return standIn(feature, task, rows);
-    return null;
-  }, [feature, history, task, rows]);
-
-  const rounds = useMemo(
-    () => (specVersions === null ? { rounds: [] } : specSteps(task, tab as SpecDoc, rows, specVersions)),
-    [specVersions, task, tab, rows],
-  );
+  // null：還排不出來，畫讀取中。
+  const built = useMemo((): { versions: SpecVersionLike[]; rounds: SpecSteps["rounds"] } | null => {
+    if (feature === null || history.phase === "idle") return null;
+    const build = (versions: SpecVersionLike[]) => ({ versions, ...specSteps(task, tab as SpecDoc, rows, versions) });
+    const known = history.phase === "loaded" ? history.versions : history.previous;
+    if (history.phase === "loading") {
+      // 重讀中：舊的歷史排得出現在這一份就先留著，不閃讀取中。
+      if (known === undefined || known.length === 0) return null;
+      const old = build(known);
+      return lacksDoc(feature, tab, old) ? null : old;
+    }
+    if (known === undefined || known.length === 0) return build([standIn(feature, task, rows, [])]);
+    const read = build(known);
+    return lacksDoc(feature, tab, read) ? build([...known, standIn(feature, task, rows, known)]) : read;
+  }, [feature, history, task, tab, rows]);
 
   // 核准與退回只放在正在等核准的那一道；需求與畫面同一道，兩份都放。
   const bar =
@@ -172,7 +184,7 @@ export function Spec({
     );
   }
 
-  if (specVersions === null) {
+  if (built === null) {
     return (
       <section data-block="spec-docs" aria-label="規格文件">
         <SpecSkel />
@@ -182,12 +194,12 @@ export function Spec({
 
   const gate = gateOf(tab);
   const stationComments = (task.line?.stations.find((s) => s.station === "規格")?.comments ?? []).filter((c) => !c.impersonated);
-  const produceAt = (s: SpecStep): number | null => (s.versionIndex === undefined ? null : ms(specVersions[s.versionIndex]?.at));
-  const roundStarts = rounds.rounds.map((r) => {
+  const produceAt = (s: SpecStep): number | null => (s.versionIndex === undefined ? null : ms(built.versions[s.versionIndex]?.at));
+  const roundStarts = built.rounds.map((r) => {
     const d = r.steps.find((s) => s.versionIndex !== undefined);
     return d === undefined ? null : produceAt(d);
   });
-  const lastN = rounds.rounds.at(-1)?.n ?? 0;
+  const lastN = built.rounds.at(-1)?.n ?? 0;
   let barInStep = false;
 
   const docBody = (r: { n: number }, s: SpecStep): ReactNode => {
@@ -275,7 +287,7 @@ export function Spec({
     }
   };
 
-  const specs: RoundSpec[] = rounds.rounds.map((r, k) => ({
+  const specs: RoundSpec[] = built.rounds.map((r, k) => ({
     n: r.n,
     steps: r.steps.map((s) => stepSpec(r, k, s)),
     ...(r.time === undefined ? {} : { time: r.time }),
@@ -284,6 +296,9 @@ export function Spec({
 
   return (
     <section data-block="spec-docs" aria-label="規格文件">
+      {history.phase === "unavailable" && history.previous !== undefined ? (
+        <p data-part="log-note" role="status">{`讀不到規格的歷史版本：${history.reason}`}</p>
+      ) : null}
       {empty ? (
         writing ? (
           <Stepper rounds={[{ n: 1, steps: [{ key: "執行紀錄", title: "執行紀錄", state: "current", icon: <Icon of={StateRunning} size={16} />, children: <WritingLog share={share} /> }] }]} />
