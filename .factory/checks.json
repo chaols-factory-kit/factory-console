@@ -6,6 +6,11 @@
     "test": "npm test",
     "build": "npm run build"
   },
+  "install_cache": {
+    "key": ["package-lock.json", ".npmrc"],
+    "paths": ["node_modules"],
+    "note": "依賴沒變就複製現成的，不重裝（腳手架 #353）。key 變了就照舊跑 commands.install"
+  },
   "ci": [
     {
       "blocks": "build 輸出裡有像憑證的字串",
