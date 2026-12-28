@@ -175,7 +175,10 @@
       {"name": "設計稿預設打開", "how": "seed 模式。任務內文 #/task/9116/body（手機開 #/m/task/9116，點「內文」）：有 `README.md` 的資料夾、第二個資料夾、單一檔案、內層資料夾、長文件。#/task/9117/body：第一個資料夾讀取失敗，按內文的 `#9116` 開抽屜。#/task/9113/body：第一個資料夾沒有 `README.md`", "from": "specs/design-preview-open/"},
       {"name": "外迴圈紀錄：預設", "how": "seed 模式，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
       {"name": "外迴圈紀錄：沒有任何一列", "how": "seed 模式，網址在 # 前面加 ?seed-factory-log=empty，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
-      {"name": "外迴圈紀錄：帳本讀不到", "how": "seed 模式，網址在 # 前面加 ?seed-factory-log=missing，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"}
+      {"name": "外迴圈紀錄：帳本讀不到", "how": "seed 模式，網址在 # 前面加 ?seed-factory-log=missing，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
+      {"name": "重新派工已送出：帶標籤的停下來任務", "how": "seed 模式，開 #/task/9950（手機 #/m/task/9950）。停下來的任務，工人失敗，而且已經帶 fac-gate-rerun", "from": "specs/next-decision-all-sends/"},
+      {"name": "分辨站工人失敗", "how": "seed 模式，開 #/task/9951（手機 #/m/task/9951）。任務帶 fac-triage，分辨站中欄有「重新派工」與「判定不做」", "from": "specs/next-decision-all-sends/"},
+      {"name": "任務清單讀取失敗", "how": "seed 模式，直接開任務網址，在 # 前面加參數：?seed-fail=tasks#/task/9200。整座工廠的任務清單讀取失敗，單筆讀取照舊，任務頁與按鈕照樣畫得出來。這個情境不會出現就緒標記（data-ready），等按鈕出現就操作", "from": "specs/next-decision-all-sends/"}
     ]
   },
   "seed": {

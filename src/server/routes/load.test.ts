@@ -822,7 +822,7 @@ describe("GET /api/load：seed-fail（預覽造失敗）", () => {
   });
 
   it("不認得的值等同沒帶", async () => {
-    for (const q of ["?seed-fail=pulls,tasks", "?seed-fail="]) {
+    for (const q of ["?seed-fail=pulls,timeline", "?seed-fail="]) {
       const evs = await get("seed", q);
       expect(evs.some((e) => e.type === "fail")).toBe(false);
     }
