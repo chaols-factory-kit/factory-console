@@ -244,6 +244,25 @@ describe("「對應需求」那一行", () => {
     expect(scrollBy).toHaveBeenCalledWith(0, 120);
     expect(jump.restored).toHaveBeenCalled();
   });
+
+  // 任務頁右上的目錄按鈕第一個畫格之後才長出來：內容變窄，上面的字多折一行。
+  it("第一個畫格之後版面才長高：照長高之後的位置捲", async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const frame = (): Promise<void> =>
+      act(async () => {
+        for (const f of frames.splice(0)) f(0);
+      });
+    let top = 0;
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }) as DOMRect);
+    await render(doc(jumpStub({ restore: { from: "1.2 補初始資料", ids: ["5.1"], line: 7, top: -120 } })));
+    await frame();
+    top = 22;
+    await frame();
+    expect(scrollBy.mock.calls).toEqual([[0, 142]]);
+    rect.mockRestore();
+  });
 });
 
 describe("「對應需求」那一行有標註", () => {
@@ -601,6 +620,27 @@ describe("手機規格核准頁", () => {
     expect(tab(h)).toBe("tasks");
     expect(bar(h)).toBeNull();
     expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  // 瀏覽器退回那一筆時會放回它記的捲動位置。退得比下一個畫格晚，拆單先捲就被它蓋掉。
+  it("「回到拆單」：瀏覽器退完那一筆，拆單才捲回去", async () => {
+    const h = await open();
+    await click(links(h)[0]!);
+    const order: string[] = [];
+    const realBack = window.history.back.bind(window.history);
+    const slow = vi.spyOn(window.history, "back").mockImplementation(() => void setTimeout(realBack, 60));
+    const browser = (): void => void order.push("瀏覽器放回它記的位置");
+    window.addEventListener("popstate", browser);
+    scrollBy.mockImplementation(() => order.push("拆單捲回原位置"));
+    await click(button(h, "回到拆單"));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    await settle();
+    window.removeEventListener("popstate", browser);
+    slow.mockRestore();
+    expect(order).toEqual(["瀏覽器放回它記的位置", "拆單捲回原位置"]);
+    expect(tab(h)).toBe("tasks");
   });
 
   it.each([["點分頁"], ["看這一道的全文"]])("換走（%s）：標亮與最上面那一行都不在", async (how) => {

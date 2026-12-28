@@ -54,13 +54,16 @@ export function TasksDoc({
   const restore = linked ? (jump?.restore ?? null) : null;
   const restored = jump?.restored;
 
-  // 回來之後把點過的那一個連結放回原本的高度。排在下一個畫格，蓋過瀏覽器自己的還原。
+  // 回來之後把點過的那一個連結放回原本的高度。
+  // 等兩個畫格：任務頁右上的目錄按鈕第一個畫格之後才長出來，內容變窄、行數變多，太早量會差一行。
   useEffect(() => {
     if (restore === null) return;
-    const frame = requestAnimationFrame(() => {
-      const link = box.current?.querySelector(`a[data-req-line="${restore.line}"]`);
-      if (link) scrollBack(link, restore.top);
-      restored?.();
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const link = box.current?.querySelector(`a[data-req-line="${restore.line}"]`);
+        if (link) scrollBack(link, restore.top);
+        restored?.();
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [restore, restored]);

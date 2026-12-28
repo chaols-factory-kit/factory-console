@@ -34,10 +34,13 @@ const NONE: Held = { active: null, restore: null };
 export function useReqJumpState(): ReqJumpState {
   const [held, setHeld] = useState<Held>(NONE);
   const open = useCallback((j: ReqJump) => setHeld({ active: j, restore: null }), []);
-  const back = useCallback(() => setHeld((h) => (h.active === null ? h : { active: null, restore: h.active })), []);
+  const show = useCallback(() => setHeld((h) => (h.active === null ? h : { active: null, restore: h.active })), []);
   const drop = useCallback(() => setHeld((h) => (h === NONE ? h : NONE)), []);
   const restored = useCallback(() => setHeld((h) => (h.restore === null ? h : { ...h, restore: null })), []);
-  useBackCloses(held.active !== null, back, true);
+  useBackCloses(held.active !== null, show, true);
+  // 「回到拆單」走跟上一頁同一條路。瀏覽器退回那一筆時會放回它記的捲動位置（不一定是點之前的位置），
+  // 自己先換畫面再退的話，它比拆單晚捲，蓋掉原位置。
+  const back = useCallback(() => window.history.back(), []);
   return { ...held, open, back, drop, restored };
 }
 
