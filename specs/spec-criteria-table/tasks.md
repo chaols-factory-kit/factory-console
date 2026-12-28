@@ -1,7 +1,7 @@
 # 實作任務 — spec-criteria-table
 
-- [ ] 1. 預覽內容
-- [ ] 1.1 兩份初始資料的需求補上每一種寫法
+- [x] 1. 預覽內容
+- [x] 1.1 兩份初始資料的需求補上每一種寫法
   - `seed/specs/stepper-demo/requirements.md`：`Requirement N` 標題下，用 `#### Acceptance Criteria` 標題加編號清單。現在的粗體 `**Acceptance Criteria**` 要改成標題，不然畫面不會變
   - 同一份要有：`When`、`If`（有 `then` 與沒有 `then`）、`While`、`Where`、`In`、`The` 開頭的各一條，半形與全形逗號都有
   - 同一份要有：條件裡帶第二個 `when`、`if` 或 `while` 的、結果以「不」開頭的、句尾帶「（原稿：檔名）」且檔名很長又不只一個的、底下有子清單的、拆不開的、`shall not` 的、很長的字
@@ -11,7 +11,8 @@
   - 可觀察完成狀態：`npm run seed:verify` 與 `npm test` 通過。上面列的每一種寫法在 `stepper-demo` 找得到；兩版歷史內容照舊不同，兩版都有驗收條件清單。首頁的任務筆數不變
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7, 2.8, 2.10, 2.12, 3.1, 4.1, 4.3, 7.1_
   - _Boundary: 預覽內容_
-- [ ] 1.2 登記情境
+  - _偏離原計畫：設計的檔案清單沒有 `scripts/seed-verify.mjs` 與它的測試；為了讓這幾種寫法少一種就會紅，在那裡補了一段檢查與測試_
+- [x] 1.2 登記情境
   - `.factory/contract.json` 的 `preview.scenarios` 加一條。子任務內文要寫明「改 `contract.json` 的 `preview.scenarios`」
   - `name`：`左右對照：每一種句型與使用者故事`
   - `how`：seed 模式，開 `#/task/9120/spec/requirements`（以前的輪次展開第 1 輪）、`#/m/spec/stepper-demo`、`#/update-log/9030`、`#/m/specs/ulog-g1`
