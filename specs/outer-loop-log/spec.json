@@ -1,0 +1,22 @@
+{
+  "feature_name": "outer-loop-log",
+  "issue": 3080,
+  "language": "zh-TW",
+  "created_at": "2026-12-28T00:00:00Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "updated_at": "2026-12-28T20:47:25Z"
+}
