@@ -4,7 +4,7 @@
 import { relationOf, type RelationsState } from "../../relations/useRelations.ts";
 import { sinceText, type SubtaskRow } from "../subtaskRows.ts";
 import type { WaveTone } from "./WaveGraph.tsx";
-import { buildWaves, type WaveNode, type Waves } from "./waves.ts";
+import { buildWaves, CYCLE_NOTE, UNREADABLE_NOTE, type WaveNode, type Waves } from "./waves.ts";
 
 const STATUS_TEXT = { running: "在跑", queued: "排隊中", waiting: "等你決定" } as const;
 
@@ -53,7 +53,7 @@ export function subtaskWaves(rows: readonly SubtaskRow[], relations: RelationsSt
   const inside = new Set(rows.map((r) => r.number));
   const nodes: WaveNode[] = [];
   for (const { row, relation } of views) {
-    if (relation.status !== "ok") return { kind: "list", note: "讀不到子任務的先後關係" };
+    if (relation.status !== "ok") return { kind: "list", note: UNREADABLE_NOTE };
     // 已關的照算。
     const waits = [...new Set([...relation.blocked_by, ...relation.blocked_by_unlisted])];
     nodes.push({
@@ -66,7 +66,7 @@ export function subtaskWaves(rows: readonly SubtaskRow[], relations: RelationsSt
   }
 
   const built = buildWaves(nodes);
-  if (built.kind === "cycle") return { kind: "list", note: "有幾筆互相等，排不出先後順序" };
+  if (built.kind === "cycle") return { kind: "list", note: CYCLE_NOTE };
   const byKey = new Map(rows.map((r) => [String(r.number), r]));
   return {
     kind: "waves",

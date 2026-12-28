@@ -9,7 +9,7 @@ import type { RunShare } from "../run/RunRail.tsx";
 import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
 import { TasksDoc } from "../../docs/TasksDoc.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
-import type { RelationView } from "../../relations/useRelations.ts";
+import type { RelationsState, RelationView } from "../../relations/useRelations.ts";
 import { Busy } from "../../ready/ColumnBusy.tsx";
 import { Skel } from "../../skeleton/Skel.tsx";
 import { approvableGate, gateStates, type Gate } from "../../specs/ApprovalBar.tsx";
@@ -109,7 +109,9 @@ const RETURN_HEAD = (gate: Gate): string => `## 廠主：退回 ${gate}`;
 // 規格站：左欄點哪一份，中欄就是那一份自己的 stepper。核准與退回在「決定」那一步，沒有決定在等的時候放在底部。
 export function Spec({
   task,
+  tasks,
   spec,
+  relations,
   waiting,
   onSpecDone,
   doc = null,
@@ -124,6 +126,8 @@ export function Spec({
   tasks: Task[];
   spec: SpecState;
   relation: RelationView | undefined;
+  // 拆單的分批圖要讀子任務之間的關係。沒給就不畫圖。
+  relations?: RelationsState;
   waiting: boolean;
   onSpecDone: () => void;
   // 開哪一份（左欄點的）。沒指定就開等你核准的那一份，沒有就開需求。
@@ -224,7 +228,7 @@ export function Spec({
           tabs={false}
           annotate={waiting}
           tab={tab}
-          tasksView={<TasksDoc feature={feature} annotate={waiting} mobile={mobile} />}
+          tasksView={<TasksDoc feature={feature} annotate={waiting} mobile={mobile} {...(relations === undefined ? {} : { graph: { tasks, relations } })} />}
         />
       );
     }

@@ -12,6 +12,10 @@ export type Waves =
   | { kind: "waves"; waves: { n: number; nodes: (WaveNode & { wait: string })[] }[] }
   | { kind: "cycle" };
 
+// 畫不出圖時寫的兩句話。拆單與子任務寫同樣的字。
+export const UNREADABLE_NOTE = "讀不到子任務的先後關係";
+export const CYCLE_NOTE = "有幾筆互相等，排不出先後順序";
+
 // order 由小到大，null 在最後，再依 key。key 是數字字串，照數字大小比。
 function compare(a: WaveNode, b: WaveNode): number {
   if (a.order !== null && b.order !== null && a.order !== b.order) return a.order - b.order;
