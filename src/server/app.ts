@@ -34,6 +34,7 @@ import { registerQuotaRoutes } from "./routes/quota.ts";
 import type { QuotaTracker } from "./source/quota.ts";
 import { registerStandingRoutes } from "./routes/standing.ts";
 import type { MachineSampler } from "./local/machine-sampler.ts";
+import type { TypicalStats } from "./local/typical-cache.ts";
 import { registerUsageRoutes, type UsageDirs } from "./routes/usage.ts";
 import { registerUsageWeeklyRoutes } from "./routes/usage-weekly.ts";
 import { registerUsageWhereRoutes } from "./routes/usage-where.ts";
@@ -82,7 +83,7 @@ export interface AppOptions {
   // 派工記的 dispatch-running.json 與動作紀錄的目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   standing?: { runningFile: string; traceDir: string; configFile?: string };
   // 各站平常的快取實例。main.ts 注入，startServer 起好後預熱它；沒給就由路由自己建，不預熱。
-  standingCache?: { get(): StandingRuns["typical"] };
+  standingCache?: { get(): StandingRuns["typical"]; stats?(): TypicalStats };
   // 用量頁讀的檔案與目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   usage?: UsageDirs;
   // 用量頁最後一區讀的報告目錄。由 main.ts 注入；沒給就讀不到。
@@ -254,6 +255,8 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.runs ? { dirs: opts.runs } : {}),
     ...(opts.readRunTail ? { readTail: opts.readRunTail } : {}),
     ...(opts.docker ? { docker: opts.docker } : {}),
+    // 跟站內時間共用同一份平常快取，檔案沒變就不重讀。
+    ...(opts.standingCache?.stats ? { typical: { stats: opts.standingCache.stats } } : {}),
   });
   // 站內時間：只讀 dispatch-running.json 與動作紀錄，不依賴 reader。
   registerStandingRoutes(app, {

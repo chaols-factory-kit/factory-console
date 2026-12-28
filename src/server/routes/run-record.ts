@@ -1,10 +1,15 @@
+import { join } from "node:path";
 import type { Hono } from "hono";
 import type { Source } from "../config.ts";
 import { defaultDockerRun, type DockerRun } from "../docker/docker.ts";
-import { dockerLogOf, findRunContainer } from "../docker/run-state.ts";
-import { defaultReadTail, scanRuns, type ReadTail } from "../runs/run-logs.ts";
-import { readRunRecord, startedAtOf } from "../runs/run-record.ts";
-import { readSeedRunRecord } from "../runs/run-record-seed.ts";
+import { dockerLogOf, findRunContainer, type RunContainer } from "../docker/run-state.ts";
+import { stationOfSkill } from "../line/table.ts";
+import { createTypicalCache, type TypicalStats } from "../local/typical-cache.ts";
+import { readStoredRound, ROUND_LIMITS, roundAtResult } from "../runs/round-at.ts";
+import { defaultReadTail, scanRuns, type ReadTail, type RunFile } from "../runs/run-logs.ts";
+import { readRunRecord, startedAtOf, type FoundRound } from "../runs/run-record.ts";
+import { readSeedRound, readSeedRunRecord } from "../runs/run-record-seed.ts";
+import { RUN_KEY_RE } from "../../shared/run-position.ts";
 import type { RunAlive, RunRecordResult } from "../../shared/run-record.ts";
 
 export interface RunRecordRouteOptions {
@@ -16,10 +21,31 @@ export interface RunRecordRouteOptions {
   readTail?: ReadTail;
   // 測試用：注入假的 docker。只會下 ps、inspect、logs。
   docker?: DockerRun;
+  // 各站平常的快取。app.ts 傳站內時間那一份；沒給就自己建一個。
+  typical?: { stats(): TypicalStats };
 }
 
 const DIGITS = /^\d+$/;
 const SKILL_RE = /^\d{8}-\d{6}-(fac-[a-z0-9-]+)-\d+$/;
+// key 開頭的「YYYYMMDD-HHMMSS-」，後面整段是 skill 名。
+const KEY_TIME_LENGTH = 16;
+
+// 「還在不在跑」。兩支路由共用。found 是問到的容器；沒問 Docker 是 null。
+async function runStateOf(
+  runs: RunFile[],
+  index: number,
+  task: number,
+  docker: DockerRun,
+): Promise<{ alive: RunAlive; found: RunContainer | null }> {
+  const run = runs[index]!;
+  // 同一站後面已經有新的一輪：這一輪算做完。
+  // 工人容器用 --rm 起，這一輪的已經不在。現在找得到的是新那一輪的，所以不問 Docker。
+  if (runs.slice(index + 1).some((r) => r.station === run.station)) return { alive: "gone", found: null };
+  const skill = SKILL_RE.exec(run.stem)?.[1] ?? "";
+  const found = await findRunContainer(task, skill, startedAtOf(run.stem), docker);
+  const alive: RunAlive = found.status === "unreadable" ? "unknown" : found.status === "found" && found.running ? "running" : "gone";
+  return { alive, found };
+}
 
 // 同一次請求裡，同一個檔案只開一次：重讀（Docker 退路）時拿記下來的結果。
 function memoReadTail(inner: ReadTail): ReadTail {
@@ -60,32 +86,22 @@ export function registerRunRecordRoutes(app: Hono, opts: RunRecordRouteOptions):
       result = null;
     } else {
       const runsDir = opts.dirs.runsDir;
-      let stem: string | undefined;
-      // 同一站後面已經有新的一輪：這一輪算做完。
-      let superseded = false;
-      let scanFailed = false;
+      let runs: RunFile[] | null = null;
       try {
-        const runs = scanRuns(runsDir, task).runs;
-        stem = runs[n - 1]?.stem;
-        superseded = runs.slice(n).some((r) => r.station === runs[n - 1]?.station);
+        runs = scanRuns(runsDir, task).runs;
       } catch {
-        scanFailed = true;
+        // 讀不到目錄：交給 readRunRecord 回 unreadable。
       }
-      if (scanFailed) {
+      if (runs === null) {
         result = readRunRecord(runsDir, task, n, { alive: "unknown", dockerLines: null }, readTail);
-      } else if (stem === undefined) {
+      } else if (runs[n - 1] === undefined) {
         result = null;
-      } else if (superseded) {
-        // 工人容器用 --rm 起，這一輪的已經不在。現在找得到的是新那一輪的，所以不問 Docker。
-        result = readRunRecord(runsDir, task, n, { alive: "gone", dockerLines: null }, readTail);
       } else {
         const docker = opts.docker ?? defaultDockerRun;
-        const skill = SKILL_RE.exec(stem)?.[1] ?? "";
-        const found = await findRunContainer(task, skill, startedAtOf(stem), docker);
-        const alive: RunAlive = found.status === "unreadable" ? "unknown" : found.status === "found" && found.running ? "running" : "gone";
+        const { alive, found } = await runStateOf(runs, n - 1, task, docker);
         result = readRunRecord(runsDir, task, n, { alive, dockerLines: null }, readTail);
         // 兩個檔案都空、而且找得到容器，才多一次 logs。
-        if (result?.status === "no-record" && found.status === "found") {
+        if (result?.status === "no-record" && found?.status === "found") {
           const log = await dockerLogOf(found.id, docker);
           if (log.status === "ok") result = readRunRecord(runsDir, task, n, { alive, dockerLines: log.lines }, readTail);
         }
@@ -94,5 +110,34 @@ export function registerRunRecordRoutes(app: Hono, opts: RunRecordRouteOptions):
 
     if (result === null) return c.text("沒有這一輪", 404);
     return c.json(result);
+  });
+
+  // 讀指定的一輪：照檔名認，不用第幾輪。seed 模式讀 seed/traces/，不叫 Docker。
+  const traceDir = opts.source === "seed" ? join(opts.seedDir ?? "", "traces") : (opts.dirs?.traceDir ?? null);
+  const typicalCache = opts.typical ?? (traceDir === null ? null : createTypicalCache(traceDir));
+
+  app.get("/api/tasks/:number/rounds/:key", async (c) => {
+    const rawTask = c.req.param("number");
+    const key = c.req.param("key");
+    const task = Number(rawTask);
+    if (!DIGITS.test(rawTask) || !Number.isSafeInteger(task)) return c.text("編號不合法", 400);
+    if (!RUN_KEY_RE.test(key)) return c.text("輪的寫法不合法", 400);
+    const station = stationOfSkill(key.slice(KEY_TIME_LENGTH));
+    if (station === null) return c.text("沒有這一站", 400);
+
+    c.header("Cache-Control", "no-store");
+    const stem = `${key}-${task}`;
+    const readTail = opts.readTail ?? defaultReadTail;
+    let found: FoundRound = { status: "gone" };
+    if (opts.source === "seed") {
+      found = readSeedRound(opts.seedDir ?? "", task, stem, ROUND_LIMITS, readTail);
+    } else if (opts.dirs) {
+      const docker = opts.docker ?? defaultDockerRun;
+      const aliveOf = async (runs: RunFile[], index: number) => (await runStateOf(runs, index, task, docker)).alive;
+      found = await readStoredRound(opts.dirs.runsDir, task, stem, aliveOf, readTail);
+    }
+
+    const typical = typicalCache === null ? null : () => typicalCache.stats();
+    return c.json(roundAtResult({ station, stem, found, traceDir, typical }));
   });
 }

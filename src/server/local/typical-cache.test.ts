@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -181,5 +181,34 @@ describe("createTypicalCache", () => {
     const expected = typicalViaIndex(dir);
     expect(expected).not.toEqual({});
     expect(createTypicalCache(dir).get()).toEqual(expected);
+  });
+
+  it("stats() 多給各站平常的 token，get() 回的東西不變，兩支共用一次讀檔", () => {
+    const put = (name: string, ms: number, tokens: number | null) => {
+      trace(name, 1, ms);
+      const path = join(dir, `${name}.json`);
+      const doc = JSON.parse(readFileSync(path, "utf8")) as {
+        resourceSpans: { scopeSpans: { spans: { attributes: object[] }[] }[] }[];
+      };
+      if (tokens !== null) {
+        doc.resourceSpans[0]!.scopeSpans[0]!.spans[0]!.attributes.push({
+          key: "llm.token_count.total",
+          value: { intValue: String(tokens) },
+        });
+      }
+      writeFileSync(path, JSON.stringify(doc));
+    };
+    put("a", 60_000, 100);
+    put("b", 120_000, null);
+    put("c", 180_000, 500);
+    const { state, read } = counting();
+    const cache = createTypicalCache(dir, read);
+    expect(cache.stats()).toEqual({ duration_ms: { 實作: 120_000 }, tokens: { 實作: 300 } });
+    expect(cache.get()).toEqual({ 實作: 120_000 });
+    expect(state.calls).toBe(3);
+  });
+
+  it("stats()：目錄讀不到回兩份空的", () => {
+    expect(createTypicalCache(join(dir, "nope")).stats()).toEqual({ duration_ms: {}, tokens: {} });
   });
 });
