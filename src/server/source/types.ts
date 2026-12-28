@@ -218,6 +218,8 @@ export interface ReadSource {
   listSpecFiles(onProgress?: OnProgress): Promise<SpecFile[]>;
   // 輪詢用。sha 在 known（sha 到內容）裡的不再讀內容。回的 path 與 sha 與 listSpecFiles 一致。
   listSpecFilesLight?(known: ReadonlyMap<string, string>): Promise<SpecFile[]>;
+  // 控制台剛寫完規格：手上的規格清單快取作廢，下一次讀到的是新的。沒有快取的來源不實作。
+  forgetSpecFiles?(): void;
   // 一份規格檔案的歷史版本，由舊到新，最多 SPEC_VERSION_MAX 版。ref 是 spec/<n> 分支名，沒有就讀預設分支。
   // 只讀。讀不到丟例外，由 server/specs/versions.ts 變成空清單與原因。不進快取。
   readSpecVersions?(path: string, ref?: string): Promise<SpecVersion[]>;

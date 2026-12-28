@@ -1,8 +1,8 @@
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { LogLine } from "../../shared/model.ts";
 import type { RunAlive, RunRecordResult } from "../../shared/run-record.ts";
 import { listDirCached, readJsonCached } from "../local/fs-cache.ts";
-import { composeRun } from "./run-record.ts";
+import { composeRun, type ComposeLimits, type FoundRound } from "./run-record.ts";
 import { defaultReadTail, type ReadTail } from "./run-logs.ts";
 import { seedRuns } from "./seed.ts";
 
@@ -70,5 +70,40 @@ export function readSeedRunRecord(
     names.includes(`${run.file}.log`),
     { alive: docker.alive, dockerLines: docker.lines },
     readTail,
+  ).result;
+}
+
+// 照檔名找初始資料的一輪。不走 Docker 退路的行。
+// index.json 列了而 run-records/ 沒有的檔，當成沒有內容，不算讀失敗。
+export function readSeedRound(
+  seedDir: string,
+  task: number,
+  stem: string,
+  limits: ComposeLimits,
+  readTail: ReadTail = defaultReadTail,
+): FoundRound {
+  const all = seedRuns(seedDir, task);
+  if (all === null) return { status: "unreadable", reason: "初始資料讀不到" };
+  const run = all.find((r) => r.file === stem);
+  if (run === undefined) return { status: "gone" };
+
+  const dir = join(seedDir, "run-records");
+  let names: readonly string[] = [];
+  try {
+    names = listDirCached(dir).names;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") return { status: "unreadable", reason: "初始資料讀不到" };
+  }
+  const docker = dockerEntryOf(dir, stem);
+  if (docker.unreadable !== null) return { status: "unreadable", reason: docker.unreadable };
+  const listed = new Set(names);
+  const composed = composeRun(
+    dir,
+    { stem, station: run.entry.station },
+    listed.has(`${stem}.log`),
+    { alive: docker.alive, dockerLines: null },
+    (path, max) => (listed.has(basename(path)) ? readTail(path, max) : { bytes: Buffer.alloc(0), size: 0 }),
+    limits,
   );
+  return { status: "found", composed, alive: docker.alive };
 }
