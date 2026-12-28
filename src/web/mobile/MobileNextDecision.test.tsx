@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { HandlingCtx } from "../../shared/handling.ts";
 import type { GateSettings, PullRequest, SpecFeature, Station, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
+import { clearSpecDecisions } from "../actions/decidedSpec.ts";
 import { beginDecision, clearSentDecisions, reconcile, settleDecision, signatureOf } from "../actions/sentDecision.ts";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { withSpecLoad } from "../load/specLoadStub.ts";
@@ -45,6 +46,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   clearSentDecisions();
+  clearSpecDecisions();
   document.body.innerHTML = "";
   window.sessionStorage.clear();
 });

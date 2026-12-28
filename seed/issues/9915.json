@@ -1,0 +1,38 @@
+{
+  "number": 9915,
+  "title": "split-open 子任務 5：首頁灰卡",
+  "body": "合成資料。task-split-order：#9910 的子任務，停在驗證關卡等廠主。",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-02T12:00:00Z",
+  "relations": {
+    "parent": 9910,
+    "blocked_by": [
+      9912,
+      9913
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T09:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-04T10:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

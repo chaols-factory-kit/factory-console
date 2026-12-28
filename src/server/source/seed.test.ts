@@ -461,15 +461,33 @@ describe("seed 來源：relations_fail（一筆任務的關係讀不到）", () 
     expect(body.relations[2]?.status).toBe("ok");
   });
 
-  it("真的 seed：恰好有一筆 relations_fail，而且它在關卡上", async () => {
+  it("真的 seed：恰好有兩筆 relations_fail，而且都在關卡上", async () => {
     const all = readSeedIssues(SEED);
     const failing = all.filter((i) => i.relations_fail === true);
-    expect(failing).toHaveLength(1);
-    expect(failing[0]!.labels.some((l) => ["fac-review-flagged", "fac-evidence", "fac-needs-spec"].includes(l))).toBe(true);
-    await expect(src.getRelations(failing[0]!.number)).rejects.toThrow();
+    // #167 是 gate-related-tasks 的；#9922 是 task-split-order 的子任務。
+    expect(failing.map((i) => i.number)).toEqual([167, 9922]);
     const body = await readRelations(src, await src.listTasks());
-    expect(body.relations[failing[0]!.number]?.status).toBe("unreadable");
-    expect(Object.values(body.relations).filter((r) => r.status === "unreadable")).toHaveLength(1);
+    for (const f of failing) {
+      expect(f.labels.some((l) => ["fac-review-flagged", "fac-evidence", "fac-needs-spec"].includes(l))).toBe(true);
+      await expect(src.getRelations(f.number)).rejects.toThrow();
+      expect(body.relations[f.number]?.status).toBe("unreadable");
+    }
+    expect(Object.values(body.relations).filter((r) => r.status === "unreadable")).toHaveLength(2);
+  });
+
+  // task-split-order 1.1：新任務與五份規格讀得到；只有 #9922 的關係會失敗。
+  it("真的 seed：task-split-order 的任務與規格讀得到", async () => {
+    for (const n of [9901, 9902, 9910, 9911, 9912, 9913, 9914, 9915, 9916, 9917, 9920, 9921, 9922, 9930, 9931]) {
+      expect((await src.getTask(n)).kind, `#${n}`).toBe("found");
+      if (n !== 9922) await expect(src.getRelations(n)).resolves.toBeDefined();
+    }
+    expect((await src.getRelations(9916)).blocked_by).toEqual([9914, 9915, 9917]);
+    const files = new Set((await src.listSpecFiles()).map((f) => f.path));
+    for (const name of ["split-wait", "split-plain", "split-open", "split-unreadable", "split-single"]) {
+      for (const file of ["spec.json", "requirements.md", "design.md", "tasks.md"]) {
+        expect(files.has(`specs/${name}/${file}`), `specs/${name}/${file}`).toBe(true);
+      }
+    }
   });
 });
 

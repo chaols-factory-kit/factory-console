@@ -161,7 +161,14 @@
       {"name": "手機任務頁：可以點的決定", "how": "seed 模式，寬 390。`#/m/task/2473`：兩筆驗證的決定，先點「內文」那一步再點決定看換站；舊的那一筆在收著的第 1 輪。`#/m/task/9130`：一筆規格的決定。`#/m/task/9731`：沒有決定", "from": "specs/mobile-task-info/"},
       {"name": "手機完整歷史頁", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381/history`，亮色與暗色各看一次；展開一列、勾「原始資料」各看一次。`#/m/task/999999/history` 是找不到", "from": "specs/mobile-task-history/"},
       {"name": "手機任務頁：完整歷史入口", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381`，捲到最下面；按入口到歷史頁，再按「‹ 回到任務」", "from": "specs/mobile-task-history/"},
-      {"name": "文章寬度：表格、程式碼、流程圖、圖片", "how": "seed 模式。任務內文 #/task/9785/body、留言 #/task/9785/triage、風險說明 #/task/9785/review、證據 #/task/9785/verify、手機 #/m/task/9785。規格文件 #/task/9782/spec/requirements。設計稿的 `.md`：#/task/9113 點「內文」，展開 `docs/design/seed-demo/` 的 `notes.md`。抽屜：按留言裡的 `#9785`", "from": "specs/article-wide-blocks/"}
+      {"name": "文章寬度：表格、程式碼、流程圖、圖片", "how": "seed 模式。任務內文 #/task/9785/body、留言 #/task/9785/triage、風險說明 #/task/9785/review、證據 #/task/9785/verify、手機 #/m/task/9785。規格文件 #/task/9782/spec/requirements。設計稿的 `.md`：#/task/9113 點「內文」，展開 `docs/design/seed-demo/` 的 `notes.md`。抽屜：按留言裡的 `#9785`", "from": "specs/article-wide-blocks/"},
+      {"name": "拆單：有 `_Depends:`", "how": "seed 模式，開 #/task/9901/spec/tasks，手機 #/m/spec/split-wait。拆任務那一道等核准；四個頂層項目各有 _Depends:（兩筆並排、有先後、第 4 項另等 #9917），第一項前有表格，最後一項後有一節", "from": "specs/task-split-order/"},
+      {"name": "拆單：沒有固定格式", "how": "seed 模式，開 #/task/9902/spec/tasks。內容同上一種，沒有 _Depends:，只有一句順序說明", "from": "specs/task-split-order/"},
+      {"name": "拆單：舊的輪次", "how": "seed 模式，開 #/task/9901/spec/tasks，展開第 1 輪。第 1 輪的拆單被退回，清單與篩選併成一項", "from": "specs/task-split-order/"},
+      {"name": "子任務：並排與先後", "how": "seed 模式，開 #/task/9910/subtasks 與 #/task/9910/spec/tasks，手機 #/m/task/9910。六筆子任務分三批：#9911 到 #9913 已上線，#9914 在跑，#9915 等廠主，#9916 等 #9914、#9915 與外面的 #9917", "from": "specs/task-split-order/"},
+      {"name": "子任務：關係讀不到", "how": "seed 模式，開 #/task/9920/subtasks 與 #/task/9920/spec/tasks。子任務 #9922 的關係讀不到", "from": "specs/task-split-order/"},
+      {"name": "子任務：只有一筆", "how": "seed 模式，開 #/task/9930/subtasks。只有子任務 #9931", "from": "specs/task-split-order/"},
+      {"name": "對應需求", "how": "seed 模式，開 #/task/9901/spec/tasks，手機 #/m/spec/split-wait。三行「對應需求」：1.2 那一項有 9 條，1.1 那一項夾一條找不到的 3.9，2.1 那一項的 5.1、5.2 全部找不到。需求很長，要捲", "from": "specs/task-split-order/"}
     ]
   },
   "seed": {

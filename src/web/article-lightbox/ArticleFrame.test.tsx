@@ -264,6 +264,17 @@ describe("錄影的大小照錄影自己的尺寸", () => {
     expect(size(host)).toEqual(["800px", "800 / 450"]);
   });
 
+  it("讀到尺寸後把寬與比例交給樣式（限高時照比例縮）；讀到之前沒有", async () => {
+    const { host } = await mount(<Text pull={7}>{ARTICLE_WITH_VIDEO}</Text>);
+    const vars = (): [string, string] => [
+      video(host).style.getPropertyValue("--video-width"),
+      video(host).style.getPropertyValue("--video-ratio"),
+    ];
+    expect(vars()).toEqual(["", ""]);
+    await load(video(host), 800, 450);
+    expect(vars()).toEqual(["800px", String(16 / 9)]);
+  });
+
   it("換了一支錄影：尺寸與封面等新的那一支讀到", async () => {
     const { host, update } = await mount(<Text pull={7}>{ARTICLE_WITH_VIDEO}</Text>);
     await load(video(host), 800, 450);
