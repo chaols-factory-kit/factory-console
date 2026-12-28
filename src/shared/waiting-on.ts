@@ -41,7 +41,8 @@ export type BlockView =
   | { kind: "free" }
   | { kind: "waiting"; blockers: Blocker[] }
   // 母任務在等子任務：最多 BLOCKERS_SHOWN 筆（編號小的在前），其餘是 more。
-  | { kind: "children"; open: ChildItem[]; more: number }
+  // all 是全部還開著的子任務（抽屜的卡全列）。waitingOn 一定帶；型別上可省，手寫 view 的舊測試照舊編得過。
+  | { kind: "children"; open: ChildItem[]; more: number; all?: ChildItem[] }
   // 掛上的子任務筆數少於 tasks.md 的塊數：在等規格站補開。
   | { kind: "spawning"; got: number; blocks: number }
   // 子任務都關了，但有一筆的 task/<N> PR 還開著。
@@ -106,7 +107,7 @@ type Plain =
   | { kind: "pending" };
 
 // 前半段：這一筆的關係讀不讀得到。讀到回 Relations，讀不到回要給的 view。
-function readMine(task: WaitTask, relations: RelationsInput): Relations | Plain {
+function readMine(task: Pick<Task, "number">, relations: RelationsInput): Relations | Plain {
   if (relations.phase === "loading") return { kind: "pending" };
   if (relations.phase === "failed") return { kind: "unknown", reason: relations.reason };
   if (relations.status === "no-credential") return { kind: "unknown", reason: "沒有憑證，讀不到關係" };
@@ -117,6 +118,13 @@ function readMine(task: WaitTask, relations: RelationsInput): Relations | Plain 
   if (!mine) return relations.refreshFailed ? { kind: "unknown", reason: "這一筆的關係讀不到" } : { kind: "pending" };
   if (mine.status !== "ok") return { kind: "unknown", reason: mine.reason ?? "這一筆的關係讀不到" };
   return mine;
+}
+
+// 單筆任務自己的關聯讀到了沒有，不看它在哪一站。抽屜的卡每一張都要知道。
+export function readRelations(task: Pick<Task, "number">, relations: RelationsInput): "ok" | "failed" | "pending" {
+  const mine = readMine(task, relations);
+  if (!("kind" in mine)) return "ok";
+  return mine.kind === "pending" ? "pending" : "failed";
 }
 
 // 母任務在等子任務。判法逐條照 dispatch.py 的「在等子任務」那一段（waiting-on.dispatch.test.ts 對照）：
@@ -218,7 +226,7 @@ export function waitingOn(task: WaitTask, relations: RelationsInput, all: Listed
       const { state, waitingFor } = stateOf(n, relations, byNumber);
       return { number: n, state, waitingFor };
     });
-    return { kind: "children", open: items.slice(0, BLOCKERS_SHOWN), more: Math.max(0, items.length - BLOCKERS_SHOWN) };
+    return { kind: "children", open: items.slice(0, BLOCKERS_SHOWN), more: Math.max(0, items.length - BLOCKERS_SHOWN), all: items };
   }
   if (view.kind !== "waiting") return view;
   return {

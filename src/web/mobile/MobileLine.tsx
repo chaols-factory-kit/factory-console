@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
-import { classifyQueued } from "../map/classify.ts";
-import { PipelineMap, tasksInBox } from "../map/PipelineMap.tsx";
+import { PipelineMap } from "../map/PipelineMap.tsx";
 import { StationDrawer } from "../map/StationDrawer.tsx";
 import { BackCloses, useStationDrawer } from "../map/useStationDrawer.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
@@ -27,7 +26,6 @@ export function MobileLine({ tasks, now, repo, failure, relations, banners }: Mo
   if (failure !== null) return <p role="alert">讀取失敗：{failure}</p>;
   if (tasks === null) return <MobilePageSkel />;
   if (tasks.length === 0) return <p>沒有任務</p>;
-  const kinds = classifyQueued(tasks, relations ?? { phase: "loading" });
   return (
     <GithubLinks repo={repo}>
       {bar}
@@ -37,9 +35,9 @@ export function MobileLine({ tasks, now, repo, failure, relations, banners }: Mo
       {shown === null ? null : (
         <StationDrawer
           name={shown}
-          tasks={tasksInBox(tasks, shown)}
+          tasks={tasks}
           now={now}
-          kinds={kinds}
+          {...(relations === undefined ? {} : { relations })}
           initialScroll={initialScroll}
           onScroll={onScroll}
           onClose={close}

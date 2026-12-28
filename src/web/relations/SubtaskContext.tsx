@@ -45,10 +45,13 @@ export function OfParent({
   of,
   link,
   showTitle = false,
+  fact,
 }: {
   of: NonNullable<SubtaskView["of"]>;
   link: boolean;
   showTitle?: boolean;
+  // 任務卡的 data-fact（map/cardFacts.ts 的種類）。只有不是連結的那一種用得到。
+  fact?: string | undefined;
 }): ReactNode {
   const label = `of #${of.number}`;
   const text = showTitle && of.title !== null ? `${label} ${of.title}` : label;
@@ -59,5 +62,9 @@ export function OfParent({
       </a>
     );
   }
-  return <span className="of-parent">{text}</span>;
+  return (
+    <span className="of-parent" data-fact={fact}>
+      {text}
+    </span>
+  );
 }
