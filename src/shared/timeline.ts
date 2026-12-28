@@ -12,6 +12,7 @@ export const HALT_REASON_TEXT = {
   "github-app": "設了 GitHub App 卻換不到權杖",
   "off-default-branch": "主 checkout 不在預設分支上",
   "network-down": "連不到模型的 API，等網路恢復",
+  "github-down": "問 GitHub 失敗，下一次重排再試",
 } as const;
 
 export type KnownHalt = keyof typeof HALT_REASON_TEXT;
