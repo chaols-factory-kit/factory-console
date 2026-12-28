@@ -1,0 +1,22 @@
+{
+  "feature_name": "station-drawer-card",
+  "issue": 3061,
+  "language": "zh-TW",
+  "created_at": "2026-12-28T03:36:40Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "updated_at": "2026-12-28T08:10:25Z"
+}
