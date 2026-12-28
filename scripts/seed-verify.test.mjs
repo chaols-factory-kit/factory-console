@@ -1451,6 +1451,63 @@ describe("seed-verify", () => {
       }));
   }
 
+  // spec-criteria-table 1.1：左右對照要畫的寫法少一種就失敗並指出。
+  const dropLines = (re) => (text) => text.split("\n").filter((l) => !re.test(l)).join("\n");
+  const swap = (re, to) => (text) => text.replace(re, to);
+  const criteriaCases = [
+    ["stepper-demo", "When 開頭", dropLines(/^\d+\. When /)],
+    ["stepper-demo", "If 有 then", swap(/([,，] ?)then the /g, "$1the ")],
+    ["stepper-demo", "If 沒有 then", swap(/^(\d+\. If .+?[,，] ?)the /gm, "$1then the ")],
+    ["stepper-demo", "While 開頭", dropLines(/^\d+\. While /)],
+    ["stepper-demo", "Where 開頭", dropLines(/^\d+\. Where /)],
+    ["stepper-demo", "In 開頭", dropLines(/^\d+\. In /)],
+    ["stepper-demo", "The 開頭", dropLines(/^\d+\. The /)],
+    ["stepper-demo", "半形逗號", swap(/, (then )?the /g, "， $1the ")],
+    ["stepper-demo", "全形逗號", swap(/，/g, ", ")],
+    ["stepper-demo", "第二個關鍵字", swap(/ (when|if|while) /g, " 而且 ")],
+    ["stepper-demo", "結果以「不」開頭", swap(/ shall 不/g, " shall 仍然不")],
+    ["stepper-demo", "很長而且不只一個的原稿檔名", swap(/（原稿：[^）]*）/g, "（原稿：`a.png`）")],
+    ["stepper-demo", "底下有子清單", dropLines(/^\s+- /)],
+    ["stepper-demo", "拆不開", dropLines(/^\d+\. (?!.*\bshall\b)/)],
+    ["stepper-demo", "shall not", swap(/shall not/g, "shall")],
+    ["stepper-demo", "很長的字", swap(/[A-Za-z0-9_-]{60,}/g, "短字")],
+    ["stepper-demo", "拆得開的使用者故事", dropLines(/User Story:\*\* 身為.+以便/)],
+    ["stepper-demo", "拆不開的使用者故事", dropLines(/User Story:\*\* (?!身為)/)],
+    ["ulog-g1", "使用者故事", dropLines(/User Story/)],
+    ["ulog-g1", "When 開頭", dropLines(/^\d+\. When /)],
+    ["ulog-g1", "If 開頭", dropLines(/^\d+\. If /)],
+    ["ulog-g1", "The 開頭", dropLines(/^\d+\. The /)],
+    ["ulog-g1", "流程圖", swap(/```mermaid/, "```text")],
+    ["ulog-g1", "表格", dropLines(/^\|/)],
+  ];
+  for (const [spec, what, change] of criteriaCases) {
+    it(`左右對照：${spec} 拿掉「${what}」就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        const file = `specs/${spec}/requirements.md`;
+        const next = change(read(dir, file));
+        expect(next).not.toBe(read(dir, file));
+        put(dir, file, next);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(`左右對照的初始資料 ${file} 沒有「${what}」`);
+      }));
+  }
+
+  const historyFile = "spec-versions/stepper-demo/requirements.md.json";
+  const criteriaHistoryCases = [
+    ["最新一版跟現在的不一樣", (v) => [v[0], { ...v[1], content: `${v[1].content}\n多一行\n` }], "最新的歷史版本跟 requirements.md 不一樣"],
+    ["第 1 版沒有驗收條件", (v) => [{ ...v[0], content: "## Overview\n" }, v[1]], "有歷史版本沒有驗收條件清單"],
+  ];
+  for (const [name, change, message] of criteriaHistoryCases) {
+    it(`左右對照：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        edit(dir, historyFile, change);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
   const splitCases = [
     ["拿掉一筆子任務", (dir) => edit(dir, ISSUES, (d) => ({ issues: d.issues.filter((i) => i.number !== 9913) })), "缺任務 #9913"],
     ["拿掉 #9916 要等的外面那一筆", (dir) => edit(dir, ISSUES, (d) => ({ issues: d.issues.filter((i) => i.number !== 9917) })), "缺任務 #9917"],
