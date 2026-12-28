@@ -1,0 +1,46 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>手機：不處理的決定頁</title><style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 Inter,"Noto Sans CJK TC","Noto Sans TC",sans-serif;background:#f1f3f5;color:#1a1b1e}
+.page{padding:16px;max-width:820px;margin:auto}h1{font-size:18px;margin:0 0 4px}.n{color:#5c636b;font-size:13px;margin:0 0 12px}
+.ctl{display:flex;gap:8px 16px;flex-wrap:wrap;background:#e9ecef;border-radius:8px;padding:10px 14px;margin-bottom:16px}.ctl fieldset{border:0;padding:0;margin:0;display:flex;gap:10px;flex-wrap:wrap}.ctl legend{float:left;font-weight:700;margin-right:8px}
+.ph{width:390px;max-width:100%;height:640px;margin:auto;background:#fff;border:1px solid #ced4da;border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.h{padding:12px 16px;border-bottom:1px solid #e3e6ea;font-weight:700;overflow-wrap:anywhere}.h small{display:block;font-weight:400;color:#5c636b}
+.t{flex:1;overflow:auto;padding:14px 16px;overflow-wrap:anywhere}.t h2{font-size:14px;margin:0 0 6px}.t p{margin:0 0 10px}
+.bar{border-top:1px solid #dee2e6;padding:12px 16px}
+textarea{width:100%;height:64px;border:1px solid #ced4da;border-radius:8px;padding:8px;font:inherit;margin-bottom:8px}
+.btns{display:flex;gap:8px;align-items:center}button{font:inherit;font-weight:600;border-radius:8px;height:44px;min-width:9em;padding:0 16px;border:1px solid #ced4da;background:#fff;color:#1a1b1e;cursor:pointer}
+button.p{background:#7048e8;border-color:#7048e8;color:#fff}button.x{border:0;background:none;min-width:0;color:#5c636b}
+.done{color:#237b3a;font-weight:700;white-space:nowrap}.info{display:flex;gap:10px;margin-top:10px;font-size:13px}.nx{min-width:0;flex:1}.nx b,.nx span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nx span{color:#5c636b}
+.err{color:#c92a2a;font-weight:700;margin:0 0 8px}
+.cd{display:block;width:100%;height:auto;text-align:left;border:1px solid #dee2e6;border-left:4px solid #7048e8;border-radius:8px;padding:10px 12px;font-weight:400}.cd b{display:block}.cd small{color:#5c636b}
+</style><div class="page"><h1>手機：不處理的決定頁</h1><p class="n">原稿沒有這一頁。從待決定的卡片點進來。任務與理由都是假的。那一條的樣子照原稿。</p>
+<div class="ctl">
+<fieldset><legend>理由</legend><label><input type="radio" name="why" value="short" checked> 一般</label><label><input type="radio" name="why" value="long"> 很長</label><label><input type="radio" name="why" value="none"> 沒有寫</label></fieldset>
+<fieldset><legend>送出</legend><label><input type="radio" name="res" value="ok" checked> 成功</label><label><input type="radio" name="res" value="fail"> 失敗</label></fieldset>
+<fieldset><legend>下一筆</legend><label><input type="radio" name="nxt" value="yes" checked> 有</label><label><input type="radio" name="nxt" value="no"> 沒有</label></fieldset>
+<button id="re">從頭來</button></div>
+<div class="ph" id="ph"></div></div>
+<script>
+const val=n=>document.querySelector("[name="+n+"]:checked").value;
+const TITLE="手機版加一個把整份動作紀錄匯出成試算表的按鈕，每一欄都能排序";
+const WHY={short:"<p>白話規格寫明控制台不存狀態，也不產出動作紀錄。匯出試算表超出範圍。</p>",long:"<p>白話規格寫明控制台不存狀態，也不產出動作紀錄。匯出試算表超出範圍。</p>".repeat(14),none:"<p>沒有寫理由</p>"};
+let view="list",st="idle",done="",note="",timer;
+function draw(){
+ let h="",body="",bar="";
+ if(view==="list"){h="待決定";body=`<button class="cd" data-a="open"><small>不處理</small><b>#9001 ${TITLE}</b><small>確認不做，關掉任務</small></button>`}
+ else{
+  h=`<small>不處理</small>#9001 ${TITLE}`;body=`<h2>判斷不做的理由</h2>${WHY[val("why")]}`;
+  const form=(st==="fail"?`<p class="err">送出失敗：預覽模擬的送出失敗</p>`:"")+`<textarea aria-label="送回分辨的理由" placeholder="送回分辨的理由（可不填）">${note.replace(/</g,"&lt;")}</textarea><div class="btns"><button data-a="close">關掉</button><button data-a="back">送回分辨</button></div>`;
+  if(st==="idle"||st==="fail")bar=form;
+  else if(st==="stay")bar=`<span class="done">✓ ${done}</span>`;
+  else{const mark=`<span class="done">✓ ${st==="sent"?"已送出":done}</span>`;
+   bar=val("nxt")==="yes"?`<div class="btns"><button class="p" data-a="next">決定下一筆</button><button class="x" data-a="stay">留在這裡</button></div><div class="info">${mark}<div class="nx"><b>#9002 審查按鈕搬進中欄之後，看過了要怎麼接下一筆</b><span>審查，還有 3 筆等你決定</span></div></div>`:`<div class="info">${mark}<span>都決定完了</span></div>`}
+ }
+ ph.innerHTML=`<div class="h">${h}</div><div class="t">${body}</div>`+(view==="list"?"":`<div class="bar">${bar}</div>`);
+ const ta=ph.querySelector("textarea");if(ta)ta.oninput=()=>note=ta.value;
+ ph.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>act(b.dataset.a));
+}
+function send(word){done=word;st="sent";draw();timer=setTimeout(()=>{if(val("res")==="fail")st="fail";else if(st==="sent")st="ok";draw()},1500)}
+function reset(){clearTimeout(timer);view="list";st="idle";note="";draw()}
+function act(a){if(a==="open"){view="page";draw()}else if(a==="close")send("已關掉");else if(a==="back")send("已送回分辨");else if(a==="stay"){st="stay";draw()}else reset()}
+re.onclick=reset;document.querySelectorAll("input[type=radio]").forEach(r=>r.onchange=draw);draw();
+</script></html>
