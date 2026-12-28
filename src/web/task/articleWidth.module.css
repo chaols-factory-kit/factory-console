@@ -1,0 +1,60 @@
+/* 任務頁中間欄的文章寬度。規則表見 specs/article-wide-blocks/design.md 第 6 節，樣子照 docs/design/article-wide-blocks/ 的「改後」。
+   只掛在任務頁的中間欄。文字限寬，需要寬度的內容照內容變寬，最多到整欄，全部靠左。 */
+.article {
+  /* 一行約 40 個字。用 px 不用 em：「驗證紀錄」裡的字是 15px，用 em 寬度會跟著縮。 */
+  --read: calc(40 * 17px);
+}
+
+/* 直接子元素：.text 與章節外框兩層都算。 */
+.article :where(:global(.text), [data-chapter]) > * {
+  max-width: var(--read);
+}
+
+/* 表格容器、pre、流程圖、「驗證紀錄」：最小 --read，照內容變寬。清單與引用裡的不是直接子元素，不受影響。 */
+.article :where(:global(.text), [data-chapter]) > :is(:global(.text-scroll), pre, :global(.mermaid-failed), :global(.article-media-diagram), [data-chapter="record"]) {
+  width: fit-content;
+  min-width: min(var(--read), 100%);
+  max-width: 100%;
+}
+
+.article :where(:global(.text), [data-chapter]) > :global(.text-scroll) > table {
+  width: auto;
+  min-width: min(var(--read), 100%);
+}
+
+.article :global(.text) :is(td, th) {
+  max-width: var(--read);
+}
+
+/* 「待確認」藍框：38px 是它的內距與框線，框裡的表格才有 --read 可用。 */
+.article :global(.text) > [data-chapter="ask"] {
+  width: fit-content;
+  min-width: min(calc(var(--read) + 38px), 100%);
+  max-width: 100%;
+}
+
+/* 有圖的段落放寬，同一段的文字照舊。 */
+.article :global(.text) p[data-has-media] {
+  max-width: 100%;
+}
+
+.article :global(.text) [data-read] {
+  display: block;
+  max-width: var(--read);
+}
+
+/* 只挑圖片：流程圖的寬寫死在元素上，限高會讓它變形。 */
+.article :global(.text) [data-media-frame] img {
+  width: auto;
+  max-height: 80vh;
+}
+
+/* ArticleVideo 把寬寫在元素上，要蓋過它。兩個變數也是它給的。 */
+.article :global(.text) video {
+  width: min(var(--video-width), calc(80vh * var(--video-ratio))) !important;
+}
+
+/* 目錄按鈕浮在右上角：後面的每一段都讓開，不只下一個。 */
+.article :global(.reading-toc-float) ~ * {
+  padding-right: 44px;
+}
