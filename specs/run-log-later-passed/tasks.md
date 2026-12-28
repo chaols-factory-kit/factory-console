@@ -2,16 +2,17 @@
 
 順序：1 → 2 → 3。3 另等 #3091（定位畫面要先建出來）。
 
-- [ ] 1. B1 判定與預覽資料
+- [x] 1. B1 判定與預覽資料
   - _Depends: none_
-- [ ] 1.1 `RunCall.passed_by` 與判定
+- [x] 1.1 `RunCall.passed_by` 與判定
   - `src/shared/run-record.ts` 的 `RunCall` 加選填的 `passed_by?: number`
   - 新增 `src/server/runs/later-pass.ts`，規則照 design 第 6 節 B1 的每一張表。時限的兩個數字寫成具名常數
   - `src/server/runs/run-record.ts` 的 `build()` 接上。不多讀檔。原始指令只拿來比對，不放進回傳
   - 可觀察完成狀態：`later-pass.test.ts` 斷言下面每一條。一、`seed-png.test.ts` 兩次沒過指到後來一模一樣過了的那一次。二、`routes.actions.test.ts` 被多帶 `--testTimeout 60000` 的那一次指到。三、`npm run seed:verify` 指到一模一樣的那一次。四、`seed.test.ts -t 文章寬度` 沒有 `passed_by`：後面只有跑到時限的 `npm test`、整批沒過的五個檔、放背景的 `npm test`。五、資料夾、全部測試、多個檔案要一次包含。六、管線、`;`、`||`、`&`、換行不算，引號裡的管線、`2>&1`、`&&` 照算。七、`-t` 與不認得的旗標不算，指令一模一樣才算。八、非指令、被擋、進行中、並行、花多久讀不到都不算。九、前 300 字相同、後面不同的兩個指令不互相算。`run-record.test.ts` 斷言很多動作的一輪仍只讀兩次檔
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 6.4, 6.5, 6.6_
   - _Boundary: B1 判定與預覽資料_
-- [ ] 1.2 預覽資料與情境
+- [x] 1.2 預覽資料與情境
+  - _偏離原計畫：design 寫 `#9940` 的形狀與時間照 `9722.json`。code 把走過 `fac-needs-spec` 的任務畫成主任務，任務頁沒有「實作」那一步，情境走不到。改成簡單任務的時間線（沒有 `fac-needs-spec`），`fac-in-pr` 移到 11:30，排在 11:20 那一輪之後_
   - 新增 `seed/issues/9940.json`、`seed/run-records/20261204-112000-fac-implement-9940.jsonl` 與 `.log`，`seed/run-logs/index.json` 加這一輪。15 個動作照 design 第 6 節的表，`t` 要有，路徑一律相對
   - 改 `.factory/contract.json` 的 `preview.scenarios`：加「執行紀錄：沒過、後來過了」，`from` 是 `specs/run-log-later-passed/`
   - `scripts/seed-verify.test.mjs` 的 `ADDED_RUNNING_LOG` 加 `9940`。漏了的話「沒有等 4 小時到一天的 waiting」那一條會紅

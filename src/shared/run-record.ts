@@ -21,6 +21,8 @@ export interface RunCall {
   // 開始時間（毫秒）與花多久。讀不到、或還在進行中的 duration_ms 是 null。
   started_at_ms: number | null;
   duration_ms: number | null;
+  // 沒過、後來過了才有：後來過了的那一次，是這份紀錄攤平後第幾個動作（從 0 起）。
+  passed_by?: number;
 }
 
 export interface RunStep {
