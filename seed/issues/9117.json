@@ -1,0 +1,16 @@
+{
+  "number": 9117,
+  "title": "範例：設計稿資料夾讀不到",
+  "body": "合成資料。設計稿預設打開：第一個資料夾讀取失敗。讀得到的那一種看 #9116。\n\n## 廠主附的設計稿\n\n- 在哪：`docs/design/seed-fail/folder/`\n",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-09-01T09:00:00Z",
+  "closed_at": "2026-09-01T10:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-09-01T10:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseDesignPaths } from "../../shared/design-paths.ts";
@@ -184,5 +185,66 @@ describe("#9113 的設計稿那一節", () => {
   it("舊寫法路徑後帶說明，只認路徑", () => {
     expect(paths).toContain("docs/design/seed-demo/inner/");
     expect(paths).not.toContain("README.md");
+  });
+});
+
+// design-preview-open 子任務 1（design 6.1）：#9116、#9117 與 open-demo/。
+describe("設計稿預設打開的初始資料", () => {
+  const seed = createSeedSource(SEED);
+  const issues = readSeedIssues(SEED);
+  const find = (n: number) => issues.find((i) => i.number === n);
+  const readText = async (path: string): Promise<string> => {
+    const r = await seed.readDesignFile!(path);
+    return r.kind === "found" ? Buffer.from(r.data).toString("utf8") : "";
+  };
+  const headings = (md: string) => md.split("\n").filter((l) => /^#{1,6} /.test(l));
+
+  it("#9116 已關，三個路徑照順序，內文至少三個標題", () => {
+    const issue = find(9116);
+    expect(issue?.state).toBe("closed");
+    expect(parseDesignPaths(issue?.body ?? "")).toEqual([
+      "docs/design/open-demo/",
+      "docs/design/seed-demo/",
+      "docs/design/open-demo/inner/long.md",
+    ]);
+    expect(headings(issue?.body ?? "").length).toBeGreaterThanOrEqual(3);
+  });
+  it("#9117 已關，第一個資料夾讀取失敗，內文寫一次 #9116", async () => {
+    const issue = find(9117);
+    expect(issue?.state).toBe("closed");
+    const paths = parseDesignPaths(issue?.body ?? "");
+    expect(paths[0]).toBe("docs/design/seed-fail/folder/");
+    expect(issue?.body.match(/#9116\b/g)).toHaveLength(1);
+    await expect(seed.listDesignDir!(paths[0]!)).rejects.toThrow();
+  });
+  it("open-demo/ 有 README.md、網頁、圖片與內層的長文件", async () => {
+    expect(await seed.listDesignDir!("docs/design/open-demo/")).toEqual({
+      kind: "found",
+      entries: [
+        { name: "inner", type: "dir" },
+        { name: "README.md", type: "file" },
+        { name: "mock.html", type: "file" },
+        { name: "shot.svg", type: "file" },
+      ],
+    });
+    expect(await seed.listDesignDir!("docs/design/open-demo/inner/")).toEqual({ kind: "found", entries: [{ name: "long.md", type: "file" }] });
+  });
+  it("README.md 有標題、行內程式碼、程式碼區塊、6 欄表格、引用", async () => {
+    const md = await readText("docs/design/open-demo/README.md");
+    expect(headings(md).length).toBeGreaterThanOrEqual(3);
+    expect(md).toMatch(/^```[\s\S]+?^```$/m);
+    expect(md.replace(/^```[\s\S]+?^```$/gm, "")).toMatch(/`[^`\n]+`/);
+    expect(md).toMatch(/^\|( *:?-+:? *\|){6}$/m);
+    expect(md).toMatch(/^> /m);
+  });
+  it("情境登記在 contract.json 的 preview.scenarios", () => {
+    const contract = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const found = contract.preview.scenarios.find((s) => s.name === "設計稿預設打開");
+    expect(found?.from).toBe("specs/design-preview-open/");
+    for (const url of ["#/task/9116/body", "#/m/task/9116", "#/task/9117/body", "#/task/9113/body"]) {
+      expect(found?.how).toContain(url);
+    }
   });
 });
