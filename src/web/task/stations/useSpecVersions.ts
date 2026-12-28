@@ -11,8 +11,9 @@ export type SpecVersionsState =
 
 // 讀到的歷史，一個任務一份。由 TaskPage 持有（跟 queueCache、detailCache 同一個做法），
 // 換任務整頁重掛就丟。切站再切回，規格站重掛，從這裡拿，不再打請求。
+// rev 是讀的當下 spec.json 的 sha。
 export interface SpecVersionsCache {
-  states: Map<string, SpecVersionsState>;
+  states: Map<string, { rev: string; state: SpecVersionsState }>;
   listeners: Set<() => void>;
 }
 
@@ -20,10 +21,11 @@ export function newSpecVersionsCache(): SpecVersionsCache {
   return { states: new Map(), listeners: new Set() };
 }
 
-// 只在廠主展開某一輪的文件步驟（enabled 為 true）時才讀。一份檔案一次，讀過就留著，不輪詢。
+// 只在廠主展開某一輪的文件步驟（enabled 為 true）時才讀。自己不輪詢：rev 沒變就用讀過的，
+// 變了才重讀一次，讀回來之前先留舊的。
 // 讀到一半換了別的檔案或卸載，那一次照樣讀完、存進快取；只是不再叫已卸載的畫面重畫。
 // 沒給 cache 時快取只活在這個元件裡。
-export function useSpecVersions(feature: string, file: string, enabled: boolean, cache?: SpecVersionsCache): SpecVersionsState {
+export function useSpecVersions(feature: string, file: string, enabled: boolean, cache?: SpecVersionsCache, rev = ""): SpecVersionsState {
   const key = `${feature}/${file}`;
   const own = useState<SpecVersionsCache>(newSpecVersionsCache)[0];
   const store = cache ?? own;
@@ -37,17 +39,25 @@ export function useSpecVersions(feature: string, file: string, enabled: boolean,
   }, [store]);
 
   useEffect(() => {
-    if (!enabled || store.states.has(key)) return;
-    const settle = (state: SpecVersionsState): void => {
-      store.states.set(key, state);
+    const held = store.states.get(key);
+    if (!enabled || held?.rev === rev) return;
+    const mine = { rev, state: held?.state ?? ({ phase: "loading" } as SpecVersionsState) };
+    const notify = (): void => {
       for (const l of store.listeners) l();
     };
-    settle({ phase: "loading" });
+    const settle = (state: SpecVersionsState): void => {
+      // 讀到一半版本又換了：舊的回應不蓋新的。
+      if (store.states.get(key) !== mine) return;
+      store.states.set(key, { rev, state });
+      notify();
+    };
+    store.states.set(key, mine);
+    notify();
     fetchSpecVersions(feature, file).then(
       (r) => settle(r.versions.length === 0 ? { phase: "unavailable", reason: r.reason ?? "沒有歷史版本" } : { phase: "loaded", versions: r.versions }),
       (e: unknown) => settle({ phase: "unavailable", reason: e instanceof Error ? e.message : String(e) }),
     );
-  }, [enabled, key, feature, file, store]);
+  }, [enabled, key, rev, feature, file, store]);
 
-  return store.states.get(key) ?? { phase: "idle" };
+  return store.states.get(key)?.state ?? { phase: "idle" };
 }

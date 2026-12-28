@@ -45,8 +45,9 @@ export function settleSpecDecision(feature: SpecFeature, ok: boolean): void {
   emit();
 }
 
-export function useSpecDecision(feature: SpecFeature): SpecDecision | null {
-  const get = (): SpecDecision | null => decisions.get(keyOf(feature)) ?? null;
+// feature 是 null：規格還沒讀到，沒有紀錄。
+export function useSpecDecision(feature: SpecFeature | null): SpecDecision | null {
+  const get = (): SpecDecision | null => (feature === null ? null : (decisions.get(keyOf(feature)) ?? null));
   return useSyncExternalStore(subscribe, get, get);
 }
 

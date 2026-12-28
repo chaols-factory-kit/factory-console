@@ -165,11 +165,12 @@ export function Spec({
   const children = relation !== undefined && relation.status === "ok" ? relation.children : [];
   const rows = useMemo(() => stationRows(task, share), [task, share]);
 
-  // 切輪靠 spec.json 的歷史：一份規格讀一次，快取。其他文件的歷史等廠主展開那一輪的文件才讀。
-  const history = useSpecVersions(feature?.name ?? "", "spec.json", feature !== null, versionsCache);
+  // 切輪靠 spec.json 的歷史：快取，spec.json 換版才重讀。其他文件的歷史等廠主展開那一輪的文件才讀。
+  const rev = feature?.spec_json.sha;
+  const history = useSpecVersions(feature?.name ?? "", "spec.json", feature !== null, versionsCache, rev);
   const [wanted, setWanted] = useState<string | null>(null);
   const docFile = tab === "screen" ? null : FILE_OF[tab];
-  const docHistory = useSpecVersions(feature?.name ?? "", docFile ?? "requirements.md", feature !== null && docFile !== null && wanted === docFile, versionsCache);
+  const docHistory = useSpecVersions(feature?.name ?? "", docFile ?? "requirements.md", feature !== null && docFile !== null && wanted === docFile, versionsCache, rev);
   const wantDoc = useCallback(() => setWanted(docFile), [docFile]);
 
   const specVersions: SpecVersionLike[] | null = useMemo(() => {

@@ -120,6 +120,66 @@ describe("useSpecVersions", () => {
     expect(latest).toEqual({ phase: "unavailable", reason: "斷線" });
   });
 
+  describe("版本換了就重讀（rev 是 spec.json 的 sha）", () => {
+    const body = (content: string) => ({ ok: true, status: 200, json: async () => ({ versions: [{ at: "2026-12-01T00:00:00Z", sha: content, content }] }) });
+    const content = (): string | null => (latest.phase === "loaded" ? (latest.versions[0]?.content ?? null) : null);
+    // 每一個請求停著，測試自己決定回哪一個。
+    let pending: ((content: string) => Promise<void>)[] = [];
+    const hold = (): void => {
+      pending = [];
+      reply = () =>
+        new Promise((r) =>
+          pending.push(async (c) => {
+            await act(async () => r(body(c)));
+          }),
+        );
+    };
+    async function mountRev() {
+      const cache = newSpecVersionsCache();
+      const P = ({ rev }: { rev: string }): ReactNode => {
+        latest = useSpecVersions("f", "spec.json", true, cache, rev);
+        return null;
+      };
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createTestRoot(host);
+      const render = async (rev: string): Promise<void> => {
+        await act(async () => root.render(<P rev={rev} />));
+      };
+      hold();
+      await render("s1");
+      return render;
+    }
+
+    it("讀回來之前先留舊的，讀回來換成新的", async () => {
+      const render = await mountRev();
+      await pending[0]!("第 1 版");
+      await render("s2");
+      expect(urls).toHaveLength(2);
+      expect(content()).toBe("第 1 版");
+      await pending[1]!("第 2 版");
+      expect(content()).toBe("第 2 版");
+    });
+
+    it("舊版本的請求晚回來：不蓋掉新的", async () => {
+      const render = await mountRev();
+      await render("s2");
+      expect(pending).toHaveLength(2);
+      await pending[1]!("第 2 版");
+      await pending[0]!("第 1 版");
+      expect(content()).toBe("第 2 版");
+    });
+
+    it("請求預算：版本沒變時重畫 10 次都不再讀，換一次只多讀 1 次", async () => {
+      const render = await mountRev();
+      await pending[0]!("第 1 版");
+      for (let i = 0; i < 10; i++) await render("s1");
+      expect(urls).toHaveLength(1);
+      for (let i = 0; i < 10; i++) await render("s2");
+      expect(urls).toHaveLength(2);
+    });
+  });
+
   it("卸載後晚到的回應丟掉", async () => {
     let release: () => void = () => {};
     reply = () => new Promise((r) => (release = () => r({ ok: true, status: 200, json: async () => okBody })));
