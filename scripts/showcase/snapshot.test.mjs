@@ -200,6 +200,42 @@ describe("takeSnapshot", () => {
     expect(isDenied("/api/pulls/7/evidence/abc1234/shots/a.png")).toBe(true);
   });
 
+  it("帳本的字不進快照：每週結論的帳本清單清空，不讀 /api/factory-log", async () => {
+    const word = "帳本裡的廠主原話";
+    const changes = {
+      kind: "changes",
+      label: "這兩週工廠改了什麼",
+      log: [{ date: "2026-12-10", title: word }],
+      commits: [{ sha: "abc1234", at: RECENT }],
+    };
+    const weekly = {
+      better: {
+        ok: true,
+        steps: [
+          { key: "enough", trace: { kind: "tasks", label: "做完的任務", rows: [{ task: 1, value: "本週做完" }] } },
+          { key: "changes", seen: [{ t: "兩週內帳本 " }, { t: "1 列", num: true }], trace: changes },
+        ],
+      },
+      focus: { ok: false },
+    };
+    const c = fakeConsole({ override: { "/api/usage/weekly": weekly } });
+    const out = join(tmp(), "out");
+    const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out, clock });
+    const text = readFileSync(join(out, "api", r.manifest.files["/api/usage/weekly"].file), "utf8");
+    expect(text).not.toContain(word);
+    const steps = JSON.parse(text).better.steps;
+    expect(steps[1].trace).toEqual({ ...changes, log: [] });
+    // 列數的句子與別的清單照舊。
+    expect(steps[1].seen).toEqual(weekly.better.steps[1].seen);
+    expect(steps[0]).toEqual(weekly.better.steps[0]);
+    // 304 沿用的是沒改過的原文，下一輪照樣清得掉。
+    const again = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, clock, cache: r.cache });
+    expect(JSON.stringify(again.files.get("/api/usage/weekly"))).not.toContain(word);
+    expect(c.calls.map((x) => x.path)).not.toContain("/api/factory-log");
+    expect(FIXED_PATHS).not.toContain("/api/factory-log");
+    expect(r.manifest.files["/api/factory-log"]).toBeUndefined();
+  });
+
   describe("設定", () => {
     const settings = {
       status: "ok",

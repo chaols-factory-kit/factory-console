@@ -2,9 +2,9 @@
 
 三筆子任務。「帳本讀取」先做，另外兩筆都等它，彼此不用等。
 
-- [ ] 1. 帳本讀取
+- [x] 1. 帳本讀取
   - _Depends: none_
-- [ ] 1.1 解析與整理帳本
+- [x] 1.1 解析與整理帳本
   - 新增 `src/shared/factory-log.ts` 的回應型別（design 6.1「型別」）
   - 改 `src/server/local/factory-log.ts`：讀「補記」與「帳」兩節、切欄認 `\|`、`readLogRows` 兩節都讀
   - 新增 `src/server/local/ledger-entries.ts` 與測試：四欄與十欄、併升級、排序、壞列、連結，照 design 6.1「整理規則」
@@ -12,14 +12,15 @@
   - 可觀察完成狀態：測試通過。跨兩節、「升級」欄相同的兩列併成一個有兩項的 `upgrade`；壞列的三種位置各照原文出現一次，旁邊的好列照常；四欄列的標題是「改了什麼」；`readLogRows` 兩節的列都回得來，只有四欄、訊號都有寫的帳本，結果跟改之前一樣
   - _Requirements: 2.1, 2.8, 3.3, 3.5, 4.6, 4.7, 5.1, 5.3_
   - _Boundary: 帳本讀取_
-- [ ] 1.2 清單路由、預覽的帳本與情境
+  - _偏離原計畫：design 6.1「連結」寫 `<repo>` 是控制台正在看的那一個；`owner/repo#N` 照做會開到別的任務（違反需求 3.5）。改成 `#N`、`PR #N` 用控制台那一個，`owner/repo#N` 用寫明的那一個_
+- [x] 1.2 清單路由、預覽的帳本與情境
   - 新增 `src/server/routes/factory-log.ts` 與測試；改 `src/server/app.ts`、`src/server/main.ts`
   - 新增 `seed/factory-log.md`，合成的，照 design 6.1「預覽的帳本」那幾項
   - 改 `.factory/contract.json` 的 `preview.scenarios`：登記 design 6.1 的三個情境
   - 可觀察完成狀態：測試通過。seed 模式的 `GET /api/factory-log` 回超過 40 筆（併完升級之後算，「看更早的」按得到兩次）；`?seed-factory-log=empty` 回空清單；`?seed-factory-log=missing` 回 `ok: false` 與「找不到 docs/factory-log.md」；其他讀取錯誤的回應不帶本機路徑；seed 模式不讀工廠的帳本
   - _Requirements: 2.11, 5.2, 6.6_
   - _Boundary: 帳本讀取_
-- [ ] 1.3 展示版快照拿掉帳本的字
+- [x] 1.3 展示版快照拿掉帳本的字
   - 改 `scripts/showcase/snapshot.mjs`：`/api/usage/weekly` 裡 `kind` 是 `changes` 的 `log` 清成空陣列；`/api/factory-log` 不加進 `FIXED_PATHS`
   - 改 `scripts/showcase/snapshot.test.mjs`
   - 可觀察完成狀態：測試通過。快照裡沒有帳本的字，也沒有 `/api/factory-log`
