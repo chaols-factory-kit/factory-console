@@ -1,0 +1,27 @@
+{
+  "number": 9914,
+  "title": "split-open 子任務 4：任務頁的下一筆那一條",
+  "body": "合成資料。task-split-order：#9910 的子任務，在跑，等的三筆都上線了。",
+  "state": "open",
+  "labels": [
+    "fac-ready",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-02T12:00:00Z",
+  "relations": {
+    "parent": 9910,
+    "blocked_by": [
+      9911,
+      9912,
+      9913
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-04T11:30:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

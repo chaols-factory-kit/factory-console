@@ -1,0 +1,31 @@
+{
+  "number": 9902,
+  "title": "範例：拆單停在等核准，順序只寫成一句話",
+  "body": "合成資料。task-split-order：拆任務那一道等核准，沒有 _Depends:。",
+  "state": "open",
+  "labels": [
+    "fac-needs-spec",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-03T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-03T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-03T09:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-03T09:05:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -17,6 +17,8 @@ import type {
 export const TREE_TTL_MS = 5 * 60 * 1000;
 // 規格工人在跑時，規格目錄樹的快取時間。
 export const SPEC_RUNNING_TTL_MS = 10_000;
+// 寫完規格之後這麼久，快取時間跟規格工人在跑時一樣短：GitHub 剛寫完可能還回舊的。
+export const AFTER_WRITE_MS = 60_000;
 
 // 分類快取層。只在記憶體，沒有 fs。
 // 不快取：任務清單、PR 清單、開著的任務與 PR、getDiff、listEvidence、getPull、readEvidence。
@@ -91,6 +93,9 @@ export function createCachedSource(
 
   // 規格工人剛跑完時標記：規格目錄樹下一次讀線上。
   let forcedTree = false;
+  // 控制台寫完規格就加一。讀的途中變了，那一次讀到的是寫之前的，不存進快取。
+  let treeGeneration = 0;
+  let writtenAt: number | undefined;
 
   // 手上的任務清單（只在記憶體）。fullAt：上一次完整讀的時間；sinceMark：下一次 since= 要用的時間。
   let taskList = new Map<number, IssueRef>();
@@ -208,9 +213,11 @@ export function createCachedSource(
     const justFinished = lastSpecRunning && !running;
     lastSpecRunning = running;
     if (justFinished) forcedTree = true;
-    const ttl = running ? SPEC_RUNNING_TTL_MS : TREE_TTL_MS;
+    const justWritten = writtenAt !== undefined && now() - writtenAt < AFTER_WRITE_MS;
+    const ttl = running || justWritten ? SPEC_RUNNING_TTL_MS : TREE_TTL_MS;
     if (tree && !forcedTree && now() - tree.at < ttl) return tree.value;
     const at = now();
+    const generation = treeGeneration;
     const value = await read();
     let added = false;
     for (const f of value) {
@@ -218,6 +225,7 @@ export function createCachedSource(
       blobs.set(f.sha, f.content);
     }
     if (added) markDirty();
+    if (generation !== treeGeneration) return value;
     tree = { at, value };
     forcedTree = false;
     return value;
@@ -391,6 +399,12 @@ export function createCachedSource(
           return specTree(() => inner.listSpecFilesLight!(new Map([...known, ...blobs])));
         }
       : undefined,
+
+    forgetSpecFiles() {
+      treeGeneration++;
+      tree = undefined;
+      writtenAt = now();
+    },
 
   };
   // 沒有 Light 的來源，不要多露出一個 undefined 的方法。

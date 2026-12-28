@@ -6,8 +6,8 @@
 
 預覽情境照 `.factory/contract.json` 的 `preview.scenarios`，不用新增。模擬參數寫在網址的 `#` 前面。
 
-- [ ] 1. 規格清單快取
-- [ ] 1.1 寫完規格就丟掉 server 的舊快取
+- [x] 1. 規格清單快取
+- [x] 1.1 寫完規格就丟掉 server 的舊快取
   - 先寫會失敗的測試。在現在的程式上紅不起來就停下來回報。
   - `ReadSource` 加選填的 `forgetSpecFiles`，`cached.ts` 實作它。行為照 `design.md` 第 6 節 B1 的表。
   - `approveGate` 在 `commitFile` 成功後呼叫它。
@@ -20,11 +20,12 @@
     - commit 成功而留言失敗時，快取不丟。
   - _Requirements: 1.3, 1.4, 3.1, 3.2, 5.2_
   - _Boundary: 規格清單快取_
+  - _偏離原計畫：`design.md` 沒列到，`cached.test.ts` 有一條 #2103 B 的測試斷言快取層除了 `ready` 不多任何方法。照設計加了 `forgetSpecFiles`，那一條的預期清單從空的改成只有它一個，比對仍是完全相等。_
 
 驗證：沒有可操作的畫面
 
-- [ ] 2. 規格決定的按鈕
-- [ ] 2.1 記住「這一版已經決定過」，任務頁的按鈕不回到可以按
+- [x] 2. 規格決定的按鈕
+- [x] 2.1 記住「這一版已經決定過」，任務頁的按鈕不回到可以按
   - 先寫會失敗的測試。在現在的程式上紅不起來就停下來回報。
   - 新增 `src/web/actions/decidedSpec.ts`，介面照 `design.md` 第 6 節 B2。
   - `SpecBar` 的按鈕樣子照 B2 那張表，不再用 `useSend` 的 `stateOf`。
@@ -38,7 +39,7 @@
     - 送出失敗，那一道不顯示成已核准或已退回。
   - _Requirements: 1.1, 1.2, 1.5, 2.1, 2.3, 2.4, 4.1, 4.2, 4.3, 5.1, 5.4_
   - _Boundary: 規格決定的按鈕_
-- [ ] 2.2 手機的規格頁與畫面方案的標註
+- [x] 2.2 手機的規格頁與畫面方案的標註
   - `SpecBar` 加選填的 `onStale`。文件被改過時呼叫它，沒給就呼叫 `onDone`。
   - `MobileSpec`：`onDone` 重讀規格、寫「成功」，不寫「文件被改過」。`onStale` 重讀規格、寫「文件被改過」。
   - `AnnotatePage`：送出前記下，結果回來再結算。
