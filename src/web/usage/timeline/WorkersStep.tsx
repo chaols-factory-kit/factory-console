@@ -15,6 +15,7 @@ const HALT_CLASS: Record<HaltReason, string> = {
   "github-app": "tl-halt-gray",
   "off-default-branch": "tl-halt-yellow",
   "network-down": "tl-halt-red",
+  "github-down": "tl-halt-red",
   "monitor-due": "tl-halt-gray",
   other: "tl-halt-gray",
 };

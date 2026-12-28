@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "c6756df",
-    "commit": "c6756df0c6bc5e6f5b9f0dee7df49d63aafb7ce8"
+    "version": "a5fe848",
+    "commit": "a5fe848600601f291a26e2fc97b6e2a88b398696"
   },
   "tier": "L3",
   "console": {
@@ -80,7 +80,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "c264fb1a08722b4e5864483d386507b0e61313e8b8b529ae9265838dd13a38d8"
+      "sha256": "f1062b6bce80eb6effd464238f9303b235f6176bf8633c00c0c5e8499ecba0ca"
     },
     ".factory/gates.json": {
       "mode": "file",
