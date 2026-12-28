@@ -16,7 +16,8 @@
   - 改 `.factory/contract.json` 的 `preview.scenarios`：加「執行紀錄：沒過、後來過了」，`from` 是 `specs/run-log-later-passed/`
   - `scripts/seed-verify.test.mjs` 的 `ADDED_RUNNING_LOG` 加 `9940`。漏了的話「沒有等 4 小時到一天的 waiting」那一條會紅
   - 可觀察完成狀態：`seed-run-log.test.ts` 斷言 #9940 有 15 個動作、2 個失敗而沒有 `passed_by`、4 個有 `passed_by`、有一個指到的那一次前面有 2 次、有一個後來過了的花超過 60 秒、有一個後來過了的那一步費用在 $0.06 以上。`npm test` 全綠，`npm run seed:verify` 通過
-  - _Requirements: 1.1, 1.2, 2.1, 2.4（前置：design 4.5 要的情境，供驗證站錄）_
+  - 驗證站證據：情境「執行紀錄：沒過、後來過了」，#9940 實作站展開動作。這一筆畫面樣子不變，只多了這筆預覽任務
+  - _Requirements: 1.1, 1.2, 2.1, 2.4_
   - _Boundary: B1 判定與預覽資料_
 
 - [ ] 2. B2 執行紀錄畫面
