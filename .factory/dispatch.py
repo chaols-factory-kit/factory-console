@@ -429,6 +429,12 @@ def die(msg):
     raise SystemExit(msg)
 
 
+class GitHubFailed(SystemExit):
+    """問 GitHub 失敗。有工人在跑時，接力接住它，這一次不排，下一次重排再試（腳手架 #357）。
+
+    是 SystemExit 的一種：沒有人接的話照舊印出原因退出，交給 cron。"""
+
+
 def print_table():
     print("標籤 → skill\n")
     for label, (skill, note) in DISPATCH.items():
@@ -450,7 +456,7 @@ def gh(args, cwd):
         ["gh", *args], cwd=cwd, capture_output=True, text=True
     )
     if done.returncode != 0:
-        die(f"gh {' '.join(args)} 失敗：\n{done.stderr.strip()}")
+        raise GitHubFailed(f"gh {' '.join(args)} 失敗：\n{done.stderr.strip()}")
     return json.loads(done.stdout or "[]")
 
 
@@ -513,6 +519,8 @@ HALT_REASONS = {
     "github-app": "設了 GitHub App 卻換不到權杖",
     "off-default-branch": "主 checkout 不在預設分支上",
     "network-down": "連不到模型的 API，等網路恢復",
+    # 排到一半問 GitHub 失敗（腳手架 #357）。這一次可能已經起了幾個工人，started 照實記。
+    "github-down": "問 GitHub 失敗，下一次重排再試",
 }
 
 # 每一次排任務，每一筆為什麼往下走或沒往下走（腳手架 #273）。整份覆寫，不進版本控制。
@@ -2902,8 +2910,15 @@ def drop_worktree(factory: Path, tree: Path):
     git(["worktree", "remove", str(tree)], factory, check=False)
 
 
+_REPO_NAME: dict = {}
+
+
 def repo_name(factory: Path) -> str:
-    return gh(["repo", "view", "--json", "nameWithOwner"], factory)["nameWithOwner"]
+    """問到一次就留著用。它不會變，每次重排都問只是多一個會斷的地方（腳手架 #357）。"""
+    key = str(factory)
+    if key not in _REPO_NAME:
+        _REPO_NAME[key] = gh(["repo", "view", "--json", "nameWithOwner"], factory)["nameWithOwner"]
+    return _REPO_NAME[key]
 
 
 def open_blockers(factory: Path, repo: str, number):
@@ -5601,7 +5616,15 @@ def main(argv):
             if action == "run" and only is None:
                 with WRITE_LOCK:
                     merge_spec_prs(factory, outcomes)
-            jobs = plan(factory)
+            try:
+                jobs = plan(factory)
+            except GitHubFailed as e:
+                if not running:
+                    raise
+                github_failed(factory, quota, len(running), 0, e, logging)
+                first = False
+                settle(running, results)
+                continue
             if only is not None:
                 jobs = [j for j in jobs if j[0] == only]
                 if not jobs and first:
@@ -5626,13 +5649,26 @@ def main(argv):
             halted = ("limit" in results or streak >= MAX_STARTS or draining
                       or (only is not None and not first))
             new = 0
+            failed = None
             if jobs and not halted:
-                new = one_round(factory, conf, action, jobs, state, outcomes, worker, ap, synced,
-                                pool=pool, running=running)
+                before = len(running)
+                try:
+                    new = one_round(factory, conf, action, jobs, state, outcomes, worker, ap, synced,
+                                    pool=pool, running=running)
+                except GitHubFailed as e:
+                    if not running:
+                        raise
+                    # 斷掉之前起的工人已經在 running 裡。running 只有 settle 會拿掉，相減就是這一次起的。
+                    failed, new = e, len(running) - before
                 starts += new
                 streak += new
                 if new == 0:
                     streak, streak_at = 0, time.monotonic()
+            if failed:
+                github_failed(factory, quota, len(running), new, failed, logging)
+                first = False
+                settle(running, results)
+                continue
             if logging:
                 why = ("max-starts" if streak >= MAX_STARTS else
                        "monitor-due" if draining else
@@ -5687,6 +5723,19 @@ def main(argv):
     if action != "run":
         print("\n這是 plan。要真的派工加 run。")
     return 0
+
+
+def github_failed(factory: Path, quota, running: int, started: int, error, logging: bool):
+    """排任務途中問 GitHub 失敗：說出原因、記一次停派，不結束接力（腳手架 #357）。
+
+    以前直接退出，而退出要等手上的工人全部結束：不補位、不上線，鎖還拿著，cron 也接不了手。
+    原因也要等到那時候才印。所以這裡馬上印出來。
+    「等位子」是上一次看到的，位子可能已經空了，不留著。"""
+    print(f"\nGitHub {error}\n       這一次不排了。手上的工人照跑，最晚 {REPLAN_SECONDS} 秒後再試", flush=True)
+    for number in [n for n, w in WAITING.items() if w["code"] == "slots-full"]:
+        WAITING.pop(number)
+    if logging:
+        log_round(factory, quota, running, started, "github-down")
 
 
 def settle(running, results):
@@ -6045,7 +6094,12 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             write_rerun_note(cwd, outcomes, number, remote_head(factory, number))
             write_widths_note(factory, cwd, conf, number)
         if skill in WAIT_FOR_BLOCKERS:
-            repo = repo or repo_name(factory)
+            try:
+                repo = repo or repo_name(factory)
+            except GitHubFailed:
+                # 還沒起工人、還沒記簽名。拿掉「在跑」，下一次重排照常再派。
+                mark_done(factory, key)
+                raise
             write_deps(factory, cwd, repo, number)
         last = outcomes.get(key) or {}
         if last.get("result") == "stopped" or last.get("answers") or skill in (last.get("answers_for") or []):
