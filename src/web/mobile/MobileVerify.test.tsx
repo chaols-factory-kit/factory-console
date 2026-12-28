@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { applyQueuedLocal } from "../actions/queuedLocal.ts";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { WithFeed } from "../feedback/WithFeed.tsx";
@@ -26,6 +27,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
@@ -185,6 +188,8 @@ describe("MobileVerify", () => {
 
   it("major 與沒分級：合併 PR 停用到讀完，讀完要勾我認帳，送出恰一次", async () => {
     for (const level of ["fac-sev-major", null]) {
+      // 每一輪是一次獨立的決定：上一輪的按鈕鎖不帶過來。
+      clearSentDecisions();
       const f = stubDiffFetch();
       const host = await mount(task(level, [pull(11)]));
       expect(button(host, "合併 PR")!.disabled, String(level)).toBe(true);

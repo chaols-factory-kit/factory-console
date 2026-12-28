@@ -9,6 +9,7 @@ import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { ApprovalBar } from "../specs/ApprovalBar.tsx";
 import { SpecBar } from "../task/stations/SpecBar.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MAX_CHARS } from "./format.ts";
 import { specDoc, specScope } from "./specDoc.ts";
@@ -33,6 +34,8 @@ beforeEach(() => {
   resetStoreForTest();
 });
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();

@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { Providers } from "../Providers.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { MobileStepBack } from "./MobileStepBack.tsx";
@@ -23,6 +24,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
@@ -149,6 +152,8 @@ describe("MobileStepBack", () => {
 
   it("審查站：確認字句寫退回 fac-ready，送出的 to 是 fac-ready", async () => {
     for (const label of ["fac-review-clean", "fac-review-flagged"]) {
+      // 每一輪是一次獨立的決定：上一輪的按鈕鎖不帶過來。
+      clearSentDecisions();
       const f = stubFetch();
       const host = await mount(task({ status_labels: [label] }));
       host.querySelector("details")!.open = true;
