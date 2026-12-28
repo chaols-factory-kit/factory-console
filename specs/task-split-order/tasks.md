@@ -45,20 +45,20 @@
   - _Requirements: 2.1, 2.9, 2.10, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 7.1, 7.2, 7.3, 7.4_
   - _Boundary: 子任務分批圖_
 
-- [ ] 3. 拆單全文
-- [ ] 3.1 全文畫法
+- [x] 3. 拆單全文
+- [x] 3.1 全文畫法
   - 新增 `TasksDoc.tsx` 與 `remarkTasksDoc.ts`，`Text.tsx` 加 `tasksDoc` 選項。對照表照 `design.md` 的 B3
   - 只改語法樹，不改原文字串
   - 可觀察完成狀態：測試用一份沒有勾選的 `tasks.md`，縮排與不縮排各一份：第一項前與最後一項後的內容都在，沒有任何一段要點開，沒有勾選方塊與「做完了」的勾，沒有最上面的大標題，「1.」是二級標題、「1.1」是三級標題，行號沒跑掉；`_Depends: 1, 2_` 顯示「要等：1、2」，`none` 顯示「要等：無」
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 3.5, 3.6_
   - _Boundary: 拆單全文_
-- [ ] 3.2 目錄與標註
+- [x] 3.2 目錄與標註
   - `titles.ts` 加 `tocOfTasks`，`ReadingToc.tsx` 的 `TOC_STEPS` 加 `spec-tasks`
   - `AnnotatableText.tsx` 傳下 `tasksDoc`，`locate.ts` 把項目行當標題看
   - 可觀察完成狀態：測試顯示目錄列得出 1、1.1 的標題，少於三個不畫；選標題與內文各標註一次，`quote` 是原文那一行，位置寫得出項目，例如「拆單 › 1.2 補初始資料」
   - _Requirements: 1.7, 1.8_
   - _Boundary: 拆單全文_
-- [ ] 3.3 電腦與手機換用全文
+- [x] 3.3 電腦與手機換用全文
   - `SpecDocs.tsx`、`Spec.tsx`、`MobileSpec.tsx` 換用 `TasksDoc`。舊的輪次 `annotate` 是 `false`。更新日誌照舊用 `TasksList`
   - 手機核准頁拆單的「目錄」用 `tocOfTasks`
   - 原本每一列的「#N 開著」拿掉

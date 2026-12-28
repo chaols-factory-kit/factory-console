@@ -344,7 +344,7 @@ describe("規格站", () => {
     expect(host.textContent).not.toContain("決定過的");
   });
 
-  it("拆單分頁：每一列對上子任務與狀態，沒對上的只有列，沒有子任務不報錯", async () => {
+  it("拆單分頁：全文，不寫子任務開著或關掉", async () => {
     const f = feature();
     f.spec_json.content = JSON.stringify({
       approvals: {
@@ -359,15 +359,10 @@ describe("規格站", () => {
     const rel = { status: "ok", parent: null, children: [21, 22], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] } as never;
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f }, tasks: [atBox("規格關卡"), ...kids], relation: rel } as never, "spec");
     await expandAll(host);
-    const rows = [...host.querySelectorAll('[data-block="spec-children"] .task-row')];
-    expect(rows).toHaveLength(3);
-    expect(rows[0]!.textContent).toContain("#21");
-    expect(rows[0]!.textContent).toContain("開著");
-    expect(rows[1]!.textContent).toContain("已關掉");
-    expect(rows[2]!.querySelector("[data-child]")).toBeNull();
-    const none = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: f } }, "spec");
-    await expandAll(none);
-    expect(none.querySelectorAll(".task-row").length).toBeGreaterThan(0);
+    const doc = host.querySelector('[data-block="spec-docs"] [data-doc="tasks"]')!;
+    expect([...doc.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["1. 甲", "2. 乙", "3. 丙"]);
+    expect(doc.textContent).toContain("細項");
+    for (const gone of ["#21", "開著", "已關掉"]) expect(doc.textContent).not.toContain(gone);
   });
 
   it("畫面：有 ui/*.html 才列在左欄，沒有的寫跳過", async () => {
