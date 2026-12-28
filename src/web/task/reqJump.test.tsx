@@ -8,11 +8,16 @@ import { createApp } from "../../server/app.ts";
 import { loadDispatchTable } from "../../server/line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../../server/local/dispatch-state.ts";
 import { createSeedSource } from "../../server/source/seed.ts";
+import { toAnnotation } from "../article-annotate/locate.ts";
+import { specDoc, specScope } from "../article-annotate/specDoc.ts";
+import { draftKey, resetStoreForTest, writeDraft } from "../article-annotate/store.ts";
 import { ReqJumpContext, type ReqJumpState } from "../docs/reqJump.ts";
 import { TasksDoc } from "../docs/TasksDoc.tsx";
 import { withSpecLoad } from "../load/specLoadStub.ts";
 import { MobileSpec } from "../mobile/MobileSpec.tsx";
 import { Providers } from "../Providers.tsx";
+import { TaskDrawerProvider, useTaskDrawer } from "../taskDrawer/TaskDrawerContext.tsx";
+import { TaskLinkDrawer } from "../taskDrawer/TaskLinkDrawer.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { TaskPage } from "./TaskPage.tsx";
@@ -241,6 +246,63 @@ describe("「對應需求」那一行", () => {
   });
 });
 
+describe("「對應需求」那一行有標註", () => {
+  const proto = Range.prototype as unknown as { getClientRects?: () => unknown[] };
+  const NOTE = "這一行的標註";
+
+  beforeEach(() => {
+    localStorage.clear();
+    resetStoreForTest();
+    // jsdom 不排版：標註的黃底固定在左上角 100×20。
+    proto.getClientRects = () => [{ left: 0, top: 0, right: 100, bottom: 20, width: 100, height: 20 }];
+    const f = feature();
+    const d = specDoc(f, "tasks");
+    writeDraft(draftKey(specScope(f), d), [toAnnotation(TASKS, { lines: [5, 5], selected: null }, d, NOTE)]);
+  });
+  afterEach(() => {
+    delete proto.getClientRects;
+    localStorage.clear();
+    resetStoreForTest();
+  });
+
+  const tap = async (a: Element, clientX: number): Promise<MouseEvent> => {
+    a.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX, clientY: 10 }));
+    return click(a, { detail: 1, clientX, clientY: 10 });
+  };
+  const card = (): Element | null => document.querySelector("[data-annotate-card]");
+
+  it.each([
+    ["電腦", false],
+    ["手機", true],
+  ])("%s：點黃底打開標註卡片，不跳走", async (_name, mobile) => {
+    const jump = jumpStub();
+    const h = await render(doc(jump, { mobile }));
+    const e = await tap(links(h)[0]!, 50);
+    expect(card()?.textContent).toContain(NOTE);
+    expect(jump.open).not.toHaveBeenCalled();
+    // 連網址也不換
+    expect(e.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    ["電腦", false],
+    ["手機", true],
+  ])("%s：點那一行沒有標註的地方照樣跳", async (_name, mobile) => {
+    const jump = jumpStub();
+    const h = await render(doc(jump, { mobile }));
+    await tap(links(h)[0]!, 500);
+    expect(jump.open).toHaveBeenCalledTimes(1);
+    expect(card()).toBeNull();
+  });
+
+  it("有修飾鍵的點擊，點在黃底上也放行", async () => {
+    const jump = jumpStub();
+    const h = await render(doc(jump));
+    const e = await click(links(h)[0]!, { ctrlKey: true, clientX: 50, clientY: 10 });
+    expect(e.defaultPrevented).toBe(false);
+  });
+});
+
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const app = createApp({
   port: 4870,
@@ -426,6 +488,86 @@ describe("任務頁：跳到需求再回來", () => {
     expect(window.location.hash).toContain("/spec/requirements");
     expect(bar(h)).toBeNull();
     expect(hits(h)).toEqual([]);
+  });
+});
+
+describe("手機的任務抽屜", () => {
+  let realMatchMedia: typeof window.matchMedia;
+  beforeEach(() => {
+    realMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    globalThis.ResizeObserver ??= class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+  });
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+    window.history.replaceState(null, "");
+  });
+
+  function Opener({ n }: { n: number }): ReactNode {
+    const drawer = useTaskDrawer();
+    return (
+      <button type="button" onClick={() => drawer?.open(n)}>
+        開抽屜
+      </button>
+    );
+  }
+
+  const drawerEl = (): HTMLElement | null => document.querySelector<HTMLElement>('[role="dialog"][aria-label^="任務 #"]');
+
+  it.each([
+    ["按叉叉", async () => void (await click(drawerEl()!.querySelector('[aria-label="關閉"]')!))],
+    [
+      "按 Esc",
+      async () => {
+        await act(async () => {
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        });
+        await settle();
+      },
+    ],
+  ])("點過「對應需求」再%s：瀏覽紀錄回到打開抽屜之前那一筆", async (_name, close) => {
+    const task = gateTask();
+    const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) => {
+        const path = String(url).split("?")[0];
+        if (path === "/api/specs") return json({ specs: [{ name: "demo", issue: task.number }] });
+        if (path === "/api/specs/demo") return json(feature(task.number));
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    window.history.replaceState({ before: true }, "", "#/");
+    const h = await render(
+      <Providers>
+        <TaskDrawerProvider repo="seed-owner/example">
+          <Opener n={task.number} />
+          <TaskLinkDrawer tasks={[task]} relations={{ phase: "loading" }} now="2026-01-01T00:00:00Z" repo="seed-owner/example" pollAt={null} seedQuery="" settled />
+        </TaskDrawerProvider>
+      </Providers>,
+    );
+    await click(button(h, "開抽屜"));
+    await click(drawerEl()!.querySelector('[role="tablist"][aria-label="任務的站"] [data-step="spec-tasks"]')!);
+    await click(links(drawerEl()!)[0]!);
+    expect(bar(drawerEl()!)).not.toBeNull();
+    expect(window.history.state).toEqual({ before: true, overlay: 2 });
+    await close();
+    await settle();
+    expect(drawerEl()).toBeNull();
+    expect(window.history.state).toEqual({ before: true });
   });
 });
 
