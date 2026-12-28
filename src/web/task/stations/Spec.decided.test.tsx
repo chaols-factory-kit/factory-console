@@ -30,15 +30,19 @@ type Version = { at: string; sha: string; content: string };
 let versionsOf: Record<string, Version[]> = {};
 let current: SpecFeature;
 let urls: string[] = [];
+// 非 null：歷史版本的請求失敗，這是原因。
+let versionsError: string | null = null;
 
 beforeEach(() => {
   urls = [];
   versionsOf = {};
+  versionsError = null;
   const json = (b: unknown, status = 200): Promise<Response> => Promise.resolve(new Response(JSON.stringify(b), { status }));
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return json({ ok: true });
     urls.push(url);
     const m = /\/versions\/([^/]+)$/.exec(url);
+    if (m !== null && versionsError !== null) return Promise.reject(new Error(versionsError));
     if (m !== null) return json({ versions: versionsOf[m[1] as string] ?? [] });
     if (url.startsWith("/api/specs/")) return json(current);
     return json({ specs: [{ name: "demo", issue: 7 }] });
@@ -201,5 +205,59 @@ describe("規格站接上任務頁的讀取", () => {
     await openStep(host, 1, "決定");
     expect(decision(host, "approved")).not.toBeNull();
     expect(button(host, "核准")).toBeUndefined();
+  });
+
+  it("核准之後重讀歷史失敗：前幾輪與退回原因還在，寫出讀不到的原因", async () => {
+    current = feature(AGAIN, "第二版全文");
+    versionsOf = { "spec.json": [V1, RETURNED, AGAIN] };
+    const cache = newSpecVersionsCache();
+    function Page(): ReactNode {
+      const spec = useSpec(task, "t0", "");
+      return <Spec doc="requirements" task={task} tasks={[]} spec={spec} relation={undefined} waiting onSpecDone={() => {}} versionsCache={cache} />;
+    }
+    const { host } = await mount(() => <Page />);
+    expect(rounds(host)).toHaveLength(2);
+    current = feature(version("2026-12-04T10:00:00Z", [true, true]), "第二版全文");
+    versionsError = "斷線";
+    await click(button(host, "核准")!);
+    expect(host.textContent).toContain("讀不到規格的歷史版本：斷線");
+    expect(rounds(host)).toHaveLength(2);
+    await openStep(host, 1, "決定");
+    expect(decision(host, "returned")?.textContent).toContain("範圍太大，先砍一半");
+  });
+
+  it("核准需求後下一道寫好：設計全文與可以按的「核准」「退回」一起出現", async () => {
+    current = feature(V1, "需求全文");
+    versionsOf = { "spec.json": [V1] };
+    const cache = newSpecVersionsCache();
+    let stamp = "t0";
+    function Page(): ReactNode {
+      const spec = useSpec(task, stamp, "");
+      return <Spec task={task} tasks={[]} spec={spec} relation={undefined} waiting onSpecDone={() => {}} versionsCache={cache} />;
+    }
+    const { host, render } = await mount(() => <Page />);
+    current = feature(APPROVED, "需求全文");
+    versionsOf = { "spec.json": [V1, APPROVED] };
+    await click(button(host, "核准")!);
+    const written: Version = {
+      at: "2026-12-01T13:00:00Z",
+      sha: "design-written",
+      content: JSON.stringify({
+        updated_at: "2026-12-01T13:00:00Z",
+        approvals: {
+          requirements: { generated: true, approved: true },
+          design: { generated: true, approved: false },
+          tasks: { generated: false, approved: false },
+        },
+      }),
+    };
+    current = { ...feature(written, "需求全文"), files: { ...current.files, "design.md": { content: "設計全文", sha: "d1" } } };
+    versionsOf = { "spec.json": [V1, APPROVED, written] };
+    stamp = "t1";
+    await render();
+    await act(async () => {});
+    expect(host.textContent).toContain("設計全文");
+    expect(button(host, "核准")?.disabled).toBe(false);
+    expect(button(host, "退回")?.disabled).toBe(false);
   });
 });
