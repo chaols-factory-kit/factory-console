@@ -149,6 +149,44 @@ describe("createConditionalOctokit", () => {
     expect(r.data).toBe("a");
   });
 
+  const json = { "content-type": "application/json; charset=utf-8" };
+
+  it("JSON 回應的 data 是字串（解析失敗）：丟「GitHub 的回應不完整」，不存，下一次不帶條件", async () => {
+    const { inner, calls } = fake((_c, n) =>
+      n === 1 ? { data: '[{"number":1', headers: { ...json, etag: '"bad"' } } : { data: [1], headers: { ...json, etag: '"v1"' } },
+    );
+    const o = createConditionalOctokit(inner);
+    await expect(o.request(GET)).rejects.toThrow("GitHub 的回應不完整");
+    const r = await o.request(GET);
+    expect(inm(calls[1])).toBeUndefined();
+    expect(r.data).toEqual([1]);
+  });
+
+  it("壞的回應不蓋掉先前存的那一份，丟出的錯帶著回應標頭", async () => {
+    const { inner, calls } = fake((_c, n) => {
+      if (n === 1) return { data: ["good"], headers: { ...json, etag: '"v1"' } };
+      if (n === 2) return { data: "", headers: { ...json, etag: '"bad"', "x-ratelimit-remaining": "9" } };
+      throw notModified();
+    });
+    const o = createConditionalOctokit(inner);
+    await o.request(GET);
+    await expect(o.request(GET)).rejects.toMatchObject({ response: { headers: { "x-ratelimit-remaining": "9" } } });
+    const r = await o.request(GET);
+    expect(inm(calls[2])).toBe('"v1"');
+    expect(r.data).toEqual(["good"]);
+  });
+
+  it.each(["text/plain; charset=utf-8", "application/vnd.github.diff; charset=utf-8"])(
+    "本來就是文字的回應照舊交出去、照舊存（%s）",
+    async (type) => {
+      const { inner, calls } = fake(() => ({ data: "diff --git", headers: { "content-type": type, etag: '"t"' } }));
+      const o = createConditionalOctokit(inner);
+      expect((await o.request(GET)).data).toBe("diff --git");
+      await o.request(GET);
+      expect(inm(calls[1])).toBe('"t"');
+    },
+  );
+
   it("(h) 非 GET 原樣轉給 inner，不加條件也不合併", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

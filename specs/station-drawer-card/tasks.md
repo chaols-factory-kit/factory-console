@@ -45,28 +45,30 @@
   - _Boundary: 抽屜情境的初始資料_
   - _偏離原計畫：design 的檔案清單沒有三個變化檔。`clear.json` 要把新的待決定 4 筆（#9880、#9883、#9885、#9887）也換掉；`move-three.json` 的 #251 與 `hold-fast.json` 的 #321、#322 加 `fac-sev-notice`，不然帶等級的新卡佔掉規格框前 3 位，這兩個情境搬進來的卡看不到。既有測試裡寫死的清單（規格名稱、等廠主編號、各種「缺一種」要拿掉的編號）照慣例補上新編號_
 
-- [ ] 2. 兩張卡同一份資料
-- [ ] 2.1 關聯帶出抽屜要的兩件事
+- [x] 2. 兩張卡同一份資料
+- [x] 2.1 關聯帶出抽屜要的兩件事
   - `src/shared/waiting-on.ts`：`BlockView` 的 `children` 加 `all`，是全部還開著的子任務。`open` 與 `more` 照舊
   - 匯出 `readRelations(task, relations)`，回 `ok`、`failed`、`pending`，判法用現有那一套
   - `src/shared/waiting-on.test.ts` 照新欄位改
   - 可觀察完成狀態：測試裡，四筆開著子任務的主任務，`open` 三筆、`more` 是 1、`all` 四筆；關聯讀不到與還沒讀到的任務，`readRelations` 分別回 `failed` 與 `pending`
   - _Requirements: 3.9, 3.10, 4.3_
   - _Boundary: 兩張卡同一份資料_
-- [ ] 2.2 卡片資料 `cardFacts`
+  - _偏離原計畫：design 寫 `all` 是必填。`MapCard.test.tsx` 與 `stations.test.tsx` 手寫舊的 `children` 值，2.3 要求前者一個字不改，必填的話型別檢查不過。型別寫成 `all?`，`waitingOn` 一定填_
+- [x] 2.2 卡片資料 `cardFacts`
   - 新增 `src/web/map/cardFacts.ts`，型別與欄位照 `design.md` 的「卡片資料」。純函式，不讀時鐘、不發請求
   - 固定的字只寫在這個檔。「來源不明」給抽屜的是「不明」，規格那一行寫 `spec_stage` 原字
   - 新增 `src/web/map/cardFacts.test.ts`
   - 可觀察完成狀態：`cardFacts.test.ts` 通過，蓋到 `design.md` 欄位表的每一列，含關聯讀不到、主任務不在清單、超過三筆子任務
   - _Requirements: 3.3, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 4.6, 4.7, 4.8, 5.3_
   - _Boundary: 兩張卡同一份資料_
-- [ ] 2.3 產線圖的卡改從卡片資料取內容
+- [x] 2.3 產線圖的卡改從卡片資料取內容
   - `src/web/map/MapCard.tsx`：內容改從 `cardFacts` 拿，資訊元素掛 `data-fact`。版面與字不改
   - `src/web/state/useHandlingCtx.ts` 新增 `useAutoNumbers(tasks, relations)`，`src/web/map/PipelineMap.tsx` 改用它
   - 可觀察完成狀態：`MapCard.test.tsx`、`blocked.test.tsx`、`waiting-line.test.tsx` 一個字不改就通過
   - _Requirements: 5.3, 5.4_
   - _Boundary: 兩張卡同一份資料_
-- [ ] 2.4 抽屜的卡與順序
+  - _偏離原計畫：design 的檔案清單沒有這幾處。狀態圖示、「自動」、「確認是否在合併中」與「of #N」的元件各加一個 `fact` 參數掛 `data-fact`（`MapCard.test.tsx` 要狀態圖示維持直接子元素，不能多包一層）。`classify.ts` 的「關聯讀取失敗」那一句改從 `cardFacts.ts` 拿。`MapCard.queue.test.tsx` 一條比對「合併中」原始碼的式子補上 `data-fact`_
+- [x] 2.4 抽屜的卡與順序
   - `src/web/map/StationDrawer.tsx`：`StationCard` 照 `design.md`「抽屜的卡」與原稿重做
   - 第一行左邊是編號、等級的文字標籤、「自動」。右邊照 `design.md` 那張表的三種情況。待決定算不出等多久，寫「不知道等多久」
   - 完整標題換行不截斷。「合併中」「確認是否在合併中」照舊在標題下面。不寫「of #N」，子任務照舊拿掉標題開頭的「英文代號 子任務 K：」
@@ -79,20 +81,20 @@
   - 可觀察完成狀態：`StationDrawer.test.tsx` 蓋到每一種第一行與說明；同一組任務，抽屜的順序等於 `orderInBox`；沒有說明的卡沒有 `div.sc-notes`；現有的「請求預算」換成帶說明的任務後仍通過
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 3.1, 3.2, 3.3, 3.4, 3.11, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 6.1, 7.1, 7.4, 7.5, 7.6_
   - _Boundary: 兩張卡同一份資料_
-- [ ] 2.5 抽屜卡片的樣式
+- [x] 2.5 抽屜卡片的樣式
   - `src/web/styles.css`：改現有的 `.station-card` 規則，不另寫第二份。外框的四條規則照 `design.md` 的順序，`bar-unrated` 排在 `holding` 後面
   - 說明區照原稿：分隔線 1px、欄位名欄寬 68px、字 12px、右欄 `minmax(0, 1fr)`。第一行與擋住者可以換行
   - 顏色全部用現有變數。聚焦框畫在整張卡
   - 可觀察完成狀態：讀 `styles.css` 的測試比對得到上面的規則與順序；`npm run check:css-dup` 通過
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.2, 7.3_
   - _Boundary: 兩張卡同一份資料_
-- [ ] 2.6 守著「不少於產線圖」
+- [x] 2.6 守著「不少於產線圖」
   - 新增 `src/web/map/cardParity.test.tsx`，三道照 `design.md`「守著的三道」：型別、畫出來的內容、掃 `MapCard.tsx` 原始碼
   - 「標出家族」的按鈕與父、子、兄的標記除外
   - 可觀察完成狀態：`cardParity.test.tsx` 通過；測試裡有反例，證明產線圖卡多一段沒有 `data-fact` 的字時，比對會判失敗
   - _Requirements: 5.1, 5.2_
   - _Boundary: 兩張卡同一份資料_
-- [ ] 2.7 手機、上一頁、舊測試與名詞表
+- [x] 2.7 手機、上一頁、舊測試與名詞表
   - `src/web/mobile/MobileLineDrawer.test.tsx`：手機抽屜用同一張卡；卡上別的任務編號去手機任務頁；按上一頁回到同一站、同一個捲動位置
   - `src/web/home-subtask.test.tsx` 改成抽屜不寫「of #N」。`src/web/ship-screens.test.tsx` 改成上線沒成功寫在「原因」
   - `CONTEXT.md` 的「子任務的 of #N」加一句：抽屜不寫 `of #N`，改寫成「主任務」那一行

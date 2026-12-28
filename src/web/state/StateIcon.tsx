@@ -44,22 +44,25 @@ export function StateIcon({
   large = false,
   compact = false,
   text,
+  fact,
 }: {
   state: StateKind;
   large?: boolean;
   compact?: boolean;
   text?: string | null | undefined;
+  // 任務卡的 data-fact（map/cardFacts.ts 的種類）。
+  fact?: string | undefined;
 }): ReactNode {
   const word = text ?? LOOK[state].text;
   if (compact) {
     return (
-      <span className={`state-icon ${state}`} role="img" aria-label={word} title={word}>
+      <span className={`state-icon ${state}`} role="img" aria-label={word} title={word} data-fact={fact}>
         <Glyph state={state} />
       </span>
     );
   }
   return (
-    <span className={`state-icon ${state}${large ? " large" : ""}`}>
+    <span className={`state-icon ${state}${large ? " large" : ""}`} data-fact={fact}>
       <Glyph state={state} />
       <span className="state-text">{word}</span>
     </span>
