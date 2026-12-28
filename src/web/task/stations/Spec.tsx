@@ -1,19 +1,19 @@
-import { List, Text as MText } from "@mantine/core";
+import { Text as MText } from "@mantine/core";
 import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { SpecFeature, Task } from "../../../shared/model.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import type { SpecState } from "../../detail/Now.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning } from "../../icons/index.ts";
-import { Done } from "../../icons/index.ts";
 import type { RunShare } from "../run/RunRail.tsx";
 import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
+import { TasksDoc } from "../../docs/TasksDoc.tsx";
+import { useIsMobile } from "../../useIsMobile.ts";
 import type { RelationView } from "../../relations/useRelations.ts";
 import { Busy } from "../../ready/ColumnBusy.tsx";
 import { Skel } from "../../skeleton/Skel.tsx";
 import { approvableGate, gateStates, type Gate } from "../../specs/ApprovalBar.tsx";
 import { AnnotateEntry } from "../../specs/annotate/AnnotatePage.tsx";
-import { Text } from "../../Text.tsx";
 import type { PlansResponse } from "../../../shared/annotate.ts";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { SpecBar } from "./SpecBar.tsx";
@@ -23,7 +23,6 @@ import { WaitBody } from "./WaitBody.tsx";
 import { waitLine } from "./waitLine.ts";
 import { WaitViewContext } from "./WaitViewContext.ts";
 import { specSteps, type SpecDoc, type SpecStep, type SpecVersionLike } from "./specSteps.ts";
-import { childOfRow, taskRows } from "./taskRows.ts";
 import { useSpecVersions, type SpecVersionsCache, type SpecVersionsState } from "./useSpecVersions.ts";
 import { decisionKey } from "../decisionKey.ts";
 import { StepperSkel } from "../stepper/StepperSkel.tsx";
@@ -50,35 +49,6 @@ function OldVersionSkel(): ReactNode {
         <Skel w="100%" h="6em" />
       </div>
     </Busy>
-  );
-}
-
-function TasksView({ feature, children, tasks }: { feature: SpecFeature; children: number[]; tasks: Task[] }): ReactNode {
-  const rows = taskRows(feature.files["tasks.md"]?.content ?? "");
-  const kids = children.flatMap((n) => tasks.find((t) => t.number === n) ?? []);
-  return (
-    <List listStyleType="none" data-block="spec-children" aria-label="子任務與進度">
-      {rows.map((r) => {
-        const kid = childOfRow(r, kids);
-        return (
-          <List.Item key={r.n} className="task-row" data-row={r.n}>
-            {r.done ? <Icon of={Done} size={14} label="做完了" /> : null}
-            <MText span fw={600}>{`${r.n}. ${r.title}`}</MText>
-            {kid === undefined ? null : (
-              <MText span className="task-row-child" data-child={kid.number}>
-                {`　#${kid.number}　${kid.state === "closed" ? "已關掉" : "開著"}${kid.line?.current ? `　${kid.line.current}` : ""}`}
-              </MText>
-            )}
-            {r.lines.length === 0 ? null : (
-              <details>
-                <summary>內容</summary>
-                <Text spec>{r.lines.join("\n")}</Text>
-              </details>
-            )}
-          </List.Item>
-        );
-      })}
-    </List>
   );
 }
 
@@ -131,9 +101,7 @@ const RETURN_HEAD = (gate: Gate): string => `## 廠主：退回 ${gate}`;
 // 規格站：左欄點哪一份，中欄就是那一份自己的 stepper。核准與退回在「決定」那一步，沒有決定在等的時候放在底部。
 export function Spec({
   task,
-  tasks,
   spec,
-  relation,
   waiting,
   onSpecDone,
   doc = null,
@@ -162,7 +130,7 @@ export function Spec({
   const waitView = useContext(WaitViewContext);
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const tab: DocTab = doc ?? (feature === null ? "requirements" : defaultTab(feature));
-  const children = relation !== undefined && relation.status === "ok" ? relation.children : [];
+  const mobile = useIsMobile();
   const rows = useMemo(() => stationRows(task, share), [task, share]);
 
   // 切輪靠 spec.json 的歷史：一份規格讀一次，快取。其他文件的歷史等廠主展開那一輪的文件才讀。
@@ -244,7 +212,7 @@ export function Spec({
           tabs={false}
           annotate={waiting}
           tab={tab}
-          tasksView={<TasksView feature={feature} children={children} tasks={tasks} />}
+          tasksView={<TasksDoc feature={feature} annotate={waiting} mobile={mobile} />}
         />
       );
     }
@@ -339,5 +307,6 @@ function OldVersion({ feature, tab, state, at }: { feature: SpecFeature; tab: Do
   if (v === null) return <p data-part="log-note" role="status">讀不到這一版</p>;
   const file = FILE_OF[tab];
   const old: SpecFeature = { ...feature, files: { ...feature.files, [file]: { content: v.content, sha: v.sha } } };
-  return <SpecDocs feature={old} toc={false} tabs={false} annotate={false} tab={tab} />;
+  // 舊版的拆單一樣是全文。不標註。
+  return <SpecDocs feature={old} toc={false} tabs={false} annotate={false} tab={tab} tasksView={<TasksDoc feature={old} annotate={false} mobile={false} />} />;
 }

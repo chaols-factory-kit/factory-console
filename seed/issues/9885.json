@@ -1,0 +1,40 @@
+{
+  "number": 9885,
+  "title": "範例：四筆子任務都還開著的主任務",
+  "body": "合成資料。station-drawer-card：規格 phase 是 implementing，4 筆子任務都開著，狀態各不同。",
+  "state": "open",
+  "labels": [
+    "fac-needs-spec",
+    "fac-kind-feature",
+    "fac-sev-normal"
+  ],
+  "created_at": "2026-12-04T07:00:00Z",
+  "relations": {
+    "sub_issues": [
+      9886,
+      9887,
+      9888,
+      9889
+    ]
+  },
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-needs-spec",
+      "at": "2026-12-04T07:10:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-04T07:10:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "number": 9884,
+  "title": "範例：drawer-merging 子任務 1：已關",
+  "body": "合成資料。station-drawer-card：#9883 的子任務，已關掉，PR 還開著。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-12-04T08:20:00Z",
+  "closed_at": "2026-12-04T11:00:00Z",
+  "relations": {
+    "parent": 9883
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
