@@ -1869,6 +1869,73 @@ if (nowOk) {
   );
 }
 
+// spec-criteria-table 1.1、1.2（specs/spec-criteria-table design 第 6 節「預覽內容」）：
+// 左右對照要畫的每一種寫法在 stepper-demo 與 ulog-g1 找得到，而且情境登記在合約宣告。
+{
+  const text = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "");
+  // 「#### Acceptance Criteria」到下一個標題之間的編號項目。sub：底下有子清單。
+  const criteriaOf = (md) => {
+    const out = [];
+    let inside = false;
+    for (const line of md.split("\n")) {
+      if (line.startsWith("#")) inside = line.trim() === "#### Acceptance Criteria";
+      else if (inside && /^\d+\. /.test(line)) out.push({ text: line.replace(/^\d+\. /, ""), sub: false });
+      else if (inside && /^\s+- /.test(line) && out.length > 0) out.at(-1).sub = true;
+    }
+    return out;
+  };
+  const some = (re) => (md) => criteriaOf(md).some((c) => re.test(c.text));
+  const SPLIT_STORY = /^\*\*User Story:\*\* 身為.+[,，]\s*我希望.+[,，]\s*以便/m;
+  const WANTED = {
+    "stepper-demo": [
+      ["When 開頭", some(/^When .+[,，] ?the .+ shall (?!not\b)/)],
+      ["If 有 then", some(/^If .+[,，] ?then the .+ shall /)],
+      ["If 沒有 then", some(/^If .+[,，] ?the .+ shall /)],
+      ["While 開頭", some(/^While .+[,，] ?(then )?the .+ shall /)],
+      ["Where 開頭", some(/^Where .+[,，] ?(then )?the .+ shall /)],
+      ["In 開頭", some(/^In .+[,，] ?(then )?the .+ shall /)],
+      ["The 開頭", some(/^The .+ shall /)],
+      ["半形逗號", some(/^(When|If|While|Where|In) .+, (then )?the .+ shall /)],
+      ["全形逗號", some(/^(When|If|While|Where|In) .+， ?(then )?the .+ shall /)],
+      ["第二個關鍵字", some(/^(When|If|While) .*\s(when|if|while)\s.*[,，] ?(then )?the .+ shall /)],
+      ["結果以「不」開頭", some(/ shall 不/)],
+      ["很長而且不只一個的原稿檔名", some(/（原稿：(?=[^）]{60,}）)[^）]*、[^）]*）。?$/)],
+      ["底下有子清單", (md) => criteriaOf(md).some((c) => c.sub && / shall /.test(c.text))],
+      ["拆不開", (md) => criteriaOf(md).some((c) => !/\bshall\b/.test(c.text))],
+      ["shall not", some(/\bshall not\b/)],
+      ["很長的字", (md) => criteriaOf(md).some((c) => /[A-Za-z0-9_-]{60,}/.test(c.text.replace(/（原稿：[^）]*）/, "")))],
+      ["拆得開的使用者故事", (md) => SPLIT_STORY.test(md)],
+      ["拆不開的使用者故事", (md) => md.split("\n").some((l) => l.startsWith("**User Story:**") && !SPLIT_STORY.test(l))],
+    ],
+    "ulog-g1": [
+      ["使用者故事", (md) => SPLIT_STORY.test(md)],
+      ["When 開頭", some(/^When .+ shall /)],
+      ["If 開頭", some(/^If .+ shall /)],
+      ["The 開頭", some(/^The .+ shall /)],
+      ["流程圖", (md) => md.includes("```mermaid")],
+      ["表格", (md) => /^\|---/m.test(md)],
+    ],
+  };
+  for (const [name, wanted] of Object.entries(WANTED)) {
+    const md = text(join(specsDir, name, "requirements.md"));
+    for (const [what, has] of wanted) need(has(md), `左右對照的初始資料 specs/${name}/requirements.md 沒有「${what}」`);
+  }
+  const history = join(seed, "spec-versions", "stepper-demo", "requirements.md.json");
+  const versions = existsSync(history) ? JSON.parse(readFileSync(history, "utf8")) : [];
+  need(versions.at(-1)?.content === text(join(specsDir, "stepper-demo", "requirements.md")), "左右對照的初始資料：stepper-demo 最新的歷史版本跟 requirements.md 不一樣");
+  need(versions.length > 0 && versions.every((v) => criteriaOf(v.content).length > 0), "左右對照的初始資料：stepper-demo 有歷史版本沒有驗收條件清單");
+
+  const cfile = join(root, ".factory", "contract.json");
+  if (existsSync(cfile)) {
+    const s = (JSON.parse(readFileSync(cfile, "utf8")).preview?.scenarios ?? []).find((x) => x.name === "左右對照：每一種句型與使用者故事");
+    const urls = ["#/task/9120/spec/requirements", "#/m/spec/stepper-demo", "#/update-log/9030", "#/m/specs/ulog-g1"];
+    need(
+      s?.from === "specs/spec-criteria-table/" && urls.every((u) => String(s.how).includes(u)),
+      "contract.json 沒有「左右對照：每一種句型與使用者故事」的情境（from 是 specs/spec-criteria-table/、四個網址）",
+    );
+  }
+}
+
 // task-stepper-2 1.1：三個情境。
 // 9130：需求兩輪，第 1 輪退回有原因，第 2 輪在對話裡核准有原話。
 // 9131：設計自動核准，任務上有一則工人請廠主「核准或退回」的留言。

@@ -11,6 +11,7 @@
     "build:showcase": "VITE_SHOWCASE=1 vite build",
     "start": "node dist/server/main.js",
     "test": "tsc --noEmit && vitest run",
+    "test:related": "tsc --noEmit && node scripts/test-related.mjs",
     "seed:verify": "node scripts/seed-verify.mjs",
     "seed:timeline": "node scripts/seed-timeline.mjs",
     "showcase:seed": "node scripts/showcase/seed-snapshot.mjs",

@@ -3,7 +3,7 @@
   "product_form": "web",
   "design": { "system": "docs/design-system.md" },
   "preview": {
-    "up_command": "npm ci && npm run build && node scripts/showcase/start.mjs && npm run showcase:seed && npm run build:showcase && cp -r .factory/tmp/showcase-seed/. dist/showcase/ && CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start",
+    "up_command": "(sha256sum -c --status .factory/tmp/deps.sha256 || npm ci) && npm run build && node scripts/showcase/start.mjs && npm run showcase:seed && npm run build:showcase && cp -r .factory/tmp/showcase-seed/. dist/showcase/ && CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start",
     "address": "http://127.0.0.1:4870",
     "ready_timeout_seconds": 600,
     "ready_selector": "main[data-ready=\"true\"]",
@@ -169,7 +169,8 @@
       {"name": "子任務：並排與先後", "how": "seed 模式，開 #/task/9910/subtasks 與 #/task/9910/spec/tasks，手機 #/m/task/9910。六筆子任務分三批：#9911 到 #9913 已上線，#9914 在跑，#9915 等廠主，#9916 等 #9914、#9915 與外面的 #9917", "from": "specs/task-split-order/"},
       {"name": "子任務：關係讀不到", "how": "seed 模式，開 #/task/9920/subtasks 與 #/task/9920/spec/tasks。子任務 #9922 的關係讀不到", "from": "specs/task-split-order/"},
       {"name": "子任務：只有一筆", "how": "seed 模式，開 #/task/9930/subtasks。只有子任務 #9931", "from": "specs/task-split-order/"},
-      {"name": "對應需求", "how": "seed 模式，開 #/task/9901/spec/tasks，手機 #/m/spec/split-wait。三行「對應需求」：1.2 那一項有 9 條，1.1 那一項夾一條找不到的 3.9，2.1 那一項的 5.1、5.2 全部找不到。需求很長，要捲", "from": "specs/task-split-order/"}
+      {"name": "對應需求", "how": "seed 模式，開 #/task/9901/spec/tasks，手機 #/m/spec/split-wait。三行「對應需求」：1.2 那一項有 9 條，1.1 那一項夾一條找不到的 3.9，2.1 那一項的 5.1、5.2 全部找不到。需求很長，要捲", "from": "specs/task-split-order/"},
+      {"name": "左右對照：每一種句型與使用者故事", "how": "seed 模式，開 #/task/9120/spec/requirements（以前的輪次展開第 1 輪）、#/m/spec/stepper-demo、#/update-log/9030、#/m/specs/ulog-g1", "from": "specs/spec-criteria-table/"}
     ]
   },
   "seed": {

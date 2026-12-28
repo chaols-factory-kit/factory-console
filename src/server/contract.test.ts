@@ -27,8 +27,9 @@ describe(".factory/contract.json：讀取畫面", () => {
   it("up_command 先建一般版，再用樣本快照建展示版並放進 dist/showcase，最後才起 server", () => {
     const steps = contract.preview.up_command.split(" && ");
     const at = (s: string) => steps.findIndex((x) => x.startsWith(s));
-    expect(at("npm ci")).toBe(0);
-    expect(at("npm run build")).toBeGreaterThan(at("npm ci"));
+    // 派工放好現成的依賴、鎖定檔也對得上，才跳過安裝；其他情況照舊裝（腳手架 #353）。
+    expect(steps[0]).toBe("(sha256sum -c --status .factory/tmp/deps.sha256 || npm ci)");
+    expect(at("npm run build")).toBe(1);
     expect(at("npm run showcase:seed")).toBeGreaterThan(at("npm run build"));
     expect(at("npm run build:showcase")).toBeGreaterThan(at("npm run showcase:seed"));
     expect(at("cp -r .factory/tmp/showcase-seed/. dist/showcase/")).toBeGreaterThan(at("npm run build:showcase"));
