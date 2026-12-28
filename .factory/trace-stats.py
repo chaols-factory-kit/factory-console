@@ -11,7 +11,8 @@
 這一支把算數從 skill 層推到架構層：門檻照 factory.json 的 monitor.outliers，
 沒有那一格就用預設值，並在輸出寫明。工人只讀結果，不自己算。
 
-它只讀「一站的 span」（openinference.span.kind 是 AGENT 的那一個），不讀工具呼叫的子 span，
+它讀「一站的 span」（openinference.span.kind 是 AGENT 的那一個）。工具呼叫的子 span 只讀失敗的那幾個，
+而且只印指令的種類（工具名，Bash 再加開頭幾個小寫的字，例如 `Bash npx vitest run`），
 所以指令全文不會出現在輸出裡。
 
 它印一份 JSON：
@@ -33,6 +34,10 @@
                                             # 只有離群的那幾項；ratio 是其中最大的
       "report_outliers": [...],             # 同一個形狀。每一站 token 最多的 3 筆，報告只列這些
       "failed":   [{"task", "skill", "runs": [...]}],     # 同一站對同一筆任務失敗 failed_runs 輪以上
+      "tool_errors": [{"kind", "skill", "count", "runs", "tasks"}],
+                                            # 單一動作失敗（span status 2、沒有被擋），照種類與站彙總（腳手架 #347）。
+                                            # 跨 min_runs 輪以上的才列，輪數多的在前，最多 TOOL_ERRORS_MAX 種。
+                                            # 被擋下的不在這裡：派工已經收進 feedback.json
       "skipped":  <讀不懂的檔案數>
     }
 
@@ -55,6 +60,11 @@ DEFAULTS = {"failed_runs": 2, "ratio_to_median": 2, "min_runs": 3}
 FAILED = {"error", "no-result"}
 # 報告每一站列幾輪離群。全部列出來沒有人讀（腳手架 #210）。
 REPORT_PER_STATION = 3
+# 失敗的動作最多列幾種。寫測試本來就會紅，列太多就沒人讀（腳手架 #347）。
+TOOL_ERRORS_MAX = 15
+# Bash 指令的種類：開頭最多幾個字。只收小寫字母開頭、不帶路徑與引號的字，檔名與參數不進輸出。
+KIND_WORDS = 3
+WORD_RE = __import__("re").compile(r"^[a-z][a-z0-9_.:-]*$")
 
 
 def config():
@@ -101,6 +111,38 @@ def value(v):
     return None
 
 
+def kind_of(tool, text):
+    """失敗動作的種類。Bash 取開頭幾個字，略過環境變數；遇到旗標、路徑、引號就停。其他工具只看工具名。"""
+    if tool != "Bash" or not isinstance(text, str):
+        return tool
+    words = []
+    for w in text.split():
+        if not words and "=" in w:
+            continue
+        w = w.rsplit("/", 1)[-1] if not words and "/" in w else w
+        if w in ("&&", "||", "|", ";") or not WORD_RE.match(w) or "/" in w:
+            break
+        words.append(w)
+        if len(words) >= KIND_WORDS:
+            break
+    return " ".join(["Bash", *words]) if words else "Bash"
+
+
+def tool_errors(doc):
+    """這一輪失敗、沒有被擋的工具呼叫，各自的種類。"""
+    out = []
+    for rs in doc.get("resourceSpans", []):
+        for ss in rs.get("scopeSpans", []):
+            for sp in ss.get("spans", []):
+                attrs = {a["key"]: value(a.get("value", {})) for a in sp.get("attributes", [])}
+                if attrs.get("openinference.span.kind") != "TOOL":
+                    continue
+                if (sp.get("status") or {}).get("code") != 2 or attrs.get("fac.tool.denied"):
+                    continue
+                out.append(kind_of(attrs.get("tool.name") or "?", attrs.get("input.value")))
+    return out
+
+
 def agent_span(doc):
     for rs in doc.get("resourceSpans", []):
         for ss in rs.get("scopeSpans", []):
@@ -115,7 +157,8 @@ def load(trace_dir):
     runs, skipped = [], 0
     for f in sorted(trace_dir.glob("*.json")):
         try:
-            sp, a = agent_span(json.loads(f.read_text(encoding="utf-8")))
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            sp, a = agent_span(doc)
             start, end = int(sp["startTimeUnixNano"]), int(sp["endTimeUnixNano"])
         except (OSError, ValueError, TypeError, KeyError):
             skipped += 1
@@ -129,6 +172,7 @@ def load(trace_dir):
             "tokens": a.get("llm.token_count.total"),
             "seconds": round((end - start) / 1e9, 1) if end >= start else None,
             "cost": a.get("llm.cost.total"),
+            "tool_errors": tool_errors(doc),
         })
     return runs, skipped
 
@@ -219,6 +263,19 @@ def main(argv):
     failed = [{"task": t, "skill": s, "runs": rs}
               for (t, s), rs in sorted(fails.items(), key=lambda kv: str(kv[0])) if len(rs) >= th["failed_runs"]]
 
+    errs = {}
+    for r in window:
+        for k in r["tool_errors"]:
+            e = errs.setdefault((k, r["skill"]), {"count": 0, "runs": set(), "tasks": set()})
+            e["count"] += 1
+            e["runs"].add(r["run"])
+            if r["task"] is not None:
+                e["tasks"].add(str(r["task"]))
+    tool_errs = sorted(({"kind": k, "skill": s, "count": e["count"], "runs": len(e["runs"]),
+                         "tasks": len(e["tasks"])}
+                        for (k, s), e in errs.items() if len(e["runs"]) >= th["min_runs"]),
+                       key=lambda x: (-x["runs"], -x["count"], x["kind"]))[:TOOL_ERRORS_MAX]
+
     sums = lambda rs: {"runs": len(rs), **{k: total(rs, k) for k in ("tokens", "cost", "seconds")}}
     out = {
         "since": since.isoformat(),
@@ -231,6 +288,7 @@ def main(argv):
         "outliers": outliers,
         "report_outliers": report_outliers,
         "failed": failed,
+        "tool_errors": tool_errs,
         "skipped": skipped,
     }
     if not trace_dir.is_dir():

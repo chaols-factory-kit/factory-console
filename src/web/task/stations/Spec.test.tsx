@@ -116,12 +116,17 @@ describe("Spec 非 waiting", () => {
     expect(h.querySelector('[role="alert"]')?.textContent).toContain("讀不到畫面方案：HTTP 502");
   });
 
-  it("拆單：展開的細節用文章排版，不是原始文字", async () => {
+  it("拆單：全文直接顯示，沒有要點開的段落，用文章排版", async () => {
     const f = feature({ requirements: { generated: true, approved: true }, design: { generated: true, approved: true }, tasks: { generated: true, approved: false } });
-    f.files["tasks.md"] = { content: "- [ ] 1. 甲\n  - **粗體細項**\n", sha: "s" };
+    f.files["tasks.md"] = { content: "# 大標題\n\n前面的話\n\n- [x] 1. 甲\n  - **粗體細項**\n\n## 後面的節\n", sha: "s" };
     const h = await mount({ phase: "loaded", feature: f }, false, "tasks");
-    expect(h.querySelector('[data-block="spec-children"] details pre')).toBeNull();
-    expect(h.querySelector('[data-block="spec-children"] details strong')?.textContent).toBe("粗體細項");
+    const doc = h.querySelector('[data-doc="tasks"]')!;
+    expect(doc.querySelector("details, input, pre")).toBeNull();
+    expect(doc.querySelector("h2")?.textContent).toBe("1. 甲");
+    expect(doc.querySelector("strong")?.textContent).toBe("粗體細項");
+    expect(doc.textContent).toContain("前面的話");
+    expect(doc.textContent).toContain("後面的節");
+    expect(doc.textContent).not.toContain("大標題");
   });
 
   it("loading 與 idle：畫占位，不寫讀取規格中", async () => {

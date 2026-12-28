@@ -39,6 +39,7 @@ import { FollowButton } from "./FollowButton.tsx";
 import { useFollow } from "./useFollow.ts";
 import { InfoRail } from "./InfoRail.tsx";
 import { InfoToggle } from "./InfoToggle.tsx";
+import widthCss from "./articleWidth.module.css";
 import { ReadingScope } from "./ReadingScope.tsx";
 import { useReadingToc } from "./useReadingToc.ts";
 import { ReadingToc, TOC_STEPS } from "./ReadingToc.tsx";
@@ -394,7 +395,7 @@ function TaskPageBody({
             </nav>
           </ColumnBusyScope>
           <ColumnBusyScope name="col-middle">
-          <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className="handling-tabpanel three-col-mid">
+          <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className={`handling-tabpanel three-col-mid ${widthCss.article}`}>
             <RevealContext.Provider value={reveal}>
             <WaitViewContext.Provider value={waitView}>
             {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}

@@ -302,7 +302,8 @@ describe("seed-verify", () => {
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
-    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, ...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
+    // #9911–#9913 是 task-split-order 補的：已上線的子任務，主任務 #9910 還開著。
+    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, 9911, 9912, 9913,...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
   ];
   for (const [name, numbers] of historyCases) {
     it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () =>
@@ -451,7 +452,9 @@ describe("seed-verify", () => {
   // #9860–#9865 是 no-screen-auto-mark 補的：帶 fac-gate-pm 的主任務與五筆停在驗證關卡、沒有畫面的子任務。
   // #9866 是 no-screen-body-line 補的：內文沒有那一行的子任務。
   const ADDED_NO_SCREEN = [9860, 9861, 9862, 9863, 9864, 9865, 9866];
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // task-split-order 補的五組任務：兩筆停在拆任務那一道、三筆主任務與它們的子任務、#9916 要等的 #9917。
+  const ADDED_SPLIT = [9901, 9902, 9910, 9911, 9912, 9913, 9914, 9915, 9916, 9917, 9920, 9921, 9922, 9930, 9931];
+  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_SPLIT, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -477,7 +480,7 @@ describe("seed-verify", () => {
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       // #1301–#1305 是 spec-stage-label 補的，也在規格框。#9130、#9131 是 task-stepper-2 補的：規格已核准，不在關卡上。
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !ADDED_SPLIT.includes(i.number) &&!(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],
@@ -833,7 +836,8 @@ describe("seed-verify", () => {
 
   // 關卡上的任務的關聯（specs/gate-related-tasks R3）：每一種拿掉都要失敗並指出。
   const byNum = (d, n) => d.issues.find((i) => i.number === n);
-  const ALL_RELATED = [211, 212, 213, 214, 215, 216, 217, 218, 219, ...Array.from({ length: 21 }, (_, k) => 230 + k)];
+  // #9911–#9913 是 task-split-order 補的已上線子任務，被關卡上的 #9915 擋過。
+  const ALL_RELATED = [211, 212, 213, 214, 215, 216, 217, 218, 219, 9911, 9912, 9913, ...Array.from({ length: 21 }, (_, k) => 230 + k)];
   const relCases = [
     ["規格關卡：有父任務也有子任務", (d) => void delete byNum(d, 103).relations.parent],
     ["審查關卡：被還開著的任務擋住，也擋住別人", (d) => void delete byNum(d, 109).relations.blocked_by],
@@ -855,7 +859,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, 9901, 9902, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [
@@ -883,7 +887,7 @@ describe("seed-verify", () => {
     [
       "關聯裡：沒有標籤事件",
       (d) => {
-        // #230–#250 的時間線也只有「關掉」，一起補一筆標籤事件。
+        // #230–#250 的時間線也只有「關掉」，一起補一筆標籤事件。#9921 是 task-split-order 的、關卡上 #9922 的擋住者，本來就有。
         for (const n of [218, ...Array.from({ length: 21 }, (_, k) => 230 + k)]) {
           byNum(d, n).timeline.push({ type: "labeled", label: "fac-ready", at: "2026-11-30T10:10:00Z", actor: "seed-owner" });
         }
@@ -897,7 +901,7 @@ describe("seed-verify", () => {
       },
     ],
     ["一筆互相擋住（既被它擋住、也擋住它）", (d) => void delete byNum(d, 214).relations.blocked_by],
-    ["關卡上一筆關係讀不到（relations_fail）", (d) => void delete byNum(d, 167).relations_fail],
+    ["關卡上一筆關係讀不到（relations_fail）", (d) => void [167, 9922].forEach((n) => delete byNum(d, n).relations_fail)],
   ];
   for (const [name, mutate] of relCases) {
     it(`缺關卡上關聯的「${name}」就失敗並指出`, async () => {
@@ -918,7 +922,7 @@ describe("seed-verify", () => {
   const bbwCases = [
     ["在等：自己有還開著的擋住者", (d) => void d.issues.forEach((i) => i.relations && delete i.relations.blocked_by)],
     ["在等：主任務掛的擋住者（自己沒有）", (d) => void delete byNum(d, 311).relations.blocked_by],
-    ["在等：多個擋住者", (d) => void [303, 304, 314, 9714].forEach((n) => (byNum(d, n).relations.blocked_by = [321]))],
+    ["在等：多個擋住者", (d) => void [303, 304, 314, 9714, 9916].forEach((n) => (byNum(d, n).relations.blocked_by = [321]))],
     ["在等：很多個擋住者（至少六個）", (d) => void (byNum(d, 304).relations.blocked_by = [321, 322])],
     ["在等：擋住者不在任務清單裡", (d) => void (byNum(d, 305).relations.blocked_by = [321])],
     ["在等：標題含沒有空格的長字串", (d) => void (byNum(d, 312).title = "範例：在等（標題短）")],
@@ -1433,6 +1437,47 @@ describe("seed-verify", () => {
         const r = await run(dir);
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(`執行紀錄的初始資料沒有「${name}`);
+      }));
+  }
+
+  // task-split-order 1.2：五份規格、它們的任務與拆單的退回歷史拿掉任一樣就失敗並指出。
+  const SPLIT_SPECS = ["split-wait", "split-plain", "split-open", "split-unreadable", "split-single"];
+  for (const name of SPLIT_SPECS) {
+    it(`task-split-order：拿掉 specs/${name} 就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        drop(dir, `specs/${name}`);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(`task-split-order 的初始資料缺 specs/${name}/`);
+      }));
+  }
+
+  const splitCases = [
+    ["拿掉一筆子任務", (dir) => edit(dir, ISSUES, (d) => ({ issues: d.issues.filter((i) => i.number !== 9913) })), "缺任務 #9913"],
+    ["拿掉 #9916 要等的外面那一筆", (dir) => edit(dir, ISSUES, (d) => ({ issues: d.issues.filter((i) => i.number !== 9917) })), "缺任務 #9917"],
+    [
+      "拆單歷史只剩兩版",
+      (dir) => edit(dir, "spec-versions/split-wait/spec.json.json", (v) => v.slice(1)),
+      "split-wait 的 spec.json 歷史不是「拆單寫好、退回、再寫好」三版",
+    ],
+    ["拿掉舊版拆單全文", (dir) => drop(dir, "spec-versions/split-wait/tasks.md.json"), "split-wait 的 tasks.md 歷史不是兩個不同的版本"],
+    [
+      "拿掉退回的留言",
+      (dir) =>
+        edit(dir, ISSUES, (d) => {
+          for (const i of d.issues) if (i.number === 9901) i.timeline = i.timeline.filter((e) => e.type !== "commented");
+          return d;
+        }),
+      "split-wait 的任務上沒有退回 tasks 的留言",
+    ],
+  ];
+  for (const [name, mutate, message] of splitCases) {
+    it(`task-split-order：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
       }));
   }
 });

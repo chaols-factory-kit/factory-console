@@ -11,7 +11,9 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { pageLoadUrl } from "../load/pageLoadUrl.ts";
 import { usePageLoad } from "../load/usePageLoad.ts";
 import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
-import { TasksList } from "../docs/TasksList.tsx";
+import { TasksDoc } from "../docs/TasksDoc.tsx";
+import { tocOfTasks } from "../docs/titles.ts";
+import { useIsMobile } from "../useIsMobile.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SpecBar } from "../task/stations/SpecBar.tsx";
 import { NextBarOrphan } from "../task/NextBar.tsx";
@@ -92,6 +94,7 @@ export function MobileSpec({
   const [picked, setPicked] = useState<{ at: Gate; tab: DocTab } | null>(null);
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState(false);
+  const mobile = useIsMobile();
 
   // 規格對到的那一筆已關，打開時讀它的關係一次。輪詢不觸發。
   const issue = feature?.issue ?? null;
@@ -269,20 +272,19 @@ export function MobileSpec({
     );
   }
 
-  // 送出之後重讀規格：那一道換了（核准了）就是成功；沒換就是文件被改過，請廠主重讀。
+  // 成功與「文件被改過」分開：成功之後新資料可能還沒讀到，不能拿那一道換了沒來猜。
   const onDone = async (): Promise<void> => {
-    const next = await load();
-    if (next !== null && approvableGate(next) !== gate) {
-      setStale(false);
-      setDone(true);
-    } else {
-      setStale(true);
-    }
+    setStale(false);
+    setDone(true);
+    await load();
+  };
+  const onStale = async (): Promise<void> => {
+    setStale(true);
+    await load();
   };
 
   const tab: DocTab = picked?.at === gate ? picked.tab : gate;
   const pick = (t: DocTab): void => setPicked({ at: gate, tab: t });
-  const tasksDoc = feature.files["tasks.md"];
 
   return (
     <section>
@@ -292,10 +294,18 @@ export function MobileSpec({
       {done ? <p role="status">成功：已送出</p> : null}
       {stale ? <p role="alert">文件在你打開之後被改過，已重新載入，請重讀</p> : null}
       <article className="m-doc" aria-label={`${tab}.md 全文`}>
-        <SpecDocs feature={feature} narrow annotate tab={tab} onTab={pick} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
+        <SpecDocs
+          feature={feature}
+          narrow
+          annotate
+          tab={tab}
+          onTab={pick}
+          tasksView={<TasksDoc feature={feature} annotate mobile={mobile} />}
+          tasksToc={tocOfTasks}
+        />
       </article>
       {/* 走到這裡就是有一道要核准：同一筆馬上又有下一道時，核准列換成它自己的按鈕。 */}
-      <SpecBar feature={feature} viewing={tab} onView={pick} onDone={() => void onDone()} />
+      <SpecBar feature={feature} viewing={tab} onView={pick} onDone={() => void onDone()} onStale={() => void onStale()} />
     </section>
   );
 }

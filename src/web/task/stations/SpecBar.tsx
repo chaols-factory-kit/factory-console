@@ -2,8 +2,10 @@ import { Button, Group, Text } from "@mantine/core";
 import { useRef, type ReactNode } from "react";
 import type { EventResult, SpecFeature } from "../../../shared/model.ts";
 import { useSend } from "../../actions/common.tsx";
+import { beginSpecDecision, settleSpecDecision, useSpecDecision, type SpecDecision } from "../../actions/decidedSpec.ts";
 import { sendAction } from "../../api.ts";
-import { ActionButton } from "../../feedback/ActionButton.tsx";
+import { ActionButton, type ActionButtonState } from "../../feedback/ActionButton.tsx";
+import { useRowLock } from "../../feedback/useRowLock.ts";
 import { specDoc, specScope } from "../../article-annotate/specDoc.ts";
 import { approveBlock } from "../../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../../article-annotate/useAnnotationSubmit.ts";
@@ -20,6 +22,7 @@ export function SpecBar({
   viewing = null,
   onView,
   onDone,
+  onStale,
   flat = false,
 }: {
   feature: SpecFeature;
@@ -29,6 +32,8 @@ export function SpecBar({
   viewing?: Gate | "screen" | null;
   onView?: (g: Gate) => void;
   onDone: () => void;
+  // 文件被改過（動作沒成功）時叫它。沒給就叫 onDone。
+  onStale?: () => void;
 }): ReactNode {
   const gate = approvableGate(feature);
   // 只算這一道的標註。沒有來源任務就沒有標註。
@@ -37,18 +42,22 @@ export function SpecBar({
   const last = useRef<EventResult | null>(null);
   const n = feature.issue;
   const seenAt = useSeenAt(n);
-  const { stateOf, send: post } = useSend(
+  const group = `spec:${n ?? feature.name}`;
+  const decision = useSpecDecision(feature);
+  const { locked: rowBusy } = useRowLock(group);
+  const { send: post } = useSend(
     () => {
       // 送出成功才清這一道的草稿；失敗草稿留著
       if (acting.current === "return") ann.clear();
       return onDone();
     },
-    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group: `spec:${n ?? feature.name}`, decision: true, seenAt },
+    { task: n, actionKey: `${n ?? "-"}:spec-approve`, label: "核准規格", group, decision: true, seenAt },
     async (path, body) => {
       const r = await sendAction(path, body);
       last.current = r;
+      settleSpecDecision(feature, r.ok);
       // 規格檔過期：動作沒成功，但畫面要重讀才跟得上
-      if (!r.ok && isDocStale(r)) void onDone();
+      if (!r.ok && isDocStale(r)) void (onStale ?? onDone)();
       return r;
     },
   );
@@ -65,6 +74,7 @@ export function SpecBar({
     last.current = null;
     const body = gateRequest(feature, gate, action, text);
     const verb = action === "approve" ? "核准" : "退回";
+    beginSpecDecision(feature, action);
     await post(`/api/specs/${encodeURIComponent(feature.name)}/${action}`, body, {
       actionKey: `${n ?? "-"}:spec-${action}`,
       label: `${verb} ${gate}`,
@@ -77,6 +87,11 @@ export function SpecBar({
   const sendReturn = (body: string): Promise<EventResult> => doSend("return", body);
 
   const hasDoc = feature.files[`${gate}.md`] !== undefined;
+  // 樣子從決定紀錄來，不看結果字停幾秒：決定過的那一版一直不能按。
+  const lookOf = (action: SpecDecision["action"]): ActionButtonState => {
+    if (decision === null) return rowBusy ? "locked" : "idle";
+    return decision.action === action ? decision.phase : "locked";
+  };
   const approve = (
     <ActionButton
       decide
@@ -84,7 +99,7 @@ export function SpecBar({
       label="核准"
       doneLabel={`已核准 ${gateName}`}
       actionKey={`${n ?? "-"}:spec-approve`}
-      state={stateOf(`${n ?? "-"}:spec-approve`)}
+      state={lookOf("approve")}
       disabled={blocked !== null}
       onClick={() => void send("approve")}
     />
@@ -114,7 +129,8 @@ export function SpecBar({
               docs={[specDoc(feature, gate)]}
               hint="送出後回到規格站，工人照這段話改。"
               returnLabel={`已退回 ${gateName}`}
-              locked={stateOf("returning") === "locked"}
+              returnState={lookOf("return")}
+              version={feature.spec_json.sha}
               onSubmit={sendReturn}
             />
           )}

@@ -7,7 +7,7 @@ import { specDoc, specScope } from "../article-annotate/specDoc.ts";
 import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { Text } from "../Text.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
-import { tocOf } from "./titles.ts";
+import { tocOf, type TocEntry } from "./titles.ts";
 
 // 共用文件區：需求、畫面、設計、拆單四個分頁，加右側目錄。
 export type DocTab = "requirements" | "screen" | "design" | "tasks";
@@ -40,6 +40,7 @@ export function SpecDocs({
   tab: controlledTab,
   onTab,
   tasksView,
+  tasksToc,
   toc: showToc = true,
   tabs: showTabs = true,
   annotate = false,
@@ -63,6 +64,8 @@ export function SpecDocs({
   onTab?: (t: DocTab) => void;
   // 拆單分頁的內容。不傳就是 tasks.md 全文。
   tasksView?: ReactNode;
+  // 拆單分頁的目錄怎麼算。拆單全文的項目也是標題，傳 tocOfTasks。不傳就只列標題行。
+  tasksToc?: (markdown: string) => TocEntry[];
 }): ReactNode {
   const mobile = useIsMobile();
   const isNarrow = narrow ?? mobile;
@@ -74,7 +77,7 @@ export function SpecDocs({
 
   const label = (t: DocTab): string => (t === "screen" ? "畫面" : GATE_LABEL[t]);
   const file = tab === "screen" ? null : feature.files[FILE[tab]];
-  const toc = file && showToc ? tocOf(file.content, true) : [];
+  const toc = !file || !showToc ? [] : tab === "tasks" && tasksToc ? tasksToc(file.content) : tocOf(file.content, true);
 
   let body: ReactNode;
   if (tab === "screen") {

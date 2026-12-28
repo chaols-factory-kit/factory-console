@@ -4,6 +4,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, type PlansResponse, type SubmitBody } from "../../../shared/annotate.ts";
 import type { EventResult, SpecFeature } from "../../../shared/model.ts";
+import { clearSpecDecisions } from "../../actions/decidedSpec.ts";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { AnnotateEntry, AnnotatePage } from "./AnnotatePage.tsx";
 
@@ -24,6 +25,7 @@ beforeAll(() => {
 afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
+  clearSpecDecisions();
 });
 
 type Approvals = Record<"requirements" | "design" | "tasks", { generated: boolean; approved: boolean }>;

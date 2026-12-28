@@ -274,8 +274,12 @@ PARALLEL_OK = {"fac-implement", "fac-review", "fac-verify", "fac-spec"}
 # 接力（腳手架 #128）：一個工人結束就重排，空出的位子馬上補，不等同一批其他工人。
 # 沒有工人結束時，最多隔這麼久也重排一次，看得到廠主在 GitHub 換的標籤。跟 cron 一分鐘一次同一個量。
 REPLAN_SECONDS = 60
-# 一次 run 最多起幾個工人。上限是保險：超過就印出來，剩下的交給下一次被叫醒。
+# 連續起幾個工人就停。上限是保險，擋的是失控一直起，不是跑得久（腳手架 #344）。
+# 「連續」：有一次重排沒有起新的（位子滿了或沒有事），或距離上次歸零超過 STREAK_RESET_SECONDS，就歸零。
+# 正常的工人跑超過 REPLAN_SECONDS，中間一定有一次重排位子是滿的；只有一結束就又起、一直在換的才數得滿。
+# 以前算整次 run 的總數，滿了要等手上的全部結束，位子空著。
 MAX_STARTS = 50
+STREAK_RESET_SECONDS = 3600
 
 # 同一筆任務在同一站最多起幾次，到了就停下來等廠主（腳手架 #224）。退回的也算，不管誰退回。
 # 別的上限都對同一個 head 或同一個簽名，每退回一輪就換，等於重來。
@@ -392,8 +396,11 @@ FEEDBACK_FILE = ".factory/feedback.json"
 # 工人最後的輸出裡那一段的標題，與每一條的四種。每一份 fac-* skill 的「工廠回饋」那一節寫同一個形狀。
 FEEDBACK_HEAD_RE = re.compile(r"^#*\s*工廠回饋\s*$")
 FEEDBACK_ITEM_RE = re.compile(r"^[-*]\s*(缺|不符|重複|衝突)\s*[：:]\s*(.+)$")
-# 佇列最多留幾條、一條記幾個任務與 commit。舊的先丟。
+# 佇列留到外迴圈讀過（腳手架 #347）。以前固定 300 條，忙的工廠只留得住一天，外迴圈一週讀一次。
+# 「讀過」：最後出現在帳本「帳」最後一列那一天之前。讀過的最多留 FEEDBACK_MAX 條；
+# 還沒讀過的全留，只有超過 FEEDBACK_HARD_MAX 才丟最舊的 —— 那是保險，不是平常的上限。
 FEEDBACK_MAX = 300
+FEEDBACK_HARD_MAX = 5000
 FEEDBACK_KEEP = 10
 
 
@@ -477,7 +484,9 @@ HALT_REASONS = {
     "github-quota": "GitHub 額度低於門檻",
     "usage-limit": "撞到用量上限，冷卻中",
     "code-changed": "dispatch.py 換了新版，等手上的工人結束",
-    "max-starts": "這一次 run 起的工人到上限了",
+    "max-starts": "連續起的工人到上限了",
+    # 接力只要一直有工作就不結束，而監控站要等手上的工人都結束才排（腳手架 #344）。
+    "monitor-due": "監控站到期，等手上的工人結束",
     # 代號與這句字控制台都照抄，測試比對一字不差。執行層換了別種再兩邊一起改。
     "docker-down": "Docker 連不到，工人起不來",
     "github-app": "設了 GitHub App 卻換不到權杖",
@@ -760,6 +769,43 @@ _CREATED = {}
 FRESH_SECONDS = 120
 
 
+# 位子滿的時候先補誰（腳手架 #343）：離上線近的站先，同一站等最久的先，拿不到時間就編號小的先。
+# 新任務一直開，舊的就一直輪不到；等越久越容易衝突，又要退回重跑。只改順序，不改派不派。
+# 數字小的先。fac-ready 有 task/<編號> 分支的是退回的實作，排在新的實作前面。
+FILL_ORDER = {"fac-evidence": 0, "fac-review-clean": 1, "fac-review-flagged": 1, "fac-in-pr": 2,
+              "fac-ready+pr": 3, "fac-ready": 4, "fac-needs-spec": 5, "fac-triage": 6, None: 6}
+# 每一筆第一次被看到帶著現在這個狀態標籤的時間。派工每分鐘看一次，所以差不到一分鐘。
+# 這台機器上的事，放 tmp/。剛升級時每一筆都是同一個時間，照編號排。
+LABEL_SINCE_FILE = ".factory/tmp/label-since.json"
+
+
+def fill_order(factory: Path, issues):
+    """回 {編號: 排序鍵}。讀不到檔案或分支就照編號，不擋派工。"""
+    since = load_json(factory, LABEL_SINCE_FILE)
+    now = now_utc()
+    fresh = {}
+    for i in issues:
+        key = str(i["number"])
+        label = status_label([l["name"] for l in i["labels"]]) or ""
+        old = since.get(key)
+        fresh[key] = old if isinstance(old, list) and old[:1] == [label] else [label, now]
+    if fresh != since:
+        try:
+            save_json(factory, LABEL_SINCE_FILE, fresh)
+        except OSError:
+            pass
+    refs = git(["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin/task/"],
+               factory, check=False).stdout.split()
+    has_branch = {r.removeprefix("task/") for r in refs}
+    order = {}
+    for i in issues:
+        n = i["number"]
+        label = status_label([l["name"] for l in i["labels"]])
+        tag = "fac-ready+pr" if label == "fac-ready" and str(n) in has_branch else label
+        order[n] = (FILL_ORDER.get(tag, len(FILL_ORDER)), fresh[str(n)][1], n)
+    return order
+
+
 def plan(factory: Path):
     issues = gh(
         ["issue", "list", "--state", "open", "--limit", "200",
@@ -770,6 +816,8 @@ def plan(factory: Path):
     _OPEN_LABELS.update({i["number"]: [l["name"] for l in i["labels"]] for i in issues})
     _PARENTS.update({i["number"]: (i.get("parent") or {}).get("number", 0) for i in issues if "parent" in i})
     _CREATED.update({i["number"]: i.get("createdAt") or "" for i in issues})
+    order = fill_order(factory, issues)
+    issues = sorted(issues, key=lambda i: order[i["number"]])
     jobs = []
     for issue in issues:
         label = status_label([l["name"] for l in issue["labels"]])
@@ -1955,6 +2003,60 @@ def follow_shared(factory: Path, state, outcomes, number: int, label: str, label
         return f"{note}，但換不回 fac-in-pr。下一次重排再看"
     again()
     return f"{note}。換回 fac-in-pr，審查站對新的 head 重跑"
+
+
+def conflict_first(factory: Path, state, outcomes, number: int, label: str, labels=()):
+    """起審查站或驗證站之前：PR 已經跟預設分支衝突，就先退回實作站解（腳手架 #345）。
+    回一句話，表示這一輪不起工人；回 None 照常起。
+
+    衝突的 PR 合併不了，解完 head 就變了，審查與驗證要整套重跑，這一次等於白做。
+    以前要等證據貼出來、停在 fac-evidence 才由 evidence_rework 退回（#238）。
+
+    只認 GitHub 說 CONFLICTING、而且 merge-tree 算得出衝突的檔案。GitHub 還在算、或算不出來，都照常起。
+    只是落後預設分支不退回。同一個 head 退回過一次還衝突就停，計數跟衝突、CI 紅共用。"""
+    done = subprocess.run(["gh", "pr", "view", f"task/{number}", "--json",
+                           "number,state,headRefOid,baseRefName,mergeable"],
+                          cwd=factory, capture_output=True, text=True)
+    try:
+        d = json.loads(done.stdout) if done.returncode == 0 else {}
+    except ValueError:
+        d = {}
+    if d.get("state") != "OPEN" or d.get("mergeable") != "CONFLICTING":
+        return None
+    if not conflict_files(factory, d.get("baseRefName") or "", number):
+        return None
+    station = "審查站" if label == "fac-in-pr" else "驗證站"
+    context = (f"這個 PR 已經跟 `{d.get('baseRefName')}` 衝突。衝突的 PR 合併不了，解完 head 就變了，"
+               f"{station}這一次會白跑，所以先退回實作站解，不派{station}（腳手架 #345）。")
+    with WRITE_LOCK:
+        held = outcomes.setdefault(AUTOPILOT_KEY, {})
+        verdict, why = autopilot_conflict(factory, outcomes, held, number, d, auto=False, label=label,
+                                          context=context)
+    if verdict == "reworked":
+        with WRITE_LOCK:
+            state.pop(str(number), None)
+            save_state(factory, state)
+        return f"{why}。換成 fac-ready，退回實作站解衝突，不派{station}"
+    # 退回過一次還是衝突：停下來等廠主，不派一個一定白跑的站。
+    key = str(number)
+    if not to_decision(factory, number, label):
+        return f"{why}。要停下來等廠主，但換不了標籤。下一次重排再試"
+    with WRITE_LOCK:
+        outcomes[key] = {**(outcomes.get(key) or {}), "signature": label, "result": "stopped", "at": now_utc()}
+        state[key] = STOPPED_LABEL
+        save_json(factory, OUTCOME_FILE, outcomes)
+        save_state(factory, state)
+    tmp = factory / ".factory" / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    path = tmp / f"dispatch-{number}.md"
+    path.write_text(
+        f"派工：{why}，停下來等你。\n\n"
+        f"實作站解過一次衝突，同一個 head 還是衝突。再退回多半只是繞圈，派{station}也合併不了（腳手架 #345）。\n\n"
+        f"任務換成了 `{STOPPED_LABEL}`。自己把衝突解掉推上去，或在這則之後的留言寫要怎麼解，"
+        f"然後把標籤換回 `{label}`。\n", encoding="utf-8")
+    subprocess.run(station_marked(["gh", "issue", "comment", key, "--body-file", str(path)]),
+                   cwd=factory, capture_output=True, text=True)
+    return f"{why}。換成 {STOPPED_LABEL} 等廠主"
 
 
 def overlay_shared(factory: Path, tree: Path):
@@ -3622,7 +3724,7 @@ def send_to_implement(factory: Path, outcomes, held, number: int, head: str, rea
 
 
 def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool = True,
-                       label: str = SHIP_LABEL):
+                       label: str = SHIP_LABEL, context: str = ""):
     """PR 跟 base 衝突，派工自己走回頭的箭頭（腳手架 #130）。回 (結果, 理由)：reworked 或 stop。
 
     同一個功能的幾筆子任務並行做、碰同一批檔案，先合併一筆，後面的幾乎一定衝突。
@@ -3644,7 +3746,8 @@ def autopilot_conflict(factory: Path, outcomes, held, number: int, d, auto: bool
         return "stop", Why("conflict", f"{reason}。對 {head[:7]} 退回過一次了，還是不行")
     listed = "\n".join(f"- `{f}`" for f in files[:20]) if files else \
         f"- 派工算不出來。自己把 `{base}` 合進來看"
-    why = (f"腳手架升級換了共用檔案，這個 PR 是升級前切的。審查與驗證之前要先跟上 `{base}`，而它衝突了（腳手架 #269）。") \
+    why = context if context else \
+        (f"腳手架升級換了共用檔案，這個 PR 是升級前切的。審查與驗證之前要先跟上 `{base}`，而它衝突了（腳手架 #269）。") \
         if label != SHIP_LABEL else \
         ((f"這一筆是母任務 #{parent} 拆出的子任務。並行的幾筆碰同一批檔案時，先合併的會讓後面的衝突。" if parent else
             f"`{base}` 上先合併的那一邊已經過了關卡，要讓的是還沒合併的這一邊（腳手架 #238）。")
@@ -4623,9 +4726,24 @@ def feedback_items(tail):
     return True, items
 
 
+# 合併時路徑換成同一個字（腳手架 #347）。工人每次碰的檔名不同，同一件事就各算一條。
+PATH_RE = re.compile(r"[\w.~*{}@-]*(?:/[\w.~*{}@-]+)+/?")
+
+
 def norm(text):
-    """合併用的鍵。數字換成 #，空白收成一個 —— 同一條指令帶不同的任務編號算同一件事。"""
-    return re.sub(r"\s+", " ", re.sub(r"\d+", "#", text)).strip()[:160]
+    """合併用的鍵。路徑換成 <路徑>、數字換成 #，空白收成一個 —— 同一條指令帶不同的任務編號或檔名算同一件事。"""
+    return re.sub(r"\s+", " ", re.sub(r"\d+", "#", PATH_RE.sub("<路徑>", text))).strip()[:160]
+
+
+def trim_feedback(factory: Path, items):
+    """留還沒被外迴圈讀過的，讀過的留最新的 FEEDBACK_MAX 條（腳手架 #347）。"""
+    items = sorted(items, key=lambda e: e.get("last", ""))
+    read = ledger_last_day(factory, "帳")
+    if not read:
+        return items[-FEEDBACK_HARD_MAX:]
+    old = [e for e in items if e.get("last", "")[:10] < read]
+    new = [e for e in items if e.get("last", "")[:10] >= read]
+    return (old[-FEEDBACK_MAX:] + new)[-FEEDBACK_HARD_MAX:]
 
 
 def collect_feedback(factory: Path, skill: str, task, result: str, code: int, tail, blocked):
@@ -4662,7 +4780,7 @@ def collect_feedback(factory: Path, skill: str, task, result: str, code: int, ta
             # 工人沒寫那一段。漏要看得見：外迴圈看得到哪一站常常不寫。
             missing = q.setdefault("missing", {})
             missing[skill] = missing.get(skill, 0) + 1
-        q["items"] = sorted(entries.values(), key=lambda e: e.get("last", ""))[-FEEDBACK_MAX:]
+        q["items"] = trim_feedback(factory, entries.values())
         save_json(factory, FEEDBACK_FILE, q)
     if found:
         print(f"       工廠回饋 {len(found)} 條收進 {FEEDBACK_FILE}")
@@ -5034,6 +5152,9 @@ def main(argv):
     running = {}
     results = []
     starts = 0
+    streak = 0
+    streak_at = time.monotonic()
+    draining = False
     first = True
     # 接力會一直跑，而每一輪都 pull。升級進來的 dispatch.py 在磁碟上是新的，
     # 記憶體裡還是舊的，兩邊混著跑（腳手架 #176）。變了就不再派，等手上的工人結束換成新程式。
@@ -5134,14 +5255,27 @@ def main(argv):
             jobs = [j for j in jobs if j[0] not in busy]
             if not jobs and not running and first:
                 print("沒有開著的任務。")
-            halted = "limit" in results or starts >= MAX_STARTS or (only is not None and not first)
+            if time.monotonic() - streak_at > STREAK_RESET_SECONDS:
+                streak, streak_at = 0, time.monotonic()
+            # 監控到期：不再派新的，等手上的結束、接力收工，監控才排得到（腳手架 #344）。
+            # 一天一次：今天派過就不再等它。
+            if action == "run" and only is None and not draining and monitor_waiting(factory, conf, outcomes):
+                draining = True
+                if running:
+                    print(f"\n監控   到期了。不再派新的工人，等手上的 {len(running)} 個結束")
+            halted = ("limit" in results or streak >= MAX_STARTS or draining
+                      or (only is not None and not first))
             new = 0
             if jobs and not halted:
                 new = one_round(factory, conf, action, jobs, state, outcomes, worker, ap, synced,
                                 pool=pool, running=running)
                 starts += new
+                streak += new
+                if new == 0:
+                    streak, streak_at = 0, time.monotonic()
             if logging:
-                why = ("max-starts" if starts >= MAX_STARTS else
+                why = ("max-starts" if streak >= MAX_STARTS else
+                       "monitor-due" if draining else
                        "usage-limit" if "limit" in results or limit_cooldown(conf, outcomes) else None)
                 log_round(factory, quota, len(running), new, why)
             first = False
@@ -5152,8 +5286,9 @@ def main(argv):
                       + "、".join(f"#{j[0]} {j[1]}" for j in running.values())
                       + f"。一個結束就重排，最晚 {REPLAN_SECONDS} 秒重排一次")
             settle(running, results)
-        if starts >= MAX_STARTS:
-            print(f"\n接力   這一次 run 起了 {starts} 個工人，到上限了。剩下的交給下一次被叫醒")
+        if streak >= MAX_STARTS:
+            print(f"\n接力   連續起了 {streak} 個工人，中間沒有一次位子是滿的。像是失控一直起，"
+                  "停下來，剩下的交給下一次被叫醒")
     finally:
         if pool:
             pool.shutdown(wait=True)
@@ -5464,6 +5599,11 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
             if followed:
                 say(number, label, "follow-shared", f"不派工。{followed}")
                 continue
+            clash = conflict_first(factory, state, outcomes, number, label, labels)
+            if clash:
+                say(number, label, "reworked" if "退回實作站" in clash else
+                    "needs-decision" if STOPPED_LABEL in clash else "gh-unreadable", f"不派工。{clash}")
+                continue
         say(number, label, "dispatched", f"→ {skill}  {note}")
         if action != "run":
             continue
@@ -5560,6 +5700,15 @@ def one_round(factory: Path, conf, action, jobs, state, outcomes, worker, ap=Non
         running[future] = job
         started += 1
     return started
+
+
+def monitor_waiting(factory: Path, conf, outcomes):
+    """監控到期、今天還沒派過。接力看到它就收工，讓 scheduled() 排得到（腳手架 #344）。"""
+    monitor, _ = due(factory, conf, outcomes)
+    if not monitor:
+        return False
+    last = outcomes.get(MONITOR_KEY) or {}
+    return not (last.get("day") == today().isoformat() and last.get("result") != "limit")
 
 
 def scheduled(factory: Path, conf, state, outcomes, worker):
