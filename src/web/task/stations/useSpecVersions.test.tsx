@@ -156,7 +156,7 @@ describe("useSpecVersions", () => {
       await pending[0]!("第 1 版");
       await render("s2");
       expect(urls).toHaveLength(2);
-      expect(content()).toBe("第 1 版");
+      expect(latest).toMatchObject({ phase: "loading", previous: [{ content: "第 1 版" }] });
       await pending[1]!("第 2 版");
       expect(content()).toBe("第 2 版");
     });

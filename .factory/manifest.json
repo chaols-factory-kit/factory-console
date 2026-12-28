@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "31eef7c",
-    "commit": "31eef7ca8707c589b3b9d4b7f5a5a0da315cd921"
+    "version": "c6756df",
+    "commit": "c6756df0c6bc5e6f5b9f0dee7df49d63aafb7ce8"
   },
   "tier": "L3",
   "console": {
@@ -12,7 +12,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "1800557d9799f4f4c84503890a5e6c1a589f77eecd5e0f503bc8a63005d3449e"
+      "sha256": "0610e89e7aff1f1f1684e2a1a500bb060e71495f53682352e72e2c6bbcebc4ec"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -60,7 +60,7 @@
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
-      "sha256": "0b5b3d53f632841309f838171694826ac7f825a6a53aca3decc64ec34404bbe8"
+      "sha256": "c5668c40d707ee84c4bf521590c42b2091631d5ccec7053eb3e91c2a7db902ea"
     },
     ".factory/app-token.py": {
       "mode": "file",
@@ -80,7 +80,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "47c35ee3fbeb8294f2b6303869cdab1000da83585b35a0becdf9bffb1f82fb5c"
+      "sha256": "c264fb1a08722b4e5864483d386507b0e61313e8b8b529ae9265838dd13a38d8"
     },
     ".factory/gates.json": {
       "mode": "file",
@@ -102,9 +102,13 @@
       "mode": "file",
       "sha256": "d03d1889c83864df750ff125ef066daed16af16832526b9730bd964f75a5875b"
     },
+    ".factory/remote.py": {
+      "mode": "file",
+      "sha256": "27ce9115c2d50b35dd956befe028aeb72b8a139c322bb1120e149043890eda12"
+    },
     ".factory/sandbox.py": {
       "mode": "file",
-      "sha256": "e85fdcd9ebf91a0d74ece64e46e4102aa129696e8a56dd844b148f468f61444f"
+      "sha256": "6712c7cc9c7eee38c39c9dee6fa67b89c6e79f6448d4dc16f682cd1249bd3366"
     },
     ".factory/security.md": {
       "mode": "file",
@@ -140,7 +144,7 @@
     },
     "CONTEXT.md": {
       "mode": "region",
-      "sha256": "33c5618820c51cc3ce92cc2901186a51020a827c66f7ce33d8ca42d451b8c3a8"
+      "sha256": "6280c13391f78fc21bc81ca0e9a9f41048cd567aff3c875b525f5762c003c254"
     }
   },
   "profile": {

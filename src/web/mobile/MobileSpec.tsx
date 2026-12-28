@@ -300,7 +300,7 @@ export function MobileSpec({
           annotate
           tab={tab}
           onTab={pick}
-          tasksView={<TasksDoc feature={feature} annotate mobile={mobile} />}
+          tasksView={<TasksDoc feature={feature} annotate mobile={mobile} {...(tasks === null ? {} : { graph: { tasks, relations: closedRel.state } })} />}
           tasksToc={tocOfTasks}
         />
       </article>

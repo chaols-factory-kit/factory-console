@@ -172,13 +172,15 @@ describe("規格站：版本換了就重讀歷史", () => {
     expect(button(host, "退回")?.disabled).toBe(false);
   });
 
-  it("看過舊的一輪之後版本又換了：那一份文件的歷史也重讀", async () => {
+  it("看過舊的一輪之後：只有 spec.json 換版不重讀那一份文件的歷史，文件換了才重讀", async () => {
     versionsOf = { "spec.json": [V1, RETURNED, AGAIN], "requirements.md": [{ at: V1.at, sha: "r1", content: "第一版全文" }] };
     const { host, set } = await mountSpec(feature(AGAIN, "第二版全文"), true);
     await openStep(host, 1, "需求");
     const docReads = (): number => urls.filter((u) => u.endsWith("/versions/requirements.md")).length;
     expect(docReads()).toBe(1);
     await set(feature(APPROVED, "第二版全文"), false);
+    expect(docReads()).toBe(1);
+    await set(feature(APPROVED, "第三版全文"), false);
     expect(docReads()).toBe(2);
   });
 });
