@@ -7,6 +7,7 @@ import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { decisionQueue } from "../decide/queue.ts";
+import { ReqJumpContext, useReqJumpState } from "../docs/reqJump.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
 import type { SpecState } from "../detail/Now.tsx";
@@ -305,8 +306,13 @@ function TaskPageBody({
     requestedOk,
   });
   const picked: StepKey = follow.following ? stepOfStation(kind, follow.shown) : requestedOk ? (station as StepKey) : currentStep;
-  const selected: StepKey =
+  const fromUrl: StepKey =
     picked === "spec" && docsListed ? specDocStep(specFeature, !follow.following && station === "spec" ? "url" : "follow") : picked;
+  // 從拆單的「對應需求」跳過來：中欄換成需求，網址不動。網址自己換了（歷史、執行紀錄、別的站）就放掉。
+  const reqJump = useReqJumpState();
+  const dropReqJump = reqJump.drop;
+  useEffect(() => dropReqJump(), [station, run, history, dropReqJump]);
+  const selected: StepKey = reqJump.active !== null && docsListed ? "spec-requirements" : fromUrl;
   const selectedStation = stationOfStep(selected);
   // 工人失敗的執行紀錄連結放在正在寫的那一份上面；規格以外的站照舊。
   // 分辨站的中欄自己畫這個連結（triage-middle-states R5.1），這裡不重複。
@@ -334,6 +340,7 @@ function TaskPageBody({
   const [jump, setJump] = useState<string | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   const jumpTo = (key: string): void => {
+    reqJump.drop();
     setReveal(null);
     setJump(key);
   };
@@ -360,9 +367,14 @@ function TaskPageBody({
   }, [jump, reveal, selected, selectedStation, task]);
 
   const select = (key: StepKey): void => {
+    reqJump.drop();
     // 現在在規格：點它預設開的那一份，等於點現在的站。
     if (key === currentStep || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
-    else if (key !== selected || run !== undefined || history) follow.pause(key);
+    else if (key !== fromUrl || run !== undefined || history) follow.pause(key);
+  };
+  const followNow = (): void => {
+    reqJump.drop();
+    follow.follow();
   };
 
   // 等你決定掛在哪一站由 stationStates 判。判不出來（待補充或待裁決沒有來源）而任務在待決定清單裡，
@@ -391,12 +403,13 @@ function TaskPageBody({
           <ColumnBusyScope name="col-left">
             <nav className="three-col-left" aria-label="步驟">
               <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
-              <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
+              <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={followNow} />
             </nav>
           </ColumnBusyScope>
           <ColumnBusyScope name="col-middle">
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className={`handling-tabpanel three-col-mid ${widthCss.article}`}>
             <RevealContext.Provider value={reveal}>
+            <ReqJumpContext.Provider value={reqJump}>
             <WaitViewContext.Provider value={waitView}>
             {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {history ? (
@@ -447,6 +460,7 @@ function TaskPageBody({
               </>
             )}
             </WaitViewContext.Provider>
+            </ReqJumpContext.Provider>
             </RevealContext.Provider>
             {/* 放在中欄裡面：放在外面會多佔格線的一格，跑到右欄。 */}
             <NextBarOrphan task={task} />
