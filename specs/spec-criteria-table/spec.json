@@ -1,0 +1,22 @@
+{
+  "feature_name": "spec-criteria-table",
+  "issue": 3071,
+  "language": "zh-TW",
+  "created_at": "2026-12-28T00:00:00Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "updated_at": "2026-12-28T10:37:34Z"
+}

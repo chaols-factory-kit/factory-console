@@ -5,6 +5,7 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Relations, SpecFeature, Task } from "../../shared/model.ts";
 import { DOC_STALE } from "../../shared/model.ts";
+import { clearSpecDecisions } from "../actions/decidedSpec.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { asSpecLoad, withSpecLoad } from "../load/specLoadStub.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -29,6 +30,7 @@ afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  clearSpecDecisions();
 });
 
 function feature(over: Partial<SpecFeature> = {}, approvals?: Record<string, { generated: boolean; approved: boolean }>): SpecFeature {
@@ -294,6 +296,52 @@ describe("手機規格關卡", () => {
     expect(host.querySelector("a[href='#/m']")).not.toBeNull();
     expect(host.querySelector("a[href='#/m']")!.textContent).toContain("待決定");
     expect(btn(host, "核准")).toBeUndefined();
+  });
+
+  const barLook = (h: HTMLElement): [string, boolean][] =>
+    [...h.querySelectorAll<HTMLButtonElement>('[data-block="return-bar"] button')].map((b) => [(b.textContent ?? "").trim(), b.disabled]);
+
+  it("核准成功而新資料還沒讀到：寫成功，不寫文件被改過，按鈕不能按", async () => {
+    // GET 一直回送出前那一版。
+    stubFetch(feature(), () => json({ ok: true }));
+    const host = await mount();
+    await click(btn(host, "核准")!);
+    expect(host.textContent).toContain("成功");
+    expect(host.textContent).not.toContain("被改過");
+    expect(barLook(host)).toEqual([
+      ["已核准 設計", true],
+      ["退回", true],
+    ]);
+  });
+
+  it("退回成功而新資料還沒讀到：寫成功，不寫文件被改過，按鈕不能按", async () => {
+    stubFetch(feature(), () => json({ ok: true }));
+    const host = await mount();
+    await click(btn(host, "退回")!);
+    await type(host.querySelector("textarea")!, "不清楚");
+    await click(btn(host, "送出退回")!);
+    expect(host.textContent).toContain("成功");
+    expect(host.textContent).not.toContain("被改過");
+    expect(barLook(host)).toEqual([
+      ["核准", true],
+      ["已退回 設計", true],
+    ]);
+  });
+
+  it("退回送出失敗：兩顆回來，原因還在", async () => {
+    stubFetch(feature(), () => json({ ok: false, error: "GitHub 回 500" }, 500));
+    const host = await mount();
+    await click(btn(host, "退回")!);
+    await type(host.querySelector("textarea")!, "寫過的原因");
+    await click(btn(host, "送出退回")!);
+    expect(host.querySelector("textarea")!.value).toBe("寫過的原因");
+    expect(host.textContent).not.toContain("成功");
+    expect(host.textContent).not.toContain("被改過");
+    await click(btn(host, "取消")!);
+    expect(barLook(host)).toEqual([
+      ["核准", false],
+      ["退回", false],
+    ]);
   });
 
   it("文件被改過：重新載入那一道，並請廠主重讀", async () => {

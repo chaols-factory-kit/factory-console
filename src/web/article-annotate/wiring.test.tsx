@@ -3,6 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecFeature, Task } from "../../shared/model.ts";
+import { clearSpecDecisions } from "../actions/decidedSpec.ts";
 import { MobileAnswer } from "../mobile/MobileAnswer.tsx";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
@@ -35,6 +36,7 @@ afterEach(() => {
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  clearSpecDecisions();
 });
 
 const note = (doc: string, over: Partial<StoredText> = {}): StoredText => ({

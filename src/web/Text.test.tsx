@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { MantineProvider } from "@mantine/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -50,6 +51,50 @@ describe("Text：註腳與連結", () => {
   it("大標 5、6、分隔線、刪除線照樣畫出", () => {
     const html = render("##### a\n\n###### b\n\n---\n\n~~x~~");
     for (const t of ["<h5", "<h6", "<hr", "<del"]) expect(html).toContain(t);
+  });
+});
+
+describe("Text：有圖的段落", () => {
+  const paragraph = (md: string): HTMLParagraphElement => {
+    const host = document.createElement("div");
+    host.innerHTML = renderMedia(md, 7);
+    return host.querySelector("p")!;
+  };
+  const shape = (p: Element): string[] =>
+    [...p.children].map((c) => (c.hasAttribute("data-read") ? `字:${c.textContent}` : c.querySelector("img, video") ? "圖" : c.tagName));
+
+  it("文字下一行就是圖：段落帶 data-has-media，文字包在 data-read，圖沒有被包", () => {
+    const p = paragraph("前面的字\n![一](shots/a.png)\n後面的**字**");
+    expect(p.hasAttribute("data-has-media")).toBe(true);
+    expect(shape(p)).toEqual(["字:前面的字\n", "圖", "字:\n後面的字"]);
+    expect(p.querySelector("[data-read] img")).toBeNull();
+    expect(p.textContent).toBe("前面的字\n\n後面的字");
+  });
+
+  it("錄影與包著圖的連結也算", () => {
+    expect(paragraph("看 ![錄影](run.webm)").hasAttribute("data-has-media")).toBe(true);
+    const p = paragraph("看 [![一](a.png)](https://example.com) 這張");
+    expect(p.hasAttribute("data-has-media")).toBe(true);
+    expect(shape(p)).toEqual(["字:看 ", "圖", "字: 這張"]);
+    expect(p.querySelector("[data-read] a")).toBeNull();
+  });
+
+  it("沒有圖、只有被擋下的外部圖：輸出照舊", () => {
+    expect(renderMedia("只有**字**與[連結](https://example.com)", 7)).not.toMatch(/data-has-media|data-read/);
+    const blocked = renderMedia("前面 ![外](https://evil.example/x.png)", 7);
+    expect(blocked).not.toMatch(/data-has-media|data-read/);
+    expect(blocked).toContain('<p>前面 <span class="blocked-img">');
+  });
+
+  it("標原文行號時，data-src 照留", () => {
+    const html = renderToStaticMarkup(
+      <MantineProvider>
+        <Text pull={7} lineMarks>
+          {"字\n![一](a.png)"}
+        </Text>
+      </MantineProvider>,
+    );
+    expect(html).toMatch(/<p data-src="1-2" data-has-media="">/);
   });
 });
 

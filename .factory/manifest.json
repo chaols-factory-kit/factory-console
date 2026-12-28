@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "4b552e4",
-    "commit": "4b552e43cb20ee99ba59b88f0115520b0f438cc1"
+    "version": "4ddd7ad",
+    "commit": "4ddd7ad47ce0b010c1a30298b5b034a694715cfb"
   },
   "tier": "L3",
   "console": {
@@ -36,11 +36,11 @@
     },
     ".claude/skills/fac-intake/SKILL.md": {
       "mode": "file",
-      "sha256": "7acb06788e272ba40f44c5e272aa59aff259f12c31dbd68e5209e7c39288e434"
+      "sha256": "5a5b6e5407b4243fca6c0749ea159ac2ced0441620bd07007ec13b7888e98050"
     },
     ".claude/skills/fac-monitor/SKILL.md": {
       "mode": "file",
-      "sha256": "95eee711bc85a792f149c5645ff676fb8fd28a9b786870b6309c265af906eddb"
+      "sha256": "fb2a945cd4b55805ed7d7babd82edec3c805cf066273c9746ec55453f60169c0"
     },
     ".claude/skills/fac-review/SKILL.md": {
       "mode": "file",
@@ -52,7 +52,7 @@
     },
     ".claude/skills/fac-spec/SKILL.md": {
       "mode": "file",
-      "sha256": "35cb9615d66e1508354349887f8240ea1032c5f537451ec183cb09c7f80d8dc3"
+      "sha256": "8c1d4368daa5c70513daa37253aef8c8ceaa0103f2431358b013a390f0f32f63"
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
@@ -60,7 +60,7 @@
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
-      "sha256": "307071555220ed6ca4c2cfd8b290ebe53e30d1e614a46a125607fcf1218998c1"
+      "sha256": "0b5b3d53f632841309f838171694826ac7f825a6a53aca3decc64ec34404bbe8"
     },
     ".factory/app-token.py": {
       "mode": "file",
@@ -80,7 +80,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "3ffcd08af8ae5af2d0b5161fa4eff99ac5eb637ddba810d41dad6a663cfc0c39"
+      "sha256": "6ea4697c6695c989fbed8227ccc59e1f61cd352b01d7eb70863c652d53f6ae4e"
     },
     ".factory/gates.json": {
       "mode": "file",
@@ -124,7 +124,7 @@
     },
     ".factory/trace-stats.py": {
       "mode": "file",
-      "sha256": "978b7711eb77736f35ad7da7586c7f1c1365e77a636c110f51400b474d39652d"
+      "sha256": "b2032a02098bce2b14045ade7c5709878734c1d02d8434bc94260ccf6cd7dfd2"
     },
     ".factory/trace.py": {
       "mode": "file",
@@ -136,7 +136,7 @@
     },
     "CLAUDE.md": {
       "mode": "region",
-      "sha256": "607e08950e0935f151fdf11eaa43b5e52f312d6e5d42598d641a3146bd4754ef"
+      "sha256": "f6d5e510d4909762980da963f7e11e497dd15ff930ad9ef000768c9a64bbd995"
     },
     "CONTEXT.md": {
       "mode": "region",
