@@ -2,8 +2,8 @@
 
 順序：1 最先。2 與 3 可以同時做。4 等 2、3。5 等 3。4 與 5 可以同時做。
 
-- [ ] 1. 預覽內容
-- [ ] 1.1 五組任務與規格的初始資料
+- [x] 1. 預覽內容
+- [x] 1.1 五組任務與規格的初始資料
   - 全部是合成的。長相照 `design.md` 的 B1 那張表
   - 任務：`seed/issues/` 加 #9901、#9902、#9910 到 #9917、#9920 到 #9922、#9930、#9931。子任務的標題寫 `<feature> 子任務 K：<名稱>`，前面不加「範例：」
   - 規格：`seed/specs/` 加 `split-wait`、`split-plain`、`split-open`、`split-unreadable`、`split-single`。`split-wait`、`split-plain` 停在拆任務等核准。另外三組的 `phase` 是 `implementing`
@@ -14,7 +14,8 @@
   - 可觀察完成狀態：seed 來源讀得到上面每一筆任務與五份規格；讀 #9922 的關係會失敗，其他新任務讀得到；`split-wait` 的 `tasks.md` 有四個頂層項目、每個有 `_Depends:`、第一項前有表格、最後一項後有一節、有「對應需求」9 條的、夾一條找不到的、全部找不到的各一行；`split-plain` 沒有 `_Depends:` 而有一句順序說明
   - _Requirements: 範圍界定「預覽的初始資料」_
   - _Boundary: 預覽內容_
-- [ ] 1.2 檢查、測試與預覽情境跟上
+- [x] 1.2 檢查、測試與預覽情境跟上
+  - _偏離原計畫：規格要子任務標題寫 `split-open 子任務 K：…`，而 `seed-verify.mjs` 的合成標題規則只認 `demo-` 開頭的代號，改成另外放行 `split-open`、`split-unreadable`、`split-single` 這三個名字_
   - `seed/poll/clear.json`：新任務裡算待決定的（帶 `fac-needs-spec`、`fac-evidence` 這一類）都要清掉，不然 `seed:verify` 紅
   - `src/server/source/seed.test.ts`：「恰好有一筆 `relations_fail`」改成兩筆。其他數初始資料筆數的測試一起改
   - `scripts/seed-verify.mjs`：檢查五份規格、它們的任務與拆單的退回歷史還在
