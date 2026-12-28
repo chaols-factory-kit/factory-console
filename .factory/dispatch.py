@@ -636,9 +636,22 @@ def seconds_since(stamp):
     return (datetime.now(timezone.utc) - then).total_seconds()
 
 
+# 在等位子的那幾種。停派之後不再排任務，位子可能早就空了，真正在等的是停派的原因（腳手架 #362）。
+SLOT_WAITS = ("slots-full", "main-checkout-busy")
+
+
+def drop_slot_waits():
+    """拿掉上一次排任務記下的「等位子」。停派時它們是過期的，原因看 halt。"""
+    for number in [n for n, w in WAITING.items() if w["code"] in SLOT_WAITS]:
+        WAITING.pop(number)
+
+
 def write_waiting(factory: Path, halt=None):
-    """整份覆寫。寫不成不影響派工。"""
-    data = {"at": now_utc(), "halt": halt,
+    """整份覆寫。寫不成不影響派工。
+    停派時多寫 halt_reason，看得出是整座工廠停派、為什麼；任務上不留著過期的「等位子」（腳手架 #362）。"""
+    if halt is not None:
+        drop_slot_waits()
+    data = {"at": now_utc(), "halt": halt, "halt_reason": HALT_REASONS.get(halt),
             "tasks": [WAITING[n] for n in sorted(WAITING)]}
     try:
         tmp = factory / (WAITING_FILE + ".tmp")
@@ -5730,10 +5743,9 @@ def github_failed(factory: Path, quota, running: int, started: int, error, loggi
 
     以前直接退出，而退出要等手上的工人全部結束：不補位、不上線，鎖還拿著，cron 也接不了手。
     原因也要等到那時候才印。所以這裡馬上印出來。
-    「等位子」是上一次看到的，位子可能已經空了，不留著。"""
+    「等位子」是上一次看到的，位子可能已經空了，不留著：log_round 寫出去時拿掉（腳手架 #362）。"""
     print(f"\nGitHub {error}\n       這一次不排了。手上的工人照跑，最晚 {REPLAN_SECONDS} 秒後再試", flush=True)
-    for number in [n for n, w in WAITING.items() if w["code"] == "slots-full"]:
-        WAITING.pop(number)
+    drop_slot_waits()
     if logging:
         log_round(factory, quota, running, started, "github-down")
 
