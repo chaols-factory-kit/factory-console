@@ -17,7 +17,8 @@ export interface TaskRow {
   notes: string[];
 }
 
-const ITEM = /^\s*- \[([ xX])\] (\d+(?:\.\d+)*\.?)\s+(.*?)\s*$/;
+// 編號的勾選項目那一行。分批圖讀 _Depends: 時用同一個認法。
+export const ITEM = /^\s*- \[([ xX])\] (\d+(?:\.\d+)*\.?)\s+(.*?)\s*$/;
 const DEVIATION = /^_偏離原計畫：(.*)_$/;
 
 export function parseTasks(markdown: string): TaskRow[] {
