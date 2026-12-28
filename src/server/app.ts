@@ -10,6 +10,7 @@ import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
+import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
 import { createCiCache } from "./history/cache.ts";
 import { registerCiLogRoutes } from "./routes/ci-log.ts";
 import { registerHistoryRoutes } from "./routes/history.ts";
@@ -88,6 +89,8 @@ export interface AppOptions {
   usage?: UsageDirs;
   // 用量頁最後一區讀的報告目錄。由 main.ts 注入；沒給就讀不到。
   reports?: ReportsDirs;
+  // 工廠帳本的路徑。由 main.ts 注入（seed 模式指到 seed/）；沒給就是找不到。
+  factoryLogFile?: string;
   // 區網模式。由 main.ts 注入；沒給就是關。
   lan?: LanGuard;
   // 測試用：任何一次要打 GitHub 的動作都會先呼叫它。
@@ -324,6 +327,12 @@ export function createApp(opts: AppOptions): Hono {
     source: opts.source,
     now: () => (opts.now ? opts.now() : new Date().toISOString()),
     ...(opts.reports ? { dirs: opts.reports } : {}),
+  });
+  // 外迴圈紀錄頁：只讀工廠帳本，不打 GitHub。
+  registerFactoryLogRoutes(app, {
+    source: opts.source,
+    repo: opts.repo,
+    ...(opts.factoryLogFile ? { file: opts.factoryLogFile } : {}),
   });
   // 預覽造動作結果。只在 seed 模式有作用，要在所有送出路由（含跑派工）之前。
   app.use("/api/*", seedActionGate(opts.source));
