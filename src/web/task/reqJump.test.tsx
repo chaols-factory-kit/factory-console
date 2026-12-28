@@ -204,18 +204,31 @@ describe("「對應需求」那一行", () => {
     expect(jump.open).not.toHaveBeenCalled();
   });
 
-  it("拖著選字放開的那一下不跳走", async () => {
+  // 瀏覽器不讓人從連結裡面拖著選字，拖完放開照樣送出點擊。
+  const press = (el: Element, clientX: number): void => {
+    el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX, clientY: 10 }));
+  };
+
+  it("在連結上按住拖一段再放開，不跳走", async () => {
     const jump = jumpStub();
     const h = await render(doc(jump));
     const a = links(h)[0]!;
-    const range = document.createRange();
-    range.selectNodeContents(a);
-    document.getSelection()!.removeAllRanges();
-    document.getSelection()!.addRange(range);
-    const e = await click(a);
+    press(a, 10);
+    const e = await click(a, { detail: 1, clientX: 120, clientY: 10 });
     expect(e.defaultPrevented).toBe(true);
     expect(jump.open).not.toHaveBeenCalled();
-    document.getSelection()!.removeAllRanges();
+  });
+
+  it.each([
+    ["手抖幾個像素", { detail: 1, clientX: 12, clientY: 10 }],
+    ["用鍵盤按", { detail: 0 }],
+  ])("%s照樣跳", async (_name, init) => {
+    const jump = jumpStub();
+    const h = await render(doc(jump));
+    const a = links(h)[0]!;
+    press(a, 10);
+    await click(a, init);
+    expect(jump.open).toHaveBeenCalledTimes(1);
   });
 
   it("回來之後把那一個連結捲回原本的高度", async () => {

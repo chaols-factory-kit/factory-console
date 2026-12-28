@@ -22,6 +22,7 @@ export function TasksDoc({
 }): ReactNode {
   const jump = useContext(ReqJumpContext);
   const box = useRef<HTMLDivElement>(null);
+  const pressed = useRef({ x: 0, y: 0 });
   const restore = linked ? (jump?.restore ?? null) : null;
   const restored = jump?.restored;
 
@@ -45,15 +46,18 @@ export function TasksDoc({
         ? `#/m/spec/${encodeURIComponent(feature.name)}`
         : stepHref(feature.issue, "spec-requirements");
 
+  const onMouseDown = (e: MouseEvent<HTMLDivElement>): void => {
+    pressed.current = { x: e.clientX, y: e.clientY };
+  };
+
   const onClick = (e: MouseEvent<HTMLDivElement>): void => {
     const link = (e.target as Element).closest<HTMLAnchorElement>("a[data-req-ids]");
     // 別人已經擋掉的不理（手機選句中）；有修飾鍵的放行，照網址開。
     if (link === null || jump === null || e.defaultPrevented) return;
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    // 在這一行上拖著選字（要加標註），放開也會點到它。
-    const selection = document.getSelection();
-    if (selection !== null && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(link)) return;
+    // 在這一行上拖著想選字，放開也算點擊。游標移動過就不跳；鍵盤按的（detail 0）沒有位置可比。
+    if (e.detail > 0 && Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) > 4) return;
     jump.open({
       from: link.dataset.reqFrom ?? "",
       ids: (link.dataset.reqIds ?? "").split(","),
@@ -63,7 +67,7 @@ export function TasksDoc({
   };
 
   return (
-    <div ref={box} onClick={onClick}>
+    <div ref={box} onMouseDown={onMouseDown} onClick={onClick}>
       {!annotate || feature.issue === null ? (
         <Text spec tasksDoc {...(reqHref === undefined ? {} : { reqHref })}>
           {file.content}
