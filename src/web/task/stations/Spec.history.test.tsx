@@ -55,16 +55,16 @@ afterEach(() => {
 
 type Gate = [boolean, boolean];
 // 每一版帶自己的 updated_at，跟真的 spec.json 一樣。
-const spec = (at: string, req: Gate, design: Gate = [false, false]): string =>
+const spec = (at: string, req: Gate, design: Gate = [false, false], tasks: Gate = [false, false]): string =>
   JSON.stringify({
     updated_at: at,
     approvals: {
       requirements: { generated: req[0], approved: req[1] },
       design: { generated: design[0], approved: design[1] },
-      tasks: { generated: false, approved: false },
+      tasks: { generated: tasks[0], approved: tasks[1] },
     },
   });
-const version = (at: string, req: Gate, design?: Gate): Version => ({ at, sha: at, content: spec(at, req, design) });
+const version = (at: string, req: Gate, design?: Gate, tasks?: Gate): Version => ({ at, sha: at, content: spec(at, req, design, tasks) });
 
 const feature = (v: Version, files: Record<string, string>): SpecFeature => ({
   name: "demo",
@@ -224,6 +224,29 @@ describe("規格站：頁面開著時下一道寫好了", () => {
     expect(rounds(host)).toBe(2);
     const body = bar(host)?.closest("[data-stepper-body]");
     expect(body?.textContent).toContain("第二版全文");
+    expect(buttons(host)).toContain("核准");
+    expect(buttons(host)).toContain("退回");
+  });
+
+  it("規格關卡（拆單）：拆單剛寫好，歷史讀到前沒有「核准」「退回」，讀到後跟全文一起出現", async () => {
+    const before = version("2026-12-01T14:00:00Z", [true, true], [true, true]);
+    const written = version("2026-12-01T15:00:00Z", [true, true], [true, true], [true, false]);
+    versionsOf = { "spec.json": [V1, V2, V3, before] };
+    const { host, render } = await mount(feature(before, BOTH), false, "tasks", atGate);
+    let arrive = (): void => {};
+    override = () =>
+      new Promise((resolve) => {
+        arrive = () => resolve(ok([V1, V2, V3, before, written]));
+      });
+    await render(feature(written, { ...BOTH, "tasks.md": "- [ ] 1. 第一項\n  - 拆單細節全文\n" }), true);
+    expect(loading(host)).not.toBeNull();
+    expect(buttons(host)).not.toContain("核准");
+    expect(buttons(host)).not.toContain("退回");
+    await act(async () => arrive());
+    await act(async () => {});
+    const body = bar(host)?.closest("[data-stepper-body]");
+    expect(body?.textContent).toContain("第一項");
+    expect(body?.textContent).toContain("拆單細節全文");
     expect(buttons(host)).toContain("核准");
     expect(buttons(host)).toContain("退回");
   });
