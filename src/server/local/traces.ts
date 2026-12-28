@@ -175,27 +175,38 @@ export function readableFile(dir: string, realDir: string, name: string): string
   return target;
 }
 
-// 一輪的成敗：讀 traces/<stem>.json 的根 span。沒有檔、讀不到、壞掉都回 null，不丟錯。
-// stem 由呼叫端驗過樣式，這裡不接受路徑。
-export function readRunResult(traceDir: string, stem: string): RoundResult | null {
-  if (!/^\d{8}-\d{6}-fac-[a-z0-9-]+-\d+$/.test(stem)) return null;
+// traces/<stem>.json 的根 span。沒有這個檔回 undefined；在但讀不到、壞掉回 null。不丟錯。
+// stem 由這裡再驗一次樣式，不接受路徑。
+function runRootOf(traceDir: string, stem: string): Json | null | undefined {
+  if (!/^\d{8}-\d{6}-fac-[a-z0-9-]+-\d+$/.test(stem)) return undefined;
   try {
     const realDir = realpathSync(traceDir);
     const file = readableFile(realDir, realDir, `${stem}.json`);
     if (file === null) return null;
     const spans = spansOf(readJsonCached(file));
     if (spans === null) return null;
-    const root = spans.find((s) => s.parentSpanId === undefined || s.parentSpanId === null || s.parentSpanId === "");
-    return root === undefined ? null : resultOf(readAttrs(root));
-  } catch {
-    return null;
+    return spans.find((s) => s.parentSpanId === undefined || s.parentSpanId === null || s.parentSpanId === "") ?? null;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? undefined : null;
   }
 }
 
-// 單一檔只取算「平常」要的東西：全部 spanId（跨檔去重用）與每個根輪的 task、站、耗時。
+// 一輪的成敗。沒有檔、讀不到、壞掉都回 null。
+export function readRunResult(traceDir: string, stem: string): RoundResult | null {
+  const root = runRootOf(traceDir, stem);
+  return root ? resultOf(readAttrs(root)) : null;
+}
+
+// 一輪的耗時，跟算「平常」同一個量法。沒有這個檔回 undefined，呼叫端才改用別的來源；量不出來回 null。
+export function readRunDuration(traceDir: string, stem: string): number | null | undefined {
+  const root = runRootOf(traceDir, stem);
+  return root ? durationOf(root) : root;
+}
+
+// 單一檔只取算「平常」要的東西：全部 spanId（跨檔去重用）與每個根輪的 task、站、耗時、token。
 export interface TraceLite {
   spanIds: string[];
-  roots: { spanId: string; task: number; station: Station; duration_ms: number | null }[];
+  roots: { spanId: string; task: number; station: Station; duration_ms: number | null; tokens: number | null }[];
 }
 
 // 壞檔、太大、不是一般檔、指到目錄外都回 null，不丟錯。檔內同一個 spanId 取先出現的。
@@ -217,9 +228,16 @@ export function readTraceLite(realDir: string, name: string): TraceLite | null {
     out.spanIds.push(s.spanId);
     if (s.parentSpanId !== undefined && s.parentSpanId !== null && s.parentSpanId !== "") continue;
     try {
-      const key = rootKeyOf(s, readAttrs(s));
+      const m = readAttrs(s);
+      const key = rootKeyOf(s, m);
       if (key !== null) {
-        out.roots.push({ spanId: key.spanId, task: key.task, station: key.station, duration_ms: durationOf(s) });
+        out.roots.push({
+          spanId: key.spanId,
+          task: key.task,
+          station: key.station,
+          duration_ms: durationOf(s),
+          tokens: num(m, "llm.token_count.total"),
+        });
       }
     } catch {
       continue;

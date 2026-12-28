@@ -24,6 +24,32 @@ export const SUMMARY_MAX_CHARS = 4000;
 export const ERROR_MAX_CHARS = 2000;
 const CUT = "…";
 
+// 讀取上限。現有的三支路由用 RUN_LIMITS；讀指定的一輪用自己那一組（round-at.ts）。
+export interface ComposeLimits {
+  fileBytes: number;
+  inputChars: number;
+  summaryChars: number;
+}
+export const RUN_LIMITS: ComposeLimits = {
+  fileBytes: RUN_LOG_MAX_BYTES,
+  inputChars: INPUT_MAX_CHARS,
+  summaryChars: SUMMARY_MAX_CHARS,
+};
+
+export interface Composed {
+  result: RunRecordResult;
+  // .jsonl 或 .log 讀失敗的原因。另一個檔有內容時 result 照樣是 ok。
+  read_error: string | null;
+  // .jsonl 超過上限，只讀了尾端。
+  cut: boolean;
+}
+
+// 讀指定的一輪時，一輪找到了沒有。alive 是呼叫端判的「還在不在跑」。
+export type FoundRound =
+  | { status: "gone" }
+  | { status: "unreadable"; reason: string }
+  | { status: "found"; composed: Composed; alive: RunAlive };
+
 // 只用來算比例，不當帳單（design 6.1）。
 export const COST_WEIGHTS = { input: 1, output: 5, cache_creation: 1.25, cache_read: 0.1 } as const;
 
@@ -143,7 +169,7 @@ interface Built {
   said: RunSaid[];
 }
 
-function build(events: Ev[], logFails: string[], alive: RunAlive): Built {
+function build(events: Ev[], logFails: string[], alive: RunAlive, limits: ComposeLimits): Built {
   let model: string | null = null;
   let outcome: RunRecord["outcome"] = null;
   let summary: string | null = null;
@@ -170,7 +196,7 @@ function build(events: Ev[], logFails: string[], alive: RunAlive): Built {
       case "tool_use": {
         const call: RunCall = {
           name: cleanText(typeof ev.name === "string" ? ev.name : "?", 100),
-          input: cleanText(inputText(ev.input), INPUT_MAX_CHARS),
+          input: cleanText(inputText(ev.input), limits.inputChars),
           status: "pending",
           error: null,
           started_at_ms: finiteT(ev.t) === null ? null : Math.round(finiteT(ev.t)! * 1000),
@@ -208,7 +234,7 @@ function build(events: Ev[], logFails: string[], alive: RunAlive): Built {
       case "result": {
         const failed = ev.is_error === true || ev.subtype !== "success";
         outcome = failed ? "failure" : "success";
-        summary = typeof ev.result === "string" ? cleanText(ev.result, SUMMARY_MAX_CHARS) : null;
+        summary = typeof ev.result === "string" ? cleanText(ev.result, limits.summaryChars) : null;
         rawCost = typeof ev.total_cost_usd === "number" && Number.isFinite(ev.total_cost_usd) ? ev.total_cost_usd : null;
         total = {
           cost_usd: rawCost,
@@ -251,9 +277,9 @@ function build(events: Ev[], logFails: string[], alive: RunAlive): Built {
   return { model, outcome: running ? null : outcome, summary: running ? null : summary, total, steps, said };
 }
 
-function readOne(readTail: ReadTail, path: string): { read: TailRead | null; reason: string | null } {
+function readOne(readTail: ReadTail, path: string, maxBytes: number): { read: TailRead | null; reason: string | null } {
   try {
-    return { read: readTail(path, RUN_LOG_MAX_BYTES), reason: null };
+    return { read: readTail(path, maxBytes), reason: null };
   } catch (e) {
     return { read: null, reason: reasonOf(e) };
   }
@@ -276,7 +302,7 @@ export function readRunRecord(
   if (!Number.isSafeInteger(n) || n < 1) return null;
   const run = scanned.runs[n - 1];
   if (run === undefined) return null;
-  return composeRun(runsDir, run, scanned.logs.has(run.stem), state, readTail);
+  return composeRun(runsDir, run, scanned.logs.has(run.stem), state, readTail).result;
 }
 
 // 已經知道是哪一輪（檔名與有沒有 .log）時的合成。seed 版本也走這裡，輪的順序由呼叫端決定。
@@ -286,18 +312,22 @@ export function composeRun(
   hasLog: boolean,
   state: RunStateInput,
   readTail: ReadTail = defaultReadTail,
-): RunRecordResult {
-  const j = readOne(readTail, join(runsDir, `${run.stem}.jsonl`));
-  const l = hasLog ? readOne(readTail, join(runsDir, `${run.stem}.log`)) : { read: null, reason: null };
+  limits: ComposeLimits = RUN_LIMITS,
+): Composed {
+  const j = readOne(readTail, join(runsDir, `${run.stem}.jsonl`), limits.fileBytes);
+  const l = hasLog ? readOne(readTail, join(runsDir, `${run.stem}.log`), limits.fileBytes) : { read: null, reason: null };
+  const read_error = j.reason ?? l.reason;
+  const cut = j.read !== null && j.read.size > j.read.bytes.length;
+  const composed = (result: RunRecordResult): Composed => ({ result, read_error, cut });
 
-  const events = j.read === null ? [] : parseEvents(j.read.bytes, j.read.size > j.read.bytes.length);
+  const events = j.read === null ? [] : parseEvents(j.read.bytes, cut);
   const logFails = l.read === null ? [] : failureTexts(l.read.bytes, l.read.size > l.read.bytes.length);
   const logHasContent = l.read !== null && l.read.bytes.some((b) => b > 0x20);
 
   if (events.length === 0 && !logHasContent) {
     const docker = state.dockerLines;
     if (docker !== null && docker.length > 0) {
-      return {
+      return composed({
         status: "ok",
         record: {
           station: run.station,
@@ -312,17 +342,16 @@ export function composeRun(
           docker_lines: docker.map((x) => ({ at: x.at, text: cleanText(x.text, 20000) })),
           said: [],
         },
-      };
+      });
     }
-    const why = j.reason ?? l.reason;
-    return {
+    return composed({
       status: "no-record",
-      reason: why === null ? "兩個檔案都沒有內容，Docker 也沒有 log" : `${why}，Docker 也沒有 log`,
-    };
+      reason: read_error === null ? "兩個檔案都沒有內容，Docker 也沒有 log" : `${read_error}，Docker 也沒有 log`,
+    });
   }
 
-  const b = build(events, logFails, state.alive);
-  return {
+  const b = build(events, logFails, state.alive, limits);
+  return composed({
     status: "ok",
     record: {
       station: run.station,
@@ -337,5 +366,5 @@ export function composeRun(
       docker_lines: null,
       said: b.said,
     },
-  };
+  });
 }
