@@ -119,10 +119,11 @@ function standIn(feature: SpecFeature, task: Task, rows: RunRow[], known: SpecVe
   return { at, sha: feature.spec_json.sha, content: feature.spec_json.content };
 }
 
-// 現在的 spec.json 說這一份寫好了，排出來的最後一輪卻沒有它的那一步。
+// 現在的 spec.json 說這一份寫好了，排出來的最後一輪卻沒有它的那一步，或那一輪已經退回：歷史還沒跟上。
 function lacksDoc(feature: SpecFeature, tab: DocTab, built: SpecSteps): boolean {
   if (gateStates(feature)?.[gateOf(tab)].generated !== true) return false;
-  return built.rounds.at(-1)?.steps.some((s) => s.versionIndex !== undefined) !== true;
+  const last = built.rounds.at(-1)?.steps ?? [];
+  return !last.some((s) => s.versionIndex !== undefined) || last.some((s) => s.outcome === "returned");
 }
 
 // 這一輪的那一版：不晚於產出那一刻（容許 spec.json 比文件晚幾十秒進 commit）的最後一版。
