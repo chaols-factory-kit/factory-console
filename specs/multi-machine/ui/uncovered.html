@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原稿沒畫的三處</title>
+<style>
+:root { --body:#fff; --page:#f6f7f8; --text:#212529; --dim:#868e96; --line:#dee2e6; --hover:#f1f3f5; --red:#e03131; --blue:#228be6; --track:#e9ecef; }
+.dark { --body:#242424; --page:#1a1a1a; --text:#c9c9c9; --dim:#828282; --line:#424242; --hover:#2e2e2e; --red:#ff8787; --blue:#4dabf7; --track:#3b3b3b; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif; line-height:1.55; background:var(--page); color:var(--text); }
+main { padding:16px 12px 40px; }
+h1 { font-size:20px; margin:0; } h2 { font-size:16px; margin:28px 0 8px; }
+.sub { color:var(--dim); font-size:13px; }
+button { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--line); border-radius:6px; background:var(--body); color:var(--text); cursor:pointer; }
+button[aria-pressed="true"] { border-color:var(--blue); color:var(--blue); font-weight:600; }
+.bar-btns { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.row { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+.box { width:640px; max-width:100%; padding:12px 14px; background:var(--body); border:1px solid var(--line); border-radius:8px; }
+.phone { width:366px; }
+.cap { font-size:13px; font-weight:600; margin:0 0 6px; }
+.step { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:baseline; font-size:14px; }
+.step b { font-weight:600; } .step span { color:var(--dim); font-size:13px; }
+.tag { padding:0 8px; border-radius:999px; background:var(--hover); font-size:12px; }
+.bad { color:var(--red); }
+.log { margin-top:8px; border-top:1px solid var(--line); padding-top:6px; font-size:13px; }
+.log div { display:flex; gap:8px; padding:2px 0; }
+.log code { flex:none; color:var(--dim); }
+.log p { margin:0; flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+/* 手機小卡 */
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:366px; max-width:100%; }
+.tile { padding:10px 12px; background:var(--body); border:1px solid var(--line); border-radius:10px; }
+.tile small { display:block; font-size:12px; color:var(--dim); }
+.tile strong { font-size:24px; line-height:1.3; } .tile strong i { font-style:normal; font-size:12px; font-weight:400; color:var(--dim); }
+/* 選單 */
+.menu { width:360px; max-width:100%; padding:12px 16px; background:var(--body); border:1px solid var(--line); border-radius:8px; }
+.gt { display:flex; justify-content:space-between; font-weight:600; font-size:13px; }
+.gt span { font-weight:400; }
+table { width:100%; border-collapse:collapse; font-size:13px; margin-top:4px; }
+th { text-align:left; font-weight:400; font-size:12px; color:var(--dim); }
+td { padding:4px 0; } td + td, th + th { width:25%; padding-left:12px; }
+.meter { height:4px; border-radius:2px; background:var(--track); overflow:hidden; }
+.meter i { display:block; height:100%; background:var(--blue); }
+</style>
+</head>
+<body>
+<main>
+<h1>原稿沒畫的三處</h1>
+<div class="sub">資料是寫死的範例。原稿在 docs/design/multi-machine/。</div>
+<div class="bar-btns"><button id="theme" type="button">切換深色</button></div>
+
+<h2>1. 任務頁：工人在輔機跑</h2>
+<div class="bar-btns" id="states">
+  <button type="button" data-s="helper" aria-pressed="true">在輔機跑</button>
+  <button type="button" data-s="many">三台，在輔機 B 跑</button>
+  <button type="button" data-s="lost">輔機連不上</button>
+  <button type="button" data-s="new">剛起來，還沒有動作</button>
+  <button type="button" data-s="main">在主機跑（跟現在一樣）</button>
+</div>
+<div class="row">
+  <div><p class="cap">電腦版</p><div class="box" data-task></div></div>
+  <div><p class="cap">手機版 390</p><div class="box phone" data-task></div></div>
+</div>
+
+<h2>2. 手機首頁的「進行中」小卡（問題 2）</h2>
+<p class="cap">A（建議）：只寫筆數。連不上才多一行紅字</p>
+<div class="tiles">
+  <div class="tile"><small>待決定</small><strong>3</strong></div>
+  <div class="tile"><small>重大與重要</small><strong>1</strong></div>
+  <div class="tile"><small>進行中</small><strong>4</strong><small class="bad">輔機連不上</small></div>
+  <div class="tile"><small>待派工與等待中</small><strong>12</strong></div>
+</div>
+<p class="cap" style="margin-top:14px">B：照電腦版寫上限與每台幾個（三台、連不上一台）</p>
+<div class="tiles">
+  <div class="tile"><small>待決定</small><strong>3</strong></div>
+  <div class="tile"><small>重大與重要</small><strong>1</strong></div>
+  <div class="tile"><small>進行中</small><strong>6 <i>/8 筆</i></strong><small>比平常久 1・主機 4・輔機 A 2・<span class="bad">輔機 B 連不上</span></small></div>
+  <div class="tile"><small>待派工與等待中</small><strong>12</strong></div>
+</div>
+
+<h2>3. 頭像選單的冷卻中（問題 1）</h2>
+<div class="bar-btns" id="cool">
+  <button type="button" data-c="" aria-pressed="true">平常</button>
+  <button type="button" data-c="冷卻中 12 分">冷卻中</button>
+  <button type="button" data-c="讀取失敗">讀取失敗</button>
+</div>
+<div class="menu">
+  <div class="gt">機器<span class="bad" id="coolText"></span></div>
+  <table>
+    <tr><th></th><th>工人</th><th>CPU</th><th>記憶體</th></tr>
+    <tr><td>主機</td><td>4 / 4<div class="meter"><i style="width:100%"></i></div></td><td>78%<div class="meter"><i style="width:78%"></i></div></td><td>42%<div class="meter"><i style="width:42%"></i></div></td></tr>
+    <tr><td>輔機</td><td>2 / 4<div class="meter"><i style="width:50%"></i></div></td><td>39%<div class="meter"><i style="width:39%"></i></div></td><td>31%<div class="meter"><i style="width:31%"></i></div></td></tr>
+  </table>
+</div>
+</main>
+<script>
+const rows = '<div class="log"><div><code>20:11</code><p>讀檔 src/web/standing/cells.ts</p></div><div><code>20:12</code><p>跑指令 npm test，一段很長很長的說明文字會被截斷，不會把畫面撐寬</p></div></div>';
+const head = (where, extra) => '<div class="step"><b>執行紀錄</b><span>正在跑・跑了 12 分鐘</span>' + (where ? '<span class="tag">' + where + '</span>' : '') + (extra || '') + '</div>';
+const views = {
+  helper: head('在輔機跑') + rows,
+  many: head('在輔機 B 跑') + rows,
+  lost: '<div class="step"><b>執行紀錄</b><span class="tag">在輔機跑</span><span class="bad">輔機連不上，最後看到 20:15</span></div>' + rows,
+  new: head('在輔機跑') + '<div class="log">工人起來了，還沒有動作</div>',
+  main: head('') + rows,
+};
+const pick = (group, btn) => group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+const show = s => document.querySelectorAll('[data-task]').forEach(el => { el.innerHTML = views[s]; });
+document.getElementById('states').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pick(e.currentTarget, b); show(b.dataset.s); });
+document.getElementById('cool').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pick(e.currentTarget, b); document.getElementById('coolText').textContent = b.dataset.c; });
+document.getElementById('theme').addEventListener('click', () => document.body.classList.toggle('dark'));
+show('helper');
+</script>
+</body>
+</html>
