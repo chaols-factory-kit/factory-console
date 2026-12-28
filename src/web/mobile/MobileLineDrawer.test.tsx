@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MantineProvider } from "@mantine/core";
 import { act, type ReactNode } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Task } from "../../shared/model.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { MobileLine } from "./MobileLine.tsx";
@@ -116,6 +116,86 @@ describe("手機產線頁的抽屜", () => {
     });
     expect(drawer()).toBeNull();
     expect(window.history.length).toBeLessThanOrEqual(lenBefore + 1);
+  });
+
+  // #1 排隊、被 #2 擋住：卡上有一個別的任務的連結。
+  const queued = (n: number): Task => {
+    const t = open(n);
+    t.place = { box: "實作", state: "queued", since: null, blocker_station: true, stopped_from: null };
+    return t;
+  };
+  const rel = (blocked_by: number[]) => ({ status: "ok" as const, parent: null, children: [], blocked_by, blocked_by_unlisted: [], blocks: [], mentioned_by: [] });
+  const blocked = (): ReactNode => (
+    <MobileLine
+      tasks={[queued(1), open(2)]}
+      now={NOW}
+      repo="o/r"
+      failure={null}
+      relations={{ phase: "loaded", status: "ok", relations: { 1: rel([2]), 2: rel([]) } }}
+    />
+  );
+  const card = (n: number): HTMLElement => [...drawer()!.querySelectorAll<HTMLElement>(".station-card")].find((c) => c.querySelector(".task-no")!.textContent === `#${n}`)!;
+  const click = (el: Element): Promise<void> =>
+    act(async () => {
+      (el as HTMLElement).click();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+  it("手機抽屜用同一張卡；卡本身與別的任務編號都去手機任務頁", async () => {
+    window.history.replaceState(null, "");
+    window.location.hash = "#/m/line";
+    const host = await mount(blocked());
+    await pick(host, "實作");
+    expect(card(1).querySelector(".sc-note .sc-label")!.textContent).toBe("等待");
+    await click(card(1).querySelector("a.sc-ref")!);
+    expect(window.location.hash).toBe("#/m/task/2");
+    // 實際的 App 換頁就卸掉產線頁；這裡還掛著，抽屜因換頁收起，再開一次。
+    await pick(host, "實作");
+    await click(card(1).querySelector("a.sc-main")!);
+    expect(window.location.hash).toBe("#/m/task/1");
+  });
+
+  it("從卡上的連結離開、再按上一頁，抽屜開在同一站、同一個捲動位置", async () => {
+    // jsdom 不排版，scrollTop 寫了不會記住。
+    const tops = new WeakMap<Element, number>();
+    Object.defineProperty(HTMLElement.prototype, "scrollTop", {
+      configurable: true,
+      get(this: Element) {
+        return tops.get(this) ?? 0;
+      },
+      set(this: Element, v: number) {
+        tops.set(this, v);
+      },
+    });
+    onTestFinished(() => void delete (HTMLElement.prototype as { scrollTop?: number }).scrollTop);
+    window.history.replaceState(null, "");
+    window.location.hash = "#/m/line";
+    const host = document.createElement("div");
+    document.body.append(host);
+    const first = createTestRoot(host);
+    await act(async () => {
+      first.render(<MantineProvider>{blocked()}</MantineProvider>);
+    });
+    await pick(host, "實作");
+    const list = drawer()!.querySelector<HTMLElement>(".sd-list")!;
+    await act(async () => {
+      list.scrollTop = 40;
+      list.dispatchEvent(new Event("scroll", { bubbles: true }));
+      // 捲動位置停下來約 100 毫秒後寫進瀏覽紀錄。
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    await click(card(1).querySelector("a.sc-ref")!);
+    // App 換到任務頁時產線頁整個卸掉。
+    await act(async () => first.unmount());
+    expect(drawer()).toBeNull();
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(window.location.hash).toBe("#/m/line");
+    await mount(blocked());
+    expect(drawer()!.getAttribute("aria-label")).toBe("實作");
+    expect(drawer()!.querySelector<HTMLElement>(".sd-list")!.scrollTop).toBe(40);
   });
 
   it("樣式檔有手機寬度蓋滿的規則", () => {

@@ -52,7 +52,7 @@ describe("卡片的合併中標記", () => {
   });
 
   it("除了標記，卡片的 DOM 與沒有 queue 時相同", () => {
-    const withMark = html(task({ position: 3, state: "QUEUED" })).replace(/<span class="mc-merging" data-merging="">合併中<\/span>/, "");
+    const withMark = html(task({ position: 3, state: "QUEUED" })).replace(/<span class="mc-merging" data-fact="merging" data-merging="">合併中<\/span>/, "");
     expect(withMark).toBe(html(task()));
   });
 

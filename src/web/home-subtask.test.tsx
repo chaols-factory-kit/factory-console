@@ -171,13 +171,15 @@ describe("待決定列表", () => {
 });
 
 describe("站的視窗與清單", () => {
-  it("視窗的卡：of #M 在編號後、不是連結的內層、標題去代號", async () => {
+  it("抽屜的卡：不寫 of #M，改寫「主任務」那一行；標題去代號、提示帶原標題", async () => {
     const host = await mount(<StationCard task={child} now={NOW} />, loaded);
-    expect(host.querySelector(".sc-head .of-parent")?.textContent).toBe("of #100");
+    expect(ofIn(host)).toBeNull();
+    const parentLine = host.querySelector('.sc-note[data-fact="parent"]')!;
+    expect(parentLine.querySelector(".sc-label")?.textContent).toBe("主任務");
+    expect(parentLine.querySelector(".sc-value")?.textContent).toBe("#100 主任務的全名");
     expect(host.querySelector(".sc-title")?.textContent).toBe("首頁各處");
-    const a = host.querySelector("a")!;
-    expect(a.getAttribute("title") ?? a.getAttribute("aria-label")).toContain(FULL);
-    expect(host.querySelectorAll("a").length).toBe(1);
+    expect(host.querySelector("a.sc-main")!.getAttribute("title")).toContain(FULL);
+    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#/task/101", "#/task/100"]);
   });
 
   it("非子任務與 loading：照原標題", async () => {
