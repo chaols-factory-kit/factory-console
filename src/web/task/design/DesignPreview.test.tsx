@@ -586,4 +586,9 @@ describe("整條能點（design-preview-open 2.3）", () => {
     expect(css).toMatch(/:global\(\.m-shell\) \.section\s*\{[^}]*--head-h:\s*44px/);
     expect(css).toMatch(/\.head\s*\{[^}]*min-height:\s*var\(--head-h\)/);
   });
+
+  it("手機寬度的間距 6px 蓋得過 button.head 的 8px：選擇器權重相同", () => {
+    const css = readFileSync("src/web/task/design/DesignPreview.module.css", "utf8");
+    expect(css).toMatch(/@media \(max-width: 600px\)\s*\{[^]*?button\.head,\s*\.head\s*\{\s*gap:\s*6px/);
+  });
 });

@@ -47,6 +47,8 @@ button.head,
   .row {
     --indent: 12px;
   }
+  /* 要帶 button.head：只寫 .head 蓋不過上面那一條。 */
+  button.head,
   .head {
     gap: 6px;
   }
