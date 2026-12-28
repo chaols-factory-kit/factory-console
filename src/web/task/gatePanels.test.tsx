@@ -365,6 +365,25 @@ describe("規格站", () => {
     for (const gone of ["#21", "開著", "已關掉"]) expect(doc.textContent).not.toContain(gone);
   });
 
+  it("拆單最上面的分批圖：任務頁把關係傳下去", async () => {
+    const f = feature();
+    f.spec_json.content = JSON.stringify({
+      approvals: {
+        requirements: { generated: true, approved: true },
+        design: { generated: true, approved: true },
+        tasks: { generated: true, approved: false },
+      },
+    });
+    f.files["tasks.md"] = { content: "- [ ] 1. 甲\n  - _Depends: none_\n- [ ] 2. 乙\n  - _Depends: 1_\n", sha: "t" };
+    const task = atBox("規格關卡");
+    const rel = { status: "ok", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] };
+    const relations = { phase: "loaded", status: "ok", relations: { [f.issue!]: rel } };
+    const host = await mount(task, { spec: { phase: "loaded", feature: f }, relations } as never, "spec-tasks");
+    await expandAll(host);
+    const boxes = [...host.querySelectorAll('[data-block="spec-docs"] [data-part="wave-box"]')];
+    expect(boxes.map((b) => b.textContent)).toEqual(["1. 甲", "2. 乙等 1"]);
+  });
+
   it("畫面：有 ui/*.html 才列在左欄，沒有的寫跳過", async () => {
     const host = await mount(atBox("規格關卡"), { spec: { phase: "loaded", feature: feature() } }, "spec-ui");
     await expandAll(host);

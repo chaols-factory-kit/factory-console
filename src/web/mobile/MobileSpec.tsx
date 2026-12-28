@@ -310,7 +310,7 @@ export function MobileSpec({
             tab={tab}
             onTab={pick}
             reqJump={reqJump}
-            tasksView={<TasksDoc feature={feature} annotate mobile={mobile} linked />}
+            tasksView={<TasksDoc feature={feature} annotate mobile={mobile} linked {...(tasks === null ? {} : { graph: { tasks, relations: closedRel.state } })} />}
             tasksToc={tocOfTasks}
           />
         </ReqJumpContext.Provider>

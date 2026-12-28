@@ -601,7 +601,7 @@ function PanelBody({
   const dock = waiting && !asking ? <ActionDock task={task} parent={parent} spec={spec} onSpecDone={onSpecDone} /> : null;
   if (station === "spec") {
     const specPanel = (
-      <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} waiting={waiting && !asking} onSpecDone={onSpecDone} writing={writing} share={share} versionsCache={versionsCache} />
+      <Spec key={doc ?? "default"} doc={doc} task={task} tasks={tasks} spec={spec} relation={relation} {...(relations === undefined ? {} : { relations })} waiting={waiting && !asking} onSpecDone={onSpecDone} writing={writing} share={share} versionsCache={versionsCache} />
     );
     if (asking) {
       return (
