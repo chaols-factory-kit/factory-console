@@ -3,15 +3,14 @@
   "issue": 3080,
   "language": "zh-TW",
   "created_at": "2026-12-28T00:00:00Z",
-  "phase": "requirements-generated",
-  "hold": "待釐清事項有 3 題要廠主答",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
       "approved": true
     },
     "design": {
-      "generated": false,
+      "generated": true,
       "approved": false
     },
     "tasks": {
@@ -19,5 +18,5 @@
       "approved": false
     }
   },
-  "updated_at": "2026-12-28T19:54:34Z"
+  "updated_at": "2026-12-28T20:03:11Z"
 }
