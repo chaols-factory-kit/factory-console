@@ -12,6 +12,7 @@ import { useHistoryOf } from "../task/history/HistoryPage.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { stepOfStation, taskSteps, type StepKey } from "../task/steps.ts";
+import { DesignClosedContext } from "../task/design/designClosed.ts";
 import { RevealContext } from "../task/stepper/RevealContext.ts";
 import { taskKind } from "../task/taskKind.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
@@ -119,6 +120,8 @@ function TaskBody({
   const selected: StepKey = steps.some((s) => s.key === picked) ? picked : initialStep(task, steps, states, kind);
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  // 廠主收起來的設計稿列：換步驟再回內文還是收著。TaskBody 以任務編號重掛，跟著丟。
+  const [designClosed] = useState(() => new Set<string>());
   const jump = useDecisionJump({ steps, select: setSelected, contentRef });
   // 廠主自己換步驟：先清掉點決定留下的展開與亮，換回來時不自己展開。
   const choose = (key: StepKey): void => {
@@ -188,9 +191,11 @@ function TaskBody({
                 <MobileStepper steps={steps} selected={selected} onSelect={choose} idPrefix="m-" />
               </div>
               <div ref={contentRef}>
-                <RevealContext.Provider value={jump.reveal}>
-                  <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
-                </RevealContext.Provider>
+                <DesignClosedContext.Provider value={designClosed}>
+                  <RevealContext.Provider value={jump.reveal}>
+                    <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
+                  </RevealContext.Provider>
+                </DesignClosedContext.Provider>
               </div>
               <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={choose} contentRef={contentRef} />
             </>

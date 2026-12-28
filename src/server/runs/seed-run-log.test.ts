@@ -146,6 +146,41 @@ describe("seed 的 task-run-log 情境", () => {
     expect(rec.steps.flatMap((s) => s.calls).at(-1)?.status).toBe("pending");
   });
 
+  // run-log-later-passed design 第 6 節的初始資料。
+  it("沒過、後來過了（#9940）：15 個動作，2 個失敗、4 個後來過了", () => {
+    const rec = record(9940, 1);
+    const calls = rec.steps.flatMap((s) => s.calls);
+    expect(calls).toHaveLength(15);
+    expect(calls.filter((c) => c.status === "blocked")).toHaveLength(0);
+    expect(calls.every((c) => c.started_at_ms !== null && c.duration_ms !== null)).toBe(true);
+    const failed = calls.filter((c) => c.status === "failed");
+    expect(failed.filter((c) => c.passed_by === undefined)).toHaveLength(2);
+    expect(failed.every((c) => c.error?.kind === "text")).toBe(true);
+    const later = failed.filter((c) => c.passed_by !== undefined);
+    expect(later).toHaveLength(4);
+    // 第幾個動作（從 1 起）指到第幾個。
+    expect(calls.flatMap((c, i) => (c.passed_by === undefined ? [] : [[i + 1, c.passed_by + 1]]))).toEqual([
+      [3, 7],
+      [5, 7],
+      [8, 9],
+      [10, 12],
+    ]);
+    const slow = later.filter((c) => (c.duration_ms ?? 0) >= 60_000);
+    expect(slow).toHaveLength(1);
+    const step = rec.steps.find((s) => s.calls.includes(slow[0]!));
+    expect(Math.round((step?.cost_usd ?? 0) * 100)).toBeGreaterThanOrEqual(6);
+  });
+
+  it("contract.json 登記了「執行紀錄：沒過、後來過了」", () => {
+    const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const e = contract.preview.scenarios.find((x) => x.name === "執行紀錄：沒過、後來過了");
+    expect(e?.how).toContain("#/task/9940");
+    expect(e?.how).toContain("#/m/task/9940");
+    expect(e?.from).toBe("specs/run-log-later-passed/");
+  });
+
   it("contract.json 登記了「執行紀錄：中途停下來說話」", () => {
     const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
       preview: { scenarios: { name: string; how: string; from: string }[] };

@@ -8,6 +8,7 @@ import type { Task } from "../../shared/model.ts";
 import { useDispatch } from "../dispatch/DispatchButton.tsx";
 import { Providers } from "../Providers.tsx";
 import { TriageButtons } from "../task/stations/TriageButtons.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { WithFeed } from "./WithFeed.tsx";
 
@@ -72,6 +73,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   cleanupTestRoots();

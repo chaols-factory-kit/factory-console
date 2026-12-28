@@ -140,6 +140,14 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
       }),
     });
   }
+  // 每週結論列的是工廠帳本的字（含廠主原話），展示版不帶（outer-loop-log 6.1）。列數的句子只有數字，留著。
+  const weeklyBody = raw.get("/api/usage/weekly");
+  if (Array.isArray(weeklyBody?.better?.steps)) {
+    const steps = weeklyBody.better.steps.map((s) =>
+      s?.trace?.kind === "changes" ? { ...s, trace: { ...s.trace, log: [] } } : s,
+    );
+    raw.set("/api/usage/weekly", { ...weeklyBody, better: { ...weeklyBody.better, steps } });
+  }
   const specs = raw.get("/api/specs")?.specs;
   if (!Array.isArray(specs)) throw new SnapshotError("/api/specs 沒有 specs 陣列");
   for (const s of specs) {

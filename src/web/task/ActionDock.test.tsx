@@ -8,6 +8,7 @@ import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { settings } from "../settings/gateTestKit.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ActionDock } from "./ActionDock.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -24,6 +25,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   vi.unstubAllGlobals();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
