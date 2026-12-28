@@ -494,6 +494,7 @@ describe("手機：成功超過 120 秒沒有新資料，同一頁放開", () =>
   it("驗證：退回", async () => {
     const reply = stubPost();
     const m = await mount(mVerify, VERIFY);
+    await type(m.host, "不對");
     await sendBack(m.host);
     await reply(true);
     await stayAWhile();
@@ -506,6 +507,8 @@ describe("手機：成功超過 120 秒沒有新資料，同一頁放開", () =>
     expect(status(m.host)).not.toContain("已退回。");
     expect(byText(m.host, "退回到 fac-ready")!.disabled).toBe(false);
     expect(mergeButton(m.host, 9).disabled).toBe(false);
+    // 跟電腦版一樣：送成功過的原因不跟著回來。
+    expect(m.host.querySelector<HTMLTextAreaElement>('textarea[aria-label="退回原因"]')!.value).toBe("");
   });
 
   it("審查：看過了", async () => {

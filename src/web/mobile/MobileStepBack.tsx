@@ -34,9 +34,13 @@ export function MobileStepBack({
 }): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Succeeded | null>(null);
-  useGiveUp(done === null ? [] : [done], signatureOf(task), () => setDone(null));
   const target = returnTargetOf(task);
   const sb = useStepBackBody(task, target?.from ?? null);
+  // 放開時跟電腦版一樣：送成功過的原因清掉。
+  useGiveUp(done === null ? [] : [done], signatureOf(task), () => {
+    setDone(null);
+    sb.setReason("");
+  });
   const refresh = useRefreshTask();
   const { stateOf, send } = useSend(
     () => {
