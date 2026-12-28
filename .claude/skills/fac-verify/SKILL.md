@@ -247,13 +247,20 @@ description: 驗證站。在一次性 container 裡從 PR 的 commit 起預覽�
 
 操作腳本與設定檔寫在 `.factory/tmp/`，錄影與截圖輸出到 `.factory/evidence/pr-<編號>/<commit 前七碼>/`。
 
-設定檔 `.factory/tmp/playwright.config.cjs`，只要這兩格。Playwright 收集測試時跳過以點開頭的資料夾，不指定 `testDir` 就找不到 `.factory/tmp/` 裡的腳本：
+設定檔 `.factory/tmp/playwright.config.cjs`，照抄這一份。Playwright 收集測試時跳過以點開頭的資料夾，不指定 `testDir` 就找不到 `.factory/tmp/` 裡的腳本：
 
 ```
-module.exports = { testDir: __dirname, testMatch: '**/*.spec.cjs', snapshotPathTemplate: '{testDir}/snapshots/{arg}{ext}' };
+let wait = 30;
+try { wait = require('../contract.json').preview.ready_wait_seconds || 30; } catch (e) {}
+module.exports = {
+  testDir: __dirname, testMatch: '**/*.spec.cjs', snapshotPathTemplate: '{testDir}/snapshots/{arg}{ext}',
+  timeout: (wait + 60) * 1000,
+  expect: { timeout: 10000, toHaveScreenshot: { timeout: wait * 1000 } },
+};
 ```
 
-第三格是 5.1 比對用的基準圖放哪。不寫的話它落在腳本旁邊一個以腳本命名的資料夾，兩次跑找得到，但你在留言裡指不清楚。
+- `snapshotPathTemplate` 是 5.1 比對用的基準圖放哪。不寫的話它落在腳本旁邊一個以腳本命名的資料夾，兩次跑找得到，但你在留言裡指不清楚。
+- **逾時從合約宣告讀，不要自己抄數字。** Playwright 預設每段 30 秒、`expect` 5 秒，比 `preview.ready_wait_seconds` 短的話，頁面還沒就緒就先逾時；長頁面的 `toHaveScreenshot` 5 秒寫不出基準圖。每段多給 60 秒做後面的操作（腳手架 #364）。
 
 **輸出目錄不寫在設定檔裡，每一次跑用 `--output` 給。** 設定檔裡的相對路徑以設定檔所在的 `.factory/tmp/` 為基準，錄影會落到 `.factory/tmp/.factory/evidence/`，證據留言指向空目錄（腳手架 #71）。`--output` 以 worktree 的根目錄為基準。
 
@@ -265,6 +272,20 @@ playwright test -c .factory/tmp/playwright.config.cjs --output .factory/evidence
 ```
 
 第一次帶 `--update-snapshots`，寫下 5.1 的基準圖。第二次不帶，拿同一批基準比。第二次紅了不是腳本壞了，是兩次不一致，照 5.1。
+
+**run1 有段落因為腳本寫錯而紅，修好之後只重跑紅的那幾段，不整套重跑**（腳手架 #364）。整套重跑原本佔 Playwright 時間的 29%。
+
+```
+playwright test -c .factory/tmp/playwright.config.cjs .factory/tmp/operate.spec.cjs:<行號> --output .factory/evidence/pr-<編號>/<commit 前七碼>/run1-retry1 --update-snapshots
+```
+
+- **不要再輸出到 `run1`。** Playwright 開跑時清掉整個 `--output`，通過的那幾段的錄影與截圖會一起不見。
+- 位置照紅的那一行寫：輸出裡的 `operate.spec.cjs:4:1 › …` 取到第一個行號。好幾段就列好幾個位置。
+- 還有紅的，再修、再跑，輸出到 `run1-retry2`、`run1-retry3`……，每次一個新的資料夾。同一個資料夾跑兩次，前一次修好的又被清掉。
+- **修的時候不要改段落的標題。** 結束後派工把 `run1-retry*` 照編號併回 `run1`，同一段的資料夾整個換掉：資料夾名字由檔案與標題決定，改了標題，`run1` 裡失敗的那一份就留著。
+- 證據留言照併回之後的路徑寫，一律 `run1/<段落>/`，不寫 `run1-retry*`。
+- 紅的是產品，不是腳本，就不修腳本，照 9.1。
+- run1 每一段都過了才跑 run2，run2 照舊整套跑一次。
 
 腳本、設定檔與 `snapshots/` 跑完會被派工複製進 `.factory/evidence/pr-<編號>/<commit 前七碼>/script/`。產品走不到畫面而退回時，實作站從它開始重現（腳手架 #259）。所以腳本放在 `.factory/tmp/` 的最上層，不要放進子資料夾。
 
