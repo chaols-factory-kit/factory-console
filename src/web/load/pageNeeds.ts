@@ -27,6 +27,8 @@ export function neededKeys(route: Route): LoadKey[] {
     case "m-more":
     case "m-new-task":
     case "m-dispatch":
+    case "factory-log":
+    case "m-factory-log":
       return [];
     case "update-log":
     case "update-log-item":

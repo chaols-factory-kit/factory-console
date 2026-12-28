@@ -28,23 +28,23 @@
   - _Requirements: 6.5_
   - _Boundary: 帳本讀取_
 
-- [ ] 2. 外迴圈紀錄頁
+- [x] 2. 外迴圈紀錄頁
   - _Depends: 1_
-- [ ] 2.1 整頁與兩個網址
+- [x] 2.1 整頁與兩個網址
   - 新增 `src/web/factorylog/` 的 `FactoryLogPage.tsx`、`FactoryLogPage.module.css`、`api.ts`、`FactoryLogPage.test.tsx`
   - 改 `src/web/route.ts`、`src/web/nav/navModel.ts`、`src/web/load/pageNeeds.ts`、`src/web/App.tsx`、`src/web/mobile/MobileShell.tsx`
   - 畫面照原稿 `docs/design/factory-outer-loop/log.png` 與 `mock.html` 的「紀錄」，細節照 design 6.2。最上面那一條「可以升級」不畫
   - 可觀察完成狀態：測試通過。開 `#/outer-loop-log` 與 `#/m/outer-loop-log` 都有麵包屑、標題、說明與依日期分組的清單；一次只開一列，再按一次收起；升級展開只有條列；沒記的格子寫「當時沒有記」；沒有來源的不畫「來源」那一行；先畫 20 列，「看更早的」每按一次多 20 列；讀不到與空的是兩句不同的話；帶網頁標籤的字照字面畫；打開一次只打一次 `/api/factory-log`，展開與「看更早的」不再打
   - _Requirements: 1.3, 1.4, 1.5, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 3.1, 3.2, 3.3, 3.4, 3.5, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: 外迴圈紀錄頁_
-- [ ] 2.2 更新日誌頁上的入口
+- [x] 2.2 更新日誌頁上的入口
   - 新增 `src/web/factorylog/FactoryLogDoor.tsx`；改 `src/web/updatelog/UpdateLog.tsx`
   - 動工時「工廠外迴圈」那一頁（#3081）已經在 code 裡，入口改放那一頁最下面，麵包屑中間換成「工廠外迴圈」
   - #3081 還沒在 code 裡時，PR 內文「給其他任務」那一節寫：「#3081：麵包屑那一題已定為先寫『更新日誌』。#3081 上線時把中間一段換成『工廠外迴圈』，入口移到那一頁最下面」
   - 可觀察完成狀態：測試通過。更新日誌頁清單上方有一整列「外迴圈紀錄」的鈕，讀取中與讀失敗時也在，按了開外迴圈紀錄頁；更新日誌的清單一則不多一則不少；展示版沒有這個鈕，直接打那個網址畫的是更新日誌
   - _Requirements: 1.1, 1.2, 1.6, 1.8, 6.5_
   - _Boundary: 外迴圈紀錄頁_
-- [ ] 2.3 手機與深色
+- [x] 2.3 手機與深色
   - 寬 700 以下欄位名與內容上下排；長路徑與原話換行；顏色只用現有的主題變數
   - 可觀察完成狀態：`FactoryLogPage.module.css` 有寬 700 以下上下排與 `overflow-wrap: anywhere` 的規則，沒有寫死的顏色
   - 驗證站證據：情境「外迴圈紀錄：預設」，1280、390、深色各一輪，錄收起、展開一般列、展開升級、壞列、長原話、「看更早的」。390 寬沒有左右捲動
