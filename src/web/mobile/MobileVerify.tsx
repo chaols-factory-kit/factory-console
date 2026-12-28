@@ -74,15 +74,17 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const mustRead = needsDiffRead(task);
   const reads = useDiffReads(task, mustRead);
   const accountable = needsAck(task);
-  // 送出中與成功後，全部停用到畫面換掉。
-  const locked = stateOf(`${task.number}:merge`) !== "idle" || Object.keys(done).length > 0;
+  // 送出中與成功後停用到畫面換掉。一個 PR 一個決定：合併一個不鎖另一個的合併鈕。
+  const lockedOf = (n: number): boolean => stateOf(mergeKey(n)) !== "idle" || done[n] !== undefined;
+  // 任何一個 PR 送出中或成功了，退回停用。
+  const anyLocked = task.pulls.some((p) => p.state === "open" && lockedOf(p.number));
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
   // 合併佇列還沒讀到：不知道是不是已經在排隊，合併與退回都先不能按。
   const checking = isQueueChecking(task);
 
   const merge = async (pull: PullRequest): Promise<void> => {
-    if (SHOWCASE || locked || checking) return;
+    if (SHOWCASE || lockedOf(pull.number) || checking) return;
     merging.current = pull.number;
     setFrom(pull.number);
     await send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha }, {
@@ -102,6 +104,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
       {pulls.length === 0 ? <p>沒有開著的 PR</p> : null}
       {pulls.map((pull) => {
         const result = done[pull.number];
+        const locked = lockedOf(pull.number);
         const blockers = mergeBlockers(task, pull);
         const mergeable = pull.evidence !== null && canMerge(pull);
         const pr = reads.pulls[pull.number];
@@ -180,7 +183,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
         );
       })}
       {task.queue_check !== undefined && !SHOWCASE ? <QueueCheckNote check={task.queue_check} /> : null}
-      <MobileStepBack task={task} disabled={locked || checking} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />
+      <MobileStepBack task={task} disabled={anyLocked || checking} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />
     </section>
   );
 }

@@ -2,11 +2,14 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EventResult } from "../../shared/model.ts";
 import { all, button, click, mount, settings, stubMatchMedia, task, text } from "../settings/gateTestKit.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { cleanupTestRoots } from "../testRoots.ts";
 import { Reviewed } from "./Reviewed.tsx";
 
 beforeAll(stubMatchMedia);
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots()).toBe(0);
   document.body.innerHTML = "";
 });

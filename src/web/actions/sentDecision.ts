@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Task } from "../../shared/model.ts";
 
 // 已送出的決定：按下去之後，下一次輪詢把它清掉之前，本機先記下。
@@ -133,8 +133,79 @@ export function reconcile(
 }
 
 export function clearSentDecisions(): void {
-  if (store.size === 0 && kept.size === 0) return;
+  if (store.size === 0 && kept.size === 0 && locks.size === 0) return;
+  locks = new Map();
   commit(new Map(), new Map());
+}
+
+// 按鈕鎖：決定成功之後，同一個決定的按鈕不回到可以按（specs/stay-after-decision B4）。
+// 跟上面的紀錄分開放，reconcile 不清它，免得晚到的舊資料讓按鈕回來。鍵是 actionKey。
+interface Lock {
+  task: number;
+  seenAt: Signature;
+  phase: Phase;
+  okAt?: number;
+}
+
+let locks: ReadonlyMap<string, Lock> = new Map();
+
+function commitLocks(next: ReadonlyMap<string, Lock>): void {
+  locks = next;
+  for (const l of listeners) l();
+}
+
+// 按下那一刻。
+export function lockButton(actionKey: string, task: number, seenAt: Signature): void {
+  commitLocks(new Map(locks).set(actionKey, { task, seenAt, phase: "sent" }));
+}
+
+// 成功改 ok 並記時間；失敗刪掉。
+export function settleButton(actionKey: string, ok: boolean, now: number = Date.now()): void {
+  const cur = locks.get(actionKey);
+  if (cur === undefined) return;
+  const next = new Map(locks);
+  if (ok) next.set(actionKey, { ...cur, phase: "ok", okAt: now });
+  else next.delete(actionKey);
+  commitLocks(next);
+}
+
+const isMergeKey = (key: string): boolean => /:merge:\d+$/.test(key);
+
+// 還算不算數：框與起始時間跟按下時一樣，而且成功沒超過 120 秒。
+const holds = (l: Lock, seenAt: Signature, now: number): boolean =>
+  l.seenAt.box === seenAt.box && l.seenAt.since === seenAt.since && (l.okAt === undefined || now - l.okAt <= OK_GIVE_UP_MS);
+
+// 回傳「這一顆現在被鎖成什麼樣子」。null：沒有鎖。
+export function useButtonLock(
+  task: number | null,
+  seenAt: Signature | undefined,
+): (actionKey: string) => "sent" | "ok" | "locked" | null {
+  const get = (): ReadonlyMap<string, Lock> => locks;
+  const all = useSyncExternalStore(subscribe, get, get);
+  const [, redraw] = useState(0);
+  // 到期的時候沒有別的事會讓畫面重畫，自己排一次。
+  useEffect(() => {
+    const now = Date.now();
+    const waits = [...all.values()].flatMap((l) =>
+      l.task === task && l.okAt !== undefined && l.okAt + OK_GIVE_UP_MS >= now ? [l.okAt + OK_GIVE_UP_MS - now + 1] : [],
+    );
+    if (waits.length === 0) return;
+    const timer = setTimeout(() => redraw((n) => n + 1), Math.min(...waits));
+    return () => clearTimeout(timer);
+  });
+  return (actionKey) => {
+    if (task === null || seenAt === undefined) return null;
+    const now = Date.now();
+    const own = all.get(actionKey);
+    if (own !== undefined && holds(own, seenAt, now)) return own.phase;
+    // 同一筆按了別的決定鈕：淡掉。合併是一個 PR 一個決定，不鎖別的 PR 的合併鈕。
+    for (const [key, l] of all) {
+      if (l.task !== task || !holds(l, seenAt, now)) continue;
+      if (isMergeKey(key) && isMergeKey(actionKey)) continue;
+      return "locked";
+    }
+    return null;
+  };
 }
 
 export function useSentDecisions(): ReadonlyMap<number, Sent> {
