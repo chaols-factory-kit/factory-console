@@ -23,6 +23,19 @@
   max-width: 100%;
 }
 
+/* 有設計稿區（任務頁的內文那一步）：hidden 會讓外殼自己變成捲動範圍，裡面的 sticky 不作用；clip 照樣不橫向捲。
+   頂端那一條與目錄按鈕維持跟著頁面捲走。 */
+.m-shell:has([data-block="design-preview"]) {
+  overflow-x: clip;
+}
+.m-shell:has([data-block="design-preview"]) .m-header {
+  position: relative;
+}
+.m-shell:has([data-block="design-preview"]) .reading-toc-float {
+  position: relative;
+  top: 0;
+}
+
 /* 手機頂端：一行約 48px，左 repo 名，右鈴鐺。不橫向捲動。 */
 .m-header {
   position: sticky;
