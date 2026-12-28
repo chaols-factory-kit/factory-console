@@ -2,9 +2,9 @@
 
 依序做：1 → 2 → 3。2 與 3 改同一支元件，不並行。
 
-- [ ] 1. 預覽內容
+- [x] 1. 預覽內容
 
-- [ ] 1.1 補初始資料
+- [x] 1.1 補初始資料
   - 新增 `seed/design/open-demo/`：`README.md`、`mock.html`、`shot.svg`、`inner/long.md`。
   - `README.md` 至少三個畫面高。裡面有標題、行內程式碼、程式碼區塊、6 欄表格、引用。
   - `inner/long.md` 至少兩個畫面高。
@@ -17,7 +17,7 @@
   - _Requirements: 1.4, 1.6, 3.2_
   - _Boundary: 預覽內容_
 
-- [ ] 1.2 登記預覽情境
+- [x] 1.2 登記預覽情境
   - 改 `.factory/contract.json` 的 `preview.scenarios`，加一條。其他條不改。
   - `name`：`設計稿預設打開`。
   - `how`：seed 模式。任務內文 `#/task/9116/body`（手機開 `#/m/task/9116`，點「內文」）：有 `README.md` 的資料夾、第二個資料夾、單一檔案、內層資料夾、長文件。`#/task/9117/body`：第一個資料夾讀取失敗，按內文的 `#9116` 開抽屜。`#/task/9113/body`：第一個資料夾沒有 `README.md`。
