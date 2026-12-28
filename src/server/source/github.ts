@@ -67,6 +67,8 @@ export interface GithubSourceOptions {
 
 const PER_PAGE = 100;
 const MAX_PAGES = 50;
+// 不知道總頁數時一次同時讀幾頁。
+const PAGE_BATCH = 16;
 // getRelations 同時在飛的請求上限。寫死。
 const MAX_RELATION_INFLIGHT = 50;
 
@@ -152,7 +154,33 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
     return undefined;
   }
 
-  // 第一頁讀完，有總頁數就把其餘頁同時發，依頁碼順序接起來；沒有就一頁一頁讀。
+  function hasNextPage(headers: Record<string, unknown> | undefined): boolean {
+    const link = headers?.link ?? headers?.Link;
+    return typeof link === "string" && link.includes('rel="next"');
+  }
+
+  // 有下一頁、但不知道總共幾頁：第 2 頁起一批一批照頁碼同時讀，接到第一個不滿的頁為止。
+  // 超過那一頁的是多問的，它的內容與失敗都不看。
+  async function getRestInBatches(route: string, params: Record<string, unknown>, first: Json[]): Promise<Json[]> {
+    const all = [...first];
+    reading: for (let from = 2; from <= MAX_PAGES; from += PAGE_BATCH) {
+      const batch = await Promise.allSettled(
+        Array.from({ length: Math.min(PAGE_BATCH, MAX_PAGES - from + 1) }, (_, i) =>
+          get(route, { ...params, per_page: PER_PAGE, page: from + i }),
+        ),
+      );
+      for (const page of batch) {
+        if (page.status === "rejected") throw page.reason;
+        const data = page.value as Json[];
+        all.push(...data);
+        if (data.length < PER_PAGE) break reading;
+      }
+    }
+    // 讀的途中有人開了新的一筆，後面的頁會往後推一格，同一筆讀到兩次。照編號只留一份。
+    return [...new Map(all.map((x) => [x.number, x])).values()];
+  }
+
+  // 第一頁讀完，有總頁數就把其餘頁同時發，依頁碼順序接起來；只給下一頁就一批一批讀；兩個都沒有就一頁一頁讀。
   async function getPagedConcurrent(route: string, params: Record<string, unknown> = {}): Promise<Json[]> {
     const first = await getWithHeaders(route, { ...params, per_page: PER_PAGE, page: 1 });
     const all: Json[] = [...(first.data as Json[])];
@@ -168,6 +196,7 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
       return all;
     }
     if ((first.data as Json[]).length < PER_PAGE) return all;
+    if (hasNextPage(first.headers)) return getRestInBatches(route, params, all);
     for (let page = 2; page <= MAX_PAGES; page++) {
       const data = (await get(route, { ...params, per_page: PER_PAGE, page })) as Json[];
       all.push(...data);
