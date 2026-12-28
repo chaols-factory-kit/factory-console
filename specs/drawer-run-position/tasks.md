@@ -2,17 +2,17 @@
 
 順序：1 → 2 → 3 → 4。一個頂層項目開成一筆子任務。
 
-- [ ] 1. 讀指定的一輪
+- [x] 1. 讀指定的一輪
 
 子任務內文單獨一行寫 `驗證：沒有可操作的畫面`。
 
-- [ ] 1.1 位置的型別與純函式
+- [x] 1.1 位置的型別與純函式
   - 新增 `src/shared/run-position.ts`：`Position`、`RunAt`、`RoundAtResult`、`RUN_KEY_RE` 與五個函式，照 design 第 6 節
   - 可觀察完成狀態：測試看得到三種位置轉成網址段再解回來一樣，認不得的寫法回 `null`，同一行字換清單記號或前後空白得到同一個雜湊
   - _Requirements: 1.1, 1.9_
   - _Boundary: 讀指定的一輪_
 
-- [ ] 1.2 只讀路由 `GET /api/tasks/:number/rounds/:key`
+- [x] 1.2 只讀路由 `GET /api/tasks/:number/rounds/:key`
   - 新增 `src/server/runs/round-at.ts`，在 `src/server/routes/run-record.ts` 加路由，seed 模式照 `seed/run-logs/index.json` 找
   - `composeRun` 多收上限，多回「讀檔失敗」。現有三支路由的上限不變
   - 「還在不在跑」的判斷抽成一個函式，兩支路由共用
@@ -20,7 +20,7 @@
   - _Requirements: 1.9, 4.4, 6.4, 7.1_
   - _Boundary: 讀指定的一輪_
 
-- [ ] 1.3 各站平常與這一輪的耗時
+- [x] 1.3 各站平常與這一輪的耗時
   - `typical-cache.ts` 多算各站平常的 token，多一個 `stats()`，`get()` 回的東西不變
   - `traces.ts` 的根多帶 token，加讀單一輪耗時的函式
   - `app.ts` 把現有的平常快取傳給新路由
