@@ -154,6 +154,9 @@ describe("summaryLine", () => {
   });
   it("失敗 0 不寫失敗那一段", () => {
     expect(summaryLine(record(), 3, 0)).not.toContain("0 個失敗");
+    expect(summaryLine(record(), 3, 0).join()).not.toContain("後來過了");
+    expect(summaryLine(record(), 9, 1, 2).slice(0, 3)).toEqual(["9 個動作", "1 個失敗", "2 個後來過了"]);
+    expect(summaryLine(record(), 9, 0, 2).slice(0, 2)).toEqual(["9 個動作", "2 個後來過了"]);
     expect(summaryLine(record(), 3, 0)[1]).toBe("Sonnet 5.5");
   });
   it("模型 null 不寫", () => {
