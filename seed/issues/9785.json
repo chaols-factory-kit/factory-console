@@ -1,0 +1,74 @@
+{
+  "number": 9785,
+  "title": "範例：文章寬度，表格、程式碼、流程圖、圖片",
+  "body": "合成資料。article-wide-blocks：任務內文放各種寬度的內容，看中間欄放寬之後的樣子。\n\n## 欄位多的表格\n\n中間這一欄是讀長文的地方，一行維持大約四十個中文字，眼睛從行尾回到下一行的開頭才不容易跳錯行。所以段落、清單、標題、引用的寬度都不變，螢幕再寬也一樣。\n\n| 檔案 | 改什麼 | 為什麼 | 對到哪一條 | 測試 | 風險 |\n|---|---|---|---|---|---|\n| `src/web/map/StationDrawer.tsx` | 卡片改成色條加欄位名 | 資訊要不少於產線圖 | Requirement 1 第 1、2 條 | `StationDrawer.test.tsx` | 順序跟著產線圖變 |\n| `src/web/map/useStationDrawer.ts` | 不改 | 只管開關與捲動位置 | 無 | 既有的測試 | 無 |\n| `src/web/styles.css` | 抽屜卡片的外框 | 跟產線圖一致 | Requirement 2 第 3 條 | `mapLayoutStyles.test.ts` | 手機同一份樣式 |\n\n## 兩欄短字的表格\n\n| 模式 | 停幾關 |\n|---|---|\n| 工程師 | 五關 |\n| PM | 兩關 |\n\n## 有長句子的表格\n\n| 情況 | 怎麼辦 |\n|---|---|\n| 資料夾裡有 README | 資料夾和 README 都直接打開，其他檔案收著。讀取在內文下面自己跑，不擋任務頁其他內容先出來，讀取失敗就照現在的畫法寫「讀取失敗」與「重試」。 |\n| 沒有 README | 資料夾打開、列出檔案，檔案都不打開。 |\n\n## 長指令\n\n```\ngh api graphql -f query='{repository(owner:\"example\",name:\"factory\"){pullRequest(number:3060){state mergeQueueEntry{state position}}}}' --jq .data.repository\n```\n\n下面這一行比整欄還寬。\n\n```\nnpx playwright test .factory/tmp/verify/script/article-width.spec.cjs --config .factory/tmp/verify/script/playwright.config.cjs --output .factory/tmp/playwright-out --reporter list --workers 1 --repeat-each 2 --grep article-width\n```\n\n## 清單裡的表格\n\n- 清單裡的表格跟著清單的寬度，不超出清單。\n\n  | 檔案 | 改什麼 | 為什麼 | 對到哪一條 | 測試 | 風險 |\n  |---|---|---|---|---|---|\n  | `src/web/task/TaskPage.tsx` | 中間欄多掛一個樣式 | 只有任務頁要放寬 | Requirement 4 第 1 條 | `articleWidth.test.ts` | 抽屜裡的任務頁一起變 |\n  | `src/web/Text.tsx` | 有圖的段落放寬 | 圖跟著段落被限住 | Requirement 3 第 1 條 | `Text.test.tsx` | 別處的段落多一層行內元素 |\n\n## 流程圖\n\n下面這一張比整欄寬。\n\n```mermaid\nflowchart LR\n  A1[分辨任務類型] --> A2[寫白話需求] --> A3[等廠主核准] --> A4[寫技術設計] --> A5[拆成子任務] --> A6[實作寫程式] --> A7[審查看風險] --> A8[驗證產證據] --> A9[上線部署] --> A10[監控有沒有壞]\n```\n\n下面這一張縮到六成還放不下。\n\n```mermaid\nflowchart LR\n  B1[任務開了進隊列] --> B2[分辨任務類型] --> B3[判斷該不該做] --> B4[判斷簡單複雜] --> B5[寫白話需求] --> B6[等廠主核准] --> B7[寫技術設計] --> B8[拆成子任務] --> B9[實作寫程式] --> B10[寫測試看它紅] --> B11[開一個 PR] --> B12[審查看風險] --> B13[起一份預覽] --> B14[重置初始資料] --> B15[驗證產證據] --> B16[廠主看證據] --> B17[合併進預設分支] --> B18[上線部署] --> B19[監控有沒有壞] --> B20[壞了開新任務]\n```\n\n## 圖片\n\n下面這一張是寬圖。\n\n![寬圖，1600 × 900](shots/wide.png)\n\n下面這一張是長圖。\n\n![長圖，600 × 1600](shots/tall.png)\n\n這一段文字的下一行就是圖，中間沒有空行。\n![緊接在文字下面的寬圖](shots/wide.png)",
+  "state": "open",
+  "labels": [
+    "fac-evidence",
+    "fac-kind-feature",
+    "fac-gate-engineer"
+  ],
+  "created_at": "2026-12-02T05:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-02T05:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "類型：fac-kind-feature。格：好撤銷 × 小範圍\n路線：簡單，因為只改任務頁中間欄的寬度。任務 #9785 的內文放了各種寬度的內容。\n不包含：手機版、規格頁、更新日誌\n\n| 看哪裡 | 現在的寬度 | 改後的寬度 | 怎麼確認 | 對到哪一條 | 不改會怎樣 |\n|---|---|---|---|---|---|\n| `src/web/task/TaskPage.tsx` | 整篇限制在 680px | 文字照舊，表格照內容變寬 | 開任務內文與留言各看一次 | Requirement 4 第 1、2 條 | 右邊空一大塊 |\n| `src/web/styles.css` | 表格跟文字一樣寬 | 最多到整欄 | 在 1920 與 1440 寬各量一次 | Requirement 2 第 1、2 條 | 欄位多的表格一直換行 |",
+      "at": "2026-12-02T05:05:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-ready",
+      "at": "2026-12-02T05:06:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-triage",
+      "at": "2026-12-02T05:06:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-02T05:40:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-ready",
+      "at": "2026-12-02T05:40:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-review-flagged",
+      "at": "2026-12-02T06:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-in-pr",
+      "at": "2026-12-02T06:00:02Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "labeled",
+      "label": "fac-evidence",
+      "at": "2026-12-02T07:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "unlabeled",
+      "label": "fac-review-flagged",
+      "at": "2026-12-02T07:00:02Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

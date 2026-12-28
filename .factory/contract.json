@@ -160,7 +160,8 @@
       {"name": "手機任務頁：PR 卡住的提示", "how": "seed 模式，寬 390。`#/m/task/9190` CI 失敗，經過 8 筆，有很長的原因、沒寫原因、CI 連結；`#/m/task/2381` 派工停手；`#/m/task/9864` 展開寫「還沒進過合併佇列」；`#/m/task/110` 與 `#/m/task/9731` 沒有提示。讀取失敗：網址在 `#` 前面加 `?seed-fail=queue`", "from": "specs/mobile-task-info/"},
       {"name": "手機任務頁：可以點的決定", "how": "seed 模式，寬 390。`#/m/task/2473`：兩筆驗證的決定，先點「內文」那一步再點決定看換站；舊的那一筆在收著的第 1 輪。`#/m/task/9130`：一筆規格的決定。`#/m/task/9731`：沒有決定", "from": "specs/mobile-task-info/"},
       {"name": "手機完整歷史頁", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381/history`，亮色與暗色各看一次；展開一列、勾「原始資料」各看一次。`#/m/task/999999/history` 是找不到", "from": "specs/mobile-task-history/"},
-      {"name": "手機任務頁：完整歷史入口", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381`，捲到最下面；按入口到歷史頁，再按「‹ 回到任務」", "from": "specs/mobile-task-history/"}
+      {"name": "手機任務頁：完整歷史入口", "how": "seed 模式，寬 390 與 360。開 `#/m/task/2381`，捲到最下面；按入口到歷史頁，再按「‹ 回到任務」", "from": "specs/mobile-task-history/"},
+      {"name": "文章寬度：表格、程式碼、流程圖、圖片", "how": "seed 模式。任務內文 #/task/9785/body、留言 #/task/9785/triage、風險說明 #/task/9785/review、證據 #/task/9785/verify、手機 #/m/task/9785。規格文件 #/task/9782/spec/requirements。設計稿的 `.md`：#/task/9113 展開 `docs/design/seed-demo/` 的 `notes.md`。抽屜：按留言裡的 `#9785`", "from": "specs/article-wide-blocks/"}
     ]
   },
   "seed": {

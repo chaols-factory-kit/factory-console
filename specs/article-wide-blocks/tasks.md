@@ -36,6 +36,7 @@
   - 可觀察完成狀態：`npm run seed:verify` 與 `npm test` 通過。上面列的每一種內容都在 `seed/` 裡找得到。
   - _Requirements: 2.7, 2.8, 3.1, 3.2, 3.4, 3.5, 4.1, 4.2, 4.3_
   - _Boundary: 預覽內容_
+  - _偏離原計畫：design 第 5 節沒列出數「待決定」任務的地方。多一筆停在驗證關卡的 #9785 之後它們對不上，所以 `seed/poll/clear.json`、`src/server/routes.tasks.test.ts`、`scripts/seed-verify.test.mjs` 各補上 #9785，沒有放寬任何檢查_
 
 - [ ] 1.3 登記預覽情境
   - 改 `.factory/contract.json` 的 `preview.scenarios`，加一條。

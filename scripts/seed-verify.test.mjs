@@ -444,12 +444,14 @@ describe("seed-verify", () => {
   const ADDED_LIGHTBOX = [9780, 9781];
   // #9784 是 evidence-article-layout 補的：兩輪證據文章，停在驗證關卡，沒有關聯。
   const ADDED_ARTICLE_LAYOUT = [9784];
+  // #9785 是 article-wide-blocks 補的：比中間欄寬的內容，停在驗證關卡，沒有關聯。
+  const ADDED_ARTICLE_WIDTH = [9785];
   // #9735、#9736 是 gate-parent-loading 補的：帶模式標籤的主任務，與它停在驗證關卡的子任務。
   const ADDED_GATE_PARENT = [9735, 9736];
   // #9860–#9865 是 no-screen-auto-mark 補的：帶 fac-gate-pm 的主任務與五筆停在驗證關卡、沒有畫面的子任務。
   // #9866 是 no-screen-body-line 補的：內文沒有那一行的子任務。
   const ADDED_NO_SCREEN = [9860, 9861, 9862, 9863, 9864, 9865, 9866];
-  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  const ADDED_SUBTASK = [501, 1201, 9120, 9130, 9131, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -853,7 +855,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [
