@@ -68,6 +68,13 @@
 .close {
   margin-left: auto;
 }
+/* 手機直拿：轉橫鈕在關閉的左邊，兩顆一起靠右 */
+.turn {
+  margin-left: auto;
+}
+.turn + .close {
+  margin-left: 0;
+}
 /* 手機版光箱：看 data-view 不看 @media，手機橫拿時寬度超過 640 */
 .layout:is([data-view="upright"], [data-view="wide"]) {
   grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);

@@ -293,6 +293,8 @@ describe("點影片", () => {
   it("播放中點兩下：照樣在播", async () => {
     await mount();
     await single();
+    // 開始播就自動轉橫了；這一條量的是直向的左右半邊
+    await click(byName("轉回直向")!);
     time = 9;
     await tap(RIGHT);
     await tap(RIGHT);

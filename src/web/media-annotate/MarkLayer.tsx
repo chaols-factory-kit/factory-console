@@ -6,6 +6,8 @@
 
 import { type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, useRef, useState } from "react";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
+import { localBox, localPoint } from "../updatelog/turn.ts";
+import type { Box } from "./anchor.ts";
 import { clampRect, minSide, type Point, type Rect, resizeCorner, type Size, toNatural } from "./geometry.ts";
 import { MOVE_TOLERANCE } from "./gesture.ts";
 import type { Card } from "./useMediaMarks.ts";
@@ -45,7 +47,10 @@ export function MarkLayer({
   mobile,
   nums,
   onDragging,
+  turned = false,
 }: {
+  /** 光箱自己轉橫：手指座標與量到的框要換成光箱自己的 */
+  turned?: boolean;
   /** 拖框（移動或改大小）開始與結束 */
   onDragging?: (dragging: boolean) => void;
   /** 錄影：編號照整份列表，不是照畫面上現在有的這幾個 */
@@ -75,7 +80,8 @@ export function MarkLayer({
   const [live, setLive] = useState<{ id: string; rect: Rect } | null>(null);
   const writing = card?.mode === "new";
 
-  const bounds = (): DOMRect => (ref.current as HTMLDivElement).getBoundingClientRect();
+  const local = (ev: ReactPointerEvent): Point => localPoint({ x: ev.clientX, y: ev.clientY }, turned, window.innerWidth);
+  const bounds = (): Box => localBox((ref.current as HTMLDivElement).getBoundingClientRect(), turned, window.innerWidth);
   const nat = (pt: Point): Point => {
     const b = bounds();
     return toNatural(pt, { pan: { x: 0, y: 0 }, zoom: 1, box: { left: b.left, top: b.top, width: b.width, height: b.height }, size });
@@ -90,24 +96,25 @@ export function MarkLayer({
     // 角：自己處理，不讓長按與畫面拖曳看到。虛線框疊進框裡的那一塊例外，燈箱要看得到才能長按寫字
     if (mode !== "move" && !(inside && id === DRAFT)) ev.stopPropagation();
     else hot.current = true;
-    drag.current = { id, mode, from: { x: ev.clientX, y: ev.clientY }, rect0: rect, moved: false, inside };
+    drag.current = { id, mode, from: local(ev), rect0: rect, moved: false, inside };
     ev.currentTarget.setPointerCapture?.(ev.pointerId);
   };
   const move = (ev: ReactPointerEvent<HTMLElement>): void => {
     const d = drag.current;
     if (d === null || isPressed() || writing) return;
-    const dx = ev.clientX - d.from.x;
-    const dy = ev.clientY - d.from.y;
+    const pt = local(ev);
+    const dx = pt.x - d.from.x;
+    const dy = pt.y - d.from.y;
     if (!d.moved && Math.hypot(dx, dy) <= MOVE_TOLERANCE) return;
     if (!d.moved) onDragging?.(true);
     d.moved = true;
     if (d.mode === "move") {
       const a = nat(d.from);
-      const b = nat({ x: ev.clientX, y: ev.clientY });
+      const b = nat(pt);
       // 只移動：舊的小框保持原樣，不放大
       setLive({ id: d.id, rect: clampRect({ ...d.rect0, x: d.rect0.x + b.x - a.x, y: d.rect0.y + b.y - a.y }, size) });
     } else {
-      setLive({ id: d.id, rect: resizeCorner(d.rect0, d.mode, nat({ x: ev.clientX, y: ev.clientY }), size, min()) });
+      setLive({ id: d.id, rect: resizeCorner(d.rect0, d.mode, nat(pt), size, min()) });
     }
   };
   const up = (ev: ReactPointerEvent<HTMLElement>): void => {

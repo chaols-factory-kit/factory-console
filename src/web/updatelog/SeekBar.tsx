@@ -3,10 +3,11 @@
 // 見 specs/lightbox-rework/design.md 6.6；樣子照 docs/design/lightbox-rework/mock.html 的 #seek。
 
 import { Slider, UnstyledButton } from "@mantine/core";
-import type { ReactNode } from "react";
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useRef } from "react";
 import type { MediaAnnotation } from "../article-annotate/types.ts";
 import { clock, lanes } from "../media-annotate/geometry.ts";
 import css from "./SeekBar.module.css";
+import { localBox, localPoint } from "./turn.ts";
 
 /** 只有一排時的高度、多一排加多少、最上面那一排離頂多少（px） */
 const HEIGHT = 38;
@@ -23,7 +24,10 @@ export function SeekBar({
   openId,
   onSeek,
   onOpen,
+  turned = false,
 }: {
+  /** 光箱自己轉橫。Mantine 的 Slider 只認螢幕的左右（use-move 只讀 clientX），這時它只畫，拖曳走自己這一層 */
+  turned?: boolean;
   time: number;
   /** 影片長度；還沒讀到是 0 */
   duration: number;
@@ -40,9 +44,21 @@ export function SeekBar({
   const rows = lanes(timed);
   const count = Math.max(1, ...rows.map((r) => r + 1));
   const pct = (s: number): number => (duration > 0 ? Math.min(100, Math.max(0, (s / duration) * 100)) : 0);
+  // 自己轉橫時按著拖曳面的那一指
+  const finger = useRef<number | null>(null);
+  const seekAt = (ev: ReactPointerEvent): void => {
+    const vw = window.innerWidth;
+    const box = localBox(ev.currentTarget.getBoundingClientRect(), true, vw);
+    if (box.width <= 0 || duration <= 0) return;
+    const share = (localPoint({ x: ev.clientX, y: ev.clientY }, true, vw).x - box.left) / box.width;
+    onSeek(Math.min(1, Math.max(0, share)) * duration);
+  };
+  const release = (): void => {
+    finger.current = null;
+  };
 
   return (
-    <div className={css.seek} data-lb="seekbar" style={{ height: HEIGHT + (count - 1) * LANE }}>
+    <div className={css.seek} data-lb="seekbar" data-turned={turned ? "" : undefined} style={{ height: HEIGHT + (count - 1) * LANE }}>
       <Slider
         className={css.slider}
         data-lb="seek"
@@ -57,6 +73,23 @@ export function SeekBar({
         value={Math.min(time, duration || 1)}
         onChange={onSeek}
       />
+      {turned ? (
+        <div
+          className={css.drag}
+          data-lb="drag"
+          aria-hidden="true"
+          onPointerDown={(ev) => {
+            finger.current = ev.pointerId;
+            ev.currentTarget.setPointerCapture?.(ev.pointerId);
+            seekAt(ev);
+          }}
+          onPointerMove={(ev) => {
+            if (finger.current === ev.pointerId) seekAt(ev);
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+        />
+      ) : null}
       <div className={css.marks} data-lb="marks">
         {timed.map((m, i) => (
           <UnstyledButton
