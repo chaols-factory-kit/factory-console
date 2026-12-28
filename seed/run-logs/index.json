@@ -66,6 +66,9 @@
   "9712": [
     { "file": "20261204-090500-fac-implement-9712", "station": "實作", "started_at": "2026-12-04T09:05:00.000Z", "result": "success", "log": "none" }
   ],
+  "9796": [
+    { "file": "20261204-090000-fac-verify-9796", "station": "驗證", "started_at": "2026-12-04T09:00:00.000Z", "result": "success", "log": "none" }
+  ],
   "9720": [
     { "file": "20261204-092000-fac-implement-9720", "station": "實作", "started_at": "2026-12-04T09:20:00.000Z", "result": "success", "log": "none" }
   ],
