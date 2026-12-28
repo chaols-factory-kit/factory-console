@@ -56,6 +56,8 @@ function WithReturn({
       docs={r.docs}
       hint={RETURN_HINT}
       returnLabel="已退回"
+      returnState={r.state}
+      version={r.version}
       locked={lock.locked}
       blocked={blocked}
       note={note}

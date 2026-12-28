@@ -2,7 +2,7 @@ import { Button, Textarea } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { useSend } from "../actions/common.tsx";
-import { signatureOf } from "../actions/sentDecision.ts";
+import { signatureOf, useGiveUp, type Succeeded } from "../actions/sentDecision.ts";
 import { useStepBackBody } from "../actions/useStepBackBody.ts";
 import { NextBar } from "../task/NextBar.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
@@ -33,14 +33,19 @@ export function MobileStepBack({
   showBar?: boolean;
 }): ReactNode {
   const [confirming, setConfirming] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<Succeeded | null>(null);
   const target = returnTargetOf(task);
   const sb = useStepBackBody(task, target?.from ?? null);
+  // 放開時跟電腦版一樣：送成功過的原因清掉。
+  useGiveUp(done === null ? [] : [done], signatureOf(task), () => {
+    setDone(null);
+    sb.setReason("");
+  });
   const refresh = useRefreshTask();
   const { stateOf, send } = useSend(
     () => {
       sb.clear();
-      setDone(true);
+      setDone({ okAt: Date.now(), seenAt: signatureOf(task) });
       return refresh(task.number);
     },
     {
@@ -75,7 +80,7 @@ export function MobileStepBack({
       <summary>退回</summary>
       {target === null ? (
         <p>{whyNot(task)}</p>
-      ) : done ? (
+      ) : done !== null ? (
         <p role="status">已退回。</p>
       ) : (
         <>

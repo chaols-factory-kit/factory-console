@@ -6,14 +6,17 @@ import { SHOWCASE } from "../showcase/flag.ts";
 import type { ActionButtonState } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { useSendFeed, type SendMeta } from "../feedback/SendFeed.tsx";
-import { beginDecision, settleDecision, type Signature } from "./sentDecision.ts";
+import { beginDecision, lockButton, settleButton, settleDecision, useButtonLock, type Signature } from "./sentDecision.ts";
 import { useRowLock } from "../feedback/useRowLock.ts";
 
 // 沒給 meta 的舊呼叫端才用整頁重讀。給了 meta 的走單筆重抓（refreshTask）。
 export const reloadPage = (): void => window.location.reload();
 
 // 結果字樣停留到重抓完成為止；重抓完成之後按鈕還在，再停 2 秒回到原本的標籤。
+// 決定動作（decision）另外有按鈕鎖：新資料到之前不回到可以按。
 export const OK_HOLD_MS = 2000;
+
+const NO_SIGNATURE: Signature = { box: null, since: null };
 
 // 送出之後顯示「已送出」。失敗原樣顯示在右上角的卡裡，不在按鈕旁。
 // 第三個參數 meta 選填：給了，就登記進送出紀錄，並用 group 鎖住同一排；沒給，行為與以前相同。
@@ -48,6 +51,7 @@ export function useSend(
   const [active, setActive] = useState<{ key: string; phase: "sent" | "ok" } | null>(null);
   const feed = useSendFeed();
   const lock = useRowLock(meta?.group);
+  const buttonLock = useButtonLock(meta?.decision === true ? meta.task : null, meta?.seenAt ?? NO_SIGNATURE);
   const refresh = useRefreshTask();
   const mounted = useRef(true);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -68,9 +72,15 @@ export function useSend(
     setPending(true);
     setActive({ key: m.actionKey, phase: "sent" });
     const decided = m.decision === true && m.task !== null ? m.task : null;
-    if (decided !== null) beginDecision(decided, m.seenAt ?? { box: null, since: null }, m.doneLabel);
+    if (decided !== null) {
+      beginDecision(decided, m.seenAt ?? NO_SIGNATURE, m.doneLabel);
+      lockButton(m.actionKey, decided, m.seenAt ?? NO_SIGNATURE);
+    }
     const fail = (reason: string): void => {
-      if (decided !== null) settleDecision(decided, false);
+      if (decided !== null) {
+        settleDecision(decided, false);
+        settleButton(m.actionKey, false);
+      }
       feed.settle(id, { ok: false, error: reason });
       setPending(false);
       setActive(null);
@@ -82,7 +92,10 @@ export function useSend(
         fail(r.error);
         return;
       }
-      if (decided !== null) settleDecision(decided, true);
+      if (decided !== null) {
+        settleDecision(decided, true);
+        settleButton(m.actionKey, true);
+      }
       feed.settle(id, { ok: true });
       setPending(false);
       setActive({ key: m.actionKey, phase: "ok" });
@@ -105,7 +118,7 @@ export function useSend(
   const stateOf = (actionKey?: string): ActionButtonState => {
     const key = actionKey ?? meta?.actionKey;
     if (active !== null) return active.key === key ? active.phase : "locked";
-    return lock.locked ? "locked" : "idle";
+    return buttonLock(key ?? "") ?? (lock.locked ? "locked" : "idle");
   };
   return { pending, error, send, locked: lock.locked && !pending, stateOf };
 }

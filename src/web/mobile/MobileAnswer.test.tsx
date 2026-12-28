@@ -201,6 +201,8 @@ describe("MobileAnswer 送出", () => {
       expect(all.length).toBeGreaterThan(0);
       expect(all.every((b) => b.disabled)).toBe(true);
       expect(host.textContent).not.toContain("回待決定");
+      // 按鈕鎖排了一個到期重畫的計時器：卸載要在假計時器還在的時候做，它才清得掉。
+      expect(cleanupTestRoots(), "卸載後還有沒清掉的計時器").toBe(0);
     } finally {
       vi.useRealTimers();
     }
@@ -358,6 +360,8 @@ describe("MobileAnswer 待裁決", () => {
       ["送回分辨", "fac-triage"],
       ["不做", "fac-wont-do"],
     ] as const) {
+      // 兩顆各是一次獨立的決定：上一輪的按鈕鎖不帶過來。
+      clearSentDecisions();
       const f = stubFetch({ body: { ok: true } });
       const host = await mount(decide());
       await click(button(host, name)!);

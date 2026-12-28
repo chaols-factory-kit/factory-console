@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { GateSettings, PullRequest, Task } from "../../shared/model.ts";
 import { riskCell } from "../actions/Review.tsx";
 import { useSend } from "../actions/common.tsx";
-import { signatureOf } from "../actions/sentDecision.ts";
+import { signatureOf, useGiveUp, type Succeeded } from "../actions/sentDecision.ts";
 import { NextBar } from "../task/NextBar.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
@@ -181,7 +181,8 @@ export function MobileReview({
   // 載入時的狀態標籤。之後 App 重讀換了 task，拿現在的跟它比。
   const [loaded] = useState(() => [...task.status_labels]);
   const stale = !sameSet(loaded, task.status_labels);
-  const [reviewed, setReviewed] = useState(false);
+  const [reviewed, setReviewed] = useState<Succeeded | null>(null);
+  useGiveUp(reviewed === null ? [] : [reviewed], signatureOf(task), () => setReviewed(null));
   // 按下去的是哪一處：下一筆那一條畫在那裡。
   const [from, setFrom] = useState<"seen" | "back" | null>(null);
   const group = `m:review:${task.number}`;
@@ -189,7 +190,7 @@ export function MobileReview({
   const seenKey = `${task.number}:reviewed`;
   const seenSend = useSend(
     () => {
-      setReviewed(true);
+      setReviewed({ okAt: Date.now(), seenAt: signatureOf(task) });
       return refresh(task.number);
     },
     { task: task.number, actionKey: seenKey, label: "標記看過了", doneLabel: "已標記看過了", group, decision: true, seenAt: signatureOf(task) },
@@ -229,7 +230,7 @@ export function MobileReview({
       ) : null}
       <NextBar task={task} flow show={from === "seen"}>
         {canMark ? (
-          reviewed ? (
+          reviewed !== null ? (
             <p role="status">已標記看過了。</p>
           ) : (
             <div className="m-review-reviewed">
