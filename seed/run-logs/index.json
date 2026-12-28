@@ -60,6 +60,9 @@
   "9725": [
     { "file": "20261204-111000-fac-implement-9725", "station": "實作", "started_at": "2026-12-04T11:10:00.000Z", "result": "failure", "log": "none" }
   ],
+  "9940": [
+    { "file": "20261204-112000-fac-implement-9940", "station": "實作", "started_at": "2026-12-04T11:20:00.000Z", "result": "success", "log": "saved" }
+  ],
   "9711": [
     { "file": "20261204-113500-fac-implement-9711", "station": "實作", "started_at": "2026-12-04T11:35:00.000Z", "result": "success", "log": "none" }
   ],

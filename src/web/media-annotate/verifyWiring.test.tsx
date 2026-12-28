@@ -12,6 +12,7 @@ import type { MediaAnnotation as StoredMedia } from "../article-annotate/types.t
 import { MobileStepBack } from "../mobile/MobileStepBack.tsx";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 
 const opened = vi.hoisted(() => ({ fail: false }));
@@ -46,6 +47,8 @@ beforeEach(() => {
   opened.fail = false;
 });
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();

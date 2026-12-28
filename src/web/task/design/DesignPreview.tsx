@@ -1,5 +1,5 @@
 import { UnstyledButton } from "@mantine/core";
-import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { designKind, isDesignPath, parseDesignPaths } from "../../../shared/design-paths.ts";
 import type { DesignDirEntry, DesignDirResponse, DesignOriginResponse } from "../../../shared/model.ts";
 import { ArticleMedia, ArticleMediaScope } from "../../article-lightbox/ArticleMedia.tsx";
@@ -7,10 +7,12 @@ import { ArticlePullSource } from "../../article-lightbox/pullSource.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Collapsed, Expanded } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
+import { useDesignClosed } from "./designClosed.ts";
 import css from "./DesignPreview.module.css";
 
-// 任務內文下面的設計稿區。展開才讀，一列一次。
+// 任務內文下面的設計稿區。打開才讀，一列一次。
 // （specs/task-design-preview/design.md 6.5）
+// 第一個資料夾與它的 README.md 進頁面就打開。（specs/design-preview-open/design.md 6.2）
 
 type Origin = { status: "idle" } | { status: "ok"; origin: string } | { status: "none" };
 type Load =
@@ -40,12 +42,14 @@ export function DesignPreview({ body }: { body: string }): ReactNode {
     })();
     return originRef.current;
   }, []);
+  const closed = useDesignClosed();
   if (paths.length === 0) return null;
+  const autoFolder = paths.find((p) => designKind(p) === "folder" && isDesignPath(p));
   return (
     <section data-block="design-preview" className={css.section} aria-label="廠主附的設計稿">
       <h3 className={css.heading}>廠主附的設計稿</h3>
       {paths.map((p) => (
-        <Row key={p} path={p} getOrigin={getOrigin} />
+        <Row key={p} path={p} getOrigin={getOrigin} closed={closed} auto={p === autoFolder} />
       ))}
     </section>
   );
@@ -63,16 +67,25 @@ const dirUrl = (path: string): string => `/api/design-dir?path=${encodeURICompon
 function Row({
   path,
   getOrigin,
+  closed,
+  auto = false,
   depth = 0,
   name,
 }: {
   path: string;
   getOrigin: () => Promise<Origin>;
+  closed: Set<string>;
+  // 這一列本來就該打開（廠主沒收起來過的話）。
+  auto?: boolean;
   depth?: number;
   name?: string;
 }): ReactNode {
   const kind = designKind(path);
-  const [open, setOpen] = useState(false);
+  const outside = !isDesignPath(path);
+  const unsupported = kind === "unsupported";
+  const expandable = kind !== "link" && !outside && !unsupported;
+  // 只看掛上那一刻：輪詢帶來新內文，已經掛上的列不重設。
+  const [open, setOpen] = useState(() => auto && !closed.has(path));
   const [load, setLoad] = useState<Load>({ status: "idle" });
   const [dir, setDir] = useState<DirLoad>({ status: "idle" });
   const [origin, setOrigin] = useState<Origin>({ status: "idle" });
@@ -113,6 +126,15 @@ function Row({
     }
   }, [path]);
 
+  // 打開就開始讀，一列一次。自動打開的也走這裡；不登記「這一欄還在讀」，任務頁其他內容不等它。
+  useEffect(() => {
+    if (!open || !expandable || started.current) return;
+    started.current = true;
+    if (kind === "md") void readText();
+    else if (kind === "folder") void readDir();
+    else if (kind === "html") void getOrigin().then(setOrigin);
+  }, [open, expandable, kind, readText, readDir, getOrigin]);
+
   if (kind === "link") {
     return (
       <div data-design-row className={css.row}>
@@ -124,18 +146,12 @@ function Row({
     );
   }
 
-  const outside = !isDesignPath(path);
-  const unsupported = kind === "unsupported";
-  const expandable = !outside && !unsupported;
-
   const onToggle = (): void => {
     const next = !open;
     setOpen(next);
-    if (!next || started.current) return;
-    started.current = true;
-    if (kind === "md") void readText();
-    else if (kind === "folder") void readDir();
-    else if (kind === "html") void getOrigin().then(setOrigin);
+    if (!auto) return;
+    if (next) closed.delete(path);
+    else closed.add(path);
   };
 
   const retry = (): void => {
@@ -150,6 +166,19 @@ function Row({
         : "資料夾"
       : KIND_LABEL[kind];
 
+  const label = name ?? path;
+  const line = (
+    <>
+      <span className={css.path} data-design-path title={path}>
+        {label}
+      </span>
+      <span className={css.tag} data-design-tag>
+        {tag}
+      </span>
+      {outside ? <span className={css.warn}>路徑不在設計稿資料夾</span> : unsupported ? <span className={css.dim}>不支援預覽</span> : null}
+    </>
+  );
+
   return (
     <div
       data-design-row
@@ -157,25 +186,21 @@ function Row({
       className={depth > 0 ? `${css.row} ${css.nested}` : css.row}
       style={{ "--depth": depth } as CSSProperties}
     >
-      <div className={css.head}>
-        {expandable ? (
-          <UnstyledButton
-            type="button"
-            data-design-toggle
-            className={css.toggle}
-            aria-expanded={open}
-            aria-label={open ? "收合" : "展開"}
-            onClick={onToggle}
-          >
-            <Icon of={open ? Expanded : Collapsed} size={16} />
-          </UnstyledButton>
-        ) : null}
-        <span className={css.path} data-design-path title={path}>
-          {name ?? path}
-        </span>
-        <span className={css.tag}>{tag}</span>
-        {outside ? <span className={css.warn}>路徑不在設計稿資料夾</span> : unsupported ? <span className={css.dim}>不支援預覽</span> : null}
-      </div>
+      {expandable ? (
+        <UnstyledButton
+          type="button"
+          data-design-toggle
+          className={`${css.head} ${css.toggle}`}
+          aria-expanded={open}
+          aria-label={`${open ? "收合" : "展開"} ${label}`}
+          onClick={onToggle}
+        >
+          <Icon of={open ? Expanded : Collapsed} size={16} />
+          {line}
+        </UnstyledButton>
+      ) : (
+        <div className={css.head}>{line}</div>
+      )}
       {expandable && open ? (
         <div data-design-body className={css.body}>
           {kind === "folder" ? (
@@ -188,6 +213,9 @@ function Row({
                     name={e.name}
                     depth={depth + 1}
                     getOrigin={getOrigin}
+                    closed={closed}
+                    // 只認自動打開的資料夾第一層、檔名完全相同的那一個。
+                    auto={auto && e.type === "file" && e.name === "README.md"}
                   />
                 ))}
               </div>

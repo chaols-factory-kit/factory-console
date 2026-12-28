@@ -17,6 +17,7 @@ import { TestShell } from "../testing.tsx";
 import { Merge, mergeBlockers } from "./Merge.tsx";
 import { NewTask } from "./NewTask.tsx";
 import { Review, riskCell } from "./Review.tsx";
+import { clearSentDecisions } from "./sentDecision.ts";
 import { returnTargetOf, stepBackOf } from "./StepBack.tsx";
 import { Triage } from "./Triage.tsx";
 
@@ -41,6 +42,9 @@ async function loadSeedTasks(): Promise<Task[]> {
   const res = await app.request("/api/tasks", { headers: { Host: "127.0.0.1:4870" } });
   return ((await res.json()) as { tasks: Task[] }).tasks;
 }
+
+// 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+afterEach(() => clearSentDecisions());
 
 const tasks = await loadSeedTasks();
 const task = (n: number): Task => tasks.find((t) => t.number === n) as Task;

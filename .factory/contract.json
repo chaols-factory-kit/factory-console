@@ -20,7 +20,8 @@
       {"name": "執行紀錄：中途停下來說話", "how": "seed 模式，開 #/task/9701（做完）與 #/task/9704（跑著），實作站那一步。9701 中途停兩次，最後有「工人最後說」；9704 中途停一次，沒有「工人最後說」", "from": "specs/task-run-log-3/"},
       {"name": "執行紀錄 2：做完、55 個動作、4 個失敗", "how": "seed 模式，開 #/task/9721，實作站那一步。一輪 55 個動作，超過 12 個才有篩選；4 個失敗，多種動詞，其中一筆 Write 的輸入是被截斷的半截 JSON，列上要顯示檔名；看篩選、點「4 個失敗」", "from": "specs/task-run-log-2/"},
       {"name": "執行紀錄 2：做完、只有 11 個動作", "how": "seed 模式，開 #/task/9722，實作站那一步。一輪 11 個動作，沒有篩選", "from": "specs/task-run-log-2/"},
-      {"name": "執行紀錄 2：分辨站失敗", "how": "seed 模式，開 #/task/9723，分辨站那一步。最後一輪失敗，有動作；舊清單換成新的動作清單", "from": "specs/task-run-log-2/"},
+      {"name": "執行紀錄：沒過、後來過了", "how": "seed 模式，開 #/task/9940（手機 #/m/task/9940），實作站那一步，展開動作。一輪 15 個動作：2 個到最後都沒過（讀檔、只跑部分測試），4 個沒過、後來過了（其中一個花 1 分 10 秒、是貴的那一步），另有一個放背景的 npm test", "from": "specs/run-log-later-passed/"},
+      {"name": "執行紀錄 2：分辨站失敗","how": "seed 模式，開 #/task/9723，分辨站那一步。最後一輪失敗，有動作；舊清單換成新的動作清單", "from": "specs/task-run-log-2/"},
       {"name": "執行紀錄 2：上線站失敗", "how": "seed 模式，開 #/task/9724，上線站那一步。最後一輪失敗，有動作；舊清單換成新的動作清單", "from": "specs/task-run-log-2/"},
       {"name": "執行紀錄 2：實作站失敗、最後一個動作也失敗", "how": "seed 模式，開 #/task/9725，實作站那一步。最後一輪失敗，最後一個動作是失敗；縮著時留最後一列", "from": "specs/task-run-log-2/"},
       {"name": "stepper 2：需求兩輪，第 1 輪退回，第 2 輪對話裡核准", "how": "seed 模式，開 #/task/9130/spec/requirements。中欄第 1 輪的「決定」是退回，下面有原因全文；第 2 輪的「決定」是核准，引用原話「2468 requirements 核准」，第 2 輪沒有「待派工」那一步（等了不到 10 分鐘不寫），時間是決定等了 23 分 4 秒、共 24 分 24 秒", "from": "specs/task-stepper-2/"},
@@ -171,8 +172,11 @@
       {"name": "子任務：只有一筆", "how": "seed 模式，開 #/task/9930/subtasks。只有子任務 #9931", "from": "specs/task-split-order/"},
       {"name": "對應需求", "how": "seed 模式，開 #/task/9901/spec/tasks，手機 #/m/spec/split-wait。三行「對應需求」：1.2 那一項有 9 條，1.1 那一項夾一條找不到的 3.9，2.1 那一項的 5.1、5.2 全部找不到。需求很長，要捲", "from": "specs/task-split-order/"},
       {"name": "左右對照：每一種句型與使用者故事", "how": "seed 模式，開 #/task/9120/spec/requirements（以前的輪次展開第 1 輪）、#/m/spec/stepper-demo、#/update-log/9030、#/m/specs/ulog-g1", "from": "specs/spec-criteria-table/"},
-      {"name": "任務抽屜停在指定位置", "how": "seed 模式。開 #/task/9796（手機 #/m/task/9796），看得到驗證站那一輪的執行紀錄；任務內文有下面前五個連結。帶位置的網址：動作 #/task/9796/at/20261204-090000-fac-verify/a52；工人最後說的一句（工廠回饋那一行） #/task/9796/at/20261204-090000-fac-verify/s-2245158e；整輪 #/task/9796/at/20261204-090000-fac-verify/total；指到不存在的輪 #/task/9796/at/20261203-233000-fac-verify/total；指到不存在的動作 #/task/9796/at/20261204-090000-fac-verify/a999。另外兩個用現有資料：還在跑 #/task/9704/at/20261204-115700-fac-implement/total；讀不到 #/task/9703/at/20261204-110000-fac-implement/total。手機版的網址在 #/ 後面加 m/。帶位置的網址要等定位畫面上線才開得到。手機版任務頁的驗證站現在不讀執行紀錄，那一步寫「還沒有東西可看」：390 寬的執行紀錄那一張寫「手機版沒有這個畫面」", "from": "specs/drawer-run-position/"},
-      {"name": "設計稿預設打開", "how": "seed 模式。任務內文 #/task/9116/body（手機開 #/m/task/9116，點「內文」）：有 `README.md` 的資料夾、第二個資料夾、單一檔案、內層資料夾、長文件。#/task/9117/body：第一個資料夾讀取失敗，按內文的 `#9116` 開抽屜。#/task/9113/body：第一個資料夾沒有 `README.md`", "from": "specs/design-preview-open/"}
+      {"name": "設計稿預設打開", "how": "seed 模式。任務內文 #/task/9116/body（手機開 #/m/task/9116，點「內文」）：有 `README.md` 的資料夾、第二個資料夾、單一檔案、內層資料夾、長文件。#/task/9117/body：第一個資料夾讀取失敗，按內文的 `#9116` 開抽屜。#/task/9113/body：第一個資料夾沒有 `README.md`", "from": "specs/design-preview-open/"},
+      {"name": "外迴圈紀錄：預設", "how": "seed 模式，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
+      {"name": "外迴圈紀錄：沒有任何一列", "how": "seed 模式，網址在 # 前面加 ?seed-factory-log=empty，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
+      {"name": "外迴圈紀錄：帳本讀不到", "how": "seed 模式，網址在 # 前面加 ?seed-factory-log=missing，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
+      {"name": "任務抽屜停在指定位置", "how": "seed 模式。開 #/task/9796（手機 #/m/task/9796），看得到驗證站那一輪的執行紀錄；任務內文有下面前五個連結。帶位置的網址：動作 #/task/9796/at/20261204-090000-fac-verify/a52；工人最後說的一句（工廠回饋那一行） #/task/9796/at/20261204-090000-fac-verify/s-2245158e；整輪 #/task/9796/at/20261204-090000-fac-verify/total；指到不存在的輪 #/task/9796/at/20261203-233000-fac-verify/total；指到不存在的動作 #/task/9796/at/20261204-090000-fac-verify/a999。另外兩個用現有資料：還在跑 #/task/9704/at/20261204-115700-fac-implement/total；讀不到 #/task/9703/at/20261204-110000-fac-implement/total。手機版的網址在 #/ 後面加 m/。帶位置的網址要等定位畫面上線才開得到。手機版任務頁的驗證站現在不讀執行紀錄，那一步寫「還沒有東西可看」：390 寬的執行紀錄那一張寫「手機版沒有這個畫面」", "from": "specs/drawer-run-position/"}
     ]
   },
   "seed": {

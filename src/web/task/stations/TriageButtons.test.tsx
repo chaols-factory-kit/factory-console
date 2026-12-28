@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { Task } from "../../../shared/model.ts";
 import { WithFeed } from "../../feedback/WithFeed.tsx";
 import { Providers } from "../../Providers.tsx";
+import { clearSentDecisions } from "../../actions/sentDecision.ts";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { TriageButtons } from "./TriageButtons.tsx";
 
@@ -41,6 +42,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   vi.unstubAllGlobals();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
@@ -167,6 +170,8 @@ describe("TriageButtons", () => {
     let host = await mount("deciding");
     await click(host, "判定不做");
     document.body.innerHTML = "";
+    // 兩顆各是一次獨立的決定：上一顆的按鈕鎖不帶過來。
+    clearSentDecisions();
     host = await mount("deciding");
     await click(host, "送回分辨");
     expect(sent.map((s) => s.path)).toEqual(["/api/tasks/7/status", "/api/tasks/7/status"]);

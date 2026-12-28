@@ -211,6 +211,13 @@ export function standingDirs(
   };
 }
 
+// 工廠帳本。seed 模式只讀 seed/ 的那一份，不碰工廠的。
+export function factoryLogFile(config: { source: "github" | "seed"; local_path: string }, root: string): string {
+  return config.source === "seed"
+    ? join(root, "seed", "factory-log.md")
+    : join(config.local_path, "docs", "factory-log.md");
+}
+
 // 用量頁讀的檔案與目錄。seed 模式只讀 seed/，不碰工廠的 .factory/。
 export function usageDirs(
   config: { source: "github" | "seed"; local_path: string },
@@ -235,7 +242,7 @@ export function usageDirs(
         }
       : {
           roundsFile: join(config.local_path, ".factory", "dispatch-rounds.jsonl"),
-          logFile: join(config.local_path, "docs", "factory-log.md"),
+          logFile: factoryLogFile(config, root),
           localPath: config.local_path,
         }),
   };
@@ -409,6 +416,7 @@ async function main(): Promise<void> {
       : {}),
     usage: usageDirs(config, root),
     reports: reportsDirs(config, root),
+    factoryLogFile: factoryLogFile(config, root),
     seedDir: join(root, "seed"),
     // github 讀 local_path，seed 讀控制台自己的 repo 根目錄。
     glossaryDir: config.source === "seed" ? root : config.local_path,

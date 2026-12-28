@@ -61,6 +61,15 @@ export function ReturnBar({
     setReason("");
     setError(null);
   }
+  // 呼叫端把成功的鎖放開了（超過上限還沒有新資料）：元件自己記的成功也一起放開。
+  const [wasGiven, setWasGiven] = useState(returnState);
+  if (wasGiven !== returnState) {
+    setWasGiven(returnState);
+    if (wasGiven === "ok" && returnState === "idle" && phase === "ok") {
+      setPhase("idle");
+      setReason("");
+    }
+  }
   const given = returnState !== undefined && returnState !== "idle" ? returnState : null;
 
   // 標註數變化：0 → 多自動切過來（只是準備好，不送出）；多 → 0 看原因欄有沒有字

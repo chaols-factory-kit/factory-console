@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { Merge } from "../actions/Merge.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { StepBack } from "../actions/StepBack.tsx";
 import { Reviewed } from "../decide/Reviewed.tsx";
 import { MobileReview } from "../mobile/MobileReview.tsx";
@@ -37,6 +38,8 @@ beforeEach(() => {
   resetStoreForTest();
 });
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();

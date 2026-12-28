@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { DesignPreview } from "./DesignPreview.tsx";
+import { DesignClosedContext } from "./designClosed.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -23,7 +24,7 @@ beforeAll(() => {
 
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
-let responses: Record<string, () => Response>;
+let responses: Record<string, (url: string) => Response>;
 
 beforeEach(() => {
   responses = {
@@ -31,7 +32,7 @@ beforeEach(() => {
   };
   fetchMock = vi.fn(async (url: string) => {
     const key = Object.keys(responses).find((k) => url.startsWith(k));
-    return key ? responses[key]!() : new Response("x", { status: 500 });
+    return key ? responses[key]!(url) : new Response("x", { status: 500 });
   });
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -44,33 +45,45 @@ afterEach(() => {
 
 const bodyOf = (...paths: string[]): string => `說明\n\n## 廠主附的設計稿\n\n${paths.map((p) => `- 在哪：${p}`).join("\n")}\n`;
 
-async function mount(body: string): Promise<{ host: HTMLElement; rerender: (b: string) => Promise<void> }> {
+// closed 是任務頁那一層的「收起的路徑」。不給就跟沒有 context 一樣。
+async function mount(
+  body: string,
+  closed: Set<string> | null = null,
+): Promise<{ host: HTMLElement; rerender: (b: string) => Promise<void>; unmount: () => Promise<void> }> {
   const host = document.createElement("div");
   document.body.append(host);
   root = createTestRoot(host);
-  await act(async () => {
-    root.render(
-      <MantineProvider>
-        <DesignPreview body={body} />
-      </MantineProvider>,
-    );
-  });
+  const mine = root;
+  const render = async (b: string): Promise<void> => {
+    await act(async () => {
+      mine.render(
+        <MantineProvider>
+          <DesignClosedContext.Provider value={closed}>
+            <DesignPreview body={b} />
+          </DesignClosedContext.Provider>
+        </MantineProvider>,
+      );
+    });
+  };
+  await render(body);
   return {
     host,
-    rerender: async (b) => {
+    rerender: render,
+    unmount: async () => {
       await act(async () => {
-        root.render(
-          <MantineProvider>
-            <DesignPreview body={b} />
-          </MantineProvider>,
-        );
+        mine.unmount();
       });
+      host.remove();
     },
   };
 }
 
 const rows = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>("[data-design-row]")];
 const toggle = (row: HTMLElement): HTMLElement => row.querySelector<HTMLElement>("[data-design-toggle]")!;
+// 資料夾列的第一個比對到的就是它自己那一條（在內容前面）。
+const row = (host: HTMLElement, path: string): HTMLElement =>
+  rows(host).find((r) => r.querySelector("[data-design-path]")!.getAttribute("title") === path)!;
+const isOpen = (host: HTMLElement, path: string): boolean => toggle(row(host, path)).getAttribute("aria-expanded") === "true";
 async function click(el: HTMLElement): Promise<void> {
   await act(async () => {
     el.click();
@@ -227,12 +240,13 @@ describe("設計稿區", () => {
 
     it("標籤先寫「資料夾」，讀到後寫「資料夾 · N 個檔案」，N 只算這一層的檔案", async () => {
       responses["/api/design-dir"] = entries(["in", "dir"], ["a.png", "file"], ["b.md", "file"]);
-      const { host } = await mount(bodyOf("docs/design/f/"));
-      expect(rows(host)[0]!.textContent).toContain("資料夾");
-      expect(rows(host)[0]!.textContent).not.toContain("不支援預覽");
-      expect(rows(host)[0]!.textContent).not.toContain("個檔案");
-      await click(toggle(rows(host)[0]!));
-      expect(rows(host)[0]!.textContent).toContain("資料夾 · 2 個檔案");
+      // 第一個資料夾會自己打開，所以看第二個。
+      const { host } = await mount(bodyOf("docs/design/f/", "docs/design/g/"));
+      expect(rows(host).at(-1)!.textContent).toContain("資料夾");
+      expect(rows(host).at(-1)!.textContent).not.toContain("不支援預覽");
+      expect(rows(host).at(-1)!.textContent).not.toContain("個檔案");
+      await click(toggle(rows(host).at(-1)!));
+      expect(row(host, "docs/design/g/").textContent).toContain("資料夾 · 2 個檔案");
     });
 
     it("子列縮排一層、只寫檔名、title 是完整路徑；內層資料夾再縮一層且可展開", async () => {
@@ -241,7 +255,6 @@ describe("設計稿區", () => {
         return () => (n++ === 0 ? entries(["in", "dir"], ["a.png", "file"])() : entries(["deep.md", "file"])());
       })();
       const { host } = await mount(bodyOf("docs/design/f/"));
-      await click(toggle(rows(host)[0]!));
       const child = rows(host).find((r) => r.querySelector("[data-design-path]")!.textContent === "in")!;
       expect(child.querySelector("[data-design-path]")!.getAttribute("title")).toBe("docs/design/f/in/");
       expect(child.getAttribute("data-depth")).toBe("1");
@@ -257,7 +270,6 @@ describe("設計稿區", () => {
       responses["/api/design-dir"] = entries(["n.md", "file"], ["x.zip", "file"]);
       responses["/api/design-file"] = () => new Response("# 標題", { status: 200 });
       const { host } = await mount(bodyOf("docs/design/f/"));
-      await click(toggle(rows(host)[0]!));
       const md = rows(host).find((r) => r.querySelector("[data-design-path]")!.textContent === "n.md")!;
       await click(toggle(md));
       expect(host.textContent).toContain("標題");
@@ -269,7 +281,6 @@ describe("設計稿區", () => {
     it("很多檔全部列出，不省略", async () => {
       responses["/api/design-dir"] = entries(...Array.from({ length: 60 }, (_, i): [string, "file"] => [`f${i}.png`, "file"]));
       const { host } = await mount(bodyOf("docs/design/f/"));
-      await click(toggle(rows(host)[0]!));
       expect(rows(host)).toHaveLength(61);
       expect(host.textContent).not.toContain("其餘");
       expect(host.textContent).toContain("資料夾 · 60 個檔案");
@@ -278,7 +289,6 @@ describe("設計稿區", () => {
     it("404 寫「尚未合併，看不到」；502 寫「讀取失敗」與重試，重試只重讀那一層", async () => {
       responses["/api/design-dir"] = () => new Response("尚未合併，看不到", { status: 404 });
       const a = await mount(bodyOf("docs/design/none/"));
-      await click(toggle(rows(a.host)[0]!));
       expect(a.host.textContent).toContain("尚未合併，看不到");
       expect(a.host.textContent).not.toContain("讀取失敗");
 
@@ -286,7 +296,6 @@ describe("設計稿區", () => {
       fetchMock.mockClear();
       responses["/api/design-dir"] = () => new Response("讀取失敗", { status: 502 });
       const b = await mount(bodyOf("docs/design/seed-fail/f/"));
-      await click(toggle(rows(b.host)[0]!));
       expect(b.host.textContent).toContain("讀取失敗");
       expect(dirCalls()).toHaveLength(1);
       responses["/api/design-dir"] = entries(["a.png", "file"]);
@@ -300,28 +309,32 @@ describe("設計稿區", () => {
         throw new Error("net");
       });
       const { host } = await mount(bodyOf("docs/design/f/"));
-      await click(toggle(rows(host)[0]!));
       expect(host.textContent).toContain("讀取失敗");
     });
 
-    it("請求預算：3 個資料夾列沒點 0 次、點開 1 個 1 次、外層不讀內層、收起再開與重畫不增加、重試恰好多 1 次", async () => {
-      responses["/api/design-dir"] = entries(["in", "dir"], ["a.png", "file"]);
+    // 請求預算（specs/design-preview-open/design.md 第 9 節）：掛上時的上限寫死。
+    it("請求預算：3 個資料夾列掛上時剛好 1 次列清單加 1 次讀檔、外層不讀內層、重畫與收起再開資料夾清單不增加、重試恰好多 1 次", async () => {
+      responses["/api/design-dir"] = entries(["in", "dir"], ["README.md", "file"]);
+      responses["/api/design-file"] = () => new Response("文", { status: 200 });
       const body = bodyOf("docs/design/a/", "docs/design/b/", "docs/design/c/");
       const { host, rerender } = await mount(body);
-      expect(dirCalls()).toHaveLength(0);
-      await click(toggle(rows(host)[0]!));
-      expect(dirCalls()).toHaveLength(1);
-      await click(toggle(rows(host)[0]!));
-      await click(toggle(rows(host)[0]!));
-      expect(dirCalls()).toHaveLength(1);
+      expect(dirCalls()).toEqual([dirUrl("docs/design/a/")]);
+      expect(fileCalls()).toBe(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
       await rerender(body);
+      await rerender(`新的內文\n\n${body}`);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      // 收起資料夾再打開：清單不重讀；README 那一列重新掛上，再讀一次。
+      await click(toggle(row(host, "docs/design/a/")));
+      await click(toggle(row(host, "docs/design/a/")));
       expect(dirCalls()).toHaveLength(1);
-      expect(fileCalls()).toBe(0);
+      expect(fileCalls()).toBe(2);
       responses["/api/design-dir"] = () => new Response("x", { status: 502 });
-      await click(toggle(rows(host)[1]!));
+      await click(toggle(row(host, "docs/design/b/")));
       expect(dirCalls()).toHaveLength(2);
       await click(retryBtn(host));
       expect(dirCalls()).toHaveLength(3);
+      expect(fileCalls()).toBe(2);
     });
 
     it("資料夾在設計稿資料夾外：不展開、不發請求", async () => {
@@ -346,5 +359,236 @@ describe("設計稿區", () => {
     await click(toggle(rows(host)[0]!));
     await click(toggle(rows(host)[1]!));
     expect(fetchMock.mock.calls.filter((c) => c[0] === "/api/design-origin")).toHaveLength(1);
+  });
+});
+
+// 資料夾清單照路徑給。沒列的路徑回 502。
+function tree(dirs: Record<string, [string, "file" | "dir"][]>): (url: string) => Response {
+  return (url) => {
+    const path = decodeURIComponent(url.slice("/api/design-dir?path=".length));
+    const found = dirs[path];
+    return found ? Response.json({ entries: found.map(([name, type]) => ({ name, type })) }) : new Response("x", { status: 502 });
+  };
+}
+const readPaths = (route: string): string[] =>
+  fetchMock.mock.calls
+    .map((c) => String(c[0]))
+    .filter((u) => u.startsWith(`${route}?path=`))
+    .map((u) => decodeURIComponent(u.slice(`${route}?path=`.length)));
+const retryButton = (host: HTMLElement): HTMLElement => [...host.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "重試")!;
+
+const F = "docs/design/f/";
+const README = `${F}README.md`;
+const FULL: [string, "file" | "dir"][] = [
+  ["in", "dir"],
+  ["README.md", "file"],
+  ["other.md", "file"],
+  ["a.png", "file"],
+];
+
+describe("自動打開第一個資料夾與 README（design-preview-open 2.1）", () => {
+  beforeEach(() => {
+    responses["/api/design-dir"] = tree({ [F]: FULL });
+    responses["/api/design-file"] = () => new Response("# 說明文件", { status: 200 });
+  });
+
+  it("第一個資料夾與 README.md 打開；其他檔案、其他資料夾、內層資料夾收著", async () => {
+    const { host } = await mount(bodyOf(F, "docs/design/g/", "docs/design/solo.md"));
+    expect(isOpen(host, F)).toBe(true);
+    expect(isOpen(host, README)).toBe(true);
+    expect(row(host, README).querySelector("[data-design-body]")!.textContent).toContain("說明文件");
+    for (const p of [`${F}in/`, `${F}other.md`, `${F}a.png`, "docs/design/g/", "docs/design/solo.md"]) expect(isOpen(host, p), p).toBe(false);
+    expect(readPaths("/api/design-dir")).toEqual([F]);
+    expect(readPaths("/api/design-file")).toEqual([README]);
+  });
+
+  it("沒有 README.md：只列檔案。大小寫不同與內層的 README.md 不算", async () => {
+    responses["/api/design-dir"] = tree({
+      [F]: [["in", "dir"], ["readme.md", "file"], ["n.md", "file"]],
+      [`${F}in/`]: [["README.md", "file"]],
+    });
+    const { host } = await mount(bodyOf(F));
+    expect(isOpen(host, F)).toBe(true);
+    for (const p of [`${F}in/`, `${F}readme.md`, `${F}n.md`]) expect(isOpen(host, p), p).toBe(false);
+    expect(readPaths("/api/design-file")).toEqual([]);
+    await click(toggle(row(host, `${F}in/`)));
+    expect(isOpen(host, `${F}in/README.md`)).toBe(false);
+    expect(readPaths("/api/design-file")).toEqual([]);
+  });
+
+  it("單一檔案的路徑收著，就算它叫 README.md", async () => {
+    const { host } = await mount(bodyOf("docs/design/x/README.md"));
+    expect(isOpen(host, "docs/design/x/README.md")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("前面排著單一檔案、連結與設計稿外的資料夾：照樣打開第一個合格的資料夾", async () => {
+    const { host } = await mount(bodyOf("docs/design/solo.md", "https://example.com/x/", "src/x/", F));
+    expect(isOpen(host, F)).toBe(true);
+    expect(isOpen(host, "docs/design/solo.md")).toBe(false);
+    expect(readPaths("/api/design-dir")).toEqual([F]);
+  });
+
+  it("資料夾與 README.md 正在讀：照舊畫灰色佔位", async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    const a = await mount(bodyOf(F));
+    expect(isOpen(a.host, F)).toBe(true);
+    expect(a.host.querySelector("[aria-busy='true']")).not.toBeNull();
+    await a.unmount();
+
+    fetchMock.mockImplementation((url: string) =>
+      url.startsWith("/api/design-dir") ? Promise.resolve(responses["/api/design-dir"]!(url)) : new Promise<Response>(() => {}),
+    );
+    const b = await mount(bodyOf(F));
+    expect(isOpen(b.host, README)).toBe(true);
+    expect(row(b.host, README).querySelector("[aria-busy='true']")).not.toBeNull();
+  });
+
+  it("尚未合併照舊：資料夾與 README.md", async () => {
+    responses["/api/design-dir"] = () => new Response("尚未合併，看不到", { status: 404 });
+    const a = await mount(bodyOf(F));
+    expect(a.host.textContent).toContain("尚未合併，看不到");
+    await a.unmount();
+
+    responses["/api/design-dir"] = tree({ [F]: FULL });
+    responses["/api/design-file"] = () => new Response("尚未合併，看不到", { status: 404 });
+    const b = await mount(bodyOf(F));
+    expect(row(b.host, README).textContent).toContain("尚未合併，看不到");
+  });
+
+  it("README.md 讀取失敗照舊有「重試」", async () => {
+    responses["/api/design-file"] = () => new Response("x", { status: 502 });
+    const { host } = await mount(bodyOf(F));
+    expect(row(host, README).textContent).toContain("讀取失敗");
+    responses["/api/design-file"] = () => new Response("# 說明文件", { status: 200 });
+    await click(retryButton(row(host, README)));
+    expect(row(host, README).textContent).toContain("說明文件");
+  });
+
+  it("資料夾清單讀取失敗，按「重試」讀到了，README.md 打開", async () => {
+    responses["/api/design-dir"] = () => new Response("x", { status: 502 });
+    const { host } = await mount(bodyOf(F));
+    expect(host.textContent).toContain("讀取失敗");
+    expect(readPaths("/api/design-file")).toEqual([]);
+    responses["/api/design-dir"] = tree({ [F]: FULL });
+    await click(retryButton(host));
+    expect(isOpen(host, README)).toBe(true);
+    expect(readPaths("/api/design-file")).toEqual([README]);
+  });
+});
+
+describe("記住收起來的路徑（design-preview-open 2.2）", () => {
+  beforeEach(() => {
+    responses["/api/design-dir"] = tree({ [F]: FULL });
+    responses["/api/design-file"] = () => new Response("# 說明文件", { status: 200 });
+  });
+
+  it("收起資料夾後卸掉再掛（同一份記錄）：不打開，0 次讀取；換一份記錄又打開", async () => {
+    const closed = new Set<string>();
+    const a = await mount(bodyOf(F), closed);
+    await click(toggle(row(a.host, F)));
+    expect(isOpen(a.host, F)).toBe(false);
+    await a.unmount();
+
+    fetchMock.mockClear();
+    const b = await mount(bodyOf(F), closed);
+    expect(isOpen(b.host, F)).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await b.unmount();
+
+    const c = await mount(bodyOf(F), new Set());
+    expect(isOpen(c.host, F)).toBe(true);
+    expect(isOpen(c.host, README)).toBe(true);
+  });
+
+  it("收起 README.md 後卸掉再掛：資料夾打開、README.md 收著、不讀檔", async () => {
+    const closed = new Set<string>();
+    const a = await mount(bodyOf(F), closed);
+    await click(toggle(row(a.host, README)));
+    await a.unmount();
+
+    fetchMock.mockClear();
+    const b = await mount(bodyOf(F), closed);
+    expect(isOpen(b.host, F)).toBe(true);
+    expect(isOpen(b.host, README)).toBe(false);
+    expect(readPaths("/api/design-file")).toEqual([]);
+  });
+
+  it("沒有 context 時：收起 README.md，再收起、打開資料夾，README.md 還是收著", async () => {
+    const { host } = await mount(bodyOf(F));
+    await click(toggle(row(host, README)));
+    await click(toggle(row(host, F)));
+    await click(toggle(row(host, F)));
+    expect(isOpen(host, README)).toBe(false);
+  });
+
+  it("收起後再打開過的那一列，下次照常自動打開", async () => {
+    const closed = new Set<string>();
+    const a = await mount(bodyOf(F), closed);
+    await click(toggle(row(a.host, README)));
+    await click(toggle(row(a.host, README)));
+    await click(toggle(row(a.host, F)));
+    await click(toggle(row(a.host, F)));
+    await a.unmount();
+
+    const b = await mount(bodyOf(F), closed);
+    expect(isOpen(b.host, F)).toBe(true);
+    expect(isOpen(b.host, README)).toBe(true);
+  });
+
+  it("不會自動打開的列不記", async () => {
+    const closed = new Set<string>();
+    const { host } = await mount(bodyOf(F, "docs/design/solo.md"), closed);
+    await click(toggle(row(host, `${F}other.md`)));
+    await click(toggle(row(host, `${F}other.md`)));
+    await click(toggle(row(host, "docs/design/solo.md")));
+    await click(toggle(row(host, "docs/design/solo.md")));
+    expect([...closed]).toEqual([]);
+  });
+});
+
+describe("整條能點（design-preview-open 2.3）", () => {
+  beforeEach(() => {
+    responses["/api/design-dir"] = tree({ [F]: [["README.md", "file"], ["x.zip", "file"]] });
+    responses["/api/design-file"] = () => new Response("# 說明文件", { status: 200 });
+  });
+
+  it("按那一條的路徑字與標籤都能開收", async () => {
+    const { host } = await mount(bodyOf(F));
+    for (const path of [F, README]) {
+      await click(row(host, path).querySelector<HTMLElement>("[data-design-path]")!);
+      expect(isOpen(host, path), path).toBe(false);
+      await click(toggle(row(host, path)).querySelector<HTMLElement>(`[data-design-tag]`)!);
+      expect(isOpen(host, path), path).toBe(true);
+    }
+  });
+
+  it("aria-label 是「展開」或「收合」加上那一列顯示的字", async () => {
+    const { host } = await mount(bodyOf(F));
+    expect(toggle(row(host, F)).getAttribute("aria-label")).toBe(`收合 ${F}`);
+    expect(toggle(row(host, README)).getAttribute("aria-label")).toBe("收合 README.md");
+    await click(toggle(row(host, README)));
+    expect(toggle(row(host, README)).getAttribute("aria-label")).toBe("展開 README.md");
+  });
+
+  it("不能預覽的與設計稿外的沒有按鈕；連結照舊是連結", async () => {
+    const { host } = await mount(bodyOf(F, "src/y.md", "https://example.com/x"));
+    for (const path of [`${F}x.zip`, "src/y.md"]) expect(row(host, path).querySelector("button"), path).toBeNull();
+    const link = host.querySelector("a[data-design-path]")!;
+    expect(link.getAttribute("href")).toBe("https://example.com/x");
+    expect(link.closest("button")).toBeNull();
+  });
+
+  it("樣式檔的高度用 --head-h：電腦 38px，寬 600px 以下與手機外殼裡 44px", () => {
+    const css = readFileSync("src/web/task/design/DesignPreview.module.css", "utf8");
+    expect(css).toMatch(/\.section\s*\{[^}]*--head-h:\s*38px/);
+    expect(css).toMatch(/@media \(max-width: 600px\)\s*\{\s*\.section\s*\{[^}]*--head-h:\s*44px/);
+    expect(css).toMatch(/:global\(\.m-shell\) \.section\s*\{[^}]*--head-h:\s*44px/);
+    expect(css).toMatch(/\.head\s*\{[^}]*min-height:\s*var\(--head-h\)/);
+  });
+
+  it("手機寬度的間距 6px 蓋得過 button.head 的 8px：選擇器權重相同", () => {
+    const css = readFileSync("src/web/task/design/DesignPreview.module.css", "utf8");
+    expect(css).toMatch(/@media \(max-width: 600px\)\s*\{[^]*?button\.head,\s*\.head\s*\{\s*gap:\s*6px/);
   });
 });
