@@ -4,6 +4,7 @@
   "commands": {
     "install": "npm ci",
     "test": "npm test",
+    "test_related": "npm run test:related",
     "build": "npm run build"
   },
   "install_cache": {
