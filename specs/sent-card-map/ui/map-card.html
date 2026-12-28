@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>送出之後：產線圖的灰卡</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Noto Sans CJK TC","Noto Sans TC",sans-serif;background:#f1f3f5;color:#1a1b1e}
+.page{padding:16px;max-width:1100px;margin:auto}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:24px 0 4px}.n{color:#5c636b;font-size:13px;margin:0 0 8px}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#e9ecef;border-radius:8px;padding:10px 12px;margin:12px 0}
+button{font:600 14px inherit;font-family:inherit;border-radius:8px;min-height:40px;padding:0 14px;border:1px solid #ced4da;background:#fff;cursor:pointer}
+button.p{background:#7048e8;border-color:#7048e8;color:#fff}button:disabled{opacity:.4;cursor:default}
+.state{font-weight:700}
+.map{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.box{flex:1 1 220px;min-width:0;background:#fff;border:1px solid #ced4da;border-radius:8px;padding:8px}
+.box.owner{border-color:#9775fa}.box.owner.waits{background:#f3f0ff}
+.bh{display:flex;gap:8px;align-items:center;font-weight:700;margin-bottom:6px}.bh span{font-weight:400;font-size:12px;color:#5c636b;margin-left:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.card{display:flex;flex-direction:column;gap:2px;min-width:0;padding:4px 6px;border:1px solid #9775fa;border-left:4px solid #59636e;border-radius:6px;background:#fff;font-size:12px;color:inherit;text-decoration:none}
+.card.sev1{border-left-color:#ffcf1a}.card.sev3{border-left-color:#b80f2e}.card.idle{border-top-color:#ced4da;border-right-color:#ced4da;border-bottom-color:#ced4da}
+.head{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}.head svg{width:14px;height:14px;flex:none}
+.of{font-size:11px;font-weight:300;overflow:hidden;min-width:0}
+.right{margin-left:auto;font-size:11px;font-weight:700;color:#5f3dc4;flex:none}
+.title{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line{font-size:11px;color:#868e96;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.src{font-size:11px;font-weight:700}
+/* 灰卡：畫法照現有的待決定列表灰卡 */
+.off{color:#495057;background:#f1f3f5;opacity:.8;filter:grayscale(1);cursor:default;pointer-events:none}
+.off .right{color:inherit;font-size:12px}
+.more{font-size:12px;margin-top:6px;color:#5c636b}
+.drawer{max-width:320px;background:#fff;border:1px solid #ced4da;border-radius:8px;padding:10px}
+.drawer .card{font-size:14px;padding:8px 10px}.drawer .title{white-space:normal}
+.list{max-width:360px;background:#fff;border:1px solid #ced4da;border-radius:8px;padding:10px}
+.tabs{display:flex;gap:14px;font-size:13px;border-bottom:1px solid #dee2e6;margin-bottom:4px}.tabs b{border-bottom:2px solid #7048e8}
+.list .card{margin-top:6px;padding:8px 12px;font-size:13px}.list .title{font-weight:700}
+.phone{max-width:360px;border:1px solid #ced4da;border-radius:22px;padding:12px;background:#f8f9fa}
+.phone .box{margin-bottom:8px}.phone .cards{grid-template-columns:1fr 1fr}
+.empty{color:#868e96;font-size:12px}
+</style>
+<div class="page">
+  <h1>送出之後：產線圖的灰卡</h1>
+  <p class="n">情況：在 #262 按「開始」，回到產線頁。任務編號、標題都是假資料。依序按下面三顆鈕。</p>
+  <div class="ctl">
+    <b>結果</b>
+    <label><input type="radio" name="r" value="ok" checked> 成功</label>
+    <label><input type="radio" name="r" value="fail"> 失敗</label>
+    <b>框裡的量</b>
+    <label><input type="radio" name="q" value="few" checked> 幾筆</label>
+    <label><input type="radio" name="q" value="one"> 只有這一筆</label>
+    <label><input type="radio" name="q" value="many"> 很多筆、很長的標題</label>
+  </div>
+  <div class="ctl">
+    <button class="p" id="b1">1. 按「開始」</button>
+    <button id="b2">2. 有結果了</button>
+    <button id="b3">3. 讀到新資料</button>
+    <button id="re">從頭來</button>
+    <span class="state" id="st" aria-live="polite"></span>
+  </div>
+
+  <h2>產線圖</h2>
+  <p class="n">卡留在原本的位置。灰卡不能點。框標題的「等你」不算它。</p>
+  <div class="map" id="map"></div>
+
+  <h2>點框名打開的右側視窗</h2>
+  <p class="n">同一張卡，同樣變灰。（「要廠主回答」第 1 題）</p>
+  <div class="drawer" id="drawer"></div>
+
+  <h2>待決定列表的「待開工」分頁</h2>
+  <p class="n">照原定案：灰、「已送出」、排最後、不算筆數。</p>
+  <div class="list" id="list"></div>
+
+  <h2>手機版的產線圖</h2>
+  <p class="n">同一張卡，同一種灰。</p>
+  <div class="phone" id="phone"></div>
+</div>
+<script>
+var PERSON='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2.5 14c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/></svg>';
+var DOT='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4" fill="currentColor"/></svg>';
+var step=0;
+var ME={no:262,title:"預覽情境：待開工的任務",sev:"",age:"3天"};
+var LONG="這是一個非常非常長的任務標題，長到一定放不下，用來看截斷之後的樣子會不會把「已送出」擠掉";
+function pick(n){return document.querySelector("[name="+n+"]:checked").value}
+function ok(){return pick("r")==="ok"}
+function others(){
+  var q=pick("q");
+  if(q==="one")return [];
+  var a=[{no:271,title:"整理舊的設定說明",sev:"",age:"1天",src:"待開工"},{no:263,title:"要不要做：匯出成檔案",sev:"sev1",age:"5天",src:"來源：分辨站"},{no:310,title:"舊連結要不要保留",sev:"",age:"2時",src:"來源不明"}];
+  if(q==="many"){ME.title=LONG;for(var i=0;i<6;i++)a.push({no:4000+i,title:LONG,sev:i?"":"sev3",age:"12天",src:"待開工"})}
+  return a;
+}
+function phase(){ /* idle | sent | gone */
+  if(step===0)return "idle";
+  if(step===1)return "sent";
+  if(!ok())return "idle";
+  return step===2?"sent":"gone";
+}
+function mapCard(t,off){
+  if(off)return '<div class="card off '+t.sev+'" aria-disabled="true"><div class="head">'+PERSON+'<b>#'+t.no+'</b><span class="right">已送出</span></div><div class="title">'+t.title+'</div></div>';
+  return '<a class="card '+t.sev+'" href="#" onclick="return false"><div class="head">'+PERSON+'<b>#'+t.no+'</b><span class="right">'+t.age+'</span></div><div class="title">'+t.title+'</div><div class="line">決定要做還是不做</div><div class="src">'+(t.src||"待開工")+'</div></a>';
+}
+function moved(){return '<a class="card idle" href="#" onclick="return false"><div class="head">'+DOT+'<b>#262</b></div><div class="title">'+ME.title+'</div></a>'}
+function box(name,owner,count,waits,body){
+  return '<div class="box'+(owner?" owner":"")+(waits?" waits":"")+'"><div class="bh">'+name+'<span>'+count+'</span></div>'+body+'</div>';
+}
+function mapHtml(limit){
+  var p=phase(),o=others(),mine=p==="gone"?[]:[ME];
+  var all=mine.concat(o),shown=all.slice(0,limit),more=all.length-shown.length;
+  var waits=all.length-(p==="sent"?1:0);
+  var count=waits>0?waits+" 筆等你":(all.length?all.length+" 筆":"");
+  var cards=all.length?'<div class="cards">'+shown.map(function(t){return mapCard(t,t===ME&&p==="sent")}).join("")+'</div>'+(more?'<div class="more">＋'+more+' 筆</div>':""):"";
+  var next=p==="gone"?box("分辨",false,"1 筆",false,'<div class="cards">'+moved()+'</div>'):box("分辨",false,"",false,"");
+  return box("待裁決",true,count,waits>0,cards)+next;
+}
+function draw(){
+  ME.title="預覽情境：待開工的任務";
+  var o=others(),p=phase();
+  map.innerHTML=mapHtml(4);
+  phone.innerHTML=mapHtml(4);
+  drawer.innerHTML=p==="gone"?'<span class="empty">#262 已經移到分辨</span>':mapCard(ME,p==="sent");
+  var parked=o.filter(function(t){return !t.src||t.src==="待開工"});
+  /* 列表：成功就清掉，不等讀到新資料 */
+  var sent=step===1,cleared=step>=2&&ok();
+  var cardsHtml=(cleared||sent?[]:[ME]).concat(parked).map(function(t){return '<div class="card '+t.sev+'"><div class="head"><b>待裁決</b> #'+t.no+'<span class="right">'+t.age+'</span></div><div class="title">'+t.title+'</div></div>'}).join("");
+  if(sent)cardsHtml+='<div class="card off"><div class="head"><b>待裁決</b> #262<span class="right">已送出</span></div><div class="title">'+ME.title+'</div></div>';
+  var n=parked.length+(cleared||sent?0:1);
+  list.innerHTML='<div class="tabs"><span>親自決定 3</span><b>待開工 '+n+'</b><span>自動 1</span></div>'+(cardsHtml||'<div class="empty">沒有任務</div>');
+  st.textContent=["還沒按","已送出，還沒有結果",ok()?"成功，還沒讀到新資料":"失敗：恢復原狀",ok()?"讀到新資料":"失敗：恢復原狀"][step];
+  b1.disabled=step!==0;b2.disabled=step!==1;b3.disabled=!(step===2&&ok());
+}
+b1.onclick=function(){step=1;draw()};
+b2.onclick=function(){step=2;draw()};
+b3.onclick=function(){step=3;draw()};
+re.onclick=function(){step=0;draw()};
+document.querySelectorAll("[name=r],[name=q]").forEach(function(e){e.onchange=function(){step=0;draw()}});
+draw();
+</script>
+</html>
