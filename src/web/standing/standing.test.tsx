@@ -340,6 +340,17 @@ describe("WaitingList", () => {
     expect(css).toMatch(/@media[^{]*max-width:\s*1099px[^{]*\{[^@]*\.waiting-col\s*\{[^}]*max-height:\s*50vh/);
   });
 
+  it("右欄的卡片之間空 8px：卡片的容器直排加 gap，只限右欄，手機版不受影響（#3062）", async () => {
+    const host = await mount(<WaitingList tasks={sample} now={NOW} />);
+    const panel = host.querySelector(".waiting-card")!.parentElement!;
+    expect(panel.matches(".waiting-col .handling-tabpanel")).toBe(true);
+    const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
+    const rule = /\n\.waiting-col \.handling-tabpanel\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/display:\s*flex/);
+    expect(rule).toMatch(/flex-direction:\s*column/);
+    expect(rule).toMatch(/gap:\s*8px/);
+  });
+
   it("styles.css：卡內 overflow-wrap: anywhere，欄 min-width: 0", () => {
     const css = readFileSync(join(ROOT, "src/web/styles.css"), "utf8");
     expect(css).toMatch(/\.waiting-card\s*\{[^}]*overflow-wrap:\s*anywhere/);
