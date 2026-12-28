@@ -62,6 +62,7 @@ afterEach(async () => {
   await new Promise((r) => setTimeout(r, 20));
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const REQUIREMENTS = [
@@ -133,6 +134,16 @@ const click = async (el: Element, init: MouseEventInit = {}): Promise<MouseEvent
   });
   await settle();
   return e;
+};
+
+// 兩下之間瀏覽器還沒退完。
+const twice = async (el: HTMLElement): Promise<void> => {
+  await act(async () => {
+    el.click();
+    el.click();
+  });
+  await settle();
+  await settle();
 };
 
 const links = (h: Element): HTMLAnchorElement[] => [...h.querySelectorAll<HTMLAnchorElement>("a[data-req-ids]")];
@@ -488,6 +499,21 @@ describe("任務頁：跳到需求再回來", () => {
     expect(scrollBy).toHaveBeenCalledTimes(1);
   });
 
+  it("快速連點兩下「回到拆單」：只退一筆；下一次跳過去照樣回得來", async () => {
+    const h = await open();
+    await click(links(h)[0]!);
+    const back = vi.spyOn(window.history, "back");
+    await twice(button(h, "回到拆單"));
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(shownDocs(h)).toEqual(["tasks"]);
+    await click(links(h)[0]!);
+    await click(button(h, "回到拆單"));
+    await settle();
+    expect(back).toHaveBeenCalledTimes(2);
+    expect(shownDocs(h)).toEqual(["tasks"]);
+    back.mockRestore();
+  });
+
   it.each([["spec-design"], ["spec-tasks"]])("左欄換到別的地方（%s）：標亮與最上面那一行都不在", async (step) => {
     const h = await open();
     await click(links(h)[0]!);
@@ -558,6 +584,27 @@ describe("手機的任務抽屜", () => {
       },
     ],
   ])("點過「對應需求」再%s：瀏覽紀錄回到打開抽屜之前那一筆", async (_name, close) => {
+    await jumpInDrawer();
+    await close();
+    await settle();
+    expect(drawerEl()).toBeNull();
+    expect(window.history.state).toEqual({ before: true });
+  });
+
+  it("快速連點兩下「回到拆單」：抽屜還開著，停在拆單", async () => {
+    await jumpInDrawer();
+    // jsdom 連退兩次只退一筆，看不出抽屜會被關掉，所以數退了幾次。
+    const back = vi.spyOn(window.history, "back");
+    await twice(button(drawerEl()!, "回到拆單"));
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(drawerEl()).not.toBeNull();
+    expect(links(drawerEl()!)).toHaveLength(2);
+    expect(window.history.state).toEqual({ before: true, overlay: 1 });
+    await click(drawerEl()!.querySelector('[aria-label="關閉"]')!);
+  });
+
+  // 開抽屜、到拆單、點第一行「對應需求」。
+  async function jumpInDrawer(): Promise<void> {
     const task = gateTask();
     const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 });
     vi.stubGlobal(
@@ -583,11 +630,7 @@ describe("手機的任務抽屜", () => {
     await click(links(drawerEl()!)[0]!);
     expect(bar(drawerEl()!)).not.toBeNull();
     expect(window.history.state).toEqual({ before: true, overlay: 2 });
-    await close();
-    await settle();
-    expect(drawerEl()).toBeNull();
-    expect(window.history.state).toEqual({ before: true });
-  });
+  }
 });
 
 describe("手機規格核准頁", () => {
@@ -620,6 +663,16 @@ describe("手機規格核准頁", () => {
     expect(tab(h)).toBe("tasks");
     expect(bar(h)).toBeNull();
     expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it("快速連點兩下「回到拆單」：停在拆單，只退一筆", async () => {
+    const h = await open();
+    await click(links(h)[0]!);
+    const back = vi.spyOn(window.history, "back");
+    await twice(button(h, "回到拆單"));
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(tab(h)).toBe("tasks");
+    back.mockRestore();
   });
 
   // 瀏覽器退回那一筆時會放回它記的捲動位置。退得比下一個畫格晚，拆單先捲就被它蓋掉。
