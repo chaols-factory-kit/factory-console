@@ -62,10 +62,47 @@ const isMermaid = (el: unknown): el is ReactElement<{ className?: string; childr
 interface HastNode {
   type?: string;
   tagName?: string;
+  properties?: { src?: unknown };
   position?: { start: { line: number }; end: { line: number } };
   children?: HastNode[];
 }
 type Marked = { "data-src"?: string };
+
+// 這個節點是、或裡面有載得進來的圖片與錄影。被擋下的外部圖片不算。
+function hasMedia(node: HastNode | undefined, pull: number | undefined): boolean {
+  if (node === undefined) return false;
+  if (node.tagName === "img") {
+    const src = node.properties?.src;
+    return typeof src === "string" && rewriteEvidenceSrc(src, pull) !== null;
+  }
+  return node.children?.some((c) => hasMedia(c, pull)) ?? false;
+}
+
+// 有圖的段落：圖以外的每一段連續內容包一層 data-read，任務頁中間欄放寬段落、只限文字（article-wide-blocks）。
+// 沒有圖回 null，段落照原樣。
+function wrapAroundMedia(kids: ReactNode, pull: number | undefined): ReactNode[] | null {
+  const out: ReactNode[] = [];
+  let run: ReactNode[] = [];
+  let found = false;
+  const flush = (): void => {
+    if (run.length === 0) return;
+    out.push(
+      <span key={out.length} data-read="">
+        {run}
+      </span>,
+    );
+    run = [];
+  };
+  for (const k of Children.toArray(kids)) {
+    if (isValidElement(k) && hasMedia((k.props as { node?: HastNode }).node, pull)) {
+      flush();
+      out.push(k);
+      found = true;
+    } else run.push(k);
+  }
+  flush();
+  return found ? out : null;
+}
 
 function srcAttr(node: HastNode | undefined, on: boolean, ownOnly = false, off = 0): Marked {
   const pos = node?.position;
@@ -143,7 +180,6 @@ export function Text({
   const components = useMemo((): Components => {
   const marks = lineMarks
     ? {
-        p: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => <p {...srcAttr(node, true, false, lineOffset)}>{kids}</p>,
         tr: ({ children: kids, node }: { children?: ReactNode; node?: HastNode }) => (
           <tr {...srcAttr(node, true, false, lineOffset)}>{kids}</tr>
         ),
@@ -160,6 +196,14 @@ export function Text({
     : {};
   return {
           ...marks,
+          p: ({ children: kids, node, ...rest }: { children?: ReactNode; node?: HastNode }) => {
+            const wrapped = wrapAroundMedia(kids, pull);
+            return (
+              <p {...rest} {...srcAttr(node, lineMarks, false, lineOffset)} {...(wrapped === null ? {} : { "data-has-media": "" })}>
+                {wrapped ?? kids}
+              </p>
+            );
+          },
           // 廠主的引用（外掛記了 data-owner）畫名牌列；其他引用照舊。出處當純文字放進去。
           blockquote: ({ children: kids, node, ...rest }: { children?: ReactNode; node?: HastNode; "data-owner"?: string }) => {
             const who = rest["data-owner"];
