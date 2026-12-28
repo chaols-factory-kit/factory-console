@@ -9,6 +9,11 @@
   margin: 1em 0 0.6em;
 }
 
+/* 拆單裡圖在全文最上面，標題不再往下推（原稿 split.png）。三個類別才蓋得過 .three-col-mid .text h2。 */
+:global(.text) .graph > .title {
+  margin-top: 0;
+}
+
 .waves {
   display: flex;
   flex-direction: column;
