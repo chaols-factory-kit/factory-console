@@ -11,8 +11,8 @@
 | 1 | 8.1、7.7 | 不碰畫面的版面 |
 | 2 | Requirement 1 到 6 全部、7.1 到 7.7、8.2 | 照上面五個路徑 |
 
-- [ ] 1. 抽屜情境的初始資料
-- [ ] 1.1 補開子任務 2/5 的那一組
+- [x] 1. 抽屜情境的初始資料
+- [x] 1.1 補開子任務 2/5 的那一組
   - 新增 `seed/issues/9880.json`，主任務。新增 `seed/issues/9881.json`、`seed/issues/9882.json`，它的兩筆子任務
   - 新增 `seed/specs/drawer-spawning/spec.json`（`issue` 9880，`phase` 是 `implementing`）與 `tasks.md`（五個頂層項目）
   - 做法照 `seed/specs/parent-demo/` 與 `seed/issues/811.json`。只加資料，不改預覽專用的程式
@@ -20,20 +20,22 @@
   - 可觀察完成狀態：預覽產線圖的規格框有 #9880，它的卡寫「等待規格站補開子任務 2/5」
   - _Requirements: 8.1_
   - _Boundary: 抽屜情境的初始資料_
-- [ ] 1.2 子任務都關了、在等合併的那一組
+  - _偏離原計畫：design 沒寫等級。規格框在 1280 與 1920 寬只畫得下 2 張，沒分級的新卡排在最後、收進「＋N 筆」。改成 #9880、#9883、#9885 帶 `fac-sev-normal` 排到最前面；1280 寬看得到 #9880、#9883，三張一起看要 2560 寬，`how` 寫明_
+- [x] 1.2 子任務都關了、在等合併的那一組
   - 新增 `seed/issues/9883.json`，主任務。新增 `seed/issues/9884.json`，它的子任務，已關掉
   - 新增 `seed/pulls/9890.json`，分支 `task/9884`，還開著
   - 新增 `seed/specs/drawer-merging/spec.json`（`issue` 9883，`phase` 是 `implementing`）與 `tasks.md`（一個頂層項目）
   - 可觀察完成狀態：預覽產線圖的規格框有 #9883，它的卡寫「子任務都關了，等合併」
   - _Requirements: 8.1_
   - _Boundary: 抽屜情境的初始資料_
-- [ ] 1.3 四筆開著的子任務的那一組
+- [x] 1.3 四筆開著的子任務的那一組
   - 新增 `seed/issues/9885.json`，主任務。新增 `seed/issues/9886.json` 到 `seed/issues/9889.json`，四筆開著的子任務，狀態各不同
   - 新增 `seed/specs/drawer-children/spec.json`（`issue` 9885，`phase` 是 `implementing`）與 `tasks.md`（四個頂層項目）
   - 可觀察完成狀態：預覽產線圖的規格框有 #9885，它的卡寫「等待子任務」、三個子任務編號與「另 1 筆」
   - _Requirements: 8.1_
   - _Boundary: 抽屜情境的初始資料_
-- [ ] 1.4 登記情境
+  - _偏離原計畫：design 的檔案清單沒有 `seed/dispatch-running.json`。「進行中」只看這個檔，#9886 加進去，四筆子任務才有四種狀態（進行中、待決定、等待中、待派工）_
+- [x] 1.4 登記情境
   - 改 `.factory/contract.json` 的 `preview.scenarios`，加一條。`name` 是「站的抽屜：每一種說明」，`from` 是 `specs/station-drawer-card/`
   - `how` 照 `design.md` Boundary 1「要看的／開哪一站、看哪一筆」那張表的每一列寫
   - #108、#109、#260、#302、#9200 落在哪一站，在預覽開一次確認，不對就改 `how`
@@ -41,6 +43,7 @@
   - 驗證站證據：情境「站的抽屜：每一種說明」，錄產線圖上 #9880、#9883、#9885 三張卡
   - _Requirements: 8.1, 7.7_
   - _Boundary: 抽屜情境的初始資料_
+  - _偏離原計畫：design 的檔案清單沒有三個變化檔。`clear.json` 要把新的待決定 4 筆（#9880、#9883、#9885、#9887）也換掉；`move-three.json` 的 #251 與 `hold-fast.json` 的 #321、#322 加 `fac-sev-notice`，不然帶等級的新卡佔掉規格框前 3 位，這兩個情境搬進來的卡看不到。既有測試裡寫死的清單（規格名稱、等廠主編號、各種「缺一種」要拿掉的編號）照慣例補上新編號_
 
 - [ ] 2. 兩張卡同一份資料
 - [ ] 2.1 關聯帶出抽屜要的兩件事
