@@ -269,15 +269,15 @@ export function MobileSpec({
     );
   }
 
-  // 送出之後重讀規格：那一道換了（核准了）就是成功；沒換就是文件被改過，請廠主重讀。
+  // 成功與「文件被改過」分開：成功之後新資料可能還沒讀到，不能拿那一道換了沒來猜。
   const onDone = async (): Promise<void> => {
-    const next = await load();
-    if (next !== null && approvableGate(next) !== gate) {
-      setStale(false);
-      setDone(true);
-    } else {
-      setStale(true);
-    }
+    setStale(false);
+    setDone(true);
+    await load();
+  };
+  const onStale = async (): Promise<void> => {
+    setStale(true);
+    await load();
   };
 
   const tab: DocTab = picked?.at === gate ? picked.tab : gate;
@@ -295,7 +295,7 @@ export function MobileSpec({
         <SpecDocs feature={feature} narrow annotate tab={tab} onTab={pick} tasksView={tasksDoc ? <TasksList markdown={tasksDoc.content} /> : undefined} />
       </article>
       {/* 走到這裡就是有一道要核准：同一筆馬上又有下一道時，核准列換成它自己的按鈕。 */}
-      <SpecBar feature={feature} viewing={tab} onView={pick} onDone={() => void onDone()} />
+      <SpecBar feature={feature} viewing={tab} onView={pick} onDone={() => void onDone()} onStale={() => void onStale()} />
     </section>
   );
 }

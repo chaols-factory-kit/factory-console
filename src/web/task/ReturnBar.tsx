@@ -1,7 +1,7 @@
 import { Button, Text, Textarea } from "@mantine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EventResult } from "../../shared/model.ts";
-import { ActionButton } from "../feedback/ActionButton.tsx";
+import { ActionButton, type ActionButtonState } from "../feedback/ActionButton.tsx";
 import type { DraftScope } from "../article-annotate/store.ts";
 import { type AnnotationSnapshot, useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import css from "./ReturnBar.module.css";
@@ -19,7 +19,13 @@ export function ReturnBar({
   locked = false,
   blocked = false,
   note = null,
+  returnState,
+  version,
 }: {
+  /** 呼叫端記得的「退回」鈕樣子。給了而且不是 idle 就照它畫，元件重掛也對 */
+  returnState?: ActionButtonState;
+  /** 要退回的是哪一版。值換了而上一版送成功過，退回鈕回到可以按，原因欄清空 */
+  version?: string;
   /** 同一排別的按鈕（主要按鈕）在送出中：「退回」先鎖住，不能同時按 */
   locked?: boolean;
   /** 現在整個不能退回：第一顆「退回」與表單的送出都鎖 */
@@ -48,6 +54,14 @@ export function ReturnBar({
   const field = useRef<HTMLTextAreaElement>(null);
   const prev = useRef(ann.count);
   const clearing = useRef(false);
+  // 送出的是哪一版。上一版送成功了、版本換了（結果回來之前就換了也算）：回到沒送過的樣子。
+  const [sentFor, setSentFor] = useState(version);
+  if (phase === "ok" && sentFor !== version) {
+    setPhase("idle");
+    setReason("");
+    setError(null);
+  }
+  const given = returnState !== undefined && returnState !== "idle" ? returnState : null;
 
   // 標註數變化：0 → 多自動切過來（只是準備好，不送出）；多 → 0 看原因欄有沒有字
   useEffect(() => {
@@ -114,6 +128,7 @@ export function ReturnBar({
   const submit = async (): Promise<void> => {
     setCleared(null);
     setError(null);
+    setSentFor(version);
     setPhase("sent");
     let r: EventResult;
     try {
@@ -159,7 +174,7 @@ export function ReturnBar({
               primary
               label={n > 0 ? `送出退回（帶 ${n} 個標註）` : "送出退回"}
               doneLabel={returnLabel}
-              state={phase}
+              state={phase !== "idle" ? phase : (given ?? "idle")}
               disabled={!canSubmit}
               onClick={() => void submit()}
             />
@@ -186,7 +201,7 @@ export function ReturnBar({
             <ActionButton
               decide
               label="退回"
-              state={phase === "ok" ? "ok" : locked || blocked ? "locked" : "idle"}
+              state={given ?? (phase === "ok" ? "ok" : locked || blocked ? "locked" : "idle")}
               doneLabel={returnLabel}
               onClick={openReturn}
             />

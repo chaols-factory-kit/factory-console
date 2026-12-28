@@ -2,6 +2,7 @@ import { Anchor, Button, Group, Stack, Text, Title } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotateMode, Pin, PlansResponse, SubmitBody } from "../../../shared/annotate.ts";
 import type { EventResult, SpecFeature } from "../../../shared/model.ts";
+import { beginSpecDecision, settleSpecDecision, useSpecDecision } from "../../actions/decidedSpec.ts";
 import { getPlans, submitAnnotations } from "../../api.ts";
 import { useSendFeed } from "../../feedback/SendFeed.tsx";
 import { SHOWCASE } from "../../showcase/flag.ts";
@@ -27,6 +28,7 @@ export function AnnotateEntry({
   const [plans, setPlans] = useState<PlansResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const decision = useSpecDecision(feature);
   const fetcher = useRef(fetchPlans);
   fetcher.current = fetchPlans;
 
@@ -49,6 +51,8 @@ export function AnnotateEntry({
   }, [eligible, feature.name]);
 
   if (!eligible) return null;
+  // 這一版決定過了：不再給入口。已經開著的標註畫面留著，送出結果還看得到。
+  if (decision !== null && !open) return null;
   if (error !== null) return <Text role="alert">{error}</Text>;
   if (plans === null) {
     return (
@@ -165,8 +169,12 @@ export function AnnotatePage({
       label: "標註並退回 requirements",
       doneLabel: "已退回 requirements",
     });
+    // 結果回來之前版本可能換了：記在按下去的這一版。
+    const at = feature;
+    beginSpecDecision(at, "return");
     try {
       const r = await send(body);
+      settleSpecDecision(at, r.ok);
       if (r.ok) {
         feed.settle(id, { ok: true });
         setDone(r);
@@ -175,6 +183,7 @@ export function AnnotatePage({
         setError(r.error);
       }
     } catch (e) {
+      settleSpecDecision(at, false);
       feed.settle(id, { ok: false, error: e instanceof Error ? e.message : String(e) });
       setError(`送不出去：${e instanceof Error ? e.message : String(e)}`);
     } finally {
