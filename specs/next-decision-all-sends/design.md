@@ -304,7 +304,7 @@ sequenceDiagram
 
 ## 10. Integration & Migration Notes
 
-順序：A、B、C 先（沒有新按鈕，合併後 CI 照綠）。G 的初始資料接著。D、E、F 之後。E 等 #3167。
+順序：G、A 先。B、C 等 G（要用它的情境才錄得到）。D 等 G、A、B。F 等 C、D。E 等 B 與 #3167。
 
 `gates.json` 已經有 `rerun_label`，不用改工廠零件。
 
