@@ -106,6 +106,17 @@ const stored = (): { list: { note: string; quote: string; selected: string | nul
 };
 
 describe("AnnotatableText：電腦選字", () => {
+  it("在欄的右邊選字：「加標註」與卡片的左緣夾在欄內", () => {
+    // jsdom 不排版：欄寬 1000，選到的字在 940 到 1000。
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1000);
+    proto.getClientRects = () => [{ left: 940, top: 0, right: 1000, bottom: 20, width: 60, height: 20 }];
+    mount();
+    selectIn(q("p") as Element, 0, 3);
+    expect((btn("加標註") as HTMLElement).style.left).toBe("928px");
+    click(btn("加標註") as Element);
+    expect(q("[data-annotate-card]")?.style.left).toBe("660px");
+  });
+
   it("沒有標註也沒有選取時，沒有按鈕與卡片，區塊帶 data-src", () => {
     mount();
     expect(btn("加標註")).toBeNull();

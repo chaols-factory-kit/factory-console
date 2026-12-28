@@ -10,6 +10,7 @@ import { ArticleMediaScope } from "../article-lightbox/ArticleMedia.tsx";
 import { Text } from "../Text.tsx";
 import { AnnotateBar, useKeyboardInset } from "./AnnotateBar.tsx";
 import { AnnotationCard } from "./AnnotationCard.tsx";
+import { clampLeft } from "./clampLeft.ts";
 import { anchorAbove, anchorBelow, hitTest, paint, rangeFor, release, supportsHighlights } from "./highlights.ts";
 import { pickFromSelection, toAnnotation } from "./locate.ts";
 import { relocate } from "./relocate.ts";
@@ -121,7 +122,8 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
       return;
     }
     const q = anchorBelow(openRange, h);
-    setCardStyle(q ? { left: Math.max(0, q.left), top: q.bottom + 8 } : {});
+    const width = h.querySelector<HTMLElement>("[data-annotate-card]")?.offsetWidth || 340;
+    setCardStyle(q ? { left: clampLeft(q.left, width, h.clientWidth), top: q.bottom + 8 } : {});
   }, [openRange, mobile]);
   const mobileCard: CSSProperties = mobile ? { position: "fixed", left: 0, right: 0, bottom: inset, top: "auto", zIndex: 30 } : {};
 
@@ -129,7 +131,8 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
   useLayoutEffect(() => {
     const h = host.current;
     const q = pickable && h ? anchorAbove(pickable.range, h) : null;
-    setAddStyle(q ? { left: Math.max(0, q.left + q.width / 2 - 36), top: Math.max(0, q.top - 44) } : {});
+    const width = addBtn.current?.offsetWidth || 72;
+    setAddStyle(q && h ? { left: clampLeft(q.left + q.width / 2 - 36, width, h.clientWidth), top: Math.max(0, q.top - 44) } : {});
   }, [pickable]);
 
   // 選字：選取穩定後（mouseup、鍵盤選取後的 keyup）才浮出。拖選中不重畫。
