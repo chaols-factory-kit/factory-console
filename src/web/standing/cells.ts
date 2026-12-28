@@ -2,7 +2,7 @@ import type { Box, StandingRuns, Station, Task } from "../../shared/model.ts";
 import { compareWaiting, countByHandling, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
-import type { Sent } from "../actions/sentDecision.ts";
+import type { HeldCards } from "../actions/sentDecision.ts";
 import { isSentCard } from "../state/AutoMark.tsx";
 import { classifyQueued, countsOf } from "../map/classify.ts";
 import { waitingTasks } from "../map/PipelineMap.tsx";
@@ -138,12 +138,12 @@ export function computeCards(
   runs: StandingRuns | null | undefined,
   relations: RelationsInput = { phase: "loading" },
   handling: HandlingCtx = NO_HANDLING_CTX,
-  // 已送出的決定。親自決定裡已送出的不算進待決定卡，跟右欄列表同一個判法。
-  sent: ReadonlyMap<number, Sent> = new Map(),
+  // 已送出的卡。不列、也不算進待決定卡，跟右欄列表同一個判法。
+  held: HeldCards = new Map(),
 ): Card[] {
   const t = parse(now);
   const open = tasks.filter((x) => x.state === "open" && x.place !== null);
-  const waiting = waitingTasks(tasks).filter((x) => !(taskHandling(x, handling) === "owner" && isSentCard(x, sent)));
+  const waiting = waitingTasks(tasks).filter((x) => !isSentCard(x, held));
   const running = open.filter((x) => x.place?.state === "running");
   // 待派工只算 free：等待中、關聯未知、關係還沒讀的都不算。與產線圖同一份分類。
   const kinds = classifyQueued(tasks, relations);

@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { HandlingCtx } from "../../shared/handling.ts";
+import { PARKED_LINE, type HandlingCtx } from "../../shared/handling.ts";
 import type { GateSettings, PullRequest, SpecFeature, Station, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { clearSpecDecisions } from "../actions/decidedSpec.ts";
-import { beginDecision, clearSentDecisions, reconcile, settleDecision, signatureOf } from "../actions/sentDecision.ts";
+import { beginDecision, clearSentDecisions, lockButton, reconcile, settleButton, settleDecision, signatureOf } from "../actions/sentDecision.ts";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { withSpecLoad } from "../load/specLoadStub.ts";
 import { Providers } from "../Providers.tsx";
@@ -490,8 +490,18 @@ describe("手機首頁的灰卡", () => {
   const cards = (h: Element): HTMLElement[] => [...h.querySelectorAll<HTMLElement>(".m-card")];
   const order = (h: Element): string[] => cards(h).map((c) => /#(\d+)/.exec(c.textContent ?? "")![1]!);
   const ownerCount = (h: Element): string => h.querySelector(".handling-tab-owner .handling-tab-count")!.textContent!;
-  const send = async (): Promise<void> => {
-    await act(async () => beginDecision(1, signatureOf(list[0])));
+  // 按下決定鈕做的兩件事（actions/common.tsx）：「下一筆」的紀錄與按鈕鎖。
+  const send = async (t: Task = list[0]!): Promise<void> => {
+    await act(async () => {
+      beginDecision(t.number, signatureOf(t));
+      lockButton(`${t.number}:x`, t.number, signatureOf(t));
+    });
+  };
+  const settle = async (ok: boolean, n = 1): Promise<void> => {
+    await act(async () => {
+      settleDecision(n, ok);
+      settleButton(`${n}:x`, ok);
+    });
   };
 
   it("已送出：灰的、不能點、排最後、不算筆數", async () => {
@@ -518,7 +528,7 @@ describe("手機首頁的灰卡", () => {
   it("成功：清掉", async () => {
     const { host } = await mount(home());
     await send();
-    await act(async () => settleDecision(1, true));
+    await settle(true);
     expect(order(host)).toEqual(["2", "3"]);
     expect(ownerCount(host)).toBe("2");
   });
@@ -526,7 +536,7 @@ describe("手機首頁的灰卡", () => {
   it("失敗：恢復原位、可以點、筆數加回來", async () => {
     const { host } = await mount(home());
     await send();
-    await act(async () => settleDecision(1, false));
+    await settle(false);
     expect(order(host)).toEqual(["1", "2", "3"]);
     expect(cards(host)[0]!.tagName).toBe("A");
     expect(ownerCount(host)).toBe("3");
@@ -535,8 +545,50 @@ describe("手機首頁的灰卡", () => {
   it("全部都清掉：寫沒有任務待決定", async () => {
     const { host } = await mount(<MobileHome tasks={[list[0]!]} now="2026-01-10T00:00:00Z" failure={null} specs={[]} />);
     await send();
-    await act(async () => settleDecision(1, true));
+    await settle(true);
     expect(host.textContent).toContain("沒有任務待決定");
+  });
+
+  const parked = list.map((t, i) => ({
+    ...t,
+    number: 11 + i,
+    title: `任務${11 + i}`,
+    body: PARKED_LINE,
+    status_labels: ["fac-needs-decision"],
+    place: { ...t.place!, box: "待裁決" },
+  })) as Task[];
+  const auto = list.map((t, i) => ({
+    ...t,
+    number: 21 + i,
+    title: `任務${21 + i}`,
+    line: { ...t.line, waiting_items: [{ kind: "other", text: "看證據", cell: "design" }] },
+  })) as Task[];
+  const autoSettings = { ...handlingSettings, cells: { ...handlingSettings.cells, design: "auto" } } as GateSettings;
+
+  it.each([
+    { tab: "parked", tasks: parked },
+    { tab: "auto", tasks: auto },
+  ])("$tab 分頁：送出中灰卡排最後不算筆數；失敗恢復；成功清掉", async ({ tab, tasks }) => {
+    const { host } = await mount(
+      <GateSettingsContext.Provider value={autoSettings}>
+        <MobileHome tasks={tasks} now="2026-01-10T00:00:00Z" failure={null} specs={[]} />
+      </GateSettingsContext.Provider>,
+    );
+    await click(host.querySelector(`.handling-tab-${tab}`)!);
+    const tabCount = (): string => host.querySelector(`.handling-tab-${tab} .handling-tab-count`)!.textContent!;
+    const [a, b, c] = tasks.map((t) => String(t.number)) as [string, string, string];
+    await send(tasks[0]!);
+    expect([order(host), tabCount()]).toEqual([[b, c, a], "2"]);
+    const off = cards(host)[2]!;
+    expect(off.matches("div.m-card-sent[data-sent][aria-disabled='true']")).toBe(true);
+    expect(off.querySelector("a, button, [tabindex]")).toBeNull();
+    expect(off.textContent).toContain("已送出");
+    await settle(false, tasks[0]!.number);
+    expect([order(host), tabCount()]).toEqual([[a, b, c], "3"]);
+    expect(cards(host)[0]!.matches(".m-card-sent")).toBe(false);
+    await send(tasks[0]!);
+    await settle(true, tasks[0]!.number);
+    expect([order(host), tabCount()]).toEqual([[b, c], "2"]);
   });
 
   it("現況卡的待決定也不算已送出的那一筆", async () => {

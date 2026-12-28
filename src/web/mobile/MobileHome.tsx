@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Task, WaitingItem } from "../../shared/model.ts";
 import { StationName } from "../icons/StationName.tsx";
-import { compareWaiting, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
-import { useSentDecisions } from "../actions/sentDecision.ts";
+import { compareWaiting, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX } from "../../shared/handling.ts";
+import { useHeld } from "../actions/sentDecision.ts";
 import { groupWaiting, isClearedCard, isSentCard, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { firstFilled, HandlingTabs } from "../state/HandlingTabs.tsx";
 import { CHECKING_CARD, QueueCheckChip } from "../state/QueueCheckChip.tsx";
@@ -129,7 +129,9 @@ function CardTitle({ task, sent = false }: { task: Task; sent?: boolean }): Reac
 function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactNode {
   const ctx = useHandlingCtx(tasks ?? EMPTY_TASKS);
   const gate = useReviewGate();
-  const sent = useSentDecisions();
+  // 這一頁實際列出的那一份：已送出的判定看它。
+  const queue = tasks === null ? EMPTY_TASKS : decisionQueue(tasks, gate);
+  const held = useHeld(queue);
   if (failure !== null) {
     return (
       <section aria-label="待決定">
@@ -138,13 +140,12 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
     );
   }
   if (tasks === null) return <MobilePageSkel />;
-  // 灰卡的判法與電腦版的 WaitingList 同一個：親自決定裡已送出的灰掉、不算筆數，成功的整張拿掉。
-  const muted = (t: Task): boolean => taskHandling(t, ctx) === "owner" && isSentCard(t, sent);
-  const list = decisionQueue(tasks, gate).filter((t) => !(muted(t) && isClearedCard(t, sent)));
+  // 灰卡的判法與電腦版的 WaitingList 同一個：已送出的灰掉、不算筆數，成功的整張拿掉。
+  const list = queue.filter((t) => !isClearedCard(t, held));
   if (list.length === 0) return <p>沒有任務待決定</p>;
-  const groups = groupWaiting(list, ctx, sent);
+  const groups = groupWaiting(list, ctx, held);
   // 畫得出來但不算進筆數：已送出的灰卡，與合併佇列還沒定的。
-  const uncounted = (t: Task): boolean => muted(t) || isQueueChecking(t);
+  const uncounted = (t: Task): boolean => isSentCard(t, held) || isQueueChecking(t);
   return (
     <section aria-label="待決定">
       <HandlingTabs
@@ -153,7 +154,7 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
         initial={firstFilled(groups)}
         muted={uncounted}
         render={(t, handling) => {
-          if (handling === "owner" && isSentCard(t, sent)) {
+          if (isSentCard(t, held)) {
             return (
               <div key={t.number} className="m-card m-card-sent" aria-disabled="true" data-sent="">
                 <p className="m-card-kind">
