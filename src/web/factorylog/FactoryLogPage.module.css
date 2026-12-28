@@ -106,6 +106,10 @@
   font: inherit;
   font-size: 12px;
 }
+/* 上面那一條蓋掉了手機外殼按鈕的 44px，手機要蓋回來。 */
+:global(.m-shell) .card .more {
+  min-height: 44px;
+}
 .door {
   display: flex;
   align-items: center;

@@ -261,6 +261,12 @@ describe("外迴圈紀錄頁：樣式", () => {
     expect(css()).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
+  // 手機外殼給按鈕 44px。這一顆在電腦照原稿是 28px，手機要蓋回 44px。
+  it("「看更早的」電腦 28px，手機外殼裡至少 44px", () => {
+    expect(css()).toMatch(/^\.card \.more\s*\{[^}]*min-height:\s*28px/m);
+    expect(css()).toMatch(/^:global\(\.m-shell\) \.card \.more\s*\{\s*min-height:\s*44px;\s*\}/m);
+  });
+
   it("顏色只用主題變數，沒有寫死的色碼", () => {
     expect(css()).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css()).not.toMatch(/\b(rgb|rgba|hsl|hsla)\(/);
