@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 // 註解不掃。允許清單只放不指子任務的三個詞，新增要手動加。
 export const ALLOWED = ["區塊", "占位塊", "框一塊區域"] as const;
 
-// 辨認舊標題「第 K 塊：」的正規表示式要寫出那個字，它不是畫面字串。只放這兩個檔。
-export const RECOGNIZERS = ["shared/subtask.ts", "web/task/stations/taskRows.ts"] as const;
+// 辨認舊標題「第 K 塊：」的正規表示式要寫出那個字，它不是畫面字串。只放這一個檔。
+export const RECOGNIZERS = ["shared/subtask.ts"] as const;
 
 const ROOTS =[import.meta.dirname, join(import.meta.dirname, "..", "shared")];
 

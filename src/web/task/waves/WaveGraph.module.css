@@ -1,0 +1,91 @@
+/* 分批圖（原稿 docs/design/task-split-order/mock.html 的 .bt、.bc、.bn）。色一律用 Mantine 的變數。 */
+.graph {
+  margin: 0 0 16px;
+}
+
+/* 子任務那一頁跟「子任務」的 h3 一樣大。拆單裡由 .text h2 的樣式蓋過。 */
+.title {
+  font-size: 1.17em;
+  margin: 1em 0 0.6em;
+}
+
+.waves {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.wave {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: center;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+}
+
+.together {
+  font-size: 0.85em;
+  color: var(--mantine-color-dimmed);
+}
+
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.box {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* 手機外殼的 .m-shell a 把連結置中。兩個類別才蓋得過它。 */
+.graph .box {
+  align-items: stretch;
+}
+
+.box[data-tone="shipped"] {
+  border-color: var(--mantine-color-green-6);
+}
+
+.box[data-tone="running"] {
+  border-color: var(--mantine-color-blue-6);
+}
+
+.box[data-tone="waiting"] {
+  border-color: var(--mantine-color-violet-6);
+}
+
+.box[data-tone="blocked"] {
+  border-style: dashed;
+}
+
+.line {
+  font-size: 0.85em;
+  color: var(--mantine-color-dimmed);
+  white-space: pre-wrap;
+}
+
+/* 手機：批次字的欄窄一點，框一個一整列（原稿 subtasks-360.png）。 */
+.graph[data-mobile="true"] .wave {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.graph[data-mobile="true"] .box {
+  flex-basis: 100%;
+}

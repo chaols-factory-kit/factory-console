@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "4ddd7ad",
-    "commit": "4ddd7ad47ce0b010c1a30298b5b034a694715cfb"
+    "version": "31eef7c",
+    "commit": "31eef7ca8707c589b3b9d4b7f5a5a0da315cd921"
   },
   "tier": "L3",
   "console": {
@@ -12,7 +12,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "fc3fd3a6400a2abd1e342c295c21994c6506cdfab7c2cca7c69468e5da91ae01"
+      "sha256": "1800557d9799f4f4c84503890a5e6c1a589f77eecd5e0f503bc8a63005d3449e"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -80,7 +80,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "6ea4697c6695c989fbed8227ccc59e1f61cd352b01d7eb70863c652d53f6ae4e"
+      "sha256": "47c35ee3fbeb8294f2b6303869cdab1000da83585b35a0becdf9bffb1f82fb5c"
     },
     ".factory/gates.json": {
       "mode": "file",

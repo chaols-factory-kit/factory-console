@@ -181,6 +181,29 @@ describe("規格站中欄 stepper", () => {
     expect(docFetches()).toEqual(["/api/specs/demo/versions/requirements.md"]);
   });
 
+  it("拆單舊的輪次是那一版的全文，沒有勾選方塊", async () => {
+    const tasksGates = (generated: boolean) => json({ ...gates([true, true], [true, true]), tasks: { generated, approved: false } });
+    versionsOf = {
+      "spec.json": [
+        { at: "2026-12-01T11:00:00Z", sha: "t1", content: tasksGates(true) },
+        { at: "2026-12-02T10:00:00Z", sha: "t2", content: tasksGates(false) },
+        { at: "2026-12-03T10:00:00Z", sha: "t3", content: tasksGates(true) },
+      ],
+      "tasks.md": [
+        { at: "2026-12-01T10:59:00Z", sha: "v1", content: "# 大標題\n\n第一版的順序\n\n- [ ] 1. 舊的項目\n  - 舊細節\n" },
+        { at: "2026-12-03T09:59:00Z", sha: "v2", content: "- [ ] 1. 新的項目\n" },
+      ],
+    };
+    const h = await mount(feature(tasksGates(true), { "tasks.md": "- [ ] 1. 新的項目\n" }), true, "tasks");
+    await click(titleOf(h, 1, "拆單"));
+    const old = h.querySelectorAll<HTMLElement>(".stepper-round-item")[0]!;
+    expect(old.querySelector("h2")?.textContent).toBe("1. 舊的項目");
+    expect(old.textContent).toContain("第一版的順序");
+    expect(old.textContent).toContain("舊細節");
+    expect(old.querySelector("input, details, .annotate-host")).toBeNull();
+    expect(old.textContent).not.toContain("大標題");
+  });
+
   it("自動核准有「決定」：寫「自動核准」，不引用原話", async () => {
     const pre = json(gates([true, true]), { preapproved: true });
     versionsOf = { "spec.json": [{ at: "2026-12-01T11:00:00Z", sha: "p1", content: pre }] };

@@ -1,0 +1,13 @@
+{
+  "feature_name": "drawer-spawning",
+  "issue": 9880,
+  "language": "zh-TW",
+  "created_at": "2026-12-04T09:10:00Z",
+  "updated_at": "2026-12-04T09:15:00Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": { "generated": true, "approved": true },
+    "design": { "generated": true, "approved": true },
+    "tasks": { "generated": true, "approved": true }
+  }
+}
