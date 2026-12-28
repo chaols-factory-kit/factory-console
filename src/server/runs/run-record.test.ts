@@ -345,6 +345,57 @@ describe("中途停下來說的話", () => {
   });
 });
 
+// run-log-later-passed B1：沒過、後來過了的動作記下是哪一次。
+describe("後來過了", () => {
+  const at = (ev: object, t: number) => ({ ...ev, t });
+  const bash = (id: string, command: string, t: number, failed = false) => [
+    at(use(id, "Bash", { command }), t),
+    at(res(id, failed), t + 1),
+  ];
+  const run = (evs: object[]) => rec(mk({ [`${STEM}.jsonl`]: j(init, ...evs) })).steps.flatMap((s) => s.calls);
+
+  it("passed_by 是攤平後的第幾個動作，跨步驟也一樣；其他動作沒有這個欄位", () => {
+    const calls = run([
+      ...bash("a", "ls", 1),
+      turn(1, 1),
+      ...bash("b", "npm run build", 3, true),
+      turn(1, 1),
+      ...bash("c", "npm run build", 5),
+      turn(1, 1),
+    ]);
+    expect(calls.map((c) => c.passed_by)).toEqual([undefined, 2, undefined]);
+    expect(calls.map((c) => "passed_by" in c)).toEqual([false, true, false]);
+  });
+
+  it("並行的兩個指令不互相算", () => {
+    const x = { command: "npm run build" };
+    const calls = run([at(use("a", "Bash", x), 1), at(use("b", "Bash", x), 2), at(res("a", true), 3), at(res("b"), 4)]);
+    expect(calls.map((c) => c.passed_by)).toEqual([undefined, undefined]);
+  });
+
+  it("拿完整的指令比：前 300 字相同、後面不同的不互相算，一模一樣的照算", () => {
+    const head = `node check.mjs ${"x".repeat(400)}`;
+    const differ = run([...bash("a", `${head} a`, 1, true), ...bash("b", `${head} b`, 3)]);
+    expect(differ[0]!.input).toBe(differ[1]!.input);
+    expect(differ[0]!.passed_by).toBeUndefined();
+    const same = run([...bash("a", `${head} a`, 1, true), ...bash("b", `${head} a`, 3)]);
+    expect(same[0]!.passed_by).toBe(1);
+    expect(JSON.stringify(same)).not.toContain(`${head} a`);
+  });
+
+  it("很多動作的一輪仍只讀兩次檔", () => {
+    const evs = Array.from({ length: 1000 }, (_, i) => bash(`c${i}`, "npm run build", i * 2, i % 10 === 0)).flat();
+    const runs = mk({ [`${STEM}.jsonl`]: j(init, ...evs), [`${STEM}.log`]: "x\n" });
+    const opened: string[] = [];
+    const r = rec(runs, GONE, (p, m) => {
+      opened.push(p);
+      return defaultReadTail(p, m);
+    });
+    expect(opened.sort()).toEqual([join(runs, `${STEM}.jsonl`), join(runs, `${STEM}.log`)]);
+    expect(r.steps.flatMap((s) => s.calls).filter((c) => c.passed_by !== undefined)).toHaveLength(100);
+  });
+});
+
 describe("讀檔次數", () => {
   it("中途有多筆 result：.jsonl 與 .log 照樣各開一次", () => {
     const evs = [init, use("a"), result({ result: "一" }), use("b"), result({ result: "二" }), use("c"), result()];

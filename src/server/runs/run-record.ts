@@ -15,7 +15,9 @@ import type {
 import { ANSI_RE } from "../docker/docker.ts";
 import { maskSecrets } from "../docker/mask.ts";
 import { INPUT_MAX_CHARS } from "../local/traces.ts";
+import { laterPasses } from "./later-pass.ts";
 import { defaultReadTail, reasonOf, scanRuns, type ReadTail, type TailRead } from "./run-logs.ts";
+import { stripWorktree } from "./worktree-path.ts";
 
 // 只讀。合成一輪的紀錄：.jsonl（動作、token、總額）加 .log（失敗訊息）加呼叫端給的 Docker 結果。
 // 這個檔案不碰 Docker、不寫檔、不刪檔。回傳不帶 .jsonl 的原始行。
@@ -65,14 +67,8 @@ export interface RunStateInput {
 }
 
 // 先去 ANSI，再遮憑證，再拿掉 worktree 路徑，最後截斷。遮在截之前：先截會把權杖切半。
-const WORKTREE_RES = [
-  /(?:\/[^\s"'`]*)?\/\.factory\/[^\s"'`]*?\/worktrees\/[^/\s"'`]+\//g,
-  /(?:\/[^\s"'`]*)?\/\.worktrees\/[^/\s"'`]+\//g,
-];
-
 export function cleanText(s: string, max: number): string {
-  let t = maskSecrets(s.replace(ANSI_RE, ""));
-  for (const re of WORKTREE_RES) t = t.replace(re, "");
+  const t = stripWorktree(maskSecrets(s.replace(ANSI_RE, "")));
   return t.length > max ? t.slice(0, max) + CUT : t;
 }
 
@@ -181,13 +177,15 @@ function build(events: Ev[], logFails: string[], alive: RunAlive, limits: Compos
   const failedCalls: RunCall[] = [];
   const startT = new Map<RunCall, number | null>();
   const ended = new Set<RunCall>();
+  // 判後來過了要用的原始 input 與事件位置。照 tool_use 的順序，也就是攤平的順序。原始指令不放進回傳。
+  const raw = new Map<RunCall, { input: unknown; use_at: number; result_at: number | null }>();
   // 每一筆 result 一格。沒有文字的記 null，「最後一筆」才算得對。
   const stops: (RunSaid | null)[] = [];
   let callCount = 0;
   // 最後一筆 result 之後還有事件：工人被叫醒繼續做了。
   let resumed = false;
 
-  for (const ev of events) {
+  for (const [at, ev] of events.entries()) {
     if (ev.type === "tool_use" || ev.type === "tool_result" || ev.type === "turn") resumed = true;
     switch (ev.type) {
       case "init":
@@ -203,6 +201,7 @@ function build(events: Ev[], logFails: string[], alive: RunAlive, limits: Compos
           duration_ms: null,
         };
         pending.push(call);
+        raw.set(call, { input: ev.input, use_at: at, result_at: null });
         callCount += 1;
         if (typeof ev.id === "string") {
           byId.set(ev.id, call);
@@ -215,6 +214,7 @@ function build(events: Ev[], logFails: string[], alive: RunAlive, limits: Compos
         if (call === undefined) break;
         if (!ended.has(call)) {
           ended.add(call);
+          raw.get(call)!.result_at = at;
           const t0 = startT.get(call) ?? null;
           const t1 = finiteT(ev.t);
           if (t0 !== null && t1 !== null) call.duration_ms = Math.max(0, Math.round((t1 - t0) * 1000));
@@ -262,6 +262,12 @@ function build(events: Ev[], logFails: string[], alive: RunAlive, limits: Compos
     const err: CallError = text === undefined ? { kind: "not-saved" } : { kind: "text", text: cleanText(text, ERROR_MAX_CHARS) };
     call.error = err;
   });
+
+  const inOrder = [...raw];
+  const passes = laterPasses(
+    inOrder.map(([call, r]) => ({ name: call.name, status: call.status, duration_ms: call.duration_ms, ...r })),
+  );
+  for (const [from, to] of passes) inOrder[from]![0].passed_by = to;
 
   if (rawCost !== null) {
     let sum = 0;
