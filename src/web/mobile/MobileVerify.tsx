@@ -6,7 +6,7 @@ import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
 import { useSend } from "../actions/common.tsx";
 import { markQueuedLocal } from "../actions/queuedLocal.ts";
 import { QueueCheckNote } from "../actions/QueueCheckNote.tsx";
-import { signatureOf } from "../actions/sentDecision.ts";
+import { signatureOf, useGiveUp, type Succeeded } from "../actions/sentDecision.ts";
 import { NextBar } from "../task/NextBar.tsx";
 import { QueueCheckMoving } from "../detail/QueueCheckMoving.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
@@ -28,7 +28,8 @@ import { MobileStepBack } from "./MobileStepBack.tsx";
 
 const CONFIRM_TEXT = "合併會直接上線，上線站不回滾，壞了要你自己回滾";
 
-type Done ={ queued: boolean; position: number | null };
+// gaveUp：超過上限還沒有新資料。只有送進合併佇列的會帶著它留下來：合併鈕照舊停用，退回放開。
+type Done = Succeeded & { pull: number; queued: boolean; position: number | null; gaveUp?: boolean };
 
 // 一個 PR 的那一段：證據全文，再來文章沒用到的截圖與錄影（specs/evidence-article-layout/design.md 6.4）。
 function Evidence({ task, pull, body }: { task: Task; pull: PullRequest; body: string }): ReactNode {
@@ -65,10 +66,27 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
       const queued = r?.ok === true && r.queued === true;
       const position = queued && r?.ok === true && typeof r.position === "number" ? r.position : null;
       if (queued) markQueuedLocal(pullNumber, position);
-      setDone((d) => ({ ...d, [pullNumber]: { queued, position } }));
+      setDone((d) => ({ ...d, [pullNumber]: { pull: pullNumber, queued, position, okAt: Date.now(), seenAt: signatureOf(task) } }));
       if (!queued) await refresh(task.number);
     },
     { task: task.number, actionKey: `${task.number}:merge`, label: "合併 PR", group, decision: true, seenAt: signatureOf(task) },
+  );
+  // 成功超過上限還沒有新資料：收掉「已合併」，按鈕回來。
+  useGiveUp(
+    Object.values(done).filter((d) => d.gaveUp !== true),
+    signatureOf(task),
+    (due) => {
+      setDone((d) => {
+        const next = { ...d };
+        for (const x of due) {
+          if (x.queued) next[x.pull] = { ...x, gaveUp: true };
+          else delete next[x.pull];
+        }
+        return next;
+      });
+      // 確認框只是藏著，不關的話會帶著勾好的「我認帳」跳回來。
+      setAsking((a) => (due.some((x) => !x.queued && x.pull === a) ? null : a));
+    },
   );
   const pulls = task.pulls.filter((p) => p.state === "open");
   const mustRead = needsDiffRead(task);
@@ -76,8 +94,8 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const accountable = needsAck(task);
   // 送出中與成功後停用到畫面換掉。一個 PR 一個決定：合併一個不鎖另一個的合併鈕。
   const lockedOf = (n: number): boolean => stateOf(mergeKey(n)) !== "idle" || done[n] !== undefined;
-  // 任何一個 PR 送出中或成功了，退回停用。
-  const anyLocked = task.pulls.some((p) => p.state === "open" && lockedOf(p.number));
+  // 任何一個 PR 送出中或成功了，退回停用。超過上限的跟電腦版一樣，不再擋退回。
+  const anyLocked = task.pulls.some((p) => p.state === "open" && lockedOf(p.number) && done[p.number]?.gaveUp !== true);
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
   // 合併佇列還沒讀到：不知道是不是已經在排隊，合併與退回都先不能按。

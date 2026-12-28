@@ -13,6 +13,7 @@ import { settings, stubMatchMedia } from "../settings/gateTestKit.tsx";
 import { ActionDock } from "../task/ActionDock.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
+import { clearQueuedLocal } from "./queuedLocal.ts";
 import { clearSentDecisions, closeBar, OK_GIVE_UP_MS, reconcile } from "./sentDecision.ts";
 
 beforeAll(() => {
@@ -27,6 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanupTestRoots();
   clearSentDecisions();
+  clearQueuedLocal();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
@@ -72,8 +74,8 @@ const TWO_PULLS = task("驗證關卡", "fac-evidence", { pulls: [pull(9), pull(1
 const DECISION = task("待裁決", "fac-needs-decision");
 const INFO = task("待補充", "fac-needs-info");
 
-// POST 停著，測試自己決定什麼時候回；GET 永遠不回。
-function stubPost(): (ok: boolean) => Promise<void> {
+// POST 停著，測試自己決定什麼時候回；GET 永遠不回。extra：成功的回應多帶的欄位。
+function stubPost(): (ok: boolean, extra?: Record<string, unknown>) => Promise<void> {
   let resolve: (r: Response) => void = () => {};
   vi.stubGlobal(
     "fetch",
@@ -85,9 +87,9 @@ function stubPost(): (ok: boolean) => Promise<void> {
         : new Promise<Response>(() => {}),
     ),
   );
-  return async (ok) => {
+  return async (ok, extra = {}) => {
     await act(async () => {
-      resolve(new Response(JSON.stringify(ok ? { ok: true } : { ok: false, error: "壞了" })));
+      resolve(new Response(JSON.stringify(ok ? { ok: true, ...extra } : { ok: false, error: "壞了" })));
       await vi.advanceTimersByTimeAsync(0);
     });
   };
@@ -414,5 +416,166 @@ describe("手機的決定頁", () => {
     expect(stateAt(m.host, "7:status:fac-wont-do")).toBe("ok");
     expect(stateAt(m.host, "7:status:fac-triage")).toBe("locked");
     expect(stateAt(m.host, "7:answer")).toBe("locked");
+  });
+});
+
+// 手機頁自己另外記的「成功」也只算 120 秒。整段都停在同一頁，不重掛。
+describe("手機：成功超過 120 秒沒有新資料，同一頁放開", () => {
+  // 從按下成功之後算起：stayAWhile 已經走了 2.5 秒。
+  const toSixty = (): Promise<void> => wait(60_000 - 2500);
+  const pastGiveUp = (): Promise<void> => wait(OK_GIVE_UP_MS - 60_000 + 1000);
+  const status = (host: Element): string[] => [...host.querySelectorAll('[role="status"]')].map((e) => (e.textContent ?? "").trim());
+  const section = (host: Element, n: number): Element => host.querySelector(`[aria-label="PR #${n}"]`)!;
+  const mergeButton = (host: Element, n: number): HTMLButtonElement => byText(section(host, n), "合併 PR")!;
+  const checkbox = (host: Element): HTMLInputElement => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const ACCOUNTABLE = { ...VERIFY, severity: deriveSeverity(["fac-sev-important"]) } as Task;
+
+  async function mergeNine(host: Element): Promise<void> {
+    await act(async () => mergeButton(host, 9).click());
+    if (checkbox(host) !== null) await act(async () => checkbox(host).click());
+    await press(host, "確定合併");
+  }
+  async function sendBack(host: Element): Promise<void> {
+    await press(host, "退回到 fac-ready");
+    await press(host, "確定退回");
+  }
+
+  it("驗證：合併。結果字收掉，確認框不自己跳回來，「我認帳」要重勾", async () => {
+    const reply = stubPost();
+    const m = await mount(mVerify, ACCOUNTABLE);
+    await mergeNine(m.host);
+    await reply(true);
+    await stayAWhile();
+    await toSixty();
+    expect(mergeButton(m.host, 9).disabled, "60 秒").toBe(true);
+    expect(status(m.host)).toContain("已合併");
+    expect(stateAt(m.host, "7:step-back")).toBe("locked");
+
+    await pastGiveUp();
+    expect(mergeButton(m.host, 9).disabled, "超過 120 秒").toBe(false);
+    expect(status(m.host)).not.toContain("已合併");
+    expect(byText(m.host, "退回到 fac-ready")!.disabled).toBe(false);
+    expect(byText(m.host, "確定合併")).toBeUndefined();
+    await act(async () => mergeButton(m.host, 9).click());
+    expect(checkbox(m.host).checked).toBe(false);
+    expect(byText(m.host, "確定合併")!.disabled).toBe(true);
+  });
+
+  it("驗證：一個 PR 放開，不關掉另一個 PR 開著的確認框", async () => {
+    const reply = stubPost();
+    const m = await mount(mVerify, TWO_PULLS);
+    await mergeNine(m.host);
+    await reply(true);
+    await stayAWhile();
+    await act(async () => mergeButton(m.host, 10).click());
+    await toSixty();
+    await pastGiveUp();
+    expect(mergeButton(m.host, 9).disabled).toBe(false);
+    expect(section(m.host, 10).querySelector('[aria-label="確認合併"]')).not.toBeNull();
+    expect(section(m.host, 9).querySelector('[aria-label="確認合併"]')).toBeNull();
+  });
+
+  it("驗證：送進合併佇列的那一顆不放開，退回照電腦版放開", async () => {
+    const reply = stubPost();
+    const m = await mount(mVerify, VERIFY);
+    await mergeNine(m.host);
+    await reply(true, { queued: true, position: 1 });
+    await stayAWhile();
+    await toSixty();
+    expect(byText(m.host, "退回到 fac-ready")!.disabled, "60 秒").toBe(true);
+
+    await pastGiveUp();
+    expect(mergeButton(m.host, 9).disabled).toBe(true);
+    expect(status(m.host)).toContain("已送進合併佇列，第 1 位");
+    expect(byText(m.host, "確定合併")).toBeUndefined();
+    expect(byText(m.host, "退回到 fac-ready")!.disabled).toBe(false);
+  });
+
+  it("驗證：退回", async () => {
+    const reply = stubPost();
+    const m = await mount(mVerify, VERIFY);
+    await sendBack(m.host);
+    await reply(true);
+    await stayAWhile();
+    await toSixty();
+    expect(status(m.host), "60 秒").toContain("已退回。");
+    expect(byText(m.host, "退回到 fac-ready")).toBeUndefined();
+    expect(mergeButton(m.host, 9).disabled).toBe(true);
+
+    await pastGiveUp();
+    expect(status(m.host)).not.toContain("已退回。");
+    expect(byText(m.host, "退回到 fac-ready")!.disabled).toBe(false);
+    expect(mergeButton(m.host, 9).disabled).toBe(false);
+  });
+
+  it("審查：看過了", async () => {
+    const reply = stubPost();
+    const m = await mount(mReview, REVIEW);
+    await press(m.host, "看過了");
+    await reply(true);
+    await stayAWhile();
+    await toSixty();
+    expect(status(m.host), "60 秒").toContain("已標記看過了。");
+    expect(byText(m.host, "看過了")).toBeUndefined();
+
+    await pastGiveUp();
+    expect(status(m.host)).not.toContain("已標記看過了。");
+    expect(stateAt(m.host, "7:reviewed")).toBe("idle");
+    expect(byKey(m.host, "7:reviewed").disabled).toBe(false);
+    expect(byText(m.host, "退回到 fac-ready")!.disabled).toBe(false);
+  });
+
+  const ANSWERS: { name: string; task: Task; run: (h: Element) => Promise<void>; key: string }[] = [
+    { name: "待裁決：不做", task: DECISION, run: (h) => press(h, "不做"), key: "7:status:fac-wont-do" },
+    { name: "待裁決：送出回答", task: DECISION, run: sendAnswer, key: "7:answer" },
+    { name: "待補充：送出回答", task: INFO, run: sendAnswer, key: "7:answer" },
+    { name: "待補充：改判", task: INFO, run: (h) => press(h, "改判"), key: "7:status:fac-ready" },
+  ];
+
+  for (const c of ANSWERS) {
+    it(c.name, async () => {
+      const reply = stubPost();
+      const m = await mount(mAnswer, c.task);
+      await c.run(m.host);
+      await reply(true);
+      await stayAWhile();
+      await toSixty();
+      expect(stateAt(m.host, c.key), "60 秒").toBe("ok");
+      expect(byKey(m.host, c.key).disabled).toBe(true);
+      expect(status(m.host)).toContain("成功。");
+
+      await pastGiveUp();
+      expect(stateAt(m.host, c.key)).toBe("idle");
+      expect(byKey(m.host, c.key).disabled).toBe(false);
+      expect(status(m.host)).not.toContain("成功。");
+    });
+  }
+
+  // design.md 第 11 節：換成新的決定時，這兩頁照舊停著。只有「沒有新資料」才放開。
+  const newer = (t: Task): Task => ({ ...t, place: { box: t.place!.box, state: "waiting", since: LATER } }) as Task;
+
+  it("答覆頁：已經讀到新資料的，超過 120 秒也照舊", async () => {
+    const reply = stubPost();
+    const m = await mount(mAnswer, INFO);
+    await sendAnswer(m.host);
+    await reply(true);
+    await stayAWhile();
+    await m.rerender(newer(INFO));
+    await toSixty();
+    await pastGiveUp();
+    expect(stateAt(m.host, "7:answer")).toBe("ok");
+    expect(status(m.host)).toContain("成功。");
+  });
+
+  it("驗證頁：已經讀到新資料的，超過 120 秒也照舊", async () => {
+    const reply = stubPost();
+    const m = await mount(mVerify, VERIFY);
+    await sendBack(m.host);
+    await reply(true);
+    await stayAWhile();
+    await m.rerender(newer(VERIFY));
+    await toSixty();
+    await pastGiveUp();
+    expect(status(m.host)).toContain("已退回。");
   });
 });

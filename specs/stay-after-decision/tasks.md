@@ -93,6 +93,7 @@
   - _Boundary: 其他關卡的按鈕_
   - _偏離原計畫：`design.md` 的 File Structure Plan 沒列 `ReturnBar.tsx` 要改。它自己記著「送成功了」，只傳 `returnState` 的話，超過 120 秒「退回」鈕不會放開。多加一段：呼叫端的樣子從 `ok` 回到 `idle` 時，元件記的成功一起放開。_
   - _偏離原計畫：按鈕鎖是整個分頁共用的，同一個測試檔裡前一條送出的會鎖到下一條。既有的測試檔在每條之後（或同一條的兩次獨立決定之間）加 `clearSentDecisions()`，斷言沒改。`MobileAnswer.test.tsx` 有一條改在假計時器還在時卸載，多一個卸載後沒有殘留計時器的斷言。_
+  - _偏離原計畫：`design.md` 第 11 節寫手機的答覆頁與驗證頁成功後照現在。手機頁自己記的「成功」沒有時限，超過 120 秒按鈕不放開，廠主要改。改成超過 120 秒沒有新資料就放開（`sentDecision.ts` 加 `useGiveUp`，`MobileVerify`、`MobileStepBack`、`MobileAnswer`、`MobileReview` 用它）。讀到新資料的照舊停著。送進合併佇列的合併鈕照舊停用。_
 - 驗證站證據：「預覽造動作結果」。`?seed-action=ok` 開 `#/task/2472/review` 按「看過了」、`#/task/9132/verify` 確認合併、`#/task/9140` 按一個決定。每一筆按「留在這裡」，過 2 秒以上，同一顆仍不能按。
 - 驗證站證據：「預覽造動作結果」，手機寬 390。`?seed-action=ok` 開 `#/m/review/2472`、`#/m/verify/9132`、`#/m/answer/9140` 各做一次，同一顆仍不能按。`#/m/verify/9132` 要先把 diff 讀完、勾「我認帳」才按得到合併。
 - 驗證站證據：「預覽造動作結果」。`?seed-action=fail` 開 `#/task/9140` 按一個決定，按鈕回來。

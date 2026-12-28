@@ -208,6 +208,24 @@ export function useButtonLock(
   };
 }
 
+// 手機頁自己另外記的「成功」。
+export interface Succeeded {
+  okAt: number;
+  seenAt: Signature;
+}
+
+// 讓手機頁的「成功」跟按鈕鎖同一個上限：超過了、框與起始時間還是按下時的樣子，就叫 release 收掉。
+// 資料已經換了的照舊留著（specs/stay-after-decision/design.md 第 11 節：同一頁不換成新的決定）。
+export function useGiveUp<T extends Succeeded>(list: readonly T[], current: Signature, release: (due: T[]) => void): void {
+  useEffect(() => {
+    const same = list.filter((s) => s.seenAt.box === current.box && s.seenAt.since === current.since);
+    if (same.length === 0) return;
+    const first = Math.min(...same.map((s) => s.okAt));
+    const timer = setTimeout(() => release(same.filter((s) => s.okAt === first)), Math.max(0, first + OK_GIVE_UP_MS - Date.now() + 1));
+    return () => clearTimeout(timer);
+  });
+}
+
 export function useSentDecisions(): ReadonlyMap<number, Sent> {
   return useSyncExternalStore(subscribe, () => store, () => store);
 }
