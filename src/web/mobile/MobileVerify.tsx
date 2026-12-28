@@ -150,7 +150,11 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                 <Button
                   type="button"
                   disabled={locked || checking || blockers.length > 0 || !readDone || annBlock !== null}
-                  onClick={() => setAsking(pull.number)}
+                  onClick={() => {
+                    // 每次打開確認框都從沒有勾開始。已經開著的（送出失敗之後）不動。
+                    if (asking !== pull.number) setAck(false);
+                    setAsking(pull.number);
+                  }}
                 >
                   合併 PR
                 </Button>

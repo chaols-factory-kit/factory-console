@@ -340,6 +340,32 @@ describe("兩個 PR：合併一個不鎖另一個", () => {
     expect(merge(9).disabled).toBe(true);
     expect(merge(10).disabled).toBe(false);
   });
+
+  it("手機：「我認帳」跟著 PR 走，每次打開確認框都從沒有勾開始", async () => {
+    const reply = stubPost();
+    const accountable = { ...TWO_PULLS, severity: deriveSeverity(["fac-sev-important"]) } as Task;
+    const m = await mount(mVerify, accountable);
+    const merge = (n: number): HTMLButtonElement => byText(m.host.querySelector(`[aria-label="PR #${n}"]`)!, "合併 PR")!;
+    const box = (): HTMLInputElement => m.host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const confirm = (): HTMLButtonElement => byText(m.host, "確定合併")!;
+
+    await act(async () => merge(9).click());
+    await act(async () => box().click());
+    await act(async () => confirm().click());
+    await reply(true);
+    await stayAWhile();
+
+    await act(async () => merge(10).click());
+    expect(box().checked, "換一個 PR").toBe(false);
+    expect(confirm().disabled).toBe(true);
+    await act(async () => box().click());
+    expect(confirm().disabled).toBe(false);
+
+    await press(m.host, "取消");
+    await act(async () => merge(10).click());
+    expect(box().checked, "取消再打開").toBe(false);
+    expect(confirm().disabled).toBe(true);
+  });
 });
 
 describe("手機的決定頁", () => {
