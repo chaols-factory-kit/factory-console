@@ -24,7 +24,11 @@ flowchart LR
 
 ## Requirement 1: 範例
 
+**User Story:** 身為廠主，我希望在更新日誌看得到這個功能的需求，以便知道當初講好要做什麼。
+
 #### Acceptance Criteria
 
 1. The 範例 shall 顯示流程圖。
 2. The 範例 shall 顯示表格。
+3. When 廠主打開規格頁, the 範例 shall 顯示這一份需求。
+4. If 流程圖畫不出來，then the 範例 shall 照原文顯示那一段。
