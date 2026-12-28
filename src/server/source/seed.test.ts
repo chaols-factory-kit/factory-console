@@ -181,6 +181,36 @@ describe("seed 來源：跟 github 一樣的形狀", () => {
   });
 });
 
+// article-wide-blocks 子任務 1（design 第 6 節「預覽內容」）：#9785 停在驗證關卡，有比中間欄寬的內容。
+describe("seed 來源：文章寬度的初始資料", () => {
+  it("#9785 停在驗證關卡，對到 PR #9794；寬圖與長圖照尺寸檔產，清單列得出來", async () => {
+    const task = await src.getTask(9785);
+    if (task.kind !== "found") throw new Error("沒有 #9785");
+    expect(task.issue.state).toBe("open");
+    expect(task.issue.labels).toContain("fac-evidence");
+    const pulls = await src.listPullsForTask(9785);
+    expect(pulls.map((p) => p.number)).toEqual([9794]);
+    const seven = pulls[0]!.head_sha.slice(0, 7);
+    for (const title of ["## 風險說明", "## 證據"]) expect(pulls[0]!.comments.some((c) => c.body.startsWith(`${title} — ${seven}\n`))).toBe(true);
+    expect(toEvidenceIndex(await src.listEvidence(9794)).files.map((f) => f.name)).toEqual(["shots/tall.png", "shots/wide.png"]);
+    for (const [name, width, height] of [["shots/wide.png", 1600, 900], ["shots/tall.png", 600, 1600]] as const) {
+      const data = Buffer.from((await src.readEvidence(9794, name))!.data);
+      expect([data.readUInt32BE(16), data.readUInt32BE(20)], name).toEqual([width, height]);
+    }
+  });
+
+  it("情境登記在 contract.json 的 preview.scenarios", () => {
+    const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
+      preview: { scenarios: { name: string; how: string; from: string }[] };
+    };
+    const found = contract.preview.scenarios.find((s) => s.name === "文章寬度：表格、程式碼、流程圖、圖片");
+    expect(found?.from).toBe("specs/article-wide-blocks/");
+    for (const url of ["#/task/9785/body", "#/task/9785/triage", "#/task/9785/review", "#/task/9785/verify", "#/m/task/9785", "#/task/9782/spec/requirements", "#/task/9113"]) {
+      expect(found?.how).toContain(url);
+    }
+  });
+});
+
 // evidence-article-layout 子任務 1（design 6.1）：#9784 停在驗證關卡，PR #9793 有兩輪證據文章。
 describe("seed 來源：證據文章分章的初始資料", () => {
   const HEADINGS = ["待確認", "任務起源", "功能展示", "未驗證項目", "影響與風險", "驗證紀錄"];

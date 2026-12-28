@@ -221,7 +221,7 @@ export async function approveGate(
 ): Promise<SpecResult> {
   const l = await recheck(ctx, feature, a.gate, a.sha, a.doc_sha);
   if (!isLoaded(l)) return l;
-  return commitFile(ctx, {
+  const committed = await commitFile(ctx, {
     path: `specs/${feature}/spec.json`,
     content: nextSpecJson(l, (g) => void (g.approved = true), a.now ?? new Date()),
     sha: a.sha,
@@ -229,6 +229,8 @@ export async function approveGate(
     issue: l.parsed.issue,
     ref: l.spec.ref,
   });
+  if (committed.ok) ctx.reader.forgetSpecFiles?.();
+  return committed;
 }
 
 // 退回：一個 commit，只改那一道的 generated、phase、updated_at；然後在來源任務下留言。
@@ -261,6 +263,8 @@ export async function returnGate(
   if (!committed.ok) return committed;
 
   const commented = await postComment(ctx, { issue, body: `## 廠主：退回 ${l.gate}\n\n${a.reason.trim()}` });
+  // 留言失敗時故意不丟快取：畫面先留著按鈕列與寫過的原因，廠主抄得走。
   if (!commented.ok) return { ...commented, error: `\`spec.json\` 已經退回，原因沒留成。${commented.error}` };
+  ctx.reader.forgetSpecFiles?.();
   return committed;
 }

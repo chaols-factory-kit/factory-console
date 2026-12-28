@@ -8,6 +8,7 @@ import type { DesignDirEntry, SpecVersion } from "../../shared/model.ts";
 import { pullFileAnchor } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
 import { readSeedIssue, readSeedIssues, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
+import { seedPng } from "./seed-png.ts";
 import type { CiJob, CiRun, PullCommit, DefaultBranchFile, DesignDirResult, DesignFileResult, EvidenceBlob, EvidenceFile, IssueRef, PullInfo, RawRelations, ReadSource, SpecFile, TimelineEvent } from "./types.ts";
 
 export type { SeedIssue, SeedPull, SeedPullDetailEntry } from "./seed-data.ts";
@@ -115,6 +116,15 @@ export function closeSpecGates(reader: ReadSource, numbers: ReadonlySet<number>)
     },
     ...(light ? { listSpecFilesLight: async (known: ReadonlyMap<string, string>) => closeGates(await light(known), numbers) } : {}),
   };
+}
+
+// 尺寸檔：證據資料夾裡的 <圖名>.size.json，內容是 { width, height }。
+// 圖檔不在而尺寸檔在，預覽就照尺寸產一張 PNG 當成那張圖。
+const SIZE_SUFFIX = ".size.json";
+
+function sizedPng(sizeFile: string): Uint8Array {
+  const { width, height } = readJson<{ width: number; height: number }>(sizeFile);
+  return seedPng(width, height);
 }
 
 // 讀 seed/ 的來源。回的形狀跟 github.ts 一樣。每一次呼叫重讀。
@@ -325,14 +335,23 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     // 第二個參數（commit）接受並忽略。
     async listEvidence(number, _commit?): Promise<EvidenceFile[]> {
       const dir = join(seedDir, "evidence", `pr-${number}`);
-      return walk(dir).map((name) => ({ name, size: statSync(join(dir, name)).size }));
+      const names = walk(dir);
+      return names.flatMap((name) => {
+        if (!name.endsWith(SIZE_SUFFIX)) return [{ name, size: statSync(join(dir, name)).size }];
+        const image = name.slice(0, -SIZE_SUFFIX.length);
+        // 實際的圖檔在就只列它。
+        return names.includes(image) ? [] : [{ name: image, size: sizedPng(join(dir, name)).length }];
+      });
     },
     async readEvidence(number, path): Promise<EvidenceBlob | undefined> {
       const segments = path.split("/");
       if (segments.some((s) => s === "" || s === "." || s === ".." || s.includes("\\"))) return undefined;
       const dir = join(seedDir, "evidence", `pr-${number}`);
-      if (!walk(dir).includes(path)) return undefined;
-      return { name: segments[segments.length - 1] as string, data: new Uint8Array(readBytesCached(join(dir, path))) };
+      const names = walk(dir);
+      const name = segments[segments.length - 1] as string;
+      if (names.includes(path)) return { name, data: new Uint8Array(readBytesCached(join(dir, path))) };
+      if (!names.includes(`${path}${SIZE_SUFFIX}`)) return undefined;
+      return { name, data: sizedPng(join(dir, `${path}${SIZE_SUFFIX}`)) };
     },
   };
   return source;

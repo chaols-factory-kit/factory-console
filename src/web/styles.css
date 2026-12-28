@@ -3210,6 +3210,12 @@ button.status-pos {
   flex-direction: column;
   gap: 8px;
 }
+/* 卡片在分頁的容器裡，.waiting-scroll 的 gap 管不到。限在右欄：手機版自己有 12px。 */
+.waiting-col .handling-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .waiting-card {
   padding: 8px 10px;
   border: 1px solid var(--mantine-color-default-border);
