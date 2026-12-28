@@ -18,7 +18,7 @@ import { draftKey, setWriting } from "./store.ts";
 import { useAnnotations } from "./useAnnotations.ts";
 import { useSentenceMode } from "./useSentenceMode.ts";
 
-type TextProps = Pick<ComponentProps<typeof Text>, "pull" | "spec" | "shortPaths" | "taskLinks" | "annotate" | "chapters">;
+type TextProps = Pick<ComponentProps<typeof Text>, "pull" | "spec" | "shortPaths" | "taskLinks" | "annotate" | "chapters" | "tasksDoc">;
 
 /**
  * 文章分段畫時用（待補充與待裁決：文字段之間夾著選項）。

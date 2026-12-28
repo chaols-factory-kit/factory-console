@@ -10,6 +10,7 @@ import { rehypeEvidenceChapters } from "./docs/rehypeEvidenceChapters.ts";
 import { remarkOwnerQuote } from "./docs/remarkOwnerQuote.ts";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
 import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
+import { remarkTasksDoc } from "./docs/remarkTasksDoc.ts";
 import { headingId } from "./docs/titles.ts";
 import { useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
 import { taskNumberOfHref } from "./taskDrawer/taskLink.ts";
@@ -52,6 +53,7 @@ const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkOwnerQuote];
 const PLAIN_PLUGINS = [remarkGfm, remarkOwnerQuote];
 const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks, remarkOwnerQuote];
 const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks, remarkOwnerQuote];
+const TASKS_DOC_PLUGINS = [remarkGfm, remarkTasksDoc, remarkSpecDisplay, remarkOwnerQuote];
 const CHAPTER_PLUGINS = [rehypeEvidenceChapters];
 const NO_PLUGINS: [] = [];
 
@@ -79,14 +81,15 @@ function srcAttr(node: HastNode | undefined, on: boolean, ownOnly = false, off =
   return { "data-src": `${pos.start.line + off}-${end + off}` };
 }
 
-function heading(level: 1 | 2 | 3 | 4 | 5 | 6, marks: boolean, off = 0) {
+// ownId：外掛已經算好 id（拆單全文），用它的。
+function heading(level: 1 | 2 | 3 | 4 | 5 | 6, marks: boolean, off = 0, ownId = false) {
   const Tag = `h${level}` as const;
-  return ({ children: kids, node }: { children?: ReactNode; node?: HastNode }): ReactNode => {
+  return ({ children: kids, node, id }: { children?: ReactNode; node?: HastNode; id?: string }): ReactNode => {
     const text = Children.toArray(kids)
       .filter((k) => typeof k === "string")
       .join("");
     return (
-      <Tag id={text === "" ? undefined : headingId(text)} {...srcAttr(node, marks, false, off)}>
+      <Tag id={ownId && id !== undefined ? id : text === "" ? undefined : headingId(text)} {...srcAttr(node, marks, false, off)}>
         {kids}
       </Tag>
     );
@@ -119,10 +122,13 @@ export function Text({
   lineOffset = 0,
   annotate,
   chapters = false,
+  tasksDoc = false,
 }: {
   children: string;
   pull?: number;
   spec?: boolean;
+  /** 拆單全文：編號的勾選項目畫成標題，沒有勾選方塊。跟 spec 一起傳。預設不開。 */
+  tasksDoc?: boolean;
   shortPaths?: boolean;
   taskLinks?: boolean;
   /** 區塊元素帶 data-src（原文起訖行），給選字標註用。預設不開，輸出不變。 */
@@ -176,10 +182,10 @@ export function Text({
           },
           ...(spec
             ? {
-                h1: heading(1, lineMarks, lineOffset),
-                h2: heading(2, lineMarks, lineOffset),
-                h3: heading(3, lineMarks, lineOffset),
-                h4: heading(4, lineMarks, lineOffset),
+                h1: heading(1, lineMarks, lineOffset, tasksDoc),
+                h2: heading(2, lineMarks, lineOffset, tasksDoc),
+                h3: heading(3, lineMarks, lineOffset, tasksDoc),
+                h4: heading(4, lineMarks, lineOffset, tasksDoc),
                 ...(lineMarks ? { h5: heading(5, true, lineOffset), h6: heading(6, true, lineOffset) } : {}),
               }
             : {
@@ -250,13 +256,15 @@ export function Text({
             return plainLink(url, rest, kids);
           },
   };
-  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix, taskLinks]);
+  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix, taskLinks, tasksDoc]);
   return (
     <ArticleMediaScope {...(annotate === undefined ? {} : { annotate })}>
       <div className="text" data-article-root="">
         <Markdown
           remarkRehypeOptions={{ clobberPrefix }}
-          remarkPlugins={taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS}
+          remarkPlugins={
+            tasksDoc ? TASKS_DOC_PLUGINS : taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS
+          }
           rehypePlugins={chapters ? CHAPTER_PLUGINS : NO_PLUGINS}
           components={components}
         >

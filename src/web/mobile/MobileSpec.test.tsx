@@ -178,6 +178,25 @@ describe("手機規格關卡", () => {
     expect(docs.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("拆單是全文，「目錄」列得出 1、1.1", async () => {
+    const tasks = "# 大標題\n\n前面的話\n\n- [ ] 1. 甲\n- [ ] 1.1 乙\n  - 細項\n\n## 後面的節\n";
+    const f = feature(
+      { files: { "tasks.md": { content: tasks, sha: "T1" } } },
+      { requirements: { generated: true, approved: true }, design: { generated: true, approved: true }, tasks: { generated: true, approved: false } },
+    );
+    stubFetch(f, () => json({ ok: true }));
+    const host = await mount();
+    const doc = host.querySelector("[role='tabpanel'][data-doc='tasks']")!;
+    expect(doc.querySelector("details, input, [data-task-row]")).toBeNull();
+    expect(doc.querySelector("h3")?.textContent).toBe("1.1 乙");
+    expect(doc.textContent).toContain("前面的話");
+    expect(doc.textContent).toContain("細項");
+    expect(doc.querySelector(".annotate-host")).not.toBeNull();
+    const toc = [...host.querySelectorAll<HTMLElement>(".spec-toc [data-toc-id]")];
+    expect(toc.map((b) => b.textContent)).toEqual(["1. 甲", "1.1 乙", "後面的節"]);
+    expect(toc.map((b) => document.getElementById(b.dataset.tocId!)?.textContent)).toEqual(["1. 甲", "1.1 乙", "後面的節"]);
+  });
+
   it("核准列在手機固定在底部（分頁列上方）", () => {
     const css = readFileSync(resolve(process.cwd(), "src/web/mobile/mobile.css"), "utf8");
     const rule = /\.m-shell \.spec-bar\s*\{([^}]*)\}/.exec(css);
