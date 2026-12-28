@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一主多輔：進行中與頭像選單</title>
+<style>
+:root { --body:#fff; --page:#f6f7f8; --text:#212529; --dim:#868e96; --line:#dee2e6; --hover:#f1f3f5; --red:#e03131; --yellow:#e67700; --blue:#228be6; --track:#e9ecef; --orange:#f76707; }
+.dark { --body:#242424; --page:#1a1a1a; --text:#c9c9c9; --dim:#828282; --line:#424242; --hover:#2e2e2e; --red:#ff8787; --yellow:#ffd43b; --blue:#4dabf7; --track:#3b3b3b; --orange:#ff922b; }
+* { box-sizing:border-box; }
+body { margin:0; background:#f6f7f8; font-family:system-ui,-apple-system,'Noto Sans TC','PingFang TC',sans-serif; line-height:1.55; }
+section { padding:20px 28px; background:var(--page); color:var(--text); }
+h1 { font-size:20px; margin:0; } h2 { font-size:16px; margin:0 0 12px; }
+.sub { color:var(--dim); font-size:13px; }
+.row { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+figure { margin:0; } figcaption { font-size:13px; font-weight:600; margin-bottom:6px; }
+.pick { color:var(--blue); }
+/* 卡片 */
+.card { width:290px; max-width:100%; display:flex; flex-direction:column; gap:8px; padding:12px 14px 8px; background:var(--body); border:1px solid var(--line); border-radius:12px; }
+.top { display:flex; justify-content:space-between; gap:8px; }
+.label { font-size:12px; font-weight:500; color:var(--dim); }
+.big { font-size:24px; font-weight:700; line-height:1.4; font-variant-numeric:tabular-nums; }
+.big small { font-size:12px; font-weight:400; color:var(--dim); margin-left:4px; }
+.extra { font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; }
+.bad { color:var(--red); }
+.icon { flex:none; width:36px; height:36px; display:grid; place-items:center; border-radius:10px; background:var(--hover); color:var(--dim); }
+.card hr { width:100%; border:0; border-top:1px solid var(--line); margin:0; }
+.item { display:flex; align-items:center; gap:8px; height:28px; font-size:13px; }
+.pill { flex:none; padding:1px 8px; font-size:12px; border-radius:999px; background:var(--hover); }
+.pill.bad { font-weight:700; }
+.no { font-family:ui-monospace,monospace; font-size:12px; background:var(--hover); padding:0 4px; border-radius:4px; }
+.ttl { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.slots { display:flex; gap:12px; margin-top:2px; }
+.slots span { display:flex; align-items:center; gap:3px; }
+.slots i { width:8px; height:8px; border-radius:2px; background:var(--track); }
+.slots i.on { background:var(--blue); }
+/* 選單 */
+.menu { width:360px; max-width:100%; padding:12px 16px; background:var(--body); border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 12px rgb(0 0 0 / 15%); }
+.head { display:flex; align-items:center; gap:12px; }
+.av { position:relative; flex:none; width:40px; height:40px; border-radius:50% 50% 0 50%; background:#52bd28; border:2.5px solid #2688d9; box-shadow:inset 0 0 0 1.5px var(--body); display:grid; place-items:center; font-size:14px; font-weight:600; color:#111; }
+.av.sm { width:36px; height:36px; font-size:13px; }
+.dot { position:absolute; top:-4px; right:-4px; width:11px; height:11px; border:2px solid var(--body); border-radius:50%; }
+.name { font-weight:700; line-height:1.4; } .acct { font-size:13px; color:var(--dim); }
+.block { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); font-size:13px; }
+.gt { display:flex; justify-content:space-between; font-weight:600; }
+.gt span { font-weight:400; color:var(--dim); } .gt .bad { color:var(--red); }
+.u { margin-top:6px; } .u div:first-child { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
+.bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin-top:2px; }
+.bar b { display:block; height:100%; }
+table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; margin-top:4px; }
+th { text-align:left; font-weight:400; font-size:12px; color:var(--dim); padding:2px 0; }
+td { padding:4px 0; vertical-align:top; } td + td, th + th { width:25%; padding-left:12px; }
+td .bar { height:4px; }
+/* 設定 */
+.set { width:360px; max-width:100%; padding:12px 16px; background:var(--body); border:1px solid var(--line); border-radius:8px; font-size:14px; }
+.set > div { display:flex; justify-content:space-between; align-items:center; padding:4px 0; }
+.set b { font-weight:400; width:64px; padding:3px 10px; border:1px solid var(--line); border-radius:4px; }
+@media (max-width:600px) { section { padding:16px 12px; } .card,.menu,.set { width:366px; } }
+</style>
+</head>
+<body>
+<section><h1>一主多輔：畫面 mock</h1><div class="sub">數字是範例。只登記一台時，畫面跟現在一樣。藍字是定案的那一版。</div></section>
+<section id="cards"></section>
+<section id="menus"></section>
+<section id="others"></section>
+<section id="dark" class="dark"></section>
+<script>
+const tone = p => p >= 90 ? 'var(--red)' : p >= 75 ? 'var(--yellow)' : 'var(--blue)';
+const bar = (p, c) => `<div class="bar"><b style="width:${p}%;background:${c || tone(p)}"></b></div>`;
+const fig = (t, body, pick) => `<figure><figcaption class="${pick ? 'pick' : ''}">${t}</figcaption>${body}</figure>`;
+const item = (t, n, s, bad) => `<div class="item"><span class="pill ${bad ? 'bad' : ''}">${t}</span><span class="no">#${n}</span><span class="ttl">${s}</span></div>`;
+const card = (n, max, extra) => `<div class="card"><div class="top"><div><div class="label">進行中</div>
+  <div class="big">${n}<small>/${max}</small><small>筆</small></div><div class="extra">${extra}</div></div><div class="icon">▶</div></div><hr>
+  <div>${item('1時', 3099, '抽屜情境的初始資料', true)}${item('24分', 3103, '拆單攤開全文與分批')}</div></div>`;
+const slots = (name, on, all) => `<span>${name} ${Array.from({ length: all }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`;
+const cardA = card(6, 8, '比平常久 1・主機 4・輔機 2');
+const cardB = card(6, 8, `比平常久 1<div class="slots">${slots('主機', 4, 4)}${slots('輔機', 2, 4)}</div>`);
+const cardOff = card(4, 4, '比平常久 1・主機 4・<span class="bad">輔機連不上</span>');
+
+const head = `<div class="head"><div class="av">FC</div><div><div class="name">factory-console ↗</div><div class="acct">chaols-factory-kit</div></div></div>`;
+const u = (n, v, p, c) => `<div class="u"><div><span>${n}</span><span>${v}</span></div>${p === null ? '' : bar(p, c)}</div>`;
+const shared = `<div class="block"><div class="gt">共用</div>${u('REST', '0.9K / 5K', 18)}${u('GraphQL', '0.1K / 5K', 2)}${u('Claude 今日', '$170・396M', null)}</div>`;
+const foot = `<div class="block">版本 <span class="no">12-28 19:57</span></div>`;
+const group = (n, w, wp, cpu, mem) => `<div class="block"><div class="gt">${n}</div>${u('工人', w, wp, 'var(--blue)')}${u('CPU', cpu + '%', cpu)}${u('記憶體', mem + '%', mem)}</div>`;
+const menuA = `<div class="menu">${head}${group('主機', '4 / 4', 100, 78, 42)}${group('輔機', '2 / 4', 50, 39, 31)}${shared}${foot}</div>`;
+const tr = (n, w, wp, cpu, mem) => `<tr><td>${n}</td><td>${w}${bar(wp, 'var(--blue)')}</td><td>${cpu}%${bar(cpu)}</td><td>${mem}%${bar(mem)}</td></tr>`;
+const table = second => `<div class="block"><div class="gt">機器</div><table><tr><th></th><th>工人</th><th>CPU</th><th>記憶體</th></tr>${tr('主機', '4 / 4', 100, 78, 42)}${second}</table></div>`;
+const on = tr('輔機', '2 / 4', 50, 39, 31);
+const off = `<tr><td>輔機</td><td colspan="3" class="bad">連不上，最後看到 20:15</td></tr>`;
+const menuB = s => `<div class="menu">${head}${table(s)}${shared}${foot}</div>`;
+const av = (c, t) => `<div style="justify-content:flex-start;gap:12px"><div class="av sm">FC${c ? `<span class="dot" style="background:${c}"></span>` : ''}</div>${t}</div>`;
+
+const put = (id, h) => { document.getElementById(id).innerHTML = h; };
+put('cards', `<h2>1. 「進行中」卡片</h2><div class="row">${fig('A 用文字寫每台幾個（定案）', cardA, 1)}${fig('B 用格子畫出每台的位子（沒選）', cardB)}${fig('輔機連不上', cardOff)}</div>`);
+put('menus', `<h2>2. 頭像選單</h2><div class="row">${fig('A 每台一組，往下疊（沒選）', menuA)}${fig('B 每台一列（定案）', menuB(on), 1)}${fig('B 輔機連不上', menuB(off))}</div>`);
+put('others', `<h2>3. 頭像的點與設定頁</h2><div class="row">${fig('頭像的點，一次只亮一個，由上往下優先', `<div class="set">${av('var(--red)', '沒有憑證（現在就有）')}${av('var(--orange)', '輔機連不上（新的）')}${av('var(--blue)', '有新版本（現在就有）')}${av('', '都沒事')}</div>`)}
+${fig('設定頁的工人數，改成每台一格', `<div class="set"><div>主機的工人數<b>4</b></div><div>輔機的工人數<b>4</b></div></div>`)}</div>`);
+put('dark', `<h2>4. 深色</h2><div class="row">${fig('卡片 A', cardOff)}${fig('選單 B', menuB(off))}</div>`);
+</script>
+</body>
+</html>
