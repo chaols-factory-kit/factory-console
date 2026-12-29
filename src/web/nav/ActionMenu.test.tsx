@@ -115,7 +115,7 @@ async function pick(label: string): Promise<void> {
 }
 
 describe("7 動作按鈕與選單", () => {
-  it("按鈕有 icon 與文字、aria-haspopup=menu、aria-expanded；點了展開兩項依序跑派工、新任務", async () => {
+  it("按鈕有 icon 與文字、aria-haspopup=menu、aria-expanded；點了展開四項依序跑派工、新任務、啟動外迴圈、工廠外迴圈", async () => {
     stubFetch();
     await mount();
     const t = trigger();
@@ -125,7 +125,7 @@ describe("7 動作按鈕與選單", () => {
     expect(items()).toHaveLength(0);
     await click(t);
     expect(t.getAttribute("aria-expanded")).toBe("true");
-    expect(items().map((i) => i.textContent)).toEqual(["跑派工", "新任務"]);
+    expect(items().map((i) => i.querySelector("[data-name]")?.textContent)).toEqual(["跑派工", "新任務", "啟動外迴圈", "工廠外迴圈"]);
     for (const i of items()) expect(i.querySelector("svg"), i.textContent ?? "").not.toBeNull();
   });
 
@@ -144,18 +144,21 @@ describe("7 動作按鈕與選單", () => {
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("鍵盤：Enter 開、焦點落第一項、ArrowDown／ArrowUp 在兩項間移動、Enter 選", async () => {
+  it("鍵盤：Enter 開、焦點落第一項、ArrowDown／ArrowUp 繞著四項移動、Enter 選", async () => {
     stubFetch();
     await mount();
     await key(trigger(), "Enter");
-    expect(items()).toHaveLength(2);
+    expect(items()).toHaveLength(4);
     expect(document.activeElement).toBe(items()[0]);
     await key(items()[0]!, "ArrowDown");
     expect(document.activeElement).toBe(items()[1]);
-    await key(items()[1]!, "ArrowDown");
+    await key(items()[1]!, "ArrowUp");
     expect(document.activeElement).toBe(items()[0]);
     await key(items()[0]!, "ArrowUp");
-    expect(document.activeElement).toBe(items()[1]);
+    expect(document.activeElement).toBe(items()[3]);
+    await key(items()[3]!, "ArrowDown");
+    expect(document.activeElement).toBe(items()[0]);
+    await key(items()[0]!, "ArrowDown");
     await key(items()[1]!, "Enter");
     expect(items()).toHaveLength(0);
     expect(dialog()!.textContent).toContain("標題");
@@ -339,7 +342,8 @@ describe("9 新任務視窗", () => {
 });
 
 describe("10 請求預算", () => {
-  it("打開與關閉選單與兩個視窗而不派工、不送出：fetch 呼叫數為 0", async () => {
+  // 選單每打開一次讀一次外迴圈（specs/outer-loop-page/design.md 的成本表），除此之外沒有請求。
+  it("打開與關閉選單與兩個視窗而不派工、不送出：只有每打開一次讀一次外迴圈", async () => {
     const { f } = stubFetch();
     await mount();
     f.mockClear();
@@ -351,15 +355,17 @@ describe("10 請求預算", () => {
     await act(async () => {
       document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     });
-    expect(f.mock.calls.length).toBe(0);
+    // 打開了三次：選單、為了選「新任務」、最後一次。
+    expect(f.mock.calls.map((c) => c[0])).toEqual(["/api/outer-loop", "/api/outer-loop", "/api/outer-loop"]);
   });
 
-  it("派工一次只送一次 /api/dispatch/run；總請求不超過上限 3（一次送出、兩次重讀）", async () => {
+  it("派工一次只送一次 /api/dispatch/run；總請求不超過上限 3（一次送出、兩次重讀），另加打開選單那一次外迴圈", async () => {
     const { f } = stubFetch();
     await mount();
     f.mockClear();
     await pick("跑派工");
     expect(runCalls(f)).toBe(1);
-    expect(f.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(f.mock.calls.filter((c) => c[0] === "/api/outer-loop")).toHaveLength(1);
+    expect(f.mock.calls.filter((c) => c[0] !== "/api/outer-loop").length).toBeLessThanOrEqual(3);
   });
 });

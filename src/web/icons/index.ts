@@ -56,6 +56,7 @@ import {
   IconPlayerTrackNext,
   IconPlus,
   IconRefresh,
+  IconRepeat,
   IconRoute,
   IconSearch,
   IconSettings,
@@ -141,10 +142,13 @@ export function whereIcon(w: Where): typeof IconFlag {
 
 export const Settings = IconSettings;
 
-// 頂端的動作按鈕與選單兩項。
+// 頂端的動作按鈕與選單四項。
 export const Action = IconBolt;
 export const ActionDispatch = IconPlayerPlay;
 export const ActionNewTask = IconPlus;
+// 啟動外迴圈、打開「工廠外迴圈」那一頁。
+export const ActionOuterStart = IconRepeat;
+export const ActionOuterPage = IconList;
 
 export const Refresh = IconRefresh;
 // 工人失敗那一格的「重新派工」。

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 外迴圈紀錄頁與它的入口。specs/outer-loop-log 子任務 2。
+// 外迴圈紀錄頁。specs/outer-loop-log 子任務 2；路徑與入口照 specs/outer-loop-page 子任務 7.2。
 import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -317,7 +317,7 @@ describe("整個控制台裡的外迴圈紀錄頁", () => {
   it("電腦：麵包屑、亮「更新日誌」、打開一次只打一次 /api/factory-log", async () => {
     const { host, calls } = await mountApp("#/outer-loop-log");
     expect(host.querySelector("main h1")?.textContent).toBe("外迴圈紀錄");
-    expect(crumbs(host)).toEqual([["產線", "#/"], ["更新日誌", "#/update-log"], ["外迴圈紀錄", null]]);
+    expect(crumbs(host)).toEqual([["產線", "#/"], ["工廠外迴圈", "#/outer-loop"], ["外迴圈紀錄", null]]);
     expect(host.querySelector('nav[aria-label="主導覽"] [aria-current="page"]')?.textContent).toBe("更新日誌");
     expect(host.querySelector('main[data-ready="true"]')).not.toBeNull();
     await click(rowOf(host, "改動1"));
@@ -328,7 +328,7 @@ describe("整個控制台裡的外迴圈紀錄頁", () => {
     width = 390;
     const { host, calls } = await mountApp("#/m/outer-loop-log");
     expect(host.querySelector(".m-shell")).not.toBeNull();
-    expect(crumbs(host)).toEqual([["產線", "#/m/line"], ["更新日誌", "#/m/specs"], ["外迴圈紀錄", null]]);
+    expect(crumbs(host)).toEqual([["產線", "#/m/line"], ["工廠外迴圈", "#/m/outer-loop"], ["外迴圈紀錄", null]]);
     expect(host.querySelector('nav[aria-label="主要"] [aria-current="page"]')?.textContent).toBe("更新日誌");
     expect(host.querySelector('main[data-ready="true"]')).not.toBeNull();
     expect(calls.filter((c) => c === "/api/factory-log")).toHaveLength(1);
@@ -357,40 +357,23 @@ function stubUpdateLog(res: () => Response | Promise<Response>): void {
 const door = (host: ParentNode): HTMLAnchorElement | undefined =>
   [...host.querySelectorAll("a")].find((a) => a.getAttribute("href")?.endsWith("/outer-loop-log"));
 
-describe("更新日誌頁上的入口", () => {
+describe("更新日誌頁上方沒有入口", () => {
   const built = { items: [item(1), item(2)], built_at: "2026-12-16T00:00:00Z", refreshing: false, refresh_error: null };
 
-  it.each([
-    [false, "#/outer-loop-log"],
-    [true, "#/m/outer-loop-log"],
-  ])("清單上方有「外迴圈紀錄」（手機 %s），清單一則不多不少", async (mobile, href) => {
+  it.each([false, true])("清單上方沒有「外迴圈紀錄」（手機 %s），清單一則不多不少", async (mobile) => {
     stubUpdateLog(() => json(built));
     const host = await mount(<UpdateLog mobile={mobile} />);
-    expect(door(host)?.textContent).toBe("外迴圈紀錄›");
-    expect(door(host)?.getAttribute("href")).toBe(href);
-    expect(host.querySelector(".update-log")?.firstElementChild).toBe(door(host));
+    expect(door(host)).toBeUndefined();
+    expect(host.textContent).not.toContain("外迴圈紀錄");
     expect(host.querySelectorAll(".ul-row")).toHaveLength(2);
   });
 
-  it("讀取中也在", async () => {
+  it("讀取中與讀失敗也沒有", async () => {
     stubUpdateLog(() => new Promise<Response>(() => {}));
-    const host = await mount(<UpdateLog />);
-    expect(host.querySelectorAll(".ul-row")).toHaveLength(0);
-    expect(door(host)).toBeDefined();
-  });
-
-  it("讀失敗也在", async () => {
+    expect(door(await mount(<UpdateLog />))).toBeUndefined();
     stubUpdateLog(() => new Response("壞了", { status: 500 }));
     const host = await mount(<UpdateLog />);
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
-    expect(door(host)).toBeDefined();
-  });
-
-  it("篩選到沒有符合的也在", async () => {
-    stubUpdateLog(() => json(built));
-    window.history.replaceState(null, "", "/#/update-log?q=%E6%B2%92%E6%9C%89");
-    const host = await mount(<UpdateLog />);
-    expect(host.textContent).toContain("沒有符合的更新");
-    expect(door(host)).toBeDefined();
+    expect(door(host)).toBeUndefined();
   });
 });

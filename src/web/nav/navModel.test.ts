@@ -65,7 +65,7 @@ describe("navModel：麵包屑", () => {
   it("外迴圈紀錄：亮更新日誌；電腦三段麵包屑，手機由頁面自己畫", () => {
     expect(navModel({ page: "factory-log" })).toEqual({
       current: "specs",
-      crumbs: [HOME, { label: "更新日誌", href: "#/update-log" }, { label: "外迴圈紀錄", href: null }],
+      crumbs: [HOME, { label: "工廠外迴圈", href: "#/outer-loop" }, { label: "外迴圈紀錄", href: null }],
     });
     expect(navModel({ page: "m-factory-log" })).toEqual({ current: "specs", crumbs: [] });
   });

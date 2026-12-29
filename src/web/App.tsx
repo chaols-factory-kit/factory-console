@@ -504,7 +504,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
           return (
             <>
               <ReadyWhen k="now" done />
-              <MobileMore />
+              <MobileMore open={rawRoute.page === "m-more"} />
             </>
           );
         default:
