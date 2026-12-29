@@ -5,6 +5,7 @@ import type { Box, Relations, Task } from "../../shared/model.ts";
 import { isQueueChecking } from "../../shared/handling.ts";
 import { compareSeverity } from "../../shared/severity.ts";
 import { useAutoNumbers } from "../state/useHandlingCtx.ts";
+import { type HeldCards, useHeld } from "../actions/sentDecision.ts";
 import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, GoBack, GoTo } from "../icons/index.ts";
@@ -86,6 +87,7 @@ function BoxCards({
   flashing,
   kinds,
   autos,
+  held,
   relations,
   fam,
   onPick,
@@ -96,6 +98,7 @@ function BoxCards({
   flashing: ReadonlySet<number>;
   kinds: ReadonlyMap<number, BlockView>;
   autos: ReadonlySet<number>;
+  held: HeldCards;
   relations: RelationsInput;
   fam: FamilyView;
   onPick: (box: Box) => void;
@@ -117,6 +120,7 @@ function BoxCards({
             flash={flashing.has(t.number)}
             view={kinds.get(t.number)}
             auto={autos.has(t.number)}
+            sent={held.has(t.number)}
             relations={relations}
             hasFamily={fam.has.has(t.number)}
             pressed={fam.picked === t.number}
@@ -143,6 +147,7 @@ function BoxView({
   flashing,
   kinds,
   autos,
+  held,
   relations,
   fam,
   onPick,
@@ -154,6 +159,7 @@ function BoxView({
   flashing: ReadonlySet<number>;
   kinds: ReadonlyMap<number, BlockView>;
   autos: ReadonlySet<number>;
+  held: HeldCards;
   relations: RelationsInput;
   fam: FamilyView;
   onPick: (box: Box) => void;
@@ -194,8 +200,8 @@ function BoxView({
       </div>
     );
   }
-  // 合併佇列還沒定的不叫廠主：它可能已經在合併。
-  const waits = tasks.filter((t) => t.place?.state === "waiting" && !isQueueChecking(t)).length;
+  // 合併佇列還沒定的不叫廠主：它可能已經在合併。已送出的灰卡也不算。
+  const waits = tasks.filter((t) => t.place?.state === "waiting" && !isQueueChecking(t) && !held.has(t.number)).length;
   const runs = tasks.filter((t) => t.place?.state === "running").length;
   const tone = waits > 0 ? "has-waiting" : runs > 0 ? "has-running" : "idle";
   // 有等待中的任務，標題把待派工與等待中分開寫；沒有就照舊。不知道與還沒讀的兩邊都不算。
@@ -218,7 +224,7 @@ function BoxView({
           <span className="box-count">{sub}</span>
         </UnstyledButton>
       </div>
-      <BoxCards cell={cell} tasks={tasks} now={now} flashing={flashing} kinds={kinds} autos={autos} relations={relations} fam={fam} onPick={onPick} />
+      <BoxCards cell={cell} tasks={tasks} now={now} flashing={flashing} kinds={kinds} autos={autos} held={held} relations={relations} fam={fam} onPick={onPick} />
       {cell.note === undefined ? null : (
         <span className="box-note">
           {cell.noteIcon === "back" ? <Icon of={GoBack} size={12} /> : null}
@@ -247,6 +253,8 @@ export function PipelineMap({
   const relations: RelationsInput = relationsProp ?? { phase: "loading" };
   // 判法與待決定卡同一個來源：taskHandling。
   const autos = useAutoNumbers(tasks, relationsProp);
+  // 已送出的照真實的 tasks 判，不照下面的顯示清單。
+  const held = useHeld(tasks);
   // 與狀態五格同一份分類。
   const kinds = classifyQueued(tasks, relations);
   // 顯示清單：補顯示的那幾筆留在原站、進行中。只有畫框與換框閃用它，其餘照真實 tasks。
@@ -309,6 +317,7 @@ export function PipelineMap({
                       flashing={flashing}
                       kinds={kinds}
                       autos={autos}
+                      held={held}
                       relations={relations}
                       fam={fam}
                       onPick={onPick}

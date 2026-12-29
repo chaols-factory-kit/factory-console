@@ -3710,6 +3710,12 @@ div.waiting-card-sent {
     display: none;
   }
 }
+/* 灰卡右邊是「已送出」，比等待時間寬：圖示、四位數編號、of、已送出要 141px。 */
+@container (max-width: 140px) {
+  .map-card-sent .of-parent {
+    display: none;
+  }
+}
 .mc-age {
   flex: none;
   margin-left: auto;
@@ -4013,6 +4019,20 @@ div.waiting-card-sent {
   min-width: 0;
   color: inherit;
   text-decoration: none;
+}
+/* 產線圖與右側視窗的灰卡（sent-card-map）：灰法與 .waiting-card-sent 一樣。放在兩種卡的外框之後，才蓋得過。 */
+.map-card-sent,
+.station-card-sent {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-7);
+  opacity: 0.8;
+  filter: grayscale(1);
+  cursor: default;
+  pointer-events: none;
+}
+/* Code 自己有字色，深色模式下是白字，落在灰底上看不到。 */
+.map-card-sent .mc-no {
+  color: inherit;
 }
 /* 往外蓋到邊框（左邊 4px、其他 1px），聚焦框因此畫在整張卡。 */
 .sc-main::after {
