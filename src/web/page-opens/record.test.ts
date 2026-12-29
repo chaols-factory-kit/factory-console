@@ -33,6 +33,7 @@ const TABLE: [string, string | null, string | null][] = [
   ["#/m/more", "more", "line"],
   ["#/m/new-task", "new-task", "line"],
   ["#/m/dispatch", "dispatch", "line"],
+  ["#/m/page-opens", "page-opens", "line"],
   ["#/specs/demo", "waiting", null],
 ];
 
