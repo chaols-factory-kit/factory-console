@@ -57,7 +57,7 @@ flowchart LR
 | `src/server/routes/page-open.ts` | 開頁紀錄 | 新增。`POST /api/page-open` |
 | `src/server/monitor-log/middleware.ts` | 開頁紀錄 | 路由指定了樣板就用它 |
 | `src/server/app.ts` | 開頁紀錄、次數讀取與預覽 | 註冊兩條路由 |
-| `src/web/page-opens/record.ts` | 開頁紀錄 | 新增。路由對到頁的種類、送出 |
+| `src/web/page-opens/record.ts` | 開頁紀錄、手機次數頁 | 新增。路由對到頁的種類、送出 |
 | `src/web/page-opens/useRecordPageOpen.ts` | 開頁紀錄 | 新增。換頁才記一次 |
 | `src/web/App.tsx` | 開頁紀錄、手機次數頁 | 接上紀錄器；手機落點；新路由 |
 | `src/web/main.tsx` | 開頁紀錄 | 把送出的函式交給 `App` |
