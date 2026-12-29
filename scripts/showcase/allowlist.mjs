@@ -23,6 +23,7 @@ export const FIXED_PATHS = [
   "/api/usage/where",
   "/api/quota",
   "/api/standing/runs",
+  "/api/machines", // 每一台的工人數。回應沒有機器名稱與位址；snapshot.mjs 再拿掉 CPU、記憶體
   "/api/settings", // 設定選單唯讀版要讀。snapshot.mjs 只留白名單欄位，factory_sha 與路徑類欄位不進
   // 版本與通知不收（廠主 2026-12-13 的決定）：展示版對它們顯示「展示版不提供」。
 ];

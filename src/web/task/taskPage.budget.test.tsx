@@ -221,6 +221,8 @@ const KNOWN = new Set([
   "/api/dispatch",
   "/api/settings",
   "/api/version",
+  // 每一台機器的狀況，跟版本同一個 tick（specs/multi-machine）。
+  "/api/machines",
   "/api/relations",
 ]);
 

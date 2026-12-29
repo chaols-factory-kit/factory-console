@@ -34,7 +34,9 @@ import { registerPollRoutes } from "./routes/poll.ts";
 import { registerQuotaRoutes } from "./routes/quota.ts";
 import type { QuotaTracker } from "./source/quota.ts";
 import { registerStandingRoutes } from "./routes/standing.ts";
+import { registerMachineRoutes } from "./routes/machines.ts";
 import type { MachineSampler } from "./local/machine-sampler.ts";
+import type { MachineFiles } from "./local/machines.ts";
 import type { TypicalStats } from "./local/typical-cache.ts";
 import { registerUsageRoutes, type UsageDirs } from "./routes/usage.ts";
 import { registerUsageWeeklyRoutes } from "./routes/usage-weekly.ts";
@@ -83,6 +85,8 @@ export interface AppOptions {
   readRunTail?: ReadTail;
   // 派工記的 dispatch-running.json 與動作紀錄的目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   standing?: { runningFile: string; traceDir: string; configFile?: string };
+  // 每一台機器的狀況要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當成單台。
+  machineFiles?: MachineFiles;
   // 各站平常的快取實例。main.ts 注入，startServer 起好後預熱它；沒給就由路由自己建，不預熱。
   standingCache?: { get(): StandingRuns["typical"]; stats?(): TypicalStats };
   // 用量頁讀的檔案與目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
@@ -282,6 +286,14 @@ export function createApp(opts: AppOptions): Hono {
   registerStandingRoutes(app, {
     ...(opts.standing ? { dirs: opts.standing } : {}),
     ...(opts.standingCache ? { cache: opts.standingCache } : {}),
+    ...(visible ? { visibleTasks: visible } : {}),
+  });
+  // 每一台機器：只讀主機上的三個檔案，不依賴 reader，不連輔機。
+  registerMachineRoutes(app, {
+    source: opts.source,
+    now: () => (opts.now ? opts.now() : new Date().toISOString()),
+    ...(opts.machineFiles ? { files: opts.machineFiles } : {}),
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(visible ? { visibleTasks: visible } : {}),
   });
   // 用量：只讀記憶體與本機檔案，不依賴 reader，不打 GitHub。

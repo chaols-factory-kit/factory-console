@@ -27,7 +27,7 @@ function fakeOctokit(): { octokit: OctokitLike; sent: Record<string, unknown>[] 
 }
 
 describe("讀取一次之後的本機日誌", () => {
-  it("只含時間、路徑樣板、狀態碼、錯誤種類，不含任務內容或 ETag", async () => {
+  it("只含時間、路徑樣板、狀態碼、錯誤種類、花幾毫秒，不含任務內容或 ETag", async () => {
     const dir = mkdtempSync(join(tmpdir(), "wiring-log-"));
     const file = join(dir, "console.jsonl");
     const built = buildReader({ source: "seed", seedDir: join(ROOT, "seed"), seedDelayMs: 0, owner: "a", repo: "b", now: () => 0 });
@@ -41,7 +41,7 @@ describe("讀取一次之後的本機日誌", () => {
     expect(res.status).toBe(200);
     const rows = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) expect(Object.keys(r).sort()).toEqual(["kind", "path", "status", "t"]);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(["kind", "ms", "path", "status", "t"]);
     expect(readFileSync(file, "utf8")).not.toMatch(/etag|W\/|title|body/i);
   });
 });

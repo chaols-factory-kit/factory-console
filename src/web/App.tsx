@@ -67,6 +67,8 @@ import { MobileWontDoPage } from "./mobile/MobileWontDo.tsx";
 import { MobileSpecs, MobileSpecView } from "./mobile/MobileSpecs.tsx";
 import { useIsMobile } from "./useIsMobile.ts";
 import { UsagePage } from "./usage/UsagePage.tsx";
+import { MachinesProvider } from "./machines/MachinesContext.tsx";
+import { useMachines } from "./machines/useMachines.ts";
 import { UsageMenuProvider } from "./usage/UsageMenuContext.tsx";
 import { useUsage } from "./usage/useUsage.ts";
 import { VersionProvider } from "./version/VersionContext.tsx";
@@ -418,7 +420,10 @@ function AppBody(): ReactNode {
   }, [isMobile, rawRoute.page, tasksFailed, pending, anyQueueChecking, relationsSettled]);
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；
   // 手機沒有 usePoll（lastOk 不動），跟 useGateWatch 自己讀成功的次數。電腦與手機外殼共用。
-  const version = useVersion(ready !== null, `${poll.lastOk ?? ""}|${watch.reads}`);
+  const liveTick = `${poll.lastOk ?? ""}|${watch.reads}`;
+  const version = useVersion(ready !== null, liveTick);
+  // 每一台機器的狀況：跟版本同一個 tick，整個前端共用一份。
+  const machines = useMachines(liveTick, ready !== null);
   // 鈴鐺的資料只在這裡讀一次，電腦與手機外殼共用，不會各打一次請求。
   const feed = useBellFeed({ info: ready?.info ?? null });
   const titleOwner = watch.pendingByHandling.owner;
@@ -722,6 +727,7 @@ function AppBody(): ReactNode {
   return (
     <TaskPullsProvider tasks={ready === null ? directTasks : pageTasks}>
     <VersionProvider value={version}>
+      <MachinesProvider value={machines}>
       <UsageMenuProvider value={usageMenu}>
         <LiveAgeProvider value={liveAge}>
           <RelationsNoticeContext.Provider value={relationsNotice}>
@@ -752,6 +758,7 @@ function AppBody(): ReactNode {
           </RelationsNoticeContext.Provider>
         </LiveAgeProvider>
       </UsageMenuProvider>
+      </MachinesProvider>
     </VersionProvider>
     </TaskPullsProvider>
   );
