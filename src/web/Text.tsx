@@ -16,7 +16,7 @@ import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
 import { remarkTasksDoc } from "./docs/remarkTasksDoc.ts";
 import { headingId } from "./docs/titles.ts";
 import { useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
-import { taskNumberOfHref } from "./taskDrawer/taskLink.ts";
+import { positionLinkOfHref, taskNumberOfHref } from "./taskDrawer/taskLink.ts";
 
 type PluggableList = NonNullable<Options["remarkPlugins"]>;
 
@@ -399,7 +399,7 @@ function TaskAwareLink({ url, attrs, children: kids }: { url: string; attrs: Rec
       onClick={(e) => {
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
         e.preventDefault();
-        drawer.open(n, e.currentTarget);
+        drawer.open(n, e.currentTarget, positionLinkOfHref(url)?.at);
       }}
     >
       {kids}
