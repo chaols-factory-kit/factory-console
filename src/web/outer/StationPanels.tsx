@@ -1,0 +1,337 @@
+import { List } from "@mantine/core";
+import type { ReactNode } from "react";
+import type { OuterProblem, OuterSuggestion, OuterView } from "../../shared/outer-loop.ts";
+import type { Box } from "../../shared/model.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { Done, StepTodo } from "../icons/index.ts";
+import { StationName } from "../icons/StationName.tsx";
+import styles from "./OuterLoopPage.module.css";
+
+// 外迴圈各站交出的東西與結束的畫面。欄位從哪裡來見 specs/outer-loop-page/design.md 第 6 節
+// 「畫面上的字與來源」。工人寫的字一律當純文字畫。決定那一站的卡片是另一筆子任務。
+
+const NONE = "—";
+
+const BOXES: readonly Box[] = ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"];
+
+// 資料裡的站名是一串字，可能是「驗證站」「規格站、派工」。認得的配圖示，其他照原字。
+export function ProductStations({ names }: { names: string | null }): ReactNode {
+  if (names === null) return NONE;
+  return names.split("、").map((part, i) => {
+    const box = BOXES.find((b) => part === b || part === `${b}站`);
+    return (
+      <span key={i}>
+        {i === 0 ? null : "、"}
+        {box === undefined ? part : <StationName box={box}>{part.slice(box.length)}</StationName>}
+      </span>
+    );
+  });
+}
+
+// 「2026-12-11」寫成「12-11」。
+const day = (iso: string | null): string => (iso === null ? NONE : iso.slice(5, 10));
+
+function External({ href, children }: { href: string; children: ReactNode }): ReactNode {
+  return (
+    <a className={styles.link} href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
+// 表。寬畫面一列一排；手機直排，每一格前面寫欄名。
+function Table({ cols, head, items }: { cols: "three" | "four"; head: string[]; items: ReactNode[][] }): ReactNode {
+  if (items.length === 0) return null;
+  return (
+    <div role="table" className={styles.table} data-cols={cols}>
+      <div role="row" className={styles.headRow}>
+        {head.map((h) => (
+          <span key={h} role="columnheader">
+            {h}
+          </span>
+        ))}
+      </div>
+      {items.map((cells, i) => (
+        <div key={i} role="row" className={styles.tableRow}>
+          {cells.map((cell, j) => (
+            <span key={j} role="cell" data-head={head[j]}>
+              {cell}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Panel({ name, title, lead, children }: { name: string; title: string; lead?: ReactNode; children?: ReactNode }): ReactNode {
+  return (
+    <section className={styles.card} data-panel={name}>
+      <h2 className={styles.heading}>{title}</h2>
+      {lead === undefined ? null : <p className={styles.lead}>{lead}</p>}
+      {children}
+    </section>
+  );
+}
+
+const problemsOf = (view: OuterView): OuterProblem[] => view.find?.problems ?? [];
+
+const countOf = (p: OuterProblem): string => (p.count === null ? NONE : `${p.count} ${p.kind === "slow" || p.kind === "tokens" ? "輪" : "次"}`);
+
+export function FindPanel({ view }: { view: OuterView }): ReactNode {
+  const problems = problemsOf(view);
+  const picked = problems.filter((p) => p.investigate === true).length;
+  return (
+    <Panel
+      name="找問題"
+      title={`找到 ${problems.length} 個問題，挑 ${picked} 個往下查`}
+      lead={
+        <>
+          讀了<StationName box="監控">站</StationName>的紀錄、{day(view.find?.since ?? view.since)} 之後的執行紀錄、工人寫的回饋。錯誤與異常都算。
+        </>
+      }
+    >
+      <Table
+        cols="four"
+        head={["問題", "哪一站", "遇到幾次", "要不要查"]}
+        items={problems.map((p) => [
+          p.title ?? NONE,
+          <ProductStations names={p.station} />,
+          countOf(p),
+          p.investigate === null ? NONE : p.investigate ? "查" : "不查",
+        ])}
+      />
+    </Panel>
+  );
+}
+
+export function CausePanel({ view }: { view: OuterView }): ReactNode {
+  const picked = problemsOf(view).filter((p) => p.investigate === true);
+  const found = picked.filter((p) => p.cause !== null).length;
+  return (
+    <Panel name="查原因" title={`${picked.length} 個問題，查出 ${found} 個原因`} lead="查不出原因的不拿來問你，下次多看幾輪再查。">
+      <Table
+        cols="three"
+        head={["問題", "為什麼會", "結果"]}
+        items={picked.map((p) => [
+          p.title ?? NONE,
+          p.cause ?? NONE,
+          p.cause === null ? <em className={styles.badge} data-tone="unsure">還在查</em> : "查到了",
+        ])}
+      />
+    </Panel>
+  );
+}
+
+// 「怎麼看」沒有資料，照層級寫固定一句（design 問題 8）。
+const LEVELS: Record<NonNullable<OuterProblem["level"]>, { label: string; how: string }> = {
+  factory: { label: "工廠層級", how: "改這座工廠自己的檔案就好" },
+  scaffold: { label: "腳手架層級", how: "每座工廠都一樣，這裡不提建議" },
+  unsure: { label: "不確定", how: "還看不出別的工廠會不會遇到" },
+};
+
+export function LevelPanel({ view }: { view: OuterView }): ReactNode {
+  const caused = problemsOf(view).filter((p) => p.cause !== null);
+  return (
+    <Panel name="分層級" title="換一座工廠，也會遇到嗎？" lead="照查到的原因分，不照錯誤的樣子分。">
+      <Table
+        cols="three"
+        head={["原因", "怎麼看", "層級"]}
+        items={caused.map((p) => [
+          p.cause,
+          p.level === null ? NONE : LEVELS[p.level].how,
+          p.level === null ? (
+            NONE
+          ) : (
+            <em className={styles.badge} data-tone={p.level}>
+              {LEVELS[p.level].label}
+            </em>
+          ),
+        ])}
+      />
+    </Panel>
+  );
+}
+
+const NEXT: Partial<Record<OuterView["phase"], string>> = {
+  deciding: "待決定",
+  applying: "進行中",
+  merging: "進行中",
+  different: "等你看",
+  done: "已完成",
+  failed: "停住了",
+  closed: "收掉了",
+};
+
+// 挑出來要查、卻沒變成建議的問題，照原因分組。
+function skipped(view: OuterView): [string, string[]][] {
+  const suggested = new Set(view.suggestions.map((s) => s.problem));
+  const groups = new Map<string, string[]>();
+  problemsOf(view).forEach((p, i) => {
+    if (p.investigate !== true || suggested.has(i)) return;
+    const why = p.cause === null ? "原因還在查" : p.level === "scaffold" ? "腳手架層級" : "這次沒有提建議";
+    groups.set(why, [...(groups.get(why) ?? []), p.title ?? NONE]);
+  });
+  return [...groups];
+}
+
+export function TaskPanel({ view, repo }: { view: OuterView; repo: string }): ReactNode {
+  const { suggestions, issue } = view;
+  const opened = suggestions.length > 0 && issue !== null;
+  const content = suggestions.map((s) => `${s.title ?? NONE}${s.unsure_scaffold ? "（不確定）" : ""}`).join("、");
+  return (
+    <Panel name="開任務" title={opened ? "開了 1 筆任務" : "沒有開任務"} lead="這座工廠的合成一筆任務，最多兩個建議。">
+      <Table
+        cols="three"
+        head={["任務", "內容", "接下來"]}
+        items={[
+          ...(opened
+            ? [[<External href={`https://github.com/${repo}/issues/${issue}`}>#{issue} 這座工廠</External>, `${suggestions.length} 個建議：${content}`, NEXT[view.phase] ?? NONE]]
+            : []),
+          ...skipped(view).map(([why, titles]) => ["沒開任務", titles.join("；"), why]),
+        ]}
+      />
+    </Panel>
+  );
+}
+
+// 「都不改」之後每一條都是不改，連原本核准的也是。
+const declined = (view: OuterView, s: OuterSuggestion): boolean => view.stage === "dropped" || s.decision === "declined";
+
+const WHERE: Partial<Record<OuterView["phase"], string>> = {
+  applying: "改檔案中",
+  different: "等你看",
+  merging: "只改了核准的檔案，等合併",
+  done: "已生效",
+};
+
+const STEPS = ["照建議改好檔案", "比對：只動了核准的那個檔案", "合併", "記進外迴圈紀錄", "關任務"];
+const STEPS_DONE: Partial<Record<OuterView["phase"], number>> = { applying: 0, different: 1, merging: 2, done: STEPS.length };
+
+function PullLink({ view, repo }: { view: OuterView; repo: string }): ReactNode {
+  const pull = view.apply?.pull ?? null;
+  return pull === null ? null : <External href={`https://github.com/${repo}/pull/${pull}`}>看改動 ›</External>;
+}
+
+export function ApplyPanel({ view, repo }: { view: OuterView; repo: string }): ReactNode {
+  // 全部不改的那一次沒有東西可以合併，不畫五步。
+  const steps = !(view.phase === "done" && (view.apply === null || view.stage === "dropped"));
+  const done = STEPS_DONE[view.phase] ?? 0;
+  return (
+    <Panel
+      name="進行"
+      title={view.phase === "done" ? "照你核准的改好了" : "正在照你核准的改"}
+      lead="只改了核准的檔案就自動合併，不會比對內容。改了別的檔案，會停下來等你。"
+    >
+      <Table
+        cols="three"
+        head={["建議", "改了什麼", "到哪了"]}
+        items={view.suggestions.map((s, i) => {
+          const no = declined(view, s);
+          return [
+            `建議 ${i + 1}　${s.title ?? NONE}`,
+            no ? (
+              "你選不改"
+            ) : (
+              <>
+                {s.files.join("、") || NONE} 改成：「{s.after ?? NONE}」
+                <span className={styles.block}>
+                  <PullLink view={view} repo={repo} />
+                </span>
+              </>
+            ),
+            no ? "不動" : (WHERE[view.phase] ?? NONE),
+          ];
+        })}
+      />
+      {steps ? (
+        <List className={styles.steps} listStyleType="none" center spacing={0}>
+          {STEPS.map((label, i) => (
+            <List.Item
+              key={label}
+              icon={<Icon of={i < done ? Done : StepTodo} size={14} />}
+              data-step={i < done ? "done" : "todo"}
+              aria-label={`${label}：${i < done ? "做完了" : "還沒"}`}
+            >
+              {label}
+            </List.Item>
+          ))}
+        </List>
+      ) : null}
+    </Panel>
+  );
+}
+
+export function DonePanel({ view, repo }: { view: OuterView; repo: string }): ReactNode {
+  return (
+    <section className={styles.card} data-panel="done">
+      <div role="table" className={styles.rows}>
+        {view.suggestions.map((s, i) => (
+          <div key={i} role="row" className={styles.row}>
+            <span role="cell" className={styles.dim}>
+              建議 {i + 1}
+            </span>
+            <span role="cell" className={`${styles.dim} ${styles.where}`}>
+              <ProductStations names={(s.problem === null ? null : problemsOf(view)[s.problem]?.station) ?? null} />
+            </span>
+            <span role="cell">{s.title ?? NONE}</span>
+            <span role="cell" className={styles.dim}>
+              {declined(view, s) ? "你選不改" : s.decision === "approved" ? "已生效" : NONE}
+            </span>
+          </div>
+        ))}
+      </div>
+      {view.stage === "dropped" ? null : (
+        <p className={styles.after}>
+          <PullLink view={view} repo={repo} />
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Note({ name, title, children }: { name: string; title?: string; children: ReactNode }): ReactNode {
+  return (
+    <section className={`${styles.card} ${styles.empty}`} data-panel={name}>
+      {title === undefined ? null : <b className={styles.emptyTitle}>{title}</b>}
+      <p className={styles.dim}>{children}</p>
+    </section>
+  );
+}
+
+export function WaitingPanel({ view, repo, waited }: { view: OuterView; repo: string; waited: string | null }): ReactNode {
+  return (
+    <Note name="waiting" {...(waited === null ? {} : { title: `已經等 ${waited}` })}>
+      派工手上有別的工人時，要等它做完。
+      {view.issue === null ? null : (
+        <span className={styles.block}>
+          <External href={`https://github.com/${repo}/issues/${view.issue}`}>在 GitHub 看任務 #{view.issue}</External>
+        </span>
+      )}
+    </Note>
+  );
+}
+
+export function RunningPanel(): ReactNode {
+  return <Note name="running">查出原因，才分得出是這座工廠的，還是每座都有。好了會出現在待決定，你可以離開這一頁。</Note>;
+}
+
+export function NothingPanel({ view }: { view: OuterView }): ReactNode {
+  const span = Date.parse(view.started?.slice(0, 10) ?? "") - Date.parse(view.since ?? "");
+  const days = Number.isNaN(span) ? NONE : String(Math.round(span / 86_400_000));
+  // 派工可能自己再跑一次，所以日期只能寫「大約」。
+  return (
+    <Note name="nothing" title={`讀了 ${days} 天的紀錄，沒有值得改的`}>
+      下次大約 {day(view.next_due)}。
+    </Note>
+  );
+}
+
+// 停在失敗只寫站與原因：站在標題上。沒有按鈕（design 問題 5）。
+export function FailedPanel({ view }: { view: OuterView }): ReactNode {
+  return <Note name="failed">{view.reason ?? "沒有寫原因"}</Note>;
+}
+
+export function ClosedPanel({ view }: { view: OuterView }): ReactNode {
+  return <Note name="closed">任務 #{view.issue ?? NONE} 被關掉了，這一次沒有做完。</Note>;
+}

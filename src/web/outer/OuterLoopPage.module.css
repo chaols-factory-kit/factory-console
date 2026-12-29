@@ -1,0 +1,278 @@
+/* 工廠外迴圈頁。尺寸照 docs/design/factory-outer-loop/mock.html。顏色只用主題變數。 */
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+/* 手機外殼把連結撐成 44px 高：麵包屑各段要置中，純文字那一段才不會貼在上緣。 */
+.page nav ol {
+  align-items: center;
+}
+.title {
+  margin: 2px 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.sub {
+  margin: 0 0 14px;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.dim {
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.link {
+  color: var(--mantine-color-anchor);
+}
+.block {
+  display: block;
+}
+/* 配圖示的站名跟旁邊的字對齊：不寫的話它拿圖示的底當基線，字會浮高。 */
+.page :global(.station-name) {
+  vertical-align: bottom;
+}
+
+/* 六站 */
+.stations {
+  display: flex;
+  max-width: 680px;
+  margin: 10px 0 8px;
+}
+.station {
+  position: relative;
+  z-index: 0;
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+/* 兩站之間的線。走完的那一段是綠的。 */
+.station + .station::before {
+  position: absolute;
+  z-index: -1;
+  top: 17px;
+  right: calc(50% + 17px);
+  width: calc(100% - 34px);
+  height: 2px;
+  background: var(--mantine-color-default-border);
+  content: "";
+}
+.station[data-mark="done"] + .station::before {
+  background: var(--mantine-color-green-6);
+}
+/* 按鈕是 Mantine 的 UnstyledButton，多一層選擇器才蓋得過它的預設。
+   排法要寫明：手機外殼的 .m-shell button 會把按鈕排成一橫排，圈與字就疊在一起。 */
+.station .stationButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+.station .stationButton:disabled {
+  cursor: default;
+}
+.station .stationButton[aria-pressed="true"] {
+  background: var(--mantine-color-violet-light);
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+.station .stationButton[data-state="now"] {
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+.dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 2px;
+  border: 2px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 400;
+}
+.stationButton[data-state="done"] .dot {
+  border-color: var(--mantine-color-green-6);
+  background: var(--mantine-color-green-6);
+  color: var(--mantine-color-white);
+}
+.stationButton[data-state="now"] .dot {
+  border-color: var(--mantine-color-blue-6);
+  color: var(--mantine-color-blue-6);
+}
+.stationButton[data-mine] .dot {
+  border-color: var(--mantine-color-violet-6);
+  background: var(--mantine-color-violet-6);
+  color: var(--mantine-color-white);
+}
+.stationName {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+/* 那一站的內容 */
+.card {
+  margin: 0 0 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+}
+.heading {
+  margin: 6px 0 8px;
+  font-size: 20px;
+  line-height: 1.45;
+}
+.lead {
+  max-width: 44em;
+  margin: 0 0 14px;
+}
+.empty {
+  padding: 26px 20px;
+}
+.emptyTitle {
+  font-size: 18px;
+}
+.empty p {
+  margin: 4px 0 0;
+}
+.after {
+  margin: 12px 0 0;
+}
+.table [role="row"] {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) minmax(0, 3fr);
+  gap: 6px 18px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.table[data-cols="four"] [role="row"] {
+  grid-template-columns: minmax(0, 6fr) 90px 120px 110px;
+}
+.table .headRow {
+  padding: 4px 0;
+  border-top: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+}
+.badge {
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.badge[data-tone="factory"] {
+  background: var(--mantine-color-green-light);
+  color: var(--mantine-color-green-light-color);
+}
+.badge[data-tone="scaffold"] {
+  background: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+}
+.badge[data-tone="unsure"] {
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+  color: var(--mantine-color-dimmed);
+}
+.steps li[data-step="done"] {
+  color: var(--mantine-color-green-light-color);
+}
+
+/* 改好了的清單與「以前改過的」。欄寬由整份清單決定（列用 subgrid），每一列的標題才對得齊；
+   哪一站那一欄最寬 16em，好幾站就在欄裡換行。 */
+.rows {
+  display: grid;
+  grid-template-columns: 4em fit-content(16em) minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+.history {
+  padding-top: 10px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.history[hidden] {
+  display: none;
+}
+.historyTitle {
+  margin: 18px 0 4px;
+  font-size: 16px;
+}
+.all {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px dashed var(--map-line);
+  border-radius: 6px;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+/* 手機的按鈕與連結要 44px。 */
+:global(.m-shell) .all {
+  min-height: 44px;
+}
+
+@media (max-width: 700px) {
+  .card {
+    padding: 14px;
+  }
+  .station .stationButton {
+    padding: 4px 0;
+    font-size: 12px;
+  }
+  .stationName {
+    flex-direction: column;
+    gap: 0;
+  }
+  /* 表改直排：欄名那一排收掉，每一格前面自己寫欄名。 */
+  .table [role="row"],
+  .table[data-cols="four"] [role="row"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .table .headRow {
+    display: none;
+  }
+  .table [role="cell"]:first-child {
+    font-weight: 600;
+  }
+  .table [role="cell"] + [role="cell"]::before {
+    margin-right: 1em;
+    color: var(--mantine-color-dimmed);
+    font-size: 13px;
+    content: attr(data-head);
+  }
+  .rows {
+    grid-template-columns: 3.4em minmax(0, 1fr) auto;
+  }
+  /* 原稿：手機不寫哪一站。 */
+  .row .where {
+    display: none;
+  }
+}

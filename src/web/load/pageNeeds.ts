@@ -31,6 +31,8 @@ export function neededKeys(route: Route): LoadKey[] {
     case "m-page-opens":
     case "factory-log":
     case "m-factory-log":
+    case "outer-loop":
+    case "m-outer-loop":
       return [];
     case "update-log":
     case "update-log-item":

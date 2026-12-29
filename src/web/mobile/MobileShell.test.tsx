@@ -102,6 +102,7 @@ describe("底部分頁列", () => {
     [{ page: "m-new-task" }, "更多"],
     [{ page: "m-dispatch" }, "更多"],
     [{ page: "m-page-opens" }, "更多"],
+    [{ page: "m-outer-loop" }, "更多"],
   ];
   for (const [route, tab] of cases) {
     it(`${route.page} → aria-current 在「${tab}」，只有一格`, async () => {

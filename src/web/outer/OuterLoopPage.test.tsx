@@ -1,0 +1,582 @@
+// @vitest-environment jsdom
+// 「工廠外迴圈」頁。specs/outer-loop-page 子任務 2。
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LedgerEntry } from "../../shared/factory-log.ts";
+import type { Console, LoadEvent } from "../../shared/model.ts";
+import { buildOuterView, type OuterStation, type OuterView } from "../../shared/outer-loop.ts";
+import { App } from "../App.tsx";
+import { Providers } from "../Providers.tsx";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { TestShell } from "../testing.tsx";
+import { OuterLoopPage } from "./OuterLoopPage.tsx";
+
+let width = 1280;
+let visibility: DocumentVisibilityState = "visible";
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+  window.matchMedia = ((query: string) => {
+    const m = /^\(max-width:\s*([\d.]+)px\)$/.exec(query);
+    return {
+      get matches() {
+        return m ? width <= Number(m[1]) : false;
+      },
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    };
+  }) as typeof window.matchMedia;
+});
+
+beforeEach(() => {
+  width = 1280;
+  visibility = "visible";
+  Object.defineProperty(window, "innerWidth", { configurable: true, get: () => width });
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
+  window.history.replaceState(null, "", "/");
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+});
+
+afterEach(() => {
+  cleanupTestRoots();
+  document.body.innerHTML = "";
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+const NOW = "2026-12-04T12:00:00Z";
+const STATIONS: OuterStation[] = ["找問題", "查原因", "分層級", "開任務", "決定", "進行"];
+
+// 畫面資料直接讀預覽的初始資料，跟伺服器同一個函式組。
+function seedView(kind: string): OuterView {
+  const dir = join(import.meta.dirname, "..", "..", "..", "seed", "outer", kind);
+  const read = (name: string): unknown => JSON.parse(readFileSync(join(dir, name), "utf8"));
+  const names = readdirSync(dir);
+  const states = names.filter((n) => /^\d+\.json$/.test(n)).map((n) => ({ issue: Number(n.slice(0, -5)), raw: read(n) }));
+  // 任務關了的那幾種（done、nothing、failed、closed）在預覽裡是關著的任務。
+  const task = read("task.json") as { number: number; labels: string[]; created_at: string; state?: string };
+  const built = buildOuterView({ open: ["done", "nothing", "failed", "closed"].includes(kind) ? [] : [task], states });
+  if (!built.ok) throw new Error(built.reason);
+  const { view } = built;
+  const pull = kind === "merging" || kind === "done" ? 9961 : null;
+  return { ...view, apply: view.apply && { ...view.apply, pull } };
+}
+
+const change = (n: number, stations: string | null = "驗證站"): LedgerEntry => ({
+  kind: "change",
+  id: `change-${n}`,
+  date: `2026-12-2${n}`,
+  title: `以前的改動${n}`,
+  stations,
+  why: null,
+  what: null,
+  quote: null,
+  files: null,
+  links: [],
+});
+const upgrade: LedgerEntry = { kind: "upgrade", id: "upgrade-1", date: "2026-12-27", stations: "規格站、派工", items: ["一", "二"] };
+
+const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+
+interface Stub {
+  calls: string[];
+  outer: () => Response;
+  log: () => Response;
+}
+
+function stub(view: OuterView | null, entries: LedgerEntry[] = [change(1)]): Stub {
+  const s: Stub = {
+    calls: [],
+    outer: () => json(view === null ? { ok: false, reason: "壞掉了" } : { ok: true, view }),
+    log: () => json({ ok: true, entries }),
+  };
+  vi.stubGlobal("fetch", async (input: unknown) => {
+    const path = String(input).split("?")[0]!;
+    s.calls.push(path);
+    if (path === "/api/outer-loop") return s.outer();
+    if (path === "/api/factory-log") return s.log();
+    return new Response("找不到", { status: 404 });
+  });
+  return s;
+}
+
+async function mount(node: ReactNode): Promise<HTMLElement> {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  await act(async () => {
+    root.render(<TestShell forceColorScheme="light">{node}</TestShell>);
+  });
+  await act(async () => {});
+  return host;
+}
+
+async function open(view: OuterView | null, entries?: LedgerEntry[], mobile = false): Promise<HTMLElement> {
+  stub(view, entries);
+  return mount(<OuterLoopPage repo="o/r" now={NOW} mobile={mobile} />);
+}
+
+const title = (host: HTMLElement): string => host.querySelector("h1")?.textContent ?? "";
+const station = (host: HTMLElement, name: OuterStation): HTMLButtonElement =>
+  [...host.querySelectorAll<HTMLButtonElement>("[data-station]")].find((b) => b.dataset.station === name)!;
+const clickable = (host: HTMLElement): OuterStation[] => STATIONS.filter((n) => !station(host, n).disabled);
+const states = (host: HTMLElement): (string | undefined)[] => STATIONS.map((n) => station(host, n).dataset.state);
+const click = (el: HTMLElement) => act(async () => el.click());
+const panel = (host: HTMLElement): HTMLElement | null => host.querySelector<HTMLElement>("[data-panel]");
+const panelName = (host: HTMLElement): string | undefined => panel(host)?.dataset.panel;
+const history = (host: HTMLElement): HTMLElement | null => {
+  const el = host.querySelector<HTMLElement>("[data-outer-history]");
+  return el === null || el.hidden ? null : el;
+};
+// 表的每一列，一格一個字串。第一列是欄名。
+const rows = (host: HTMLElement): string[][] =>
+  [...panel(host)!.querySelectorAll('[role="row"]')].map((r) => [...r.querySelectorAll('[role="columnheader"], [role="cell"]')].map((c) => c.textContent ?? ""));
+
+describe("標題與六站", () => {
+  const TABLE: [string, string, OuterStation[], string[]][] = [
+    ["waiting", "已經送出，等派工", [], ["todo", "todo", "todo", "todo", "todo", "todo"]],
+    ["running", "正在找問題、查原因、分層級", ["找問題", "查原因", "分層級"], ["now", "now", "now", "todo", "todo", "todo"]],
+    ["decide", "還有 2 個建議等你決定", STATIONS.slice(0, 5), ["done", "done", "done", "done", "now", "todo"]],
+    ["applying", "都決定完了，工人正在改", STATIONS, ["done", "done", "done", "done", "done", "now"]],
+    ["merging", "都決定完了，工人正在改", STATIONS, ["done", "done", "done", "done", "done", "now"]],
+    ["different", "工人改的跟建議不一樣，等你看", STATIONS, ["done", "done", "done", "done", "done", "now"]],
+    ["done", "這次改好了", STATIONS, ["done", "done", "done", "done", "done", "done"]],
+    ["nothing", "這次沒有要改的", STATIONS.slice(0, 4), ["done", "done", "done", "now", "todo", "todo"]],
+    ["failed", "停在「進行」", STATIONS, ["done", "done", "done", "done", "done", "now"]],
+    ["closed", "這一次收掉了", STATIONS.slice(0, 5), ["done", "done", "done", "done", "now", "todo"]],
+  ];
+
+  it.each(TABLE)("%s：標題「%s」", async (kind, heading, reached, marks) => {
+    const host = await open(seedView(kind));
+    expect(title(host)).toBe(heading);
+    expect(clickable(host)).toEqual(reached);
+    expect(states(host)).toEqual(marks);
+  });
+
+  it("還沒跑過：六站都不能點", async () => {
+    const built = buildOuterView({ open: [], states: [] });
+    if (!built.ok) throw new Error();
+    const host = await open(built.view);
+    expect(title(host)).toBe("還沒跑過");
+    expect(clickable(host)).toEqual([]);
+    expect(panel(host)).toBeNull();
+  });
+
+  it("建議都決定完、派工還沒往下走：寫「都決定完了，工人正在改」", async () => {
+    const view = seedView("decide");
+    const host = await open({ ...view, count: 0 });
+    expect(title(host)).toBe("都決定完了，工人正在改");
+  });
+
+  it("六站依序，每一站圖示加站名，不寫是誰做的", async () => {
+    const host = await open(seedView("decide"));
+    const all = [...host.querySelectorAll<HTMLElement>("[data-station]")];
+    expect(all.map((b) => b.dataset.station)).toEqual(STATIONS);
+    for (const b of all) expect(b.querySelector("svg")).not.toBeNull();
+    expect(host.textContent).not.toContain("外迴圈工人");
+  });
+
+  it("打開停在現在這一站，走過的站點得回去", async () => {
+    const host = await open(seedView("decide"));
+    expect(station(host, "決定").getAttribute("aria-pressed")).toBe("true");
+    await click(station(host, "找問題"));
+    expect(panelName(host)).toBe("找問題");
+    expect(station(host, "找問題").getAttribute("aria-pressed")).toBe("true");
+    expect(station(host, "決定").getAttribute("aria-pressed")).toBe("false");
+    // 看前四站時，底下不放「以前改過的」。
+    expect(history(host)).toBeNull();
+    await click(station(host, "決定"));
+    expect(history(host)).not.toBeNull();
+  });
+
+  it("電腦版的路徑由外殼畫；手機版頁面自己畫「產線 / 工廠外迴圈」", async () => {
+    const host = await open(seedView("decide"), undefined, true);
+    const crumbs = host.querySelector('nav[aria-label="麵包屑"]')!;
+    expect(crumbs.textContent).toBe("產線工廠外迴圈");
+    expect(crumbs.querySelector("a")!.getAttribute("href")).toBe("#/m/line");
+  });
+});
+
+describe("還沒接手、還在跑", () => {
+  it("waiting：已經等多久、要等手上的工人做完、任務的 GitHub 連結", async () => {
+    const host = await open(seedView("waiting"));
+    expect(panel(host)!.textContent).toContain("已經等 20 分鐘");
+    expect(panel(host)!.textContent).toContain("派工手上有別的工人時，要等它做完");
+    expect(panel(host)!.querySelector("a")!.getAttribute("href")).toBe("https://github.com/o/r/issues/9960");
+  });
+
+  it("running：幾點開始、已經多久、可以離開這一頁；點哪一站都是同一張卡", async () => {
+    const host = await open(seedView("running"));
+    const d = new Date("2026-12-04T11:42:00Z");
+    const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    expect(host.textContent).toContain(`${hhmm} 開始，已經 18 分鐘`);
+    expect(panel(host)!.textContent).toContain("你可以離開這一頁");
+    await click(station(host, "分層級"));
+    expect(panelName(host)).toBe("running");
+    expect(history(host)).not.toBeNull();
+  });
+});
+
+describe("各站內容", () => {
+  it("找問題：幾個、挑幾個、讀了哪些，四欄", async () => {
+    const host = await open(seedView("decide"));
+    await click(station(host, "找問題"));
+    const p = panel(host)!;
+    expect(p.querySelector("h2")!.textContent).toBe("找到 3 個問題，挑 2 個往下查");
+    expect(p.textContent).toContain("11-27 之後的執行紀錄");
+    expect(rows(host)).toEqual([
+      ["問題", "哪一站", "遇到幾次", "要不要查"],
+      ["驗證站等預覽起來逾時", "驗證站", "5 次", "查"],
+      ["實作站跑整套測試太久", "實作站", "3 輪", "查"],
+      ["審查站讀了整份大檔", "審查站", "2 輪", "不查"],
+    ]);
+    // 「哪一站」用 StationName：圖示加站名。
+    expect(p.querySelector(".station-name svg")).not.toBeNull();
+    // 來源是後面的子任務：現在不寫「點開一列看來源」。
+    expect(p.textContent).not.toContain("點開");
+  });
+
+  it("查原因：幾個問題查出幾個原因，三欄，查不出寫「還在查」", async () => {
+    const view = seedView("applying");
+    const host = await open(view);
+    await click(station(host, "查原因"));
+    expect(panel(host)!.querySelector("h2")!.textContent).toBe("5 個問題，查出 2 個原因");
+    const table = rows(host);
+    expect(table[0]).toEqual(["問題", "為什麼會", "結果"]);
+    expect(table).toHaveLength(6);
+    expect(table[1]).toEqual(["驗證站等預覽起來逾時", "合約的 ready_wait_seconds 比首頁實際要的短", "查到了"]);
+    expect(table[3]).toEqual(["分辨站重讀同一份規格", "—", "還在查"]);
+  });
+
+  it("分層級：原因、怎麼看、層級，三種層級顏色分得開", async () => {
+    const host = await open(seedView("decide"));
+    await click(station(host, "分層級"));
+    expect(panel(host)!.querySelector("h2")!.textContent).toBe("換一座工廠，也會遇到嗎？");
+    expect(rows(host)).toEqual([
+      ["原因", "怎麼看", "層級"],
+      ["合約的 ready_wait_seconds 比首頁實際要的短", "改這座工廠自己的檔案就好", "工廠層級"],
+      ["工廠的慣例沒有寫只跑相關的測試", "還看不出別的工廠會不會遇到", "不確定"],
+    ]);
+    expect([...panel(host)!.querySelectorAll<HTMLElement>("[data-tone]")].map((e) => e.dataset.tone)).toEqual(["factory", "unsure"]);
+  });
+
+  it("分層級：腳手架層級的那一種", async () => {
+    const view = seedView("decide");
+    const problems = view.find!.problems.map((p, i) => (i === 2 ? { ...p, cause: "共用的寫法" } : p));
+    const host = await open({ ...view, find: { ...view.find!, problems } });
+    await click(station(host, "分層級"));
+    expect(rows(host)[3]).toEqual(["共用的寫法", "每座工廠都一樣，這裡不提建議", "腳手架層級"]);
+    expect(panel(host)!.textContent).not.toContain("回報");
+  });
+
+  it("開任務：任務、內容、接下來；沒開任務的問題另一列寫原因", async () => {
+    const host = await open(seedView("applying"));
+    await click(station(host, "開任務"));
+    expect(panel(host)!.querySelector("h2")!.textContent).toBe("開了 1 筆任務");
+    const table = rows(host);
+    expect(table[0]).toEqual(["任務", "內容", "接下來"]);
+    expect(table[1]).toEqual(["#9960 這座工廠", "2 個建議：把等畫面的秒數調到 90、寫明開 PR 之前只跑相關的測試（不確定）", "進行中"]);
+    // 只列挑出來要查、卻沒變成建議的。
+    expect(table.slice(2)).toEqual([["沒開任務", "分辨站重讀同一份規格；規格站寫錯檔名；審查站讀了整份大檔", "原因還在查"]]);
+    const link = panel(host)!.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("https://github.com/o/r/issues/9960");
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
+
+  it("開任務：腳手架層級與沒有提建議的各自一列", async () => {
+    const view = seedView("decide");
+    const problems = view.find!.problems.map((p) => ({ ...p, investigate: true, cause: "某個原因" }));
+    const host = await open({ ...view, find: { ...view.find!, problems: [...problems, { ...problems[0]!, title: "另一件" }] } });
+    await click(station(host, "開任務"));
+    expect(rows(host).slice(2)).toEqual([
+      ["沒開任務", "審查站讀了整份大檔", "腳手架層級"],
+      ["沒開任務", "另一件", "這次沒有提建議"],
+    ]);
+  });
+
+  it("決定：卡片是後面的子任務，這一站底下只有以前改過的", async () => {
+    const host = await open(seedView("decide"));
+    expect(panel(host)).toBeNull();
+    expect(history(host)).not.toBeNull();
+  });
+
+  it("進行：建議、改了什麼、到哪了，不改的寫「不動」，表上面寫不比對內容", async () => {
+    // 合併中的初始資料只有一個建議；不改的那一個從進行中的那一份借。
+    const merging = seedView("merging");
+    const host = await open({ ...merging, suggestions: [...merging.suggestions, seedView("applying").suggestions[1]!] });
+    expect(panelName(host)).toBe("進行");
+    const p = panel(host)!;
+    expect(p.textContent).toContain("只改了核准的檔案就自動合併，不會比對內容。改了別的檔案，會停下來等你。");
+    const table = rows(host);
+    expect(table[0]).toEqual(["建議", "改了什麼", "到哪了"]);
+    expect(table[1]![0]).toBe("建議 1　把等畫面的秒數調到 90");
+    expect(table[1]![1]).toContain(".factory/contract.json 改成：「等首頁最多 90 秒」");
+    expect(table[1]![2]).toBe("只改了核准的檔案，等合併");
+    expect(table[2]).toEqual(["建議 2　寫明開 PR 之前只跑相關的測試", "你選不改", "不動"]);
+    expect(p.textContent).not.toContain("跟建議一樣");
+  });
+
+  const done = (host: HTMLElement): boolean[] => [...panel(host)!.querySelectorAll<HTMLElement>("[data-step]")].map((e) => e.dataset.step === "done");
+
+  it.each([
+    ["applying", 0],
+    ["different", 1],
+    ["merging", 2],
+  ])("進行：%s 時五步做完 %i 步", async (kind, count) => {
+    const host = await open(seedView(kind));
+    const marks = done(host);
+    expect(marks).toHaveLength(5);
+    expect(marks.filter(Boolean)).toHaveLength(count);
+    expect(panel(host)!.textContent).toContain("記進外迴圈紀錄");
+  });
+
+  it("進行：改好了五步全做完", async () => {
+    const host = await open(seedView("done"));
+    await click(station(host, "進行"));
+    expect(done(host)).toEqual([true, true, true, true, true]);
+  });
+
+  it("合併中與改好了都有「看改動」，打開那個 PR", async () => {
+    for (const kind of ["merging", "done"]) {
+      const host = await open(seedView(kind));
+      const link = [...panel(host)!.querySelectorAll("a")].find((a) => a.textContent === "看改動 ›")!;
+      expect(link.getAttribute("href"), kind).toBe("https://github.com/o/r/pull/9961");
+      expect(link.getAttribute("target")).toBe("_blank");
+      cleanupTestRoots();
+      document.body.innerHTML = "";
+    }
+  });
+});
+
+describe("結束的畫面", () => {
+  it("沒有建議：讀了幾天、下次大約什麼時候，停在開任務", async () => {
+    const host = await open(seedView("nothing"));
+    expect(panelName(host)).toBe("nothing");
+    expect(panel(host)!.textContent).toContain("讀了 7 天的紀錄，沒有值得改的");
+    expect(panel(host)!.textContent).toContain("下次大約 12-11");
+    expect(host.textContent).toContain("找完了，沒有建議，所以不開任務");
+    expect(history(host)).not.toBeNull();
+  });
+
+  it("改好了：幾點關任務、逐條寫已生效或你選不改，不畫五步", async () => {
+    const view = seedView("done");
+    const host = await open(view);
+    expect(host.textContent).toContain("關任務");
+    expect(panelName(host)).toBe("done");
+    expect(rows(host)).toEqual([
+      ["建議 1", "驗證站", "把等畫面的秒數調到 90", "已生效"],
+      ["建議 2", "實作站", "寫明開 PR 之前只跑相關的測試", "你選不改"],
+    ]);
+    expect(panel(host)!.querySelector("[data-step]")).toBeNull();
+    // 再點一次同一站回到總結。
+    await click(station(host, "進行"));
+    expect(panelName(host)).toBe("進行");
+    await click(station(host, "進行"));
+    expect(panelName(host)).toBe("done");
+  });
+
+  it("全部不改：每一條寫「你選不改」，進行那一站也不畫五步", async () => {
+    const view = seedView("done");
+    const host = await open({ ...view, stage: "dropped", apply: null, suggestions: view.suggestions.map((s) => ({ ...s, decision: "declined" })) });
+    expect(rows(host).map((r) => r[3])).toEqual(["你選不改", "你選不改"]);
+    await click(station(host, "進行"));
+    expect(panel(host)!.querySelector("[data-step]")).toBeNull();
+  });
+
+  it("改的不一樣之後選都不改：核准過的也寫「你選不改」，不畫五步", async () => {
+    const view = seedView("done");
+    const host = await open({ ...view, stage: "dropped" });
+    expect(rows(host).map((r) => r[3])).toEqual(["你選不改", "你選不改"]);
+    await click(station(host, "進行"));
+    expect(panel(host)!.querySelector("[data-step]")).toBeNull();
+    expect(rows(host)[1]!.slice(1)).toEqual(["你選不改", "不動"]);
+  });
+
+  it("停在失敗：只寫站與原因，沒有按鈕", async () => {
+    const host = await open(seedView("failed"));
+    expect(panelName(host)).toBe("failed");
+    expect(panel(host)!.textContent).toContain("PR 合併不了：CI 紅了");
+    expect(panel(host)!.querySelector("button")).toBeNull();
+  });
+
+  it("手動關掉：寫被關掉，不寫改好了", async () => {
+    const host = await open(seedView("closed"));
+    expect(panelName(host)).toBe("closed");
+    expect(panel(host)!.textContent).toContain("#9960 被關掉了");
+    expect(host.textContent).not.toContain("改好了");
+  });
+});
+
+describe("讀不到", () => {
+  it("寫原因，不畫成沒有建議或還沒跑過", async () => {
+    const host = await open(null);
+    expect(host.querySelector('[role="alert"]')!.textContent).toBe("讀不到外迴圈：壞掉了");
+    expect(host.textContent).not.toContain("沒有要改的");
+    expect(host.textContent).not.toContain("還沒跑過");
+    expect(host.querySelector("[data-station]")).toBeNull();
+  });
+
+  it("HTTP 錯誤也寫原因", async () => {
+    const s = stub(null);
+    s.outer = () => new Response("x", { status: 500 });
+    const host = await mount(<OuterLoopPage repo="o/r" now={NOW} />);
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("HTTP 500");
+  });
+});
+
+describe("讀取的次數", () => {
+  async function run(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  it("進頁讀一次，之後每 10 秒一次；開 60 秒最多 7 次", async () => {
+    vi.useFakeTimers();
+    const s = stub(seedView("decide"));
+    await mount(<OuterLoopPage repo="o/r" now={NOW} />);
+    const outer = () => s.calls.filter((c) => c === "/api/outer-loop").length;
+    expect(outer()).toBe(1);
+    await run(10_000);
+    expect(outer()).toBe(2);
+    await run(50_000);
+    expect(outer()).toBe(7);
+    // 帳本只讀一次。
+    expect(s.calls.filter((c) => c === "/api/factory-log")).toHaveLength(1);
+  });
+
+  it("分頁藏起來就停，回來立刻讀", async () => {
+    vi.useFakeTimers();
+    visibility = "hidden";
+    const s = stub(seedView("decide"));
+    await mount(<OuterLoopPage repo="o/r" now={NOW} />);
+    const outer = () => s.calls.filter((c) => c === "/api/outer-loop").length;
+    await run(60_000);
+    expect(outer()).toBe(0);
+    visibility = "visible";
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(outer()).toBe(1);
+    visibility = "hidden";
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await run(60_000);
+    expect(outer()).toBe(1);
+  });
+
+  it("後面一次讀失敗：寫原因，畫面留著上一次的", async () => {
+    vi.useFakeTimers();
+    const s = stub(seedView("decide"));
+    const host = await mount(<OuterLoopPage repo="o/r" now={NOW} />);
+    s.outer = () => new Response("x", { status: 500 });
+    await run(10_000);
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("HTTP 500");
+    expect(title(host)).toBe("還有 2 個建議等你決定");
+  });
+});
+
+describe("以前改過的", () => {
+  const entries = [change(8, "驗證站"), upgrade, change(6, "實作站"), change(5, null), change(4)];
+
+  it.each(["decide", "applying", "running", "nothing", "different", "done"])("%s 的最下面都有", async (kind) => {
+    const host = await open(seedView(kind), entries);
+    expect(history(host)!.querySelector("h2")!.textContent).toBe("以前改過的");
+    // 在那一站的內容後面。
+    const p = panel(host);
+    if (p !== null) expect(p.compareDocumentPosition(history(host)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("還沒跑過也有", async () => {
+    const built = buildOuterView({ open: [], states: [] });
+    if (!built.ok) throw new Error();
+    expect(history(await open(built.view, entries))).not.toBeNull();
+  });
+
+  it("最多 4 條：日期、哪一站、改了什麼、已生效；升級寫「腳手架更新 N 項」", async () => {
+    const host = await open(seedView("decide"), entries);
+    const items = [...history(host)!.querySelectorAll('[role="listitem"]')];
+    expect(items.map((i) => [...i.children].map((c) => c.textContent))).toEqual([
+      ["12-28", "驗證站", "以前的改動8", "已生效"],
+      ["12-27", "規格站、派工", "腳手架更新 2 項", "已生效"],
+      ["12-26", "實作站", "以前的改動6", "已生效"],
+      ["12-25", "", "以前的改動5", "已生效"],
+    ]);
+    expect(items[0]!.querySelector(".station-name svg")).not.toBeNull();
+  });
+
+  it("「看全部外迴圈紀錄」到那一頁", async () => {
+    const link = (host: HTMLElement) => [...history(host)!.querySelectorAll("a")].find((a) => a.textContent === "看全部外迴圈紀錄 ›")!;
+    expect(link(await open(seedView("decide"), entries)).getAttribute("href")).toBe("#/outer-loop-log");
+    cleanupTestRoots();
+    document.body.innerHTML = "";
+    expect(link(await open(seedView("decide"), entries, true)).getAttribute("href")).toBe("#/m/outer-loop-log");
+  });
+
+  it("一條都沒有：不壞，寫「還沒有紀錄」", async () => {
+    const host = await open(seedView("decide"), []);
+    expect(history(host)!.textContent).toContain("還沒有紀錄");
+  });
+
+  it("帳本讀不到：寫原因", async () => {
+    const s = stub(seedView("decide"));
+    s.log = () => json({ ok: false, reason: "沒有檔案" });
+    const host = await mount(<OuterLoopPage repo="o/r" now={NOW} />);
+    expect(history(host)!.textContent).toContain("讀不到以前改過的：沒有檔案");
+  });
+});
+
+describe("掛在 App 上", () => {
+  const info: Console = { repo: "o/r", has_credential: false, source: "seed", now: NOW, started_at: NOW };
+  const loadEvents: LoadEvent[] = [
+    { type: "ready", info, tasks: [] },
+    { type: "done", key: "specs", total: null },
+    { type: "done", key: "traces", total: null },
+    { type: "relations", body: { status: "ok", relations: {} } },
+  ];
+
+  it.each([
+    ["電腦", 1280, "#/outer-loop"],
+    ["手機", 390, "#/m/outer-loop"],
+  ])("%s：直接貼網址開得到，路徑是「產線 / 工廠外迴圈」", async (_name, w, hash) => {
+    width = w;
+    window.history.replaceState(null, "", `/${hash}`);
+    const s = stub(seedView("decide"));
+    const outer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      if (String(input).startsWith("/api/load")) return new Response(loadEvents.map((e) => `${JSON.stringify(e)}\n`).join(""));
+      return outer(input as string, init);
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <Providers forceColorScheme="light">
+          <App />
+        </Providers>,
+      );
+    });
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      // 電腦版外殼另有自己的 h1。
+      expect([...host.querySelectorAll("h1")].map((h) => h.textContent)).toContain("還有 2 個建議等你決定");
+    });
+    expect(host.querySelector('nav[aria-label="麵包屑"]')!.textContent).toBe("產線工廠外迴圈");
+    expect(s.calls).toContain("/api/outer-loop");
+  });
+});
