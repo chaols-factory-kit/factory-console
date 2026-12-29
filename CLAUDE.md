@@ -121,7 +121,7 @@ python3 .factory/dispatch.py run --only <任務編號>
 
 ### 廠主要改停在哪幾關
 
-人要介入的是五格：需求與畫面、技術設計、拆任務、看風險說明、看證據後合併。七個模式各停哪幾格見 `.factory/gates.json`，這座工廠選了什麼在 `.factory/factory.json` 的 `dispatch.gates`。單一任務貼模式的標籤蓋過它，子任務沿用。需求那一格還可以設成 `stop-if-ui`：規格畫了方案才停，沒有就自動。
+人要介入的是五格：需求與畫面、技術設計、拆任務、看風險說明、看證據後合併。四個模式各停哪幾格見 `.factory/gates.json`，這座工廠選了什麼在 `.factory/factory.json` 的 `dispatch.gates`。單一任務貼模式的標籤蓋過它，子任務沿用。需求那一格還可以設成 `stop-if-ui`：規格畫了方案才停，沒有就自動。
 
 **改鬆之前先跟廠主說嚴重性，不要直接改。** 只說他要放掉的那幾格：
 
