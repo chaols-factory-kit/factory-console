@@ -1,6 +1,8 @@
 import { Button } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import type { RunAt } from "../../shared/run-position.ts";
+import { PositionView } from "../task/position/PositionView.tsx";
 import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
@@ -48,6 +50,8 @@ export interface MobileTaskProps {
   onRetry: () => void;
   // 網址是歷史頁。
   history?: boolean;
+  // 網址帶位置：整頁換成定位畫面。
+  at?: RunAt;
   // 直接開網址、單筆還沒讀完（或失敗、找不到）：整頁換成這一份。其餘時候不給。
   direct?: { phase: "loading" | "failed" | "not-found"; load: LoadState | null; reason: string | null; retry: () => void };
 }
@@ -208,7 +212,7 @@ function TaskBody({
   );
 }
 
-export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, specs, now, onRetry, direct, history = false }: MobileTaskProps): ReactNode {
+export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, specs, now, onRetry, direct, history = false, at }: MobileTaskProps): ReactNode {
   if (direct !== undefined) {
     if (direct.phase === "not-found") return <Notice><p>找不到 #{number ?? raw}</p></Notice>;
     if (direct.phase === "failed") {
@@ -248,7 +252,19 @@ export function MobileTask({ tasks, number, raw, failure, relations, relation, r
       <div className="m-banners">
         <RelationsBar />
       </div>
-      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} specs={specs} now={now} history={history} />
+      {at === undefined ? (
+        <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} specs={specs} now={now} history={history} />
+      ) : (
+        // 定位畫面不經過 TaskBody：不讀完整版、不讀歷史，也沒有步驟列。
+        <div className="m-task">
+          <a className="m-back" href={`#/m/task/${task.number}`}>
+            ‹ 回任務頁
+          </a>
+          <ArticlePullSource pulls={task.pulls}>
+            <PositionView number={task.number} at={at} />
+          </ArticlePullSource>
+        </div>
+      )}
     </>
   );
 }

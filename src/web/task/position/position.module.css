@@ -1,0 +1,190 @@
+/* 定位畫面（specs/drawer-run-position）。原稿：docs/design/factory-outer-loop/。顏色一律用主題變數。 */
+.view {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+}
+
+.note,
+.count {
+  margin: 0;
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
+}
+
+.note {
+  color: inherit;
+  font-weight: 600;
+}
+
+.title {
+  margin: 8px 0 0;
+  font-size: 16px;
+}
+
+/* 指到的東西。捲過去時上面留一點空；手機頂端那一條是 48px。 */
+.framed {
+  position: relative;
+  outline: 3px solid var(--mantine-color-violet-filled);
+  outline-offset: -1px;
+  border-radius: 6px;
+  scroll-margin: 16px 0;
+}
+
+@media (max-width: 639.98px) {
+  .framed {
+    scroll-margin-top: 64px;
+  }
+}
+
+/* 一句話框住的那一段。 */
+.said {
+  padding: 8px 12px;
+}
+
+/* 框的內距就是留白，裡面頭尾的段落與清單不再另外留。 */
+.said > div > :first-child {
+  margin-top: 0;
+}
+
+.said > div > :last-child {
+  margin-bottom: 0;
+}
+
+.row {
+  min-width: 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.row[data-status="failed"] {
+  background: var(--run-failed-bg);
+}
+
+.row[data-status="blocked"] {
+  background: var(--mantine-color-blue-light);
+}
+
+/* 兩個類別：才贏得過手機外殼的 .m-shell button（橫排、置中）。 */
+.row .line {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr) auto auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.time,
+.duration {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  min-width: 0;
+  font-weight: 700;
+}
+
+.mark {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.row[data-status="failed"] .mark {
+  color: var(--mantine-color-red-text);
+}
+
+.row[data-status="blocked"] .mark {
+  color: var(--mantine-color-blue-text);
+}
+
+.duration {
+  text-align: right;
+}
+
+.duration[data-warn] {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.row[data-status="failed"] .duration[data-warn] {
+  color: var(--warn-on-danger);
+}
+
+/* 指令或目標：最多三行，超過就截斷，點開那一列看全文。 */
+.target {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.row .line[aria-expanded="true"] .target {
+  display: block;
+  -webkit-line-clamp: none;
+}
+
+.body {
+  padding: 0 10px 8px;
+}
+
+.full,
+.error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--mantine-color-red-text);
+}
+
+.fold {
+  align-self: flex-start;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+
+.label,
+.sub {
+  display: block;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+.value {
+  display: block;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
