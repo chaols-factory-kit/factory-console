@@ -28,9 +28,9 @@
   - _Requirements: 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 2.3, 2.4, 3.7, 5.6_
   - _Boundary: 那一條畫在哪_
 
-- [ ] 3. 重新派工已送出
+- [x] 3. 重新派工已送出
   - _Depends: 1_
-- [ ] 3.1 從 `fac-gate-rerun` 標籤判斷已送出
+- [x] 3.1 從 `fac-gate-rerun` 標籤判斷已送出
   - 新增 `src/shared/rerun-queued.ts` 的 `applyRerunQueued`，成立條件照 design 第 6 節 B
   - `src/shared/model.ts` 多 `GateSettings.rerun_label` 與 `Task.rerun_queued`
   - `src/server/settings/gates.ts` 讀 `rerun_label`。沒有就是空字串，整份設定照樣讀得懂。標籤名稱不寫死
