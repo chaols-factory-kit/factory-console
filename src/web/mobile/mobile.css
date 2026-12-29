@@ -1483,6 +1483,12 @@ button.m-status-card {
   margin-top: 4px;
 }
 
+/* 有輔機的「機器」表：下面一條線，跟「共用」分開。 */
+.m-usage-machines {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mantine-color-gray-4);
+}
+
 /* 手機新任務頁：欄位與按鈕至少 44px，長字折行，不撐出橫向捲軸。 */
 .m-new-task {
   display: flex;

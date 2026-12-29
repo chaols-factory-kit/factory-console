@@ -138,6 +138,8 @@ export function loadUrl(search: string): string {
   // seed-decision 只放行 last、only-wont-do（specs/next-decision/design.md F）。與 server 的 SEED_DECISION_MODES 同一組。
   const decision = params.get("seed-decision");
   if (decision === "last" || decision === "only-wont-do") parts.push(`seed-decision=${decision}`);
+  // seed-credential 只放行 ok（specs/multi-machine 3.2）。
+  if (params.get("seed-credential") === "ok") parts.push("seed-credential=ok");
   // seed-load-slow、seed-queue-slow 只放行整數，上限由 server 收。
   for (const name of ["seed-load-slow", "seed-queue-slow"]) {
     const ms = params.get(name);
