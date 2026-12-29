@@ -302,6 +302,7 @@ describe("takeSnapshot", () => {
       cells: { normal: "auto" },
       preset: "a",
       parallel: 2,
+      helpers: [{ label: "輔機", slots: 4 }],
       legacy: false,
       saveable: true,
       always_stop: ["x"],
@@ -322,7 +323,7 @@ describe("takeSnapshot", () => {
       expect(v.parallel).toBe(2);
       expect(v.reviewed_label).toBe("fac-gate-reviewed");
       expect(Object.keys(v).sort()).toEqual(
-        ["status", "error", "gates", "presets", "cells", "preset", "parallel", "legacy", "saveable", "always_stop", "reviewed_label"].sort(),
+        ["status", "error", "gates", "presets", "cells", "preset", "parallel", "helpers", "legacy", "saveable", "always_stop", "reviewed_label"].sort(),
       );
     });
 

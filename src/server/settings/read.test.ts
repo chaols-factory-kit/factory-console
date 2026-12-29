@@ -195,6 +195,18 @@ describe("GET /api/settings", () => {
     expect(unknown.status).toBe("unreadable");
   });
 
+  it("seed 的兩種登記了輔機的 factory.json：一台輔機，位子 4 與 0，回應沒有機器名稱", async () => {
+    const app = make("seed", createSeedSource(SEED));
+    for (const [variant, slots] of [["helpers", 4], ["helpers-parked", 0]] as const) {
+      const raw = await (await get(app, `/api/settings?seed-factory=${variant}`)).text();
+      const body = JSON.parse(raw) as GateSettings;
+      expect(body.status).toBe("ok");
+      expect(body.parallel).toBe(4);
+      expect(body.helpers).toEqual([{ label: "輔機", slots }]);
+      expect(raw).not.toContain("zz-");
+    }
+  });
+
   it("github 模式不看 ?seed-factory=", async () => {
     let seenVariant: string | undefined = "unset";
     const reader = {

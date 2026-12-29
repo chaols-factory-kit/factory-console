@@ -1,7 +1,9 @@
 // 解讀 gates.json 與 factory.json，算出現在實際的設定。
 // 五格的名字與模式只從 gates.json 讀。這個檔案不寫死任何一格或任何一個模式的 id。
 import { REQUIREMENTS_GATE } from "../../shared/effective.ts";
+import { machineLabel } from "../../shared/machines.ts";
 import type { GateCell, GateSettings, GateValue } from "../../shared/model.ts";
+import { registered } from "../local/machines.ts";
 
 export type FileResult = { ok: true; content: string; sha: string } | { ok: false; error: string };
 
@@ -27,6 +29,15 @@ function parseJson(content: string): unknown {
     return JSON.parse(content) as unknown;
   } catch (e) {
     throw new Error(`不是合法的 JSON：${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+// factory.json 專用：解析器的訊息會帶原文片段，裡面可能有輔機的名稱與帳號，不往外送。
+function parseFactory(content: string): unknown {
+  try {
+    return JSON.parse(content) as unknown;
+  } catch {
+    throw new Error("不是合法的 JSON");
   }
 }
 
@@ -77,6 +88,7 @@ function unreadable(error: string, gates?: GatesFile): GateSettings {
     cells: {},
     preset: "unreadable",
     parallel: null,
+    helpers: [],
     legacy: null,
     factory_sha: "",
     always_stop: gates?.always_stop ?? [],
@@ -102,7 +114,7 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
   if (!factoryFile.ok) problems.push(`讀不到 factory.json：${factoryFile.error}`);
   else {
     try {
-      const doc = parseJson(factoryFile.content);
+      const doc = parseFactory(factoryFile.content);
       if (!isObject(doc)) throw new Error("不是物件");
       if (doc.dispatch !== undefined) {
         if (!isObject(doc.dispatch)) throw new Error("dispatch 不是物件");
@@ -141,6 +153,7 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
     preset = gates.presets.find((p) => ids.every((id) => p.gates[id] === cells[id]))?.id ?? "custom";
   }
   const parallel = dispatch.parallel;
+  const helpers = registered(dispatch);
 
   return {
     status: "ok",
@@ -149,6 +162,7 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
     cells,
     preset,
     parallel: typeof parallel === "number" && Number.isInteger(parallel) && parallel >= 1 ? parallel : null,
+    helpers: helpers.map((h, i) => ({ label: machineLabel(i, helpers.length), slots: h.slots })),
     legacy,
     factory_sha: factoryFile.sha,
     always_stop: gates.always_stop,

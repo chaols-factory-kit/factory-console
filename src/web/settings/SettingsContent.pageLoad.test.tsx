@@ -34,6 +34,7 @@ const SETTINGS: GateSettings = {
   cells: stopAll,
   preset: "engineer",
   parallel: 3,
+  helpers: [],
   legacy: null,
   factory_sha: "sha1",
   always_stop: [],

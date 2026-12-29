@@ -107,9 +107,9 @@
   - _Boundary: 頭像選單與頭像的點_
   - 驗證站證據：「展示版」情境打開頭像選單，CPU、記憶體寫「不提供」
 
-- [ ] 4. 每一台的工人數
+- [x] 4. 每一台的工人數
   - _Depends: 1_
-- [ ] 4.1 讀寫輔機的位子數
+- [x] 4.1 讀寫輔機的位子數
   - `src/shared/model.ts` 的 `GateSettings` 多 `helpers`。`src/server/settings/gates.ts` 從 `factory.json` 算它
   - `src/server/routes/actions.ts` 的 `/api/settings` 收 `machine: { index, slots }` 與 `sha`
   - `src/server/events/factoryJson.ts`、`writer.ts`：照 `design.md` Boundary 4 的「寫入的界線」驗值，在原文上做文字替換。路徑與分支照舊寫死
@@ -117,7 +117,7 @@
   - 可觀察完成狀態：測試裡只動指定那一台的 `slots`，`name`、`ssh` 與排版原文不變；`slots` 不是 1 到 32 的整數、`index` 沒有那一台、`sha` 對不上都不寫；回應裡沒有機器名稱；沒有輔機或 `dispatch.machines` 寫錯時 `helpers` 是 `[]`
   - _Requirements: 6.2, 6.3, 9.2, 9.3_
   - _Boundary: 每一台的工人數_
-- [ ] 4.2 設定頁一台一格
+- [x] 4.2 設定頁一台一格
   - `src/web/settings/SettingsContent.tsx`：有輔機時是「主機的工人數」加每一台「<label>的工人數」，各自一份草稿、各自一組儲存與還原
   - 位子是 0 的那一格顯示 0，旁邊灰字「不派工」，打開時不畫錯誤
   - 新增 `seed/factory/factory-helpers.json`、`seed/factory/factory-helpers-parked.json`

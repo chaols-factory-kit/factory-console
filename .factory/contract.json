@@ -188,7 +188,9 @@
       {"name": "機器：輔機讀取中", "tasks": [121, 122, 812, 9702], "how": "seed 模式，開 /?seed-tasks=121,122,812,9702&seed-machines=loading#/。輔機還沒問到第一次，沒有工人", "from": "specs/multi-machine/"},
       {"name": "機器：狀況檔讀不到", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=unreadable#/。輔機狀況的檔案是壞的", "from": "specs/multi-machine/"},
       {"name": "機器：狀況過舊", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=stale#/。狀況超過 5 分鐘沒更新", "from": "specs/multi-machine/"},
-      {"name": "機器：輔機位子 0", "tasks": [121, 122, 812, 9702], "how": "seed 模式，開 /?seed-tasks=121,122,812,9702&seed-machines=parked#/。輔機連得到，位子是 0，沒有工人", "from": "specs/multi-machine/"}
+      {"name": "機器：輔機位子 0", "tasks": [121, 122, 812, 9702], "how": "seed 模式，開 /?seed-tasks=121,122,812,9702&seed-machines=parked#/。輔機連得到，位子是 0，沒有工人", "from": "specs/multi-machine/"},
+      {"name": "設定：登記了輔機", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers，打開設定。主機與輔機各一格，都是 4。檔在 seed/factory/factory-helpers.json", "from": "specs/multi-machine/"},
+      {"name": "設定：輔機位子 0", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers-parked，打開設定。輔機那一格是 0，寫「不派工」。檔在 seed/factory/factory-helpers-parked.json", "from": "specs/multi-machine/"}
     ]
   },
   "seed": {
