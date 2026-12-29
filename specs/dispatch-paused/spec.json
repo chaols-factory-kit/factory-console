@@ -3,22 +3,22 @@
   "issue": 3300,
   "language": "zh-TW",
   "created_at": "2026-12-29T16:10:03Z",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
       "approved": true
     },
     "design": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true
     },
     "tasks": {
       "generated": false,
       "approved": false
     }
   },
-  "updated_at": "2026-12-29T16:28:59Z",
+  "updated_at": "2026-12-29T16:38:08Z",
   "preapproved": {
     "setting": "這一筆的fac-gate-general。派工替廠主過的：design、tasks、review",
     "at": "2026-12-29T16:28:59Z"
