@@ -11,7 +11,8 @@ import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
 import { CHECKING_ROW, QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { StateIcon } from "../state/StateIcon.tsx";
-import type { Card, CellKey } from "./cells.ts";
+import type { Card, CellKey, MachinePart } from "./cells.ts";
+import styles from "./StatusCard.module.css";
 import { CAROUSEL_SPAN, useCarousel } from "./useCarousel.ts";
 
 // 一張卡：上段（標籤、數字、圖示）、分隔線、下段（一次兩筆）。
@@ -95,8 +96,32 @@ function ItemRow({ item, animate }: { item: Card["items"][number]; animate: bool
   );
 }
 
-// 筆數下方的補充一行，只寫數字。待決定卡有自己的 handling 那一行，不在這裡。
-// 整行不畫：進行中讀取失敗。
+// 有輔機時的那一行：「比平常久 N」之後一台一段，用「・」分開。分隔點跟在前一段後面，紅字不含它。
+function machineLine(slow: ReactNode, machines: MachinePart[]): ReactNode {
+  const parts = [
+    ...(slow === null ? [] : [{ key: "slow", body: slow, bad: false }]),
+    ...machines.map((m) => ({ key: m.key, body: m.text, bad: m.bad })),
+  ];
+  return (
+    <div className={`status-extra ${styles.line}`} data-extra="">
+      {parts.map((p, i) => (
+        <span key={p.key} className={`num-tabular ${styles.part}`}>
+          {p.bad ? (
+            <span className={styles.lost} data-lost="">
+              {p.body}
+            </span>
+          ) : (
+            p.body
+          )}
+          {i < parts.length - 1 ? "・" : null}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// 筆數下方的補充一行，只寫數字與每一台的情況。待決定卡有自己的 handling 那一行，不在這裡。
+// 整行不畫：沒有輔機而進行中讀取失敗。
 function extra(card: Card): ReactNode {
   const num = (n: number, attr: string): ReactNode => (
     <span className="num-tabular" {...{ [attr]: "" }}>
@@ -111,13 +136,17 @@ function extra(card: Card): ReactNode {
           重大 {num(card.severity.major, "data-major")}・重要 {num(card.severity.important, "data-important")}
         </div>
       );
-    case "running":
-      if (card.failed || card.slow === undefined || card.slow === null) return null;
+    case "running": {
+      const slow =
+        card.failed || card.slow === undefined || card.slow === null ? null : <>比平常久 {num(card.slow, "data-slow")}</>;
+      if (card.machines !== undefined) return machineLine(slow, card.machines);
+      if (slow === null) return null;
       return (
         <div className="status-extra" data-extra="">
-          比平常久 {num(card.slow, "data-slow")}
+          {slow}
         </div>
       );
+    }
     case "queued":
       if (card.blockedPending) {
         return (
@@ -192,7 +221,7 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
       }}
     >
       <div className="status-top">
-        <div>
+        <div className={card.machines === undefined ? undefined : styles.text}>
           <div className="status-head">
             <Text fz="xs" fw={500} c="dimmed">
               {card.label}

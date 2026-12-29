@@ -26,6 +26,11 @@ function letters(index: number): string {
   return `${head}${String.fromCharCode(65 + (index % 26))}`;
 }
 
+// 稱呼後面接字。稱呼以英文字母結尾時空一格：「輔機連不上」「輔機 B 連不上」。
+export function machineText(label: string, word: string): string {
+  return /[A-Z]$/.test(label) ? `${label} ${word}` : `${label}${word}`;
+}
+
 // 一台輔機回「輔機」；兩台以上回「輔機 A」「輔機 B」。index 從 0 起。
 export function machineLabel(index: number, total: number): string {
   return total <= 1 ? "輔機" : `輔機 ${letters(index)}`;

@@ -50,9 +50,9 @@
   - _Requirements: 9.4, 9.5_
   - _Boundary: 機器資料_
 
-- [ ] 2. 進行中卡片
+- [x] 2. 進行中卡片
   - _Depends: 1_
-- [ ] 2.1 電腦版大卡
+- [x] 2.1 電腦版大卡
   - `src/web/standing/cells.ts` 的 `computeCards` 多收 `MachinesResponse | null`。`StatusRow.tsx` 從 context 拿了傳進去
   - 有輔機時照 `design.md` Boundary 2 的表算筆數、清單、比平常久、上限與每一台那一段
   - `StatusCard.tsx` 與新增的 `StatusCard.module.css`：每一段不斷行，段與段之間可以換行；文字欄可以縮，不蓋到右上角圖示；連不上的那一段是紅字
@@ -65,12 +65,13 @@
   - 驗證站證據：「機器：輔機位子 0」的卡片，看得出是不派工、不是壞掉
   - 驗證站證據：不帶 `seed-machines` 的首頁，卡片跟現在一樣
   - 驗證站證據：「進行中」的說明鈕打開，看得到上限那一句
-- [ ] 2.2 手機小卡與產線圖任務卡
+- [x] 2.2 手機小卡與產線圖任務卡
   - `src/web/mobile/MobileStatusCards.tsx`：小卡照現在只寫筆數，用同一個 `computeCards`。連不上的一台一行紅字「<label>連不上」
   - `src/web/map/MapCard.tsx`：任務在連不上那一台時，照「合併中」那一行的做法多一行紅字「輔機連不上」，兩台以上輔機寫 `label`。卡留在原來的框、還是進行中的圖示
   - 可觀察完成狀態：元件測試裡 `lost` 的小卡寫 4 與一行紅字；`three-lost` 的紅字點名「輔機 B」；`lost` 時輔機那幾筆的任務卡有紅字，主機的沒有；沒有輔機時小卡與任務卡跟現在一樣
   - _Requirements: 1.1, 2.6, 8.2, 8.3, 8.6_
   - _Boundary: 進行中卡片_
+  - _偏離原計畫：`design.md` 的檔案清單沒列抽屜的卡 → 現有的 `cardParity.test.tsx` 要求抽屜的卡講的事不少於產線圖的卡，所以紅字做進 `cardFacts.ts`，`StationDrawer.tsx` 的卡也寫同一行_
   - 驗證站證據：390 寬手機首頁，「機器：輔機連不上」與「機器：三台、輔機 B 連不上」，頁面不會左右捲
   - 驗證站證據：「機器：輔機連不上」的產線圖，輔機那幾筆的卡還在、帶紅字
 

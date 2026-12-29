@@ -3,12 +3,14 @@ import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 import { useHeld } from "../actions/sentDecision.ts";
+import { useMachinesContext } from "../machines/MachinesContext.tsx";
 import type { PollStamp } from "../poll/stamps.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { computeCards, type CellKey } from "../standing/cells.ts";
 import { useStationRuns } from "../standing/useStationRuns.ts";
+import styles from "./MobileStatusCards.module.css";
 
 interface MobileStatusCardsProps {
   tasks: Task[];
@@ -24,12 +26,15 @@ export function MobileStatusCards({ tasks, now, pollAt = null, relations = { pha
   const handling = useHandlingCtx(tasks);
   // 已送出的決定不算進待決定卡，跟電腦版同一個判法。
   const held = useHeld(tasks);
-  const cards = computeCards(tasks, now, runs, relations, handling, held);
+  const machines = useMachinesContext();
+  const cards = computeCards(tasks, now, runs, relations, handling, held, machines);
   const [open, setOpen] = useState<CellKey | null>(null);
   const opened = cards.find((c) => c.key === open) ?? null;
+  // 有卡多一行紅字時同一列會被拉高：四張的字都靠上，標題才對得齊。
+  const lostRow = cards.some((c) => c.machines?.some((m) => m.bad));
   return (
     <>
-      <section className="m-status-cards" aria-label="現況">
+      <section className="m-status-cards" aria-label="現況" data-lost-row={lostRow ? "" : undefined}>
         {cards.map((c) => (
           <UnstyledButton
             key={c.key}
@@ -47,6 +52,14 @@ export function MobileStatusCards({ tasks, now, pollAt = null, relations = { pha
                 {c.count}
               </span>
             )}
+            {/* 小卡只寫筆數；輔機連不上的一台一行。 */}
+            {c.machines
+              ?.filter((m) => m.bad)
+              .map((m) => (
+                <span key={m.key} className={styles.lost} data-lost="">
+                  {m.text}
+                </span>
+              ))}
           </UnstyledButton>
         ))}
       </section>
