@@ -179,9 +179,66 @@ describe("commitFactoryJson", () => {
   });
 });
 
+const HELPERS = JSON.stringify(
+  {
+    dispatch: {
+      parallel: 4,
+      machines: [
+        { name: "zz-host-alpha", ssh: "zz-ssh-alpha", slots: 4 },
+        { name: "zz-host-beta", ssh: "zz-ssh-beta", slots: 0 },
+      ],
+    },
+  },
+  null,
+  2,
+);
+
+describe("commitFactoryJson：輔機的位子數", () => {
+  it("只改指定那一台的 slots，commit 訊息不帶機器名稱，不讀 gates.json", async () => {
+    const t = make({ file: HELPERS, noGates: true });
+    const r = await commitFactoryJson(t.ctx, { machine: { index: 1, slots: 2 }, sha: SHA });
+    expect(r).toEqual({ ok: true, url: "https://example.test/c" });
+    const w = t.writes()[0]!;
+    expect(w.params.path).toBe(".factory/factory.json");
+    expect(w.params.message).toBe("chore(factory): 控制台更新 dispatch.machines 的 slots");
+    expect(Buffer.from(w.params.content as string, "base64").toString("utf8")).toBe(HELPERS.replace('"slots": 0', '"slots": 2'));
+    expect(JSON.stringify(r)).not.toContain("zz-");
+  });
+
+  it.each([
+    ["slots 0", { index: 0, slots: 0 }],
+    ["slots 33", { index: 0, slots: 33 }],
+    ["slots 小數", { index: 0, slots: 2.5 }],
+    ["slots 不是數字", { index: 0, slots: "3" as unknown as number }],
+    ["index 不是整數", { index: 0.5, slots: 3 }],
+    ["index 不是數字", { index: "0" as unknown as number, slots: 3 }],
+    ["不是物件", null as unknown as { index: number; slots: number }],
+  ])("%s：不送，也不打 GitHub", async (_n, machine) => {
+    const t = make({ file: HELPERS });
+    const r = await commitFactoryJson(t.ctx, { machine, sha: SHA });
+    expect(r.ok).toBe(false);
+    expect(t.calls).toHaveLength(0);
+  });
+
+  it("index 沒有那一台：不寫，回應沒有機器名稱", async () => {
+    const t = make({ file: HELPERS });
+    const r = await commitFactoryJson(t.ctx, { machine: { index: 2, slots: 3 }, sha: SHA });
+    expect(r.ok).toBe(false);
+    expect(t.writes()).toHaveLength(0);
+    expect(JSON.stringify(r)).not.toContain("zz-");
+  });
+
+  it("sha 對不上：回別人先改了，不寫", async () => {
+    const t = make({ file: HELPERS, sha: "sha-changed" });
+    const r = await commitFactoryJson(t.ctx, { machine: { index: 0, slots: 3 }, sha: SHA });
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("別人先改了") });
+    expect(t.writes()).toHaveLength(0);
+  });
+});
+
 describe("POST /api/settings", () => {
-  function app(hasCredential: boolean) {
-    const t = make();
+  function app(hasCredential: boolean, file?: string) {
+    const t = make(file === undefined ? {} : { file });
     const a = createApp({
       port: 4871,
       repo: "o/r",
@@ -244,6 +301,22 @@ describe("POST /api/settings", () => {
   it("兩個都有：收", async () => {
     const x = app(true);
     expect((await x.post(ok)).ok).toBe(true);
+  });
+
+  it("只有 machine + sha：收，只送得到 index 與 slots", async () => {
+    const x = app(true, HELPERS);
+    const r = await x.post({ machine: { index: 0, slots: 6, name: "zz-other" }, sha: SHA });
+    expect(r.ok).toBe(true);
+    const sent = Buffer.from(x.t.writes()[0]!.params.content as string, "base64").toString("utf8");
+    expect(sent).toBe(HELPERS.replace('"slots": 4', '"slots": 6'));
+  });
+
+  it("machine 的欄位不是數字：不送", async () => {
+    for (const machine of [3, [], { index: 0 }, { slots: 3 }, { index: "0", slots: 3 }]) {
+      const x = app(true, HELPERS);
+      expect((await x.post({ machine, sha: SHA })).ok).toBe(false);
+      expect(x.t.calls).toHaveLength(0);
+    }
   });
 
   it("兩個都沒有：回缺少五格或工人數，不碰 GitHub", async () => {
