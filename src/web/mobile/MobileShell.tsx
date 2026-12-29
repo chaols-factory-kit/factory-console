@@ -40,6 +40,7 @@ export function tabOf(route: Route, closedTask = false): Tab | null {
       return "done";
     case "m-specs":
     case "m-spec-view":
+    case "m-factory-log":
       return "specs";
     case "m-learn":
     case "m-more":

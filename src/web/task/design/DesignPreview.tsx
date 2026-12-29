@@ -1,5 +1,5 @@
 import { UnstyledButton } from "@mantine/core";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { designKind, isDesignPath, parseDesignPaths } from "../../../shared/design-paths.ts";
 import type { DesignDirEntry, DesignDirResponse, DesignOriginResponse } from "../../../shared/model.ts";
 import { ArticleMedia, ArticleMediaScope } from "../../article-lightbox/ArticleMedia.tsx";
@@ -7,6 +7,7 @@ import { ArticlePullSource } from "../../article-lightbox/pullSource.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Collapsed, Expanded } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
+import { measureStuck, restoreRow, type StuckAnchor } from "./collapseStuck.ts";
 import { useDesignClosed } from "./designClosed.ts";
 import css from "./DesignPreview.module.css";
 
@@ -90,6 +91,15 @@ function Row({
   const [dir, setDir] = useState<DirLoad>({ status: "idle" });
   const [origin, setOrigin] = useState<Origin>({ status: "idle" });
   const started = useRef(false);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const anchorRef = useRef<StuckAnchor | null>(null);
+
+  // 貼住時收合：內容收掉、畫面還沒更新之前捲回原位。
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    anchorRef.current = null;
+    if (anchor !== null && !open && rowRef.current !== null) restoreRow(rowRef.current, anchor);
+  }, [open]);
 
   // 資料夾：只讀這一層。內層資料夾自己的列展開時才讀。
   const readDir = useCallback(async (): Promise<void> => {
@@ -146,8 +156,9 @@ function Row({
     );
   }
 
-  const onToggle = (): void => {
+  const onToggle = (e: MouseEvent<HTMLButtonElement>): void => {
     const next = !open;
+    anchorRef.current = !next && rowRef.current !== null ? measureStuck(rowRef.current, e.currentTarget) : null;
     setOpen(next);
     if (!auto) return;
     if (next) closed.delete(path);
@@ -181,6 +192,7 @@ function Row({
 
   return (
     <div
+      ref={rowRef}
       data-design-row
       data-depth={depth}
       className={depth > 0 ? `${css.row} ${css.nested}` : css.row}
@@ -202,8 +214,7 @@ function Row({
         <div className={css.head}>{line}</div>
       )}
       {expandable && open ? (
-        <div data-design-body className={css.body}>
-          {kind === "folder" ? (
+        <div data-design-body className={css.body}>          {kind === "folder" ? (
             dir.status === "ok" ? (
               <div className={css.children}>
                 {dir.entries.map((e) => (
@@ -262,7 +273,7 @@ function HtmlBody({ path, origin }: { path: string; origin: Origin }): ReactNode
   // 方案 port 的 /design/ 會自己補 docs/design/，所以這裡只帶它後面那段。
   const rest = path.startsWith(DESIGN_ROOT) ? path.slice(DESIGN_ROOT.length) : path;
   return (
-    <>
+    <div className={css.paper}>
       <iframe key={attempt} className={css.frame} title={path} sandbox="allow-scripts" src={`${origin.origin}/design/${rest}`} />
       <p className={css.dim}>
         在隔離的框裡跑，碰不到控制台本身。框裡寫讀取失敗的話：{" "}
@@ -270,7 +281,7 @@ function HtmlBody({ path, origin }: { path: string; origin: Origin }): ReactNode
           重試
         </UnstyledButton>
       </p>
-    </>
+    </div>
   );
 }
 
@@ -278,21 +289,23 @@ function ImageBody({ path, load, onError, onRetry }: { path: string; load: Load;
   if (load.status === "missing" || load.status === "failed" || load.status === "loading") return <Status load={load} onRetry={onRetry} />;
   const url = fileUrl(path);
   return (
-    <ArticleMediaScope>
-      <ArticleMedia media={{ kind: "picture", url, name: path.split("/").pop() ?? path }}>
-        {(fail) => (
-          <img
-            className={css.image}
-            src={url}
-            alt={path}
-            onError={() => {
-              fail();
-              onError();
-            }}
-          />
-        )}
-      </ArticleMedia>
-    </ArticleMediaScope>
+    <div className={css.paper}>
+      <ArticleMediaScope>
+        <ArticleMedia media={{ kind: "picture", url, name: path.split("/").pop() ?? path }}>
+          {(fail) => (
+            <img
+              className={css.image}
+              src={url}
+              alt={path}
+              onError={() => {
+                fail();
+                onError();
+              }}
+            />
+          )}
+        </ArticleMedia>
+      </ArticleMediaScope>
+    </div>
   );
 }
 
@@ -300,9 +313,11 @@ function MdBody({ load, onRetry }: { load: Load; onRetry: () => void }): ReactNo
   // 設計稿不是任務文字：它的相對路徑指設計稿資料夾，不能拿任務 PR 的證據圖頂替。
   if (load.status === "ok")
     return (
-      <ArticlePullSource pulls={undefined}>
-        <Text>{load.text}</Text>
-      </ArticlePullSource>
+      <div className={css.paper}>
+        <ArticlePullSource pulls={undefined}>
+          <Text>{load.text}</Text>
+        </ArticlePullSource>
+      </div>
     );
   return <Status load={load} onRetry={onRetry} />;
 }

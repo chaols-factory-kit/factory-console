@@ -28,5 +28,6 @@
   ],
   "reviewed_label": "fac-gate-reviewed",
   "reviewed_note": "審查那一格停下來時，廠主看過風險說明就在任務上貼它。",
+  "rerun_label": "fac-gate-rerun",
   "always_stop": ["待補充（fac-needs-info）", "待裁決（fac-needs-decision）", "工人失敗或停下來", "難撤銷 × 大範圍", "規格站寫了 hold 的那一道", "外迴圈"]
 }
