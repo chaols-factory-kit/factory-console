@@ -2,10 +2,12 @@
 
 每一筆都照 `design.md`。畫面照原稿 `docs/design/factory-outer-loop/`，效力是必須遵循。原稿與 `design.md` 不一樣的地方，只有 `design.md` 標「問題 N」的那幾處與需求「故意不照參考做的地方」，照它們做。
 
-- [ ] 1. 讀取與預覽資料
+- [x] 1. 讀取與預覽資料
   - _Depends: none_
   - 驗證：沒有可操作的畫面
-- [ ] 1.1 組出外迴圈的畫面資料
+- [x] 1.1 組出外迴圈的畫面資料
+  - _偏離原計畫：畫面資料多一格 `choice`（改的不一樣時廠主已經貼上的選擇），建議的 `decision` 併進任務上的決定標籤。design 第 6 節只寫「從標籤看得出來」，網頁拿不到標籤就看不出來_
+  - _偏離原計畫：`finding` 時 `station` 是「找問題」、`reached` 是前三站，三站一起標進行中看 `phase`_
   - `src/shared/outer-loop.ts`：型別、組 `OuterView` 的純函式、判「要不要決定」的純函式，含 `count`。
   - `src/server/outer/state.ts`：讀 `.factory/outer/`。讀檔走 `src/server/local/fs-cache.ts`，不然 `check:fs-reads` 會紅。瀏覽器不能指定路徑。
   - `src/server/routes/outer.ts` 的 `GET /api/outer-loop`，掛進 `src/server/app.ts`，目錄由 `src/server/main.ts` 給。
@@ -16,7 +18,7 @@
   - 可觀察完成狀態：測試看得到每一種 `phase`。狀態檔壞掉或任務清單讀不到回 `ok: false` 與原因。目錄不存在回「還沒跑過」。含假憑證的字串出來時已經遮掉。請求預算的測試是任務清單 1 次、PR 0 次、執行紀錄 0 次，超過就紅。
   - _Requirements: 1.5, 3.7, 3.11, 3.13, 3.14, 5.12_
   - _Boundary: 讀取與預覽資料_
-- [ ] 1.2 預覽造得出每一種狀態
+- [x] 1.2 預覽造得出每一種狀態
   - `seed/outer/<種類>/`，種類照 `design.md` 第 6 節的表。
   - `src/server/scoped-app.ts`、`src/server/source/seed-outer.ts`、`src/web/seedTasks.ts`：網址帶 `?seed-outer=<種類>` 才有外迴圈任務。
   - 資料要有極端的量：沒有問題、很多問題、很長的字。`done` 那一種有已合併的 PR。
