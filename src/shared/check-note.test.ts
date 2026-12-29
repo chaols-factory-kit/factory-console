@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { adviceOf, noteLines } from "./check-note.ts";
+import { adviceOf, noteLines, screenName } from "./check-note.ts";
+
+describe("screenName", () => {
+  it("「風險說明」全部換成「程式檢查結果」", () => {
+    expect(screenName("看風險說明。風險說明有五點。")).toBe("看程式檢查結果。程式檢查結果有五點。");
+  });
+
+  it("只寫「風險」的字不換", () => {
+    expect(screenName("審查標出的風險不會有人先看")).toBe("審查標出的風險不會有人先看");
+  });
+});
 
 const TAG = "<!-- fac-station: fac-review -->";
 const TITLE = "## 程式檢查結果 — abc1234";

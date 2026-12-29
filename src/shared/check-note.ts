@@ -1,6 +1,11 @@
 // 審查站的說明（標題 `## 程式檢查結果 — ` 或舊的 `## 風險說明 — `）的內容怎麼取。
 // specs/check-result-rename/design.md 第 6 節 A。server 與前端共用，只放純函式。
 
+// 畫面上的名稱。只用在從共用檔案讀進來的字，不用在任務內文、留言、說明全文。
+export function screenName(text: string): string {
+  return text.replaceAll("風險說明", "程式檢查結果");
+}
+
 // 工廠貼的留言第一行那一行看不到的站名註記（腳手架 #311）。
 export const STATION_NOTE = /^\s*<!--\s*fac-station:\s*(\S+?)\s*-->\s*$/;
 

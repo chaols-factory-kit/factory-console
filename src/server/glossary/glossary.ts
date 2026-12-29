@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { screenName } from "../../shared/check-note.ts";
 import type { GlossaryEntry, GlossaryResponse } from "../../shared/model.ts";
 
 // 固定檔名。路徑只由呼叫端給的根目錄加這兩個名字組成，不收請求帶來的東西。
@@ -9,7 +10,7 @@ const HEADING = /^###\s+(.+?)\s*\(([^()]+)\)\s*$/;
 
 // `### 中文 (english)` 標題：中文與 english 各一個詞，定義是標題下的第一段，不含 `_避免_` 那一行。
 export function parseContext(text: string): GlossaryEntry[] {
-  const lines = text.split(/\r?\n/);
+  const lines = screenName(text).split(/\r?\n/);
   const out: GlossaryEntry[] = [];
   for (let i = 0; i < lines.length; i++) {
     const m = HEADING.exec(lines[i]!);
@@ -37,7 +38,7 @@ const TERM_CELL = /^`fac-[^`]+`(?:\s*[／/]\s*`fac-[^`]+`)*$/;
 // 表格的列：第一格全是反引號包起來的 `fac-` 詞，`／` 隔開的拆成多個；定義是第二格。
 export function parseClaude(text: string): GlossaryEntry[] {
   const out: GlossaryEntry[] = [];
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of screenName(text).split(/\r?\n/)) {
     const t = line.trim();
     if (!t.startsWith("|")) continue;
     const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
