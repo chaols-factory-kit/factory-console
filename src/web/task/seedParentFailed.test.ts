@@ -10,7 +10,7 @@ import { awaitingSubtasks } from "./steps.ts";
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const HOST = "127.0.0.1:4876";
 
-describe("seed 的 #9980：主任務工人失敗", () => {
+describe("seed 的 #9995：主任務工人失敗", () => {
   it("在規格框、拆完、派工沒在跑它，但工人失敗，所以不開「子任務」", async () => {
     const app = createApp({
       port: 4876,
@@ -22,10 +22,10 @@ describe("seed 的 #9980：主任務工人失敗", () => {
       line: createLineContext({ source: "seed", local_path: ROOT }, ROOT),
     });
     const { tasks } = (await (await app.request("/api/tasks", { headers: { Host: HOST } })).json()) as { tasks: Task[] };
-    const parent = tasks.find((t) => t.number === 9980)!;
+    const parent = tasks.find((t) => t.number === 9995)!;
     expect(parent.place).toMatchObject({ box: "規格", state: "queued", awaiting_children: true });
     expect(parent.waiting_note?.code).toBe("worker-failed");
-    expect(tasks.find((t) => t.number === 9981)?.state).toBe("closed");
+    expect(tasks.find((t) => t.number === 9996)?.state).toBe("closed");
     expect(awaitingSubtasks(parent, "parent")).toBe(false);
   });
 });

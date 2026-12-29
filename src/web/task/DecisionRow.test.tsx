@@ -143,6 +143,43 @@ describe("DecisionRow 有 gate", () => {
   });
 });
 
+describe("DecisionRow 的誰與動作", () => {
+  async function mountOne(over: Partial<Decision>): Promise<HTMLAnchorElement> {
+    const d: Decision = { station: "verify", at: "2026-12-20T00:19:00Z", what: "決定", result: "先合併", who: "proxy", action: "合併", ...over };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <Providers>
+          <DecisionRow task={task} decision={d} onJump={() => {}} />
+        </Providers>,
+      );
+    });
+    return host.querySelector<HTMLAnchorElement>("a.decision-row")!;
+  }
+  const who = (a: Element): string => a.querySelector(".decision-row-who")!.textContent!;
+
+  it("代決定寫代你合併、代你決定", async () => {
+    expect(who(await mountOne({}))).toBe("代你合併");
+    document.body.innerHTML = "";
+    expect(who(await mountOne({ station: "review", action: "決定" }))).toBe("代你決定");
+  });
+
+  it("退回寫你決定，不寫合併", async () => {
+    expect(who(await mountOne({ who: "owner", action: "決定" }))).toBe("你決定");
+  });
+
+  it("看不出是誰只寫動作", async () => {
+    expect(who(await mountOne({ who: "unknown" }))).toBe("合併");
+  });
+
+  it("結論空的不畫那一行", async () => {
+    const a = await mountOne({ result: "" });
+    expect(a.querySelector(".decision-row-result")).toBeNull();
+  });
+});
+
 describe("決定列的樣式", () => {
   const css = readFileSync(join(process.cwd(), "src/web/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const bodyOf = (selector: string): string =>

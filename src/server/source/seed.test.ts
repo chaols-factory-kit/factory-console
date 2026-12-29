@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
 import { toPullRequest } from "../line/pull.ts";
-import { deriveDecisions } from "../line/decider.ts";
+import { deriveTaskDecisions } from "../line/derive.ts";
+import { loadDispatchTable } from "../line/table.ts";
 import { computeWaitingItems } from "../line/waiting.ts";
 import { readRelations, toEvidenceIndex } from "../routes/read.ts";
 import { createSeedSource, failSeedQueue } from "./seed.ts";
@@ -653,14 +654,13 @@ describe("mobile-task-info 的預覽資料", () => {
     expect(q.status === "ok" && q.entries.some((e) => e.pull === 9590)).toBe(false);
   });
 
-  it("#2473 新的那一筆決定寫得很長，仍以「派工：autopilot 」開頭", async () => {
+  it("#2473 新的那一筆決定寫得很長，是派工過的", async () => {
     const timeline = await createSeedSource(SEED).getTimeline(2473);
-    const decisions = deriveDecisions(
-      timeline.flatMap((e) => (e.type === "commented" ? [{ body: e.body, at: e.at, actor: e.actor, source: "issue" as const }] : [])),
-    );
+    const decisions = deriveTaskDecisions(timeline, [], loadDispatchTable(join(SEED, "..")));
     expect(decisions).toHaveLength(2);
-    expect(decisions[1]?.result.startsWith("派工：autopilot ")).toBe(true);
-    expect(decisions[1]?.result.length).toBeGreaterThanOrEqual(80);
+    expect(decisions[1]?.what.startsWith("派工：autopilot ")).toBe(true);
+    expect(decisions[1]?.who).toBe("auto");
+    expect(decisions[1]?.result.length).toBeGreaterThanOrEqual(60);
   });
 
   it("contract.json 登記了三條手機任務頁的情境", () => {

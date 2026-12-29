@@ -160,6 +160,28 @@ describe("reviewSteps", () => {
     expect(r.rounds[1]?.steps[0]?.waiting).toBe(false);
   });
 
+  it.each([
+    ["關卡設定是停", { status: "ok", cells: { review: "stop" }, presets: [] } as unknown as GateSettings],
+    ["關卡設定讀不到", null],
+  ])("還停在審查關卡、說明之後有一則決定、%s：照樣等廠主，不畫決定那一步", (_name, settings) => {
+    const decisions = [{ station: "review", at: "2026-12-02T01:23:04Z", what: "", result: "先不往下走", who: "owner" }];
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡", decisions }), [], settings);
+    expect(titles(r, 1)).toEqual(["程式檢查結果"]);
+    const s = r.rounds[1]?.steps[0];
+    expect(s?.waiting).toBe(true);
+    expect(s?.time).toEqual({ at: Date.parse(T2), note: { prefix: "等你", since: Date.parse(T2) } });
+    expect(r.rounds[1]?.time?.running).toBe(true);
+  });
+
+  it("離開審查關卡之後，那一則決定照舊畫決定那一步，沒有按鈕", () => {
+    const decisions = [{ station: "review", at: "2026-12-02T01:23:04Z", what: "", result: "先不往下走", who: "owner" }];
+    const settings = { status: "ok", cells: { review: "stop" }, presets: [] } as unknown as GateSettings;
+    const r = reviewSteps(task({ pulls: [twoRounds()], box: "驗證", decisions }), [], settings);
+    expect(titles(r, 1)).toEqual(["程式檢查結果", "決定"]);
+    expect(r.rounds[1]?.steps[0]?.waiting).toBe(false);
+    expect(r.rounds[1]?.steps[1]?.decision?.result).toBe("先不往下走");
+  });
+
   it("沒有 Decision 紀錄而且關卡不是自動：不出現決定那一步", () => {
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "驗證關卡" }), []);
     expect(titles(r, 1)).toEqual(["程式檢查結果"]);

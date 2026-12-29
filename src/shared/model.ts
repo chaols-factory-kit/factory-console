@@ -29,7 +29,9 @@ export type Box =
   | "規格關卡" | "審查關卡" | "驗證關卡"
   | "分辨" | "規格" | "實作" | "審查" | "驗證" | "上線" | "監控"
   | "待補充" | "待裁決" | "不處理"
-  | "異常";
+  | "異常"
+  // 外迴圈任務停在等廠主的那一格。產線圖沒有它。
+  | "工廠外迴圈";
 
 export type TaskState = "running" | "waiting" | "queued";
 
@@ -543,17 +545,21 @@ export interface PullRound {
 // 決定掛在哪一站。值是任務頁網址的站名片段。
 export type DecisionStation = "triage" | "spec" | "implement" | "review" | "verify" | "ship";
 
-// 誰決定的。看留言內容判，不看帳號；判不出來是 unknown，不猜。
-export type DecisionWho = "auto" | "owner" | "unknown";
+// 誰決定的。看留言內容判，不看帳號；判不出來是 unknown，不猜。proxy 是代你。
+export type DecisionWho = "auto" | "owner" | "proxy" | "unknown";
 
 export interface Decision {
   station: DecisionStation;
   at: string;
   // 當時問什麼，取自該筆留言。
   what: string;
-  // 結果，取自留言。
+  // 結論，取自留言。沒有結論是空字串。
   result: string;
   who: DecisionWho;
+  // 做了什麼。沒有就照站的預設字；舊快取沒有這個欄位。
+  action?: "核准" | "合併" | "決定";
+  // 結論取自「決定：」後面那句。
+  headline?: true;
   // 規格那一筆是哪一道。沒有就不填；舊快取沒有這個欄位。
   gate?: "requirements" | "design" | "tasks";
   // 留言裡「廠主原話：」下的引文。沒有原話就不填；舊快取沒有這個欄位。
@@ -623,6 +629,9 @@ export interface Task {
   nothing_to_see?: true;
   // 誰在哪一站決定了什麼，由舊到新，每站最近 20 筆。精簡版也帶。舊資料沒有這個欄位時當作 []。
   decisions?: Decision[];
+  // 帶 fac-outer 的任務才有。waiting 是現在要廠主做哪一件事（從外迴圈狀態檔算），count 是還沒決定的建議數。
+  // unreadable：它的狀態檔讀不懂，而任務停在等廠主。
+  outer?: { waiting: "decide" | "different" | "blocked" | "unreadable" | null; count: number };
   // 派工停手留言（autopilot 沒有合併這一筆）晚於最近一次狀態標籤才有。沒停手就沒有這個欄位。
   dispatch_stopped?: DispatchStopped;
   // 派工等待檔對得上任務現在的狀態標籤才有。沒有就是沒有理由，照舊。

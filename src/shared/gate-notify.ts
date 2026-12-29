@@ -2,7 +2,7 @@
 import { type Handling, type HandlingCtx, NO_HANDLING_CTX, taskHandling } from "./handling.ts";
 import type { Task } from "./model.ts";
 
-export type GateName = "規格關卡" | "審查關卡" | "驗證關卡" | "待補充" | "待裁決";
+export type GateName = "規格關卡" | "審查關卡" | "驗證關卡" | "待補充" | "待裁決" | "工廠外迴圈";
 
 export interface PendingGate {
   number: number;
@@ -14,6 +14,8 @@ export interface PendingGate {
 
 // 回這筆任務落在哪幾格，順序照 design.md 6.1 的表由上到下。
 function gatesOf(task: Task): GateName[] {
+  // 外迴圈任務只看要不要廠主做事，不看狀態標籤。
+  if (task.outer !== undefined) return task.outer.waiting === null ? [] : ["工廠外迴圈"];
   const labels = task.status_labels;
   const out: GateName[] = [];
   if (labels.includes("fac-needs-spec")) out.push("規格關卡");

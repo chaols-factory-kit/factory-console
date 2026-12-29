@@ -536,6 +536,17 @@
   font-size: var(--mantine-font-size-xs);
   opacity: 0.7;
 }
+/* 任務頁多寫的那幾個字（例如「已經過了」）：跟開關排在同一列右邊。 */
+.settings-gate-right {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-gate-note {
+  font-size: var(--mantine-font-size-xs);
+  white-space: nowrap;
+}
 .settings-switch {
   display: inline-flex;
   align-items: center;

@@ -102,7 +102,8 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
   const nowMs = clock();
   const inWindow = new Set();
   for (const t of tasks) {
-    if (!inSnapshotWindow(t, nowMs)) continue;
+    // 展示版不收「工廠外迴圈」頁，外迴圈任務跟著不收：留著的話點下去到不了任何地方。
+    if (t.outer !== undefined || !inSnapshotWindow(t, nowMs)) continue;
     inWindow.add(t.number);
     // 列表的那一筆就是完整版（含 line.stations、line.edges），不再逐筆讀。
     raw.set(`/api/tasks/${t.number}`, t);

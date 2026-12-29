@@ -9,6 +9,15 @@ export type OuterStates = { ok: true; states: { issue: number; raw: unknown }[] 
 const STATE_FILE = /^([1-9]\d*)\.json$/;
 const codeOf = (e: unknown): string => (e as NodeJS.ErrnoException).code ?? "未知";
 
+// 只讀這一筆任務自己的那一份，別筆的檔案壞掉不影響它。沒有這一份是 null；有而讀不了是 ok: false。
+export function readOuterState(dir: string, issue: number): { ok: true; raw: unknown } | { ok: false } | null {
+  try {
+    return { ok: true, raw: readJsonCached(join(dir, `${issue}.json`)) };
+  } catch (e) {
+    return codeOf(e) === "ENOENT" ? null : { ok: false };
+  }
+}
+
 export function readOuterStates(dir: string): OuterStates {
   let names: readonly string[];
   try {

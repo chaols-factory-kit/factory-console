@@ -9,7 +9,9 @@ import { BAR } from "../map/MapCard.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { isQueueChecking } from "../../shared/handling.ts";
 import { useHeld } from "../actions/sentDecision.ts";
-import { groupWaiting, isClearedCard, isSentCard, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { groupWaiting, HandlingNote, isClearedCard, isSentCard, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { outerWords } from "../outer/cardWords.ts";
+import { taskHref } from "../map/taskHref.ts";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
 import { CHECKING_CARD, QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { UiTag } from "../state/UiTag.tsx";
@@ -47,7 +49,9 @@ export function WaitingList({
   const card = (t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
     const place = t.place!;
     const view = subtaskView(t, sub.index, sub.relations);
-    const rel = relationLine(t, relations, tasks);
+    // 外迴圈任務的卡照原稿只有三行：框名、主句、動作句。沒有等級提示、畫面標記與關係。
+    const outer = t.outer === undefined ? null : outerWords(t.outer);
+    const rel = outer === null ? relationLine(t, relations, tasks) : null;
     const level = t.severity.level;
     const levelName = level === null ? "還沒分級" : SEVERITY[level].name;
     const off = isSentCard(t, held);
@@ -56,15 +60,17 @@ export function WaitingList({
     const Root = off ? "div" : "a";
     const rootProps = off
       ? { "aria-disabled": true as const, "data-sent": "" }
-      : { href: `#/task/${t.number}` };
+      : { href: taskHref(t) };
+    const tip = view.of === null ? levelName : `${levelName}\n${view.full}\n${ofNote(view.of)}`;
     return (
       <Root
         key={t.number}
         data-card=""
         {...rootProps}
         data-handling-of={handling}
-        className={`waiting-card waiting-card-${handling} ${BAR[level ?? "unrated"]}${off ? " waiting-card-sent" : ""}${checking ? ` ${CHECKING_CARD}` : ""}`}
-        title={view.of === null ? levelName : `${levelName}\n${view.full}\n${ofNote(view.of)}`}
+        // 左邊那一條照原稿是黃色實線，不是「還沒分級」的虛線。
+        className={`waiting-card waiting-card-${handling} ${BAR[outer === null ? (level ?? "unrated") : "notice"]}${off ? " waiting-card-sent" : ""}${checking ? ` ${CHECKING_CARD}` : ""}`}
+        title={outer === null ? tip : undefined}
       >
         <div className="waiting-card-head">
           <Icon of={CardBoxIcon[place.box]} />
@@ -74,16 +80,16 @@ export function WaitingList({
           {off ? <span className="waiting-sent-tag">已送出</span> : <AgeBadge now={now} since={place.since} />}
         </div>
         <div className="title-row">
-          <p className="waiting-title" title={view.shown}>{view.shown}</p>
-          {off ? null : <UiTag task={t} />}
+          <p className="waiting-title" title={outer?.main ?? view.shown}>{outer?.main ?? view.shown}</p>
+          {off || outer !== null ? null : <UiTag task={t} />}
         </div>
         {checking ? <QueueCheckChip /> : null}
         {off || checking || handling === "parked" ? null : (
           <p className="waiting-what">
-            <TaskHandlingNote task={t} handling={handling} />
+            {outer === null ? <TaskHandlingNote task={t} handling={handling} /> : <HandlingNote handling={handling} what={outer.action} />}
           </p>
         )}
-        {off ? null : (
+        {off || outer !== null ? null : (
           <div className="waiting-foot">
             {rel === null ? (
               <span className="waiting-rel" role="status" aria-label="讀取中">

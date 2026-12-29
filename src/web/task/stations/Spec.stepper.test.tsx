@@ -248,6 +248,33 @@ describe("規格站中欄 stepper", () => {
     expect(d?.querySelector(".stepper-quote")).toBeNull();
   });
 
+  it("代決定的那一道：「代你核准了」加原話", async () => {
+    versionsOf = { "spec.json": APPROVED_AFTER_RETURN, "requirements.md": REQ_VERSIONS };
+    const f = feature(APPROVED_AFTER_RETURN[3]!.content, { "requirements.md": "第二版全文" });
+    const t = decided("不在的時候幫我跑");
+    t.decisions = t.decisions!.map((d) => ({ ...d, who: "proxy" as const, action: "核准" as const }));
+    const h = await mount(f, false, null, t);
+    const d = h.querySelector('[data-block="spec-decision"][data-outcome="approved"]');
+    expect(d?.textContent).toContain("代你核准了");
+    expect(d?.textContent).toContain("不在的時候幫我跑");
+  });
+
+  it("代決定的退回：「代你退回了」，不拿核准那一筆的原話", async () => {
+    const base = { station: "spec" as const, what: "決定", result: "", gate: "requirements" as const };
+    const t = {
+      ...task,
+      decisions: [
+        { ...base, at: "2026-12-02T09:59:00Z", who: "proxy", action: "決定" },
+        { ...base, at: "2026-12-02T09:59:30Z", who: "owner", action: "核准", quote: "不該出現" },
+      ],
+    } as unknown as Task;
+    const h = await mount(feature(RETURNED_ONCE[2]!.content, { "requirements.md": "第二版全文" }), true, null, t);
+    await click(titleOf(h, 1, "決定"));
+    const d = h.querySelector('[data-block="spec-decision"][data-outcome="returned"]');
+    expect(d?.textContent).toContain("代你退回了");
+    expect(d?.textContent).not.toContain("不該出現");
+  });
+
   it("需求與畫面同一道：兩份等核准時都有按鈕", async () => {
     const h = await mount(feat(), true, "screen");
     expect(h.querySelector('[data-block="spec-bar"]')).not.toBeNull();

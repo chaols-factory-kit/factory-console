@@ -168,7 +168,8 @@ describe("seed-verify", () => {
   it("通知四類缺一類就失敗（拿掉三十天內關掉的獨立任務，「做完了」就沒了）", () =>
     withSeed(async (dir) => {
       edit(dir, ISSUES,(d) => {
-        d.issues = d.issues.filter((i) => i.number !== 522);
+        // #9980–#9982（right-column-2）也是三十天內關掉的獨立任務，一起拿掉。
+        d.issues = d.issues.filter((i) => ![522, 9980, 9981, 9982].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -297,6 +298,8 @@ describe("seed-verify", () => {
   // 已完成頁的六種脈絡形狀（task-history H3）：拿掉一種，要失敗並指出缺哪一種。
   // 每一種拿掉的是「符合那一種的全部」，編號寫明：別的任務補的資料也可能符合。
   const ULOG_T = Array.from({ length: 12 }, (_, k) => 9040 + k);
+  // #9980–#9982 是 right-column-2 補的決定資料：已關、不掛父任務、三十天內關掉。
+  const DECIDE = [9980, 9981, 9982];
   const historyCases = [
     ["主單帶三張以上子單（其中一張標題很長）", [187, 188, 189, 190, 191]],
     // #9002–#9017、#9100 是更新日誌的預覽資料：不掛父任務，所以各自是沒有子單的主單。
@@ -305,17 +308,17 @@ describe("seed-verify", () => {
     // #9040–#9051 是 update-log-order 補的：#9042 與它的子任務 #9043，其餘各自是沒有子單的主單。
     // #9113 是 task-design-preview 補的：已關、不掛父任務，內文附設計稿。
     // #9116、#9117 是 design-preview-open 補的：同 #9113。
-    ["沒有子單的主單", [113, 192, 193, 194, 195, 196, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["沒有子單的主單", [...DECIDE, 113, 192, 193, 194, 195, 196, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     ["三張主單依序衍生", [195]],
     ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["只有一筆的脈絡", [...DECIDE, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
     // #9884 是 station-drawer-card 補的：已關的子單，主單 #9883 還開著。
     // #9911–#9913 是 task-split-order 補的：已上線的子任務，主任務 #9910 還開著。
-    // #9981 是 #3335 補的：已關的子單，主單 #9980 還開著。
-    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, 9884, 9911, 9912, 9913, 9981,...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
+    // #9996 是 #3335 補的：已關的子單，主單 #9995 還開著。
+    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, 9884, 9911, 9912, 9913, 9996,...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
   ];
   for (const [name, numbers] of historyCases) {
     it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () =>
@@ -422,7 +425,7 @@ describe("seed-verify", () => {
   const STATUS = /^fac-(?!kind-|sev-|gate-)/;
   // #163–#186 是 pipeline-standing 補的初始資料。要測「缺」，同一格補的那幾筆要一起拿掉，編號寫明。
   const ADDED_QUEUED = [163]; // 實作框
-  const ADDED_REVIEW = [166, 167, 168, 169, 2472, 9155, 9970, 9972]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯。#9155 是 review-clean-at-gate 補的 flagged，沒有關聯。#9970、#9972 是 check-result-rename 補的 flagged）
+  const ADDED_REVIEW = [166, 167, 168, 169, 2472, 9155, 9970, 9972, 9985]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯。#9155 是 review-clean-at-gate 補的 flagged，沒有關聯。#9970、#9972 是 check-result-rename 補的 flagged。#9985 是 right-column-2 補的 flagged，沒有關聯）
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
   const ADDED_STOPPED = [801, 802, 803, 804, 2474, 9132, 9726, 9840, 9841]; // #9726 是 return-bar 補的長內文驗證任務。#9840、#9841 是 merged-awaiting-ship 補的。dispatch-stopped-owner、dispatch-stopped-merged、task-verify-stepper 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
@@ -469,8 +472,8 @@ describe("seed-verify", () => {
   const ADDED_DRAWER = [9880, 9881, 9882, 9883, 9884, 9885, 9886, 9887, 9888, 9889];
   // task-split-order 補的五組任務：兩筆停在拆任務那一道、三筆主任務與它們的子任務、#9916 要等的 #9917。
   const ADDED_SPLIT = [9901, 9902, 9910, 9911, 9912, 9913, 9914, 9915, 9916, 9917, 9920, 9921, 9922, 9930, 9931];
-  // #9980、#9981 是 #3335 補的：主任務（規格框、工人失敗）與它已關的子任務。
-  const ADDED_PARENT_FAILED = [9980, 9981];
+  // #9995、#9996 是 #3335 補的：主任務（規格框、工人失敗）與它已關的子任務。
+  const ADDED_PARENT_FAILED = [9995, 9996];
   const ADDED_SUBTASK = [...ADDED_PARENT_FAILED, ...ADDED_DRAWER,501, 1201, 9120, 9130, 9131, ...ADDED_SPLIT, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
@@ -879,7 +882,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, 9901, 9902, 9970, 9972,...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, 9901, 9902, 9970, 9972, 9985, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [
