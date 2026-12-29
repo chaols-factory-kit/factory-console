@@ -55,17 +55,34 @@ function StatusMark({ call, kind, links }: { call: RunCall; kind: RowKind; links
   return <span className="run-call-mark" />;
 }
 
-function LaterLine({ kind, links, onJump }: { kind: RowKind; links: RowLink[]; onJump: (index: number) => void }): ReactNode {
+// 定位畫面共用，樣式類別換成它自己的。
+export function LaterLine({
+  kind,
+  links,
+  onJump,
+  lineClass = "run-call-next",
+  jumpClass = "run-jump run-num",
+}: {
+  kind: RowKind;
+  links: RowLink[];
+  onJump: (index: number) => void;
+  lineClass?: string;
+  jumpClass?: string;
+}): ReactNode {
   if (kind !== "later" && kind !== "passed") return null;
   const times = links.map((l, i) => (
     <Fragment key={l.index}>
       {i > 0 ? "、" : null}
-      <UnstyledButton className="run-jump run-num" onClick={() => onJump(l.index)}>
+      <UnstyledButton className={jumpClass} onClick={() => onJump(l.index)}>
         {formatClock(l.at_ms) || "那一次"}
       </UnstyledButton>
     </Fragment>
   ));
-  return <p className="run-call-next">{kind === "later" ? <>後來在 {times} 過了</> : <>前面沒過的：{times}</>}</p>;
+  return (
+    <p className={lineClass} data-part="next">
+      {kind === "later" ? <>後來在 {times} 過了</> : <>前面沒過的：{times}</>}
+    </p>
+  );
 }
 
 export function CallRow({
