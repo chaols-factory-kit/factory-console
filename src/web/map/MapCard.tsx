@@ -143,7 +143,8 @@ export function MapCard({
   const flashAttr = flash ? { "data-flash": "" } : {};
 
   // 灰卡（specs/sent-card-map/design.md 第 6 節 B2）：沒有連結與按鈕，只畫狀態圖示、編號、of #N、「已送出」與標題。
-  if (sent) {
+  // 重新派工已送出看任務上的標籤，按鈕鎖放手了也照畫（specs/next-decision-all-sends/design.md 第 6 節 E）。
+  if (sent || facts.rerunQueued) {
     return (
       <div className={`map-card map-card-sent ${BAR[facts.severity.level ?? "unrated"]}${dimmed ? " fam-dim" : ""}`} aria-disabled="true" data-sent="">
         <span className="mc-head">

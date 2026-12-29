@@ -2,12 +2,14 @@
 // 產線圖與右側視窗的灰卡（specs/sent-card-map/design.md 第 6 節 B2）。「算不算已送出」的判定在 actions/heldCards.test.tsx。
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Box, Place, Relations, Task } from "../../shared/model.ts";
-import { clearSentDecisions, lockButton, settleButton, signatureOf } from "../actions/sentDecision.ts";
+import type { Box, GateSettings, Place, Relations, Task } from "../../shared/model.ts";
+import { applyRerunQueued } from "../../shared/rerun-queued.ts";
+import { clearSentDecisions, lockButton, OK_GIVE_UP_MS, settleButton, signatureOf } from "../actions/sentDecision.ts";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
+import { WaitingList } from "../standing/WaitingList.tsx";
 import { TriageButtons } from "../task/stations/TriageButtons.tsx";
 import { RerunButton } from "../task/stopped/RerunButton.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -86,7 +88,7 @@ const finish = (t: Task, ok: boolean, key = `${t.number}:x`): void => settleButt
 
 interface Mounted {
   host: HTMLElement;
-  set: (tasks: Task[]) => Promise<void>;
+  set: (tasks: Task[], extra?: ReactNode) => Promise<void>;
 }
 
 async function mount(tasks: Task[], opts: { drawer?: Box; relations?: Record<number, Relations>; extra?: ReactNode } = {}): Promise<Mounted> {
@@ -94,14 +96,14 @@ async function mount(tasks: Task[], opts: { drawer?: Box; relations?: Record<num
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
-  const set = async (next: Task[]): Promise<void> => {
+  const set = async (next: Task[], extra: ReactNode = opts.extra): Promise<void> => {
     const relations = loaded(next, opts.relations);
     await act(async () => {
       root.render(
         <Providers>
           <WithFeed>
             <SubtaskProvider tasks={next} relations={relations}>
-              {opts.extra}
+              {extra}
               <PipelineMap tasks={next} now={NOW} onPick={() => {}} relations={relations} />
               {opts.drawer === undefined ? null : <StationDrawer name={opts.drawer} tasks={next} now={NOW} relations={relations} onClose={() => {}} />}
             </SubtaskProvider>
@@ -240,6 +242,72 @@ describe("產線圖的灰卡", () => {
     await act(async () => host.querySelector<HTMLButtonElement>('[data-part="rerun"] button')!.click());
     await act(async () => {});
     expect([gray(card(host, 1)), gray(drawerCard(1))]).toEqual([true, true]);
+  });
+});
+
+// 重新派工已送出（specs/next-decision-all-sends/design.md 第 6 節 E）：看任務上的標籤，不看按鈕鎖。
+describe("重新派工的灰卡", () => {
+  const settings = { rerun_label: "fac-gate-rerun" } as unknown as GateSettings;
+  // 停下來而且第三行寫「工人失敗，看留言」的那一筆。
+  const stopped = task(
+    1,
+    { status_labels: ["fac-ready"], dispatch_stopped: { reason: "工人失敗" } as never, waiting_note: { code: "worker-failed", reason: "工人失敗", human: false } as never },
+    { box: "實作" },
+  );
+  const labelled = (): Task => applyRerunQueued([{ ...stopped, gate_labels: ["fac-gate-rerun"] }], settings)[0]!;
+  const both = (): HTMLElement[] => [card(document.body, 1), drawerCard(1)];
+
+  it("帶 rerun_queued：兩處都是灰卡、寫「已送出」、沒有第三行、沒有連結", async () => {
+    const { set } = await mount([stopped], { drawer: "實作" });
+    expect(card(document.body, 1).querySelector(".mc-waiting-line")).not.toBeNull();
+    expect(both().map(gray)).toEqual([false, false]);
+    await set([labelled()]);
+    expect(both().map(gray)).toEqual([true, true]);
+    expect(both().map((el) => el.textContent)).toEqual(["#1已送出任務 1", "#1已送出任務 1"]);
+    expect(both().map(reachable)).toEqual([false, false]);
+    expect(card(document.body, 1).matches(".map-card.map-card-sent")).toBe(true);
+    expect(drawerCard(1).matches(".station-card.station-card-sent")).toBe(true);
+  });
+
+  it("待決定列表：送出中是灰卡，成功就拿掉，讀到標籤也不回來", async () => {
+    const row = (): HTMLElement | null => document.querySelector<HTMLElement>(".waiting-card");
+    const list = (t: Task): ReactNode => (
+      <>
+        <RerunButton task={stopped} station="實作" />
+        <WaitingList tasks={[t]} now={NOW} />
+      </>
+    );
+    const { set } = await mount([stopped], { extra: list(stopped) });
+    let release: () => void = () => {};
+    vi.stubGlobal("fetch", () => new Promise<Response>((r) => (release = () => r(new Response(JSON.stringify({ ok: true }))))));
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-part="rerun"] button')!.click());
+    expect(row()?.matches(".waiting-card-sent")).toBe(true);
+    await act(async () => release());
+    await act(async () => {});
+    expect(row()).toBeNull();
+    await set([labelled()], list(labelled()));
+    expect(row()).toBeNull();
+  });
+
+  it("按下去、成功、讀到標籤、超過 120 秒：兩處一路是灰的；標籤撕掉後恢復", async () => {
+    vi.useFakeTimers();
+    try {
+      const { set } = await mount([stopped], { drawer: "實作", extra: <RerunButton task={stopped} station="實作" /> });
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }))));
+      await act(async () => document.querySelector<HTMLButtonElement>('[data-part="rerun"] button')!.click());
+      await act(async () => {});
+      expect(both().map(gray)).toEqual([true, true]);
+      await set([labelled()]);
+      expect(both().map(gray)).toEqual([true, true]);
+      await act(async () => vi.advanceTimersByTime(OK_GIVE_UP_MS + 1000));
+      await set([labelled()]);
+      expect(both().map(gray)).toEqual([true, true]);
+      await set([task(1, { status_labels: ["fac-needs-decision"] }, { box: "實作", since: day(9) })]);
+      expect(both().map(gray)).toEqual([false, false]);
+    } finally {
+      cleanupTestRoots();
+      vi.useRealTimers();
+    }
   });
 });
 
