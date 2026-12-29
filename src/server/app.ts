@@ -105,6 +105,10 @@ export interface AppOptions {
   fetchCommitTime?: (commit: string) => Promise<string>;
   // 更新日誌結果快取的磁碟副本。由 main.ts 在 github 模式注入；沒給就只放記憶體。
   updateLogStore?: UpdateLogStore;
+  // 預覽照清單讀：建一個只看得到這幾筆的來源。由 main.ts 只在 seed 模式注入。
+  scopedReader?: (only: ReadonlySet<number>) => ReadSource;
+  // 這個 app 看得到的任務。由 scoped-app.ts 給；管不經過來源的那兩件事（執行紀錄、進行中的工人）。
+  visibleTasks?: ReadonlySet<number>;
 }
 
 // design B1「路由」那張表裡全部的 POST。表外的路徑回 404。
@@ -152,6 +156,19 @@ export function createApp(opts: AppOptions): Hono {
   app.use("*", securityHeaders(opts.annotatePort));
   app.use("*", guard(opts.port, opts.lan));
   if (opts.lan?.pairing) registerPairRoutes(app, opts.lan.pairing);
+
+  // 預覽照清單讀：執行紀錄與 container 不經過來源，清單外的編號在這裡擋。要在 guard 之後、路由之前。
+  // 結尾的 /* 也比對得到沒有後段的路徑。
+  const visible = opts.visibleTasks;
+  if (visible) {
+    for (const part of ["runs", "rounds", "containers"]) {
+      app.use(`/api/tasks/:number/${part}/*`, async (c, next) => {
+        const raw = c.req.param("number") ?? "";
+        if (/^\d+$/.test(raw) && !visible.has(Number(raw))) return c.text("找不到", 404);
+        await next();
+      });
+    }
+  }
 
   app.get("/api/health", (c) => c.text("ok"));
 
@@ -265,6 +282,7 @@ export function createApp(opts: AppOptions): Hono {
   registerStandingRoutes(app, {
     ...(opts.standing ? { dirs: opts.standing } : {}),
     ...(opts.standingCache ? { cache: opts.standingCache } : {}),
+    ...(visible ? { visibleTasks: visible } : {}),
   });
   // 用量：只讀記憶體與本機檔案，不依賴 reader，不打 GitHub。
   registerUsageRoutes(app, {
