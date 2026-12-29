@@ -31,16 +31,16 @@
   - _Requirements: 6.1_
   - _Boundary: 紀錄與統計_
 
-- [ ] 2. 路由與預覽資料
+- [x] 2. 路由與預覽資料
   - _Depends: 1_
-- [ ] 2.1 路由回輔機的過去
+- [x] 2.1 路由回輔機的過去
   - `src/server/routes/usage-timeline.ts`：用 `registered()` 取登記的輔機，有登記才讀紀錄，結果放進 `body.machine.helpers`
   - `src/server/routes/usage.ts` 的 `UsageDirs` 加 `machinesFile`；`src/server/app.ts` 傳給路由；`src/server/main.ts` 的 github 模式指到 `.factory/dispatch-machines.jsonl`
   - 輔機與主機的讀取各自接住錯誤
   - 可觀察完成狀態：路由測試看得到：沒登記時回應沒有 `helpers` 而且紀錄沒有被打開；回應全文沒有登記的名稱與 `ssh`；一邊讀失敗時另一邊照回；github 模式不理 `seed-timeline`
   - _Requirements: 1.10, 4.5, 6.1_
   - _Boundary: 路由與預覽資料_
-- [ ] 2.2 初始資料與預覽情境
+- [x] 2.2 初始資料與預覽情境
   - `scripts/seed-timeline.mjs` 多產生 `seed/timeline/` 的 `machines.jsonl`、`machines-two.jsonl`、`machines-ongoing.jsonl`、`machines-clean.jsonl`、`machines-many.jsonl`、`factory-helpers.json`、`factory-helpers-two.json`。名稱與 `ssh` 用 `zz-` 開頭的合成字
   - 路由的 seed 模式認 design 第 6 節的七個 `seed-timeline` 值；`src/web/usage/timeline/api.ts` 放行它們
   - `scripts/seed-verify.mjs` 檢查每一份紀錄有它要的情況
@@ -49,7 +49,7 @@
   - 可觀察完成狀態：路由測試裡七個值各回得出它要的狀況，`helpers,fail-dispatch` 回主機讀失敗加一台輔機；`npm run seed:verify` 通過；`npm run seed:timeline` 重跑後檔案不變
   - _Requirements: 7.1, 7.2, 7.3_
   - _Boundary: 路由與預覽資料_
-- [ ] 2.3 展示版留著輔機的過去
+- [x] 2.3 展示版留著輔機的過去
   - `scripts/showcase/snapshot.test.mjs` 加一條測試
   - 可觀察完成狀態：測試看得到展示版快照留著 `machine.helpers`、沒有任何機器名稱與位址，`/api/usage` 的即時數字照舊拿掉
   - _Requirements: 6.2, 6.3_

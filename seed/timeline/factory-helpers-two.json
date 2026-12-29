@@ -1,0 +1,1 @@
+{"dispatch":{"machines":[{"name":"zz-helper-a","ssh":"zz-user@zz-helper-a.invalid","slots":4},{"name":"zz-helper-b","ssh":"zz-user@zz-helper-b.invalid","slots":4}]}}

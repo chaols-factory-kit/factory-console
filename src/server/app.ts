@@ -338,6 +338,7 @@ export function createApp(opts: AppOptions): Hono {
             ...(opts.usage.roundsFile ? { roundsFile: opts.usage.roundsFile } : {}),
             ...(opts.usage.localPath ? { localPath: opts.usage.localPath } : {}),
             ...(opts.usage.timelineDir ? { timelineDir: opts.usage.timelineDir } : {}),
+            ...(opts.usage.machinesFile ? { machinesFile: opts.usage.machinesFile } : {}),
           },
         }
       : {}),
