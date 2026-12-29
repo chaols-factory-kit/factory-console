@@ -1,0 +1,6 @@
+{
+  "name": "任務頁決定：代你、你、自動與還沒決定",
+  "tasks": [9980, 9981, 9982],
+  "how": "seed 模式。#9980 三道代你核准：任務頁 /?seed-tasks=9980,9981,9982#/task/9980、規格中欄三道 /?seed-tasks=9980,9981,9982#/task/9980/spec/requirements、/?seed-tasks=9980,9981,9982#/task/9980/spec/design、/?seed-tasks=9980,9981,9982#/task/9980/spec/tasks（展開「決定」寫「代你核准了」與原話），手機 /?seed-tasks=9980,9981,9982#/m/task/9980（「決定」預設收起）。#9981 代你決定、代你合併：/?seed-tasks=9980,9981,9982#/task/9981、中欄 /?seed-tasks=9980,9981,9982#/task/9981/review 與 /?seed-tasks=9980,9981,9982#/task/9981/verify，手機 /?seed-tasks=9980,9981,9982#/m/task/9981。#9982 你決定（退回）、你核准、自動核准，留給廠主的兩則不列：/?seed-tasks=9980,9981,9982#/task/9982，手機 /?seed-tasks=9980,9981,9982#/m/task/9982",
+  "from": "specs/right-column-2/"
+}

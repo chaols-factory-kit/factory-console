@@ -332,6 +332,12 @@ describe("分辨", () => {
     expect(block.querySelector('[data-part="owner-answer"]')!.textContent).toContain("選 B：不做");
   });
 
+  it("答完的問題：分辨站的決定沒有結論時，照舊找留言", async () => {
+    const host = await mount(<Triage task={answered([{ ...reply, result: "" }], [ownerReply])} />);
+    await act(async () => host.querySelector<HTMLElement>("[data-stepper-title]")!.click());
+    expect(host.querySelector('[data-part="owner-answer"]')!.textContent).toContain("選 B：不做");
+  });
+
   it("答完的問題，回答被擠掉：只有摘要，不畫回答那一行", async () => {
     const host = await mount(<Triage task={answered([])} />);
     await act(async () => host.querySelector<HTMLElement>("[data-stepper-title]")!.click());
