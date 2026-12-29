@@ -224,6 +224,8 @@ const KNOWN = new Set([
   // 每一台機器的狀況，跟版本同一個 tick（specs/multi-machine）。
   "/api/machines",
   "/api/relations",
+  // 派工暫停：App 自己的計時器，每 10 秒一次（specs/dispatch-paused B2）。
+  "/api/dispatch-halt",
 ]);
 
 // 歷史：開任務頁讀一次，右欄與歷史頁共用。每個任務頁都有，所以每一條預算都准它，並限一次。
