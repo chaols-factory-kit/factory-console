@@ -8,13 +8,17 @@ import {
   OUTER_CHOICES,
   OUTER_DECISION_WORDS,
   OUTER_LABEL,
+  OUTER_PICK_CHOICE,
   outerChoiceLabel,
   outerDecisionLabel,
   outerLabelChoice,
   outerLabelDecision,
+  outerLabelPicks,
   parseOuterState,
   type OuterChoice,
   type OuterDecision,
+  type OuterPick,
+  type OuterPickChoice,
   type OuterState,
 } from "../../shared/outer-loop.ts";
 import type { EventContext } from "../events/context.ts";
@@ -32,6 +36,7 @@ export interface OuterActionDeps extends Pick<ActionDeps, "events" | "hasCredent
 
 const DECIDED: Record<OuterDecision, string> = { approved: "核准", declined: "不改", returned: "退回" };
 const CHOSEN: Record<OuterChoice, string> = { "keep-approved": "只留核准的", "keep-all": "都留下", drop: "都不改" };
+const PICKED: Record<OuterPick, string> = { keep: "照改的留下", drop: "這一個不改" };
 
 const fail = (error: string): EventResult => ({ ok: false, error });
 
@@ -132,19 +137,40 @@ export function registerOuterActionRoutes(app: Hono, deps: OuterActionDeps): voi
 
   postAction(app, deps, "/api/outer-loop/:issue/choice", async (c, body, events) => {
     const { head } = body;
-    const choice = OUTER_CHOICES.find((x) => x === body.choice);
-    if (typeof head !== "string" || head === "") return fail("缺少畫面上的 head");
+    // 整次一起選的三個，或 keep-<k>、drop-<k> 一個建議選一個。
+    const whole = OUTER_CHOICES.find((x) => x === body.choice);
+    const one = typeof body.choice === "string" ? OUTER_PICK_CHOICE.exec(body.choice) : null;
+    const choice = whole ?? (one?.[0] as OuterPickChoice | undefined);
     if (!choice) return fail("不認得的選擇");
 
     return oneByOne(async () => {
       const found = await target(events, c.req.param("issue") ?? "");
       if ("ok" in found) return found;
       const { state, labels } = found;
-      if (state.stage !== "different") return fail("現在沒有要選的");
+      const send = () => writer.addOuterLabel(events, { issue: state.issue, label: outerChoiceLabel(choice) });
+      const chosen = (done: OuterChoice) => fail(`已經選過了：${CHOSEN[done]}。不送第二個`);
       const done = outerLabelChoice(labels);
-      if (done) return fail(`已經選過了：${CHOSEN[done]}。不送第二個`);
+
+      // 改的工人停下來：派工只認「都不改」。沒有分支，不比 head。
+      if (state.stage === "blocked") {
+        if (choice !== "drop") return fail("改的工人停下來了，只能選都不改");
+        return done === "drop" ? chosen(done) : send();
+      }
+      if (state.stage !== "different") return fail("現在沒有要選的");
+      if (done) return chosen(done);
+      if (typeof head !== "string" || head === "") return fail("缺少畫面上的 head");
       if (state.apply?.head !== head) return fail("分支又動了，重新看一次");
-      return writer.addOuterLabel(events, { issue: state.issue, label: outerChoiceLabel(choice) });
+      if (one) {
+        if (state.different.length === 0) return fail("現在不能一個一個選");
+        const k = Number(one[2]);
+        if (!state.different.includes(k)) return fail(`建議 ${k} 沒有不一樣，不用選`);
+        const picked = outerLabelPicks(labels)[k] ?? state.picks[k];
+        if (picked) return fail(`建議 ${k} 已經選過了：${PICKED[picked]}。不送第二個`);
+      } else if (choice !== "drop" && state.different.length > 0) {
+        // 整次的「只留核准的」會把改歪的照樣合併。
+        return fail("內容跟核准的不一樣，要一個一個選");
+      }
+      return send();
     });
   });
 }

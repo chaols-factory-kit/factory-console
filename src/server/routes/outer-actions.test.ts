@@ -288,7 +288,9 @@ describe("POST /api/outer-loop/:issue/choice", () => {
     ["已經選過", { issue: { labels: ["fac-outer-keep-all"] } }, { head: "abc123", choice: "drop" }, "都留下"],
     ["任務已經關掉", { issue: { state: "closed" } }, { head: "abc123", choice: "drop" }, "不是開著的外迴圈任務"],
     ["現在沒有要選的", { file: state("merging") }, { head: "abc123", choice: "drop" }, "沒有要選的"],
-    ["狀態檔停在認不得的一步", { file: state("blocked") }, { head: "abc123", choice: "drop" }, "讀不到"],
+    ["正在比對", { file: state("check") }, { head: "abc123", choice: "drop" }, "沒有要選的"],
+    ["狀態檔停在認不得的一步", { file: state("看不懂") }, { head: "abc123", choice: "drop" }, "讀不到"],
+    ["內容沒有不一樣卻一個一個選", {}, { head: "abc123", choice: "keep-1" }, "不能一個一個選"],
     ["認不得的選擇", {}, { head: "abc123", choice: "merge" }, "選擇"],
     ["沒帶 head", {}, { choice: "drop" }, "head"],
   ] as [string, Opts, Record<string, unknown>, string][])("拒絕：%s，不送任何事件", async (_name, opts, body, message) => {
@@ -309,6 +311,81 @@ describe("POST /api/outer-loop/:issue/choice", () => {
   it("GitHub 失敗：回失敗原因，不回成功", async () => {
     const t = make({ file: different, failRoutes: [LABEL] });
     expect(await choose(t, { head: "abc123", choice: "drop" })).toMatchObject({ ok: false, error: "GitHub 說不行" });
+  });
+});
+
+describe("POST /api/outer-loop/:issue/choice：改的工人停下來", () => {
+  const blocked = state("blocked", { apply: { step: "compare", asked: "## 要廠主決定" } });
+
+  it.each([{ choice: "drop" }, { choice: "drop", head: "old" }])("都不改：不比 head，只貼一個標籤（%o）", async (body) => {
+    const t = make({ file: blocked });
+    expect(await choose(t, body)).toEqual({ ok: true });
+    expect(t.sent()).toEqual([{ route: LABEL, params: { issue_number: 90, labels: ["fac-outer-drop"] } }]);
+  });
+
+  it.each(["keep-approved", "keep-all", "keep-1", "drop-1"])("拒絕 %s，不送任何事件", async (choice) => {
+    const t = make({ file: blocked });
+    expect(errorOf(await choose(t, { head: "abc123", choice }))).toBe("改的工人停下來了，只能選都不改");
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("已經貼了都不改：不送第二次", async () => {
+    const t = make({ file: blocked, issue: { labels: ["fac-outer-drop"] } });
+    expect(errorOf(await choose(t, { choice: "drop" }))).toContain("已經選過了：都不改");
+    expect(t.writes()).toHaveLength(0);
+  });
+});
+
+describe("POST /api/outer-loop/:issue/choice：內容不一樣", () => {
+  const mismatch = (over: Record<string, unknown> = {}) =>
+    state("different", {
+      suggestions: [suggestion(V1, { decision: "approved" }), suggestion(V2, { decision: "approved" })],
+      different: [1, 2],
+      apply: { step: "check", branch: "outer/90", head: "abc123" },
+      ...over,
+    });
+
+  it.each(["keep-1", "drop-1", "keep-2", "drop-2", "drop"])("%s：只貼一個標籤", async (choice) => {
+    const t = make({ file: mismatch() });
+    expect(await choose(t, { head: "abc123", choice })).toEqual({ ok: true });
+    expect(t.sent()).toEqual([{ route: LABEL, params: { issue_number: 90, labels: [`fac-outer-${choice}`] } }]);
+  });
+
+  it.each(["keep-approved", "keep-all"])("拒絕整次的 %s", async (choice) => {
+    const t = make({ file: mismatch() });
+    expect(await choose(t, { head: "abc123", choice })).toEqual({ ok: false, error: "內容跟核准的不一樣，要一個一個選" });
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it.each([
+    ["picks 裡已經選過", { file: mismatch({ picks: { "1": "keep" } }) }, "drop-1", "建議 1 已經選過了：照改的留下"],
+    ["任務上已經有它的標籤", { file: mismatch(), issue: { labels: ["fac-outer-drop-2"] } }, "keep-2", "建議 2 已經選過了：這一個不改"],
+    ["這一個沒有不一樣", { file: mismatch({ different: [2] }) }, "keep-1", "建議 1 沒有不一樣"],
+    ["整次已經貼了", { file: mismatch(), issue: { labels: ["fac-outer-drop"] } }, "keep-1", "已經選過了：都不改"],
+  ] as [string, Opts, string, string][])("拒絕：%s，不送任何事件", async (_name, opts, choice, message) => {
+    const t = make(opts);
+    expect(errorOf(await choose(t, { head: "abc123", choice }))).toContain(message);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("head 跟狀態檔不同：不送", async () => {
+    const t = make({ file: mismatch() });
+    expect(errorOf(await choose(t, { head: "old", choice: "keep-1" }))).toContain("分支又動了");
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("選了一個，另一個照送", async () => {
+    const t = make({ file: mismatch() });
+    expect((await choose(t, { head: "abc123", choice: "keep-1" })).ok).toBe(true);
+    expect((await choose(t, { head: "abc123", choice: "drop-2" })).ok).toBe(true);
+    expect(t.writes()).toHaveLength(2);
+  });
+
+  it("同一個建議同時按兩邊：只送一個", async () => {
+    const t = make({ file: mismatch() });
+    const both = await Promise.all([choose(t, { head: "abc123", choice: "keep-1" }), choose(t, { head: "abc123", choice: "drop-1" })]);
+    expect(both.map((r) => r.ok).sort()).toEqual([false, true]);
+    expect(t.writes()).toHaveLength(1);
   });
 });
 

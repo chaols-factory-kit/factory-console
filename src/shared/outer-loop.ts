@@ -7,7 +7,8 @@ export const OUTER_LABEL = "fac-outer";
 export const OUTER_STATIONS = ["找問題", "查原因", "分層級", "開任務", "決定", "進行"] as const;
 export type OuterStation = (typeof OUTER_STATIONS)[number];
 
-const STAGES = ["find", "decide", "apply", "different", "merging", "done", "nothing", "dropped", "failed"] as const;
+// check：改好了、派工在比對內容。blocked：改的工人停下來了，只等廠主選「都不改」。
+const STAGES = ["find", "decide", "apply", "check", "different", "blocked", "merging", "done", "nothing", "dropped", "failed"] as const;
 export type OuterStage = (typeof STAGES)[number];
 
 export type OuterPhase =
@@ -15,8 +16,10 @@ export type OuterPhase =
   | "waiting"
   | "finding"
   | "deciding"
+  // stage 是 apply（正在改）或 check（改好了、正在比對）。
   | "applying"
   | "different"
+  | "blocked"
   | "merging"
   | "done"
   | "nothing"
@@ -36,14 +39,22 @@ const DECISION_WORDS = [
 ] as const;
 export type OuterDecisionWord = (typeof DECISION_WORDS)[number][0];
 export const OUTER_DECISION_WORDS: readonly OuterDecisionWord[] = DECISION_WORDS.map(([word]) => word);
+// 整次一起選的三個。
 export const OUTER_CHOICES = ["keep-approved", "keep-all", "drop"] as const;
 export type OuterChoice = (typeof OUTER_CHOICES)[number];
+// 內容不一樣時一個建議選一個：keep 照改的留下，drop 這一個不改。
+const PICKS = ["keep", "drop"] as const;
+export type OuterPick = (typeof PICKS)[number];
+export type OuterPickChoice = `${OuterPick}-${1 | 2}`;
+// 鍵是建議編號（從 1 算），跟狀態檔一樣。
+export type OuterPicks = Record<string, OuterPick>;
+export const OUTER_PICK_CHOICE = /^(keep|drop)-([12])$/;
 
-// 標籤名稱照派工（.factory/dispatch.py 的 DECIDE_RE 與 OUTER_CHOICES）。決定的標籤帶建議的版本，版本對不上派工不認。
+// 標籤名稱照派工（.factory/dispatch.py 的 DECIDE_RE、OUTER_CHOICES、CHOICE_RE）。決定的標籤帶建議的版本，版本對不上派工不認。
 export const outerDecisionLabel = (word: OuterDecisionWord, k: number, version: string): string => `fac-outer-${word}-${k}-${version}`;
-export const outerChoiceLabel = (choice: OuterChoice): string => `fac-outer-${choice}`;
-// 控制台送得出去的就是這兩種。
-export const OUTER_ACTION_LABEL = /^fac-outer-(?:(?:approve|decline|return)-[12]-[0-9a-f]{8}|keep-approved|keep-all|drop)$/;
+export const outerChoiceLabel = (choice: OuterChoice | OuterPickChoice): string => `fac-outer-${choice}`;
+// 控制台送得出去的就是決定與選擇。
+export const OUTER_ACTION_LABEL = /^fac-outer-(?:(?:approve|decline|return)-[12]-[0-9a-f]{8}|(?:keep|drop)-[12]|keep-approved|keep-all|drop)$/;
 
 export interface OuterSource {
   task: number | null;
@@ -73,6 +84,10 @@ export interface OuterSuggestion {
   unsure_scaffold: boolean;
   version: string | null;
   decision: OuterDecision | null;
+  // 不改會怎樣。
+  if_not: string | null;
+  // 改的跟這一個建議一不一樣、為什麼。比對過才有。
+  check: { same: boolean | null; why: string | null } | null;
 }
 
 export interface OuterApply {
@@ -81,6 +96,10 @@ export interface OuterApply {
   head: string | null;
   files: string[];
   extra: string[];
+  // blocked 時改的工人寫的停下來原因。
+  asked: string | null;
+  // 改的工人沒有在帳本記一列。
+  no_ledger: boolean;
   // PR 編號。合併之後那幾步才找，由伺服器填；這裡一律 null。
   pull: number | null;
 }
@@ -99,6 +118,10 @@ export interface OuterState {
   find: { since: string | null; problems: OuterProblem[] } | null;
   suggestions: OuterSuggestion[];
   apply: OuterApply | null;
+  // 內容跟核准的不一樣的是哪幾個建議（從 1 算）。只有多出檔案或沒有記帳時是空的。
+  different: number[];
+  // 一個一個選、已經選過的。畫面資料裡併上任務上貼了、派工還沒處理的。
+  picks: OuterPicks;
 }
 
 export interface OuterView extends Omit<OuterState, "issue" | "stage"> {
@@ -111,7 +134,7 @@ export interface OuterView extends Omit<OuterState, "issue" | "stage"> {
   reached: OuterStation[];
   // 還有幾個建議等廠主決定。
   count: number;
-  // different 時廠主已經貼上的選擇。
+  // different 與 blocked 時廠主已經貼上的整次選擇。blocked 只有 drop 算數。
   choice: OuterChoice | null;
   last_started: string | null;
   can_start: boolean;
@@ -154,9 +177,23 @@ function problemOf(raw: unknown): OuterProblem {
   };
 }
 
+const isSuggestionNo = (v: unknown): v is 1 | 2 => v === 1 || v === 2;
+
+function picksOf(raw: unknown): OuterPicks {
+  const picks: OuterPicks = {};
+  for (const [k, v] of Object.entries(obj(raw))) {
+    const pick = oneOf(PICKS, v);
+    if (pick && isSuggestionNo(Number(k))) picks[k] = pick;
+  }
+  return picks;
+}
+
 function suggestionOf(raw: unknown): OuterSuggestion {
   const s = obj(raw);
+  const check = isObj(s.check) ? s.check : null;
   return {
+    if_not: str(s.if_not),
+    check: check && { same: typeof check.same === "boolean" ? check.same : null, why: str(check.why) },
     title: str(s.title),
     files: strings(s.files),
     before: str(s.before),
@@ -193,8 +230,12 @@ export function parseOuterState(issue: number, raw: unknown): OuterState | null 
       head: str(apply.head),
       files: strings(apply.files),
       extra: strings(apply.extra),
+      asked: str(apply.asked),
+      no_ledger: apply.no_ledger === true,
       pull: null,
     },
+    different: list(raw.different).filter(isSuggestionNo),
+    picks: picksOf(raw.picks),
   };
 }
 
@@ -206,6 +247,7 @@ function openPhase(state: OuterState): OuterPhase {
     case "decide":
       return "deciding";
     case "apply":
+    case "check":
       return "applying";
     case "dropped":
       return "done";
@@ -223,16 +265,42 @@ export function outerLabelDecision(labels: readonly string[], k: number, version
 export const outerLabelChoice = (labels: readonly string[]): OuterChoice | null =>
   OUTER_CHOICES.find((c) => labels.includes(outerChoiceLabel(c))) ?? null;
 
+// 任務上一個一個選的標籤。同一個建議兩個都貼上時，後面的算（跟派工一樣）。
+export function outerLabelPicks(labels: readonly string[]): OuterPicks {
+  const picks: OuterPicks = {};
+  for (const label of labels) {
+    const m = /^fac-outer-(.+)$/.exec(label)?.[1]?.match(OUTER_PICK_CHOICE);
+    if (m) picks[m[2]!] = m[1] as OuterPick;
+  }
+  return picks;
+}
+
+// 選過的：派工記在狀態檔的，加上任務上貼了還沒處理的。只有內容不一樣的那幾個算。
+function pickedOf(state: OuterState, labels: readonly string[]): OuterPicks {
+  const sent = Object.entries(outerLabelPicks(labels)).filter(([k]) => state.different.includes(Number(k)));
+  return { ...state.picks, ...Object.fromEntries(sent) };
+}
+
 // 要不要廠主決定。給開著的那一筆任務用；沒有狀態檔給 null。
-export function outerWaiting(state: OuterState | null, labels: readonly string[]): { waiting: "decide" | "different" | null; count: number } {
-  const phase = state && openPhase(state);
-  if (state && phase === "deciding") {
+export function outerWaiting(
+  state: OuterState | null,
+  labels: readonly string[],
+): { waiting: "decide" | "different" | "blocked" | null; count: number } {
+  const none = { waiting: null, count: 0 };
+  if (!state) return none;
+  const phase = openPhase(state);
+  if (phase === "deciding") {
     const count = state.suggestions.filter(
       (s, i) => s.decision === null && outerLabelDecision(labels, i + 1, s.version) === null && state.rewrite !== i + 1,
     ).length;
     return { waiting: count > 0 ? "decide" : null, count };
   }
-  return { waiting: phase === "different" && outerLabelChoice(labels) === null ? "different" : null, count: 0 };
+  // 停下來時派工只認「都不改」。
+  if (phase === "blocked") return outerLabelChoice(labels) === "drop" ? none : { waiting: "blocked", count: 0 };
+  if (phase !== "different" || outerLabelChoice(labels) !== null) return none;
+  const picks = pickedOf(state, labels);
+  const all = state.different.length > 0 && state.different.every((k) => picks[k] !== undefined);
+  return all ? none : { waiting: "different", count: 0 };
 }
 
 const upTo = (station: OuterStation): OuterStation[] => OUTER_STATIONS.slice(0, OUTER_STATIONS.indexOf(station) + 1);
@@ -250,6 +318,7 @@ function position(phase: OuterPhase, state: OuterState | null): { station: Outer
       return at("決定");
     case "applying":
     case "different":
+    case "blocked":
     case "merging":
       return at("進行");
     case "done":
@@ -282,6 +351,8 @@ const NO_STATE: Omit<OuterState, "issue" | "stage"> = {
   find: null,
   suggestions: [],
   apply: null,
+  different: [],
+  picks: {},
 };
 
 // open 是開著的 fac-outer 任務；states 是 .factory/outer/ 裡的每一份狀態檔。
@@ -304,10 +375,12 @@ export function buildOuterView(input: { open: readonly OuterTaskRef[]; states: r
   else {
     phase = openPhase(state);
     // 任務被手動關掉。merging 不算：PR 合併時任務本來就會關。
-    if (!task && (phase === "finding" || phase === "deciding" || phase === "applying" || phase === "different")) phase = "closed";
+    const open = phase === "finding" || phase === "deciding" || phase === "applying" || phase === "different" || phase === "blocked";
+    if (!task && open) phase = "closed";
   }
 
   const labels = task?.labels ?? [];
+  const chosen = outerLabelChoice(labels);
   const started = [...states.map((s) => s.started), task?.created_at ?? null].sort((a, b) => time(b) - time(a))[0] ?? null;
   const { issue: _issue, stage, suggestions, ...rest } = state ?? { issue: null, stage: null, ...NO_STATE };
 
@@ -320,7 +393,8 @@ export function buildOuterView(input: { open: readonly OuterTaskRef[]; states: r
       stage,
       ...position(phase, state),
       count: phase === "deciding" ? outerWaiting(state, labels).count : 0,
-      choice: phase === "different" ? outerLabelChoice(labels) : null,
+      choice: phase === "different" || (phase === "blocked" && chosen === "drop") ? chosen : null,
+      picks: state && phase === "different" ? pickedOf(state, labels) : (state?.picks ?? {}),
       suggestions: suggestions.map((s, i) => ({
         ...s,
         decision: s.decision ?? (phase === "deciding" && state?.rewrite !== i + 1 ? outerLabelDecision(labels, i + 1, s.version) : null),

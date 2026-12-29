@@ -111,7 +111,13 @@ describe("writer 的介面", () => {
     expect(f.writes()).toHaveLength(0);
   });
 
-  it.each(["fac-ready", "fac-outer", "fac-outer-approve-1", "fac-outer-approve-3-a1b2c3d4", "fac-outer-drop-1"])(
+  it.each(["fac-outer-keep-1", "fac-outer-drop-2", "fac-outer-drop"])("addOuterLabel：%s 是選擇的標籤，送得出去", async (label) => {
+    const f = fake({ "POST /repos/{owner}/{repo}/issues/{issue_number}/labels": () => ({}) });
+    expect((await writer.addOuterLabel(ctxOf(f.octokit), { issue: 7, label })).ok).toBe(true);
+    expect(f.writes()).toHaveLength(1);
+  });
+
+  it.each(["fac-ready", "fac-outer", "fac-outer-approve-1", "fac-outer-approve-3-a1b2c3d4", "fac-outer-drop-3"])(
     "addOuterLabel：%s 不是決定或選擇的標籤，不送",
     async (label) => {
       const f = fake({});

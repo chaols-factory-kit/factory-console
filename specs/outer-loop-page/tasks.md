@@ -8,6 +8,7 @@
 - [x] 1.1 組出外迴圈的畫面資料
   - _偏離原計畫：畫面資料多一格 `choice`（改的不一樣時廠主已經貼上的選擇），建議的 `decision` 併進任務上的決定標籤。design 第 6 節只寫「從標籤看得出來」，網頁拿不到標籤就看不出來_
   - _偏離原計畫：`finding` 時 `station` 是「找問題」、`reached` 是前三站，三站一起標進行中看 `phase`_
+  - _偏離原計畫：派工多了 `check` 與 `blocked` 兩步，也會比對內容。`check` 的 `phase` 是 `applying`（看 `stage` 分得出正在比對）；`blocked` 是新的 `phase`，不是 design 寫的停在失敗。畫面資料多帶 `if_not`、`check`、`different`、`picks`、`apply.asked`、`apply.no_ledger`。出處：#3283 退回留言 `#issuecomment-8191694781`_
   - `src/shared/outer-loop.ts`：型別、組 `OuterView` 的純函式、判「要不要決定」的純函式，含 `count`。
   - `src/server/outer/state.ts`：讀 `.factory/outer/`。讀檔走 `src/server/local/fs-cache.ts`，不然 `check:fs-reads` 會紅。瀏覽器不能指定路徑。
   - `src/server/routes/outer.ts` 的 `GET /api/outer-loop`，掛進 `src/server/app.ts`，目錄由 `src/server/main.ts` 給。
@@ -19,6 +20,7 @@
   - _Requirements: 1.5, 3.7, 3.11, 3.13, 3.14, 5.12_
   - _Boundary: 讀取與預覽資料_
 - [x] 1.2 預覽造得出每一種狀態
+  - _偏離原計畫：design 第 6 節的表之外多三種：`checking`、`blocked`、`mismatch`（內容不一樣，一個已經選了）。`different` 改成只有多出檔案與沒有記帳的樣子。出處：#3283 退回留言 `#issuecomment-8191694781`_
   - `seed/outer/<種類>/`，種類照 `design.md` 第 6 節的表。
   - `src/server/scoped-app.ts`、`src/server/source/seed-outer.ts`、`src/web/seedTasks.ts`：網址帶 `?seed-outer=<種類>` 才有外迴圈任務。
   - 資料要有極端的量：沒有問題、很多問題、很長的字。`done` 那一種有已合併的 PR。
@@ -90,6 +92,7 @@
 - [x] 4.1 啟動與決定的三條路由
   - _偏離原計畫：design 第 6 節的決定標籤是 `fac-outer-approve-<k>`，派工現在只認帶建議版本的 `fac-outer-<approve｜decline｜return>-<k>-<版本>`（腳手架 #380，規格寫完之後才升級進來）。照派工貼。讀取端（`src/shared/outer-loop.ts`）跟著只認現在這一版的標籤，不然送出後看不出已經決定_
   - _偏離原計畫：design 的拒絕表之外多擋幾種：不是決定的時候、沒有要選的、已經選過、這一個正在重寫。都是「不符就不送」_
+  - _偏離原計畫：design 的選擇路由只收整次的三個。現在 `blocked` 只收「都不改」而且不比 `head`；內容不一樣時收 `keep-<k>`、`drop-<k>`、`drop`，整次的「只留核准的」與「都留下」拒絕。出處：#3283 退回留言 `#issuecomment-8191694781`_
   - `src/server/routes/outer-actions.ts`：`start`、`:issue/decision`、`:issue/choice`。掛進 `src/server/app.ts` 的 POST 清單。
   - `src/server/events/writer.ts`：開任務、貼決定標籤、留言。
   - GitHub 事件與拒絕的情況照 `design.md` 第 6 節的兩張表。

@@ -175,6 +175,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 |---|---|
 | 狀態檔 | 派工寫的 `<工廠目錄>/.factory/outer/<任務編號>.json`。`src/server/outer/state.ts` 經 `fs-cache` 讀，同目錄的其他檔案不讀。目錄由 `main.ts` 給，瀏覽器不能指定 |
 | 讀不到 | 狀態檔壞掉、`stage` 認不得、任務清單讀不到，回 `ok: false`。目錄不存在是「還沒跑過」 |
+| 比對與停下來 | `stage` 是 `check` 時 `phase` 跟正在改一樣是 `applying`。`blocked` 是自己的 `phase`，停在進行、要廠主決定，原因在 `apply.asked` |
 | 憑證 | 狀態檔的每一個字串送出前過 `maskSecrets` |
 | GitHub | 一次讀取只讀開著的任務清單一次。PR 只在 `apply.step` 到了合併之後用 `listPullsForTask` 找，找到記在記憶體 |
 | 預覽 | 頁面網址帶 `?seed-outer=<種類>` 才有外迴圈任務，資料在 `seed/outer/<種類>/`。沒帶是「還沒跑過」 |
@@ -185,7 +186,15 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 |---|---|---|
 | `/api/outer-loop/start` | 無 | 開一筆帶 `fac-outer` 的任務 |
 | `/api/outer-loop/:issue/decision` | `k`、`version`、`decision`、退回要 `note` | 貼 `fac-outer-<approve｜decline｜return>-<k>-<version>`。退回先留言再貼 |
-| `/api/outer-loop/:issue/choice` | `head`、`choice` | 貼 `fac-outer-keep-approved`、`fac-outer-keep-all`、`fac-outer-drop` 之一 |
+| `/api/outer-loop/:issue/choice` | `head`、`choice` | 貼 `fac-outer-<choice>` |
+
+`choice` 送得出哪些，看停在哪裡：
+
+| 情況 | `choice` |
+|---|---|
+| `blocked` | `drop`。沒有分支，不比 `head` |
+| `different`，內容不一樣（`different` 有值） | `keep-<k>`、`drop-<k>`、`drop` |
+| `different`，只有多出檔案或沒有記帳 | `keep-approved`、`keep-all`、`drop` |
 
 決定的標籤帶建議的版本，照派工的格式；版本對不上派工不認。原有的任務動作（回答、換狀態、重跑、關閉、改模式）碰到 `fac-outer` 任務一律拒絕。
 

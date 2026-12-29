@@ -248,6 +248,99 @@ describe("要不要決定", () => {
   });
 });
 
+describe("派工比對內容與停下來（check、blocked）", () => {
+  const blocked = { apply: { step: "compare", asked: "## 要廠主決定\n\n這是腳手架層級的。" } };
+  const two = [suggestion({ decision: "approved" }), suggestion({ decision: "approved" })];
+  const mismatch = (over: Record<string, unknown> = {}) => ({
+    suggestions: two,
+    different: [1, 2],
+    apply: { step: "check", branch: "outer/90", head: "abc123" },
+    ...over,
+  });
+  const parsed = (stage: string, over: Record<string, unknown> = {}) => parseOuterState(90, state(stage, over))!;
+
+  it("check：跟正在改一樣，看得出正在比對，不用決定", () => {
+    const over = { apply: { step: "check", branch: "outer/90", head: "abc123" } };
+    expect(one("check", over)).toMatchObject({
+      phase: "applying",
+      stage: "check",
+      station: "進行",
+      reached: [...OUTER_STATIONS],
+      can_start: false,
+      apply: { step: "check" },
+    });
+    expect(outerWaiting(parsed("check", over), [])).toEqual({ waiting: null, count: 0 });
+  });
+
+  it("blocked：停在進行，要決定，不能再啟動，帶出停下來的原因", () => {
+    const v = one("blocked", blocked);
+    expect(v).toMatchObject({ phase: "blocked", station: "進行", reached: [...OUTER_STATIONS], can_start: false, choice: null });
+    expect(v.apply!.asked).toBe(blocked.apply.asked);
+    expect(outerWaiting(parsed("blocked", blocked), [])).toEqual({ waiting: "blocked", count: 0 });
+  });
+
+  it("blocked：貼了都不改就不用決定", () => {
+    expect(outerWaiting(parsed("blocked", blocked), ["fac-outer-drop"])).toEqual({ waiting: null, count: 0 });
+    expect(one("blocked", blocked, [open(90, ["fac-outer-drop"])]).choice).toBe("drop");
+  });
+
+  it.each(["fac-outer-keep-approved", "fac-outer-keep-all", "fac-outer-keep-1"])("blocked：%s 派工不理，照樣要決定", (label) => {
+    expect(outerWaiting(parsed("blocked", blocked), [label])).toEqual({ waiting: "blocked", count: 0 });
+    expect(one("blocked", blocked, [open(90, [label])]).choice).toBeNull();
+  });
+
+  it.each(["check", "blocked"])("%s：任務被手動關掉就是 closed，停在進行", (stage) => {
+    expect(one(stage, blocked, [])).toMatchObject({ phase: "closed", station: "進行", can_start: true });
+  });
+
+  it("帶出 if_not、check、different、picks、no_ledger", () => {
+    const v = one(
+      "different",
+      mismatch({
+        suggestions: [suggestion({ if_not: "照舊逾時", check: { same: false, why: "多改了一行" } }), suggestion({ check: { same: true, why: "一樣" } })],
+        different: [1],
+        picks: { "1": "keep" },
+        apply: { step: "check", no_ledger: true },
+      }),
+    );
+    expect(v.suggestions[0]).toMatchObject({ if_not: "照舊逾時", check: { same: false, why: "多改了一行" } });
+    expect(v.suggestions[1]).toMatchObject({ if_not: null, check: { same: true, why: "一樣" } });
+    expect(v).toMatchObject({ different: [1], picks: { "1": "keep" }, apply: { no_ledger: true, asked: null } });
+  });
+
+  it("缺了或型別不對，照舊當成沒有", () => {
+    const v = one("different", { suggestions: [suggestion(), suggestion({ check: "壞的" })], apply: { step: "check" } });
+    expect(v).toMatchObject({ different: [], picks: {}, apply: { no_ledger: false, asked: null } });
+    expect(v.suggestions.map((s) => [s.if_not, s.check])).toEqual([[null, null], [null, null]]);
+    const bad = one("different", { different: ["1", 1.5, 3, 2], picks: { "1": "丟", "2": "drop", x: "keep" } });
+    expect(bad).toMatchObject({ different: [2], picks: { "2": "drop" } });
+  });
+
+  it("內容不一樣：每一個都選了才不用決定", () => {
+    const need = (over: Record<string, unknown>, labels: string[] = []) => outerWaiting(parsed("different", mismatch(over)), labels).waiting;
+    expect(need({})).toBe("different");
+    expect(need({ picks: { "1": "keep" } })).toBe("different");
+    expect(need({}, ["fac-outer-drop-1"])).toBe("different");
+    expect(need({ picks: { "1": "keep" } }, ["fac-outer-drop-2"])).toBeNull();
+    expect(need({}, ["fac-outer-keep-1", "fac-outer-keep-2"])).toBeNull();
+  });
+
+  // 整次的三個派工照舊認（在 GitHub 上貼得到），貼了就是選完了。
+  it.each(["fac-outer-keep-approved", "fac-outer-keep-all", "fac-outer-drop"])("內容不一樣：貼了整次的 %s 就不用", (label) => {
+    expect(outerWaiting(parsed("different", mismatch()), [label])).toEqual({ waiting: null, count: 0 });
+  });
+
+  it("一個一個選、派工還沒處理的，從標籤併進 picks", () => {
+    const v = one("different", mismatch({ picks: { "1": "keep" } }), [open(90, ["fac-outer-drop-2"])]);
+    expect(v).toMatchObject({ picks: { "1": "keep", "2": "drop" }, choice: null });
+  });
+
+  it("兩個標籤都貼上時，後面的算（跟派工一樣）", () => {
+    const v = one("different", mismatch(), [open(90, ["fac-outer-keep-1", "fac-outer-drop-1"])]);
+    expect(v.picks).toEqual({ "1": "drop" });
+  });
+});
+
 describe("送出了、派工還沒處理：從標籤看得出來", () => {
   const two = { suggestions: [suggestion(), suggestion()] };
 
