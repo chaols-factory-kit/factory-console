@@ -1,0 +1,8 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "github-quota", "halt_reason": "GitHub 額度低於門檻" },
+  "rounds": [
+    { "at": "2026-12-04T11:53:00Z", "halt": "github-quota" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "github-quota" }
+  ],
+  "running": {}
+}

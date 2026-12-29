@@ -10,6 +10,8 @@ import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
+import { registerDispatchHaltRoutes } from "./routes/dispatch-halt.ts";
+import type { HaltFiles } from "./local/dispatch-halt.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
 import { OUTER_ACTION_ROUTES, registerOuterActionRoutes } from "./routes/outer-actions.ts";
 import { registerOuterRoutes } from "./routes/outer.ts";
@@ -92,6 +94,8 @@ export interface AppOptions {
   standing?: { runningFile: string; traceDir: string; configFile?: string };
   // 每一台機器的狀況要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當成單台。
   machineFiles?: MachineFiles;
+  // 派工暫停要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當沒有暫停。
+  haltFiles?: HaltFiles;
   // 各站平常的快取實例。main.ts 注入，startServer 起好後預熱它；沒給就由路由自己建，不預熱。
   standingCache?: { get(): StandingRuns["typical"]; stats?(): TypicalStats };
   // 用量頁讀的檔案與目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
@@ -310,6 +314,14 @@ export function createApp(opts: AppOptions): Hono {
     source: opts.source,
     now: () => (opts.now ? opts.now() : new Date().toISOString()),
     ...(opts.machineFiles ? { files: opts.machineFiles } : {}),
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(visible ? { visibleTasks: visible } : {}),
+  });
+  // 派工暫停：只讀主機上的三個檔案，不依賴 reader，不打 GitHub。
+  registerDispatchHaltRoutes(app, {
+    source: opts.source,
+    now: () => (opts.now ? opts.now() : new Date().toISOString()),
+    ...(opts.haltFiles ? { files: opts.haltFiles } : {}),
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(visible ? { visibleTasks: visible } : {}),
   });
