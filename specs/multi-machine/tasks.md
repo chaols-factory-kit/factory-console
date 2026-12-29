@@ -52,7 +52,7 @@
 
 - [ ] 2. 進行中卡片
   - _Depends: 1_
-- [ ] 2.1 電腦版大卡
+- [x] 2.1 電腦版大卡
   - `src/web/standing/cells.ts` 的 `computeCards` 多收 `MachinesResponse | null`。`StatusRow.tsx` 從 context 拿了傳進去
   - 有輔機時照 `design.md` Boundary 2 的表算筆數、清單、比平常久、上限與每一台那一段
   - `StatusCard.tsx` 與新增的 `StatusCard.module.css`：每一段不斷行，段與段之間可以換行；文字欄可以縮，不蓋到右上角圖示；連不上的那一段是紅字
