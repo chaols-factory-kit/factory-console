@@ -1,6 +1,6 @@
 {
   "declaration_version": 1,
-  "note": "人要介入的地方有哪幾格、四個模式各停哪幾格。共用的，腳手架維護，派工與控制台都讀這一份。這座工廠自己的選擇不在這裡，在 factory.json 的 dispatch.gates：一格一個值，stop 是停下來等廠主，auto 是派工替他過。需求那一格還可以是 stop-if-ui：規格畫了方案（specs/<feature>/ui/ 有檔案）才停，沒有就照 auto，預先核准了也停。單一任務貼模式的標籤蓋過它，子任務沿用主任務的。見腳手架的 docs/factory.md 5.5.7。",
+  "note": "人要介入的地方有哪幾格、四個模式各停哪幾格。共用的，腳手架維護，派工與控制台都讀這一份。這座工廠自己的選擇不在這裡，在 factory.json 的 dispatch.gates：一格一個值，stop 是停下來等廠主，auto 是派工替他過。需求那一格還可以是 stop-if-ui：規格畫了方案（specs/<feature>/ui/ 有檔案）才停，沒有就照 auto，預先核准了也停。單一任務貼模式的標籤蓋過它，子任務沿用主任務的。廠主定的順位由高到低是需求、驗證、審查、技術設計、拆任務；「某一關以上都停」的三個模式照這個順位（腳手架 #316）。見腳手架的 docs/factory.md 5.5.7。",
   "gates": [
     { "id": "requirements", "name": "規格：需求與畫面" },
     { "id": "design", "name": "規格：技術設計" },
@@ -20,6 +20,18 @@
     {
       "id": "general", "name": "一般人", "label": "fac-gate-general",
       "gates": { "requirements": "stop-if-ui", "design": "auto", "tasks": "auto", "review": "auto", "verify": "stop" }
+    },
+    {
+      "id": "upto-requirements", "name": "需求以上", "label": "fac-gate-upto-requirements",
+      "gates": { "requirements": "stop", "design": "auto", "tasks": "auto", "review": "auto", "verify": "auto" }
+    },
+    {
+      "id": "upto-review", "name": "審查以上", "label": "fac-gate-upto-review",
+      "gates": { "requirements": "stop", "design": "auto", "tasks": "auto", "review": "stop", "verify": "stop" }
+    },
+    {
+      "id": "upto-design", "name": "技術設計以上", "label": "fac-gate-upto-design",
+      "gates": { "requirements": "stop", "design": "stop", "tasks": "auto", "review": "stop", "verify": "stop" }
     },
     {
       "id": "autopilot", "name": "autopilot", "label": "fac-gate-autopilot",

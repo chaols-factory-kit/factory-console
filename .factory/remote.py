@@ -34,7 +34,7 @@ import signal
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -60,6 +60,11 @@ NOT_STARTED = 75
 # 起了之後救不回來。跟被砍掉一樣，派工放回隊列。
 LOST = 137
 MACHINES_FILE = ".factory/dispatch-machines.json"
+# 每一次真的去問，每一台輔機一行（腳手架 #372）。dispatch-machines.json 只有最新一次，斷過線事後查不到。
+# 主機自己的數字已經在 dispatch-rounds.jsonl，不重複記。
+MACHINES_LOG = ".factory/dispatch-machines.jsonl"
+# 留幾天。跟 dispatch-rounds.jsonl 同一格：factory.json 的 dispatch.round_log_days。
+LOG_DAYS = 30
 MAIN = "main"
 # 工人寫的、要收回來的。只收一般檔案，符號連結不收：它指得到主機上的任何地方。
 COLLECT = (".factory/evidence", ".factory/tmp")
@@ -123,7 +128,10 @@ def machines(conf):
             raise ValueError(f"dispatch.machines 的 {name} 沒有寫 ssh，要是 ~/.ssh/config 裡的名字")
         if not isinstance(slots, int) or isinstance(slots, bool) or not 0 <= slots <= 32:
             raise ValueError(f"dispatch.machines 的 {name} 的 slots 要是 0 到 32 的整數")
-        out.append({"name": name, "ssh": ssh, "slots": slots})
+        skills = m.get("skills")
+        if skills is not None and (not isinstance(skills, list) or not all(isinstance(x, str) and x for x in skills)):
+            raise ValueError(f"dispatch.machines 的 {name} 的 skills 要是站名的清單，或不寫")
+        out.append({"name": name, "ssh": ssh, "slots": slots, "skills": skills})
     return out
 
 
@@ -594,6 +602,52 @@ def refresh(root: Path, conf, force=False):
                              "reachable": bool(last.get("reachable")) and misses < MISSES,
                              "last_seen": last.get("last_seen"), "reason": str(e)})
         write_json(path, {"asked": at, "machines": rows})
+        log_machines(root, conf, at, rows[1:])
+
+
+def log_machines(root: Path, conf, at, rows):
+    """每一台輔機記一行。問不到的那一行 CPU 與記憶體是 null，不沿用上一次：照抄就變成斷線時還有用量。
+    不寫原因的原文：裡面可能有位址與 SSH 的錯誤。寫不成只印警告。"""
+    lines = []
+    for r in rows:
+        ok = r.get("misses") == 0
+        lines.append(json.dumps({
+            "at": at, "name": r.get("name"), "answered": ok, "reachable": bool(r.get("reachable")),
+            "usable": bool(r.get("usable")), "slots": r.get("slots"),
+            "cpus": r.get("cpus") if ok else None, "cpu_percent": r.get("cpu_percent") if ok else None,
+            "memory_used": r.get("memory_used") if ok else None,
+            "memory_total": r.get("memory_total") if ok else None,
+            "workers": len(r.get("workers") or []) if ok else None}, ensure_ascii=False) + "\n")
+    path = root / MACHINES_LOG
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("".join(lines))
+        trim_log(path, (conf.get("dispatch") or {}).get("round_log_days", LOG_DAYS))
+    except (OSError, ValueError, TypeError) as e:
+        say(f"{MACHINES_LOG} 寫不了：{e}")
+
+
+def trim_log(path: Path, days):
+    """丟掉超過保留天數的行。只讀第一行判斷要不要動，平常不花力氣。"""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=float(days))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with open(path, encoding="utf-8") as f:
+        try:
+            first = json.loads(f.readline() or "{}").get("at", "")
+        except ValueError:
+            first = ""
+    if first and first >= cutoff:
+        return
+    keep = []
+    with open(path, encoding="utf-8") as f:
+        for l in f:
+            try:
+                if json.loads(l).get("at", "") >= cutoff:
+                    keep.append(l)
+            except ValueError:
+                continue
+    tmp = path.with_name(f".{path.name}.{os.getpid()}")
+    tmp.write_text("".join(keep), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def ready(root: Path, m, conf) -> str:

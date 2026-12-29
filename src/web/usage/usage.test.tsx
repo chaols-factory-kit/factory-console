@@ -130,12 +130,10 @@ describe("用量頁只留空狀態與第三區（8.1–8.3）", () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
-    // 每週結論（/api/usage/weekly）、怎麼變化（/api/usage/timeline）與監控報告（/api/usage/reports）是各自的一塊，不算即時用量
-    expect(
-      urls.filter(
-        (u) => u.includes("/api/usage") && !u.includes("/api/usage/weekly") && !u.includes("/api/usage/timeline") && !u.includes("/api/usage/reports"),
-      ),
-    ).toEqual([]);
+    // 每週結論（/api/usage/weekly）、開頁次數（/api/usage/page-opens）、怎麼變化（/api/usage/timeline）與
+    // 監控報告（/api/usage/reports）是各自的一塊，不算即時用量
+    const own = ["/api/usage/weekly", "/api/usage/page-opens", "/api/usage/timeline", "/api/usage/reports"];
+    expect(urls.filter((u) => u.includes("/api/usage") && !own.some((o) => u.includes(o)))).toEqual([]);
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
     vi.useRealTimers();

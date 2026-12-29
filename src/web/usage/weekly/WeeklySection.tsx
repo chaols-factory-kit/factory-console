@@ -1,6 +1,7 @@
 import { Text } from "@mantine/core";
 import { useCallback, useState, type ReactNode } from "react";
 import { LoadingScreen } from "../../load/LoadingScreen.tsx";
+import { PageOpensSection } from "../../page-opens/PageOpensSection.tsx";
 import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
 import { Skel } from "../../skeleton/Skel.tsx";
 import type { fetchWeekly } from "./api.ts";
@@ -10,7 +11,7 @@ import { QuestionColumn } from "./QuestionColumn.tsx";
 import { useWeekly, WEEKLY_LOAD_KEYS } from "./useWeekly.ts";
 
 // 用量頁最上面的「每週結論」。自己讀、自己失敗。沒有自己的計時器：tick 變了才重讀。
-// 展開狀態由這裡持有，重讀不收起。
+// 展開狀態由這裡持有，重讀不收起。三題下面那一區「每一頁被打開幾次」自己讀、自己失敗。
 export function WeeklySection({
   active,
   tick,
@@ -78,6 +79,7 @@ export function WeeklySection({
           <QuestionColumn qkey="focus" label="下週先看哪一站" question={weekly?.focus ?? null} loading={!stale} open={open} onToggle={toggle} repo={repo} />
         </div>
       )}
+      <PageOpensSection active={active} tick={tick} />
       <Legend />
       <div className="wk-note">只給建議，不改任何東西。要不要升級、要不要跑外迴圈，由你決定。</div>
     </section>

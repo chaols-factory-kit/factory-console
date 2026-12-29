@@ -19,7 +19,7 @@
 
     {
       "since": "...",                       # 這段期間從哪裡開始
-      "thresholds": {"failed_runs", "ratio_to_median", "min_runs", "defaults": bool},
+      "thresholds": {"failed_runs", "ratio_to_median", "min_runs", "baseline_days", "max_listed", "defaults": bool},
       "window": {"runs", "tokens", "cost", "seconds"},   # 這段期間的合計，3.4 token 時間用
       "previous": {"since", "until", "complete", "runs", "tokens", "cost", "seconds"},
                                             # 一樣長的上一段。complete 是 false：動作紀錄沒那麼早，比不得
@@ -27,9 +27,15 @@
           "runs", "runs_in_window", "median_tokens", "median_seconds",
           "tokens_in_window", "token_share",       # 這一站的 token 合計、占全部幾成（0 到 1）
           "token_outlier_runs", "token_outlier_share",  # token 離群的幾輪、占這一站的 token 幾成
-          "previous_tokens", "previous_token_share"}},  # 上一段的同兩個數字
-      "outlier_runs": <離群的輪數>,          # 一輪只數一次
-      "outliers": [{"run", "task", "skill", "ratio", "metrics"}],  # 一輪一筆，ratio 大的在前
+          "previous_tokens", "previous_token_share",   # 上一段的同兩個數字
+          "baseline", "baseline_runs",             # 拿哪些輪比：previous 是 since 之前 baseline_days 天；
+                                                   # with-window 是那幾天不夠 min_runs 輪，連這段期間的其他輪一起算
+          "baseline_median_tokens", "baseline_median_seconds",
+          "window_median_tokens", "window_median_seconds",
+          "drift": {"tokens", "seconds"}}},        # 這段期間的中位數是前 baseline_days 天的幾倍。整站變重看這裡
+                                                   # 前幾天不夠 min_runs 輪就是 null
+      "outlier_runs": <離群的輪數>,          # 一輪只數一次。這是全部的數目，outliers 只列前 max_listed 筆
+      "outliers": [{"run", "task", "skill", "ratio", "metrics"}],  # 一輪一筆，ratio 大的在前，最多 max_listed 筆
                                             # metrics 是 {"tokens"|"seconds": {"value", "median", "ratio"}}，
                                             # 只有離群的那幾項；ratio 是其中最大的
       "report_outliers": [...],             # 同一個形狀。每一站 token 最多的 3 筆，報告只列這些
@@ -41,8 +47,12 @@
       "skipped":  <讀不懂的檔案數>
     }
 
-中位數拿同一站「其他輪」算：全部歷史，扣掉那一輪自己。只有這段期間的輪才會被挑出來。
-同一站（扣掉自己）少於 min_runs 輪不比。
+中位數拿同一站 since 之前 baseline_days 天的輪算（腳手架 #368）。原本拿全部歷史：工人普遍變重之後，
+factory-console 一天 247 輪有 196 輪算離群，挑不出真的在繞圈的那幾筆。前幾天少於 min_runs 輪的站，
+連這段期間的其他輪一起算（扣掉那一輪自己），還是不夠就不比。只有這段期間的輪才會被挑出來。
+
+只換基準的話，慢慢變重會跟著基準一起往上，沒有人發現。所以整站變重另外列在 stations 的 drift：
+這段期間的中位數對前 baseline_days 天的中位數。那是另一個訊號，不混進離群。
 失敗是 fac.result 為 error 或 no-result。limit 與 offline 不算：那是撞到用量上限或斷網，派工已經重派。
 
 用法：.factory/trace-stats.py [--since <YYYY-MM-DD、ISO 8601 或 run 編號 YYYYMMDD-HHMMSS>]
@@ -56,7 +66,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULTS = {"failed_runs": 2, "ratio_to_median": 2, "min_runs": 3}
+DEFAULTS = {"failed_runs": 2, "ratio_to_median": 2, "min_runs": 3, "baseline_days": 3, "max_listed": 10}
 FAILED = {"error", "no-result"}
 # 報告每一站列幾輪離群。全部列出來沒有人讀（腳手架 #210）。
 REPORT_PER_STATION = 3
@@ -189,6 +199,26 @@ def share(part, whole):
     return round(part / whole, 3) if whole else None
 
 
+def med(xs):
+    xs = [x for x in xs if isinstance(x, (int, float)) and not isinstance(x, bool)]
+    return statistics.median(xs) if xs else None
+
+
+def drift(base, mine, min_runs):
+    """這一站這段期間的中位數，對前幾天的中位數。前幾天不夠 min_runs 輪就不比。"""
+    kind, pool = base
+    out = {"baseline": kind, "baseline_runs": len(pool),
+           "baseline_median_tokens": med(r["tokens"] for r in pool),
+           "baseline_median_seconds": med(r["seconds"] for r in pool),
+           "window_median_tokens": med(r["tokens"] for r in mine),
+           "window_median_seconds": med(r["seconds"] for r in mine), "drift": None}
+    if kind == "previous" and mine:
+        out["drift"] = {k: (round(out[f"window_median_{k}"] / out[f"baseline_median_{k}"], 2)
+                            if out[f"window_median_{k}"] is not None and out[f"baseline_median_{k}"] else None)
+                        for k in ("tokens", "seconds")}
+    return out
+
+
 def main(argv):
     since_arg = None
     if argv[:1] == ["--since"] and len(argv) == 2:
@@ -209,13 +239,19 @@ def main(argv):
     window = [r for r in runs if r["start"] >= since_ns]
     previous = [r for r in runs if prev_ns <= r["start"] < since_ns]
 
-    def med(xs):
-        xs = [x for x in xs if isinstance(x, (int, float))]
-        return statistics.median(xs) if xs else None
+    base_ns = int((since - timedelta(days=th["baseline_days"])).timestamp() * 1e9)
+    baseline = {}
+    for sk, rs in by_skill.items():
+        before = [r for r in rs if base_ns <= r["start"] < since_ns]
+        if len(before) >= th["min_runs"]:
+            baseline[sk] = ("previous", before)
+        else:
+            baseline[sk] = ("with-window", [r for r in rs if r["start"] >= base_ns])
 
     outliers = []
     for r in window:
-        others = [o for o in by_skill[r["skill"]] if o is not r]
+        kind, pool = baseline[r["skill"]]
+        others = [o for o in pool if o is not r]
         if len(others) < th["min_runs"]:
             continue
         metrics = {}
@@ -250,6 +286,7 @@ def main(argv):
             "token_outlier_share": share(sum(tokens_of[h] for h in heavy), mine),
             "previous_tokens": before,
             "previous_token_share": share(before, all_previous),
+            **drift(baseline[s], [r for r in rs if r["start"] >= since_ns], th["min_runs"]),
         }
     stations = dict(sorted(stations.items(), key=lambda kv: (-kv[1]["tokens_in_window"], str(kv[0]))))
     for s in stations:
@@ -285,7 +322,7 @@ def main(argv):
                      "complete": bool(runs) and min(r["start"] for r in runs) <= prev_ns, **sums(previous)},
         "stations": stations,
         "outlier_runs": len(outliers),
-        "outliers": outliers,
+        "outliers": outliers[:int(th["max_listed"])],
         "report_outliers": report_outliers,
         "failed": failed,
         "tool_errors": tool_errs,

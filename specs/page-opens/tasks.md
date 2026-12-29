@@ -45,9 +45,9 @@
   - _Requirements: 8.1, 8.2, 8.3, 8.4_
   - _Boundary: 次數讀取與預覽_
 
-- [ ] 3. 用量頁區塊
+- [x] 3. 用量頁區塊
   - _Depends: 2_
-- [ ] 3.1 每週結論下面的那一區
+- [x] 3.1 每週結論下面的那一區
   - 新增 `PageOpensSection.tsx`、`PageOpensTable.tsx`、`PageOpens.module.css`
   - `WeeklySection.tsx` 在三題下面放這一區；改 `usage.test.tsx` 與 `ReadyPages.test.tsx`
   - 照原稿 `docs/design/page-opens/mock.html?v=b`，截圖 `shots/b-light.png`、`shots/b-dark.png`
@@ -56,6 +56,7 @@
   - 驗證站證據：情境「每一頁：每一種頁都打開過」「每一頁：還沒有紀錄」「每一頁：紀錄不滿 7 天」「每一頁：讀取失敗」各一張
   - _Requirements: 3.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13, 5.15, 5.16, 5.17, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
   - _Boundary: 用量頁區塊_
+  - _偏離原計畫：除了 `usage.test.tsx` 與 `ReadyPages.test.tsx`，`usageLoadScreen.test.tsx` 也要改。那一區放在 `WeeklySection` 裡就會多讀一條開頁次數的網址，原本「三題只打自己的請求」的兩條測試改成不算那一條。_
 
 - [ ] 4. 手機次數頁
   - _Depends: 3_
