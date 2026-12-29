@@ -7,7 +7,7 @@
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "design": {
       "generated": false,
@@ -19,5 +19,5 @@
     }
   },
   "hold": "原稿與任務內文有 5 題要廠主答",
-  "updated_at": "2026-12-28T20:51:16Z"
+  "updated_at": "2026-12-29T05:15:10Z"
 }
