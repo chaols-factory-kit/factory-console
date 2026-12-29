@@ -4,28 +4,28 @@
 
 順序：1 → 2 → 3。下面寫「design 第 N 節」的，細節照那一節。
 
-- [ ] 1. 紀錄與統計
+- [x] 1. 紀錄與統計
   - _Depends: none_
-- [ ] 1.1 增量讀取能換「一行轉一列」的函式
+- [x] 1.1 增量讀取能換「一行轉一列」的函式
   - `src/server/local/timeline-rounds.ts`：增量讀取吃呼叫者給的轉換函式。派工紀錄的讀法不變
   - 可觀察完成狀態：`readDispatchRows` 既有的測試不改就通過；測試用另一個轉換函式讀得到自己的欄位
   - _Requirements: 1.8_
   - _Boundary: 紀錄與統計_
-- [ ] 1.2 讀輔機的紀錄
+- [x] 1.2 讀輔機的紀錄
   - 新增 `src/server/local/machine-log.ts`，介面照 design 第 6 節
   - 只讀新增的位元組、64 MB 上限、不跟 symlink。壞行、缺 `at`、缺 `name` 的行略過
   - `reachable` 是 `false` 的那一行，`cpu` 與 `mem` 當沒有
   - 可觀察完成狀態：測試分得出 `ok`、`none`、`failed` 三種；檔案沒變時第二次讀 0 個位元組，多一行時只讀開頭那一行與新的部分
   - _Requirements: 1.9, 4.1, 4.2_
   - _Boundary: 紀錄與統計_
-- [ ] 1.3 算線與連不上的時段
+- [x] 1.3 算線與連不上的時段
   - 新增 `src/server/local/machine-history.ts`，純函式 `buildHelpers`
   - `src/shared/model.ts` 加 `TimelineOutage`、`TimelineHelper`，`TimelineMachine` 加可以沒有的 `helpers`（design 第 7 節）
   - 時段與點照 design 第 6 節的兩張表。稱呼用 `machineLabel()`
   - 可觀察完成狀態：測試涵蓋 design 兩張表的每一列，加上只有一行、單次問不到（線斷、沒有時段）、剛好差 10 分鐘、起點早於範圍、兩台交錯的行。一行紀錄都沒有時，每一台是 `log` 為 `empty`、沒有點、沒有時段
   - _Requirements: 1.5, 1.8, 1.9, 3.2, 3.10, 3.11, 3.12, 3.13, 4.1, 4.2_
   - _Boundary: 紀錄與統計_
-- [ ] 1.4 改動標線不帶機器的名稱與位址
+- [x] 1.4 改動標線不帶機器的名稱與位址
   - `src/server/local/factory-changes.ts`：`name`、`ssh` 不進 `items`；diff 有 `name`、`ssh`、`machines` 任何一個，`title` 留空
   - 可觀察完成狀態：測試拿多行寫法的 `name`、`ssh` 改動，回傳的任何欄位都找不到它們的值
   - _Requirements: 6.1_

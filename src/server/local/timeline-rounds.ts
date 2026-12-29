@@ -18,7 +18,8 @@ export interface DispatchRow {
   mem: number | null; // 0 到 100
 }
 
-export type DispatchRead = { state: "ok"; rows: DispatchRow[] } | { state: "none" } | { state: "failed" };
+export type RowRead<T> = { state: "ok"; rows: T[] } | { state: "none" } | { state: "failed" };
+export type DispatchRead = RowRead<DispatchRow>;
 
 // 測試用：換掉底層，數它被呼叫幾次、讀了幾個位元組。
 export interface DispatchOps {
@@ -72,18 +73,22 @@ function rowOf(o: Record<string, unknown>): DispatchRow | null {
   };
 }
 
-interface State {
+interface State<T> {
   size: number;
   mtimeMs: number;
   pos: number; // 已解析到的位元組位置（最後一個換行之後）
   head: Buffer; // 第一行（含換行），變大時拿來確認開頭沒換
-  rows: DispatchRow[];
+  rows: T[];
   lines: number; // 讀過的完整行數
   json: number; // 其中是 JSON 物件的行數
 }
 
-export function createDispatchReader(ops: DispatchOps): (file: string) => DispatchRead {
-  const states = new Map<string, State>();
+// 一行一個 JSON 物件的檔案，增量讀。convert 把一行轉一列，回 null 就略過那一行。
+export function createRowReader<T>(
+  ops: DispatchOps,
+  convert: (o: Record<string, unknown>) => T | null,
+): (file: string) => RowRead<T> {
+  const states = new Map<string, State<T>>();
 
   function readRange(fd: number, from: number, to: number): Buffer {
     const buf = Buffer.alloc(to - from);
@@ -97,7 +102,7 @@ export function createDispatchReader(ops: DispatchOps): (file: string) => Dispat
   }
 
   // 解析一段，只吃到最後一個換行。回傳吃了幾個位元組。
-  function consume(st: State, chunk: Buffer): number {
+  function consume(st: State<T>, chunk: Buffer): number {
     const end = chunk.lastIndexOf(0x0a);
     if (end < 0) return 0;
     let start = 0;
@@ -116,7 +121,7 @@ export function createDispatchReader(ops: DispatchOps): (file: string) => Dispat
       const o = obj(v);
       if (o === null) continue;
       st.json += 1;
-      const row = rowOf(o);
+      const row = convert(o);
       if (row !== null) st.rows.push(row);
     }
     return end + 1;
@@ -145,7 +150,7 @@ export function createDispatchReader(ops: DispatchOps): (file: string) => Dispat
 
       const fd = ops.openSync(file);
       try {
-        let st: State | undefined;
+        let st: State<T> | undefined;
         if (prev && stat.size > prev.size && prev.head.length > 0) {
           const head = readRange(fd, 0, prev.head.length);
           if (head.equals(prev.head)) st = prev;
@@ -161,7 +166,7 @@ export function createDispatchReader(ops: DispatchOps): (file: string) => Dispat
           st = { size: stat.size, mtimeMs: stat.mtimeMs, pos: 0, head: headOf(all), rows: [], lines: 0, json: 0 };
           st.pos = consume(st, all);
         }
-        // 有完整的行，而一行都不是 JSON 物件：整份不是派工紀錄。
+        // 有完整的行，而一行都不是 JSON 物件：整份不是這種紀錄。
         if (st.lines > 0 && st.json === 0) {
           states.delete(file);
           return { state: "failed" };
@@ -178,9 +183,13 @@ export function createDispatchReader(ops: DispatchOps): (file: string) => Dispat
   };
 }
 
-export const readDispatchRows = createDispatchReader({
+export const createDispatchReader = (ops: DispatchOps): ((file: string) => DispatchRead) => createRowReader(ops, rowOf);
+
+export const fileOps: DispatchOps = {
   lstatSync: (p) => lstatSync(p),
   openSync: (p) => openSync(p, "r"),
   readSync: (fd, buf, off, len, pos) => readSync(fd, buf, off, len, pos),
   closeSync: (fd) => closeSync(fd),
-});
+};
+
+export const readDispatchRows = createDispatchReader(fileOps);
