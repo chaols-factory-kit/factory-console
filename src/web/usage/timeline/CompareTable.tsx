@@ -155,8 +155,8 @@ export function CompareTable({
               {rows.map((r) => (
                 <Table.Tr key={r.key}>
                   <Table.Td>{r.label}</Table.Td>
-                  <Table.Td className="tl-right tl-num">{r.before === null ? NO_RECORD : r.show(r.before)}</Table.Td>
-                  <Table.Td className="tl-right tl-num">{r.after === null ? NO_RECORD : r.show(r.after)}</Table.Td>
+                  <Table.Td className="tl-right tl-num">{r.before === null ? <span className="tl-nowrap">{NO_RECORD}</span> : r.show(r.before)}</Table.Td>
+                  <Table.Td className="tl-right tl-num">{r.after === null ? <span className="tl-nowrap">{NO_RECORD}</span> : r.show(r.after)}</Table.Td>
                   <Table.Td>
                     <ChangeCell change={changeOf(r.before, r.after)} kind={r.kind} />
                   </Table.Td>

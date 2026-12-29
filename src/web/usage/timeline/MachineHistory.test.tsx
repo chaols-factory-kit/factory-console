@@ -312,6 +312,13 @@ describe("手機排版的樣式", () => {
     expect(all).toMatch(/@media \(max-width: 639\.98px\) \{\s*#timeline-compare \.station-name-text \{\s*white-space: normal;/);
   });
 
+  // 390 寬時變化欄被擠成一個字一行：箭頭與字、「沒有紀錄」整段不換行，擠不下讓第一欄換行。
+  it("比較表的變化與「沒有紀錄」不換行", () => {
+    const all = readFileSync("src/web/styles.css", "utf8");
+    expect(all.match(/\n\.tl-change\s*\{[^}]*\}/)?.[0] ?? "").toMatch(/white-space:\s*nowrap/);
+    expect(all.match(/\n\.tl-nowrap\s*\{[^}]*\}/)?.[0] ?? "").toMatch(/white-space:\s*nowrap/);
+  });
+
   it("清單的時間欄可以換行，不撐寬卡片", () => {
     const when = css.match(/\.when\s*\{[^}]*\}/)?.[0] ?? "";
     expect(when).toMatch(/min-width:\s*0/);
