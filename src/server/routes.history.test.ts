@@ -1,5 +1,9 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+// @ts-expect-error 腳本是 .mjs，沒有型別宣告
+import { realDeps, runOnce } from "../../scripts/auto-update/run.mjs";
 import { HISTORY_SOURCES, type HistoryResponse } from "../shared/history.ts";
 import { createApp } from "./app.ts";
 import { loadDispatchTable } from "./line/table.ts";
@@ -99,6 +103,78 @@ describe("GET /api/tasks/:number/history", () => {
     expect(body.entries.some((e) => e.source === "run" && e.text.includes("失敗"))).toBe(true);
     // 停手留言只進 dispatch，不在 status 重複。
     expect(body.entries.filter((e) => e.text.includes("autopilot 沒有合併"))).toEqual([]);
+  });
+});
+
+describe("GET /api/tasks/:number/history 的上線狀態檔", () => {
+  const SHA = "986835cb".padEnd(40, "0");
+  const made: string[] = [];
+  afterAll(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+  // 一座只有 .factory/ 的工廠目錄。github 模式才讀狀態檔。
+  function factory() {
+    const dir = mkdtempSync(join(tmpdir(), "history-deploy-"));
+    made.push(dir);
+    mkdirSync(join(dir, ".factory", "deploy"), { recursive: true });
+    const app = createApp({
+      port: PORT,
+      repo: "a/b",
+      source: "github",
+      reader: createSeedSource(seedDir),
+      line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+      runs: { runsDir: join(dir, ".factory", "runs"), traceDir: join(dir, ".factory", "traces") },
+      hasCredential: () => true,
+      webRoot: "/nonexistent",
+    });
+    const read = async () => (await (await get(app, "/api/tasks/2381/history")).json()) as HistoryResponse;
+    return { dir, status: join(dir, ".factory", "deploy", "status.json"), read };
+  }
+  const ship = (body: HistoryResponse) => ({
+    failed: body.failed.filter((f) => f.source === "ship"),
+    entries: body.entries.filter((e) => e.source === "ship"),
+  });
+
+  // 狀態檔由更新程序自己寫：它改了欄位，這一條就紅。
+  async function writeByUpdater(dir: string) {
+    const config = { root: "/r", factory: dir };
+    await runOnce({
+      config,
+      deps: {
+        fs: {
+          list: async () => [],
+          readlink: async () => `/r/releases/${SHA}`,
+          read: async () => null,
+          remove: async () => {},
+          writeStatus: realDeps(config).fs.writeStatus,
+        },
+        git: { worktreePrune: async () => {}, fetch: async () => {}, revParse: async () => `${SHA}\n` },
+        now: () => new Date("2026-12-29T16:13:45.953Z"),
+        log: () => {},
+      },
+    });
+  }
+
+  it("更新程序寫的狀態檔讀得到；看不出帶了哪幾筆任務，不列上線那一列", async () => {
+    const f = factory();
+    await writeByUpdater(f.dir);
+    expect(JSON.parse(readFileSync(f.status, "utf8"))).toMatchObject({ commit: SHA, result: "ok" });
+    expect(ship(await f.read())).toEqual({ failed: [], entries: [] });
+  });
+
+  it("沒有狀態檔：不寫讀不到，也沒有上線那一列", async () => {
+    expect(ship(await factory().read())).toEqual({ failed: [], entries: [] });
+  });
+
+  it.each([
+    ["不是 JSON", "{"],
+    ["是 null", "null"],
+    ["缺時間", JSON.stringify({ commit: SHA, result: "ok", tried: SHA })],
+    ["缺結果", JSON.stringify({ commit: SHA, tried: SHA, at: "2026-12-29T16:13:45.953Z" })],
+    ["缺版本", JSON.stringify({ result: "ok", tried: SHA, at: "2026-12-29T16:13:45.953Z" })],
+  ])("狀態檔壞掉（%s）：寫出讀不到與原因", async (_, text) => {
+    const f = factory();
+    writeFileSync(f.status, text);
+    expect(ship(await f.read())).toEqual({ failed: [{ source: "ship", reason: "上線狀態檔格式不對" }], entries: [] });
   });
 });
 

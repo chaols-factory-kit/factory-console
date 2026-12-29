@@ -8,6 +8,7 @@ import type { Screenshotter } from "../annotate/screenshot.ts";
 import { checkImage, submitAnnotations } from "../annotate/submit.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { decisionTarget } from "../../shared/decision-target.ts";
+import { OUTER_LABEL } from "../../shared/outer-loop.ts";
 import { returnTarget } from "../../shared/return-target.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { firstLine } from "../line/comments.ts";
@@ -132,34 +133,53 @@ export function seedActionGate(source: "github" | "seed") {
   };
 }
 
-export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
+// 一條會送事件的 POST。外迴圈的三條（outer-actions.ts）也走這一支，授權才是同一套。
+// emptyBody：沒有內容的請求當成空物件。
+export function postAction(
+  app: Hono,
+  deps: Pick<ActionDeps, "events" | "hasCredential" | "noCredential">,
+  path: string,
+  run: (c: Context, body: Record<string, unknown>, events: EventContext) => Promise<EventResult>,
+  opts: { emptyBody?: boolean } = {},
+): void {
   // 先檢查憑證，再讀請求。沒有憑證時一律不碰 GitHub。
+  app.post(path, async (c) => {
+    if (!deps.hasCredential()) return c.json(fail(deps.noCredential));
+    if (!deps.events) return c.json(fail("這個模式沒有事件送出層"), 501);
+    // 請求大小上限跟 annotate 同一個。step-back 帶標示圖時會用到；其他路由遠遠碰不到。
+    const declared = Number(c.req.header("content-length") ?? "0");
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return c.json(fail(TOO_BIG), 413);
+    const text = await c.req.text();
+    if (Buffer.byteLength(text) > MAX_BODY_BYTES) return c.json(fail(TOO_BIG), 413);
+    const body = opts.emptyBody && text === "" ? {} : parseBody(text);
+    if (!body) return c.json(fail("請求內容不是 JSON 物件"), 400);
+    try {
+      return c.json(await run(c, body, deps.events));
+    } catch (e) {
+      return c.json(fail(`送出失敗：${e instanceof Error ? e.message : String(e)}`), 502);
+    }
+  });
+}
+
+export const OUTER_TASK = "這是外迴圈任務，請到「工廠外迴圈」頁處理";
+
+export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   const route = (path: string, run: (c: Context, body: Record<string, unknown>, events: EventContext) => Promise<EventResult>) =>
-    app.post(path, async (c) => {
-      if (!deps.hasCredential()) return c.json(fail(deps.noCredential));
-      if (!deps.events) return c.json(fail("這個模式沒有事件送出層"), 501);
-      // 請求大小上限跟 annotate 同一個。step-back 帶標示圖時會用到；其他路由遠遠碰不到。
-      const declared = Number(c.req.header("content-length") ?? "0");
-      if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return c.json(fail(TOO_BIG), 413);
-      const text = await c.req.text();
-      if (Buffer.byteLength(text) > MAX_BODY_BYTES) return c.json(fail(TOO_BIG), 413);
-      const body = parseBody(text);
-      if (!body) return c.json(fail("請求內容不是 JSON 物件"), 400);
-      try {
-        return c.json(await run(c, body, deps.events));
-      } catch (e) {
-        return c.json(fail(`送出失敗：${e instanceof Error ? e.message : String(e)}`), 502);
-      }
-    });
+    postAction(app, deps, path, run);
 
   // 重讀任務並取出路徑上的編號。畫面的狀態標籤（seen）跟現在的不同就不送。
-  async function freshTask(c: Context, seenStatus: string[] | null): Promise<Task | EventResult> {
+  // 外迴圈任務（fac-outer）一律拒絕；只有改類型與看過了放行。
+  async function freshTask(c: Context, seenStatus: string[] | null, allowOuter = false): Promise<Task | EventResult> {
     const raw = c.req.param("number") ?? "";
     if (!isNumber(raw)) return fail("任務編號不合法");
     if (!deps.reader || !deps.line) return fail("讀不到任務");
     const task = await loadTask(deps.reader, deps.line, Number(raw));
     if (!task) return fail(`找不到任務 #${raw}`);
     if (task.state !== "open") return fail(`任務 #${raw} 已經關掉`);
+    if (!allowOuter) {
+      const issue = (await deps.reader.listTasks()).find((i) => i.number === task.number);
+      if (issue?.labels.includes(OUTER_LABEL)) return fail(OUTER_TASK);
+    }
     if (seenStatus !== null && !sameSet(seenStatus, task.status_labels)) return fail(STALE);
     return task;
   }
@@ -250,7 +270,7 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     if (!to) return fail("缺少要改成的標籤");
     if (!seenKinds) return fail("缺少畫面上的類型標籤");
     if (!KIND_LABELS.includes(to)) return fail(`不認得的類型標籤：${to}`);
-    const task = await freshTask(c, null);
+    const task = await freshTask(c, null, true);
     if (!isTask(task)) return task;
     if (!sameSet(seenKinds, task.kind_labels)) return fail(STALE);
     if (task.kind_labels.length > 1) return fail("這筆任務帶兩個以上的類型標籤，不能改判");
@@ -273,7 +293,7 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   // 4b. 看過了。只作用在路徑上這一筆。
   // seen 是選填：手機帶，桌面不帶。帶了就比對，不同回 STALE。
   route("/api/tasks/:number/reviewed", async (c, body, events) => {
-    const task = await freshTask(c, strList(body.seen));
+    const task = await freshTask(c, strList(body.seen), true);
     if (!isTask(task)) return task;
     return writer.markReviewed(events, { issue: task.number });
   });

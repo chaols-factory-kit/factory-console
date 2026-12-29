@@ -98,9 +98,9 @@ async function readDeploy(runsDir: string): Promise<DeployStatus | null> {
     throw new Error("上線狀態檔格式不對");
   }
   const o = v as Record<string, unknown> | null;
-  if (!o || typeof o.version !== "string" || typeof o.at !== "string" || typeof o.result !== "string") throw new Error("上線狀態檔格式不對");
+  if (!o || typeof o.commit !== "string" || typeof o.at !== "string" || typeof o.result !== "string") throw new Error("上線狀態檔格式不對");
   const issues = Array.isArray(o.issues) ? o.issues.filter((n): n is number => typeof n === "number") : undefined;
-  return { version: o.version, at: o.at, result: o.result, ...(issues ? { issues } : {}) };
+  return { commit: o.commit, at: o.at, result: o.result, ...(issues ? { issues } : {}) };
 }
 
 async function compose(
