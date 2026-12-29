@@ -219,6 +219,13 @@ describe("子任務的 of #N（subtask-of-parent）", () => {
     expect(Number(busy![1])).toBe(139);
     expect(busy![2]).toMatch(/display:\s*none;/);
   });
+
+  it("灰卡右邊是「已送出」：四位數的編號與 of 要 141px 才放得下，不到就整個藏起", () => {
+    const sent = /@container\s*\(max-width:\s*(\d+)px\)\s*\{\s*\.map-card-sent \.of-parent\s*\{([^}]*)\}/.exec(css);
+    expect(sent, "灰卡的規則").not.toBeNull();
+    expect(Number(sent![1])).toBe(140);
+    expect(sent![2]).toMatch(/display:\s*none;/);
+  });
 });
 
 describe("站卡片與任務列（3.2）", () => {

@@ -50,6 +50,7 @@ const MAP_PARAMS: Record<keyof ComponentProps<typeof MapCard>, "資料" | "外�
   view: "資料",
   relations: "資料",
   auto: "資料",
+  sent: "資料",
   flash: "外觀",
   dimmed: "外觀",
   // 「標出家族」的按鈕與按下去之後的標記：抽屜不放（requirements 5.1）。
@@ -95,6 +96,7 @@ interface Scenario {
   rels?: Record<number, Relations>;
   relations?: RelationsState;
   auto?: boolean;
+  sent?: boolean;
 }
 
 const queued: Partial<Place> = { state: "queued" };
@@ -142,6 +144,8 @@ const VARIANTS: [string, Scenario][] = [
   ["等合併", { task: task(1, { at: { ...parentPlace, spec_blocks: 1 } }), others: [task(2, { state: "closed", place: null, pulls: [{ number: 9, state: "open", branch: "task/2" }] as never })], rels: { 1: rel({ children: [2] }) } }],
   ["關聯還沒讀到", { task: task(1, { at: queued }), relations: { phase: "loading" } }],
   ["來源不明", { task: task(1, { status_labels: ["fac-needs-decision"], at: { box: "待裁決", state: "waiting", stopped_from: "來源不明" } }) }],
+  ["已送出", { task: task(1, busy), auto: true, sent: true }],
+  ["已送出的子任務", { ...SCENARIOS.parent, sent: true }],
 ];
 
 // 兩張卡都畫出來。view 照產線圖的分類算，兩張拿同一個。
@@ -157,10 +161,10 @@ async function both(s: Scenario): Promise<{ map: HTMLElement; drawer: HTMLElemen
       <Providers>
         <SubtaskProvider tasks={all} relations={relations}>
           <div id="map">
-            <MapCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} />
+            <MapCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} sent={s.sent ?? false} />
           </div>
           <div id="drawer">
-            <StationCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} />
+            <StationCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} sent={s.sent ?? false} />
           </div>
         </SubtaskProvider>
       </Providers>,
@@ -243,7 +247,7 @@ describe("畫出來的內容：抽屜不少於產線圖", () => {
   });
 
   it("MapCard 的資料參數就是抽屜收的那幾個", () => {
-    const given: Record<keyof ComponentProps<typeof StationCard>, true> = { task: true, now: true, view: true, relations: true, auto: true };
+    const given: Record<keyof ComponentProps<typeof StationCard>, true> = { task: true, now: true, view: true, relations: true, auto: true, sent: true };
     expect(Object.entries(MAP_PARAMS).filter(([, v]) => v === "資料").map(([k]) => k).sort()).toEqual(Object.keys(given).sort());
   });
 
