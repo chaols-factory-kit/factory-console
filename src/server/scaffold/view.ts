@@ -41,6 +41,16 @@ const isVersion = (r: UpgradeRequest, target: string): boolean => {
   return v !== null && same(v, target);
 };
 
+// 這一版有沒有開著的升級或略過任務。兩個標籤都帶的算略過。
+export function hasOpenRequest(
+  all: readonly UpgradeRequest[],
+  label: typeof UPGRADE_LABEL | typeof UPGRADE_SKIP_LABEL,
+  target: string,
+): boolean {
+  const { upgrades, skips } = split(all);
+  return (label === UPGRADE_LABEL ? upgrades : skips).some((r) => r.state === "open" && isVersion(r, target));
+}
+
 const openTask = (requests: Requests, number: number): UpgradeRequest | undefined =>
   requests.all.find((r) => r.number === number && r.state === "open");
 

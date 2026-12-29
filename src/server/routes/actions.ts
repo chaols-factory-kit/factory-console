@@ -10,6 +10,7 @@ import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import { OUTER_LABEL } from "../../shared/outer-loop.ts";
 import { returnTarget } from "../../shared/return-target.ts";
+import { UPGRADE_LABEL, UPGRADE_SKIP_LABEL, type ScaffoldView } from "../../shared/scaffold-diff.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { firstLine } from "../line/comments.ts";
 import type { EventContext } from "../events/context.ts";
@@ -17,7 +18,9 @@ import { KIND_LABELS, STALE } from "../events/labels.ts";
 import * as writer from "../events/writer.ts";
 import { approveGate, editSpecFile, returnGate } from "../specs/specs.ts";
 import type { ReadSource } from "../source/types.ts";
+import { hasOpenRequest } from "../scaffold/view.ts";
 import { loadTask, type LineContext } from "./read.ts";
+import type { ScaffoldSnapshot, ScaffoldState } from "./scaffold-diff.ts";
 
 export const NO_CREDENTIAL = "沒有憑證，按鈕不會送出";
 
@@ -45,6 +48,9 @@ export const ACTION_ROUTES = [
   "/api/pulls/:number/review",
   "/api/pulls/:number/merge",
   "/api/settings",
+  "/api/scaffold-diff/upgrade",
+  "/api/scaffold-diff/skip",
+  "/api/scaffold-diff/confirm",
 ];
 
 export interface ActionDeps {
@@ -53,11 +59,24 @@ export interface ActionDeps {
   line: LineContext | undefined;
   hasCredential: () => boolean;
   noCredential: string;
+  // 腳手架差異的讀取，三支送出路由送之前用它重讀。
+  scaffold: ScaffoldState;
   // 標註送出要的截圖器與方案 port。沒給就沒有 /annotate。
   annotate?: { screenshotter: Screenshotter; port: number } | undefined;
 }
 
 const fail = (error: string): EventResult => ({ ok: false, error });
+
+export const SCAFFOLD_STALE = "內容變了，請重新看一次";
+
+// released 的一項變成一個比對用的字串。分不出的是名稱；放鬆的連放掉的格一起比，格的先後不算。看不懂回 null。
+function releasedKey(x: unknown): string | null {
+  if (typeof x === "string") return JSON.stringify(x);
+  if (typeof x !== "object" || x === null) return null;
+  const { title, gates } = x as Record<string, unknown>;
+  const list = strList(gates);
+  return typeof title === "string" && list ? JSON.stringify([title, [...list].sort()]) : null;
+}
 
 const str = (x: unknown): string | null => (typeof x === "string" ? x : null);
 const strList = (x: unknown): string[] | null =>
@@ -444,6 +463,63 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
       ...(hasMachine ? { machine: { index: machine.index as number, slots: machine.slots as number } } : {}),
       sha,
     });
+  });
+
+  // 9. 腳手架的升級、略過、確認（specs/scaffold-diff/design.md 6.2）。
+  // 送之前重讀、重算狀態，畫面上的那一版過期就不送。一次只處理一個：
+  // 不然連按兩下兩邊都看到還沒送過，同一版兩筆開著的升級任務會讓派工輪流重跑。
+  type OpenView = Extract<ScaffoldView, { changes: unknown }>;
+  let scaffoldTail: Promise<unknown> = Promise.resolve();
+  const scaffoldRoute = (
+    path: string,
+    // 條件不成立回 null。
+    send: (view: OpenView, requests: ScaffoldSnapshot["requests"], body: Record<string, unknown>, events: EventContext) =>
+      Promise<EventResult> | null,
+  ) =>
+    route(path, (c, body, events) => {
+      const job = scaffoldTail.then(async () => {
+        deps.scaffold.forget();
+        const { view, requests } = await deps.scaffold.read(c.req.query("seed-scaffold"));
+        if (!view.ok || view.state === "latest" || body.target !== view.latest.commit) return fail(SCAFFOLD_STALE);
+        const sent = send(view, requests, body, events);
+        if (!sent) return fail(SCAFFOLD_STALE);
+        const result = await sent;
+        if (result.ok) deps.scaffold.forget();
+        return result;
+      });
+      scaffoldTail = job.catch(() => undefined);
+      return job;
+    });
+
+  scaffoldRoute("/api/scaffold-diff/upgrade", (view, requests, _body, events) => {
+    const commit = view.latest.commit;
+    const allowed =
+      (view.state === "available" || view.state === "skipped") &&
+      view.checks.untouched.ok &&
+      view.checks.manual.ok &&
+      // 有值就是停下來的那一版：要在原本那一筆確認，不開新的。
+      view.confirmIssue === null &&
+      !hasOpenRequest(requests, UPGRADE_LABEL, commit);
+    return allowed ? writer.createUpgradeRequest(events, { commit }) : null;
+  });
+
+  scaffoldRoute("/api/scaffold-diff/skip", (view, requests, _body, events) => {
+    const commit = view.latest.commit;
+    const allowed =
+      (view.state === "available" || view.state === "waiting-owner" || view.state === "stopped") &&
+      !hasOpenRequest(requests, UPGRADE_SKIP_LABEL, commit);
+    return allowed ? writer.createSkipRequest(events, { commit, titles: view.changes.map((x) => x.title) }) : null;
+  });
+
+  // 確認只對畫面上那一版有效：同一筆、同一版、放掉的東西一項不多一格不差。
+  scaffoldRoute("/api/scaffold-diff/confirm", (view, _requests, body, events) => {
+    const issue = view.confirmIssue;
+    if (issue === null || body.issue !== issue || !Array.isArray(body.released)) return null;
+    const seen = body.released.map(releasedKey);
+    if (!seen.every((k): k is string => k !== null)) return null;
+    const { looser, unknown } = view.checks.gates;
+    const now = [...looser, ...unknown].map((x) => releasedKey(x) as string);
+    return sameSet(seen, now) ? writer.confirmUpgrade(events, { issue }) : null;
   });
 
   // 規格的三條（B6）。每一條的路徑上只有一個目標；請求內容不收 repo。

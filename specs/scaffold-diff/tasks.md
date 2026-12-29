@@ -34,10 +34,10 @@
   - _Requirements: 2.11, 7.3, 9.4_
   - _Boundary: 升級狀態_
 
-- [ ] 2. 升級事件
+- [x] 2. 升級事件
   - _Depends: 1_
   - 驗證：沒有可操作的畫面
-- [ ] 2.1 三個事件與三支送出路由
+- [x] 2.1 三個事件與三支送出路由
   - `src/server/events/writer.ts`：升級、略過、確認。標籤名寫死，呼叫端傳不進別的。標題裡版本前面有半形空格。
   - `src/server/routes/actions.ts`：`POST /api/scaffold-diff/upgrade`、`/skip`、`/confirm`，掛在現有的 `route()` 上。
   - 送出前重讀、重算狀態。能不能送照 `design.md` 6.2 的表。內容過期回「內容變了，請重新看一次」。
@@ -45,7 +45,8 @@
   - 可觀察完成狀態：`writer.test.ts` 與 `scaffold-actions.test.ts` 看得到三個事件的標題、內文、標籤。每一個不送的條件都沒有送出任何事件。每一次只動一筆任務。出了新版或放掉的項目變多時，確認送不出去。沒有憑證不送。
   - _Requirements: 3.3, 3.4, 3.5, 4.1, 4.2, 5.3, 6.1_
   - _Boundary: 升級事件_
-- [ ] 2.2 改寫 `SPEC.md`「不做的事」
+  - _偏離原計畫：`design.md` 6.2 寫 `released` 排序後等於現在的 `looser` 加 `unknown`，當時兩邊都是名稱的清單。現在 `looser` 每一項是 `{title, gates}`，所以 `released` 照原樣送 `[...looser, ...unknown]`（型別 `ScaffoldReleased`），放掉的格一起比、先後不算。同一項後來多放掉一格也送不出去（任務留言要求）。第 1.1 項偏離裡寫的「比各項的 `title`」不照做。第 3.3 項送確認時照這個形狀_
+- [x] 2.2 改寫 `SPEC.md`「不做的事」
   - 加一條自己的條目：整版升級腳手架與略過是控制台的按鈕，只落成 GitHub 事件，由派工接手。控制台自己不改 `fac-*` skill。
   - 「不改 `fac-*` skill，也不改工廠宣告」那一條的字不動，只在它後面加新的一條。#3081 會改寫那一條，分開寫才不會互相蓋掉。
   - 不動不變量。

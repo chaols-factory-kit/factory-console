@@ -148,6 +148,9 @@ const POST_ROUTES = [
   "/api/outer-loop/start",
   "/api/outer-loop/:issue/decision",
   "/api/outer-loop/:issue/choice",
+  "/api/scaffold-diff/upgrade",
+  "/api/scaffold-diff/skip",
+  "/api/scaffold-diff/confirm",
 ];
 
 const MIME: Record<string, string> = {
@@ -392,7 +395,7 @@ export function createApp(opts: AppOptions): Hono {
   // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單。
   registerOuterRoutes(app, { reader: opts.reader, dir: opts.outerDir });
   // 與腳手架差異：讀派工寫的升級檔、安裝版本與升級任務。
-  registerScaffoldDiffRoutes(app, {
+  const scaffold = registerScaffoldDiffRoutes(app, {
     reader: opts.reader,
     source: opts.source,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
@@ -406,6 +409,7 @@ export function createApp(opts: AppOptions): Hono {
     line: opts.line,
     hasCredential: opts.hasCredential,
     noCredential: NO_CREDENTIAL,
+    scaffold,
     annotate:
       opts.annotatePort === undefined
         ? undefined
