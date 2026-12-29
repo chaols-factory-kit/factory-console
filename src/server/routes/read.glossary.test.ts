@@ -37,6 +37,8 @@ describe("合約宣告登記了關鍵詞順序固定的預覽情境", () => {
     const mine = contract.preview.scenarios.filter((s) => s.from === "specs/tip-random-order/");
     expect(mine).toHaveLength(1);
     expect(mine[0]!.how).toContain("seed-tip-order=fixed");
+    // 詞只在讀取畫面上。預覽預設不放慢，要自己帶參數才停得住。
+    expect(mine[0]!.how).toContain("seed-load-slow=3000");
   });
 });
 
