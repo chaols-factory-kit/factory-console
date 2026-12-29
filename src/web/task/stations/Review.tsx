@@ -11,6 +11,7 @@ import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
 import { AccountUnknownNote } from "../AccountUnknownNote.tsx";
+import { AdviceLine } from "../AdviceLine.tsx";
 import { decisionKey } from "../decisionKey.ts";
 import { PrLine } from "../PrLine.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
@@ -116,9 +117,12 @@ export function Review({
   parent = null,
   parentGate = "known",
   asking = false,
+  advice = true,
 }: {
   task: Task;
   repo: string;
+  // 手機任務頁把建議那一行放在頁首，這裡不再畫一次。抽屜裡的任務頁照畫。
+  advice?: boolean;
   share?: RunShare | null;
   parent?: Task | null;
   // 主任務讀到了沒：不是 known 就不算關卡設定，決定那一步寫讀取中或讀不到。
@@ -143,6 +147,7 @@ export function Review({
   }));
   return (
     <div className="station-panel-body review-scene" data-station-panel="review">
+      {advice ? <AdviceLine task={task} /> : null}
       {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
       {task.severity.level === "major" ? (
         <section data-block="read-diff" aria-label="逐行讀 diff">
