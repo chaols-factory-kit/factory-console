@@ -1627,7 +1627,7 @@ if (nowOk) {
     return h.digest("hex");
   };
   const PINNED = {
-    traces: "c80644cdfefba090ee6fb1e91895cef8585a97ff0df7cf17b7e7e7a4e6564263",
+    traces: "c7f2030aaf1a8d339d07a21019b71266621a92d84630c07953d2201b1676f1ba",
     "where-traces": "f1edf0cf2ae36dc63b6d712f6e57dc3a76f28503cea9315c86fe05efaa71fa6b",
   };
   for (const [dir, want] of Object.entries(PINNED)) {

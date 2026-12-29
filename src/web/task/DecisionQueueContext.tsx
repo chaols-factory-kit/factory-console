@@ -8,10 +8,12 @@ import { signatureOf, type Signature } from "../actions/sentDecision.ts";
 export interface DecisionQueueValue {
   queue: readonly Task[];
   ctx: HandlingCtx | null;
+  // 清單能不能拿來挑下一筆。loading：還沒讀完。failed：讀不到。只有 ready 才能說「都決定完了」。
+  status: "loading" | "failed" | "ready";
 }
 
 // 沒有 provider（單元測試、其他入口）：空清單，沒有下一筆。
-const EMPTY: DecisionQueueValue = { queue: [], ctx: null };
+const EMPTY: DecisionQueueValue = { queue: [], ctx: null, status: "ready" };
 const DecisionQueueContext = createContext<DecisionQueueValue>(EMPTY);
 
 export function DecisionQueueProvider({ value, children }: { value: DecisionQueueValue; children: ReactNode }): ReactNode {

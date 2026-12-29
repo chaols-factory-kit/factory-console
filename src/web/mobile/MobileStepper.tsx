@@ -1,5 +1,5 @@
 import { UnstyledButton } from "@mantine/core";
-import { useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
+import { useMemo, useRef, type ComponentProps, type MutableRefObject, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
@@ -86,6 +86,12 @@ function ImplementWithRuns({ task, repo, detailCache }: { task: Task; repo: stri
   return <Implement task={task} repo={repo} detailCache={detailCache} share={share} />;
 }
 
+// 驗證站一樣：輪清單在這一格掛上時才讀。
+function VerifyWithRuns(props: Omit<ComponentProps<typeof Verify>, "share">): ReactNode {
+  const share = useRunShare(props.task);
+  return <Verify {...props} share={share} />;
+}
+
 export interface StepContentProps {
   task: Task;
   tasks: Task[];
@@ -146,7 +152,7 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
         station === "review" ? (
           <Review task={task} repo={repo} parent={parent} parentGate={pg.state} />
         ) : (
-          <Verify task={task} repo={repo} parent={parent} parentGate={pg.state} />
+          <VerifyWithRuns task={task} repo={repo} parent={parent} parentGate={pg.state} />
         );
     }
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;

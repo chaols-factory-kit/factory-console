@@ -28,11 +28,11 @@
   - _Requirements: 5.3_
   - _Boundary: 讀指定的一輪_
 
-- [ ] 2. 預覽初始資料
+- [x] 2. 預覽初始資料
 
 這一筆等 1：連結裡那一句的雜湊要用 `sentenceIdOf` 算。子任務內文寫明「改 `contract.json` 的 `preview.scenarios`」。
 
-- [ ] 2.1 一筆帶位置連結的任務與它的紀錄
+- [x] 2.1 一筆帶位置連結的任務與它的紀錄
   - 新增 `seed/issues/9796.json`，一筆開著的任務。`seed/run-logs/index.json` 加它的輪
   - 新增 `seed/run-records/20261204-090000-fac-verify-9796.jsonl` 與 `.log`：超過 60 個動作、至少 4 個失敗、1 個被擋、至少一個超過三行的指令與一個很長的路徑、至少 5 個有花多久、中途說一次話、最後的輸出超過 4000 字，「## 工廠回饋」排在最後面
   - 新增 `seed/traces/20261204-090000-fac-verify-9796.json` 與 `seed/traces/t9796-verify-usual.json`：前者跑很久、token 很多，後者三輪平常的驗證
@@ -40,14 +40,16 @@
   - 可觀察完成狀態：有測試把 9796 內文的五個連結用 `parsePosition` 解開，再打 `rounds/:key`。前三個指到的動作與那一行真的在這一輪裡，後兩個真的指不到。同一個測試看得到這一輪的耗時與 token 都是平常的 2 倍以上
   - _Requirements: 3.2, 4.3, 5.1, 5.2_
   - _Boundary: 預覽初始資料_
+  - _偏離原計畫：design 的檔案清單沒有 `scripts/seed-verify*`。`seed/traces/` 的內容雜湊釘在 `scripts/seed-verify.mjs`，加檔要跟著改。9796 也有被擋的動作與偏高的輪，`scripts/seed-verify.test.mjs` 三條「拿掉就失敗」的清單要加上新檔。9796 不帶等級標籤：帶了會把 `move-three.json` 換框的一筆擠出框的前 3 位_
 
-- [ ] 2.2 登記預覽情境
+- [x] 2.2 登記預覽情境
   - `.factory/contract.json` 的 `preview.scenarios` 加一條，`name` 是「任務抽屜停在指定位置」
   - `how` 寫出 2.1 那五個網址。另外寫兩個用現有資料的網址：`#/task/9704/at/20261204-115700-fac-implement/total`（還在跑）與 `#/task/9703/at/20261204-110000-fac-implement/total`（讀不到）。`from` 寫 `specs/drawer-run-position/`
   - 可觀察完成狀態：`contract.json` 有這一條。`npm test` 全綠，`npm run seed:verify` 通過
   - 驗證站證據：電腦與 390 寬手機開 9796 的任務頁，看得到那一輪驗證站的執行紀錄
   - _Requirements: 3.2, 4.3, 5.1_
   - _Boundary: 預覽初始資料_
+  - _偏離原計畫：驗證站證據要 390 寬手機的任務頁看得到驗證站的執行紀錄，而手機版任務頁的驗證站原本沒有讀輪清單。退回後在這一筆改了 `src/web/mobile/MobileStepper.tsx`（design 的檔案清單沒有它），掛上驗證站時讀輪清單。情境另外寫明只要 #9703、#9704、#9796，網址帶 `?seed-tasks=`_
 
 - [ ] 3. 定位畫面與整頁
 

@@ -376,9 +376,13 @@ function AppBody(): ReactNode {
     if (waitingQueue !== null) reconcile(waitingQueue, Date.now(), (t) => taskHandling(t, badgeHandling) !== "auto");
   }, [waitingQueue, badgeHandling]);
   // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
+  // 擋住進入的別類失敗時清單也不會來了，一樣算讀不到。關係看整座工廠那一份：直接開任務頁時手上只有那一筆的。
+  // 合併佇列還沒讀完時，停在驗證關卡的那幾筆還不能挑。佇列讀失敗就不等了（queuePending 是 false）。
+  const nextStatus: DecisionQueueValue["status"] =
+    tasksFailed || (ready === null && load.failed) ? "failed" : ready === null || load.relations.phase === "loading" || queuePending ? "loading" : "ready";
   const nextQueue = useMemo<DecisionQueueValue>(
-    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling }),
-    [ready, tasksFailed, pageTasks, reviewGate, handling],
+    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling, status: nextStatus }),
+    [ready, tasksFailed, pageTasks, reviewGate, handling, nextStatus],
   );
   const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
@@ -707,21 +711,22 @@ function AppBody(): ReactNode {
               <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
                 <DrawerProbe target={drawerRef} />
                 <RefreshTaskContext.Provider value={refreshTask}>
+                  {/* 抽屜裡的任務頁也有下一筆那一條，跟底下那一頁拿同一份清單。 */}
                   <DecisionQueueProvider value={nextQueue}>
-                  <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
-                    {render()}
-                    <FocusProbe />
-                  </ReadyRegistry>
+                    <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
+                      {render()}
+                      <FocusProbe />
+                    </ReadyRegistry>
+                    <TaskLinkDrawer
+                      tasks={pageTasks}
+                      relations={relations}
+                      now={clockNow === "" ? directNow : clockNow}
+                      repo={ready?.info.repo ?? ""}
+                      pollAt={poll.polled ? poll.lastOk : null}
+                      seedQuery={poll.seedQuery}
+                      settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
+                    />
                   </DecisionQueueProvider>
-                  <TaskLinkDrawer
-                    tasks={pageTasks}
-                    relations={relations}
-                    now={clockNow === "" ? directNow : clockNow}
-                    repo={ready?.info.repo ?? ""}
-                    pollAt={poll.polled ? poll.lastOk : null}
-                    seedQuery={poll.seedQuery}
-                    settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
-                  />
                 </RefreshTaskContext.Provider>
                 {/* 抽屜是外層的兄弟節點，不在任務頁或首頁的樹裡：底下那一頁不重掛、不重讀。 */}
               </TaskDrawerProvider>

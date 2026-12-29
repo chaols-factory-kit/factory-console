@@ -125,7 +125,7 @@ async function mount(node: ReactNode, queue: Task[] = QUEUE): Promise<{ host: HT
         <Providers>
           <WithFeed>
             <GateSettingsContext.Provider value={settings()}>
-              <DecisionQueueProvider value={{ queue, ctx }}>{n}</DecisionQueueProvider>
+              <DecisionQueueProvider value={{ queue, ctx, status: "ready" }}>{n}</DecisionQueueProvider>
             </GateSettingsContext.Provider>
           </WithFeed>
         </Providers>,
@@ -399,7 +399,7 @@ describe("手機規格頁", () => {
       root.render(
         <TestShell>
           <GateSettingsContext.Provider value={settings()}>
-            <DecisionQueueProvider value={{ queue: QUEUE, ctx }}>
+            <DecisionQueueProvider value={{ queue: QUEUE, ctx, status: "ready" }}>
               <MobileSpec name="console" tasks={[task(7, "規格關卡", "fac-needs-spec")]} relations={{ phase: "loading" }} />
             </DecisionQueueProvider>
           </GateSettingsContext.Provider>
@@ -487,7 +487,7 @@ describe("手機規格頁", () => {
       root.render(
         <TestShell>
           <GateSettingsContext.Provider value={settings()}>
-            <DecisionQueueProvider value={{ queue: QUEUE, ctx }}>
+            <DecisionQueueProvider value={{ queue: QUEUE, ctx, status: "ready" }}>
               <MobileSpec name="console" tasks={[task(7, "規格關卡", "fac-needs-spec")]} relations={{ phase: "loading" }} />
             </DecisionQueueProvider>
           </GateSettingsContext.Provider>

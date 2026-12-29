@@ -1,0 +1,16 @@
+{
+ "resourceSpans": [{
+  "resource": {"attributes": [
+   {"key": "service.name", "value": {"stringValue": "factory"}},
+   {"key": "fac.repo", "value": {"stringValue": "example-factory"}}
+  ]},
+  "scopeSpans": [{
+   "scope": {"name": "fac.trace", "version": "1"},
+   "spans": [
+    {"traceId": "a0000000000000000000000000019796", "spanId": "e979600000000002", "name": "fac-verify", "kind": 1, "startTimeUnixNano": "1796202000000000000", "endTimeUnixNano": "1796202270000000000", "attributes": [{"key": "fac.task", "value": {"intValue": "9796"}}, {"key": "fac.skill", "value": {"stringValue": "fac-verify"}}, {"key": "fac.result", "value": {"stringValue": "success"}}, {"key": "fac.exit_code", "value": {"intValue": "0"}}, {"key": "fac.blocked", "value": {"intValue": "0"}}, {"key": "llm.model_name", "value": {"stringValue": "example-model-a"}}, {"key": "llm.token_count.total", "value": {"intValue": "30000"}}, {"key": "llm.cost.total", "value": {"doubleValue": 0.21}}], "status": {"code": 1}},
+    {"traceId": "a0000000000000000000000000029796", "spanId": "e979600000000003", "name": "fac-verify", "kind": 1, "startTimeUnixNano": "1796220000000000000", "endTimeUnixNano": "1796220300000000000", "attributes": [{"key": "fac.task", "value": {"intValue": "9796"}}, {"key": "fac.skill", "value": {"stringValue": "fac-verify"}}, {"key": "fac.result", "value": {"stringValue": "success"}}, {"key": "fac.exit_code", "value": {"intValue": "0"}}, {"key": "fac.blocked", "value": {"intValue": "0"}}, {"key": "llm.model_name", "value": {"stringValue": "example-model-a"}}, {"key": "llm.token_count.total", "value": {"intValue": "32000"}}, {"key": "llm.cost.total", "value": {"doubleValue": 0.23}}], "status": {"code": 1}},
+    {"traceId": "a0000000000000000000000000039796", "spanId": "e979600000000004", "name": "fac-verify", "kind": 1, "startTimeUnixNano": "1796288400000000000", "endTimeUnixNano": "1796288730000000000", "attributes": [{"key": "fac.task", "value": {"intValue": "9796"}}, {"key": "fac.skill", "value": {"stringValue": "fac-verify"}}, {"key": "fac.result", "value": {"stringValue": "success"}}, {"key": "fac.exit_code", "value": {"intValue": "0"}}, {"key": "fac.blocked", "value": {"intValue": "0"}}, {"key": "llm.model_name", "value": {"stringValue": "example-model-a"}}, {"key": "llm.token_count.total", "value": {"intValue": "34000"}}, {"key": "llm.cost.total", "value": {"doubleValue": 0.24}}], "status": {"code": 1}}
+   ]
+  }]
+ }]
+}

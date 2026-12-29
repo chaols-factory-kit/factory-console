@@ -116,12 +116,16 @@ function NextInfo({ next, remaining }: { next: Task; remaining: number }): React
   );
 }
 
+// 清單還不能挑下一筆時寫的字。
+const NOT_READY_TEXT = { loading: "正在找下一筆", failed: "讀不到下一筆" } as const;
+
 function OpenBar({ mine, sent, flow }: { mine: Sent; sent: ReadonlyMap<number, Sent>; flow: boolean }): ReactNode {
-  const { queue, ctx } = useDecisionQueue();
+  const { queue, ctx, status } = useDecisionQueue();
   // 手機的任務頁只讀，下一筆直接開手機的決定頁。
   const mobile = useIsMobile();
-  // 條掛上的那一刻。GO_GUARD_MS 內的點擊不算。
-  const mountedAt = useRef(Date.now());
+  // 「決定下一筆」第一次畫出來的那一刻。GO_GUARD_MS 內的點擊不算。清單讀完才畫得出它，不一定是條掛上的時候。
+  const shownAt = useRef<number | null>(null);
+  if (status === "ready") shownAt.current ??= Date.now();
   // 已送出的與還沒放手的都不算下一筆（請求還沒回來、GitHub 的資料還沒更新）。
   const skip = useMemo(() => new Set(sent.keys()), [sent]);
   const { next, remaining } = useMemo(
@@ -129,17 +133,27 @@ function OpenBar({ mine, sent, flow }: { mine: Sent; sent: ReadonlyMap<number, S
     [queue, ctx, skip],
   );
   const go = (e: MouseEvent): void => {
-    if (Date.now() - mountedAt.current < GO_GUARD_MS) e.preventDefault();
+    if (Date.now() - (shownAt.current ?? Date.now()) < GO_GUARD_MS) e.preventDefault();
     // 手機整頁是 window 在捲：不回頁首的話，下一筆從中段開始看。
     else if (mobile) window.scrollTo(0, 0);
   };
+  const stay = (
+    <Button type="button" variant="subtle" color="gray" className="next-bar-stay" onClick={() => closeBar(mine.task)}>
+      留在這裡
+    </Button>
+  );
   return (
     <div className="next-bar" data-block="next-bar" data-phase={mine.phase} {...(flow ? { "data-flow": "true" } : {})} role="status">
       <span className="next-bar-done">
         <Done size={16} aria-hidden />
         {resultText(mine)}
       </span>
-      {next === null ? (
+      {status !== "ready" ? (
+        <>
+          <span className="next-bar-last">{NOT_READY_TEXT[status]}</span>
+          <div className="next-bar-btns">{stay}</div>
+        </>
+      ) : next === null ? (
         <span className="next-bar-last">都決定完了</span>
       ) : (
         <>
@@ -148,9 +162,7 @@ function OpenBar({ mine, sent, flow }: { mine: Sent; sent: ReadonlyMap<number, S
             <Button component="a" href={mobile ? mobileNextHref(next) : taskStationHref(next.number)} onClick={go} className="next-bar-go">
               決定下一筆
             </Button>
-            <Button type="button" variant="subtle" color="gray" className="next-bar-stay" onClick={() => closeBar(mine.task)}>
-              留在這裡
-            </Button>
+            {stay}
           </div>
         </>
       )}

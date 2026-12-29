@@ -30,9 +30,9 @@
   - _偏離原計畫：規格假設接手的那一條貼底就看得到，code 裡審查與驗證還沒包起來的按鈕列也貼底、疊放順序較高，把它蓋住 → 只把那一條的疊放順序調高（`src/web/styles.css`），按鈕列不動，包起來照舊是第 5 項_
   - _偏離原計畫：中欄接手的貼底規則做成 `NextBarOrphan` 沒給 `flow` 時的預設 → `TaskPage.tsx` 不用改_
 
-- [ ] 3. 重新派工已送出
+- [x] 3. 重新派工已送出
   - _Depends: 1_
-- [ ] 3.1 從 `fac-gate-rerun` 標籤判斷已送出
+- [x] 3.1 從 `fac-gate-rerun` 標籤判斷已送出
   - 新增 `src/shared/rerun-queued.ts` 的 `applyRerunQueued`，成立條件照 design 第 6 節 B
   - `src/shared/model.ts` 多 `GateSettings.rerun_label` 與 `Task.rerun_queued`
   - `src/server/settings/gates.ts` 讀 `rerun_label`。沒有就是空字串，整份設定照樣讀得懂。標籤名稱不寫死
@@ -44,10 +44,11 @@
   - 驗證站證據：`#/task/9950` 停用的按鈕與說明；首頁的待決定列表沒有 `#9950`
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
   - _Boundary: 重新派工已送出_
+  - _偏離原計畫：design 第 6 節 B 寫 `place.ship` 有值就不算，上線沒成功也被排除，重新整理後仍在待決定、按鈕又能按 → 只排除等上線與上線中，上線沒成功照樣改算待派工_
 
-- [ ] 4. 清單狀態
+- [x] 4. 清單狀態
   - _Depends: 1_
-- [ ] 4.1 正在找、讀不到、真的沒有，三種分開
+- [x] 4.1 正在找、讀不到、真的沒有，三種分開
   - `src/web/task/DecisionQueueContext.tsx` 多 `status`：`loading`、`failed`、`ready`。沒有 provider 時是 `ready`
   - `src/web/App.tsx` 給狀態：任務清單讀失敗是 `failed`；任務清單或關係還沒讀到是 `loading`
   - `src/web/task/NextBar.tsx`：`loading` 寫結果字與「正在找下一筆」，`failed` 寫「讀不到下一筆」，兩種都只給「留在這裡」
@@ -56,6 +57,9 @@
   - 驗證站證據：`?seed-load-slow=5000&seed-action=ok#/task/2472/review` 一載入就按，先寫「正在找下一筆」，讀完換成下一筆；`?seed-fail=tasks&seed-action=ok#/task/2472/review` 按了寫「讀不到下一筆」
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
   - _Boundary: 清單狀態_
+  - _偏離原計畫：規格寫任務清單讀失敗才是 `failed`，code 裡擋住進入的別類（例如 PR）讀失敗時清單也永遠不會到 → 清單還沒到而有擋住進入的失敗，一樣是 `failed`，不停在「正在找下一筆」_
+  - _偏離原計畫：「決定下一筆」的防連按原本從條掛上起算，清單讀完才出現的那一顆會不受保護 → 改成從那一顆第一次畫出來起算（`src/web/task/NextBar.tsx`）_
+  - _偏離原計畫：設計的 `loading` 只列任務清單與關係，合併佇列還沒讀完時停在驗證關卡的任務挑不到、筆數會少算 → 佇列還沒讀完也是 `loading`；佇列讀失敗就不等（`src/web/App.tsx`）_
 
 - [ ] 5. 每一種送出接上
   - _Depends: 1, 2, 3_
