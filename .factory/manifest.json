@@ -1,8 +1,8 @@
 {
   "scaffold": {
-    "version": "9057ee9",
-    "commit": "9057ee979db9d95dd4c758cfed52e02e7b5604d5",
-    "repo": "https://github.com/ChaoLiou/factory-scaffold.git"
+    "version": "00410c9",
+    "commit": "00410c93d9c3633676d25277c24c39b61abba9d0",
+    "repo": "https://github.com/chaols-factory-kit/factory-scaffold.git"
   },
   "tier": "L3",
   "console": {
@@ -37,7 +37,7 @@
     },
     ".claude/skills/fac-intake/SKILL.md": {
       "mode": "file",
-      "sha256": "a6b14f9c191f4547eac5fedfa41bbf9f4017856adab0443441727cc498b49de4"
+      "sha256": "86b6423990a7ce52c6f1cea94ff663b65a7b170165eab626dcd5a04f05134e3c"
     },
     ".claude/skills/fac-monitor/SKILL.md": {
       "mode": "file",
@@ -93,7 +93,7 @@
     },
     ".factory/gates.json": {
       "mode": "file",
-      "sha256": "4e267346cf127a8b622e4bf5b9856c1051ad1b0d31c916aaec021ebc5f85d33e"
+      "sha256": "d7d2d47be6890dd860ddff2951637be983e10da459df89005273321cd36eaf92"
     },
     ".factory/gh-events.py": {
       "mode": "file",
@@ -149,7 +149,7 @@
     },
     "CLAUDE.md": {
       "mode": "region",
-      "sha256": "a72f58cf298b5e357f33b6e315b7c168830af74288e76e6888900f74630a004d"
+      "sha256": "19fb4776b237833bfaa57bd4eea58c2a8a13e9a748856d0f18b43d0f8387b51b"
     },
     "CONTEXT.md": {
       "mode": "region",
