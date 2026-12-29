@@ -43,6 +43,10 @@ export function ButtonRow({ items }: { items: TriageButton[] }): ReactNode {
 // 有按鈕的四種情境。其他情境沒有按鈕。
 export type ButtonScene = "parked" | "failed" | "asking" | "deciding";
 
+// 工人失敗那一排自己的位置名：上線失敗的任務頁同時有停下來那一塊的「重新派工」（main），
+// 共用位置名的話按一次會畫出兩條。
+export const FAILED_ANCHOR = "failed";
+
 export function hasButtons(scene: string): scene is ButtonScene {
   return scene === "parked" || scene === "failed" || scene === "asking" || scene === "deciding";
 }
@@ -67,6 +71,7 @@ export function TriageButtons({
     group: `dock:${n}`,
     decision: true,
     seenAt: signatureOf(task),
+    ...(scene === "failed" ? { anchor: FAILED_ANCHOR } : {}),
   });
   // 每顆按鈕各自的名字：失敗列與「回到按鈕」都靠它。
   const one = (name: string, label: string, doneLabel: string) => ({

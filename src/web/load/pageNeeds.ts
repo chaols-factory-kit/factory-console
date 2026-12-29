@@ -16,6 +16,7 @@ export function neededKeys(route: Route): LoadKey[] {
     case "m-answer":
     case "m-review":
     case "m-verify":
+    case "m-wont-do":
     case "m-task":
     case "learn":
     case "usage":

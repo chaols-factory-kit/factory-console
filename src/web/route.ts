@@ -31,6 +31,8 @@ export type Route =
   | { page: "m-answer"; number: number | null; raw: string }
   | { page: "m-review"; number: number | null; raw: string }
   | { page: "m-verify"; number: number | null; raw: string }
+  // 手機的不處理決定頁（#/m/wont-do/<編號>）。
+  | { page: "m-wont-do"; number: number | null; raw: string }
   // history：手機的歷史頁（#/m/task/<編號>/history）才有。
   | { page: "m-task"; number: number | null; raw: string; history?: true; at?: RunAt };
 
@@ -98,6 +100,11 @@ function parseMobile(hash: string): Route | null {
   if (g) {
     const raw = decoded(g[2] as string) ?? (g[2] as string);
     return { page: g[1] === "review" ? "m-review" : "m-verify", number: taskNumber(raw), raw };
+  }
+  const w = /^#\/m\/wont-do\/([^/]*)\/?$/.exec(hash);
+  if (w) {
+    const raw = decoded(w[1] as string) ?? (w[1] as string);
+    return { page: "m-wont-do", number: taskNumber(raw), raw };
   }
   // 帶位置的網址。認不得的 at 段不在這裡接，落到最後的手機首頁。
   const ma = /^#\/m\/task\/([^/]*)\/at\/(.*)$/.exec(hash);

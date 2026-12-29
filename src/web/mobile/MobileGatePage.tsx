@@ -42,7 +42,7 @@ export function MobileGatePage(props: MobileGatePageProps): ReactNode {
   return (
     <>
       <GateBody {...props} />
-      {props.number === null ? null : <NextBarOrphan task={{ number: props.number }} />}
+      {props.number === null ? null : <NextBarOrphan task={{ number: props.number }} flow={false} />}
     </>
   );
 }

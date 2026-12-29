@@ -1,0 +1,405 @@
+// @vitest-environment jsdom
+// 手機的每一種送出都出現同一條，手機的不處理決定頁（specs/next-decision-all-sends/design.md 的 F，tasks.md 6）。
+import { readFileSync } from "node:fs";
+import { act, type ReactNode } from "react";
+import type { Root } from "react-dom/client";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { HandlingCtx } from "../../shared/handling.ts";
+import type { GateSettings, Task } from "../../shared/model.ts";
+import { deriveSeverity } from "../../shared/severity.ts";
+import { clearSentDecisions, reconcile } from "../actions/sentDecision.ts";
+import { WithFeed } from "../feedback/WithFeed.tsx";
+import { Providers } from "../Providers.tsx";
+import { parseRoute } from "../route.ts";
+import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { settings } from "../settings/gateTestKit.tsx";
+import { DecisionQueueProvider, type DecisionQueueValue } from "../task/DecisionQueueContext.tsx";
+import { Failed } from "../task/stations/Triage.tsx";
+import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { MobileAnswer } from "./MobileAnswer.tsx";
+import { MobileGatePage } from "./MobileGatePage.tsx";
+import { MobileHome } from "./MobileHome.tsx";
+import { tabOf } from "./MobileShell.tsx";
+import { MobileStopped } from "./MobileStopped.tsx";
+import { MobileWontDoPage } from "./MobileWontDo.tsx";
+
+beforeAll(() => {
+  // 手機寬度：useIsMobile 要是 true。
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  cleanupTestRoots();
+  clearSentDecisions();
+  document.body.innerHTML = "";
+  window.sessionStorage.clear();
+});
+
+const SINCE = "2026-01-01T00:00:00Z";
+
+const task = (number: number, box: string, label: string, over: Record<string, unknown> = {}): Task =>
+  ({
+    number,
+    title: `任務${number}`,
+    body: "內文",
+    state: "open",
+    status_labels: [label],
+    kind_labels: [],
+    gate_labels: [],
+    severity: deriveSeverity(["fac-sev-normal"]),
+    line: {
+      stations: [{ station: "分辨", visited: true, current: false, comments: [{ body: "超出範圍，不做。", at: SINCE }] }],
+      waiting: [],
+      waiting_items: [],
+      previous_state: "fac-triage",
+      anomaly: false,
+    },
+    label_events: [],
+    place: { box, state: "waiting", since: SINCE },
+    pulls: [],
+    decisions: [],
+    ...over,
+  }) as unknown as Task;
+
+const wontDo = (number = 7): Task => task(number, "不處理", "fac-wont-do");
+
+const handlingSettings = {
+  status: "ok",
+  gates: [],
+  presets: [],
+  cells: { requirements: "stop", design: "stop", tasks: "stop", review: "stop", verify: "stop" },
+  reviewed_label: "fac-gate-reviewed",
+} as unknown as GateSettings;
+const ctx: HandlingCtx = { settings: handlingSettings, parent: () => null };
+const NEXT = task(101, "待補充", "fac-needs-info");
+
+let root: Root;
+async function mount(node: ReactNode, queue: Task[] = [NEXT]): Promise<{ host: HTMLElement; rerender: (n: ReactNode) => Promise<void> }> {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createTestRoot(host);
+  const value: DecisionQueueValue = { queue, ctx, status: "ready" };
+  const draw = async (n: ReactNode): Promise<void> => {
+    await act(async () => {
+      root.render(
+        <Providers>
+          <WithFeed>
+            <GateSettingsContext.Provider value={settings()}>
+              <DecisionQueueProvider value={value}>{n}</DecisionQueueProvider>
+            </GateSettingsContext.Provider>
+          </WithFeed>
+        </Providers>,
+      );
+    });
+  };
+  await draw(node);
+  return { host, rerender: draw };
+}
+
+// POST 停在這裡，測試自己決定什麼時候回；GET 回空的。
+function deferredPost(): { reply: (ok: boolean) => Promise<void>; sent: { url: string; body: unknown }[] } {
+  let resolve: (r: Response) => void = () => {};
+  const sent: { url: string; body: unknown }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Promise.resolve(new Response(JSON.stringify({ files: [] })));
+      sent.push({ url: String(url), body: JSON.parse(String(init.body)) });
+      return new Promise<Response>((r) => {
+        resolve = r;
+      });
+    }),
+  );
+  return {
+    sent,
+    reply: async (ok) => {
+      await act(async () => resolve(new Response(JSON.stringify(ok ? { ok: true } : { ok: false, error: "壞了" }))));
+    },
+  };
+}
+
+const button = (host: Element, text: string): HTMLButtonElement | undefined =>
+  [...host.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === text);
+const press = async (host: Element, text: string): Promise<void> => {
+  const b = button(host, text);
+  expect(b, `找不到「${text}」`).toBeDefined();
+  await act(async () => b!.click());
+};
+const type = async (el: HTMLTextAreaElement, v: string): Promise<void> => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+const bars = (host: Element): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[data-block="next-bar"]')];
+const theBar = (host: Element): HTMLElement => {
+  const all = bars(host);
+  expect(all, "應該剛好一條").toHaveLength(1);
+  return all[0]!;
+};
+const hidden = (el: Element): boolean => el.closest("[hidden]") !== null;
+const follows = (a: Element, b: Element): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+// jsdom 不排版：那一條的位置由這裡給。畫面高 768，沒有畫分頁列與頂端那一列。
+function barAt(top: number, bottom: number): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const bar = this.classList.contains("next-bar");
+    return { top: bar ? top : 0, bottom: bar ? bottom : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+  });
+}
+
+describe("長在原地會掉出畫面的改貼底，不用捲就看得到", () => {
+  const stopped = task(7, "實作", "fac-ready");
+  const failed = task(7, "分辨", "fac-triage");
+  const rows: { name: string; node: ReactNode; press: string }[] = [
+    { name: "停下來的「重新派工」", node: <MobileStopped task={stopped} kind="failed" stationKey="implement" now={SINCE} />, press: "重新派工" },
+    { name: "分辨站工人失敗「重新派工」", node: <Failed task={failed} row={null} />, press: "重新派工" },
+    { name: "分辨站工人失敗「判定不做」", node: <Failed task={failed} row={null} />, press: "判定不做" },
+  ];
+
+  for (const row of rows) {
+    it(`${row.name}：超出畫面下緣就貼底`, async () => {
+      barAt(700, 850);
+      deferredPost();
+      const { host } = await mount(row.node);
+      await press(host, row.press);
+      expect(theBar(host).dataset.flow).toBeUndefined();
+    });
+
+    it(`${row.name}：整條在畫面內就留在原地`, async () => {
+      barAt(300, 450);
+      deferredPost();
+      const { host } = await mount(row.node);
+      await press(host, row.press);
+      expect(theBar(host).dataset.flow).toBe("true");
+    });
+  }
+
+  it("跑到畫面上緣外面也貼底", async () => {
+    barAt(-40, 110);
+    deferredPost();
+    const { host } = await mount(rows[0]!.node);
+    await press(host, "重新派工");
+    expect(theBar(host).dataset.flow).toBeUndefined();
+  });
+});
+
+// 手機任務頁的上線站一樣有兩排「重新派工」（需求 2.4）。
+describe("手機上線失敗的兩排「重新派工」：同一時間只有一條", () => {
+  const shipFailed = task(7, "上線", "fac-ready");
+  const node = (
+    <>
+      <MobileStopped task={shipFailed} kind="failed" stationKey="ship" now={SINCE} />
+      <Failed task={shipFailed} row={null} />
+    </>
+  );
+  const STOPPED_ROW = '[data-part="rerun"]';
+  const RUN_ROW = '[data-part="triage-buttons"]';
+
+  for (const [name, pressed, other] of [
+    ["按停下來那一塊", STOPPED_ROW, RUN_ROW],
+    ["按執行紀錄那一排", RUN_ROW, STOPPED_ROW],
+  ] as const) {
+    it(name, async () => {
+      deferredPost();
+      const { host } = await mount(node);
+      await press(host.querySelector(pressed)!, "重新派工");
+      // 那一條在按的那一排的位置，那一排收掉；另一排照原樣看得到。
+      expect(theBar(host).nextElementSibling!.querySelector(pressed)).not.toBeNull();
+      expect(hidden(host.querySelector(pressed)!)).toBe(true);
+      expect(hidden(host.querySelector(other)!)).toBe(false);
+    });
+  }
+});
+
+describe("手機決定頁：那一排卸掉之後接手的那一條貼底", () => {
+  const verify = task(7, "驗證關卡", "fac-evidence", {
+    pulls: [
+      {
+        number: 9,
+        branch: "task/7",
+        state: "open",
+        ci: "success",
+        head_sha: "sha9",
+        risk_note: null,
+        evidence: { body: "## 證據 — 9\n證據內文", at: SINCE, commit: "abc" },
+        evidence_valid: true,
+        impersonated_notes: [],
+      },
+    ],
+  });
+  const page = (tasks: Task[]): ReactNode => <MobileGatePage kind="verify" tasks={tasks} failure={null} number={7} repo="o/r" />;
+
+  it("成功後這一筆離開關卡", async () => {
+    const d = deferredPost();
+    const { host, rerender } = await mount(page([verify]));
+    await press(host, "合併 PR");
+    await press(host, "確定合併");
+    await d.reply(true);
+    await rerender(page([{ ...verify, state: "closed" } as Task]));
+    expect(theBar(host).dataset.flow).toBeUndefined();
+  });
+});
+
+describe("手機回答頁的「改判」", () => {
+  const asking = task(7, "待補充", "fac-needs-info");
+  const node = <MobileAnswer task={asking} failure={null} number={7} />;
+
+  it("親自決定的那一筆：出現同一條", async () => {
+    deferredPost();
+    const { host } = await mount(node, [asking, NEXT]);
+    await press(host, "改判");
+    expect(theBar(host).textContent).toContain("#101");
+  });
+
+  it("不在待決定清單裡：不出現", async () => {
+    deferredPost();
+    const { host } = await mount(node, [NEXT]);
+    await press(host, "改判");
+    expect(bars(host)).toHaveLength(0);
+  });
+});
+
+describe("手機的不處理決定頁", () => {
+  const page = (t: Task | null, number = 7): ReactNode => (
+    <MobileWontDoPage tasks={t === null ? [] : [t]} failure={null} number={number} />
+  );
+  const box = (host: Element): HTMLTextAreaElement => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="送回分辨的理由"]')!;
+
+  it("由上到下：‹ 待決定、不處理與標題、判斷不做的理由、輸入框、關掉、送回分辨", async () => {
+    deferredPost();
+    const { host } = await mount(page(wontDo()));
+    const back = host.querySelector<HTMLAnchorElement>("a.m-back")!;
+    expect(back.textContent).toBe("‹ 待決定");
+    expect(back.getAttribute("href")).toBe("#/m");
+    const head = host.querySelector(".m-wontdo-head")!;
+    expect(head.querySelector("small")!.textContent).toBe("不處理");
+    expect(head.querySelector("h2")!.textContent).toContain("#7");
+    expect(head.querySelector("h2")!.textContent).toContain("任務7");
+    const why = [...host.querySelectorAll("h3")].find((h) => h.textContent === "判斷不做的理由")!;
+    expect(host.textContent).toContain("超出範圍，不做。");
+    const order = [back, head, why, box(host), button(host, "關掉")!, button(host, "送回分辨")!];
+    order.slice(1).forEach((el, i) => expect(follows(order[i]!, el), `第 ${i + 1} 個順序`).toBe(true));
+    expect(box(host).placeholder).toBe("送回分辨的理由（可不填）");
+    // 輸入框與兩顆按鈕在底部那一塊
+    for (const el of [box(host), button(host, "關掉")!, button(host, "送回分辨")!]) expect(el.closest(".m-wontdo-bar")).not.toBeNull();
+  });
+
+  it("沒有理由：寫「沒有寫理由」", async () => {
+    const t = wontDo();
+    const { host } = await mount(page({ ...t, line: { ...t.line, stations: [] } } as Task));
+    expect(host.textContent).toContain("沒有寫理由");
+  });
+
+  for (const [name, t] of [
+    ["換了狀態", task(7, "分辨", "fac-triage")],
+    ["已關掉", { ...wontDo(), state: "closed" } as Task],
+  ] as const) {
+    it(`現在不是不處理（${name}）：寫一句並附回待決定`, async () => {
+      const { host } = await mount(page(t));
+      expect(host.textContent).toContain("這筆現在不在不處理");
+      const home = [...host.querySelectorAll("a")].find((a) => a.textContent === "回待決定")!;
+      expect(home.getAttribute("href")).toBe("#/m");
+      expect(button(host, "關掉")).toBeUndefined();
+    });
+  }
+
+  it("找不到任務、編號不合法、讀取失敗各寫各的", async () => {
+    expect((await mount(page(null))).host.textContent).toContain("找不到任務 #7");
+    expect((await mount(<MobileWontDoPage tasks={[]} failure={null} number={null} />)).host.textContent).toContain("任務編號不合法");
+    expect((await mount(<MobileWontDoPage tasks={null} failure="壞掉" number={7} />)).host.textContent).toContain("讀取失敗：壞掉");
+  });
+
+  for (const [name, path] of [
+    ["關掉", "/api/tasks/7/close"],
+    ["送回分辨", "/api/tasks/7/retriage"],
+  ] as const) {
+    it(`按「${name}」：原地換成那一條`, async () => {
+      const d = deferredPost();
+      const { host } = await mount(page(wontDo()));
+      await press(host, name);
+      expect(d.sent.at(-1)!.url).toBe(path);
+      const bar = theBar(host);
+      expect(bar.textContent).toContain("已送出");
+      expect(bar.textContent).toContain("#101");
+      expect(bar.dataset.flow).toBeUndefined();
+      expect(hidden(host.querySelector(".m-wontdo-bar")!)).toBe(true);
+    });
+  }
+
+  it("送回分辨帶寫的理由；失敗時條收掉、理由還在、底部寫原因", async () => {
+    const d = deferredPost();
+    const { host } = await mount(page(wontDo()));
+    await type(box(host), "其實要做");
+    await press(host, "送回分辨");
+    expect(d.sent.at(-1)!.body).toEqual({ seen: ["fac-wont-do"], reason: "其實要做" });
+    await d.reply(false);
+    expect(bars(host)).toHaveLength(0);
+    expect(box(host).value).toBe("其實要做");
+    expect(hidden(box(host))).toBe(false);
+    expect(host.querySelector('.m-wontdo-bar [role="alert"]')!.textContent).toBe("送出失敗：壞了");
+    expect(button(host, "送回分辨")!.disabled).toBe(false);
+  });
+
+  it("按「留在這裡」：底部只剩結果那一行，輸入框與兩顆按鈕都不回來", async () => {
+    const d = deferredPost();
+    const { host } = await mount(page(wontDo()));
+    await press(host, "關掉");
+    await press(host, "留在這裡");
+    const bottom = (): HTMLElement => host.querySelector<HTMLElement>(".m-wontdo-bar")!;
+    expect(bottom().textContent).toBe("已送出");
+    await d.reply(true);
+    expect(bottom().textContent).toBe("已關掉");
+    expect(bottom().querySelectorAll("button, textarea")).toHaveLength(0);
+  });
+
+  it("成功後讀回新資料已經不是不處理：那一條還在", async () => {
+    const d = deferredPost();
+    const { host, rerender } = await mount(page(wontDo()));
+    await press(host, "關掉");
+    await d.reply(true);
+    await rerender(page({ ...wontDo(), state: "closed" } as Task));
+    await act(async () => reconcile([]));
+    expect(theBar(host).textContent).toContain("已關掉");
+    expect(host.textContent).toContain("這筆現在不在不處理");
+  });
+
+  it("網址與分頁列", () => {
+    expect(parseRoute("#/m/wont-do/106")).toEqual({ page: "m-wont-do", number: 106, raw: "106" });
+    expect(parseRoute("#/m/wont-do/abc")).toEqual({ page: "m-wont-do", number: null, raw: "abc" });
+    expect(tabOf(parseRoute("#/m/wont-do/106"))).toBe("waiting");
+  });
+
+  it("首頁的不處理卡連到這一頁", async () => {
+    const t = wontDo(106);
+    const card = { ...t, line: { ...t.line, waiting: ["確認不做，關掉任務"], waiting_items: [{ kind: "other", text: "確認不做，關掉任務" }] } } as Task;
+    const { host } = await mount(<MobileHome tasks={[card]} now="2026-01-10T00:00:00Z" failure={null} specs={[]} />);
+    const link = host.querySelector<HTMLAnchorElement>("a.m-card")!;
+    expect(link.getAttribute("href")).toBe("#/m/wont-do/106");
+    expect(link.querySelector(".m-card-kind")!.textContent).toBe("不處理");
+    expect(host.textContent).not.toContain("回電腦做");
+  });
+
+  it("輸入框與按鈕固定在分頁列上方，內容底部留白", () => {
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-shell \.m-wontdo-bar\s*\{[^}]*position:\s*fixed[^}]*bottom:\s*calc\(56px/);
+    expect(css).toMatch(/\.m-main:has\(\.m-wontdo-bar\)\s*\{[^}]*padding-bottom/);
+  });
+});

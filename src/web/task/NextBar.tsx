@@ -1,5 +1,5 @@
 import { Button } from "@mantine/core";
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { pickNext } from "../../shared/nextDecision.ts";
 import { closeBar, noteBarFlow, useBar, useSentDecisions, type Sent } from "../actions/sentDecision.ts";
@@ -119,10 +119,26 @@ function NextInfo({ next, remaining }: { next: Task; remaining: number }): React
 // 清單還不能挑下一筆時寫的字。
 const NOT_READY_TEXT = { loading: "正在找下一筆", failed: "讀不到下一筆" } as const;
 
+// 那一條有沒有掉出看得到的範圍：超出分頁列上緣，或躲到頂端那一列後面。
+function offScreen(el: HTMLElement): boolean {
+  const box = el.getBoundingClientRect();
+  const top = document.querySelector(".m-header")?.getBoundingClientRect().bottom ?? 0;
+  const bottom = document.querySelector(".m-tabs")?.getBoundingClientRect().top ?? window.innerHeight;
+  return box.top < top || box.bottom > bottom;
+}
+
 function OpenBar({ mine, sent, flow }: { mine: Sent; sent: ReadonlyMap<number, Sent>; flow: boolean }): ReactNode {
   const { queue, ctx, status } = useDecisionQueue();
   // 手機的任務頁只讀，下一筆直接開手機的決定頁。
   const mobile = useIsMobile();
+  // 手機上長在原地的那一條畫出來之後量一次：掉出畫面就改貼底，不用捲就看得到、按得到
+  // （specs/next-decision-all-sends/design.md 的 F）。只改一次方向，不會來回跳。
+  const bar = useRef<HTMLDivElement>(null);
+  const [fellOff, setFellOff] = useState(false);
+  useLayoutEffect(() => {
+    if (mobile && flow && !fellOff && bar.current !== null && offScreen(bar.current)) setFellOff(true);
+  });
+  const inline = flow && !fellOff;
   // 「決定下一筆」第一次畫出來的那一刻。GO_GUARD_MS 內的點擊不算。清單讀完才畫得出它，不一定是條掛上的時候。
   const shownAt = useRef<number | null>(null);
   if (status === "ready") shownAt.current ??= Date.now();
@@ -143,7 +159,7 @@ function OpenBar({ mine, sent, flow }: { mine: Sent; sent: ReadonlyMap<number, S
     </Button>
   );
   return (
-    <div className="next-bar" data-block="next-bar" data-phase={mine.phase} {...(flow ? { "data-flow": "true" } : {})} role="status">
+    <div ref={bar} className="next-bar" data-block="next-bar" data-phase={mine.phase} {...(inline ? { "data-flow": "true" } : {})} role="status">
       <span className="next-bar-done">
         <Done size={16} aria-hidden />
         {resultText(mine)}

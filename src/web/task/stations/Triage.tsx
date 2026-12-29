@@ -19,7 +19,7 @@ import { hasRunRows, RunCalls } from "../run/RunCalls.tsx";
 import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { runHref } from "../stepHref.ts";
-import { TriageButtons } from "./TriageButtons.tsx";
+import { FAILED_ANCHOR, TriageButtons } from "./TriageButtons.tsx";
 import { sumTokens, triageScene } from "./triageScene.ts";
 import { triageSteps, type TriageStep } from "./triageSteps.ts";
 import { WaitBody } from "./WaitBody.tsx";
@@ -95,7 +95,7 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
         </section>
       ) : null}
       {triageAvailable(task) ? (
-        <NextBar task={task} flow>
+        <NextBar task={task} anchor={FAILED_ANCHOR} flow>
           <TriageButtons task={task} scene="failed" />
         </NextBar>
       ) : null}

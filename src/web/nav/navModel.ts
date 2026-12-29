@@ -29,6 +29,7 @@ export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView
     case "m-answer":
     case "m-review":
     case "m-verify":
+    case "m-wont-do":
     case "m-task":
       return { current: "home", crumbs: [] };
     case "m-line":
