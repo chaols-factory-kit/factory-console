@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：最新的，腳手架之後只改了說明",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=latest-docs。差異頁是 /?seed-scaffold=latest-docs#/scaffold-diff（手機 /?seed-scaffold=latest-docs#/m/scaffold-diff）。腳手架有比較新的版本，但沒有會影響工廠的改動",
+  "from": "specs/scaffold-diff/"
+}

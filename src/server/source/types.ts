@@ -176,6 +176,15 @@ export interface DefaultBranchFile {
   sha: string;
 }
 
+// 一筆升級或略過的請求（帶 fac-upgrade 或 fac-upgrade-skip 的 issue）。它不是產品產線的任務。
+export interface UpgradeRequest {
+  number: number;
+  state: "open" | "closed";
+  labels: string[];
+  title: string;
+  body: string;
+}
+
 // 讀單筆任務的結果。404 與編號其實是 PR 是 deleted；轉址是 moved；其他錯誤丟例外。
 export type GetTaskResult = { kind: "found"; issue: IssueRef } | { kind: "deleted" } | { kind: "moved" };
 
@@ -195,7 +204,10 @@ export interface ReadSource {
   readDesignFile?(path: string): Promise<DesignFileResult>;
   // 設計稿資料夾的一層，預設分支。路徑要過 isDesignPath 而且以 / 結尾，不然丟例外。資料夾在前，不截斷。不進快取。
   listDesignDir?(path: string): Promise<DesignDirResult>;
+  // 三種任務清單與 getTask 都不回升級與略過的請求（帶 fac-upgrade 或 fac-upgrade-skip 的 issue）。
   listTasks(): Promise<IssueRef[]>;
+  // 升級與略過的請求，開的關的都回，依編號。只讀。
+  listUpgradeRequests(): Promise<UpgradeRequest[]>;
   // 輪詢用。state=open 的任務，排掉 PR。形狀同 listTasks。
   listOpenTasks(): Promise<IssueRef[]>;
   // 增量清單用。state=closed 且 updated_at 不早於 since（ISO 8601）的任務，排掉 PR。沒有的來源，快取層每次讀完整清單。

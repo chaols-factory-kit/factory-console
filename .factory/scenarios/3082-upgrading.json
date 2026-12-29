@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：正在升級",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=upgrading。差異頁是 /?seed-scaffold=upgrading#/scaffold-diff（手機 /?seed-scaffold=upgrading#/m/scaffold-diff）。升級已經送出、還沒結束",
+  "from": "specs/scaffold-diff/"
+}

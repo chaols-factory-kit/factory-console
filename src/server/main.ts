@@ -28,6 +28,7 @@ import { createTypicalCache } from "./local/typical-cache.ts";
 import type { LineContext } from "./routes/read.ts";
 import type { UsageDirs } from "./routes/usage.ts";
 import type { ReportsDirs } from "./routes/usage-reports.ts";
+import type { ScaffoldFiles } from "./routes/scaffold-diff.ts";
 import { createCachedSource } from "./source/cached.ts";
 import { createConditionalOctokit } from "./source/conditional.ts";
 import { createGithubSource, createOctokitFromCredential, type OctokitLike } from "./source/github.ts";
@@ -235,6 +236,13 @@ export function outerDir(config: { source: "github" | "seed"; local_path: string
   return config.source === "seed" ? join(root, "seed", "outer") : join(config.local_path, ".factory", "outer");
 }
 
+// 「與腳手架差異」讀的兩個檔案。seed 模式不給：預覽讀 seed/scaffold-diff/。
+export function scaffoldFiles(config: { source: "github" | "seed"; local_path: string }): ScaffoldFiles | undefined {
+  if (config.source === "seed") return undefined;
+  const dir = join(config.local_path, ".factory");
+  return { upgradeFile: join(dir, "dispatch-upgrade.json"), manifestFile: join(dir, "manifest.json") };
+}
+
 // 用量頁讀的檔案與目錄。seed 模式只讀 seed/，不碰工廠的 .factory/。
 export function usageDirs(
   config: { source: "github" | "seed"; local_path: string },
@@ -403,7 +411,9 @@ async function main(): Promise<void> {
   await startPlanServer({ port: config.annotate_port, consolePort: config.port, reader });
 
   const standing = standingDirs(config, root);
+  const scaffold = scaffoldFiles(config);
   const { address, addresses } = await startServer({
+    ...(scaffold ? { scaffoldFiles: scaffold } : {}),
     annotatePort: config.annotate_port,
     ...(lan ? { lan } : {}),
     ...(machine ? { machine } : {}),

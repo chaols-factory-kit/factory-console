@@ -367,6 +367,8 @@ export function createCachedSource(
     // 規格的歷史版本：展開才讀，不進快取。
     readSpecVersions: inner.readSpecVersions ? (path, ref) => inner.readSpecVersions!(path, ref) : undefined,
 
+    // 升級與略過的請求：這一層不存，讀取路由自己記 10 秒。
+    listUpgradeRequests: () => inner.listUpgradeRequests(),
     getPull: (number) => inner.getPull(number),
     // 單筆讀取，只轉接，不暫存。
     listPullsForTask: (number) => inner.listPullsForTask(number),
