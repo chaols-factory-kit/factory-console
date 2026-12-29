@@ -68,6 +68,7 @@ export interface ActionDeps {
 const fail = (error: string): EventResult => ({ ok: false, error });
 
 export const SCAFFOLD_STALE = "內容變了，請重新看一次";
+export const SCAFFOLD_SKIP_PENDING = "剛剛按了略過，等它處理完再升級";
 
 // released 的一項變成一個比對用的字串。分不出的是名稱；放鬆的連放掉的格一起比，格的先後不算。看不懂回 null。
 function releasedKey(x: unknown): string | null {
@@ -491,8 +492,15 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
       return job;
     });
 
+  // 同版的略過任務還開著時，「升級」鈕（upgrade 與 confirm）不送：派工由新到舊處理，
+  // 舊的略過最後才做，會把剛開或剛確認的升級收掉。
+  const skipPending = (requests: ScaffoldSnapshot["requests"], commit: string): Promise<EventResult> | null =>
+    hasOpenRequest(requests, UPGRADE_SKIP_LABEL, commit) ? Promise.resolve(fail(SCAFFOLD_SKIP_PENDING)) : null;
+
   scaffoldRoute("/api/scaffold-diff/upgrade", (view, requests, _body, events) => {
     const commit = view.latest.commit;
+    const pending = skipPending(requests, commit);
+    if (pending) return pending;
     const allowed =
       (view.state === "available" || view.state === "skipped") &&
       view.checks.untouched.ok &&
@@ -512,7 +520,9 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   });
 
   // 確認只對畫面上那一版有效：同一筆、同一版、放掉的東西一項不多一格不差。
-  scaffoldRoute("/api/scaffold-diff/confirm", (view, _requests, body, events) => {
+  scaffoldRoute("/api/scaffold-diff/confirm", (view, requests, body, events) => {
+    const pending = skipPending(requests, view.latest.commit);
+    if (pending) return pending;
     const issue = view.confirmIssue;
     if (issue === null || body.issue !== issue || !Array.isArray(body.released)) return null;
     const seen = body.released.map(releasedKey);

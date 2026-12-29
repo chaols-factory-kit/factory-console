@@ -23,6 +23,7 @@ const CREATE = "POST /repos/{owner}/{repo}/issues";
 const LABELS = "POST /repos/{owner}/{repo}/issues/{issue_number}/labels";
 
 const STALE = "內容變了，請重新看一次";
+const SKIP_PENDING = "剛剛按了略過，等它處理完再升級";
 
 const LOOSER = [
   { title: "放鬆甲", gates: ["看風險說明", "看證據後合併"] },
@@ -197,10 +198,29 @@ describe("POST /api/scaffold-diff/upgrade", () => {
     expect(writes(t)).toEqual([{ route: CREATE, title: `升級腳手架 ${NEW}`, body: "控制台按了升級。", labels: ["fac-upgrade"] }]);
   });
 
-  it("別版開著的升級任務不擋", async () => {
-    const t = make({ tasks: [upgradeTask(40, {}, OLD)] });
+  it("別版開著的升級與略過任務不擋", async () => {
+    const t = make({ tasks: [upgradeTask(40, {}, OLD), skipTask(41, { state: "open" }, OLD)] });
     expect((await t.post("upgrade", { target: NEW })).ok).toBe(true);
     expect(t.calls).toHaveLength(1);
+  });
+
+  // 派工先處理比較新的升級、再處理舊的略過，會把剛開的升級關掉。
+  it("同版的略過任務還開著：不送，一個事件都沒有", async () => {
+    const t = make({ tasks: [skipTask(40, { state: "open" })] });
+    expect(await t.post("upgrade", { target: NEW })).toEqual({ ok: false, error: SKIP_PENDING });
+    expect(t.calls).toHaveLength(0);
+  });
+
+  it("按了略過馬上按升級不送；派工關掉那一筆略過之後送得出去", async () => {
+    const t = make();
+    expect((await t.post("skip", { target: NEW })).ok).toBe(true);
+    expect(await t.post("upgrade", { target: NEW })).toEqual({ ok: false, error: SKIP_PENDING });
+    expect(t.calls).toHaveLength(1);
+
+    t.tasks[0]!.state = "closed";
+    vi.advanceTimersByTime(60_000);
+    expect((await t.post("upgrade", { target: NEW })).ok).toBe(true);
+    expect(writes(t)[1]).toMatchObject({ route: CREATE, labels: ["fac-upgrade"] });
   });
 
   it.each<[string, AppOpts, unknown]>([
@@ -270,10 +290,17 @@ describe("POST /api/scaffold-diff/confirm", () => {
     expect(await t.post("confirm", { ...CONFIRM, released })).toEqual({ ok: true });
   });
 
-  it("略過之後派工還沒收掉那一筆，仍然可以確認", async () => {
+  it("同版的略過任務已經關掉、那一筆升級還開著：仍然可以確認", async () => {
     const t = make({ file: WAITING.file, tasks: [upgradeTask(50), skipTask(51)] });
     expect(await t.view()).toMatchObject({ state: "skipped", confirmIssue: 50 });
     expect((await t.post("confirm", CONFIRM)).ok).toBe(true);
+  });
+
+  // 停下來等確認的那一版，「升級」鈕走的是這一支。派工處理略過時會把那一筆升級收掉。
+  it("同版的略過任務還開著：不送，一個事件都沒有", async () => {
+    const t = make({ file: WAITING.file, tasks: [upgradeTask(50), skipTask(51, { state: "open" })] });
+    expect(await t.post("confirm", CONFIRM)).toEqual({ ok: false, error: SKIP_PENDING });
+    expect(t.calls).toHaveLength(0);
   });
 
   it.each<[string, AppOpts, unknown]>([
