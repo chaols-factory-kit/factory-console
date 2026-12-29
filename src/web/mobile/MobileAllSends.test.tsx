@@ -201,6 +201,90 @@ describe("長在原地會掉出畫面的改貼底，不用捲就看得到", () =
   });
 });
 
+// 按下去之後「決定下一筆」不能跟剛按的那顆重疊（next-decision 2.6，#3177 退回）。
+// jsdom 不排版：剛按的鈕的位置由測試給；那一條的兩顆照它現在是貼底、對調還是長在原地給，數字是 390 寬預覽量的。
+const SPAN = {
+  fixed: [12, 138], // 貼底：「決定下一筆」在左
+  swapped: [252, 378], // 貼底、左右對調
+  flow: [236, 362], // 長在原地：靠右
+} as const;
+const rect = (left: number, right: number, top: number, bottom: number): DOMRect =>
+  ({ left, right, top, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+const goKind = (bar: HTMLElement): keyof typeof SPAN => (bar.dataset.flow === "true" ? "flow" : bar.dataset.swap === "true" ? "swapped" : "fixed");
+// 貼底的那一條固定在 674–788，兩顆在 688–732。長在原地的那一條在剛按的那顆的高度。
+function goRect(bar: HTMLElement, pressed: DOMRect): DOMRect {
+  const kind = goKind(bar);
+  const top = kind === "flow" ? pressed.top + 14 : 688;
+  const [left, right] = SPAN[kind];
+  return rect(left, right, top, top + 44);
+}
+function layout(pressed: DOMRect): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const bar = this.closest<HTMLElement>(".next-bar");
+    if (bar === null) return this.tagName === "BUTTON" ? pressed : rect(0, 0, 0, 0);
+    if (this.classList.contains("next-bar-go")) return goRect(bar, pressed);
+    return bar.dataset.flow === "true" ? rect(29, 361, pressed.top, pressed.top + 147) : rect(0, 390, 674, 788);
+  });
+}
+const overlaps = (a: DOMRect, b: DOMRect): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+describe("「決定下一筆」不蓋到剛按的那顆（#3177 退回）", () => {
+  const failed = task(7, "分辨", "fac-triage");
+  const LEFT = [29, 151] as const; // 「重新派工」
+  const RIGHT = [159, 280] as const; // 「判定不做」
+
+  async function pressAt(name: string, [left, right]: readonly [number, number], top: number): Promise<{ bar: HTMLElement; pressed: DOMRect }> {
+    const pressed = rect(left, right, top, top + 44);
+    layout(pressed);
+    deferredPost();
+    const { host } = await mount(<Failed task={failed} row={null} />);
+    await press(host, name);
+    return { bar: theBar(host), pressed };
+  }
+
+  it("左邊的鈕在那一條的高度：貼底、兩顆左右對調", async () => {
+    const { bar, pressed } = await pressAt("重新派工", LEFT, 698);
+    expect(goKind(bar)).toBe("swapped");
+    expect(overlaps(goRect(bar, pressed), pressed)).toBe(false);
+  });
+
+  it("右邊的鈕在內文中段：長在原地會蓋到它，改貼底", async () => {
+    const { bar, pressed } = await pressAt("判定不做", RIGHT, 578);
+    expect(goKind(bar)).toBe("fixed");
+    expect(overlaps(goRect(bar, pressed), pressed)).toBe(false);
+  });
+
+  it("右邊的鈕在那一條的高度：貼底，照原稿的順序就不蓋到", async () => {
+    const { bar, pressed } = await pressAt("判定不做", RIGHT, 698);
+    expect(goKind(bar)).toBe("fixed");
+    expect(overlaps(goRect(bar, pressed), pressed)).toBe(false);
+  });
+
+  // 成功後結果字變長會多一行，那一條往上長：現在沒蓋到、長高之後會蓋到的，一開始就對調，看到之後不再換邊。
+  it("左邊的鈕在兩顆上方一行以內：一樣對調", async () => {
+    const pressed = rect(...LEFT, 640, 684); // 兩顆在 688 起
+    layout(pressed);
+    deferredPost();
+    const { host } = await mount(<MobileWontDoPage tasks={[wontDo()]} failure={null} number={7} />);
+    await press(host, "關掉");
+    expect(goKind(theBar(host))).toBe("swapped");
+  });
+
+  it("剛按的鈕離那一條很遠：順序照原稿", async () => {
+    const pressed = rect(16, 74, 491, 535);
+    layout(pressed);
+    deferredPost();
+    const { host } = await mount(<MobileWontDoPage tasks={[wontDo()]} failure={null} number={7} />);
+    await press(host, "關掉");
+    expect(goKind(theBar(host))).toBe("fixed");
+  });
+
+  it("對調的那一條用 row-reverse", () => {
+    const css = readFileSync("src/web/mobile/mobile.css", "utf8");
+    expect(css).toMatch(/\.m-shell \.next-bar\[data-swap="true"\] \.next-bar-btns,[^{]*\{[^}]*flex-direction:\s*row-reverse/);
+  });
+});
+
 // 手機任務頁的上線站一樣有兩排「重新派工」（需求 2.4）。
 describe("手機上線失敗的兩排「重新派工」：同一時間只有一條", () => {
   const shipFailed = task(7, "上線", "fac-ready");

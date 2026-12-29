@@ -25,6 +25,28 @@ export interface Sent {
   anchor: string;
   // 最後一次畫條的那一排貼不貼底（true 是不貼底）。還沒有哪一排畫過就沒有。
   flow?: boolean;
+  // 剛按的那顆鈕在畫面上的位置。手機那一條靠它讓開。不是按鈕按出來的就沒有。
+  pressed?: Pressed;
+}
+
+export interface Pressed {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+// 按下的那一刻就量：React 重畫之後那顆鈕已經收掉了，所以掛在 capture。
+let lastPressed: Pressed | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "click",
+    (e) => {
+      const button = e.target instanceof Element ? e.target.closest("button") : null;
+      if (button !== null) lastPressed = button.getBoundingClientRect();
+    },
+    true,
+  );
 }
 
 // 成功之後超過這麼久還沒放手，就放手。免得成功了但狀態沒變的任務永遠被藏。
@@ -68,7 +90,17 @@ export function signatureOf(t: Task | null | undefined): Signature {
 // 按下那一刻。同一筆又按就用後者覆蓋。
 export function beginDecision(task: number, sig: Signature, doneLabel?: string, anchor = "main"): void {
   const next = new Map(store);
-  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, page: currentPage(), anchor, ...(doneLabel === undefined ? {} : { doneLabel }) });
+  next.set(task, {
+    task,
+    phase: "sent",
+    seenAt: sig,
+    barOpen: true,
+    page: currentPage(),
+    anchor,
+    ...(doneLabel === undefined ? {} : { doneLabel }),
+    ...(lastPressed === null ? {} : { pressed: lastPressed }),
+  });
+  lastPressed = null;
   commit(next, without(kept, task));
 }
 
@@ -149,6 +181,7 @@ export function reconcile(
 }
 
 export function clearSentDecisions(): void {
+  lastPressed = null;
   if (store.size === 0 && kept.size === 0 && locks.size === 0) return;
   locks = new Map();
   commit(new Map(), new Map());

@@ -450,7 +450,9 @@ a.m-card:focus-visible {
 .m-shell .next-bar-btns .next-bar-go {
   justify-content: center;
 }
-/* 跟在內文後面的那一條長在原地，剛按的那顆在左邊：「決定下一筆」改靠右，不蓋到它（next-decision 2.6）。 */
+/* 跟在內文後面的那一條長在原地，剛按的那顆在左邊：「決定下一筆」改靠右，不蓋到它（next-decision 2.6）。
+   貼底的那一條量到會蓋到剛按的那顆時（data-swap），一樣改靠右。 */
+.m-shell .next-bar[data-swap="true"] .next-bar-btns,
 .m-shell .next-bar[data-flow="true"] .next-bar-btns {
   flex-direction: row-reverse;
 }

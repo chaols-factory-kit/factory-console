@@ -2,7 +2,7 @@ import { Button } from "@mantine/core";
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { pickNext } from "../../shared/nextDecision.ts";
-import { closeBar, noteBarFlow, useBar, useSentDecisions, type Sent } from "../actions/sentDecision.ts";
+import { closeBar, noteBarFlow, useBar, useSentDecisions, type Pressed, type Sent } from "../actions/sentDecision.ts";
 import { Done } from "../icons/index.ts";
 import { mobileNextHref } from "../mobile/nextHref.ts";
 import { useSubtask } from "../relations/SubtaskContext.tsx";
@@ -127,18 +127,37 @@ function offScreen(el: HTMLElement): boolean {
   return box.top < top || box.bottom > bottom;
 }
 
+// 貼底的那一條，成功後結果字變長會多一行、往上長：「決定下一筆」往上移這麼多以內。
+const ROW_GROWTH = 32;
+
+// 「決定下一筆」有沒有蓋到剛按的那顆。slack 是它之後還可能往上移多少：
+// 一開始就算進去，廠主看到兩顆之後不再換邊。
+function covers(go: Element | null, pressed: Pressed | undefined, slack: number): boolean {
+  if (go === null || pressed === undefined) return false;
+  const box = go.getBoundingClientRect();
+  return box.left < pressed.right && box.right > pressed.left && box.top - slack < pressed.bottom && box.bottom > pressed.top;
+}
+
 function OpenBar({ mine, sent, flow }: { mine: Sent; sent: ReadonlyMap<number, Sent>; flow: boolean }): ReactNode {
   const { queue, ctx, status } = useDecisionQueue();
   // 手機的任務頁只讀，下一筆直接開手機的決定頁。
   const mobile = useIsMobile();
-  // 手機上長在原地的那一條畫出來之後量一次：掉出畫面就改貼底，不用捲就看得到、按得到
-  // （specs/next-decision-all-sends/design.md 的 F）。只改一次方向，不會來回跳。
+  // 手機上那一條畫出來之後量一次。長在原地的那一條掉出畫面就改貼底，不用捲就看得到、按得到
+  // （specs/next-decision-all-sends/design.md 的 F）。
+  // 「決定下一筆」也不能蓋到剛按的那顆（next-decision 2.6）：長在原地的蓋到就改貼底，貼底的蓋到就兩顆左右對調。
+  // 兩件都只改一次方向，不會來回跳。
   const bar = useRef<HTMLDivElement>(null);
-  const [fellOff, setFellOff] = useState(false);
+  const [fixed, setFixed] = useState(false);
+  const [swap, setSwap] = useState(false);
+  const inline = flow && !fixed;
   useLayoutEffect(() => {
-    if (mobile && flow && !fellOff && bar.current !== null && offScreen(bar.current)) setFellOff(true);
+    const el = bar.current;
+    if (!mobile || el === null) return;
+    const go = el.querySelector(".next-bar-go");
+    if (inline) {
+      if (offScreen(el) || covers(go, mine.pressed, 0)) setFixed(true);
+    } else if (!swap && covers(go, mine.pressed, ROW_GROWTH)) setSwap(true);
   });
-  const inline = flow && !fellOff;
   // 「決定下一筆」第一次畫出來的那一刻。GO_GUARD_MS 內的點擊不算。清單讀完才畫得出它，不一定是條掛上的時候。
   const shownAt = useRef<number | null>(null);
   if (status === "ready") shownAt.current ??= Date.now();
@@ -159,7 +178,7 @@ function OpenBar({ mine, sent, flow }: { mine: Sent; sent: ReadonlyMap<number, S
     </Button>
   );
   return (
-    <div ref={bar} className="next-bar" data-block="next-bar" data-phase={mine.phase} {...(inline ? { "data-flow": "true" } : {})} role="status">
+    <div ref={bar} className="next-bar" data-block="next-bar" data-phase={mine.phase} {...(inline ? { "data-flow": "true" } : {})} {...(swap ? { "data-swap": "true" } : {})} role="status">
       <span className="next-bar-done">
         <Done size={16} aria-hidden />
         {resultText(mine)}
