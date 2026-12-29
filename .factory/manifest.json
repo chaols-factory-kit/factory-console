@@ -1,8 +1,8 @@
 {
   "scaffold": {
-    "version": "5f1b740",
-    "commit": "5f1b74096e4693424a93768ab78ae94cbc64e266",
-    "repo": "https://github.com/ChaoLiou/factory-scaffold.git"
+    "version": "513c494",
+    "commit": "513c4945a2e73c65c3999045626673f60de2e096",
+    "repo": "https://github.com/chaols-factory-kit/factory-scaffold.git"
   },
   "tier": "L3",
   "console": {
@@ -89,7 +89,7 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "a2209b36caa9ea302ef7fc4b01f00ff7f87b0bd197498542b271502b6439143f"
+      "sha256": "bb47d47dfcd43c5125701146fdc79e2fdb127bbfdefcc38ce90d6f3dd004c180"
     },
     ".factory/gates.json": {
       "mode": "file",
