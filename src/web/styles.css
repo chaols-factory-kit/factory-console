@@ -1215,6 +1215,9 @@
   /* 執行紀錄：沒過、後來過了的綠底，以及那一列的動詞與狀態字。 */
   --run-later-bg: #e9f7ec;
   --run-later-text: #1c6b33;
+  /* 定位畫面的綠底用。跟下面 .run-call[data-status="later"] 的錯誤訊息、時間按鈕同一組。 */
+  --run-later-error: #b02525;
+  --run-later-link: #1761a5;
   /* 換框的卡片閃的顏色：底色與外圈。 */
   --flash-bg: #ffe8a3;
   --flash-ring: #e67700;
@@ -1331,6 +1334,8 @@
   --warn-on-danger: var(--warn);
   --run-later-bg: #1b3323;
   --run-later-text: #8fd6a3;
+  --run-later-error: #ff9d9d;
+  --run-later-link: #7cc0ff;
   --flash-bg: #5c4300;
   --flash-ring: #ffa94d;
   --line-visited: #51cf66;

@@ -184,7 +184,7 @@ describe("停在一個動作", () => {
 
   it("失敗數跟總覽行同一個算法：後來過了的、被擋的不算", async () => {
     await show(ok(record([call({ status: "failed", passed_by: 1 }), call(), call({ status: "blocked" }), call({ status: "failed" })])), action(1));
-    expect($('[data-part="count"]')!.textContent).toBe("4 個動作・1 個失敗");
+    expect($('[data-part="count"]')!.textContent).toBe("4 個動作・1 個失敗・1 個後來過了");
   });
 
   it("一列有開始時間、工具名、花多久，下面一行是指令或目標", async () => {
@@ -247,6 +247,199 @@ describe("停在一個動作", () => {
     await show(ok(record(THREE)), action(1));
     for (const b of $$("button")) expect(b.getAttribute("aria-expanded"), b.textContent ?? "").not.toBeNull();
     expect($$("a, input, textarea")).toEqual([]);
+  });
+});
+
+describe("後來過了（specs/run-log-later-passed 6.1）", () => {
+  const at = (s: number): number => T0 + s * 1000;
+  // 第 1、2 個沒過，第 3 個是後來過了的那一次，第 4 個到最後都沒過。
+  const story = (): RunCall[] => [
+    call({ input: '{"command":"t1"}', status: "failed", passed_by: 2, error: { kind: "text", text: "壞一" }, started_at_ms: at(1) }),
+    call({ input: '{"command":"t2"}', status: "failed", passed_by: 2, error: { kind: "text", text: "壞二" }, started_at_ms: at(2) }),
+    call({ input: '{"command":"t3"}', started_at_ms: at(3) }),
+    call({ input: '{"command":"t4"}', status: "failed", error: { kind: "text", text: "壞四" }, started_at_ms: at(4) }),
+  ];
+  const row = (index: number, scope = ""): HTMLElement => $(`${scope} [data-call="${index}"]`.trim())!;
+  const head = (index: number, scope = ""): HTMLButtonElement => row(index, scope).querySelector("button")!;
+  const mark = (index: number): Element => row(index).querySelector('[data-part="mark"]')!;
+  const next = (index: number, scope = ""): string | null => row(index, scope).querySelector('[data-part="next"]')?.textContent ?? null;
+  const hits = (): string[] => $$("[data-hit]").map((r) => r.getAttribute("data-call")!);
+  const jumped = (): (string | null)[] => scrolls.map((s) => s.el.getAttribute("data-call"));
+
+  it("later 列寫「沒過，後來過了」沒有圖示；passed 列寫打勾加「過了，前面 2 次沒過」；failed 列照舊；全部收著", async () => {
+    await show(ok(record(story())), action(4));
+    expect(rows().map((r) => r.getAttribute("data-status"))).toEqual(["later", "later", "passed", "failed"]);
+    expect(mark(1).textContent).toBe("沒過，後來過了");
+    expect(mark(1).querySelector("svg")).toBeNull();
+    expect(mark(3).textContent?.trim()).toBe("過了，前面 2 次沒過");
+    expect(mark(3).querySelector("svg")).not.toBeNull();
+    expect(mark(4).textContent).toBe("失敗");
+    expect($$("[data-part='body']")).toEqual([]);
+  });
+
+  it("點開兩種列：原本內容上面多一行，later 列照樣有錯誤訊息", async () => {
+    await show(ok(record(story())), action(4));
+    await click(head(1));
+    expect(next(1)).toBe(`後來在 ${formatClock(at(3))} 過了`);
+    expect(row(1).querySelector('[data-part="body"]')!.firstElementChild!.getAttribute("data-part")).toBe("next");
+    expect(row(1).querySelector('[data-part="body"]')!.textContent).toContain("壞一");
+    await click(head(3));
+    expect(next(3)).toBe(`前面沒過的：${formatClock(at(1))}、${formatClock(at(2))}`);
+    expect(row(3).querySelector('[data-part="body"]')!.firstElementChild!.getAttribute("data-part")).toBe("next");
+    await click(head(4));
+    expect(next(4)).toBeNull();
+  });
+
+  it("時間讀不到時，按鈕寫「那一次」", async () => {
+    await show(ok(record([call({ status: "failed", passed_by: 1 }), call({ started_at_ms: null })])), action(1));
+    await click(head(1));
+    expect(next(1)).toBe("後來在 那一次 過了");
+  });
+
+  it("「失敗」不含後來過了的，多「N 個後來過了」；跟「M 個失敗」一樣不能點", async () => {
+    await show(ok(record(story())), action(4));
+    expect($('[data-part="count"]')!.textContent).toBe("4 個動作・1 個失敗・2 個後來過了");
+    expect($$('[data-part="count"] button, [data-part="count"] a')).toEqual([]);
+  });
+
+  it("停在整輪：動作數那一行同一個算法；是 0 就不寫那一段", async () => {
+    await show(ok(record(story().slice(0, 3))), TOTAL);
+    expect($('[data-part="count"]')!.textContent).toBe("3 個動作・2 個後來過了");
+  });
+
+  it("點時間：捲到那一列並框 1.5 秒；目標動作照舊框著，開合不變；再點一次照樣捲", async () => {
+    await show(ok(record(story())), action(4));
+    await click(head(1));
+    scrolls = [];
+    vi.useFakeTimers();
+    await click(button(formatClock(at(3))));
+    expect(jumped()).toEqual(["3"]);
+    expect(scrolls[0]!.block).toBe("center");
+    expect(hits()).toEqual(["3"]);
+    expect(framed().map((r) => r.getAttribute("data-call"))).toEqual(["4"]);
+    expect(head(3).getAttribute("aria-expanded")).toBe("false");
+    await act(async () => void vi.advanceTimersByTime(1000));
+    await click(button(formatClock(at(3))));
+    expect(jumped()).toEqual(["3", "3"]);
+    await act(async () => void vi.advanceTimersByTime(1499));
+    expect(hits()).toEqual(["3"]);
+    await act(async () => void vi.advanceTimersByTime(1));
+    expect(hits()).toEqual([]);
+    expect(framed().map((r) => r.getAttribute("data-call"))).toEqual(["4"]);
+  });
+
+  it("從 passed 列點時間，跳回沒過的那一列", async () => {
+    await show(ok(record(story())), action(4));
+    await click(head(3));
+    scrolls = [];
+    await click(button(formatClock(at(2))));
+    expect(jumped()).toEqual(["2"]);
+    expect(hits()).toEqual(["2"]);
+    await act(async () => root.unmount());
+  });
+
+  // 整輪：第 1 個沒過得很快，不在花最久的 5 個裡；後來過了的那一次在。
+  const long = (): RunCall[] => [
+    call({ input: '{"command":"quick"}', status: "failed", passed_by: 1, started_at_ms: at(1), duration_ms: 1 }),
+    ...Array.from({ length: 5 }, (_, i) => call({ input: `{"command":"slow${i}"}`, started_at_ms: at(i + 2), duration_ms: 9000 })),
+  ];
+  const LONGEST = '[data-part="longest"]';
+  const ALL = '[data-part="all"]';
+
+  it("花最久的清單也分列；要跳的那一列不在裡面，就先展開全部動作再捲", async () => {
+    await show(ok(record(long())), TOTAL);
+    expect(row(2, LONGEST).getAttribute("data-status")).toBe("passed");
+    await click(head(2, LONGEST));
+    scrolls = [];
+    await click(button(formatClock(at(1))));
+    expect(button("收起全部動作").getAttribute("aria-expanded")).toBe("true");
+    expect(jumped()).toEqual(["1"]);
+    expect(scrolls[0]!.el.closest(ALL)).not.toBeNull();
+    expect(hits()).toEqual(["1"]);
+    // 收起再展開：不重捲上一次的。
+    scrolls = [];
+    await click(button("收起全部動作"));
+    await click(button("展開全部動作"));
+    expect(jumped()).toEqual([]);
+    expect(hits()).toEqual([]);
+    await act(async () => root.unmount());
+  });
+
+  it("停在工人最後說的一句：展開的清單一樣能跳", async () => {
+    await show(ok(record(story(), { summary: "只有一句" })), saidAt("只有一句"));
+    await click(button("展開動作"));
+    await click(head(1));
+    scrolls = [];
+    await click(button(formatClock(at(3))));
+    expect(jumped()).toEqual(["3"]);
+    await act(async () => root.unmount());
+  });
+
+  const css = readFileSync("src/web/task/position/position.module.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  // 一個選擇器最後設的某個屬性。
+  const prop = (selector: string, name: string): string => {
+    const found = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, sels]) => sels!.split(",").some((s) => s.trim() === selector))
+      .flatMap(([, , body]) => [...body!.matchAll(new RegExp(`(?<![-\\w])${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]!.trim()));
+    expect(found.at(-1), `${selector} 的 ${name}`).toBeDefined();
+    return found.at(-1)!;
+  };
+  const LATER = '.row[data-status="later"]';
+  const PASSED = '.row[data-status="passed"]';
+
+  it("綠底與綠字用 styles.css 的兩個變數", () => {
+    expect(prop(LATER, "background")).toBe("var(--run-later-bg)");
+    for (const sel of [`${LATER} .name`, `${LATER} .mark`, `${PASSED} .mark`, ".laterCount"]) {
+      expect(prop(sel, "color"), sel).toBe("var(--run-later-text)");
+    }
+  });
+
+  it("綠底上每一種字，淺色與深色都在 4.5 以上", () => {
+    const styles = readFileSync("src/web/styles.css", "utf8");
+    const theme = (start: RegExp): string => {
+      const m = start.exec(styles)!;
+      return styles.slice(m.index, styles.indexOf("\n}", m.index));
+    };
+    const get = (body: string, name: string): string => new RegExp(`${name}:\\s*([^;]+);`).exec(body)![1]!.trim();
+    const lum = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      }) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string): number => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    expect(prop(`${LATER} .duration[data-warn]`, "color")).toBe("var(--warn-on-danger)");
+    expect(prop(`${LATER} .next`, "color")).toBe("inherit");
+    const light = theme(/^:root\s*\{/m);
+    const dark = theme(/^:root\[data-mantine-color-scheme="dark"\]\s*\{/m);
+    expect(prop(`${LATER} .error`, "color")).toBe("var(--run-later-error)");
+    expect(prop(`${LATER} .jump`, "color")).toBe("var(--run-later-link)");
+    const own = ["--run-later-error", "--run-later-link"];
+    const themes = [
+      // 內文色是 Mantine 的預設值。
+      { bg: get(light, "--run-later-bg"), fgs: ["#000000", get(light, "--run-later-text"), get(light, "--warn-on-danger"), ...own.map((v) => get(light, v))] },
+      { bg: get(dark, "--run-later-bg"), fgs: ["#c9c9c9", get(dark, "--run-later-text"), get(dark, "--warn"), ...own.map((v) => get(dark, v))] },
+    ];
+    for (const { bg, fgs } of themes) {
+      for (const fg of fgs) expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // 兩個變數跟執行紀錄綠底上的錯誤訊息、時間按鈕是同一組顏色。
+    const DARK = ':root[data-mantine-color-scheme="dark"] ';
+    for (const [name, sel] of [["--run-later-error", ".run-call-error"], ["--run-later-link", ".run-jump"]] as const) {
+      for (const [scope, body] of [["", light], [DARK, dark]] as const) {
+        const rule = `\n${scope}.run-call[data-status="later"] ${sel} {\n  color: ${get(body, name)};`;
+        expect(styles).toContain(rule);
+      }
+    }
+  });
+
+  it("手機把兩種綠字的狀態放第二行；句子裡的時間不自成一行", () => {
+    const mobile = [...css.matchAll(/@media \(max-width: 639\.98px\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map((m) => m[1]!).join("");
+    expect(mobile).toMatch(/\.row\[data-status="later"\] \.mark,\s*\.row\[data-status="passed"\] \.mark\s*\{[^}]*grid-row:\s*2;/);
+    // mobile.css 的 .m-shell button 把每顆按鈕變成 flex、至少 44px：要比它重。
+    expect(prop(".row .jump", "display")).toBe("inline-block");
+    expect(prop(".row .jump", "min-height")).toBe("0");
   });
 });
 

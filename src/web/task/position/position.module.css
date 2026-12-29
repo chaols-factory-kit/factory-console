@@ -163,6 +163,92 @@
   color: var(--mantine-color-red-text);
 }
 
+/* 沒過、後來過了（specs/run-log-later-passed）。原稿：docs/design/run-log-later-passed/。 */
+.row[data-status="later"] {
+  background: var(--run-later-bg);
+}
+
+.row[data-status="later"] .name {
+  color: var(--run-later-text);
+}
+
+.row[data-status="later"] .mark,
+.row[data-status="passed"] .mark {
+  color: var(--run-later-text);
+}
+
+/* 打勾跟字排在同一行。不用 flex：列頭照字的基線對齊，flex 會拿圖示當基線。 */
+.row[data-status="passed"] .mark svg {
+  vertical-align: -2px;
+}
+
+.laterCount {
+  color: var(--run-later-text);
+}
+
+/* 點開多出來的那一行。 */
+.next {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+.jump {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-anchor);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* 手機外殼的 .m-shell button 把每顆按鈕變成 flex、至少 44px。時間留在句子裡。 */
+.row .jump {
+  display: inline-block;
+  min-height: 0;
+}
+
+/* 綠底上每一種字的對比都要到 4.5。顏色照原稿，深淺色在 styles.css 的變數裡換。 */
+.row[data-status="later"] .next {
+  color: inherit;
+}
+
+.row[data-status="later"] .duration[data-warn] {
+  color: var(--warn-on-danger);
+}
+
+.row[data-status="later"] .error {
+  color: var(--run-later-error);
+}
+
+.row[data-status="later"] .jump {
+  color: var(--run-later-link);
+}
+
+/* 剛跳到的那一列。帶位置網址框著的那一列照舊用它自己的框。 */
+.row[data-hit="true"]:not(.framed) {
+  outline: 2px solid var(--mantine-color-anchor);
+  outline-offset: -2px;
+}
+
+/* 手機：兩種綠字的列，狀態字放第二行，從指令那一行的左緣起。花多久留在第一行最右邊。 */
+@media (max-width: 639.98px) {
+  .row[data-status="later"] .mark,
+  .row[data-status="passed"] .mark {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+
+  .row[data-status="later"] .duration,
+  .row[data-status="passed"] .duration {
+    grid-column: -2;
+    grid-row: 1;
+  }
+}
+
 .fold {
   align-self: flex-start;
 }
