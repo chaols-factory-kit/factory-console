@@ -169,8 +169,9 @@ export function stepOfStation(kind: TaskKind, key: StationKey | "subtasks"): Sta
 
 // 主任務拆完在等子任務：現在的站還是規格，但進任務頁要開「子任務」。
 // 派工正在跑它、或它在等廠主（state 不是 queued）的照舊開那一站。
+// 工人失敗或停下來的 state 照樣是 queued，但也是在等廠主，照舊開那一站。
 export function awaitingSubtasks(task: Task, kind: TaskKind): boolean {
-  return kind === "parent" && task.place?.awaiting_children === true && task.place.state === "queued";
+  return kind === "parent" && task.place?.awaiting_children === true && task.place.state === "queued" && stoppedKind(task) === null;
 }
 
 export function taskSteps(

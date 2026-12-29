@@ -242,6 +242,24 @@ describe("主任務的子任務在進行：開「子任務」", () => {
     expect(current(host)).toEqual(["m-step-spec"]);
   });
 
+  it.each([
+    ["工人失敗", "worker-failed"],
+    ["工人停了", "worker-stopped"],
+    ["記成往前了、標籤沒變", "advanced-stuck"],
+  ])("主任務的%s：照舊開規格", async (_name, code) => {
+    const t = split();
+    t.waiting_note = { code, human: true, reason: "要人出手" };
+    const { host } = await mountTask(t);
+    expect(current(host)).toEqual(["m-step-spec"]);
+  });
+
+  it("派工只是在等子任務：照樣開子任務", async () => {
+    const t = split();
+    t.waiting_note = { code: "children", human: false, reason: "不派工。在等子任務" };
+    const { host } = await mountTask(t);
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+  });
+
   it("頁面開著時子任務開出來了：自動換到子任務", async () => {
     const { host, update } = await mountTask(notSplit());
     expect(current(host)).toEqual(["m-step-spec"]);

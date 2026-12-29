@@ -1,0 +1,19 @@
+{
+  "number": 9981,
+  "title": "範例：parent-failed 子任務 1：做完",
+  "body": "合成資料。#3335：#9980 的子任務，已做完關掉。",
+  "state": "closed",
+  "labels": [],
+  "created_at": "2026-12-04T08:20:00Z",
+  "closed_at": "2026-12-04T11:00:00Z",
+  "relations": {
+    "parent": 9980
+  },
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-12-04T11:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
