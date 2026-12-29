@@ -1,0 +1,115 @@
+/* 有輔機時的機器卡，版面照 docs/design/machine-history/mock.html。 */
+.plot {
+  position: relative;
+}
+
+.line {
+  stroke-width: 1.5;
+}
+
+/* 原稿：字在圖中間偏上一點。 */
+.none {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding-bottom: 22%;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  font-size: 13px;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid var(--mantine-color-gray-5);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.toggle[aria-pressed="false"] {
+  border-color: var(--mantine-color-default-border);
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-dimmed);
+  text-decoration: line-through;
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .toggle[aria-pressed="false"] {
+  background: var(--mantine-color-default-hover);
+}
+
+.toggle[aria-pressed="false"] .swatch {
+  opacity: 0.3;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  border-top-width: 2px;
+}
+
+.outs {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 字大小跟著清單這一區（13px），不用 Mantine List 的預設。 */
+.outs .list {
+  margin-top: 4px;
+  font-size: inherit;
+}
+
+/* Mantine 的清單項目預設只占字寬，這裡要占整列。 */
+.item {
+  display: block;
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.when {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dur {
+  white-space: nowrap;
+}
+
+.more {
+  min-height: 36px;
+  color: var(--mantine-color-anchor);
+  font-size: 13px;
+}
+
+@media (max-width: 639.98px) {
+  .group {
+    flex-basis: 100%;
+  }
+}
