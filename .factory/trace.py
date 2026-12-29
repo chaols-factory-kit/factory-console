@@ -11,7 +11,8 @@ run-worker.sh 裡，格式就會分岔 —— 每座各寫一份，2.5 的「定
 
     {"type": "init",        "t": <秒>, "model": ..., "session_id": ...}
     {"type": "tool_use",    "t": <秒>, "id": ..., "name": ..., "input": {...}}
-    {"type": "tool_result", "t": <秒>, "id": ..., "is_error": bool, "denied": bool, "size": <字元數>}
+    {"type": "tool_result", "t": <秒>, "id": ..., "is_error": bool, "denied": bool, "size": <字元數>,
+                            "tail": <Bash 輸出的最後 2 KB，可以沒有。這支程式不讀它>}
     {"type": "turn",        "t": <秒>, "start": <秒，可以沒有>, "usage": {...}}
     {"type": "result",      "t": <秒>, "subtype": ..., "num_turns": ..., "duration_ms": ...,
                             "usage": {...}, "total_cost_usd": ..., "result": <工人最後的文字>}

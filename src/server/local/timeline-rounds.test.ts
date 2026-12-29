@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createDispatchReader, MAX_BYTES, readDispatchRows, type DispatchOps } from "./timeline-rounds.ts";
+import { createDispatchReader, createRowReader, MAX_BYTES, readDispatchRows, type DispatchOps } from "./timeline-rounds.ts";
 
 let dir: string;
 let file: string;
@@ -114,6 +114,18 @@ describe("readDispatchRows：欄位", () => {
   it("空檔是 ok 而且沒有行", () => {
     writeFileSync(file, "");
     expect(readDispatchRows(file)).toEqual({ state: "ok", rows: [] });
+  });
+});
+
+describe("createRowReader：換一行轉一列的函式", () => {
+  const rowOf = (o: Record<string, unknown>) => (typeof o.who === "string" ? { who: o.who } : null);
+
+  it("讀得到自己的欄位；回 null 的行略過；增量讀照樣用同一個函式", () => {
+    const read = createRowReader(counting().ops, rowOf);
+    writeFileSync(file, line({ who: "a", at: AT1 }) + line({ at: AT2 }));
+    expect(read(file)).toEqual({ state: "ok", rows: [{ who: "a" }] });
+    appendFileSync(file, line({ who: "b" }));
+    expect(read(file)).toEqual({ state: "ok", rows: [{ who: "a" }, { who: "b" }] });
   });
 });
 

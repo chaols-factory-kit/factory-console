@@ -22,22 +22,22 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 2.2, 3.6_
   - _Boundary: 開頁紀錄_
 
-- [ ] 2. 次數讀取與預覽
+- [x] 2. 次數讀取與預覽
   - _Depends: 1_
-- [ ] 2.1 從日誌數次數
+- [x] 2.1 從日誌數次數
   - 新增 `src/server/local/page-opens.ts` 與 `src/server/routes/usage-page-opens.ts`
   - `main.ts` 與 `UsageDirs` 加日誌檔與預覽檔的路徑
   - 可觀察完成狀態：寫入一筆開頁再讀，那一種頁那一邊多 1；窗口外的行不算；紀錄開始不到 7 天時有 `since`；沒有檔案時 `counts` 是空的；讀不到時 `ok` 是假
   - 可觀察完成狀態：一次 `GET` 只讀日誌一次
   - _Requirements: 5.14, 7.1, 7.2, 7.4_
   - _Boundary: 次數讀取與預覽_
-- [ ] 2.2 畫面共用的算法與讀取
+- [x] 2.2 畫面共用的算法與讀取
   - 新增 `src/web/page-opens/model.ts` 與 `usePageOpens.ts`
   - 可觀察完成狀態：測試涵蓋結論兩種寫法、沒打開過的頁的順序與括號、表的排序、「—」不算沒打開過、長條長度、沒有任何紀錄
   - 可觀察完成狀態：`tick` 不變 60 秒只打 1 次；重讀失敗保留上一次的數字並標出失敗
   - _Requirements: 5.3, 5.4, 5.8, 5.10, 5.12, 5.13, 6.6, 7.3, 7.6_
   - _Boundary: 次數讀取與預覽_
-- [ ] 2.3 預覽的資料與情境
+- [x] 2.3 預覽的資料與情境
   - 新增 `seed/page-opens.json`：`default`、`all`、`none`、`partial`、`fail`
   - 改 `.factory/contract.json` 的 `preview.scenarios`：加五條「每一頁：預設」「每一頁：每一種頁都打開過」「每一頁：還沒有紀錄」「每一頁：紀錄不滿 7 天」「每一頁：讀取失敗」，`tasks` 寫 `"all"`，`from` 是 `specs/page-opens/`，網址寫電腦 `#/usage` 與手機 `#/m/page-opens`
   - `scripts/seed-verify.mjs` 檢查那一份與五條情境
@@ -45,9 +45,9 @@
   - _Requirements: 8.1, 8.2, 8.3, 8.4_
   - _Boundary: 次數讀取與預覽_
 
-- [ ] 3. 用量頁區塊
+- [x] 3. 用量頁區塊
   - _Depends: 2_
-- [ ] 3.1 每週結論下面的那一區
+- [x] 3.1 每週結論下面的那一區
   - 新增 `PageOpensSection.tsx`、`PageOpensTable.tsx`、`PageOpens.module.css`
   - `WeeklySection.tsx` 在三題下面放這一區；改 `usage.test.tsx` 與 `ReadyPages.test.tsx`
   - 照原稿 `docs/design/page-opens/mock.html?v=b`，截圖 `shots/b-light.png`、`shots/b-dark.png`
@@ -56,6 +56,7 @@
   - 驗證站證據：情境「每一頁：每一種頁都打開過」「每一頁：還沒有紀錄」「每一頁：紀錄不滿 7 天」「每一頁：讀取失敗」各一張
   - _Requirements: 3.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13, 5.15, 5.16, 5.17, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
   - _Boundary: 用量頁區塊_
+  - _偏離原計畫：除了 `usage.test.tsx` 與 `ReadyPages.test.tsx`，`usageLoadScreen.test.tsx` 也要改。那一區放在 `WeeklySection` 裡就會多讀一條開頁次數的網址，原本「三題只打自己的請求」的兩條測試改成不算那一條。_
 
 - [ ] 4. 手機次數頁
   - _Depends: 3_

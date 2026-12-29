@@ -9,7 +9,7 @@
     "ready_selector": "main[data-ready=\"true\"]",
     "ready_wait_seconds": 60,
     "max_diff_ratio": 0.01,
-    "scenarios_note": "新情境要寫 tasks。\"tasks\": [9701]：只要這幾筆，how 的每一個 #/ 網址前面帶 ?seed-tasks=9701（例如 /?seed-tasks=9701#/task/9701），不含 /showcase。\"tasks\": \"all\"：要整包，how 不帶 seed-tasks。沒寫：只給 src/server/scenario-legacy.json 列的舊情境，不帶 seed-tasks。",
+    "scenarios_note": "新情境要寫 tasks。\"tasks\": [9701]：只要這幾筆，how 的每一個 #/ 網址前面帶 ?seed-tasks=9701（例如 /?seed-tasks=9701#/task/9701），不含 /showcase。\"tasks\": \"all\"：要整包，how 不帶 seed-tasks。沒寫：只給 src/server/scenario-legacy.json 列的舊情境，不帶 seed-tasks。 新的情境寫成 .factory/scenarios/<任務編號>-<英文短名>.json 一個檔案，不再加進這個清單：同時做的任務都加在尾端，一直互撞（腳手架 #370）。這個清單照樣讀得到，兩邊合起來用。name 不准重複，ci.py 會紅。",
     "scenarios": [
       {"name": "任務頁標籤：四等級、四類型、三路線", "how": "seed 模式，開 #/task/9730 到 #/task/9734，分辨站那一步，看路線說明那一欄。9730 一般、bug、簡單，並有「簡單任務檢查：全部成立」；9731 留意、fac-kind-feature、複雜；9732 重要、文字（只改樣式）、理由裡有「複雜」；9733 重大、chore、退回待裁決；9734 類型「研究」，認不得，照原文畫", "from": "specs/triage-tags/"},
       {"name": "任務頁右欄：點標籤開說明視窗", "how": "seed 模式，開 #/task/9731（留意、新功能、沒有 PR）看右欄：等級、類型、誰處理三個標籤各點一次，一次只開一個，PR 那一列只寫「還沒有」、沒有按鈕；再開 #/task/9132（有 PR）點 PR 狀態與 CI 兩個標籤，PR 編號是連結、不在按鈕裡。視窗寬度各量一次：1280（亮色與深色）、抽屜寬度 390 與 320（800 寬以下右欄變抽屜）。五個視窗都打開各拍一張，跟 docs/design/triage-tags/shots/ 並排；量陰影、底色、外框、圓角、視窗離標籤的距離、字大小，並確認視窗不超出右欄、沒有橫向捲軸、說明不折行", "from": "specs/tag-help-popover/"},
@@ -131,7 +131,7 @@
       {"name": "合併佇列：還沒讀到", "how": "seed 模式，網址在 # 前面加 ?seed-queue-slow=30000&seed-poll-ms=60000。開首頁，再點進 #9132 的驗證站", "from": "specs/load-queue-late/"},
       {"name": "實作站：PR 細節讀不到", "how": "seed 模式，網址加 ?seed-fail=pull-detail。點開 #258 的實作站，編號 207 那個 PR 寫讀不到與原因，206 照常", "from": "specs/implement-pr-body-files/"},
       {"name": "帳號還問不到", "how": "seed 模式，網址加 ?seed-fail=account。開有 PR 的任務（例如 #110）的審查站與驗證站，中欄寫「還不知道你的 GitHub 帳號，證據先不顯示」，合併鈕不可用；不加參數就沒有那一句", "from": "specs/account-retry/"},
-      {"name": "展示版", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
+      {"name": "展示版（獨立位址 4871）", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
       {"name": "跑太快的站補顯示進行中", "how": "seed 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:hold-fast`。第一次輪詢之後，會補的那筆卡片在原本那一站顯示進行中 1 秒再換框；不補的那筆直接換框", "from": "specs/station-run-hold/"},
       {"name": "關鍵詞說明：順序固定", "how": "seed 模式，網址加 ?seed-tip-order=fixed&seed-load-slow=3000。讀取畫面停約 6 秒（不放慢不到 1 秒就換掉），詞照 CONTEXT.md 順序；不加 seed-tip-order 每次載入順序隨機", "from": "specs/tip-random-order/"},
       {"name": "執行紀錄：不知道還在不在跑", "how": "seed 模式，開 #/task/120（網址 #/task/120/run 是最新一輪）。#120 只有一輪，結果是 null、Docker 讀不到，所以右欄那一列與中間都寫「不知道還在不在跑」，動作清單用 Docker 退路的行。同一份初始資料另有：#118 一輪超過 100 個動作、很長的錯誤訊息、一個被擋的動作；#119 讀不到與沒存的輪；#121 很多輪", "from": "specs/task-run-record/"},
@@ -192,7 +192,12 @@
       {"name": "手機不處理決定頁", "tasks": "all", "how": "seed 模式，寬 390。開 #/m/wont-do/106：判斷不做的理由、送回分辨的輸入框、「關掉」「送回分辨」。首頁 #/m 的不處理卡點進來也是這一頁。要看按下去的結果，在 # 前面加 ?seed-action=ok（或 fail）", "from": "specs/next-decision-all-sends/"},
       {"name": "設定：登記了輔機", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers，打開設定。主機與輔機各一格，都是 4。檔在 seed/factory/factory-helpers.json", "from": "specs/multi-machine/"},
       {"name": "設定：輔機位子 0", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers-parked，打開設定。輔機那一格是 0，寫「不派工」。檔在 seed/factory/factory-helpers-parked.json", "from": "specs/multi-machine/"},
-      {"name": "頭像：有憑證", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-credential=ok。不加就是沒有憑證、亮紅點。可跟 seed-machines、seed-version=newer 一起用", "from": "specs/multi-machine/"}
+      {"name": "頭像：有憑證", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-credential=ok。不加就是沒有憑證、亮紅點。可跟 seed-machines、seed-version=newer 一起用", "from": "specs/multi-machine/"},
+      {"name": "每一頁：預設", "tasks": "all", "how": "seed 模式，不加參數，開 #/usage（手機寬 390 開 #/m/page-opens）。「每一頁被打開幾次」：有兩邊都是 0 次的頁，也有只有一邊是 0 次的頁", "from": "specs/page-opens/"},
+      {"name": "每一頁：每一種頁都打開過", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=all，開 #/usage（手機 #/m/page-opens）：結論寫每一種頁這週都打開過", "from": "specs/page-opens/"},
+      {"name": "每一頁：還沒有紀錄", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=none，開 #/usage（手機 #/m/page-opens）：只寫還沒有紀錄與說明那一句", "from": "specs/page-opens/"},
+      {"name": "每一頁：紀錄不滿 7 天", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=partial，開 #/usage（手機 #/m/page-opens）：寫從哪個日期時間開始記、還不滿 7 天", "from": "specs/page-opens/"},
+      {"name": "每一頁：讀取失敗", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=fail，開 #/usage（手機 #/m/page-opens）：寫次數讀取失敗；用量頁的每週結論三題照常", "from": "specs/page-opens/"}
     ]
   },
   "seed": {

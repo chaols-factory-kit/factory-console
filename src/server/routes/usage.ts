@@ -30,6 +30,9 @@ export interface UsageDirs {
   logFile?: string;
   localPath?: string;
   weeklySeedFile?: string;
+  // 開頁次數讀的檔案。github 模式給本機的日誌，seed 模式給固定的回應檔。
+  pageOpensLog?: string;
+  pageOpensSeedFile?: string;
 }
 
 export interface UsageRouteOptions {
