@@ -1561,4 +1561,51 @@ describe("seed-verify", () => {
         expect(r.stderr).toContain(message);
       }));
   }
+
+  // page-opens 2.3：預覽的開頁次數。
+  const opens = (fn) => (dir) => edit(dir, "page-opens.json", (d) => (fn(d), d));
+  const pageOpensCases = [
+    ["檔案不在", (dir) => drop(dir, "page-opens.json"), "seed/page-opens.json 讀不到或不是合法的 JSON"],
+    ["少一種", opens((d) => delete d.partial), "page-opens.json 的 partial 要是 ok: true"],
+    ["fail 那一種不是失敗", opens((d) => (d.fail = d.default)), "page-opens.json 的 fail 要是 ok: false"],
+    ["default 沒有兩邊都是 0 的頁", opens((d) => (d.default.counts = d.all.counts)), "page-opens.json 的 default 要有兩邊都是 0 的頁"],
+    [
+      "default 沒有只有一邊是 0 的頁",
+      opens((d) => (d.default.counts = Object.fromEntries(Object.entries(d.all.counts).filter(([k]) => k !== "factory-log")))),
+      "page-opens.json 的 default 要有只有一邊是 0 的頁",
+    ],
+    ["default 帶 since", opens((d) => (d.default.since = d.partial.since)), "page-opens.json 的 default：since 要是 null"],
+    ["all 有一邊是 0", opens((d) => (d.all.counts.task.mobile = 0)), "page-opens.json 的 all：每一種頁、它有的每一邊都要大於 0"],
+    ["none 不是空的", opens((d) => (d.none.counts = d.all.counts)), "page-opens.json 的 none：counts 要是空的"],
+    ["partial 沒有 since", opens((d) => (d.partial.since = null)), "page-opens.json 的 partial：since 要在 from 與 to 之間"],
+    ["partial 的次數跟 default 不同", opens((d) => (d.partial.counts = d.all.counts)), "page-opens.json 的 partial：次數要跟 default 一樣"],
+  ];
+  for (const [name, mutate, message] of pageOpensCases) {
+    it(`page-opens：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
+  it("page-opens：五條情境登記在 contract.json，tasks 是 all，寫電腦與手機的網址", () => {
+    const { preview } = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8"));
+    const mine = preview.scenarios.filter((s) => s.from === "specs/page-opens/");
+    expect(mine.map((s) => s.name)).toEqual([
+      "每一頁：預設",
+      "每一頁：每一種頁都打開過",
+      "每一頁：還沒有紀錄",
+      "每一頁：紀錄不滿 7 天",
+      "每一頁：讀取失敗",
+    ]);
+    for (const s of mine) {
+      expect(s.tasks).toBe("all");
+      expect(s.how).toContain("#/usage");
+      expect(s.how).toContain("#/m/page-opens");
+    }
+    expect(mine[0].how).not.toContain("seed-page-opens");
+    expect(mine.slice(1).map((s) => /seed-page-opens=([a-z]+)/.exec(s.how)?.[1])).toEqual(["all", "none", "partial", "fail"]);
+  });
 });

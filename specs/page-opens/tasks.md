@@ -22,22 +22,22 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 2.2, 3.6_
   - _Boundary: 開頁紀錄_
 
-- [ ] 2. 次數讀取與預覽
+- [x] 2. 次數讀取與預覽
   - _Depends: 1_
-- [ ] 2.1 從日誌數次數
+- [x] 2.1 從日誌數次數
   - 新增 `src/server/local/page-opens.ts` 與 `src/server/routes/usage-page-opens.ts`
   - `main.ts` 與 `UsageDirs` 加日誌檔與預覽檔的路徑
   - 可觀察完成狀態：寫入一筆開頁再讀，那一種頁那一邊多 1；窗口外的行不算；紀錄開始不到 7 天時有 `since`；沒有檔案時 `counts` 是空的；讀不到時 `ok` 是假
   - 可觀察完成狀態：一次 `GET` 只讀日誌一次
   - _Requirements: 5.14, 7.1, 7.2, 7.4_
   - _Boundary: 次數讀取與預覽_
-- [ ] 2.2 畫面共用的算法與讀取
+- [x] 2.2 畫面共用的算法與讀取
   - 新增 `src/web/page-opens/model.ts` 與 `usePageOpens.ts`
   - 可觀察完成狀態：測試涵蓋結論兩種寫法、沒打開過的頁的順序與括號、表的排序、「—」不算沒打開過、長條長度、沒有任何紀錄
   - 可觀察完成狀態：`tick` 不變 60 秒只打 1 次；重讀失敗保留上一次的數字並標出失敗
   - _Requirements: 5.3, 5.4, 5.8, 5.10, 5.12, 5.13, 6.6, 7.3, 7.6_
   - _Boundary: 次數讀取與預覽_
-- [ ] 2.3 預覽的資料與情境
+- [x] 2.3 預覽的資料與情境
   - 新增 `seed/page-opens.json`：`default`、`all`、`none`、`partial`、`fail`
   - 改 `.factory/contract.json` 的 `preview.scenarios`：加五條「每一頁：預設」「每一頁：每一種頁都打開過」「每一頁：還沒有紀錄」「每一頁：紀錄不滿 7 天」「每一頁：讀取失敗」，`tasks` 寫 `"all"`，`from` 是 `specs/page-opens/`，網址寫電腦 `#/usage` 與手機 `#/m/page-opens`
   - `scripts/seed-verify.mjs` 檢查那一份與五條情境
