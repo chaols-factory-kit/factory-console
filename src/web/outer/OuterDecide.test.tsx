@@ -611,4 +611,14 @@ describe("樣式", () => {
   it("卡片裡只有按鈕時，上面不多一條分隔線", () => {
     expect(css()).toMatch(/\.card > \.buttons:first-child\s*\{[^}]*padding-top:\s*0;[^}]*border-top:\s*0;/);
   });
+
+  it("手機的按鈕不縮到比字窄：放不下就換行", () => {
+    const phone = css().split("@media (max-width: 700px)")[1];
+    expect(css()).toMatch(/\.buttons button\s*\{[^}]*min-width:\s*9em;/);
+    expect(phone).not.toMatch(/\.buttons button\s*\{[^}]*min-width/);
+  });
+
+  it("手機的原因自己一行，不跟按鈕搶寬度", () => {
+    expect(css().split("@media (max-width: 700px)")[1]).toMatch(/\.hint\s*\{[^}]*flex-basis:\s*100%;/);
+  });
 });
