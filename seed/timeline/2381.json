@@ -30,5 +30,6 @@
   { "type": "cross-referenced", "pull_number": 9801, "at": "2026-12-03T07:00:00Z" },
   { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-03T07:00:05Z", "actor": "seed-owner" },
   { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-03T07:00:05Z", "actor": "seed-owner" },
+  { "type": "commented", "body": "## 決定：看過風險說明，可以往下走\n\n> 照你建議\n> —— 廠主", "at": "2026-12-03T09:00:00Z", "actor": "seed-owner" },
   { "type": "commented", "body": "派工：autopilot 沒有合併這一筆，等你。\n理由：驗證站兩次比對不一致，要你看差異圖", "at": "2026-12-03T10:30:00Z", "actor": "seed-owner" }
 ]

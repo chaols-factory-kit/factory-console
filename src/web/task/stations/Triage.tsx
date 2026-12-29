@@ -168,13 +168,14 @@ function AnsweredQuestion({ task, step }: { task: Task; step: TriageStep }): Rea
   const inRound = commentsIn(task, step.from, step.to);
   // 提問是派工帳號寫的；from_account 明確是 false 的是廠主（人）寫的，不當成提問。
   const q = inRound.filter((c) => c.fromAccount !== false && classifyComment(c.body) === "question").at(-1);
-  // 廠主的回答：task.decisions 裡分辨站的那一筆，沒有就找提問之後第一則人寫的留言（回答框送出的就是留言）。
-  // task.decisions 目前只有規格與驗證兩站的紀錄，所以多半走留言。兩邊都沒有就不畫回答那一行。
+  // 廠主的回答：task.decisions 裡分辨站的那一筆結論，沒有就找提問之後第一則人寫的留言（回答框送出的就是留言）。
+  // 分辨站的決定要有「決定：」留言才有，所以多半走留言。兩邊都沒有就不畫回答那一行。
   const decided = (task.decisions ?? [])
     .filter((d) => d.station === "triage" && Number.isFinite(ms(d.at)) && q !== undefined && ms(d.at) >= q.at && ms(d.at) <= step.to)
     .sort((a, b) => ms(a.at) - ms(b.at))[0]?.result;
   const commented = q === undefined ? undefined : inRound.find((c) => c.fromAccount === false && c.at > q.at)?.body;
-  const answer = decided ?? commented;
+  // 結論空的照舊找留言。
+  const answer = decided || commented;
   return (
     <section data-block="triage-question" data-answered aria-label="問題">
       {q === undefined ? null : <p data-part="question-summary">{questionSummary(q.body)}</p>}

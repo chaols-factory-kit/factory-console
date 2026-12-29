@@ -543,17 +543,21 @@ export interface PullRound {
 // 決定掛在哪一站。值是任務頁網址的站名片段。
 export type DecisionStation = "triage" | "spec" | "implement" | "review" | "verify" | "ship";
 
-// 誰決定的。看留言內容判，不看帳號；判不出來是 unknown，不猜。
-export type DecisionWho = "auto" | "owner" | "unknown";
+// 誰決定的。看留言內容判，不看帳號；判不出來是 unknown，不猜。proxy 是代你。
+export type DecisionWho = "auto" | "owner" | "proxy" | "unknown";
 
 export interface Decision {
   station: DecisionStation;
   at: string;
   // 當時問什麼，取自該筆留言。
   what: string;
-  // 結果，取自留言。
+  // 結論，取自留言。沒有結論是空字串。
   result: string;
   who: DecisionWho;
+  // 做了什麼。沒有就照站的預設字；舊快取沒有這個欄位。
+  action?: "核准" | "合併" | "決定";
+  // 結論取自「決定：」後面那句。
+  headline?: true;
   // 規格那一筆是哪一道。沒有就不填；舊快取沒有這個欄位。
   gate?: "requirements" | "design" | "tasks";
   // 留言裡「廠主原話：」下的引文。沒有原話就不填；舊快取沒有這個欄位。

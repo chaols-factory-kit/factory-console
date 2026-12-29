@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { formatTime } from "../../time.ts";
 import { ReviewGateActions } from "../ActionDock.tsx";
-import { ACTION, WHO } from "../decisionLine.ts";
+import { actionOf, WHO } from "../decisionLine.ts";
 import { NextBar } from "../NextBar.tsx";
 import { decisionsFor } from "./rounds.ts";
 
@@ -50,10 +50,10 @@ export function ReviewDecided({
         <div key={`${d.at}-${i}`} className="decided-item">
           <div className="decided-meta">
             {WHO[d.who]}
-            {ACTION[d.station]}
+            {actionOf(d)}
             <span className="decided-time">{formatTime(d.at)}</span>
           </div>
-          <div className="decided-result">{d.result}</div>
+          {d.result === "" ? null : <div className="decided-result">{d.result}</div>}
         </div>
       ))}
     </section>

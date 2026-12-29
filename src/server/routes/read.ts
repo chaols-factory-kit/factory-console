@@ -185,7 +185,7 @@ export function toTask(
     pulls: pullViews,
     ...(queueCheck ? { queue_check: queueCheck } : {}),
     ...(nothing ? { nothing_to_see: true as const } : {}),
-    decisions: deriveTaskDecisions(timeline, matched),
+    decisions: deriveTaskDecisions(timeline, matched, line.table),
     ...(stopped ? { dispatch_stopped: stopped } : {}),
     ...(waitingNote ? { waiting_note: waitingNote } : {}),
     ...(line.account === null ? { account_unknown: true as const } : {}),
