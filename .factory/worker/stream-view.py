@@ -25,6 +25,8 @@ import sys
 import time
 
 MAX = 160
+# 每個指令的輸出留最後幾個字（腳手架 #323）。
+TAIL_CHARS = 2048
 ERR_MAX = 2000
 MASK = "[已遮]"
 MIN_BODY = 20
@@ -228,10 +230,12 @@ def main():
                     blocked.append(calls.get(block.get("tool_use_id"), "?"))
                 if block.get("is_error"):
                     say(f"  {'被擋' if denied else '失敗'}：{short(text, ERR_MAX)}")
+                # 指令的輸出留最後 2 KB（腳手架 #323 第 16 條），先遮憑證。只留在 .factory/runs/ 的原料，不進 span。
+                tail = mask(text[-TAIL_CHARS:]) if names.get(block.get("tool_use_id")) == "Bash" else None
                 keep({"type": "tool_result", "t": time.time(), "id": block.get("tool_use_id"),
                       "name": names.get(block.get("tool_use_id")),
                       "is_error": bool(block.get("is_error")), "denied": denied,
-                      "size": size_of(content)})
+                      "size": size_of(content), **({"tail": tail} if tail else {})})
 
         elif kind == "result":
             failed = bool(ev.get("is_error")) or ev.get("subtype") != "success"

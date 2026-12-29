@@ -64,6 +64,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: python3 .factory/ci.py scope --event "$EVENT" --base "$BASE"
+      # 改了工廠就要在帳本記一列（腳手架 #350）。只看 PR 與 merge queue。
+      - name: 改工廠要記帳
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: python3 .factory/ci.py ledger --event "$EVENT" --base "$BASE"
       - name: 快速通道
         if: steps.scope.outputs.full != 'true'
         run: python3 .factory/ci.py docs

@@ -1,0 +1,81 @@
+/* 「每一頁被打開幾次」：用量頁那一區與手機次數頁共用。版面照原稿 docs/design/page-opens/mock.html。 */
+
+/* 用量頁那一區：整寬，上面一條分隔線，跟三題同一個樣子。 */
+.block {
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* 結論與右邊的「看全部」：基線對齊。 */
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.concl {
+  flex: 1;
+  min-width: 0;
+}
+
+.table th {
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  text-align: right;
+}
+
+.table td {
+  padding: 5px 0;
+  border-top: 1px dashed var(--mantine-color-default-border);
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+.table td:first-child {
+  font-weight: 400;
+}
+
+.table .num {
+  width: 64px;
+}
+
+/* 那一種裝置沒有這一頁。 */
+.table td.none {
+  color: var(--mantine-color-dimmed);
+  font-weight: 400;
+}
+
+.table .barCell {
+  width: 45%;
+  padding-left: 20px;
+}
+
+.bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--mantine-color-gray-1);
+}
+
+.bar > i {
+  display: block;
+  height: 100%;
+  background: var(--mantine-color-blue-6);
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .bar {
+  background: var(--mantine-color-dark-6);
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .bar > i {
+  background: var(--mantine-color-blue-8);
+}
