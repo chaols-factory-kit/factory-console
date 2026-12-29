@@ -453,7 +453,7 @@ describe("手機規格頁", () => {
       root.render(
         <TestShell>
           <GateSettingsContext.Provider value={settings()}>
-            <DecisionQueueProvider value={{ queue: [], ctx }}>
+            <DecisionQueueProvider value={{ queue: [], ctx, status: "ready" }}>
               <MobileSpec name="console" tasks={[mine]} relations={{ phase: "loading" }} />
             </DecisionQueueProvider>
           </GateSettingsContext.Provider>
