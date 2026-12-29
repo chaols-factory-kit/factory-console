@@ -176,6 +176,12 @@ describe("推導表", () => {
     expect(v).toMatchObject({ state: "waiting-owner", confirmIssue: 10, why: "等你確認" });
   });
 
+  it("confirmIssue 只看那一筆在不在等確認，跟推出哪一種狀態無關", () => {
+    const newer = request(12);
+    const v = view({ job: job("waiting-owner"), requests: [request(10), newer] });
+    expect(v).toMatchObject({ state: "upgrading", confirmIssue: 10 });
+  });
+
   it("第 10 列：stopped", () => {
     const v = view({ job: job("stopped", { why: "CI 紅了" }), requests: [request(10, { state: "closed" })] });
     expect(v).toMatchObject({ state: "stopped", why: "CI 紅了", confirmIssue: null });

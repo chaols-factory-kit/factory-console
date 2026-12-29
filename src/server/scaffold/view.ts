@@ -122,7 +122,6 @@ export function buildScaffoldView({ file, installed, requests }: ViewInput): Sca
   const mine = split(requests.list);
   const state = stateOf(diff, job, mine);
   const stopped = state === "waiting-owner" || state === "stopped";
-  const confirmable = (state === "waiting-owner" || state === "skipped") && awaitingConfirm(job, mine);
   return {
     ok: true,
     state,
@@ -132,7 +131,7 @@ export function buildScaffoldView({ file, installed, requests }: ViewInput): Sca
     changes: diff.changes,
     checks: diff.checks,
     why: stopped ? (job?.why ?? null) : null,
-    confirmIssue: confirmable && job ? job.issue : null,
+    confirmIssue: job && awaitingConfirm(job, mine) ? job.issue : null,
     card,
   };
 }
