@@ -23,6 +23,10 @@ function bg(selector: string): string | undefined {
   return /background:\s*([^;]+);/.exec(block(selector))?.[1]?.trim();
 }
 
+function color(selector: string): string | undefined {
+  return /(?<![-\w])color:\s*([^;]+);/.exec(block(selector))?.[1]?.trim();
+}
+
 const DARK = ':root[data-mantine-color-scheme="dark"]';
 
 describe("圖例第一組", () => {
@@ -53,12 +57,22 @@ describe("圖例組數", () => {
   });
 });
 
-describe("沙漏顏色", () => {
-  it("等待中與待派工亮色、深色底色相同", () => {
+// 色碼照 docs/design/queued-icon/README.md。
+describe("待派工與等待中的顏色", () => {
+  it("等待中的底色與圖示色，亮色與深色都不變", () => {
     expect(bg(".state-icon.holding .state-glyph")).toBe("#868e96");
-    expect(bg(".state-icon.holding .state-glyph")).toBe(bg(".state-icon.queued .state-glyph"));
+    expect(color(".state-glyph")).toBe("#ffffff");
+    expect(color(".state-icon.holding .state-glyph")).toBeUndefined();
     expect(bg(`${DARK} .state-icon.holding .state-glyph`)).toBe("#adb5bd");
-    expect(bg(`${DARK} .state-icon.holding .state-glyph`)).toBe(bg(`${DARK} .state-icon.queued .state-glyph`));
+    expect(color(`${DARK} .state-icon .state-glyph`)).toBe("#101113");
+    expect(color(`${DARK} .state-icon.holding .state-glyph`)).toBeUndefined();
+  });
+
+  it("待派工亮色是淺灰底深色圖示，深色是深灰底淺色圖示", () => {
+    expect(bg(".state-icon.queued .state-glyph")).toBe("#dee2e6");
+    expect(color(".state-icon.queued .state-glyph")).toBe("#212529");
+    expect(bg(`${DARK} .state-icon.queued .state-glyph`)).toBe("#495057");
+    expect(color(`${DARK} .state-icon.queued .state-glyph`)).toBe("#f1f3f5");
   });
 
   it("關聯未知的藍綠色不動", () => {
