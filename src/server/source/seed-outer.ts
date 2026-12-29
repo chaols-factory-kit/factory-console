@@ -25,6 +25,8 @@ export const SEED_OUTER_KINDS = [
   "checking",
   "blocked",
   "mismatch",
+  "picked",
+  "picked-done",
 ] as const;
 export type SeedOuterKind = (typeof SEED_OUTER_KINDS)[number];
 

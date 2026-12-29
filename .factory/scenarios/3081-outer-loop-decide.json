@@ -1,0 +1,6 @@
+{
+  "name": "外迴圈頁：決定",
+  "tasks": "all",
+  "how": "seed 模式，頁面網址的 # 前面加 ?seed-outer=<種類>，例如 /?seed-outer=decide#/outer-loop（手機 /?seed-outer=decide#/m/outer-loop）。建議卡：decide 兩張卡、核准、不改、退回（空的不能送），一張標可能是腳手架層級；rewriting 一個正在重寫，另一張的「退回」不能按、旁邊寫原因。改的不一樣有三種畫法：different 只有多出檔案與沒有記帳（整次一張卡、三顆按鈕）、mismatch 內容不一樣（一個建議一張卡，一個已經選了）、blocked 改的工人停下來（原因照留言排版，只有都不改）。選過之後：picked 合併中、picked-done 改好了，兩個都核准、一個留下、一個不改；看「進行」那一站（picked-done 先點「進行」）。按鈕的成功加 ?seed-action=ok、送出失敗加 ?seed-action=fail，例如 /?seed-outer=decide&seed-action=fail#/outer-loop。寬螢幕的路徑對齊用 1920 寬看任一種類的整頁",
+  "from": "specs/outer-loop-page/"
+}

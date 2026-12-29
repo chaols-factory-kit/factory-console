@@ -122,6 +122,8 @@ export interface OuterState {
   different: number[];
   // 一個一個選、已經選過的。畫面資料裡併上任務上貼了、派工還沒處理的。
   picks: OuterPicks;
+  // 廠主選了「都留下」：多改的檔案留著。
+  keep_extra: boolean;
 }
 
 export interface OuterView extends Omit<OuterState, "issue" | "stage"> {
@@ -236,6 +238,7 @@ export function parseOuterState(issue: number, raw: unknown): OuterState | null 
     },
     different: list(raw.different).filter(isSuggestionNo),
     picks: picksOf(raw.picks),
+    keep_extra: raw.keep_extra === true,
   };
 }
 
@@ -353,6 +356,7 @@ const NO_STATE: Omit<OuterState, "issue" | "stage"> = {
   apply: null,
   different: [],
   picks: {},
+  keep_extra: false,
 };
 
 // open 是開著的 fac-outer 任務；states 是 .factory/outer/ 裡的每一份狀態檔。
