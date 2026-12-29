@@ -212,7 +212,7 @@ function TaskBody({
               <div ref={contentRef}>
                 <DesignClosedContext.Provider value={designClosed}>
                   <RevealContext.Provider value={jump.reveal}>
-                    <TaskHaltContext.Provider value={paused === null ? null : { body: paused.body, mobile: true }}>
+                    <TaskHaltContext.Provider value={paused === null ? null : { body: paused.body, mobile: true, station: current }}>
                       <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
                     </TaskHaltContext.Provider>
                   </RevealContext.Provider>

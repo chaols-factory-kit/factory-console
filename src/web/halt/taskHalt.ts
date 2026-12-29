@@ -33,8 +33,9 @@ export function taskHalt({
   if (task.state !== "open" || task.place?.state !== "queued") return null;
   // 等別的任務、主任務等子任務、關係還沒讀到或讀不到。
   if (view?.kind !== "free") return null;
-  // 工人失敗那幾種。
+  // 工人失敗那幾種。分辨站的失敗 stoppedKind 不算（分辨站自己畫），這裡另外排掉。
   if (stoppedKind(task) !== null) return null;
+  if (task.place.box === "分辨" && task.waiting_note?.code === "worker-failed") return null;
   if (step?.status !== "queued") return null;
   return { relabel: halt.kind === "halted", body: haltText(halt).task };
 }

@@ -432,7 +432,7 @@ function TaskPageBody({
             <RevealContext.Provider value={reveal}>
             <ReqJumpContext.Provider value={reqJump}>
             <WaitViewContext.Provider value={waitView}>
-            <TaskHaltContext.Provider value={paused === null ? null : { body: paused.body, mobile: false }}>
+            <TaskHaltContext.Provider value={paused === null ? null : { body: paused.body, mobile: false, station: current }}>
             {/* 只有現在正在跑的那一站寫在哪一台跑。 */}
             <RunPlaceContext.Provider value={task.place?.state === "running" && selectedStation === states.current ? task.number : null}>
             {run === undefined && !history && at === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}

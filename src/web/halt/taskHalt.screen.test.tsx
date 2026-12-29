@@ -8,8 +8,10 @@ import type { Console, LoadEvent, PollResponse, RelationsResponse, Task } from "
 import { createApp } from "../../server/app.ts";
 import { loadDispatchTable } from "../../server/line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../../server/local/dispatch-state.ts";
+import { createLineContext } from "../../server/main.ts";
 import { createSeedSource } from "../../server/source/seed.ts";
 import { App } from "../App.tsx";
+import type { SpecState } from "../detail/Now.tsx";
 import { MobileTask } from "../mobile/MobileTask.tsx";
 import { Providers } from "../Providers.tsx";
 import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
@@ -114,9 +116,16 @@ interface Page {
   show: (halt: DispatchHalt | null, settled?: boolean) => Promise<void>;
 }
 
-async function mount(kind: "desktop" | "mobile", task: Task, halt: DispatchHalt | null, relations: RelationsState = loaded, settled = true): Promise<Page> {
+async function mount(
+  kind: "desktop" | "mobile",
+  task: Task,
+  halt: DispatchHalt | null,
+  relations: RelationsState = loaded,
+  settled = true,
+  { all = tasks, spec }: { all?: Task[]; spec?: SpecState } = {},
+): Promise<Page> {
   width = kind === "mobile" ? 390 : 1280;
-  const list = tasks.map((t) => (t.number === task.number ? task : t));
+  const list = all.map((t) => (t.number === task.number ? task : t));
   const relation = relationOf(relations, task.number);
   const host = document.createElement("div");
   document.body.append(host);
@@ -128,7 +137,7 @@ async function mount(kind: "desktop" | "mobile", task: Task, halt: DispatchHalt 
           <DispatchHaltContext.Provider value={{ data: { now: NOW, halt: next }, settled: ready }}>
             <SubtaskProvider tasks={list} relations={relations}>
               {kind === "desktop" ? (
-                <TaskPage number={task.number} raw={String(task.number)} tasks={list} now={NOW} repo="seed/example" relation={relation} relations={relations} />
+                <TaskPage number={task.number} raw={String(task.number)} tasks={list} now={NOW} repo="seed/example" relation={relation} relations={relations} {...(spec === undefined ? {} : { spec })} />
               ) : (
                 <MobileTask tasks={list} number={task.number} raw={String(task.number)} failure={null} relations={relations} relation={relation} repo="seed/example" specs={[]} now={NOW} onRetry={() => {}} />
               )}
@@ -293,6 +302,139 @@ describe("這幾種照改動前顯示", () => {
       expect(page(host)).toBe(original);
     });
   }
+});
+
+// 跟預覽同一份接法：執行紀錄與派工等待檔都讀得到。上面那一份沒接這兩樣，所以看不到缺原因的那幾筆。
+const preview = createApp({
+  port: 4870,
+  repo: "seed/example",
+  source: "seed",
+  hasCredential: () => false,
+  webRoot: "/nonexistent",
+  reader: createSeedSource(join(ROOT, "seed")),
+  seedDir: join(ROOT, "seed"),
+  line: createLineContext({ source: "seed", local_path: ROOT }, ROOT, "seed-owner"),
+});
+const previewTasks = ((await (await preview.request("/api/tasks", HOST)).json()) as { tasks: Task[] }).tasks;
+
+describe("左欄寫派工暫停中的，中間一定寫原因", () => {
+  let pending: Promise<unknown>[] = [];
+  beforeEach(() => {
+    pending = [];
+    vi.stubGlobal("fetch", (input: unknown) => {
+      const response = Promise.resolve(preview.request(String(input), HOST));
+      pending.push(response);
+      return response;
+    });
+  });
+
+  // 等到畫面發出去的請求都回來、也沒有新的。
+  const settle = async (): Promise<void> => {
+    let seen = -1;
+    while (seen !== pending.length) {
+      seen = pending.length;
+      await act(async () => {
+        await Promise.all(pending);
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    }
+  };
+  const open = async (kind: "desktop" | "mobile", n: number, halt: DispatchHalt | null, spec?: SpecState): Promise<Page> => {
+    cleanupTestRoots();
+    document.body.innerHTML = "";
+    const task = previewTasks.find((t) => t.number === n)!;
+    const shown = await mount(kind, task, halt, loaded, true, { all: previewTasks, ...(spec === undefined ? {} : { spec }) });
+    await settle();
+    return shown;
+  };
+  const relabeled = (host: HTMLElement): boolean =>
+    [...host.querySelectorAll(".three-col-left .line-tab-why, .m-stepper .line-tab-why")].some((e) => e.textContent!.includes("派工暫停中"));
+  const notes = (host: HTMLElement): (string | null)[] => [...host.querySelectorAll("[data-wait-body]")].map((e) => e.textContent);
+  const expanded = (host: HTMLElement): number => host.querySelectorAll("[data-stepper-body]").length;
+
+  // 前九筆是驗證站找不到原因的；715、9151、9940 是其他沒排出「待派工」的；後三筆本來就有。
+  const QUEUED = [9725, 118, 9703, 2381, 9781, 2473, 512, 401, 115, 715, 9151, 9940, 9718, 804, 1302];
+
+  it.each(["desktop", "mobile"] as const)("%s：每一筆都剛好寫一段原因", async (kind) => {
+    const found: [number, boolean, (string | null)[]][] = [];
+    for (const n of QUEUED) {
+      const { host } = await open(kind, n, USAGE);
+      found.push([n, relabeled(host), notes(host)]);
+    }
+    expect(found).toEqual(QUEUED.map((n) => [n, true, [USAGE_TEXT]]));
+  }, 60_000);
+
+  it.each(["desktop", "mobile"] as const)("%s：原本展開的那一步照樣展開，恢復後跟沒有暫停時一樣", async (kind) => {
+    for (const n of [9725, 2381, 9781]) {
+      const before = await open(kind, n, null);
+      const original = page(before.host);
+      const opened = expanded(before.host);
+      const { host, show } = await open(kind, n, USAGE);
+      expect([n, expanded(host)]).toEqual([n, opened + 1]);
+      await show(null);
+      await settle();
+      expect([n, page(host)]).toEqual([n, original]);
+    }
+  });
+
+  it.each(["desktop", "mobile"] as const)("%s：還沒有任何紀錄的，不寫「還沒有東西可看」", async (kind) => {
+    const { host, show } = await open(kind, 512, USAGE);
+    expect(page(host)).not.toContain("還沒有東西可看");
+    await show(null);
+    expect(page(host)).toContain("還沒有東西可看");
+  });
+
+  it.each(["desktop", "mobile"] as const)("%s：分辨站的工人失敗，跟沒有暫停時一樣", async (kind) => {
+    const before = await open(kind, 9951, null);
+    const original = page(before.host);
+    const { host } = await open(kind, 9951, USAGE);
+    expect(page(host)).toBe(original);
+  });
+
+  it.each(["desktop", "mobile"] as const)("%s：等上線而上線站已經有留言：「待派工」那一步照樣展開", async (kind) => {
+    const task = previewTasks.find((t) => t.number === SHIP.number)!;
+    const comment = { body: "派工：上一次部署的紀錄", at: NOW, impersonated: false, from_account: true };
+    const stations = task.line.stations.map((s) => (s.station === "上線" ? { ...s, comments: [comment] } : s));
+    const { host } = await mount(kind, { ...task, line: { ...task.line, stations } } as Task, USAGE, loaded, true, { all: previewTasks });
+    await settle();
+    expect(page(host)).toContain("部署結果");
+    expect(notes(host)).toEqual([USAGE_TEXT]);
+  });
+
+  it("分辨站最後一輪的紀錄是失敗而派工沒記失敗：電腦版中間也寫原因", async () => {
+    const { waiting_note: _, ...task } = previewTasks.find((t) => t.number === 9951)!;
+    const failed = { n: 1, station: "分辨", started_at: "2026-12-22T09:00:40Z", result: "failure", log: "none" };
+    vi.stubGlobal("fetch", (input: unknown) => {
+      const path = String(input);
+      const response = path.startsWith("/api/tasks/9951/runs")
+        ? Promise.resolve(new Response(JSON.stringify({ status: "ok", runs: [failed], more: false })))
+        : Promise.resolve(preview.request(path, HOST));
+      pending.push(response);
+      return response;
+    });
+    const { host } = await mount("desktop", task as Task, USAGE, loaded, true, { all: previewTasks });
+    await settle();
+    expect(relabeled(host)).toBe(true);
+    expect(notes(host)).toEqual([USAGE_TEXT]);
+  });
+
+  it("規格三道都核准、在等拆子任務：電腦版中間也寫原因", async () => {
+    const approved = { generated: true, approved: true };
+    const file = (content: string): { content: string; sha: string } => ({ content, sha: content });
+    const spec: SpecState = {
+      phase: "loaded",
+      feature: {
+        name: "halt-demo",
+        issue: 1302,
+        spec_json: file(JSON.stringify({ approvals: { requirements: approved, design: approved, tasks: approved } })),
+        files: { "requirements.md": file("需求全文"), "design.md": file("設計全文"), "tasks.md": file("- [ ] 1. 一項") },
+      },
+    };
+    const { host, show } = await open("desktop", 1302, USAGE, spec);
+    expect(notes(host)).toEqual([USAGE_TEXT]);
+    await show(null);
+    expect(notes(host)).toEqual([]);
+  });
 });
 
 describe("整個 App 接起來：派工恢復後不用重新整理", () => {
