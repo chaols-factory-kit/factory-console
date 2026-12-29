@@ -1,7 +1,16 @@
-// 只改 .factory/factory.json 的 dispatch.gates 與 dispatch.parallel。
-// 在原文上做文字層級的替換，其他地方（排版、空行、dispatch.autopilot）一個字都不動。
-// 換完之後重新解析、與「原檔只改這兩欄」深度比對，不相等就回失敗，不硬寫。
+// 只改 .factory/factory.json 的 dispatch.gates、dispatch.parallel 與某一台輔機的 slots。
+// 在原文上做文字層級的替換，其他地方（排版、空行、dispatch.autopilot、輔機的 name 與 ssh）一個字都不動。
+// 換完之後重新解析、與「原檔只改要改的那幾欄」深度比對，不相等就回失敗，不硬寫。
+// 失敗原因不帶原文片段與機器名稱：它會回到瀏覽器。
+import { registered } from "../local/machines.ts";
+
 export type PatchResult = { ok: true; text: string } | { ok: false; error: string };
+
+// index 是在 dispatch.machines 裡的第幾台，從 0 起。
+export interface MachineSlots {
+  index: number;
+  slots: number;
+}
 
 type Json = Record<string, unknown>;
 
@@ -76,6 +85,18 @@ function members(t: string, open: number): { list: Member[]; close: number } {
   return { list, close: i };
 }
 
+// 陣列從 open（中括號）起，列出每個元素的開頭位置。
+function elements(t: string, open: number): number[] {
+  const list: number[] = [];
+  let i = skipWs(t, open + 1);
+  while (t[i] !== "]") {
+    list.push(i);
+    i = skipWs(t, valueEnd(t, i));
+    if (t[i] === ",") i = skipWs(t, i + 1);
+  }
+  return list;
+}
+
 function find(list: Member[], key: string, where: string): Member | undefined {
   const hits = list.filter((m) => m.key === key);
   if (hits.length > 1) throw new Error(`${where}有重複的 ${key}，無法無損改寫`);
@@ -92,14 +113,19 @@ function same(a: unknown, b: unknown): boolean {
   return ka.every((k) => k in b && same((a as Json)[k], (b as Json)[k]));
 }
 
-// cells 與 parallel 各自可省略，至少一個。沒送的欄位原文一字不動。
-export function patch(text: string, cells: Record<string, string> | undefined, parallel: number | undefined): PatchResult {
-  if (cells === undefined && parallel === undefined) return { ok: false, error: "缺少五格或工人數" };
+// cells、parallel、machine 各自可省略，至少一個。沒送的欄位原文一字不動。
+export function patch(
+  text: string,
+  cells: Record<string, string> | undefined,
+  parallel: number | undefined,
+  machine?: MachineSlots,
+): PatchResult {
+  if (cells === undefined && parallel === undefined && machine === undefined) return { ok: false, error: "缺少五格或工人數" };
   let doc: unknown;
   try {
     doc = JSON.parse(text);
-  } catch (e) {
-    return { ok: false, error: `不是合法的 JSON，無法無損改寫：${e instanceof Error ? e.message : String(e)}` };
+  } catch {
+    return { ok: false, error: "不是合法的 JSON，無法無損改寫" };
   }
   try {
     if (typeof doc !== "object" || doc === null || Array.isArray(doc)) throw new Error("最外層不是物件");
@@ -124,6 +150,15 @@ export function patch(text: string, cells: Record<string, string> | undefined, p
       if (par) edits.push({ start: par.valStart, end: par.valEnd, with: parText });
       else added.push(`"parallel": ${parText}`);
     }
+    if (machine !== undefined) {
+      // 有沒有這一台照派工的判法：寫錯一台就整份不算。
+      const known = registered((doc as { dispatch?: unknown }).dispatch);
+      const machines = find(inner.list, "machines", "dispatch ");
+      const at = machines && known[machine.index] ? elements(text, machines.valStart)[machine.index] : undefined;
+      const slots = at === undefined ? undefined : find(members(text, at).list, "slots", "那一台輔機");
+      if (!slots) throw new Error("沒有這一台輔機");
+      edits.push({ start: slots.valStart, end: slots.valEnd, with: String(machine.slots) });
+    }
 
     if (added.length > 0) {
       const last = inner.list[inner.list.length - 1];
@@ -143,13 +178,14 @@ export function patch(text: string, cells: Record<string, string> | undefined, p
     const expected = JSON.parse(text) as { dispatch: Json };
     if (cells !== undefined) expected.dispatch.gates = cells;
     if (parallel !== undefined) expected.dispatch.parallel = parallel;
+    if (machine !== undefined) (expected.dispatch.machines as Json[])[machine.index]!.slots = machine.slots;
     let reparsed: unknown;
     try {
       reparsed = JSON.parse(out);
-    } catch (e) {
-      throw new Error(`改完不是合法的 JSON：${e instanceof Error ? e.message : String(e)}`);
+    } catch {
+      throw new Error("改完不是合法的 JSON");
     }
-    if (!same(reparsed, expected)) throw new Error("改完之後除了 dispatch.gates 與 dispatch.parallel 還有別的地方不一樣");
+    if (!same(reparsed, expected)) throw new Error("改完之後除了要改的欄位還有別的地方不一樣");
     return { ok: true, text: out };
   } catch (e) {
     return { ok: false, error: `無法無損改寫 factory.json：${e instanceof Error ? e.message : String(e)}` };

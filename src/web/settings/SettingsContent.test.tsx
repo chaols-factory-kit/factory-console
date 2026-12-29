@@ -57,6 +57,7 @@ function settings(over: Partial<GateSettings> = {}): GateSettings {
     cells: all("stop"),
     preset: "engineer",
     parallel: 3,
+    helpers: [],
     legacy: null,
     factory_sha: "sha1",
     always_stop: ["外迴圈"],

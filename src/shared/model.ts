@@ -786,6 +786,8 @@ export interface GateSettings {
   preset: string | "custom" | "unreadable";
   // 沒有 dispatch.parallel，或不是 1 以上的整數時是 null。
   parallel: number | null;
+  // 登記的輔機，照登記順序。沒有輔機或 dispatch.machines 寫錯是 []。不帶機器名稱。
+  helpers: { label: string; slots: number }[];
   // 沒有 dispatch.gates 而有 dispatch.autopilot 時。
   legacy: null | { when: "all" | string[] };
   // 打開時 factory.json 的 sha。儲存時帶回比對。
