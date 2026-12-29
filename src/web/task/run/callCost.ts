@@ -75,10 +75,12 @@ export function tokenLine(step: RunStep, callsInStep: number): string | null {
   return parts.join(" · ");
 }
 
-// 去掉標題是「工廠回饋」的那一節：從該標題行到下一個同級或更高的標題、或文末。
-export function splitFeedback(summary: string): string {
+// 把標題是「工廠回饋」的那一節分出來：從該標題行到下一個同級或更高的標題、或文末。
+// body 是拿掉之後的全文；feedback 是被拿掉的那幾節（不含標題），沒有是空字串。
+export function feedbackParts(summary: string): { body: string; feedback: string } {
   const lines = summary.split("\n");
   const out: string[] = [];
+  const taken: string[] = [];
   let skipLevel: number | null = null;
   for (const line of lines) {
     const m = /^(#{1,6})\s+(.*?)\s*$/.exec(line);
@@ -90,8 +92,13 @@ export function splitFeedback(summary: string): string {
         continue;
       }
     }
-    if (skipLevel === null) out.push(line);
+    (skipLevel === null ? out : taken).push(line);
   }
-  if (out.length === lines.length) return summary;
-  return out.join("\n").replace(/\s+$/, "");
+  if (out.length === lines.length) return { body: summary, feedback: "" };
+  return { body: out.join("\n").replace(/\s+$/, ""), feedback: taken.join("\n").trim() };
+}
+
+// 去掉「工廠回饋」那一節之後的全文。
+export function splitFeedback(summary: string): string {
+  return feedbackParts(summary).body;
 }

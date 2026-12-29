@@ -20,16 +20,16 @@ const FILTER_MIN = 12;
 // 跳到的那一列框多久。
 const FRAME_MS = 1500;
 
-type Item = { kind: "call"; row: CallRowData } | { kind: "said"; row: SaidRowData };
+export type Merged<T> = { kind: "call"; row: T } | { kind: "said"; row: SaidRowData };
 
 // 這一輪的清單有沒有東西可列。只有說的話而沒有動作也算。
 export function hasRunRows(record: RunRecord): boolean {
   return record.steps.some((s) => s.calls.length > 0) || saidRowsOf(record).length > 0;
 }
 
-// 照 after_calls 插。那是檔案裡的順序，不拿時間排，讀不到時間也排得對。
-function merge(calls: CallRowData[], said: SaidRowData[]): Item[] {
-  const out: Item[] = [];
+// 動作與說的話合併。照 after_calls 插。那是檔案裡的順序，不拿時間排，讀不到時間也排得對。定位畫面共用。
+export function mergeSaid<T>(calls: T[], said: SaidRowData[]): Merged<T>[] {
+  const out: Merged<T>[] = [];
   let k = 0;
   const takeSaid = (upTo: number): void => {
     for (; k < said.length && said[k]!.after_calls <= upTo; k++) out.push({ kind: "said", row: said[k]! });
@@ -135,7 +135,7 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
   const showFilter = expanded && total > FILTER_MIN;
   const items = showFilter ? buildFilterItems(rows.map((r) => describeCall(r.call).verb), failed.length, said.length, passedLater.length) : [];
   const selected = items.some((i) => i.key === filter) ? filter : FILTER_ALL;
-  const all = merge(rows, said);
+  const all = mergeSaid(rows, said);
   // 選失敗、後來過了或某一種動詞時，說的話不列。
   const visible = !showFilter || selected === FILTER_ALL
     ? all

@@ -4,6 +4,7 @@ import type { ContainersResult, EventResult, SpecVersionsResponse, StandingRuns 
 import type { PullDetailResponse } from "../shared/pull-detail.ts";
 import type { QueueTrail } from "../shared/queue.ts";
 import type { RunLogResult, RunsResult } from "../shared/run-log.ts";
+import type { RoundAtResult } from "../shared/run-position.ts";
 import type { RunRecordResult } from "../shared/run-record.ts";
 import { isRemoved } from "./showcase/Removed.tsx";
 
@@ -64,6 +65,18 @@ export async function fetchRunRecord(number: number, n: number, opts: { fetch?: 
     return body as RunRecordResult;
   }
   if ((body?.status === "no-record" || body?.status === "unreadable") && typeof body.reason === "string") return body as RunRecordResult;
+  throw new Error("回應讀不懂");
+}
+
+// 指定的一輪（帶位置的網址）。只送任務編號與輪的 key。讀不到（網路、HTTP 錯誤、回應讀不懂）丟錯。
+export async function fetchRoundAt(number: number, key: string, opts: { fetch?: typeof fetch } = {}): Promise<RoundAtResult> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`/api/tasks/${number}/rounds/${encodeURIComponent(key)}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { status?: unknown; record?: unknown; reason?: unknown } | null;
+  if (body?.status === "ok" && typeof body.record === "object" && body.record !== null) return body as RoundAtResult;
+  if (body?.status === "gone") return body as RoundAtResult;
+  if (body?.status === "unreadable" && typeof body.reason === "string") return body as RoundAtResult;
   throw new Error("回應讀不懂");
 }
 

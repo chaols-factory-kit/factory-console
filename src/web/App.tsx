@@ -28,7 +28,7 @@ import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
 import { ReadyRegistry, ReadyWhen, useIsReady, useReadyWhen } from "./ready/ReadyRegistry.tsx";
-import { parseRoute, type Route } from "./route.ts";
+import { parseRoute, routeForViewport, type Route } from "./route.ts";
 import { parentGateOf } from "./task/parentGate.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
@@ -215,7 +215,12 @@ function isDirectTaskRoute(route: Route, mobile: boolean): boolean {
 function AppBody(): ReactNode {
   const isMobile = useIsMobile();
   const [parsedRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
-  const rawRoute = (SHOWCASE ? SHOWCASE_INSTEAD[parsedRoute.page] : undefined) ?? parsedRoute;
+  // 帶位置的網址照螢幕寬度換成電腦版或手機版，網址不改寫。
+  // 記住結果：下面有地方拿物件本身比對是不是同一頁。
+  const rawRoute = useMemo(
+    () => routeForViewport((SHOWCASE ? SHOWCASE_INSTEAD[parsedRoute.page] : undefined) ?? parsedRoute, isMobile),
+    [parsedRoute, isMobile],
+  );
   useEffect(() => {
     const onHash = (): void => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", onHash);
@@ -502,6 +507,7 @@ function AppBody(): ReactNode {
           number={rawRoute.number}
           raw={rawRoute.raw}
           history={rawRoute.history === true}
+          {...(rawRoute.at === undefined ? {} : { at: rawRoute.at })}
           failure={mobileFailure(load)}
           relations={relations}
           relation={rawRoute.number === null ? undefined : relationOf(relations, rawRoute.number)}
@@ -589,7 +595,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} {...(route.history === undefined ? {} : { history: true })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
+        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} {...(route.history === undefined ? {} : { history: true })} {...(route.at === undefined ? {} : { at: route.at })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
       </>
     );
   };
