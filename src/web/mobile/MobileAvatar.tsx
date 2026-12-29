@@ -5,6 +5,9 @@ import type { Console } from "../../shared/model.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Close, External } from "../icons/index.ts";
 import { ProductAvatar } from "../avatar/ProductAvatar.tsx";
+import { AVATAR_DOT_LABEL, anyLost, avatarDot, type AvatarDot } from "../avatar/avatarDot.ts";
+import dotStyles from "../avatar/avatarDot.module.css";
+import { useMachinesContext } from "../machines/MachinesContext.tsx";
 import { useBackCloses } from "../overlayHistory.ts";
 import { useUsageMenuContext } from "../usage/UsageMenuContext.tsx";
 import { hasNewVersion } from "../version/useVersion.ts";
@@ -13,6 +16,8 @@ import { versionLabel } from "../version/versionLabel.ts";
 import { MobileUsageSection } from "./MobileUsageSection.tsx";
 
 const reloadPage = (): void => window.location.reload();
+
+const DOT_CLASS: Record<AvatarDot, string> = { credential: "", lost: dotStyles["lost"] ?? "", new: "m-avatar-dot-new" };
 
 // 單行截斷的文字：title 給全文。
 function Clip({ className, text }: { className: string; text: string }): ReactNode {
@@ -125,6 +130,7 @@ export function MobileAvatar({
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const version = useVersionContext();
+  const machines = useMachinesContext();
   const { onOpenChange } = useUsageMenuContext();
   const report = useRef(onOpenChange);
   report.current = onOpenChange;
@@ -152,9 +158,8 @@ export function MobileAvatar({
     );
   }
 
-  let dot: ReactNode = null;
-  if (!data.has_credential) dot = <span className="m-avatar-dot" role="img" aria-label="沒有憑證" />;
-  else if (hasNewVersion(version)) dot = <span className="m-avatar-dot m-avatar-dot-new" role="img" aria-label="有新版本" />;
+  const kind = avatarDot({ hasCredential: data.has_credential, lost: anyLost(machines), newVersion: hasNewVersion(version) });
+  const dot: ReactNode = kind === null ? null : <span className={`m-avatar-dot ${DOT_CLASS[kind]}`} role="img" aria-label={AVATAR_DOT_LABEL[kind]} />;
 
   return (
     <>

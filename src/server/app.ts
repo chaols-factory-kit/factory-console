@@ -279,6 +279,8 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.runs ? { dirs: opts.runs } : {}),
     ...(opts.readRunTail ? { readTail: opts.readRunTail } : {}),
     ...(opts.docker ? { docker: opts.docker } : {}),
+    // 在輔機跑的那一輪照派工紀錄判，不問主機的 Docker。
+    ...(opts.standing ? { runningFile: opts.standing.runningFile } : {}),
     // 跟站內時間共用同一份平常快取，檔案沒變就不重讀。
     ...(opts.standingCache?.stats ? { typical: { stats: opts.standingCache.stats } } : {}),
   });

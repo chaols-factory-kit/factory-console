@@ -2,8 +2,15 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { readTextCached } from "../local/fs-cache.ts";
 import { runCli } from "./cli.ts";
+
+// 照舊讀真的檔案，只是數得到讀了幾次。
+vi.mock("../local/fs-cache.ts", async (original) => {
+  const actual = await original<typeof import("../local/fs-cache.ts")>();
+  return { ...actual, readTextCached: vi.fn(actual.readTextCached) };
+});
 
 const NOW = Date.parse("2026-12-08T00:00:00.000Z");
 
@@ -63,6 +70,17 @@ describe("runCli", () => {
     const r = run(["traffic"], file);
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out)).toMatchObject({ source: "traffic", by_route: { "/a": 1 } });
+  });
+
+  it("traffic：次數與兩個用時欄位一次算完，日誌只讀一次", () => {
+    const file = tmpLog([
+      { t: "2026-12-07T12:00:00.000Z", path: "/a", status: 200, kind: "", ms: 8 },
+      { t: "2026-12-07T12:00:00.000Z", path: "/api/load#用時", status: 200, kind: "", queue_ms: 1, assemble_ms: 2 },
+    ]);
+    vi.mocked(readTextCached).mockClear();
+    const out = JSON.parse(run(["traffic"], file).out) as Record<string, unknown>;
+    expect(out).toMatchObject({ latency_by_route: { "/a": { median_ms: 8 } }, load_timing: { median_ms: 3 } });
+    expect(readTextCached).toHaveBeenCalledTimes(1);
   });
 
   it("日誌不存在時退出碼 0，log 是 missing", () => {

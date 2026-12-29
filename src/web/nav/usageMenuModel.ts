@@ -1,5 +1,7 @@
+import type { MachineRow, MachinesResponse } from "../../shared/machines.ts";
 import type { QuotaLine, UsageResponse } from "../../shared/model.ts";
 import { MACHINE_FULL_PERCENT, MACHINE_WARN_PERCENT } from "../../shared/machine-level.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { hhmm } from "../usage/format.ts";
 import { statusLine, type StatusKind } from "../usage/statusLine.ts";
 
@@ -86,6 +88,7 @@ function quotaRow(key: "rest" | "graphql", name: string, line: QuotaLine): Meter
 
 const percentTone = (p: number): Tone => (p >= MACHINE_FULL_PERCENT ? "full" : p >= MACHINE_WARN_PERCENT ? "warn" : "normal");
 
+// 滿位是好事：工人列一律藍色，紅色留給出問題。
 function workersRow(w: UsageResponse["workers"]): MeterRow {
   if (!w.ok) return failedRow("workers", "工人");
   const n = w.runs.length;
@@ -99,12 +102,17 @@ function workersRow(w: UsageResponse["workers"]): MeterRow {
     text: `${abbrev(n, limit)} / ${abbrev(limit)}`,
     tip: `正在跑 ${n}，上限 ${limit}`,
     pct: clamp((n / limit) * 100),
-    tone: n >= limit ? "full" : "normal",
+    tone: "normal",
     failed: false,
   };
 }
 
+// 展示版的快照不帶任何一台的即時 CPU、記憶體：寫不提供，不是讀取失敗。
+const NOT_PROVIDED = "不提供";
+const withheldRow = (key: MeterRow["key"], name: string): MeterRow => ({ key, name, text: NOT_PROVIDED, tip: "", pct: null, tone: "normal", failed: false });
+
 function machineRows(m: UsageResponse["machine"]): MeterRow[] {
+  if (SHOWCASE) return [withheldRow("cpu", "CPU"), withheldRow("memory", "記憶體")];
   if (m === undefined || !m.ok) return [failedRow("cpu", "CPU"), failedRow("memory", "記憶體")];
   const cpu: MeterRow =
     m.cpu.now === null
@@ -143,6 +151,86 @@ function statusOf(usage: UsageResponse, stale: boolean): UsageMenuReady["status"
     return { text: `冷卻中 ${usage.cooldown.minutes_left} 分`, kind: "error" };
   }
   return { text: FAILED, kind: "error" };
+}
+
+// 有輔機時的「機器」那一區（specs/multi-machine design 第 6 節 Boundary 3）。
+export interface MachineCell {
+  text: string;
+  tip: string;
+  // 0–100。null 不畫條。
+  pct: number | null;
+  tone: Tone;
+  failed: boolean;
+  // 還在讀：畫占位塊。
+  pending: boolean;
+}
+
+export interface MachineLine {
+  key: string;
+  label: string;
+  // 有值時三欄併一格，cells 是空的。
+  whole: { kind: "lost" | "loading" | "unreadable"; text: string } | null;
+  // 依 MACHINE_COLUMNS 的順序。
+  cells: MachineCell[];
+}
+
+export interface MachinesModel {
+  // 寫在「機器」標題右邊：只有冷卻中與讀取失敗。
+  status: string | null;
+  lines: MachineLine[];
+}
+
+export const MACHINE_COLUMNS = ["工人", "CPU", "記憶體"] as const;
+
+const plain = (text: string, over: Partial<MachineCell> = {}): MachineCell => ({ text, tip: "", pct: null, tone: "normal", failed: false, pending: false, ...over });
+const failedCell = (): MachineCell => plain(FAILED, { failed: true });
+
+function workersCell(m: MachineRow): MachineCell {
+  const { running, slots } = m;
+  if (running === null || slots === null) return failedCell();
+  if (slots === 0 && running === 0) return plain("不派工");
+  return plain(`${running} / ${slots}`, { tip: `正在跑 ${running}，上限 ${slots}`, pct: slots > 0 ? clamp((running / slots) * 100) : 100 });
+}
+
+// 輔機的 CPU、記憶體。
+function helperCell(value: number | null, stale: boolean): MachineCell {
+  if (SHOWCASE) return plain(NOT_PROVIDED);
+  if (stale) return plain("過舊", { tone: "stale" });
+  if (value === null) return failedCell();
+  const p = Math.round(value);
+  return plain(`${p}%`, { pct: clamp(p), tone: percentTone(p) });
+}
+
+// 主機的 CPU、記憶體跟單台用同一份。還沒讀到時是占位塊。
+function mainCells(usage: UsageResponse | null, stale: boolean): MachineCell[] {
+  if (usage === null && !SHOWCASE) {
+    const one = stale ? failedCell() : plain("", { pending: true });
+    return [one, one];
+  }
+  return machineRows(usage?.machine).map((r) => plain(r.text, { tip: r.tip, pct: r.pct, tone: r.tone, failed: r.failed }));
+}
+
+const WHOLE_TEXT = { loading: "讀取中", unreadable: FAILED } as const;
+
+function machineLine(m: MachineRow, usage: UsageResponse | null, stale: boolean): MachineLine {
+  const base = { key: m.key, label: m.label };
+  if (m.state === "lost") {
+    const text = m.last_seen === null ? "連不上" : `連不上，最後看到 ${hhmm(m.last_seen)}`;
+    return { ...base, whole: { kind: "lost", text }, cells: [] };
+  }
+  if (m.state !== "ok") return { ...base, whole: { kind: m.state, text: WHOLE_TEXT[m.state] }, cells: [] };
+  const rest = m.key === "main" ? mainCells(usage, stale) : [helperCell(m.cpu, m.stale), helperCell(m.memory, m.stale)];
+  return { ...base, whole: null, cells: [workersCell(m), ...rest] };
+}
+
+// 沒有輔機（空清單，或還沒讀到）回 null：畫面照單台。
+export function machinesModel(machines: MachinesResponse | null, usage: UsageResponse | null, stale: boolean): MachinesModel | null {
+  if (machines === null || machines.machines.length === 0) return null;
+  const status = usage === null ? null : statusOf(usage, stale);
+  return {
+    status: usage === null ? (stale ? FAILED : null) : status?.kind === "error" ? status.text : null,
+    lines: machines.machines.map((m) => machineLine(m, usage, stale)),
+  };
 }
 
 // usage 是最後一次讀到的；stale 是最近一次讀失敗。從沒讀到過沒有列。

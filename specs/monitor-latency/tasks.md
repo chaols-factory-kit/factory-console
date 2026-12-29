@@ -31,9 +31,9 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
   - _Boundary: B. 日誌記毫秒_
 
-- [ ] 3. C. 指令與帳本
+- [x] 3. C. 指令與帳本
   - _Depends: 2_
-- [ ] 3.1 `traffic` 指令輸出中位數、最慢、次數
+- [x] 3.1 `traffic` 指令輸出中位數、最慢、次數
   - 改 `src/server/monitor-log/summarize.ts`：`trafficReport` 多 `latency_by_route` 與 `load_timing`，規則照 `design.md` 第 6 節 C 那張表
   - `by_route` 與 `errors` 指令的輸出不改
   - 這支檔案由 `node` 直接跑原始碼，不能引用外部套件
@@ -42,7 +42,7 @@
   - 可觀察完成狀態：直接跑 `traffic` 指令，有帶 `ms` 的行的路徑有 `median_ms`、`max_ms`、`count`；沒有帶 `ms` 的行的路徑不出現在 `latency_by_route`；只有改動之前寫的用時行時，`load_timing` 照樣有數字；窗內沒有用時行時是 `null`；沒有日誌檔時 `latency_by_route` 是空物件、`load_timing` 是 `null`；舊行不算進略過的行數
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9_
   - _Boundary: C. 指令與帳本_
-- [ ] 3.2 在 `CLAUDE.md` 寫明帳本怎麼記這些數字
+- [x] 3.2 在 `CLAUDE.md` 寫明帳本怎麼記這些數字
   - 在「這個產品」那一節加一小節，內容照 `design.md` 第 6 節 C 的「帳本記法」那張表
   - 寫明這一小節蓋過 `fac-monitor` 3.1 的「回應時間明顯變慢就開任務」：門檻定出來之前只記數字，不開任務，不提醒
   - 不改 `fac-monitor`、`factory.json`、`run-worker.sh`

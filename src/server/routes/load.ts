@@ -101,6 +101,9 @@ export function registerLoadRoutes(
     // 預覽情境 seed-load-slow。只有 seed 模式才讀，github 模式連看都不看。
     const slowMs = opts.source === "seed" ? seedLoadSlowMs(c.req.query("seed-load-slow")) : 0;
     const slowWait = (): Promise<void> => (slowMs > 0 ? new Promise((r) => setTimeout(r, slowMs)) : Promise.resolve());
+    // 預覽情境 seed-credential=ok：預覽永遠沒有憑證，頭像的紅點蓋住其他點。只改畫面上的顯示，
+    // 動作路由照舊問 server 手上有沒有憑證。只有 seed 模式才讀，github 模式連看都不看。
+    const fakeCredential = opts.source === "seed" && c.req.query("seed-credential") === "ok";
     // 預覽情境 seed-queue-slow。只有 seed 模式才讀。
     const queueSlowMs = opts.source === "seed" ? seedQueueSlowMs(c.req.query("seed-queue-slow")) : 0;
     const enc = new TextEncoder();
@@ -176,6 +179,7 @@ export function registerLoadRoutes(
       let info: Console;
       try {
         info = opts.consoleInfo();
+        if (fakeCredential) info = { ...info, has_credential: true };
       } catch (e) {
         emit({ type: "fail", key: "console", reason: message(e) });
         return;

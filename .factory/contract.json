@@ -181,7 +181,7 @@
       {"name": "重新派工已送出：帶標籤的停下來任務", "how": "seed 模式，開 #/task/9950（手機 #/m/task/9950）。停下來的任務，工人失敗，而且已經帶 fac-gate-rerun", "from": "specs/next-decision-all-sends/"},
       {"name": "分辨站工人失敗", "how": "seed 模式，開 #/task/9951（手機 #/m/task/9951）。任務帶 fac-triage，分辨站中欄有「重新派工」與「判定不做」", "from": "specs/next-decision-all-sends/"},
       {"name": "任務清單讀取失敗", "how": "seed 模式，直接開任務網址，在 # 前面加參數：?seed-fail=tasks#/task/9200。整座工廠的任務清單讀取失敗，單筆讀取照舊，任務頁與按鈕照樣畫得出來。這個情境不會出現就緒標記（data-ready），等按鈕出現就操作", "from": "specs/next-decision-all-sends/"},
-      {"name": "機器：兩台都正常","tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=two#/。兩台各 4 個位子：主機 4 筆、輔機 2 筆（含 #2393）在跑", "from": "specs/multi-machine/"},
+      {"name": "機器：兩台都正常", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=two#/。兩台各 4 個位子：主機 4 筆、輔機 2 筆（含 #2393）在跑", "from": "specs/multi-machine/"},
       {"name": "機器：輔機連不上", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=lost#/。輔機連不上，最後看到 20:15", "from": "specs/multi-machine/"},
       {"name": "機器：三台", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=three#/。主機加兩台輔機，都正常", "from": "specs/multi-machine/"},
       {"name": "機器：三台、輔機 B 連不上", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=three-lost#/。三台，輔機 B 連不上", "from": "specs/multi-machine/"},
@@ -190,8 +190,9 @@
       {"name": "機器：狀況過舊", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=stale#/。狀況超過 5 分鐘沒更新", "from": "specs/multi-machine/"},
       {"name": "機器：輔機位子 0", "tasks": [121, 122, 812, 9702], "how": "seed 模式，開 /?seed-tasks=121,122,812,9702&seed-machines=parked#/。輔機連得到，位子是 0，沒有工人", "from": "specs/multi-machine/"},
       {"name": "手機不處理決定頁", "tasks": "all", "how": "seed 模式，寬 390。開 #/m/wont-do/106：判斷不做的理由、送回分辨的輸入框、「關掉」「送回分辨」。首頁 #/m 的不處理卡點進來也是這一頁。要看按下去的結果，在 # 前面加 ?seed-action=ok（或 fail）", "from": "specs/next-decision-all-sends/"},
-      {"name": "設定：登記了輔機","tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers，打開設定。主機與輔機各一格，都是 4。檔在 seed/factory/factory-helpers.json", "from": "specs/multi-machine/"},
-      {"name": "設定：輔機位子 0", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers-parked，打開設定。輔機那一格是 0，寫「不派工」。檔在 seed/factory/factory-helpers-parked.json", "from": "specs/multi-machine/"}
+      {"name": "設定：登記了輔機", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers，打開設定。主機與輔機各一格，都是 4。檔在 seed/factory/factory-helpers.json", "from": "specs/multi-machine/"},
+      {"name": "設定：輔機位子 0", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-factory=helpers-parked，打開設定。輔機那一格是 0，寫「不派工」。檔在 seed/factory/factory-helpers-parked.json", "from": "specs/multi-machine/"},
+      {"name": "頭像：有憑證", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-credential=ok。不加就是沒有憑證、亮紅點。可跟 seed-machines、seed-version=newer 一起用", "from": "specs/multi-machine/"}
     ]
   },
   "seed": {

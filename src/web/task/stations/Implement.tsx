@@ -10,6 +10,7 @@ import { Icon } from "../../icons/Icon.tsx";
 import { Busy } from "../../ready/ColumnBusy.tsx";
 import { Text } from "../../Text.tsx";
 import { CI_NAME, PR_STATE_NAME } from "../pullFacts.ts";
+import { RunPlaceTag } from "../run/RunPlaceTag.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { implementSteps, type ImplementStep } from "./implementSteps.ts";
@@ -191,7 +192,14 @@ export function Implement({
   if (rounds.length === 0) {
     return (
       <div className="station-panel-body" data-station-panel="implement">
-        {running ? <StationRunningLog share={share} /> : <MText data-part="station-empty">還沒有東西可看</MText>}
+        {running ? (
+          <>
+            <RunPlaceTag />
+            <StationRunningLog share={share} />
+          </>
+        ) : (
+          <MText data-part="station-empty">還沒有東西可看</MText>
+        )}
       </div>
     );
   }

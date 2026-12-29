@@ -1,0 +1,22 @@
+/* 上下各留 8px：手機上換到第二行時，下面的時間往上拉 8px 不會蓋到字。 */
+.place {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding-block: 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.tag {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--mantine-color-default-hover);
+  font-size: 12px;
+}
+
+.lost {
+  color: var(--mantine-color-red-text);
+}

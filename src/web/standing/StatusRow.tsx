@@ -3,6 +3,7 @@ import type { Task } from "../../shared/model.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 import { useHeld } from "../actions/sentDecision.ts";
 import type { LoadGap } from "../load/gaps.ts";
+import { useMachinesContext } from "../machines/MachinesContext.tsx";
 import type { PollStamp } from "../poll/stamps.ts";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { computeCards } from "./cells.ts";
@@ -27,7 +28,8 @@ export function StatusRow({
   const runs = useStationRuns(pollAt);
   const handling = useHandlingCtx(tasks);
   const held = useHeld(tasks);
-  const cards = computeCards(tasks, now, runs, relations, handling, held);
+  const machines = useMachinesContext();
+  const cards = computeCards(tasks, now, runs, relations, handling, held, machines);
   const lessSpecs = gaps.some((g) => g.key === "specs");
   return (
     <section id="waiting" aria-label="待決定" className="map-stats">
