@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { designKind, isDesignPath } from "../../shared/design-paths.ts";
 import type { DesignDirResponse, DesignOriginResponse, DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingItem, WaitingNote } from "../../shared/model.ts";
 import { OUTER_LABEL, outerWaiting, parseOuterState } from "../../shared/outer-loop.ts";
-import { readOuterStates } from "../outer/state.ts";
+import { readOuterState } from "../outer/state.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { SHIP_TEXT } from "../../shared/ship.ts";
 import { readGlossary } from "../glossary/glossary.ts";
@@ -66,9 +66,12 @@ export interface LineContext {
 function outerOf(issue: IssueRef, dir: string | undefined): NonNullable<Task["outer"]> {
   const none = { waiting: null, count: 0 };
   if (issue.state !== "open" || dir === undefined) return none;
-  const files = readOuterStates(dir);
-  const file = files.ok ? files.states.find((s) => s.issue === issue.number) : undefined;
-  return file === undefined ? none : outerWaiting(parseOuterState(file.issue, file.raw), issue.labels);
+  const file = readOuterState(dir, issue.number);
+  if (file === null) return none;
+  const state = file.ok ? parseOuterState(issue.number, file.raw) : null;
+  if (state !== null) return outerWaiting(state, issue.labels);
+  // 讀不懂就算不出要做什麼。任務停在等廠主的話照樣出卡，不然那一筆整個看不到。
+  return issue.labels.includes("fac-needs-decision") ? { waiting: "unreadable", count: 0 } : none;
 }
 
 // 預覽情境 ?seed-cache=<編號> 用的固定過去時間。只有 seed 模式才讀那個參數。

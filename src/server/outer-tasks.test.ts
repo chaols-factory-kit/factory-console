@@ -2,10 +2,12 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { pendingGates } from "../shared/gate-notify.ts";
 import type { Task } from "../shared/model.ts";
 import { createApp, type AppOptions } from "./app.ts";
 import { readSeedNow } from "./local/now.ts";
 import { buildReader, createLineContext, outerDir } from "./main.ts";
+import { deriveNotifications } from "./notify/derive.ts";
 import { createConsoleApp } from "./scoped-app.ts";
 import { addSeedOuter } from "./source/seed-outer.ts";
 
@@ -121,6 +123,61 @@ describe("外迴圈任務的 outer 與所在的框", () => {
     const after = await read();
     expect(after.outer).toEqual({ waiting: null, count: 0 });
     expect(after.place).toBeNull();
+  });
+
+  // 任務照 kind 的 task.json，狀態檔目錄照 files 寫（檔名對內容）。
+  async function withFiles(kind: string, files: Record<string, string>): Promise<Task> {
+    const dir = mkdtempSync(join(tmpdir(), "outer-tasks-"));
+    dirs.push(dir);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+    const base = options(dir);
+    const on = createApp({ ...base, reader: addSeedOuter(base.reader!, join(SEED, "outer", kind)) });
+    const res = await json<{ tasks: Task[] }>("/api/tasks", on);
+    return res.tasks.find((t) => t.number === TASK)!;
+  }
+  const own = `${TASK}.json`;
+  const BROKEN = [
+    ["不是 JSON", "{ 寫到一半"],
+    ["不是物件", "null"],
+    ["階段不認得", JSON.stringify({ stage: "看不懂的一步" })],
+  ] as const;
+
+  it("別筆的狀態檔壞掉，不影響這一筆", async () => {
+    const decide = readFileSync(join(SEED, "outer", "decide", own), "utf8");
+    const task = await withFiles("decide", { [own]: decide, "1.json": "{ 寫到一半", "2.json": '{ "stage": "看不懂的一步" }' });
+    expect(task.outer).toEqual({ waiting: "decide", count: 2 });
+    expect(task.place?.box).toBe("工廠外迴圈");
+  });
+
+  it.each(BROKEN)("自己的狀態檔%s，任務帶待裁決：照樣停在「工廠外迴圈」", async (_name, text) => {
+    const task = await withFiles("unreadable-asked", { [own]: text });
+    expect(task.outer).toEqual({ waiting: "unreadable", count: 0 });
+    expect(task.place).toMatchObject({ box: "工廠外迴圈", state: "waiting", since: askedAt("unreadable-asked") });
+  });
+
+  it.each(BROKEN)("自己的狀態檔%s，任務沒有待裁決：不出現", async (_name, text) => {
+    const task = await withFiles("unreadable", { [own]: text });
+    expect(task.outer).toEqual({ waiting: null, count: 0 });
+    expect(task.place).toBeNull();
+  });
+
+  it("任務帶待裁決而還沒有自己的狀態檔：不出現", async () => {
+    const task = await withFiles("unreadable-asked", {});
+    expect(task.outer).toEqual({ waiting: null, count: 0 });
+    expect(task.place).toBeNull();
+  });
+
+  it("讀不懂的那一筆，通知與新到提醒照發", async () => {
+    const task = await listed("unreadable-asked");
+    expect(pendingGates([task])).toMatchObject([{ number: TASK, gate: "工廠外迴圈", handling: "owner" }]);
+    const notes = deriveNotifications({
+      tasks: [task],
+      now: NOW,
+      table: createLineContext(CONFIG, ROOT).table,
+      parentOf: () => null,
+      handling: { settings: null, parent: () => null },
+    });
+    expect(notes).toMatchObject([{ number: TASK, kind: "decision", to: { type: "box", box: "工廠外迴圈" }, handled: null }]);
   });
 
   it("不在等廠主的外迴圈任務，開它的完整歷史是找不到", async () => {

@@ -56,6 +56,7 @@ const decide = await outerTask("decide");
 const different = await outerTask("different");
 const blocked = await outerTask("blocked");
 const rewriting = await outerTask("rewriting");
+const unreadable = await outerTask("unreadable-asked");
 const done = await outerTask("done");
 const closed = await outerTask("closed");
 // 開著、不在等廠主，而且貼了高等級：只靠「等不等」排除，看得出來有沒有排。
@@ -75,6 +76,8 @@ const WORDS = [
   [decide, "2 個建議，讓工人少走冤枉路", "看建議，一條一條決定"],
   [different, "工人改的跟建議不一樣", "看改了什麼，決定留哪些"],
   [blocked, "工人停下來了", "等你看"],
+  // 自己的狀態檔讀不懂：字照 #3282 的退回留言。
+  [unreadable, "讀不到外迴圈的狀態", "打開看原因"],
 ] as const;
 
 let width = 1280;

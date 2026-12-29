@@ -73,6 +73,7 @@
   - 原稿的需求：2.3、2.6（`entry.png`）。
 - [x] 3.1 外迴圈任務不走產線
   - _偏離原計畫：design 只寫 `outer.waiting` 有 `decide`、`different` 兩種。派工的 `blocked`（改的工人停下來）也要廠主看，多一種值，卡片寫「工人停下來了」「等你看」。出處同第 1 項：#3283 退回留言 `#issuecomment-8191694781`_
+  - _偏離原計畫：design 只照狀態檔判要不要出卡。自己的狀態檔讀不懂或階段不認得、而任務帶 `fac-needs-decision` 的，也出一張卡：「讀不到外迴圈的狀態」「打開看原因」，通知照發。判一筆任務只讀它自己的狀態檔。預覽多一種 `unreadable-asked`。外迴圈頁與三條決定路由照舊讀全部的狀態檔，任何一份壞掉整頁回讀不到。出處：#3282 退回留言 `#issuecomment-8200713244`_
   - _偏離原計畫：清單上的檔案之外，`src/web/history/threads.ts`、`src/web/map/PipelineMap.tsx` 的完成筆數、`src/server/notify/derive.ts`、`src/shared/gate-notify.ts` 也要改，不然做完的外迴圈任務會算進完成清單、通知會寫成走產線_
   - `src/shared/model.ts`：`Box` 加「工廠外迴圈」、`Task.outer`。`src/shared/handling.ts` 算親自決定。
   - `src/server/routes/read.ts` 放 `outer` 與 `place`，`src/server/poll/light-read.ts` 不用暫存。
