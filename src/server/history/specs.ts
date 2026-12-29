@@ -4,8 +4,10 @@ import { githubRef, type RawRecord } from "./raw.ts";
 const GATE_NAME: Record<string, string> = { requirements: "需求", design: "設計", tasks: "任務" };
 const WHO_NAME = { owner: "廠主", auto: "自動", unknown: "不明" } as const;
 
+// 欄位照更新程序寫的（scripts/auto-update/run.mjs）。
 export interface DeployStatus {
-  version: string;
+  // 跑著的那一版。
+  commit: string;
   at: string;
   result: string;
   // 這一版帶了哪幾筆任務。沒寫就不知道屬於哪一筆，不猜。
@@ -42,9 +44,9 @@ export function shipRows(deploy: DeployStatus | null, number: number): RawRecord
     {
       at: deploy.at,
       source: "ship",
-      text: `上線 ${deploy.version}，結果：${deploy.result}`,
+      text: `上線 ${deploy.commit.slice(0, 7)}，結果：${deploy.result}`,
       ref: { kind: "none" },
-      cause: `ship:${deploy.version}`,
+      cause: `ship:${deploy.commit}`,
     },
   ];
 }
