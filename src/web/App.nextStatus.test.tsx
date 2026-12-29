@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // App 給下一筆那一條的清單狀態（specs/next-decision-all-sends/tasks.md 4.1）：
-// 任務清單讀失敗是 failed；任務清單或關係還沒讀到是 loading。
+// 任務清單讀失敗是 failed；任務清單、關係或合併佇列還沒讀到是 loading。任務抽屜拿到同一份。
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Console, LoadEvent, Task, TaskLoadEvent } from "../shared/model.ts";
@@ -109,16 +109,62 @@ async function pressedOnDirectPage(): Promise<void> {
 
 const bar = (): string => document.querySelector('[data-block="next-bar"]')?.textContent ?? "";
 
+const QUEUE_RUN: LoadEvent = { type: "run", key: "queue" };
+const QUEUE_DONE: LoadEvent = { type: "done", key: "queue", total: 0 };
+
 describe("App 給下一筆那一條的清單狀態", () => {
   it("清單或關係還沒讀到是 loading，都讀到才換成下一筆", async () => {
     await pressedOnDirectPage();
     expect(bar()).toContain("正在找下一筆");
-    // 清單到了、關係還沒到
-    await push(loadStream, READY);
+    // 佇列讀完了、清單到了、關係還沒到
+    await push(loadStream, QUEUE_RUN, QUEUE_DONE, READY);
     expect(bar()).toContain("正在找下一筆");
     await push(loadStream, RELATIONS);
     expect(bar()).toContain("#50 任務50");
     expect(bar()).not.toContain("正在找下一筆");
+  });
+
+  it("合併佇列還沒讀完也是 loading，讀完才換成下一筆", async () => {
+    await pressedOnDirectPage();
+    await push(loadStream, QUEUE_RUN, READY, RELATIONS);
+    expect(bar()).toContain("正在找下一筆");
+    expect(bar()).not.toContain("#50 任務50");
+    await push(loadStream, QUEUE_DONE);
+    expect(bar()).toContain("#50 任務50");
+  });
+
+  it("合併佇列讀失敗不停在正在找", async () => {
+    await pressedOnDirectPage();
+    await push(loadStream, QUEUE_RUN, READY, RELATIONS);
+    await push(loadStream, { type: "fail", key: "queue", reason: "壞了" });
+    expect(bar()).toContain("#50 任務50");
+    expect(bar()).not.toContain("正在找下一筆");
+  });
+
+  it("任務抽屜裡的那一條拿到同一份清單，不寫都決定完了", async () => {
+    const other = make(60);
+    const host = make(N, { body: "[看六十](#/task/60)" });
+    window.location.hash = `#/task/${N}/body`;
+    const el = document.createElement("div");
+    document.body.append(el);
+    await act(async () => {
+      createTestRoot(el).render(
+        <Providers forceColorScheme="light">
+          <App />
+        </Providers>,
+      );
+    });
+    await wait(20);
+    await push(taskStream, { ...TASK_EVENT, task: host });
+    await push(loadStream, QUEUE_RUN, QUEUE_DONE, { type: "ready", info, tasks: [host, next, other] }, RELATIONS);
+    const link = [...document.querySelectorAll("a")].find((a) => a.textContent === "看六十");
+    expect(link, "內文裡的任務連結").toBeDefined();
+    await act(async () => link!.click());
+    await wait(30);
+    await act(async () => beginDecision(60, { box: "實作", since: "2026-01-01T00:00:00Z" }));
+    const drawerBar = document.querySelector('[role="dialog"] [data-block="next-bar"]')?.textContent ?? "";
+    expect(drawerBar).toContain("#50 任務50");
+    expect(drawerBar).not.toContain("都決定完了");
   });
 
   it("任務清單讀失敗是 failed", async () => {
