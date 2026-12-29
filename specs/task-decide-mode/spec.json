@@ -3,14 +3,14 @@
   "issue": 3289,
   "language": "zh-TW",
   "created_at": "2026-12-29T15:15:31Z",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
       "approved": true
     },
     "design": {
-      "generated": false,
+      "generated": true,
       "approved": false
     },
     "tasks": {
@@ -18,5 +18,5 @@
       "approved": false
     }
   },
-  "updated_at": "2026-12-29T17:28:28Z"
+  "updated_at": "2026-12-29T22:31:39Z"
 }
