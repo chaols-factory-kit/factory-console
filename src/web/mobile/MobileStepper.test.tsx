@@ -192,6 +192,79 @@ describe("依種類列步驟（第 3 塊）", () => {
   });
 });
 
+describe("主任務的子任務在進行：開「子任務」", () => {
+  // 走過分辨、規格的主任務。place 預設是拆完、派工沒在跑它。
+  function split(place: object = {}): Task {
+    const t = mk(5, { status_labels: ["fac-needs-spec"], place: { box: "規格", state: "queued", since: "2026-01-10T09:00:00Z", awaiting_children: true, ...place } } as never);
+    t.line.current = "規格";
+    t.line.stations = [
+      { station: "分辨", visited: true, comments: [] },
+      { station: "規格", visited: true, comments: [] },
+    ] as never;
+    return t;
+  }
+  const relations = loaded({ 5: rel({ children: [6] }), 6: rel({ parent: 5 }) });
+  const propsOf = (t: Task): MobileTaskProps => props(t, { tasks: [t, mk(6)], relations });
+  const notSplit = (): Task => split({ awaiting_children: false, state: "running" });
+
+  async function mountTask(t: Task): Promise<{ host: HTMLElement; update: (next: Task) => Promise<void> }> {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createTestRoot(host);
+    const update = async (next: Task): Promise<void> => {
+      await act(async () =>
+        root.render(
+          <MantineProvider>
+            <MobileTask {...propsOf(next)} />
+          </MantineProvider>,
+        ),
+      );
+    };
+    await update(t);
+    return { host, update };
+  }
+
+  it("一進頁面選中子任務，內容是子任務清單", async () => {
+    const { host } = await mountTask(split());
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+    expect(contentBox(host).querySelector('[data-block="subtask-list"]')).not.toBeNull();
+  });
+
+  it("規格站正在跑：照舊開規格", async () => {
+    const { host } = await mountTask(split({ state: "running" }));
+    expect(current(host)).toEqual(["m-step-spec"]);
+  });
+
+  it("主任務在等廠主決定：照舊開那一站", async () => {
+    const t = split({ box: "待裁決", state: "waiting", stopped_from: "規格", awaiting_children: false });
+    t.status_labels = ["fac-needs-decision"];
+    const { host } = await mountTask(t);
+    expect(current(host)).toEqual(["m-step-spec"]);
+  });
+
+  it("頁面開著時子任務開出來了：自動換到子任務", async () => {
+    const { host, update } = await mountTask(notSplit());
+    expect(current(host)).toEqual(["m-step-spec"]);
+    await update(split());
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+  });
+
+  it("廠主自己點了別的步驟：不跳走", async () => {
+    const { host, update } = await mountTask(notSplit());
+    await click(stepBtn(host, "body"));
+    await update(split());
+    expect(current(host)).toEqual(["m-step-body"]);
+  });
+
+  it("點了別的又點回現在的站：照樣跟著換", async () => {
+    const { host, update } = await mountTask(notSplit());
+    await click(stepBtn(host, "body"));
+    await click(stepBtn(host, "spec"));
+    await update(split());
+    expect(current(host)).toEqual(["m-step-subtasks"]);
+  });
+});
+
 describe("步驟列", () => {
   it("9 列（主任務）：內文、分辨、規格與底下四步、子任務、上線；最後一步帶 data-last；每列有圓點", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);

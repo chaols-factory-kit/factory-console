@@ -23,7 +23,7 @@ import { ReadingToc, TOC_STEPS } from "../task/ReadingToc.tsx";
 import { Body } from "../task/stations/Body.tsx";
 import { stationOfStep } from "../task/stepHref.ts";
 import { useReadingToc } from "../task/useReadingToc.ts";
-import { stepOfStation, type Step, type StepKey } from "../task/steps.ts";
+import { awaitingSubtasks, stepOfStation, type Step, type StepKey } from "../task/steps.ts";
 import { SubtaskList } from "../task/SubtaskList.tsx";
 import type { TaskKind } from "../task/taskKind.ts";
 import { kindText, resolve, useSpecList, type SpecList, type SpecRef } from "./MobileHome.tsx";
@@ -36,12 +36,14 @@ import { MobileStopped } from "./MobileStopped.tsx";
 
 type States = ReturnType<typeof stationStates>;
 
-// 一進頁面選著哪一站：已關閉是上線；否則等你決定的站，沒有就現在的站。
+// 一進頁面選著哪一站：已關閉是上線；否則等你決定的站，沒有就現在的站。主任務拆完在等子任務是子任務。
 // 已關閉的任務清單裡是精簡版，上線站還沒走到，所以不看它能不能展開（完整版讀到就能）。
 // 其他情況挑到的步驟不能展開就退到內文。
 export function initialStep(task: Task, steps: Step[], states: States, kind: TaskKind = "unknown"): StepKey {
   if (task.state === "closed") return "ship";
-  const key: StepKey = stepOfStation(kind, states.stations.find((s) => s.status === "waiting")?.key ?? states.current);
+  const key: StepKey = awaitingSubtasks(task, kind)
+    ? "subtasks"
+    : stepOfStation(kind, states.stations.find((s) => s.status === "waiting")?.key ?? states.current);
   return steps.find((s) => s.key === key)?.selectable === true ? key : "body";
 }
 
