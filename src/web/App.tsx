@@ -19,7 +19,7 @@ import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
-import { loadGaps, pollGaps } from "./load/gaps.ts";
+import { loadGaps, loadGapsSettled, pollGaps } from "./load/gaps.ts";
 import { useClock } from "./poll/clock.ts";
 import { usePoll } from "./poll/usePoll.ts";
 import { quotaFromRate } from "./quota/fromRate.ts";
@@ -634,7 +634,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
-        <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
+        <ReadyWhen k="gaps" done={loadGapsSettled(load.lines) || poll.polled || poll.stale !== null || poll.status === "off"} />
         <ReadyWhen k="queue" done={!queuePending} />
         <Home
           tasks={homeTasks}

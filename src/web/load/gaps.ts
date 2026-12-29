@@ -24,6 +24,11 @@ export function pollGaps(gaps: { key: GapKey | "gone"; reason: string }[]): Load
   return gaps.filter((g): g is { key: GapKey; reason: string } => g.key !== "gone").map((g) => ({ key: g.key, name: TEXT[g.key].name, reason: g.reason, effect: GAP_EFFECT[g.key] }));
 }
 
+// 那三類打開那一次都收尾了（成功或失敗）：loadGaps 的內容定了，首頁的就緒標記不用等第一次重讀。
+export function loadGapsSettled(lines: LoadLine[]): boolean {
+  return lines.every((l) => !isGapKey(l.key) || l.state === "done" || l.state === "fail");
+}
+
 // 合併佇列、規格檔案、動作紀錄裡讀失敗的那幾類，照 LOAD_KEYS 的順序。其他類與其他狀態都不算。
 export function loadGaps(lines: LoadLine[]): LoadGap[] {
   return LOAD_KEYS.flatMap((key) => {
