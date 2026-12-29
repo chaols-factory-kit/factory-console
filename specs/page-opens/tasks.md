@@ -1,8 +1,8 @@
 # 實作任務 — page-opens
 
-- [ ] 1. 開頁紀錄
+- [x] 1. 開頁紀錄
   - _Depends: #3177_
-- [ ] 1.1 頁的清單與寫進日誌
+- [x] 1.1 頁的清單與寫進日誌
   - 新增 `src/shared/page-opens.ts`：15 種頁、裝置、路徑樣板的組法與解法
   - 新增 `src/server/routes/page-open.ts` 並在 `app.ts` 註冊
   - `monitor-log/middleware.ts` 認路由指定的樣板
@@ -10,7 +10,8 @@
   - 可觀察完成狀態：同一份日誌跑 `traffic`，`by_route` 看得到開頁的路徑與次數，沒有打開過的頁不在裡面；上線前形狀的行照舊讀得到，略過行數是 0
   - _Requirements: 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 3.7, 3.8, 4.1, 4.2, 4.3_
   - _Boundary: 開頁紀錄_
-- [ ] 1.2 換到一種頁時送一次
+  - _偏離原計畫：完成狀態寫日誌那一行是四個欄位，實際是五個。#3203 已經合併，每一行一般紀錄都多一個花費毫秒（`SPEC.md` 不變量 12 也已列入）。開頁那一行照同一個形狀，不另外拿掉。_
+- [x] 1.2 換到一種頁時送一次
   - 新增 `src/web/page-opens/record.ts` 與 `useRecordPageOpen.ts`
   - `App.tsx` 收 `recordOpen`，接上紀錄器與手機落點；`main.tsx` 傳進去
   - 每一種路由照 `design.md` 6.1 那張表歸類，含 `m-wont-do`
