@@ -198,7 +198,8 @@
       {"name": "每一頁：還沒有紀錄", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=none，開 #/usage（手機 #/m/page-opens）：只寫還沒有紀錄與說明那一句", "from": "specs/page-opens/"},
       {"name": "每一頁：紀錄不滿 7 天", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=partial，開 #/usage（手機 #/m/page-opens）：寫從哪個日期時間開始記、還不滿 7 天", "from": "specs/page-opens/"},
       {"name": "每一頁：讀取失敗", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=fail，開 #/usage（手機 #/m/page-opens）：寫次數讀取失敗；用量頁的每週結論三題照常", "from": "specs/page-opens/"}
-    ]
+    ],
+    "scenarios_note": "預覽造得出的情境。新的一條寫成 .factory/scenarios/<任務編號>-<英文短名>.json 一個檔案，欄位 name、how、from，不再加進這個清單：同時做的任務都加在尾端，一直互撞（腳手架 #370）。這個清單是舊寫法，照樣讀得到，兩邊合起來用，不用一次搬完。name 不准重複，ci.py 會紅。工廠自己的程式若直接讀這個清單，要改成兩邊都讀"
   },
   "seed": {
     "reset_command": "npm run seed:verify",
