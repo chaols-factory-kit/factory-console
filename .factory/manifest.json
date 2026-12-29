@@ -1,7 +1,7 @@
 {
   "scaffold": {
-    "version": "76521da",
-    "commit": "76521dab80a413cddfe2cb532f8826b3161688c7",
+    "version": "37b232b",
+    "commit": "37b232bc56e8848717bc3318612de2828391fb53",
     "repo": "https://github.com/chaols-factory-kit/factory-scaffold.git"
   },
   "tier": "L3",
@@ -65,7 +65,7 @@
     },
     ".claude/skills/fac-triage/SKILL.md": {
       "mode": "file",
-      "sha256": "2d27a9815ed938af48aea9da739f1ccfeca601dc2147805aa4a1b381a8c44b52"
+      "sha256": "b3c600e2b0118688a3cfcbb13664f643454b85b6c8baa647e7e731a68da9a887"
     },
     ".claude/skills/fac-verify/SKILL.md": {
       "mode": "file",
