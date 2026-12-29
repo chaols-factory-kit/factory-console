@@ -26,6 +26,9 @@ import type { LoadState } from "../load/useLoad.ts";
 import { ActionDock } from "./ActionDock.tsx";
 import { newSpecVersionsCache, type SpecVersionsCache } from "./stations/useSpecVersions.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
+import { useDispatchHaltView } from "../halt/DispatchHaltContext.ts";
+import { haltSteps, taskHalt } from "../halt/taskHalt.ts";
+import { TaskHaltContext } from "../halt/TaskHaltContext.ts";
 import { WaitViewContext } from "./stations/WaitViewContext.ts";
 import { RevealContext } from "./stepper/RevealContext.ts";
 import { StepperSkel } from "./stepper/StepperSkel.tsx";
@@ -297,6 +300,10 @@ function TaskPageBody({
   );
   // 現在的站對到左欄的哪一步：主任務的實作、審查、驗證都是「子任務」。
   const currentStep = stepOfStation(kind, current);
+  // 派工暫停中的待派工任務：左欄小字與中間「待派工」那一步改字（specs/dispatch-paused design 6 的 B3）。
+  const haltView = useDispatchHaltView();
+  useReadyWhen("halt", haltView.settled);
+  const paused = taskHalt({ task, view: waitView, step: steps.find((s) => s.key === currentStep), halt: haltView.data?.halt ?? null });
   const specFeature = spec.phase === "loaded" ? spec.feature : null;
   // 規格有四份可點時，「規格」是標題。舊網址 spec 與跟隨走到規格，都換成其中一份。
   const docsListed = steps.some((s) => s.key === "spec-requirements");
@@ -415,7 +422,7 @@ function TaskPageBody({
         <div className="three-col-body" data-task-station={selectedStation ?? selected}>
           <ColumnBusyScope name="col-left">
             <nav className="three-col-left" aria-label="步驟">
-              <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
+              <StepRail steps={paused?.relabel ? haltSteps(steps) : steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
               <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={followNow} />
             </nav>
           </ColumnBusyScope>
@@ -425,6 +432,7 @@ function TaskPageBody({
             <RevealContext.Provider value={reveal}>
             <ReqJumpContext.Provider value={reqJump}>
             <WaitViewContext.Provider value={waitView}>
+            <TaskHaltContext.Provider value={paused === null ? null : { body: paused.body, mobile: false }}>
             {/* 只有現在正在跑的那一站寫在哪一台跑。 */}
             <RunPlaceContext.Provider value={task.place?.state === "running" && selectedStation === states.current ? task.number : null}>
             {run === undefined && !history && at === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
@@ -478,6 +486,7 @@ function TaskPageBody({
               </>
             )}
             </RunPlaceContext.Provider>
+            </TaskHaltContext.Provider>
             </WaitViewContext.Provider>
             </ReqJumpContext.Provider>
             </RevealContext.Provider>

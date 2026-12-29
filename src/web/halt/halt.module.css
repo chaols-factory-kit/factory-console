@@ -30,12 +30,22 @@
   min-width: 0;
 }
 
-.halt a {
+/* 任務頁「待派工」那一步裡的那一段。 */
+.note {
+  margin: 0;
+  padding: 2px 0 8px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.halt a,
+.note a {
   text-decoration: underline;
 }
 
 /* 手機外殼把每一個 a 排成一整行；這裡蓋掉，讓編號留在句子裡，點按範圍用 padding 撐大。 */
-:global(.m-shell) .halt a {
+:global(.m-shell) .halt a,
+:global(.m-shell) .note a {
   display: inline;
   min-height: 0;
   padding: 12px 4px;
