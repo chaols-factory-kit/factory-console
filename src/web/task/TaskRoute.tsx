@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import type { RunAt } from "../../shared/run-position.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { useGlossary } from "../detail/useGlossary.ts";
 import { useSpec } from "../detail/useSpec.ts";
@@ -16,6 +17,7 @@ export function TaskRoute(props: {
   station: Extract<Route, { page: "task" }>["station"];
   run?: number | "latest";
   history?: boolean;
+  at?: RunAt;
   tasks: Task[];
   now: string;
   relations: RelationsState;
@@ -56,6 +58,7 @@ export function TaskRoute(props: {
       settled={props.settled}
       {...(props.run === undefined ? {} : { run: props.run })}
       {...(props.history === true ? { history: true } : {})}
+      {...(props.at === undefined ? {} : { at: props.at })}
     />
   );
 }

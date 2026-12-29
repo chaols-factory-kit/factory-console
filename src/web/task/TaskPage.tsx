@@ -68,6 +68,8 @@ import { RunView } from "./run/RunView.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
 import { useRunShare } from "./run/useRunShare.ts";
 import { FailedRunLink } from "./run/FailedRunLink.tsx";
+import { PositionView } from "./position/PositionView.tsx";
+import type { RunAt } from "../../shared/run-position.ts";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -104,6 +106,8 @@ export interface TaskPageProps {
   run?: number | "latest";
   // 網址有 history 段時中間換成歷史頁，左欄右欄不動。
   history?: boolean;
+  // 網址有 at 段時中間換成定位畫面，左欄右欄不動。
+  at?: RunAt;
 }
 
 // 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
@@ -125,6 +129,7 @@ export function TaskPage({
   settled = true,
   run,
   history = false,
+  at,
 }: TaskPageProps): ReactNode {
   const refreshTask = useRefreshTask();
   // 預設：成功後只重抓這一筆，不整頁重讀。
@@ -195,6 +200,7 @@ export function TaskPage({
           settled={settled}
           run={run}
           history={history}
+          at={at}
         />
       </DraftProvider>
     </ArticlePullSource>
@@ -228,10 +234,12 @@ function TaskPageBody({
   settled,
   run,
   history,
+  at,
 }: {
   settled: boolean;
   run: number | "latest" | undefined;
   history: boolean;
+  at: RunAt | undefined;
   task: Task;
   tasks: Task[];
   queue: Task[];
@@ -302,6 +310,7 @@ function TaskPageBody({
     station,
     run,
     history,
+    ...(at === undefined ? {} : { at }),
     current,
     filled,
     settled,
@@ -314,7 +323,7 @@ function TaskPageBody({
   // 從拆單的「對應需求」跳過來：中欄換成需求，網址不動。網址自己換了（歷史、執行紀錄、別的站）就放掉。
   const reqJump = useReqJumpState();
   const dropReqJump = reqJump.drop;
-  useEffect(() => dropReqJump(), [station, run, history, dropReqJump]);
+  useEffect(() => dropReqJump(), [station, run, history, at, dropReqJump]);
   const selected: StepKey = reqJump.active !== null && docsListed ? "spec-requirements" : fromUrl;
   const selectedStation = stationOfStep(selected);
   // 工人失敗的執行紀錄連結放在正在寫的那一份上面；規格以外的站照舊。
@@ -327,11 +336,11 @@ function TaskPageBody({
   const writingHere = docsListed && specStationActive(task) && selected === writingStep(specFeature, task);
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
-  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}:${history ? "history" : ""}`);
+  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}:${history ? "history" : ""}:${at === undefined ? "" : "at"}`);
 
   // 歷史頁的「回到」：記最後一個不是歷史頁也不是執行紀錄的站。重整後沒有記，回到跟隨的現在那一站。
   const backRef = useRef<{ href: string; label: string } | null>(null);
-  if (!history && run === undefined) {
+  if (!history && run === undefined && at === undefined) {
     const label =
       selectedStation !== null ? stationOfKey(selectedStation) : selected === "body" ? "內文" : "子任務";
     backRef.current = { href: follow.following ? stepHref(task.number) : stepHref(task.number, selected), label };
@@ -373,7 +382,7 @@ function TaskPageBody({
     reqJump.drop();
     // 現在在規格：點它預設開的那一份，等於點現在的站。
     if (key === currentStep || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
-    else if (key !== fromUrl || run !== undefined || history) follow.pause(key);
+    else if (key !== fromUrl || run !== undefined || history || at !== undefined) follow.pause(key);
   };
   const followNow = (): void => {
     reqJump.drop();
@@ -415,8 +424,10 @@ function TaskPageBody({
             <RevealContext.Provider value={reveal}>
             <ReqJumpContext.Provider value={reqJump}>
             <WaitViewContext.Provider value={waitView}>
-            {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
-            {history ? (
+            {run === undefined && !history && at === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
+            {at !== undefined ? (
+              <PositionView number={task.number} at={at} />
+            ) : history ? (
               <HistoryPage number={task.number} history={taskHistory} back={back} />
             ) : run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
@@ -631,12 +642,16 @@ function PanelBody({
       ) : (
         <Verify task={task} repo={repo} share={share} parent={parent} parentGate={parentGate} asking={asking} />
       );
+    // 走到審查或驗證之後才判不做的：這兩站自己沒有「關掉」「送回分辨」，底部列接在後面。
     return asking ? (
       <DecideScene task={task} now={now} history={history}>
         {panel}
       </DecideScene>
     ) : (
-      panel
+      <>
+        {panel}
+        {task.place?.box === "不處理" ? dock : null}
+      </>
     );
   }
   return <>{dock}</>;

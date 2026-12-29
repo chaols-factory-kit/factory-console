@@ -94,6 +94,26 @@ export function describeCall(call: RunCall): CallText {
   }
 }
 
+// 定位畫面那一列的字：Bash 整條指令，Read、Edit、Write 路徑，Glob、Grep 樣式，其他輸入原文。
+// 不改動詞、不去掉字頭。
+export function rawTarget(call: RunCall): string {
+  const obj = parseInput(call.input);
+  const raw = call.input;
+  switch (call.name) {
+    case "Bash":
+      return str(obj, "command") ?? raw;
+    case "Read":
+    case "Edit":
+    case "Write":
+      return filePath(obj, raw);
+    case "Glob":
+    case "Grep":
+      return str(obj, "pattern") ?? raw;
+    default:
+      return raw;
+  }
+}
+
 // 100 萬以上寫「110 萬」，萬以下照 formatTokens。
 export function formatTokensShort(n: number | null): string {
   if (n !== null && Number.isFinite(n) && n >= 1_000_000) {
