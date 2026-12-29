@@ -215,7 +215,11 @@ describe("預覽 ?seed-scaffold=", () => {
       const v = await full(name);
       expect(v.checks.gates.ok).toBe(false);
       expect(v.checks.gates.looser.length).toBeGreaterThan(0);
-      for (const title of v.checks.gates.looser) expect(v.changes.find((c) => c.title === title)?.gates).toBe("looser");
+      for (const { title } of v.checks.gates.looser) expect(v.changes.find((c) => c.title === title)?.gates).toBe("looser");
+      // 至少一項放掉兩格，另有一項沒有寫是哪幾格。
+      const released = v.checks.gates.looser.map((l) => l.gates.length);
+      expect(released).toContain(2);
+      expect(released).toContain(0);
     }
     const loosen = await full("loosen");
     expect([loosen.checks.untouched.ok, loosen.checks.manual.ok]).toEqual([true, true]);

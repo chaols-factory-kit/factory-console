@@ -14,6 +14,7 @@
   - 可觀察完成狀態：`view.test.ts` 看得到推導表 12 列各一個結果，升級卡的每一個條件各有成立與不成立。檔案不在、不是 JSON、缺欄位、有 `diff.error` 各回 `ok: false` 與原因。原因裡沒有本機路徑。長短版本比得出是同一版。
   - _Requirements: 2.10, 2.11, 4.6, 4.8, 5.1, 5.5, 6.3, 6.4, 6.5, 6.6, 7.1, 7.2, 7.3, 7.4_
   - _Boundary: 升級狀態_
+  - _偏離原計畫：`design.md` 6.1 寫 `checks.gates.looser` 是名稱的清單、第 11 節第 1 題寫腳手架不給是哪幾格。腳手架升級後每一項是 `{title, gates}`，改成帶 `{title, gates: string[]}` 給前端；只有名稱的舊格式與沒寫的，`gates` 是空的。第 2 項的 `released` 要比的是各項的 `title`。第 3 項的確認視窗與三列檢查有格子就列出放掉哪幾格，空的才寫「腳手架沒有寫是哪幾格」_
 - [x] 1.2 讀升級任務、讀取路由、任務清單排掉它們
   - `src/server/source/types.ts`、`github.ts`、`cached.ts`、`seed.ts`：加 `listUpgradeRequests()`。型別檢查要求的假來源一起補。
   - `listTasks`、`listOpenTasks`、`listTasksSince` 不回升級任務，`getTask` 回 `deleted`。

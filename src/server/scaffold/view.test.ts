@@ -339,10 +339,37 @@ describe("升級檔的欄位", () => {
     });
   });
 
-  it("looser 收字串，也收帶 title 的物件", () => {
-    const gates = { ok: false, looser: ["甲", { title: "乙", gates: ["看證據後合併"] }], unknown: ["丙"] };
-    const v = view({ diff: diff({ checks: { ...checks, gates } }) });
-    expect(v.ok && v.state !== "latest" && v.checks.gates).toEqual({ ok: false, looser: ["甲", "乙"], unknown: ["丙"] });
+  const looserOf = (looser: unknown[]) => {
+    const v = view({ diff: diff({ checks: { ...checks, gates: { ok: false, looser, unknown: ["丙"] } } }) });
+    return v.ok && v.state !== "latest" ? v.checks.gates : v;
+  };
+
+  it("放鬆的項目帶名稱與放掉的格", () => {
+    const looser = [
+      { title: "甲", gates: ["看風險說明", "看證據後合併"] },
+      { title: "乙", gates: [] },
+    ];
+    expect(looserOf(looser)).toEqual({ ok: false, looser, unknown: ["丙"] });
+  });
+
+  it("只有名稱的舊格式讀得懂，格子是空的；沒寫 gates 的物件也是", () => {
+    expect(looserOf(["甲", { title: "乙" }, { title: "丁", gates: null }])).toEqual({
+      ok: false,
+      looser: [
+        { title: "甲", gates: [] },
+        { title: "乙", gates: [] },
+        { title: "丁", gates: [] },
+      ],
+      unknown: ["丙"],
+    });
+  });
+
+  it.each<[string, unknown]>([
+    ["沒有名稱", { gates: ["看風險說明"] }],
+    ["gates 不是陣列", { title: "甲", gates: "看風險說明" }],
+    ["gates 裡不是字串", { title: "甲", gates: [1] }],
+  ])("放鬆的項目%s就讀不懂", (_name, item) => {
+    expect(looserOf([item])).toMatchObject(bad);
   });
 });
 

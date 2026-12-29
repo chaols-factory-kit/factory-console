@@ -24,9 +24,15 @@ export interface ScaffoldChange {
   noted: boolean;
 }
 
+// 會讓關卡變鬆的一項。gates 是放掉的格；升級檔沒有寫就是空的。
+export interface ScaffoldLooser {
+  title: string;
+  gates: string[];
+}
+
 export interface ScaffoldChecks {
   untouched: { ok: boolean; files: string[] };
-  gates: { ok: boolean; looser: string[]; unknown: string[] };
+  gates: { ok: boolean; looser: ScaffoldLooser[]; unknown: string[] };
   manual: { ok: boolean; files: string[] };
 }
 

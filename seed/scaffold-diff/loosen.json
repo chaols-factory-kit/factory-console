@@ -17,6 +17,14 @@
           "noted": true
         },
         {
+          "title": "預先核准過的規格，寫完不再停",
+          "stations": "規格站",
+          "before": "每一道寫完都停下來等你",
+          "after": "寫完直接接下一道",
+          "gates": "looser",
+          "noted": true
+        },
+        {
           "title": "引用你的話之前，先寫一句前情",
           "stations": ["規格站", "驗證站"],
           "before": "直接引用你的原話",
@@ -27,7 +35,14 @@
       ],
       "checks": {
         "untouched": { "ok": true, "files": [] },
-        "gates": { "ok": false, "looser": ["只改文字的任務，不用再看風險說明"], "unknown": [] },
+        "gates": {
+          "ok": false,
+          "looser": [
+            { "title": "只改文字的任務，不用再看風險說明", "gates": ["看風險說明", "看證據後合併"] },
+            { "title": "預先核准過的規格，寫完不再停", "gates": [] }
+          ],
+          "unknown": []
+        },
         "manual": { "ok": true, "files": [] }
       }
     }

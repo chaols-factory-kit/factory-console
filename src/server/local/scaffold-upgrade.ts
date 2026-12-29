@@ -1,6 +1,6 @@
 // 讀派工寫的升級檔與工廠的安裝版本。只讀。逐欄檢查，缺的不猜。
 // 格式見 .factory/dispatch.py 的「腳手架升級」一段與 specs/scaffold-diff/design.md 6.1。
-import type { ScaffoldChange, ScaffoldChecks, ScaffoldVersion } from "../../shared/scaffold-diff.ts";
+import type { ScaffoldChange, ScaffoldChecks, ScaffoldLooser, ScaffoldVersion } from "../../shared/scaffold-diff.ts";
 import { maskSecrets } from "../docker/mask.ts";
 import { readJsonCached, readTextCached } from "./fs-cache.ts";
 
@@ -48,11 +48,22 @@ function strings(v: unknown): string[] | undefined {
   return Array.isArray(v) && v.every((x) => typeof x === "string") ? [...(v as string[])] : undefined;
 }
 
-// 放鬆的項目：派工收字串，也收帶 title 的物件。
+// 分不出的項目：收字串，也收帶 title 的物件。
 function titles(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = v.map((x) => text(x) ?? text(obj(x)?.title));
   return out.every((t): t is string => t !== null) ? out : undefined;
+}
+
+// 放鬆的項目：{title, gates}。舊的升級檔只有名稱，格子就是空的。
+function looserItems(v: unknown): ScaffoldLooser[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.map((x): ScaffoldLooser | undefined => {
+    const title = text(x) ?? text(obj(x)?.title);
+    const gates = strings(obj(x)?.gates ?? []);
+    return title === null || !gates ? undefined : { title, gates };
+  });
+  return out.every((l): l is ScaffoldLooser => l !== undefined) ? out : undefined;
 }
 
 function version(v: unknown): ScaffoldVersion | undefined {
@@ -84,7 +95,7 @@ function checks(v: unknown): ScaffoldChecks | undefined {
   if (typeof untouched?.ok !== "boolean" || typeof gates?.ok !== "boolean" || typeof manual?.ok !== "boolean") return undefined;
   const changed = strings(untouched.files);
   const removed = strings(manual.files);
-  const looser = titles(gates.looser);
+  const looser = looserItems(gates.looser);
   const unknown = titles(gates.unknown);
   if (!changed || !removed || !looser || !unknown) return undefined;
   return {
