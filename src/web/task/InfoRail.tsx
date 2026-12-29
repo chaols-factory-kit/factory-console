@@ -164,7 +164,7 @@ export function InfoRail({
             ) : (
               <>
                 {repo ? (
-                  <a className="chip" href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
+                  <a className="chip text-link" href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
                     #{pull.number}
                   </a>
                 ) : (

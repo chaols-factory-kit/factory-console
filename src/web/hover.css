@@ -1,0 +1,51 @@
+/* 滑過去的效果（原稿 docs/design/link-hover/，任務 #3267）。亮的就是會點到的：同一時間只有一個東西亮。
+   只改顏色與底線，不動版面；鍵盤外框不在這裡改。
+   :hover 全部包在 hover: hover 裡：手機用手指點，點過不會停在亮的樣子。
+   main.tsx 最後才匯入這一份，跟別的檔案同權重時以這裡為準。 */
+:root {
+  --hover-bg: var(--mantine-color-gray-1);
+  --hover-link: var(--mantine-color-blue-8);
+  --hover-link-bg: var(--mantine-color-blue-1);
+}
+:root[data-mantine-color-scheme="dark"] {
+  --hover-bg: var(--mantine-color-dark-6);
+  --hover-link: var(--mantine-color-blue-3);
+  --hover-link-bg: color-mix(in srgb, var(--mantine-color-blue-9) 40%, var(--mantine-color-body));
+}
+@media (hover: hover) {
+  /* 任務卡：整張變底色，上、右、下的框變深。左邊的等級色條不動。
+     滑在卡裡另一個東西上（別筆的編號、按鈕、點了不會進這一筆的小圖示），卡片退回原樣。 */
+  .map-card:not(.map-card-sent):not(:has(.mc-blocker-item:hover, .mc-more[title]:hover, .fam-btn:hover)):hover,
+  .station-card:not(.station-card-sent):not(:has(.sc-ref:hover, .sc-num:hover)):hover,
+  a.waiting-card:hover {
+    background-color: var(--hover-bg);
+    border-top-color: var(--mantine-color-dimmed);
+    border-right-color: var(--mantine-color-dimmed);
+    border-bottom-color: var(--mantine-color-dimmed);
+  }
+  /* 整列、整格能點、裡面沒有別的連結的三處：只變底色。分批圖的框色與虛線表示狀態，不動。 */
+  a.status-item:hover,
+  a[data-part="wave-box"]:hover {
+    background-color: var(--hover-bg);
+  }
+  /* 清單的列沒有左右留白，底色往外多塗 6px，不推版面。 */
+  .subtask-row a:hover {
+    background-color: var(--hover-bg);
+    box-shadow: -6px 0 var(--hover-bg), 6px 0 var(--hover-bg);
+  }
+  /* 文字連結。沒有 class 的 <a> 就是文字連結；自己有 class 的掛 text-link，或列在這裡。
+     導覽列、手機的分頁列與更多清單、長得像按鈕的不算。 */
+  a[href]:not([class], [role="button"], .m-tabs a, .m-more-item a, .subtask-row a):hover,
+  .text a[href]:not([data-part="wave-box"]):hover,
+  a.text-link:hover,
+  a.mc-blocker:hover,
+  a.sc-ref:hover,
+  a.sc-num:hover {
+    color: var(--hover-link);
+    background-color: var(--hover-link-bg);
+    border-radius: 3px;
+    box-shadow: 0 0 0 2px var(--hover-link-bg);
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+  }
+}

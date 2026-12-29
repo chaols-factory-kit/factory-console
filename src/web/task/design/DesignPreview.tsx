@@ -148,7 +148,7 @@ function Row({
   if (kind === "link") {
     return (
       <div data-design-row className={css.row}>
-        <a className={css.path} data-design-path title={path} href={path} target="_blank" rel="noreferrer noopener">
+        <a className={`${css.path} text-link`} data-design-path title={path} href={path} target="_blank" rel="noreferrer noopener">
           {path}
         </a>
         <span className={css.tag}>{KIND_LABEL.link}</span>

@@ -334,7 +334,7 @@ export function PipelineMap({
         })}
         <div className="map-foot">
           <MapLegend />
-          <a className="map-done" href="#/done">
+          <a className="map-done text-link" href="#/done">
             已完成 {closed} 筆
             <Icon of={GoTo} size={12} />
           </a>
