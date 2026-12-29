@@ -1,3 +1,4 @@
+import { screenName } from "./check-note.ts";
 import type { BlockHelp, Lesson } from "./model.ts";
 
 const TERM_HEADING = /^###\s+(.+?)\s*\(([^()]+)\)\s*$/;
@@ -111,6 +112,6 @@ function parseLessons(lines: string[]): Lesson[] {
 
 // 純函式。解析不丟例外：缺的就省略，找不到的名詞 body 是 null。
 export function parseBlockHelp(text: string): { blocks: BlockHelp[]; lessons: Lesson[] } {
-  const lines = text.split(/\r?\n/);
+  const lines = screenName(text).split(/\r?\n/);
   return { blocks: parseBlocks(lines), lessons: parseLessons(lines) };
 }

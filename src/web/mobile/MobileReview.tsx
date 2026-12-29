@@ -135,7 +135,7 @@ function PullSection({
     <section className="m-review-pull" aria-label={`PR #${pull.number} 的審查`}>
       <h3>PR #{pull.number}</h3>
       {pull.risk_note === null ? (
-        accountUnknown ? <AccountUnknownNote /> : <p role="alert">讀不到風險說明，不能當成沒有風險。</p>
+        accountUnknown ? <AccountUnknownNote /> : <p role="alert">讀不到程式檢查結果，不能當成沒有風險。</p>
       ) : rest === "" ? (
         <>
           {cell !== null ? <p className="risk-cell">{cell}</p> : null}
