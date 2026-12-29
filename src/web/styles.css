@@ -2986,6 +2986,9 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .action-dock[data-flow="true"] { position: static; }
+/* 不處理的底部列：理由與輸入框各占一列，「關掉」「送回分辨」並排，彼此留白。 */
+.action-dock .wont-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.action-dock .wont-do > :not(button) { flex-basis: 100%; margin: 0; }
 /* 下一筆那一條（next-decision）。畫面稿：docs/design/next-decision/。原本的按鈕列藏在 next-bar-slot 裡，不卸掉。 */
 .next-bar-slot { display: contents; }
 .next-bar-slot[hidden] { display: none; }

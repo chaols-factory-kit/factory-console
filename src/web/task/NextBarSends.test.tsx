@@ -10,6 +10,7 @@ import { Providers } from "../Providers.tsx";
 import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { settings } from "../settings/gateTestKit.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { ActionDock } from "./ActionDock.tsx";
 import { ReviewButtons } from "./stations/ReviewDecide.tsx";
 import { Failed } from "./stations/Triage.tsx";
 import { VerifyButtons } from "./stations/VerifyDecide.tsx";
@@ -76,6 +77,7 @@ const review = task("審查關卡", "fac-review-clean", { pulls: [pull(false)] }
 const verify = task("驗證關卡", "fac-evidence", { pulls: [pull(true)] });
 const stopped = task("實作", "fac-ready");
 const failed = task("分辨", "fac-triage");
+const wontDo = task("不處理", "fac-wont-do");
 
 let root: Root;
 async function mount(node: ReactNode): Promise<HTMLElement> {
@@ -153,6 +155,8 @@ const ROWS: Row[] = [
   { name: "停下來的「重新派工」", node: () => <RerunButton task={stopped} station="實作" />, run: (h) => press(h, "重新派工"), buttons: ["重新派工"], flow: true, path: "/api/tasks/7/rerun" },
   { name: "分辨站工人失敗「重新派工」", node: () => <Failed task={failed} row={null} />, run: (h) => press(h, "重新派工"), buttons: ["重新派工", "判定不做"], flow: true, path: "/api/tasks/7/rerun" },
   { name: "分辨站工人失敗「判定不做」", node: () => <Failed task={failed} row={null} />, run: (h) => press(h, "判定不做"), buttons: ["重新派工", "判定不做"], flow: true, path: "/api/tasks/7/status" },
+  { name: "不處理的「關掉」", node: () => <ActionDock task={wontDo} />, run: (h) => press(h, "關掉"), buttons: ["關掉", "送回分辨"], flow: true, path: "/api/tasks/7/close" },
+  { name: "不處理的「送回分辨」", node: () => <ActionDock task={wontDo} />, run: (h) => press(h, "送回分辨"), buttons: ["關掉", "送回分辨"], flow: true, path: "/api/tasks/7/retriage" },
 ];
 
 describe("中欄的每一排按下去原地換成那一條", () => {
@@ -188,6 +192,22 @@ describe("中欄的每一排按下去原地換成那一條", () => {
   }
 });
 
+describe("「送回分辨」失敗後理由還在", () => {
+  it("寫過的理由照舊，而且看得到", async () => {
+    const d = deferredFetch();
+    const host = await mount(<ActionDock task={wontDo} />);
+    const box = (): HTMLTextAreaElement => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="送回分辨的理由"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), "其實要做");
+      box().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press(host, "送回分辨");
+    await d.reply(false);
+    expect(box().value).toBe("其實要做");
+    expect(hidden(box())).toBe(false);
+  });
+});
+
 describe("重新派工的兩行說明與失敗的紅字", () => {
   it("按鈕與兩行說明一起收", async () => {
     deferredFetch();
@@ -214,7 +234,7 @@ describe("「留在這裡」之後剛按過的按鈕不能按", () => {
   const withNext = async (node: ReactNode): Promise<HTMLElement> => {
     const { DecisionQueueProvider } = await import("./DecisionQueueContext.tsx");
     const ctx = { settings: { status: "ok", gates: [], presets: [], cells: { requirements: "stop" }, reviewed_label: "" } as never, parent: () => null };
-    return mount(<DecisionQueueProvider value={{ queue: [queued], ctx }}>{node}</DecisionQueueProvider>);
+    return mount(<DecisionQueueProvider value={{ queue: [queued], ctx, status: "ready" }}>{node}</DecisionQueueProvider>);
   };
   const cases: { name: string; node: () => ReactNode; press: string; done: string }[] = [
     { name: "審查", node: () => <ReviewButtons task={review} />, press: "看過了", done: "已標記看過了" },
