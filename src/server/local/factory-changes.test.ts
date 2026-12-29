@@ -150,6 +150,55 @@ describe("parseConfigLog", () => {
   });
 });
 
+// 輔機的名稱與位址不上標線（specs/machine-history Requirement 6.1）。
+describe("parseConfigLog：機器的名稱與位址", () => {
+  const NAME = "zz-box";
+  const SSH = "zz-user@zz-host";
+  const clean = (out: string) => {
+    const changes = parseConfigLog(out);
+    for (const secret of [NAME, SSH]) expect(JSON.stringify(changes)).not.toContain(secret);
+    return changes;
+  };
+
+  it("多行寫法改 name、ssh、slots：只留 slots，沒有標題", () => {
+    const [c] = clean(
+      commit(10, `換成 ${NAME}`, [
+        `-        "name": "zz-old",`,
+        `+        "name": "${NAME}",`,
+        `-        "ssh": "zz-old-host",`,
+        `+        "ssh": "${SSH}",`,
+        '-        "slots": 1',
+        '+        "slots": 2',
+      ]),
+    );
+    expect(c).toEqual({ at: 10_000, items: [{ key: "slots", from: "1", to: "2" }], title: "" });
+  });
+
+  it("只改 name 或 ssh：沒有設定項，標題也留空", () => {
+    for (const [key, value] of [["name", NAME], ["ssh", SSH]] as const) {
+      const out = commit(10, `改 ${value}`, [`-        "${key}": "a",`, `+        "${key}": "${value}",`]);
+      expect(clean(out)[0]).toEqual({ at: 10_000, items: [], title: "" });
+    }
+  });
+
+  it("寫成一行的 machines、解析不出的改動：標題留空", () => {
+    const oneLine = commit(10, `加 ${NAME}`, [`+      { "name": "${NAME}", "ssh": "${SSH}", "slots": 1 }`]);
+    expect(clean(oneLine)[0]).toEqual({ at: 10_000, items: [], title: "" });
+    const list = commit(10, `加 ${NAME}`, [`+    "machines": [{ "name": "${NAME}", "ssh": "${SSH}" }],`]);
+    expect(clean(list)[0]).toEqual({ at: 10_000, items: [{ key: "machines", from: null, to: null }], title: "" });
+    const uneven = commit(10, `加 ${NAME}`, ['-    "machines": [],', '-    "machines": [],', '+    "machines": [']);
+    expect(clean(uneven)[0]).toEqual({ at: 10_000, items: [], title: "" });
+  });
+
+  it("別的項目同一行帶著 name、ssh：那個值不放", () => {
+    const out = commit(10, "x", [`+        "slots": 2, "ssh": "${SSH}"`, `+        "cpus": 4, "name": "${NAME}"`]);
+    expect(clean(out)[0]!.items).toEqual([
+      { key: "slots", from: null, to: null },
+      { key: "cpus", from: null, to: null },
+    ]);
+  });
+});
+
 describe("configLogArgs", () => {
   it("參數寫死：-C、log -n 100、只看 .factory/factory.json，沒有 shell", () => {
     expect(configLogArgs("/repo")).toEqual([

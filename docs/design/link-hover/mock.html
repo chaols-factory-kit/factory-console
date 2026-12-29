@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>連結滑過效果</title>
+<meta name="claude:search" content="任務卡與文字連結的滑過效果對照稿。並排比較現在的樣子與三個版本，滑鼠可以直接在卡片與連結上試，也有固定住的畫面可以對照。下半段比較狀態卡的列、子任務清單與分批圖。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1b1e);--ink:light-dark(#212529,#dee2e6);--dim:light-dark(#59636e,#a5adb5);--line:light-dark(#ced4da,#373a40);--card:light-dark(#fff,#242424);--link:light-dark(#1971c2,#74c0fc);--linkbg:light-dark(#d0ebff,#1c3a5a);--cardbg:light-dark(#f1f3f5,#2e2e2e);--cardline:light-dark(#868e96,#909296);--sev:light-dark(#ff7a00,#ffa033);--pick:light-dark(#f3f0ff,#25223a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Noto Sans CJK TC","Noto Sans TC",sans-serif}
+main{max-width:1240px;margin:auto;padding:28px 16px 48px}
+h1{font-size:32px;line-height:1.15;margin:0 0 8px}
+p{margin:0 0 20px;max-width:46em}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+section{padding:14px;border-radius:10px}
+section[data-v=b]{background:var(--pick)}
+h2{font-size:18px;margin:0}
+.d{font-size:14px;color:var(--dim);min-height:4.6em;margin:2px 0 8px}
+h3{font-size:13px;font-weight:400;color:var(--dim);margin:14px 0 5px}
+.card{position:relative;padding:8px 10px;border:1px dashed var(--line);border-left:4px solid var(--sev);border-radius:6px;background:var(--card);font-size:14px}
+.main{color:inherit;text-decoration:none;display:block}
+.main::after{content:"";position:absolute;inset:-1px -1px -1px -4px;border-radius:6px}
+.main b{display:block}
+.note{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:13px}
+.note span{color:var(--dim);margin-right:10px}
+.ref{position:relative;z-index:1;color:inherit;font-weight:700;margin-right:6px}
+.say{font-size:15px;margin:0}
+.say a{color:var(--link)}
+.a a.ref:hover,.a .ref.on,.a .say a:hover,.a .say a.on{color:var(--link);background:var(--linkbg);border-radius:3px;box-shadow:0 0 0 2px var(--linkbg);text-decoration-thickness:2px}
+.k .card:hover:not(:has(.ref:hover)),.k .card.on{background:var(--cardbg);border-top-color:var(--cardline);border-right-color:var(--cardline);border-bottom-color:var(--cardline)}
+.t .ref:hover::after,.t .ref.on::after{content:"去 " attr(data-n);position:absolute;left:0;top:calc(100% + 5px);padding:1px 8px;border-radius:4px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:400;white-space:nowrap}
+.still{pointer-events:none}
+.rows{margin-top:44px}.rows h2.t{font-size:26px;margin-bottom:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.two section.y{background:var(--pick)}
+.two a{color:inherit;text-decoration:none}
+.stat{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px 8px}.stat strong{display:block;font-size:26px;line-height:1.2;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:8px}
+.stat a{display:flex;align-items:center;gap:8px;height:28px;font-size:13px;border-radius:6px}.stat i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px;white-space:nowrap}.stat a span,.sub a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{background:var(--card);padding:4px 12px;border-radius:6px}.sub a{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sub span{flex:1}
+.wave{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center;font-size:15px;margin-bottom:10px}.wave div{display:flex;flex-wrap:wrap;gap:8px}.wave a{flex:1 1 120px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card)}.wave small{display:block;color:var(--dim)}.wave .g{border-color:#40c057}.wave .u{border-color:#228be6}.wave .w{border-style:dashed}
+.y .stat a:hover,.y .stat a.on,.y .wave a:hover,.y .wave a.on{background:var(--cardbg)}
+.y .sub a:hover,.y .sub a.on{background:var(--cardbg);box-shadow:-6px 0 var(--cardbg),6px 0 var(--cardbg)}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+@media(max-width:960px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.cols{grid-template-columns:minmax(0,1fr)}.d{min-height:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>連結滑過去要有什麼效果</h1>
+<p>第一張卡可以直接用滑鼠試：先滑卡片，再滑「等待」後面的編號。下面兩張是固定住的樣子，方便比較。任務是假的。</p>
+<div class="cols" id="cols"></div>
+<div class="rows" id="rows"><h2 class="t">整列能點的三處，一起改</h2>
+<p>每一列或每一格都可以滑。右邊的第一列先固定成滑過去的樣子，方便比較。</p>
+<div class="two" id="two"></div></div>
+</main>
+<script>
+{
+const V=[
+["now","","現在","卡片與連結滑過去都沒有變化。"],
+["a","a","A：只有連結變","連結變藍、加淡藍底。卡片照現在，不動。"],
+["b","a k","B：連結與卡片都變（定案）","滑卡片，整張變底色。滑到連結，只有連結亮，卡片退回原樣。亮的就是會點到的。"],
+["c","a k t","C：B 再加一句提示","滑到連結時，下面多一個小提示寫會去哪一筆。會蓋住下面的字。"]];
+const card=(c,l,still)=>`<div class="card ${c} ${still?"still":""}"${still?" inert":""}><a class="main" href="#cols">#1204<b>匯出報表時可以選日期</b></a><div class="note"><span>等待</span><a class="ref ${l}" data-n="#1198" href="#cols">#1198</a><a class="ref" data-n="#1201" href="#cols">#1201</a></div></div>`;
+const say=(l,still)=>`<p class="say ${still?"still":""}"${still?" inert":""}>這一筆要等 <a class="${l}" href="#cols">日期元件</a> 做完。</p>`;
+const cols=document.getElementById("cols");
+cols.innerHTML=V.map(([v,c,t,d])=>`<section data-v="${v}" class="${c}"><h2>${t}</h2><p class="d">${d}</p><h3>自己滑滑看</h3>${card("","")}<h3>滑在卡片上</h3>${card("on","",1)}<h3>滑在編號上</h3>${card("","on",1)}<h3 style="margin-top:34px">文章裡的連結，可以滑</h3>${say("")}<h3>文章裡的連結，滑過去的樣子</h3>${say("on",1)}</section>`).join("");
+cols.addEventListener("click",e=>{if(e.target.closest("a"))e.preventDefault()});
+const three=on=>`<h3>首頁狀態卡下段的列</h3><div class="stat">進行中<strong>3</strong><a class="${on}" href="#rows"><i>實作</i>#1198<span>日期元件</span></a><a href="#rows"><i>驗證</i>#1201<span>報表的檔名帶日期</span></a></div>
+<h3>子任務清單</h3><div class="sub"><a class="${on}" href="#rows">1<span>日期元件</span>#1198<b>實作</b></a><a href="#rows">2<span>報表的檔名帶日期</span>#1201<b>驗證</b></a><a href="#rows">3<span>匯出按鈕</span>#1202<b>等待中</b></a></div>
+<h3>子任務的分批圖</h3><div class="wave">第 1 批<div><a class="g ${on}" href="#rows">1. 日期元件<small>已上線</small></a><a class="u" href="#rows">2. 檔名帶日期<small>驗證</small></a></div></div><div class="wave">第 2 批<div><a class="w" href="#rows">3. 匯出按鈕<small>等第 1 批</small></a></div></div>`;
+document.getElementById("two").innerHTML=`<section><h2>不改</h2><p class="d" style="min-height:0">滑上去沒有變化，跟現在一樣。</p>${three("")}</section><section class="y"><h2>一起改（定案）</h2><p class="d" style="min-height:0">滑到哪一列，那一列變底色。狀態的框色不變。</p>${three("on")}</section>`;
+document.getElementById("rows").addEventListener("click",e=>{if(e.target.closest("a"))e.preventDefault()});
+}
+</script>
+</body>
+</html>

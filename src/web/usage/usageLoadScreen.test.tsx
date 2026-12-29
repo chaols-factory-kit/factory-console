@@ -97,6 +97,8 @@ const tick = async (ms: number): Promise<void> => {
 const screen = (el: HTMLElement) => el.querySelector(".loading-screen.compact");
 const placeholder = (el: HTMLElement) => el.querySelector('[role="status"][aria-label="讀取中"] .skel');
 const loadCalls = () => calls.filter((c) => c.includes("/load"));
+// 三題自己的請求。每週結論裡的「每一頁被打開幾次」另外讀它自己的那一條。
+const ownCalls = () => calls.filter((c) => c !== "/api/usage/page-opens");
 
 const weekly = (tick: number, fetcher?: never) =>
   createElement(WeeklySection, { active: true, tick, repo: "o/r", ...(fetcher ? { fetcher } : {}) });
@@ -145,7 +147,7 @@ describe("WeeklySection 第一次讀", () => {
     await tick(10);
     await rerender(weekly(2));
     await tick(10);
-    expect(calls).toEqual(["/api/usage/weekly/load", "/api/usage/weekly"]);
+    expect(ownCalls()).toEqual(["/api/usage/weekly/load", "/api/usage/weekly"]);
     expect(screen(el)).toBeNull();
     expect(el.querySelector(".wk-cols")).not.toBeNull();
   });
@@ -154,7 +156,7 @@ describe("WeeklySection 第一次讀", () => {
     const fetcher = vi.fn(async () => WEEKLY) as never;
     const { el } = await mount(weekly(1, fetcher));
     await tick(1100);
-    expect(calls).toEqual([]);
+    expect(ownCalls()).toEqual([]);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(el.textContent).toContain("過去 7 天");
   });
