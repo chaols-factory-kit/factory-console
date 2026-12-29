@@ -6,6 +6,7 @@ import { Merge, canMerge, mergeBlockers } from "../actions/Merge.tsx";
 import { QueueCheckNote } from "../actions/QueueCheckNote.tsx";
 import { Triage } from "../actions/Triage.tsx";
 import { useReturnSubmit } from "../actions/useReturnSubmit.ts";
+import { WontDoActions } from "../actions/WontDo.tsx";
 import { verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
@@ -175,11 +176,17 @@ export function ActionDock({
       </>
     );
   } else if (box === "不處理") {
-    body = <Sentence task={task} />;
+    body = (
+      <>
+        <Sentence task={task} />
+        <WontDoActions task={task} {...done} />
+      </>
+    );
   } else {
     body = <Sentence task={task} />;
   }
-  const flow = box === "待補充" || box === "待裁決";
+  // 不處理的理由可能很長：跟題目一樣往下長，貼底會蓋住內文。
+  const flow = box === "待補充" || box === "待裁決" || box === "不處理";
   return (
     <NextBar task={task} flow={flow}>
       <div

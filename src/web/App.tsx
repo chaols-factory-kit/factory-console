@@ -10,6 +10,7 @@ import { TaskDrawerProvider, useTaskDrawer } from "./taskDrawer/TaskDrawerContex
 import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
 import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
+import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
@@ -18,7 +19,7 @@ import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
-import { loadGaps, pollGaps } from "./load/gaps.ts";
+import { loadGaps, loadGapsSettled, pollGaps } from "./load/gaps.ts";
 import { useClock } from "./poll/clock.ts";
 import { usePoll } from "./poll/usePoll.ts";
 import { quotaFromRate } from "./quota/fromRate.ts";
@@ -27,7 +28,7 @@ import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
 import { ReadyRegistry, ReadyWhen, useIsReady, useReadyWhen } from "./ready/ReadyRegistry.tsx";
-import { parseRoute, type Route } from "./route.ts";
+import { parseRoute, routeForViewport, type Route } from "./route.ts";
 import { parentGateOf } from "./task/parentGate.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
@@ -93,6 +94,12 @@ export function overlayRefreshed(tasks: Task[], byNumber: ReadonlyMap<number, Ta
 function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" }> {
   return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify";
 }
+
+// 展示版不收外迴圈紀錄：直接打網址畫更新日誌。
+const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
+  "factory-log": { page: "update-log" },
+  "m-factory-log": { page: "m-specs" },
+};
 
 // 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
 function DrawerProbe({ target }: { target: { current: number | null } }): ReactNode {
@@ -207,7 +214,13 @@ function isDirectTaskRoute(route: Route, mobile: boolean): boolean {
 
 function AppBody(): ReactNode {
   const isMobile = useIsMobile();
-  const [rawRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const [parsedRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  // 帶位置的網址照螢幕寬度換成電腦版或手機版，網址不改寫。
+  // 記住結果：下面有地方拿物件本身比對是不是同一頁。
+  const rawRoute = useMemo(
+    () => routeForViewport((SHOWCASE ? SHOWCASE_INSTEAD[parsedRoute.page] : undefined) ?? parsedRoute, isMobile),
+    [parsedRoute, isMobile],
+  );
   useEffect(() => {
     const onHash = (): void => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", onHash);
@@ -368,9 +381,21 @@ function AppBody(): ReactNode {
     if (waitingQueue !== null) reconcile(waitingQueue, Date.now(), (t) => taskHandling(t, badgeHandling) !== "auto");
   }, [waitingQueue, badgeHandling]);
   // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
+  // 擋住進入的別類失敗時清單也不會來了，一樣算讀不到。關係看整座工廠那一份：直接開任務頁時手上只有那一筆的。
+  // 合併佇列還沒讀完時，停在驗證關卡的那幾筆還不能挑。佇列讀失敗就不等了（queuePending 是 false）。
+  // 規格檔案還沒讀完時，等廠主核准的規格不在清單裡。清單要等規格與動作紀錄都收尾才重組一次
+  // （server 的 load.ts），所以兩類都等。規格讀失敗就不等；重讀過之後用重讀的清單。
+  const specsFailed = load.lines.some((l) => l.key === "specs" && l.state === "fail");
+  const specsPending = !poll.polled && !specsFailed && !(lineSettled("specs") && lineSettled("traces"));
+  const nextStatus: DecisionQueueValue["status"] =
+    tasksFailed || (ready === null && load.failed)
+      ? "failed"
+      : ready === null || load.relations.phase === "loading" || queuePending || specsPending
+        ? "loading"
+        : "ready";
   const nextQueue = useMemo<DecisionQueueValue>(
-    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling }),
-    [ready, tasksFailed, pageTasks, reviewGate, handling],
+    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling, status: nextStatus }),
+    [ready, tasksFailed, pageTasks, reviewGate, handling, nextStatus],
   );
   const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
@@ -490,6 +515,7 @@ function AppBody(): ReactNode {
           number={rawRoute.number}
           raw={rawRoute.raw}
           history={rawRoute.history === true}
+          {...(rawRoute.at === undefined ? {} : { at: rawRoute.at })}
           failure={mobileFailure(load)}
           relations={relations}
           relation={rawRoute.number === null ? undefined : relationOf(relations, rawRoute.number)}
@@ -556,6 +582,8 @@ function AppBody(): ReactNode {
         );
       case "m-specs":
         return tabShell("specs");
+      case "m-factory-log":
+        return shell(<FactoryLogPage mobile />);
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
@@ -575,7 +603,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} {...(route.history === undefined ? {} : { history: true })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
+        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} {...(route.history === undefined ? {} : { history: true })} {...(route.at === undefined ? {} : { at: route.at })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
       </>
     );
   };
@@ -624,7 +652,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
-        <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
+        <ReadyWhen k="gaps" done={loadGapsSettled(load.lines) || poll.polled || poll.stale !== null || poll.status === "off"} />
         <ReadyWhen k="queue" done={!queuePending} />
         <Home
           tasks={homeTasks}
@@ -678,6 +706,8 @@ function AppBody(): ReactNode {
         <SpecRedirect key={route.name} name={route.name} tasks={state.tasks} />
       ) : route.page === "update-log-item" ? (
         <UpdateLogDetail key={route.raw} number={route.number} raw={route.raw} />
+      ) : route.page === "factory-log" ? (
+        <FactoryLogPage />
       ) : (
         <UpdateLog />
       )}
@@ -695,21 +725,22 @@ function AppBody(): ReactNode {
               <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
                 <DrawerProbe target={drawerRef} />
                 <RefreshTaskContext.Provider value={refreshTask}>
+                  {/* 抽屜裡的任務頁也有下一筆那一條，跟底下那一頁拿同一份清單。 */}
                   <DecisionQueueProvider value={nextQueue}>
-                  <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
-                    {render()}
-                    <FocusProbe />
-                  </ReadyRegistry>
+                    <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
+                      {render()}
+                      <FocusProbe />
+                    </ReadyRegistry>
+                    <TaskLinkDrawer
+                      tasks={pageTasks}
+                      relations={relations}
+                      now={clockNow === "" ? directNow : clockNow}
+                      repo={ready?.info.repo ?? ""}
+                      pollAt={poll.polled ? poll.lastOk : null}
+                      seedQuery={poll.seedQuery}
+                      settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
+                    />
                   </DecisionQueueProvider>
-                  <TaskLinkDrawer
-                    tasks={pageTasks}
-                    relations={relations}
-                    now={clockNow === "" ? directNow : clockNow}
-                    repo={ready?.info.repo ?? ""}
-                    pollAt={poll.polled ? poll.lastOk : null}
-                    seedQuery={poll.seedQuery}
-                    settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
-                  />
                 </RefreshTaskContext.Provider>
                 {/* 抽屜是外層的兄弟節點，不在任務頁或首頁的樹裡：底下那一頁不重掛、不重讀。 */}
               </TaskDrawerProvider>

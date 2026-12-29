@@ -223,7 +223,8 @@ describe("成功之後任務換了狀態：那一條留在中欄", () => {
       await press(host, c.label);
       await settle(true);
       await reread({ ...c.task, status_labels: ["fac-triage"], place: { box: "分辨", state: "queued", since: "2026-02-02T00:00:00Z" } } as Task);
-      theBar(host);
+      // 接手之後貼不貼底照原本那一排（next-decision-all-sends 2.3）
+      expect(theBar(host).dataset.flow).toBe(c.flow ? "true" : undefined);
     });
   }
 });

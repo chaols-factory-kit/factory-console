@@ -4,7 +4,8 @@ import { homedir, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAccountHolder, resolveAccount } from "./account.ts";
-import { createApp, type AppOptions } from "./app.ts";
+import type { AppOptions } from "./app.ts";
+import { createConsoleApp } from "./scoped-app.ts";
 import { createPlanApp } from "./annotate/plan-server.ts";
 import { loadConfig, readConfigFile } from "./config.ts";
 import { hasCredential, initCredential } from "./credential.ts";
@@ -40,7 +41,7 @@ import type { DiskStore, MergedStore, ReadSource } from "./source/types.ts";
 export const BIND_HOSTNAME = "127.0.0.1";
 export const DEFAULT_PORT = 4870;
 
-function listen(app: ReturnType<typeof createApp>, hostname: string, port: number) {
+function listen(app: ReturnType<typeof createConsoleApp>, hostname: string, port: number) {
   return new Promise<{ address: AddressInfo; close: () => void }>((resolve, reject) => {
     const server = serve({ fetch: app.fetch, hostname, port }, (address) => {
       resolve({ address, close: () => server.close() });
@@ -66,7 +67,7 @@ function warmStanding(opts: AppOptions): void {
 export async function startServer(
   opts: AppOptions,
 ): Promise<{ address: AddressInfo; addresses: AddressInfo[]; close: () => void }> {
-  const app = createApp(opts);
+  const app = createConsoleApp(opts);
   const local = await listen(app, BIND_HOSTNAME, opts.port);
   warmStanding(opts);
   const stopMachine = () => opts.machine?.stop();
@@ -211,6 +212,13 @@ export function standingDirs(
   };
 }
 
+// 工廠帳本。seed 模式只讀 seed/ 的那一份，不碰工廠的。
+export function factoryLogFile(config: { source: "github" | "seed"; local_path: string }, root: string): string {
+  return config.source === "seed"
+    ? join(root, "seed", "factory-log.md")
+    : join(config.local_path, "docs", "factory-log.md");
+}
+
 // 用量頁讀的檔案與目錄。seed 模式只讀 seed/，不碰工廠的 .factory/。
 export function usageDirs(
   config: { source: "github" | "seed"; local_path: string },
@@ -235,7 +243,7 @@ export function usageDirs(
         }
       : {
           roundsFile: join(config.local_path, ".factory", "dispatch-rounds.jsonl"),
-          logFile: join(config.local_path, "docs", "factory-log.md"),
+          logFile: factoryLogFile(config, root),
           localPath: config.local_path,
         }),
   };
@@ -278,8 +286,13 @@ export function buildReader(o: {
   localPath?: string | undefined;
   // 規格工人在不在跑。規格目錄樹的快取時間隨它縮短。
   specRunning?: () => boolean;
-}): { reader?: ReadSource } {
-  if (o.source === "seed") return { reader: createSeedSource(o.seedDir, { delayMs: o.seedDelayMs }) };
+}): { reader?: ReadSource; scopedReader?: NonNullable<AppOptions["scopedReader"]> } {
+  if (o.source === "seed") {
+    return {
+      reader: createSeedSource(o.seedDir, { delayMs: o.seedDelayMs }),
+      scopedReader: (only) => createSeedSource(o.seedDir, { delayMs: o.seedDelayMs, only }),
+    };
+  }
   if (!o.octokit) return {};
   const metered = o.quota ? createQuotaOctokit(o.octokit, o.quota) : o.octokit;
   const cached = createCachedSource(
@@ -316,7 +329,7 @@ async function main(): Promise<void> {
     config.source === "github" && octokit
       ? createMergedStore({ file: mergedPath(homedir(), owner, name), repo: config.repo })
       : undefined;
-  const { reader } = buildReader({
+  const { reader, scopedReader } = buildReader({
     ...(quota ? { quota } : {}),
     ...(store ? { store } : {}),
     ...(mergedStore ? { mergedStore } : {}),
@@ -376,6 +389,7 @@ async function main(): Promise<void> {
     ...(lan ? { lan } : {}),
     ...(machine ? { machine } : {}),
     ...(reader ? { reader } : {}),
+    ...(scopedReader ? { scopedReader } : {}),
     ...(events ? { events } : {}),
     ...(quota ? { quota } : {}),
     ...(octokit
@@ -409,6 +423,7 @@ async function main(): Promise<void> {
       : {}),
     usage: usageDirs(config, root),
     reports: reportsDirs(config, root),
+    factoryLogFile: factoryLogFile(config, root),
     seedDir: join(root, "seed"),
     // github 讀 local_path，seed 讀控制台自己的 repo 根目錄。
     glossaryDir: config.source === "seed" ? root : config.local_path,

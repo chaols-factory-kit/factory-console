@@ -58,6 +58,8 @@ function numberItems(list: Node, req: string): void {
   list.data = { ...list.data, hProperties: { ...list.data?.hProperties, style: "list-style:none;padding-left:0" } };
   (list.children ?? []).forEach((item, i) => {
     const first = item.children?.[0];
+    // data-req：拆單的「對應需求」靠它找到這一條。
+    item.data = { ...item.data, hProperties: { ...item.data?.hProperties, "data-req": `${req}.${start + i}` } };
     const label = { type: "text", value: `${req}.${start + i} ` };
     if (first && first.type === "paragraph") first.children = [label, ...(first.children ?? [])];
     else item.children = [{ type: "paragraph", children: [label] }, ...(item.children ?? [])];

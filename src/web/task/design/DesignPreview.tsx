@@ -1,5 +1,5 @@
 import { UnstyledButton } from "@mantine/core";
-import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { designKind, isDesignPath, parseDesignPaths } from "../../../shared/design-paths.ts";
 import type { DesignDirEntry, DesignDirResponse, DesignOriginResponse } from "../../../shared/model.ts";
 import { ArticleMedia, ArticleMediaScope } from "../../article-lightbox/ArticleMedia.tsx";
@@ -7,10 +7,13 @@ import { ArticlePullSource } from "../../article-lightbox/pullSource.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { Collapsed, Expanded } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
+import { measureStuck, restoreRow, type StuckAnchor } from "./collapseStuck.ts";
+import { useDesignClosed } from "./designClosed.ts";
 import css from "./DesignPreview.module.css";
 
-// 任務內文下面的設計稿區。展開才讀，一列一次。
+// 任務內文下面的設計稿區。打開才讀，一列一次。
 // （specs/task-design-preview/design.md 6.5）
+// 第一個資料夾與它的 README.md 進頁面就打開。（specs/design-preview-open/design.md 6.2）
 
 type Origin = { status: "idle" } | { status: "ok"; origin: string } | { status: "none" };
 type Load =
@@ -40,12 +43,14 @@ export function DesignPreview({ body }: { body: string }): ReactNode {
     })();
     return originRef.current;
   }, []);
+  const closed = useDesignClosed();
   if (paths.length === 0) return null;
+  const autoFolder = paths.find((p) => designKind(p) === "folder" && isDesignPath(p));
   return (
     <section data-block="design-preview" className={css.section} aria-label="廠主附的設計稿">
       <h3 className={css.heading}>廠主附的設計稿</h3>
       {paths.map((p) => (
-        <Row key={p} path={p} getOrigin={getOrigin} />
+        <Row key={p} path={p} getOrigin={getOrigin} closed={closed} auto={p === autoFolder} />
       ))}
     </section>
   );
@@ -63,20 +68,38 @@ const dirUrl = (path: string): string => `/api/design-dir?path=${encodeURICompon
 function Row({
   path,
   getOrigin,
+  closed,
+  auto = false,
   depth = 0,
   name,
 }: {
   path: string;
   getOrigin: () => Promise<Origin>;
+  closed: Set<string>;
+  // 這一列本來就該打開（廠主沒收起來過的話）。
+  auto?: boolean;
   depth?: number;
   name?: string;
 }): ReactNode {
   const kind = designKind(path);
-  const [open, setOpen] = useState(false);
+  const outside = !isDesignPath(path);
+  const unsupported = kind === "unsupported";
+  const expandable = kind !== "link" && !outside && !unsupported;
+  // 只看掛上那一刻：輪詢帶來新內文，已經掛上的列不重設。
+  const [open, setOpen] = useState(() => auto && !closed.has(path));
   const [load, setLoad] = useState<Load>({ status: "idle" });
   const [dir, setDir] = useState<DirLoad>({ status: "idle" });
   const [origin, setOrigin] = useState<Origin>({ status: "idle" });
   const started = useRef(false);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const anchorRef = useRef<StuckAnchor | null>(null);
+
+  // 貼住時收合：內容收掉、畫面還沒更新之前捲回原位。
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    anchorRef.current = null;
+    if (anchor !== null && !open && rowRef.current !== null) restoreRow(rowRef.current, anchor);
+  }, [open]);
 
   // 資料夾：只讀這一層。內層資料夾自己的列展開時才讀。
   const readDir = useCallback(async (): Promise<void> => {
@@ -113,6 +136,15 @@ function Row({
     }
   }, [path]);
 
+  // 打開就開始讀，一列一次。自動打開的也走這裡；不登記「這一欄還在讀」，任務頁其他內容不等它。
+  useEffect(() => {
+    if (!open || !expandable || started.current) return;
+    started.current = true;
+    if (kind === "md") void readText();
+    else if (kind === "folder") void readDir();
+    else if (kind === "html") void getOrigin().then(setOrigin);
+  }, [open, expandable, kind, readText, readDir, getOrigin]);
+
   if (kind === "link") {
     return (
       <div data-design-row className={css.row}>
@@ -124,18 +156,13 @@ function Row({
     );
   }
 
-  const outside = !isDesignPath(path);
-  const unsupported = kind === "unsupported";
-  const expandable = !outside && !unsupported;
-
-  const onToggle = (): void => {
+  const onToggle = (e: MouseEvent<HTMLButtonElement>): void => {
     const next = !open;
+    anchorRef.current = !next && rowRef.current !== null ? measureStuck(rowRef.current, e.currentTarget) : null;
     setOpen(next);
-    if (!next || started.current) return;
-    started.current = true;
-    if (kind === "md") void readText();
-    else if (kind === "folder") void readDir();
-    else if (kind === "html") void getOrigin().then(setOrigin);
+    if (!auto) return;
+    if (next) closed.delete(path);
+    else closed.add(path);
   };
 
   const retry = (): void => {
@@ -150,35 +177,44 @@ function Row({
         : "資料夾"
       : KIND_LABEL[kind];
 
+  const label = name ?? path;
+  const line = (
+    <>
+      <span className={css.path} data-design-path title={path}>
+        {label}
+      </span>
+      <span className={css.tag} data-design-tag>
+        {tag}
+      </span>
+      {outside ? <span className={css.warn}>路徑不在設計稿資料夾</span> : unsupported ? <span className={css.dim}>不支援預覽</span> : null}
+    </>
+  );
+
   return (
     <div
+      ref={rowRef}
       data-design-row
       data-depth={depth}
       className={depth > 0 ? `${css.row} ${css.nested}` : css.row}
       style={{ "--depth": depth } as CSSProperties}
     >
-      <div className={css.head}>
-        {expandable ? (
-          <UnstyledButton
-            type="button"
-            data-design-toggle
-            className={css.toggle}
-            aria-expanded={open}
-            aria-label={open ? "收合" : "展開"}
-            onClick={onToggle}
-          >
-            <Icon of={open ? Expanded : Collapsed} size={16} />
-          </UnstyledButton>
-        ) : null}
-        <span className={css.path} data-design-path title={path}>
-          {name ?? path}
-        </span>
-        <span className={css.tag}>{tag}</span>
-        {outside ? <span className={css.warn}>路徑不在設計稿資料夾</span> : unsupported ? <span className={css.dim}>不支援預覽</span> : null}
-      </div>
+      {expandable ? (
+        <UnstyledButton
+          type="button"
+          data-design-toggle
+          className={`${css.head} ${css.toggle}`}
+          aria-expanded={open}
+          aria-label={`${open ? "收合" : "展開"} ${label}`}
+          onClick={onToggle}
+        >
+          <Icon of={open ? Expanded : Collapsed} size={16} />
+          {line}
+        </UnstyledButton>
+      ) : (
+        <div className={css.head}>{line}</div>
+      )}
       {expandable && open ? (
-        <div data-design-body className={css.body}>
-          {kind === "folder" ? (
+        <div data-design-body className={css.body}>          {kind === "folder" ? (
             dir.status === "ok" ? (
               <div className={css.children}>
                 {dir.entries.map((e) => (
@@ -188,6 +224,9 @@ function Row({
                     name={e.name}
                     depth={depth + 1}
                     getOrigin={getOrigin}
+                    closed={closed}
+                    // 只認自動打開的資料夾第一層、檔名完全相同的那一個。
+                    auto={auto && e.type === "file" && e.name === "README.md"}
                   />
                 ))}
               </div>
@@ -234,7 +273,7 @@ function HtmlBody({ path, origin }: { path: string; origin: Origin }): ReactNode
   // 方案 port 的 /design/ 會自己補 docs/design/，所以這裡只帶它後面那段。
   const rest = path.startsWith(DESIGN_ROOT) ? path.slice(DESIGN_ROOT.length) : path;
   return (
-    <>
+    <div className={css.paper}>
       <iframe key={attempt} className={css.frame} title={path} sandbox="allow-scripts" src={`${origin.origin}/design/${rest}`} />
       <p className={css.dim}>
         在隔離的框裡跑，碰不到控制台本身。框裡寫讀取失敗的話：{" "}
@@ -242,7 +281,7 @@ function HtmlBody({ path, origin }: { path: string; origin: Origin }): ReactNode
           重試
         </UnstyledButton>
       </p>
-    </>
+    </div>
   );
 }
 
@@ -250,21 +289,23 @@ function ImageBody({ path, load, onError, onRetry }: { path: string; load: Load;
   if (load.status === "missing" || load.status === "failed" || load.status === "loading") return <Status load={load} onRetry={onRetry} />;
   const url = fileUrl(path);
   return (
-    <ArticleMediaScope>
-      <ArticleMedia media={{ kind: "picture", url, name: path.split("/").pop() ?? path }}>
-        {(fail) => (
-          <img
-            className={css.image}
-            src={url}
-            alt={path}
-            onError={() => {
-              fail();
-              onError();
-            }}
-          />
-        )}
-      </ArticleMedia>
-    </ArticleMediaScope>
+    <div className={css.paper}>
+      <ArticleMediaScope>
+        <ArticleMedia media={{ kind: "picture", url, name: path.split("/").pop() ?? path }}>
+          {(fail) => (
+            <img
+              className={css.image}
+              src={url}
+              alt={path}
+              onError={() => {
+                fail();
+                onError();
+              }}
+            />
+          )}
+        </ArticleMedia>
+      </ArticleMediaScope>
+    </div>
   );
 }
 
@@ -272,9 +313,11 @@ function MdBody({ load, onRetry }: { load: Load; onRetry: () => void }): ReactNo
   // 設計稿不是任務文字：它的相對路徑指設計稿資料夾，不能拿任務 PR 的證據圖頂替。
   if (load.status === "ok")
     return (
-      <ArticlePullSource pulls={undefined}>
-        <Text>{load.text}</Text>
-      </ArticlePullSource>
+      <div className={css.paper}>
+        <ArticlePullSource pulls={undefined}>
+          <Text>{load.text}</Text>
+        </ArticlePullSource>
+      </div>
     );
   return <Status load={load} onRetry={onRetry} />;
 }

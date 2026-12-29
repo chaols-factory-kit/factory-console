@@ -91,6 +91,8 @@ export function TriageButtons({
     ...one("rerun", "重新派工", "已重新派工"),
     primary: true,
     icon: <Rerun size={16} />,
+    // 已經帶重新派工的標籤：停用寫「已重新派工」。
+    ...(task.rerun_queued === true ? { state: "ok" as const } : {}),
     onClick: () =>
       void send(`/api/tasks/${n}/rerun`, { seen: task.status_labels }, { actionKey: `${n}:rerun`, label: "重新派工", doneLabel: "已重新派工" }),
   };

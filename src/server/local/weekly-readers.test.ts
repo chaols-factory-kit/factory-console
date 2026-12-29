@@ -78,6 +78,36 @@ describe("readLogRows", () => {
     expect(readLogRows(tmp("log.md", "# 沒有帳\n"), createFsCache())).toEqual([]);
     expect(readLogRows("/nope/log.md", createFsCache())).toBeNull();
   });
+  it("「補記」與「帳」兩節都讀，照檔案順序", () => {
+    const p = tmp(
+      "log.md",
+      [
+        "## 補記",
+        "| 2026-12-07 | skill | 補記的訊號 | 改 | 標題 | | | | | |",
+        "## 量測",
+        "| 2026-12-09 | 1 | 2 | 3 |",
+        "## 帳",
+        "| 2026-12-06 | skill | 帳的訊號 | 改甲 |",
+      ].join("\n"),
+    );
+    expect(readLogRows(p, createFsCache())!.map((r) => [r.date, r.title])).toEqual([
+      ["2026-12-07", "補記的訊號"],
+      ["2026-12-06", "帳的訊號"],
+    ]);
+  });
+  it("欄內的 \\| 不切欄；標題依序取訊號、標題，都空是「當時沒有記」", () => {
+    const p = tmp(
+      "log.md",
+      [
+        "## 帳",
+        "| 2026-12-06 | skill | 甲 \\| 乙 | 改 |",
+        "| 2026-12-07 | skill | | 改 | 白話標題 | | | | | |",
+        "| 2026-12-08 | | | | | | | | | |",
+        "| 2026-12-09 | skill | | 改 |",
+      ].join("\n"),
+    );
+    expect(readLogRows(p, createFsCache())!.map((r) => r.title)).toEqual(["甲 | 乙", "白話標題", "當時沒有記", "當時沒有記"]);
+  });
 });
 
 describe("readFactoryCommits", () => {

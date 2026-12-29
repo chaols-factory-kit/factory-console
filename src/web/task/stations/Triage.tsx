@@ -10,6 +10,7 @@ import { Icon } from "../../icons/Icon.tsx";
 import { useStationRuns } from "../../standing/useStationRuns.ts";
 import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
+import { NextBar } from "../NextBar.tsx";
 import { RouteNote } from "../tags/RouteNote.tsx";
 import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
@@ -93,7 +94,11 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
           <RunCalls steps={record.steps} record={record} />
         </section>
       ) : null}
-      {triageAvailable(task) ? <TriageButtons task={task} scene="failed" /> : null}
+      {triageAvailable(task) ? (
+        <NextBar task={task} flow>
+          <TriageButtons task={task} scene="failed" />
+        </NextBar>
+      ) : null}
     </>
   );
 }

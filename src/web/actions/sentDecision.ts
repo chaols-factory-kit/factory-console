@@ -5,10 +5,11 @@ import type { Task } from "../../shared/model.ts";
 // 只在記憶體裡，不存任何狀態；重新整理就沒有，以 GitHub 讀到的為準。
 // 做法與 queuedLocal.ts 同一個形狀：模組層級的 Map 加訂閱。
 export type Phase = "sent" | "ok";
-// 按下那一刻該筆的 place。
+// 按下那一刻該筆的 place。state 只用在卡片（heldPhase）；按鈕鎖只比框與起始時間。
 export interface Signature {
   box: string | null;
   since: string | null;
+  state?: string | null;
 }
 export interface Sent {
   task: number;
@@ -20,6 +21,10 @@ export interface Sent {
   doneLabel?: string;
   // 按下去那一刻的網址（hash）。人還在這一頁，放手之後條才留著。
   page: string;
+  // 按的是哪一排（位置名）。條只畫在這一排。中欄與手機是 main，右欄的是 rail: 開頭。
+  anchor: string;
+  // 最後一次畫條的那一排貼不貼底（true 是不貼底）。還沒有哪一排畫過就沒有。
+  flow?: boolean;
 }
 
 // 成功之後超過這麼久還沒放手，就放手。免得成功了但狀態沒變的任務永遠被藏。
@@ -57,14 +62,25 @@ function subscribe(l: () => void): () => void {
 }
 
 export function signatureOf(t: Task | null | undefined): Signature {
-  return { box: t?.place?.box ?? null, since: t?.place?.since ?? null };
+  return { box: t?.place?.box ?? null, since: t?.place?.since ?? null, state: t?.place?.state ?? null };
 }
 
 // 按下那一刻。同一筆又按就用後者覆蓋。
-export function beginDecision(task: number, sig: Signature, doneLabel?: string): void {
+export function beginDecision(task: number, sig: Signature, doneLabel?: string, anchor = "main"): void {
   const next = new Map(store);
-  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, page: currentPage(), ...(doneLabel === undefined ? {} : { doneLabel }) });
+  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, page: currentPage(), anchor, ...(doneLabel === undefined ? {} : { doneLabel }) });
   commit(next, without(kept, task));
+}
+
+// 畫條的那一排記下自己貼不貼底：那一排卸掉之後，接手的那一條照它。
+export function noteBarFlow(task: number, flow: boolean): void {
+  const cur = store.get(task);
+  if (cur !== undefined) {
+    if (cur.flow !== flow) commit(new Map(store).set(task, { ...cur, flow }));
+    return;
+  }
+  const left = kept.get(task);
+  if (left !== undefined && left.flow !== flow) commit(store, new Map(kept).set(task, { ...left, flow }));
 }
 
 // 成功改 ok 並記時間；失敗整筆刪掉（卡片恢復，條收掉）。
@@ -206,6 +222,60 @@ export function useButtonLock(
     }
     return null;
   };
+}
+
+// 已送出的卡（specs/sent-card-map/design.md 第 6 節 B1）。列表、產線圖、右側視窗的灰卡都看這一個。
+// 看按鈕鎖，不看上面「下一筆」那份紀錄：那一份讀到清單就清掉，晚到的舊資料會讓卡閃回來。
+export type HeldCards = ReadonlyMap<number, Phase>;
+
+const NONE_HELD: HeldCards = new Map();
+
+// own 是這一筆任務的鎖。比按鈕鎖嚴：進行中、等廠主、排隊也要跟按下時一樣（合併送進佇列只有這一項變）。
+function phaseIn(own: readonly Lock[], t: Task, now: number): Phase | null {
+  const at = signatureOf(t);
+  let phase: Phase | null = null;
+  for (const l of own) {
+    if (!holds(l, at, now) || (l.seenAt.state ?? null) !== at.state) continue;
+    if (l.phase === "sent") return "sent";
+    phase = "ok";
+  }
+  return phase;
+}
+
+function heldIn(all: ReadonlyMap<string, Lock>, tasks: readonly Task[], now: number): HeldCards {
+  if (all.size === 0) return NONE_HELD;
+  const byTask = new Map<number, Lock[]>();
+  for (const l of all.values()) byTask.set(l.task, [...(byTask.get(l.task) ?? []), l]);
+  const out = new Map<number, Phase>();
+  for (const t of tasks) {
+    const own = byTask.get(t.number);
+    const phase = own === undefined ? null : phaseIn(own, t, now);
+    if (phase !== null) out.set(t.number, phase);
+  }
+  return out;
+}
+
+// 一筆任務現在算不算已送出。null：不算。
+export function heldPhase(t: Task, now: number = Date.now()): Phase | null {
+  return heldIn(locks, [t], now).get(t.number) ?? null;
+}
+
+// tasks 傳畫面手上那一份。
+export function useHeld(tasks: readonly Task[]): HeldCards {
+  const get = (): ReadonlyMap<string, Lock> => locks;
+  const all = useSyncExternalStore(subscribe, get, get);
+  const [, redraw] = useState(0);
+  const now = Date.now();
+  // 到期的時候沒有別的事會讓畫面重畫，自己排一次。
+  useEffect(() => {
+    const due = [...all.values()].flatMap((l) =>
+      l.okAt !== undefined && l.okAt + OK_GIVE_UP_MS >= now ? [l.okAt + OK_GIVE_UP_MS] : [],
+    );
+    if (due.length === 0) return;
+    const timer = setTimeout(() => redraw((n) => n + 1), Math.max(0, Math.min(...due) - Date.now()) + 1);
+    return () => clearTimeout(timer);
+  });
+  return heldIn(all, tasks, now);
 }
 
 // 手機頁自己另外記的「成功」。

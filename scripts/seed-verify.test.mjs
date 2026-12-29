@@ -601,7 +601,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734, 9782]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734, 9782, 9950]), "沒有任何一站開著 30 筆以上");
   });
 
   // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。
@@ -1089,10 +1089,11 @@ describe("seed-verify", () => {
     ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json"]],
     ["一站至少 12 輪", ["t112-implement-many-rounds.json"]],
     ["失敗至少 2 輪的一站", ["t112-implement-many-rounds.json"]],
-    ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json"]],
+    // drawer-run-position 的 #9796 也有一輪兩者都高：平常的三輪拿掉，那一站就只剩一輪。
+    ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json", "t9796-verify-usual.json"]],
     ["被擋過的一輪", ["t103-blocked-round.json", "t112-implement-many-rounds.json"]],
     ["時間偏高但 token 不高的一輪", ["t125-duration-high-tokens-normal.json"]],
-    ["token 與時間都偏高的一輪", ["t126-duration-and-tokens-high.json"]],
+    ["token 與時間都偏高的一輪", ["t126-duration-and-tokens-high.json", "t9796-verify-usual.json"]],
     ["缺時間的一輪", ["t127-duration-missing.json"]],
     ["不到一秒的一輪", ["t128-duration-under-one-second.json"]],
     ["只有兩輪、時間相差數倍的一站", ["t129-duration-two-rounds.json"]],
@@ -1402,10 +1403,10 @@ describe("seed-verify", () => {
   const RR =(stem, ext) => `run-records/20261203-${stem}.${ext}`;
   const runRecordCases = [
     ["成功的一輪", RR("101500-fac-implement-112", "jsonl"), (t) => t.replaceAll('"subtype":"success"', '"subtype":"error_x"')],
-    // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。
+    // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。drawer-run-position 的 9796 也是。
     [
       "有失敗與被擋的一輪",
-      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl"],
+      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl", "run-records/20261204-090000-fac-verify-9796.jsonl"],
       (t) => t.replaceAll(',"denied":true', ""),
     ],
     ["正在跑的一輪", "run-records/docker.json", (t) => t.replaceAll('"running"', '"gone"')],

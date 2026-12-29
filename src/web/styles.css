@@ -1212,6 +1212,9 @@
   /* 執行紀錄：失敗列的紅底，以及疊在它上面的慢與貴的字色（--warn 疊在紅底上只有 4.37）。 */
   --run-failed-bg: #fff0f0;
   --warn-on-danger: #9c4c00;
+  /* 執行紀錄：沒過、後來過了的綠底，以及那一列的動詞與狀態字。 */
+  --run-later-bg: #e9f7ec;
+  --run-later-text: #1c6b33;
   /* 換框的卡片閃的顏色：底色與外圈。 */
   --flash-bg: #ffe8a3;
   --flash-ring: #e67700;
@@ -1326,6 +1329,8 @@
   --warn: #d29922;
   --run-failed-bg: #3b2020;
   --warn-on-danger: var(--warn);
+  --run-later-bg: #1b3323;
+  --run-later-text: #8fd6a3;
   --flash-bg: #5c4300;
   --flash-ring: #ffa94d;
   --line-visited: #51cf66;
@@ -2981,13 +2986,17 @@
   border-top: 2px solid var(--mantine-color-default-border);
 }
 .action-dock[data-flow="true"] { position: static; }
+/* 不處理的底部列：理由與輸入框各占一列，「關掉」「送回分辨」並排，彼此留白。 */
+.action-dock .wont-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.action-dock .wont-do > :not(button) { flex-basis: 100%; margin: 0; }
 /* 下一筆那一條（next-decision）。畫面稿：docs/design/next-decision/。原本的按鈕列藏在 next-bar-slot 裡，不卸掉。 */
 .next-bar-slot { display: contents; }
 .next-bar-slot[hidden] { display: none; }
 .next-bar {
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  /* 高過 ReturnBar 的 6：兩條貼在同一個位置，接手的那一條要在上面 */
+  z-index: 7;
   container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
@@ -3009,9 +3018,15 @@
 .next-bar-btns { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .next-bar-go { min-width: 9em; height: 44px; background: #7048e8; }
 .next-bar-last { color: var(--mantine-color-dimmed); }
-/* 寬度不夠：按鈕在上、字在下，與手機同一個排法 */
-@container (max-width: 560px) {
+/* 寬度不夠：按鈕在上、字在下，與手機同一個排法。
+   門檻是一列放得下的寬度：結果字、下一筆（240）、兩顆按鈕（約 230）、間距 24。比這個窄而按一般換行的話，按鈕會掉到字的下面。
+   兩個門檻：跟在內文後面的那一條（data-flow）結果字短，往下長，放得下就不換行，免得「決定下一筆」落在剛按的位置。
+   貼底的那一條有「已送出合併 PR #N」這種長結果字，門檻高一些；它往上長，換行不會落在剛按的位置。 */
+@container (max-width: 600px) {
   .next-bar-btns { order: -1; flex-basis: 100%; margin-left: 0; }
+}
+@container (max-width: 720px) {
+  .next-bar:not([data-flow]) .next-bar-btns { order: -1; flex-basis: 100%; margin-left: 0; }
 }
 /* 規格頁的核准列只剩一層外殼：本身不佔版面，貼底與線都在 ReturnBar。這裡只給它左右碰到中欄框的內縮（步驟縮排 40px） */
 .spec-bar:not(.m-shell .spec-bar) {
@@ -3695,6 +3710,12 @@ div.waiting-card-sent {
     display: none;
   }
 }
+/* 灰卡右邊是「已送出」，比等待時間寬：圖示、四位數編號、of、已送出要 141px。 */
+@container (max-width: 140px) {
+  .map-card-sent .of-parent {
+    display: none;
+  }
+}
 .mc-age {
   flex: none;
   margin-left: auto;
@@ -3998,6 +4019,20 @@ div.waiting-card-sent {
   min-width: 0;
   color: inherit;
   text-decoration: none;
+}
+/* 產線圖與右側視窗的灰卡（sent-card-map）：灰法與 .waiting-card-sent 一樣。放在兩種卡的外框之後，才蓋得過。 */
+.map-card-sent,
+.station-card-sent {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-7);
+  opacity: 0.8;
+  filter: grayscale(1);
+  cursor: default;
+  pointer-events: none;
+}
+/* Code 自己有字色，深色模式下是白字，落在灰底上看不到。 */
+.map-card-sent .mc-no {
+  color: inherit;
 }
 /* 往外蓋到邊框（左邊 4px、其他 1px），聚焦框因此畫在整張卡。 */
 .sc-main::after {
@@ -6052,6 +6087,13 @@ svg.tabler-icon {
 .run-filter-chip[data-kind="failed"][aria-pressed="true"] {
   background: var(--run-failed-bg);
 }
+.run-filter-chip[data-kind="later"] {
+  border-color: var(--run-later-text);
+  color: var(--run-later-text);
+}
+.run-filter-chip[data-kind="later"][aria-pressed="true"] {
+  background: var(--run-later-bg);
+}
 .run-starting {
   display: flex;
   align-items: center;
@@ -6070,9 +6112,15 @@ svg.tabler-icon {
 .run-call[data-status="failed"] {
   background: var(--run-failed-bg);
 }
+.run-call[data-status="later"] {
+  background: var(--run-later-bg);
+}
+.run-call[data-hit="true"] {
+  outline: 2px solid var(--mantine-color-anchor);
+}
 .run-call-head {
   display: grid;
-  grid-template-columns: 8ch auto minmax(0, 1fr) 4.5em 5.5em 5em;
+  grid-template-columns: 8ch auto minmax(0, 1fr) minmax(4.5em, auto) 5.5em 5em;
   gap: 0.6rem;
   align-items: baseline;
   width: 100%;
@@ -6131,6 +6179,59 @@ svg.tabler-icon {
 .run-call[data-status="blocked"] .run-call-mark {
   color: var(--mantine-color-blue-text);
 }
+/* 「沒過，後來過了」與「過了，前面 N 次沒過」的狀態字。 */
+.run-call-note {
+  color: var(--run-later-text);
+}
+.run-later-count,
+.run-jump {
+  font: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.run-later-count {
+  color: var(--run-later-text);
+}
+.run-jump {
+  color: var(--mantine-color-anchor);
+}
+.run-call-next {
+  margin: 0.2rem 0 0;
+  color: var(--mantine-color-dimmed);
+}
+/* 綠底上每一種字的對比都要到 4.5。顏色照 docs/design/run-log-later-passed/mock.html。 */
+.run-call[data-status="later"] .run-call-verb {
+  color: var(--run-later-text);
+}
+.run-call[data-status="later"] .run-call-time {
+  color: #56606a;
+}
+.run-call[data-status="later"] .run-call-error {
+  color: #b02525;
+}
+.run-call[data-status="later"] .run-jump {
+  color: #1761a5;
+}
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-call-time {
+  color: #a6b0a9;
+}
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-call-error {
+  color: #ff9d9d;
+}
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-jump {
+  color: #7cc0ff;
+}
+.run-call[data-status="later"] .run-call-tokens,
+.run-call[data-status="later"] .run-call-next {
+  color: inherit;
+}
+.run-call[data-status="later"] .run-call-dur[data-warn],
+.run-call[data-status="later"] .run-call-cost[data-warn] {
+  color: var(--warn-on-danger);
+}
 .run-call-spin {
   display: inline-block;
   width: 0.8em;
@@ -6157,6 +6258,31 @@ svg.tabler-icon {
   .run-call-mark,
   .run-call-cost {
     display: none;
+  }
+}
+/* 手機：兩種綠字的列，狀態字放第二行，從目標那一欄起。
+   手機外殼的 .m-shell button 把每顆按鈕變成 flex、至少 44px，下面幾條要比它重。
+   flex 排不出第二行，所以只有這兩種列改成格線，欄寬照字寬，跟旁邊的列對得齊；
+   其他列照舊。時間與總覽的數字留在句子裡。 */
+@media (max-width: 640px) {
+  .run-call .run-call-note {
+    display: inline-flex;
+    grid-column: 3 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+  .m-shell .run-call[data-status="later"] .run-call-head,
+  .m-shell .run-call[data-status="passed"] .run-call-head {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, auto) auto minmax(0, 1fr);
+    align-items: baseline;
+    align-content: center;
+  }
+  .run-calls .run-jump,
+  .run-calls .run-failed-count,
+  .run-calls .run-later-count {
+    display: inline-block;
+    min-height: 0;
   }
 }
 .run-call-input,

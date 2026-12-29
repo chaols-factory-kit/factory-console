@@ -10,6 +10,7 @@ import type { LoadKey, Relations, SpecFeature, Task } from "../../shared/model.t
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { pageLoadUrl } from "../load/pageLoadUrl.ts";
 import { usePageLoad } from "../load/usePageLoad.ts";
+import { ReqJumpContext, useReqJumpState } from "../docs/reqJump.ts";
 import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
 import { TasksDoc } from "../docs/TasksDoc.tsx";
 import { tocOfTasks } from "../docs/titles.ts";
@@ -95,6 +96,8 @@ export function MobileSpec({
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState(false);
   const mobile = useIsMobile();
+  // 從拆單的「對應需求」跳到需求，再回來。
+  const reqJump = useReqJumpState();
 
   // 規格對到的那一筆已關，打開時讀它的關係一次。輪詢不觸發。
   const issue = feature?.issue ?? null;
@@ -283,8 +286,13 @@ export function MobileSpec({
     await load();
   };
 
-  const tab: DocTab = picked?.at === gate ? picked.tab : gate;
-  const pick = (t: DocTab): void => setPicked({ at: gate, tab: t });
+  const under: DocTab = picked?.at === gate ? picked.tab : gate;
+  const tab: DocTab = reqJump.active === null ? under : "requirements";
+  // 點分頁、看這一道的全文：換走了，標亮拿掉。
+  const pick = (t: DocTab): void => {
+    reqJump.drop();
+    setPicked({ at: gate, tab: t });
+  };
 
   return (
     <section>
@@ -294,18 +302,21 @@ export function MobileSpec({
       {done ? <p role="status">成功：已送出</p> : null}
       {stale ? <p role="alert">文件在你打開之後被改過，已重新載入，請重讀</p> : null}
       <article className="m-doc" aria-label={`${tab}.md 全文`}>
-        <SpecDocs
-          feature={feature}
-          narrow
-          annotate
-          tab={tab}
-          onTab={pick}
-          tasksView={<TasksDoc feature={feature} annotate mobile={mobile} {...(tasks === null ? {} : { graph: { tasks, relations: closedRel.state } })} />}
-          tasksToc={tocOfTasks}
-        />
+        <ReqJumpContext.Provider value={reqJump}>
+          <SpecDocs
+            feature={feature}
+            narrow
+            annotate
+            tab={tab}
+            onTab={pick}
+            reqJump={reqJump}
+            tasksView={<TasksDoc feature={feature} annotate mobile={mobile} linked {...(tasks === null ? {} : { graph: { tasks, relations: closedRel.state } })} />}
+            tasksToc={tocOfTasks}
+          />
+        </ReqJumpContext.Provider>
       </article>
       {/* 走到這裡就是有一道要核准：同一筆馬上又有下一道時，核准列換成它自己的按鈕。 */}
-      <SpecBar feature={feature} viewing={tab} onView={pick} onDone={() => void onDone()} onStale={() => void onStale()} />
+      <SpecBar feature={feature} {...(task === undefined ? {} : { task })} viewing={tab} onView={pick} onDone={() => void onDone()} onStale={() => void onStale()} />
     </section>
   );
 }

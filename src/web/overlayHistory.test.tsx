@@ -106,6 +106,53 @@ describe("useBackCloses", () => {
     expect(a).not.toHaveBeenCalled();
   });
 
+  // 外層視窗裡面後來又開一個（抽屜裡的「對應需求」）。整個外層收掉時，外層的收尾先跑。
+  function Nested({ inner }: { inner: boolean }): ReactNode {
+    useBackCloses(true, () => {}, true);
+    return <Win open={inner} onClose={() => {}} />;
+  }
+
+  it("裡外兩個一起收掉：回到開之前那一筆", async () => {
+    window.history.replaceState({ before: true }, "");
+    const m = mount();
+    m.render(<Nested inner={false} />);
+    m.render(<Nested inner />);
+    expect(window.history.state).toEqual({ before: true, overlay: 2 });
+    m.render(null);
+    await settle();
+    expect(window.history.state).toEqual({ before: true });
+  });
+
+  it("裡外兩個一起收掉、但已經導到別的紀錄：一格都不退", async () => {
+    const back = vi.spyOn(window.history, "back");
+    const go = vi.spyOn(window.history, "go");
+    const m = mount();
+    m.render(<Nested inner={false} />);
+    m.render(<Nested inner />);
+    window.history.pushState(null, ""); // 開整頁
+    m.render(null);
+    await settle();
+    expect(back).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("只收掉裡面那一個：退一格，外層還關得掉", async () => {
+    const outer = vi.fn();
+    function Pair({ inner }: { inner: boolean }): ReactNode {
+      useBackCloses(true, outer, true);
+      return <Win open={inner} onClose={() => {}} />;
+    }
+    const m = mount();
+    m.render(<Pair inner={false} />);
+    m.render(<Pair inner />);
+    m.render(<Pair inner={false} />);
+    await settle();
+    expect(window.history.state).toMatchObject({ overlay: 1 });
+    window.history.back();
+    await settle();
+    expect(outer).toHaveBeenCalledTimes(1);
+  });
+
   it("state 已有記號：不再 push，並且回上一頁關得掉", async () => {
     window.history.replaceState({ overlay: 1 }, "");
     const push = vi.spyOn(window.history, "pushState");

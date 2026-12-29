@@ -1,0 +1,53 @@
+/* 從拆單的「對應需求」跳過來時的標亮與最上面那一行。樣子照 docs/design/task-split-order/。 */
+
+/* 手機外殼的 overflow-x: hidden 讓裡面的 sticky 黏不住。有這一行的時候改成 clip，一樣不橫向捲。
+   頂端列照舊跟著捲走，不跟著固定住。 */
+:global(.m-shell):has(.bar) {
+  overflow-x: clip;
+}
+
+:global(.m-shell):has(.bar) :global(.m-header) {
+  position: static;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+  /* 捲到後面的字有些會超出左緣一兩個像素，蓋掉 */
+  box-shadow: -4px 0 0 var(--mantine-color-body);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.back {
+  flex: none;
+  font-size: inherit;
+}
+
+.hits li[data-req] {
+  padding: 6px 10px;
+  border-radius: 6px;
+  scroll-margin-top: calc(var(--req-bar-h, 48px) + 8px);
+}
+
+.hits li[data-req] + li[data-req] {
+  margin-top: 8px;
+}
+
+.hits li[data-req-hit] {
+  background: var(--mantine-color-yellow-1);
+}
+
+:global([data-mantine-color-scheme="dark"]) .hits li[data-req-hit] {
+  background: color-mix(in srgb, var(--mantine-color-yellow-5) 29%, black);
+}

@@ -108,19 +108,29 @@ export function tocOfTasks(markdown: string): TocEntry[] {
 }
 
 // 目錄：從 markdown 原文的標題行算出，字用顯示字。程式碼區塊裡的 # 不算。
-export function tocOf(markdown: string, spec: boolean): TocEntry[] {
+// criteria：需求畫成左右對照時，底下有編號清單的「驗收條件」小標題不畫（remarkSpecCriteria），目錄也不列。
+export function tocOf(markdown: string, spec: boolean, criteria = false): TocEntry[] {
   const out: TocEntry[] = [];
   let fence = false;
+  // 上一個「驗收條件」標題列進去的那一項。下一個標題之前看到編號項目就拿掉。
+  let pending: TocEntry | null = null;
   for (const line of markdown.split("\n")) {
     if (/^\s{0,3}(```|~~~)/.test(line)) {
       fence = !fence;
       continue;
     }
     if (fence) continue;
+    if (/^#{1,6}\s/.test(line)) pending = null;
+    else if (pending !== null && /^ {0,3}\d{1,9}[.)](\s|$)/.test(line)) {
+      out.splice(out.indexOf(pending), 1);
+      pending = null;
+    }
     const m = /^(#{1,4})\s+(.+?)\s*#*\s*$/.exec(line);
     if (!m) continue;
     const text = spec ? displayTitle(m[2]) : m[2];
-    out.push({ depth: m[1].length, text, id: headingId(text) });
+    const entry = { depth: m[1].length, text, id: headingId(text) };
+    out.push(entry);
+    if (criteria && m[2] === "Acceptance Criteria") pending = entry;
   }
   return out;
 }

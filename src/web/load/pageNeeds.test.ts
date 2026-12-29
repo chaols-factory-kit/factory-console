@@ -34,6 +34,10 @@ describe("neededKeys", () => {
     expect(neededKeys({ page: "m-review", number: 5, raw: "5" })).toEqual([]);
     expect(neededKeys({ page: "m-verify", number: 5, raw: "5" })).toEqual([]);
   });
+  it("外迴圈紀錄自己讀帳本：空", () => {
+    expect(neededKeys({ page: "factory-log" })).toEqual([]);
+    expect(neededKeys({ page: "m-factory-log" })).toEqual([]);
+  });
   it("同輸入同輸出", () => {
     const r = { page: "task", number: null, raw: "x", station: null } as const;
     expect(neededKeys(r)).toEqual(neededKeys(r));

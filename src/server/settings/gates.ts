@@ -19,6 +19,7 @@ interface GatesFile {
   presets: Preset[];
   always_stop: string[];
   reviewed_label: string;
+  rerun_label: string;
 }
 
 function parseJson(content: string): unknown {
@@ -54,7 +55,9 @@ export function parseGatesFile(content: string): GatesFile {
   });
   if (!isStrings(doc.always_stop)) throw new Error("always_stop 不是字串清單");
   if (typeof doc.reviewed_label !== "string" || doc.reviewed_label === "") throw new Error("reviewed_label 不是字串");
-  return { gates, presets, always_stop: doc.always_stop, reviewed_label: doc.reviewed_label };
+  // 舊的 gates.json 可以沒有 rerun_label：少了它只是認不出「已重新派工」，不讓整份讀不懂。
+  const rerun_label = typeof doc.rerun_label === "string" ? doc.rerun_label : "";
+  return { gates, presets, always_stop: doc.always_stop, reviewed_label: doc.reviewed_label, rerun_label };
 }
 
 // 舊的 dispatch.autopilot.when：「all」，或標籤清單（陣列，或 {labels: [...]}）。認不得的當成沒有標籤。
@@ -78,6 +81,7 @@ function unreadable(error: string, gates?: GatesFile): GateSettings {
     factory_sha: "",
     always_stop: gates?.always_stop ?? [],
     reviewed_label: gates?.reviewed_label ?? "",
+    rerun_label: gates?.rerun_label ?? "",
     saveable: false,
   };
 }
@@ -149,6 +153,7 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
     factory_sha: factoryFile.sha,
     always_stop: gates.always_stop,
     reviewed_label: gates.reviewed_label,
+    rerun_label: gates.rerun_label,
     saveable: !hasUnreadable,
   };
 }

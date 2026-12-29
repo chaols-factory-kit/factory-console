@@ -80,6 +80,31 @@ describe("toAnnotation", () => {
   });
 });
 
+// 需求畫成左右對照之後，畫面上多了原文沒有的字（條號、「當」、全形空格、「原稿」）。
+describe("toAnnotation：需求文件的選字核對原文", () => {
+  const LINE = "1. When 廠主打開首頁, the **畫面** shall 照 `a_b` 排序。（原稿：`light.png`）";
+  const req = (selected: string | null, doc = "spec:f:requirements") => toAnnotation(LINE, { lines: [1, 1], selected }, doc, "n");
+
+  it.each(["廠主打開首頁", "排序。", "畫面", "照 a_b 排序", "the 畫面 shall"])("原文找得到的照帶：%s", (s) => {
+    expect(req(s).selected).toBe(s);
+  });
+  it.each(["當廠主打開首頁", "廠主打開首頁畫面　照", "畫面　照", "1.1", "一律"])("找不到的只帶整條原文：%s", (s) => {
+    const a = req(s);
+    expect(a.selected).toBeNull();
+    expect(a.quote).toBe(LINE);
+  });
+  it("整段本來就是 null", () => {
+    expect(req(null).selected).toBeNull();
+  });
+  it("跨多行：拿那幾行一起比", () => {
+    const md = "1. When 甲,\n   the 畫面 shall 乙。";
+    expect(toAnnotation(md, { lines: [1, 2], selected: "甲,\nthe 畫面" }, "spec:f:requirements", "n").selected).toBe("甲,\nthe 畫面");
+  });
+  it.each(["spec:f:design", "spec:f:tasks", "triage", "review:12"])("其他文件照現在：%s", (doc) => {
+    expect(req("當廠主打開首頁", doc).selected).toBe("當廠主打開首頁");
+  });
+});
+
 function setup() {
   document.body.innerHTML = `
     <div id="head">說明</div>

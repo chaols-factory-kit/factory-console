@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每一頁被打開幾次</title>
+<style>
+:root { --bg:#fff; --fg:#000; --dim:#868e96; --line:#dee2e6; --bar:#228be6; --track:#f1f3f5; }
+:root.dark { --bg:#242424; --fg:#c9c9c9; --dim:#909090; --line:#424242; --bar:#1971c2; --track:#2e2e2e; }
+* { box-sizing:border-box; }
+body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:14px/1.5 system-ui,"Noto Sans CJK TC",sans-serif; }
+h1 { font-size:15px; margin:28px 0 8px; }
+h1:first-child { margin-top:0; }
+h2 { font-size:16px; margin:0; }
+.sec { border:1px solid var(--line); border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.dim { color:var(--dim); font-size:12px; }
+.cols { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.cols.four { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.q { border-top:1px solid var(--line); padding-top:8px; min-width:0; }
+.lbl { font-size:12px; font-weight:500; color:var(--dim); }
+.concl { font-size:18px; font-weight:700; line-height:1.35; margin:2px 0 8px; }
+.old { border-top:1px dashed var(--line); padding:6px 0; font-size:13px; color:var(--dim); }
+.row1 { display:flex; gap:12px; align-items:baseline; }
+.row1 > :first-child { flex:1; min-width:0; }
+.lnk { font:inherit; font-size:12px; background:none; border:0; padding:0; color:inherit; text-decoration:underline; white-space:nowrap; cursor:pointer; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { font-size:12px; font-weight:500; color:var(--dim); text-align:right; padding:4px 0; }
+th:first-child, td:first-child { text-align:left; }
+td { border-top:1px dashed var(--line); padding:5px 0; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+td:first-child { font-weight:400; }
+td.no { color:var(--dim); font-weight:400; }
+.n { width:64px; }
+.barc { width:45%; padding-left:20px; }
+.bar { height:8px; border-radius:4px; background:var(--track); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--bar); }
+.phones { display:flex; gap:24px; flex-wrap:wrap; }
+.phone { width:360px; border:1px solid var(--line); border-radius:12px; padding:16px; }
+.item { border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:8px; }
+.item.new { border-color:var(--bar); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// 假資料。null 是那一種裝置沒有這一頁。
+const P = [
+  ["任務頁", 203, 97], ["產線", 142, 61], ["待決定", null, 88], ["做決定的頁", null, 41],
+  ["已完成", 18, 6], ["更多", null, 15], ["更新日誌", 9, 3], ["規格頁", null, 12],
+  ["用量", 11, null], ["更新日誌內頁", 5, null], ["前情知識", 2, 0], ["新任務", null, 2],
+  ["跑派工", null, 0], ["外迴圈紀錄", 0, 0],
+];
+const ZERO = "外迴圈紀錄（電腦、手機）、前情知識（手機）、跑派工（手機）";
+const SINCE = "換到那一頁算一次，自動更新不算。只記數字，沒人開也不會開任務。";
+const c = v => v === null ? '<td class="n no">—</td>' : `<td class="n">${v}</td>`;
+const table = bar => `<table><thead><tr><th>頁</th>${bar ? "<th></th>" : ""}<th class="n">電腦</th><th class="n">手機</th></tr></thead><tbody>` +
+  P.map(([n, d, m]) => `<tr><td>${n}</td>${bar ? `<td class="barc"><div class="bar"><i style="width:${((d || 0) + (m || 0)) / 3}%"></i></div></td>` : ""}${c(d)}${c(m)}</tr>`).join("") + "</tbody></table>";
+const old = (l, t) => `<div class="q"><div class="lbl">${l}</div><div class="concl">${t}</div><div class="old">（照現在的樣子，不變）</div></div>`;
+const three = old("該升級什麼", "這週沒有明顯被擋") + old("有沒有變好", "變差") + old("下週先看哪一站", "先看：實作");
+const sec = (inner) => `<section class="sec"><h2>每週結論</h2><div class="dim">2026-12-22 13:20 至 2026-12-29 13:20（過去 7 天）</div>${inner}</section>`;
+const lbl = '<div class="lbl">每一頁被打開幾次</div>';
+const line = (open) => `<div class="q">${lbl}<div class="row1"><div class="concl">3 種頁這週沒有打開過</div><button class="lnk">${open ? "收起" : "看全部 14 種"}</button></div><div>${ZERO}</div>${open ? table(true) : ""}<div class="dim">${SINCE}</div></div>`;
+const V = {
+  a: ["A　三題下面，整張表一直攤開", sec(`<div class="cols">${three}</div><div class="q">${lbl}<div class="concl">3 種頁這週沒有打開過</div>${table(true)}<div class="dim">${SINCE}</div></div>`)],
+  b: ["B　三題下面一行，沒打開過的直接列出，其他點開才看（定案）", sec(`<div class="cols">${three}</div>${line(false)}`) + '<p class="dim">點「看全部 14 種」之後：</p>' + sec(`<div class="cols">${three}</div>${line(true)}`)],
+  c: ["C　當成第四題，跟另外三題並排", sec(`<div class="cols four">${three}<div class="q">${lbl}<div class="concl">3 種頁沒打開過</div>${table(false)}<div class="dim">${SINCE}</div></div></div>`)],
+  m: ["手機　「更多」多一項，點進去看同一張表（定案）", `<div class="phones"><div class="phone"><div class="item">新任務</div><div class="item">跑派工</div><div class="item">前情知識</div><div class="item new">每一頁被打開幾次</div><div class="item">亮暗切換</div><div class="item">電腦版</div></div><div class="phone"><h2>每一頁被打開幾次</h2><div class="dim">過去 7 天</div><div class="concl" style="margin-top:8px">3 種頁這週沒有打開過</div>${table(false)}<div class="dim" style="margin-top:8px">${SINCE}</div></div></div>`],
+};
+const q = new URLSearchParams(location.search);
+if (q.has("dark")) document.documentElement.classList.add("dark");
+const keys = q.get("v") ? [q.get("v")] : ["a", "b", "c", "m"];
+document.getElementById("app").innerHTML = keys.map(k => `<h1>${V[k][0]}</h1>${V[k][1]}`).join("");
+</script>
+</body>
+</html>
