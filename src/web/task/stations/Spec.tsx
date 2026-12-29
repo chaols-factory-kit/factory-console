@@ -170,7 +170,7 @@ export function Spec({
 
   // 核准與退回只放在正在等核准的那一道；需求與畫面同一道，兩份都放。
   const bar =
-    waiting && feature !== null && gateOf(tab) === approvableGate(feature) ? <SpecBar feature={feature} onDone={onSpecDone} /> : null;
+    waiting && feature !== null && gateOf(tab) === approvableGate(feature) ? <SpecBar feature={feature} task={task} onDone={onSpecDone} /> : null;
 
   if (feature === null) {
     return (
@@ -312,7 +312,7 @@ export function Spec({
       ) : (
         <Stepper rounds={specs} />
       )}
-      {barInStep || feature === null ? null : bar === null ? null : <SpecBar feature={feature} onDone={onSpecDone} flat />}
+      {barInStep || feature === null ? null : bar === null ? null : <SpecBar feature={feature} task={task} onDone={onSpecDone} flat />}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { GateSettings, Task } from "../../shared/model.ts";
+import type { GateSettings, SpecFeature, Task } from "../../shared/model.ts";
 import { PARKED_LINE } from "../../shared/handling.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import {
@@ -17,6 +17,7 @@ import { WontDoActions } from "../actions/WontDo.tsx";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { Providers } from "../Providers.tsx";
 import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
+import { Spec } from "../task/stations/Spec.tsx";
 import { TriageButtons } from "../task/stations/TriageButtons.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { StatusRow } from "./StatusRow.tsx";
@@ -322,6 +323,44 @@ describe("真的按鈕送出", () => {
     expect(host.querySelector(".waiting-card-sent")).toBeNull();
     expect(card(host, 1).textContent).toContain("確認不做，關掉任務");
     expect(count(host)).toBe("5");
+  });
+
+  // 側邊抽屜裡的任務頁掛在待決定清單的 provider 外面：這裡一樣不掛 provider。
+  it.each(["核准", "退回"])("抽屜裡的規格「%s」：列表的卡變灰，成功後清掉，筆數少 1", async (action) => {
+    const gated = five[0]!;
+    const feature: SpecFeature = {
+      name: "drawer-gate",
+      issue: gated.number,
+      spec_json: {
+        content: JSON.stringify({ approvals: { requirements: { generated: true, approved: false }, design: { generated: false, approved: false }, tasks: { generated: false, approved: false } } }),
+        sha: `S-${action}`,
+      },
+      files: { "requirements.md": { content: "需求全文", sha: "R1" } },
+    };
+    const { host } = await mount(
+      five,
+      false,
+      <Spec task={gated} tasks={[]} spec={{ phase: "loaded", feature }} relation={undefined} waiting onSpecDone={() => {}} />,
+    );
+    // 規格的歷史讀完（這裡是讀不到）才排得出核准列。
+    await act(async () => {});
+    const release = deferred();
+    if (action === "核准") await click(host, "核准");
+    else {
+      await click(host, "退回");
+      const field = host.querySelector("textarea")!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "不清楚");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click(host, "送出退回");
+    }
+    expect(card(host, 1).matches(".waiting-card-sent")).toBe(true);
+    expect(nos(host)).toEqual([2, 3, 4, 5, 1]);
+    expect(count(host)).toBe("4");
+    await release();
+    expect(nos(host)).toEqual([2, 3, 4, 5]);
+    expect(count(host)).toBe("4");
   });
 
   it("停下來那一列按「重新派工」：列表的卡變灰", async () => {
