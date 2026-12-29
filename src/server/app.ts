@@ -12,6 +12,7 @@ import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
 import { registerPageOpenRoutes } from "./routes/page-open.ts";
+import { registerUsagePageOpensRoutes } from "./routes/usage-page-opens.ts";
 import { createCiCache } from "./history/cache.ts";
 import { registerCiLogRoutes } from "./routes/ci-log.ts";
 import { registerHistoryRoutes } from "./routes/history.ts";
@@ -357,6 +358,13 @@ export function createApp(opts: AppOptions): Hono {
           },
         }
       : {}),
+  });
+  // 每一頁被打開幾次：讀本機的日誌。手機版也讀它。
+  registerUsagePageOpensRoutes(app, {
+    source: opts.source,
+    now: () => (opts.now ? opts.now() : new Date().toISOString()),
+    ...(opts.usage?.pageOpensLog ? { logFile: opts.usage.pageOpensLog } : {}),
+    ...(opts.usage?.pageOpensSeedFile ? { seedFile: opts.usage.pageOpensSeedFile } : {}),
   });
   // 用量頁最後一區：同樣只讀本機檔案，各自讀、各自失敗。
   registerUsageReportsRoutes(app, {

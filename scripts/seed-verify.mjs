@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pendingGates } from "../src/shared/gate-notify.ts";
+import { PAGES, SEED_PAGE_OPENS_VALUES } from "../src/shared/page-opens.ts";
 import { readSeedIssues, readSeedPulls } from "../src/server/source/seed-data.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -2475,8 +2476,54 @@ for (const name of MACHINE_SCENARIOS) {
   need(["factory", "status", "remote"].every((k) => doc?.[k] !== undefined), `seed/${rel} 要有 factory、status、remote`);
 }
 
+// page-opens 2.3（specs/page-opens design 6.2）：預覽的開頁次數與五條情境。
+{
+  let doc;
+  try {
+    doc = readJson("page-opens.json");
+  } catch {
+    need(false, "seed/page-opens.json 讀不到或不是合法的 JSON");
+  }
+  if (doc !== undefined) {
+    for (const name of ["default", "all", "none", "partial"]) {
+      need(doc[name]?.ok === true && typeof doc[name].counts === "object", `page-opens.json 的 ${name} 要是 ok: true 而且有 counts`);
+    }
+    need(doc.fail?.ok === false, "page-opens.json 的 fail 要是 ok: false");
+    const { default: base, all, none, partial } = doc;
+    const count = (d, kind, side) => d?.counts?.[kind]?.[side] ?? 0;
+    // 兩邊都有的頁，每一頁有幾邊是 0。
+    const zeros = PAGES.filter((p) => p.desktop && p.mobile).map(
+      (p) => ["desktop", "mobile"].filter((side) => count(base, p.kind, side) === 0).length,
+    );
+    need(zeros.includes(2), "page-opens.json 的 default 要有兩邊都是 0 的頁");
+    need(zeros.includes(1), "page-opens.json 的 default 要有只有一邊是 0 的頁");
+    need(base?.since === null, "page-opens.json 的 default：since 要是 null");
+    need(
+      PAGES.every((p) => ["desktop", "mobile"].every((side) => !p[side] || count(all, p.kind, side) > 0)),
+      "page-opens.json 的 all：每一種頁、它有的每一邊都要大於 0",
+    );
+    need(Object.keys(none?.counts ?? {}).length === 0, "page-opens.json 的 none：counts 要是空的");
+    const since = Date.parse(partial?.since ?? "");
+    need(since > Date.parse(partial?.from) && since < Date.parse(partial?.to), "page-opens.json 的 partial：since 要在 from 與 to 之間");
+    need(JSON.stringify(partial?.counts) === JSON.stringify(base?.counts), "page-opens.json 的 partial：次數要跟 default 一樣");
+  }
+  const cpath = join(root, ".factory", "contract.json");
+  if (existsSync(cpath)) {
+    const mine = (JSON.parse(readFileSync(cpath, "utf8")).preview?.scenarios ?? []).filter((s) => s.from === "specs/page-opens/");
+    need(mine.length >= 5, `contract.json 的 preview.scenarios 只有 ${mine.length} 條 from 是 specs/page-opens/ 的（要 5 條）`);
+    need(
+      mine.every((s) => s.tasks === "all" && s.how?.includes("#/usage") && s.how.includes("#/m/page-opens")),
+      "contract.json 裡 specs/page-opens/ 的情境要寫 tasks: \"all\" 與 #/usage、#/m/page-opens 兩個網址",
+    );
+    for (const v of SEED_PAGE_OPENS_VALUES) {
+      need(mine.some((s) => s.how?.includes(`seed-page-opens=${v}`)), `contract.json 沒有 seed-page-opens=${v} 的情境`);
+    }
+  }
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`開頁次數的情境齊全：default、${SEED_PAGE_OPENS_VALUES.join("、")}。`);
   report.push(`每一台機器的情境 ${MACHINE_SCENARIOS.length} 份齊全：${MACHINE_SCENARIOS.join("、")}。`);
   report.push(`沒有畫面的子任務 ${noScreenCases.length} 種各至少一筆：${noScreenCases.join("、")}。`);
   report.push(`驗證站中欄的初始資料 ${verifyStepperCases.length} 種各至少一筆：${verifyStepperCases.join("、")}。`);

@@ -251,11 +251,13 @@ export function usageDirs(
           whereExtremeDir: join(seedDir, "where-extreme"),
           timelineDir: join(seedDir, "timeline"),
           weeklySeedFile: join(seedDir, "weekly", "weekly.json"),
+          pageOpensSeedFile: join(seedDir, "page-opens.json"),
         }
       : {
           roundsFile: join(config.local_path, ".factory", "dispatch-rounds.jsonl"),
           logFile: factoryLogFile(config, root),
           localPath: config.local_path,
+          pageOpensLog: monitorLogPath(config.local_path),
         }),
   };
 }

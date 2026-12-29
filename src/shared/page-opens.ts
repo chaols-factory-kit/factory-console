@@ -24,6 +24,20 @@ export const PAGES = [
 
 export type PageKind = (typeof PAGES)[number]["kind"];
 
+// 預覽情境的網址值 ?seed-page-opens=。只有 seed 模式讀，其餘的值當沒帶。
+export const SEED_PAGE_OPENS_VALUES = ["all", "none", "partial", "fail"] as const;
+
+// GET /api/usage/page-opens 的回應。見 design.md 6.2。
+export type PageOpensResponse =
+  | { ok: false }
+  | {
+      ok: true;
+      from: string; // ISO
+      to: string; // ISO
+      since: string | null; // 開頁紀錄開始還不到 7 天才有
+      counts: Partial<Record<PageKind, { desktop: number; mobile: number }>>;
+    };
+
 export const PAGE_OPEN_PREFIX = "/api/page-open#";
 
 // 兩個參數都只能是上面的固定字，所以組出來的路徑帶不進網址裡的字。
