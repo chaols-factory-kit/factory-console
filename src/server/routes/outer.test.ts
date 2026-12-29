@@ -155,14 +155,14 @@ describe("GET /api/outer-loop", () => {
             { title: t, station: t, cause: t, kind: "error", count: 2, investigate: true, level: "factory", sources: [{ task: 1, run: t, action: t, quote: t }] },
           ],
         },
-        suggestions: [{ title: t, files: [t], before: t, after: t, problem: 0, version: "v" }],
-        apply: { step: "compare", branch: t, head: "abc", files: [t], extra: [t] },
+        suggestions: [{ title: t, files: [t], before: t, after: t, if_not: t, check: { same: false, why: t }, problem: 0, version: "v" }],
+        apply: { step: "compare", branch: t, head: "abc", files: [t], extra: [t], asked: t },
       }),
     });
     const body = JSON.stringify(await setup({ dir, tasks: [task(90)] }).view());
     expect(body).not.toContain(FAKE);
-    // title、station、cause、run、action、quote；建議的 title、files、before、after；reason、stopped_at；branch、files、extra
-    expect(body.split("[已遮]").length - 1).toBe(15);
+    // title、station、cause、run、action、quote；建議的 title、files、before、after、if_not、check.why；reason、stopped_at；branch、files、extra、asked
+    expect(body.split("[已遮]").length - 1).toBe(18);
   });
 });
 
