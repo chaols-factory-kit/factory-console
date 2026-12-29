@@ -4,7 +4,9 @@ import { StationName } from "../icons/StationName.tsx";
 import { compareWaiting, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX } from "../../shared/handling.ts";
 import { useHeld } from "../actions/sentDecision.ts";
 import { isWontDo } from "../actions/WontDo.tsx";
-import { groupWaiting, isClearedCard, isSentCard, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { groupWaiting, HandlingNote, isClearedCard, isSentCard, TaskHandlingNote } from "../state/AutoMark.tsx";
+import { outerWords } from "../outer/cardWords.ts";
+import { outerHref } from "../map/taskHref.ts";
 import { firstFilled, HandlingTabs } from "../state/HandlingTabs.tsx";
 import { CHECKING_CARD, QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { UiTag } from "../state/UiTag.tsx";
@@ -38,6 +40,8 @@ export type Resolved =
   | { kind: "review-gate"; item: WaitingItem; href: string }
   | { kind: "verify-gate"; item: WaitingItem; href: string }
   | { kind: "wont-do"; item: WaitingItem; href: string }
+  // 外迴圈任務：沒有手機任務頁，連到外迴圈頁。item.text 是卡片的動作句。
+  | { kind: "outer"; item: WaitingItem; href: string }
   // merged：PR 已經合併、上線沒成功。卡片第一行寫「上線」，點進手機任務頁。
   | { kind: "other"; item: WaitingItem; merged?: true };
 
@@ -48,6 +52,9 @@ const VERIFY_TEXT = "看證據，然後合併或退回";
 // spec-gate 找不到對應的 SpecFeature 就當 other。
 // 審查與驗證關卡看狀態標籤，連到手機的決定畫面。審查那一格的任務沒有等待項目，說明字用既有那一句。
 export function resolve(task: Task, specs: SpecRef[]): Resolved {
+  if (task.outer !== undefined) {
+    return { kind: "outer", item: { kind: "other", text: outerWords(task.outer).action }, href: outerHref(true) };
+  }
   const gate = gateKindOf(task);
   if (gate !== null) {
     const first = task.line.waiting_items[0];
@@ -84,6 +91,7 @@ export function kindText(r: Resolved): ReactNode {
   if (r.kind === "review-gate") return "審查關卡";
   if (r.kind === "verify-gate") return "驗證關卡";
   if (r.kind === "wont-do") return "不處理";
+  if (r.kind === "outer") return "工廠外迴圈";
   return r.merged === true ? "上線" : r.item.text;
 }
 
@@ -110,6 +118,8 @@ export function MobileHome({ banners, relations, ...props }: MobileHomeProps): R
 // sent：已送出的灰卡不畫畫面標記。
 function CardTitle({ task, sent = false }: { task: Task; sent?: boolean }): ReactNode {
   const v = useSubtask(task);
+  // 外迴圈任務的主句取代標題，不掛畫面標記。
+  const main = task.outer === undefined ? null : outerWords(task.outer).main;
   return (
     <div className="title-row">
       <p className="m-card-title">
@@ -117,7 +127,7 @@ function CardTitle({ task, sent = false }: { task: Task; sent?: boolean }): Reac
           <>
             #{task.number}
             {"　"}
-            {v.shown}
+            {main ?? v.shown}
           </>
         ) : (
           <>
@@ -128,7 +138,7 @@ function CardTitle({ task, sent = false }: { task: Task; sent?: boolean }): Reac
           </>
         )}
       </p>
-      {sent ? null : <UiTag task={task} />}
+      {sent || main !== null ? null : <UiTag task={task} />}
     </div>
   );
 }
@@ -186,9 +196,12 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
                 {since === null ? "" : `（${formatTime(since)} 起）`}
               </p>
               <CardTitle task={t} />
-              {checking ? <QueueCheckChip /> : <TaskHandlingNote task={t} handling={handling} />}
+              {checking ? <QueueCheckChip /> : r.kind === "outer" ? null : <TaskHandlingNote task={t} handling={handling} />}
               {t.place?.box === "待裁決" ? <p className="m-card-source">{stoppedFromText(t)}</p> : null}
-              {checking ? null : <p className="m-card-what">{r.item.text}</p>}
+              {checking ? null : (
+                // 外迴圈的動作句照電腦版是紫色那一行。
+                <p className="m-card-what">{r.kind === "outer" ? <HandlingNote handling={handling} what={r.item.text} /> : r.item.text}</p>
+              )}
               {href === null ? <p className="m-card-desktop">回電腦做</p> : null}
             </>
           );

@@ -17,6 +17,12 @@ export function GithubLinks({ children }: { repo: string; children: ReactNode })
       window.location.hash = "#/m/done";
       return;
     }
+    // 外迴圈任務沒有任務頁，桌面元件連的是電腦版的外迴圈頁。
+    if (href === "#/outer-loop") {
+      e.preventDefault();
+      window.location.hash = "#/m/outer-loop";
+      return;
+    }
     const m = TASK_HREF.exec(href);
     if (m === null) return;
     e.preventDefault();

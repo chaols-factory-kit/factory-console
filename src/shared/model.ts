@@ -29,7 +29,9 @@ export type Box =
   | "規格關卡" | "審查關卡" | "驗證關卡"
   | "分辨" | "規格" | "實作" | "審查" | "驗證" | "上線" | "監控"
   | "待補充" | "待裁決" | "不處理"
-  | "異常";
+  | "異常"
+  // 外迴圈任務停在等廠主的那一格。產線圖沒有它。
+  | "工廠外迴圈";
 
 export type TaskState = "running" | "waiting" | "queued";
 
@@ -623,6 +625,8 @@ export interface Task {
   nothing_to_see?: true;
   // 誰在哪一站決定了什麼，由舊到新，每站最近 20 筆。精簡版也帶。舊資料沒有這個欄位時當作 []。
   decisions?: Decision[];
+  // 帶 fac-outer 的任務才有。waiting 是現在要廠主做哪一件事（從外迴圈狀態檔算），count 是還沒決定的建議數。
+  outer?: { waiting: "decide" | "different" | "blocked" | null; count: number };
   // 派工停手留言（autopilot 沒有合併這一筆）晚於最近一次狀態標籤才有。沒停手就沒有這個欄位。
   dispatch_stopped?: DispatchStopped;
   // 派工等待檔對得上任務現在的狀態標籤才有。沒有就是沒有理由，照舊。
