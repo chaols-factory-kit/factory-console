@@ -28,7 +28,8 @@ export function domainOf(tl: TimelineResponse): Domain {
   const to = Number.isNaN(now) ? Date.now() : now;
   if (tl.range !== "all") return { from: to - SPAN_MS[tl.range], to };
   const firsts: number[] = [];
-  for (const s of [tl.usage.points, tl.workers.points, tl.quota.points, tl.machine.points]) {
+  const helpers = tl.machine.helpers ?? [];
+  for (const s of [tl.usage.points, tl.workers.points, tl.quota.points, tl.machine.points, ...helpers.map((h) => h.points)]) {
     for (const p of s) {
       if (p === null) continue;
       const at = Date.parse(p.at);
@@ -37,6 +38,11 @@ export function domainOf(tl: TimelineResponse): Domain {
         break;
       }
     }
+  }
+  // 輔機的時段舊到新，第一段是最早的。
+  for (const h of helpers) {
+    const at = Date.parse(h.outages[0]?.from ?? "");
+    if (!Number.isNaN(at)) firsts.push(at);
   }
   const from = firsts.length === 0 ? to - SPAN_MS["7d"] : Math.min(...firsts);
   return { from: Math.min(from, to - 3_600_000), to };

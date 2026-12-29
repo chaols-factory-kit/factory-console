@@ -146,10 +146,10 @@ describe("buildHistory", () => {
   });
 
   it("ship：狀態檔寫明帶了這一筆才列；沒寫就不猜", () => {
-    const deploy = (issues?: number[]): HistoryInput["deploy"] => ({ ok: true, value: { version: "v9", at: "2026-12-04T00:00:00Z", result: "成功", ...(issues ? { issues } : {}) } });
+    const deploy = (issues?: number[]): HistoryInput["deploy"] => ({ ok: true, value: { commit: "986835cb".padEnd(40, "0"), at: "2026-12-04T00:00:00Z", result: "ok", ...(issues ? { issues } : {}) } });
     const hit = buildHistory(input({}, { deploy: deploy([7]), number: 7 }));
     expect(hit.entries).toHaveLength(1);
-    expect(hit.entries[0]).toMatchObject({ source: "ship", text: "上線 v9，結果：成功" });
+    expect(hit.entries[0]).toMatchObject({ source: "ship", text: "上線 986835c，結果：ok" });
     expect(buildHistory(input({}, { deploy: deploy([8]), number: 7 })).entries).toEqual([]);
     expect(buildHistory(input({}, { deploy: deploy(), number: 7 })).entries).toEqual([]);
     expect(buildHistory(input({}, { deploy: { ok: true, value: null }, number: 7 })).entries).toEqual([]);
@@ -206,7 +206,7 @@ describe("buildHistory", () => {
         {
           runs: { ok: true, value: { status: "ok", more: false, runs: [{ n: 1, station: "實作", started_at: "2026-12-03T00:00:00Z", result: "success", log: "none" }] } },
           ci: { ok: true, value: [{ pull: 5, runs: [{ id: 1, workflow: "CI", status: "completed", conclusion: "success", at: "2026-12-02T01:00:00Z", url: "", head_sha: "a", jobs: [] }] }] },
-          deploy: { ok: true, value: { version: "v1", at: "2026-12-04T00:00:00Z", result: "成功", issues: [7] } },
+          deploy: { ok: true, value: { commit: "986835cb".padEnd(40, "0"), at: "2026-12-04T00:00:00Z", result: "ok", issues: [7] } },
           number: 7,
         },
       ),

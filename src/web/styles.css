@@ -1604,7 +1604,11 @@
 .state-icon.waiting .state-glyph {
   background: #7048e8;
 }
-.state-icon.queued .state-glyph,
+/* 待派工淺底深圖示，跟等待中分得開（docs/design/queued-icon/）。 */
+.state-icon.queued .state-glyph {
+  background: #dee2e6;
+  color: #212529;
+}
 .state-icon.holding .state-glyph {
   background: #868e96;
 }
@@ -1625,7 +1629,10 @@
 :root[data-mantine-color-scheme="dark"] .state-icon.waiting .state-glyph {
   background: #b197fc;
 }
-:root[data-mantine-color-scheme="dark"] .state-icon.queued .state-glyph,
+:root[data-mantine-color-scheme="dark"] .state-icon.queued .state-glyph {
+  background: #495057;
+  color: #f1f3f5;
+}
 :root[data-mantine-color-scheme="dark"] .state-icon.holding .state-glyph {
   background: #adb5bd;
 }
@@ -5549,6 +5556,17 @@ svg.tabler-icon {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+}
+/* 比較表裡整段不換行的字（「沒有紀錄」）。窄畫面讓第一欄多換行。 */
+.tl-nowrap {
+  white-space: nowrap;
+}
+/* 390 px 整頁不左右捲（specs/machine-history Requirement 5.3）：比較表的站名那一格可以換行。 */
+@media (max-width: 639.98px) {
+  #timeline-compare .station-name-text {
+    white-space: normal;
+  }
 }
 .where-card {
   min-width: 0;

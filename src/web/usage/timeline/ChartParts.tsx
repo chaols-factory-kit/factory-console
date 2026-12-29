@@ -14,11 +14,17 @@ export function Msg({ kind, children }: { kind: "empty" | "failed"; children: Re
   );
 }
 
-// 派工紀錄來源的三種不能畫的狀態。回 null 表示可以畫。
-export function dispatchMsg(sources: TimelineSources, blockState: "ok" | "empty" | "failed", emptyText: string): ReactNode | null {
-  if (sources.dispatch.state === "none") return <Msg kind="empty">還沒有派工紀錄檔</Msg>;
-  if (sources.dispatch.state === "failed" || blockState === "failed") return <Msg kind="failed">派工紀錄讀取失敗，這不是沒有紀錄</Msg>;
-  if (blockState === "empty") return <Msg kind="empty">{emptyText}</Msg>;
+// 派工紀錄來源的三種不能畫的狀態。回 null 表示可以畫。prefix 給同一張卡有兩個來源時寫是哪一邊。
+export function dispatchMsg(sources: TimelineSources, blockState: "ok" | "empty" | "failed", emptyText: string, prefix = ""): ReactNode | null {
+  const msg = (kind: "empty" | "failed", text: string): ReactNode => (
+    <Msg kind={kind}>
+      {prefix}
+      {text}
+    </Msg>
+  );
+  if (sources.dispatch.state === "none") return msg("empty", "還沒有派工紀錄檔");
+  if (sources.dispatch.state === "failed" || blockState === "failed") return msg("failed", "派工紀錄讀取失敗，這不是沒有紀錄");
+  if (blockState === "empty") return msg("empty", emptyText);
   return null;
 }
 
@@ -28,12 +34,17 @@ export function Axis({
   max,
   fmt,
   hourly,
+  xFmt = (t) => tickLabel(t, hourly),
+  endLast = false,
 }: {
   f: Frame;
   d: Domain;
   max: number;
   fmt: (n: number) => string;
   hourly: boolean;
+  xFmt?: (ms: number) => string;
+  // 最後一格的字靠右，不超出圖的右緣。
+  endLast?: boolean;
 }): ReactNode {
   const yTicks = [0, 0.5, 1].map((r) => max * r);
   const xTicks = [0, 1, 2, 3, 4].map((i) => d.from + ((d.to - d.from) * i) / 4);
@@ -48,8 +59,8 @@ export function Axis({
         </g>
       ))}
       {xTicks.map((t, i) => (
-        <text key={`x${i}`} x={xOf(f, d, t)} y={f.h - 6} textAnchor="middle" className="tl-num">
-          {tickLabel(t, hourly)}
+        <text key={`x${i}`} x={xOf(f, d, t)} y={f.h - 6} textAnchor={endLast && i === xTicks.length - 1 ? "end" : "middle"} className="tl-num">
+          {xFmt(t)}
         </text>
       ))}
     </g>

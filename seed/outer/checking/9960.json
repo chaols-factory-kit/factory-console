@@ -1,0 +1,43 @@
+{
+  "issue": 9960,
+  "stage": "check",
+  "since": "2026-11-27",
+  "next_due": "2026-12-11",
+  "started": "2026-12-04T09:02:00Z",
+  "find": {
+    "since": "2026-11-27",
+    "problems": [
+      {
+        "title": "驗證站等預覽起來逾時",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 5,
+        "investigate": true,
+        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "cause": "合約的 ready_wait_seconds 比首頁實際要的短",
+        "level": "factory"
+      }
+    ]
+  },
+  "suggestions": [
+    {
+      "title": "把等畫面的秒數調到 90",
+      "files": [".factory/contract.json"],
+      "before": "等首頁最多 60 秒",
+      "after": "等首頁最多 90 秒",
+      "if_not": "機器忙的時候照舊逾時，任務一再退回",
+      "problem": 0,
+      "unsure_scaffold": false,
+      "version": "a1b2c3d4",
+      "decision": "approved"
+    }
+  ],
+  "apply": {
+    "step": "check",
+    "branch": "outer/9960",
+    "head": "a9960de000000000000000000000000000009960",
+    "files": [".factory/contract.json", "docs/factory-log.md"],
+    "extra": [],
+    "no_ledger": false
+  }
+}
