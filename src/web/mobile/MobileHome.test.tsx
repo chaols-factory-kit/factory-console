@@ -248,7 +248,7 @@ describe("手機首頁：審查與驗證關卡的卡片", () => {
       expect(c.querySelector(".m-card-desktop")).toBeNull();
       expect(c.textContent).not.toContain("回電腦做");
     }
-    expect(found.get(31)!.querySelector(".m-card-what")!.textContent).toBe("看風險說明，決定要不要往下走");
+    expect(found.get(31)!.querySelector(".m-card-what")!.textContent).toBe("看程式檢查結果，決定要不要往下走");
     expect(found.get(33)!.querySelector(".m-card-what")!.textContent).toBe("看證據，然後合併或退回");
   });
 });

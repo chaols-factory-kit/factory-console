@@ -68,6 +68,19 @@ describe("parseClaude", () => {
   });
 });
 
+describe("讀進來的字換名", () => {
+  it("parseContext：詞與定義的「風險說明」都換成「程式檢查結果」", () => {
+    const e = parseContext("### 風險說明 (risk note)\n\n風險說明是審查站的產出。\n");
+    expect(e.map((x) => x.term)).toEqual(["程式檢查結果", "risk note"]);
+    expect(e[0]!.definition).toBe("程式檢查結果是審查站的產出。");
+  });
+
+  it("parseClaude：定義也換", () => {
+    const e = parseClaude("| `fac-gate-reviewed` | 看過風險說明了 |\n");
+    expect(e[0]!.definition).toBe("看過程式檢查結果了");
+  });
+});
+
 describe("readGlossary", () => {
   const dirs: string[] = [];
   afterEach(() => {
