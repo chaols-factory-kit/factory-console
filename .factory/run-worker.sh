@@ -47,11 +47,11 @@ for pattern in station["allow"]:
 # 監控站的兩條來源指令，tools.json 管不到，所以在這裡寫死（#268）。
 # 只寫這兩條完全一樣的指令，不開 node 整個，也不從 factory.json 動態讀。
 # 要加來源就另開任務改這裡，每次都經過廠主確認。
-# dist/ 沒建的話指令會失敗，監控站記「沒有來源」。
+# 直接跑原始碼，跑不起來時監控站記「沒有來源」。
 if [[ $skill == fac-monitor ]]; then
   allowed+=(
-    "Bash(node dist/server/monitor-log/cli.js errors)"
-    "Bash(node dist/server/monitor-log/cli.js traffic)"
+    "Bash(node src/server/monitor-log/cli.ts errors)"
+    "Bash(node src/server/monitor-log/cli.ts traffic)"
   )
 fi
 
