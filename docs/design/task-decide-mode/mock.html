@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>任務頁的決定模式</title>
+<style>
+:root{--bg:#eef0f2;--card:#fff;--fg:#212529;--dim:#737a82;--line:#dee2e6;--soft:#f1f3f5;--on:#fff;--blue:#1971c2;--warn:#fff4e6;--warnfg:#a33c00;--pri:#212529;--prifg:#fff}
+html[data-t=dark]{--bg:#141517;--card:#242424;--fg:#dee2e6;--dim:#9aa0a6;--line:#424242;--soft:#2e2e2e;--on:#4a4a4a;--blue:#74c0fc;--warn:#3b2a1a;--warnfg:#ffc078;--pri:#dee2e6;--prifg:#1a1b1e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Noto Sans CJK TC","Noto Sans TC",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.bar{background:#1f2937;color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bar button{border:1px solid #6b7280;background:none;border-radius:6px;padding:3px 10px;color:#fff}
+.bar button[aria-pressed=true]{background:#fff;color:#111}
+.say{padding:10px 20px 0;color:var(--dim)}
+.stage{display:flex;flex-wrap:wrap;gap:28px;padding:16px 20px 40px;align-items:flex-start}
+h2{font-size:14px;margin:0 0 8px}
+.desk{width:640px;max-width:100%;min-height:640px;display:flex;justify-content:flex-end}
+.mid{flex:1;border:1px dashed var(--line);border-radius:8px;color:var(--dim);padding:14px;margin-right:12px;height:300px}
+.rail{width:300px;flex:none;align-self:flex-start;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+.phone{width:390px;max-width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 0}
+.phone dl{padding:0 16px}
+h3{font-size:12px;margin:0 0 6px;color:var(--dim)}
+dl{margin:0;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;align-items:center;position:relative}
+dt{font-size:13px;color:var(--dim);white-space:nowrap}
+dd{margin:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--soft);border-radius:99px;padding:0 7px;white-space:nowrap}
+.trig{border:1px solid transparent;background:none;border-radius:8px;padding:1px 3px;margin-left:-4px;white-space:nowrap}
+.trig:hover,.trig[aria-expanded=true]{border-color:var(--line)}
+.src{font-size:13px;color:var(--dim);white-space:nowrap}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.rail .panel{position:absolute;z-index:3;top:calc(100% + 4px);right:0;width:404px;max-width:calc(100vw - 40px);box-shadow:0 6px 20px #0003}
+.phone .panel{border-width:1px 0 0;border-radius:0;margin-top:12px;padding:14px 16px 0}
+.set .panel{width:404px;max-width:100%}
+.ph{font-size:16px;font-weight:700;margin-bottom:6px}
+.sg{display:grid;gap:2px;background:var(--soft);border-radius:6px;padding:4px;margin-bottom:8px}
+.two{grid-template-columns:1fr 1fr}.four{grid-template-columns:repeat(4,1fr)}
+.sg button{border:0;background:none;border-radius:4px;padding:5px 1px;line-height:1.25;font-size:13px;font-weight:600;white-space:nowrap}
+.sg small{display:block;font-size:12px;font-weight:400;color:var(--dim)}
+.sg button[aria-pressed=true]{background:var(--on);box-shadow:0 1px 3px #0003}
+.sg button:disabled{cursor:default;opacity:.5}.sg button[aria-pressed=true]:disabled{opacity:.85}
+.phone .sg button{min-height:44px}
+.st,.g{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.st{margin-top:6px}.sub{margin:2px 0 0 6px;padding-left:12px;border-left:2px solid var(--line)}
+.g{font-size:13px;padding:2px 0}
+.v{font-size:13px;white-space:nowrap}.me{color:var(--blue);font-weight:600}.auto{color:var(--dim)}
+.gone{color:var(--dim)}.gone .v{color:var(--dim);font-weight:400}
+.tip{margin:10px 0 0;padding:6px 10px;border-radius:6px;background:var(--soft);font-size:13px}.tip.w{background:var(--warn);color:var(--warnfg)}
+.sv{display:flex;gap:8px;align-items:center;margin-top:12px}.sv span{margin-right:auto;font-size:13px;color:var(--dim)}
+.b{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:4px 14px}.b.p{background:var(--pri);color:var(--prifg)}.b:disabled{background:var(--soft);color:var(--dim);cursor:default}
+.phone .b{min-height:44px}
+.ask{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:16px;z-index:9}
+.dlg{background:var(--card);border-radius:8px;padding:18px;width:440px;max-width:100%}.dlg p{margin:0 0 8px}.dlg ul{margin:0 0 10px;padding-left:20px}
+.stage>div{max-width:100%;min-width:0}@media(max-width:700px){.mid{display:none}.desk{width:100%}}
+.r{display:flex;align-items:center;gap:8px}.g,.st{align-items:center;min-height:28px}.cus{font-size:12px;font-weight:600;background:#1971c226;color:var(--blue);border-radius:99px;padding:1px 9px}
+.sw{border:0;border-radius:99px;width:52px;height:24px;font-size:12px;font-weight:600;color:#fff;background:#6c757d;padding:0 6px;text-align:right;position:relative;flex:none}.sw.on{background:#1c7ed6;text-align:left}.sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff}.sw.on:after{left:31px}
+.sg.three{display:flex;margin:0}.three button{padding:4px 6px;font-size:12px}.phone .g,.phone .st{min-height:44px}
+</style></head><body>
+<div class="bar" id="bar"></div><p class="say" id="say"></p>
+<div class="stage">
+<div><h2>電腦</h2><div class="desk"><div class="mid">中間欄（佔位）</div><div class="rail" id="rail"></div></div></div>
+<div><h2>手機</h2><div class="phone" id="phone"></div></div>
+<div class="set"><h2>設定選單：四個模式一排，開關照舊</h2><div class="panel" id="set"></div></div>
+</div><div id="ask"></div>
+<script>
+const G=["需求與畫面","技術設計","拆任務","審查","驗證"];
+const S="stop",A="auto",U="ui";
+const P=[["工程師",[S,S,S,S,S]],["PM",[S,A,A,A,S]],["一般人",[U,A,A,A,S]],["autopilot",[A,A,A,A,A]]];
+const cells=n=>P.find(p=>p[0]===n)[1],nameOf=x=>(P.find(p=>p[1].join()===x.join())||["自訂"])[0],same=(a,b)=>(a&&a.join())===(b&&b.join()),W={stop:"人決定",auto:"自動",ui:"有畫面才停"},R={stop:0,ui:1,auto:2};
+const SPEC="沒有人看過就開始實作。做錯方向要到證據才看得到，那時候已經實作完了";
+const COST=[SPEC,SPEC,SPEC,"審查標出的風險不會有人先看","證據的缺口會直接合併並上線。上線站不回滾，壞了要你自己回滾"];
+// st：五關的狀態。o 還沒到、w 正在等你、p 已經過了、a 已經先核准、r 這一輪過了、q 已排進合併
+const C=[
+{n:"剛開",st:"ooooo",own:null,d:"每一關都還來得及，五個開關都能改。調出來的組合不是四個模式之一，就寫「自訂」。"},
+{n:"規格已先核准",st:"aaaoo",own:null,d:"預設是 autopilot，派工一次核准了規格三道。規格三道沒有開關了，審查與驗證還可以改。"},
+{n:"工人在跑",st:"pppoo",own:"PM",run:1,d:"改嚴可以存，改鬆不行。"},
+{n:"正在等你看證據",st:"ppprw",own:"PM",d:"把驗證的開關改成自動，按儲存：提醒會先說可能直接合併。"},
+{n:"已排進合併",st:"ppprq",own:null,d:"五關都過了，改什麼都沒有效果。"},
+{n:"子任務",st:"pppoo",own:null,par:"PM",d:"沿用主任務。直接動開關，就會變成「這筆另外設」。"},
+{n:"已關掉",st:"ppprp",own:"PM",closed:1,d:"只能看。"},
+{n:"設定讀不到",st:"ooooo",own:null,bad:1,d:"寫讀不到，不猜。"}];
+const NOTE={p:"已經過了",a:"已經先核准，不會停",r:"這一輪過了",q:"已排進合併，不會停"};
+const ARW='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-left:3px"><path d="M6 9l6 6 6-6"/></svg>';
+let glob=cells("autopilot").slice();
+let c,saved,draft,open,msg,asking;
+const base=()=>cells(c.par||"autopilot"),baseName=()=>c.par?"沿用主任務":"照預設",eff=x=>x||base();
+function pick(i){c=C[i];saved=draft=c.own?cells(c.own):null;open=true;msg="";asking=false;draw()}
+function judge(){
+ const f=eff(saved),t=eff(draft),dirty=!same(saved,draft);
+ const loose=[],tight=[];t.forEach((v,i)=>{if(R[v]>R[f[i]])loose.push(i);if(R[v]<R[f[i]])tight.push(i)});
+ const live=i=>"ow".includes(c.st[i]),late=tight.filter(i=>!live(i)),will=tight.filter(live),names=a=>a.map(i=>G[i]).join("、");
+ let ok=dirty,tip="",warn=false;
+ if(!dirty)tip=msg;
+ else if(c.run&&loose.length){ok=false;warn=true;tip="工人正在跑，現在不能改鬆。等這一輪跑完再改。"}
+ else if([...c.st].every(s=>!"owr".includes(s))||c.st[4]==="q"){ok=false;warn=true;tip="每一關都過了，改了沒有效果。要重做請用「退回」。"}
+ else if(late.length&&!will.length&&!loose.some(live)&&!late.some(i=>c.st[i]==="r")){ok=false;warn=true;tip=`${names(late)}已經過了，改了沒有效果。要重做請用「退回」。`}
+ else if(late.length){warn=true;tip=(will.length?`${names(will)}會停。`:"")+`${names(late)}已經過了，這次不會停。`}
+ return{dirty,ok,tip,warn,rel:loose.filter(i=>live(i)||c.st[i]==="r"),now:loose.some(i=>c.st[i]==="w")}
+}
+const note=p=>{const n=p[1].filter(v=>v===A).length;return n===5?"全自動":n?`${n} 關自動`:"全親自"};
+const modes=(t,off)=>`<div class="sg four" role="group" aria-label="模式">${P.map(p=>`<button data-m="${p[0]}" aria-pressed="${same(p[1],t)}" ${off?"disabled":""}>${p[0]}<small>${note(p)}</small></button>`).join("")}</div>`;
+const ctl=(i,v)=>i===0?`<div class="sg three" role="group" aria-label="需求與畫面">${[S,U,A].map(x=>`<button data-g="0" data-v="${x}" aria-pressed="${x===v}">${x===A?"自動決定":W[x]}</button>`).join("")}</div>`:`<button class="sw ${v===A?"on":""}" role="switch" aria-checked="${v===A}" aria-label="${G[i]}自動" data-g="${i}" data-v="${v===A?S:A}">${v===A?"自動":"親自"}</button>`;
+const gate=(i,t,s,cls,ro)=>`<div class="${cls} ${"apqr".includes(s)?"gone":""}"><span>${G[i]}</span><span class="r">${NOTE[s]?`<span class="v">${NOTE[s]}</span>`:(s==="w"?'<span class="v me">正在等你</span>':"")+(ro?`<span class="v">${W[t[i]]}</span>`:ctl(i,t[i]))}</span></div>`;
+const five=(t,st,ro)=>`<div class="st"><span>規格</span></div><div class="sub">${[0,1,2].map(i=>gate(i,t,st[i],"g",ro)).join("")}</div>${gate(3,t,st[3],"st",ro)}${gate(4,t,st[4],"st",ro)}`;
+const head=t=>`<div class="ph">決定模式${nameOf(t)==="自訂"?' <span class="cus">自訂</span>':""}</div>`;
+function panel(){
+ if(c.bad)return `<div class="panel"><div class="ph">決定模式</div><p class="tip w">讀不到這座工廠的設定，不知道這一筆會停在哪幾關。</p></div>`;
+ const j=judge(),n=eff(draft);
+ return `<div class="panel">${head(n)}<div class="sg two" role="group" aria-label="來源"><button data-s="base" aria-pressed="${!draft}" ${c.closed?"disabled":""}>${baseName()}</button><button data-s="own" aria-pressed="${!!draft}" ${c.closed?"disabled":""}>這筆另外設</button></div>
+ ${modes(n,c.closed)}${five(n,c.st,c.closed)}
+ ${c.closed?'<p class="tip">任務已經關掉，不能改。</p>':j.tip?`<p class="tip ${j.warn?"w":""}" role="status">${j.tip}</p>`:""}
+ ${c.closed?"":`<div class="sv"><span>${j.dirty?"有改動，還沒存":""}</span><button class="b" data-a="undo" ${j.dirty?"":"disabled"}>還原</button><button class="b ${j.ok?"p":""}" data-a="save" ${j.ok?"":"disabled"}>儲存</button></div>`}</div>`}
+const row=(k,v,x="")=>`<div class="row"><dt>${k}</dt><dd>${v}</dd>${x}</div>`,chip=t=>`<span class="chip">${t}</span>`;
+function draw(){
+ const line=x=>row("決定模式",c.bad?`<button class="trig" data-a="open" aria-expanded="${open}">${chip("讀不到")}${ARW}</button>`:`<button class="trig" data-a="open" aria-expanded="${open}">${chip(nameOf(eff(saved)))}${ARW}</button><span class="src">${saved?"這筆另外設":c.par?"沿用 #3255":"照預設"}</span>`,x);
+ const facts=x=>`<dl>${row("等級",chip("留意"))}${row("類型",chip("新功能"))}${row("誰處理",chip(c.st.includes("w")?"親自決定":"自動"))}${line(x)}</dl>`;
+ rail.innerHTML=`<h3>這筆任務</h3>${facts(open?panel():"")}`;phone.innerHTML=facts("")+(open?panel():"");
+ set.innerHTML=`${head(glob)}${modes(glob)}${five(glob,"ooooo")}`;
+ bar.innerHTML=C.map((x,i)=>`<button data-i="${i}" aria-pressed="${x===c}">${x.n}</button>`).join("")+'<button data-a="dark">亮色／深色</button>';say.textContent=c.d;
+ const j=judge();
+ ask.innerHTML=asking?`<div class="ask"><div class="dlg" role="alertdialog"><p><b>你要把這幾格改成更自動：</b></p><ul>${[...new Set(j.rel.map(i=>COST[i]))].map(t=>`<li><b>${j.rel.filter(i=>COST[i]===t).map(i=>G[i]).join("、")}</b>：${t}</li>`).join("")}</ul>${j.now?'<p class="tip w">這一筆正在等你看證據。按「我了解」之後，派工可能在一分鐘內直接合併。</p>':""}<div class="sv"><span></span><button class="b" data-a="no">取消</button><button class="b p" data-a="yes">我了解</button></div></div></div>`:""}
+function done(){saved=draft;asking=false;msg="已儲存，下一次派工起生效。";draw()}
+document.onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.i)return pick(+d.i);if(b.closest("#set")){if(d.m)glob=cells(d.m).slice();if(d.g){glob=glob.slice();glob[+d.g]=d.v}return draw()}
+ if(d.s){draft=d.s==="base"?null:saved||base().slice();msg=""}if(d.m){draft=cells(d.m);msg=""}if(d.g){draft=eff(draft).slice();draft[+d.g]=d.v;msg=""}
+ if(d.a==="open")open=!open;if(d.a==="undo")draft=saved;if(d.a==="no")asking=false;if(d.a==="yes")return done();
+ if(d.a==="dark"){const h=document.documentElement;h.dataset.t=h.dataset.t==="dark"?"":"dark"}
+ if(d.a==="save"){if(judge().rel.length)asking=true;else return done()}draw()};
+document.onkeydown=e=>{if(e.key==="Escape"){asking?asking=false:open=false;draw()}};
+pick(0);
+</script></body></html>
