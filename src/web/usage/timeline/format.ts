@@ -1,5 +1,6 @@
 import { HALT_REASON_TEXT, SIMILAR_RATIO } from "../../../shared/timeline.ts";
-import type { HaltSpan } from "../../../shared/model.ts";
+import type { HaltSpan, TimelineOutage } from "../../../shared/model.ts";
+import { absTime } from "../where/format.ts";
 
 export { absTime, NO_RECORD } from "../where/format.ts";
 export { formatCost, formatTokens } from "../format.ts";
@@ -48,6 +49,21 @@ export function limitText(n: number): string {
 
 export function percentText(n: number): string {
   return `${Math.round(n)}%`;
+}
+
+// 幾點幾分：HH:mm（本機時區）。
+export function clockLabel(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+// 輔機連不上清單一列的時間。同一天的結束只寫幾點幾分，跨日兩邊都寫日期。
+export function outageText(o: TimelineOutage): string {
+  const from = absTime(o.from);
+  if (o.to === null) return `${from} 起，還沒恢復`;
+  const sameDay = new Date(o.from).toDateString() === new Date(o.to).toDateString();
+  const to = sameDay ? clockLabel(Date.parse(o.to)) : absTime(o.to);
+  return `${from} 到 ${to}${o.end === "unasked" ? "，之後主機沒有在問" : ""}`;
 }
 
 // 極短的日期：24 小時用 HH:00，其他用 M/D。
