@@ -121,6 +121,9 @@ flowchart LR
 | `src/web/nav/RepoChip.tsx` | 用 `avatarDot` |
 | `src/web/mobile/MobileAvatar.tsx` | 用 `avatarDot` |
 | `scripts/showcase/snapshot.mjs` | 拿掉主機即時的 CPU、記憶體 |
+| `src/server/routes/load.ts` | seed 模式認 `seed-credential=ok`，預覽才看得到橘點 |
+| `src/web/load/useLoad.ts` | 把 `seed-credential=ok` 帶給 server |
+| `.factory/contract.json` | 登記 `preview.scenarios` |
 
 ### Boundary 4 每一台的工人數
 
@@ -285,6 +288,8 @@ export function machineLabel(index: number, total: number): string;
 工人滿位：`usageMenuModel` 的工人列不再給 `full` 色調，單台與多台都是藍色。其他列的顏色規則不動。
 
 頭像的點：`avatarDot({ hasCredential, lost, newVersion })` 回紅、橘、藍、沒有其中一個。`lost` 是任一台 `state` 為 `lost`。橘點沿用現有點的位置與大小，只換顏色，標籤是「輔機連不上」。
+
+**預覽造法（拆任務時補上）：** seed 模式永遠沒有憑證，所以頭像一律亮紅點，橘點與藍點看不到。`GET /api/load` 在 seed 模式多認一個 `seed-credential=ok`，把回應的 `has_credential` 改成 `true`。github 模式連看都不看。它只改畫面上的顯示：動作路由照舊問 server 手上有沒有憑證。登記成 `preview.scenarios` 的一條。
 
 | 畫面上的欄位 | 從哪裡來 |
 |---|---|
