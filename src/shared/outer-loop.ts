@@ -29,13 +29,21 @@ const DECISIONS = ["approved", "declined", "returned"] as const;
 export type OuterDecision = (typeof DECISIONS)[number];
 
 // 決定與選擇的標籤。順序照派工：兩個都貼上時，排前面的算。
-const DECISION_WORDS: readonly (readonly [string, OuterDecision])[] = [
+const DECISION_WORDS = [
   ["approve", "approved"],
   ["decline", "declined"],
   ["return", "returned"],
-];
-const CHOICES = ["keep-approved", "keep-all", "drop"] as const;
-export type OuterChoice = (typeof CHOICES)[number];
+] as const;
+export type OuterDecisionWord = (typeof DECISION_WORDS)[number][0];
+export const OUTER_DECISION_WORDS: readonly OuterDecisionWord[] = DECISION_WORDS.map(([word]) => word);
+export const OUTER_CHOICES = ["keep-approved", "keep-all", "drop"] as const;
+export type OuterChoice = (typeof OUTER_CHOICES)[number];
+
+// 標籤名稱照派工（.factory/dispatch.py 的 DECIDE_RE 與 OUTER_CHOICES）。決定的標籤帶建議的版本，版本對不上派工不認。
+export const outerDecisionLabel = (word: OuterDecisionWord, k: number, version: string): string => `fac-outer-${word}-${k}-${version}`;
+export const outerChoiceLabel = (choice: OuterChoice): string => `fac-outer-${choice}`;
+// 控制台送得出去的就是這兩種。
+export const OUTER_ACTION_LABEL = /^fac-outer-(?:(?:approve|decline|return)-[12]-[0-9a-f]{8}|keep-approved|keep-all|drop)$/;
 
 export interface OuterSource {
   task: number | null;
@@ -206,23 +214,25 @@ function openPhase(state: OuterState): OuterPhase {
   }
 }
 
-// 任務上貼了、派工還沒處理的那個決定。k 從 1 算。
-function labelDecision(labels: readonly string[], k: number): OuterDecision | null {
-  return DECISION_WORDS.find(([word]) => labels.includes(`fac-outer-${word}-${k}`))?.[1] ?? null;
+// 任務上貼了、派工還沒處理的那個決定。k 從 1 算。只認現在這一版的標籤。
+export function outerLabelDecision(labels: readonly string[], k: number, version: string | null): OuterDecision | null {
+  if (version === null) return null;
+  return DECISION_WORDS.find(([word]) => labels.includes(outerDecisionLabel(word, k, version)))?.[1] ?? null;
 }
 
-const labelChoice = (labels: readonly string[]): OuterChoice | null => CHOICES.find((c) => labels.includes(`fac-outer-${c}`)) ?? null;
+export const outerLabelChoice = (labels: readonly string[]): OuterChoice | null =>
+  OUTER_CHOICES.find((c) => labels.includes(outerChoiceLabel(c))) ?? null;
 
 // 要不要廠主決定。給開著的那一筆任務用；沒有狀態檔給 null。
 export function outerWaiting(state: OuterState | null, labels: readonly string[]): { waiting: "decide" | "different" | null; count: number } {
   const phase = state && openPhase(state);
   if (state && phase === "deciding") {
     const count = state.suggestions.filter(
-      (s, i) => s.decision === null && labelDecision(labels, i + 1) === null && state.rewrite !== i + 1,
+      (s, i) => s.decision === null && outerLabelDecision(labels, i + 1, s.version) === null && state.rewrite !== i + 1,
     ).length;
     return { waiting: count > 0 ? "decide" : null, count };
   }
-  return { waiting: phase === "different" && labelChoice(labels) === null ? "different" : null, count: 0 };
+  return { waiting: phase === "different" && outerLabelChoice(labels) === null ? "different" : null, count: 0 };
 }
 
 const upTo = (station: OuterStation): OuterStation[] => OUTER_STATIONS.slice(0, OUTER_STATIONS.indexOf(station) + 1);
@@ -310,10 +320,10 @@ export function buildOuterView(input: { open: readonly OuterTaskRef[]; states: r
       stage,
       ...position(phase, state),
       count: phase === "deciding" ? outerWaiting(state, labels).count : 0,
-      choice: phase === "different" ? labelChoice(labels) : null,
+      choice: phase === "different" ? outerLabelChoice(labels) : null,
       suggestions: suggestions.map((s, i) => ({
         ...s,
-        decision: s.decision ?? (phase === "deciding" && state?.rewrite !== i + 1 ? labelDecision(labels, i + 1) : null),
+        decision: s.decision ?? (phase === "deciding" && state?.rewrite !== i + 1 ? outerLabelDecision(labels, i + 1, s.version) : null),
       })),
       last_started: started,
       can_start: input.open.length === 0,

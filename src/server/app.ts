@@ -11,6 +11,7 @@ import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
+import { OUTER_ACTION_ROUTES, registerOuterActionRoutes } from "./routes/outer-actions.ts";
 import { registerOuterRoutes } from "./routes/outer.ts";
 import { registerPageOpenRoutes } from "./routes/page-open.ts";
 import { registerUsagePageOpensRoutes } from "./routes/usage-page-opens.ts";
@@ -141,6 +142,9 @@ const POST_ROUTES = [
   "/api/pulls/:number/merge",
   "/api/settings",
   "/api/dispatch/run",
+  "/api/outer-loop/start",
+  "/api/outer-loop/:issue/decision",
+  "/api/outer-loop/:issue/choice",
 ];
 
 const MIME: Record<string, string> = {
@@ -398,6 +402,15 @@ export function createApp(opts: AppOptions): Hono {
         : { screenshotter: opts.screenshotter ?? createPlaywrightScreenshotter(), port: opts.annotatePort },
   });
 
+  // 工廠外迴圈的啟動與決定。授權跟上面那一套相同。
+  registerOuterActionRoutes(app, {
+    events: opts.events,
+    hasCredential: opts.hasCredential,
+    noCredential: NO_CREDENTIAL,
+    dir: opts.outerDir,
+    now: () => (opts.now ? opts.now() : new Date().toISOString()),
+  });
+
   if (opts.dispatch) {
     const runner = opts.dispatch;
     // 預覽不跑派工，不管有沒有憑證；其他情況照 B1 的規則，沒有憑證不送。
@@ -411,7 +424,7 @@ export function createApp(opts: AppOptions): Hono {
   }
 
   // 已經有真的實作的路由上面接好了。其餘還是骨架。
-  for (const path of POST_ROUTES.filter((p) => !ACTION_ROUTES.includes(p))) {
+  for (const path of POST_ROUTES.filter((p) => !ACTION_ROUTES.includes(p) && !OUTER_ACTION_ROUTES.includes(p))) {
     app.post(path, (c) => {
       if (!opts.hasCredential()) {
         return c.json({ ok: false, error: NO_CREDENTIAL });

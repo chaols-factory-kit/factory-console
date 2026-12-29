@@ -209,8 +209,13 @@ describe("要不要決定", () => {
     expect(outerWaiting(s, [])).toEqual({ waiting: "decide", count: 1 });
   });
 
-  it.each(["approve", "decline", "return"])("任務上有 fac-outer-%s-1 的不算", (word) => {
-    expect(outerWaiting(parsed("decide", two), [`fac-outer-${word}-1`])).toEqual({ waiting: "decide", count: 1 });
+  it.each(["approve", "decline", "return"])("任務上有 fac-outer-%s-1-<版本> 的不算", (word) => {
+    expect(outerWaiting(parsed("decide", two), [`fac-outer-${word}-1-abcd1234`])).toEqual({ waiting: "decide", count: 1 });
+  });
+
+  it("舊版本或沒帶版本的標籤派工不認，照算", () => {
+    const labels = ["fac-outer-approve-1", "fac-outer-approve-2-00000000"];
+    expect(outerWaiting(parsed("decide", two), labels)).toEqual({ waiting: "decide", count: 2 });
   });
 
   it("正在重寫的那一個不算", () => {
@@ -218,7 +223,7 @@ describe("要不要決定", () => {
   });
 
   it("都送出了就不用", () => {
-    const labels = ["fac-outer-approve-1", "fac-outer-decline-2"];
+    const labels = ["fac-outer-approve-1-abcd1234", "fac-outer-decline-2-abcd1234"];
     expect(outerWaiting(parsed("decide", two), labels)).toEqual({ waiting: null, count: 0 });
   });
 
@@ -239,7 +244,7 @@ describe("要不要決定", () => {
   });
 
   it("畫面資料的 count 跟著任務上的標籤", () => {
-    expect(one("decide", two, [open(90, ["fac-outer-approve-1"])]).count).toBe(1);
+    expect(one("decide", two, [open(90, ["fac-outer-approve-1-abcd1234"])]).count).toBe(1);
   });
 });
 
@@ -247,18 +252,18 @@ describe("送出了、派工還沒處理：從標籤看得出來", () => {
   const two = { suggestions: [suggestion(), suggestion()] };
 
   it("決定的標籤變成那一個建議的 decision", () => {
-    const v = one("decide", two, [open(90, ["fac-outer-decline-1", "fac-outer-return-2"])]);
+    const v = one("decide", two, [open(90, ["fac-outer-decline-1-abcd1234", "fac-outer-return-2-abcd1234"])]);
     expect(v.suggestions.map((s) => s.decision)).toEqual(["declined", "returned"]);
   });
 
   it("兩個決定都貼上時，核准優先（跟派工一樣）", () => {
-    const v = one("decide", two, [open(90, ["fac-outer-decline-1", "fac-outer-approve-1"])]);
+    const v = one("decide", two, [open(90, ["fac-outer-decline-1-abcd1234", "fac-outer-approve-1-abcd1234"])]);
     expect(v.suggestions[0]!.decision).toBe("approved");
   });
 
   it("狀態檔已經有決定的照狀態檔", () => {
     const s = { suggestions: [suggestion({ decision: "declined" })] };
-    expect(one("decide", s, [open(90, ["fac-outer-approve-1"])]).suggestions[0]!.decision).toBe("declined");
+    expect(one("decide", s, [open(90, ["fac-outer-approve-1-abcd1234"])]).suggestions[0]!.decision).toBe("declined");
   });
 
   it("三個選擇的標籤變成 choice", () => {

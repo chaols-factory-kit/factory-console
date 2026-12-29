@@ -1,4 +1,5 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十五個（加了 addRerunLabel，rerun-all-stations 第 1 塊，取代 removeStatusLabel）。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共十七個（加了 createOuterTask 與 addOuterLabel，outer-loop-page 子任務 4）。表外的不送。
+// 十五個是加了 addRerunLabel（rerun-all-stations 第 1 塊，取代 removeStatusLabel）。
 // 十四個是加了 setTaskBody（triage-middle-states 第 2 塊，「開始」改內文）。stripParkedLine 只處理字串，不送事件。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
 // 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
@@ -7,6 +8,7 @@
 // 再加 commitEvidenceMarks（media-annotate 第 2 塊，證據標示圖放進 feedback/<任務編號> 分支）。
 // 沒有一個收陣列。簽名裡沒有 repo，repo 綁在 EventContext 裡。
 import type { EventResult } from "../../shared/model.ts";
+import { OUTER_ACTION_LABEL, OUTER_LABEL } from "../../shared/outer-loop.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
 import type { EventContext } from "./context.ts";
 import { locateSpecBranch } from "../source/spec-branch.ts";
@@ -146,6 +148,31 @@ export function stripParkedLine(body: string): string | null {
 export async function setTaskBody(ctx: EventContext, a: { issue: number; body: string }): Promise<EventResult> {
   try {
     await ctx.request("PATCH /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: a.issue, body: a.body });
+    return { ok: true };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// 14. 啟動外迴圈：開一筆帶 fac-outer 的任務，接下來由派工推。標題只帶日期，內文與標籤寫死。不建標籤。
+export async function createOuterTask(ctx: EventContext, a: { date: string }): Promise<EventResult> {
+  try {
+    const { data } = await ctx.request("POST /repos/{owner}/{repo}/issues", {
+      title: `外迴圈 ${a.date}`,
+      body: "控制台啟動外迴圈。",
+      labels: [OUTER_LABEL],
+    });
+    return urlOf(data, (d) => d.html_url);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// 15. 貼一個外迴圈的決定或選擇標籤。只收這兩種名稱。標籤由派工建，這裡不建。
+export async function addOuterLabel(ctx: EventContext, a: { issue: number; label: string }): Promise<EventResult> {
+  if (!OUTER_ACTION_LABEL.test(a.label)) return { ok: false, error: `不認得的標籤：${a.label}` };
+  try {
+    await ctx.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", { issue_number: a.issue, labels: [a.label] });
     return { ok: true };
   } catch (e) {
     return failure(e);
