@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：子任務",
+  "tasks": [9345, 9346],
+  "how": "seed 模式。電腦開 /?seed-tasks=9345,9346&seed-factory=preset#/task/9345，手機 390×844 開 /?seed-tasks=9345,9346&seed-factory=preset#/m/task/9345。#9345 沒有另外設，沿用主任務 #9346 的 PM",
+  "from": "specs/task-decide-mode/"
+}

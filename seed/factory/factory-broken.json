@@ -1,0 +1,5 @@
+{
+  "declaration_version": 1,
+  "dispatch": "故意寫錯：dispatch 要是物件。預覽用來看「設定讀不到」",
+  "deploy": { "wait_minutes": 15 }
+}

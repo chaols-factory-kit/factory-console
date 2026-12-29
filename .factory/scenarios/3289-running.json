@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：工人在跑",
+  "tasks": [9342],
+  "how": "seed 模式。電腦開 /?seed-tasks=9342&seed-factory=preset#/task/9342，手機 390×844 開 /?seed-tasks=9342&seed-factory=preset#/m/task/9342。#9342 自己設了 PM，實作站的工人正在跑",
+  "from": "specs/task-decide-mode/"
+}

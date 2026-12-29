@@ -1,8 +1,8 @@
 # 實作任務 — task-decide-mode
 
-- [ ] 1. 初始資料
+- [x] 1. 初始資料
   - _Depends: none_
-- [ ] 1.1 造出十四筆任務與它們要的資料
+- [x] 1.1 造出十四筆任務與它們要的資料
   - `seed/issues/` 新增 #9340 到 #9353，情況照 `design.md` 第 6 節「初始資料」那張表
   - #9352 停在看證據（`fac-evidence`）。#9353 停在審查（`fac-review-clean`），審查那一格同時帶 `stop` 與 `auto` 兩張標籤
   - `seed/pulls/`、`seed/specs/` 補上面幾筆要的 PR、證據與 `spec.json`
@@ -13,7 +13,7 @@
   - 可觀察完成狀態：用 seed 來源讀得到這十四筆。#9346 的子任務是 #9345、#9347、#9348、#9349。帶 `seed-factory=broken` 讀設定回「讀不到」。既有測試是綠的
   - _Requirements: 10.1, 10.2_
   - _Boundary: 初始資料_
-- [ ] 1.2 登記情境
+- [x] 1.2 登記情境
   - 在 `.factory/scenarios/` 登記情境：`design.md` 第 9 節那張表的十一個，一個一個檔案
   - 每一個寫 `name`、`how`、`tasks`、`from`。`how` 的網址帶 `seed-tasks`，要換工廠設定的帶 `seed-factory`
   - 可觀察完成狀態：情境的檢查測試是綠的。照 `how` 的網址打得開那一筆任務

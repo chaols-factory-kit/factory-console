@@ -1,0 +1,18 @@
+{
+  "number": 9349,
+  "title": "demo-decide 子任務 4：沿用主任務、正在等看證據",
+  "body": "合成資料。task-decide-mode：沒有另外設，沿用 #9346，停在看證據後合併。",
+  "state": "open",
+  "labels": ["fac-evidence", "fac-kind-feature", "fac-sev-normal"],
+  "created_at": "2026-12-04T10:43:00Z",
+  "relations": { "parent": 9346 },
+  "timeline": [
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T10:43:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T11:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T11:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-review-clean", "at": "2026-12-04T11:10:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T11:10:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T11:20:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-review-clean", "at": "2026-12-04T11:20:02Z", "actor": "seed-owner" }
+  ]
+}

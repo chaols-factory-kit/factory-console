@@ -1,0 +1,12 @@
+{
+  "number": 9347,
+  "title": "demo-decide 子任務 2：沿用主任務而且工人正在跑，標題故意寫得很長，用來看提醒裡的子任務清單在手機寬度下怎麼折行、標記會不會被擠掉",
+  "body": "合成資料。task-decide-mode：沒有另外設，沿用 #9346，實作站的工人正在跑。",
+  "state": "open",
+  "labels": ["fac-ready", "fac-kind-feature", "fac-sev-normal"],
+  "created_at": "2026-12-04T10:41:00Z",
+  "relations": { "parent": 9346 },
+  "timeline": [
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T10:41:00Z", "actor": "seed-owner" }
+  ]
+}
