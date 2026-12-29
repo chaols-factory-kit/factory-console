@@ -6,11 +6,17 @@ import { tokenTotal } from "../shared/run-text.ts";
 import { splitFeedback } from "../web/task/run/callCost.ts";
 import { createApp } from "./app.ts";
 import type { DockerRun } from "./docker/docker.ts";
+import { createLineContext } from "./main.ts";
+import { createConsoleApp } from "./scoped-app.ts";
+import { createSeedSource } from "./source/seed.ts";
 
 // drawer-run-position 子任務 2：#9796 內文的五個帶位置連結，要真的指得到（或真的指不到）。
-const SEED = resolve(import.meta.dirname, "..", "..", "seed");
+const ROOT = resolve(import.meta.dirname, "..", "..");
+const SEED = join(ROOT, "seed");
 const PORT = 4872;
 const TASK = 9796;
+// 預覽情境只挑這幾筆：9796 放連結，9703 是讀不到，9704 是還在跑。
+const SCOPE = [9703, 9704, 9796];
 
 const issue = () => JSON.parse(readFileSync(join(SEED, "issues", `${TASK}.json`), "utf8")) as { state: string; body: string };
 
@@ -95,17 +101,47 @@ describe("初始資料 #9796 的帶位置連結", () => {
 
   it("contract.json 登記了預覽情境，寫出那五個網址與另外兩個", () => {
     const contract = JSON.parse(readFileSync(join(SEED, "..", ".factory", "contract.json"), "utf8")) as {
-      preview: { scenarios: { name: string; how: string; from: string }[] };
+      preview: { scenarios: { name: string; how: string; from: string; tasks?: unknown }[] };
     };
     const scenario = contract.preview.scenarios.find((s) => s.name === "任務抽屜停在指定位置");
     expect(scenario?.from).toBe("specs/drawer-run-position/");
+    expect(scenario?.tasks).toEqual(SCOPE);
     const urls = [
       ...[...issue().body.matchAll(/\]\((#\/task\/9796\/at\/[^)]+)\)/g)].map((m) => m[1]!),
       "#/task/9704/at/20261204-115700-fac-implement/total",
       "#/task/9703/at/20261204-110000-fac-implement/total",
     ];
     expect(urls).toHaveLength(7);
-    for (const url of urls) expect(scenario?.how).toContain(url);
+    for (const url of urls) expect(scenario?.how).toContain(`/?seed-tasks=${SCOPE.join(",")}${url}`);
+  });
+
+  it("只挑情境那三筆：清單只有它們，五個連結的結果不變", async () => {
+    const app = createConsoleApp({
+      port: PORT,
+      repo: "a/b",
+      source: "seed",
+      seedDir: SEED,
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      docker: vi.fn<DockerRun>(),
+      reader: createSeedSource(SEED),
+      scopedReader: (only) => createSeedSource(SEED, { only }),
+      line: createLineContext({ source: "seed", local_path: ROOT }, ROOT),
+    });
+    const get = async (path: string) => {
+      const res = await app.request(`${path}?seed-tasks=${SCOPE.join(",")}`, { headers: { Host: `127.0.0.1:${PORT}` } });
+      expect(res.status, path).toBe(200);
+      return res.json() as Promise<unknown>;
+    };
+    const list = (await get("/api/tasks")) as { tasks: { number: number }[] };
+    expect(list.tasks.map((t) => t.number).sort((a, b) => a - b)).toEqual(SCOPE);
+
+    const status: string[] = [];
+    for (const { key } of links()) status.push(((await get(`/api/tasks/${TASK}/rounds/${key}`)) as RoundAtResult).status);
+    expect(status).toEqual(["ok", "ok", "ok", "gone", "ok"]);
+    const body = (await get(`/api/tasks/${TASK}/rounds/${links()[0]!.key}`)) as Extract<RoundAtResult, { status: "ok" }>;
+    expect(body.duration_ms!).toBeGreaterThanOrEqual(body.typical.duration_ms! * 2);
+    expect(tokenTotal(body.record.total!.tokens!)).toBeGreaterThanOrEqual(body.typical.tokens! * 2);
   });
 
   it("這一輪有定位畫面要錄的東西", async () => {

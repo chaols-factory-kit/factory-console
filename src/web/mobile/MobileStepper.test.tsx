@@ -283,6 +283,25 @@ describe("步驟列", () => {
     expect(wait?.textContent).toContain("等了 2 小時 35 分");
   });
 
+  it("驗證站讀輪清單：做完的一輪有「執行紀錄」那一列，不寫「還沒有東西可看」", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) =>
+        String(input).split("?")[0]!.endsWith("/runs")
+          ? new Response(JSON.stringify({ status: "ok", runs: [{ n: 1, station: "驗證", started_at: "2026-12-04T11:35:00.000Z", result: "success", log: "none", file: "a" }] }))
+          : new Response("{}", { status: 500 }),
+      ),
+    );
+    const t = onImplement(8, { place: { box: "驗證", state: "queued", since: "2026-12-04T13:00:00Z" } } as never);
+    t.line.current = "驗證";
+    const host = await render(<MobileTask {...asChild(t)} />);
+    await click(stepBtn(host, "verify"));
+    await act(async () => {});
+    const panel = contentBox(host).querySelector('[data-station-panel="verify"]')!;
+    expect(panel.textContent).toContain("執行紀錄");
+    expect(panel.querySelector('[data-part="station-empty"]')).toBeNull();
+  });
+
   it("正在跑的圓點帶 running 狀態，工人失敗的帶 failed；樣式有外框", async () => {
     const run = await render(<MobileTask {...asChild(onImplement(5))} />);
     expect(stepBtn(run, "implement").closest<HTMLElement>(".m-step")!.dataset.status).toBe("running");
