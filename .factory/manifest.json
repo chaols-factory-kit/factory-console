@@ -1,8 +1,8 @@
 {
   "scaffold": {
-    "version": "9057ee9",
-    "commit": "9057ee979db9d95dd4c758cfed52e02e7b5604d5",
-    "repo": "https://github.com/ChaoLiou/factory-scaffold.git"
+    "version": "513c494",
+    "commit": "513c4945a2e73c65c3999045626673f60de2e096",
+    "repo": "https://github.com/chaols-factory-kit/factory-scaffold.git"
   },
   "tier": "L3",
   "console": {
@@ -13,7 +13,7 @@
   "shared": {
     ".claude/skills/fac-implement/SKILL.md": {
       "mode": "file",
-      "sha256": "2d7013336e670ec51723d86ad6131b889e01a04a6b7e09d3d29f80f9eb10e9a7"
+      "sha256": "aa691d3640d81320d6fed32ec757d56f06c4feb0bf7a2ff36a10c1c75bdff38d"
     },
     ".claude/skills/fac-improve-implement/SKILL.md": {
       "mode": "file",
@@ -37,7 +37,7 @@
     },
     ".claude/skills/fac-intake/SKILL.md": {
       "mode": "file",
-      "sha256": "a6b14f9c191f4547eac5fedfa41bbf9f4017856adab0443441727cc498b49de4"
+      "sha256": "a0a1b16bca8889c51f9fc1c51a8a36ea5fea352f80c1854fc502b49d5b8f7a81"
     },
     ".claude/skills/fac-monitor/SKILL.md": {
       "mode": "file",
@@ -49,7 +49,7 @@
     },
     ".claude/skills/fac-outer/SKILL.md": {
       "mode": "file",
-      "sha256": "aa25ca53f2f8af2d26e45bd5c9531f6f523b479d848b8ff5748aac1e9feb2e1e"
+      "sha256": "dc15daf6b48ee21fb75cd1f5898a7ff71144311def5ce00346fa72055aba7974"
     },
     ".claude/skills/fac-review/SKILL.md": {
       "mode": "file",
@@ -81,7 +81,7 @@
     },
     ".factory/ci.py": {
       "mode": "file",
-      "sha256": "4bd2906ecace26f102bfc959774f8096a054a31c9bee1cdd8cf3f7c18a7b77c6"
+      "sha256": "4aa88cfad07f16c4fc328bbaed9d8cee48c61f43abce2477abc4e02f9367b874"
     },
     ".factory/deploy-wait.py": {
       "mode": "file",
@@ -89,11 +89,11 @@
     },
     ".factory/dispatch.py": {
       "mode": "file",
-      "sha256": "e80b7b31995f72f5634dab1d09e9ae4ad63518eaa4030c068be8fd384ef6a9e1"
+      "sha256": "bb47d47dfcd43c5125701146fdc79e2fdb127bbfdefcc38ce90d6f3dd004c180"
     },
     ".factory/gates.json": {
       "mode": "file",
-      "sha256": "4e267346cf127a8b622e4bf5b9856c1051ad1b0d31c916aaec021ebc5f85d33e"
+      "sha256": "95f7f2fbeaca733f4ec3e2dbec78a34df27d7bc52813ab43eff9c92760d12434"
     },
     ".factory/gh-events.py": {
       "mode": "file",
@@ -149,7 +149,7 @@
     },
     "CLAUDE.md": {
       "mode": "region",
-      "sha256": "a72f58cf298b5e357f33b6e315b7c168830af74288e76e6888900f74630a004d"
+      "sha256": "e52351baf923091fb02317811a452156d42eb98cc9c12ea45356413673138887"
     },
     "CONTEXT.md": {
       "mode": "region",

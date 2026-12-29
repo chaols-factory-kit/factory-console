@@ -230,6 +230,11 @@ export function factoryLogFile(config: { source: "github" | "seed"; local_path: 
     : join(config.local_path, "docs", "factory-log.md");
 }
 
+// 外迴圈狀態檔的目錄。seed 模式指到 seed/outer/；它底下一種狀態一個資料夾，本身沒有狀態檔。
+export function outerDir(config: { source: "github" | "seed"; local_path: string }, root: string): string {
+  return config.source === "seed" ? join(root, "seed", "outer") : join(config.local_path, ".factory", "outer");
+}
+
 // 用量頁讀的檔案與目錄。seed 模式只讀 seed/，不碰工廠的 .factory/。
 export function usageDirs(
   config: { source: "github" | "seed"; local_path: string },
@@ -255,6 +260,7 @@ export function usageDirs(
         }
       : {
           roundsFile: join(config.local_path, ".factory", "dispatch-rounds.jsonl"),
+          machinesFile: join(config.local_path, ".factory", "dispatch-machines.jsonl"),
           logFile: factoryLogFile(config, root),
           localPath: config.local_path,
           pageOpensLog: monitorLogPath(config.local_path),
@@ -438,6 +444,7 @@ async function main(): Promise<void> {
     usage: usageDirs(config, root),
     reports: reportsDirs(config, root),
     factoryLogFile: factoryLogFile(config, root),
+    outerDir: outerDir(config, root),
     seedDir: join(root, "seed"),
     // github 讀 local_path，seed 讀控制台自己的 repo 根目錄。
     glossaryDir: config.source === "seed" ? root : config.local_path,

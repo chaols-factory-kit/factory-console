@@ -11,6 +11,7 @@ import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
+import { registerOuterRoutes } from "./routes/outer.ts";
 import { registerPageOpenRoutes } from "./routes/page-open.ts";
 import { registerUsagePageOpensRoutes } from "./routes/usage-page-opens.ts";
 import { createCiCache } from "./history/cache.ts";
@@ -97,6 +98,8 @@ export interface AppOptions {
   reports?: ReportsDirs;
   // 工廠帳本的路徑。由 main.ts 注入（seed 模式指到 seed/）；沒給就是找不到。
   factoryLogFile?: string;
+  // 外迴圈狀態檔的目錄。由 main.ts 注入（seed 模式指到 seed/outer/）；沒給就是還沒跑過。
+  outerDir?: string;
   // 區網模式。由 main.ts 注入；沒給就是關。
   lan?: LanGuard;
   // 測試用：任何一次要打 GitHub 的動作都會先呼叫它。
@@ -338,6 +341,7 @@ export function createApp(opts: AppOptions): Hono {
             ...(opts.usage.roundsFile ? { roundsFile: opts.usage.roundsFile } : {}),
             ...(opts.usage.localPath ? { localPath: opts.usage.localPath } : {}),
             ...(opts.usage.timelineDir ? { timelineDir: opts.usage.timelineDir } : {}),
+            ...(opts.usage.machinesFile ? { machinesFile: opts.usage.machinesFile } : {}),
           },
         }
       : {}),
@@ -378,6 +382,8 @@ export function createApp(opts: AppOptions): Hono {
     repo: opts.repo,
     ...(opts.factoryLogFile ? { file: opts.factoryLogFile } : {}),
   });
+  // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單。
+  registerOuterRoutes(app, { reader: opts.reader, dir: opts.outerDir });
   // 預覽造動作結果。只在 seed 模式有作用，要在所有送出路由（含跑派工）之前。
   app.use("/api/*", seedActionGate(opts.source));
   registerActionRoutes(app, {

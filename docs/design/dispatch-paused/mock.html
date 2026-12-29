@@ -1,0 +1,1933 @@
+<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><title>派工暫停 — 畫面稿</title>
+<style>body{margin:0;font:15px/1.6 system-ui,"Noto Sans CJK TC",sans-serif;background:#eceef1;color:#1a1b1e}
+header{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #ced4da;padding:10px 20px;display:flex;gap:10px 20px;flex-wrap:wrap;align-items:center}
+.g{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.g span{font-size:13px;color:#5c636a}
+button{font:inherit;font-size:14px;padding:5px 12px;border:1px solid #adb5bd;border-radius:6px;background:#fff;cursor:pointer}button[aria-pressed=true]{background:#1a1b1e;color:#fff;border-color:#1a1b1e}
+main{display:flex;gap:24px;padding:20px;align-items:flex-start}.f{background:#fff;border:1px solid #ced4da;border-radius:10px;overflow:hidden;flex:none}
+#dw{width:1080px;height:675px}#d{width:1440px;height:900px;border:0;transform:scale(.75);transform-origin:0 0}
+#mw{width:312px;height:675px}#m{width:390px;height:844px;border:0;transform:scale(.8);transform-origin:0 0}</style>
+<header><div class="g" id="st"><span>情況</span></div><div class="g" id="pg"><span>頁面</span></div><div class="g" id="th"><span>顏色</span></div></header>
+<main><div class="f" id="dw"><iframe id="d" title="電腦"></iframe></div><div class="f" id="mw"><iframe id="m" title="手機"></iframe></div></main>
+<!-- 這次新加的樣式。只有這一段是設計，下面都是產品現有的畫面，當底圖用 -->
+<script type="text/plain" id="css-new">
+.halt{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--mantine-color-default-border);border-left:4px solid var(--mantine-color-gray-6);border-radius:8px;font-size:14px;overflow-wrap:anywhere}
+.halt[data-tone=act]{border-left-color:var(--mantine-color-orange-6)}
+.halt b{font-weight:700}.halt .since{color:var(--mantine-color-dimmed);font-size:13px}
+.halt .txt{flex:1 1 260px;min-width:0}
+.halt a,.haltnote a{text-decoration:underline}
+.m-shell .halt a,.m-shell .haltnote a{display:inline!important;min-height:0!important;padding:12px 4px!important;margin:0 -4px}
+.m-shell .halt b{flex:1}.m-shell .halt .txt{order:3;flex:1 0 100%}
+.haltnote{font-size:14px;line-height:1.7;margin:0;padding:2px 0 8px}
+</script>
+<script>
+addEventListener("DOMContentLoaded",()=>{
+const T=i=>document.getElementById(i).textContent.trim();
+const CSS=T('css-new')+T('css-base'),P=Object.fromEntries(['home','task','mhome','mtask'].map(n=>[n,T('p-'+n)]));
+const L=m=>`<a href="#${m?'/m':''}/task/3281">#3281</a>`;
+const ST={
+ code:{n:'換成新版',tone:'auto',since:'已 23 分鐘',txt:m=>`派工程式換了新版，等 ${L(m)} 做完就換過去。會自己恢復。`,rail:'派工暫停中',task:m=>`派工換成新版，要先等 ${L(m)} 做完。恢復後會接著排這一筆。`},
+ quota:{n:'撞到用量上限',tone:'auto',since:'已 6 分鐘',txt:()=>'撞到用量上限，正在冷卻。會自己恢復。',rail:'派工暫停中',task:()=>'撞到用量上限，正在冷卻。恢復後會接著排這一筆。'},
+ docker:{n:'Docker 連不到',tone:'act',since:'已 4 分鐘',txt:()=>'Docker 連不到，工人起不來。請打開 Docker Desktop，連上之後會自己恢復。',rail:'派工暫停中',task:()=>'Docker 連不到，工人起不來。請打開 Docker Desktop，恢復後會接著排這一筆。'},
+ unknown:{n:'派工沒有回報',tone:'act',title:'不知道派工的狀態',since:'最後一次紀錄 23:46',txt:()=>'派工超過 5 分鐘沒有回報，可能沒有在跑。請看一下主機。',rail:'待派工',task:()=>'派工超過 5 分鐘沒有回報，不知道什麼時候會排這一筆。'},
+ ok:{n:'正常'}};
+const s={st:'code',pg:'home',th:'light'};
+function paint(f,m){const s0=ST[s.st],k=(m?'m':'')+s.pg;f.onload=()=>{const D=f.contentDocument;
+ D.documentElement.setAttribute('data-mantine-color-scheme',s.th);
+ D.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()},true);
+ const old=D.querySelector('[class*="_bar_"][role=status]');
+ if(s.pg==='home'){if(s0.txt){const e=D.createElement('div');e.className='halt';e.setAttribute('role','status');e.dataset.tone=s0.tone;
+   e.innerHTML=`<b>${s0.title||'派工暫停中'}</b><span class="txt">${s0.txt(m)}</span><span class="since">${s0.since}</span>`;
+   old?old.replaceWith(e):D.querySelector(m?'.m-banners':'.home-page').prepend(e)}else old&&old.remove()}
+ else{old&&old.remove();if(s0.task){D.querySelector('.stepper-body').innerHTML=`<p class="haltnote">${s0.task(m)}</p>`;
+   D.querySelector('[data-step=review] .line-tab-why').textContent=s0.rail;
+   if(m)D.querySelector('.m-task-status').lastChild.textContent='審查，'+s0.rail}}
+ };f.srcdoc=P[k].replace('/*CSS*/',()=>CSS)}
+function draw(){paint(d,false);paint(m,true);document.querySelectorAll('button[data-k]').forEach(b=>b.setAttribute('aria-pressed',s[b.dataset.k]===b.dataset.v))}
+function add(k,o){for(const v in o){const b=document.createElement('button');b.textContent=o[v];b.dataset.k=k;b.dataset.v=v;b.onclick=()=>{s[k]=v;draw()};document.getElementById(k).append(b)}}
+add('st',Object.fromEntries(Object.entries(ST).map(([k,v])=>[k,v.n])));add('pg',{home:'首頁',task:'任務頁'});add('th',{light:'淺色',dark:'深色'});
+const d=document.getElementById('d'),m=document.getElementById('m');draw();
+});
+</script>
+<!-- 以下是底圖：產品現有的樣式與四頁的畫面，不是設計 -->
+<script type="text/plain" id="css-base">
+:root, :host { color-scheme: var(--mantine-color-scheme); }
+*, ::before, ::after { box-sizing: border-box; }
+input, button, textarea, select { font: inherit; }
+button, select { text-transform: none; }
+body, :host { font-family: var(--mantine-font-family); font-size: var(--mantine-font-size-md); line-height: var(--mantine-line-height); background-color: var(--mantine-color-body); color: var(--mantine-color-text); -webkit-font-smoothing: var(--mantine-webkit-font-smoothing); margin: 0px; }
+@media screen and (device-width <= 31.25em) {
+body, :host { text-size-adjust: 100%; }
+}
+:root, :host {      --mantine-scale: 1; --mantine-cursor-type: default; --mantine-webkit-font-smoothing: antialiased;  --mantine-color-white: #fff; --mantine-color-black: #000; --mantine-line-height: 1.55; --mantine-font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif, Apple Color Emoji, Segoe UI Emoji; --mantine-font-family-monospace: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace; --mantine-font-family-headings: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif, Apple Color Emoji, Segoe UI Emoji;  --mantine-heading-text-wrap: wrap; --mantine-radius-default: calc(.5rem * var(--mantine-scale)); --mantine-primary-color-filled: var(--mantine-color-blue-filled);          --mantine-spacing-xs: calc(.625rem * var(--mantine-scale));  --mantine-spacing-md: calc(1rem * var(--mantine-scale)); --mantine-spacing-lg: calc(1.25rem * var(--mantine-scale));  --mantine-font-size-xs: calc(.75rem * var(--mantine-scale)); --mantine-font-size-sm: calc(.875rem * var(--mantine-scale)); --mantine-font-size-md: calc(1rem * var(--mantine-scale));     --mantine-line-height-md: 1.55;         --mantine-radius-sm: calc(.25rem * var(--mantine-scale));   --mantine-radius-xl: calc(2rem * var(--mantine-scale)); --mantine-font-weight-regular: 400; --mantine-font-weight-medium: 600;            --mantine-color-dark-0: #c9c9c9; --mantine-color-dark-1: #b8b8b8; --mantine-color-dark-2: #828282; --mantine-color-dark-3: #696969; --mantine-color-dark-4: #424242; --mantine-color-dark-5: #3b3b3b; --mantine-color-dark-6: #2e2e2e; --mantine-color-dark-7: #242424; --mantine-color-dark-8: #1f1f1f;  --mantine-color-gray-0: #f8f9fa; --mantine-color-gray-1: #f1f3f5; --mantine-color-gray-2: #e9ecef; --mantine-color-gray-3: #dee2e6; --mantine-color-gray-4: #ced4da; --mantine-color-gray-5: #adb5bd; --mantine-color-gray-6: #868e96;        --mantine-color-red-4: #ff8787;  --mantine-color-red-6: #fa5252;                         --mantine-color-violet-1: #e5dbff; --mantine-color-violet-2: #d0bfff;    --mantine-color-violet-6: #7950f2; --mantine-color-violet-7: #7048e8; --mantine-color-violet-8: #6741d9;            --mantine-color-blue-0: #e7f5ff; --mantine-color-blue-1: #d0ebff; --mantine-color-blue-2: #a5d8ff; --mantine-color-blue-3: #74c0fc; --mantine-color-blue-4: #4dabf7;  --mantine-color-blue-6: #228be6;  --mantine-color-blue-8: #1971c2; --mantine-color-blue-9: #1864ab;                           --mantine-color-green-6: #40c057;  --mantine-color-green-8: #2f9e44;                             --mantine-color-orange-7: #f76707;         --mantine-h3-font-size: calc(1.375rem * var(--mantine-scale)); --mantine-h3-line-height: 1.4; --mantine-h3-font-weight: 700;          }
+:root[data-mantine-color-scheme="dark"], :host([data-mantine-color-scheme="dark"]) { --mantine-color-scheme: dark;   --mantine-color-text: var(--mantine-color-dark-0); --mantine-color-body: var(--mantine-color-dark-7);   --mantine-color-placeholder: var(--mantine-color-dark-3); --mantine-color-anchor: var(--mantine-color-blue-4); --mantine-color-default: var(--mantine-color-dark-6); --mantine-color-default-hover: var(--mantine-color-dark-5); --mantine-color-default-color: var(--mantine-color-white); --mantine-color-default-border: var(--mantine-color-dark-4); --mantine-color-dimmed: var(--mantine-color-dark-2); --mantine-color-disabled: var(--mantine-color-dark-6); --mantine-color-disabled-color: var(--mantine-color-dark-3);             --mantine-color-gray-light: #111315; --mantine-color-gray-light-hover: #171a1d;                             --mantine-color-violet-filled: var(--mantine-color-violet-8);  --mantine-color-violet-light: #301f62; --mantine-color-violet-light-hover: #432b89;             --mantine-color-blue-filled: var(--mantine-color-blue-8);   --mantine-color-blue-light-hover: #114678; --mantine-color-blue-light-color: var(--mantine-color-blue-0);                    --mantine-color-green-filled: var(--mantine-color-green-8);                               }
+:root[data-mantine-color-scheme="light"], :host([data-mantine-color-scheme="light"]) { --mantine-color-scheme: light;   --mantine-color-text: #000; --mantine-color-body: #fff;   --mantine-color-placeholder: var(--mantine-color-gray-5); --mantine-color-anchor: var(--mantine-color-blue-6); --mantine-color-default: var(--mantine-color-white); --mantine-color-default-hover: var(--mantine-color-gray-0); --mantine-color-default-color: var(--mantine-color-black); --mantine-color-default-border: var(--mantine-color-gray-4); --mantine-color-dimmed: var(--mantine-color-gray-6); --mantine-color-disabled: var(--mantine-color-gray-2); --mantine-color-disabled-color: var(--mantine-color-gray-5);             --mantine-color-gray-light: var(--mantine-color-gray-1); --mantine-color-gray-light-hover: var(--mantine-color-gray-2);                             --mantine-color-violet-filled: var(--mantine-color-violet-6);  --mantine-color-violet-light: var(--mantine-color-violet-1); --mantine-color-violet-light-hover: var(--mantine-color-violet-2);             --mantine-color-blue-filled: var(--mantine-color-blue-6);   --mantine-color-blue-light-hover: var(--mantine-color-blue-2); --mantine-color-blue-light-color: var(--mantine-color-blue-9);                    --mantine-color-green-filled: var(--mantine-color-green-6);                               }
+.mantine-focus-auto:focus-visible, .mantine-focus-always:focus { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: calc(.125rem * var(--mantine-scale)); }
+.mantine-active:active { transform: translateY(calc(.0625rem * var(--mantine-scale))); }
+.m_87cf2631 { cursor: var(--mantine-cursor-type); appearance: none; font-size: var(--mantine-font-size-md); text-align: start; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; background-color: rgba(0, 0, 0, 0); border: 0px; padding: 0px; text-decoration: none; }
+.m_8d3f4000 {  --ai-size-sm: calc(1.375rem * var(--mantine-scale)); --ai-size-md: calc(1.75rem * var(--mantine-scale));        --ai-size: var(--ai-size-md); --ai-color: var(--mantine-color-white); user-select: none; width: var(--ai-size); height: var(--ai-size); min-width: var(--ai-size); min-height: var(--ai-size); border-radius: var(--ai-radius,var(--mantine-radius-default)); background: var(--ai-bg,var(--mantine-primary-color-filled)); color: var(--ai-color,var(--mantine-color-white)); border: var(--ai-bd,calc(.0625rem * var(--mantine-scale)) solid transparent); cursor: var(--mantine-cursor-type); justify-content: center; align-items: center; line-height: 1; display: inline-flex; position: relative; overflow: hidden; }
+.m_8d3f4000:where(:disabled:not([data-loading]), [data-disabled]:not([data-loading])) { cursor: not-allowed; border: calc(.0625rem * var(--mantine-scale)) solid transparent; color: var(--mantine-color-disabled-color); background: var(--mantine-color-disabled); }
+.m_8d3f4000:where(:disabled:not([data-loading]), [data-disabled]:not([data-loading])):active { transform: none; }
+.m_8d3afb97 { justify-content: center; align-items: center; width: 100%; height: 100%; transition: transform 0.15s, opacity 0.1s; display: flex; }
+.m_4081bf90 { flex-direction: row; flex-wrap: var(--group-wrap,wrap); justify-content: var(--group-justify,flex-start); align-items: var(--group-align,center); gap: var(--group-gap,var(--mantine-spacing-md)); display: flex; }
+.m_6c018570 { margin-top: var(--input-margin-top,0rem); margin-bottom: var(--input-margin-bottom,0rem);  --input-height-sm: calc(2.25rem * var(--mantine-scale));         --input-height: var(--input-height-sm); --input-radius: var(--mantine-radius-default); --input-cursor: text; --input-line-height: calc(var(--input-height) - calc(.125rem * var(--mantine-scale))); --input-padding: calc(var(--input-height) / 3); --input-padding-inline-start: var(--input-padding); --input-padding-inline-end: var(--input-padding); --input-placeholder-color: var(--mantine-color-placeholder); --input-color: var(--mantine-color-text); --input-disabled-bg: var(--mantine-color-disabled); --input-disabled-color: var(--mantine-color-disabled-color);  --input-right-section-size: var(--input-right-section-width,calc(var(--input-height) - calc(.125rem * var(--mantine-scale)))); --input-size: var(--input-height); --section-y: calc(.0625rem * var(--mantine-scale));   --right-section-end: calc(.0625rem * var(--mantine-scale)); --right-section-border-radius: 0 var(--input-radius) var(--input-radius) 0; position: relative; }
+.m_6c018570[data-pointer] { --input-cursor: var(--mantine-cursor-type); }
+.m_6c018570[data-with-right-section] { --input-padding-inline-end: var(--input-right-section-size); }
+[data-mantine-color-scheme="light"] .m_6c018570[data-variant="default"] { --input-bd: var(--mantine-color-gray-4); --input-bg: var(--mantine-color-white); --input-bd-focus: var(--mantine-primary-color-filled); }
+[data-mantine-color-scheme="dark"] .m_6c018570[data-variant="default"] { --input-bd: var(--mantine-color-dark-4); --input-bg: var(--mantine-color-dark-6); --input-bd-focus: var(--mantine-primary-color-filled); }
+.m_8fb7ebe7 { -webkit-tap-highlight-color: transparent; appearance: none; resize: var(--input-resize,none); width: 100%; text-align: var(--input-text-align,start); color: var(--input-color); border: calc(.0625rem * var(--mantine-scale)) solid var(--input-bd); background-color: var(--input-bg); font-family: var(--input-font-family,var(--mantine-font-family)); height: var(--input-size); min-height: var(--input-height); line-height: var(--input-line-height); font-size: var(--_input-fz,var(--input-fz,var(--mantine-font-size-md))); border-radius: var(--input-radius); padding-inline-start: var(--input-padding-inline-start); padding-inline-end: var(--input-padding-inline-end); padding-top: var(--input-padding-y,0rem); padding-bottom: var(--input-padding-y,0rem); cursor: var(--input-cursor); overflow: var(--input-overflow); transition: border-color 0.1s; display: block; }
+.m_8fb7ebe7:focus, .m_8fb7ebe7:focus-within { --input-bd: var(--input-bd-focus); outline: none; }
+.m_8fb7ebe7::placeholder { color: var(--input-placeholder-color); opacity: 1; }
+.m_8fb7ebe7::-webkit-inner-spin-button { appearance: none; }
+.m_8fb7ebe7::-webkit-outer-spin-button { appearance: none; }
+.m_8fb7ebe7::-webkit-search-decoration { appearance: none; }
+.m_8fb7ebe7::-webkit-search-cancel-button { appearance: none; }
+.m_8fb7ebe7::-webkit-search-results-button { appearance: none; }
+.m_8fb7ebe7::-webkit-search-results-decoration { appearance: none; }
+.m_8fb7ebe7:disabled, .m_8fb7ebe7[data-disabled] { cursor: not-allowed; opacity: 0.6; background-color: var(--input-disabled-bg); color: var(--input-disabled-color); }
+.m_82577fc2 { pointer-events: var(--section-pointer-events); z-index: 1; inset-inline-start: var(--section-start); inset-inline-end: var(--section-end); bottom: var(--section-y); top: var(--section-y); width: var(--section-size); border-radius: var(--section-border-radius); color: var(--input-section-color,var(--mantine-color-dimmed)); justify-content: center; align-items: center; display: flex; position: absolute; }
+.m_82577fc2[data-position="right"] { --section-pointer-events: var(--input-right-section-pointer-events); --section-end: var(--right-section-end); --section-size: var(--input-right-section-size); --section-border-radius: var(--right-section-border-radius); }
+.m_46b77525 { line-height: var(--mantine-line-height); }
+.m_8fdc1311 { font-weight: var(--mantine-font-weight-medium); overflow-wrap: break-word; cursor: default; -webkit-tap-highlight-color: transparent; font-size: var(--input-label-size,var(--mantine-font-size-sm)); display: inline-block; }
+.m_b6d8b162 { -webkit-tap-highlight-color: transparent; font-size: var(--text-fz,var(--mantine-font-size-md)); line-height: var(--text-lh,var(--mantine-line-height-md)); font-weight: var(--mantine-font-weight-regular); text-wrap: var(--text-text-wrap,var(--mantine-text-wrap)); margin: 0px; padding: 0px; text-decoration: none; }
+.m_b6d8b162:where([data-truncate]) { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.m_2943220b {  --combobox-chevron-size-sm: calc(1.125rem * var(--mantine-scale));    --combobox-chevron-size: var(--combobox-chevron-size-sm); }
+.m_2943220b { width: var(--combobox-chevron-size); height: var(--combobox-chevron-size); color: var(--_combobox-chevron-color); }
+.m_595ab216[data-indeterminate]:not(:disabled), .m_595ab216:checked:not(:disabled) { background-color: var(--checkbox-bg); border-color: rgba(0, 0, 0, 0); }
+.m_595ab216[data-indeterminate]:not(:disabled) + .m_bf295423, .m_595ab216:checked:not(:disabled) + .m_bf295423 { color: var(--checkbox-icon-color); opacity: 1; transform: none; }
+.m_215c4542[data-indeterminate]:not(:disabled), .m_215c4542:checked:not(:disabled) { border-color: var(--checkbox-color); background-color: rgba(0, 0, 0, 0); }
+.m_215c4542[data-indeterminate]:not(:disabled) + .m_bf295423, .m_215c4542:checked:not(:disabled) + .m_bf295423 { color: var(--checkbox-icon-color); opacity: 1; transform: none; }
+.m_77c9d27d { --button-height-xs: calc(1.875rem * var(--mantine-scale)); --button-height-sm: calc(2.25rem * var(--mantine-scale));      --button-height-compact-md: calc(1.875rem * var(--mantine-scale));   --button-padding-x-xs: calc(.875rem * var(--mantine-scale)); --button-padding-x-sm: calc(1.125rem * var(--mantine-scale));      --button-padding-x-compact-md: calc(.625rem * var(--mantine-scale));   --button-height: var(--button-height-sm); --button-padding-x: var(--button-padding-x-sm); --button-color: var(--mantine-color-white); user-select: none; font-weight: var(--mantine-font-weight-medium); text-align: center; width: auto; cursor: var(--mantine-cursor-type); border-radius: var(--button-radius,var(--mantine-radius-default)); line-height: 1; font-size: var(--button-fz,var(--mantine-font-size-sm)); background: var(--button-bg,var(--mantine-primary-color-filled)); border: var(--button-bd,calc(.0625rem * var(--mantine-scale)) solid transparent); color: var(--button-color,var(--mantine-color-white)); height: var(--button-height,var(--button-height-sm)); padding-inline: var(--button-padding-x,var(--button-padding-x-sm)); vertical-align: middle; display: inline-block; position: relative; overflow: hidden; }
+.m_77c9d27d:where(:disabled:not([data-loading]), [data-disabled]:not([data-loading])) { cursor: not-allowed; border: calc(.0625rem * var(--mantine-scale)) solid transparent; color: var(--mantine-color-disabled-color); background: var(--mantine-color-disabled); transform: none; }
+.m_77c9d27d::before { content: ""; pointer-events: none; inset: calc(-.0625rem * var(--mantine-scale)); border-radius: var(--button-radius,var(--mantine-radius-default)); opacity: 0; filter: blur(12px); transition: transform 0.15s, opacity 0.1s; position: absolute; transform: translateY(-100%); }
+.m_80f1301b { align-items: center; justify-content: var(--button-justify,center); height: 100%; transition: transform 0.15s, opacity 0.1s; display: flex; overflow: visible; }
+.m_811560b9 { white-space: nowrap; opacity: 1; text-box: cap alphabetic; align-items: center; height: 100%; display: flex; overflow: hidden; }
+.m_b183c0a2 { font-family: var(--mantine-font-family-monospace); line-height: var(--mantine-line-height); padding: 2px calc(var(--mantine-spacing-xs) / 2); border-radius: var(--mantine-radius-sm); font-size: var(--mantine-font-size-xs); margin: 0px; overflow: auto; }
+.m_abbac491 { --list-fz: var(--mantine-font-size-md); --list-lh: var(--mantine-line-height-md); --list-marker-gap: var(--mantine-spacing-lg); font-size: var(--list-fz); line-height: var(--list-lh); margin: 0px; padding: 0px; padding-inline-start: var(--list-marker-gap); list-style-position: outside; }
+.m_abbac491[data-type="none"] { --list-marker-gap: 0; }
+.m_abb6bec2 { white-space: normal; line-height: var(--list-lh); }
+.m_abb6bec2:where(:not(:first-of-type)) { margin-top: var(--list-spacing,0); }
+.m_75cd9f71 { flex-direction: var(--li-direction,column); align-items: var(--li-align,flex-start); white-space: normal; display: inline-flex; }
+.m_7cda1cd6:where([data-disabled], :has(button:disabled)) { cursor: not-allowed; }
+:where([data-mantine-color-scheme="light"]) .m_44da308b:where([data-disabled], :has(button:disabled)) { background-color: var(--mantine-color-disabled); }
+:where([data-mantine-color-scheme="light"]) .m_e3a01f8:where([data-disabled], :has(button:disabled)) { background-color: var(--mantine-color-disabled); }
+.m_99d09bcd:checked:not(:disabled) { background-color: var(--radio-bg); border-color: rgba(0, 0, 0, 0); }
+.m_1bfe9d39:checked:not(:disabled) { border-color: var(--radio-color); background-color: rgba(0, 0, 0, 0); }
+.m_6d731127 { align-items: var(--stack-align,stretch); justify-content: var(--stack-justify,flex-start); gap: var(--stack-gap,var(--mantine-spacing-md)); flex-direction: column; display: flex; }
+.m_b23fa0ef { border-collapse: collapse; border-spacing: 0px; width: 100%; line-height: var(--mantine-line-height); font-size: var(--mantine-font-size-sm); table-layout: var(--table-layout,auto); caption-side: var(--table-caption-side,bottom); border-width: medium; border-style: none; border-color: currentcolor; border-image: none; }
+.m_4e7aa4f3 { text-align: start; }
+.m_4e7aa4fd { background-color: rgba(0, 0, 0, 0); border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; }
+.m_4e7aa4fd:where([data-with-row-border]) { border-bottom: calc(.0625rem * var(--mantine-scale)) solid var(--table-border-color); }
+.m_4e7aa4ef, .m_4e7aa4f3 { padding: var(--table-vertical-spacing) var(--table-horizontal-spacing,var(--mantine-spacing-xs)); }
+.m_b2404537 > :where(tr):where([data-with-row-border]:last-of-type) { border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; }
+.m_b242d975 { top: var(--table-sticky-header-offset,0); z-index: 3; }
+.m_8a5d1357 { font-weight: var(--title-fw); font-size: var(--title-fz); line-height: var(--title-lh); font-family: var(--mantine-font-family-headings); text-wrap: var(--title-text-wrap,var(--mantine-heading-text-wrap)); margin: 0px; }
+.mantine-Button-root:not(:disabled):not([data-disabled]):not([aria-disabled="true"]), .mantine-UnstyledButton-root:not(:disabled):not([data-disabled]):not([aria-disabled="true"]), .mantine-ActionIcon-root:not(:disabled):not([data-disabled]):not([aria-disabled="true"]) { cursor: pointer; }
+.shell { flex-direction: column; min-height: 100vh; display: flex; }
+.top-bar { background: var(--mantine-color-body); border-bottom: 1px solid var(--mantine-color-default-border); overflow-wrap: anywhere; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-width: 0px; min-height: 64px; padding: 0.25rem 1.25rem; display: flex; }
+.top-bar [data-top] { min-width: 0px; }
+.repo-chip { min-width: 0px; display: inline-block; position: relative; }
+.repo-chip-button { color: var(--mantine-color-text); font: inherit; cursor: pointer; background: 0px 0px; border: 0px; justify-content: center; align-items: center; padding: 0px; display: inline-flex; }
+.repo-chip-button:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+.product-avatar { flex: 0 0 auto; display: block; position: relative; }
+.product-avatar > i { white-space: nowrap; place-items: center; font-style: normal; font-weight: 600; line-height: 1; display: grid; position: absolute; }
+.product-avatar-ring { inset: 0px; }
+.product-avatar-gap { background: var(--mantine-color-body); }
+.product-avatar-s3 { border-radius: 50% 50% 0px; }
+.product-avatar-p2 { background-image: radial-gradient(var(--p) 1.5px, transparent 1.7px); background-size: 7px 7px; }
+.product-avatar-empty { background: var(--age-gray-bg); border-radius: 50%; }
+.top-bar .top-right { flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-left: auto; display: flex; }
+.top-bar .live-age { white-space: nowrap; color: var(--mantine-color-dimmed); align-items: center; gap: 4px; font-size: 12px; display: inline-flex; }
+.live-age-num { font-variant-numeric: tabular-nums; }
+@media (width >= 1100px) {
+.top-bar { grid-template-columns: 1fr auto 1fr; display: grid; }
+.top-bar .top-right { justify-self: end; }
+}
+.top-bar .wordmark { letter-spacing: -0.01em; margin: 0px; font-family: "Space Grotesk", ui-monospace, monospace; font-weight: 600; }
+.settings-menu { position: relative; }
+.settings-button { border: 1px solid var(--mantine-color-default-border); background: var(--mantine-color-body); color: var(--mantine-color-text); cursor: pointer; justify-content: center; align-items: center; padding: 0px; display: inline-flex; }
+.settings-button:hover { background: var(--mantine-color-default-hover); }
+.settings-button:focus-visible, .theme-switch-item:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+.bell { position: relative; }
+.bell-button { border: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-sm); background: var(--mantine-color-body); color: var(--mantine-color-text); cursor: pointer; justify-content: center; align-items: center; padding: 0px; display: inline-flex; position: relative; }
+.top-bar .round-btn { border-radius: 50%; width: 36px; height: 36px; }
+.bell-button:hover { background: var(--mantine-color-default-hover); }
+.bell-button:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+:root[data-mantine-color-scheme="dark"] .bell-list { --bell-fg: #e9ecef;  --bell-line: #3a3c42; --bell-chip: #34363c;        }
+.top-wrap, .action-menu { position: relative; }
+.action-button { border: 1px solid var(--mantine-color-default-border); background: var(--mantine-color-body); height: 36px; color: var(--mantine-color-text); cursor: pointer; border-radius: 18px; align-items: center; gap: 0.375rem; padding: 0px 0.875rem; font-size: 14px; font-weight: 600; display: inline-flex; }
+.action-button:hover, .action-menu-item:hover, .action-menu-item:focus-visible { background: var(--mantine-color-default-hover); }
+.action-button:focus-visible, .action-menu-item:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+.shell-main { flex: 1 1 0%; min-width: 0px; padding: 1rem; }
+.main-nav { overflow-wrap: anywhere; flex-wrap: wrap; gap: 0.5rem 1rem; display: flex; position: relative; }
+.nav-slide { width: var(--ind-w); height: var(--ind-h); transform: translate(var(--ind-x), var(--ind-y)); background: var(--nav-cur-bg); opacity: 0; pointer-events: none; transition: transform var(--nav-slide-ms) ease, width var(--nav-slide-ms) ease, height var(--nav-slide-ms) ease, opacity var(--nav-slide-ms) ease; border-radius: 999px; position: absolute; top: 0px; left: 0px; }
+.nav-slide[data-visible="true"] { opacity: 1; }
+.nav-slide[data-instant] { transition: opacity var(--nav-slide-ms) ease; }
+.main-nav[data-slide="on"] .main-nav-item.current, .main-nav[data-slide="on"] .main-nav-item.current:hover { background: 0px 0px; }
+.top-bar .main-nav { background: var(--nav-track); border-radius: 999px; gap: 0.125rem; padding: 0.25rem; }
+.main-nav-item { z-index: 1; color: var(--mantine-color-dimmed); border-bottom: 3px solid rgba(0, 0, 0, 0); border-radius: 999px; align-items: center; padding: 0.375rem 0.875rem; text-decoration: none; display: inline-flex; position: relative; }
+.main-nav-item:hover { background: var(--mantine-color-default-hover); }
+.main-nav-item.current { color: var(--nav-cur-fg); background: var(--nav-cur-bg); border-bottom-color: rgba(0, 0, 0, 0); font-weight: 700; }
+.breadcrumb { overflow-wrap: anywhere; flex-wrap: wrap; gap: 0.25rem 0.5rem; margin: 0px; padding: 0px; list-style: none; display: flex; }
+.breadcrumb li { min-width: 0px; }
+.breadcrumb li + li::before { content: "/"; margin-right: 0.5rem; }
+:root {  --line-current: #1971c2;      --age-gray-bg: #e5dbff;          --map-line: #868e96; --wait-accent: #7048e8;   --map-running-border: #74c0fc; --map-idle-border: #ced4da; --map-band-owner: #fffaf3; --sev-s3: #b80f2e; --sev-s2: #ff7a00; --sev-s1: #ffcf1a; --sev-sub: #59636e;  --sev-s3-on: #fff; --nav-cur-fg: #212529; --nav-cur-bg: #fff;  --nav-track: #f1f3f5;               --nav-slide-ms: .2s; --bell-fg: #1a1b1e; --bell-line: #e3e6ea; --bell-chip: #f1f3f5;                }
+:root[data-mantine-color-scheme="dark"] { --bell-fg: #e9ecef; --bell-line: #3a3c42; --bell-chip: #34363c;                --map-line: #909296; --wait-accent: #b197fc;   --map-running-border: #1971c2; --map-idle-border: #373a40; --map-band-owner: #25262b; --sev-s3: #f0324b; --sev-s2: #ffa033; --sev-s1: #ffe45c; --sev-sub: #a5adb5;  --sev-s3-on: #141517; --nav-cur-fg: #f1f3f5; --nav-cur-bg: var(--mantine-color-dark-6);  --nav-track: var(--mantine-color-dark-8);                         --line-current: #4dabf7;      --age-gray-bg: #34294f; }
+:root[data-mantine-color-scheme="dark"] .station.visited, :root[data-mantine-color-scheme="dark"] .stop.visited, :root[data-mantine-color-scheme="dark"] .station.current, :root[data-mantine-color-scheme="dark"] .stop.current, :root[data-mantine-color-scheme="dark"] .station.anomaly { color: rgb(16, 17, 19); }
+:root[data-mantine-color-scheme="dark"] .station.unvisited, :root[data-mantine-color-scheme="dark"] .stop.unvisited { color: rgb(166, 167, 171); }
+.heading-title { margin: 0px; }
+.heading-row { align-items: center; gap: 6px; display: flex; }
+.crumb { align-items: center; gap: 8px; min-width: 0px; display: flex; }
+.crumb-text { white-space: nowrap; align-items: center; min-width: 0px; font-size: 18px; font-weight: 500; line-height: 1.4; display: flex; }
+.crumb-parent { min-width: 6em; color: var(--mantine-color-dimmed); cursor: pointer; flex: 0 1000 auto; align-items: center; text-decoration: none; display: flex; overflow: hidden; }
+.crumb-parent-title, .crumb-self-title { text-overflow: ellipsis; overflow: hidden; }
+.crumb-parent:hover .crumb-parent-title { color: inherit; text-decoration: underline; }
+.crumb-sep { color: var(--mantine-color-gray-5); flex: 0 0 auto; padding: 0px 0.4em; }
+.crumb-self { flex: 0 1 auto; align-items: center; min-width: 0px; display: flex; }
+.crumb-num { border-radius: 4px; flex: 0 0 auto; justify-content: center; align-items: center; margin-right: 6px; padding: 3px 6px; font: 500 12px / 1 ui-monospace, Menlo, Consolas, monospace; display: inline-flex; transform: translateY(1px); }
+.crumb-num-parent { background: var(--mantine-color-gray-light); color: var(--mantine-color-dimmed); }
+.crumb-num-self { background: var(--mantine-color-violet-light); color: var(--mantine-color-violet-filled); }
+.crumb-gh { cursor: pointer; border-radius: 4px; flex: 0 0 auto; font-size: 13px; display: inline-flex; }
+.crumb-gh:hover { background: var(--mantine-color-default-hover); }
+.help-button { min-width: 28px; min-height: 28px; color: inherit; cursor: pointer; opacity: 0.75; background: 0px 0px; border: 0px; justify-content: center; align-items: center; padding: 0px; display: inline-flex; }
+.help-button:hover, .help-button:focus-visible { opacity: 1; }
+.heading-sub { opacity: 0.75; margin: 0px; font-size: 0.9em; }
+.state-icon { align-items: center; gap: 6px; display: inline-flex; }
+.state-glyph { color: rgb(255, 255, 255); border-radius: 50%; justify-content: center; align-items: center; width: 22px; height: 22px; font-size: 12px; display: inline-flex; }
+.state-glyph svg { width: 70%; height: 70%; }
+.state-icon.running .state-glyph { background: var(--line-current); }
+.state-icon.waiting .state-glyph { background: rgb(112, 72, 232); }
+.state-icon.queued .state-glyph, .state-icon.holding .state-glyph { background: rgb(134, 142, 150); }
+.state-icon.unlinked .state-glyph { background: rgb(11, 114, 133); }
+:root[data-mantine-color-scheme="dark"] .state-icon.unlinked .state-glyph { background: rgb(102, 217, 232); }
+:root[data-mantine-color-scheme="dark"] .state-icon .state-glyph { color: rgb(16, 17, 19); }
+:root[data-mantine-color-scheme="dark"] .state-icon.waiting .state-glyph { background: rgb(177, 151, 252); }
+:root[data-mantine-color-scheme="dark"] .state-icon.queued .state-glyph, :root[data-mantine-color-scheme="dark"] .state-icon.holding .state-glyph { background: rgb(173, 181, 189); }
+.decide-header { overflow-wrap: anywhere; min-width: 0px; margin-bottom: 16px; }
+:root[data-mantine-color-scheme="dark"] .walked-box.again { color: rgb(241, 243, 245); background: rgb(0, 0, 0); }
+.map-stats-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); align-items: stretch; gap: 16px; display: grid; }
+.map-stats { container-type: inline-size; }
+.status-card { --card-wait: var(--wait-accent); --card-red: var(--mantine-color-red-6); --card-link: var(--mantine-color-blue-6); min-width: 0px; color: var(--mantine-color-text); background: var(--mantine-color-body); border: 1px solid var(--mantine-color-default-border); border-radius: 12px; flex-direction: column; gap: 8px; padding: 12px 14px 8px; display: flex; position: relative; overflow: hidden; container-type: inline-size; }
+:root[data-mantine-color-scheme="dark"] .status-card { --card-wait: var(--wait-accent); --card-red: var(--mantine-color-red-4); --card-link: var(--mantine-color-blue-3); }
+.status-card.is-waiting { border-bottom: 4px solid var(--card-wait); box-shadow: 0 6px 14px color-mix(in srgb, var(--card-wait) 30%, transparent); }
+.status-card.is-major { background: linear-gradient(var(--mantine-color-body), var(--mantine-color-body)) padding-box, linear-gradient(90deg, var(--sev-s3), var(--sev-s2)) border-box; border-bottom: 4px solid rgba(0, 0, 0, 0); }
+.status-card.is-zero { opacity: 0.7; }
+.status-top { justify-content: space-between; align-items: flex-start; gap: 8px; min-width: 0px; display: flex; }
+.status-head { flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0px; display: flex; }
+.status-icon { width: 36px; height: 36px; color: var(--mantine-color-dimmed); background: var(--mantine-color-default-hover); border-radius: 10px; flex: 0 0 auto; place-items: center; display: grid; }
+.status-card.is-waiting .status-icon { color: var(--card-wait); }
+.status-card.is-major .status-icon { color: var(--sev-s3); position: relative; }
+.status-card.is-major .status-icon > svg { opacity: 0; }
+.status-card.is-major .status-icon::before { content: ""; background: linear-gradient(135deg, var(--sev-s3), var(--sev-s2)); pointer-events: none; position: absolute; inset: 10px; mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDEuNjdjLjk1NSAwIDEuODQ1IC40NjcgMi4zOSAxLjI0N2wuMTA1IC4xNmw4LjExNCAxMy41NDhhMi45MTQgMi45MTQgMCAwIDEgLTIuMzA3IDQuMzYzbC0uMTk1IC4wMDhoLTE2LjIyNWEyLjkxNCAyLjkxNCAwIDAgMSAtMi41ODIgLTQuMmwuMDk5IC0uMTg1bDguMTEgLTEzLjUzOGEyLjkxNCAyLjkxNCAwIDAgMSAyLjQ5MSAtMS40MDN6bS4wMSAxMy4zM2wtLjEyNyAuMDA3YTEgMSAwIDAgMCAwIDEuOTg2bC4xMTcgLjAwN2wuMTI3IC0uMDA3YTEgMSAwIDAgMCAwIC0xLjk4NmwtLjExNyAtLjAwN3ptLS4wMSAtN2ExIDEgMCAwIDAgLS45OTMgLjg4M2wtLjAwNyAuMTE3djRsLjAwNyAuMTE3YTEgMSAwIDAgMCAxLjk4NiAwbC4wMDcgLS4xMTd2LTRsLS4wMDcgLS4xMTdhMSAxIDAgMCAwIC0uOTkzIC0uODgzeiIvPjwvc3ZnPgo=") 50% center / 100% 100% no-repeat; }
+.status-divider { border-right: 0px; border-bottom: 0px; border-left: 0px; border-image: none; border-top: 1px solid var(--mantine-color-default-border); margin: 0px; }
+.num-tabular { font-variant-numeric: tabular-nums; }
+.status-lower { align-items: center; gap: 6px; min-width: 0px; height: 56px; display: flex; position: relative; overflow: hidden; }
+.status-rows { flex-direction: column; flex: 1 1 0%; align-self: stretch; min-width: 0px; display: flex; }
+.status-item { min-width: 0px; height: 28px; color: inherit; border-radius: 6px; flex: 1 1 0%; align-items: center; gap: 8px; font-size: 13px; text-decoration: none; display: flex; }
+.status-item:focus-visible, .status-pos:focus-visible { outline: 2px solid var(--card-link); outline-offset: 1px; }
+.status-item.is-enter { animation: 0.35s ease-out 0s 1 normal none running status-slide-up; }
+.status-pill { white-space: nowrap; background: var(--mantine-color-default-hover); border-radius: 999px; flex: 0 0 auto; padding: 1px 8px; font-size: 12px; }
+.status-pill.is-alert { color: var(--card-red); font-weight: 700; }
+.line-tablist { flex-wrap: wrap; }
+.line-tab { align-items: center; gap: 4px; display: inline-flex; }
+.line-tab-selected { text-underline-offset: 4px; text-decoration: underline; }
+.line-tab[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+.line-tab-count, .line-tab-redo, .line-tab-state, .line-tab-why { font-size: 11px; font-weight: 400; }
+.follow { border-top: 1px solid var(--mantine-color-default-border); margin-top: 10px; padding-top: 10px; }
+.follow-btn { width: 100%; font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; cursor: pointer; text-align: left; color: var(--mantine-color-dimmed); background: 0px 0px; border: 1px solid rgba(0, 0, 0, 0); border-radius: 6px; align-items: center; gap: 8px; padding: 6px 10px; font-size: 13px; display: flex; }
+.follow-ic { text-align: center; flex: 0 0 auto; width: 14px; }
+.follow-btn[data-f="on"] { cursor: default; }
+.follow-pulse { background: var(--mantine-color-blue-6); border-radius: 50%; width: 8px; height: 8px; animation: 1.6s ease-in-out 0s infinite normal none running follow-pulse; display: inline-block; }
+.three-col-body { grid-template-columns: 220px minmax(0px, 1fr) 300px; align-items: start; gap: 16px; display: grid; }
+.three-col-left, .three-col-right { background: var(--mantine-color-default-hover); border: 1px solid var(--mantine-color-default-border); border-radius: 6px; padding: 8px; }
+.three-col-left { max-height: 100vh; position: sticky; top: 0px; overflow-y: auto; }
+.info-title { color: var(--mantine-color-dimmed); margin: 0px 0px 6px; font-size: 12px; font-weight: 600; }
+.info-rail { overflow-wrap: anywhere; min-width: 0px; }
+.info-muted { color: var(--mantine-color-dimmed); font-size: 13px; }
+.info-rail > section + section { border-top: 1px solid var(--mantine-color-default-border); margin-top: 12px; padding-top: 12px; }
+.info-facts { gap: 8px; margin: 0px; display: grid; }
+.info-facts .info-row { grid-template-columns: 4.2em minmax(0px, 1fr); align-items: center; gap: 4px 8px; display: grid; position: relative; }
+.info-facts dt { color: var(--mantine-color-dimmed); white-space: nowrap; font-size: 13px; }
+.info-facts dd { flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0px; margin: 0px; display: flex; }
+.info-facts .chip { white-space: nowrap; align-items: center; margin: 0px; display: inline-flex; }
+.info-sha { white-space: nowrap; color: var(--mantine-color-dimmed); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tag-trigger { color: inherit; font: inherit; cursor: pointer; background: 0px 0px; border: 1px solid rgba(0, 0, 0, 0); border-radius: 8px; align-items: center; gap: 2px; margin: 0px; padding: 1px 3px; display: inline-flex; }
+.tag-trigger:hover, .tag-trigger:focus-visible, .tag-trigger[aria-expanded="true"] { border-color: var(--mantine-color-default-border); }
+.tag-trigger svg { color: var(--mantine-color-dimmed); flex: 0 0 auto; }
+.three-col-mid { background: var(--mantine-color-body); border: 1px solid var(--mantine-color-default-border); --mid-pad: 12px;  min-width: 0px; padding: var(--mid-pad); border-radius: 6px; }
+.three-col { container-type: inline-size; }
+.info-toggle { display: none; }
+@container (width <= 900px) {
+.three-col-body { grid-template-columns: 220px minmax(0px, 1fr); }
+.info-toggle { z-index: 20; display: inline-flex; position: fixed; top: 8px; right: 8px; }
+.three-col-right[data-block="info-rail"] { display: none; }
+}
+.step-rail { flex-direction: column; align-items: stretch; display: flex; }
+.step-tab { white-space: normal; text-align: left; overflow-wrap: anywhere; border: 0px; border-radius: 6px; align-items: flex-start; gap: 10px; min-width: 0px; padding: 0px 6px 14px 0px; display: flex; position: relative; }
+.step-dot { z-index: 1; box-sizing: border-box; border: 2px solid var(--mantine-color-gray-5); background: var(--mantine-color-body); border-radius: 50%; flex: 0 0 auto; place-items: center; width: 22px; height: 22px; margin-left: 2px; display: grid; position: relative; }
+.step-dot .line-tab-mark { justify-content: center; align-items: center; line-height: 0; display: flex; }
+.step-text { flex-direction: column; flex: 1 1 auto; min-width: 0px; display: flex; }
+.step-tab .line-tab-why { color: var(--mantine-color-dimmed); }
+.step-tab[data-status="walked"] .step-dot { background: var(--mantine-color-green-filled); border-color: var(--mantine-color-green-filled); color: rgb(255, 255, 255); }
+.step-tab[data-status="queued"] .step-dot { border-style: dashed; }
+.step-tab[data-status="skipped"][aria-disabled="true"] .step-dot, .step-tab[data-status="ahead"] .step-dot { background: var(--mantine-color-gray-light); color: var(--mantine-color-dimmed); }
+.step-tab[data-status="skipped"][aria-disabled="true"] .line-tab-label, .step-tab[data-status="ahead"] .line-tab-label { color: var(--mantine-color-dimmed); }
+.step-tab.line-tab-selected { background: var(--mantine-color-violet-light); text-decoration: none; }
+.step-tab.line-tab-selected .line-tab-label { font-weight: 700; }
+.step-tab:not([aria-disabled="true"]) { cursor: pointer; }
+.step-tab:not([aria-disabled="true"]):hover { background: var(--mantine-color-gray-light-hover); }
+.step-tab.line-tab-selected:not([aria-disabled="true"]):hover { background: var(--mantine-color-violet-light-hover); }
+.step-tab:focus-visible { outline: 2px solid var(--mantine-color-violet-filled); outline-offset: 2px; }
+.line-tab.step-tab { align-items: center; margin-bottom: 6px; padding: 8px 10px; }
+.line-tab.step-tab::before, .line-tab.step-tab::after { content: ""; background: var(--mantine-color-gray-5); width: 2px; position: absolute; left: 22px; }
+.line-tab.step-tab::before { top: -6px; bottom: calc(50% + 11px); }
+.line-tab.step-tab::after { top: calc(50% + 11px); bottom: -6px; }
+.line-tab.step-tab[data-first="true"]::before, .line-tab.step-tab[data-last="true"]::after { display: none; }
+.line-tab.step-tab[data-link="done"]::before, .line-tab.step-tab[data-out="done"]::after { background: var(--mantine-color-green-filled); }
+.line-tab.step-tab .line-tab-label { align-items: center; gap: 6px; display: flex; }
+.handling-tabpanel { min-width: 0px; }
+.station-panel-body { gap: 12px; display: grid; }
+.status-handling, .status-extra { color: var(--mantine-color-dimmed); font-size: 12px; }
+.status-no { font-variant-numeric: tabular-nums; flex: 0 0 auto; min-width: 5ch; }
+.status-title { flex: 1 1 0%; min-width: 0px; }
+.status-pos { font-variant-numeric: tabular-nums; color: var(--mantine-color-dimmed); background: 0px 0px; border: 0px; flex: 0 0 auto; padding: 2px 4px; font-size: 12px; }
+@container (width <= 279px) {
+.status-lower { height: 104px; }
+.status-item { flex-wrap: wrap; align-content: center; row-gap: 2px; height: 52px; }
+.status-title { flex: 0 0 100%; }
+.status-pos { display: none; }
+}
+@container (width <= 319px) {
+.map-stats-row { grid-template-columns: 1fr; gap: 10px; }
+.status-card { gap: 6px; padding: 8px 12px 6px; }
+}
+.standing-grid { grid-template-columns: minmax(0px, 1fr) 340px; align-items: stretch; gap: 16px; display: grid; }
+.waiting-col { border: 1px solid var(--map-idle-border); border-radius: 10px; min-width: 0px; position: relative; }
+.waiting-empty { margin: 0px; }
+.waiting-scroll { flex-direction: column; gap: 8px; padding: 8px; display: flex; position: absolute; inset: 0px; overflow-y: auto; }
+@media (width <= 1099px) {
+.standing-grid { grid-template-columns: minmax(0px, 1fr); }
+.waiting-col { flex-direction: column; order: -1; max-height: 50vh; display: flex; }
+.waiting-scroll { min-height: 0px; position: static; overflow-y: auto; }
+}
+@media (width >= 1100px) {
+.shell-main.is-home { flex-direction: column; display: flex; }
+.home-page { flex: 1 1 0%; }
+.standing-grid { flex: 1 0 auto; }
+.pipeline-map { flex-direction: column; display: flex; }
+.map-frame { flex-direction: column; flex: 1 1 0%; display: flex; }
+.map-foot { margin-top: auto; }
+.waiting-scroll { position: static; overflow: visible; }
+}
+.map-frame { border: 1px solid var(--map-idle-border); border-radius: 10px; min-width: 0px; overflow: hidden; }
+.map-band { border-bottom: 1px solid var(--map-idle-border); padding: 14px 16px; }
+.map-band.top, .map-band.bottom { background: var(--map-band-owner); }
+.band-head { flex-wrap: nowrap; align-items: baseline; gap: 8px; margin-bottom: 8px; display: flex; }
+.band-name { margin: 0px; font-size: 15px; font-weight: 700; }
+.band-sub { opacity: 0.75; white-space: nowrap; font-size: 12px; }
+.map-grid { flex-wrap: wrap; gap: 8px; display: flex; }
+.map-foot { flex-wrap: wrap; gap: 16px; padding: 10px 16px; font-size: 12px; display: flex; }
+.map-done { margin-left: auto; }
+.map-legend { flex-wrap: wrap; align-items: center; gap: 8px 20px; display: flex; }
+.legend-group { flex-wrap: wrap; align-items: center; gap: 4px 12px; display: inline-flex; }
+.legend-item { align-items: center; gap: 4px; display: inline-flex; }
+.legend-bar { border-radius: 2px; width: 4px; height: 14px; display: inline-block; }
+.map-box { flex: var(--w) 1 0; min-width: 150px; max-width: calc(var(--need) * 220px + (var(--need) - 1) * 5px + 18px); box-sizing: border-box; border: 1px solid var(--map-idle-border); background: var(--mantine-color-body); border-radius: 10px; flex-direction: column; gap: 5px; min-height: 120px; padding: 8px; display: flex; overflow: hidden; }
+.map-box[data-empty] { flex: 0 0 auto; align-items: center; width: 40px; min-width: 0px; padding: 8px 4px; }
+.map-box[data-empty] .box-head { flex-flow: column; justify-content: center; }
+.map-box[data-empty] .box-name { writing-mode: vertical-rl; }
+@media (width >= 520px) {
+.map-box[data-empty] { min-width: 40px; max-width: calc((100% - 48px) / 7 * var(--span,1) + (var(--span,1) - 1) * 8px); flex: 0.001 1 40px; container-type: inline-size; }
+}
+@container (width >= 88px) {
+.map-box[data-empty] .box-head { flex-direction: row; }
+.map-box[data-empty] .box-name { writing-mode: horizontal-tb; white-space: nowrap; }
+}
+.map-box[data-resting] .box-head { flex-flow: row; }
+.map-grid[data-band-empty] { grid-template-columns: repeat(7, minmax(0px, 1fr)); gap: 8px; display: grid; }
+.map-box[data-resting] { grid-column: var(--col) / span var(--span); width: auto; min-width: 0px; }
+@media (width <= 519px) {
+.map-grid[data-band-empty] { grid-template-columns: repeat(2, minmax(0px, 1fr)); }
+.map-grid[data-band-empty] .map-box[data-resting] { overflow-wrap: anywhere; grid-column: auto; }
+}
+.box-top { align-items: flex-start; gap: 4px; display: flex; }
+.box-top .box-head { flex: 1 1 auto; min-width: 0px; }
+.map-box.anomaly { border: 3px dashed var(--sev-anomaly,#c92a2a); }
+.map-box.owner.idle { border-style: dashed; }
+.map-box.has-running { border-color: var(--map-running-border); }
+.box-head { min-height: 30px; color: inherit; font: inherit; cursor: pointer; text-align: left; background: 0px 0px; border: 0px; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0px; display: flex; }
+.box-name { overflow-wrap: anywhere; min-width: 0px; font-size: 14px; font-weight: 700; }
+.box-count { overflow-wrap: anywhere; min-width: 0px; margin-left: auto; font-size: 12px; }
+.more { border: 1px dashed var(--map-line); min-height: 28px; color: inherit; font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; cursor: pointer; background: 0px 0px; border-radius: 6px; font-size: 12px; }
+.box-note svg, .map-done svg { vertical-align: -2px; margin-inline: 3px; }
+.box-cards { grid-template-columns: repeat(var(--cols), minmax(0, 220px)); justify-content: start; gap: 5px; display: grid; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.map-card { border:1px solid var(--map-idle-border);border-left:4px solid var(--sev-sub);background:var(--mantine-color-body);min-width:0;color:inherit;border-radius:6px;flex-direction:column;gap:2px;padding:4px 6px;font-size:12px;text-decoration:none;display:flex;container-type:inline-size }
+.map-card.bar-major { border-left-color: var(--sev-s3); }
+.map-card.bar-notice { border-left-color: var(--sev-s1); }
+.map-card.bar-normal { border-left-color: var(--sev-sub); }
+.map-card.bar-unrated { border-left-style: dashed; border-left-color: var(--sev-sub); }
+.mc-head { align-items: center; gap: 4px; min-width: 0px; display: flex; }
+.mc-head .state-glyph { width: 16px; height: 16px; }
+.mc-no { flex: 0 0 auto; font-weight: 700; }
+.of-parent { letter-spacing: -0.02em; white-space: nowrap; min-width: 0px; color: var(--mantine-color-dimmed); flex: 0 1 auto; font-size: 11px; font-weight: 300; text-decoration: none; overflow: hidden; }
+@container (width <= 89px) {
+.map-card .of-parent { display: none; }
+}
+.map-card.holding { border-style: dashed dashed dashed solid; position: relative; }
+.mc-main { min-width: 0px; color: inherit; flex-direction: column; gap: 2px; text-decoration: none; display: flex; }
+@media (hover: hover) {
+.mc-main::after { content: ""; border-radius: 6px; position: absolute; inset: -1px -1px -1px -4px; }
+}
+.mc-main > * { z-index: 1; position: relative; }
+.map-card.has-fam { position: relative; }
+.map-card.has-fam .mc-head { padding-right: 20px; }
+.fam-btn { color-scheme: unset; forced-color-adjust: unset; math-depth: unset; position-anchor: unset; text-size-adjust: unset; accent-color: unset; appearance: unset; font: unset; font-palette: unset; font-synthesis: unset; position-area: unset; text-orientation: unset; text-rendering: unset; text-spacing-trim: unset; -webkit-font-smoothing: unset; -webkit-locale: unset; -webkit-text-orientation: unset; -webkit-writing-mode: unset; writing-mode: unset; zoom: unset; align-content: unset; place-self: unset; alignment-baseline: unset; anchor-name: unset; anchor-scope: unset; animation-composition: unset; animation: unset; animation-trigger: unset; app-region: unset; aspect-ratio: unset; backdrop-filter: unset; backface-visibility: unset; background: unset; background-blend-mode: unset; baseline-shift: unset; baseline-source: unset; block-size: unset; border-block: unset; border: unset; border-radius: unset; border-collapse: unset; border-end-end-radius: unset; border-end-start-radius: unset; border-inline: unset; border-shape: unset; border-start-end-radius: unset; border-start-start-radius: unset; bottom: unset; box-decoration-break: unset; box-shadow: unset; box-sizing: unset; break-after: unset; break-before: unset; break-inside: unset; buffered-rendering: unset; caption-side: unset; caret-animation: unset; caret-color: unset; caret-shape: unset; clear: unset; clip: unset; clip-path: unset; clip-rule: unset; color-interpolation: unset; color-interpolation-filters: unset; color-rendering: unset; columns: unset; column-fill: unset; gap: unset; rule-break: unset; rule: unset; rule-inset: unset; rule-visibility-items: unset; column-span: unset; contain: unset; contain-intrinsic-block-size: unset; contain-intrinsic-size: unset; contain-intrinsic-inline-size: unset; container: unset; content: unset; content-visibility: unset; corner-shape: unset; corner-block-end-shape: unset; corner-block-start-shape: unset; counter-increment: unset; counter-reset: unset; counter-set: unset; cx: unset; cy: unset; d: unset; dominant-baseline: unset; dynamic-range-limit: unset; empty-cells: unset; field-sizing: unset; fill: unset; fill-opacity: unset; fill-rule: unset; filter: unset; flex: unset; flex-flow: unset; flex-line-count: unset; float: unset; flood-color: unset; flood-opacity: unset; frame-sizing: unset; grid: unset; grid-area: unset; hyphenate-character: unset; hyphenate-limit-chars: unset; hyphens: unset; image-orientation: unset; image-rendering: unset; initial-letter: unset; inline-size: unset; inset-block: unset; inset-inline: unset; interactivity: unset; interest-delay: unset; interpolate-size: unset; isolation: unset; justify-items: unset; left: unset; letter-spacing: unset; lighting-color: unset; line-break: unset; list-style: unset; margin-block: unset; margin: unset; margin-inline: unset; margin-trim: unset; marker: unset; mask: unset; mask-type: unset; math-shift: unset; math-style: unset; max-block-size: unset; max-height: unset; max-inline-size: unset; max-width: unset; min-block-size: unset; min-height: unset; min-inline-size: unset; min-width: unset; mix-blend-mode: unset; object-fit: unset; object-position: unset; object-view-box: unset; offset: unset; opacity: unset; order: unset; orphans: unset; outline: unset; outline-offset: unset; overflow-anchor: unset; overflow-block: unset; overflow-clip-margin: unset; overflow-inline: unset; overflow-wrap: unset; overflow: unset; overlay: unset; overscroll-behavior-block: unset; overscroll-behavior-inline: unset; overscroll-behavior: unset; padding-block: unset; padding: unset; padding-inline: unset; page: unset; page-margin-safety: unset; page-orientation: unset; paint-order: unset; perspective: unset; perspective-origin: unset; pointer-events: unset; position-try: unset; position-visibility: unset; print-color-adjust: unset; quotes: unset; r: unset; reading-flow: unset; reading-order: unset; resize: unset; rotate: unset; ruby-align: unset; ruby-overhang: unset; ruby-position: unset; rule-overlap: unset; rx: unset; ry: unset; scale: unset; scroll-axis-lock: unset; scroll-behavior: unset; scroll-initial-target: unset; scroll-margin-block: unset; scroll-margin: unset; scroll-margin-inline: unset; scroll-marker-group: unset; scroll-padding-block: unset; scroll-padding: unset; scroll-padding-inline: unset; scroll-snap-align: unset; scroll-snap-stop: unset; scroll-snap-type: unset; scroll-target-group: unset; scroll-timeline: unset; scrollbar-color: unset; scrollbar-gutter: unset; scrollbar-width: unset; shape-image-threshold: unset; shape-margin: unset; shape-outside: unset; shape-rendering: unset; size: unset; speak: unset; stop-color: unset; stop-opacity: unset; stroke: unset; stroke-dasharray: unset; stroke-dashoffset: unset; stroke-linecap: unset; stroke-linejoin: unset; stroke-miterlimit: unset; stroke-opacity: unset; stroke-width: unset; tab-size: unset; table-layout: unset; text-align: unset; text-align-last: unset; text-anchor: unset; text-autospace: unset; text-box: unset; text-combine-upright: unset; text-decoration: unset; text-decoration-inset: unset; text-decoration-skip-ink: unset; text-emphasis: unset; text-emphasis-position: unset; text-fit: unset; text-indent: unset; text-justify: unset; text-overflow: unset; text-shadow: unset; text-transform: unset; text-underline-offset: unset; text-underline-position: unset; text-wrap: unset; timeline-scope: unset; timeline-trigger: unset; touch-action: unset; transform: unset; transform-box: unset; transform-origin: unset; transform-style: unset; transition: unset; translate: unset; trigger-scope: unset; user-select: unset; vector-effect: unset; vertical-align: unset; view-timeline: unset; view-transition-class: unset; view-transition-group: unset; view-transition-name: unset; view-transition-scope: unset; visibility: unset; border-spacing: unset; -webkit-box-align: unset; -webkit-box-decoration-break: unset; -webkit-box-direction: unset; -webkit-box-flex: unset; -webkit-box-ordinal-group: unset; -webkit-box-orient: unset; -webkit-box-pack: unset; -webkit-box-reflect: unset; -webkit-line-break: unset; -webkit-line-clamp: unset; -webkit-mask-box-image: unset; -webkit-rtl-ordering: unset; -webkit-ruby-position: unset; -webkit-tap-highlight-color: unset; -webkit-text-combine: unset; -webkit-text-decorations-in-effect: unset; -webkit-text-fill-color: unset; -webkit-text-security: unset; -webkit-text-stroke: unset; -webkit-user-drag: unset; white-space-collapse: unset; widows: unset; will-change: unset; window-drag: unset; word-break: unset; word-spacing: unset; x: unset; y: unset; z-index: 2; width: 18px; height: 18px; color: var(--mantine-color-dimmed); cursor: pointer; justify-content: center; align-items: center; display: inline-flex; position: absolute; top: 3px; right: 4px; }
+.fam-btn:hover { color: inherit; }
+.fam-btn:focus-visible { outline: 2px solid var(--mantine-color-blue-6); outline-offset: 1px; }
+.mc-block { overflow-wrap: anywhere; align-items: flex-start; gap: 4px; min-width: 0px; font-size: 11px; display: flex; }
+.mc-block .state-glyph { width: 16px; height: 16px; }
+.mc-block-text { overflow-wrap: anywhere; min-width: 0px; }
+.mc-blocker-item { z-index: 1; white-space: nowrap; vertical-align: middle; align-items: center; gap: 2px; max-width: 100%; display: inline-flex; position: relative; }
+.mc-blocker-item .state-icon { flex: 0 0 auto; }
+.mc-blocker { color: inherit; font-weight: 700; text-decoration: underline; }
+.mc-source, .mc-stage { overflow-wrap: anywhere; font-size: 11px; font-weight: 700; }
+.legend-bar.bar-major { background: var(--sev-s3); }
+.legend-bar.bar-important { background: var(--sev-s2); }
+.legend-bar.bar-notice { background: var(--sev-s1); }
+.legend-bar.bar-normal { background: var(--sev-sub); }
+.legend-bar.bar-unrated { background: repeating-linear-gradient(135deg, var(--sev-sub) 0 2px, transparent 2px 4px); }
+.sev { white-space: nowrap; border-radius: 4px; flex: 0 0 auto; padding: 1px 5px; font-size: 11px; font-weight: 700; }
+.sev.s3 { background: var(--sev-s3); color: var(--sev-s3-on); }
+.sev.s2 { background: var(--sev-s2); color: rgb(43, 20, 0); }
+.sev.s1 { background: var(--sev-s1); color: rgb(43, 29, 0); }
+.sev.s0 { color: var(--sev-sub); border: 1px solid var(--sev-sub); font-weight: 400; }
+.sev.unrated { color: var(--sev-sub); border: 1px dashed var(--sev-sub); font-weight: 400; }
+svg.tabler-icon { vertical-align: -0.2em; flex: 0 0 auto; }
+:root[data-mantine-color-scheme="dark"] .container-glyph { color: rgb(16, 17, 19); background: var(--mantine-color-gray-5); }
+:root[data-mantine-color-scheme="dark"] .container-icon.running .container-glyph { background: var(--mantine-color-blue-4); }
+:root[data-mantine-color-scheme="dark"] .container-icon.failed .container-glyph, :root[data-mantine-color-scheme="dark"] .container-icon.bad .container-glyph { background: var(--mantine-color-red-4); }
+:root[data-mantine-color-scheme="dark"] .container-err { color: var(--mantine-color-red-4); }
+:root[data-mantine-color-scheme="dark"] .gate-alert { border-color: var(--mantine-color-red-4); }
+:root[data-mantine-color-scheme="dark"] .log-view { background: var(--mantine-color-dark-8); color: var(--mantine-color-gray-3); }
+@media (prefers-reduced-motion: reduce) {
+.status-item.is-enter { animation: auto ease 0s 1 normal none running none; }
+.status-item { transition: none; }
+}
+.history-head { flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; margin-bottom: 0.5rem; display: flex; }
+.history-head > div { flex: 1 1 20rem; }
+.history-head p { margin: 0.15rem 0px 0px; }
+.history-head label { flex-direction: column; gap: 0.25rem; font-size: 0.85rem; display: flex; }
+.history-filters { flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.85rem; display: flex; }
+.history-chip { min-height: 2rem; font: inherit; color: inherit; background: var(--mantine-color-body); border: 1px solid var(--mantine-color-default-border); border-radius: 1rem; align-items: baseline; gap: 0.35rem; padding: 0px 0.75rem; display: inline-flex; }
+.history-chip small { color: var(--mantine-color-dimmed); }
+.history-back { color: var(--mantine-color-orange-7); }
+.history-head input, .history-filters select { min-height: 2.5rem; font: inherit; color: inherit; background: var(--mantine-color-body); border: 1px solid var(--mantine-color-default-border); border-radius: 6px; padding: 0px 0.75rem; }
+.history-cols { flex-wrap: wrap; align-items: flex-start; gap: 1rem; display: flex; }
+.history-list { flex: 999 1 40rem; min-width: 0px; }
+.history-aside { border: 1px solid var(--mantine-color-default-border); border-radius: 8px; flex: 1 1 18rem; min-width: 0px; max-width: 26rem; padding: 1rem; }
+.history-thread { border: 1px solid var(--mantine-color-default-border); border-radius: 8px; margin-bottom: 0.75rem; overflow-x: auto; }
+.history-thread > summary { cursor: pointer; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 0.75rem; font-weight: 700; display: flex; }
+.history-thread table { border-collapse: collapse; width: 100%; }
+.history-thread th, .history-thread td { text-align: left; vertical-align: top; border-top: 1px solid var(--mantine-color-default-border); overflow-wrap: anywhere; padding: 0.35rem 0.5rem; }
+.history-child td:first-child { font-size: 0.9rem; }
+.history-tag { border: 1px solid var(--mantine-color-default-border); border-radius: 4px; margin-inline-end: 0.5rem; padding: 0px 0.35rem; font-size: 0.75rem; display: inline-block; }
+.history-count, .history-range, .history-why { color: var(--mantine-color-dimmed); font-size: 0.8rem; font-weight: 400; }
+.history-context { overflow-wrap: anywhere; }
+.history-step { margin-bottom: 0.75rem; }
+:root[data-mantine-color-scheme="dark"] .gate-tip { --bell-fg: #e9ecef;  --bell-line: #3a3c42; --bell-chip: #34363c;        background: rgb(42, 43, 48); box-shadow: rgba(0, 0, 0, 0.4) 0px 1px 2px, rgba(0, 0, 0, 0.55) 0px 18px 44px; }
+.station-name { align-items: center; gap: 4px; min-width: 0px; max-width: 100%; display: inline-flex; }
+.station-name svg { flex: 0 0 auto; }
+.station-name-text { text-overflow: ellipsis; white-space: nowrap; min-width: 0px; overflow: hidden; }
+.chip { border: 1px solid var(--bell-line); background: var(--bell-chip); color: var(--bell-fg); font-size: inherit; line-height: inherit; white-space: nowrap; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 999px; margin: 0px 2px; padding: 1px 6px 1px 5px; display: inline; }
+.chip svg { color: currentcolor; vertical-align: -0.125em; width: 1em; height: 1em; margin-right: 3px; }
+@media (prefers-reduced-motion: reduce) {
+.skel, .follow-pulse { animation: auto ease 0s 1 normal none running none; }
+.nav-slide, .nav-slide[data-instant] { transition: none; }
+}
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-call-time { color: rgb(166, 176, 169); }
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-call-error { color: rgb(255, 157, 157); }
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-jump { color: rgb(124, 192, 255); }
+::highlight(notes) { background: rgb(255, 236, 153); }
+::highlight(pick) { background: rgb(165, 216, 255); }
+::highlight(active) { background: rgb(255, 212, 59); }
+:root[data-mantine-color-scheme="dark"] ::highlight(notes) { background: rgb(92, 74, 0); }
+:root[data-mantine-color-scheme="dark"] ::highlight(pick) { background: rgb(28, 90, 140); }
+:root[data-mantine-color-scheme="dark"] ::highlight(active) { background: rgb(138, 109, 0); }
+.stepper, .stepper-steps { margin: 0px; padding: 0px; list-style: none; container-type: inline-size; }
+.stepper-round { border-top: 1px dashed var(--mantine-color-default-border); color: var(--mantine-color-dimmed); margin: 8px 0px; padding-top: 6px; font-size: 14px; }
+.stepper-round-item:first-child > .stepper-round { border-top: 0px; margin-top: 0px; padding-top: 0px; }
+.stepper-step { padding-left: 40px; position: relative; }
+.stepper-step::before { content: ""; background: var(--mantine-color-default-border); width: 2px; position: absolute; top: 30px; bottom: -6px; left: 13px; }
+.stepper-step:last-child::before { display: none; }
+.stepper-dot { box-sizing: border-box; border: 2px solid var(--mantine-color-default-border); background: var(--mantine-color-body); width: 28px; height: 28px; color: var(--mantine-color-dimmed); border-radius: 50%; place-items: center; display: grid; position: absolute; top: 7px; left: 0px; }
+.stepper-dot svg { width: 16px; height: 16px; }
+.stepper-dot[data-state="current"] { border-color: var(--mantine-color-blue-filled); background: var(--mantine-color-blue-filled); color: rgb(255, 255, 255); }
+.stepper-head { flex-wrap: wrap; align-items: center; column-gap: 12px; display: flex; }
+.stepper-time { color: var(--mantine-color-dimmed); font-variant-numeric: tabular-nums; white-space: nowrap; gap: 8px; margin-left: auto; font-size: 13px; font-weight: 400; display: flex; }
+@container (width <= 480px) {
+.stepper-time { flex-basis: 100%; margin-top: -8px; margin-left: 0px; padding-bottom: 4px; }
+}
+.stepper-title { min-height: 44px; font-style: inherit; font-variant: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; text-align: left; color: var(--mantine-color-text); cursor: pointer; background: 0px 0px; border: 0px; align-items: center; padding: 0px; font-size: 18px; font-weight: 600; display: flex; }
+.stepper-arrow { border-right: 2px solid var(--mantine-color-dimmed); border-bottom: 2px solid var(--mantine-color-dimmed); width: 8px; height: 8px; margin-left: 8px; transition: transform 0.15s; transform: rotate(-45deg); }
+.stepper-title[aria-expanded="true"] .stepper-arrow { transform: rotate(45deg); }
+.stepper-body { min-width: 0px; padding: 4px 0px 20px; }
+.tag-group { white-space: nowrap; }
+.tag-note { margin-left: 4px; }
+.tag-sev { border-color: var(--tag-sev-bg,transparent); background: var(--tag-sev-bg,transparent); color: var(--tag-sev-fg,var(--sev-sub)); }
+.tag-sev[data-sev="notice"] { --tag-sev-bg: var(--sev-s1); --tag-sev-fg: var(--mantine-color-black); }
+.m-shell { box-sizing: border-box; overflow-wrap: anywhere; flex-direction: column; width: 100%; max-width: 100%; min-height: 100vh; display: flex; overflow-x: hidden; }
+.m-shell:has(.m-main[data-paged="true"]) { height: 100dvh; min-height: 100dvh; }
+.m-shell *, .m-shell ::before, .m-shell ::after { box-sizing: border-box; max-width: 100%; }
+.m-header { z-index: 10; background: var(--mantine-color-body); border-bottom: 1px solid rgb(206, 212, 218); flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; padding: 0px 16px; display: flex; position: sticky; top: 0px; }
+.m-repo { text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0px; font-weight: 700; overflow: hidden; }
+.m-header .bell { flex: 0 0 auto; }
+.m-header .live-age { white-space: nowrap; color: var(--mantine-color-dimmed); flex: 0 0 auto; align-items: center; gap: 4px; font-size: 12px; display: inline-flex; }
+.m-header .bell-button { border: 0px; justify-content: center; align-items: center; width: 44px; height: 44px; min-height: 44px; display: flex; }
+.m-header .m-avatar { cursor: pointer; background: 0px 0px; border: 0px; flex: 0 0 auto; justify-content: center; align-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0px; display: flex; position: relative; }
+.m-header .m-avatar-empty { cursor: default; }
+.m-main { padding-top: 12px; padding-right: 16px; padding-left: 16px; padding-bottom: calc(56px + 12px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; flex: 1 1 0%; }
+.m-main[data-paged="true"] { padding: 0px; overflow: hidden; }
+.m-pager { touch-action: pan-y; width: 100%; height: calc(100dvh - 49px - 56px - env(safe-area-inset-bottom)); position: relative; overflow: hidden; }
+.m-pager-strip { will-change: transform; width: 100%; height: 100%; display: flex; }
+.m-pane { overscroll-behavior: contain; overflow-wrap: anywhere; flex: 0 0 100%; min-width: 0px; height: 100%; padding: 12px 16px; overflow: hidden auto; }
+.m-shell a, .m-shell button, .m-shell select, .m-shell summary { align-items: center; min-height: 44px; display: flex; }
+.m-shell .map-card, .m-shell .mc-main { align-items: stretch; }
+.m-shell .of-parent { color: rgb(134, 142, 150); white-space: nowrap; min-width: 0px; font-size: 11px; font-weight: 300; }
+.m-main .pipeline-map, .m-main .history, .m-main .map-frame, .m-main .map-band, .m-main .map-grid, .m-main .history-list, .m-main .history-aside, .m-main .history-thread { min-width: 0px; max-width: 100%; }
+.m-main .map-grid { flex-wrap: wrap; }
+.m-main .pipeline-map { margin-top: 24px; }
+.m-main .history-head > div, .m-main .history-aside, .m-main .history-list { flex: 1 1 100%; }
+.m-main .history table { table-layout: fixed; width: 100%; }
+.m-main .history td, .m-main .history th, .m-main .map-card, .m-main .station-list { overflow-wrap: anywhere; word-break: break-word; }
+.m-banners { flex-direction: column; gap: 8px; min-width: 0px; max-width: 100%; display: flex; }
+.m-banners:empty { display: none; }
+.m-banners:not(:empty), .m-spec-banners { margin-bottom: 12px; }
+.m-banners > * { overflow-wrap: anywhere; word-break: break-word; min-width: 0px; max-width: 100%; }
+.m-status-cards { grid-template-columns: repeat(2, minmax(0px, 1fr)); gap: 8px; min-width: 0px; max-width: 100%; display: grid; }
+.m-status-card { border: 1px solid var(--mantine-color-default-border,#dee2e6); overflow-wrap: anywhere; word-break: break-word; border-radius: 8px; flex-direction: column; justify-content: center; gap: 2px; min-width: 0px; min-height: 44px; padding: 8px 12px; display: flex; }
+.m-status-label { opacity: 0.7; font-size: 12px; }
+.m-status-count { overflow-wrap: anywhere; font-size: 24px; font-weight: 700; line-height: 1.2; }
+button.m-status-card { color: inherit; font: inherit; text-align: left; cursor: pointer; background: 0px 0px; align-items: flex-start; }
+.m-tabs { z-index: 10; min-height: 56px; padding-bottom: env(safe-area-inset-bottom); background: var(--mantine-color-body); border-top: 1px solid rgb(206, 212, 218); grid-template-columns: repeat(5, 1fr); display: grid; position: fixed; bottom: 0px; left: 0px; right: 0px; }
+.m-tabs a { border-top: 3px solid rgba(0, 0, 0, 0); flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; font-size: 12px; text-decoration: none; position: relative; }
+.m-tabs a[aria-current="page"] { font-weight: 700; }
+.m-tabs a[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+.m-tab-bar { pointer-events: none; opacity: 1; width: 20%; height: 3px; transform: translateX(calc(var(--m-idx,0) * 100%)); translate: calc(var(--m-swipe,0) * 100%) 0; transition: transform var(--nav-slide-ms,.2s) ease, translate var(--nav-slide-ms,.2s) ease, opacity var(--nav-slide-ms,.2s) ease; background: rgb(25, 113, 194); position: absolute; top: 0px; left: 0px; }
+@media (prefers-reduced-motion: reduce) {
+.m-tab-bar, .m-tab-bar[data-instant], .m-shell[data-dragging="true"] .m-tab-bar { transition: none; }
+}
+.m-task { overflow-wrap: anywhere; max-width: 100%; }
+.m-task .m-back { align-items: center; min-height: 44px; display: inline-flex; }
+.m-task-title { overflow-wrap: anywhere; margin: 4px 0px 8px; font-size: 20px; }
+.m-task-facts { grid-template-columns: auto minmax(0px, 1fr); gap: 4px 12px; margin: 0px 0px 8px; display: grid; }
+.m-task-facts dt { font-weight: 700; }
+.m-task-facts dd { overflow-wrap: anywhere; margin: 0px; }
+.m-task-facts [data-row="pr"], .m-task-facts [data-row="who"] { align-self: center; }
+.m-task-facts dd[data-row="pr"], .m-task-facts dd[data-row="who"] { flex-wrap: wrap; align-items: center; gap: 4px; display: flex; }
+.m-task-facts dd[data-row] .chip { margin: 0px; font-size: 14px; }
+.m-task-facts .info-sha { font-size: 13px; }
+.m-task-head-line { flex-wrap: wrap; align-items: center; gap: 4px 16px; display: flex; }
+.m-task-status { min-height: 44px; color: inherit; font-style: inherit; font-variant: inherit; font-stretch: inherit; font-size: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; text-align: left; overflow-wrap: anywhere; background: 0px 0px; border: 0px; padding: 0px; font-weight: 700; }
+.m-task-sec { border-top: 1px solid rgb(206, 212, 218); }
+.m-task-sec > summary { cursor: pointer; align-items: center; min-height: 44px; display: flex; }
+.m-decisions-arrow { color: var(--mantine-color-dimmed); margin-right: 8px; display: inline-flex; }
+.m-task-sec:not([open]) .m-decisions-arrow[data-when="open"], .m-task-sec[open] .m-decisions-arrow[data-when="closed"] { display: none; }
+.m-stepper { margin: 0px; padding: 0px; list-style: none; }
+.m-step { padding: 0px 0px 8px; display: block; }
+.m-step-btn { width: 100%; min-height: 44px; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; background: 0px 0px; border: 0px; align-items: flex-start; gap: 10px; padding: 0px; display: flex; }
+.m-step-btn[aria-current="true"] .line-tab-label { font-weight: 700; }
+.m-step-btn[aria-disabled="true"] { cursor: default; }
+.m-step-content { border: 1px solid var(--mantine-color-gray-3); overflow-wrap: anywhere; border-radius: 8px; min-width: 0px; margin: 12px 0px 0px; padding: 12px; }
+.m-task-rel h3 { font-size: inherit; margin: 8px 0px 0px; font-weight: 700; }
+.m-task-rel [role="listitem"] { overflow-wrap: anywhere; }
+.m-task-ref { align-items: center; min-height: 44px; display: inline-flex; }
+:root[data-mantine-color-scheme="dark"] .update-log {     --ul-hover: #212226;           }
+.update-log .ul-ctl:hover:not(:disabled) { background: var(--ul-hover); }
+:root { --hover-bg: var(--mantine-color-gray-1); --hover-link: var(--mantine-color-blue-8); --hover-link-bg: var(--mantine-color-blue-1); }
+:root[data-mantine-color-scheme="dark"] { --hover-bg: var(--mantine-color-dark-6); --hover-link: var(--mantine-color-blue-3); --hover-link-bg: color-mix(in srgb, var(--mantine-color-blue-9) 40%, var(--mantine-color-body)); }
+@media (hover: hover) {
+.map-card:not(.map-card-sent):not(:has(.mc-blocker-item:hover, .mc-more[title]:hover, .fam-btn:hover)):hover { background-color: var(--hover-bg); border-top-color: var(--mantine-color-dimmed); border-right-color: var(--mantine-color-dimmed); border-bottom-color: var(--mantine-color-dimmed); }
+a.status-item:hover, a[data-part="wave-box"]:hover { background-color: var(--hover-bg); }
+a[href]:not([class], [role="button"], .m-tabs a, .m-more-item a, .subtask-row a):hover, .text a[href]:not([data-part="wave-box"]):hover, a.text-link:hover, a.mc-blocker:hover, a.sc-ref:hover, a.sc-num:hover { color: var(--hover-link); background-color: var(--hover-link-bg); box-shadow: 0 0 0 2px var(--hover-link-bg); border-radius: 3px; text-decoration-line: underline; text-decoration-thickness: 2px; }
+}
+._btn_10v5r_2._pri_10v5r_10:hover:not(:disabled), ._btn_10v5r_2._pri_10v5r_10:active:not(:disabled) { background: var(--mantine-color-violet-7); color: var(--mantine-color-white); }
+:root[data-mantine-color-scheme="dark"] ._frame_4x3tm_2 { background: var(--mantine-color-dark-5); }
+:root[data-mantine-color-scheme="dark"] ._ask_12ctt_5 { border-color: var(--mantine-color-blue-4); }
+:root[data-mantine-color-scheme="dark"] ._lost_17a4c_3 { color: var(--mantine-color-red-4); }
+._bar_19js4_2 { border:1px solid var(--mantine-color-default-border);border-left:4px solid var(--mantine-color-blue-6);overflow-wrap:anywhere;border-radius:8px;align-items:center;gap:8px;min-width:0;max-width:100%;padding:8px 12px;font-size:14px;display:flex }
+._dot_19js4_16 { background: var(--mantine-color-blue-6); border-radius: 50%; flex: 0 0 auto; width: 8px; height: 8px; animation: 1s ease 0s infinite alternate none running _blink_19js4_35; }
+@media (prefers-reduced-motion: reduce) {
+._dot_19js4_16 { animation: auto ease 0s 1 normal none running none; }
+}
+:root[data-mantine-color-scheme="dark"] ._said_1w90i_2 { background: var(--mantine-color-violet-light); }
+:root[data-mantine-color-scheme="dark"] ._verb_1w90i_18 { color: var(--mantine-color-violet-2); }
+._link_zx1ct_2 { box-sizing: border-box; border: 1px solid var(--mantine-color-default-border,#d0d7de); width: 100%; min-height: 40px; color: inherit; border-radius: 6px; align-items: center; padding: 0px 12px; text-decoration: none; display: flex; }
+._link_zx1ct_2:hover { border-color: var(--mantine-color-blue-6,#0969da); }
+._name_zx1ct_19 { white-space: nowrap; }
+:root[data-mantine-color-scheme="dark"] ._paper_blbg7_127 { --mantine-color-dimmed: var(--mantine-color-dark-1); --mantine-color-default-border: var(--mantine-color-dark-3); }
+._text_6i9g8_4 { min-width: 0px; }
+._line_6i9g8_9 { flex-wrap: wrap; display: flex; }
+._part_6i9g8_14 { white-space: nowrap; }
+:root[data-mantine-color-scheme="dark"] ._lost_1h16f_8 { color: var(--mantine-color-red-4); }
+:root[data-mantine-color-scheme="dark"] ._bar_oezas_76 { background: var(--mantine-color-dark-6); }
+:root[data-mantine-color-scheme="dark"] ._bar_oezas_76 > i { background: var(--mantine-color-blue-8); }
+._root_1yskl_2 { border-top: 1px solid var(--mantine-color-default-border); }
+._root_1yskl_2 ._link_1yskl_7 { width: 100%; min-height: 44px; color: inherit; padding: 8px 0px; text-decoration: none; display: block; }
+._top_1yskl_16 { color: var(--mantine-color-anchor); justify-content: space-between; gap: 12px; display: flex; }
+</script>
+<script type="text/plain" id="p-home">
+<!DOCTYPE html><html lang="zh-Hant" data-mantine-color-scheme="light" style="--top-bar-h: 64px;"><head>
+    
+    
+    <title>(3) factory-console</title>
+    
+    
+  <style>/*CSS*/</style
+></head>
+  <body>
+    <div id="root"><div class="shell"><div class="top-wrap"><header class="top-bar"><h1 class="wordmark m_8a5d1357 mantine-Title-root" data-size="h3" data-order="1" data-top="title" style="--title-fw: var(--mantine-h3-font-weight); --title-lh: var(--mantine-h3-line-height); --title-fz: var(--mantine-h3-font-size);">Factory Console</h1
+><div data-top="nav"><nav aria-label="主導覽" class="main-nav" data-slide="on"><span aria-hidden="true" class="nav-slide" data-visible="true" data-instant="" style="--ind-x: 4px; --ind-y: 4px; --ind-w: 60px; --ind-h: 40px;"></span
+><a href="#/" class="main-nav-item current" aria-current="page"><span class="nav-label">產線</span
+></a
+><a href="#/done" class="main-nav-item"><span class="nav-label">已完成</span
+></a
+><a href="#/update-log" class="main-nav-item"><span class="nav-label">更新日誌</span
+></a
+><a href="#/learn" class="main-nav-item"><span class="nav-label">前情知識</span
+></a
+><a href="#/usage" class="main-nav-item"><span class="nav-label">用量</span
+></a
+></nav
+></div
+><div class="top-right"><span class="live-age" data-top="live-age" role="status" aria-live="off"><span class="live-age-num">2 秒前更新</span
+></span
+><span data-top="bell"><div class="bell"><button class="mantine-focus-auto bell-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="通知" aria-haspopup="true" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-bell" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"></path
+><path d="M9 17v1a3 3 0 0 0 6 0v-1"></path
+></svg
+></button
+></div
+></span
+><span data-top="action"><div class="action-menu"><button class="mantine-focus-auto action-button m_87cf2631 mantine-UnstyledButton-root" type="button" aria-haspopup="menu" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-bolt" aria-hidden="true"><path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"></path
+></svg
+><span>動作</span
+></button
+></div
+></span
+><span data-top="settings"><div class="settings-menu"><button class="mantine-focus-auto settings-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="設定" aria-haspopup="dialog" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-settings" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"></path
+><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"></path
+></svg
+></button
+></div
+></span
+><span class="repo-chip" data-top="repo-slot"><button class="mantine-focus-auto repo-chip-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" data-top="repo" aria-label="chaols-factory-kit/factory-console" aria-expanded="false" aria-controls="_r_6_"><span class="product-avatar" aria-hidden="true" style="width: 36px; height: 36px;"><i class="product-avatar-ring product-avatar-s3" style="background: rgb(38, 136, 217);"></i
+><i class="product-avatar-gap product-avatar-s3" style="inset: 2.5px;"></i
+><i class="product-avatar-body product-avatar-s3 product-avatar-p2" style="inset: 4px; background-color: rgb(82, 189, 40); color: rgb(0, 0, 0); font-size: 13px; --p: #fff7;">FC</i
+></span
+></button
+></span
+></div
+></header
+></div
+><main class="shell-main is-home"><div class="home-page m_6d731127 mantine-Stack-root" style="--stack-gap: var(--mantine-spacing-md); --stack-align: stretch; --stack-justify: flex-start;"><div class="_bar_19js4_2" role="status"><span class="_dot_19js4_16" aria-hidden="true"></span
+><span>合併佇列還在讀。讀完之前，卡片先不標「合併中」，停在驗證關卡的先標「確認是否在合併中」。</span
+></div
+><section id="waiting" aria-label="待決定" class="map-stats"><div class="map-stats-row"><div data-cell="waiting" class="status-card is-waiting is-zero"><div class="status-top"><div><div class="status-head"><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs); font-weight: 500;">待決定</p
+><button class="mantine-focus-auto mantine-active help-button m_8d3f4000 mantine-ActionIcon-root m_87cf2631 mantine-UnstyledButton-root" data-variant="subtle" data-size="sm" type="button" aria-label="說明：待決定" style="--ai-size: var(--ai-size-sm); --ai-radius: var(--mantine-radius-xl); --ai-bg: transparent; --ai-hover: var(--mantine-color-blue-light-hover); --ai-color: var(--mantine-color-blue-light-color); --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent;"><span class="m_8d3afb97 mantine-ActionIcon-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-help-circle" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 16v.01"></path
+><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"></path
+></svg
+></span
+></button
+></div
+><div class="m_4081bf90 mantine-Group-root" style="--group-gap: calc(0.25rem * var(--mantine-scale)); --group-align: baseline; --group-justify: flex-start; --group-wrap: nowrap;"><p class="mantine-focus-auto num-tabular m_b6d8b162 mantine-Text-root" data-count="" style="font-size: calc(1.5rem * var(--mantine-scale)); font-weight: 700;">0</p
+><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs);">筆</p
+></div
+><div class="status-handling" data-handling="">親自決定 <span class="num-tabular" data-owner="">0</span>・待開工 <span class="num-tabular" data-parked="">0</span>・自動 <span class="num-tabular" data-auto="">0</span
+></div
+></div
+><span class="status-icon"><span class="state-icon waiting" role="img" aria-label="待決定" title="待決定"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-user" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"></path
+><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"></path
+></svg
+></span
+></span
+></span
+></div
+><hr class="status-divider"><div class="status-lower" data-empty=""><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: calc(0.8125rem * var(--mantine-scale));">沒有任務</p
+></div
+></div
+><div data-cell="major" class="status-card is-major"><div class="status-top"><div><div class="status-head"><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs); font-weight: 500;">重大與重要</p
+><button class="mantine-focus-auto mantine-active help-button m_8d3f4000 mantine-ActionIcon-root m_87cf2631 mantine-UnstyledButton-root" data-variant="subtle" data-size="sm" type="button" aria-label="說明：重大與重要" style="--ai-size: var(--ai-size-sm); --ai-radius: var(--mantine-radius-xl); --ai-bg: transparent; --ai-hover: var(--mantine-color-blue-light-hover); --ai-color: var(--mantine-color-blue-light-color); --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent;"><span class="m_8d3afb97 mantine-ActionIcon-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-help-circle" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 16v.01"></path
+><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"></path
+></svg
+></span
+></button
+></div
+><div class="m_4081bf90 mantine-Group-root" style="--group-gap: calc(0.25rem * var(--mantine-scale)); --group-align: baseline; --group-justify: flex-start; --group-wrap: nowrap;"><p class="mantine-focus-auto num-tabular m_b6d8b162 mantine-Text-root" data-count="" style="font-size: calc(1.5rem * var(--mantine-scale)); font-weight: 700;">2</p
+><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs);">筆</p
+></div
+><div class="status-extra" data-extra="">重大 <span class="num-tabular" data-major="">2</span>・重要 <span class="num-tabular" data-important="">0</span
+></div
+></div
+><span class="status-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-alert-triangle-filled" role="img" aria-label="重大"><path d="M12 1.67c.955 0 1.845 .467 2.39 1.247l.105 .16l8.114 13.548a2.914 2.914 0 0 1 -2.307 4.363l-.195 .008h-16.225a2.914 2.914 0 0 1 -2.582 -4.2l.099 -.185l8.11 -13.538a2.914 2.914 0 0 1 2.491 -1.403zm.01 13.33l-.127 .007a1 1 0 0 0 0 1.986l.117 .007l.127 -.007a1 1 0 0 0 0 -1.986l-.117 -.007zm-.01 -7a1 1 0 0 0 -.993 .883l-.007 .117v4l.007 .117a1 1 0 0 0 1.986 0l.007 -.117v-4l-.007 -.117a1 1 0 0 0 -.993 -.883z"></path
+></svg
+></span
+></div
+><hr class="status-divider"><div class="status-lower" role="group" aria-label="第 1–2 筆，共 2 筆"><div class="status-rows"><a class="status-item is-enter" href="#/task/3082"><span class="status-pill"><span class="station-name"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-file-text" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path
+><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"></path
+><path d="M9 9l1 0"></path
+><path d="M9 13l6 0"></path
+><path d="M9 17l6 0"></path
+></svg
+><span class="station-name-text">規格</span
+></span
+></span
+><code class="status-no m_b183c0a2 mantine-Code-root" dir="ltr" style="font-size: var(--mantine-font-size-xs);">#3082</code
+><span class="mantine-focus-auto status-title m_b6d8b162 mantine-Text-root" data-truncate="end" style="font-size: calc(0.8125rem * var(--mantine-scale));">與腳手架差異：看完再決定升級或略過</span
+></a
+><a class="status-item is-enter" href="#/task/3289"><span class="status-pill"><span class="station-name"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-file-text" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path
+><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"></path
+><path d="M9 9l1 0"></path
+><path d="M9 13l6 0"></path
+><path d="M9 17l6 0"></path
+></svg
+><span class="station-name-text">規格</span
+></span
+></span
+><code class="status-no m_b183c0a2 mantine-Code-root" dir="ltr" style="font-size: var(--mantine-font-size-xs);">#3289</code
+><span class="mantine-focus-auto status-title m_b6d8b162 mantine-Text-root" data-truncate="end" style="font-size: calc(0.8125rem * var(--mantine-scale));">任務頁看得到這一筆的決定模式，也能改</span
+></a
+></div
+></div
+></div
+><div data-cell="running" class="status-card is-running"><div class="status-top"><div class="_text_6i9g8_4"><div class="status-head"><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs); font-weight: 500;">進行中</p
+><button class="mantine-focus-auto mantine-active help-button m_8d3f4000 mantine-ActionIcon-root m_87cf2631 mantine-UnstyledButton-root" data-variant="subtle" data-size="sm" type="button" aria-label="說明：進行中" style="--ai-size: var(--ai-size-sm); --ai-radius: var(--mantine-radius-xl); --ai-bg: transparent; --ai-hover: var(--mantine-color-blue-light-hover); --ai-color: var(--mantine-color-blue-light-color); --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent;"><span class="m_8d3afb97 mantine-ActionIcon-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-help-circle" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 16v.01"></path
+><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"></path
+></svg
+></span
+></button
+></div
+><div class="m_4081bf90 mantine-Group-root" style="--group-gap: calc(0.25rem * var(--mantine-scale)); --group-align: baseline; --group-justify: flex-start; --group-wrap: nowrap;"><p class="mantine-focus-auto num-tabular m_b6d8b162 mantine-Text-root" data-count="" style="font-size: calc(1.5rem * var(--mantine-scale)); font-weight: 700; color: var(--mantine-color-red-6);">1</p
+><p class="mantine-focus-auto num-tabular m_b6d8b162 mantine-Text-root" data-max="" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs);">/5</p
+><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs);">筆</p
+></div
+><div class="status-extra _line_6i9g8_9" data-extra=""><span class="num-tabular _part_6i9g8_14">比平常久 <span class="num-tabular" data-slow="">1</span>・</span
+><span class="num-tabular _part_6i9g8_14">主機 1・</span
+><span class="num-tabular _part_6i9g8_14">輔機 0</span
+></div
+></div
+><span class="status-icon"><span class="state-icon running" role="img" aria-label="進行中" title="進行中"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-player-play-filled" aria-hidden="true"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"></path
+></svg
+></span
+></span
+></span
+></div
+><hr class="status-divider"><div class="status-lower" role="group" aria-label="第 1 筆，共 1 筆"><div class="status-rows"><a class="status-item is-enter" href="#/task/3281"><span class="status-pill is-alert">⚠ 32分</span
+><code class="status-no m_b183c0a2 mantine-Code-root" dir="ltr" style="font-size: var(--mantine-font-size-xs);">#3281</code
+><span class="of-parent">of #3081</span
+><span class="mantine-focus-auto status-title m_b6d8b162 mantine-Text-root" data-truncate="end" style="font-size: calc(0.8125rem * var(--mantine-scale));">外迴圈頁</span
+></a
+><div class="status-item is-blank" data-blank="" aria-hidden="true"></div
+></div
+></div
+></div
+><div data-cell="queued" class="status-card is-queued"><div class="status-top"><div><div class="status-head"><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs); font-weight: 500;">待派工與等待中</p
+><button class="mantine-focus-auto mantine-active help-button m_8d3f4000 mantine-ActionIcon-root m_87cf2631 mantine-UnstyledButton-root" data-variant="subtle" data-size="sm" type="button" aria-label="說明：待派工與等待中" style="--ai-size: var(--ai-size-sm); --ai-radius: var(--mantine-radius-xl); --ai-bg: transparent; --ai-hover: var(--mantine-color-blue-light-hover); --ai-color: var(--mantine-color-blue-light-color); --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent;"><span class="m_8d3afb97 mantine-ActionIcon-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-help-circle" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 16v.01"></path
+><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"></path
+></svg
+></span
+></button
+></div
+><div class="m_4081bf90 mantine-Group-root" style="--group-gap: calc(0.25rem * var(--mantine-scale)); --group-align: baseline; --group-justify: flex-start; --group-wrap: wrap;"><p class="mantine-focus-auto num-tabular m_b6d8b162 mantine-Text-root" data-count="" style="font-size: calc(1.5rem * var(--mantine-scale)); font-weight: 700;">11</p
+><p class="mantine-focus-auto m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs);">筆</p
+></div
+><div class="status-extra" data-extra="">待派工 <span class="num-tabular" data-free="">5</span>・等待中 <span class="num-tabular" data-blocked="">6</span
+></div
+></div
+><span class="status-icon"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+></span
+></div
+><hr class="status-divider"><div class="status-lower" role="group" aria-label="第 1–2 筆，共 5 筆"><div class="status-rows"><a class="status-item is-enter" href="#/task/3082"><span class="status-pill">2時</span
+><code class="status-no m_b183c0a2 mantine-Code-root" dir="ltr" style="font-size: var(--mantine-font-size-xs);">#3082</code
+><span class="mantine-focus-auto status-title m_b6d8b162 mantine-Text-root" data-truncate="end" style="font-size: calc(0.8125rem * var(--mantine-scale));">與腳手架差異：看完再決定升級或略過</span
+></a
+><a class="status-item is-enter" href="#/task/3289"><span class="status-pill">39分</span
+><code class="status-no m_b183c0a2 mantine-Code-root" dir="ltr" style="font-size: var(--mantine-font-size-xs);">#3289</code
+><span class="mantine-focus-auto status-title m_b6d8b162 mantine-Text-root" data-truncate="end" style="font-size: calc(0.8125rem * var(--mantine-scale));">任務頁看得到這一筆的決定模式，也能改</span
+></a
+></div
+><span class="status-pos">1–2/5</span
+></div
+></div
+></div
+></section
+><div class="standing-grid"><section id="open" aria-label="產線圖" class="pipeline-map"><div class="map-frame"><section data-band="top" aria-label="待核准" class="map-band top"><div class="band-head"><h3 class="band-name">待核准</h3
+><span class="band-sub"><span class="tabular-nums">0</span> 筆</span
+></div
+><div class="map-grid" data-band-empty=""><div data-box="規格關卡" data-resting="" class="map-box idle owner" style="--col: 1; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="規格關卡：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-flag" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"></path
+><path d="M5 21v-7"></path
+></svg
+></span
+><span class="box-name">規格關卡</span
+></button
+></div
+><div data-box="審查關卡" data-resting="" class="map-box idle owner" style="--col: 3; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="審查關卡：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-flag" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"></path
+><path d="M5 21v-7"></path
+></svg
+></span
+><span class="box-name">審查關卡</span
+></button
+></div
+><div data-box="驗證關卡" data-resting="" class="map-box idle owner" style="--col: 5; --span: 3;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="驗證關卡：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-flag" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"></path
+><path d="M5 21v-7"></path
+></svg
+></span
+><span class="box-name">驗證關卡</span
+></button
+></div
+></div
+></section
+><section data-band="mid" aria-label="產線" class="map-band mid"><div class="band-head"><h3 class="band-name">產線</h3
+><span class="band-sub"><span class="tabular-nums">12</span> 筆</span
+></div
+><div class="map-grid"><div data-box="分辨" class="map-box idle" style="--w: 1; --need: 1;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="分辨：1 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></span
+><span class="box-name">分辨</span
+><span class="box-count">1 筆</span
+></button
+></div
+><div class="box-cards" style="--cols: 1;"><a class="map-card bar-unrated queued" href="#/task/3272" aria-label="#3272 設定選單的工人數改成一個標題，下面一台一列；設定與頭像選單都寫位址，還沒分級"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3272</code
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">設定選單的工人數改成一個標題，下面一台一列；設定與頭像選單都寫位址</span
+></a
+></div
+></div
+><div data-box="規格" class="map-box idle" style="--w: 4; --need: 2;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="規格：4 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-file-text" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path
+><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"></path
+><path d="M9 9l1 0"></path
+><path d="M9 13l6 0"></path
+><path d="M9 17l6 0"></path
+></svg
+></span
+><span class="box-name">規格</span
+><span class="box-count">待派工 2 ・等待中 2</span
+></button
+></div
+><div class="box-cards" style="--cols: 1;"><a class="map-card bar-major queued" href="#/task/3082" aria-label="#3082 與腳手架差異：看完再決定升級或略過，重大，規格：拆任務"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3082</code
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">與腳手架差異：看完再決定升級或略過</span
+><span class="mc-stage" data-stage="" data-fact="stage">拆任務</span
+></a
+><a class="map-card bar-major queued" href="#/task/3289" aria-label="#3289 任務頁看得到這一筆的決定模式，也能改，重大，規格：需求"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3289</code
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">任務頁看得到這一筆的決定模式，也能改</span
+><span class="mc-stage" data-stage="" data-fact="stage">需求</span
+></a
+></div
+><button class="mantine-focus-auto more m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="">＋<span class="tabular-nums">2</span> 筆</button
+></div
+><div data-box="實作" class="map-box has-running" style="--w: 6; --need: 3;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="實作：6 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-code" aria-hidden="true"><path d="M7 8l-4 4l4 4"></path
+><path d="M17 8l4 4l-4 4"></path
+><path d="M14 4l-4 16"></path
+></svg
+></span
+><span class="box-name">實作</span
+><span class="box-count">待派工 1 ・等待中 4</span
+></button
+></div
+><div class="box-cards" style="--cols: 2;"><div class="map-card bar-normal running has-fam"><a class="mc-main" href="#/task/3281" aria-label="#3281 outer-loop-page 子任務 2：外迴圈頁，一般，是 #3081 工廠外迴圈：在控制台上啟動、看六站、決定建議 的子任務"><span class="mc-head"><span class="state-icon running" role="img" aria-label="進行中" title="進行中" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-player-play-filled" aria-hidden="true"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3281</code
+><span class="of-parent" data-fact="parent">of #3081</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">外迴圈頁</span
+></a
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3281 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+><div class="map-card bar-notice queued has-fam"><a class="mc-main" href="#/task/3261" aria-label="#3261 machine-history 子任務 3：畫面，留意，是 #3255 用量頁看得到輔機過去的 CPU、記憶體與斷線 的子任務"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3261</code
+><span class="of-parent" data-fact="parent">of #3255</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">畫面</span
+></a
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3261 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+><div class="map-card bar-notice queued has-fam holding"><a class="mc-main" href="#/task/3282" aria-label="#3282 outer-loop-page 子任務 3：任務清單與卡片，留意，等待中，是 #3081 工廠外迴圈：在控制台上啟動、看六站、決定建議 的子任務"><span class="mc-head"><span class="state-icon holding" role="img" aria-label="等待中" title="等待中" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-hourglass" aria-hidden="true"><path d="M6.5 7h11"></path
+><path d="M6.5 17h11"></path
+><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1"></path
+><path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3282</code
+><span class="of-parent" data-fact="parent">of #3081</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">任務清單與卡片</span
+></a
+><span class="mc-block" data-block="waiting" data-fact="blockers"><span class="mc-block-text">等待 <span class="mc-blocker-item"><span class="state-icon running" role="img" aria-label="進行中" title="進行中"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-player-play-filled" aria-hidden="true"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"></path
+></svg
+></span
+></span
+><a class="mc-blocker" href="#/task/3281" title="#3281">#3281</a
+></span
+></span
+></span
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3282 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+><div class="map-card bar-notice queued has-fam holding"><a class="mc-main" href="#/task/3286" aria-label="#3286 outer-loop-page 子任務 7：入口與紀錄頁，留意，等待中，是 #3081 工廠外迴圈：在控制台上啟動、看六站、決定建議 的子任務"><span class="mc-head"><span class="state-icon holding" role="img" aria-label="等待中" title="等待中" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-hourglass" aria-hidden="true"><path d="M6.5 7h11"></path
+><path d="M6.5 17h11"></path
+><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1"></path
+><path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3286</code
+><span class="of-parent" data-fact="parent">of #3081</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">入口與紀錄頁</span
+></a
+><span class="mc-block" data-block="waiting" data-fact="blockers"><span class="mc-block-text">等待 <span class="mc-blocker-item"><span class="state-icon running" role="img" aria-label="進行中" title="進行中"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-player-play-filled" aria-hidden="true"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"></path
+></svg
+></span
+></span
+><a class="mc-blocker" href="#/task/3281" title="#3281">#3281</a
+></span> <span class="mc-blocker-item"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><a class="mc-blocker" href="#/task/3283" title="#3283">#3283</a
+></span
+></span
+></span
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3286 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+></div
+><button class="mantine-focus-auto more m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="">＋<span class="tabular-nums">2</span> 筆</button
+></div
+><div data-box="審查" class="map-box idle" style="--w: 1; --need: 1;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="審查：1 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-search" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"></path
+><path d="M21 21l-6 -6"></path
+></svg
+></span
+><span class="box-name">審查</span
+><span class="box-count">1 筆</span
+></button
+></div
+><div class="box-cards" style="--cols: 1;"><div class="map-card bar-notice queued has-fam"><a class="mc-main" href="#/task/3283" aria-label="#3283 outer-loop-page 子任務 4：送出動作，留意，是 #3081 工廠外迴圈：在控制台上啟動、看六站、決定建議 的子任務"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3283</code
+><span class="of-parent" data-fact="parent">of #3081</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">送出動作</span
+></a
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3283 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+></div
+></div
+><div data-box="驗證" data-empty="" class="map-box idle" style="--w: 0;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="驗證：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-video" aria-hidden="true"><path d="M15 10l4.553 -2.276a1 1 0 0 1 1.447 .894v6.764a1 1 0 0 1 -1.447 .894l-4.553 -2.276v-4"></path
+><path d="M3 8a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8"></path
+></svg
+></span
+><span class="box-name">驗證</span
+></button
+></div
+><div data-box="上線" data-empty="" class="map-box idle" style="--w: 0;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="上線：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-upload" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path
+><path d="M7 9l5 -5l5 5"></path
+><path d="M12 4l0 12"></path
+></svg
+></span
+><span class="box-name">上線</span
+></button
+></div
+><div data-box="監控" data-empty="" class="map-box idle" style="--w: 0;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="監控：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-activity" aria-hidden="true"><path d="M3 12h4l3 8l4 -16l3 8h4"></path
+></svg
+></span
+><span class="box-name">監控</span
+></button
+></div
+></div
+></section
+><section data-band="bottom" aria-label="暫停" class="map-band bottom"><div class="band-head"><h3 class="band-name">暫停</h3
+><span class="band-sub"><span class="tabular-nums">0</span> 筆</span
+></div
+><div class="map-grid" data-band-empty=""><div data-box="待補充" data-resting="" class="map-box idle owner" style="--col: 1; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="待補充：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-info-circle" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 9h.01"></path
+><path d="M11 12h1v4h1"></path
+></svg
+></span
+><span class="box-name">待補充</span
+></button
+></div
+><div data-box="待裁決" data-resting="" class="map-box idle owner" style="--col: 3; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="待裁決：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-sign-right" aria-hidden="true"><path d="M8 21h4"></path
+><path d="M10 21v-10"></path
+><path d="M10 6v-3"></path
+><path d="M6 6h10l2 2.5l-2 2.5h-10l0 -5"></path
+></svg
+></span
+><span class="box-name">待裁決</span
+></button
+></div
+><div data-box="不處理" data-resting="" class="map-box idle" style="--col: 5; --span: 1;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="不處理：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-off" aria-hidden="true"><path d="M20.042 16.045a9 9 0 0 0 -12.087 -12.087m-2.318 1.677a9 9 0 1 0 12.725 12.73"></path
+><path d="M3 3l18 18"></path
+></svg
+></span
+><span class="box-name">不處理</span
+></button
+></div
+><div data-box="異常" data-resting="" data-anomaly="" class="map-box idle anomaly" style="--col: 6; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="異常：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-x" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"></path
+><path d="M10 10l4 4m0 -4l-4 4"></path
+></svg
+></span
+><span class="box-name">異常</span
+></button
+></div
+></div
+></section
+><div class="map-foot"><div class="map-legend"><span class="legend-group"><span class="state-icon running"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-player-play-filled" aria-hidden="true"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"></path
+></svg
+></span
+><span class="state-text">進行中</span
+></span
+><span class="state-icon waiting"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-user" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"></path
+><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"></path
+></svg
+></span
+><span class="state-text">待決定</span
+></span
+><span class="state-icon queued"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+><span class="state-text">待派工</span
+></span
+><span class="state-icon holding"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-hourglass" aria-hidden="true"><path d="M6.5 7h11"></path
+><path d="M6.5 17h11"></path
+><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1"></path
+><path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1"></path
+></svg
+></span
+><span class="state-text">等待中</span
+></span
+><span class="state-icon unlinked"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-link-off" aria-hidden="true"><path d="M9 15l3 -3m2 -2l1 -1"></path
+><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"></path
+><path d="M3 3l18 18"></path
+><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"></path
+></svg
+></span
+><span class="state-text">關聯未知</span
+></span
+></span
+><span class="legend-group"><span class="legend-item"><span class="legend-bar bar-major" aria-hidden="true"></span>重大</span
+><span class="legend-item"><span class="legend-bar bar-important" aria-hidden="true"></span>重要</span
+><span class="legend-item"><span class="legend-bar bar-notice" aria-hidden="true"></span>留意</span
+><span class="legend-item"><span class="legend-bar bar-normal" aria-hidden="true"></span>一般</span
+><span class="legend-item"><span class="legend-bar bar-unrated" aria-hidden="true"></span>未分級</span
+></span
+></div
+><a class="map-done text-link" href="#/done">已完成 1450 筆<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-right" aria-hidden="true"><path d="M5 12l14 0"></path
+><path d="M13 18l6 -6"></path
+><path d="M13 6l6 6"></path
+></svg
+></a
+></div
+></div
+></section
+><section aria-label="待決定" class="waiting-col"><div class="waiting-scroll"><div class="heading"><div class="heading-row"><h2 class="heading-title">待決定任務</h2
+><button class="mantine-focus-auto mantine-active help-button m_8d3f4000 mantine-ActionIcon-root m_87cf2631 mantine-UnstyledButton-root" data-variant="subtle" data-size="sm" type="button" aria-label="說明：待決定任務" style="--ai-size: var(--ai-size-sm); --ai-radius: var(--mantine-radius-xl); --ai-bg: transparent; --ai-hover: var(--mantine-color-blue-light-hover); --ai-color: var(--mantine-color-blue-light-color); --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent;"><span class="m_8d3afb97 mantine-ActionIcon-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-help-circle" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 16v.01"></path
+><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"></path
+></svg
+></span
+></button
+></div
+><p class="heading-sub">0 筆</p
+></div
+><p class="mantine-focus-auto waiting-empty m_b6d8b162 mantine-Text-root" style="color: var(--mantine-color-dimmed); font-size: calc(0.8125rem * var(--mantine-scale));">沒有任務待決定</p
+></div
+></section
+></div
+></div
+></main
+></div
+></div>
+  
+
+<div data-portal="true" data-mantine-shared-portal-node="true"><div><div class="m_9df02822 mantine-Modal-root" data-centered="true" id="mantine-egtq3mq6x" style="--modal-y-offset: 5dvh; --mb-z-index: 200;"></div
+></div
+><div><div class="m_9df02822 mantine-Modal-root" data-centered="true" id="mantine-kliexn583" style="--modal-y-offset: 5dvh; --mb-z-index: 200;"></div
+></div
+></div
+></body
+></html>
+</script>
+<script type="text/plain" id="p-task">
+<!DOCTYPE html><html lang="zh-Hant" data-mantine-color-scheme="light" style="--top-bar-h: 64px;"><head>
+    
+    
+    <title>(3) factory-console</title>
+    
+    
+  <style>/*CSS*/</style
+></head>
+  <body>
+    <div id="root"><div class="shell"><div class="top-wrap"><header class="top-bar"><h1 class="wordmark m_8a5d1357 mantine-Title-root" data-size="h3" data-order="1" data-top="title" style="--title-fw: var(--mantine-h3-font-weight); --title-lh: var(--mantine-h3-line-height); --title-fz: var(--mantine-h3-font-size);">Factory Console</h1
+><div data-top="nav"><nav aria-label="主導覽" class="main-nav" data-slide="on"><span aria-hidden="true" class="nav-slide" data-visible="true" data-instant="" style="--ind-x: 4px; --ind-y: 4px; --ind-w: 60px; --ind-h: 40px;"></span
+><a href="#/" class="main-nav-item current" aria-current="page"><span class="nav-label">產線</span
+></a
+><a href="#/done" class="main-nav-item"><span class="nav-label">已完成</span
+></a
+><a href="#/update-log" class="main-nav-item"><span class="nav-label">更新日誌</span
+></a
+><a href="#/learn" class="main-nav-item"><span class="nav-label">前情知識</span
+></a
+><a href="#/usage" class="main-nav-item"><span class="nav-label">用量</span
+></a
+></nav
+></div
+><div class="top-right"><span class="live-age" data-top="live-age" role="status" aria-live="off"><span class="live-age-num">0 秒前更新</span
+></span
+><span data-top="bell"><div class="bell"><button class="mantine-focus-auto bell-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="通知" aria-haspopup="true" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-bell" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"></path
+><path d="M9 17v1a3 3 0 0 0 6 0v-1"></path
+></svg
+></button
+></div
+></span
+><span data-top="action"><div class="action-menu"><button class="mantine-focus-auto action-button m_87cf2631 mantine-UnstyledButton-root" type="button" aria-haspopup="menu" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-bolt" aria-hidden="true"><path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"></path
+></svg
+><span>動作</span
+></button
+></div
+></span
+><span data-top="settings"><div class="settings-menu"><button class="mantine-focus-auto settings-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="設定" aria-haspopup="dialog" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-settings" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"></path
+><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"></path
+></svg
+></button
+></div
+></span
+><span class="repo-chip" data-top="repo-slot"><button class="mantine-focus-auto repo-chip-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" data-top="repo" aria-label="chaols-factory-kit/factory-console" aria-expanded="false" aria-controls="_r_6_"><span class="product-avatar" aria-hidden="true" style="width: 36px; height: 36px;"><i class="product-avatar-ring product-avatar-s3" style="background: rgb(38, 136, 217);"></i
+><i class="product-avatar-gap product-avatar-s3" style="inset: 2.5px;"></i
+><i class="product-avatar-body product-avatar-s3 product-avatar-p2" style="inset: 4px; background-color: rgb(82, 189, 40); color: rgb(0, 0, 0); font-size: 13px; --p: #fff7;">FC</i
+></span
+></button
+></span
+></div
+></header
+></div
+><main class="shell-main" data-ready="true"><nav aria-label="麵包屑"><ol class="breadcrumb m_abbac491 mantine-List-root" data-type="none" style="list-style-type: none;"><li class="m_abb6bec2 mantine-List-item"><div class="m_75cd9f71 mantine-List-itemWrapper"><span class="mantine-List-itemLabel"><a href="#/">產線</a
+></span
+></div
+></li
+><li class="m_abb6bec2 mantine-List-item"><div class="m_75cd9f71 mantine-List-itemWrapper"><span class="mantine-List-itemLabel">#3283</span
+></div
+></li
+></ol
+></nav
+><article class="decide three-col" data-decide="3283" data-station="review"><header data-block="decide-header" aria-label="頂端" class="decide-header three-col-head"><h2 class="heading-title"><span class="crumb"><span class="crumb-text"><a class="crumb-parent" href="#/task/3081" title="#3081 工廠外迴圈：在控制台上啟動、看六站、決定建議"><span class="crumb-num crumb-num-parent">3081</span
+><span class="crumb-parent-title">工廠外迴圈：在控制台上啟動、看六站、決定建議</span
+></a
+><span class="crumb-sep" aria-hidden="true">/</span
+><span class="crumb-self" title="outer-loop-page 子任務 4：送出動作"><span class="crumb-num crumb-num-self">3283</span
+><span class="crumb-self-title">送出動作</span
+></span
+></span
+><a class="crumb-gh" href="https://github.com/chaols-factory-kit/factory-console/issues/3283" target="_blank" rel="noreferrer" data-part="github" title="在 GitHub 開啟" aria-label="在 GitHub 開啟"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-brand-github" aria-hidden="true"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"></path
+></svg
+></a
+></span
+></h2
+></header
+><div class="three-col-body" data-task-station="review"><nav class="three-col-left" aria-label="步驟"><div class="step-rail line-tablist" role="tablist" aria-orientation="vertical" aria-label="任務的站"><button class="mantine-focus-auto line-tab step-tab line-tab-walked m_87cf2631 mantine-UnstyledButton-root" type="button" role="tab" id="line-tab-body" aria-selected="false" aria-controls="line-tabpanel" tabindex="-1" data-step="body" data-status="walked" data-first="true" data-out="done"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-check" aria-hidden="true"><path d="M5 12l5 5l10 -10"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label"><span>內文</span
+></span
+></span
+></button
+><button class="mantine-focus-auto line-tab step-tab line-tab-walked m_87cf2631 mantine-UnstyledButton-root" type="button" role="tab" id="line-tab-implement" aria-selected="false" aria-controls="line-tabpanel" tabindex="-1" data-step="implement" data-station="implement" data-status="walked" data-link="done" data-out="done"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-check" aria-hidden="true"><path d="M5 12l5 5l10 -10"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-code" aria-hidden="true"><path d="M7 8l-4 4l4 4"></path
+><path d="M17 8l4 4l-4 4"></path
+><path d="M14 4l-4 16"></path
+></svg
+><span>實作</span
+></span
+><span class="line-tab-why">完成</span
+></span
+></button
+><button class="mantine-focus-auto line-tab step-tab line-tab-queued line-tab-selected m_87cf2631 mantine-UnstyledButton-root" type="button" role="tab" id="line-tab-review" aria-selected="true" aria-controls="line-tabpanel" tabindex="0" data-step="review" data-station="review" data-status="queued" data-link="done"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-search" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"></path
+><path d="M21 21l-6 -6"></path
+></svg
+><span>審查</span
+></span
+><span class="line-tab-why">待派工</span
+></span
+></button
+><button class="mantine-focus-auto line-tab step-tab line-tab-ahead m_87cf2631 mantine-UnstyledButton-root" type="button" role="tab" id="line-tab-verify" aria-selected="false" aria-controls="line-tabpanel" aria-disabled="true" tabindex="-1" title="還沒走到" aria-label="驗證，還沒走到" data-step="verify" data-station="verify" data-status="ahead"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-dashed" aria-hidden="true"><path d="M8.56 3.69a9 9 0 0 0 -2.92 1.95"></path
+><path d="M3.69 8.56a9 9 0 0 0 -.69 3.44"></path
+><path d="M3.69 15.44a9 9 0 0 0 1.95 2.92"></path
+><path d="M8.56 20.31a9 9 0 0 0 3.44 .69"></path
+><path d="M15.44 20.31a9 9 0 0 0 2.92 -1.95"></path
+><path d="M20.31 15.44a9 9 0 0 0 .69 -3.44"></path
+><path d="M20.31 8.56a9 9 0 0 0 -1.95 -2.92"></path
+><path d="M15.44 3.69a9 9 0 0 0 -3.44 -.69"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-video" aria-hidden="true"><path d="M15 10l4.553 -2.276a1 1 0 0 1 1.447 .894v6.764a1 1 0 0 1 -1.447 .894l-4.553 -2.276v-4"></path
+><path d="M3 8a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8"></path
+></svg
+><span>驗證</span
+></span
+></span
+></button
+><button class="mantine-focus-auto line-tab step-tab line-tab-ahead m_87cf2631 mantine-UnstyledButton-root" type="button" role="tab" id="line-tab-ship" aria-selected="false" aria-controls="line-tabpanel" aria-disabled="true" tabindex="-1" title="還沒走到" aria-label="上線，還沒走到" data-step="ship" data-station="ship" data-status="ahead" data-last="true"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-dashed" aria-hidden="true"><path d="M8.56 3.69a9 9 0 0 0 -2.92 1.95"></path
+><path d="M3.69 8.56a9 9 0 0 0 -.69 3.44"></path
+><path d="M3.69 15.44a9 9 0 0 0 1.95 2.92"></path
+><path d="M8.56 20.31a9 9 0 0 0 3.44 .69"></path
+><path d="M15.44 20.31a9 9 0 0 0 2.92 -1.95"></path
+><path d="M20.31 15.44a9 9 0 0 0 .69 -3.44"></path
+><path d="M20.31 8.56a9 9 0 0 0 -1.95 -2.92"></path
+><path d="M15.44 3.69a9 9 0 0 0 -3.44 -.69"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-upload" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path
+><path d="M7 9l5 -5l5 5"></path
+><path d="M12 4l0 12"></path
+></svg
+><span>上線</span
+></span
+></span
+></button
+></div
+><div class="follow"><button class="mantine-focus-auto follow-btn m_87cf2631 mantine-UnstyledButton-root" type="button" data-part="follow" data-f="on" aria-disabled="true"><span class="follow-ic" aria-hidden="true"><span class="follow-pulse"></span
+></span
+><span>跟隨中</span
+></button
+></div
+></nav
+><div data-reading-scope="" role="tabpanel" id="line-tabpanel" aria-labelledby="line-tab-review" class="handling-tabpanel three-col-mid _article_1f6cx_3"><div class="station-panel-body review-scene" data-station-panel="review"><div class="stepper" role="list"><div class="stepper-round-item" role="listitem"><div class="stepper-round" data-stepper-round="true">第 1 輪</div
+><div class="stepper-steps" role="list"><div class="stepper-step" data-state="current" role="listitem"><span class="stepper-dot" data-stepper-dot="true" data-state="current"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+><div class="stepper-head"><button class="mantine-focus-auto stepper-title m_87cf2631 mantine-UnstyledButton-root" type="button" data-stepper-title="true" aria-expanded="true">待派工<span class="stepper-arrow" data-stepper-arrow="true" aria-hidden="true"></span
+></button
+><span class="stepper-time" data-stepper-time="true"><span data-stepper-at="true"></span
+><span data-stepper-note="true"></span
+></span
+></div
+><div class="stepper-body" data-stepper-body="true"></div
+></div
+></div
+></div
+></div
+></div
+></div
+><button class="mantine-focus-auto mantine-active info-toggle m_77c9d27d mantine-Button-root m_87cf2631 mantine-UnstyledButton-root" data-variant="default" data-size="xs" type="button" data-part="info-toggle" aria-expanded="false" aria-controls="info-rail-drawer" style="--button-height: var(--button-height-xs); --button-padding-x: var(--button-padding-x-xs); --button-fz: var(--mantine-font-size-xs); --button-bg: var(--mantine-color-default); --button-hover: var(--mantine-color-default-hover); --button-color: var(--mantine-color-default-color); --button-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--mantine-color-default-border);"><span class="m_80f1301b mantine-Button-inner"><span class="m_811560b9 mantine-Button-label">資訊</span
+></span
+></button
+><aside id="info-rail-drawer" class="three-col-right" data-block="info-rail" data-open="false" aria-label="資訊"><div class="info-rail"><section data-info="task" aria-label="這筆任務"><h3 class="info-title">這筆任務</h3
+><dl class="info-facts"><div class="info-row" data-row="sev"><dt class="info-muted">等級</dt
+><dd><button class="mantine-focus-auto tag-trigger m_87cf2631 mantine-UnstyledButton-root" type="button" aria-expanded="false" aria-haspopup="true" data-help="sev"><span class="tag-group" data-tag="severity"><span class="chip tag-sev" data-sev="notice"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-eye" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"></path
+><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"></path
+></svg
+><span class="chip-text">留意</span
+></span
+></span
+><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-chevron-down" aria-hidden="true"><path d="M6 9l6 6l6 -6"></path
+></svg
+></button
+></dd
+></div
+><div class="info-row" data-row="kind"><dt class="info-muted">類型</dt
+><dd><button class="mantine-focus-auto tag-trigger m_87cf2631 mantine-UnstyledButton-root" type="button" aria-expanded="false" aria-haspopup="true" data-help="kind"><span class="chip">還沒分類</span
+><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-chevron-down" aria-hidden="true"><path d="M6 9l6 6l6 -6"></path
+></svg
+></button
+></dd
+></div
+><div class="info-row" data-row="who"><dt class="info-muted">誰處理</dt
+><dd><button class="mantine-focus-auto tag-trigger m_87cf2631 mantine-UnstyledButton-root" type="button" aria-expanded="false" aria-haspopup="true" data-help="who"><span class="chip">親自決定</span
+><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-chevron-down" aria-hidden="true"><path d="M6 9l6 6l6 -6"></path
+></svg
+></button
+></dd
+></div
+><div class="info-row" data-row="pr"><dt class="info-muted">PR</dt
+><dd><a class="chip text-link" href="https://github.com/chaols-factory-kit/factory-console/pull/3296" target="_blank" rel="noreferrer noopener">#3296</a
+><button class="mantine-focus-auto tag-trigger m_87cf2631 mantine-UnstyledButton-root" type="button" aria-expanded="false" aria-haspopup="true" data-help="pr"><span class="chip">開著</span
+><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-chevron-down" aria-hidden="true"><path d="M6 9l6 6l6 -6"></path
+></svg
+></button
+></dd
+></div
+><div class="info-row" data-row="ci"><dt class="info-muted">CI</dt
+><dd><button class="mantine-focus-auto tag-trigger m_87cf2631 mantine-UnstyledButton-root" type="button" aria-expanded="false" aria-haspopup="true" data-help="ci"><span class="chip">通過</span
+><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-chevron-down" aria-hidden="true"><path d="M6 9l6 6l6 -6"></path
+></svg
+></button
+></dd
+></div
+><div class="info-row" data-row="sha"><dt class="info-muted">commit</dt
+><dd><span class="info-sha">120a72d</span
+></dd
+></div
+></dl
+></section
+><section data-info="decisions" aria-label="決定"><h3 class="info-title">決定</h3
+><p class="mantine-focus-auto info-muted m_b6d8b162 mantine-Text-root">沒有決定</p
+></section
+><section data-info="history" aria-label="歷史"><h3 class="info-title">歷史</h3
+><a class="_link_zx1ct_2" href="#/task/3283/history" data-history-link="true"><span class="_name_zx1ct_19">完整歷史</span
+></a
+></section
+></div
+></aside
+></div
+></article
+></main
+></div
+></div>
+  
+
+<div data-portal="true" data-mantine-shared-portal-node="true"><div><div class="m_9df02822 mantine-Modal-root" data-centered="true" id="mantine-8vpbz94vy" style="--modal-y-offset: 5dvh; --mb-z-index: 200;"></div
+></div
+><div><div class="m_9df02822 mantine-Modal-root" data-centered="true" id="mantine-df9nxw9ic" style="--modal-y-offset: 5dvh; --mb-z-index: 200;"></div
+></div
+></div
+></body
+></html>
+</script>
+<script type="text/plain" id="p-mhome">
+<!DOCTYPE html><html lang="zh-Hant" data-mantine-color-scheme="light"><head>
+    
+    
+    <title>(3) factory-console</title>
+    
+    
+  <style>/*CSS*/</style
+></head>
+  <body>
+    <div id="root"><div class="m-shell"><header class="m-header"><span class="m-repo">Factory Console</span
+><span class="live-age" data-top="live-age" role="status" aria-live="off"><span class="live-age-num">4 秒前更新</span
+></span
+><div class="bell"><button class="mantine-focus-auto bell-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="通知" aria-haspopup="true" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-bell" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"></path
+><path d="M9 17v1a3 3 0 0 0 6 0v-1"></path
+></svg
+></button
+></div
+><button class="mantine-focus-auto m-avatar m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="chaols-factory-kit/factory-console" aria-haspopup="dialog" aria-expanded="false"><span class="product-avatar" aria-hidden="true" style="width: 32px; height: 32px;"><i class="product-avatar-ring product-avatar-s3" style="background: rgb(38, 136, 217);"></i
+><i class="product-avatar-gap product-avatar-s3" style="inset: 2px;"></i
+><i class="product-avatar-body product-avatar-s3 product-avatar-p2" style="inset: 3px; background-color: rgb(82, 189, 40); color: rgb(0, 0, 0); font-size: 13px; --p: #fff7;">FC</i
+></span
+></button
+></header
+><main class="m-main" data-paged="true" data-ready="true"><div class="m-pager"><div class="m-pager-strip" style="transform: translateX(-100%);"><div class="m-pane" data-pane="prev" aria-hidden="true" inert=""></div
+><div class="m-pane" data-pane="current"><div class="m-github-links"><div class="m-banners"><div class="_bar_19js4_2" role="status"><span class="_dot_19js4_16" aria-hidden="true"></span
+><span>合併佇列還在讀。讀完之前，卡片先不標「合併中」，停在驗證關卡的先標「確認是否在合併中」。</span
+></div
+></div
+><section class="m-status-cards" aria-label="現況"><button class="mantine-focus-auto m-status-card m_87cf2631 mantine-UnstyledButton-root" type="button" data-cell="waiting" aria-expanded="false"><span class="m-status-label">待決定</span
+><span class="m-status-count num-tabular" data-count="">0</span
+></button
+><button class="mantine-focus-auto m-status-card m_87cf2631 mantine-UnstyledButton-root" type="button" data-cell="major" aria-expanded="false"><span class="m-status-label">重大與重要</span
+><span class="m-status-count num-tabular" data-count="">2</span
+></button
+><button class="mantine-focus-auto m-status-card m_87cf2631 mantine-UnstyledButton-root" type="button" data-cell="running" aria-expanded="false"><span class="m-status-label">進行中</span
+><span class="m-status-count num-tabular" data-count="">1</span
+></button
+><button class="mantine-focus-auto m-status-card m_87cf2631 mantine-UnstyledButton-root" type="button" data-cell="queued" aria-expanded="false"><span class="m-status-label">待派工與等待中</span
+><span class="m-status-count num-tabular" data-count="">11</span
+></button
+></section
+><section id="open" aria-label="產線圖" class="pipeline-map"><div class="map-frame"><section data-band="top" aria-label="待核准" class="map-band top"><div class="band-head"><h3 class="band-name">待核准</h3
+><span class="band-sub"><span class="tabular-nums">0</span> 筆</span
+></div
+><div class="map-grid" data-band-empty=""><div data-box="規格關卡" data-resting="" class="map-box idle owner" style="--col: 1; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="規格關卡：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-flag" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"></path
+><path d="M5 21v-7"></path
+></svg
+></span
+><span class="box-name">規格關卡</span
+></button
+></div
+><div data-box="審查關卡" data-resting="" class="map-box idle owner" style="--col: 3; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="審查關卡：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-flag" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"></path
+><path d="M5 21v-7"></path
+></svg
+></span
+><span class="box-name">審查關卡</span
+></button
+></div
+><div data-box="驗證關卡" data-resting="" class="map-box idle owner" style="--col: 5; --span: 3;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="驗證關卡：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-flag" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"></path
+><path d="M5 21v-7"></path
+></svg
+></span
+><span class="box-name">驗證關卡</span
+></button
+></div
+></div
+></section
+><section data-band="mid" aria-label="產線" class="map-band mid"><div class="band-head"><h3 class="band-name">產線</h3
+><span class="band-sub"><span class="tabular-nums">12</span> 筆</span
+></div
+><div class="map-grid"><div data-box="分辨" class="map-box idle" style="--w: 1; --need: 1;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="分辨：1 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></span
+><span class="box-name">分辨</span
+><span class="box-count">1 筆</span
+></button
+></div
+><div class="box-cards" style="--cols: 1;"><a class="map-card bar-unrated queued" href="#/task/3272" aria-label="#3272 設定選單的工人數改成一個標題，下面一台一列；設定與頭像選單都寫位址，還沒分級"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3272</code
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">設定選單的工人數改成一個標題，下面一台一列；設定與頭像選單都寫位址</span
+></a
+></div
+></div
+><div data-box="規格" class="map-box idle" style="--w: 4; --need: 2;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="規格：4 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-file-text" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path
+><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"></path
+><path d="M9 9l1 0"></path
+><path d="M9 13l6 0"></path
+><path d="M9 17l6 0"></path
+></svg
+></span
+><span class="box-name">規格</span
+><span class="box-count">待派工 2 ・等待中 2</span
+></button
+></div
+><div class="box-cards" style="--cols: 1;"><a class="map-card bar-major queued" href="#/task/3082" aria-label="#3082 與腳手架差異：看完再決定升級或略過，重大，規格：拆任務"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3082</code
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">與腳手架差異：看完再決定升級或略過</span
+><span class="mc-stage" data-stage="" data-fact="stage">拆任務</span
+></a
+><a class="map-card bar-major queued" href="#/task/3289" aria-label="#3289 任務頁看得到這一筆的決定模式，也能改，重大，規格：需求"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3289</code
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">任務頁看得到這一筆的決定模式，也能改</span
+><span class="mc-stage" data-stage="" data-fact="stage">需求</span
+></a
+></div
+><button class="mantine-focus-auto more m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="">＋<span class="tabular-nums">2</span> 筆</button
+></div
+><div data-box="實作" class="map-box has-running" style="--w: 6; --need: 3;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="實作：6 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-code" aria-hidden="true"><path d="M7 8l-4 4l4 4"></path
+><path d="M17 8l4 4l-4 4"></path
+><path d="M14 4l-4 16"></path
+></svg
+></span
+><span class="box-name">實作</span
+><span class="box-count">待派工 1 ・等待中 4</span
+></button
+></div
+><div class="box-cards" style="--cols: 1;"><div class="map-card bar-normal running has-fam"><a class="mc-main" href="#/task/3281" aria-label="#3281 outer-loop-page 子任務 2：外迴圈頁，一般，是 #3081 工廠外迴圈：在控制台上啟動、看六站、決定建議 的子任務"><span class="mc-head"><span class="state-icon running" role="img" aria-label="進行中" title="進行中" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-player-play-filled" aria-hidden="true"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3281</code
+><span class="of-parent" data-fact="parent">of #3081</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">外迴圈頁</span
+></a
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3281 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+><div class="map-card bar-notice queued has-fam"><a class="mc-main" href="#/task/3261" aria-label="#3261 machine-history 子任務 3：畫面，留意，是 #3255 用量頁看得到輔機過去的 CPU、記憶體與斷線 的子任務"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3261</code
+><span class="of-parent" data-fact="parent">of #3255</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">畫面</span
+></a
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3261 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+></div
+><button class="mantine-focus-auto more m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="">＋<span class="tabular-nums">4</span> 筆</button
+></div
+><div data-box="審查" class="map-box idle" style="--w: 1; --need: 1;"><div class="box-top"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="審查：1 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-search" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"></path
+><path d="M21 21l-6 -6"></path
+></svg
+></span
+><span class="box-name">審查</span
+><span class="box-count">1 筆</span
+></button
+></div
+><div class="box-cards" style="--cols: 1;"><div class="map-card bar-notice queued has-fam"><a class="mc-main" href="#/task/3283" aria-label="#3283 outer-loop-page 子任務 4：送出動作，留意，是 #3081 工廠外迴圈：在控制台上啟動、看六站、決定建議 的子任務"><span class="mc-head"><span class="state-icon queued" role="img" aria-label="待派工" title="待派工" data-fact="state"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><code class="mc-no m_b183c0a2 mantine-Code-root" data-fact="title" dir="ltr" style="padding-inline: 0rem; background: none; font-size: var(--mantine-font-size-xs);">#3283</code
+><span class="of-parent" data-fact="parent">of #3081</span
+></span
+><span class="mantine-focus-auto m_b6d8b162 mantine-Text-root" data-truncate="end" data-title="" data-fact="title" style="font-size: calc(0.8125rem * var(--mantine-scale)); min-width: 0rem;">送出動作</span
+></a
+><button class="mantine-focus-auto fam-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="標出 #3283 的家族" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-git-fork" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path
+><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"></path
+><path d="M12 12l0 4"></path
+></svg
+></button
+></div
+></div
+></div
+><div data-box="驗證" data-empty="" class="map-box idle" style="--w: 0;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="驗證：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-video" aria-hidden="true"><path d="M15 10l4.553 -2.276a1 1 0 0 1 1.447 .894v6.764a1 1 0 0 1 -1.447 .894l-4.553 -2.276v-4"></path
+><path d="M3 8a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8"></path
+></svg
+></span
+><span class="box-name">驗證</span
+></button
+></div
+><div data-box="上線" data-empty="" class="map-box idle" style="--w: 0;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="上線：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-upload" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path
+><path d="M7 9l5 -5l5 5"></path
+><path d="M12 4l0 12"></path
+></svg
+></span
+><span class="box-name">上線</span
+></button
+></div
+><div data-box="監控" data-empty="" class="map-box idle" style="--w: 0;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="監控：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-activity" aria-hidden="true"><path d="M3 12h4l3 8l4 -16l3 8h4"></path
+></svg
+></span
+><span class="box-name">監控</span
+></button
+></div
+></div
+></section
+><section data-band="bottom" aria-label="暫停" class="map-band bottom"><div class="band-head"><h3 class="band-name">暫停</h3
+><span class="band-sub"><span class="tabular-nums">0</span> 筆</span
+></div
+><div class="map-grid" data-band-empty=""><div data-box="待補充" data-resting="" class="map-box idle owner" style="--col: 1; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="待補充：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-info-circle" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 9h.01"></path
+><path d="M11 12h1v4h1"></path
+></svg
+></span
+><span class="box-name">待補充</span
+></button
+></div
+><div data-box="待裁決" data-resting="" class="map-box idle owner" style="--col: 3; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="待裁決：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-sign-right" aria-hidden="true"><path d="M8 21h4"></path
+><path d="M10 21v-10"></path
+><path d="M10 6v-3"></path
+><path d="M6 6h10l2 2.5l-2 2.5h-10l0 -5"></path
+></svg
+></span
+><span class="box-name">待裁決</span
+></button
+></div
+><div data-box="不處理" data-resting="" class="map-box idle" style="--col: 5; --span: 1;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="不處理：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-off" aria-hidden="true"><path d="M20.042 16.045a9 9 0 0 0 -12.087 -12.087m-2.318 1.677a9 9 0 1 0 12.725 12.73"></path
+><path d="M3 3l18 18"></path
+></svg
+></span
+><span class="box-name">不處理</span
+></button
+></div
+><div data-box="異常" data-resting="" data-anomaly="" class="map-box idle anomaly" style="--col: 6; --span: 2;"><button class="mantine-focus-auto box-head m_87cf2631 mantine-UnstyledButton-root" type="button" data-nav="" aria-label="異常：0 筆"><span class="box-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-x" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"></path
+><path d="M10 10l4 4m0 -4l-4 4"></path
+></svg
+></span
+><span class="box-name">異常</span
+></button
+></div
+></div
+></section
+><div class="map-foot"><div class="map-legend"><span class="legend-group"><span class="state-icon running"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-player-play-filled" aria-hidden="true"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"></path
+></svg
+></span
+><span class="state-text">進行中</span
+></span
+><span class="state-icon waiting"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-user" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"></path
+><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"></path
+></svg
+></span
+><span class="state-text">待決定</span
+></span
+><span class="state-icon queued"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+><span class="state-text">待派工</span
+></span
+><span class="state-icon holding"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-hourglass" aria-hidden="true"><path d="M6.5 7h11"></path
+><path d="M6.5 17h11"></path
+><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1"></path
+><path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1"></path
+></svg
+></span
+><span class="state-text">等待中</span
+></span
+><span class="state-icon unlinked"><span class="state-glyph" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-link-off" aria-hidden="true"><path d="M9 15l3 -3m2 -2l1 -1"></path
+><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"></path
+><path d="M3 3l18 18"></path
+><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"></path
+></svg
+></span
+><span class="state-text">關聯未知</span
+></span
+></span
+><span class="legend-group"><span class="legend-item"><span class="legend-bar bar-major" aria-hidden="true"></span>重大</span
+><span class="legend-item"><span class="legend-bar bar-important" aria-hidden="true"></span>重要</span
+><span class="legend-item"><span class="legend-bar bar-notice" aria-hidden="true"></span>留意</span
+><span class="legend-item"><span class="legend-bar bar-normal" aria-hidden="true"></span>一般</span
+><span class="legend-item"><span class="legend-bar bar-unrated" aria-hidden="true"></span>未分級</span
+></span
+></div
+><a class="map-done text-link" href="#/done">已完成 1450 筆<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-right" aria-hidden="true"><path d="M5 12l14 0"></path
+><path d="M13 18l6 -6"></path
+><path d="M13 6l6 6"></path
+></svg
+></a
+></div
+></div
+></section
+></div
+></div
+><div class="m-pane" data-pane="next" aria-hidden="true" inert=""></div
+></div
+></div
+></main
+><nav aria-label="主要" class="m-tabs"><span class="m-tab-bar" aria-hidden="true" data-visible="true" style="--m-idx: 0; --m-swipe: 0;"></span
+><a href="#/m/line" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-layout-dashboard" aria-hidden="true"><path d="M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1"></path
+><path d="M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1"></path
+><path d="M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1"></path
+><path d="M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1"></path
+></svg
+><span class="m-tab-label">產線</span
+></a
+><a href="#/m" aria-disabled="true"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-user" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"></path
+><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"></path
+></svg
+><span class="m-tab-label">待決定</span
+></a
+><a href="#/m/done"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-check" aria-hidden="true"><path d="M5 12l5 5l10 -10"></path
+></svg
+><span class="m-tab-label">已完成</span
+></a
+><a href="#/m/specs"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-file-text" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path
+><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"></path
+><path d="M9 9l1 0"></path
+><path d="M9 13l6 0"></path
+><path d="M9 17l6 0"></path
+></svg
+><span class="m-tab-label">更新日誌</span
+></a
+><a href="#/m/more"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-dots" aria-hidden="true"><path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path
+><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path
+><path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path
+></svg
+><span class="m-tab-label">更多</span
+></a
+></nav
+></div
+></div>
+  
+
+<div data-portal="true" data-mantine-shared-portal-node="true"></div
+></body
+></html>
+</script>
+<script type="text/plain" id="p-mtask">
+<!DOCTYPE html><html lang="zh-Hant" data-mantine-color-scheme="light"><head>
+    
+    
+    <title>Factory Console</title>
+    
+    
+  <style>/*CSS*/</style
+></head>
+  <body>
+    <div id="root"><div class="m-shell"><header class="m-header"><span class="m-repo">Factory Console</span
+><div class="bell"><button class="mantine-focus-auto bell-button round-btn m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="通知" aria-haspopup="true" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-bell" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"></path
+><path d="M9 17v1a3 3 0 0 0 6 0v-1"></path
+></svg
+></button
+></div
+><button class="mantine-focus-auto m-avatar m-avatar-empty m_87cf2631 mantine-UnstyledButton-root" type="button" aria-label="repo 資訊" disabled=""><span class="product-avatar product-avatar-empty" aria-hidden="true" style="width: 32px; height: 32px;"></span
+></button
+></header
+><main class="m-main"><div class="m-banners"></div
+><div class="m-task"><a class="m-back" href="#/m/line">‹ 產線</a
+><header class="m-task-head" data-part="task-head" aria-label="頂端"><h2 class="m-task-title"><span class="crumb"><span class="crumb-text"><span class="crumb-self" title="outer-loop-page 子任務 4：送出動作"><span class="crumb-num crumb-num-self">3283</span
+><span class="crumb-self-title">outer-loop-page 子任務 4：送出動作</span
+></span
+></span
+></span
+></h2
+><div class="m-task-head-line"><button class="mantine-focus-auto m-task-status m_87cf2631 mantine-UnstyledButton-root" type="button" data-part="status">審查，待派工</button
+></div
+><dl class="m-task-facts"><dt>等級</dt
+><dd><span class="tag-group" data-tag="severity"><span class="chip tag-sev" data-sev="notice"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-eye" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"></path
+><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"></path
+></svg
+><span class="chip-text">留意</span
+></span
+><span class="tag-note">好撤銷 × 大範圍</span
+></span
+></dd
+><dt>類型</dt
+><dd>還沒分類</dd
+><dt data-row="who">誰處理</dt
+><dd data-row="who"><span class="chip">自動</span
+></dd
+><dt data-row="pr">PR</dt
+><dd data-row="pr"><span class="chip">#3296</span
+><span class="chip">開著</span
+></dd
+><dt data-row="ci">CI</dt
+><dd data-row="ci"><span class="chip">通過</span
+></dd
+><dt data-row="sha">commit</dt
+><dd data-row="sha"><span class="info-sha">120a72d</span
+></dd
+><dt>被擋住</dt
+><dd><a class="m-task-ref" data-part="blocked-by" href="#/m/task/3280">#3280</a
+></dd
+></dl
+></header
+><div><div class="step-rail m-stepper" role="list" aria-label="任務的站"><div role="listitem" class="step-tab m-step" data-step="body" data-status="walked"><button class="mantine-focus-auto m-step-btn m_87cf2631 mantine-UnstyledButton-root" type="button" id="m-step-body" data-part="step"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-check" aria-hidden="true"><path d="M5 12l5 5l10 -10"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label">內文</span
+></span
+></button
+></div
+><div role="listitem" class="step-tab m-step" data-step="implement" data-status="walked"><button class="mantine-focus-auto m-step-btn m_87cf2631 mantine-UnstyledButton-root" type="button" id="m-step-implement" data-part="step"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-check" aria-hidden="true"><path d="M5 12l5 5l10 -10"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label">實作</span
+><span class="line-tab-why">完成</span
+></span
+></button
+></div
+><div role="listitem" class="step-tab m-step" data-step="review" data-status="queued"><button class="mantine-focus-auto m-step-btn m_87cf2631 mantine-UnstyledButton-root" type="button" id="m-step-review" data-part="step" aria-current="true" aria-controls="m-step-content"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label">審查</span
+><span class="line-tab-why">待派工</span
+></span
+></button
+></div
+><div role="listitem" class="step-tab m-step" data-step="verify" data-status="ahead"><button class="mantine-focus-auto m-step-btn m_87cf2631 mantine-UnstyledButton-root" type="button" id="m-step-verify" data-part="step" aria-disabled="true"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-dashed" aria-hidden="true"><path d="M8.56 3.69a9 9 0 0 0 -2.92 1.95"></path
+><path d="M3.69 8.56a9 9 0 0 0 -.69 3.44"></path
+><path d="M3.69 15.44a9 9 0 0 0 1.95 2.92"></path
+><path d="M8.56 20.31a9 9 0 0 0 3.44 .69"></path
+><path d="M15.44 20.31a9 9 0 0 0 2.92 -1.95"></path
+><path d="M20.31 15.44a9 9 0 0 0 .69 -3.44"></path
+><path d="M20.31 8.56a9 9 0 0 0 -1.95 -2.92"></path
+><path d="M15.44 3.69a9 9 0 0 0 -3.44 -.69"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label">驗證</span
+><span class="line-tab-why">還沒走到</span
+></span
+></button
+></div
+><div role="listitem" class="step-tab m-step" data-step="ship" data-status="ahead" data-last="true"><button class="mantine-focus-auto m-step-btn m_87cf2631 mantine-UnstyledButton-root" type="button" id="m-step-ship" data-part="step" aria-disabled="true"><span class="step-dot" aria-hidden="true"><span class="line-tab-mark"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-circle-dashed" aria-hidden="true"><path d="M8.56 3.69a9 9 0 0 0 -2.92 1.95"></path
+><path d="M3.69 8.56a9 9 0 0 0 -.69 3.44"></path
+><path d="M3.69 15.44a9 9 0 0 0 1.95 2.92"></path
+><path d="M8.56 20.31a9 9 0 0 0 3.44 .69"></path
+><path d="M15.44 20.31a9 9 0 0 0 2.92 -1.95"></path
+><path d="M20.31 15.44a9 9 0 0 0 .69 -3.44"></path
+><path d="M20.31 8.56a9 9 0 0 0 -1.95 -2.92"></path
+><path d="M15.44 3.69a9 9 0 0 0 -3.44 -.69"></path
+></svg
+></span
+></span
+><span class="step-text"><span class="line-tab-label">上線</span
+><span class="line-tab-why">還沒走到</span
+></span
+></button
+></div
+></div
+></div
+><div><div data-reading-scope="" id="m-step-content" class="m-step-content" role="region" aria-labelledby="m-step-review"><div class="station-panel-body review-scene" data-station-panel="review"><div class="stepper" role="list"><div class="stepper-round-item" role="listitem"><div class="stepper-round" data-stepper-round="true">第 1 輪</div
+><div class="stepper-steps" role="list"><div class="stepper-step" data-state="current" role="listitem"><span class="stepper-dot" data-stepper-dot="true" data-state="current"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-clock" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"></path
+><path d="M12 7v5l3 3"></path
+></svg
+></span
+><div class="stepper-head"><button class="mantine-focus-auto stepper-title m_87cf2631 mantine-UnstyledButton-root" type="button" data-stepper-title="true" aria-expanded="true">待派工<span class="stepper-arrow" data-stepper-arrow="true" aria-hidden="true"></span
+></button
+><span class="stepper-time" data-stepper-time="true"><span data-stepper-at="true"></span
+><span data-stepper-note="true"></span
+></span
+></div
+><div class="stepper-body" data-stepper-body="true"></div
+></div
+></div
+></div
+></div
+></div
+></div
+></div
+><div class="m-task-lists" data-part="task-lists"><section class="m-task-rel" data-part="children"><h3>子任務</h3
+><p>沒有子任務</p
+></section
+><section class="m-task-rel" data-part="blocks"><h3>擋住別人</h3
+><div role="list"><div role="listitem"><a class="m-task-ref" href="#/m/task/3284">#3284</a
+></div
+><div role="listitem"><a class="m-task-ref" href="#/m/task/3286">#3286</a
+></div
+></div
+></section
+><details class="m-task-sec" data-section="decisions"><summary><span class="m-decisions-arrow" data-when="closed" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-caret-right-filled" aria-hidden="true"><path d="M9 6c0 -.852 .986 -1.297 1.623 -.783l.084 .076l6 6a1 1 0 0 1 .083 1.32l-.083 .094l-6 6l-.094 .083l-.077 .054l-.096 .054l-.036 .017l-.067 .027l-.108 .032l-.053 .01l-.06 .01l-.057 .004l-.059 .002l-.059 -.002l-.058 -.005l-.06 -.009l-.052 -.01l-.108 -.032l-.067 -.027l-.132 -.07l-.09 -.065l-.081 -.073l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057l-.002 -12.059z"></path
+></svg
+></span
+><span class="m-decisions-arrow" data-when="open" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="tabler-icon tabler-icon-caret-down-filled" aria-hidden="true"><path d="M18 9c.852 0 1.297 .986 .783 1.623l-.076 .084l-6 6a1 1 0 0 1 -1.32 .083l-.094 -.083l-6 -6l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057v-.118l.005 -.058l.009 -.06l.01 -.052l.032 -.108l.027 -.067l.07 -.132l.065 -.09l.073 -.081l.094 -.083l.077 -.054l.096 -.054l.036 -.017l.067 -.027l.108 -.032l.053 -.01l.06 -.01l.057 -.004l12.059 -.002z"></path
+></svg
+></span>決定（0）</summary
+><p>沒有決定</p
+></details
+></div
+><div class="_root_1yskl_2" data-part="history-entry"><a class="_link_1yskl_7" href="#/m/task/3283/history" data-history-link="true"><span class="_top_1yskl_16"><span>完整歷史</span
+></span
+></a
+></div
+></div
+></main
+><nav aria-label="主要" class="m-tabs"><span class="m-tab-bar" aria-hidden="true" data-visible="true" style="--m-idx: 0;"></span
+><a href="#/m/line" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-layout-dashboard" aria-hidden="true"><path d="M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1"></path
+><path d="M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1"></path
+><path d="M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1"></path
+><path d="M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1"></path
+></svg
+><span class="m-tab-label">產線</span
+></a
+><a href="#/m"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-user" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"></path
+><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"></path
+></svg
+><span class="m-tab-label">待決定</span
+></a
+><a href="#/m/done"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-check" aria-hidden="true"><path d="M5 12l5 5l10 -10"></path
+></svg
+><span class="m-tab-label">已完成</span
+></a
+><a href="#/m/specs"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-file-text" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path
+><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"></path
+><path d="M9 9l1 0"></path
+><path d="M9 13l6 0"></path
+><path d="M9 17l6 0"></path
+></svg
+><span class="m-tab-label">更新日誌</span
+></a
+><a href="#/m/more"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-dots" aria-hidden="true"><path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path
+><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path
+><path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path
+></svg
+><span class="m-tab-label">更多</span
+></a
+></nav
+></div
+></div>
+  
+
+</body
+></html>
+</script>
+</html>

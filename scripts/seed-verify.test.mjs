@@ -131,6 +131,14 @@ describe("seed-verify", () => {
     ["樣本太少那一組兩邊都夠", "timeline/changes-few.json", (t) => t.replace("2026-12-03T12:00:00Z", "2026-12-02T09:00:00Z"), "changes-few.json 沒有一邊少於 3 筆"],
     ["極端量改動不超過 12 次", "timeline/changes-extreme.json", (t) => JSON.stringify(JSON.parse(t).slice(0, 5)), "沒有超過 12 次"],
     ["seed/dispatch-rounds.jsonl 被改", "dispatch-rounds.jsonl", (t) => t.replace("4893", "4892"), "dispatch-rounds.jsonl 的內容變了"],
+    // 輔機（machine-history 7.1 到 7.3）。
+    ["輔機紀錄沒有斷線", "timeline/machines.jsonl", (t) => t.replaceAll('"reachable":false', '"reachable":true'), "machines.jsonl 要有 2 次"],
+    ["兩台的紀錄只剩一台", "timeline/machines-two.jsonl", (t) => t.replaceAll("zz-helper-b", "zz-helper-a"), "machines-two.jsonl 的機器跟"],
+    ["兩台的紀錄沒有跨過主機停止詢問", "timeline/machines-two.jsonl", (t) => t.split("\n").filter((l) => !l.includes("2026-12-02T")).join("\n"), "跨過主機停止詢問"],
+    ["還沒恢復那一份已經恢復", "timeline/machines-ongoing.jsonl", (t) => t.replaceAll('"reachable":false', '"reachable":true'), "machines-ongoing.jsonl 的最後一行"],
+    ["沒有斷過那一份有斷線", "timeline/machines-clean.jsonl", (t) => t.replace('"reachable":true', '"reachable":false'), "machines-clean.jsonl 不可以有斷線"],
+    ["斷 30 次那一份不到 30 次", "timeline/machines-many.jsonl", (t) => t.split("\n").slice(0, 200).join("\n"), "machines-many.jsonl 要有 30 次"],
+    ["登記的名稱不是合成字", "timeline/factory-helpers.json", (t) => t.replaceAll("zz-helper", "real-helper"), "factory-helpers.json"],
   ];
   for (const [name, file, change, message] of timelineCases) {
     it(`用量頁第二區：${name}就失敗並指出`, () =>

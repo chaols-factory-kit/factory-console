@@ -94,6 +94,91 @@ write("rounds.jsonl", jsonl(rows));
   write("rounds-extreme.jsonl", jsonl(ext));
 }
 
+// ---------- 輔機紀錄與登記（specs/machine-history design 第 6 節 Boundary 2） ----------
+// 名稱與 ssh 是 zz- 開頭的合成字，測試拿它們確認回應裡沒有。
+const LOG_START = at("2026-11-30T06:00:00Z");
+
+// 一台的紀錄。outages 是 [連不上, 恢復]；恢復是 null 表示到現在還沒恢復。
+// 一般每 5 分鐘一行，開始與恢復的前後 10 分鐘每分鐘一行。主機紀錄斷開的那一段不放行。
+function helperRows(name, shift, outages) {
+  const spans = outages.map(([from, to]) => [at(from), to === null ? NOW : at(to)]);
+  const out = [];
+  for (let t = LOG_START, i = 0; t < NOW; t += MIN, i++) {
+    if (t >= GAP[0] && t < GAP[1]) continue;
+    const edge = spans.some((span) => span.some((e) => Math.abs(t - e) <= 10 * MIN));
+    if (!edge && i % 5 !== 0) continue;
+    const reachable = !spans.some(([a, b]) => t >= a && t < b);
+    // 連續 2 次問不到才判連不上：連不上的前一分鐘已經問不到，reachable 還是 true。
+    const answered = reachable && !spans.some(([a]) => t === a - MIN);
+    const busy = Math.max(0, Math.sin(i / 190 + shift)) ** 2;
+    const cpu = Math.min(98, Math.max(2, 7 + 74 * busy + 5 * Math.sin(i / 17 + shift)));
+    const mem = 0.21 + 0.34 * busy + 0.02 * Math.cos(i / 41 + shift);
+    out.push({
+      at: iso(t),
+      name,
+      reachable,
+      cpu_percent: answered ? Math.round(cpu * 10) / 10 : null,
+      memory_used: answered ? Math.round(mem * 16 * GIB) : null,
+      memory_total: answered ? 16 * GIB : null,
+    });
+  }
+  return out;
+}
+// 兩台交錯寫在同一個檔，照時間排。
+const merged = (...lists) => lists.flat().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+
+const ONE = "zz-helper";
+const TWO = ["zz-helper-a", "zz-helper-b"];
+const register = (names) =>
+  JSON.stringify({ dispatch: { machines: names.map((name) => ({ name, ssh: `zz-user@${name}.invalid`, slots: 4 })) } }) + "\n";
+write("factory-helpers.json", register([ONE]));
+write("factory-helpers-two.json", register(TWO));
+
+// 一台，兩次連不上，都在 24 小時內。
+write(
+  "machines.jsonl",
+  jsonl(
+    helperRows(ONE, 0, [
+      ["2026-12-03T21:10:00Z", "2026-12-03T21:14:00Z"],
+      ["2026-12-04T05:41:00Z", "2026-12-04T10:38:00Z"],
+    ]),
+  ),
+);
+// 兩台。第一台有一次跨過主機停止詢問（GAP）。
+write(
+  "machines-two.jsonl",
+  jsonl(
+    merged(
+      helperRows(TWO[0], 0, [
+        ["2026-12-02T19:30:00Z", "2026-12-02T20:40:00Z"],
+        ["2026-12-04T05:41:00Z", "2026-12-04T10:38:00Z"],
+      ]),
+      helperRows(TWO[1], 2.1, [["2026-12-04T01:05:00Z", "2026-12-04T02:20:00Z"]]),
+    ),
+  ),
+);
+// 現在還連不上。
+write(
+  "machines-ongoing.jsonl",
+  jsonl(
+    helperRows(ONE, 0, [
+      ["2026-12-03T21:10:00Z", "2026-12-03T21:14:00Z"],
+      ["2026-12-04T09:20:00Z", null],
+    ]),
+  ),
+);
+// 沒有斷過。
+write("machines-clean.jsonl", jsonl(helperRows(ONE, 0, [])));
+// 斷 30 次：最後 23 小時，每 45 分鐘一次，一次 2 到 8 分鐘。
+{
+  const first = Date.parse("2026-12-03T13:00:00Z");
+  const many = Array.from({ length: 30 }, (_, k) => {
+    const from = first + k * 45 * MIN;
+    return [iso(from), iso(from + (2 + (k % 7)) * MIN)];
+  });
+  write("machines-many.jsonl", jsonl(helperRows(ONE, 0, many)));
+}
+
 // ---------- 動作紀錄 ----------
 const SKILL = { triage: "fac-triage", implement: "fac-implement", review: "fac-review", verify: "fac-verify", monitor: "fac-monitor" };
 const attr = (key, value) => ({ key, value });

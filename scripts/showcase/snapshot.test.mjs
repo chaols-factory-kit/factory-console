@@ -246,6 +246,51 @@ describe("takeSnapshot", () => {
     expect(written).toEqual({ cooldown: { ok: true, minutes_left: 0 } });
   });
 
+  it("輔機的過去留在展示版（machine-history 6.2、6.3），沒有機器名稱與位址，/api/usage 的即時數字照舊拿掉", async () => {
+    const dir = tmp();
+    const put = (name, text) => {
+      writeFileSync(join(dir, name), text);
+      return join(dir, name);
+    };
+    const row = (at, o) => JSON.stringify({ at, name: "zz-host", ...o }) + "\n";
+    const app = createApp({
+      port: 4870,
+      repo: "a/b",
+      source: "github",
+      hasCredential: () => false,
+      webRoot: join(dir, "nonexistent"),
+      now: () => "2026-12-04T12:00:00Z",
+      usage: {
+        runningFile: put("dispatch-running.json", "{}"),
+        outcomeFile: put("dispatch-outcome.json", "{}"),
+        traceDir: join(dir, "traces"),
+        configFile: put("factory.json", JSON.stringify({ dispatch: { machines: [{ name: "zz-host", ssh: "zz-ssh@192.168.0.9", slots: 4 }] } })),
+        machinesFile: put(
+          "dispatch-machines.jsonl",
+          row("2026-12-04T11:00:00Z", { reachable: true, cpu_percent: 39, memory_used: 31, memory_total: 100 }) +
+            row("2026-12-04T11:01:00Z", { reachable: false, reason: "192.168.0.9" }) +
+            row("2026-12-04T11:05:00Z", { reachable: true, cpu_percent: 41, memory_used: 32, memory_total: 100 }),
+        ),
+      },
+    });
+    const c = fakeConsole({ override: { "/api/usage": { machine: { cpu: { now: 37 } }, cooldown: { ok: true } } } });
+    const fetch = async (url, init) =>
+      new URL(url).pathname === "/api/usage/timeline"
+        ? app.request("/api/usage/timeline", { headers: { Host: "127.0.0.1:4870" } })
+        : c.fetch(url, init);
+    const out = join(tmp(), "out");
+    const r = await runSnapshot({ base: BASE, fetch, ctx: CTX, outDir: out, clock });
+    const read = (p) => readFileSync(join(out, "api", r.manifest.files[p].file), "utf8");
+    const text = read("/api/usage/timeline");
+    expect(text).not.toContain("zz-");
+    expect(text).not.toContain("192.168");
+    const [helper] = JSON.parse(text).machine.helpers;
+    expect(helper.label).toBe("輔機");
+    expect(helper.points.map((p) => p.cpu)).toContain(41);
+    expect(helper.outages).toEqual([{ from: "2026-12-04T11:01:00.000Z", to: "2026-12-04T11:05:00.000Z", end: "recovered" }]);
+    expect(JSON.parse(read("/api/usage"))).toEqual({ cooldown: { ok: true } });
+  });
+
   describe("機器（multi-machine 1.4）", () => {
     // 走真的 /api/machines：讀三個帶機器名稱、ssh 與位址的檔案。
     async function snapshotOf(machines) {
