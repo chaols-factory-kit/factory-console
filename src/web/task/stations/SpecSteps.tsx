@@ -59,9 +59,10 @@ export function OnOpen({ onOpen, children }: { onOpen: () => void; children: Rea
   return children;
 }
 
-// 做完的決定：「你退回了」加原因全文、「你核准了」有原話才引用、「自動核准」不引用。
-export function DoneDecision({ outcome, auto = false, quote }: { outcome: "approved" | "returned"; auto?: boolean; quote: string | null }): ReactNode {
-  const head = outcome === "returned" ? "你退回了" : auto ? "自動核准" : "你核准了";
+// 做完的決定：「你退回了」加原因全文、「你核准了」有原話才引用、「自動核准」不引用。代決定寫「代你」。
+export function DoneDecision({ outcome, auto = false, proxy = false, quote }: { outcome: "approved" | "returned"; auto?: boolean; proxy?: boolean; quote: string | null }): ReactNode {
+  const who = proxy ? "代你" : "你";
+  const head = outcome === "returned" ? `${who}退回了` : auto ? "自動核准" : `${who}核准了`;
   return (
     <section data-block="spec-decision" data-outcome={outcome} data-auto={auto ? "" : undefined} aria-label="決定">
       <p data-part="scene-text">{head}</p>

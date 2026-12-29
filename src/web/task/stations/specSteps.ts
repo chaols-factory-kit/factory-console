@@ -139,9 +139,8 @@ export function specSteps(task: Task, doc: SpecDoc, rows: RunRow[], versions: Sp
     prev = cur;
   }
 
-  // 派工自動核准的決定：落在這一輪的時間範圍、而且沒指到別道的，這一輪沒有決定。
+  // 派工自動核准的決定：落在這一輪的時間範圍、而且沒指到別道的，這一輪沒有決定。沒有 gate 的算全部。
   const autos = (task.decisions ?? []).filter((d) => d.station === "spec" && d.who === "auto");
-  const mentions = (text: string, g: Gate): boolean => text.includes(g);
   for (const [k, r] of raw.entries()) {
     if (r.outcome !== "approved" || r.auto) continue;
     const next = raw[k + 1]?.startAt ?? Number.POSITIVE_INFINITY;
@@ -150,8 +149,7 @@ export function specSteps(task: Task, doc: SpecDoc, rows: RunRow[], versions: Sp
     r.auto = autos.some((d) => {
       const t = ms(d.at);
       if (t === null || t < lo || t > hi) return false;
-      const others = GATES.filter((g) => g !== gate && mentions(d.result, g));
-      return mentions(d.result, gate) || others.length === 0;
+      return d.gate === undefined || d.gate === gate;
     });
   }
 

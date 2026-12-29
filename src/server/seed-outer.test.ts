@@ -71,19 +71,21 @@ const PHASES = {
   "picked-done": "done",
   shared: "different",
 } as const;
+// 狀態檔讀不懂的兩種：任務沒有待裁決的、有待裁決的。
+const UNREADABLE = ["unreadable", "unreadable-asked"] as const;
 
 describe("預覽的外迴圈", () => {
   it("種類跟 seed/outer/ 的資料夾一樣", () => {
     expect([...SEED_OUTER_KINDS].sort()).toEqual(readdirSync(join(SEED, "outer")).sort());
-    expect([...SEED_OUTER_KINDS].sort()).toEqual([...Object.keys(PHASES), "unreadable"].sort());
+    expect([...SEED_OUTER_KINDS].sort()).toEqual([...Object.keys(PHASES), ...UNREADABLE].sort());
   });
 
   it.each(Object.entries(PHASES))("%s 回 phase %s", async (kind, phase) => {
     expect((await view(kind)).phase).toBe(phase);
   });
 
-  it("unreadable 回失敗", async () => {
-    expect(await outer("unreadable")).toEqual({ ok: false, reason: `狀態檔 ${TASK}.json 的 stage 認不得` });
+  it.each(UNREADABLE)("%s 回失敗", async (kind) => {
+    expect(await outer(kind)).toEqual({ ok: false, reason: `狀態檔 ${TASK}.json 的 stage 認不得` });
   });
 
   it("只認清單裡的種類，不能拿來指別的路徑", async () => {

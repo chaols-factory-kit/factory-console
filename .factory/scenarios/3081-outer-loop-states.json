@@ -1,6 +1,6 @@
 {
   "name": "外迴圈頁：各種狀態",
   "tasks": "all",
-  "how": "seed 模式，頁面網址的 # 前面加 ?seed-outer=<種類>，例如 /?seed-outer=decide#/outer-loop（手機 /?seed-outer=decide#/m/outer-loop）。種類：waiting 有任務沒有狀態檔、running 三站進行中、decide 兩個建議待決定（一個標不確定）、rewriting 一個正在重寫、applying 進行中而且問題很多、merging 合併中有開著的 PR、different 改的跟建議不一樣而且字很長、done 改好了有已合併的 PR、nothing 沒有問題、failed 停在進行、closed 任務被手動關掉、unreadable 讀取失敗、checking 改好了正在比對、blocked 改的工人停下來等廠主、mismatch 內容不一樣（一個已經選了、還剩一個）。different 是只有多出檔案與沒有記帳。picked 合併中、picked-done 改好了：兩個都核准，一個選照改的留下、一個選不改。不帶 seed-outer 是「還沒跑過」。外迴圈任務是 #9960，只有帶了參數才出現在任務清單。按鈕的成功與失敗沿用 ?seed-action=ok 與 fail",
+  "how": "seed 模式，頁面網址的 # 前面加 ?seed-outer=<種類>，例如 /?seed-outer=decide#/outer-loop（手機 /?seed-outer=decide#/m/outer-loop）。種類：waiting 有任務沒有狀態檔、running 三站進行中、decide 兩個建議待決定（一個標不確定）、rewriting 一個正在重寫、applying 進行中而且問題很多、merging 合併中有開著的 PR、different 改的跟建議不一樣而且字很長、done 改好了有已合併的 PR、nothing 沒有問題、failed 停在進行、closed 任務被手動關掉、unreadable 讀取失敗、checking 改好了正在比對、blocked 改的工人停下來等廠主、mismatch 內容不一樣（一個已經選了、還剩一個）。different 是只有多出檔案與沒有記帳。picked 合併中、picked-done 改好了：兩個都核准，一個選照改的留下、一個選不改。unreadable-asked 狀態檔讀不懂、任務帶 fac-needs-decision，待決定有一張「讀不到外迴圈的狀態」的卡（unreadable 那一筆沒帶，沒有卡），看卡用 /?seed-outer=unreadable-asked#/（手機 #/m），點下去外迴圈頁寫讀不到的原因。不帶 seed-outer 是「還沒跑過」。外迴圈任務是 #9960，只有帶了參數才出現在任務清單。按鈕的成功與失敗沿用 ?seed-action=ok 與 fail",
   "from": "specs/outer-loop-page/"
 }

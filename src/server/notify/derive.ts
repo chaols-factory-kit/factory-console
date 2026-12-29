@@ -44,6 +44,9 @@ interface Gate {
   gated: boolean; // 三個關卡可能被自動通過；待裁決與待補充不會
 }
 
+// 外迴圈任務只通知等廠主決定的那一件，位置一律是「工廠外迴圈」：它不走產品產線。
+const OUTER_GATE: Gate = { key: "decide", kind: "decision", to: "工廠外迴圈", gated: false };
+
 function gateOf(label: string, before: readonly string[]): Gate | null {
   if (label === "fac-needs-spec") return { key: "spec", kind: "decision", to: "規格關卡", gated: true };
   if (REVIEW_LABELS.includes(label) && before.includes(IN_PR)) {
@@ -102,12 +105,13 @@ export function deriveNotifications(input: DeriveInput): NotificationItem[] {
     };
     const level = task.severity?.level ?? null;
     const title = task.title;
+    const outer = task.outer;
     const taken = new Set<string>();
 
     events.forEach((ev, idx) => {
       const before = [...present];
       if (ev.action === "labeled") {
-        const gate = gateOf(ev.label, before);
+        const gate = outer === undefined ? gateOf(ev.label, before) : ev.label === "fac-needs-decision" ? OUTER_GATE : null;
         const at = Date.parse(ev.at);
         if (gate !== null && at >= floor && (!gate.gated || needsOwner())) {
           const id = `${task.number}.${gate.key}.${Math.floor(at / 1000)}`;
@@ -119,7 +123,8 @@ export function deriveNotifications(input: DeriveInput): NotificationItem[] {
                 const nx = events[k];
                 if (nx.label !== ev.label) continue;
                 if (nx.action === "labeled") break;
-                const to = boxAfter(k) ?? (task.state === "closed" ? ({ type: "closed" } as Where) : ENTRY);
+                const after = outer === undefined ? boxAfter(k) : null;
+                const to = after ?? (task.state === "closed" ? ({ type: "closed" } as Where) : outer === undefined ? ENTRY : box(OUTER_GATE.to));
                 handled = { to, at: iso(Date.parse(nx.at)) };
                 break;
               }
@@ -128,18 +133,22 @@ export function deriveNotifications(input: DeriveInput): NotificationItem[] {
             if (handled === null && shipping && gate.key === "verify") {
               handled = { to: box("上線"), at: iso(Date.parse(task.place?.since ?? ev.at)) };
             }
-            out.push({
-              id,
-              number: task.number,
-              title,
-              kind: gate.kind,
-              level,
-              from: lastBox(before),
-              to: box(gate.to),
-              reason: null,
-              at: iso(at),
-              handled,
-            });
+            // 外迴圈：標籤還在但不用廠主做事（剛送出、派工還沒撕），那一則不發。
+            const idle = outer !== undefined && handled === null && outer.waiting === null;
+            if (!idle) {
+              out.push({
+                id,
+                number: task.number,
+                title,
+                kind: gate.kind,
+                level,
+                from: outer === undefined ? lastBox(before) : box(OUTER_GATE.to),
+                to: box(gate.to),
+                reason: null,
+                at: iso(at),
+                handled,
+              });
+            }
           }
         }
         const p = present.indexOf(ev.label);
@@ -174,7 +183,7 @@ export function deriveNotifications(input: DeriveInput): NotificationItem[] {
       }
     }
 
-    if (task.state === "closed" && task.closed_at !== undefined) {
+    if (outer === undefined && task.state === "closed" && task.closed_at !== undefined) {
       const at = Date.parse(task.closed_at);
       if (!Number.isNaN(at) && at >= floor && input.parentOf(task.number) === null) {
         out.push({

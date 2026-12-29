@@ -1,5 +1,6 @@
 // 更新日誌的合成（specs/update-log design 6.1）。
 // 純函式：輸入三份既有資料（任務、PR、規格檔案），不打任何新請求。
+import { OUTER_LABEL } from "../../shared/outer-loop.ts";
 import { compareSeverity, deriveSeverity, type SeverityLevel } from "../../shared/severity.ts";
 import type { EvidenceRef, UpdateLogItem, UpdateLogKind, UpdateLogTier } from "../../shared/update-log.ts";
 import { matchPulls } from "../line/pull.ts";
@@ -139,6 +140,8 @@ export function composeUpdateLog(
     // 1. 候選：已關、不帶 fac-kind-chore。
     if (issue.state !== "closed" || !issue.closed_at) continue;
     if (issue.labels.includes("fac-kind-chore")) continue;
+    // 外迴圈任務改的是工廠，不是產品。
+    if (issue.labels.includes(OUTER_LABEL)) continue;
     // 2. 有父任務的不放。
     if (issue.parent !== undefined) continue;
     // 沒有類型標籤的拿不到類型，不放。

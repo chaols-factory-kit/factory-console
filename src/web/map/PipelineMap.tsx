@@ -3,6 +3,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { type FamilyMark, familyOf } from "../../shared/family.ts";
 import type { Box, Relations, Task } from "../../shared/model.ts";
 import { isQueueChecking } from "../../shared/handling.ts";
+import { listable } from "../../shared/outer-loop.ts";
 import { compareSeverity } from "../../shared/severity.ts";
 import { useAutoNumbers } from "../state/useHandlingCtx.ts";
 import { type HeldCards, useHeld } from "../actions/sentDecision.ts";
@@ -264,7 +265,7 @@ export function PipelineMap({
   // 顯示清單：補顯示的那幾筆留在原站、進行中。只有畫框與換框閃用它，其餘照真實 tasks。
   const display = useRunHold(tasks, kinds);
   const flashing = useMoveFlash(display, kinds);
-  const closed = tasks.filter((t) => t.state === "closed").length;
+  const closed = tasks.filter((t) => t.state === "closed" && listable(t)).length;
 
   // 標出哪一家：只是這個元件的 state，不存、不送、不寫。卸載就沒了。
   const [picked, setPicked] = useState<number | null>(null);

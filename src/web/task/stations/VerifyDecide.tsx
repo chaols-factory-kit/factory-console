@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Decision, Task } from "../../../shared/model.ts";
 import { formatTime } from "../../time.ts";
 import { VerifyGateActions } from "../ActionDock.tsx";
-import { ACTION, WHO } from "../decisionLine.ts";
+import { actionOf, WHO } from "../decisionLine.ts";
 import { NextBar } from "../NextBar.tsx";
 
 // 證據那一步底部的按鈕。合併與退回照 ActionDock 驗證關卡那一段原樣搬來，送出的路徑與 body 不變。
@@ -52,10 +52,10 @@ export function VerifyDecided({
       <div className="decided-item">
         <div className="decided-meta">
           {WHO[decision.who]}
-          {ACTION[decision.station]}
+          {actionOf(decision)}
           <span className="decided-time">{formatTime(decision.at)}</span>
         </div>
-        <div className="decided-result">{decision.result}</div>
+        {decision.result === "" ? null : <div className="decided-result">{decision.result}</div>}
       </div>
     </section>
   );

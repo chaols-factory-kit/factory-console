@@ -75,6 +75,8 @@ export function handlingOf(
 // 一筆任務可能有幾條在等：只要有一條是 owner 整筆就是 owner。
 // 沒有等待項目（只靠審查那一格加進來的）用 cell: "review"。
 export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
+  // 外迴圈要廠主決定的事一律親自決定，不看設定。
+  if (task.outer !== undefined) return "owner";
   if (isParked(task)) return "parked";
   // 派工停手：不論設定都是親自決定。判法見 specs/dispatch-stopped-owner/design.md 6.2。
   // 停手之後 PR 已合併（有 merged_at）的不算，往下照原本判斷。見 specs/dispatch-stopped-merged/design.md 6.2。

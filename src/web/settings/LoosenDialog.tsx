@@ -1,6 +1,7 @@
 import { Button, List } from "@mantine/core";
 import { useEffect, type ReactNode } from "react";
 import { costOf } from "./costs.ts";
+import styles from "./LoosenDialog.module.css";
 
 export interface ReleasedGate {
   id: string;
@@ -13,6 +14,9 @@ export function LoosenDialog(props: {
   alwaysStop: string[];
   onConfirm: () => void;
   onCancel: () => void;
+  title?: string;
+  // 「照樣停的」下面那一段。
+  extra?: ReactNode;
 }): ReactNode {
   const { onCancel } = props;
   // 代價相同的格合成一條，順序照第一次出現。
@@ -38,8 +42,8 @@ export function LoosenDialog(props: {
 
   return (
     <div className="loosen-backdrop">
-      <div className="loosen-dialog" role="alertdialog" aria-modal="true" aria-label="改成自動決定之前先看">
-        <p className="loosen-title">你要把這幾格改成自動決定：</p>
+      <div className={`loosen-dialog ${styles.scroll}`} role="alertdialog" aria-modal="true" aria-label="改成自動決定之前先看">
+        <p className="loosen-title">{props.title ?? "你要把這幾格改成自動決定："}</p>
         <List className="loosen-list">
           {groups.map((g) => (
             <List.Item key={g.cost} data-gate={g.ids.join(" ")}>
@@ -50,6 +54,7 @@ export function LoosenDialog(props: {
         {props.alwaysStop.length > 0 ? (
           <p className="loosen-always">照樣停的：{props.alwaysStop.join("、")}</p>
         ) : null}
+        {props.extra}
         <div className="loosen-actions">
           <Button variant="default" onClick={props.onCancel}>取消</Button>
           <Button onClick={props.onConfirm}>我了解</Button>

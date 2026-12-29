@@ -4,6 +4,7 @@ import { readQueueInput, type QueueInput } from "../line/queue.ts";
 import { assembleTasks, type LineContext } from "../routes/read.ts";
 import type { PullInfo, ReadSource, SpecFile, TimelineEvent } from "../source/types.ts";
 import { STATIONS } from "../../shared/model.ts";
+import { OUTER_LABEL } from "../../shared/outer-loop.ts";
 import type { Memo } from "./memo.ts";
 import { slimClosed } from "./slim.ts";
 
@@ -52,7 +53,8 @@ function closedWrap(
   const running = line.runningTasks?.() ?? new Set<number>();
   const specKey = specs.map((s) => s.sha).join(",");
   return (issue, matched, build) => {
-    if (issue.state !== "closed") return build();
+    // 外迴圈任務不暫存：要不要廠主做事看狀態檔，不在下面的指紋裡。
+    if (issue.state !== "closed" || issue.labels.includes(OUTER_LABEL)) return build();
     const fingerprint = JSON.stringify([
       issue.state,
       STATIONS.map((s) => traces.get(issue.number, s)),
