@@ -8,7 +8,7 @@ import { waitedTime } from "./stepClock.ts";
 
 // 審查站的輪與步驟。純函式，不碰網路。（specs/task-stepper-review/design.md 6.1）
 
-export type ReviewStepTitle = "待派工" | "執行紀錄" | "風險說明" | "決定";
+export type ReviewStepTitle = "待派工" | "執行紀錄" | "程式檢查結果" | "決定";
 
 export interface ReviewStep {
   // 輪號加步驟名。資料更新之間要穩定。
@@ -190,7 +190,7 @@ export function reviewSteps(
     }
 
     if (span.note !== null) {
-      push("風險說明", "done", {
+      push("程式檢查結果", "done", {
         pull: span.note.pull,
         round: span.note.round,
         waiting,

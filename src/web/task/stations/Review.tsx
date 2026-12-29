@@ -70,7 +70,7 @@ function stepSpec(
         children:
           step.state === "current" && running ? <StationRunningLog share={share} /> : <DoneRun task={task} runN={step.runN ?? null} />,
       };
-    case "風險說明": {
+    case "程式檢查結果": {
       const pull = step.pull;
       const round = step.round;
       return {
@@ -140,7 +140,7 @@ export function Review({
   const latest = task.pulls.reduce<number | null>((m, p) => (m === null || p.number > m ? p.number : m), null);
   const running = stationRunning(task, "review");
   const empty = !asking && !running && rounds.length === 0 && task.pulls.length === 0 && task.severity.level !== "major";
-  const lastNote = rounds.at(-1)?.steps.find((s) => s.title === "風險說明");
+  const lastNote = rounds.at(-1)?.steps.find((s) => s.title === "程式檢查結果");
   const withHalt = useHaltRounds(task, "review");
   const specs: RoundSpec[] = withHalt(
     rounds.map((r) => ({

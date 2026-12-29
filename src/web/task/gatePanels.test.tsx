@@ -448,7 +448,7 @@ describe("審查站", () => {
     expect(heads[1]).toMatch(/^第 2 輪/);
     // 停在關卡：最後一步是第 2 輪的風險說明，預設展開的只有它。
     expect(host.querySelectorAll("[data-stepper-body]")).toHaveLength(1);
-    const risk = [...host.querySelectorAll<HTMLElement>("[data-stepper-title]")].filter((e) => e.textContent === "風險說明");
+    const risk = [...host.querySelectorAll<HTMLElement>("[data-stepper-title]")].filter((e) => e.textContent === "程式檢查結果");
     expect(risk).toHaveLength(2);
     const bodies = [...host.querySelectorAll('[data-stepper-body]')].filter((b) => b.querySelector('[data-block="pr-line"]'));
     expect(bodies).toHaveLength(1);
@@ -467,7 +467,7 @@ describe("審查站", () => {
     const t = atBox("審查關卡", { pulls: [pull({ rounds, risk_note: rounds[0]!.risk_note })] });
     const host = await mount(t, {}, "review");
     const titles = [...host.querySelectorAll("[data-stepper-title]")].map((e) => e.textContent);
-    expect(titles.at(-1)).toBe("風險說明");
+    expect(titles.at(-1)).toBe("程式檢查結果");
     expect(titles).not.toContain("決定");
     const body = host.querySelector('[data-stepper-body]');
     expect(body?.querySelector('[data-block="review-decide"]')).not.toBeNull();

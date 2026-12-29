@@ -51,7 +51,7 @@ describe("新舊兩種說明", () => {
     const pr = toPullRequest(pull({ head_sha: head, comments: [{ ...next("abcdef1", "2026-03-01T10:00:00Z"), actor: "stranger" }] }));
     expect(pr.risk_note).toBeNull();
     expect(pr.rounds).toEqual([]);
-    expect(pr.impersonated_notes.map((n) => [n.kind, n.actor])).toEqual([["風險說明", "stranger"]]);
+    expect(pr.impersonated_notes.map((n) => [n.kind, n.actor])).toEqual([["程式檢查結果", "stranger"]]);
   });
 });
 
@@ -161,7 +161,7 @@ describe("證據算不算數", () => {
     expect(pr.risk_note).toBeNull();
     expect(pr.impersonated_notes.map((n) => [n.kind, n.actor])).toEqual([
       ["證據", "stranger"],
-      ["風險說明", "stranger"],
+      ["程式檢查結果", "stranger"],
     ]);
   });
 

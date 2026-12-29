@@ -83,12 +83,12 @@ describe("帳號還問不到：手機版寫明原因", () => {
   it("審查頁：旗標成立，寫那一句，不寫讀不到風險說明", async () => {
     const host = await review(taskOf({ account_unknown: true, status_labels: ["fac-review-flagged"] }));
     expect(host.querySelector('[data-part="account-unknown"]')?.textContent).toBe(NOTE);
-    expect(host.textContent).not.toContain("讀不到風險說明");
+    expect(host.textContent).not.toContain("讀不到程式檢查結果");
   });
 
   it("審查頁：旗標沒有而沒有風險說明，仍是原本的字", async () => {
     const host = await review(taskOf({ status_labels: ["fac-review-flagged"] }));
-    expect(host.textContent).toContain("讀不到風險說明，不能當成沒有風險。");
+    expect(host.textContent).toContain("讀不到程式檢查結果，不能當成沒有風險。");
     expect(host.textContent).not.toContain(NOTE);
   });
 });

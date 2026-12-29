@@ -74,7 +74,7 @@ export function noteText(task: Task, handling: Handling = "owner"): NoteText {
   else if (labels.includes("fac-wont-do")) what = "確認不做，關掉任務";
   else if (labels.includes("fac-evidence")) what = "看證據，合併或退回";
   else if (first?.gate !== undefined) what = `看${CELL_NAME[first.gate] ?? ""}，核准或退回`;
-  else if (labels.includes("fac-review-flagged")) what = "看風險說明，決定要不要往下走";
+  else if (labels.includes("fac-review-flagged")) what = "看程式檢查結果，決定要不要往下走";
   else if (anomaly !== undefined) what = anomaly;
   else what = box === "" ? "要你處理" : `在${box}等你`;
   return { what, gate: gate === "" ? "關卡" : gate, reason: waitingLine(task, handling) ?? ship, title: waitingTitle(task, handling) };
