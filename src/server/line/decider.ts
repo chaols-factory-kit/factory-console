@@ -1,3 +1,4 @@
+import { screenName } from "../../shared/check-note.ts";
 import type { Decision, DecisionStation, DecisionWho, Station } from "../../shared/model.ts";
 import { contentFirstLine, type RawComment, type StateEntry } from "./comments.ts";
 import { HEADLINE } from "./stopped.ts";
@@ -87,7 +88,8 @@ function placeOf(title: string): { station: DecisionStation; gate?: Gate } | nul
     if (gate !== undefined) return { station: "spec", gate };
   }
   if (/合併|證據/.test(title)) return { station: "verify" };
-  if (/風險說明|程式檢查結果/.test(title)) return { station: "review" };
+  // 舊標題先換成現在的名稱再比，兩種寫法都認。
+  if (screenName(title).includes("程式檢查結果")) return { station: "review" };
   return null;
 }
 

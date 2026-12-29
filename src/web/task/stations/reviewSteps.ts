@@ -173,6 +173,7 @@ export function reviewSteps(
 
     // 決定：只有最後一輪，而且這一輪有風險說明。只在決定之後才有這一步。
     // 等廠主的時候按鈕在風險說明那一步底部（waiting）。
+    // 先看任務停在哪：還停在審查關卡就是等廠主，有決定留言也一樣（跟驗證站同一個判法）。
     let decideAt: number | null = null;
     let waiting = false;
     let auto = false;
@@ -183,8 +184,8 @@ export function reviewSteps(
         .map((d) => ({ d, at: ms(d.at) }))
         .filter((x): x is { d: (typeof decisions)[number]; at: number } => x.at !== null && x.at >= noteT)
         .at(-1);
-      if (mineDecision !== undefined) decided = { at: mineDecision.at, d: mineDecision.d };
-      else if (task.place?.box === "審查關卡" && !gateAuto && unknownGate === null) waiting = true;
+      if (task.place?.box === "審查關卡" && !gateAuto && unknownGate === null) waiting = true;
+      else if (mineDecision !== undefined) decided = { at: mineDecision.at, d: mineDecision.d };
       else if (gateAuto) auto = true;
       decideAt = decided?.at ?? (auto ? noteT : null);
     }
