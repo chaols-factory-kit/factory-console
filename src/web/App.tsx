@@ -66,6 +66,7 @@ import { MobileTask } from "./mobile/MobileTask.tsx";
 import { MobileWontDoPage } from "./mobile/MobileWontDo.tsx";
 import { MobileSpecs, MobileSpecView } from "./mobile/MobileSpecs.tsx";
 import { useIsMobile } from "./useIsMobile.ts";
+import { useRecordPageOpen, type RecordOpen } from "./page-opens/useRecordPageOpen.ts";
 import { UsagePage } from "./usage/UsagePage.tsx";
 import { MachinesProvider } from "./machines/MachinesContext.tsx";
 import { useMachines } from "./machines/useMachines.ts";
@@ -198,12 +199,13 @@ function routeKeyOf(route: Route): string {
   return `${r.page}:${String(id)}`;
 }
 
-export function App(): ReactNode {
+// recordOpen：換到一種頁時記一次。main.tsx 傳進來；沒傳就不記。
+export function App({ recordOpen }: { recordOpen?: RecordOpen } = {}): ReactNode {
   return (
     <GateSettingsProvider>
       <SendFeedProvider>
         <RowLockProvider>
-          <AppBody />
+          <AppBody recordOpen={recordOpen} />
         </RowLockProvider>
       </SendFeedProvider>
     </GateSettingsProvider>
@@ -215,7 +217,7 @@ function isDirectTaskRoute(route: Route, mobile: boolean): boolean {
   return mobile ? route.page === "m-task" && route.number !== null : route.page === "task" && route.number !== null;
 }
 
-function AppBody(): ReactNode {
+function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactNode {
   const isMobile = useIsMobile();
   const [parsedRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   // 帶位置的網址照螢幕寬度換成電腦版或手機版，網址不改寫。
@@ -408,16 +410,23 @@ function AppBody(): ReactNode {
   const anyQueueChecking = waitingQueue?.some(isQueueChecking) ?? false;
   // 打開手機版的第一個落點：有親自決定或合併佇列還沒定的停在待決定頁，否則換到產線頁。只判一次。
   const landingDecided = useRef(false);
+  // 停在哪裡已經看得出來了。要換走的那一次不設，等網址真的換掉。
+  const [landed, setLanded] = useState(false);
   useEffect(() => {
-    if (landingDecided.current || !isMobile) return;
+    if (!isMobile) return;
     if (rawRoute.page !== "m-home") {
       landingDecided.current = true;
+      setLanded(true);
       return;
     }
+    if (landingDecided.current) return;
     if (!tasksFailed && (pending === null || !relationsSettled)) return;
     landingDecided.current = true;
     if (pending === null || (pending === 0 && !anyQueueChecking)) window.location.replace("#/m/line");
+    else setLanded(true);
   }, [isMobile, rawRoute.page, tasksFailed, pending, anyQueueChecking, relationsSettled]);
+  // 開頁紀錄。手機打開在 #/m、還沒決定停不停在這裡時先不記。
+  useRecordPageOpen(rawRoute, isMobile, isMobile && rawRoute.page === "m-home" && !landed, recordOpen);
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；
   // 手機沒有 usePoll（lastOk 不動），跟 useGateWatch 自己讀成功的次數。電腦與手機外殼共用。
   const liveTick = `${poll.lastOk ?? ""}|${watch.reads}`;

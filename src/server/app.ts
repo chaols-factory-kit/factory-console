@@ -11,6 +11,7 @@ import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
+import { registerPageOpenRoutes } from "./routes/page-open.ts";
 import { createCiCache } from "./history/cache.ts";
 import { registerCiLogRoutes } from "./routes/ci-log.ts";
 import { registerHistoryRoutes } from "./routes/history.ts";
@@ -201,6 +202,9 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.fetchCommitTime ? { fetchCommitTime: opts.fetchCommitTime } : {}),
   });
+
+  // 開頁紀錄：不打 GitHub，不用憑證。寫進日誌的是最外層的中介層。
+  registerPageOpenRoutes(app);
 
   // 頭像代抓：只放行設定帳號，不帶憑證。
   registerAvatarRoutes(app, { account: () => opts.line?.account ?? null });

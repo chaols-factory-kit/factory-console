@@ -6,6 +6,7 @@ import "./mobile/mobile.css";
 import "./updatelog/updatelog.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { sendPageOpen } from "./page-opens/record.ts";
 import { Providers } from "./Providers.tsx";
 import { installSeedTasks } from "./seedTasks.ts";
 import { Trial } from "./Trial.tsx";
@@ -24,7 +25,7 @@ async function start(): Promise<void> {
     installSeedTasks();
   }
   createRoot(document.getElementById("root")!).render(
-    <Providers>{trial ? <Trial /> : <App />}</Providers>,
+    <Providers>{trial ? <Trial /> : <App recordOpen={sendPageOpen} />}</Providers>,
   );
 }
 

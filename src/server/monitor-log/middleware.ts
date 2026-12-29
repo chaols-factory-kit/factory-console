@@ -16,9 +16,16 @@ function tick(): number | undefined {
   }
 }
 
+declare module "hono" {
+  interface ContextVariableMap {
+    // 路由指定這一行的路徑樣板。只能用固定的字組，不可以放請求裡的字。目前只有開頁紀錄設它。
+    logPath?: string;
+  }
+}
+
 // 日誌中介層。回應全部送完或連線中斷（close）才寫一行，寫入包在 try/catch，永遠不改變回應。
 // 拿不到 close（測試直接叫 app）就在 next() 之後寫。
-// 路徑只可能是路由註冊時的樣板或 (其他)，請求裡的編號、查詢參數進不來。
+// 路徑只可能是路由指定的樣板、路由註冊時的樣板或 (其他)，請求裡的編號、查詢參數進不來。
 export function monitorLog(writer: MonitorLogWriter): MiddlewareHandler {
   return async (c, next) => {
     const start = tick();
@@ -57,7 +64,7 @@ export function monitorLog(writer: MonitorLogWriter): MiddlewareHandler {
         const kind = err === undefined || err === null ? "" : err instanceof Error ? err.constructor.name : "NonError";
         const line: RequestLogLine = {
           t: new Date().toISOString(),
-          path: hit ? hit.path : OTHER_PATH,
+          path: c.get("logPath") ?? (hit ? hit.path : OTHER_PATH),
           status: escaped ? 500 : c.res.status,
           kind,
         };
