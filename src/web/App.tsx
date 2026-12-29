@@ -17,6 +17,8 @@ import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
 import { useFocusAction } from "./feedback/focusAction.ts";
+import { DispatchHaltContext } from "./halt/DispatchHaltContext.ts";
+import { useDispatchHalt } from "./halt/useDispatchHalt.ts";
 import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
@@ -442,6 +444,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const version = useVersion(ready !== null, liveTick);
   // 每一台機器的狀況：跟版本同一個 tick，整個前端共用一份。
   const machines = useMachines(liveTick, ready !== null);
+  // 派工暫停：自己的計時器，不跟重讀的節拍（GitHub 讀不到時節拍會停）。首頁、產線頁與任務頁共用。
+  const dispatchHalt = useDispatchHalt({ info: ready?.info ?? null });
   // 鈴鐺的資料只在這裡讀一次，電腦與手機外殼共用，不會各打一次請求。
   const feed = useBellFeed({ info: ready?.info ?? null });
   const titleOwner = watch.pendingByHandling.owner;
@@ -483,6 +487,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
           return (
             <>
               {homeRegs}
+              <ReadyWhen k="halt" done={dispatchHalt.settled} />
               <MobileLine tasks={ready === null ? null : pageTasks} now={mobileNow} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} banners={mobileBanners} />
             </>
           );
@@ -692,6 +697,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
+        <ReadyWhen k="halt" done={dispatchHalt.settled} />
         <ReadyWhen k="gaps" done={loadGapsSettled(load.lines) || poll.polled || poll.stale !== null || poll.status === "off"} />
         <ReadyWhen k="queue" done={!queuePending} />
         <Home
@@ -758,6 +764,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   };
   // 規格頁只知道任務編號，靠這份清單找那一筆的 PR。包在最外面，電腦、手機、抽屜都在裡面。
   return (
+    <DispatchHaltContext.Provider value={dispatchHalt}>
     <TaskPullsProvider tasks={ready === null ? directTasks : pageTasks}>
     <VersionProvider value={version}>
       <MachinesProvider value={machines}>
@@ -794,5 +801,6 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
       </MachinesProvider>
     </VersionProvider>
     </TaskPullsProvider>
+    </DispatchHaltContext.Provider>
   );
 }

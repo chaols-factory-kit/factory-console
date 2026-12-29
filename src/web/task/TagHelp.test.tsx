@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TagHelp } from "./TagHelp.tsx";
 import { TAG_HELP, type TagHelpKey } from "./tagHelp.ts";
+import css from "./tagHelp.module.css";
 
 beforeAll(() => {
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
@@ -79,14 +80,41 @@ describe("TagHelp", () => {
     expect(pop()).toBeNull();
   });
 
-  it("視窗每一句開頭一個 p，每個值標籤一行、說明一行，沒有小標", () => {
-    mount(<Rows />);
-    click(trigger());
+  it.each(["sev", "kind", "who", "pr", "ci"] as TagHelpKey[])("%s 的選單：開頭一段說明、下面一個值一格，沒有小標", (k) => {
+    mount(<Rows keys={[k]} current={[]} />);
+    click(trigger(k));
     const p = pop()!;
-    expect(p.querySelectorAll("p").length).toBe(TAG_HELP.sev.lead.length + TAG_HELP.sev.v.length);
+    expect(p.classList.contains(css.pop!)).toBe(true);
+    // 開頭的句子併成一段，排在最上面，字照 TAG_HELP。
+    const lead = p.firstElementChild!;
+    expect(lead.tagName).toBe("P");
+    expect(lead.classList.contains(css.lead!)).toBe(true);
+    expect(lead.textContent).toBe(TAG_HELP[k].lead.join(""));
+    const opts = lead.nextElementSibling!;
+    expect(opts.classList.contains(css.opts!)).toBe(true);
+    expect(opts.children.length).toBe(TAG_HELP[k].v.length);
+    [...opts.children].forEach((cell, i) => {
+      const v = TAG_HELP[k].v[i]!;
+      expect(cell.classList.contains(css.opt!)).toBe(true);
+      // 一格兩欄：左邊標籤，右邊意思。
+      expect(cell.children.length).toBe(2);
+      const [name, means] = [...cell.children] as [Element, Element];
+      expect(name.classList.contains("tag-help-name")).toBe(true);
+      expect(name.textContent).toBe(v.name);
+      expect(means.classList.contains(css.means!)).toBe(true);
+      expect(means.textContent).toBe(v.means + (v.side ?? ""));
+    });
     expect(p.querySelector("h1,h2,h3,h4")).toBeNull();
-    expect(p.textContent).toContain("好撤銷，小範圍");
-    expect(p.textContent).toContain("一定停下來等你讀 diff");
+  });
+
+  it("等級每格在意思下面多一行條件，其他選單沒有", () => {
+    mount(<Rows keys={["sev", "kind"]} current={[]} />);
+    click(trigger("sev"));
+    const sides = [...pop()!.querySelectorAll(".tag-help-means > small")];
+    expect(sides.map((s) => s.textContent)).toEqual(TAG_HELP.sev.v.map((v) => v.side));
+    for (const s of sides) expect(s.classList.contains(css.side!)).toBe(true);
+    click(trigger("kind"));
+    expect(pop()!.querySelector("small")).toBeNull();
   });
 
   it("視窗裡每個值的名稱是標籤：等級與類型同右欄元件，其他是 chip", () => {
@@ -111,8 +139,8 @@ describe("TagHelp", () => {
     });
     mount(<Rows />);
     click(trigger());
-    // 下方 200、上方 100：選下方，高度上限 200 - 4。
-    expect(pop()!.style.maxHeight).toBe("196px");
+    // 下方 200、上方 100：選下方，高度上限 200 - 6。
+    expect(pop()!.style.maxHeight).toBe("194px");
   });
 
   it("Esc 關掉並把焦點還給按鈕", () => {

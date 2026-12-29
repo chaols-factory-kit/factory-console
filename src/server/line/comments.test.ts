@@ -50,6 +50,24 @@ describe("id 與 url", () => {
   });
 });
 
+describe("新標題「程式檢查結果」", () => {
+  const TAG = "<!-- fac-station: fac-review -->\n";
+  const BODY = "## 程式檢查結果 — abc1234\n\n等級：一般（好撤銷，影響少數人）";
+
+  it.each([
+    ["沒有站名註記", BODY],
+    ["有站名註記", `${TAG}${BODY}`],
+  ])("設定帳號寫的（%s）歸審查，不標推定", (_name, body) => {
+    const [c] = attributeComments([{ body, at: "2026-03-01T09:30:00Z", source: "pull" }], states, table);
+    expect(c).toMatchObject({ station: "審查", presumed: false, impersonated: false, body });
+  });
+
+  it("別人寫的標成冒充，不歸審查", () => {
+    const [c] = attribute([{ body: BODY, at: "2026-03-01T10:30:00Z", source: "pull", actor: "stranger" }], states, table, "o");
+    expect(c).toMatchObject({ station: "實作", presumed: true, impersonated: true });
+  });
+});
+
 describe("留言歸屬", () => {
   it("第一行是 `## 風險說明 — ` 的歸審查，不標推定（就算時間落在別的狀態）", () => {
     const [c] = attributeComments(
