@@ -12,15 +12,15 @@
   - _Requirements: 4.1, 4.2_
   - _Boundary: A. 不變量字句_
 
-- [ ] 2. B. 日誌記毫秒
+- [x] 2. B. 日誌記毫秒
   - _Depends: 1_
-- [ ] 2.1 一行的格式認得 `ms`
+- [x] 2.1 一行的格式認得 `ms`
   - 改 `src/server/monitor-log/record.ts`：一般行加選填的 `ms`，`checkLine` 照 `design.md` 第 6 節 B 那張表認
   - 舊的四個欄位的一般行照舊合格。用時行的形狀不改，不帶 `ms`
   - 可觀察完成狀態：`record.test.ts` 裡，四個欄位與帶 `ms` 的五個欄位都合格，`ms` 是負數、小數、字串的不合格，用時行的測試照舊通過
   - _Requirements: 1.1, 2.8_
   - _Boundary: B. 日誌記毫秒_
-- [ ] 2.2 中介層量時間，送完或中斷才寫那一行
+- [x] 2.2 中介層量時間，送完或中斷才寫那一行
   - 改 `src/server/monitor-log/middleware.ts`，照 `design.md` 第 6 節 B 的兩張表：掛 `close` 監聽要在呼叫下一層之前，用 `performance.now()`，寫入丟例外要吞掉，一個請求只寫一行
   - `middleware.test.ts` 測：送完、中斷、寫入失敗、量時間失敗、拿不到 `outgoing`
   - 一條測試用 `@hono/node-server` 起在隨機埠，打一條分段送的路由

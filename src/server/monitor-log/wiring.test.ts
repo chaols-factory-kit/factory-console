@@ -37,7 +37,7 @@ describe("接進 app", () => {
 });
 
 describe("接進 app：打開控制台的用時行", () => {
-  it("日誌不含任務內容或 ETag，一般行仍是四個欄位，用時行六個", async () => {
+  it("日誌不含任務內容或 ETag，一般行五個欄位，用時行六個", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mlog-"));
     const file = join(dir, "m", "console.jsonl");
     const app = createApp({
@@ -56,7 +56,7 @@ describe("接進 app：打開控制台的用時行", () => {
     expect(timing).toHaveLength(1);
     expect(Object.keys(timing[0]!).sort()).toEqual(["assemble_ms", "kind", "path", "queue_ms", "status", "t"]);
     expect(general.length).toBeGreaterThan(0);
-    for (const g of general) expect(Object.keys(g).sort()).toEqual(["kind", "path", "status", "t"]);
+    for (const g of general) expect(Object.keys(g).sort()).toEqual(["kind", "ms", "path", "status", "t"]);
     for (const l of raw) expect(checkLine(JSON.parse(l))).not.toBeUndefined();
     const text = raw.join("\n");
     expect(text).not.toMatch(/etag|title|body|labels/i);
