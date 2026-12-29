@@ -128,7 +128,12 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
     if (kept.status !== "ok") kept.error = SETTINGS_ERROR;
     raw.set("/api/settings", kept);
   }
-  // 展示版不放任何一台的即時 CPU 與記憶體（multi-machine 9.5）。
+  // 展示版不放任何一台的即時 CPU 與記憶體（multi-machine 9.5）。主機的在 /api/usage 的 machine。
+  const usageBody = raw.get("/api/usage");
+  if (usageBody && typeof usageBody === "object") {
+    const { machine: _machine, ...rest } = usageBody;
+    raw.set("/api/usage", rest);
+  }
   const machinesBody = raw.get("/api/machines");
   if (Array.isArray(machinesBody?.machines)) {
     raw.set("/api/machines", { ...machinesBody, machines: machinesBody.machines.map((m) => ({ ...m, cpu: null, memory: null })) });

@@ -9,9 +9,18 @@ import { hasNewVersion, type VersionState } from "../version/useVersion.ts";
 import { versionLabel } from "../version/versionLabel.ts";
 import type { UsageState } from "../usage/useUsage.ts";
 import { ProductAvatar } from "../avatar/ProductAvatar.tsx";
+import { AVATAR_DOT_LABEL, anyLost, avatarDot, type AvatarDot } from "../avatar/avatarDot.ts";
+import dotStyles from "../avatar/avatarDot.module.css";
+import { useMachinesContext } from "../machines/MachinesContext.tsx";
 import { UsageMenuSection } from "./UsageMenuSection.tsx";
 
 export const NO_DATA = "還沒有資料";
+
+const DOT_CLASS: Record<AvatarDot, string> = {
+  credential: "",
+  lost: dotStyles["lost"] ?? "",
+  new: "repo-chip-dot-new product-avatar-dot-new",
+};
 
 const NO_USAGE: UsageState = { usage: null, stale: false };
 
@@ -47,6 +56,7 @@ export function RepoChip({
   onOpenChange?: ((open: boolean) => void) | undefined;
 }): ReactNode {
   const [open, setOpen] = useState(false);
+  const machines = useMachinesContext();
   const root = useRef<HTMLSpanElement>(null);
   const popId = useId();
   const data = info !== null && info.repo !== "" ? info : null;
@@ -94,11 +104,10 @@ export function RepoChip({
   const isNew = hasNewVersion(version);
   const cur = version.current;
 
-  // 紅點優先：沒有憑證是現在就壞的事，新版本可以晚點做。兩個點同一個位置，只畫一個。
-  let dot: ReactNode = null;
-  if (!data.has_credential) dot = <span className="repo-chip-dot product-avatar-dot" role="img" aria-label="沒有憑證" />;
-  else if (isNew)
-    dot = <span className="repo-chip-dot repo-chip-dot-new product-avatar-dot product-avatar-dot-new" role="img" aria-label="有新版本" />;
+  // 三個點同一個位置，只畫一個。優先順序在 avatarDot。
+  const kind = avatarDot({ hasCredential: data.has_credential, lost: anyLost(machines), newVersion: isNew });
+  const dot: ReactNode =
+    kind === null ? null : <span className={`repo-chip-dot product-avatar-dot ${DOT_CLASS[kind]}`} role="img" aria-label={AVATAR_DOT_LABEL[kind]} />;
 
   let versionRow: ReactNode;
   const tab = version.loaded;

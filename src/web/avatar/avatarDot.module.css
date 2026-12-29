@@ -1,0 +1,5 @@
+/* 橘點：位置、大小、外圈的縫照現有的點，只換顏色。要蓋過全域的紅色。 */
+:global(.product-avatar-dot).lost,
+:global(.m-avatar-dot).lost {
+  background: var(--mantine-color-orange-filled);
+}

@@ -74,9 +74,9 @@
   - 驗證站證據：390 寬手機首頁，「機器：輔機連不上」與「機器：三台、輔機 B 連不上」，頁面不會左右捲
   - 驗證站證據：「機器：輔機連不上」的產線圖，輔機那幾筆的卡還在、帶紅字
 
-- [ ] 3. 頭像選單與頭像的點
+- [x] 3. 頭像選單與頭像的點
   - _Depends: 1_
-- [ ] 3.1 「機器」表與工人滿位藍色
+- [x] 3.1 「機器」表與工人滿位藍色
   - 新增 `src/web/nav/MachinesTable.tsx` 與樣式，電腦與手機共用。固定欄寬
   - `src/web/nav/usageMenuModel.ts`：有輔機時拆成「機器」與「共用」；工人列不再給滿位的色調，單台也一樣
   - `UsageMenuSection.tsx`、`src/web/mobile/MobileUsageSection.tsx`：有輔機時換版面。冷卻中與讀取失敗寫在「機器」標題右邊
@@ -88,7 +88,7 @@
   - 驗證站證據：「機器：輔機讀取中」「機器：狀況檔讀不到」「機器：狀況過舊」「機器：輔機位子 0」的選單
   - 驗證站證據：「機器：兩台都正常」加「用量：冷卻中」的 `seed-usage=cooldown`，「機器」標題右邊寫冷卻中
   - 驗證站證據：不帶 `seed-machines` 開選單，跟現在一樣。工人滿位那一台是藍色
-- [ ] 3.2 頭像的點
+- [x] 3.2 頭像的點
   - 新增 `src/web/avatar/avatarDot.ts` 與樣式，三個點的優先順序只寫這一處。`src/web/nav/RepoChip.tsx`、`src/web/mobile/MobileAvatar.tsx` 用它
   - 橘點沿用現有點的位置與大小，只換顏色，`aria-label` 是「輔機連不上」
   - `src/server/routes/load.ts`：seed 模式認 `seed-credential=ok`，回應的 `has_credential` 是 `true`。github 模式連看都不看。`src/web/load/useLoad.ts` 只放行 `ok`
@@ -99,7 +99,7 @@
   - 驗證站證據：「頭像：有憑證」加「機器：輔機連不上」，選單沒打開時亮橘點，電腦與 390 寬手機各一張
   - 驗證站證據：同上再加「有新版本」，只亮橘點
   - 驗證站證據：「機器：輔機連不上」不帶 `seed-credential`，只亮紅點
-- [ ] 3.3 展示版不帶主機的 CPU、記憶體
+- [x] 3.3 展示版不帶主機的 CPU、記憶體
   - `scripts/showcase/snapshot.mjs`：快照的 `/api/usage` 拿掉 `machine`
   - 展示版的 CPU、記憶體格寫「不提供」，不寫「讀取失敗」，單台的那兩列也一樣
   - 可觀察完成狀態：快照測試裡 `api/usage.json` 沒有 `machine`；展示版的元件測試看到「不提供」，單台與多台都是

@@ -188,7 +188,8 @@
       {"name": "機器：輔機讀取中", "tasks": [121, 122, 812, 9702], "how": "seed 模式，開 /?seed-tasks=121,122,812,9702&seed-machines=loading#/。輔機還沒問到第一次，沒有工人", "from": "specs/multi-machine/"},
       {"name": "機器：狀況檔讀不到", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=unreadable#/。輔機狀況的檔案是壞的", "from": "specs/multi-machine/"},
       {"name": "機器：狀況過舊", "tasks": [121, 122, 812, 2393, 9702, 9704], "how": "seed 模式，開 /?seed-tasks=121,122,812,2393,9702,9704&seed-machines=stale#/。狀況超過 5 分鐘沒更新", "from": "specs/multi-machine/"},
-      {"name": "機器：輔機位子 0", "tasks": [121, 122, 812, 9702], "how": "seed 模式，開 /?seed-tasks=121,122,812,9702&seed-machines=parked#/。輔機連得到，位子是 0，沒有工人", "from": "specs/multi-machine/"}
+      {"name": "機器：輔機位子 0", "tasks": [121, 122, 812, 9702], "how": "seed 模式，開 /?seed-tasks=121,122,812,9702&seed-machines=parked#/。輔機連得到，位子是 0，沒有工人", "from": "specs/multi-machine/"},
+      {"name": "頭像：有憑證", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-credential=ok。不加就是沒有憑證、亮紅點。可跟 seed-machines、seed-version=newer 一起用", "from": "specs/multi-machine/"}
     ]
   },
   "seed": {

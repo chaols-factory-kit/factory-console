@@ -237,6 +237,15 @@ describe("takeSnapshot", () => {
     expect(r.manifest.files["/api/factory-log"]).toBeUndefined();
   });
 
+  it("/api/usage 拿掉主機即時的 CPU、記憶體（multi-machine 3.3），其他欄位照舊", async () => {
+    const usage = { machine: { ok: true, cpu: { now: 37 }, memory: { percent: 25 } }, cooldown: { ok: true, minutes_left: 0 } };
+    const c = fakeConsole({ override: { "/api/usage": usage } });
+    const out = join(tmp(), "out");
+    await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out, clock });
+    const written = JSON.parse(readFileSync(join(out, "api", "usage.json"), "utf8"));
+    expect(written).toEqual({ cooldown: { ok: true, minutes_left: 0 } });
+  });
+
   describe("機器（multi-machine 1.4）", () => {
     // 走真的 /api/machines：讀三個帶機器名稱、ssh 與位址的檔案。
     async function snapshotOf(machines) {
