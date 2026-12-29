@@ -60,7 +60,7 @@
 
 - [ ] 5. 每一種送出接上
   - _Depends: 1, 2, 3_
-- [ ] 5.1 中欄的每一排按鈕
+- [x] 5.1 中欄的每一排按鈕
   - `src/web/task/stations/ReviewDecide.tsx` 的 `ReviewButtons`、`VerifyDecide.tsx` 的 `VerifyButtons` 包 `NextBar`
   - `RerunButton` 自己包 `NextBar`，按鈕與兩行說明一起收
   - `src/web/task/stations/Triage.tsx` 工人失敗那一排包 `NextBar`

@@ -3015,9 +3015,15 @@
 .next-bar-btns { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .next-bar-go { min-width: 9em; height: 44px; background: #7048e8; }
 .next-bar-last { color: var(--mantine-color-dimmed); }
-/* 寬度不夠：按鈕在上、字在下，與手機同一個排法 */
-@container (max-width: 560px) {
+/* 寬度不夠：按鈕在上、字在下，與手機同一個排法。
+   門檻是一列放得下的寬度：結果字、下一筆（240）、兩顆按鈕（約 230）、間距 24。比這個窄而按一般換行的話，按鈕會掉到字的下面。
+   兩個門檻：跟在內文後面的那一條（data-flow）結果字短，往下長，放得下就不換行，免得「決定下一筆」落在剛按的位置。
+   貼底的那一條有「已送出合併 PR #N」這種長結果字，門檻高一些；它往上長，換行不會落在剛按的位置。 */
+@container (max-width: 600px) {
   .next-bar-btns { order: -1; flex-basis: 100%; margin-left: 0; }
+}
+@container (max-width: 720px) {
+  .next-bar:not([data-flow]) .next-bar-btns { order: -1; flex-basis: 100%; margin-left: 0; }
 }
 /* 規格頁的核准列只剩一層外殼：本身不佔版面，貼底與線都在 ReturnBar。這裡只給它左右碰到中欄框的內縮（步驟縮排 40px） */
 .spec-bar:not(.m-shell .spec-bar) {
