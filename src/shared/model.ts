@@ -327,9 +327,26 @@ export interface TimelineQuota {
   over_count: number | null;
 }
 
-export interface TimelineMachine {
-  state: TimelineBlockState;
+// 輔機連不上的一段。
+export interface TimelineOutage {
+  from: string; // ISO
+  to: string | null; // ongoing 是 null
+  end: "recovered" | "ongoing" | "unasked";
+}
+
+export interface TimelineHelper {
+  key: string; // "h0"、"h1"…，照登記順序。不用機器名稱
+  label: string; // "輔機"、"輔機 A"
+  log: "ok" | "empty" | "failed";
   points: ({ at: string; cpu: number | null; mem: number | null } | null)[];
+  outages: TimelineOutage[]; // 舊到新，最多最新的 300 筆
+  outage_count: number; // 範圍內總共幾次
+}
+
+export interface TimelineMachine {
+  state: TimelineBlockState; // 只講主機
+  points: ({ at: string; cpu: number | null; mem: number | null } | null)[]; // 只有主機
+  helpers?: TimelineHelper[]; // 沒登記輔機就沒有
 }
 
 export interface TimelineLimitHits {
