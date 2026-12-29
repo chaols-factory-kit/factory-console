@@ -882,6 +882,13 @@ describe("更新日誌內頁", () => {
     expect(host.textContent).not.toContain("編輯");
   });
 
+  it.each([false, true])("需求畫成左右對照（手機：%s）", async (mobile) => {
+    const md = "### Requirement 1: 甲\n\n#### Acceptance Criteria\n\n1. When 甲, the 畫面 shall 乙。\n";
+    stubApi([withSpec], (u) => (u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc(md) })) : undefined));
+    const host = await mountHost(<UpdateLogDetail number={5} raw="5" mobile={mobile} />);
+    expect(host.querySelector("[data-criteria-row='split']")).not.toBeNull();
+  });
+
   it("上半有證據縮圖列，點縮圖開燈箱；沒有證據就沒有縮圖容器", async () => {
     stubApi([item(5, { spec: "alpha", evidence: [ev("a.png"), ev("b.png")] }), item(6, { spec: "alpha" })], (u) =>
       u === "/api/specs/alpha" ? json(feature({ "requirements.md": doc("需求內文") })) : undefined,
