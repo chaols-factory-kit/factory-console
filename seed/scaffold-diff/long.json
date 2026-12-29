@@ -1,0 +1,41 @@
+{
+  "installed": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+  "upgrade": {
+    "diff": {
+      "checked_at": "2026-12-04T11:00:00Z",
+      "reachable": true,
+      "current": { "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "date": "2026-12-03T09:30:00Z" },
+      "latest": { "commit": "f9e8d7c6b5a4938271605f4e3d2c1b0a98765432", "date": "2026-12-03T16:10:00Z" },
+      "up_to_date": false,
+      "changes": [
+        {
+          "title": "驗證站退回同一筆任務兩次以上時，第三次起先把前兩次退回的理由與當時的畫面並排列給你看，再讓你決定要不要繼續退回、改規格，或是把這一筆停掉另開一筆比較小的任務",
+          "stations": ["驗證站", "派工"],
+          "before": "第三次退回跟第一次一樣，直接派實作站再做一輪，不會把前兩次的理由放在一起給你看",
+          "after": "第三次起停下來等你，前兩次的理由與畫面並排列出，你選繼續、改規格或另開任務",
+          "gates": "stricter",
+          "noted": true
+        },
+        { "title": "引用你的話之前，先寫一句前情", "stations": ["規格站", "驗證站"], "before": "直接引用你的原話", "after": "先寫一句當時在講什麼，再引用", "gates": "same", "noted": true },
+        { "title": "風險說明的第一行寫落在哪一格", "stations": "審查站", "before": "第一行寫改到幾個檔案", "after": "第一行寫好不好撤銷、影響多少人", "gates": "same", "noted": true },
+        { "title": "派工的重試次數改了", "stations": null, "before": null, "after": null, "gates": null, "noted": false },
+        { "title": "上線站比合併與證據的先後", "stations": "上線站", "before": "只看有沒有證據", "after": "合併早於證據貼上就停下來", "gates": "stricter", "noted": true },
+        { "title": "監控站只記用時，不開任務", "stations": "監控站", "before": "回應變慢就開一筆任務", "after": "只把數字記進工廠帳本", "gates": "same", "noted": true },
+        { "title": "分辨站先看有沒有重複的任務", "stations": "分辨站", "before": "直接貼路線標籤", "after": "先找一遍開著的任務，重複的指給你看", "gates": "same", "noted": true },
+        { "title": "實作站只跑相關的測試", "stations": "實作站", "before": "開 PR 之前跑整套", "after": "只跑跟改動有關的，整套交給 CI", "gates": "same", "noted": true },
+        { "title": "規格站一次問完所有問題", "stations": "規格站", "before": "一題一題停下來問", "after": "同一輪的問題列在一起問", "gates": "same", "noted": true },
+        { "title": "難撤銷的子任務沿用主任務的等級", "stations": ["規格站", "派工"], "before": "子任務重新判等級", "after": "子任務不低於主任務的等級", "gates": "stricter", "noted": true },
+        { "title": "證據的錄影加上封面", "stations": "驗證站", "before": "錄影沒有封面", "after": "每一段錄影有一張封面", "gates": "same", "noted": true },
+        { "title": "停下來的提問附上出處", "stations": ["分辨站", "規格站", "實作站"], "before": "只寫結論", "after": "每一件事後面接出處", "gates": "same", "noted": true },
+        { "title": "外迴圈一次最多提兩條", "stations": "外迴圈", "before": "想提幾條就提幾條", "after": "一次最多兩條", "gates": "same", "noted": true },
+        { "title": "AVeryLongIdentifierWithoutAnySpacesSoTheLayoutHasToWrapItAnywhereOnNarrowScreens", "stations": "派工", "before": "很長的字不換行", "after": "很長的字換行", "gates": "same", "noted": true }
+      ],
+      "checks": {
+        "untouched": { "ok": true, "files": [] },
+        "gates": { "ok": true, "looser": [], "unknown": [] },
+        "manual": { "ok": true, "files": [] }
+      }
+    }
+  },
+  "requests": []
+}

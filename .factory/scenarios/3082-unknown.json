@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：查不到",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=unknown。差異頁是 /?seed-scaffold=unknown#/scaffold-diff（手機 /?seed-scaffold=unknown#/m/scaffold-diff）。連不上腳手架的遠端",
+  "from": "specs/scaffold-diff/"
+}

@@ -38,6 +38,10 @@ function fake(opts: { tasks?: () => IssueRef[]; pulls?: () => PullInfo[]; specs?
       hit("listTasks");
       return opts.tasks ? opts.tasks() : [];
     },
+    async listUpgradeRequests() {
+      hit("listUpgradeRequests");
+      return [];
+    },
     async listOpenTasks() {
       hit("listOpenTasks");
       return (opts.tasks ? opts.tasks() : []).filter((t) => t.state === "open");

@@ -4,17 +4,17 @@
 
 每一筆都照 `design.md`。畫面照原稿 `docs/design/factory-outer-loop/`，效力是必須遵循。原稿與 `design.md` 不一樣的地方，只有需求「故意不照參考做的地方」與設計第 11 節廠主選 A 的三題，照它們做。
 
-- [ ] 1. 升級狀態
+- [x] 1. 升級狀態
   - _Depends: none_
   - 驗證：沒有可操作的畫面
-- [ ] 1.1 讀升級檔並推導狀態
+- [x] 1.1 讀升級檔並推導狀態
   - `src/shared/scaffold-diff.ts`：型別與三個標籤名。
   - `src/server/local/scaffold-upgrade.ts`：讀升級檔與安裝版本，逐欄檢查。讀檔走 `src/server/local/fs-cache.ts`，不然 `check:fs-reads` 會紅。
   - `src/server/scaffold/view.ts`：狀態推導與升級卡，照 `design.md` 6.1 的兩段判法。版本從任務標題認。
   - 可觀察完成狀態：`view.test.ts` 看得到推導表 12 列各一個結果，升級卡的每一個條件各有成立與不成立。檔案不在、不是 JSON、缺欄位、有 `diff.error` 各回 `ok: false` 與原因。原因裡沒有本機路徑。長短版本比得出是同一版。
   - _Requirements: 2.10, 2.11, 4.6, 4.8, 5.1, 5.5, 6.3, 6.4, 6.5, 6.6, 7.1, 7.2, 7.3, 7.4_
   - _Boundary: 升級狀態_
-- [ ] 1.2 讀升級任務、讀取路由、任務清單排掉它們
+- [x] 1.2 讀升級任務、讀取路由、任務清單排掉它們
   - `src/server/source/types.ts`、`github.ts`、`cached.ts`、`seed.ts`：加 `listUpgradeRequests()`。型別檢查要求的假來源一起補。
   - `listTasks`、`listOpenTasks`、`listTasksSince` 不回升級任務，`getTask` 回 `deleted`。
   - `src/server/routes/scaffold-diff.ts`：`GET /api/scaffold-diff`，只讀。掛進 `src/server/app.ts`，兩個檔案的路徑由 `src/server/main.ts` 給。
@@ -23,7 +23,7 @@
   - 可觀察完成狀態：測試看得到帶 `fac-upgrade` 或 `fac-upgrade-skip` 的任務不在三種清單裡，單筆讀取回 `deleted`。升級任務讀不到時路由回 `ok: false`。請求預算的測試是 10 秒內讀路由多次只讀一次升級任務，超過就紅。讀路由不送任何寫入。
   - _Requirements: 1.3, 4.6, 7.5, 7.6_
   - _Boundary: 升級狀態_
-- [ ] 1.3 預覽造得出每一種狀態
+- [x] 1.3 預覽造得出每一種狀態
   - `seed/scaffold-diff/<名>.json`，名字照 `design.md` 6.1 的表，共 11 個。
   - `?seed-scaffold=<名>` 只有 seed 模式讀，名字只認那 11 個。沒帶是 `available`。預覽不讀 `manifest.json`。
   - 在 `.factory/scenarios/` 登記情境：一個名字一個檔案 `3082-<名>.json`，欄位是 `name`、`how`、`from`，再加 `"tasks": "all"`。`how` 照 `design.md` 6.1。

@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：改動很多、標題很長",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=long。差異頁是 /?seed-scaffold=long#/scaffold-diff（手機 /?seed-scaffold=long#/m/scaffold-diff）。14 項改動，有很長的標題、沒有空格的長字、一項沒有白話說明；兩版同一天",
+  "from": "specs/scaffold-diff/"
+}

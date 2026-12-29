@@ -12,6 +12,7 @@ import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
 import { registerOuterRoutes } from "./routes/outer.ts";
+import { registerScaffoldDiffRoutes, type ScaffoldFiles } from "./routes/scaffold-diff.ts";
 import { registerPageOpenRoutes } from "./routes/page-open.ts";
 import { registerUsagePageOpensRoutes } from "./routes/usage-page-opens.ts";
 import { createCiCache } from "./history/cache.ts";
@@ -100,6 +101,8 @@ export interface AppOptions {
   factoryLogFile?: string;
   // 外迴圈狀態檔的目錄。由 main.ts 注入（seed 模式指到 seed/outer/）；沒給就是還沒跑過。
   outerDir?: string;
+  // 升級檔與安裝版本的路徑。由 main.ts 在 github 模式注入；seed 模式不讀它們。
+  scaffoldFiles?: ScaffoldFiles;
   // 區網模式。由 main.ts 注入；沒給就是關。
   lan?: LanGuard;
   // 測試用：任何一次要打 GitHub 的動作都會先呼叫它。
@@ -384,6 +387,13 @@ export function createApp(opts: AppOptions): Hono {
   });
   // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單。
   registerOuterRoutes(app, { reader: opts.reader, dir: opts.outerDir });
+  // 與腳手架差異：讀派工寫的升級檔、安裝版本與升級任務。
+  registerScaffoldDiffRoutes(app, {
+    reader: opts.reader,
+    source: opts.source,
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(opts.scaffoldFiles ? { files: opts.scaffoldFiles } : {}),
+  });
   // 預覽造動作結果。只在 seed 模式有作用，要在所有送出路由（含跑派工）之前。
   app.use("/api/*", seedActionGate(opts.source));
   registerActionRoutes(app, {

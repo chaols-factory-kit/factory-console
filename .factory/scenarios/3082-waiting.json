@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：停下來等確認",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=waiting。差異頁是 /?seed-scaffold=waiting#/scaffold-diff（手機 /?seed-scaffold=waiting#/m/scaffold-diff）。首頁 /?seed-scaffold=waiting#/ 與 /?seed-scaffold=waiting#/m 有升級卡。關卡會變鬆，一項沒有白話說明",
+  "from": "specs/scaffold-diff/"
+}

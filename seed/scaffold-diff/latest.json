@@ -1,0 +1,19 @@
+{
+  "installed": "f9e8d7c6b5a4938271605f4e3d2c1b0a98765432",
+  "upgrade": {
+    "diff": {
+      "checked_at": "2026-12-04T11:00:00Z",
+      "reachable": true,
+      "current": { "commit": "f9e8d7c6b5a4938271605f4e3d2c1b0a98765432", "date": "2026-12-03T16:10:00Z" },
+      "latest": { "commit": "f9e8d7c6b5a4938271605f4e3d2c1b0a98765432", "date": "2026-12-03T16:10:00Z" },
+      "up_to_date": true,
+      "changes": [],
+      "checks": {
+        "untouched": { "ok": true, "files": [] },
+        "gates": { "ok": true, "looser": [], "unknown": [] },
+        "manual": { "ok": true, "files": [] }
+      }
+    }
+  },
+  "requests": []
+}

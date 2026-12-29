@@ -7,6 +7,7 @@ import { createLocalEvidence } from "../local/evidence-files.ts";
 import { matchPulls } from "../line/pull.ts";
 import { isDesignPath } from "../../shared/design-paths.ts";
 import { type DesignDirEntry, SPEC_VERSION_MAX, type SpecVersion } from "../../shared/model.ts";
+import { isUpgradeRequest, UPGRADE_LABEL, UPGRADE_SKIP_LABEL } from "../../shared/scaffold-diff.ts";
 import { isSpecBranchName } from "./spec-branch.ts";
 import type {
   CiJob,
@@ -30,6 +31,7 @@ import type {
   SettingsPath,
   SpecFile,
   TimelineEvent,
+  UpgradeRequest,
 } from "./types.ts";
 
 // 設計稿的上限。GitHub 的 contents 介面超過 1 MB 不回內容。
@@ -326,6 +328,13 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
       ...(i.updated_at ? { updated_at: String(i.updated_at) } : {}),
     };
   }
+
+  // 任務清單：排掉 PR，也排掉升級與略過的請求（它們沒有狀態標籤，不排會被畫成待分辨的任務）。
+  const toTasks = (issues: Json[]): IssueRef[] =>
+    issues
+      .filter((i) => i.pull_request === undefined)
+      .map(toIssueRef)
+      .filter((t) => !isUpgradeRequest(t.labels));
 
   function pullsViaMemo(pulls: Json[], memo: PullMemo): Promise<PullInfo[]> {
     return Promise.all(
@@ -659,20 +668,33 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
     },
 
     async listTasks(): Promise<IssueRef[]> {
-      const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "all" });
-      return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
+      return toTasks(await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "all" }));
+    },
+
+    // labels 是「全部都要有」，所以兩個標籤各讀一次。開的關的都要。
+    async listUpgradeRequests(): Promise<UpgradeRequest[]> {
+      const lists = await Promise.all(
+        [UPGRADE_LABEL, UPGRADE_SKIP_LABEL].map((labels) =>
+          getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "all", labels }),
+        ),
+      );
+      const byNumber = new Map<number, UpgradeRequest>();
+      for (const i of lists.flat()) {
+        if (i.pull_request !== undefined) continue;
+        const { number, state, labels, title, body } = toIssueRef(i);
+        byNumber.set(number, { number, state, labels, title, body });
+      }
+      return [...byNumber.values()].sort((a, b) => a.number - b.number);
     },
 
     // 輪詢用：只讀 state=open，排掉 PR。
     async listOpenTasks(): Promise<IssueRef[]> {
-      const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "open" });
-      return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
+      return toTasks(await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "open" }));
     },
 
     // 增量清單用：只讀 state=closed 且 since 之後有變動的，排掉 PR。
     async listTasksSince(since: string): Promise<IssueRef[]> {
-      const issues = await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "closed", since });
-      return issues.filter((i) => i.pull_request === undefined).map(toIssueRef);
+      return toTasks(await getPagedConcurrent("GET /repos/{owner}/{repo}/issues", { state: "closed", since }));
     },
 
     // 輪詢用：讀單筆。404 或 410 是 deleted；轉址（含轉到別的 repo）是 moved；編號其實是 PR 也是 deleted。其他錯誤丟例外。
@@ -689,7 +711,10 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
       if (typeof data.repository_url === "string" && !sameRepo(data.repository_url)) return { kind: "moved" };
       if (data.number !== undefined && data.number !== number) return { kind: "moved" };
       if (data.pull_request !== undefined) return { kind: "deleted" };
-      return { kind: "found", issue: toIssueRef(data) };
+      const found = toIssueRef(data);
+      // 升級與略過的請求不是任務。
+      if (isUpgradeRequest(found.labels)) return { kind: "deleted" };
+      return { kind: "found", issue: found };
     },
 
     // 四組讀取，同時發，全是 GET。任何一組失敗就整筆丟例外。只取 GitHub 的欄位，不看內文。
