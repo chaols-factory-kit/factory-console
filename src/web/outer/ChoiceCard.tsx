@@ -1,6 +1,6 @@
 import { Button } from "@mantine/core";
 import type { ReactNode } from "react";
-import type { OuterChoice, OuterPick, OuterPickChoice, OuterView } from "../../shared/outer-loop.ts";
+import { outerSharedReason, outerSharedWith, type OuterChoice, type OuterPick, type OuterPickChoice, type OuterView } from "../../shared/outer-loop.ts";
 import { Text } from "../Text.tsx";
 import { CardTop, Decided, SendError } from "./CardParts.tsx";
 import styles from "./OuterLoopPage.module.css";
@@ -11,6 +11,7 @@ import { useOuterSend } from "./useOuterSend.ts";
 // 改的跟建議不一樣、改的工人停下來了。按了只記下決定，改檔案與合併由派工做。兩種畫法：
 // 內容跟核准的不一樣：一個建議一張卡（照改的留下、這一個不改），另有整次的都不改。
 //   不給「只留核准的」：派工會把改歪的內容一起合併。
+//   跟另一個核准的建議改同一個檔案時，「這一個不改」不能按（outerSharedWith）。
 // 只有多出檔案或沒有記帳：整次一張卡、三顆按鈕。
 
 const NAMES: Record<OuterChoice, string> = { "keep-approved": "只留核准的", "keep-all": "都留下", drop: "都不改" };
@@ -55,6 +56,7 @@ function PickCard({ view, repo, remember, k }: Props & { k: number }): ReactNode
   const { pending, error, choose } = useChoose(view, remember, `outer-pick-${k}`);
   const picked = view.picks[k];
   const done = view.choice !== null ? NAMES[view.choice] : picked !== undefined ? PICKED[picked] : null;
+  const shared = outerSharedWith(view.suggestions, k);
   return (
     <article className={styles.card} data-choice={k}>
       <CardTop of={[{ k, station: stationOf(view, k) }]} />
@@ -75,9 +77,14 @@ function PickCard({ view, repo, remember, k }: Props & { k: number }): ReactNode
           <Button color="violet" disabled={pending} onClick={() => choose(`keep-${k as 1 | 2}`, `建議 ${k} ${PICKED.keep}`)}>
             {PICKED.keep}
           </Button>
-          <Button variant="default" disabled={pending} onClick={() => choose(`drop-${k as 1 | 2}`, `建議 ${k} ${PICKED.drop}`)}>
+          <Button variant="default" disabled={pending || shared !== null} onClick={() => choose(`drop-${k as 1 | 2}`, `建議 ${k} ${PICKED.drop}`)}>
             {PICKED.drop}
           </Button>
+          {shared === null ? null : (
+            <span className={styles.hint} data-hint="">
+              {outerSharedReason(shared)}
+            </span>
+          )}
         </div>
       )}
     </article>

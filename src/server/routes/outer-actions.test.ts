@@ -368,6 +368,42 @@ describe("POST /api/outer-loop/:issue/choice：內容不一樣", () => {
     expect(t.writes()).toHaveLength(0);
   });
 
+  // 派工整個檔案一起還原，改同一個檔案的兩個建議拆不開。
+  const sharing = (second: Record<string, unknown> = {}, over: Record<string, unknown> = {}) =>
+    mismatch({
+      suggestions: [
+        suggestion(V1, { decision: "approved", files: ["CLAUDE.md"] }),
+        suggestion(V2, { decision: "approved", files: ["docs/a.md", "CLAUDE.md"], ...second }),
+      ],
+      ...over,
+    });
+  const sharedWith = (n: number): string => `建議 ${n} 也改了這個檔案，拆不開。要不改，請選「都不改」`;
+
+  it.each([
+    ["drop-1", 2, {}],
+    ["drop-2", 1, {}],
+    ["drop-1", 2, { different: [1] }],
+  ] as [string, number, Record<string, unknown>][])("兩個核准的建議改同一個檔案：拒絕 %s，不送任何事件", async (choice, other, over) => {
+    const t = make({ file: sharing({}, over) });
+    expect(await choose(t, { head: "abc123", choice })).toEqual({ ok: false, error: sharedWith(other) });
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it.each(["keep-1", "keep-2", "drop"])("兩個核准的建議改同一個檔案：%s 照送", async (choice) => {
+    const t = make({ file: sharing() });
+    expect(await choose(t, { head: "abc123", choice })).toEqual({ ok: true });
+    expect(t.writes()).toHaveLength(1);
+  });
+
+  it.each([
+    ["改的是不同檔案", { files: ["docs/a.md"] }],
+    ["改同一個檔案的那一個沒有核准", { decision: "declined" }],
+  ])("%s：drop-1 照送", async (_name, second) => {
+    const t = make({ file: sharing(second, { different: [1] }) });
+    expect(await choose(t, { head: "abc123", choice: "drop-1" })).toEqual({ ok: true });
+    expect(t.writes()).toHaveLength(1);
+  });
+
   it("head 跟狀態檔不同：不送", async () => {
     const t = make({ file: mismatch() });
     expect(errorOf(await choose(t, { head: "old", choice: "keep-1" }))).toContain("分支又動了");

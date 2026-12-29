@@ -69,6 +69,7 @@ const PHASES = {
   mismatch: "different",
   picked: "merging",
   "picked-done": "done",
+  shared: "different",
 } as const;
 
 describe("預覽的外迴圈", () => {
@@ -161,6 +162,15 @@ describe("預覽的外迴圈", () => {
     const v = await view(kind);
     expect(v).toMatchObject({ stage, different: [1, 2], picks: { "1": "keep", "2": "drop" }, apply: { pull: PULL } });
     expect(v.suggestions.map((s) => s.decision)).toEqual(["approved", "approved"]);
+  });
+
+  it("shared 是兩個核准的建議改同一個檔案，都不一樣、都還沒選", async () => {
+    const v = await view("shared");
+    expect(v).toMatchObject({ different: [1, 2], picks: {} });
+    expect(v.suggestions.map((s) => [s.decision, s.files])).toEqual([
+      ["approved", ["CLAUDE.md"]],
+      ["approved", ["CLAUDE.md"]],
+    ]);
   });
 
   it("rewriting 只剩一個等決定", async () => {

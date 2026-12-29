@@ -259,6 +259,15 @@ function openPhase(state: OuterState): OuterPhase {
   }
 }
 
+// 派工不改是整個檔案一起還原，而且改它的建議全部選了不改才還原。另一個核准的建議改到同一個檔案時，
+// 單獨一個「這一個不改」拆不開。回那一個的編號，沒有是 null。k 從 1 算。
+export function outerSharedWith(suggestions: readonly Pick<OuterSuggestion, "files" | "decision">[], k: number): number | null {
+  const mine = suggestions[k - 1]?.files ?? [];
+  const i = suggestions.findIndex((s, i) => i + 1 !== k && s.decision === "approved" && s.files.some((f) => mine.includes(f)));
+  return i === -1 ? null : i + 1;
+}
+export const outerSharedReason = (other: number): string => `建議 ${other} 也改了這個檔案，拆不開。要不改，請選「都不改」`;
+
 // 任務上貼了、派工還沒處理的那個決定。k 從 1 算。只認現在這一版的標籤。
 export function outerLabelDecision(labels: readonly string[], k: number, version: string | null): OuterDecision | null {
   if (version === null) return null;

@@ -219,12 +219,22 @@ const KEPT_WHERE: Partial<Record<OuterView["phase"], string>> = {
   done: `${KEPT}，已生效`,
 };
 
-// 第二步照廠主選過的寫：比對出不一樣的，不能寫成內容也一樣。
-function compareStep(view: OuterView): string {
-  const kept = [
-    view.suggestions.some((_s, i) => keptDifferent(view, i + 1)) ? "跟建議不一樣" : null,
+// 廠主選了留下的、跟核准不一樣的地方。整次都不改的話什麼都沒留下。
+function keptKinds(view: OuterView): string[] {
+  return [
+    view.suggestions.some((s, i) => !declined(view, s, i + 1) && keptDifferent(view, i + 1)) ? "跟建議不一樣" : null,
     keptExtra(view).length > 0 ? "多改了檔案" : null,
   ].filter((x) => x !== null);
+}
+
+function applyTitle(view: OuterView): string {
+  if (view.phase !== "done") return "正在照你核准的改";
+  return keptKinds(view).length > 0 ? "改好了，有些跟建議不一樣" : "照你核准的改好了";
+}
+
+// 第二步照廠主選過的寫：比對出不一樣的，不能寫成內容也一樣。
+function compareStep(view: OuterView): string {
+  const kept = keptKinds(view);
   if (kept.length > 0) return `比對：${kept.join("、")}，你選擇留下`;
   if (view.different.some((k) => view.picks[k] === "drop")) return "比對：跟建議不一樣的那一個，你選不改";
   return "比對：只動了核准的檔案，內容也一樣";
@@ -246,7 +256,7 @@ export function ApplyPanel({ view, repo }: { view: OuterView; repo: string }): R
   return (
     <Panel
       name="進行"
-      title={view.phase === "done" ? "照你核准的改好了" : "正在照你核准的改"}
+      title={applyTitle(view)}
       lead="跟你核准的一樣就自動合併。改了別的檔案，或內容不一樣，會停下來等你。"
     >
       <Table

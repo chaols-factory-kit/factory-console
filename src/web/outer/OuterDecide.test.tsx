@@ -437,6 +437,41 @@ describe("改的跟建議不一樣：內容不一樣", () => {
     expect(buttons(host).filter((b) => b.closest("[data-choice]") !== null)).toEqual([]);
   });
 
+  const sharedWith = (n: number): string => `建議 ${n} 也改了這個檔案，拆不開。要不改，請選「都不改」`;
+
+  it("兩個核准的建議改同一個檔案：兩張的「這一個不改」不能按、旁邊寫原因；照改的留下與都不改照舊", async () => {
+    const { host, s } = await open(seedView("shared"));
+    for (const [k, other] of [[1, 2], [2, 1]] as const) {
+      const el = choiceCard(host, k);
+      expect(button(el, "這一個不改").disabled).toBe(true);
+      expect(button(el, "照改的留下").disabled).toBe(false);
+      expect(note(el)).toBe(sharedWith(other));
+    }
+    expect(button(choiceCard(host, "rest"), "都不改").disabled).toBe(false);
+    await click(button(choiceCard(host, 1), "這一個不改"));
+    expect(s.posts).toEqual([]);
+    await click(button(choiceCard(host, 1), "照改的留下"));
+    expect(s.posts).toEqual([{ path: "/api/outer-loop/9960/choice", body: { head: HEAD, choice: "keep-1" } }]);
+    // 一個選了留下，另一個照樣不能單獨不改。
+    expect(button(choiceCard(host, 2), "這一個不改").disabled).toBe(true);
+  });
+
+  it("跟它改同一個檔案的那一個內容一樣、不用選：照樣拆不開", async () => {
+    const view = seedView("shared");
+    const { host } = await open({ ...view, different: [1] });
+    expect(button(choiceCard(host, 1), "這一個不改").disabled).toBe(true);
+    expect(note(choiceCard(host, 1))).toBe(sharedWith(2));
+  });
+
+  it.each([
+    ["改的是不同檔案", (v: OuterView): OuterView => ({ ...v, suggestions: [v.suggestions[0]!, { ...v.suggestions[1]!, files: ["docs/tech-spec.md"] }] })],
+    ["改同一個檔案的那一個沒有核准", (v: OuterView): OuterView => ({ ...v, different: [1], suggestions: [v.suggestions[0]!, { ...v.suggestions[1]!, decision: "declined" }] })],
+  ])("%s：「這一個不改」照常能按，不寫原因", async (_name, change) => {
+    const { host } = await open(change(seedView("shared")));
+    expect(button(choiceCard(host, 1), "這一個不改").disabled).toBe(false);
+    expect(note(choiceCard(host, 1))).toBeNull();
+  });
+
   it("按整次的都不改：三張都寫都不改", async () => {
     const { host, s } = await open(two());
     await click(button(choiceCard(host, "rest"), "都不改"));
@@ -525,6 +560,33 @@ describe("選過之後照選的寫", () => {
     expect(host.querySelector('[data-panel="done"]')!.textContent).toContain("多改了 vitest.config.ts，你選擇留下");
     await click(station(host, "進行"));
     expect(compareStep(host)).toBe("比對：多改了檔案，你選擇留下");
+  });
+
+  const heading = (host: HTMLElement): string => host.querySelector('[data-panel="進行"] h2')!.textContent ?? "";
+  const DIFFERS = "改好了，有些跟建議不一樣";
+
+  it.each([
+    ["一個選了留下不一樣的版本", () => seedView("picked-done")],
+    ["整次都留下多改的檔案", () => keptAll("done")],
+  ])("改好了、%s：小標題寫有些跟建議不一樣", async (_name, view) => {
+    const { host } = await open(view());
+    await click(station(host, "進行"));
+    expect(heading(host)).toBe(DIFFERS);
+  });
+
+  it.each([
+    ["全部一樣", () => seedView("done")],
+    ["不一樣的那一個選不改、其他一樣", (): OuterView => ({ ...seedView("picked-done"), different: [2], picks: { "2": "drop" } })],
+    ["留下之後又整次都不改", (): OuterView => ({ ...seedView("picked-done"), stage: "dropped" })],
+  ])("改好了、%s：小標題照舊", async (_name, view) => {
+    const { host } = await open(view());
+    await click(station(host, "進行"));
+    expect(heading(host)).toBe("照你核准的改好了");
+  });
+
+  it("合併中還沒改好：小標題照舊", async () => {
+    const { host } = await open(seedView("picked"));
+    expect(heading(host)).toBe("正在照你核准的改");
   });
 
   it("只留核准的：多出來的拿掉了，照原本寫", async () => {
