@@ -25,6 +25,11 @@ export function formatElapsed(ms: number): string {
 const hm = (d: Date): string => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const md = (d: Date): string => `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+// 「12:09」
+export function formatHm(at: number): string {
+  return hm(new Date(at));
+}
+
 // 「12-23 12:09」
 export function formatClock(at: number): string {
   const d = new Date(at);

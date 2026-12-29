@@ -8,6 +8,7 @@ import { stationStates } from "../../shared/task-stations.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
+import { RunPlaceContext } from "../task/run/RunPlaceTag.tsx";
 import { useRunShare } from "../task/run/useRunShare.ts";
 import { Implement } from "../task/stations/Implement.tsx";
 import { Review } from "../task/stations/Review.tsx";
@@ -172,7 +173,12 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   return (
     <ReadingScope scopeRef={scopeRef} id="m-step-content" className="m-step-content" role="region" aria-labelledby={`m-step-${selected}`}>
       {TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
-      <WaitViewContext.Provider value={waitView}>{content(selected)}</WaitViewContext.Provider>
+      <WaitViewContext.Provider value={waitView}>
+        {/* 只有現在正在跑的那一站寫在哪一台跑。 */}
+        <RunPlaceContext.Provider value={task.place?.state === "running" && stationOfStep(selected) === states.current ? task.number : null}>
+          {content(selected)}
+        </RunPlaceContext.Provider>
+      </WaitViewContext.Provider>
     </ReadingScope>
   );
 }

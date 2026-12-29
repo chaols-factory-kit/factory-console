@@ -65,6 +65,7 @@ import { StoppedScene } from "./stopped/StoppedScene.tsx";
 import type { HistoryState } from "./history/useTaskHistory.ts";
 import { triageAvailable } from "../actions/Triage.tsx";
 import { RunView } from "./run/RunView.tsx";
+import { RunPlaceContext } from "./run/RunPlaceTag.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
 import { useRunShare } from "./run/useRunShare.ts";
 import { FailedRunLink } from "./run/FailedRunLink.tsx";
@@ -424,6 +425,8 @@ function TaskPageBody({
             <RevealContext.Provider value={reveal}>
             <ReqJumpContext.Provider value={reqJump}>
             <WaitViewContext.Provider value={waitView}>
+            {/* 只有現在正在跑的那一站寫在哪一台跑。 */}
+            <RunPlaceContext.Provider value={task.place?.state === "running" && selectedStation === states.current ? task.number : null}>
             {run === undefined && !history && at === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
             {at !== undefined ? (
               <PositionView number={task.number} at={at} />
@@ -474,6 +477,7 @@ function TaskPageBody({
               />
               </>
             )}
+            </RunPlaceContext.Provider>
             </WaitViewContext.Provider>
             </ReqJumpContext.Provider>
             </RevealContext.Provider>
