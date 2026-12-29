@@ -4,13 +4,16 @@ import type { TimelineResponse } from "../../../shared/model.ts";
 import { Axis, dispatchMsg, Marks } from "./ChartParts.tsx";
 import { type Domain, frameOf, pathOf } from "./chart.ts";
 import { percentText } from "./format.ts";
+import { MachineHistory } from "./MachineHistory.tsx";
 
 // 機器有沒有比較擠：CPU（實線）與記憶體（虛線），線型加圖例區分，不只靠顏色。缺一邊只缺那一條。
 export function MachineLine({ tl, domain }: { tl: TimelineResponse; domain: Domain }): ReactNode {
   const { machine, sources } = tl;
   const msg = dispatchMsg(sources, machine.state, "這段時間沒有機器紀錄");
   let body: ReactNode;
-  if (msg !== null) {
+  if (machine.helpers !== undefined && machine.helpers.length > 0) {
+    body = <MachineHistory tl={tl} domain={domain} />;
+  } else if (msg !== null) {
     body = msg;
   } else {
     const f = frameOf(440, 170);

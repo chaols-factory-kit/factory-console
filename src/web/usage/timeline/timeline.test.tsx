@@ -434,6 +434,13 @@ describe("CompareTable", () => {
     expect(c.innerHTML).not.toMatch(/green|better|worse|red\.|#2f9e44|#e03131/);
   });
 
+  it("改之前、改之後的「沒有紀錄」整段不換行", async () => {
+    const { el } = await mount(createElement(TimelineSection, { active: true, tick: 1, tasks: closedTasks(4, 6), fetcher: ok(resp()) as never }));
+    const cells = [...el.querySelectorAll("#timeline-compare tbody td")].filter((td) => td.textContent === "沒有紀錄");
+    expect(cells.length).toBeGreaterThanOrEqual(1);
+    for (const td of cells) expect(td.querySelector(".tl-nowrap")?.textContent).toBe("沒有紀錄");
+  });
+
   it("任一邊少於 3 筆：整張寫樣本太少，不顯示中位數", async () => {
     const { el } = await mount(createElement(TimelineSection, { active: true, tick: 1, tasks: closedTasks(4, 2), fetcher: ok(resp()) as never }));
     const c = el.querySelector("#timeline-compare") as HTMLElement;
