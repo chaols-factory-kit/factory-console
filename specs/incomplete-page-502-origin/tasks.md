@@ -1,8 +1,8 @@
 # 實作任務 — incomplete-page-502-origin
 
-- [ ] 1. 兩條路徑的恢復測試
+- [x] 1. 兩條路徑的恢復測試
   - _Depends: none_
-- [ ] 1.1 用測試鎖住 `/api/notifications` 與 `/api/tasks` 自己恢復
+- [x] 1.1 用測試鎖住 `/api/notifications` 與 `/api/tasks` 自己恢復
   - 只改 `src/server/source/incomplete-response.test.ts`，沿用裡面假的 GitHub
   - 假的 GitHub 對 `POST /graphql` 的規格分支清單回「沒有任何規格分支」，現有測試照舊通過
   - 每一個測試起一個新的控制台，對同一條路徑打兩次
