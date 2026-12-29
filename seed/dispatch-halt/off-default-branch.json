@@ -1,0 +1,8 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "off-default-branch", "halt_reason": "主 checkout 不在預設分支上" },
+  "rounds": [
+    { "at": "2026-12-04T11:54:00Z", "halt": "off-default-branch" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "off-default-branch" }
+  ],
+  "running": {}
+}

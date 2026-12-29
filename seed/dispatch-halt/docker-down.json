@@ -1,0 +1,15 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "docker-down", "halt_reason": "Docker 連不到，工人起不來" },
+  "rounds": [
+    { "at": "2026-12-04T10:47:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T10:56:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T11:05:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T11:14:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T11:23:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T11:32:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T11:41:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T11:50:00Z", "halt": "docker-down" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "docker-down" }
+  ],
+  "running": {}
+}

@@ -1,0 +1,20 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "code-changed", "halt_reason": "dispatch.py 換了新版，等手上的工人結束" },
+  "rounds": [
+    { "at": "2026-12-04T11:50:00Z", "halt": "code-changed" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "code-changed" }
+  ],
+  "running": {
+    "121": { "skill": "fac-implement" },
+    "122": { "skill": "fac-implement" },
+    "123": { "skill": "fac-implement" },
+    "812": { "skill": "fac-implement" },
+    "2391": { "skill": "fac-implement" },
+    "2392": { "skill": "fac-review" },
+    "2393": { "skill": "fac-verify" },
+    "9702": { "skill": "fac-implement" },
+    "9704": { "skill": "fac-implement" },
+    "9886": { "skill": "fac-implement" },
+    "9914": { "skill": "fac-implement" }
+  }
+}

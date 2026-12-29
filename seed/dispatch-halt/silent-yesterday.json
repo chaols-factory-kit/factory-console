@@ -1,0 +1,7 @@
+{
+  "waiting": { "at": "2026-12-03T09:15:00Z", "halt": null, "halt_reason": null },
+  "rounds": [
+    { "at": "2026-12-03T09:15:00Z", "halt": null }
+  ],
+  "running": {}
+}

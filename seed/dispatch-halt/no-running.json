@@ -1,0 +1,8 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "code-changed", "halt_reason": "dispatch.py 換了新版，等手上的工人結束" },
+  "rounds": [
+    { "at": "2026-12-04T11:56:00Z", "halt": "code-changed" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "code-changed" }
+  ],
+  "running": { "monitor": { "skill": "fac-monitor" } }
+}
