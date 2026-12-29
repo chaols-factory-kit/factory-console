@@ -82,7 +82,9 @@ export function SpecDocs({
 
   const label = (t: DocTab): string => (t === "screen" ? "畫面" : GATE_LABEL[t]);
   const file = tab === "screen" ? null : feature.files[FILE[tab]];
-  const toc = !file || !showToc ? [] : tab === "tasks" && tasksToc ? tasksToc(file.content) : tocOf(file.content, true);
+  // 只有需求那一份畫成左右對照。
+  const criteria = tab === "requirements";
+  const toc = !file || !showToc ? [] : tab === "tasks" && tasksToc ? tasksToc(file.content) : tocOf(file.content, true, criteria);
 
   let body: ReactNode;
   if (tab === "screen") {
@@ -105,12 +107,16 @@ export function SpecDocs({
         doc={specDoc(feature, tab)}
         markdown={file.content}
         scope={specScope(feature)}
-        textProps={{ spec: true }}
+        textProps={{ spec: true, criteria }}
         mobile={mobile}
       />
     );
   } else {
-    body = <Text spec>{file.content}</Text>;
+    body = (
+      <Text spec criteria={criteria}>
+        {file.content}
+      </Text>
+    );
   }
   if (tab === "requirements" && file && errors[tab] === undefined && reqJump !== null && reqJump.active !== null) {
     body = (

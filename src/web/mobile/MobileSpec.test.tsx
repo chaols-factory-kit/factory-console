@@ -178,6 +178,17 @@ describe("手機規格關卡", () => {
     expect(docs.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("需求畫成左右對照", async () => {
+    const md = "### Requirement 1: 甲\n\n#### Acceptance Criteria\n\n1. When 甲, the 畫面 shall 乙。\n";
+    const f = feature(
+      { files: { "requirements.md": { content: md, sha: "R1" } } },
+      { requirements: { generated: true, approved: false }, design: { generated: false, approved: false }, tasks: { generated: false, approved: false } },
+    );
+    stubFetch(f, () => json({ ok: true }));
+    const host = await mount();
+    expect(host.querySelector("[data-doc='requirements'] [data-criteria-row='split']")).not.toBeNull();
+  });
+
   it("拆單是全文，「目錄」列得出 1、1.1", async () => {
     const tasks = "# 大標題\n\n前面的話\n\n- [ ] 1. 甲\n- [ ] 1.1 乙\n  - 細項\n\n## 後面的節\n";
     const f = feature(
