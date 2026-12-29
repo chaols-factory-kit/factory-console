@@ -131,7 +131,7 @@
       {"name": "合併佇列：還沒讀到", "how": "seed 模式，網址在 # 前面加 ?seed-queue-slow=30000&seed-poll-ms=60000。開首頁，再點進 #9132 的驗證站", "from": "specs/load-queue-late/"},
       {"name": "實作站：PR 細節讀不到", "how": "seed 模式，網址加 ?seed-fail=pull-detail。點開 #258 的實作站，編號 207 那個 PR 寫讀不到與原因，206 照常", "from": "specs/implement-pr-body-files/"},
       {"name": "帳號還問不到", "how": "seed 模式，網址加 ?seed-fail=account。開有 PR 的任務（例如 #110）的審查站與驗證站，中欄寫「還不知道你的 GitHub 帳號，證據先不顯示」，合併鈕不可用；不加參數就沒有那一句", "from": "specs/account-retry/"},
-      {"name": "展示版", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
+      {"name": "展示版（獨立位址 4871）", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
       {"name": "跑太快的站補顯示進行中", "how": "seed 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:hold-fast`。第一次輪詢之後，會補的那筆卡片在原本那一站顯示進行中 1 秒再換框；不補的那筆直接換框", "from": "specs/station-run-hold/"},
       {"name": "關鍵詞說明：順序固定", "how": "seed 模式，網址加 ?seed-tip-order=fixed&seed-load-slow=3000。讀取畫面停約 6 秒（不放慢不到 1 秒就換掉），詞照 CONTEXT.md 順序；不加 seed-tip-order 每次載入順序隨機", "from": "specs/tip-random-order/"},
       {"name": "執行紀錄：不知道還在不在跑", "how": "seed 模式，開 #/task/120（網址 #/task/120/run 是最新一輪）。#120 只有一輪，結果是 null、Docker 讀不到，所以右欄那一列與中間都寫「不知道還在不在跑」，動作清單用 Docker 退路的行。同一份初始資料另有：#118 一輪超過 100 個動作、很長的錯誤訊息、一個被擋的動作；#119 讀不到與沒存的輪；#121 很多輪", "from": "specs/task-run-record/"},
