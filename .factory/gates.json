@@ -1,6 +1,6 @@
 {
   "declaration_version": 1,
-  "note": "人要介入的地方有哪幾格、四個模式各停哪幾格。共用的，腳手架維護，派工與控制台都讀這一份。這座工廠自己的選擇不在這裡，在 factory.json 的 dispatch.gates：一格一個值，stop 是停下來等廠主，auto 是派工替他過。需求那一格還可以是 stop-if-ui：規格畫了方案（specs/<feature>/ui/ 有檔案）才停，沒有就照 auto，預先核准了也停。單一任務貼模式的標籤蓋過它，子任務沿用主任務的。見腳手架的 docs/factory.md 5.5.7。",
+  "note": "人要介入的地方有哪幾格、四個模式各停哪幾格。共用的，腳手架維護，派工與控制台都讀這一份。這座工廠自己的選擇不在這裡，在 factory.json 的 dispatch.gates：一格一個值，stop 是停下來等廠主，auto 是派工替他過。需求那一格還可以是 stop-if-ui：規格畫了方案（specs/<feature>/ui/ 有檔案）才停，沒有就照 auto，預先核准了也停。單一任務貼模式的標籤蓋過它，子任務沿用主任務的。單一任務也能一格一格設：gate_label 那個樣子，值是 stop 或 auto，需求那一格還可以是 stop-if-ui。每一格由近到遠找：這一筆一格一格設的、這一筆的模式、主任務的同樣兩種，都沒有才照 factory.json。同一格兩個值或寫錯，五格都停（腳手架 #382）。見腳手架的 docs/factory.md 5.5.7。",
   "gates": [
     { "id": "requirements", "name": "規格：需求與畫面" },
     { "id": "design", "name": "規格：技術設計" },
@@ -26,6 +26,7 @@
       "gates": { "requirements": "auto", "design": "auto", "tasks": "auto", "review": "auto", "verify": "auto" }
     }
   ],
+  "gate_label": "fac-gate-{gate}-{value}",
   "reviewed_label": "fac-gate-reviewed",
   "reviewed_note": "審查那一格停下來時，廠主看過風險說明就在任務上貼它。派工看到它才派驗證站，派的時候撕掉。下一輪要重看。",
   "rerun_label": "fac-gate-rerun",

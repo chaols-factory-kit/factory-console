@@ -385,6 +385,9 @@ def docs(argv):
 FACTORY_PARTS = (".claude/skills/", ".factory/", "CLAUDE.md", "CONTEXT.md")
 NOT_FACTORY = (".factory/scenarios/", ".factory/contract.json", ".factory/checks.json")
 LEDGER = "docs/factory-log.md"
+# 名詞表分兩節：「工廠運作」是共用的，「這個產品」是產品自己的名詞，產品任務本來就會順手補（腳手架 #379）。
+# 只改「這個產品」那一節不算改工廠。分不出是哪一節就照算，寧可多記。
+MIXED_PRODUCT = {"CONTEXT.md": "## 這個產品"}
 
 
 def ledger_rows(text):
@@ -398,6 +401,30 @@ def ledger_rows(text):
     return rows
 
 
+def product_only(base, path):
+    """這個檔案的改動全部落在「這個產品」那一節以下。讀不到、找不到那一節都回 False。"""
+    head = MIXED_PRODUCT.get(path)
+    if not head:
+        return False
+    old = subprocess.run(["git", "show", f"{base}:{path}"], cwd=ROOT, capture_output=True, text=True)
+    new = (ROOT / path).read_text(encoding="utf-8") if (ROOT / path).is_file() else None
+    if old.returncode != 0 or new is None:
+        return False
+    def start(text):
+        lines = text.splitlines()
+        return next((i + 1 for i, l in enumerate(lines) if l.strip() == head), None)
+    old_at, new_at = start(old.stdout), start(new)
+    if not old_at or not new_at:
+        return False
+    diff = subprocess.run(["git", "diff", "-U0", base, "--", path], cwd=ROOT, capture_output=True, text=True).stdout
+    import re
+    for m in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", diff, re.M):
+        o, oc, n, nc = int(m.group(1)), int(m.group(2) or 1), int(m.group(3)), int(m.group(4) or 1)
+        if (oc and o <= old_at) or (nc and n <= new_at) or (not oc and o < old_at) or (not nc and n < new_at):
+            return False
+    return True
+
+
 def ledger(argv):
     """改了工廠卻沒有在帳本「帳」多一列就紅。改工廠跟記一筆是同一件事，分開就會停（帳本開頭那一段）。"""
     event = argv[argv.index("--event") + 1] if "--event" in argv else ""
@@ -409,7 +436,8 @@ def ledger(argv):
     if files is None:
         print("ci：算不出改了什麼，帳本檢查跳過")
         return 0
-    hit = [f for f in files if f.startswith(FACTORY_PARTS) and not f.startswith(NOT_FACTORY)]
+    hit = [f for f in files if f.startswith(FACTORY_PARTS) and not f.startswith(NOT_FACTORY)
+           and not product_only(base, f)]
     if not hit:
         print("ci：沒有改到工廠，不用記帳")
         return 0
