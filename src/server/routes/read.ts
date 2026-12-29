@@ -2,6 +2,8 @@ import { extname, resolve, sep } from "node:path";
 import type { Hono } from "hono";
 import { designKind, isDesignPath } from "../../shared/design-paths.ts";
 import type { DesignDirResponse, DesignOriginResponse, DispatchRecord, EvidenceIndexResponse, RelationsResponse, Station, Task, WaitingItem, WaitingNote } from "../../shared/model.ts";
+import { OUTER_LABEL, outerWaiting, parseOuterState } from "../../shared/outer-loop.ts";
+import { readOuterState } from "../outer/state.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { SHIP_TEXT } from "../../shared/ship.ts";
 import { readGlossary } from "../glossary/glossary.ts";
@@ -56,6 +58,20 @@ export interface LineContext {
   waitingRecords?: () => Record<number, WaitingRecord>;
   // owner/repo。留言連結用。沒給就不產連結。
   repo?: string;
+  // 外迴圈狀態檔的目錄。createApp 從自己的 outerDir 補上；沒給就當還沒跑過。
+  outerDir?: string;
+}
+
+// 外迴圈任務要不要廠主做事。每一次重讀狀態檔：任務沒變、狀態檔也可能變了。
+function outerOf(issue: IssueRef, dir: string | undefined): NonNullable<Task["outer"]> {
+  const none = { waiting: null, count: 0 };
+  if (issue.state !== "open" || dir === undefined) return none;
+  const file = readOuterState(dir, issue.number);
+  if (file === null) return none;
+  const state = file.ok ? parseOuterState(issue.number, file.raw) : null;
+  if (state !== null) return outerWaiting(state, issue.labels);
+  // 讀不懂就算不出要做什麼。任務停在等廠主的話照樣出卡，不然那一筆整個看不到。
+  return issue.labels.includes("fac-needs-decision") ? { waiting: "unreadable", count: 0 } : none;
 }
 
 // 預覽情境 ?seed-cache=<編號> 用的固定過去時間。只有 seed 模式才讀那個參數。
@@ -100,6 +116,22 @@ function toWaitingNote(
   };
 }
 
+// 等廠主的那一刻起算：最後一次貼 fac-needs-decision。重寫中派工暫時撕掉它，時間照最後那一次。
+function outerPlace(outer: NonNullable<Task["outer"]>, timeline: Timeline): Task["place"] {
+  if (outer.waiting === null) return null;
+  const asked = timeline.filter((e) => e.type === "labeled" && e.label === "fac-needs-decision").at(-1);
+  return {
+    box: "工廠外迴圈",
+    state: "waiting",
+    since: asked?.type === "labeled" ? asked.at : null,
+    blocker_station: false,
+    stopped_from: null,
+    awaiting_children: false,
+    spec_blocks: null,
+    spec_stage: null,
+  };
+}
+
 export function toTask(
   issue: IssueRef,
   timeline: Awaited<ReturnType<ReadSource["getTimeline"]>>,
@@ -141,18 +173,22 @@ export function toTask(
     traces,
     ...(line.repo !== undefined ? { repo: line.repo } : {}),
   });
-  const place = derivePlace({
-    task: issue,
-    statusLabels,
-    line: derived,
-    timeline,
-    specs,
-    table: line.table,
-    running,
-    runningStation,
-    queued,
-    ...(ship ? { ship } : {}),
-  });
+  // 外迴圈任務不走產品產線：停在哪一框只看狀態檔要不要廠主做事，不看狀態標籤。
+  const outer = issue.labels.includes(OUTER_LABEL) ? outerOf(issue, line.outerDir) : undefined;
+  const place = outer
+    ? outerPlace(outer, timeline)
+    : derivePlace({
+        task: issue,
+        statusLabels,
+        line: derived,
+        timeline,
+        specs,
+        table: line.table,
+        running,
+        runningStation,
+        queued,
+        ...(ship ? { ship } : {}),
+      });
   // design 6.2：異常框、而且沒有要廠主做的標籤（waiting 是空的），才補異常原因。waiting 與 waiting_items 同長同序。
   let finalLine = derived;
   if (place?.box === "異常" && derived.waiting.length === 0) {
@@ -183,6 +219,7 @@ export function toTask(
     label_events: taskLabelEvents(timeline, line.table),
     place,
     pulls: pullViews,
+    ...(outer ? { outer } : {}),
     ...(queueCheck ? { queue_check: queueCheck } : {}),
     ...(nothing ? { nothing_to_see: true as const } : {}),
     decisions: deriveTaskDecisions(timeline, matched),

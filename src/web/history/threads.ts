@@ -1,4 +1,5 @@
 import type { Task } from "../../shared/model.ts";
+import { listable } from "../../shared/outer-loop.ts";
 import type { SeverityView } from "../../shared/severity.ts";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 
@@ -8,7 +9,7 @@ import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 export type SourceTask = Pick<Task, "number" | "title" | "body" | "state" | "kind_labels" | "closed_at" | "severity"> & {
   line?: Pick<Task["line"], "stations" | "edges" | "summary">;
   pulls?: Pick<Task["pulls"][number], "number">[];
-};
+} & Pick<Partial<Task>, "outer" | "place">;
 
 export interface HistoryTask {
   number: number;
@@ -99,7 +100,8 @@ const newestFirst = (a: HistoryTask, b: HistoryTask) => timeOf(b.closed_at) - ti
 export function buildThreads(tasks: SourceTask[], relations: RelationsState): HistoryView {
   if (relations.phase === "loading") return { kind: "loading" };
 
-  const closed = tasks.filter((t) => t.state === "closed");
+  // 做完的外迴圈任務不進完成清單。
+  const closed = tasks.filter((t) => t.state === "closed" && listable(t));
   const byNumber = new Map(tasks.map((t) => [t.number, t]));
 
   // 步驟 1：讀不到就不排脈絡。開著的任務讀不到不影響。
