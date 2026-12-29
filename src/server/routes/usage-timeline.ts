@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
-import type { TimelineRange, TimelineResponse } from "../../shared/model.ts";
+import type { TimelineHelper, TimelineRange, TimelineResponse } from "../../shared/model.ts";
 import type { Source } from "../config.ts";
 import {
   readConfigChanges,
@@ -11,6 +11,9 @@ import {
   type RunGit,
 } from "../local/factory-changes.ts";
 import { readJsonCached, type FsCache } from "../local/fs-cache.ts";
+import { buildHelpers } from "../local/machine-history.ts";
+import { readMachineLog, type MachineLogRead } from "../local/machine-log.ts";
+import { registered } from "../local/machines.ts";
 import { computeTimeline } from "../local/timeline-stats.ts";
 import { readDispatchRows, type DispatchRead } from "../local/timeline-rounds.ts";
 import { readWhereRounds, type WhereRound } from "../local/where-rounds.ts";
@@ -25,6 +28,8 @@ export interface TimelineDirs {
   localPath?: string;
   // 只有 seed 模式有：seed/timeline。沒有這個目錄或檔案當作沒有檔。
   timelineDir?: string;
+  // github 模式：輔機紀錄 .factory/dispatch-machines.jsonl。
+  machinesFile?: string;
 }
 
 export interface UsageTimelineRouteOptions {
@@ -36,6 +41,7 @@ export interface UsageTimelineRouteOptions {
   cache?: Pick<FsCache, "listDirCached" | "readJsonCached">;
   // 測試注入。沒給就用共用的（派工紀錄的增量讀取、git 的 60 秒快取）。
   readDispatch?: (file: string) => DispatchRead;
+  readMachines?: (file: string) => MachineLogRead;
   readChanges?: (localPath: string, run: RunGit, nowMs: number) => ConfigChanges;
   runGit?: RunGit;
   // 測試注入。預設是計時器。
@@ -53,8 +59,27 @@ export const SEED_TIMELINE_VALUES = [
   "few-samples",
   "extreme",
   "slow",
+  "helpers",
+  "helpers-two",
+  "helpers-ongoing",
+  "helpers-clean",
+  "helpers-many",
+  "helpers-no-log",
+  "helpers-fail",
 ] as const;
 type SeedValue = (typeof SEED_TIMELINE_VALUES)[number];
+
+// 輔機的情境：seed/timeline/ 的哪一份登記、哪一份紀錄。"none" 當成沒有這個檔，"failed" 當成讀失敗。
+// 一次帶好幾個時，用這張表最前面的那一個。
+const SEED_HELPERS: readonly { value: SeedValue; config: string; log: { file: string } | "none" | "failed" }[] = [
+  { value: "helpers", config: "factory-helpers.json", log: { file: "machines.jsonl" } },
+  { value: "helpers-two", config: "factory-helpers-two.json", log: { file: "machines-two.jsonl" } },
+  { value: "helpers-ongoing", config: "factory-helpers.json", log: { file: "machines-ongoing.jsonl" } },
+  { value: "helpers-clean", config: "factory-helpers.json", log: { file: "machines-clean.jsonl" } },
+  { value: "helpers-many", config: "factory-helpers.json", log: { file: "machines-many.jsonl" } },
+  { value: "helpers-no-log", config: "factory-helpers.json", log: "none" },
+  { value: "helpers-fail", config: "factory-helpers.json", log: "failed" },
+];
 
 // slow：回應前等這麼久，讓預覽看得到「更新中」。
 const SLOW_MS = 3000;
@@ -141,8 +166,47 @@ function readSeedChanges(
   }
 }
 
+// 輔機的過去。沒有登記輔機回 undefined，紀錄不打開。
+// 機器名稱只拿來對紀錄，回傳值只有稱呼、時間與數字。紀錄讀失敗只影響輔機。
+function readHelpers(o: {
+  seed: boolean;
+  want: Set<SeedValue>;
+  dirs: TimelineDirs;
+  readJson: (p: string) => unknown;
+  readLog: (file: string) => MachineLogRead;
+  range: TimelineRange;
+  nowMs: number;
+}): TimelineHelper[] | undefined {
+  const { seed, want, dirs, readJson, readLog } = o;
+  let configFile = dirs.configFile;
+  let log: { file: string } | "none" | "failed" = dirs.machinesFile ? { file: dirs.machinesFile } : "none";
+  if (seed) {
+    const scenario = SEED_HELPERS.find((s) => want.has(s.value));
+    const dir = dirs.timelineDir;
+    if (scenario === undefined || dir === undefined) return undefined;
+    configFile = join(dir, scenario.config);
+    log = typeof scenario.log === "string" ? scenario.log : { file: join(dir, scenario.log.file) };
+  }
+  let helpers: { name: string }[] = [];
+  try {
+    if (configFile !== undefined) helpers = registered((readJson(configFile) as { dispatch?: unknown } | null)?.dispatch);
+  } catch {
+    // 讀不到登記就當沒有輔機。
+  }
+  if (helpers.length === 0) return undefined;
+
+  const opts = { range: o.range, nowMs: o.nowMs };
+  try {
+    const read: MachineLogRead =
+      log === "none" ? { state: "none" } : log === "failed" ? { state: "failed" } : readLog(log.file);
+    return buildHelpers(read, helpers, opts);
+  } catch {
+    return buildHelpers({ state: "failed" }, helpers, opts);
+  }
+}
+
 // 只有 GET。只讀本機檔案與本機 git，沒有任何路徑會打 GitHub。
-// 回應只有數字、站名、任務編號、時間、設定項名稱與值，沒有路徑與 span 的文字欄位。
+// 回應只有數字、站名、任務編號、時間、設定項名稱與值、機器的稱呼，沒有路徑、機器名稱與 span 的文字欄位。
 export function registerUsageTimelineRoutes(app: Hono, opts: UsageTimelineRouteOptions): void {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   app.get("/api/usage/timeline", async (c) => {
@@ -234,6 +298,20 @@ export function registerUsageTimelineRoutes(app: Hono, opts: UsageTimelineRouteO
       body = computeTimeline({ rounds, rows, changes }, calc);
     } catch {
       body = computeTimeline({ rounds: null, rows: { state: "failed" }, changes: { state: "failed" } }, calc);
+    }
+
+    // 輔機。跟主機分開接住錯誤，一邊壞不影響另一邊。
+    if (dirs) {
+      const helpers = readHelpers({
+        seed,
+        want,
+        dirs,
+        readJson: (p) => readJson(p),
+        readLog: opts.readMachines ?? readMachineLog,
+        range,
+        nowMs,
+      });
+      if (helpers !== undefined) body.machine.helpers = helpers;
     }
     return c.json(body);
   });

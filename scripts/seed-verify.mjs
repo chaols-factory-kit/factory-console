@@ -1810,6 +1810,71 @@ if (nowOk) {
     need(extChanges.some((c) => (c.items ?? []).some((i) => typeof i.to === "string" && i.to.length > 100)), "seed/timeline/changes-extreme.json 沒有很長的值");
   }
 
+  // 輔機的紀錄與登記（specs/machine-history design 第 6 節 Boundary 2）。同一支腳本產生。
+  const registered = (rel, count) => {
+    const list = parse(rel)?.dispatch?.machines;
+    const machines = Array.isArray(list) ? list : [];
+    need(machines.length === count, `seed/timeline/${rel} 要登記 ${count} 台輔機`);
+    need(
+      machines.every((m) => String(m?.name).startsWith("zz-") && String(m?.ssh).startsWith("zz-")),
+      `seed/timeline/${rel} 的名稱與 ssh 要是 zz- 開頭的合成字`,
+    );
+    return machines.map((m) => m?.name);
+  };
+  const oneName = registered("factory-helpers.json", 1);
+  const twoNames = registered("factory-helpers-two.json", 2);
+
+  // 一台的斷線：不通開始，通了是 recovered；隔超過 GAP_MS 沒有下一行是 unasked；最後還開著是 open。
+  const outagesOf = (rs) => {
+    const out = [];
+    let open = false;
+    let prev = 0;
+    for (const r of rs) {
+      const t = Date.parse(r.at);
+      if (open && t - prev > GAP_MS) {
+        out.push("unasked");
+        open = false;
+      }
+      if (r.reachable === false) open = true;
+      else if (open) {
+        out.push("recovered");
+        open = false;
+      }
+      prev = t;
+    }
+    if (open) out.push("open");
+    return out;
+  };
+  // 每一份紀錄：機器跟登記的一樣，回每一台的行與斷線。
+  const machineLog = (rel, names) => {
+    const rs = readRows(rel, true);
+    need(rs.every((r) => Date.parse(r?.at) <= now), `seed/timeline/${rel} 有行晚於 seed/now.txt`);
+    need(
+      [...new Set(rs.map((r) => r?.name))].sort().join() === [...names].sort().join(),
+      `seed/timeline/${rel} 的機器跟登記的不一樣`,
+    );
+    return names.map((name) => {
+      const own = rs.filter((r) => r?.name === name);
+      return { rows: own, outages: outagesOf(own) };
+    });
+  };
+  const all = (hosts) => hosts.flatMap((h) => h.outages);
+
+  const basic = all(machineLog("machines.jsonl", oneName));
+  need(basic.length === 2 && basic.every((e) => e === "recovered"), "seed/timeline/machines.jsonl 要有 2 次恢復了的斷線");
+  const pair = machineLog("machines-two.jsonl", twoNames);
+  need(pair.every((h) => h.outages.length > 0), "seed/timeline/machines-two.jsonl 不是每一台都有斷線");
+  need(all(pair).includes("unasked"), "seed/timeline/machines-two.jsonl 沒有跨過主機停止詢問的斷線");
+  for (const { rows: rs } of machineLog("machines-ongoing.jsonl", oneName)) {
+    const last = rs.at(-1);
+    need(
+      last?.reachable === false && now - Date.parse(last.at) <= GAP_MS,
+      "seed/timeline/machines-ongoing.jsonl 的最後一行要是 10 分鐘內的連不上",
+    );
+  }
+  need(all(machineLog("machines-clean.jsonl", oneName)).length === 0, "seed/timeline/machines-clean.jsonl 不可以有斷線");
+  need(all(machineLog("machines-many.jsonl", oneName)).length === 30, "seed/timeline/machines-many.jsonl 要有 30 次斷線");
+
   // 停派原因文字表與 dispatch.py 的比對不在這裡：驗證站會把 PR 分支的 dispatch.py 換成 main 那一版，
   // 新舊混在一起這裡就會紅。比對在 src/shared/timeline.dispatch.test.ts。
 
@@ -1830,6 +1895,15 @@ if (nowOk) {
     need(mine.length >= 8, `contract.json 的 preview.scenarios 只有 ${mine.length} 條 from 是 specs/usage-timeline/ 的（要 8 條）`);
     for (const v of ["empty", "single", "no-rounds-file", "fail-traces", "fail-dispatch", "fail-changes", "few-samples", "extreme"]) {
       need(mine.some((x) => typeof x.how === "string" && x.how.includes(`seed-timeline=${v}`)), `contract.json 沒有 seed-timeline=${v} 的情境`);
+    }
+    // 輔機的情境（specs/machine-history design 第 9 節）。
+    const history = (JSON.parse(readFileSync(cfile, "utf8")).preview?.scenarios ?? []).filter((x) => x.from === "specs/machine-history/");
+    need(history.length >= 8, `contract.json 的 preview.scenarios 只有 ${history.length} 條 from 是 specs/machine-history/ 的（要 8 條）`);
+    for (const v of ["helpers", "helpers-two", "helpers-ongoing", "helpers-clean", "helpers-many", "helpers-no-log", "helpers-fail"]) {
+      need(
+        history.some((x) => typeof x.how === "string" && new RegExp(`${v}(?![\\w-])`).test(x.how)),
+        `contract.json 沒有 ${v} 的情境`,
+      );
     }
   }
 }

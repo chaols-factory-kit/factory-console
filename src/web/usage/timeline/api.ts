@@ -13,6 +13,13 @@ export const SEED_TIMELINE_VALUES = [
   "few-samples",
   "extreme",
   "slow",
+  "helpers",
+  "helpers-two",
+  "helpers-ongoing",
+  "helpers-clean",
+  "helpers-many",
+  "helpers-no-log",
+  "helpers-fail",
 ] as const;
 
 // compare 是改動的時間戳（毫秒），只放行正整數。

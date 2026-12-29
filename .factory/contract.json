@@ -197,7 +197,15 @@
       {"name": "每一頁：每一種頁都打開過", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=all，開 #/usage（手機 #/m/page-opens）：結論寫每一種頁這週都打開過", "from": "specs/page-opens/"},
       {"name": "每一頁：還沒有紀錄", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=none，開 #/usage（手機 #/m/page-opens）：只寫還沒有紀錄與說明那一句", "from": "specs/page-opens/"},
       {"name": "每一頁：紀錄不滿 7 天", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=partial，開 #/usage（手機 #/m/page-opens）：寫從哪個日期時間開始記、還不滿 7 天", "from": "specs/page-opens/"},
-      {"name": "每一頁：讀取失敗", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=fail，開 #/usage（手機 #/m/page-opens）：寫次數讀取失敗；用量頁的每週結論三題照常", "from": "specs/page-opens/"}
+      {"name": "每一頁：讀取失敗", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=fail，開 #/usage（手機 #/m/page-opens）：寫次數讀取失敗；用量頁的每週結論三題照常", "from": "specs/page-opens/"},
+      {"name": "機器的過去：一台輔機", "tasks": "all", "how": "seed 模式，開 /?seed-timeline=helpers#/usage，看「機器有沒有比較擠」。點圖例開全部、關全部", "from": "specs/machine-history/"},
+      {"name": "機器的過去：兩台輔機", "tasks": "all", "how": "seed 模式，開 /?seed-timeline=helpers-two#/usage，看「機器有沒有比較擠」。點圖例開全部、關全部", "from": "specs/machine-history/"},
+      {"name": "機器的過去：還沒恢復", "tasks": "all", "how": "seed 模式，開 /?seed-timeline=helpers-ongoing#/usage，看「機器有沒有比較擠」", "from": "specs/machine-history/"},
+      {"name": "機器的過去：沒有斷過", "tasks": "all", "how": "seed 模式，開 /?seed-timeline=helpers-clean#/usage，看「機器有沒有比較擠」", "from": "specs/machine-history/"},
+      {"name": "機器的過去：斷 30 次", "tasks": "all", "how": "seed 模式，開 /?seed-timeline=helpers-many#/usage，看「機器有沒有比較擠」，按「展開全部」", "from": "specs/machine-history/"},
+      {"name": "機器的過去：沒有紀錄與讀取失敗", "tasks": "all", "how": "seed 模式，開 /?seed-timeline=helpers-no-log#/usage 與 /?seed-timeline=helpers-fail#/usage，各看一次「機器有沒有比較擠」", "from": "specs/machine-history/"},
+      {"name": "機器的過去：只有主機", "tasks": "all", "how": "seed 模式，開 #/usage，不加參數，看「機器有沒有比較擠」", "from": "specs/machine-history/"},
+      {"name": "機器的過去：手機", "tasks": "all", "how": "seed 模式，視窗寬 390，開 /?seed-timeline=helpers#/m/more，點「電腦版」，再到 #/usage（網址的參數留著），看「機器有沒有比較擠」", "from": "specs/machine-history/"}
     ]
   },
   "seed": {

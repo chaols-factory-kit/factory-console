@@ -26,6 +26,8 @@ export interface UsageDirs {
   whereExtremeDir?: string;
   // 第二區。seed 模式給 seed/timeline；github 模式給 config.local_path，供 git log 用。
   timelineDir?: string;
+  // 第二區的輔機紀錄。只有 github 模式給 .factory/dispatch-machines.jsonl。
+  machinesFile?: string;
   // 每週結論讀的檔案。github 模式給帳本與本機路徑，seed 模式給固定的回應檔。
   logFile?: string;
   localPath?: string;
