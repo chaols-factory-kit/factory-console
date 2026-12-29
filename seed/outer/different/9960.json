@@ -1,0 +1,44 @@
+{
+  "issue": 9960,
+  "stage": "different",
+  "since": "2026-11-27",
+  "next_due": "2026-12-11",
+  "started": "2026-12-04T09:02:00Z",
+  "find": {
+    "since": "2026-11-27",
+    "problems": [
+      {
+        "title": "驗證站在機器同時跑好幾個工人的時候等預覽起來等到逾時，重跑之後又在同一個地方逾時，一個晚上退回了好幾筆任務，每一筆都要重新安裝依賴、重新建置、重新起預覽，位子一直被占住，後面排隊的任務全部跟著往後延，廠主隔天早上看到的是一整排沒有證據的任務，每一筆的留言都寫著同一句預覽起不來",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 37,
+        "investigate": true,
+        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "cause": "合約的 ready_wait_seconds 比首頁實際要的短，而且首頁要等的資料比一個月前多了很多，機器忙的時候建置與啟動都變慢，原本夠用的秒數不夠了，驗證工人只能判定預覽起不來，派工再把任務退回實作站",
+        "level": "factory"
+      }
+    ]
+  },
+  "suggestions": [
+    {
+      "title": "把等畫面的秒數從 60 秒調到 90 秒，並且寫明這個數字是照機器最忙的時候量到的首頁讀取時間定的，之後首頁要載的資料變多的時候要跟著重新量一次，不要等到又逾時好幾輪、任務被退回好幾次才回頭看這一格寫的是多少、是誰在什麼時候定的",
+      "files": [".factory/contract.json"],
+      "before": "等首頁最多 60 秒。超過就判定預覽起不來，驗證工人停下來，派工把任務退回實作站；實作站找不到可以改的東西，只能原樣推回去再跑一次，同一個版本最多會這樣來回三次，每一次都要重新安裝依賴與建置，位子在這段時間一直被占住",
+      "after": "等首頁最多 90 秒。超過才判定預覽起不來。秒數是照機器最忙的時候量到的首頁讀取時間定的，旁邊寫明量的日期；首頁要載的資料變多的時候重新量一次，量到超過 60 秒就再調整，調整也是一筆要廠主核准的建議",
+      "problem": 0,
+      "unsure_scaffold": false,
+      "version": "a1b2c3d4",
+      "decision": "approved"
+    }
+  ],
+  "apply": {
+    "step": "compare",
+    "branch": "outer/9960",
+    "head": "a9960de000000000000000000000000000009960",
+    "files": [".factory/contract.json", "docs/factory-log.md", "docs/reports/2026-12-04-preview-startup-time-measured-while-several-workers-were-running-at-once-on-the-same-machine-after-a-rebuild.md"],
+    "extra": [
+      "docs/reports/2026-12-04-preview-startup-time-measured-while-several-workers-were-running-at-once-on-the-same-machine-after-a-rebuild.md",
+      "docs/factory-log.md（沒有記帳）"
+    ]
+  }
+}

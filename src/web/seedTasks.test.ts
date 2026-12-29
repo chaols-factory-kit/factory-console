@@ -72,6 +72,18 @@ describe("網頁帶上 seed-tasks 清單", () => {
     expect(target.fetch).toBe(real);
   });
 
+  it("seed-outer 一樣帶上", async () => {
+    const { target, sent } = setup(`${ORIGIN}/?seed-outer=decide#/`);
+    await target.fetch("/api/outer-loop");
+    expect(sent().search).toBe("?seed-outer=decide");
+  });
+
+  it("兩個都有就兩個都帶，本來就帶了的那一個不重複接", async () => {
+    const { target, sent } = setup(`${ORIGIN}/?seed-tasks=9701&seed-outer=done`);
+    await target.fetch("/api/load?seed-outer=done");
+    expect(sent().search).toBe("?seed-outer=done&seed-tasks=9701");
+  });
+
   // 寫在 # 後面的不算：server 只認查詢參數。
   it("參數寫在 # 後面時不包 fetch", () => {
     const { real, target } = setup(`${ORIGIN}/#/task/9701?seed-tasks=9701`);

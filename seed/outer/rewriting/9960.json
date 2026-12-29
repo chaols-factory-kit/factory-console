@@ -1,0 +1,55 @@
+{
+  "issue": 9960,
+  "stage": "find",
+  "rewrite": 2,
+  "since": "2026-11-27",
+  "next_due": "2026-12-11",
+  "started": "2026-12-04T09:02:00Z",
+  "find": {
+    "since": "2026-11-27",
+    "problems": [
+      {
+        "title": "驗證站等預覽起來逾時",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 5,
+        "investigate": true,
+        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "cause": "合約的 ready_wait_seconds 比首頁實際要的短",
+        "level": "factory"
+      },
+      {
+        "title": "實作站跑整套測試太久",
+        "station": "實作站",
+        "kind": "slow",
+        "count": 3,
+        "investigate": true,
+        "sources": [{ "task": 9701, "run": "20261203-111500", "action": "Bash npm test", "quote": null }],
+        "cause": "工廠的慣例沒有寫只跑相關的測試",
+        "level": "unsure"
+      }
+    ]
+  },
+  "suggestions": [
+    {
+      "title": "把等畫面的秒數調到 90",
+      "files": [".factory/contract.json"],
+      "before": "等首頁最多 60 秒",
+      "after": "等首頁最多 90 秒",
+      "problem": 0,
+      "unsure_scaffold": false,
+      "version": "a1b2c3d4",
+      "decision": null
+    },
+    {
+      "title": "寫明開 PR 之前只跑相關的測試",
+      "files": ["CLAUDE.md"],
+      "before": "沒有寫跑哪些測試",
+      "after": "開 PR 之前只跑相關的測試，整套看 CI",
+      "problem": 1,
+      "unsure_scaffold": true,
+      "version": "e5f6a7b8",
+      "decision": null
+    }
+  ]
+}

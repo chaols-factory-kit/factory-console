@@ -1,0 +1,57 @@
+{
+  "issue": 9960,
+  "stage": "apply",
+  "since": "2026-11-27",
+  "next_due": "2026-12-11",
+  "started": "2026-12-04T09:02:00Z",
+  "find": {
+    "since": "2026-11-27",
+    "problems": [
+      { "title": "驗證站等預覽起來逾時", "station": "驗證站", "kind": "error", "count": 9, "investigate": true, "sources": [], "cause": "合約的 ready_wait_seconds 比首頁實際要的短", "level": "factory" },
+      { "title": "實作站跑整套測試太久", "station": "實作站", "kind": "slow", "count": 8, "investigate": true, "sources": [], "cause": "工廠的慣例沒有寫只跑相關的測試", "level": "unsure" },
+      { "title": "分辨站重讀同一份規格", "station": "分辨站", "kind": "tokens", "count": 7, "investigate": true, "sources": [], "cause": null, "level": "unsure" },
+      { "title": "規格站寫錯檔名", "station": "規格站", "kind": "error", "count": 7, "investigate": true, "sources": [], "cause": null, "level": "factory" },
+      { "title": "審查站讀了整份大檔", "station": "審查站", "kind": "tokens", "count": 6, "investigate": true, "sources": [], "cause": null, "level": "scaffold" },
+      { "title": "上線站等狀態檔太久", "station": "上線站", "kind": "slow", "count": 6, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "監控站抓不到用時", "station": "監控站", "kind": "error", "count": 5, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "實作站用了清單上沒有的指令", "station": "實作站", "kind": "error", "count": 5, "investigate": false, "sources": [], "cause": null, "level": "scaffold" },
+      { "title": "驗證站截圖兩次對不上", "station": "驗證站", "kind": "error", "count": 4, "investigate": false, "sources": [], "cause": null, "level": "unsure" },
+      { "title": "驗證站錄影太大", "station": "驗證站", "kind": "slow", "count": 4, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "分辨站判錯類型", "station": "分辨站", "kind": "error", "count": 4, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "規格站漏了手機版", "station": "規格站", "kind": "error", "count": 3, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "實作站忘了勾任務清單", "station": "實作站", "kind": "error", "count": 3, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "實作站起不了預覽", "station": "實作站", "kind": "error", "count": 3, "investigate": false, "sources": [], "cause": null, "level": "unsure" },
+      { "title": "審查站風險說明超過五點", "station": "審查站", "kind": "error", "count": 3, "investigate": false, "sources": [], "cause": null, "level": "scaffold" },
+      { "title": "上線站比對時間失敗", "station": "上線站", "kind": "error", "count": 2, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "監控站開了重複的任務", "station": "監控站", "kind": "error", "count": 2, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "驗證站找不到情境", "station": "驗證站", "kind": "error", "count": 2, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "分辨站讀不到留言", "station": "分辨站", "kind": "error", "count": 2, "investigate": false, "sources": [], "cause": null, "level": "unsure" },
+      { "title": "規格站推送被拒", "station": "規格站", "kind": "error", "count": 2, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "實作站合併衝突解兩次", "station": "實作站", "kind": "slow", "count": 2, "investigate": false, "sources": [], "cause": null, "level": "factory" },
+      { "title": "驗證站安裝依賴太久", "station": "驗證站", "kind": "slow", "count": 2, "investigate": false, "sources": [], "cause": null, "level": "factory" }
+    ]
+  },
+  "suggestions": [
+    {
+      "title": "把等畫面的秒數調到 90",
+      "files": [".factory/contract.json"],
+      "before": "等首頁最多 60 秒",
+      "after": "等首頁最多 90 秒",
+      "problem": 0,
+      "unsure_scaffold": false,
+      "version": "a1b2c3d4",
+      "decision": "approved"
+    },
+    {
+      "title": "寫明開 PR 之前只跑相關的測試",
+      "files": ["CLAUDE.md"],
+      "before": "沒有寫跑哪些測試",
+      "after": "開 PR 之前只跑相關的測試，整套看 CI",
+      "problem": 1,
+      "unsure_scaffold": true,
+      "version": "e5f6a7b8",
+      "decision": "declined"
+    }
+  ],
+  "apply": { "step": "edit", "at": "2026-12-04T11:30:00Z" }
+}

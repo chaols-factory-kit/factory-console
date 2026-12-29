@@ -1,0 +1,14 @@
+{
+  "number": 9960,
+  "title": "外迴圈 2026-12-04",
+  "body": "合成資料。派工：外迴圈。第二個建議退回，正在重寫。",
+  "state": "open",
+  "labels": ["fac-outer"],
+  "created_at": "2026-12-04T09:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-outer", "at": "2026-12-04T09:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-needs-decision", "at": "2026-12-04T09:30:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "建議 2 退回：改前寫得不對", "at": "2026-12-04T11:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-needs-decision", "at": "2026-12-04T11:01:00Z", "actor": "seed-owner" }
+  ]
+}
