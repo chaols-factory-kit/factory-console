@@ -8,6 +8,7 @@ import { GateSettingsContext } from "../settings/GateSettingsContext.tsx";
 import { settings } from "../settings/gateTestKit.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ActionDock } from "./ActionDock.tsx";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -24,6 +25,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   vi.unstubAllGlobals();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
@@ -90,7 +93,6 @@ describe("ActionDock 不再放其他動作", () => {
     ["驗證關卡", "fac-in-pr", { pulls: [pull()] }],
     ["待補充", "fac-needs-info", {}],
     ["待裁決", "fac-needs-decision", {}],
-    ["不處理", "fac-wont-do", {}],
   ] as const) {
     it(`${box}：底部列找不到搬走的動作`, async () => {
       const host = await mount(task(box, label, over));
@@ -103,6 +105,17 @@ describe("ActionDock 不再放其他動作", () => {
       expect(host.querySelector('[data-block="other-actions"]')).toBeNull();
     });
   }
+
+  // 廠主 2026-12-29 在 #3176 選的：「關掉」「送回分辨」放在中欄，跟其他決定鈕同一個地方。
+  it("不處理：底部有「關掉」「送回分辨」與理由，跟著內容走不貼底；右欄其他的動作沒有", async () => {
+    const host = await mount(task("不處理", "fac-wont-do"));
+    const dockEl = host.querySelector('[data-block="action-dock"]')!;
+    expect([...dockEl.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["關掉", "送回分辨"]);
+    expect(dockEl.querySelector('textarea[aria-label="送回分辨的理由"]')).not.toBeNull();
+    expect(dockEl.textContent).toContain("判斷不做的理由");
+    expect(dockEl.getAttribute("data-flow")).toBe("true");
+    for (const w of ["退回上一個標籤", "改判狀態", "改判類型"]) expect(dockEl.textContent, w).not.toContain(w);
+  });
 
   it("審查沒有開著的 PR：文字不變", async () => {
     const host = await mount(task("審查關卡", "fac-in-pr"));

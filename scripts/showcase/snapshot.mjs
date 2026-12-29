@@ -11,7 +11,7 @@ export const MANIFEST_VERSION = 1;
 
 export class SnapshotError extends Error {}
 
-const SETTINGS_KEYS = ["status", "error", "gates", "presets", "cells", "preset", "parallel", "legacy", "saveable", "always_stop", "reviewed_label"];
+const SETTINGS_KEYS = ["status", "error", "gates", "presets", "cells", "preset", "parallel", "helpers", "legacy", "saveable", "always_stop", "reviewed_label"];
 const SETTINGS_ERROR = "設定讀不到";
 
 function assertLocal(base) {
@@ -128,6 +128,16 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
     if (kept.status !== "ok") kept.error = SETTINGS_ERROR;
     raw.set("/api/settings", kept);
   }
+  // 展示版不放任何一台的即時 CPU 與記憶體（multi-machine 9.5）。主機的在 /api/usage 的 machine。
+  const usageBody = raw.get("/api/usage");
+  if (usageBody && typeof usageBody === "object") {
+    const { machine: _machine, ...rest } = usageBody;
+    raw.set("/api/usage", rest);
+  }
+  const machinesBody = raw.get("/api/machines");
+  if (Array.isArray(machinesBody?.machines)) {
+    raw.set("/api/machines", { ...machinesBody, machines: machinesBody.machines.map((m) => ({ ...m, cpu: null, memory: null })) });
+  }
   // 更新日誌丟掉每一則的 evidence：展示版不放證據檔，也不畫縮圖（update-log-redesign 6.9）。
   const logBody = raw.get("/api/update-log");
   if (logBody && Array.isArray(logBody.items)) {
@@ -139,6 +149,14 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
         return rest;
       }),
     });
+  }
+  // 每週結論列的是工廠帳本的字（含廠主原話），展示版不帶（outer-loop-log 6.1）。列數的句子只有數字，留著。
+  const weeklyBody = raw.get("/api/usage/weekly");
+  if (Array.isArray(weeklyBody?.better?.steps)) {
+    const steps = weeklyBody.better.steps.map((s) =>
+      s?.trace?.kind === "changes" ? { ...s, trace: { ...s.trace, log: [] } } : s,
+    );
+    raw.set("/api/usage/weekly", { ...weeklyBody, better: { ...weeklyBody.better, steps } });
   }
   const specs = raw.get("/api/specs")?.specs;
   if (!Array.isArray(specs)) throw new SnapshotError("/api/specs 沒有 specs 陣列");

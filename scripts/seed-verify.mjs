@@ -1627,7 +1627,7 @@ if (nowOk) {
     return h.digest("hex");
   };
   const PINNED = {
-    traces: "c80644cdfefba090ee6fb1e91895cef8585a97ff0df7cf17b7e7e7a4e6564263",
+    traces: "c7f2030aaf1a8d339d07a21019b71266621a92d84630c07953d2201b1676f1ba",
     "where-traces": "f1edf0cf2ae36dc63b6d712f6e57dc3a76f28503cea9315c86fe05efaa71fa6b",
   };
   for (const [dir, want] of Object.entries(PINNED)) {
@@ -2461,8 +2461,23 @@ const noScreenCases = [];
   }
 }
 
+// multi-machine 1.3（specs/multi-machine design 第 6 節 Boundary 1）：預覽情境八份齊全，?seed-machines= 讀它們。
+const MACHINE_SCENARIOS = ["two", "lost", "three", "three-lost", "loading", "unreadable", "stale", "parked"];
+for (const name of MACHINE_SCENARIOS) {
+  const rel = `machines/${name}.json`;
+  let doc;
+  try {
+    doc = readJson(rel);
+  } catch {
+    need(false, `seed/${rel} 讀不到或不是合法的 JSON`);
+    continue;
+  }
+  need(["factory", "status", "remote"].every((k) => doc?.[k] !== undefined), `seed/${rel} 要有 factory、status、remote`);
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`每一台機器的情境 ${MACHINE_SCENARIOS.length} 份齊全：${MACHINE_SCENARIOS.join("、")}。`);
   report.push(`沒有畫面的子任務 ${noScreenCases.length} 種各至少一筆：${noScreenCases.join("、")}。`);
   report.push(`驗證站中欄的初始資料 ${verifyStepperCases.length} 種各至少一筆：${verifyStepperCases.join("、")}。`);
   report.push(`審查站中欄的初始資料 ${reviewStepperCases.length} 種各至少一筆：${reviewStepperCases.join("、")}。`);

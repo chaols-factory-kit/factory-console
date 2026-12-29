@@ -404,19 +404,24 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     return writer.mergePull(events, { pull: Number(raw), headSha });
   });
 
-  // 8. 存設定：只改 factory.json 的兩個欄位，commit 到預設分支。路徑與分支由 writer 寫死。
+  // 8. 存設定：只改 factory.json 的工人數、關卡與輔機的位子數，commit 到預設分支。路徑與分支由 writer 寫死。
   route("/api/settings", async (_c, body, events) => {
     const cells = body.cells;
     const hasCells = cells !== undefined && cells !== null;
     const hasParallel = body.parallel !== undefined && body.parallel !== null;
-    if (!hasCells && !hasParallel) return fail("缺少五格或工人數");
+    const hasMachine = body.machine !== undefined && body.machine !== null;
+    if (!hasCells && !hasParallel && !hasMachine) return fail("缺少五格或工人數");
     if (hasCells && (typeof cells !== "object" || Array.isArray(cells))) return fail("五格要是一個物件");
     if (hasParallel && typeof body.parallel !== "number") return fail("工人數要是數字");
+    const machine = (hasMachine ? body.machine : {}) as { index?: unknown; slots?: unknown };
+    if (hasMachine && (typeof machine.index !== "number" || typeof machine.slots !== "number")) return fail("輔機的工人數要是數字");
     const sha = str(body.sha);
     if (!sha) return fail("缺少打開時 factory.json 的 sha");
     return writer.commitFactoryJson(events, {
       ...(hasCells ? { cells: cells as Record<string, string> } : {}),
       ...(hasParallel ? { parallel: body.parallel as number } : {}),
+      // 只挑 index 與 slots 往下傳，請求裡的其他欄位不看。
+      ...(hasMachine ? { machine: { index: machine.index as number, slots: machine.slots as number } } : {}),
       sha,
     });
   });

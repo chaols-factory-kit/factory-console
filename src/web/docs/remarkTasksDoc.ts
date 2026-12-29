@@ -17,6 +17,9 @@ interface Node {
   children?: Node[];
   position?: { start: Point; end: Point };
   data?: { hProperties?: Record<string, unknown> };
+  // 這個標題是由拆單項目提出來的
+  item?: boolean;
+  url?: string;
 }
 
 // 項目開頭的編號。`[ ] ` 已經由 GFM 吃掉。
@@ -64,6 +67,7 @@ function liftItem(item: Node): Node[] | null {
   const pos = para.position;
   const heading = withId({
     type: "heading",
+    item: true,
     depth: Math.min(1 + id.split(".").length, 4),
     children: line,
     ...(pos === undefined ? {} : { position: at(pos.start, { ...pos.start }) }),
@@ -112,11 +116,35 @@ function tidy(node: Node): void {
   node.children?.forEach(tidy);
 }
 
-export function remarkTasksDoc() {
+// 「對應需求」那一行整行換成一個連結。條號抓「數字.數字」，一條都沒有的照一般文字。
+// from 是包住它的那一項；不在任何項目裡的用它上面的節。
+function linkRequirements(tree: Node, href: string): void {
+  let from = "拆單";
+  const walk = (node: Node): void => {
+    if (node.type === "heading" && (node.item === true || (node.depth ?? 1) <= 2)) from = plainText(node);
+    node.children?.forEach((child, i) => {
+      const raw = child.type === "emphasis" ? plainText(child) : "";
+      const ids = raw.startsWith("Requirements:") ? [...new Set(raw.match(/\d+\.\d+/g) ?? [])] : [];
+      if (ids.length === 0) return walk(child);
+      const line = child.position?.start.line;
+      // 斜體的外框拿掉：原稿的連結是一般字體。
+      node.children![i] = {
+        type: "link",
+        url: href,
+        children: [{ type: "text", value: tasksNote(`_${raw}_`) }],
+        data: { hProperties: { "data-req-ids": ids.join(","), "data-req-from": from, "data-req-line": String(line ?? 0), draggable: "false" } },
+      };
+    });
+  };
+  walk(tree);
+}
+
+export function remarkTasksDoc(options: { links?: { href: string } } = {}) {
   return (tree: Node): void => {
     const blocks = tree.children ?? [];
     const body = blocks[0]?.type === "heading" && blocks[0].depth === 1 ? blocks.slice(1) : blocks;
     tree.children = liftBlocks(body.map((n) => (n.type === "heading" ? withId(n) : n)));
+    if (options.links !== undefined) linkRequirements(tree, options.links.href);
     tidy(tree);
   };
 }

@@ -1,10 +1,12 @@
 import { UnstyledButton } from "@mantine/core";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Task } from "../../shared/model.ts";
+import { positionHref, positionSegment } from "../../shared/run-position.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Close } from "../icons/index.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { useBackCloses } from "../overlayHistory.ts";
+import { PositionView } from "../task/position/PositionView.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
 import { DrawerTask } from "./DrawerTask.tsx";
 import css from "./TaskLinkDrawer.module.css";
@@ -32,6 +34,14 @@ export function TaskLinkDrawer(props: DataProps): ReactNode {
 function Shell({ current, ...data }: DataProps & { current: number }): ReactNode {
   const drawer = useTaskDrawer();
   const mobile = useIsMobile();
+  const at = drawer?.currentAt ?? null;
+  // 換到一個位置、或離開定位畫面，內容從最上面開始：上一個畫面捲到一半的高度不帶過去。
+  // 要排在定位畫面自己的捲動（useEffect）之前，所以用 useLayoutEffect。
+  const body = useRef<HTMLDivElement>(null);
+  const spot = at === null ? "" : `${current}/${at.key}/${positionSegment(at.pos)}`;
+  useLayoutEffect(() => {
+    if (body.current !== null) body.current.scrollTop = 0;
+  }, [spot]);
   // 滑入：掛上之後下一個影格才加 open。減少動態時直接就是 open（CSS 也會關掉 transition）。
   const [shown, setShown] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
@@ -55,7 +65,7 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
   const title = data.tasks.find((t) => t.number === current)?.title ?? `#${current}`;
   // 先換網址、再關：手機的返回鍵處理看到網址已換成別的紀錄就不退歷史。
   const openFull = (): void => {
-    window.location.hash = `${mobile ? "#/m/task/" : "#/task/"}${current}`;
+    window.location.hash = at === null ? `${mobile ? "#/m/task/" : "#/task/"}${current}` : positionHref(current, at, mobile);
     drawer.close();
   };
   return (
@@ -76,8 +86,8 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
         </UnstyledButton>
       </div>
       <div className={css.anchor} data-part="drawer-anchor">
-        <div className={css.body}>
-          <DrawerTask key={current} number={current} {...data} />
+        <div className={css.body} ref={body}>
+          {at === null ? <DrawerTask key={current} number={current} {...data} /> : <PositionView key={current} number={current} at={at} />}
         </div>
       </div>
     </aside>

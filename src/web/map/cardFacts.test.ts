@@ -38,7 +38,7 @@ const loaded = (relations: Record<number, Relations>): RelationsInput => ({ phas
 function facts(t: Task, relations: RelationsInput = loaded({ [t.number]: rel() }), all: Task[] = [t], auto = false) {
   const view: BlockView | undefined = t.place?.state === "queued" ? waitingOn(t, relations, all) : undefined;
   const titles = titleIndex(all);
-  return cardFacts(t, { view, relations, auto, sub: subtaskView(t, titles, relations), titles });
+  return cardFacts(t, { view, relations, auto, sub: subtaskView(t, titles, relations), titles, machines: null });
 }
 
 describe("第一行與外框", () => {

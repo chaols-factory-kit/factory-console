@@ -120,10 +120,10 @@ export function reduceLoad(s: LoadState, a: LoadAction, at: number): LoadState {
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-// 預覽造失敗的開關：網址的 seed-fail 只放行這三個值，其餘丟掉。沒有就跟今天一樣。
+// 預覽造失敗的開關：網址的 seed-fail 只放行清單裡的值，其餘丟掉。沒有就跟今天一樣。
 // 見 specs/home-load-failed/design.md 6.3、specs/gate-related-tasks/design.md R3。
 // 與 server 的 SEED_FAIL_KEYS、contract.json 的登記要同一組，有測試守。
-export const SEED_FAIL_VALUES: readonly string[] = ["specs", "traces", "relations-no-credential", "relations", "relations-once", "queue", "pull-detail", "account"];
+export const SEED_FAIL_VALUES: readonly string[] = ["specs", "traces", "relations-no-credential", "relations", "relations-once", "queue", "pull-detail", "account", "tasks"];
 
 // seed-severity 只放行 no-major（specs/task-severity/design.md B2）。
 export function loadUrl(search: string): string {
@@ -138,6 +138,8 @@ export function loadUrl(search: string): string {
   // seed-decision 只放行 last、only-wont-do（specs/next-decision/design.md F）。與 server 的 SEED_DECISION_MODES 同一組。
   const decision = params.get("seed-decision");
   if (decision === "last" || decision === "only-wont-do") parts.push(`seed-decision=${decision}`);
+  // seed-credential 只放行 ok（specs/multi-machine 3.2）。
+  if (params.get("seed-credential") === "ok") parts.push("seed-credential=ok");
   // seed-load-slow、seed-queue-slow 只放行整數，上限由 server 收。
   for (const name of ["seed-load-slow", "seed-queue-slow"]) {
     const ms = params.get(name);

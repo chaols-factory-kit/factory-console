@@ -7,6 +7,7 @@ import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, stationOfKey, type StationKey } from "../../shared/task-stations.ts";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { decisionQueue } from "../decide/queue.ts";
+import { ReqJumpContext, useReqJumpState } from "../docs/reqJump.ts";
 import type { DocTab } from "../docs/SpecDocs.tsx";
 import { CacheNote } from "../detail/CacheNote.tsx";
 import type { SpecState } from "../detail/Now.tsx";
@@ -55,6 +56,7 @@ import { Implement } from "./stations/Implement.tsx";
 import { SubtaskList } from "./SubtaskList.tsx";
 import { Ship } from "./stations/Ship.tsx";
 import { Body } from "./stations/Body.tsx";
+import { DesignClosedContext } from "./design/designClosed.ts";
 import { Triage } from "./stations/Triage.tsx";
 import { DecideScene } from "./stations/TriageScene.tsx";
 import { decideLayout } from "./stations/triageScene.ts";
@@ -63,9 +65,12 @@ import { StoppedScene } from "./stopped/StoppedScene.tsx";
 import type { HistoryState } from "./history/useTaskHistory.ts";
 import { triageAvailable } from "../actions/Triage.tsx";
 import { RunView } from "./run/RunView.tsx";
+import { RunPlaceContext } from "./run/RunPlaceTag.tsx";
 import type { RunShare } from "./run/RunRail.tsx";
 import { useRunShare } from "./run/useRunShare.ts";
 import { FailedRunLink } from "./run/FailedRunLink.tsx";
+import { PositionView } from "./position/PositionView.tsx";
+import type { RunAt } from "../../shared/run-position.ts";
 
 // ── 外框 ─────────────────────────────────────────────────────────────────
 
@@ -102,6 +107,8 @@ export interface TaskPageProps {
   run?: number | "latest";
   // 網址有 history 段時中間換成歷史頁，左欄右欄不動。
   history?: boolean;
+  // 網址有 at 段時中間換成定位畫面，左欄右欄不動。
+  at?: RunAt;
 }
 
 // 任務頁：#/task/<編號>[/<站>]。上方固定區、一排七站分頁、下面一站一頁。
@@ -123,6 +130,7 @@ export function TaskPage({
   settled = true,
   run,
   history = false,
+  at,
 }: TaskPageProps): ReactNode {
   const refreshTask = useRefreshTask();
   // 預設：成功後只重抓這一筆，不整頁重讀。
@@ -193,6 +201,7 @@ export function TaskPage({
           settled={settled}
           run={run}
           history={history}
+          at={at}
         />
       </DraftProvider>
     </ArticlePullSource>
@@ -226,10 +235,12 @@ function TaskPageBody({
   settled,
   run,
   history,
+  at,
 }: {
   settled: boolean;
   run: number | "latest" | undefined;
   history: boolean;
+  at: RunAt | undefined;
   task: Task;
   tasks: Task[];
   queue: Task[];
@@ -251,6 +262,8 @@ function TaskPageBody({
   // 規格歷史的讀取結果：一個任務一份，切站再切回不重讀。換任務整頁重掛，跟著丟。
   const versionsCache = useRef<SpecVersionsCache | null>(null);
   versionsCache.current ??= newSpecVersionsCache();
+  // 廠主收起來的設計稿列：切到別站再回內文還是收著。換任務整頁重掛，跟著丟。
+  const [designClosed] = useState(() => new Set<string>());
   const inDrawer = useTaskNav().inDrawer;
   const task = listed;
   // 輪清單與正在跑的那一輪，任務頁讀一次，中間各站共用。不依賴右欄。
@@ -298,6 +311,7 @@ function TaskPageBody({
     station,
     run,
     history,
+    ...(at === undefined ? {} : { at }),
     current,
     filled,
     settled,
@@ -305,8 +319,13 @@ function TaskPageBody({
     requestedOk,
   });
   const picked: StepKey = follow.following ? stepOfStation(kind, follow.shown) : requestedOk ? (station as StepKey) : currentStep;
-  const selected: StepKey =
+  const fromUrl: StepKey =
     picked === "spec" && docsListed ? specDocStep(specFeature, !follow.following && station === "spec" ? "url" : "follow") : picked;
+  // 從拆單的「對應需求」跳過來：中欄換成需求，網址不動。網址自己換了（歷史、執行紀錄、別的站）就放掉。
+  const reqJump = useReqJumpState();
+  const dropReqJump = reqJump.drop;
+  useEffect(() => dropReqJump(), [station, run, history, at, dropReqJump]);
+  const selected: StepKey = reqJump.active !== null && docsListed ? "spec-requirements" : fromUrl;
   const selectedStation = stationOfStep(selected);
   // 工人失敗的執行紀錄連結放在正在寫的那一份上面；規格以外的站照舊。
   // 分辨站的中欄自己畫這個連結（triage-middle-states R5.1），這裡不重複。
@@ -318,11 +337,11 @@ function TaskPageBody({
   const writingHere = docsListed && specStationActive(task) && selected === writingStep(specFeature, task);
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
-  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}:${history ? "history" : ""}`);
+  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}:${history ? "history" : ""}:${at === undefined ? "" : "at"}`);
 
   // 歷史頁的「回到」：記最後一個不是歷史頁也不是執行紀錄的站。重整後沒有記，回到跟隨的現在那一站。
   const backRef = useRef<{ href: string; label: string } | null>(null);
-  if (!history && run === undefined) {
+  if (!history && run === undefined && at === undefined) {
     const label =
       selectedStation !== null ? stationOfKey(selectedStation) : selected === "body" ? "內文" : "子任務";
     backRef.current = { href: follow.following ? stepHref(task.number) : stepHref(task.number, selected), label };
@@ -334,6 +353,7 @@ function TaskPageBody({
   const [jump, setJump] = useState<string | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   const jumpTo = (key: string): void => {
+    reqJump.drop();
     setReveal(null);
     setJump(key);
   };
@@ -360,9 +380,14 @@ function TaskPageBody({
   }, [jump, reveal, selected, selectedStation, task]);
 
   const select = (key: StepKey): void => {
+    reqJump.drop();
     // 現在在規格：點它預設開的那一份，等於點現在的站。
     if (key === currentStep || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
-    else if (key !== selected || run !== undefined || history) follow.pause(key);
+    else if (key !== fromUrl || run !== undefined || history || at !== undefined) follow.pause(key);
+  };
+  const followNow = (): void => {
+    reqJump.drop();
+    follow.follow();
   };
 
   // 等你決定掛在哪一站由 stationStates 判。判不出來（待補充或待裁決沒有來源）而任務在待決定清單裡，
@@ -391,15 +416,21 @@ function TaskPageBody({
           <ColumnBusyScope name="col-left">
             <nav className="three-col-left" aria-label="步驟">
               <StepRail steps={steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
-              <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={follow.follow} />
+              <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={followNow} />
             </nav>
           </ColumnBusyScope>
           <ColumnBusyScope name="col-middle">
           <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className={`handling-tabpanel three-col-mid ${widthCss.article}`}>
+            <DesignClosedContext.Provider value={designClosed}>
             <RevealContext.Provider value={reveal}>
+            <ReqJumpContext.Provider value={reqJump}>
             <WaitViewContext.Provider value={waitView}>
-            {run === undefined && !history && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
-            {history ? (
+            {/* 只有現在正在跑的那一站寫在哪一台跑。 */}
+            <RunPlaceContext.Provider value={task.place?.state === "running" && selectedStation === states.current ? task.number : null}>
+            {run === undefined && !history && at === undefined && TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
+            {at !== undefined ? (
+              <PositionView number={task.number} at={at} />
+            ) : history ? (
               <HistoryPage number={task.number} history={taskHistory} back={back} />
             ) : run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
@@ -446,8 +477,11 @@ function TaskPageBody({
               />
               </>
             )}
+            </RunPlaceContext.Provider>
             </WaitViewContext.Provider>
+            </ReqJumpContext.Provider>
             </RevealContext.Provider>
+            </DesignClosedContext.Provider>
             {/* 放在中欄裡面：放在外面會多佔格線的一格，跑到右欄。 */}
             <NextBarOrphan task={task} />
           </ReadingScope>
@@ -612,12 +646,16 @@ function PanelBody({
       ) : (
         <Verify task={task} repo={repo} share={share} parent={parent} parentGate={parentGate} asking={asking} />
       );
+    // 走到審查或驗證之後才判不做的：這兩站自己沒有「關掉」「送回分辨」，底部列接在後面。
     return asking ? (
       <DecideScene task={task} now={now} history={history}>
         {panel}
       </DecideScene>
     ) : (
-      panel
+      <>
+        {panel}
+        {task.place?.box === "不處理" ? dock : null}
+      </>
     );
   }
   return <>{dock}</>;

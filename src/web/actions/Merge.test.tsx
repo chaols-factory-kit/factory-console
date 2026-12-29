@@ -6,6 +6,7 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { Merge } from "./Merge.tsx";
 import { applyQueuedLocal, clearQueuedLocal } from "./queuedLocal.ts";
+import { clearSentDecisions } from "./sentDecision.ts";
 
 const pull = { number: 203, state: "open", evidence_valid: true, ci: "success", head_sha: "abc", queue: null } as unknown as PullRequest;
 const task = { number: 10, status_labels: ["fac-review-clean"], pulls: [pull] } as unknown as Task;
@@ -25,6 +26,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   clearQueuedLocal();
   vi.unstubAllGlobals();

@@ -34,10 +34,12 @@ const SETTINGS: GateSettings = {
   cells: stopAll,
   preset: "engineer",
   parallel: 3,
+  helpers: [],
   legacy: null,
   factory_sha: "sha1",
   always_stop: [],
   reviewed_label: "fac-gate-reviewed",
+  rerun_label: "fac-gate-rerun",
   saveable: true,
 };
 

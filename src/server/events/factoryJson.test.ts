@@ -137,4 +137,65 @@ describe("patch：只改 dispatch.gates 與 dispatch.parallel", () => {
     const r = patch(`{"dispatch": {"parallel": 1, "parallel": 2}}`, allAuto, 3);
     expect(r.ok).toBe(false);
   });
+
+  it("不是合法的 JSON：原因不帶原文片段（裡面可能有輔機的名稱與帳號）", () => {
+    const r = patch(`{"dispatch": {"machines": [{"ssh": zz-ssh-alpha}]}}`, undefined, 3);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).not.toContain("zz-");
+  });
+});
+
+describe("patch：只改某一台輔機的 slots", () => {
+  const text = [
+    "{",
+    '  "dispatch": {',
+    '    "parallel": 4,',
+    '    "machines": [',
+    '      { "name": "zz-host-alpha", "ssh": "zz-ssh-alpha", "slots": 4 },',
+    "",
+    "      {",
+    '        "slots":   0,',
+    '        "name": "zz-host-beta",',
+    '        "ssh": "zz-ssh-beta"',
+    "      }",
+    "    ]",
+    "  },",
+    '  "z": [1, 2]',
+    "}",
+    "",
+  ].join("\n");
+
+  it("第一台：只換那個數字，名稱、ssh、排版一個字都不動", () => {
+    const r = patch(text, undefined, undefined, { index: 0, slots: 7 });
+    expect(r).toEqual({ ok: true, text: text.replace('"zz-ssh-alpha", "slots": 4 }', '"zz-ssh-alpha", "slots": 7 }') });
+  });
+
+  it("第二台位子是 0：加得上去，其他台不動", () => {
+    const r = patch(text, undefined, undefined, { index: 1, slots: 32 });
+    expect(r).toEqual({ ok: true, text: text.replace('"slots":   0', '"slots":   32') });
+  });
+
+  it.each([
+    ["沒有那一台", 2],
+    ["負的", -1],
+    ["不是整數", 0.5],
+  ])("index %s：不寫", (_n, index) => {
+    expect(patch(text, undefined, undefined, { index, slots: 3 }).ok).toBe(false);
+  });
+
+  it("沒有登記輔機或 dispatch.machines 寫錯：不寫", () => {
+    const bads = [
+      `{"dispatch": {"parallel": 4}}`,
+      `{"dispatch": {"machines": {}}}`,
+      `{"dispatch": {"machines": [{"name": "main", "ssh": "a", "slots": 1}]}}`,
+      `{"dispatch": {"machines": [{"name": "a", "ssh": "a", "slots": 1}, {"name": "a", "ssh": "b", "slots": 1}]}}`,
+      `{"dispatch": {"machines": [{"name": "a", "slots": 1}]}}`,
+    ];
+    for (const bad of bads) expect(patch(bad, undefined, undefined, { index: 0, slots: 3 }).ok).toBe(false);
+  });
+
+  it("那一台有重複的 slots：無法無損來回，失敗", () => {
+    const r = patch(`{"dispatch": {"machines": [{"name": "a", "ssh": "a", "slots": 1, "slots": 2}]}}`, undefined, undefined, { index: 0, slots: 3 });
+    expect(r.ok).toBe(false);
+  });
 });

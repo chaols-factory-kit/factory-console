@@ -10,6 +10,8 @@ import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
+import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
+import { registerPageOpenRoutes } from "./routes/page-open.ts";
 import { createCiCache } from "./history/cache.ts";
 import { registerCiLogRoutes } from "./routes/ci-log.ts";
 import { registerHistoryRoutes } from "./routes/history.ts";
@@ -33,7 +35,9 @@ import { registerPollRoutes } from "./routes/poll.ts";
 import { registerQuotaRoutes } from "./routes/quota.ts";
 import type { QuotaTracker } from "./source/quota.ts";
 import { registerStandingRoutes } from "./routes/standing.ts";
+import { registerMachineRoutes } from "./routes/machines.ts";
 import type { MachineSampler } from "./local/machine-sampler.ts";
+import type { MachineFiles } from "./local/machines.ts";
 import type { TypicalStats } from "./local/typical-cache.ts";
 import { registerUsageRoutes, type UsageDirs } from "./routes/usage.ts";
 import { registerUsageWeeklyRoutes } from "./routes/usage-weekly.ts";
@@ -82,12 +86,16 @@ export interface AppOptions {
   readRunTail?: ReadTail;
   // 派工記的 dispatch-running.json 與動作紀錄的目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   standing?: { runningFile: string; traceDir: string; configFile?: string };
+  // 每一台機器的狀況要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當成單台。
+  machineFiles?: MachineFiles;
   // 各站平常的快取實例。main.ts 注入，startServer 起好後預熱它；沒給就由路由自己建，不預熱。
   standingCache?: { get(): StandingRuns["typical"]; stats?(): TypicalStats };
   // 用量頁讀的檔案與目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
   usage?: UsageDirs;
   // 用量頁最後一區讀的報告目錄。由 main.ts 注入；沒給就讀不到。
   reports?: ReportsDirs;
+  // 工廠帳本的路徑。由 main.ts 注入（seed 模式指到 seed/）；沒給就是找不到。
+  factoryLogFile?: string;
   // 區網模式。由 main.ts 注入；沒給就是關。
   lan?: LanGuard;
   // 測試用：任何一次要打 GitHub 的動作都會先呼叫它。
@@ -102,6 +110,10 @@ export interface AppOptions {
   fetchCommitTime?: (commit: string) => Promise<string>;
   // 更新日誌結果快取的磁碟副本。由 main.ts 在 github 模式注入；沒給就只放記憶體。
   updateLogStore?: UpdateLogStore;
+  // 預覽照清單讀：建一個只看得到這幾筆的來源。由 main.ts 只在 seed 模式注入。
+  scopedReader?: (only: ReadonlySet<number>) => ReadSource;
+  // 這個 app 看得到的任務。由 scoped-app.ts 給；管不經過來源的那兩件事（執行紀錄、進行中的工人）。
+  visibleTasks?: ReadonlySet<number>;
 }
 
 // design B1「路由」那張表裡全部的 POST。表外的路徑回 404。
@@ -150,6 +162,19 @@ export function createApp(opts: AppOptions): Hono {
   app.use("*", guard(opts.port, opts.lan));
   if (opts.lan?.pairing) registerPairRoutes(app, opts.lan.pairing);
 
+  // 預覽照清單讀：執行紀錄與 container 不經過來源，清單外的編號在這裡擋。要在 guard 之後、路由之前。
+  // 結尾的 /* 也比對得到沒有後段的路徑。
+  const visible = opts.visibleTasks;
+  if (visible) {
+    for (const part of ["runs", "rounds", "containers"]) {
+      app.use(`/api/tasks/:number/${part}/*`, async (c, next) => {
+        const raw = c.req.param("number") ?? "";
+        if (/^\d+$/.test(raw) && !visible.has(Number(raw))) return c.text("找不到", 404);
+        await next();
+      });
+    }
+  }
+
   app.get("/api/health", (c) => c.text("ok"));
 
   // 沒給就是這個 app 建好的時間，只記一次。
@@ -177,6 +202,9 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.fetchCommitTime ? { fetchCommitTime: opts.fetchCommitTime } : {}),
   });
+
+  // 開頁紀錄：不打 GitHub，不用憑證。寫進日誌的是最外層的中介層。
+  registerPageOpenRoutes(app);
 
   // 頭像代抓：只放行設定帳號，不帶憑證。
   registerAvatarRoutes(app, { account: () => opts.line?.account ?? null });
@@ -255,6 +283,8 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.runs ? { dirs: opts.runs } : {}),
     ...(opts.readRunTail ? { readTail: opts.readRunTail } : {}),
     ...(opts.docker ? { docker: opts.docker } : {}),
+    // 在輔機跑的那一輪照派工紀錄判，不問主機的 Docker。
+    ...(opts.standing ? { runningFile: opts.standing.runningFile } : {}),
     // 跟站內時間共用同一份平常快取，檔案沒變就不重讀。
     ...(opts.standingCache?.stats ? { typical: { stats: opts.standingCache.stats } } : {}),
   });
@@ -262,6 +292,15 @@ export function createApp(opts: AppOptions): Hono {
   registerStandingRoutes(app, {
     ...(opts.standing ? { dirs: opts.standing } : {}),
     ...(opts.standingCache ? { cache: opts.standingCache } : {}),
+    ...(visible ? { visibleTasks: visible } : {}),
+  });
+  // 每一台機器：只讀主機上的三個檔案，不依賴 reader，不連輔機。
+  registerMachineRoutes(app, {
+    source: opts.source,
+    now: () => (opts.now ? opts.now() : new Date().toISOString()),
+    ...(opts.machineFiles ? { files: opts.machineFiles } : {}),
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(visible ? { visibleTasks: visible } : {}),
   });
   // 用量：只讀記憶體與本機檔案，不依賴 reader，不打 GitHub。
   registerUsageRoutes(app, {
@@ -324,6 +363,12 @@ export function createApp(opts: AppOptions): Hono {
     source: opts.source,
     now: () => (opts.now ? opts.now() : new Date().toISOString()),
     ...(opts.reports ? { dirs: opts.reports } : {}),
+  });
+  // 外迴圈紀錄頁：只讀工廠帳本，不打 GitHub。
+  registerFactoryLogRoutes(app, {
+    source: opts.source,
+    repo: opts.repo,
+    ...(opts.factoryLogFile ? { file: opts.factoryLogFile } : {}),
   });
   // 預覽造動作結果。只在 seed 模式有作用，要在所有送出路由（含跑派工）之前。
   app.use("/api/*", seedActionGate(opts.source));

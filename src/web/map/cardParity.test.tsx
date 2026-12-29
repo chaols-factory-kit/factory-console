@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { MachinesResponse } from "../../shared/machines.ts";
 import type { Place, Relations, Task } from "../../shared/model.ts";
+import { MachinesProvider } from "../machines/MachinesContext.tsx";
 import { Providers } from "../Providers.tsx";
 import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
@@ -50,6 +52,7 @@ const MAP_PARAMS: Record<keyof ComponentProps<typeof MapCard>, "資料" | "外�
   view: "資料",
   relations: "資料",
   auto: "資料",
+  sent: "資料",
   flash: "外觀",
   dimmed: "外觀",
   // 「標出家族」的按鈕與按下去之後的標記：抽屜不放（requirements 5.1）。
@@ -95,7 +98,15 @@ interface Scenario {
   rels?: Record<number, Relations>;
   relations?: RelationsState;
   auto?: boolean;
+  sent?: boolean;
+  machines?: MachinesResponse;
 }
+
+// #1 在一台連不上的輔機上跑。
+const LOST: MachinesResponse = {
+  machines: [{ key: "h0", label: "輔機", state: "lost", slots: 4, running: 1, last_seen: null, stale: false, cpu: null, memory: null }],
+  tasks: [{ task: 1, machine: "h0" }],
+};
 
 const queued: Partial<Place> = { state: "queued" };
 const parentPlace: Partial<Place> = { box: "規格", state: "queued", awaiting_children: true, blocker_station: false };
@@ -113,6 +124,7 @@ const SCENARIOS: Record<CardFactKind, Scenario> = {
   auto: { task: task(1, busy), auto: true },
   title: { task: task(1, { title: "很長的標題".repeat(20) }) },
   merging: { task: task(1, { pulls: [{ number: 2, state: "open", queue: { position: 1, state: "QUEUED" } }] as never, at: queued }) },
+  machine: { task: task(1), machines: LOST },
   checking: { task: task(1, { queue_check: { status: "pending" } as never, at: { box: "驗證關卡", state: "waiting" } }) },
   reason: { task: task(1, busy), auto: true },
   stage: { task: task(1, { at: { box: "規格", spec_stage: "設計" } }) },
@@ -142,6 +154,9 @@ const VARIANTS: [string, Scenario][] = [
   ["等合併", { task: task(1, { at: { ...parentPlace, spec_blocks: 1 } }), others: [task(2, { state: "closed", place: null, pulls: [{ number: 9, state: "open", branch: "task/2" }] as never })], rels: { 1: rel({ children: [2] }) } }],
   ["關聯還沒讀到", { task: task(1, { at: queued }), relations: { phase: "loading" } }],
   ["來源不明", { task: task(1, { status_labels: ["fac-needs-decision"], at: { box: "待裁決", state: "waiting", stopped_from: "來源不明" } }) }],
+  ["已送出", { task: task(1, busy), auto: true, sent: true }],
+  ["已送出的子任務", { ...SCENARIOS.parent, sent: true }],
+  ["重新派工已送出", { task: task(1, { ...busy, rerun_queued: true }), auto: true }],
 ];
 
 // 兩張卡都畫出來。view 照產線圖的分類算，兩張拿同一個。
@@ -155,14 +170,16 @@ async function both(s: Scenario): Promise<{ map: HTMLElement; drawer: HTMLElemen
   await act(async () => {
     createTestRoot(host).render(
       <Providers>
-        <SubtaskProvider tasks={all} relations={relations}>
-          <div id="map">
-            <MapCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} />
-          </div>
-          <div id="drawer">
-            <StationCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} />
-          </div>
-        </SubtaskProvider>
+        <MachinesProvider value={s.machines ?? null}>
+          <SubtaskProvider tasks={all} relations={relations}>
+            <div id="map">
+              <MapCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} sent={s.sent ?? false} />
+            </div>
+            <div id="drawer">
+              <StationCard task={s.task} now={NOW} view={view} relations={relations} auto={s.auto ?? false} sent={s.sent ?? false} />
+            </div>
+          </SubtaskProvider>
+        </MachinesProvider>
       </Providers>,
     );
   });
@@ -170,7 +187,7 @@ async function both(s: Scenario): Promise<{ map: HTMLElement; drawer: HTMLElemen
 }
 
 // 這幾種的字，抽屜要一字不少。其他的（擋住者、子任務、主任務、等多久）版面不同，只比編號與提示。
-const SAME_TEXT = new Set(["title", "state", "auto", "merging", "checking", "reason", "stage", "source", "progress", "relations"]);
+const SAME_TEXT = new Set(["title", "state", "auto", "merging", "machine", "checking", "reason", "stage", "source", "progress", "relations"]);
 const plain = (s: string): string => s.replace(/[\s：]/g, "");
 const hints = (el: Element): string[] =>
   [el, ...el.querySelectorAll("*")].flatMap((e) => [e.getAttribute("title"), e.getAttribute("aria-label")]).filter((v): v is string => v !== null);
@@ -243,7 +260,7 @@ describe("畫出來的內容：抽屜不少於產線圖", () => {
   });
 
   it("MapCard 的資料參數就是抽屜收的那幾個", () => {
-    const given: Record<keyof ComponentProps<typeof StationCard>, true> = { task: true, now: true, view: true, relations: true, auto: true };
+    const given: Record<keyof ComponentProps<typeof StationCard>, true> = { task: true, now: true, view: true, relations: true, auto: true, sent: true };
     expect(Object.entries(MAP_PARAMS).filter(([, v]) => v === "資料").map(([k]) => k).sort()).toEqual(Object.keys(given).sort());
   });
 

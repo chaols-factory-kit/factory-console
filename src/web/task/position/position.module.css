@@ -1,0 +1,276 @@
+/* 定位畫面（specs/drawer-run-position）。原稿：docs/design/factory-outer-loop/。顏色一律用主題變數。 */
+.view {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+}
+
+.note,
+.count {
+  margin: 0;
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
+}
+
+.note {
+  color: inherit;
+  font-weight: 600;
+}
+
+.title {
+  margin: 8px 0 0;
+  font-size: 16px;
+}
+
+/* 指到的東西。捲過去時上面留一點空；手機頂端那一條是 48px。 */
+.framed {
+  position: relative;
+  outline: 3px solid var(--mantine-color-violet-filled);
+  outline-offset: -1px;
+  border-radius: 6px;
+  scroll-margin: 16px 0;
+}
+
+@media (max-width: 639.98px) {
+  .framed {
+    scroll-margin-top: 64px;
+  }
+}
+
+/* 一句話框住的那一段。 */
+.said {
+  padding: 8px 12px;
+}
+
+/* 框的內距就是留白，裡面頭尾的段落與清單不再另外留。 */
+.said > div > :first-child {
+  margin-top: 0;
+}
+
+.said > div > :last-child {
+  margin-bottom: 0;
+}
+
+.row {
+  min-width: 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.row[data-status="failed"] {
+  background: var(--run-failed-bg);
+}
+
+.row[data-status="blocked"] {
+  background: var(--mantine-color-blue-light);
+}
+
+/* 兩個類別：才贏得過手機外殼的 .m-shell button（橫排、置中）。 */
+.row .line {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr) auto auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.time,
+.duration {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  min-width: 0;
+  font-weight: 700;
+}
+
+.mark {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.row[data-status="failed"] .mark {
+  color: var(--mantine-color-red-text);
+}
+
+.row[data-status="blocked"] .mark {
+  color: var(--mantine-color-blue-text);
+}
+
+.duration {
+  text-align: right;
+}
+
+.duration[data-warn] {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.row[data-status="failed"] .duration[data-warn] {
+  color: var(--warn-on-danger);
+}
+
+/* 指令或目標：最多三行，超過就截斷，點開那一列看全文。 */
+.target {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.row .line[aria-expanded="true"] .target {
+  display: block;
+  -webkit-line-clamp: none;
+}
+
+.body {
+  padding: 0 10px 8px;
+}
+
+.full,
+.error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--mantine-color-red-text);
+}
+
+/* 沒過、後來過了（specs/run-log-later-passed）。原稿：docs/design/run-log-later-passed/。 */
+.row[data-status="later"] {
+  background: var(--run-later-bg);
+}
+
+.row[data-status="later"] .name {
+  color: var(--run-later-text);
+}
+
+.row[data-status="later"] .mark,
+.row[data-status="passed"] .mark {
+  color: var(--run-later-text);
+}
+
+/* 打勾跟字排在同一行。不用 flex：列頭照字的基線對齊，flex 會拿圖示當基線。 */
+.row[data-status="passed"] .mark svg {
+  vertical-align: -2px;
+}
+
+.laterCount {
+  color: var(--run-later-text);
+}
+
+/* 點開多出來的那一行。 */
+.next {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+.jump {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-anchor);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* 手機外殼的 .m-shell button 把每顆按鈕變成 flex、至少 44px。時間留在句子裡。 */
+.row .jump {
+  display: inline-block;
+  min-height: 0;
+}
+
+/* 綠底上每一種字的對比都要到 4.5。顏色照原稿，深淺色在 styles.css 的變數裡換。 */
+.row[data-status="later"] .next {
+  color: inherit;
+}
+
+.row[data-status="later"] .duration[data-warn] {
+  color: var(--warn-on-danger);
+}
+
+.row[data-status="later"] .error {
+  color: var(--run-later-error);
+}
+
+.row[data-status="later"] .jump {
+  color: var(--run-later-link);
+}
+
+/* 剛跳到的那一列。帶位置網址框著的那一列照舊用它自己的框。 */
+.row[data-hit="true"]:not(.framed) {
+  outline: 2px solid var(--mantine-color-anchor);
+  outline-offset: -2px;
+}
+
+/* 手機：兩種綠字的列，狀態字放第二行，從指令那一行的左緣起。花多久留在第一行最右邊。 */
+@media (max-width: 639.98px) {
+  .row[data-status="later"] .mark,
+  .row[data-status="passed"] .mark {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+
+  .row[data-status="later"] .duration,
+  .row[data-status="passed"] .duration {
+    grid-column: -2;
+    grid-row: 1;
+  }
+}
+
+.fold {
+  align-self: flex-start;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+
+.label,
+.sub {
+  display: block;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+.value {
+  display: block;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}

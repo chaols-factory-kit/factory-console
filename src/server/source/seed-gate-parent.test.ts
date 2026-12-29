@@ -22,7 +22,9 @@ describe("gate-parent-loading 的初始資料與情境", () => {
   it("contract.json 合法，且有「驗證站：主任務還沒讀到」，三個欄位都有值", () => {
     const doc = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8"));
     const s = doc.preview.scenarios.find((x: { name: string }) => x.name === "驗證站：主任務還沒讀到");
-    expect(s?.how).toContain("seed-relations-slow=");
+    // seed-relations-slow 只放慢 /api/relations，任務頁讀的不是那一條；要放慢整座工廠的讀取才看得到。
+    expect(s?.how).toContain("seed-load-slow=4000");
+    expect(s?.how).not.toContain("seed-relations-slow");
     expect(s?.from).toBe("specs/gate-parent-loading/");
   });
 });

@@ -272,6 +272,18 @@ describe("規格站：頁面開著時下一道寫好了", () => {
     expect(host.querySelectorAll(".stepper-round-item")[1]!.textContent).toContain("第二版全文");
   });
 
+  it("以前的輪次的需求也畫成左右對照", async () => {
+    const md = (what: string): string => `### Requirement 1: 甲\n\n#### Acceptance Criteria\n\n1. When 甲, the 畫面 shall ${what}。\n`;
+    const back = version("2026-12-02T10:00:00Z", [false, false]);
+    versionsOf = { "spec.json": [V1, back], "requirements.md": [{ at: "2026-12-01T10:59:00Z", sha: "r1", content: md("舊的一版") }] };
+    const { host } = await mount(feature(back, { "requirements.md": md("新的一版") }), false);
+    const item = host.querySelectorAll(".stepper-round-item")[0]!;
+    const title = [...item.querySelectorAll<HTMLElement>("[data-stepper-title]")].find((b) => b.textContent === "需求")!;
+    if (title.getAttribute("aria-expanded") !== "true") await act(async () => title.click());
+    await act(async () => {});
+    expect(item.querySelector("[data-criteria-row='split']")!.textContent).toContain("舊的一版");
+  });
+
   it("按核准之後歷史還在重讀：已經看得到的全文不換成讀取中", async () => {
     versionsOf = { "spec.json": [V1] };
     const { host, render } = await mount(feature(V1, REQ), true);

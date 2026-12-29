@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readSeedIssues } from "../../src/server/source/seed-data.ts";
+import { createApp } from "../../src/server/app.ts";
 import { scanDir } from "../check-secrets.mjs";
 import { FIXED_PATHS, isDenied, reasonFor, SECRET_PATTERN, FIELD_PATTERNS } from "./allowlist.mjs";
 import { filterValue, REMOVED } from "./filter.mjs";
@@ -200,6 +201,107 @@ describe("takeSnapshot", () => {
     expect(isDenied("/api/pulls/7/evidence/abc1234/shots/a.png")).toBe(true);
   });
 
+  it("帳本的字不進快照：每週結論的帳本清單清空，不讀 /api/factory-log", async () => {
+    const word = "帳本裡的廠主原話";
+    const changes = {
+      kind: "changes",
+      label: "這兩週工廠改了什麼",
+      log: [{ date: "2026-12-10", title: word }],
+      commits: [{ sha: "abc1234", at: RECENT }],
+    };
+    const weekly = {
+      better: {
+        ok: true,
+        steps: [
+          { key: "enough", trace: { kind: "tasks", label: "做完的任務", rows: [{ task: 1, value: "本週做完" }] } },
+          { key: "changes", seen: [{ t: "兩週內帳本 " }, { t: "1 列", num: true }], trace: changes },
+        ],
+      },
+      focus: { ok: false },
+    };
+    const c = fakeConsole({ override: { "/api/usage/weekly": weekly } });
+    const out = join(tmp(), "out");
+    const r = await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out, clock });
+    const text = readFileSync(join(out, "api", r.manifest.files["/api/usage/weekly"].file), "utf8");
+    expect(text).not.toContain(word);
+    const steps = JSON.parse(text).better.steps;
+    expect(steps[1].trace).toEqual({ ...changes, log: [] });
+    // 列數的句子與別的清單照舊。
+    expect(steps[1].seen).toEqual(weekly.better.steps[1].seen);
+    expect(steps[0]).toEqual(weekly.better.steps[0]);
+    // 304 沿用的是沒改過的原文，下一輪照樣清得掉。
+    const again = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, clock, cache: r.cache });
+    expect(JSON.stringify(again.files.get("/api/usage/weekly"))).not.toContain(word);
+    expect(c.calls.map((x) => x.path)).not.toContain("/api/factory-log");
+    expect(FIXED_PATHS).not.toContain("/api/factory-log");
+    expect(r.manifest.files["/api/factory-log"]).toBeUndefined();
+  });
+
+  it("/api/usage 拿掉主機即時的 CPU、記憶體（multi-machine 3.3），其他欄位照舊", async () => {
+    const usage = { machine: { ok: true, cpu: { now: 37 }, memory: { percent: 25 } }, cooldown: { ok: true, minutes_left: 0 } };
+    const c = fakeConsole({ override: { "/api/usage": usage } });
+    const out = join(tmp(), "out");
+    await runSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, outDir: out, clock });
+    const written = JSON.parse(readFileSync(join(out, "api", "usage.json"), "utf8"));
+    expect(written).toEqual({ cooldown: { ok: true, minutes_left: 0 } });
+  });
+
+  describe("機器（multi-machine 1.4）", () => {
+    // 走真的 /api/machines：讀三個帶機器名稱、ssh 與位址的檔案。
+    async function snapshotOf(machines) {
+      const dir = tmp();
+      const put = (name, value) => {
+        writeFileSync(join(dir, name), JSON.stringify(value));
+        return join(dir, name);
+      };
+      const app = createApp({
+        port: 4870,
+        repo: "a/b",
+        source: "github",
+        hasCredential: () => false,
+        webRoot: join(dir, "nonexistent"),
+        now: () => "2026-12-04T12:00:00Z",
+        machineFiles: {
+          configFile: put("factory.json", { dispatch: { parallel: 4, machines } }),
+          statusFile: put("dispatch-machines.json", {
+            asked: "2026-12-04T11:59:30Z",
+            machines: [
+              { name: "zz-host", reachable: true, cpu_percent: 39, memory_total: 100, memory_used: 31, reason: "192.168.0.9" },
+            ],
+          }),
+          runningFile: put("dispatch-running.json", {}),
+        },
+      });
+      const c = fakeConsole();
+      const fetch = async (url, init) =>
+        new URL(url).pathname === "/api/machines"
+          ? app.request("/api/machines", { headers: { Host: "127.0.0.1:4870" } })
+          : c.fetch(url, init);
+      const out = join(tmp(), "out");
+      await runSnapshot({ base: BASE, fetch, ctx: CTX, outDir: out, clock });
+      return readFileSync(join(out, "api", "machines.json"), "utf8");
+    }
+
+    it("收 /api/machines，沒有機器名稱與位址，每一列的 cpu、memory 是 null", async () => {
+      expect(FIXED_PATHS).toContain("/api/machines");
+      expect(isDenied("/api/machines")).toBe(false);
+      const text = await snapshotOf([{ name: "zz-host", ssh: "zz-ssh", slots: 4 }]);
+      expect(text).not.toContain("zz-");
+      expect(text).not.toContain("192.168");
+      const { machines } = JSON.parse(text);
+      expect(machines.map((m) => [m.label, m.cpu, m.memory])).toEqual([
+        ["主機", null, null],
+        ["輔機", null, null],
+      ]);
+      // 其他欄位照舊。
+      expect(machines[1]).toMatchObject({ state: "ok", slots: 4, running: 0 });
+    });
+
+    it("沒有輔機時是空清單", async () => {
+      expect(JSON.parse(await snapshotOf([]))).toEqual({ machines: [], tasks: [] });
+    });
+  });
+
   describe("設定", () => {
     const settings = {
       status: "ok",
@@ -209,6 +311,7 @@ describe("takeSnapshot", () => {
       cells: { normal: "auto" },
       preset: "a",
       parallel: 2,
+      helpers: [{ label: "輔機", slots: 4 }],
       legacy: false,
       saveable: true,
       always_stop: ["x"],
@@ -229,7 +332,7 @@ describe("takeSnapshot", () => {
       expect(v.parallel).toBe(2);
       expect(v.reviewed_label).toBe("fac-gate-reviewed");
       expect(Object.keys(v).sort()).toEqual(
-        ["status", "error", "gates", "presets", "cells", "preset", "parallel", "legacy", "saveable", "always_stop", "reviewed_label"].sort(),
+        ["status", "error", "gates", "presets", "cells", "preset", "parallel", "helpers", "legacy", "saveable", "always_stop", "reviewed_label"].sort(),
       );
     });
 
@@ -291,7 +394,7 @@ describe("takeSnapshot", () => {
     await expect(takeSnapshot({ base: BASE, fetch, ctx: CTX })).rejects.toThrow();
   });
 
-  it("請求數不隨任務數增加，且不超過寫死的上限（18 + 規格數；18 是固定路徑數，含 /api/update-log）", async () => {
+  it("請求數不隨任務數增加，且不超過寫死的上限（19 + 規格數；19 是固定路徑數，含 /api/update-log、/api/machines）", async () => {
     const specs = Array.from({ length: 6 }, (_, i) => ({ name: `s${i}` }));
     const counts = [];
     for (const N of [3, 300]) {
@@ -299,7 +402,7 @@ describe("takeSnapshot", () => {
       const c = fakeConsole({ tasks, specs });
       const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
       expect(r.requests).toBe(c.calls.length);
-      expect(c.calls.length).toBeLessThanOrEqual(18 + specs.length);
+      expect(c.calls.length).toBeLessThanOrEqual(19 + specs.length);
       counts.push(c.calls.length);
     }
     expect(counts[0]).toBe(counts[1]);

@@ -1,6 +1,6 @@
 import { Button, Group, Text } from "@mantine/core";
 import { useRef, type ReactNode } from "react";
-import type { EventResult, SpecFeature } from "../../../shared/model.ts";
+import type { EventResult, SpecFeature, Task } from "../../../shared/model.ts";
 import { useSend } from "../../actions/common.tsx";
 import { beginSpecDecision, settleSpecDecision, useSpecDecision, type SpecDecision } from "../../actions/decidedSpec.ts";
 import { sendAction } from "../../api.ts";
@@ -19,6 +19,7 @@ import { ReturnBar } from "../ReturnBar.tsx";
 // 按「退回」才顯示原因欄；原因空白時送出鈕不可按。
 export function SpecBar({
   feature,
+  task,
   viewing = null,
   onView,
   onDone,
@@ -26,6 +27,8 @@ export function SpecBar({
   flat = false,
 }: {
   feature: SpecFeature;
+  // 手上有整筆任務就傳進來。見 useSeenAt。
+  task?: Task;
   // 不在步驟裡：沒有步驟縮排可以抵銷，左外距只抵銷框的內距。
   flat?: boolean;
   // 只有手機版還傳這兩個：它的核准列不在內容底下，要有地方跳到全文。桌面版按鈕就在那一份底下，不傳。
@@ -41,7 +44,8 @@ export function SpecBar({
   const acting = useRef<"approve" | "return">("approve");
   const last = useRef<EventResult | null>(null);
   const n = feature.issue;
-  const seenAt = useSeenAt(n);
+  // 按下那一刻的框要對得上，列表的卡才會變灰。
+  const seenAt = useSeenAt(n, task);
   const group = `spec:${n ?? feature.name}`;
   const decision = useSpecDecision(feature);
   const { locked: rowBusy } = useRowLock(group);

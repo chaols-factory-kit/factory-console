@@ -1,6 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Done, GoTo } from "../../icons/index.ts";
+import { RunPlaceTag } from "../run/RunPlaceTag.tsx";
 import { formatClock, formatElapsed, noteText, roundTimeText, type RoundTime, type StepTime, type TimeNote } from "./stepTime.ts";
 import { useReveal } from "./RevealContext.ts";
 import { useNow } from "./useNow.ts";
@@ -118,6 +119,8 @@ export function Stepper({ rounds, reveal: revealProp = null }: { rounds: RoundSp
                       {s.title}
                       <span className="stepper-arrow" data-stepper-arrow aria-hidden />
                     </UnstyledButton>
+                    {/* 只有正在跑的那一輪寫在哪一台。key 認得出執行紀錄；標題在上線站會換字。 */}
+                    {r === last && s.state === "current" && s.key.includes("執行紀錄") ? <RunPlaceTag /> : null}
                     {s.time ? (
                       <span className="stepper-time" data-stepper-time>
                         <span data-stepper-at>{s.time.at === null ? "" : formatClock(s.time.at)}</span>

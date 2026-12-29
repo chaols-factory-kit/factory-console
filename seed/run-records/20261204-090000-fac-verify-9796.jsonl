@@ -1,0 +1,149 @@
+{"type":"init","model":"claude-sonnet-demo"}
+{"type":"tool_use","id":"t1","t":1796374804,"name":"Read","input":{"file_path":"CLAUDE.md"}}
+{"type":"tool_result","id":"t1","t":1796374806}
+{"type":"tool_use","id":"t2","t":1796374809,"name":"Read","input":{"file_path":"CONTEXT.md"}}
+{"type":"tool_result","id":"t2","t":1796374811}
+{"type":"tool_use","id":"t3","t":1796374815,"name":"Read","input":{"file_path":".claude/skills/fac-verify/SKILL.md"}}
+{"type":"tool_result","id":"t3","t":1796374817}
+{"type":"tool_use","id":"t4","t":1796374821,"name":"Read","input":{"file_path":".factory/contract.json"}}
+{"type":"tool_result","id":"t4","t":1796374823}
+{"type":"turn","usage":{"input_tokens":900,"output_tokens":240,"cache_read_input_tokens":4200,"cache_creation_input_tokens":500}}
+{"type":"tool_use","id":"t5","t":1796374828,"name":"Read","input":{"file_path":".factory/security.md"}}
+{"type":"tool_result","id":"t5","t":1796374830}
+{"type":"tool_use","id":"t6","t":1796374834,"name":"Bash","input":{"command":"gh issue view 9796 --json number,title,body,labels,comments"}}
+{"type":"tool_result","id":"t6","t":1796374837}
+{"type":"tool_use","id":"t7","t":1796374841,"name":"Bash","input":{"command":"gh pr view 9896 --json number,title,body,files"}}
+{"type":"tool_result","id":"t7","t":1796374844}
+{"type":"tool_use","id":"t8","t":1796374848,"name":"Read","input":{"file_path":"specs/demo/requirements.md"}}
+{"type":"tool_result","id":"t8","t":1796374850}
+{"type":"turn","usage":{"input_tokens":1100,"output_tokens":300,"cache_read_input_tokens":6800,"cache_creation_input_tokens":600}}
+{"type":"tool_use","id":"t9","t":1796374855,"name":"Read","input":{"file_path":"specs/demo/design.md"}}
+{"type":"tool_result","id":"t9","t":1796374857}
+{"type":"tool_use","id":"t10","t":1796374861,"name":"Read","input":{"file_path":"specs/demo/tasks.md"}}
+{"type":"tool_result","id":"t10","t":1796374863}
+{"type":"tool_use","id":"t11","t":1796374868,"name":"Grep","input":{"pattern":"data-ready","path":"src/web"}}
+{"type":"tool_result","id":"t11","t":1796374870}
+{"type":"tool_use","id":"t12","t":1796374874,"name":"Glob","input":{"pattern":".factory/tmp/verify/script/*.cjs"}}
+{"type":"tool_result","id":"t12","t":1796374875}
+{"type":"turn","usage":{"input_tokens":1000,"output_tokens":280,"cache_read_input_tokens":8400,"cache_creation_input_tokens":500}}
+{"type":"tool_use","id":"t13","t":1796374880,"name":"Bash","input":{"command":".factory/preview.sh up"}}
+{"type":"tool_result","id":"t13","t":1796375028}
+{"type":"tool_use","id":"t14","t":1796375033,"name":"Bash","input":{"command":".factory/preview.sh reset"}}
+{"type":"tool_result","id":"t14","t":1796375041}
+{"type":"tool_use","id":"t15","t":1796375049,"name":"Write","input":{"file_path":".factory/tmp/verify/script/position.spec.cjs","content":"// 範例：操作腳本"}}
+{"type":"tool_result","id":"t15","t":1796375050}
+{"type":"tool_use","id":"t16","t":1796375056,"name":"Bash","input":{"command":"npx playwright test .factory/tmp/verify/script/position.spec.cjs \\\n  --config .factory/tmp/verify/script/playwright.config.cjs \\\n  --output .factory/tmp/playwright-out \\\n  --reporter list \\\n  --workers 1 \\\n  --grep position"}}
+{"type":"tool_result","id":"t16","t":1796375120,"is_error":true}
+{"type":"turn","usage":{"input_tokens":1400,"output_tokens":620,"cache_read_input_tokens":11000,"cache_creation_input_tokens":800}}
+{"type":"tool_use","id":"t17","t":1796375126,"name":"Read","input":{"file_path":".factory/tmp/playwright-out/position-desktop/error-context.md"}}
+{"type":"tool_result","id":"t17","t":1796375128}
+{"type":"tool_use","id":"t18","t":1796375133,"name":"Grep","input":{"pattern":"那一輪的執行紀錄","path":"src/web/task"}}
+{"type":"tool_result","id":"t18","t":1796375135}
+{"type":"tool_use","id":"t19","t":1796375141,"name":"Read","input":{"file_path":"src/web/task/position/PositionView.tsx"}}
+{"type":"tool_result","id":"t19","t":1796375143}
+{"type":"tool_use","id":"t20","t":1796375150,"name":"Edit","input":{"file_path":".factory/tmp/verify/script/position.spec.cjs","old_string":"getByText","new_string":"getByRole"}}
+{"type":"tool_result","id":"t20","t":1796375151}
+{"type":"turn","usage":{"input_tokens":1200,"output_tokens":360,"cache_read_input_tokens":10200,"cache_creation_input_tokens":600}}
+{"type":"tool_use","id":"t21","t":1796375157,"name":"Bash","input":{"command":"npx playwright test .factory/tmp/verify/script/position.spec.cjs --reporter list"}}
+{"type":"tool_result","id":"t21","t":1796375216}
+{"type":"tool_use","id":"t22","t":1796375222,"name":"Glob","input":{"pattern":".factory/tmp/verify/shots/*.png"}}
+{"type":"tool_result","id":"t22","t":1796375223}
+{"type":"tool_use","id":"t23","t":1796375228,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/desktop-action.png"}}
+{"type":"tool_result","id":"t23","t":1796375231}
+{"type":"tool_use","id":"t24","t":1796375236,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/desktop-said.png"}}
+{"type":"tool_result","id":"t24","t":1796375239}
+{"type":"turn","usage":{"input_tokens":1300,"output_tokens":340,"cache_read_input_tokens":12600,"cache_creation_input_tokens":700}}
+{"type":"tool_use","id":"t25","t":1796375244,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/desktop-total.png"}}
+{"type":"tool_result","id":"t25","t":1796375247}
+{"type":"tool_use","id":"t26","t":1796375253,"name":"Bash","input":{"command":"git log --oneline -8"}}
+{"type":"tool_result","id":"t26","t":1796375254}
+{"type":"tool_use","id":"t27","t":1796375260,"name":"Read","input":{"file_path":".factory/tmp/verify/baseline/desktop-action.png"}}
+{"type":"tool_result","id":"t27","t":1796375261,"is_error":true}
+{"type":"tool_use","id":"t28","t":1796375267,"name":"Glob","input":{"pattern":"docs/design/demo/shots/*.png"}}
+{"type":"tool_result","id":"t28","t":1796375268}
+{"type":"turn","usage":{"input_tokens":1100,"output_tokens":310,"cache_read_input_tokens":13800,"cache_creation_input_tokens":500}}
+{"type":"result","t":1796375272,"subtype":"success","is_error":false,"result":"範例：電腦版三種位置都拍到了，接著拍手機與深色。錄影在背景跑，等它結束的通知。"}
+{"type":"tool_use","id":"t29","t":1796375300,"name":"Bash","input":{"command":"npx playwright test .factory/tmp/verify/script/position-mobile.spec.cjs --reporter list"}}
+{"type":"tool_result","id":"t29","t":1796375418}
+{"type":"tool_use","id":"t30","t":1796375424,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/phone-action.png"}}
+{"type":"tool_result","id":"t30","t":1796375427}
+{"type":"tool_use","id":"t31","t":1796375431,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/phone-said.png"}}
+{"type":"tool_result","id":"t31","t":1796375434}
+{"type":"tool_use","id":"t32","t":1796375438,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/phone-total.png"}}
+{"type":"tool_result","id":"t32","t":1796375441}
+{"type":"turn","usage":{"input_tokens":1500,"output_tokens":380,"cache_read_input_tokens":14600,"cache_creation_input_tokens":800}}
+{"type":"tool_use","id":"t33","t":1796375446,"name":"Grep","input":{"pattern":"colorScheme","path":".factory/tmp/verify/script"}}
+{"type":"tool_result","id":"t33","t":1796375447}
+{"type":"tool_use","id":"t34","t":1796375452,"name":"Write","input":{"file_path":".factory/tmp/verify/script/position-dark.spec.cjs","content":"// 範例：深色的操作腳本"}}
+{"type":"tool_result","id":"t34","t":1796375453}
+{"type":"tool_use","id":"t35","t":1796375458,"name":"Read","input":{"file_path":"src/web/task/position/position.module.css"}}
+{"type":"tool_result","id":"t35","t":1796375460}
+{"type":"tool_use","id":"t36","t":1796375465,"name":"Read","input":{"file_path":"docs/design-system.md"}}
+{"type":"tool_result","id":"t36","t":1796375468}
+{"type":"turn","usage":{"input_tokens":1200,"output_tokens":520,"cache_read_input_tokens":15200,"cache_creation_input_tokens":600}}
+{"type":"tool_use","id":"t37","t":1796375473,"name":"Read","input":{"file_path":".factory/tmp/verify/script/position-dark.spec.cjs"}}
+{"type":"tool_result","id":"t37","t":1796375474}
+{"type":"tool_use","id":"t38","t":1796375479,"name":"Edit","input":{"file_path":".factory/tmp/verify/script/position-dark.spec.cjs","old_string":"viewport: { width: 1280 }","new_string":"viewport: { width: 390 }"}}
+{"type":"tool_result","id":"t38","t":1796375480,"is_error":true}
+{"type":"tool_use","id":"t39","t":1796375485,"name":"Write","input":{"file_path":".factory/tmp/verify/script/position-dark.spec.cjs","content":"// 範例：重寫深色的操作腳本"}}
+{"type":"tool_result","id":"t39","t":1796375486}
+{"type":"tool_use","id":"t40","t":1796375492,"name":"Bash","input":{"command":"npx playwright test .factory/tmp/verify/script/position-dark.spec.cjs --reporter list"}}
+{"type":"tool_result","id":"t40","t":1796375558}
+{"type":"turn","usage":{"input_tokens":1300,"output_tokens":410,"cache_read_input_tokens":15900,"cache_creation_input_tokens":500}}
+{"type":"tool_use","id":"t41","t":1796375563,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/dark-action.png"}}
+{"type":"tool_result","id":"t41","t":1796375566}
+{"type":"tool_use","id":"t42","t":1796375570,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/dark-said.png"}}
+{"type":"tool_result","id":"t42","t":1796375573}
+{"type":"tool_use","id":"t43","t":1796375577,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/dark-total.png"}}
+{"type":"tool_result","id":"t43","t":1796375580}
+{"type":"tool_use","id":"t44","t":1796375586,"name":"Read","input":{"file_path":"seed/evidence/pr-9896/verify/screenshots/desktop/task-page/position/dark/failed-and-blocked-rows/the-fifty-second-action-framed-after-the-list-scrolled-into-view-at-width-1280.png"}}
+{"type":"tool_result","id":"t44","t":1796375589}
+{"type":"turn","usage":{"input_tokens":1600,"output_tokens":330,"cache_read_input_tokens":17100,"cache_creation_input_tokens":900}}
+{"type":"tool_use","id":"t45","t":1796375594,"name":"Bash","input":{"command":"cat .factory/tmp/verify/report.txt | head -40"}}
+{"type":"tool_result","id":"t45","t":1796375595,"is_error":true,"denied":true}
+{"type":"tool_use","id":"t46","t":1796375600,"name":"Read","input":{"file_path":".factory/tmp/verify/report.txt"}}
+{"type":"tool_result","id":"t46","t":1796375602}
+{"type":"tool_use","id":"t47","t":1796375608,"name":"Bash","input":{"command":"npm run build"}}
+{"type":"tool_result","id":"t47","t":1796375682}
+{"type":"tool_use","id":"t48","t":1796375688,"name":"Bash","input":{"command":"npm run seed:verify"}}
+{"type":"tool_result","id":"t48","t":1796375701}
+{"type":"turn","usage":{"input_tokens":1200,"output_tokens":290,"cache_read_input_tokens":17800,"cache_creation_input_tokens":500}}
+{"type":"tool_use","id":"t49","t":1796375706,"name":"Grep","input":{"pattern":"scrollIntoView","path":"src/web/task/position"}}
+{"type":"tool_result","id":"t49","t":1796375707}
+{"type":"tool_use","id":"t50","t":1796375712,"name":"Read","input":{"file_path":"src/web/task/position/useLandOnce.ts"}}
+{"type":"tool_result","id":"t50","t":1796375714}
+{"type":"tool_use","id":"t51","t":1796375720,"name":"Write","input":{"file_path":".factory/tmp/verify/script/position-land.spec.cjs","content":"// 範例：量捲動停在哪裡"}}
+{"type":"tool_result","id":"t51","t":1796375721}
+{"type":"tool_use","id":"t52","t":1796375727,"name":"Bash","input":{"command":"npx playwright test .factory/tmp/verify/script/position-land.spec.cjs --reporter list"}}
+{"type":"tool_result","id":"t52","t":1796375859,"is_error":true}
+{"type":"turn","usage":{"input_tokens":1700,"output_tokens":560,"cache_read_input_tokens":18500,"cache_creation_input_tokens":900}}
+{"type":"tool_use","id":"t53","t":1796375865,"name":"Read","input":{"file_path":".factory/tmp/playwright-out/position-land/error-context.md"}}
+{"type":"tool_result","id":"t53","t":1796375867}
+{"type":"tool_use","id":"t54","t":1796375873,"name":"Edit","input":{"file_path":".factory/tmp/verify/script/position-land.spec.cjs","old_string":"toBeVisible","new_string":"toBeInViewport"}}
+{"type":"tool_result","id":"t54","t":1796375874}
+{"type":"tool_use","id":"t55","t":1796375880,"name":"Bash","input":{"command":"npx playwright test .factory/tmp/verify/script/position-land.spec.cjs --reporter list --repeat-each 2"}}
+{"type":"tool_result","id":"t55","t":1796375998}
+{"type":"tool_use","id":"t56","t":1796376004,"name":"Read","input":{"file_path":".factory/tmp/verify/shots/land.png"}}
+{"type":"tool_result","id":"t56","t":1796376007}
+{"type":"turn","usage":{"input_tokens":1400,"output_tokens":370,"cache_read_input_tokens":19200,"cache_creation_input_tokens":600}}
+{"type":"tool_use","id":"t57","t":1796376012,"name":"Bash","input":{"command":"git rev-parse --short HEAD"}}
+{"type":"tool_result","id":"t57","t":1796376013}
+{"type":"tool_use","id":"t58","t":1796376018,"name":"Glob","input":{"pattern":".factory/tmp/verify/videos/*.webm"}}
+{"type":"tool_result","id":"t58","t":1796376019}
+{"type":"tool_use","id":"t59","t":1796376025,"name":"Read","input":{"file_path":"docs/evidence-article.md"}}
+{"type":"tool_result","id":"t59","t":1796376027}
+{"type":"tool_use","id":"t60","t":1796376045,"name":"Write","input":{"file_path":".factory/tmp/verify/evidence.md","content":"## 證據 — 範例"}}
+{"type":"tool_result","id":"t60","t":1796376047}
+{"type":"turn","usage":{"input_tokens":1100,"output_tokens":900,"cache_read_input_tokens":19800,"cache_creation_input_tokens":500}}
+{"type":"tool_use","id":"t61","t":1796376065,"name":"Read","input":{"file_path":".factory/tmp/verify/evidence.md"}}
+{"type":"tool_result","id":"t61","t":1796376066}
+{"type":"tool_use","id":"t62","t":1796376078,"name":"Edit","input":{"file_path":".factory/tmp/verify/evidence.md","old_string":"範例","new_string":"範例：三種位置都停得到"}}
+{"type":"tool_result","id":"t62","t":1796376079}
+{"type":"tool_use","id":"t63","t":1796376092,"name":"Bash","input":{"command":".factory/preview.sh down"}}
+{"type":"tool_result","id":"t63","t":1796376104}
+{"type":"tool_use","id":"t64","t":1796376118,"name":"Bash","input":{"command":"gh pr comment 9896 --body-file .factory/tmp/verify/evidence.md"}}
+{"type":"tool_result","id":"t64","t":1796376122}
+{"type":"tool_use","id":"t65","t":1796376138,"name":"Bash","input":{"command":"gh issue edit 9796 --remove-label fac-review-clean --add-label fac-evidence"}}
+{"type":"tool_result","id":"t65","t":1796376141}
+{"type":"turn","usage":{"input_tokens":1000,"output_tokens":260,"cache_read_input_tokens":20400,"cache_creation_input_tokens":400}}
+{"type":"result","t":1796376300,"subtype":"success","is_error":false,"total_cost_usd":1.86,"duration_ms":1500000,"usage":{"input_tokens":9000,"output_tokens":8000,"cache_read_input_tokens":103000,"cache_creation_input_tokens":6000},"result":"範例：證據貼上了。下面逐條寫看過什麼，有四個動作失敗、一個被擋，都已處理。\n\n## 電腦版（1280 寬）\n\n- 第 01 條：貼上動作的網址，清單不用點任何東西就展開，指到的那一列有框線，停下來之後整列都看得到。\n- 第 02 條：清單上面寫著動作數與失敗數，被擋的那一個沒有算進失敗數，跟任務頁執行紀錄的總覽行一致。\n- 第 03 條：每一列有開始時間、工具名、花多久，下面一行是指令或路徑；花不到一秒的那幾列照實寫，沒有空白。\n- 第 04 條：失敗的四列底色不同而且寫著「失敗」，被擋的一列寫著「被擋」，捲過去不用點開就分得出來。\n- 第 05 條：全部的列一打開都是收著的，失敗的也一樣；點第五十二列才看到全部輸入與錯誤訊息，再點一次收起。\n- 第 06 條：超過三行的指令在第三行之後截斷，點開那一列之後六行都在，反斜線與縮排照原樣。\n- 第 07 條：很長的那一個路徑折成多行，沒有把卡片撐寬，也沒有出現橫向捲軸，複製出來的字跟原本一樣。\n- 第 08 條：中途說的那一句話插在第二十八個動作之後，順序跟發生的時間一致，樣子跟任務頁的一樣。\n- 第 09 條：重讀之後畫面沒有再自己捲動，手動捲到最上面停了十五秒，位置沒有被拉回去。\n- 第 10 條：讀取中看得到占位，占位的時候不捲動；讀完才捲一次，沒有捲到一半又跳到別的地方。\n- 第 11 條：最上面一行是站的圖示、站名、開始的月日時分與「那一輪的執行紀錄」，四樣都在同一行。\n- 第 12 條：整頁的左欄與右欄跟沒有帶位置的任務頁一樣，只有中欄換成定位畫面，寬度沒有變。\n\n## 工人最後說\n\n- 第 13 條：貼上一句話的網址，依序看到「展開動作」、「工人最後說」，「工廠回饋」排在最後一節。\n- 第 14 條：框線只框住指到的那一行，上下兩行沒有框；那一行在四千字之後，照樣顯示、照樣捲得到。\n- 第 15 條：按「展開動作」列出全部六十五個動作，樣子跟停在動作的那一張相同，收起之後回到原本的位置。\n- 第 16 條：清單記號在畫面上是項目符號，網址裡的雜湊只看那一行的字，前後多一個空白也停在同一行。\n- 第 17 條：中途停下來說的話不在「工人最後說」裡，兩段沒有混在一起，順序也沒有顛倒。\n- 第 18 條：表格與清單照原本的排版畫出來，沒有因為切成三段而少掉任何一行或重複任何一行。\n\n## 整輪\n\n- 第 19 條：兩個大數字在卡片最上面，用框線框起來，左邊是跑了多久，右邊是 token，單位看得懂。\n- 第 20 條：跑了多久下面寫平常的值與倍數，倍數是這一輪除以同一站所有輪的中位數，四捨五入到整數。\n- 第 21 條：token 的算法跟任務頁執行紀錄的相同，四種加在一起，兩邊的數字對得起來。\n- 第 22 條：框的下面一行寫動作數與失敗數，跟停在動作那一張的上面那一行完全一樣。\n- 第 23 條：花最久的五個動作照開始時間由早到晚排，不是照花多久排；花多久用提醒色，一眼看得出來。\n- 第 24 條：五個裡面有起預覽、建置與三次操作腳本，加起來超過這一輪一半的時間，跟紀錄對得上。\n- 第 25 條：按「展開全部動作」之後清單接在下面，大數字還在最上面，沒有被清單推出畫面。\n\n## 手機（390 寬）\n\n- 第 26 條：整頁最上面有回任務頁的路，按下去回到這一筆任務，沒有步驟列與清單混在定位畫面裡。\n- 第 27 條：三種位置都停得到，框線沒有被螢幕邊緣切掉，沒有任何一張出現橫向捲軸。\n- 第 28 條：長指令與長路徑在字中間折行，工具名與花多久仍然在同一行，沒有互相蓋住。\n- 第 29 條：兩個大數字在窄螢幕排得下，數字沒有換行，下面的平常值可以折成兩行。\n- 第 30 條：打開電腦版的網址會停在手機版的同一個位置，網址沒有被改寫，返回一次回到原本那一頁。\n- 第 31 條：列的點按範圍夠大，點開與收起各試三次，沒有點到隔壁那一列。\n\n## 深色\n\n- 第 32 條：框線在深色底上分得清楚，三種位置各看一次，框住的東西不用找。\n- 第 33 條：失敗列的底色在深色下仍然跟一般列不同，字沒有糊在一起，「失敗」兩個字讀得到。\n- 第 34 條：花最久五個的提醒色在深色下讀得到，跟失敗的顏色不會混淆。\n- 第 35 條：程式碼區塊與表格的底色跟卡片分得開，沒有整塊變成同一個顏色。\n\n## 指不到、還在跑、讀不到\n\n- 第 36 條：不存在的輪寫「紀錄已經不在」，畫面不是空白，也沒有改開最新的那一輪。\n- 第 37 條：不存在的動作寫「紀錄已經不在」，下面照常顯示那一輪的動作清單，沒有框任何一列。\n- 第 38 條：還在跑的那一輪兩個大數字寫「還在算」，不寫倍數；一句話的位置寫「工人還沒說完」。\n- 第 39 條：讀不到的那一輪寫讀不到的原因，沒有寫成「紀錄已經不在」。\n- 第 40 條：認不得的位置寫法照認不得的網址處理，沒有停到別的位置上。\n\n## 失敗的動作怎麼處理\n\n- 第 41 條：第一次操作腳本找不到標題，原因是用字找到了兩處，改成用角色找之後通過。\n- 第 42 條：基準圖不存在，這一輪是第一次拍，改成只拍不比，證據裡寫明沒有比對。\n- 第 43 條：改深色腳本時舊字串對不上，整份重寫之後通過，內容沒有少。\n- 第 44 條：用管線讀檔被擋，改用讀檔工具讀同一個檔案，沒有找別的寫法繞過去。\n- 第 45 條：量捲動位置的腳本第一次用錯判斷，列看得到但不在畫面裡；改成量是否在視窗內，連跑兩次都通過。\n- 第 46 條：預覽起來花了兩分半，是這一輪最久的一個動作，重置初始資料只花八秒。\n- 第 47 條：錄影三支都在十秒以內，第一秒就看得到框住的東西，不用快轉。\n- 第 48 條：建置與初始資料檢查各跑一次，都通過，沒有改任何產品的檔案。\n- 第 49 條：收尾時把預覽關掉，沒有留下背景的行程，暫時檔都在暫時目錄裡。\n\n## 沒有做到的\n\n- 第 50 條：真的機器上跑著的輪沒有錄到，預覽的紀錄是固定的，只能看「還在算」那一張。\n- 第 51 條：超過讀取上限的紀錄沒有造出來，序號對不上的情況由測試看，不在證據裡。\n- 第 52 條：只用一種瀏覽器看過，其他瀏覽器的捲動行為沒有比對。\n- 第 53 條：鍵盤操作只看過能展開與收起，焦點框的樣子沒有另外拍。\n- 第 54 條：沒有量讀取時間，預覽的讀取有固定的延遲，量出來也不代表真的機器。\n\n## 給看證據的人\n\n- 第 55 條：先看「停在動作」那一張，框住的列就是失敗的那一個，上面一行寫著總共幾個失敗。\n- 第 56 條：再看「整輪」那一張，兩個大數字都比平常多很多，花最久的五個說明時間花在哪。\n- 第 57 條：最後看手機的三張，跟電腦版同一套內容，只是欄寬不同。\n- 第 58 條：三支錄影分別是電腦、手機、深色，檔名寫著看的是哪一種。\n- 第 59 條：這一輪沒有碰任何真的資料，預覽用的全部是合成的初始資料，跑完跟著容器一起丟掉。\n- 第 60 條：兩次比對一致，沒有重跑；容許清單裡的時間欄照舊跳過，沒有新增項目。\n- 第 61 條：任務的狀態標籤換成待核准，證據留言的第一行帶著這一次的 commit。\n- 第 62 條：下面的工廠回饋是這一輪卡住的地方，一條一行。\n\n## 逐張對過的畫面\n\n- 第 63 條：電腦版停在動作那一張，框住的是第五十二列，清單上面的數字是六十五個動作、四個失敗，跟紀錄檔一行一行數的結果一樣。\n- 第 64 條：電腦版停在一句話那一張，框住的是「工廠回饋」的第一條，另外一條沒有框，兩條的項目符號對齊。\n- 第 65 條：電腦版停在整輪那一張，跑了多久寫二十五分鐘，平常寫五分鐘，約五倍；這一格沒有被截掉。\n- 第 66 條：整輪的 token 寫十二萬六千，平常寫三萬出頭，約四倍，四種 token 加起來就是畫面上的數字。\n- 第 67 條：花最久的五個由上而下是起預覽、手機腳本、量位置的腳本、重跑兩次的腳本、建置，時間都照紀錄。\n- 第 68 條：手機停在動作那一張，捲到第五十二列停下來，上面的標題列沒有蓋住框線的上緣。\n- 第 69 條：手機停在一句話那一張，那一行折成兩行，框線把兩行一起框住，沒有只框到第一行。\n- 第 70 條：手機停在整輪那一張，兩個大數字上下排開或左右排開都放得下，提醒色的花費時間靠右對齊。\n- 第 71 條：深色停在動作那一張，失敗列與框線同時出現在同一列，兩種標示疊在一起仍然分得出來。\n- 第 72 條：深色停在整輪那一張，「平常」那一行是次要的字色，在深色底上讀得到，沒有淡到看不見。\n- 第 73 條：貼上不存在的輪的網址，畫面上只有那一行站名時間與一句說明，沒有讀取占位一直轉。\n- 第 74 條：貼上不存在的動作的網址，說明在最上面，下面的清單照常可以一列一列點開，沒有任何一列帶框。\n\n## 跟不帶位置的畫面比\n\n- 第 75 條：同一筆任務不帶位置打開，右欄的輪清單、狀態標籤與 PR 那一列都跟原來一樣，沒有因為這次的網址多出任何東西。\n- 第 76 條：任務頁的執行紀錄照舊把「工人最後說」截在四千字，那裡看不到「工廠回饋」，定位畫面裡看得到完整的兩條。\n- 第 77 條：任務頁的動作清單照舊用中文動詞，定位畫面寫工具名，兩邊的順序與筆數一致，沒有多一筆也沒有少一筆。\n- 第 78 條：從首頁點這一筆的卡片，打開的抽屜跟其他任務一樣，沒有停在任何位置，步驟列與資訊欄都在。\n- 第 79 條：用量頁把這一輪算進驗證站，花費與 token 出現在今天那一格，沒有算成兩次。\n- 第 80 條：另外三輪平常的驗證只有動作紀錄、沒有執行紀錄，任務頁照現在的畫法寫，沒有出現空白的區塊。\n- 第 81 條：整段看完之後回首頁，重讀照常進行，沒有跳出讀取失敗的提示，也沒有多打任何一次請求。\n\n## 工廠回饋\n\n- 缺：範例的任務沒寫手機要不要看返回鍵，照預設兩邊都看了。\n- 衝突：範例的允許清單不准用管線讀檔，只能分成兩步。"}

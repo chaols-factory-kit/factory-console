@@ -3,6 +3,7 @@ import type { Task } from "../../../shared/model.ts";
 import { formatTime } from "../../time.ts";
 import { ReviewGateActions } from "../ActionDock.tsx";
 import { ACTION, WHO } from "../decisionLine.ts";
+import { NextBar } from "../NextBar.tsx";
 import { decisionsFor } from "./rounds.ts";
 
 // 審查站的決定，拆成兩個（specs/task-stepper-2/design.md 6.4）。
@@ -10,7 +11,10 @@ import { decisionsFor } from "./rounds.ts";
 export function ReviewButtons({ task, parent = null }: { task: Task; parent?: Task | null }): ReactNode {
   return (
     <div className="review-decide" data-block="review-decide">
-      <ReviewGateActions task={task} parent={parent} />
+      {/* 決定一送出，按鈕列原地換成「下一筆」那一條 */}
+      <NextBar task={task}>
+        <ReviewGateActions task={task} parent={parent} />
+      </NextBar>
     </div>
   );
 }

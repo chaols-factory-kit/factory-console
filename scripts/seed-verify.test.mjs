@@ -429,7 +429,8 @@ describe("seed-verify", () => {
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
   // #9701–#9704 是 task-run-log 補的：9702、9703、9704 在實作框。
   // #9721–#9725 是 task-run-log-2 補的：55 個動作、11 個動作、分辨站失敗、上線站失敗、實作站失敗。
-  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704, 9721, 9722, 9723, 9724, 9725];
+  // #9940 是 run-log-later-passed 補的：沒過、後來過了的指令。
+  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704, 9721, 9722, 9723, 9724, 9725, 9940];
   // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
   const ADDED_STEPPER_BACK = [9114, 9115];
   const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, 9190, 9191, 9203, 9205, 9206, 9207, 9782, ...ADDED_BBW_DECIDE]; // 待決定
@@ -600,7 +601,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734, 9782]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734, 9782, 9950]), "沒有任何一站開著 30 筆以上");
   });
 
   // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。
@@ -1088,10 +1089,11 @@ describe("seed-verify", () => {
     ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json"]],
     ["一站至少 12 輪", ["t112-implement-many-rounds.json"]],
     ["失敗至少 2 輪的一站", ["t112-implement-many-rounds.json"]],
-    ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json"]],
+    // drawer-run-position 的 #9796 也有一輪兩者都高：平常的三輪拿掉，那一站就只剩一輪。
+    ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json", "t9796-verify-usual.json"]],
     ["被擋過的一輪", ["t103-blocked-round.json", "t112-implement-many-rounds.json"]],
     ["時間偏高但 token 不高的一輪", ["t125-duration-high-tokens-normal.json"]],
-    ["token 與時間都偏高的一輪", ["t126-duration-and-tokens-high.json"]],
+    ["token 與時間都偏高的一輪", ["t126-duration-and-tokens-high.json", "t9796-verify-usual.json"]],
     ["缺時間的一輪", ["t127-duration-missing.json"]],
     ["不到一秒的一輪", ["t128-duration-under-one-second.json"]],
     ["只有兩輪、時間相差數倍的一站", ["t129-duration-two-rounds.json"]],
@@ -1401,10 +1403,10 @@ describe("seed-verify", () => {
   const RR =(stem, ext) => `run-records/20261203-${stem}.${ext}`;
   const runRecordCases = [
     ["成功的一輪", RR("101500-fac-implement-112", "jsonl"), (t) => t.replaceAll('"subtype":"success"', '"subtype":"error_x"')],
-    // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。
+    // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。drawer-run-position 的 9796 也是。
     [
       "有失敗與被擋的一輪",
-      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl"],
+      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl", "run-records/20261204-090000-fac-verify-9796.jsonl"],
       (t) => t.replaceAll(',"denied":true', ""),
     ],
     ["正在跑的一輪", "run-records/docker.json", (t) => t.replaceAll('"running"', '"gone"')],
@@ -1537,6 +1539,21 @@ describe("seed-verify", () => {
   ];
   for (const [name, mutate, message] of splitCases) {
     it(`task-split-order：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
+  const machineCases = [
+    ["少一份情境", (dir) => drop(dir, "machines/parked.json"), "seed/machines/parked.json 讀不到或不是合法的 JSON"],
+    ["一份壞掉", (dir) => put(dir, "machines/two.json", "{"), "seed/machines/two.json 讀不到或不是合法的 JSON"],
+    ["一份缺鍵", (dir) => edit(dir, "machines/lost.json", ({ remote: _remote, ...rest }) => rest), "seed/machines/lost.json 要有 factory、status、remote"],
+  ];
+  for (const [name, mutate, message] of machineCases) {
+    it(`multi-machine：${name}就失敗並指出`, () =>
       withSeed(async (dir) => {
         mutate(dir);
         const r = await run(dir);

@@ -55,6 +55,12 @@ describe("useFollow", () => {
     expect(out().following).toBe(true);
   });
 
+  it("網址帶位置時 following 為 false", async () => {
+    const { render, out } = setup();
+    await render({ ...base, at: { key: "20261204-090000-fac-verify", pos: { kind: "total" } } });
+    expect(out()).toMatchObject({ following: false, mode: "paused" });
+  });
+
   it("跟隨中沒字：shown 跟上 current，mode 是 on", async () => {
     const { render, out } = setup();
     await render(base);
