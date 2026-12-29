@@ -6,8 +6,8 @@ function applies(task: Task, label: string): boolean {
   const place = task.place;
   if (task.state !== "open" || place === null) return false;
   if (!(task.gate_labels ?? []).includes(label)) return false;
-  // 工人已經接走、或在上線那一段的不動。
-  return place.state !== "running" && place.ship === undefined;
+  // 工人已經接走、等上線或上線中的不動。上線沒成功是停下來等廠主，照樣算。
+  return place.state !== "running" && place.ship !== "waiting" && place.ship !== "running";
 }
 
 // 成立的改算待派工，box 不動。沒有一筆要改就回原本那一份清單。

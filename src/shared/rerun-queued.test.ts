@@ -37,6 +37,12 @@ describe("applyRerunQueued", () => {
     expect(out!.place!.state).toBe("queued");
   });
 
+  it("上線沒成功是停下來等廠主：帶標籤一樣改算待派工，ship 不動", () => {
+    const [out] = applyRerunQueued([task(place({ box: "上線", ship: "failed" }))], settings);
+    expect(out!.rerun_queued).toBe(true);
+    expect(out!.place).toEqual({ box: "上線", state: "queued", since: "2026-01-10T09:00:00Z", ship: "failed" });
+  });
+
   const untouched: [string, Task, GateSettings | null][] = [
     ["關掉的任務", task({ state: "closed" }), settings],
     ["沒有 place", task({ place: null }), settings],
@@ -45,7 +51,6 @@ describe("applyRerunQueued", () => {
     ["工人已經接走（running）", task(place({ state: "running" })), settings],
     ["等上線", task(place({ ship: "waiting" })), settings],
     ["上線中", task(place({ ship: "running" })), settings],
-    ["上線沒成功", task(place({ ship: "failed" })), settings],
     ["設定沒讀到", task(), null],
     ["設定裡沒有標籤名稱", task({ gate_labels: [""] }), { status: "ok", rerun_label: "" } as unknown as GateSettings],
     ["舊的設定沒有這一欄", task(), { status: "ok" } as unknown as GateSettings],

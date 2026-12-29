@@ -150,6 +150,22 @@ describe("重新派工送出之後", () => {
     expect(button().disabled).toBe(false);
   });
 
+  it("上線沒成功的重新整理後：帶標籤就不在待決定、按鈕不能按", async () => {
+    const el = document.createElement("div");
+    document.body.append(el);
+    root = createTestRoot(el);
+    const shipFailed = (tagged: boolean): Task[] =>
+      list(tagged).map((t) => ({ ...t, status_labels: ["fac-evidence"], place: { ...t.place!, box: "上線", ship: "failed" } }));
+    await show(shipFailed(true));
+    expect(queued()).toBe("");
+    expect(button().disabled).toBe(true);
+    expect(button().textContent!.trim()).toBe("已重新派工");
+
+    await show(shipFailed(false));
+    expect(queued()).toBe("1");
+    expect(button().disabled).toBe(false);
+  });
+
   it("請求預算：按一次再跑 10 輪清單更新，只有送出與單筆重抓各 1 次", async () => {
     await press();
     for (let i = 1; i <= 10; i += 1) {
