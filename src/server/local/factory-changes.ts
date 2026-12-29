@@ -3,13 +3,18 @@ import { execFileSync } from "node:child_process";
 // 用量頁第二區的設定改動歷史：.factory/factory.json 的 git 歷史。
 // 只跑本機的 git log，不經 shell，不連網。結果只放在記憶體 60 秒。
 // 回應只放設定項名稱與值；commit 標題只在解析不出設定項時放（前 80 字）。
+// 機器的名稱與位址不放：值不放，改到它們或 machines 的 commit 標題也不放。
 
 export const GIT_TIMEOUT_MS = 5000;
 export const GIT_LIMIT_BYTES = 4 * 1024 * 1024;
 export const CACHE_MS = 60_000;
 const TITLE_CHARS = 80;
 const VALUE_CHARS = 40;
-const EXCLUDED_KEYS = new Set(["note", "notes", "description"]);
+const EXCLUDED_KEYS = new Set(["note", "notes", "description", "name", "ssh"]);
+// 同一行裡帶著名稱或位址的值。
+const MACHINE_VALUE = /"(name|ssh)"\s*:/;
+// 改到機器的行：那個 commit 的標題可能寫了機器名稱。
+const MACHINE_LINE = /^[-+].*"(name|ssh|machines)"\s*:/;
 
 export interface ConfigItem {
   key: string;
@@ -86,7 +91,7 @@ function itemsOf(diff: string[]): ConfigItem[] {
     if (m === null) continue;
     const key = m[2]!;
     if (EXCLUDED_KEYS.has(key)) continue;
-    const side: Side = { key, value: valueOf(m[3]!) };
+    const side: Side = { key, value: MACHINE_VALUE.test(m[3]!) ? null : valueOf(m[3]!) };
     (m[1] === "-" ? minus : plus).push(side);
     if (!order.includes(key)) order.push(key);
   }
@@ -113,10 +118,11 @@ export function parseConfigLog(out: string): ConfigChange[] {
     const rest = block.slice(us + 1).split("\n");
     const subject = rest[0] ?? "";
     const items = itemsOf(rest.slice(1));
+    const hideTitle = items.length > 0 || rest.some((line, i) => i > 0 && MACHINE_LINE.test(line));
     changes.push({
       at: Number(ct) * 1000,
       items,
-      title: items.length === 0 ? subject.slice(0, TITLE_CHARS) : "",
+      title: hideTitle ? "" : subject.slice(0, TITLE_CHARS),
     });
   }
   return changes;
