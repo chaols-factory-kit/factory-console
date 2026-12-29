@@ -73,12 +73,12 @@
     "sources": [
       {
         "name": "errors",
-        "command": "node dist/server/monitor-log/cli.js errors",
+        "command": "node src/server/monitor-log/cli.ts errors",
         "outputs": "json"
       },
       {
         "name": "traffic",
-        "command": "node dist/server/monitor-log/cli.js traffic",
+        "command": "node src/server/monitor-log/cli.ts traffic",
         "outputs": "json"
       }
     ],
