@@ -80,7 +80,7 @@ export function HistoryRow({ number, entry, raw, runsDir, mobile = false }: { nu
       <span className={css.tail}>
         <Source source={entry.parts[0]?.ref ?? { kind: "none" }} runsDir={runsDir} isRun={isRun} mobile={mobile} />
         {!mobile && entry.run !== undefined ? (
-          <a className={css.runLink} href={runHref(number, entry.run)} data-history-run>
+          <a className={`${css.runLink} text-link`}href={runHref(number, entry.run)} data-history-run>
             看這一輪
           </a>
         ) : null}

@@ -56,7 +56,7 @@ export function UpdateLogDetail({
       ‹ 更新日誌
     </a>
   ) : (
-    <a className="ul-back" href={deskListHref(parseFilter(window.location.hash))}>
+    <a className="ul-back text-link"href={deskListHref(parseFilter(window.location.hash))}>
       ← 更新日誌
     </a>
   );
