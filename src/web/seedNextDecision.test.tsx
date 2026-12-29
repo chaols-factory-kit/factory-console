@@ -135,10 +135,10 @@ describe("?seed-fail=tasks", () => {
 });
 
 describe("contract.json：next-decision-all-sends 的預覽情境", () => {
-  it("登記三條，各自寫到網址", () => {
+  it("登記四條，各自寫到網址", () => {
     const contract = json<{ preview: { scenarios: { how: string; from: string }[] } }>(".factory/contract.json");
     const mine = contract.preview.scenarios.filter((s) => s.from === "specs/next-decision-all-sends/").map((s) => s.how);
-    expect(mine).toHaveLength(3);
-    for (const [k, url] of ["#/task/9950", "#/task/9951", "?seed-fail=tasks#/task/9200"].entries()) expect(mine[k]).toContain(url);
+    expect(mine).toHaveLength(4);
+    for (const [k, url] of ["#/task/9950", "#/task/9951", "?seed-fail=tasks#/task/9200", "#/m/wont-do/106"].entries()) expect(mine[k]).toContain(url);
   });
 });

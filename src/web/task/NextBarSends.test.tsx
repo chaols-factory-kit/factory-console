@@ -192,6 +192,35 @@ describe("中欄的每一排按下去原地換成那一條", () => {
   }
 });
 
+// 上線失敗的任務頁同時有兩排「重新派工」：停下來那一塊，與上線站「執行紀錄」那一步（需求 2.4）。
+describe("上線失敗的兩排「重新派工」：只有按下去的那一排換成那一條", () => {
+  const shipFailed = task("上線", "fac-ready");
+  const STOPPED_ROW = '[data-part="rerun"]';
+  const RUN_ROW = '[data-part="triage-buttons"]';
+  const cases = [
+    { name: "按停下來那一塊的「重新派工」", pressed: STOPPED_ROW, other: RUN_ROW, label: "重新派工" },
+    { name: "按執行紀錄那一排的「重新派工」", pressed: RUN_ROW, other: STOPPED_ROW, label: "重新派工" },
+    { name: "按執行紀錄那一排的「判定不做」", pressed: RUN_ROW, other: STOPPED_ROW, label: "判定不做" },
+  ];
+  for (const c of cases) {
+    it(c.name, async () => {
+      deferredFetch();
+      const host = await mount(
+        <>
+          <RerunButton task={shipFailed} station="上線" />
+          <Failed task={shipFailed} row={null} />
+        </>,
+      );
+      await press(host.querySelector(c.pressed)!, c.label);
+      expect(host.querySelectorAll('[data-block="next-bar"]')).toHaveLength(1);
+      // 那一條在按的那一排的位置，那一排收掉；另一排照原樣看得到。
+      expect(bar(host)!.nextElementSibling!.querySelector(c.pressed)).not.toBeNull();
+      expect(hidden(host.querySelector(c.pressed)!)).toBe(true);
+      expect(hidden(host.querySelector(c.other)!)).toBe(false);
+    });
+  }
+});
+
 describe("「送回分辨」失敗後理由還在", () => {
   it("寫過的理由照舊，而且看得到", async () => {
     const d = deferredFetch();

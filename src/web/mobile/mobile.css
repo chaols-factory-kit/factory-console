@@ -450,7 +450,9 @@ a.m-card:focus-visible {
 .m-shell .next-bar-btns .next-bar-go {
   justify-content: center;
 }
-/* 跟在內文後面的那一條長在原地，剛按的那顆在左邊：「決定下一筆」改靠右，不蓋到它（next-decision 2.6）。 */
+/* 跟在內文後面的那一條長在原地，剛按的那顆在左邊：「決定下一筆」改靠右，不蓋到它（next-decision 2.6）。
+   貼底的那一條量到會蓋到剛按的那顆時（data-swap），一樣改靠右。 */
+.m-shell .next-bar[data-swap="true"] .next-bar-btns,
 .m-shell .next-bar[data-flow="true"] .next-bar-btns {
   flex-direction: row-reverse;
 }
@@ -564,6 +566,63 @@ a.m-card:focus-visible {
 }
 
 .m-main:has(.answer-bar) {
+  padding-bottom: calc(56px + 200px + env(safe-area-inset-bottom));
+}
+
+/* 手機的不處理決定頁：標題一塊；輸入框與兩顆按鈕固定在分頁列上方。 */
+.m-wontdo-head {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.m-wontdo-head small {
+  display: block;
+  color: var(--mantine-color-dimmed);
+}
+
+.m-wontdo-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.m-wontdo h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.m-shell .m-wontdo-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + env(safe-area-inset-bottom));
+  z-index: 9;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 12px 16px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.m-wontdo-bar textarea {
+  height: 64px;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.m-wontdo-bar [role="alert"] {
+  margin: 0 0 8px;
+  color: var(--mantine-color-red-filled, #c92a2a);
+  font-weight: 700;
+}
+
+.m-wontdo-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.m-main:has(.m-wontdo-bar) {
   padding-bottom: calc(56px + 200px + env(safe-area-inset-bottom));
 }
 

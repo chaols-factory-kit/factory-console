@@ -13,6 +13,7 @@ export function routeUsesRelations(route: Route): boolean {
     case "m-line":
     case "m-task":
     case "m-answer":
+    case "m-wont-do":
     case "m-done":
     case "m-spec":
       return true;

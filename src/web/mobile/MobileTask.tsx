@@ -15,6 +15,7 @@ import type { RelationsState, RelationView } from "../relations/useRelations.ts"
 import { Skel } from "../skeleton/Skel.tsx";
 import { stepOfStation, taskSteps, type StepKey } from "../task/steps.ts";
 import { DesignClosedContext } from "../task/design/designClosed.ts";
+import { NextBarOrphan } from "../task/NextBar.tsx";
 import { RevealContext } from "../task/stepper/RevealContext.ts";
 import { taskKind } from "../task/taskKind.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
@@ -28,8 +29,8 @@ import { MobileTaskHead } from "./MobileTaskHead.tsx";
 import { MobileTaskLists } from "./MobileTaskLists.tsx";
 import { useDecisionJump } from "./useDecisionJump.ts";
 
-// 手機任務頁（specs/mobile-task-page）。網址多 /history 就畫手機歷史頁（specs/mobile-task-history）。會送出的只有停下來那一塊的「重新派工」（specs/mobile-stopped-detail）；
-// 其餘的 button 只換畫面上看哪裡、與失敗時的重試。
+// 手機任務頁（specs/mobile-task-page）。網址多 /history 就畫手機歷史頁（specs/mobile-task-history）。
+// 這一頁的送出都在各站自己的元件裡（例如停下來那一塊的「重新派工」），這一層只接手下一筆那一條。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
 
 export interface MobileTaskProps {
@@ -207,6 +208,8 @@ function TaskBody({
         )}
         <MobileTaskLists task={shown} tasks={tasks} relation={relation} onDecision={jump.pick} />
         <MobileHistoryEntry number={task.number} history={taskHistory} />
+        {/* 按鈕那一排卸掉之後（換站、讀回新資料），下一筆那一條由這裡接手，貼底。 */}
+        <NextBarOrphan task={{ number: task.number }} flow={false} />
       </div>
     </ArticlePullSource>
   );

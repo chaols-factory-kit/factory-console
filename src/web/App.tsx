@@ -63,6 +63,7 @@ import { MobileMore } from "./mobile/MobileMore.tsx";
 import { MobileShell, type Tab } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
 import { MobileTask } from "./mobile/MobileTask.tsx";
+import { MobileWontDoPage } from "./mobile/MobileWontDo.tsx";
 import { MobileSpecs, MobileSpecView } from "./mobile/MobileSpecs.tsx";
 import { useIsMobile } from "./useIsMobile.ts";
 import { UsagePage } from "./usage/UsagePage.tsx";
@@ -92,9 +93,9 @@ export function overlayRefreshed(tasks: Task[], byNumber: ReadonlyMap<number, Ta
   return out;
 }
 
-// 手機做決定的三頁：回答、審查、驗證。
-function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" }> {
-  return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify";
+// 手機做決定的四頁：回答、審查、驗證、不處理。
+function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" | "m-wont-do" }> {
+  return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify" || r.page === "m-wont-do";
 }
 
 // 展示版不收外迴圈紀錄：直接打網址畫更新日誌。
@@ -257,7 +258,8 @@ function AppBody(): ReactNode {
       rawRoute.page === "m-spec" ||
       rawRoute.page === "m-answer" ||
       rawRoute.page === "m-review" ||
-      rawRoute.page === "m-verify");
+      rawRoute.page === "m-verify" ||
+      rawRoute.page === "m-wont-do");
   const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage"));
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
@@ -569,6 +571,8 @@ function AppBody(): ReactNode {
           />,
           tasksReg,
         );
+      case "m-wont-do":
+        return shell(<MobileWontDoPage tasks={ready === null ? null : pageTasks} failure={mobileFailure(load)} number={rawRoute.number} />, tasksReg);
       case "m-more":
         return tabShell("more");
       case "m-new-task":
