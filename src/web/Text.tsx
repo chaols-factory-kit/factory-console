@@ -1,5 +1,5 @@
 import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId, useMemo, useState } from "react";
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArticleMedia, ArticleMediaScope } from "./article-lightbox/ArticleMedia.tsx";
 import { ArticleVideo } from "./article-lightbox/ArticleVideo.tsx";
@@ -14,6 +14,8 @@ import { remarkTasksDoc } from "./docs/remarkTasksDoc.ts";
 import { headingId } from "./docs/titles.ts";
 import { useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
 import { taskNumberOfHref } from "./taskDrawer/taskLink.ts";
+
+type PluggableList = NonNullable<Options["remarkPlugins"]>;
 
 // 任務內文、留言、風險說明、證據都經這裡畫。
 // react-markdown 只轉排版，不開原始 HTML，所以 <script> 不會進 DOM。
@@ -54,6 +56,8 @@ const PLAIN_PLUGINS = [remarkGfm, remarkOwnerQuote];
 const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks, remarkOwnerQuote];
 const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks, remarkOwnerQuote];
 const TASKS_DOC_PLUGINS = [remarkGfm, remarkTasksDoc, remarkSpecDisplay, remarkOwnerQuote];
+const tasksDocPlugins = (reqHref: string | undefined): PluggableList =>
+  reqHref === undefined ? TASKS_DOC_PLUGINS : [remarkGfm, [remarkTasksDoc, { links: { href: reqHref } }], remarkSpecDisplay, remarkOwnerQuote];
 const CHAPTER_PLUGINS = [rehypeEvidenceChapters];
 const NO_PLUGINS: [] = [];
 
@@ -160,12 +164,15 @@ export function Text({
   annotate,
   chapters = false,
   tasksDoc = false,
+  reqHref,
 }: {
   children: string;
   pull?: number;
   spec?: boolean;
   /** 拆單全文：編號的勾選項目畫成標題，沒有勾選方塊。跟 spec 一起傳。預設不開。 */
   tasksDoc?: boolean;
+  /** 跟 tasksDoc 一起傳：「對應需求」那一行做成連到這個網址的連結。預設不做。 */
+  reqHref?: string;
   shortPaths?: boolean;
   taskLinks?: boolean;
   /** 區塊元素帶 data-src（原文起訖行），給選字標註用。預設不開，輸出不變。 */
@@ -307,7 +314,7 @@ export function Text({
         <Markdown
           remarkRehypeOptions={{ clobberPrefix }}
           remarkPlugins={
-            tasksDoc ? TASKS_DOC_PLUGINS : taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS
+            tasksDoc ? tasksDocPlugins(reqHref) : taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS
           }
           rehypePlugins={chapters ? CHAPTER_PLUGINS : NO_PLUGINS}
           components={components}

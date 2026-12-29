@@ -6,6 +6,7 @@ import type { SpecState } from "../../detail/Now.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning } from "../../icons/index.ts";
 import type { RunShare } from "../run/RunRail.tsx";
+import { ReqJumpContext } from "../../docs/reqJump.ts";
 import { SpecDocs, screenFiles, type DocTab } from "../../docs/SpecDocs.tsx";
 import { TasksDoc } from "../../docs/TasksDoc.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
@@ -140,6 +141,7 @@ export function Spec({
   share?: RunShare | null;
 }): ReactNode {
   const waitView = useContext(WaitViewContext);
+  const reqJump = useContext(ReqJumpContext);
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const tab: DocTab = doc ?? (feature === null ? "requirements" : defaultTab(feature));
   const mobile = useIsMobile();
@@ -228,7 +230,8 @@ export function Spec({
           tabs={false}
           annotate={waiting}
           tab={tab}
-          tasksView={<TasksDoc feature={feature} annotate={waiting} mobile={mobile} {...(relations === undefined ? {} : { graph: { tasks, relations } })} />}
+          reqJump={reqJump}
+          tasksView={<TasksDoc feature={feature} annotate={waiting} mobile={mobile} linked {...(relations === undefined ? {} : { graph: { tasks, relations } })} />}
         />
       );
     }
@@ -297,6 +300,10 @@ export function Spec({
     ...(r.time === undefined ? {} : { time: r.time }),
   }));
   const empty = specs.length === 0;
+  // 跳到需求、或剛回到拆單：最後一輪那一份文件的那一步要打開。
+  const jumping = (tab === "requirements" && reqJump?.active != null) || (tab === "tasks" && reqJump?.restore != null);
+  const docStep = jumping ? built.rounds.at(-1)?.steps.find((s) => s.versionIndex !== undefined) : undefined;
+  const reveal = docStep === undefined ? null : `${lastN}-${docStep.key}`;
 
   return (
     <section data-block="spec-docs" aria-label="規格文件">
@@ -310,7 +317,7 @@ export function Spec({
           <MText className="round-none" data-doc-empty="">還沒寫</MText>
         ) : null
       ) : (
-        <Stepper rounds={specs} />
+        <Stepper rounds={specs} reveal={reveal} />
       )}
       {barInStep || feature === null ? null : bar === null ? null : <SpecBar feature={feature} onDone={onSpecDone} flat />}
     </section>
