@@ -1,0 +1,32 @@
+// 每一台機器的狀況（specs/multi-machine design 第 6 節 Boundary 1）。
+// 回應不帶機器名稱：畫面只認 key 與 label。
+
+export type MachineState = "ok" | "loading" | "unreadable" | "lost";
+
+export interface MachineRow {
+  key: string; // "main"、"h0"、"h1"…，照登記順序。不用機器名稱
+  label: string; // "主機"、"輔機"、"輔機 A"
+  state: MachineState; // 主機一律 "ok"
+  slots: number | null; // 位子數。讀不到是 null
+  running: number | null; // 正在跑的工人數。讀不到派工紀錄是 null
+  last_seen: string | null;
+  stale: boolean;
+  cpu: number | null; // 0–100。主機一律 null，用 /api/usage 的 machine
+  memory: number | null; // 0–100。同上
+}
+
+export interface MachinesResponse {
+  machines: MachineRow[]; // 沒有輔機是 []
+  tasks: { task: number; machine: string }[]; // 只列在輔機跑的
+}
+
+// A、B…Z、AA、AB…
+function letters(index: number): string {
+  const head = index >= 26 ? letters(Math.floor(index / 26) - 1) : "";
+  return `${head}${String.fromCharCode(65 + (index % 26))}`;
+}
+
+// 一台輔機回「輔機」；兩台以上回「輔機 A」「輔機 B」。index 從 0 起。
+export function machineLabel(index: number, total: number): string {
+  return total <= 1 ? "輔機" : `輔機 ${letters(index)}`;
+}

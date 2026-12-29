@@ -19,6 +19,7 @@ import { dispatchOutcomePath, readDispatchOutcome } from "./local/dispatch-outco
 import { dispatchWaitingPath, readDispatchWaiting } from "./local/dispatch-waiting.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
 import { createMachineSampler, type MachineSampler } from "./local/machine-sampler.ts";
+import type { MachineFiles } from "./local/machines.ts";
 import { readSeedNow } from "./local/now.ts";
 import { loadDispatchTable } from "./line/table.ts";
 import { readRuns } from "./local/runs.ts";
@@ -209,6 +210,16 @@ export function standingDirs(
     runningFile: join(config.local_path, ".factory", "dispatch-running.json"),
     traceDir: join(config.local_path, ".factory", "traces"),
     configFile: join(config.local_path, ".factory", "factory.json"),
+  };
+}
+
+// 每一台機器的狀況讀的三個檔案。seed 模式只讀 seed/。
+export function machineFiles(config: { source: "github" | "seed"; local_path: string }, root: string): MachineFiles {
+  const dir = config.source === "seed" ? join(root, "seed") : join(config.local_path, ".factory");
+  return {
+    configFile: join(dir, "factory.json"),
+    statusFile: join(dir, "dispatch-machines.json"),
+    runningFile: join(dir, "dispatch-running.json"),
   };
 }
 
@@ -413,6 +424,7 @@ async function main(): Promise<void> {
     line,
     standing: standing,
     standingCache: createTypicalCache(standing.traceDir),
+    machineFiles: machineFiles(config, root),
     ...(config.source === "github"
       ? {
           runs: {

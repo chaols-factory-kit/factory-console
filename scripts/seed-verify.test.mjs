@@ -1546,4 +1546,19 @@ describe("seed-verify", () => {
         expect(r.stderr).toContain(message);
       }));
   }
+
+  const machineCases = [
+    ["少一份情境", (dir) => drop(dir, "machines/parked.json"), "seed/machines/parked.json 讀不到或不是合法的 JSON"],
+    ["一份壞掉", (dir) => put(dir, "machines/two.json", "{"), "seed/machines/two.json 讀不到或不是合法的 JSON"],
+    ["一份缺鍵", (dir) => edit(dir, "machines/lost.json", ({ remote: _remote, ...rest }) => rest), "seed/machines/lost.json 要有 factory、status、remote"],
+  ];
+  for (const [name, mutate, message] of machineCases) {
+    it(`multi-machine：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
 });

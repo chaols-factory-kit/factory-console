@@ -1,0 +1,23 @@
+{
+  "factory": {
+    "parallel": 4,
+    "machines": [{ "name": "zz-host-alpha", "ssh": "zz-ssh-alpha", "slots": 4 }]
+  },
+  "status": {
+    "asked": "2026-12-04T11:40:00Z",
+    "machines": [
+      { "name": "main", "slots": 4, "reachable": true, "last_seen": "2026-12-04T11:40:00Z", "reason": "" },
+      {
+        "name": "zz-host-alpha",
+        "slots": 4,
+        "reachable": true,
+        "last_seen": "2026-12-04T11:40:00Z",
+        "reason": "",
+        "cpu_percent": 39,
+        "memory_total": 16000000000,
+        "memory_used": 4960000000
+      }
+    ]
+  },
+  "remote": { "2393": "zz-host-alpha", "9704": "zz-host-alpha" }
+}

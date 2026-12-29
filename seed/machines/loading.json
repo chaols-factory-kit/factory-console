@@ -1,0 +1,8 @@
+{
+  "factory": {
+    "parallel": 4,
+    "machines": [{ "name": "zz-host-alpha", "ssh": "zz-ssh-alpha", "slots": 4 }]
+  },
+  "status": null,
+  "remote": {}
+}

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readSeedIssues } from "../../src/server/source/seed-data.ts";
+import { createApp } from "../../src/server/app.ts";
 import { scanDir } from "../check-secrets.mjs";
 import { FIXED_PATHS, isDenied, reasonFor, SECRET_PATTERN, FIELD_PATTERNS } from "./allowlist.mjs";
 import { filterValue, REMOVED } from "./filter.mjs";
@@ -236,6 +237,62 @@ describe("takeSnapshot", () => {
     expect(r.manifest.files["/api/factory-log"]).toBeUndefined();
   });
 
+  describe("機器（multi-machine 1.4）", () => {
+    // 走真的 /api/machines：讀三個帶機器名稱、ssh 與位址的檔案。
+    async function snapshotOf(machines) {
+      const dir = tmp();
+      const put = (name, value) => {
+        writeFileSync(join(dir, name), JSON.stringify(value));
+        return join(dir, name);
+      };
+      const app = createApp({
+        port: 4870,
+        repo: "a/b",
+        source: "github",
+        hasCredential: () => false,
+        webRoot: join(dir, "nonexistent"),
+        now: () => "2026-12-04T12:00:00Z",
+        machineFiles: {
+          configFile: put("factory.json", { dispatch: { parallel: 4, machines } }),
+          statusFile: put("dispatch-machines.json", {
+            asked: "2026-12-04T11:59:30Z",
+            machines: [
+              { name: "zz-host", reachable: true, cpu_percent: 39, memory_total: 100, memory_used: 31, reason: "192.168.0.9" },
+            ],
+          }),
+          runningFile: put("dispatch-running.json", {}),
+        },
+      });
+      const c = fakeConsole();
+      const fetch = async (url, init) =>
+        new URL(url).pathname === "/api/machines"
+          ? app.request("/api/machines", { headers: { Host: "127.0.0.1:4870" } })
+          : c.fetch(url, init);
+      const out = join(tmp(), "out");
+      await runSnapshot({ base: BASE, fetch, ctx: CTX, outDir: out, clock });
+      return readFileSync(join(out, "api", "machines.json"), "utf8");
+    }
+
+    it("收 /api/machines，沒有機器名稱與位址，每一列的 cpu、memory 是 null", async () => {
+      expect(FIXED_PATHS).toContain("/api/machines");
+      expect(isDenied("/api/machines")).toBe(false);
+      const text = await snapshotOf([{ name: "zz-host", ssh: "zz-ssh", slots: 4 }]);
+      expect(text).not.toContain("zz-");
+      expect(text).not.toContain("192.168");
+      const { machines } = JSON.parse(text);
+      expect(machines.map((m) => [m.label, m.cpu, m.memory])).toEqual([
+        ["主機", null, null],
+        ["輔機", null, null],
+      ]);
+      // 其他欄位照舊。
+      expect(machines[1]).toMatchObject({ state: "ok", slots: 4, running: 0 });
+    });
+
+    it("沒有輔機時是空清單", async () => {
+      expect(JSON.parse(await snapshotOf([]))).toEqual({ machines: [], tasks: [] });
+    });
+  });
+
   describe("設定", () => {
     const settings = {
       status: "ok",
@@ -327,7 +384,7 @@ describe("takeSnapshot", () => {
     await expect(takeSnapshot({ base: BASE, fetch, ctx: CTX })).rejects.toThrow();
   });
 
-  it("請求數不隨任務數增加，且不超過寫死的上限（18 + 規格數；18 是固定路徑數，含 /api/update-log）", async () => {
+  it("請求數不隨任務數增加，且不超過寫死的上限（19 + 規格數；19 是固定路徑數，含 /api/update-log、/api/machines）", async () => {
     const specs = Array.from({ length: 6 }, (_, i) => ({ name: `s${i}` }));
     const counts = [];
     for (const N of [3, 300]) {
@@ -335,7 +392,7 @@ describe("takeSnapshot", () => {
       const c = fakeConsole({ tasks, specs });
       const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX });
       expect(r.requests).toBe(c.calls.length);
-      expect(c.calls.length).toBeLessThanOrEqual(18 + specs.length);
+      expect(c.calls.length).toBeLessThanOrEqual(19 + specs.length);
       counts.push(c.calls.length);
     }
     expect(counts[0]).toBe(counts[1]);
