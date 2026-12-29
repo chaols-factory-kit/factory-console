@@ -17,6 +17,7 @@ import { createMonitorLogWriter } from "./monitor-log/writer.ts";
 import { createPairing, pickLanAddress } from "./pairing.ts";
 import { dispatchOutcomePath, readDispatchOutcome } from "./local/dispatch-outcome.ts";
 import { dispatchWaitingPath, readDispatchWaiting } from "./local/dispatch-waiting.ts";
+import type { HaltFiles } from "./local/dispatch-halt.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
 import { createMachineSampler, type MachineSampler } from "./local/machine-sampler.ts";
 import type { MachineFiles } from "./local/machines.ts";
@@ -220,6 +221,16 @@ export function machineFiles(config: { source: "github" | "seed"; local_path: st
     configFile: join(dir, "factory.json"),
     statusFile: join(dir, "dispatch-machines.json"),
     runningFile: join(dir, "dispatch-running.json"),
+  };
+}
+
+// 派工暫停讀的三個檔案。seed 模式只讀 seed/。
+export function haltFiles(config: { source: "github" | "seed"; local_path: string }, root: string): HaltFiles {
+  const dir = config.source === "seed" ? join(root, "seed") : join(config.local_path, ".factory");
+  return {
+    waitingFile: join(dir, "dispatch-waiting.json"),
+    runningFile: join(dir, "dispatch-running.json"),
+    roundsFile: join(dir, "dispatch-rounds.jsonl"),
   };
 }
 
@@ -433,6 +444,7 @@ async function main(): Promise<void> {
     standing: standing,
     standingCache: createTypicalCache(standing.traceDir),
     machineFiles: machineFiles(config, root),
+    haltFiles: haltFiles(config, root),
     ...(config.source === "github"
       ? {
           runs: {

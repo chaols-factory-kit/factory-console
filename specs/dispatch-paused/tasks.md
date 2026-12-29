@@ -2,16 +2,16 @@
 
 原稿：`docs/design/dispatch-paused/mock.html` 與同一個資料夾的 `README.md`，必須遵循。
 
-- [ ] 1. 派工暫停的讀取
+- [x] 1. 派工暫停的讀取
   - _Depends: none_
-- [ ] 1.1 型別、讀取與路由
+- [x] 1.1 型別、讀取與路由
   - 照 design 第 6 節 B1 新增 `DispatchHalt` 型別、`readDispatchHalt`、`GET /api/dispatch-halt`
   - 掛進 `src/server/app.ts`，三個檔案的路徑由 `src/server/main.ts` 給
   - `since` 用 `readDispatchRows`，不另寫讀法
   - 可觀察完成狀態：測試對 design B1 判斷順序表的每一列都回得出表上的結果，5 分鐘的邊界兩邊各一個；`since` 有中斷超過 10 分鐘、原因換過、最後一行對不上三種測試；路由的測試裡 GitHub 的假物件沒有被呼叫
   - _Requirements: 1.1, 1.4, 1.6, 1.7, 2.3, 4.1, 4.2, 4.5, 4.6, 8.1_
   - _Boundary: B1 派工暫停的讀取_
-- [ ] 1.2 預覽情境
+- [x] 1.2 預覽情境
   - 照 design B1 的情況清單新增 `seed/dispatch-halt/`，實作 `seed-halt` 與 `step`
   - 在 `.factory/scenarios/` 登記情境：`.factory/scenarios/3300-dispatch-halt.json`，`name` 是「派工暫停：各種原因」，`tasks` 是 `"all"`
   - `how` 寫明：網址的 `#` 前面加 `?seed-halt=<名稱>`，列出每一個名稱；首頁與 `#/m/line`、任務頁 `#/task/9718` 與 `#/m/task/9718`；合併額度橫幅加 `&seed-quota=low` 或 `out`；`recover` 加 `&seed-poll-ms=2000`

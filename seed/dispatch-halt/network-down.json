@@ -1,0 +1,8 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "network-down", "halt_reason": "連不到模型的 API，等網路恢復" },
+  "rounds": [
+    { "at": "2026-12-04T11:55:00Z", "halt": "network-down" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "network-down" }
+  ],
+  "running": {}
+}

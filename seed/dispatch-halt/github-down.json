@@ -1,0 +1,8 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "github-down", "halt_reason": "問 GitHub 失敗，下一次重排再試" },
+  "rounds": [
+    { "at": "2026-12-04T11:56:00Z", "halt": "github-down" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "github-down" }
+  ],
+  "running": { "9702": { "skill": "fac-implement" } }
+}
