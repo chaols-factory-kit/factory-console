@@ -45,9 +45,9 @@
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
   - _Boundary: 重新派工已送出_
 
-- [ ] 4. 清單狀態
+- [x] 4. 清單狀態
   - _Depends: 1_
-- [ ] 4.1 正在找、讀不到、真的沒有，三種分開
+- [x] 4.1 正在找、讀不到、真的沒有，三種分開
   - `src/web/task/DecisionQueueContext.tsx` 多 `status`：`loading`、`failed`、`ready`。沒有 provider 時是 `ready`
   - `src/web/App.tsx` 給狀態：任務清單讀失敗是 `failed`；任務清單或關係還沒讀到是 `loading`
   - `src/web/task/NextBar.tsx`：`loading` 寫結果字與「正在找下一筆」，`failed` 寫「讀不到下一筆」，兩種都只給「留在這裡」
@@ -56,6 +56,8 @@
   - 驗證站證據：`?seed-load-slow=5000&seed-action=ok#/task/2472/review` 一載入就按，先寫「正在找下一筆」，讀完換成下一筆；`?seed-fail=tasks&seed-action=ok#/task/2472/review` 按了寫「讀不到下一筆」
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
   - _Boundary: 清單狀態_
+  - _偏離原計畫：規格寫任務清單讀失敗才是 `failed`，code 裡擋住進入的別類（例如 PR）讀失敗時清單也永遠不會到 → 清單還沒到而有擋住進入的失敗，一樣是 `failed`，不停在「正在找下一筆」_
+  - _偏離原計畫：「決定下一筆」的防連按原本從條掛上起算，清單讀完才出現的那一顆會不受保護 → 改成從那一顆第一次畫出來起算（`src/web/task/NextBar.tsx`）_
 
 - [ ] 5. 每一種送出接上
   - _Depends: 1, 2, 3_

@@ -376,9 +376,12 @@ function AppBody(): ReactNode {
     if (waitingQueue !== null) reconcile(waitingQueue, Date.now(), (t) => taskHandling(t, badgeHandling) !== "auto");
   }, [waitingQueue, badgeHandling]);
   // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
+  // 擋住進入的別類失敗時清單也不會來了，一樣算讀不到。關係看整座工廠那一份：直接開任務頁時手上只有那一筆的。
+  const nextStatus: DecisionQueueValue["status"] =
+    tasksFailed || (ready === null && load.failed) ? "failed" : ready === null || load.relations.phase === "loading" ? "loading" : "ready";
   const nextQueue = useMemo<DecisionQueueValue>(
-    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling }),
-    [ready, tasksFailed, pageTasks, reviewGate, handling],
+    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling, status: nextStatus }),
+    [ready, tasksFailed, pageTasks, reviewGate, handling, nextStatus],
   );
   const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
