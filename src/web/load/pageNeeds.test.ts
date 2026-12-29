@@ -39,6 +39,10 @@ describe("neededKeys", () => {
     expect(neededKeys({ page: "factory-log" })).toEqual([]);
     expect(neededKeys({ page: "m-factory-log" })).toEqual([]);
   });
+  it("工廠外迴圈自己讀資料：空", () => {
+    expect(neededKeys({ page: "outer-loop" })).toEqual([]);
+    expect(neededKeys({ page: "m-outer-loop" })).toEqual([]);
+  });
   it("同輸入同輸出", () => {
     const r = { page: "task", number: null, raw: "x", station: null } as const;
     expect(neededKeys(r)).toEqual(neededKeys(r));

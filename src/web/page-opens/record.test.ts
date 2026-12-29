@@ -30,6 +30,8 @@ const TABLE: [string, string | null, string | null][] = [
   ["#/m/learn", "learn", "line"],
   ["#/outer-loop-log", "waiting", "factory-log"],
   ["#/m/outer-loop-log", "factory-log", "line"],
+  ["#/outer-loop", "waiting", "outer-loop"],
+  ["#/m/outer-loop", "outer-loop", "line"],
   ["#/m/more", "more", "line"],
   ["#/m/new-task", "new-task", "line"],
   ["#/m/dispatch", "dispatch", "line"],

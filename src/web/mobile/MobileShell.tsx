@@ -48,6 +48,7 @@ export function tabOf(route: Route, closedTask = false): Tab | null {
     case "m-new-task":
     case "m-dispatch":
     case "m-page-opens":
+    case "m-outer-loop":
       return "more";
     default:
       return null;
