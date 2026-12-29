@@ -51,7 +51,7 @@ export function Review({
   const rest = at < 0 ? "" : lines.slice(at + 1).join("\n").trim();
   return (
     <section className="review" aria-label={`PR #${pull.number} 的審查`}>
-      <p className="risk-cell">{cell ?? "這個 PR 沒有風險說明"}</p>
+      <p className="risk-cell">{cell ?? "這個 PR 沒有程式檢查結果"}</p>
       {rest ? <Text pull={pull.number}>{rest}</Text> : null}
       <h4>diff</h4>
       {diffFailed !== null ? (

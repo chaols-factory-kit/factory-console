@@ -1,5 +1,6 @@
 // 解讀 gates.json 與 factory.json，算出現在實際的設定。
 // 五格的名字與模式只從 gates.json 讀。這個檔案不寫死任何一格或任何一個模式的 id。
+import { screenName } from "../../shared/check-note.ts";
 import { REQUIREMENTS_GATE } from "../../shared/effective.ts";
 import { machineLabel } from "../../shared/machines.ts";
 import type { GateCell, GateSettings, GateValue } from "../../shared/model.ts";
@@ -48,7 +49,7 @@ export function parseGatesFile(content: string): GatesFile {
   if (!Array.isArray(rawGates)) throw new Error("gates 不是清單");
   const gates = rawGates.map((g) => {
     if (!isObject(g) || typeof g.id !== "string" || typeof g.name !== "string") throw new Error("gates 的某一項沒有字串的 id 與 name");
-    return { id: g.id, name: g.name };
+    return { id: g.id, name: screenName(g.name) };
   });
   const rawPresets = doc.presets;
   if (!Array.isArray(rawPresets)) throw new Error("presets 不是清單");
@@ -62,13 +63,13 @@ export function parseGatesFile(content: string): GatesFile {
       if (!isValue(g.id, v)) throw new Error(`模式 ${p.id} 的 ${g.id} 不是 stop 或 auto`);
       cells[g.id] = v;
     }
-    return { id: p.id, name: p.name, label: p.label, gates: cells };
+    return { id: p.id, name: screenName(p.name), label: p.label, gates: cells };
   });
   if (!isStrings(doc.always_stop)) throw new Error("always_stop 不是字串清單");
   if (typeof doc.reviewed_label !== "string" || doc.reviewed_label === "") throw new Error("reviewed_label 不是字串");
   // 舊的 gates.json 可以沒有 rerun_label：少了它只是認不出「已重新派工」，不讓整份讀不懂。
   const rerun_label = typeof doc.rerun_label === "string" ? doc.rerun_label : "";
-  return { gates, presets, always_stop: doc.always_stop, reviewed_label: doc.reviewed_label, rerun_label };
+  return { gates, presets, always_stop: doc.always_stop.map(screenName), reviewed_label: doc.reviewed_label, rerun_label };
 }
 
 // 舊的 dispatch.autopilot.when：「all」，或標籤清單（陣列，或 {labels: [...]}）。認不得的當成沒有標籤。

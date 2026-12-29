@@ -226,7 +226,7 @@ describe("SettingsContent", () => {
     expect(stations.map((s) => s.textContent)).toEqual(expected);
     for (const s of stations) expect(s.querySelector("svg")).not.toBeNull();
     for (const id of IDS.filter((i) => i !== "requirements")) expect(sw(id)).not.toBeNull();
-    expect(text()).not.toContain("看風險說明");
+    expect(text()).not.toContain("看程式檢查結果");
     expect(text()).not.toContain("看證據後合併");
     for (const station of ["審查", "驗證"]) {
       const row = q(`section[aria-label="${station}"]`);

@@ -127,7 +127,7 @@ function pullRows(
   for (const p of task.pulls) {
     for (const r of roundsOf(p)) {
       const sha = (r.commit ?? "").slice(0, 7);
-      if (r.risk_note) one(r.risk_note.at, `PR #${p.number} 風險說明${sha ? `（${sha}）` : ""}`, links.pull(p.number));
+      if (r.risk_note) one(r.risk_note.at, `PR #${p.number} 程式檢查結果${sha ? `（${sha}）` : ""}`, links.pull(p.number));
       if (r.evidence) one(r.evidence.at, `PR #${p.number} 證據${sha ? `（${sha}）` : ""}`, links.pull(p.number));
     }
   }

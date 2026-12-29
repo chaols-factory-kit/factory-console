@@ -21,7 +21,7 @@ export interface SceneResult {
   previous: SceneComment[];
 }
 
-// 派工等待檔的代號對短句。抄自 .factory/dispatch.py 的 WAIT_CODES 說明；不認得的代號不寫原因。
+// 派工等待檔的代號對短句。抄自 .factory/dispatch.py 的 WAIT_CODES 說明，名稱換成畫面上的；不認得的代號不寫原因。
 // triageScene.test.ts 會讀那個檔案比對，派工加了新代號這邊沒跟上就紅。
 // 說明裡有「等廠主」的兩個（wont-do、held）不抄：畫面用字禁止那三個字（wording.test.ts），它們也不會落在分辨站待派工，不寫原因就好。
 export const WAIT_REASONS: Record<string, string> = {
@@ -53,7 +53,7 @@ export const WAIT_REASONS: Record<string, string> = {
   "needs-decision": "待裁決",
   evidence: "看證據，然後合併或退回",
   "spec-approval": "規格待核准",
-  "review-approval": "看風險說明",
+  "review-approval": "看程式檢查結果",
   "pr-missing": "fac-evidence 卻找不到 PR，或 PR 關了沒合併",
   "worker-failed": "工人失敗了，派工不會再派同一個簽名",
   "worker-stopped": "工人停下來了",

@@ -65,14 +65,14 @@ function Dispatch({ d }: { d: NonNullable<StationView["dispatch"]> }): ReactNode
   );
 }
 
-// 證據與風險說明。證據區預設展開（details open），不點就看得到截圖。
+// 證據與程式檢查結果。證據區預設展開（details open），不點就看得到截圖。
 export function Notes({ station, pulls }: { station: string; pulls: PullRequest[] }): ReactNode {
   if (station !== "審查" && station !== "驗證") return null;
   return (
     <>
       {pulls.map((p) => {
         const note = station === "審查" ? p.risk_note : p.evidence;
-        const title = station === "審查" ? "風險說明" : "證據";
+        const title = station === "審查" ? "程式檢查結果" : "證據";
         const impersonated = p.impersonated_notes.filter((n) => n.kind === title);
         return (
           <section key={p.number} className={station === "驗證" ? "evidence" : "risk-note"}>

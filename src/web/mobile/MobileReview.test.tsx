@@ -137,7 +137,7 @@ describe("手機審查畫面：第一屏", () => {
   it("risk_note 為 null：寫讀不到，沒有看過了", async () => {
     stubFetch();
     const { host } = await render(task({ pulls: [pull({ risk_note: null })] }));
-    expect(host.textContent).toContain("讀不到風險說明");
+    expect(host.textContent).toContain("讀不到程式檢查結果");
     expect(button(host, "看過了")).toBeUndefined();
   });
 
