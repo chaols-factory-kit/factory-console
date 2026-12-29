@@ -121,7 +121,7 @@ python3 .factory/dispatch.py run --only <任務編號>
 
 ### 廠主要改停在哪幾關
 
-人要介入的是五格：需求與畫面、技術設計、拆任務、看風險說明、看證據後合併。四個模式各停哪幾格見 `.factory/gates.json`，這座工廠選了什麼在 `.factory/factory.json` 的 `dispatch.gates`。單一任務貼模式的標籤蓋過它，子任務沿用。需求那一格還可以設成 `stop-if-ui`：規格畫了方案才停，沒有就自動。
+人要介入的是五格：需求與畫面、技術設計、拆任務、看風險說明、看證據後合併。四個模式各停哪幾格見 `.factory/gates.json`，這座工廠選了什麼在 `.factory/factory.json` 的 `dispatch.gates`。單一任務貼模式的標籤蓋過它，也能用 `fac-gate-<格>-<值>` 一格一格設，子任務沿用。需求那一格還可以設成 `stop-if-ui`：規格畫了方案才停，沒有就自動。
 
 **改鬆之前先跟廠主說嚴重性，不要直接改。** 只說他要放掉的那幾格：
 
@@ -282,7 +282,7 @@ python3 <腳手架>/scripts/import-profile.py <設定檔> <工廠 worktree>
 
 到期了派工開一筆帶 `fac-outer` 的任務，自己推它走六站：找問題、查原因、分層級（外迴圈工人 `fac-outer`）、開任務（派工）、決定（廠主）、進行（`fac-outer-apply`）。廠主在控制台按「啟動外迴圈」也是開一筆。見腳手架 `docs/factory.md` 7.7（腳手架 #350）。
 
-**每一次改工廠都要記一列帳。** 外迴圈核准後改的由進行的工人記，對話裡改的由對話裡的 Claude 記，升級由升級程式記。改了 `.claude/skills/`、`.factory/`（預覽情境、合約宣告、指令宣告除外）、`CLAUDE.md`、`CONTEXT.md`，帳本「帳」那一節卻沒有多一列，CI 不讓合併。
+**每一次改工廠都要記一列帳。** 外迴圈核准後改的由進行的工人記，對話裡改的由對話裡的 Claude 記，升級由升級程式記。改了 `.claude/skills/`、`.factory/`（預覽情境、合約宣告、指令宣告除外）、`CLAUDE.md`、`CONTEXT.md`（只改「這個產品」那一節的除外），帳本「帳」那一節卻沒有多一列，CI 不讓合併。
 
 在對話裡照樣可以跑 `fac-improve-*`，規則一樣。
 
