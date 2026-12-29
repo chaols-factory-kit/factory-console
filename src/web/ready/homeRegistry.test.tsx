@@ -15,6 +15,7 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 
 // 頂端非同步區塊 → 登記 key。新增一塊就要在這裡加一列，並在 App.tsx 首頁登記。
 const TOP_BLOCKS = [
+  { component: "HaltBanner", key: "halt" },
   { component: "CredentialBanner", key: "relations" },
   { component: "QuotaBanner", key: "quota" },
   { component: "LoadGapBanner", key: "gaps" },
@@ -57,11 +58,13 @@ function gate(): { handler: () => Promise<Response>; release: (r: Response) => v
 let loadStream: ReadableStreamDefaultController<Uint8Array> | null = null;
 let pollAnswer: () => Response | Promise<Response> = pollBody;
 let quotaAnswer: () => Response | Promise<Response> = () => json({ quota: null });
+let haltAnswer: () => Response | Promise<Response> = () => json({ now: info.now, halt: null });
 
 beforeEach(() => {
   loadStream = null;
   pollAnswer = pollBody;
   quotaAnswer = () => json({ quota: null });
+  haltAnswer = () => json({ now: info.now, halt: null });
   window.location.hash = "";
   window.history.replaceState(null, "", "/?seed-poll-ms=500");
   vi.stubGlobal("fetch", async (input: unknown) => {
@@ -77,6 +80,7 @@ beforeEach(() => {
     }
     if (path === "/api/poll") return pollAnswer();
     if (path === "/api/quota") return quotaAnswer();
+    if (path === "/api/dispatch-halt") return haltAnswer();
     return new Response("沒有預備回應", { status: 404 });
   });
 });
@@ -129,6 +133,18 @@ describe("首頁頂端非同步區塊都要登記", () => {
     const src = readFileSync(resolve(import.meta.dirname, "..", "App.tsx"), "utf8");
     const home = src.slice(src.indexOf('if (route.page === "home")'), src.indexOf('if (route.page === "done")'));
     for (const key of keys) expect(home, `首頁沒有登記 ${key}`).toContain(`<ReadyWhen k="${key}"`);
+  });
+
+  it("HaltBanner（halt）第一次讀取還沒回來沒有 data-ready", async () => {
+    const halt = gate();
+    haltAnswer = halt.handler;
+    await mountHome();
+    await send(READY, RELATIONS);
+    await wait(700);
+    expect(mark()).toBeNull();
+    halt.release(json({ now: info.now, halt: null }));
+    await wait(30);
+    expect(mark()).toBe("true");
   });
 
   it("基準：三項都完成才有 data-ready", async () => {

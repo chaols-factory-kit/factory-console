@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import type { Console, Quota } from "../../shared/model.ts";
 import { CredentialBanner } from "../credential/CredentialBanner.tsx";
+import { useDispatchHaltView } from "../halt/DispatchHaltContext.ts";
+import { HaltBanner } from "../halt/HaltBanner.tsx";
+import { mergesQuota } from "../halt/text.ts";
 import type { LoadGap } from "../load/gaps.ts";
 import { LoadGapBanner } from "../load/LoadGapBanner.tsx";
 import { QueuePendingBanner } from "../load/QueuePendingBanner.tsx";
@@ -25,6 +28,8 @@ export interface MobileBannersProps {
   queuePending?: boolean;
   stale?: Stale | null;
   intervalMs?: number;
+  // 產線頁才給：最上面畫派工暫停提示。其他手機頁不畫。
+  halt?: boolean;
 }
 
 export function MobileBanners({
@@ -37,11 +42,16 @@ export function MobileBanners({
   queuePending = false,
   stale = null,
   intervalMs = POLL_INTERVAL_MS,
+  halt = false,
 }: MobileBannersProps): ReactNode {
+  const paused = useDispatchHaltView().data?.halt ?? null;
+  // 原因是 GitHub 額度時，額度橫幅併進暫停提示，不另外畫。
+  const merged = halt && mergesQuota(paused, quota);
   return (
     <div className="m-banners">
+      {halt ? <HaltBanner quota={quota} readAt={readAt} mobile /> : null}
       <CredentialBanner info={info} version={version} relations={relations} />
-      <QuotaBanner quota={quota} readAt={readAt} />
+      <QuotaBanner quota={merged ? null : quota} readAt={readAt} />
       <QueuePendingBanner show={queuePending} />
       <LoadGapBanner gaps={gaps} />
       <RelationsBar />

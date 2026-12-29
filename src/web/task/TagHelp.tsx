@@ -7,11 +7,13 @@ import { KindTag } from "./tags/KindTag.tsx";
 import { SeverityTag } from "./tags/SeverityTag.tsx";
 import { kindTag } from "./tags/tagTable.ts";
 import { TAG_HELP, type TagHelpKey } from "./tagHelp.ts";
+import css from "./tagHelp.module.css";
 
 // 右欄標籤：點了在標籤下方開說明視窗。視窗是 position: absolute，掛在 .info-row 上，
 // 左右貼齊列的兩邊，不佔版面。開哪一個由呼叫的人管（一次一個），這裡不讀資料、不發請求。
 
-const GAP = 4;
+// 要跟 tagHelp.module.css 的 top / bottom 一致。
+const GAP = 6;
 
 function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
@@ -122,21 +124,22 @@ export function TagHelp({
         <Icon of={Expanded} size={14} />
       </UnstyledButton>
       {open ? (
-        <div ref={popRef} id={id} className="tag-help-pop" role="group" aria-label="說明">
-          {help.lead.map((s) => (
-            <p key={s} className="tag-help-lead">
-              {s}
-            </p>
-          ))}
-          {help.v.map((v) => (
-            <div key={v.name} className="tag-help-v" data-now={current.includes(v.name) ? "true" : undefined}>
-              <div className="tag-help-name">
-                <NameTag helpKey={helpKey} name={v.name} />
-                {v.side ? <span className="tag-help-side">{v.side}</span> : null}
+        // tag-help-* 只給測試與預覽腳本認元素，樣式全在 tagHelp.module.css。
+        <div ref={popRef} id={id} className={`tag-help-pop ${css.pop}`} role="group" aria-label="說明">
+          <p className={css.lead}>{help.lead.join("")}</p>
+          <div className={css.opts}>
+            {help.v.map((v) => (
+              <div key={v.name} className={css.opt} data-now={current.includes(v.name) ? "true" : undefined}>
+                <div className={`tag-help-name ${css.name}`}>
+                  <NameTag helpKey={helpKey} name={v.name} />
+                </div>
+                <p className={`tag-help-means ${css.means}`}>
+                  {v.means}
+                  {v.side ? <small className={css.side}>{v.side}</small> : null}
+                </p>
               </div>
-              <p className="tag-help-means">{v.means}</p>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       ) : null}
     </>
