@@ -6,6 +6,7 @@ import { useHeld } from "../actions/sentDecision.ts";
 import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, Close } from "../icons/index.ts";
+import { useMachinesContext } from "../machines/MachinesContext.tsx";
 import { ofNote, useSubtask, useSubtaskContext } from "../relations/SubtaskContext.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
@@ -17,6 +18,7 @@ import { useAutoNumbers } from "../state/useHandlingCtx.ts";
 import { cardFacts, type CardFacts, type CardRef, NOTE_LABEL, NOTE_ORDER, type NoteKind } from "./cardFacts.ts";
 import { classifyQueued } from "./classify.ts";
 import { BAR } from "./MapCard.tsx";
+import styles from "./MapCard.module.css";
 import { orderInBox, tasksInBox } from "./PipelineMap.tsx";
 import { taskHref } from "./taskHref.ts";
 
@@ -96,7 +98,8 @@ export function StationCard({
 }): ReactNode {
   const sub = useSubtask(task);
   const context = useSubtaskContext();
-  const facts = cardFacts(task, { view, relations: relations ?? context.relations, auto, sub, titles: context.index });
+  const machines = useMachinesContext();
+  const facts = cardFacts(task, { view, relations: relations ?? context.relations, auto, sub, titles: context.index, machines });
   const { number, title } = facts;
   if (sent || facts.rerunQueued) return <SentStationCard facts={facts} />;
   const rows = NOTE_ORDER.flatMap((kind) => {
@@ -144,6 +147,11 @@ export function StationCard({
             合併中
           </span>
         ) : null}
+        {facts.machine === null ? null : (
+          <span className={styles.lost} data-fact="machine" data-lost="">
+            {facts.machine}
+          </span>
+        )}
         {facts.checking ? <QueueCheckChip fact="checking" /> : null}
       </a>
       {rows.length === 0 ? null : <div className="sc-notes">{rows}</div>}
