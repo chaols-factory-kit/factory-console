@@ -143,7 +143,7 @@ function stepSpec(task: Task, repo: string, share: RunShare | null, pulls: PullD
         icon: <Icon of={Warn} size={16} />,
         children: (
           <section data-block="implement-returned" aria-label="退回原因">
-            <HelpButton block="風險說明" />
+            <HelpButton block="程式檢查結果" />
             <Text taskLinks>{step.body ?? ""}</Text>
           </section>
         ),

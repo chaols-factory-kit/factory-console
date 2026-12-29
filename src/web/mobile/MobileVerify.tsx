@@ -150,8 +150,8 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
               <Evidence task={task} pull={pull} body={pull.evidence.body} />
             )}
             <details className="m-verify-risk">
-              <summary>風險說明</summary>
-              {pull.risk_note === null ? <p>這個 PR 沒有風險說明</p> : <Text pull={pull.number}>{pull.risk_note.body}</Text>}
+              <summary>程式檢查結果</summary>
+              {pull.risk_note === null ? <p>這個 PR 沒有程式檢查結果</p> : <Text pull={pull.number}>{pull.risk_note.body}</Text>}
             </details>
             {mustRead && pr !== undefined ? <MobileDiffReader pull={pull} reads={pr} repo={repo} /> : null}
             {mergeable ? (

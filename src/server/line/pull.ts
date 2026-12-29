@@ -42,7 +42,7 @@ function impersonatedOf(pull: PullInfo, account: string | null): ImpersonatedNot
   for (const c of pull.comments) {
     if (account !== null && c.actor === account) continue;
     const first = contentFirstLine(c.body);
-    const kind = first.startsWith(EVIDENCE_TITLE) ? "證據" : isNoteTitle(first) ? "風險說明" : null;
+    const kind = first.startsWith(EVIDENCE_TITLE) ? "證據" : isNoteTitle(first) ? "程式檢查結果" : null;
     if (kind) out.push({ kind, actor: c.actor, at: c.at, body: c.body });
   }
   return out;

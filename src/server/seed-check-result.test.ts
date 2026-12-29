@@ -59,12 +59,12 @@ describe("程式檢查結果的初始資料", () => {
     expect(adviceOf(body)).toMatch(/^建議：退回。/);
     expect(body).toContain("## 超出需求的部分");
     expect(levelOfNote(body)).toEqual({ reversibility: "好撤銷", scope: "大範圍" });
-    expect(pull!.impersonated_notes.map((n) => n.kind)).toEqual(["風險說明"]);
+    expect(pull!.impersonated_notes.map((n) => n.kind)).toEqual(["程式檢查結果"]);
   });
 
   it("#9970：歷史列出兩則", async () => {
     const history = await json<HistoryResponse>(`/api/tasks/9970/history?${LIST}`);
-    expect(history.entries.filter((e) => e.source === "pr" && e.text.startsWith("PR #9895 風險說明"))).toHaveLength(2);
+    expect(history.entries.filter((e) => e.source === "pr" && e.text.startsWith("PR #9895 程式檢查結果"))).toHaveLength(2);
   });
 
   it("#9971：沒有東西要看", async () => {

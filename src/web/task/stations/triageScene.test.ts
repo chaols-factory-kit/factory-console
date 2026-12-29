@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { screenName } from "../../../shared/check-note.ts";
 import type { Task } from "../../../shared/model.ts";
 import { parseWorkerText } from "../decide/WorkerText.ts";
 import { decideLayout,sumTokens, triageScene, waitReason, WAIT_REASONS } from "./triageScene.ts";
@@ -174,12 +175,12 @@ describe("waitReason", () => {
     expect(parseWorkerText(body)).toBeNull();
   });
 
-  it("跟 dispatch.py 的 WAIT_CODES 一模一樣", () => {
+  it("跟 dispatch.py 的 WAIT_CODES 一模一樣，只把名稱換成畫面上的", () => {
     const src = readFileSync(".factory/dispatch.py", "utf8");
     const block = src.slice(src.indexOf("WAIT_CODES = {"), src.indexOf("}\n", src.indexOf("WAIT_CODES = {")));
     const parsed: Record<string, string> = {};
     for (const m of block.matchAll(/^\s*"([a-z-]+)": \((?:True|False), "([^"]*)"\),?$/gm)) {
-      if (!(m[2] as string).includes("等廠主")) parsed[m[1] as string] = m[2] as string;
+      if (!(m[2] as string).includes("等廠主")) parsed[m[1] as string] = screenName(m[2] as string);
     }
     expect(Object.keys(parsed).length).toBeGreaterThan(30);
     expect(WAIT_REASONS).toEqual(parsed);
