@@ -14,6 +14,7 @@ import { BoxIcon, StateParked } from "../../icons/index.ts";
 import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
 import { chipKind } from "../chipKind.ts";
+import { RunPlaceTag } from "../run/RunPlaceTag.tsx";
 import type { RunShare } from "../run/RunRail.tsx";
 import { Abnormal, Failed, Running, stationChip } from "./Triage.tsx";
 import { triageScene, type SceneResult } from "./triageScene.ts";
@@ -72,7 +73,12 @@ function SceneBody({ task, share, result, row }: { task: Task; share: RunShare |
         </section>
       );
     case "running":
-      return <Running share={share} />;
+      return (
+        <>
+          <RunPlaceTag />
+          <Running share={share} />
+        </>
+      );
     case "failed":
       return <Failed task={task} row={row} />;
     case "waiting":

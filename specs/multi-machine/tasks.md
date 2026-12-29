@@ -129,15 +129,15 @@
   - 驗證站證據：「設定：輔機位子 0」打開時寫「不派工」、沒有錯誤
   - 驗證站證據：不帶 `seed-factory` 的設定頁，跟現在一樣
 
-- [ ] 5. 任務頁
+- [x] 5. 任務頁
   - _Depends: 1_
-- [ ] 5.1 在輔機跑的那一輪照樣是正在跑
+- [x] 5.1 在輔機跑的那一輪照樣是正在跑
   - `src/server/routes/run-record.ts` 的 `runStateOf`：問 Docker 之前，照 `design.md` Boundary 5 的三個條件判。`src/server/app.ts` 把 `dispatch-running.json` 的位置交給它
   - 不寫死站名
   - 可觀察完成狀態：路由測試裡在輔機的那一輪 `alive` 是 `running`，假的 Docker 一次都沒被叫；缺 `remote_id`、`skill` 不一樣、不是那一站最新一輪時照舊問 Docker；在主機的照舊；檔案讀不到時照舊，不丟錯
   - _Requirements: 7.2, 7.3, 7.4, 7.6_
   - _Boundary: 任務頁_
-- [ ] 5.2 「在輔機跑」標籤
+- [x] 5.2 「在輔機跑」標籤
   - 新增 `src/web/task/run/RunPlaceTag.tsx` 與樣式
   - `src/web/task/stepper/Stepper.tsx`、`src/web/task/TaskPage.tsx`、`src/web/mobile/MobileStepper.tsx`：放在目前那一輪「執行紀錄」那一步的標題旁。沒有 stepper、直接放正在跑的紀錄框的站，放在框上面
   - 連不上時標籤加紅字「<label>連不上，最後看到 時:分」
