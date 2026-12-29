@@ -111,22 +111,46 @@ const bar = (): string => document.querySelector('[data-block="next-bar"]')?.tex
 
 const QUEUE_RUN: LoadEvent = { type: "run", key: "queue" };
 const QUEUE_DONE: LoadEvent = { type: "done", key: "queue", total: 0 };
+const SPECS_DONE: LoadEvent = { type: "done", key: "specs", total: 0 };
+const TRACES_DONE: LoadEvent = { type: "done", key: "traces", total: null };
 
 describe("App 給下一筆那一條的清單狀態", () => {
   it("清單或關係還沒讀到是 loading，都讀到才換成下一筆", async () => {
     await pressedOnDirectPage();
     expect(bar()).toContain("正在找下一筆");
     // 佇列讀完了、清單到了、關係還沒到
-    await push(loadStream, QUEUE_RUN, QUEUE_DONE, READY);
+    await push(loadStream, SPECS_DONE, TRACES_DONE, QUEUE_RUN, QUEUE_DONE, READY);
     expect(bar()).toContain("正在找下一筆");
     await push(loadStream, RELATIONS);
     expect(bar()).toContain("#50 任務50");
     expect(bar()).not.toContain("正在找下一筆");
   });
 
+  // 等廠主核准的規格要讀完規格檔案才算進待決定。清單要等規格與動作紀錄都收尾才重組一次（load.ts）。
+  it("規格檔案還沒讀完也是 loading，重組好的清單到了才挑，不先寫都決定完了", async () => {
+    await pressedOnDirectPage();
+    await push(loadStream, QUEUE_RUN, QUEUE_DONE, { type: "ready", info, tasks: [direct] }, RELATIONS);
+    expect(bar()).toContain("正在找下一筆");
+    expect(bar()).not.toContain("都決定完了");
+    // 規格讀完了，動作紀錄還沒：重組的清單還沒送出來
+    await push(loadStream, SPECS_DONE);
+    expect(bar()).toContain("正在找下一筆");
+    expect(bar()).not.toContain("都決定完了");
+    await push(loadStream, TRACES_DONE, { type: "tasks", tasks: [direct, next] });
+    expect(bar()).toContain("#50 任務50");
+  });
+
+  it("規格檔案讀失敗就不等", async () => {
+    await pressedOnDirectPage();
+    await push(loadStream, QUEUE_RUN, QUEUE_DONE, READY, RELATIONS);
+    await push(loadStream, { type: "fail", key: "specs", reason: "壞了" });
+    expect(bar()).toContain("#50 任務50");
+    expect(bar()).not.toContain("正在找下一筆");
+  });
+
   it("合併佇列還沒讀完也是 loading，讀完才換成下一筆", async () => {
     await pressedOnDirectPage();
-    await push(loadStream, QUEUE_RUN, READY, RELATIONS);
+    await push(loadStream, SPECS_DONE, TRACES_DONE, QUEUE_RUN, READY, RELATIONS);
     expect(bar()).toContain("正在找下一筆");
     expect(bar()).not.toContain("#50 任務50");
     await push(loadStream, QUEUE_DONE);
@@ -135,7 +159,7 @@ describe("App 給下一筆那一條的清單狀態", () => {
 
   it("合併佇列讀失敗不停在正在找", async () => {
     await pressedOnDirectPage();
-    await push(loadStream, QUEUE_RUN, READY, RELATIONS);
+    await push(loadStream, SPECS_DONE, TRACES_DONE, QUEUE_RUN, READY, RELATIONS);
     await push(loadStream, { type: "fail", key: "queue", reason: "壞了" });
     expect(bar()).toContain("#50 任務50");
     expect(bar()).not.toContain("正在找下一筆");
@@ -156,7 +180,7 @@ describe("App 給下一筆那一條的清單狀態", () => {
     });
     await wait(20);
     await push(taskStream, { ...TASK_EVENT, task: host });
-    await push(loadStream, QUEUE_RUN, QUEUE_DONE, { type: "ready", info, tasks: [host, next, other] }, RELATIONS);
+    await push(loadStream, SPECS_DONE, TRACES_DONE, QUEUE_RUN, QUEUE_DONE, { type: "ready", info, tasks: [host, next, other] }, RELATIONS);
     const link = [...document.querySelectorAll("a")].find((a) => a.textContent === "看六十");
     expect(link, "內文裡的任務連結").toBeDefined();
     await act(async () => link!.click());

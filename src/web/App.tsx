@@ -383,8 +383,16 @@ function AppBody(): ReactNode {
   // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
   // 擋住進入的別類失敗時清單也不會來了，一樣算讀不到。關係看整座工廠那一份：直接開任務頁時手上只有那一筆的。
   // 合併佇列還沒讀完時，停在驗證關卡的那幾筆還不能挑。佇列讀失敗就不等了（queuePending 是 false）。
+  // 規格檔案還沒讀完時，等廠主核准的規格不在清單裡。清單要等規格與動作紀錄都收尾才重組一次
+  // （server 的 load.ts），所以兩類都等。規格讀失敗就不等；重讀過之後用重讀的清單。
+  const specsFailed = load.lines.some((l) => l.key === "specs" && l.state === "fail");
+  const specsPending = !poll.polled && !specsFailed && !(lineSettled("specs") && lineSettled("traces"));
   const nextStatus: DecisionQueueValue["status"] =
-    tasksFailed || (ready === null && load.failed) ? "failed" : ready === null || load.relations.phase === "loading" || queuePending ? "loading" : "ready";
+    tasksFailed || (ready === null && load.failed)
+      ? "failed"
+      : ready === null || load.relations.phase === "loading" || queuePending || specsPending
+        ? "loading"
+        : "ready";
   const nextQueue = useMemo<DecisionQueueValue>(
     () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling, status: nextStatus }),
     [ready, tasksFailed, pageTasks, reviewGate, handling, nextStatus],

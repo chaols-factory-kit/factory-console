@@ -642,12 +642,16 @@ function PanelBody({
       ) : (
         <Verify task={task} repo={repo} share={share} parent={parent} parentGate={parentGate} asking={asking} />
       );
+    // 走到審查或驗證之後才判不做的：這兩站自己沒有「關掉」「送回分辨」，底部列接在後面。
     return asking ? (
       <DecideScene task={task} now={now} history={history}>
         {panel}
       </DecideScene>
     ) : (
-      panel
+      <>
+        {panel}
+        {task.place?.box === "不處理" ? dock : null}
+      </>
     );
   }
   return <>{dock}</>;

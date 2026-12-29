@@ -11,6 +11,7 @@ import { createApp } from "../../server/app.ts";
 import { loadDispatchTable } from "../../server/line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../../server/local/dispatch-state.ts";
 import { createSeedSource } from "../../server/source/seed.ts";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { Providers } from "../Providers.tsx";
 import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import { parseRoute } from "../route.ts";
@@ -39,6 +40,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // 已送出的決定是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
@@ -783,6 +786,42 @@ describe("三站用底部按鈕列", () => {
       expect(panel!.textContent, key).not.toContain("標籤紀錄");
       expect(host.querySelector('details[data-part="labels"]'), key).toBeNull();
     }
+  });
+
+  describe("不處理的任務：中欄有「關掉」「送回分辨」（next-decision-all-sends 5.2）", () => {
+    const WONT = 106;
+    const names = (el: Element | null): string[] => [...(el?.querySelectorAll("button") ?? [])].map((b) => b.textContent ?? "");
+    const mid = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".three-col-mid")!;
+    const right = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".three-col-right")!;
+
+    it("中欄有兩顆，右欄沒有", async () => {
+      const { host } = await mount(WONT);
+      expect(names(mid(host))).toEqual(expect.arrayContaining(["關掉", "送回分辨"]));
+      expect(names(right(host))).not.toContain("關掉");
+      expect(names(right(host))).not.toContain("送回分辨");
+    });
+
+    for (const station of ["審查", "驗證"] as const) {
+      it(`走到${station}站之後判不做的，一樣有`, async () => {
+        const t = structuredClone(tasks.find((x) => x.number === WONT)!);
+        for (const s of t.line.stations) if (s.station === station) s.visited = true;
+        const { host } = await mount(WONT, [t]);
+        expect(names(mid(host))).toEqual(expect.arrayContaining(["關掉", "送回分辨"]));
+      });
+    }
+
+    it("「關掉」成功後任務關掉，那一條還在中欄", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
+      const t = tasks.find((x) => x.number === WONT)!;
+      const { host, render } = await mount(WONT);
+      const close = [...mid(host).querySelectorAll("button")].find((b) => b.textContent === "關掉")!;
+      await act(async () => close.click());
+      await render(WONT, [{ ...t, state: "closed", place: null }]);
+      const bars = host.querySelectorAll('[data-block="next-bar"]');
+      expect(bars).toHaveLength(1);
+      expect(mid(host).contains(bars[0]!)).toBe(true);
+      expect(bars[0]!.textContent).toContain("已關掉");
+    });
   });
 
   it("不在等決定：找不到 action-dock 與 .station-decide", async () => {
