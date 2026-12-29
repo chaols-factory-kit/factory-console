@@ -541,8 +541,10 @@ describe("更新日誌與規格頁", () => {
 });
 
 describe("用量頁", () => {
-  it("四區都讀完（失敗也算）才有；輪詢不暫停也不影響", async () => {
+  it("五區都讀完（失敗也算）才有；輪詢不暫停也不影響", async () => {
     const hang = gate();
+    const pageOpens = gate();
+    handlers["/api/usage/page-opens"] = pageOpens.handler;
     // 每週與在哪第一次讀走串流（/load），輪詢才走原路由。
     handlers["/api/usage/weekly/load"] = hang.handler;
     handlers["/api/usage/timeline"] = () => new Response("壞了", { status: 500 });
@@ -554,6 +556,10 @@ describe("用量頁", () => {
     // 一區還卡著：沒有。
     expect(mark()).toBeNull();
     hang.release(new Response("壞了", { status: 500 }));
+    await wait(30);
+    // 開頁次數那一區還卡著：沒有。
+    expect(mark()).toBeNull();
+    pageOpens.release(new Response("壞了", { status: 500 }));
     await wait(30);
     expect(mark()).toBe("true");
   });
