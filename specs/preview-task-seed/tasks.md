@@ -42,16 +42,16 @@
   - 驗證站證據：沒改的舊情境「執行紀錄：工人剛起來」照舊讀整包，電腦與手機
   - _Requirements: 1.3, 2.1, 2.2, 2.3, 2.5, 2.6, 3.2_
   - _Boundary: 網頁帶上清單_
-- [ ] 3. 情境寫明清單與 CI 檢查
+- [x] 3. 情境寫明清單與 CI 檢查
   - _Depends: 1, 2_
-- [ ] 3.1 CI 檢查情境有沒有寫明清單
+- [x] 3.1 CI 檢查情境有沒有寫明清單
   - 新增 `src/server/scenario-tasks.ts`：`checkScenarios`，檢查項目照 design 第 6 節 B3。`how` 裡的值用 `parseSeedTasks` 讀
   - 新增 `src/server/scenario-legacy.json`：`{ "names": [...] }`，列入當下沒有 `tasks` 的全部情境名稱，同名幾條就列幾次。之後只減不增
   - 失敗訊息照 design 的兩則，寫明補哪一欄、整包怎麼寫
   - 可觀察完成狀態：`scenario-tasks.test.ts` 用故意寫壞的情境各驗一條（漏寫、編號不存在、網址沒帶或帶錯、含 `/showcase`、`"all"` 卻帶 `seed-tasks=`），每一行訊息指出是哪一條；沒寫 `tasks` 的舊情境放行；真的 `contract.json` 跑出空陣列
   - _Requirements: 3.3, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: 情境寫明清單與 CI 檢查_
-- [ ] 3.2 第一條情境照新寫法
+- [x] 3.2 第一條情境照新寫法
   - 改 `.factory/contract.json` 的 `preview.scenarios`，只改「執行紀錄：做完、有失敗、超過 12 個動作」那一條：加 `"tasks": [9701]`，`how` 的網址改成 `/?seed-tasks=9701#/task/9701`，寫出手機版與首頁的網址，原本的說明文字照舊
   - 同一份的 `preview` 底下加 `scenarios_note`：`tasks` 三種寫法的短版
   - 其他情境的內容與順序不動
