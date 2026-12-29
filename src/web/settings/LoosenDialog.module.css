@@ -1,0 +1,7 @@
+/* 多出來的句子與清單一個畫面放不下時，整個提醒可以捲到最下面的兩顆鈕。 */
+.scroll {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

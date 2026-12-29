@@ -1,18 +1,16 @@
-import { Badge, Button, List, NumberInput, SegmentedControl, Switch } from "@mantine/core";
+import { Button, NumberInput } from "@mantine/core";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSend } from "../actions/common.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import type { EventResult, GateCell, GateSettings, LoadKey } from "../../shared/model.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { usePageLoad } from "../load/usePageLoad.ts";
-import { releasedGates, REQUIREMENTS_GATE } from "../../shared/effective.ts";
+import { releasedGates } from "../../shared/effective.ts";
 import { sendAction } from "../api.ts";
-import { HelpButton } from "../help/HelpButton.tsx";
-import { Icon } from "../icons/Icon.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
+import { DecideModeFields } from "./DecideModeFields.tsx";
 import { LoosenDialog } from "./LoosenDialog.tsx";
-import { stationOf, type StationIcon } from "./stationOf.ts";
 
 const STALE_MARK = "別人先改了";
 
@@ -56,21 +54,6 @@ type Zone = "parallel" | "cells" | `helper-${number}`;
 const helperIndex = (zone: Zone): number | null => (zone.startsWith("helper-") ? Number(zone.slice("helper-".length)) : null);
 type ZoneStatus = { pending: boolean; error: string | null; done: boolean };
 const IDLE: ZoneStatus = { pending: false, error: null, done: false };
-
-// 每一列右邊固定寬度的開關欄。右緣在同一條線上。
-const SWITCH_LABELS = { onLabel: "自動", offLabel: "親自" } as const;
-
-// 「需求」那一格的三段式：順序人決定、有畫面才停、自動決定。
-const REQUIREMENTS_OPTIONS = [
-  { value: "stop", label: "人決定" },
-  { value: "stop-if-ui", label: "有畫面才停" },
-  { value: "auto", label: "自動決定" },
-];
-const REQUIREMENTS_NOTES: Record<string, string> = {
-  stop: "有沒有畫面都停",
-  "stop-if-ui": "規格有畫面才停，沒有就自動",
-  auto: "不停，派工替你過",
-};
 
 // 讀取中的占位。數量寫死，不讀 settings：1 列工人數、4 塊模式、站分組 3／1／1 列。
 const SKELETON_PRESETS = 4;
@@ -216,9 +199,6 @@ export function SettingsContent(props: {
   const parallelReasonShown = parallelText.trim() !== "" || settings.parallel !== null ? parallel.reason : null;
   const canSaveCells = settings.saveable && cellsDirty && !anyPending;
 
-  const matched = settings.presets.find((p) => gates.every((g) => p.gates[g.id] === cells[g.id]));
-  const currentPreset = gates.some((g) => cells[g.id] === "unreadable") ? "unreadable" : (matched?.id ?? "custom");
-
   const releasedIds = releasedGates(settings.cells, cells);
   const released = gates.filter((g) => releasedIds.includes(g.id));
   const helpers = settings.helpers ?? [];
@@ -278,16 +258,6 @@ export function SettingsContent(props: {
     if (released.length > 0) setConfirming(true);
     else void doSave("cells");
   };
-
-  // 站分組：照 gates 的順序，相鄰同站的格歸一組。
-  const groups: { station: string; icon: StationIcon | null; gates: { id: string; label: string; name: string }[] }[] = [];
-  for (const g of gates) {
-    const s = stationOf(g.name);
-    const last = groups[groups.length - 1];
-    const item = { id: g.id, label: s.label, name: g.name };
-    if (last !== undefined && last.station === s.station) last.gates.push(item);
-    else groups.push({ station: s.station, icon: s.icon, gates: [item] });
-  }
 
   // 一區的存檔列：改了才有按鈕；存完只留狀態字。
   const saveRow = (
@@ -368,10 +338,6 @@ export function SettingsContent(props: {
     </div>
   );
 
-  const autoCount = (p: GateSettings["presets"][number]): number => gates.filter((g) => p.gates[g.id] === "auto").length;
-  const presetNote = (n: number): string =>
-    gates.length > 0 && n === gates.length ? "全自動" : n === 0 ? "全親自" : `${n} 關自動`;
-
   return (
     <div className="settings-content">
       {workerRow({
@@ -404,124 +370,17 @@ export function SettingsContent(props: {
       <hr className="settings-divider" />
 
       <div className="settings-zone-gates">
-      <div className="settings-row settings-gates-head">
-        <h3 className="settings-title">決定模式</h3>
-        <HelpButton block="決定模式" />
-        {currentPreset === "custom" ? <Badge variant="light" className="settings-custom">自訂</Badge> : null}
-      </div>
-
-      <SegmentedControl
-        className="settings-presets"
-        fullWidth
-        disabled={SHOWCASE}
-        aria-label="模式"
-        value={currentPreset === "custom" || currentPreset === "unreadable" ? "" : currentPreset}
-        data={settings.presets.map((p) => {
-          return {
-            value: p.id,
-            label: (
-              <span className="settings-preset-label">
-                <span>{p.name}</span>
-                <small>{presetNote(autoCount(p))}</small>
-              </span>
-            ),
-          };
-        })}
-        onChange={(id) => {
-          if (SHOWCASE) return;
-          const p = settings.presets.find((x) => x.id === id);
-          if (p === undefined) return;
-          setCells({ ...p.gates });
-          touch("cells");
-        }}
-      />
-
-      {groups.map((grp, i) => {
-        const title = (
-          <h4 className="settings-station-title">
-            {grp.icon !== null ? <Icon of={grp.icon} size={16} /> : null}
-            <span>{grp.station}</span>
-          </h4>
-        );
-        const gateSwitch = (g: { id: string; name: string }, label: string): ReactNode => {
-          const v = cells[g.id];
-          if (g.id === REQUIREMENTS_GATE && v !== "unreadable") {
-            return (
-              <span className="settings-three-col">
-                <SegmentedControl
-                  className="settings-three"
-                  size="xs"
-                  aria-label={label}
-                  disabled={SHOWCASE}
-                  value={v ?? ""}
-                  data={REQUIREMENTS_OPTIONS}
-                  onChange={(next) => {
-                    if (SHOWCASE) return;
-                    setCells({ ...cells, [g.id]: next as GateCell });
-                    touch("cells");
-                  }}
-                />
-                <small className="settings-three-note">{v !== undefined ? (REQUIREMENTS_NOTES[v] ?? "") : ""}</small>
-              </span>
-            );
-          }
-          return (
-          <span className="settings-switch-col">
-            {v === "unreadable" ? (
-              <span className="settings-unreadable">讀不懂</span>
-            ) : (
-              <span className="settings-switch">
-                <Switch
-                  aria-label={label}
-                  {...SWITCH_LABELS}
-                  size="md"
-                  withThumbIndicator={false}
-                  classNames={{ root: "settings-switch-root", track: "settings-switch-track" }}
-                  checked={cells[g.id] === "auto"}
-                  disabled={SHOWCASE}
-                  onChange={(e) => {
-                    if (SHOWCASE) return;
-                    setCells({ ...cells, [g.id]: e.currentTarget.checked ? "auto" : "stop" });
-                    touch("cells");
-                  }}
-                />
-              </span>
-            )}
-          </span>
-          );
-        };
-
-        // 一站只有一格：一列「圖示、站名、開關」，不畫格名。
-        const only = grp.gates[0];
-        if (grp.station !== "" && grp.gates.length === 1 && only !== undefined) {
-          return (
-            <section key={`${grp.station}-${i}`} className="settings-station" aria-label={grp.station}>
-              <div className="settings-station-row" data-gate={only.id}>
-                {title}
-                {gateSwitch(only, grp.station)}
-              </div>
-            </section>
-          );
-        }
-
-        // 一站有多格：站列只有圖示與站名，沒有開關；開關在底下各格。
-        const stationRow: ReactNode = grp.station !== "" ? <div className="settings-station-row">{title}</div> : null;
-        return (
-          <section key={`${grp.station}-${i}`} className="settings-station" aria-label={grp.station || undefined}>
-            {stationRow}
-            <List className={grp.station !== "" ? "settings-gates settings-subgates" : "settings-gates"} listStyleType="none">
-              {grp.gates.map((g) => (
-                <List.Item key={g.id} data-gate={g.id} className={grp.station !== "" ? "settings-subgate" : undefined}>
-                  <span>{g.label}</span>
-                  {gateSwitch(g, g.name)}
-                </List.Item>
-              ))}
-            </List>
-          </section>
-        );
-      })}
-
-      {SHOWCASE ? null : saveRow("cells", cellsDirty, canSaveCells, onSaveCells, "settings-save-large", "決定模式有改動，還沒存")}
+        <DecideModeFields
+          gates={gates}
+          presets={settings.presets}
+          value={cells}
+          disabled={SHOWCASE}
+          onChange={(next) => {
+            setCells(next);
+            touch("cells");
+          }}
+        />
+        {SHOWCASE ? null : saveRow("cells", cellsDirty, canSaveCells, onSaveCells, "settings-save-large", "決定模式有改動，還沒存")}
       </div>
 
       {!SHOWCASE && confirming ? (

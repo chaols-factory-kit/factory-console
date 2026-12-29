@@ -29,6 +29,7 @@ import { specDocStep } from "../specStep.ts";
 import { specSteps, type SpecDoc, type SpecStep, type SpecSteps, type SpecVersionLike } from "./specSteps.ts";
 import { useSpecVersions, type SpecVersionsCache, type SpecVersionsState } from "./useSpecVersions.ts";
 import { decisionKey } from "../decisionKey.ts";
+import { actionOf } from "../decisionLine.ts";
 import { StepperSkel } from "../stepper/StepperSkel.tsx";
 
 // 進來先開哪個：等你核准的那一道；沒有就開需求。
@@ -276,16 +277,24 @@ export function Spec({
           return t !== null && t >= from && t < (to ?? Number.POSITIVE_INFINITY);
         };
         let body: ReactNode;
-        const d = s.auto === true ? undefined : (task.decisions ?? []).filter((x) => x.station === "spec" && x.who === "owner" && inWindow(x.at) && (x.gate === undefined || x.gate === gate)).at(-1);
+        // 核准那一步找核准的決定，退回那一步找退回的（action 是「決定」）。
+        const wanted = s.outcome === "approved" ? "核准" : "決定";
+        const d =
+          s.auto === true
+            ? undefined
+            : (task.decisions ?? [])
+                .filter((x) => x.station === "spec" && (x.who === "owner" || x.who === "proxy") && actionOf(x) === wanted && inWindow(x.at) && (x.gate === undefined || x.gate === gate))
+                .at(-1);
+        const proxy = d?.who === "proxy";
         // 右欄點這一筆決定時，靠它找到這一步。
         const withKey = d === undefined ? base : { ...base, decisionKey: decisionKey(task, d) };
         if (s.outcome === "approved") {
-          // 原話只在廠主自己核准、而且那一筆有原話時才引用；自動核准不引用。
-          body = <DoneDecision outcome="approved" auto={s.auto === true} quote={d?.quote ?? null} />;
+          // 原話只在廠主核准或代核准、而且那一筆有原話時才引用；自動核准不引用。
+          body = <DoneDecision outcome="approved" auto={s.auto === true} proxy={proxy} quote={d?.quote ?? null} />;
         } else {
           const c = stationComments.filter((x) => inWindow(x.at) && x.body.startsWith(RETURN_HEAD(gate))).at(-1);
           const quote = c === undefined ? null : c.body.slice(RETURN_HEAD(gate).length).trim();
-          body = <DoneDecision outcome="returned" quote={quote === "" ? null : quote} />;
+          body = <DoneDecision outcome="returned" proxy={proxy} quote={quote === "" ? null : quote} />;
         }
         return { ...withKey, icon: <Icon of={BoxIcon.規格關卡} size={16} />, children: body };
       }

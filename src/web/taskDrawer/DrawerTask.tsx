@@ -1,7 +1,9 @@
-import { Button, Text as MText } from "@mantine/core";
+import { Anchor, Button, Text as MText } from "@mantine/core";
 import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
+import { outerHref } from "../map/taskHref.ts";
+import { useIsMobile } from "../useIsMobile.ts";
 import { ReadyRegistry } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { parseRoute, type Route } from "../route.ts";
@@ -42,6 +44,7 @@ export function DrawerTask({
   const refreshTask = useRefreshTask();
   const onReread = onRereadProp ?? ((): void => void refreshTask(number));
   const drawer = useTaskDrawer();
+  const mobile = useIsMobile();
   const open = drawer?.open;
   // 站與輪只活在抽屜自己的狀態，不寫網址。
   const [pos, setPos] = useState<Pos>(START);
@@ -81,6 +84,23 @@ export function DrawerTask({
         <MText role="alert">{`找不到 #${number}`}</MText>
         <MText size="sm" c="dimmed">清單裡沒有這一筆</MText>
         <Button type="button" variant="default" onClick={onReread}>重試</Button>
+      </div>
+    );
+  }
+
+  // 外迴圈任務不在抽屜裡畫任務內容與動作：只給一個去外迴圈頁的連結。
+  if (task.outer !== undefined) {
+    const href = outerHref(mobile);
+    // 跟「開整頁」一樣：先換網址、再關抽屜。
+    const toOuter = (e: MouseEvent<HTMLAnchorElement>): void => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      window.location.hash = href;
+      drawer?.close();
+    };
+    return (
+      <div className={css.state} data-part="drawer-outer">
+        <Anchor href={href} onClick={toOuter}>打開工廠外迴圈</Anchor>
       </div>
     );
   }

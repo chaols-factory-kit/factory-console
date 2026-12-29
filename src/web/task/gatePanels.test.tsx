@@ -13,6 +13,7 @@ import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ActionDock } from "./ActionDock.tsx";
 import { ReviewDecided } from "./stations/ReviewDecide.tsx";
+import { VerifyDecided } from "./stations/VerifyDecide.tsx";
 import { TaskPage } from "./TaskPage.tsx";
 import { Who } from "./Who.tsx";
 
@@ -492,6 +493,25 @@ describe("審查站", () => {
     root = createTestRoot(host);
     await act(async () => root.render(<Providers><ReviewDecided task={t} /></Providers>));
     expect(host.querySelector('[data-part="review-decided"]')?.textContent).toContain("退回了");
+  });
+
+  it("中欄「決定」：代決定寫代你決定、代你合併，結論空的不畫那一行", async () => {
+    const decisions: Decision[] = [{ station: "review", at: "2026-01-03T00:00:00Z", what: "q", result: "", who: "proxy", action: "決定" }];
+    const verify: Decision = { station: "verify", at: "2026-01-03T01:00:00Z", what: "q", result: "", who: "proxy", action: "合併" };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () =>
+      root.render(
+        <Providers>
+          <ReviewDecided task={atBox("驗證關卡", { pulls: [pull()], decisions })} />
+          <VerifyDecided decision={verify} />
+        </Providers>,
+      ),
+    );
+    expect(host.querySelector('[data-part="review-decided"] .decided-meta')?.textContent).toContain("代你決定");
+    expect(host.querySelector('[data-part="verify-decided"] .decided-meta')?.textContent).toContain("代你合併");
+    expect(host.querySelector(".decided-result")).toBeNull();
   });
 });
 
