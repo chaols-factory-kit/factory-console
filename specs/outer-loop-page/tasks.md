@@ -68,10 +68,12 @@
   - _Requirements: 10.1, 10.2_
   - _Boundary: 外迴圈頁_
 
-- [ ] 3. 任務清單與卡片
+- [x] 3. 任務清單與卡片
   - _Depends: 2_
   - 原稿的需求：2.3、2.6（`entry.png`）。
-- [ ] 3.1 外迴圈任務不走產線
+- [x] 3.1 外迴圈任務不走產線
+  - _偏離原計畫：design 只寫 `outer.waiting` 有 `decide`、`different` 兩種。派工的 `blocked`（改的工人停下來）也要廠主看，多一種值，卡片寫「工人停下來了」「等你看」。出處同第 1 項：#3283 退回留言 `#issuecomment-8191694781`_
+  - _偏離原計畫：清單上的檔案之外，`src/web/history/threads.ts`、`src/web/map/PipelineMap.tsx` 的完成筆數、`src/server/notify/derive.ts`、`src/shared/gate-notify.ts` 也要改，不然做完的外迴圈任務會算進完成清單、通知會寫成走產線_
   - `src/shared/model.ts`：`Box` 加「工廠外迴圈」、`Task.outer`。`src/shared/handling.ts` 算親自決定。
   - `src/server/routes/read.ts` 放 `outer` 與 `place`，`src/server/poll/light-read.ts` 不用暫存。
   - 用同一個 `listable` 判斷排掉：`src/server/routes/history.ts`、`src/server/update-log/update-log.ts`、`src/web/standing/cells.ts`、`src/web/mobile/MobileDone.tsx`、`src/web/relations/graph.ts`。
@@ -81,7 +83,8 @@
   - 可觀察完成狀態：測試看得到它不在產線圖、歷史、更新日誌、完成清單、關係圖與快照。狀態檔變了而任務沒變也會重算。正在重寫、另一個還沒決定時，卡片不消失。
   - _Requirements: 2.6, 11.2_
   - _Boundary: 任務清單與卡片_
-- [ ] 3.2 待決定的卡與轉開
+- [x] 3.2 待決定的卡與轉開
+  - _偏離原計畫：手機直接開 `#/m/answer`、`#/m/review`、`#/m/verify`、`#/m/wont-do` 的任務網址也轉到外迴圈頁，清單上只寫任務網址。不轉的話那幾頁會出現回答與退回按鈕（需求 2.7）_
   - `src/web/standing/WaitingList.tsx`、`src/web/mobile/MobileHome.tsx`：卡片的字照 `design.md` 第 6 節。
   - `src/web/map/taskHref.ts`、`src/web/task/TaskRoute.tsx`、`src/web/App.tsx`：指向這一筆任務的入口換成外迴圈頁，用 replace。
   - `src/web/taskDrawer/DrawerTask.tsx`：抽屜開到它只給「打開工廠外迴圈」，沒有回答與退回按鈕。
