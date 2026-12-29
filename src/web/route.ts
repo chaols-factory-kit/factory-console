@@ -17,6 +17,9 @@ export type Route =
   // 外迴圈紀錄。
   | { page: "factory-log" }
   | { page: "m-factory-log" }
+  // 工廠外迴圈。
+  | { page: "outer-loop" }
+  | { page: "m-outer-loop" }
   | { page: "learn"; lesson: string | null }
   | { page: "m-learn"; lesson: string | null }
   | { page: "m-home" }
@@ -79,6 +82,7 @@ function parseMobile(hash: string): Route | null {
   if (/^#\/m\/done\/?$/.test(hash)) return { page: "m-done" };
   if (/^#\/m\/more\/?$/.test(hash)) return { page: "m-more" };
   if (/^#\/m\/outer-loop-log\/?$/.test(hash)) return { page: "m-factory-log" };
+  if (/^#\/m\/outer-loop\/?$/.test(hash)) return { page: "m-outer-loop" };
   if (/^#\/m\/new-task\/?$/.test(hash)) return { page: "m-new-task" };
   if (/^#\/m\/dispatch\/?$/.test(hash)) return { page: "m-dispatch" };
   if (/^#\/m\/page-opens\/?$/.test(hash)) return { page: "m-page-opens" };
@@ -136,6 +140,7 @@ export function parseRoute(rawHash: string): Route {
   if (/^#\/done\/?$/.test(hash)) return { page: "done" };
   if (/^#\/usage\/?$/.test(hash)) return { page: "usage" };
   if (/^#\/outer-loop-log\/?$/.test(hash)) return { page: "factory-log" };
+  if (/^#\/outer-loop\/?$/.test(hash)) return { page: "outer-loop" };
   const learn = /^#\/learn(?:\/([^/]+))?\/?$/.exec(hash);
   if (learn) return { page: "learn", lesson: learnLesson(learn[1]) };
   // 帶位置的網址：#/task/<編號>/at/<key>/<位置>。認不得的 at 段跟認不得的站同一條路。

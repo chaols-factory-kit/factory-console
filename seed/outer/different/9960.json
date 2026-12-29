@@ -35,10 +35,10 @@
     "step": "compare",
     "branch": "outer/9960",
     "head": "a9960de000000000000000000000000000009960",
-    "files": [".factory/contract.json", "docs/factory-log.md", "docs/reports/2026-12-04-preview-startup-time-measured-while-several-workers-were-running-at-once-on-the-same-machine-after-a-rebuild.md"],
+    "files": [".factory/contract.json", "docs/reports/2026-12-04-preview-startup-time-measured-while-several-workers-were-running-at-once-on-the-same-machine-after-a-rebuild.md"],
     "extra": [
-      "docs/reports/2026-12-04-preview-startup-time-measured-while-several-workers-were-running-at-once-on-the-same-machine-after-a-rebuild.md",
-      "docs/factory-log.md（沒有記帳）"
-    ]
+      "docs/reports/2026-12-04-preview-startup-time-measured-while-several-workers-were-running-at-once-on-the-same-machine-after-a-rebuild.md"
+    ],
+    "no_ledger": true
   }
 }

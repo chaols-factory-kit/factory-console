@@ -1,0 +1,7 @@
+{
+  "waiting": { "at": "2026-12-04T11:40:00Z", "halt": "usage-limit", "halt_reason": "撞到用量上限，冷卻中" },
+  "rounds": [
+    { "at": "2026-12-04T11:40:00Z", "halt": "usage-limit" }
+  ],
+  "running": {}
+}

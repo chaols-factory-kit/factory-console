@@ -7,6 +7,8 @@ import { isDesignPath } from "../../shared/design-paths.ts";
 import type { DesignDirEntry, SpecVersion } from "../../shared/model.ts";
 import { pullFileAnchor } from "../../shared/pull-detail.ts";
 import type { QueueEntry, QueueEvent } from "../../shared/queue.ts";
+import { isUpgradeRequest } from "../../shared/scaffold-diff.ts";
+import { readSeedScaffold } from "./seed-scaffold.ts";
 import { readSeedIssue, readSeedIssues, readSeedPullDetail, readSeedPulls, type SeedIssue, type SeedPull } from "./seed-data.ts";
 import { seedPng } from "./seed-png.ts";
 import type { CiJob, CiRun, PullCommit, DefaultBranchFile, DesignDirResult, DesignFileResult, EvidenceBlob, EvidenceFile, IssueRef, PullInfo, RawRelations, ReadSource, SpecFile, TimelineEvent } from "./types.ts";
@@ -149,6 +151,9 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number; only
   const issue = (number: number) => (shown(number) ? readSeedIssue(seedDir, number) : undefined);
   const issues = (): SeedIssue[] =>
     only === undefined ? readSeedIssues(seedDir) : [...only].sort((a, b) => a - b).flatMap((n) => issue(n) ?? []);
+  // 算得上任務的：還沒出現的不算，升級與略過的請求不算（跟 github.ts 一樣）。
+  const isTask = (i: SeedIssue): boolean => i.hidden_until === undefined && !isUpgradeRequest(i.labels);
+  const tasks = (): SeedIssue[] => issues().filter(isTask);
   // 配得上看得到的任務的 PR。
   const pulls = (): SeedPull[] => {
     const all = readSeedPulls(seedDir);
@@ -234,14 +239,18 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number; only
       return copyOut(readJson<SpecVersion[]>(full));
     },
     async listTasks() {
-      return issues().filter((i) => i.hidden_until === undefined).map(toRef);
+      return tasks().map(toRef);
     },
     async listOpenTasks() {
-      return issues().filter((i) => i.hidden_until === undefined && i.state === "open").map(toRef);
+      return tasks().filter((i) => i.state === "open").map(toRef);
     },
     async getTask(number) {
       const found = issue(number);
-      return found && found.hidden_until === undefined ? { kind: "found", issue: toRef(found) } : { kind: "deleted" };
+      return found && isTask(found) ? { kind: "found", issue: toRef(found) } : { kind: "deleted" };
+    },
+    // 預覽的升級任務跟著情境檔走，這裡回沒帶 ?seed-scaffold= 的那一份。
+    async listUpgradeRequests() {
+      return readSeedScaffold(seedDir, "available")?.requests ?? [];
     },
     async listHiddenTasks() {
       return issues().filter((i) => i.hidden_until !== undefined).map(toRef);

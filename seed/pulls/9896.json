@@ -1,0 +1,18 @@
+{
+  "number": 9896,
+  "title": "範例：說明文字改一句",
+  "body": "對應任務 #9971",
+  "branch": "task/9971",
+  "state": "open",
+  "head_sha": "a9971de000000000000000000000000000009971",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "<!-- fac-station: fac-review -->\n## 程式檢查結果 — a9971de\n\n等級：一般（好撤銷，影響少數人）\n\n建議：通過。沒有要你看的\n\n檢查過：權限、資料遷移、金流、架構規則、不變量、測試、依賴、執行成本",
+      "at": "2026-12-04T09:30:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

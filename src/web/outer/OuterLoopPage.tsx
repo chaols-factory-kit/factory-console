@@ -1,0 +1,155 @@
+import { useState, type ReactNode } from "react";
+import type { OuterStation, OuterView } from "../../shared/outer-loop.ts";
+import { Breadcrumb } from "../nav/NavBar.tsx";
+import type { Crumb } from "../nav/navModel.ts";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
+import { formatClock, formatTime } from "../time.ts";
+import { OuterHistory } from "./OuterHistory.tsx";
+import styles from "./OuterLoopPage.module.css";
+import {
+  ApplyPanel,
+  BlockedPanel,
+  CausePanel,
+  ClosedPanel,
+  DonePanel,
+  FailedPanel,
+  FindPanel,
+  LevelPanel,
+  NothingPanel,
+  RunningPanel,
+  TaskPanel,
+  WaitingPanel,
+} from "./StationPanels.tsx";
+import { Stations } from "./Stations.tsx";
+import { useOuterLoop } from "./useOuterLoop.ts";
+
+// 「工廠外迴圈」。由上到下：路徑、標題、六站、那一站的內容、以前改過的。
+// 畫面照 docs/design/factory-outer-loop，規則見 specs/outer-loop-page/design.md 第 6 節。
+
+// 手機外殼沒有麵包屑，頁面自己畫。電腦版的在 navModel。
+const MOBILE_CRUMBS: Crumb[] = [
+  { label: "產線", href: "#/m/line" },
+  { label: "工廠外迴圈", href: null },
+];
+
+function titleOf(view: OuterView): string {
+  switch (view.phase) {
+    case "never":
+      return "還沒跑過";
+    case "waiting":
+      return "已經送出，等派工";
+    case "finding":
+      return "正在找問題、查原因、分層級";
+    case "deciding":
+      return view.count > 0 ? `還有 ${view.count} 個建議等你決定` : "都決定完了，工人正在改";
+    case "applying":
+    case "merging":
+      return "都決定完了，工人正在改";
+    case "different":
+      return "工人改的跟建議不一樣，等你看";
+    case "blocked":
+      return "工人停下來了，等你看";
+    case "done":
+      return "這次改好了";
+    case "nothing":
+      return "這次沒有要改的";
+    case "failed":
+      return `停在「${view.stopped_at ?? "—"}」`;
+    case "closed":
+      return "這一次收掉了";
+  }
+}
+
+// 過了多久。讀不出來是 null。
+function since(from: string | null, now: string): string | null {
+  const ms = Date.parse(now) - Date.parse(from ?? "");
+  if (Number.isNaN(ms)) return null;
+  const min = Math.max(0, Math.floor(ms / 60_000));
+  if (min < 60) return `${min} 分鐘`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} 小時 ${min % 60} 分鐘`;
+  return `${Math.floor(min / (24 * 60))} 天`;
+}
+
+// 六站下面那一行。只在停在現在這一站時寫。
+function noteOf(view: OuterView, now: string): string | null {
+  switch (view.phase) {
+    case "finding": {
+      const spent = since(view.started, now);
+      return view.started === null || spent === null ? null : `${formatClock(view.started)} 開始，已經 ${spent}`;
+    }
+    case "different":
+      return "只有這種情況才會再停下來。";
+    case "done":
+      return view.ended === null ? null : `${formatTime(view.ended).slice(5)} 關任務`;
+    case "nothing":
+      return "找完了，沒有建議，所以不開任務";
+    default:
+      return null;
+  }
+}
+
+const EARLY: readonly OuterStation[] = ["找問題", "查原因", "分層級", "開任務"];
+
+function Content({ view, repo, now, mobile }: { view: OuterView; repo: string; now: string; mobile: boolean }): ReactNode {
+  const [picked, setPicked] = useState<OuterStation | null>(null);
+  const selected = picked !== null && view.reached.includes(picked) ? picked : view.station;
+  // 停在現在這一站（done 是還沒點任何一站）。
+  const here = selected === view.station;
+  // 再點一次同一站、或點現在這一站，回到跟著現在走。
+  const pick = (name: OuterStation): void => setPicked(name === view.station || name === picked ? null : name);
+  const note = here ? noteOf(view, now) : null;
+
+  const panel = (): ReactNode => {
+    if (view.phase === "waiting") return <WaitingPanel view={view} repo={repo} waited={since(view.opened_at, now)} />;
+    if (view.phase === "finding") return <RunningPanel />;
+    if (here) {
+      if (view.phase === "done") return <DonePanel view={view} repo={repo} />;
+      if (view.phase === "nothing") return <NothingPanel view={view} />;
+      if (view.phase === "failed") return <FailedPanel view={view} />;
+      if (view.phase === "blocked") return <BlockedPanel view={view} />;
+      if (view.phase === "closed") return <ClosedPanel view={view} />;
+    }
+    switch (selected) {
+      case "找問題":
+        return <FindPanel view={view} />;
+      case "查原因":
+        return <CausePanel view={view} />;
+      case "分層級":
+        return <LevelPanel view={view} />;
+      case "開任務":
+        return <TaskPanel view={view} repo={repo} />;
+      case "進行":
+        return <ApplyPanel view={view} repo={repo} />;
+      // 決定那一站的卡片是 specs/outer-loop-page/tasks.md 第 5 項。
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <>
+      <Stations view={view} selected={selected} onPick={pick} />
+      {note === null ? null : <p className={styles.sub}>{note}</p>}
+      {panel()}
+      <OuterHistory mobile={mobile} hidden={view.phase !== "finding" && !here && selected !== null && EARLY.includes(selected)} />
+    </>
+  );
+}
+
+export function OuterLoopPage({ repo, now, mobile = false }: { repo: string; now: string; mobile?: boolean }): ReactNode {
+  const { view, failure } = useOuterLoop();
+  useReadyWhen("outer-loop", view !== null || failure !== null);
+  return (
+    <div className={styles.page}>
+      {mobile ? <Breadcrumb crumbs={MOBILE_CRUMBS} /> : null}
+      <h1 className={styles.title}>{view === null ? "工廠外迴圈" : titleOf(view)}</h1>
+      {failure === null ? null : <p role="alert">讀不到外迴圈：{failure}</p>}
+      {view !== null ? (
+        // 換了一次外迴圈，點過的那一站就不算了。
+        <Content key={view.issue ?? 0} view={view} repo={repo} now={now} mobile={mobile} />
+      ) : failure === null ? (
+        <p className={styles.sub}>讀取中</p>
+      ) : null}
+    </div>
+  );
+}

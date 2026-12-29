@@ -16,6 +16,7 @@ const SVG_EXEMPT = [
   "usage/timeline/WorkersStep.tsx",
   "usage/timeline/QuotaLine.tsx",
   "usage/timeline/MachineLine.tsx",
+  "usage/timeline/MachineHistory.tsx",
 ];
 
 // requirements 範圍清單列出的符號。「?」「!」「·」在字串裡太常當標點，掃不準，不列。

@@ -13,6 +13,8 @@ import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { needsReviewed } from "../decide/Reviewed.tsx";
 import { AccountUnknownNote } from "../task/AccountUnknownNote.tsx";
+import { AdviceLine } from "../task/AdviceLine.tsx";
+import { noteLines } from "../../shared/check-note.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { needsDiffRead } from "./gateRules.ts";
 import { MobileDiffReader } from "./MobileDiffReader.tsx";
@@ -22,9 +24,9 @@ import { MobileStepBack } from "./MobileStepBack.tsx";
 
 const sameSet = (a: string[], b: string[]): boolean => a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n");
 
-// 風險說明去掉標題行與「落在哪一格」那一行之後剩下的字。
+// 風險說明去掉站名註記、標題行與格那一行（舊「落在哪一格」、新「等級」）之後剩下的字。
 function riskRest(pull: PullRequest): string {
-  const lines = pull.risk_note ? pull.risk_note.body.split(/\r?\n/).slice(1) : [];
+  const lines = pull.risk_note ? noteLines(pull.risk_note.body) : [];
   const at = lines.findIndex((l) => l.trim() !== "");
   return at < 0 ? "" : lines.slice(at + 1).join("\n").trim();
 }
@@ -222,6 +224,7 @@ export function MobileReview({
   return (
     <div className="m-review">
       <MobileGateHead task={task} pull={pulls[0] ?? null} repo={repo} />
+      <AdviceLine task={task} />
       {pulls.length === 0 ? <p>沒有開著的 PR</p> : null}
       {unknownGate ? (
         <p data-part="review-parent-unknown" data-unknown={parentGate}>

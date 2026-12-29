@@ -1,0 +1,7 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "max-starts", "halt_reason": "連續起的工人到上限了" },
+  "rounds": [
+    { "at": "2026-12-04T11:59:00Z", "halt": "max-starts" }
+  ],
+  "running": {}
+}

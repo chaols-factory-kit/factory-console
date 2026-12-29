@@ -144,6 +144,9 @@ describe("頂端即時資料更新時間（App 接線）", () => {
     // 一分鐘內所有請求（重讀、通知計數、執行紀錄等）的總數上限，寫死。這一格不發請求，超過就紅。
     // 23 是量到的次數；其中這一格貢獻 0。/api/machines 跟著重讀一輪一次（specs/multi-machine），上限同 /api/poll。
     expect(after.filter((u) => u === "/api/machines").length).toBeLessThanOrEqual(7);
-    expect(after.length).toBeLessThanOrEqual(23);
+    // 派工暫停有自己的計時器，每 10 秒一次（specs/dispatch-paused），單獨算；其他請求的上限不變。
+    const halt = after.filter((u) => u === "/api/dispatch-halt").length;
+    expect(halt).toBeLessThanOrEqual(7);
+    expect(after.length - halt).toBeLessThanOrEqual(23);
   });
 });

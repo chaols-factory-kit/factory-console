@@ -8,6 +8,7 @@
 - [x] 1.1 組出外迴圈的畫面資料
   - _偏離原計畫：畫面資料多一格 `choice`（改的不一樣時廠主已經貼上的選擇），建議的 `decision` 併進任務上的決定標籤。design 第 6 節只寫「從標籤看得出來」，網頁拿不到標籤就看不出來_
   - _偏離原計畫：`finding` 時 `station` 是「找問題」、`reached` 是前三站，三站一起標進行中看 `phase`_
+  - _偏離原計畫：派工多了 `check` 與 `blocked` 兩步，也會比對內容。`check` 的 `phase` 是 `applying`（看 `stage` 分得出正在比對）；`blocked` 是新的 `phase`，不是 design 寫的停在失敗。畫面資料多帶 `if_not`、`check`、`different`、`picks`、`apply.asked`、`apply.no_ledger`。出處：#3283 退回留言 `#issuecomment-8191694781`_
   - `src/shared/outer-loop.ts`：型別、組 `OuterView` 的純函式、判「要不要決定」的純函式，含 `count`。
   - `src/server/outer/state.ts`：讀 `.factory/outer/`。讀檔走 `src/server/local/fs-cache.ts`，不然 `check:fs-reads` 會紅。瀏覽器不能指定路徑。
   - `src/server/routes/outer.ts` 的 `GET /api/outer-loop`，掛進 `src/server/app.ts`，目錄由 `src/server/main.ts` 給。
@@ -19,6 +20,7 @@
   - _Requirements: 1.5, 3.7, 3.11, 3.13, 3.14, 5.12_
   - _Boundary: 讀取與預覽資料_
 - [x] 1.2 預覽造得出每一種狀態
+  - _偏離原計畫：design 第 6 節的表之外多三種：`checking`、`blocked`、`mismatch`（內容不一樣，一個已經選了）。`different` 改成只有多出檔案與沒有記帳的樣子。出處：#3283 退回留言 `#issuecomment-8191694781`_
   - `seed/outer/<種類>/`，種類照 `design.md` 第 6 節的表。
   - `src/server/scoped-app.ts`、`src/server/source/seed-outer.ts`、`src/web/seedTasks.ts`：網址帶 `?seed-outer=<種類>` 才有外迴圈任務。
   - 資料要有極端的量：沒有問題、很多問題、很長的字。`done` 那一種有已合併的 PR。
@@ -27,10 +29,10 @@
   - _Requirements: 3.11, 3.13_
   - _Boundary: 讀取與預覽資料_
 
-- [ ] 2. 外迴圈頁
+- [x] 2. 外迴圈頁
   - _Depends: 1_
   - 原稿的需求：2.8、2.9、3.1、3.5、3.8、3.9、3.10、4.1 到 4.9、8.1、8.2、8.3、9.1、9.2、10.1、12.2、12.4。
-- [ ] 2.1 路由、標題與六站
+- [x] 2.1 路由、標題與六站
   - `#/outer-loop` 與 `#/m/outer-loop`：`src/web/route.ts`、`src/web/App.tsx`、`src/web/load/pageNeeds.ts`、`src/web/nav/navModel.ts`、`src/web/mobile/MobileShell.tsx`。
   - `src/web/outer/` 的 `OuterLoopPage.tsx`、`OuterLoopPage.module.css`、`useOuterLoop.ts`、`Stations.tsx`。
   - 進頁讀一次，之後每 10 秒一次，分頁藏起來就停。
@@ -41,7 +43,11 @@
   - 可觀察完成狀態：測試看得到每一種 `phase` 的標題與六站能不能點。頁面開 60 秒 `/api/outer-loop` 最多 7 次，分頁藏起來 0 次。
   - _Requirements: 1.7, 2.1, 2.8, 2.9, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.9, 3.10, 3.12, 11.1_
   - _Boundary: 外迴圈頁_
-- [ ] 2.2 各站內容與結束的畫面
+- [x] 2.2 各站內容與結束的畫面
+  - _偏離原計畫：升級後派工會比對內容，問題 4 作廢。下面寫的「…不會比對內容…」改成「跟你核准的一樣就自動合併。改了別的檔案，或內容不一樣，會停下來等你。」；「到哪了」照原稿寫「跟建議一樣，等合併」；五步第二步寫「比對：只動了核准的檔案，內容也一樣」，比對中第一步打勾。出處：#3281 退回留言 `#issuecomment-8191700190`_
+  - _偏離原計畫：多一種畫面「改的工人停下來了」（`blocked`）：停在進行，標題「工人停下來了，等你看」，下面照原字寫工人的原因。「開任務」那一表的「接下來」寫「等你看」。「都不改」的按鈕是第 5 項。出處同上_
+  - _偏離原計畫：「改了什麼」原稿寫「檔名 多一句：…」。資料分不出是多一句還是換一句，寫「檔名 改成：…」_
+  - _偏離原計畫：找問題上面那句拿掉「點開一列看來源。」，點開看來源是第 6 項，做到那一項才加回來_
   - `src/web/outer/StationPanels.tsx`：找問題、查原因、分層級、開任務、進行五站。決定那一站的卡片是第 5 項。
   - 表裡的「哪一站」用 `StationName`。
   - 分層級的「怎麼看」照層級寫固定一句（問題 8）。
@@ -54,7 +60,7 @@
   - 驗證站證據：情境「外迴圈頁：各種狀態」。電腦與 390 寬手機，含深色。找問題、查原因、分層級、開任務、進行，加上還在跑、沒有建議、改好了、停在失敗、還沒跑過。
   - _Requirements: 3.8, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 8.1, 8.2, 8.3, 8.6, 9.1, 9.2, 12.2, 12.4_
   - _Boundary: 外迴圈頁_
-- [ ] 2.3 以前改過的
+- [x] 2.3 以前改過的
   - `src/web/outer/OuterHistory.tsx`：用現有 `GET /api/factory-log` 的前 4 條。狀態固定寫「已生效」。升級那種寫「腳手架更新 N 項」。
   - 下面放「看全部外迴圈紀錄」。
   - 可觀察完成狀態：測試看得到決定、進行、還在跑、沒有建議、改的不一樣、改好了、還沒跑過這幾種畫面最下面都有它。最多 4 條，沒有任何一條時不壞，按了到「外迴圈紀錄」那一頁。
@@ -84,10 +90,13 @@
   - _Requirements: 2.3, 2.4, 2.5, 2.7_
   - _Boundary: 任務清單與卡片_
 
-- [ ] 4. 送出動作
+- [x] 4. 送出動作
   - _Depends: 1_
   - 驗證：沒有可操作的畫面
-- [ ] 4.1 啟動與決定的三條路由
+- [x] 4.1 啟動與決定的三條路由
+  - _偏離原計畫：design 第 6 節的決定標籤是 `fac-outer-approve-<k>`，派工現在只認帶建議版本的 `fac-outer-<approve｜decline｜return>-<k>-<版本>`（腳手架 #380，規格寫完之後才升級進來）。照派工貼。讀取端（`src/shared/outer-loop.ts`）跟著只認現在這一版的標籤，不然送出後看不出已經決定_
+  - _偏離原計畫：design 的拒絕表之外多擋幾種：不是決定的時候、沒有要選的、已經選過、這一個正在重寫。都是「不符就不送」_
+  - _偏離原計畫：design 的選擇路由只收整次的三個。現在 `blocked` 只收「都不改」而且不比 `head`；內容不一樣時收 `keep-<k>`、`drop-<k>`、`drop`，整次的「只留核准的」與「都留下」拒絕。出處：#3283 退回留言 `#issuecomment-8191694781`_
   - `src/server/routes/outer-actions.ts`：`start`、`:issue/decision`、`:issue/choice`。掛進 `src/server/app.ts` 的 POST 清單。
   - `src/server/events/writer.ts`：開任務、貼決定標籤、留言。
   - GitHub 事件與拒絕的情況照 `design.md` 第 6 節的兩張表。
@@ -96,7 +105,8 @@
   - 可觀察完成狀態：測試看得到每一種事件剛好一次。每一種拒絕都沒有送出任何事件。連按兩次啟動只開一筆。
   - _Requirements: 1.3, 1.5, 7.2, 7.11, 8.8_
   - _Boundary: 送出動作_
-- [ ] 4.2 原有動作不碰外迴圈任務，改寫 `SPEC.md`
+- [x] 4.2 原有動作不碰外迴圈任務，改寫 `SPEC.md`
+  - _偏離原計畫：「換狀態」連「開始」「退回上一個標籤」「送回分辨」一起擋，它們也是換狀態標籤。改類型與看過了不在清單上，沒動_
   - `src/server/routes/actions.ts`：回答、換狀態、重跑、關閉、改模式，碰到 `fac-outer` 任務一律拒絕。
   - `SPEC.md`「不做的事」那一條照需求 12.5 的原文改。只改這一條，不動不變量。
   - 可觀察完成狀態：測試看得到五種原有動作各自拒絕而且沒有送事件。`SPEC.md` 那一條跟需求 12.5 一樣。

@@ -1,0 +1,8 @@
+{
+  "waiting": { "at": "2026-12-04T11:59:00Z", "halt": "github-app", "halt_reason": "設了 GitHub App 卻換不到權杖" },
+  "rounds": [
+    { "at": "2026-12-04T11:50:00Z", "halt": "github-app" },
+    { "at": "2026-12-04T11:59:00Z", "halt": "github-app" }
+  ],
+  "running": {}
+}

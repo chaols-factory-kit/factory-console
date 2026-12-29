@@ -1,6 +1,6 @@
 import type { ImpersonatedNote, PullNote, PullRequest, PullRound } from "../../shared/model.ts";
 import type { PullInfo } from "../source/types.ts";
-import { contentFirstLine, EVIDENCE_TITLE, RISK_TITLE } from "./comments.ts";
+import { contentFirstLine, EVIDENCE_TITLE, isNoteTitle, RISK_NOTE_HEAD } from "./comments.ts";
 import type { QueueInput } from "./queue.ts";
 
 const CLOSING_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)(?!\d)/gi;
@@ -42,7 +42,7 @@ function impersonatedOf(pull: PullInfo, account: string | null): ImpersonatedNot
   for (const c of pull.comments) {
     if (account !== null && c.actor === account) continue;
     const first = contentFirstLine(c.body);
-    const kind = first.startsWith(EVIDENCE_TITLE) ? "證據" : first.startsWith(RISK_TITLE) ? "風險說明" : null;
+    const kind = first.startsWith(EVIDENCE_TITLE) ? "證據" : isNoteTitle(first) ? "風險說明" : null;
     if (kind) out.push({ kind, actor: c.actor, at: c.at, body: c.body });
   }
   return out;
@@ -93,7 +93,7 @@ export function roundsOfNotes(riskNotes: PullNote[], evidenceNotes: PullNote[], 
 export function toPullRequest(pull: PullInfo, account: string | null, queue?: QueueInput["state"]): PullRequest {
   const inQueue = queueOf(pull, queue);
   const evidenceNotes = notesOf(pull, "## 證據", account);
-  const riskNotes = notesOf(pull, "## 風險說明", account);
+  const riskNotes = notesOf(pull, RISK_NOTE_HEAD, account);
   // 有對得上 head 的就用它，不然給最新的一則，讓畫面標舊的。
   const valid = evidenceNotes.filter((n) => matchesHead(n, pull.head_sha));
   const evidence = valid.at(-1) ?? evidenceNotes.at(-1) ?? null;

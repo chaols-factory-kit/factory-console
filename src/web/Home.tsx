@@ -2,6 +2,9 @@ import { Stack } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { Console, Quota, Task } from "../shared/model.ts";
 import { CredentialBanner } from "./credential/CredentialBanner.tsx";
+import { useDispatchHaltView } from "./halt/DispatchHaltContext.ts";
+import { HaltBanner } from "./halt/HaltBanner.tsx";
+import { mergesQuota } from "./halt/text.ts";
 import type { VersionState } from "./version/useVersion.ts";
 import { QuotaBanner } from "./quota/QuotaBanner.tsx";
 import type { LoadGap } from "./load/gaps.ts";
@@ -53,11 +56,14 @@ export function Home({
   relations?: RelationsState;
 }): ReactNode {
   const { shown, toggle, close, initialScroll, onScroll } = useStationDrawer();
+  const halt = useDispatchHaltView().data?.halt ?? null;
 
   return (
     <Stack gap="md" className="home-page">
+      {/* 派工暫停放最上面。原因是 GitHub 額度時，額度橫幅併進這一條，不另外畫。 */}
+      <HaltBanner quota={quota} readAt={pollAt} />
       <CredentialBanner info={info} version={version} relations={relations} />
-      <QuotaBanner quota={quota} readAt={pollAt} />
+      <QuotaBanner quota={mergesQuota(halt, quota) ? null : quota} readAt={pollAt} />
       <QueuePendingBanner show={queuePending} />
       <LoadGapBanner gaps={gaps} />
       {/* 重讀失敗只渲染一次，一律中級：在其他橫幅之後、狀態列之前。 */}

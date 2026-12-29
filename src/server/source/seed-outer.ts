@@ -22,6 +22,9 @@ export const SEED_OUTER_KINDS = [
   "failed",
   "closed",
   "unreadable",
+  "checking",
+  "blocked",
+  "mismatch",
 ] as const;
 export type SeedOuterKind = (typeof SEED_OUTER_KINDS)[number];
 

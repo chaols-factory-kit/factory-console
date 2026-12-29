@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：關卡會變鬆",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=loosen。差異頁是 /?seed-scaffold=loosen#/scaffold-diff（手機 /?seed-scaffold=loosen#/m/scaffold-diff）。有新版，只有關卡那一項沒過",
+  "from": "specs/scaffold-diff/"
+}

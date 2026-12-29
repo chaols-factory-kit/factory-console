@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>任務頁右欄與完整歷史</title>
+<style>
+:root{--bg:#fff;--side:#f8f9fa;--fg:#1f2328;--dim:#6b7280;--line:#dee2e6;--hover:#f1f3f5;--link:#0969da;--sel:#e5dbff;--ok:#2f9e44;--shadow:0 6px 20px #0002}
+[data-theme=dark]{--bg:#1a1b1e;--side:#212226;--fg:#e4e6ea;--dim:#9aa0a8;--line:#3a3c42;--hover:#2a2c31;--link:#74b0ff;--sel:#3b2f63;--ok:#51cf66;--shadow:0 6px 20px #0008}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"Noto Sans CJK TC","Noto Sans TC",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+.bar{background:#25262b;color:#eee;padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}.bar span{color:#aaa;margin-right:4px}.bar button{padding:2px 10px;border:1px solid #555;border-radius:6px;margin-right:4px}.bar button[aria-pressed=true]{background:#eee;color:#111}
+.app{max-width:1440px;margin:auto;padding:16px}h1{font-size:18px;font-weight:400;margin:0 0 14px}h1 small{color:var(--dim);font-size:13px;margin-right:8px}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;gap:16px;align-items:start}
+.left,.right,.mid{border:1px solid var(--line);border-radius:6px;min-width:0}.left,.right{background:var(--side)}.left{padding:8px}.right{padding:12px 14px}.mid{padding:16px 20px}
+.step{display:flex;gap:10px;padding:9px 10px;border-radius:6px;width:100%;text-align:left}.step i{width:18px;height:18px;border-radius:50%;background:var(--ok);color:var(--bg);font:11px/18px sans-serif;text-align:center;margin-top:3px}.step.sel{background:var(--sel);font-weight:600}
+.ph{color:var(--dim);border:1px dashed var(--line);border-radius:6px;padding:70px 20px;text-align:center}
+.facts{display:grid;gap:9px;margin:0}.fact{position:relative;display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;align-items:center;font-size:14px}.fact dt{color:var(--dim);font-size:13px;white-space:nowrap}.fact dd{margin:0;display:flex;gap:8px;align-items:center}
+.tag{display:inline-block;border:1px solid var(--line);background:var(--hover);border-radius:99px;padding:0 9px;font-size:13px;line-height:22px;white-space:nowrap}
+.tag.s1{border-color:#868e96;background:none}.tag.s2{background:#ffd43b;color:#111;border-color:#ffd43b}.tag.s3{background:#f76707;color:#111;border-color:#f76707}.tag.s4{background:#c2182b;color:#fff;border-color:#c2182b}
+.trig{display:inline-flex;align-items:center;gap:5px;border-radius:99px}.car{width:7px;height:7px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-2px,-1px);flex:none}
+.mono{font:13px ui-monospace,Menlo,Consolas,monospace}
+.pop{position:absolute;z-index:9;top:calc(100% + 6px);left:0;right:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+.lead{margin:0;padding:10px 12px;color:var(--dim);font-size:13px;line-height:1.55;border-bottom:1px solid var(--line)}
+.opts{display:grid;grid-template-columns:max-content minmax(0,1fr)}.opt{display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:12px;padding:10px 12px;align-items:start}.opt+.opt{border-top:1px solid var(--line)}
+.opt p{margin:0;font-size:13px;line-height:1.5;padding-top:2px}.opt small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.opt.now{background:var(--hover);box-shadow:inset 3px 0 var(--link)}
+.sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.sec h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--dim)}
+.dec,.rec{display:grid;width:calc(100% + 12px);margin:0 -6px;padding:6px;border-radius:6px;color:inherit;text-align:left;font-size:14px;line-height:1.5}.dec:hover,.rec:hover{background:var(--hover);text-decoration:none}
+.dec{grid-template-columns:5.2em 1fr auto;gap:0 8px;align-items:baseline}.dec time,.rec time{color:var(--dim);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}.dec em{grid-column:2/-1;font-style:normal;color:var(--dim);font-size:13px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rec{grid-template-columns:5.8em minmax(0,1fr);gap:8px;align-items:baseline;padding:4px 6px}.rec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.all{display:inline-block;margin-top:8px;font-size:14px}
+.hh{display:flex;align-items:baseline;gap:10px;margin:8px 0 12px}.hh h2{margin:0;font-size:20px;font-weight:400}.hh span,.day,.src{color:var(--dim);font-size:13px}
+.tools{display:flex;flex-wrap:wrap;gap:8px 6px;align-items:center;margin-bottom:6px}.f{border:1px solid var(--line);border-radius:99px;padding:1px 11px;font-size:13px}.f[aria-pressed=true]{background:var(--fg);color:var(--bg)}.tools label{margin-left:auto;font-size:13px;color:var(--dim);display:flex;gap:6px;align-items:center}
+.day{margin:14px 0 4px}.row{border-top:1px solid var(--line)}.rh{display:grid;grid-template-columns:3.2em 3.4em minmax(0,1fr) auto 12px;gap:10px;padding:8px 6px;align-items:baseline}.row.can .rh{cursor:pointer}.row.can .rh:hover{background:var(--hover)}
+.rh time{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}.tx{overflow-wrap:anywhere}.lk{font-size:13px;white-space:nowrap}.rh .car{align-self:center}.row.open .car{transform:rotate(225deg)}.row:not(.can) .car{visibility:hidden}.row.extra{color:var(--dim)}
+.body{margin:0 6px 12px calc(6.6em + 26px);padding:10px 14px;background:var(--side);border-radius:6px;font-size:14px;white-space:pre-line}.nat{background:none;padding:0}
+.phone{width:390px;margin:auto;border:1px solid var(--line);border-radius:22px;padding:18px 14px}.phone .rh{grid-template-columns:auto auto 1fr 12px;min-height:44px}.phone .tx{grid-row:2;grid-column:1/4}.phone .lk{grid-row:1;grid-column:3;justify-self:end}.phone .rh .car{grid-row:1/3;grid-column:4}.phone .body{margin-left:6px}.phone .dec,.phone .rec,.phone .all,.phone .f{min-height:44px;align-items:center}.phone .all,.phone .back{display:flex;align-items:center;min-height:44px}.phone .fact{min-height:36px}.phone summary{min-height:44px;line-height:44px;cursor:pointer}.phone .trig{min-height:44px}.phone .tools label{min-height:44px;margin-left:0}
+</style></head><body><div class="bar" id="bar"></div><div class="app" id="app"></div>
+<script>
+const HELP={
+sev:["出事有多難收拾。等級越高，合併前越該仔細看。",[["一般","可以直接合併","好撤銷，小範圍","s1"],["留意","建議看風險說明與證據","好撤銷，大範圍","s2"],["重要","建議看過、願意認帳再合併","難撤銷，小範圍","s3"],["重大","一定停下來等你讀 diff","難撤銷，大範圍","s4"]]],
+kind:["這筆是哪一種事。分辨站判斷，拿不準就算新功能。",[["錯誤修正","本來該這樣，現在不是。修回來"],["新功能","多做一件現在做不到的事"],["文字","只改畫面上的字、樣式或排版"],["雜務","升級套件、整理程式、維護工廠"]]],
+who:["現在輪到誰動手。",[["親自決定","停下來等你。你決定了才會往下走"],["待開工","你先放著的。按「開始」才會跑"],["自動","工人與派工會往下做，你不用動"]]],
+pr:["改動有沒有進預設分支。點編號會開到 GitHub。",[["開著","改動寫好了，還沒合併"],["已合併","改動已經進預設分支"],["已關掉","沒有合併就關了，改動沒有進去"]]],
+ci:["PR 上的自動檢查。沒過就不能合併。",[["通過","檢查都過了"],["失敗","有檢查沒過，合併不了"],["跑著","還沒跑完，等它"],["沒有","這個 PR 沒有檢查"]]]};
+const G="https://github.com/chaols-factory-kit/factory-console/";
+// 列：[日期,時間,來源,一句白話,連結字,連結,展開內容,是不是平常不列的]
+const T={3280:{title:"outer-loop-page 子任務 1：讀取與預覽資料",sev:"留意",kind:null,pr:3293,sha:"f1b1403",steps:["內文","實作","審查","驗證","上線"],back:"上線",
+dec:[["審查","代你決定","12-29 22:58","看過風險說明，可以往下走"],["驗證","代你合併","12-29 23:08","先合併這一層資料：可以"]],
+h:[["12-29（二）","22:21","狀態","排進實作站","任務",G+"issues/3280"],
+["","22:35","執行","實作站第 1 輪，成功","看這一輪","#"],
+["","22:52","PR","推上 80d91c6：外迴圈頁：讀取與預覽資料","commit",G+"commit/80d91c6"],
+["","22:53","CI","略過 1 次、取消 1 次","CI",G+"pull/3293/checks","",1],
+["","22:53","狀態","進到審查站","任務",G+"issues/3280"],
+["","22:53","PR","推上 f1b1403：合併 main 進來","commit",G+"commit/f1b1403"],
+["","22:53","CI","略過 1 次","CI",G+"pull/3293/checks","",1],
+["","22:53","CI","檢查通過","CI",G+"pull/3293/checks","factory-checks：成功"],
+["","22:55","執行","審查站第 2 輪，成功","看這一輪","#"],
+["","22:57","PR","風險說明寫好了（f1b1403）","PR",G+"pull/3293"],
+["","22:57","狀態","派工：審查站寫好風險說明了，等你看","留言",G+"issues/3280","可以往下走：在這一筆任務貼 fac-gate-reviewed。派工會派驗證站，並撕掉它。\n要改：把 fac-review-flagged 換成 fac-ready，並在 PR 上寫要改什麼。"],
+["","22:58","決定","審查：代你決定，看過風險說明，可以往下走","留言",G+"issues/3280","1. 派工還沒處理，資料就寫成已決定：接受。你按下去的就是你的決定，標籤已經在 GitHub 上。\n\n2. 「停在哪一站」只填「找問題」：接受。三站都列在「走到哪幾站」。\n\n這裡放行的是 f1b1403 的風險說明，不是合併。"],
+["","22:59","執行","驗證站第 3 輪，成功","看這一輪","#"],
+["","23:06","PR","證據貼上了（f1b1403）","PR",G+"pull/3293"],
+["","23:08","決定","驗證：代你合併","留言",G+"issues/3280","先合併這一層資料：可以。這一筆本來就只做資料與預覽樣本，專用的頁與卡是 #3281、#3282。\n\n檢查通過，兩次比對一致，沒有衝突。"],
+["","23:08","PR","排進合併佇列","PR",G+"pull/3293"],
+["","23:15","PR","合併進預設分支","PR",G+"pull/3293"],
+["","23:15","執行","上線站第 4 輪，成功","看這一輪","#"],
+["","23:16","狀態","任務關掉","任務",G+"issues/3280"]]},
+3076:{title:"拆單攤開全文、先後順序分批顯示、點得到對應需求",sev:"留意",kind:"新功能",steps:["內文","分辨","規格","子任務","上線"],back:"規格",
+dec:[["需求","代你核准","12-28 15:54",""],["設計","代你核准","12-28 16:05",""],["拆單","代你核准","12-28 16:10",""]],
+h:[["12-28（一）","14:38","狀態","先放著，等你喊開始","任務",G+"issues/3076"],["","15:21","狀態","進到分辨站","任務",G+"issues/3076"],["","15:29","執行","分辨站第 1 輪，成功","看這一輪","#"],
+["","15:30","狀態","分辨站停下來問你：設計稿看不到","留言",G+"issues/3076","這一筆要改任務頁的拆單：攤開全文、分批顯示子任務的先後、點得到對應的需求。必須遵循的設計稿在這個工人看得到的地方找不到。"],
+["","15:30","狀態","派工：過程中被擋了 3 次","留言",G+"issues/3076","","1"],
+["","15:39","狀態","回答問題 1：選 A，設計稿已經合併","留言",G+"issues/3076","設計稿 PR #3074 已經合併，docs/design/task-split-order/ 在預設分支上了。照原稿往下走。"],
+["","15:40","執行","分辨站第 2 輪，成功","看這一輪","#"],["","15:40","狀態","進到規格站：複雜，要先寫規格","留言",G+"issues/3076","等級：好撤銷 × 大範圍\n路線：複雜，因為改好幾個地方，版面也要廠主先看"],["","15:49","執行","規格站第 3 輪，成功","看這一輪","#"],
+["","15:54","決定","規格：代你核准需求","留言",G+"issues/3076","授權是你說的：不在位子上 定期幫我跑待決定\n\n對過的：任務的 13 條驗收都有對應的條文，照原稿的分批圖，拆單與子任務兩邊都放。"],["","15:56","執行","規格站第 4 輪，成功","看這一輪","#"],
+["","16:05","決定","規格：代你核准設計","留言",G+"issues/3076","授權是你說的：不在位子上 定期幫我跑待決定\n\n對過的：只改前端與預覽資料，不加路由、不多發請求。"],["","16:06","執行","規格站第 5 輪，成功","看這一輪","#"],
+["","16:10","決定","規格：代你核准拆單","留言",G+"issues/3076","授權是你說的：不在位子上 定期幫我跑待決定\n\n五筆：1 最先；2、3 可以同時做；4 等 2、3；5 等 3。"],["","16:11","執行","規格站第 6 輪，成功","看這一輪","#"],
+["","16:12","PR","連到 PR #3107","PR",G+"pull/3107"],["12-29（二）","12:00","執行","規格站第 7 輪，成功","看這一輪","#"],["","12:01","PR","連到 PR #3211","PR",G+"pull/3211"],["","12:01","狀態","五筆子任務都關了，這一筆收尾","留言",G+"issues/3076","收尾的 PR 是 #3211，裡面是更新日誌那一則與規格改成完成。"],["","12:01","狀態","任務關掉","任務",G+"issues/3076"]]}};
+let d="";for(const t of Object.values(T)){d="";t.h.forEach(r=>{d=r[0]||d;r[0]=d})}
+const q=new URLSearchParams(location.search),S={task:q.get("task")||"3280",view:q.get("view")||"task",dev:q.get("dev")||"pc",theme:q.get("theme")||"light",pop:q.get("pop"),f:"全部",all:false,open:new Set((q.get("open")||"").split(",").filter(Boolean).map(Number))};
+const e=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;"),SEV={一般:"s1",留意:"s2",重要:"s3",重大:"s4"};
+const ext=h=>h==="#"?'href="#" data-stop':`href="${h}" target="_blank" rel="noopener" data-stop`;
+function tagRow(k,label,val,pre=""){if(S.dev==="m")return `<div class="fact"><dt>${label}</dt><dd>${pre}<span class="tag ${SEV[val]||""}">${val}</span></dd></div>`;const [lead,vs]=HELP[k];return `<div class="fact"><dt>${label}</dt><dd>${pre}<button class="trig" data-pop="${k}" aria-expanded="${S.pop===k}"><span class="tag ${SEV[val]||""}">${val}</span><i class="car"></i></button></dd>${S.pop===k?`<div class="pop"><p class="lead">${lead}</p><div class="opts">${vs.map(v=>`<div class="opt ${v[0]===val?"now":""}"><span><span class="tag ${v[3]||""}">${v[0]}</span></span><p>${v[1]}${v[2]?`<small>${v[2]}</small>`:""}</p></div>`).join("")}</div></div>`:""}</div>`}
+function rail(t){const hs=t.h.filter(r=>!r[7]);return `<dl class="facts">${tagRow("sev","等級",t.sev)}${tagRow("kind","類型",t.kind||"還沒分類")}${tagRow("who","誰處理","自動")}${t.pr?tagRow("pr","PR","已合併",`<a ${ext(G+"pull/"+t.pr)}>#${t.pr}</a>`)+tagRow("ci","CI","通過")+`<div class="fact"><dt>commit</dt><dd><a class="mono" ${ext(G+"commit/"+t.sha)}>${t.sha}</a></dd></div>`:`<div class="fact"><dt>PR</dt><dd style="color:var(--dim)">還沒有</dd></div>`}</dl>
+<div class="sec">${S.dev==="m"?`<details><summary>決定（${t.dec.length}）</summary>`:"<h3>決定</h3>"}${t.dec.map(x=>`<a class="dec" href="#" data-stop><span>${x[0]}</span><span>${x[1]}</span><time>${x[2]}</time>${x[3]?`<em>${x[3]}</em>`:""}</a>`).join("")}${S.dev==="m"?"</details>":""}</div>
+${S.view==="hist"?"":`<div class="sec"><h3>最近的歷史</h3>${hs.slice(-5).reverse().map(r=>`<button class="rec" data-go="${t.h.indexOf(r)}" title="${e(r[3])}"><time>${r[0].slice(0,5)} ${r[1]}</time><span>${e(r[3])}</span></button>`).join("")}<a class="all" href="#" data-hist>看完整歷史（${hs.length}）</a></div>`}`}
+function hist(t){const F=["全部","狀態","執行","PR","CI","決定"],hs=t.h.map((r,i)=>[r,i]).filter(([r])=>(S.all||!r[7])&&(S.f==="全部"||r[2]===S.f));let day="";
+return `<a class="back" href="#" data-back>‹ 回到${t.back}</a><div class="hh"><h2>完整歷史</h2><span>${t.h.filter(r=>!r[7]).length} 件事，舊的在上面</span></div><div class="tools">${F.map(f=>`<button class="f" aria-pressed="${S.f===f}" data-f="${f}">${f}</button>`).join("")}<label><input type="checkbox" data-all ${S.all?"checked":""}>連省略的也列出來（${t.h.filter(r=>r[7]).length}）</label></div>${hs.map(([r,i])=>{const h=r[0]!==day?`<div class="day">${day=r[0]}</div>`:"";const o=S.open.has(i)&&r[6];return h+`<div class="row ${r[6]?"can":""} ${o?"open":""} ${r[7]?"extra":""}"><div class="rh" ${r[6]?`role="button" tabindex="0" aria-expanded="${!!o}" data-row="${i}"`:""}><time>${r[1]}</time><span class="src">${r[2]}</span><span class="tx">${e(r[3])}</span>${S.dev==="m"&&r[5]==="#"?"":`<a class="lk" ${ext(r[5])}>${r[4]}</a>`}<i class="car"></i></div>${o?`<div class="body">${e(r[6])}</div>`:""}</div>`}).join("")||'<p class="day">這個來源沒有紀錄</p>'}`}
+function draw(){document.documentElement.dataset.theme=S.theme;const t=T[S.task],H=S.view==="hist";
+const g=(n,k,os)=>`<div><span>${n}</span>${os.map(([v,l])=>`<button aria-pressed="${S[k]===v}" data-set="${k}:${v}">${l}</button>`).join("")}</div>`;
+bar.innerHTML=g("任務","task",[["3280","做完的子任務"],["3076","走規格的任務"]])+g("畫面","view",[["task","任務頁"],["hist","完整歷史"]])+g("裝置","dev",[["pc","電腦"],["m","手機"]])+g("明暗","theme",[["light","淺"],["dark","深"]]);
+const head=`<h1><small>#${S.task}</small>${t.title}</h1>`;
+app.innerHTML=S.dev==="m"?`<div class="phone">${head}${H?hist(t):rail(t)}</div>`:`${head}<div class="cols"><nav class="left">${t.steps.map(s=>`<button class="step ${!H&&s===t.back?"sel":""}" data-back><i>✓</i>${s}</button>`).join("")}</nav><main class="mid">${H?hist(t):'<div class="ph">中欄不變（佔位）</div>'}</main><aside class="right">${rail(t)}</aside></div>`}
+document.addEventListener("click",v=>{const x=v.target.closest("a,button,[data-row],input");if(!x){if(!v.target.closest(".pop")&&S.pop){S.pop=null;draw()}return}const D=x.dataset;
+if(x.getAttribute("href")==="#")v.preventDefault();if("stop"in D)return;
+if(D.set){const[k,w]=D.set.split(":");S[k]=w;S.pop=null;S.open.clear();S.f="全部"}else if(D.pop)S.pop=S.pop===D.pop?null:D.pop;else if(D.go!==undefined){S.view="hist";S.open=new Set([+D.go])}else if("hist"in D){S.view="hist";S.open.clear()}else if("back"in D)S.view="task";else if(D.f)S.f=D.f;else if("all"in D)S.all=x.checked;else if(D.row!==undefined){const i=+D.row;S.open.has(i)?S.open.delete(i):S.open.add(i)}draw()});
+document.addEventListener("keydown",v=>{if(v.key==="Escape"&&S.pop){S.pop=null;draw()}if((v.key==="Enter"||v.key===" ")&&v.target.dataset?.row){v.preventDefault();v.target.click()}});
+draw();
+</script></body></html>
