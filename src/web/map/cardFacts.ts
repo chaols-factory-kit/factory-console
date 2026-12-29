@@ -53,6 +53,8 @@ export interface CardFacts {
   // 待決定而且在異常框：不寫等多久。
   anomaly: boolean;
   auto: boolean;
+  // 重新派工已送出（任務上的標籤）：卡畫成灰卡。
+  rerunQueued: boolean;
   title: { shown: string; full: string; of: SubtaskOf | null };
   merging: boolean;
   checking: boolean;
@@ -140,6 +142,7 @@ export function cardFacts(
     age: waiting && !anomaly ? { since: place.since } : null,
     anomaly,
     auto,
+    rerunQueued: task.rerun_queued === true,
     title: { shown: sub.shown, full: sub.full, of: sub.of },
     merging: isMerging(task),
     checking,

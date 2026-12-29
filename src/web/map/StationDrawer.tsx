@@ -78,7 +78,7 @@ function HeadState({ facts, now }: { facts: CardFacts; now: string }): ReactNode
 
 // 視窗裡的一張卡。內容與產線圖的卡出自同一份 cardFacts，不少於它。
 // a.sc-main 用 ::after 鋪滿整張卡；別的任務的連結疊在上面。卡上只有連結，沒有按鈕。
-// sent 是灰卡，跟產線圖的同一套規則：沒有連結。
+// sent 是灰卡，跟產線圖的同一套規則：沒有連結。帶 rerun_queued 的也是灰卡。
 export function StationCard({
   task,
   now,
@@ -98,7 +98,7 @@ export function StationCard({
   const context = useSubtaskContext();
   const facts = cardFacts(task, { view, relations: relations ?? context.relations, auto, sub, titles: context.index });
   const { number, title } = facts;
-  if (sent) return <SentStationCard facts={facts} />;
+  if (sent || facts.rerunQueued) return <SentStationCard facts={facts} />;
   const rows = NOTE_ORDER.flatMap((kind) => {
     const value = NOTES[kind](facts);
     if (value === null) return [];

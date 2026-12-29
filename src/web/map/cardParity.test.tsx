@@ -146,6 +146,7 @@ const VARIANTS: [string, Scenario][] = [
   ["來源不明", { task: task(1, { status_labels: ["fac-needs-decision"], at: { box: "待裁決", state: "waiting", stopped_from: "來源不明" } }) }],
   ["已送出", { task: task(1, busy), auto: true, sent: true }],
   ["已送出的子任務", { ...SCENARIOS.parent, sent: true }],
+  ["重新派工已送出", { task: task(1, { ...busy, rerun_queued: true }), auto: true }],
 ];
 
 // 兩張卡都畫出來。view 照產線圖的分類算，兩張拿同一個。
