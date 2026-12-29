@@ -1,0 +1,21 @@
+/* 有輔機時的進行中卡（specs/multi-machine 子任務 2）。沒有輔機時不掛這裡的任何 class。 */
+
+/* 文字欄可以縮，不蓋到右上角圖示。 */
+.text {
+  min-width: 0;
+}
+
+/* 每一台一段：段內不斷行，段與段之間換行。 */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.part {
+  white-space: nowrap;
+}
+
+/* 連不上：卡片的紅，深淺色由 .status-card 的變數決定。 */
+.lost {
+  color: var(--card-red);
+}

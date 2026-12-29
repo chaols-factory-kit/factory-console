@@ -50,9 +50,9 @@
   - _Requirements: 9.4, 9.5_
   - _Boundary: 機器資料_
 
-- [ ] 2. 進行中卡片
+- [x] 2. 進行中卡片
   - _Depends: 1_
-- [ ] 2.1 電腦版大卡
+- [x] 2.1 電腦版大卡
   - `src/web/standing/cells.ts` 的 `computeCards` 多收 `MachinesResponse | null`。`StatusRow.tsx` 從 context 拿了傳進去
   - 有輔機時照 `design.md` Boundary 2 的表算筆數、清單、比平常久、上限與每一台那一段
   - `StatusCard.tsx` 與新增的 `StatusCard.module.css`：每一段不斷行，段與段之間可以換行；文字欄可以縮，不蓋到右上角圖示；連不上的那一段是紅字
@@ -65,12 +65,13 @@
   - 驗證站證據：「機器：輔機位子 0」的卡片，看得出是不派工、不是壞掉
   - 驗證站證據：不帶 `seed-machines` 的首頁，卡片跟現在一樣
   - 驗證站證據：「進行中」的說明鈕打開，看得到上限那一句
-- [ ] 2.2 手機小卡與產線圖任務卡
+- [x] 2.2 手機小卡與產線圖任務卡
   - `src/web/mobile/MobileStatusCards.tsx`：小卡照現在只寫筆數，用同一個 `computeCards`。連不上的一台一行紅字「<label>連不上」
   - `src/web/map/MapCard.tsx`：任務在連不上那一台時，照「合併中」那一行的做法多一行紅字「輔機連不上」，兩台以上輔機寫 `label`。卡留在原來的框、還是進行中的圖示
   - 可觀察完成狀態：元件測試裡 `lost` 的小卡寫 4 與一行紅字；`three-lost` 的紅字點名「輔機 B」；`lost` 時輔機那幾筆的任務卡有紅字，主機的沒有；沒有輔機時小卡與任務卡跟現在一樣
   - _Requirements: 1.1, 2.6, 8.2, 8.3, 8.6_
   - _Boundary: 進行中卡片_
+  - _偏離原計畫：`design.md` 的檔案清單沒列抽屜的卡 → 現有的 `cardParity.test.tsx` 要求抽屜的卡講的事不少於產線圖的卡，所以紅字做進 `cardFacts.ts`，`StationDrawer.tsx` 的卡也寫同一行_
   - 驗證站證據：390 寬手機首頁，「機器：輔機連不上」與「機器：三台、輔機 B 連不上」，頁面不會左右捲
   - 驗證站證據：「機器：輔機連不上」的產線圖，輔機那幾筆的卡還在、帶紅字
 
@@ -107,9 +108,9 @@
   - _Boundary: 頭像選單與頭像的點_
   - 驗證站證據：「展示版」情境打開頭像選單，CPU、記憶體寫「不提供」
 
-- [ ] 4. 每一台的工人數
+- [x] 4. 每一台的工人數
   - _Depends: 1_
-- [ ] 4.1 讀寫輔機的位子數
+- [x] 4.1 讀寫輔機的位子數
   - `src/shared/model.ts` 的 `GateSettings` 多 `helpers`。`src/server/settings/gates.ts` 從 `factory.json` 算它
   - `src/server/routes/actions.ts` 的 `/api/settings` 收 `machine: { index, slots }` 與 `sha`
   - `src/server/events/factoryJson.ts`、`writer.ts`：照 `design.md` Boundary 4 的「寫入的界線」驗值，在原文上做文字替換。路徑與分支照舊寫死
@@ -117,7 +118,7 @@
   - 可觀察完成狀態：測試裡只動指定那一台的 `slots`，`name`、`ssh` 與排版原文不變；`slots` 不是 1 到 32 的整數、`index` 沒有那一台、`sha` 對不上都不寫；回應裡沒有機器名稱；沒有輔機或 `dispatch.machines` 寫錯時 `helpers` 是 `[]`
   - _Requirements: 6.2, 6.3, 9.2, 9.3_
   - _Boundary: 每一台的工人數_
-- [ ] 4.2 設定頁一台一格
+- [x] 4.2 設定頁一台一格
   - `src/web/settings/SettingsContent.tsx`：有輔機時是「主機的工人數」加每一台「<label>的工人數」，各自一份草稿、各自一組儲存與還原
   - 位子是 0 的那一格顯示 0，旁邊灰字「不派工」，打開時不畫錯誤
   - 新增 `seed/factory/factory-helpers.json`、`seed/factory/factory-helpers-parked.json`

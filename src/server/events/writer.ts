@@ -13,7 +13,7 @@ import { locateSpecBranch } from "../source/spec-branch.ts";
 import { isValue, parseGatesFile } from "../settings/gates.ts";
 import { readSettings } from "../settings/read.ts";
 import { failure,HALF_DONE, KIND_LABELS, STALE, STATUS_LABELS, swapLabel, type SwapArgs } from "./labels.ts";
-import { patch } from "./factoryJson.ts";
+import { patch, type MachineSlots } from "./factoryJson.ts";
 
 type Data = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -445,7 +445,7 @@ export async function mergePull(ctx: EventContext, a: { pull: number; headSha: s
   }
 }
 
-// 8. commit factory.json 到預設分支：只改 dispatch.gates 與 dispatch.parallel。
+// 8. commit factory.json 到預設分支：只改 dispatch.gates、dispatch.parallel 與某一台輔機的 slots。
 // 路徑與分支寫死。呼叫端帶什麼路徑或分支都不看。不開 PR。
 const FACTORY_JSON = ".factory/factory.json";
 const GATES_JSON = ".factory/gates.json";
@@ -453,9 +453,9 @@ export const FACTORY_STALE = "別人先改了 factory.json，請重新整理後�
 
 export async function commitFactoryJson(
   ctx: EventContext,
-  a: { cells?: Record<string, string>; parallel?: number; sha: string },
+  a: { cells?: Record<string, string>; parallel?: number; machine?: MachineSlots; sha: string },
 ): Promise<EventResult> {
-  if (a.cells === undefined && a.parallel === undefined) return { ok: false, error: "缺少五格或工人數，不送" };
+  if (a.cells === undefined && a.parallel === undefined && a.machine === undefined) return { ok: false, error: "缺少五格或工人數，不送" };
   // 1. 驗值。只驗有送的欄位。格名只認 gates.json 的 id，不信前端。
   if (a.cells !== undefined) {
     if (!ctx.reader.readDefaultBranchFile) return { ok: false, error: "這個讀取來源讀不了 gates.json，不送" };
@@ -479,6 +479,15 @@ export async function commitFactoryJson(
   if (a.parallel !== undefined && (typeof a.parallel !== "number" || !Number.isInteger(a.parallel) || a.parallel < 1 || a.parallel > 32)) {
     return { ok: false, error: "工人數要是 1 到 32 的整數，不送" };
   }
+  let machine: MachineSlots | undefined;
+  if (a.machine !== undefined) {
+    const { index, slots } = (a.machine ?? {}) as { index?: unknown; slots?: unknown };
+    if (typeof index !== "number" || !Number.isInteger(index) || index < 0) return { ok: false, error: "沒有這一台輔機，不送" };
+    if (typeof slots !== "number" || !Number.isInteger(slots) || slots < 1 || slots > 32) {
+      return { ok: false, error: "工人數要是 1 到 32 的整數，不送" };
+    }
+    machine = { index, slots };
+  }
   if (typeof a.sha !== "string" || a.sha === "") return { ok: false, error: "缺少打開時 factory.json 的 sha，不送" };
 
   try {
@@ -491,18 +500,18 @@ export async function commitFactoryJson(
       return { ok: false, error: `${FACTORY_JSON} 不是一個檔案，不送` };
     }
     if (now.sha !== a.sha) return { ok: false, error: FACTORY_STALE };
-    // 3. 只換兩個欄位。
-    const patched = patch(Buffer.from(now.content, "base64").toString("utf8"), a.cells, a.parallel);
+    // 3. 只換要改的欄位。
+    const patched = patch(Buffer.from(now.content, "base64").toString("utf8"), a.cells, a.parallel, machine);
     if (!patched.ok) return { ok: false, error: patched.error };
-    // 4. 寫預設分支，帶舊 sha。
+    // 4. 寫預設分支，帶舊 sha。commit 訊息只寫欄位名，不寫機器名稱。
+    const changed = [
+      a.cells !== undefined ? "dispatch.gates" : null,
+      a.parallel !== undefined ? "dispatch.parallel" : null,
+      machine !== undefined ? "dispatch.machines 的 slots" : null,
+    ].filter((x) => x !== null);
     const { data } = await ctx.request("PUT /repos/{owner}/{repo}/contents/{path}", {
       path: FACTORY_JSON,
-      message:
-        a.cells !== undefined && a.parallel !== undefined
-          ? "chore(factory): 控制台更新 dispatch.gates 與 dispatch.parallel"
-          : a.cells !== undefined
-            ? "chore(factory): 控制台更新 dispatch.gates"
-            : "chore(factory): 控制台更新 dispatch.parallel",
+      message: `chore(factory): 控制台更新 ${changed.join(" 與 ")}`,
       content: Buffer.from(patched.text, "utf8").toString("base64"),
       sha: now.sha,
       branch,

@@ -1,0 +1,15 @@
+/* 手機「進行中」小卡：輔機連不上的那一行（specs/multi-machine 子任務 2）。 */
+
+/* 同一列被紅字拉高時，四張的字靠上（原本是垂直置中）。畫法照 specs/multi-machine/ui/uncovered.html。 */
+:global(.m-status-cards[data-lost-row]) > button {
+  justify-content: flex-start;
+}
+
+.lost {
+  font-size: 12px;
+  color: var(--mantine-color-red-6);
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .lost {
+  color: var(--mantine-color-red-4);
+}

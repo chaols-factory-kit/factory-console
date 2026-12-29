@@ -51,7 +51,9 @@ export function parseParallel(text: string): { value: number | null; reason: str
 
 type Save = (body: unknown) => Promise<EventResult>;
 
-type Zone = "parallel" | "cells";
+// helper-0、helper-1…是登記的第幾台輔機。
+type Zone = "parallel" | "cells" | `helper-${number}`;
+const helperIndex = (zone: Zone): number | null => (zone.startsWith("helper-") ? Number(zone.slice("helper-".length)) : null);
 type ZoneStatus = { pending: boolean; error: string | null; done: boolean };
 const IDLE: ZoneStatus = { pending: false, error: null, done: false };
 
@@ -145,12 +147,14 @@ export function SettingsContent(props: {
   );
   const [settings, setSettings] = useState<GateSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  // 兩區各一份草稿、各一組送出狀態。存的時候只送那一區。
+  // 每一區各一份草稿、各一組送出狀態。存的時候只送那一區。
   const [cells, setCells] = useState<Record<string, GateCell>>({});
   const [parallelText, setParallelText] = useState("");
-  const [status, setStatus] = useState<Record<Zone, ZoneStatus>>({ parallel: IDLE, cells: IDLE });
+  // 輔機的草稿：沒改過的那一台沒有值，畫已存的。
+  const [helperTexts, setHelperTexts] = useState<Record<number, string>>({});
+  const [status, setStatus] = useState<Partial<Record<Zone, ZoneStatus>>>({});
   const [confirming, setConfirming] = useState(false);
-  const anyPending = status.parallel.pending || status.cells.pending;
+  const anyPending = Object.values(status).some((s) => s?.pending === true);
 
   // zone 指定要把哪一區的草稿換成已存值；其他區的草稿不動。
   const reload = useCallback(
@@ -161,6 +165,9 @@ export function SettingsContent(props: {
         setLoadError(null);
         if (zone === "all" || zone === "cells") setCells({ ...s.cells });
         if (zone === "all" || zone === "parallel") setParallelText(s.parallel === null ? "" : String(s.parallel));
+        const index = zone === "all" ? null : helperIndex(zone);
+        if (zone === "all") setHelperTexts({});
+        else if (index !== null) setHelperTexts(({ [index]: _saved, ...rest }) => rest);
       } catch (e) {
         setLoadError(e instanceof Error ? e.message : String(e));
       }
@@ -186,6 +193,7 @@ export function SettingsContent(props: {
     setLoadError(null);
     setCells({ ...s.cells });
     setParallelText(s.parallel === null ? "" : String(s.parallel));
+    setHelperTexts({});
   }, [page.body]);
 
   // 展示版：畫快照裡的設定，全部唯讀，不畫存檔列、不掛確認視窗。
@@ -206,7 +214,6 @@ export function SettingsContent(props: {
   const parallelDirty = parallelText.trim() !== original;
   const cellsDirty = gates.some((g) => cells[g.id] !== settings.cells[g.id]);
   const parallelReasonShown = parallelText.trim() !== "" || settings.parallel !== null ? parallel.reason : null;
-  const canSaveParallel = settings.saveable && parallelDirty && parallel.value !== null && !anyPending;
   const canSaveCells = settings.saveable && cellsDirty && !anyPending;
 
   const matched = settings.presets.find((p) => gates.every((g) => p.gates[g.id] === cells[g.id]));
@@ -214,32 +221,39 @@ export function SettingsContent(props: {
 
   const releasedIds = releasedGates(settings.cells, cells);
   const released = gates.filter((g) => releasedIds.includes(g.id));
+  const helpers = settings.helpers ?? [];
 
   const setZone = (zone: Zone, s: ZoneStatus): void => setStatus((prev) => ({ ...prev, [zone]: s }));
   // 廠主下一次改動那一區：清掉那一區上一次的結果，存檔列才會收起來。
   const touch = (zone: Zone): void => setZone(zone, IDLE);
   const revert = (zone: Zone): void => {
+    const index = helperIndex(zone);
     if (zone === "cells") setCells({ ...settings.cells });
-    else setParallelText(original);
+    else if (index === null) setParallelText(original);
+    else setHelperTexts(({ [index]: _draft, ...rest }) => rest);
     touch(zone);
   };
 
   const doSave = async (zone: Zone): Promise<void> => {
     let body: unknown;
+    let label = "儲存決定模式";
+    const index = helperIndex(zone);
     if (zone === "parallel") {
       if (parallel.value === null) return;
       body = { parallel: parallel.value, sha: settings.factory_sha };
+      label = "儲存同時做幾筆";
+    } else if (index !== null) {
+      const value = parseParallel(helperTexts[index] ?? "").value;
+      if (value === null) return;
+      body = { machine: { index, slots: value }, sha: settings.factory_sha };
+      label = `儲存${helpers[index]?.label ?? "輔機"}的工人數`;
     } else {
       body = { cells, sha: settings.factory_sha };
     }
     setConfirming(false);
     setZone(zone, { pending: true, error: null, done: false });
     lastResult.current = null;
-    await post("/api/settings", body, {
-      actionKey: `-:settings-${zone}`,
-      label: zone === "parallel" ? "儲存同時做幾筆" : "儲存決定模式",
-      doneLabel: "已儲存設定",
-    });
+    await post("/api/settings", body, { actionKey: `-:settings-${zone}`, label, doneLabel: "已儲存設定" });
     const r = lastResult.current as EventResult | null;
     if (r === null) {
       // 送出時被攔下（展示版）或沒有結果：不留在送出中
@@ -252,7 +266,11 @@ export function SettingsContent(props: {
       setZone(zone, { pending: false, error: null, done: true });
     } else {
       setZone(zone, { pending: false, error: r.error, done: false });
-      if (r.error.includes(STALE_MARK)) await reload(zone);
+      if (r.error.includes(STALE_MARK)) {
+        // 別人改過 factory.json，輔機的順序可能換了：第幾台的草稿不能留著。
+        setHelperTexts({});
+        await reload(zone);
+      }
     }
   };
 
@@ -280,7 +298,7 @@ export function SettingsContent(props: {
     cls: string,
     note: string | null,
   ): ReactNode => {
-    const st = status[zone];
+    const st = status[zone] ?? IDLE;
     if (!dirty && !st.pending && st.error === null && !st.done) return null;
     return (
       <div className={`settings-save ${cls}`}>
@@ -306,39 +324,82 @@ export function SettingsContent(props: {
     );
   };
 
+  // 一台一格：一列「標題、數字框」，底下是那一格自己的存檔列。
+  const workerRow = (row: {
+    zone: Zone;
+    label: string;
+    text: string;
+    dirty: boolean;
+    value: number | null;
+    reason: string | null;
+    onText: (text: string) => void;
+    // 已存的位子數是 0：格子照畫 0，不被數字框夾成 1。
+    parked?: boolean;
+  }): ReactNode => (
+    <div key={row.zone} className={row.zone === "parallel" ? "settings-zone-parallel" : "settings-zone-helper"} data-workers>
+      <div className="settings-row settings-parallel-row">
+        <label htmlFor={`settings-${row.zone}-input`} className="settings-row-label">{row.label}</label>
+        <span className="settings-parallel-field">
+          {row.reason !== null ? <span className="settings-error" role="alert">{row.reason}</span> : null}
+          {row.parked === true && !row.dirty ? <span className="settings-parked">不派工</span> : null}
+          <NumberInput
+            id={`settings-${row.zone}-input`}
+            className="settings-parallel"
+            classNames={{ input: "settings-parallel-input" }}
+            aria-label={row.label}
+            aria-invalid={row.reason !== null}
+            min={row.parked === true ? 0 : 1}
+            max={32}
+            w={72}
+            value={row.text}
+            readOnly={SHOWCASE}
+            disabled={SHOWCASE}
+            onChange={(v) => {
+              if (SHOWCASE) return;
+              row.onText(String(v));
+              touch(row.zone);
+            }}
+          />
+        </span>
+      </div>
+      {SHOWCASE
+        ? null
+        : saveRow(row.zone, row.dirty, settings.saveable && row.dirty && row.value !== null && !anyPending, () => void doSave(row.zone), "settings-save-small", null)}
+    </div>
+  );
+
   const autoCount = (p: GateSettings["presets"][number]): number => gates.filter((g) => p.gates[g.id] === "auto").length;
   const presetNote = (n: number): string =>
     gates.length > 0 && n === gates.length ? "全自動" : n === 0 ? "全親自" : `${n} 關自動`;
 
   return (
     <div className="settings-content">
-      <div className="settings-zone-parallel">
-        <div className="settings-row settings-parallel-row">
-          <label htmlFor="settings-parallel-input" className="settings-row-label">工人數</label>
-          <span className="settings-parallel-field">
-            {parallelReasonShown !== null ? <span className="settings-error" role="alert">{parallelReasonShown}</span> : null}
-            <NumberInput
-              id="settings-parallel-input"
-              className="settings-parallel"
-              classNames={{ input: "settings-parallel-input" }}
-              aria-label="工人數"
-              aria-invalid={parallelReasonShown !== null}
-              min={1}
-              max={32}
-              w={72}
-              value={parallelText}
-              readOnly={SHOWCASE}
-              disabled={SHOWCASE}
-              onChange={(v) => {
-                if (SHOWCASE) return;
-                setParallelText(String(v));
-                touch("parallel");
-              }}
-            />
-          </span>
-        </div>
-        {SHOWCASE ? null : saveRow("parallel", parallelDirty, canSaveParallel, () => void doSave("parallel"), "settings-save-small", null)}
-      </div>
+      {workerRow({
+        zone: "parallel",
+        label: helpers.length === 0 ? "工人數" : "主機的工人數",
+        text: parallelText,
+        dirty: parallelDirty,
+        value: parallel.value,
+        reason: parallelReasonShown,
+        onText: setParallelText,
+      })}
+      {helpers.map((h, i) => {
+        const saved = String(h.slots);
+        const text = helperTexts[i] ?? saved;
+        const dirty = text.trim() !== saved;
+        const parsed = parseParallel(text);
+        return workerRow({
+          zone: `helper-${i}`,
+          label: `${h.label}的工人數`,
+          text,
+          dirty,
+          value: parsed.value,
+          // 只有改過那一格才檢查：位子 0 打開時不是錯誤。
+          reason: dirty ? parsed.reason : null,
+          onText: (next) => setHelperTexts((prev) => ({ ...prev, [i]: next })),
+          parked: h.slots === 0,
+        });
+      })}
 
       <hr className="settings-divider" />
 

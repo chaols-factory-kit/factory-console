@@ -570,6 +570,11 @@
   text-align: right;
   padding-right: 32px;
 }
+/* 位子是 0 的輔機：數字框左邊的灰字。 */
+.settings-parked {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
 .settings-save {
   display: flex;
   align-items: center;

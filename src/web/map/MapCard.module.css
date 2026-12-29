@@ -1,0 +1,13 @@
+/* 任務在連不上的輔機上跑（specs/multi-machine 子任務 2）。排法照 styles.css 的 .mc-merging，顏色是紅。
+   抽屜的卡用同一個。 */
+.lost {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mantine-color-red-6);
+  white-space: nowrap;
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .lost {
+  color: var(--mantine-color-red-4);
+}

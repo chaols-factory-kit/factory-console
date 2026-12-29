@@ -93,7 +93,8 @@ function readInputs(files: MachineFiles, scenarioFile: string | undefined): Inpu
 }
 
 // 登記的輔機，判法照 .factory/remote.py 的 machines()。寫錯一台就整份不算：派工也是全在主機跑。
-function registered(dispatch: unknown): Helper[] {
+// 設定頁讀寫位子數也用這一份判法。
+export function registered(dispatch: unknown): Helper[] {
   const list = field(dispatch, "machines");
   if (!Array.isArray(list)) return [];
   const out: Helper[] = [];
