@@ -30,9 +30,9 @@
   - _偏離原計畫：規格假設接手的那一條貼底就看得到，code 裡審查與驗證還沒包起來的按鈕列也貼底、疊放順序較高，把它蓋住 → 只把那一條的疊放順序調高（`src/web/styles.css`），按鈕列不動，包起來照舊是第 5 項_
   - _偏離原計畫：中欄接手的貼底規則做成 `NextBarOrphan` 沒給 `flow` 時的預設 → `TaskPage.tsx` 不用改_
 
-- [ ] 3. 重新派工已送出
+- [x] 3. 重新派工已送出
   - _Depends: 1_
-- [ ] 3.1 從 `fac-gate-rerun` 標籤判斷已送出
+- [x] 3.1 從 `fac-gate-rerun` 標籤判斷已送出
   - 新增 `src/shared/rerun-queued.ts` 的 `applyRerunQueued`，成立條件照 design 第 6 節 B
   - `src/shared/model.ts` 多 `GateSettings.rerun_label` 與 `Task.rerun_queued`
   - `src/server/settings/gates.ts` 讀 `rerun_label`。沒有就是空字串，整份設定照樣讀得懂。標籤名稱不寫死
@@ -44,6 +44,7 @@
   - 驗證站證據：`#/task/9950` 停用的按鈕與說明；首頁的待決定列表沒有 `#9950`
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
   - _Boundary: 重新派工已送出_
+  - _偏離原計畫：design 第 6 節 B 寫 `place.ship` 有值就不算，上線沒成功也被排除，重新整理後仍在待決定、按鈕又能按 → 只排除等上線與上線中，上線沒成功照樣改算待派工_
 
 - [ ] 4. 清單狀態
   - _Depends: 1_

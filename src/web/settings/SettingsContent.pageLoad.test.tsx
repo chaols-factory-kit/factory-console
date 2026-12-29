@@ -38,6 +38,7 @@ const SETTINGS: GateSettings = {
   factory_sha: "sha1",
   always_stop: [],
   reviewed_label: "fac-gate-reviewed",
+  rerun_label: "fac-gate-rerun",
   saveable: true,
 };
 

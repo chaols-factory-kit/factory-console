@@ -57,6 +57,14 @@ describe("待決定：審查那一格", () => {
     });
   }
 
+  it("重新派工已送出的：審查那一格不把它加回待決定", () => {
+    for (const status of ["fac-review-clean", "fac-review-flagged"]) {
+      const t = { ...task(1, status, [], false), rerun_queued: true as const };
+      expect(waitingOnOwner([t], gateOf(withReview("stop")))).toEqual([]);
+      expect(decisionQueue([t], gateOf(withReview("stop")))).toEqual([]);
+    }
+  });
+
   it("沒給設定：照原來的判法", () => {
     const tasks = [task(1, "fac-review-clean"), task(2, "fac-review-flagged")];
     expect(numbers(waitingOnOwner(tasks))).toEqual([2]);

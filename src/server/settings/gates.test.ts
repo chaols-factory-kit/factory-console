@@ -258,6 +258,34 @@ describe("interpretSettings：輸出", () => {
   });
 });
 
+describe("interpretSettings：rerun_label", () => {
+  const withLabel = (v: unknown): FileResult => {
+    const doc = JSON.parse(text("gates.json")) as Record<string, unknown>;
+    if (v === undefined) delete doc.rerun_label;
+    else doc.rerun_label = v;
+    return ok(JSON.stringify(doc));
+  };
+
+  it("照 gates.json 的字讀，不寫死", () => {
+    expect(interpretSettings(withLabel("fac-gate-again"), factory({ gates: allStop.gates })).rerun_label).toBe("fac-gate-again");
+  });
+
+  it("沒有或不是字串：空字串，整份設定照樣讀得懂", () => {
+    for (const bad of [undefined, 3, null]) {
+      const s = interpretSettings(withLabel(bad), factory({ gates: allStop.gates }));
+      expect(s.status).toBe("ok");
+      expect(s.rerun_label).toBe("");
+      expect(s.saveable).toBe(true);
+    }
+  });
+
+  it("factory.json 讀不到：gates.json 的名稱照樣帶出來；gates.json 讀不到是空字串", () => {
+    const fail: FileResult = { ok: false, error: "HTTP 404" };
+    expect(interpretSettings(withLabel("fac-gate-again"), fail).rerun_label).toBe("fac-gate-again");
+    expect(interpretSettings(fail, factory({ gates: allStop.gates })).rerun_label).toBe("");
+  });
+});
+
 describe("gates.ts 的程式碼", () => {
   it("找不到五格 id 或模式 id 的字面值", () => {
     const code = readFileSync(join(import.meta.dirname, "gates.ts"), "utf8");
