@@ -1,7 +1,7 @@
-import type { ReactNode, RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import type { RunRecord } from "../../../shared/run-record.ts";
 import { formatTokens, tokenTotal } from "../../../shared/run-text.ts";
-import { AllCalls, CallList, callsOf, CountLine, Fold, type PositionCall } from "./PositionCalls.tsx";
+import { AllCalls, CallList, callsOf, CountLine, Fold, type Jump, type PositionCall } from "./PositionCalls.tsx";
 import css from "./position.module.css";
 
 // 停在整輪：跑了多久與 token 兩個大數字框起來，寫平常與倍數；下面是花最久的 5 個動作。
@@ -78,7 +78,20 @@ export function PositionTotal({
 }): ReactNode {
   const running = record.alive === "running";
   const tokens = record.total?.tokens ?? null;
-  const longest = longestOf(callsOf(record));
+  const calls = callsOf(record);
+  const longest = longestOf(calls);
+  const [allOpen, setAllOpen] = useState(false);
+  const [jump, setJump] = useState<Jump | null>(null);
+  // 開合一次就丟掉上一次要跳的那一列，重新展開不再捲。
+  const toggleAll = (): void => {
+    setAllOpen(!allOpen);
+    setJump(null);
+  };
+  // 花最久的清單裡沒有要跳的那一列：展開全部動作，捲到那一列。
+  const jumpInAll = (index: number): void => {
+    setAllOpen(true);
+    setJump({ index });
+  };
   return (
     <>
       <div className={`${css.totals} ${css.framed}`} data-part="totals" data-framed="true" ref={frameRef as RefObject<HTMLDivElement | null>}>
@@ -91,12 +104,12 @@ export function PositionTotal({
         <p className={css.count}>沒有動作時間</p>
       ) : (
         <div data-part="longest">
-          <CallList items={longest.map((row) => ({ kind: "call" as const, row }))} warn />
+          <CallList items={longest.map((row) => ({ kind: "call" as const, row }))} all={calls} warn onOutside={jumpInAll} />
         </div>
       )}
-      <Fold show="展開全部動作" hide="收起全部動作">
+      <Fold show="展開全部動作" hide="收起全部動作" state={{ open: allOpen, onToggle: toggleAll }}>
         <div data-part="all">
-          <AllCalls record={record} />
+          <AllCalls record={record} jump={jump} />
         </div>
       </Fold>
     </>

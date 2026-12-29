@@ -17,8 +17,8 @@ import { SaidRow, saidRowsOf, type SaidRowData } from "./SaidRow.tsx";
 // 動作的內容一律當純文字；說的話排 Markdown。
 
 const FILTER_MIN = 12;
-// 跳到的那一列框多久。
-const FRAME_MS = 1500;
+// 跳到的那一列框多久。定位畫面共用。
+export const FRAME_MS = 1500;
 
 export type Merged<T> = { kind: "call"; row: T } | { kind: "said"; row: SaidRowData };
 

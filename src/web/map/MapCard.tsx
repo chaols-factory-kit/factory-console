@@ -102,6 +102,7 @@ export function MapCard({
   view,
   relations = { phase: "loading" },
   auto = false,
+  sent = false,
   hasFamily = false,
   pressed = false,
   familyMark,
@@ -122,6 +123,8 @@ export function MapCard({
   onFamily?: (number: number) => void;
   // 這一筆在等人而且是自動決定（taskHandling 判的，呼叫端算）。要畫「自動」標記。
   auto?: boolean;
+  // 這一筆的決定已經送出（useHeld，呼叫端算）：畫灰卡。
+  sent?: boolean;
   view?: BlockView | undefined;
   relations?: RelationsInput;
 }): ReactNode {
@@ -138,6 +141,28 @@ export function MapCard({
   const label = `${full}，${facts.severity.name}${suffix}${note}${stage === null ? "" : `，規格：${stage}`}${ship === null ? "" : `，${ship}`}`;
   const className = `map-card ${BAR[facts.severity.level ?? "unrated"]}${facts.state.place === null ? "" : ` ${facts.state.place}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};
+
+  // 灰卡（specs/sent-card-map/design.md 第 6 節 B2）：沒有連結與按鈕，只畫狀態圖示、編號、of #N、「已送出」與標題。
+  // 重新派工已送出看任務上的標籤，按鈕鎖放手了也照畫（specs/next-decision-all-sends/design.md 第 6 節 E）。
+  if (sent || facts.rerunQueued) {
+    return (
+      <div className={`map-card map-card-sent ${BAR[facts.severity.level ?? "unrated"]}${dimmed ? " fam-dim" : ""}`} aria-disabled="true" data-sent="">
+        <span className="mc-head">
+          {shown === null ? null : <StateIcon state={shown} compact text={ship} fact="state" />}
+          <Code className="mc-no" fz="xs" bg="transparent" px={0} data-fact="title">
+            #{number}
+          </Code>
+          {of === null ? null : <OfParent of={of} link={false} fact="parent" />}
+          <span className="waiting-sent-tag" data-fact="state">
+            已送出
+          </span>
+        </span>
+        <Text span truncate miw={0} fz={13} data-title="" data-fact="title">
+          {facts.title.shown}
+        </Text>
+      </div>
+    );
+  }
 
   const body = (
     <>
