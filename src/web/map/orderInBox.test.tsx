@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Box, Task } from "../../shared/model.ts";
+import type { Box, Relations, Task } from "../../shared/model.ts";
 import { deriveSeverity, type SeverityLevel } from "../../shared/severity.ts";
-import type { BlockView } from "../../shared/waiting-on.ts";
+import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { classifyQueued } from "./classify.ts";
 import { orderInBox, PipelineMap, tasksInBox } from "./PipelineMap.tsx";
 import { visibleNumbers } from "./moves.ts";
 
@@ -111,6 +112,79 @@ describe("orderInBox", () => {
     const out = orderInBox(list, new Map());
     expect(list).toEqual(copy);
     expect(out).not.toBe(list);
+  });
+});
+
+// 主任務的分類不手寫：用任務與關係經過 classifyQueued，分類與排序接不起來才測得出來。
+describe("orderInBox 的主任務", () => {
+  const queued = (n: number, level: SeverityLevel): Task => task(n, level, "queued", { box: "規格" });
+  // awaiting_children 為真的排隊任務。blocks 是 tasks.md 的塊數。
+  const parent = (n: number, level: SeverityLevel, blocks: number | null = null): Task => {
+    const t = queued(n, level);
+    t.place = { ...t.place!, awaiting_children: true, spec_blocks: blocks };
+    return t;
+  };
+  // 被別的任務擋住的：擋住者 #999 不在清單裡，算還開著。
+  const blocked = (n: number, level: SeverityLevel): Task => {
+    const t = queued(n, level);
+    t.place = { ...t.place!, blocker_station: true };
+    return t;
+  };
+  const openChild = (n: number): Task => task(n, "normal", "queued");
+  const closedChild = (n: number, pr: "open" | "merged"): Task =>
+    ({ ...openChild(n), state: "closed", place: null, pulls: [{ branch: `task/${n}`, state: pr }] }) as unknown as Task;
+
+  const rel = (over: Partial<Relations>): Relations => ({
+    status: "ok",
+    parent: null,
+    children: [],
+    blocked_by: [],
+    blocked_by_unlisted: [],
+    blocks: [],
+    mentioned_by: [],
+    ...over,
+  });
+
+  const order = (list: Task[], others: Task[], relations: Record<number, Partial<Relations>>): number[] => {
+    const all = [...list, ...others];
+    const input: RelationsInput = {
+      phase: "loaded",
+      status: "ok",
+      relations: Object.fromEntries(Object.entries(relations).map(([n, o]) => [n, rel(o)])),
+    };
+    return nums(orderInBox(tasksInBox(all, "規格"), classifyQueued(all, input)));
+  };
+
+  it("在等子任務的、子任務都關了等合併的，排在所有待派工後面，等級比較高也一樣", () => {
+    const list = [parent(1, "major"), parent(2, "major"), queued(3, "normal"), queued(4, "normal")];
+    const others = [openChild(11), closedChild(21, "open")];
+    expect(order(list, others, { 1: { children: [11] }, 2: { children: [21] } })).toEqual([3, 4, 1, 2]);
+  });
+
+  it("子任務還沒開齊的、子任務都關了而且合併都到了的，留在待派工那一組", () => {
+    const list = [queued(1, "normal"), parent(2, "major", 3), parent(3, "important"), blocked(4, "major")];
+    const others = [openChild(21), closedChild(31, "merged")];
+    expect(order(list, others, { 2: { children: [21] }, 3: { children: [31] }, 4: { blocked_by_unlisted: [999] } })).toEqual([2, 3, 1, 4]);
+  });
+
+  it("等待中那一組把等子任務的、等合併的、被別的任務擋住的混排：等級高在前，同級編號小在前", () => {
+    const list = [
+      parent(12, "normal"),
+      blocked(13, "normal"),
+      parent(11, "normal"),
+      parent(21, "major"),
+      blocked(20, "major"),
+      queued(30, "normal"),
+    ];
+    const others = [openChild(121), openChild(211), closedChild(111, "open")];
+    const relations = {
+      11: { children: [111] },
+      12: { children: [121] },
+      13: { blocked_by_unlisted: [999] },
+      20: { blocked_by_unlisted: [999] },
+      21: { children: [211] },
+    };
+    expect(order(list, others, relations)).toEqual([30, 20, 21, 11, 12, 13]);
   });
 });
 

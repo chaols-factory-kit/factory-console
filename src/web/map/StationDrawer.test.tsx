@@ -496,6 +496,34 @@ describe("抽屜的清單", () => {
     expect([...drawer(host)!.querySelectorAll(".sc-head .task-no")].map((e) => e.textContent)).toEqual(want);
     expect(drawer(host)!.querySelector(".sd-count")!.textContent).toBe("6 筆");
   });
+
+  it("三種主任務：在等子任務的、等合併的排在最後，還沒開齊的留在待派工", async () => {
+    const parents = [
+      task(1, "規格", "queued", "在等子任務", "important"),
+      task(2, "規格", "queued", "等合併", "normal"),
+      task(3, "規格", "queued", "還沒開齊", "normal"),
+      task(4, "規格", "queued", "待派工", "normal"),
+    ];
+    for (const t of parents.slice(0, 3)) t.place = { ...t.place!, awaiting_children: true, spec_blocks: null };
+    parents[2]!.place!.spec_blocks = 3;
+    const closed = { ...task(21, "實作", "queued"), state: "closed", place: null, pulls: [{ branch: "task/21", state: "open" }] } as unknown as Task;
+    const all = [...parents, task(11, "實作", "queued"), closed, task(31, "實作", "queued")];
+    const relations = loaded({ 1: rel({ children: [11] }), 2: rel({ children: [21] }), 3: rel({ children: [31] }) });
+    window.history.replaceState({ stationDrawer: { name: "規格", scroll: 0 } }, "");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <Providers>
+          <Home tasks={all} now={NOW} relations={relations} />
+        </Providers>,
+      );
+    });
+    const want = orderInBox(tasksInBox(all, "規格"), classifyQueued(all, relations)).map((t) => `#${t.number}`);
+    expect(want).toEqual(["#3", "#4", "#1", "#2"]);
+    expect([...drawer(host)!.querySelectorAll(".sc-head .task-no")].map((e) => e.textContent)).toEqual(want);
+  });
 });
 
 describe("請求預算", () => {
