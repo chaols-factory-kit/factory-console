@@ -8,6 +8,7 @@ import { OuterHistory } from "./OuterHistory.tsx";
 import styles from "./OuterLoopPage.module.css";
 import {
   ApplyPanel,
+  BlockedPanel,
   CausePanel,
   ClosedPanel,
   DonePanel,
@@ -46,6 +47,8 @@ function titleOf(view: OuterView): string {
       return "都決定完了，工人正在改";
     case "different":
       return "工人改的跟建議不一樣，等你看";
+    case "blocked":
+      return "工人停下來了，等你看";
     case "done":
       return "這次改好了";
     case "nothing":
@@ -103,6 +106,7 @@ function Content({ view, repo, now, mobile }: { view: OuterView; repo: string; n
       if (view.phase === "done") return <DonePanel view={view} repo={repo} />;
       if (view.phase === "nothing") return <NothingPanel view={view} />;
       if (view.phase === "failed") return <FailedPanel view={view} />;
+      if (view.phase === "blocked") return <BlockedPanel view={view} />;
       if (view.phase === "closed") return <ClosedPanel view={view} />;
     }
     switch (selected) {

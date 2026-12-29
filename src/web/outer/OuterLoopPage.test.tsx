@@ -157,6 +157,8 @@ describe("標題與六站", () => {
     ["nothing", "這次沒有要改的", STATIONS.slice(0, 4), ["done", "done", "done", "now", "todo", "todo"]],
     ["failed", "停在「進行」", STATIONS, ["done", "done", "done", "done", "done", "now"]],
     ["closed", "這一次收掉了", STATIONS.slice(0, 5), ["done", "done", "done", "done", "now", "todo"]],
+    ["checking", "都決定完了，工人正在改", STATIONS, ["done", "done", "done", "done", "done", "now"]],
+    ["blocked", "工人停下來了，等你看", STATIONS, ["done", "done", "done", "done", "done", "now"]],
   ];
 
   it.each(TABLE)("%s：標題「%s」", async (kind, heading, reached, marks) => {
@@ -313,34 +315,55 @@ describe("各站內容", () => {
     expect(history(host)).not.toBeNull();
   });
 
-  it("進行：建議、改了什麼、到哪了，不改的寫「不動」，表上面寫不比對內容", async () => {
+  it("進行：建議、改了什麼、到哪了，不改的寫「不動」，表上面寫內容不一樣也會停", async () => {
     // 合併中的初始資料只有一個建議；不改的那一個從進行中的那一份借。
     const merging = seedView("merging");
     const host = await open({ ...merging, suggestions: [...merging.suggestions, seedView("applying").suggestions[1]!] });
     expect(panelName(host)).toBe("進行");
     const p = panel(host)!;
-    expect(p.textContent).toContain("只改了核准的檔案就自動合併，不會比對內容。改了別的檔案，會停下來等你。");
+    expect(p.textContent).toContain("跟你核准的一樣就自動合併。改了別的檔案，或內容不一樣，會停下來等你。");
+    expect(p.textContent).not.toContain("不會比對內容");
     const table = rows(host);
     expect(table[0]).toEqual(["建議", "改了什麼", "到哪了"]);
     expect(table[1]![0]).toBe("建議 1　把等畫面的秒數調到 90");
     expect(table[1]![1]).toContain(".factory/contract.json 改成：「等首頁最多 90 秒」");
-    expect(table[1]![2]).toBe("只改了核准的檔案，等合併");
+    expect(table[1]![2]).toBe("跟建議一樣，等合併");
     expect(table[2]).toEqual(["建議 2　寫明開 PR 之前只跑相關的測試", "你選不改", "不動"]);
-    expect(p.textContent).not.toContain("跟建議一樣");
   });
 
   const done = (host: HTMLElement): boolean[] => [...panel(host)!.querySelectorAll<HTMLElement>("[data-step]")].map((e) => e.dataset.step === "done");
 
   it.each([
     ["applying", 0],
+    ["checking", 1],
     ["different", 1],
     ["merging", 2],
-  ])("進行：%s 時五步做完 %i 步", async (kind, count) => {
+  ])("進行：%s 時五步做完前 %i 步", async (kind, count) => {
     const host = await open(seedView(kind));
-    const marks = done(host);
-    expect(marks).toHaveLength(5);
-    expect(marks.filter(Boolean)).toHaveLength(count);
+    expect(done(host)).toEqual([0, 1, 2, 3, 4].map((i) => i < count));
+    expect(panel(host)!.querySelectorAll("[data-step]")[1]!.textContent).toBe("比對：只動了核准的檔案，內容也一樣");
     expect(panel(host)!.textContent).toContain("記進外迴圈紀錄");
+  });
+
+  it("工人停下來了：寫原因，照原字當純文字，沒有按鈕", async () => {
+    const view = seedView("blocked");
+    const host = await open(view);
+    expect(panelName(host)).toBe("blocked");
+    expect(station(host, "進行").getAttribute("aria-pressed")).toBe("true");
+    expect(panel(host)!.textContent).toBe(view.apply!.asked);
+    expect(panel(host)!.querySelector("h2, table, button")).toBeNull();
+    expect(history(host)).not.toBeNull();
+    // 看別站再點回來，還是原因。
+    await click(station(host, "開任務"));
+    expect(rows(host)[1]![2]).toBe("等你看");
+    await click(station(host, "進行"));
+    expect(panelName(host)).toBe("blocked");
+  });
+
+  it("工人停下來了但沒有原因：寫「沒有寫原因」", async () => {
+    const view = seedView("blocked");
+    const host = await open({ ...view, apply: { ...view.apply!, asked: null } });
+    expect(panel(host)!.textContent).toBe("沒有寫原因");
   });
 
   it("進行：改好了五步全做完", async () => {
@@ -493,7 +516,7 @@ describe("讀取的次數", () => {
 describe("以前改過的", () => {
   const entries = [change(8, "驗證站"), upgrade, change(6, "實作站"), change(5, null), change(4)];
 
-  it.each(["decide", "applying", "running", "nothing", "different", "done"])("%s 的最下面都有", async (kind) => {
+  it.each(["decide", "applying", "running", "nothing", "different", "done", "checking", "blocked"])("%s 的最下面都有", async (kind) => {
     const host = await open(seedView(kind), entries);
     expect(history(host)!.querySelector("h2")!.textContent).toBe("以前改過的");
     // 在那一站的內容後面。

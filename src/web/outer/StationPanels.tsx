@@ -158,6 +158,7 @@ const NEXT: Partial<Record<OuterView["phase"], string>> = {
   applying: "進行中",
   merging: "進行中",
   different: "等你看",
+  blocked: "等你看",
   done: "已完成",
   failed: "停住了",
   closed: "收掉了",
@@ -201,11 +202,11 @@ const declined = (view: OuterView, s: OuterSuggestion): boolean => view.stage ==
 const WHERE: Partial<Record<OuterView["phase"], string>> = {
   applying: "改檔案中",
   different: "等你看",
-  merging: "只改了核准的檔案，等合併",
+  merging: "跟建議一樣，等合併",
   done: "已生效",
 };
 
-const STEPS = ["照建議改好檔案", "比對：只動了核准的那個檔案", "合併", "記進外迴圈紀錄", "關任務"];
+const STEPS = ["照建議改好檔案", "比對：只動了核准的檔案，內容也一樣", "合併", "記進外迴圈紀錄", "關任務"];
 const STEPS_DONE: Partial<Record<OuterView["phase"], number>> = { applying: 0, different: 1, merging: 2, done: STEPS.length };
 
 function PullLink({ view, repo }: { view: OuterView; repo: string }): ReactNode {
@@ -216,12 +217,13 @@ function PullLink({ view, repo }: { view: OuterView; repo: string }): ReactNode 
 export function ApplyPanel({ view, repo }: { view: OuterView; repo: string }): ReactNode {
   // 全部不改的那一次沒有東西可以合併，不畫五步。
   const steps = !(view.phase === "done" && (view.apply === null || view.stage === "dropped"));
-  const done = STEPS_DONE[view.phase] ?? 0;
+  // check 跟「正在改」同一個 phase：檔案改好了、派工在比對，第一步打勾。
+  const done = view.stage === "check" ? 1 : (STEPS_DONE[view.phase] ?? 0);
   return (
     <Panel
       name="進行"
       title={view.phase === "done" ? "照你核准的改好了" : "正在照你核准的改"}
-      lead="只改了核准的檔案就自動合併，不會比對內容。改了別的檔案，會停下來等你。"
+      lead="跟你核准的一樣就自動合併。改了別的檔案，或內容不一樣，會停下來等你。"
     >
       <Table
         cols="three"
@@ -330,6 +332,15 @@ export function NothingPanel({ view }: { view: OuterView }): ReactNode {
 // 停在失敗只寫站與原因：站在標題上。沒有按鈕（design 問題 5）。
 export function FailedPanel({ view }: { view: OuterView }): ReactNode {
   return <Note name="failed">{view.reason ?? "沒有寫原因"}</Note>;
+}
+
+// 改的工人停下來了。原因是工人寫的整段，照原字畫。「都不改」的按鈕是另一筆子任務。
+export function BlockedPanel({ view }: { view: OuterView }): ReactNode {
+  return (
+    <Note name="blocked">
+      <span className={styles.asked}>{view.apply?.asked ?? "沒有寫原因"}</span>
+    </Note>
+  );
 }
 
 export function ClosedPanel({ view }: { view: OuterView }): ReactNode {
