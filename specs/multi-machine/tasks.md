@@ -4,9 +4,9 @@
 
 `design.md` 寫的 `machineLabel`、`MachinesProvider`、`seed/machines/` 都由第 1 項新增，第 2 到 5 項用它們。
 
-- [ ] 1. 機器資料
+- [x] 1. 機器資料
   - _Depends: none_
-- [ ] 1.1 讀三個檔案並開 `GET /api/machines`
+- [x] 1.1 讀三個檔案並開 `GET /api/machines`
   - 新增 `src/shared/machines.ts`：`MachineState`、`MachineRow`、`MachinesResponse`、`machineLabel`
   - 新增 `src/server/local/machines.ts`：照 `design.md` 第 6 節讀 `factory.json`、`dispatch-machines.json`、`dispatch-running.json`，走 `fs-cache`
   - 新增 `src/server/routes/machines.ts`。`src/server/app.ts` 註冊。`src/server/main.ts` 注入三個檔案的位置，seed 模式指到 `seed/`
@@ -14,13 +14,14 @@
   - 可觀察完成狀態：單元測試涵蓋 `state` 表每一列；沒有登記輔機、`dispatch.machines` 寫錯時回 `{ machines: [], tasks: [] }`；三個檔案任一個不存在、不是 JSON、缺欄位都不丟錯；回應的 JSON 字串裡找不到替身的機器名稱、`ssh`、`reason`；`checks.json` 裡 `red_blocks_merge: true` 的檢查全過
   - _Requirements: 1.2, 9.1, 9.2, 9.3_
   - _Boundary: 機器資料_
-- [ ] 1.2 前端共用的讀法
+  - _偏離原計畫：`design.md` 列的「`dispatch.machines` 寫錯」只有不是陣列、名稱重複或是 `main`、`slots` 超出範圍；派工（`.factory/remote.py`）另外把名稱空白、`ssh` 沒寫或格式不對也當成寫錯、全在主機跑 → 控制台照派工判，這幾種也回空清單_
+- [x] 1.2 前端共用的讀法
   - 新增 `src/web/machines/api.ts`、`useMachines.ts`、`MachinesContext.tsx`。`src/web/App.tsx` 持有讀取、掛 Provider
   - 讀一次，之後 tick 變了才重讀，不自己開計時器。tick 用跟版本檢查同一個
   - 可觀察完成狀態：測試裡 tick 不變時不重讀，變一次讀一次；讀失敗保留上一次的結果；從沒讀到過是 `null`
   - _Requirements: 9.1_
   - _Boundary: 機器資料_
-- [ ] 1.3 預覽情境
+- [x] 1.3 預覽情境
   - 新增 `seed/machines/` 的八份：`two`、`lost`、`three`、`three-lost`、`loading`、`unreadable`、`stale`、`parked`。內容照 `design.md` 第 6 節 Boundary 1 的兩張表
   - 網址參數 `seed-machines=<名稱>`，只有 seed 模式讀，名稱只認小寫字母與連字號
   - 替身裡的機器名稱用畫面上不會出現的字串
@@ -42,7 +43,7 @@
   - 可觀察完成狀態：測試裡每一個名稱的 `GET /api/machines` 回得出表上說的情況；`two` 是主機 4 筆、輔機 2 筆在跑，各 4 個位子，輔機那兩筆含 #2393；`parked` 與 `loading` 是主機 4 筆、輔機 0 筆；`lost` 的最後看到在預覽的時區是 20:15；沒帶參數回單台；`npm run seed:verify` 過
   - _Requirements: 9.6_
   - _Boundary: 機器資料_
-- [ ] 1.4 展示版快照
+- [x] 1.4 展示版快照
   - `scripts/showcase/allowlist.mjs` 收 `/api/machines`
   - `scripts/showcase/snapshot.mjs` 寫出之前把每一列的 `cpu`、`memory` 改成 `null`
   - 可觀察完成狀態：快照測試裡 `api/machines.json` 沒有機器名稱與位址，每一列的 `cpu`、`memory` 是 `null`；沒有輔機時是空清單

@@ -142,7 +142,8 @@ describe("頂端即時資料更新時間（App 接線）", () => {
     // 10 秒一次，一分鐘最多 6 次（加上開頭那一次的邊界，上限 7）。
     expect(after.filter((u) => u.startsWith("/api/poll")).length).toBeLessThanOrEqual(7);
     // 一分鐘內所有請求（重讀、通知計數、執行紀錄等）的總數上限，寫死。這一格不發請求，超過就紅。
-    // 22 是加這一格之後量到的次數；其中這一格貢獻 0。
-    expect(after.length).toBeLessThanOrEqual(22);
+    // 23 是量到的次數；其中這一格貢獻 0。/api/machines 跟著重讀一輪一次（specs/multi-machine），上限同 /api/poll。
+    expect(after.filter((u) => u === "/api/machines").length).toBeLessThanOrEqual(7);
+    expect(after.length).toBeLessThanOrEqual(23);
   });
 });

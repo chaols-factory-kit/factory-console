@@ -128,6 +128,11 @@ export async function takeSnapshot({ base = DEFAULT_BASE, fetch: doFetch = globa
     if (kept.status !== "ok") kept.error = SETTINGS_ERROR;
     raw.set("/api/settings", kept);
   }
+  // 展示版不放任何一台的即時 CPU 與記憶體（multi-machine 9.5）。
+  const machinesBody = raw.get("/api/machines");
+  if (Array.isArray(machinesBody?.machines)) {
+    raw.set("/api/machines", { ...machinesBody, machines: machinesBody.machines.map((m) => ({ ...m, cpu: null, memory: null })) });
+  }
   // 更新日誌丟掉每一則的 evidence：展示版不放證據檔，也不畫縮圖（update-log-redesign 6.9）。
   const logBody = raw.get("/api/update-log");
   if (logBody && Array.isArray(logBody.items)) {

@@ -2461,8 +2461,23 @@ const noScreenCases = [];
   }
 }
 
+// multi-machine 1.3（specs/multi-machine design 第 6 節 Boundary 1）：預覽情境八份齊全，?seed-machines= 讀它們。
+const MACHINE_SCENARIOS = ["two", "lost", "three", "three-lost", "loading", "unreadable", "stale", "parked"];
+for (const name of MACHINE_SCENARIOS) {
+  const rel = `machines/${name}.json`;
+  let doc;
+  try {
+    doc = readJson(rel);
+  } catch {
+    need(false, `seed/${rel} 讀不到或不是合法的 JSON`);
+    continue;
+  }
+  need(["factory", "status", "remote"].every((k) => doc?.[k] !== undefined), `seed/${rel} 要有 factory、status、remote`);
+}
+
 const report = [];
 if (problems.length === 0) {
+  report.push(`每一台機器的情境 ${MACHINE_SCENARIOS.length} 份齊全：${MACHINE_SCENARIOS.join("、")}。`);
   report.push(`沒有畫面的子任務 ${noScreenCases.length} 種各至少一筆：${noScreenCases.join("、")}。`);
   report.push(`驗證站中欄的初始資料 ${verifyStepperCases.length} 種各至少一筆：${verifyStepperCases.join("、")}。`);
   report.push(`審查站中欄的初始資料 ${reviewStepperCases.length} 種各至少一筆：${reviewStepperCases.join("、")}。`);
