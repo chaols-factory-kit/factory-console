@@ -27,6 +27,14 @@ export interface Sent {
   flow?: boolean;
   // 剛按的那顆鈕在畫面上的位置。手機那一條靠它讓開。不是按鈕按出來的就沒有。
   pressed?: Pressed;
+  // 手機那一條決定好的排法。還沒決定就沒有。
+  placed?: Placed;
+}
+
+// inline：長在原地（不貼底）。goRight：「決定下一筆」在右邊；那一顆還沒出現過是 null。
+export interface Placed {
+  inline: boolean;
+  goRight: boolean | null;
 }
 
 export interface Pressed {
@@ -71,10 +79,14 @@ const without = (map: ReadonlyMap<number, Sent>, task: number): Map<number, Sent
   return next;
 };
 
-// 離開那一頁，留著的條就丟掉。
+// 離開那一頁，留著的條就丟掉。決定好的排法是照那一頁量的，也一起丟掉。
 if (typeof window !== "undefined") {
   window.addEventListener("hashchange", () => {
-    if (kept.size > 0) commit(store, new Map());
+    const placed = [...store.values()].filter((s) => s.placed !== undefined);
+    if (kept.size === 0 && placed.length === 0) return;
+    const next = new Map(store);
+    for (const { placed: _, ...rest } of placed) next.set(rest.task, rest);
+    commit(next, new Map());
   });
 }
 
@@ -113,6 +125,17 @@ export function noteBarFlow(task: number, flow: boolean): void {
   }
   const left = kept.get(task);
   if (left !== undefined && left.flow !== flow) commit(store, new Map(kept).set(task, { ...left, flow }));
+}
+
+// 手機那一條的排法：兩格各只記第一次，之後結果回來、重畫、換人接手都照它。
+export function noteBarPlaced(task: number, placed: Placed): void {
+  const cur = store.get(task) ?? kept.get(task);
+  if (cur === undefined) return;
+  const next: Placed = { inline: cur.placed?.inline ?? placed.inline, goRight: cur.placed?.goRight ?? placed.goRight };
+  if (cur.placed?.inline === next.inline && cur.placed.goRight === next.goRight) return;
+  const record = { ...cur, placed: next };
+  if (store.has(task)) commit(new Map(store).set(task, record));
+  else commit(store, new Map(kept).set(task, record));
 }
 
 // 成功改 ok 並記時間；失敗整筆刪掉（卡片恢復，條收掉）。

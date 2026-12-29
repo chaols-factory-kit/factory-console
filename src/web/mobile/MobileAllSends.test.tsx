@@ -91,12 +91,17 @@ const ctx: HandlingCtx = { settings: handlingSettings, parent: () => null };
 const NEXT = task(101, "待補充", "fac-needs-info");
 
 let root: Root;
-async function mount(node: ReactNode, queue: Task[] = [NEXT]): Promise<{ host: HTMLElement; rerender: (n: ReactNode) => Promise<void> }> {
+type Status = DecisionQueueValue["status"];
+async function mount(
+  node: ReactNode,
+  queue: Task[] = [NEXT],
+  first: Status = "ready",
+): Promise<{ host: HTMLElement; rerender: (n: ReactNode, status?: Status) => Promise<void> }> {
   const host = document.createElement("div");
   document.body.append(host);
   root = createTestRoot(host);
-  const value: DecisionQueueValue = { queue, ctx, status: "ready" };
-  const draw = async (n: ReactNode): Promise<void> => {
+  const draw = async (n: ReactNode, status: Status = first): Promise<void> => {
+    const value: DecisionQueueValue = { queue, ctx, status };
     await act(async () => {
       root.render(
         <Providers>
@@ -282,6 +287,130 @@ describe("「決定下一筆」不蓋到剛按的那顆（#3177 退回）", () =
   it("對調的那一條用 row-reverse", () => {
     const css = readFileSync("src/web/mobile/mobile.css", "utf8");
     expect(css).toMatch(/\.m-shell \.next-bar\[data-swap="true"\] \.next-bar-btns,[^{]*\{[^}]*flex-direction:\s*row-reverse/);
+  });
+});
+
+// 兩顆按鈕第一次出現時就決定好貼不貼底、誰在左誰在右，之後不改（#3177 退回）。
+// jsdom 不排版：長在原地的那一條的上緣、結果字變長多出的高度、貼底那兩顆的上緣，測試中途可以改。
+function scene(pressed: DOMRect, inlineTop: number): { top: number; grown: number; goTop: number } {
+  const s = { top: inlineTop, grown: 0, goTop: 688 };
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const bar = this.closest<HTMLElement>(".next-bar");
+    if (bar === null) return this.tagName === "BUTTON" ? pressed : rect(0, 0, 0, 0);
+    const grown = bar.dataset.phase === "ok" ? s.grown : 0;
+    if (this.classList.contains("next-bar-go")) {
+      const kind = goKind(bar);
+      const top = kind === "flow" ? s.top + 14 : s.goTop - grown;
+      return rect(SPAN[kind][0], SPAN[kind][1], top, top + 44);
+    }
+    if (bar.dataset.flow !== "true") return rect(0, 390, 674 - grown, 788);
+    // 清單還沒讀到的那一條少了下一筆那兩行與一顆按鈕，比較矮。
+    const height = bar.querySelector(".next-bar-go") === null ? 100 : 147;
+    return rect(29, 361, s.top, s.top + height + grown);
+  });
+  return s;
+}
+const side = (bar: HTMLElement): { flow: string | undefined; swap: string | undefined } => ({ flow: bar.dataset.flow, swap: bar.dataset.swap });
+
+describe("兩顆按鈕第一次出現就決定好，之後不再改（#3177 退回）", () => {
+  const failed = task(7, "分辨", "fac-triage");
+  const verify = task(7, "驗證關卡", "fac-evidence", {
+    pulls: [
+      {
+        number: 9,
+        branch: "task/7",
+        state: "open",
+        ci: "success",
+        head_sha: "sha9",
+        risk_note: null,
+        evidence: { body: "## 證據 — 9\n證據內文", at: SINCE, commit: "abc" },
+        evidence_valid: true,
+        impersonated_notes: [],
+      },
+    ],
+  });
+  const gate = (t: Task): ReactNode => <MobileGatePage kind="verify" tasks={[t]} failure={null} number={7} repo="o/r" />;
+
+  it("剛送出時放得下、結果字變長後會掉出畫面：一開始就貼底", async () => {
+    // 長在原地的底緣 736，多一行是 769，畫面高 768。一行 33 是 390 寬預覽量的。
+    const s = scene(rect(29, 151, 589, 633), 589);
+    const d = deferredPost();
+    const { host } = await mount(<Failed task={failed} row={null} />);
+    await press(host, "重新派工");
+    const sent = side(theBar(host));
+    expect(sent).toEqual({ flow: undefined, swap: undefined });
+    s.grown = 33;
+    await d.reply(true);
+    expect(side(theBar(host))).toEqual(sent);
+  });
+
+  it("長在原地的：結果回來、位置變了、重畫，都不改貼底", async () => {
+    const s = scene(rect(29, 151, 300, 344), 300);
+    const d = deferredPost();
+    const node = <Failed task={failed} row={null} />;
+    const { host, rerender } = await mount(node);
+    await press(host, "重新派工");
+    expect(theBar(host).dataset.flow).toBe("true");
+    s.top = 700; // 往下捲、內文變長
+    await d.reply(true);
+    await rerender(node);
+    expect(theBar(host).dataset.flow).toBe("true");
+  });
+
+  it("貼底的：結果回來後就算會蓋到剛按的那顆的位置，左右也不換", async () => {
+    const s = scene(rect(16, 74, 491, 535), 700);
+    const d = deferredPost();
+    const { host } = await mount(<MobileWontDoPage tasks={[wontDo()]} failure={null} number={7} />);
+    await press(host, "關掉");
+    const sent = side(theBar(host));
+    expect(sent).toEqual({ flow: undefined, swap: undefined });
+    s.goTop = 500;
+    await d.reply(true);
+    expect(side(theBar(host))).toEqual(sent);
+  });
+
+  it("清單比較晚讀完：從兩顆按鈕出現的那一刻算", async () => {
+    const s = scene(rect(29, 151, 600, 644), 600); // 只有「留在這裡」時底緣 700，放得下
+    const d = deferredPost();
+    const node = <Failed task={failed} row={null} />;
+    const { host, rerender } = await mount(node, [NEXT], "loading");
+    await press(host, "重新派工");
+    expect(theBar(host).dataset.flow).toBe("true");
+    await rerender(node, "ready");
+    const shown = side(theBar(host));
+    expect(shown).toEqual({ flow: undefined, swap: undefined });
+    s.grown = 24;
+    await d.reply(true);
+    expect(side(theBar(host))).toEqual(shown);
+  });
+
+  // 接手的那一條貼底時頁面多一段底部留白：同時在的話，長在原地的那一條量到的位置比實際高（預覽裡量到的）。
+  it("按下去那一次重畫，接手的那一條不先畫出來，量到的是實際位置", async () => {
+    const pressed = rect(29, 151, 620, 664);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const bar = this.closest<HTMLElement>(".next-bar");
+      if (bar === null) return this.tagName === "BUTTON" ? pressed : rect(0, 0, 0, 0);
+      const padded = document.querySelectorAll(".next-bar").length > 1;
+      const top = bar.dataset.flow === "true" ? (padded ? 480 : 657) : 674;
+      return this.classList.contains("next-bar-go") ? rect(236, 362, top + 14, top + 58) : rect(29, 361, top, top + 119);
+    });
+    deferredPost();
+    const { host } = await mount(gate(verify));
+    await press(host, "合併 PR");
+    await press(host, "確定合併");
+    expect(theBar(host).dataset.flow).toBeUndefined();
+  });
+
+  it("那一排卸掉由接手的那一條畫：「決定下一筆」還在右邊", async () => {
+    scene(rect(29, 151, 300, 344), 300);
+    const d = deferredPost();
+    const { host, rerender } = await mount(gate(verify));
+    await press(host, "合併 PR");
+    await press(host, "確定合併");
+    expect(theBar(host).dataset.flow).toBe("true"); // 長在原地的那一條「決定下一筆」在右
+    await d.reply(true);
+    await rerender(gate({ ...verify, state: "closed" } as Task));
+    expect(side(theBar(host))).toEqual({ flow: undefined, swap: "true" }); // 貼底，仍在右
   });
 });
 
