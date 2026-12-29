@@ -127,14 +127,48 @@ function sizedPng(sizeFile: string): Uint8Array {
   return seedPng(width, height);
 }
 
+// 這份 spec.json 寫的任務編號。沒有檔、壞掉、沒寫編號回 undefined。
+function specIssue(path: string): number | undefined {
+  if (!existsSync(path)) return undefined;
+  try {
+    const json = JSON.parse(readTextCached(path)) as { issue?: unknown } | null;
+    return typeof json?.issue === "number" ? json.issue : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // 讀 seed/ 的來源。回的形狀跟 github.ts 一樣。每一次呼叫重讀。
 // delayMs：預覽用。每讀一筆（PR、規格檔案、時間線、關係）等那麼多毫秒，讀取畫面才錄得到。
-export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {}): ReadSource {
+// only：預覽用。只看得到這幾筆任務，其他任務、PR、規格、更新日誌當作不存在，不讀內容、不等 delayMs。
+export function createSeedSource(seedDir: string, opts: { delayMs?: number; only?: ReadonlySet<number> } = {}): ReadSource {
   const delayMs = opts.delayMs ?? 0;
+  const only = opts.only;
   const pause = (): Promise<void> => (delayMs > 0 ? new Promise((r) => setTimeout(r, delayMs)) : Promise.resolve());
-  const issues = () => readSeedIssues(seedDir);
-  const issue = (number: number) => readSeedIssue(seedDir, number);
-  const pulls = () => readSeedPulls(seedDir);
+  const shown = (number: number): boolean => only === undefined || only.has(number);
+  const issue = (number: number) => (shown(number) ? readSeedIssue(seedDir, number) : undefined);
+  const issues = (): SeedIssue[] =>
+    only === undefined ? readSeedIssues(seedDir) : [...only].sort((a, b) => a - b).flatMap((n) => issue(n) ?? []);
+  // 配得上看得到的任務的 PR。
+  const pulls = (): SeedPull[] => {
+    const all = readSeedPulls(seedDir);
+    if (only === undefined) return all;
+    const matched = new Set([...only].flatMap((n) => matchPulls(n, all).map((p) => p.number)));
+    return all.filter((p) => matched.has(p.number));
+  };
+  const shownPull = (number: number): boolean => only === undefined || pulls().some((p) => p.number === number);
+  const shownSpec = (feature: string): boolean => {
+    if (only === undefined) return true;
+    const number = specIssue(join(seedDir, "specs", feature, "spec.json"));
+    return number !== undefined && only.has(number);
+  };
+  const shownUpdateLog = (rel: string): boolean => {
+    if (only === undefined) return true;
+    const m = /^(\d+)\.json$/.exec(rel);
+    return m !== null && only.has(Number(m[1]));
+  };
+  const evidenceDir = (number: number) => join(seedDir, "evidence", `pr-${number}`);
+  const evidenceNames = (number: number): string[] => (shownPull(number) ? walk(evidenceDir(number)) : []);
   const toRef = ({ timeline: _t, relations, relations_fail: _f, hidden_until: _h, ...issue }: SeedIssue): IssueRef =>
     copyOut({
       ...issue,
@@ -196,7 +230,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       const m = /^specs\/([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9.]+)$/.exec(path);
       const full = m ? join(seedDir, "spec-versions", m[1] as string, `${m[2] as string}.json`) : "";
       // 訊息寫死，不含路徑。
-      if (!m || !existsSync(full)) throw new Error("預覽沒有這一份的歷史版本");
+      if (!m || !shownSpec(m[1] as string) || !existsSync(full)) throw new Error("預覽沒有這一份的歷史版本");
       return copyOut(readJson<SpecVersion[]>(full));
     },
     async listTasks() {
@@ -213,6 +247,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return issues().filter((i) => i.hidden_until !== undefined).map(toRef);
     },
     async getRelations(number): Promise<RawRelations> {
+      if (!shown(number)) return { sub_issues: [], blocked_by: [], mentioned_by: [] };
       await pause();
       const found = issue(number);
       // 訊息寫死，不含路徑與憑證。
@@ -227,6 +262,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       };
     },
     async getTimeline(number) {
+      if (!shown(number)) return [];
       await pause();
       const found = issue(number);
       if (!found) return [];
@@ -249,11 +285,12 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return p ? strip(p) : undefined;
     },
     async listPullsForTask(number) {
-      return matchPulls(number, pulls().map(strip));
+      return shown(number) ? matchPulls(number, pulls().map(strip)) : [];
     },
+    // 照整包算，只回編號，跟 getRelations 回清單外的編號一致。
     async getBlocking(number) {
       await pause();
-      const out = issues()
+      const out = readSeedIssues(seedDir)
         .filter((i) => Array.isArray(i.relations?.blocked_by) && (i.relations.blocked_by as unknown[]).includes(number))
         .map((i) => i.number);
       return [...new Set(out)].sort((a, b) => a - b);
@@ -264,13 +301,14 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     // 預覽的佇列資料在 seed/merge-queue.json。檔不在就當預覽沒開佇列、沒有經過。
     async getMergeQueue() {
       const f = queueFile();
-      return f ? { status: "ok", entries: copyOut(f.entries ?? []) } : { status: "off" };
+      return f ? { status: "ok", entries: copyOut((f.entries ?? []).filter((e) => shownPull(e.pull))) } : { status: "off" };
     },
     async getMergeGroupRuns() {
       return [];
     },
     // 預覽的 CI 與 commit 在 seed/ci.json。檔不在就當沒有。
     async listCiRuns(branch) {
+      if (only !== undefined && !pulls().some((p) => p.branch === branch)) return [];
       return copyOut((ciFile()?.runs?.[branch] ?? []).map(({ jobs: _jobs, ...run }) => run));
     },
     async listCiJobs(runId) {
@@ -278,13 +316,14 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
       return copyOut(all.find((r) => r.id === runId)?.jobs ?? []);
     },
     async listPullCommits(pull) {
+      if (!shownPull(pull)) return [];
       return copyOut(ciFile()?.commits?.[String(pull)] ?? []);
     },
     async getJobLog(jobId) {
       return ciFile()?.logs?.[String(jobId)] ?? "";
     },
     async getQueueTrail(pull) {
-      const file = queueFile();
+      const file = shownPull(pull) ? queueFile() : undefined;
       const events = copyOut(file?.trails?.[String(pull)] ?? []);
       const mergedAt = file?.merged?.[String(pull)];
       return {
@@ -297,7 +336,7 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     },
     // 預覽的 PR 細節由 seed-data 模組讀。沒有那一筆的 PR 當作說明空、沒改檔案、沒被要求修改。
     async getPullDetail(pull) {
-      const entry = readSeedPullDetail(seedDir, pull);
+      const entry = shownPull(pull) ? readSeedPullDetail(seedDir, pull) : undefined;
       const gen = entry?.files_generated;
       const raw = gen
         ? Array.from({ length: gen.count }, (_, i) => ({ path: `${gen.dir}File${String(i + 1).padStart(3, "0")}${gen.ext}`, additions: i + 1, deletions: i % 7 }))
@@ -317,7 +356,18 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
         { dir: join(seedDir, "specs"), prefix: "specs" },
         { dir: join(seedDir, "update-log"), prefix: "docs/update-log" },
       ];
-      const found = roots.flatMap((r) => walk(r.dir).map((rel) => ({ ...r, rel })));
+      // 有 only 時先濾檔名再讀：讀取進度的筆數是挑過的數。資料夾看不看得到只問一次。
+      const specs = new Map<string, boolean>();
+      const keep = (prefix: string, rel: string): boolean => {
+        if (only === undefined) return true;
+        if (prefix !== "specs") return shownUpdateLog(rel);
+        const [feature, ...rest] = rel.split("/");
+        if (rest.length === 0) return false;
+        const known = specs.get(feature as string) ?? shownSpec(feature as string);
+        specs.set(feature as string, known);
+        return known;
+      };
+      const found = roots.flatMap((r) => walk(r.dir).filter((rel) => keep(r.prefix, rel)).map((rel) => ({ ...r, rel })));
       onProgress?.(0, found.length);
       const out: SpecFile[] = [];
       for (const f of found) {
@@ -334,8 +384,8 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     },
     // 第二個參數（commit）接受並忽略。
     async listEvidence(number, _commit?): Promise<EvidenceFile[]> {
-      const dir = join(seedDir, "evidence", `pr-${number}`);
-      const names = walk(dir);
+      const dir = evidenceDir(number);
+      const names = evidenceNames(number);
       return names.flatMap((name) => {
         if (!name.endsWith(SIZE_SUFFIX)) return [{ name, size: statSync(join(dir, name)).size }];
         const image = name.slice(0, -SIZE_SUFFIX.length);
@@ -346,8 +396,8 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number } = {
     async readEvidence(number, path): Promise<EvidenceBlob | undefined> {
       const segments = path.split("/");
       if (segments.some((s) => s === "" || s === "." || s === ".." || s.includes("\\"))) return undefined;
-      const dir = join(seedDir, "evidence", `pr-${number}`);
-      const names = walk(dir);
+      const dir = evidenceDir(number);
+      const names = evidenceNames(number);
       const name = segments[segments.length - 1] as string;
       if (names.includes(path)) return { name, data: new Uint8Array(readBytesCached(join(dir, path))) };
       if (!names.includes(`${path}${SIZE_SUFFIX}`)) return undefined;

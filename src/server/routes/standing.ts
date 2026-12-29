@@ -10,6 +10,8 @@ export interface StandingRouteOptions {
   dirs?: { runningFile: string; traceDir: string; configFile?: string };
   // 由 main.ts 注入，啟動後預熱的是同一個實例。沒給就在這裡照 dirs 建。
   cache?: { get(): StandingRuns["typical"] };
+  // 預覽照清單讀：只回這幾筆任務的工人。沒給就全部回。
+  visibleTasks?: ReadonlySet<number>;
 }
 
 // 同時最多幾個工人：dispatch.parallel 加主 checkout 的 1（照 dispatch.py 的 max_workers）。
@@ -36,7 +38,8 @@ export function registerStandingRoutes(app: Hono, opts: StandingRouteOptions): v
     const read = readRuns(opts.dirs.runningFile);
     if (!read.ok) return c.json(out);
     out.ok = true;
-    out.runs = read.runs;
+    const visible = opts.visibleTasks;
+    out.runs = visible ? read.runs.filter((r) => visible.has(r.task)) : read.runs;
     out.typical = cache.get();
     return c.json(out);
   });
