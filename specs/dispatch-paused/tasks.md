@@ -19,15 +19,16 @@
   - _Requirements: 4.5, 5.1, 5.2_
   - _Boundary: B1 派工暫停的讀取_
 
-- [ ] 2. 首頁的暫停提示
+- [x] 2. 首頁的暫停提示
   - _Depends: 1_
-- [ ] 2.1 前端讀取與字
+- [x] 2.1 前端讀取與字
   - 照 design B2 新增 `src/web/halt/` 的讀取、context 與 `text.ts`，掛在 `App`
   - 負責原稿的字：`code-changed`、`usage-limit`、`docker-down`、沒有回報四種照原稿，其他照 requirements 的表
   - 可觀察完成狀態：`text.ts` 的測試對 requirements「每一種原因寫什麼字」每一列一字不差，含任務頁那一段與沒有編號、多個編號兩種；假計時器走 60 秒，`/api/dispatch-halt` 不超過 7 次，分頁看不見時 0 次
   - _Requirements: 1.3, 1.4, 1.5, 2.1, 2.2, 2.3_
   - _Boundary: B2 首頁的暫停提示_
-- [ ] 2.2 提示、手機版與合併額度橫幅
+  - _偏離原計畫：讀取要等打開那一次的資料到手才開始（才知道是不是預覽模式），不是 App 一掛上就讀_
+- [x] 2.2 提示、手機版與合併額度橫幅
   - 新增 `HaltBanner`，接到 `Home` 與 `MobileLine`；首頁任務卡片不改
   - 照原稿：最上面一條，依序是粗體「派工暫停中」、原因、右邊灰色小字；左邊灰或橘；沒有回報時粗體「不知道派工的狀態」、右邊「最後一次紀錄」加時間；手機標題與時間同一行、原因用滿寬度、編號不自己斷成一行
   - 登記就緒 key `halt`，更新 `homeRegistry.test.tsx` 與 `taskPage.budget.test.tsx`
@@ -38,6 +39,7 @@
   - 驗證站證據：同一情境的 `recover` 加 `seed-poll-ms=2000`：不重新整理，提示自己消失
   - _Requirements: 1.1, 1.2, 1.7, 1.8, 4.1, 4.4, 4.6, 5.1, 6.1, 6.2, 6.3, 6.4, 7.1, 7.3, 7.4, 7.5_
   - _Boundary: B2 首頁的暫停提示_
+  - _偏離原計畫：另有三支請求預算測試（兩支 `App.liveAge`、`PagerPreload`）沒列在設計的檔案清單。新的每 10 秒讀取讓它們超過寫死的總數，改成 `/api/dispatch-halt` 自己一條上限，其他請求的上限不變_
 
 - [ ] 3. 任務頁的暫停字
   - _Depends: 2_
