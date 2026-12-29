@@ -183,4 +183,36 @@ describe("首頁頂端非同步區塊都要登記", () => {
     await wait(30);
     expect(mark()).toBe("true");
   });
+
+  // 打開那一次讀取已經說得出缺口有哪幾類，不用再等第一次輪詢。
+  const gapDone = (key: "queue" | "specs" | "traces"): LoadEvent => ({ type: "done", key, total: 0 });
+
+  it.each([
+    ["三類都讀到", [gapDone("queue"), gapDone("specs"), gapDone("traces")]],
+    ["有讀失敗的", [gapDone("queue"), { type: "fail", key: "specs", reason: "x" } as LoadEvent, gapDone("traces")]],
+  ])("缺口那三類收尾了（%s）：第一次輪詢還沒回來就有 data-ready", async (_name, events) => {
+    const poll = gate();
+    pollAnswer = poll.handler;
+    await mountHome();
+    await send(...events, READY, RELATIONS);
+    await wait(30);
+    expect(mark()).toBe("true");
+    poll.release(pollBody());
+    await wait(30);
+  });
+
+  it.each(["queue", "specs", "traces"] as const)("缺口那三類還差 %s 沒收尾、輪詢也沒結果：沒有 data-ready", async (missing) => {
+    const poll = gate();
+    pollAnswer = poll.handler;
+    await mountHome();
+    const others = (["queue", "specs", "traces"] as const).filter((k) => k !== missing).map(gapDone);
+    await send({ type: "run", key: missing }, ...others, READY, RELATIONS);
+    await wait(700);
+    expect(mark()).toBeNull();
+    await send(gapDone(missing));
+    await wait(30);
+    expect(mark()).toBe("true");
+    poll.release(pollBody());
+    await wait(30);
+  });
 });

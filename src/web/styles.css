@@ -2992,7 +2992,8 @@
 .next-bar {
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  /* 高過 ReturnBar 的 6：兩條貼在同一個位置，接手的那一條要在上面 */
+  z-index: 7;
   container-type: inline-size;
   display: flex;
   flex-wrap: wrap;

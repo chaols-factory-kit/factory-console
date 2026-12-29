@@ -7,6 +7,7 @@ import "./updatelog/updatelog.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { Providers } from "./Providers.tsx";
+import { installSeedTasks } from "./seedTasks.ts";
 import { Trial } from "./Trial.tsx";
 
 // #trial 是 U1 試跑用的暫時入口，U3 換版面時拿掉。
@@ -18,6 +19,9 @@ async function start(): Promise<void> {
   if (import.meta.env.VITE_SHOWCASE === "1") {
     const { installShim } = await import("./showcase/shim.ts");
     await installShim();
+  } else {
+    // 展示版讀快照，挑不了，所以只在這一邊裝。
+    installSeedTasks();
   }
   createRoot(document.getElementById("root")!).render(
     <Providers>{trial ? <Trial /> : <App />}</Providers>,
