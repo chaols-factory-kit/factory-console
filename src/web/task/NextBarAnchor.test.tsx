@@ -245,7 +245,7 @@ describe("連按兩下不跳頁", () => {
       parent: () => null,
     };
     const page = (main: boolean): ReactNode => (
-      <DecisionQueueProvider value={{ queue: [next], ctx }}>
+      <DecisionQueueProvider value={{ queue: [next], ctx, status: "ready" }}>
         <Page main={main} />
       </DecisionQueueProvider>
     );
