@@ -167,6 +167,18 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 
 完整定義見 `specs/console/design.md` 第 7 節。
 
+### 工廠外迴圈
+
+`GET /api/outer-loop`，只讀。回 `{ ok: true, view }` 或 `{ ok: false, reason }`。型別與判斷在 `src/shared/outer-loop.ts`，路由在 `src/server/routes/outer.ts`。
+
+| 項目 | 怎麼做 |
+|---|---|
+| 狀態檔 | 派工寫的 `<工廠目錄>/.factory/outer/<任務編號>.json`。`src/server/outer/state.ts` 經 `fs-cache` 讀，同目錄的其他檔案不讀。目錄由 `main.ts` 給，瀏覽器不能指定 |
+| 讀不到 | 狀態檔壞掉、`stage` 認不得、任務清單讀不到，回 `ok: false`。目錄不存在是「還沒跑過」 |
+| 憑證 | 狀態檔的每一個字串送出前過 `maskSecrets` |
+| GitHub | 一次讀取只讀開著的任務清單一次。PR 只在 `apply.step` 到了合併之後用 `listPullsForTask` 找，找到記在記憶體 |
+| 預覽 | 頁面網址帶 `?seed-outer=<種類>` 才有外迴圈任務，資料在 `seed/outer/<種類>/`。沒帶是「還沒跑過」 |
+
 ---
 
 ## 目錄結構

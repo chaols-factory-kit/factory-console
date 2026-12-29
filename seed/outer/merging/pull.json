@@ -1,0 +1,12 @@
+{
+  "number": 9961,
+  "title": "外迴圈 #9960",
+  "body": "派工：外迴圈 #9960 核准的建議。\n\nCloses #9960",
+  "branch": "outer/9960",
+  "state": "open",
+  "head_sha": "a9960de000000000000000000000000000009960",
+  "ci": "pending",
+  "reviews": [],
+  "comments": [],
+  "diff": "diff --git a/.factory/contract.json b/.factory/contract.json\n--- a/.factory/contract.json\n+++ b/.factory/contract.json\n@@ -1 +1 @@\n-\"ready_wait_seconds\": 60\n+\"ready_wait_seconds\": 90\n"
+}

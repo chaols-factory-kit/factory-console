@@ -1,0 +1,147 @@
+import { readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { countByHandling } from "../shared/handling.ts";
+import type { Task } from "../shared/model.ts";
+import type { OuterLoopResponse, OuterView } from "../shared/outer-loop.ts";
+import type { AppOptions } from "./app.ts";
+import { readSeedNow } from "./local/now.ts";
+import { buildReader, createLineContext, outerDir } from "./main.ts";
+import { createNotifyContext } from "./notify/context.ts";
+import { createConsoleApp } from "./scoped-app.ts";
+import { parseSeedOuter, SEED_OUTER_KINDS } from "./source/seed-outer.ts";
+
+// 預覽 ?seed-outer=<種類>。規則見 specs/outer-loop-page/design.md 第 6 節「預覽」。
+const ROOT = resolve(import.meta.dirname, "..", "..");
+const SEED = join(ROOT, "seed");
+const HOST = "127.0.0.1:4870";
+const NOW = readSeedNow(SEED);
+const CONFIG = { source: "seed" as const, local_path: ROOT };
+const TASK = 9960;
+const PULL = 9961;
+
+function options(): AppOptions {
+  const built = buildReader({ source: "seed", seedDir: SEED, seedDelayMs: 0, owner: "a", repo: "b", now: () => 0 });
+  return {
+    port: 4870,
+    repo: "a/b",
+    source: "seed",
+    hasCredential: () => false,
+    webRoot: join(ROOT, "nonexistent"),
+    reader: built.reader!,
+    scopedReader: built.scopedReader!,
+    line: createLineContext(CONFIG, ROOT),
+    seedDir: SEED,
+    outerDir: outerDir(CONFIG, ROOT),
+    now: () => NOW,
+    startedAt: NOW,
+  };
+}
+
+const app = createConsoleApp(options());
+async function json<T>(path: string): Promise<T> {
+  const res = await app.request(path, { headers: { Host: HOST } });
+  expect(res.status, path).toBe(200);
+  return (await res.json()) as T;
+}
+const tasksOf = async (query = "") => (await json<{ tasks: Task[] }>(`/api/tasks${query}`)).tasks;
+const outer = (kind: string) => json<OuterLoopResponse>(`/api/outer-loop?seed-outer=${kind}`);
+async function view(kind: string): Promise<OuterView> {
+  const r = await outer(kind);
+  if (!r.ok) throw new Error(`${kind}：${r.reason}`);
+  return r.view;
+}
+
+const PHASES = {
+  waiting: "waiting",
+  running: "finding",
+  decide: "deciding",
+  rewriting: "deciding",
+  applying: "applying",
+  merging: "merging",
+  different: "different",
+  done: "done",
+  nothing: "nothing",
+  failed: "failed",
+  closed: "closed",
+} as const;
+
+describe("預覽的外迴圈", () => {
+  it("種類跟 seed/outer/ 的資料夾一樣", () => {
+    expect([...SEED_OUTER_KINDS].sort()).toEqual(readdirSync(join(SEED, "outer")).sort());
+    expect([...SEED_OUTER_KINDS].sort()).toEqual([...Object.keys(PHASES), "unreadable"].sort());
+  });
+
+  it.each(Object.entries(PHASES))("%s 回 phase %s", async (kind, phase) => {
+    expect((await view(kind)).phase).toBe(phase);
+  });
+
+  it("unreadable 回失敗", async () => {
+    expect(await outer("unreadable")).toEqual({ ok: false, reason: `狀態檔 ${TASK}.json 的 stage 認不得` });
+  });
+
+  it("只認清單裡的種類，不能拿來指別的路徑", async () => {
+    expect(parseSeedOuter("decide")).toBe("decide");
+    for (const bad of [undefined, "", "../issues", "decide/..", "別的"]) expect(parseSeedOuter(bad)).toBeUndefined();
+    expect((await json<OuterLoopResponse>("/api/outer-loop?seed-outer=../outer/decide")) as unknown).toMatchObject({ view: { phase: "never" } });
+  });
+
+  it("沒帶參數是「還沒跑過」，任務清單與待決定數量不變", async () => {
+    expect(await json<OuterLoopResponse>("/api/outer-loop")).toMatchObject({ ok: true, view: { phase: "never", can_start: true } });
+    const plain = await tasksOf();
+    expect(plain.some((t) => t.number === TASK)).toBe(false);
+
+    const context = createNotifyContext(options().reader!);
+    const count = async (tasks: Task[]) => countByHandling(tasks, await context.handling(tasks, NOW));
+    const before = await count(plain);
+    await tasksOf("?seed-outer=decide");
+    expect(await count(await tasksOf())).toEqual(before);
+  });
+
+  it.each(Object.keys(PHASES))("%s 只多一筆外迴圈任務", async (kind) => {
+    const plain = (await tasksOf()).map((t) => t.number);
+    const withOuter = (await tasksOf(`?seed-outer=${kind}`)).map((t) => t.number);
+    expect(withOuter.filter((n) => !plain.includes(n))).toEqual([TASK]);
+    expect(withOuter).toHaveLength(plain.length + 1);
+  });
+
+  it("跟 seed-tasks 一起帶：清單裡的加上外迴圈那一筆", async () => {
+    const numbers = (await tasksOf("?seed-tasks=9701&seed-outer=decide")).map((t) => t.number);
+    expect(numbers).toContain(9701);
+    expect(numbers).toContain(TASK);
+    expect((await tasksOf("?seed-tasks=9701")).map((t) => t.number)).not.toContain(TASK);
+  });
+
+  it("done 有已合併的 PR，merging 的 PR 還開著", async () => {
+    expect((await view("done")).apply!.pull).toBe(PULL);
+    expect((await view("merging")).apply!.pull).toBe(PULL);
+    const pullsOf = async (kind: string) => (await tasksOf(`?seed-outer=${kind}`)).find((t) => t.number === TASK)!.pulls;
+    expect(await pullsOf("done")).toMatchObject([{ number: PULL, state: "merged" }]);
+    expect(await pullsOf("merging")).toMatchObject([{ number: PULL, state: "open" }]);
+    expect(await pullsOf("decide")).toEqual([]);
+  });
+
+  it("極端的量：沒有問題、很多問題、很長的字", async () => {
+    expect((await view("nothing")).find!.problems).toEqual([]);
+    expect((await view("applying")).find!.problems.length).toBeGreaterThanOrEqual(20);
+    const long = await view("different");
+    for (const text of [long.find!.problems[0]!.title, long.suggestions[0]!.title, long.suggestions[0]!.before, long.apply!.extra[0]]) {
+      expect(text!.length).toBeGreaterThan(100);
+    }
+  });
+
+  it("decide 有兩個待決定的建議，一個標不確定", async () => {
+    const v = await view("decide");
+    expect(v.count).toBe(2);
+    expect(v.suggestions.map((s) => s.unsure_scaffold)).toEqual([false, true]);
+  });
+
+  it("rewriting 只剩一個等決定", async () => {
+    expect(await view("rewriting")).toMatchObject({ count: 1, rewrite: 2 });
+  });
+
+  it("狀態檔目錄：seed 讀 seed/outer/，github 讀工廠的 .factory/outer/", () => {
+    expect(outerDir(CONFIG, ROOT)).toBe(join(ROOT, "seed", "outer"));
+    expect(outerDir({ source: "github", local_path: "/f" }, ROOT)).toBe(join("/f", ".factory", "outer"));
+  });
+});

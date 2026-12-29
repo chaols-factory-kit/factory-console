@@ -1,0 +1,323 @@
+// 「工廠外迴圈」的畫面資料。規則見 specs/outer-loop-page/design.md 第 6、7 節。
+// 全部是純函式：伺服器的外迴圈路由與任務清單共用，兩邊判「要不要決定」才不會不一樣。
+// 狀態檔由派工寫（.factory/dispatch.py「外迴圈的六站」），這裡只讀。欄位缺了或型別不對，那一格是 null 或空的。
+
+export const OUTER_LABEL = "fac-outer";
+
+export const OUTER_STATIONS = ["找問題", "查原因", "分層級", "開任務", "決定", "進行"] as const;
+export type OuterStation = (typeof OUTER_STATIONS)[number];
+
+const STAGES = ["find", "decide", "apply", "different", "merging", "done", "nothing", "dropped", "failed"] as const;
+export type OuterStage = (typeof STAGES)[number];
+
+export type OuterPhase =
+  | "never"
+  | "waiting"
+  | "finding"
+  | "deciding"
+  | "applying"
+  | "different"
+  | "merging"
+  | "done"
+  | "nothing"
+  | "failed"
+  | "closed";
+
+const KINDS = ["error", "slow", "tokens"] as const;
+const LEVELS = ["factory", "scaffold", "unsure"] as const;
+const DECISIONS = ["approved", "declined", "returned"] as const;
+export type OuterDecision = (typeof DECISIONS)[number];
+
+// 決定與選擇的標籤。順序照派工：兩個都貼上時，排前面的算。
+const DECISION_WORDS: readonly (readonly [string, OuterDecision])[] = [
+  ["approve", "approved"],
+  ["decline", "declined"],
+  ["return", "returned"],
+];
+const CHOICES = ["keep-approved", "keep-all", "drop"] as const;
+export type OuterChoice = (typeof CHOICES)[number];
+
+export interface OuterSource {
+  task: number | null;
+  run: string | null;
+  action: string | null;
+  quote: string | null;
+}
+
+export interface OuterProblem {
+  title: string | null;
+  station: string | null;
+  kind: (typeof KINDS)[number] | null;
+  count: number | null;
+  investigate: boolean | null;
+  sources: OuterSource[];
+  cause: string | null;
+  level: (typeof LEVELS)[number] | null;
+}
+
+export interface OuterSuggestion {
+  title: string | null;
+  files: string[];
+  before: string | null;
+  after: string | null;
+  // find.problems 的第幾個，從 0 算。
+  problem: number | null;
+  unsure_scaffold: boolean;
+  version: string | null;
+  decision: OuterDecision | null;
+}
+
+export interface OuterApply {
+  step: string | null;
+  branch: string | null;
+  head: string | null;
+  files: string[];
+  extra: string[];
+  // PR 編號。合併之後那幾步才找，由伺服器填；這裡一律 null。
+  pull: number | null;
+}
+
+export interface OuterState {
+  issue: number;
+  stage: OuterStage;
+  since: string | null;
+  next_due: string | null;
+  started: string | null;
+  ended: string | null;
+  // 正在重寫第幾個建議（從 1 算）。
+  rewrite: number | null;
+  stopped_at: string | null;
+  reason: string | null;
+  find: { since: string | null; problems: OuterProblem[] } | null;
+  suggestions: OuterSuggestion[];
+  apply: OuterApply | null;
+}
+
+export interface OuterView extends Omit<OuterState, "issue" | "stage"> {
+  phase: OuterPhase;
+  issue: number | null;
+  stage: OuterStage | null;
+  // 停在哪一站。never、waiting、done 沒有。finding 時前三站一起進行中，這一格是第一站。
+  station: OuterStation | null;
+  // 走到過、點得開的站。
+  reached: OuterStation[];
+  // 還有幾個建議等廠主決定。
+  count: number;
+  // different 時廠主已經貼上的選擇。
+  choice: OuterChoice | null;
+  last_started: string | null;
+  can_start: boolean;
+  // 開著的那一筆任務什麼時候開的。任務關了就沒有。
+  opened_at: string | null;
+}
+
+export type OuterLoopResponse = { ok: true; view: OuterView } | { ok: false; reason: string };
+
+export interface OuterTaskRef {
+  number: number;
+  labels: readonly string[];
+  created_at: string;
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const obj = (v: unknown): Obj => (isObj(v) ? v : {});
+const list = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const strings = (v: unknown): string[] => list(v).filter((x): x is string => typeof x === "string");
+const oneOf = <T extends string>(all: readonly T[], v: unknown): T | null => all.find((x) => x === v) ?? null;
+
+// 清單裡壞掉的那一項照樣佔一格：problem 與建議的編號照位置指。
+function problemOf(raw: unknown): OuterProblem {
+  const p = obj(raw);
+  return {
+    title: str(p.title),
+    station: str(p.station),
+    kind: oneOf(KINDS, p.kind),
+    count: num(p.count),
+    investigate: typeof p.investigate === "boolean" ? p.investigate : null,
+    sources: list(p.sources).map((s) => {
+      const x = obj(s);
+      return { task: num(x.task), run: str(x.run), action: str(x.action), quote: str(x.quote) };
+    }),
+    cause: str(p.cause),
+    level: oneOf(LEVELS, p.level),
+  };
+}
+
+function suggestionOf(raw: unknown): OuterSuggestion {
+  const s = obj(raw);
+  return {
+    title: str(s.title),
+    files: strings(s.files),
+    before: str(s.before),
+    after: str(s.after),
+    problem: num(s.problem),
+    unsure_scaffold: s.unsure_scaffold === true,
+    version: str(s.version),
+    decision: oneOf(DECISIONS, s.decision),
+  };
+}
+
+// 不是物件、stage 認不得回 null。issue 用檔名的編號。
+export function parseOuterState(issue: number, raw: unknown): OuterState | null {
+  if (!isObj(raw)) return null;
+  const stage = oneOf(STAGES, raw.stage);
+  if (stage === null) return null;
+  const find = isObj(raw.find) ? raw.find : null;
+  const apply = isObj(raw.apply) ? raw.apply : null;
+  return {
+    issue,
+    stage,
+    since: str(raw.since),
+    next_due: str(raw.next_due),
+    started: str(raw.started),
+    ended: str(raw.ended),
+    rewrite: num(raw.rewrite),
+    stopped_at: str(raw.stopped_at),
+    reason: str(raw.reason),
+    find: find && { since: str(find.since), problems: list(find.problems).map(problemOf) },
+    suggestions: list(raw.suggestions).map(suggestionOf),
+    apply: apply && {
+      step: str(apply.step),
+      branch: str(apply.branch),
+      head: str(apply.head),
+      files: strings(apply.files),
+      extra: strings(apply.extra),
+      pull: null,
+    },
+  };
+}
+
+// 任務開著時這一份狀態算哪一個 phase。任務關了的另外判。
+function openPhase(state: OuterState): OuterPhase {
+  switch (state.stage) {
+    case "find":
+      return state.rewrite === null ? "finding" : "deciding";
+    case "decide":
+      return "deciding";
+    case "apply":
+      return "applying";
+    case "dropped":
+      return "done";
+    default:
+      return state.stage;
+  }
+}
+
+// 任務上貼了、派工還沒處理的那個決定。k 從 1 算。
+function labelDecision(labels: readonly string[], k: number): OuterDecision | null {
+  return DECISION_WORDS.find(([word]) => labels.includes(`fac-outer-${word}-${k}`))?.[1] ?? null;
+}
+
+const labelChoice = (labels: readonly string[]): OuterChoice | null => CHOICES.find((c) => labels.includes(`fac-outer-${c}`)) ?? null;
+
+// 要不要廠主決定。給開著的那一筆任務用；沒有狀態檔給 null。
+export function outerWaiting(state: OuterState | null, labels: readonly string[]): { waiting: "decide" | "different" | null; count: number } {
+  const phase = state && openPhase(state);
+  if (state && phase === "deciding") {
+    const count = state.suggestions.filter(
+      (s, i) => s.decision === null && labelDecision(labels, i + 1) === null && state.rewrite !== i + 1,
+    ).length;
+    return { waiting: count > 0 ? "decide" : null, count };
+  }
+  return { waiting: phase === "different" && labelChoice(labels) === null ? "different" : null, count: 0 };
+}
+
+const upTo = (station: OuterStation): OuterStation[] => OUTER_STATIONS.slice(0, OUTER_STATIONS.indexOf(station) + 1);
+
+// 停在哪一站，走到哪幾站。
+function position(phase: OuterPhase, state: OuterState | null): { station: OuterStation | null; reached: OuterStation[] } {
+  const at = (station: OuterStation) => ({ station, reached: upTo(station) });
+  switch (phase) {
+    case "never":
+    case "waiting":
+      return { station: null, reached: [] };
+    case "finding":
+      return { station: "找問題", reached: upTo("分層級") };
+    case "deciding":
+      return at("決定");
+    case "applying":
+    case "different":
+    case "merging":
+      return at("進行");
+    case "done":
+      return { station: null, reached: [...OUTER_STATIONS] };
+    case "nothing":
+      return at("開任務");
+    case "failed": {
+      const stopped = oneOf(OUTER_STATIONS, state?.stopped_at);
+      return stopped === null ? { station: null, reached: [] } : at(stopped);
+    }
+    case "closed":
+      // 停在原處。
+      return position(state ? openPhase(state) : "never", state);
+  }
+}
+
+const time = (iso: string | null): number => {
+  const t = iso === null ? NaN : Date.parse(iso);
+  return Number.isNaN(t) ? -Infinity : t;
+};
+
+const NO_STATE: Omit<OuterState, "issue" | "stage"> = {
+  since: null,
+  next_due: null,
+  started: null,
+  ended: null,
+  rewrite: null,
+  stopped_at: null,
+  reason: null,
+  find: null,
+  suggestions: [],
+  apply: null,
+};
+
+// open 是開著的 fac-outer 任務；states 是 .factory/outer/ 裡的每一份狀態檔。
+export function buildOuterView(input: { open: readonly OuterTaskRef[]; states: readonly { issue: number; raw: unknown }[] }): OuterLoopResponse {
+  const states: OuterState[] = [];
+  for (const { issue, raw } of input.states) {
+    const parsed = parseOuterState(issue, raw);
+    if (parsed === null) return { ok: false, reason: `狀態檔 ${issue}.json 的 stage 認不得` };
+    states.push(parsed);
+  }
+
+  // 最近一次：開著的任務裡編號最大的；沒有就是 started 最晚的那一份。
+  const task = [...input.open].sort((a, b) => b.number - a.number)[0];
+  const state = task
+    ? (states.find((s) => s.issue === task.number) ?? null)
+    : ([...states].sort((a, b) => time(b.started) - time(a.started) || b.issue - a.issue)[0] ?? null);
+
+  let phase: OuterPhase;
+  if (state === null) phase = task ? "waiting" : "never";
+  else {
+    phase = openPhase(state);
+    // 任務被手動關掉。merging 不算：PR 合併時任務本來就會關。
+    if (!task && (phase === "finding" || phase === "deciding" || phase === "applying" || phase === "different")) phase = "closed";
+  }
+
+  const labels = task?.labels ?? [];
+  const started = [...states.map((s) => s.started), task?.created_at ?? null].sort((a, b) => time(b) - time(a))[0] ?? null;
+  const { issue: _issue, stage, suggestions, ...rest } = state ?? { issue: null, stage: null, ...NO_STATE };
+
+  return {
+    ok: true,
+    view: {
+      ...rest,
+      phase,
+      issue: task?.number ?? state?.issue ?? null,
+      stage,
+      ...position(phase, state),
+      count: phase === "deciding" ? outerWaiting(state, labels).count : 0,
+      choice: phase === "different" ? labelChoice(labels) : null,
+      suggestions: suggestions.map((s, i) => ({
+        ...s,
+        decision: s.decision ?? (phase === "deciding" && state?.rewrite !== i + 1 ? labelDecision(labels, i + 1) : null),
+      })),
+      last_started: started,
+      can_start: input.open.length === 0,
+      opened_at: task?.created_at ?? null,
+    },
+  };
+}
