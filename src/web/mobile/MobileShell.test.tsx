@@ -101,6 +101,7 @@ describe("底部分頁列", () => {
     [{ page: "m-more" }, "更多"],
     [{ page: "m-new-task" }, "更多"],
     [{ page: "m-dispatch" }, "更多"],
+    [{ page: "m-page-opens" }, "更多"],
   ];
   for (const [route, tab] of cases) {
     it(`${route.page} → aria-current 在「${tab}」，只有一格`, async () => {
@@ -366,17 +367,20 @@ describe("更多頁不再有搬去頭像選單的三項", () => {
 });
 
 describe("更多頁", () => {
-  it("依序：新任務、跑派工、前情知識、亮暗切換、電腦版", async () => {
+  it("依序：新任務、跑派工、前情知識、每一頁被打開幾次、亮暗切換、電腦版", async () => {
     const host = await renderMore();
     const items = [...host.querySelectorAll(".m-more-item")];
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
     expect(items[0]!.textContent).toContain("新任務");
     expect(items[0]!.querySelector("a")!.getAttribute("href")).toBe("#/m/new-task");
     expect(items[1]!.textContent).toContain("跑派工");
     expect(items[1]!.querySelector("a")!.getAttribute("href")).toBe("#/m/dispatch");
     expect(items[2]!.textContent).toContain("前情知識");
-    expect(items[3]!.textContent).toContain("亮暗切換");
-    expect(items[4]!.textContent).toContain("電腦版");
+    expect(items[3]!.textContent).toBe("每一頁被打開幾次");
+    expect(items[3]!.querySelector("a")!.getAttribute("href")).toBe("#/m/page-opens");
+    expect(items[3]!.className).toBe("m-more-item");
+    expect(items[4]!.textContent).toContain("亮暗切換");
+    expect(items[5]!.textContent).toContain("電腦版");
     expect(items[2]!.querySelector("a")!.getAttribute("href")).toBe("#/m/learn");
     expect(tabs(host)).toHaveLength(0);
   });

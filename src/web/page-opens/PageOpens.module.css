@@ -7,6 +7,25 @@
   border-top: 1px solid var(--mantine-color-default-border);
 }
 
+/* 手機次數頁：標題、「過去 7 天」、結論、整張表、說明，由上而下。 */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.pageConcl {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
 /* 結論與右邊的「看全部」：基線對齊。 */
 .head {
   display: flex;

@@ -60,6 +60,7 @@ import { MobileActionPage } from "./mobile/MobileActionPage.tsx";
 import { MobileDispatch } from "./mobile/MobileDispatch.tsx";
 import { MobileNewTask } from "./mobile/MobileNewTask.tsx";
 import { MobileMore } from "./mobile/MobileMore.tsx";
+import { MobilePageOpens } from "./page-opens/MobilePageOpens.tsx";
 import { MobileShell, type Tab } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
 import { MobileTask } from "./mobile/MobileTask.tsx";
@@ -99,10 +100,11 @@ function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer"
   return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify" || r.page === "m-wont-do";
 }
 
-// 展示版不收外迴圈紀錄：直接打網址畫更新日誌。
+// 展示版不收外迴圈紀錄：直接打網址畫更新日誌。開頁次數也不收：手機打次數頁的網址畫「更多」。
 const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
   "factory-log": { page: "update-log" },
   "m-factory-log": { page: "m-specs" },
+  "m-page-opens": { page: "m-more" },
 };
 
 // 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
@@ -597,6 +599,12 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
             <MobileDispatch />
           </MobileActionPage>,
           <ReadyWhen k="now" done />,
+        );
+      case "m-page-opens":
+        return shell(
+          <MobileActionPage>
+            <MobilePageOpens />
+          </MobileActionPage>,
         );
       case "m-specs":
         return tabShell("specs");

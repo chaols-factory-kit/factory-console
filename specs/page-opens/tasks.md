@@ -58,9 +58,9 @@
   - _Boundary: 用量頁區塊_
   - _偏離原計畫：除了 `usage.test.tsx` 與 `ReadyPages.test.tsx`，`usageLoadScreen.test.tsx` 也要改。那一區放在 `WeeklySection` 裡就會多讀一條開頁次數的網址，原本「三題只打自己的請求」的兩條測試改成不算那一條。_
 
-- [ ] 4. 手機次數頁
+- [x] 4. 手機次數頁
   - _Depends: 3_
-- [ ] 4.1 「更多」的入口與次數頁
+- [x] 4.1 「更多」的入口與次數頁
   - 新增 `MobilePageOpens.tsx`，沿用 `PageOpensTable.tsx`，不帶長條
   - `route.ts` 認 `#/m/page-opens`；`App.tsx`、`MobileShell.tsx`、`navModel.ts`、`pageNeeds.ts`、`MobileMore.tsx`、`record.ts` 接上
   - 照原稿 `docs/design/page-opens/mock.html?v=m`，截圖 `shots/mobile-light.png`、`shots/mobile-dark.png`

@@ -3735,6 +3735,7 @@ div.waiting-card-sent {
 }
 /* 在等的卡片：外層是 div（擋住者編號是連結，連結不能套連結），主體仍是整塊連結。虛線框與圖示、文字一起標示，不只靠顏色。 */
 .map-card.holding {
+  position: relative;
   border-style: dashed;
   border-left-style: solid;
 }
@@ -3745,6 +3746,21 @@ div.waiting-card-sent {
   min-width: 0;
   color: inherit;
   text-decoration: none;
+}
+/* 外層是 div 的卡，整張照樣點得到（跟 .sc-main::after 同一招）：滑上去亮的就是會點到的。
+   手機沒有滑過這件事，點得到的範圍照舊。 */
+@media (hover: hover) {
+  .mc-main::after {
+    content: "";
+    position: absolute;
+    inset: -1px -1px -1px -4px;
+    border-radius: 6px;
+  }
+}
+/* 連結裡的東西疊在鋪滿的那一層上面，停上去的提示照舊看得到；點了一樣進這一筆。 */
+.mc-main > * {
+  position: relative;
+  z-index: 1;
 }
 /* 家族標出（card-family-highlight）。不碰底色、框線、陰影與 .flash 的變數：那些是閃爍與等級用的。 */
 .map-card.has-fam {
@@ -3759,6 +3775,7 @@ div.waiting-card-sent {
   position: absolute;
   top: 3px;
   right: 4px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3816,6 +3833,8 @@ div.waiting-card-sent {
   overflow-wrap: anywhere;
 }
 .mc-blocker-item {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -3833,6 +3852,11 @@ div.waiting-card-sent {
 }
 .mc-more {
   font-weight: 700;
+}
+/* 「＋N」的提示寫其餘幾筆是誰，要停得上去。 */
+.mc-more[title] {
+  position: relative;
+  z-index: 1;
 }
 .mc-owner {
   margin-left: 2px;

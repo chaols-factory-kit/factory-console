@@ -65,7 +65,7 @@ export function HistoryPage({
   const page = mobile ? `${css.page} ${css.mobile}` : css.page;
 
   const backLink = (
-    <a className={css.back} href={back.href} data-history-back>
+    <a className={`${css.back} text-link`} href={back.href} data-history-back>
       {`‹ 回到${back.label}`}
     </a>
   );

@@ -207,6 +207,17 @@ describe("手機版", () => {
     expect(calls()).toEqual(["mobile/line"]);
   });
 
+  it("打開次數頁：記成 page-opens，最上面回「更多」", async () => {
+    phone();
+    const { host } = await mount("#/m/page-opens");
+    expect(calls()).toEqual(["mobile/page-opens"]);
+    expect(host.querySelector(".m-action a.m-back")?.getAttribute("href")).toBe("#/m/more");
+    expect(host.querySelector(".m-action h2")?.textContent).toBe("每一頁被打開幾次");
+    expect(requests.filter((u) => u.startsWith("/api/usage/page-opens"))).toHaveLength(1);
+    await advance(60_000);
+    expect(requests.filter((u) => u.startsWith("/api/usage/page-opens"))).toHaveLength(1);
+  });
+
   it("落到產線之後回待決定照記", async () => {
     phone();
     await mount("#/m");

@@ -4,6 +4,7 @@ import "@fontsource/space-grotesk/latin-600.css";
 import "./styles.css";
 import "./mobile/mobile.css";
 import "./updatelog/updatelog.css";
+import "./hover.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { sendPageOpen } from "./page-opens/record.ts";

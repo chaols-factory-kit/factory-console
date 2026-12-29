@@ -52,13 +52,17 @@ export function tasksInBox(tasks: Task[], box: Box): Task[] {
   return tasks.filter((t) => t.state === "open" && t.place?.box === box).sort(sortInBox);
 }
 
-// 框內順序，分四組：0 進行中、1 等廠主決定、2 待派工（含關聯未知、關係還沒讀、kinds 沒有的）、3 等待中。
+// 框內順序，分四組：0 進行中、1 等廠主決定、2 待派工、3 等待中。
+// 等待中是派工不會派的：被別的任務擋住、主任務在等子任務、主任務的子任務都關了在等合併。
+// 子任務還沒開齊的主任務留在待派工（派工會叫規格站回來補開），與 countsOf 的歸類不同。
+// 關聯未知、關係還沒讀、kinds 沒有的也在待派工。
 // 組內先等級由高到低，同級再照 compareSince。回傳新陣列，不改輸入。
 export function orderInBox(list: Task[], kinds: ReadonlyMap<number, BlockView>): Task[] {
   const group = (t: Task): number => {
     if (t.place?.state === "running") return 0;
     if (t.place?.state === "waiting") return 1;
-    return kinds.get(t.number)?.kind === "waiting" ? 3 : 2;
+    const kind = kinds.get(t.number)?.kind;
+    return kind === "waiting" || kind === "children" || kind === "merging" ? 3 : 2;
   };
   return [...list].sort((a, b) => group(a) - group(b) || sortInBox(a, b));
 }
@@ -330,7 +334,7 @@ export function PipelineMap({
         })}
         <div className="map-foot">
           <MapLegend />
-          <a className="map-done" href="#/done">
+          <a className="map-done text-link" href="#/done">
             已完成 {closed} 筆
             <Icon of={GoTo} size={12} />
           </a>

@@ -35,6 +35,7 @@ describe("navModel：current 五格", () => {
     [{ page: "m-more" }, null],
     [{ page: "m-new-task" }, null],
     [{ page: "m-dispatch" }, null],
+    [{ page: "m-page-opens" }, null],
     [{ page: "m-task", number: 5, raw: "5" }, "home"],
     [{ page: "m-review", number: 5, raw: "5" }, "home"],
     [{ page: "m-verify", number: 5, raw: "5" }, "home"],

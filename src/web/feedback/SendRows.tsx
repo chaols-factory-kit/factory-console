@@ -39,7 +39,7 @@ function SendRow({ entry, onDismiss }: { entry: SendEntry; onDismiss: (id: numbe
           {num === "" ? null : <span className={css["task"]}>{num}</span>}
           <div className={css["reason"]}>{entry.reason}</div>
           {entry.task === null ? null : (
-            <a className={css["back"]} href={focusHref(entry.task, entry.actionKey, window.location.hash.startsWith("#/m/"))}>
+            <a className={`${css["back"]} text-link`}href={focusHref(entry.task, entry.actionKey, window.location.hash.startsWith("#/m/"))}>
               回到 #{entry.task} 再按一次
             </a>
           )}

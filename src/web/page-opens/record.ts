@@ -48,6 +48,7 @@ const RULES: { [P in Route["page"]]: Rule<P> } = {
   "m-more": (_r, m) => phone(page("more"), m),
   "m-new-task": (_r, m) => phone(page("new-task"), m),
   "m-dispatch": (_r, m) => phone(page("dispatch"), m),
+  "m-page-opens": (_r, m) => phone(page("page-opens"), m),
   // 舊規格網址：電腦版馬上換到別頁，不記。
   spec: (_r, m) => (m ? WAITING : null),
 };

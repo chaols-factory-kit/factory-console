@@ -114,7 +114,7 @@ export function RepoChip({
   if (tab !== null && tab.commit !== null) {
     versionRow = (
       <Tooltip label={tab.commit.slice(0, 7)}>
-        <a className="repo-popover-version" href={tab.url} target="_blank" rel="noopener noreferrer" title={tab.commit.slice(0, 7)}>
+        <a className="repo-popover-version text-link" href={tab.url} target="_blank" rel="noopener noreferrer" title={tab.commit.slice(0, 7)}>
           版本 <Code>{versionLabel(tab.merged_at)}</Code>
         </a>
       </Tooltip>
