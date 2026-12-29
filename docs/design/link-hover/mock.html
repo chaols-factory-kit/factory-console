@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>連結滑過效果</title>
-<meta name="claude:search" content="任務卡與文字連結的滑過效果對照稿。並排比較現在的樣子與三個版本，滑鼠可以直接在卡片與連結上試，也有固定住的畫面可以對照。">
+<meta name="claude:search" content="任務卡與文字連結的滑過效果對照稿。並排比較現在的樣子與三個版本，滑鼠可以直接在卡片與連結上試，也有固定住的畫面可以對照。下半段比較狀態卡的列、子任務清單與分批圖。">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1a1b1e);--ink:light-dark(#212529,#dee2e6);--dim:light-dark(#59636e,#a5adb5);--line:light-dark(#ced4da,#373a40);--card:light-dark(#fff,#242424);--link:light-dark(#1971c2,#74c0fc);--linkbg:light-dark(#d0ebff,#1c3a5a);--cardbg:light-dark(#f1f3f5,#2e2e2e);--cardline:light-dark(#868e96,#909296);--sev:light-dark(#ff7a00,#ffa033);--pick:light-dark(#f3f0ff,#25223a)}
 :root[data-theme=light]{color-scheme:light}
@@ -33,6 +33,16 @@ h3{font-size:13px;font-weight:400;color:var(--dim);margin:14px 0 5px}
 .k .card:hover:not(:has(.ref:hover)),.k .card.on{background:var(--cardbg);border-top-color:var(--cardline);border-right-color:var(--cardline);border-bottom-color:var(--cardline)}
 .t .ref:hover::after,.t .ref.on::after{content:"去 " attr(data-n);position:absolute;left:0;top:calc(100% + 5px);padding:1px 8px;border-radius:4px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:400;white-space:nowrap}
 .still{pointer-events:none}
+.rows{margin-top:44px}.rows h2.t{font-size:26px;margin-bottom:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.two section.y{background:var(--pick)}
+.two a{color:inherit;text-decoration:none}
+.stat{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px 8px}.stat strong{display:block;font-size:26px;line-height:1.2;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:8px}
+.stat a{display:flex;align-items:center;gap:8px;height:28px;font-size:13px;border-radius:6px}.stat i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px;white-space:nowrap}.stat a span,.sub a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{background:var(--card);padding:4px 12px;border-radius:6px}.sub a{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sub span{flex:1}
+.wave{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center;font-size:15px;margin-bottom:10px}.wave div{display:flex;flex-wrap:wrap;gap:8px}.wave a{flex:1 1 120px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card)}.wave small{display:block;color:var(--dim)}.wave .g{border-color:#40c057}.wave .u{border-color:#228be6}.wave .w{border-style:dashed}
+.y .stat a:hover,.y .stat a.on,.y .wave a:hover,.y .wave a.on{background:var(--cardbg)}
+.y .sub a:hover,.y .sub a.on{background:var(--cardbg);box-shadow:-6px 0 var(--cardbg),6px 0 var(--cardbg)}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
 a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 @media(max-width:960px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.cols{grid-template-columns:minmax(0,1fr)}.d{min-height:0}}
@@ -43,6 +53,9 @@ a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 <h1>連結滑過去要有什麼效果</h1>
 <p>第一張卡可以直接用滑鼠試：先滑卡片，再滑「等待」後面的編號。下面兩張是固定住的樣子，方便比較。任務是假的。</p>
 <div class="cols" id="cols"></div>
+<div class="rows" id="rows"><h2 class="t">整列能點的三處，一起改</h2>
+<p>每一列或每一格都可以滑。右邊的第一列先固定成滑過去的樣子，方便比較。</p>
+<div class="two" id="two"></div></div>
 </main>
 <script>
 {
@@ -56,6 +69,11 @@ const say=(l,still)=>`<p class="say ${still?"still":""}"${still?" inert":""}>這
 const cols=document.getElementById("cols");
 cols.innerHTML=V.map(([v,c,t,d])=>`<section data-v="${v}" class="${c}"><h2>${t}</h2><p class="d">${d}</p><h3>自己滑滑看</h3>${card("","")}<h3>滑在卡片上</h3>${card("on","",1)}<h3>滑在編號上</h3>${card("","on",1)}<h3 style="margin-top:34px">文章裡的連結，可以滑</h3>${say("")}<h3>文章裡的連結，滑過去的樣子</h3>${say("on",1)}</section>`).join("");
 cols.addEventListener("click",e=>{if(e.target.closest("a"))e.preventDefault()});
+const three=on=>`<h3>首頁狀態卡下段的列</h3><div class="stat">進行中<strong>3</strong><a class="${on}" href="#rows"><i>實作</i>#1198<span>日期元件</span></a><a href="#rows"><i>驗證</i>#1201<span>報表的檔名帶日期</span></a></div>
+<h3>子任務清單</h3><div class="sub"><a class="${on}" href="#rows">1<span>日期元件</span>#1198<b>實作</b></a><a href="#rows">2<span>報表的檔名帶日期</span>#1201<b>驗證</b></a><a href="#rows">3<span>匯出按鈕</span>#1202<b>等待中</b></a></div>
+<h3>子任務的分批圖</h3><div class="wave">第 1 批<div><a class="g ${on}" href="#rows">1. 日期元件<small>已上線</small></a><a class="u" href="#rows">2. 檔名帶日期<small>驗證</small></a></div></div><div class="wave">第 2 批<div><a class="w" href="#rows">3. 匯出按鈕<small>等第 1 批</small></a></div></div>`;
+document.getElementById("two").innerHTML=`<section><h2>不改</h2><p class="d" style="min-height:0">滑上去沒有變化，跟現在一樣。</p>${three("")}</section><section class="y"><h2>一起改（定案）</h2><p class="d" style="min-height:0">滑到哪一列，那一列變底色。狀態的框色不變。</p>${three("on")}</section>`;
+document.getElementById("rows").addEventListener("click",e=>{if(e.target.closest("a"))e.preventDefault()});
 }
 </script>
 </body>
