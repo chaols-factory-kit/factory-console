@@ -96,6 +96,7 @@ describe("底部分頁列", () => {
     [{ page: "m-done" }, "已完成"],
     [{ page: "m-specs" }, "更新日誌"],
     [{ page: "m-spec-view", name: "x" }, "更新日誌"],
+    [{ page: "m-factory-log" }, "更新日誌"],
     [{ page: "m-learn", lesson: null }, "更多"],
     [{ page: "m-more" }, "更多"],
     [{ page: "m-new-task" }, "更多"],

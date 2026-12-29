@@ -10,6 +10,7 @@ import { TaskDrawerProvider, useTaskDrawer } from "./taskDrawer/TaskDrawerContex
 import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
 import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
+import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
@@ -18,7 +19,7 @@ import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
-import { loadGaps, pollGaps } from "./load/gaps.ts";
+import { loadGaps, loadGapsSettled, pollGaps } from "./load/gaps.ts";
 import { useClock } from "./poll/clock.ts";
 import { usePoll } from "./poll/usePoll.ts";
 import { quotaFromRate } from "./quota/fromRate.ts";
@@ -93,6 +94,12 @@ export function overlayRefreshed(tasks: Task[], byNumber: ReadonlyMap<number, Ta
 function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" }> {
   return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify";
 }
+
+// 展示版不收外迴圈紀錄：直接打網址畫更新日誌。
+const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
+  "factory-log": { page: "update-log" },
+  "m-factory-log": { page: "m-specs" },
+};
 
 // 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
 function DrawerProbe({ target }: { target: { current: number | null } }): ReactNode {
@@ -207,7 +214,8 @@ function isDirectTaskRoute(route: Route, mobile: boolean): boolean {
 
 function AppBody(): ReactNode {
   const isMobile = useIsMobile();
-  const [rawRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const [parsedRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const rawRoute = (SHOWCASE ? SHOWCASE_INSTEAD[parsedRoute.page] : undefined) ?? parsedRoute;
   useEffect(() => {
     const onHash = (): void => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", onHash);
@@ -556,6 +564,8 @@ function AppBody(): ReactNode {
         );
       case "m-specs":
         return tabShell("specs");
+      case "m-factory-log":
+        return shell(<FactoryLogPage mobile />);
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
@@ -624,7 +634,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
-        <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
+        <ReadyWhen k="gaps" done={loadGapsSettled(load.lines) || poll.polled || poll.stale !== null || poll.status === "off"} />
         <ReadyWhen k="queue" done={!queuePending} />
         <Home
           tasks={homeTasks}
@@ -678,6 +688,8 @@ function AppBody(): ReactNode {
         <SpecRedirect key={route.name} name={route.name} tasks={state.tasks} />
       ) : route.page === "update-log-item" ? (
         <UpdateLogDetail key={route.raw} number={route.number} raw={route.raw} />
+      ) : route.page === "factory-log" ? (
+        <FactoryLogPage />
       ) : (
         <UpdateLog />
       )}

@@ -17,11 +17,12 @@ describe(".factory/contract.json：讀完了的訊號", () => {
 });
 
 describe(".factory/contract.json：讀取畫面", () => {
-  it("up_command 在 seed 模式帶 40 毫秒的延遲，build 之後、start 之前起展示版", () => {
+  it("up_command 在 seed 模式不帶讀取延遲，build 之後、start 之前起展示版", () => {
     const steps = contract.preview.up_command.split(" && ");
     expect(steps).toContain("node scripts/showcase/start.mjs");
     expect(steps.indexOf("node scripts/showcase/start.mjs")).toBeGreaterThan(steps.indexOf("npm run build"));
-    expect(contract.preview.up_command.endsWith("CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start")).toBe(true);
+    expect(contract.preview.up_command).not.toContain("CONSOLE_SEED_DELAY_MS");
+    expect(contract.preview.up_command.endsWith("CONSOLE_SOURCE=seed npm start")).toBe(true);
   });
 
   it("up_command 先建一般版，再用樣本快照建展示版並放進 dist/showcase，最後才起 server", () => {

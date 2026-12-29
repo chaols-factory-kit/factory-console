@@ -13,6 +13,8 @@ const PAGES = 6;
 const LAST_PAGE_SIZE = 34;
 const TOTAL = (PAGES - 1) * 100 + LAST_PAGE_SIZE;
 const BROKEN_PAGE = 5;
+// /api/tasks 會讀五百多筆時間線，超過預設的 5 秒。
+const TASKS_TIMEOUT_MS = 30_000;
 
 // 內文要夠長：整頁原文得大到展開成參數時堆疊會爆。
 const issuesOf = (page: number): unknown[] =>
@@ -40,6 +42,11 @@ function fakeGithub(paging: Paging) {
   const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(String(input));
     const json = { "content-type": "application/json; charset=utf-8" };
+    // 規格分支清單回「沒有任何規格分支」，/api/tasks 才回得了 200。
+    if (url.pathname === "/graphql" && String(init?.body).includes("refs/heads/spec/")) {
+      const repository = { defaultBranchRef: { name: "main", target: { oid: "head" } }, refs: { nodes: [], pageInfo: { hasNextPage: false } } };
+      return new Response(JSON.stringify({ data: { repository } }), { status: 200, headers: json });
+    }
     if (!url.pathname.endsWith("/issues") || url.searchParams.get("state") !== "all") {
       return new Response("[]", { status: 200, headers: json });
     }
@@ -66,6 +73,21 @@ function fakeGithub(paging: Paging) {
   return reader!;
 }
 
+// 新的控制台：等於剛啟動、沒有通知暫存。
+function freshConsole(paging: Paging) {
+  const app = createApp({
+    port: 4872,
+    repo: "o/r",
+    source: "github",
+    hasCredential: () => true,
+    webRoot: "/nonexistent",
+    now: () => "2026-02-01T00:00:00Z",
+    reader: fakeGithub(paging),
+    line: { table: loadDispatchTable(ROOT), account: "owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+  });
+  return (path: string) => app.request(path, { headers: { Host: "127.0.0.1:4872" } });
+}
+
 describe("任務清單的某一頁回了不完整的 JSON", () => {
   it.each<Paging>(["last", "next-only"])("第一次讀取失敗，下一次就成功，筆數完整（Link：%s）", async (paging) => {
     const reader = fakeGithub(paging);
@@ -75,18 +97,39 @@ describe("任務清單的某一頁回了不完整的 JSON", () => {
     expect(new Set(second.map((t) => t.number)).size).toBe(TOTAL);
   });
 
+  it("/api/notifications 剛啟動時回 502，寫明 GitHub 的回應不完整", async () => {
+    const get = freshConsole("next-only");
+    const res = await get("/api/notifications?tab=count");
+    expect(res.status).toBe(502);
+    expect(await res.text()).toContain("GitHub 的回應不完整");
+  });
+
+  it("/api/notifications 下一次請求回 200", async () => {
+    const get = freshConsole("next-only");
+    await get("/api/notifications?tab=count");
+    const res = await get("/api/notifications?tab=count");
+    expect(res.status).toBe(200);
+  });
+
+  it("/api/tasks 回 502，寫明 GitHub 的回應不完整", async () => {
+    const get = freshConsole("next-only");
+    const res = await get("/api/tasks");
+    expect(res.status).toBe(502);
+    expect(await res.text()).toContain("GitHub 的回應不完整");
+  }, TASKS_TIMEOUT_MS);
+
+  it("/api/tasks 下一次請求回 200，任務筆數完整", async () => {
+    const get = freshConsole("next-only");
+    await get("/api/tasks");
+    const res = await get("/api/tasks");
+    expect(res.status).toBe(200);
+    const { tasks } = (await res.json()) as { tasks: { number: number }[] };
+    expect(tasks).toHaveLength(TOTAL);
+    expect(new Set(tasks.map((t) => t.number)).size).toBe(TOTAL);
+  }, TASKS_TIMEOUT_MS);
+
   it("載入畫面的「任務清單」寫得出是 GitHub 的回應不完整", async () => {
-    const app = createApp({
-      port: 4872,
-      repo: "o/r",
-      source: "github",
-      hasCredential: () => true,
-      webRoot: "/nonexistent",
-      now: () => "2026-02-01T00:00:00Z",
-      reader: fakeGithub("next-only"),
-      line: { table: loadDispatchTable(ROOT), account: "owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
-    });
-    const res = await app.request("/api/load", { headers: { Host: "127.0.0.1:4872" } });
+    const res = await freshConsole("next-only")("/api/load");
     const events = (await res.text())
       .split("\n")
       .filter((l) => l !== "")

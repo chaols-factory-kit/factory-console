@@ -1212,6 +1212,9 @@
   /* 執行紀錄：失敗列的紅底，以及疊在它上面的慢與貴的字色（--warn 疊在紅底上只有 4.37）。 */
   --run-failed-bg: #fff0f0;
   --warn-on-danger: #9c4c00;
+  /* 執行紀錄：沒過、後來過了的綠底，以及那一列的動詞與狀態字。 */
+  --run-later-bg: #e9f7ec;
+  --run-later-text: #1c6b33;
   /* 換框的卡片閃的顏色：底色與外圈。 */
   --flash-bg: #ffe8a3;
   --flash-ring: #e67700;
@@ -1326,6 +1329,8 @@
   --warn: #d29922;
   --run-failed-bg: #3b2020;
   --warn-on-danger: var(--warn);
+  --run-later-bg: #1b3323;
+  --run-later-text: #8fd6a3;
   --flash-bg: #5c4300;
   --flash-ring: #ffa94d;
   --line-visited: #51cf66;
@@ -2987,7 +2992,8 @@
 .next-bar {
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  /* 高過 ReturnBar 的 6：兩條貼在同一個位置，接手的那一條要在上面 */
+  z-index: 7;
   container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
@@ -6052,6 +6058,13 @@ svg.tabler-icon {
 .run-filter-chip[data-kind="failed"][aria-pressed="true"] {
   background: var(--run-failed-bg);
 }
+.run-filter-chip[data-kind="later"] {
+  border-color: var(--run-later-text);
+  color: var(--run-later-text);
+}
+.run-filter-chip[data-kind="later"][aria-pressed="true"] {
+  background: var(--run-later-bg);
+}
 .run-starting {
   display: flex;
   align-items: center;
@@ -6070,9 +6083,15 @@ svg.tabler-icon {
 .run-call[data-status="failed"] {
   background: var(--run-failed-bg);
 }
+.run-call[data-status="later"] {
+  background: var(--run-later-bg);
+}
+.run-call[data-hit="true"] {
+  outline: 2px solid var(--mantine-color-anchor);
+}
 .run-call-head {
   display: grid;
-  grid-template-columns: 8ch auto minmax(0, 1fr) 4.5em 5.5em 5em;
+  grid-template-columns: 8ch auto minmax(0, 1fr) minmax(4.5em, auto) 5.5em 5em;
   gap: 0.6rem;
   align-items: baseline;
   width: 100%;
@@ -6131,6 +6150,59 @@ svg.tabler-icon {
 .run-call[data-status="blocked"] .run-call-mark {
   color: var(--mantine-color-blue-text);
 }
+/* 「沒過，後來過了」與「過了，前面 N 次沒過」的狀態字。 */
+.run-call-note {
+  color: var(--run-later-text);
+}
+.run-later-count,
+.run-jump {
+  font: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.run-later-count {
+  color: var(--run-later-text);
+}
+.run-jump {
+  color: var(--mantine-color-anchor);
+}
+.run-call-next {
+  margin: 0.2rem 0 0;
+  color: var(--mantine-color-dimmed);
+}
+/* 綠底上每一種字的對比都要到 4.5。顏色照 docs/design/run-log-later-passed/mock.html。 */
+.run-call[data-status="later"] .run-call-verb {
+  color: var(--run-later-text);
+}
+.run-call[data-status="later"] .run-call-time {
+  color: #56606a;
+}
+.run-call[data-status="later"] .run-call-error {
+  color: #b02525;
+}
+.run-call[data-status="later"] .run-jump {
+  color: #1761a5;
+}
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-call-time {
+  color: #a6b0a9;
+}
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-call-error {
+  color: #ff9d9d;
+}
+:root[data-mantine-color-scheme="dark"] .run-call[data-status="later"] .run-jump {
+  color: #7cc0ff;
+}
+.run-call[data-status="later"] .run-call-tokens,
+.run-call[data-status="later"] .run-call-next {
+  color: inherit;
+}
+.run-call[data-status="later"] .run-call-dur[data-warn],
+.run-call[data-status="later"] .run-call-cost[data-warn] {
+  color: var(--warn-on-danger);
+}
 .run-call-spin {
   display: inline-block;
   width: 0.8em;
@@ -6157,6 +6229,31 @@ svg.tabler-icon {
   .run-call-mark,
   .run-call-cost {
     display: none;
+  }
+}
+/* 手機：兩種綠字的列，狀態字放第二行，從目標那一欄起。
+   手機外殼的 .m-shell button 把每顆按鈕變成 flex、至少 44px，下面幾條要比它重。
+   flex 排不出第二行，所以只有這兩種列改成格線，欄寬照字寬，跟旁邊的列對得齊；
+   其他列照舊。時間與總覽的數字留在句子裡。 */
+@media (max-width: 640px) {
+  .run-call .run-call-note {
+    display: inline-flex;
+    grid-column: 3 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+  .m-shell .run-call[data-status="later"] .run-call-head,
+  .m-shell .run-call[data-status="passed"] .run-call-head {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, auto) auto minmax(0, 1fr);
+    align-items: baseline;
+    align-content: center;
+  }
+  .run-calls .run-jump,
+  .run-calls .run-failed-count,
+  .run-calls .run-later-count {
+    display: inline-block;
+    min-height: 0;
   }
 }
 .run-call-input,

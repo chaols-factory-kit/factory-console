@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { DesignPreview } from "./DesignPreview.tsx";
+import css from "./DesignPreview.module.css";
 import { DesignClosedContext } from "./designClosed.ts";
 
 beforeAll(() => {
@@ -544,6 +545,107 @@ describe("記住收起來的路徑（design-preview-open 2.2）", () => {
     await click(toggle(row(host, "docs/design/solo.md")));
     await click(toggle(row(host, "docs/design/solo.md")));
     expect([...closed]).toEqual([]);
+  });
+});
+
+describe("灰底（design-preview-open 3.1）", () => {
+  const papers = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(`.${css.paper}`)];
+  // 只看這一列自己的內容，不含子列的。
+  const paperOf = (host: HTMLElement, path: string): HTMLElement | null =>
+    row(host, path).querySelector<HTMLElement>(`:scope > [data-design-body] > .${css.paper}`);
+
+  beforeEach(() => {
+    responses["/api/design-dir"] = tree({ [F]: FULL });
+    responses["/api/design-file"] = () => new Response("# 說明文件", { status: 200 });
+  });
+
+  it("文件、圖片、網頁畫出來才掛；網頁下面那行小字一起在裡面", async () => {
+    expect(css.paper).toBeTruthy();
+    const { host } = await mount(bodyOf(F, "docs/design/a.png", "docs/design/p.html"));
+    expect(paperOf(host, README)!.textContent).toContain("說明文件");
+    await click(toggle(row(host, "docs/design/a.png")));
+    expect(paperOf(host, "docs/design/a.png")!.querySelector("img")).not.toBeNull();
+    await click(toggle(row(host, "docs/design/p.html")));
+    const web = paperOf(host, "docs/design/p.html")!;
+    expect(web.querySelector("iframe")).not.toBeNull();
+    expect(web.textContent).toContain("在隔離的框裡跑");
+  });
+
+  it("資料夾與檔案那一條不掛", async () => {
+    const { host } = await mount(bodyOf(F));
+    expect(paperOf(host, F)).toBeNull();
+    for (const el of host.querySelectorAll("[data-design-toggle]")) expect(el.closest(`.${css.paper}`)).toBeNull();
+    expect(papers(host)).toHaveLength(1);
+  });
+
+  it("讀取中不掛", async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    const { host } = await mount(bodyOf(F, "docs/design/n.md", "docs/design/p.html"));
+    await click(toggle(row(host, "docs/design/n.md")));
+    await click(toggle(row(host, "docs/design/p.html")));
+    expect(host.querySelectorAll("[aria-busy='true']")).toHaveLength(3);
+    expect(papers(host)).toHaveLength(0);
+  });
+
+  it.each([
+    [502, "讀取失敗"],
+    [404, "尚未合併，看不到"],
+  ])("%s：文件與圖片都不掛（%s）", async (status, text) => {
+    responses["/api/design-file"] = () => new Response("x", { status });
+    const { host } = await mount(bodyOf("docs/design/n.md", "docs/design/a.png"));
+    await click(toggle(row(host, "docs/design/n.md")));
+    await click(toggle(row(host, "docs/design/a.png")));
+    await act(async () => {
+      host.querySelector("img")!.dispatchEvent(new Event("error"));
+    });
+    expect(row(host, "docs/design/n.md").textContent).toContain(text);
+    expect(row(host, "docs/design/a.png").textContent).toContain(text);
+    expect(papers(host)).toHaveLength(0);
+  });
+
+  it("沒有設計稿預覽不掛", async () => {
+    responses["/api/design-origin"] = () => new Response("no", { status: 404 });
+    const { host } = await mount(bodyOf("docs/design/p.html"));
+    await click(toggle(row(host, "docs/design/p.html")));
+    expect(host.textContent).toContain("這個環境沒有設計稿預覽");
+    expect(papers(host)).toHaveLength(0);
+  });
+});
+
+describe("收合貼住的列（design-preview-open 3.3）", () => {
+  beforeEach(() => {
+    responses["/api/design-file"] = () => new Response("# 說明文件", { status: 200 });
+  });
+
+  const place = (el: HTMLElement, top: number): void => {
+    el.getBoundingClientRect = () => ({ top }) as DOMRect;
+  };
+
+  it("貼住時按收合：內容收掉之後捲回原位", async () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    const { host } = await mount(bodyOf("docs/design/n.md"));
+    await click(toggle(rows(host)[0]!));
+    place(rows(host)[0]!, -300);
+    let openWhenScrolled: boolean | null = null;
+    scrollBy.mockImplementation(() => {
+      openWhenScrolled = rows(host)[0]!.querySelector("[data-design-body]") !== null;
+    });
+    await click(toggle(rows(host)[0]!));
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(scrollBy).toHaveBeenCalledWith(0, -300);
+    expect(openWhenScrolled).toBe(false);
+    scrollBy.mockRestore();
+  });
+
+  it("沒貼住時按收合，以及按展開：不捲", async () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    const { host } = await mount(bodyOf("docs/design/n.md"));
+    place(rows(host)[0]!, -300);
+    await click(toggle(rows(host)[0]!));
+    place(rows(host)[0]!, 200);
+    await click(toggle(rows(host)[0]!));
+    expect(scrollBy).not.toHaveBeenCalled();
+    scrollBy.mockRestore();
   });
 });
 

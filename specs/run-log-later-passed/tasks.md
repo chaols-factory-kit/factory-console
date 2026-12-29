@@ -21,9 +21,10 @@
   - _Requirements: 1.1, 1.2, 2.1, 2.4_
   - _Boundary: B1 判定與預覽資料_
 
-- [ ] 2. B2 執行紀錄畫面
+- [x] 2. B2 執行紀錄畫面
   - _Depends: 1_
-- [ ] 2.1 兩種列、點開、跳過去、總覽、篩選、手機、深淺色
+- [x] 2.1 兩種列、點開、跳過去、總覽、篩選、手機、深淺色
+  - _偏離原計畫：design 與 390.png 當手機的列是格線排的。code 的手機外殼 `.m-shell button` 把列頭蓋成 flex，現在的清單本來就沒有照欄對齊。改成只有 later 與 passed 兩種列用格線（欄寬照字寬），其他列照舊。同一條規則讓總覽的數字與時間按鈕各自占一行，改回留在句子裡_
   - 動手前讀 `docs/design/run-log-later-passed/README.md` 與 `mock.html`。必須遵循
   - 新增 `src/web/task/run/laterPass.ts`，匯出 `laterOf`。定位畫面之後會用同一個
   - `CallRow.tsx`、`RunCalls.tsx`：一列的四種樣子、點開多一行、時間按鈕、捲到那一列並框 1.5 秒、展開狀態改存使用者自己的選擇

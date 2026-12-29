@@ -12,6 +12,9 @@ export type Route =
   | { page: "task"; number: number | null; raw: string; station: StepKey | "unknown" | null; run?: number | "latest"; history?: true }
   | { page: "done" }
   | { page: "usage" }
+  // 外迴圈紀錄。
+  | { page: "factory-log" }
+  | { page: "m-factory-log" }
   | { page: "learn"; lesson: string | null }
   | { page: "m-learn"; lesson: string | null }
   | { page: "m-home" }
@@ -54,6 +57,7 @@ function parseMobile(hash: string): Route | null {
   if (/^#\/m\/line\/?$/.test(hash)) return { page: "m-line" };
   if (/^#\/m\/done\/?$/.test(hash)) return { page: "m-done" };
   if (/^#\/m\/more\/?$/.test(hash)) return { page: "m-more" };
+  if (/^#\/m\/outer-loop-log\/?$/.test(hash)) return { page: "m-factory-log" };
   if (/^#\/m\/new-task\/?$/.test(hash)) return { page: "m-new-task" };
   if (/^#\/m\/dispatch\/?$/.test(hash)) return { page: "m-dispatch" };
   if (/^#\/m\/specs\/?$/.test(hash)) return { page: "m-specs" };
@@ -97,6 +101,7 @@ export function parseRoute(rawHash: string): Route {
   if (mobile) return mobile;
   if (/^#\/done\/?$/.test(hash)) return { page: "done" };
   if (/^#\/usage\/?$/.test(hash)) return { page: "usage" };
+  if (/^#\/outer-loop-log\/?$/.test(hash)) return { page: "factory-log" };
   const learn = /^#\/learn(?:\/([^/]+))?\/?$/.exec(hash);
   if (learn) return { page: "learn", lesson: learnLesson(learn[1]) };
   // #/task/<編號>[/<站>]。沒帶站名是 null；帶了認不得是 "unknown"。舊的決定頁網址不解析，落到首頁。

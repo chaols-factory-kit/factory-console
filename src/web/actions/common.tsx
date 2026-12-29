@@ -26,6 +26,8 @@ export interface UseSendMeta extends SendMeta {
   decision?: boolean;
   // 按下那一刻該筆的 place。decision 時用來判放手。沒給就記成 null。
   seenAt?: Signature;
+  // 按的是哪一排。下一筆那一條只畫在這一排。沒給是 main（中欄與手機）。
+  anchor?: string;
 }
 
 // 成功之後做的事。拿得到伺服器回的結果（例如合併回「已進佇列」）。
@@ -73,7 +75,7 @@ export function useSend(
     setActive({ key: m.actionKey, phase: "sent" });
     const decided = m.decision === true && m.task !== null ? m.task : null;
     if (decided !== null) {
-      beginDecision(decided, m.seenAt ?? NO_SIGNATURE, m.doneLabel);
+      beginDecision(decided, m.seenAt ?? NO_SIGNATURE, m.doneLabel, m.anchor);
       lockButton(m.actionKey, decided, m.seenAt ?? NO_SIGNATURE);
     }
     const fail = (reason: string): void => {

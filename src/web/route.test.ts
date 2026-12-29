@@ -200,4 +200,13 @@ describe("手機路由", () => {
     expect(parseRoute("#/update-log/abc")).toEqual({ page: "update-log-item", number: null, raw: "abc" });
     expect(parseRoute("#/update-log/1/2")).toEqual({ page: "home" });
   });
+
+  it("外迴圈紀錄：電腦與手機各一個網址", () => {
+    expect(parseRoute("#/outer-loop-log")).toEqual({ page: "factory-log" });
+    expect(parseRoute("#/outer-loop-log/")).toEqual({ page: "factory-log" });
+    expect(parseRoute("#/m/outer-loop-log")).toEqual({ page: "m-factory-log" });
+    expect(parseRoute("#/m/outer-loop-log/")).toEqual({ page: "m-factory-log" });
+    expect(parseRoute("#/outer-loop-log/1")).toEqual({ page: "home" });
+    expect(parseRoute("#/m/outer-loop-log/1")).toEqual({ page: "m-home" });
+  });
 });

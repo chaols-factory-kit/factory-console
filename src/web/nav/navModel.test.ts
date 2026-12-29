@@ -61,6 +61,14 @@ describe("navModel：麵包屑", () => {
     ]);
   });
 
+  it("外迴圈紀錄：亮更新日誌；電腦三段麵包屑，手機由頁面自己畫", () => {
+    expect(navModel({ page: "factory-log" })).toEqual({
+      current: "specs",
+      crumbs: [HOME, { label: "更新日誌", href: "#/update-log" }, { label: "外迴圈紀錄", href: null }],
+    });
+    expect(navModel({ page: "m-factory-log" })).toEqual({ current: "specs", crumbs: [] });
+  });
+
   it("update-log-item：產線 / 更新日誌 / #編號", () => {
     expect(navModel({ page: "update-log-item", number: 5, raw: "5" }).crumbs).toEqual([
       HOME,

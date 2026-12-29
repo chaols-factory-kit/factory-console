@@ -3,7 +3,7 @@
   "product_form": "web",
   "design": { "system": "docs/design-system.md" },
   "preview": {
-    "up_command": "(sha256sum -c --status .factory/tmp/deps.sha256 || npm ci) && npm run build && node scripts/showcase/start.mjs && npm run showcase:seed && npm run build:showcase && cp -r .factory/tmp/showcase-seed/. dist/showcase/ && CONSOLE_SOURCE=seed CONSOLE_SEED_DELAY_MS=40 npm start",
+    "up_command": "(sha256sum -c --status .factory/tmp/deps.sha256 || npm ci) && npm run build && node scripts/showcase/start.mjs && npm run showcase:seed && npm run build:showcase && cp -r .factory/tmp/showcase-seed/. dist/showcase/ && CONSOLE_SOURCE=seed npm start",
     "address": "http://127.0.0.1:4870",
     "ready_timeout_seconds": 600,
     "ready_selector": "main[data-ready=\"true\"]",
@@ -64,7 +64,7 @@
       {"name": "一筆任務的關係讀不到", "how": "seed 模式，開那一筆（見 seed/ 裡標 relations_fail 的任務）", "from": "specs/gate-related-tasks/"},
       {"name": "整份關係沒有憑證", "how": "seed 模式，網址加 ?seed-fail=relations-no-credential。首頁最上面有沒有憑證標示", "from": "specs/gate-related-tasks/"},
       {"name": "關聯讀取失敗而有憑證", "how": "seed 模式，網址加 ?seed-fail=relations。重試一樣失敗", "from": "specs/relations-retry-credential/"},
-      {"name": "驗證站：主任務還沒讀到", "how": "seed 模式，開 #9736（停在驗證關卡的子任務，主任務 #9735 帶 fac-gate-engineer），網址加 ?seed-relations-slow=4000。關聯慢 4 秒才回", "from": "specs/gate-parent-loading/"},
+      {"name": "驗證站：主任務還沒讀到", "how": "seed 模式，直接開任務網址（#9736 是停在驗證關卡的子任務，主任務 #9735 帶 fac-gate-engineer），在 # 前面加 ?seed-load-slow=4000：#/task/9736/verify，手機 #/m/task/9736。任務頁先畫出來，整座工廠約 8 秒後才讀完，在那之前驗證站「決定」那一塊寫「讀取中」。從首頁點進去看不到", "from": "specs/gate-parent-loading/"},
       {"name": "關聯讀取失敗，重試一次就好", "how": "seed 模式，網址加 ?seed-fail=relations-once。第一次讀失敗，按重試之後讀得到", "from": "specs/relations-retry-credential/"},
       {"name": "通知：新到好幾筆", "how": "`seed` 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:arrivals`", "from": "specs/gate-notify/"},
       {"name": "提示：新到一筆", "how": "`seed` 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:single`。亮色與深色各看一次；窄螢幕看一次；按叉收起後鈴鐺紅點還在", "from": "specs/toast-bell-style/"},
@@ -132,8 +132,9 @@
       {"name": "帳號還問不到", "how": "seed 模式，網址加 ?seed-fail=account。開有 PR 的任務（例如 #110）的審查站與驗證站，中欄寫「還不知道你的 GitHub 帳號，證據先不顯示」，合併鈕不可用；不加參數就沒有那一句", "from": "specs/account-retry/"},
       {"name": "展示版", "how": "開 http://127.0.0.1:4871/（不是 4870）。看產線地圖、站的抽屜、任務頁、動作紀錄頁：每個畫面頂端列都有快照時間，而且都沒有動作控制項", "from": "specs/showcase-preview/"},
       {"name": "跑太快的站補顯示進行中", "how": "seed 模式，網址加 `?seed-poll-ms=2000&seed-poll-script=change:hold-fast`。第一次輪詢之後，會補的那筆卡片在原本那一站顯示進行中 1 秒再換框；不補的那筆直接換框", "from": "specs/station-run-hold/"},
-      {"name": "關鍵詞說明：順序固定", "how": "seed 模式，網址加 ?seed-tip-order=fixed。讀取畫面的詞照 CONTEXT.md 順序；不加參數每次載入順序隨機", "from": "specs/tip-random-order/"},
+      {"name": "關鍵詞說明：順序固定", "how": "seed 模式，網址加 ?seed-tip-order=fixed&seed-load-slow=3000。讀取畫面停約 6 秒（不放慢不到 1 秒就換掉），詞照 CONTEXT.md 順序；不加 seed-tip-order 每次載入順序隨機", "from": "specs/tip-random-order/"},
       {"name": "執行紀錄：不知道還在不在跑", "how": "seed 模式，開 #/task/120（網址 #/task/120/run 是最新一輪）。#120 只有一輪，結果是 null、Docker 讀不到，所以右欄那一列與中間都寫「不知道還在不在跑」，動作清單用 Docker 退路的行。同一份初始資料另有：#118 一輪超過 100 個動作、很長的錯誤訊息、一個被擋的動作；#119 讀不到與沒存的輪；#121 很多輪", "from": "specs/task-run-record/"},
+      {"name": "任務抽屜停在指定位置", "how": "seed 模式。開 #/task/9796（手機 #/m/task/9796），看得到驗證站那一輪的執行紀錄；任務內文有下面前五個連結。帶位置的網址：動作 #/task/9796/at/20261204-090000-fac-verify/a52；工人最後說的一句（工廠回饋那一行） #/task/9796/at/20261204-090000-fac-verify/s-2245158e；整輪 #/task/9796/at/20261204-090000-fac-verify/total；指到不存在的輪 #/task/9796/at/20261203-233000-fac-verify/total；指到不存在的動作 #/task/9796/at/20261204-090000-fac-verify/a999。另外兩個用現有資料：還在跑 #/task/9704/at/20261204-115700-fac-implement/total；讀不到 #/task/9703/at/20261204-110000-fac-implement/total。手機版的網址在 #/ 後面加 m/。帶位置的網址要等定位畫面上線才開得到。手機版任務頁的驗證站現在不讀執行紀錄，那一步寫「還沒有東西可看」：390 寬的執行紀錄那一張寫「手機版沒有這個畫面」", "from": "specs/drawer-run-position/"},
       {"name": "任務頁讀取慢", "how": "seed 模式，開一筆已關任務的頁，網址加 ?seed-task-slow=1500（毫秒，0 到 5000）。任務頁每一項讀取各等這麼久，進度條分好幾段走完才換成內容。只有 seed 模式讀這個參數", "from": "specs/task-load-progress/"},
       {"name": "任務頁讀取失敗", "how": "seed 模式，開一筆已關任務的頁，網址加 ?seed-task-fail=specs（可換成 tasks、pulls、timeline）。那一項讀取失敗，任務頁寫原因「預覽模擬的讀取失敗」與重試。只有 seed 模式讀這個參數", "from": "specs/task-load-progress/"},
       {"name": "慢頁讀取慢", "how": "seed 模式，網址加 ?seed-page-slow=1500（毫秒，0 到 5000）。設定：網址加同樣的參數後開設定。規格：開更新日誌一則已上線任務的規格，或手機規格頁，網址加同樣的參數。用量每週與用量在哪：用量頁網址加同樣的參數。每一項讀取各等這麼久，進度條分好幾段走完才換成內容；1 秒內讀完（例如 300）不出現讀取畫面。只有 seed 模式讀這個參數", "from": "specs/loading-screen-slow-pages/"},
@@ -176,7 +177,9 @@
       {"name": "外迴圈紀錄：預設", "how": "seed 模式，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
       {"name": "外迴圈紀錄：沒有任何一列", "how": "seed 模式，網址在 # 前面加 ?seed-factory-log=empty，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
       {"name": "外迴圈紀錄：帳本讀不到", "how": "seed 模式，網址在 # 前面加 ?seed-factory-log=missing，開 #/outer-loop-log，手機 #/m/outer-loop-log", "from": "specs/outer-loop-log/"},
-      {"name": "任務抽屜停在指定位置", "how": "seed 模式。開 #/task/9796（手機 #/m/task/9796），看得到驗證站那一輪的執行紀錄；任務內文有下面前五個連結。帶位置的網址：動作 #/task/9796/at/20261204-090000-fac-verify/a52；工人最後說的一句（工廠回饋那一行） #/task/9796/at/20261204-090000-fac-verify/s-2245158e；整輪 #/task/9796/at/20261204-090000-fac-verify/total；指到不存在的輪 #/task/9796/at/20261203-233000-fac-verify/total；指到不存在的動作 #/task/9796/at/20261204-090000-fac-verify/a999。另外兩個用現有資料：還在跑 #/task/9704/at/20261204-115700-fac-implement/total；讀不到 #/task/9703/at/20261204-110000-fac-implement/total。手機版的網址在 #/ 後面加 m/。帶位置的網址要等定位畫面上線才開得到。手機版任務頁的驗證站現在不讀執行紀錄，那一步寫「還沒有東西可看」：390 寬的執行紀錄那一張寫「手機版沒有這個畫面」", "from": "specs/drawer-run-position/"}
+      {"name": "重新派工已送出：帶標籤的停下來任務", "how": "seed 模式，開 #/task/9950（手機 #/m/task/9950）。停下來的任務，工人失敗，而且已經帶 fac-gate-rerun", "from": "specs/next-decision-all-sends/"},
+      {"name": "分辨站工人失敗", "how": "seed 模式，開 #/task/9951（手機 #/m/task/9951）。任務帶 fac-triage，分辨站中欄有「重新派工」與「判定不做」", "from": "specs/next-decision-all-sends/"},
+      {"name": "任務清單讀取失敗", "how": "seed 模式，直接開任務網址，在 # 前面加參數：?seed-fail=tasks#/task/9200。整座工廠的任務清單讀取失敗，單筆讀取照舊，任務頁與按鈕照樣畫得出來。這個情境不會出現就緒標記（data-ready），等按鈕出現就操作", "from": "specs/next-decision-all-sends/"}
     ]
   },
   "seed": {
