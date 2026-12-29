@@ -20,6 +20,10 @@ export interface Sent {
   doneLabel?: string;
   // 按下去那一刻的網址（hash）。人還在這一頁，放手之後條才留著。
   page: string;
+  // 按的是哪一排（位置名）。條只畫在這一排。中欄與手機是 main，右欄的是 rail: 開頭。
+  anchor: string;
+  // 最後一次畫條的那一排貼不貼底（true 是不貼底）。還沒有哪一排畫過就沒有。
+  flow?: boolean;
 }
 
 // 成功之後超過這麼久還沒放手，就放手。免得成功了但狀態沒變的任務永遠被藏。
@@ -61,10 +65,21 @@ export function signatureOf(t: Task | null | undefined): Signature {
 }
 
 // 按下那一刻。同一筆又按就用後者覆蓋。
-export function beginDecision(task: number, sig: Signature, doneLabel?: string): void {
+export function beginDecision(task: number, sig: Signature, doneLabel?: string, anchor = "main"): void {
   const next = new Map(store);
-  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, page: currentPage(), ...(doneLabel === undefined ? {} : { doneLabel }) });
+  next.set(task, { task, phase: "sent", seenAt: sig, barOpen: true, page: currentPage(), anchor, ...(doneLabel === undefined ? {} : { doneLabel }) });
   commit(next, without(kept, task));
+}
+
+// 畫條的那一排記下自己貼不貼底：那一排卸掉之後，接手的那一條照它。
+export function noteBarFlow(task: number, flow: boolean): void {
+  const cur = store.get(task);
+  if (cur !== undefined) {
+    if (cur.flow !== flow) commit(new Map(store).set(task, { ...cur, flow }));
+    return;
+  }
+  const left = kept.get(task);
+  if (left !== undefined && left.flow !== flow) commit(store, new Map(kept).set(task, { ...left, flow }));
 }
 
 // 成功改 ok 並記時間；失敗整筆刪掉（卡片恢復，條收掉）。

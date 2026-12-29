@@ -16,9 +16,9 @@
   - _Requirements: 無（證據的前置）_
   - _Boundary: 預覽情境_
 
-- [ ] 2. 那一條畫在哪
+- [x] 2. 那一條畫在哪
   - _Depends: none_
-- [ ] 2.1 那一條分位置，接手的那一條貼底
+- [x] 2.1 那一條分位置，接手的那一條貼底
   - `src/web/actions/sentDecision.ts` 的紀錄多 `anchor`，沒給是 `main`。`src/web/actions/common.tsx` 的 `UseSendMeta` 多 `anchor`
   - `src/web/task/NextBar.tsx`：`NextBar` 多 `anchor`，只有紀錄的位置跟自己一樣才畫條，不一樣照原樣畫按鈕
   - 掛著的登記改用「任務＋位置」。`NextBarOrphan` 多 `zone`（`main`、`rail`），那個位置沒有人掛著才接手
@@ -27,6 +27,8 @@
   - 驗證站證據：`?seed-action=ok#/task/2472/review`，視窗高 420，按「看過了」，不捲就看得到那一條，而且只有一條
   - _Requirements: 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 2.3, 2.4, 3.7, 5.6_
   - _Boundary: 那一條畫在哪_
+  - _偏離原計畫：規格假設接手的那一條貼底就看得到，code 裡審查與驗證還沒包起來的按鈕列也貼底、疊放順序較高，把它蓋住 → 只把那一條的疊放順序調高（`src/web/styles.css`），按鈕列不動，包起來照舊是第 5 項_
+  - _偏離原計畫：中欄接手的貼底規則做成 `NextBarOrphan` 沒給 `flow` 時的預設 → `TaskPage.tsx` 不用改_
 
 - [ ] 3. 重新派工已送出
   - _Depends: 1_
