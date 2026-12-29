@@ -11,6 +11,50 @@ function pull(over: Partial<PullInfo>): PullInfo {
   };
 }
 
+describe("新舊兩種說明", () => {
+  const head = "abcdef1234567890abcdef1234567890abcdef12";
+  const TAG = "<!-- fac-station: fac-review -->\n";
+  const old = (commit: string, at: string) => ({ body: `## 風險說明 — ${commit}\n\n舊的內容`, at, actor: "o" });
+  const next = (commit: string, at: string, tag = TAG) => ({ body: `${tag}## 程式檢查結果 — ${commit}\n\n新的內容`, at, actor: "o" });
+
+  it.each([
+    ["有站名註記", TAG],
+    ["沒有站名註記", ""],
+  ])("新寫法（%s）是說明，進得了輪次", (_name, tag) => {
+    const note = next("abcdef1", "2026-03-01T10:00:00Z", tag);
+    const pr = toPullRequest(pull({ head_sha: head, comments: [note] }));
+    expect(pr.risk_note).toEqual({ body: note.body, at: note.at, commit: "abcdef1" });
+    expect(pr.rounds?.map((r) => r.risk_note?.commit)).toEqual(["abcdef1"]);
+  });
+
+  it("舊寫法照舊，內容是原文", () => {
+    const note = old("abcdef1", "2026-03-01T10:00:00Z");
+    expect(toPullRequest(pull({ head_sha: head, comments: [note] })).risk_note?.body).toBe(note.body);
+  });
+
+  it("舊後新、不同 commit：兩輪", () => {
+    const pr = toPullRequest(pull({ head_sha: head, comments: [old("1111111", "2026-03-01T09:00:00Z"), next("abcdef1", "2026-03-01T10:00:00Z")] }));
+    expect(pr.rounds?.map((r) => r.commit)).toEqual(["abcdef1", "1111111"]);
+    expect(pr.risk_note?.commit).toBe("abcdef1");
+  });
+
+  it("同一個 commit 兩種寫法：取時間晚的", () => {
+    const later = toPullRequest(pull({ head_sha: head, comments: [old("abcdef1", "2026-03-01T09:00:00Z"), next("abcdef1", "2026-03-01T10:00:00Z")] }));
+    expect(later.risk_note?.body).toContain("新的內容");
+    expect(later.rounds).toHaveLength(1);
+    expect(later.rounds?.[0]?.risk_note?.body).toContain("新的內容");
+    const earlier = toPullRequest(pull({ head_sha: head, comments: [next("abcdef1", "2026-03-01T09:00:00Z"), old("abcdef1", "2026-03-01T10:00:00Z")] }));
+    expect(earlier.risk_note?.body).toContain("舊的內容");
+  });
+
+  it("別人寫的新標題：標成冒充，不算說明", () => {
+    const pr = toPullRequest(pull({ head_sha: head, comments: [{ ...next("abcdef1", "2026-03-01T10:00:00Z"), actor: "stranger" }] }));
+    expect(pr.risk_note).toBeNull();
+    expect(pr.rounds).toEqual([]);
+    expect(pr.impersonated_notes.map((n) => [n.kind, n.actor])).toEqual([["程式檢查結果", "stranger"]]);
+  });
+});
+
 describe("任務對 PR", () => {
   it("先查分支 task/<編號>", () => {
     const r = matchPulls(8, [pull({ number: 3, branch: "task/8" }), pull({ number: 4, branch: "task/80" })]);
@@ -117,7 +161,7 @@ describe("證據算不算數", () => {
     expect(pr.risk_note).toBeNull();
     expect(pr.impersonated_notes.map((n) => [n.kind, n.actor])).toEqual([
       ["證據", "stranger"],
-      ["風險說明", "stranger"],
+      ["程式檢查結果", "stranger"],
     ]);
   });
 

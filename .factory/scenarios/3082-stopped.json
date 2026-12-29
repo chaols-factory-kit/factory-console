@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：檢查紅了停下來",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=stopped。差異頁是 /?seed-scaffold=stopped#/scaffold-diff（手機 /?seed-scaffold=stopped#/m/scaffold-diff）。首頁 /?seed-scaffold=stopped#/ 與 /?seed-scaffold=stopped#/m 有升級卡",
+  "from": "specs/scaffold-diff/"
+}

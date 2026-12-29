@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：這一版已略過",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=skipped。差異頁是 /?seed-scaffold=skipped#/scaffold-diff（手機 /?seed-scaffold=skipped#/m/scaffold-diff）",
+  "from": "specs/scaffold-diff/"
+}

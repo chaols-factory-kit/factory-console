@@ -103,7 +103,7 @@ const SLIM: Record<string, string> = {
   各站紀錄: "沒走過的站，分頁名稱會加「（沒走過）」。預設選目前所在的站。",
   PR: "合併的鈕不在這裡，在「目前」。",
   container: "資料來自存下來的檔案，必要時補 Docker，只能看，不能啟動或停止。「讀不到 Docker」不等於沒有容器，只是看不到。",
-  風險說明: "這是審查站寫的，是你決定前要讀的依據。落在難撤銷的格，就要去 GitHub 讀 diff 再決定。",
+  程式檢查結果: "這是審查站寫的，是你決定前要讀的依據。落在難撤銷的格，就要去 GitHub 讀 diff 再決定。",
   這一輪派了: "列的是按下「派工」之後，這一輪起了哪些工人。",
   "關卡的 container 警示": "只在任務停在關卡、容器出狀況時才出現。讀不到 Docker 不代表正常。",
   核准列: "只在這一道已產出、還沒核准、前一道已核准時出現。文件在你打開之後被改過，會重新載入並說明。",
@@ -117,10 +117,18 @@ describe("真實的 CONTEXT.md", () => {
   it("解析出的區塊名單與換字之前相同", () => {
     expect(parseBlockHelp(text).blocks.map((b) => b.name)).toEqual([
       "待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "決定模式", "產線圖", "重讀", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄",
-      "PR", "container", "風險說明",
+      "PR", "container", "程式檢查結果",
       "這一輪派了", "關卡的 container 警示", "核准列", "時間線",
       "手機答覆", "你送出的",
     ]);
+  });
+
+  it("畫面上的名稱：問號說明、學習順序與課文都沒有「風險說明」，檔案本身不改", () => {
+    const help = parseBlockHelp(text);
+    expect(JSON.stringify(help)).not.toContain("風險說明");
+    const lesson = help.lessons.find((l) => l.name === "程式檢查結果");
+    expect(lesson?.body).toContain("程式檢查結果是審查站的產出");
+    expect(text).toContain("### 風險說明 (risk note)");
   });
 
   it("「產線圖」說明：純文字，點框名只開關視窗，不再列筆數規則", () => {

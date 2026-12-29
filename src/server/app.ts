@@ -10,8 +10,12 @@ import type { MonitorLogWriter } from "./monitor-log/writer.ts";
 import { registerPairRoutes } from "./pairing.ts";
 import { registerAvatarRoutes } from "./routes/avatar.ts";
 import { registerContainerRoutes } from "./routes/containers.ts";
+import { registerDispatchHaltRoutes } from "./routes/dispatch-halt.ts";
+import type { HaltFiles } from "./local/dispatch-halt.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
+import { OUTER_ACTION_ROUTES, registerOuterActionRoutes } from "./routes/outer-actions.ts";
 import { registerOuterRoutes } from "./routes/outer.ts";
+import { registerScaffoldDiffRoutes, type ScaffoldFiles } from "./routes/scaffold-diff.ts";
 import { registerPageOpenRoutes } from "./routes/page-open.ts";
 import { registerUsagePageOpensRoutes } from "./routes/usage-page-opens.ts";
 import { createCiCache } from "./history/cache.ts";
@@ -90,6 +94,8 @@ export interface AppOptions {
   standing?: { runningFile: string; traceDir: string; configFile?: string };
   // 每一台機器的狀況要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當成單台。
   machineFiles?: MachineFiles;
+  // 派工暫停要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當沒有暫停。
+  haltFiles?: HaltFiles;
   // 各站平常的快取實例。main.ts 注入，startServer 起好後預熱它；沒給就由路由自己建，不預熱。
   standingCache?: { get(): StandingRuns["typical"]; stats?(): TypicalStats };
   // 用量頁讀的檔案與目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就讀不到。
@@ -100,6 +106,8 @@ export interface AppOptions {
   factoryLogFile?: string;
   // 外迴圈狀態檔的目錄。由 main.ts 注入（seed 模式指到 seed/outer/）；沒給就是還沒跑過。
   outerDir?: string;
+  // 升級檔與安裝版本的路徑。由 main.ts 在 github 模式注入；seed 模式不讀它們。
+  scaffoldFiles?: ScaffoldFiles;
   // 區網模式。由 main.ts 注入；沒給就是關。
   lan?: LanGuard;
   // 測試用：任何一次要打 GitHub 的動作都會先呼叫它。
@@ -141,6 +149,9 @@ const POST_ROUTES = [
   "/api/pulls/:number/merge",
   "/api/settings",
   "/api/dispatch/run",
+  "/api/outer-loop/start",
+  "/api/outer-loop/:issue/decision",
+  "/api/outer-loop/:issue/choice",
 ];
 
 const MIME: Record<string, string> = {
@@ -306,6 +317,14 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(visible ? { visibleTasks: visible } : {}),
   });
+  // 派工暫停：只讀主機上的三個檔案，不依賴 reader，不打 GitHub。
+  registerDispatchHaltRoutes(app, {
+    source: opts.source,
+    now: () => (opts.now ? opts.now() : new Date().toISOString()),
+    ...(opts.haltFiles ? { files: opts.haltFiles } : {}),
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(visible ? { visibleTasks: visible } : {}),
+  });
   // 用量：只讀記憶體與本機檔案，不依賴 reader，不打 GitHub。
   registerUsageRoutes(app, {
     source: opts.source,
@@ -384,6 +403,13 @@ export function createApp(opts: AppOptions): Hono {
   });
   // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單。
   registerOuterRoutes(app, { reader: opts.reader, dir: opts.outerDir });
+  // 與腳手架差異：讀派工寫的升級檔、安裝版本與升級任務。
+  registerScaffoldDiffRoutes(app, {
+    reader: opts.reader,
+    source: opts.source,
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    ...(opts.scaffoldFiles ? { files: opts.scaffoldFiles } : {}),
+  });
   // 預覽造動作結果。只在 seed 模式有作用，要在所有送出路由（含跑派工）之前。
   app.use("/api/*", seedActionGate(opts.source));
   registerActionRoutes(app, {
@@ -396,6 +422,15 @@ export function createApp(opts: AppOptions): Hono {
       opts.annotatePort === undefined
         ? undefined
         : { screenshotter: opts.screenshotter ?? createPlaywrightScreenshotter(), port: opts.annotatePort },
+  });
+
+  // 工廠外迴圈的啟動與決定。授權跟上面那一套相同。
+  registerOuterActionRoutes(app, {
+    events: opts.events,
+    hasCredential: opts.hasCredential,
+    noCredential: NO_CREDENTIAL,
+    dir: opts.outerDir,
+    now: () => (opts.now ? opts.now() : new Date().toISOString()),
   });
 
   if (opts.dispatch) {
@@ -411,7 +446,7 @@ export function createApp(opts: AppOptions): Hono {
   }
 
   // 已經有真的實作的路由上面接好了。其餘還是骨架。
-  for (const path of POST_ROUTES.filter((p) => !ACTION_ROUTES.includes(p))) {
+  for (const path of POST_ROUTES.filter((p) => !ACTION_ROUTES.includes(p) && !OUTER_ACTION_ROUTES.includes(p))) {
     app.post(path, (c) => {
       if (!opts.hasCredential()) {
         return c.json({ ok: false, error: NO_CREDENTIAL });

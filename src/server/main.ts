@@ -17,6 +17,7 @@ import { createMonitorLogWriter } from "./monitor-log/writer.ts";
 import { createPairing, pickLanAddress } from "./pairing.ts";
 import { dispatchOutcomePath, readDispatchOutcome } from "./local/dispatch-outcome.ts";
 import { dispatchWaitingPath, readDispatchWaiting } from "./local/dispatch-waiting.ts";
+import type { HaltFiles } from "./local/dispatch-halt.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
 import { createMachineSampler, type MachineSampler } from "./local/machine-sampler.ts";
 import type { MachineFiles } from "./local/machines.ts";
@@ -28,6 +29,7 @@ import { createTypicalCache } from "./local/typical-cache.ts";
 import type { LineContext } from "./routes/read.ts";
 import type { UsageDirs } from "./routes/usage.ts";
 import type { ReportsDirs } from "./routes/usage-reports.ts";
+import type { ScaffoldFiles } from "./routes/scaffold-diff.ts";
 import { createCachedSource } from "./source/cached.ts";
 import { createConditionalOctokit } from "./source/conditional.ts";
 import { createGithubSource, createOctokitFromCredential, type OctokitLike } from "./source/github.ts";
@@ -223,6 +225,16 @@ export function machineFiles(config: { source: "github" | "seed"; local_path: st
   };
 }
 
+// 派工暫停讀的三個檔案。seed 模式只讀 seed/。
+export function haltFiles(config: { source: "github" | "seed"; local_path: string }, root: string): HaltFiles {
+  const dir = config.source === "seed" ? join(root, "seed") : join(config.local_path, ".factory");
+  return {
+    waitingFile: join(dir, "dispatch-waiting.json"),
+    runningFile: join(dir, "dispatch-running.json"),
+    roundsFile: join(dir, "dispatch-rounds.jsonl"),
+  };
+}
+
 // 工廠帳本。seed 模式只讀 seed/ 的那一份，不碰工廠的。
 export function factoryLogFile(config: { source: "github" | "seed"; local_path: string }, root: string): string {
   return config.source === "seed"
@@ -233,6 +245,13 @@ export function factoryLogFile(config: { source: "github" | "seed"; local_path: 
 // 外迴圈狀態檔的目錄。seed 模式指到 seed/outer/；它底下一種狀態一個資料夾，本身沒有狀態檔。
 export function outerDir(config: { source: "github" | "seed"; local_path: string }, root: string): string {
   return config.source === "seed" ? join(root, "seed", "outer") : join(config.local_path, ".factory", "outer");
+}
+
+// 「與腳手架差異」讀的兩個檔案。seed 模式不給：預覽讀 seed/scaffold-diff/。
+export function scaffoldFiles(config: { source: "github" | "seed"; local_path: string }): ScaffoldFiles | undefined {
+  if (config.source === "seed") return undefined;
+  const dir = join(config.local_path, ".factory");
+  return { upgradeFile: join(dir, "dispatch-upgrade.json"), manifestFile: join(dir, "manifest.json") };
 }
 
 // 用量頁讀的檔案與目錄。seed 模式只讀 seed/，不碰工廠的 .factory/。
@@ -403,7 +422,9 @@ async function main(): Promise<void> {
   await startPlanServer({ port: config.annotate_port, consolePort: config.port, reader });
 
   const standing = standingDirs(config, root);
+  const scaffold = scaffoldFiles(config);
   const { address, addresses } = await startServer({
+    ...(scaffold ? { scaffoldFiles: scaffold } : {}),
     annotatePort: config.annotate_port,
     ...(lan ? { lan } : {}),
     ...(machine ? { machine } : {}),
@@ -433,6 +454,7 @@ async function main(): Promise<void> {
     standing: standing,
     standingCache: createTypicalCache(standing.traceDir),
     machineFiles: machineFiles(config, root),
+    haltFiles: haltFiles(config, root),
     ...(config.source === "github"
       ? {
           runs: {

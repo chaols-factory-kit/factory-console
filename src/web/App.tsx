@@ -11,10 +11,13 @@ import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
 import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
 import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
+import { OuterLoopPage } from "./outer/OuterLoopPage.tsx";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
 import { useFocusAction } from "./feedback/focusAction.ts";
+import { DispatchHaltContext } from "./halt/DispatchHaltContext.ts";
+import { useDispatchHalt } from "./halt/useDispatchHalt.ts";
 import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
@@ -101,9 +104,12 @@ function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer"
 }
 
 // 展示版不收外迴圈紀錄：直接打網址畫更新日誌。開頁次數也不收：手機打次數頁的網址畫「更多」。
+// 「工廠外迴圈」也不收：打網址轉回首頁。
 const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
   "factory-log": { page: "update-log" },
   "m-factory-log": { page: "m-specs" },
+  "outer-loop": { page: "home" },
+  "m-outer-loop": { page: "m-home" },
   "m-page-opens": { page: "m-more" },
 };
 
@@ -306,6 +312,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const queuePending = ready !== null && !poll.polled && (queueState === "wait" || queueState === "run");
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
+  // 「工廠外迴圈」不接整座工廠的重讀，「已經多久」從打開時 server 給的現在往下走。
+  const outerNow = useClock(ready?.info.now ?? null, rawRoute.page === "outer-loop" || rawRoute.page === "m-outer-loop", speed);
   // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁），展示版不畫。
   const liveShow = polling && !SHOWCASE;
   const liveAge = useMemo(
@@ -435,6 +443,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const version = useVersion(ready !== null, liveTick);
   // 每一台機器的狀況：跟版本同一個 tick，整個前端共用一份。
   const machines = useMachines(liveTick, ready !== null);
+  // 派工暫停：自己的計時器，不跟重讀的節拍（GitHub 讀不到時節拍會停）。首頁、產線頁與任務頁共用。
+  const dispatchHalt = useDispatchHalt({ info: ready?.info ?? null });
   // 鈴鐺的資料只在這裡讀一次，電腦與手機外殼共用，不會各打一次請求。
   const feed = useBellFeed({ info: ready?.info ?? null });
   const titleOwner = watch.pendingByHandling.owner;
@@ -476,6 +486,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
           return (
             <>
               {homeRegs}
+              <ReadyWhen k="halt" done={dispatchHalt.settled} />
               <MobileLine tasks={ready === null ? null : pageTasks} now={mobileNow} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} banners={mobileBanners} />
             </>
           );
@@ -610,6 +621,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         return tabShell("specs");
       case "m-factory-log":
         return shell(<FactoryLogPage mobile />);
+      case "m-outer-loop":
+        return shell(<OuterLoopPage repo={ready.info.repo} now={outerNow || ready.info.now} mobile />);
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
@@ -678,6 +691,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
+        <ReadyWhen k="halt" done={dispatchHalt.settled} />
         <ReadyWhen k="gaps" done={loadGapsSettled(load.lines) || poll.polled || poll.stale !== null || poll.status === "off"} />
         <ReadyWhen k="queue" done={!queuePending} />
         <Home
@@ -734,6 +748,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         <UpdateLogDetail key={route.raw} number={route.number} raw={route.raw} />
       ) : route.page === "factory-log" ? (
         <FactoryLogPage />
+      ) : route.page === "outer-loop" ? (
+        <OuterLoopPage repo={state.info.repo} now={outerNow || state.info.now} />
       ) : (
         <UpdateLog />
       )}
@@ -742,6 +758,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   };
   // 規格頁只知道任務編號，靠這份清單找那一筆的 PR。包在最外面，電腦、手機、抽屜都在裡面。
   return (
+    <DispatchHaltContext.Provider value={dispatchHalt}>
     <TaskPullsProvider tasks={ready === null ? directTasks : pageTasks}>
     <VersionProvider value={version}>
       <MachinesProvider value={machines}>
@@ -778,5 +795,6 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
       </MachinesProvider>
     </VersionProvider>
     </TaskPullsProvider>
+    </DispatchHaltContext.Provider>
   );
 }

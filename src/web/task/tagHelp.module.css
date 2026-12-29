@@ -1,0 +1,76 @@
+/* 右欄點標籤開的選單，照 docs/design/right-column-2/mock.html。
+   掛在 .info-row 上，左右貼齊列的兩邊，浮在上面，下面的列不動。 */
+.pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 300;
+  box-sizing: border-box;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+  font-size: 13px;
+  line-height: 1.6;
+  /* 放不下時在視窗裡捲動；max-height 由元件開的時候量好設上去。 */
+  overflow-y: auto;
+}
+
+.pop[data-flip="up"] {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+/* 開頭的說明一段。 */
+.lead {
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  color: var(--mantine-color-dimmed);
+  line-height: 1.55;
+}
+
+/* 兩欄格線：標籤那一欄照最寬的那一個，每一格沿用同一組欄寬，所以意思的左緣對齊。 */
+.opts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.opt {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+}
+
+.opt + .opt {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* 現在的值：底色加左邊藍線。 */
+.opt[data-now="true"] {
+  background: var(--mantine-color-default-hover);
+  box-shadow: inset 3px 0 var(--mantine-color-anchor);
+}
+
+.name {
+  display: flex;
+}
+
+.means {
+  margin: 0;
+  padding-top: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* 等級的條件，意思下面另起一行。 */
+.side {
+  display: block;
+  margin-top: 2px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+}

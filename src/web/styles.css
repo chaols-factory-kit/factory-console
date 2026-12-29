@@ -1604,7 +1604,11 @@
 .state-icon.waiting .state-glyph {
   background: #7048e8;
 }
-.state-icon.queued .state-glyph,
+/* 待派工淺底深圖示，跟等待中分得開（docs/design/queued-icon/）。 */
+.state-icon.queued .state-glyph {
+  background: #dee2e6;
+  color: #212529;
+}
 .state-icon.holding .state-glyph {
   background: #868e96;
 }
@@ -1625,7 +1629,10 @@
 :root[data-mantine-color-scheme="dark"] .state-icon.waiting .state-glyph {
   background: #b197fc;
 }
-:root[data-mantine-color-scheme="dark"] .state-icon.queued .state-glyph,
+:root[data-mantine-color-scheme="dark"] .state-icon.queued .state-glyph {
+  background: #495057;
+  color: #f1f3f5;
+}
 :root[data-mantine-color-scheme="dark"] .state-icon.holding .state-glyph {
   background: #adb5bd;
 }
@@ -2397,57 +2404,6 @@
 .tag-trigger svg {
   flex: none;
   color: var(--mantine-color-dimmed);
-}
-/* 說明視窗：掛在 .info-row 上，左右貼齊列的兩邊，浮在上面，下面的列不動。 */
-.tag-help-pop {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 300;
-  box-sizing: border-box;
-  padding: 14px;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: 8px;
-  background: var(--mantine-color-body);
-  box-shadow: var(--mantine-shadow-md);
-  font-size: 14px;
-  line-height: 1.6;
-  white-space: nowrap;
-  /* 放不下時在視窗裡捲動；max-height 由元件開的時候量好設上去。 */
-  overflow-y: auto;
-}
-.tag-help-pop[data-flip="up"] {
-  top: auto;
-  bottom: calc(100% + 4px);
-}
-.tag-help-pop p {
-  margin: 0;
-}
-.tag-help-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.tag-help-v {
-  margin: 0 -6px;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-.tag-help-v:first-of-type,
-.tag-help-lead + .tag-help-v {
-  margin-top: 8px;
-}
-.tag-help-side {
-  color: var(--mantine-color-dimmed);
-}
-.tag-help-pop [data-now="true"] {
-  background: var(--mantine-color-default-hover);
-}
-.tag-help-pop [data-now="true"] .tag-help-side,
-.tag-help-pop [data-now="true"] .tag-help-means {
-  color: inherit;
-  font-weight: 600;
 }
 .three-col-mid {
   min-width: 0;
@@ -5549,6 +5505,17 @@ svg.tabler-icon {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+}
+/* 比較表裡整段不換行的字（「沒有紀錄」）。窄畫面讓第一欄多換行。 */
+.tl-nowrap {
+  white-space: nowrap;
+}
+/* 390 px 整頁不左右捲（specs/machine-history Requirement 5.3）：比較表的站名那一格可以換行。 */
+@media (max-width: 639.98px) {
+  #timeline-compare .station-name-text {
+    white-space: normal;
+  }
 }
 .where-card {
   min-width: 0;

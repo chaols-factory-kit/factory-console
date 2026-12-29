@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：有新版",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=available。差異頁是 /?seed-scaffold=available#/scaffold-diff（手機 /?seed-scaffold=available#/m/scaffold-diff）。首頁 /?seed-scaffold=available#/ 沒有升級卡。2 項改動，三項檢查都過。按鈕的成功與失敗沿用 ?seed-action=ok 與 fail",
+  "from": "specs/scaffold-diff/"
+}

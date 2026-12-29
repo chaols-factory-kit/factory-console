@@ -63,7 +63,7 @@ const issueLabels = (names: string[]) => () => ({ labels: names.map((name) => ({
 const STALE = "畫面上的狀態已經舊了，請重新整理";
 
 describe("writer 的介面", () => {
-  it("匯出十五個事件函式、一個內文處理函式加一個 STALE 文字", () => {
+  it("匯出十七個事件函式、一個內文處理函式加一個 STALE 文字", () => {
     const { FACTORY_STALE, ...fns } = writer;
     expect(typeof FACTORY_STALE).toBe("string");
     expect(Object.keys(fns).sort()).toEqual(
@@ -80,6 +80,8 @@ describe("writer 的介面", () => {
         "mergePull",
         "postComment",
         "addRerunLabel",
+        "createOuterTask",
+        "addOuterLabel",
         "setGateLabel",
         "submitReview",
         "swapKindLabel",
@@ -108,6 +110,21 @@ describe("writer 的介面", () => {
     expect(r.ok).toBe(false);
     expect(f.writes()).toHaveLength(0);
   });
+
+  it.each(["fac-outer-keep-1", "fac-outer-drop-2", "fac-outer-drop"])("addOuterLabel：%s 是選擇的標籤，送得出去", async (label) => {
+    const f = fake({ "POST /repos/{owner}/{repo}/issues/{issue_number}/labels": () => ({}) });
+    expect((await writer.addOuterLabel(ctxOf(f.octokit), { issue: 7, label })).ok).toBe(true);
+    expect(f.writes()).toHaveLength(1);
+  });
+
+  it.each(["fac-ready", "fac-outer", "fac-outer-approve-1", "fac-outer-approve-3-a1b2c3d4", "fac-outer-drop-3"])(
+    "addOuterLabel：%s 不是決定或選擇的標籤，不送",
+    async (label) => {
+      const f = fake({});
+      expect((await writer.addOuterLabel(ctxOf(f.octokit), { issue: 7, label })).ok).toBe(false);
+      expect(f.calls).toHaveLength(0);
+    },
+  );
 
   it("removeStatusLabel 已經不在 writer 裡", () => {
     expect("removeStatusLabel" in writer).toBe(false);

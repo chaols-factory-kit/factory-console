@@ -1,0 +1,39 @@
+{
+  "issue": 9960,
+  "stage": "blocked",
+  "since": "2026-11-27",
+  "next_due": "2026-12-11",
+  "started": "2026-12-04T09:02:00Z",
+  "find": {
+    "since": "2026-11-27",
+    "problems": [
+      {
+        "title": "驗證站等預覽起來逾時",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 5,
+        "investigate": true,
+        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "cause": "合約的 ready_wait_seconds 比首頁實際要的短",
+        "level": "factory"
+      }
+    ]
+  },
+  "suggestions": [
+    {
+      "title": "把等畫面的秒數調到 90",
+      "files": [".factory/contract.json"],
+      "before": "等首頁最多 60 秒",
+      "after": "等首頁最多 90 秒",
+      "if_not": "機器忙的時候照舊逾時，任務一再退回",
+      "problem": 0,
+      "unsure_scaffold": false,
+      "version": "a1b2c3d4",
+      "decision": "approved"
+    }
+  ],
+  "apply": {
+    "step": "compare",
+    "asked": "## 要廠主決定\n\n標題：這個建議要改共用的檔案，這座工廠改不了\n\n秒數寫在腳手架給的檔案裡。改了升級會停下來。\n\n### 問題 1：這一次怎麼收\n\n| 選項 | 做法 | 影響 |\n|---|---|---|\n| A | 都不改 | 這一次結束，逾時照舊 |\n\n建議：A。要改得對腳手架開 issue。"
+  }
+}

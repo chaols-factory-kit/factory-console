@@ -201,11 +201,14 @@ describe("隔壁窗格預讀", () => {
     const h = await mount("#/m/done");
     await h.go("#/m/specs");
     // 通知的背景輪詢（鈴鐺與泡泡）本來就有，不是預讀的，排除。
-    const paged = (): number => h.calls.filter((c) => !c.path.startsWith("/api/notif")).length;
+    // 派工暫停也是自己的背景輪詢（specs/dispatch-paused），一樣排除，次數在下面另外限。
+    const paged = (): number => h.calls.filter((c) => !c.path.startsWith("/api/notif") && c.path !== "/api/dispatch-halt").length;
     const after = paged();
     expect(after).toBeLessThanOrEqual(FETCH_BUDGET);
+    expect(h.count("/api/dispatch-halt")).toBeLessThanOrEqual(1);
     await h.step(20000);
     expect(paged(), JSON.stringify(h.calls)).toBe(after);
+    expect(h.count("/api/dispatch-halt")).toBeLessThanOrEqual(3);
     const target = pane(h, "current");
     await act(async () => {
       target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 100, clientY: 0, button: 0 }));

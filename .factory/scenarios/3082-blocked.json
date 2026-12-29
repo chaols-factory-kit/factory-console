@@ -1,0 +1,6 @@
+{
+  "name": "腳手架差異：不能直接升級",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 ?seed-scaffold=blocked。差異頁是 /?seed-scaffold=blocked#/scaffold-diff（手機 /?seed-scaffold=blocked#/m/scaffold-diff）。有新版，改過共用檔案、有要手動改的檔案",
+  "from": "specs/scaffold-diff/"
+}

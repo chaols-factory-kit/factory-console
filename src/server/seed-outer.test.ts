@@ -64,6 +64,9 @@ const PHASES = {
   nothing: "nothing",
   failed: "failed",
   closed: "closed",
+  checking: "applying",
+  blocked: "blocked",
+  mismatch: "different",
 } as const;
 
 describe("預覽的外迴圈", () => {
@@ -134,6 +137,19 @@ describe("預覽的外迴圈", () => {
     const v = await view("decide");
     expect(v.count).toBe(2);
     expect(v.suggestions.map((s) => s.unsure_scaffold)).toEqual([false, true]);
+  });
+
+  it("checking 看得出正在比對，blocked 帶停下來的原因", async () => {
+    expect(await view("checking")).toMatchObject({ stage: "check", apply: { step: "check" } });
+    expect((await view("blocked")).apply!.asked).toContain("要廠主決定");
+  });
+
+  it("different 是只有多出檔案與沒有記帳；mismatch 是內容不一樣，選了一個、還剩一個", async () => {
+    expect(await view("different")).toMatchObject({ different: [], apply: { no_ledger: true } });
+    const v = await view("mismatch");
+    expect(v).toMatchObject({ different: [1, 2], picks: { "1": "keep" } });
+    expect(v.suggestions.map((s) => s.check?.same)).toEqual([false, false]);
+    expect(v.suggestions.every((s) => s.if_not !== null && s.check?.why)).toBe(true);
   });
 
   it("rewriting 只剩一個等決定", async () => {
