@@ -170,6 +170,12 @@ describe("手機路由", () => {
     expect(parseRoute("#/new-task")).toEqual({ page: "home" });
   });
 
+  it("手機次數頁，尾斜線也是", () => {
+    expect(parseRoute("#/m/page-opens")).toEqual({ page: "m-page-opens" });
+    expect(parseRoute("#/m/page-opens/")).toEqual({ page: "m-page-opens" });
+    expect(parseRoute("#/m/page-opens/x")).toEqual({ page: "m-home" });
+  });
+
   it("#/m/specs/x 不是 m-spec，#/m/spec/x 不是 m-spec-view", () => {
     expect(parseRoute("#/m/specs/x").page).not.toBe("m-spec");
     expect(parseRoute("#/m/spec/x").page).not.toBe("m-spec-view");
