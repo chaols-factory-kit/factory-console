@@ -3578,6 +3578,9 @@ def gates_for(factory: Path, conf, ap, number: int, labels):
         return {"gates": dict(ALL_AUTO), "ap": ap}
     elif not gates:
         return {"gates": dict(LEGACY_GATES), "ap": None}
+    elif autopilot_covers(factory, ap, number, labels):
+        # 只設了幾格：其他格照預設，而這座工廠的預設是舊的 autopilot（腳手架 #386）。
+        base, where = dict(ALL_AUTO), "factory.json 的 dispatch.autopilot"
     else:
         base, where = dict(LEGACY_GATES), "舊的預設"
     if not gates:
