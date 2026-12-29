@@ -1,12 +1,14 @@
 import { Anchor, Button, Group, Stack, Text, Title } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotateMode, Pin, PlansResponse, SubmitBody } from "../../../shared/annotate.ts";
-import type { EventResult, SpecFeature } from "../../../shared/model.ts";
+import type { EventResult, SpecFeature, Task } from "../../../shared/model.ts";
 import { beginSpecDecision, settleSpecDecision, useSpecDecision } from "../../actions/decidedSpec.ts";
+import { lockButton, settleButton } from "../../actions/sentDecision.ts";
 import { getPlans, submitAnnotations } from "../../api.ts";
 import { useSendFeed } from "../../feedback/SendFeed.tsx";
 import { SHOWCASE } from "../../showcase/flag.ts";
 import { Skel } from "../../skeleton/Skel.tsx";
+import { useSeenAt } from "../../task/DecisionQueueContext.tsx";
 import { approvableGate } from "../ApprovalBar.tsx";
 import { AnnotationList, attachFiles, type Draft } from "./AnnotationList.tsx";
 import { useFrameMessages } from "./useFrameMessages.ts";
@@ -17,10 +19,12 @@ const SEND_LABEL = "送出並退回 requirements";
 // 方案清單只在符合前兩個條件時才讀，開頁面時一次。
 export function AnnotateEntry({
   feature,
+  task,
   onDone,
   fetchPlans,
 }: {
   feature: SpecFeature;
+  task?: Task;
   onDone?: () => void;
   fetchPlans?: () => Promise<PlansResponse>;
 }) {
@@ -66,6 +70,7 @@ export function AnnotateEntry({
     return (
       <AnnotatePage
         feature={feature}
+        {...(task === undefined ? {} : { task })}
         plans={plans}
         send={(b) => submitAnnotations(feature.name, b)}
         onClose={() => setOpen(false)}
@@ -87,12 +92,14 @@ export function AnnotateEntry({
 
 export function AnnotatePage({
   feature,
+  task,
   plans,
   send,
   onClose,
   onDone,
 }: {
   feature: SpecFeature;
+  task?: Task;
   plans: PlansResponse;
   send: (body: SubmitBody) => Promise<EventResult>;
   onClose: () => void;
@@ -107,6 +114,8 @@ export function AnnotatePage({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<EventResult | null>(null);
   const feed = useSendFeed();
+  // 按下那一刻的框：待決定列表的卡照它變灰。
+  const seenAt = useSeenAt(feature.issue, task);
   const nextId = useRef(1);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const curPlan = names.find((p) => p.name === cur);
@@ -172,9 +181,13 @@ export function AnnotatePage({
     // 結果回來之前版本可能換了：記在按下去的這一版。
     const at = feature;
     beginSpecDecision(at, "return");
+    // 這也是一種退回：跟核准列的「退回」記同一把按鈕鎖。
+    const lockKey = `${at.issue ?? "-"}:spec-return`;
+    if (at.issue !== null) lockButton(lockKey, at.issue, seenAt);
     try {
       const r = await send(body);
       settleSpecDecision(at, r.ok);
+      settleButton(lockKey, r.ok);
       if (r.ok) {
         feed.settle(id, { ok: true });
         setDone(r);
@@ -184,6 +197,7 @@ export function AnnotatePage({
       }
     } catch (e) {
       settleSpecDecision(at, false);
+      settleButton(lockKey, false);
       feed.settle(id, { ok: false, error: e instanceof Error ? e.message : String(e) });
       setError(`送不出去：${e instanceof Error ? e.message : String(e)}`);
     } finally {

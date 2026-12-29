@@ -305,7 +305,7 @@ export function MobileSpec({
         />
       </article>
       {/* 走到這裡就是有一道要核准：同一筆馬上又有下一道時，核准列換成它自己的按鈕。 */}
-      <SpecBar feature={feature} viewing={tab} onView={pick} onDone={() => void onDone()} onStale={() => void onStale()} />
+      <SpecBar feature={feature} {...(task === undefined ? {} : { task })} viewing={tab} onView={pick} onDone={() => void onDone()} onStale={() => void onStale()} />
     </section>
   );
 }

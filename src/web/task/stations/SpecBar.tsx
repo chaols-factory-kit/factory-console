@@ -3,7 +3,6 @@ import { useRef, type ReactNode } from "react";
 import type { EventResult, SpecFeature, Task } from "../../../shared/model.ts";
 import { useSend } from "../../actions/common.tsx";
 import { beginSpecDecision, settleSpecDecision, useSpecDecision, type SpecDecision } from "../../actions/decidedSpec.ts";
-import { signatureOf } from "../../actions/sentDecision.ts";
 import { sendAction } from "../../api.ts";
 import { ActionButton, type ActionButtonState } from "../../feedback/ActionButton.tsx";
 import { useRowLock } from "../../feedback/useRowLock.ts";
@@ -28,7 +27,7 @@ export function SpecBar({
   flat = false,
 }: {
   feature: SpecFeature;
-  // 手上有整筆任務就傳進來。側邊抽屜在待決定清單的 provider 外面，只靠編號找不到那一筆。
+  // 手上有整筆任務就傳進來。見 useSeenAt。
   task?: Task;
   // 不在步驟裡：沒有步驟縮排可以抵銷，左外距只抵銷框的內距。
   flat?: boolean;
@@ -46,8 +45,7 @@ export function SpecBar({
   const last = useRef<EventResult | null>(null);
   const n = feature.issue;
   // 按下那一刻的框要對得上，列表的卡才會變灰。
-  const queued = useSeenAt(n);
-  const seenAt = task !== undefined && task.number === n ? signatureOf(task) : queued;
+  const seenAt = useSeenAt(n, task);
   const group = `spec:${n ?? feature.name}`;
   const decision = useSpecDecision(feature);
   const { locked: rowBusy } = useRowLock(group);

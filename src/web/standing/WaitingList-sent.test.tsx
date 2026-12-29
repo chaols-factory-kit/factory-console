@@ -113,8 +113,9 @@ async function mount(
   tasks: Task[],
   withStatus = false,
   extra: ReactNode = null,
+  get: (url: string) => Response = () => new Response("{}", { status: 404 }),
 ): Promise<{ host: HTMLElement; set: (t: Task[]) => Promise<void> }> {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => get(String(url))));
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
@@ -282,9 +283,9 @@ describe.each([
 });
 
 // 送出停在半路，測試自己放行。回傳放行函式。
-function deferred(): () => Promise<void> {
+function deferred(result: { ok: boolean; error?: string } = { ok: true }): () => Promise<void> {
   let release: () => void = () => {};
-  vi.stubGlobal("fetch", () => new Promise<Response>((r) => (release = () => r(new Response(JSON.stringify({ ok: true }))))));
+  vi.stubGlobal("fetch", () => new Promise<Response>((r) => (release = () => r(new Response(JSON.stringify(result))))));
   return async () => {
     await act(async () => release());
     await act(async () => {});
@@ -361,6 +362,42 @@ describe("真的按鈕送出", () => {
     await release();
     expect(nos(host)).toEqual([2, 3, 4, 5]);
     expect(count(host)).toBe("4");
+  });
+
+  it.each([
+    { outcome: "成功後清掉", result: { ok: true }, after: [2, 3, 4, 5], left: "4" },
+    { outcome: "失敗後恢復", result: { ok: false, error: "壞了" }, after: [1, 2, 3, 4, 5], left: "5" },
+  ])("「標註並退回 requirements」：列表的卡變灰，$outcome", async ({ result, after, left }) => {
+    const gated = five[0]!;
+    const feature: SpecFeature = {
+      name: "annotate-gate",
+      issue: gated.number,
+      spec_json: {
+        content: JSON.stringify({ approvals: { requirements: { generated: true, approved: false }, design: { generated: false, approved: false }, tasks: { generated: false, approved: false } } }),
+        sha: `A-${left}`,
+      },
+      files: { "requirements.md": { content: "需求全文", sha: "R1" }, "ui/A.html": { content: "<p>a</p>", sha: "U1" } },
+    };
+    const plans = { origin: "http://127.0.0.1:4871", plans: [{ name: "A.html", ok: true }] };
+    const { host } = await mount(
+      five,
+      false,
+      <Spec task={gated} tasks={[]} spec={{ phase: "loaded", feature }} relation={undefined} waiting onSpecDone={() => {}} doc="screen" />,
+      (url) => (url.endsWith("/plans") ? new Response(JSON.stringify(plans)) : new Response("{}", { status: 404 })),
+    );
+    // 規格的歷史與方案清單讀完才排得出標註入口。
+    await act(async () => {});
+    await click(host, "標註畫面方案");
+    await click(host, "選這個方案");
+    const release = deferred(result);
+    await click(host, "送出並退回 requirements");
+    expect(card(host, 1).matches(".waiting-card-sent")).toBe(true);
+    expect(nos(host)).toEqual([2, 3, 4, 5, 1]);
+    expect(count(host)).toBe("4");
+    await release();
+    expect(nos(host)).toEqual(after);
+    expect(count(host)).toBe(left);
+    expect(host.querySelector(".waiting-card-sent")).toBeNull();
   });
 
   it("停下來那一列按「重新派工」：列表的卡變灰", async () => {

@@ -8,7 +8,7 @@ import { PARKED_LINE, type HandlingCtx } from "../../shared/handling.ts";
 import type { GateSettings, PullRequest, SpecFeature, Station, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
 import { clearSpecDecisions } from "../actions/decidedSpec.ts";
-import { beginDecision, clearSentDecisions, lockButton, reconcile, settleButton, settleDecision, signatureOf } from "../actions/sentDecision.ts";
+import { beginDecision, clearSentDecisions, heldPhase, lockButton, reconcile, settleButton, settleDecision, signatureOf } from "../actions/sentDecision.ts";
 import { WithFeed } from "../feedback/WithFeed.tsx";
 import { withSpecLoad } from "../load/specLoadStub.ts";
 import { Providers } from "../Providers.tsx";
@@ -428,6 +428,47 @@ describe("手機規格頁", () => {
     // 同一道裡照樣可以切去看別份
     await click(tabOf(host, "需求"));
     expect(shownDoc(host)).toBe("requirements");
+  });
+
+  // 清單是空的：核准列只能靠這一頁手上的任務，記下按下那一刻的框。
+  it.each(["核准", "退回"])("「%s」：那一筆不在待決定清單裡，照樣記成已送出", async (action) => {
+    const mine = task(7, "規格關卡", "fac-needs-spec");
+    let resolve: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        withSpecLoad((_url, init) =>
+          init?.method === "POST"
+            ? new Promise<Response>((r) => {
+                resolve = r;
+              })
+            : new Response(JSON.stringify(feature(1))),
+        ),
+      ),
+    );
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <TestShell>
+          <GateSettingsContext.Provider value={settings()}>
+            <DecisionQueueProvider value={{ queue: [], ctx }}>
+              <MobileSpec name="console" tasks={[mine]} relations={{ phase: "loading" }} />
+            </DecisionQueueProvider>
+          </GateSettingsContext.Provider>
+        </TestShell>,
+      );
+    });
+    if (action === "核准") await press(host, "核准");
+    else {
+      await press(host, "退回");
+      await type(host.querySelector('textarea[aria-label="退回原因"]')!, "不清楚");
+      await press(host, "送出退回");
+    }
+    expect(heldPhase(mine)).toBe("sent");
+    await act(async () => resolve(new Response(JSON.stringify({ ok: true }))));
+    expect(heldPhase(mine)).toBe("ok");
   });
 
   it("送出失敗：停在原本點的分頁", async () => {

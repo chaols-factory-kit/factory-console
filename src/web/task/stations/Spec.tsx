@@ -215,7 +215,7 @@ export function Spec({
           ) : (
             <SpecPlans feature={feature.name} {...(fetchPlans === undefined ? {} : { fetchPlans })} />
           )}
-          {waiting && r.n === lastN ? <AnnotateEntry feature={feature} onDone={onSpecDone} /> : null}
+          {waiting && r.n === lastN ? <AnnotateEntry feature={feature} task={task} onDone={onSpecDone} /> : null}
         </div>
       );
     }
