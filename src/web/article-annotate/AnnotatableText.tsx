@@ -19,7 +19,7 @@ import { draftKey, setWriting } from "./store.ts";
 import { useAnnotations } from "./useAnnotations.ts";
 import { useSentenceMode } from "./useSentenceMode.ts";
 
-type TextProps = Pick<ComponentProps<typeof Text>, "pull" | "spec" | "shortPaths" | "taskLinks" | "annotate" | "chapters" | "tasksDoc">;
+type TextProps = Pick<ComponentProps<typeof Text>, "pull" | "spec" | "shortPaths" | "taskLinks" | "annotate" | "chapters" | "tasksDoc" | "reqHref">;
 
 /**
  * 文章分段畫時用（待補充與待裁決：文字段之間夾著選項）。
@@ -176,6 +176,18 @@ function Live({ doc, markdown, scope, textProps, mobile, parts }: AnnotatableTex
     setOpen(null);
     setPending(null);
   }, []);
+
+  // 黃底蓋在拆單的「對應需求」上：點了是看標註，不跳走。掛在文章上，比連結自己的點擊早。
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const onLink = (e: MouseEvent): void => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if ((e.target as Element).closest("a[data-req-ids]") && hitTest(ranges, e.clientX, e.clientY)) e.preventDefault();
+    };
+    el.addEventListener("click", onLink);
+    return () => el.removeEventListener("click", onLink);
+  }, [ranges]);
 
   // 點黃底、點空白、Esc
   useEffect(() => {
