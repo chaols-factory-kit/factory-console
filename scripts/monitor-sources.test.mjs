@@ -40,6 +40,7 @@ describe("沒有 dist/ 也沒有 node_modules 的目錄", () => {
     const lines = [
       { t: failedAt, path: "/api/load", status: 502, kind: "" },
       { t: timedAt, path: "/api/load#用時", status: 200, kind: "", queue_ms: 1, assemble_ms: 2 },
+      { t: timedAt, path: "/api/poll", status: 200, kind: "", ms: 15 },
     ];
     writeFileSync(join(app, ".factory", "monitor", "console.jsonl"), lines.map((l) => `${JSON.stringify(l)}\n`).join(""));
   });
@@ -65,6 +66,13 @@ describe("沒有 dist/ 也沒有 node_modules 的目錄", () => {
 
   it("traffic 跑得起來，用時行不算略過", () => {
     expect(run("traffic")).toMatchObject({ source: "traffic", log: "present", skipped_lines: 0, by_route: { "/api/load": 1 } });
+  });
+
+  it("traffic 帶每條路徑的用時，另外列 /api/load 的舊用時", () => {
+    const out = run("traffic");
+    // 沒有帶毫秒數的行的路徑（/api/load 那一行是舊的）不出現。
+    expect(out.latency_by_route).toEqual({ "/api/poll": { median_ms: 15, max_ms: 15, count: 1 } });
+    expect(out.load_timing).toEqual({ median_ms: 3, max_ms: 3, count: 1 });
   });
 });
 
