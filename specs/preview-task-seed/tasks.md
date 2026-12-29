@@ -2,16 +2,18 @@
 
 順序：1 → 2 → 3。一個頂層項目開一筆子任務。
 
-- [ ] 1. 預覽照清單讀資料
+- [x] 1. 預覽照清單讀資料
   - _Depends: none_
-- [ ] 1.1 解析清單，挑出看得到的任務
+- [x] 1.1 解析清單，挑出看得到的任務
   - 新增 `src/server/source/seed-scope.ts`：`parseSeedTasks` 與 `visibleTasks`，規則照 design 第 6 節 B1
   - `createSeedSource` 多一個 `only`。有給時照 design 的表回資料，沒給時行為不變
   - 清單外的檔案不讀內容、不等 `delayMs`
   - 可觀察完成狀態：`seed-scope.test.ts` 驗到沒帶、空的、`all`、打錯的值都讀整包；清單帶出主任務與子任務各一層，兩邊任一邊寫關係都算；清單裡的編號全不存在時回空的工廠；`only` 之下的任務、PR、規格、更新日誌沒有清單外的；既有測試不改而通過
   - _Requirements: 1.1, 1.2, 1.3, 3.1_
   - _Boundary: 預覽照清單讀資料_
-- [ ] 1.2 依參數分給不同的 app，擋掉清單外的讀取
+  - _偏離原計畫：「清單外的檔案不讀內容」做不到全部：挑任務要讀全部任務檔（「它擋住的」也照整包算），配 PR 要讀全部 PR 檔，挑規格要讀每一份 `spec.json`。改成這幾種只拿來挑，內容不回；其他清單外的檔案不讀_
+  - _偏離原計畫：design 第 6 節 B1 的表沒列 CI 執行清單。清單外 PR 的分支也回空的，照 PR 那幾列辦_
+- [x] 1.2 依參數分給不同的 app，擋掉清單外的讀取
   - 新增 `src/server/scoped-app.ts`：`createConsoleApp`，最多留 32 個 app，滿了丟最早的
   - `src/server/app.ts` 的 `AppOptions` 多 `scopedReader` 與 `visibleTasks`
   - `/api/tasks/:number/runs`、`/rounds`、`/containers` 及其底下，清單外的編號回 404
