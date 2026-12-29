@@ -13,6 +13,7 @@ import { kindTag } from "../task/tags/tagTable.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { HANDLING_NAME, shownHandling } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
+import { AdviceLine } from "../task/AdviceLine.tsx";
 import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
 import { CI_NAME, PR_STATE_NAME, shownPull } from "../task/pullFacts.ts";
@@ -154,6 +155,8 @@ export function MobileTaskHead({
           {status}
         </UnstyledButton>
       </div>
+      {/* 審查站的內容排在整串站的下面，第一屏看不到，所以建議那一行放在這裡。 */}
+      <AdviceLine task={task} />
       {needsSpecs ? (
         <FetchedSpecs>{(s) => <GoDecide task={task} specs={s} />}</FetchedSpecs>
       ) : (

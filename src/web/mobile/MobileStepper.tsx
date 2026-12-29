@@ -151,7 +151,7 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
       const parent = pg.state === "known" ? pg.parent : null;
       body =
         station === "review" ? (
-          <Review task={task} repo={repo} parent={parent} parentGate={pg.state} />
+          <Review task={task} repo={repo} parent={parent} parentGate={pg.state} advice={false} />
         ) : (
           <VerifyWithRuns task={task} repo={repo} parent={parent} parentGate={pg.state} />
         );
