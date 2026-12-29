@@ -24,8 +24,10 @@ export function useDecisionQueue(): DecisionQueueValue {
   return useContext(DecisionQueueContext);
 }
 
-// 只有編號、沒有整筆任務的呼叫端（規格的核准）：從待決定清單找那一筆，取按下那一刻的 place。
-export function useSeenAt(number: number | null): Signature {
+// 規格的決定（核准、退回）按下那一刻的 place。手上有整筆任務就用它：側邊抽屜在待決定清單的
+// provider 外面，只靠編號找不到那一筆。沒有的呼叫端從待決定清單找。
+export function useSeenAt(number: number | null, task?: Task): Signature {
   const { queue } = useDecisionQueue();
-  return signatureOf(number === null ? null : queue.find((t) => t.number === number));
+  if (number === null) return signatureOf(null);
+  return signatureOf(task?.number === number ? task : queue.find((t) => t.number === number));
 }

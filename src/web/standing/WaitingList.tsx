@@ -7,8 +7,8 @@ import { CardBoxIcon } from "../icons/index.ts";
 import { SEVERITY } from "../../shared/severity.ts";
 import { BAR } from "../map/MapCard.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
-import { isQueueChecking, taskHandling } from "../../shared/handling.ts";
-import { useSentDecisions } from "../actions/sentDecision.ts";
+import { isQueueChecking } from "../../shared/handling.ts";
+import { useHeld } from "../actions/sentDecision.ts";
 import { groupWaiting, isClearedCard, isSentCard, type SECTIONS, TaskHandlingNote } from "../state/AutoMark.tsx";
 import { HandlingTabs } from "../state/HandlingTabs.tsx";
 import { CHECKING_CARD, QueueCheckChip } from "../state/QueueCheckChip.tsx";
@@ -36,13 +36,12 @@ export function WaitingList({
 }): ReactNode {
   const ctx = useHandlingCtx(tasks);
   const list = waitingTasks(tasks);
-  const sent = useSentDecisions();
-  const muted = (t: Task): boolean => taskHandling(t, ctx) === "owner" && isSentCard(t, sent);
+  const held = useHeld(tasks);
   // 送出成功的整張拿掉，不等讀回新資料。
-  const visible = list.filter((t) => !(muted(t) && isClearedCard(t, sent)));
-  const groups = groupWaiting(visible, ctx, sent);
+  const visible = list.filter((t) => !isClearedCard(t, held));
+  const groups = groupWaiting(visible, ctx, held);
   // 畫得出來但不算進筆數：已送出的灰卡，與合併佇列還沒定的。
-  const uncounted = (t: Task): boolean => muted(t) || isQueueChecking(t);
+  const uncounted = (t: Task): boolean => isSentCard(t, held) || isQueueChecking(t);
   const shownCount = visible.filter((t) => !uncounted(t)).length;
   const sub = useSubtaskContext();
   const card = (t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
@@ -51,7 +50,7 @@ export function WaitingList({
     const rel = relationLine(t, relations, tasks);
     const level = t.severity.level;
     const levelName = level === null ? "還沒分級" : SEVERITY[level].name;
-    const off = handling === "owner" && isSentCard(t, sent);
+    const off = isSentCard(t, held);
     // 合併佇列還沒定：標記取代「要廠主做什麼」那一句。
     const checking = !off && isQueueChecking(t);
     const Root = off ? "div" : "a";
