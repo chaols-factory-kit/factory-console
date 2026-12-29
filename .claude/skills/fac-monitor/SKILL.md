@@ -75,17 +75,30 @@ description: 監控站。盯產品有沒有壞、有沒有被用、工人有沒�
 **GitHub 只透過 `.factory/gh-events.py` 讀。** 你拿不到 `gh issue list`、`gh issue view` 與 `gh api`。
 
 ```
-.factory/gh-events.py --since <上一輪監控的日期>
+.factory/gh-events.py --since <上一輪監控的日期> --summary
 ```
 
-| 欄位 | 用在哪 |
-|---|---|
-| `closed_at` | 交付量。上線之後任務才關 |
-| `events` 裡 `fac-evidence` 貼上到 `closed` | 驗證關卡上人的時間 |
-| `events` 裡 `fac-evidence` 之後又貼回實作那一側的標籤 | 判準落差的分子。分母是貼過 `fac-evidence` 的筆數 |
-| `spec` 每一列的 `at` 與 `generated`、`approved` | 規格關卡上人的時間：一道 `generated` 到同一道 `approved` |
+**3.4 GitHub 那一側的三個指標照抄 `--summary` 的數字，不要讀原始事件自己數**（腳手架 #369）。原始事件一天約 100 KB，自己數會漏、會跟前一天重複數到，而且分不出哪些關卡是派工代過的 —— 以前每一輪都寫成「沒有來源」。
 
-**`actor` 分不出人與工人。** 工人用廠主的權杖，所以兩邊都是廠主的帳號。人的時間要看關卡兩端的時間差，不看是誰動的。
+| 帳本的格 | `--summary` 的欄位 |
+|---|---|
+| 交付量 | `delivered.count`。這段期間關掉、貼過 `fac-evidence`、不是 `fac-wont-do` 的。關掉的其他任務在 `closed_other`，不算 |
+| 人的時間 | `human_time.total_minutes`，括號寫 `spec`、`review`、`evidence` 各自的筆數與中位數。**派工或設定代過的不在裡面**，次數在 `by_dispatch`，寫在同一格 |
+| 判準落差 | 分子是 `criteria_gap.owner_returned` 的筆數，分母是 `criteria_gap.posted`。`dispatch_returned` 是派工因衝突、CI 紅、走不到畫面退回的，**不算判準落差**，另外寫一句 |
+
+`unknown` 列的是它分不出來的幾種情況。數字因此不完整的，在那一格寫明是哪一種，不要寫成「沒有來源」。
+
+**`actor` 分不出人與工人。** 工人、派工與廠主常常是同一個帳號。`--summary` 靠派工自己貼的留言第一行的 `fac-station: dispatch` 認出派工代過的那幾次，不看是誰動的。
+
+**想知道自己先前開的任務還開不開著**，不要從事件裡翻：
+
+```
+.factory/gh-events.py --issues <編號,…>
+```
+
+它只印編號、狀態、關掉的時間與標籤。
+
+不加 `--summary` 印的是原始事件，查某一筆的來龍去脈時才用。
 
 它不印標題、內文與留言。退回的理由要一行的時候，記任務編號就好，不要去翻原文。
 
@@ -161,7 +174,7 @@ span 只有工人的動作，沒有終端使用者寫的字。第 1 節照樣適
 .factory/trace-stats.py --since <上一次監控那一列的時間>
 ```
 
-寫法就是那一行，不要加 `python3`、`./`，不要用 `&&` 串。它印 JSON：`outliers` 是 token 或時間離群的那幾輪，**一輪一筆**，`metrics` 裡是離群的那幾項，附中位數與倍數；`outlier_runs` 是幾輪；`failed` 是同一站對同一筆任務失敗夠多輪的；`tool_errors` 是單一動作失敗（沒有被擋）照指令種類與站彙總的，跨 `min_runs` 輪以上才列；`window` 是這段期間的合計，3.4 的 token 時間用它；`thresholds.defaults` 是 `true` 就在帳本那一列寫明用的是預設值。
+寫法就是那一行，不要加 `python3`、`./`，不要用 `&&` 串。它印 JSON：`outliers` 是 token 或時間離群的那幾輪，**一輪一筆**，倍數大的在前、最多 `max_listed` 筆；`metrics` 裡是離群的那幾項，附中位數與倍數；`outlier_runs` 是幾輪；`failed` 是同一站對同一筆任務失敗夠多輪的；`tool_errors` 是單一動作失敗（沒有被擋）照指令種類與站彙總的，跨 `min_runs` 輪以上才列；`window` 是這段期間的合計，3.4 的 token 時間用它；`thresholds.defaults` 是 `true` 就在帳本那一列寫明用的是預設值。
 
 **不要另寫腳本，也不要在推理裡自己算中位數。** 你拿不到 `python3`：放行它等於放行任意程式。自己算的中位數 span 一多就算錯，而且算錯了不留痕跡（腳手架 #137）。
 
@@ -175,7 +188,8 @@ span 只有工人的動作，沒有終端使用者寫的字。第 1 節照樣適
 |---|---|
 | 失敗 | 同一站對同一筆任務失敗 `failed_runs` 輪以上。`fac.result` 是 `limit` 或 `offline` 的不算：那是撞到用量上限或斷網，派工已經重派，是外部的事 |
 | 失敗的動作 | `tool_errors` 的每一種。**先對 `docs/known-errors.md`**：記在那裡的正常失敗（例如寫測試的過程本來就會紅）不再列。其餘照輪數多的列，最多五種：哪一站、哪一種指令、幾次、幾輪、幾筆任務。**不開任務**，也不看到失敗就當成壞了 —— 它是給外迴圈分辨哪些是正常的（腳手架 #347） |
-| token、時間 | 某一輪的 token，或跑的時間（end − start），達到同一站其他輪中位數的 `ratio_to_median` 倍。同一站少於 `min_runs` 輪不比 |
+| token、時間 | 某一輪的 token，或跑的時間（end − start），達到同一站前 `baseline_days` 天中位數的 `ratio_to_median` 倍。同一站少於 `min_runs` 輪不比。**只寫 `outliers` 列出的那幾筆**，後面寫「共 `outlier_runs` 輪」 |
+| 整站變重 | `stations` 裡 `drift` 的 `tokens` 或 `seconds` 達 `ratio_to_median` 倍的站。寫一列：哪一站、幾倍、前幾天與這段期間的中位數。**它不是離群**，不要把那一站的每一輪都當繞圈（腳手架 #368） |
 | 重試次數 | 同一站反覆重試，而最後還是停下來回報 |
 | 輪數 | 一筆任務的輪數明顯高於同類型的其他筆 |
 | 讀了哪些檔案 | 它為了做一件小事讀了半個 repo。那是脈絡沒指路 |
@@ -260,8 +274,8 @@ span 只有工人的動作，沒有終端使用者寫的字。第 1 節照樣適
 ## token 花在哪
 合計 <window.tokens>，<window.runs> 輪。上一段 <previous.tokens>，<previous.runs> 輪。
 
-| 站 | token | 占全部 | 離群的幾輪占這一站 | 上一段 | 上一段占全部 |
-|---|---|---|---|---|---|
+| 站 | token | 占全部 | 離群的幾輪占這一站 | 中位數比前幾天 | 上一段 | 上一段占全部 |
+|---|---|---|---|---|---|---|
 
 ## 離群的動作紀錄
 共 <outlier_runs> 輪。下面是每一站 token 最多的幾輪。
@@ -287,10 +301,11 @@ span 只有工人的動作，沒有終端使用者寫的字。第 1 節照樣適
 | 站的順序 | `stations` 的順序，已經照 token 由多到少排好。`runs_in_window` 是 0 而且 `previous_tokens` 也是 0 的站不列 |
 | token、占全部 | `tokens_in_window`、`token_share` |
 | 離群的幾輪占這一站 | `token_outlier_share`，後面括號寫 `token_outlier_runs` 與 `runs_in_window`，例如「46%（28／161 輪）」 |
+| 中位數比前幾天 | `drift.tokens`，寫成「1.8 倍」。`drift` 是 `null` 寫「前幾天不夠輪數」 |
 | 上一段、上一段占全部 | `previous_tokens`、`previous_token_share`。`previous.complete` 是 `false` 就在表下面寫一行「上一段的動作紀錄不完整，比不得」 |
 | 離群的動作紀錄 | 只列 `report_outliers`，不列全部的 `outliers`。全部的那幾筆每天已經在帳本裡 |
 
-占比高而離群占得少，是那一站整體都重；離群占得多，是少數幾輪繞圈。廠主與外迴圈靠這兩欄選先看哪一站。
+占比高而離群占得少，是那一站整體都重；離群占得多，是少數幾輪繞圈。中位數比前幾天高，是那一站最近變重了。廠主與外迴圈靠這兩欄選先看哪一站。
 
 形狀固定。每一節都要有，沒有東西就寫「沒有」—— 少一節跟「這一節沒東西」分不出來。
 
