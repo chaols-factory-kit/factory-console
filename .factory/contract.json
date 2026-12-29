@@ -9,7 +9,7 @@
     "ready_selector": "main[data-ready=\"true\"]",
     "ready_wait_seconds": 60,
     "max_diff_ratio": 0.01,
-    "scenarios_note": "新情境要寫 tasks。\"tasks\": [9701]：只要這幾筆，how 的每一個 #/ 網址前面帶 ?seed-tasks=9701（例如 /?seed-tasks=9701#/task/9701），不含 /showcase。\"tasks\": \"all\"：要整包，how 不帶 seed-tasks。沒寫：只給 src/server/scenario-legacy.json 列的舊情境，不帶 seed-tasks。",
+    "scenarios_note": "新情境要寫 tasks。\"tasks\": [9701]：只要這幾筆，how 的每一個 #/ 網址前面帶 ?seed-tasks=9701（例如 /?seed-tasks=9701#/task/9701），不含 /showcase。\"tasks\": \"all\"：要整包，how 不帶 seed-tasks。沒寫：只給 src/server/scenario-legacy.json 列的舊情境，不帶 seed-tasks。 新的情境寫成 .factory/scenarios/<任務編號>-<英文短名>.json 一個檔案，不再加進這個清單：同時做的任務都加在尾端，一直互撞（腳手架 #370）。這個清單照樣讀得到，兩邊合起來用。name 不准重複，ci.py 會紅。",
     "scenarios": [
       {"name": "任務頁標籤：四等級、四類型、三路線", "how": "seed 模式，開 #/task/9730 到 #/task/9734，分辨站那一步，看路線說明那一欄。9730 一般、bug、簡單，並有「簡單任務檢查：全部成立」；9731 留意、fac-kind-feature、複雜；9732 重要、文字（只改樣式）、理由裡有「複雜」；9733 重大、chore、退回待裁決；9734 類型「研究」，認不得，照原文畫", "from": "specs/triage-tags/"},
       {"name": "任務頁右欄：點標籤開說明視窗", "how": "seed 模式，開 #/task/9731（留意、新功能、沒有 PR）看右欄：等級、類型、誰處理三個標籤各點一次，一次只開一個，PR 那一列只寫「還沒有」、沒有按鈕；再開 #/task/9132（有 PR）點 PR 狀態與 CI 兩個標籤，PR 編號是連結、不在按鈕裡。視窗寬度各量一次：1280（亮色與深色）、抽屜寬度 390 與 320（800 寬以下右欄變抽屜）。五個視窗都打開各拍一張，跟 docs/design/triage-tags/shots/ 並排；量陰影、底色、外框、圓角、視窗離標籤的距離、字大小，並確認視窗不超出右欄、沒有橫向捲軸、說明不折行", "from": "specs/tag-help-popover/"},
@@ -198,8 +198,7 @@
       {"name": "每一頁：還沒有紀錄", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=none，開 #/usage（手機 #/m/page-opens）：只寫還沒有紀錄與說明那一句", "from": "specs/page-opens/"},
       {"name": "每一頁：紀錄不滿 7 天", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=partial，開 #/usage（手機 #/m/page-opens）：寫從哪個日期時間開始記、還不滿 7 天", "from": "specs/page-opens/"},
       {"name": "每一頁：讀取失敗", "tasks": "all", "how": "seed 模式，網址在 # 前面加 ?seed-page-opens=fail，開 #/usage（手機 #/m/page-opens）：寫次數讀取失敗；用量頁的每週結論三題照常", "from": "specs/page-opens/"}
-    ],
-    "scenarios_note": "預覽造得出的情境。新的一條寫成 .factory/scenarios/<任務編號>-<英文短名>.json 一個檔案，欄位 name、how、from，不再加進這個清單：同時做的任務都加在尾端，一直互撞（腳手架 #370）。這個清單是舊寫法，照樣讀得到，兩邊合起來用，不用一次搬完。name 不准重複，ci.py 會紅。工廠自己的程式若直接讀這個清單，要改成兩邊都讀"
+    ]
   },
   "seed": {
     "reset_command": "npm run seed:verify",
