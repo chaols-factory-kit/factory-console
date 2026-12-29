@@ -1,15 +1,15 @@
 # 實作任務 — monitor-errors-current
 
-- [ ] 1. 監控來源指令
+- [x] 1. 監控來源指令
   - _Depends: none_
-- [ ] 1.1 換掉兩條來源指令與允許指令
+- [x] 1.1 換掉兩條來源指令與允許指令
   - `.factory/factory.json` 的 `monitor.sources` 兩個 `command` 照 `design.md` 6.1 的表換掉，其他欄位不動
   - `.factory/run-worker.sh` 監控站那一段的兩條允許指令照同一張表換掉，舊的兩條拿掉
   - 那一段上面的註解改成現在的情況：直接跑原始碼，跑不起來時監控站記「沒有來源」
   - 可觀察完成狀態：兩支檔案裡都找不到 `dist/`。`factory.json` 的兩個 `command` 跟允許清單上的兩條一字不差
   - _Requirements: 1.1, 2.1, 2.2_
   - _Boundary: 監控來源指令_
-- [ ] 1.2 加來源指令的測試
+- [x] 1.2 加來源指令的測試
   - 新增 `scripts/monitor-sources.test.mjs`，測 `design.md` 第 9 節表裡的每一列
   - 來源指令用子程序跑，不在測試裡 `import`
   - 直接跑不起來時，改匯入鏈上的寫法，並記成偏離原計畫
