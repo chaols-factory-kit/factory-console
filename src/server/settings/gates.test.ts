@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { screenName } from "../../shared/check-note.ts";
 import { interpretSettings, type FileResult } from "./gates.ts";
 
 const SEED = join(import.meta.dirname, "..", "..", "..", "seed", "factory");
@@ -21,6 +22,21 @@ const allOf = (v: "stop" | "auto") => presets.find((p) => Object.values(p.gates)
 const allStop = allOf("stop");
 const allAuto = allOf("auto");
 const cellsOf = (v: string) => Object.fromEntries(ids.map((id) => [id, v]));
+
+describe("讀進來的字換名", () => {
+  it("格名、模式名、照樣停的清單把「風險說明」換成「程式檢查結果」，id 與標籤不動", () => {
+    const doc = {
+      gates: [{ id: "review", name: "審查：看風險說明" }],
+      presets: [{ id: "p", name: "只停風險說明", label: "fac-gate-p", gates: { review: "stop" } }],
+      always_stop: ["風險說明落在難撤銷 × 大範圍"],
+      reviewed_label: "fac-gate-reviewed",
+    };
+    const s = interpretSettings(ok(JSON.stringify(doc)), factory({ gates: { review: "stop" } }));
+    expect(s.gates).toEqual([{ id: "review", name: "審查：看程式檢查結果" }]);
+    expect(s.presets.map((p) => [p.id, p.name, p.label])).toEqual([["p", "只停程式檢查結果", "fac-gate-p"]]);
+    expect(s.always_stop).toEqual(["程式檢查結果落在難撤銷 × 大範圍"]);
+  });
+});
 
 describe("interpretSettings：有 dispatch.gates", () => {
   it("等於某個模式：回那個模式的 id，五格逐格照檔", () => {
@@ -224,13 +240,13 @@ describe("interpretSettings：讀失敗", () => {
 });
 
 describe("interpretSettings：輸出", () => {
-  it("gates、presets、always_stop 原樣取自 gates.json，順序照檔", () => {
+  it("gates、presets、always_stop 取自 gates.json，只把名稱換成畫面上的，順序照檔", () => {
     const s = interpretSettings(GATES, factory({ gates: allStop.gates }));
     const doc = JSON.parse(text("gates.json")) as { gates: { id: string; name: string }[]; always_stop: string[] };
-    expect(s.gates).toEqual(doc.gates);
+    expect(s.gates).toEqual(doc.gates.map((g) => ({ ...g, name: screenName(g.name) })));
     expect(s.presets.map((p) => p.id)).toEqual(presets.map((p) => p.id));
     expect(s.presets[0]).toHaveProperty("label");
-    expect(s.always_stop).toEqual(doc.always_stop);
+    expect(s.always_stop).toEqual(doc.always_stop.map(screenName));
   });
 
   it("seed 的三種 factory.json：舊 autopilot、等於模式、不等於任何模式", () => {

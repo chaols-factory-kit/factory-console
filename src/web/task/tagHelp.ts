@@ -15,7 +15,7 @@ export const TAG_HELP: Record<TagHelpKey, TagHelp> = {
     lead: ["出事有多難收拾。", "等級越高，合併前越該仔細看。"],
     v: [
       { name: "一般", side: "好撤銷，小範圍", means: "可以直接合併" },
-      { name: "留意", side: "好撤銷，大範圍", means: "建議看風險說明與證據" },
+      { name: "留意", side: "好撤銷，大範圍", means: "建議看程式檢查結果與證據" },
       { name: "重要", side: "難撤銷，小範圍", means: "建議看過、願意認帳再合併" },
       { name: "重大", side: "難撤銷，大範圍", means: "一定停下來等你讀 diff" },
     ],

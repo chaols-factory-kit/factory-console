@@ -41,7 +41,7 @@ export type Resolved =
   // merged：PR 已經合併、上線沒成功。卡片第一行寫「上線」，點進手機任務頁。
   | { kind: "other"; item: WaitingItem; merged?: true };
 
-const REVIEW_TEXT = "看風險說明，決定要不要往下走";
+const REVIEW_TEXT = "看程式檢查結果，決定要不要往下走";
 const VERIFY_TEXT = "看證據，然後合併或退回";
 
 // 一筆任務可能同時有幾條在等。卡片挑第一條連得出去的；都連不出去就用第一條，當 other。

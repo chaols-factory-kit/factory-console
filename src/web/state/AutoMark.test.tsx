@@ -125,7 +125,7 @@ describe("noteText（design 6.1 表，每一列）", () => {
     tasks.line.waiting_items = [{ kind: "spec-gate", text: "核准", gate: "tasks", cell: "tasks" }];
     expect(noteText(tasks).what).toBe("看拆任務，核准或退回");
   });
-  it("fac-review-flagged", () => expect(noteText(withLabels(["fac-review-flagged"])).what).toBe("看風險說明，決定要不要往下走"));
+  it("fac-review-flagged", () => expect(noteText(withLabels(["fac-review-flagged"])).what).toBe("看程式檢查結果，決定要不要往下走"));
   it("異常三句", () => {
     expect(noteText(withWaiting("異常：多狀態（同時帶兩個以上狀態標籤）")).what).toBe("同時帶兩個以上狀態標籤");
     expect(noteText(withWaiting("異常：多PR（對到兩個以上的 PR）")).what).toBe("對到兩個以上的 PR");

@@ -70,6 +70,11 @@ describe("navModel：麵包屑", () => {
     expect(navModel({ page: "m-factory-log" })).toEqual({ current: "specs", crumbs: [] });
   });
 
+  it("工廠外迴圈：電腦兩段麵包屑，手機由頁面自己畫", () => {
+    expect(navModel({ page: "outer-loop" })).toEqual({ current: "home", crumbs: [HOME, { label: "工廠外迴圈", href: null }] });
+    expect(navModel({ page: "m-outer-loop" })).toEqual({ current: "home", crumbs: [] });
+  });
+
   it("update-log-item：產線 / 更新日誌 / #編號", () => {
     expect(navModel({ page: "update-log-item", number: 5, raw: "5" }).crumbs).toEqual([
       HOME,

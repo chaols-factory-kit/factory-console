@@ -1,3 +1,4 @@
+import { STATION_NOTE } from "../../shared/check-note.ts";
 import type { Comment, Station } from "../../shared/model.ts";
 import { labelStation, STATION_SKILL, stationOfSkill, type DispatchTable } from "./table.ts";
 
@@ -18,10 +19,16 @@ export interface StateEntry {
   at: string;
 }
 
-const STATION_NOTE = /^\s*<!--\s*fac-station:\s*(\S+?)\s*-->\s*$/;
-
+// 審查站的說明有新舊兩種標題，兩種都認（specs/check-result-rename/design.md 6 A）。
 export const RISK_TITLE = "## 風險說明 — ";
+export const CHECK_TITLE = "## 程式檢查結果 — ";
+// 給 notesOf 組正規式。
+export const RISK_NOTE_HEAD = "## (?:風險說明|程式檢查結果)";
 export const EVIDENCE_TITLE = "## 證據 — ";
+
+export function isNoteTitle(line: string): boolean {
+  return line.startsWith(RISK_TITLE) || line.startsWith(CHECK_TITLE);
+}
 
 export function firstLine(body: string): string {
   return body.split(/\r?\n/, 1)[0] ?? "";
@@ -106,9 +113,9 @@ function attribute(
     let impersonated = false;
     if (c.source === "pull") {
       const line = contentFirstLine(c.body);
-      const titled = line.startsWith(RISK_TITLE) || line.startsWith(EVIDENCE_TITLE);
+      const titled = isNoteTitle(line) || line.startsWith(EVIDENCE_TITLE);
       if (titled && account !== null && c.actor === account) {
-        const station = line.startsWith(RISK_TITLE) ? "審查" : "驗證";
+        const station = isNoteTitle(line) ? "審查" : "驗證";
         return { body: c.body, at: c.at, station, presumed: false, impersonated: false, from_account: true };
       }
       impersonated = titled;

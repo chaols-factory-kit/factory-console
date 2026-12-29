@@ -424,7 +424,7 @@ describe("seed-verify", () => {
   const STATUS = /^fac-(?!kind-|sev-|gate-)/;
   // #163–#186 是 pipeline-standing 補的初始資料。要測「缺」，同一格補的那幾筆要一起拿掉，編號寫明。
   const ADDED_QUEUED = [163]; // 實作框
-  const ADDED_REVIEW = [166, 167, 168, 169, 2472, 9155]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯。#9155 是 review-clean-at-gate 補的 flagged，沒有關聯）
+  const ADDED_REVIEW = [166, 167, 168, 169, 2472, 9155, 9970, 9972]; // 審查關卡（#2472 是 task-stepper-review 補的，沒有關聯。#9155 是 review-clean-at-gate 補的 flagged，沒有關聯。#9970、#9972 是 check-result-rename 補的 flagged）
   const ADDED_INFO = [173, 174, 175, 176]; // 補資訊
   const ADDED_STOPPED = [801, 802, 803, 804, 2474, 9132, 9726, 9840, 9841]; // #9726 是 return-bar 補的長內文驗證任務。#9840、#9841 是 merged-awaiting-ship 補的。dispatch-stopped-owner、dispatch-stopped-merged、task-verify-stepper 補的：停在驗證關卡，沒有關聯
   // #204–#210 是 task-severity 補的等級初始資料：207 在待決定框，其餘在實作框。
@@ -879,7 +879,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, 9901, 9902, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, 9901, 9902, 9970, 9972,...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [

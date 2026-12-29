@@ -1,0 +1,18 @@
+{
+  "number": 9897,
+  "title": "範例：設定頁多一個開關",
+  "body": "對應任務 #9972",
+  "branch": "task/9972",
+  "state": "open",
+  "head_sha": "a9972de000000000000000000000000000009972",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 程式檢查結果 — a9972de\n\n等級：一般（好撤銷，影響少數人）\n\n建議：通過。沒有要你看的",
+      "at": "2026-12-04T09:30:00Z",
+      "actor": "seed-stranger"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

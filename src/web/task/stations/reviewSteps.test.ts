@@ -55,8 +55,8 @@ describe("reviewSteps", () => {
     const rows = [row(1, "2026-12-01T00:30:00Z"), row(2, "2026-12-02T00:30:00Z")];
     const r = reviewSteps(task({ pulls: [twoRounds()] }), rows);
     expect(r.rounds.map((x) => x.n)).toEqual([1, 2]);
-    expect(titles(r, 0)).toEqual(["執行紀錄", "風險說明"]);
-    expect(titles(r, 1)).toEqual(["執行紀錄", "風險說明"]);
+    expect(titles(r, 0)).toEqual(["執行紀錄", "程式檢查結果"]);
+    expect(titles(r, 1)).toEqual(["執行紀錄", "程式檢查結果"]);
     expect(r.rounds[0]?.steps[1]?.round?.commit.slice(0, 7)).toBe("4ff73a2");
     expect(r.rounds[1]?.steps[1]?.round?.commit.slice(0, 7)).toBe("23feac9");
     expect(r.rounds[1]?.steps[0]?.runN).toBe(2);
@@ -66,7 +66,7 @@ describe("reviewSteps", () => {
   it("只有一份風險說明只有第 1 輪", () => {
     const r = reviewSteps(task({ pulls: [pull(1, [round("4ff73a2bbbb", T1)])] }), []);
     expect(r.rounds).toHaveLength(1);
-    expect(titles(r, 0)).toEqual(["風險說明"]);
+    expect(titles(r, 0)).toEqual(["程式檢查結果"]);
   });
 
   it("新 head 推了而還沒有風險說明：最後多一輪，沒有風險說明，待派工是 current", () => {
@@ -75,7 +75,7 @@ describe("reviewSteps", () => {
     expect(r.rounds).toHaveLength(2);
     expect(titles(r, 1)).toEqual(["待派工"]);
     expect(r.rounds[1]?.steps[0]?.state).toBe("current");
-    expect(titles(r, 1)).not.toContain("風險說明");
+    expect(titles(r, 1)).not.toContain("程式檢查結果");
   });
 
   it("正在跑：最後一步是 current 的執行紀錄", () => {
@@ -89,9 +89,9 @@ describe("reviewSteps", () => {
 
   it("停在審查關卡等廠主：沒有決定那一步，風險說明標 waiting，等你帶 since", () => {
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), []);
-    expect(titles(r, 0)).toEqual(["風險說明"]);
-    expect(titles(r, 1)).toEqual(["風險說明"]);
-    const s = r.rounds[1]?.steps[0];
+    expect(titles(r, 0)).toEqual(["程式檢查結果"]);
+    expect(titles(r, 1)).toEqual(["程式檢查結果"]);
+    const s =r.rounds[1]?.steps[0];
     expect(s?.waiting).toBe(true);
     expect(s?.time).toEqual({ at: Date.parse(T2), note: { prefix: "等你", since: Date.parse(T2) } });
     expect(r.rounds[1]?.time?.running).toBe(true);
@@ -100,7 +100,7 @@ describe("reviewSteps", () => {
   it("審查那一格是自動過：內容出來之後決定寫自動核准", () => {
     const settings = { status: "ok", cells: { review: "auto" }, presets: [] } as unknown as GateSettings;
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], settings);
-    expect(titles(r, 1)).toEqual(["風險說明", "決定"]);
+    expect(titles(r, 1)).toEqual(["程式檢查結果", "決定"]);
     expect(r.rounds[1]?.steps[1]?.auto).toBe(true);
     expect(r.rounds[1]?.steps[0]?.waiting).toBe(false);
   });
@@ -108,15 +108,15 @@ describe("reviewSteps", () => {
   it("審查那一格是停：等廠主時沒有決定那一步", () => {
     const settings = { status: "ok", cells: { review: "stop" }, presets: [] } as unknown as GateSettings;
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], settings);
-    expect(titles(r, 1)).toEqual(["風險說明"]);
+    expect(titles(r, 1)).toEqual(["程式檢查結果"]);
   });
 
   it.each(["loading", "failed"] as const)("主任務是 %s：決定那一步帶 unknown，沒有 auto、沒有 waiting", (gate) => {
     const settings = { status: "ok", cells: { review: "auto" }, presets: [] } as unknown as GateSettings;
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], settings, null, gate);
-    expect(titles(r, 1)).toEqual(["風險說明", "決定"]);
+    expect(titles(r, 1)).toEqual(["程式檢查結果", "決定"]);
     expect(r.rounds[1]?.steps[0]?.waiting).toBe(false);
-    const d = r.rounds[1]?.steps[1];
+    const d =r.rounds[1]?.steps[1];
     expect(d?.unknown).toBe(gate);
     expect(d?.auto).toBeUndefined();
     expect(d?.state).toBe("current");
@@ -142,7 +142,7 @@ describe("reviewSteps", () => {
   it("主任務不是已知而 settings 讀不到：照舊", () => {
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "審查關卡" }), [], null, null, "loading");
     expect(r.rounds[1]?.steps[0]?.waiting).toBe(true);
-    expect(titles(r, 1)).toEqual(["風險說明"]);
+    expect(titles(r, 1)).toEqual(["程式檢查結果"]);
   });
 
   it("主任務是已知：與不帶第五個參數相同", () => {
@@ -154,7 +154,7 @@ describe("reviewSteps", () => {
   it("已經決定過：決定是 done，等了多久從風險說明算", () => {
     const decisions = [{ station: "review", at: "2026-12-02T01:23:04Z", what: "", result: "看過了", who: "owner" }];
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "驗證關卡", decisions }), []);
-    expect(titles(r, 1)).toEqual(["風險說明", "決定"]);
+    expect(titles(r, 1)).toEqual(["程式檢查結果", "決定"]);
     expect(r.rounds[1]?.steps[1]?.state).toBe("done");
     expect(r.rounds[1]?.steps[1]?.time?.note).toEqual({ prefix: "等了", ms: 23 * 60000 + 4000 });
     expect(r.rounds[1]?.steps[0]?.waiting).toBe(false);
@@ -162,7 +162,7 @@ describe("reviewSteps", () => {
 
   it("沒有 Decision 紀錄而且關卡不是自動：不出現決定那一步", () => {
     const r = reviewSteps(task({ pulls: [twoRounds()], box: "驗證關卡" }), []);
-    expect(titles(r, 1)).toEqual(["風險說明"]);
+    expect(titles(r, 1)).toEqual(["程式檢查結果"]);
   });
 
   it("待派工與執行紀錄帶時間，讀不到的空著", () => {

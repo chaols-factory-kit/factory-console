@@ -1,5 +1,6 @@
 import { Textarea } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
+import { noteLines } from "../../shared/check-note.ts";
 import type { PullRequest } from "../../shared/model.ts";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -8,9 +9,9 @@ import { useDraft } from "../task/DraftStore.tsx";
 import { Text } from "../Text.tsx";
 import { useSend } from "./common.tsx";
 
-// 風險說明標題（## 風險說明 — <commit>）下面第一個非空行，就是「落在哪一格」。
+// 說明標題下面第一個非空行就是格那一行：舊寫法「落在哪一格」，新寫法「等級」。標題上面可能有站名註記。
 function riskLines(pull: PullRequest): string[] {
-  return pull.risk_note ? pull.risk_note.body.split(/\r?\n/).slice(1) : [];
+  return pull.risk_note ? noteLines(pull.risk_note.body) : [];
 }
 
 export function riskCell(pull: PullRequest): string | null {
@@ -50,7 +51,7 @@ export function Review({
   const rest = at < 0 ? "" : lines.slice(at + 1).join("\n").trim();
   return (
     <section className="review" aria-label={`PR #${pull.number} 的審查`}>
-      <p className="risk-cell">{cell ?? "這個 PR 沒有風險說明"}</p>
+      <p className="risk-cell">{cell ?? "這個 PR 沒有程式檢查結果"}</p>
       {rest ? <Text pull={pull.number}>{rest}</Text> : null}
       <h4>diff</h4>
       {diffFailed !== null ? (

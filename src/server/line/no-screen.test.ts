@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IssueRef, PullInfo } from "../source/types.ts";
 import { toTask, type LineContext } from "../routes/read.ts";
-import { nothingToSee } from "./no-screen.ts";
+import { levelOfNote, nothingToSee } from "./no-screen.ts";
 import type { DispatchTable } from "./table.ts";
 
 const HEAD = "abcdef1234567890abcdef1234567890abcdef12";
@@ -131,6 +131,60 @@ describe("nothingToSee：其他七個條件全部成立", () => {
     expect(sees({ ci: "failure", ci_followup: true })).toBe(true);
     expect(sees({ ci: "failure" })).toBe(false);
     expect(sees({ ci: "none" })).toBe(false);
+  });
+});
+
+const checkNote = (level: string, extra = "") =>
+  `<!-- fac-station: fac-review -->\n## 程式檢查結果 — abcdef1\n\n${level}\n\n建議：通過。沒有要你看的\n${extra}`;
+
+describe("levelOfNote：新寫法", () => {
+  it.each([
+    ["一般（好撤銷，影響少數人）", "好撤銷", "小範圍"],
+    ["留意（好撤銷，影響很多人）", "好撤銷", "大範圍"],
+    ["重要（難撤銷，影響少數人）", "難撤銷", "小範圍"],
+    ["重大（難撤銷，影響很多人）", "難撤銷", "大範圍"],
+  ])("%s", (level, reversibility, scope) => {
+    expect(levelOfNote(checkNote(`等級：${level}`))).toEqual({ reversibility, scope });
+    expect(levelOfNote(checkNote(`等級：${level}`).replaceAll("\n", "\r\n"))).toEqual({ reversibility, scope });
+  });
+
+  it.each([
+    ["名稱與括號矛盾", "等級：一般（難撤銷，影響很多人）"],
+    ["只有一半矛盾", "等級：一般（好撤銷，影響很多人）"],
+    ["半形括號", "等級：一般(好撤銷，影響少數人)"],
+    ["缺等級行", ""],
+    ["只有舊寫法那一行", "落在哪一格：好撤銷 × 小範圍。"],
+    ["後面多了字", "等級：一般（好撤銷，影響少數人）？重大"],
+  ])("讀不出：%s", (_name, level) => {
+    expect(levelOfNote(checkNote(level))).toBeNull();
+  });
+
+  it("只看第一個等級行", () => {
+    expect(levelOfNote(checkNote("等級：看不出來", "等級：一般（好撤銷，影響少數人）"))).toBeNull();
+  });
+});
+
+describe("levelOfNote：舊寫法", () => {
+  it("照舊讀「落在哪一格」，不讀等級行", () => {
+    expect(levelOfNote(risk({ cell: "難撤銷 × 大範圍" }).body)).toEqual({ reversibility: "難撤銷", scope: "大範圍" });
+    expect(levelOfNote("## 風險說明 — abcdef1\n\n等級：一般（好撤銷，影響少數人）")).toBeNull();
+  });
+});
+
+describe("nothingToSee：新寫法", () => {
+  const sees = (body: string): boolean =>
+    nothingToSee([pull({ comments: [note(body, "2026-01-01T01:00:00Z"), evidence()] })], "bot", LINE);
+
+  it("好撤銷 × 小範圍才算", () => {
+    expect(sees(checkNote("等級：一般（好撤銷，影響少數人）"))).toBe(true);
+    for (const level of ["留意（好撤銷，影響很多人）", "重要（難撤銷，影響少數人）", "重大（難撤銷，影響很多人）"]) {
+      expect(sees(checkNote(`等級：${level}`)), level).toBe(false);
+    }
+  });
+
+  it("讀不出就不算，後面的逐點寫著舊寫法的格也一樣", () => {
+    expect(sees(checkNote("等級：一般(好撤銷，影響少數人)", "落在哪一格：好撤銷 × 小範圍"))).toBe(false);
+    expect(sees(checkNote("", ""))).toBe(false);
   });
 });
 

@@ -61,6 +61,7 @@ import {
   IconSettings,
   IconSignRight,
   IconSparkles,
+  IconStack2,
   IconSun,
   IconTool,
   IconTrash,
@@ -71,10 +72,12 @@ import {
   IconX,
   IconZoomIn,
   IconZoomOut,
+  IconZoomQuestion,
   IconZoomReset,
 } from "@tabler/icons-react";
 import type { Box } from "../../shared/model.ts";
 import type { Where } from "../../shared/notify.ts";
+import type { OuterStation } from "../../shared/outer-loop.ts";
 
 export type { Icon as IconComponent } from "@tabler/icons-react";
 
@@ -220,6 +223,19 @@ export const BoxIcon: Record<Box, typeof IconFlag> = {
   規格關卡: IconFlag,
   審查關卡: IconFlag,
   驗證關卡: IconFlag,
+};
+
+// 外迴圈進行站的五步：還沒做的那一步。做完的沿用 Done。
+export const StepTodo = IconCircle;
+
+// 外迴圈六站各自的圖示。
+export const OuterStationIcon: Record<OuterStation, typeof IconFlag> = {
+  找問題: IconSearch,
+  查原因: IconZoomQuestion,
+  分層級: IconStack2,
+  開任務: IconPlus,
+  決定: IconSignRight,
+  進行: IconTool,
 };
 
 // 待決定卡的框名前面用。同 BoxIcon，只有三個關卡改用規格、審查、驗證的圖示（旗子留給產線圖）。

@@ -57,7 +57,7 @@ describe("沒打開過的頁", () => {
 });
 
 describe("整張表", () => {
-  it("15 種全列；照兩邊和由多到少，一樣多照清單順序", () => {
+  it("16 種全列；照兩邊和由多到少，一樣多照清單順序", () => {
     const v = ready(pageOpensView(res({ learn: { desktop: 5, mobile: 4 }, line: { desktop: 2, mobile: 2 }, done: { desktop: 4, mobile: 0 }, task: { desktop: 1, mobile: 0 } })));
     expect(v.rows).toHaveLength(PAGES.length);
     expect(v.rows.slice(0, 4).map((r) => r.kind)).toEqual(["learn", "line", "done", "task"]);

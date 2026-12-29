@@ -524,9 +524,9 @@ export interface EvidenceIndexResponse {
   files: { name: string; kind: "image" | "video"; poster?: string }[];
 }
 
-// 冒充的證據或風險說明：標題對，但寫的人不是設定的帳號。
+// 冒充的證據或程式檢查結果：標題對，但寫的人不是設定的帳號。
 export interface ImpersonatedNote {
-  kind: "證據" | "風險說明";
+  kind: "證據" | "程式檢查結果";
   actor: string;
   at: string;
   body: string;
