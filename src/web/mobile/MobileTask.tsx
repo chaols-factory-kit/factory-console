@@ -1,6 +1,8 @@
 import { Button } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import type { RunAt } from "../../shared/run-position.ts";
+import { PositionView } from "../task/position/PositionView.tsx";
 import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
@@ -12,6 +14,8 @@ import { useHistoryOf } from "../task/history/HistoryPage.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { stepOfStation, taskSteps, type StepKey } from "../task/steps.ts";
+import { DesignClosedContext } from "../task/design/designClosed.ts";
+import { NextBarOrphan } from "../task/NextBar.tsx";
 import { RevealContext } from "../task/stepper/RevealContext.ts";
 import { taskKind } from "../task/taskKind.ts";
 import { statusLine } from "../task/ThreeColHead.tsx";
@@ -25,8 +29,8 @@ import { MobileTaskHead } from "./MobileTaskHead.tsx";
 import { MobileTaskLists } from "./MobileTaskLists.tsx";
 import { useDecisionJump } from "./useDecisionJump.ts";
 
-// 手機任務頁（specs/mobile-task-page）。網址多 /history 就畫手機歷史頁（specs/mobile-task-history）。會送出的只有停下來那一塊的「重新派工」（specs/mobile-stopped-detail）；
-// 其餘的 button 只換畫面上看哪裡、與失敗時的重試。
+// 手機任務頁（specs/mobile-task-page）。網址多 /history 就畫手機歷史頁（specs/mobile-task-history）。
+// 這一頁的送出都在各站自己的元件裡（例如停下來那一塊的「重新派工」），這一層只接手下一筆那一條。
 // 內文與留言是別人寫的字，一律當文字節點放，不當 Markdown 或 HTML。
 
 export interface MobileTaskProps {
@@ -47,6 +51,8 @@ export interface MobileTaskProps {
   onRetry: () => void;
   // 網址是歷史頁。
   history?: boolean;
+  // 網址帶位置：整頁換成定位畫面。
+  at?: RunAt;
   // 直接開網址、單筆還沒讀完（或失敗、找不到）：整頁換成這一份。其餘時候不給。
   direct?: { phase: "loading" | "failed" | "not-found"; load: LoadState | null; reason: string | null; retry: () => void };
 }
@@ -119,6 +125,8 @@ function TaskBody({
   const selected: StepKey = steps.some((s) => s.key === picked) ? picked : initialStep(task, steps, states, kind);
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  // 廠主收起來的設計稿列：換步驟再回內文還是收著。TaskBody 以任務編號重掛，跟著丟。
+  const [designClosed] = useState(() => new Set<string>());
   const jump = useDecisionJump({ steps, select: setSelected, contentRef });
   // 廠主自己換步驟：先清掉點決定留下的展開與亮，換回來時不自己展開。
   const choose = (key: StepKey): void => {
@@ -188,9 +196,11 @@ function TaskBody({
                 <MobileStepper steps={steps} selected={selected} onSelect={choose} idPrefix="m-" />
               </div>
               <div ref={contentRef}>
-                <RevealContext.Provider value={jump.reveal}>
-                  <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
-                </RevealContext.Provider>
+                <DesignClosedContext.Provider value={designClosed}>
+                  <RevealContext.Provider value={jump.reveal}>
+                    <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
+                  </RevealContext.Provider>
+                </DesignClosedContext.Provider>
               </div>
               <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={choose} contentRef={contentRef} />
             </>
@@ -198,12 +208,14 @@ function TaskBody({
         )}
         <MobileTaskLists task={shown} tasks={tasks} relation={relation} onDecision={jump.pick} />
         <MobileHistoryEntry number={task.number} history={taskHistory} />
+        {/* 按鈕那一排卸掉之後（換站、讀回新資料），下一筆那一條由這裡接手，貼底。 */}
+        <NextBarOrphan task={{ number: task.number }} flow={false} />
       </div>
     </ArticlePullSource>
   );
 }
 
-export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, specs, now, onRetry, direct, history = false }: MobileTaskProps): ReactNode {
+export function MobileTask({ tasks, number, raw, failure, relations, relation, repo, specs, now, onRetry, direct, history = false, at }: MobileTaskProps): ReactNode {
   if (direct !== undefined) {
     if (direct.phase === "not-found") return <Notice><p>找不到 #{number ?? raw}</p></Notice>;
     if (direct.phase === "failed") {
@@ -243,7 +255,19 @@ export function MobileTask({ tasks, number, raw, failure, relations, relation, r
       <div className="m-banners">
         <RelationsBar />
       </div>
-      <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} specs={specs} now={now} history={history} />
+      {at === undefined ? (
+        <TaskBody key={task.number} task={task} tasks={tasks} relations={relations} relation={relation} repo={repo} specs={specs} now={now} history={history} />
+      ) : (
+        // 定位畫面不經過 TaskBody：不讀完整版、不讀歷史，也沒有步驟列。
+        <div className="m-task">
+          <a className="m-back" href={`#/m/task/${task.number}`}>
+            ‹ 回任務頁
+          </a>
+          <ArticlePullSource pulls={task.pulls}>
+            <PositionView number={task.number} at={at} />
+          </ArticlePullSource>
+        </div>
+      )}
     </>
   );
 }

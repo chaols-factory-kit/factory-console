@@ -108,9 +108,34 @@ export function errorsReport(s: Summary, w: Window) {
   };
 }
 
+export interface Latency {
+  median_ms: number;
+  max_ms: number;
+  count: number;
+}
+
+// 偶數筆取中間兩筆的平均，四捨五入成整數。一筆都沒有回 null。
+function latencyOf(values: number[]): Latency | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const half = sorted.length >> 1;
+  const median = sorted.length % 2 === 1 ? sorted[half]! : Math.round((sorted[half - 1]! + sorted[half]!) / 2);
+  return { median_ms: median, max_ms: sorted[sorted.length - 1]!, count: sorted.length };
+}
+
 export function trafficReport(s: Summary, w: Window) {
   const by_route: Record<string, number> = {};
-  for (const l of s.lines) bump(by_route, l.path);
+  // 只收帶 ms 的行。沒有的路徑不會出現在 latency_by_route。
+  const ms_by_route = new Map<string, number[]>();
+  for (const l of s.lines) {
+    bump(by_route, l.path);
+    if (l.ms === undefined) continue;
+    const list = ms_by_route.get(l.path);
+    if (list) list.push(l.ms);
+    else ms_by_route.set(l.path, [l.ms]);
+  }
+  const latency_by_route: Record<string, Latency> = {};
+  for (const [path, values] of ms_by_route) latency_by_route[path] = latencyOf(values)!;
   return {
     source: "traffic" as const,
     since: new Date(w.since).toISOString(),
@@ -118,5 +143,8 @@ export function trafficReport(s: Summary, w: Window) {
     log: s.log,
     skipped_lines: s.skipped,
     by_route,
+    latency_by_route,
+    // /api/load 的舊用時：排隊加組裝。跟 latency_by_route 的整個請求分開列。
+    load_timing: latencyOf(s.timings.map((t) => t.queue_ms + t.assemble_ms)),
   };
 }

@@ -6,6 +6,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Family } from "../icons/index.ts";
 import type { SeverityLevel } from "../../shared/severity.ts";
 import { BLOCKERS_SHOWN, type BlockView, type RelationsInput } from "../../shared/waiting-on.ts";
+import { useMachinesContext } from "../machines/MachinesContext.tsx";
 import { OfParent, ofNote, useSubtask, useSubtaskContext } from "../relations/SubtaskContext.tsx";
 import { ageOf, ageShort } from "../state/AgeBadge.tsx";
 import { HANDLING_NAME, HandlingNote } from "../state/AutoMark.tsx";
@@ -13,6 +14,7 @@ import { QueueCheckChip } from "../state/QueueCheckChip.tsx";
 import { StateIcon, stateText } from "../state/StateIcon.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import { cardFacts, type CardFacts, type CardRef, NOTE_LABEL } from "./cardFacts.ts";
+import styles from "./MapCard.module.css";
 import { taskHref } from "./taskHref.ts";
 
 // 色條的 class。圖例用同一份。
@@ -102,6 +104,7 @@ export function MapCard({
   view,
   relations = { phase: "loading" },
   auto = false,
+  sent = false,
   hasFamily = false,
   pressed = false,
   familyMark,
@@ -122,12 +125,15 @@ export function MapCard({
   onFamily?: (number: number) => void;
   // 這一筆在等人而且是自動決定（taskHandling 判的，呼叫端算）。要畫「自動」標記。
   auto?: boolean;
+  // 這一筆的決定已經送出（useHeld，呼叫端算）：畫灰卡。
+  sent?: boolean;
   view?: BlockView | undefined;
   relations?: RelationsInput;
 }): ReactNode {
   const sub = useSubtask(task);
   const { index: titles } = useSubtaskContext();
-  const facts = cardFacts(task, { view, relations, auto, sub, titles });
+  const machines = useMachinesContext();
+  const facts = cardFacts(task, { view, relations, auto, sub, titles, machines });
   const { number, ship, stage, reason } = facts;
   const shown = facts.state.icon;
   const of = facts.title.of;
@@ -135,9 +141,31 @@ export function MapCard({
   const suffix = shown === "holding" ? "，等待中" : shown === "unlinked" ? "，關聯未知" : "";
   const note = of === null ? "" : `，${ofNote(of)}`;
   // 畫面上只寫標籤，框名已經是「規格」；報讀與提示照舊帶「規格：」，聽的人看不到外面的框。
-  const label = `${full}，${facts.severity.name}${suffix}${note}${stage === null ? "" : `，規格：${stage}`}${ship === null ? "" : `，${ship}`}`;
+  const label = `${full}，${facts.severity.name}${suffix}${note}${stage === null ? "" : `，規格：${stage}`}${ship === null ? "" : `，${ship}`}${facts.machine === null ? "" : `，${facts.machine}`}`;
   const className = `map-card ${BAR[facts.severity.level ?? "unrated"]}${facts.state.place === null ? "" : ` ${facts.state.place}`}${flash ? " flash" : ""}${dimmed ? " fam-dim" : ""}${hasFamily ? " has-fam" : ""}`;
   const flashAttr = flash ? { "data-flash": "" } : {};
+
+  // 灰卡（specs/sent-card-map/design.md 第 6 節 B2）：沒有連結與按鈕，只畫狀態圖示、編號、of #N、「已送出」與標題。
+  // 重新派工已送出看任務上的標籤，按鈕鎖放手了也照畫（specs/next-decision-all-sends/design.md 第 6 節 E）。
+  if (sent || facts.rerunQueued) {
+    return (
+      <div className={`map-card map-card-sent ${BAR[facts.severity.level ?? "unrated"]}${dimmed ? " fam-dim" : ""}`} aria-disabled="true" data-sent="">
+        <span className="mc-head">
+          {shown === null ? null : <StateIcon state={shown} compact text={ship} fact="state" />}
+          <Code className="mc-no" fz="xs" bg="transparent" px={0} data-fact="title">
+            #{number}
+          </Code>
+          {of === null ? null : <OfParent of={of} link={false} fact="parent" />}
+          <span className="waiting-sent-tag" data-fact="state">
+            已送出
+          </span>
+        </span>
+        <Text span truncate miw={0} fz={13} data-title="" data-fact="title">
+          {facts.title.shown}
+        </Text>
+      </div>
+    );
+  }
 
   const body = (
     <>
@@ -169,6 +197,11 @@ export function MapCard({
           合併中
         </span>
       ) : null}
+      {facts.machine === null ? null : (
+        <span className={styles.lost} data-fact="machine" data-lost="">
+          {facts.machine}
+        </span>
+      )}
       {facts.checking ? <QueueCheckChip fact="checking" /> : null}
       {reason === null ? null : (
         <span className="mc-waiting-line" data-waiting-line="" data-fact={reason.onState ? "state" : "reason"} {...(reason.hint === undefined ? {} : { title: reason.hint })}>

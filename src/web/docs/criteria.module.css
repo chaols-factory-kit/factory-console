@@ -1,0 +1,168 @@
+/* 需求文件的左右對照與「想要」「為了」。樣子照 docs/design/spec-criteria-table/ 的 B，
+   規則表見 specs/spec-criteria-table/design.md 第 6 節。.criteria 掛在 Text 的 .text 上。 */
+
+/* 清單。三個類別才蓋得過中間欄的 .three-col-mid .text ol。 */
+:global(.text).criteria ol[data-criteria-list] {
+  list-style: none;
+  padding-left: 0;
+  margin: 0 0 1.8em;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+/* 每一列與欄位名那一列同樣三欄。圓角歸零：「對應需求」的樣式給 li 圓角，分隔線會翹起來。 */
+:global(.text).criteria ol[data-criteria-list] > li,
+.criteria [data-criteria-head] {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 2fr) minmax(0, 3fr);
+  gap: 6px 14px;
+  align-items: baseline;
+  margin: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  border-radius: 0;
+}
+
+.criteria [data-criteria-head] {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.7;
+  color: var(--mantine-color-dimmed);
+}
+
+/* 第一段那一層不佔位置，三格直接排進那一列的三欄。 */
+.criteria [data-criteria-row] {
+  display: contents;
+}
+
+.criteria [data-criteria-row] > span,
+.criteria [data-criteria-head] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 從拆單的「對應需求」跳過來標亮的那一列（ReqHits）：上面那條把左右內距歸零了，黃底會貼著字。
+   往兩側多 10px，三欄的位置不動。max-width 要拿掉：mobile.css 的 .m-shell * 限 100%。 */
+:global(.text).criteria ol[data-criteria-list] > li[data-req-hit] {
+  max-width: none;
+  margin-inline: -10px;
+  padding-inline: 10px;
+}
+
+/* 拆不開的占整列；子清單與其他段落排在右邊兩欄。 */
+.criteria [data-criteria-body],
+:global(.text).criteria ol[data-criteria-list] > li > :not([data-criteria-row]) {
+  grid-column: 2 / -1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.criteria [data-criteria-no] {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+
+.criteria [data-criteria-kw] {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.7;
+  background: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+}
+
+.criteria [data-criteria-kw="if"] {
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+}
+
+.criteria [data-criteria-kw="always"] {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  background: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.criteria [data-criteria-not] {
+  font-weight: 700;
+  color: var(--mantine-color-red-9);
+}
+
+:global([data-mantine-color-scheme="dark"]) .criteria [data-criteria-not] {
+  color: var(--mantine-color-red-4);
+}
+
+/* 「原稿」小字（SourceNote）。兩個類別才蓋得過 mobile.css 的 .m-shell button（44px 高的區塊）：
+   它是句子中間的字，跟文章裡的連結一樣留在句子裡。 */
+.criteria .source {
+  display: inline;
+  min-height: 0;
+  margin-left: 0.35em;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--mantine-color-dimmed);
+  border-bottom: 1px dotted;
+}
+
+.criteria [data-criteria-story] {
+  max-width: 40em;
+  margin: 0 0 1.2em;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1.7;
+  background: var(--mantine-color-default-hover);
+}
+
+.criteria [data-criteria-story] > div {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+}
+
+.criteria [data-criteria-story] > div > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.criteria [data-criteria-story] > div > span:first-child {
+  color: var(--mantine-color-dimmed);
+}
+
+/* 寬度四條。左右對照用整欄，其他文字照舊 40 個字。 */
+:global(.three-col-mid) :global(.text).criteria:has([data-criteria-list]) {
+  max-width: none;
+}
+
+/* 整個包在 :where() 裡，特異度是零：task/articleWidth.module.css 放寬表格的規則蓋得過它。 */
+:where(:global(.three-col-mid) .criteria:has([data-criteria-list]) > :not([data-criteria-list], [data-criteria-head])) {
+  max-width: calc(40 * 17px);
+}
+
+/* 兩個類別以上，蓋得過 articleWidth 的「直接子元素」。 */
+.criteria > [data-criteria-list],
+.criteria > [data-criteria-head] {
+  max-width: none;
+}
+
+@media (max-width: 639.98px) {
+  .criteria [data-criteria-head] {
+    display: none;
+  }
+
+  :global(.text).criteria ol[data-criteria-list] > li {
+    grid-template-columns: 2.6em 1fr;
+  }
+
+  .criteria [data-criteria-result] {
+    grid-column: 2;
+  }
+}

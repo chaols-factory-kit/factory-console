@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { RunAt } from "../../shared/run-position.ts";
 import type { StationKey } from "../../shared/task-stations.ts";
 import { useTaskNav } from "../taskDrawer/TaskNavContext.ts";
 import { stepHref } from "./stepHref.ts";
@@ -15,6 +16,8 @@ export interface FollowInput {
   run: number | "latest" | undefined;
   // 歷史頁開著：跟 run 一樣不算跟隨中。
   history?: boolean;
+  // 網址帶位置（定位畫面）：也不算跟隨中。
+  at?: RunAt;
   // 正在進行的站。
   current: StationKey;
   // 這一頁有輸入框有字。
@@ -37,7 +40,7 @@ export interface Follow {
 
 export function useFollow(input: FollowInput): Follow {
   const { number, station, run, current, filled, settled, closed, requestedOk } = input;
-  const following = station === null && run === undefined && input.history !== true;
+  const following = station === null && run === undefined && input.history !== true && input.at === undefined;
 
   const [, setTick] = useState(0);
   const shownRef = useRef<StationKey>(current);

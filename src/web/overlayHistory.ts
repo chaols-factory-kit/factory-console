@@ -14,6 +14,8 @@ const stack: Item[] = [];
 // 自己呼叫了 history.back()、還沒收到的 popstate 數。
 let expectedBack = 0;
 let listening = false;
+// 收掉時上面還蓋著別人那一筆的層數。同一次畫面更新裡外層的收尾先跑，裡層收尾時一起退。
+const covered = new Set<number>();
 
 function markOf(state: unknown): number {
   if (typeof state !== "object" || state === null) return 0;
@@ -66,10 +68,18 @@ export function useBackCloses(open: boolean, onClose: () => void, enabled: boole
       stack.splice(i, 1);
       // 關在外面（叉叉、遮罩、Esc、卸載、變電腦版）：自己那一筆還在最上面才退。
       // 已經換到別的紀錄（例如點進任務頁）就不動，免得把導覽退掉。
-      if (markOf(window.history.state) === item.depth) {
-        expectedBack += 1;
-        window.history.back();
+      const top = markOf(window.history.state);
+      if (top > item.depth) {
+        covered.add(item.depth);
+        // 只算這一次畫面更新的：收尾都跑完就忘掉。
+        queueMicrotask(() => covered.delete(item.depth));
       }
+      if (top !== item.depth) return;
+      let steps = 1;
+      while (covered.delete(item.depth - steps)) steps += 1;
+      expectedBack += 1;
+      if (steps === 1) window.history.back();
+      else window.history.go(-steps);
     };
   }, [open, enabled]);
 }

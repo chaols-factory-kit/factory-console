@@ -610,6 +610,8 @@ export interface Task {
   dispatch_stopped?: DispatchStopped;
   // 派工等待檔對得上任務現在的狀態標籤才有。沒有就是沒有理由，照舊。
   waiting_note?: WaitingNote;
+  // 帶重新派工的標籤、派工還沒接走。只在前端算（shared/rerun-queued.ts），API 不送。
+  rerun_queued?: true;
   // 還問不到廠主的 GitHub 帳號才有。這時證據與風險說明都不採信。帳號已知就沒有這個欄位。
   account_unknown?: true;
   // 關掉的任務才有，ISO 字串。開著的任務沒有這個欄位。
@@ -784,6 +786,8 @@ export interface GateSettings {
   preset: string | "custom" | "unreadable";
   // 沒有 dispatch.parallel，或不是 1 以上的整數時是 null。
   parallel: number | null;
+  // 登記的輔機，照登記順序。沒有輔機或 dispatch.machines 寫錯是 []。不帶機器名稱。
+  helpers: { label: string; slots: number }[];
   // 沒有 dispatch.gates 而有 dispatch.autopilot 時。
   legacy: null | { when: "all" | string[] };
   // 打開時 factory.json 的 sha。儲存時帶回比對。
@@ -792,6 +796,8 @@ export interface GateSettings {
   always_stop: string[];
   // gates.json 的 reviewed_label。讀失敗時是空字串。
   reviewed_label: string;
+  // gates.json 的 rerun_label（重新派工貼的那一個）。沒有就是空字串，其他設定照樣算讀得懂。
+  rerun_label: string;
   // status 是 ok 而且沒有讀不懂的格。
   saveable: boolean;
 }

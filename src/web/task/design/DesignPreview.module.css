@@ -1,5 +1,13 @@
 .section {
   margin-top: 16px;
+  --head-h: 38px;
+  /* 裡面貼住的列不跟目錄按鈕、決定列比層級，整區一律在它們下面。 */
+  isolation: isolate;
+  /* 最後一列的下外距算在區裡：收合後撐最低高度（collapseStuck.ts）才不會差那一截。 */
+  display: flow-root;
+}
+:global(.m-shell) .section {
+  --head-h: 44px;
 }
 .heading {
   margin: 0 0 8px;
@@ -23,17 +31,28 @@
 .children {
   min-width: 0;
 }
+/* button.head：蓋過 UnstyledButton 自己的 padding。 */
+button.head,
 .head {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 10px 6px calc(10px + var(--indent) * var(--depth, 0));
   min-width: 0;
+  min-height: var(--head-h);
+}
+.head > svg {
+  flex: none;
 }
 @media (max-width: 600px) {
+  .section {
+    --head-h: 44px;
+  }
   .row {
     --indent: 12px;
   }
+  /* 要帶 button.head：只寫 .head 蓋不過上面那一條。 */
+  button.head,
   .head {
     gap: 6px;
   }
@@ -42,13 +61,25 @@
   display: block;
   padding: 6px 10px;
 }
-.toggle {
-  flex: none;
+/* 整條是一個按鈕。 */
+button.toggle {
+  width: 100%;
   border: 0;
   background: none;
   color: inherit;
   cursor: pointer;
   font: inherit;
+  text-align: left;
+}
+/* 打開中的那一條貼在頂端，照深度往下疊；列自己是範圍，捲過就跟著離開。
+   --sticky-base 由自己捲的外層給（抽屜），這裡只給預設值。 */
+button.toggle[aria-expanded="true"] {
+  position: sticky;
+  top: calc(var(--sticky-base, 0px) + var(--head-h) * var(--depth, 0));
+  z-index: calc(100 - var(--depth, 0));
+  height: var(--head-h);
+  background: var(--mantine-color-body);
+  border-bottom: 1px solid var(--mantine-color-default-border);
 }
 .path {
   flex: 1 1 auto;
@@ -91,7 +122,34 @@
 }
 .body {
   padding: 8px 10px 10px;
-  border-top: 1px solid var(--mantine-color-default-border);
+}
+/* 打開後畫出來的內容是灰底，貼齊那一列。 */
+.body:has(> .paper) {
+  padding: 0;
+}
+.paper {
+  --mantine-color-dimmed: var(--mantine-color-gray-7);
+  padding: 16px 20px;
+  background: var(--mantine-color-default-hover);
+}
+:global(:root[data-mantine-color-scheme="dark"]) .paper {
+  --mantine-color-dimmed: var(--mantine-color-dark-1);
+  --mantine-color-default-border: var(--mantine-color-dark-3);
+}
+.paper :global(.text) > :last-child {
+  margin-bottom: 0;
+}
+.paper :global(.text) :is(pre, code) {
+  background: var(--mantine-color-body);
+}
+/* 按目錄跳過去時，標題不藏在貼住的列下面。 */
+.paper :global(.text) :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: calc(var(--sticky-base, 0px) + var(--head-h) * (var(--depth, 0) + 1));
+}
+@media (max-width: 600px) {
+  .paper {
+    padding: 12px;
+  }
 }
 .frame {
   width: 100%;

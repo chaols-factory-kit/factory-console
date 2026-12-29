@@ -1,5 +1,6 @@
 import { Button, NativeSelect } from "@mantine/core";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { taskHandling } from "../../shared/handling.ts";
 import type { Task } from "../../shared/model.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { AnswerBar } from "../actions/AnswerBar.tsx";
@@ -12,7 +13,8 @@ import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { useSend } from "../actions/common.tsx";
-import { signatureOf } from "../actions/sentDecision.ts";
+import { signatureOf, useGiveUp, type Succeeded } from "../actions/sentDecision.ts";
+import { useDecisionQueue } from "../task/DecisionQueueContext.tsx";
 import { NextBar } from "../task/NextBar.tsx";
 import { ActionButton, type ActionButtonState } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
@@ -77,6 +79,7 @@ function AnswerPage({ task, failure, number, banners }: MobileAnswerProps): Reac
   const current = task?.status_labels[0] ?? "";
   const options = RETRIAGE_LABELS.filter((l) => l !== current);
   const [to, setTo] = useState<string>("");
+  const { queue, ctx } = useDecisionQueue();
   const chosen = options.includes(to) ? to : (options[0] ?? "");
   const askBody = useMemo(() => (task === null ? null : (lastQuestion(task)?.body ?? null)), [task]);
   const questions = useMemo(() => (askBody === null ? [] : inlineQuestions(parseQuestions(askBody))), [askBody]);
@@ -87,15 +90,16 @@ function AnswerPage({ task, failure, number, banners }: MobileAnswerProps): Reac
   const refresh = useRefreshTask();
   const taskNumber = task?.number ?? null;
   const running = useRef<{ key: string; answered: boolean } | null>(null);
-  // 成功之後按鈕不再打開，直到離開這一頁。值是成功的那一顆的 actionKey。
-  const [succeeded, setSucceeded] = useState<string | null>(null);
+  // 成功之後按鈕先不打開：讀到新資料的停到離開這一頁，沒有新資料的超過上限放開。key 是成功那一顆的 actionKey。
+  const [succeeded, setSucceeded] = useState<(Succeeded & { key: string }) | null>(null);
+  useGiveUp(succeeded === null ? [] : [succeeded], signatureOf(task), () => setSucceeded(null));
   const { stateOf: hookState, send } = useSend(
     async () => {
       const cur = running.current;
       if (cur === null) return;
       // 送出成功才清草稿；失敗草稿留著
       if (cur.answered) ann.clear();
-      setSucceeded(cur.key);
+      setSucceeded({ key: cur.key, okAt: Date.now(), seenAt: signatureOf(task) });
       if (taskNumber !== null) await refresh(taskNumber);
     },
     {
@@ -109,7 +113,7 @@ function AnswerPage({ task, failure, number, banners }: MobileAnswerProps): Reac
     },
   );
   const stateOf = (key: string): ActionButtonState =>
-    succeeded !== null ? (succeeded === key ? "ok" : "locked") : hookState(key);
+    succeeded !== null ? (succeeded.key === key ? "ok" : "locked") : hookState(key);
 
   if (SHOWCASE) return null;
   const bar = banners === undefined ? null : <MobileBanners {...banners} />;
@@ -304,11 +308,11 @@ function AnswerPage({ task, failure, number, banners }: MobileAnswerProps): Reac
                   state={stateOf(statusKey(chosen))}
                   disabled={chosen === ""}
                   onClick={() =>
-                    // 改判不是決定動作，不出現下一筆那一條。
+                    // 親自決定的那一筆改判也記成已送出，出現下一筆那一條（specs/next-decision-all-sends/design.md 的 D、F）。
                     void run(`/api/tasks/${task.number}/status`, { to: chosen, seen: task.status_labels }, statusKey(chosen), {
                       label: `改判成 ${chosen}`,
                       doneLabel: "已改判",
-                      decision: false,
+                      decision: ctx !== null && taskHandling(task, ctx) === "owner" && queue.some((t) => t.number === task.number),
                     })
                   }
                 />

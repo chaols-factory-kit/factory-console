@@ -50,6 +50,15 @@ function placeOf(doc: string, lines: string[], startIdx: number): string {
   return head ?? heading ?? "文章開頭";
 }
 
+// 需求畫成左右對照，畫面上有原文沒有的字（條號、「當」、全形空格、「原稿」）。
+// 選的字在那幾行原文裡找不到就不帶，只帶整條原文。比的時候空白、*、反引號都不算。
+const bare = (s: string): string => s.replace(/[\s*`]+/g, "");
+
+function selectedIn(doc: string, core: string[], selected: string | null): string | null {
+  if (selected === null || !/^spec:[^:]*:requirements$/.test(doc)) return selected;
+  return bare(core.join("\n")).includes(bare(selected)) ? selected : null;
+}
+
 /** 選取 → 一則標註。lines 超出文章會被夾回範圍內。 */
 export function toAnnotation(
   markdown: string,
@@ -82,7 +91,7 @@ export function toAnnotation(
     id: ctx?.id ?? `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
     doc,
     quote: quoteLines.join("\n"),
-    selected: picked.selected,
+    selected: selectedIn(doc, core, picked.selected),
     lines: [a, b],
     place: placeOf(doc, all, a - 1),
     nth,

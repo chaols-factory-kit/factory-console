@@ -2,6 +2,7 @@
 // 純函式：不讀時鐘、不發請求。說明那幾行的固定字只寫在這個檔。見 specs/station-drawer-card/design.md。
 // 加一種資料：加進 NoteKind 或 CardFactKind，抽屜的表與 cardParity.test.tsx 的表不接，tsc 就紅。
 import { isParked, isQueueChecking } from "../../shared/handling.ts";
+import { machineText, type MachinesResponse } from "../../shared/machines.ts";
 import type { Task, TaskState } from "../../shared/model.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
 import { shipText } from "../../shared/ship.ts";
@@ -13,7 +14,7 @@ import { cardState, isMerging } from "./cardState.ts";
 
 export type NoteKind = "reason" | "stage" | "source" | "progress" | "blockers" | "children" | "relations" | "parent" | "subtasks";
 
-export type CardFactKind = NoteKind | "severity" | "state" | "age" | "auto" | "title" | "merging" | "checking";
+export type CardFactKind = NoteKind | "severity" | "state" | "age" | "auto" | "title" | "merging" | "machine" | "checking";
 
 // 別的任務：編號、狀態，與那個連結的提示。
 export interface CardRef {
@@ -53,8 +54,12 @@ export interface CardFacts {
   // 待決定而且在異常框：不寫等多久。
   anomaly: boolean;
   auto: boolean;
+  // 重新派工已送出（任務上的標籤）：卡畫成灰卡。
+  rerunQueued: boolean;
   title: { shown: string; full: string; of: SubtaskOf | null };
   merging: boolean;
+  // 在連不上的輔機上跑：「輔機連不上」。其他是 null。
+  machine: string | null;
   checking: boolean;
   // onState：同一個字第一行的狀態已經寫了（等上線、上線中）。
   reason: { text: string; hint: string | undefined; onState: boolean } | null;
@@ -70,6 +75,12 @@ export interface CardFacts {
   subtasks: string | null;
 }
 
+function lostMachine(number: number, machines: MachinesResponse | null): string | null {
+  const key = machines?.tasks.find((t) => t.task === number)?.machine;
+  const row = machines?.machines.find((m) => m.key === key);
+  return row?.state === "lost" ? machineText(row.label, "連不上") : null;
+}
+
 export function cardFacts(
   task: Task,
   ctx: {
@@ -78,9 +89,10 @@ export function cardFacts(
     auto: boolean;
     sub: SubtaskView;
     titles: TitleIndex;
+    machines: MachinesResponse | null;
   },
 ): CardFacts {
-  const { view, relations, auto, sub, titles } = ctx;
+  const { view, relations, auto, sub, titles, machines } = ctx;
   const place = task.place;
   const level = task.severity.level;
   const ship = shipText(place);
@@ -140,8 +152,10 @@ export function cardFacts(
     age: waiting && !anomaly ? { since: place.since } : null,
     anomaly,
     auto,
+    rerunQueued: task.rerun_queued === true,
     title: { shown: sub.shown, full: sub.full, of: sub.of },
     merging: isMerging(task),
+    machine: lostMachine(task.number, machines),
     checking,
     reason,
     stage: place?.box === "規格" ? (place.spec_stage ?? null) : null,

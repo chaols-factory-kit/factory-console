@@ -102,7 +102,7 @@ async function mount(node: ReactNode, queue: Task[] = QUEUE): Promise<HTMLElemen
     root.render(
       <Providers>
         <GateSettingsContext.Provider value={settings()}>
-          <DecisionQueueProvider value={{ queue, ctx }}>{node}</DecisionQueueProvider>
+          <DecisionQueueProvider value={{ queue, ctx, status: "ready" }}>{node}</DecisionQueueProvider>
         </GateSettingsContext.Provider>
       </Providers>,
     );

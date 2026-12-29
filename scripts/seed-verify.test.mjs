@@ -429,7 +429,8 @@ describe("seed-verify", () => {
   // #2391–#2393 是 station-running-log 補的：實作、審查、驗證各一筆正在跑的任務。2391 在實作框。
   // #9701–#9704 是 task-run-log 補的：9702、9703、9704 在實作框。
   // #9721–#9725 是 task-run-log-2 補的：55 個動作、11 個動作、分辨站失敗、上線站失敗、實作站失敗。
-  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704, 9721, 9722, 9723, 9724, 9725];
+  // #9940 是 run-log-later-passed 補的：沒過、後來過了的指令。
+  const ADDED_RUNNING_LOG = [2391, 2392, 2393, 9701, 9702, 9703, 9704, 9721, 9722, 9723, 9724, 9725, 9940];
   // #9114、#9115 是 middle-stepper 補的：分辨站問過廠主又回來、現在在實作框。
   const ADDED_STEPPER_BACK = [9114, 9115];
   const ADDED_DECIDE = [164, 165, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 207, 259, 262, 263, 264, 9111, 9140, 9190, 9191, 9203, 9205, 9206, 9207, 9782, ...ADDED_BBW_DECIDE]; // 待決定
@@ -600,7 +601,7 @@ describe("seed-verify", () => {
   });
 
   it("沒有一站開著 30 筆以上就失敗，並指出現在最多的一站有幾筆", async () => {
-    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734, 9782]), "沒有任何一站開著 30 筆以上");
+    await failsWith(dropIssues([...ADDED_EXTREME_QUEUED, ...ADDED_BBW_QUEUED, ...ADDED_PREVIEW_QUEUED, ...ADDED_RUNNING_LOG, ...ADDED_STEPPER_BACK, 9200, 9201, 9202, 9204, 525, 526, 9730, 9731, 9732, 9733, 9734, 9782, 9950]), "沒有任何一站開著 30 筆以上");
   });
 
   // middle-stepper 3.1：分辨站問過廠主又回來，待補充與待裁決各一種。拿掉一種，要失敗並指出缺哪一種。
@@ -1088,10 +1089,11 @@ describe("seed-verify", () => {
     ["一站一輪", ["t101-triage-one-round.json", "t104-missing-fields.json", "t105-long-input.json", "t106-no-tool-calls.json", "t103-blocked-round.json", "t161-gate-last-round-failed-no-container.json"]],
     ["一站至少 12 輪", ["t112-implement-many-rounds.json"]],
     ["失敗至少 2 輪的一站", ["t112-implement-many-rounds.json"]],
-    ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json"]],
+    // drawer-run-position 的 #9796 也有一輪兩者都高：平常的三輪拿掉，那一站就只剩一輪。
+    ["token 偏高的一輪", ["t102-high-tokens-and-cost.json", "t126-duration-and-tokens-high.json", "t9796-verify-usual.json"]],
     ["被擋過的一輪", ["t103-blocked-round.json", "t112-implement-many-rounds.json"]],
     ["時間偏高但 token 不高的一輪", ["t125-duration-high-tokens-normal.json"]],
-    ["token 與時間都偏高的一輪", ["t126-duration-and-tokens-high.json"]],
+    ["token 與時間都偏高的一輪", ["t126-duration-and-tokens-high.json", "t9796-verify-usual.json"]],
     ["缺時間的一輪", ["t127-duration-missing.json"]],
     ["不到一秒的一輪", ["t128-duration-under-one-second.json"]],
     ["只有兩輪、時間相差數倍的一站", ["t129-duration-two-rounds.json"]],
@@ -1401,10 +1403,10 @@ describe("seed-verify", () => {
   const RR =(stem, ext) => `run-records/20261203-${stem}.${ext}`;
   const runRecordCases = [
     ["成功的一輪", RR("101500-fac-implement-112", "jsonl"), (t) => t.replaceAll('"subtype":"success"', '"subtype":"error_x"')],
-    // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。
+    // task-run-record 1.3 加的 118 也有失敗與被擋，所以兩個檔案都要拿掉。drawer-run-position 的 9796 也是。
     [
       "有失敗與被擋的一輪",
-      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl"],
+      [RR("093000-fac-implement-112", "jsonl"), "run-records/20261205-090000-fac-implement-118.jsonl", "run-records/20261204-100000-fac-implement-9701.jsonl", "run-records/20261204-090000-fac-verify-9796.jsonl"],
       (t) => t.replaceAll(',"denied":true', ""),
     ],
     ["正在跑的一輪", "run-records/docker.json", (t) => t.replaceAll('"running"', '"gone"')],
@@ -1544,4 +1546,66 @@ describe("seed-verify", () => {
         expect(r.stderr).toContain(message);
       }));
   }
+
+  const machineCases = [
+    ["少一份情境", (dir) => drop(dir, "machines/parked.json"), "seed/machines/parked.json 讀不到或不是合法的 JSON"],
+    ["一份壞掉", (dir) => put(dir, "machines/two.json", "{"), "seed/machines/two.json 讀不到或不是合法的 JSON"],
+    ["一份缺鍵", (dir) => edit(dir, "machines/lost.json", ({ remote: _remote, ...rest }) => rest), "seed/machines/lost.json 要有 factory、status、remote"],
+  ];
+  for (const [name, mutate, message] of machineCases) {
+    it(`multi-machine：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
+  // page-opens 2.3：預覽的開頁次數。
+  const opens = (fn) => (dir) => edit(dir, "page-opens.json", (d) => (fn(d), d));
+  const pageOpensCases = [
+    ["檔案不在", (dir) => drop(dir, "page-opens.json"), "seed/page-opens.json 讀不到或不是合法的 JSON"],
+    ["少一種", opens((d) => delete d.partial), "page-opens.json 的 partial 要是 ok: true"],
+    ["fail 那一種不是失敗", opens((d) => (d.fail = d.default)), "page-opens.json 的 fail 要是 ok: false"],
+    ["default 沒有兩邊都是 0 的頁", opens((d) => (d.default.counts = d.all.counts)), "page-opens.json 的 default 要有兩邊都是 0 的頁"],
+    [
+      "default 沒有只有一邊是 0 的頁",
+      opens((d) => (d.default.counts = Object.fromEntries(Object.entries(d.all.counts).filter(([k]) => k !== "factory-log")))),
+      "page-opens.json 的 default 要有只有一邊是 0 的頁",
+    ],
+    ["default 帶 since", opens((d) => (d.default.since = d.partial.since)), "page-opens.json 的 default：since 要是 null"],
+    ["all 有一邊是 0", opens((d) => (d.all.counts.task.mobile = 0)), "page-opens.json 的 all：每一種頁、它有的每一邊都要大於 0"],
+    ["none 不是空的", opens((d) => (d.none.counts = d.all.counts)), "page-opens.json 的 none：counts 要是空的"],
+    ["partial 沒有 since", opens((d) => (d.partial.since = null)), "page-opens.json 的 partial：since 要在 from 與 to 之間"],
+    ["partial 的次數跟 default 不同", opens((d) => (d.partial.counts = d.all.counts)), "page-opens.json 的 partial：次數要跟 default 一樣"],
+  ];
+  for (const [name, mutate, message] of pageOpensCases) {
+    it(`page-opens：${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
+  it("page-opens：五條情境登記在 contract.json，tasks 是 all，寫電腦與手機的網址", () => {
+    const { preview } = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8"));
+    const mine = preview.scenarios.filter((s) => s.from === "specs/page-opens/");
+    expect(mine.map((s) => s.name)).toEqual([
+      "每一頁：預設",
+      "每一頁：每一種頁都打開過",
+      "每一頁：還沒有紀錄",
+      "每一頁：紀錄不滿 7 天",
+      "每一頁：讀取失敗",
+    ]);
+    for (const s of mine) {
+      expect(s.tasks).toBe("all");
+      expect(s.how).toContain("#/usage");
+      expect(s.how).toContain("#/m/page-opens");
+    }
+    expect(mine[0].how).not.toContain("seed-page-opens");
+    expect(mine.slice(1).map((s) => /seed-page-opens=([a-z]+)/.exec(s.how)?.[1])).toEqual(["all", "none", "partial", "fail"]);
+  });
 });

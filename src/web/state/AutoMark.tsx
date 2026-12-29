@@ -3,7 +3,7 @@ import { compareWaiting, taskHandling, type Handling, type HandlingCtx } from ".
 import type { Task } from "../../shared/model.ts";
 import { shipText } from "../../shared/ship.ts";
 import { waitingLine, waitingTitle } from "../../shared/waitingLine.ts";
-import type { Sent } from "../actions/sentDecision.ts";
+import type { HeldCards } from "../actions/sentDecision.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Refresh } from "../icons/index.ts";
 
@@ -131,28 +131,28 @@ export const SECTIONS: { handling: Handling; title: string }[] = [
 ];
 
 // 以同一個比較函式排好，再依三種分組。三組都在，沒有的是空陣列。
-// 給了 sent，親自決定那一組裡已送出的移到最後（相對順序不變）。
+// 給了 held，每一組裡已送出的移到最後（相對順序不變）。
 export function groupWaiting(
   tasks: Task[],
   ctx: HandlingCtx,
-  sent?: ReadonlyMap<number, Sent>,
+  held?: HeldCards,
 ): Record<Handling, Task[]> {
   const out: Record<Handling, Task[]> = { owner: [], parked: [], auto: [] };
   for (const t of [...tasks].sort(compareWaiting(ctx))) out[taskHandling(t, ctx)].push(t);
-  if (sent !== undefined && sent.size > 0) {
-    out.owner = [...out.owner.filter((t) => !isSentCard(t, sent)), ...out.owner.filter((t) => isSentCard(t, sent))];
+  if (held !== undefined && held.size > 0) {
+    for (const h of Object.keys(out) as Handling[]) {
+      out[h] = [...out[h].filter((t) => !isSentCard(t, held)), ...out[h].filter((t) => isSentCard(t, held))];
+    }
   }
   return out;
 }
 
-// 本機記著已送出的（sent 或 ok 還沒放手），而且不是已經帶 fac-wont-do 的。不算進筆數。
-// sent 畫成灰卡；ok 不畫（isClearedCard）。
-// 判定不做成功之後帶 fac-wont-do，換成「確認不做，關掉任務」那張卡，不灰。
-export function isSentCard(t: Task, sent: ReadonlyMap<number, Sent>): boolean {
-  return sent.has(t.number) && !t.status_labels.includes("fac-wont-do");
+// 已送出的（useHeld 的結果）。不算進筆數。sent 畫成灰卡；ok 不畫（isClearedCard）。
+export function isSentCard(t: Task, held: HeldCards): boolean {
+  return held.has(t.number);
 }
 
-// 成功了、讀回的資料還沒更新：整張拿掉。放手（reconcile）之前不會回來。
-export function isClearedCard(t: Task, sent: ReadonlyMap<number, Sent>): boolean {
-  return isSentCard(t, sent) && sent.get(t.number)?.phase === "ok";
+// 成功了、讀回的資料還沒更新：整張拿掉。
+export function isClearedCard(t: Task, held: HeldCards): boolean {
+  return held.get(t.number) === "ok";
 }

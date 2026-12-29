@@ -4,6 +4,7 @@ import type { Source } from "../config.ts";
 import { defaultDockerRun, type DockerRun } from "../docker/docker.ts";
 import { dockerLogOf, findRunContainer, type RunContainer } from "../docker/run-state.ts";
 import { stationOfSkill } from "../line/table.ts";
+import { readJsonCached } from "../local/fs-cache.ts";
 import { createTypicalCache, type TypicalStats } from "../local/typical-cache.ts";
 import { readStoredRound, ROUND_LIMITS, roundAtResult } from "../runs/round-at.ts";
 import { defaultReadTail, scanRuns, type ReadTail, type RunFile } from "../runs/run-logs.ts";
@@ -21,6 +22,8 @@ export interface RunRecordRouteOptions {
   readTail?: ReadTail;
   // 測試用：注入假的 docker。只會下 ps、inspect、logs。
   docker?: DockerRun;
+  // 派工記的 dispatch-running.json。在輔機跑的那一輪靠它認。沒給就一律問 Docker。
+  runningFile?: string;
   // 各站平常的快取。app.ts 傳站內時間那一份；沒給就自己建一個。
   typical?: { stats(): TypicalStats };
 }
@@ -30,18 +33,37 @@ const SKILL_RE = /^\d{8}-\d{6}-(fac-[a-z0-9-]+)-\d+$/;
 // key 開頭的「YYYYMMDD-HHMMSS-」，後面整段是 skill 名。
 const KEY_TIME_LENGTH = 16;
 
+// 派工記的紀錄說這一筆這一站在輔機跑。主機的 Docker 沒有它的 container。
+// 讀不到、壞掉、缺欄位都當成不是，照舊問 Docker。
+function onHelper(runningFile: string | undefined, task: number, skill: string): boolean {
+  if (runningFile === undefined) return false;
+  let data: unknown;
+  try {
+    data = readJsonCached(runningFile);
+  } catch {
+    return false;
+  }
+  const record = (data as Record<string, unknown> | null)?.[String(task)];
+  if (typeof record !== "object" || record === null) return false;
+  const { skill: running, machine, remote_id } = record as Record<string, unknown>;
+  return running === skill && typeof machine === "string" && machine !== "" && typeof remote_id === "string" && remote_id !== "";
+}
+
 // 「還在不在跑」。兩支路由共用。found 是問到的容器；沒問 Docker 是 null。
 async function runStateOf(
   runs: RunFile[],
   index: number,
   task: number,
   docker: DockerRun,
+  runningFile: string | undefined,
 ): Promise<{ alive: RunAlive; found: RunContainer | null }> {
   const run = runs[index]!;
   // 同一站後面已經有新的一輪：這一輪算做完。
   // 工人容器用 --rm 起，這一輪的已經不在。現在找得到的是新那一輪的，所以不問 Docker。
   if (runs.slice(index + 1).some((r) => r.station === run.station)) return { alive: "gone", found: null };
   const skill = SKILL_RE.exec(run.stem)?.[1] ?? "";
+  // 在輔機跑的：連不上時紀錄還在，照樣是正在跑。
+  if (onHelper(runningFile, task, skill)) return { alive: "running", found: null };
   const found = await findRunContainer(task, skill, startedAtOf(run.stem), docker);
   const alive: RunAlive = found.status === "unreadable" ? "unknown" : found.status === "found" && found.running ? "running" : "gone";
   return { alive, found };
@@ -98,7 +120,7 @@ export function registerRunRecordRoutes(app: Hono, opts: RunRecordRouteOptions):
         result = null;
       } else {
         const docker = opts.docker ?? defaultDockerRun;
-        const { alive, found } = await runStateOf(runs, n - 1, task, docker);
+        const { alive, found } = await runStateOf(runs, n - 1, task, docker, opts.runningFile);
         result = readRunRecord(runsDir, task, n, { alive, dockerLines: null }, readTail);
         // 兩個檔案都空、而且找得到容器，才多一次 logs。
         if (result?.status === "no-record" && found?.status === "found") {
@@ -133,7 +155,7 @@ export function registerRunRecordRoutes(app: Hono, opts: RunRecordRouteOptions):
       found = readSeedRound(opts.seedDir ?? "", task, stem, ROUND_LIMITS, readTail);
     } else if (opts.dirs) {
       const docker = opts.docker ?? defaultDockerRun;
-      const aliveOf = async (runs: RunFile[], index: number) => (await runStateOf(runs, index, task, docker)).alive;
+      const aliveOf = async (runs: RunFile[], index: number) => (await runStateOf(runs, index, task, docker, opts.runningFile)).alive;
       found = await readStoredRound(opts.dirs.runsDir, task, stem, aliveOf, readTail);
     }
 

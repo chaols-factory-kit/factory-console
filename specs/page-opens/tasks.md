@@ -1,0 +1,71 @@
+# 實作任務 — page-opens
+
+- [x] 1. 開頁紀錄
+  - _Depends: #3177_
+- [x] 1.1 頁的清單與寫進日誌
+  - 新增 `src/shared/page-opens.ts`：15 種頁、裝置、路徑樣板的組法與解法
+  - 新增 `src/server/routes/page-open.ts` 並在 `app.ts` 註冊
+  - `monitor-log/middleware.ts` 認路由指定的樣板
+  - 可觀察完成狀態：測試裡送一次開頁，日誌只多一行、四個欄位、`path` 是 `/api/page-open#desktop/task`；送清單外的字，回 400 而且日誌裡找不到那串字；`seed` 模式送一次，沒有任何檔案；`Host` 或 `Origin` 不對回 403
+  - 可觀察完成狀態：同一份日誌跑 `traffic`，`by_route` 看得到開頁的路徑與次數，沒有打開過的頁不在裡面；上線前形狀的行照舊讀得到，略過行數是 0
+  - _Requirements: 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 3.7, 3.8, 4.1, 4.2, 4.3_
+  - _Boundary: 開頁紀錄_
+  - _偏離原計畫：完成狀態寫日誌那一行是四個欄位，實際是五個。#3203 已經合併，每一行一般紀錄都多一個花費毫秒（`SPEC.md` 不變量 12 也已列入）。開頁那一行照同一個形狀，不另外拿掉。_
+- [x] 1.2 換到一種頁時送一次
+  - 新增 `src/web/page-opens/record.ts` 與 `useRecordPageOpen.ts`
+  - `App.tsx` 收 `recordOpen`，接上紀錄器與手機落點；`main.tsx` 傳進去
+  - 每一種路由照 `design.md` 6.1 那張表歸類，含 `m-wont-do`
+  - 可觀察完成狀態：掛 `App` 的測試裡，假的紀錄函式收到的次數是：換頁 1 次、重掛 1 次、換站與換分頁 0 次、重讀資料 0 次、任務頁換另一筆 1 次、手機落到產線時只有產線 1 次、隔壁分頁預先讀好 0 次
+  - 可觀察完成狀態：`Record<Route["page"], …>` 少一種路由時 `tsc` 過不了；展示版不送；紀錄函式失敗時頁面照常顯示
+  - 可觀察完成狀態：有一條測試守著 `main.tsx` 有把送出的函式交給 `App`
+  - 驗證站證據：預覽不寫紀錄，「打開一次多 1」看測試。錄電腦換三頁、手機打開 `#/m` 的落點，畫面跟以前一樣，沒有錯誤訊息
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 2.2, 3.6_
+  - _Boundary: 開頁紀錄_
+
+- [x] 2. 次數讀取與預覽
+  - _Depends: 1_
+- [x] 2.1 從日誌數次數
+  - 新增 `src/server/local/page-opens.ts` 與 `src/server/routes/usage-page-opens.ts`
+  - `main.ts` 與 `UsageDirs` 加日誌檔與預覽檔的路徑
+  - 可觀察完成狀態：寫入一筆開頁再讀，那一種頁那一邊多 1；窗口外的行不算；紀錄開始不到 7 天時有 `since`；沒有檔案時 `counts` 是空的；讀不到時 `ok` 是假
+  - 可觀察完成狀態：一次 `GET` 只讀日誌一次
+  - _Requirements: 5.14, 7.1, 7.2, 7.4_
+  - _Boundary: 次數讀取與預覽_
+- [x] 2.2 畫面共用的算法與讀取
+  - 新增 `src/web/page-opens/model.ts` 與 `usePageOpens.ts`
+  - 可觀察完成狀態：測試涵蓋結論兩種寫法、沒打開過的頁的順序與括號、表的排序、「—」不算沒打開過、長條長度、沒有任何紀錄
+  - 可觀察完成狀態：`tick` 不變 60 秒只打 1 次；重讀失敗保留上一次的數字並標出失敗
+  - _Requirements: 5.3, 5.4, 5.8, 5.10, 5.12, 5.13, 6.6, 7.3, 7.6_
+  - _Boundary: 次數讀取與預覽_
+- [x] 2.3 預覽的資料與情境
+  - 新增 `seed/page-opens.json`：`default`、`all`、`none`、`partial`、`fail`
+  - 改 `.factory/contract.json` 的 `preview.scenarios`：加五條「每一頁：預設」「每一頁：每一種頁都打開過」「每一頁：還沒有紀錄」「每一頁：紀錄不滿 7 天」「每一頁：讀取失敗」，`tasks` 寫 `"all"`，`from` 是 `specs/page-opens/`，網址寫電腦 `#/usage` 與手機 `#/m/page-opens`
+  - `scripts/seed-verify.mjs` 檢查那一份與五條情境
+  - 可觀察完成狀態：`?seed-page-opens=` 四個值各回對應的內容，沒帶回 `default`；`default` 裡有兩邊都是 0 的頁與只有一邊是 0 的頁；`npm run seed:verify` 通過
+  - _Requirements: 8.1, 8.2, 8.3, 8.4_
+  - _Boundary: 次數讀取與預覽_
+
+- [ ] 3. 用量頁區塊
+  - _Depends: 2_
+- [ ] 3.1 每週結論下面的那一區
+  - 新增 `PageOpensSection.tsx`、`PageOpensTable.tsx`、`PageOpens.module.css`
+  - `WeeklySection.tsx` 在三題下面放這一區；改 `usage.test.tsx` 與 `ReadyPages.test.tsx`
+  - 照原稿 `docs/design/page-opens/mock.html?v=b`，截圖 `shots/b-light.png`、`shots/b-dark.png`
+  - 可觀察完成狀態：測試看得到預設收起；按「看全部 15 種」出現 15 列、字變「收起」；重讀之後還是展開的；各狀態照 `design.md` 6.3 那張表；展示版不畫也不發請求；這一區失敗時三題照常
+  - 驗證站證據：`#/usage` 收起與展開，亮色與暗色，跟原稿並排
+  - 驗證站證據：情境「每一頁：每一種頁都打開過」「每一頁：還沒有紀錄」「每一頁：紀錄不滿 7 天」「每一頁：讀取失敗」各一張
+  - _Requirements: 3.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13, 5.15, 5.16, 5.17, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
+  - _Boundary: 用量頁區塊_
+
+- [ ] 4. 手機次數頁
+  - _Depends: 3_
+- [ ] 4.1 「更多」的入口與次數頁
+  - 新增 `MobilePageOpens.tsx`，沿用 `PageOpensTable.tsx`，不帶長條
+  - `route.ts` 認 `#/m/page-opens`；`App.tsx`、`MobileShell.tsx`、`navModel.ts`、`pageNeeds.ts`、`MobileMore.tsx`、`record.ts` 接上
+  - 照原稿 `docs/design/page-opens/mock.html?v=m`，截圖 `shots/mobile-light.png`、`shots/mobile-dark.png`
+  - 可觀察完成狀態：測試看得到「更多」的順序是前情知識、每一頁被打開幾次、亮暗切換；次數頁沒有收起鈕、沒有長條、沒有另列頁名、有回「更多」的連結；這一頁自己記成 `page-opens`
+  - 可觀察完成狀態：展示版「更多」沒有這一項，直接打網址換到「更多」
+  - 驗證站證據：「更多」與次數頁，390 與 320 寬、亮色與暗色，沒有橫向捲動，跟原稿並排
+  - 驗證站證據：手機開同樣四個情境各一張
+  - _Requirements: 3.6, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 7.1, 7.2, 7.3, 7.4, 7.6_
+  - _Boundary: 手機次數頁_

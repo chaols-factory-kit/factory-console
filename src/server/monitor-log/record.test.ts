@@ -37,12 +37,30 @@ describe("checkLine", () => {
   it("t 解析不出時間不合格", () => {
     expect(checkLine({ ...good, t: "昨天" })).toBeUndefined();
   });
+
+  it("帶 ms 的五個欄位合格，0 也算", () => {
+    expect(checkLine({ ...good, ms: 12 })).toEqual({ ...good, ms: 12 });
+    expect(checkLine({ ...good, ms: 0 })).toEqual({ ...good, ms: 0 });
+  });
+
+  it("ms 是負數、小數、字串的不合格", () => {
+    for (const ms of [-1, 1.5, "5", null, Number.NaN, Number.POSITIVE_INFINITY, undefined]) {
+      expect(checkLine({ ...good, ms })).toBeUndefined();
+    }
+  });
+
+  it("ms 之外再多欄位、少一個必要欄位換成 ms 都不合格", () => {
+    expect(checkLine({ ...good, ms: 1, extra: 1 })).toBeUndefined();
+    const { kind: _k, ...missing } = good;
+    expect(checkLine({ ...missing, ms: 1 })).toBeUndefined();
+  });
 });
 
 describe("checkLine：用時行", () => {
   const timing = { t: "2026-12-08T01:02:03.000Z", path: LOAD_TIMING_PATH, status: 200, kind: "", queue_ms: 120, assemble_ms: 30 };
 
-  it("一般行仍只認四欄位", () => {
+  it("用時行不帶 ms；一般行不認用時行的欄位", () => {
+    expect(checkLine({ ...timing, ms: 5 })).toBeUndefined();
     expect(checkLine(good)).toEqual(good);
     expect(checkLine({ ...good, queue_ms: 1 })).toBeUndefined();
     expect(checkLine({ ...good, queue_ms: 1, assemble_ms: 2 })).toBeUndefined();

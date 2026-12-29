@@ -6,6 +6,7 @@ import { reviewDocs, reviewScope, verifyDocs, verifyScope } from "../article-ann
 import type { DraftScope } from "../article-annotate/store.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
 import { sendAction } from "../api.ts";
+import type { ActionButtonState } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { useSend } from "./common.tsx";
@@ -18,6 +19,10 @@ export interface ReturnSubmit {
   scope: DraftScope;
   docs: string[];
   submit: (body: string, reason: string) => Promise<EventResult>;
+  /** 「退回」鈕現在的樣子：送出中、成功、被同一筆的別的決定鎖住 */
+  state: ActionButtonState;
+  /** 要退回的是哪一個決定：框與起始時間 */
+  version: string;
 }
 
 export function useReturnSubmit(task: Task, onDone?: () => void): ReturnSubmit {
@@ -28,7 +33,8 @@ export function useReturnSubmit(task: Task, onDone?: () => void): ReturnSubmit {
   const ann = useAnnotationSubmit(scope, docs);
   const refresh = useRefreshTask();
   const last = useRef<EventResult | null>(null);
-  const { send } = useSend(
+  const seenAt = signatureOf(task);
+  const { send, stateOf } = useSend(
     () => {
       // 成功才清草稿；失敗草稿留著
       ann.clear();
@@ -41,7 +47,7 @@ export function useReturnSubmit(task: Task, onDone?: () => void): ReturnSubmit {
       doneLabel: "已退回",
       group: `dock:${task.number}`,
       decision: true,
-      seenAt: signatureOf(task),
+      seenAt,
     },
     async (path, body) => {
       const r = await sendAction(path, body);
@@ -59,5 +65,5 @@ export function useReturnSubmit(task: Task, onDone?: () => void): ReturnSubmit {
     await send(`/api/tasks/${task.number}/step-back`, data);
     return last.current ?? { ok: false, error: "沒有送出" };
   };
-  return { target, scope, docs, submit };
+  return { target, scope, docs, submit, state: stateOf(), version: `${seenAt.box}@${seenAt.since}` };
 }

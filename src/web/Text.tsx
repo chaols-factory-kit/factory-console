@@ -1,19 +1,24 @@
 import { Children, type CSSProperties, createContext, isValidElement, type ReactElement, type ReactNode, useContext, useId, useMemo, useState } from "react";
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArticleMedia, ArticleMediaScope } from "./article-lightbox/ArticleMedia.tsx";
 import { ArticleVideo } from "./article-lightbox/ArticleVideo.tsx";
 import mediaCss from "./article-lightbox/media.module.css";
 import { useArticlePull } from "./article-lightbox/pullSource.tsx";
+import criteriaCss from "./docs/criteria.module.css";
 import { MermaidBlock } from "./docs/MermaidBlock.tsx";
 import { rehypeEvidenceChapters } from "./docs/rehypeEvidenceChapters.ts";
 import { remarkOwnerQuote } from "./docs/remarkOwnerQuote.ts";
+import { remarkSpecCriteria } from "./docs/remarkSpecCriteria.ts";
 import { remarkSpecDisplay } from "./docs/remarkSpecDisplay.ts";
+import { SourceNote } from "./docs/SourceNote.tsx";
 import { remarkTaskLinks } from "./docs/remarkTaskLinks.ts";
 import { remarkTasksDoc } from "./docs/remarkTasksDoc.ts";
 import { headingId } from "./docs/titles.ts";
 import { useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
-import { taskNumberOfHref } from "./taskDrawer/taskLink.ts";
+import { positionLinkOfHref, taskNumberOfHref } from "./taskDrawer/taskLink.ts";
+
+type PluggableList = NonNullable<Options["remarkPlugins"]>;
 
 // 任務內文、留言、風險說明、證據都經這裡畫。
 // react-markdown 只轉排版，不開原始 HTML，所以 <script> 不會進 DOM。
@@ -52,8 +57,13 @@ const VIDEO = /\.(webm|mp4)$/i;
 const SPEC_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkOwnerQuote];
 const PLAIN_PLUGINS = [remarkGfm, remarkOwnerQuote];
 const SPEC_LINK_PLUGINS = [remarkGfm, remarkSpecDisplay, remarkTaskLinks, remarkOwnerQuote];
+// remarkSpecCriteria 要在 remarkSpecDisplay 前面：它讀英文標題，做過的清單不讓後者再編號。
+const CRITERIA_PLUGINS = [remarkGfm, remarkSpecCriteria, remarkSpecDisplay, remarkOwnerQuote];
+const CRITERIA_LINK_PLUGINS = [remarkGfm, remarkSpecCriteria, remarkSpecDisplay, remarkTaskLinks, remarkOwnerQuote];
 const PLAIN_LINK_PLUGINS = [remarkGfm, remarkTaskLinks, remarkOwnerQuote];
 const TASKS_DOC_PLUGINS = [remarkGfm, remarkTasksDoc, remarkSpecDisplay, remarkOwnerQuote];
+const tasksDocPlugins = (reqHref: string | undefined): PluggableList =>
+  reqHref === undefined ? TASKS_DOC_PLUGINS : [remarkGfm, [remarkTasksDoc, { links: { href: reqHref } }], remarkSpecDisplay, remarkOwnerQuote];
 const CHAPTER_PLUGINS = [rehypeEvidenceChapters];
 const NO_PLUGINS: [] = [];
 
@@ -160,12 +170,18 @@ export function Text({
   annotate,
   chapters = false,
   tasksDoc = false,
+  reqHref,
+  criteria = false,
 }: {
   children: string;
   pull?: number;
   spec?: boolean;
+  /** 需求那一份才傳，跟 spec 一起傳：驗收條件畫成左右對照，使用者故事畫成「想要」「為了」。預設不開，輸出不變。 */
+  criteria?: boolean;
   /** 拆單全文：編號的勾選項目畫成標題，沒有勾選方塊。跟 spec 一起傳。預設不開。 */
   tasksDoc?: boolean;
+  /** 跟 tasksDoc 一起傳：「對應需求」那一行做成連到這個網址的連結。預設不做。 */
+  reqHref?: string;
   shortPaths?: boolean;
   taskLinks?: boolean;
   /** 區塊元素帶 data-src（原文起訖行），給選字標註用。預設不開，輸出不變。 */
@@ -202,6 +218,23 @@ export function Text({
     : {};
   return {
           ...marks,
+          ...(criteria
+            ? {
+                // 帶 data-src 的只有一項的那一列、使用者故事的框、欄位名那一列。
+                div: ({ children: kids, node, ...rest }: { children?: ReactNode; node?: HastNode }) => {
+                  const marked = "data-criteria-row" in rest || "data-criteria-story" in rest || "data-criteria-head" in rest;
+                  return (
+                    <div {...rest} {...(marked ? srcAttr(node, lineMarks, false, lineOffset) : {})}>
+                      {kids}
+                    </div>
+                  );
+                },
+                span: ({ children: kids, node: _node, ...rest }: { children?: ReactNode; node?: HastNode; "data-criteria-source"?: string }) => {
+                  const files = rest["data-criteria-source"];
+                  return typeof files === "string" ? <SourceNote files={files} /> : <span {...rest}>{kids}</span>;
+                },
+              }
+            : {}),
           p: ({ children: kids, node, ...rest }: { children?: ReactNode; node?: HastNode }) => {
             const wrapped = wrapAroundMedia(kids, pull);
             return (
@@ -300,14 +333,26 @@ export function Text({
             return plainLink(url, rest, kids);
           },
   };
-  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix, taskLinks, tasksDoc]);
+  }, [lineMarks, lineOffset, spec, shortPaths, pull, clobberPrefix, taskLinks, tasksDoc, criteria]);
   return (
     <ArticleMediaScope {...(annotate === undefined ? {} : { annotate })}>
-      <div className="text" data-article-root="">
+      <div className={criteria ? `text ${criteriaCss.criteria}` : "text"} data-article-root="">
         <Markdown
           remarkRehypeOptions={{ clobberPrefix }}
           remarkPlugins={
-            tasksDoc ? TASKS_DOC_PLUGINS : taskLinks ? (spec ? SPEC_LINK_PLUGINS : PLAIN_LINK_PLUGINS) : spec ? SPEC_PLUGINS : PLAIN_PLUGINS
+            tasksDoc
+              ? tasksDocPlugins(reqHref)
+              : criteria
+                ? taskLinks
+                  ? CRITERIA_LINK_PLUGINS
+                  : CRITERIA_PLUGINS
+                : taskLinks
+                  ? spec
+                    ? SPEC_LINK_PLUGINS
+                    : PLAIN_LINK_PLUGINS
+                  : spec
+                    ? SPEC_PLUGINS
+                    : PLAIN_PLUGINS
           }
           rehypePlugins={chapters ? CHAPTER_PLUGINS : NO_PLUGINS}
           components={components}
@@ -354,7 +399,7 @@ function TaskAwareLink({ url, attrs, children: kids }: { url: string; attrs: Rec
       onClick={(e) => {
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
         e.preventDefault();
-        drawer.open(n, e.currentTarget);
+        drawer.open(n, e.currentTarget, positionLinkOfHref(url)?.at);
       }}
     >
       {kids}

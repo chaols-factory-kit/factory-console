@@ -1,5 +1,5 @@
 import { UnstyledButton } from "@mantine/core";
-import { useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
+import { useMemo, useRef, type ComponentProps, type MutableRefObject, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
@@ -8,6 +8,7 @@ import { stationStates } from "../../shared/task-stations.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
+import { RunPlaceContext } from "../task/run/RunPlaceTag.tsx";
 import { useRunShare } from "../task/run/useRunShare.ts";
 import { Implement } from "../task/stations/Implement.tsx";
 import { Review } from "../task/stations/Review.tsx";
@@ -86,6 +87,12 @@ function ImplementWithRuns({ task, repo, detailCache }: { task: Task; repo: stri
   return <Implement task={task} repo={repo} detailCache={detailCache} share={share} />;
 }
 
+// 驗證站一樣：輪清單在這一格掛上時才讀。
+function VerifyWithRuns(props: Omit<ComponentProps<typeof Verify>, "share">): ReactNode {
+  const share = useRunShare(props.task);
+  return <Verify {...props} share={share} />;
+}
+
 export interface StepContentProps {
   task: Task;
   tasks: Task[];
@@ -146,7 +153,7 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
         station === "review" ? (
           <Review task={task} repo={repo} parent={parent} parentGate={pg.state} />
         ) : (
-          <Verify task={task} repo={repo} parent={parent} parentGate={pg.state} />
+          <VerifyWithRuns task={task} repo={repo} parent={parent} parentGate={pg.state} />
         );
     }
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
@@ -166,7 +173,12 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   return (
     <ReadingScope scopeRef={scopeRef} id="m-step-content" className="m-step-content" role="region" aria-labelledby={`m-step-${selected}`}>
       {TOC_STEPS.has(selected) ? <ReadingToc toc={toc} /> : null}
-      <WaitViewContext.Provider value={waitView}>{content(selected)}</WaitViewContext.Provider>
+      <WaitViewContext.Provider value={waitView}>
+        {/* 只有現在正在跑的那一站寫在哪一台跑。 */}
+        <RunPlaceContext.Provider value={task.place?.state === "running" && stationOfStep(selected) === states.current ? task.number : null}>
+          {content(selected)}
+        </RunPlaceContext.Provider>
+      </WaitViewContext.Provider>
     </ReadingScope>
   );
 }

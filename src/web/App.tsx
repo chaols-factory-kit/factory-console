@@ -10,6 +10,7 @@ import { TaskDrawerProvider, useTaskDrawer } from "./taskDrawer/TaskDrawerContex
 import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
 import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
+import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
@@ -18,7 +19,7 @@ import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
-import { loadGaps, pollGaps } from "./load/gaps.ts";
+import { loadGaps, loadGapsSettled, pollGaps } from "./load/gaps.ts";
 import { useClock } from "./poll/clock.ts";
 import { usePoll } from "./poll/usePoll.ts";
 import { quotaFromRate } from "./quota/fromRate.ts";
@@ -27,7 +28,7 @@ import { LoadingScreen } from "./load/LoadingScreen.tsx";
 import { neededKeys } from "./load/pageNeeds.ts";
 import { useLoad, type LoadState } from "./load/useLoad.ts";
 import { ReadyRegistry, ReadyWhen, useIsReady, useReadyWhen } from "./ready/ReadyRegistry.tsx";
-import { parseRoute, type Route } from "./route.ts";
+import { parseRoute, routeForViewport, type Route } from "./route.ts";
 import { parentGateOf } from "./task/parentGate.ts";
 import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
@@ -62,9 +63,13 @@ import { MobileMore } from "./mobile/MobileMore.tsx";
 import { MobileShell, type Tab } from "./mobile/MobileShell.tsx";
 import { MobileSpec } from "./mobile/MobileSpec.tsx";
 import { MobileTask } from "./mobile/MobileTask.tsx";
+import { MobileWontDoPage } from "./mobile/MobileWontDo.tsx";
 import { MobileSpecs, MobileSpecView } from "./mobile/MobileSpecs.tsx";
 import { useIsMobile } from "./useIsMobile.ts";
+import { useRecordPageOpen, type RecordOpen } from "./page-opens/useRecordPageOpen.ts";
 import { UsagePage } from "./usage/UsagePage.tsx";
+import { MachinesProvider } from "./machines/MachinesContext.tsx";
+import { useMachines } from "./machines/useMachines.ts";
 import { UsageMenuProvider } from "./usage/UsageMenuContext.tsx";
 import { useUsage } from "./usage/useUsage.ts";
 import { VersionProvider } from "./version/VersionContext.tsx";
@@ -89,10 +94,16 @@ export function overlayRefreshed(tasks: Task[], byNumber: ReadonlyMap<number, Ta
   return out;
 }
 
-// 手機做決定的三頁：回答、審查、驗證。
-function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" }> {
-  return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify";
+// 手機做決定的四頁：回答、審查、驗證、不處理。
+function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer" | "m-review" | "m-verify" | "m-wont-do" }> {
+  return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify" || r.page === "m-wont-do";
 }
+
+// 展示版不收外迴圈紀錄：直接打網址畫更新日誌。
+const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
+  "factory-log": { page: "update-log" },
+  "m-factory-log": { page: "m-specs" },
+};
 
 // 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
 function DrawerProbe({ target }: { target: { current: number | null } }): ReactNode {
@@ -188,12 +199,13 @@ function routeKeyOf(route: Route): string {
   return `${r.page}:${String(id)}`;
 }
 
-export function App(): ReactNode {
+// recordOpen：換到一種頁時記一次。main.tsx 傳進來；沒傳就不記。
+export function App({ recordOpen }: { recordOpen?: RecordOpen } = {}): ReactNode {
   return (
     <GateSettingsProvider>
       <SendFeedProvider>
         <RowLockProvider>
-          <AppBody />
+          <AppBody recordOpen={recordOpen} />
         </RowLockProvider>
       </SendFeedProvider>
     </GateSettingsProvider>
@@ -205,9 +217,15 @@ function isDirectTaskRoute(route: Route, mobile: boolean): boolean {
   return mobile ? route.page === "m-task" && route.number !== null : route.page === "task" && route.number !== null;
 }
 
-function AppBody(): ReactNode {
+function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactNode {
   const isMobile = useIsMobile();
-  const [rawRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const [parsedRoute, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  // 帶位置的網址照螢幕寬度換成電腦版或手機版，網址不改寫。
+  // 記住結果：下面有地方拿物件本身比對是不是同一頁。
+  const rawRoute = useMemo(
+    () => routeForViewport((SHOWCASE ? SHOWCASE_INSTEAD[parsedRoute.page] : undefined) ?? parsedRoute, isMobile),
+    [parsedRoute, isMobile],
+  );
   useEffect(() => {
     const onHash = (): void => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", onHash);
@@ -242,7 +260,8 @@ function AppBody(): ReactNode {
       rawRoute.page === "m-spec" ||
       rawRoute.page === "m-answer" ||
       rawRoute.page === "m-review" ||
-      rawRoute.page === "m-verify");
+      rawRoute.page === "m-verify" ||
+      rawRoute.page === "m-wont-do");
   const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage"));
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
@@ -368,9 +387,21 @@ function AppBody(): ReactNode {
     if (waitingQueue !== null) reconcile(waitingQueue, Date.now(), (t) => taskHandling(t, badgeHandling) !== "auto");
   }, [waitingQueue, badgeHandling]);
   // 下一筆那一條從這份挑：現在這一頁讀到的清單，不新增請求。
+  // 擋住進入的別類失敗時清單也不會來了，一樣算讀不到。關係看整座工廠那一份：直接開任務頁時手上只有那一筆的。
+  // 合併佇列還沒讀完時，停在驗證關卡的那幾筆還不能挑。佇列讀失敗就不等了（queuePending 是 false）。
+  // 規格檔案還沒讀完時，等廠主核准的規格不在清單裡。清單要等規格與動作紀錄都收尾才重組一次
+  // （server 的 load.ts），所以兩類都等。規格讀失敗就不等；重讀過之後用重讀的清單。
+  const specsFailed = load.lines.some((l) => l.key === "specs" && l.state === "fail");
+  const specsPending = !poll.polled && !specsFailed && !(lineSettled("specs") && lineSettled("traces"));
+  const nextStatus: DecisionQueueValue["status"] =
+    tasksFailed || (ready === null && load.failed)
+      ? "failed"
+      : ready === null || load.relations.phase === "loading" || queuePending || specsPending
+        ? "loading"
+        : "ready";
   const nextQueue = useMemo<DecisionQueueValue>(
-    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling }),
-    [ready, tasksFailed, pageTasks, reviewGate, handling],
+    () => ({ queue: ready === null || tasksFailed ? [] : decisionQueue(pageTasks, reviewGate), ctx: handling, status: nextStatus }),
+    [ready, tasksFailed, pageTasks, reviewGate, handling, nextStatus],
   );
   const handlingCounts = waitingQueue === null ? null : countByHandling(waitingQueue, badgeHandling);
   const pending = handlingCounts === null ? null : handlingCounts.owner;
@@ -379,19 +410,29 @@ function AppBody(): ReactNode {
   const anyQueueChecking = waitingQueue?.some(isQueueChecking) ?? false;
   // 打開手機版的第一個落點：有親自決定或合併佇列還沒定的停在待決定頁，否則換到產線頁。只判一次。
   const landingDecided = useRef(false);
+  // 停在哪裡已經看得出來了。要換走的那一次不設，等網址真的換掉。
+  const [landed, setLanded] = useState(false);
   useEffect(() => {
-    if (landingDecided.current || !isMobile) return;
+    if (!isMobile) return;
     if (rawRoute.page !== "m-home") {
       landingDecided.current = true;
+      setLanded(true);
       return;
     }
+    if (landingDecided.current) return;
     if (!tasksFailed && (pending === null || !relationsSettled)) return;
     landingDecided.current = true;
     if (pending === null || (pending === 0 && !anyQueueChecking)) window.location.replace("#/m/line");
+    else setLanded(true);
   }, [isMobile, rawRoute.page, tasksFailed, pending, anyQueueChecking, relationsSettled]);
+  // 開頁紀錄。手機打開在 #/m、還沒決定停不停在這裡時先不記。
+  useRecordPageOpen(rawRoute, isMobile, isMobile && rawRoute.page === "m-home" && !landed, recordOpen);
   // 版本：載入時讀一次，之後每重讀一次再讀一次。電腦跟 usePoll 的 lastOk；
   // 手機沒有 usePoll（lastOk 不動），跟 useGateWatch 自己讀成功的次數。電腦與手機外殼共用。
-  const version = useVersion(ready !== null, `${poll.lastOk ?? ""}|${watch.reads}`);
+  const liveTick = `${poll.lastOk ?? ""}|${watch.reads}`;
+  const version = useVersion(ready !== null, liveTick);
+  // 每一台機器的狀況：跟版本同一個 tick，整個前端共用一份。
+  const machines = useMachines(liveTick, ready !== null);
   // 鈴鐺的資料只在這裡讀一次，電腦與手機外殼共用，不會各打一次請求。
   const feed = useBellFeed({ info: ready?.info ?? null });
   const titleOwner = watch.pendingByHandling.owner;
@@ -490,6 +531,7 @@ function AppBody(): ReactNode {
           number={rawRoute.number}
           raw={rawRoute.raw}
           history={rawRoute.history === true}
+          {...(rawRoute.at === undefined ? {} : { at: rawRoute.at })}
           failure={mobileFailure(load)}
           relations={relations}
           relation={rawRoute.number === null ? undefined : relationOf(relations, rawRoute.number)}
@@ -538,6 +580,8 @@ function AppBody(): ReactNode {
           />,
           tasksReg,
         );
+      case "m-wont-do":
+        return shell(<MobileWontDoPage tasks={ready === null ? null : pageTasks} failure={mobileFailure(load)} number={rawRoute.number} />, tasksReg);
       case "m-more":
         return tabShell("more");
       case "m-new-task":
@@ -556,6 +600,8 @@ function AppBody(): ReactNode {
         );
       case "m-specs":
         return tabShell("specs");
+      case "m-factory-log":
+        return shell(<FactoryLogPage mobile />);
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
       case "m-line":
@@ -575,7 +621,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="load:traces" done={lineSettled("traces")} />
         <ReadyWhen k="load:relations" done={lineSettled("relations")} />
         <ReadyWhen k="closed" done={closedSettled} />
-        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} {...(route.history === undefined ? {} : { history: true })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
+        <TaskRoute number={route.number} raw={route.raw} station={route.station} {...(route.run === undefined ? {} : { run: route.run })} {...(route.history === undefined ? {} : { history: true })} {...(route.at === undefined ? {} : { at: route.at })} tasks={tasks} now={clockNow === "" ? directNow : clockNow} relations={rel} repo={repo} loading={pageLoading} pollAt={poll.polled ? poll.lastOk : null} seedQuery={poll.seedQuery} settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")} />
       </>
     );
   };
@@ -624,7 +670,7 @@ function AppBody(): ReactNode {
         <ReadyWhen k="tasks" done={tasksSettled} />
         <ReadyWhen k="relations" done={relationsSettled} />
         <ReadyWhen k="quota" done={poll.rate !== null || quotaSettled} />
-        <ReadyWhen k="gaps" done={poll.polled || poll.stale !== null || poll.status === "off"} />
+        <ReadyWhen k="gaps" done={loadGapsSettled(load.lines) || poll.polled || poll.stale !== null || poll.status === "off"} />
         <ReadyWhen k="queue" done={!queuePending} />
         <Home
           tasks={homeTasks}
@@ -678,6 +724,8 @@ function AppBody(): ReactNode {
         <SpecRedirect key={route.name} name={route.name} tasks={state.tasks} />
       ) : route.page === "update-log-item" ? (
         <UpdateLogDetail key={route.raw} number={route.number} raw={route.raw} />
+      ) : route.page === "factory-log" ? (
+        <FactoryLogPage />
       ) : (
         <UpdateLog />
       )}
@@ -688,6 +736,7 @@ function AppBody(): ReactNode {
   return (
     <TaskPullsProvider tasks={ready === null ? directTasks : pageTasks}>
     <VersionProvider value={version}>
+      <MachinesProvider value={machines}>
       <UsageMenuProvider value={usageMenu}>
         <LiveAgeProvider value={liveAge}>
           <RelationsNoticeContext.Provider value={relationsNotice}>
@@ -695,21 +744,22 @@ function AppBody(): ReactNode {
               <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
                 <DrawerProbe target={drawerRef} />
                 <RefreshTaskContext.Provider value={refreshTask}>
+                  {/* 抽屜裡的任務頁也有下一筆那一條，跟底下那一頁拿同一份清單。 */}
                   <DecisionQueueProvider value={nextQueue}>
-                  <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
-                    {render()}
-                    <FocusProbe />
-                  </ReadyRegistry>
+                    <ReadyRegistry routeKey={routeKeyOf(rawRoute)}>
+                      {render()}
+                      <FocusProbe />
+                    </ReadyRegistry>
+                    <TaskLinkDrawer
+                      tasks={pageTasks}
+                      relations={relations}
+                      now={clockNow === "" ? directNow : clockNow}
+                      repo={ready?.info.repo ?? ""}
+                      pollAt={poll.polled ? poll.lastOk : null}
+                      seedQuery={poll.seedQuery}
+                      settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
+                    />
                   </DecisionQueueProvider>
-                  <TaskLinkDrawer
-                    tasks={pageTasks}
-                    relations={relations}
-                    now={clockNow === "" ? directNow : clockNow}
-                    repo={ready?.info.repo ?? ""}
-                    pollAt={poll.polled ? poll.lastOk : null}
-                    seedQuery={poll.seedQuery}
-                    settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
-                  />
                 </RefreshTaskContext.Provider>
                 {/* 抽屜是外層的兄弟節點，不在任務頁或首頁的樹裡：底下那一頁不重掛、不重讀。 */}
               </TaskDrawerProvider>
@@ -717,6 +767,7 @@ function AppBody(): ReactNode {
           </RelationsNoticeContext.Provider>
         </LiveAgeProvider>
       </UsageMenuProvider>
+      </MachinesProvider>
     </VersionProvider>
     </TaskPullsProvider>
   );

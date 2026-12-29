@@ -8,6 +8,7 @@ import { parseRoute, type Route } from "../route.ts";
 import { TaskRoute } from "../task/TaskRoute.tsx";
 import css from "./TaskLinkDrawer.module.css";
 import { useTaskDrawer } from "./TaskDrawerContext.tsx";
+import { positionLinkOfHref } from "./taskLink.ts";
 import { TaskNavContext, type TaskNav } from "./TaskNavContext.ts";
 
 type Pos = { station: Extract<Route, { page: "task" }>["station"]; run: number | "latest" | undefined };
@@ -46,6 +47,12 @@ export function DrawerTask({
   const [pos, setPos] = useState<Pos>(START);
   const go = useCallback(
     (hash: string): void => {
+      // 帶位置的網址交給抽屜：同一筆換位置，別筆疊一格。
+      const link = positionLinkOfHref(hash);
+      if (link !== null) {
+        open?.(link.number, null, link.at);
+        return;
+      }
       const r = parseRoute(hash);
       if (r.page !== "task" || r.number === null) return;
       if (r.number === number) setPos({ station: r.station, run: r.run });
@@ -58,10 +65,13 @@ export function DrawerTask({
   // 點擊委派：抽屜內容區裡的 #/task/… 連結走 nav.go。按修飾鍵、非左鍵、已經被別人處理過的放行。
   const onClick = (e: MouseEvent<HTMLDivElement>): void => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    const a = (e.target as Element).closest("a[href^='#/task/']");
-    if (a === null || !e.currentTarget.contains(a)) return;
+    // 手機版寫法（#/m/task/…）只有帶位置的交給抽屜，其餘照舊。
+    const a = (e.target as Element).closest("a[href^='#/task/'], a[href^='#/m/task/']");
+    if (a === null || !e.currentTarget.contains(a) || a.getAttribute("target") === "_blank") return;
+    const href = a.getAttribute("href") ?? "";
+    if (href.startsWith("#/m/") && positionLinkOfHref(href) === null) return;
     e.preventDefault();
-    go(a.getAttribute("href") ?? "");
+    go(href);
   };
 
   const task = tasks.find((t) => t.number === number);

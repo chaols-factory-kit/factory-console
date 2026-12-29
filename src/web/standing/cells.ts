@@ -1,8 +1,9 @@
+import { machineText, type MachineRow, type MachinesResponse } from "../../shared/machines.ts";
 import type { Box, StandingRuns, Station, Task } from "../../shared/model.ts";
 import { compareWaiting, countByHandling, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
-import type { Sent } from "../actions/sentDecision.ts";
+import type { HeldCards } from "../actions/sentDecision.ts";
 import { isSentCard } from "../state/AutoMark.tsx";
 import { classifyQueued, countsOf } from "../map/classify.ts";
 import { waitingTasks } from "../map/PipelineMap.tsx";
@@ -46,6 +47,8 @@ export interface Card {
   loading?: boolean;
   // 只有進行中卡可能有值：同時最多幾個工人。讀不到是 null，卡上只寫 n。
   max: number | null;
+  // 只有進行中卡、而且登記了輔機才有：每一台一段，照登記順序。沒有這一格就是單台。
+  machines?: MachinePart[];
   // 只有待派工卡可能有值：等待中筆數，與產線圖的 counts.waiting 同源。
   blocked: number;
   // 只有待派工卡可能是 true：擋住關係還沒讀，畫面不寫 blocked。
@@ -131,6 +134,38 @@ function validMax(max: number | null | undefined): number | null {
   return typeof max === "number" && Number.isSafeInteger(max) && max >= 1 ? max : null;
 }
 
+// ---- 有輔機時的進行中卡（specs/multi-machine design 第 6 節 Boundary 2）----
+
+export interface MachinePart {
+  key: string;
+  text: string;
+  // 連不上：紅字。
+  bad: boolean;
+}
+
+// n 是這一台列在卡上的筆數。由上往下第一個成立的。
+function partOf(m: MachineRow, n: number): MachinePart {
+  const say = (word: string, bad = false): MachinePart => ({ key: m.key, text: machineText(m.label, word), bad });
+  if (m.state === "lost") return say("連不上", true);
+  if (m.state === "loading") return say("讀取中");
+  if (m.state === "unreadable") return say("讀取失敗");
+  if (m.slots === 0 && n === 0 && (m.running ?? 0) === 0) return say("不派工");
+  return { key: m.key, text: `${m.label} ${n}`, bad: false };
+}
+
+// 連不上那幾台的任務與位子都不算。不在 machines.tasks 的任務算主機。
+function byMachine(running: Task[], machines: MachinesResponse): { kept: Task[]; max: number | null; parts: MachinePart[] } {
+  const at = new Map(machines.tasks.map((t) => [t.task, t.machine]));
+  const keyOf = (t: Task): string => at.get(t.number) ?? "main";
+  const counted = machines.machines.filter((m) => m.state !== "lost");
+  const keys = new Set(counted.map((m) => m.key));
+  const kept = running.filter((t) => keys.has(keyOf(t)));
+  // 任一台讀不到位子數就不寫上限。
+  const max = counted.reduce<number | null>((sum, m) => (sum === null || m.slots === null ? null : sum + m.slots), 0);
+  const parts = machines.machines.map((m) => partOf(m, kept.filter((t) => keyOf(t) === m.key).length));
+  return { kept, max: validMax(max), parts };
+}
+
 // relations 沒給就當作還沒讀：要等擋住者的站，排隊的任務不算待派工。
 export function computeCards(
   tasks: Task[],
@@ -138,13 +173,17 @@ export function computeCards(
   runs: StandingRuns | null | undefined,
   relations: RelationsInput = { phase: "loading" },
   handling: HandlingCtx = NO_HANDLING_CTX,
-  // 已送出的決定。親自決定裡已送出的不算進待決定卡，跟右欄列表同一個判法。
-  sent: ReadonlyMap<number, Sent> = new Map(),
+  // 已送出的卡。不列、也不算進待決定卡，跟右欄列表同一個判法。
+  held: HeldCards = new Map(),
+  // null 與空清單都是單台。
+  machines: MachinesResponse | null = null,
 ): Card[] {
   const t = parse(now);
   const open = tasks.filter((x) => x.state === "open" && x.place !== null);
-  const waiting = waitingTasks(tasks).filter((x) => !(taskHandling(x, handling) === "owner" && isSentCard(x, sent)));
-  const running = open.filter((x) => x.place?.state === "running");
+  const waiting = waitingTasks(tasks).filter((x) => !isSentCard(x, held));
+  const allRunning = open.filter((x) => x.place?.state === "running");
+  const split = machines === null || machines.machines.length === 0 ? null : byMachine(allRunning, machines);
+  const running = split?.kept ?? allRunning;
   // 待派工只算 free：等待中、關聯未知、關係還沒讀的都不算。與產線圖同一份分類。
   const kinds = classifyQueued(tasks, relations);
   const queued = open.filter((x) => kinds.get(x.number)?.kind === "free");
@@ -206,7 +245,8 @@ export function computeCards(
       items: runningList,
       failed: runs === null || (runs !== undefined && !runs.ok),
       loading: runs === undefined,
-      max: validMax(runs?.max),
+      max: split === null ? validMax(runs?.max) : split.max,
+      ...(split === null ? {} : { machines: split.parts }),
       blocked: 0,
       blockedPending: false,
       queuedFree: 0,

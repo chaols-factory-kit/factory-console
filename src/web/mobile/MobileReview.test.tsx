@@ -5,6 +5,7 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { deriveSeverity } from "../../shared/severity.ts";
+import { clearSentDecisions } from "../actions/sentDecision.ts";
 import { settings, stubMatchMedia } from "../settings/gateTestKit.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -13,6 +14,8 @@ import { MobileReview } from "./MobileReview.tsx";
 
 beforeAll(stubMatchMedia);
 afterEach(() => {
+  // 已送出的決定與按鈕鎖是模組層級的：上一條送出的不帶到下一條。
+  clearSentDecisions();
   expect(cleanupTestRoots(), "測試結束時還有沒清掉的計時器").toBe(0);
   document.body.innerHTML = "";
   window.sessionStorage.clear();

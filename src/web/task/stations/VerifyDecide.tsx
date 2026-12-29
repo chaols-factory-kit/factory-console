@@ -3,13 +3,17 @@ import type { Decision, Task } from "../../../shared/model.ts";
 import { formatTime } from "../../time.ts";
 import { VerifyGateActions } from "../ActionDock.tsx";
 import { ACTION, WHO } from "../decisionLine.ts";
+import { NextBar } from "../NextBar.tsx";
 
 // 證據那一步底部的按鈕。合併與退回照 ActionDock 驗證關卡那一段原樣搬來，送出的路徑與 body 不變。
 // （specs/task-stepper-2/design.md 6.4）
 export function VerifyButtons({ task }: { task: Task }): ReactNode {
   return (
     <div className="verify-decide" data-block="verify-decide">
-      <VerifyGateActions task={task} />
+      {/* 決定一送出，按鈕列原地換成「下一筆」那一條 */}
+      <NextBar task={task}>
+        <VerifyGateActions task={task} />
+      </NextBar>
     </div>
   );
 }

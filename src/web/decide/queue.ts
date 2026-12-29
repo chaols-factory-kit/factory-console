@@ -29,7 +29,8 @@ export function waitingOnOwner(tasks: Task[], gate?: ReviewGate): Task[] {
   const inKept = new Set(kept.map((t) => t.number));
   // 加進來的在等廠主：place 照它改成 waiting，排序與畫面才跟其他待決定一致。
   const added = tasks
-    .filter((t) => !inKept.has(t.number) && isReviewStopping(t, settings, parentOf(t), BOTH_REVIEW_STATES))
+    // 重新派工已送出的在等派工，不加回來。
+    .filter((t) => !inKept.has(t.number) && t.rerun_queued !== true && isReviewStopping(t, settings, parentOf(t), BOTH_REVIEW_STATES))
     .map((t): Task => (t.place && t.place.state !== "waiting" ? { ...t, place: { ...t.place, state: "waiting" } } : t));
   return [...kept, ...added].sort(compareSince);
 }

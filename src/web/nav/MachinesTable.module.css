@@ -1,0 +1,39 @@
+/* 固定欄寬（layout="fixed"）：四欄等寬，照原稿 mock.html 選單 B；390 px 不左右捲。 */
+.table {
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: 2px 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.table thead th {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.table td {
+  padding: 4px 0;
+  vertical-align: top;
+}
+
+.table th + th,
+.table th + td,
+.table td + td {
+  padding-left: 12px;
+}
+
+.table tbody th {
+  padding: 4px 0;
+  vertical-align: top;
+}
+
+.value {
+  white-space: nowrap;
+}
+
+.wait {
+  color: var(--mantine-color-dimmed);
+}

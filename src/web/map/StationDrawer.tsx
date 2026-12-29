@@ -2,9 +2,11 @@ import { UnstyledButton } from "@mantine/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Box as MapBox, Task } from "../../shared/model.ts";
+import { useHeld } from "../actions/sentDecision.ts";
 import type { BlockView, RelationsInput } from "../../shared/waiting-on.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { BoxIcon, Close } from "../icons/index.ts";
+import { useMachinesContext } from "../machines/MachinesContext.tsx";
 import { ofNote, useSubtask, useSubtaskContext } from "../relations/SubtaskContext.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
@@ -16,6 +18,7 @@ import { useAutoNumbers } from "../state/useHandlingCtx.ts";
 import { cardFacts, type CardFacts, type CardRef, NOTE_LABEL, NOTE_ORDER, type NoteKind } from "./cardFacts.ts";
 import { classifyQueued } from "./classify.ts";
 import { BAR } from "./MapCard.tsx";
+import styles from "./MapCard.module.css";
 import { orderInBox, tasksInBox } from "./PipelineMap.tsx";
 import { taskHref } from "./taskHref.ts";
 
@@ -77,23 +80,28 @@ function HeadState({ facts, now }: { facts: CardFacts; now: string }): ReactNode
 
 // 視窗裡的一張卡。內容與產線圖的卡出自同一份 cardFacts，不少於它。
 // a.sc-main 用 ::after 鋪滿整張卡；別的任務的連結疊在上面。卡上只有連結，沒有按鈕。
+// sent 是灰卡，跟產線圖的同一套規則：沒有連結。帶 rerun_queued 的也是灰卡。
 export function StationCard({
   task,
   now,
   view,
   relations,
   auto = false,
+  sent = false,
 }: {
   task: Task;
   now: string;
   view?: BlockView | undefined;
   relations?: RelationsInput | undefined;
   auto?: boolean;
+  sent?: boolean;
 }): ReactNode {
   const sub = useSubtask(task);
   const context = useSubtaskContext();
-  const facts = cardFacts(task, { view, relations: relations ?? context.relations, auto, sub, titles: context.index });
+  const machines = useMachinesContext();
+  const facts = cardFacts(task, { view, relations: relations ?? context.relations, auto, sub, titles: context.index, machines });
   const { number, title } = facts;
+  if (sent || facts.rerunQueued) return <SentStationCard facts={facts} />;
   const rows = NOTE_ORDER.flatMap((kind) => {
     const value = NOTES[kind](facts);
     if (value === null) return [];
@@ -139,9 +147,47 @@ export function StationCard({
             合併中
           </span>
         ) : null}
+        {facts.machine === null ? null : (
+          <span className={styles.lost} data-fact="machine" data-lost="">
+            {facts.machine}
+          </span>
+        )}
         {facts.checking ? <QueueCheckChip fact="checking" /> : null}
       </a>
       {rows.length === 0 ? null : <div className="sc-notes">{rows}</div>}
+    </div>
+  );
+}
+
+// 灰卡：狀態圖示、編號、「已送出」、標題；子任務多一行「主任務」，是一般的字。
+function SentStationCard({ facts }: { facts: CardFacts }): ReactNode {
+  const { number, title, parent, ship } = facts;
+  const { icon } = facts.state;
+  return (
+    <div className={`station-card station-card-sent ${BAR[facts.severity.level ?? "unrated"]}`} aria-disabled="true" data-sent="">
+      <span className="sc-head">
+        {icon === null ? null : <StateIcon state={icon} compact text={ship} fact="state" />}
+        <span className="task-no" data-fact="title">
+          #{number}
+        </span>
+        <span className="waiting-sent-tag" data-fact="state">
+          已送出
+        </span>
+      </span>
+      <span className="sc-title" data-fact="title">
+        {title.shown}
+      </span>
+      {parent === null ? null : (
+        <div className="sc-notes">
+          <div className="sc-note" data-fact="parent">
+            <span className="sc-label">{NOTE_LABEL.parent}</span>
+            <span className="sc-value">
+              #{parent.number}
+              {parent.title === null ? null : ` ${parent.title}`}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -170,6 +216,7 @@ export function StationDrawer({
   const known = relations ?? context.relations;
   const kinds = classifyQueued(tasks, known);
   const autos = useAutoNumbers(tasks, known);
+  const held = useHeld(tasks);
   const inBox = orderInBox(tasksInBox(tasks, name), kinds);
   // 滑入：掛上之後下一個影格才加 open。減少動態時直接就是 open（CSS 也會關掉 transition）。
   const [open, setOpen] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -193,7 +240,7 @@ export function StationDrawer({
       </div>
       <DrawerList key={name} initialScroll={initialScroll} onScroll={onScroll}>
         {inBox.map((t) => (
-          <StationCard key={t.number} task={t} now={now} view={kinds.get(t.number)} relations={known} auto={autos.has(t.number)} />
+          <StationCard key={t.number} task={t} now={now} view={kinds.get(t.number)} relations={known} auto={autos.has(t.number)} sent={held.has(t.number)} />
         ))}
       </DrawerList>
     </aside>,

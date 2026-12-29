@@ -27,9 +27,9 @@
   - _Requirements: 1.4, 1.6, 3.2_
   - _Boundary: 預覽內容_
 
-- [ ] 2. 打開與點擊
+- [x] 2. 打開與點擊
 
-- [ ] 2.1 自動打開第一個資料夾與 README
+- [x] 2.1 自動打開第一個資料夾與 README
   - 照 `design.md` 6.2「哪一列自動打開」的兩張表。
   - `README.md` 只認自動打開的資料夾第一層、檔名完全相同的那一個。
   - 原稿在 `docs/design/design-preview-open/`，效力是必須遵循。
@@ -39,14 +39,14 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 3.1, 3.2, 3.3, 3.4, 3.5, 7.1_
   - _Boundary: 打開與點擊_
 
-- [ ] 2.2 記住收起來的路徑
+- [x] 2.2 記住收起來的路徑
   - 新增 `src/web/task/design/designClosed.ts`，照 `design.md` 6.2「記住收起的路徑」。
   - `TaskPage.tsx` 的 `TaskPageBody` 與 `MobileTask.tsx` 的 `TaskBody` 提供記錄。
   - 可觀察完成狀態：`DesignPreview.test.tsx` 看到：收起後卸掉再掛（同一份記錄）不打開，也 0 次讀取；換一份記錄又打開；再打開過的那一列照常自動打開。
   - _Requirements: 2.1, 2.2, 2.3, 1.8_
   - _Boundary: 打開與點擊_
 
-- [ ] 2.3 整條能點
+- [x] 2.3 整條能點
   - 照 `design.md` 6.2「整條能點」那張表。
   - 高度用 `--head-h`：電腦 38px；寬 600px 以下與手機外殼裡 44px。
   - 可觀察完成狀態：`DesignPreview.test.tsx` 看到：按那一條的路徑字與標籤都能開收；`aria-label` 帶那一列顯示的字；不能預覽的與連結照舊；樣式檔有 `--head-h` 的兩個值。`npm test`、`npm run build`、`npm run check:css-dup` 通過。
@@ -56,16 +56,16 @@
   - _Requirements: 6.1, 6.3, 6.4, 7.1_
   - _Boundary: 打開與點擊_
 
-- [ ] 3. 灰底與貼在頂端
+- [x] 3. 灰底與貼在頂端
 
-- [ ] 3.1 打開後的內容是灰底
+- [x] 3.1 打開後的內容是灰底
   - 照 `design.md` 6.3「灰底」的兩張表。顏色全部用 Mantine 的變數。
   - 照原稿 `docs/design/design-preview-open/` 的 `README.md`、`mock.html`、`light.png`、`dark.png`、`360.png`。
   - 可觀察完成狀態：`DesignPreview.test.tsx` 看到只有內容畫出來才掛灰底的 class，讀取中、讀取失敗、尚未合併、沒有設計稿預覽、檔案那一條與資料夾都不掛。`designPreviewCss.test.ts` 看到底色、兩種寬度的留白、程式碼底色、灰色小字與深色框線的規則。
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8_
   - _Boundary: 灰底與貼在頂端_
 
-- [ ] 3.2 資料夾與檔案那一條貼在頂端
+- [x] 3.2 資料夾與檔案那一條貼在頂端
   - 照 `design.md` 6.3「貼在頂端」那張表與「目錄按鈕」。
   - 抽屜裡的 `--sticky-base` 是 `-12px`。偏移量在真瀏覽器量過：那一條貼在標頭正下方，上面不露出捲過的內容。
   - 灰底裡的標題加 `scroll-margin-top`。
@@ -74,13 +74,14 @@
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.9, 5.10, 6.2_
   - _Boundary: 灰底與貼在頂端_
 
-- [ ] 3.3 收合貼住的列
+- [x] 3.3 收合貼住的列
   - 新增 `src/web/task/design/collapseStuck.ts`，照 `design.md` 6.3「收合貼住的列」。
   - 可觀察完成狀態：`collapseStuck.test.ts` 用寫死的位置看到：貼住時捲動「列的上緣減 `line`」；沒貼住時不捲；捲動的那一層是內層容器與整個視窗兩種都對。
   - _Requirements: 5.7, 5.8_
   - _Boundary: 灰底與貼在頂端_
+  - _偏離原計畫：只捲「列的上緣減 `line`」不夠。設計稿區在內文最下面，收合之後頁面變短，瀏覽器卡在最底，那一條掉到畫面中下方（在預覽量到 38px 變 818px）。改成捲不到時把設計稿區的最低高度撐高差的那一截再捲；`.section` 加 `display: flow-root`。代價是收合後設計稿區下面可能多一段空白，再打開內容就填掉。_
 
-- [ ] 3.4 手機版貼得住
+- [x] 3.4 手機版貼得住
   - 照 `design.md` 6.3「手機外殼」那張表，改 `src/web/mobile/mobile.css`。原本的 `.m-shell` 規則不改。
   - `design.md` 這一段是照 CSS 規則推的，沒有量過。在真瀏覽器量一次。
   - PR 內文的「給其他任務」那一節：開 PR 時 #3068 的放寬還沒合併的話，寫「#3068 驗證時要在 `#/task/9116/body` 的 `README.md` 一起看灰底、貼住的兩條、放寬的表格」。

@@ -29,6 +29,7 @@ export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView
     case "m-answer":
     case "m-review":
     case "m-verify":
+    case "m-wont-do":
     case "m-task":
       return { current: "home", crumbs: [] };
     case "m-line":
@@ -48,6 +49,11 @@ export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView
       return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: `#${route.number ?? route.raw}`, href: null }] };
     case "spec":
       return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: route.name, href: null }] };
+    case "factory-log":
+      return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: "外迴圈紀錄", href: null }] };
+    // 手機的麵包屑由頁面自己畫。
+    case "m-factory-log":
+      return { current: "specs", crumbs: [] };
     case "done":
       return { current: "done", crumbs: [] };
     case "learn":

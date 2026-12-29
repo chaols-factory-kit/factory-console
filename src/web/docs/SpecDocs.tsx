@@ -7,6 +7,8 @@ import { specDoc, specScope } from "../article-annotate/specDoc.ts";
 import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { Text } from "../Text.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
+import { ReqHits } from "./ReqHits.tsx";
+import type { ReqJumpState } from "./reqJump.ts";
 import { tocOf, type TocEntry } from "./titles.ts";
 
 // 共用文件區：需求、畫面、設計、拆單四個分頁，加右側目錄。
@@ -44,7 +46,10 @@ export function SpecDocs({
   toc: showToc = true,
   tabs: showTabs = true,
   annotate = false,
+  reqJump = null,
 }: {
+  // 從拆單跳到需求的狀態。只有現在這一版才傳；active 有值時需求外面包標亮。
+  reqJump?: ReqJumpState | null;
   // 文件可以選字加標註（要核准的規格才傳）。沒有來源任務的規格不標。已上線的唯讀頁不傳。
   annotate?: boolean;
   // 畫不畫分頁。任務頁左欄已經選好哪一份，傳 false；其他呼叫端不傳。
@@ -77,7 +82,9 @@ export function SpecDocs({
 
   const label = (t: DocTab): string => (t === "screen" ? "畫面" : GATE_LABEL[t]);
   const file = tab === "screen" ? null : feature.files[FILE[tab]];
-  const toc = !file || !showToc ? [] : tab === "tasks" && tasksToc ? tasksToc(file.content) : tocOf(file.content, true);
+  // 只有需求那一份畫成左右對照。
+  const criteria = tab === "requirements";
+  const toc = !file || !showToc ? [] : tab === "tasks" && tasksToc ? tasksToc(file.content) : tocOf(file.content, true, criteria);
 
   let body: ReactNode;
   if (tab === "screen") {
@@ -100,12 +107,23 @@ export function SpecDocs({
         doc={specDoc(feature, tab)}
         markdown={file.content}
         scope={specScope(feature)}
-        textProps={{ spec: true }}
+        textProps={{ spec: true, criteria }}
         mobile={mobile}
       />
     );
   } else {
-    body = <Text spec>{file.content}</Text>;
+    body = (
+      <Text spec criteria={criteria}>
+        {file.content}
+      </Text>
+    );
+  }
+  if (tab === "requirements" && file && errors[tab] === undefined && reqJump !== null && reqJump.active !== null) {
+    body = (
+      <ReqHits jump={reqJump.active} content={file.content} onBack={reqJump.back}>
+        {body}
+      </ReqHits>
+    );
   }
 
   const tocNode =

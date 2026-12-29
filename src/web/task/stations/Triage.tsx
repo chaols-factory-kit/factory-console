@@ -10,6 +10,7 @@ import { Icon } from "../../icons/Icon.tsx";
 import { useStationRuns } from "../../standing/useStationRuns.ts";
 import { Text } from "../../Text.tsx";
 import { Chip } from "../Chip.tsx";
+import { NextBar } from "../NextBar.tsx";
 import { RouteNote } from "../tags/RouteNote.tsx";
 import { chipKind } from "../chipKind.ts";
 import type { RunShare } from "../run/RunRail.tsx";
@@ -18,7 +19,7 @@ import { hasRunRows, RunCalls } from "../run/RunCalls.tsx";
 import { RunLogSkeleton } from "../run/RunLogSkeleton.tsx";
 import { Stepper, type RoundSpec, type StepSpec } from "../stepper/Stepper.tsx";
 import { runHref } from "../stepHref.ts";
-import { TriageButtons } from "./TriageButtons.tsx";
+import { FAILED_ANCHOR, TriageButtons } from "./TriageButtons.tsx";
 import { sumTokens, triageScene } from "./triageScene.ts";
 import { triageSteps, type TriageStep } from "./triageSteps.ts";
 import { WaitBody } from "./WaitBody.tsx";
@@ -93,7 +94,11 @@ export function Failed({ task, row }: { task: Task; row: RunRow | null }): React
           <RunCalls steps={record.steps} record={record} />
         </section>
       ) : null}
-      {triageAvailable(task) ? <TriageButtons task={task} scene="failed" /> : null}
+      {triageAvailable(task) ? (
+        <NextBar task={task} anchor={FAILED_ANCHOR} flow>
+          <TriageButtons task={task} scene="failed" />
+        </NextBar>
+      ) : null}
     </>
   );
 }

@@ -250,6 +250,89 @@ describe("summarize", () => {
     expect(missing).toMatchObject({ log: "missing", by_time: [], first_5xx_at: null, last_5xx_at: null });
   });
 
+  const msRow = (path: string, ms: number, t = IN, status = 200): RequestLogLine => ({ t, path, status, kind: "", ms });
+  const timingRow = (queue_ms: number, assemble_ms: number, t = IN) => ({
+    t,
+    path: LOAD_TIMING_PATH,
+    status: 200,
+    kind: "",
+    queue_ms,
+    assemble_ms,
+  });
+  const traffic = (lines: unknown[]) => trafficReport(summarize(tmpFile(lines.map(j)), win), win);
+
+  it("latency_by_route：每條路徑的中位數、最慢、次數，每一種狀態碼都算", () => {
+    const r = traffic([
+      msRow("/a", 30),
+      msRow("/a", 900, IN, 500),
+      msRow("/a", 10, IN, 404),
+      msRow("/api/load", 7),
+    ]);
+    expect(r.latency_by_route).toEqual({
+      "/a": { median_ms: 30, max_ms: 900, count: 3 },
+      "/api/load": { median_ms: 7, max_ms: 7, count: 1 },
+    });
+  });
+
+  it("中位數：偶數筆取中間兩筆的平均，四捨五入成整數", () => {
+    const r = traffic([msRow("/a", 100), msRow("/a", 1), msRow("/a", 2), msRow("/a", 5)]);
+    // 中間兩筆是 2 與 5，平均 3.5。
+    expect(r.latency_by_route["/a"]).toEqual({ median_ms: 4, max_ms: 100, count: 4 });
+  });
+
+  it("中位數照數值排序，不照字串排序", () => {
+    const r = traffic([msRow("/a", 100), msRow("/a", 9), msRow("/a", 20)]);
+    expect(r.latency_by_route["/a"]).toEqual({ median_ms: 20, max_ms: 100, count: 3 });
+  });
+
+  it("舊行只算次數：不進 latency_by_route，也不算略過", () => {
+    const r = traffic([row(IN, "/old", 200), row(IN, "/a", 200), msRow("/a", 12)]);
+    expect(r.by_route).toEqual({ "/old": 1, "/a": 2 });
+    expect(r.latency_by_route).toEqual({ "/a": { median_ms: 12, max_ms: 12, count: 1 } });
+    expect(r.skipped_lines).toBe(0);
+  });
+
+  it("latency_by_route 與 load_timing 跟 by_route 用同一個時間窗", () => {
+    const before = "2026-12-06T23:59:59.999Z";
+    const end = "2026-12-08T00:00:00.000Z";
+    const r = traffic([
+      msRow("/a", 999, before),
+      msRow("/a", 888, end),
+      msRow("/out", 5, before),
+      msRow("/a", 3, "2026-12-07T00:00:00.000Z"),
+      timingRow(500, 500, before),
+      timingRow(400, 400, end),
+      timingRow(1, 2),
+    ]);
+    expect(r.latency_by_route).toEqual({ "/a": { median_ms: 3, max_ms: 3, count: 1 } });
+    expect(r.load_timing).toEqual({ median_ms: 3, max_ms: 3, count: 1 });
+  });
+
+  it("load_timing：每一次是排隊加組裝，不進 by_route 與 latency_by_route", () => {
+    const r = traffic([timingRow(80, 20), timingRow(0, 40), timingRow(300, 5), msRow("/api/load", 7)]);
+    expect(r.load_timing).toEqual({ median_ms: 100, max_ms: 305, count: 3 });
+    expect(r.by_route).toEqual({ "/api/load": 1 });
+    expect(r.latency_by_route).toEqual({ "/api/load": { median_ms: 7, max_ms: 7, count: 1 } });
+  });
+
+  it("只有改動之前寫的行與用時行：load_timing 照樣有數字，latency_by_route 是空的", () => {
+    const r = traffic([row(IN, "/api/load", 200), timingRow(80, 20)]);
+    expect(r.load_timing).toEqual({ median_ms: 100, max_ms: 100, count: 1 });
+    expect(r.latency_by_route).toEqual({});
+    expect(r.skipped_lines).toBe(0);
+  });
+
+  it("窗內沒有用時行時 load_timing 是 null", () => {
+    expect(traffic([msRow("/a", 1)]).load_timing).toBeNull();
+  });
+
+  it("日誌不存在：latency_by_route 是空物件，load_timing 是 null", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "msum-")), "nope.jsonl");
+    const r = trafficReport(summarize(file, win), win);
+    expect(r.latency_by_route).toEqual({});
+    expect(r.load_timing).toBeNull();
+  });
+
   it("讀到不是檔案的路徑會丟出（讓命令決定怎麼回）", () => {
     const dir = mkdtempSync(join(tmpdir(), "msum-"));
     mkdirSync(join(dir, "d"));
