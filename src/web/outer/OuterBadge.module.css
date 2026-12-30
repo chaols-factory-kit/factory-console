@@ -1,0 +1,83 @@
+/* 頁首的外迴圈 icon。原稿 docs/design/outer-loop-entry/mock.html。顏色只用 --chip-*。 */
+.link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  text-decoration: none;
+}
+.link[data-tone="queue"] {
+  --outer-bg: var(--chip-queue-bg);
+  --outer-line: var(--chip-queue-line);
+  --outer-fg: var(--chip-queue-fg);
+}
+.link[data-tone="station"] {
+  --outer-bg: var(--chip-station-bg);
+  --outer-line: var(--chip-station-line);
+  --outer-fg: var(--chip-station-fg);
+}
+.link[data-tone="wait"] {
+  --outer-bg: var(--chip-wait-bg);
+  --outer-line: var(--chip-wait-line);
+  --outer-fg: var(--chip-wait-fg);
+}
+.link[data-tone="error"] {
+  --outer-bg: var(--chip-error-bg);
+  --outer-line: var(--chip-error-line);
+  --outer-fg: var(--chip-error-fg);
+}
+/* 手機：圓照樣 36px，可按範圍 44px。 */
+.link[data-mobile] {
+  width: 44px;
+  height: 44px;
+}
+.circle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--outer-line);
+  border-radius: 50%;
+  background: var(--outer-bg);
+  color: var(--outer-fg);
+}
+/* 角標：圓的右上角。 */
+.mark {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--outer-fg);
+  color: var(--outer-bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.circle svg[data-running] [data-part="base"] {
+  opacity: 0.28;
+}
+.circle svg[data-running] [data-part="move"] {
+  stroke-dasharray: 16 44;
+  animation: outer-run 1.8s linear infinite;
+}
+@keyframes outer-run {
+  to {
+    stroke-dashoffset: -60;
+  }
+}
+/* 減少動態：不跑動，畫完整的 ∞。 */
+@media (prefers-reduced-motion: reduce) {
+  .circle svg[data-running] [data-part="move"] {
+    stroke-dasharray: none;
+    animation: none;
+  }
+}
