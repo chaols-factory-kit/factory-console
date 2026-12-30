@@ -8,7 +8,7 @@ import { Providers } from "./Providers.tsx";
 import { asSpecLoad } from "./load/specLoadStub.ts";
 import { cleanupTestRoots, createTestRoot } from "./testRoots.ts";
 
-// 手機的待決定頁與產線頁接重讀；其他手機頁不接。
+// 手機的待決定頁、產線頁、已完成頁、規格頁與答覆頁接重讀；其他手機頁不接。
 
 const POLL_PATH = "/api/poll";
 
@@ -146,6 +146,7 @@ describe("手機重讀：哪幾頁打 /api/poll", () => {
   it.each([
     ["#/m", "待決定頁"],
     ["#/m/line", "產線頁"],
+    ["#/m/done", "已完成頁"],
     ["#/m/spec/demo", "規格頁"],
     ["#/m/answer/7", "答覆頁"],
   ])("%s（%s）每 10 秒打一次", async (hash) => {
@@ -155,7 +156,7 @@ describe("手機重讀：哪幾頁打 /api/poll", () => {
     expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(4);
   });
 
-  it.each(["#/m/done", "#/m/more", "#/m/specs"])("%s 一次都不打", async (hash) => {
+  it.each(["#/m/more", "#/m/specs"])("%s 一次都不打", async (hash) => {
     const h = await mount(hash);
     await h.step(30);
     expect(polls(h), JSON.stringify(h.counts)).toBe(0);
@@ -164,7 +165,7 @@ describe("手機重讀：哪幾頁打 /api/poll", () => {
   it("離開產線頁之後不再打", async () => {
     const h = await mount("#/m/line");
     await h.step(15);
-    await h.go("#/m/done");
+    await h.go("#/m/more");
     const before = polls(h);
     await h.step(30);
     expect(polls(h)).toBe(before);
@@ -188,10 +189,12 @@ describe("手機重讀：資料", () => {
     expect(document.body.textContent).toContain("重讀來的八號");
   });
 
-  it("已完成頁維持 ready 的清單，不接重讀", async () => {
+  it("已完成頁也接重讀：同一份清單換成新的", async () => {
     const h = await mount("#/m/done");
-    await h.step(30);
     expect(document.body.textContent).not.toContain("重讀來的八號");
+    await h.step(12);
+    // 隔壁的待決定頁拿同一份清單。
+    expect(document.body.textContent).toContain("重讀來的八號");
   });
 
   it("離開規格頁與答覆頁之後不再打", async () => {
@@ -220,6 +223,14 @@ describe("手機請求預算", () => {
     expect(polls(h), JSON.stringify(h.counts)).toBeGreaterThan(0);
     expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
     expect(h.counts["/api/quota"] ?? 0, JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
+  });
+
+  it("已完成頁 60 秒：/api/poll 不超過 7 次，不另外讀 /api/quota", async () => {
+    const h = await mount("#/m/done");
+    await h.step(60);
+    expect(polls(h), JSON.stringify(h.counts)).toBeGreaterThan(0);
+    expect(polls(h), JSON.stringify(h.counts)).toBeLessThanOrEqual(7);
+    expect(h.counts["/api/quota"] ?? 0, JSON.stringify(h.counts)).toBe(0);
   });
 
   it("規格頁 60 秒：/api/poll 與 /api/specs/<名稱> 各不超過 7 次", async () => {

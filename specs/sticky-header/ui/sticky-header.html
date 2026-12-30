@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#3465 頁首固定（草圖，資料是假的）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; font: 14px/1.5 system-ui, sans-serif; background: #e9ecef; color: #212529; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
+  .tools span { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .tools button { padding: 4px 10px; border: 1px solid #adb5bd; border-radius: 6px; background: #fff; cursor: pointer; font: inherit; }
+  .tools button[aria-pressed="true"] { background: #343a40; border-color: #343a40; color: #fff; }
+  .note { margin: 0 0 8px; color: #495057; }
+
+  /* 這個框就是瀏覽器視窗。它自己捲。 */
+  .win { --bg: #fff; --fg: #212529; --dim: #868e96; --line: #dee2e6; --soft: #f1f3f5; --paper: #f8f9fa;
+    --h: 64px; --win-h: 620px; --row-h: 36px;
+    position: relative; width: 100%; max-width: 1180px; height: var(--win-h); margin: 0 auto;
+    border: 2px solid #495057; border-radius: 10px; overflow: hidden; background: var(--bg); color: var(--fg); }
+  .win[data-theme="dark"] { --bg: #1a1b1e; --fg: #c9c9c9; --dim: #828282; --line: #424242; --soft: #2e2e2e; --paper: #242424; }
+  .win[data-device="narrow"] { max-width: 720px; }
+  .win[data-device="mobile"] { max-width: 390px; }
+  .scroll { height: 100%; overflow-y: auto; overflow-x: hidden; }
+  .win button { font: inherit; color: inherit; }
+
+  header { position: sticky; top: 0; z-index: 120; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    min-height: 64px; padding: 4px 20px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 20px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 999px; background: var(--soft); }
+  .nav b { padding: 4px 12px; border-radius: 999px; font-weight: 500; }
+  .nav b.cur { background: var(--bg); }
+  .right { display: flex; gap: 8px; align-items: center; margin-left: auto; position: relative; }
+  .right small { color: var(--dim); }
+  .round { height: 36px; min-width: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); cursor: pointer; }
+  .menu { position: absolute; top: calc(100% + 4px); right: 0; width: 240px; max-width: 80vw; padding: 8px 12px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px #0003; }
+  [data-device="mobile"] header { flex-wrap: nowrap; min-height: 48px; padding: 0 12px; }
+  [data-device="mobile"] header h1 { font-size: 15px; white-space: nowrap; }
+  [data-device="mobile"] .nav, [data-device="mobile"] .desk-only { display: none; }
+
+  main { padding: 16px; }
+  .cols { display: grid; grid-template-columns: 200px minmax(0, 1fr) 240px; gap: 16px; align-items: start; }
+  [data-device="narrow"] .cols { grid-template-columns: 180px minmax(0, 1fr); }
+  [data-device="mobile"] .cols { grid-template-columns: minmax(0, 1fr); }
+  [data-device="narrow"] .side.r, [data-device="mobile"] .side { display: none; }
+  /* 決定頁變窄時右欄排到下面，不貼頂，按鈕還在。 */
+  [data-device="narrow"] .decide .side.r, [data-device="mobile"] .decide .side.r { display: block; position: static; max-height: none; grid-column: 1 / -1; }
+  .side { position: sticky; top: var(--h); max-height: calc(var(--win-h) - var(--h) - 4px); overflow-y: auto;
+    padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+  .side p { margin: 0; padding: 6px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mid { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
+
+  .toc-float { position: sticky; top: calc(var(--h) + 12px); z-index: 8; height: 0; text-align: right; }
+  .toc-float .round { box-shadow: 0 2px 8px #0003; }
+  .toc { display: none; margin: 4px 0 0 auto; width: 220px; text-align: left; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; box-shadow: 0 4px 16px #0003; }
+  .toc.open { display: block; }
+  .toc button { display: block; width: 100%; padding: 8px 12px; border: 0; background: none; text-align: left; cursor: pointer; }
+  .body { padding-right: 60px; }
+  h2 { margin: 16px 0 8px; font-size: 17px; }
+
+  .design { isolation: isolate; border: 1px solid var(--line); border-radius: 6px; }
+  .row { display: flex; align-items: center; height: var(--row-h); padding: 0 10px; background: var(--bg); border-bottom: 1px solid var(--line);
+    white-space: nowrap; overflow: hidden; }
+  .row.folder { position: sticky; top: var(--h); z-index: 100; font-weight: 600; }
+  .row.file { position: sticky; top: calc(var(--h) + var(--row-h)); z-index: 99; padding-left: 24px; }
+  .paper { padding: 8px 24px; background: var(--paper); }
+
+  .info-btn { display: none; position: absolute; right: 100px; top: calc(var(--h) + 8px); z-index: 20; }
+  [data-device="narrow"][data-page="task"] .info-btn { display: block; }
+
+  .item { display: flex; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  .item code { color: var(--dim); }
+  .empty { padding: 24px; text-align: center; color: var(--dim); border: 1px dashed var(--line); border-radius: 8px; }
+  .acts { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+  .page { display: none; }
+  .win[data-page="task"] .page.task, .win[data-page="decide"] .page.decide, .win[data-page="list"] .page.list, .win[data-page="short"] .page.short { display: block; }
+
+  .tabs { display: none; }
+  [data-device="mobile"] .tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
+    height: 56px; align-items: center; text-align: center; font-size: 11px; background: var(--bg); border-top: 1px solid var(--line); }
+  [data-device="mobile"] main { padding-bottom: 72px; }
+
+  .drawer { display: none; position: absolute; top: 0; right: 0; bottom: 0; z-index: 150; width: min(360px, 100%); overflow-y: auto;
+    background: var(--bg); border-left: 1px solid var(--line); box-shadow: -4px 0 16px #0003; }
+  .drawer.open { display: block; }
+  [data-device="mobile"] .drawer { width: 100%; }
+  .drawer .head { position: sticky; top: 0; z-index: 101; display: flex; justify-content: space-between; padding: 8px 12px; height: 48px;
+    background: var(--bg); border-bottom: 1px solid var(--line); }
+  .drawer .row.folder { top: 48px; }
+  .drawer .row.file { top: calc(48px + var(--row-h)); }
+  .cover { display: none; position: absolute; inset: 0; z-index: 400; place-items: center; background: #000a; }
+  .cover.open { display: grid; }
+  .box { max-width: 80%; padding: 20px; border-radius: 10px; background: var(--bg); text-align: center; }
+  .shot { width: 280px; max-width: 100%; height: 180px; margin-bottom: 8px; background: var(--soft); display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<div class="tools">
+  <span>畫面
+    <button data-set="device" data-value="wide" aria-pressed="true">電腦</button>
+    <button data-set="device" data-value="narrow">電腦（窄，頁首換行）</button>
+    <button data-set="device" data-value="mobile">手機</button>
+  </span>
+  <span>頁面
+    <button data-set="page" data-value="task" aria-pressed="true">任務頁</button>
+    <button data-set="page" data-value="decide">決定頁</button>
+    <button data-set="page" data-value="list">很長的清單</button>
+    <button data-set="page" data-value="short">內容很短</button>
+  </span>
+  <span>顏色
+    <button data-set="theme" data-value="light" aria-pressed="true">亮</button>
+    <button data-set="theme" data-value="dark">暗</button>
+  </span>
+  <span>蓋在上面的
+    <button data-open="drawer">抽屜</button>
+    <button data-open="lightbox">光箱</button>
+    <button data-open="confirm">確認視窗</button>
+  </span>
+</div>
+<p class="note">下面這個框就是瀏覽器視窗，在框裡往下捲。右上角「目錄」點一項，標題會停在頁首下面。</p>
+
+<div class="win" id="win" data-device="wide" data-page="task" data-theme="light">
+  <div class="scroll" id="scroll">
+    <header id="head">
+      <h1>Factory Console</h1>
+      <div class="nav"><b class="cur">產線</b><b>已完成</b><b>更新日誌</b><b>外迴圈</b><b>用量</b></div>
+      <div class="right">
+        <small>3 秒前</small>
+        <button class="round" data-menu="通知：#9001 等你看證據">鈴鐺</button>
+        <button class="round desk-only" data-menu="跑派工　／　新任務">動作</button>
+        <button class="round desk-only" data-menu="決定模式、亮暗">設定</button>
+        <button class="round" data-menu="factory-console，版本與憑證">FC</button>
+        <div class="menu" id="menu" hidden></div>
+      </div>
+    </header>
+
+    <button class="round info-btn" data-open="drawer">資訊</button>
+
+    <main>
+      <div class="page task">
+        <div class="cols">
+          <div class="side l" id="left"></div>
+          <div class="mid">
+            <div class="toc-float">
+              <button class="round" id="tocBtn">目錄</button>
+              <div class="toc" id="toc">
+                <button data-jump="s1">需求理解</button>
+                <button data-jump="s2">驗收</button>
+                <button data-jump="s3">廠主附的設計稿</button>
+                <button data-jump="s4">現況</button>
+              </div>
+            </div>
+            <div class="body">
+              <h2 id="s1">需求理解</h2><div class="fill" data-n="5"></div>
+              <h2 id="s2">驗收</h2><div class="fill" data-n="6"></div>
+              <h2 id="s3">廠主附的設計稿</h2>
+              <div class="design">
+                <div>
+                  <div class="row folder">▾ docs/design/一個名字非常非常非常長的資料夾/</div>
+                  <div>
+                    <div class="row file">▾ README.md</div>
+                    <div class="paper"><h2>設計稿裡的標題</h2><div class="fill" data-n="14"></div></div>
+                  </div>
+                  <div>
+                    <div class="row file">▾ mock.html</div>
+                    <div class="paper"><div class="fill" data-n="8"></div></div>
+                  </div>
+                </div>
+              </div>
+              <h2 id="s4">現況</h2><div class="fill" data-n="16"></div>
+            </div>
+          </div>
+          <div class="side r">
+            <p>等級　留意</p><p>類型　新功能</p><p>PR　還沒有</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="page decide">
+        <div class="cols">
+          <div class="side l" id="left2"></div>
+          <div class="mid"><h2>需求文件</h2><div class="fill" data-n="30"></div></div>
+          <div class="side r">
+            <div class="fill" data-n="14"></div>
+            <div class="acts"><button class="round">核准</button><button class="round">退回</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page list"><h2>已完成</h2><div id="rows"></div></div>
+
+      <div class="page short"><h2>用量</h2><div class="empty">這段時間沒有紀錄</div></div>
+    </main>
+  </div>
+
+  <div class="tabs"><span>產線</span><span>待決定</span><span>已完成</span><span>更新日誌</span><span>更多</span></div>
+
+  <div class="drawer" id="drawer">
+    <div class="head"><b>#9002 抽屜裡的任務</b><button class="round" data-close>×</button></div>
+    <div class="design">
+      <div class="row folder">▾ docs/design/demo/</div>
+      <div class="row file">▾ README.md</div>
+      <div class="paper"><div class="fill" data-n="30"></div></div>
+    </div>
+  </div>
+  <div class="cover" id="lightbox"><div class="box"><div class="shot">一張截圖</div><button class="round" data-close>關閉</button></div></div>
+  <div class="cover" id="confirm"><div class="box"><p>確定要送出嗎？</p><button class="round" data-close>取消</button></div></div>
+</div>
+
+<script>
+  var win = document.getElementById("win");
+  var scroller = document.getElementById("scroll");
+  var head = document.getElementById("head");
+  var menu = document.getElementById("menu");
+
+  document.querySelectorAll(".fill").forEach(function (el) {
+    for (var i = 1; i <= Number(el.dataset.n); i++) {
+      var p = document.createElement("p");
+      p.textContent = "假資料第 " + i + " 行。往下捲的時候，這些字會從頁首後面經過。";
+      el.appendChild(p);
+    }
+  });
+  ["left", "left2"].forEach(function (id) {
+    var box = document.getElementById(id);
+    for (var i = 1; i <= 30; i++) {
+      var p = document.createElement("p");
+      p.textContent = i === 2 ? "第 2 項：一個很長很長很長很長很長的站名與說明" : i === 30 ? "第 30 項（最後一項）" : "第 " + i + " 項";
+      box.appendChild(p);
+    }
+  });
+  var rows = document.getElementById("rows");
+  for (var i = 1; i <= 80; i++) {
+    var d = document.createElement("div");
+    d.className = "item";
+    d.innerHTML = "<code>#" + (9000 + i) + "</code><span>假任務 " + i + (i === 3 ? "：一個很長的標題，長到手機上一定要換成好幾行，用來看版面撐不撐得住" : "") + "</span>";
+    rows.appendChild(d);
+  }
+
+  // 頁首高度照實際量到的給，換行時貼頂的東西跟著往下讓。
+  new ResizeObserver(function () {
+    win.style.setProperty("--h", head.offsetHeight + "px");
+  }).observe(head);
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.set) {
+      win.dataset[b.dataset.set] = b.dataset.value;
+      document.querySelectorAll('[data-set="' + b.dataset.set + '"]').forEach(function (o) {
+        o.setAttribute("aria-pressed", String(o === b));
+      });
+      if (b.dataset.set !== "theme") scroller.scrollTop = 0;
+      menu.hidden = true;
+    } else if (b.dataset.open) {
+      document.getElementById(b.dataset.open).classList.add("open");
+    } else if (b.hasAttribute("data-close")) {
+      b.closest(".drawer, .cover").classList.remove("open");
+    } else if (b.dataset.menu) {
+      var same = !menu.hidden && menu.textContent === b.dataset.menu;
+      menu.textContent = b.dataset.menu;
+      menu.hidden = same;
+    } else if (b.id === "tocBtn") {
+      document.getElementById("toc").classList.toggle("open");
+    } else if (b.dataset.jump) {
+      var t = document.getElementById(b.dataset.jump);
+      scroller.scrollTop += t.getBoundingClientRect().top - scroller.getBoundingClientRect().top - head.offsetHeight - 8;
+      document.getElementById("toc").classList.remove("open");
+    }
+  });
+</script>
+</body>
+</html>

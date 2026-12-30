@@ -6,7 +6,7 @@ import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { join } from "node:path";
 import { readTraceIndex } from "../local/traces.ts";
-import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedSwitched, stationsToAdd } from "../poll/overlay.ts";
+import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedRevealed, setSeedSwitched, stationsToAdd, type Change } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 import { createNotifyContext } from "../notify/context.ts";
@@ -23,7 +23,7 @@ export function simulatedReader(
   source: Source,
   seedDir: string | undefined,
   query: (name: string) => string | undefined,
-): { fail: true } | { fail: false; reader: ReadSource; traces?: string; running?: Set<number>; stations?: Map<number, Station> } {
+): { fail: true } | { fail: false; reader: ReadSource; change?: Change; traces?: string; running?: Set<number>; stations?: Map<number, Station> } {
   if (source !== "seed" || !seedDir) return { fail: false, reader };
   const sim = resolveSeedScript(seedDir, query("seed-script"), query("step"));
   if (sim.fail) return { fail: true };
@@ -34,6 +34,7 @@ export function simulatedReader(
   return {
     fail: false,
     reader: out,
+    ...(sim.change === undefined ? {} : { change: sim.change }),
     ...(sim.change?.traces === undefined ? {} : { traces: sim.change.traces }),
     ...(running.size > 0 ? { running } : {}),
     ...(stations.size > 0 ? { stations } : {}),
@@ -70,6 +71,13 @@ export function parseOpen(raw: string): number[] {
     if (out.size >= MAX_OPEN) break;
   }
   return [...out];
+}
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+// closed_since：ISO 時間。讀不懂就當沒帶。
+export function parseClosedSince(raw: string | undefined): string | undefined {
+  return raw !== undefined && ISO_TIME.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : undefined;
 }
 
 // 首頁每 10 秒重讀。只有 GET，不送任何 GitHub 事件，不寫檔。
@@ -110,6 +118,7 @@ export function registerPollRoutes(
       if (opts.source === "seed") {
         const add = sim.running ?? new Set<number>();
         setSeedSwitched(add);
+        setSeedRevealed(sim.change);
         if (add.size > 0) {
           const baseRunning = seen.runningTasks;
           seen = { ...seen, runningTasks: () => new Set([...(baseRunning?.() ?? []), ...add]) };
@@ -120,7 +129,8 @@ export function registerPollRoutes(
           seen = { ...seen, runningStations: () => new Map([...(baseStations?.() ?? []), ...stations]) };
         }
       }
-      const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""));
+      const closedSince = parseClosedSince(c.req.query("closed_since"));
+      const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""), closedSince === undefined ? {} : { closedSince });
       // 預覽情境 seed-decision：重讀也要拿掉同一批，不然第一次重讀就把它們換回來。只有 seed 模式才讀。
       const decision = opts.source === "seed" ? seedDecision(c.req.query("seed-decision")) : undefined;
       if (decision !== undefined) {
