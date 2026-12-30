@@ -21,6 +21,8 @@ export interface HistoryRouteOptions {
   line: LineContext | undefined;
   source: Source;
   seedDir?: string;
+  // 設定檔的 owner/repo。只有 seed 模式拿它組連結；github 模式用 line.repo。
+  repo?: string;
   // .factory/runs/ 與 .factory/traces/。沒給就當沒有存檔。
   dirs?: { runsDir: string; traceDir: string };
   // 跑完的 CI 的快取。與失敗 log 路由共用同一份，只存記憶體。
@@ -37,6 +39,9 @@ async function part<T>(read: () => Promise<T> | T): Promise<Part<T>> {
   }
 }
 
+// 預覽 ?seed-history-slow= 最多晚這麼久。
+const SEED_SLOW_MAX_MS = 10_000;
+
 // 只有 GET。不送任何 GitHub 事件，不呼叫任何寫入。每個來源各自成敗。
 export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): void {
   app.get("/api/tasks/:number/history", async (c) => {
@@ -46,6 +51,13 @@ export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): voi
     if (!reader || !line) return c.text("找不到", 404);
     const number = Number(raw);
     c.header("Cache-Control", "no-store");
+
+    // 預覽的讀取開關：只有 seed 模式才讀，github 模式連看都不看。
+    if (opts.source === "seed") {
+      const slow = c.req.query("seed-history-slow") ?? "";
+      if (/^\d+$/.test(slow)) await new Promise((r) => setTimeout(r, Math.min(Number(slow), SEED_SLOW_MAX_MS)));
+      if ((c.req.query("seed-fail") ?? "").split(",").includes("history")) return c.text("讀取失敗：預覽模擬的讀取失敗", 500);
+    }
 
     let found: Awaited<ReturnType<ReadSource["getTask"]>>;
     try {
@@ -69,9 +81,10 @@ export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): voi
     });
     // 不在等廠主的外迴圈任務不進歷史：跟清單上的其他地方一致。
     if (core.ok && !listable(core.value.task)) return c.text("找不到", 404);
+    const trails = queueReader(reader, opts.source, c.req.query("seed-fail"));
     const queues = await part(() =>
       Promise.all(
-        pullsForQueue.map(async (pull) => ({ pull, trail: await reader.getQueueTrail(pull).catch((e: unknown): QueueTrail => ({ status: "unreadable", reason: reasonOf(e) })) })),
+        pullsForQueue.map(async (pull) => ({ pull, trail: await trails.getQueueTrail(pull).catch((e: unknown): QueueTrail => ({ status: "unreadable", reason: reasonOf(e) })) })),
       ),
     );
     // CI 與 commit：每個 PR 各一次清單請求。跑完的 CI 的 job 讀快取。核心那一組讀不到就沒有 PR 可查，也就沒有這兩個來源的請求。
@@ -121,6 +134,7 @@ async function compose(
         : { status: "ok", runs: [], more: false },
   );
   const deploy = opts.source === "github" && opts.dirs ? await part(() => readDeploy(opts.dirs!.runsDir)) : undefined;
+  const repo = opts.source === "seed" ? opts.repo : opts.line?.repo;
   const built = buildHistory({
     core,
     queues,
@@ -128,7 +142,7 @@ async function compose(
     ...extra,
     ...(deploy ? { deploy } : {}),
     number,
-    ...(opts.line?.repo !== undefined ? { repo: opts.line.repo } : {}),
+    ...(repo !== undefined ? { repo } : {}),
     account: opts.line?.account ?? null,
     table: opts.line!.table,
   });

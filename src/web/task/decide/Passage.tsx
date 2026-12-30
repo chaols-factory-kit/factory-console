@@ -8,13 +8,14 @@ import type { HistoryState } from "../history/useTaskHistory.ts";
 import css from "./decide.module.css";
 import type { RedLine } from "./redLine.ts";
 
-// 經過：完整歷史的一段，從廠主上一次回答之後（沒有就從頭）到停下為止，由舊到新。
-// entries 是新到舊。最多取最新的 PASSAGE_MAX 行，更早的在完整歷史裡。
+// 經過：完整歷史的一段，從廠主上一次回答之後（沒有就從頭）到停下為止，由舊到新。不列省略的。
+// 代你決定與自動不算廠主的回答。entries 是新到舊。最多取最新的 PASSAGE_MAX 行，更早的在完整歷史裡。
 export const PASSAGE_MAX = 12;
 
 export function passageEntries(entries: readonly HistoryEntry[]): HistoryEntry[] {
-  const answered = entries.findIndex((e) => e.source === "decision");
-  const since = answered < 0 ? entries : entries.slice(0, answered);
+  const listed = entries.filter((e) => !e.extra);
+  const answered = listed.findIndex((e) => e.answered);
+  const since = answered < 0 ? listed : listed.slice(0, answered);
   return since.slice(0, PASSAGE_MAX).reverse();
 }
 

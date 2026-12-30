@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 // @ts-expect-error 腳本是 .mjs，沒有型別宣告
 import { realDeps, runOnce } from "../../scripts/auto-update/run.mjs";
 import { HISTORY_SOURCES, type HistoryResponse } from "../shared/history.ts";
@@ -93,7 +93,8 @@ describe("GET /api/tasks/:number/history", () => {
     const res = await get(make(createSeedSource(seedDir)), "/api/tasks/2381/history");
     const body = (await res.json()) as HistoryResponse;
     expect(body.failed).toEqual([]);
-    for (const s of HISTORY_SOURCES.filter((x) => x !== "ship")) expect(body.entries.some((e) => e.source === s), s).toBe(true);
+    // 「規格」併進決定列，靠 also 篩得到。
+    for (const s of HISTORY_SOURCES.filter((x) => x !== "ship")) expect(body.entries.some((e) => e.source === s || e.also?.includes(s)), s).toBe(true);
     expect(body.entries.every((e) => e.parts.length > 0)).toBe(true);
     const times = body.entries.map((e) => Date.parse(e.at));
     expect(times).toEqual([...times].sort((a, b) => b - a));
@@ -103,6 +104,93 @@ describe("GET /api/tasks/:number/history", () => {
     expect(body.entries.some((e) => e.source === "run" && e.text.includes("失敗"))).toBe(true);
     // 停手留言只進 dispatch，不在 status 重複。
     expect(body.entries.filter((e) => e.text.includes("autopilot 沒有合併"))).toEqual([]);
+  });
+});
+
+describe("GET /api/tasks/:number/history 的預覽", () => {
+  const read = async (app: ReturnType<typeof make>, path: string) => (await (await get(app, path)).json()) as HistoryResponse;
+  const hrefs = (body: HistoryResponse) => body.entries.flatMap((e) => e.parts).flatMap((p) => (p.ref.kind === "github" ? [p.ref.href] : []));
+
+  it("seed 模式用設定檔的 repo 名稱組任務、留言、PR 的連結", async () => {
+    const all = hrefs(await read(make(createSeedSource(seedDir)), "/api/tasks/9983/history"));
+    expect(all).toContain("https://github.com/a/b/issues/9983");
+    expect(all).toContain("https://github.com/a/b/issues/9983#issuecomment-99830001");
+    expect(all).toContain("https://github.com/a/b/pull/9898");
+  });
+
+  it("#9983：併起來的決定、進到某某站、合併只有一列、白話句子、省略的與失敗的 CI", async () => {
+    const body = await read(make(createSeedSource(seedDir)), "/api/tasks/9983/history");
+    expect(body.failed).toEqual([]);
+    const texts = body.entries.map((e) => e.text);
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "規格：代你核准需求",
+        "審查：代你決定，看過程式檢查結果，可以往下走",
+        "進到規格站",
+        "排進實作站",
+        "排進合併佇列",
+        "合併進預設分支",
+        "檢查通過",
+        "檢查失敗",
+        "略過 1 次、取消 1 次",
+        "實作站第 2 輪，成功",
+        "任務關掉",
+      ]),
+    );
+    expect(texts.filter((t) => t === "合併進預設分支")).toHaveLength(1);
+    // 因合併完成而移出的那一筆不另列；別的原因照列。
+    expect(texts.filter((t) => t.includes("合併佇列"))).toEqual(["排進合併佇列", "移出合併佇列：FAILED_CHECKS", "排進合併佇列"]);
+    expect(texts.filter((t) => /fac-station|##|^撕掉/.test(t))).toEqual([]);
+    expect(body.entries.filter((e) => e.extra).map((e) => e.text).sort()).toEqual(["派工：`fac-implement` 的工人做完了，過程中被擋了 3 次。", "略過 1 次、取消 1 次"].sort());
+  });
+
+  it("#9984 一件都沒有", async () => {
+    expect(await read(make(createSeedSource(seedDir)), "/api/tasks/9984/history")).toEqual({ entries: [], failed: [] });
+  });
+
+  it("?seed-fail=queue 回部分讀不到，其他照列", async () => {
+    const body = await read(make(createSeedSource(seedDir)), "/api/tasks/9983/history?seed-fail=queue");
+    expect(body.failed).toEqual([{ source: "pr", reason: "預覽模擬的佇列讀取失敗" }]);
+    expect(body.entries.map((e) => e.text)).toContain("合併進預設分支");
+    expect(body.entries.map((e) => e.text)).not.toContain("排進合併佇列");
+  });
+
+  it("?seed-fail=history 回 500", async () => {
+    expect((await get(make(createSeedSource(seedDir)), "/api/tasks/9983/history?seed-fail=queue,history")).status).toBe(500);
+  });
+
+  it("?seed-history-slow= 晚回，最多 10000 毫秒；不是數字就不等", async () => {
+    vi.useFakeTimers();
+    try {
+      const app = make(createSeedSource(seedDir));
+      let status = 0;
+      const done = Promise.resolve(get(app, "/api/tasks/9984/history?seed-history-slow=999999")).then((r) => (status = r.status));
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(status).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await done;
+      expect(status).toBe(200);
+      expect((await get(app, "/api/tasks/9984/history?seed-history-slow=abc")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("github 模式帶這些參數沒有作用，也不用設定的 repo 名稱組連結", async () => {
+    const app = createApp({
+      port: PORT,
+      repo: "a/b",
+      source: "github",
+      reader: createSeedSource(seedDir),
+      line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+      hasCredential: () => true,
+      webRoot: "/nonexistent",
+    });
+    const res = await get(app, "/api/tasks/9983/history?seed-fail=queue,history&seed-history-slow=10000");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as HistoryResponse;
+    expect(body.failed).toEqual([]);
+    expect(hrefs(body).filter((h) => h.includes("/a/b/"))).toEqual([]);
   });
 });
 

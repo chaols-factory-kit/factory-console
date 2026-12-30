@@ -1,0 +1,6 @@
+{
+  "name": "完整歷史：沒有紀錄、讀取中、讀不到",
+  "tasks": [9983, 9984],
+  "how": "seed 模式。沒有紀錄：/?seed-tasks=9983,9984#/task/9984/history 寫「還沒有紀錄」。讀取中：/?seed-tasks=9983,9984&seed-history-slow=10000#/task/9983/history，十秒內寫「讀取中」。整個讀不到：/?seed-tasks=9983,9984&seed-fail=history#/task/9983/history 寫「讀不到」與「重試」。部分讀不到：/?seed-tasks=9983,9984&seed-fail=queue#/task/9983/history 寫「PR讀不到」，其他照列。手機（寬 390）：/?seed-tasks=9983,9984#/m/task/9984/history、/?seed-tasks=9983,9984&seed-history-slow=10000#/m/task/9983/history、/?seed-tasks=9983,9984&seed-fail=history#/m/task/9983/history、/?seed-tasks=9983,9984&seed-fail=queue#/m/task/9983/history",
+  "from": "specs/right-column-2/"
+}

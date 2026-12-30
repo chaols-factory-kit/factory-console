@@ -144,6 +144,13 @@ describe("完整歷史入口", () => {
     expect(link(host).textContent).not.toContain("任務開了");
   });
 
+  it("最近一筆不取省略的", async () => {
+    const skipped = { ...RESPONSE.entries[0]!, text: "略過 1 次", extra: true as const };
+    const host = await entry(loaded({ entries: [skipped, RESPONSE.entries[1]!], failed: [] }));
+    expect(link(host).textContent).toContain("任務開了");
+    expect(link(host).textContent).not.toContain("略過");
+  });
+
   it("0 筆寫「0 件事」與「還沒有紀錄」", async () => {
     const host = await entry(loaded({ entries: [], failed: [] }));
     expect(host.querySelector("[data-history-count]")?.textContent).toBe("0 件事");

@@ -1,15 +1,19 @@
 import { decisionText } from "../../shared/decision-text.ts";
 import type { HistoryEntry, HistoryFailure, HistoryResponse, HistorySource } from "../../shared/history.ts";
-import type { LabelEvent, PullRound, Task } from "../../shared/model.ts";
+import type { Decision, LabelEvent, PullRound, Task } from "../../shared/model.ts";
 import type { QueueTrail } from "../../shared/queue.ts";
 import type { RunsResult } from "../../shared/run-log.ts";
+import { contentFirstLine, type RawComment } from "../line/comments.ts";
+import { groupDecisions } from "../line/decider.ts";
+import { decisionComments, stateChain } from "../line/derive.ts";
 import { HEADLINE } from "../line/stopped.ts";
 import type { DispatchTable } from "../line/table.ts";
 import type { PullCommit, PullInfo, TimelineEvent } from "../source/types.ts";
 import type { CiRunWithJobs } from "./cache.ts";
 import { ciRows } from "./ci.ts";
+import { plainComment } from "./comment.ts";
 import { githubRef, type RawRecord } from "./raw.ts";
-import { shipRows, specRows, type DeployStatus } from "./specs.ts";
+import { shipRows, type DeployStatus } from "./specs.ts";
 
 // 一個來源讀成功或讀不到。讀不到只影響用它的那幾個來源。
 export type Part<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -34,14 +38,37 @@ export interface HistoryInput {
   table: DispatchTable;
 }
 
-const COMMENT_MAX = 80;
+const LINE_MAX = 80;
 const CORE_SOURCES: HistorySource[] = ["status", "pr", "decision", "spec"];
 const RESULT_TEXT = { success: "成功", failure: "失敗", other: "其他" } as const;
+const GATE_NAME = { requirements: "需求", design: "設計", tasks: "拆單" } as const;
+// 這幾個狀態標籤有自己的句子；其他屬於某一站的寫「進到<站>站」。
+const LABEL_SENTENCE: Record<string, string> = {
+  "fac-ready": "排進實作站",
+  "fac-evidence": "證據產出了，等看證據",
+  "fac-needs-info": "停在待補充",
+  "fac-needs-decision": "停在待裁決",
+  "fac-review-flagged": "停在審查關卡",
+  "fac-wont-do": "判斷不做",
+};
+// 撕狀態標籤與貼狀態標籤相差這麼久以內算換一站，只列貼的那一列。
+const SWITCH_WINDOW_MS = 10_000;
+// 派工寫的被擋次數（.factory/dispatch.py）。平常不列。
+const BLOCKED = /^派工：.*工人做完了，過程中被擋了 \d+ 次/;
+
+function flat(s: string): string {
+  return s.replace(/\s+/g, " ").trim();
+}
 
 function oneLine(s: string, max: number): string {
-  const flat = s.replace(/\s+/g, " ").trim();
-  const chars = [...flat];
-  return chars.length > max ? `${chars.slice(0, max).join("")}…` : flat;
+  const line = flat(s);
+  const chars = [...line];
+  return chars.length > max ? `${chars.slice(0, max).join("")}…` : line;
+}
+
+// 留言那一行的句子：轉成一般文字之後第一個有字的行。
+function leadOf(plain: string): string {
+  return oneLine(plain.split("\n").find((l) => l.trim() !== "") ?? "", LINE_MAX) || "留言";
 }
 
 function secondOf(at: string): string {
@@ -67,9 +94,24 @@ function linksOf(repo: string | null | undefined, number: number): Links {
 // 換標籤與派工留言同一秒、同一起因併成一行：它們的 cause 都是這一秒的 status。
 const statusCause = (at: string): string => `status:${secondOf(at)}`;
 
-function statusRows(task: Task, timeline: TimelineEvent[], account: string | null, table: DispatchTable, links: Links): RawRecord[] {
+const commentKey = (at: string, body: string): string => `${at}\n${body}`;
+
+function labelSentence(e: LabelEvent, table: DispatchTable): string {
+  if (e.action === "unlabeled") return `撕掉 ${e.label}`;
+  const fixed = LABEL_SENTENCE[e.label];
+  if (fixed !== undefined) return fixed;
+  const node = table.nodeOf(e.label);
+  return node.kind === "station" ? `進到${node.station}站` : `貼上 ${e.label}`;
+}
+
+// decided：併進決定列的那幾則任務留言，不另成留言列。
+function statusRows(task: Task, timeline: TimelineEvent[], account: string | null, table: DispatchTable, links: Links, decided: Set<string>): RawRecord[] {
   const rows: RawRecord[] = [];
   const isStatus = (label: string): boolean => table.statusLabels.has(label) || label === "fac-evidence";
+  const isAdd = (e: LabelEvent): boolean => e.action === "labeled" && isStatus(e.label);
+  const addedAt = task.label_events.filter(isAdd).map((e) => Date.parse(e.at));
+  const switched = (e: LabelEvent): boolean =>
+    e.action === "unlabeled" && isStatus(e.label) && addedAt.some((t) => Math.abs(t - Date.parse(e.at)) <= SWITCH_WINDOW_MS);
   const bySecond = new Map<string, LabelEvent[]>();
   for (const e of task.label_events) {
     const k = secondOf(e.at);
@@ -77,32 +119,35 @@ function statusRows(task: Task, timeline: TimelineEvent[], account: string | nul
   }
   const ref = githubRef(links.issue);
   for (const group of bySecond.values()) {
-    const added = group.filter((e) => e.action === "labeled" && isStatus(e.label));
-    const removed = group.filter((e) => e.action === "unlabeled" && isStatus(e.label));
-    const merged = added.length > 0 && removed.length > 0;
-    for (const e of group) {
-      if (merged && isStatus(e.label)) {
-        if (e !== added.at(-1)) continue;
-        const node = table.nodeOf(e.label);
-        const name = node.kind === "station" ? node.station : e.label;
-        rows.push({ at: e.at, source: "status", text: `換到 ${name}`, ref, cause: statusCause(e.at) });
-        continue;
-      }
-      rows.push({ at: e.at, source: "status", text: `${e.action === "labeled" ? "貼上" : "撕掉"} ${e.label}`, ref, cause: statusCause(e.at) });
-    }
+    // 貼上的排最前面，那一行的句子才是「進到某某站」。同一秒貼兩個，寫後貼的那一個。
+    const ordered = [...group.filter(isAdd).reverse(), ...group.filter((e) => !isAdd(e) && !switched(e))];
+    for (const e of ordered) rows.push({ at: e.at, source: "status", text: labelSentence(e, table), ref, cause: statusCause(e.at) });
   }
   timeline.forEach((e, i) => {
     if (e.type === "commented") {
-      if (account !== null && e.actor === account && (e.body.split("\n", 1)[0] ?? "").trimEnd() === HEADLINE) return;
+      if (decided.has(commentKey(e.at, e.body))) return;
+      const first = contentFirstLine(e.body).trimEnd();
+      const mine = account !== null && e.actor === account;
+      // 現在這一次停手的留言由 dispatchRows 那一列代表。
+      if (mine && first === HEADLINE && e.at === task.dispatch_stopped?.at) return;
       // 派工（設定帳號）貼的留言與同一秒的換標籤併；別人的留言各自一行。
-      const cause = account !== null && e.actor === account ? statusCause(e.at) : `comment:${e.at}:${i}`;
-      rows.push({ at: e.at, source: "status", text: `留言：${oneLine(e.body, COMMENT_MAX)}`, ref: githubRef(links.comment(e.id)), cause });
+      const cause = mine ? statusCause(e.at) : `comment:${e.at}:${i}`;
+      const body = plainComment(e.body);
+      rows.push({
+        at: e.at,
+        source: "status",
+        text: leadOf(body),
+        ref: githubRef(links.comment(e.id)),
+        cause,
+        body,
+        ...(mine && BLOCKED.test(first) ? { extra: true as const } : {}),
+      });
     } else if (e.type === "cross-referenced") {
-      rows.push({ at: e.at, source: "status", text: `連到 PR #${e.pull_number}`, ref, cause: `xref:${e.at}:${i}` });
+      rows.push({ at: e.at, source: "pr", text: `連到 PR #${e.pull_number}`, ref: githubRef(links.pull(e.pull_number)), cause: `xref:${e.at}:${i}` });
     } else if (e.type === "closed") {
-      rows.push({ at: e.at, source: "status", text: "關掉這一筆任務", ref, cause: `closed:${e.at}:${i}` });
+      rows.push({ at: e.at, source: "status", text: "任務關掉", ref, cause: `closed:${e.at}:${i}` });
     } else if (e.type === "reopened") {
-      rows.push({ at: e.at, source: "status", text: "重開這一筆任務", ref, cause: `reopened:${e.at}:${i}` });
+      rows.push({ at: e.at, source: "status", text: "任務重開", ref, cause: `reopened:${e.at}:${i}` });
     }
   });
   return rows;
@@ -127,17 +172,23 @@ function pullRows(
   for (const p of task.pulls) {
     for (const r of roundsOf(p)) {
       const sha = (r.commit ?? "").slice(0, 7);
-      if (r.risk_note) one(r.risk_note.at, `PR #${p.number} 程式檢查結果${sha ? `（${sha}）` : ""}`, links.pull(p.number));
-      if (r.evidence) one(r.evidence.at, `PR #${p.number} 證據${sha ? `（${sha}）` : ""}`, links.pull(p.number));
+      const tail = sha ? `（${sha}）` : "";
+      if (r.risk_note) one(r.risk_note.at, `程式檢查結果寫好了${tail}`, links.pull(p.number));
+      if (r.evidence) one(r.evidence.at, `證據貼上了${tail}`, links.pull(p.number));
     }
   }
+  const merged = new Set<number>();
   for (const p of pulls) {
-    if (p.state === "merged" && p.merged_at) one(p.merged_at, `PR #${p.number} 合併`, links.pull(p.number));
+    if (p.state !== "merged" || !p.merged_at) continue;
+    merged.add(p.number);
+    one(p.merged_at, "合併進預設分支", links.pull(p.number));
   }
   for (const q of queues) {
     if (q.trail.status !== "ok") continue;
     for (const e of q.trail.events) {
-      const text = e.kind === "enqueued" ? `PR #${q.pull} 排進合併佇列` : `PR #${q.pull} 被移出合併佇列${e.reason ? `：${oneLine(e.reason, COMMENT_MAX)}` : ""}`;
+      // 因為合併完成而移出的，合併那一列已經說了。
+      if (e.kind === "removed" && e.reason?.toLowerCase() === "merged" && merged.has(q.pull)) continue;
+      const text = e.kind === "enqueued" ? "排進合併佇列" : `移出合併佇列${e.reason ? `：${oneLine(e.reason, LINE_MAX)}` : ""}`;
       one(e.at, text, e.ci_url ?? links.pull(q.pull));
     }
   }
@@ -147,7 +198,7 @@ function pullRows(
       rows.push({
         at: c.at,
         source: "pr",
-        text: `PR #${pull} commit ${c.sha.slice(0, 7)}：${oneLine(c.message.split("\n", 1)[0] ?? "", COMMENT_MAX)}`,
+        text: `推上 ${c.sha.slice(0, 7)}：${oneLine(c.message.split("\n", 1)[0] ?? "", LINE_MAX)}`,
         ref: githubRef(c.url || null),
         cause: `push:${pull}:${secondOf(c.at)}`,
       });
@@ -156,26 +207,60 @@ function pullRows(
   return rows;
 }
 
+// 一個決定一行：併進來的每一則留言各是一筆，第一筆帶那一行的句子。
+function decisionRows(groups: { decision: Decision; comments: RawComment[] }[], pulls: PullInfo[], links: Links): RawRecord[] {
+  // PR 的留言沒有 id，出處指到那個 PR。
+  const hrefOf = (c: RawComment): string | null => {
+    if (c.source === "issue") return links.comment(c.id);
+    const pull = pulls.find((p) => p.comments.some((x) => x.at === c.at && x.body === c.body));
+    return pull ? links.pull(pull.number) : links.issue;
+  };
+  return groups.flatMap(({ decision: d, comments }, i) => {
+    const gate = d.gate ? GATE_NAME[d.gate] : "";
+    const tail = d.headline ? `，${d.result}` : "";
+    return comments.map((c, j): RawRecord => {
+      const body = plainComment(c.body);
+      return {
+        at: c.at,
+        entryAt: d.at,
+        source: "decision",
+        text: j === 0 ? `${decisionText(d)}${gate}${tail}` : leadOf(body),
+        ref: githubRef(hrefOf(c)),
+        cause: `decision:${i}`,
+        body,
+        // 「規格」篩得到併進決定的那幾列。
+        ...(d.station === "spec" ? { also: ["spec" as const] } : {}),
+        ...(d.who === "owner" ? { answered: true as const } : {}),
+      };
+    });
+  });
+}
+
 // 派工推算出來的（等待、停手）不單獨成一行：併進它根據的那一筆。
 // 等待根據現在狀態標籤最後一次貼上；停手根據那一秒的停手留言。
-function dispatchRows(task: Task, links: Links): RawRecord[] {
+function dispatchRows(task: Task, timeline: TimelineEvent[], account: string | null, links: Links): RawRecord[] {
   const rows: RawRecord[] = [];
   const ref = githubRef(links.issue);
   if (task.waiting_note && task.status_labels.length === 1) {
     const current = task.status_labels[0];
     const last = task.label_events.filter((e) => e.action === "labeled" && e.label === current).at(-1);
     if (last) {
-      rows.push({ at: last.at, source: "status", text: `等待：${oneLine(task.waiting_note.reason, COMMENT_MAX)}`, ref, cause: statusCause(last.at) });
+      rows.push({ at: last.at, source: "status", text: `等待：${oneLine(task.waiting_note.reason, LINE_MAX)}`, ref, cause: statusCause(last.at) });
     }
   }
   if (task.dispatch_stopped) {
-    const reason = task.dispatch_stopped.reason;
+    const { at, reason } = task.dispatch_stopped;
+    const stop = timeline.find(
+      (e): e is Extract<TimelineEvent, { type: "commented" }> =>
+        e.type === "commented" && e.at === at && e.actor === account && contentFirstLine(e.body).trimEnd() === HEADLINE,
+    );
     rows.push({
-      at: task.dispatch_stopped.at,
+      at,
       source: "status",
       text: `派工停手：${reason ?? "autopilot 沒有合併這一筆"}`,
-      ref,
-      cause: statusCause(task.dispatch_stopped.at),
+      ref: stop ? githubRef(links.comment(stop.id)) : ref,
+      cause: statusCause(at),
+      ...(stop ? { body: plainComment(stop.body) } : {}),
     });
   }
   return rows;
@@ -191,11 +276,14 @@ function runRows(runs: RunsResult): { rows: RawRecord[]; failure: string | null 
       continue;
     }
     const result = r.result === null ? "沒有結果" : RESULT_TEXT[r.result];
-    rows.push({ at: r.started_at, source: "run", text: `${r.station}站第 ${r.n} 輪開始，結果：${result}`, ref: { kind: "none" }, cause: `run:${r.n}`, run: r.n });
+    rows.push({ at: r.started_at, source: "run", text: `${r.station}站第 ${r.n} 輪，${result}`, ref: { kind: "none" }, cause: `run:${r.n}`, run: r.n });
   }
   const failure = missing.length > 0 ? `第 ${[...missing].sort((a, b) => a - b).join("、")} 輪沒有開始時間` : null;
   return { rows, failure };
 }
+
+// 出處取留言那一個：有留言的排前面，省略的留言排在其他留言後面。
+const partRank = (r: RawRecord): number => (r.body === undefined ? 2 : r.extra ? 1 : 0);
 
 // 同一個來源、同一個起因的併成一行。每一組第一筆決定這一行的時間與第一眼那一句，每一筆都留在 parts。
 function merge(records: RawRecord[]): HistoryEntry[] {
@@ -208,12 +296,20 @@ function merge(records: RawRecord[]): HistoryEntry[] {
   return [...groups.values()].map((group) => {
     const first = group[0] as RawRecord;
     const run = group.find((g) => g.run !== undefined)?.run;
+    const also = [...new Set(group.flatMap((g) => g.also ?? []))];
     return {
-      at: first.at,
+      at: first.entryAt ?? first.at,
       source: first.source,
       text: first.text,
-      parts: group.map((g) => ({ at: g.at, text: g.text, ref: g.ref })),
+      parts: [...group]
+        .sort((a, b) => partRank(a) - partRank(b))
+        // 全文跟那一行的句子一樣就沒有更多可以看的。
+        .map((g) => ({ at: g.at, text: g.text, ref: g.ref, ...(g.body !== undefined && flat(g.body) !== first.text ? { body: g.body } : {}) })),
       ...(run !== undefined ? { run } : {}),
+      // 一行裡有一筆不是省略的，整行就不是。
+      ...(group.every((g) => g.extra) ? { extra: true as const } : {}),
+      ...(also.length > 0 ? { also } : {}),
+      ...(group.some((g) => g.answered) ? { answered: true as const } : {}),
     };
   });
 }
@@ -228,7 +324,9 @@ export function buildHistory(input: HistoryInput): HistoryResponse {
   if (input.core.ok) {
     const { task, timeline, pulls } = input.core.value;
     const links = linksOf(input.repo, task.number);
-    records.push(...statusRows(task, timeline, input.account, input.table, links));
+    const groups = groupDecisions(decisionComments(timeline, pulls), stateChain(timeline, input.table), input.table);
+    const decided = new Set(groups.flatMap((g) => g.comments.filter((c) => c.source === "issue").map((c) => commentKey(c.at, c.body))));
+    records.push(...statusRows(task, timeline, input.account, input.table, links, decided));
     const queues = input.queues.ok ? input.queues.value : [];
     const commits = input.commits?.ok ? input.commits.value : [];
     records.push(...pullRows(task, pulls, queues, commits, links));
@@ -238,13 +336,8 @@ export function buildHistory(input: HistoryInput): HistoryResponse {
       if (bad && bad.trail.status === "unreadable") fail("pr", bad.trail.reason);
     }
     if (input.commits && !input.commits.ok) fail("pr", input.commits.reason);
-    const decisions = task.decisions ?? [];
-    decisions.forEach((d, i) => {
-      if (d.station === "spec") return;
-      records.push({ at: d.at, source: "decision", text: decisionText(d), ref: githubRef(links.issue), cause: `decision:${d.at}:${i}` });
-    });
-    records.push(...specRows(decisions, links.issue));
-    records.push(...dispatchRows(task, links));
+    records.push(...decisionRows(groups, pulls, links));
+    records.push(...dispatchRows(task, timeline, input.account, links));
   } else {
     for (const source of CORE_SOURCES) fail(source, input.core.reason);
   }

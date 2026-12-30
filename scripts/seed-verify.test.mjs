@@ -168,8 +168,8 @@ describe("seed-verify", () => {
   it("通知四類缺一類就失敗（拿掉三十天內關掉的獨立任務，「做完了」就沒了）", () =>
     withSeed(async (dir) => {
       edit(dir, ISSUES,(d) => {
-        // #9980–#9982（right-column-2）也是三十天內關掉的獨立任務，一起拿掉。
-        d.issues = d.issues.filter((i) => ![522, 9980, 9981, 9982].includes(i.number));
+        // #9980–#9984（right-column-2）也是三十天內關掉的獨立任務，一起拿掉。
+        d.issues = d.issues.filter((i) => ![522, 9980, 9981, 9982, 9983, 9984].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -196,7 +196,8 @@ describe("seed-verify", () => {
         // #9115 是分辨站問過待裁決之後回到分辨（待裁決到分辨也是表外的路），一起拿掉。
         // #9782 是 article-image-source 補的：實作之後直接停在待裁決，一起拿掉。
         // #9887 是 station-drawer-card 補的子任務：實作之後直接停在待裁決，一起拿掉。
-        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207, 9782, 9887].includes(i.number));
+        // #9983 是 right-column-2 補的歷史資料：規格之後停在待裁決，一起拿掉。
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207, 9782, 9887, 9983].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -300,6 +301,8 @@ describe("seed-verify", () => {
   const ULOG_T = Array.from({ length: 12 }, (_, k) => 9040 + k);
   // #9980–#9982 是 right-column-2 補的決定資料：已關、不掛父任務、三十天內關掉。
   const DECIDE = [9980, 9981, 9982];
+  // #9983、#9984 是 right-column-2 補的歷史資料：同上。
+  const HISTORY = [9983, 9984];
   const historyCases = [
     ["主單帶三張以上子單（其中一張標題很長）", [187, 188, 189, 190, 191]],
     // #9002–#9017、#9100 是更新日誌的預覽資料：不掛父任務，所以各自是沒有子單的主單。
@@ -308,10 +311,10 @@ describe("seed-verify", () => {
     // #9040–#9051 是 update-log-order 補的：#9042 與它的子任務 #9043，其餘各自是沒有子單的主單。
     // #9113 是 task-design-preview 補的：已關、不掛父任務，內文附設計稿。
     // #9116、#9117 是 design-preview-open 補的：同 #9113。
-    ["沒有子單的主單", [...DECIDE, 113, 192, 193, 194, 195, 196, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["沒有子單的主單", [...DECIDE, ...HISTORY, 113, 192, 193, 194, 195, 196, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     ["三張主單依序衍生", [195]],
     ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [...DECIDE, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["只有一筆的脈絡", [...DECIDE, ...HISTORY, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
@@ -352,7 +355,8 @@ describe("seed-verify", () => {
   it("缺中間空一週就失敗並指出", () =>
     withSeed(async (dir) => {
       edit(dir, ISSUES,(d) => {
-        d.issues = d.issues.filter((i) => i.number !== 9030);
+        // #9983（right-column-2）關在更後面的一週，留著的話又空出一週，一起拿掉。
+        d.issues = d.issues.filter((i) => ![9030, 9983].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -371,7 +375,7 @@ describe("seed-verify", () => {
     ["重大", "「重大」", relabel([9043], () => ["fac-kind-feature", "fac-sev-normal"])],
     ["重要", "「重要」", relabel([9041], () => ["fac-kind-feature", "fac-sev-normal"])],
     ["等級由子任務帶來", "等級由子任務帶來的一則", relabel([9042], () => ["fac-kind-feature", "fac-sev-major"])],
-    ["沒有規格的功能", "沒有規格的功能", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9050]), (l) => l.map((x) => (x === "fac-kind-feature" ? "fac-kind-bug" : x)))],
+    ["沒有規格的功能", "沒有規格的功能", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9050, 9983]), (l) => l.map((x) => (x === "fac-kind-feature" ? "fac-kind-bug" : x)))],
     ["沒有規格的修錯", "沒有規格的修錯", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9051]), (l) => l.map((x) => (x === "fac-kind-bug" ? "fac-kind-feature" : x)))],
   ];
   for (const [name, message, mutate] of orderCases) {
@@ -394,7 +398,7 @@ describe("seed-verify", () => {
           // 沒有 update.json 的規格（漏寫）略過。
         }
       }
-      edit(dir, ISSUES,(d) => ({ ...d, issues: d.issues.filter((i) => ![9050, 9051, 9013, 9014, 9022].includes(i.number)) }));
+      edit(dir, ISSUES,(d) => ({ ...d, issues: d.issues.filter((i) => ![9050, 9051, 9013, 9014, 9022, 9983].includes(i.number)) }));
       const r = await run(dir);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("一天沒有任何一則有 tier");

@@ -95,7 +95,7 @@ export function HistoryPage({
   }
 
   const { entries, failed } = history.response;
-  const shown = filter === "all" ? entries : entries.filter((e) => e.source === filter);
+  const shown = filter === "all" ? entries : entries.filter((e) => e.source === filter || e.also?.includes(filter));
   // 最早、最新。
   const times = entries.length === 0 ? null : ([formatTime((entries.at(-1) as HistoryEntry).at), formatTime((entries[0] as HistoryEntry).at)] as const);
   const range = times === null ? "" : `${times[0]} 到 ${times[1]}`;

@@ -1,0 +1,38 @@
+{
+  "number": 9983,
+  "title": "範例：完整歷史的併列、省略與各種紀錄",
+  "body": "合成資料。right-column-2：同一次核准併成一列、換站只有一列、因合併完成而移出佇列的不另列、CI 略過與取消和派工的被擋次數平常不列、CI 失敗照列。",
+  "state": "closed",
+  "closed_at": "2026-11-14T11:55:00Z",
+  "labels": [
+    "fac-kind-feature",
+    "fac-sev-notice"
+  ],
+  "created_at": "2026-11-13T08:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-11-13T08:00:00Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830001, "body": "<!-- fac-station: fac-triage -->\n## 分辨結果：複雜，要先寫規格\n\n**等級**：留意\n\n```sh\n## 這一行在程式碼區塊裡，照原字畫\nnpm test\n```\n\n| 項目 | 值 |\n|---|---|\n| 只當字畫 | <script>alert(1)</script> |", "at": "2026-11-13T08:05:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-11-13T08:10:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-needs-spec", "at": "2026-11-13T08:10:03Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830002, "body": "## 決定：核准需求\n\n**照原稿做。**\n\n這是依授權選的，不是廠主對這一筆說的話。授權是：\n\n> 繼續定期跑\n>\n> —— 廠主，對話", "at": "2026-11-13T08:30:00Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830003, "body": "<!-- fac-station: approve-spec -->\n**代設核准：`requirements`**\n\n廠主原話：\n\n> 繼續定期跑\n>\n> —— 廠主，對話\n\n| | |\n|---|---|\n| 出處 | 依授權代為決定 |\n| 核准的版本 | 範例 |", "at": "2026-11-13T08:30:06Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830004, "body": "<!-- fac-station: approve-spec -->\n**代設核准：`design`**\n\n廠主原話：\n\n> 照你建議\n>\n> —— 廠主，對話\n\n| | |\n|---|---|\n| 出處 | 對話 |\n| 核准的版本 | 範例 |", "at": "2026-11-13T09:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-needs-spec", "at": "2026-11-13T09:10:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-needs-decision", "at": "2026-11-13T09:10:00Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830005, "body": "## 回答：問題 1 選 A\n\n照建議走。", "at": "2026-11-13T09:20:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-needs-decision", "at": "2026-11-13T09:30:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-11-13T09:30:00Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830006, "body": "<!-- fac-station: dispatch -->\n派工：`fac-implement` 的工人做完了，過程中被擋了 3 次。\n\n- `ls -la`", "at": "2026-11-13T09:45:00Z", "actor": "seed-owner" },
+    { "type": "cross-referenced", "pull_number": 9898, "at": "2026-11-13T10:00:00Z" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-11-13T10:00:05Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-11-13T10:00:05Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830007, "body": "<!-- fac-station: dispatch -->\n派工：`fac-implement` 的工人做完了，過程中被擋了 1 次。\n\n- `cat README.md`", "at": "2026-11-13T10:00:05Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-review-flagged", "at": "2026-11-13T10:20:05Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-11-13T10:20:05Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830008, "body": "## 決定：看過程式檢查結果，可以往下走\n\n**兩點都接受。**畫面照原稿，資料只讀不寫。\n\n這是依授權選的，不是廠主對這一筆說的話。授權是：\n\n> 繼續定期跑\n>\n> —— 廠主，對話", "at": "2026-11-13T10:30:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-11-14T11:00:05Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-review-flagged", "at": "2026-11-14T11:00:05Z", "actor": "seed-owner" },
+    { "type": "commented", "id": 99830009, "body": "## 決定：合併\n\n**先合併這一層資料：可以。**檢查通過，兩次比對一致。\n\n這是依授權選的，不是廠主對這一筆說的話。授權是：\n\n> 繼續定期跑\n>\n> —— 廠主，對話", "at": "2026-11-14T11:20:00Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-11-14T11:55:00Z", "actor": "seed-owner" }
+  ]
+}

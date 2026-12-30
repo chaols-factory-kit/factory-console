@@ -64,7 +64,7 @@ describe("程式檢查結果的初始資料", () => {
 
   it("#9970：歷史列出兩則", async () => {
     const history = await json<HistoryResponse>(`/api/tasks/9970/history?${LIST}`);
-    expect(history.entries.filter((e) => e.source === "pr" && e.text.startsWith("PR #9895 程式檢查結果"))).toHaveLength(2);
+    expect(history.entries.filter((e) => e.source === "pr" && e.text.startsWith("程式檢查結果寫好了"))).toHaveLength(2);
   });
 
   it("#9971：沒有東西要看", async () => {

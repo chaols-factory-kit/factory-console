@@ -1,4 +1,8 @@
 {
+  "9983": [
+    { "file": "20261113-080100-fac-triage-9983", "station": "分辨", "started_at": "2026-11-13T08:01:00.000Z", "result": "success", "log": "none" },
+    { "file": "20261113-093100-fac-implement-9983", "station": "實作", "started_at": "2026-11-13T09:31:00.000Z", "result": "success", "log": "none" }
+  ],
   "9600": [
     { "file": "20261210-122500-fac-ship-9600", "station": "上線", "started_at": "2026-12-10T12:25:00.000Z", "result": "success", "log": "none" }
   ],
