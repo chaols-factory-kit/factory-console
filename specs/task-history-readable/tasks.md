@@ -1,0 +1,61 @@
+# 實作任務 — task-history-readable
+
+先做收合時的句子，再做展開的留言。兩筆改同一個合成歷史的檔案與同一筆初始資料，不並行。
+
+- [ ] 1. 收合時的句子
+  - _Depends: none_
+- [ ] 1.1 中文名稱與代號替換
+  - 新增 `src/server/history/names.ts`：`labelName`、`replaceCodes`，照 design 第 6 節的兩張表
+  - 新增 `src/server/history/names.test.ts`
+  - 可觀察完成狀態：測試逐列比對中文名稱表；「換回 `fac-triage`」得到「換回 待分辨」或「換回待分辨」，「`fac-triage` 的工人」得到「分辨站的工人」；`.claude/skills/fac-spec/SKILL.md` 這種路徑原樣不動
+  - _Requirements: 2.2, 2.3_
+  - _Boundary: 收合時的句子_
+- [ ] 1.2 留言變一句
+  - 新增 `src/server/history/sentence.ts`：`leadLine`、`commentSentence`，照 design 第 6 節的記號表與七條判法
+  - 新增 `src/server/history/sentence.test.ts`
+  - 可觀察完成狀態：測試裡四種派工固定句子與路線說明各轉成對照表的句子；廠主與工人寫的第一行除了排版記號之外一字不差，裡面的 `fac-` 代號原樣保留；回傳值沒有 `##`、`**`、反引號
+  - _Requirements: 2.1, 2.8, 2.9, 2.10, 2.11, 2.12, 2.16_
+  - _Boundary: 收合時的句子_
+- [ ] 1.3 合成歷史用新句子，收尾兩句平常不列
+  - 改 `src/server/history/build.ts`：照 design 第 6 節的兩張表。兩句收尾各自一列
+  - 跟著改 `src/server/history/build.test.ts`、`src/web/task/history/HistoryPage.test.tsx`
+  - 可觀察完成狀態：測試裡合併後撕 `fac-evidence` 是「收尾：不用再看證據了」而且 `extra`；合併前撕是「不再是「等看證據」」而且照列；撕 `fac-needs-spec` 後 60 秒內關掉是「收尾：規格做完了」而且 `extra`，超過就是「不再是「待寫規格」」；收尾跟同一秒的別的事分成兩列；「其他」的那一輪寫「沒有回報結果」
+  - _Requirements: 2.4, 2.5, 2.6, 2.7, 2.13, 2.14, 2.15, 3.1, 3.2, 3.3, 4.1_
+  - _Boundary: 收合時的句子_
+- [ ] 1.4 初始資料與情境
+  - 新增 `seed/issues/9986.json`（已關掉）與 `seed/pulls/9899.json`（分支 `task/9986`，已合併），時間線照 design 第 6 節 B1「初始資料」
+  - `seed/run-logs/index.json` 加 #9986 的一輪，結果是 `other`
+  - 在 `.factory/scenarios/` 登記情境：`.factory/scenarios/3398-history-sentences.json`，`name` 是「完整歷史：收合時的句子」，`tasks` 是 `[9986]`，`how` 寫電腦 `/?seed-tasks=9986#/task/9986/history` 與手機 `/?seed-tasks=9986#/m/task/9986/history`
+  - 跟著改 `src/server/routes.history.test.ts`，加 #9986
+  - 可觀察完成狀態：`/api/tasks/9986/history` 的每一句都不含 `fac-`；兩句收尾是 `extra`；看得到「分辨好了：功能，好撤銷 × 大範圍」「兩次畫面比對不一樣，驗證重跑一次」「跟別的改動衝突，退回實作」；情境檢查的測試是綠的
+  - 驗證站證據：用情境「完整歷史：收合時的句子」，#9986 歷史頁收合時的句子，再勾「連省略的也列出來」之後的畫面；電腦與手機（寬 390）各有淺色與深色
+  - 驗證站證據：同一筆任務右欄、任務抽屜、手機任務頁的「最近的歷史」，寫的是跟歷史頁同一句話
+  - _Requirements: 4.1, 5.2, 5.3, 5.4_
+  - _Boundary: 收合時的句子_
+
+- [ ] 2. 展開的留言
+  - _Depends: 1_
+- [ ] 2.1 全文改傳 Markdown 原文
+  - `src/server/history/comment.ts` 只去掉開頭的站名註記，`build.ts` 的全文用它
+  - 改 `src/shared/history.ts` 與 `src/server/history/raw.ts` 裡 `body` 的註解
+  - 跟著改 `src/server/history/comment.test.ts`、`build.test.ts`
+  - 這一項跟 2.2 同一個 PR。只做這一項，畫面會露出 `##`、`**`
+  - 可觀察完成狀態：測試裡 `body` 保留 `##`、`**`、表格，沒有 `fac-station` 那一行
+  - _Requirements: 1.9, 3.1_
+  - _Boundary: 展開的留言_
+- [ ] 2.2 畫面照 Markdown 畫
+  - `src/web/task/history/HistoryRow.tsx`：每一則全文包在 `data-history-body` 的區塊裡，用 `<Text taskLinks>` 畫
+  - `src/web/task/history/history.module.css`：照 design 第 6 節 B2 的樣式表
+  - 跟著改 `HistoryPage.test.tsx` 與其他比對全文文字的畫面測試
+  - 可觀察完成狀態：測試裡展開之後有 `<table>`、廠主名牌、任務連結；沒有 `<script>`；外部圖片沒有 `<img>`；點全文裡的連結那一列仍是展開的；併兩則的列有兩個 `data-history-body`
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.10, 1.11, 1.12, 4.2_
+  - _Boundary: 展開的留言_
+- [ ] 2.3 初始資料與情境
+  - `seed/issues/9986.json` 補一則「待釐清問題」留言與一列併了兩則留言的決定，內容照 design 第 6 節 B2
+  - 在 `.factory/scenarios/` 登記情境：`.factory/scenarios/3398-history-markdown.json`，`name` 是「完整歷史：展開的留言排版」，`tasks` 是 `[9986]`，`how` 寫電腦與手機的歷史頁網址與要展開哪一列
+  - 可觀察完成狀態：`/api/tasks/9986/history` 有一則全文帶表格、流程圖與廠主引用；情境檢查的測試是綠的
+  - 驗證站證據：用情境「完整歷史：展開的留言排版」，展開有表格的那一則；電腦與手機（寬 390）各有淺色與深色
+  - 驗證站證據：手機任務頁與手機歷史頁在 390 px 展開之後整頁不左右捲，寬表格在自己的框裡捲
+  - 驗證站證據：任務抽屜裡展開同一則
+  - _Requirements: 4.2, 4.3, 5.1, 5.4_
+  - _Boundary: 展開的留言_
