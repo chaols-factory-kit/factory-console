@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { EventResult } from "../../shared/model.ts";
+import type { OuterLoopResponse } from "../../shared/outer-loop.ts";
 import { createApp } from "../app.ts";
 import { createEventContext, type EventRequester } from "../events/context.ts";
 import type { ReadSource } from "../source/types.ts";
@@ -41,6 +42,8 @@ interface Opts {
   issue?: { labels?: string[]; state?: "open" | "closed"; outer?: false } | null;
   failRoutes?: string[];
   credential?: boolean;
+  // GitHub 的任務清單還沒更新：剛開的那一筆照編號問得到，清單裡還沒有。
+  lag?: boolean;
 }
 
 function make(opts: Opts = {}) {
@@ -65,13 +68,13 @@ function make(opts: Opts = {}) {
       if (opts.failRoutes?.includes(route)) throw Object.assign(new Error("GitHub 說不行"), { status: 422 });
       const n = Number(params.issue_number);
       if (route === LIST) {
-        const open = [...issues].filter(([, i]) => i.state === "open" && i.labels.includes(String(params.labels)));
+        const open = [...issues].filter(([k, i]) => !(opts.lag && k === 91) && i.state === "open" && i.labels.includes(String(params.labels)));
         return { data: open.map(([number]) => ({ number })) };
       }
       if (route === ISSUE) {
         const i = issues.get(n);
         if (!i) throw Object.assign(new Error("Not Found"), { status: 404 });
-        return { data: { state: i.state, labels: i.labels.map((name) => ({ name })) } };
+        return { data: { state: i.state, labels: i.labels.map((name) => ({ name })), created_at: "2026-12-29T23:30:00Z" } };
       }
       if (route === CREATE) {
         issues.set(91, { state: "open", labels: [...(params.labels as string[])] });
@@ -88,6 +91,8 @@ function make(opts: Opts = {}) {
     source: "github",
     hasCredential: () => opts.credential ?? true,
     webRoot: "/nonexistent",
+    // 只有 GET /api/outer-loop 讀它。清單一直沒有剛開的那一筆。
+    reader: { listOpenTasks: async () => [] } as unknown as ReadSource,
     events,
     outerDir: dir,
     now: () => "2026-12-29T23:30:00Z",
@@ -106,7 +111,11 @@ function make(opts: Opts = {}) {
     const { owner: _o, repo: _r, ...params } = c.params;
     return { route: c.route, params };
   });
-  return { post, calls, writes, sent, write, app };
+  const view = async () => {
+    const res = await app.request("/api/outer-loop", { headers: { Host: HOST } });
+    return (await res.json()) as OuterLoopResponse;
+  };
+  return { post, calls, writes, sent, write, app, issues, view };
 }
 
 const errorOf = (r: EventResult): string => (r.ok ? "" : r.error);
@@ -166,6 +175,39 @@ describe("POST /api/outer-loop/start", () => {
     expect(errorOf(await start(t))).toContain("GitHub 說不行");
     failRoutes.length = 0;
     expect((await start(t)).ok).toBe(true);
+  });
+
+  describe("GitHub 的任務清單還沒更新", () => {
+    const fresh = () => make({ issue: null, file: null, lag: true });
+
+    it("先後按兩次：第二次回「已經在跑」，只開一筆", async () => {
+      const t = fresh();
+      expect((await start(t)).ok).toBe(true);
+      expect(await start(t)).toEqual({ ok: false, error: "已經在跑" });
+      expect(t.writes()).toHaveLength(1);
+    });
+
+    it("送出後讀外迴圈頁：就是剛開的那一筆，不能再啟動", async () => {
+      const t = fresh();
+      expect(await t.view()).toMatchObject({ view: { can_start: true } });
+      await start(t);
+      expect(await t.view()).toMatchObject({
+        ok: true,
+        view: { phase: "waiting", issue: 91, can_start: false, last_started: "2026-12-29T23:30:00Z" },
+      });
+    });
+
+    it.each([
+      ["關掉", (t: ReturnType<typeof make>) => void (t.issues.get(91)!.state = "closed")],
+      ["刪掉", (t: ReturnType<typeof make>) => void t.issues.delete(91)],
+    ])("剛開的那一筆%s了：可以再啟動", async (_name, end) => {
+      const t = fresh();
+      await start(t);
+      end(t);
+      expect(await t.view()).toMatchObject({ view: { can_start: true } });
+      expect((await start(t)).ok).toBe(true);
+      expect(t.writes()).toHaveLength(2);
+    });
   });
 });
 

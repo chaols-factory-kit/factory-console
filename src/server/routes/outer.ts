@@ -1,10 +1,11 @@
 import { join } from "node:path";
 import type { Hono } from "hono";
-import { buildOuterView, OUTER_LABEL, parseOuterState, type OuterLoopResponse, type OuterSourcesResponse, type OuterView } from "../../shared/outer-loop.ts";
+import { buildOuterView, OUTER_LABEL, parseOuterState, type OuterLoopResponse, type OuterSourcesResponse, type OuterTaskRef, type OuterView } from "../../shared/outer-loop.ts";
 import type { Source } from "../config.ts";
 import { maskSecrets } from "../docker/mask.ts";
 import { createTypicalCache, type TypicalStats } from "../local/typical-cache.ts";
 import { resolveSources, type SourceRounds } from "../outer/sources.ts";
+import type { StartedOuter } from "../outer/started.ts";
 import { readOuterState, readOuterStates } from "../outer/state.ts";
 import { readStoredRound, ROUND_LIMITS } from "../runs/round-at.ts";
 import { defaultReadTail, runNames, runsIn, type ReadTail } from "../runs/run-logs.ts";
@@ -16,6 +17,8 @@ import type { ReadSource } from "../source/types.ts";
 
 export interface OuterRouteOptions {
   reader?: ReadSource | undefined;
+  // 剛啟動的那一筆，跟 POST /api/outer-loop/start 同一個。
+  started?: StartedOuter | undefined;
   // 狀態檔目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就是還沒跑過。
   dir?: string | undefined;
   // 以下是來源路由查執行紀錄用的，跟 rounds 路由同一套。
@@ -91,15 +94,18 @@ export function registerOuterRoutes(app: Hono, opts: OuterRouteOptions): void {
   async function read(): Promise<OuterLoopResponse> {
     const failed = (why: string): OuterLoopResponse => ({ ok: false, reason: `任務清單讀不到：${maskSecrets(why)}` });
     if (!opts.reader) return failed("沒有 GitHub 憑證");
-    let tasks;
+    let open: OuterTaskRef[];
     try {
-      tasks = await opts.reader.listOpenTasks();
+      open = (await opts.reader.listOpenTasks()).filter((t) => t.labels.includes(OUTER_LABEL));
+      // 剛啟動的那一筆清單裡可能還沒有，補進來。
+      const just = await opts.started?.missing(open);
+      if (just) open = [...open, just];
     } catch (e) {
       return failed(e instanceof Error ? e.message : String(e));
     }
     const files = opts.dir === undefined ? { ok: true as const, states: [] } : readOuterStates(opts.dir);
     if (!files.ok) return files;
-    const built = buildOuterView({ open: tasks.filter((t) => t.labels.includes(OUTER_LABEL)), states: files.states });
+    const built = buildOuterView({ open, states: files.states });
     if (!built.ok) return built;
     const { view } = built;
     // 先拿原本的分支名去找，找完才遮。
