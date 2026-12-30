@@ -72,12 +72,14 @@ export function seedDecisionQuery(search: string): string {
 // 請求結束才排下一次；同時只有一個請求；離開首頁中止並取消排程；回首頁立刻發一次。
 // 失敗不動 tasks，只記 stale。seed 模式才讀網址的 seed-poll-ms 與 seed-poll-script，GitHub 模式連看都不看。
 // readAtOnce 只在 effect 起頭用：為真就馬上讀，不等一個間隔。它不是 effect 的依賴，改它不會取消也不會重排排程。
+// waitFirst 為真：停掉再開始時也等一個間隔，不馬上讀（手機任務頁剛知道那一筆在佇列裡，手上的資料是新的）。
 // tasks 是 /api/load 的全部任務，合併的起點（mergePoll）。請求帶 open= 手上算開著的編號。
 export function usePoll(input: {
   active: boolean;
   info: Console | null;
   search?: string;
   readAtOnce?: boolean;
+  waitFirst?: boolean;
   tasks?: Task[] | null;
 }): PollView {
   const { active, info } = input;
@@ -86,6 +88,8 @@ export function usePoll(input: {
   const known = useRef<Map<number, Task> | null>(null);
   const readAtOnce = useRef(false);
   readAtOnce.current = input.readAtOnce ?? false;
+  const waitFirst = useRef(false);
+  waitFirst.current = input.waitFirst ?? false;
   const search = input.search ?? globalThis.location?.search ?? "";
   const seed = info?.source === "seed";
   const intervalMs = seed ? parseSeedPollMs(search) : POLL_INTERVAL_MS;
@@ -174,7 +178,7 @@ export function usePoll(input: {
 
     if (!visibleRef.current) {
       leftHome.current = false; // 看得見的時候 resume 會馬上讀
-    } else if (leftHome.current || readAtOnce.current) {
+    } else if ((leftHome.current && !waitFirst.current) || readAtOnce.current) {
       leftHome.current = false;
       void run();
     } else {

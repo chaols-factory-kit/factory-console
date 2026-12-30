@@ -14,6 +14,7 @@ import { Sentence, type SpecState } from "../detail/Now.tsx";
 import { sourceText } from "../detail/sourceText.ts";
 import { Reviewed, ReviewedNote, needsReviewed } from "../decide/Reviewed.tsx";
 import { useRowLock } from "../feedback/useRowLock.ts";
+import { MergingLines } from "../merging/MergingLine.tsx";
 import { NextBar } from "./NextBar.tsx";
 import { ReturnBar } from "./ReturnBar.tsx";
 import { useGateSettingsContext } from "../settings/GateSettingsContext.tsx";
@@ -25,18 +26,21 @@ const RETURN_HINT = "送出後回到實作站，工人照這段話改。";
 
 // 退回去向算不出來時只剩主要按鈕，沒有退回。
 // blocked：退回整個不能送（合併佇列還沒讀到）。note：按鈕列上方的一行，跟按鈕一起貼底。
+// noReturn：沒有退回時畫在它原本位置的東西。
 function WithReturn({
   task,
   primary,
   onDone,
   blocked = false,
   note = null,
+  noReturn = null,
 }: {
   task: Task;
   primary: ReactNode;
   onDone?: () => void;
   blocked?: boolean;
   note?: ReactNode;
+  noReturn?: ReactNode;
 }): ReactNode {
   const r = useReturnSubmit(task, onDone);
   // 合併或看過了送出中，同一排的「退回」鎖住
@@ -47,6 +51,7 @@ function WithReturn({
       <div className="return-bar-primary-only">
         {note}
         {primary}
+        {noReturn}
       </div>
     );
   }
@@ -67,8 +72,9 @@ function WithReturn({
   );
 }
 
-// 「一次只作用在 PR #N」：放在按鈕列上面一行，不放進貼底那排。
+// 「一次只作用在 PR #N」：放在按鈕列上面一行，不放進貼底那排。全部都在合併佇列裡就沒有能按的，不畫。
 function Scope({ pulls }: { pulls: PullRequest[] }): ReactNode {
+  if (pulls.every((p) => p.queue != null)) return null;
   return (
     <>
       {pulls.map((p) => (
@@ -88,7 +94,7 @@ export function VerifyGateActions({ task, onDone }: { task: Task; onDone?: () =>
   const annBlock = approveBlock(ann.count, "合併");
   if (pulls.length === 0) return <MText>沒有開著的 PR</MText>;
   const primary = pulls.map((p) =>
-    p.evidence === null ? (
+    p.evidence === null && p.queue == null ? (
       <MText key={p.number} className="dock-no-evidence">{`PR #${p.number}：沒有證據，不能合併`}</MText>
     ) : (
       <Merge key={p.number} task={task} pull={p} withNote={false} {...done} />
@@ -97,7 +103,7 @@ export function VerifyGateActions({ task, onDone }: { task: Task; onDone?: () =>
   return (
     <>
       <Scope pulls={pulls} />
-      {annBlock !== null && pulls.some((p) => p.evidence !== null && canMerge(p) && mergeBlockers(task, p).length === 0) ?<p role="status" className="merge-annotated">{annBlock}</p> : null}
+      {annBlock !== null && pulls.some((p) => p.queue == null && p.evidence !== null && canMerge(p) && mergeBlockers(task, p).length === 0) ?<p role="status" className="merge-annotated">{annBlock}</p> : null}
       <WithReturn
         task={task}
         primary={primary}
@@ -122,6 +128,7 @@ export function ReviewGateActions({ task, parent, onDone }: { task: Task; parent
       <WithReturn
         task={task}
         primary={needsReviewed(task, settings, parent ?? null) ? <Reviewed task={task} parent={parent ?? null} settings={settings} withNote={false} {...done} /> : null}
+        noReturn={<MergingLines task={task} />}
         {...done}
       />
     </>

@@ -1,6 +1,7 @@
 import { Button, Textarea } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { isQueued } from "../../shared/queue.ts";
 import { useSend } from "../actions/common.tsx";
 import { signatureOf, useGiveUp, type Succeeded } from "../actions/sentDecision.ts";
 import { useStepBackBody } from "../actions/useStepBackBody.ts";
@@ -73,6 +74,8 @@ export function MobileStepBack({
     await send(`/api/tasks/${task.number}/step-back`, p.data);
   };
   const state = stateOf();
+  // 排在合併佇列裡就沒有退回，也不寫不能退回的原因：原因是「合併中」那一行。
+  if (isQueued(task)) return null;
 
   return (
     <NextBar task={task} flow show={showBar}>

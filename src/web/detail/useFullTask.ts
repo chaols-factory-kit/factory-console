@@ -28,6 +28,8 @@ export function taskLoadUrl(number: number, search: string): string {
   // 預覽情境：seed-cache 只放行整數。server 只在 seed 模式才讀它。
   const cache = params.get("seed-cache") ?? "";
   if (/^\d{1,9}$/.test(cache)) parts.push(`seed-cache=${cache}`);
+  // 預覽情境：seed-action 只有 queued 影響單筆讀取（讀到的 PR 在合併佇列裡）。
+  if (params.get("seed-action") === "queued") parts.push("seed-action=queued");
   const base = `/api/tasks/${number}/load`;
   return parts.length === 0 ? base : `${base}?${parts.join("&")}`;
 }

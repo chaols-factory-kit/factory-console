@@ -7,6 +7,8 @@ import { signatureOf, useGiveUp, type Succeeded } from "../actions/sentDecision.
 import { NextBar } from "../task/NextBar.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
+import { MergingLines } from "../merging/MergingLine.tsx";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { reviewDoc, reviewDocs, reviewScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
@@ -264,6 +266,8 @@ export function MobileReview({
       {pulls.map((p) => (
         <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} accountUnknown={task.account_unknown === true} group={group} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
       ))}
+      {/* 排在合併佇列裡：「退回」原本的位置寫「合併中」 */}
+      {SHOWCASE ? null : <MergingLines task={task} />}
       <MobileStepBack task={task} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />
     </div>
   );
