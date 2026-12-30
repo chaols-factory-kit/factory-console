@@ -80,7 +80,18 @@ links = [a or b for a, b in re.findall(r"\]\(\s*(?:<([^>\n]*)>|([^)\s]+))", text
 def there(rel):
     if rel.startswith("/") or ".." in rel.split("/"):
         return False
-    return any((base / r).exists() for r in {rel, unquote(rel)})
+    for r in {rel, unquote(rel)}:
+        if (base / r).exists():
+            return True
+        # 重跑的段落在 run1-retry<N>/，派工等工人結束才併回 run1/。
+        # 留言照併回之後的路徑寫，所以這時去 retry 找（腳手架 #398）。
+        parts = r.split("/")
+        if "run1" in parts:
+            i = parts.index("run1")
+            run1 = base.joinpath(*parts[:i + 1])
+            if any(d.joinpath(*parts[i + 1:]).exists() for d in run1.parent.glob("run1-retry*")):
+                return True
+    return False
 
 
 bad = []
@@ -90,7 +101,7 @@ for link in dict.fromkeys(links):
     fixed = f"{commit}/{link}"
     bad.append(f"  {link}  →  改成 {fixed}" if there(fixed) else f"  {link}  →  沒有這個檔案")
 if bad:
-    print(f"沒有貼出去：證據裡有 {len(bad)} 個連結找不到檔案。路徑從 commit 資料夾開始，以 {base} 為基準：", file=sys.stderr)
+    print(f"沒有貼出去：證據裡有 {len(bad)} 個連結找不到檔案。每一個路徑都以 commit 前七碼那一層開頭，相對於 {base}：", file=sys.stderr)
     print("\n".join(bad), file=sys.stderr)
     print("改好內文再貼一次。檔案真的沒有就拿掉那個連結，寫進「未驗證項目」。", file=sys.stderr)
     sys.exit(3)

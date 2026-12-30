@@ -73,6 +73,8 @@ gh pr view task/<任務編號> --json number,state,mergedAt,mergeCommit,headRefO
 
 多問一次會讓廠主學到「合併不算數」，然後兩個動作都變得沒有意義。
 
+**對話裡的 Claude 依廠主的話代為合併的也算**（腳手架 #402）。它用的是廠主的帳號，GitHub 上看起來就是廠主合併的；不管是誰按的，點頭落在廠主的帳號上，由廠主認帳。你不用分辨是誰按的，也不要去找對話紀錄 —— 你讀不到，也不該靠它。五個確認照樣全跑，「合併晚於證據」也照樣比：代為合併早於證據，一樣是空關卡，停下來回報。
+
 **autopilot 合併的也算。** 合併的人是派工，點頭是廠主事先給的：PR 上有一則「派工：autopilot 合併了」，寫明依哪一個關卡設定；設定背後有廠主原話的，引用接在表格下面。開了 merge queue 的話那一則寫「排進 merge queue」，合併的是隊列。五個確認照樣全跑，「合併晚於證據」也照樣比。
 
 ### 2.1.1 所以要比時間
@@ -120,6 +122,10 @@ gh pr view task/<任務編號> --json number,state,mergedAt,mergeCommit,headRefO
 你們之間只有工廠目錄裡的兩個檔案，路徑定死：你寫觸發檔 `.factory/deploy/request`，生產那一邊被它叫起、跑一次更新，把結果寫進 `.factory/deploy/status.json`。**兩個都只透過 `.factory/deploy-wait.py`**，不要自己寫，也不要自己判狀態檔。
 
 合併 commit 用 `gh pr view <PR> --json mergeCommit` 拿。
+
+**`deploy-wait.py` 一律放背景跑**（`run_in_background`），時限給 `3600000`（60 分鐘），然後等它結束的通知（腳手架 #403）。它最多等 `factory.json` 的 `deploy.wait_minutes`，預設 15 分鐘，而前景的指令最多 10 分鐘就被砍：砍掉的那一次沒有結束碼，你分不出是上去了還是等不到。`deploy.wait_minutes` 大於 55 的話，時限照它加 5 分鐘算。**不要用 `sleep` 等，也不要一直去讀輸出**：結束了會通知你。沒有別的事就直接結束這一輪回應，背景指令還在跑時這一站不會結束，通知來了照下表接著做。那之前不要關任務、不要寫最後的輸出。
+
+被砍了或沒等到通知，**不要再跑一次 `deploy-wait.py` 當作接著等** —— 它會再寫一次觸發檔。停下來回報。
 
 | 結束碼 | 意思 | 你做什麼 |
 |---|---|---|
