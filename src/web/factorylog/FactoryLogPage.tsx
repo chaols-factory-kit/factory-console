@@ -1,9 +1,10 @@
 import { List as MantineList, UnstyledButton } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
-import type { FactoryLogResponse, LedgerEntry } from "../../shared/factory-log.ts";
+import { LEDGER_ITEMS_MAX, type FactoryLogResponse, type LedgerEntry } from "../../shared/factory-log.ts";
 import { Breadcrumb } from "../nav/NavBar.tsx";
 import type { Crumb } from "../nav/navModel.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
+import { ScaffoldDoor } from "../scaffold/ScaffoldDoor.tsx";
 import { readFactoryLog } from "./api.ts";
 import styles from "./FactoryLogPage.module.css";
 
@@ -67,7 +68,7 @@ function Row({ entry, open, onToggle }: { entry: LedgerEntry; open: boolean; onT
       </div>
     );
   }
-  const title = entry.kind === "upgrade" ? `腳手架更新 ${entry.items.length} 項` : (entry.title ?? NONE);
+  const title = entry.kind === "upgrade" ? `腳手架更新 ${entry.count} 項` : (entry.title ?? NONE);
   return (
     <div data-entry={entry.kind}>
       <UnstyledButton type="button" className={styles.row} aria-expanded={open} onClick={onToggle}>
@@ -87,6 +88,10 @@ function Row({ entry, open, onToggle }: { entry: LedgerEntry; open: boolean; onT
             {entry.items.map((item, i) => (
               <MantineList.Item key={i}>{item ?? NONE}</MantineList.Item>
             ))}
+            {/* 只有舊寫法列滿 5 項時才知道帳本少記了；整格當一項時，每一項可能都在那一格裡。 */}
+            {entry.items.length === LEDGER_ITEMS_MAX && entry.count > entry.items.length ? (
+              <MantineList.Item>另有 {entry.count - entry.items.length} 項，帳本沒有記</MantineList.Item>
+            ) : null}
           </MantineList>
         </div>
       )}
@@ -152,6 +157,7 @@ export function FactoryLogPage({ mobile = false }: { mobile?: boolean } = {}): R
       {mobile ? <Breadcrumb crumbs={MOBILE_CRUMBS} /> : null}
       <h1 className={styles.title}>外迴圈紀錄</h1>
       <p className={styles.sub}>工人的做法、規則、派工的改動。產品的改動在「更新日誌」。</p>
+      <ScaffoldDoor mobile={mobile} />
       <Body log={log} />
     </div>
   );

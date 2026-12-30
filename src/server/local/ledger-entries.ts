@@ -1,4 +1,4 @@
-import type { LedgerEntry, LedgerLink } from "../../shared/factory-log.ts";
+import { LEDGER_ITEMS_MAX, type LedgerEntry, type LedgerLink } from "../../shared/factory-log.ts";
 import { ledgerLines, type LedgerLine } from "./factory-log.ts";
 
 // 把帳本整理成一列一件事：併升級、排序、壞列、連結。純函式。
@@ -15,12 +15,42 @@ const isGood = (l: LedgerLine): l is Row => l.date !== null && (l.cells.length =
 const cell = (r: LedgerLine, i: number): string | null => r.cells[i] || null;
 // 標題欄空著（四欄列沒有這一欄）就用「改了什麼」。
 const titleOf = (r: LedgerLine): string | null => cell(r, 4) ?? cell(r, 3);
-const upgradeOf = (r: LedgerLine): string | null => cell(r, 9);
 const listOf = (s: string | null): string[] =>
   (s ?? "")
     .split("、")
     .map((x) => x.trim())
     .filter((x) => x !== "");
+
+// 升級程式寫的列，前四欄是：| 日期 | 升級 | 腳手架 <舊> → <新> | N 項：<標題> |。
+// 現在照帳本的表頭寫十欄、每一項都列；舊的寫法是四欄、最多 5 項。兩種都認。
+interface Listed {
+  version: string | null; // <新>
+  count: number;
+  items: string[];
+}
+
+function listedOf(r: LedgerLine): Listed | null {
+  const [, layer, signal = "", what = ""] = r.cells;
+  if (layer !== "升級" || !signal.startsWith("腳手架")) return null;
+  const found = /^(\d+) 項：(.*)$/.exec(what);
+  if (!found) return null;
+  const count = Number(found[1]);
+  const split = listOf(found[2]!);
+  // 全部列出，或舊寫法只列前 5 項。其他數量是對不上（標題裡有「、」之類的），整格當一項。
+  const items = split.length === count || split.length === Math.min(count, LEDGER_ITEMS_MAX) ? split : [what];
+  return { version: /→\s*(\S+)$/.exec(signal)?.[1] ?? cell(r, 9), count, items };
+}
+
+// 同一版可能一邊寫 7 碼、一邊寫完整的 commit。
+const versionKey = (v: string): string => (/^[0-9a-f]{7,40}$/.test(v) ? v.slice(0, 7) : v);
+
+// 併列的鍵：「N 項」的升級列用新版本，其他十欄列用「升級」欄。不是升級是 null。
+function upgradeOf(r: LedgerLine): string | null {
+  const listed = listedOf(r);
+  if (listed) return listed.version === null ? `line-${r.line}` : versionKey(listed.version);
+  const marked = cell(r, 9);
+  return marked === null ? null : versionKey(marked);
+}
 
 // 只有三種寫法組得出連結，主機固定是 github.com。帳本裡的網址不直接變成連結。
 function linkOf(text: string, repo: string): LedgerLink {
@@ -52,6 +82,9 @@ function changeUnit(r: Row, repo: string): Unit {
 function upgradeUnit(key: string, rows: Row[]): Unit {
   const latest = rows.reduce((a, b) => (b.date >= a.date ? b : a));
   const stations = [...new Set(rows.flatMap((r) => listOf(cell(r, 5))))];
+  // 有「N 項」的升級列，項目與項數照它；同一版的其他列只貢獻日期與影響哪一站。
+  const listed = rows.map(listedOf).findLast((l) => l !== null) ?? null;
+  const items = listed ? listed.items : rows.map(titleOf);
   return {
     line: latest.line,
     entry: {
@@ -59,7 +92,8 @@ function upgradeUnit(key: string, rows: Row[]): Unit {
       id: `upgrade-${key}`,
       date: latest.date,
       stations: stations.length > 0 ? stations.join("、") : null,
-      items: rows.map(titleOf),
+      items,
+      count: listed ? listed.count : items.length,
     },
   };
 }

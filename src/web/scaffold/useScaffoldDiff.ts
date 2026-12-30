@@ -1,9 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScaffoldView } from "../../shared/scaffold-diff.ts";
 import { usePageVisible } from "../poll/visibility.ts";
+import { SHOWCASE } from "../showcase/flag.ts";
 import { readScaffoldDiff, type ScaffoldRead } from "./api.ts";
 
 export const SCAFFOLD_INTERVAL_MS = 10_000;
+export const SCAFFOLD_WATCH_MS = 30_000;
+
+const unread = (reason: string): ScaffoldView => ({ ok: false, reason, checkedAt: null, card: null });
+
+// 外迴圈紀錄的提示與待決定的升級卡用：打開讀一次，之後每 30 秒。分頁藏起來不讀，回來立刻讀。展示版不讀。
+// view 是 null：還沒讀到。settled：這一次不用再等它。
+export function useScaffoldWatch(): { view: ScaffoldView | null; settled: boolean } {
+  const [view, setView] = useState<ScaffoldView | null>(null);
+  const visible = usePageVisible();
+  useEffect(() => {
+    if (SHOWCASE || !visible) return;
+    const mine = new AbortController();
+    // 網址在這裡才讀：待決定那一區也會在沒有 window 的地方畫（伺服器端的畫面測試）。
+    const read = (): void =>
+      void readScaffoldDiff(window.location.search, mine.signal).then((res) => {
+        // 重讀連不上：留著上一次讀到的。
+        if (!mine.signal.aborted) setView((prev) => (res.ok ? res.view : (prev ?? unread(res.reason))));
+      });
+    read();
+    const timer = setInterval(read, SCAFFOLD_WATCH_MS);
+    return () => {
+      mine.abort();
+      clearInterval(timer);
+    };
+  }, [visible]);
+  return { view, settled: SHOWCASE || !visible || view !== null };
+}
 
 export type OpenView = Extract<ScaffoldView, { changes: unknown }>;
 
@@ -38,7 +66,7 @@ function stillHeld(view: ScaffoldView, sent: Sent): boolean {
 function next(prev: Held, res: ScaffoldRead): Held {
   // 重讀連不上：留著上一次讀到的。一次都沒讀到才寫查不到。
   if (!res.ok && prev.read !== null) return prev;
-  const read: ScaffoldView = res.ok ? res.view : { ok: false, reason: res.reason, checkedAt: null, card: null };
+  const read: ScaffoldView = res.ok ? res.view : unread(res.reason);
   const sent = prev.sent && stillHeld(read, prev.sent) ? prev.sent : null;
   const view = shown(read, sent);
   return { read, sent, upgrading: view?.ok ? view.state === "upgrading" : prev.upgrading };

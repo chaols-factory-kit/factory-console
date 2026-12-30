@@ -1,7 +1,9 @@
-// 差異頁與確認視窗共用的幾句話。
+// 差異頁、確認視窗與升級卡共用的幾句話。
 import { screenName } from "../../shared/check-note.ts";
 import type { ScaffoldLooser } from "../../shared/scaffold-diff.ts";
 
+// 停下來等確認而派工沒寫原因時。
+export const WAIT_CONFIRM = "這一版要你確認才會升級";
 export const NOT_NOTED = "這一項沒有白話說明";
 export const UNKNOWN_GATES = "沒有說明，分不出關卡會不會變鬆";
 const GATES_NOT_WRITTEN = "腳手架沒有寫是哪幾格";

@@ -20,6 +20,9 @@ import { formatTime } from "../time.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
+import { ScaffoldWaitingCard } from "../scaffold/ScaffoldWaitingCard.tsx";
+import { useScaffoldWatch } from "../scaffold/useScaffoldDiff.ts";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 
 const EMPTY_TASKS: Task[] = [];
 
@@ -149,6 +152,11 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
   // 這一頁實際列出的那一份：已送出的判定看它。
   const queue = tasks === null ? EMPTY_TASKS : decisionQueue(tasks, gate);
   const held = useHeld(queue);
+  // 升級停下來的卡片不是任務：放在分段之上，不算進筆數。
+  const scaffold = useScaffoldWatch();
+  useReadyWhen("scaffold-card", scaffold.settled);
+  const upgrade = scaffold.view?.card ?? null;
+  const upgradeCard = upgrade === null ? null : <ScaffoldWaitingCard card={upgrade} mobile />;
   if (failure !== null) {
     return (
       <section aria-label="待決定">
@@ -159,12 +167,13 @@ function MobileHomeBody({ tasks, now, failure, specs }: MobileHomeProps): ReactN
   if (tasks === null) return <MobilePageSkel />;
   // 灰卡的判法與電腦版的 WaitingList 同一個：已送出的灰掉、不算筆數，成功的整張拿掉。
   const list = queue.filter((t) => !isClearedCard(t, held));
-  if (list.length === 0) return <p>沒有任務待決定</p>;
+  if (list.length === 0) return upgradeCard === null ? <p>沒有任務待決定</p> : <section aria-label="待決定">{upgradeCard}</section>;
   const groups = groupWaiting(list, ctx, held);
   // 畫得出來但不算進筆數：已送出的灰卡，與合併佇列還沒定的。
   const uncounted = (t: Task): boolean => isSentCard(t, held) || isQueueChecking(t);
   return (
     <section aria-label="待決定">
+      {upgradeCard}
       <HandlingTabs
         groups={groups}
         label="待決定"

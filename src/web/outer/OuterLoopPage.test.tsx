@@ -87,7 +87,7 @@ const change = (n: number, stations: string | null = "驗證站"): LedgerEntry =
   files: null,
   links: [],
 });
-const upgrade: LedgerEntry = { kind: "upgrade", id: "upgrade-1", date: "2026-12-27", stations: "規格站、派工", items: ["一", "二"] };
+const upgrade: LedgerEntry = { kind: "upgrade", id: "upgrade-1", date: "2026-12-27", stations: "規格站、派工", items: ["一", "二"], count: 2 };
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 
@@ -546,6 +546,11 @@ describe("以前改過的", () => {
       ["12-25", "", "以前的改動5", "已生效"],
     ]);
     expect(items[0]!.querySelector(".station-name svg")).not.toBeNull();
+  });
+
+  it("升級的項數照帳本寫的，不照列得出幾項", async () => {
+    const host = await open(seedView("decide"), [{ ...upgrade, count: 7 }]);
+    expect(history(host)!.textContent).toContain("腳手架更新 7 項");
   });
 
   it("「看全部外迴圈紀錄」到那一頁", async () => {
