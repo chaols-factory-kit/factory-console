@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { machineLabel } from "./machines.ts";
+import { machineLabel, RESERVED_WORKERS, totalWorkers } from "./machines.ts";
+
+describe("totalWorkers", () => {
+  it("固定留 1 個", () => {
+    expect(RESERVED_WORKERS).toBe(1);
+  });
+
+  it.each([
+    [1, 2],
+    [4, 5],
+    [32, 33],
+  ])("parallel %i → 總數 %i", (parallel, total) => {
+    expect(totalWorkers(parallel)).toBe(total);
+  });
+
+  it.each([[0], [-1], [2.5], ["4"], [null], [undefined], [Number.NaN], [2 ** 53]])("parallel 是 %s → null", (v) => {
+    expect(totalWorkers(v)).toBeNull();
+  });
+});
 
 describe("machineLabel", () => {
   it("一台輔機回「輔機」", () => {

@@ -2536,8 +2536,9 @@ const noScreenCases = [];
   }
 }
 
-// multi-machine 1.3（specs/multi-machine design 第 6 節 Boundary 1）：預覽情境八份齊全，?seed-machines= 讀它們。
-const MACHINE_SCENARIOS = ["two", "lost", "three", "three-lost", "loading", "unreadable", "stale", "parked"];
+// multi-machine 1.3（specs/multi-machine design 第 6 節 Boundary 1）：預覽情境齊全，?seed-machines= 讀它們。
+// full 是 worker-total 1.3（specs/worker-total design 第 6 節 B1）：主機總數 5 個在跑。
+const MACHINE_SCENARIOS = ["two", "lost", "three", "three-lost", "loading", "unreadable", "stale", "parked", "full"];
 for (const name of MACHINE_SCENARIOS) {
   const rel = `machines/${name}.json`;
   let doc;

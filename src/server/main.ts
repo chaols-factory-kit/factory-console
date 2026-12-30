@@ -221,7 +221,12 @@ export function standingDirs(
   root: string,
 ): { runningFile: string; traceDir: string; configFile?: string } {
   if (config.source === "seed") {
-    return { runningFile: join(root, "seed", "dispatch-running.json"), traceDir: join(root, "seed", "traces") };
+    // configFile：沒有輔機時首頁「進行中」的上限從這裡來，跟 usageDirs、machineFiles 讀同一份。
+    return {
+      runningFile: join(root, "seed", "dispatch-running.json"),
+      traceDir: join(root, "seed", "traces"),
+      configFile: join(root, "seed", "factory.json"),
+    };
   }
   return {
     runningFile: join(config.local_path, ".factory", "dispatch-running.json"),

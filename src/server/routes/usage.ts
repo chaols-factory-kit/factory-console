@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { totalWorkers } from "../../shared/machines.ts";
 import type { MachineUsage, QuotaLine, UsageResponse } from "../../shared/model.ts";
 import type { Source } from "../config.ts";
 import { readMemory, type MachineSampler } from "../local/machine-sampler.ts";
@@ -138,12 +139,12 @@ function posNum(v: unknown): number | undefined {
   return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
 }
 
-function readConfig(path: string | undefined): { parallel: number | null; cooldownMinutes: number | undefined } {
+// limit：主機的工人總數，不是 dispatch.parallel 的原值。
+function readConfig(path: string | undefined): { limit: number | null; cooldownMinutes: number | undefined } {
   const d = (readOptionalJson(path) as { dispatch?: { parallel?: unknown; limit_cooldown_minutes?: unknown } } | null)
     ?.dispatch;
-  const parallel = d?.parallel;
   return {
-    parallel: typeof parallel === "number" && Number.isSafeInteger(parallel) && parallel >= 1 ? parallel : null,
+    limit: totalWorkers(d?.parallel),
     cooldownMinutes: posNum(d?.limit_cooldown_minutes),
   };
 }
@@ -233,13 +234,13 @@ export function registerUsageRoutes(app: Hono, opts: UsageRouteOptions): void {
     };
 
     const workers = (): UsageResponse["workers"] => {
-      if (want.has("fail-workers")) return { ok: false, runs: [], limit: config.parallel };
-      if (want.has("no-workers")) return { ok: true, runs: [], limit: config.parallel };
-      if (want.has("many-workers") && seedUsage) return { ok: true, runs: seedUsage.manyWorkers, limit: config.parallel };
-      if (opts.deps?.readWorkers) return { ok: true, runs: opts.deps.readWorkers(), limit: config.parallel };
-      if (!dirs) return { ok: false, runs: [], limit: config.parallel };
+      if (want.has("fail-workers")) return { ok: false, runs: [], limit: config.limit };
+      if (want.has("no-workers")) return { ok: true, runs: [], limit: config.limit };
+      if (want.has("many-workers") && seedUsage) return { ok: true, runs: seedUsage.manyWorkers, limit: config.limit };
+      if (opts.deps?.readWorkers) return { ok: true, runs: opts.deps.readWorkers(), limit: config.limit };
+      if (!dirs) return { ok: false, runs: [], limit: config.limit };
       const read = readRuns(dirs.runningFile);
-      return { ok: read.ok, runs: read.runs, limit: config.parallel };
+      return { ok: read.ok, runs: read.runs, limit: config.limit };
     };
 
     // seed 模式的 GraphQL：給了紀錄檔就走同一支讀取；沒給（舊的呼叫端）照舊讀 usage.json。
@@ -296,7 +297,7 @@ export function registerUsageRoutes(app: Hono, opts: UsageRouteOptions): void {
 
     const body: UsageResponse = {
       cooldown: guarded(cooldown, { ok: false, minutes_left: 0 }),
-      workers: guarded(workers, { ok: false, runs: [], limit: config.parallel }),
+      workers: guarded(workers, { ok: false, runs: [], limit: config.limit }),
       quota: guarded(quota, { rest: FAILED, graphql: FAILED }),
       claude: guarded(claude, { ok: false, today: { cost: 0, tokens: 0 }, avg7: null }),
       machine: guarded(machine, { ok: false }),

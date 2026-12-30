@@ -60,12 +60,12 @@ const both = (s: unknown, over: Parameters<typeof files>[0] = {}) => read({ fact
 const h0 = (s: unknown) => both(s).machines[1];
 
 describe("readMachines：有輔機", () => {
-  it("主機在最前面，位子是 parallel，CPU 與記憶體是 null", () => {
+  it("主機在最前面，位子是總數（parallel 加固定的 1），CPU 與記憶體是 null", () => {
     expect(both(status()).machines[0]).toEqual({
       key: "main",
       label: "主機",
       state: "ok",
-      slots: 4,
+      slots: 5,
       running: 3,
       last_seen: null,
       stale: false,
@@ -99,7 +99,7 @@ describe("readMachines：有輔機", () => {
       running,
     });
     expect(r.machines.map((m) => [m.key, m.label, m.slots])).toEqual([
-      ["main", "主機", 4],
+      ["main", "主機", 5],
       ["h0", "輔機 A", 4],
       ["h1", "輔機 B", 2],
     ]);

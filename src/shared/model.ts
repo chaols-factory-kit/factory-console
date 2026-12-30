@@ -210,7 +210,7 @@ export interface UsageResponse {
   workers: {
     ok: boolean;
     runs: { task: number; station: Station; started_at: string }[];
-    // factory.json 的 dispatch.parallel 原值。不是正整數是 null。
+    // 主機的工人總數：factory.json 的 dispatch.parallel 加固定留下的 1。原值不是正整數是 null。
     limit: number | null;
   };
   quota: { rest: QuotaLine; graphql: QuotaLine };

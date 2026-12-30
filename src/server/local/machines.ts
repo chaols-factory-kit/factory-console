@@ -1,7 +1,7 @@
 // 讀主機上的三個檔案，組成每一台的狀況（specs/multi-machine design 第 6 節 Boundary 1）。
 // 只讀，不連輔機。回應一個欄位一個欄位挑出來組，不展開任何原始物件：
 // 機器名稱、ssh、reason、映像、容器名稱都不出去。
-import { machineLabel, type MachineRow, type MachineState, type MachinesResponse } from "../../shared/machines.ts";
+import { machineLabel, totalWorkers, type MachineRow, type MachineState, type MachinesResponse } from "../../shared/machines.ts";
 import { readJsonCached, readTextCached } from "./fs-cache.ts";
 import { readRuns } from "./runs.ts";
 
@@ -154,12 +154,11 @@ export function readMachines(o: ReadMachinesOptions): MachinesResponse {
   }
   const running = (key: string): number | null => (read.ok ? (counts.get(key) ?? 0) : null);
 
-  const parallel = field(dispatch, "parallel");
   const main: MachineRow = {
     key: "main",
     label: "主機",
     state: "ok",
-    slots: typeof parallel === "number" && Number.isSafeInteger(parallel) && parallel >= 1 ? parallel : null,
+    slots: totalWorkers(field(dispatch, "parallel")),
     running: running("main"),
     last_seen: null,
     stale: false,

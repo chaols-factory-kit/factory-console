@@ -7,7 +7,7 @@ export interface MachineRow {
   key: string; // "main"、"h0"、"h1"…，照登記順序。不用機器名稱
   label: string; // "主機"、"輔機"、"輔機 A"
   state: MachineState; // 主機一律 "ok"
-  slots: number | null; // 位子數。讀不到是 null
+  slots: number | null; // 位子數；主機是總數（見 totalWorkers）。讀不到是 null
   running: number | null; // 正在跑的工人數。讀不到派工紀錄是 null
   last_seen: string | null;
   stale: boolean;
@@ -24,6 +24,14 @@ export interface MachinesResponse {
 // 值只有 IPv4 或 null（讀不到）。沒有錯誤訊息欄：ssh 的錯誤訊息帶帳號與機器名稱。
 export interface AddressesResponse {
   addresses: Record<string, string | null>; // 鍵同 MachineRow.key
+}
+
+// 主機固定留給分辨、上線、監控的位子（照 dispatch.py 的 max_workers）。
+export const RESERVED_WORKERS = 1;
+
+// 主機的工人總數：dispatch.parallel 加固定留下的。不是 1 以上的安全整數回 null，不猜。
+export function totalWorkers(parallel: unknown): number | null {
+  return typeof parallel === "number" && Number.isSafeInteger(parallel) && parallel >= 1 ? parallel + RESERVED_WORKERS : null;
 }
 
 // A、B…Z、AA、AB…

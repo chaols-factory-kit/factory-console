@@ -100,6 +100,10 @@ describe("computeCards：有輔機", () => {
     expect(c.machines?.[1]).toMatchObject({ text, bad: false });
   });
 
+  it("主機總數 5 加輔機 1，上限是 6", () => {
+    expect(card(SIX, { machines: [main({ slots: 5 }), one({ slots: 1 })], tasks: onHelper("h0", 6) }).max).toBe(6);
+  });
+
   it("位子 0 而且沒有工人：輔機不派工，上限不加", () => {
     const c = card(SIX.slice(0, 4), { machines: [main(), one({ slots: 0 })], tasks: [] });
     expect([c.count, c.max]).toEqual([4, 4]);
@@ -201,13 +205,14 @@ describe("computeCards：預覽情境", () => {
   const MAIN_ONLY = [121, 122, 812, 9702];
 
   it.each([
-    ["two", SEEDED, 6, 8, ["主機 4", "輔機 2"]],
-    ["lost", SEEDED, 4, 4, ["主機 4", "輔機連不上"]],
-    ["three", SEEDED, 6, 12, ["主機 4", "輔機 A 1", "輔機 B 1"]],
-    ["three-lost", SEEDED, 5, 8, ["主機 4", "輔機 A 1", "輔機 B 連不上"]],
-    ["loading", MAIN_ONLY, 4, 8, ["主機 4", "輔機讀取中"]],
-    ["unreadable", SEEDED, 6, 8, ["主機 4", "輔機讀取失敗"]],
-    ["parked", MAIN_ONLY, 4, 4, ["主機 4", "輔機不派工"]],
+    ["two", SEEDED, 6, 9, ["主機 4", "輔機 2"]],
+    ["lost", SEEDED, 4, 5, ["主機 4", "輔機連不上"]],
+    ["three", SEEDED, 6, 13, ["主機 4", "輔機 A 1", "輔機 B 1"]],
+    ["three-lost", SEEDED, 5, 9, ["主機 4", "輔機 A 1", "輔機 B 連不上"]],
+    ["loading", MAIN_ONLY, 4, 9, ["主機 4", "輔機讀取中"]],
+    ["unreadable", SEEDED, 6, 9, ["主機 4", "輔機讀取失敗"]],
+    ["parked", MAIN_ONLY, 4, 5, ["主機 4", "輔機不派工"]],
+    ["full", SEEDED, 6, 6, ["主機 5", "輔機 1"]],
   ] as const)("%s", async (name, numbers, count, max, parts) => {
     const c = await seeded(name, [...numbers]);
     expect([c.count, c.max]).toEqual([count, max]);
