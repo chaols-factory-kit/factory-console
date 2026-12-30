@@ -1,5 +1,5 @@
 // GET /api/outer-loop/sources：找那一輪、停哪裡、差幾倍、遮憑證。specs/outer-loop-page 子任務 6。
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,19 @@ import { sentenceIdOf } from "../../shared/run-position.ts";
 import { createApp } from "../app.ts";
 import type { DockerRun } from "../docker/docker.ts";
 import { startedAtOf } from "../runs/run-record.ts";
+
+// 數資料夾被列了幾次：包一層，行為不變。
+const listed = vi.hoisted((): string[] => []);
+vi.mock("../local/fs-cache.ts", async (original) => {
+  const actual = await original<typeof import("../local/fs-cache.ts")>();
+  return {
+    ...actual,
+    listDirCached: (dir: string, o?: { suffix?: string }) => {
+      listed.push(dir);
+      return actual.listDirCached(dir, o);
+    },
+  };
+});
 
 const PORT = 4878;
 const HOST = `127.0.0.1:${PORT}`;
@@ -104,7 +117,7 @@ function setup(kind: "error" | "slow" | "tokens", sources: Src[], runs: Record<s
     docker.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
     return (await app.request(`/api/tasks/${task}/rounds/${key}`, { headers: { Host: HOST } })).json() as Promise<Record<string, unknown>>;
   };
-  return { request, json, list, round, outerDir };
+  return { request, json, list, round, outerDir, runsDir, traceDir };
 }
 
 const KEY = "20261203-101500-fac-implement";
@@ -215,6 +228,49 @@ describe("差幾倍要用的數字", () => {
   it("錯誤的來源不帶數字", async () => {
     const { list } = setup("error", [src(7, "20261203-101500")], { [STEM]: [end("好了")] }, traces);
     expect((await list())[0]!.numbers).toBeNull();
+  });
+});
+
+describe("一次查很多筆", () => {
+  const ids = Array.from({ length: 42 }, (_, i) => i + 1);
+  const stemOf = (n: number) => `20261203-1015${String(n).padStart(2, "0")}-fac-implement-${n}`;
+  const many = () =>
+    setup(
+      "slow",
+      ids.map((n) => src(n, stemOf(n))),
+      Object.fromEntries(ids.map((n) => [stemOf(n), [end("好了")]])),
+      Object.fromEntries(ids.map((n) => [stemOf(n), trace(n, "fac-implement", 60_000, 1000, `r${n}`)])),
+    );
+
+  it("執行紀錄與動作紀錄兩個資料夾各只列一次", async () => {
+    const { list, runsDir, traceDir } = many();
+    listed.length = 0;
+    const out = await list(0, 42);
+    expect(out.filter((s) => s.link !== null && s.numbers?.typical_duration_ms === 60_000)).toHaveLength(42);
+    expect(listed.filter((d) => d === runsDir || d === realpathSync(runsDir))).toHaveLength(1);
+    expect(listed.filter((d) => d === realpathSync(traceDir))).toHaveLength(1);
+  });
+
+  it("查的中間讓控制台做別的事：每一筆之間都讓出一次", async () => {
+    const { list } = many();
+    let turns = 0;
+    let done = false;
+    const count = () => {
+      if (done) return;
+      turns += 1;
+      setImmediate(count);
+    };
+    setImmediate(count);
+    await list(0, 42);
+    done = true;
+    expect(turns).toBeGreaterThanOrEqual(41);
+  });
+
+  it("只在同一次請求裡共用那一次掃描：下一次請求看得到新的一輪", async () => {
+    const { list, runsDir } = setup("error", [src(7, "20261203-101500")]);
+    expect((await list())[0]!.link).toBeNull();
+    writeFileSync(join(runsDir, `${STEM}.jsonl`), JSON.stringify(end("好了")));
+    expect((await list())[0]!.link?.key).toBe(KEY);
   });
 });
 

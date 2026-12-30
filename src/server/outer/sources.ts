@@ -1,6 +1,7 @@
 // 查一個問題的來源：找那一輪、決定抽屜停哪裡、拿「跟平常比」要用的數字。
 // 規則見 specs/outer-loop-page/design.md 第 6 節「來源與看紀錄」。只讀，不碰 Docker。
 // 狀態檔的 run 只拿來跟列出來的檔名比對，不拿它拼路徑。
+import { setImmediate as yieldToOthers } from "node:timers/promises";
 import type { OuterProblem, OuterSource, ResolvedSource } from "../../shared/outer-loop.ts";
 import type { Station } from "../../shared/model.ts";
 import { runKeyOf, sentenceIdOf, type Position } from "../../shared/run-position.ts";
@@ -80,8 +81,14 @@ export async function resolveSources(problem: OuterProblem, sources: readonly Ou
   const masked = (s: string | null): string | null => (s === null ? null : maskSecrets(s));
   // 好幾筆常指同一輪，一次請求只讀一次。
   const loaded = new Map<string, FoundRound>();
+  // 算「平常」要列一次動作紀錄的資料夾，一次請求也只算一次。
+  const { typical } = ctx;
+  let stats: TypicalStats | undefined;
+  const typicalOnce = typical === null ? null : () => (stats ??= typical());
   const out: ResolvedSource[] = [];
-  for (const source of sources) {
+  for (const [i, source] of sources.entries()) {
+    // 讀一輪是同步的。每一筆之間讓出一次，控制台才回應得了別的請求。
+    if (i > 0) await yieldToOthers();
     const { task, run } = source;
     const stems = task === null ? [] : ctx.rounds.list(task);
     if (stems === null) return null;
@@ -107,7 +114,7 @@ export async function resolveSources(problem: OuterProblem, sources: readonly Ou
       loaded.set(hit.stem, found);
     }
     // 跟任務抽屜同一支：它說不在的就是不在，數字也一樣。
-    const result = roundAtResult({ station: hit.station, stem: hit.stem, found, traceDir: ctx.traceDir, typical: ctx.typical });
+    const result = roundAtResult({ station: hit.station, stem: hit.stem, found, traceDir: ctx.traceDir, typical: typicalOnce });
     if (result.status === "gone") {
       out.push(base);
       continue;

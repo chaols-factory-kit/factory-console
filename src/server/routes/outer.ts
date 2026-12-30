@@ -7,7 +7,7 @@ import { createTypicalCache, type TypicalStats } from "../local/typical-cache.ts
 import { resolveSources, type SourceRounds } from "../outer/sources.ts";
 import { readOuterState, readOuterStates } from "../outer/state.ts";
 import { readStoredRound, ROUND_LIMITS } from "../runs/round-at.ts";
-import { defaultReadTail, scanRuns, type ReadTail } from "../runs/run-logs.ts";
+import { defaultReadTail, runNames, runsIn, type ReadTail } from "../runs/run-logs.ts";
 import { readSeedRound } from "../runs/run-record-seed.ts";
 import { seedRuns } from "../runs/seed.ts";
 import type { ReadSource } from "../source/types.ts";
@@ -37,17 +37,21 @@ function roundsOf(opts: OuterRouteOptions): SourceRounds {
       load: async (task, stem) => readSeedRound(seedDir, task, stem, ROUND_LIMITS, readTail),
     };
   }
+  // 資料夾只列一次，每一筆任務都從那一次裡挑。所以這個物件一次請求用一份，不能留到下一次。
+  let names: readonly string[] | undefined;
+  const scan = (dir: string, task: number) => runsIn((names ??= runNames(dir)), task);
   return {
     list: (task) => {
       if (!runs) return [];
       try {
-        return scanRuns(runs.runsDir, task).runs;
+        return scan(runs.runsDir, task).runs;
       } catch {
         return null;
       }
     },
     // 來源指的是過去的輪，不問 Docker。
-    load: async (task, stem) => (runs ? readStoredRound(runs.runsDir, task, stem, async () => "gone", readTail) : { status: "gone" }),
+    load: async (task, stem) =>
+      runs ? readStoredRound(runs.runsDir, task, stem, async () => "gone", readTail, () => scan(runs.runsDir, task)) : { status: "gone" },
   };
 }
 
@@ -110,7 +114,6 @@ export function registerOuterRoutes(app: Hono, opts: OuterRouteOptions): void {
 
   const traceDir = opts.source === "seed" ? join(opts.seedDir ?? "", "traces") : (opts.runs?.traceDir ?? null);
   const typicalCache = opts.typical ?? (traceDir === null ? null : createTypicalCache(traceDir));
-  const rounds = roundsOf(opts);
 
   async function sourcesOf(issue: number, problem: number, from: number, take: number): Promise<OuterSourcesResponse> {
     const failed = (reason: string): OuterSourcesResponse => ({ ok: false, reason });
@@ -122,7 +125,7 @@ export function registerOuterRoutes(app: Hono, opts: OuterRouteOptions): void {
     const found = state.find?.problems[problem];
     if (found === undefined) return failed("沒有這一個問題");
     const sources = await resolveSources(found, found.sources.slice(from, from + take), {
-      rounds,
+      rounds: roundsOf(opts),
       traceDir,
       typical: typicalCache === null ? null : () => typicalCache.stats(),
     });
