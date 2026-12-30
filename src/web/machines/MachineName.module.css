@@ -5,6 +5,13 @@
   line-height: 18px;
 }
 
+/* 名稱後面放得下一顆圖示（specs/worker-total）。 */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* 高度寫死：還沒讀到時是空的，那一行照樣占位。不折行、不截斷。 */
 .address {
   height: 16px;

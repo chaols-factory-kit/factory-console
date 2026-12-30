@@ -55,9 +55,10 @@ const input = (label: string): HTMLInputElement => document.querySelector<HTMLIn
 const zoneOf = (label: string): HTMLElement => input(label).closest<HTMLElement>("[data-workers]")!;
 const buttonIn = (label: string, name: string): HTMLButtonElement | undefined =>
   [...zoneOf(label).querySelectorAll("button")].find((b) => b.textContent === name);
+const ICON = 'button[aria-label="主機工人數的說明"]';
 // 每一列左邊：名稱，與下一行的位址。沒有位址那一行是 undefined。
 const rows = (): [string, string | undefined][] =>
-  [...document.querySelectorAll("[data-workers] label")].map((l) => {
+  [...document.querySelectorAll("[data-workers] .settings-row-label")].map((l) => {
     const address = l.querySelector("[data-machine-address]")?.textContent ?? undefined;
     return [(l.textContent ?? "").slice(0, (l.textContent ?? "").length - (address?.length ?? 0)), address];
   });
@@ -90,9 +91,25 @@ describe("設定頁的工人數：一台一格", () => {
     await render(one(2));
     expect(titles()).toEqual(["工人數", "決定模式"]);
     expect(rows()).toEqual([["主機", "192.0.2.10"], ["輔機", "192.0.2.20"]]);
-    expect(input("主機的工人數").value).toBe("4");
+    expect(input("主機的工人數").value).toBe("5");
     expect(input("輔機的工人數").value).toBe("2");
     expect(button("儲存")).toBeUndefined();
+  });
+
+  it.each([
+    ["有位址", false],
+    ["沒有位址（展示版）", true],
+  ])("%s：只有主機有圖示，在名稱那一行右邊、不在 label 裡", async (_case, showcase) => {
+    flag.showcase = showcase;
+    await render(two());
+    expect(document.querySelectorAll(ICON)).toHaveLength(1);
+    const icon = document.querySelector(ICON)!;
+    const label = document.querySelector('label[for="settings-parallel-input"]')!;
+    expect(zoneOf("主機的工人數").contains(icon)).toBe(true);
+    expect(icon.closest("label")).toBeNull();
+    expect(label.textContent).toBe("主機");
+    expect(label.nextElementSibling).toBe(icon);
+    expect(icon.parentElement!.querySelector("[data-machine-address]")).toBeNull();
   });
 
   it("兩台輔機：三列，照 label，各帶自己的位址", async () => {
@@ -111,14 +128,14 @@ describe("設定頁的工人數：一台一格", () => {
   });
 
   it.each([
-    ["主機", { main: null, h0: "192.0.2.20" }, ["位址讀取失敗", "192.0.2.20"], "主機的工人數", { parallel: 5, sha: "sha1" }],
-    ["輔機", { main: "192.0.2.10", h0: null }, ["192.0.2.10", "位址讀取失敗"], "輔機的工人數", { machine: { index: 0, slots: 5 }, sha: "sha1" }],
-  ])("%s的位址讀不到：寫「位址讀取失敗」，那一台照樣能改、能存", async (_who, addresses, lines, label, body) => {
+    ["主機", { main: null, h0: "192.0.2.20" }, ["位址讀取失敗", "192.0.2.20"], "主機的工人數", { parallel: 5, sha: "sha1" }, "6"],
+    ["輔機", { main: "192.0.2.10", h0: null }, ["192.0.2.10", "位址讀取失敗"], "輔機的工人數", { machine: { index: 0, slots: 5 }, sha: "sha1" }, "5"],
+  ])("%s的位址讀不到：寫「位址讀取失敗」，那一台照樣能改、能存", async (_who, addresses, lines, label, body, typed) => {
     vi.stubGlobal("fetch", reply(addresses));
     const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
     await render(one(), save);
     expect(rows().map(([, a]) => a)).toEqual(lines);
-    await type(label, "5");
+    await type(label, typed);
     await click(buttonIn(label, "儲存"));
     expect(save).toHaveBeenCalledWith(body);
   });
@@ -133,7 +150,7 @@ describe("設定頁的工人數：一台一格", () => {
     const fetch = reply();
     vi.stubGlobal("fetch", fetch);
     await render(one());
-    await type("主機的工人數", "5");
+    await type("主機的工人數", "6");
     await click(buttonIn("主機的工人數", "儲存"));
     await type("輔機的工人數", "5");
     await click(buttonIn("輔機的工人數", "儲存"));
@@ -179,10 +196,10 @@ describe("設定頁的工人數：一台一格", () => {
     expect(buttonIn("主機的工人數", "儲存")).toBeDefined();
   });
 
-  it("存主機那一格照舊送 parallel，不帶 machine", async () => {
+  it("存主機那一格送 parallel（填的總數減 1），不帶 machine", async () => {
     const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
     await render(one(), save);
-    await type("主機的工人數", "5");
+    await type("主機的工人數", "6");
     await click(buttonIn("主機的工人數", "儲存"));
     expect(save).toHaveBeenCalledWith({ parallel: 5, sha: "sha1" });
   });
@@ -196,7 +213,7 @@ describe("設定頁的工人數：一台一格", () => {
     expect(input("輔機 B的工人數").value).toBe("9");
   });
 
-  it("範圍與錯誤訊息沿用工人數的", async () => {
+  it("輔機的範圍與錯誤訊息照舊 1 到 32", async () => {
     await render(one());
     await type("輔機的工人數", "33");
     expect(zoneOf("輔機的工人數").textContent).toContain("要在 1 到 32 之間");
@@ -243,7 +260,7 @@ describe("設定頁的工人數：一台一格", () => {
   it("一格在送時，其他格的儲存不開放", async () => {
     let release: (r: EventResult) => void = () => {};
     await render(one(), () => new Promise<EventResult>((res) => (release = res)));
-    await type("主機的工人數", "5");
+    await type("主機的工人數", "6");
     await type("輔機的工人數", "5");
     await click(buttonIn("輔機的工人數", "儲存"));
     expect(buttonIn("主機的工人數", "儲存")!.disabled).toBe(true);

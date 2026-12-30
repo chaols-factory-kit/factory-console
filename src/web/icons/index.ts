@@ -122,6 +122,8 @@ export const RouteDirect = IconPlayerTrackNext;
 export const RouteSpec = IconRoute;
 
 export const Help = IconHelpCircle;
+// 欄位旁的補充說明（specs/worker-total）。
+export const Info = IconInfoCircle;
 
 // 手機底部分頁列的五格。
 export const TabLine = IconLayoutDashboard;

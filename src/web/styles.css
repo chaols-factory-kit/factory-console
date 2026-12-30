@@ -594,6 +594,11 @@
 .settings-row-label [data-machine-address] {
   font-size: 13px;
 }
+/* 名稱與 info 圖示那一行（原稿 docs/design/worker-total/）。沒有位址時它是 .settings-row-label 的直接子項，間距要蓋回 4px。 */
+.settings-row-label [data-name-line] {
+  gap: 4px;
+  line-height: 20px;
+}
 .settings-save {
   display: flex;
   align-items: center;

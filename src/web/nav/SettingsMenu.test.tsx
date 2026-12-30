@@ -101,7 +101,7 @@ describe("SettingsMenu", () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(input().value).toBe("3");
+    expect(input().value).toBe("4");
     expect(sw().checked).toBe(false);
   });
 
