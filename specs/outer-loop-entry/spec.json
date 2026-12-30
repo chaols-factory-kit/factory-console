@@ -1,0 +1,23 @@
+{
+  "feature_name": "outer-loop-entry",
+  "issue": 3470,
+  "language": "zh-TW",
+  "created_at": "2026-12-30T00:00:00Z",
+  "phase": "requirements-generated",
+  "hold": "有畫面方案，要廠主看",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-30T19:21:18Z"
+}
