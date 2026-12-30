@@ -46,9 +46,9 @@
   - _Requirements: 12.2_
   - _Boundary: 初始資料_
 
-- [ ] 3. 長條圖
+- [x] 3. 長條圖
   - _Depends: 1_
-- [ ] 3.1 圖元件與它的操作
+- [x] 3.1 圖元件與它的操作
   - 新增 `src/web/done/DoneChart.tsx`、`DoneChart.module.css`、`DoneChart.test.tsx`。收 `buckets`、`tone`、`onZoom(from, to)`，SVG 自己畫，不新增套件
   - 畫法照原稿 `docs/design/done-page/`：高 132、筆數刻度、不重疊的時間標示、提示框、拖曳中的範圍。顏色用主題的綠與藍
   - 點一根或拖過幾根就叫 `onZoom`。蓋滿整張圖，或圖上只有一根，不叫
@@ -59,6 +59,7 @@
   - _Requirements: 4.1, 4.6, 4.7, 5.1, 5.2, 5.3, 5.9, 5.10, 5.11, 11.5, 11.6, 11.7_
   - _Boundary: 長條圖_
   - 驗證：沒有可操作的畫面
+  - _偏離原計畫：design 沒提到圖示守門不准手寫 SVG。圖照 design 用 SVG 自己畫，所以在 `src/web/icons/guard.test.ts` 的例外清單加 `done/DoneChart.tsx` 一行，跟用量頁的圖一樣_
 
 - [ ] 4. 換掉頁面
   - _Depends: 1, 2, 3_

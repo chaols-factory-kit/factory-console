@@ -10,7 +10,9 @@ export const PENDING: string[] = [];
 
 // 第 11 節第 1 條：React Flow 連線的線段與箭頭是圖的幾何，不是圖示。
 // 用量頁第二區的圖（長條、階梯、折線）同理：座標算出來的幾何，不是圖示。設計定了手寫 SVG、不加圖表套件（usage-timeline 6.6）。
+// 已完成頁的長條圖一樣（done-page 設計第 2 節）。
 const SVG_EXEMPT = [
+  "done/DoneChart.tsx",
   "line/LineView.tsx",
   "usage/timeline/UsageBars.tsx",
   "usage/timeline/WorkersStep.tsx",
