@@ -51,8 +51,9 @@
   min-width: 0;
   text-align: center;
 }
-/* 兩站之間的線。走完的那一段是綠的。 */
-.station + .station::before {
+/* 兩站之間的線。走完的那一段是綠的。還在跑時「開任務」前面是那一組，不是站。 */
+.station + .station::before,
+.group + .station::before {
   position: absolute;
   z-index: -1;
   top: 17px;
@@ -122,6 +123,58 @@
   align-items: center;
   gap: 3px;
   white-space: nowrap;
+}
+/* 還在跑時前三站的那一組。框畫在外圈，不推擠裡面，六個圈維持同一條水平線。 */
+.group {
+  position: relative;
+  flex: 3;
+  min-width: 0;
+}
+.group::after {
+  position: absolute;
+  inset: -2px 2px 0;
+  border: 2px solid var(--mantine-color-blue-3);
+  border-radius: 10px;
+  content: "";
+  pointer-events: none;
+}
+:global([data-mantine-color-scheme="dark"]) .group::after {
+  border-color: var(--mantine-color-blue-8);
+}
+.groupRow {
+  display: flex;
+}
+/* 組裡的站不是按鈕。排法與字大小跟按鈕相同。 */
+.groupStation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 6px;
+  color: var(--mantine-color-text);
+  font-size: 14px;
+}
+.running {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 8px;
+}
+.runningBadge {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+  font-size: 12px;
+  font-weight: 700;
+}
+.runningBadge::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
 }
 
 /* 那一站的內容 */
@@ -472,6 +525,13 @@
   .station .stationButton {
     padding: 4px 0;
     font-size: 12px;
+  }
+  .groupStation {
+    padding: 4px 0;
+    font-size: 12px;
+  }
+  .group::after {
+    inset: -2px 1px 0;
   }
   .stationName {
     flex-direction: column;
