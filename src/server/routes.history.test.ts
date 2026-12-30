@@ -143,7 +143,36 @@ describe("GET /api/tasks/:number/history 的預覽", () => {
     // 因合併完成而移出的那一筆不另列；別的原因照列。
     expect(texts.filter((t) => t.includes("合併佇列"))).toEqual(["排進合併佇列", "移出合併佇列：FAILED_CHECKS", "排進合併佇列"]);
     expect(texts.filter((t) => /fac-station|##|^撕掉/.test(t))).toEqual([]);
-    expect(body.entries.filter((e) => e.extra).map((e) => e.text).sort()).toEqual(["派工：`fac-implement` 的工人做完了，過程中被擋了 3 次。", "略過 1 次、取消 1 次"].sort());
+    expect(body.entries.filter((e) => e.extra).map((e) => e.text).sort()).toEqual(["派工：實作站的工人做完了，過程中被擋了 3 次。", "略過 1 次、取消 1 次"].sort());
+  });
+
+  it("#9986：每一句都沒有代號；兩句收尾平常不列；情境檔登記這一筆", async () => {
+    const body = await read(make(createSeedSource(seedDir)), "/api/tasks/9986/history");
+    expect(body.failed).toEqual([]);
+    const texts = body.entries.map((e) => e.text);
+    expect(body.entries.flatMap((e) => [e.text, ...e.parts.map((p) => p.text)]).filter((t) => /fac-|##|\*\*|`/.test(t))).toEqual([]);
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "分辨好了：功能，好撤銷 × 大範圍",
+        "審查寫好了，有標出要看的地方",
+        "審查寫好了，沒有要特別看的地方",
+        "兩次畫面比對不一樣，驗證重跑一次",
+        "跟別的改動衝突，退回實作",
+        "派工：驗證站的工人結束了，但任務的狀態沒有變。它停下來了，要人看一眼。",
+        "審查標出了要看的地方",
+        "不再是「等看證據」",
+        "實作站第 1 輪，沒有回報結果",
+        "合併進預設分支",
+      ]),
+    );
+    expect(body.entries.filter((e) => e.extra).map((e) => e.text)).toEqual([
+      "收尾：規格做完了",
+      "收尾：不用再看證據了",
+      "派工：實作站的工人做完了，過程中被擋了 2 次。",
+    ]);
+    const row = JSON.parse(readFileSync(join(ROOT, ".factory", "scenarios", "3398-history-sentences.json"), "utf8")) as { name: string; tasks: number[] };
+    expect(row.name).toBe("完整歷史：收合時的句子");
+    expect(row.tasks).toEqual([9986]);
   });
 
   it("#9984 一件都沒有", async () => {

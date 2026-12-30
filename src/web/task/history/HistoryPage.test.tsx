@@ -60,7 +60,7 @@ const ISSUE = "https://github.com/o/r/issues/5";
 const WITH_BODY = e(AT, "status", "進到規格站", {
   parts: [
     { at: AT, text: "進到規格站", ref: gh(`${ISSUE}#issuecomment-1`), body: "等級：好撤銷\n路線：<script>alert(1)</script>" },
-    { at: AT, text: "撕掉 fac-triage", ref: gh(ISSUE) },
+    { at: AT, text: "不再是「待分辨」", ref: gh(ISSUE) },
   ],
 });
 const PASSED = e(AT, "ci", "檢查通過", {

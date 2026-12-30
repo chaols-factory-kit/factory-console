@@ -12,7 +12,9 @@ import type { PullCommit, PullInfo, TimelineEvent } from "../source/types.ts";
 import type { CiRunWithJobs } from "./cache.ts";
 import { ciRows } from "./ci.ts";
 import { plainComment } from "./comment.ts";
+import { labelName, replaceCodes } from "./names.ts";
 import { githubRef, type RawRecord } from "./raw.ts";
+import { commentSentence, flat, oneLine } from "./sentence.ts";
 import { shipRows, type DeployStatus } from "./specs.ts";
 
 // 一個來源讀成功或讀不到。讀不到只影響用它的那幾個來源。
@@ -38,9 +40,8 @@ export interface HistoryInput {
   table: DispatchTable;
 }
 
-const LINE_MAX = 80;
 const CORE_SOURCES: HistorySource[] = ["status", "pr", "decision", "spec"];
-const RESULT_TEXT = { success: "成功", failure: "失敗", other: "其他" } as const;
+const RESULT_TEXT = { success: "成功", failure: "失敗", other: "沒有回報結果" } as const;
 const GATE_NAME = { requirements: "需求", design: "設計", tasks: "拆單" } as const;
 // 這幾個狀態標籤有自己的句子；其他屬於某一站的寫「進到<站>站」。
 const LABEL_SENTENCE: Record<string, string> = {
@@ -48,28 +49,15 @@ const LABEL_SENTENCE: Record<string, string> = {
   "fac-evidence": "證據產出了，等看證據",
   "fac-needs-info": "停在待補充",
   "fac-needs-decision": "停在待裁決",
-  "fac-review-flagged": "停在審查關卡",
+  "fac-review-flagged": "審查標出了要看的地方",
   "fac-wont-do": "判斷不做",
 };
 // 撕狀態標籤與貼狀態標籤相差這麼久以內算換一站，只列貼的那一列。
 const SWITCH_WINDOW_MS = 10_000;
+// 撕掉 fac-needs-spec 之後這麼久以內任務關掉，是規格做完的收尾。
+const SPEC_CLOSE_MS = 60_000;
 // 派工寫的被擋次數（.factory/dispatch.py）。平常不列。
 const BLOCKED = /^派工：.*工人做完了，過程中被擋了 \d+ 次/;
-
-function flat(s: string): string {
-  return s.replace(/\s+/g, " ").trim();
-}
-
-function oneLine(s: string, max: number): string {
-  const line = flat(s);
-  const chars = [...line];
-  return chars.length > max ? `${chars.slice(0, max).join("")}…` : line;
-}
-
-// 留言那一行的句子：轉成一般文字之後第一個有字的行。
-function leadOf(plain: string): string {
-  return oneLine(plain.split("\n").find((l) => l.trim() !== "") ?? "", LINE_MAX) || "留言";
-}
 
 function secondOf(at: string): string {
   return at.slice(0, 19);
@@ -96,16 +84,39 @@ const statusCause = (at: string): string => `status:${secondOf(at)}`;
 
 const commentKey = (at: string, body: string): string => `${at}\n${body}`;
 
-function labelSentence(e: LabelEvent, table: DispatchTable): string {
-  if (e.action === "unlabeled") return `撕掉 ${e.label}`;
+function labelSentence(e: LabelEvent, table: DispatchTable, isStatus: boolean): string {
+  if (e.action === "unlabeled") return `${isStatus ? "不再是" : "拿掉"}「${labelName(e.label)}」`;
   const fixed = LABEL_SENTENCE[e.label];
   if (fixed !== undefined) return fixed;
   const node = table.nodeOf(e.label);
-  return node.kind === "station" ? `進到${node.station}站` : `貼上 ${e.label}`;
+  return node.kind === "station" ? `進到${node.station}站` : `貼上「${labelName(e.label)}」`;
+}
+
+// 這一筆沒有沒合併就關掉的 PR 裡，編號最大的那一個在 at 之前合併了。
+function mergedBy(pulls: PullInfo[], at: string): boolean {
+  const last = pulls.filter((p) => p.state !== "closed").sort((a, b) => b.number - a.number)[0];
+  return last?.state === "merged" && !!last.merged_at && Date.parse(last.merged_at) <= Date.parse(at);
+}
+
+// 撕狀態標籤而沒換上別的：兩種收尾有自己的句子，平常不列。
+function wrapUpOf(e: LabelEvent, timeline: TimelineEvent[], pulls: PullInfo[]): string | null {
+  if (e.label === "fac-evidence") return mergedBy(pulls, e.at) ? "收尾：不用再看證據了" : null;
+  if (e.label !== "fac-needs-spec") return null;
+  const off = Date.parse(e.at);
+  const closed = timeline.some((t) => t.type === "closed" && Date.parse(t.at) >= off && Date.parse(t.at) - off <= SPEC_CLOSE_MS);
+  return closed ? "收尾：規格做完了" : null;
 }
 
 // decided：併進決定列的那幾則任務留言，不另成留言列。
-function statusRows(task: Task, timeline: TimelineEvent[], account: string | null, table: DispatchTable, links: Links, decided: Set<string>): RawRecord[] {
+function statusRows(
+  task: Task,
+  timeline: TimelineEvent[],
+  pulls: PullInfo[],
+  account: string | null,
+  table: DispatchTable,
+  links: Links,
+  decided: Set<string>,
+): RawRecord[] {
   const rows: RawRecord[] = [];
   const isStatus = (label: string): boolean => table.statusLabels.has(label) || label === "fac-evidence";
   const isAdd = (e: LabelEvent): boolean => e.action === "labeled" && isStatus(e.label);
@@ -121,7 +132,16 @@ function statusRows(task: Task, timeline: TimelineEvent[], account: string | nul
   for (const group of bySecond.values()) {
     // 貼上的排最前面，那一行的句子才是「進到某某站」。同一秒貼兩個，寫後貼的那一個。
     const ordered = [...group.filter(isAdd).reverse(), ...group.filter((e) => !isAdd(e) && !switched(e))];
-    for (const e of ordered) rows.push({ at: e.at, source: "status", text: labelSentence(e, table), ref, cause: statusCause(e.at) });
+    for (const e of ordered) {
+      const status = isStatus(e.label);
+      const done = e.action === "unlabeled" && status ? wrapUpOf(e, timeline, pulls) : null;
+      // 收尾自己一列：跟同一秒的別的事併在一起，勾開關也看不到這一句。
+      rows.push(
+        done === null
+          ? { at: e.at, source: "status", text: labelSentence(e, table, status), ref, cause: statusCause(e.at) }
+          : { at: e.at, source: "status", text: done, ref, cause: `wrap-up:${e.label}:${e.at}`, extra: true },
+      );
+    }
   }
   timeline.forEach((e, i) => {
     if (e.type === "commented") {
@@ -132,14 +152,13 @@ function statusRows(task: Task, timeline: TimelineEvent[], account: string | nul
       if (mine && first === HEADLINE && e.at === task.dispatch_stopped?.at) return;
       // 派工（設定帳號）貼的留言與同一秒的換標籤併；別人的留言各自一行。
       const cause = mine ? statusCause(e.at) : `comment:${e.at}:${i}`;
-      const body = plainComment(e.body);
       rows.push({
         at: e.at,
         source: "status",
-        text: leadOf(body),
+        text: commentSentence(e.body),
         ref: githubRef(links.comment(e.id)),
         cause,
-        body,
+        body: plainComment(e.body),
         ...(mine && BLOCKED.test(first) ? { extra: true as const } : {}),
       });
     } else if (e.type === "cross-referenced") {
@@ -188,7 +207,7 @@ function pullRows(
     for (const e of q.trail.events) {
       // 因為合併完成而移出的，合併那一列已經說了。
       if (e.kind === "removed" && e.reason?.toLowerCase() === "merged" && merged.has(q.pull)) continue;
-      const text = e.kind === "enqueued" ? "排進合併佇列" : `移出合併佇列${e.reason ? `：${oneLine(e.reason, LINE_MAX)}` : ""}`;
+      const text = e.kind === "enqueued" ? "排進合併佇列" : `移出合併佇列${e.reason ? `：${oneLine(e.reason)}` : ""}`;
       one(e.at, text, e.ci_url ?? links.pull(q.pull));
     }
   }
@@ -198,7 +217,7 @@ function pullRows(
       rows.push({
         at: c.at,
         source: "pr",
-        text: `推上 ${c.sha.slice(0, 7)}：${oneLine(c.message.split("\n", 1)[0] ?? "", LINE_MAX)}`,
+        text: `推上 ${c.sha.slice(0, 7)}：${oneLine(c.message.split("\n", 1)[0] ?? "")}`,
         ref: githubRef(c.url || null),
         cause: `push:${pull}:${secondOf(c.at)}`,
       });
@@ -217,17 +236,17 @@ function decisionRows(groups: { decision: Decision; comments: RawComment[] }[], 
   };
   return groups.flatMap(({ decision: d, comments }, i) => {
     const gate = d.gate ? GATE_NAME[d.gate] : "";
-    const tail = d.headline ? `，${d.result}` : "";
+    // 自動決定的結論是程式寫的；廠主與 Claude 寫的照原字。
+    const tail = d.headline ? `，${d.who === "auto" ? replaceCodes(d.result) : d.result}` : "";
     return comments.map((c, j): RawRecord => {
-      const body = plainComment(c.body);
       return {
         at: c.at,
         entryAt: d.at,
         source: "decision",
-        text: j === 0 ? `${decisionText(d)}${gate}${tail}` : leadOf(body),
+        text: j === 0 ? `${decisionText(d)}${gate}${tail}` : commentSentence(c.body),
         ref: githubRef(hrefOf(c)),
         cause: `decision:${i}`,
-        body,
+        body: plainComment(c.body),
         // 「規格」篩得到併進決定的那幾列。
         ...(d.station === "spec" ? { also: ["spec" as const] } : {}),
         ...(d.who === "owner" ? { answered: true as const } : {}),
@@ -245,7 +264,7 @@ function dispatchRows(task: Task, timeline: TimelineEvent[], account: string | n
     const current = task.status_labels[0];
     const last = task.label_events.filter((e) => e.action === "labeled" && e.label === current).at(-1);
     if (last) {
-      rows.push({ at: last.at, source: "status", text: `等待：${oneLine(task.waiting_note.reason, LINE_MAX)}`, ref, cause: statusCause(last.at) });
+      rows.push({ at: last.at, source: "status", text: `等待：${oneLine(replaceCodes(task.waiting_note.reason))}`, ref, cause: statusCause(last.at) });
     }
   }
   if (task.dispatch_stopped) {
@@ -257,7 +276,7 @@ function dispatchRows(task: Task, timeline: TimelineEvent[], account: string | n
     rows.push({
       at,
       source: "status",
-      text: `派工停手：${reason ?? "autopilot 沒有合併這一筆"}`,
+      text: `派工停手：${replaceCodes(reason ?? "autopilot 沒有合併這一筆")}`,
       ref: stop ? githubRef(links.comment(stop.id)) : ref,
       cause: statusCause(at),
       ...(stop ? { body: plainComment(stop.body) } : {}),
@@ -326,7 +345,7 @@ export function buildHistory(input: HistoryInput): HistoryResponse {
     const links = linksOf(input.repo, task.number);
     const groups = groupDecisions(decisionComments(timeline, pulls), stateChain(timeline, input.table), input.table);
     const decided = new Set(groups.flatMap((g) => g.comments.filter((c) => c.source === "issue").map((c) => commentKey(c.at, c.body))));
-    records.push(...statusRows(task, timeline, input.account, input.table, links, decided));
+    records.push(...statusRows(task, timeline, pulls, input.account, input.table, links, decided));
     const queues = input.queues.ok ? input.queues.value : [];
     const commits = input.commits?.ok ? input.commits.value : [];
     records.push(...pullRows(task, pulls, queues, commits, links));
