@@ -230,7 +230,8 @@
 .ul-row.minor {
   min-height: 48px;
 }
-.ul-t {
+/* 兩個 class：蓋得過 .update-log button 的 font: inherit。「還有 N 則」那一列同理 */
+.update-log .ul-t {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -244,7 +245,8 @@
 .ul-t span {
   min-width: 0;
 }
-.ul-t::before {
+.ul-t::before,
+.ul-rest::before {
   content: "";
   flex: none;
   width: 7px;
@@ -255,7 +257,8 @@
   transform: rotate(-45deg);
   transition: transform 0.12s;
 }
-.ul-t[aria-expanded="true"]::before {
+.ul-t[aria-expanded="true"]::before,
+.ul-rest[aria-expanded="true"]::before {
   transform: rotate(45deg);
 }
 div.ul-t::before {
@@ -334,14 +337,18 @@ button.ul-t:hover span {
   margin-left: 8px;
   vertical-align: middle;
 }
-.ul-rest {
-  display: block;
+/* 92px 是一則的左內距、類型欄、間隔加起來：箭頭與字才對得齊各則的 */
+.update-log .ul-rest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
+  min-height: 44px;
   text-align: left;
-  padding: 9px 16px 9px 115px;
+  padding: 0 16px 0 92px;
   border-top: 1px solid var(--ul-line);
   color: var(--ul-dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 .ul-rest:hover {
   background: var(--ul-hover);
