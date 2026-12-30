@@ -11,7 +11,7 @@ const base: GateSettings = interpretSettings(
   { ok: true, content: readFileSync(new URL("factory-preset.json", dir), "utf8"), sha: "f" },
 );
 const REVIEWED = base.reviewed_label;
-const withReview = (v: "stop" | "auto"): GateSettings => ({ ...base, cells: { ...base.cells, [REVIEW_GATE]: v } });
+const withReview = (v: "stop" | "auto"): GateSettings => ({ ...base, task_default: { ...base.task_default, [REVIEW_GATE]: v } });
 
 function task(number: number, status: string, gate: string[] = [], waiting = status === "fac-review-flagged"): Task {
   return {

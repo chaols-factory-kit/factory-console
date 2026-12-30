@@ -55,6 +55,8 @@ function settings(over: Partial<GateSettings> = {}): GateSettings {
     gates: IDS.map((id) => ({ id, name: `格-${id}` })),
     presets: PRESETS,
     cells: all("stop"),
+    task_default: all("stop"),
+    gate_label: "fac-gate-{gate}-{value}",
     preset: "engineer",
     parallel: 3,
     helpers: [],

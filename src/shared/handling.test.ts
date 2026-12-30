@@ -221,6 +221,23 @@ describe("taskHandling：沒有東西可看的子任務", () => {
     expect(taskHandling(stuck(), under("fac-gate-pm", { ...s, status: "unreadable" } as GateSettings))).toBe("owner");
   });
 
+  // 派工看的是驗證那一格從哪裡來（gates_for 的 inherited），不看別格。
+  const gates = ["requirements", "design", "tasks", "review", "verify"].map((id) => ({ id, name: id }));
+  const labelled = { ...s, gates, gate_label: "fac-gate-{gate}-{value}" } as GateSettings;
+
+  it("自己只貼別格的逐關標籤，驗證那一格仍沿用主任務：auto", () => {
+    expect(taskHandling(stuck({ gate_labels: ["fac-gate-design-stop"] }), under("fac-gate-pm", labelled))).toBe("auto");
+  });
+
+  it("自己貼驗證那一格的逐關標籤：照舊 owner", () => {
+    expect(taskHandling(stuck({ gate_labels: ["fac-gate-verify-stop"] }), under("fac-gate-pm", labelled))).toBe("owner");
+  });
+
+  it("關卡標籤讀不懂：owner", () => {
+    const parent = { gate_labels: ["fac-gate-pm", "fac-gate-verify-maybe"] };
+    expect(taskHandling(stuck(), { settings: labelled, parent: () => parent })).toBe("owner");
+  });
+
   it("重大、hold、異常框、要廠主回答的標籤：照舊 owner", () => {
     expect(taskHandling(stuck({ level: "major" }), under("fac-gate-pm"))).toBe("owner");
     expect(taskHandling(stuck({ items: [{ kind: "other", text: "x", cell: "verify", hold: true }] }), under("fac-gate-pm"))).toBe("owner");

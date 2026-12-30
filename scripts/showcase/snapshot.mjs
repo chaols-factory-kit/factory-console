@@ -11,7 +11,7 @@ export const MANIFEST_VERSION = 1;
 
 export class SnapshotError extends Error {}
 
-const SETTINGS_KEYS = ["status", "error", "gates", "presets", "cells", "preset", "parallel", "helpers", "legacy", "saveable", "always_stop", "reviewed_label"];
+const SETTINGS_KEYS = ["status", "error", "gates", "presets", "cells", "task_default", "gate_label", "preset", "parallel", "helpers", "legacy", "saveable", "always_stop", "reviewed_label"];
 const SETTINGS_ERROR = "設定讀不到";
 
 function assertLocal(base) {

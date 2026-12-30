@@ -11,7 +11,7 @@ const base: GateSettings = interpretSettings(
   { ok: true, content: readFileSync(new URL("factory-preset.json", dir), "utf8"), sha: "f" },
 );
 const REVIEWED = base.reviewed_label;
-const withReview = (v: "stop" | "auto"): GateSettings => ({ ...base, cells: { ...base.cells, [REVIEW_GATE]: v } });
+const withReview = (v: "stop" | "auto"): GateSettings => ({ ...base, task_default: { ...base.task_default, [REVIEW_GATE]: v } });
 // 模式標籤：審查那一格是停的與是自動的各挑一個。
 const presetWith = (v: "stop" | "auto") => base.presets.find((p) => p.gates[REVIEW_GATE] === v)?.label;
 const STOP_LABEL = presetWith("stop") as string;

@@ -20,7 +20,6 @@ import { DispatchTrigger, DispatchView } from "../dispatch/DispatchButton.tsx";
 import { MobileAnswer } from "../mobile/MobileAnswer.tsx";
 import { ActionMenu } from "../nav/ActionMenu.tsx";
 import { NewTaskDialog } from "../nav/NewTaskDialog.tsx";
-import { GateCard } from "../settings/GateCard.tsx";
 import { ApprovalBar } from "../specs/ApprovalBar.tsx";
 import { TestShell } from "../testing.tsx";
 import { SnapshotTime } from "./SnapshotTime.tsx";
@@ -75,7 +74,6 @@ const CASES: [string, ReactNode][] = [
   ["DispatchView", <DispatchView key="i" run={null} onRun={noop} />],
   ["CacheNote", <CacheNote key="j" task={cached} now="2026-12-12T01:00:00Z" />],
   ["ApprovalBar", <ApprovalBar key="k" feature={feature} onDone={noop} />],
-  ["GateCard", <GateCard key="m" task={openOne} settings={settings} />],
   ["MobileAnswer", <MobileAnswer key="n" task={openOne} failure={null} number={openOne.number} />],
   ["ActionMenu", <ActionMenu key="o" dispatch={{ run: null, error: undefined, onRun: noop }} />],
   ["NewTaskDialog", <NewTaskDialog key="p" opened onClose={noop} />],

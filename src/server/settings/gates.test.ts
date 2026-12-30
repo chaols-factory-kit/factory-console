@@ -170,6 +170,54 @@ describe("interpretSettings：舊的 dispatch.autopilot", () => {
   });
 });
 
+describe("interpretSettings：gate_label", () => {
+  const withTemplate = (v: unknown): FileResult => {
+    const doc = JSON.parse(text("gates.json")) as Record<string, unknown>;
+    if (v === undefined) delete doc.gate_label;
+    else doc.gate_label = v;
+    return ok(JSON.stringify(doc));
+  };
+
+  it("照 gates.json 的樣板讀", () => {
+    expect(interpretSettings(withTemplate("fac-x-{gate}-{value}"), factory({ gates: allStop.gates })).gate_label).toBe("fac-x-{gate}-{value}");
+  });
+
+  it("沒有、不是字串、缺洞：空字串，整份設定照樣讀得懂", () => {
+    for (const bad of [undefined, 3, null, "fac-gate-{gate}", "fac-gate-{value}"]) {
+      const s = interpretSettings(withTemplate(bad), factory({ gates: allStop.gates }));
+      expect(s.status).toBe("ok");
+      expect(s.gate_label).toBe("");
+    }
+  });
+});
+
+// task_default：一筆任務沒有任何標籤時派工用的五格（dispatch.py 的 gates_for）。
+describe("interpretSettings：task_default", () => {
+  const legacy = () => ({ ...cellsOf("stop"), review: "auto" });
+
+  it("有 dispatch.gates：等於 cells", () => {
+    const s = interpretSettings(GATES, factory({ gates: allStop.gates }));
+    expect(s.task_default).toEqual(s.cells);
+  });
+
+  it("全部 autopilot：等於 cells", () => {
+    const s = interpretSettings(GATES, factory({ autopilot: { enabled: true, when: "all" } }));
+    expect(s.task_default).toEqual(allAuto.gates);
+  });
+
+  it("兩者都沒有：審查那一格是 auto，cells 照舊", () => {
+    for (const dispatch of [{}, { autopilot: { enabled: false, when: "all" } }, { autopilot: { enabled: true, when: ["a"] } }]) {
+      const s = interpretSettings(GATES, factory(dispatch));
+      expect(s.task_default).toEqual(legacy());
+      expect(s.cells).toEqual(allStop.gates);
+    }
+  });
+
+  it("讀不到：空的", () => {
+    expect(interpretSettings(GATES, { ok: false, error: "x" }).task_default).toEqual({});
+  });
+});
+
 describe("interpretSettings：dispatch.parallel", () => {
   const withParallel = (parallel: unknown) => interpretSettings(GATES, factory({ gates: allStop.gates, parallel }));
   it("1 以上的整數照讀", () => {
