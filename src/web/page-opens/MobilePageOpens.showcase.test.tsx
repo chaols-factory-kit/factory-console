@@ -70,7 +70,7 @@ describe("展示版", () => {
     });
     await vi.waitFor(async () => {
       await act(async () => {});
-      expect(host.querySelector('.m-more a[href="#/m/learn"]')).not.toBeNull();
+      expect(host.querySelector('.m-more a[href="#/m/new-task"]')).not.toBeNull();
     });
     expect(host.textContent).not.toContain("每一頁被打開幾次");
     expect(host.querySelector('a[href="#/m/page-opens"]')).toBeNull();

@@ -147,12 +147,12 @@ describe("2.1 頂端一條", () => {
     expect(part(host, "action").querySelector('button[aria-haspopup="menu"]')).not.toBeNull();
   });
 
-  it("主導覽五格：產線、已完成、更新日誌、前情知識、用量，連到各自的頁，沒有待決定與筆數標", async () => {
+  it("主導覽四格：產線、已完成、更新日誌、用量，連到各自的頁，沒有待決定與筆數標", async () => {
     stubFetch();
     const host = await render({ tasks: [waiting(1)] });
     const links = navLinks(host);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/done", "#/update-log", "#/learn", "#/usage"]);
-    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "已完成", "更新日誌", "前情知識", "用量"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/done", "#/update-log", "#/usage"]);
+    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "已完成", "更新日誌", "用量"]);
     expect(host.querySelector('nav[aria-label="主導覽"] .nav-count')).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe("2.1 頂端一條", () => {
     expect((part(host, "repo") as HTMLButtonElement).disabled).toBe(true);
     await act(async () => part(host, "repo").click());
     expect(host.querySelector(".repo-popover")).toBeNull();
-    expect(navLinks(host)).toHaveLength(5);
+    expect(navLinks(host)).toHaveLength(4);
   });
 
   it("窄視窗換行：頂端與主導覽的樣式是 flex-wrap: wrap", async () => {

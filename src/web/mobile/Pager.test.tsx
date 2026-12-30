@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 const ROOTS: Route[] = [{ page: "m-line" }, { page: "m-home" }, { page: "m-done" }, { page: "m-specs" }, { page: "m-more" }] as Route[];
-const OTHERS = ["m-task", "m-spec", "m-answer", "m-review", "m-verify", "m-learn", "m-new-task", "m-dispatch", "m-spec-view"];
+const OTHERS = ["m-task", "m-spec", "m-answer", "m-review", "m-verify", "m-new-task", "m-dispatch", "m-spec-view"];
 
 async function renderShell(route: Route, waitingTotal: number | null = null): Promise<HTMLElement> {
   const host = document.createElement("div");

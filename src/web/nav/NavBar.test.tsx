@@ -34,14 +34,14 @@ const crumbs = (r: Route): string =>
 const count = (s: string, re: RegExp): number => s.match(re)?.length ?? 0;
 
 describe("MainNav", () => {
-  it("主導覽恰好五個連結：產線、已完成、更新日誌、前情知識、用量，文字固定，沒有待決定", () => {
+  it("主導覽恰好四個連結，依序：產線、已完成、更新日誌、用量，文字固定，沒有待決定", () => {
     for (const r of routes) {
       const m = mainNav(r);
-      expect(count(m, /<a /g)).toBe(5);
+      expect(count(m, /<a /g)).toBe(4);
+      expect([...m.matchAll(/<span class="nav-label">([^<]*)<\/span>/g)].map((x) => x[1])).toEqual(["產線", "已完成", "更新日誌", "用量"]);
       expect(m).not.toContain("待決定");
       expect(m).not.toContain("nav-count");
       expect(m).toMatch(/<a [^>]*href="#\/usage"[^>]*><span class="nav-label">用量<\/span><\/a>/);
-      expect(m).toMatch(/<a [^>]*href="#\/learn"[^>]*><span class="nav-label">前情知識<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/"[^>]*><span class="nav-label">產線<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/done"[^>]*><span class="nav-label">已完成<\/span><\/a>/);
       expect(m).toMatch(/<a [^>]*href="#\/update-log"[^>]*><span class="nav-label">更新日誌<\/span><\/a>/);

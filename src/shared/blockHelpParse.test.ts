@@ -38,8 +38,6 @@ _避免_：作坊
 
 先看最舊的那一筆，再回答。
 
-想了解更多：等級
-
 #### 狀態
 
 ##### 這一區是什麼
@@ -55,12 +53,6 @@ _避免_：作坊
 ##### 名詞與筆數
 
 沒有說明那一節。
-
-### 學習順序
-
-1. 工廠
-2. 等級
-3. 不存在的名詞
 `;
 
 // #1256 定稿，一字不改。「異常」不做。
@@ -124,12 +116,16 @@ describe("真實的 CONTEXT.md", () => {
     ]);
   });
 
-  it("畫面上的名稱：問號說明、學習順序與課文都沒有「風險說明」，檔案本身不改", () => {
+  it("畫面上的名稱：問號說明沒有「風險說明」，檔案本身不改", () => {
     const help = parseBlockHelp(text);
     expect(JSON.stringify(help)).not.toContain("風險說明");
-    const lesson = help.lessons.find((l) => l.name === "程式檢查結果");
-    expect(lesson?.body).toContain("程式檢查結果是審查站的產出");
+    expect(help.blocks.map((b) => b.name)).toContain("程式檢查結果");
     expect(text).toContain("### 風險說明 (risk note)");
+  });
+
+  it("「學習順序」那一節拿掉了，解析結果只有區塊說明", () => {
+    expect(text).not.toMatch(/^### 學習順序$/m);
+    expect(Object.keys(parseBlockHelp(text))).toEqual(["blocks"]);
   });
 
   it("「產線圖」說明：純文字，點框名只開關視窗，不再列筆數規則", () => {
@@ -148,7 +144,6 @@ describe("真實的 CONTEXT.md", () => {
       expect(b!.plain, name).toBe(slim);
       expect(b!.what, name).toBe("");
       expect(b!.terms, name).toBe("");
-      expect(b!.learn, name).toBeUndefined();
       expect((b!.plain!.match(/。/g) ?? []).length, `${name} 超過兩句`).toBeLessThanOrEqual(2);
       for (const w of ["這一區是什麼", "名詞與筆數", "你該怎麼做", "想了解更多", "配對算出", "不分頁", "一次一輪", "每次開頁重算"]) {
         expect(b!.plain, `${name} 含「${w}」`).not.toContain(w);
@@ -166,7 +161,6 @@ describe("真實的 CONTEXT.md", () => {
       expect(b!.plain, name).toBe(final);
       expect(b!.what, name).toBe("");
       expect(b!.terms, name).toBe("");
-      expect(b!.learn, name).toBeUndefined();
       for (const w of ["這一區是什麼", "名詞與筆數", "你該怎麼做", "想了解更多", "上排", "上面", "下面", "右欄", "右邊", "第一張", "最上"]) {
         expect(b!.plain, `${name} 含「${w}」`).not.toContain(w);
       }
@@ -210,21 +204,19 @@ describe("真實的 CONTEXT.md", () => {
 describe("parseBlockHelp", () => {
   const r = parseBlockHelp(FRAGMENT);
 
-  it("三節都有：what、terms、todo、learn", () => {
+  it("三節都有：what、terms、todo", () => {
     const b = r.blocks.find((x) => x.name === "待決定");
     expect(b).toEqual({
       name: "待決定",
       what: "列出待決定的任務。",
       terms: "**待決定**：筆數是 `fac-needs-decision` 的任務數。",
       todo: "先看最舊的那一筆，再回答。",
-      learn: "等級",
     });
   });
 
-  it("沒有『你該怎麼做』時 todo 是 undefined，learn 也省略", () => {
+  it("沒有『你該怎麼做』時 todo 是 undefined", () => {
     const b = r.blocks.find((x) => x.name === "狀態")!;
     expect(b.todo).toBeUndefined();
-    expect(b.learn).toBeUndefined();
     expect("todo" in b).toBe(false);
   });
 
@@ -232,16 +224,8 @@ describe("parseBlockHelp", () => {
     expect(r.blocks.map((x) => x.name)).toEqual(["待決定", "狀態"]);
   });
 
-  it("學習順序：順序、內文去掉 _避免_ 與註解，找不到的名詞 body 是 null 且不丟例外", () => {
-    expect(r.lessons).toEqual([
-      { order: 1, name: "工廠", body: "工廠是產出產品的地方。" },
-      { order: 2, name: "等級", body: "等級是格的別名。" },
-      { order: 3, name: "不存在的名詞", body: null },
-    ]);
-  });
-
-  it("沒有這兩節時回空陣列", () => {
-    expect(parseBlockHelp("# x\n")).toEqual({ blocks: [], lessons: [] });
+  it("沒有區塊說明那一節時回空陣列", () => {
+    expect(parseBlockHelp("# x\n")).toEqual({ blocks: [] });
   });
 
   it("沒有小標題的條目：plain 保留項目符號與分段，what 與 terms 是空字串", () => {
@@ -270,7 +254,6 @@ describe("parseBlockHelp", () => {
     const terms = parseContext(FRAGMENT).map((e) => e.term);
     expect(terms).toContain("工廠");
     expect(terms).not.toContain("區塊說明");
-    expect(terms).not.toContain("學習順序");
     expect(terms).not.toContain("待決定");
   });
 });

@@ -24,7 +24,6 @@ import { DispatchHaltContext } from "./halt/DispatchHaltContext.ts";
 import { useDispatchHalt } from "./halt/useDispatchHalt.ts";
 import { SendFeedProvider } from "./feedback/SendFeed.tsx";
 import { RowLockProvider } from "./feedback/useRowLock.ts";
-import { LearnPage } from "./learn/LearnPage.tsx";
 import { parseSeedSpeed } from "../shared/poll.ts";
 import { loadGaps, loadGapsSettled, pollGaps } from "./load/gaps.ts";
 import { useClock } from "./poll/clock.ts";
@@ -605,8 +604,6 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
             readAt={poll.polled ? poll.lastOk : null}
           />,
         );
-      case "m-learn":
-        return shell(<LearnPage lesson={rawRoute.lesson} />);
       case "m-task":
         return mobileTask();
       case "m-answer":
@@ -748,13 +745,6 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
       <Shell info={state.info} route={route} tasks={state.tasks} toast={watch.toast} feed={feed}>
         <ReadyWhen k="closed" done={closedSettled} />
         <History tasks={state.tasks} relations={relations} />
-      </Shell>
-    );
-  }
-  if (route.page === "learn") {
-    return (
-      <Shell info={state.info} route={route} tasks={state.tasks} toast={watch.toast} feed={feed}>
-        <LearnPage lesson={route.lesson} />
       </Shell>
     );
   }

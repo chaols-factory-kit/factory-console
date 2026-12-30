@@ -18,7 +18,6 @@ const USES: Route[] = [
 const NOT: Route[] = [
   { page: "usage" },
   { page: "update-log" },
-  { page: "learn", lesson: null },
   { page: "m-more" },
   { page: "m-specs" },
   { page: "m-new-task" },

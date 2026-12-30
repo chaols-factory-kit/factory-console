@@ -1,10 +1,7 @@
 import { screenName } from "./check-note.ts";
-import type { BlockHelp, Lesson } from "./model.ts";
+import type { BlockHelp } from "./model.ts";
 
-const TERM_HEADING = /^###\s+(.+?)\s*\(([^()]+)\)\s*$/;
-const ANY_HEADING = /^#{1,6}\s/;
 const SECTION_END = /^#{1,3}\s/;
-const LEARN = /^想了解更多：\s*(.+?)\s*$/;
 
 const WHAT = "這一區是什麼";
 const TERMS = "名詞與筆數";
@@ -48,16 +45,10 @@ function parseBlocks(lines: string[]): BlockHelp[] {
     }
     const parts: Record<string, string[]> = {};
     let current: string[] | undefined;
-    let learn: string | undefined;
     for (const line of entry.lines) {
       const h = /^#####\s+(.+?)\s*$/.exec(line);
       if (h) {
         current = parts[h[1]!] ?? (parts[h[1]!] = []);
-        continue;
-      }
-      const l = LEARN.exec(line.trim());
-      if (l) {
-        learn ??= l[1]!;
         continue;
       }
       current?.push(line);
@@ -70,48 +61,13 @@ function parseBlocks(lines: string[]): BlockHelp[] {
       what,
       terms: joinText(parts[TERMS] ?? []),
       ...(todo !== "" ? { todo } : {}),
-      ...(learn !== undefined ? { learn } : {}),
     });
   }
   return blocks;
 }
 
-// 名詞標題底下到下一個標題之間的文字，去掉 `_避免_` 行與註解。
-function termBodies(lines: string[]): Map<string, string> {
-  const bodies = new Map<string, string>();
-  for (let i = 0; i < lines.length; i++) {
-    const m = TERM_HEADING.exec(lines[i]!);
-    if (!m) continue;
-    const body: string[] = [];
-    for (let j = i + 1; j < lines.length; j++) {
-      const line = lines[j]!;
-      if (ANY_HEADING.test(line)) break;
-      const t = line.trim();
-      if (t.startsWith("<!--") || t.startsWith("_避免_")) continue;
-      body.push(line);
-    }
-    const text = joinText(body);
-    for (const term of [m[1]!.trim(), m[2]!.trim()]) if (!bodies.has(term)) bodies.set(term, text);
-  }
-  return bodies;
-}
-
-function parseLessons(lines: string[]): Lesson[] {
-  const section = sectionLines(lines, "學習順序");
-  if (!section) return [];
-  const bodies = termBodies(lines);
-  const lessons: Lesson[] = [];
-  for (const line of section) {
-    const m = /^\s*\d+[.)]\s+(.+?)\s*$/.exec(line);
-    if (!m) continue;
-    const name = m[1]!;
-    lessons.push({ order: lessons.length + 1, name, body: bodies.get(name) ?? null });
-  }
-  return lessons;
-}
-
-// 純函式。解析不丟例外：缺的就省略，找不到的名詞 body 是 null。
-export function parseBlockHelp(text: string): { blocks: BlockHelp[]; lessons: Lesson[] } {
+// 純函式。解析不丟例外：缺的就省略。
+export function parseBlockHelp(text: string): { blocks: BlockHelp[] } {
   const lines = screenName(text).split(/\r?\n/);
-  return { blocks: parseBlocks(lines), lessons: parseLessons(lines) };
+  return { blocks: parseBlocks(lines) };
 }

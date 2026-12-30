@@ -15,10 +15,9 @@
       "update-log-item": { "desktop": 5, "mobile": 0 },
       "spec": { "desktop": 0, "mobile": 12 },
       "usage": { "desktop": 11, "mobile": 0 },
-      "learn": { "desktop": 2, "mobile": 0 },
       "new-task": { "desktop": 0, "mobile": 2 },
       "outer-loop": { "desktop": 4, "mobile": 1 },
-      "scaffold-diff": { "desktop": 2, "mobile": 1 },
+      "scaffold-diff": { "desktop": 2, "mobile": 0 },
       "page-opens": { "desktop": 0, "mobile": 4 }
     }
   },
@@ -38,7 +37,6 @@
       "update-log-item": { "desktop": 5, "mobile": 0 },
       "spec": { "desktop": 0, "mobile": 12 },
       "usage": { "desktop": 11, "mobile": 0 },
-      "learn": { "desktop": 2, "mobile": 1 },
       "new-task": { "desktop": 0, "mobile": 2 },
       "dispatch": { "desktop": 0, "mobile": 1 },
       "factory-log": { "desktop": 3, "mobile": 1 },
@@ -70,10 +68,9 @@
       "update-log-item": { "desktop": 5, "mobile": 0 },
       "spec": { "desktop": 0, "mobile": 12 },
       "usage": { "desktop": 11, "mobile": 0 },
-      "learn": { "desktop": 2, "mobile": 0 },
       "new-task": { "desktop": 0, "mobile": 2 },
       "outer-loop": { "desktop": 4, "mobile": 1 },
-      "scaffold-diff": { "desktop": 2, "mobile": 1 },
+      "scaffold-diff": { "desktop": 2, "mobile": 0 },
       "page-opens": { "desktop": 0, "mobile": 4 }
     }
   },

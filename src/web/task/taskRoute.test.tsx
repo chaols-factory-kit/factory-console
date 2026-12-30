@@ -175,7 +175,7 @@ describe("電腦版主導覽沒有「待決定」", () => {
 
   it("有任務在等，主導覽也沒有那一格", async () => {
     const host = await mountAt("#/");
-    expect(navLinks(host).map((a) => a.textContent)).toEqual(["產線", "已完成", "更新日誌", "前情知識", "用量"]);
+    expect(navLinks(host).map((a) => a.textContent)).toEqual(["產線", "已完成", "更新日誌", "用量"]);
   });
 
   it("進在等的任務頁，亮的是產線", async () => {

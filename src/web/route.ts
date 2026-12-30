@@ -23,8 +23,6 @@ export type Route =
   // 與腳手架差異。
   | { page: "scaffold-diff" }
   | { page: "m-scaffold-diff" }
-  | { page: "learn"; lesson: string | null }
-  | { page: "m-learn"; lesson: string | null }
   | { page: "m-home" }
   | { page: "m-line" }
   | { page: "m-done" }
@@ -71,16 +69,9 @@ export function routeForViewport(route: Route, mobile: boolean): Route {
   return route;
 }
 
-// 前情知識頁。課名壞的百分比編碼回 null，頁面照開。
-function learnLesson(part: string | undefined): string | null {
-  return part === undefined ? null : decoded(part);
-}
-
 // 手機的路由。壞的百分比編碼回手機首頁；壞的編號帶 null 與原字，同 task。
 function parseMobile(hash: string): Route | null {
   if (/^#\/m\/?$/.test(hash)) return { page: "m-home" };
-  const l = /^#\/m\/learn(?:\/([^/]+))?\/?$/.exec(hash);
-  if (l) return { page: "m-learn", lesson: learnLesson(l[1]) };
   if (/^#\/m\/line\/?$/.test(hash)) return { page: "m-line" };
   if (/^#\/m\/done\/?$/.test(hash)) return { page: "m-done" };
   if (/^#\/m\/more\/?$/.test(hash)) return { page: "m-more" };
@@ -146,8 +137,6 @@ export function parseRoute(rawHash: string): Route {
   if (/^#\/outer-loop-log\/?$/.test(hash)) return { page: "factory-log" };
   if (/^#\/outer-loop\/?$/.test(hash)) return { page: "outer-loop" };
   if (/^#\/scaffold-diff\/?$/.test(hash)) return { page: "scaffold-diff" };
-  const learn = /^#\/learn(?:\/([^/]+))?\/?$/.exec(hash);
-  if (learn) return { page: "learn", lesson: learnLesson(learn[1]) };
   // 帶位置的網址：#/task/<編號>/at/<key>/<位置>。認不得的 at 段跟認不得的站同一條路。
   const a = /^#\/task\/([^/]*)\/at(?:\/(.*))?$/.exec(hash);
   if (a) {

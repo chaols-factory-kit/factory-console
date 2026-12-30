@@ -34,11 +34,12 @@ afterEach(() => {
 
 vi.mock("virtual:block-help", () => {
   const blocks: BlockHelp[] = [
-    { name: "待決定", what: "這是**待決定**。", terms: "- 排序：等級\n- 每張卡有編號", todo: "1. 點決定", learn: "待決定" },
+    // learn 是拿掉的舊欄位：就算資料帶著它，也不畫連結。
+    { name: "待決定", what: "這是**待決定**。", terms: "- 排序：等級\n- 每張卡有編號", todo: "1. 點決定", learn: "待決定" } as BlockHelp,
     { name: "狀態", what: "五格 <b>總數</b>", terms: "沒有按鈕" },
     { name: "純文字", what: "", terms: "", plain: "第一段。\n\n- 甲\n- 乙" },
   ];
-  return { blockHelp: { blocks, lessons: [] } };
+  return { blockHelp: { blocks } };
 });
 
 // 執行時不該有任何請求：fetch 換成會丟錯的函式，被叫到就留下紀錄。
@@ -93,7 +94,7 @@ describe("HelpButton 與 HelpDialog", () => {
     expect(dialogs().length).toBe(0);
   });
 
-  it("點了開視窗，不發任何請求，畫三節與連結", async () => {
+  it("點了開視窗，不發任何請求，畫三節，沒有「想了解更多」連結", async () => {
     await mount();
     await click(btn("待決定"));
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -102,16 +103,15 @@ describe("HelpButton 與 HelpDialog", () => {
     expect(d.textContent).toContain("名詞與筆數");
     expect(d.textContent).toContain("你該怎麼做");
     expect(d.querySelector("strong")?.textContent).toBe("待決定");
-    const a = [...d.querySelectorAll("a")].find((x) => x.textContent === "想了解更多：待決定")!;
-    expect(a.getAttribute("href")).toBe("#/learn/%E5%BE%85%E6%B1%BA%E5%AE%9A");
+    expect(d.textContent).not.toContain("想了解更多");
+    expect(d.querySelector("a")).toBeNull();
   });
 
-  it("沒有 todo 就不畫「你該怎麼做」，沒有 learn 就不畫連結", async () => {
+  it("沒有 todo 就不畫「你該怎麼做」", async () => {
     await mount();
     await click(btn("狀態"));
     const d = document.querySelector('[role="dialog"]')!;
     expect(d.textContent).not.toContain("你該怎麼做");
-    expect(d.textContent).not.toContain("想了解更多");
   });
 
   it("純文字條目：只畫那段文字與項目符號，沒有任何小標題，視窗標題是問號的名字", async () => {
@@ -271,20 +271,11 @@ describe("HelpButton 與 HelpDialog", () => {
     }
   });
 
-  it("手機寬度時全螢幕，連結指向 #/m/learn", async () => {
+  it("手機寬度時全螢幕，沒有連結", async () => {
     mobile = true;
     await mount();
     await click(btn("待決定"));
     expect(document.querySelector(".mantine-Modal-content")?.getAttribute("data-full-screen")).toBe("true");
-    const a = [...document.querySelectorAll('[role="dialog"] a')].find((x) => x.textContent?.startsWith("想了解更多"))!;
-    expect(a.getAttribute("href")?.startsWith("#/m/learn/")).toBe(true);
-  });
-
-  it("點連結關閉視窗", async () => {
-    await mount();
-    await click(btn("待決定"));
-    const a = [...document.querySelectorAll('[role="dialog"] a')].find((x) => x.textContent?.startsWith("想了解更多"))!;
-    await click(a);
-    expect(dialogs().length).toBe(0);
+    expect(document.querySelector('[role="dialog"] a')).toBeNull();
   });
 });

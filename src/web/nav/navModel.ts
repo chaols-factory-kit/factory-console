@@ -1,6 +1,6 @@
 import type { Route } from "../route.ts";
 
-export type NavKey = "home" | "done" | "specs" | "learn" | "usage";
+export type NavKey = "home" | "done" | "specs" | "usage";
 // href 是 null 的是最後一段，畫純文字。
 export interface Crumb {
   label: string;
@@ -66,9 +66,6 @@ export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView
       return { current: "home", crumbs: [] };
     case "done":
       return { current: "done", crumbs: [] };
-    case "learn":
-    case "m-learn":
-      return { current: "learn", crumbs: [] };
     case "usage":
       return { current: "usage", crumbs: [] };
     case "task": {
