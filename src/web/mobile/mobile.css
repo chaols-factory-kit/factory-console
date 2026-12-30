@@ -6,7 +6,8 @@
   width: 100%;
   max-width: 100%;
   min-height: 100vh;
-  overflow-x: hidden;
+  /* clip 不是 hidden：hidden 會讓外殼自己變成捲動範圍，裡面的 sticky（頁首、目錄按鈕）黏不住。一樣不橫向捲。 */
+  overflow-x: clip;
   overflow-wrap: anywhere;
 }
 
@@ -23,17 +24,16 @@
   max-width: 100%;
 }
 
-/* 有設計稿區（任務頁的內文那一步）：hidden 會讓外殼自己變成捲動範圍，裡面的 sticky 不作用；clip 照樣不橫向捲。
-   頂端那一條與目錄按鈕維持跟著頁面捲走。 */
-.m-shell:has([data-block="design-preview"]) {
-  overflow-x: clip;
-}
-.m-shell:has([data-block="design-preview"]) .m-header {
+/* 外殼是 clip 之後貼底的東西會開始生效。固定頁首只處理頂端，擋回原樣。
+   .spec-bar 自己會捲，裡面的決定列本來就貼得住，除外。 */
+.m-shell .action-dock:not([data-flow]),
+.m-shell [data-block="return-bar"]:not(.spec-bar *) {
   position: relative;
 }
-.m-shell:has([data-block="design-preview"]) .reading-toc-float {
-  position: relative;
-  top: 0;
+
+/* 目錄按鈕固定在頁首下面：後面的每一段都讓開，不只緊接的那一段（跟電腦版任務頁一樣）。 */
+.m-step-content > .reading-toc-float ~ * {
+  padding-right: 44px;
 }
 
 /* 手機頂端：一行約 48px，左 repo 名，右鈴鐺。不橫向捲動。 */
@@ -255,6 +255,8 @@
   padding: 12px 16px;
   padding-bottom: calc(56px + 12px + env(safe-area-inset-bottom));
   overflow-wrap: anywhere;
+  --page-top: var(--top-bar-h, 48px);
+  --sticky-base: var(--page-top, 0px);
 }
 
 /* 任務頁的浮鈕出現時，底部再讓出它（離分頁列 16px、高 44px），捲到底的最後一段才在它上面。 */
@@ -304,6 +306,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
+  /* 分頁自己捲，頁首不在它裡面，不用讓。 */
+  --page-top: 0px;
+  --sticky-base: 0px;
 }
 
 /* 到盡頭：邊緣一條 2px 的細線，放手後隨橫帶彈回。 */
