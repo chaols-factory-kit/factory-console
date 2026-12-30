@@ -3,6 +3,7 @@ import type { Console } from "../../shared/model.ts";
 import { TabDone, TabLine, TabMore, TabSpecs, TabWaiting, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { LiveAgeCell } from "../nav/LiveAgeCell.tsx";
+import { useHeaderHeight } from "../nav/useHeaderHeight.ts";
 import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
 import { GateTip } from "../notify/GateTip.tsx";
 import type { ToastBatch } from "../notify/matchToast.ts";
@@ -95,6 +96,8 @@ export function MobileShell({
   waitingTotal?: number | null;
   toast?: ToastBatch | null;
 }): ReactNode {
+  const headerRef = useRef<HTMLElement>(null);
+  useHeaderHeight(headerRef);
   const current = route === undefined ? null : tabOf(route, closedTask);
   const gray = waitingTotal === 0 && current !== "waiting";
   const badge = badgeText(pending);
@@ -112,7 +115,7 @@ export function MobileShell({
   });
   return (
     <div className="m-shell">
-      <header className="m-header">
+      <header className="m-header" ref={headerRef}>
         <span className="m-repo">Factory Console</span>
         <LiveAgeCell />
         <Bell feed={feed} />

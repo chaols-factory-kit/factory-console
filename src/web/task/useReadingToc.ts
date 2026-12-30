@@ -80,8 +80,10 @@ export function useReadingToc(scope: RefObject<HTMLElement | null>, key: string)
     const list = ids.split("\n");
     setSeen(list[0]!);
     if (typeof IntersectionObserver === "undefined") return;
+    // 固定頁首蓋住視窗上緣的那一段。抽屜裡、分頁裡沒有，是 0。頁首換行高度會變，用的時候才讀。
+    const pageTop = (): number => Number.parseFloat(getComputedStyle(el).getPropertyValue("--page-top")) || 0;
     const decide = (): void => {
-      const top = Math.max(el.getBoundingClientRect().top, 0) + 8;
+      const top = Math.max(el.getBoundingClientRect().top, pageTop()) + 8;
       let current = list[0]!;
       for (const id of list) {
         const h = document.getElementById(id);
@@ -90,7 +92,7 @@ export function useReadingToc(scope: RefObject<HTMLElement | null>, key: string)
       setSeen(current);
       setPicked(null);
     };
-    const io = new IntersectionObserver(decide, { rootMargin: "0px 0px -80% 0px", threshold: [0, 1] });
+    const io = new IntersectionObserver(decide, { rootMargin: `${-pageTop()}px 0px -80% 0px`, threshold: [0, 1] });
     for (const id of list) {
       const h = document.getElementById(id);
       if (h !== null) io.observe(h);

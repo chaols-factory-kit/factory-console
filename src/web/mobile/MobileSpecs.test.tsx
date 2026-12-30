@@ -215,7 +215,8 @@ describe("手機三處不橫向捲動（寬度斷言）", () => {
   const logCss = readFileSync(resolve(process.cwd(), "src/web/updatelog/updatelog.css"), "utf8");
 
   it("外殼不橫向捲、每個元素不超出外殼", () => {
-    expect(/\.m-shell\s*\{[^}]*overflow-x:\s*hidden/.test(mobileCss)).toBe(true);
+    // clip 一樣不橫向捲，而且不讓外殼變成捲動範圍，頁首才黏得住（specs/sticky-header 6.2）。
+    expect(/\.m-shell\s*\{[^}]*overflow-x:\s*clip/.test(mobileCss)).toBe(true);
     expect(/\.m-shell \*[^{]*\{[^}]*max-width:\s*100%/.test(mobileCss)).toBe(true);
   });
 

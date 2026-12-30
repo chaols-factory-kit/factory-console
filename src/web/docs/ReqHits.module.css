@@ -1,18 +1,9 @@
 /* 從拆單的「對應需求」跳過來時的標亮與最上面那一行。樣子照 docs/design/task-split-order/。 */
 
-/* 手機外殼的 overflow-x: hidden 讓裡面的 sticky 黏不住。有這一行的時候改成 clip，一樣不橫向捲。
-   頂端列照舊跟著捲走，不跟著固定住。 */
-:global(.m-shell):has(.bar) {
-  overflow-x: clip;
-}
-
-:global(.m-shell):has(.bar) :global(.m-header) {
-  position: static;
-}
-
 .bar {
   position: sticky;
-  top: 0;
+  /* 停在固定的頁首下面。抽屜裡是 0。 */
+  top: var(--page-top, 0px);
   z-index: 7;
   padding: 8px 10px;
   border-bottom: 1px solid var(--mantine-color-default-border);

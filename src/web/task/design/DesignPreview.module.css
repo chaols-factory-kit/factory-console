@@ -142,9 +142,10 @@ button.toggle[aria-expanded="true"] {
 .paper :global(.text) :is(pre, code) {
   background: var(--mantine-color-body);
 }
-/* 按目錄跳過去時，標題不藏在貼住的列下面。 */
+/* 按目錄跳過去時，標題不藏在貼住的列下面。
+   --sticky-base 含了頁首高度，而根元素的 scroll-padding-top 已經讓過一次：扣掉 --page-top。 */
 .paper :global(.text) :is(h1, h2, h3, h4, h5, h6) {
-  scroll-margin-top: calc(var(--sticky-base, 0px) + var(--head-h) * (var(--depth, 0) + 1));
+  scroll-margin-top: calc(var(--sticky-base, 0px) - var(--page-top, 0px) + var(--head-h) * (var(--depth, 0) + 1));
 }
 @media (max-width: 600px) {
   .paper {

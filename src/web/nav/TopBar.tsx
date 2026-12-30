@@ -1,5 +1,5 @@
 import { Title } from "@mantine/core";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { Console, Task } from "../../shared/model.ts";
 import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
 import type { BellFeed } from "../notify/useBellFeed.ts";
@@ -14,6 +14,7 @@ import { RepoChip } from "./RepoChip.tsx";
 import { SettingsMenu } from "./SettingsMenu.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { SnapshotTime } from "../showcase/SnapshotTime.tsx";
+import { useHeaderHeight } from "./useHeaderHeight.ts";
 import { useUsageMenuContext } from "../usage/UsageMenuContext.tsx";
 import { useVersionContext } from "../version/VersionContext.tsx";
 
@@ -43,16 +44,7 @@ export function TopBar({
   const v = navModel(route, tasks);
   const headerRef = useRef<HTMLElement>(null);
 
-  // 把頂端的高度寫進 --top-bar-h，頁內提示用它排在頂端下面。沒有 ResizeObserver 就不量。
-  useEffect(() => {
-    const el = headerRef.current;
-    if (el === null || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      document.documentElement.style.setProperty("--top-bar-h", `${el.offsetHeight}px`);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useHeaderHeight(headerRef);
 
   return (
     <div className="top-wrap">

@@ -86,9 +86,10 @@ describe("貼在頂端", () => {
     expect(rule(".body", drawer)).toContain("padding: 12px;");
   });
 
+  // 頁首由根元素的 scroll-padding-top 讓，這裡扣掉 --page-top 才不會算兩次。
   it("灰底裡的標題有 scroll-margin-top，跳過去不藏在貼住的列下面", () => {
     expect(rule(".paper :global(.text) :is(h1, h2, h3, h4, h5, h6)")).toBe(
-      "scroll-margin-top: calc(var(--sticky-base, 0px) + var(--head-h) * (var(--depth, 0) + 1));",
+      "scroll-margin-top: calc(var(--sticky-base, 0px) - var(--page-top, 0px) + var(--head-h) * (var(--depth, 0) + 1));",
     );
   });
 
@@ -100,16 +101,10 @@ describe("貼在頂端", () => {
 
 describe("手機外殼", () => {
   const mobile = parse(read("mobile/mobile.css"));
-  const SHELL = '.m-shell:has([data-block="design-preview"])';
-
-  it("三條規則只選到有設計稿區的 .m-shell", () => {
-    expect(rule(SHELL, mobile)).toBe("overflow-x: clip;");
-    expect(rule(`${SHELL} .m-header`, mobile)).toBe("position: relative;");
-    expect(rule(`${SHELL} .reading-toc-float`, mobile)).toBe("position: relative; top: 0;");
-  });
-
-  it("原本的 .m-shell 規則不改", () => {
-    expect(rule(".m-shell", mobile)).toContain("overflow-x: hidden;");
+  // sticky-header 起每一頁的手機外殼都是 clip、頁首固定，不再分有沒有設計稿區。
+  it("有沒有設計稿區都一樣：外殼是 clip，頁首與目錄按鈕固定", () => {
+    expect([...mobile.keys()].filter((k) => k.includes('.m-shell:has([data-block="design-preview"])'))).toEqual([]);
+    expect(rule(".m-shell", mobile)).toContain("overflow-x: clip;");
     expect(rule(".m-header", mobile)).toContain("position: sticky;");
   });
 });

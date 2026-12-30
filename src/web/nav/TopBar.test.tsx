@@ -344,12 +344,12 @@ describe("overlay-float 1：頂端面板浮起來", () => {
     expect(host.querySelector(".top-panel")).toBeNull();
   });
 
-  it("styles.css：沒有 .top-panel；.top-wrap 是 relative 且沒有 z-index", async () => {
+  it("styles.css：沒有 .top-panel；.top-wrap 貼在頂端（sticky-header）", async () => {
     const text = await css();
     expect(text).not.toContain(".top-panel");
     const wrap = ruleOf(text, ".top-wrap");
-    expect(wrap).toMatch(/position:\s*relative/);
-    expect(wrap).not.toContain("z-index");
+    expect(wrap).toMatch(/position:\s*sticky/);
+    expect(z(wrap)).toBe(100);
   });
 
   it("src/web/nav/Panel.tsx 不存在", async () => {
