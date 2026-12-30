@@ -2,7 +2,7 @@
 
 順序：1 與 2 不用互等，3 等 1 與 2。
 
-- [ ] 1. 佇列資料
+- [x] 1. 佇列資料
   - _Depends: none_
 - [x] 1.1 型別與「平常」的算法
   - `QueueEntry`、`QueueState`、`PullRequest.queue` 加欄位，照 design 第 6 節
@@ -10,7 +10,7 @@
   - 可觀察完成狀態：測試涵蓋空清單、4 個（`null`）、5 個、超過 20 個只算前 20 個、不到 1 分鐘的不算
   - _Requirements: 4.1, 4.3, 4.4_
   - _Boundary: 佇列資料_
-- [ ] 1.2 從 GitHub 讀排進去的時間與檢查用時
+- [x] 1.2 從 GitHub 讀排進去的時間與檢查用時
   - 佇列查詢加 `enqueuedAt`，先對 GitHub GraphQL 文件確認欄位名
   - `getMergeCheckDurations`：github 來源實作、`cached.ts` 快取 10 分鐘（讀失敗也快取）
   - `readQueueInput` 只在有開著的 PR 在佇列裡時呼叫；丟例外當 `null`
