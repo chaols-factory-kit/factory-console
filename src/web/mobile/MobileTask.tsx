@@ -113,6 +113,12 @@ function TaskBody({
   const shown = full.task ?? task;
   // 進任務頁讀一次歷史，入口與歷史頁共用。已關任務等完整版讀完再讀：精簡版與完整版的留言數不同，會讀兩次。
   const taskHistory = useHistoryOf(shown, full.state !== "loading");
+  // 歷史頁要展開哪一件（entryKey）。只記在任務頁，不進網址。離開歷史頁就忘掉。
+  const [historyTarget, setHistoryTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!history) return;
+    return () => setHistoryTarget(null);
+  }, [history]);
   // 狀態那一行與剛移走提醒用的步驟：規格四步用不到，不讀規格。
   const parentNumber = relation !== undefined && relation.status === "ok" ? relation.parent : null;
   const parent = parentNumber === null ? null : (tasks.find((t) => t.number === parentNumber) ?? null);
@@ -187,7 +193,7 @@ function TaskBody({
     );
   }
   // 歷史頁換掉任務頁。TaskBody 不重掛，回任務頁時選著的那一步還在。
-  if (history) return <MobileHistory number={task.number} history={taskHistory} />;
+  if (history) return <MobileHistory number={task.number} title={task.title} history={taskHistory} target={historyTarget} />;
   return (
     <ArticlePullSource pulls={shown.pulls}>
       <div className="m-task">

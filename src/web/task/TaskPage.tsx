@@ -336,6 +336,14 @@ function TaskPageBody({
   useEffect(() => dropReqJump(), [station, run, history, at, dropReqJump]);
   const selected: StepKey = reqJump.active !== null && docsListed ? "spec-requirements" : fromUrl;
   const selectedStation = stationOfStep(selected);
+  // 中欄是歷史頁（定位畫面蓋過它）：左欄不選任何站。
+  const historyShown = history && at === undefined;
+  // 歷史頁要展開哪一件（entryKey）。只記在任務頁，不進網址。離開歷史頁就忘掉。
+  const [historyTarget, setHistoryTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!historyShown) return;
+    return () => setHistoryTarget(null);
+  }, [historyShown]);
   // 工人失敗的執行紀錄連結放在正在寫的那一份上面；規格以外的站照舊。
   // 分辨站的中欄自己畫這個連結（triage-middle-states R5.1），這裡不重複。
   const failedLinkHere =
@@ -424,12 +432,12 @@ function TaskPageBody({
         <div className="three-col-body" data-task-station={selectedStation ?? selected}>
           <ColumnBusyScope name="col-left">
             <nav className="three-col-left" aria-label="步驟">
-              <StepRail steps={paused?.relabel ? haltSteps(steps) : steps} selected={selected} onSelect={select} panelId={PANEL_ID} />
+              <StepRail steps={paused?.relabel ? haltSteps(steps) : steps} selected={historyShown ? null : selected} onSelect={select} panelId={PANEL_ID} />
               <FollowButton mode={follow.mode} newsStation={follow.newsStation} onFollow={followNow} />
             </nav>
           </ColumnBusyScope>
           <ColumnBusyScope name="col-middle">
-          <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} aria-labelledby={`line-tab-${selected}`} className={`handling-tabpanel three-col-mid ${widthCss.article}`}>
+          <ReadingScope scopeRef={scopeRef} role="tabpanel" id={PANEL_ID} {...(historyShown ? { "aria-label": "完整歷史" } : { "aria-labelledby": `line-tab-${selected}` })} className={`handling-tabpanel three-col-mid ${widthCss.article}`}>
             <DesignClosedContext.Provider value={designClosed}>
             <RevealContext.Provider value={reveal}>
             <ReqJumpContext.Provider value={reqJump}>
@@ -441,7 +449,7 @@ function TaskPageBody({
             {at !== undefined ? (
               <PositionView number={task.number} at={at} />
             ) : history ? (
-              <HistoryPage number={task.number} history={taskHistory} back={back} />
+              <HistoryPage number={task.number} history={taskHistory} back={back} target={historyTarget} />
             ) : run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selected === "subtasks" ? (
@@ -503,7 +511,7 @@ function TaskPageBody({
                 {rail}
               </aside>
             ) : (
-              <InfoToggle>{rail}</InfoToggle>
+              <InfoToggle historyShown={historyShown}>{rail}</InfoToggle>
             )}
           </ColumnBusyScope>
         </div>

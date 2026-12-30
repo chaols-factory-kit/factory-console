@@ -80,6 +80,81 @@ const other = tasks.find((x) => x.state === "open" && x.place?.state === "waitin
 const closedTask = tasks.find((x) => x.state === "closed")!;
 const reread = (): Task[] => tasks.map((x) => ({ ...x }));
 
+describe("歷史頁與左欄", () => {
+  const tabs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('nav [role="tab"]')];
+  const selectedTabs = (host: HTMLElement): HTMLElement[] => tabs(host).filter((t) => t.getAttribute("aria-selected") === "true");
+
+  it("歷史頁開著：左欄沒有選中的站，第一個能選的站仍可用鍵盤聚焦", async () => {
+    const { host } = await mount(askingWide.number, [askingWide], `#/task/${askingWide.number}/history`, { history: true });
+    expect(host.querySelector("[data-history]")).not.toBeNull();
+    expect(selectedTabs(host)).toEqual([]);
+    const focusable = tabs(host).filter((t) => t.tabIndex === 0);
+    expect(focusable).toEqual([tabs(host).find((t) => t.getAttribute("aria-disabled") !== "true")]);
+    expect(host.querySelector('[role="tabpanel"]')!.getAttribute("aria-labelledby")).toBeNull();
+    expect(host.querySelector('[role="tabpanel"]')!.getAttribute("aria-label")).toBe("完整歷史");
+  });
+
+  // 歷史跟著網址走的任務頁，從歷史頁開始；`start` 給別的網址就從那裡開始。
+  const mountRouted = async (start = `#/task/${askingWide.number}/history`): Promise<HTMLElement> => {
+    const number = askingWide.number;
+    window.location.hash = start;
+    function WithHistory(): ReturnType<typeof Routed> {
+      const [hash, setHash] = useState(window.location.hash);
+      useEffect(() => {
+        const on = (): void => setHash(window.location.hash);
+        window.addEventListener("hashchange", on);
+        return () => window.removeEventListener("hashchange", on);
+      }, []);
+      return <Routed list={[askingWide]} number={number} extra={{ history: hash.endsWith("/history") }} />;
+    }
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createTestRoot(host);
+    await act(async () => {
+      root.render(
+        <Providers>
+          <WithHistory />
+        </Providers>,
+      );
+    });
+    return host;
+  };
+
+  it("從資訊抽屜打開完整歷史，抽屜收起", async () => {
+    const host = await mountRouted(`#/task/${askingWide.number}`);
+    const toggle = host.querySelector<HTMLButtonElement>('[data-part="info-toggle"]')!;
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await act(async () => {
+      window.location.hash = `#/task/${askingWide.number}/history`;
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(host.querySelector("[data-history]")).not.toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("點任何一站回到那一站", async () => {
+    const number = askingWide.number;
+    const host = await mountRouted();
+    const count = tabs(host).filter((t) => t.getAttribute("aria-disabled") !== "true").length;
+    expect(count).toBeGreaterThan(1);
+    for (let i = 0; i < count; i++) {
+      await act(async () => {
+        window.location.hash = `#/task/${number}/history`;
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      const tab = tabs(host).filter((t) => t.getAttribute("aria-disabled") !== "true")[i]!;
+      const step = tab.dataset.step;
+      await act(async () => {
+        tab.click();
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(host.querySelector("[data-history]"), step).toBeNull();
+      expect(selectedTabs(host).map((t) => t.dataset.step), step).toEqual([step]);
+    }
+  });
+});
+
 // 一筆走過分辨到審查、現在在實作、沒在等的任務：分辨、規格以外都看得到「能點」與「不能點」。
 function walking(current: Station, visited: Station[]): Task {
   const base = structuredClone(tasks.find((x) => x.state === "open" && x.place?.state !== "waiting" && x.line != null)!);

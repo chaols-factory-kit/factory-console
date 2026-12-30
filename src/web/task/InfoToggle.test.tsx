@@ -76,6 +76,29 @@ describe("InfoToggle 窄視窗", () => {
     expect(host.querySelector('[data-test="rail-content"]')).toBe(before);
   });
 
+  it("中欄換成歷史頁時收起抽屜，不蓋在上面；之後照樣打得開", async () => {
+    const host = await mount();
+    const btn = host.querySelector<HTMLButtonElement>('[data-part="info-toggle"]')!;
+    const openOf = (): string | null => host.querySelector('[data-block="info-rail"]')!.getAttribute("data-open");
+    const render = async (historyShown: boolean): Promise<void> => {
+      await act(async () => {
+        root.render(
+          <Providers>
+            <InfoToggle historyShown={historyShown}>
+              <p data-test="rail-content">右欄內容</p>
+            </InfoToggle>
+          </Providers>,
+        );
+      });
+    };
+    await act(async () => btn.click());
+    await render(true);
+    expect(openOf()).toBe("false");
+    await act(async () => btn.click());
+    await render(true);
+    expect(openOf()).toBe("true");
+  });
+
   it("按鈕只改畫面，不發請求", async () => {
     const host = await mount();
     const btn = host.querySelector<HTMLButtonElement>('[data-part="info-toggle"]')!;

@@ -26,7 +26,7 @@ function Entries({ entries, runsDir }: { entries: HistoryEntry[]; runsDir: strin
         <li key={`${e.at}-${i}`} className={css.passageRow} data-passage-row data-source={e.source}>
           <span className={css.time}>{formatClock(e.at)}</span>
           <span>{e.text}</span>
-          <Source source={e.parts[0]?.ref ?? { kind: "none" }} runsDir={runsDir} isRun={e.source === "run"} />
+          <Source source={e.parts[0]?.ref ?? { kind: "none" }} runsDir={runsDir} />
         </li>
       ))}
     </Box>

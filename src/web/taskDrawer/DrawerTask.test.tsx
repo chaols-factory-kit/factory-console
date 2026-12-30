@@ -117,6 +117,20 @@ const click = (el: Element, init: MouseEventInit = {}): Promise<void> =>
 const buttonByText = (host: HTMLElement, text: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => (b.textContent ?? "").trim() === text);
 
+describe("抽屜裡的完整歷史", () => {
+  it("點「完整歷史」打得開，不改網址；點左欄回到那一站", async () => {
+    const host = await mount(seedTasks, running.number);
+    await click(host.querySelector("a[data-history-link]")!);
+    expect(host.querySelector("[data-history]")).not.toBeNull();
+    expect(window.location.hash).toBe("");
+    expect(host.querySelector('nav [role="tab"][aria-selected="true"]')).toBeNull();
+    const tab = host.querySelector<HTMLElement>('nav [role="tab"]:not([aria-disabled="true"])')!;
+    await click(tab);
+    expect(host.querySelector("[data-history]")).toBeNull();
+    expect(window.location.hash).toBe("");
+  });
+});
+
 describe("單欄與三種狀態", () => {
   it("抽屜裡沒有 InfoToggle 的收合按鈕，右欄直接接在後面", async () => {
     const host = await mount(seedTasks, running.number);

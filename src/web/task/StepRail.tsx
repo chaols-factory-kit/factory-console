@@ -43,6 +43,7 @@ export function stepLabel(key: StepKey): string {
 
 // 左欄：垂直步驟。選中靠 aria-selected、粗體與左側線，不只靠顏色。
 // 上下鍵只在能選的步驟之間移動。不能選的 aria-disabled，原因寫在格子裡。
+// selected 是 null（看歷史）：沒有一格選中，第一個能選的仍可用鍵盤聚焦。
 export function StepRail({
   steps,
   selected,
@@ -50,12 +51,14 @@ export function StepRail({
   panelId,
 }: {
   steps: Step[];
-  selected: StepKey;
+  selected: StepKey | null;
   onSelect: (key: StepKey) => void;
   panelId: string;
 }): ReactNode {
   const refs = useRef<Partial<Record<StepKey, HTMLButtonElement | null>>>({});
   const enabled = steps.filter((s) => s.selectable);
+  // 整排只有一格進得了 Tab 順序。
+  const tabbable = selected ?? enabled[0]?.key;
   const pick = (key: StepKey): void => {
     onSelect(key);
     refs.current[key]?.focus();
@@ -94,7 +97,7 @@ export function StepRail({
             aria-selected={isSel}
             aria-controls={panelId}
             aria-disabled={s.selectable ? undefined : true}
-            tabIndex={isSel ? 0 : -1}
+            tabIndex={s.key === tabbable ? 0 : -1}
             title={s.selectable ? undefined : why}
             aria-label={s.status === "ahead" && !isDoc ? `${stepLabel(s.key)}，${why}` : undefined}
             className={`line-tab step-tab line-tab-${s.status}${isSel ? " line-tab-selected" : ""}${isDoc ? " step-tab-doc" : ""}`}

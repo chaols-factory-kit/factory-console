@@ -13,8 +13,8 @@ import { useTaskDrawer } from "./TaskDrawerContext.tsx";
 import { positionLinkOfHref } from "./taskLink.ts";
 import { TaskNavContext, type TaskNav } from "./TaskNavContext.ts";
 
-type Pos = { station: Extract<Route, { page: "task" }>["station"]; run: number | "latest" | undefined };
-const START: Pos = { station: null, run: undefined };
+type Pos = { station: Extract<Route, { page: "task" }>["station"]; run: number | "latest" | undefined; history: boolean };
+const START: Pos = { station: null, run: undefined, history: false };
 
 // 抽屜裡的任務頁：跟整頁同一個 TaskRoute，少了路由。
 // 自己的登記處：任務頁裡的 useReadyWhen 登記在這裡，不影響底下那一頁的就緒判斷。
@@ -46,7 +46,7 @@ export function DrawerTask({
   const drawer = useTaskDrawer();
   const mobile = useIsMobile();
   const open = drawer?.open;
-  // 站與輪只活在抽屜自己的狀態，不寫網址。
+  // 站、輪、歷史頁只活在抽屜自己的狀態，不寫網址。
   const [pos, setPos] = useState<Pos>(START);
   const go = useCallback(
     (hash: string): void => {
@@ -58,7 +58,7 @@ export function DrawerTask({
       }
       const r = parseRoute(hash);
       if (r.page !== "task" || r.number === null) return;
-      if (r.number === number) setPos({ station: r.station, run: r.run });
+      if (r.number === number) setPos({ station: r.station, run: r.run, history: r.history === true });
       else open?.(r.number);
     },
     [number, open],
@@ -119,6 +119,7 @@ export function DrawerTask({
             raw={String(number)}
             station={pos.station}
             {...(pos.run === undefined ? {} : { run: pos.run })}
+            {...(pos.history ? { history: true } : {})}
             tasks={tasks}
             now={now}
             relations={relations}
