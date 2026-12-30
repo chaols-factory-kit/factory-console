@@ -432,6 +432,49 @@ describe("useClosedRelations：頁面打開時讀", () => {
         vi.useRealTimers();
       }
     });
+
+    it("重試的時間到了、新的還沒讀完：新的讀完之後補上這次重試", async () => {
+      vi.useFakeTimers();
+      try {
+        const f = stubFetch();
+        const out: { state?: RelationsState; failed?: boolean } = {};
+        const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="done" out={out} />);
+        await f.fail();
+        await render(<Probe base={loaded({})} numbers={[5, 6]} pageKey="done" out={out} />);
+        await advance(20_000);
+        expect(f.urls.length).toBe(2);
+        await f.ok({ 6: rel() });
+        expect(f.urls[2]).toBe("/api/relations?numbers=5");
+        await f.ok({ 5: rel() });
+        expect(out.failed).toBe(false);
+        await advance(600_000);
+        expect(f.urls.length).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("重試的時間到了、新的還沒讀完又失敗：不立刻重試，隔一段時間兩筆一起再讀", async () => {
+      vi.useFakeTimers();
+      try {
+        const f = stubFetch();
+        const out: { state?: RelationsState; failed?: boolean } = {};
+        const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="done" out={out} />);
+        await f.fail();
+        await render(<Probe base={loaded({})} numbers={[5, 6]} pageKey="done" out={out} />);
+        await advance(20_000);
+        await f.fail();
+        expect(f.urls.length).toBe(2);
+        await advance(40_000);
+        expect(f.urls[2]).toBe("/api/relations?numbers=5,6");
+        await f.ok({ 5: rel(), 6: rel() });
+        expect(out.failed).toBe(false);
+        await advance(600_000);
+        expect(f.urls.length).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("paused：不讀；變回假後 10 秒內讀", async () => {

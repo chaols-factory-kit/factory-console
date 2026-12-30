@@ -270,6 +270,8 @@ export function useClosedRelations(
   const broken = useRef<Set<number>>(new Set());
   const failures = useRef(0);
   const pending = useRef(false);
+  // 重試的時間到的時候正在讀別的，那一次沒讀到：這一輪讀完要補。
+  const retryDue = useRef(false);
   const wasActive = useRef(true);
   const timer = useOneShot();
   const runRef = useRef<(onlyNew?: boolean) => Promise<void>>(async () => {});
@@ -299,13 +301,18 @@ export function useClosedRelations(
     return reason;
   }, [untried]);
   const run = useCallback(async (onlyNew = false): Promise<void> => {
-    if (busy.current) return;
+    if (busy.current) {
+      if (!onlyNew) retryDue.current = true;
+      return;
+    }
     busy.current = true;
     const myGen = gen.current;
     const reason = await readMissing(myGen, onlyNew);
     if (gen.current !== myGen) return;
     busy.current = false;
     if (!mounted.current) return;
+    const due = retryDue.current;
+    retryDue.current = false;
     setSettledKey(keyRef.current);
     // 只讀新的那一輪成功了，舊的失敗還在：原因與排著的重試都不動。
     const stillBroken = numbersRef.current.some((n) => broken.current.has(n));
@@ -317,7 +324,8 @@ export function useClosedRelations(
     } else if (reason !== null) {
       setFailure(reason);
       // 只讀新的那一輪失敗、舊的已經排著重試：不把它往後推。
-      if (!(onlyNew && pending.current)) {
+      // 排著的那一次已經到期（due）就沒有計時器了，要重排。
+      if (!(onlyNew && pending.current && !due)) {
         failures.current += 1;
         pending.current = true;
         if (!activeRef.current) timer.clear();
@@ -326,6 +334,10 @@ export function useClosedRelations(
             if (activeRef.current) void runRef.current();
           });
       }
+    } else if (due && activeRef.current) {
+      // 新的讀到了，補上被擠掉的那一次重試。暫停中的話，回來那一段會補。
+      void runRef.current();
+      return;
     }
     // 讀的途中編號又多了：再讀一輪。
     if (activeRef.current && untried().length > 0) void runRef.current(true);
@@ -347,6 +359,7 @@ export function useClosedRelations(
     broken.current = new Set();
     failures.current = 0;
     pending.current = false;
+    retryDue.current = false;
     timer.clear();
     if (key === null || numbersRef.current.length === 0) return;
     setFailure(null);
