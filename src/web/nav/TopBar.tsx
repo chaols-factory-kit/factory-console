@@ -4,6 +4,7 @@ import type { Console, Task } from "../../shared/model.ts";
 import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
 import type { BellFeed } from "../notify/useBellFeed.ts";
 import { useDispatch } from "../dispatch/DispatchButton.tsx";
+import { OuterBadge } from "../outer/OuterBadge.tsx";
 import type { Stale } from "../poll/usePoll.ts";
 import type { Route } from "../route.ts";
 import { ActionMenu } from "./ActionMenu.tsx";
@@ -66,6 +67,7 @@ export function TopBar({
         <div className="top-right">
           <SnapshotTime />
           <LiveAgeCell />
+          <OuterBadge mobile={false} />
           {/* 展示版不收通知也沒有動作：外層一起不畫，flex gap 才不會多算一格。 */}
           {SHOWCASE ? null : (
             <span data-top="bell">

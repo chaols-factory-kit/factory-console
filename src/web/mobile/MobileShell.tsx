@@ -7,6 +7,7 @@ import { Bell, IDLE_FEED } from "../notify/Bell.tsx";
 import { GateTip } from "../notify/GateTip.tsx";
 import type { ToastBatch } from "../notify/matchToast.ts";
 import type { BellFeed } from "../notify/useBellFeed.ts";
+import { OuterBadge } from "../outer/OuterBadge.tsx";
 import { useIsReady } from "../ready/ReadyRegistry.tsx";
 import type { Route } from "../route.ts";
 import { MobileAvatar } from "./MobileAvatar.tsx";
@@ -115,6 +116,7 @@ export function MobileShell({
       <header className="m-header">
         <span className="m-repo">Factory Console</span>
         <LiveAgeCell />
+        <OuterBadge mobile />
         <Bell feed={feed} />
         <MobileAvatar info={info} />
       </header>
