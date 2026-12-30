@@ -368,21 +368,24 @@ describe("更多頁不再有搬去頭像選單的三項", () => {
 });
 
 describe("更多頁", () => {
-  it("依序：新任務、跑派工、前情知識、每一頁被打開幾次、亮暗切換、電腦版", async () => {
+  it("依序：新任務、跑派工、啟動外迴圈、工廠外迴圈、前情知識、每一頁被打開幾次、亮暗切換、電腦版", async () => {
     const host = await renderMore();
     const items = [...host.querySelectorAll(".m-more-item")];
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(8);
     expect(items[0]!.textContent).toContain("新任務");
     expect(items[0]!.querySelector("a")!.getAttribute("href")).toBe("#/m/new-task");
     expect(items[1]!.textContent).toContain("跑派工");
     expect(items[1]!.querySelector("a")!.getAttribute("href")).toBe("#/m/dispatch");
-    expect(items[2]!.textContent).toContain("前情知識");
-    expect(items[3]!.textContent).toBe("每一頁被打開幾次");
-    expect(items[3]!.querySelector("a")!.getAttribute("href")).toBe("#/m/page-opens");
-    expect(items[3]!.className).toBe("m-more-item");
-    expect(items[4]!.textContent).toContain("亮暗切換");
-    expect(items[5]!.textContent).toContain("電腦版");
-    expect(items[2]!.querySelector("a")!.getAttribute("href")).toBe("#/m/learn");
+    expect(items[2]!.querySelector("button [data-name]")!.textContent).toBe("啟動外迴圈");
+    expect(items[3]!.textContent).toBe("工廠外迴圈");
+    expect(items[3]!.querySelector("a")!.getAttribute("href")).toBe("#/m/outer-loop");
+    expect(items[4]!.textContent).toContain("前情知識");
+    expect(items[5]!.textContent).toBe("每一頁被打開幾次");
+    expect(items[5]!.querySelector("a")!.getAttribute("href")).toBe("#/m/page-opens");
+    expect(items[5]!.className).toBe("m-more-item");
+    expect(items[6]!.textContent).toContain("亮暗切換");
+    expect(items[7]!.textContent).toContain("電腦版");
+    expect(items[4]!.querySelector("a")!.getAttribute("href")).toBe("#/m/learn");
     expect(tabs(host)).toHaveLength(0);
   });
 
@@ -414,6 +417,8 @@ describe("更多頁", () => {
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     const host = await renderMore();
+    // 打開更多頁會讀一次外迴圈；這裡只看切換亮暗。
+    f.mockClear();
     await act(async () => host.querySelector<HTMLElement>('button[aria-label="外觀"]')!.click());
     const items = [...host.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
     expect(items).toHaveLength(3);

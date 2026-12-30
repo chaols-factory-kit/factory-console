@@ -1,20 +1,27 @@
 import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DispatchState } from "../dispatch/DispatchButton.tsx";
-import { Action, ActionDispatch, ActionNewTask, type IconComponent } from "../icons/index.ts";
+import { Action, ActionDispatch, ActionNewTask, ActionOuterPage, ActionOuterStart, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { useOuterStart } from "../outer/useOuterStart.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { DispatchDialog } from "./DispatchDialog.tsx";
 import { NewTaskDialog } from "./NewTaskDialog.tsx";
 
 type Dialog = "dispatch" | "new-task";
 
-const ITEMS: { dialog: Dialog; label: string; icon: IconComponent }[] = [
-  { dialog: "dispatch", label: "跑派工", icon: ActionDispatch },
-  { dialog: "new-task", label: "新任務", icon: ActionNewTask },
-];
+interface Item {
+  label: string;
+  icon: IconComponent;
+  // 名稱下面的小字。
+  note?: string;
+  // 不能按的照樣走得到，小字才讀得到。
+  disabled?: boolean;
+  select: () => void;
+}
 
-// 頂端的動作按鈕：一顆有 icon 與字的膠囊，選單兩項「跑派工」「新任務」，各開一個置中視窗。
+// 頂端的動作按鈕：一顆有 icon 與字的膠囊。選單的「跑派工」「新任務」各開一個置中視窗，
+// 「啟動外迴圈」直接送出，「工廠外迴圈」只打開那一頁。
 // 哪個視窗開著由這裡管。按鈕的字永遠是「動作」，派工進行中也一樣。
 export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode {
   const [opened, setOpened] = useState(false);
@@ -23,6 +30,7 @@ export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const hadDialog = useRef(false);
+  const outer = useOuterStart(opened, "#/outer-loop");
 
   const menuItems = (): HTMLElement[] => [...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
 
@@ -61,6 +69,36 @@ export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode
     setDialog(d);
   };
 
+  // 沒有視窗的兩項：收起選單，焦點回按鈕。
+  const dismiss = (): void => {
+    setOpened(false);
+    button.current?.focus();
+  };
+
+  const items: Item[] = [
+    { label: "跑派工", icon: ActionDispatch, select: () => choose("dispatch") },
+    { label: "新任務", icon: ActionNewTask, select: () => choose("new-task") },
+    {
+      label: "啟動外迴圈",
+      icon: ActionOuterStart,
+      note: outer.note,
+      disabled: outer.disabled,
+      select: () => {
+        if (outer.disabled) return;
+        dismiss();
+        outer.start();
+      },
+    },
+    {
+      label: "工廠外迴圈",
+      icon: ActionOuterPage,
+      select: () => {
+        dismiss();
+        window.location.hash = "#/outer-loop";
+      },
+    },
+  ];
+
   const onButtonKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
     // Enter／Space 自己處理並擋掉預設，瀏覽器就不會再補一次 click。
     if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
@@ -82,7 +120,7 @@ export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode
     else if (e.key === "End") go(els.length - 1);
     else if ((e.key === "Enter" || e.key === " ") && at >= 0) {
       e.preventDefault();
-      choose(ITEMS[at]!.dialog);
+      items[at]!.select();
     } else if (e.key === "Escape") {
       e.preventDefault();
       setOpened(false);
@@ -109,17 +147,21 @@ export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode
       </UnstyledButton>
       {opened ? (
         <div className="action-menu-list" role="menu" aria-label="動作" ref={list} onKeyDown={onListKey}>
-          {ITEMS.map((it) => (
+          {items.map((it) => (
             <UnstyledButton
-              key={it.dialog}
+              key={it.label}
               type="button"
               className="action-menu-item"
               role="menuitem"
               tabIndex={-1}
-              onClick={() => choose(it.dialog)}
+              aria-disabled={it.disabled ? true : undefined}
+              onClick={it.select}
             >
               <Icon of={it.icon} size={16} />
-              <span>{it.label}</span>
+              <span className="action-menu-text">
+                <span data-name>{it.label}</span>
+                {it.note === undefined ? null : <small>{it.note}</small>}
+              </span>
             </UnstyledButton>
           ))}
         </div>

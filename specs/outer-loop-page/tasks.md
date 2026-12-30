@@ -172,10 +172,10 @@
   - _Requirements: 5.1, 5.4, 5.6, 5.11_
   - _Boundary: 來源與看紀錄_
 
-- [ ] 7. 入口與紀錄頁
+- [x] 7. 入口與紀錄頁
   - _Depends: 2, 4_
   - 原稿的需求：1.1（`entry.png`）。
-- [ ] 7.1 選單與更多頁的兩項
+- [x] 7.1 選單與更多頁的兩項
   - `src/web/nav/ActionMenu.tsx`、`src/web/mobile/MobileMore.tsx`：「啟動外迴圈」與「工廠外迴圈」。展示版都不畫。
   - 選單打開時讀一次。讀不到寫原因，「啟動外迴圈」不能按。
   - 送出用現有的 `sendAction`。成功後打開外迴圈頁，失敗寫原因。
@@ -183,7 +183,7 @@
   - 驗證站證據：情境「外迴圈頁：各種狀態」加 `?seed-action=ok` 與 `fail`。電腦選單與 390 寬手機更多頁。
   - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.6, 2.2, 11.1, 12.1_
   - _Boundary: 入口與紀錄頁_
-- [ ] 7.2 紀錄頁的路徑與更新日誌的入口
+- [x] 7.2 紀錄頁的路徑與更新日誌的入口
   - `src/web/factorylog/FactoryLogPage.tsx` 與 `src/web/nav/navModel.ts`：路徑中間一段改成「工廠外迴圈」，按了到這一頁。手機的路徑一起改。
   - 刪掉 `src/web/factorylog/FactoryLogDoor.tsx`，`src/web/updatelog/UpdateLog.tsx` 拿掉上方入口。
   - 這一筆開工時「與腳手架差異」那一頁（#3082）如果已經在 code 裡，它的路徑中間一段也換成「工廠外迴圈」。不在就不做。

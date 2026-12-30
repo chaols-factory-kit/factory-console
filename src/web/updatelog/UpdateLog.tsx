@@ -1,7 +1,6 @@
 import { Checkbox, TextInput, UnstyledButton } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UpdateLogItem, UpdateLogTier } from "../../shared/update-log.ts";
-import { FactoryLogDoor } from "../factorylog/FactoryLogDoor.tsx";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { UPDATE_LOG_LOAD_KEYS } from "../load/pageNeeds.ts";
 import { initialLoad, type LoadState } from "../load/useLoad.ts";
@@ -344,12 +343,9 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
   };
 
   const rootClass = mobile ? "update-log ul-m" : "update-log";
-  // 外迴圈紀錄的入口：讀取中與讀失敗也畫，不受篩選影響。
-  const door = <FactoryLogDoor mobile={mobile} />;
   if (feed.error !== null) {
     return (
       <div className={rootClass}>
-        {door}
         <p role="alert">{feed.error}</p>
       </div>
     );
@@ -357,7 +353,6 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
   if (all === null) {
     return (
       <div className={rootClass}>
-        {door}
         <Loading />
       </div>
     );
@@ -369,7 +364,6 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
 
   return (
     <div className={rootClass}>
-      {door}
       <Status feed={feed} />
       <div className="ul-bar">
         <div className="ul-seg">
