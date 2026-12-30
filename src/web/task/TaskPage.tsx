@@ -27,7 +27,7 @@ import { ActionDock } from "./ActionDock.tsx";
 import { newSpecVersionsCache, type SpecVersionsCache } from "./stations/useSpecVersions.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { useDispatchHaltView } from "../halt/DispatchHaltContext.ts";
-import { haltSteps, taskHalt } from "../halt/taskHalt.ts";
+import { haltSteps, taskHalt, unlistedStep } from "../halt/taskHalt.ts";
 import { TaskHaltContext } from "../halt/TaskHaltContext.ts";
 import { WaitViewContext } from "./stations/WaitViewContext.ts";
 import { RevealContext } from "./stepper/RevealContext.ts";
@@ -303,7 +303,9 @@ function TaskPageBody({
   // 派工暫停中的待派工任務：左欄小字與中間「待派工」那一步改字（specs/dispatch-paused design 6 的 B3）。
   const haltView = useDispatchHaltView();
   useReadyWhen("halt", haltView.settled);
-  const paused = taskHalt({ task, view: waitView, step: steps.find((s) => s.key === currentStep), halt: haltView.data?.halt ?? null });
+  // 子任務停在分辨或規格站：左欄沒有那一步，中間照樣要寫原因。
+  const unlisted = unlistedStep({ steps, task, parent, kids, now, current, kind });
+  const paused = taskHalt({ task, view: waitView, step: unlisted ?? steps.find((s) => s.key === currentStep), halt: haltView.data?.halt ?? null });
   const specFeature = spec.phase === "loaded" ? spec.feature : null;
   // 規格有四份可點時，「規格」是標題。舊網址 spec 與跟隨走到規格，都換成其中一份。
   const docsListed = steps.some((s) => s.key === "spec-requirements");

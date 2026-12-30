@@ -401,6 +401,51 @@ describe("左欄寫派工暫停中的，中間一定寫原因", () => {
     expect(notes(host)).toEqual([USAGE_TEXT]);
   });
 
+  // 子任務的左欄不列分辨與規格（specs/left-column-by-kind 需求 2），停在分辨站的子任務照樣要看得到原因。
+  const CHILDREN_IN_TRIAGE = [218, 517, 713, 714, 719, 721, 722];
+  const head = (host: HTMLElement): string | null => text(host, ".m-task-status");
+  const triageStep = (host: HTMLElement): Element | null => host.querySelector('.three-col-left [data-step="triage"], .m-stepper [data-step="triage"]');
+
+  it.each(["desktop", "mobile"] as const)("%s：停在分辨站的子任務，中間寫「待派工」與原因，左欄照舊不列分辨", async (kind) => {
+    const found: [number, boolean, boolean, (string | null)[]][] = [];
+    for (const n of CHILDREN_IN_TRIAGE) {
+      const { host } = await open(kind, n, USAGE);
+      const content = text(host, kind === "desktop" ? ".three-col-mid" : "#m-step-content") ?? "";
+      found.push([n, triageStep(host) !== null, content.includes("待派工"), notes(host)]);
+    }
+    expect(found).toEqual(CHILDREN_IN_TRIAGE.map((n) => [n, false, true, [USAGE_TEXT]]));
+  }, 60_000);
+
+  it("手機版：停在分辨站的子任務，頂端那一行寫派工暫停中，恢復後跟沒有暫停時一樣", async () => {
+    const before = await open("mobile", 713, null);
+    const original = page(before.host);
+    expect(head(before.host)).toBe("分辨");
+    const { host, show } = await open("mobile", 713, USAGE);
+    expect(head(host)).toBe("分辨，派工暫停中");
+    await show(null);
+    await settle();
+    expect(page(host)).toBe(original);
+  });
+
+  it("手機版：沒有回報時頂端那一行照舊，中間寫表上的字", async () => {
+    const { host } = await open("mobile", 713, SILENT);
+    expect(head(host)).toBe("分辨");
+    expect(notes(host)).toEqual([SILENT_TEXT]);
+  });
+
+  it.each(["desktop", "mobile"] as const)("%s：停在分辨站的子任務而工人失敗，跟沒有暫停時一樣", async (kind) => {
+    const task = previewTasks.find((t) => t.number === 713)!;
+    const failed = { ...task, waiting_note: { code: "worker-failed", human: true, reason: "工人失敗" } } as Task;
+    const before = await mount(kind, failed, null, loaded, true, { all: previewTasks });
+    await settle();
+    const original = page(before.host);
+    cleanupTestRoots();
+    document.body.innerHTML = "";
+    const { host } = await mount(kind, failed, USAGE, loaded, true, { all: previewTasks });
+    await settle();
+    expect(page(host)).toBe(original);
+  });
+
   it("分辨站最後一輪的紀錄是失敗而派工沒記失敗：電腦版中間也寫原因", async () => {
     const { waiting_note: _, ...task } = previewTasks.find((t) => t.number === 9951)!;
     const failed = { n: 1, station: "分辨", started_at: "2026-12-22T09:00:40Z", result: "failure", log: "none" };

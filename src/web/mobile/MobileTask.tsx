@@ -8,7 +8,7 @@ import { stationStates, type StationKey } from "../../shared/task-stations.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { useDispatchHaltView } from "../halt/DispatchHaltContext.ts";
-import { haltSteps, taskHalt } from "../halt/taskHalt.ts";
+import { haltSteps, taskHalt, unlistedStep } from "../halt/taskHalt.ts";
 import { TaskHaltContext } from "../halt/TaskHaltContext.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
@@ -145,8 +145,11 @@ function TaskBody({
     () => (task.state === "open" && task.place?.state === "queued" ? waitingOn(task, relations, tasks) : null),
     [task, relations, tasks],
   );
-  const paused = taskHalt({ task, view, step: steps.find((s) => s.key === stepOfStation(kind, current)), halt: haltView.data?.halt ?? null });
+  // 子任務停在分辨或規格站：步驟列沒有那一步。頂端那一行與中間照樣要寫。
+  const unlisted = unlistedStep({ steps, task, parent, kids, now, current, kind });
+  const paused = taskHalt({ task, view, step: unlisted ?? steps.find((s) => s.key === stepOfStation(kind, current)), halt: haltView.data?.halt ?? null });
   const shownSteps = paused?.relabel ? haltSteps(steps) : steps;
+  const headSteps = paused?.relabel && unlisted !== undefined ? haltSteps([...steps, unlisted]) : shownSteps;
   // 主任務的實作、審查、驗證由「子任務」代表，所以拿步驟比，不拿站比。
   const onCurrent = selected === stepOfStation(kind, current);
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
@@ -196,7 +199,7 @@ function TaskBody({
           relations={relations}
           repo={repo}
           now={now}
-          status={statusLine(task, shownSteps, current)}
+          status={statusLine(task, headSteps, current)}
           onStatus={() => choose(stepOfStation(kind, current))}
           moved={moved}
           specs={specs}
@@ -213,7 +216,7 @@ function TaskBody({
                 <DesignClosedContext.Provider value={designClosed}>
                   <RevealContext.Provider value={jump.reveal}>
                     <TaskHaltContext.Provider value={paused === null ? null : { body: paused.body, mobile: true, station: current }}>
-                      <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
+                      <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} unlisted={unlisted !== undefined} />
                     </TaskHaltContext.Provider>
                   </RevealContext.Provider>
                 </DesignClosedContext.Provider>

@@ -106,10 +106,12 @@ export interface StepContentProps {
   selected: StepKey;
   // 子任務清單用。
   now: string;
+  // 步驟列裡沒有目前那一步（子任務停在分辨或規格站）：一進頁面停在內文。
+  unlisted?: boolean;
 }
 
 // 被選著那一站的內容。在 stepper 之下，不在 stepper 裡。
-export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected, now }: StepContentProps): ReactNode {
+export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected, now, unlisted = false }: StepContentProps): ReactNode {
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, selected);
   const paused = useContext(TaskHaltContext) !== null;
@@ -128,7 +130,15 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   );
 
   const content = (key: StepKey): ReactNode => {
-    if (key === "body") return <Body task={task} relation={relation} />;
+    if (key === "body") {
+      return (
+        <>
+          {/* 子任務停在分辨或規格站：步驟列沒有那一步，原因寫在一進頁面看到的內文上面。 */}
+          {paused && unlisted ? <HaltWaitStep task={task} /> : null}
+          <Body task={task} relation={relation} />
+        </>
+      );
+    }
     if (key === "subtasks") {
       const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : [];
       // 現在等你決定的站是實作、審查、驗證時，接決定連結。

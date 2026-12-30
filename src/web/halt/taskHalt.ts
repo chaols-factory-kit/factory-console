@@ -4,8 +4,10 @@ import type { DispatchHalt } from "../../shared/dispatch-halt.ts";
 import type { Task } from "../../shared/model.ts";
 import { SHIP_TEXT } from "../../shared/ship.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
+import type { StationKey } from "../../shared/task-stations.ts";
 import type { BlockView } from "../../shared/waiting-on.ts";
-import type { Step } from "../task/steps.ts";
+import { stepOfStation, taskSteps, type Step } from "../task/steps.ts";
+import type { TaskKind } from "../task/taskKind.ts";
 import { haltText, type Part } from "./text.ts";
 
 export interface TaskHalt {
@@ -38,6 +40,29 @@ export function taskHalt({
   if (task.place.box === "分辨" && task.waiting_note?.code === "worker-failed") return null;
   if (step?.status !== "queued") return null;
   return { relabel: halt.kind === "halted", body: haltText(halt).task };
+}
+
+// 子任務的左欄不列分辨與規格（specs/left-column-by-kind 需求 2），現在就停在那兩站時，步驟清單裡沒有目前那一步。
+// 這裡另外算出它的狀態，只拿來判斷與寫手機頂端那一行，不加進左欄。清單裡本來就有目前那一步的回 undefined。
+export function unlistedStep({
+  steps,
+  task,
+  parent,
+  kids,
+  now,
+  current,
+  kind,
+}: {
+  steps: Step[];
+  task: Task;
+  parent: Task | null;
+  kids: Task[];
+  now: string;
+  current: StationKey;
+  kind: TaskKind;
+}): Step | undefined {
+  if (steps.some((s) => s.key === stepOfStation(kind, current))) return undefined;
+  return taskSteps(task, parent, kids, null, now, "unknown").find((s) => s.key === current);
 }
 
 // 步驟小字裡「在等派工」的那一截。
