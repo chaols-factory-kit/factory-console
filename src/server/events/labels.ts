@@ -19,6 +19,8 @@ export const KIND_LABELS: readonly string[] = ["fac-kind-bug", "fac-kind-feature
 
 export const STALE = "畫面上的狀態已經舊了，請重新整理";
 export const HALF_DONE = "任務現在帶兩個狀態標籤，派工會停下來";
+// 合併與退回送出前看到 PR 已經在合併佇列裡就回這個，什麼都不送。
+export const IN_QUEUE: EventResult = { ok: false, error: "這個 PR 已經在合併佇列裡", in_queue: true };
 
 // GitHub 的狀態碼與原文，不改寫。
 export function failure(e: unknown): EventResult {

@@ -26,16 +26,16 @@
   - _Requirements: 3.1, 4.1_
   - _Boundary: 佇列資料_
 
-- [ ] 2. 送出前擋下
+- [x] 2. 送出前擋下
   - _Depends: none_
-- [ ] 2.1 合併與退回在佇列裡時不送
+- [x] 2.1 合併與退回在佇列裡時不送
   - `EventResult` 失敗那一支加 `in_queue`
   - `mergePull`：`getPull` 之後先讀佇列，PR 在裡面就回「這個 PR 已經在合併佇列裡」
   - step-back 路由：`freshTask` 之後 `isQueued(task)` 就回同一個失敗，排在 commit 圖、留言、換標籤之前
   - 可觀察完成狀態：測試裡在佇列時兩條路都回 `in_queue: true`，寫入呼叫 0 次；佇列讀不到時退回照送、合併照舊回「讀不到合併佇列，不送」
   - _Requirements: 2.1, 2.2, 2.4, 2.5_
   - _Boundary: 送出前擋下_
-- [ ] 2.2 預覽造「被擋下」
+- [x] 2.2 預覽造「被擋下」
   - `seedActionGate` 多認 `seed-action=queued`，回同一個失敗；`src/web/api.ts` 放行這個值
   - 在 `.factory/scenarios/` 登記情境 `3366-queue-blocked.json`：`name`「合併佇列：按下去被擋下」，`tasks` `[9132]`，`how` 裡每個網址帶 `?seed-tasks=9132&seed-action=queued`，寫明從首頁或待決定頁點進任務
   - 可觀察完成狀態：測試裡帶 `seed-action=queued` 的 POST 回 `in_queue: true`，前端送出的網址帶這個參數
