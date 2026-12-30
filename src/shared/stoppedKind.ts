@@ -11,6 +11,9 @@ const BY_CODE: Record<string, StoppedKind> = {
   "advanced-stuck": "stuck",
 };
 
+// 上面那三個代號：派工恢復之後也不會再派，要廠主出手。分辨站的 stoppedKind 不算，所以要另外問代號的用這一支。
+export const isWorkerStopCode = (code: string | undefined): boolean => code !== undefined && Object.hasOwn(BY_CODE, code);
+
 // 派工程式寫死的片語（dispatch.py 的 report，result 是 cut）。
 // 派工沒給被砍掉專屬代號，所以這是唯一認留言字的地方。有了代號就換掉它。
 const CUT_PHRASE = "跑到一半被砍掉";

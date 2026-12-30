@@ -384,10 +384,28 @@ describe("左欄寫派工暫停中的，中間一定寫原因", () => {
     expect(page(host)).toContain("還沒有東西可看");
   });
 
-  it.each(["desktop", "mobile"] as const)("%s：分辨站的工人失敗，跟沒有暫停時一樣", async (kind) => {
-    const before = await open(kind, 9951, null);
+  // 9951 工人失敗、9952 工人停下來了。「標籤沒變」預覽沒有分辨站的例子，拿 9952 換代號。
+  it.each(["desktop", "mobile"] as const)("%s：分辨站要廠主出手的，跟沒有暫停時一樣，不寫會接著排", async (kind) => {
+    for (const n of [9951, 9952]) {
+      const before = await open(kind, n, null);
+      const original = page(before.host);
+      const { host } = await open(kind, n, USAGE);
+      expect([n, page(host)]).toEqual([n, original]);
+      expect(page(host)).not.toContain("恢復後會接著排");
+    }
+  });
+
+  it.each(["desktop", "mobile"] as const)("%s：分辨站的工人記成往前了、標籤沒變，跟沒有暫停時一樣", async (kind) => {
+    const task = previewTasks.find((t) => t.number === 9952)!;
+    const stuck = { ...task, waiting_note: { code: "advanced-stuck", human: false, reason: "標籤沒變" } } as Task;
+    const before = await mount(kind, stuck, null, loaded, true, { all: previewTasks });
+    await settle();
     const original = page(before.host);
-    const { host } = await open(kind, 9951, USAGE);
+    cleanupTestRoots();
+    document.body.innerHTML = "";
+    const { host } = await mount(kind, stuck, USAGE, loaded, true, { all: previewTasks });
+    await settle();
+    expect(notes(host)).toEqual(["工人記成往前了，標籤卻還是派它時那一個"]);
     expect(page(host)).toBe(original);
   });
 

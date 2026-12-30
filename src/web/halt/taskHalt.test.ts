@@ -72,6 +72,17 @@ describe("taskHalt：哪一筆要改字", () => {
     }
   });
 
+  // stoppedKind 不算分辨站，這三種要另外排掉：派工恢復之後也不會再派。
+  it.each(["worker-failed", "worker-stopped", "advanced-stuck"])("停在分辨站而 %s：不適用", (code) => {
+    const stuck = task({ status_labels: ["fac-triage"], waiting_note: { code, at: null, reason: "" } as unknown as Task["waiting_note"] }, { box: "分辨" });
+    expect(run({ task: stuck, step: step({ key: "triage" }) })).toBeNull();
+  });
+
+  it("停在分辨站而只是在排隊：照樣改字", () => {
+    const queued = task({ status_labels: ["fac-triage"], waiting_note: { code: "slots-full", at: null, reason: "" } as unknown as Task["waiting_note"] }, { box: "分辨" });
+    expect(run({ task: queued, step: step({ key: "triage" }) })).not.toBeNull();
+  });
+
   it("目前那一步不是待派工：不適用", () => {
     expect(run({ step: step({ status: "failed", note: "工人失敗" }) })).toBeNull();
     expect(run({ step: undefined })).toBeNull();

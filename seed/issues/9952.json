@@ -1,0 +1,25 @@
+{
+  "number": 9952,
+  "title": "範例：分辨站工人停下來",
+  "body": "合成資料。dispatch-paused：分辨站的工人停下來了，任務還帶 fac-triage。派工暫停時不寫「恢復後會接著排這一筆」。",
+  "state": "open",
+  "labels": [
+    "fac-triage",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-22T09:00:00Z",
+  "timeline": [
+    {
+      "type": "labeled",
+      "label": "fac-triage",
+      "at": "2026-12-22T09:00:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "type": "commented",
+      "body": "<!-- fac-station: dispatch -->\n派工：分辨站的工人停下來了，最後的輸出沒有「要廠主決定」的標題，標籤沒有換。\n\n最後的輸出：\n\n~~~~text\n我讀完任務了，範圍還有兩種讀法，先停在這裡。\n~~~~",
+      "at": "2026-12-22T09:02:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}
