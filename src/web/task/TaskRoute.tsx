@@ -4,6 +4,7 @@ import type { RunAt } from "../../shared/run-position.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
 import { useGlossary } from "../detail/useGlossary.ts";
 import { useSpec } from "../detail/useSpec.ts";
+import { ToOuterLoop } from "../outer/ToOuterLoop.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 import type { Route } from "../route.ts";
@@ -41,6 +42,7 @@ export function TaskRoute(props: {
     () => (full.task === undefined || full.task === task ? props.tasks : props.tasks.map((t) => (t.number === full.task!.number ? full.task! : t))),
     [props.tasks, task, full.task],
   );
+  if (task?.outer !== undefined) return <ToOuterLoop />;
   return (
     <TaskPage
       number={number}

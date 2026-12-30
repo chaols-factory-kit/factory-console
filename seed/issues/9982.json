@@ -1,0 +1,25 @@
+{
+  "number": 9982,
+  "title": "範例：你核准、你退回、自動，還有一道沒決定",
+  "body": "合成資料。right-column-2：需求退回一次再由你核准，設計依關卡設定自動過，拆單留給廠主還沒決定。",
+  "state": "closed",
+  "closed_at": "2026-11-12T11:00:00Z",
+  "labels": [
+    "fac-kind-chore",
+    "fac-sev-major"
+  ],
+  "created_at": "2026-11-12T08:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-11-12T08:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-needs-spec", "at": "2026-11-12T08:10:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-11-12T08:10:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "## 這一道留給廠主：要不要核准需求\n\n第一版寫好了。", "at": "2026-11-12T08:30:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "## 廠主決定：退回需求，補一件\n\n> 手機也要\n> —— 廠主，對話", "at": "2026-11-12T08:50:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "## 這一道留給廠主：要不要核准需求（第二版）\n\n手機補上了。", "at": "2026-11-12T09:10:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "## 廠主決定：核准需求，兩題都選 A\n\n> 好 照你建議\n> —— 廠主，對話", "at": "2026-11-12T09:30:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "<!-- fac-station: approve-spec -->\n**代設核准：`requirements`**\n\n廠主原話：\n\n> 好 照你建議\n>\n> —— 廠主，對話\n\n| | |\n|---|---|\n| 出處 | 對話 |\n| 核准的版本 | 範例 |", "at": "2026-11-12T09:31:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "<!-- fac-station: approve-spec -->\n**核准（依關卡設定）：`design`**\n\n| | |\n|---|---|\n| 依據 | factory.json 的 dispatch.gates |\n| 核准的版本 | 範例 |", "at": "2026-11-12T10:00:00Z", "actor": "seed-owner" },
+    { "type": "commented", "body": "## 這一道留給廠主：要不要核准拆任務\n\n難撤銷又影響很多人，不代為決定。", "at": "2026-11-12T10:30:00Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-11-12T11:00:00Z", "actor": "seed-owner" }
+  ]
+}

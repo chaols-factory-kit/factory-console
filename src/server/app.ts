@@ -224,20 +224,28 @@ export function createApp(opts: AppOptions): Hono {
   // 頭像代抓：只放行設定帳號，不帶憑證。
   registerAvatarRoutes(app, { account: () => opts.line?.account ?? null });
 
-  registerReadRoutes(app, opts.reader,opts.line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
+  // 任務清單也要讀外迴圈狀態檔。照抄屬性定義而不是展開：account 是 getter，展開會把它定住。
+  const line =
+    opts.line &&
+    (Object.defineProperties(
+      {},
+      { ...Object.getOwnPropertyDescriptors(opts.line), ...(opts.outerDir ? { outerDir: { value: opts.outerDir, enumerable: true } } : {}) },
+    ) as LineContext);
+
+  registerReadRoutes(app, opts.reader, line, opts.glossaryDir, opts.source, opts.seedDir, opts.annotatePort, opts.updateLogStore);
   // 完整歷史：只有 GET，七種來源各自成敗。跑完的 CI 的快取與失敗 log 路由共用一份。
   const ciCache = createCiCache();
   registerHistoryRoutes(app, {
     reader: opts.reader,
-    line: opts.line,
+    line,
     source: opts.source,
     ciCache,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.runs ? { dirs: opts.runs } : {}),
   });
   registerCiLogRoutes(app, { reader: opts.reader, cache: ciCache });
-  registerLoadRoutes(app, { reader: opts.reader, line: opts.line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
-  registerTaskLoadRoutes(app, { reader: opts.reader, line: opts.line, source: opts.source });
+  registerLoadRoutes(app, { reader: opts.reader, line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
+  registerTaskLoadRoutes(app, { reader: opts.reader, line, source: opts.source });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });
   registerSpecsLoadRoutes(app, {
     reader: opts.reader,
@@ -252,7 +260,7 @@ export function createApp(opts: AppOptions): Hono {
   const nowFn = () => (opts.now ? opts.now() : new Date().toISOString());
   registerNotifyWatchRoutes(app, {
     reader: opts.reader,
-    line: opts.line,
+    line,
     source: opts.source,
     now: nowFn,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
@@ -262,7 +270,7 @@ export function createApp(opts: AppOptions): Hono {
   registerPollRoutes(app, {
     openCache,
     reader: opts.reader,
-    line: opts.line,
+    line,
     source: opts.source,
     now: nowFn,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
@@ -270,7 +278,7 @@ export function createApp(opts: AppOptions): Hono {
   });
   registerNotificationRoutes(app, {
     reader: opts.reader,
-    line: opts.line,
+    line,
     source: opts.source,
     now: nowFn,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
@@ -415,7 +423,7 @@ export function createApp(opts: AppOptions): Hono {
   registerActionRoutes(app, {
     events: opts.events,
     reader: opts.reader,
-    line: opts.line,
+    line,
     hasCredential: opts.hasCredential,
     noCredential: NO_CREDENTIAL,
     annotate:

@@ -223,6 +223,7 @@ export const BoxIcon: Record<Box, typeof IconFlag> = {
   規格關卡: IconFlag,
   審查關卡: IconFlag,
   驗證關卡: IconFlag,
+  工廠外迴圈: IconRefresh,
 };
 
 // 外迴圈進行站的五步：還沒做的那一步。做完的沿用 Done。

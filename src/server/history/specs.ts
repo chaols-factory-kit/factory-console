@@ -1,8 +1,9 @@
+import { actionOf } from "../../shared/decision-text.ts";
 import type { Decision } from "../../shared/model.ts";
 import { githubRef, type RawRecord } from "./raw.ts";
 
 const GATE_NAME: Record<string, string> = { requirements: "需求", design: "設計", tasks: "任務" };
-const WHO_NAME = { owner: "廠主", auto: "自動", unknown: "不明" } as const;
+const WHO_NAME = { owner: "廠主", proxy: "代你", auto: "自動", unknown: "不明" } as const;
 
 // 欄位照更新程序寫的（scripts/auto-update/run.mjs）。
 export interface DeployStatus {
@@ -28,7 +29,7 @@ export function specRows(decisions: Decision[], issueUrl: string | null): RawRec
     rows.push({
       at: d.at,
       source: "spec",
-      text: `規格${gate ? `${gate}這一道` : ""}核准：${WHO_NAME[d.who]}`,
+      text: `規格${gate ? `${gate}這一道` : ""}${actionOf(d)}：${WHO_NAME[d.who]}`,
       ref: githubRef(issueUrl),
       cause,
     });

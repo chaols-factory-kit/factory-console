@@ -155,6 +155,22 @@ describe("takeSnapshot", () => {
     expect(c.calls).toHaveLength(0);
   });
 
+  it("外迴圈任務不進快照：清單、load、poll 都拿掉", async () => {
+    // 展示版沒有外迴圈頁，留著的話卡片點下去到不了任何地方。
+    const tasks = [
+      { number: 1, state: "open" },
+      { number: 9, state: "open", outer: { waiting: "decide", count: 2 } },
+    ];
+    const c = fakeConsole({
+      tasks,
+      override: { "/api/load": [{ type: "ready", tasks }], "/api/poll": { tasks } },
+    });
+    const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, clock });
+    expect([...r.files.keys()]).not.toContain("/api/tasks/9");
+    expect(r.files.get("/api/load")[0].tasks.map((t) => t.number)).toEqual([1]);
+    expect(r.files.get("/api/poll").tasks.map((t) => t.number)).toEqual([1]);
+  });
+
   it("任務詳情從 /api/tasks 拆出，不逐筆讀；規格各自一支", async () => {
     const c = fakeConsole({ tasks: [{ number: 1, state: "open" }, { number: 2, state: "closed", closed_at: RECENT }], specs: [{ name: "a" }, { name: "b" }] });
     const r = await takeSnapshot({ base: BASE, fetch: c.fetch, ctx: CTX, clock });

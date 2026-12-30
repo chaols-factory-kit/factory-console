@@ -98,6 +98,18 @@ describe("specSteps", () => {
     expect(b.rounds[0]?.steps.at(-1)).toMatchObject({ outcome: "approved", auto: true });
   });
 
+  it("自動核准比的是那一道：別道的不算，沒有道的算全部", () => {
+    const vs = [ver("2026-12-01T01:00:00Z", [true, false]), ver("2026-12-01T01:30:00Z", [true, true])];
+    const run = (gate?: "design" | "requirements") => {
+      // 結論是空字串：不能靠字認道。
+      const auto: Decision = { station: "spec", at: "2026-12-01T01:30:00Z", what: "核准", result: "", who: "auto", ...(gate === undefined ? {} : { gate }) };
+      return specSteps(task({ box: "實作", decisions: [auto] }), "requirements", [row(1, "2026-12-01T00:10:00Z")], vs).rounds[0]?.steps.at(-1);
+    };
+    expect(run("design")).toMatchObject({ outcome: "approved", auto: false });
+    expect(run("requirements")).toMatchObject({ outcome: "approved", auto: true });
+    expect(run()).toMatchObject({ outcome: "approved", auto: true });
+  });
+
   it("設計與拆單各自只排自己的輪", () => {
     const vs = [
       ver("2026-12-01T01:00:00Z", [true, false]),

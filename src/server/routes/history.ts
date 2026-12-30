@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import type { CiCache } from "../history/cache.ts";
 import type { DeployStatus } from "../history/specs.ts";
 import type { HistoryResponse } from "../../shared/history.ts";
+import { listable } from "../../shared/outer-loop.ts";
 import type { QueueTrail } from "../../shared/queue.ts";
 import type { RunsResult } from "../../shared/run-log.ts";
 import type { Source } from "../config.ts";
@@ -66,6 +67,8 @@ export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): voi
       pullsForQueue = matched.map((p) => p.number);
       return { task, timeline, pulls: matched };
     });
+    // 不在等廠主的外迴圈任務不進歷史：跟清單上的其他地方一致。
+    if (core.ok && !listable(core.value.task)) return c.text("找不到", 404);
     const queues = await part(() =>
       Promise.all(
         pullsForQueue.map(async (pull) => ({ pull, trail: await reader.getQueueTrail(pull).catch((e: unknown): QueueTrail => ({ status: "unreadable", reason: reasonOf(e) })) })),

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
+import { listable } from "../../shared/outer-loop.ts";
 import { History } from "../history/History.tsx";
 import { RelationsBar } from "../relations/RelationsBar.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
@@ -29,7 +30,7 @@ export function MobileDone({ tasks, repo, failure, relations }: MobileDoneProps)
 function DoneBody({ tasks, repo, failure, relations }: MobileDoneProps): ReactNode {
   if (failure !== null) return <p role="alert">讀取失敗：{failure}</p>;
   if (tasks === null) return <MobilePageSkel />;
-  if (!tasks.some((t) => t.state === "closed")) return <p>還沒有任務</p>;
+  if (!tasks.some((t) => t.state === "closed" && listable(t))) return <p>還沒有任務</p>;
   return (
     <GithubLinks repo={repo}>
       <History tasks={tasks} relations={relations} />
