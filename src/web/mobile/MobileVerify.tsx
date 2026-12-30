@@ -1,8 +1,8 @@
 import { Button, Checkbox } from "@mantine/core";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isQueueChecking } from "../../shared/handling.ts";
 import type { PullRequest, Task } from "../../shared/model.ts";
-import { canMerge, mergeBlockers, queuedText } from "../actions/Merge.tsx";
+import { canMerge, mergeBlockers } from "../actions/Merge.tsx";
 import { useSend } from "../actions/common.tsx";
 import { markQueuedLocal } from "../actions/queuedLocal.ts";
 import { QueueCheckNote } from "../actions/QueueCheckNote.tsx";
@@ -11,6 +11,8 @@ import { NextBar } from "../task/NextBar.tsx";
 import { QueueCheckMoving } from "../detail/QueueCheckMoving.tsx";
 import { ActionButton } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
+import { clearBlocked } from "../merging/blocked.ts";
+import { MergingLine } from "../merging/MergingLine.tsx";
 import { AnnotatableText } from "../article-annotate/AnnotatableText.tsx";
 import { annotateOf, verifyDoc, verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
@@ -28,8 +30,8 @@ import { MobileStepBack } from "./MobileStepBack.tsx";
 
 const CONFIRM_TEXT = "合併會直接上線，上線站不回滾，壞了要你自己回滾";
 
-// gaveUp：超過上限還沒有新資料。只有送進合併佇列的會帶著它留下來：合併鈕照舊停用，退回放開。
-type Done = Succeeded & { pull: number; queued: boolean; position: number | null; gaveUp?: boolean };
+// 只記直接合併成功的。送進合併佇列的不記在這裡：畫面照 pull.queue 換成「合併中」。
+type Done = Succeeded & { pull: number };
 
 // 一個 PR 的那一段：證據全文，再來文章沒用到的截圖與錄影（specs/evidence-article-layout/design.md 6.4）。
 function Evidence({ task, pull, body }: { task: Task; pull: PullRequest; body: string }): ReactNode {
@@ -58,44 +60,45 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
   const group = `m:verify:${task.number}`;
   const mergeKey = (n: number): string => `${task.number}:merge:${n}`;
   const refresh = useRefreshTask();
-  // 跟桌面 Merge.tsx 同一段：送進佇列就先記下「已進佇列」，畫面不重抓。
+  // 跟桌面 Merge.tsx 同一段：送進佇列就先記下「已進佇列」，再重讀這一筆。
   const { stateOf, send } = useSend(
     async (r) => {
       const pullNumber = merging.current;
       if (pullNumber === null) return;
-      const queued = r?.ok === true && r.queued === true;
-      const position = queued && r?.ok === true && typeof r.position === "number" ? r.position : null;
-      if (queued) markQueuedLocal(pullNumber, position);
-      setDone((d) => ({ ...d, [pullNumber]: { pull: pullNumber, queued, position, okAt: Date.now(), seenAt: signatureOf(task) } }));
-      if (!queued) await refresh(task.number);
+      if (r?.ok === true && r.queued === true) {
+        clearBlocked(task.number);
+        markQueuedLocal(pullNumber, typeof r.position === "number" ? r.position : null, task.number);
+        setAsking(null);
+      } else {
+        setDone((d) => ({ ...d, [pullNumber]: { pull: pullNumber, okAt: Date.now(), seenAt: signatureOf(task) } }));
+      }
+      await refresh(task.number);
     },
     { task: task.number, actionKey: `${task.number}:merge`, label: "合併 PR", group, decision: true, seenAt: signatureOf(task) },
   );
   // 成功超過上限還沒有新資料：收掉「已合併」，按鈕回來。
-  useGiveUp(
-    Object.values(done).filter((d) => d.gaveUp !== true),
-    signatureOf(task),
-    (due) => {
-      setDone((d) => {
-        const next = { ...d };
-        for (const x of due) {
-          if (x.queued) next[x.pull] = { ...x, gaveUp: true };
-          else delete next[x.pull];
-        }
-        return next;
-      });
-      // 確認框只是藏著，不關的話會帶著勾好的「我認帳」跳回來。
-      setAsking((a) => (due.some((x) => !x.queued && x.pull === a) ? null : a));
-    },
-  );
+  useGiveUp(Object.values(done), signatureOf(task), (due) => {
+    setDone((d) => {
+      const next = { ...d };
+      for (const x of due) delete next[x.pull];
+      return next;
+    });
+    // 確認框只是藏著，不關的話會帶著勾好的「我認帳」跳回來。
+    setAsking((a) => (due.some((x) => x.pull === a) ? null : a));
+  });
   const pulls = task.pulls.filter((p) => p.state === "open");
+  // 進了合併佇列的那一個，確認框一起關掉：移出之後不帶著勾好的「我認帳」跳回來。
+  const askingQueued = pulls.some((p) => p.number === asking && p.queue != null);
+  useEffect(() => {
+    if (askingQueued) setAsking(null);
+  }, [askingQueued]);
   const mustRead = needsDiffRead(task);
   const reads = useDiffReads(task, mustRead);
   const accountable = needsAck(task);
   // 送出中與成功後停用到畫面換掉。一個 PR 一個決定：合併一個不鎖另一個的合併鈕。
   const lockedOf = (n: number): boolean => stateOf(mergeKey(n)) !== "idle" || done[n] !== undefined;
-  // 任何一個 PR 送出中或成功了，退回停用。超過上限的跟電腦版一樣，不再擋退回。
-  const anyLocked = task.pulls.some((p) => p.state === "open" && lockedOf(p.number) && done[p.number]?.gaveUp !== true);
+  // 任何一個 PR 送出中或成功了，退回停用。
+  const anyLocked = task.pulls.some((p) => p.state === "open" && lockedOf(p.number));
   const ann = useAnnotationSubmit(verifyScope(task.number), verifyDocs(task));
   const annBlock = approveBlock(ann.count, "合併");
   // 合併佇列還沒讀到：不知道是不是已經在排隊，合併與退回都先不能按。
@@ -154,7 +157,11 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
               {pull.risk_note === null ? <p>這個 PR 沒有程式檢查結果</p> : <Text pull={pull.number}>{pull.risk_note.body}</Text>}
             </details>
             {mustRead && pr !== undefined ? <MobileDiffReader pull={pull} reads={pr} repo={repo} /> : null}
-            {mergeable ? (
+            {pull.queue != null && !SHOWCASE ? (
+              <NextBar task={task} flow show={from === pull.number}>
+                <MergingLine task={task} pull={pull} />
+              </NextBar>
+            ) : mergeable ? (
               <NextBar task={task} flow show={from === pull.number}>
                 {blockers.length > 0 ? (
                   <div className="m-verify-blockers">
@@ -196,9 +203,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
                     </Button>
                   </div>
                 ) : null}
-                {result !== undefined ? (
-                  <p role="status">{result.queued ? queuedText(result.position) : "已合併"}</p>
-                ) : null}
+                {result !== undefined ? <p role="status">已合併</p> : null}
               </NextBar>
             ) : null}
           </article>

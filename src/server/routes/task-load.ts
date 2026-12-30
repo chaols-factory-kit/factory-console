@@ -8,8 +8,9 @@ import type {
   TaskRelationsRead,
 } from "../../shared/model.ts";
 import type { Source } from "../config.ts";
+import { matchPulls } from "../line/pull.ts";
 import { readQueueInput } from "../line/queue.ts";
-import type { OnProgress, ReadSource } from "../source/types.ts";
+import type { OnProgress, PullInfo, ReadSource } from "../source/types.ts";
 import { SEED_CACHE_AT, lineFor, queueReader, seedCacheNumber, toTask, type LineContext } from "./read.ts";
 
 // 一項失敗或找不到之後丟這個，讓其他項停手。事件已經送出，不再有第二個。
@@ -41,10 +42,29 @@ function seedFailKey(raw: string | undefined): TaskLoadKey | undefined {
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+export const SEED_QUEUED_MINUTES = 5;
+
+// 預覽 ?seed-action=queued：按下去被擋下之後重讀這一筆，看到它已經在合併佇列裡（specs/merging-line）。
+// 這一筆開著的 PR 排第 1 位，排進去是現在減 5 分鐘。只有 seed 模式叫它。佇列沒開或讀不到就照原樣。
+function seedQueued(reader: ReadSource, number: number, pulls: PullInfo[], now: string): ReadSource {
+  if (typeof reader.getMergeQueue !== "function") return reader;
+  const mine = matchPulls(number, pulls).filter((p) => p.state === "open").map((p) => p.number);
+  const enqueued_at = new Date(Date.parse(now) - SEED_QUEUED_MINUTES * 60_000).toISOString();
+  return {
+    ...reader,
+    async getMergeQueue() {
+      const state = await reader.getMergeQueue();
+      if (state.status !== "ok") return state;
+      const others = state.entries.filter((e) => !mine.includes(e.pull));
+      return { ...state, entries: [...others, ...mine.map((pull) => ({ pull, position: 1, state: "QUEUED", enqueued_at }))] };
+    },
+  };
+}
+
 // 開一筆任務頁時的讀取。一行一個 TaskLoadEvent。格式同 /api/load。
 export function registerTaskLoadRoutes(
   app: Hono,
-  opts: { reader: ReadSource | undefined; line: LineContext | undefined; source?: Source },
+  opts: { reader: ReadSource | undefined; line: LineContext | undefined; source?: Source; now?: () => string },
 ): void {
   app.get("/api/tasks/:number/load", (c) => {
     if (!/^\d+$/.test(c.req.param("number"))) return c.text("任務編號不合法", 400);
@@ -58,6 +78,7 @@ export function registerTaskLoadRoutes(
     const failKey = seed ? seedFailKey(c.req.query("seed-task-fail")) : undefined;
     const seedCache = seedCacheNumber(opts.source, c.req.query("seed-cache"));
     const queueSource = queueReader(reader, opts.source, c.req.query("seed-fail"));
+    const queuedNow = seed && c.req.query("seed-action") === "queued";
 
     // 時間線或關係讀線上失敗、退回快取時，記下較早的那個時間（ISO）。
     let staleAt: string | undefined;
@@ -161,7 +182,8 @@ export function registerTaskLoadRoutes(
         async () => {
           emit({ type: "count", key: "timeline", done: 0, total: 1 });
           const timeline = await reader!.getTimeline(number, { fresh: true, onStale });
-          const queue = await readQueueInput(queueSource, [issue], pulls);
+          const source = queuedNow ? seedQueued(queueSource, number, pulls, opts.now?.() ?? new Date().toISOString()) : queueSource;
+          const queue = await readQueueInput(source, [issue], pulls);
           emit({ type: "count", key: "timeline", done: 1, total: 1 });
           return { timeline, queue };
         },

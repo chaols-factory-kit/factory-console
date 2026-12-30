@@ -1,0 +1,46 @@
+/* 依 specs/merging-line/ui/merging-line.html。藍色左框加圓點：它在跑，不是在等廠主。 */
+.merging {
+  width: 100%;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-left: 4px solid var(--mantine-color-blue-6);
+  border-radius: 8px;
+  background: var(--mantine-color-default);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mantine-color-blue-6);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 每一段不拆開，窄的畫面在逗號後面換行 */
+.seg {
+  white-space: nowrap;
+}
+
+.label {
+  color: var(--mantine-color-blue-text);
+}
+
+.refused {
+  margin: 8px 0 0;
+  color: var(--mantine-color-red-text);
+  font-size: 13px;
+}

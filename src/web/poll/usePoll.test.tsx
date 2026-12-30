@@ -48,14 +48,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Probe(p: { active: boolean; info: Console | null; search: string; readAtOnce: boolean }): ReactNode {
-  view = usePoll({ active: p.active, info: p.info, search: p.search, readAtOnce: p.readAtOnce });
+function Probe(p: { active: boolean; info: Console | null; search: string; readAtOnce: boolean; waitFirst?: boolean }): ReactNode {
+  view = usePoll({ active: p.active, info: p.info, search: p.search, readAtOnce: p.readAtOnce, waitFirst: p.waitFirst ?? false });
   return null;
 }
 
 async function mount(
   p: { active?: boolean; info?: Console | null; search?: string; readAtOnce?: boolean } = {},
-): Promise<(next: Partial<{ active: boolean; readAtOnce: boolean }>) => Promise<void>> {
+): Promise<(next: Partial<{ active: boolean; readAtOnce: boolean; waitFirst: boolean }>) => Promise<void>> {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -264,6 +264,17 @@ describe("重讀狀態機", () => {
     await mount({ info: null });
     await advance(120_000);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("waitFirst", () => {
+  it("停掉再開始時 waitFirst 為真：不馬上讀，等一個間隔", async () => {
+    const set = await mount({ info: ghInfo });
+    await set({ active: false });
+    await set({ active: true, waitFirst: true });
+    expect(calls).toHaveLength(0);
+    await advance(POLL_INTERVAL_MS);
+    expect(calls).toHaveLength(1);
   });
 });
 

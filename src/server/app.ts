@@ -253,7 +253,7 @@ export function createApp(opts: AppOptions): Hono {
   });
   registerCiLogRoutes(app, { reader: opts.reader, cache: ciCache });
   registerLoadRoutes(app, { reader: opts.reader, line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
-  registerTaskLoadRoutes(app, { reader: opts.reader, line, source: opts.source });
+  registerTaskLoadRoutes(app, { reader: opts.reader, line, source: opts.source, now: () => (opts.now ? opts.now() : new Date().toISOString()) });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });
   registerSpecsLoadRoutes(app, {
     reader: opts.reader,

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { readTaskOnce } from "./detail/readTaskOnce.ts";
-import { RefreshTaskContext } from "./feedback/RefreshTask.tsx";
+import { RefreshTaskContext, type RefreshTask } from "./feedback/RefreshTask.tsx";
+import { settleBlocked } from "./merging/blocked.ts";
+import { isQueued } from "../shared/queue.ts";
 import { TaskPullsProvider } from "./article-lightbox/pullSource.tsx";
 import type { Task } from "../shared/model.ts";
-import { useQueuedLocal } from "./actions/queuedLocal.ts";
+import { releaseSeenQueued, useQueuedLocal } from "./actions/queuedLocal.ts";
 import { reconcile } from "./actions/sentDecision.ts";
 import { TaskRoute } from "./task/TaskRoute.tsx";
 import { TaskDrawerProvider, useTaskDrawer } from "./taskDrawer/TaskDrawerContext.tsx";
@@ -261,6 +263,9 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const onHome = ready !== null && route.page === "home" && !isMobile;
   // 手機只有待決定頁、產線頁、規格頁與答覆頁接重讀；其他手機頁不接。
   // 規格頁與答覆頁的輸入框是元件自己的狀態，重讀只換資料不重掛，字不會被洗掉。
+  // 任務頁平常不接：那一筆排在合併佇列裡時才接，開始之後停在這一頁就一直讀（specs/merging-line）。
+  const mTaskNumber = rawRoute.page === "m-task" ? rawRoute.number : null;
+  const [liveTask, setLiveTask] = useState<number | null>(null);
   const onMobileLive =
     ready !== null &&
     isMobile &&
@@ -270,11 +275,18 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
       rawRoute.page === "m-answer" ||
       rawRoute.page === "m-review" ||
       rawRoute.page === "m-verify" ||
-      rawRoute.page === "m-wont-do");
+      rawRoute.page === "m-wont-do" ||
+      (mTaskNumber !== null && mTaskNumber === liveTask));
   const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage"));
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
-  const poll = usePoll({ active: polling, info: ready?.info ?? null, readAtOnce: needsPoll, tasks: ready?.tasks ?? null });
+  const poll = usePoll({
+    active: polling,
+    info: ready?.info ?? null,
+    readAtOnce: needsPoll,
+    waitFirst: rawRoute.page === "m-task",
+    tasks: ready?.tasks ?? null,
+  });
   // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
   // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
   const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome || onMobileLive,`${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
@@ -315,11 +327,13 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
   // 「工廠外迴圈」不接整座工廠的重讀，「已經多久」從打開時 server 給的現在往下走。
   const outerNow = useClock(ready?.info.now ?? null, rawRoute.page === "outer-loop" || rawRoute.page === "m-outer-loop", speed);
-  // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁），展示版不畫。
+  // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁，任務頁有在佇列的也算），展示版不畫。
   const liveShow = polling && !SHOWCASE;
+  // 第一次重讀回來之前 clockNow 是空的：「合併中」的分鐘數用打開時 server 給的現在。
+  const serverNow = clockNow === "" ? (ready?.info.now ?? "") : clockNow;
   const liveAge = useMemo(
-    () => ({ show: liveShow, now: clockNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
-    [liveShow, clockNow, poll.lastOk, poll.status, poll.stale],
+    () => ({ show: liveShow, now: clockNow, serverNow, lastOk: poll.lastOk, reading: poll.status === "reading", stale: poll.stale }),
+    [liveShow, clockNow, serverNow, poll.lastOk, poll.status, poll.stale],
   );
   // 動作成功之後單筆重抓的結果，蓋在目前這份清單上。下一次輪詢回來就整份丟掉，以輪詢為準。
   // 打開那一次晚到的清單（合併佇列、規格檔案、動作紀錄讀完補送）不丟：它用的是打開時讀的任務資料，比單筆重抓的舊。
@@ -333,8 +347,15 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
     if (byNumber !== null && held !== null) byNumber = new Map([...byNumber].filter(([n]) => n !== held));
     return overlayRefreshed(baseTasks ?? NO_TASKS, byNumber);
   }, [baseTasks, poll.tasks, refreshed, held]);
+  // server 讀到在佇列裡了，本機那一份記號就可以放掉（看的是還沒補記號的那一份）。
+  useEffect(() => releaseSeenQueued(overlaid), [overlaid]);
   // 會停的 clean 改放審查關卡、待決定，一次，改在清單進各畫面之前（review-clean-at-gate）。
   const pageTasks = usePlacedTasks(useQueuedLocal(overlaid), relations);
+  useEffect(() => settleBlocked(pageTasks), [pageTasks]);
+  const mTaskQueued = mTaskNumber !== null && pageTasks.some((t) => t.number === mTaskNumber && isQueued(t));
+  useEffect(() => {
+    setLiveTask((cur) => (mTaskQueued ? mTaskNumber : cur === mTaskNumber ? cur : null));
+  }, [mTaskNumber, mTaskQueued]);
   const polledRef = useRef(poll.tasks);
   polledRef.current = poll.tasks;
   const routeRef = useRef(rawRoute);
@@ -342,7 +363,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const drawerRef = useRef<number | null>(null);
   const directRef = useRef(direct);
   directRef.current = direct;
-  const refreshTask = useCallback(async (number: number): Promise<void> => {
+  const refreshTask = useCallback<RefreshTask>(async (number, opts) => {
     // 判斷用現在的值，不用按下去那一刻的值：已換頁就不抓。
     const onPageOf = (r: Route): boolean => (r.page === "task" || r.page === "m-task" || isMobileDecisionRoute(r)) && r.number === number;
     if (!onPageOf(routeRef.current) && drawerRef.current !== number) return;
@@ -350,7 +371,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
     if (got === null) return;
     if (!onPageOf(routeRef.current) && drawerRef.current !== number) return;
     const polled = polledRef.current;
-    const heldOn = isMobileDecisionRoute(routeRef.current) ? routeRef.current : null;
+    // opts.now：按下去被擋下，畫面是舊的，決定頁也馬上蓋上。
+    const heldOn = opts?.now !== true && isMobileDecisionRoute(routeRef.current) ? routeRef.current : null;
     setRefreshed((prev) => {
       const byNumber = new Map(prev !== null && prev.polled === polled ? prev.byNumber : []);
       byNumber.set(number, got.task);

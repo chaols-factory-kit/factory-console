@@ -137,8 +137,8 @@ function checkEvidenceImages(raw: unknown): { name: string; content: Buffer }[] 
 export const SEED_ACTION_FAIL = "預覽模擬的送出失敗";
 export const SEED_ACTION_SLOW_MS = 3000;
 
-// 預覽（seed 模式）造動作結果：網址的 seed-action=ok｜fail｜slow｜queued。
-// 只在 seed 模式掛上；GitHub 模式不呼叫它，連網址都不看。四個值都不送任何事件。
+// 預覽（seed 模式）造動作結果：網址的 seed-action=ok｜fail｜slow｜queued｜enqueued。
+// 只在 seed 模式掛上；GitHub 模式不呼叫它，連網址都不看。五個值都不送任何事件。
 // 沒帶或認不得就放行，照現在的路。
 export function seedActionGate(source: "github" | "seed") {
   return async (c: Context, next: () => Promise<void>): Promise<Response | void> => {
@@ -147,6 +147,7 @@ export function seedActionGate(source: "github" | "seed") {
     if (want === "ok") return c.json({ ok: true } satisfies EventResult);
     if (want === "fail") return c.json(fail(SEED_ACTION_FAIL));
     if (want === "queued") return c.json(IN_QUEUE);
+    if (want === "enqueued") return c.json({ ok: true, queued: true, position: 1 } satisfies EventResult);
     if (want === "slow") {
       await new Promise((r) => setTimeout(r, SEED_ACTION_SLOW_MS));
       return c.json({ ok: true } satisfies EventResult);

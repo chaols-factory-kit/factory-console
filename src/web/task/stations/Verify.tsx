@@ -1,6 +1,7 @@
 import { Text as MText } from "@mantine/core";
 import { useContext, useMemo, useRef, type ReactNode } from "react";
 import type { PullRequest, PullRound, Task } from "../../../shared/model.ts";
+import { isQueued } from "../../../shared/queue.ts";
 import type { BlockView } from "../../../shared/waiting-on.ts";
 import type { EvidenceRef } from "../../../shared/update-log.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
@@ -10,7 +11,9 @@ import { QueueCheckMoving } from "../../detail/QueueCheckMoving.tsx";
 import { useHaltRounds } from "../../halt/HaltWaitStep.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
+import { MergingLines } from "../../merging/MergingLine.tsx";
 import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
+import { SHOWCASE } from "../../showcase/flag.ts";
 import { Text } from "../../Text.tsx";
 import { useIsMobile } from "../../useIsMobile.ts";
 import { AccountUnknownNote } from "../AccountUnknownNote.tsx";
@@ -91,7 +94,8 @@ function EvidenceRound({
       ) : (
         <VerifyThumbs number={pull.number} commit={round.commit} cache={cache} used={used} />
       )}
-      {awaiting ? <VerifyButtons task={task} /> : null}
+      {/* 驗證關卡是自動決定的沒有按鈕：排在合併佇列裡時，在放按鈕的同一個位置寫「合併中」 */}
+      {awaiting ? <VerifyButtons task={task} /> : newest && !SHOWCASE ? <MergingLines task={task} /> : null}
     </div>
   );
 }
@@ -127,6 +131,8 @@ function stepSpec(
       return {
         ...base,
         icon: <Icon of={BoxIcon.驗證} size={16} />,
+        // 自動決定的任務這一步預設收著：排在合併佇列裡時打開，裡面那一行才看得到。
+        ...(newest && isQueued(task) ? { defaultOpen: true } : {}),
         children:
           pull === undefined || round === undefined ? (
             <Empty task={task} />

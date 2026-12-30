@@ -17,7 +17,7 @@ afterEach(() => {
 
 const T0 = "2026-01-01T03:20:00Z";
 const plus = (secs: number): string => new Date(Date.parse(T0) + secs * 1000).toISOString();
-const base: LiveAgeValue = { show: true, now: plus(4), lastOk: T0, reading: false, stale: null };
+const base: LiveAgeValue = { show: true, now: plus(4), serverNow: plus(4), lastOk: T0, reading: false, stale: null };
 
 async function mount(value: LiveAgeValue | null): Promise<{ host: HTMLElement; set: (v: LiveAgeValue) => Promise<void> }> {
   const host = document.createElement("div");

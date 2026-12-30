@@ -180,7 +180,7 @@ export interface SendOptions {
   search?: string;
 }
 
-const SEED_ACTION_VALUES = ["ok", "fail", "slow", "queued"];
+const SEED_ACTION_VALUES = ["ok", "fail", "slow", "queued", "enqueued"];
 
 // 預覽造動作結果：頁面網址的 seed-action 只放行這幾個值，原樣帶給請求。server 只在 seed 模式才看。
 function withSeedAction(path: string, search: string): string {
