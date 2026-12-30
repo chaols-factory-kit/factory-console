@@ -37,7 +37,7 @@
   - _Boundary: 送出前擋下_
 - [ ] 2.2 預覽造「被擋下」
   - `seedActionGate` 多認 `seed-action=queued`，回同一個失敗；`src/web/api.ts` 放行這個值
-  - 在 `.factory/scenarios/` 登記情境 `3366-queue-blocked.json`：`name`「合併佇列：按下去被擋下」，`tasks` `[9132]`，`how` 裡每個網址帶 `?seed-tasks=9132&seed-action=queued`
+  - 在 `.factory/scenarios/` 登記情境 `3366-queue-blocked.json`：`name`「合併佇列：按下去被擋下」，`tasks` `[9132]`，`how` 裡每個網址帶 `?seed-tasks=9132&seed-action=queued`，寫明從首頁或待決定頁點進任務
   - 可觀察完成狀態：測試裡帶 `seed-action=queued` 的 POST 回 `in_queue: true`，前端送出的網址帶這個參數
   - 驗證站證據：情境「合併佇列：按下去被擋下」，電腦與手機各在 #9132 按一次「合併 PR」、一次「退回」，看得到「這個 PR 已經在合併佇列裡」
   - _Requirements: 2.1, 2.2_
