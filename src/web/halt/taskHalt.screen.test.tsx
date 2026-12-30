@@ -312,6 +312,12 @@ describe("這幾種照改動前顯示", () => {
     ["進行中", { ...free, place: { ...free.place!, state: "running" } }, loaded],
   ];
 
+  // 「已經幾分」「已等幾分」讀現在的時間。固定住，兩次畫的才是同一個時間。afterEach 會還原。
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(NOW));
+  });
+
   for (const kind of ["desktop", "mobile"] as const) {
     it.each(cases)(`${kind}：%s`, async (_name, task, relations) => {
       const without = await mount(kind, task, null, relations);
