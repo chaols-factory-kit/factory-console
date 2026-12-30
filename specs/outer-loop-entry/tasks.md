@@ -27,9 +27,9 @@
   - _Requirements: 3.12, 3.13_
   - _Boundary: 外迴圈狀況_
 
-- [ ] 2. 頁首 icon
+- [x] 2. 頁首 icon
   - _Depends: 1_
-- [ ] 2.1 前端讀到狀況
+- [x] 2.1 前端讀到狀況
   - 新增 `src/web/outer/OuterStatusContext.tsx`：`useOuterStatus` 與 context，照 `design.md` 第 6 節 B
   - `src/web/notify/useGateWatch.ts` 把每次讀到的 `outer` 或「讀不到」交出去
   - `src/web/App.tsx` 建 `useOuterStatus`、包 context、接到 `useGateWatch`
@@ -37,7 +37,7 @@
   - 可觀察完成狀態：測試看得到：還沒讀到是 `null`；開頁讀一次 `?only=outer`，之後跟著通知那一支每 10 秒套用；HTTP 錯誤、連不上、讀不懂各變成 `{ ok: false }`，下一次讀到就恢復；回應沒有 `outer` 不動；比較早開始的讀取晚回來不蓋新的；啟動與決定送出成功各馬上讀一次；展示版不讀。首頁以外的頁 60 秒內 `/api/notify-watch` 不超過 7 次，`/api/outer-loop` 0 次
   - _Requirements: 3.6, 3.8, 3.11, 3.12, 3.13, 3.14_
   - _Boundary: 頁首 icon_
-- [ ] 2.2 畫出 icon
+- [x] 2.2 畫出 icon
   - 新增 `src/web/outer/OuterBadge.tsx`、`OuterBadge.module.css` 與 `src/web/icons/InfinityMark.tsx`
   - `src/web/nav/TopBar.tsx` 與 `src/web/mobile/MobileShell.tsx`：放在更新時間與鈴鐺之間
   - 寬 1100 到 1200 右邊那一組放不下一行，就把那一段寬度的間距收窄

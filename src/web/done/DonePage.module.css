@@ -163,6 +163,10 @@
   font-weight: 400;
   color: var(--mantine-color-dimmed);
 }
+.ofText b {
+  font-weight: 400;
+  color: var(--mantine-color-anchor);
+}
 .back {
   font-size: 14px;
   color: var(--mantine-color-orange-text);
@@ -194,6 +198,17 @@
   display: inline;
   min-height: 0;
 }
+/* 標題與「屬於」是連結：字色與粗細照舊，停上去才加底線。 */
+.list .row a.titleLink,
+.list .row a.ofLink {
+  color: inherit;
+}
+@media (hover: hover) {
+  .list .row a.titleLink:hover,
+  .list .row a.ofLink:hover {
+    text-decoration: underline;
+  }
+}
 
 /* 深色的分組底色。default-hover 在深色太亮 */
 :global([data-mantine-color-scheme="dark"]) .day,
@@ -201,7 +216,8 @@
   background: var(--mantine-color-dark-6);
 }
 
-/* 手機：清單一筆分兩行，標題在前。 */
+/* 手機：清單一筆分三層：標題、時間與編號與 PR 那幾樣、「屬於」。
+   能點的地方各自至少 44px 高、彼此不重疊。尺寸照 docs/design/lists-unified/mock.html。 */
 @media (max-width: 700px) {
   .control {
     height: 44px;
@@ -228,18 +244,68 @@
     position: relative;
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 12px;
-    padding: 12px 12px 12px 36px;
+    gap: 4px 20px;
+    padding: 4px 12px 8px 52px;
+  }
+  /* 子任務清單沒有箭頭欄 */
+  .row[data-sub] {
+    padding-left: 12px;
   }
   .arrowCell {
     position: absolute;
-    top: 13px;
-    left: 8px;
+    top: 4px;
+    left: 4px;
+    height: 44px;
+  }
+  .arrowCell .arrow {
+    width: 44px;
+    height: 44px;
   }
   .title {
     flex: 0 0 100%;
     order: -1;
-    margin-bottom: 2px;
+    min-width: 0;
+  }
+  .list .row a.titleLink {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 44px;
+  }
+  .list .row .cell a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0 -4px;
+    padding: 0 4px;
+    /* 外距讓外層那一格少 8px：不寫這一行，字會被擠成兩行。 */
+    white-space: nowrap;
+  }
+  /* 原稿兩個 PR 之間只有一個空格，可點範圍會疊在一起：照同一列其他東西的間隔。 */
+  .pulls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+  .of {
+    flex: 0 0 100%;
+    min-width: 0;
+    margin: 0;
+  }
+  .list .row a.ofLink {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 8px;
+    border-top: 1px dashed var(--mantine-color-default-border);
+    font-size: 14px;
+  }
+  .ofText {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .cell:empty,
   .back:empty {
