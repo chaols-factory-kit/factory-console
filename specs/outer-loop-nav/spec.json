@@ -11,12 +11,16 @@
     },
     "design": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "tasks": {
       "generated": false,
       "approved": false
     }
   },
-  "updated_at": "2026-12-30T15:52:31Z"
+  "updated_at": "2026-12-30T15:53:04Z",
+  "preapproved": {
+    "setting": "這一筆的fac-gate-general。派工替廠主過的：design、tasks、review",
+    "at": "2026-12-30T15:53:04Z"
+  }
 }
