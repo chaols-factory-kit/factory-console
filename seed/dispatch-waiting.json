@@ -24,6 +24,7 @@
     { "number": 9950, "label": "fac-ready", "code": "worker-failed", "human": false, "reason": "工人失敗，沒有留下 PR 更新", "at": "2026-12-04T11:50:00Z" },
     { "number": 9995, "label": "fac-needs-spec", "code": "worker-failed", "human": true, "reason": "派過，但工人失敗了。要人出手。fac-spec", "at": "2026-12-04T11:50:00Z" },
     { "number": 9951, "label": "fac-triage", "code": "worker-failed", "human": false, "reason": "分辨站的工人失敗", "at": "2026-12-04T11:50:00Z" },
+    { "number": 9952, "label": "fac-triage", "code": "worker-stopped", "human": false, "reason": "工人停下來了，沒有寫問題，標籤沒有換", "at": "2026-12-04T11:50:00Z" },
     { "number": 9841, "label": "fac-evidence", "code": "worker-failed", "human": false, "reason": "上線站的工人失敗", "at": "2026-12-04T11:50:00Z" },
     { "number": 9862, "label": "fac-evidence", "code": "evidence", "human": true, "reason": "不派工。沒有可操作的畫面，等 CI 全綠。待核准：看證據，然後合併或退回", "at": "2026-12-04T11:50:00Z" },
     { "number": 9864, "label": "fac-evidence", "code": "evidence", "human": true, "reason": "不派工。CI 紅了，派工退回過一次，同一個 head 還是紅的。派工沒有退回，等你看。沒有可操作的畫面，但 CI 紅了。待核准：看證據，然後合併或退回", "at": "2026-12-04T11:50:00Z" }
