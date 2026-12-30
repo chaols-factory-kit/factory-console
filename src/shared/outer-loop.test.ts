@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOuterView, OUTER_STATIONS, outerWaiting, parseOuterState, type OuterTaskRef, type OuterView } from "./outer-loop.ts";
+import { buildOuterView, OUTER_STATIONS, outerStatus, outerWaiting, parseOuterState, type OuterTaskRef, type OuterView } from "./outer-loop.ts";
 
 const open = (number: number, labels: string[] = [], created_at = "2026-12-28T01:00:00Z"): OuterTaskRef => ({
   number,
@@ -367,5 +367,44 @@ describe("送出了、派工還沒處理：從標籤看得出來", () => {
   it("三個選擇的標籤變成 choice", () => {
     expect(one("different", {}, [open(90, ["fac-outer-keep-all"])]).choice).toBe("keep-all");
     expect(one("different").choice).toBeNull();
+  });
+});
+
+// 頁首 icon 要的那幾個字。表在 specs/outer-loop-entry/design.md 第 6 節 A，說明字在 requirements.md Requirement 4。
+describe("outerStatus", () => {
+  const two = { suggestions: [suggestion(), suggestion()] };
+  const differs = { ...two, different: [1, 2] };
+  const labelled = (...labels: string[]) => [open(90, labels)];
+  const decided = { suggestions: [suggestion({ decision: "approved" }), suggestion({ decision: "declined" })] };
+
+  const working = { tone: "station", mark: null, text: "外迴圈：都決定完了，工人正在改" };
+  const sent = { tone: "station", mark: null, text: "外迴圈：已經送出你的選擇，等派工" };
+  const differentWait = { tone: "wait", mark: "!", text: "外迴圈：工人改的跟建議不一樣，等你看" };
+  const blockedWait = { tone: "wait", mark: "!", text: "外迴圈：工人停下來了，等你看" };
+
+  it.each<[string, OuterView, boolean, object | null]>([
+    ["never", view([], []), false, null],
+    ["waiting", view([open(91)], []), true, { tone: "queue", mark: null, text: "外迴圈：已經送出，等派工" }],
+    ["finding", one("find"), true, { tone: "station", mark: null, text: "外迴圈：正在找問題、查原因、分層級" }],
+    ["deciding，2 個等決定", one("decide", two), true, { tone: "wait", mark: "2", text: "外迴圈：還有 2 個建議等你決定" }],
+    ["deciding，沒有等決定的", one("decide", decided), true, working],
+    ["重寫中，其他都決定了", one("find", { rewrite: 2, suggestions: [suggestion({ decision: "approved" }), suggestion()] }), true, working],
+    ["applying（apply）", one("apply"), true, working],
+    ["applying（check）", one("check"), true, working],
+    ["merging", one("merging"), true, working],
+    ["different，沒選", one("different", differs), true, differentWait],
+    ["different，只選了一個", one("different", { ...differs, picks: { "1": "keep" } }), true, differentWait],
+    ["different，整次選了", one("different", differs, labelled("fac-outer-keep-all")), true, sent],
+    ["different，一個一個選完", one("different", { ...differs, picks: { "1": "keep" } }, labelled("fac-outer-drop-2")), true, sent],
+    ["different，沒有編號可以一個一個選", one("different", two), true, differentWait],
+    ["blocked，沒選", one("blocked"), true, blockedWait],
+    ["blocked，選了都不改", one("blocked", {}, labelled("fac-outer-drop")), true, sent],
+    ["done", one("done", {}, []), true, null],
+    ["nothing", one("nothing", {}, []), true, null],
+    ["closed", one("decide", two, []), true, null],
+    ["failed", one("failed", { stopped_at: "查原因" }, []), true, { tone: "error", mark: "!", text: "外迴圈：停在「查原因」" }],
+    ["failed，站名認不得", one("failed", { stopped_at: "ghp_不是站名" }, []), true, { tone: "error", mark: "!", text: "外迴圈：停在「—」" }],
+  ])("%s", (_name, v, ran, badge) => {
+    expect(outerStatus(v)).toEqual({ ok: true, ran, badge });
   });
 });
