@@ -4,6 +4,7 @@ import type { Task } from "../../../shared/model.ts";
 import type { BlockView } from "../../../shared/waiting-on.ts";
 import { QueueTrail } from "../../detail/QueueTrail.tsx";
 import { type Held, useQueueTrail } from "../../detail/useQueueTrail.ts";
+import { useHaltRounds } from "../../halt/HaltWaitStep.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { useReadyWhen } from "../../ready/ReadyRegistry.tsx";
@@ -68,7 +69,8 @@ function Steps({ task, share, queueCache }: { task: Task; share: RunShare | null
   useReadyWhen("queue", trail.phase === "loaded");
   const rows = useMemo(() => stationRows(task, share, "上線"), [task, share]);
   const { rounds } = useMemo(() => shipSteps(task, rows), [task, rows]);
-  const specs: RoundSpec[] = rounds.map((r) => ({ n: r.n, time: r.time, steps: r.steps.map((s) => stepSpec(task, share, rows, trail, view, s)) }));
+  const withHalt = useHaltRounds(task, "ship");
+  const specs: RoundSpec[] = withHalt(rounds.map((r) => ({ n: r.n, time: r.time, steps: r.steps.map((s) => stepSpec(task, share, rows, trail, view, s)) })));
   return <Stepper rounds={specs} />;
 }
 

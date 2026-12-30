@@ -5,7 +5,12 @@ import type { RunAt } from "../../shared/run-position.ts";
 import { PositionView } from "../task/position/PositionView.tsx";
 import { ArticlePullSource } from "../article-lightbox/pullSource.tsx";
 import { stationStates, type StationKey } from "../../shared/task-stations.ts";
+import { waitingOn } from "../../shared/waiting-on.ts";
 import { useFullTask } from "../detail/useFullTask.ts";
+import { useDispatchHaltView } from "../halt/DispatchHaltContext.ts";
+import { haltSteps, taskHalt, unlistedStep } from "../halt/taskHalt.ts";
+import { TaskHaltContext } from "../halt/TaskHaltContext.ts";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { TASK_LOAD_KEYS } from "../load/pageNeeds.ts";
 import type { LoadState } from "../load/useLoad.ts";
@@ -133,6 +138,18 @@ function TaskBody({
     jump.clear();
     setSelected(key);
   };
+  // 派工暫停中的待派工任務：頂端那一行、步驟列與中間「待派工」那一步改字（specs/dispatch-paused design 6 的 B3）。
+  const haltView = useDispatchHaltView();
+  useReadyWhen("halt", haltView.settled);
+  const view = useMemo(
+    () => (task.state === "open" && task.place?.state === "queued" ? waitingOn(task, relations, tasks) : null),
+    [task, relations, tasks],
+  );
+  // 子任務停在分辨或規格站：步驟列沒有那一步。頂端那一行與中間照樣要寫。
+  const unlisted = unlistedStep({ steps, task, parent, kids, now, current, kind });
+  const paused = taskHalt({ task, view, step: unlisted ?? steps.find((s) => s.key === stepOfStation(kind, current)), halt: haltView.data?.halt ?? null });
+  const shownSteps = paused?.relabel ? haltSteps(steps) : steps;
+  const headSteps = paused?.relabel && unlisted !== undefined ? haltSteps([...steps, unlisted]) : shownSteps;
   // 主任務的實作、審查、驗證由「子任務」代表，所以拿步驟比，不拿站比。
   const onCurrent = selected === stepOfStation(kind, current);
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
@@ -182,7 +199,7 @@ function TaskBody({
           relations={relations}
           repo={repo}
           now={now}
-          status={statusLine(task, steps, current)}
+          status={statusLine(task, headSteps, current)}
           onStatus={() => choose(stepOfStation(kind, current))}
           moved={moved}
           specs={specs}
@@ -193,16 +210,18 @@ function TaskBody({
           failed ?? (
             <>
               <div ref={stepperRef}>
-                <MobileStepper steps={steps} selected={selected} onSelect={choose} idPrefix="m-" />
+                <MobileStepper steps={shownSteps} selected={selected} onSelect={choose} idPrefix="m-" />
               </div>
               <div ref={contentRef}>
                 <DesignClosedContext.Provider value={designClosed}>
                   <RevealContext.Provider value={jump.reveal}>
-                    <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} />
+                    <TaskHaltContext.Provider value={paused === null ? null : { body: paused.body, mobile: true, station: current }}>
+                      <StepContent task={shown} tasks={tasks} states={states} relation={relation} relations={relations} repo={repo} specs={specs} selected={selected} now={now} unlisted={unlisted !== undefined} />
+                    </TaskHaltContext.Provider>
                   </RevealContext.Provider>
                 </DesignClosedContext.Provider>
               </div>
-              <MobileStepFloat targetRef={stepperRef} steps={steps} selected={selected} onSelect={choose} contentRef={contentRef} />
+              <MobileStepFloat targetRef={stepperRef} steps={shownSteps} selected={selected} onSelect={choose} contentRef={contentRef} />
             </>
           )
         )}

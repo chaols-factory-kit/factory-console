@@ -1,0 +1,19 @@
+{
+  "number": 9352,
+  "title": "範例：決定模式——只帶驗證一張逐關標籤",
+  "body": "合成資料。task-decide-mode：只帶 fac-gate-verify-auto，停在看證據。",
+  "state": "open",
+  "labels": ["fac-evidence", "fac-kind-feature", "fac-sev-normal", "fac-gate-verify-auto"],
+  "created_at": "2026-12-04T08:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-04T08:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T08:05:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T08:05:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T09:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T09:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-review-clean", "at": "2026-12-04T09:30:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T09:30:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T10:40:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-review-clean", "at": "2026-12-04T10:40:02Z", "actor": "seed-owner" }
+  ]
+}

@@ -11,6 +11,7 @@ assistant 事件帶的 usage 是那次呼叫開始時的。給了，串流多送
 
 畫面上：每一個工具呼叫一行，被擋的標出來，最後印結果。
 紀錄檔：每一行一個事件，JSON。**推理文字丟掉，動作留著**（CLAUDE.md「動作紀錄」）。
+寫進去之前先遮憑證。
 紀錄檔的格式是跟 .factory/trace.py 的約定，見那支的說明。run-worker.sh 在工人結束之後叫它轉成 span。
 
 結束碼：工人的結果是錯誤就非零，讓派工看得到。
@@ -59,6 +60,20 @@ def mask(text):
         lambda m: _mask_if_long(11 if m.group(0).startswith("github_pat_") else 4)(m), text)
     text = CLAUDE_RE.sub(_mask_if_long(7), text)
     return BEARER_RE.sub(lambda m: m.group(1) + MASK, text)
+
+
+def mask_values(v):
+    """遮掉值裡每一個字串的憑證，欄位名與其他型別不動。
+
+    要在轉成 JSON 之前做：樣式遮到下一個空白為止，遮轉好的整行會把引號與括號一起吃掉。
+    """
+    if isinstance(v, str):
+        return mask(v)
+    if isinstance(v, dict):
+        return {k: mask_values(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [mask_values(x) for x in v]
+    return v
 
 
 def short(v, limit=MAX):
@@ -124,7 +139,7 @@ def main():
 
     def keep(event):
         if out:
-            out.write(json.dumps(event, ensure_ascii=False) + "\n")
+            out.write(json.dumps(mask_values(event), ensure_ascii=False) + "\n")
             out.flush()
 
     # 一次模型呼叫一行 turn。同一個 message.id 的事件只留最後一個 usage，

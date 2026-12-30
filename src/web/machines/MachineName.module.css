@@ -1,0 +1,17 @@
+/* 名稱加位址兩行（specs/machine-address，原稿 docs/design/worker-count/）。 */
+.name {
+  display: flex;
+  flex-direction: column;
+  line-height: 18px;
+}
+
+/* 高度寫死：還沒讀到時是空的，那一行照樣占位。不折行、不截斷。 */
+.address {
+  height: 16px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+}

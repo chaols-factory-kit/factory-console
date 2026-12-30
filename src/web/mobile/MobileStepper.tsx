@@ -1,11 +1,13 @@
 import { UnstyledButton } from "@mantine/core";
-import { useMemo, useRef, type ComponentProps, type MutableRefObject, type ReactNode } from "react";
+import { useContext, useMemo, useRef, type ComponentProps, type MutableRefObject, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { waitingOn } from "../../shared/waiting-on.ts";
 import { WaitViewContext } from "../task/stations/WaitViewContext.ts";
 import { stationStates } from "../../shared/task-stations.ts";
 import type { Held } from "../detail/useQueueTrail.ts";
+import { HaltWaitStep } from "../halt/HaltWaitStep.tsx";
+import { TaskHaltContext } from "../halt/TaskHaltContext.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { RunPlaceContext } from "../task/run/RunPlaceTag.tsx";
@@ -104,12 +106,15 @@ export interface StepContentProps {
   selected: StepKey;
   // 子任務清單用。
   now: string;
+  // 步驟列裡沒有目前那一步（子任務停在分辨或規格站）：一進頁面停在內文。
+  unlisted?: boolean;
 }
 
 // 被選著那一站的內容。在 stepper 之下，不在 stepper 裡。
-export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected, now }: StepContentProps): ReactNode {
+export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected, now, unlisted = false }: StepContentProps): ReactNode {
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const toc = useReadingToc(scopeRef, selected);
+  const paused = useContext(TaskHaltContext) !== null;
   // 讀取結果存在 ref：換站再換回來不重讀。
   const queueCache = useRef<Held | null>(null);
   const detailCache = useRef<HeldDetail | null>(null);
@@ -125,7 +130,15 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
   );
 
   const content = (key: StepKey): ReactNode => {
-    if (key === "body") return <Body task={task} relation={relation} />;
+    if (key === "body") {
+      return (
+        <>
+          {/* 子任務停在分辨或規格站：步驟列沒有那一步，原因寫在一進頁面看到的內文上面。 */}
+          {paused && unlisted ? <HaltWaitStep task={task} /> : null}
+          <Body task={task} relation={relation} />
+        </>
+      );
+    }
     if (key === "subtasks") {
       const childNumbers = relation !== undefined && relation.status === "ok" ? relation.children : [];
       // 現在等你決定的站是實作、審查、驗證時，接決定連結。
@@ -157,7 +170,15 @@ export function StepContent({ task, tasks, states, relation, relations, repo, sp
         );
     }
     else if (station === "ship") body = <Ship task={task} queueCache={queueCache} />;
-    else if (station === "spec") body = <WithSpecs given={specs}>{(l) => <SpecLink task={task} list={l} />}</WithSpecs>;
+    else if (station === "spec") {
+      body = (
+        <>
+          {/* 手機的規格站沒有「待派工」那一步：派工暫停時補上。 */}
+          {paused && !sub && states.current === "spec" ? <HaltWaitStep task={task} /> : null}
+          <WithSpecs given={specs}>{(l) => <SpecLink task={task} list={l} />}</WithSpecs>
+        </>
+      );
+    }
     // 各站元件自己放全文，這裡不再放留言區。
     // 規格關卡要靠規格清單才連得到；其他關卡不用，不多讀。
     const needSpecs = task.line.waiting_items.some((i) => i.kind === "spec-gate");

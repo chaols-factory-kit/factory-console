@@ -2550,6 +2550,34 @@ for (const name of MACHINE_SCENARIOS) {
   need(["factory", "status", "remote"].every((k) => doc?.[k] !== undefined), `seed/${rel} 要有 factory、status、remote`);
 }
 
+// machine-address 1.3（specs/machine-address design 第 6 節 B1「預覽」）：假位址四份齊全，?seed-address= 讀它們。
+const ADDRESS_SCENARIOS = ["default", "fail", "fail-main", "long"];
+const ADDRESS_KEYS = ["main", "h0", "h1"];
+// 哪一份的哪一台要是 null。
+const ADDRESS_UNREADABLE = { fail: "h0", "fail-main": "main" };
+for (const name of ADDRESS_SCENARIOS) {
+  const rel = `addresses/${name}.json`;
+  let addresses;
+  try {
+    addresses = readJson(rel)?.addresses;
+  } catch {
+    need(false, `seed/${rel} 讀不到或不是合法的 JSON`);
+    continue;
+  }
+  if (!ADDRESS_KEYS.every((k) => addresses?.[k] !== undefined)) {
+    need(false, `seed/${rel} 的 addresses 要有 main、h0、h1`);
+    continue;
+  }
+  const unreadable = ADDRESS_UNREADABLE[name];
+  const nulls = ADDRESS_KEYS.filter((k) => addresses[k] === null);
+  if (unreadable) need(nulls.join() === unreadable, `seed/${rel}：只有 ${unreadable} 是 null`);
+  else need(nulls.length === 0, `seed/${rel}：每一台都要有位址`);
+  const written = Object.values(addresses).filter((v) => v !== null);
+  if (name === "long") need(written.every((v) => v === "255.255.255.255"), `seed/${rel}：全部要是 255.255.255.255`);
+  // 樣本一律用假位址：192.0.2.0/24 是文件保留位址。
+  else need(written.every((v) => typeof v === "string" && v.startsWith("192.0.2.")), `seed/${rel}：只能用文件保留位址 192.0.2.x`);
+}
+
 // page-opens 2.3（specs/page-opens design 6.2）：預覽的開頁次數與五條情境。
 {
   let doc;
@@ -2599,6 +2627,7 @@ const report = [];
 if (problems.length === 0) {
   report.push(`開頁次數的情境齊全：default、${SEED_PAGE_OPENS_VALUES.join("、")}。`);
   report.push(`每一台機器的情境 ${MACHINE_SCENARIOS.length} 份齊全：${MACHINE_SCENARIOS.join("、")}。`);
+  report.push(`假位址 ${ADDRESS_SCENARIOS.length} 份齊全：${ADDRESS_SCENARIOS.join("、")}。`);
   report.push(`沒有畫面的子任務 ${noScreenCases.length} 種各至少一筆：${noScreenCases.join("、")}。`);
   report.push(`驗證站中欄的初始資料 ${verifyStepperCases.length} 種各至少一筆：${verifyStepperCases.join("、")}。`);
   report.push(`審查站中欄的初始資料 ${reviewStepperCases.length} 種各至少一筆：${reviewStepperCases.join("、")}。`);

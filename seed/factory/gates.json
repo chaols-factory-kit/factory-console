@@ -19,13 +19,14 @@
     },
     {
       "id": "general", "name": "一般人", "label": "fac-gate-general",
-      "gates": { "requirements": "auto", "design": "auto", "tasks": "auto", "review": "auto", "verify": "stop" }
+      "gates": { "requirements": "stop-if-ui", "design": "auto", "tasks": "auto", "review": "auto", "verify": "stop" }
     },
     {
       "id": "autopilot", "name": "autopilot", "label": "fac-gate-autopilot",
       "gates": { "requirements": "auto", "design": "auto", "tasks": "auto", "review": "auto", "verify": "auto" }
     }
   ],
+  "gate_label": "fac-gate-{gate}-{value}",
   "reviewed_label": "fac-gate-reviewed",
   "reviewed_note": "審查那一格停下來時，廠主看過風險說明就在任務上貼它。",
   "rerun_label": "fac-gate-rerun",

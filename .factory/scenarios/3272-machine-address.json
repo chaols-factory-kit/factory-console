@@ -1,0 +1,6 @@
+{
+  "name": "位址：四種假位址",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 seed-address=default、fail、fail-main 或 long，搭配 seed-factory=helpers（設定選單）或 seed-machines=two、three（頭像選單）。default 三台都有位址，fail 第一台輔機讀不到，fail-main 主機讀不到，long 全部是最長的位址。檔在 seed/addresses/",
+  "from": "specs/machine-address/"
+}

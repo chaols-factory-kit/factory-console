@@ -63,7 +63,7 @@ const issueLabels = (names: string[]) => () => ({ labels: names.map((name) => ({
 const STALE = "畫面上的狀態已經舊了，請重新整理";
 
 describe("writer 的介面", () => {
-  it("匯出十七個事件函式、一個內文處理函式加一個 STALE 文字", () => {
+  it("匯出二十個事件函式、一個內文處理函式加一個 STALE 文字", () => {
     const { FACTORY_STALE, ...fns } = writer;
     expect(typeof FACTORY_STALE).toBe("string");
     expect(Object.keys(fns).sort()).toEqual(
@@ -82,6 +82,9 @@ describe("writer 的介面", () => {
         "addRerunLabel",
         "createOuterTask",
         "addOuterLabel",
+        "createUpgradeRequest",
+        "createSkipRequest",
+        "confirmUpgrade",
         "setGateLabel",
         "submitReview",
         "swapKindLabel",
@@ -125,6 +128,67 @@ describe("writer 的介面", () => {
       expect(f.calls).toHaveLength(0);
     },
   );
+
+  describe("腳手架的三個事件", () => {
+    const CREATE = "POST /repos/{owner}/{repo}/issues";
+    const LABELS = "POST /repos/{owner}/{repo}/issues/{issue_number}/labels";
+    const COMMIT = "f9e8d7c6b5a4938271605f4e3d2c1b0a98765432";
+    const sent = (f: ReturnType<typeof fake>) => {
+      const { owner: _o, repo: _r, ...rest } = f.writes()[0]!.params;
+      return rest;
+    };
+
+    it("升級：開一筆任務，標題版本前有空格，只貼 fac-upgrade", async () => {
+      const f = fake({ [CREATE]: () => ({ html_url: "u" }) });
+      // 呼叫端偷塞的標籤與標題沒有用。
+      const r = await writer.createUpgradeRequest(ctxOf(f.octokit), { commit: COMMIT, labels: ["fac-ready"], title: "x" } as never);
+      expect(r).toEqual({ ok: true, url: "u" });
+      expect(f.writes().map((c) => c.route)).toEqual([CREATE]);
+      expect(sent(f)).toEqual({ title: `升級腳手架 ${COMMIT}`, body: "控制台按了升級。", labels: ["fac-upgrade"] });
+    });
+
+    it("略過：開一筆任務，內文每一項改動一行，只貼 fac-upgrade-skip", async () => {
+      const f = fake({ [CREATE]: () => ({ html_url: "u" }) });
+      const r = await writer.createSkipRequest(ctxOf(f.octokit), {
+        commit: COMMIT,
+        titles: ["第一項", "第二項\n- 換行不會變成另一項"],
+        labels: ["fac-ready"],
+      } as never);
+      expect(r).toEqual({ ok: true, url: "u" });
+      expect(f.writes().map((c) => c.route)).toEqual([CREATE]);
+      expect(sent(f)).toEqual({
+        title: `略過腳手架 ${COMMIT}`,
+        body: "- 第一項\n- 第二項 - 換行不會變成另一項",
+        labels: ["fac-upgrade-skip"],
+      });
+    });
+
+    it("確認：只在那一筆貼 fac-upgrade-confirm", async () => {
+      const f = fake({ [LABELS]: () => [] });
+      const r = await writer.confirmUpgrade(ctxOf(f.octokit), { issue: 7, label: "fac-ready" } as never);
+      expect(r).toEqual({ ok: true });
+      expect(f.writes().map((c) => c.route)).toEqual([LABELS]);
+      expect(sent(f)).toEqual({ issue_number: 7, labels: ["fac-upgrade-confirm"] });
+    });
+
+    it.each(["", "v1", "abc123", `${COMMIT} fac-ready`, "F9E8D7C"])("版本是「%s」：不送", async (commit) => {
+      const f = fake({});
+      expect((await writer.createUpgradeRequest(ctxOf(f.octokit), { commit })).ok).toBe(false);
+      expect((await writer.createSkipRequest(ctxOf(f.octokit), { commit, titles: [] })).ok).toBe(false);
+      expect(f.calls).toHaveLength(0);
+    });
+
+    it("GitHub 失敗：回失敗與狀態碼，不回成功", async () => {
+      const boom = () => {
+        throw Object.assign(new Error("GitHub 說不行"), { status: 422 });
+      };
+      const f = fake({ [CREATE]: boom, [LABELS]: boom });
+      const failed = { ok: false, status: 422, error: "GitHub 說不行" };
+      expect(await writer.createUpgradeRequest(ctxOf(f.octokit), { commit: COMMIT })).toEqual(failed);
+      expect(await writer.createSkipRequest(ctxOf(f.octokit), { commit: COMMIT, titles: [] })).toEqual(failed);
+      expect(await writer.confirmUpgrade(ctxOf(f.octokit), { issue: 7 })).toEqual(failed);
+    });
+  });
 
   it("removeStatusLabel 已經不在 writer 裡", () => {
     expect("removeStatusLabel" in writer).toBe(false);

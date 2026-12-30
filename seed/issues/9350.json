@@ -1,0 +1,20 @@
+{
+  "number": 9350,
+  "title": "範例：決定模式——任務已關掉",
+  "body": "合成資料。task-decide-mode：已經上線關掉，視窗只能看。",
+  "state": "closed",
+  "labels": ["fac-evidence", "fac-kind-chore", "fac-sev-normal", "fac-gate-pm"],
+  "created_at": "2026-12-04T07:00:00Z",
+  "closed_at": "2026-12-04T11:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-04T07:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T08:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T08:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T09:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T09:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-review-clean", "at": "2026-12-04T09:30:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T09:30:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T10:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-review-clean", "at": "2026-12-04T10:00:02Z", "actor": "seed-owner" }
+  ]
+}

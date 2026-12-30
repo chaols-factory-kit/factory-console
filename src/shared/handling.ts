@@ -3,6 +3,7 @@
 import { effective, REQUIREMENTS_GATE, VERIFY_GATE } from "./effective.ts";
 import type { GateSettings, Task, WaitingItem, WaitingNote } from "./model.ts";
 import { compareSeverity } from "./severity.ts";
+import { isWorkerStopCode } from "./stoppedKind.ts";
 
 export type Handling = "auto" | "owner" | "parked";
 
@@ -85,7 +86,7 @@ export function taskHandling(task: Task, ctx: HandlingCtx): Handling {
   const note = task.waiting_note;
   if (note !== undefined) {
     if (note.human === true && !(isOutdatedWait(note) && passesNoScreen(task, ctx.settings, ctx.parent(task)))) return "owner";
-    if (note.code === "worker-failed" || note.code === "worker-stopped" || note.code === "advanced-stuck") return "owner";
+    if (isWorkerStopCode(note.code)) return "owner";
     if (task.status_labels.includes("fac-needs-spec") && note.code === "held" && note.cause === "spec-hold") return "owner";
     if (task.status_labels.includes("fac-evidence") && (note.code === "pr-missing" || note.code === "held")) return "owner";
   }

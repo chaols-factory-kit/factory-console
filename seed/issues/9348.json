@@ -1,0 +1,12 @@
+{
+  "number": 9348,
+  "title": "demo-decide 子任務 3：自己另外設工程師",
+  "body": "合成資料。task-decide-mode：自己貼了工程師，不跟著 #9346 變。",
+  "state": "open",
+  "labels": ["fac-ready", "fac-kind-feature", "fac-sev-normal", "fac-gate-engineer"],
+  "created_at": "2026-12-04T10:42:00Z",
+  "relations": { "parent": 9346 },
+  "timeline": [
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T10:42:00Z", "actor": "seed-owner" }
+  ]
+}

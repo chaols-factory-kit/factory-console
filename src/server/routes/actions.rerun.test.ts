@@ -244,7 +244,7 @@ describe("POST /api/tasks/:number/rerun", () => {
     // 路徑清單的長度由 ACTION_ROUTES 管；這裡只確認 rerun 在裡面且只有一條。
     return import("./actions.ts").then(({ ACTION_ROUTES }) => {
       expect(ACTION_ROUTES.filter((p) => p.includes("rerun"))).toEqual(["/api/tasks/:number/rerun"]);
-      expect(ACTION_ROUTES).toHaveLength(18);
+      expect(ACTION_ROUTES).toHaveLength(21);
     });
   });
 });

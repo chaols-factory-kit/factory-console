@@ -36,6 +36,9 @@ export interface ScaffoldChecks {
   manual: { ok: boolean; files: string[] };
 }
 
+// 確認升級時畫面送的 released：checks.gates 的 looser 接上 unknown，原樣送。
+export type ScaffoldReleased = (ScaffoldLooser | string)[];
+
 export interface ScaffoldCard {
   issue: number;
   state: "waiting-owner" | "stopped";
