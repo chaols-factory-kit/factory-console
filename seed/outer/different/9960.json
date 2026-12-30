@@ -13,7 +13,7 @@
         "kind": "error",
         "count": 37,
         "investigate": true,
-        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "sources": [{ "task": 9796, "run": "20261204-090000", "action": "Bash npx playwright test", "quote": null }],
         "cause": "合約的 ready_wait_seconds 比首頁實際要的短，而且首頁要等的資料比一個月前多了很多，機器忙的時候建置與啟動都變慢，原本夠用的秒數不夠了，驗證工人只能判定預覽起不來，派工再把任務退回實作站",
         "level": "factory"
       }

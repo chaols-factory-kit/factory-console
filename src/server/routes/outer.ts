@@ -1,7 +1,15 @@
+import { join } from "node:path";
 import type { Hono } from "hono";
-import { buildOuterView, OUTER_LABEL, type OuterLoopResponse, type OuterView } from "../../shared/outer-loop.ts";
+import { buildOuterView, OUTER_LABEL, parseOuterState, type OuterLoopResponse, type OuterSourcesResponse, type OuterView } from "../../shared/outer-loop.ts";
+import type { Source } from "../config.ts";
 import { maskSecrets } from "../docker/mask.ts";
-import { readOuterStates } from "../outer/state.ts";
+import { createTypicalCache, type TypicalStats } from "../local/typical-cache.ts";
+import { resolveSources, type SourceRounds } from "../outer/sources.ts";
+import { readOuterState, readOuterStates } from "../outer/state.ts";
+import { readStoredRound, ROUND_LIMITS } from "../runs/round-at.ts";
+import { defaultReadTail, scanRuns, type ReadTail } from "../runs/run-logs.ts";
+import { readSeedRound } from "../runs/run-record-seed.ts";
+import { seedRuns } from "../runs/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 
 // 「工廠外迴圈」頁的資料。只有 GET，只讀。規則見 specs/outer-loop-page/design.md 第 6 節。
@@ -10,6 +18,37 @@ export interface OuterRouteOptions {
   reader?: ReadSource | undefined;
   // 狀態檔目錄。由 main.ts 注入（seed 模式指到 seed/）；沒給就是還沒跑過。
   dir?: string | undefined;
+  // 以下是來源路由查執行紀錄用的，跟 rounds 路由同一套。
+  source?: Source;
+  seedDir?: string;
+  runs?: { runsDir: string; traceDir: string } | undefined;
+  readTail?: ReadTail | undefined;
+  typical?: { stats(): TypicalStats } | undefined;
+}
+
+const DIGITS = /^\d{1,9}$/;
+
+function roundsOf(opts: OuterRouteOptions): SourceRounds {
+  const readTail = opts.readTail ?? defaultReadTail;
+  const { seedDir = "", runs } = opts;
+  if (opts.source === "seed") {
+    return {
+      list: (task) => seedRuns(seedDir, task)?.map((r) => ({ stem: r.file, station: r.entry.station })) ?? null,
+      load: async (task, stem) => readSeedRound(seedDir, task, stem, ROUND_LIMITS, readTail),
+    };
+  }
+  return {
+    list: (task) => {
+      if (!runs) return [];
+      try {
+        return scanRuns(runs.runsDir, task).runs;
+      } catch {
+        return null;
+      }
+    },
+    // 來源指的是過去的輪，不問 Docker。
+    load: async (task, stem) => (runs ? readStoredRound(runs.runsDir, task, stem, async () => "gone", readTail) : { status: "gone" }),
+  };
 }
 
 // PR 在這幾步之後才會有。
@@ -67,5 +106,36 @@ export function registerOuterRoutes(app: Hono, opts: OuterRouteOptions): void {
   app.get("/api/outer-loop", async (c) => {
     c.header("Cache-Control", "no-store");
     return c.json(await read());
+  });
+
+  const traceDir = opts.source === "seed" ? join(opts.seedDir ?? "", "traces") : (opts.runs?.traceDir ?? null);
+  const typicalCache = opts.typical ?? (traceDir === null ? null : createTypicalCache(traceDir));
+  const rounds = roundsOf(opts);
+
+  async function sourcesOf(issue: number, problem: number, from: number, take: number): Promise<OuterSourcesResponse> {
+    const failed = (reason: string): OuterSourcesResponse => ({ ok: false, reason });
+    const file = opts.dir === undefined ? null : readOuterState(opts.dir, issue);
+    if (file === null) return failed("找不到這一次外迴圈的狀態");
+    if (!file.ok) return failed(`狀態檔 ${issue}.json 讀不了`);
+    const state = parseOuterState(issue, file.raw);
+    if (state === null) return failed(`狀態檔 ${issue}.json 的 stage 認不得`);
+    const found = state.find?.problems[problem];
+    if (found === undefined) return failed("沒有這一個問題");
+    const sources = await resolveSources(found, found.sources.slice(from, from + take), {
+      rounds,
+      traceDir,
+      typical: typicalCache === null ? null : () => typicalCache.stats(),
+    });
+    return sources === null ? failed("讀不到執行紀錄") : { ok: true, sources };
+  }
+
+  app.get("/api/outer-loop/sources", async (c) => {
+    const [issue, problem, from, take] = ["issue", "problem", "from", "take"].map((name) => {
+      const raw = c.req.query(name) ?? "";
+      return DIGITS.test(raw) ? Number(raw) : null;
+    });
+    if (issue == null || problem == null || from == null || !take) return c.text("參數不合法", 400);
+    c.header("Cache-Control", "no-store");
+    return c.json(await sourcesOf(issue, problem, from, take));
   });
 }
