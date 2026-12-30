@@ -396,6 +396,55 @@ describe("後來過了", () => {
   });
 });
 
+describe("空檔時間", () => {
+  const at = (ev: object, t: number) => ({ ...ev, t });
+  const events = [
+    at(init, 100),
+    at(use("a"), 101),
+    at(res("a"), 102),
+    at(result({ result: "停一下" }), 103),
+    { ...turn(1, 1), t: 224, start: 203 },
+    at(use("b"), 224),
+    at(res("b"), 225),
+    at(result(), 226),
+  ];
+
+  it("有空檔的一輪合成一次：gaps、times、idle 都填，.jsonl 與 .log 各只開一次", () => {
+    const runs = mk({ [`${STEM}.jsonl`]: j(...events), [`${STEM}.log`]: "結束\n" });
+    const opened: string[] = [];
+    const counting: ReadTail = (path, max) => {
+      opened.push(path);
+      return defaultReadTail(path, max);
+    };
+    const r = rec(runs, GONE, counting);
+    expect(r.gaps).toEqual([
+      { kind: "wait", duration_ms: 100_000, after_calls: 1, said_before: 1 },
+      { kind: "prep", duration_ms: 22_000, after_calls: 1, said_before: 1 },
+    ]);
+    expect(r.times).toEqual({ wait_ms: 100_000, action_ms: 2_000, prep_ms: 24_000 });
+    expect(r.idle).toBeNull();
+    expect(opened.filter((p) => p.endsWith(".jsonl"))).toHaveLength(1);
+    expect(opened.filter((p) => p.endsWith(".log"))).toHaveLength(1);
+  });
+
+  it("只讀了尾端：times 是 null，空檔照算", () => {
+    const body = j(...events);
+    const runs = mk({ [`${STEM}.jsonl`]: `${"x".repeat(100)}\n${body}` });
+    const cutting: ReadTail = (path) => defaultReadTail(path, Buffer.byteLength(body) + 10);
+    const r = rec(runs, GONE, cutting);
+    expect(r.gaps).toHaveLength(2);
+    expect(r.times).toBeNull();
+  });
+
+  it("Docker 的紀錄不填那三個欄位", () => {
+    const r = rec(mk({ [`${STEM}.jsonl`]: "" }), { alive: "running", dockerLines: [{ at: null, text: "x" }] });
+    expect(r.source).toBe("docker");
+    expect("gaps" in r).toBe(false);
+    expect("times" in r).toBe(false);
+    expect("idle" in r).toBe(false);
+  });
+});
+
 describe("讀檔次數", () => {
   it("中途有多筆 result：.jsonl 與 .log 照樣各開一次", () => {
     const evs = [init, use("a"), result({ result: "一" }), use("b"), result({ result: "二" }), use("c"), result()];

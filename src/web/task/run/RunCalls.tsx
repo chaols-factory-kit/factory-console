@@ -5,6 +5,9 @@ import { CallFilter, buildFilterItems, FILTER_ALL, FILTER_FAILED, FILTER_LATER, 
 import { CallRow, type CallRowData } from "./CallRow.tsx";
 import { rowCosts, tokenLine } from "./callCost.ts";
 import { describeCall, summaryLine } from "./callText.ts";
+import { GapRow } from "./GapRow.tsx";
+import gapCss from "./GapRow.module.css";
+import { insertGaps, timesLine } from "./gapRows.ts";
 import { laterOf } from "./laterPass.ts";
 import { RunLastSaid } from "./RunLastSaid.tsx";
 import { SaidRow, saidRowsOf, type SaidRowData } from "./SaidRow.tsx";
@@ -14,6 +17,7 @@ import { SaidRow, saidRowsOf, type SaidRowData } from "./SaidRow.tsx";
 // 縮著時，跑著或失敗的那一輪留一列動作，看得出停在哪。
 // 失敗與被擋分開：失敗用紅底與紅字，被擋用另一種圖示與字，兩者都有文字，不只靠顏色。
 // 沒過、後來過了的用綠底，不算失敗。點開的時間可以跳到對應的那一列（specs/run-log-later-passed）。
+// 動作之間的空檔另外一行、總覽下面三個總計、還在跑時最下面一行轉圈；空檔不算進任何數量（specs/run-log-gaps）。
 // 動作的內容一律當純文字；說的話排 Markdown。
 
 const FILTER_MIN = 12;
@@ -168,6 +172,11 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
     </UnstyledButton>
   );
 
+  // 空檔與轉圈只在「全部」時寫。
+  const lines = selected === FILTER_ALL ? insertGaps(visible, record?.gaps ?? []) : visible;
+  const idle = selected === FILTER_ALL && record?.idle ? <GapRow kind={record.idle} duration_ms={null} /> : null;
+  const times = total === 0 ? null : (record?.times ?? null);
+
   const peek = expanded ? null : peekRow(rows, running, failedRun);
   const parts = record === null ? [] : summaryLine(record, rows.length, failed.length, passedLater.length);
 
@@ -201,6 +210,11 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
           ))}
         </p>
       )}
+      {times === null ? null : (
+        <p className={gapCss.times} data-part="times">
+          {timesLine(times)}
+        </p>
+      )}
       {total === 0 ? (
         running ? (
           <p className="run-empty run-starting">
@@ -214,13 +228,15 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
           {fold("top")}
           {showFilter ? <CallFilter items={items} selected={selected} onSelect={setFilter} /> : null}
           <List type="ordered" listStyleType="none" className="run-call-list">
-            {visible.map((it) =>
-              it.kind === "call" ? (
-                renderRow(it.row)
-              ) : (
-                <SaidRow key={`said-${it.row.index}`} row={it.row} open={openSaid.has(it.row.index)} onToggle={() => toggleSaid(it.row.index)} />
-              ),
-            )}
+            {lines.map((it) => {
+              if (it.kind === "call") return renderRow(it.row);
+              if (it.kind === "gap") {
+                const { kind, duration_ms, after_calls, said_before } = it.gap;
+                return <GapRow key={`gap-${kind}-${after_calls}-${said_before}`} kind={kind} duration_ms={duration_ms} />;
+              }
+              return <SaidRow key={`said-${it.row.index}`} row={it.row} open={openSaid.has(it.row.index)} onToggle={() => toggleSaid(it.row.index)} />;
+            })}
+            {idle}
           </List>
           {fold("end")}
         </>
@@ -229,9 +245,10 @@ export function RunCalls({ steps, record = null }: { steps: RunStep[]; record?: 
           <UnstyledButton className="run-fold" aria-expanded={false} onClick={() => setExpanded(true)}>
             展開動作
           </UnstyledButton>
-          {peek === null ? null : (
+          {peek === null && idle === null ? null : (
             <List type="ordered" listStyleType="none" className="run-call-list run-call-peek">
-              {renderRow(peek)}
+              {peek === null ? null : renderRow(peek)}
+              {idle}
             </List>
           )}
         </>

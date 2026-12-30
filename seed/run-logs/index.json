@@ -38,6 +38,15 @@
   "2393": [
     { "file": "20261204-115600-fac-verify-2393", "station": "驗證", "started_at": "2026-12-04T11:56:00.000Z", "result": null, "log": "none" }
   ],
+  "9455": [
+    { "file": "20261204-113000-fac-implement-9455", "station": "實作", "started_at": "2026-12-04T11:30:00.000Z", "result": "success", "log": "saved" }
+  ],
+  "9456": [
+    { "file": "20261204-115300-fac-implement-9456", "station": "實作", "started_at": "2026-12-04T11:53:00.000Z", "result": null, "log": "none" }
+  ],
+  "9457": [
+    { "file": "20261204-114000-fac-implement-9457", "station": "實作", "started_at": "2026-12-04T11:40:00.000Z", "result": null, "log": "none" }
+  ],
   "9701": [
     { "file": "20261204-100000-fac-implement-9701", "station": "實作", "started_at": "2026-12-04T10:00:00.000Z", "result": "success", "log": "saved" }
   ],
