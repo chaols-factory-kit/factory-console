@@ -28,6 +28,16 @@ export function resetViewState(): void {
   Object.assign(viewState, fresh());
 }
 
+// 廠主是不是正看著清單。週只有這時候才記：離開時清單還掛著，手機在別的分頁也會先把它掛起來。
+export function watchingList(): boolean {
+  return /^#\/(?:update-log|m\/specs)\/?(?:\?|$)/.test(window.location.hash);
+}
+
+export function onHashChange(listener: () => void): () => void {
+  window.addEventListener("hashchange", listener);
+  return () => window.removeEventListener("hashchange", listener);
+}
+
 // 手機的分頁窗格不卸載：掛著的清單要自己知道時段與週回到預設了。
 const listeners = new Set<() => void>();
 

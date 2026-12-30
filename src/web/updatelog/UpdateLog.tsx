@@ -1,5 +1,5 @@
 import { UnstyledButton, VisuallyHidden } from "@mantine/core";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { UpdateLogItem, UpdateLogTier } from "../../shared/update-log.ts";
 import { FilterBar, type FilterMenu } from "../lists/FilterBar.tsx";
 import { SearchBox } from "../lists/SearchBox.tsx";
@@ -38,7 +38,7 @@ import {
 } from "./model.ts";
 import { Thumbs } from "./Thumbs.tsx";
 import { type Feed, useUpdateLogFeed } from "./useUpdateLogFeed.ts";
-import { onViewLeft, viewState } from "./viewState.ts";
+import { onHashChange, onViewLeft, viewState, watchingList } from "./viewState.ts";
 
 export function KindTag({ item }: { item: UpdateLogItem }): ReactNode {
   const t = tagOf(item);
@@ -311,10 +311,12 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
   const days = useMemo(() => dayGroups(page.rows, filtering), [page, filtering]);
 
   // 記週一，不記第幾頁。背景更新還沒完時不記：新的一週讀進來，打開的仍是最新一週。
+  // 沒看著清單也不記：記了，下次打開會停在舊的那一週。
   const pagerWeek = page.pager?.week ?? null;
+  const watching = useSyncExternalStore(onHashChange, watchingList);
   useEffect(() => {
-    if (week === null && pagerWeek !== null && feed.settled) setWeek(pagerWeek);
-  }, [week, pagerWeek, feed.settled, setWeek]);
+    if (watching && week === null && pagerWeek !== null && feed.settled) setWeek(pagerWeek);
+  }, [watching, week, pagerWeek, feed.settled, setWeek]);
 
   const toggleExpanded = (issue: number): void => {
     setExpanded((s) => {

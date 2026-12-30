@@ -959,6 +959,52 @@ describe("返回位置", () => {
     expect(issues(host)).toEqual(["2"]);
   });
 
+  // 12/23 在下一週：離開之後才上線的那一則。
+  const stubNextWeek = (): void => void stubApi([item(3, { shipped_at: at(12, 23, 8) }), ...list], undefined, { built_at: at(12, 23, 9) });
+
+  // 離開的那一刻清單還掛著，它不可以把當時最新的週記回去。
+  it.each([
+    ["電腦版", false, "#/update-log", "#/done"],
+    ["手機版", true, "#/m/specs", "#/m/done"],
+  ])("到別頁之後多出一週，再回來打開最新一週（%s）", async (_name, mobile, home, away) => {
+    await go(home);
+    stubApi(list);
+    const first = await mount(<UpdateLog mobile={mobile} />);
+    await go(away);
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    stubNextWeek();
+    await go(home);
+    const host = await mountHost(<UpdateLog mobile={mobile} />);
+    expect(issues(host)).toEqual(["3"]);
+  });
+
+  it("手機在別的分頁時先掛起來的清單不記週：之後多出一週，打開最新一週", async () => {
+    await go("#/m/done");
+    stubApi(list);
+    const first = await mount(<UpdateLog mobile />);
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    stubNextWeek();
+    await go("#/m/specs");
+    const host = await mountHost(<UpdateLog mobile />);
+    expect(issues(host)).toEqual(["3"]);
+  });
+
+  it("手機掛著的清單切回來看著、沒翻頁就去規格頁：回來仍是看著的那一週", async () => {
+    await go("#/m/done");
+    stubApi(list);
+    const first = await mount(<UpdateLog mobile />);
+    await go("#/m/specs");
+    await go("#/m/specs/alpha");
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    stubNextWeek();
+    await go("#/m/specs");
+    const host = await mountHost(<UpdateLog mobile />);
+    expect(issues(host)).toEqual(["2"]);
+  });
+
   it("手機掛著沒卸載的清單：到別頁也回到「全部」與最新一週，到規格頁不動", async () => {
     await go("#/m/specs");
     stubApi(list);
