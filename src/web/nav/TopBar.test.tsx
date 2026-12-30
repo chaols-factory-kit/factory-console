@@ -381,13 +381,13 @@ describe("2.3 動作選單：新任務與派工結果（置中視窗，細節在
   const menuItem = (text: string): HTMLElement =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent === text)!;
 
-  it("動作按鈕在整個畫面只出現一次，在頂端那一條；選單兩項依序跑派工、新任務", async () => {
+  it("動作按鈕在整個畫面只出現一次，在頂端那一條；選單四項依序跑派工、新任務、啟動外迴圈、工廠外迴圈", async () => {
     stubFetch();
     const host = await render({ route: { page: "home" } });
     expect(host.querySelectorAll(".action-button")).toHaveLength(1);
     expect(bar(host).contains(actionBtn(host))).toBe(true);
     await act(async () => actionBtn(host).click());
-    expect([...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent)).toEqual(["跑派工", "新任務"]);
+    expect([...document.querySelectorAll('[role="menuitem"] [data-name]')].map((i) => i.textContent)).toEqual(["跑派工", "新任務", "啟動外迴圈", "工廠外迴圈"]);
     expect(host.querySelector("main [aria-label='新任務']")).toBeNull();
     expect(host.querySelector("main [aria-label='派工']")).toBeNull();
   });

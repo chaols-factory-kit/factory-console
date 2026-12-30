@@ -13,6 +13,7 @@ export interface NavView {
 
 const HOME: Crumb = { label: "產線", href: "#/" };
 const UPDATE_LOG: Crumb = { label: "更新日誌", href: "#/update-log" };
+const OUTER_LOOP: Crumb = { label: "工廠外迴圈", href: "#/outer-loop" };
 
 // 任務頁的麵包屑一律只有：產線 / #編號。
 function taskCrumbs(route: Extract<Route, { page: "task" }>): Crumb[] {
@@ -51,7 +52,7 @@ export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView
     case "spec":
       return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: route.name, href: null }] };
     case "factory-log":
-      return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: "外迴圈紀錄", href: null }] };
+      return { current: "specs", crumbs: [HOME, OUTER_LOOP, { label: "外迴圈紀錄", href: null }] };
     // 手機的麵包屑由頁面自己畫。
     case "m-factory-log":
       return { current: "specs", crumbs: [] };

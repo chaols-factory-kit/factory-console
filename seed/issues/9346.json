@@ -1,0 +1,14 @@
+{
+  "number": 9346,
+  "title": "範例：決定模式——有四筆子任務的主任務",
+  "body": "合成資料。task-decide-mode：主任務另外設了 PM，子任務是 #9345、#9347、#9348、#9349。",
+  "state": "open",
+  "labels": ["fac-needs-spec", "fac-kind-feature", "fac-sev-normal", "fac-gate-pm"],
+  "created_at": "2026-12-04T09:30:00Z",
+  "relations": { "sub_issues": [9345, 9347, 9348, 9349] },
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-04T09:30:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-needs-spec", "at": "2026-12-04T09:35:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T09:35:02Z", "actor": "seed-owner" }
+  ]
+}

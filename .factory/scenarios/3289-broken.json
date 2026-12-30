@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：設定讀不到",
+  "tasks": [9340],
+  "how": "seed 模式。電腦開 /?seed-tasks=9340&seed-factory=broken#/task/9340，手機 390×844 開 /?seed-tasks=9340&seed-factory=broken#/m/task/9340。factory.json 的 dispatch 不是物件，打開設定選單寫讀不到",
+  "from": "specs/task-decide-mode/"
+}

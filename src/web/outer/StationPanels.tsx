@@ -8,9 +8,10 @@ import { StationName } from "../icons/StationName.tsx";
 import styles from "./OuterLoopPage.module.css";
 
 // 外迴圈各站交出的東西與結束的畫面。欄位從哪裡來見 specs/outer-loop-page/design.md 第 6 節
-// 「畫面上的字與來源」。工人寫的字一律當純文字畫。決定那一站的卡片是另一筆子任務。
+// 「畫面上的字與來源」。工人寫的字一律當純文字畫。決定那一站的卡片在 SuggestionCard，
+// 改的不一樣與停下來的卡在 ChoiceCard。
 
-const NONE = "—";
+export const NONE = "—";
 
 const BOXES: readonly Box[] = ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"];
 
@@ -29,9 +30,9 @@ export function ProductStations({ names }: { names: string | null }): ReactNode 
 }
 
 // 「2026-12-11」寫成「12-11」。
-const day = (iso: string | null): string => (iso === null ? NONE : iso.slice(5, 10));
+export const day = (iso: string | null): string => (iso === null ? NONE : iso.slice(5, 10));
 
-function External({ href, children }: { href: string; children: ReactNode }): ReactNode {
+export function External({ href, children }: { href: string; children: ReactNode }): ReactNode {
   return (
     <a className={styles.link} href={href} target="_blank" rel="noreferrer">
       {children}
@@ -74,9 +75,9 @@ function Panel({ name, title, lead, children }: { name: string; title: string; l
   );
 }
 
-const problemsOf = (view: OuterView): OuterProblem[] => view.find?.problems ?? [];
+export const problemsOf = (view: OuterView): OuterProblem[] => view.find?.problems ?? [];
 
-const countOf = (p: OuterProblem): string => (p.count === null ? NONE : `${p.count} ${p.kind === "slow" || p.kind === "tokens" ? "輪" : "次"}`);
+export const countOf =(p: OuterProblem): string => (p.count === null ? NONE : `${p.count} ${p.kind === "slow" || p.kind === "tokens" ? "輪" : "次"}`);
 
 export function FindPanel({ view }: { view: OuterView }): ReactNode {
   const problems = problemsOf(view);
@@ -196,18 +197,51 @@ export function TaskPanel({ view, repo }: { view: OuterView; repo: string }): Re
   );
 }
 
-// 「都不改」之後每一條都是不改，連原本核准的也是。
-const declined = (view: OuterView, s: OuterSuggestion): boolean => view.stage === "dropped" || s.decision === "declined";
+// 「都不改」之後每一條都是不改，連原本核准的也是。內容不一樣時一個一個選「這一個不改」的也是。
+// k 從 1 算。
+const declined = (view: OuterView, s: OuterSuggestion, k: number): boolean => view.stage === "dropped" || s.decision === "declined" || view.picks[k] === "drop";
+
+// 內容跟核准的不一樣，廠主選了照改的留下。
+const keptDifferent = (view: OuterView, k: number): boolean => view.different.includes(k) && view.picks[k] === "keep";
+const KEPT = "跟建議不一樣，你選擇留下";
+
+// 多改了檔案，廠主選了「都留下」。
+const keptExtra = (view: OuterView): string[] => (view.keep_extra && view.stage !== "dropped" ? (view.apply?.extra ?? []) : []);
 
 const WHERE: Partial<Record<OuterView["phase"], string>> = {
   applying: "改檔案中",
-  different: "等你看",
   merging: "跟建議一樣，等合併",
   done: "已生效",
 };
 
-const STEPS = ["照建議改好檔案", "比對：只動了核准的檔案，內容也一樣", "合併", "記進外迴圈紀錄", "關任務"];
-const STEPS_DONE: Partial<Record<OuterView["phase"], number>> = { applying: 0, different: 1, merging: 2, done: STEPS.length };
+const KEPT_WHERE: Partial<Record<OuterView["phase"], string>> = {
+  merging: `${KEPT}，等合併`,
+  done: `${KEPT}，已生效`,
+};
+
+// 廠主選了留下的、跟核准不一樣的地方。整次都不改的話什麼都沒留下。
+function keptKinds(view: OuterView): string[] {
+  return [
+    view.suggestions.some((s, i) => !declined(view, s, i + 1) && keptDifferent(view, i + 1)) ? "跟建議不一樣" : null,
+    keptExtra(view).length > 0 ? "多改了檔案" : null,
+  ].filter((x) => x !== null);
+}
+
+function applyTitle(view: OuterView): string {
+  if (view.phase !== "done") return "正在照你核准的改";
+  return keptKinds(view).length > 0 ? "改好了，有些跟建議不一樣" : "照你核准的改好了";
+}
+
+// 第二步照廠主選過的寫：比對出不一樣的，不能寫成內容也一樣。
+function compareStep(view: OuterView): string {
+  const kept = keptKinds(view);
+  if (kept.length > 0) return `比對：${kept.join("、")}，你選擇留下`;
+  if (view.different.some((k) => view.picks[k] === "drop")) return "比對：跟建議不一樣的那一個，你選不改";
+  return "比對：只動了核准的檔案，內容也一樣";
+}
+
+const stepsOf = (view: OuterView): string[] => ["照建議改好檔案", compareStep(view), "合併", "記進外迴圈紀錄", "關任務"];
+const STEPS_DONE: Partial<Record<OuterView["phase"], number>> = { applying: 0, merging: 2, done: 5 };
 
 function PullLink({ view, repo }: { view: OuterView; repo: string }): ReactNode {
   const pull = view.apply?.pull ?? null;
@@ -222,33 +256,36 @@ export function ApplyPanel({ view, repo }: { view: OuterView; repo: string }): R
   return (
     <Panel
       name="進行"
-      title={view.phase === "done" ? "照你核准的改好了" : "正在照你核准的改"}
+      title={applyTitle(view)}
       lead="跟你核准的一樣就自動合併。改了別的檔案，或內容不一樣，會停下來等你。"
     >
       <Table
         cols="three"
         head={["建議", "改了什麼", "到哪了"]}
         items={view.suggestions.map((s, i) => {
-          const no = declined(view, s);
+          const no = declined(view, s, i + 1);
+          const kept = !no && keptDifferent(view, i + 1);
           return [
             `建議 ${i + 1}　${s.title ?? NONE}`,
             no ? (
               "你選不改"
             ) : (
               <>
-                {s.files.join("、") || NONE} 改成：「{s.after ?? NONE}」
+                {/* 留下的是改歪的那一版：不能照核准的字寫。 */}
+                {s.files.join("、") || NONE}
+                {kept ? `：${s.check?.why ?? "跟核准的不一樣"}` : ` 改成：「${s.after ?? NONE}」`}
                 <span className={styles.block}>
                   <PullLink view={view} repo={repo} />
                 </span>
               </>
             ),
-            no ? "不動" : (WHERE[view.phase] ?? NONE),
+            no ? "不動" : ((kept ? KEPT_WHERE[view.phase] : WHERE[view.phase]) ?? NONE),
           ];
         })}
       />
       {steps ? (
         <List className={styles.steps} listStyleType="none" center spacing={0}>
-          {STEPS.map((label, i) => (
+          {stepsOf(view).map((label, i) => (
             <List.Item
               key={label}
               icon={<Icon of={i < done ? Done : StepTodo} size={14} />}
@@ -278,11 +315,12 @@ export function DonePanel({ view, repo }: { view: OuterView; repo: string }): Re
             </span>
             <span role="cell">{s.title ?? NONE}</span>
             <span role="cell" className={styles.dim}>
-              {declined(view, s) ? "你選不改" : s.decision === "approved" ? "已生效" : NONE}
+              {declined(view, s, i + 1) ? "你選不改" : keptDifferent(view, i + 1) ? `${KEPT}，已生效` : s.decision === "approved" ? "已生效" : NONE}
             </span>
           </div>
         ))}
       </div>
+      {keptExtra(view).length === 0 ? null : <p className={styles.after}>多改了 {keptExtra(view).join("、")}，你選擇留下</p>}
       {view.stage === "dropped" ? null : (
         <p className={styles.after}>
           <PullLink view={view} repo={repo} />
@@ -332,15 +370,6 @@ export function NothingPanel({ view }: { view: OuterView }): ReactNode {
 // 停在失敗只寫站與原因：站在標題上。沒有按鈕（design 問題 5）。
 export function FailedPanel({ view }: { view: OuterView }): ReactNode {
   return <Note name="failed">{view.reason ?? "沒有寫原因"}</Note>;
-}
-
-// 改的工人停下來了。原因是工人寫的整段，照原字畫。「都不改」的按鈕是另一筆子任務。
-export function BlockedPanel({ view }: { view: OuterView }): ReactNode {
-  return (
-    <Note name="blocked">
-      <span className={styles.asked}>{view.apply?.asked ?? "沒有寫原因"}</span>
-    </Note>
-  );
 }
 
 export function ClosedPanel({ view }: { view: OuterView }): ReactNode {

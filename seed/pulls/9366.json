@@ -1,0 +1,18 @@
+{
+  "number": 9366,
+  "title": "範例：決定模式——審查那一格同時帶兩個值",
+  "body": "對應任務 #9353",
+  "branch": "task/9353",
+  "state": "open",
+  "head_sha": "9353abc000000000000000000000000000009353",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 風險說明 — 9353abc\n\n落在哪一格：好撤銷 × 小範圍。直接合併。\n\n沒有要你看的。",
+      "at": "2026-12-04T10:50:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

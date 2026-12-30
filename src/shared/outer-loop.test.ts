@@ -316,6 +316,11 @@ describe("派工比對內容與停下來（check、blocked）", () => {
     expect(bad).toMatchObject({ different: [2], picks: { "2": "drop" } });
   });
 
+  it("keep_extra：只有派工寫 true 才算，改好了也帶著", () => {
+    expect(one("merging", mismatch({ keep_extra: true })).keep_extra).toBe(true);
+    for (const raw of [null, false, "yes", undefined]) expect(one("merging", mismatch({ keep_extra: raw })).keep_extra).toBe(false);
+  });
+
   it("內容不一樣：每一個都選了才不用決定", () => {
     const need = (over: Record<string, unknown>, labels: string[] = []) => outerWaiting(parsed("different", mismatch(over)), labels).waiting;
     expect(need({})).toBe("different");

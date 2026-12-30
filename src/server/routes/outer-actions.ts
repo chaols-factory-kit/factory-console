@@ -14,6 +14,8 @@ import {
   outerLabelChoice,
   outerLabelDecision,
   outerLabelPicks,
+  outerSharedReason,
+  outerSharedWith,
   parseOuterState,
   type OuterChoice,
   type OuterDecision,
@@ -166,6 +168,8 @@ export function registerOuterActionRoutes(app: Hono, deps: OuterActionDeps): voi
         if (!state.different.includes(k)) return fail(`建議 ${k} 沒有不一樣，不用選`);
         const picked = outerLabelPicks(labels)[k] ?? state.picks[k];
         if (picked) return fail(`建議 ${k} 已經選過了：${PICKED[picked]}。不送第二個`);
+        const shared = one[1] === "drop" ? outerSharedWith(state.suggestions, k) : null;
+        if (shared !== null) return fail(outerSharedReason(shared));
       } else if (choice !== "drop" && state.different.length > 0) {
         // 整次的「只留核准的」會把改歪的照樣合併。
         return fail("內容跟核准的不一樣，要一個一個選");
