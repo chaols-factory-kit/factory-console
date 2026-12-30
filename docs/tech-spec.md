@@ -186,6 +186,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 |---|---|
 | 狀態檔 | 派工寫的 `<工廠目錄>/.factory/outer/<任務編號>.json`。`src/server/outer/state.ts` 經 `fs-cache` 讀，同目錄的其他檔案不讀。目錄由 `main.ts` 給，瀏覽器不能指定 |
 | 讀不到 | 狀態檔壞掉、`stage` 認不得、任務清單讀不到，回 `ok: false`。目錄不存在是「還沒跑過」 |
+| 頁首的狀況 | `GET /api/notify-watch` 的 `outer`，`?only=outer` 只回 `{ now, outer }`。`src/server/outer/status.ts` 每一次請求重算，不進任務暫存；同一刻的開著清單讀取併成一次（1 秒內重用）。讀不到是 `{ ok: false }`，不帶原因 |
 | 比對與停下來 | `stage` 是 `check` 時 `phase` 跟正在改一樣是 `applying`。`blocked` 是自己的 `phase`，停在進行、要廠主決定，原因在 `apply.asked` |
 | 憑證 | 狀態檔的每一個字串送出前過 `maskSecrets` |
 | GitHub | 一次讀取只讀開著的任務清單一次。PR 只在 `apply.step` 到了合併之後用 `listPullsForTask` 找，找到記在記憶體 |

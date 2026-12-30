@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { pendingGates } from "../../shared/gate-notify.ts";
 import type { PollResponse } from "../../shared/model.ts";
 import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
@@ -204,7 +205,7 @@ describe("GET /api/notify-watch", () => {
     expect(res.status).toBe(200);
   });
 
-  it("/api/poll 讀完餵暫存：10 秒內打 /api/notify-watch 沒有新增讀取", async () => {
+  it("/api/poll 讀完餵暫存：10 秒內打 /api/notify-watch 只有開著清單多讀 1 次（算外迴圈狀況）", async () => {
     const counts: Record<string, number> = {};
     const clock = { ms: T };
     const app = make(countingReader(counts), clock, "github");
@@ -213,7 +214,8 @@ describe("GET /api/notify-watch", () => {
     clock.ms += 5_000;
     const w = await watch(app);
     expect(w.tasks.map((t) => t.number).sort()).toEqual([1001, 1002]);
-    expect(counts).toEqual(before);
+    // PR、時間線、規格照舊 0 次新讀取。
+    expect(counts).toEqual({ ...before, listOpenTasks: before["listOpenTasks"]! + 1 });
   });
 
   it("模擬過的來源不讀也不餵暫存", async () => {
@@ -223,6 +225,86 @@ describe("GET /api/notify-watch", () => {
     await watch(app, "?step=1&seed-script=gate-arrives");
     // 模擬那一次不污染暫存：之後不帶參數，內容與沒模擬時相同。
     expect(await watch(app)).toEqual(noSim);
+  });
+});
+
+describe("GET /api/notify-watch：外迴圈狀況", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  const outerTask: IssueRef = {
+    number: 90,
+    title: "範例：外迴圈",
+    body: "",
+    state: "open",
+    labels: ["fac-outer"],
+    created_at: new Date(T - 86_400_000).toISOString(),
+    updated_at: new Date(T - 3_600_000).toISOString(),
+  };
+
+  function outerApp(clock: Clock, reader?: ReadSource) {
+    const dir = mkdtempSync(join(tmpdir(), "notify-outer-"));
+    dirs.push(dir);
+    const write = (stage: string) => writeFileSync(join(dir, "90.json"), JSON.stringify({ issue: 90, stage }));
+    write("find");
+    const app = createApp({
+      port: PORT,
+      repo: "a/b",
+      source: "github",
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      now: () => new Date(clock.ms).toISOString(),
+      reader: reader ?? ({ ...countingReader({}), listOpenTasks: async () => [outerTask], getTimeline: async () => [] } as ReadSource),
+      line: line(),
+      outerDir: dir,
+    });
+    return { app, write };
+  }
+
+  it("回應帶 outer；狀態檔改了，下一次回應就變", async () => {
+    const clock = { ms: T };
+    const { app, write } = outerApp(clock);
+    expect((await watch(app)).outer).toMatchObject({ ok: true, ran: true, badge: { tone: "station" } });
+    write("failed");
+    clock.ms += 2_000;
+    expect((await watch(app)).outer).toMatchObject({ ok: true, badge: { tone: "error" } });
+  });
+
+  it("?only=outer 只回 now 與 outer，不讀 PR 與時間線", async () => {
+    const counts: Record<string, number> = {};
+    const app = make(countingReader(counts), { ms: T }, "github");
+    const res = await get(app, "/api/notify-watch?only=outer");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ now: new Date(T).toISOString(), outer: { ok: true, ran: false, badge: null } });
+    expect(counts).toEqual({ listOpenTasks: 1 });
+    // 沒有餵任務暫存：下一次一般請求照樣讀得到任務。
+    expect((await watch(app)).tasks.length).toBe(2);
+  });
+
+  it("任務清單讀不到：?only=outer 回 ok: false；一般請求有舊任務就回舊的、outer 是 ok: false", async () => {
+    const state: { fail?: string } = {};
+    const clock = { ms: T };
+    const app = make(countingReader({}, state), clock, "github");
+    expect((await watch(app)).tasks.length).toBe(2);
+    state.fail = "ENOENT /home/secret/x";
+    clock.ms += 20_000;
+    const only = await get(app, "/api/notify-watch?only=outer");
+    expect(await only.json()).toEqual({ now: new Date(clock.ms).toISOString(), outer: { ok: false } });
+    const stale = await watch(app);
+    expect(stale.tasks.length).toBe(2);
+    expect(stale.outer).toEqual({ ok: false });
+  });
+
+  it("沒有讀取來源：?only=outer 回 404", async () => {
+    expect((await get(make(undefined, { ms: T }), "/api/notify-watch?only=outer")).status).toBe(404);
+  });
+
+  it("預覽的模擬來源直接讀，不併", async () => {
+    const app = make(createSeedSource(seedDir), { ms: Date.parse(SEED_NOW) });
+    expect((await watch(app, "?step=1&seed-script=gate-arrives")).outer).toEqual({ ok: true, ran: false, badge: null });
   });
 });
 
@@ -313,6 +395,47 @@ describe("請求預算", () => {
     expect(counts["listSpecFiles"] ?? 0).toBe(0);
     expect(counts["getPull"] ?? 0).toBe(0);
     expect(counts["listOpenTasks"] ?? 0).toBeGreaterThan(0);
+  });
+
+  // 算外迴圈狀況每一次都重算。同時打的併成一次，錯開打的每個分頁一次。
+  async function outerBudget(staggerMs: number): Promise<number> {
+    const counts: Record<string, number> = {};
+    const clock = { ms: T };
+    const app = make(countingReader(counts), clock, "github");
+    await get(app, "/api/notify-watch");
+    await flush();
+    for (const k of Object.keys(counts)) delete counts[k];
+    clock.ms += 10_000;
+
+    for (let t = 0; t < 60_000; t += 10_000) {
+      const tab = async () => {
+        await watch(app);
+        await flush();
+      };
+      if (staggerMs === 0) {
+        await Promise.all([tab(), tab(), tab()]);
+        clock.ms += 10_000;
+      } else {
+        for (let i = 0; i < 3; i += 1) {
+          await tab();
+          clock.ms += staggerMs;
+        }
+        clock.ms += 10_000 - 3 * staggerMs;
+      }
+    }
+    return counts["listOpenTasks"] ?? 0;
+  }
+
+  it("60 秒、3 個分頁同時打：listOpenTasks 不超過 8 次", async () => {
+    const reads = await outerBudget(0);
+    expect(reads).toBeGreaterThanOrEqual(6);
+    expect(reads).toBeLessThanOrEqual(8);
+  });
+
+  it("60 秒、3 個分頁錯開打：listOpenTasks 不超過 19 次", async () => {
+    const reads = await outerBudget(3_000);
+    expect(reads).toBeGreaterThanOrEqual(18);
+    expect(reads).toBeLessThanOrEqual(19);
   });
 
   it("沒有請求，60 秒內讀取為 0", async () => {
