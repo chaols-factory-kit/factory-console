@@ -6,10 +6,10 @@ export type GateLoad =
   | { phase: "loaded"; response: GateStateResponse }
   | { phase: "failed"; reason: string };
 
-// seed 模式照頁面網址的 seed-factory 讀設定，跟 /api/settings 同一套；github 模式 server 不看。
-function gateStateUrl(number: number, search: string): string {
+// 讀狀態與儲存的網址。seed 模式照頁面網址的 seed-factory 讀設定，跟 /api/settings 同一套；github 模式 server 不看。
+export function gateUrl(number: number, route: "gate-state" | "gate", search: string): string {
   const variant = new URLSearchParams(search).get("seed-factory");
-  const url = `/api/tasks/${number}/gate-state`;
+  const url = `/api/tasks/${number}/${route}`;
   return variant ? `${url}?seed-factory=${encodeURIComponent(variant)}` : url;
 }
 
@@ -24,7 +24,7 @@ export function useGateState(number: number, key: string | null): GateLoad {
     }
     let alive = true;
     const read = async (): Promise<GateStateResponse> => {
-      const res = await fetch(gateStateUrl(number, window.location.search));
+      const res = await fetch(gateUrl(number, "gate-state", window.location.search));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json()) as GateStateResponse;
     };

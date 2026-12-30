@@ -77,13 +77,17 @@ export function judge(response: GateStateResponse, draft: Record<string, GateCel
   }
   const loosened = affected.filter((a) => a.released.length > 0).sort((a, b) => a.child.number - b.child.number);
 
+  // 讀不到主任務而要改回沿用它：改完停在哪看它，上面的 after 只是拿預設頂著，不能當真。
+  const unknownAfter = draft === null && response.parent === "unreadable";
+
   const loosens =
     isLoosening(before.cells, after.cells) ||
     loosened.length > 0 ||
-    (blind && (draft === null || ids.some((id) => draft[id] !== "stop")));
+    unknownAfter ||
+    (blind && draft !== null && ids.some((id) => draft[id] !== "stop"));
 
   if (loosens) {
-    const missing = unreadableItems(task, children, blind);
+    const missing = unreadableItems(task, children, blind || unknownAfter);
     if (missing.length > 0) return blocked(true, `讀不到${missing.join("、")}，現在不能改鬆。`);
     if (task.running !== false) return blocked(true, RUNNING_TIP);
   }

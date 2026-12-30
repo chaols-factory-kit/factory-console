@@ -1,6 +1,6 @@
 // 任務頁的「決定模式」：那一列的值與點開的視窗。電腦右欄與手機頂端共用。
 import { UnstyledButton } from "@mantine/core";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { Expanded } from "../../icons/index.ts";
@@ -16,8 +16,9 @@ import { useGateState } from "./useGateState.ts";
 // popover：浮在那一列下面（電腦）。inline：在頂端那幾列下面用滿寬度展開（手機）。
 export type GateModeLayout = "popover" | "inline";
 
-// 說明視窗是另一層：在它裡面點、按 Esc，不算點到決定模式的外面。
+// 說明視窗是另一層：在它裡面點、按 Esc，不算點到決定模式的外面。改鬆提醒也是。
 const HELP_LAYER = ".mantine-Modal-root";
+const CONFIRM_LAYER = ".loosen-backdrop";
 
 export function useGateMode({
   task,
@@ -40,6 +41,11 @@ export function useGateMode({
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  // 改鬆提醒開著時，這裡放關掉它的函式。
+  const escLayer = useRef<(() => void) | null>(null);
+  // 送出之後重讀關卡狀態：加一就重讀。
+  const [reread, setReread] = useState(0);
+  const reload = useCallback(() => setReread((n) => n + 1), []);
 
   const labels = task.gate_labels ?? [];
   const parentGate = parentGateOf(task.number, relations, relation, tasks);
@@ -57,6 +63,7 @@ export function useGateMode({
           task.place?.box,
           task.place?.state,
           parentGate.state === "known" ? (parentGate.parent?.gate_labels ?? null) : null,
+          reread,
         ])
       : null;
   const load = useGateState(task.number, key);
@@ -65,24 +72,32 @@ export function useGateMode({
     if (!open) return;
     const inside = (t: EventTarget | null): boolean =>
       t instanceof Element &&
-      (triggerRef.current?.contains(t) === true || panelRef.current?.contains(t) === true || t.closest(HELP_LAYER) !== null);
+      (triggerRef.current?.contains(t) === true ||
+        panelRef.current?.contains(t) === true ||
+        t.closest(`${HELP_LAYER}, ${CONFIRM_LAYER}`) !== null);
     // 只聽 mousedown：手機上捲動頁面不算點外面。
     const onDown = (e: MouseEvent): void => {
       if (!inside(e.target)) setOpenFor(null);
     };
     // capture 加 stopPropagation：外面的任務抽屜也收 Esc，這一下只關視窗。
+    // 掛在 window：比後來才開的說明視窗先收到，看得到它還開著。掛在 document 的話，真的按鍵時說明先關掉、
+    // React 在兩個監聽之間就把它拆了，這裡以為沒有說明，一下關掉兩層。
     const onKey = (e: KeyboardEvent): void => {
       // 沒打開的 Modal 會留一個空外框，要看裡面有沒有 dialog。
       if (e.key !== "Escape" || document.querySelector(`${HELP_LAYER} [role="dialog"]`) !== null) return;
       e.stopPropagation();
+      if (escLayer.current !== null) {
+        escLayer.current();
+        return;
+      }
       setOpenFor(null);
       triggerRef.current?.focus();
     };
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
 
@@ -121,7 +136,17 @@ export function useGateMode({
       data-part="gate-mode-panel"
       data-layout={layout}
     >
-      <GateModePanel settings={settings} failed={failed} showcase={SHOWCASE} labels={labels} parentGate={parentGate} load={load} />
+      <GateModePanel
+        settings={settings}
+        failed={failed}
+        showcase={SHOWCASE}
+        labels={labels}
+        parentGate={parentGate}
+        load={load}
+        mobile={layout === "inline"}
+        escLayer={escLayer}
+        onReload={reload}
+      />
     </div>
   ) : null;
 

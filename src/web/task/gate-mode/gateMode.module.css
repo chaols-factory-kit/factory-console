@@ -35,6 +35,10 @@
   .popover {
     width: 100%;
   }
+  /* 四個模式一排放不下：收窄內距。 */
+  .popover :global(.settings-presets .mantine-SegmentedControl-label) {
+    padding-inline: 3px;
+  }
 }
 .inline {
   margin: 0 0 8px;
@@ -67,7 +71,47 @@
 .inline :global([data-gate]:has([data-gate-state])) {
   color: var(--mantine-color-dimmed);
 }
-/* 這一步只能看，控制項是停用的。值要讀得到：Mantine 停用時只換底色不換字色，
+/* 儲存那一列：左邊寫有沒有改動，右邊兩顆鈕。 */
+.save {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.dirty {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+/* 改鬆提醒。手機左右留邊。 */
+.ask {
+  margin: 0 16px;
+}
+/* 上面多了句子與清單，跟兩顆鈕之間留空（原稿）。 */
+.ask :global(.loosen-actions) {
+  margin-top: 12px;
+}
+
+/* 原稿的提醒標題是粗體。 */
+.ask :global(.loosen-title) {
+  font-weight: 700;
+}
+.askTouch :global(button) {
+  min-height: 44px;
+}
+.childrenTitle {
+  margin: 10px 0 4px;
+  font-weight: 600;
+}
+.child {
+  overflow-wrap: anywhere;
+}
+.mark {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+/* 控制項停用時（已關掉、展示版、送出中）值要讀得到：Mantine 停用時只換底色不換字色，
    打開的開關會變成淺灰底白字，分段按鈕的字也淡到看不清。照原稿的實色畫。 */
 .popover :global(.settings-switch input:disabled:checked + .settings-switch-track),
 .inline :global(.settings-switch input:disabled:checked + .settings-switch-track) {
@@ -90,5 +134,18 @@
 }
 .inline :global(.help-button) {
   min-width: 44px;
+  min-height: 44px;
+}
+/* 開關畫得照舊，可以點的範圍上下各多 10px。 */
+.inline :global(.settings-switch-track) {
+  position: relative;
+  overflow: visible;
+}
+.inline :global(.settings-switch-track)::before {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+.inline .save button {
   min-height: 44px;
 }
