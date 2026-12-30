@@ -31,7 +31,7 @@
 }
 @media (hover: hover) {
   .filters .control:hover:not(:disabled),
-  .when .control:hover:not(:disabled, [aria-pressed="true"], [data-on]),
+  .when .control:hover:not(:disabled, [aria-pressed="true"], [data-on], .apply),
   .pager .control:hover:not(:disabled) {
     background: var(--mantine-color-default-hover);
   }

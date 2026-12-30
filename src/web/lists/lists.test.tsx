@@ -414,6 +414,16 @@ describe("lists.module.css", () => {
     expect(declared(".pager .week", "min-width", true)).toMatch(/^0(px)?$/);
   });
 
+  // jsdom 沒有 :hover，拿掉它再比：剩下的選擇器對得到「套用」又改底色的，移上去就蓋掉藍底
+  it("滑鼠移到「套用」上，一般按鈕的淡色底蓋不掉藍底", () => {
+    document.body.innerHTML = `<div class="when"><div class="foot"><button class="control action">取消</button><button class="control action apply">套用</button></div></div>`;
+    const media = [...sheetOf(read(CSS_PATH)).cssRules].flatMap((r) => ("media" in r && (r as CSSMediaRule).media.mediaText === "(hover: hover)" ? [...(r as CSSMediaRule).cssRules] : []));
+    const hover = media.filter((r): r is CSSStyleRule => "selectorText" in r && (r as CSSStyleRule).style.getPropertyValue("background") !== "");
+    const hit = (text: string): boolean => hover.some((r) => button(document.body, text).matches(r.selectorText.replaceAll(":hover", "")));
+    expect(hit("取消")).toBe(true);
+    expect(hit("套用")).toBe(false);
+  });
+
   it("按鈕的樣式蓋得過更新日誌與手機外殼的通用規則", () => {
     for (const path of ["src/web/mobile/mobile.css", "src/web/updatelog/updatelog.css", CSS_PATH]) sheetOf(read(path));
     document.body.innerHTML = `<div class="m-shell"><div class="update-log"><div class="when"><button class="control">全部</button></div></div></div>`;
