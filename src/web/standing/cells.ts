@@ -1,12 +1,14 @@
 import { machineText, type MachineRow, type MachinesResponse } from "../../shared/machines.ts";
 import type { Box, StandingRuns, Station, Task } from "../../shared/model.ts";
 import { compareWaiting, countByHandling, type HandlingCtx, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
+import { listable } from "../../shared/outer-loop.ts";
 import { HIGH_FACTOR } from "../../shared/trace-rules.ts";
 import type { RelationsInput } from "../../shared/waiting-on.ts";
 import type { HeldCards } from "../actions/sentDecision.ts";
 import { isSentCard } from "../state/AutoMark.tsx";
 import { classifyQueued, countsOf } from "../map/classify.ts";
 import { waitingTasks } from "../map/PipelineMap.tsx";
+import { taskHref } from "../map/taskHref.ts";
 
 // 狀態四張卡的筆數與下段清單。純函式：不讀時鐘，時間一律用呼叫的人給的 now。
 
@@ -168,7 +170,7 @@ function byMachine(running: Task[], machines: MachinesResponse): { kept: Task[];
 
 // relations 沒給就當作還沒讀：要等擋住者的站，排隊的任務不算待派工。
 export function computeCards(
-  tasks: Task[],
+  all: Task[],
   now: string,
   runs: StandingRuns | null | undefined,
   relations: RelationsInput = { phase: "loading" },
@@ -179,6 +181,8 @@ export function computeCards(
   machines: MachinesResponse | null = null,
 ): Card[] {
   const t = parse(now);
+  // 不在等廠主的外迴圈任務，五張卡都不列。
+  const tasks = all.filter(listable);
   const open = tasks.filter((x) => x.state === "open" && x.place !== null);
   const waiting = waitingTasks(tasks).filter((x) => !isSentCard(x, held));
   const allRunning = open.filter((x) => x.place?.state === "running");
@@ -192,7 +196,7 @@ export function computeCards(
   const isMajor = (x: Task): boolean => x.severity.level === "major";
 
   const waitingItems = [...waiting].sort(compareWaiting(handling)).map((x) => ({
-    ...itemOf(x, sinceSpan(t, x), `#/task/${x.number}`),
+    ...itemOf(x, sinceSpan(t, x), taskHref(x)),
     auto: taskHandling(x, handling) === "auto",
     ...(isQueueChecking(x) ? { checking: true } : {}),
   }));
@@ -206,7 +210,7 @@ export function computeCards(
       return bySince(a, b);
     })
     .map((x) => ({
-      ...itemOf(x, x.place === null ? "—" : asksOwner(x) ? "決定" : x.place.box, `#/task/${x.number}`),
+      ...itemOf(x, x.place === null ? "—" : asksOwner(x) ? "決定" : x.place.box, taskHref(x)),
       mark: markOf(x),
     }));
   const runningList = runningItems(running, t, runs);

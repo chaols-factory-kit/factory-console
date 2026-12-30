@@ -16,10 +16,14 @@ export const ACTION: Record<DecisionStation, string> = {
   verify: "合併",
   ship: "決定",
 };
-export const WHO: Record<DecisionWho, string> = { auto: "自動", owner: "你", unknown: "" };
+export const WHO: Record<DecisionWho, string> = { auto: "自動", owner: "你", proxy: "代你", unknown: "" };
 
-// 一筆決定寫成一句短句，不帶時間：「規格：自動核准」。右欄與完整歷史共用。
+// 這一筆做了什麼。沒有 action（舊快取）就照站的預設字。
+export function actionOf(d: Decision): string {
+  return d.action ?? ACTION[d.station];
+}
+
+// 一筆決定寫成一句短句，不帶時間：「規格：自動核准」。看不出是誰就只寫動作。右欄與完整歷史共用。
 export function decisionText(d: Decision): string {
-  const tail = d.who === "unknown" ? "（不知道誰）" : "";
-  return `${STATION[d.station]}：${WHO[d.who]}${ACTION[d.station]}${tail}`;
+  return `${STATION[d.station]}：${WHO[d.who]}${actionOf(d)}`;
 }

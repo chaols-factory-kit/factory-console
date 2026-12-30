@@ -72,9 +72,22 @@ describe("手機任務頁：決定的每一筆", () => {
     expect(part(rows(host)[0]!, "m-decision-who")).toBe("自動合併");
   });
 
-  it("看不出是誰決定的寫（不知道誰）", async () => {
+  it("看不出是誰決定的只寫動作", async () => {
     const host = await show([dec({ who: "unknown" })]);
-    expect(part(rows(host)[0]!, "m-decision-who")).toBe("合併（不知道誰）");
+    expect(part(rows(host)[0]!, "m-decision-who")).toBe("合併");
+  });
+
+  it("代決定寫代你合併、代你決定", async () => {
+    const host = await show([
+      dec({ who: "proxy", action: "合併", at: "2026-01-02T00:00:00Z" }),
+      dec({ station: "review", who: "proxy", action: "決定", at: "2026-01-01T00:00:00Z" }),
+    ]);
+    expect(rows(host).map((r) => part(r, "m-decision-who"))).toEqual(["代你合併", "代你決定"]);
+  });
+
+  it("結論空的不畫那一行", async () => {
+    const host = await show([dec({ result: "" })]);
+    expect(rows(host)[0]!.querySelector(".m-decision-result")).toBeNull();
   });
 
   it("規格有 gate：第二行寫需求與畫面、設計、拆單", async () => {

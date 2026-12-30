@@ -12,6 +12,7 @@ import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
 import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
 import { OuterLoopPage } from "./outer/OuterLoopPage.tsx";
+import { ToOuterLoop } from "./outer/ToOuterLoop.tsx";
 import { History } from "./history/History.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
@@ -559,6 +560,11 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         tasksReg,
       );
     };
+    // 外迴圈任務在手機沒有任務頁與決定頁：任務清單或單筆讀到是它，就換成外迴圈頁。
+    const asked = rawRoute.page === "m-task" || isMobileDecisionRoute(rawRoute) ? rawRoute.number : null;
+    if (asked !== null && [...pageTasks, ...directTasks].some((t) => t.number === asked && t.outer !== undefined)) {
+      return shell(<ToOuterLoop mobile />);
+    }
     // ready 之前，每一頁都在內容區畫電腦版同一個讀取畫面。讀失敗也停在這裡，沒有重試按鈕。
     // 例外：直接開 m-task，畫單筆讀取的結果。
     if (ready === null) return rawRoute.page === "m-task" && direct.phase !== "idle" ? mobileTask() : shell(<LoadingScreen state={load} />);

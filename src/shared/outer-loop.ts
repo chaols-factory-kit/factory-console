@@ -4,6 +4,10 @@
 
 export const OUTER_LABEL = "fac-outer";
 
+// 外迴圈任務只有等廠主做事時才進任務清單的各種畫面（產線圖、歷史、更新日誌、完成清單、關係圖、快照）。
+export const listable = (task: { outer?: unknown; place?: { state: string } | null }): boolean =>
+  task.outer === undefined || task.place?.state === "waiting";
+
 export const OUTER_STATIONS = ["找問題", "查原因", "分層級", "開任務", "決定", "進行"] as const;
 export type OuterStation = (typeof OUTER_STATIONS)[number];
 

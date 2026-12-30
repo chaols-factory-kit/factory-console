@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Providers } from "../Providers.tsx";
@@ -25,7 +27,11 @@ afterEach(() => {
 
 const SPEC = "沒有人看過就開始實作。做錯方向要到證據才看得到，那時候已經實作完了";
 
-async function render(released: { id: string; name: string }[], always = ["待補充", "外迴圈"]) {
+async function render(
+  released: { id: string; name: string }[],
+  always = ["待補充", "外迴圈"],
+  more: { title?: string; extra?: ReactNode } = {},
+) {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   const host = document.createElement("div");
@@ -33,7 +39,7 @@ async function render(released: { id: string; name: string }[], always = ["待�
   await act(async () => {
     createTestRoot(host).render(
       <Providers>
-        <LoosenDialog released={released} alwaysStop={always} onConfirm={onConfirm} onCancel={onCancel} />
+        <LoosenDialog released={released} alwaysStop={always} onConfirm={onConfirm} onCancel={onCancel} {...more} />
       </Providers>,
     );
   });
@@ -113,6 +119,36 @@ describe("LoosenDialog", () => {
     await act(async () => btn("我了解").click());
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("給 title 與 extra：標題換掉，extra 在「照樣停的」下面、按鈕上面", async () => {
+    await render([{ id: "review", name: "審查" }], ["甲項"], {
+      title: "你要把這幾格改成更自動：",
+      extra: <p data-testid="extra">會跟著變鬆的子任務</p>,
+    });
+    expect(document.querySelector(".loosen-title")!.textContent).toBe("你要把這幾格改成更自動：");
+    const extra = document.querySelector('[data-testid="extra"]')!;
+    const follows = (a: Element, b: Element): boolean => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(document.querySelector(".loosen-always")!, extra)).toBe(true);
+    expect(follows(extra, document.querySelector(".loosen-actions")!)).toBe(true);
+  });
+
+  it("不給 title 與 extra：就是原本的標題，「照樣停的」下面直接是按鈕", async () => {
+    await render([{ id: "review", name: "審查" }]);
+    expect(document.querySelector(".loosen-title")!.textContent).toBe("你要把這幾格改成自動決定：");
+    expect(document.querySelector(".loosen-always")!.nextElementSibling).toBe(document.querySelector(".loosen-actions"));
+  });
+
+  it("內容超過畫面高度時整個提醒可以捲，兩顆鈕捲得到", async () => {
+    await render([{ id: "review", name: "審查" }]);
+    const css = readFileSync(resolve(__dirname, "LoosenDialog.module.css"), "utf8");
+    const rule = css.match(/(?:^|\n)\.scroll\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toMatch(/max-height:\s*calc\(100dvh - 32px\)/);
+    expect(rule).toMatch(/overflow-y:\s*auto/);
+    // 按鈕在會捲的那一塊裡面。
+    const dialog = document.querySelector(".loosen-dialog")!;
+    expect(dialog.classList.length).toBeGreaterThan(1);
+    expect(dialog.contains(btn("我了解"))).toBe(true);
   });
 
   it("取消與 Esc 不送出", async () => {

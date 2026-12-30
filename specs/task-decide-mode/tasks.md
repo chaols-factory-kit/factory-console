@@ -36,9 +36,9 @@
   - _Requirements: 1.2, 1.3, 1.4, 1.5, 8.1, 8.2, 8.3, 8.4, 8.5_
   - _Boundary: 關卡判法_
 
-- [ ] 3. 共用元件
+- [x] 3. 共用元件
   - _Depends: none_
-- [ ] 3.1 從設定選單抽出決定模式那一區
+- [x] 3.1 從設定選單抽出決定模式那一區
   - 新增 `DecideModeFields`，介面照 `design.md` 第 6 節「共用元件」
   - 設定選單改用它，樣子與行為不變
   - `LoosenDialog` 加選填的 `title`、`extra`，內容超過畫面高度時可以捲。新增 `LoosenDialog.module.css`

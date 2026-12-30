@@ -1,0 +1,14 @@
+{
+  "number": 9894,
+  "title": "範例：停在審查關卡，已經有一則決定留言",
+  "body": "對應任務 #9985",
+  "branch": "task/9985",
+  "state": "open",
+  "head_sha": "9894000000000000000000000000000000009894",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    { "body": "## 程式檢查結果 — 9894000\n\n等級：留意（好撤銷，影響很多人）\n\n建議：通過。1 點要你看\n\n### 1. 合成的一點：改到任務頁的按鈕\n\n不看的話，按鈕不見了你不會知道。", "at": "2026-11-13T09:15:00Z", "actor": "seed-owner" }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}
