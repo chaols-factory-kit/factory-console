@@ -7,6 +7,8 @@ import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { usePageLoad } from "../load/usePageLoad.ts";
 import { releasedGates } from "../../shared/effective.ts";
 import { sendAction } from "../api.ts";
+import { MachineName } from "../machines/MachineName.tsx";
+import { addressText, useAddresses } from "../machines/useAddresses.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { DecideModeFields } from "./DecideModeFields.tsx";
@@ -137,6 +139,8 @@ export function SettingsContent(props: {
   const [helperTexts, setHelperTexts] = useState<Record<number, string>>({});
   const [status, setStatus] = useState<Partial<Record<Zone, ZoneStatus>>>({});
   const [confirming, setConfirming] = useState(false);
+  // 有輔機才讀位址（specs/machine-address requirements 1.9）。
+  const addresses = useAddresses((settings?.helpers?.length ?? 0) > 0);
   const anyPending = Object.values(status).some((s) => s?.pending === true);
 
   // zone 指定要把哪一區的草稿換成已存值；其他區的草稿不動。
@@ -294,10 +298,13 @@ export function SettingsContent(props: {
     );
   };
 
-  // 一台一格：一列「標題、數字框」，底下是那一格自己的存檔列。
+  // 一台一格：一列「名稱、數字框」，底下是那一格自己的存檔列。
   const workerRow = (row: {
     zone: Zone;
+    // 數字框的無障礙名稱。
     label: string;
+    // 左邊畫的東西；沒給就寫 label。
+    shown?: ReactNode;
     text: string;
     dirty: boolean;
     value: number | null;
@@ -308,7 +315,7 @@ export function SettingsContent(props: {
   }): ReactNode => (
     <div key={row.zone} className={row.zone === "parallel" ? "settings-zone-parallel" : "settings-zone-helper"} data-workers>
       <div className="settings-row settings-parallel-row">
-        <label htmlFor={`settings-${row.zone}-input`} className="settings-row-label">{row.label}</label>
+        <label htmlFor={`settings-${row.zone}-input`} className="settings-row-label">{row.shown ?? row.label}</label>
         <span className="settings-parallel-field">
           {row.reason !== null ? <span className="settings-error" role="alert">{row.reason}</span> : null}
           {row.parked === true && !row.dirty ? <span className="settings-parked">不派工</span> : null}
@@ -340,9 +347,15 @@ export function SettingsContent(props: {
 
   return (
     <div className="settings-content">
+      {helpers.length === 0 ? null : (
+        <div className="settings-row settings-gates-head">
+          <h3 className="settings-title">工人數</h3>
+        </div>
+      )}
       {workerRow({
         zone: "parallel",
         label: helpers.length === 0 ? "工人數" : "主機的工人數",
+        shown: helpers.length === 0 ? undefined : <MachineName label="主機" address={addressText(addresses, "main")} />,
         text: parallelText,
         dirty: parallelDirty,
         value: parallel.value,
@@ -357,6 +370,7 @@ export function SettingsContent(props: {
         return workerRow({
           zone: `helper-${i}`,
           label: `${h.label}的工人數`,
+          shown: <MachineName label={h.label} address={addressText(addresses, `h${i}`)} />,
           text,
           dirty,
           value: parsed.value,

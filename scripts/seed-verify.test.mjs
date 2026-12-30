@@ -1604,8 +1604,26 @@ describe("seed-verify", () => {
       }));
   }
 
+  // machine-address 2.1：兩台輔機的設定情境。
+  const TWO = "factory/factory-helpers-two.json";
+  const machines = (fn) => (dir) => edit(dir, TWO, (d) => ({ ...d, dispatch: { ...d.dispatch, machines: fn(d.dispatch.machines) } }));
+  const twoHelperCases = [
+    ["檔案不在", (dir) => drop(dir, TWO), "seed/factory/factory-helpers-two.json 讀不到或不是合法的 JSON"],
+    ["只登記一台", machines(([a]) => [a]), "seed/factory/factory-helpers-two.json 要登記兩台輔機"],
+    ["名稱不是合成字", machines(([a, b]) => [a, { ...b, ssh: "real-ssh" }]), "seed/factory/factory-helpers-two.json 的名稱與 ssh 要用 zz- 開頭的合成字"],
+  ];
+  for (const [name, mutate, message] of twoHelperCases) {
+    it(`machine-address：兩台輔機的設定${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
   // page-opens 2.3：預覽的開頁次數。
-  const opens = (fn) => (dir) => edit(dir, "page-opens.json", (d) => (fn(d), d));
+  const opens =(fn) => (dir) => edit(dir, "page-opens.json", (d) => (fn(d), d));
   const pageOpensCases = [
     ["檔案不在", (dir) => drop(dir, "page-opens.json"), "seed/page-opens.json 讀不到或不是合法的 JSON"],
     ["少一種", opens((d) => delete d.partial), "page-opens.json 的 partial 要是 ok: true"],

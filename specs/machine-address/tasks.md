@@ -34,9 +34,9 @@
   - _Requirements: 4.8, 4.9, 4.10, 4.11_
   - _Boundary: 位址來源_
 
-- [ ] 2. 設定選單
+- [x] 2. 設定選單
   - _Depends: 1_
-- [ ] 2.1 工人數變標題，下面一台一列寫位址
+- [x] 2.1 工人數變標題，下面一台一列寫位址
   - 原稿 `docs/design/worker-count/`：`README.md`、`mock.html` 的 B、`shots/b.png`、`light.png`、`dark.png`。這一筆負責 Requirement 1 第 1 至 12 條
   - `src/web/settings/SettingsContent.tsx`：有輔機時加標題「工人數」，樣式同「決定模式」；每一列的名稱換成 `MachineName`。沒有輔機時整段照舊，也不讀位址
   - `src/web/styles.css`：設定列的位址字級
