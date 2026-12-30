@@ -366,7 +366,8 @@
 }
 
 /* 文章裡的連結是一句話中間的字，不是按鈕：留在句子裡，不套上面那條的區塊與 44px。 */
-.m-shell .text a {
+.m-shell .text a,
+[data-history-mobile] .text a {
   display: inline;
   min-height: 0;
 }

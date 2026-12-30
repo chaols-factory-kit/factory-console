@@ -47,6 +47,7 @@
   - _Boundary: 展開的留言_
 - [x] 2.2 畫面照 Markdown 畫
   - _偏離原計畫：design 的樣式表只列四項，而全文框的底色跟 `Text` 給程式碼的底色一樣，程式碼區塊與行內程式碼在框裡看不出來。多加一條：框裡的程式碼換成頁面底色_
+  - _偏離原計畫：design 沒列 `src/web/mobile/mobile.css`，而手機版任務抽屜的歷史把全文裡的連結撐成 44px 的獨立區塊，句子被切開。把「文章裡的連結留在句子裡」那一條也套到 `[data-history-mobile]`_
   - `src/web/task/history/HistoryRow.tsx`：每一則全文包在 `data-history-body` 的區塊裡，用 `<Text taskLinks>` 畫
   - `src/web/task/history/history.module.css`：照 design 第 6 節 B2 的樣式表
   - 跟著改 `HistoryPage.test.tsx` 與其他比對全文文字的畫面測試
